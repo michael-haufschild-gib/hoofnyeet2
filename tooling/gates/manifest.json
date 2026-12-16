@@ -1,0 +1,107 @@
+{
+  "wave": 0,
+  "roots": [
+    "app",
+    "lib",
+    "packages",
+    "games",
+    "tests",
+    "scripts",
+    "lint-rules",
+    "tooling",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ],
+  "shipped": ["app", "lib", "packages/*/src", "games/*/src"],
+  "tests": {
+    "dirs": "^(tests|(packages|games)/[^/]+/tests)/",
+    "unit": "^(tests|(packages|games)/[^/]+/tests)/.+\\.test\\.ts$",
+    "browser": [
+      "tests/browser/fury-*.spec.ts",
+      "games/*/tests/browser/**/*.spec.ts"
+    ],
+    "golden": ["scripts/fury-golden.mjs"]
+  },
+  "steps": [
+    {
+      "name": "format",
+      "budgetS": 15
+    },
+    {
+      "name": "typecheck",
+      "budgetS": 45
+    },
+    {
+      "name": "strict-ratchet",
+      "budgetS": 45
+    },
+    {
+      "name": "lint",
+      "budgetS": 30
+    },
+    {
+      "name": "lint-rule-tests",
+      "budgetS": 20
+    },
+    {
+      "name": "ast-grep-rule-tests",
+      "budgetS": 5
+    },
+    {
+      "name": "ast-grep-ratchet",
+      "budgetS": 5
+    },
+    {
+      "name": "duplication",
+      "budgetS": 10
+    },
+    {
+      "name": "file-size",
+      "budgetS": 5
+    },
+    {
+      "name": "unique-exports",
+      "budgetS": 5
+    },
+    {
+      "name": "architecture",
+      "budgetS": 10
+    },
+    {
+      "name": "doc-refs",
+      "budgetS": 5
+    },
+    {
+      "name": "closure",
+      "budgetS": 5
+    },
+    {
+      "name": "unit-tests",
+      "budgetS": 60
+    },
+    {
+      "name": "golden",
+      "budgetS": 15
+    },
+    {
+      "name": "build",
+      "budgetS": 30
+    },
+    {
+      "name": "check-dist",
+      "budgetS": 5
+    },
+    {
+      "name": "asset-inventory",
+      "budgetS": 20
+    },
+    {
+      "name": "e2e",
+      "budgetS": 60
+    },
+    {
+      "name": "vrt",
+      "budgetS": 75
+    }
+  ]
+}

@@ -8,26 +8,18 @@
  * place all behaviour lives. The limit forces the split while the boundary is
  * still obvious.
  *
- * Run directly, or via `pnpm lint`. Optional arguments override the scan roots.
+ * Run directly, or via `pnpm lint`. It scans the code directories in
+ * tooling/gates/manifest.json; optional arguments override the scan roots.
  */
 
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rootDirectories } from '../../tooling/gates/roots.mjs';
 
 const MAX_FILES_PER_FOLDER = 20;
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-/**
- * Authored source trees, each scanned recursively.
- *
- * `components/ui` and `hooks` are absent on purpose: they are written by the
- * shadcn CLI and re-written by `pnpm dlx shadcn add`, so a hand-made split
- * there is erased on the next component pull. Add them here if the project ever
- * stops regenerating them.
- */
-const SCAN_ROOTS = ['app', 'lib', 'lint-rules', 'scripts'];
 
 /**
  * Folders exempted from the budget, each with the condition that ends the
@@ -76,7 +68,7 @@ process.stdout.write(
 
 /** Resolves the trees to scan, defaulting to the repository's source roots. */
 function resolveRoots(args) {
-  const candidates = args.length > 0 ? args : SCAN_ROOTS;
+  const candidates = args.length > 0 ? args : rootDirectories(repoRoot);
   return candidates
     .map((candidate) =>
       isAbsolute(candidate) ? candidate : resolve(repoRoot, candidate),

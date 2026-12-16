@@ -4,9 +4,9 @@ severity: error
 message: >-
   [AGENT FIX]: `as` type assertions are forbidden in app/ and lib/. Narrow with
   a type guard, `satisfies`, or a validating parse at the boundary, as
-  `readSave` in lib/game/storage.ts does (see primitives.yaml#validated-save-parse).
+  `parseFurySave` in lib/fury/save.ts does (see primitives.yaml#validated-save-parse).
 note: An assertion tells the compiler to stop checking; the value it vouches for is never verified.
-files: ['app/**', 'lib/**']
+files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
 rule:
   kind: as_expression
   not:

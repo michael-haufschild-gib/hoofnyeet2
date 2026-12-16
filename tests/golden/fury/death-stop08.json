@@ -1,0 +1,88 @@
+{
+  "header": {
+    "format": 1,
+    "game": "fury",
+    "rules": 1,
+    "hz": 120,
+    "options": {
+      "seed": 11,
+      "resume": {
+        "seed": 11,
+        "stop": 8,
+        "tries": 0,
+        "perks": [
+          "defib",
+          "cupid",
+          "beater",
+          "carbon",
+          "eyes",
+          "valve",
+          "long",
+          "helmet"
+        ],
+        "tally": {
+          "score": 449450,
+          "combo": 0,
+          "bestCombo": 34,
+          "kills": 420,
+          "perfects": 167,
+          "hits": 173,
+          "whiffs": 0,
+          "coins": 495,
+          "bosses": 8,
+          "spared": 3,
+          "monstered": 0,
+          "deaths": 0,
+          "hurts": 0,
+          "tricks": 34,
+          "style": 23
+        }
+      }
+    },
+    "engine": { "sim": "lib/fury", "stateHash": "legacy" }
+  },
+  "bot": { "name": "quitter", "tick": 1200, "until": null },
+  "summary": {
+    "stops": 0,
+    "score": 460180,
+    "deaths": 1,
+    "coins": 504,
+    "end": 2532,
+    "levelSeconds": []
+  },
+  "inputs": [
+    [352, "R"],
+    [459, "L"],
+    [562, "R"],
+    [621, "L"],
+    [728, "R"],
+    [860, "R"],
+    [887, "L"],
+    [1155, "R"]
+  ],
+  "end": 2532,
+  "checks": [
+    [0, "228d82e581a469c8", "061634c8ff8c2d5c"],
+    [120, "584719df1bc8dce0", "741638a5c04d5548"],
+    [240, "e268923818efddbc", "5ccf8eb119009022"],
+    [360, "d3cafb9b9406f832", "7dff60332735b13c"],
+    [480, "751ec69798c2cd86", "04bb072cf741c9dc"],
+    [600, "126d11949ce8f1cc", "14c31820a0602584"],
+    [720, "2693d9deedef9f94", "3b703aaa9a0c0cac"],
+    [840, "c4c642eae07db4ac", "27479c467bb179c8"],
+    [960, "da7bf3ddac7ca138", "fedec255d7014f26"],
+    [1080, "57630850edeb0dc4", "3efe2f8a7f7c3dfc"],
+    [1200, "775129606ac7d17c", "69437befaec0f35c"],
+    [1320, "3d659aab6f0f1ffa", "11ecded58d9ab820"],
+    [1440, "630a0c3fa8836590", "1a55f1f75537b23c"],
+    [1560, "ed314cd71e151f76", "7dea54adc8add5f0"],
+    [1680, "624f7ee3ae037f36", "84aefac5544f5d92"],
+    [1800, "1da61728a83d64d4", "8f9f0fedc720746e"],
+    [1920, "b883466e616dfc80", "437882c7457b1b0c"],
+    [2040, "359e0ca4522f4b5c", "add18f4ed2348ec8"],
+    [2160, "2c5acf4e98f242f4", "9c39005876d552d4"],
+    [2280, "d620cf010a02dcca", "14c59639814371a6"],
+    [2400, "7aafaea924786aa8", "327889ad227e22fe"],
+    [2520, "cd3d38687e6d5abc", "e146272cd97363dc"]
+  ]
+}

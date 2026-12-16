@@ -1,4 +1,4 @@
-import { courseMediaPath, loadStep } from '../load-step';
+import { loadStep, mediaBytes } from '../load-step';
 import { decodeSample } from './graph';
 import { arcadeRate, isArcadeAudio } from './arcade';
 import { isFoleyAudio, foleyRate } from './foley';
@@ -25,10 +25,11 @@ export async function soundFile(
     const buffer = await loadStep(
       'Sound',
       async (signal) => {
-        const url = courseMediaPath(`/audio/${id}.mp3`);
-        const response = await fetch(url, { signal });
-        if (!response.ok) throw new Error('Audio unavailable');
-        const data = await response.arrayBuffer();
+        const data = await mediaBytes(
+          `/audio/${id}.mp3`,
+          signal,
+          'Audio unavailable',
+        );
         if (signal.aborted)
           throw new DOMException('Audio cancelled', 'AbortError');
         return decodeSample(context, data);

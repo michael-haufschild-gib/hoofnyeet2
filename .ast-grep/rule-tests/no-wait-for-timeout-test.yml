@@ -1,0 +1,9 @@
+id: no-wait-for-timeout
+valid:
+  - 'await expect(page.getByRole("button")).toBeVisible();'
+  - 'await page.waitForFunction(() => window.__fury !== undefined);'
+  - 'await expect.poll(() => clock(page)).toBe(0);'
+invalid:
+  - 'await page.waitForTimeout(500);'
+  - 'await frame.waitForTimeout(delay);'
+  - 'await this.page.waitForTimeout(1_000);'

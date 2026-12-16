@@ -6,7 +6,6 @@
  *
  * The flags cannot go into `tsconfig.json` until the legacy errors are fixed,
  * so this holds new code to them now and counts per file and error code.
- * `components/ui` and `hooks` are skipped: the shadcn CLI regenerates them.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -20,7 +19,6 @@ import {
   tally,
 } from './ratchet.mjs';
 
-const GENERATED = /^(components\/ui|hooks)\//;
 const DIAGNOSTIC = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/;
 
 const HINTS = {
@@ -70,9 +68,12 @@ function typeCheck(root) {
       `tsc could not type-check tsconfig.strict.json: ${result.error?.message ?? [...unplaced, result.stderr].join('\n')}`,
     );
   }
-  return parsed
-    .map(([, file, line, code, message]) => ({ file, line, code, message }))
-    .filter((entry) => !GENERATED.test(entry.file));
+  return parsed.map(([, file, line, code, message]) => ({
+    file,
+    line,
+    code,
+    message,
+  }));
 }
 
 /** Lists the file's errors of that code under the matching fix. */

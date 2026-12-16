@@ -28,7 +28,8 @@
     "dist/**",
     "coverage/**",
     "output/**",
-    "logs/**"
+    "logs/**",
+    "dist-e2e/**"
   ],
   "rules": {
     "no-array-constructor": "error",
@@ -77,7 +78,7 @@
   },
   "overrides": [
     {
-      "files": ["tests/**"],
+      "files": ["tests/**", "packages/*/tests/**", "games/*/tests/**"],
       "rules": {
         "max-lines": [
           "error",
@@ -93,7 +94,12 @@
       }
     },
     {
-      "files": ["scripts/**", "*.config.ts", "*.config.mjs"],
+      "files": [
+        "scripts/**",
+        "games/*/scripts/**",
+        "*.config.ts",
+        "*.config.mjs"
+      ],
       "rules": {
         "no-console": "off",
         "hoof/require-tsdoc": "off"

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Fails when jscpd finds a duplicated block that `.guardrails/jscpd-baseline.json`
- * does not already list. Detection settings live in `.jscpd.json`.
+ * does not already list. It scans the manifest's code roots; detection
+ * settings live in `.jscpd.json`.
  *
  * jscpd fingerprints a clone by its content, so moving legacy code does not
  * fail the check, and the shared ratchet makes the baseline shrink as clones
@@ -19,6 +20,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { codeRoots } from '../../tooling/gates/roots.mjs';
 import { repoRootOf, runRatchet } from './ratchet.mjs';
 
 const BASELINE = '.guardrails/jscpd-baseline.json';
@@ -47,11 +49,11 @@ try {
   rmSync(work, { recursive: true, force: true });
 }
 
-/** Runs jscpd with the repository's `.jscpd.json` plus `extra` arguments. */
+/** Runs jscpd on the code roots with `.jscpd.json` plus `extra` arguments. */
 function jscpd(extra) {
   const result = spawnSync(
     join(repoRoot, 'node_modules', '.bin', 'jscpd'),
-    ['--silent', ...extra],
+    ['--silent', ...extra, ...codeRoots(repoRoot)],
     { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   if (result.error || result.status !== 0) {

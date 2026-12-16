@@ -13,9 +13,10 @@
  * suppression comment can otherwise silence `hoof/no-lint-suppression` itself.
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { codeRoots, readManifest } from '../../tooling/gates/roots.mjs';
 
 const defaultRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -71,14 +72,29 @@ const EXPECTED_RULES = {
  */
 const ALLOWED_OVERRIDE_PATTERNS = new Set([
   'tests/**',
+  'packages/*/tests/**',
+  'games/*/tests/**',
   'lint-rules/**',
   'scripts/**',
+  'games/*/scripts/**',
   '*.config.ts',
   '*.config.mjs',
 ]);
 
-/** Trees the `lint` script must keep passing to oxlint. */
+/**
+ * Trees the `lint` script must keep passing to oxlint, and the floor of the
+ * manifest's `roots` (tooling/gates/manifest.json may add roots, never drop
+ * these).
+ */
 const REQUIRED_LINT_ROOTS = ['app', 'lib', 'tests', 'scripts', 'lint-rules'];
+
+/** The lint script's oxlint takes the manifest roots from this command. */
+const ROOTS_COMMAND = /\$\(node\s+tooling\/gates\/roots\.mjs\b([^)]*)\)/;
+
+const MANIFEST = 'tooling/gates/manifest.json';
+
+/** Shipped roots the manifest must keep: unique-exports and depcruise read them. */
+const SHIPPED_FLOOR = ['app', 'lib'];
 
 /** Commands the `lint` script must keep running. */
 const REQUIRED_LINT_STEPS = [
@@ -132,10 +148,15 @@ const IGNORED_DIRECTORIES = new Set([
   'logs',
 ]);
 
+const manifestRoots = existsSync(join(repoRoot, MANIFEST))
+  ? codeRoots(repoRoot)
+  : [];
+
 const failures = [
   ...checkOxlintConfig(),
   ...checkOverrides(),
   ...checkLintScript(),
+  ...checkManifestFloor(),
   ...checkForSuppressions(),
 ];
 
@@ -296,7 +317,9 @@ function checkOverrides() {
 }
 
 /**
- * Extracts the arguments of the `oxlint` command inside the `lint` script.
+ * Extracts the paths the `oxlint` command inside the `lint` script lints: its
+ * literal arguments, plus the manifest roots and the paths named inside
+ * `$(node tooling/gates/roots.mjs ...)` when it takes its roots from there.
  *
  * Searching the whole script for a root name is not enough: every root name
  * also appears in the paths of the scripts the same line runs, so removing
@@ -309,13 +332,37 @@ function oxlintArgumentsOf(script) {
       script,
     );
   if (!match) return [];
-  return match[1].trim().split(/\s+/).filter(Boolean);
+  const words = (text) => text.trim().split(/\s+/).filter(Boolean);
+  const command = ROOTS_COMMAND.exec(match[1]);
+  const literal = words(match[1].replace(ROOTS_COMMAND, ' '));
+  return command
+    ? [...literal, ...words(command[1]), ...manifestRoots]
+    : literal;
+}
+
+/** The manifest may add code roots, never drop one of the floor. */
+function checkManifestFloor() {
+  if (!existsSync(join(repoRoot, MANIFEST))) return [];
+  const { roots = [], shipped = [] } = readManifest(repoRoot);
+  const dropped = [
+    ...REQUIRED_LINT_ROOTS.filter((root) => !roots.includes(root)).map(
+      (root) => [root, 'roots'],
+    ),
+    ...SHIPPED_FLOOR.filter((root) => !shipped.includes(root)).map((root) => [
+      root,
+      'shipped',
+    ]),
+  ];
+  return dropped.map(
+    ([root, field]) =>
+      `\`${MANIFEST}\` no longer lists \`${root}\` in \`${field}\`, so the gates that read it stop scanning that tree. Restore it.`,
+  );
 }
 
 /** Scans the source trees for suppression comments, independently of oxlint. */
 function checkForSuppressions() {
   const problems = [];
-  for (const root of REQUIRED_LINT_ROOTS) {
+  for (const root of new Set([...REQUIRED_LINT_ROOTS, ...manifestRoots])) {
     for (const file of walkSourceFiles(resolve(repoRoot, root))) {
       const relativePath = relative(repoRoot, file);
       if (SUPPRESSION_SCAN_EXCEPTIONS.has(relativePath)) continue;
@@ -339,21 +386,13 @@ function scanFileForSuppressions(file, relativePath) {
   return problems;
 }
 
-/** Yields every source file under a directory. */
-function* walkSourceFiles(directory) {
-  let entries;
-  try {
-    entries = readdirSync(directory, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const entry of entries) {
-    const full = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (IGNORED_DIRECTORIES.has(entry.name)) continue;
-      yield* walkSourceFiles(full);
-    } else if (entry.isFile() && SCANNED_EXTENSIONS.has(extname(entry.name))) {
-      yield full;
-    }
+/** Yields every source file at or under a path; a missing path yields none. */
+function* walkSourceFiles(path) {
+  const stats = statSync(path, { throwIfNoEntry: false });
+  if (stats?.isFile() && SCANNED_EXTENSIONS.has(extname(path))) yield path;
+  if (!stats?.isDirectory()) return;
+  for (const name of readdirSync(path)) {
+    if (!IGNORED_DIRECTORIES.has(name))
+      yield* walkSourceFiles(join(path, name));
   }
 }

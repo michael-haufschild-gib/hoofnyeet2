@@ -4,10 +4,10 @@ severity: error
 message: >-
   [AGENT FIX]: A catch that swallows the error (empty, comment-only, or returning
   null/undefined/false/[]/{}) is forbidden in app/ and lib/. Let the error
-  propagate, or handle it visibly: report it to the player as
-  app/screens/use-clip-export.ts does with `io.setNotice`, or return a typed
+  propagate, or handle it visibly: return the problem for the player to read,
+  as `writeFurySave` in lib/fury/save.ts does for the title, or return a typed
   failure the caller must branch on (see .repo-policies/no-defensive-try-catch.md).
-files: ['app/**', 'lib/**']
+files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
 rule:
   any:
     - kind: catch_clause

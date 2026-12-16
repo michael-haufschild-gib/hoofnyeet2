@@ -2,12 +2,10 @@
  * Source discovery and code-line counting shared by the guardrail scripts.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import ts from 'typescript';
-
-/** Authored trees the guardrails scan. */
-export const SOURCE_ROOTS = ['app', 'lib', 'tests', 'scripts', 'lint-rules'];
+import { codeRoots } from '../../tooling/gates/roots.mjs';
 
 const SOURCE_EXTENSIONS = new Map([
   ['.ts', ts.ScriptKind.TS],
@@ -27,8 +25,11 @@ const IGNORED_DIRECTORIES = new Set([
   'output',
 ]);
 
-/** Lists source files under `roots` as sorted repo-relative paths. */
-export function listSourceFiles(repoRoot, roots = SOURCE_ROOTS) {
+/**
+ * Lists source files under `roots` (directories or files; by default the
+ * manifest's code roots) as sorted repo-relative paths.
+ */
+export function listSourceFiles(repoRoot, roots = codeRoots(repoRoot)) {
   const files = [];
   for (const root of roots) {
     for (const full of walk(join(repoRoot, root))) {
@@ -85,8 +86,12 @@ function lineOf(sourceFile, position) {
   return sourceFile.getLineAndCharacterOfPosition(position).line;
 }
 
-/** Yields every source file below a directory; a missing directory yields none. */
+/** Yields every source file at or below a path; a missing path yields none. */
 function* walk(directory) {
+  if (isSourceFile(directory)) {
+    yield directory;
+    return;
+  }
   let entries;
   try {
     entries = readdirSync(directory, { withFileTypes: true });
@@ -101,4 +106,12 @@ function* walk(directory) {
     else if (entry.isFile() && SOURCE_EXTENSIONS.has(extname(entry.name)))
       yield full;
   }
+}
+
+/** True for an existing file with a source extension. */
+function isSourceFile(path) {
+  return (
+    SOURCE_EXTENSIONS.has(extname(path)) &&
+    statSync(path, { throwIfNoEntry: false })?.isFile() === true
+  );
 }

@@ -1,5 +1,4 @@
 {
-  "path": ["app", "lib", "scripts", "lint-rules", "tests"],
   "format": ["typescript", "tsx", "javascript"],
   "minTokens": 50,
   "minLines": 5,

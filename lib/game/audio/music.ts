@@ -241,7 +241,8 @@ export class Soundtrack {
     this.retryTitle = false;
     this.track = key;
     const request = ++this.request;
-    this.backing = elapsed === undefined ? undefined : { started, elapsed, rate };
+    this.backing =
+      elapsed === undefined ? undefined : { started, elapsed, rate };
     const liveFade = this.cursor ? 0.14 : 0.45;
     const fade = this.backing ? 0.074 : liveFade;
     this.cursor = undefined;
@@ -268,7 +269,11 @@ export class Soundtrack {
   private conduct(score: Score<AudioBuffer>, cue: MusicCue, rate: number) {
     const now = this.context.currentTime;
     const prior = this.cursor;
-    if (prior?.score === score && prior.section === cue.section && prior.rate === rate) {
+    if (
+      prior?.score === score &&
+      prior.section === cue.section &&
+      prior.rate === rate
+    ) {
       const drift = cue.elapsed - playingAt(prior, now);
       if (Math.abs(drift) < MAX_DRIFT) {
         this.current[0]?.mix(cue.band, now);
@@ -280,7 +285,12 @@ export class Soundtrack {
     this.start(score, cue, now, rate);
   }
 
-  private start(score: Score<AudioBuffer>, cue: MusicCue, now: number, rate: number) {
+  private start(
+    score: Score<AudioBuffer>,
+    cue: MusicCue,
+    now: number,
+    rate: number,
+  ) {
     const { section, offset, speed, elapsed } = cue;
     this.request++;
     this.track = undefined;

@@ -33,7 +33,7 @@
 /pnpm-workspace.yaml @michael-haufschild-gib
 
 # Persisted player data and its migrations
-/lib/game/storage.ts @michael-haufschild-gib
+/lib/fury/save.ts @michael-haufschild-gib
 /migrations/ @michael-haufschild-gib
 /auth/ @michael-haufschild-gib
 /payments/ @michael-haufschild-gib

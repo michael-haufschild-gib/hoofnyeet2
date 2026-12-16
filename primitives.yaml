@@ -11,43 +11,30 @@ primitives:
     enforced_by: .ast-grep/rules/no-math-random.yml
 
   - name: frame-clock
-    path: lib/game/session/frame-loop.ts
-    exports: [advanceFrame]
+    path: lib/fury/session.ts
+    exports: [FurySession]
     replaces: 'Date.now(), performance.now() and new Date() in lib/game simulation code'
-    usage: 'advanceFrame(controller, now) receives the frame timestamp and steps lib/game/simulation.ts by its fixed STEP; simulation code takes time as a parameter.'
+    usage: 'FurySession reads the clock and steps lib/fury/sim.ts by its fixed STEP; simulation code takes time as a parameter.'
     enforced_by: .ast-grep/rules/no-wall-clock-in-simulation.yml
-
-  - name: save-storage
-    path: lib/game/storage.ts
-    exports: [readSave, writeSave, defaultSave, finishRound]
-    replaces: 'raw localStorage / sessionStorage access'
-    usage: 'GameController in lib/game/controller.ts owns the Storage handle and passes it to readSave / writeSave, which validate, migrate and recover corrupt saves.'
-    enforced_by: .ast-grep/rules/no-raw-storage.yml
 
   - name: fury-save
     path: lib/fury/save.ts
-    exports: [furyStorage, readFurySave, writeFurySave, bankFuryRun]
-    replaces: 'raw localStorage access for the brawl'
-    usage: 'readFurySave(furyStorage()) validates every field; bankFuryRun folds a finished run into the save before writeFurySave stores it and returns the problem, if any, for the title to show.'
-    enforced_by: .ast-grep/rules/no-raw-storage.yml
-
-  - name: incident-store
-    path: lib/game/sharing.ts
-    exports: [saveIncident, listIncidents, exportClip, shareFile, downloadBlob]
-    replaces: 'raw indexedDB access and ad-hoc blob download or share code'
+    exports: [furyStorage, readFurySave, writeFurySave, bankFuryProgress]
+    replaces: 'raw localStorage / sessionStorage / indexedDB access'
+    usage: 'readFurySave(furyStorage()) validates every field; bankFuryProgress folds a run into the save before writeFurySave stores it and returns the problem, if any, for the title to show.'
     enforced_by: .ast-grep/rules/no-raw-storage.yml
 
   - name: asset-loading
     path: lib/game/renderer/asset-loading.ts
     exports: [ArenaArtwork, uploadedPictures]
-    replaces: 'raw fetch() for art; sounds load through HorseAudio in lib/game/audio.ts'
+    replaces: 'raw fetch() for art; other media bytes load through mediaBytes in lib/game/load-step.ts'
     enforced_by: .ast-grep/rules/no-raw-fetch.yml
 
   - name: validated-save-parse
-    path: lib/game/storage.ts
-    exports: [readSave]
+    path: lib/fury/save.ts
+    exports: [parseFurySave]
     replaces: 'as-casts on parsed or external data'
-    usage: 'parse unknown input with type guards (the valid* checks behind readSave) and fall back explicitly.'
+    usage: 'parse unknown input with type guards, as parseFurySave does field by field, and fall back explicitly.'
     enforced_by: .ast-grep/rules/no-type-assertion.yml
 
   - name: catalogue-ids
@@ -58,25 +45,14 @@ primitives:
     enforced_by: .ast-grep/rules/no-raw-string-id.yml
 
   - name: css-custom-properties
-    path: app/campaign-route.tsx
+    path: app/fury/fury.css
     replaces: 'inline style declarations in app/'
-    usage: "style rules live in app/game-ui.css; JSX passes only dynamic values, as style={{ '--stop-color': color }}."
+    usage: "style rules live in the screen's stylesheet; JSX passes only dynamic values, as style={{ '--stop-color': color }}."
     enforced_by: .ast-grep/rules/no-inline-style-declarations.yml
 
-  - name: class-names
-    path: lib/utils.ts
-    exports: [cn]
-    replaces: 'direct clsx / tailwind-merge calls'
-    enforced_by: .repo-policies/reuse-existing-primitives.md
-
-  - name: panel-dialog
-    path: app/panels/panel-dialog.tsx
-    exports: [PanelDialog]
-    replaces: 'hand-rolled modal panels; it wraps the shadcn Dialog in components/ui/dialog.tsx'
-    enforced_by: .repo-policies/reuse-existing-primitives.md
-
   - name: browser-test-fixture
-    path: tests/browser/fixtures.ts
-    exports: [test]
-    replaces: 'importing test from @playwright/test directly in specs; input helpers live in tests/browser/inputs.ts'
-    enforced_by: .repo-policies/reuse-existing-primitives.md
+    path: tests/browser/fury-fixtures.ts
+    exports: [prepare, startRun, seekTick, watch]
+    replaces: 'per-spec page setup, sleeps and request bookkeeping'
+    usage: 'prepare(context, {save, boot}) before the first page script; startRun and seekTick move a held run in fixed frames; watch collects errors and requests.'
+    enforced_by: .ast-grep/rules/no-wait-for-timeout.yml

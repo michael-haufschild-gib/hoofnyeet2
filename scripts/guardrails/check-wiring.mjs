@@ -4,13 +4,18 @@
  *
  * Every gate is only as strong as the path that runs it. This fails when the
  * pre-commit hook or CI stops calling `scripts/verify.sh`, when that script
- * drops a step or gains a flag that rewrites a baseline, when a compiler flag
- * is switched off, when an ast-grep rule loses its error severity or its
- * tests, or when the package release cooldown is shortened.
+ * drops a step or gains a flag that rewrites a baseline, when its steps and
+ * the budgets in tooling/gates/manifest.json drift apart, when a directory
+ * holds code that no manifest root covers, when a package script stops
+ * reading the manifest, when CI leaves the Playwright image of the pinned
+ * version, when a compiler flag is switched off, when an ast-grep rule loses
+ * its error severity or its tests, or when the package release cooldown is
+ * shortened.
  * `pnpm lint` runs it, and `scripts/lint/lint-config-integrity.mjs` checks
  * that it stays in `pnpm lint`.
  */
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -31,17 +36,42 @@ const REQUIRED_VERIFY_STEPS = [
   'scripts/guardrails/unique-exports.mjs',
   'depcruise',
   'scripts/check-doc-refs.mjs',
+  'tooling/gates/closure.mjs --check',
+  'tooling/gates/roots.mjs',
   'scripts/guardrails/affected-tests.mjs',
+  'scripts/guardrails/run-tests.mjs unit',
   'pnpm -s test',
+  'pnpm -s golden',
   'pnpm -s build',
+  'tooling/build/check-dist.mjs',
+  'scripts/fury-asset-inventory.mjs --check',
+  'pnpm -s e2e',
+  'pnpm -s vrt',
+  'scripts/guardrails/verify-summary.mjs',
+  '.logs/verify.lock',
 ];
+
+/** Package scripts and the manifest-reading command each must run. */
+const REQUIRED_PACKAGE_SCRIPTS = {
+  lint: '$(node tooling/gates/roots.mjs',
+  test: 'scripts/guardrails/run-tests.mjs unit',
+  e2e: 'scripts/guardrails/run-tests.mjs browser',
+  golden: 'scripts/guardrails/run-tests.mjs golden',
+};
+
+/** The most the verify step budgets may add up to, in seconds (8 min). */
+const MAX_BUDGET_S = 8 * 60;
+
+const MANIFEST = 'tooling/gates/manifest.json';
+const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
 /** Flags that rewrite a baseline or aim a check elsewhere; none belongs in a gate run. */
 const FORBIDDEN_VERIFY_FLAGS = [
   '--root',
   '--init',
   '--tighten',
-  '--update-baseline',
+  '--update',
+  'golden:record',
 ];
 
 const REQUIRED_COMPILER_FLAGS = {
@@ -63,6 +93,8 @@ const repoRoot = repoRootOf(process.argv.slice(2));
 const problems = [
   ...checkEntryPoints(),
   ...checkVerifyScript(),
+  ...checkManifest(),
+  ...checkPlaywrightImage(),
   ...checkCompilerFlags(),
   ...checkAstGrepRules(),
   ...checkDependencyRules(),
@@ -119,6 +151,12 @@ function checkEntryPoints() {
       '[AGENT FIX]: package.json `verify` must be exactly `scripts/verify.sh --all`, the command CI runs.',
     );
   }
+  for (const [name, needle] of Object.entries(REQUIRED_PACKAGE_SCRIPTS)) {
+    if (scripts[name]?.includes(needle)) continue;
+    problems.push(
+      `[AGENT FIX]: package.json \`${name}\` must run \`${needle}\`, so it reads its files from ${MANIFEST}.`,
+    );
+  }
   return problems;
 }
 
@@ -148,6 +186,92 @@ function checkVerifyScript() {
     );
   }
   return problems;
+}
+
+/** The manifest's steps are verify's steps, and every code directory is a root. */
+function checkManifest() {
+  const text = read(MANIFEST);
+  if (text === null)
+    return [
+      `[AGENT FIX]: ${MANIFEST} is missing; restore it from git history.`,
+    ];
+  const { roots = [], steps = [] } = JSON.parse(text);
+  return [
+    ...stepProblems(steps, read('scripts/verify.sh') ?? ''),
+    ...rootProblems(roots),
+  ];
+}
+
+/** Steps verify.sh runs and steps the manifest budgets must be the same set. */
+function stepProblems(steps, verifyText) {
+  const run = new Set(
+    [...verifyText.matchAll(/^\s*(?:step|skip) ([\w-]+)/gm)].map(
+      (match) => match[1],
+    ),
+  );
+  const budgeted = new Set(steps.map((step) => step.name));
+  const total = steps.reduce((sum, step) => sum + step.budgetS, 0);
+  return [
+    ...[...run]
+      .filter((name) => !budgeted.has(name))
+      .map(
+        (name) =>
+          `[AGENT FIX]: scripts/verify.sh runs step \`${name}\`, which has no {name, budgetS} entry in ${MANIFEST} \`steps\`. Add one.`,
+      ),
+    ...[...budgeted]
+      .filter((name) => !run.has(name))
+      .map(
+        (name) =>
+          `[AGENT FIX]: ${MANIFEST} budgets step \`${name}\`, which scripts/verify.sh does not run. Restore the step, or remove the entry if the gate moved.`,
+      ),
+    ...steps
+      .filter((step) => !(step.budgetS > 0))
+      .map(
+        (step) =>
+          `[AGENT FIX]: ${MANIFEST} step \`${step.name}\` needs a budgetS in seconds above 0.`,
+      ),
+    ...(total > MAX_BUDGET_S
+      ? [
+          `[AGENT FIX]: the verify step budgets in ${MANIFEST} add up to ${total} s; the limit is ${MAX_BUDGET_S} s. Make the slow step faster instead of raising budgets.`,
+        ]
+      : []),
+  ];
+}
+
+/** Each top-level directory holding code (git ls-files) must be a root. */
+function rootProblems(roots) {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (listed.status !== 0)
+    return [
+      `[AGENT FIX]: git ls-files failed, so the manifest roots could not be checked: ${listed.stderr.trim()}`,
+    ];
+  const unrooted = new Map();
+  for (const file of listed.stdout.split('\0')) {
+    const [directory] = file.split('/');
+    if (!file.includes('/') || !CODE.test(file) || roots.includes(directory))
+      continue;
+    if (!unrooted.has(directory) && existsSync(join(repoRoot, file)))
+      unrooted.set(directory, file);
+  }
+  return [...unrooted].map(
+    ([directory, file]) =>
+      `[AGENT FIX]: ${directory}/ holds code (${file}) but is not in ${MANIFEST} \`roots\`, so no gate scans it. Add "${directory}" to roots.`,
+  );
+}
+
+/** CI runs in the Playwright image of the pinned @playwright/test. */
+function checkPlaywrightImage() {
+  const pkg = JSON.parse(read('package.json') ?? '{}');
+  const version = pkg.devDependencies?.['@playwright/test'];
+  return requireText(
+    '.github/workflows/ci.yml',
+    `mcr.microsoft.com/playwright:v${version}-noble`,
+    'CI must run in the image of the pinned @playwright/test, so the browsers and the VRT stills match the ones scripts/vrt.sh uses.',
+  );
 }
 
 /** Strictness flags stay on in both TypeScript configs. */

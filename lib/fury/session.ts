@@ -2,8 +2,8 @@ import { Container } from 'pixi.js';
 import { random } from '../game/content';
 import { FURY_SOUNDS, type FurySound } from './audio/sound';
 import { visionAt, visionNumber } from './gear/visions';
-import { bossTrack } from './music';
-import { overtime, realmArt, plusOneAt, realmAt } from './realms';
+import { bossTrack, TRACKS, type TrackId } from './music';
+import { overtime, realmArt, plusOneAt, realmAt, REALMS } from './realms';
 import {
   choosePerk,
   createFury,
@@ -47,6 +47,10 @@ const GORE_RAIN = visionNumber('rain');
 /** What comes out of an organ when it meets the track. */
 const RAIN_BLOOD = 0xc81e2e;
 
+function isTrack(key: string): key is TrackId {
+  return key in TRACKS;
+}
+
 /** 0 when unhurt, 1 when the next hit kills. */
 function dangerOf(s: FuryState) {
   const { hearts, maxHearts } = s.pony;
@@ -78,6 +82,10 @@ export class FurySession {
   private vision = 0;
   private paused = false;
   private closed = false;
+  /** Where simulation time comes from: the audio clock, unless `drive` swapped it. */
+  private clock = () => this.sound.now();
+  /** Loads the run has started that have not settled yet, for `assetsIdle`. */
+  private readonly pending = new Set<Promise<unknown>>();
   /** Called when the run reaches a phase the page has to react to. */
   onPhase: (phase: Phase) => void = () => {};
 
@@ -97,7 +105,7 @@ export class FurySession {
       document.fonts.load('40px "Lilita One"'),
     ]);
     if (this.closed) return;
-    for (const path of LOOT_ART) void this.art.load(path);
+    for (const path of LOOT_ART) this.track(this.art.load(path));
     this.show = this.build();
     voiceAmbience(this.show);
     this.enterRealm(true);
@@ -187,7 +195,48 @@ export class FurySession {
   /** Starts the clock and the frame loop. Call from a tap so audio can play. */
   start() {
     this.sound.startClock();
-    this.stage.app.ticker.add(this.frame);
+    this.stage.app.ticker.add(this.tick);
+  }
+
+  /**
+   * Test seam, after `mount`: unhooks the run from the ticker and the audio
+   * clock. From then on it moves only when `frame` is called, up to the time
+   * `clock` returns; the renderer keeps drawing whatever is there.
+   */
+  drive(clock: () => number) {
+    this.clock = clock;
+    this.stage.app.ticker.remove(this.tick);
+  }
+
+  /** Test seam: undoes `drive` and calls `start`, which zeroes the audio clock. */
+  undrive() {
+    this.clock = () => this.sound.now();
+    this.start();
+  }
+
+  /** Tooling seam: fetches every world's art, every sound and every track. */
+  async preloadAll() {
+    const tracks = Object.keys(TRACKS).filter(isTrack);
+    await Promise.all([
+      ...REALMS.map((realm) => this.art.prepareRealm(realm)),
+      this.art.prepareActors(['sun']),
+      this.sound.load([...FURY_SOUNDS, ...tracks]),
+    ]);
+  }
+
+  /** Test seam: settles once every load the run has started has finished. */
+  async assetsIdle() {
+    while (this.pending.size > 0) await Promise.allSettled(this.pending);
+  }
+
+  /** Remembers a load until it settles. A failure still surfaces as before. */
+  private track(work: Promise<unknown>) {
+    this.pending.add(work);
+    const settle = () => this.pending.delete(work);
+    void work.then(settle, (error: unknown) => {
+      settle();
+      throw error;
+    });
   }
 
   /** Delivers a tap on one side. */
@@ -221,18 +270,19 @@ export class FurySession {
     const next = realmAt(route, stop + 1);
     const dark = this.state.muts.includes('dark');
     this.vision = visionNumber(visionAt(this.state.seed, stop, dark));
-    void this.art.prepareRealm(realm).then(() => {
+    const backdrop = this.art.prepareRealm(realm).then(() => {
       if (this.closed) return;
       this.stage.setBackdrop(this.art.get(realmArt(realm.id)), instant);
       show.arena.setRealm(realm.id);
       show.arena.plague.active = this.state.muts.includes('plague');
       show.arena.rain.active = this.vision === GORE_RAIN;
       show.arena.doom.stop = stop;
-      void this.art.prepareRealm(next);
+      this.track(this.art.prepareRealm(next));
     });
+    this.track(backdrop);
     const guest = plusOneAt(route, stop);
-    if (guest) void this.art.prepareActors([guest.actor]);
-    void this.sound.load([realm.music, bossTrack(stop), next.music]);
+    if (guest) this.track(this.art.prepareActors([guest.actor]));
+    this.track(this.sound.load([realm.music, bossTrack(stop), next.music]));
     show.gore.wipe();
     show.lens.clear();
     show.cast.clear();
@@ -271,18 +321,26 @@ export class FurySession {
     else show.banner.prompt(null);
   }
 
-  private readonly frame = () => {
+  private readonly tick = () =>
+    this.frame(this.stage.app.ticker.deltaMS / 1000);
+
+  /**
+   * One frame: steps the run up to the clock, calling `beforeStep` ahead of
+   * each step, then moves every view on by `elapsed` seconds (at most 0.05).
+   * The ticker calls it; a test seam calls it after `drive`.
+   */
+  frame(elapsed: number, beforeStep?: (s: FuryState) => void) {
     const show = this.show;
     if (!show || this.closed) return;
     const s = this.state;
-    const now = this.sound.now();
+    const now = this.clock();
     for (let guard = 0; s.time + STEP <= now && guard < 600; guard += 1) {
+      beforeStep?.(s);
       stepFury(s);
       for (const ev of s.events) this.handle(show, ev);
       s.events.length = 0;
     }
-    const elapsed = Math.min(0.05, this.stage.app.ticker.deltaMS / 1000);
-    const dt = this.paused ? 0 : elapsed;
+    const dt = this.paused ? 0 : Math.min(0.05, elapsed);
     const layout = this.stage.layout;
     this.coach(show);
     ambience(show, s);
@@ -322,14 +380,14 @@ export class FurySession {
     });
     show.grade.update(dt, s.time, layout.width, layout.height);
     this.stage.frame(dt);
-  };
+  }
 
   /** Stops the loop and frees the renderer and its pictures. */
   dispose() {
     if (this.closed) return;
     this.closed = true;
     if (this.show) {
-      this.stage.app.ticker.remove(this.frame);
+      this.stage.app.ticker.remove(this.tick);
       this.show.supers.clear();
       this.show.gore.dispose();
       this.show.arena.dispose();

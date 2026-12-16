@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Runs the out-of-band `.ast-grep/rules` and fails on any match the baseline in
- * `.ast-grep/lint-baseline.json` does not already cover.
+ * Runs the out-of-band `.ast-grep/rules` over the manifest's code roots and
+ * fails on any match the baseline in `.ast-grep/lint-baseline.json` does not
+ * already cover.
  *
  * The rules live outside oxlint so no oxlint directive can silence them; the
  * ast-grep suppression comment is rejected by
@@ -11,6 +12,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { codeRoots } from '../../tooling/gates/roots.mjs';
 import {
   entriesGate,
   fieldsOf,
@@ -43,7 +45,7 @@ runRatchet(
 function scan(root) {
   const result = spawnSync(
     join(root, 'node_modules', '.bin', 'ast-grep'),
-    ['scan', '--json=stream'],
+    ['scan', '--json=stream', ...codeRoots(root)],
     { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
   );
   const parsed = result.stdout

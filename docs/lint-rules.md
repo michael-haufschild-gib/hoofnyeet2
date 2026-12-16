@@ -100,33 +100,20 @@ why the old value was wrong.
 Twenty source files per folder forced the trees below. Each folder is named for
 what it owns, so a new module has one obvious home.
 
-| Folder                        | Owns                                                                       |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| `lib/game/`                   | the run itself: state, stepping, camera, audio, storage, sharing           |
-| `lib/game/catalogue/`         | static definitions: relics, worlds, hats, rules, machinery, escalation     |
-| `lib/game/art/`               | drawing primitives and poses: geometry, rig, terrain, trampoline           |
-| `lib/game/crash/`             | the post-landing physics collaborators behind `CrashWorld`                 |
-| `lib/game/renderer/`          | the Pixi layers and asset caches behind `GameRenderer`                     |
-| `lib/game/session/`           | the frame loop, input, preferences and progression behind `GameController` |
-| `lib/game/effects/`           | per-frame effect systems                                                   |
-| `lib/game/effects/motion/`    | pure pose functions, one per effect                                        |
-| `lib/game/effects/shows/`     | scripted set pieces                                                        |
-| `lib/game/effects/slapstick/` | the landing slapstick                                                      |
-| `lib/game/effects/shaders/`   | shader sources and pipeline warm-up                                        |
-| `app/screens/`                | one component per screen, plus the hooks the page composes                 |
-| `app/panels/`                 | one component per modal panel                                              |
-
-Browser tests import some modules by their dev-server path (`/lib/game/...`),
-so moving a file means updating those strings as well as the import graph.
+| Folder            | Owns                                                                          |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `lib/fury/`       | the brawl's simulation, rules, chart, save and the session that clocks it     |
+| `lib/fury/gear/`  | perks, feats, mutators, ranks and the tour                                    |
+| `lib/fury/view/`  | the Pixi presentation: stage, HUD, cast, arena, supers, shaders               |
+| `lib/fury/audio/` | the sound device, `FurySound`                                                 |
+| `lib/game/`       | modules of the original game Fury still imports (`tooling/gates/closure.mjs`) |
+| `app/fury/`       | Fury's React screens                                                          |
+| `app/`            | the page entry and `app/shell.css`                                            |
 
 ## Exemptions
 
 Each exemption records the condition that ends it.
 
-- `components/ui/` and `hooks/` are written by the shadcn CLI and rewritten by
-  `pnpm dlx shadcn add`, so a hand-made fix there is erased on the next
-  component pull. They are outside the lint roots. Add them once the project
-  stops regenerating them.
 - Flat spec files under `tests/` are exempt from the folder budget: a spec per
   feature, laid out flat, is the runner's convention rather than the unnamed
   growth the rule exists to catch. Helper folders under `tests/` are budgeted.

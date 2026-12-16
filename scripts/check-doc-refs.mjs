@@ -4,14 +4,16 @@
  * no longer exists.
  *
  * Agents follow these pointers literally: a remediation message naming a moved
- * file sends the fix to the wrong place. Markdown is checked for backticked
- * paths; guardrail configs (`primitives.yaml`, `.ast-grep/rules`,
- * `.dependency-cruiser.cjs`) for bare paths. `primitives.yaml#name` anchors
- * must name a registered primitive.
+ * file sends the fix to the wrong place. Markdown (the root docs and every
+ * document under a code root of tooling/gates/manifest.json, such as a
+ * package's AGENTS.md) is checked for backticked paths; guardrail configs
+ * (`primitives.yaml`, `.ast-grep/rules`, `.dependency-cruiser.cjs`) for bare
+ * paths. `primitives.yaml#name` anchors must name a registered primitive.
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { readManifest, rootDirectories } from '../tooling/gates/roots.mjs';
 import { repoRootOf } from './guardrails/ratchet.mjs';
 
 const MARKDOWN_SOURCES = [
@@ -41,17 +43,30 @@ const CONTROL_FILES = new Set([
   '.dependency-cruiser.cjs',
 ]);
 
-const BARE_PATH =
-  /(?<![\w/.-])((?:app|lib|tests|scripts|components|hooks|docs|lint-rules|prototypes|\.ast-grep|\.guardrails|\.repo-policies|\.github|\.githooks)\/[\w@./-]*\w|primitives\.yaml(?:#[\w-]+)?)(?![\w*])/g;
+/** Path prefixes a bare path starts with, besides the manifest roots. */
+const BARE_PREFIXES = [
+  'components',
+  'hooks',
+  'docs',
+  'prototypes',
+  '.ast-grep',
+  '.guardrails',
+  '.repo-policies',
+  '.github',
+  '.githooks',
+];
 const BACKTICKED = /`([^`\n]+)`/g;
 const NOT_A_PATH = /\s|[*<>{}$()=|]|\.\.\.|^(?:https?:|\/|~|@|-|\.\.|#)/;
 
 const repoRoot = repoRootOf(process.argv.slice(2));
+const BARE_PATH = barePathPattern();
 const ignoredRoots = gitignoredRoots();
 const primitiveNames = registeredPrimitives();
 
 const problems = [
-  ...expand(MARKDOWN_SOURCES).flatMap((file) => check(file, backtickedPaths)),
+  ...expand([...MARKDOWN_SOURCES, ...rootDirectories(repoRoot)]).flatMap(
+    (file) => check(file, backtickedPaths),
+  ),
   ...expand(CONFIG_SOURCES).flatMap((file) => check(file, barePaths)),
 ];
 
@@ -123,15 +138,22 @@ function expand(sources) {
 
 /** Lists Markdown and YAML files below a directory, sorted. */
 function listDocuments(directory) {
-  return readdirSync(join(repoRoot, directory), {
-    recursive: true,
-    withFileTypes: true,
-  })
-    .filter((entry) => entry.isFile() && /\.(md|ya?ml)$/.test(entry.name))
-    .map((entry) =>
-      join(entry.parentPath, entry.name).slice(repoRoot.length + 1),
-    )
-    .sort();
+  return globSync(`${directory}/**/*.{md,yml,yaml}`, {
+    cwd: repoRoot,
+    exclude: ['**/node_modules/**'],
+  }).sort();
+}
+
+/** Bare repository paths: a manifest root or a known prefix, then a path. */
+function barePathPattern() {
+  const prefixes = [...readManifest(repoRoot).roots, ...BARE_PREFIXES]
+    .filter((prefix) => extname(prefix) === '')
+    .map((prefix) => prefix.replaceAll('.', '\\.'))
+    .join('|');
+  return new RegExp(
+    `(?<![\\w/.-])((?:${prefixes})\\/[\\w@./-]*\\w|primitives\\.yaml(?:#[\\w-]+)?)(?![\\w*])`,
+    'g',
+  );
 }
 
 /** Top-level directories `.gitignore` marks as generated, such as `dist/`. */

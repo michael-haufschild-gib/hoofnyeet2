@@ -8,11 +8,7 @@
  * rather than finish the work.
  */
 
-import {
-  isAuthoredSource,
-  isLintRuleFile,
-  isVendoredComponent,
-} from './helpers.js';
+import { isAuthoredSource, isLintRuleFile } from './helpers.js';
 
 const DOCUMENTED_DECLARATIONS = new Map([
   ['FunctionDeclaration', 'Exported function'],
@@ -164,7 +160,6 @@ export const noCommentedOutCode = {
     },
   },
   create(context) {
-    if (isVendoredComponent(context)) return {};
     const sourceCode = context.sourceCode;
     return {
       Program() {
@@ -201,7 +196,6 @@ export const noDeferredWorkComments = {
     },
   },
   create(context) {
-    if (isVendoredComponent(context)) return {};
     const sourceCode = context.sourceCode;
     return {
       Program() {
@@ -271,7 +265,7 @@ export const noRedundantComment = {
     },
   },
   create(context) {
-    if (isVendoredComponent(context) || isLintRuleFile(context)) return {};
+    if (isLintRuleFile(context)) return {};
     const check = (node) =>
       reportRedundantComment(context, node, declarationNameOf(node));
     return {

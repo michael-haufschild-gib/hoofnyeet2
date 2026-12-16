@@ -8,7 +8,7 @@ message: >-
   in lib/game/game-state.ts, `AudioId` in lib/game/catalogue/audio-assets.ts), or
   derive one from the catalogue array the same way (see
   primitives.yaml#catalogue-ids).
-files: ['app/**', 'lib/**']
+files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
 rule:
   all:
     - any:

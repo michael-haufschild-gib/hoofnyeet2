@@ -8,10 +8,10 @@ The materials atlas generated September 7, 2026 contains ordinary hay, a wooden 
 
 ## Reused Slot effects
 
-Explicit user authorization, September 7, 2026, to reuse effects from `monetisation/projects/slot/packages/pixi-runtime/src`.
+Explicit user authorization, September 7, 2026, to reuse effects from `monetisation/projects/slot/packages/pixi-runtime/src`. A `quarry:` path was deleted with the original game; read it with `git show 2db1d57:<path>`.
 
-- `shaders/symbol/impact/kapowBurstFilter.ts` and `shaders/core/filterVertex.ts`: comic rays, halftone ring and manual progress uniforms. Adaptation in `lib/game/effects/comic-burst.ts`; source blending changed to transparent standalone output.
-- `particles/presets.ts`: shard lifetime/gravity and sparkle-tail curves. Adaptation in `lib/game/effects/impact-effects.ts`.
+- `shaders/symbol/impact/kapowBurstFilter.ts` and `shaders/core/filterVertex.ts`: comic rays, halftone ring and manual progress uniforms. Adaptation in `quarry:lib/game/effects/comic-burst.ts`; source blending changed to transparent standalone output.
+- `particles/presets.ts`: shard lifetime/gravity and sparkle-tail curves. Adaptation in `quarry:lib/game/effects/impact-effects.ts`.
 - `particles/presetsAmbient.ts`: short-lived growing smoke/dust behavior.
 
 No remote Slot sprite-library frames are bundled. Their service was unavailable and source provenance was not established.
@@ -53,7 +53,7 @@ Two original, individually generated organ characters extend the existing injury
 
 Additional shader adaptations use the same explicit Slot reuse authorization:
 
-- The contact lens in `lib/game/effects/impact-lens.ts` adds bounded impact refraction using recorded event time. It is disabled before gameplay is affected by a reduced rendering budget.
+- The contact lens in `quarry:lib/game/effects/impact-lens.ts` adds bounded impact refraction using recorded event time. It is disabled before gameplay is affected by a reduced rendering budget.
 - The local black-hole and ghost vortex in `lib/game/effects/shaders/portal-vortex.ts` adapts polar spiral/noise techniques from Slot's `featurePortalVortexFilter` and reverses at the recorded ability release.
 - `lib/game/effects/shaders/flame-mesh.ts` adapts fire-noise and warm/hot color grading from `pixi-runtime/src/shaders/anticipation/fireShaderFilter.ts`. Two locally transformed meshes keep rocket exhaust on the illustrated nozzle lips without filter render targets. Shader resources have explicit reset/disposal ownership; no independent clocks or timers were added.
 
@@ -61,7 +61,7 @@ Three further original illustrations support the world-specific spectator cartoo
 
 The afterlife queue's turnstile housing is another original built-in generation. Its separately animated bone arms use the existing bone illustration. The transparent housing is 84×256 pixels / 10,854 bytes; the manifest preserves the full prompt and authored axle coordinates, and its lossless master remains in the same carnage masters directory. It loads with shared finale art during world preparation.
 
-Finite ignition fire/smoke in `lib/game/effects/combustion.ts` shares the same Slot-derived fire-noise family as rocket exhaust. Both use `fire-noise.ts` and the native scene-mesh binding in `scene-mesh.ts`. Ignition adds no artwork download or independent event clock; bounded local meshes sample the recorded contact origin and age.
+Finite ignition fire/smoke in `quarry:lib/game/effects/combustion.ts` shares the same Slot-derived fire-noise family as rocket exhaust. Both use `fire-noise.ts` and the native scene-mesh binding in `scene-mesh.ts`. Ignition adds no artwork download or independent event clock; bounded local meshes sample the recorded contact origin and age.
 
 The liquid-spray pass adds three more individually generated alpha illustrations: a glossy cherry-red droplet, irregular jelly splat, and gold-filled molar. Full prompts and source/original/master paths are in the carnage manifest. The optimized96/192/128-pixel runtime assets total11,976 bytes and load with prepared-world art. Their rotations, ground contacts and magnetic curves are sampled from existing recorded cues. Existing eyes, bones, material debris and floor marks remain; no additional physics bodies are created.
 

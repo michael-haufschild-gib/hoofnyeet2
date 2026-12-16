@@ -206,9 +206,11 @@ void test('tin hats turn up one world after the dark one and then never stop mul
   assert.ok(tinHatShare(92) > tinHatShare(48) + 0.2);
   assert.equal(tinHatShare(900), 0.85);
   const grid = { beat: 0.5, zero: 0 };
-  const early = composeWave(REALMS[0], 40, 3, grid, 0, { tierCap: 8, bars: 4 });
+  const [farm] = REALMS;
+  if (farm === undefined) throw new Error('REALMS is empty');
+  const early = composeWave(farm, 40, 3, grid, 0, { tierCap: 8, bars: 4 });
   assert.equal(early.filter((note) => note.hard).length, 0);
-  const late = composeWave(REALMS[0], 140, 3, grid, 0, { tierCap: 8, bars: 4 });
+  const late = composeWave(farm, 140, 3, grid, 0, { tierCap: 8, bars: 4 });
   const share = late.filter((note) => note.hard).length / late.length;
   assert.ok(share > 0.4 && share < 0.95, 'share ' + share);
   assert.ok(late.every((note) => !note.hard || note.kind !== 'vip'));

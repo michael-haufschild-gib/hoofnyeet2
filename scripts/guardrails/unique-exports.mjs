@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Keeps exported function names unique across app/ and lib/.
+ * Keeps exported function names unique across shipped code: the manifest's
+ * `shipped` roots (app, lib, and the src of every package and game).
  *
  * Two exports with one name make auto-import pick at random and let a caller
  * bind the wrong implementation without a type error. Names that were already
@@ -8,6 +9,7 @@
  */
 
 import ts from 'typescript';
+import { shippedRoots } from '../../tooling/gates/roots.mjs';
 import { listSourceFiles, parseSource } from './source-files.mjs';
 import { entriesGate, keyOf, repoRootOf, runRatchet } from './ratchet.mjs';
 
@@ -15,7 +17,7 @@ const argv = process.argv.slice(2);
 const repoRoot = repoRootOf(argv);
 
 const owners = new Map();
-for (const file of listSourceFiles(repoRoot, ['app', 'lib'])) {
+for (const file of listSourceFiles(repoRoot, shippedRoots(repoRoot))) {
   for (const name of exportedFunctionNames(parseSource(repoRoot, file))) {
     owners.set(name, [...(owners.get(name) ?? []), file]);
   }

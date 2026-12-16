@@ -1,0 +1,11 @@
+id: no-wait-for-timeout
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: `waitForTimeout` makes a browser test race the machine it runs
+  on. Wait for the condition itself: a web-first assertion such as
+  `await expect(locator).toBeVisible()`, `expect.poll`, `page.waitForFunction`,
+  or move a held run with `window.__fury.seekTick` (tests/browser/fury-fixtures.ts).
+files: ['tests/**', 'packages/*/tests/**', 'games/*/tests/**']
+rule:
+  pattern: $TARGET.waitForTimeout($$$ARGS)

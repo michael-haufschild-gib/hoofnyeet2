@@ -2,13 +2,23 @@
 /**
  * Plays the brawl headlessly with bots of differing skill. A death restarts
  * the level it happened on, as it does for a player, so the measure is how
- * many attempts each level costs. Run with:
- * node --import tsx scripts/fury-balance.mjs [seeds] [skill] [levels]
+ * many attempts each level costs. Run with node --import tsx:
+ *
+ *   scripts/fury-balance.mjs [--seeds 12] [--skill <name>] [--levels 12]
+ *   scripts/fury-balance.mjs --json --seeds 200 [--out <file>]
+ *
+ * --json writes per skill and level the clear rate, first-try rate, attempts,
+ * hurts per attempt and seconds to clear, each with a seeded bootstrap 95 %
+ * CI over the seeds, to tests/golden/fury/balance.json (the W0 baseline later
+ * balance runs must stay inside).
  */
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { choosePerk, createFury, stepFury, tapFury } from '../lib/fury/sim.ts';
 import { kickable } from '../lib/fury/kick.ts';
-import { REACH, STEP, STRIKE } from '../lib/fury/tuning.ts';
-import { random } from '../lib/game/content.ts';
+import { REACH, RULES, STEP, STRIKE } from '../lib/fury/tuning.ts';
+import { hashSeed, random } from '../lib/game/content.ts';
+import { writeGenerated } from '../tests/support/golden.ts';
 
 /**
  * sigma: timing error in seconds. aim: how far from the beat they aim, as a
@@ -146,6 +156,7 @@ function watch(s, seen) {
     const key = COUNTED[ev.type];
     if (key) seen[key] += 1;
     if (ev.type === 'rank') seen.rank = ev.grade;
+    if (ev.type === 'phase' && ev.phase === 'clear') seen.clearAt = s.time;
   }
   s.events.length = 0;
   if (s.time < s.fury.until) seen.raging += STEP;
@@ -163,7 +174,14 @@ function playLevel(seed, skill, resume, attempt) {
     seen: new Map(),
     lastTap: { '-1': -1, 1: -1 },
   };
-  const seen = { tricks: 0, raging: 0, supers: 0, hurts: 0, rank: '-' };
+  const seen = {
+    tricks: 0,
+    raging: 0,
+    supers: 0,
+    hurts: 0,
+    rank: '-',
+    clearAt: null,
+  };
   while (s.phase !== 'dead' && s.stop === level && s.time < 400) {
     stepFury(s);
     watch(s, seen);
@@ -181,6 +199,7 @@ export function playCampaign(seed, skill, levels = 12) {
     attempts: [],
     hurts: [],
     ranks: [],
+    seconds: [],
     time: 0,
     tricks: 0,
     raging: 0,
@@ -193,11 +212,13 @@ export function playCampaign(seed, skill, levels = 12) {
     let cleared = false;
     let hurts = 0;
     let rank = '-';
+    let seconds = null;
     while (!cleared && tries < GIVE_UP) {
       tries += 1;
       const run = playLevel(seed, skill, resume, tries);
       hurts += run.hurts;
       rank = run.rank;
+      seconds = run.clearAt;
       cleared = run.cleared;
       state = run.s;
       resume = run.s.checkpoint;
@@ -209,6 +230,7 @@ export function playCampaign(seed, skill, levels = 12) {
     out.attempts.push(cleared ? tries : Infinity);
     out.hurts.push(hurts / tries);
     out.ranks.push(rank);
+    out.seconds.push(seconds);
     if (!cleared) break;
   }
   const tally = state?.tally;
@@ -272,10 +294,77 @@ function report(name, results, levels) {
   );
 }
 
-if (import.meta.url === 'file://' + process.argv[1]) {
-  const seeds = Number(process.argv[2] ?? 12);
-  const only = process.argv[3];
-  const levels = Number(process.argv[4] ?? 12);
+const RESAMPLES = 1000;
+
+const round = (x) => Math.round(x * 1e4) / 1e4;
+
+/** Mean of one metric over the seeds, with a percentile bootstrap 95 % CI. */
+function estimate(values, label) {
+  const n = values.length;
+  if (n === 0) return null;
+  const roll = random(hashSeed('fury-balance:' + label));
+  const means = [];
+  for (let b = 0; b < RESAMPLES; b += 1) {
+    let sum = 0;
+    for (let i = 0; i < n; i += 1) sum += values[Math.floor(roll() * n)];
+    means.push(sum / n);
+  }
+  means.sort((a, b) => a - b);
+  const mean = round(values.reduce((a, b) => a + b, 0) / n);
+  const lo = round(means[Math.floor(RESAMPLES * 0.025)]);
+  return { n, mean, lo, hi: round(means[Math.ceil(RESAMPLES * 0.975) - 1]) };
+}
+
+/** One level's row: rates over every seed, the rest over the seeds that got there. */
+function levelRow(results, level, label) {
+  const tries = (r) => r.attempts[level];
+  const reached = results.filter((r) => r.attempts.length > level);
+  const cleared = reached.filter((r) => Number.isFinite(tries(r)));
+  const metric = (name, list, pick) =>
+    estimate(list.map(pick), `${label}:${level}:${name}`);
+  return {
+    level: level + 1,
+    reached: reached.length,
+    clear: metric('clear', results, (r) => (Number.isFinite(tries(r)) ? 1 : 0)),
+    firstTry: metric('firstTry', reached, (r) => (tries(r) === 1 ? 1 : 0)),
+    attempts: metric('attempts', cleared, tries),
+    hurts: metric('hurts', reached, (r) => r.hurts[level]),
+    seconds: metric('seconds', cleared, (r) => r.seconds[level]),
+  };
+}
+
+/** Campaigns on seeds 1000, 1007, 1014, … */
+function campaigns(seeds, skill, levels) {
+  const seed = (i) => 1000 + i * 7;
+  return Array.from({ length: seeds }, (_, i) =>
+    playCampaign(seed(i), skill, levels),
+  );
+}
+
+async function writeJson({ seeds, levels, skills, out }) {
+  const report = {
+    about:
+      'scripts/fury-balance.mjs --json: per skill and level, mean and bootstrap 95 % CI',
+    rules: RULES,
+    seeds: { count: seeds, first: 1000, step: 7 },
+    levels,
+    giveUp: GIVE_UP,
+    bootstrap: { resamples: RESAMPLES, confidence: 0.95 },
+    skills: {},
+  };
+  for (const [name, skill] of skills) {
+    const results = campaigns(seeds, skill, levels);
+    const rows = Array.from({ length: levels }, (_, i) =>
+      levelRow(results, i, name),
+    );
+    report.skills[name] = rows;
+    const clear = rows.map((row) => row.clear?.mean.toFixed(2)).join(' ');
+    process.stdout.write(`${name.padEnd(8)} clear rate per level ${clear}\n`);
+  }
+  await writeGenerated(resolve(out), report);
+}
+
+function writeText({ seeds, levels, skills }) {
   const head = Array.from({ length: levels }, (_, i) =>
     String(i + 1).padStart(3),
   ).join('');
@@ -287,11 +376,35 @@ if (import.meta.url === 'file://' + process.argv[1]) {
       head +
       '\n',
   );
-  for (const [name, skill] of Object.entries(SKILLS)) {
-    if (only && only !== name) continue;
-    const results = [];
-    for (let i = 0; i < seeds; i += 1)
-      results.push(playCampaign(1000 + i * 7, skill, levels));
-    report(name, results, levels);
-  }
+  for (const [name, skill] of skills)
+    report(name, campaigns(seeds, skill, levels), levels);
+}
+
+if (import.meta.url === 'file://' + process.argv[1]) {
+  const { values } = parseArgs({
+    options: {
+      seeds: { type: 'string', default: '12' },
+      skill: { type: 'string' },
+      levels: { type: 'string', default: '12' },
+      json: { type: 'boolean', default: false },
+      out: {
+        type: 'string',
+        default: resolve(
+          import.meta.dirname,
+          '../tests/golden/fury/balance.json',
+        ),
+      },
+    },
+  });
+  const { skill, out, json } = values;
+  const skills = Object.entries(SKILLS).filter(
+    ([name]) => !skill || skill === name,
+  );
+  const run = {
+    seeds: Number(values.seeds),
+    levels: Number(values.levels),
+    skills,
+    out,
+  };
+  await (json ? writeJson(run) : writeText(run));
 }

@@ -1,57 +1,109 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig, devices } from '@playwright/test';
-import { localUrl } from './scripts/local-url.mjs';
+
+/**
+ * Fury's browser tests: tests/browser/fury-*.spec.ts. The classic specs beside
+ * them are not run. Each run builds the game in e2e mode, which keeps
+ * window.__fury, into E2E_OUT_DIR (dist-e2e) and serves it on E2E_PORT (a free
+ * port in 4300-4399), so dist/ and the dev server on 1355 are never touched.
+ *
+ * VRT=1 is scripts/vrt.sh inside the Playwright image: it runs only the
+ * stills, against a build the script made beforehand. Baselines are never
+ * written unless --update-snapshots is passed.
+ */
+
+/** True when nothing listens on `port`. Synchronous: workers re-read this file. */
+function isFree(port: number) {
+  const probe = `require('net').createServer().once('error', () => process.exit(1)).listen(${port}, '127.0.0.1', () => process.exit(0))`;
+  try {
+    execFileSync(process.execPath, ['-e', probe], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function freePort() {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const port = 4300 + Math.floor(Math.random() * 100);
+    if (isFree(port)) return port;
+  }
+  throw new Error(
+    'No free port in 4300-4399 for the e2e server; set E2E_PORT.',
+  );
+}
+
+process.env.E2E_PORT ??= String(freePort());
+const port = Number(process.env.E2E_PORT);
+const vrt = process.env.VRT === '1';
+const outDir = process.env.E2E_OUT_DIR ?? 'dist-e2e';
+const results = process.env.E2E_RESULTS ?? 'output/playwright';
+const origin = `http://127.0.0.1:${port}`;
+
+const vite = 'node_modules/.bin/vite';
+const serve = vrt
+  ? `python3 -m http.server ${port} --bind 127.0.0.1 --directory ${outDir}`
+  : `${vite} build --mode e2e --outDir ${outDir} --emptyOutDir --logLevel warn && ${vite} preview --outDir ${outDir} --port ${port} --strictPort`;
+
+/** Smoke and pose in every engine; desktop sizes, the devices' own DPR. */
+const engines = [
+  { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+  { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+  { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+].map((project) => ({
+  ...project,
+  testMatch: [
+    'tests/browser/fury-smoke.spec.ts',
+    'tests/browser/fury-pose.spec.ts',
+  ],
+}));
+
+/** The stills: chromium on SwiftShader at 1280x720 and DPR 1, 2 % of pixels. */
+const stills = {
+  name: 'stills',
+  testMatch: 'tests/browser/fury-stills.spec.ts',
+  use: {
+    ...devices['Desktop Chrome'],
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+    launchOptions: {
+      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    },
+  },
+};
+
 export default defineConfig({
-  testDir: './tests/browser',
-  timeout: 60000,
-  expect: { timeout: 10000 },
-  fullyParallel: false,
-  workers: 1,
+  testDir: '.',
+  testMatch: 'tests/browser/fury-*.spec.ts',
+  timeout: 90_000,
+  expect: {
+    timeout: 15_000,
+    toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
+  },
+  updateSnapshots: 'none',
+  snapshotPathTemplate: '{testFileDir}/__screenshots__/{arg}{ext}',
+  forbidOnly: true,
+  retries: 0,
+  workers: vrt ? 1 : 3,
   reporter: [
     ['list'],
-    ['html', { outputFolder: 'output/playwright/report', open: 'never' }],
+    ['html', { outputFolder: results + '/report', open: 'never' }],
   ],
-  outputDir: 'output/playwright/results',
+  outputDir: results + '/results',
   use: {
-    baseURL: localUrl(),
-    ignoreHTTPSErrors: true,
-    // Per-action canvas snapshots can delay native taps enough to miss a cue.
-    // Keep action/error traces; explicit screenshots cover visual inspection.
-    trace: { mode: 'retain-on-failure', screenshots: false, snapshots: false },
+    baseURL: origin,
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1440, height: 1000 },
-      },
-    },
-    {
-      name: 'firefox',
-      use: {
-        ...devices['Desktop Firefox'],
-        viewport: { width: 1440, height: 1000 },
-      },
-    },
-    {
-      name: 'webkit',
-      use: {
-        ...devices['Desktop Safari'],
-        viewport: { width: 1440, height: 1000 },
-      },
-    },
-    {
-      name: 'phone',
-      use: { ...devices['iPhone 13'], defaultBrowserType: 'webkit' },
-    },
-    {
-      name: 'phone-landscape',
-      use: {
-        ...devices['Pixel 7'],
-        viewport: { width: 915, height: 412 },
-        defaultBrowserType: 'chromium',
-      },
-    },
-  ],
+  projects: vrt ? [stills] : engines,
+  webServer: {
+    command: serve,
+    url: origin + '/',
+    env: { HOST: '127.0.0.1', PORT: String(port) },
+    reuseExistingServer: false,
+    timeout: 240_000,
+    stdout: 'ignore',
+    // python3 http.server logs every request on stderr.
+    stderr: vrt ? 'ignore' : 'pipe',
+  },
 });

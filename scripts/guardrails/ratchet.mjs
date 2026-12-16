@@ -36,6 +36,13 @@ export function repoRootOf(argv) {
   return resolve(value);
 }
 
+/** `argv` without `--root <dir>`, for scripts that take paths as arguments. */
+export function argsWithoutRoot(argv) {
+  const index = argv.indexOf('--root');
+  if (index === -1) return argv;
+  return [...argv.slice(0, index), ...argv.slice(index + 2)];
+}
+
 /** Joins the fields of a composite key. */
 export function keyOf(...fields) {
   return fields.join(KEY_SEPARATOR);

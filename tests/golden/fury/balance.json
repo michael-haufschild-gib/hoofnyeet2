@@ -1,0 +1,670 @@
+{
+  "about": "scripts/fury-balance.mjs --json: per skill and level, mean and bootstrap 95 % CI",
+  "rules": 1,
+  "seeds": { "count": 200, "first": 1000, "step": 7 },
+  "levels": 12,
+  "giveUp": 30,
+  "bootstrap": { "resamples": 1000, "confidence": 0.95 },
+  "skills": {
+    "masher": [
+      {
+        "level": 1,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.52, "lo": 0.455, "hi": 0.59 },
+        "attempts": { "n": 200, "mean": 1.87, "lo": 1.72, "hi": 2.045 },
+        "hurts": { "n": 200, "mean": 2.8287, "lo": 2.6858, "hi": 2.9705 },
+        "seconds": { "n": 200, "mean": 29.0141, "lo": 28.6116, "hi": 29.3967 }
+      },
+      {
+        "level": 2,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.285, "lo": 0.23, "hi": 0.345 },
+        "attempts": { "n": 200, "mean": 2.98, "lo": 2.73, "hi": 3.23 },
+        "hurts": { "n": 200, "mean": 2.9745, "lo": 2.851, "hi": 3.0999 },
+        "seconds": { "n": 200, "mean": 26.8128, "lo": 26.4276, "hi": 27.1988 }
+      },
+      {
+        "level": 3,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.04, "lo": 0.015, "hi": 0.07 },
+        "attempts": { "n": 200, "mean": 6.8, "lo": 6.335, "hi": 7.285 },
+        "hurts": { "n": 200, "mean": 4.0669, "lo": 3.9477, "hi": 4.1821 },
+        "seconds": { "n": 200, "mean": 30.5254, "lo": 29.9253, "hi": 31.1281 }
+      },
+      {
+        "level": 4,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 0.995, "lo": 0.985, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.035, "lo": 0.015, "hi": 0.065 },
+        "attempts": { "n": 199, "mean": 7.5226, "lo": 6.9648, "hi": 8.1357 },
+        "hurts": { "n": 200, "mean": 4.2823, "lo": 4.1715, "hi": 4.3966 },
+        "seconds": { "n": 199, "mean": 29.5561, "lo": 29.1186, "hi": 30.0337 }
+      },
+      {
+        "level": 5,
+        "reached": 199,
+        "clear": { "n": 200, "mean": 0.59, "lo": 0.525, "hi": 0.655 },
+        "firstTry": { "n": 199, "mean": 0.0101, "lo": 0, "hi": 0.0251 },
+        "attempts": { "n": 118, "mean": 12.3305, "lo": 11.0593, "hi": 13.5847 },
+        "hurts": { "n": 199, "mean": 5.3853, "lo": 5.2552, "hi": 5.5145 },
+        "seconds": { "n": 118, "mean": 31.5015, "lo": 30.9699, "hi": 32.0263 }
+      },
+      {
+        "level": 6,
+        "reached": 118,
+        "clear": { "n": 200, "mean": 0.335, "lo": 0.275, "hi": 0.4 },
+        "firstTry": { "n": 118, "mean": 0, "lo": 0, "hi": 0 },
+        "attempts": { "n": 67, "mean": 13.9254, "lo": 12.2388, "hi": 15.6716 },
+        "hurts": { "n": 118, "mean": 5.7652, "lo": 5.5796, "hi": 5.9533 },
+        "seconds": { "n": 67, "mean": 34.9851, "lo": 33.981, "hi": 36.0256 }
+      },
+      {
+        "level": 7,
+        "reached": 67,
+        "clear": { "n": 200, "mean": 0.2, "lo": 0.145, "hi": 0.26 },
+        "firstTry": { "n": 67, "mean": 0, "lo": 0, "hi": 0 },
+        "attempts": { "n": 40, "mean": 15.15, "lo": 12.825, "hi": 17.525 },
+        "hurts": { "n": 67, "mean": 6.0032, "lo": 5.7648, "hi": 6.2689 },
+        "seconds": { "n": 40, "mean": 32.8019, "lo": 31.6785, "hi": 34.0965 }
+      },
+      {
+        "level": 8,
+        "reached": 40,
+        "clear": { "n": 200, "mean": 0.165, "lo": 0.115, "hi": 0.22 },
+        "firstTry": { "n": 40, "mean": 0.025, "lo": 0, "hi": 0.075 },
+        "attempts": { "n": 33, "mean": 10.5758, "lo": 8.5758, "hi": 12.6667 },
+        "hurts": { "n": 40, "mean": 5.5424, "lo": 5.1824, "hi": 5.8917 },
+        "seconds": { "n": 33, "mean": 32.397, "lo": 31.072, "hi": 33.5308 }
+      },
+      {
+        "level": 9,
+        "reached": 33,
+        "clear": { "n": 200, "mean": 0.11, "lo": 0.07, "hi": 0.16 },
+        "firstTry": { "n": 33, "mean": 0, "lo": 0, "hi": 0 },
+        "attempts": { "n": 22, "mean": 10.6364, "lo": 8.4545, "hi": 13.2273 },
+        "hurts": { "n": 33, "mean": 5.9406, "lo": 5.5075, "hi": 6.3749 },
+        "seconds": { "n": 22, "mean": 34.5962, "lo": 33.0299, "hi": 36.122 }
+      },
+      {
+        "level": 10,
+        "reached": 22,
+        "clear": { "n": 200, "mean": 0.11, "lo": 0.07, "hi": 0.155 },
+        "firstTry": { "n": 22, "mean": 0.1364, "lo": 0, "hi": 0.2727 },
+        "attempts": { "n": 22, "mean": 6.2727, "lo": 4.5909, "hi": 8.2727 },
+        "hurts": { "n": 22, "mean": 5.0675, "lo": 4.5012, "hi": 5.6881 },
+        "seconds": { "n": 22, "mean": 29.9144, "lo": 28.6996, "hi": 30.9765 }
+      },
+      {
+        "level": 11,
+        "reached": 22,
+        "clear": { "n": 200, "mean": 0.11, "lo": 0.07, "hi": 0.16 },
+        "firstTry": { "n": 22, "mean": 0, "lo": 0, "hi": 0 },
+        "attempts": { "n": 22, "mean": 7.7273, "lo": 6.2273, "hi": 9.3182 },
+        "hurts": { "n": 22, "mean": 5.4213, "lo": 4.9368, "hi": 5.9105 },
+        "seconds": { "n": 22, "mean": 32.4223, "lo": 31.0689, "hi": 33.9879 }
+      },
+      {
+        "level": 12,
+        "reached": 22,
+        "clear": { "n": 200, "mean": 0.11, "lo": 0.07, "hi": 0.15 },
+        "firstTry": { "n": 22, "mean": 0.0455, "lo": 0, "hi": 0.1364 },
+        "attempts": { "n": 22, "mean": 7.4545, "lo": 5.8636, "hi": 9.0909 },
+        "hurts": { "n": 22, "mean": 5.5628, "lo": 4.9535, "hi": 6.2206 },
+        "seconds": { "n": 22, "mean": 32.7606, "lo": 30.4716, "hi": 35.2576 }
+      }
+    ],
+    "novice": [
+      {
+        "level": 1,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.95, "lo": 0.92, "hi": 0.98 },
+        "attempts": { "n": 200, "mean": 1.055, "lo": 1.025, "hi": 1.095 },
+        "hurts": { "n": 200, "mean": 0.8508, "lo": 0.715, "hi": 0.99 },
+        "seconds": { "n": 200, "mean": 28.087, "lo": 27.7608, "hi": 28.4196 }
+      },
+      {
+        "level": 2,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.855, "lo": 0.81, "hi": 0.9 },
+        "attempts": { "n": 200, "mean": 1.17, "lo": 1.11, "hi": 1.23 },
+        "hurts": { "n": 200, "mean": 1.3158, "lo": 1.1842, "hi": 1.4517 },
+        "seconds": { "n": 200, "mean": 26.8701, "lo": 26.5556, "hi": 27.2137 }
+      },
+      {
+        "level": 3,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.745, "lo": 0.685, "hi": 0.8 },
+        "attempts": { "n": 200, "mean": 1.33, "lo": 1.245, "hi": 1.415 },
+        "hurts": { "n": 200, "mean": 1.6408, "lo": 1.5117, "hi": 1.7742 },
+        "seconds": { "n": 200, "mean": 31.3055, "lo": 30.7895, "hi": 31.8628 }
+      },
+      {
+        "level": 4,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.76, "lo": 0.705, "hi": 0.815 },
+        "attempts": { "n": 200, "mean": 1.335, "lo": 1.25, "hi": 1.425 },
+        "hurts": { "n": 200, "mean": 1.7067, "lo": 1.5608, "hi": 1.8392 },
+        "seconds": { "n": 200, "mean": 29.8591, "lo": 29.4565, "hi": 30.2942 }
+      },
+      {
+        "level": 5,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.485, "lo": 0.415, "hi": 0.555 },
+        "attempts": { "n": 200, "mean": 2.04, "lo": 1.865, "hi": 2.23 },
+        "hurts": { "n": 200, "mean": 2.3965, "lo": 2.2449, "hi": 2.5401 },
+        "seconds": { "n": 200, "mean": 33.2737, "lo": 32.79, "hi": 33.7992 }
+      },
+      {
+        "level": 6,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.505, "lo": 0.44, "hi": 0.575 },
+        "attempts": { "n": 200, "mean": 2.155, "lo": 1.95, "hi": 2.375 },
+        "hurts": { "n": 200, "mean": 2.6652, "lo": 2.4985, "hi": 2.8281 },
+        "seconds": { "n": 200, "mean": 38.9202, "lo": 38.2846, "hi": 39.5224 }
+      },
+      {
+        "level": 7,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.405, "lo": 0.335, "hi": 0.47 },
+        "attempts": { "n": 200, "mean": 2.59, "lo": 2.32, "hi": 2.855 },
+        "hurts": { "n": 200, "mean": 2.9229, "lo": 2.762, "hi": 3.0869 },
+        "seconds": { "n": 200, "mean": 35.6476, "lo": 35.0655, "hi": 36.2893 }
+      },
+      {
+        "level": 8,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.415, "lo": 0.35, "hi": 0.49 },
+        "attempts": { "n": 200, "mean": 2.36, "lo": 2.14, "hi": 2.58 },
+        "hurts": { "n": 200, "mean": 2.939, "lo": 2.7674, "hi": 3.1022 },
+        "seconds": { "n": 200, "mean": 33.81, "lo": 33.2875, "hi": 34.3336 }
+      },
+      {
+        "level": 9,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.395, "lo": 0.33, "hi": 0.465 },
+        "attempts": { "n": 200, "mean": 2.62, "lo": 2.365, "hi": 2.88 },
+        "hurts": { "n": 200, "mean": 3.1637, "lo": 2.9869, "hi": 3.3441 },
+        "seconds": { "n": 200, "mean": 34.9267, "lo": 34.4526, "hi": 35.4261 }
+      },
+      {
+        "level": 10,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.53, "lo": 0.46, "hi": 0.605 },
+        "attempts": { "n": 200, "mean": 2.025, "lo": 1.815, "hi": 2.235 },
+        "hurts": { "n": 200, "mean": 2.8226, "lo": 2.6516, "hi": 3.0002 },
+        "seconds": { "n": 200, "mean": 30.6835, "lo": 30.2016, "hi": 31.132 }
+      },
+      {
+        "level": 11,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.46, "lo": 0.385, "hi": 0.53 },
+        "attempts": { "n": 200, "mean": 2.39, "lo": 2.13, "hi": 2.645 },
+        "hurts": { "n": 200, "mean": 3.1951, "lo": 3.0289, "hi": 3.3649 },
+        "seconds": { "n": 200, "mean": 33.0893, "lo": 32.7132, "hi": 33.4841 }
+      },
+      {
+        "level": 12,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.455, "lo": 0.385, "hi": 0.525 },
+        "attempts": { "n": 200, "mean": 2.405, "lo": 2.17, "hi": 2.68 },
+        "hurts": { "n": 200, "mean": 3.3414, "lo": 3.1583, "hi": 3.5481 },
+        "seconds": { "n": 200, "mean": 35.2797, "lo": 34.5792, "hi": 35.9432 }
+      }
+    ],
+    "casual": [
+      {
+        "level": 1,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.985, "lo": 0.965, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1.015, "lo": 1, "hi": 1.035 },
+        "hurts": { "n": 200, "mean": 0.4125, "lo": 0.3225, "hi": 0.5125 },
+        "seconds": { "n": 200, "mean": 26.5843, "lo": 26.3337, "hi": 26.8826 }
+      },
+      {
+        "level": 2,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.985, "lo": 0.965, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1.015, "lo": 1, "hi": 1.035 },
+        "hurts": { "n": 200, "mean": 0.4725, "lo": 0.3725, "hi": 0.5675 },
+        "seconds": { "n": 200, "mean": 25.8966, "lo": 25.6339, "hi": 26.15 }
+      },
+      {
+        "level": 3,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.985, "lo": 0.965, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1.015, "lo": 1, "hi": 1.035 },
+        "hurts": { "n": 200, "mean": 0.6475, "lo": 0.545, "hi": 0.7475 },
+        "seconds": { "n": 200, "mean": 28.7979, "lo": 28.3277, "hi": 29.2489 }
+      },
+      {
+        "level": 4,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.975, "lo": 0.95, "hi": 0.995 },
+        "attempts": { "n": 200, "mean": 1.03, "lo": 1.005, "hi": 1.06 },
+        "hurts": { "n": 200, "mean": 0.7108, "lo": 0.5992, "hi": 0.82 },
+        "seconds": { "n": 200, "mean": 28.9862, "lo": 28.5846, "hi": 29.4029 }
+      },
+      {
+        "level": 5,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.875, "lo": 0.83, "hi": 0.92 },
+        "attempts": { "n": 200, "mean": 1.14, "lo": 1.085, "hi": 1.195 },
+        "hurts": { "n": 200, "mean": 1.165, "lo": 1.0242, "hi": 1.2992 },
+        "seconds": { "n": 200, "mean": 32.4105, "lo": 31.9565, "hi": 32.8732 }
+      },
+      {
+        "level": 6,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.9, "lo": 0.855, "hi": 0.94 },
+        "attempts": { "n": 200, "mean": 1.11, "lo": 1.065, "hi": 1.16 },
+        "hurts": { "n": 200, "mean": 1.2225, "lo": 1.0783, "hi": 1.3667 },
+        "seconds": { "n": 200, "mean": 38.0483, "lo": 37.4507, "hi": 38.6499 }
+      },
+      {
+        "level": 7,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.86, "lo": 0.81, "hi": 0.905 },
+        "attempts": { "n": 200, "mean": 1.18, "lo": 1.12, "hi": 1.245 },
+        "hurts": { "n": 200, "mean": 1.3267, "lo": 1.1892, "hi": 1.47 },
+        "seconds": { "n": 200, "mean": 34.4107, "lo": 33.9695, "hi": 34.9294 }
+      },
+      {
+        "level": 8,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.82, "lo": 0.765, "hi": 0.87 },
+        "attempts": { "n": 200, "mean": 1.245, "lo": 1.16, "hi": 1.325 },
+        "hurts": { "n": 200, "mean": 1.626, "lo": 1.471, "hi": 1.7695 },
+        "seconds": { "n": 200, "mean": 32.9737, "lo": 32.5003, "hi": 33.4241 }
+      },
+      {
+        "level": 9,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.805, "lo": 0.75, "hi": 0.855 },
+        "attempts": { "n": 200, "mean": 1.29, "lo": 1.205, "hi": 1.39 },
+        "hurts": { "n": 200, "mean": 1.8304, "lo": 1.6763, "hi": 1.9775 },
+        "seconds": { "n": 200, "mean": 34.4316, "lo": 34.0171, "hi": 34.8942 }
+      },
+      {
+        "level": 10,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.86, "lo": 0.81, "hi": 0.905 },
+        "attempts": { "n": 200, "mean": 1.195, "lo": 1.13, "hi": 1.275 },
+        "hurts": { "n": 200, "mean": 1.5804, "lo": 1.4179, "hi": 1.7296 },
+        "seconds": { "n": 200, "mean": 30.27, "lo": 29.8314, "hi": 30.7302 }
+      },
+      {
+        "level": 11,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.775, "lo": 0.72, "hi": 0.83 },
+        "attempts": { "n": 200, "mean": 1.375, "lo": 1.27, "hi": 1.485 },
+        "hurts": { "n": 200, "mean": 1.9595, "lo": 1.7973, "hi": 2.1337 },
+        "seconds": { "n": 200, "mean": 32.3307, "lo": 31.9922, "hi": 32.6878 }
+      },
+      {
+        "level": 12,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.715, "lo": 0.65, "hi": 0.775 },
+        "attempts": { "n": 200, "mean": 1.425, "lo": 1.325, "hi": 1.53 },
+        "hurts": { "n": 200, "mean": 2.0221, "lo": 1.8379, "hi": 2.2138 },
+        "seconds": { "n": 200, "mean": 34.0691, "lo": 33.3039, "hi": 34.7334 }
+      }
+    ],
+    "skilled": [
+      {
+        "level": 1,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.155, "lo": 0.105, "hi": 0.21 },
+        "seconds": { "n": 200, "mean": 24.6756, "lo": 24.4741, "hi": 24.8788 }
+      },
+      {
+        "level": 2,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.145, "lo": 0.09, "hi": 0.205 },
+        "seconds": { "n": 200, "mean": 23.8212, "lo": 23.6018, "hi": 24.0443 }
+      },
+      {
+        "level": 3,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.19, "lo": 0.13, "hi": 0.245 },
+        "seconds": { "n": 200, "mean": 26.3336, "lo": 26.0604, "hi": 26.6325 }
+      },
+      {
+        "level": 4,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.195, "lo": 0.135, "hi": 0.26 },
+        "seconds": { "n": 200, "mean": 27.5185, "lo": 27.1865, "hi": 27.8235 }
+      },
+      {
+        "level": 5,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.3, "lo": 0.215, "hi": 0.385 },
+        "seconds": { "n": 200, "mean": 30.8999, "lo": 30.5648, "hi": 31.2515 }
+      },
+      {
+        "level": 6,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.995, "lo": 0.985, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1.005, "lo": 1, "hi": 1.015 },
+        "hurts": { "n": 200, "mean": 0.3675, "lo": 0.285, "hi": 0.445 },
+        "seconds": { "n": 200, "mean": 35.8126, "lo": 35.3448, "hi": 36.2707 }
+      },
+      {
+        "level": 7,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.405, "lo": 0.31, "hi": 0.51 },
+        "seconds": { "n": 200, "mean": 32.6908, "lo": 32.2698, "hi": 33.1441 }
+      },
+      {
+        "level": 8,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.99, "lo": 0.975, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1.01, "lo": 1, "hi": 1.025 },
+        "hurts": { "n": 200, "mean": 0.4225, "lo": 0.335, "hi": 0.5175 },
+        "seconds": { "n": 200, "mean": 31.8357, "lo": 31.3913, "hi": 32.3024 }
+      },
+      {
+        "level": 9,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.97, "lo": 0.945, "hi": 0.99 },
+        "attempts": { "n": 200, "mean": 1.03, "lo": 1.01, "hi": 1.055 },
+        "hurts": { "n": 200, "mean": 0.58, "lo": 0.4725, "hi": 0.6875 },
+        "seconds": { "n": 200, "mean": 33.4686, "lo": 33.0912, "hi": 33.8541 }
+      },
+      {
+        "level": 10,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.995, "lo": 0.985, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1.005, "lo": 1, "hi": 1.015 },
+        "hurts": { "n": 200, "mean": 0.5525, "lo": 0.45, "hi": 0.6475 },
+        "seconds": { "n": 200, "mean": 29.067, "lo": 28.7033, "hi": 29.4204 }
+      },
+      {
+        "level": 11,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.985, "lo": 0.965, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1.015, "lo": 1, "hi": 1.03 },
+        "hurts": { "n": 200, "mean": 0.6725, "lo": 0.545, "hi": 0.7975 },
+        "seconds": { "n": 200, "mean": 31.4989, "lo": 31.1561, "hi": 31.8188 }
+      },
+      {
+        "level": 12,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 0.975, "lo": 0.95, "hi": 0.995 },
+        "attempts": { "n": 200, "mean": 1.025, "lo": 1.005, "hi": 1.05 },
+        "hurts": { "n": 200, "mean": 0.625, "lo": 0.5125, "hi": 0.745 },
+        "seconds": { "n": 200, "mean": 32.4698, "lo": 31.949, "hi": 32.8953 }
+      }
+    ],
+    "expert": [
+      {
+        "level": 1,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.005, "lo": 0, "hi": 0.015 },
+        "seconds": { "n": 200, "mean": 24.5801, "lo": 24.3888, "hi": 24.77 }
+      },
+      {
+        "level": 2,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.01, "lo": 0, "hi": 0.025 },
+        "seconds": { "n": 200, "mean": 23.69, "lo": 23.4613, "hi": 23.903 }
+      },
+      {
+        "level": 3,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.025, "lo": 0.005, "hi": 0.05 },
+        "seconds": { "n": 200, "mean": 26.3747, "lo": 26.0625, "hi": 26.6617 }
+      },
+      {
+        "level": 4,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.025, "lo": 0.005, "hi": 0.05 },
+        "seconds": { "n": 200, "mean": 27.1532, "lo": 26.7672, "hi": 27.5136 }
+      },
+      {
+        "level": 5,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.04, "lo": 0.01, "hi": 0.07 },
+        "seconds": { "n": 200, "mean": 30.8116, "lo": 30.4395, "hi": 31.1278 }
+      },
+      {
+        "level": 6,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.085, "lo": 0.045, "hi": 0.13 },
+        "seconds": { "n": 200, "mean": 35.6403, "lo": 35.1541, "hi": 36.1225 }
+      },
+      {
+        "level": 7,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.05, "lo": 0.02, "hi": 0.085 },
+        "seconds": { "n": 200, "mean": 32.9346, "lo": 32.5101, "hi": 33.4111 }
+      },
+      {
+        "level": 8,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.065, "lo": 0.035, "hi": 0.1 },
+        "seconds": { "n": 200, "mean": 31.9308, "lo": 31.5175, "hi": 32.324 }
+      },
+      {
+        "level": 9,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.08, "lo": 0.045, "hi": 0.12 },
+        "seconds": { "n": 200, "mean": 33.3645, "lo": 32.965, "hi": 33.7559 }
+      },
+      {
+        "level": 10,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.085, "lo": 0.05, "hi": 0.13 },
+        "seconds": { "n": 200, "mean": 29.4012, "lo": 29.0234, "hi": 29.7518 }
+      },
+      {
+        "level": 11,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.115, "lo": 0.075, "hi": 0.16 },
+        "seconds": { "n": 200, "mean": 31.6164, "lo": 31.2867, "hi": 31.9462 }
+      },
+      {
+        "level": 12,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.12, "lo": 0.075, "hi": 0.165 },
+        "seconds": { "n": 200, "mean": 32.657, "lo": 32.0859, "hi": 33.2189 }
+      }
+    ],
+    "perfect": [
+      {
+        "level": 1,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 24.5494, "lo": 24.3393, "hi": 24.7378 }
+      },
+      {
+        "level": 2,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 23.7285, "lo": 23.524, "hi": 23.92 }
+      },
+      {
+        "level": 3,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 26.4258, "lo": 26.1498, "hi": 26.7126 }
+      },
+      {
+        "level": 4,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.01, "lo": 0, "hi": 0.025 },
+        "seconds": { "n": 200, "mean": 27.3055, "lo": 26.9604, "hi": 27.6339 }
+      },
+      {
+        "level": 5,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0.005, "lo": 0, "hi": 0.015 },
+        "seconds": { "n": 200, "mean": 30.6302, "lo": 30.2818, "hi": 30.9705 }
+      },
+      {
+        "level": 6,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 35.5937, "lo": 35.1274, "hi": 36.0643 }
+      },
+      {
+        "level": 7,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 32.8143, "lo": 32.3802, "hi": 33.2606 }
+      },
+      {
+        "level": 8,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 31.8054, "lo": 31.3739, "hi": 32.2073 }
+      },
+      {
+        "level": 9,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 33.4624, "lo": 33.068, "hi": 33.8849 }
+      },
+      {
+        "level": 10,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 29.0541, "lo": 28.7152, "hi": 29.3885 }
+      },
+      {
+        "level": 11,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 31.4448, "lo": 31.0718, "hi": 31.7824 }
+      },
+      {
+        "level": 12,
+        "reached": 200,
+        "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
+        "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
+        "seconds": { "n": 200, "mean": 33.2128, "lo": 32.572, "hi": 33.8583 }
+      }
+    ]
+  }
+}

@@ -8,6 +8,20 @@ export function courseMediaPath(path: string) {
 }
 
 /**
+ * The bytes of one public media file at this build's version. A response that
+ * is not ok fails with `missing`, the message the player sees.
+ */
+export async function mediaBytes(
+  path: string,
+  signal: AbortSignal,
+  missing: string,
+) {
+  const response = await fetch(courseMediaPath(path), { signal });
+  if (!response.ok) throw new Error(missing);
+  return response.arrayBuffer();
+}
+
+/**
  * Limit one network or native wait to the same 20 seconds used for a sound.
  * Each operation has its own budget. A progressing course on a slow device
  * can take longer. Keep observing late failures, including native operations

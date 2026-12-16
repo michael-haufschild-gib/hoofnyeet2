@@ -3,10 +3,10 @@ language: Tsx
 severity: error
 message: >-
   [AGENT FIX]: Inline `style={{ ... }}` declarations are forbidden in app/. Put
-  styling in app/game-ui.css (or Tailwind classes) and pass only dynamic values
-  as CSS custom properties, `style={{ '--stop-color': value }}`, as
-  app/campaign-route.tsx does (see primitives.yaml#css-custom-properties).
-files: ['app/**']
+  styling in the screen's stylesheet (app/fury/fury.css for Fury, app/shell.css
+  for the page) and pass only dynamic values as CSS custom properties,
+  `style={{ '--stop-color': value }}` (see primitives.yaml#css-custom-properties).
+files: ['app/**', 'packages/*/src/**', 'games/*/src/**']
 rule:
   all:
     - kind: jsx_attribute

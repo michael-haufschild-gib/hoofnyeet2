@@ -3,12 +3,11 @@ language: Tsx
 severity: error
 message: >-
   [AGENT FIX]: Wall-clock reads (`Date.now()`, `performance.now()`, `new Date()`)
-  are forbidden in lib/game outside lib/game/session/ and lib/game/sharing.ts.
-  Take the time or date as a parameter supplied by the session layer
-  (lib/game/session/frame-loop.ts owns the clock), so a run stays a pure
-  function of seed and step (see primitives.yaml#frame-clock).
-files: ['lib/game/**']
-ignores: ['lib/game/session/**', 'lib/game/sharing.ts']
+  are forbidden in lib/game. Take the time or date as a parameter from the
+  caller: `FurySession` in lib/fury/session.ts owns the clock and steps
+  lib/fury/sim.ts by its fixed STEP, so a run stays a pure function of seed and
+  step (see primitives.yaml#frame-clock).
+files: ['lib/game/**', 'games/*/src/sim/**']
 rule:
   any:
     - pattern: Date.now()

@@ -1,0 +1,66 @@
+import { Sprite, type Container, type Texture } from 'pixi.js';
+
+interface Act {
+  age: number;
+  span: number;
+  view: Container;
+  pose: (k: number) => void;
+  done: () => void;
+}
+
+const nothing = () => {};
+
+/** A centred sprite of a picture, scaled to stand `height` world units tall. */
+export function pictureOf(texture: Texture, height: number) {
+  const sprite = new Sprite(texture);
+  sprite.anchor.set(0.5);
+  sprite.scale.set(height / Math.max(1, texture.height));
+  return sprite;
+}
+
+/** Short-lived pictures, each posed by how far through its life it is. */
+export class Acts {
+  private readonly acts: Act[] = [];
+  private readonly layer: Container;
+
+  constructor(layer: Container) {
+    this.layer = layer;
+  }
+
+  /**
+   * Shows `view` for `span` seconds. `pose` is called with 0..1 every
+   * frame and `done` once, just before the picture is destroyed.
+   */
+  play(
+    span: number,
+    view: Container,
+    pose: (k: number) => void,
+    done: () => void = nothing,
+  ) {
+    this.layer.addChild(view);
+    pose(0);
+    this.acts.push({ age: 0, span, view, pose, done });
+  }
+
+  /** Advances every act and removes the finished ones. */
+  update(dt: number) {
+    for (let index = this.acts.length - 1; index >= 0; index -= 1) {
+      const act = this.acts[index];
+      if (!act) continue;
+      act.age += dt;
+      if (act.age < act.span) {
+        act.pose(act.age / act.span);
+        continue;
+      }
+      this.acts.splice(index, 1);
+      act.done();
+      act.view.destroy();
+    }
+  }
+
+  /** Removes everything without finishing it. */
+  clear() {
+    for (const act of this.acts) act.view.destroy();
+    this.acts.length = 0;
+  }
+}

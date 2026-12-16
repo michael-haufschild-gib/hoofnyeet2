@@ -11,7 +11,7 @@ export function localUrl(mode = 'dev') {
   const cli = fileURLToPath(
     new URL('./cli.js', import.meta.resolve('portless')),
   );
-  const name = mode === 'preview' ? 'preview.hoofnyeet' : 'hoofnyeet';
+  const name = mode === 'preview' ? 'preview.hoofnyeet2' : 'hoofnyeet2';
   return execFileSync(process.execPath, [cli, 'get', name], {
     encoding: 'utf8',
   }).trim();

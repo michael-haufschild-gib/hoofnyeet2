@@ -24,6 +24,13 @@ primitives:
     usage: 'GameController in lib/game/controller.ts owns the Storage handle and passes it to readSave / writeSave, which validate, migrate and recover corrupt saves.'
     enforced_by: .ast-grep/rules/no-raw-storage.yml
 
+  - name: fury-save
+    path: lib/fury/save.ts
+    exports: [furyStorage, readFurySave, writeFurySave, bankFuryRun]
+    replaces: 'raw localStorage access for the brawl'
+    usage: 'readFurySave(furyStorage()) validates every field; bankFuryRun folds a finished run into the save before writeFurySave stores it and returns the problem, if any, for the title to show.'
+    enforced_by: .ast-grep/rules/no-raw-storage.yml
+
   - name: incident-store
     path: lib/game/sharing.ts
     exports: [saveIncident, listIncidents, exportClip, shareFile, downloadBlob]

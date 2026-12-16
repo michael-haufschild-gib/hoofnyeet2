@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
-import Home from './page';
+import { lazy, Suspense } from 'react';
+import { FuryApp } from './fury/fury-app';
 import './arcade/browser.css';
 import './globals.css';
 import './game-ui.css';
@@ -29,6 +30,9 @@ import './panels/settings.css';
 import './panels/scrapbook.css';
 import './post/postmark.css';
 import './panels/studio.css';
+import './fury/fury.css';
+
+const Home = lazy(() => import('./page'));
 
 // iOS versions before dynamic viewport units include the address bar in
 // 100vh. Keep the pads in the visible area without following pinch zoom.
@@ -53,4 +57,16 @@ if (!CSS.supports('height', '100dvh')) {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('The game root is missing.');
-createRoot(root).render(<Home />);
+const query = new URLSearchParams(window.location.search);
+const classic =
+  ['classic', 'seed', 'mode', 'v', 'incident'].some((key) => query.has(key)) ||
+  Reflect.get(window, '__hoofClassic') === true;
+createRoot(root).render(
+  classic ? (
+    <Suspense fallback={null}>
+      <Home />
+    </Suspense>
+  ) : (
+    <FuryApp />
+  ),
+);

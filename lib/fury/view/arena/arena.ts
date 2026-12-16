@@ -1,0 +1,198 @@
+import type { Container, Renderer, Texture } from 'pixi.js';
+import { WorldAtmosphere } from '../../../game/effects/shaders/world-atmosphere';
+import type { RealmId } from '../../realms';
+import type { FuryArt } from '../art';
+import type { Layout } from '../stage';
+import { Crowd } from './crowd';
+import { DoomSun } from './doom';
+import { Evidence } from './evidence';
+import { Flyby } from './flyby';
+import { GoreRain } from './gore-rain';
+import { Ground } from './ground';
+import { Litter } from './litter';
+import { Milepost } from './milepost';
+import { Omens } from './omens';
+import { Props } from './props';
+import { Radar } from './radar';
+import { Plague } from './rain';
+import { SafetySign } from './sign';
+
+/** What a fan looks like after standing in the gore rain. */
+const RAINED_ON = 0xc81e2e;
+
+/** World units of spare track drawn past each edge, for shake and zoom. */
+const MARGIN = 260;
+
+/** Layers the arena draws into, back to front. */
+export interface ArenaLayers {
+  /** Screen space, behind the world. */
+  air: Container;
+  back: Container;
+  terrain: Container;
+  decor: Container;
+}
+
+/**
+ * Everything the fight stands on and in front of: the weather, the crowd
+ * behind its fence, the track and the clutter along it.
+ */
+export class Arena {
+  readonly crowd: Crowd;
+  readonly props: Props;
+  readonly plague: Plague;
+  /** Blood and organs out of a clear sky, when the level is seen that way. */
+  readonly rain: GoreRain;
+  /** Called with the world x of every organ that hits the track. */
+  onSplat: (x: number) => void = () => {};
+  readonly doom = new DoomSun();
+  readonly omens: Omens;
+  private readonly flyby: Flyby;
+  readonly radar: Radar;
+  readonly milepost = new Milepost();
+  readonly sign = new SafetySign();
+  private readonly litter = new Litter();
+  private readonly evidence = new Evidence();
+  private readonly ground: Ground;
+  private readonly sky = new WorldAtmosphere();
+  private readonly renderer: Renderer;
+  /** The world the arena is dressed as. */
+  realm: RealmId = 'farm';
+  private readonly knocks: { at: number; x: number; dir: number }[] = [];
+  private clock = 0;
+  /** Distance the track has rolled under the pony, in world units. */
+  scroll = 0;
+  /** Units per second the track is rolling, while the pony travels. */
+  speed = 0;
+
+  constructor(
+    layers: ArenaLayers,
+    art: FuryArt,
+    renderer: Renderer,
+    roll: () => number,
+  ) {
+    this.renderer = renderer;
+    this.ground = new Ground(renderer);
+    this.crowd = new Crowd(art);
+    this.props = new Props(art, roll);
+    this.plague = new Plague(art, roll);
+    this.plague.onLand = (x) => {
+      this.crowd.knock(x - this.scroll, x < 0 ? -1 : 1);
+      this.crowd.splash(x, 0x7ed321, 0.12);
+    };
+    this.omens = new Omens(art);
+    this.flyby = new Flyby(art, roll);
+    this.radar = new Radar(art, roll);
+    this.rain = new GoreRain(art, renderer, roll);
+    this.rain.onLand = (x, texture) => {
+      const tall = (30 * texture.height) / Math.max(1, texture.width);
+      this.leave(texture, x, 30, tall);
+      this.crowd.splash(x, RAINED_ON, 0.14);
+      this.onSplat(x);
+    };
+    this.crowd.view.y = this.ground.view.y;
+    layers.air.addChild(
+      this.sky.view,
+      this.doom.view,
+      this.rain.code,
+      this.flyby.view,
+    );
+    layers.back.addChild(
+      this.crowd.view,
+      this.sign.view,
+      this.radar.view,
+      this.milepost.view,
+      this.omens.view,
+      this.plague.view,
+    );
+    layers.terrain.addChild(this.ground.view);
+    layers.decor.addChild(
+      this.props.view,
+      this.litter.view,
+      this.evidence.view,
+      this.rain.view,
+    );
+  }
+
+  /** Rebuilds the arena for a world. Its pictures must already be loaded. */
+  setRealm(id: RealmId) {
+    this.realm = id;
+    this.scroll = 0;
+    this.speed = 0;
+    this.ground.setRealm(id);
+    this.crowd.setRealm(id);
+    this.props.setRealm(id);
+    this.litter.clear();
+    this.evidence.clear();
+    this.plague.clear();
+    this.rain.clear();
+    this.sign.reset();
+    this.milepost.clear();
+    this.sky.prepare(this.renderer, id);
+  }
+
+  /** Plants the leaving board `x` world units from the pony. */
+  depart(name: string, was: number, x: number) {
+    this.milepost.raise(name, was, x + this.scroll);
+  }
+
+  /** Has forensics tag the spot where somebody died, if they are free. */
+  tag(x: number, depth: number) {
+    if (Math.abs(x) > 44) this.evidence.mark(x + this.scroll, depth);
+  }
+
+  /** Leaves a picture lying on the track at a world position. */
+  leave(texture: Texture, x: number, width: number, height: number) {
+    return this.litter.drop(texture, x + this.scroll, width, height);
+  }
+
+  /** Knocks a fan out of the stand a moment from now, as a body arrives. */
+  knockLater(x: number, dir: number, delay: number) {
+    this.knocks.push({ at: this.clock + delay, x, dir });
+  }
+
+  private deliver() {
+    for (let i = this.knocks.length - 1; i >= 0; i -= 1) {
+      const knock = this.knocks[i];
+      if (!knock || knock.at > this.clock) continue;
+      this.crowd.knock(knock.x, knock.dir);
+      this.knocks.splice(i, 1);
+    }
+  }
+
+  /** Advances the scenery. `phase` is how far through the beat the music is. */
+  update(time: number, dt: number, layout: Layout, phase: number) {
+    this.clock = time;
+    this.scroll += this.speed * dt;
+    const half = layout.span + MARGIN;
+    this.deliver();
+    this.ground.update(half, this.scroll);
+    this.crowd.update({ time, dt, half, scroll: this.scroll, phase });
+    this.props.update(time, dt, this.scroll);
+    this.litter.update(this.scroll, dt);
+    this.evidence.update(this.scroll, dt);
+    this.plague.update(dt, layout.span, layout.ground / layout.zoom);
+    this.rain.update(dt, layout);
+    this.flyby.update(dt, time, layout);
+    this.omens.update(time, dt, this.scroll);
+    this.sign.update(time, this.scroll);
+    this.radar.update(time, dt, this.scroll);
+    this.milepost.update(dt, this.scroll);
+    this.doom.update(time, dt, layout);
+    this.sky.update(
+      this.realm,
+      time,
+      layout.width,
+      layout.ground,
+      this.scroll,
+      false,
+      1,
+    );
+  }
+
+  /** Frees the printed track and the weather shader. */
+  dispose() {
+    this.ground.dispose();
+    this.sky.dispose();
+    this.rain.dispose();
+  }
+}

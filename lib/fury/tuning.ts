@@ -1,0 +1,39 @@
+/**
+ * Shared constants of the brawl. Durations are seconds, distances are world
+ * units measured from the pony, which stands at x = 0 on the ground line y = 0.
+ */
+
+/** Fixed simulation step. Every run is a pure function of seed and step count. */
+export const STEP = 1 / 120;
+/** Farthest distance at which a kick still connects. */
+export const REACH = 184;
+/** Outer edge of the zone that grades a kick as perfect. */
+export const SWEET = 118;
+/** Where an attacker stands exactly on its beat. */
+export const STRIKE = 92;
+/** Distance at which an unkicked attacker hurts the pony. */
+export const CONTACT = 68;
+/** Attackers enter the world here, beyond every supported aspect ratio. */
+export const SPAWN = 560;
+/** Lockout after kicking at nothing. */
+export const WHIFF_LOCK = 0.26;
+/** Minimum gap between two connected kicks. */
+export const KICK_LOCK = 0.07;
+/** A tap this early before an attacker enters reach still connects. */
+export const EARLY_GRACE = 0.07;
+/** A tap that arrives during a lockout waits this long for it to end. */
+export const BUFFER = 0.14;
+/** Seconds of mercy after a hit lands on the pony. */
+export const INVULN = 1.2;
+/** A line drive bowls through attackers this far behind its victim. */
+export const DRIVE_SPAN = 300;
+/** Speed of a line-driven body. */
+export const DRIVE_SPEED = 1500;
+/** Radius of a kicked bomb. */
+export const BLAST = 170;
+/** Seconds the fury lasts once the meter fills. */
+export const FURY_TIME = 9;
+/** Hearts a fresh pony starts with. */
+export const HEARTS = 3;
+/** Beat length used when no soundtrack supplies one (144 BPM). */
+export const DEFAULT_BEAT = 60 / 144;

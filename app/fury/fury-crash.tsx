@@ -1,0 +1,50 @@
+import { Component, Fragment, type ReactNode } from 'react';
+
+interface CrashProps {
+  children: ReactNode;
+}
+
+interface CrashState {
+  broken: boolean;
+  /** Times the game has been dug up again, which remounts it from scratch. */
+  lives: number;
+}
+
+/**
+ * Catches whatever the brawl throws while React is drawing or tidying up, so
+ * that a fault costs the player a trip to the title and not the whole page.
+ */
+export class FuryCrash extends Component<CrashProps, CrashState> {
+  override state: CrashState = { broken: false, lives: 0 };
+
+  /** Any error below here swaps the game for the apology. */
+  static getDerivedStateFromError(): Partial<CrashState> {
+    return { broken: true };
+  }
+
+  private readonly revive = () => {
+    this.setState((old) => ({ broken: false, lives: old.lives + 1 }));
+  };
+
+  override render() {
+    if (!this.state.broken)
+      return <Fragment key={this.state.lives}>{this.props.children}</Fragment>;
+    return (
+      <main className="fury">
+        <section className="fury-crash" role="alert">
+          <h1>The game has died</h1>
+          <p>
+            Natural causes. Probably. Every level you cleared is still cleared.
+          </p>
+          <button
+            type="button"
+            className="fury-button fury-play"
+            onClick={this.revive}
+          >
+            Dig it up
+          </button>
+        </section>
+      </main>
+    );
+  }
+}

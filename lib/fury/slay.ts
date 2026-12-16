@@ -1,0 +1,180 @@
+import { FURY_TIME, REACH } from './tuning';
+import type { PerkId } from './perks';
+import type { Cause, Enemy, EnemyKind, FuryState, Grade } from './types';
+
+/** Kills that count as yeeting like a boss: a body kicked into more bodies. */
+const BOWLED: readonly Cause[] = ['drive', 'return', 'trick'];
+
+/** Points a kill is worth before combo, grade and chain multipliers. */
+const BOUNTY: Record<EnemyKind, number> = {
+  grunt: 100,
+  runner: 150,
+  tank: 300,
+  flyer: 150,
+  dodger: 250,
+  bomber: 150,
+  thrower: 300,
+  shot: 50,
+  vip: 0,
+  pinata: 500,
+  boss: 5000,
+};
+
+/** Coins a kill drops outright, before the every-sixth-kill bonus. */
+const PURSE: Partial<Record<EnemyKind, number>> = {
+  tank: 2,
+  thrower: 2,
+  pinata: 10,
+  boss: 25,
+};
+
+/** Seconds honey can add to one rampage. */
+const GLAZE_CAP = 4;
+
+/**
+ * Seconds a swing stays forgiven after its target was taken away: as long as
+ * it takes to notice and call off a tap that was already on its way.
+ */
+const FORGIVE = 0.45;
+
+/**
+ * Something other than the player's kick has dealt with an attacker they may
+ * already be swinging at. That swing is not a whiff.
+ */
+export function excuse(s: FuryState, e: Enemy) {
+  if (e.d > REACH + e.v * FORGIVE) return;
+  s.pony.excused[e.side] = s.time + FORGIVE;
+}
+
+/** Tells the show a held perk has just done its thing. */
+export function perkFired(s: FuryState, perk: PerkId) {
+  s.events.push({ type: 'proc', perk });
+}
+
+/** True while the pony is on a rampage: it kicks everything and fears nothing. */
+export function furious(s: FuryState) {
+  return s.time < s.fury.until;
+}
+
+/** Feeds the power meter; a full meter arms the super for the next tap. */
+export function stokeFury(s: FuryState, amount: number) {
+  const fury = s.fury;
+  if (furious(s) || fury.armed || amount <= 0) return;
+  fury.meter = Math.min(1, fury.meter + amount * s.mods.furyGain);
+  if (fury.meter < 1) return;
+  fury.armed = true;
+  s.events.push({ type: 'armed', weapon: fury.weapon });
+}
+
+/** Starts a rampage that lasts `seconds`. */
+export function startRampage(s: FuryState, seconds: number) {
+  const fury = s.fury;
+  fury.rage = 0;
+  fury.stretch = 0;
+  s.tape.length = 0;
+  fury.until = s.time + seconds;
+  s.events.push({ type: 'fury', on: true });
+}
+
+/** Honey glaze: a kill on a rampage buys it a little longer, up to a point. */
+function glaze(s: FuryState) {
+  const fury = s.fury;
+  const more = Math.min(s.mods.glaze, GLAZE_CAP - fury.stretch);
+  if (!furious(s) || more <= 0) return;
+  fury.stretch += more;
+  fury.until += more;
+}
+
+/**
+ * Banks style towards a rampage, which starts the moment the gauge is full.
+ * The early levels have few bodies to work with, so each counts for more.
+ */
+export function stokeRage(s: FuryState, amount: number) {
+  const fury = s.fury;
+  if (furious(s)) return;
+  const eager = 1 + 2 / (1 + s.stop);
+  fury.rage = Math.min(1, fury.rage + amount * eager * s.mods.rageGain);
+  if (fury.rage >= 1) startRampage(s, FURY_TIME * s.mods.furyTime);
+}
+
+/** Pays coins at a spot in the world. */
+export function payCoins(s: FuryState, n: number, x: number, y: number) {
+  const amount = Math.round(n * s.mods.coins);
+  if (amount <= 0) return;
+  s.tally.coins += amount;
+  s.events.push({ type: 'coins', n: amount, x, y });
+}
+
+function killPoints(s: FuryState, e: Enemy, grade: Grade, chain: number) {
+  const combo = 1 + Math.min(s.tally.combo, 60) * 0.05;
+  const timing = grade === 'perfect' ? 2 : 1;
+  const bowling = 1 + (Math.min(chain, 9) - 1) * 0.5;
+  const madness = 1 + s.muts.length * 0.1;
+  const raw =
+    BOUNTY[e.kind] * combo * timing * bowling * s.mods.score * madness;
+  return Math.round(raw / 10) * 10;
+}
+
+function dropCoins(s: FuryState, e: Enemy) {
+  const bonus = s.tally.kills % 6 === 0 ? 1 : 0;
+  const teeth = s.mods.teeth ? 1 : 0;
+  payCoins(s, (PURSE[e.kind] ?? 0) + bonus + teeth, e.x, e.y + 60);
+}
+
+/**
+ * Removes an attacker from play and banks everything its death is worth.
+ * `chain` is its place in a multi-kill, starting at 1.
+ */
+export function slay(
+  s: FuryState,
+  e: Enemy,
+  cause: Cause,
+  grade: Grade,
+  chain = 1,
+) {
+  const index = s.enemies.indexOf(e);
+  if (index < 0) return;
+  s.enemies.splice(index, 1);
+  if (cause !== 'kick') excuse(s, e);
+  const points = e.kind === 'vip' ? 0 : killPoints(s, e, grade, chain);
+  s.tally.score += points;
+  s.tally.kills += 1;
+  glaze(s);
+  if (e.kind === 'boss') s.tally.bosses += 1;
+  s.events.push({
+    type: 'kill',
+    uid: e.uid,
+    actor: e.actor,
+    kind: e.kind,
+    side: e.side,
+    x: e.x,
+    y: e.y,
+    cause,
+    grade,
+    chain,
+    points,
+  });
+  dropCoins(s, e);
+  if (chain <= 1 || cause === 'super') return;
+  stokeFury(s, 0.012);
+  if (BOWLED.includes(cause)) stokeRage(s, 0.014);
+}
+
+/** Ends a streak, and costs the style a sloppy moment deserves. */
+export function breakCombo(s: FuryState) {
+  if (s.tally.combo >= 5) s.events.push({ type: 'broken', n: s.tally.combo });
+  s.tally.combo = 0;
+  s.tape.length = 0;
+  if (!furious(s)) s.fury.rage = Math.max(0, s.fury.rage - 0.2);
+}
+
+const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 300, 400, 500];
+
+/** Counts one connected kick towards the streak. */
+export function growCombo(s: FuryState) {
+  s.tally.combo += 1;
+  s.tally.hits += 1;
+  s.tally.bestCombo = Math.max(s.tally.bestCombo, s.tally.combo);
+  if (MILESTONES.includes(s.tally.combo))
+    s.events.push({ type: 'combo', n: s.tally.combo });
+}

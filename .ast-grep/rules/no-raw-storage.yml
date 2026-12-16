@@ -10,7 +10,12 @@ message: >-
   primitives.yaml#save-storage).
 files: ['app/**', 'lib/**']
 ignores:
-  ['lib/game/controller.ts', 'lib/game/storage.ts', 'lib/game/sharing.ts']
+  [
+    'lib/game/controller.ts',
+    'lib/game/storage.ts',
+    'lib/game/sharing.ts',
+    'lib/fury/save.ts',
+  ]
 rule:
   any:
     - kind: identifier

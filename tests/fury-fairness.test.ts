@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { placeEnemy } from '../lib/fury/paths';
+import { kickable } from '../lib/fury/kick';
+import { createFury, tapFury } from '../lib/fury/sim';
+import { furious, slay } from '../lib/fury/slay';
+import { CONTACT, REACH, STRIKE } from '../lib/fury/tuning';
+import type { Enemy, FuryEvent, FuryState, Path } from '../lib/fury/types';
+import { bodyCount, coronersNote, pauseTip } from '../lib/fury/view/quips';
+import { playFury, stepOnce } from './support/fury-bot';
+
+/** Seconds a thumb needs between two taps on the same pad. */
+const THUMB = 0.2;
+
+function firstAttacker(seed: number) {
+  const s = createFury({ seed });
+  while (s.enemies.length === 0) stepOnce(s);
+  const found = s.enemies[0];
+  if (!found) throw new Error('nobody turned up to be kicked');
+  return found;
+}
+
+function lateBy(template: Enemy, path: Path, v: number, late: number) {
+  const e: Enemy = { ...template, path, v, at: 10, shove: null, wait: false };
+  placeEnemy(e, 10 + late);
+  return e.d;
+}
+
+/** Whoever is still walking in on the side of the kick that just landed. */
+function onTheHeels(s: FuryState) {
+  const { side, at } = s.pony.lastKick;
+  return s.enemies.filter((e) => {
+    if (e.side !== side || e.crossed || e.kind === 'vip' || e.hp <= 0)
+      return false;
+    const inbound = ['march', 'dash', 'swoop'].includes(e.path.type);
+    return inbound && e.at < at + THUMB - 1e-6;
+  });
+}
+
+void test('a tap a tenth of a second late still lands, however fast the attacker came in', () => {
+  const template = firstAttacker(7);
+  const paths: Path[] = [
+    { type: 'march' },
+    { type: 'dash' },
+    { type: 'swoop' },
+    { type: 'lunge', d: 320, span: 0.45 },
+  ];
+  for (const path of paths) {
+    for (const v of [180, 420, 760, 1100, 1600]) {
+      const label = path.type + ' at ' + v;
+      assert.equal(lateBy(template, path, v, 0), STRIKE, label);
+      const d = lateBy(template, path, v, 0.1);
+      assert.ok(d > CONTACT, label + ' was already at ' + d.toFixed(1));
+      assert.ok(d < STRIKE, label + ' never closed in');
+    }
+  }
+});
+
+void test('once a kick lands, nobody else walks in on that side faster than a thumb can tap', () => {
+  let kicks = 0;
+  for (const seed of [11, 2024]) {
+    const s = createFury({ seed });
+    let seen = s.pony.lastKick.at;
+    playFury(s, (now) => {
+      const kick = now.pony.lastKick;
+      if (kick.at === seen) return now.stop >= 9;
+      seen = kick.at;
+      if (furious(now)) return false;
+      kicks += 1;
+      const rushed = onTheHeels(now).map((e) => (e.at - kick.at).toFixed(3));
+      assert.deepEqual(rushed, [], 'level ' + (now.stop + 1));
+      return now.stop >= 9;
+    });
+    assert.equal(s.phase === 'dead', false, 'seed ' + seed + ' died');
+  }
+  assert.ok(kicks > 300, 'only ' + kicks + ' kicks were checked');
+});
+
+void test('the body count is remarked on once as it passes each round number, biggest first', () => {
+  assert.equal(bodyCount(98, 99), null);
+  assert.equal(bodyCount(99, 100)?.title, '100 BODIES');
+  assert.equal(bodyCount(100, 101), null);
+  assert.equal(bodyCount(90, 260)?.title, '250 BODIES');
+  assert.equal(bodyCount(999, 1004)?.title, '1,000 BODIES');
+  assert.ok((bodyCount(4999, 5000)?.sub.length ?? 0) > 3);
+});
+
+void test('the pause menu always has a line of advice, and cycles through all of it', () => {
+  const tips = new Set<string>();
+  for (let n = 0; n < 60; n += 1) {
+    const tip = pauseTip(n);
+    assert.ok(tip.length >= 12 && tip.length <= 80, tip);
+    tips.add(tip);
+  }
+  assert.ok(tips.size >= 10, 'only ' + tips.size + ' different tips');
+});
+
+void test('the coroner tells a masher to stop mashing and a bystander to watch the pads', () => {
+  const masher = createFury({ seed: 3 });
+  masher.tally.whiffs = 30;
+  masher.tally.hits = 9;
+  assert.match(coronersNote(masher), /thin air 30 times/);
+  const bystander = createFury({ seed: 3 });
+  bystander.tally.hits = 2;
+  assert.match(coronersNote(bystander), /pad lights up/);
+  const sloppy = createFury({ seed: 3 });
+  sloppy.tally.hits = 40;
+  sloppy.tally.perfects = 10;
+  assert.match(coronersNote(sloppy), /PERFECT/);
+  const sharp = createFury({ seed: 3 });
+  sharp.tally.hits = 40;
+  sharp.tally.perfects = 36;
+  assert.equal(coronersNote(sharp), pauseTip(0));
+});
+
+/** Seconds until an attacker walks into reach of an ordinary kick. */
+function secondsOut(e: Enemy) {
+  return (e.d - REACH) / Math.max(1, e.v);
+}
+
+/** Steps until somebody is between `least` and `most` seconds out of reach. */
+function waitFor(s: FuryState, least: number, most: number) {
+  for (let guard = 0; guard < 4000; guard += 1) {
+    const found = s.enemies.find((e) => {
+      const out = secondsOut(e);
+      return e.path.type === 'march' && out >= least && out <= most;
+    });
+    if (found) return found;
+    stepOnce(s);
+  }
+  throw new Error('nobody walked into range');
+}
+
+function kicksIn(events: readonly FuryEvent[]) {
+  return events.flatMap((ev) => (ev.type === 'kick' ? [ev] : []));
+}
+
+function stepFor(s: FuryState, seconds: number) {
+  const events: FuryEvent[] = [];
+  const until = s.time + seconds;
+  while (s.time < until) events.push(...stepOnce(s));
+  return events;
+}
+
+void test('a swing already on its way when something else takes its target is not a whiff', () => {
+  const s = createFury({ seed: 7 });
+  const target = waitFor(s, 0.25, 0.4);
+  const side = target.side;
+  slay(s, target, 'perk', 'good');
+  stepFor(s, 0.38);
+  assert.equal(
+    s.enemies.some((e) => kickable(s, e, side)),
+    false,
+  );
+  tapFury(s, side);
+  const [swing] = kicksIn(stepOnce(s));
+  assert.equal(swing?.grade, 'good');
+  assert.equal(s.tally.whiffs, 0);
+  stepFor(s, 0.5);
+  if (s.enemies.some((e) => kickable(s, e, side))) return;
+  tapFury(s, side);
+  assert.equal(kicksIn(stepOnce(s))[0]?.grade, 'whiff');
+});
+
+void test('a kick that spare eyes hold back ties up one leg, and still lands when its victim arrives', () => {
+  const s = createFury({ seed: 7 });
+  s.mods.patience = 0.25;
+  const target = waitFor(s, 0.2, 0.3);
+  const side = target.side;
+  const other = side === 1 ? -1 : 1;
+  tapFury(s, side);
+  assert.deepEqual(kicksIn(stepOnce(s)), []);
+  assert.equal(s.pony.queued?.bided, true);
+  tapFury(s, side);
+  tapFury(s, other);
+  const [stray] = kicksIn(stepOnce(s));
+  assert.equal(stray?.side, other, 'the other leg was judged at once');
+  assert.equal(s.pony.queued?.bided, true);
+  assert.equal(s.pony.queued.side, side);
+  const landed = kicksIn(stepFor(s, 0.5)).filter((kick) => kick.side === side);
+  assert.equal(landed.length, 1);
+  assert.notEqual(landed[0]?.grade, 'whiff');
+  assert.equal(s.tally.kills, 1);
+});

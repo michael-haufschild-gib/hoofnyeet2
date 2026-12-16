@@ -1,0 +1,263 @@
+import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { LUNGE_TIME } from '../paths';
+import { SUN_LAP } from './arena/doom';
+import { plusOneAt } from '../realms';
+import { actorDef, type ActorDef } from '../roster';
+import type { Enemy, FuryState, Side } from '../types';
+import type { FuryArt } from './art';
+import { TinHats } from './gear/tinhats';
+import { Torches } from './gear/torches';
+import { SunDisc } from './shaders/sun';
+
+interface Member {
+  sprite: Sprite;
+  shadow: Graphics;
+  def: ActorDef;
+  /** Lane offset towards the camera, so a crowd does not stack on one line. */
+  lane: number;
+  spin: number;
+  /** Seconds of white flash left after taking a hit. */
+  flash: number;
+  /** A boss that has already been yeeted once and looks it. */
+  undead: boolean;
+  x: number;
+  y: number;
+}
+
+/** What is left of an attacker's sprite when the director takes it away. */
+export interface Remains {
+  texture: Texture;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  flip: number;
+  blood: number;
+}
+
+/** Vertical lift and tilt a gait adds on top of the simulated position. */
+function gaitPose(def: ActorDef, e: Enemy, time: number) {
+  const stride = e.d / 44;
+  const wobble = Math.sin(stride * Math.PI);
+  if (def.gait === 'hop')
+    return { lift: Math.abs(wobble) * 24, tilt: wobble * 0.1 };
+  if (def.gait === 'roll') return { lift: 0, tilt: e.x / (def.h * 0.5) };
+  if (def.gait === 'fly')
+    return { lift: 26 + Math.sin(time * 5 + e.uid) * 9, tilt: wobble * 0.05 };
+  if (def.gait === 'float')
+    return { lift: 12 + Math.sin(time * 2.6 + e.uid) * 8, tilt: wobble * 0.04 };
+  if (def.gait === 'drive')
+    return { lift: Math.abs(Math.sin(time * 31)) * 1.5, tilt: 0 };
+  return { lift: Math.abs(wobble) * 7, tilt: wobble * 0.08 };
+}
+
+/** Opacity of a cloaked attacker: it fades out mid-approach and back in late. */
+function cloakAlpha(e: Enemy) {
+  if (!e.cloak) return 1;
+  if (e.d > 420) return 1;
+  if (e.d > 340) return 0.5 + ((e.d - 340) / 80) * 0.5;
+  if (e.d > 270) return 0.5;
+  return Math.min(1, 0.5 + ((270 - e.d) / 50) * 0.5);
+}
+
+/** True while a boss is rearing back before its lunge lands. */
+export function windingUp(e: Enemy, time: number) {
+  return e.path.type === 'lunge' && e.at - time > LUNGE_TIME;
+}
+
+/** The colour of something that has been dead for one level. */
+const UNDEAD = 0x8fe07a;
+
+/** What colour an attacker is when nothing is making it blink. */
+function restTint(e: Enemy, member: Member) {
+  if (e.hard) return TINNED;
+  if (e.kind === 'tank' && e.hp < e.maxHp)
+    return e.hp === 1 ? 0xd08a8a : 0xeab4b4;
+  return member.undead ? UNDEAD : 0xffffff;
+}
+
+function tintFor(e: Enemy, member: Member, time: number) {
+  if (member.flash > 0) return 0xff8a8a;
+  if (e.kind === 'bomber' && Math.floor(time * 8) % 2 === 0) return 0xff6a4a;
+  if (windingUp(e, time) && Math.floor(time * 14) % 2 === 0) return 0xff5a5a;
+  return restTint(e, member);
+}
+
+/** The helmet worn by attackers that machines and blasts cannot kill. */
+export const TIN_HAT = '/art/sprites/helmet.webp';
+
+/** Steel, for whoever is under one. */
+const TINNED = 0xbfd8ff;
+
+/** Kinds that do not catch fire when the whole level is flammable. */
+const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot'];
+const NOBODY: ReadonlySet<number> = new Set();
+
+/** Sprites for everyone the simulation currently has in play. */
+export class CastView {
+  private readonly members = new Map<number, Member>();
+  /** The sun and its children, which a shader draws instead of a picture. */
+  private readonly suns = new Map<number, SunDisc>();
+  private readonly layer: Container;
+  private readonly shadows: Container;
+  private readonly art: FuryArt;
+  private readonly torches: Torches;
+  private readonly tins: TinHats;
+
+  constructor(layer: Container, shadows: Container, art: FuryArt) {
+    this.layer = layer;
+    this.shadows = shadows;
+    this.art = art;
+    this.torches = new Torches(layer);
+    this.tins = new TinHats(layer, art.get(TIN_HAT));
+  }
+
+  private picture(e: Enemy) {
+    if (e.actor !== 'sun') return new Sprite(this.art.actor(e.actor));
+    const disc = new SunDisc();
+    this.suns.set(e.uid, disc);
+    return disc.view;
+  }
+
+  private join(e: Enemy, undead: boolean) {
+    const def = actorDef(e.actor);
+    const sprite = this.picture(e);
+    sprite.anchor.set(0.5);
+    const shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
+    const lane = ((e.uid * 7) % 5) * 3;
+    sprite.zIndex = e.kind === 'boss' ? 3 : lane;
+    this.layer.addChild(sprite);
+    this.shadows.addChild(shadow);
+    const at = { spin: 0, flash: 0, x: 0, y: 0 };
+    const member = { sprite, shadow, def, lane, undead, ...at };
+    this.members.set(e.uid, member);
+    return member;
+  }
+
+  /** Keeps a sun boiling, or swaps in a picture that has finished loading. */
+  private refresh(s: FuryState, e: Enemy, sprite: Sprite) {
+    const disc = this.suns.get(e.uid);
+    if (disc) disc.update(s.time, 1, s.stop >= SUN_LAP ? 1 : 0);
+    else if (sprite.texture.width <= 1)
+      sprite.texture = this.art.actor(e.actor);
+  }
+
+  private pose(e: Enemy, member: Member, time: number, dt: number) {
+    const { sprite, shadow, def } = member;
+    const gait = gaitPose(def, e, time);
+    const airborne = e.path.type === 'arc' || e.path.type === 'lob';
+    member.spin = airborne ? member.spin + dt * 11 * e.side : 0;
+    const grow = Math.min(1, (time - e.born) / 0.18);
+    const rear = windingUp(e, time) ? 1 + Math.sin(time * 40) * 0.03 : 1;
+    const tall = def.h * e.size;
+    const scale = (tall / Math.max(1, sprite.texture.height)) * grow * rear;
+    const faceTo: Side = e.side === 1 ? -1 : 1;
+    const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
+    sprite.scale.set(scale * flip, scale);
+    member.flash = Math.max(0, member.flash - dt);
+    const jolt = member.flash > 0 ? Math.sin(time * 90) * 5 : 0;
+    member.x = e.x + jolt;
+    member.y = -(e.y + gait.lift + tall * 0.47) + member.lane;
+    sprite.position.set(member.x, member.y);
+    sprite.rotation = airborne ? member.spin : gait.tilt * flip;
+    sprite.alpha = cloakAlpha(e);
+    sprite.tint = tintFor(e, member, time);
+    const height = e.y + gait.lift;
+    const size = (tall / 110) * Math.max(0.35, 1 - height / 420);
+    shadow.position.set(e.x, member.lane);
+    shadow.scale.set(size);
+    shadow.alpha = 0.3 * sprite.alpha;
+  }
+
+  /** Matches the sprites to the simulation for this frame. */
+  update(s: FuryState, time: number, dt: number) {
+    const seen = new Set<number>();
+    const burning = s.muts.includes('volatile');
+    const guest = plusOneAt(s.route, s.stop)?.actor;
+    for (const e of s.enemies) {
+      seen.add(e.uid);
+      const undead = e.kind === 'boss' && e.actor === guest;
+      const member = this.members.get(e.uid) ?? this.join(e, undead);
+      this.refresh(s, e, member.sprite);
+      this.pose(e, member, time, dt);
+      this.dress(e, member, burning);
+    }
+    for (const uid of this.members.keys()) {
+      if (!seen.has(uid)) this.drop(uid);
+    }
+    this.torches.update(time, burning ? seen : NOBODY);
+    this.tins.update(seen, dt);
+  }
+
+  /** Whatever an attacker has on its head this frame: fire, a helmet, both. */
+  private dress(e: Enemy, member: Member, burning: boolean) {
+    if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
+    if (e.hard) this.helmet(e, member);
+  }
+
+  private helmet(e: Enemy, member: Member) {
+    const { sprite, lane } = member;
+    this.tins.hold(e.uid, {
+      x: member.x,
+      y: member.y,
+      tall: member.def.h * e.size,
+      lean: sprite.rotation,
+      alpha: sprite.alpha,
+      lane,
+    });
+  }
+
+  private ignite(e: Enemy, member: Member) {
+    const tall = member.def.h * e.size;
+    const top = member.y - tall * 0.2;
+    this.torches.hold(e.uid, member.x, top, tall, member.lane);
+  }
+
+  private drop(uid: number) {
+    const member = this.members.get(uid);
+    if (!member) return;
+    member.sprite.destroy();
+    member.shadow.destroy();
+    this.members.delete(uid);
+    this.suns.delete(uid);
+  }
+
+  /** Flashes an attacker that took a hit and lived. */
+  flash(uid: number) {
+    const member = this.members.get(uid);
+    if (member) member.flash = 0.16;
+  }
+
+  /** Where an attacker's sprite is, in world units, if it is on stage. */
+  where(uid: number) {
+    const member = this.members.get(uid);
+    return member ? { x: member.x, y: member.y, h: member.def.h } : null;
+  }
+
+  /** Removes an attacker's sprite and returns what the gore needs of it. */
+  take(uid: number): Remains | null {
+    const member = this.members.get(uid);
+    if (!member) return null;
+    const { sprite, def } = member;
+    // A sun leaves no body behind, only a small mushroom cloud.
+    const solar = this.suns.has(uid);
+    const remains = {
+      texture: solar ? this.art.actor('sun') : sprite.texture,
+      x: member.x,
+      y: member.y,
+      width: Math.abs(sprite.width),
+      height: sprite.height,
+      flip: Math.sign(sprite.scale.x) || 1,
+      blood: def.blood,
+    };
+    this.drop(uid);
+    return remains;
+  }
+
+  /** Clears the stage between worlds. */
+  clear() {
+    const everyone = [...this.members.keys()];
+    for (const uid of everyone) this.drop(uid);
+    this.tins.clear();
+  }
+}

@@ -26,7 +26,7 @@ function popAt(
   show.popups.show(text, at.x, at.y, { color, size: size * fit, hush });
 }
 
-/** What a run of whiffs is called as the lockouts get longer. */
+/** What the crowd calls a run of whiffs. */
 const FLAILS = [
   { text: 'WHIFF', color: 0xb0a0a8, size: 22 },
   { text: 'FLAILING', color: 0xffb060, size: 24 },

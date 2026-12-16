@@ -36,9 +36,21 @@ function arcProgress(s: FuryState, e: Enemy) {
   return (s.time - e.path.at) / e.path.span;
 }
 
+/**
+ * How close a lunging boss has to come before a kick reaches it. A boss is
+ * big and its lunge is fast, so the usual reach would stop it far out, back
+ * at its perch before it ever arrives.
+ */
+const BOSS_REACH = 135;
+
 /** True when a tap on `side` could connect with this attacker right now. */
 export function kickable(s: FuryState, e: Enemy, side: Side) {
   if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
+  if (e.kind === 'boss')
+    return (
+      e.path.type === 'lunge' &&
+      e.d <= BOSS_REACH * s.mods.reach + e.v * EARLY_GRACE
+    );
   if (e.path.type === 'arc')
     return e.kind === 'pinata' && arcProgress(s, e) >= 0.8;
   const stretch = furious(s) ? 1.5 : 1;
@@ -192,18 +204,14 @@ function fart(s: FuryState) {
   }
 }
 
-/** Longest run of whiffs that still makes the next lockout worse. */
+/** Longest run of whiffs the crowd has a name for. */
 const FLAIL = 3;
-/** Share of a lockout each further whiff in a run adds to the next. */
-const FLAIL_COST = 0.8;
-/** Route stops over which that cost is phased in: the first worlds forgive. */
-const FLAIL_RAMP = 5;
 /** Seconds after which an old whiff no longer counts towards a run of them. */
 const COMPOSURE = 1.5;
 
 /**
- * Counts this whiff towards a run of them. Flailing at nothing locks the legs
- * for longer each time, so hammering both buttons is slower than aiming.
+ * Counts this whiff towards a run of them. A run costs the combo and the
+ * crowd's respect, never responsiveness: every whiff locks one leg briefly.
  */
 function flail(s: FuryState) {
   const last = s.pony.lastKick;
@@ -219,7 +227,7 @@ function whiff(s: FuryState, side: Side) {
   pony.aim = side;
   pony.lastKick = { at: s.time, side, grade, y: 0 };
   s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
-  if (excused) pony.lock = s.time + KICK_LOCK;
+  if (excused) pony.locks[side] = s.time + KICK_LOCK;
   if (excused || furious(s)) return;
   if (s.mods.beans && s.time >= pony.beansAt) {
     fart(s);
@@ -227,9 +235,7 @@ function whiff(s: FuryState, side: Side) {
   }
   s.tally.whiffs += 1;
   pony.whiffs = streak;
-  const strict = Math.min(1, Math.max(0, s.stop - 1) / (FLAIL_RAMP - 1));
-  const drag = 1 + FLAIL_COST * strict * (streak - 1);
-  pony.lock = s.time + WHIFF_LOCK * s.mods.whiff * drag;
+  pony.locks[side] = s.time + WHIFF_LOCK * s.mods.whiff;
   if (s.mods.whiffPay > 0 && s.enemies.length > 0) {
     payCoins(s, s.mods.whiffPay, side * 60, 120);
     perkFired(s, 'salvage');
@@ -264,8 +270,8 @@ function bide(s: FuryState, side: Side) {
   const soonest = Math.min(...waits);
   if (soonest > patience) return false;
   const pony = s.pony;
-  pony.lock = s.time + Math.max(STEP, soonest);
-  pony.queued = { side, until: pony.lock + BUFFER, bided: true };
+  pony.locks[side] = s.time + Math.max(STEP, soonest);
+  pony.queued[side] = { until: pony.locks[side] + BUFFER, bided: true };
   return true;
 }
 
@@ -337,7 +343,7 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   const pony = s.pony;
   pony.aim = side;
   pony.whiffs = 0;
-  pony.lock = s.time + KICK_LOCK;
+  pony.locks[side] = s.time + KICK_LOCK;
   pony.lastKick = { at: s.time, side, grade, y: first.y };
   s.events.push({ type: 'kick', side, grade, d: first.d, y: first.y });
   growCombo(s);
@@ -351,37 +357,29 @@ function connect(s: FuryState, side: Side, first: Enemy) {
 }
 
 /**
- * A tap that arrives while the legs are busy waits briefly for them. Spare
- * eyes holding a kick back ties up that leg only: a second tap on its side
- * changes nothing, and a tap on the other side is judged at once.
+ * A tap on a leg that is still busy waits briefly for it. A kick that spare
+ * eyes are holding back stays as it is: a second tap on its side changes
+ * nothing.
  */
 function tapWhileLocked(s: FuryState, side: Side) {
-  const pony = s.pony;
-  const hold = pony.queued?.bided ? pony.queued : null;
-  if (!hold) {
-    pony.queued = { side, until: s.time + BUFFER, bided: false };
-    return;
-  }
-  if (hold.side === side) return;
-  const release = pony.lock;
-  pony.lock = s.time;
-  resolveTap(s, side, true);
-  pony.lock = Math.max(pony.lock, release);
-  pony.queued = hold;
+  const queued = s.pony.queued;
+  if (queued[side]?.bided) return;
+  queued[side] = { until: s.time + BUFFER, bided: false };
 }
 
 /**
- * Judges one tap. A tap during a lockout waits briefly for it to end; a tap
- * with nothing in reach is a whiff, which costs the streak and a moment. A
+ * Judges one tap. A tap on a locked leg waits briefly for it; a tap with
+ * nothing in reach is a whiff, which costs the streak and locks that leg for
+ * a moment. A
  * tap that has already been `held` for its victim is not held again.
  */
 export function resolveTap(s: FuryState, side: Side, held = false) {
   const pony = s.pony;
-  if (s.time < pony.lock) {
+  if (s.time < pony.locks[side]) {
     tapWhileLocked(s, side);
     return;
   }
-  pony.queued = null;
+  pony.queued[side] = null;
   if (s.fury.armed) {
     unleash(s, side);
     return;

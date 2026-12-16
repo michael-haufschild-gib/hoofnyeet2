@@ -7,7 +7,8 @@ import { furious, slay } from '../lib/fury/slay';
 import { CONTACT, REACH, STRIKE } from '../lib/fury/tuning';
 import type { Enemy, FuryEvent, FuryState, Path } from '../lib/fury/types';
 import { bodyCount, coronersNote, pauseTip } from '../lib/fury/view/quips';
-import { playFury, stepOnce } from './support/fury-bot';
+import { perfectBot, playFury, stepOnce } from './support/fury-bot';
+import type { FuryAction } from './support/golden';
 
 /** Seconds a thumb needs between two taps on the same pad. */
 const THUMB = 0.2;
@@ -170,15 +171,80 @@ void test('a kick that spare eyes hold back ties up one leg, and still lands whe
   const other = side === 1 ? -1 : 1;
   tapFury(s, side);
   assert.deepEqual(kicksIn(stepOnce(s)), []);
-  assert.equal(s.pony.queued?.bided, true);
+  assert.equal(s.pony.queued[side]?.bided, true);
   tapFury(s, side);
   tapFury(s, other);
   const [stray] = kicksIn(stepOnce(s));
   assert.equal(stray?.side, other, 'the other leg was judged at once');
-  assert.equal(s.pony.queued?.bided, true);
-  assert.equal(s.pony.queued.side, side);
+  assert.equal(s.pony.queued[side]?.bided, true);
+  assert.equal(s.pony.queued[other], null);
   const landed = kicksIn(stepFor(s, 0.5)).filter((kick) => kick.side === side);
   assert.equal(landed.length, 1);
   assert.notEqual(landed[0]?.grade, 'whiff');
   assert.equal(s.tally.kills, 1);
+});
+
+/** Taps `side`, steps once and returns the kicks that step produced. */
+function tapAndStep(s: FuryState, side: 1 | -1) {
+  tapFury(s, side);
+  return kicksIn(stepOnce(s));
+}
+
+void test('alternating left and right taps sixty milliseconds apart each kick on the very next step, hit or miss', () => {
+  const s = createFury({ seed: 7 });
+  while (s.phase !== 'wave') stepOnce(s);
+  for (let i = 0; i < 24; i += 1) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const kicks = tapAndStep(s, side);
+    assert.deepEqual(
+      kicks.map((kick) => kick.side),
+      [side],
+      'tap ' + i + ' at ' + s.time.toFixed(3),
+    );
+    stepFor(s, 0.06);
+  }
+});
+
+void test('hammering one key eight times a second kicks on the next step every time, even when every kick hits thin air', () => {
+  const s = createFury({ seed: 7 });
+  while (s.phase !== 'wave') stepOnce(s);
+  s.stop = 8;
+  for (let i = 0; i < 16; i += 1) {
+    const kicks = tapAndStep(s, 1);
+    assert.equal(kicks.length, 1, 'tap ' + i + ' at ' + s.time.toFixed(3));
+    stepFor(s, 0.125);
+  }
+});
+
+void test('a boss is only kicked once its lunge brings it close, never from its perch or the start of its lunge', () => {
+  const s = createFury({ seed: 11 });
+  const act = (action: FuryAction) => {
+    if (action === 'L') tapFury(s, -1);
+    if (action === 'R') tapFury(s, 1);
+  };
+  while (s.phase !== 'boss') {
+    perfectBot(s, act);
+    stepOnce(s);
+  }
+  const kickedAt: number[] = [];
+  let last = -1;
+  for (let i = 0; i < 2400; i += 1) {
+    const boss = s.enemies.find((e) => e.kind === 'boss');
+    if (!boss) break;
+    if (s.time - last >= 0.1) {
+      tapFury(s, boss.side);
+      last = s.time;
+    }
+    const before = boss.d;
+    const events = stepOnce(s);
+    if (events.some((e) => e.type === 'hit' && e.kind === 'boss'))
+      kickedAt.push(before);
+  }
+  assert.ok(kickedAt.length >= 3, 'hits ' + kickedAt.length);
+  for (const d of kickedAt) assert.ok(d < 175, 'kicked at ' + d.toFixed(0));
+  assert.equal(
+    s.enemies.some((e) => e.kind === 'boss'),
+    false,
+    'the boss went down',
+  );
 });

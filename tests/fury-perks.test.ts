@@ -110,35 +110,38 @@ void test('jelly legs keep the combo through a whiff and insurance pays for it',
   assert.equal(s.tally.coins, coins + 5);
 });
 
-/** Whiffs `count` times in a row and returns how long each locked the legs. */
+/** Whiffs `count` times in a row with the right leg and returns how long each locked it. */
 function whiffLocks(s: FuryState, count: number) {
   const locks: number[] = [];
   for (let i = 0; i < count; i += 1) {
-    while (s.time < s.pony.lock) stepFury(s);
+    while (s.time < s.pony.locks[1]) stepFury(s);
     tapFury(s, 1);
     stepFury(s);
-    locks.push(s.pony.lock - s.time);
+    locks.push(s.pony.locks[1] - s.time);
   }
   return locks;
 }
 
-void test('flailing locks the legs longer each time, and a clean kick forgives it', () => {
+void test('a run of whiffs deep into the route costs the same short lockout every time, and a clean kick resets the run', () => {
   const s = runWith([], 8);
   const locks = whiffLocks(s, 4);
-  const [one = 0, two = 0, three = 0, four = 0] = locks;
-  assert.ok(two > one * 1.5, 'second whiff');
-  assert.ok(three > one * 2.1, 'third whiff');
-  assert.ok(Math.abs(four - three) < 0.02, 'capped at three');
+  for (const lock of locks) assert.ok(lock > 0 && lock <= 0.12, 'lock ' + lock);
+  const [one = 0, , , four = 0] = locks;
+  assert.ok(Math.abs(four - one) < 0.01, 'no lock grows with the run');
   assert.equal(s.pony.whiffs, WHIFFS_COUNTED);
   playFury(s, () => s.pony.whiffs === 0, 4000);
   assert.equal(s.pony.whiffs, 0);
 });
 
-void test('three whiffs in a row on the first level all cost the same short lockout', () => {
-  const s = runWith([], 0);
-  const locks = whiffLocks(s, 3);
-  const [one = 0, , three = 0] = locks;
-  assert.ok(Math.abs(three - one) < 0.02);
+void test('a whiff with the right leg leaves the left leg free to kick on the very next step', () => {
+  const s = runWith([], 8);
+  whiffLocks(s, 1);
+  assert.ok(s.time < s.pony.locks[1]);
+  assert.equal(s.pony.locks[-1] <= s.time, true);
+  tapFury(s, -1);
+  stepFury(s);
+  assert.equal(s.pony.lastKick.side, -1);
+  assert.equal(s.pony.lastKick.at, s.time);
 });
 
 void test('a panic flush buys three beats of safety, and a ghost twice the mercy', () => {

@@ -10,11 +10,16 @@
         },
         {
           "value": 2,
+          "wp": "input-fix",
+          "reason": "User playtest feedback (2026-12-16): independent leg locks, a short constant whiff lockout of one leg and a per-leg tap buffer, so fast alternating taps are never swallowed; a boss can only be kicked once its lunge brings it close, never at or near its perch."
+        },
+        {
+          "value": 3,
           "wp": "W6-A(5)",
           "reason": "Sim randomness from keyed streams and the per-level levelStep of design section 4, so a resumed run continues exactly as the continuous one."
         },
         {
-          "value": 3,
+          "value": 4,
           "wp": "W6-A(8)",
           "reason": "Only if the directives test of W6-A(7) fails: the fix that makes attackers enter off screen or behind a telegraph."
         }

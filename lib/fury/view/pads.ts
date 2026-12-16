@@ -57,6 +57,12 @@ function dues(s: FuryState, side: Side) {
   return list.sort((a, b) => a - b).slice(0, CUES);
 }
 
+/** True when this leg's last kick went at nothing, so its pad shows the lockout. */
+function whiffed(s: FuryState, side: Side) {
+  const last = s.pony.lastKick;
+  return last.grade === 'whiff' && last.side === side;
+}
+
 function padTone(left: boolean, locked: boolean, armed: boolean) {
   if (locked) return 0x4a3a44;
   if (armed) return 0xffa51e;
@@ -119,9 +125,8 @@ export class Pads {
   /** A kick that spare eyes are holding back keeps its pad held down. */
   private showHold(s: FuryState) {
     const hold = s.pony.queued;
-    if (!hold?.bided) return;
-    if (hold.side === -1) this.pressed.left = 1;
-    else this.pressed.right = 1;
+    if (hold[-1]?.bided) this.pressed.left = 1;
+    if (hold[1]?.bided) this.pressed.right = 1;
   }
 
   /** A ring that closes on the strike mark as the next arrival's beat nears. */
@@ -251,13 +256,11 @@ export class Pads {
     this.cues.clear();
     this.launder(s, layout, dt);
     this.drawMarks(s, time);
-    const locked = time < s.pony.lock && s.pony.lastKick.grade === 'whiff';
     const armed = s.fury.armed && Math.floor(time * 8) % 2 === 0;
-    this.drawPad(-1, layout, locked, armed);
-    this.drawPad(1, layout, locked, armed);
-    if (!locked) {
-      this.drawCue(s, -1, layout);
-      this.drawCue(s, 1, layout);
+    for (const side of [-1, 1] as const) {
+      const locked = time < s.pony.locks[side] && whiffed(s, side);
+      this.drawPad(side, layout, locked, armed);
+      if (!locked) this.drawCue(s, side, layout);
     }
     this.drawArrows(s, layout, time);
   }

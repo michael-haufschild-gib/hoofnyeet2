@@ -260,14 +260,17 @@ export interface Pony {
   mendAt: number;
   /** Direction of the last kick. The pony faces away from it. */
   aim: Side;
-  /** Sim time until which it cannot kick. */
-  lock: number;
-  /** Whiffs in a row, which make each lockout longer than the last. */
+  /**
+   * Per leg, the sim time until which it cannot kick. The legs are
+   * independent, so alternating taps never wait for each other.
+   */
+  locks: Record<Side, number>;
+  /** Whiffs in a row, for what the crowd calls them. */
   whiffs: number;
   /** Sim time until which hits bounce off. */
   invuln: number;
-  /** A tap waiting for a lockout to end. */
-  queued: { side: Side; until: number; bided: boolean } | null;
+  /** Per leg, a tap waiting for that leg's lockout to end. */
+  queued: Record<Side, { until: number; bided: boolean } | null>;
   /**
    * Per side, the sim time until which a swing at nothing is forgiven,
    * because something else has just dealt with what it was aimed at.

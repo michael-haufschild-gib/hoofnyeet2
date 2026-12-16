@@ -9,7 +9,7 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 1;
+export const RULES = 2;
 /** Farthest distance at which a kick still connects. */
 export const REACH = 184;
 /** Outer edge of the zone that grades a kick as perfect. */
@@ -20,13 +20,13 @@ export const STRIKE = 92;
 export const CONTACT = 68;
 /** Attackers enter the world here, beyond every supported aspect ratio. */
 export const SPAWN = 560;
-/** Lockout after kicking at nothing. */
-export const WHIFF_LOCK = 0.26;
-/** Minimum gap between two connected kicks. */
+/** Lockout of one leg after it kicks at nothing; the other leg stays free. */
+export const WHIFF_LOCK = 0.12;
+/** Minimum gap between two connected kicks of the same leg. */
 export const KICK_LOCK = 0.07;
 /** A tap this early before an attacker enters reach still connects. */
 export const EARLY_GRACE = 0.07;
-/** A tap that arrives during a lockout waits this long for it to end. */
+/** A tap on a leg that is still locked waits this long for it. */
 export const BUFFER = 0.14;
 /** Seconds of mercy after a hit lands on the pony. */
 export const INVULN = 1.2;

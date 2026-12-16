@@ -326,11 +326,16 @@ export function choosePerk(s: FuryState, index: number) {
   enter(s, 'travel');
 }
 
+/** Both legs, in the order a waiting tap on each is released. */
+const LEGS: readonly Side[] = [-1, 1];
+
 function drainInbox(s: FuryState) {
-  const queued = s.pony.queued;
-  if (queued && s.time >= s.pony.lock) {
-    s.pony.queued = null;
-    if (s.time <= queued.until) resolveTap(s, queued.side, queued.bided);
+  const pony = s.pony;
+  for (const side of LEGS) {
+    const queued = pony.queued[side];
+    if (!queued || s.time < pony.locks[side]) continue;
+    pony.queued[side] = null;
+    if (s.time <= queued.until) resolveTap(s, side, queued.bided);
   }
   for (const side of s.inbox.splice(0)) resolveTap(s, side);
 }

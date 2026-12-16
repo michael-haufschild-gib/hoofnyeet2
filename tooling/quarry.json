@@ -1,0 +1,4 @@
+{
+  "sha": "2db1d5705bf7541f253c928b183aa97f70547407",
+  "about": "The quarry: the last commit with the original game intact (lib/game, its tests and scripts). A reference quarry:<path> names a file at this commit; read it with git show <sha>:<path>. tooling/docs/check.mjs fails on a reference git does not have there."
+}

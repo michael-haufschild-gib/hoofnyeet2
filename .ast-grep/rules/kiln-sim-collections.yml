@@ -1,0 +1,15 @@
+id: kiln-sim-collections
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: Map and Set types belong only in a game's src/sim/types:
+  stateHash rejects them in state. Key a Record by the id union, or keep a
+  sorted array; declare any lookup type in src/sim/types.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'games/*/src/sim/**'
+ignores:
+  - 'games/*/src/sim/types/**'
+rule:
+  kind: type_identifier
+  regex: '^(?:Map|Set|ReadonlyMap|ReadonlySet|WeakMap|WeakSet)$'

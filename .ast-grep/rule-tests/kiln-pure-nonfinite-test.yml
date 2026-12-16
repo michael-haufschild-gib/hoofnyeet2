@@ -1,0 +1,11 @@
+id: kiln-pure-nonfinite
+valid:
+  - 'const NEVER = Number.MAX_VALUE;'
+  - 'const ok = Number.isFinite(x);'
+  - 'const table = { NaN: 0 };'
+invalid:
+  - 'return Infinity;'
+  - 'const a = -Infinity;'
+  - 'const b = NaN;'
+  - 'const c = Number.POSITIVE_INFINITY;'
+  - 'const d = Number.NaN;'

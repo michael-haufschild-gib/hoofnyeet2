@@ -1,0 +1,16 @@
+id: kiln-sim-class
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: `class` is banned in a game's src/sim: sim state is plain
+  JSON-safe data that stateHash hashes and a replay rebuilds, and an instance
+  hides state in fields and methods. Declare the shape as a type in
+  src/sim/types and step it with functions that take the state.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'games/*/src/sim/**'
+rule:
+  any:
+    - kind: class_declaration
+    - kind: abstract_class_declaration
+    - kind: class

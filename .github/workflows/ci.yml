@@ -12,20 +12,48 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Every job runs in the image of the pinned @playwright/test (the catalog in
+# pnpm-workspace.yaml; tooling/guardrails/check-wiring.mjs holds the two
+# together), as user 1001, who owns the workspace and HOME: Firefox will not
+# start as root with that HOME. verify runs every gate but the browsers; the
+# e2e and vrt jobs run those, so the three jobs together run every gate.
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # The image of the pinned @playwright/test (scripts/guardrails/check-wiring.mjs
-    # holds the two together). Its browsers run the e2e specs through
-    # playwright.config.ts's webServer, and the VRT stills run in it directly,
-    # as scripts/vrt.sh runs them in Docker locally. User 1001 owns the
-    # workspace and HOME; Firefox will not start as root with that HOME.
+    timeout-minutes: 20
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
       options: --user 1001 --ipc=host
-    env:
-      VRT_IN_IMAGE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All history and tags, for checks that read older commits.
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: tooling/verify.sh --all --no-browsers
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-logs
+          include-hidden-files: true
+          path: .logs/
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --user 1001 --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -35,16 +63,35 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # A no-op: the image already holds the browsers of the pinned version.
-      - run: pnpm exec playwright install chromium firefox webkit
-      # The same script the pre-commit hook runs, in full: every gate, the
-      # browser specs in three engines and the VRT stills.
-      - run: scripts/verify.sh --all
+      - run: pnpm exec playwright install ${{ matrix.browser }}
+      # The smoke and pose specs, through playwright.config.ts's webServer.
+      - run: pnpm -s e2e --project=${{ matrix.browser }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verify-logs
-          include-hidden-files: true
-          path: |
-            .logs/
-            output/playwright/
-            output/vrt/out/
+          name: e2e-${{ matrix.browser }}
+          path: output/playwright/
+
+  vrt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --user 1001 --ipc=host
+    env:
+      # scripts/vrt.sh runs the stills here directly instead of in Docker.
+      VRT_IN_IMAGE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -s vrt
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vrt
+          path: output/vrt/out/

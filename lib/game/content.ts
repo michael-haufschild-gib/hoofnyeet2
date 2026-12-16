@@ -5,6 +5,9 @@
  * incomparable. Existing recordings and v7/v8 routes retain their revision.
  */
 export const CONTENT_VERSION = 9;
+import { hashSeed } from '../../packages/core/src/index';
+
+export { hashSeed, random } from '../../packages/core/src/index';
 
 /** Keep both prior course revisions playable from an invitation or checkpoint. */
 export function playableVersion(v: unknown): v is 7 | 8 | 9 {
@@ -387,28 +390,6 @@ export function modifiers(items: string[], world: WorldId = 'farm'): Modifiers {
     salvage: has('salvage') ? 1.4 : 1,
     reach: has('honey') ? 1.6 : 1,
   };
-}
-
-/**
- * Builds a deterministic generator over `seed` (coerced to uint32) returning
- * values in [0, 1). Every call advances the closed-over state, so a replay
- * must recreate the generator from the same seed to see the same stream.
- */
-export function random(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** FNV-1a digest of `value` as a uint32, used to derive reproducible seeds. */
-export function hashSeed(value: string) {
-  let n = 2166136261;
-  for (const c of value) n = Math.imul(n ^ c.charCodeAt(0), 16777619);
-  return n >>> 0;
 }
 
 /**

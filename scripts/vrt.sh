@@ -41,7 +41,7 @@ trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
 # The runner, the specs and what they import, and the site. node_modules keeps
 # pnpm's links, so the three Playwright packages travel with their store dirs.
 store=node_modules/.pnpm
-inputs=(package.json tsconfig.json playwright.config.ts lib tests/support tests/fixtures
+inputs=(package.json tsconfig.json playwright.config.ts lib packages tests/support tests/fixtures
   "$baselines" "$site" node_modules/@playwright
   "$store/@playwright+test@$version" "$store/playwright@$version" "$store/playwright-core@$version")
 inputs+=(tests/browser/fury-*.ts)

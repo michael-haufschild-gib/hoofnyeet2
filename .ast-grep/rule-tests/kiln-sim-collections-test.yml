@@ -1,0 +1,8 @@
+id: kiln-sim-collections
+valid:
+  - 'type Scores = Record<PonyId, number>;'
+  - 'const ids: readonly PonyId[] = [];'
+invalid:
+  - 'interface State { seen: Set<PonyId> }'
+  - 'function index(s: State): ReadonlyMap<string, Enemy> { return s.index; }'
+  - 'let cache: Map<number, Pose>;'

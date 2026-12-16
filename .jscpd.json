@@ -5,5 +5,15 @@
   "ignore": ["**/node_modules/**", "**/dist/**", "**/output/**"],
   "gitignore": true,
   "reporters": ["console"],
-  "noTips": true
+  "noTips": true,
+  "path": [
+    "app",
+    "lib",
+    "packages",
+    "tests",
+    "scripts",
+    "tooling",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
 }

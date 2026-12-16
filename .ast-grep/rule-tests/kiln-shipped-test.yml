@@ -1,0 +1,18 @@
+id: kiln-shipped
+valid:
+  - 'g.rect(0, 0, 10, 10).fill(0xff0000);'
+  - 'const app = new Application();'
+  - "sprite.eventMode = 'static';"
+  - "import { Sprite } from 'pixi.js';"
+invalid:
+  - 'g.beginFill(0xff0000);'
+  - 'g.drawRect(0, 0, 10, 10);'
+  - 'g.lineStyle(2, 0x000000);'
+  - 'const app = new Application({ width: 800 });'
+  - 'sprite.interactive = true;'
+  - 'layer.cacheAsBitmap = true;'
+  - 'const base = BaseTexture.from(url);'
+  - 'const r = autoDetectRenderer();'
+  - 'const init = { textureGCActive: false };'
+  - "import { Sprite } from '@pixi/sprite';"
+  - 'const s = new PIXI.Sprite(texture);'

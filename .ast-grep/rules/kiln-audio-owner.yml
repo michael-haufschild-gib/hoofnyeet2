@@ -1,0 +1,29 @@
+id: kiln-audio-owner
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: Only packages/audio creates an `AudioContext`: it owns the device
+  state machine, the unlock gesture and the clock every cue is scheduled on.
+  Take the context, the clock or a cue API from packages/audio instead of making
+  another one.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
+ignores:
+  - 'lib/game/**'
+  - 'packages/audio/src/**'
+rule:
+  any:
+    - kind: identifier
+      regex: &context '^(?:AudioContext|webkitAudioContext|OfflineAudioContext)$'
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^(?:globalThis|window|self)$'
+        - has:
+            field: property
+            regex: *context

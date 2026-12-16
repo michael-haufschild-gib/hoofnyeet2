@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-import { versionMedia } from './scripts/vite/media-version';
+import { versionMedia } from './tooling/vite/media-version';
 
 export default defineConfig({
   plugins: [versionMedia(), react()],

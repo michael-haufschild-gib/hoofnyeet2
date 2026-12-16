@@ -2,9 +2,15 @@ id: no-math-random
 language: Tsx
 severity: error
 message: >-
-  [AGENT FIX]: `Math.random()` is forbidden in app/ and lib/. Draw from the run's
-  seeded generator, `random(seed)` from lib/game/content.ts, so replays, daily
-  runs and challenge links reproduce (see primitives.yaml#seeded-random).
-files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
+  [AGENT FIX]: `Math.random()` is forbidden in shipped code (app/, lib/ and
+  every package and game src/). Draw from a seeded generator so replays, daily
+  runs and challenge links reproduce: @kiln/core#random for one seed, or
+  @kiln/core#stream for a stream kept in state and keyed by what it decides.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
 rule:
   pattern: Math.random()

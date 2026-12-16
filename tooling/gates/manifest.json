@@ -1,5 +1,5 @@
 {
-  "wave": 0,
+  "wave": 1,
   "roots": [
     "app",
     "lib",
@@ -7,21 +7,377 @@
     "games",
     "tests",
     "scripts",
-    "lint-rules",
     "tooling",
     "vite.config.ts",
     "playwright.config.ts"
   ],
   "shipped": ["app", "lib", "packages/*/src", "games/*/src"],
+  "legacy": ["lib/game"],
+  "transitional": ["lib/fury"],
+  "packages": {
+    "core": {
+      "layer": 0,
+      "tags": ["pure"],
+      "deps": [],
+      "npm": [],
+      "dom": false,
+      "agents": 1
+    },
+    "rig": {
+      "layer": 1,
+      "tags": ["pure"],
+      "deps": ["core"],
+      "npm": [],
+      "dom": false,
+      "agents": 2
+    },
+    "assets": {
+      "layer": 1,
+      "tags": ["owns-fetch"],
+      "deps": ["core"],
+      "npm": [],
+      "dom": true,
+      "agents": 8
+    },
+    "physics": {
+      "layer": 1,
+      "tags": ["owns-fetch"],
+      "deps": ["core"],
+      "npm": ["@dimforge/rapier2d-deterministic-compat"],
+      "dom": false,
+      "agents": 8
+    },
+    "audio": {
+      "layer": 2,
+      "tags": ["owns-audio"],
+      "deps": ["core", "assets"],
+      "npm": [],
+      "dom": true,
+      "agents": 8
+    },
+    "render": {
+      "layer": 2,
+      "tags": ["view", "owns-gpu"],
+      "deps": ["core", "assets"],
+      "npm": ["pixi.js"],
+      "dom": true,
+      "agents": 8
+    },
+    "platform": {
+      "layer": 2,
+      "tags": ["owns-platform", "owns-storage"],
+      "deps": ["core"],
+      "npm": [],
+      "dom": true,
+      "agents": 8
+    },
+    "rig-pixi": {
+      "layer": 3,
+      "tags": ["view"],
+      "deps": ["core", "rig", "render"],
+      "npm": ["pixi.js"],
+      "dom": true,
+      "agents": 8
+    },
+    "rig-physics": {
+      "layer": 3,
+      "tags": [],
+      "deps": ["core", "rig", "physics"],
+      "npm": [],
+      "dom": false,
+      "agents": 8
+    },
+    "host": {
+      "layer": 4,
+      "tags": [],
+      "deps": ["core", "assets", "audio", "render", "platform"],
+      "npm": [],
+      "dom": true,
+      "agents": 8,
+      "files": {
+        "src/debug.ts": ["owns-debug-handle"]
+      }
+    },
+    "react": {
+      "layer": 5,
+      "tags": ["ui"],
+      "deps": ["core", "host"],
+      "npm": ["react", "react-dom"],
+      "dom": true,
+      "agents": 8
+    },
+    "testkit": {
+      "layer": "T",
+      "tags": [],
+      "deps": [
+        "core",
+        "rig",
+        "assets",
+        "physics",
+        "audio",
+        "render",
+        "platform",
+        "rig-pixi",
+        "rig-physics",
+        "host",
+        "react"
+      ],
+      "npm": ["@playwright/test", "fast-check", "pixi.js"],
+      "dom": true,
+      "agents": 2
+    }
+  },
+  "games": {
+    "folders": {
+      "sim": {
+        "tags": ["pure", "sim"],
+        "deps": ["core"]
+      },
+      "rigs": {
+        "tags": ["pure"],
+        "deps": ["core", "rig", "sim/types"]
+      },
+      "content": {
+        "tags": ["pure"],
+        "deps": ["core", "sim/types"]
+      },
+      "save": {
+        "tags": ["pure"],
+        "deps": ["core", "sim/types"]
+      },
+      "view": {
+        "tags": ["view"]
+      },
+      "audio": {
+        "tags": []
+      },
+      "ui": {
+        "tags": ["ui"]
+      }
+    }
+  },
+  "tagged": {
+    "pure": [
+      "lib/fury/blast.ts",
+      "lib/fury/compose.ts",
+      "lib/fury/contact.ts",
+      "lib/fury/fresh.ts",
+      "lib/fury/kick.ts",
+      "lib/fury/missiles.ts",
+      "lib/fury/music.ts",
+      "lib/fury/paths.ts",
+      "lib/fury/perks.ts",
+      "lib/fury/phrases.ts",
+      "lib/fury/realms.ts",
+      "lib/fury/roster.ts",
+      "lib/fury/scripts.ts",
+      "lib/fury/sim.ts",
+      "lib/fury/slay.ts",
+      "lib/fury/supers.ts",
+      "lib/fury/tuning.ts",
+      "lib/fury/types.ts",
+      "lib/fury/gear/*.ts"
+    ],
+    "view": ["lib/fury/view/**", "lib/fury/session.ts"],
+    "legacy-io": ["lib/fury/save.ts", "lib/fury/audio/sound.ts"],
+    "ui": ["app/**"],
+    "owns-fetch": [
+      "lib/game/load-step.ts",
+      "lib/game/renderer/asset-loading.ts"
+    ],
+    "owns-storage": ["lib/fury/save.ts"]
+  },
+  "caps": {
+    "fileCodeLines": 350,
+    "functionLines": 85,
+    "cognitive": 10,
+    "folderFiles": 20,
+    "maxLines": 500
+  },
   "tests": {
-    "dirs": "^(tests|(packages|games)/[^/]+/tests)/",
+    "dirs": ["tests", "packages/*/tests", "games/*/tests"],
     "unit": "^(tests|(packages|games)/[^/]+/tests)/.+\\.test\\.ts$",
     "browser": [
       "tests/browser/fury-*.spec.ts",
+      "packages/*/tests/browser/**/*.spec.ts",
       "games/*/tests/browser/**/*.spec.ts"
     ],
     "golden": ["scripts/fury-golden.mjs"]
   },
+  "scripts": ["scripts", "games/*/scripts"],
+  "generated": [
+    "**/*.gen.ts",
+    "**/*.gen.json",
+    "tests/golden/**/*.json",
+    "tests/fixtures/*-vectors.json",
+    "packages/*/tests/fixtures/*-vectors.json",
+    ".ast-grep/lint-baseline.json",
+    ".guardrails/depcruise-known-violations.json",
+    ".guardrails/duplicate-export-names.json",
+    ".guardrails/file-size-allowlist.json",
+    ".guardrails/jscpd-baseline.json",
+    ".guardrails/tsc-strict-baseline.json"
+  ],
+  "generators": [
+    {
+      "name": "fury-goldens",
+      "files": ["tests/golden/**/*.json"],
+      "run": "pnpm golden:record",
+      "fresh": "golden"
+    },
+    {
+      "name": "determinism-vectors",
+      "files": [
+        "tests/fixtures/rng-vectors.json",
+        "tests/fixtures/hash-vectors.json"
+      ],
+      "run": "pnpm golden:record",
+      "fresh": "unit-tests"
+    },
+    {
+      "name": "core-vector-copies",
+      "files": [
+        "packages/core/tests/fixtures/rng-vectors.json",
+        "packages/core/tests/fixtures/hash-vectors.json"
+      ],
+      "run": "cp tests/fixtures/rng-vectors.json tests/fixtures/hash-vectors.json packages/core/tests/fixtures/",
+      "fresh": "unit-tests"
+    },
+    {
+      "name": "dmath-vectors",
+      "files": ["packages/core/tests/fixtures/dmath-vectors.json"],
+      "run": "node --import tsx packages/core/tests/support/dmath-vectors.ts",
+      "fresh": "unit-tests"
+    },
+    {
+      "name": "ast-grep-baseline",
+      "files": [".ast-grep/lint-baseline.json"],
+      "run": "node tooling/guardrails/ast-grep-ratchet.mjs --tighten",
+      "fresh": "ast-grep-ratchet"
+    },
+    {
+      "name": "file-size-allowlist",
+      "files": [".guardrails/file-size-allowlist.json"],
+      "run": "node tooling/guardrails/file-size.mjs --tighten",
+      "fresh": "file-size"
+    },
+    {
+      "name": "jscpd-baseline",
+      "files": [".guardrails/jscpd-baseline.json"],
+      "run": "node tooling/guardrails/duplication.mjs --tighten",
+      "fresh": "duplication"
+    },
+    {
+      "name": "duplicate-export-names",
+      "files": [".guardrails/duplicate-export-names.json"],
+      "run": "node tooling/guardrails/unique-exports.mjs --tighten",
+      "fresh": "unique-exports"
+    },
+    {
+      "name": "tsc-strict-baseline",
+      "files": [".guardrails/tsc-strict-baseline.json"],
+      "run": "node tooling/guardrails/tsc-ratchet.mjs --tighten",
+      "fresh": "strict-ratchet"
+    },
+    {
+      "name": "depcruise-known-violations",
+      "files": [".guardrails/depcruise-known-violations.json"],
+      "run": "pnpm exec depcruise $(node tooling/gates/roots.mjs) --config .dependency-cruiser.cjs --output-type baseline --output-to .guardrails/depcruise-known-violations.json",
+      "fresh": "architecture"
+    }
+  ],
+  "exempt": [
+    {
+      "rule": "kiln-pure-pow",
+      "file": "lib/fury/sim.ts",
+      "owner": "W6-A",
+      "until": 6
+    },
+    {
+      "rule": "kiln-pure-nonfinite",
+      "file": "lib/fury/contact.ts",
+      "owner": "W6-A",
+      "until": 6
+    },
+    {
+      "rule": "kiln-platform-owner",
+      "file": "lib/fury/save.ts",
+      "owner": "W9-A",
+      "until": 9
+    },
+    {
+      "rule": "kiln-platform-owner",
+      "file": "app/fury/fury-arena.tsx",
+      "owner": "W9-A",
+      "until": 9
+    },
+    {
+      "rule": "kiln-platform-owner",
+      "file": "lib/fury/audio/sound.ts",
+      "owner": "W10-A",
+      "until": 10
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/stage.ts",
+      "owner": "W9-A",
+      "until": 9
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/gore.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/arena/ground.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/shaders/aura.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/shaders/blanch.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/shaders/grade.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/shaders/lens.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/shaders/rupture.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "kiln-gpu-owner",
+      "file": "lib/fury/view/shaders/sun.ts",
+      "owner": "W11-A",
+      "until": 11
+    },
+    {
+      "rule": "pixi-confined",
+      "file": "app/fury/fury-arena.tsx",
+      "owner": "W9-A",
+      "until": 9
+    }
+  ],
   "steps": [
     {
       "name": "format",

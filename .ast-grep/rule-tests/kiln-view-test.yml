@@ -1,0 +1,10 @@
+id: kiln-view
+valid:
+  - 'sprite.x = lerp(a, b, frame.alpha);'
+  - 'const wobble = roll() * 4;'
+invalid:
+  - 'const a = Math.random();'
+  - 'const b = performance.now();'
+  - 'const c = Date.now();'
+  - 'const d = new Date();'
+  - 'const e = window.performance.now();'

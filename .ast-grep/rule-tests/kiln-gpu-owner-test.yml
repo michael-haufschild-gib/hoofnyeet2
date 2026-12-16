@@ -1,0 +1,15 @@
+id: kiln-gpu-owner
+valid:
+  - 'const sprite = new Sprite(texture);'
+  - 'const pass = scope.pass(grade);'
+  - 'const t: Ticker = host.ticker;'
+invalid:
+  - 'const app = new Application();'
+  - 'const r = new WebGLRenderer();'
+  - 'const rt = RenderTexture.create({ width: 64, height: 64 });'
+  - 'const t = renderer.generateTexture(sprite);'
+  - 'const p = await renderer.extract.pixels(target);'
+  - 'const f = Filter.from({ gl, resources });'
+  - 'const b = new BlurFilter({ strength: 4 });'
+  - 'layer.cacheAsTexture(true);'
+  - 'Ticker.shared.add(step);'

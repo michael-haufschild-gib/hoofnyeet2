@@ -1,19 +1,22 @@
 /**
- * Module boundaries, enforced by dependency-cruiser from scripts/verify.sh over
- * the code roots in tooling/gates/manifest.json.
+ * Module boundaries, enforced by dependency-cruiser from tooling/verify.sh over
+ * the code roots in tooling/gates/manifest.json. The layering rules (packages,
+ * games, pixi.js, Rapier, React, the testkit) are built from the manifest when
+ * this file loads, by tooling/gates/layering.mjs.
  *
  * Violations that predate a rule are listed in
  * .guardrails/depcruise-known-violations.json and tolerated; anything new fails.
  */
 
-const { shipped } = require('./tooling/gates/manifest.json');
+const manifest = require('./tooling/gates/manifest.json');
+const { layeringRules } = require('./tooling/gates/layering.mjs');
 
 /** Shipped code: the manifest's `shipped` globs as one path regex. */
-const SHIPPED = `^(${shipped.map((glob) => glob.replaceAll('*', '[^/]+')).join('|')})/`;
+const SHIPPED = `^(${manifest.shipped.map((glob) => glob.replaceAll('*', '[^/]+')).join('|')})/`;
 
 /** Test and build tooling, which shipped code must not import. */
 const TOOLING =
-  '^(tests|scripts|tooling|lint-rules)/|^(packages|games)/[^/]+/(tests|scripts)/';
+  '^(tests|scripts|tooling)/|^(packages|games)/[^/]+/(tests|scripts)/';
 
 /** Modules that make up the headless simulation the node tests and replays run. */
 const SIMULATION_CORE =
@@ -26,7 +29,7 @@ module.exports = {
       name: 'no-circular',
       severity: 'error',
       comment:
-        '[AGENT FIX]: This import closes a dependency cycle. Move the shared piece into a lower module both sides import, or pass it in as a parameter (see .repo-policies/no-premature-abstractions.md).',
+        '[AGENT FIX]: This import closes a dependency cycle. Move the shared piece into a lower module both sides import, or pass it in as a parameter (see AGENTS.md).',
       from: {},
       to: { circular: true },
     },
@@ -34,7 +37,7 @@ module.exports = {
       name: 'no-prototype-imports',
       severity: 'error',
       comment:
-        '[AGENT FIX]: Nothing outside prototypes/ may import from it. Promote the spike first: move it into app/ or lib/ with tests, then import it from there (see prototypes/README.md).',
+        '[AGENT FIX]: Nothing outside prototypes/ may import from it. Promote the spike first: move it into shipped code with tests (a package or game src/, or app/), then import it from there (see prototypes/README.md).',
       from: { pathNot: '^prototypes/' },
       to: { path: '^prototypes/' },
     },
@@ -61,7 +64,7 @@ module.exports = {
       name: 'production-not-to-tooling',
       severity: 'error',
       comment:
-        '[AGENT FIX]: Shipped code (app/, lib/, a package or game src/) must not import tests/, scripts/, tooling/, lint-rules/ or a package or game tests/ or scripts/. Move what both need into shipped code.',
+        '[AGENT FIX]: Shipped code (app/, lib/, a package or game src/) must not import tests/, scripts/, tooling/ or a package or game tests/ or scripts/. Move what both need into shipped code.',
       from: { path: SHIPPED },
       to: { path: TOOLING },
     },
@@ -89,6 +92,7 @@ module.exports = {
       from: {},
       to: { couldNotResolve: true },
     },
+    ...layeringRules(__dirname, manifest),
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

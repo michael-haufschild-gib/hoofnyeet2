@@ -1,0 +1,9 @@
+id: kiln-pure-pow
+valid:
+  - 'const a = x * x;'
+  - 'const b = 2 * 3;'
+  - 'let c = 1; c *= 2;'
+invalid:
+  - 'const a = 10 * 2 ** rerolls;'
+  - 'const b = x ** 0.5;'
+  - 'let c = 2; c **= 3;'

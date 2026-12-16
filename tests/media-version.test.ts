@@ -10,7 +10,7 @@ import {
   versionJsx,
   versionMedia,
   type MediaVersions,
-} from '../scripts/vite/media-version';
+} from '../tooling/vite/media-version';
 
 /** A media URL after `url(`, a quote or `=` in built CSS or HTML. */
 const MEDIA_URL =

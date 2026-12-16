@@ -1,0 +1,50 @@
+id: kiln-pure-nonfinite
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: `Infinity`, `NaN` and `Number.POSITIVE_INFINITY`,
+  `NEGATIVE_INFINITY` and `NaN` are banned in pure code (tag `pure` in
+  tooling/gates/manifest.json): stateHash rejects non-finite numbers in state.
+  Use a finite sentinel such as `Number.MAX_VALUE` (a named constant like NEVER)
+  or model the absent case with null.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'packages/core/src/**'
+  - 'packages/rig/src/**'
+  - 'games/*/src/sim/**'
+  - 'games/*/src/rigs/**'
+  - 'games/*/src/content/**'
+  - 'games/*/src/save/**'
+  - 'lib/fury/blast.ts'
+  - 'lib/fury/compose.ts'
+  - 'lib/fury/contact.ts'
+  - 'lib/fury/fresh.ts'
+  - 'lib/fury/kick.ts'
+  - 'lib/fury/missiles.ts'
+  - 'lib/fury/music.ts'
+  - 'lib/fury/paths.ts'
+  - 'lib/fury/perks.ts'
+  - 'lib/fury/phrases.ts'
+  - 'lib/fury/realms.ts'
+  - 'lib/fury/roster.ts'
+  - 'lib/fury/scripts.ts'
+  - 'lib/fury/sim.ts'
+  - 'lib/fury/slay.ts'
+  - 'lib/fury/supers.ts'
+  - 'lib/fury/tuning.ts'
+  - 'lib/fury/types.ts'
+  - 'lib/fury/gear/*.ts'
+ignores:
+  - 'lib/fury/contact.ts'
+rule:
+  any:
+    - kind: identifier
+      regex: '^(?:Infinity|NaN)$'
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^Number$'
+        - has:
+            field: property
+            regex: '^(?:POSITIVE_INFINITY|NEGATIVE_INFINITY|NaN)$'

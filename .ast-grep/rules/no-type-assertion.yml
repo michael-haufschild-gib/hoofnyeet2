@@ -2,11 +2,17 @@ id: no-type-assertion
 language: Tsx
 severity: error
 message: >-
-  [AGENT FIX]: `as` type assertions are forbidden in app/ and lib/. Narrow with
-  a type guard, `satisfies`, or a validating parse at the boundary, as
-  `parseFurySave` in lib/fury/save.ts does (see primitives.yaml#validated-save-parse).
+  [AGENT FIX]: `as` type assertions are forbidden in shipped code (app/, lib/
+  and every package and game src/). Narrow with a type guard, `satisfies`, or a
+  validating parse at the boundary, as lib/fury/save.ts#parseFurySave does field
+  by field.
 note: An assertion tells the compiler to stop checking; the value it vouches for is never verified.
-files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
 rule:
   kind: as_expression
   not:

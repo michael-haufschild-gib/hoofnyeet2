@@ -1,0 +1,75 @@
+id: kiln-platform-owner
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: Only packages/platform touches the browser platform: window and
+  document listeners, `localStorage`, `sessionStorage`, `indexedDB`,
+  `requestAnimationFrame`, `navigator`, and `window.__*` debug handles (those
+  only in the host's debug module). Use its ports (frames, lifecycle, input, kv,
+  haptics) instead; until they land, save data goes through
+  lib/fury/save.ts#readFurySave and lib/fury/save.ts#writeFurySave.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
+ignores:
+  - 'lib/game/**'
+  - 'packages/platform/src/**'
+  - 'app/fury/fury-arena.tsx'
+  - 'lib/fury/audio/sound.ts'
+  - 'lib/fury/save.ts'
+rule:
+  any:
+    - kind: call_expression
+      has:
+        field: function
+        any:
+          - kind: identifier
+            regex: &listen '^(?:add|remove)EventListener$'
+          - kind: member_expression
+            all:
+              - has:
+                  field: object
+                  regex: &global '^(?:window|document|globalThis|self)$'
+              - has:
+                  field: property
+                  regex: *listen
+    - kind: assignment_expression
+      has:
+        field: left
+        kind: member_expression
+        all:
+          - has:
+              field: object
+              regex: *global
+          - has:
+              field: property
+              regex: '^on[a-z]+$'
+    - any:
+        - kind: identifier
+        - kind: property_identifier
+      regex: '^(?:localStorage|sessionStorage|indexedDB|requestAnimationFrame|cancelAnimationFrame|navigator)$'
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^(?:window|globalThis|self)$'
+        - has:
+            field: property
+            regex: '^__'
+    - kind: call_expression
+      all:
+        - has:
+            field: function
+            regex: '^Reflect\.(?:get|set|has|defineProperty|deleteProperty)$'
+        - has:
+            field: arguments
+            all:
+              - has:
+                  nthChild: 1
+                  regex: '^(?:window|globalThis|self)$'
+              - has:
+                  nthChild: 2
+                  regex: '^[''"`]__'

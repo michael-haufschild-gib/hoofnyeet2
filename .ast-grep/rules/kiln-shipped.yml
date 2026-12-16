@@ -1,0 +1,48 @@
+id: kiln-shipped
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: Pixi v7 idioms and renderer switches are banned in shipped code;
+  this repository runs Pixi 8. Draw with the v8 Graphics chain (`g.rect(x, y, w,
+  h).fill(color)`, not beginFill, drawRect, endFill or lineStyle), create the
+  app with `new Application()` then `await app.init(options)`, set `eventMode`
+  instead of `interactive` or `buttonMode`, cache with `cacheAsTexture` (in
+  packages/render) instead of `cacheAsBitmap`, and import from 'pixi.js', never
+  `@pixi/*` or the PIXI namespace. Texture garbage collection
+  (`textureGCActive`) and the renderer choice (`autoDetectRenderer`) belong to
+  packages/render.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
+ignores:
+  - 'lib/game/**'
+rule:
+  any:
+    - kind: call_expression
+      has:
+        field: function
+        kind: member_expression
+        has:
+          field: property
+          regex: '^(?:beginFill|endFill|lineStyle|beginTextureFill|lineTextureStyle|drawRect|drawRoundedRect|drawCircle|drawEllipse|drawPolygon|drawStar|drawShape)$'
+    - kind: property_identifier
+      regex: '^(?:cacheAsBitmap|buttonMode|textureGCActive)$'
+    - kind: identifier
+      regex: '^(?:PIXI|BaseTexture|autoDetectRenderer|textureGCActive)$'
+    - pattern: $TARGET.interactive = $VALUE
+    - kind: new_expression
+      all:
+        - has:
+            field: constructor
+            regex: '^Application$'
+        - has:
+            field: arguments
+            has:
+              nthChild: 1
+    - kind: import_statement
+      has:
+        field: source
+        regex: '^[''"]@pixi/'

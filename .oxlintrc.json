@@ -9,7 +9,7 @@
     "import",
     "jsx-a11y"
   ],
-  "jsPlugins": ["./lint-rules/index.js"],
+  "jsPlugins": ["./tooling/lint-rules/index.js"],
   "categories": {
     "correctness": "error"
   },
@@ -64,17 +64,18 @@
     "typescript/no-require-imports": "error",
     "typescript/no-unnecessary-type-constraint": "error",
     "typescript/no-unsafe-function-type": "error",
-    "hoof/cognitive-complexity": ["error", { "max": 10 }],
-    "hoof/no-commented-out-code": "error",
-    "hoof/no-deferred-work-comments": "error",
-    "hoof/no-disabled-tests": "error",
-    "hoof/no-lint-suppression": "error",
-    "hoof/no-redundant-comment": "error",
-    "hoof/no-shallow-assertions": "error",
-    "hoof/no-snapshot-assertions": "error",
-    "hoof/require-test-assertion": "error",
-    "hoof/require-test-description": "error",
-    "hoof/require-tsdoc": "error"
+    "kiln/cognitive-complexity": ["error", { "max": 10 }],
+    "kiln/hot-no-alloc": "error",
+    "kiln/no-commented-out-code": "error",
+    "kiln/no-deferred-work-comments": "error",
+    "kiln/no-disabled-tests": "error",
+    "kiln/no-lint-suppression": "error",
+    "kiln/no-redundant-comment": "error",
+    "kiln/no-shallow-assertions": "error",
+    "kiln/no-snapshot-assertions": "error",
+    "kiln/require-test-assertion": "error",
+    "kiln/require-test-description": "error",
+    "kiln/require-tsdoc": "error"
   },
   "overrides": [
     {
@@ -89,8 +90,8 @@
         "max-depth": "off",
         "complexity": "off",
         "no-console": "off",
-        "hoof/cognitive-complexity": "off",
-        "hoof/require-tsdoc": "off"
+        "kiln/cognitive-complexity": "off",
+        "kiln/require-tsdoc": "off"
       }
     },
     {
@@ -102,14 +103,14 @@
       ],
       "rules": {
         "no-console": "off",
-        "hoof/require-tsdoc": "off"
+        "kiln/require-tsdoc": "off"
       }
     },
     {
-      "files": ["lint-rules/**"],
+      "files": ["tooling/lint-rules/**"],
       "rules": {
-        "hoof/require-tsdoc": "off",
-        "hoof/no-commented-out-code": "off"
+        "kiln/require-tsdoc": "off",
+        "kiln/no-commented-out-code": "off"
       }
     }
   ]

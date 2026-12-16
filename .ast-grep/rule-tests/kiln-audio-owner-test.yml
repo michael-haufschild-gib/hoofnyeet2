@@ -1,0 +1,8 @@
+id: kiln-audio-owner
+valid:
+  - 'function cue(context: AudioContext, at: number) { return at; }'
+  - 'audio.play(cue);'
+invalid:
+  - 'const c = new AudioContext();'
+  - 'const o = new OfflineAudioContext(2, 44100, 44100);'
+  - 'const W = window.webkitAudioContext;'

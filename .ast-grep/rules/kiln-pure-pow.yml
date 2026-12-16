@@ -1,0 +1,47 @@
+id: kiln-pure-pow
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: `**` (and `**=`) is banned in pure code (tag `pure` in
+  tooling/gates/manifest.json): engines round non-integer powers differently, so
+  a replay drifts between devices. Multiply small integer powers out (`x * x`)
+  or call @kiln/core#dmath.ipow or @kiln/core#dmath.exp.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'packages/core/src/**'
+  - 'packages/rig/src/**'
+  - 'games/*/src/sim/**'
+  - 'games/*/src/rigs/**'
+  - 'games/*/src/content/**'
+  - 'games/*/src/save/**'
+  - 'lib/fury/blast.ts'
+  - 'lib/fury/compose.ts'
+  - 'lib/fury/contact.ts'
+  - 'lib/fury/fresh.ts'
+  - 'lib/fury/kick.ts'
+  - 'lib/fury/missiles.ts'
+  - 'lib/fury/music.ts'
+  - 'lib/fury/paths.ts'
+  - 'lib/fury/perks.ts'
+  - 'lib/fury/phrases.ts'
+  - 'lib/fury/realms.ts'
+  - 'lib/fury/roster.ts'
+  - 'lib/fury/scripts.ts'
+  - 'lib/fury/sim.ts'
+  - 'lib/fury/slay.ts'
+  - 'lib/fury/supers.ts'
+  - 'lib/fury/tuning.ts'
+  - 'lib/fury/types.ts'
+  - 'lib/fury/gear/*.ts'
+ignores:
+  - 'lib/fury/sim.ts'
+rule:
+  any:
+    - kind: binary_expression
+      has:
+        field: operator
+        regex: '^\*\*$'
+    - kind: augmented_assignment_expression
+      has:
+        field: operator
+        regex: '^\*\*=$'

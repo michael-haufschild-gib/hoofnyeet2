@@ -2,7 +2,7 @@
 
 A two-button rhythm brawler for the browser. HOOF kicks left, YEET kicks right. Kick on the beat. Die, and go again from the same level.
 
-Coding agents: read AGENTS.md at the repository root when it is present. Otherwise the code, its TSDoc and `tests/` are the source of truth, and `pnpm verify` is the gate.
+Coding agents: read `AGENTS.md` first.
 
 ## Play
 

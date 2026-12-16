@@ -1,0 +1,45 @@
+id: kiln-gpu-owner
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: Only packages/render creates and owns GPU resources (`new
+  Application`, `new WebGLRenderer`, render textures, `generateTexture`,
+  `cacheAsTexture`, `renderer.extract`, filters, `Ticker`), so it can count,
+  pool, restore and destroy them when the context is lost. Ask render for the
+  resource through its GpuScope and passes, or move the code into
+  packages/render.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
+ignores:
+  - 'lib/game/**'
+  - 'packages/render/src/**'
+  - 'lib/fury/view/arena/ground.ts'
+  - 'lib/fury/view/gore.ts'
+  - 'lib/fury/view/shaders/aura.ts'
+  - 'lib/fury/view/shaders/blanch.ts'
+  - 'lib/fury/view/shaders/grade.ts'
+  - 'lib/fury/view/shaders/lens.ts'
+  - 'lib/fury/view/shaders/rupture.ts'
+  - 'lib/fury/view/shaders/sun.ts'
+  - 'lib/fury/view/stage.ts'
+rule:
+  any:
+    - pattern: new Application($$$)
+    - pattern: new WebGLRenderer($$$)
+    - pattern: RenderTexture.create($$$)
+    - pattern: new RenderTexture($$$)
+    - pattern: $OWNER.generateTexture($$$)
+    - pattern: $OWNER.extract.$METHOD
+    - pattern: Filter.from($$$)
+    - kind: new_expression
+      has:
+        field: constructor
+        regex: 'Filter$'
+    - kind: property_identifier
+      regex: '^cacheAsTexture$'
+    - kind: identifier
+      regex: '^Ticker$'

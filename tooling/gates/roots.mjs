@@ -6,11 +6,11 @@
  * exists; no gate config changes.
  *
  * Manifest fields: `roots` top-level code directories and root config files;
- * `shipped` globs of browser code; `tests.dirs` regex of test-code paths
- * (specs and their helpers); `tests.unit` regex of node:test files;
+ * `shipped` globs of browser code; `tests.dirs` globs of test-code
+ * directories (specs and their helpers); `tests.unit` regex of node:test files;
  * `tests.browser` Playwright spec globs; `tests.golden` golden runners, each
  * run as `node --import tsx <runner> check`; `steps` verify steps with
- * budgets in seconds (check-wiring holds them equal to scripts/verify.sh's).
+ * budgets in seconds (check-wiring holds them equal to tooling/verify.sh's).
  *
  *   node tooling/gates/roots.mjs [path...]   the existing roots, then each
  *                                            given path that exists, one per
@@ -55,7 +55,30 @@ export function shippedRoots(root = REPO) {
 
 /** True for a repo-relative path inside test code. */
 export function isTestPath(path, root = REPO) {
-  return new RegExp(readManifest(root).tests.dirs).test(path);
+  return underAny(readManifest(root).tests.dirs).test(path);
+}
+
+/**
+ * A regex matching a path at or below any of `globs`: `*` stands for one
+ * path segment, `**` for any number of them.
+ */
+export function underAny(globs) {
+  const alternatives = globs.map((glob) =>
+    globSource(glob.replace(/\/\*\*$/, '')),
+  );
+  return new RegExp(`^(?:${alternatives.join('|')})(?:/|$)`);
+}
+
+/** The regex source of a path glob, unanchored. */
+export function globSource(glob) {
+  return glob
+    .split(/(\*\*\/?|\*)/)
+    .map((part) => {
+      if (part.startsWith('**')) return '(?:.+/)?';
+      if (part === '*') return '[^/]+';
+      return part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+    })
+    .join('');
 }
 
 /** True for a repo-relative path of a node:test file. */

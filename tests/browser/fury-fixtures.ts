@@ -118,12 +118,50 @@ function note(trouble: Trouble, request: Request, origin: string) {
   else trouble.foreign.push(url.href);
 }
 
-/** Collects console errors, page errors, failed requests and request paths. */
+/** Error text of a load the browser dropped: Chromium, Firefox, WebKit. */
+const DROPPED = /net::ERR_ABORTED|NS_BINDING_ABORTED|cancelled/;
+
+/**
+ * A dropped load whose URL its document requests again within this many
+ * milliseconds was fetched twice, which is a failure; one it never asks for
+ * again was left behind by a navigation or by a screen that unmounted.
+ */
+const REFETCH_MS = 1000;
+
+/** A request as watch() saw it: URL, navigations before it, arrival time. */
+interface Seen {
+  request: Request;
+  url: string;
+  navigation: number;
+  at: number;
+}
+
+/**
+ * Collects console errors, page errors, failed requests and request paths.
+ * `failed` holds HTTP errors, network errors and loads the browser dropped
+ * and then fetched again; loads dropped because the page navigated or a
+ * screen unmounted are not failures.
+ */
 export function watch(page: Page, origin: string): Trouble {
+  const failed: string[] = [];
+  const seen = new Map<Request, Seen>();
+  const dropped: { seen: Seen; line: string; at: number }[] = [];
+  let navigations = 0;
+  /** True when the dropped load's document fetched its URL again soon after. */
+  const refetched = ({ seen: drop, at }: (typeof dropped)[number]) =>
+    [...seen.values()].some(
+      (other) =>
+        other.request !== drop.request &&
+        other.url === drop.url &&
+        other.navigation === drop.navigation &&
+        Math.abs(other.at - at) <= REFETCH_MS,
+    );
   const trouble: Trouble = {
     console: [],
     errors: [],
-    failed: [],
+    get failed() {
+      return [...failed, ...dropped.filter(refetched).map((drop) => drop.line)];
+    },
     paths: new Set(),
     foreign: [],
   };
@@ -131,15 +169,32 @@ export function watch(page: Page, origin: string): Trouble {
     if (message.type() === 'error') trouble.console.push(message.text());
   });
   page.on('pageerror', (error) => trouble.errors.push(error.message));
-  page.on('request', (request) => note(trouble, request, origin));
-  page.on('requestfailed', (request) =>
-    trouble.failed.push(
-      request.url() + ' ' + (request.failure()?.errorText ?? ''),
-    ),
-  );
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) navigations += 1;
+  });
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame())
+      navigations += 1;
+    const entry = {
+      request,
+      url: request.url(),
+      navigation: navigations,
+      at: Date.now(),
+    };
+    seen.set(request, entry);
+    note(trouble, request, origin);
+  });
+  page.on('requestfailed', (request) => {
+    const text = request.failure()?.errorText ?? '';
+    const line = request.url() + ' ' + text;
+    const entry = seen.get(request);
+    if (!DROPPED.test(text) || entry === undefined) failed.push(line);
+    else if (entry.navigation === navigations)
+      dropped.push({ seen: entry, line, at: Date.now() });
+  });
   page.on('response', (response) => {
     if (response.status() >= 400)
-      trouble.failed.push(response.url() + ' ' + response.status());
+      failed.push(response.url() + ' ' + response.status());
   });
   return trouble;
 }

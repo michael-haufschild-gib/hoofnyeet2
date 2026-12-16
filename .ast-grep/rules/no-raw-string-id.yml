@@ -3,12 +3,17 @@ language: Tsx
 severity: error
 message: >-
   [AGENT FIX]: A raw `string` id (`id: string`, `fooId: string`) is forbidden in
-  app/ and lib/. Type it with its catalogue's id union (`PonyId` in
-  lib/game/catalogue/cosmetics.ts, `WorldId` in lib/game/content.ts, `LandingId`
-  in lib/game/game-state.ts, `AudioId` in lib/game/catalogue/audio-assets.ts), or
-  derive one from the catalogue array the same way (see
-  primitives.yaml#catalogue-ids).
-files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
+  shipped code (app/, lib/ and every package and game src/). Type it with its
+  catalogue's id union, as lib/game/catalogue/cosmetics.ts#PonyId does (and
+  lib/game/content.ts#WorldId, lib/game/game-state.ts#LandingId,
+  lib/game/catalogue/audio-assets.ts#AudioId), or derive one from the catalogue
+  array the same way.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
 rule:
   all:
     - any:

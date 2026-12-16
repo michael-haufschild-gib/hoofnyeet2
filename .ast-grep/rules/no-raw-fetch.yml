@@ -2,13 +2,23 @@ id: no-raw-fetch
 language: Tsx
 severity: error
 message: >-
-  [AGENT FIX]: Raw `fetch()` is forbidden in app/ and lib/. Load art through
-  lib/game/renderer/asset-loading.ts and other media bytes through
-  `mediaBytes` in lib/game/load-step.ts inside `loadStep`, which own the
-  build's media versions, abort, timeout and failure reporting (see
-  primitives.yaml#asset-loading).
-files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
-ignores: ['lib/game/load-step.ts', 'lib/game/renderer/asset-loading.ts']
+  [AGENT FIX]: Raw `fetch()` is forbidden in shipped code (app/, lib/ and every
+  package and game src/) outside the loaders that own it (packages/assets and
+  packages/physics; until they land, lib/game/renderer/asset-loading.ts#ArenaArtwork
+  for art and lib/game/load-step.ts#mediaBytes inside `loadStep` for other media
+  bytes). Load through them: they own the build's media versions, abort, timeout
+  and failure reporting.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
+ignores:
+  - 'packages/assets/src/**'
+  - 'packages/physics/src/**'
+  - 'lib/game/load-step.ts'
+  - 'lib/game/renderer/asset-loading.ts'
 rule:
   any:
     - pattern: fetch($$$)

@@ -1,0 +1,29 @@
+id: kiln-view
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: View code (tag `view` in tooling/gates/manifest.json) draws the
+  state it is handed and reads no clock or dice of its own: `Math.random()`,
+  `Date` and `performance` are banned here. Take the time from the frame context
+  the caller passes (render's FramePort), and draw randomness from a seeded
+  stream keyed by what is drawn, @kiln/core#stream.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'packages/render/src/**'
+  - 'packages/rig-pixi/src/**'
+  - 'games/*/src/view/**'
+  - 'lib/fury/view/**'
+  - 'lib/fury/session.ts'
+rule:
+  any:
+    - pattern: Math.random
+    - kind: identifier
+      regex: &clock '^(?:Date|performance)$'
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^(?:globalThis|window|self)$'
+        - has:
+            field: property
+            regex: *clock

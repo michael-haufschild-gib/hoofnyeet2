@@ -4,25 +4,49 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@playwright/test':
+      specifier: 1.63.0
+      version: 1.63.0
+    fast-check:
+      specifier: 4.11.0
+      version: 4.11.0
+    pixi.js:
+      specifier: 8.16.0
+      version: 8.16.0
+    react:
+      specifier: 19.2.6
+      version: 19.2.6
+    react-dom:
+      specifier: 19.2.6
+      version: 19.2.6
+    tsx:
+      specifier: 4.23.13
+      version: 4.23.13
+    typescript:
+      specifier: 5.9.3
+      version: 5.9.3
+
 importers:
 
   .:
     dependencies:
       pixi.js:
-        specifier: 8.16.0
+        specifier: 'catalog:'
         version: 8.16.0
       react:
-        specifier: 19.2.6
+        specifier: 'catalog:'
         version: 19.2.6
       react-dom:
-        specifier: 19.2.6
+        specifier: 'catalog:'
         version: 19.2.6(react@19.2.6)
     devDependencies:
       '@ast-grep/cli':
         specifier: 0.51.3
         version: 0.51.3
       '@playwright/test':
-        specifier: 1.63.0
+        specifier: 'catalog:'
         version: 1.63.0
       '@types/node':
         specifier: 22.19.19
@@ -40,7 +64,7 @@ importers:
         specifier: 18.9.0
         version: 18.9.0
       fast-check:
-        specifier: 4.11.0
+        specifier: 'catalog:'
         version: 4.11.0
       jscpd:
         specifier: 5.4.3
@@ -61,14 +85,38 @@ importers:
         specifier: 0.35.4
         version: 0.35.4(@types/node@22.19.19)
       tsx:
-        specifier: 4.23.13
+        specifier: 'catalog:'
         version: 4.23.13
       typescript:
-        specifier: 5.9.3
+        specifier: 'catalog:'
         version: 5.9.3
       vite:
         specifier: 8.0.16
         version: 8.0.16(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)
+
+  packages/assets: {}
+
+  packages/audio: {}
+
+  packages/core: {}
+
+  packages/host: {}
+
+  packages/physics: {}
+
+  packages/platform: {}
+
+  packages/react: {}
+
+  packages/render: {}
+
+  packages/rig: {}
+
+  packages/rig-physics: {}
+
+  packages/rig-pixi: {}
+
+  packages/testkit: {}
 
 packages:
 

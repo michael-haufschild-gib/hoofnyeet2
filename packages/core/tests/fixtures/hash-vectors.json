@@ -1,0 +1,191 @@
+{
+  "about": "tests/support/golden.ts stateHash, which @kiln/core must reproduce. A {\"$\": tag} input stands for a value JSON cannot hold; see decodeVector.",
+  "fnv": [
+    { "text": "", "h1": "811c9dc5", "h2": "1f2be47c" },
+    { "text": "a", "h1": "e40c292c", "h2": "5f60701c" },
+    { "text": "foobar", "h1": "bf9cf968", "h2": "600fd8dc" },
+    { "text": "∞", "h1": "1b4205c1", "h2": "7dc39a92" },
+    { "text": "😀", "h1": "cb31c4b8", "h2": "9e91ef9c" },
+    { "text": "\u0000", "h1": "050c5d1f", "h2": "041ab152" },
+    {
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "h1": "970138f5",
+      "h2": "edd81e8c"
+    }
+  ],
+  "hashes": [
+    {
+      "name": "null",
+      "mode": "throw",
+      "value": null,
+      "canonical": "null",
+      "hash": "77074ba4ea5df8ec"
+    },
+    {
+      "name": "booleans",
+      "mode": "throw",
+      "value": [true, false],
+      "canonical": "[true,false]",
+      "hash": "cf7c9dc8876fc3d4"
+    },
+    {
+      "name": "negative zero",
+      "mode": "throw",
+      "value": { "$": "-0" },
+      "canonical": "0",
+      "hash": "350ca8afb52a3ed2"
+    },
+    {
+      "name": "numbers",
+      "mode": "throw",
+      "value": [
+        0, -123, 0.30000000000000004, 1e21, 1e-7, 9007199254740992, 5e-324,
+        1.7976931348623157e308
+      ],
+      "canonical": "[0,-123,0.30000000000000004,1e+21,1e-7,9007199254740992,5e-324,1.7976931348623157e+308]",
+      "hash": "5f09b731232e51ca"
+    },
+    {
+      "name": "escapes",
+      "mode": "throw",
+      "value": "quote \" backslash \\ slash / tab \t nul \u0000 del ",
+      "canonical": "\"quote \\\" backslash \\\\ slash / tab \\t nul \\u0000 del \"",
+      "hash": "7eac93fae2906f78"
+    },
+    {
+      "name": "non-ASCII units",
+      "mode": "throw",
+      "value": ["é", "日本", "😀", "\ud800", "￿"],
+      "canonical": "[\"é\",\"日本\",\"😀\",\"\\ud800\",\"￿\"]",
+      "hash": "d24617a03fee7584"
+    },
+    {
+      "name": "sorted keys",
+      "mode": "throw",
+      "value": {
+        "9": 5,
+        "10": 4,
+        "b": 1,
+        "a": 2,
+        "B": 3,
+        "é": 6,
+        "￿": 7,
+        "😀": 8,
+        "": 9
+      },
+      "canonical": "{\"\":9,\"10\":4,\"9\":5,\"B\":3,\"a\":2,\"b\":1,\"é\":6,\"😀\":8,\"￿\":7}",
+      "hash": "af9740026ed689bc"
+    },
+    {
+      "name": "nested",
+      "mode": "throw",
+      "value": { "z": [1, { "y": null, "x": [true, "v"] }], "a": {}, "m": [] },
+      "canonical": "{\"a\":{},\"m\":[],\"z\":[1,{\"x\":[true,\"v\"],\"y\":null}]}",
+      "hash": "f9265944ba21941c"
+    },
+    {
+      "name": "undefined keys skipped",
+      "mode": "throw",
+      "value": {
+        "a": { "$": "undefined" },
+        "b": 1,
+        "c": { "d": { "$": "undefined" } }
+      },
+      "canonical": "{\"b\":1,\"c\":{}}",
+      "hash": "55bc32c356a18c48"
+    },
+    {
+      "name": "negative zero inside",
+      "mode": "throw",
+      "value": { "x": { "$": "-0" }, "list": [{ "$": "-0" }, 0] },
+      "canonical": "{\"list\":[0,0],\"x\":0}",
+      "hash": "bee2cedb06ef3f38"
+    },
+    {
+      "name": "legacy infinities",
+      "mode": "legacy",
+      "value": {
+        "up": { "$": "Infinity" },
+        "down": { "$": "-Infinity" },
+        "list": [{ "$": "Infinity" }]
+      },
+      "canonical": "{\"down\":\"-∞\",\"list\":[\"∞\"],\"up\":\"∞\"}",
+      "hash": "f8eb55abf3f72eb2"
+    },
+    {
+      "name": "legacy finite unchanged",
+      "mode": "legacy",
+      "value": { "mendAt": 6.5, "excused": { "1": 0.5, "-1": 0 } },
+      "canonical": "{\"excused\":{\"-1\":0,\"1\":0.5},\"mendAt\":6.5}",
+      "hash": "9e96eeb874c3a1c4"
+    }
+  ],
+  "errors": [
+    {
+      "name": "Infinity refused",
+      "mode": "throw",
+      "value": { "a": { "b": [1, { "$": "Infinity" }] } },
+      "path": "$.a.b[1]"
+    },
+    {
+      "name": "-Infinity under an odd key",
+      "mode": "throw",
+      "value": { "-1": { "$": "-Infinity" } },
+      "path": "$[\"-1\"]"
+    },
+    {
+      "name": "NaN refused even in legacy",
+      "mode": "legacy",
+      "value": { "n": { "$": "NaN" } },
+      "path": "$.n"
+    },
+    {
+      "name": "Map",
+      "mode": "throw",
+      "value": { "m": { "$": "Map" } },
+      "path": "$.m"
+    },
+    {
+      "name": "Set",
+      "mode": "legacy",
+      "value": { "s": { "$": "Set" } },
+      "path": "$.s"
+    },
+    {
+      "name": "class instance",
+      "mode": "throw",
+      "value": { "d": { "$": "Date" } },
+      "path": "$.d"
+    },
+    {
+      "name": "function",
+      "mode": "throw",
+      "value": { "f": { "$": "function" } },
+      "path": "$.f"
+    },
+    {
+      "name": "undefined array item",
+      "mode": "throw",
+      "value": { "list": [{ "$": "undefined" }] },
+      "path": "$.list[0]"
+    },
+    {
+      "name": "array hole",
+      "mode": "throw",
+      "value": { "list": [1, { "$": "hole" }, 3] },
+      "path": "$.list[1]"
+    },
+    {
+      "name": "undefined root",
+      "mode": "throw",
+      "value": { "$": "undefined" },
+      "path": "$"
+    },
+    {
+      "name": "spaced key path",
+      "mode": "throw",
+      "value": { "a b": { "c": { "$": "NaN" } } },
+      "path": "$[\"a b\"].c"
+    }
+  ]
+}

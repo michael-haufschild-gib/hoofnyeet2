@@ -2,10 +2,16 @@ id: no-non-null-assertion
 language: Tsx
 severity: error
 message: >-
-  [AGENT FIX]: Non-null assertions (`value!`) are forbidden in app/ and lib/.
-  Handle the absent case explicitly with an early return, `??`, or a thrown
-  named error, so the compiler proves presence (see
-  .repo-policies/no-defensive-try-catch.md).
-files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
+  [AGENT FIX]: Non-null assertions (`value!`) are forbidden in shipped code
+  (app/, lib/ and every package and game src/). Handle the absent case
+  explicitly with an early return, `??`, or a thrown named error, so the
+  compiler proves presence; do not trade the assertion for an `as` cast or a
+  catch that hides the failure.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
 rule:
   kind: non_null_expression

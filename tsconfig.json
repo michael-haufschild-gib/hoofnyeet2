@@ -20,5 +20,86 @@
     "incremental": true
   },
   "include": ["**/*.ts", "**/*.tsx", "**/*.mts"],
-  "exclude": ["node_modules", "dist", "output", "prototypes"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "dist-e2e",
+    "output",
+    "prototypes",
+    "packages"
+  ],
+  "references": [
+    {
+      "path": "packages/assets"
+    },
+    {
+      "path": "packages/assets/tests"
+    },
+    {
+      "path": "packages/audio"
+    },
+    {
+      "path": "packages/audio/tests"
+    },
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/core/tests"
+    },
+    {
+      "path": "packages/host"
+    },
+    {
+      "path": "packages/host/tests"
+    },
+    {
+      "path": "packages/physics"
+    },
+    {
+      "path": "packages/physics/tests"
+    },
+    {
+      "path": "packages/platform"
+    },
+    {
+      "path": "packages/platform/tests"
+    },
+    {
+      "path": "packages/react"
+    },
+    {
+      "path": "packages/react/tests"
+    },
+    {
+      "path": "packages/render"
+    },
+    {
+      "path": "packages/render/tests"
+    },
+    {
+      "path": "packages/rig"
+    },
+    {
+      "path": "packages/rig/tests"
+    },
+    {
+      "path": "packages/rig-physics"
+    },
+    {
+      "path": "packages/rig-physics/tests"
+    },
+    {
+      "path": "packages/rig-pixi"
+    },
+    {
+      "path": "packages/rig-pixi/tests"
+    },
+    {
+      "path": "packages/testkit"
+    },
+    {
+      "path": "packages/testkit/tests"
+    }
+  ]
 }

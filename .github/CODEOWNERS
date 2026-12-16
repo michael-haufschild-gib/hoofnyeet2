@@ -4,7 +4,7 @@
 # Agent instructions and skills
 /AGENTS.md @michael-haufschild-gib
 /CLAUDE.md @michael-haufschild-gib
-/.agents/skills/ @michael-haufschild-gib
+/.claude/skills/ @michael-haufschild-gib
 /.repo-policies/ @michael-haufschild-gib
 /primitives.yaml @michael-haufschild-gib
 /platform-support.json @michael-haufschild-gib
@@ -18,12 +18,11 @@
 /.oxlintrc.json @michael-haufschild-gib
 /.oxfmtrc.json @michael-haufschild-gib
 /tsconfig.json @michael-haufschild-gib
+/tsconfig.base.json @michael-haufschild-gib
 /tsconfig.strict.json @michael-haufschild-gib
-/lint-rules/ @michael-haufschild-gib
-/scripts/lint/ @michael-haufschild-gib
-/scripts/guardrails/ @michael-haufschild-gib
-/scripts/verify.sh @michael-haufschild-gib
-/scripts/check-doc-refs.mjs @michael-haufschild-gib
+/packages/*/tsconfig.json @michael-haufschild-gib
+/packages/*/tests/tsconfig.json @michael-haufschild-gib
+/tooling/ @michael-haufschild-gib
 /.githooks/ @michael-haufschild-gib
 /.github/ @michael-haufschild-gib
 

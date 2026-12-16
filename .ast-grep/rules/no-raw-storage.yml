@@ -3,12 +3,20 @@ language: Tsx
 severity: error
 message: >-
   [AGENT FIX]: Raw `localStorage`, `sessionStorage` or `indexedDB` access is
-  forbidden in app/ and lib/. Persist progress through `readFurySave` and
-  `writeFurySave` with the `furyStorage()` handle in lib/fury/save.ts, so
-  validation and corrupt-save recovery stay in one place (see
-  primitives.yaml#fury-save).
-files: ['app/**', 'lib/**', 'packages/*/src/**', 'games/*/src/**']
-ignores: ['lib/fury/save.ts']
+  forbidden in shipped code (app/, lib/ and every package and game src/) outside
+  packages/platform and the save module. Persist progress through
+  lib/fury/save.ts#readFurySave and lib/fury/save.ts#writeFurySave with the
+  lib/fury/save.ts#furyStorage handle, so validation and corrupt-save recovery
+  stay in one place.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'app/**'
+  - 'lib/**'
+  - 'packages/*/src/**'
+  - 'games/*/src/**'
+ignores:
+  - 'packages/platform/src/**'
+  - 'lib/fury/save.ts'
 rule:
   any:
     - kind: identifier

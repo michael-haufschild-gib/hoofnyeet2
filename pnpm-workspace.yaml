@@ -1,3 +1,19 @@
+packages:
+  - packages/*
+  - games/*
+
+# Shared npm dependencies, each pinned exactly once. Packages and the root
+# depend on these as `catalog:`; tooling/guardrails/check-wiring.mjs enforces it.
+catalog:
+  '@dimforge/rapier2d-deterministic-compat': 0.20.0
+  '@playwright/test': 1.63.0
+  fast-check: 4.11.0
+  pixi.js: 8.16.0
+  react: 19.2.6
+  react-dom: 19.2.6
+  tsx: 4.23.13
+  typescript: 5.9.3
+
 onlyBuiltDependencies:
   - '@ast-grep/cli'
   - esbuild

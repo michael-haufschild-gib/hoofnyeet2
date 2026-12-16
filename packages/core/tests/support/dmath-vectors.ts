@@ -1,0 +1,161 @@
+import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dmath, random, stateHash } from '../../src/index.ts';
+import { bitsOf } from './ulps.ts';
+
+/**
+ * The dmath bit vectors: fixed inputs (edge values plus seeded draws over
+ * each function's domain) and the bits dmath returns for them, so a change
+ * to any dmath output, in any engine, fails dmath-vectors.test.ts.
+ * Regenerate only for an intended dmath change:
+ *   node --import tsx packages/core/tests/support/dmath-vectors.ts
+ */
+
+/** A dmath function's name. */
+export type DMathName = keyof typeof dmath;
+
+/** One vector: the inputs' bits, then the output's ('nan' for NaN). */
+export type DMathVector = [inputs: string[], output: string];
+
+/** How many seeded inputs a digest covers, and the stateHash of their output bits. */
+export interface DMathDigest {
+  count: number;
+  hash: string;
+}
+
+/** The file's shape. */
+export interface DMathVectors {
+  about: string;
+  vectors: Record<DMathName, DMathVector[]>;
+  digests: Record<DMathName, DMathDigest>;
+}
+
+const FIXTURE = new URL('../fixtures/dmath-vectors.json', import.meta.url);
+
+const EDGES = [
+  0,
+  -0,
+  1,
+  -1,
+  0.5,
+  Math.PI,
+  -Math.PI / 2,
+  1e22,
+  6381956970095103 * 2 ** 797,
+  Number.MIN_VALUE,
+  Number.MAX_VALUE,
+  -Number.MAX_VALUE,
+  2 ** -1022,
+  Number.POSITIVE_INFINITY,
+  Number.NEGATIVE_INFINITY,
+  Number.NaN,
+];
+
+/**
+ * Near-multiples of π/2 whose reduction cancels more than 49 bits, so sin and
+ * cos only come out right with all three Cody–Waite passes (204551·π/2 and
+ * kin).
+ */
+const HARD_REDUCTIONS = [
+  321307.9594422229, 642615.9188844458, 1285231.8377688916, 871790.3905748408,
+];
+
+/** Seeded draws: `count` uniform in [lo, hi), then `count` over binades 2^-60 to 2^1023. */
+function draws(seed: number, lo: number, hi: number, count: number): number[] {
+  const next = random(seed);
+  const uniform = Array.from({ length: count }, () => lo + (hi - lo) * next());
+  const spread = Array.from({ length: count }, () => {
+    const sign = next() < 0.5 ? -1 : 1;
+    return sign * (1 + next()) * 2 ** Math.floor(-60 + 1084 * next());
+  });
+  return [...uniform, ...spread];
+}
+
+/** Every function's inputs, as argument lists. */
+export function dmathInputs(): Record<DMathName, number[][]> {
+  const unary = (values: number[]) => values.map((x) => [x]);
+  const pairs = (seed: number) => {
+    const ys = [...EDGES, ...draws(seed, -10, 10, 16)];
+    return ys.map((y, i) => [y, ys[(i * 7 + 3) % ys.length] ?? 0]);
+  };
+  const next = random(9);
+  return {
+    sin: unary([...EDGES, ...HARD_REDUCTIONS, ...draws(1, -10, 10, 24)]),
+    cos: unary([...EDGES, ...HARD_REDUCTIONS, ...draws(2, -10, 10, 24)]),
+    atan2: pairs(3),
+    acos: unary([...EDGES, ...draws(4, -1, 1, 24)]),
+    exp: unary([...EDGES, ...draws(5, -746, 710, 24)]),
+    ipow: [...EDGES, ...draws(6, -16, 16, 16)].map((x, i) => [
+      x,
+      (i % 2 === 0 ? 1 : -1) * Math.floor(next() * 70),
+    ]),
+    hypot: [
+      [],
+      ...pairs(7),
+      ...pairs(8).map(([a = 0, b = 0]) => [a, b, a * 0.5]),
+    ],
+  };
+}
+
+/** Inputs for the digests: thousands of seeded draws per function. */
+function digestInputs(): Record<DMathName, number[][]> {
+  const many = (seed: number, lo: number, hi: number) =>
+    draws(seed, lo, hi, 4000);
+  const zip = (xs: number[], ys: number[]) => xs.map((x, i) => [x, ys[i] ?? 0]);
+  const exponents = random(19);
+  return {
+    sin: many(11, -100, 100).map((x) => [x]),
+    cos: many(12, -100, 100).map((x) => [x]),
+    atan2: zip(many(13, -10, 10), many(14, -10, 10)),
+    acos: many(15, -1, 1).map((x) => [x]),
+    exp: many(16, -746, 710).map((x) => [x]),
+    ipow: many(17, -4, 4).map((x) => [x, Math.floor(exponents() * 129) - 64]),
+    hypot: zip(many(18, -1e3, 1e3), many(20, -1e3, 1e3)),
+  };
+}
+
+/** The digests as dmath computes them now. */
+export function dmathDigests(): Record<DMathName, DMathDigest> {
+  const inputs = digestInputs();
+  const digests = {} as Record<DMathName, DMathDigest>;
+  for (const name of Object.keys(inputs) as DMathName[]) {
+    const call = dmath[name] as (...args: number[]) => number;
+    const bits = inputs[name].map((args) => bitsOf(call(...args)));
+    digests[name] = { count: bits.length, hash: stateHash(bits) };
+  }
+  return digests;
+}
+
+/** The vectors as dmath computes them now. */
+export function dmathVectors(): DMathVectors {
+  const inputs = dmathInputs();
+  const vectors = {} as Record<DMathName, DMathVector[]>;
+  for (const name of Object.keys(inputs) as DMathName[]) {
+    const call = dmath[name] as (...args: number[]) => number;
+    vectors[name] = inputs[name].map((args) => [
+      args.map(bitsOf),
+      bitsOf(call(...args)),
+    ]);
+  }
+  return {
+    about:
+      'Bits dmath returns for fixed inputs (IEEE 754 hex; nan for any NaN). ' +
+      'Generated by packages/core/tests/support/dmath-vectors.ts; never edit by hand.',
+    vectors,
+    digests: dmathDigests(),
+  };
+}
+
+/** Writes the fixture, then formats it with the repository's oxfmt. */
+function record(): void {
+  const path = fileURLToPath(FIXTURE);
+  writeFileSync(path, JSON.stringify(dmathVectors()) + '\n');
+  const oxfmt = fileURLToPath(
+    new URL('../../../../node_modules/.bin/oxfmt', import.meta.url),
+  );
+  const run = spawnSync(oxfmt, [path], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error('oxfmt failed: ' + run.stderr);
+}
+
+if (import.meta.main) record();

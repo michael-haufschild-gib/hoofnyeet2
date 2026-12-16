@@ -1,0 +1,17 @@
+id: kiln-platform-owner
+valid:
+  - "canvas.addEventListener('webglcontextlost', lost);"
+  - 'const save = readFurySave(storage);'
+  - "const size = Reflect.get(options, 'size');"
+  - 'const title = document.title;'
+invalid:
+  - "window.addEventListener('keydown', key);"
+  - "document.removeEventListener('visibilitychange', hide);"
+  - "addEventListener('resize', fit);"
+  - 'window.onresize = fit;'
+  - "localStorage.setItem('k', 'v');"
+  - 'const s = globalThis.localStorage;'
+  - 'requestAnimationFrame(frame);'
+  - 'navigator.vibrate(20);'
+  - 'window.__fury = run;'
+  - "Reflect.set(window, '__fury', run);"

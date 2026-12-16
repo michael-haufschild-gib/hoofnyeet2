@@ -1,0 +1,8 @@
+id: kiln-sim-class
+valid:
+  - 'interface Pony { x: number }'
+  - 'function stepPony(p: Pony): Pony { return p; }'
+invalid:
+  - 'class Pony { x = 0; }'
+  - 'abstract class Body {}'
+  - 'const Pony = class { x = 0; };'

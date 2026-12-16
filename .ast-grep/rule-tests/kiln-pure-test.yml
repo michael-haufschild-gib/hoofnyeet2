@@ -1,0 +1,23 @@
+id: kiln-pure
+valid:
+  - 'const a = Math.floor(x) + Math.max(y, Math.abs(z)) * Math.PI;'
+  - 'const b = Math.imul(h, 16777619) ^ Math.clz32(n);'
+  - 'for (const key of Object.keys(state)) step(key);'
+  - 'function step(s: State, tick: number): State { return { ...s, tick }; }'
+  - 'const when: DateLike = parse(text);'
+invalid:
+  - 'const a = Math.sin(angle);'
+  - 'const b = Math.random();'
+  - 'const c = Date.now();'
+  - 'const d = new Date();'
+  - 'const e = performance.now();'
+  - 'const f = globalThis.performance.now();'
+  - 'const g = crypto.getRandomValues(bytes);'
+  - 'setTimeout(tick, 16);'
+  - 'requestAnimationFrame(frame);'
+  - 'async function load() {}'
+  - 'const h = async () => 1;'
+  - 'class A { async run() {} }'
+  - 'function wait(): Promise<void> { return done; }'
+  - 'const i = Promise.resolve(1);'
+  - 'for (const key in state) step(key);'

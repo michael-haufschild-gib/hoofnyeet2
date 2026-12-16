@@ -1,0 +1,74 @@
+id: kiln-pure
+language: Tsx
+severity: error
+message: >-
+  [AGENT FIX]: Pure code (tag `pure` in tooling/gates/manifest.json) must be a
+  deterministic function of its inputs, bit-identical in every engine. Use only
+  Math.abs, ceil, floor, round, trunc, sign, sqrt, min, max, imul, fround, clz32
+  and PI (the rest of Math differs between engines: use @kiln/core#dmath); take
+  time, randomness and IO from the caller as inputs (the tick, a seeded
+  @kiln/core#stream); no crypto, Date, performance, timers,
+  requestAnimationFrame, async, await or Promise; walk keys with `for (const key
+  of Object.keys(value))` instead of for...in.
+note: Pure code replays from a seed and an input log; anything that reads the machine breaks the goldens on another device.
+# files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
+files:
+  - 'packages/core/src/**'
+  - 'packages/rig/src/**'
+  - 'games/*/src/sim/**'
+  - 'games/*/src/rigs/**'
+  - 'games/*/src/content/**'
+  - 'games/*/src/save/**'
+  - 'lib/fury/blast.ts'
+  - 'lib/fury/compose.ts'
+  - 'lib/fury/contact.ts'
+  - 'lib/fury/fresh.ts'
+  - 'lib/fury/kick.ts'
+  - 'lib/fury/missiles.ts'
+  - 'lib/fury/music.ts'
+  - 'lib/fury/paths.ts'
+  - 'lib/fury/perks.ts'
+  - 'lib/fury/phrases.ts'
+  - 'lib/fury/realms.ts'
+  - 'lib/fury/roster.ts'
+  - 'lib/fury/scripts.ts'
+  - 'lib/fury/sim.ts'
+  - 'lib/fury/slay.ts'
+  - 'lib/fury/supers.ts'
+  - 'lib/fury/tuning.ts'
+  - 'lib/fury/types.ts'
+  - 'lib/fury/gear/*.ts'
+rule:
+  any:
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^Math$'
+        - has:
+            field: property
+            not:
+              regex: '^(?:abs|ceil|floor|round|trunc|sign|sqrt|min|max|imul|fround|clz32|PI)$'
+    - kind: identifier
+      regex: &impure '^(?:crypto|Date|performance|Promise|setTimeout|setInterval|clearTimeout|clearInterval|setImmediate|clearImmediate|queueMicrotask|requestAnimationFrame|cancelAnimationFrame|requestIdleCallback|cancelIdleCallback)$'
+    - kind: member_expression
+      all:
+        - has:
+            field: object
+            regex: '^(?:globalThis|window|self)$'
+        - has:
+            field: property
+            regex: *impure
+    - kind: type_identifier
+      regex: '^(?:Promise|PromiseLike)$'
+    - kind: await_expression
+    - any:
+        - kind: function_declaration
+        - kind: function_expression
+        - kind: arrow_function
+        - kind: method_definition
+      regex: '^(?:(?:static|public|private|protected|override)\s+)*async\b'
+    - kind: for_in_statement
+      has:
+        field: operator
+        regex: '^in$'

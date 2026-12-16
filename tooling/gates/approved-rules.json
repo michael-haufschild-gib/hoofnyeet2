@@ -1,0 +1,46 @@
+{
+  "about": "The rules values each game may run under: `rules` is the game's SimDef.rules (an outcome change), `viewRules` its VIEW_RULES (a pixel change). golden:update refuses a rules value, and vrt:update a VIEW_RULES value, that is not listed here. A value is listed before the work package that bumps to it starts, with that package and the reason. This file is pinned by sha256 in tooling/lint/anti-tamper.mjs, so adding a value is a reviewed edit to both.",
+  "games": {
+    "fury": {
+      "rules": [
+        {
+          "value": 1,
+          "wp": "W0-B",
+          "reason": "Fury as committed at 2db1d57: the outcomes the W0 goldens record."
+        },
+        {
+          "value": 2,
+          "wp": "W6-A(5)",
+          "reason": "Sim randomness from keyed streams and the per-level levelStep of design section 4, so a resumed run continues exactly as the continuous one."
+        },
+        {
+          "value": 3,
+          "wp": "W6-A(8)",
+          "reason": "Only if the directives test of W6-A(7) fails: the fix that makes attackers enter off screen or behind a telegraph."
+        }
+      ],
+      "viewRules": [
+        {
+          "value": 1,
+          "wp": "W0-C",
+          "reason": "The stills recorded in W0."
+        },
+        {
+          "value": 2,
+          "wp": "W9-A(6)",
+          "reason": "View randomness drawn from TickInfo.rng instead of the presenters' own draws."
+        },
+        {
+          "value": 3,
+          "wp": "W11-A",
+          "reason": "Pure presenters, the grade split into passes, BitmapText HUD, popups and banner, and the strobe fixes."
+        },
+        {
+          "value": 4,
+          "wp": "W12-A",
+          "reason": "The pony drawn by RigView with baked coats: stills away from steady-state ticks change."
+        }
+      ]
+    }
+  }
+}

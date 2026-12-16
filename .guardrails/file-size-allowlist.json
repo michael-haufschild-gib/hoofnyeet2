@@ -4,7 +4,7 @@
     "lines": 406
   },
   {
-    "file": "lint-rules/test-quality-rules.js",
+    "file": "tooling/lint-rules/test-quality-rules.js",
     "lines": 379
   }
 ]

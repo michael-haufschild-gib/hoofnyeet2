@@ -9,7 +9,7 @@ void test('@kiln/platform is the page package that owns window and depends on co
     readFileSync,
     import.meta.dirname,
     entry,
-    [],
+    ['classifyDevice', 'openStore', 'STORE_QUIET_MS', 'webPlatform'],
   );
   assert.deepEqual(problems, []);
 });

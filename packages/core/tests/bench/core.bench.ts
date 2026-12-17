@@ -1,4 +1,5 @@
 import {
+  createGovernor,
   dmath,
   ease,
   InputLogRecorder,
@@ -114,12 +115,35 @@ function easeCase(): (steps: number) => void {
   };
 }
 
+/**
+ * One governor frame per step: 60 Hz frames, every tenth 40 ms late in
+ * alternate 30 s stretches, so tiers go down and back up; calm every other
+ * second and a load every 1800 frames.
+ */
+function governorCase(): (steps: number) => void {
+  const governor = createGovernor();
+  let ms = 0;
+  let frames = 0;
+  return (steps) => {
+    let tiers = 0;
+    for (let i = 0; i < steps; i += 1) {
+      frames += 1;
+      const janky = Math.floor(ms / 30_000) % 2 === 0;
+      ms += janky && frames % 10 === 0 ? 40 : 16;
+      if (frames % 1800 === 0) governor.load(ms);
+      tiers += governor.frame(ms, Math.floor(ms / 1000) % 2 === 0);
+    }
+    if (!(tiers > 0)) throw new Error('the governor never left tier 0');
+  };
+}
+
 const CASES: [name: string, make: () => (steps: number) => void][] = [
   ['Runner.frame, 120 Hz, a tap every 24 ticks', () => runnerCase(false)],
   ['Runner.frame + InputLogRecorder', () => runnerCase(true)],
   ['nextRandom', randomCase],
   ['dmath, one call per step across its 7 functions', dmathCase],
   ['ease, one call per step across its 12 curves', easeCase],
+  ['Governor.frame, 60 Hz with late stretches and loads', governorCase],
 ];
 
 /** Collects garbage when node runs with --expose-gc, so each count starts clean. */

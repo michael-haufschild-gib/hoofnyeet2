@@ -12,6 +12,21 @@
       "path": ".."
     },
     {
+      "path": "../../assets"
+    },
+    {
+      "path": "../../audio"
+    },
+    {
+      "path": "../../core"
+    },
+    {
+      "path": "../../platform"
+    },
+    {
+      "path": "../../render"
+    },
+    {
       "path": "../../testkit"
     }
   ]

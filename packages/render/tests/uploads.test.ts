@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Texture } from 'pixi.js';
+import { UPLOAD_POLICY } from '../src/index.ts';
+import {
+  advance,
+  flush,
+  mockTimers,
+  openHost,
+  outage,
+} from './support/host.ts';
+
+const MB = 1024 * 1024;
+const SKY = 1672 * 941 * 4;
+const STAND = 1024 * 512 * 4;
+const FACES = 576 * 384 * 4;
+
+void test('under a loader a group uploads every picture at once, each into the one stable texture its id had from the start, and meters gpu and bitmap copies', async () => {
+  const { host, gl, budget } = await openHost();
+  const faces = host.scope('level').texture('faces');
+  assert.equal(faces.source, Texture.EMPTY.source);
+  assert.deepEqual([faces.width, faces.height], [576, 384]);
+  await host.uploads.group('farm', { loader: true });
+  assert.equal(host.scope('run').texture('faces'), faces);
+  assert.notEqual(faces.source, Texture.EMPTY.source);
+  assert.equal(faces.source.autoGarbageCollect, false);
+  assert.deepEqual(gl().uploads, [SKY, STAND, FACES]);
+  assert.equal(host.uploads.resident('farm'), true);
+  assert.deepEqual(
+    [budget.used('gpu'), budget.used('imageCopies')],
+    [SKY + STAND + FACES, SKY + STAND + FACES],
+  );
+  host.dispose();
+});
+
+void test('in play a group uploads at most 4 MB a frame, oldest first, from render(), and resolves once the last one is up', async () => {
+  const { host, gl } = await openHost();
+  let done = false;
+  const load = host.uploads.group('stands', { loader: false }).then(() => {
+    done = true;
+  });
+  await flush();
+  assert.deepEqual([gl().uploads, host.uploads.pendingBytes], [[], 3 * STAND]);
+  host.render();
+  assert.deepEqual(gl().uploads, [STAND, STAND]);
+  assert.equal(STAND * 2, UPLOAD_POLICY.frameBytes);
+  await flush();
+  assert.equal(done, false);
+  host.render();
+  await load;
+  assert.deepEqual(
+    [gl().uploads, host.uploads.pendingBytes],
+    [[STAND, STAND, STAND], 0],
+  );
+  host.dispose();
+});
+
+void test('in play a group holding a picture over 4 MB rejects with an [AGENT FIX] error that asks for a loader, and uploads nothing', async () => {
+  const { host, gl } = await openHost();
+  await assert.rejects(
+    host.uploads.group('farm', { loader: false }),
+    /\[AGENT FIX\]: picture sky of group farm is 6293408 bytes .* uploads\.group\(farm, \{ loader: true \}\)/,
+  );
+  assert.ok(SKY > 4 * MB);
+  host.render();
+  assert.deepEqual([gl().uploads, host.uploads.resident('farm')], [[], false]);
+  host.dispose();
+});
+
+void test("'encoded' copies close each bitmap after upload and meter the encoded bytes; a restore decodes them again from the loader before the gate opens", async (t) => {
+  const rig = await openHost({ cpuCopy: 'encoded' });
+  const { host, gl, pictures, budget } = rig;
+  await host.uploads.group('title', { loader: true });
+  assert.equal(pictures.bitmap('faces'), null);
+  assert.deepEqual(
+    [budget.used('gpu'), budget.used('imageCopies')],
+    [FACES, 70_510],
+  );
+  mockTimers(t);
+  pictures.hold = true;
+  await outage(t, rig);
+  assert.deepEqual([host.state, pictures.redecoded], ['restoring', ['faces']]);
+  pictures.release();
+  await flush();
+  assert.equal(host.state, 'ready');
+  assert.deepEqual(gl().uploads, [FACES, FACES]);
+  assert.equal(pictures.bitmap('faces'), null);
+  host.dispose();
+});
+
+void test("'bitmap' copies stay open for the texture's life, and a restore uploads them again without decoding", async (t) => {
+  const rig = await openHost({ cpuCopy: 'bitmap' });
+  const { host, gl, pictures } = rig;
+  await host.uploads.group('title', { loader: true });
+  const kept = pictures.bitmap('faces');
+  assert.equal(kept?.width, 576);
+  mockTimers(t);
+  await outage(t, rig);
+  assert.equal(host.state, 'ready');
+  assert.deepEqual([pictures.redecoded, gl().uploads], [[], [FACES, FACES]]);
+  assert.equal(pictures.bitmap('faces'), kept);
+  host.dispose();
+});
+
+void test('a loss in the middle of a load under a loader waits for the restore, which uploads what came before again, then uploads the rest', async (t) => {
+  const { host, gl } = await openHost({ cpuCopy: 'encoded' });
+  mockTimers(t);
+  const context = gl();
+  context.afterUpload = (count) => {
+    if (count === 1) context.lose();
+  };
+  let done = false;
+  const load = host.uploads.group('farm', { loader: true }).then(() => {
+    done = true;
+  });
+  await flush();
+  assert.deepEqual([done, host.state, context.uploads], [false, 'lost', [SKY]]);
+  context.restore();
+  await advance(t);
+  await load;
+  assert.deepEqual(context.uploads, [SKY, SKY, STAND, FACES]);
+  assert.equal(host.uploads.resident('farm'), true);
+  host.dispose();
+});
+
+void test('a context that reads lost before its webglcontextlost arrives holds the next upload until the restore, as Chromium dispatches the loss a task later', async () => {
+  const { host, gl } = await openHost();
+  const context = gl();
+  context.afterUpload = (count) => {
+    if (count === 1) context.lost = true;
+  };
+  const load = host.uploads.group('farm', { loader: true });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual([host.state, context.uploads], ['ready', [SKY]]);
+  context.canvas.dispatchEvent(
+    new Event('webglcontextlost', { cancelable: true }),
+  );
+  context.restore();
+  await load;
+  assert.deepEqual(context.uploads, [SKY, SKY, STAND, FACES]);
+  host.dispose();
+});
+
+void test('evict shows the placeholder for pictures no other resident group holds, frees their GPU textures, meters 0, and a reload swaps into the same textures', async () => {
+  const { host, gl, budget } = await openHost();
+  await host.uploads.group('title', { loader: true });
+  await host.uploads.group('farm', { loader: true });
+  const sky = host.scope('level').texture('sky');
+  const faces = host.scope('level').texture('faces');
+  const textures = gl().textures;
+  host.uploads.evict('farm');
+  assert.equal(sky.source, Texture.EMPTY.source);
+  assert.notEqual(faces.source, Texture.EMPTY.source);
+  assert.equal(gl().textures, textures - 2);
+  assert.deepEqual(
+    [host.uploads.resident('farm'), budget.used('gpu')],
+    [false, FACES],
+  );
+  await host.uploads.group('farm', { loader: true });
+  assert.equal(host.scope('level').texture('sky'), sky);
+  assert.notEqual(sky.source, Texture.EMPTY.source);
+  host.dispose();
+});
+
+void test('a texture asked for an id that is no picture throws an [AGENT FIX] error naming its kind', async () => {
+  const { host } = await openHost();
+  assert.throws(
+    () => host.scope('page').texture('kick'),
+    /\[AGENT FIX\]: kick is not a picture but a catalog audio entry/,
+  );
+  host.dispose();
+});

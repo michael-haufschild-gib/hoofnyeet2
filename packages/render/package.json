@@ -6,5 +6,10 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kiln/assets": "workspace:*",
+    "@kiln/core": "workspace:*",
+    "pixi.js": "catalog:"
   }
 }

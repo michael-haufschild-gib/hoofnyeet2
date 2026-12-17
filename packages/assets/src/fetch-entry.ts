@@ -1,0 +1,236 @@
+/**
+ * One entry's trip over the network: a place among the parallel requests,
+ * attempts under a deadline, and retries after a pause. Never rejects: every
+ * way it can end is a Fetched value.
+ */
+
+import type { CatalogEntry } from './catalog.ts';
+import type { MediaPort } from './media.ts';
+import { mediaUrl } from './media-url.ts';
+
+/**
+ * How the loader treats the network (design §3.5): at most `parallel`
+ * requests at once across every load, `timeoutMs` for each attempt (the
+ * request, its body and the decode), and `retries` more attempts after a
+ * failure, the n-th after `backoffMs[n - 1]`.
+ */
+export const LOAD_POLICY = Object.freeze({
+  parallel: 6,
+  timeoutMs: 15_000,
+  retries: 2,
+  backoffMs: Object.freeze([500, 1500]),
+});
+
+/**
+ * Why an entry did not load: 'http' (a response that was not ok, its status
+ * kept), 'network' (no response came), 'timeout' (an attempt outlived
+ * LOAD_POLICY.timeoutMs) or 'decode' (the bytes are no picture or font the
+ * page can read).
+ */
+export type FailReason = 'http' | 'network' | 'timeout' | 'decode';
+
+/** How one entry's fetch ended. */
+export type Fetched =
+  | {
+      readonly kind: 'ok';
+      readonly bytes: Uint8Array<ArrayBuffer>;
+      readonly bitmap: ImageBitmap | null;
+    }
+  | {
+      readonly kind: 'failed';
+      readonly reason: FailReason;
+      readonly status: number;
+      readonly attempts: number;
+      readonly message: string;
+    }
+  | { readonly kind: 'aborted' };
+
+const ABORTED: Fetched = Object.freeze({ kind: 'aborted' });
+
+/** A place in the line of parallel requests. */
+interface Waiter {
+  readonly start: () => void;
+}
+
+/** At most `limit` holders at once; the rest wait their turn in order. */
+export class Gate {
+  private readonly limit: number;
+  private active = 0;
+  private readonly line: Waiter[] = [];
+
+  constructor(limit: number) {
+    this.limit = limit;
+  }
+
+  /** Resolves 'entered' once a place is free, or 'aborted' if `signal` aborts first. */
+  enter(signal: AbortSignal): Promise<'entered' | 'aborted'> {
+    if (signal.aborted) return Promise.resolve('aborted');
+    if (this.active < this.limit) {
+      this.active += 1;
+      return Promise.resolve('entered');
+    }
+    return new Promise((resolve) => {
+      const waiter: Waiter = {
+        start: () => {
+          signal.removeEventListener('abort', drop);
+          this.active += 1;
+          resolve('entered');
+        },
+      };
+      const drop = () => {
+        this.line.splice(this.line.indexOf(waiter), 1);
+        resolve('aborted');
+      };
+      signal.addEventListener('abort', drop, { once: true });
+      this.line.push(waiter);
+    });
+  }
+
+  /** Frees a place, letting the next in line in. */
+  leave(): void {
+    this.active -= 1;
+    this.line.shift()?.start();
+  }
+}
+
+/** The text of whatever was thrown. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * `work`'s value, or a rejection with the abort reason once `signal`
+ * aborts first; a value that comes after that goes to `discard`, so a late
+ * bitmap is closed rather than leaked.
+ */
+function unlessAborted<T>(
+  work: Promise<T>,
+  signal: AbortSignal,
+  discard: (late: T) => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', stop);
+        if (signal.aborted) discard(value);
+        else resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', stop);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** The bitmap of a picture, the registration of a font; nothing for a sound. */
+async function decoded(
+  media: MediaPort,
+  entry: CatalogEntry,
+  bytes: Uint8Array<ArrayBuffer>,
+  signal: AbortSignal,
+): Promise<ImageBitmap | null> {
+  if (entry.kind === 'audio') return null;
+  if (entry.kind === 'image')
+    return unlessAborted(media.decodeImage(bytes), signal, (late) =>
+      late.close(),
+    );
+  const face = media.addFont(entry.family, entry.weight, bytes, signal);
+  await unlessAborted(face, signal, () => undefined);
+  return null;
+}
+
+/** One attempt under the deadline. */
+async function attempt(
+  media: MediaPort,
+  entry: CatalogEntry,
+  signal: AbortSignal,
+  attempts: number,
+): Promise<Fetched> {
+  if (signal.aborted) return ABORTED;
+  const work = new AbortController();
+  const stop = () => work.abort(signal.reason);
+  signal.addEventListener('abort', stop, { once: true });
+  let expired = false;
+  const timer = setTimeout(() => {
+    expired = true;
+    work.abort();
+  }, LOAD_POLICY.timeoutMs);
+  let phase: 'network' | 'decode' = 'network';
+  try {
+    const response = await media.fetch(mediaUrl(entry.url), work.signal);
+    if (!response.ok) {
+      const message = `HTTP ${response.status}`;
+      return {
+        kind: 'failed',
+        reason: 'http',
+        status: response.status,
+        attempts,
+        message,
+      };
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    phase = 'decode';
+    const bitmap = await decoded(media, entry, bytes, work.signal);
+    return { kind: 'ok', bytes, bitmap };
+  } catch (error) {
+    if (signal.aborted) return ABORTED;
+    const reason = expired ? 'timeout' : phase;
+    return {
+      kind: 'failed',
+      reason,
+      status: 0,
+      attempts,
+      message: messageOf(error),
+    };
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
+    work.abort();
+  }
+}
+
+/** Resolves 'done' after `ms`, or 'aborted' as soon as `signal` aborts. */
+function pause(ms: number, signal: AbortSignal): Promise<'done' | 'aborted'> {
+  return new Promise((resolve) => {
+    const stop = () => {
+      clearTimeout(timer);
+      resolve('aborted');
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop);
+      resolve('done');
+    }, ms);
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+  });
+}
+
+/**
+ * Fetches and decodes `entry` under LOAD_POLICY, each attempt holding a place
+ * of `gate`. Ends 'aborted' as soon as `signal` aborts, waiting, pausing or
+ * mid-attempt.
+ */
+export async function fetchEntry(
+  media: MediaPort,
+  gate: Gate,
+  entry: CatalogEntry,
+  signal: AbortSignal,
+): Promise<Fetched> {
+  let last: Fetched = ABORTED;
+  for (let n = 1; n <= LOAD_POLICY.retries + 1; n += 1) {
+    const wait = LOAD_POLICY.backoffMs[n - 2] ?? 0;
+    if (n > 1 && (await pause(wait, signal)) === 'aborted') return ABORTED;
+    if ((await gate.enter(signal)) === 'aborted') return ABORTED;
+    try {
+      last = await attempt(media, entry, signal, n);
+    } finally {
+      gate.leave();
+    }
+    if (last.kind !== 'failed') return last;
+  }
+  return last;
+}

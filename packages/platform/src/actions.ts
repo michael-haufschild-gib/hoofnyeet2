@@ -1,0 +1,118 @@
+/**
+ * Action maps: which keys, pause keys, gamepad buttons and screen zones
+ * press which of a game's actions.
+ */
+
+import type { Json, ViewportInfo } from '@kiln/core';
+
+/** A rect in the container's CSS px: [x, y, width, height] from its top left corner. */
+export type ZoneRect = readonly [
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+];
+
+/** A part of the container that presses `action` when a finger, pen or the main mouse button goes down in it. */
+export interface ActionZone<A> {
+  readonly action: A;
+  /** Where the zone is for a viewport; the view draws the pad from the same rect. */
+  rect(viewport: ViewportInfo): ZoneRect;
+}
+
+/** How the player's input maps to actions `A`. */
+export interface ActionMap<A> {
+  /**
+   * Actions by KeyboardEvent.code ('KeyF', 'ArrowLeft', 'Space'): where the
+   * key sits, whatever letter the layout prints on it.
+   */
+  readonly keys?: Readonly<Record<string, A>>;
+  /** Codes that pause, such as 'Escape' and 'KeyP'. */
+  readonly pause?: readonly string[];
+  /** Actions by button index of the standard gamepad layout (0 is the bottom face button). */
+  readonly pad?: Readonly<Record<number, A>>;
+  /** Screen zones; where they overlap, the first listed takes the press. */
+  readonly zones?: readonly ActionZone<A>[];
+}
+
+/** An action map checked and laid out for lookups. */
+export interface BoundMap {
+  readonly keys: ReadonlyMap<string, Json>;
+  readonly pause: ReadonlySet<string>;
+  /** [button index, action] pairs. */
+  readonly pad: readonly (readonly [number, Json])[];
+  readonly zones: readonly ActionZone<Json>[];
+}
+
+/** Cmd's codes (OS in older Firefox): while Cmd is down, macOS sends no keyup for the other keys. */
+export const COMMAND_KEYS: ReadonlySet<string> = new Set([
+  'MetaLeft',
+  'MetaRight',
+  'OSLeft',
+  'OSRight',
+]);
+
+/** Keys whose presses are chords the browser and the OS own, so they never press. */
+const MODIFIERS = new Set([
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  ...COMMAND_KEYS,
+]);
+
+/** What makes `map` unusable, one clause each. */
+function mapProblems(map: ActionMap<Json>): string[] {
+  const keys = Object.keys(map.keys ?? {});
+  const pause = map.pause ?? [];
+  return [
+    ...[...keys, ...pause]
+      .filter((code) => MODIFIERS.has(code))
+      .map(
+        (code) => `maps ${code}, a modifier whose chords pass to the browser`,
+      ),
+    ...pause
+      .filter((code) => keys.includes(code))
+      .map((code) => `maps ${code} both to an action and to pause`),
+    ...Object.keys(map.pad ?? {})
+      .filter((button) => !/^(0|[1-9][0-9]{0,2})$/.test(button))
+      .map((button) => `maps gamepad button ${button}, not an index from 0`),
+  ];
+}
+
+/**
+ * `map` laid out for lookups. Throws an [AGENT FIX] RangeError when a key is
+ * a modifier, a code both presses an action and pauses, or a gamepad
+ * button is not a whole index.
+ */
+export function bindMap(map: ActionMap<Json>): BoundMap {
+  const problems = mapProblems(map);
+  if (problems.length > 0)
+    throw new RangeError(
+      `[AGENT FIX]: the action map ${problems.join('; ')}. Map each code once, to an action or to pause, and press actions with plain keys.`,
+    );
+  return {
+    keys: new Map(Object.entries(map.keys ?? {})),
+    pause: new Set(map.pause),
+    pad: Object.entries(map.pad ?? {}).map(
+      ([button, action]) => [Number(button), action] as const,
+    ),
+    zones: [...(map.zones ?? [])],
+  };
+}
+
+/** True when the point (x, y) lies in `rect`, its right and bottom edges excluded. */
+function contains(rect: ZoneRect, x: number, y: number): boolean {
+  const [left, top, width, height] = rect;
+  return x >= left && x < left + width && y >= top && y < top + height;
+}
+
+/** The first zone holding the point (x, y), in the container's CSS px, or null. */
+export function zoneAt(
+  zones: readonly ActionZone<Json>[],
+  viewport: ViewportInfo,
+  x: number,
+  y: number,
+): ActionZone<Json> | null {
+  return zones.find((zone) => contains(zone.rect(viewport), x, y)) ?? null;
+}

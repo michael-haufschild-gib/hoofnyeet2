@@ -6,5 +6,12 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kiln/assets": "workspace:*",
+    "@kiln/audio": "workspace:*",
+    "@kiln/core": "workspace:*",
+    "@kiln/platform": "workspace:*",
+    "@kiln/render": "workspace:*"
   }
 }

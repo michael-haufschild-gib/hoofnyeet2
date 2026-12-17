@@ -4,12 +4,60 @@
  * that every packages/<p>/tests/contract.test.ts checks: a source-first entry,
  * dependencies only from the package's layer (through `workspace:*` or the
  * pnpm catalog), and DOM types only for packages that run in the page. Then
- * the fakes and probes: ManualClock (the ClockPort fake) and scavenges (GC
- * counts for allocation budgets).
+ * the fakes and probes: ManualClock (the ClockPort fake), a fake for every
+ * other port (FakeFrames, FakeKv, FakePlatform and the rest), FakeMedia for
+ * the asset loader, FakeAudioContext for the audio engine, FakeRenderHost,
+ * and scavenges (GC counts for allocation budgets).
+ *
+ * Sim tooling, for any @kiln/core SimDef:
+ * - playSim: a bot plays the sim headlessly to a stop condition, recorded as
+ *   the InputLog the Runner would write;
+ * - checkGolden, divergence, statePath, summaryDiff: a golden log replayed
+ *   against its checks and summary, and the first tick and state path where
+ *   two runs part (a determinism bug, or a drift against a reference build);
+ * - sweep and bootstrap: a sim over many seeds, each summary field as a
+ *   mean with a seeded bootstrap interval;
+ * - arb.log: fast-check plans played into valid InputLogs, for property
+ *   tests (the test brings fast-check).
+ *
+ * Browser fixtures: FixtureMount and FixtureHandle, the shape of a
+ * packages/<p>/tests/browser/fixtures/<name>.ts module that the e2e harness
+ * (tooling/e2e/harness.html) mounts for that package's browser specs.
  */
 
+export { arb, type LogPlan, type LogShape } from './arb.ts';
+export * from './fakes/assets.ts';
+export * from './fakes/audio.ts';
 export { ManualClock } from './fakes/clock.ts';
+export * from './fakes/platform.ts';
+export * from './fakes/ports.ts';
+export * from './fakes/render.ts';
+export { type FixtureHandle, type FixtureMount } from './harness.ts';
+export {
+  checkGolden,
+  divergence,
+  type Golden,
+  type GoldenCheck,
+  type SummaryDiff,
+  summaryDiff,
+} from './golden.ts';
+export {
+  type PlayedSim,
+  type PlayOptions,
+  playSim,
+  type SimBot,
+} from './play.ts';
 export { scavenges } from './scavenges.ts';
+export { statePath } from './state-path.ts';
+export {
+  bootstrap,
+  type BootstrapOptions,
+  type Estimate,
+  sweep,
+  type SweepResult,
+  type SweepRun,
+  type SweepSpec,
+} from './sweep.ts';
 
 /** What a package may depend on and whether it runs in the page. */
 interface Layer {

@@ -6,5 +6,10 @@
     "rootDir": ".",
     "outDir": "../../node_modules/.cache/kiln-tsc/platform"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../core"
+    }
+  ]
 }

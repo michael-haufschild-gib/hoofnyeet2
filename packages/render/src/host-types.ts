@@ -1,0 +1,125 @@
+/**
+ * What a render host is made with and what it offers: the contract of
+ * createRenderHost.
+ */
+
+import type { Catalog } from '@kiln/assets';
+import type {
+  BudgetPlan,
+  MemoryBudget,
+  Signal,
+  Tier,
+  ViewportInfo,
+} from '@kiln/core';
+import type { Container, WebGLRenderer } from 'pixi.js';
+import type { Camera2D } from './camera.ts';
+import type { LabelFont, LabelFontSpec } from './labels.ts';
+import type { LayerOptions, Layers } from './layers.ts';
+import type { PassRegistry } from './passes.ts';
+import type { CpuCopy, PictureSource } from './pictures.ts';
+import type { GpuState, RenderEvent } from './restore.ts';
+import type { GpuScope, ScopeLevel } from './scope.ts';
+import type { UploadQueue } from './uploads.ts';
+
+/** What a render host is made with. */
+export interface RenderHostOptions<Id extends string, G extends string> {
+  /** The most device pixels per CSS px drawn (2). */
+  readonly maxDpr: number;
+  /** The page's budget; the host meters 'gpu' and 'imageCopies' on it. */
+  readonly budget: MemoryBudget;
+  /** The quality tier to start at (3 after a crash loop). */
+  readonly tier: Tier;
+  /**
+   * The host's clock, seconds: frame stamps for Pixi's scheduler, failure
+   * times, and (times 1000) the ms govern() and loaded() are given.
+   */
+  readonly now: () => number;
+  /** 'bitmap' on desktop, 'encoded' on phones. */
+  readonly cpuCopy: CpuCopy;
+  /** The game's catalog: picture sizes and load groups. */
+  readonly catalog: Catalog<Id, G>;
+  /** The loader that holds the pictures' bitmaps and encoded bytes. */
+  readonly pictures: PictureSource<Id, G>;
+  /** DEV and e2e builds: render() throws when a gameplay layer draws a picture that is not resident. */
+  readonly debug?: boolean;
+}
+
+/**
+ * The page's renderer and what it draws. Never hold `canvas` or
+ * `renderer` across 'recreated': both are new then.
+ */
+export interface RenderHost<
+  Id extends string = string,
+  G extends string = string,
+> {
+  /** The canvas drawn on now, inside the host's container. */
+  readonly canvas: HTMLCanvasElement;
+  readonly renderer: WebGLRenderer;
+  /** The root of everything drawn; it survives a recreate. */
+  readonly stage: Container;
+  readonly uploads: UploadQueue<G>;
+  /** The world camera presenters shake, kick, tick and apply. */
+  readonly camera: Camera2D;
+  /** Every pass in use, kept at the mode the quality tier gives it. */
+  readonly passes: PassRegistry;
+  /** The quality tier drawn at: govern() moves it, fit() puts a floor under it. */
+  readonly quality: Signal<Tier>;
+  /** Where the renderer is in a loss: it draws only while 'ready'. */
+  readonly state: GpuState;
+  /** Why the latest restore or recreate failed, for logs; null until one has. */
+  readonly failure: string | null;
+  /** The live scope at `level` (page, then game, run, level inside it), started when there is none. */
+  scope(level: ScopeLevel): GpuScope<Id>;
+  /** What the live scope at `level` (default the page) still owns, as `path:label`, for leak tests. */
+  live(level?: ScopeLevel): string[];
+  /**
+   * The game's layers under the stage, in draw order (see LayerSet), owned
+   * by the game scope: one set per game, gone when the game scope ends.
+   */
+  layers<N extends string>(names: readonly N[], o?: LayerOptions<N>): Layers<N>;
+  /**
+   * The frame's render step: pumps Pixi's scheduler, uploads what play may
+   * this frame, and draws the stage when anything invalidated it. Draws
+   * nothing until a loss has settled.
+   */
+  render(): void;
+  /** The stage changed: the next render() draws it. */
+  invalidate(): void;
+  /**
+   * Feeds the frame (`ms`, the host clock in ms; `calm` from GameDef.calm)
+   * to the quality governor after render(), and returns the tier the next
+   * frame draws at. A changed tier resizes the drawing buffer, clears the
+   * texture pool and moves every pass to its mode.
+   */
+  govern(ms: number, calm: boolean): Tier;
+  /** A load at `ms` (assets, a level start): the governor holds still for 3 s. Restores count by themselves. */
+  loaded(ms: number): void;
+  /**
+   * Compiles every owned pass's programs (GpuOwner.prepare), under the
+   * loader, so play never waits on a compile. Rejects when one fails to link.
+   */
+  warm(): Promise<void>;
+  /**
+   * Installs a label font owned by `scope`, once its face is loaded in the
+   * page (a catalog font entry) and one more frame has passed (WebKit draws
+   * a fresh face only a frame later). Rejects with an [AGENT FIX] Error when
+   * the face is not loaded within FONT_WAIT_FRAMES frames.
+   */
+  font(spec: LabelFontSpec, scope: GpuScope<Id>): Promise<LabelFont>;
+  /** Sizes the drawing buffer to `view`; the texture pool is cleared. */
+  resize(view: Pick<ViewportInfo, 'width' | 'height' | 'dpr'>): void;
+  /**
+   * Meters every scope and the texture pool on the budget, then frees the
+   * render side of its plan: evicted groups' textures, and one tier down
+   * for good on dropTier. Returns the plan, for the caller to free each
+   * evicted group's other holdings (loader copies, decoded audio) and
+   * release it.
+   */
+  fit(): BudgetPlan<string>;
+  /** The stage drawn now, as PNG bytes, once the renderer draws. */
+  capture(): Promise<Uint8Array>;
+  /** Calls `fn` on `event`; returns what unsubscribes. */
+  on(event: RenderEvent, fn: () => void): () => void;
+  /** Frees every scope, texture and the renderer, and removes the canvas. */
+  dispose(): void;
+}

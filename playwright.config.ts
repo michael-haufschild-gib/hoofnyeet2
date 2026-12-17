@@ -1,11 +1,15 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Fury's browser tests: tests/browser/fury-*.spec.ts. The classic specs beside
- * them are not run. Each run builds the game in e2e mode, which keeps
- * window.__fury, into E2E_OUT_DIR (dist-e2e) and serves it on E2E_PORT (a free
- * port in 4300-4399), so dist/ and the dev server on 1355 are never touched.
+ * The browser specs of tooling/gates/manifest.json `tests.browser`: Fury's
+ * tests/browser/fury-*.spec.ts (the classic specs beside them are not run)
+ * and every package's and game's tests/browser specs. Each run builds the
+ * game in e2e mode, which keeps window.__fury, and then the package fixture
+ * harness (tooling/e2e/vite.config.ts) into E2E_OUT_DIR (dist-e2e), and
+ * serves it on E2E_PORT (a free port in 4300-4399), so dist/ and the dev
+ * server on 1355 are never touched.
  *
  * VRT=1 is scripts/vrt.sh inside the Playwright image: it runs only the
  * stills, against a build the script made beforehand. Baselines are never
@@ -43,25 +47,52 @@ const origin = `http://127.0.0.1:${port}`;
 const vite = 'node_modules/.bin/vite';
 const serve = vrt
   ? `python3 -m http.server ${port} --bind 127.0.0.1 --directory ${outDir}`
-  : `${vite} build --mode e2e --outDir ${outDir} --emptyOutDir --logLevel warn && ${vite} preview --outDir ${outDir} --port ${port} --strictPort`;
+  : `${vite} build --mode e2e --outDir ${outDir} --emptyOutDir --logLevel warn && ${vite} build --config tooling/e2e/vite.config.ts --mode e2e --outDir ${outDir} --logLevel warn && ${vite} preview --outDir ${outDir} --port ${port} --strictPort`;
 
-/** Smoke and pose in every engine; desktop sizes, the devices' own DPR. */
-const engines = [
-  { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-  { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-  { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-].map((project) => ({
-  ...project,
-  testMatch: [
-    'tests/browser/fury-smoke.spec.ts',
-    'tests/browser/fury-pose.spec.ts',
-  ],
-}));
+/** The manifest's browser spec globs (`tests.browser`). */
+function browserGlobs(): string[] {
+  const manifest: unknown = JSON.parse(
+    readFileSync(
+      new URL('tooling/gates/manifest.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const tests: unknown =
+    typeof manifest === 'object' && manifest !== null
+      ? Reflect.get(manifest, 'tests')
+      : null;
+  const globs: unknown =
+    typeof tests === 'object' && tests !== null
+      ? Reflect.get(tests, 'browser')
+      : null;
+  if (!Array.isArray(globs) || !globs.every((glob) => typeof glob === 'string'))
+    throw new Error(
+      '[AGENT FIX]: tooling/gates/manifest.json tests.browser must list the browser spec globs.',
+    );
+  return globs;
+}
+
+/** Run only by VRT=1, inside the Playwright image. */
+const STILLS = 'tests/browser/fury-stills.spec.ts';
+
+/**
+ * Every manifest spec but the stills in every engine; desktop sizes, the
+ * devices' own DPR. Built only outside VRT=1: scripts/vrt.sh copies no
+ * tooling/ into the image, so the manifest is not there.
+ */
+function engines() {
+  const testMatch = browserGlobs();
+  return [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ].map((project) => ({ ...project, testMatch, testIgnore: STILLS }));
+}
 
 /** The stills: chromium on SwiftShader at 1280x720 and DPR 1, 2 % of pixels. */
 const stills = {
   name: 'stills',
-  testMatch: 'tests/browser/fury-stills.spec.ts',
+  testMatch: STILLS,
   use: {
     ...devices['Desktop Chrome'],
     viewport: { width: 1280, height: 720 },
@@ -74,7 +105,7 @@ const stills = {
 
 export default defineConfig({
   testDir: '.',
-  testMatch: 'tests/browser/fury-*.spec.ts',
+  testMatch: vrt ? STILLS : browserGlobs(),
   timeout: 90_000,
   expect: {
     timeout: 15_000,
@@ -95,7 +126,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: vrt ? [stills] : engines,
+  projects: vrt ? [stills] : engines(),
   webServer: {
     command: serve,
     url: origin + '/',

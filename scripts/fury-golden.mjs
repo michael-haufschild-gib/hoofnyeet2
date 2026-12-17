@@ -3,16 +3,20 @@
  * Fury's golden logs (tests/golden/fury) and the determinism vectors
  * (tests/fixtures/{rng,hash}-vectors.json). Run with node --import tsx:
  *
- *   check                 replay every golden, list each one that drifts and
- *                         exit 1 if any does
+ *   check                 replay every golden and check its header stamp,
+ *                         list each one that drifts and exit 1 if any does
  *   record [--out <dir>]  re-record goldens and vectors into <dir> (default
  *                         tests/) as golden/fury/*.json and fixtures/*.json;
- *                         into tests/ only while every golden at the current
- *                         RULES still replays
+ *                         into tests/ only while every golden was recorded at
+ *                         the current RULES and still replays (an outcome
+ *                         change goes through golden:update)
  *   checkpoints           rewrite tests/fixtures/fury-checkpoints.json, the
  *                         frozen starts of the resumed goldens (moves them)
+ *
+ * It also exports `runner`, Fury's side of tooling/golden/runner.ts, which
+ * golden:update (tooling/golden/update.ts) re-records through.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { RULES } from '../lib/fury/tuning.ts';
@@ -37,6 +41,12 @@ import {
   stateHash,
   writeGenerated,
 } from '../tests/support/golden.ts';
+import {
+  checkGoldens,
+  keepStamps,
+  recordRefusal,
+} from '../tooling/golden/check.ts';
+import { readGoldens } from '../tooling/golden/runner.ts';
 
 const TESTS = resolve(import.meta.dirname, '../tests');
 const GOLDENS = join(TESTS, 'golden/fury');
@@ -145,36 +155,6 @@ function play(recipe, done) {
     );
   const golden = { header, bot: recipe.bot, summary: run.summary, ...log };
   return { recording, golden: { ...golden, checks: run.checks } };
-}
-
-function goldenFiles() {
-  if (!existsSync(GOLDENS)) return [];
-  return readdirSync(GOLDENS)
-    .filter((file) => file.endsWith('.json') && file !== 'balance.json')
-    .map((file) => file.slice(0, -'.json'.length))
-    .sort();
-}
-
-/** Replays every golden; also fails one a recipe names but nobody recorded, or the reverse. */
-function check() {
-  const named = new Set(recipes().map((recipe) => recipe.name));
-  const found = goldenFiles();
-  const problems = new Map();
-  for (const name of named)
-    if (!found.includes(name))
-      problems.set(name, ['missing: run golden:record']);
-  for (const name of found) {
-    const golden = readJson(join(GOLDENS, name + '.json'));
-    const issues = named.has(name) ? checkFuryGolden(golden) : ['no recipe'];
-    if (issues.length) problems.set(name, issues);
-  }
-  for (const [name, issues] of problems)
-    console.error(`FAIL ${name}\n  ${issues.join('\n  ')}`);
-  const total = new Set([...named, ...found]).size;
-  console.log(
-    `${total - problems.size}/${total} Fury goldens replay unchanged`,
-  );
-  return problems.size ? 1 : 0;
 }
 
 /** Draws of random(seed) as uint32 (draw * 2^32), and hashSeed of awkward strings. */
@@ -309,37 +289,59 @@ function hashVectors() {
   };
 }
 
-/** Goldens recorded at the current RULES that no longer replay. */
-function drifted() {
-  const named = new Set(recipes().map((recipe) => recipe.name));
-  return goldenFiles().filter((name) => {
-    const golden = readJson(join(GOLDENS, name + '.json'));
-    if (!named.has(name) || golden.header.rules !== RULES) return false;
-    return checkFuryGolden(golden).length > 0;
-  });
-}
-
-async function record(out) {
-  const stale = resolve(out) === TESTS ? drifted() : [];
-  if (stale.length) {
-    console.error(
-      `[AGENT FIX]: ${stale.join(', ')} no longer replay at RULES ${RULES}. ` +
-        'Re-record only for an intended outcome change, after bumping RULES in lib/fury/tuning.ts.',
-    );
-    return 1;
-  }
+/** Every golden recorded afresh by its recipe, by name, in recording order. */
+function playGoldens() {
   const done = new Map();
+  const goldens = new Map();
   for (const recipe of recipes()) {
     const { recording, golden } = play(recipe, done);
     done.set(recipe.name, recording);
-    await writeGenerated(
-      join(out, 'golden/fury', recipe.name + '.json'),
-      golden,
-    );
+    goldens.set(recipe.name, golden);
   }
+  return goldens;
+}
+
+async function writeGoldens(goldens, dir) {
+  for (const [name, golden] of goldens)
+    await writeGenerated(join(dir, name + '.json'), golden);
+}
+
+/** Fury's golden runner (tooling/golden/runner.ts#GoldenRunner). */
+export const runner = {
+  game: 'fury',
+  rules: RULES,
+  rulesSource: 'lib/fury/tuning.ts#RULES',
+  dir: GOLDENS,
+  names: () => recipes().map((recipe) => recipe.name),
+  play: playGoldens,
+  replayProblems: checkFuryGolden,
+  write: writeGoldens,
+  eventTypes: (golden) =>
+    replayFury(golden).events.map(([tick, ev]) => [tick, ev.type]),
+  head: ['lib', 'packages/core/src', 'tests'],
+  fairness: ['tests/fury-fairness.test.ts'],
+  balance: {
+    args: ['scripts/fury-balance.mjs', '--json', '--seeds', '200', '--out'],
+    seeds: 200,
+    baseline: join(GOLDENS, 'balance.json'),
+  },
+};
+
+async function record(out) {
+  const stored = readGoldens(runner);
+  const refusal = resolve(out) === TESTS ? recordRefusal(runner, stored) : null;
+  if (refusal) {
+    console.error(refusal);
+    return 1;
+  }
+  const goldens = playGoldens();
+  keepStamps(goldens, stored, RULES);
+  await writeGoldens(goldens, join(out, 'golden/fury'));
   await writeGenerated(join(out, 'fixtures/rng-vectors.json'), rngVectors());
   await writeGenerated(join(out, 'fixtures/hash-vectors.json'), hashVectors());
-  console.log(`recorded ${done.size} goldens and 2 vector files into ${out}`);
+  console.log(
+    `recorded ${goldens.size} goldens and 2 vector files into ${out}`,
+  );
   return 0;
 }
 
@@ -369,15 +371,21 @@ async function checkpoints() {
   return 0;
 }
 
-const { positionals, values } = parseArgs({
-  allowPositionals: true,
-  options: { out: { type: 'string', default: TESTS } },
-});
-const COMMANDS = { check, record: () => record(values.out), checkpoints };
-const command = COMMANDS[positionals[0] ?? ''];
-if (!command) {
-  console.error(
-    'usage: fury-golden.mjs check | record [--out <dir>] | checkpoints',
-  );
-  process.exitCode = 2;
-} else process.exitCode = await command();
+if (import.meta.main) {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { out: { type: 'string', default: TESTS } },
+  });
+  const COMMANDS = {
+    check: () => checkGoldens(runner, resolve(TESTS, '..')),
+    record: () => record(values.out),
+    checkpoints,
+  };
+  const command = COMMANDS[positionals[0] ?? ''];
+  if (!command) {
+    console.error(
+      'usage: fury-golden.mjs check | record [--out <dir>] | checkpoints',
+    );
+    process.exitCode = 2;
+  } else process.exitCode = await command();
+}

@@ -1,0 +1,292 @@
+/**
+ * The mixer (design §3.6): buses into master → compressor → tanh limiter,
+ * from quarry:lib/game/audio/graph.ts. A bus mute is absolute and apart from
+ * the music duck, so a duck never brings a muted bus back and a mute never
+ * cuts a duck short.
+ */
+
+import type { Bus, Duck } from './plan.ts';
+
+/** What the mixer and applier use of an AudioParam. */
+export interface MixParam {
+  value: number;
+  setValueAtTime(value: number, startTime: number): unknown;
+  linearRampToValueAtTime(value: number, endTime: number): unknown;
+  setTargetAtTime(
+    target: number,
+    startTime: number,
+    timeConstant: number,
+  ): unknown;
+  cancelScheduledValues(cancelTime: number): unknown;
+}
+
+/** What they use of an AudioNode. */
+export interface MixNode {
+  connect(destination: MixNode): unknown;
+  disconnect(): void;
+}
+
+/** A GainNode. */
+export interface MixGain extends MixNode {
+  readonly gain: MixParam;
+}
+
+/** A DynamicsCompressorNode. */
+export interface MixCompressor extends MixNode {
+  readonly threshold: MixParam;
+  readonly knee: MixParam;
+  readonly ratio: MixParam;
+  readonly attack: MixParam;
+  readonly release: MixParam;
+}
+
+/** A WaveShaperNode. */
+export interface MixShaper extends MixNode {
+  curve: Float32Array<ArrayBuffer> | null;
+  oversample: OverSampleType;
+}
+
+/** A decoded AudioBuffer. */
+export interface MixBuffer {
+  readonly duration: number;
+  readonly length: number;
+  readonly numberOfChannels: number;
+  readonly sampleRate: number;
+}
+
+/** An AudioBufferSourceNode. */
+export interface MixSource extends MixNode {
+  buffer: MixBuffer | null;
+  loop: boolean;
+  loopStart: number;
+  loopEnd: number;
+  readonly playbackRate: MixParam;
+  onended: ((ev: Event) => unknown) | null;
+  start(when: number, offset: number): void;
+  stop(when: number): void;
+}
+
+/**
+ * What the mixer and applier use of a BaseAudioContext: an AudioContext, an
+ * OfflineAudioContext (onsets rendered in the browser specs) or the
+ * testkit's FakeAudioContext.
+ */
+export interface MixContext {
+  readonly currentTime: number;
+  readonly sampleRate: number;
+  readonly destination: MixNode;
+  createGain(): MixGain;
+  createDynamicsCompressor(): MixCompressor;
+  createWaveShaper(): MixShaper;
+  createBufferSource(): MixSource;
+}
+
+/** Whether a bus is heard. */
+export type Audibility = 'audible' | 'muted';
+
+/** Each bus's level while audible, under the master's 0.8: Fury's mix of lib/fury/audio/sound.ts. */
+export const BUS_LEVELS: Readonly<Record<Bus, number>> = Object.freeze({
+  music: 0.5,
+  sfx: 0.65,
+  ui: 0.65,
+});
+
+const MASTER = 0.8;
+
+/** How deep each duck dips the music, how long it holds, and its release time constant. */
+const DUCKS: Readonly<
+  Record<Duck, { depth: number; holdS: number; releaseS: number }>
+> = Object.freeze({
+  hit: Object.freeze({ depth: 0.7, holdS: 0.12, releaseS: 0.1 }),
+  big: Object.freeze({ depth: 0.4, holdS: 0.18, releaseS: 0.14 }),
+});
+
+/** The compressor's settings: hard and fast, catching what the buses sum to. */
+const COMPRESSOR = Object.freeze({
+  threshold: -8,
+  knee: 5,
+  ratio: 20,
+  attack: 0.003,
+  release: 0.12,
+});
+const COMPRESSOR_PARAMS = Object.freeze([
+  'threshold',
+  'knee',
+  'ratio',
+  'attack',
+  'release',
+] as const);
+
+/** Connects each node to the next. */
+function connectInOrder(nodes: readonly MixNode[]): void {
+  nodes.reduce((from, to) => {
+    from.connect(to);
+    return to;
+  });
+}
+
+/** The duck's attack time constant. */
+const DUCK_ATTACK_S = 0.02;
+
+/** The limiter's curve: 0.87·tanh(1.2x) over [−1, 1]. */
+function limiterCurve(): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(4096);
+  for (let i = 0; i < curve.length; i += 1)
+    curve[i] = 0.87 * Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 1.2);
+  return curve;
+}
+
+/** Sets `param` to `value` from `atS` on, dropping whatever was scheduled after. */
+function hold(param: MixParam, value: number, atS: number): void {
+  param.cancelScheduledValues(atS);
+  param.setValueAtTime(value, atS);
+}
+
+/** A ducking voice as the mixer reads it: its duck and the context time it starts sounding. */
+export interface Ducking {
+  readonly kind: Duck;
+  readonly atS: number;
+}
+
+/** A change of the duck gain: from `atS` it heads for `level` with time constant `tc`. */
+interface DuckStep {
+  readonly atS: number;
+  readonly level: number;
+  readonly tc: number;
+}
+
+/** Where the duck gain heads with no duck held: back up, as after a big duck. */
+const LET_BACK: DuckStep = Object.freeze({
+  atS: 0,
+  level: 1,
+  tc: DUCKS.big.releaseS,
+});
+
+/** The music's level at `t`: the deepest duck holding then, 1 when none holds. */
+function levelAt(ducks: readonly Ducking[], t: number): number {
+  let level = 1;
+  for (const { kind, atS } of ducks) {
+    const { depth, holdS } = DUCKS[kind];
+    if (atS <= t && t < atS + holdS) level = Math.min(level, depth);
+  }
+  return level;
+}
+
+/** The release time constant at `t`: that of the deepest duck whose hold ends then. */
+function releaseAt(ducks: readonly Ducking[], t: number): number {
+  let deepest = LET_BACK.level;
+  let tc = LET_BACK.tc;
+  for (const { kind, atS } of ducks) {
+    const { depth, holdS, releaseS } = DUCKS[kind];
+    if (atS + holdS === t && depth < deepest) {
+      deepest = depth;
+      tc = releaseS;
+    }
+  }
+  return tc;
+}
+
+/**
+ * The duck gain's changes for `ducks`, in time order: each dips the music
+ * at its start and holds for its hold, the deepest winning where holds
+ * overlap, and the music comes back as the last hold ends.
+ */
+function envelope(ducks: readonly Ducking[]): DuckStep[] {
+  const times = new Set<number>();
+  for (const { kind, atS } of ducks) {
+    times.add(atS);
+    times.add(atS + DUCKS[kind].holdS);
+  }
+  const steps: DuckStep[] = [];
+  let level = 1;
+  for (const atS of [...times].sort((a, b) => a - b)) {
+    const next = levelAt(ducks, atS);
+    if (next === level) continue;
+    const tc = next < level ? DUCK_ATTACK_S : releaseAt(ducks, atS);
+    steps.push({ atS, level: next, tc });
+    level = next;
+  }
+  return steps;
+}
+
+/** The bus graph of one context. */
+export class Mixer {
+  /**
+   * Seconds the chain delays what passes through it: the compressor's
+   * look-ahead and the limiter's oversampling (416 frames at 48 kHz in
+   * Chromium). The applier starts scheduled voices this much early, so they
+   * are heard at their time; chainLatency measures it on the page's engine.
+   */
+  latencyS = 0;
+  private readonly context: MixContext;
+  private readonly master: MixGain;
+  private readonly chain: readonly MixNode[];
+  private readonly buses: Readonly<Record<Bus, MixGain>>;
+  private readonly ducking: MixGain;
+
+  /** Builds the graph on `context` and connects it to the destination. */
+  constructor(context: MixContext) {
+    this.context = context;
+    this.master = context.createGain();
+    this.master.gain.value = MASTER;
+    const compressor = context.createDynamicsCompressor();
+    for (const name of COMPRESSOR_PARAMS)
+      compressor[name].value = COMPRESSOR[name];
+    const limiter = context.createWaveShaper();
+    limiter.curve = limiterCurve();
+    limiter.oversample = '2x';
+    connectInOrder([this.master, compressor, limiter, context.destination]);
+    this.ducking = context.createGain();
+    this.ducking.connect(this.master);
+    this.buses = {
+      music: this.bus('music'),
+      sfx: this.bus('sfx'),
+      ui: this.bus('ui'),
+    };
+    this.buses.music.connect(this.ducking);
+    this.buses.sfx.connect(this.master);
+    this.buses.ui.connect(this.master);
+    this.chain = [this.master, compressor, limiter, this.ducking];
+  }
+
+  /** The node a voice on `bus` connects to. */
+  input(bus: Bus): MixNode {
+    return this.buses[bus];
+  }
+
+  /** Mutes `bus` or brings it back at once: its gain is exactly 0 while muted. */
+  mute(bus: Bus, to: Audibility): void {
+    const level = to === 'muted' ? 0 : BUS_LEVELS[bus];
+    hold(this.buses[bus].gain, level, this.context.currentTime);
+  }
+
+  /**
+   * Sets the music duck from now on to what `ducks` make of it: each dips
+   * the music from its start for its hold, the deepest winning where holds
+   * overlap. Hand it every ducking voice there is, started or not, on every
+   * change: a duck left out is taken back from now, the rest stay whole.
+   */
+  duck(ducks: readonly Ducking[]): void {
+    const now = this.context.currentTime;
+    const steps = envelope(ducks);
+    let current = LET_BACK;
+    for (const step of steps) if (step.atS <= now) current = step;
+    const gain = this.ducking.gain;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(current.level, now, current.tc);
+    for (const { atS, level, tc } of steps)
+      if (atS > now) gain.setTargetAtTime(level, atS, tc);
+  }
+
+  /** Disconnects the whole graph. */
+  dispose(): void {
+    for (const node of [...this.chain, ...Object.values(this.buses)])
+      node.disconnect();
+  }
+
+  private bus(bus: Bus): MixGain {
+    const gain = this.context.createGain();
+    gain.gain.value = BUS_LEVELS[bus];
+    return gain;
+  }
+}

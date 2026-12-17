@@ -4,5 +4,10 @@
     "rootDir": ".",
     "outDir": "../../node_modules/.cache/kiln-tsc/physics"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../core"
+    }
+  ]
 }

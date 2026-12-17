@@ -2,7 +2,7 @@
  * A fixture repository with this repository's gate configuration and
  * tooling, for tests that run the real gates the way tooling/verify.sh does
  * (from the fixture root, its own copies of the scripts): the configs,
- * tooling/, the hook and CI workflow the wiring check reads, @kiln/core and
+ * tooling/ without its areas' tests, the hook and CI workflow the wiring check reads, @kiln/core and
  * @kiln/testkit, empty baselines, and node_modules linked entry by entry so
  * a build cache the gates write stays inside the fixture. It is a git work
  * tree without commits, so `git ls-files` lists its files. The manifest is the real one with its packages narrowed to the
@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 const REPO = join(import.meta.dirname, '..', '..', '..', '..');
 const MANIFEST = 'tooling/gates/manifest.json';
@@ -47,6 +47,12 @@ const COPIED = [
   'package.json',
   'pnpm-workspace.yaml',
 ];
+
+/**
+ * Tooling's own tests, left out: no gate needs them, and they may import app,
+ * game or test code the fixture does not hold.
+ */
+const TOOLING_TESTS = /^tooling\/[^/]+\/tests(?:\/|$)/;
 
 /** The packages the fixture holds; their src and configs are copied. */
 const PACKAGES = ['core', 'testkit'];
@@ -123,7 +129,10 @@ export function plant(root, path, text) {
 export function gateFixture(change = () => {}, populate = () => {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'kiln-fixture-')));
   for (const path of COPIED)
-    cpSync(join(REPO, path), join(root, path), { recursive: true });
+    cpSync(join(REPO, path), join(root, path), {
+      recursive: true,
+      filter: (source) => !TOOLING_TESTS.test(relative(REPO, source)),
+    });
   for (const name of PACKAGES)
     for (const part of ['package.json', 'tsconfig.json', 'src'])
       cpSync(

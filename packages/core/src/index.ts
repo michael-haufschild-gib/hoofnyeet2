@@ -19,8 +19,29 @@
  * Shared primitives: machine (pure state tables), ease (bit-stable curves),
  * createScope (ownership trees), signal (watchable values), Json and
  * DeepReadonly (plain data), Result with ok and err (failures as values).
+ *
+ * Host policy, pure and fed by the caller:
+ * - createGovernor, Tier: the render quality tier, moved by frame timing;
+ * - createBudget, DEVICE_BUDGETS: bytes per asset group against per-device
+ *   caps, and what to evict (idle level groups, least recently used first)
+ *   before a tier drops;
+ * - SaveSchema, decodeSave, encodeSave: versioned saves, migrated, read from
+ *   legacy keys and never thrown on, whatever the stored text.
+ *
+ * Device ports, DOM-free (implemented by @kiln/platform, faked by
+ * @kiln/testkit): FramePort, LifecyclePort, ViewportPort, InputPort, KvPort,
+ * HapticsPort, CapsPort.
  */
 
+export {
+  type BudgetCaps,
+  type BudgetLine,
+  type BudgetPlan,
+  createBudget,
+  DEVICE_BUDGETS,
+  type DeviceClass,
+  type MemoryBudget,
+} from './budget.ts';
 export { dmath, type DMath } from './dmath.ts';
 export { type EaseName, ease } from './ease.ts';
 export {
@@ -30,6 +51,12 @@ export {
   StateShapeError,
   stateHash,
 } from './hash.ts';
+export {
+  createGovernor,
+  type Governor,
+  type Tier,
+  type TierStep,
+} from './governor.ts';
 export { type DeepReadonly, err, type Json, ok, type Result } from './json.ts';
 export {
   CHECK_EVERY,
@@ -41,9 +68,32 @@ export {
   type LogSource,
 } from './log.ts';
 export { type Machine, type MachineTable, machine } from './machine.ts';
+export {
+  type CapsPort,
+  type FramePort,
+  type GestureKind,
+  type HapticsPort,
+  type InputPort,
+  type Insets,
+  type KvPort,
+  type KvWrite,
+  type LifecycleEvent,
+  type LifecyclePort,
+  type ViewportInfo,
+  type ViewportPort,
+  type Visibility,
+} from './ports.ts';
 export { hashSeed, nextRandom, random, type Stream, stream } from './random.ts';
 export { type Mismatch, replay, type ReplayResult } from './replay.ts';
 export { Runner, type RunnerOptions } from './runner.ts';
+export {
+  type DecodedSave,
+  decodeSave,
+  encodeSave,
+  type FreshReason,
+  type LegacySave,
+  type SaveSchema,
+} from './save.ts';
 export { createScope, type Releasable, type Scope } from './scope.ts';
 export { type Signal, type SignalSource, signal } from './signal.ts';
 export {

@@ -1,0 +1,143 @@
+/**
+ * The audio engine (design §3.6): the page's device, its mixer, applier and
+ * decoded sounds in one, made once per page. The host unlocks
+ * `engine.device` in each gesture, makes the run's AudioClock over it, and
+ * plays the plans of the game's cue table and music through it.
+ */
+
+import { err, type MemoryBudget, ok, type Result } from '@kiln/core';
+import { Applier, type VoiceOutcome } from './applier.ts';
+import { SoundBank, type DecodeContext } from './bank.ts';
+import {
+  type AudioDevice,
+  createAudioDevice,
+  type DeviceContext,
+} from './device.ts';
+import { chainLatency } from './latency.ts';
+import { type Audibility, type MixContext, Mixer } from './mixer.ts';
+import type { Bus, VoicePlan } from './plan.ts';
+
+/** What the engine needs of its context: AudioContext has it all, and so does the testkit's FakeAudioContext. */
+export interface EngineContext
+  extends DeviceContext, MixContext, DecodeContext {}
+
+/** What applying a plan did, or 'silent': the device is not running, so nothing is played or scheduled. */
+export type EngineOutcome = VoiceOutcome | 'silent';
+
+/** The engine's settings: what the AudioEngine constructor takes. */
+export interface EngineOptions<C extends EngineContext, Group extends string> {
+  /** Makes the page's one context (@kiln/audio#webAudioContext); called once, at once. */
+  createContext(): C | null;
+  /** Where decoded sounds are metered, on its 'audio' line. */
+  readonly budget: MemoryBudget<Group>;
+  /** Voices each bus may hold at once, sounding or scheduled. */
+  readonly voices: Readonly<Record<Bus, number>>;
+}
+
+/** The parts that need a context. */
+interface Playback<Sound extends string> {
+  readonly mixer: Mixer;
+  readonly applier: Applier<Sound>;
+}
+
+/**
+ * The page's sound. Plans play only while the device runs ('silent'
+ * otherwise; plan the music again once it runs). Voices scheduled before a
+ * pause wait with the context, so a pause needs nothing more than
+ * device.suspend().
+ */
+export class AudioEngine<
+  C extends EngineContext = AudioContext,
+  Sound extends string = string,
+  Group extends string = string,
+> {
+  readonly device: AudioDevice<C>;
+  readonly sounds: SoundBank<Sound, Group>;
+  /**
+   * The mixer chain's delay once chainLatency has measured it on this
+   * engine, in seconds; until then voices start uncompensated (await it
+   * before the first music cue). A failed measure is an error value, and
+   * voices stay uncompensated.
+   */
+  readonly latency: Promise<Result<number, string>>;
+  private readonly playback: Playback<Sound> | null;
+
+  /** The engine over the context `o.createContext` makes; without one every call is silent. */
+  constructor(o: EngineOptions<C, Group>) {
+    this.device = createAudioDevice(() => o.createContext());
+    const context = this.device.context;
+    this.sounds = new SoundBank<Sound, Group>(context, o.budget);
+    if (context === null) {
+      this.playback = null;
+      this.latency = Promise.resolve(err('there is no audio context'));
+      return;
+    }
+    const mixer = new Mixer(context);
+    this.latency = chainLatency(context.sampleRate).then(
+      (latencyS) => {
+        mixer.latencyS = latencyS;
+        return ok(latencyS);
+      },
+      (reason: unknown) => err(`chainLatency: ${String(reason)}`),
+    );
+    const applier = new Applier<Sound>(
+      context,
+      mixer,
+      (sound) => this.sounds.buffer(sound),
+      o.voices,
+    );
+    this.playback = { mixer, applier };
+  }
+
+  /** Plays an event cue's voice (planCue), once per key; a tap's answer, planned for a time already heard, starts now. */
+  play(plan: VoicePlan<Sound>): EngineOutcome {
+    const applier = this.live();
+    return applier === null ? 'silent' : applier.play(plan);
+  }
+
+  /** Plays this tick's ahead cues, once per key, and stops those that vanished before they start (Applier.ahead). */
+  ahead(plans: readonly VoicePlan<Sound>[]): void {
+    this.live()?.ahead(plans);
+  }
+
+  /** Plays a track (planMusic): the same key keeps it, another fades it out first, null fades to silence. */
+  music(plan: VoicePlan<Sound> | null): EngineOutcome | 'stopped' {
+    const applier = this.live();
+    return applier === null ? 'silent' : applier.music(plan);
+  }
+
+  /** Starts the track again on a new plan after a clock rebase or source switch, crossfading over 20 ms. */
+  reseek(plan: VoicePlan<Sound>): EngineOutcome {
+    const applier = this.live();
+    return applier === null ? 'silent' : applier.reseek(plan);
+  }
+
+  /** Stops the voices not started yet so they can be planned again (a rebase, a death); returns how many. */
+  cancel(): number {
+    return this.playback?.applier.cancel() ?? 0;
+  }
+
+  /** Stops every voice and the track (Again, quitting) and forgets every key. */
+  stop(): void {
+    this.playback?.applier.stop();
+  }
+
+  /** Mutes a bus or brings it back, at once and absolutely; the music duck goes on apart. */
+  mute(bus: Bus, to: Audibility): void {
+    this.playback?.mixer.mute(bus, to);
+  }
+
+  /** Stops everything, disconnects the graph and closes the device. */
+  dispose(): Promise<void> {
+    this.stop();
+    this.playback?.mixer.dispose();
+    return this.device.close();
+  }
+
+  /** The applier while the device runs. */
+  private live(): Applier<Sound> | null {
+    return this.device.state === 'running'
+      ? (this.playback?.applier ?? null)
+      : null;
+  }
+}

@@ -12,6 +12,12 @@
       "path": ".."
     },
     {
+      "path": "../../assets"
+    },
+    {
+      "path": "../../core"
+    },
+    {
       "path": "../../testkit"
     }
   ]

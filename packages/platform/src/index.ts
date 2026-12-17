@@ -1,7 +1,27 @@
 /**
- * @kiln/platform: frames, lifecycle, viewport, input and gestures, key-value
- * storage, haptics and capabilities: the one owner of window, document and
- * navigator. Layer 2 over @kiln/core; never pixi.js, audio, render or React.
- * The entry exports nothing yet.
+ * @kiln/platform: the page's device ports, the one owner of window,
+ * document, storage, navigator and animation frames. Layer 2 over
+ * @kiln/core; never pixi.js, audio, render or React.
+ *
+ * - webPlatform(container) and Platform: frames (requestAnimationFrame,
+ *   stopped while hidden), lifecycle (visibility, focus, pagehide and
+ *   back-forward restores), viewport (the container's size, pixel ratio and
+ *   safe area, at most once per frame), input, kv (localStorage), haptics,
+ *   caps and deviceClass; dispose() undoes all of it.
+ * - PlatformInput, ActionMap, ActionZone, ZoneRect: gestures delivered
+ *   synchronously inside their DOM handler before any action, so audio can
+ *   unlock; keys by KeyboardEvent.code, pause keys, gamepad buttons, and
+ *   zones pressed by each pointer on its own, every action stamped with its
+ *   event's timeStamp. Repeats never press, chords pass, holds end at blur
+ *   and pointercancel, and touches at a side edge cannot swipe the page away.
+ * - openStore and SaveStore: a SaveSchema's save in memory over a KvPort,
+ *   written coalesced (STORE_QUIET_MS), flushed when the page hides, kept in
+ *   step with other tabs, and never written over a newer build's save.
+ * - classifyDevice: 'mobile' or 'desktop' from CapsPort, iPadOS included.
  */
-export {};
+
+export type { ActionMap, ActionZone, ZoneRect } from './actions.ts';
+export { classifyDevice } from './device.ts';
+export type { PlatformInput } from './input.ts';
+export { type Platform, webPlatform } from './platform.ts';
+export { openStore, type SaveStore, STORE_QUIET_MS } from './store.ts';

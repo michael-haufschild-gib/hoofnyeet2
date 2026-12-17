@@ -1,0 +1,355 @@
+/**
+ * The applier (design §3.6): plays voice plans on a mixer, holding every
+ * voice by its plan's key until it is over. It takes any MixContext, so the
+ * browser specs render onsets through it on an OfflineAudioContext.
+ */
+
+import {
+  type Ducking,
+  type Mixer,
+  type MixBuffer,
+  type MixContext,
+  type MixGain,
+  type MixSource,
+} from './mixer.ts';
+import { wrapLoop } from './music.ts';
+import type { Bus, Priority, VoicePlan } from './plan.ts';
+
+/**
+ * What applying a plan did: 'started' (now), 'scheduled' (at its whenS),
+ * 'kept' (its key is held already), 'missing' (its sound is not decoded),
+ * 'gap' (too soon after a voice of its cue still sounding), 'capped' (its
+ * bus is full of voices it may not steal).
+ */
+export type VoiceOutcome =
+  | 'started'
+  | 'scheduled'
+  | 'kept'
+  | 'missing'
+  | 'gap'
+  | 'capped';
+
+/** Who asked for a voice: an event cue, an ahead cue or the music. */
+type Origin = 'event' | 'ahead' | 'music';
+
+/** 'live' until it is stolen, faded out or ended; a 'done' voice keeps its key a while. */
+type Life = 'live' | 'done';
+
+/** How a voice comes in: at its gain at once, or faded in (a reseek). */
+type Entry = 'cut' | 'fade';
+
+/** One voice and the nodes playing it. */
+interface Voice {
+  readonly plan: VoicePlan;
+  readonly origin: Origin;
+  readonly source: MixSource;
+  readonly gain: MixGain;
+  /** The context time it starts sounding at. */
+  readonly startS: number;
+  life: Life;
+}
+
+/** A stolen voice fades out over this long. */
+const STEAL_FADE_S = 0.005;
+/** A reseek crossfades the music over this long. */
+const RESEEK_FADE_S = 0.02;
+/** A track change fades the old track with this time constant, and stops it this long after. */
+const TRACK_FADE_TC = 0.08;
+const TRACK_STOP_S = 0.5;
+/** A voice's key stays held this long after its start, so a cue planned twice plays once. */
+const KEEP_S = 2;
+
+/** The voices of one context, by key. */
+export class Applier<Sound extends string = string> {
+  private readonly context: MixContext;
+  private readonly mixer: Mixer;
+  private readonly buffers: (sound: Sound) => MixBuffer | null;
+  private readonly caps: Readonly<Record<Bus, number>>;
+  private readonly voices = new Map<string, Voice>();
+  private track: Voice | null = null;
+
+  /**
+   * An applier playing on `mixer` over `context`, taking decoded sounds
+   * from `buffers` (SoundBank.buffer), with at most `caps[bus]` voices
+   * sounding or scheduled on each bus.
+   */
+  constructor(
+    context: MixContext,
+    mixer: Mixer,
+    buffers: (sound: Sound) => MixBuffer | null,
+    caps: Readonly<Record<Bus, number>>,
+  ) {
+    this.context = context;
+    this.mixer = mixer;
+    this.buffers = buffers;
+    this.caps = caps;
+  }
+
+  /** Plays an event cue's voice, once per key. */
+  play(plan: VoicePlan<Sound>): VoiceOutcome {
+    return this.add(plan, 'event');
+  }
+
+  /**
+   * Plays this tick's ahead cues, once per key, and stops before it starts
+   * every ahead voice whose key is no longer among them (the attacker was
+   * killed or knocked back).
+   */
+  ahead(plans: readonly VoicePlan<Sound>[]): void {
+    for (const plan of plans) this.add(plan, 'ahead');
+    const keys = new Set(plans.map((plan) => plan.key));
+    const now = this.context.currentTime;
+    for (const [key, voice] of this.voices)
+      if (voice.origin === 'ahead' && voice.startS > now && !keys.has(key))
+        this.drop(key, voice);
+  }
+
+  /**
+   * Plays a track (planMusic), fading out the one before. The same key
+   * again keeps the playing track; null fades it out.
+   */
+  music(plan: VoicePlan<Sound> | null): VoiceOutcome | 'stopped' {
+    const current = this.track;
+    if (current !== null && plan !== null && current.plan.key === plan.key)
+      return 'kept';
+    if (current !== null) this.fadeTrack(current);
+    if (plan === null) return 'stopped';
+    return this.begin(plan, 'music', 'cut');
+  }
+
+  /**
+   * Starts the track again on a new plan of the same cue (after a clock
+   * rebase or source switch), crossfading over 20 ms.
+   */
+  reseek(plan: VoicePlan<Sound>): VoiceOutcome {
+    const current = this.track;
+    if (current === null) return this.begin(plan, 'music', 'cut');
+    this.fade(current, this.context.currentTime, RESEEK_FADE_S);
+    this.track = null;
+    return this.begin(plan, 'music', 'fade');
+  }
+
+  /**
+   * Stops every event and ahead voice that has not started yet and forgets
+   * its key, so it can be planned again (a rebase, a death); returns how
+   * many. Voices sounding play on.
+   */
+  cancel(): number {
+    const now = this.context.currentTime;
+    let stopped = 0;
+    for (const [key, voice] of this.voices)
+      if (
+        voice.origin !== 'music' &&
+        voice.life === 'live' &&
+        voice.startS > now
+      ) {
+        this.drop(key, voice);
+        stopped += 1;
+      }
+    return stopped;
+  }
+
+  /**
+   * Stops everything (Again, quitting): voices fade over 5 ms, the track as
+   * on a change, the music duck lets go; every key is forgotten.
+   */
+  stop(): void {
+    const now = this.context.currentTime;
+    const ducked = this.ducks().length > 0;
+    for (const [key, voice] of this.voices) {
+      if (voice.startS > now) this.drop(key, voice);
+      else if (voice === this.track) this.fadeTrack(voice);
+      else if (voice.life === 'live') this.fade(voice, now, STEAL_FADE_S);
+    }
+    this.voices.clear();
+    this.track = null;
+    if (ducked) this.mixer.duck([]);
+  }
+
+  /** Voices live on `bus`, sounding or scheduled. */
+  count(bus: Bus): number {
+    let n = 0;
+    for (const voice of this.voices.values())
+      if (voice.life === 'live' && voice.plan.bus === bus) n += 1;
+    return n;
+  }
+
+  private add(plan: VoicePlan<Sound>, origin: Origin): VoiceOutcome {
+    this.prune();
+    if (this.voices.has(plan.key)) return 'kept';
+    return this.begin(plan, origin, 'cut');
+  }
+
+  private begin(
+    plan: VoicePlan<Sound>,
+    origin: Origin,
+    entry: Entry,
+  ): VoiceOutcome {
+    const buffer = this.buffers(plan.sound);
+    if (buffer === null) return 'missing';
+    const now = this.context.currentTime;
+    const startS = Math.max(now, plan.whenS - this.mixer.latencyS);
+    if (this.gapped(plan, startS)) return 'gap';
+    if (!this.room(plan)) return 'capped';
+    const source = this.source(plan, buffer);
+    const gain = this.context.createGain();
+    if (entry === 'fade') {
+      gain.gain.setValueAtTime(0, startS);
+      gain.gain.linearRampToValueAtTime(plan.gain, startS + RESEEK_FADE_S);
+    } else gain.gain.value = plan.gain;
+    source.connect(gain);
+    gain.connect(this.mixer.input(plan.bus));
+    const voice: Voice = { plan, origin, source, gain, startS, life: 'live' };
+    source.onended = () => this.ended(voice);
+    source.start(startS, this.offset(plan, startS));
+    this.voices.set(plan.key, voice);
+    if (origin === 'music') this.track = voice;
+    if (plan.duck !== undefined) this.mixer.duck(this.ducks());
+    return startS > now ? 'scheduled' : 'started';
+  }
+
+  private source(plan: VoicePlan<Sound>, buffer: MixBuffer): MixSource {
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = plan.rate;
+    if (plan.loop !== undefined) {
+      source.loop = true;
+      [source.loopStart, source.loopEnd] = plan.loop;
+    }
+    return source;
+  }
+
+  /**
+   * Where in the buffer a voice starting at `startS` starts: a late loop
+   * further in by the time it missed, anything else at offsetS.
+   */
+  private offset(plan: VoicePlan<Sound>, startS: number): number {
+    const missedS = startS - (plan.whenS - this.mixer.latencyS);
+    if (plan.loop === undefined || missedS <= 0) return plan.offsetS;
+    return wrapLoop(plan.offsetS + missedS * plan.rate, plan.loop);
+  }
+
+  /** True when a live voice of the plan's cue starts less than its gap from `startS`. */
+  private gapped(plan: VoicePlan<Sound>, startS: number): boolean {
+    const gapS = plan.gapS;
+    if (gapS === undefined) return false;
+    for (const voice of this.voices.values())
+      if (
+        voice.life === 'live' &&
+        voice.plan.cue === plan.cue &&
+        Math.abs(voice.startS - startS) < gapS
+      )
+        return true;
+    return false;
+  }
+
+  /**
+   * Makes room for the plan: past its cue's max it steals the cue's oldest
+   * voice; on a full bus the oldest voice of the lowest priority below its
+   * own. False when the bus is full of voices it may not steal.
+   */
+  private room(plan: VoicePlan<Sound>): boolean {
+    const max = plan.max;
+    if (max !== undefined) {
+      const same = this.oldest((voice) => voice.plan.cue === plan.cue);
+      if (same !== null && same.count >= max) this.steal(same.voice);
+    }
+    if (this.count(plan.bus) < this.caps[plan.bus]) return true;
+    return this.stealBelow(plan.bus, plan.priority);
+  }
+
+  /** Steals the oldest voice on `bus` of the lowest priority below `priority`; false when there is none. */
+  private stealBelow(bus: Bus, priority: Priority): boolean {
+    for (let rank = 0; rank < priority; rank += 1) {
+      const lower = this.oldest(
+        (voice) => voice.plan.bus === bus && voice.plan.priority === rank,
+      );
+      if (lower !== null) {
+        this.steal(lower.voice);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The oldest live voice passing `test` and how many do. */
+  private oldest(
+    test: (voice: Voice) => boolean,
+  ): { voice: Voice; count: number } | null {
+    let found: Voice | null = null;
+    let count = 0;
+    for (const voice of this.voices.values()) {
+      if (voice.life !== 'live' || !test(voice)) continue;
+      count += 1;
+      if (found === null || voice.startS < found.startS) found = voice;
+    }
+    return found === null ? null : { voice: found, count };
+  }
+
+  /** Ends a voice to make room: one not started never sounds, one sounding fades over 5 ms. */
+  private steal(voice: Voice): void {
+    const now = this.context.currentTime;
+    if (voice.startS > now) this.drop(voice.plan.key, voice);
+    else this.fade(voice, now, STEAL_FADE_S);
+  }
+
+  /** Fades a voice out linearly from `now` over `overS` and stops it there. */
+  private fade(voice: Voice, now: number, overS: number): void {
+    const param = voice.gain.gain;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(param.value, now);
+    param.linearRampToValueAtTime(0, now + overS);
+    voice.source.stop(now + overS);
+    voice.life = 'done';
+  }
+
+  private fadeTrack(voice: Voice): void {
+    const now = this.context.currentTime;
+    if (voice.startS > now) {
+      this.drop(voice.plan.key, voice);
+      return;
+    }
+    const param = voice.gain.gain;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(param.value, now);
+    param.setTargetAtTime(0, now, TRACK_FADE_TC);
+    voice.source.stop(now + TRACK_STOP_S);
+    voice.life = 'done';
+    if (this.track === voice) this.track = null;
+  }
+
+  /** Stops a voice that has not started, disconnects it and forgets its key, taking back its duck alone. */
+  private drop(key: string, voice: Voice): void {
+    voice.source.onended = null;
+    voice.source.stop(this.context.currentTime);
+    this.ended(voice);
+    if (this.voices.get(key) === voice) this.voices.delete(key);
+    if (this.track === voice) this.track = null;
+    if (voice.plan.duck !== undefined) this.mixer.duck(this.ducks());
+  }
+
+  /**
+   * The ducks of every voice held: those not started yet and those started,
+   * since a duck once begun runs its hold whatever becomes of its voice.
+   */
+  private ducks(): Ducking[] {
+    const ducks: Ducking[] = [];
+    for (const { plan, startS } of this.voices.values())
+      if (plan.duck !== undefined) ducks.push({ kind: plan.duck, atS: startS });
+    return ducks;
+  }
+
+  private ended(voice: Voice): void {
+    voice.source.disconnect();
+    voice.gain.disconnect();
+    voice.life = 'done';
+  }
+
+  /** Forgets the keys of voices over and started more than KEEP_S ago. */
+  private prune(): void {
+    const before = this.context.currentTime - KEEP_S;
+    for (const [key, voice] of this.voices)
+      if (voice.life === 'done' && voice.startS < before)
+        this.voices.delete(key);
+  }
+}

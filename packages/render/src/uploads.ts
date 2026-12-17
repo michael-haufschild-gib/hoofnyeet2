@@ -1,0 +1,190 @@
+/**
+ * The upload queue: pictures move from the loader's bitmaps to the GPU at
+ * most UPLOAD_POLICY.frameBytes a frame in play, all at once under a loader.
+ */
+
+import type { MemoryBudget } from '@kiln/core';
+import type { WebGLRenderer } from 'pixi.js';
+import type { PictureBank } from './pictures.ts';
+
+const MB = 1024 * 1024;
+
+/** How much uploads in a frame of play (MB = 2^20 bytes). */
+export const UPLOAD_POLICY = Object.freeze({
+  /**
+   * Bytes uploaded per frame in play. A picture bigger than this (a
+   * 1672×941 backdrop is 6 MB) uploads only under a loader.
+   */
+  frameBytes: 4 * MB,
+});
+
+/** How a group's pictures reach the GPU. */
+export interface UploadQueue<G extends string> {
+  /**
+   * Makes every picture of `group` resident: decoded from the loader (which
+   * must hold the group), uploaded, and swapped into its stable texture.
+   * Under a loader (`loader: true`) all upload at once, each as soon as the
+   * renderer draws; in play at most UPLOAD_POLICY.frameBytes a frame, from
+   * RenderHost.render, and a group holding a bigger picture rejects with an
+   * [AGENT FIX] Error. Meters the group's 'gpu' and 'imageCopies' lines.
+   * Rejects if the host fails or is disposed first.
+   */
+  group(group: G, o: { readonly loader: boolean }): Promise<void>;
+  /**
+   * Shows the placeholder again for every picture of `group` that no other
+   * resident group holds, frees their GPU textures, and meters 0 on the
+   * group's 'gpu' and 'imageCopies' lines; the loader's copies are its
+   * owner's to release.
+   */
+  evict(group: G): void;
+  /** True once group() finished for `group`, until evict(). */
+  resident(group: G): boolean;
+  /** Bytes waiting for frames to upload them. */
+  readonly pendingBytes: number;
+}
+
+/** What the queue needs from its host. */
+export interface UploadHost {
+  /** Resolves once the renderer draws; rejects once it failed or was disposed. */
+  whenReady(): Promise<void>;
+  renderer(): WebGLRenderer;
+  /** A texture changed: the stage needs drawing. */
+  changed(): void;
+}
+
+/** A decoded picture waiting for a frame. */
+interface Job<Id extends string> {
+  readonly id: Id;
+  readonly bitmap: ImageBitmap;
+  readonly bytes: number;
+  readonly resolve: () => void;
+  readonly reject: (error: Error) => void;
+}
+
+/** A picture and its decoded bitmap. */
+interface Decoded<Id extends string> {
+  readonly id: Id;
+  readonly bitmap: ImageBitmap;
+}
+
+/** The queue behind RenderHost.uploads. */
+export class Uploads<
+  Id extends string,
+  G extends string,
+> implements UploadQueue<G> {
+  private readonly bank: PictureBank<Id, G>;
+  private readonly host: UploadHost;
+  private readonly budget: MemoryBudget;
+  private queue: Job<Id>[] = [];
+  private readonly groups = new Set<G>();
+  private readonly loading = new Map<G, Promise<void>>();
+
+  constructor(
+    bank: PictureBank<Id, G>,
+    host: UploadHost,
+    budget: MemoryBudget,
+  ) {
+    this.bank = bank;
+    this.host = host;
+    this.budget = budget;
+  }
+
+  get pendingBytes(): number {
+    let total = 0;
+    for (const job of this.queue) total += job.bytes;
+    return total;
+  }
+
+  group(group: G, o: { readonly loader: boolean }): Promise<void> {
+    if (this.groups.has(group)) return Promise.resolve();
+    const running = this.loading.get(group);
+    if (running !== undefined) return running;
+    const load = this.load(group, o.loader).finally(() =>
+      this.loading.delete(group),
+    );
+    this.loading.set(group, load);
+    return load;
+  }
+
+  evict(group: G): void {
+    this.groups.delete(group);
+    const kept = new Set([...this.groups].flatMap((g) => this.bank.ids(g)));
+    for (const id of this.bank.ids(group))
+      if (!kept.has(id)) this.bank.unload(id);
+    this.budget.hold(group, 'gpu', 0);
+    this.budget.hold(group, 'imageCopies', 0);
+    this.host.changed();
+  }
+
+  resident(group: G): boolean {
+    return this.groups.has(group);
+  }
+
+  /** Uploads waiting pictures, oldest first, up to UPLOAD_POLICY.frameBytes. */
+  frame(renderer: WebGLRenderer): void {
+    let spent = 0;
+    for (;;) {
+      const job = this.queue[0];
+      if (job === undefined || spent + job.bytes > UPLOAD_POLICY.frameBytes)
+        break;
+      this.queue.shift();
+      spent += job.bytes;
+      this.bank.upload(job.id, job.bitmap, renderer);
+      job.resolve();
+    }
+    if (spent > 0) this.host.changed();
+  }
+
+  /** Rejects every waiting picture with `error`: the host failed or ended. */
+  abandon(error: Error): void {
+    const jobs = this.queue;
+    this.queue = [];
+    for (const job of jobs) job.reject(error);
+  }
+
+  private async load(group: G, loader: boolean): Promise<void> {
+    const ids = this.bank.ids(group);
+    const missing = ids.filter((id) => !this.bank.resident(id));
+    if (!loader) this.refuseBig(group, missing);
+    const decoded = await Promise.all(
+      missing.map(async (id) => ({ id, bitmap: await this.bank.decode(id) })),
+    );
+    if (loader) await this.uploadNow(decoded);
+    else await Promise.all(decoded.map((picture) => this.enqueue(picture)));
+    this.groups.add(group);
+    const { gpu, imageCopies } = this.bank.bytes(ids);
+    this.budget.hold(group, 'gpu', gpu);
+    this.budget.hold(group, 'imageCopies', imageCopies);
+  }
+
+  /** Under a loader: each picture as soon as the renderer draws. */
+  private async uploadNow(decoded: readonly Decoded<Id>[]): Promise<void> {
+    for (const { id, bitmap } of decoded) {
+      await this.host.whenReady();
+      this.bank.upload(id, bitmap, this.host.renderer());
+    }
+    this.host.changed();
+  }
+
+  private enqueue({ id, bitmap }: Decoded<Id>): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.queue.push({
+        id,
+        bitmap,
+        bytes: this.bank.gpuBytes(id),
+        resolve,
+        reject,
+      });
+    });
+  }
+
+  private refuseBig(group: G, ids: readonly Id[]): void {
+    const big = ids.find(
+      (id) => this.bank.gpuBytes(id) > UPLOAD_POLICY.frameBytes,
+    );
+    if (big === undefined) return;
+    throw new Error(
+      `[AGENT FIX]: picture ${big} of group ${group} is ${this.bank.gpuBytes(big)} bytes on the GPU, over the ${UPLOAD_POLICY.frameBytes} a frame of play may upload. Load ${group} under a loader: uploads.group(${group}, { loader: true }).`,
+    );
+  }
+}

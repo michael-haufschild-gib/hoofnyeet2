@@ -31,20 +31,25 @@ void test('a frame steps every tick up to floor(now * hz), never rounding up pas
   assert.equal(runner.tick, 14);
 });
 
-void test('onTick receives the events of the tick it follows, and the list is reused for the next tick', () => {
+void test('onTick receives the events of the tick it follows in one list reused every tick, and frame() returns the same result object every frame', () => {
   const { clock, runner } = setup();
   runner.input('L', msAt(clock, 0.03));
   clock.advance(0.25);
   const seen: string[] = [];
   let list: readonly unknown[] | null = null;
   let same = true;
-  runner.frame((tick, events) => {
+  const first = runner.frame((tick, events) => {
     if (list !== null && list !== events) same = false;
     list = events;
     for (const event of events) seen.push(`${tick}:${event.type}`);
   });
   assert.deepEqual(seen, ['4:applied']);
   assert.equal(same, true);
+  const firstStepped = first.stepped;
+  clock.advance(FRAME);
+  const second = runner.frame(() => {});
+  assert.equal(second, first);
+  assert.deepEqual([firstStepped, first.stepped], [30, 2]);
 });
 
 void test('a tap stamped inside tick 19 lands in step 19 even though the frame that resolves it comes later', () => {

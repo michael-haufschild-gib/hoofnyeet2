@@ -12,6 +12,15 @@
       "path": ".."
     },
     {
+      "path": "../../core"
+    },
+    {
+      "path": "../../render"
+    },
+    {
+      "path": "../../rig"
+    },
+    {
       "path": "../../testkit"
     }
   ]

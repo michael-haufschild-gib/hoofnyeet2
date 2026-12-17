@@ -196,7 +196,7 @@
   },
   "tests": {
     "dirs": ["tests", "packages/*/tests", "games/*/tests"],
-    "unit": "^(tests|(packages|games)/[^/]+/tests)/.+\\.test\\.ts$",
+    "unit": "^((tests|(packages|games)/[^/]+/tests)/.+\\.test\\.ts|tooling/(?!gates/)[^/]+/tests/.+\\.test\\.(ts|mjs))$",
     "browser": [
       "tests/browser/fury-*.spec.ts",
       "packages/*/tests/browser/**/*.spec.ts",

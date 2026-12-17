@@ -6,5 +6,16 @@
     "rootDir": ".",
     "outDir": "../../node_modules/.cache/kiln-tsc/rig-pixi"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../render"
+    },
+    {
+      "path": "../rig"
+    }
+  ]
 }

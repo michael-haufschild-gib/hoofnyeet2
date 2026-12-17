@@ -58,8 +58,13 @@ async function violations() {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'kiln-layering-')));
   try {
     copy(dir, '.dependency-cruiser.cjs', 'tooling/gates');
-    for (const name of ['core', 'rig', 'render', 'testkit'])
+    for (const name of ['core', 'rig', 'testkit'])
       copy(dir, `packages/${name}/package.json`);
+    // Render declares pixi.js; without its dependencies the plant's pixi.js import is undeclared.
+    const { dependencies: _declared, ...render } = JSON.parse(
+      readFileSync(join(repoRoot, 'packages/render/package.json'), 'utf8'),
+    );
+    put(dir, 'packages/render/package.json', JSON.stringify(render));
     const manifest = JSON.parse(readFileSync(join(repoRoot, MANIFEST), 'utf8'));
     manifest.exempt = [
       { rule: 'pixi-confined', file: 'app/arena.ts', owner: 'W9-A', until: 9 },

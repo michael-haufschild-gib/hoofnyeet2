@@ -1,0 +1,113 @@
+/**
+ * FakePlatform: @kiln/platform's Platform made of the device port fakes of
+ * ./ports.ts, for host and game tests in node: emit(), resize(), press()
+ * and frame() drive it. It is shaped like Platform rather than importing
+ * it, as testkit's project references core alone.
+ */
+
+import type {
+  CapsPort,
+  DeviceClass,
+  GestureKind,
+  Json,
+  LifecycleEvent,
+  ViewportInfo,
+} from '../../../core/src/index.ts';
+import {
+  FakeCaps,
+  FakeFrames,
+  FakeHaptics,
+  FakeInput,
+  FakeKv,
+  FakeLifecycle,
+  FakeViewport,
+} from './ports.ts';
+
+/** A zone of a FakeActionMap, shaped like @kiln/platform's ActionZone. */
+export interface FakeActionZone {
+  readonly action: Json;
+  rect(
+    viewport: ViewportInfo,
+  ): readonly [x: number, y: number, width: number, height: number];
+}
+
+/** The action map a FakePlatform is bound to, shaped like @kiln/platform's ActionMap. */
+export interface FakeActionMap {
+  readonly keys?: Readonly<Record<string, Json>>;
+  readonly pause?: readonly string[];
+  readonly pad?: Readonly<Record<number, Json>>;
+  readonly zones?: readonly FakeActionZone[];
+}
+
+/** The platform's input fake: FakeInput plus the map the code under test bound. */
+export class FakePlatformInput extends FakeInput<Json> {
+  /** The map bound last; null before any bind(). */
+  map: FakeActionMap | null = null;
+
+  /** Records `map`; presses still come only from the test. */
+  bind(map: FakeActionMap): void {
+    this.map = map;
+  }
+}
+
+/** How a FakePlatform starts. */
+export interface FakePlatformOptions {
+  /** The page clock, in ms (default 0). */
+  readonly startMs?: number;
+  /** The container (default 1280 × 720 at DPR 1, no insets). */
+  readonly viewport?: Partial<ViewportInfo>;
+  /** The device (default a desktop: fine pointer, no touch). */
+  readonly caps?: Partial<CapsPort>;
+  /** Text already in storage, by key. */
+  readonly stored?: Readonly<Record<string, string>>;
+  /** The class the budget goes by (default 'desktop'); give 'mobile' with phone caps. */
+  readonly deviceClass?: DeviceClass;
+}
+
+/** A page for node tests: every port a fake the test drives. */
+export class FakePlatform {
+  readonly frames: FakeFrames;
+  readonly lifecycle = new FakeLifecycle();
+  readonly viewport: FakeViewport;
+  readonly input = new FakePlatformInput();
+  readonly kv: FakeKv;
+  readonly haptics = new FakeHaptics();
+  readonly caps: FakeCaps;
+  readonly deviceClass: DeviceClass;
+  /** How many times dispose() ran. */
+  disposals = 0;
+
+  /** A page as `options` describe it. */
+  constructor(options: FakePlatformOptions = {}) {
+    this.frames = new FakeFrames(options.startMs);
+    this.viewport = new FakeViewport(options.viewport);
+    this.kv = new FakeKv(options.stored);
+    this.caps = new FakeCaps(options.caps);
+    this.deviceClass = options.deviceClass ?? 'desktop';
+  }
+
+  /** A lifecycle change, as FakeLifecycle.emit delivers it. */
+  emit(event: LifecycleEvent): void {
+    this.lifecycle.emit(event);
+  }
+
+  /** A resize, rotation or ratio change of the container. */
+  resize(change: Partial<ViewportInfo>): void {
+    this.viewport.resize(change);
+  }
+
+  /** The player presses `action` at `atMs`: its gesture first, as on the page. */
+  press(action: Json, atMs: number, kind?: GestureKind): void {
+    this.input.press(action, atMs, kind);
+  }
+
+  /** One display frame stamped `ms` (default: one 60 Hz frame on). */
+  frame(ms?: number): void {
+    this.frames.frame(ms);
+  }
+
+  /** Counts the disposal; the fakes keep working so a test can see what came after. */
+  dispose(): void {
+    this.disposals += 1;
+  }
+}

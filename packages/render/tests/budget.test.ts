@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { TexturePool } from 'pixi.js';
+import { DEVICE_BUDGETS } from '../../core/src/index.ts';
+import { pooledBytes, resolutionAt } from '../src/meter.ts';
+import { openHost } from './support/host.ts';
+
+const MB = 1024 * 1024;
+const FACES = 576 * 384 * 4;
+
+void test("Pixi's TexturePool keeps returned textures under power-of-two keys in _texturePool, where pooledBytes meters them until clear()", () => {
+  TexturePool.clear(true);
+  const texture = TexturePool.getOptimalTexture(100, 60, 1, false);
+  assert.equal(pooledBytes(), 0);
+  TexturePool.returnTexture(texture);
+  assert.equal(pooledBytes(), 128 * 64 * 4);
+  TexturePool.clear(true);
+  assert.equal(pooledBytes(), 0);
+});
+
+void test('tiers 1, 2 and 3 draw at 0.85x, 0.7x and 1 CSS px of min(dpr, maxDpr), never under 1 CSS px or the screen when it is lower', () => {
+  assert.deepEqual(
+    ([0, 1, 2, 3] as const).map((tier) => resolutionAt(tier, 3, 2)),
+    [2, 1.7, 1.4, 1],
+  );
+  assert.deepEqual([resolutionAt(1, 1, 2), resolutionAt(2, 1.25, 2)], [1, 1]);
+  assert.deepEqual(
+    [resolutionAt(0, 0.75, 2), resolutionAt(3, 0.75, 2)],
+    [0.75, 0.75],
+  );
+});
+
+void test('fit() meters each scope and the texture pool on the gpu line, and a level ending releases its line and clears the pool', async () => {
+  const { host, budget } = await openHost();
+  host.scope('run').own({
+    label: 'glow',
+    bytes: () => 1000,
+    restore: () => undefined,
+    dispose: () => undefined,
+  });
+  host
+    .scope('level')
+    .target({ w: 10, h: 10, label: 'trail', redraw: () => undefined });
+  TexturePool.returnTexture(TexturePool.getOptimalTexture(64, 64, 1, false));
+  host.fit();
+  assert.equal(budget.used('gpu'), 1000 + 400 + 64 * 64 * 4);
+  host.scope('level').dispose();
+  assert.equal(pooledBytes(), 0);
+  host.fit();
+  assert.equal(budget.used('gpu'), 1000);
+  host.dispose();
+  assert.equal(budget.used('gpu'), 0);
+});
+
+void test('fit() over the gpu cap evicts idle level groups, oldest first, back to placeholders, and returns the plan for the caller to free the rest', async () => {
+  const { host, budget } = await openHost({
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 3 * MB },
+  });
+  await host.uploads.group('stands', { loader: true });
+  budget.use(['stands'], 1);
+  await host.uploads.group('title', { loader: true });
+  budget.use(['title'], 2);
+  const plan = host.fit();
+  assert.deepEqual([plan.evict, plan.dropTier], [['stands'], false]);
+  assert.deepEqual(
+    [
+      host.uploads.resident('stands'),
+      host.uploads.resident('title'),
+      budget.used('gpu'),
+    ],
+    [false, true, FACES],
+  );
+  assert.equal(host.quality.get(), 0);
+  host.dispose();
+});
+
+void test('fit() still over the gpu cap with nothing to evict drops one tier: the pool is cleared and the buffer drawn at 0.85x', async () => {
+  const { host } = await openHost({
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: MB },
+  });
+  await host.uploads.group('title', { loader: true });
+  host.scope('level').own({
+    label: 'heavy',
+    bytes: () => 2 * MB,
+    restore: () => undefined,
+    dispose: () => undefined,
+  });
+  TexturePool.returnTexture(TexturePool.getOptimalTexture(32, 32, 1, false));
+  const tiers: number[] = [];
+  host.quality.subscribe((tier) => tiers.push(tier));
+  const plan = host.fit();
+  assert.deepEqual([plan.evict, plan.over, plan.dropTier], [[], ['gpu'], true]);
+  assert.deepEqual(
+    [tiers, host.renderer.resolution, pooledBytes()],
+    [[1], 1.7, 0],
+  );
+  host.fit();
+  host.fit();
+  host.fit();
+  assert.deepEqual([tiers, host.renderer.resolution], [[1, 2, 3], 1]);
+  host.dispose();
+});
+
+void test('resize() sizes the drawing buffer in CSS px at min(dpr, maxDpr) and clears the texture pool', async () => {
+  const { host } = await openHost();
+  TexturePool.returnTexture(TexturePool.getOptimalTexture(32, 32, 1, false));
+  host.resize({ width: 400.4, height: 300, dpr: 1.5 });
+  assert.deepEqual(
+    [
+      host.renderer.width,
+      host.renderer.height,
+      host.renderer.resolution,
+      host.canvas.width,
+    ],
+    [400, 300, 1.5, 600],
+  );
+  assert.equal(pooledBytes(), 0);
+  host.dispose();
+});

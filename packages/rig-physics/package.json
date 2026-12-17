@@ -6,5 +6,10 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kiln/core": "workspace:*",
+    "@kiln/physics": "workspace:*",
+    "@kiln/rig": "workspace:*"
   }
 }

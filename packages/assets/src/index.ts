@@ -1,6 +1,45 @@
 /**
- * @kiln/assets: asset catalog types, the loader (the only place media is
- * fetched) and mediaUrl. Layer 1 over @kiln/core; never pixi.js or Web Audio.
- * The entry exports nothing yet.
+ * @kiln/assets: the asset catalog, the loader (the only code that fetches
+ * media) and mediaUrl. Layer 1 over @kiln/core; it runs in the page and
+ * never touches pixi.js or Web Audio.
+ *
+ * - Catalog: defineCatalog reads a game's src/assets.gen.json, which
+ *   tooling/assets/catalog.mjs writes from its assets.json: every picture
+ *   (ImageEntry, with frames), sound (AudioEntry, with the LAME delay and
+ *   padding) and font (FontEntry) by id, the load groups, and each group's
+ *   bytes per budget line (GroupSize).
+ * - AssetLoader: loads groups for owners under LOAD_POLICY (6 requests at
+ *   once, 15 s per attempt, 2 retries), shares each request between the
+ *   loads that want it, resolves a LoadReport and never rejects, and frees
+ *   an entry when its last owner releases it. It keeps encoded bytes so
+ *   pictures can be decoded again after a lost context; decodableCopy hands
+ *   decodeAudioData bytes it may detach.
+ * - MediaPort: the page under the loader (fetch, picture decode, font
+ *   faces); webMedia() is the page's own.
+ * - mediaUrl: a public path at this build's version (`?v=` and 12 hex
+ *   digits of the file's SHA-256), unchanged outside a build.
  */
-export {};
+
+export {
+  type AudioEntry,
+  type Catalog,
+  type CatalogData,
+  type CatalogEntry,
+  defineCatalog,
+  type FontEntry,
+  type Frame,
+  type GroupSize,
+  type ImageEntry,
+  type StoredEntry,
+} from './catalog.ts';
+export { decodableCopy } from './copy.ts';
+export { type FailReason, LOAD_POLICY } from './fetch-entry.ts';
+export {
+  AssetLoader,
+  type LoadFailure,
+  type LoadOptions,
+  type LoadOutcome,
+  type LoadReport,
+} from './loader.ts';
+export { type MediaPort, webMedia } from './media.ts';
+export { mediaUrl } from './media-url.ts';

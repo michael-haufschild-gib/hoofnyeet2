@@ -6,5 +6,9 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier2d-deterministic-compat": "catalog:",
+    "@kiln/core": "workspace:*"
   }
 }

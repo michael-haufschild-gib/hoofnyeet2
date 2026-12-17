@@ -1,0 +1,9 @@
+{
+  "about": "The VIEW_RULES value each game's committed VRT stills were recorded at, and why. Only tooling/e2e/vrt-update.ts (pnpm vrt:update) rewrites it, after an approved VIEW_RULES bump in tooling/gates/approved-rules.json.",
+  "games": {
+    "fury": {
+      "viewRules": 1,
+      "reason": "The stills recorded in W0 (W0-C)."
+    }
+  }
+}

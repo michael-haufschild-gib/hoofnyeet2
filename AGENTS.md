@@ -17,27 +17,27 @@ Written by `pnpm gates:sync` from the manifest; edit the manifest, never the tab
 
 <!-- gates:map -->
 
-| Path                    | Layer | May import                                                          | Agent notes               |
-| ----------------------- | ----- | ------------------------------------------------------------------- | ------------------------- |
-| `packages/core`         | 0     | -                                                                   | `packages/core/AGENTS.md` |
-| `packages/rig`          | 1     | @kiln/core                                                          | -                         |
-| `packages/assets`       | 1     | @kiln/core                                                          | -                         |
-| `packages/physics`      | 1     | @kiln/core, @dimforge/rapier2d-deterministic-compat                 | -                         |
-| `packages/audio`        | 2     | @kiln/core, @kiln/assets                                            | -                         |
-| `packages/render`       | 2     | @kiln/core, @kiln/assets, pixi.js                                   | -                         |
-| `packages/platform`     | 2     | @kiln/core                                                          | -                         |
-| `packages/rig-pixi`     | 3     | @kiln/core, @kiln/rig, @kiln/render, pixi.js                        | -                         |
-| `packages/rig-physics`  | 3     | @kiln/core, @kiln/rig, @kiln/physics                                | -                         |
-| `packages/host`         | 4     | @kiln/core, @kiln/assets, @kiln/audio, @kiln/render, @kiln/platform | -                         |
-| `packages/react`        | 5     | @kiln/core, @kiln/host, react, react-dom                            | -                         |
-| `packages/testkit`      | T     | any package (tests only)                                            | -                         |
-| `games/<g>/src/sim`     | game  | @kiln/core                                                          | -                         |
-| `games/<g>/src/rigs`    | game  | @kiln/core, @kiln/rig, sim/types                                    | -                         |
-| `games/<g>/src/content` | game  | @kiln/core, sim/types                                               | -                         |
-| `games/<g>/src/save`    | game  | @kiln/core, sim/types                                               | -                         |
-| `games/<g>/src/view`    | game  | any                                                                 | -                         |
-| `games/<g>/src/audio`   | game  | any                                                                 | -                         |
-| `games/<g>/src/ui`      | game  | any                                                                 | -                         |
+| Path                    | Layer | May import                                                          | Agent notes                   |
+| ----------------------- | ----- | ------------------------------------------------------------------- | ----------------------------- |
+| `packages/core`         | 0     | -                                                                   | `packages/core/AGENTS.md`     |
+| `packages/rig`          | 1     | @kiln/core                                                          | `packages/rig/AGENTS.md`      |
+| `packages/assets`       | 1     | @kiln/core                                                          | `packages/assets/AGENTS.md`   |
+| `packages/physics`      | 1     | @kiln/core, @dimforge/rapier2d-deterministic-compat                 | `packages/physics/AGENTS.md`  |
+| `packages/audio`        | 2     | @kiln/core, @kiln/assets                                            | `packages/audio/AGENTS.md`    |
+| `packages/render`       | 2     | @kiln/core, @kiln/assets, pixi.js                                   | `packages/render/AGENTS.md`   |
+| `packages/platform`     | 2     | @kiln/core                                                          | `packages/platform/AGENTS.md` |
+| `packages/rig-pixi`     | 3     | @kiln/core, @kiln/rig, @kiln/render, pixi.js                        | -                             |
+| `packages/rig-physics`  | 3     | @kiln/core, @kiln/rig, @kiln/physics                                | -                             |
+| `packages/host`         | 4     | @kiln/core, @kiln/assets, @kiln/audio, @kiln/render, @kiln/platform | -                             |
+| `packages/react`        | 5     | @kiln/core, @kiln/host, react, react-dom                            | -                             |
+| `packages/testkit`      | T     | any package (tests only)                                            | `packages/testkit/AGENTS.md`  |
+| `games/<g>/src/sim`     | game  | @kiln/core                                                          | -                             |
+| `games/<g>/src/rigs`    | game  | @kiln/core, @kiln/rig, sim/types                                    | -                             |
+| `games/<g>/src/content` | game  | @kiln/core, sim/types                                               | -                             |
+| `games/<g>/src/save`    | game  | @kiln/core, sim/types                                               | -                             |
+| `games/<g>/src/view`    | game  | any                                                                 | -                             |
+| `games/<g>/src/audio`   | game  | any                                                                 | -                             |
+| `games/<g>/src/ui`      | game  | any                                                                 | -                             |
 
 <!-- /gates:map -->
 

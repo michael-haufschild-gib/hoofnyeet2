@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { type MusicMeta, planMusic } from '../src/index.ts';
+import { FakeAudioBuffer, gainOf, mixing, us } from './support/rig.ts';
+
+/** A 2 s track at 1 kHz behind a 100-sample encoder delay (629 with the decoder's), decoded tag-blind: its lead is 0.1 s. */
+const tune: MusicMeta<'tune'> = {
+  sound: 'tune',
+  samples: 2000,
+  rate: 1000,
+  delaySamples: 629,
+  paddingSamples: 50,
+};
+const other: MusicMeta<'other'> = { ...tune, sound: 'other' };
+
+/** A rig at context time 0.5 s, with both tracks decoded tag-blind and context time = sim time + 1. */
+async function band() {
+  const r = await mixing();
+  for (const id of ['tune', 'other'])
+    r.buffers.set(id, new FakeAudioBuffer(1, 2679 * 48, 48_000));
+  r.page.frame(1500);
+  const device = (simS: number) => simS + 1;
+  const plan = (m: MusicMeta, zeroS: number, nowS: number, rate = 1) =>
+    planMusic(m, { rate, zeroS, nowS, decodedS: 2.679, device });
+  return { ...r, plan };
+}
+
+void test('the same music cue planned again (sound and sim zero) keeps the voice playing, however late it is replanned', async () => {
+  const { page, context, applier, plan } = await band();
+  assert.equal(applier.music(plan(tune, 0, -0.5)), 'scheduled');
+  page.frame(1800);
+  assert.equal(applier.music(plan(tune, 0, 1.3)), 'kept');
+  assert.equal(context.started.length, 1);
+  const [source] = context.started;
+  assert.deepEqual(
+    [source?.startAt, source?.offset, source?.loopStart, source?.loopEnd],
+    [0.9, 0, 0.1, 2.1],
+  );
+});
+
+void test('a new track fades the playing one out with a 0.08 s time constant and stops it 0.5 s on, and null fades or drops the last one', async () => {
+  const { page, context, applier, plan } = await band();
+  applier.music(plan(tune, -0.5, -0.5));
+  page.frame(1700);
+  assert.equal(applier.music(plan(other, 0.2, -0.3)), 'scheduled');
+  const [old, next] = context.started;
+  assert.deepEqual(gainOf(old).gain.events, [
+    { type: 'set', value: 1, time: 0.7, timeConstant: 0 },
+    { type: 'target', value: 0, time: 0.7, timeConstant: 0.08 },
+  ]);
+  assert.deepEqual(
+    [old?.stopAt, next?.stopAt, applier.count('music')],
+    [1.2, null, 1],
+  );
+  assert.equal(applier.music(null), 'stopped');
+  assert.deepEqual(
+    [next?.startAt, next?.stopAt, next?.outputs, applier.count('music')],
+    [1.1, 0.7, [], 0],
+  );
+});
+
+void test('a track replaced before it starts is stopped before it sounds', async () => {
+  const { context, applier, plan } = await band();
+  applier.music(plan(tune, 2, 0));
+  applier.music(plan(other, 3, 0));
+  const [early] = context.started;
+  assert.deepEqual([early?.stopAt, early?.outputs], [0.5, []]);
+});
+
+void test('reseek starts the track again on its new plan and crossfades over 20 ms, even with the same key', async () => {
+  const { page, context, applier, plan } = await band();
+  applier.music(plan(tune, -0.5, -0.5));
+  page.frame(1600);
+  assert.equal(applier.reseek(plan(tune, -0.5, -0.45)), 'started');
+  const [old, again] = context.started;
+  assert.deepEqual(gainOf(old).gain.events, [
+    { type: 'set', value: 1, time: 0.6, timeConstant: 0 },
+    { type: 'linear', value: 0, time: 0.62, timeConstant: 0 },
+  ]);
+  assert.deepEqual(gainOf(again).gain.events, [
+    { type: 'set', value: 0, time: 0.6, timeConstant: 0 },
+    { type: 'linear', value: 1, time: 0.62, timeConstant: 0 },
+  ]);
+  assert.equal(old?.stopAt, 0.62);
+  assert.equal(us(again?.offset ?? 0), 200_000);
+  assert.equal(applier.count('music'), 1);
+});
+
+void test('a track stopped 5 ms into its reseek fade-in fades from the level it has reached, its fade-in ramp dropped, so it never swells back for 0.5 s', async () => {
+  const { page, context, applier, plan } = await band();
+  applier.music(plan(tune, -0.5, -0.5));
+  page.frame(1600);
+  applier.reseek(plan(tune, -0.5, -0.45));
+  page.frame(1605);
+  const again = context.started[1];
+  gainOf(again).gain.value = 0.25;
+  applier.stop();
+  assert.deepEqual(
+    gainOf(again).gain.events.map((e) => [e.type, e.value, us(e.time)]),
+    [
+      ['set', 0, 600_000],
+      ['set', 0.25, 605_000],
+      ['target', 0, 605_000],
+    ],
+  );
+  assert.equal(us(again?.stopAt ?? 0), 1_105_000);
+});
+
+void test('a track planned for a heard time already past (the latency gap) starts at currentTime further in by what it missed at its rate', async () => {
+  const { context, applier, plan } = await band();
+  applier.music(plan(tune, -1, -0.7, 1.5));
+  const [source] = context.started;
+  assert.equal(source?.startAt, 0.5);
+  assert.equal(us(source?.offset ?? 0), us(0.1 + 0.3 * 1.5 + 0.2 * 1.5));
+});
+
+void test('stop (Again) fades the track as a track change does and forgets it, so the next run plans the same cue anew', async () => {
+  const { context, applier, plan } = await band();
+  applier.music(plan(tune, -0.5, -0.5));
+  applier.stop();
+  assert.equal(applier.music(plan(tune, -0.5, -0.5)), 'started');
+  const [first, second] = context.started;
+  assert.deepEqual([first?.stopAt, second?.stopAt], [1, null]);
+});
+
+void test('a reseek whose track is no longer decoded leaves no track, so the next music cue of that key starts it instead of keeping a voice fading out', async () => {
+  const { context, applier, buffers, plan } = await band();
+  applier.music(plan(tune, -0.5, -0.5));
+  buffers.delete('tune');
+  assert.equal(applier.reseek(plan(tune, -0.5, -0.5)), 'missing');
+  buffers.set('tune', new FakeAudioBuffer(1, 2679 * 48, 48_000));
+  assert.equal(applier.music(plan(tune, -0.5, -0.5)), 'started');
+  assert.deepEqual(
+    [
+      context.started.length,
+      context.started[0]?.stopAt,
+      applier.count('music'),
+    ],
+    [2, 0.52, 1],
+  );
+});

@@ -9,7 +9,23 @@ void test('@kiln/audio may lean on core and assets only, and runs in the page wi
     readFileSync,
     import.meta.dirname,
     entry,
-    [],
+    [
+      'Applier',
+      'AudioEngine',
+      'BUS_LEVELS',
+      'chainLatency',
+      'createAudioClock',
+      'createAudioDevice',
+      'CUE_LOOKAHEAD_S',
+      'Mixer',
+      'MUSIC_CUE',
+      'musicLead',
+      'planCue',
+      'planMusic',
+      'SoundBank',
+      'webAudioContext',
+      'wrapLoop',
+    ],
   );
   assert.deepEqual(problems, []);
 });

@@ -1,0 +1,47 @@
+/**
+ * The page under the loader: requests, picture decodes and font faces. The
+ * loader is the only code that fetches media, through this port.
+ */
+
+/** What the loader asks of the page. webMedia() is the page's own; @kiln/testkit fakes it in node. */
+export interface MediaPort {
+  /**
+   * Requests `url` and resolves with the response, whatever its status.
+   * Rejects when no response comes (offline, refused, reset) and with an
+   * AbortError once `signal` aborts, the body read included.
+   */
+  fetch(url: string, signal: AbortSignal): Promise<Response>;
+  /** Decodes a picture from its encoded bytes; rejects on bytes the page cannot decode. */
+  decodeImage(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
+  /**
+   * Registers a font face from its encoded bytes; once this resolves, text
+   * set in `family` at `weight` uses it. Rejects on bytes that are not a
+   * font, and with the abort reason once `signal` has aborted, the face then
+   * left unregistered: the loader keeps no aborted font, so a later load
+   * registers it afresh and the page never holds the face twice.
+   */
+  addFont(
+    family: string,
+    weight: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    signal: AbortSignal,
+  ): Promise<void>;
+}
+
+/**
+ * The page's MediaPort: fetch, createImageBitmap with the browser's default
+ * colour conversion and premultiplication (as Pixi decodes), and FontFace
+ * added to document.fonts.
+ */
+export function webMedia(): MediaPort {
+  return {
+    fetch: (url, signal) => fetch(url, { signal }),
+    decodeImage: (bytes) => createImageBitmap(new Blob([bytes])),
+    addFont: async (family, weight, bytes, signal) => {
+      const face = new FontFace(family, bytes, { weight });
+      await face.load();
+      signal.throwIfAborted();
+      document.fonts.add(face);
+    },
+  };
+}

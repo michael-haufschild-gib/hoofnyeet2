@@ -9,7 +9,7 @@ void test('@kiln/physics may use core and the deterministic Rapier build, and ne
     readFileSync,
     import.meta.dirname,
     entry,
-    [],
+    ['BODY_STRIDE', 'MAX_LAYERS', 'bodyBudget', 'loadPhysics'],
   );
   assert.deepEqual(problems, []);
 });

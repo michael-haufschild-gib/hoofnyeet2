@@ -33,6 +33,7 @@ export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
   const s = createFury(o);
   const realm = realmAt(s.route, s.stop);
   try {
+    audio.pin([realm.music]);
     await Promise.all([
       art.prepareCommon(),
       art.prepareStop(s.route, s.stop),

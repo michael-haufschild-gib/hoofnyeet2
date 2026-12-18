@@ -105,7 +105,7 @@ export class FuryAudio {
     await Promise.all(ids.map((id) => this.fetch(id)));
   }
 
-  /** Keeps these tracks decoded whatever the memory cap: the level's, its boss's and the next. */
+  /** Pin only the playing track and its immediate successor in the decoded bank. */
   pin(tracks: readonly TrackId[]): void {
     this.engine.sounds.pin(tracks);
   }

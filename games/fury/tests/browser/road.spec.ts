@@ -1,6 +1,7 @@
 import { test } from '@playwright/test';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import { createFury } from '../../src/sim/sim';
+import { mediaRequests } from './fury-probes';
 import {
   callFury,
   expect,
@@ -57,6 +58,12 @@ test('a missed next painting stops the trip after banking the perk until the pla
   test.setTimeout(240_000);
   const errors: string[] = [];
   let misses = 0;
+  const media = mediaRequests(page);
+  const tracks = () =>
+    [...media]
+      .map((url) => url.split('?')[0] ?? '')
+      .filter((path) => /^\/audio\/(farm|boss-act1|candy)\.mp3$/.test(path))
+      .sort((a, b) => a.localeCompare(b));
   page.on('pageerror', (e) => errors.push(e.message));
   await prepare(context, {
     save: { tutorialDone: true, runs: 3 },
@@ -73,7 +80,14 @@ test('a missed next painting stops the trip after banking the perk until the pla
     if (input === 'L' || input === 'R') taps.push([tick, input]);
   await page.goto('/');
   await startRun(page);
+  await callFury(page, 'assetsIdle');
+  expect(tracks()).toEqual(['/audio/boss-act1.mp3', '/audio/farm.mp3']);
   await seekTick(page, run.end, taps);
+  expect(tracks()).toEqual([
+    '/audio/boss-act1.mp3',
+    '/audio/candy.mp3',
+    '/audio/farm.mp3',
+  ]);
   const before = misses;
   expect(before).toBeGreaterThan(0);
   const perks = page.getByRole('region', { name: 'Choose a perk' });

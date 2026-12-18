@@ -213,7 +213,6 @@ export class FurySession {
       if (this.art.get(path).width <= 1) this.track(this.art.load(path));
     const { route, stop } = s;
     const realm = realmAt(route, stop);
-    const next = realmAt(route, stop + 1);
     const rain = gibletsAt(stop);
     this.stage.setBackdrop(this.art.get(realmArt(realm.id)), instant);
     show.arena.setRealm(realm.id);
@@ -222,7 +221,7 @@ export class FurySession {
     show.arena.doom.stop = stop;
     const ahead = this.art.prepareStop(route, stop + 1);
     if (ahead) this.track(ahead);
-    const tracks = [realm.music, bossTrack(stop), next.music];
+    const tracks = [realm.music, bossTrack(stop)];
     this.audio.pin(tracks);
     this.track(this.audio.load(tracks));
     show.gore.wipe();
@@ -243,6 +242,11 @@ export class FurySession {
     const show = this.show;
     directCombat(show, s, ev);
     directShow(show, s, ev);
+    if (ev.type === 'music' && ev.track === bossTrack(s.stop)) {
+      const tracks = [ev.track, realmAt(s.route, s.stop + 1).music];
+      this.audio.pin(tracks);
+      this.track(this.audio.load(tracks));
+    }
     if (ev.type === 'reroll')
       this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
     if (ev.type === 'phase' && ev.phase === 'intro') this.enterRealm(s, false);

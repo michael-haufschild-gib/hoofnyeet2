@@ -1,8 +1,12 @@
 import { explode, PERCH, wound } from '../combat/blast';
 import { draws } from '../draws';
 import { nextBeat, retreat } from '../combat/paths';
-import type { PerkId } from '../types/perk-ids';
-import { GADGET_LEVELS, GADGETS, type GadgetId } from './perks';
+import {
+  GADGET_LEVELS,
+  GADGETS,
+  type GadgetId,
+  type PerkId,
+} from '../types/perk-ids';
 import { slay } from '../combat/slay';
 import { BLAST, DRIVE_SPAN } from '../tuning';
 import type { Enemy, FuryState, Gadget, Side } from '../types/types';

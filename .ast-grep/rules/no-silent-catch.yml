@@ -5,10 +5,9 @@ message: >-
   [AGENT FIX]: A catch that swallows the error (empty, comment-only, or
   returning null/undefined/false/[]/{}) is forbidden in shipped code (app/, lib/
   and every package and game src/). Let the error propagate, or handle it
-  visibly: return the problem for the player to read, as
-  games/fury/src/save/save.ts#writeFurySave does for the title, or return a typed failure
+  visibly by returning a problem for the player to read or a typed failure
   the caller must branch on. A named fallback, such as
-  games/fury/src/save/save.ts#readFurySave returning the default save for a corrupt one,
+  games/fury/src/save/save.ts#parseFurySave returning the default save for a corrupt one,
   needs a test that pins it.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:

@@ -161,8 +161,7 @@
   },
   "tagged": {
     "view": ["games/fury/src/session.ts"],
-    "ui": ["app/**"],
-    "owns-storage": ["games/fury/src/save/save.ts"]
+    "ui": ["app/**"]
   },
   "caps": {
     "fileCodeLines": 350,
@@ -269,12 +268,6 @@
     }
   ],
   "exempt": [
-    {
-      "rule": "kiln-platform-owner",
-      "file": "games/fury/src/save/save.ts",
-      "owner": "W9-A",
-      "until": 9
-    },
     {
       "rule": "kiln-platform-owner",
       "file": "games/fury/src/ui/fury-arena.tsx",

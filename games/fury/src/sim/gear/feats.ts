@@ -1,4 +1,4 @@
-import { isGadget } from './perks';
+import { isGadget } from '../types/perk-ids';
 import {
   overtime,
   REALMS,

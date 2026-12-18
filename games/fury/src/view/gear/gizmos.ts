@@ -1,6 +1,6 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { Plasma } from '../fx/plasma';
-import type { GadgetId } from '../../sim/gear/perks';
+import type { GadgetId } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import type { Theatre } from '../supers/weapon';
 import { Acts, pictureOf } from './acts';

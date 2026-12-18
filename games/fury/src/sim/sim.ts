@@ -19,7 +19,8 @@ import { resolveTap } from './combat/kick';
 import { stepMissiles } from './combat/missiles';
 import { approachOf, nextBeat, placeEnemy } from './combat/paths';
 import { bossTrack, lapRate, trackBeat, type TrackId } from './chart/music';
-import { isGadget, modsFor, perkOffer } from './gear/perks';
+import { modsFor, perkOffer } from './gear/perks';
+import { isGadget } from './types/perk-ids';
 import {
   bossAt,
   overtime,

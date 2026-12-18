@@ -4,9 +4,8 @@ severity: error
 message: >-
   [AGENT FIX]: Raw `localStorage`, `sessionStorage` or `indexedDB` access is
   forbidden in shipped code (app/, lib/ and every package and game src/) outside
-  packages/platform and the save module. Persist progress through
-  games/fury/src/save/save.ts#readFurySave and games/fury/src/save/save.ts#writeFurySave with the
-  games/fury/src/save/save.ts#furyStorage handle, so validation and corrupt-save recovery
+  packages/platform. Persist progress through the game's SaveSchema and
+  @kiln/platform#openStore so validation, migration and corrupt-save recovery
   stay in one place.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
@@ -16,7 +15,6 @@ files:
   - 'games/*/src/**'
 ignores:
   - 'packages/platform/src/**'
-  - 'games/fury/src/save/save.ts'
 rule:
   any:
     - kind: identifier

@@ -1,4 +1,4 @@
-import { PERK_IDS, type PerkId } from '../sim/types/perk-ids';
+import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
 /** Where the brawl keeps its progress, separate from the classic game's save. */
@@ -40,20 +40,6 @@ export function defaultFurySave(): FurySave {
     run: null,
     feats: [],
   };
-}
-
-/** The browser's storage, or the reason it cannot be used. */
-export type FuryVault =
-  | { storage: Storage; problem?: undefined }
-  | { storage?: undefined; problem: string };
-
-/** Opens storage. Private windows and sandboxed frames report a problem. */
-export function furyStorage(): FuryVault {
-  try {
-    return { storage: globalThis.localStorage };
-  } catch (error) {
-    return { problem: 'Storage is blocked: ' + String(error) };
-  }
 }
 
 function count(source: object, key: string, fallback: number) {
@@ -98,9 +84,12 @@ function tallyOf(source: object): Tally {
 
 function perksOf(value: unknown): PerkId[] {
   if (!Array.isArray(value)) return [];
-  return PERK_IDS.flatMap((id) =>
-    value.filter((entry) => entry === id).map(() => id),
-  );
+  const held: PerkId[] = [];
+  for (const item of value) {
+    const perk = PERK_IDS.find((id) => id === item);
+    if (perk && canTakePerk(held, perk)) held.push(perk);
+  }
+  return held;
 }
 
 function featsOf(source: object) {
@@ -149,27 +138,6 @@ export function parseFurySave(text: string | null): FurySave {
     run: runOf(parsed),
     feats: featsOf(parsed),
   };
-}
-
-/** Reads the save; a blocked or unreadable store yields a fresh one. */
-export function readFurySave(vault: FuryVault): FurySave {
-  if (!vault.storage) return defaultFurySave();
-  try {
-    return parseFurySave(vault.storage.getItem(FURY_SAVE_KEY));
-  } catch {
-    return defaultFurySave();
-  }
-}
-
-/** Writes the save. Returns the problem when the browser refused it. */
-export function writeFurySave(vault: FuryVault, save: FurySave) {
-  if (!vault.storage) return vault.problem;
-  try {
-    vault.storage.setItem(FURY_SAVE_KEY, JSON.stringify(save));
-    return '';
-  } catch (error) {
-    return 'Progress was not saved: ' + String(error);
-  }
 }
 
 /**

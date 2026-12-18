@@ -1,4 +1,5 @@
-import { isGadget, type perkDef } from '../sim/gear/perks';
+import type { perkDef } from '../sim/gear/perks';
+import { isGadget } from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
 import { FuryNews } from './fury-feats';
 

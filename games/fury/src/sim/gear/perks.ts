@@ -1,4 +1,4 @@
-import type { PerkId } from '../types/perk-ids';
+import { canTakePerk, type PerkId } from '../types/perk-ids';
 import { baseMods, type Mods } from './mods';
 import { RELICS } from './relics';
 
@@ -224,33 +224,6 @@ export function perkDef(perk: PerkId) {
   return found;
 }
 
-/** Perks that are machines: they fire on their own and can be taken again. */
-export const GADGETS = [
-  'beans',
-  'sheepish',
-  'cod',
-  'coil',
-  'honk',
-  'fridge',
-  'frog',
-] as const;
-
-/** Key of one machine. */
-export type GadgetId = (typeof GADGETS)[number];
-
-/** Times a machine can be taken; each makes it fire sooner and harder. */
-export const GADGET_LEVELS = 3;
-
-/** Narrows a perk to a machine. */
-export function isGadget(perk: PerkId): perk is GadgetId {
-  return GADGETS.some((id) => id === perk);
-}
-
-/** How many copies of a perk a run holds. */
-export function perkLevel(held: readonly PerkId[], perk: PerkId) {
-  return held.filter((entry) => entry === perk).length;
-}
-
 /** Folds every held perk into one set of modifiers. */
 export function modsFor(perks: readonly PerkId[]): Mods {
   const mods = baseMods();
@@ -264,10 +237,9 @@ export function perkOffer(
   roll: () => number,
   count = 3,
 ) {
-  const pool = PERKS.map((entry) => entry.id).filter((perk) => {
-    const cap = isGadget(perk) ? GADGET_LEVELS : 1;
-    return perkLevel(held, perk) < cap;
-  });
+  const pool = PERKS.map((entry) => entry.id).filter((perk) =>
+    canTakePerk(held, perk),
+  );
   const offer: PerkId[] = [];
   while (offer.length < count && pool.length > 0) {
     const [pick] = pool.splice(Math.floor(roll() * pool.length), 1);

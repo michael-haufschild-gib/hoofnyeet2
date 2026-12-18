@@ -6,8 +6,7 @@ message: >-
   document listeners, `localStorage`, `sessionStorage`, `indexedDB`,
   `requestAnimationFrame`, `navigator`, and `window.__*` debug handles (those
   only in the host's debug module). Use its ports (frames, lifecycle, input, kv,
-  haptics) instead; until they land, save data goes through
-  games/fury/src/save/save.ts#readFurySave and games/fury/src/save/save.ts#writeFurySave.
+  haptics) instead. Store progress through @kiln/platform#openStore.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
   - 'app/**'
@@ -17,7 +16,6 @@ files:
 ignores:
   - 'packages/platform/src/**'
   - 'packages/host/src/debug.ts'
-  - 'games/fury/src/save/save.ts'
   - 'games/fury/src/ui/fury-arena.tsx'
 rule:
   any:

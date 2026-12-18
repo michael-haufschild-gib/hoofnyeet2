@@ -2,8 +2,7 @@ import type { TrackId } from '../chart/music';
 import type { ActorId } from '../content/roster';
 import type { MutatorId } from '../gear/mutators';
 import type { Mods } from '../gear/mods';
-import type { GadgetId } from '../gear/perks';
-import type { PerkId } from './perk-ids';
+import type { GadgetId, PerkId } from './perk-ids';
 import type { RealmId } from '../content/realms';
 
 /** -1 is the left of the pony (the HOOF pad), 1 the right (the YEET pad). */

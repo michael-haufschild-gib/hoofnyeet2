@@ -9,7 +9,8 @@ import {
 import { pauseTip } from '../content/quips';
 import { furyDebug } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
-import { perkDef, perkLevel } from '../sim/gear/perks';
+import { perkDef } from '../sim/gear/perks';
+import { perkLevel } from '../sim/types/perk-ids';
 import { rerollCost } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
 import { FuryPerks } from './fury-perks';

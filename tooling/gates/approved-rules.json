@@ -77,6 +77,16 @@
           "value": 15,
           "wp": "Fury G13 · nuclear somersault",
           "reason": "Reward a burst of both hooves in a crowd with a somersault and a nuclear clear on touchdown. Keep optional bonuses, bosses and player-earned controls intact."
+        },
+        {
+          "value": 16,
+          "wp": "Fury G10 · close combat",
+          "reason": "Make an ordinary kick meet the enemy at natural hind-leg reach. Remove speed-dependent early hits, leave time for a thumb to answer and retain earned reach, bonus catches and clean timing rewards."
+        },
+        {
+          "value": 17,
+          "wp": "Fury G4 · first-circuit boss timing",
+          "reason": "Start attacks on planted feet in the first circuit too. Give each pitch and lunge a separate beat and keep the next warning from starting on the rebound."
         }
       ],
       "viewRules": [

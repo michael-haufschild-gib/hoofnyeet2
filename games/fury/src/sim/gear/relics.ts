@@ -32,7 +32,7 @@ export const RELICS = [
   {
     id: 'carbon',
     name: 'Photocopier',
-    blurb: 'Every SUPER comes with a copy. Tap again.',
+    blurb: 'AUTO reloads once for free. Kick when ready.',
     apply: (m: Mods) => {
       m.encore = true;
     },
@@ -40,7 +40,7 @@ export const RELICS = [
   {
     id: 'confetti',
     name: 'Party Popper',
-    blurb: 'Every trick pays out a quarter of a SUPER.',
+    blurb: 'Each trick fills a quarter of AUTO.',
     apply: (m: Mods) => {
       m.trickFury = 0.25;
     },
@@ -145,7 +145,7 @@ export const RELICS = [
   {
     id: 'valve',
     name: 'Pressure Valve',
-    blurb: 'Getting hit fills half a SUPER. Pain is fuel.',
+    blurb: 'Getting hit fills half of AUTO. Pain is fuel.',
     apply: (m: Mods) => {
       m.painFury = 0.5;
     },

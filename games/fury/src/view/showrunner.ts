@@ -246,7 +246,7 @@ function onWave(show: Show, s: FuryState, ev: Of<'wave'>) {
 function onArmed(show: Show, ev: Of<'armed'>) {
   const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
   show.banner.show({
-    title: (weapon?.name ?? 'SUPER') + ' READY',
+    title: (weapon?.name ?? 'AUTO') + ' READY',
     sub: 'TAP A SIDE TO UNLEASH IT',
     color: 0xff8a2a,
     span: 1.6,
@@ -258,7 +258,7 @@ function onArmed(show: Show, ev: Of<'armed'>) {
 function onSuper(show: Show, ev: Of<'super'>) {
   const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
   show.banner.show({
-    title: weapon?.name ?? 'SUPER',
+    title: weapon?.name ?? 'AUTO',
     sub: weapon?.cry,
     color: 0xff8a2a,
     span: 1.5,

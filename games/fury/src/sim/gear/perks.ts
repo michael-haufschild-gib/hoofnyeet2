@@ -73,7 +73,7 @@ const CORE = [
   {
     id: 'pepper',
     name: 'Hot Sauce',
-    blurb: 'The SUPER meter fills 60% faster.',
+    blurb: 'AUTO fills 60% faster. More war crimes per minute.',
     apply: (m: Mods) => {
       m.furyGain *= 1.6;
     },
@@ -161,7 +161,7 @@ const CORE = [
   {
     id: 'rocket',
     name: 'Head Start',
-    blurb: 'Begin every level with half a SUPER.',
+    blurb: 'Start each level with AUTO at least half full.',
     apply: (m: Mods) => {
       m.headStart = 0.5;
     },

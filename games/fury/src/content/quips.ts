@@ -106,16 +106,16 @@ export function bodyCount(before: number, after: number) {
 const TIPS = [
   'Aim for the glowing spot. Leave hoofprints on the family tree.',
   'A pad lights up the moment before somebody arrives on that side.',
-  'A PERFECT kick sends one body through everybody behind it.',
+  'A PERFECT kick can turn a sheep into a bowling ball.',
   'Mash both kicks at once. Buttercup has four legs for a fucking reason.',
   'They cannot hurt you if they are paste.',
   'The VIP is not your enemy. The VIP has a lawyer.',
   'The crowd paid to be here. No refunds.',
-  'Five kicks charge SPECIAL. Miss the whole herd? Keep the change.',
+  'Land five kicks to charge SPECIAL. Miss the whole herd? Keep the charge.',
   'Fill AUTO and your next kick fires the weapon. No extra button.',
   'The pause menu is the only safe place.',
   'The sun started it.',
-  'Rage fills faster when you stop missing.',
+  'PERFECT kicks and tricks fill RAGE. Then trample the mob.',
   'Nobody has ever read the safety sign and lived.',
 ];
 
@@ -141,7 +141,7 @@ export function coronersNote(s: FuryState) {
   if (s.enemies.some((e) => e.kind === 'boss'))
     return 'A boss is the same job, only bigger: kick what reaches the glowing spot.';
   if (perfects * 2 < kicks)
-    return 'Kick a touch later. A PERFECT kick goes through the whole queue.';
+    return 'Kick a touch later. A PERFECT kick bowls bastards into their mates.';
   return pauseTip(s.tally.deaths + s.stop);
 }
 

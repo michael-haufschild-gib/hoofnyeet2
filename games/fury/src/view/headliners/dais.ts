@@ -4,6 +4,15 @@ import type { EnemyPlacement } from '../../sim/combat/paths';
 import { SPAWN, STRIKE } from '../../sim/tuning';
 import type { Enemy } from '../../sim/types/types';
 
+/** Legible on the phone by the first beat. Perch swaps still cross on the full arc. @hot */
+export function enterStage(at: EnemyPlacement, span: number, progress: number) {
+  const brake = 1 - ease.smoothstep((progress - 0.28) / 0.14);
+  const drive = 1 - ease.smoothstep(progress / 0.28);
+  at.d = PERCH - brake * 17 + (span + 225 - PERCH + 17) * drive;
+  at.x = at.side * at.d;
+  at.y = 0;
+}
+
 /**
  * A phone has only forty units behind the perch. Put both bosses and
  * their barrels one step upstage. Project around the strike line so the

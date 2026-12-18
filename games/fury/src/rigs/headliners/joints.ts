@@ -29,6 +29,8 @@ export interface HeadlinerPlan {
   readonly period: number;
   /** Loose fittings and nervous tics that get worse as the fight goes on. */
   readonly wear: readonly Timeline[];
+  /** The opening three beats, before the first release. */
+  readonly entrance?: readonly Timeline[];
   readonly idle: readonly Timeline[];
   readonly pitch: readonly Timeline[];
   readonly charge: readonly Timeline[];
@@ -43,6 +45,7 @@ export function headlinerRig(plan: HeadlinerPlan): RigDef {
     {
       idle: strokeClip(plan.idle),
       wear: strokeClip(plan.wear),
+      ...(plan.entrance ? { entrance: strokeClip(plan.entrance) } : {}),
       pitch: strokeClip(plan.pitch),
       charge: strokeClip(plan.charge),
       struck: strokeClip(plan.struck),

@@ -55,6 +55,7 @@ export class HeadlinerPerformance {
   private readonly pitch = playClip(this.tracks, 2, 'pitch');
   private readonly rush = playClip(this.tracks, 3, 'charge');
   private readonly recoil = playClip(this.tracks, 4, 'struck');
+  private readonly debut: Track | null;
   private readonly placement: EnemyPlacement = { side: 1, x: 0, y: 0, d: 0 };
   private readonly matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
   private readonly pin = new Float64Array(6);
@@ -66,6 +67,8 @@ export class HeadlinerPerformance {
   readonly muzzle = { x: 0, y: 0 };
   /** Visibility of the next round as it emerges from the hand. */
   loaded = 0;
+  /** Progress along the first arc. Later perch swaps never replay a debut. */
+  entrance = 1;
 
   constructor(actor: BossActor) {
     const { rig, skin, front, period } = headlinerAct(actor);
@@ -84,6 +87,10 @@ export class HeadlinerPerformance {
     this.pitch.additive = true;
     this.rush.additive = true;
     this.recoil.additive = true;
+    this.debut = rig.clips.has('entrance')
+      ? playClip(this.tracks, 5, 'entrance')
+      : null;
+    if (this.debut) this.debut.additive = true;
     this.recoil.alpha = 0;
   }
 
@@ -106,7 +113,7 @@ export class HeadlinerPerformance {
     const arc = e.path;
     let theta = 0;
     let x = mirror;
-    if (arc.type === 'arc') {
+    if (arc.type === 'arc' && this.entrance === 1) {
       const t = unit((time - arc.at) / arc.span);
       if (arc.from * arc.to < 0)
         x *= 0.16 + 0.84 * slide(Math.abs(t - 0.5) * 5);
@@ -134,9 +141,14 @@ export class HeadlinerPerformance {
         ? 0.74
         : Math.max(0.01, Math.min(beat, e.next - this.fired - settle));
     const wind = unit(1 - eta / span);
-    this.loaded = e.ammo === 0 ? 0 : e.count === 0 ? 1 : slide(wind * 3);
+    this.loaded =
+      e.ammo === 0
+        ? 0
+        : e.count === 0
+          ? slide((this.entrance - 0.7) / 0.17)
+          : slide(wind * 3);
     const recovery = age >= 0 && age < settle;
-    this.pitch.alpha = recovery || this.loaded > 0 ? 1 : 0;
+    this.pitch.alpha = recovery ? 1 : this.loaded;
     this.pitch.time = recovery
       ? RELEASE + ((1 - RELEASE) * age) / settle
       : RELEASE * wind;
@@ -182,6 +194,15 @@ export class HeadlinerPerformance {
 
   /** Resolves arm, face and payload in the same local axes before the shot takes over. @hot */
   update(s: FuryState, e: Enemy, time: number) {
+    if (this.debut) {
+      const path = e.path;
+      this.entrance =
+        e.count === 0 && path.type === 'arc'
+          ? unit((time - path.at) / path.span)
+          : 1;
+      this.debut.time = this.entrance;
+      this.debut.alpha = this.entrance < 1 ? 1 : 0;
+    }
     this.orient(e, time);
     this.idle.time = (time - e.born) / this.period;
     this.wear.time = this.idle.time * 1.67;

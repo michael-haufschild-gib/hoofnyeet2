@@ -13,7 +13,7 @@ import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
-import { fitHeadliner } from '../headliners/dais';
+import { enterStage, fitHeadliner } from '../headliners/dais';
 import { SunDisc } from '../shaders/sun';
 import { alleyRise, alleyScale } from './alley';
 import { cloakAlpha, flightTurn, gaitPose, tintFor } from './motion';
@@ -30,7 +30,7 @@ function picture(e: Enemy, art: FuryArt) {
     const round = PERFORMERS[ammo]
       ? new Player(ammo, wardrobe(art, ammo))
       : art.actor(ammo);
-    return new Headliner(actor, art.headliner(actor), round);
+    return new Headliner(actor, art.headliner(actor), round, art);
   }
   if (PERFORMERS[actor]) return new Player(actor, wardrobe(art, actor));
   return new Sprite(art.actor(actor));
@@ -166,6 +166,7 @@ export class CastMember {
   ) {
     boss.update(s, e, time);
     const { at, shadow, sprite } = this;
+    if (boss.entrance < 1) enterStage(at, span, boss.entrance);
     const scale = fitHeadliner(e, at, span);
     const reach = at.side * (at.x + boss.contact.x * scale);
     const clear = Math.max(0, 28 + at.d * 0.39 - reach);

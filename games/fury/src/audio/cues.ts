@@ -11,8 +11,15 @@ import { isSprung } from '../sim/content/venues';
 import type { StageAction } from '../sim/types/stage';
 import { strikeBeat } from '../sim/combat/kick';
 import type { SpecialId } from '../sim/types/special';
-import type { EnemyKind, FuryEvent, FuryState } from '../sim/types/types';
+import type {
+  Enemy,
+  EnemyKind,
+  FuryEvent,
+  FuryState,
+} from '../sim/types/types';
+import { type BossActor, hasAct } from '../sim/content/bosses';
 import type { FURY_SOUNDS } from './ids';
+import { ENTRANCE_SOUNDS } from './entrances';
 
 /** One effect the brawl can play. */
 export type FurySfx = (typeof FURY_SOUNDS)[number];
@@ -204,6 +211,27 @@ export function ponyCue(name: string): FuryCue | null {
   return isPonyCue(name) ? PONY_CUES[name] : null;
 }
 
+type CueSheet = readonly (readonly [at: number, cue: FuryCue])[];
+const SCORE: Partial<Record<BossActor, CueSheet>> = ENTRANCE_SOUNDS;
+
+/** Plan what the weapon does during its first three beats. An interrupted act stops sounding. */
+function scoreEntrance(
+  due: AheadCue<FuryCue>[],
+  e: DeepReadonly<Enemy>,
+  from: number,
+  to: number,
+) {
+  const path = e.path;
+  if (path.type !== 'arc' || e.count !== 0 || !hasAct(e.actor)) return;
+  const sheet = SCORE[e.actor];
+  if (!sheet) return;
+  for (const [portion, cue] of sheet) {
+    const atS = path.at + path.span * portion;
+    if (atS > from && atS <= to)
+      due.push({ cue, atS, key: `entrance:${e.uid}:${portion}` });
+  }
+}
+
 /** Attackers whose arrival on the strike point ticks on the beat: the chart's own, not shots, VIPs or bosses. */
 const ARRIVING: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
   'grunt',
@@ -232,6 +260,7 @@ function arrivals(
 ): readonly AheadCue<FuryCue>[] {
   const due: AheadCue<FuryCue>[] = [];
   for (const e of s.enemies) {
+    if (e.kind === 'boss') scoreEntrance(due, e, fromS, toS);
     if (!ARRIVING.has(e.kind)) continue;
     const atS = strikeBeat(s, e);
     if (atS !== null && atS > fromS && atS <= toS)

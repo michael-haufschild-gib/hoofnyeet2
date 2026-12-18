@@ -220,7 +220,7 @@ function show(actor: BossActor) {
   const art = new FuryArt();
   const sheet = new Atlas(art.actor(actor), grid);
   const pieces = sheet.keys.map((k) => sheet.frame(k));
-  const act = new Headliner(actor, pieces, art.actor(bossAmmo(actor)));
+  const act = new Headliner(actor, pieces, art.actor(bossAmmo(actor)), art);
   return { act, sheet };
 }
 

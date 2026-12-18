@@ -12,6 +12,8 @@ import { isSolarBoss, type BossActor } from '../../sim/content/bosses';
 import { actorDef } from '../../sim/content/roster';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
+import type { FuryArt } from '../art';
+import { Grinder } from '../openers/grinder';
 import { SunDisc } from '../shaders/sun';
 import { Player } from '../players/player';
 import { HeadlinerPerformance, type HeadlinerHit } from './performance';
@@ -126,6 +128,7 @@ export class Headliner {
   private readonly disc: SunDisc | null;
   private readonly child: SunDisc | null;
   private readonly gullet: Gullet | null;
+  private readonly grinder: Grinder | null;
   private readonly scale: number;
   private cold = 0;
 
@@ -133,6 +136,7 @@ export class Headliner {
     actor: BossActor,
     parts: readonly Texture[],
     shot: Texture | Player,
+    art: FuryArt,
   ) {
     this.performance = new HeadlinerPerformance(actor);
     const { rig, skin } = this.performance;
@@ -140,6 +144,8 @@ export class Headliner {
     const scope = createScope('headliner');
     this.puppet = new RigView(rig, (frame) => cel(parts, frame), scope);
     this.puppet.skin(skin);
+    this.grinder =
+      actor === 'baler' ? new Grinder(this.puppet.view, art) : null;
     this.view.once('destroyed', () => scope.dispose());
     this.mother = actor === 'brenda';
     this.disc = isSolarBoss(actor) ? new SunDisc() : null;
@@ -177,6 +183,11 @@ export class Headliner {
   /** A point just inside the leading edge of the posed limb. */
   get contact() {
     return this.performance.contact;
+  }
+
+  /** Progress of the first three beats. */
+  get entrance() {
+    return this.performance.entrance;
   }
 
   /** The loaded shot’s centre. */
@@ -219,6 +230,7 @@ export class Headliner {
     this.performance.update(s, e, time);
     this.cold = s.stop >= SUN_LAP ? 1 : 0;
     this.draw(time);
+    this.grinder?.update(this.entrance, time - e.born);
     const loaded = this.performance.loaded;
     this.shot.visible = loaded > 0;
     if (!this.shot.visible) return;
@@ -232,6 +244,7 @@ export class Headliner {
   /** Carry a detached death pose through the hit before flinging its parts. */
   finish(time: number) {
     this.performance.finish(time);
+    this.grinder?.update(1, time);
     this.shot.visible = false;
     this.draw(time);
   }

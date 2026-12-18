@@ -1,10 +1,12 @@
 import { PARTS, type CAST_PAGES } from './directory';
 import { venueAt } from '../../sim/content/venues';
+import { bossAct, type BossActor } from '../../sim/content/bosses';
 import { GUESTS } from '../../sim/gear/tourists';
 import {
   realmArt,
   realmAt,
   bossAmmo,
+  bossAt,
   plusOneAt,
   type RealmDef,
   type RealmId,
@@ -49,6 +51,14 @@ export function actorPath(actor: ActorId) {
   return 'file' in art ? art.file : sheetPath(art.sheet);
 }
 
+/** Later bosses keep their live rounds on the same atlas as their moving parts. */
+export function headlinerPath(actor: BossActor) {
+  const { round } = bossAct(actor);
+  if (round) return actorPath(round);
+  const file = actor === 'officeGoose' ? 'office-goose' : actor;
+  return '/arcade/acts/' + file + '.webp';
+}
+
 /** Everyone a world can put on screen, its boss and its projectiles included. */
 function realmCast(realm: RealmDef): ActorId[] {
   const cast = [...Object.values(realm.cast).flat(), ...GUESTS[realm.id]];
@@ -62,6 +72,11 @@ function bring(paths: Set<string>, actor: ActorId) {
   paths.add(actorPath(actor));
   const row = PARTS.get(actor);
   if (row) paths.add(costumePath(row.page));
+}
+
+function headliner(paths: Set<string>, actor: BossActor) {
+  paths.add(headlinerPath(actor));
+  bring(paths, bossAmmo(actor));
 }
 
 /** Everything needed to dress this stop, including traveling acts. */
@@ -83,10 +98,8 @@ export function stopArt(route: readonly RealmId[], stop: number) {
   if (stop >= 5 && stop % 2 === 1) paths.add(sheetPath('flying-pigs'));
   paths.add(realmArt(realm.id));
   paths.add('/arcade/stomp-' + realm.id + '.webp');
+  headliner(paths, bossAt(route, stop).actor);
   const guest = plusOneAt(route, stop);
-  if (guest) {
-    bring(paths, guest.actor);
-    bring(paths, bossAmmo(guest.actor));
-  }
+  if (guest) headliner(paths, guest.actor);
   return paths;
 }

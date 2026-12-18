@@ -298,7 +298,8 @@ export function isSolarBoss(actor: ActorId) {
   return actor === 'sun' || actor === 'blueSun' || actor === 'brenda';
 }
 
-function hasAct(actor: ActorId): actor is BossActor {
+/** True of an actor with an authored fight and at least one loaded shot. */
+export function hasAct(actor: ActorId): actor is BossActor {
   return Object.hasOwn(BOSS_ACTS, actor);
 }
 

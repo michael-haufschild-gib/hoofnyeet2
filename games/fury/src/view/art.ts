@@ -13,12 +13,14 @@ import {
 import { PONY_FACES, type PonyFace } from '../rigs/pony';
 import type { SpecialId } from '../sim/types/special';
 import { HATS } from '../sim/gear/rank';
+import type { BossActor } from '../sim/content/bosses';
 import type { RealmId } from '../sim/content/realms';
 import {
   costumePath,
   type PartSheet,
   sheetPath,
   actorPath,
+  headlinerPath,
   stopArt,
 } from './players/program';
 import { actorDef, SHEETS, type ActorId } from '../sim/content/roster';
@@ -315,6 +317,12 @@ export class FuryArt {
   /** A detachable body part on a four-column costume sheet. */
   cutout(page: PartSheet, index: number) {
     return this.cell(costumePath(page), 144, 4, index);
+  }
+
+  /** Six large cells share their source with the live ammunition of the encore acts. */
+  headliner(actor: BossActor) {
+    const path = headlinerPath(actor);
+    return [0, 1, 2, 3, 4, 5].map((i) => this.cell(path, 288, 3, i));
   }
 
   /** A rectangle cut out of a loaded picture. */

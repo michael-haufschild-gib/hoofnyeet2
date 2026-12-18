@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
-import { realmArt, standardRoute } from '../../src/sim/content/realms';
+import {
+  bossAmmo,
+  bossAt,
+  plusOneAt,
+  realmArt,
+  standardRoute,
+} from '../../src/sim/content/realms';
 import { Litter } from '../../src/view/arena/litter';
 import { createFury } from '../../src/sim/sim';
 import { actorDef } from '../../src/sim/content/roster';
@@ -51,6 +57,30 @@ void test('the returning Reaper brings all four moving parts of its bouquet to t
     wardrobe(art, 'bouquet').map((part) => part.width),
     [144, 144, 144, 144],
   );
+});
+
+void test('every headliner and guest brings six atlas cells and its real round through a full tour and into overtime', async (t) => {
+  const art = theatre(t);
+  const seen = new Set();
+  for (let stop = 0; stop <= 37; stop++) {
+    await art.prepareStop(ROUTE, stop);
+    art.keepTrip(ROUTE, stop);
+    for (const cast of [bossAt(ROUTE, stop), plusOneAt(ROUTE, stop)]) {
+      if (!cast) continue;
+      const actor = cast.actor;
+      const frames = art.headliner(actor);
+      seen.add(actor);
+      assert.deepEqual(
+        frames.map((frame) => frame.width),
+        [288, 288, 288, 288, 288, 288],
+        actor,
+      );
+      const shot = art.actor(bossAmmo(actor));
+      assert.ok(shot.width >= 100, actor);
+      if (shot.width === 288) assert.equal(frames.includes(shot), true, actor);
+    }
+  }
+  assert.equal(seen.size, 37);
 });
 
 void test('a trip frees the departing cast, frames and bitmap but keeps its next two stops and the shared pilot', async (t) => {

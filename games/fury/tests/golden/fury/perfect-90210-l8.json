@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 13,
+    "rules": 14,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 13,
-      "from": 12,
-      "reason": "Book armed porters, linked arrivals, live springs and shot-popping bellows from the second circuit, with gusts, presses and updrafts.",
+      "rules": 14,
+      "from": 13,
+      "reason": "Second and third circuits bring their own bosses, duet scripts and six new projectile paths. Keep returns and give each attack its own beat.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 12,
+        "baselineRules": 13,
         "rows": 72,
         "outside": []
       }

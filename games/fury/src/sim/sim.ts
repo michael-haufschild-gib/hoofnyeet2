@@ -1,3 +1,4 @@
+import { bossAct } from './content/bosses';
 import { dmath } from '../../../../packages/core/src/index';
 import { PERCH, purge } from './combat/blast';
 import {
@@ -183,7 +184,7 @@ function summon(
     v: 0,
     hp,
     flips: 0,
-    ammo: 1,
+    ammo: bossAct(cast.actor).second ? 2 : 1,
     cloak: false,
     wait: false,
     size: 1,

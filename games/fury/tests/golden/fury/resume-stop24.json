@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 13,
+    "rules": 14,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -58,18 +58,17 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 13,
-      "from": 12,
-      "reason": "Book armed porters, linked arrivals, live springs and shot-popping bellows from the second circuit, with gusts, presses and updrafts.",
+      "rules": 14,
+      "from": 13,
+      "reason": "Second and third circuits bring their own bosses, duet scripts and six new projectile paths. Keep returns and give each attack its own beat.",
       "summary": {
-        "coins": [3737, 3755],
-        "end": [3679, 3907],
-        "levelSeconds": [[26.658333333333335], [28.558333333333334]],
-        "score": [3114100, 3189940]
+        "end": [3907, 3852],
+        "levelSeconds": [[28.558333333333334], [28.1]],
+        "score": [3189940, 3191710]
       },
       "balance": {
         "seeds": 200,
-        "baselineRules": 12,
+        "baselineRules": 13,
         "rows": 72,
         "outside": []
       }
@@ -78,11 +77,11 @@
   "bot": { "name": "perfect", "until": 25 },
   "summary": {
     "stops": 1,
-    "score": 3189940,
+    "score": 3191710,
     "deaths": 0,
     "coins": 3755,
-    "end": 3907,
-    "levelSeconds": [28.558333333333334]
+    "end": 3852,
+    "levelSeconds": [28.1]
   },
   "inputs": [
     [321, "R"],
@@ -131,17 +130,16 @@
     [2512, "R"],
     [2555, "R"],
     [2617, "R"],
-    [2924, "R"],
-    [2938, "L"],
+    [2923, "L"],
+    [2939, "R"],
     [3002, "R"],
     [3080, "R"],
-    [3236, "R"],
-    [3275, "L"],
-    [3313, "L"],
-    [3427, "L"],
-    [3692, { "pick": 0 }]
+    [3115, "L"],
+    [3271, "R"],
+    [3372, "R"],
+    [3637, { "pick": 0 }]
   ],
-  "end": 3907,
+  "end": 3852,
   "checks": [
     [0, "11b555f9d587ab4e", "8f92d4f0cb0f6404"],
     [120, "fb1ed18f1432173a", "741638a5c04d5548"],
@@ -166,15 +164,15 @@
     [2400, "1e154d71ae7e7faa", "34ac5f414b369410"],
     [2520, "7b1d8ceae0058a58", "6e1b8a9a59885964"],
     [2640, "1c25a3a799401f7e", "faa986a27488dd30"],
-    [2760, "5225e8e9caa935e8", "1b282c8b4c4e55e2"],
-    [2880, "1814059d568f7d14", "dd64b60273a509d8"],
-    [3000, "660d9cd40ae35f1c", "fbabfb22e67a20b4"],
-    [3120, "91fe2463ed8dad3e", "28a8b4bc2e47d3fc"],
-    [3240, "81fae2810803d570", "5d190fe21794455c"],
-    [3360, "4a5c14d71deb8ddc", "ce598bdc452b89bc"],
-    [3480, "482dea1ab505c15c", "cf8c67d4fe5e8b0c"],
-    [3600, "14bcc396154088b0", "741638a5c04d5548"],
-    [3720, "2ed55ab2ae9cf2d8", "2e343b917bc25a8e"],
-    [3840, "6caaa9d063a0658c", "741638a5c04d5548"]
+    [2760, "bd2f31624f46ec74", "1b282c8b4c4e55e2"],
+    [2880, "9a52784f7c642ee8", "dab25aa0acee57d4"],
+    [3000, "1cf1f39f993c4e08", "55f8a9e851bebd5c"],
+    [3120, "8e52a0a587d00a70", "3b4a76a58640405a"],
+    [3240, "2a0a232c6d24371c", "53e632b8b87808a4"],
+    [3360, "e227c9a384bf2574", "2611a7ff451dac86"],
+    [3480, "a1d5ee967021dcac", "df95f767fb3e6710"],
+    [3600, "3cb9957646aecb30", "741638a5c04d5548"],
+    [3720, "16193c3727fa5b94", "92c1cdcc9ead86fc"],
+    [3840, "465a1ad342b6e880", "741638a5c04d5548"]
   ]
 }

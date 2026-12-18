@@ -1,0 +1,80 @@
+import { STEP } from '../../src/sim/tuning';
+import { WAVES } from '../../src/sim/content/realms';
+import { createFury } from '../../src/sim/sim';
+import type { Enemy, FuryState } from '../../src/sim/types/types';
+import { stepOnce } from '../support/fury-bot';
+
+/** The late tour in running order. The last four numbers measure the art rather than the flight. */
+export const ENCORES = [
+  ['organCart', 'beatingHeart', 'The Organ Cart', 'organ-cart', 66, 130, 90, 0],
+  ['floss', 'saintMolar', 'Father Floss', 'floss', 75, 67, 86, -1],
+  ['popcorn', 'cornEye', 'The Concession', 'concession', 79, 97, 93, -1],
+  ['frostbite', 'toeTeeth', 'Doctor Frostbite', 'frostbite', 81, 59, 94, -1],
+  ['blender', 'yolkEye', 'The Lunar Blender', 'blender', 82, 133, 104, -1],
+  ['toasterBoss', 'burntSoul', 'The Soul Toaster', 'toaster', 43, 185, 92, -1],
+  [
+    'shitbeard',
+    'chainPlug',
+    'Commodore Shitbeard',
+    'shitbeard',
+    84,
+    25,
+    96,
+    -1,
+  ],
+  ['maitre', 'spareArm', 'The Maître Dead', 'maitre', 79, 174, 104, -1],
+  ['widow', 'hotFossil', 'The Merry Widow', 'widow', 78, 91, 104, -1],
+  ['dove', 'glassTear', 'Dame Mourning Dove', 'dove', 78, 169, 90, -1],
+  ['rites', 'waxSeal', 'The Last Rites Worm', 'rites', 82, 121, 86, -1],
+  ['blueSun', 'veiledEgg', 'The Blue Bastard', 'blue', 84, 92, 88, 0],
+  ['rent', 'padlockEgg', 'The Rent Cock', 'rent', 82, 172, 88, -1],
+  ['sugar', 'boiledOrb', 'The Sugar Baron', 'sugar', 78, 98, 85, -1],
+  ['claw', 'clawPod', 'The Clawful Truth', 'claw', 81, 33, 82, -1],
+  ['postmaster', 'stampEgg', 'The Postmaster', 'postmaster', 85, 143, 94, -1],
+  ['ray', 'lavaYolk', 'Ray de Plume', 'ray', 65, 74, 92, -1],
+  ['exorcyst', 'cursedEgg', 'The Exorcyst', 'exorcyst', 84, 132, 97, -1],
+  ['codfish', 'codSoap', 'The Hand of Cod', 'cod', 72, 54, 84, -1],
+  ['chef', 'friedSibling', 'Chef Cannibalegg', 'chef', 76, 104, 88, 1],
+  ['granny', 'grannyTeeth', 'Granny Raptor', 'granny', 74, 76, 92, -1],
+  ['forceps', 'brassBell', 'Madame Forceps', 'forceps', 77, 106, 90, -1],
+  ['sphincter', 'marbleEgg', 'The Sphincter', 'sphincter', 84, 25, 100, -1],
+  ['brenda', 'dawnEgg', 'Brenda & Son', 'brenda', 83, 97, 102, -1],
+] as const;
+
+/** Let the last empty wave change the music and ring the bell on its own beat. */
+export function bossBout(stop: number, seed = 11, clock = 0) {
+  const resume = {
+    seed,
+    stop,
+    tries: 0,
+    perks: [],
+    tally: createFury({ seed }).tally,
+  };
+  const s = createFury({ seed, resume });
+  s.step = clock;
+  s.levelStep = clock;
+  s.time = clock * STEP;
+  s.since = s.time;
+  s.grid.zero += s.time;
+  s.phase = 'wave';
+  s.wave = WAVES - 1;
+  for (let i = 0; i < 60; i += 1) {
+    stepOnce(s);
+    if (s.enemies.length > 0) break;
+  }
+  const host = s.enemies[0];
+  if (host?.kind !== 'boss') throw new Error('No headliner');
+  return { s, host };
+}
+
+/** Wait for the selected headliner's first real projectile. */
+export function bossLaunch(s: FuryState, boss: Enemy) {
+  for (let i = 0; i < 240; i += 1) {
+    stepOnce(s);
+    const live = s.enemies.find(
+      (e) => e.kind === 'shot' && e.owner === boss.uid,
+    );
+    if (live) return live;
+  }
+  throw new Error('No opening shot from ' + boss.actor);
+}

@@ -21,6 +21,7 @@ import {
 } from './players/fall';
 import type { Flung } from './pony/tumble';
 import { GoreWorld } from './pony/ragdoll';
+import { particleInSight, type Layout } from './stage';
 import { blanch } from './shaders/blanch';
 
 const GRAVITY = 2300;
@@ -81,7 +82,7 @@ export class Gore {
   /** 1 on Earth; less where bodies should take their time coming down. */
   gravity = 1;
   /** World units of sky above the ground, which is where bodies fly to. */
-  sky = 320;
+  private sky = 320;
   /** Called when a body hits the camera, in world units. */
   onSmack: (x: number, y: number, blood: number) => void = () => {};
 
@@ -263,7 +264,7 @@ export class Gore {
     bit.life = Math.min(bit.life, 2.6);
   }
 
-  private stepBit(bit: Bit, dt: number) {
+  private stepBit(bit: Bit, dt: number, layout: Layout) {
     const sprite = bit.sprite;
     bit.life -= dt;
     const resting = bit.gib && bit.vy === 0 && sprite.y >= bit.floor;
@@ -276,6 +277,9 @@ export class Gore {
         : Math.atan2(bit.vy, bit.vx) - Math.PI / 2;
       if (sprite.y >= bit.floor && bit.vy > 0) this.landBit(bit);
     }
+    // Hidden droplets can still stain the track or fall back into view.
+    const size = Math.max(sprite.width, sprite.height);
+    sprite.visible = particleInSight(layout, sprite.x, sprite.y, size);
     sprite.alpha = Math.min(1, bit.life * 2.5);
   }
 
@@ -349,17 +353,18 @@ export class Gore {
   }
 
   /** Advances every particle and body by `dt` seconds, and the physics world a step for every STEP_TICKS sim ticks in them. */
-  update(dt: number, span: number) {
+  update(dt: number, layout: Layout) {
+    this.sky = layout.ground / layout.zoom;
     this.tumble?.advance(Math.round(dt / STEP));
     for (let i = this.bits.length - 1; i >= 0; i -= 1) {
       const bit = this.bits[i];
       if (!bit) continue;
-      this.stepBit(bit, dt);
+      this.stepBit(bit, dt, layout);
       if (bit.life > 0) continue;
       bit.sprite.destroy();
       this.bits.splice(i, 1);
     }
-    this.flyingBodies(dt, span);
+    this.flyingBodies(dt, layout.span);
   }
 
   private flyingBodies(dt: number, span: number) {

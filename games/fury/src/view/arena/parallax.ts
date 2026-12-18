@@ -190,8 +190,7 @@ class Painting {
     for (let side = -1; side <= 1; side += 1) {
       const copy = new Sprite(picture);
       copy.anchor.set(0.5, 1);
-      this.copies.push(copy);
-      this.view.addChild(copy);
+      this.copies.push(this.view.addChild(copy));
     }
   }
 
@@ -335,6 +334,8 @@ class Flock {
       const run = (time + LEAD) * speed * z + at[2] * loop + x * DEPTH.flock;
       const phase = time * rate + i * 1.3;
       one.x = -margin + run - Math.floor(run / loop) * loop + at[0] * z;
+      // Room for a wing and the scenery's full sway on both sides.
+      one.visible = one.x >= -32 * z && one.x <= this.width + 32 * z;
       one.y = this.height + (at[1] + Math.sin(time * 0.7 + i * 1.9) * 3) * z;
       one.rotation = Math.sin(phase) * rock;
       one.scale.set(z, rock > 0 ? z : z * (0.6 + 0.4 * Math.cos(phase)));

@@ -28,6 +28,31 @@ export interface Layout extends FuryPadLayout {
 /** World units above the ground that the fighters' heads reach. */
 export const HEADROOM = 170;
 
+const KICK_SHAKE = 22;
+const ROLL = 0.0004;
+
+/**
+ * Whether a freely rotating particle might touch the canvas, even at full camera shake.
+ * A punch only zooms in. The smallest possible projection of its centre on either axis
+ * is bounded by cos(a) >= 1 - a²/2 and |sin(a)| <= |a| for the largest roll a.
+ * @hot
+ */
+export function particleInSight(
+  layout: Layout,
+  x: number,
+  y: number,
+  size: number,
+) {
+  const roll = KICK_SHAKE * layout.zoom * ROLL;
+  const projection = 1 - (roll * roll) / 2;
+  const extra = KICK_SHAKE + size;
+  const across = Math.abs(x);
+  return (
+    across * projection <= layout.span + extra + Math.abs(y) * roll &&
+    -y * projection <= layout.ground / layout.zoom + extra + across * roll
+  );
+}
+
 /** Fits the playfield: a strip across a landscape screen, the top of a tall one. */
 export function fitLayout(view: ViewportInfo): Layout {
   const { width, height } = view;
@@ -156,13 +181,13 @@ export class FuryStage {
     this.clock += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     this.punch *= Math.exp(-dt * 9);
-    const power = this.trauma * this.trauma * 22 * this.layout.zoom;
+    const power = this.trauma * this.trauma * KICK_SHAKE * this.layout.zoom;
     const dx = Math.sin(this.clock * 71) * power;
     const dy = Math.cos(this.clock * 89) * power * 0.7;
     const { cx, ground, zoom } = this.layout;
     this.world.scale.set(zoom * (1 + this.punch));
     this.world.position.set(cx + dx, ground + dy);
-    this.world.rotation = Math.sin(this.clock * 53) * power * 0.0004;
+    this.world.rotation = Math.sin(this.clock * 53) * power * ROLL;
     return this.scenery.frame(dt, track, dx * 0.5);
   }
 

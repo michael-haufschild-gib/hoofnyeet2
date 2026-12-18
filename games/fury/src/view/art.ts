@@ -11,7 +11,7 @@ import {
   type RenderHost,
 } from '../../../../packages/render/src/index';
 import { PONY_FACES, type PonyFace } from '../rigs/pony';
-import type { SpecialId } from '../sim/types/special';
+import { ENCORES, isEncore, type SpecialId } from '../sim/types/special';
 import { HATS } from '../sim/gear/rank';
 import type { BossActor } from '../sim/content/bosses';
 import type { RealmId } from '../sim/content/realms';
@@ -95,6 +95,7 @@ const EXTRAS = [
   '/arcade/cast/fallout.webp',
   costumePath('forelock'),
   '/arcade/stunts.webp',
+  '/arcade/encores.webp',
   '/art/sprites/helmet.webp',
   '/arcade/lodger-0.webp',
   '/arcade/lodger-1.webp',
@@ -377,6 +378,8 @@ export class FuryArt {
 
   /** The move on the button, its flying ammunition or a piece of debris. */
   stunt(prop: SpecialId | 'clod' | 'corn' | 'link') {
+    if (prop !== 'clod' && prop !== 'corn' && prop !== 'link' && isEncore(prop))
+      return this.cell('/arcade/encores.webp', 160, 3, ENCORES.indexOf(prop));
     return this.cell('/arcade/stunts.webp', 160, 3, STUNTS[prop]);
   }
 

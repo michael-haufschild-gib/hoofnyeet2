@@ -15,6 +15,7 @@ import { PONY_KICKS } from '../../src/rigs/pony-kicks';
 import { ponyPoseLayer } from '../../src/rigs/pony-layer';
 import { ASSQUAKE_DROP, PONY_SPECIALS } from '../../src/rigs/pony-specials';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { ENCORES } from '../../src/sim/types/special';
 import { type FuryAction, furySim } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
 import { CONTACT, STEP, STRIKE } from '../../src/sim/tuning';
@@ -183,7 +184,7 @@ void test('at 12 alternating taps per second each impulse reaches its lane on th
 });
 
 void test('the special tracks end with their actual attacks and all combat channels preserve scale and tint', () => {
-  for (const move of ['quake', 'dung', 'copter'] as const) {
+  for (const move of ['quake', 'dung', 'copter', ...ENCORES] as const) {
     assert.ok(
       Math.abs(PONY_SPECIALS[move].duration - SPECIAL_TICKS[move] * STEP) <
         1e-9,

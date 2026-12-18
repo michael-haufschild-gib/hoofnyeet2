@@ -24,6 +24,7 @@ import {
 import { FuryAudio } from '../src/audio/audio';
 import { FURY_CUES, type FuryCue, ponyCue } from '../src/audio/cues';
 import { FURY_SOUNDS } from '../src/audio/ids';
+import type { SpecialId } from '../src/sim/types/special';
 import { FuryCues } from '../src/audio/player';
 import { PONY_MOVES } from '../src/rigs/pony-moves';
 import { type FuryAction, furySim } from '../src/sim/def';
@@ -83,12 +84,12 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('all 146 rules of FURY_CUES play an effect loaded before the first wave', () => {
+void test('all 151 rules of FURY_CUES play an effect loaded before the first wave', () => {
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    146,
+    151,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
@@ -153,10 +154,7 @@ void test('the bank chimes once, with each fired special playing its own recordi
   const s = furySim.create({ seed: 10 }, []);
   const rule = FURY_CUES.on.special;
   if (!rule) throw new Error('missing special cue');
-  const soundOf = (
-    stage: 'ready' | 'fire',
-    id: 'quake' | 'dung' | 'copter',
-  ) => {
+  const soundOf = (stage: 'ready' | 'fire', id: SpecialId) => {
     const place = { cue: 'special', key: '1', whenS: 0 };
     const event = { type: 'special', stage, id } as const;
     const plan = planCue(rule, event, s, place, stream(10, 'cue:special', 1));
@@ -168,6 +166,12 @@ void test('the bank chimes once, with each fired special playing its own recordi
   assert.equal(soundOf('fire', 'quake'), 'assquake');
   assert.equal(soundOf('fire', 'dung'), 'dung-fu');
   assert.equal(soundOf('fire', 'copter'), 'meat-spin');
+  assert.equal(soundOf('fire', 'trojan'), 'horse-in-a-horse');
+  assert.equal(soundOf('fire', 'napalm'), 'duck-pilot');
+  assert.equal(soundOf('fire', 'bovine'), 'cowchoir');
+  assert.equal(soundOf('fire', 'runaway'), 'locomotive');
+  assert.equal(soundOf('fire', 'gavel'), 'courthouse');
+  assert.equal(soundOf('fire', 'cluck'), 'fowl-rage');
   for (const id of ['assquake', 'dung-fu', 'meat-spin', 'saddle-up'] as const)
     assert.equal(FURY_SOUNDS.includes(id), true, id);
 });

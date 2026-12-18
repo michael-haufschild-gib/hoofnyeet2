@@ -7,25 +7,71 @@ import { bystander } from './slay';
 import { kickShot } from './strike';
 import { CONTACT, STEP } from '../tuning';
 
-/** Durations in simulation steps. All three start hitting on the press. */
+/** Durations in simulation steps. All start hitting on the press. */
 export const SPECIAL_TICKS: Readonly<Record<SpecialId, number>> = {
   quake: 84,
   dung: 114,
   copter: 156,
+  trojan: 144,
+  napalm: 162,
+  bovine: 156,
+  runaway: 120,
+  gavel: 150,
+  cluck: 132,
 };
+
+/** Impact fractions and outer blast radii of the bath duck's chilli bombs. */
+export const NAPALM = [
+  [0.18, 140],
+  [0.46, 222],
+  [0.72, 300],
+] as const;
+/** Impact fractions and distances of the three judges' gavels. */
+export const GAVEL = [
+  [0.23, 164],
+  [0.55, 270],
+  [0.805, 340],
+] as const;
+
+function stepped(
+  t: number,
+  radius: number,
+  blows: typeof NAPALM | typeof GAVEL,
+) {
+  for (const [at, d] of blows) {
+    if (t < at) break;
+    radius = d;
+  }
+  return radius;
+}
+
+function slide(t: number, start: number, end: number) {
+  return Math.max(0, Math.min(1, (t - start) / (end - start)));
+}
 
 /** Radius of each rolling dung ball's catch, around its centre. */
 const BALL = 53;
 /** Fresh kicks bank toward the next move throughout this last second. */
 export const GUARD_TICKS = Math.round(1 / STEP);
 
+const EDGE: Record<SpecialId, (t: number) => number> = {
+  quake: (t) => 115 + 160 * Math.min(1, t * 2),
+  dung: (t) => 70 + 183 * (1 - Math.abs(t * 2 - 1)),
+  copter: (t) => 224 + 40 * Math.min(1, t * 13),
+  trojan: (t) => 98 + 228 * slide(t, 0, 0.72),
+  napalm: (t) => stepped(t, 94, NAPALM),
+  bovine: (t) => 89 + 221 * slide(t, 0.17, 0.47) - 214 * slide(t, 0.72, 1),
+  runaway: (t) => {
+    const v = slide(t, 0, 0.7);
+    return 102 + 283 * v * v;
+  },
+  gavel: (t) => stepped(t, 90, GAVEL),
+  cluck: (t) => 97 + 165 * slide(t, 0, 0.48) - 141 * slide(t, 0.48, 0.91),
+};
+
 /** Distance of the two leading edges from the pony at a fraction of the move. */
 export function specialReach(id: SpecialId, t: number) {
-  if (id === 'quake') return 115 + 160 * Math.min(1, t * 2);
-  if (id === 'dung') return 70 + 183 * (1 - Math.abs(t * 2 - 1));
-  // The links straighten over a tenth of a second. Once taut the sweep
-  // reaches past Long Legs, still inside the narrowest portrait lane.
-  return 224 + 40 * Math.min(1, t * 13);
+  return EDGE[id](t);
 }
 
 /** Reserves a move without disturbing a kick, leg lock, streak, weapon or Rampage. */

@@ -2,19 +2,26 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 18,
+    "rules": 19,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 18,
-      "from": 17,
-      "reason": "Guard the pony from the special press to one second past the move, let Dung Fu keep real counters and spare receding bodies",
-      "summary": {},
+      "rules": 19,
+      "from": 18,
+      "reason": "Bring on six new two-lane specials as paid casts accumulate. Keep the first three, exact charge refunds, once-per-target impacts, boss openings and one full second of protection.",
+      "summary": {
+        "end": [10070, 9818],
+        "levelSeconds": [
+          [24.208333333333332, 23.841666666666665, 23.866666666666667],
+          [24.208333333333332, 23.841666666666665, 21.766666666666666]
+        ],
+        "score": [214810, 212000]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 17,
+        "baselineRules": 18,
         "rows": 72,
         "outside": []
       }
@@ -23,11 +30,11 @@
   "bot": { "name": "special", "until": 3 },
   "summary": {
     "stops": 3,
-    "score": 214810,
+    "score": 212000,
     "deaths": 0,
     "coins": 179,
-    "end": 10070,
-    "levelSeconds": [24.208333333333332, 23.841666666666665, 23.866666666666667]
+    "end": 9818,
+    "levelSeconds": [24.208333333333332, 23.841666666666665, 21.766666666666666]
   },
   "inputs": [
     [530, "L"],
@@ -78,15 +85,13 @@
     [8650, "R"],
     [8742, "L"],
     [8743, "S"],
-    [9066, "R"],
-    [9117, "L"],
-    [9366, "R"],
-    [9460, "L"],
-    [9546, "R"],
-    [9590, "R"],
-    [9855, { "pick": 0 }]
+    [8888, "S"],
+    [9081, "R"],
+    [9208, "L"],
+    [9338, "R"],
+    [9603, { "pick": 0 }]
   ],
-  "end": 10070,
+  "end": 9818,
   "checks": [
     [0, "eab031f3cfb6295c", "7ce3bb87b323eb42"],
     [120, "309ace2d8ff6b284", "741638a5c04d5548"],
@@ -156,21 +161,19 @@
     [7800, "9cdcfc4c2c1e497c", "c57bd4e028c2b0e4"],
     [7920, "cf787ceacc3df190", "568f9fc642edbe88"],
     [8040, "066c0f3ab2b00fb8", "5148a5f8c9855d3c"],
-    [8160, "b191d168da702a7c", "3732feeb74b5d010"],
-    [8280, "79d2a216c0389bc0", "56dd5e0eb8425370"],
-    [8400, "aed6ec5d21090ef2", "1cda23e9d4bd7bb6"],
-    [8520, "0350811a214c4510", "3dc3b7f49353060c"],
-    [8640, "7bb5e136356c130c", "a70a56a3abfef7a0"],
-    [8760, "1c7270f782224724", "3e09109f08175688"],
-    [8880, "c602549a58a42514", "cff1c57e382db328"],
-    [9000, "f8d15743500d5306", "6d4b1501c0de6588"],
-    [9120, "56dc05e496dfe38c", "60c3fd842b56a76c"],
-    [9240, "075317313b19c61e", "d69ad6ea7cd2bd1c"],
-    [9360, "d81f09674b36d7b0", "6ad44bdfb81b21da"],
-    [9480, "a3fc788d4796cfba", "d88ecab3286ff834"],
-    [9600, "9b6885c93a8cedce", "ad466bb8d1d5031c"],
-    [9720, "f806db31d038c6ba", "741638a5c04d5548"],
-    [9840, "626bfec174a08362", "741638a5c04d5548"],
-    [9960, "f1c43f571d452e1a", "7cf319d97821a71a"]
+    [8160, "2ce3761167dcdee4", "582a0408e53f2ffc"],
+    [8280, "51bf3fb23dcba430", "56dd5e0eb8425370"],
+    [8400, "3fd7deacdf95765c", "1cda23e9d4bd7bb6"],
+    [8520, "cae70685fc7011ce", "3dc3b7f49353060c"],
+    [8640, "c0e4c1f19c79fa18", "a70a56a3abfef7a0"],
+    [8760, "6e42b16bdb275b7c", "8531bfdcf6709fbc"],
+    [8880, "ecf770aa18b2a67c", "c2bc6c340953af9c"],
+    [9000, "95ad531fe6f06abc", "0e6d7e8213c66ef8"],
+    [9120, "e09b73b3ec0e1098", "ffd70597d04332f2"],
+    [9240, "54a644b5d7f54fbe", "1156df8f16b62728"],
+    [9360, "8db62e3aaaf3f8d4", "880ea3ec9c9b82fc"],
+    [9480, "ae8f158a052c4354", "741638a5c04d5548"],
+    [9600, "fb9491e4e9e66b7c", "741638a5c04d5548"],
+    [9720, "18c10baa25a7286c", "c9af198a1512bed8"]
   ]
 }

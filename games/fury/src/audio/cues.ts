@@ -186,6 +186,11 @@ const NAMED = {
   'pony-rear': sfx('jump', 0.6, 0.9),
   'pony-stomp': sfx('stamp', 0.8, 0.8),
   'seat-impact': sfx('throne-crack', 1, 0.93, 3, { hapticMs: 48 }),
+  'shell-crack': sfx('omelette', 0.88, 0.86, 2),
+  'air-raid': sfx('chilli-bombs', 0.8, 1, 3, IMPACT),
+  'bench-slam': sfx('courthouse', 0.93, [0.8, 1.15], 3, IMPACT),
+  'milk-jet': sfx('water', 0.64, 1.38, 2),
+  'train-wreck': sfx('metalcrash', 0.95, 0.84, 3, IMPACT),
   'bowel-solo': sfx('bowel-solo', 0.79, 1.3, 2),
   'stool-dragon': sfx('stool-dragon', 1, 1.13, 3),
   'last-laugh': sfx('last-laugh', 0.88, 1, 3, {
@@ -299,6 +304,12 @@ const ATTACK_SOUNDS: Readonly<Record<SpecialId, FurySfx>> = {
   quake: 'assquake',
   dung: 'dung-fu',
   copter: 'meat-spin',
+  trojan: 'horse-in-a-horse',
+  napalm: 'duck-pilot',
+  bovine: 'cowchoir',
+  runaway: 'locomotive',
+  gavel: 'courthouse',
+  cluck: 'fowl-rage',
 };
 
 /**

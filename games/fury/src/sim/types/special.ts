@@ -1,8 +1,26 @@
 /** Connected kicks needed to bank one two-lane attack. */
 export const SPECIAL_COST = 5;
 
+/** The acts in order of debut, also the order of their six cells on the special key. */
+export const ENCORES = [
+  'trojan',
+  'napalm',
+  'bovine',
+  'runaway',
+  'gavel',
+  'cluck',
+] as const;
+
+/** An act recruited after the opening rotation. */
+export type EncoreId = (typeof ENCORES)[number];
+
 /** The attack on the middle pad, independent of the automatic weapon. */
-export type SpecialId = 'quake' | 'dung' | 'copter';
+export type SpecialId = 'quake' | 'dung' | 'copter' | EncoreId;
+
+/** The first three acts travel with the pony. Each later act brings a cast of its own. */
+export function isEncore(id: SpecialId): id is EncoreId {
+  return id !== 'quake' && id !== 'dung' && id !== 'copter';
+}
 
 /** A swing can reach an attacker on either side, but only once, even on the way back. */
 export interface SpecialAttack {

@@ -7,11 +7,39 @@ export function specialCharge(s: FuryState) {
   return Math.min(SPECIAL_COST, s.tally.hits - spent);
 }
 
-const ORDER: readonly SpecialId[] = ['quake', 'dung', 'copter'];
+// Paid casts, never raw presses. A move held through a level or an Again
+// stays exactly the same, even as the player's repertoire grows.
+const SETS: readonly (readonly SpecialId[])[] = [
+  ['quake', 'dung', 'copter'],
+  ['quake', 'copter', 'trojan', 'dung'],
+  ['napalm', 'dung', 'trojan', 'copter', 'quake'],
+  ['bovine', 'quake', 'trojan', 'copter', 'napalm', 'dung'],
+  ['runaway', 'quake', 'bovine', 'napalm', 'copter', 'trojan', 'dung'],
+  ['gavel', 'copter', 'trojan', 'napalm', 'quake', 'runaway', 'bovine', 'dung'],
+];
+const FINALE: readonly SpecialId[] = [
+  'cluck',
+  'quake',
+  'trojan',
+  'dung',
+  'napalm',
+  'bovine',
+  'copter',
+  'runaway',
+  'gavel',
+];
 
 /** The move the pony has banked, or is working towards. */
-export function nextSpecial(s: FuryState) {
-  return ORDER[(s.tally.lastSpecial?.uses ?? 0) % ORDER.length] ?? 'quake';
+export function nextSpecial(s: FuryState, ahead = 0) {
+  let uses = (s.tally.lastSpecial?.uses ?? 0) + ahead;
+  let rounds = 1;
+  for (const set of SETS) {
+    const span = rounds * set.length;
+    if (uses < span) return set[uses % set.length] ?? 'quake';
+    uses -= span;
+    rounds = Math.min(3, rounds + 1);
+  }
+  return FINALE[uses % FINALE.length] ?? 'cluck';
 }
 
 /** A full bank waits through the bus ride and the boss announcement. */

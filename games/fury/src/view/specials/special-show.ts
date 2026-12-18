@@ -5,6 +5,7 @@ import type { SpecialAttack } from '../../sim/types/special';
 import { STEP } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { Company } from '../encores/company';
 import { pictureOf } from '../gear/acts';
 import type { Show } from '../show';
 import type { FuryStage } from '../stage';
@@ -20,6 +21,12 @@ const PAYOFF = {
   quake: { chip: 'clod', cry: 'KRAK!' },
   dung: { chip: 'corn', cry: 'SPLAT!' },
   copter: { chip: 'link', cry: 'MINCED!' },
+  trojan: { chip: 9, cry: 'STABBED!' },
+  napalm: { chip: 8, cry: 'EXTRA HOT!' },
+  bovine: { chip: 9, cry: 'MILKED!' },
+  runaway: { chip: 5, cry: 'ALL ABOARD!' },
+  gavel: { chip: 11, cry: 'GUILTY!' },
+  cluck: { chip: 5, cry: 'SCRAMBLED!' },
 } as const;
 
 /** A fresh charge and a deliberate button press can land in either order on the same tick. */
@@ -58,7 +65,7 @@ export function specialHit(
   ev: Extract<FuryEvent, { type: 'hit' }>,
 ) {
   const reward = PAYOFF[attack.id];
-  const bit = pictureOf(show.art.stunt(reward.chip), 33 + show.roll() * 16);
+  const bit = pictureOf(fragment(show.art, attack.id), 33 + show.roll() * 16);
   const from = -ev.y - 56;
   const distance = 84 + show.roll() * 146;
   const height = 96 + show.roll() * 90;
@@ -77,6 +84,12 @@ export function specialHit(
   return reward.cry;
 }
 
+function fragment(art: FuryArt, id: SpecialAttack['id']) {
+  if (id === 'quake' || id === 'dung' || id === 'copter')
+    return art.stunt(PAYOFF[id].chip);
+  return art.cutout(id, PAYOFF[id].chip);
+}
+
 /**
  * One reusable cast for the banked attack. The sim owns every contact and
  * its radius. Sampling that same interval keeps both lanes true after a hitch.
@@ -85,6 +98,7 @@ export class SpecialShow {
   private readonly aftermath: Aftershock;
   private readonly guard: SpecialGuard;
   private readonly atomic: ChainReaction;
+  private readonly cast: Company;
   private readonly fault: Fault;
   private readonly duel: BlackBelt;
   private readonly rotor: Rotor;
@@ -96,6 +110,7 @@ export class SpecialShow {
     this.aftermath = new Aftershock(stage.decor, art);
     this.guard = new SpecialGuard(stage.actors, art);
     this.atomic = new ChainReaction(stage, art);
+    this.cast = new Company(stage.decor, art);
     this.fault = new Fault(stage, art);
     this.duel = new BlackBelt(stage, art);
     this.rotor = new Rotor(stage, art);
@@ -105,6 +120,7 @@ export class SpecialShow {
   cue(show: Show, ev: FuryEvent, tick: number) {
     if (ev.type === 'kick' || ev.type === 'super') this.taps[ev.side] = tick;
     if (ev.type === 'detonation') this.atomic.cue(show, ev, tick);
+    if (ev.type === 'special' && ev.stage === 'ready') this.cast.warm(ev.id);
     if (ev.type === 'bonk' && ev.guarded) this.guard.block(ev.side, tick);
   }
 
@@ -120,6 +136,7 @@ export class SpecialShow {
     const fresh = this.start !== current;
     if (fresh) {
       this.start = current;
+      this.cast.clear();
       this.fault.view.visible = move?.id === 'quake';
       this.duel.visible = move?.id === 'dung';
       this.rotor.visible = move?.id === 'copter';
@@ -139,6 +156,15 @@ export class SpecialShow {
         return this.kiai(show, s.step + offset, t, reach, fresh);
       case 'copter':
         return this.rotor.pose(show.pony, t, reach);
+      default:
+        return this.cast.pose(
+          show,
+          move.id,
+          t,
+          reach,
+          this.snap(-1, s.step + offset),
+          this.snap(1, s.step + offset),
+        );
     }
   }
 

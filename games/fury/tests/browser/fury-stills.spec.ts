@@ -47,7 +47,7 @@ test('the title screen of a returning player looks the way it was recorded, word
   page,
   context,
 }) => {
-  await prepare(context, { save: VETERAN });
+  await prepare(context, { save: VETERAN, boot: { hold: true } });
   await page.goto('/');
   await expect(
     page.getByRole('button', { name: 'Start kicking' }),

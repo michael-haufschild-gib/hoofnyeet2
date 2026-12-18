@@ -250,7 +250,7 @@ function FuryPage({ host }: { host: Host }) {
     <main className="fury">
       <FuryTitle
         save={save}
-        device={host.platform.deviceClass}
+        platform={host.platform}
         problem={problem}
         onPlay={(mode) => start(planRun(mode, save))}
         onToggle={(part) => {

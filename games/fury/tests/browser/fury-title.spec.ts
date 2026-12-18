@@ -157,3 +157,101 @@ test('a death before level two still offers the original seed and accumulated pi
     tries: 2,
   });
 });
+
+test('a returning player can reach every title action at narrow and short sizes while the cartoon stays above the start button on a phone', async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.setFixedTime(new Date('2040-06-10T14:30:00Z'));
+  const run = createFury({ seed: 13 }).checkpoint;
+  run.stop = 15;
+  await prepare(context, {
+    save: {
+      run,
+      best: 435_286,
+      bestCombo: 121,
+      bestWorlds: 15,
+      kills: 14_233,
+      daily: { day: '2040-06-10', score: 438_036 },
+    },
+    boot: { hold: true },
+  });
+  await page.goto('/');
+  const keep = page.getByRole('button', { name: /Keep kicking.*level 16/ });
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 390, height: 844 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(keep).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'New run' })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(
+      page.getByRole('button', { name: /Daily massacre/ }),
+    ).toBeInViewport({ ratio: 1 });
+    for (const name of [
+      'Controls',
+      'Music on',
+      'Sound on',
+      /Rap sheet/,
+      'Pause cartoon',
+    ]) {
+      await expect(page.getByRole('button', { name })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    const title = page.locator('.fury-title');
+    await expect
+      .poll(() =>
+        title.evaluate((el) => [
+          el.scrollWidth - el.clientWidth,
+          el.scrollHeight - el.clientHeight,
+        ]),
+      )
+      .toEqual([0, 0]);
+    if (viewport.width < viewport.height) {
+      const edge = await page.locator('.fury-film svg').evaluate((stage) => {
+        const matrix =
+          stage instanceof SVGSVGElement ? stage.getScreenCTM() : null;
+        if (!matrix) throw new Error('The title is not on screen');
+        return new DOMPoint(480, 554).matrixTransform(matrix).y;
+      });
+      const button = await keep.boundingBox();
+      expect(edge).toBeLessThan(button?.y ?? 0);
+    }
+  }
+});
+
+test('reduced motion opens the title on a still cel and the player can roll and pause the cartoon without starting a run', async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await prepare(context, {});
+  await page.goto('/');
+  const resume = page.getByRole('button', { name: 'Resume cartoon' });
+  await expect(resume).toBeVisible();
+  const camera = page.locator('.fury-film svg > g[transform]');
+  const zoom = () =>
+    camera.evaluate((g) =>
+      g instanceof SVGGraphicsElement ? (g.getCTM()?.a ?? 0) : 0,
+    );
+  const initial = await zoom();
+  expect(initial).toBeGreaterThan(0);
+  await resume.click();
+  await expect.poll(zoom).toBeGreaterThan(initial);
+  await page.getByRole('button', { name: 'Pause cartoon' }).click();
+  await expect(resume).toBeVisible();
+  const at = await zoom();
+  await page.getByRole('button', { name: 'Controls' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /Rap sheet/ }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(resume).toBeVisible();
+  expect(await zoom()).toBe(at);
+  await expect(page.getByRole('region', { name: 'Arena' })).toHaveCount(0);
+});

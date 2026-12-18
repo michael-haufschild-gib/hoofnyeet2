@@ -217,19 +217,13 @@ void test('the six tour rails loop behind the gallop without borrowing neighbour
 });
 
 void test('the title pictures and the crew sheet decode to under 8 MiB and download in under 440 KiB', async () => {
-  const resources = [
-    'buttercup-640',
-    'wordmark-608',
-    'pasture-960',
-    'arcade-icons',
-    'crew',
-  ];
+  const resources = ['wordmark-608', 'sundown-960', 'arcade-icons', 'crew'];
   let bytes = 0;
   let decoded = 0;
   for (const name of resources) {
     const path = `public/arcade/${name}.webp`;
     const meta = await sharp(path).metadata();
-    assert.equal(meta.hasAlpha, !name.startsWith('pasture'), name);
+    assert.equal(meta.hasAlpha, !name.startsWith('sundown'), name);
     decoded += meta.width * meta.height * 4;
     bytes += (await fs.stat(path)).size;
   }

@@ -10,6 +10,7 @@ import {
   perkFired,
   slay,
 } from './slay';
+import { isResident, releaseAct } from './venue';
 import { noteKick } from '../gear/tricks';
 import { strike, type KickBlasts } from './strike';
 import { unleash } from './supers';
@@ -59,11 +60,15 @@ export function strikeBeat(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
   return e.kind === 'pinata' ? path.at + path.span : null;
 }
 
+function inLane(s: FuryState, e: Enemy, side: Side) {
+  if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
+  if (e.kind === 'pinata') return e.d <= PRIZE_REACH && !sparePin(s, e);
+  return e.d <= 300 || !(isResident(e) || e.lift);
+}
+
 /** True when a tap on `side` could connect with this attacker right now. */
 export function kickable(s: FuryState, e: Enemy, side: Side) {
-  if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
-  if (e.kind === 'pinata' && (e.d > PRIZE_REACH || sparePin(s, e)))
-    return false;
+  if (!inLane(s, e, side)) return false;
   if (e.kind === 'boss')
     return (
       e.path.type === 'lunge' &&
@@ -187,13 +192,16 @@ function victims(s: FuryState, side: Side, first: Enemy, grade: Grade) {
   return [first, ...more];
 }
 
+function stingable(e: Enemy) {
+  return e.hp === 1 && !e.hard && (e.kind === 'grunt' || isResident(e));
+}
+
 /** Perks that answer a connected kick: bees and falling pianos. */
 function answerPerks(s: FuryState, side: Side, grade: Grade) {
   const other: Side = side === 1 ? -1 : 1;
   if (s.mods.bees && grade === 'perfect') {
     const stung = s.enemies
-      .filter((e) => e.side === other && e.hp === 1 && e.kind === 'grunt')
-      .filter((e) => !e.hard)
+      .filter((e) => e.side === other && stingable(e))
       .sort((a, b) => a.d - b.d)[0];
     if (stung) {
       s.events.push({ type: 'bees', uid: stung.uid, side: other });
@@ -248,9 +256,11 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   // A cleave lands everywhere at once. Its own splash cannot steal a body
   // the same swing is about to launch.
   const blasts: KickBlasts = [];
-  for (const e of victims(s, side, first, grade))
+  const struck = victims(s, side, first, grade);
+  for (const e of struck)
     if (s.enemies.includes(e))
       strike(s, e, grade, rage ? 'rampage' : 'kick', blasts);
+  releaseAct(s, first, struck);
   for (const { d, radius } of blasts) explode(s, side, d, radius);
   answerPerks(s, side, grade);
   if (rage) return;

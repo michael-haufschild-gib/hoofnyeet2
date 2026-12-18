@@ -9,7 +9,7 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 12;
+export const RULES = 13;
 /** Farthest distance at which a kick still connects. */
 export const REACH = 184;
 /** Outer edge of the zone that grades a kick as perfect. */

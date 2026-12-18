@@ -28,7 +28,7 @@ const RUNS: { options: FuryOptions; levels: number }[] = [
   ...[11, 2024, 90210].map((seed) => ({ options: { seed }, levels: 12 })),
   ...CHECKPOINTS.map((resume) => ({
     options: { seed: resume.seed, resume },
-    levels: 1,
+    levels: resume.stop === 12 ? 4 : 1,
   })),
 ];
 
@@ -87,7 +87,23 @@ void test('every attacker the perfect bot meets in 12 levels of seeds 11, 2024 a
       }
     });
   assert.deepEqual([...unfair].slice(0, 6), []);
-  assert.equal(kinds.size, 11, [...kinds].join(', '));
+  assert.deepEqual([...kinds].sort(), [
+    'bearer',
+    'bellows',
+    'bomber',
+    'boss',
+    'dodger',
+    'flyer',
+    'grunt',
+    'pinata',
+    'runner',
+    'shot',
+    'spring',
+    'tandem',
+    'tank',
+    'thrower',
+    'vip',
+  ]);
   assert.ok(lobs > 100, 'only ' + lobs + ' shots were lobbed');
 });
 
@@ -125,7 +141,8 @@ void test('waves and escorts are charted only as late as their attackers need: e
     });
   }
   assert.deepEqual(late.slice(0, 6), []);
-  assert.equal(waves, (3 * 12 + CHECKPOINTS.length) * WAVES);
+  const levels = RUNS.reduce((sum, run) => sum + run.levels, 0);
+  assert.equal(waves, levels * WAVES);
   assert.ok(
     hurried > 20,
     'only ' + hurried + ' runners and flyers were hurried',

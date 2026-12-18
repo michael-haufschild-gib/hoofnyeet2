@@ -9,6 +9,7 @@ import {
   THROW_FROM,
 } from './chart/compose';
 import { ringHeal, stepContacts } from './combat/contact';
+import { castResidents } from './chart/residents';
 import { sideshow } from './chart/sideshows';
 import { draws } from './draws';
 import { blankFury, checkpointOf, sturdiness, type FuryOptions } from './fresh';
@@ -19,7 +20,9 @@ import { gradeLevel } from './gear/rank';
 import { twistChart } from './gear/twist';
 import { resolveTap } from './combat/kick';
 import { stepMissiles } from './combat/missiles';
-import { approachOf, nextBeat, placeEnemy } from './combat/paths';
+import { approachOf, nextBeat } from './combat/paths';
+import { advanceEntrant, stepWind } from './combat/venue';
+import { isSprung } from './content/venues';
 import { bossTrack, lapRate, trackBeat, type TrackId } from './chart/music';
 import { modsFor, perkOffer } from './gear/perks';
 import { isGadget } from './types/perk-ids';
@@ -126,6 +129,7 @@ function startWave(s: FuryState) {
     const notes = composeWave(realm, level, roll, s.grid, start, { bonus });
     const twist = draws(s.seed, 'fury:twist', level);
     const chart = twistChart(notes, s.muts, s.grid.beat, twist);
+    castResidents(s, notes, chart, start);
     sideshow(s, chart, start);
     schedule(s, chart);
   }
@@ -240,11 +244,15 @@ function spawnDue(s: FuryState) {
 }
 
 function fieldClear(s: FuryState) {
-  return s.chart.length === 0 && s.enemies.every((e) => e.crossed);
+  return (
+    s.chart.length === 0 &&
+    s.enemies.every((e) => e.crossed || isSprung(e.actor))
+  );
 }
 
 function stepWave(s: FuryState) {
   if (!fieldClear(s)) return;
+  if (s.wind) delete s.wind;
   s.wave += 1;
   ringHeal(s);
   enter(s, 'lull');
@@ -394,7 +402,7 @@ export function stepFury(s: FuryState) {
   s.step += 1;
   s.time = s.step * STEP;
   spawnDue(s);
-  for (const e of s.enemies) placeEnemy(e, s.time);
+  for (const e of s.enemies) advanceEntrant(s, e);
   drainInbox(s);
   stepSpecial(s);
   stepSuper(s);
@@ -402,6 +410,7 @@ export function stepFury(s: FuryState) {
   stepGadgets(s);
   stepScripts(s);
   stepContacts(s);
+  if (s.wind) stepWind(s);
   settleRampage(s);
   PHASES[s.phase](s);
 }

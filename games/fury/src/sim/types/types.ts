@@ -3,6 +3,7 @@ import type { ActorId } from '../content/roster';
 import type { MutatorId } from '../gear/mutators';
 import type { Mods } from '../gear/mods';
 import type { GadgetId, PerkId } from './perk-ids';
+import type { LocalKind, StageAction, StageWind } from './stage';
 import type { SpecialAttack, SpecialId } from './special';
 import type { RealmId } from '../content/realms';
 
@@ -11,6 +12,7 @@ export type Side = -1 | 1;
 
 /** Behaviour family of one attacker. The roster decides what it looks like. */
 export type EnemyKind =
+  | LocalKind
   | 'grunt'
   | 'runner'
   | 'tank'
@@ -63,6 +65,10 @@ export interface Note {
   size: number;
   /** Wears a tin hat: machines, blasts and ghosts cannot kill it. A hoof can. */
   hard?: boolean;
+  /** Shared only by the two marching ends of a tether in this wave. */
+  link?: number;
+  /** A marked marcher follows the venue's updraft without changing its beat. */
+  lift?: true;
   /**
    * Seconds before its beat a hurried runner or flyer enters at SPAWN: less
    * than its approach takes (games/fury/src/sim/combat/paths.ts#leadTime),
@@ -220,6 +226,17 @@ export type FuryEvent =
       chain: number;
       points: number;
     }
+  | {
+      type: 'stage';
+      action: StageAction;
+      /** Attacker or missile setting the action off. */
+      source: number;
+      /** Body the action affected, at its point of contact. */
+      uid: number;
+      side: Side;
+      x: number;
+      y: number;
+    }
   | { type: 'flip'; uid: number; side: Side; coins?: number }
   | { type: 'blast'; x: number; y: number; r: number }
   | { type: 'hurt'; uid: number; actor: ActorId; hearts: number; side: Side }
@@ -268,6 +285,7 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   kick: true,
   hit: true,
   kill: true,
+  stage: true,
   flip: true,
   blast: true,
   hurt: true,
@@ -421,6 +439,7 @@ export interface FuryState {
   chart: Note[];
   enemies: Enemy[];
   missiles: Missile[];
+  wind?: Partial<Record<Side, StageWind>>;
   pony: Pony;
   tally: Tally;
   meter: Power;

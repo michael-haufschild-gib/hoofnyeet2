@@ -1,4 +1,5 @@
 import { deflects, explode, wound } from './blast';
+import { pressDamage } from './venue';
 import { bystander, jackpot, slay } from './slay';
 import { BLAST, DRIVE_SPAN, DRIVE_SPEED, STEP } from '../tuning';
 import type { Enemy, FuryState, Missile } from '../types/types';
@@ -34,6 +35,7 @@ function bowl(s: FuryState, m: Missile, e: Enemy) {
   }
   const cause = m.cause ?? (m.kind === 'gas' ? 'gas' : 'drive');
   if (deflects(s, e, cause)) return;
+  const damage = pressDamage(s, m, e);
   m.chain += 1;
   m.pierce -= 1;
   if (e.kind === 'bomber') {
@@ -41,7 +43,7 @@ function bowl(s: FuryState, m: Missile, e: Enemy) {
     explode(s, m.side, e.d, BLAST);
     return;
   }
-  wound(s, e, 1, cause, 'perfect', m.chain);
+  wound(s, e, damage, cause, 'perfect', m.chain);
   if (m.actor === 'gutterBall' && m.chain === 4) jackpot(s, 'strike', e.x);
 }
 

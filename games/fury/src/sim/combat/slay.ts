@@ -1,5 +1,6 @@
 import { SPECIAL_COST } from '../types/special';
 import { bossAmmo } from '../content/realms';
+import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
 import { nextSpecial } from './charge';
 import { RAMPAGE_TIME, REACH } from '../tuning';
@@ -17,6 +18,10 @@ export function bystander(e: Enemy) {
 /** Points a kill is worth before combo, grade and chain multipliers. */
 const BOUNTY: Record<EnemyKind, number> = {
   grunt: 100,
+  bearer: 100,
+  spring: 100,
+  tandem: 100,
+  bellows: 100,
   runner: 150,
   tank: 300,
   flyer: 150,
@@ -132,15 +137,19 @@ function killPoints(s: FuryState, e: Enemy, grade: Grade, chain: number) {
   const timing = grade === 'perfect' ? 2 : 1;
   const bowling = 1 + (Math.min(chain, 9) - 1) * 0.5;
   const madness = 1 + s.muts.length * 0.1;
-  const raw =
-    BOUNTY[e.kind] * combo * timing * bowling * s.mods.score * madness;
+  const bounty = isSprung(e.actor) ? BOUNTY.grunt : BOUNTY[e.kind];
+  const raw = bounty * combo * timing * bowling * s.mods.score * madness;
   return Math.round(raw / 10) * 10;
 }
 
 function dropCoins(s: FuryState, e: Enemy) {
   const bonus = s.tally.kills % 6 === 0 ? 1 : 0;
   const teeth = s.mods.teeth ? 1 : 0;
-  const purse = isBank(e.actor) ? 10 : (PURSE[e.kind] ?? 0);
+  const purse = isBank(e.actor)
+    ? 10
+    : isSprung(e.actor)
+      ? 1
+      : (PURSE[e.kind] ?? 0);
   payCoins(s, purse + bonus + teeth, e.x, e.y + 60);
 }
 

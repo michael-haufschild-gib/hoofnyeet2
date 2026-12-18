@@ -1,4 +1,4 @@
-import type { Container, Renderer, Texture } from 'pixi.js';
+import type { Container, Texture } from 'pixi.js';
 import { WorldAtmosphere } from '../fx/world-atmosphere';
 import type { RealmId } from '../../sim/content/realms';
 import type { FuryArt } from '../art';
@@ -54,7 +54,7 @@ export class Arena {
   private readonly evidence = new Evidence();
   private readonly ground: Ground;
   private readonly sky = new WorldAtmosphere();
-  private readonly renderer: Renderer;
+  private readonly host: GroundHost;
   /** The world the arena is dressed as. */
   realm: RealmId = 'farm';
   private readonly knocks: { at: number; x: number; dir: number }[] = [];
@@ -70,7 +70,7 @@ export class Arena {
     host: GroundHost & RainHost,
     roll: () => number,
   ) {
-    this.renderer = host.renderer;
+    this.host = host;
     this.ground = new Ground(host);
     this.crowd = new Crowd(art);
     this.props = new Props(art, roll);
@@ -127,7 +127,7 @@ export class Arena {
     this.rain.clear();
     this.sign.reset();
     this.milepost.clear();
-    this.sky.prepare(this.renderer, id);
+    this.sky.prepare(this.host.renderer, id);
   }
 
   /** Plants the leaving board `x` world units from the pony. */

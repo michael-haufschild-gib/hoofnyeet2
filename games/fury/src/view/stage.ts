@@ -1,6 +1,6 @@
 import type { ViewportInfo } from '../../../../packages/core/src/index';
 import { furyControls, type FuryPadLayout } from '../controls';
-import { Container, Graphics, type Renderer, type Texture } from 'pixi.js';
+import { Container, Graphics, type Texture } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import { Scenery, type SceneryTrack } from './arena/parallax';
 import { fitScoreboard, fitSky } from './controls/scoreboard';
@@ -62,7 +62,7 @@ const BACKGROUND = 0x120a12;
 /** What the stage draws on: the page's render host, its root, its renderer, and the scopes, tier and passes the scenery uses. */
 export type StageHost = Pick<
   RenderHost,
-  'stage' | 'renderer' | 'scope' | 'quality' | 'passes'
+  'stage' | 'renderer' | 'scope' | 'quality' | 'passes' | 'on'
 >;
 
 /**
@@ -70,7 +70,7 @@ export type StageHost = Pick<
  * pony at its origin and up as negative y; `screen` is in pixels.
  */
 export class FuryStage {
-  readonly renderer: Renderer;
+  private readonly detach: () => void;
   /** The action under the buttons and lettering. */
   readonly scene = new Container();
   /** The world's painting and its parallax layers, behind everything else. */
@@ -95,8 +95,13 @@ export class FuryStage {
 
   /** Builds the layer tree under `host`'s root, laid out on a `width` × `height` CSS px canvas. */
   constructor(host: StageHost, view: ViewportInfo) {
-    this.renderer = host.renderer;
-    this.renderer.background.color = BACKGROUND;
+    // The stage survives a canvas replacement. The screen rectangle belongs to the renderer.
+    const attach = () => {
+      host.renderer.background.color = BACKGROUND;
+      this.scene.filterArea = host.renderer.screen;
+    };
+    attach();
+    this.detach = host.on('recreated', attach);
     this.scenery = new Scenery(host);
     this.actors.sortableChildren = true;
     this.world.addChild(
@@ -163,6 +168,7 @@ export class FuryStage {
 
   /** Takes the layers off the renderer's root and frees them; the renderer stays. */
   dispose() {
+    this.detach();
     this.scenery.dispose();
     // With an options object Pixi only frees a Graphics context when explicitly asked.
     this.scene.destroy({ children: true, context: true });

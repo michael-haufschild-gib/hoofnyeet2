@@ -130,7 +130,6 @@ export class FurySession {
     stage.scene.addChild(ink.view);
     const rupture = host.scope('level').own(new Rupture());
     stage.scene.filters = [rupture.filter];
-    stage.scene.filterArea = stage.renderer.screen;
     gore.onSmack = (x, y, blood) => {
       const at = toUnit(stage.layout, x, y);
       const fit = Math.min(1, (stage.layout.width / stage.layout.height) * 1.3);

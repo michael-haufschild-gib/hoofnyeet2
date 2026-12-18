@@ -19,6 +19,7 @@ function keyed(cell, [gap, x1, x2, x3, x4]) {
 }
 
 const sheets = {
+  encores: keyed(160, [476, 496, 994, 504, 999]),
   'flying-pigs': keyed(192, [478, 507, 1013, 484, 1004]),
   'skill-acts': keyed(192, [502, 541, 981, 490, 1007]),
   bearers: keyed(192, [484, 525, 1008, 488, 991]),

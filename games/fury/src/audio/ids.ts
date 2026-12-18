@@ -84,6 +84,14 @@ export const FURY_SOUNDS = [
   'snaps',
   'pull-out',
   'up-yours',
+  'horse-in-a-horse',
+  'duck-pilot',
+  'chilli-bombs',
+  'cowchoir',
+  'locomotive',
+  'courthouse',
+  'fowl-rage',
+  'omelette',
 ] as const;
 
 /**

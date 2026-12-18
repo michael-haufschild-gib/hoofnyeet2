@@ -6,7 +6,10 @@ import { realmAt, standardRoute } from '../sim/content/realms';
 import type { FuryOptions } from '../sim/fresh';
 import { createFury } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
+import { ENCORES } from '../sim/types/special';
 import { FuryArt } from './art';
+import { prepareEncores } from './encores/company';
+import { costumePath } from './players/program';
 import type { FurySession } from '../session';
 
 /**
@@ -36,6 +39,7 @@ export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
     audio.pin([realm.music]);
     await Promise.all([
       art.prepareCommon(),
+      prepareEncores(art, s),
       art.prepareStop(s.route, s.stop),
       audio.load([...FURY_SOUNDS, realm.music]),
       audio.measured,
@@ -63,6 +67,7 @@ export async function preloadEverything(kit: FuryKit) {
       kit.art.prepareStop(route, stop),
     ),
     kit.art.prepareActors(['sun']),
+    ...ENCORES.map((id) => kit.art.load(costumePath(id))),
     kit.audio.load([...FURY_SOUNDS, ...tracks]),
   ]);
 }

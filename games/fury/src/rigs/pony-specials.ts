@@ -1,5 +1,7 @@
 import type { ClipDef } from '../../../../packages/rig/src/index';
 import type { SpecialId } from '../sim/types/special';
+import { CAVALRY } from './pony-cavalry';
+import { REVUE } from './pony-revue';
 import {
   HEAVE,
   OVERSHOOT,
@@ -337,4 +339,6 @@ export const PONY_SPECIALS = {
   quake: ponyClip(SLAM),
   dung: ponyClip(CRANE),
   copter: ponyClip(ROTOR),
+  ...CAVALRY,
+  ...REVUE,
 } satisfies Record<SpecialId, ClipDef>;

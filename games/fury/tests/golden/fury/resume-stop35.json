@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 18,
+    "rules": 19,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,13 +69,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 18,
-      "from": 17,
-      "reason": "Guard the pony from the special press to one second past the move, let Dung Fu keep real counters and spare receding bodies",
+      "rules": 19,
+      "from": 18,
+      "reason": "Bring on six new two-lane specials as paid casts accumulate. Keep the first three, exact charge refunds, once-per-target impacts, boss openings and one full second of protection.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 17,
+        "baselineRules": 18,
         "rows": 72,
         "outside": []
       }

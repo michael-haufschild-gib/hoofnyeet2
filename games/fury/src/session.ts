@@ -18,6 +18,7 @@ import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
 import { CastView } from './view/cast';
 import { directCombat } from './view/director';
+import { prepareEncores } from './view/encores/company';
 import { Acts } from './view/gear/acts';
 import { Gizmos } from './view/gear/gizmos';
 import { LOOT_ART } from './view/gear/loot';
@@ -195,7 +196,8 @@ export class FurySession {
   }
 
   /** Background work is optional for this fight. Required pictures block the trip if missing. */
-  private track(work: Promise<unknown>) {
+  private track(work: Promise<unknown> | null) {
+    if (!work) return;
     this.pending.add(work);
     const settle = () => this.pending.delete(work);
     void work.then(settle, (error: unknown) => {
@@ -219,8 +221,7 @@ export class FurySession {
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
     show.arena.doom.stop = stop;
-    const ahead = this.art.prepareStop(route, stop + 1);
-    if (ahead) this.track(ahead);
+    this.track(this.art.prepareStop(route, stop + 1));
     const tracks = [realm.music, bossTrack(stop)];
     this.audio.pin(tracks);
     this.track(this.audio.load(tracks));
@@ -242,6 +243,7 @@ export class FurySession {
   handle(s: FuryState, ev: FuryEvent) {
     const show = this.show;
     this.specials.cue(show, ev, s.step);
+    if (ev.type === 'special') this.track(prepareEncores(this.art, s));
     if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
     directCombat(show, s, ev);
     directShow(show, s, ev);

@@ -1,4 +1,5 @@
 import { PARTS, type CAST_PAGES } from './directory';
+import type { EncoreId } from '../../sim/types/special';
 import { venueAt } from '../../sim/content/venues';
 import { bossAct, type BossActor } from '../../sim/content/bosses';
 import { GUESTS } from '../../sim/gear/tourists';
@@ -16,6 +17,7 @@ import { tracksideCast } from '../arena/supporters';
 
 /** Grid pages of independently moving body parts. */
 export type PartSheet =
+  | EncoreId
   | 'aftershock'
   | 'shitstorm'
   | 'bunker'

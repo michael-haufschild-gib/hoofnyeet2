@@ -1,5 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { PadBox } from '../../controls';
+import type { Side } from '../../sim/types/types';
+import { bootKey } from './shoe';
 import { DISPLAY_FONT, rasterLabel } from '../popups';
 
 const INK = 0x210e21;
@@ -48,9 +50,10 @@ export class Keycap {
   private pressure = 0;
   private depth = 0;
   private height = 0;
-  private corner = 0;
+  private readonly side: Side | 0;
 
-  constructor() {
+  constructor(side: Side | 0 = 0) {
+    this.side = side;
     this.view.addChild(this.base, this.top);
     this.top.addChild(this.face);
   }
@@ -78,11 +81,6 @@ export class Keycap {
     return this.height;
   }
 
-  /** Radius of the face's rounded edge. */
-  get radius() {
-    return this.corner;
-  }
-
   private shape(box: PadBox, tone: number) {
     const { x, y, w, h, ui } = box;
     this.view.position.set(x, y);
@@ -90,25 +88,60 @@ export class Keycap {
     this.height = h - this.depth;
     const H = this.height;
     const r = Math.min(21 * ui, H * 0.31);
-    this.corner = r;
     const edge = Math.min(ui * 3, r * 0.22);
+    if (this.side) {
+      this.base.y = this.depth;
+      bootKey(this.base, this.face, this.side, w, H, edge, tone);
+      return;
+    }
     this.base
       .clear()
       .roundRect(0, this.depth, w, H, r)
       .fill(tone)
       .roundRect(0, this.depth, w, H, r)
-      .fill({ color: INK, alpha: 0.56 })
-      .stroke({ color: INK, width: edge * 1.45 });
+      .fill({ color: INK, alpha: 0.53 })
+      .stroke({ color: INK, width: edge * 1.6 })
+      .roundRect(r, H, edge * 1.55, this.depth, edge / 2)
+      .roundRect(w - 1.45 * r, H, edge * 2, this.depth, edge / 2)
+      .fill({ color: INK, alpha: 0.4 });
     this.face
       .clear()
       .roundRect(0, 0, w, H, r)
       .fill(tone)
-      .stroke({ color: INK, width: edge * 1.35 })
-      .roundRect(edge, edge, w - edge * 2, H - edge * 2, r - edge)
-      .stroke({ color: 0xfff6e4, alpha: 0.39, width: edge * 0.77 })
-      .roundRect(edge * 2, edge * 2, w - edge * 4, H * 0.36, r * 0.62)
-      .fill({ color: 0xffffff, alpha: 0.13 })
-      .roundRect(r * 0.86, edge * 1.85, w * 0.14, edge, edge / 2)
-      .fill({ color: 0xffffff, alpha: 0.52 });
+      .stroke({ color: INK, width: edge * 1.4 })
+      .moveTo(edge, H - r)
+      .quadraticCurveTo(edge, H - edge, r, H - edge)
+      .lineTo(w - r, H - edge)
+      .quadraticCurveTo(w - edge, H - edge, w - edge, H - r)
+      .lineTo(w - edge, H * 0.55)
+      .quadraticCurveTo(w - edge, H - 3.3 * edge, w - r, H - 3.3 * edge)
+      .lineTo(r, H - 3.3 * edge)
+      .quadraticCurveTo(edge, H - 3.3 * edge, edge, H * 0.55)
+      .closePath()
+      .fill({ color: INK, alpha: 0.2 });
+    this.glaze(w, H, r, edge);
+  }
+
+  private glaze(w: number, h: number, r: number, e: number) {
+    this.face
+      .moveTo(e, r)
+      .quadraticCurveTo(e, e, r, e)
+      .lineTo(w - r, e)
+      .quadraticCurveTo(w - e, e, w - e, r)
+      .lineTo(w - e, h * 0.35)
+      .quadraticCurveTo(w * 0.5, h * 0.22, r, h * 0.48)
+      .quadraticCurveTo(e, h * 0.51, e, r)
+      .fill({ color: 0xffffff, alpha: 0.15 })
+      .roundRect(e, e, w - e * 2, h - e * 2, r - e)
+      .stroke({ color: 0xfff5ca, alpha: 0.54, width: e * 0.72 })
+      .moveTo(e * 2, r)
+      .quadraticCurveTo(e * 2.3, e * 2.1, r, e * 2.1)
+      .lineTo(r + w * 0.1, e * 2.1)
+      .stroke({ color: 0xfffbe9, width: e * 1.4, cap: 'round' })
+      .circle(r + w * 0.1 + e * 2.5, e * 2.1, e * 0.73)
+      .fill(0xfffbe9)
+      .moveTo(w - e * 2, h - r)
+      .quadraticCurveTo(w - e * 2.4, h - e * 2, w - r, h - e * 2)
+      .stroke({ color: 0xfff5ca, width: e * 0.9, cap: 'round', alpha: 0.7 });
   }
 }

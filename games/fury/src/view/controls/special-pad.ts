@@ -6,15 +6,16 @@ import {
   specialReady,
 } from '../../sim/combat/charge';
 import { SPECIAL_COST, type SpecialId } from '../../sim/types/special';
-import type { FuryState } from '../../sim/types/types';
+import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../stage';
+import { Dentures } from './dentures';
 import { fitWord, Keycap, inkLabel } from './keycap';
 
 const COLORS = {
-  charging: 0x663a9c,
-  saved: 0x663a9c,
-  ready: 0xffb526,
+  charging: 0x793fc6,
+  saved: 0x793fc6,
+  ready: 0xffbe1e,
   firing: 0xe8872b,
 };
 
@@ -26,7 +27,7 @@ function keyState(s: FuryState, amount: number): State {
   return amount === SPECIAL_COST ? 'saved' : 'charging';
 }
 
-/** Five notches on the middle key fill one per connected kick. */
+/** The manual weapon keeps its move and charge on the key that spends it. */
 export class SpecialPad {
   private readonly cap = new Keycap();
   readonly view = this.cap.view;
@@ -34,7 +35,17 @@ export class SpecialPad {
   private readonly captions = new Map<'move' | number, Text>();
   private caption = inkLabel('', 30);
   private readonly icon = new Sprite();
-  private readonly steps = new Graphics();
+  private readonly flash = new Graphics()
+    .poly([
+      -0.55, 0.17, -0.39, 0.11, -0.61, -0.24, -0.33, -0.2, -0.38, -0.43, -0.18,
+      -0.34, -0.16, -0.48, 0.09, -0.34, 0.28, -0.46, 0.31, -0.28, 0.53, -0.32,
+      0.39, -0.1, 0.61, -0.08, 0.41, 0.07, 0.49, 0.22, 0.24, 0.2, 0.21, 0.37,
+      -0.28, 0.35, -0.21, 0.16,
+    ])
+    .fill(0xffffff);
+  private readonly steps: Dentures;
+  private baseX = 0;
+  private sway: Side = 1;
   private readonly art: FuryArt;
   private move: SpecialId | null = null;
   private amount = -1;
@@ -43,8 +54,15 @@ export class SpecialPad {
 
   constructor(art: FuryArt) {
     this.art = art;
+    this.steps = new Dentures(art.common('carnage/tooth'));
     this.icon.anchor.set(0.5);
-    this.cap.top.addChild(this.steps, this.icon, this.title, this.caption);
+    this.cap.top.addChild(
+      this.flash,
+      this.steps,
+      this.icon,
+      this.title,
+      this.caption,
+    );
   }
 
   /** A spent move stays on the pad until its last hit lands. */
@@ -55,8 +73,10 @@ export class SpecialPad {
     const state = keyState(s, amount);
     if (state === 'firing' && this.state !== state) this.cap.press();
     const changed = this.cap.lay(layout.pads.S, COLORS[state], dt);
-    if (state === 'ready' && this.state !== state) this.lift = 1;
-    else if (amount > this.amount && this.amount >= 0) this.lift = 0.42;
+    if (amount > this.amount && this.amount >= 0 && this.state === 'charging') {
+      this.lift = 1;
+      this.sway = s.pony.lastKick.side;
+    }
     if (
       changed ||
       move !== this.move ||
@@ -66,12 +86,18 @@ export class SpecialPad {
       this.move = move;
       this.amount = amount;
       this.state = state;
-      this.paint(layout, move);
+      this.paint(layout, move, s.pony.lastKick.side);
     }
-    this.lift = Math.max(0, this.lift - dt * 3.6);
-    const pop = Math.sin(this.lift * Math.PI);
-    this.icon.y = this.cap.faceHeight * (0.5 - pop * 0.13);
-    this.icon.rotation = -0.12 + pop * 0.32;
+    this.steps.advance(layout, dt);
+    this.shake(dt);
+  }
+
+  private shake(dt: number) {
+    this.lift = Math.max(0, this.lift - dt * 3.3);
+    const jolt = Math.sin(this.lift * Math.PI * 3) * this.lift * this.sway;
+    this.icon.x = this.baseX + jolt * this.cap.faceHeight * 0.087;
+    this.icon.y = this.cap.faceHeight * (0.5 - Math.abs(jolt) * 0.12);
+    this.icon.rotation = -0.12 + jolt * 0.49;
   }
 
   /** Keep each of the five counts and a single line for every move name. */
@@ -91,77 +117,52 @@ export class SpecialPad {
     this.caption.visible = true;
   }
 
-  private paint(layout: Layout, id: SpecialId) {
+  private paint(layout: Layout, id: SpecialId, side: Side) {
     const { w } = layout.pads.S;
     const h = this.cap.faceHeight;
     this.icon.texture = this.art.stunt(id);
-    const icon = Math.min(w * 0.29, h * 0.94);
-    const slim = h < 59 && w > h * 3.55;
-    const start = (w - Math.min(w * 0.91, icon + h * (slim ? 3.55 : 2.65))) / 2;
+    const icon = Math.min(w * 0.27, h * 0.92);
+    const start = (w - Math.min(w * 0.91, icon + h * 2.78)) / 2;
     const width = w - start * 2 - icon;
     this.icon.setSize(icon);
-    this.icon.x = start + icon * 0.49;
+    this.baseX = start + icon * 0.47;
+    this.flash.position.set(this.baseX, h * 0.5);
+    this.flash.scale.set(icon * 0.91);
+    this.flash.tint = this.state === 'ready' ? 0xfff5b1 : 0x4c247e;
     const center = start + icon + width * 0.5;
+    const density = layout.board.density;
     const titled = this.state !== 'charging';
     this.useCaption(titled);
-    const name = this.state === 'saved' ? 'BANKED' : SPECIALS[id].name + '!';
-    const count = this.amount + ' / ' + SPECIAL_COST;
-    this.caption.text = titled ? name : count + (slim ? '' : ' KICKS');
-    this.caption.tint = titled ? 0xffffff : 0xffdf83;
     this.title.tint = this.state === 'ready' ? 0xfff5cb : 0xffffff;
-    this.layType(center, width, h, slim, titled, layout.board.density);
-  }
-
-  private layType(
-    center: number,
-    width: number,
-    h: number,
-    slim: boolean,
-    titled: boolean,
-    density: number,
-  ) {
-    this.steps.clear();
-    if (slim && !titled) {
-      fitWord(
-        this.title,
-        center - width * 0.145,
-        h * 0.42,
-        width * 0.68,
-        h * 0.66,
-        density,
-      );
-      fitWord(
-        this.caption,
-        center + width * 0.35,
-        h * 0.42,
-        width * 0.27,
-        h * 0.5,
-        density,
-      );
-      this.drawCharge(center, h, width);
+    fitWord(this.title, center, h * 0.323, width * 0.96, h * 0.52, density);
+    const roomy = width > h * 2.4 && h >= 55;
+    const digits = Math.min(roomy ? width * 0.44 : width * 0.32, h * 1.24);
+    const gap = Math.max(h * 0.05, 3);
+    const pitch = Math.max(
+      1,
+      Math.min(h * 0.232, (width * 0.94 - digits - gap) / (SPECIAL_COST + 0.4)),
+    );
+    const strip = pitch * (SPECIAL_COST + 0.4);
+    const mid = h * 0.704;
+    const amount = this.state === 'firing' ? null : this.amount;
+    this.steps.setCharge(amount, side, center + (digits + gap) / 2, mid, pitch);
+    if (titled) {
+      this.caption.text =
+        this.state === 'saved' ? 'BANKED' : SPECIALS[id].name + '!';
+      this.caption.tint = 0xffffff;
+      fitWord(this.caption, center, mid, width * 0.96, h * 0.385, density);
       return;
     }
-    fitWord(this.title, center, h * 0.335, width * 0.96, h * 0.48, density);
+    this.caption.text =
+      this.amount + '/' + SPECIAL_COST + (roomy ? ' KICKS' : '');
+    this.caption.tint = 0xffe387;
     fitWord(
       this.caption,
-      center,
-      h * (titled ? 0.72 : 0.655),
-      width * 0.96,
-      h * (titled ? 0.39 : 0.29),
+      center - (strip + gap) / 2,
+      mid,
+      digits,
+      h * 0.39,
       density,
     );
-    if (!titled) this.drawCharge(center, h, width);
-  }
-
-  private drawCharge(cx: number, h: number, width: number) {
-    const pitch = Math.min(h * 0.56, width * 0.18);
-    const l = Math.max(2.5, h * 0.072);
-    for (let i = 0; i < SPECIAL_COST; i += 1) {
-      const x = cx + (i - SPECIAL_COST / 2) * pitch;
-      this.steps
-        .roundRect(x + pitch * 0.06, h * 0.81, pitch * 0.88, l, l * 0.45)
-        .fill(i < this.amount ? 0xffda44 : 0x29163c)
-        .stroke({ color: 0x211020, width: Math.min(2, l * 0.26) });
-    }
   }
 }

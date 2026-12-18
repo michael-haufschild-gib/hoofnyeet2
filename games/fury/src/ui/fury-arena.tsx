@@ -25,6 +25,7 @@ import { FuryControls, FuryMadness } from './fury-controls';
 import { FuryLoadError } from './fury-crash';
 import { FuryPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
+import { TitleGlyph } from './fury-title-art';
 
 /** Read from window.__kilnBoot, DEV and e2e only: how the page plays its runs. */
 export interface FuryBoot {
@@ -310,7 +311,7 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
       onClick={() => run.pause()}
       aria-label="Pause"
     >
-      II
+      <TitleGlyph name="pause" />
     </button>
   );
 }

@@ -1,4 +1,6 @@
 import type { PadBox } from '../../controls';
+import type { Side } from '../../sim/types/types';
+import { hoofOutline } from '../controls/shoe';
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 
 /** Kills on a side between one new blot on its pad and the next. */
@@ -64,13 +66,12 @@ export class PadStains {
   }
 
   /** Keeps every blot where it fell, whatever the pad has done since. */
-  lay(box: PadBox, height: number, dt: number) {
+  lay(box: PadBox, height: number, side: Side, dt: number) {
     if (this.laid !== box) {
       this.laid = box;
-      this.cut
-        .clear()
-        .roundRect(0, 0, box.w, height, Math.min(21 * box.ui, height * 0.31))
-        .fill(0xffffff);
+      hoofOutline(this.cut.clear(), side, box.w, height, 2 * box.ui).fill(
+        0xffffff,
+      );
     }
     const wide = Math.min(box.w, height);
     for (const blot of this.blots) {

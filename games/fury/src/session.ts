@@ -122,7 +122,7 @@ export class FurySession {
     const roll = random(s.seed + 77);
     const pads = new Pads(art, roll);
     const pony = new PonyView(art, this.painter);
-    const hud = new Hud();
+    const hud = new Hud(art);
     const tape = new TapeView();
     const stunts = new Stunts(art.common('sprites/straightLeg'));
     stage.decor.addChild(stunts.view);

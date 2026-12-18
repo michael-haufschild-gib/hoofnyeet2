@@ -9,7 +9,10 @@ import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { rampage } from '../sim/combat/slay';
 import { superName } from '../sim/combat/supers';
 import { RAMPAGE_TIME } from '../sim/tuning';
-import type { Enemy, FuryState } from '../sim/types/types';
+import type { Enemy, FuryState, SuperId } from '../sim/types/types';
+import type { FuryArt } from './art';
+import { levelTicket, luckyCoin, RagePortrait } from './controls/fair';
+import { Gauge } from './controls/gauge';
 import { fitWord, inkLabel } from './controls/keycap';
 import { Captions } from './gear/captions';
 import { rasterLabel } from './popups';
@@ -83,81 +86,48 @@ class Figures extends Container<Text> {
   }
 }
 
-/** The name always sits inside its trough, even while the bar is empty. */
-function gauge(
-  bars: Graphics,
-  label: Text,
-  x: number,
-  y: number,
-  width: number,
-  layout: Layout,
-  fill: number,
-  color: number,
-) {
-  const { ui, board } = layout;
-  const h = 22 * ui;
-  const r = h * 0.45;
-  const w = Math.max(width, 1);
-  const offset = y - h / 2;
-  bars
-    .roundRect(x, offset, w, h, r)
-    .fill(0x40243e)
-    .stroke({ color: INK, width: 4 * ui });
-  const span = w * Math.min(1, fill);
-  if (span > 0) {
-    bars.roundRect(x, offset, span, h, Math.min(r, span / 2)).fill(color);
-  }
-  bars
-    .roundRect(
-      x + 4 * ui,
-      offset + 1.5 * ui,
-      Math.max(1, w - 8 * ui),
-      4 * ui,
-      2 * ui,
-    )
-    .fill({ color: 0xffffff, alpha: 0.2 });
-  fitWord(
-    label,
-    x + w / 2,
-    y,
-    Math.max(1, w - 9 * ui),
-    h * 0.93,
-    board.density,
-  );
-}
-
 /**
  * Level, score and cash above two automatic weapons. The middle key owns
  * the manual special. Only the bosses get a life meter.
  */
 export class Hud {
   readonly view = new Container();
-  private readonly level = inkLabel('', 28);
+  private readonly level = inkLabel('', 36);
   private readonly score = new Figures();
   private numbersLayout: Layout | null = null;
   private readonly combo = new Figures(this.score.ink);
   private readonly coins = new Figures(this.score.ink);
-  private readonly bars = new Graphics();
-  private readonly auto = inkLabel('', 23);
-  private readonly rage = inkLabel('', 23);
-  private readonly host = inkLabel('', 22);
-  private readonly guest = inkLabel('', 22);
+  private readonly ticket = new Graphics();
+  private readonly stamp = luckyCoin();
+  private readonly auto = new Gauge('weapon');
+  private readonly rage = new Gauge('rage');
+  private readonly mug: RagePortrait;
+  private readonly host = new Gauge('boss');
+  private readonly guest = new Gauge('boss');
   private readonly mood = inkLabel('', 21);
   private readonly captions = new Captions();
   private shown = { score: -1, combo: -1, coins: -1, stop: -1 };
+  private weapon: SuperId | null = null;
+  private armed = false;
   private rolling = 0;
   private bump = 0;
 
-  constructor() {
-    this.level.tint = 0xffed9c;
+  constructor(art: FuryArt) {
+    this.level.style.stroke = { color: INK, width: 0 };
+    this.level.tint = INK;
+    this.mug = new RagePortrait(art);
+    this.rage.addChild(this.mug);
+    this.mug.setSize(35);
+    this.mug.position.set(-14, 0);
     this.coins.tint = 0xffd245;
     this.mood.tint = 0xd4ffa1;
     this.view.addChild(
-      this.bars,
+      this.ticket,
       this.level,
       this.score,
       this.combo,
       this.coins,
+      this.stamp,
     );
     this.view.addChild(this.auto, this.rage, this.host, this.guest);
     this.view.addChild(this.mood, this.captions.view);
@@ -168,7 +138,7 @@ export class Hud {
     this.rolling += (target - this.rolling) * Math.min(1, dt * 12);
     const value = Math.round(target - this.rolling < 5 ? target : this.rolling);
     const { ui, board } = layout;
-    const { left, numbersY: y, head, density, beforePause } = board;
+    const { numbersY: y, head, beforePause } = board;
     if (value !== this.shown.score || this.numbersLayout !== layout) {
       this.shown.score = value;
       this.score.write(POINTS.format(value), layout);
@@ -178,9 +148,24 @@ export class Hud {
       this.shown.coins = s.tally.coins;
       this.coins.write('\u25cf' + s.tally.coins, layout);
       this.coins.fit(beforePause, y, head, 26 * ui, true);
+      const scale = this.coins.scale.x;
+      const mark = this.coins.children[0];
+      const diameter = Math.min(21 * ui, (mark?.width ?? 0) * scale * 0.97);
+      this.stamp.position.set(
+        beforePause - this.coins.pivot.x * scale + diameter * 0.33,
+        y,
+      );
+      this.stamp.scale.set(diameter / 24);
     }
-    fitWord(this.level, left, y, head, 26 * ui, density);
-    this.level.x += this.level.width / 2;
+  }
+
+  private layLevel(layout: Layout) {
+    const { ui, board } = layout;
+    const { left, numbersY: y, head, density } = board;
+    this.ticket.position.set(left, y);
+    this.ticket.scale.set(ui);
+    levelTicket(this.ticket, head / ui);
+    fitWord(this.level, left + head / 2, y, head - 15 * ui, 22 * ui, density);
   }
 
   private layCombo(s: FuryState, layout: Layout, dt: number) {
@@ -207,52 +192,52 @@ export class Hud {
     );
   }
 
-  private layMeters(s: FuryState, layout: Layout) {
+  private layMeters(s: FuryState, layout: Layout, dt: number) {
     const { board } = layout;
     const { left, gaugeY, rageEnd, weaponStart, beforePause } =
       s.phase === 'boss' ? board.bout : board;
     const raging = rampage(s);
     const span = RAMPAGE_TIME * s.mods.furyTime;
     const fill = raging ? (s.meter.until - s.time) / span : s.meter.rage;
-    this.rage.text = raging ? 'RAMPAGE!' : 'RAGE';
-    this.rage.tint = raging ? 0xfff2a8 : 0xffd0ec;
-    gauge(
-      this.bars,
-      this.rage,
-      left,
-      gaugeY,
-      rageEnd - left,
+    this.rage.title.text = raging ? 'RAMPAGE!' : 'RAGE';
+    this.rage.title.tint = raging ? 0xfff2a8 : 0xffd0ec;
+    this.mug.visible = rageEnd - left >= 99 * layout.ui;
+    const start = left + (this.mug.visible ? 28 * layout.ui : 0);
+    if (this.mug.visible) this.mug.update(fill, raging, dt);
+    this.rage.show(layout, start, gaugeY, rageEnd - start, fill, 0xfa3473);
+    const { armed, weapon } = s.meter;
+    if (this.weapon !== weapon || this.armed !== armed)
+      this.nameAuto(weapon, armed);
+    this.auto.show(
       layout,
-      fill,
-      0xee3f85,
-    );
-    const armed = s.meter.armed;
-    this.auto.text =
-      (armed ? 'NEXT KICK · ' : 'AUTO · ') + superName(s.meter.weapon);
-    this.auto.tint = armed ? 0xfff2a8 : 0xffecdb;
-    gauge(
-      this.bars,
-      this.auto,
       weaponStart,
       gaugeY,
       beforePause - weaponStart,
-      layout,
       armed ? 1 : s.meter.meter,
-      0xff8d20,
+      0xff981d,
     );
+  }
+
+  private nameAuto(weapon: SuperId, armed: boolean) {
+    this.weapon = weapon;
+    this.armed = armed;
+    this.auto.title.text =
+      (armed ? 'NEXT KICK · ' : 'AUTO · ') + superName(weapon);
+    this.auto.title.tint = armed ? 0xfff2a8 : 0xffecdb;
   }
 
   private setLevel(s: FuryState) {
     this.shown.stop = s.stop;
     this.level.text = 'LEVEL ' + (s.stop + 1);
-    this.host.text = bossAt(s.route, s.stop).name.toUpperCase();
-    this.guest.text = plusOneAt(s.route, s.stop)?.name.toUpperCase() ?? '';
+    this.host.title.text = bossAt(s.route, s.stop).name.toUpperCase();
+    this.guest.title.text =
+      plusOneAt(s.route, s.stop)?.name.toUpperCase() ?? '';
     const status = overtime(s.route, s.stop) ? 'OVERTIME' : 'MADNESS';
     this.mood.text = s.muts.length ? status + ' ×' + s.muts.length : '';
   }
 
   private drawBoss(
-    label: Text,
+    label: Gauge,
     boss: Enemy | undefined,
     x: number,
     layout: Layout,
@@ -260,13 +245,11 @@ export class Hud {
     label.visible = boss !== undefined;
     if (!boss) return;
     const ratio = boss.hp / boss.maxHp;
-    gauge(
-      this.bars,
-      label,
+    label.show(
+      layout,
       x,
       layout.board.bout.statusY,
       layout.board.bout.flank,
-      layout,
       ratio,
       ratio <= 0.5 ? 0xff3a3a : 0xc8203a,
     );
@@ -314,12 +297,13 @@ export class Hud {
 
   /** A score and combo can grow indefinitely without crowding out the controls. */
   update(s: FuryState, layout: Layout, dt: number, introducing: boolean) {
-    if (this.shown.stop !== s.stop) this.setLevel(s);
-    this.bars.clear();
+    const changed = this.shown.stop !== s.stop;
+    if (changed) this.setLevel(s);
+    if (changed || this.numbersLayout !== layout) this.layLevel(layout);
     this.layScore(s, layout, dt);
     this.layCombo(s, layout, dt);
     this.numbersLayout = layout;
-    this.layMeters(s, layout);
+    this.layMeters(s, layout, dt);
     this.layStatus(s, layout, dt, introducing);
   }
 }

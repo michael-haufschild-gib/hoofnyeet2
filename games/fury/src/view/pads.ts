@@ -9,18 +9,18 @@ import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import type { CastView } from './cast';
 import { fitWord, Keycap, inkLabel } from './controls/keycap';
+import { StrikeRings } from './controls/shoe';
 import { SpecialPad } from './controls/special-pad';
 import { PadStains } from './gear/stains';
 import type { Layout } from './stage';
 
-const HOOF = 0xe32e4e;
-const YEET = 0x15afa5;
+const HOOF = 0xed2947;
+const YEET = 0x08b8a9;
 const HOT = 0xfff3a0;
 const GOLD = 0xffc51d;
 const INK = 0x210e21;
 /** Seconds before a strike that its timing ring starts growing. */
 const CUE = 0.9;
-const MAX_RINGS = 6;
 
 function landingSide(e: Enemy): Side {
   if (e.path.type !== 'arc') return e.side;
@@ -65,15 +65,16 @@ export class Incoming {
 }
 
 class LegPad {
-  readonly cap = new Keycap();
+  readonly cap: Keycap;
   readonly stains: PadStains;
-  private readonly rings = new Graphics();
+  private readonly rings = new StrikeRings();
   private readonly arrow = new Graphics();
   private readonly word = inkLabel('', 64);
   private readonly side: Side;
 
   constructor(side: Side, blot: Texture, roll: () => number) {
     this.side = side;
+    this.cap = new Keycap(side);
     this.stains = new PadStains(blot, roll);
     this.word.text = side === -1 ? 'HOOF' : 'YEET';
     this.cap.top.addChild(this.stains.view, this.rings, this.arrow, this.word);
@@ -82,44 +83,26 @@ class LegPad {
   private resize(box: PadBox, density: number) {
     const { w } = box;
     const h = this.cap.faceHeight;
-    const x = w * (0.5 - this.side * 0.063);
-    fitWord(this.word, x, h * 0.49, w * 0.69, h * 0.72, density);
-    this.word.rotation = this.side * 0.024;
-    const radius = Math.min(h * 0.19, w * 0.066);
+    const x = w * (0.5 - this.side * 0.077);
+    fitWord(this.word, x, h * 0.485, w * 0.635, h * 0.73, density);
+    this.word.rotation = this.side * 0.042;
+    this.rings.fit(this.side, w, h, Math.min(box.ui, h / 62), HOT);
+    const radius = Math.min(h * 0.254, w * 0.088);
     this.arrow
       .clear()
-      .poly([-0.4, -1, 0.64, 0, -0.4, 1, -1, 0.57, -0.4, 0, -1, -0.57])
-      .fill(0xfff3d8)
-      .stroke({ color: INK, width: 0.3, join: 'round' });
-    this.arrow.position.set(w * (0.5 + this.side * 0.37), h * 0.5);
+      .poly([
+        -0.99, -0.45, -0.29, -0.45, -0.27, -1, 1, 0.04, -0.27, 1, -0.28, 0.51,
+        -1, 0.47, -0.79, 0.04,
+      ])
+      .fill(0xfffbe0)
+      .stroke({ color: INK, width: 0.235, join: 'round' })
+      .poly([
+        -0.61, 0.11, 0.05, 0.13, 0.65, -0.04, -0.12, 0.65, -0.12, 0.36, -0.72,
+        0.32,
+      ])
+      .fill(0xffb63f);
+    this.arrow.y = h * 0.49;
     this.arrow.scale.set(this.side * radius, radius);
-  }
-
-  private timing(box: PadBox, lane: Incoming) {
-    const w = box.w;
-    const h = this.cap.faceHeight;
-    const r = this.cap.radius;
-    const unit = Math.min(box.ui, h / 62);
-    this.rings.clear();
-    const count = Math.min(lane.times.length, MAX_RINGS);
-    for (let i = 0; i < count; i += 1) {
-      const due = lane.times[i] ?? CUE;
-      const full = 1 - Math.max(0, due) / CUE;
-      const pad = 4 * unit + (1 - full) * (h * 0.4 - 4 * unit);
-      this.rings
-        .roundRect(pad, pad, w - 2 * pad, h - 2 * pad, Math.max(2, r - pad))
-        .stroke({
-          color: 0xfff9d8,
-          width: unit * (i === 0 ? 3 : 2),
-          alpha: 0.25 + full * 0.5,
-        });
-    }
-    if (lane.live) {
-      const edge = 3.5 * unit;
-      this.rings
-        .roundRect(edge, edge, w - edge * 2, h - edge * 2, r - edge)
-        .stroke({ color: HOT, width: 5 * unit });
-    }
   }
 
   update(s: FuryState, layout: Layout, lane: Incoming, dt: number) {
@@ -128,15 +111,21 @@ class LegPad {
     if (s.pony.queued[side]) this.cap.press();
     if (this.cap.lay(box, side === -1 ? HOOF : YEET, dt))
       this.resize(box, layout.board.density);
-    this.stains.lay(box, this.cap.faceHeight, dt);
+    this.stains.lay(box, this.cap.faceHeight, side, dt);
     this.word.tint = s.meter.armed ? HOT : 0xffffff;
     const last = s.pony.lastKick;
     const locked =
       s.time < s.pony.locks[side] &&
       last.side === side &&
       last.grade === 'whiff';
+    this.arrow.x = box.w * (0.5 + side * 0.346) + side * this.cap.top.y * 0.64;
     this.arrow.tint = locked ? 0x9b778f : lane.loaded ? GOLD : 0xffffff;
-    this.timing(box, lane);
+    this.rings.cue(
+      lane.times,
+      lane.live,
+      CUE,
+      Math.min(box.ui, this.cap.faceHeight / 62),
+    );
   }
 }
 
@@ -159,8 +148,8 @@ export class Pads {
     this.special = new SpecialPad(art);
     this.view.addChild(
       this.legs[-1].cap.view,
-      this.special.view,
       this.legs[1].cap.view,
+      this.special.view,
       this.arrows,
     );
   }

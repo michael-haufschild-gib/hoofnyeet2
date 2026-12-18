@@ -35,6 +35,7 @@ export type PartSheet =
   | 'forelock'
   | 'tongues'
   | 'spares'
+  | 'millworks'
   | 'workshop'
   | (typeof CAST_PAGES)[number][0];
 
@@ -108,6 +109,11 @@ function bringGuests(paths: Set<string>, stop: number) {
   if (stop >= 5 && stop % 2 === 1) paths.add(sheetPath('flying-pigs'));
 }
 
+/** Handless dial repairs, eye springs and suspended gears. */
+export const TOWER_PARTS = '/arcade/scenery/clockwork.webp';
+/** Two tall banks and two low cloud trains, cut after keying. */
+export const FARM_CLOUDS = '/arcade/scenery/clouds.webp';
+
 /** Everything needed to dress this stop, including traveling acts. */
 export function stopArt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
@@ -121,6 +127,11 @@ export function stopArt(route: readonly RealmId[], stop: number) {
   }
   bringGuests(paths, stop);
   paths.add(realmArt(realm.id));
+  if (realm.id === 'clock') paths.add(TOWER_PARTS);
+  if (realm.id === 'farm') {
+    paths.add(costumePath('millworks'));
+    paths.add(FARM_CLOUDS);
+  }
   paths.add('/arcade/stomp-' + realm.id + '.webp');
   headliner(paths, bossAt(route, stop).actor);
   const guest = plusOneAt(route, stop);

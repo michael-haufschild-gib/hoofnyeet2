@@ -2,6 +2,7 @@ import type { ViewportInfo } from '../../../../packages/core/src/index';
 import { furyControls, type FuryPadLayout } from '../controls';
 import { Container, Graphics, type Texture } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
+import type { FuryArt } from './art';
 import { Scenery, type SceneryTrack } from './arena/parallax';
 import { fitScoreboard, fitSky } from './controls/scoreboard';
 
@@ -119,7 +120,7 @@ export class FuryStage {
   private clock = 0;
 
   /** Builds the layer tree under `host`'s root, laid out on a `width` × `height` CSS px canvas. */
-  constructor(host: StageHost, view: ViewportInfo) {
+  constructor(host: StageHost, view: ViewportInfo, art: FuryArt) {
     // The stage survives a canvas replacement. The screen rectangle belongs to the renderer.
     const attach = () => {
       host.renderer.background.color = BACKGROUND;
@@ -127,7 +128,7 @@ export class FuryStage {
     };
     attach();
     this.detach = host.on('recreated', attach);
-    this.scenery = new Scenery(host);
+    this.scenery = new Scenery(host, art);
     this.actors.sortableChildren = true;
     this.world.addChild(
       this.back,

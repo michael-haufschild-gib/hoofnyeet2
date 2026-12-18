@@ -6,13 +6,11 @@ import {
   standardRoute,
   type RealmId,
 } from '../../src/sim/content/realms';
+import { composePicture } from '../../src/view/scenery/composition';
 import type { Layout } from '../../src/view/stage';
 
 /** Grey levels one pixel's difference counts for at most, in bandShift. */
 const CAP = 24;
-/** games/fury/src/view/arena/parallax.ts#Painting's framing: the share of a painting sunk behind the track, and how far past the screen it is drawn. */
-const SUNK = 0.13;
-const COVER = 1.04;
 /** Where a still of `name` goes for the engine `project`. */
 export function stillPath(project: string, name: string) {
   const dir = 'output/parallax/' + project;
@@ -55,16 +53,19 @@ export async function framedPainting(
 ): Promise<Grey> {
   const picture = sharp('public' + realmArt(realm));
   const { width, height } = await picture.metadata();
-  const scale =
-    Math.max(layout.width / width, layout.ground / (height * (1 - SUNK))) *
-    COVER;
-  const w = Math.round(width * scale);
-  const h = Math.round(height * scale);
+  const { span, top, pan } = composePicture(
+    realm,
+    layout.width,
+    layout.ground,
+    layout.lane,
+  );
+  const w = Math.round(span);
+  const h = Math.round((height * span) / width);
   const { data, info } = await picture
     .resize(w, h, { fit: 'fill' })
     .extract({
-      left: Math.round((w - layout.width) / 2),
-      top: Math.round(h * (1 - SUNK) - layout.ground),
+      left: Math.round((w - layout.width) / 2 - pan),
+      top: Math.round(-top),
       width: Math.round(layout.width),
       height: Math.round(layout.lane),
     })

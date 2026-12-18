@@ -8,12 +8,12 @@
  * and never on the beat, and nothing that moves sits behind the lane. A new
  * world fades in over the old one, which holds where the trip left it.
  *
- * The paintings are single pictures whose towers cross every band of them,
- * so a painting moves as one layer, with mirrored copies either side for
- * its edges; the clouds and the haze are passes, the flock Graphics.
+ * Some paintings have their own articulated scenery and weather.
+ * WorldScenery holds each piece on that painting until its fade completes.
  */
-
-import { Color, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import type { FuryArt } from '../art';
+import { Painting } from '../scenery/painting';
+import { Color, Container, Graphics, Texture } from 'pixi.js';
 import {
   definePass,
   type GpuScope,
@@ -58,10 +58,6 @@ export const SKY_INKS: Readonly<Record<RealmId, Recipe>> = {
 /** Share of the track's roll each layer follows, far to near as they are drawn; the crowd and the track follow all of it. */
 const DEPTH = { painting: 0.08, clouds: 0.1, flock: 0.14, haze: 0.3 } as const;
 
-/** Share of a painting's height hidden behind the track. */
-const SUNK = 0.13;
-/** How much past the screen a painting is drawn, for the camera's shake. */
-const COVER = 1.04;
 /** Seconds a new world takes to fade in over the old one. */
 const FADE_S = 0.6;
 /** px the cloud and haze strips reach past either side of the screen, for the shake. */
@@ -174,51 +170,6 @@ function skyStrip(
     width: 1,
     height: 1,
   });
-}
-
-/** A world's painting, framed as the stage always framed it, with a mirrored copy either side. */
-class Painting {
-  readonly view = new Container({ label: 'painting' });
-  private readonly picture: Texture;
-  private readonly copies: Sprite[] = [];
-  /** Painted width in px. */
-  private span = 0;
-  private centre = 0;
-
-  constructor(picture: Texture) {
-    this.picture = picture;
-    for (let side = -1; side <= 1; side += 1) {
-      const copy = new Sprite(picture);
-      copy.anchor.set(0.5, 1);
-      this.copies.push(this.view.addChild(copy));
-    }
-  }
-
-  /** Covers a `width` px screen down to the track at `ground`, the painting's foot sunk behind it. */
-  fit(width: number, ground: number) {
-    const { width: w, height: h } = this.picture;
-    const scale = Math.max(width / w, ground / (h * (1 - SUNK))) * COVER;
-    this.span = w * scale;
-    this.centre = width / 2;
-    this.copies.forEach((copy, index) => {
-      copy.scale.set(index === 1 ? scale : -scale, scale);
-      copy.y = ground + h * scale * SUNK;
-    });
-  }
-
-  /**
-   * Moves the painting `shift` px right; past a painted width the mirrored
-   * copies take over, so no edge ever shows.
-   * @hot
-   */
-  place(shift: number) {
-    const period = this.span * 2;
-    const s = period > 0 ? shift - Math.round(shift / period) * period : 0;
-    for (let i = 0; i < this.copies.length; i += 1) {
-      const copy = this.copies[i];
-      if (copy !== undefined) copy.x = this.centre + s + (i - 1) * this.span;
-    }
-  }
 }
 
 /** Where each member of a flock flies, in px at zoom 1: the leader, then behind and beside it. */
@@ -349,8 +300,9 @@ class WorldScenery {
   /** False once a newer world has come: this one holds where the track left it. */
   following = true;
   private readonly scope: GpuScope;
+  private readonly quality: SceneryHost['quality'];
   private readonly painting: Painting;
-  private readonly clouds: ParallaxBackdrop;
+  private readonly clouds: ParallaxBackdrop | null;
   private readonly haze: ParallaxBackdrop;
   private readonly flock: Flock;
   /** Seconds this world has been on screen. */
@@ -363,23 +315,29 @@ class WorldScenery {
     scenes: GpuScope,
     realm: RealmId,
     picture: Texture,
+    art: FuryArt,
+    fade: number,
   ) {
     const [clouds, cloudAlpha, haze, hazeAlpha, kind, color] = SKY_INKS[realm];
     this.scope = scenes.child(realm);
-    this.painting = new Painting(picture);
-    this.clouds = skyStrip(host, this.scope, CLOUDS, clouds, cloudAlpha);
+    this.quality = host.quality;
+    this.painting = new Painting(picture, art, realm, fade);
+    this.clouds = this.painting.wind
+      ? null
+      : skyStrip(host, this.scope, CLOUDS, clouds, cloudAlpha);
     this.haze = skyStrip(host, this.scope, HAZE, haze, hazeAlpha);
     this.flock = new Flock(kind, color);
-    this.view.addChild(this.painting.view, this.clouds.view, this.flock.view);
-    this.view.addChild(this.haze.view);
+    this.view.addChild(this.painting.view);
+    if (this.clouds) this.view.addChild(this.clouds.view);
+    this.view.addChild(this.flock.view, this.haze.view);
   }
 
   /** Fits every layer: the clouds fill the sky above the lane, the haze rises out of the track to just above it. */
   fit(f: SceneryFit) {
-    this.painting.fit(f.width, f.ground);
+    this.painting.fit(f.width, f.ground, f.lane);
     const top = Math.max(0, f.lane - (f.ground - f.lane) * HAZE_RISE);
-    this.clouds.resize(f.width + BLEED * 2, Math.max(1, f.lane));
-    this.clouds.view.position.set(-BLEED, 0);
+    this.clouds?.resize(f.width + BLEED * 2, Math.max(1, f.lane));
+    this.clouds?.view.position.set(-BLEED, 0);
     this.haze.resize(f.width + BLEED * 2, Math.max(1, f.ground - top));
     this.haze.view.position.set(-BLEED, top);
     this.flock.fit(f.width, f.ground, f.zoom);
@@ -393,8 +351,12 @@ class WorldScenery {
   frame(x: number, dt: number) {
     this.clock += dt;
     if (this.following) this.x = x;
-    this.painting.place(this.x * DEPTH.painting);
-    this.clouds.frame(this.x, this.clock);
+    this.painting.place(
+      this.x * DEPTH.painting,
+      this.clock,
+      this.quality.get(),
+    );
+    this.clouds?.frame(this.x, this.clock);
     this.haze.frame(this.x, this.clock);
     this.flock.frame(this.x, this.clock);
   }
@@ -414,6 +376,7 @@ class WorldScenery {
 export class Scenery {
   readonly view = new Container({ label: 'scenery' });
   private readonly host: SceneryHost;
+  private readonly art: FuryArt;
   private readonly scope: GpuScope;
   private shown: WorldScenery | null = null;
   private leaving: WorldScenery | null = null;
@@ -422,7 +385,8 @@ export class Scenery {
   private fade = 1;
 
   /** Scenery drawn on `host`, in a scope of its level. */
-  constructor(host: SceneryHost) {
+  constructor(host: SceneryHost, art: FuryArt) {
+    this.art = art;
     this.host = host;
     this.scope = host.scope('level').child('scenery');
   }
@@ -463,7 +427,14 @@ export class Scenery {
     const next = this.next;
     if (next === null) return;
     this.next = null;
-    const world = new WorldScenery(this.host, this.scope, realm, next.picture);
+    const world = new WorldScenery(
+      this.host,
+      this.scope,
+      realm,
+      next.picture,
+      this.art,
+      next.instant || !this.shown ? 0 : FADE_S,
+    );
     world.fit(this.size);
     this.leaving?.dispose();
     this.leaving = next.instant ? null : this.shown;

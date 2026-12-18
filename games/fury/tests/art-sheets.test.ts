@@ -248,6 +248,7 @@ void test('all moving props and prizes have four clear pixels around every joint
     'cast/tongues',
     'cast/spares',
     'cast/workshop',
+    'cast/millworks',
     'cast/forelock',
     'cast/bailiffs',
     'cast/probate',

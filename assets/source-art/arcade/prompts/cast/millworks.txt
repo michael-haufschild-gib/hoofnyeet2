@@ -1,0 +1,18 @@
+Draw a sprite sheet for professional hand animation of the distant farm background only. Same refined, saturated feature-animation hand painting, bright clear color, warm sunlight, fine light brush detail, no heavy ink outline. Use the tower on the left hill and little rooftop weather vane from the reference art, not any new foreground character. Isolate EXACTLY twelve separate solid shapes on a perfect pure saturated lime green #00ff00 chroma key sheet. All green pixels will be transparent. No cutout or object may contain green. This is a 4 columns by 3 rows grid of equal square cells. Aspect ratio 4:3. Treat each object as a completely separate piece. Clear green separation of at least 8% at each cell edge. Each fills most of its square cell. No floor shadows, scenery, ground, sky, words, grid outlines, letter labels, connector lines or added extras.
+
+First row, left to right:
+1. EXACT red windmill TOWER ONLY from reference two, seen from front. Dutch tapered cream and red brick, conical red-brown roof, little doorway and windows, round mount on front of red cap. Flat horizontal base at bottom. NO rotor, shafts or blades on tower.
+2. ONE single upright windmill BLADE, a vertical narrow trapezoid with cream linen panels and terracotta lattice, long wooden post down center extending to bottom. Widened at top, thin stem pointing DOWN. This is one blade only lying flat to the picture plane.
+3. The circular old copper windmill axle hub facing camera, bright sunlight on top, golden rim with four little bolt heads.
+4. CLASSIC red wrought iron ROOSTER silhouette weathervane facing left, detailed red painted embossed feathers, little feet, bird only, no post or arrow under him.
+Second row, left to right:
+5. A single thin cast-iron weathervane ARROW horizontal pointing right, copper red with golden tip and fletching, no post.
+6. A single short blackened copper weather vane upright POST with ball at top, brass collar and roof mount at bottom.
+7. A small cheerful white chicken body in profile looking RIGHT, yellow beak, red top, feet tucked, NO wings.
+8. A single rounded white feathered CHICKEN WING pointing left for flapping in flight. Rounded shoulder at right.
+Third row, left to right:
+9. Striped pastel apricot and cream hot-air balloon envelope with suspension lines dangling to a narrow bottom, NO basket.
+10. A single small brown wicker balloon basket, no ropes, level top straight-on.
+11. A very silly farm sheep, joyful face and two little dark hooves in the air, head and hooves only, peeking over a basket.
+12. One airy white downy feather curving about its central stalk.
+Keep the 12 silhouettes complete, front-lit shapes flat to the page, centers at 12.5%, 37.5%, 62.5%, 87.5% of width in each row. Do not combine pieces. Uniform flat lime green in all remaining pixels.

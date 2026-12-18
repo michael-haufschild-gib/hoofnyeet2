@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import {
   bossAmmo,
@@ -16,40 +16,14 @@ import { venueAt } from '../../src/sim/content/venues';
 import { approachDepth, safeToe } from '../../src/view/players/runway';
 import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
-import { FuryArt } from '../../src/view/art';
+import { theatre } from '../support/theatre';
+import { FARM_CLOUDS } from '../../src/view/players/program';
 import { BANNER_PILOT } from '../../src/view/arena/flyby';
 import { wardrobe } from '../../src/view/players/pages';
 
 const ROUTE = standardRoute();
 const FARM = realmArt('farm');
 const CANDY = realmArt('candy');
-
-/** Large enough to cover every sheet. Only the network and bitmap decoder are fake. */
-function theatre(t: TestContext) {
-  t.mock.method(globalThis, 'fetch', async () => new Response('sheet'));
-  const original = Object.getOwnPropertyDescriptor(
-    globalThis,
-    'createImageBitmap',
-  );
-  const decoded: FakeBitmap[] = [];
-  Object.defineProperty(globalThis, 'createImageBitmap', {
-    configurable: true,
-    value: async () => {
-      const sheet = new FakeBitmap(2048, 2048);
-      decoded.push(sheet);
-      return sheet;
-    },
-  });
-  const art = new FuryArt();
-  t.after(() => {
-    art.dispose();
-    if (original)
-      Object.defineProperty(globalThis, 'createImageBitmap', original);
-    else Reflect.deleteProperty(globalThis, 'createImageBitmap');
-    assert.equal(decoded.filter((b) => b.open).length, 0);
-  });
-  return art;
-}
 
 void test('the returning Reaper brings all four moving parts of its bouquet to the reef on a cold start', async (t) => {
   const art = theatre(t);
@@ -94,6 +68,10 @@ void test('a trip frees the departing cast, frames and bitmap but keeps its next
   const actor = art.actor('hindMan');
   const fold = art.frame('/arcade/pantomime.webp', 0, 0, 44, 52);
   const sky = art.get(FARM);
+  const clouds = art.get(FARM_CLOUDS);
+  const hen = art.cutout('millworks', 6);
+  assert.equal(clouds.width, 2048);
+  assert.equal(hen.width, 144);
   const image = sky.source.resource;
   assert.ok(image instanceof FakeBitmap);
   assert.equal(image.open, true);
@@ -101,6 +79,8 @@ void test('a trip frees the departing cast, frames and bitmap but keeps its next
   await Promise.all([art.prepareStop(ROUTE, 1), art.prepareStop(ROUTE, 2)]);
   art.keepTrip(ROUTE, 1);
   assert.equal(sky.destroyed, true);
+  assert.equal(clouds.destroyed, true);
+  assert.equal(hen.destroyed, true);
   assert.equal(image.open, false);
   assert.equal(art.get(FARM).width, 1);
   assert.equal(fold.destroyed, true);

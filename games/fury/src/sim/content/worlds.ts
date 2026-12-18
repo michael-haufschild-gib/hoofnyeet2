@@ -33,7 +33,7 @@ const WORLDS: Record<WorldId, WorldDef> = {
   farm: {
     name: 'Borrowed Farm',
     boss: 'Commissioner Combine',
-    art: '/arcade/borrowed-farm.webp',
+    art: '/arcade/borrowed-farm-sky.webp',
     ground: '#73b447',
   },
   candy: {

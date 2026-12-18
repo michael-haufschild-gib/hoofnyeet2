@@ -94,7 +94,7 @@ export class FurySession {
     },
     s: FuryState,
   ) {
-    this.stage = new FuryStage(host, size);
+    this.stage = new FuryStage(host, size, kit.art);
     this.art = kit.art;
     this.audio = kit.audio;
     this.cues = kit.cues;

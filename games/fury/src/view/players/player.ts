@@ -37,6 +37,7 @@ export class Player {
   private readonly reaction;
   private readonly socket = new Float64Array(6);
   readonly contact = { x: 0, y: 0 };
+  readonly muzzle = { x: 0, y: 0 };
 
   constructor(actor: ActorId, parts: readonly Texture[]) {
     this.role = booking(actor);
@@ -55,7 +56,7 @@ export class Player {
   }
 
   /** Feet turn over with actual ground speed. Windsocks still flutter at a standstill. @hot */
-  update(e: Enemy, d: number, time: number) {
+  update(e: Enemy, d: number, time: number, charge = 0) {
     const cycle = this.role.plan.cycle;
     const phase =
       'stride' in cycle
@@ -63,8 +64,8 @@ export class Player {
         : (time - e.born) / cycle.period;
     this.run.time = phase + e.uid * 0.371;
     this.near.time = ease.smoothstep((340 - d) / 265);
-    if (this.reaction && isBank(e.actor))
-      this.reaction.time = (5 - e.flips) / 5;
+    if (this.reaction)
+      this.reaction.time = isBank(e.actor) ? (5 - e.flips) / 5 : charge;
     this.solve();
   }
 
@@ -89,6 +90,11 @@ export class Player {
     solveSocket(rig, this.pose, 'flank', this.socket);
     this.contact.x = this.socket[4] ?? 0;
     this.contact.y = this.socket[5] ?? 0;
+    if (this.role.plan.muzzle) {
+      solveSocket(rig, this.pose, 'muzzle', this.socket);
+      this.muzzle.x = this.socket[4] ?? 0;
+      this.muzzle.y = this.socket[5] ?? 0;
+    }
     this.puppet.apply(this.pose);
   }
 }

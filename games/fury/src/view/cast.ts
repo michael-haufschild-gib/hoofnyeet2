@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import { type EnemyPlacement, sampleEnemy } from '../sim/combat/paths';
 import { SUN_LAP } from './arena/doom';
-import { plusOneAt } from '../sim/content/realms';
+import { plusOneAt, realmAt } from '../sim/content/realms';
 import { actorDef, type ActorDef, type ActorId } from '../sim/content/roster';
 import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
@@ -11,6 +11,8 @@ import { Torches } from './gear/torches';
 import { alleyDepth, alleyRise, alleyScale } from './players/alley';
 import { wardrobe } from './players/pages';
 import { Player } from './players/player';
+import { carryLob, Pitch, type Release } from './players/pitch';
+import { cloakAlpha, flightTurn, tintFor } from './players/motion';
 import { Tethers } from './players/tethers';
 import { PERFORMERS } from './players/roles';
 import { SunDisc } from './shaders/sun';
@@ -18,6 +20,8 @@ import { SunDisc } from './shaders/sun';
 interface Member {
   sprite: Container;
   player: Sprite | Player;
+  pitch: Pitch | null;
+  release: Release | null;
   actor: ActorId;
   shadow: Graphics;
   def: ActorDef;
@@ -58,53 +62,8 @@ function gaitPose(def: ActorDef, e: Enemy, at: EnemyPlacement, time: number) {
   return { lift: Math.abs(wobble) * 7, tilt: wobble * 0.08 };
 }
 
-/** Momentum follows the throw, even as the body crosses over Buttercup. @hot */
-export function flightTurn(e: Enemy, time: number, tilt: number) {
-  const path = e.path;
-  if (path.type === 'arc') {
-    const turn = ease.smoothstep((time - path.at) / path.span);
-    return Math.sign(path.to - path.from) * turn * (Math.PI * 2);
-  }
-  if (path.type === 'lob') return (time - e.born) * 11 * -e.side;
-  return tilt;
-}
-
-/** Opacity of a cloaked attacker `d` units out: it fades out mid-approach and back in late. */
-function cloakAlpha(e: Enemy, d: number) {
-  if (!e.cloak) return 1;
-  if (d > 420) return 1;
-  if (d > 340) return 0.5 + ((d - 340) / 80) * 0.5;
-  if (d > 270) return 0.5;
-  return Math.min(1, 0.5 + ((270 - d) / 50) * 0.5);
-}
-
-/** True while a boss is rearing back before its lunge lands. */
-export function windingUp(e: Enemy, time: number) {
-  return e.path.type === 'lunge' && e.at - time > e.path.span;
-}
-
-/** The colour of something that has been dead for one level. */
-const UNDEAD = 0x8fe07a;
-
-/** What colour an attacker is when nothing is making it blink. */
-function restTint(e: Enemy, member: Member) {
-  if (e.hard) return TINNED;
-  if (e.kind === 'tank' && e.hp < e.maxHp)
-    return e.hp === 1 ? 0xd08a8a : 0xeab4b4;
-  return member.undead ? UNDEAD : 0xffffff;
-}
-
-function tintFor(e: Enemy, member: Member, time: number) {
-  if (member.flash > 0) return 0xff8a8a;
-  if (windingUp(e, time)) return member.undead ? 0xc0ffa8 : 0xffb79f;
-  return restTint(e, member);
-}
-
 /** The helmet worn by attackers that machines and blasts cannot kill. */
 export const TIN_HAT = '/art/sprites/helmet.webp';
-
-/** Steel, for whoever is under one. */
-const TINNED = 0xbfd8ff;
 
 /** Kinds that do not catch fire when the whole level is flammable. */
 const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot', 'pinata'];
@@ -143,7 +102,7 @@ export class CastView {
     return disc.view;
   }
 
-  private join(e: Enemy, undead: boolean) {
+  private join(s: FuryState, e: Enemy, undead: boolean, held?: Player): Member {
     const prior = this.members.get(e.uid);
     if (prior) {
       if (prior.actor === e.actor) return prior;
@@ -151,7 +110,7 @@ export class CastView {
       this.drop(e.uid);
     }
     const def = actorDef(e.actor);
-    const player = this.picture(e);
+    const player = held ?? this.picture(e);
     const sprite = player instanceof Player ? player.view : player;
     if (player instanceof Sprite) player.anchor.set(0.5);
     const shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
@@ -164,6 +123,8 @@ export class CastView {
     const member = {
       sprite,
       player,
+      pitch: this.pitch(s, e, player),
+      release: null,
       actor: e.actor,
       shadow,
       def,
@@ -173,6 +134,30 @@ export class CastView {
     };
     this.members.set(e.uid, member);
     return member;
+  }
+
+  private pitch(s: FuryState, e: Enemy, player: Player | Sprite) {
+    if (e.kind !== 'thrower' || !(player instanceof Player)) return null;
+    const round = realmAt(s.route, s.stop).shot;
+    return PERFORMERS[round] ? new Pitch(player, this.art, round) : null;
+  }
+
+  /** Move the round from the throwing joint to the live lob on its launch tick. */
+  fire(s: FuryState, owner: number, uid: number) {
+    const e = s.enemies.find((candidate) => candidate.uid === owner);
+    if (!e || e.kind !== 'thrower') return;
+    const shot = s.enemies.find((candidate) => candidate.uid === uid);
+    if (!shot) return;
+    const member = this.join(s, e, false);
+    const pin = member.pitch?.fire(e, shot.born, member.lane);
+    if (!pin) return;
+    const round = this.join(s, shot, false, pin.part);
+    round.release = {
+      x: pin.x - shot.x,
+      y: pin.y - round.lane + shot.y + round.def.h * 0.47,
+    };
+    round.x = pin.x;
+    round.y = pin.y;
   }
 
   /** Keeps a sun boiling at `time`, or swaps in a picture that has finished loading. */
@@ -210,6 +195,7 @@ export class CastView {
     time: number,
     actor: Player,
     span: number,
+    beat: number,
   ) {
     const { sprite, shadow, def } = member;
     const at = this.at;
@@ -221,7 +207,10 @@ export class CastView {
     const yaw =
       e.path.type === 'arc' ? 0.66 + 0.34 * ease.smoothstep(at.d / 61) : 1;
     const floor = member.lane - alleyRise(depth);
-    actor.update(e, at.d, time);
+    if (member.pitch) member.pitch.pose(e, at.d, time, beat);
+    else if (e.path.type === 'lob') actor.flail(time * 2.2);
+    else actor.update(e, at.d, time);
+    if (member.release) carryLob(e, time, member.release, at);
     member.x = at.x - at.side * depth;
     member.y = floor - at.y - tall * 0.47;
     sprite.position.set(member.x, member.y);
@@ -248,11 +237,12 @@ export class CastView {
     for (const e of s.enemies) {
       seen.add(e.uid);
       const undead = e.kind === 'boss' && e.actor === guest;
-      const member = this.join(e, undead);
+      const member = this.join(s, e, undead);
       const { player, sprite } = member;
       member.flash = Math.max(0, member.flash - dt);
       sampleEnemy(e, time, this.at);
-      if (player instanceof Player) this.perform(e, member, time, player, span);
+      if (player instanceof Player)
+        this.perform(e, member, time, player, span, s.grid.beat);
       else {
         this.refresh(s, e, player, time);
         this.pose(e, member, time, player);

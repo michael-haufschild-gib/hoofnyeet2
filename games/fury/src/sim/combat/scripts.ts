@@ -63,7 +63,7 @@ function throwShot(s: FuryState, e: Enemy, arrive: number, span: number) {
 }
 
 /** Seconds a lobbed shot is in the air: long enough to see it coming. */
-function lobSpan(beat: number) {
+export function lobSpan(beat: number) {
   return Math.max(0.9, beat * 2.5);
 }
 

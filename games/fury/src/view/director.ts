@@ -321,6 +321,8 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       return onKick(show, s, ev);
     case 'hit':
       return onHit(show, s, ev);
+    case 'shot':
+      return show.cast.fire(s, ev.owner, ev.uid);
     case 'kill':
       return onKill(show, ev);
     case 'blast':

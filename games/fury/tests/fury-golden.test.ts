@@ -26,7 +26,7 @@ function golden(name: string) {
 }
 
 void test('every golden log replays to its recorded checks and summary at the current RULES', () => {
-  assert.equal(goldens.size, 18);
+  assert.equal(goldens.size, 19);
   for (const [name, log] of goldens)
     assert.deepEqual(checkFuryGolden(log), [], name);
 });

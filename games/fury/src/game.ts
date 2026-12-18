@@ -1,9 +1,5 @@
 import { defineCatalog } from '../../../packages/assets/src/index';
-import {
-  type DeepReadonly,
-  machine,
-  type SaveSchema,
-} from '../../../packages/core/src/index';
+import { type DeepReadonly, machine } from '../../../packages/core/src/index';
 import {
   createHost,
   type FlowEvent,
@@ -18,13 +14,7 @@ import type { RenderHost } from '../../../packages/render/src/index';
 import { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
 import { FURY_INPUT } from './input';
-import {
-  bankFuryProgress,
-  defaultFurySave,
-  FURY_SAVE_KEY,
-  parseFurySave,
-  type FurySave,
-} from './save/save';
+import { bankFuryProgress, FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
 import type { FuryOptions } from './sim/fresh';
 import type { PerkId } from './sim/types/perk-ids';
@@ -90,25 +80,6 @@ export interface FuryTypes extends GameTypes {
   readonly command: FuryCommand;
   readonly screen: FuryScreen;
 }
-
-/** Untrusted envelope data as the text parseFurySave validates. */
-function saveText(raw: unknown) {
-  return typeof raw === 'object' && raw !== null ? JSON.stringify(raw) : null;
-}
-
-/**
- * Fury's save as the host stores it: version 1 under 'hoof-and-yeet:fury'.
- * The bare JSON earlier builds kept under FURY_SAVE_KEY is read when the
- * new key holds nothing, and never written again.
- */
-export const FURY_SAVE: SaveSchema<FurySave> = {
-  key: 'hoof-and-yeet:fury',
-  version: 1,
-  fresh: defaultFurySave,
-  parse: (raw) => parseFurySave(saveText(raw)),
-  migrate: {},
-  legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
-};
 
 /** The snapshot of `s`; `prev` itself while nothing it shows changed. */
 function furyUi(s: DeepReadonly<FuryState>, prev: FuryUi | null): FuryUi {

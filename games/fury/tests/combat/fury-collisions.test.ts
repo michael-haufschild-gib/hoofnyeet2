@@ -3,7 +3,7 @@ import test from 'node:test';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { resolveTap } from '../../src/sim/combat/kick';
 import { stepMissiles } from '../../src/sim/combat/missiles';
-import { enlist } from '../../src/sim/combat/scripts';
+import { marchingSheep } from './entrants';
 import { startRampage } from '../../src/sim/combat/slay';
 import { createFury } from '../../src/sim/sim';
 import { CONTACT, STRIKE } from '../../src/sim/tuning';
@@ -11,27 +11,8 @@ import type { FuryState } from '../../src/sim/types/types';
 
 /** Two arrivals close enough to touch or be hit in one step. */
 function pair(s: FuryState, at: number) {
-  const spawn = () =>
-    enlist(s, {
-      at,
-      side: 1,
-      kind: 'grunt',
-      actor: 'sheep',
-      v: 200,
-      hp: 1,
-      flips: 0,
-      ammo: 0,
-      cloak: false,
-      wait: false,
-      size: 1,
-      path: { type: 'march' },
-      next: 0,
-      owner: 0,
-      crossed: false,
-      count: 0,
-    });
-  const first = spawn();
-  const second = spawn();
+  const first = marchingSheep(s, at, 1);
+  const second = marchingSheep(s, at, 1);
   s.events.length = 0;
   return { first, second };
 }

@@ -3,6 +3,7 @@ import type { ActorId } from '../content/roster';
 import type { MutatorId } from '../gear/mutators';
 import type { Mods } from '../gear/mods';
 import type { GadgetId, PerkId } from './perk-ids';
+import type { SpecialAttack, SpecialId } from './special';
 import type { RealmId } from '../content/realms';
 
 /** -1 is the left of the pony (the HOOF pad), 1 the right (the YEET pad). */
@@ -121,6 +122,7 @@ export type Cause =
   | 'return'
   | 'perk'
   | 'super'
+  | 'special'
   | 'gas'
   | 'gadget'
   | 'trick';
@@ -160,6 +162,7 @@ export type SuperId =
 
 /** The power meter and what it has armed or set loose. */
 export interface Power {
+  special?: SpecialAttack;
   meter: number;
   /** 0..1: style banked towards the next rampage. */
   rage: number;
@@ -186,6 +189,7 @@ export type FuryEvent =
   | { type: 'kick'; side: Side; grade: Grade | 'whiff'; d: number; y: number }
   | {
       type: 'hit';
+      source?: 'special';
       uid: number;
       side: Side;
       grade: Grade;
@@ -217,6 +221,7 @@ export type FuryEvent =
   | { type: 'heal'; hearts: number }
   | { type: 'rampage'; on: boolean }
   | { type: 'armed'; weapon: SuperId }
+  | { type: 'special'; id: SpecialId; stage: 'ready' | 'fire' }
   | { type: 'super'; weapon: SuperId; side: Side }
   | { type: 'gadget'; id: GadgetId; side: Side; x: number; delay: number }
   | { type: 'trick'; id: TrickId; side: Side }
@@ -257,6 +262,7 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   heal: true,
   rampage: true,
   armed: true,
+  special: true,
   super: true,
   gadget: true,
   trick: true,
@@ -347,6 +353,8 @@ export interface Tally {
   kills: number;
   perfects: number;
   hits: number;
+  /** Replaced on contact so every checkpoint keeps its own charge. */
+  lastSpecial?: { readonly atHit: number; readonly uses: number };
   whiffs: number;
   coins: number;
   bosses: number;
@@ -421,7 +429,7 @@ export interface FuryState {
   events: FuryEvent[];
   uid: number;
   /** Taps the controller has delivered but the simulation has not judged yet. */
-  inbox: Side[];
+  inbox: (Side | 'S')[];
   /** First run ever: the opening wave waits for the player. */
   tutorial: boolean;
 }

@@ -1,3 +1,5 @@
+import type { SaveSchema } from '../../../../packages/core/src/index';
+import { SPECIAL_COST } from '../sim/types/special';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
@@ -63,7 +65,7 @@ function dailyOf(source: object): FurySave['daily'] {
 }
 
 function tallyOf(source: object): Tally {
-  return {
+  const tally: Tally = {
     score: count(source, 'score', 0),
     combo: 0,
     bestCombo: count(source, 'bestCombo', 0),
@@ -80,6 +82,13 @@ function tallyOf(source: object): Tally {
     tricks: count(source, 'tricks', 0),
     style: count(source, 'style', 0),
   };
+  const receipt: unknown = Reflect.get(source, 'lastSpecial');
+  if (typeof receipt !== 'object' || !receipt) return tally;
+  const atHit = count(receipt, 'atHit', 0);
+  const uses = count(receipt, 'uses', 0);
+  if (uses > 0 && uses * SPECIAL_COST <= atHit && atHit <= tally.hits)
+    tally.lastSpecial = { atHit, uses };
+  return tally;
 }
 
 function perksOf(value: unknown): PerkId[] {
@@ -139,6 +148,29 @@ export function parseFurySave(text: string | null): FurySave {
     feats: featsOf(parsed),
   };
 }
+
+function decode(raw: unknown) {
+  const text =
+    typeof raw === 'object' && raw !== null ? JSON.stringify(raw) : null;
+  return parseFurySave(text);
+}
+
+/** Version one players earned kicks, but could never have spent them. */
+function fromVersionOne(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.tally.lastSpecial;
+  return save;
+}
+
+/** The host upgrades the original unwrapped save and both envelope versions. */
+export const FURY_SAVE: SaveSchema<FurySave> = {
+  key: 'hoof-and-yeet:fury',
+  version: 2,
+  fresh: defaultFurySave,
+  parse: decode,
+  migrate: { 1: fromVersionOne },
+  legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
+};
 
 /**
  * Folds what happened since the last banking into the save. `earlier` is the

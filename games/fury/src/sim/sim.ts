@@ -32,6 +32,7 @@ import {
 import type { ActorId } from './content/roster';
 import { enlist, stepScripts } from './combat/scripts';
 import { rampage, perkFired, startRampage } from './combat/slay';
+import { fireSpecial, stepSpecial } from './combat/special';
 import { pickSuper, stepSuper } from './combat/supers';
 import { SPAWN, STEP, STRIKE } from './tuning';
 import type { FuryState, Note, Phase, Side } from './types/types';
@@ -79,9 +80,9 @@ export function furyLevel(s: FuryState) {
 }
 
 /** Hands a tap to the simulation, which judges it on its next step. */
-export function tapFury(s: FuryState, side: Side) {
+export function tapFury(s: FuryState, button: Side | 'S') {
   if (s.phase === 'dead' || s.phase === 'pick' || s.phase === 'travel') return;
-  s.inbox.push(side);
+  s.inbox.push(button);
 }
 
 function enter(s: FuryState, phase: Phase) {
@@ -368,7 +369,10 @@ function drainInbox(s: FuryState) {
     pony.queued[side] = null;
     if (s.time <= queued.until) resolveTap(s, side, queued.bided);
   }
-  for (const side of s.inbox.splice(0)) resolveTap(s, side);
+  for (const button of s.inbox.splice(0)) {
+    if (button === 'S') fireSpecial(s);
+    else resolveTap(s, button);
+  }
 }
 
 function settleRampage(s: FuryState) {
@@ -388,6 +392,7 @@ export function stepFury(s: FuryState) {
   spawnDue(s);
   for (const e of s.enemies) placeEnemy(e, s.time);
   drainInbox(s);
+  stepSpecial(s);
   stepSuper(s);
   stepMissiles(s);
   stepGadgets(s);

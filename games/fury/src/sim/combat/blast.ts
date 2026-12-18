@@ -21,6 +21,7 @@ const HOOFWORK: readonly Cause[] = [
   'rampage',
   'trick',
   'super',
+  'special',
   'return',
 ];
 

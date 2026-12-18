@@ -1,3 +1,5 @@
+import { SPECIAL_COST } from '../types/special';
+import { nextSpecial } from './charge';
 import { RAMPAGE_TIME, REACH } from '../tuning';
 import type { PerkId } from '../types/perk-ids';
 import type { Cause, Enemy, EnemyKind, FuryState, Grade } from '../types/types';
@@ -174,6 +176,11 @@ const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 300, 400, 500];
 export function growCombo(s: FuryState) {
   s.tally.combo += 1;
   s.tally.hits += 1;
+  if (
+    !s.meter.special &&
+    s.tally.hits - (s.tally.lastSpecial?.atHit ?? 0) === SPECIAL_COST
+  )
+    s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
   s.tally.bestCombo = Math.max(s.tally.bestCombo, s.tally.combo);
   if (MILESTONES.includes(s.tally.combo))
     s.events.push({ type: 'combo', n: s.tally.combo });

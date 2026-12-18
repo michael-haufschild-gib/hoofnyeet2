@@ -4,8 +4,8 @@ import { choosePerk, createFury, rerollPerks, stepFury, tapFury } from './sim';
 import { RULES, STEP } from './tuning';
 import type { FuryEvent, FuryState } from './types/types';
 
-/** A logged input: tap left, tap right, take the offered perk at `pick`, reroll. */
-export type FuryAction = 'L' | 'R' | { pick: number } | 'X';
+/** A logged input: tap left, tap right, special, take the offered perk at `pick`, reroll. */
+export type FuryAction = 'L' | 'R' | 'S' | { pick: number } | 'X';
 
 /** Sim steps per second. */
 const HZ = Math.round(1 / STEP);
@@ -52,6 +52,7 @@ export function summarizeFury(
 export function applyFury(s: FuryState, action: FuryAction) {
   if (action === 'L') tapFury(s, -1);
   else if (action === 'R') tapFury(s, 1);
+  else if (action === 'S') tapFury(s, 'S');
   else if (action === 'X') rerollPerks(s);
   else choosePerk(s, action.pick);
 }

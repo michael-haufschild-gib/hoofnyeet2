@@ -37,7 +37,7 @@ import { layoutOf } from './fury-probes';
 
 /** A player past the tutorial, so the title goes straight to a run. */
 const RETURNING = { tutorialDone: true, runs: 3 };
-/** The host's own save key (games/fury/src/game.ts#FURY_SAVE); while it is empty the title reads FURY_SAVE_KEY. */
+/** The host's own save key (games/fury/src/save/save.ts#FURY_SAVE); while it is empty the title reads FURY_SAVE_KEY. */
 const HOST_SAVE_KEY = 'hoof-and-yeet:fury';
 /** Ticks into a level its painting is matched at: on screen, before the fight fills the sky. */
 const SEEN_TICK = 60;

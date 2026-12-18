@@ -17,20 +17,12 @@
  * It also exports `runner`, Fury's side of tooling/golden/runner.ts, which
  * golden:update (tooling/golden/update.ts) re-records through.
  */
-import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { RULES } from '../src/sim/tuning.ts';
 import { hashSeed, random } from '../../../packages/core/src/index.ts';
-import {
-  collectorBot,
-  perfectBot,
-  quitterBot,
-  recordFury,
-  rerollBot,
-  sloppyBot,
-  whiffBot,
-} from '../tests/support/fury-bot.ts';
+import { collectorBot, recordFury } from '../tests/support/fury-bot.ts';
+import { FURY_BOTS, FURY_STOPS, furyRecipes } from './fury-recipes.mjs';
 import {
   canonicalJson,
   checkFuryGolden,
@@ -54,78 +46,6 @@ const GOLDENS = join(TESTS, 'golden/fury');
 const CHECKPOINTS = join(TESTS, 'fixtures/fury-checkpoints.json');
 const BALANCE = 'games/fury/scripts/fury-balance.mjs';
 
-/** Resumed goldens start here: guest bosses, the sun, laps 2 and 3, the eve of overtime, overtime, its second lap. */
-const STOPS = [8, 11, 12, 24, 35, 36, 48];
-
-const BOTS = {
-  perfect: () => perfectBot,
-  reroll: () => rerollBot,
-  sloppy: (bot) => sloppyBot(bot.seed),
-  whiff: (bot) => whiffBot(bot.seed),
-  quitter: (bot) => quitterBot(bot.tick),
-};
-
-const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
-
-/** Goldens in recording order; `until` is the stop that ends one, null = death. */
-function recipes() {
-  const { checkpoints } = readJson(CHECKPOINTS);
-  const resume = (stop) => {
-    const from = checkpoints.find((c) => c.stop === stop);
-    if (!from) throw new Error('no checkpoint at stop ' + stop);
-    return { seed: from.seed, resume: from };
-  };
-  const perfect = (name, options, until) => ({
-    name,
-    bot: { name: 'perfect', until },
-    options,
-  });
-  const again = (earlier) => ({
-    seed: earlier.state.seed,
-    resume: earlier.state.checkpoint,
-  });
-  return [
-    perfect('perfect-11-l4', { seed: 11 }, 4),
-    ...[11, 2024, 90210].map((seed) =>
-      perfect(`perfect-${seed}-l8`, { seed }, 8),
-    ),
-    {
-      name: 'sloppy-2024',
-      bot: { name: 'sloppy', seed: 7, until: 3 },
-      options: { seed: 2024 },
-    },
-    {
-      name: 'whiff-stop35',
-      bot: { name: 'whiff', seed: 3, until: 36 },
-      options: resume(35),
-    },
-    {
-      name: 'reroll-90210',
-      bot: { name: 'reroll', until: 3 },
-      options: { seed: 90210 },
-    },
-    {
-      name: 'death-stop08',
-      bot: { name: 'quitter', tick: 1200, until: null },
-      options: resume(8),
-    },
-    {
-      name: 'again-stop08',
-      bot: { name: 'perfect', until: 9, after: 'death-stop08' },
-      options: (done) => again(done.get('death-stop08')),
-    },
-    perfect('daily-2026-12-16', { seed: hashSeed('fury-daily:2026-12-16') }, 2),
-    perfect('tutorial-11', { seed: 11, tutorial: true }, 1),
-    ...STOPS.map((stop) =>
-      perfect(
-        `resume-stop${String(stop).padStart(2, '0')}`,
-        resume(stop),
-        stop + 1,
-      ),
-    ),
-  ];
-}
-
 function play(recipe, done) {
   const options =
     typeof recipe.options === 'function'
@@ -135,7 +55,7 @@ function play(recipe, done) {
   const stop = (s) => until !== null && s.stop >= until;
   const recording = recordFury(
     options,
-    BOTS[recipe.bot.name](recipe.bot),
+    FURY_BOTS[recipe.bot.name](recipe.bot),
     stop,
   );
   const header = {
@@ -295,7 +215,7 @@ function hashVectors() {
 function playGoldens() {
   const done = new Map();
   const goldens = new Map();
-  for (const recipe of recipes()) {
+  for (const recipe of furyRecipes(CHECKPOINTS)) {
     const { recording, golden } = play(recipe, done);
     done.set(recipe.name, recording);
     goldens.set(recipe.name, golden);
@@ -314,7 +234,7 @@ export const runner = {
   rules: RULES,
   rulesSource: 'games/fury/src/sim/tuning.ts#RULES',
   dir: GOLDENS,
-  names: () => recipes().map((recipe) => recipe.name),
+  names: () => furyRecipes(CHECKPOINTS).map((recipe) => recipe.name),
   play: playGoldens,
   replayProblems: checkFuryGolden,
   write: writeGoldens,
@@ -352,7 +272,7 @@ async function checkpoints() {
   const bot = collectorBot(['defib', 'helmet', 'bees', 'beans']);
   const found = [];
   let resume = null;
-  for (let stop = 0, deaths = 0; stop < Math.max(...STOPS);) {
+  for (let stop = 0, deaths = 0; stop < Math.max(...FURY_STOPS);) {
     const run = recordFury({ seed: 11, resume }, bot, (s) => s.stop > stop);
     resume = run.state.checkpoint;
     if (run.state.phase === 'dead') {
@@ -361,7 +281,7 @@ async function checkpoints() {
       continue;
     }
     stop = run.state.stop;
-    if (STOPS.includes(stop)) found.push(resume);
+    if (FURY_STOPS.includes(stop)) found.push(resume);
   }
   await writeGenerated(CHECKPOINTS, {
     about:

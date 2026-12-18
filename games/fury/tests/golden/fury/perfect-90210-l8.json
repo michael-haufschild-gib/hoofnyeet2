@@ -2,17 +2,17 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 5,
+    "rules": 6,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 5,
-      "from": 4,
-      "reason": "Apply all direct hits of a cleave before its splash, then ignore enemies already killed on the same step so they cannot be hit, bounce or detonate again.",
+      "rules": 6,
+      "from": 5,
+      "reason": "Five connected kicks bank Assquake, Dung Fu or Meat Copter. A logged S releases it without stealing a leg, weapon or Rampage, and empty swings keep their charge.",
       "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 4, "rows": 72, "outside": [] }
+      "balance": { "seeds": 200, "baselineRules": 5, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "perfect", "until": 8 },
@@ -263,7 +263,7 @@
     [1200, "f172fa71c88f20f6", "bb0d884854caf744"],
     [1320, "a3d9e29ace7e0ac0", "59f41bb99887282a"],
     [1440, "cbcb6fbf58c7881e", "8d19f3dafdd1b90c"],
-    [1560, "710156160f94b2c0", "86ef3cdb60ee6514"],
+    [1560, "710156160f94b2c0", "64fdb97574c3bd6e"],
     [1680, "d4aaaa1e4be52b74", "b273fac8f78dfde4"],
     [1800, "747adb186a00823c", "d6925cd9114a50c4"],
     [1920, "9a9e1f399e341a1a", "859413de46f4ecb4"],

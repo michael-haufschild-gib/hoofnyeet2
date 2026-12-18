@@ -18,12 +18,11 @@ import { HeldFrames, holdPlatform } from '../debug';
 import {
   createFuryHost,
   furyAudio,
-  FURY_SAVE,
   furyGame,
   type FuryTypes,
   prepareFury,
 } from '../game';
-import type { FurySave } from '../save/save';
+import { FURY_SAVE, type FurySave } from '../save/save';
 import type { FuryOptions } from '../sim/fresh';
 import type { Checkpoint, FuryState } from '../sim/types/types';
 import { FuryArena, readBoot, shareRun } from './fury-arena';

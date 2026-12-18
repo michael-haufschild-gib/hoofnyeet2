@@ -1,6 +1,7 @@
 import { random } from '../../../../packages/core/src/index';
 import { applyFury, type FuryAction } from '../../src/sim/def';
 import type { FuryOptions } from '../../src/sim/fresh';
+import { specialReady } from '../../src/sim/combat/charge';
 import { kickable } from '../../src/sim/combat/kick';
 import type { PerkId } from '../../src/sim/types/perk-ids';
 import { createFury, rerollCost, stepFury } from '../../src/sim/sim';
@@ -32,6 +33,13 @@ export const perfectBot: FuryBot = (s, act) => {
   if (s.phase === 'pick') act({ pick: 0 });
   for (const side of SIDES)
     if (s.enemies.some((e) => ripe(s, e, side))) act(TAP[side]);
+};
+
+/** Spends every charged special on the first incoming threat, then plays normally. */
+export const specialBot: FuryBot = (s, act) => {
+  const incoming = (e: Enemy) => e.kind !== 'vip' && !e.crossed && e.d <= 270;
+  if (specialReady(s) && s.enemies.some(incoming)) act('S');
+  perfectBot(s, act);
 };
 
 /** Plays perfectly, but rerolls twice when it can pay and takes the last perk. */

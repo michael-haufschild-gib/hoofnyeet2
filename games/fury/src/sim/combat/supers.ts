@@ -79,7 +79,6 @@ export function unleash(s: FuryState, side: Side) {
     chain: 0,
   };
   const pony = s.pony;
-  pony.aim = side;
   pony.invuln = Math.max(pony.invuln, s.time + SWEEP_TIME);
   pony.lastKick = { at: s.time, side, grade: 'perfect', y: 0 };
   s.events.push({ type: 'super', weapon, side });

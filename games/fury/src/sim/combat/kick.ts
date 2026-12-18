@@ -139,7 +139,6 @@ function whiff(s: FuryState, side: Side, free: boolean) {
   const streak = flail(s);
   const excused = !rampage(s) && s.time <= pony.excused[side];
   const grade = excused ? 'good' : 'whiff';
-  pony.aim = side;
   pony.lastKick = { at: s.time, side, grade, y: 0 };
   s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
   if (free) return;
@@ -183,10 +182,11 @@ function bide(s: FuryState, side: Side) {
   if (patience <= 0 || rampage(s)) return false;
   if (s.time - s.pony.lastKick.at < SETTLE) return false;
   const reach = REACH * s.mods.reach;
-  const waits = s.enemies
-    .filter((e) => walksIn(e, side))
-    .map((e) => (e.d - reach) / Math.max(1, e.v));
-  const soonest = Math.min(...waits);
+  let soonest = patience + STEP;
+  for (const e of s.enemies) {
+    if (!walksIn(e, side)) continue;
+    soonest = Math.min(soonest, (e.d - reach) / Math.max(1, e.v));
+  }
   if (soonest > patience) return false;
   const pony = s.pony;
   pony.locks[side] = s.time + Math.max(STEP, soonest);
@@ -258,7 +258,6 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   const rage = rampage(s);
   const grade = judgeKick(s, first, rage);
   const pony = s.pony;
-  pony.aim = side;
   pony.whiffs = 0;
   pony.locks[side] = s.time + KICK_LOCK;
   pony.lastKick = { at: s.time, side, grade, y: first.y };
@@ -292,12 +291,19 @@ function tapWhileLocked(s: FuryState, side: Side, free: boolean) {
   queued[side] = free ? { ...next, free: true } : next;
 }
 
+/** Turn on the actual press, even when this leg needs another beat to fire. */
+export function resolveTap(s: FuryState, side: Side) {
+  s.pony.aim = side;
+  s.pony.aimedAt = s.time;
+  swing(s, side);
+}
+
 /**
  * Judges one tap. A tap on a locked leg waits briefly for it; a tap with
  * nothing in reach is a whiff, which costs the streak and locks that leg for
  * a moment. A tap already `held` for its victim is not held again.
  */
-export function resolveTap(
+function swing(
   s: FuryState,
   side: Side,
   held = false,
@@ -331,6 +337,6 @@ export function releaseWaitingTaps(s: FuryState) {
     const queued = pony.queued[side];
     if (!queued || s.time < pony.locks[side]) continue;
     pony.queued[side] = null;
-    if (s.time <= queued.until) resolveTap(s, side, queued.bided, queued.free);
+    if (s.time <= queued.until) swing(s, side, queued.bided, queued.free);
   }
 }

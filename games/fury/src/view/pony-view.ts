@@ -275,6 +275,10 @@ export class PonyView {
     return {
       time,
       kick: dancing ? jigKick(time) : null,
+      gather:
+        !expressive && s.pony.queued[s.pony.aim]
+          ? Math.min(1, 0.32 + (time - s.pony.aimedAt) * 10)
+          : 0,
       hitAt: this.hitAt,
       hitSide: this.localHit(),
       rampage: !expressive && rampage(s),
@@ -328,7 +332,8 @@ export class PonyView {
     const face = this.facing;
     const rear = this.marks[face === 1 ? -1 : 1];
     const far = this.marks[face];
-    const split = Math.abs(far.at - rear.at) <= CONTACT_TIME + 1e-7;
+    // A held counter can land on the far side after the player has turned away.
+    const split = rear.at - far.at <= CONTACT_TIME + 1e-7;
     const a = this.feet[-1].apply(this.pose, time, rear, face, split);
     const b = this.feet[1].apply(this.pose, time, far, face, split);
     this.view.zIndex = a || b ? CONTACT_LANE + 1 : 7;
@@ -370,7 +375,8 @@ export class PonyView {
       this.act.kind === 'dance' &&
       this.act.left > 0 &&
       s.meter.special === undefined &&
-      time - s.pony.lastKick.at >= 0.3;
+      time - Math.max(s.pony.lastKick.at, s.pony.aimedAt) >= 0.3 &&
+      !s.pony.queued[s.pony.aim];
     this.turn(s, time, dancing);
     this.moves.update(s, this.hitAt, this.localHit());
     this.repaint(s.stop);

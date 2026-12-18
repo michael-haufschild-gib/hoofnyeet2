@@ -119,7 +119,7 @@ class LegPad {
   update(s: FuryState, layout: Layout, lane: Incoming, dt: number) {
     const side = this.side;
     const box = layout.pads[side === -1 ? 'L' : 'R'];
-    if (s.pony.queued[side]?.bided) this.cap.press();
+    if (s.pony.queued[side]) this.cap.press();
     if (this.cap.lay(box, side === -1 ? HOOF : YEET, dt))
       this.resize(box, layout.board.density);
     this.stains.lay(box, this.cap.faceHeight, dt);

@@ -94,7 +94,7 @@ export class DoubleTake {
   watch(s: FuryState, time: number): Side {
     const rear = s.pony.aim === 1 ? -1 : 1;
     if (s.phase !== 'boss' || s.meter.special) return rear;
-    const last = s.pony.lastKick.at;
+    const last = Math.max(s.pony.aimedAt, s.pony.lastKick.at);
     if (last >= s.since || time - last < 0.35) return rear;
     const beat = (time - s.since) / s.grid.beat;
     if (beat < 0.7 || beat >= 3.2) return rear;

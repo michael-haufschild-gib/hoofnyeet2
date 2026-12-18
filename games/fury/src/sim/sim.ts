@@ -377,11 +377,13 @@ export function choosePerk(s: FuryState, index: number) {
 function drainInbox(s: FuryState) {
   const primed = primeDetonation(s);
   releaseWaitingTaps(s);
+  if (s.inbox.length === 0) return;
   const hits = s.tally.hits;
-  for (const button of s.inbox.splice(0)) {
+  for (const button of s.inbox) {
     if (button === 'S') fireSpecial(s);
     else resolveTap(s, button);
   }
+  s.inbox.length = 0;
   if (primed && s.tally.hits > hits) launchDetonation(s);
 }
 

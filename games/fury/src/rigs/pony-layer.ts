@@ -46,6 +46,8 @@ export interface PonyPoseInput {
   readonly time: number;
   /** The last kick, or null before any. */
   readonly kick: PonyKick | null;
+  /** How far the near heel is tucked under the belly while a kick waits. */
+  readonly gather?: number;
   /** When the last hit landed, s, or null before any. */
   readonly hitAt: number | null;
   /** Which side the blow came from. */
@@ -232,6 +234,15 @@ function poseHead(
   if (head >= 0) p.attachment[at.headSlot] = head;
 }
 
+/** Wind up over planted forefeet, leaving the other hind leg free to connect. */
+function windUp(p: Pose, at: PonyTargets, amount: number) {
+  plus(p.local, at.legTurns[1] ?? -1, -0.94 * amount);
+  plus(p.local, at.tip, 0.12 * amount);
+  plus(p.local, at.tailTurn, -0.41 * amount);
+  plus(p.local, at.headTurn, 0.16 * amount);
+  plus(p.local, at.shiftX, 5 * amount);
+}
+
 /**
  * The pony's live pose as a Procedural layer for rig `r` (PONY), its
  * indexes resolved here once; run it after sample or setupPose and before
@@ -250,5 +261,6 @@ export function ponyPoseLayer(r: Rig): Procedural<PonyPoseInput> {
     plus(p.local, at.tailTurn, dmath.sin(input.time * 3.1) * 0.18 - kick * 0.9);
     poseLegs(p, at, kick, high, input.time);
     poseHead(p, at, kick, input);
+    if (input.gather) windUp(p, at, input.gather);
   };
 }

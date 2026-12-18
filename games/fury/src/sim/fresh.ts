@@ -103,6 +103,7 @@ export function blankFury(options: FuryOptions): FuryState {
       maxHearts: hearts,
       mendAt: 0,
       aim: -1,
+      aimedAt: -9,
       locks: { [-1]: 0, 1: 0 },
       whiffs: 0,
       invuln: 0,

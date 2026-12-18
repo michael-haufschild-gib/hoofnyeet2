@@ -353,8 +353,10 @@ export interface Pony {
   maxHearts: number;
   /** Sim time at which it next shakes off one hit. */
   mendAt: number;
-  /** Direction of the last kick. The pony faces away from it. */
+  /** The latest pressed lane. Releasing an older kick must not turn the pony back. */
   aim: Side;
+  /** Sim seconds of that press, including a swing still gathering. */
+  aimedAt: number;
   /**
    * Per leg, the sim time until which it cannot kick. The legs are
    * independent, so alternating taps never wait for each other.

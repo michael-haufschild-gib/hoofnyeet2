@@ -162,7 +162,8 @@ export class PonyAttacks {
   /** Start the correct leg on the tap's actual tick, even between draws. */
   kick(s: FuryState, ev: Kick) {
     const both =
-      ev.side !== this.lastSide && s.step - this.heels.tick <= SPLIT_TICKS;
+      ev.side !== s.pony.aim ||
+      (ev.side !== this.lastSide && s.step - this.heels.tick <= SPLIT_TICKS);
     this.lastSide = ev.side;
     const high = ev.type === 'kick' && ev.y >= AIR;
     const rapid = s.step - this.body.tick < 17;

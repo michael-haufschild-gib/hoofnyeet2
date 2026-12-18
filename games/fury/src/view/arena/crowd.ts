@@ -1,8 +1,8 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import type { RealmId } from '../../sim/content/realms';
 import type { FuryArt } from '../art';
-import { stained } from './litter';
-import { bringsSign, Placards } from './placards';
+import { Placards } from './placards';
+import { AudienceEyes, seatVariation, Spectator } from './stands/acting';
 import { TRACKSIDE } from './supporters';
 
 /** The crowd stands a row back, so it is drawn this much smaller. */
@@ -11,13 +11,6 @@ const DEPTH = 0.78;
 const SPACING = 128;
 const RAIL = 1024;
 const GRAVITY = 2600;
-
-interface Fan {
-  blood: number;
-  color: number;
-  /** Seconds until a fan knocked out of its seat climbs back. */
-  out: number;
-}
 
 interface Flyer {
   sprite: Sprite;
@@ -30,83 +23,91 @@ interface Flyer {
 export interface CrowdFrame {
   time: number;
   dt: number;
-  /** World units visible either side of the pony. */
+  /** How far stray bodies can hit fans beyond the screen. */
   half: number;
+  /** World units visible either side of the pony, including camera movement. */
+  edge: number;
   scroll: number;
   /** How far through the current beat the music is, 0..1. */
   phase: number;
 }
 
-function hash(n: number) {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-/**
- * Spectators behind the fence. They bob to the music, do the wave for a good
- * kick, wear whatever sprays over them and get knocked flying by stray bodies.
- */
+/** Spectators behind the fence. Stray bodies leave a gap in the chorus. */
 export class Crowd {
   readonly view = new Container();
   private readonly seats: Sprite[] = [];
   private readonly rails: Sprite[] = [];
   private readonly flyers: Flyer[] = [];
-  private readonly fans = new Map<number, Fan>();
+  private readonly fans = new Map<number, Spectator>();
   private readonly stands = new Container();
   private readonly fence = new Container();
   private readonly air = new Container();
+  private readonly eyes = new AudienceEyes();
   private readonly placards = new Placards();
   private readonly art: FuryArt;
   private realm: RealmId = 'farm';
-  private wave = { at: -9, x: 0 };
+  private rail = Texture.EMPTY;
+  private rattle = -9;
+  private struck = 0;
   private frenzy = 0;
   private first = 0;
   private scroll = 0;
   private clock = 0;
+  private edge = 0;
 
   constructor(art: FuryArt) {
     this.art = art;
     this.view.scale.set(DEPTH);
-    this.view.addChild(this.stands, this.placards.view, this.fence, this.air);
+    this.view.addChild(
+      this.stands,
+      this.eyes.view,
+      this.placards.view,
+      this.fence,
+      this.air,
+    );
   }
 
   /** Seats a new world's crowd behind a new fence. */
   setRealm(id: RealmId) {
     this.realm = id;
     this.fans.clear();
+    this.frenzy = 0;
+    this.rattle = -9;
     // A resize can leave seats outside the next frame's loop. The previous
     // world's actor sheet is only kept alive through the sky transition.
     for (const seat of this.seats) {
       seat.visible = false;
       seat.texture = Texture.EMPTY;
     }
-    for (const flyer of this.flyers) flyer.sprite.destroy();
-    this.flyers.length = 0;
-    this.placards.begin();
-    this.placards.end();
-    const rail = this.art.rail(id);
-    for (const sprite of this.rails) sprite.texture = rail;
+    for (const flyer of this.flyers) {
+      flyer.sprite.visible = false;
+      flyer.sprite.texture = Texture.EMPTY;
+    }
+    this.eyes.begin();
+    this.eyes.end();
+    this.placards.setRealm(id);
+    this.rail = this.art.rail(id);
+    for (const sprite of this.rails) sprite.texture = this.rail;
   }
 
   private fan(cell: number) {
-    let fan = this.fans.get(cell);
-    if (!fan) {
-      fan = { blood: 0, color: 0xffffff, out: 0 };
-      this.fans.set(cell, fan);
-    }
-    return fan;
-  }
-
-  private texture(cell: number) {
+    const known = this.fans.get(cell);
+    if (known) return known;
     const crowd = TRACKSIDE[this.realm].crowd;
-    const who = crowd[Math.floor(hash(cell) * crowd.length)] ?? crowd[0];
-    if (!who) return this.art.fan('cowFan');
-    return 'fan' in who ? this.art.fan(who.fan) : this.art.actor(who.actor);
+    const who = crowd[Math.floor(seatVariation(cell) * crowd.length)];
+    const fan = new Spectator(this.art, cell, who ?? { fan: 'cowFan' });
+    this.fans.set(cell, fan);
+    return fan;
   }
 
   /** Starts a wave that spreads out from a world position. */
   cheer(x: number) {
-    this.wave = { at: this.clock, x: x / DEPTH + this.scroll };
+    const at = x / DEPTH + this.scroll;
+    for (let i = 0; i < this.seats.length; i++) {
+      if (!this.seats[i]?.visible) continue;
+      const cell = this.first + i;
+      this.fan(cell).cheer(this.clock, at - cell * SPACING);
+    }
   }
 
   /** Sends the whole stand wild for a while. */
@@ -120,12 +121,13 @@ export class Crowd {
     const from = Math.floor((at - 190) / SPACING);
     const to = Math.ceil((at + 190) / SPACING);
     for (let cell = from; cell <= to; cell += 1) {
-      const reach = 1 - Math.abs(cell * SPACING - at) / 190;
+      const dx = cell * SPACING - at;
+      const reach = 1 - Math.abs(dx) / 190;
       if (reach <= 0) continue;
-      const fan = this.fan(cell);
-      fan.blood = Math.min(0.85, fan.blood + amount * reach);
-      fan.color = color;
+      const away = Math.sign(dx) || Math.sign(x) || 1;
+      this.fan(cell).splash(this.clock, away, color, amount * reach);
     }
+    if (amount > 0.15) this.ring(at);
   }
 
   /** Blows every fan in view out of the stand. */
@@ -133,90 +135,138 @@ export class Crowd {
     this.seats.forEach((seat, index) => {
       if (seat.visible) this.knock(seat.x * DEPTH, index % 2 === 0 ? 1 : -1);
     });
+    this.ring(this.scroll);
+  }
+
+  private take(texture: Texture) {
+    for (const flyer of this.flyers) {
+      if (flyer.sprite.visible) continue;
+      flyer.sprite.texture = texture;
+      flyer.sprite.visible = true;
+      return flyer;
+    }
+    const sprite = new Sprite(texture);
+    sprite.anchor.set(0.5);
+    this.air.addChild(sprite);
+    const flyer = { sprite, vx: 0, vy: 0, spin: 0 };
+    this.flyers.push(flyer);
+    return flyer;
+  }
+
+  // Rain can knock a spectator out after the crowd's update. A recycled
+  // sprite needs its new visibility on launch, before the next physics step.
+  private track(sprite: Sprite) {
+    const radius = (sprite.width + sprite.height) * 0.5;
+    sprite.renderable = Math.abs(sprite.x) < this.edge + radius;
+  }
+
+  private launch(seat: Sprite, cell: number, dir: number) {
+    const flyer = this.take(seat.texture);
+    const sprite = flyer.sprite;
+    const half = seat.height * 0.5;
+    sprite.scale.copyFrom(seat.scale);
+    sprite.position.set(
+      seat.x + half * Math.sin(seat.rotation),
+      seat.y - half * Math.cos(seat.rotation),
+    );
+    sprite.rotation = seat.rotation;
+    sprite.tint = seat.tint;
+    this.track(sprite);
+    flyer.vx = dir * (260 + seatVariation(cell + this.clock) * 500);
+    flyer.vy = -(900 + seatVariation(cell * 3 + this.clock) * 600);
+    flyer.spin = dir * (8 + seatVariation(cell * 7) * 10);
+    if (seat.tint === 0xffffff || seatVariation(cell + 8) < 0.48) return;
+    const tooth = this.take(this.art.common('carnage/tooth'));
+    tooth.sprite.scale.set(24 / tooth.sprite.texture.height);
+    tooth.sprite.position.set(sprite.x, sprite.y - 12);
+    tooth.sprite.rotation = seat.rotation;
+    tooth.sprite.tint = 0xffffff;
+    this.track(tooth.sprite);
+    tooth.vx = -flyer.vx * 0.45;
+    tooth.vy = -720;
+    tooth.spin = -flyer.spin * 1.4;
   }
 
   /** Knocks the fan nearest a world position out of the stand. */
   knock(x: number, dir: number) {
     const cell = Math.round((x / DEPTH + this.scroll) / SPACING);
-    const fan = this.fan(cell);
     const seat = this.seats[cell - this.first];
-    if (fan.out > 0 || !seat?.visible) return false;
+    if (!seat?.visible) return false;
+    const fan = this.fan(cell);
+    if (fan.out > 0) return false;
+    // A body can hit an offscreen seat hard enough to send it back into view.
+    if (!seat.renderable) fan.pose(seat, this.clock, 0, 0, this.frenzy);
+    this.launch(seat, cell, dir);
+    seat.visible = false;
+    this.eyes.drop(seat);
+    this.placards.drop(cell);
     fan.out = 4;
-    const sprite = new Sprite(seat.texture);
-    sprite.anchor.set(0.5);
-    sprite.setSize(seat.width, seat.height);
-    sprite.position.set(seat.x, seat.y - seat.height / 2);
-    sprite.tint = seat.tint;
-    this.air.addChild(sprite);
-    this.flyers.push({
-      sprite,
-      vx: dir * (260 + hash(cell + this.clock) * 500),
-      vy: -(900 + hash(cell * 3 + this.clock) * 600),
-      spin: dir * (8 + hash(cell * 7) * 10),
-    });
+    this.fans.get(cell - 1)?.flinch(this.clock, -1, 0.74);
+    this.fans.get(cell + 1)?.flinch(this.clock, 1, 0.74);
+    this.ring(cell * SPACING);
     return true;
   }
 
-  private hop(cell: number, x: number) {
-    const t =
-      (this.clock - this.wave.at - Math.abs(x - this.wave.x) / 2400) / 0.5;
-    const wave = t > 0 && t < 1 ? Math.sin(Math.PI * t) * 34 : 0;
-    const wild =
-      this.frenzy > 0
-        ? Math.abs(Math.sin(this.clock * 11 + cell * 1.7)) * 24
-        : 0;
-    return Math.max(wave, wild);
-  }
-
-  private seat(sprite: Sprite, cell: number, phase: number) {
-    const fan = this.fans.get(cell);
-    const out = fan?.out ?? 0;
-    const texture = this.texture(cell);
-    sprite.visible = out < 0.35 && texture.width > 1;
+  private seat(sprite: Sprite, cell: number, frame: CrowdFrame) {
+    const fan = this.fan(cell);
+    sprite.visible = fan.out < 0.35 && fan.picture.width > 1;
     if (!sprite.visible) return;
-    sprite.texture = texture;
-    const x = cell * SPACING;
-    const tall = 76 + hash(cell + 9) * 22;
-    const climb = out > 0 ? 1 - out / 0.35 : 1;
-    const sway = Math.sin(this.clock * 3.2 + cell * 2.1);
-    const bob = 2 - 2 * Math.cos((phase + hash(cell + 3)) * Math.PI * 2);
-    sprite.setSize((tall * texture.width) / texture.height, tall * climb);
-    sprite.position.set(x - this.scroll, -12 - bob - this.hop(cell, x));
-    sprite.rotation = sway * 0.05;
-    sprite.tint =
-      fan && fan.blood > 0 ? stained(fan.color, fan.blood) : 0xffffff;
-    if (out === 0 && bringsSign(cell)) this.placards.hold(cell, sprite);
+    sprite.texture = fan.picture;
+    sprite.x = cell * SPACING - this.scroll;
+    sprite.renderable = Math.abs(sprite.x) <= this.edge + fan.reach;
+    if (!sprite.renderable) return;
+    fan.pose(sprite, frame.time, frame.dt, frame.phase, this.frenzy);
+    this.eyes.watch(this.art, fan, sprite, this.edge);
+    if (fan.out === 0 && fan.sign)
+      this.placards.hold(cell, sprite, fan.shield, frame.dt);
   }
 
-  private layFence(half: number) {
-    const count = Math.ceil((half * 2) / RAIL) + 2;
-    const rail = this.art.rail(this.realm);
+  private ring(at: number) {
+    this.struck = at;
+    this.rattle = this.clock;
+  }
+
+  private bend(at: number, impulse: number) {
+    return -59 + impulse * Math.max(0, 1 - Math.abs(at - this.struck) / RAIL);
+  }
+
+  private layFence() {
+    const first = Math.floor((this.scroll - this.edge) / RAIL);
+    const count = Math.floor((this.scroll + this.edge) / RAIL) - first + 1;
     while (this.rails.length < count) {
-      const sprite = new Sprite(rail);
+      const sprite = new Sprite(this.rail);
+      sprite.setSize(RAIL + 1, 64);
       this.rails.push(sprite);
       this.fence.addChild(sprite);
     }
-    const shift = ((this.scroll % RAIL) + RAIL) % RAIL;
-    const first = -Math.ceil(half / RAIL) - 1;
-    this.rails.forEach((sprite, index) => {
-      sprite.visible = index < count;
-      if (sprite.texture.width <= 1) sprite.texture = rail;
-      sprite.setSize(RAIL + 1, 64);
-      sprite.position.set((first + index) * RAIL - shift + RAIL, -59);
-    });
+    const age = this.clock - this.rattle;
+    const damp = Math.max(0, 1 - age * 2.5);
+    const impulse = Math.sin(age * 38) * damp * damp * 6;
+    // Both tiles pivot at the same displaced joint, even at maximum shake.
+    for (let i = 0; i < this.rails.length; i++) {
+      const sprite = this.rails[i];
+      if (!sprite) continue;
+      sprite.visible = i < count;
+      if (!sprite.visible) continue;
+      const x = (first + i) * RAIL;
+      const y = this.bend(x, impulse);
+      sprite.position.set(x - this.scroll, y);
+      sprite.skew.y = (this.bend(x + RAIL, impulse) - y) / RAIL;
+    }
   }
 
   private fly(dt: number) {
-    for (let i = this.flyers.length - 1; i >= 0; i -= 1) {
-      const flyer = this.flyers[i];
-      if (!flyer) continue;
+    for (const flyer of this.flyers) {
+      const { sprite } = flyer;
+      if (!sprite.visible) continue;
       flyer.vy += GRAVITY * dt;
-      flyer.sprite.x += flyer.vx * dt;
-      flyer.sprite.y += flyer.vy * dt;
-      flyer.sprite.rotation += flyer.spin * dt;
-      if (flyer.sprite.y < 500) continue;
-      flyer.sprite.destroy();
-      this.flyers.splice(i, 1);
+      sprite.x += flyer.vx * dt;
+      sprite.y += flyer.vy * dt;
+      sprite.rotation += flyer.spin * dt;
+      this.track(sprite);
+      if (sprite.y < 500) continue;
+      sprite.visible = false;
+      sprite.texture = Texture.EMPTY;
     }
   }
 
@@ -224,6 +274,7 @@ export class Crowd {
   update(frame: CrowdFrame) {
     this.clock = frame.time;
     this.scroll = frame.scroll / DEPTH;
+    this.edge = frame.edge / DEPTH;
     this.frenzy = Math.max(0, this.frenzy - frame.dt);
     const half = frame.half / DEPTH + SPACING;
     this.first = Math.floor((this.scroll - half) / SPACING);
@@ -234,15 +285,19 @@ export class Crowd {
       this.seats.push(sprite);
       this.stands.addChild(sprite);
     }
+    this.eyes.begin();
     this.placards.begin();
-    this.seats.forEach((sprite, index) => {
-      if (index < count) this.seat(sprite, this.first + index, frame.phase);
+    for (let i = 0; i < this.seats.length; i++) {
+      const sprite = this.seats[i];
+      if (!sprite) continue;
+      if (i < count) this.seat(sprite, this.first + i, frame);
       else sprite.visible = false;
-    });
+    }
     this.placards.end();
+    this.eyes.end();
     for (const fan of this.fans.values())
       fan.out = Math.max(0, fan.out - frame.dt);
-    this.layFence(half);
+    this.layFence();
     this.fly(frame.dt);
   }
 }

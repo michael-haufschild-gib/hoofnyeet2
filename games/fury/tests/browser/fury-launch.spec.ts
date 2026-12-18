@@ -144,3 +144,56 @@ test('another try at an already banked daily score goes straight to the same dai
   await runPlaying(page);
   expect((await furyState(page)).seed).toBe(hashSeed('fury-daily:2040-06-10'));
 });
+
+/** Hold one decoded picture until after launch fails. The other three reach the loader normally. */
+async function watchPictures(page: Page) {
+  await page.evaluate(() => {
+    const pictures: ImageBitmap[] = [];
+    const decode = window.createImageBitmap;
+    const hold = new Promise<void>((resolve) => {
+      Reflect.set(window, 'finishLastPicture', resolve);
+    });
+    Reflect.set(window, 'runPictures', pictures);
+    Reflect.set(window, 'createImageBitmap', async (...args: unknown[]) => {
+      const decoded: ImageBitmap = await Reflect.apply(decode, window, args);
+      if (!(args[0] instanceof Blob)) return decoded;
+      if (pictures.length < 4) {
+        pictures.push(decoded);
+        if (pictures.length === 4) await hold;
+      }
+      return decoded;
+    });
+  });
+}
+
+test('a failed launch closes decoded bitmaps including a picture that completes after cancellation', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, { boot: { hold: true } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start kicking' }).click();
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeVisible();
+  await watchPictures(page);
+  await page.route(TORSO, async (route) => {
+    await page.waitForFunction(
+      () => Reflect.get(window, 'runPictures').length === 4,
+    );
+    await route.fulfill({ status: 404 });
+  });
+  await play.click();
+  await expect(page.getByRole('alert')).toContainText(/load/i);
+  const dimensions = () =>
+    page.evaluate(() => {
+      const pictures: ImageBitmap[] = Reflect.get(window, 'runPictures');
+      return pictures.map((picture) => picture.width);
+    });
+  const held = await dimensions();
+  await page.evaluate(() =>
+    Reflect.apply(Reflect.get(window, 'finishLastPicture'), window, []),
+  );
+  expect(held.slice(0, 3)).toEqual([0, 0, 0]);
+  expect(held[3]).toBeGreaterThan(0);
+  await expect.poll(dimensions).toEqual([0, 0, 0, 0]);
+});

@@ -32,13 +32,19 @@ export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
   const art = new FuryArt();
   const s = createFury(o);
   const realm = realmAt(s.route, s.stop);
-  await Promise.all([
-    art.prepareCommon(),
-    art.prepareRealm(realm),
-    audio.load([...FURY_SOUNDS, realm.music]),
-    audio.measured,
-    document.fonts.load('40px "Lilita One"'),
-  ]);
+  try {
+    await Promise.all([
+      art.prepareCommon(),
+      art.prepareRealm(realm),
+      audio.load([...FURY_SOUNDS, realm.music]),
+      audio.measured,
+      document.fonts.load('40px "Lilita One"'),
+    ]);
+  } catch (error) {
+    // The caller owns no kit yet. Abort other decodes before they acquire a texture.
+    art.dispose();
+    throw error;
+  }
   const kit: FuryKit = { art, audio, session: null };
   return kit;
 }

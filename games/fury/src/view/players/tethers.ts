@@ -11,7 +11,7 @@ class Line {
 
   constructor(art: FuryArt) {
     this.view.label = 'tandem';
-    // Behind its owners even when the rear partner is in the front lane.
+    // Keep both faces clear when the cord is nearly vertical.
     this.view.zIndex = -1;
     for (let i = 0; i < 7; i++) {
       const strand = new Sprite(art.cutout('workshop', 10));
@@ -30,20 +30,26 @@ class Line {
     const dx = b.x - a.x,
       dy = b.y - a.y;
     const slack = Math.max(0, 1 - Math.abs(dx) * 0.005);
-    const bow = -40 - slack * (50 + 11 * Math.sin(time * 9));
+    // On the bank, let the slack swing towards the horse and clear both heads.
+    const turn =
+      Math.min(1, Math.abs(dy) / 48) * Math.max(0, 1 - Math.abs(dx) / 90);
+    const bow = -40 - slack * (50 + 11 * Math.sin(time * 9)) + 31 * turn;
+    const bend = -Math.sign(a.x) * 82 * turn;
     const count = this.braid.length;
     this.view.position.set(a.x, a.y);
     for (let i = 0; i < count; i++) {
       const strand = this.braid[i];
       if (!strand) continue;
       const t = (i + 0.5) / count;
-      const slope = dy + 4 * bow * (1 - 2 * t);
-      strand.position.set(t * dx, t * dy + 4 * bow * t * (1 - t));
-      strand.rotation = Math.atan2(slope, dx);
-      const length = Math.sqrt(dx * dx + slope * slope) / count;
+      const rise = dy + 4 * bow * (1 - 2 * t);
+      const across = dx + 4 * bend * (1 - 2 * t);
+      const profile = 4 * t * (1 - t);
+      strand.position.set(t * dx + profile * bend, t * dy + profile * bow);
+      strand.rotation = Math.atan2(rise, across);
+      const length = Math.sqrt(across * across + rise * rise) / count;
       strand.scale.set((length + 3) / 136, 0.34);
     }
-    this.clasp.position.set(dx * 0.5, dy * 0.5 + bow);
+    this.clasp.position.set(dx * 0.5 + bend, dy * 0.5 + bow);
     this.clasp.rotation = 0.3 * Math.sin(time * 9);
   }
 }

@@ -12,6 +12,8 @@ import { Litter } from '../../src/view/arena/litter';
 import { createFury } from '../../src/sim/sim';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { actorDef } from '../../src/sim/content/roster';
+import { venueAt } from '../../src/sim/content/venues';
+import { approachDepth, safeToe } from '../../src/view/players/runway';
 import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
 import { FuryArt } from '../../src/view/art';
@@ -204,6 +206,15 @@ void test('a tandem fastens a single live cord once both ends are in frame and d
   cast.update(s, 0.02, 0.01, 490);
   assert.equal(one.destroyed, true);
   assert.equal(ropes().length, 0);
+  const shadow = floor.children[0];
+  if (!shadow) throw new Error('Missing rear shadow');
+  cast.update(s, 0.02, 0.01, 700);
+  assert.equal(shadow.y, 0);
+  rear.at = 0.06;
+  cast.update(s, 0.02, 0.01, 290);
+  assert.equal(cast.where(rear.uid)?.x, 100);
+  assert.equal(shadow.y, 0);
+  assert.equal(cast.where(rear.uid)?.y, -actorDef('debtMint').h * 0.47);
   cast.clear();
   actors.destroy({ children: true });
   floor.destroy({ children: true });
@@ -218,4 +229,56 @@ void test('the returning Turkey has a real body for the first charge and its exi
   await art.prepareStop(route, 8);
   art.keepTrip(route, 8);
   assert.equal(art.actor('turkey').width, 224);
+});
+
+void test('each linked act shows both partners and the clasp on a narrow runway at maximum reach', async (t) => {
+  const art = theatre(t);
+  const actors = new Litter().view;
+  const floor = new Litter().view;
+  const cast = new CastView(actors, floor, art);
+  for (const stop of [13, 19, 22, 26, 32, 34]) {
+    const act = venueAt(ROUTE, stop).resident;
+    if (act?.kind !== 'tandem' || !act.partner) throw new Error('Missing pair');
+    await art.prepareStop(ROUTE, stop);
+    for (const side of [-1, 1] as const) {
+      const s = createFury({ seed: 11 });
+      s.stop = stop;
+      const lead = marchingSheep(s, 1.04, side);
+      const rear = marchingSheep(s, 1.3, side);
+      lead.kind = rear.kind = 'tandem';
+      lead.link = rear.link = 3;
+      lead.actor = act.actor;
+      rear.actor = act.partner;
+      cast.update(s, 0, 0.01, 290);
+      const a = cast.where(lead.uid);
+      const b = cast.where(rear.uid);
+      const line = actors.children.find((child) => child.label === 'tandem');
+      const clasp = line?.children.at(-1);
+      if (!a || !b || !clasp) throw new Error('Missing tandem on stage');
+      assert.ok(a.x * side < b.x * side);
+      assert.ok(Math.abs(b.x) < safeToe(290));
+      assert.ok(a.y - b.y > 70);
+      assert.ok(clasp.x * side < -50);
+      assert.equal(actors.getChildByLabel(act.actor)?.zIndex, 12);
+      assert.equal(actors.getChildByLabel(act.partner)?.zIndex, 0);
+      cast.clear();
+    }
+  }
+  actors.destroy({ children: true });
+  floor.destroy({ children: true });
+});
+
+void test('both members keep approaching through the turn and step onto the flat at the sweet spot', () => {
+  const s = createFury({ seed: 11 });
+  const e = marchingSheep(s, 1, 1);
+  e.kind = 'tandem';
+  e.actor = 'goldMint';
+  let previous = 0;
+  for (let d = 1; d <= 460; d++) {
+    const x = d - approachDepth(e, 290, d);
+    assert.ok(x > previous);
+    assert.ok(x < safeToe(290));
+    if (d <= 150) assert.equal(x, d);
+    previous = x;
+  }
 });

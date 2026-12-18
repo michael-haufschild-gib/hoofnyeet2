@@ -9,7 +9,7 @@ import type { FuryArt } from './art';
 import { TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
 import { alleyRise, alleyScale } from './players/alley';
-import { approachDepth, laneRise } from './players/runway';
+import { approachDepth, approachFloor, approachLane } from './players/runway';
 import { fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
 import type { PonyView } from './pony-view';
@@ -90,7 +90,7 @@ export class CastView {
     const sprite = player instanceof Player ? player.view : player;
     if (player instanceof Sprite) player.anchor.set(0.5);
     const shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
-    const lane = ((e.uid * 7) % 5) * 3;
+    const lane = approachLane(s, e);
     sprite.label = e.actor;
     sprite.zIndex = e.kind === 'boss' ? 3 : lane;
     this.layer.addChild(sprite);
@@ -162,7 +162,7 @@ export class CastView {
     const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
     sprite.scale.set(scale * flip, scale);
     const depth = approachDepth(e, span, at.d);
-    const floor = member.lane - laneRise(depth);
+    const floor = approachFloor(e, member.lane, depth, at.d, span);
     member.x = at.x - at.side * depth;
     member.y = -(at.y + gait.lift + tall * 0.47) + floor;
     sprite.position.set(member.x, member.y);
@@ -190,7 +190,9 @@ export class CastView {
     const flip = actor.facing === at.side ? -1 : 1;
     const yaw =
       e.path.type === 'arc' ? 0.66 + 0.34 * ease.smoothstep(at.d / 61) : 1;
-    const floor = member.lane - (rolling ? alleyRise(depth) : laneRise(depth));
+    const floor = rolling
+      ? member.lane - alleyRise(depth)
+      : approachFloor(e, member.lane, depth, at.d, span);
     if (member.pitch) member.pitch.pose(e, at.d, time, beat);
     else if (e.path.type === 'lob') actor.flail(time * 2.2);
     else actor.update(e, at.d, time);

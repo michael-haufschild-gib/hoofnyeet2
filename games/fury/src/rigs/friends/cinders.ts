@@ -10,7 +10,7 @@ const meltedTaper: PlayerPlan = {
   contact: ['wick', -17, 14],
   joints: [
     ['pool', 'root', 0, 0, 13, 93, 3],
-    ['wick', 'root', 1, -9, -4, 90, 4],
+    ['wick', 'root', 1, -9, -7, 90, 4],
     ['skull', 'pool', [2, 3], 16, -2, 61, 2, [136, 168]],
   ],
   run: [
@@ -41,7 +41,7 @@ const lastKetchup: PlayerPlan = {
     ['grin', 'squeeze', 1, -4, 4, 58, 4],
     ['squirt', 'squeeze', 2, 0, -30, 54, 3, [48, 202], 0.46],
     ['skate', 'root', 3, -10, 14.5, 43, 1, [154, 62]],
-    ['push', 'root', 3, 14, 14.5, 43, 0, [154, 62], 0, FAR_LIMB],
+    ['push', 'root', 3, 10, 14.5, 43, 0, [154, 62], 0, FAR_LIMB],
   ],
   run: [
     across('skate', [0, -5], [0.48, 4], [1, -5]),

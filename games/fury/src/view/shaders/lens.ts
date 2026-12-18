@@ -30,6 +30,11 @@ const FRAGMENT = `
   float splat(vec2 p, vec4 s, float seed) {
     if (s.z <= 0.0) return 0.0;
     vec2 d = p - s.xy;
+    // Flecks reach 1.7 + 0.15 radii. Drip tips reach 2.4 + 1.3 * 0.12 below.
+    // Leave room for mediump rounding when adding offsets to the centre.
+    float pad = 0.01 * max(1.0, max(abs(s.x), abs(s.y)));
+    float edge = 1.9 * s.z + pad;
+    if (abs(d.x) > edge || d.y < -edge || d.y > 2.6 * s.z + pad) return 0.0;
     float angle = atan(d.y, d.x);
     float lumps = 0.8 + 0.13 * sin(angle * 3.0 + seed)
       + 0.09 * sin(angle * 7.0 + seed * 2.3)

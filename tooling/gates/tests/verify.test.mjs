@@ -10,7 +10,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { withTempDirectory } from '../../lint-rules/test-support.js';
-import { read, steps, stubRepo, verify } from './support/verify-repo.mjs';
+import {
+  read,
+  steps,
+  stubRepo,
+  verify,
+  verifyCall,
+} from './support/verify-repo.mjs';
 
 void test('verify --all runs every step past two planted failures, lists both and writes the summary', () => {
   withTempDirectory((dir) => {
@@ -41,5 +47,30 @@ void test('verify --diff fails its unit-tests step when choosing the affected te
     assert.match(result.stdout, /FAIL {2}unit-tests/);
     const log = read(join(dir, '.logs/latest/unit-tests.log'));
     assert.match(log, /planted selection failure/);
+  });
+});
+
+void test('a worktree hook keeps its index for lint and leaves Git fixtures outside its checkout', () => {
+  withTempDirectory((dir) => {
+    const probe = [
+      '#!/bin/sh',
+      'printf "%s|%s" "$GIT_DIR" "$GIT_INDEX_FILE"',
+      '',
+    ].join('\n');
+    stubRepo(dir, { 'node_modules/.bin/pnpm': probe });
+    assert.equal(spawnSync('git', ['init', '-q'], { cwd: dir }).status, 0);
+    const [args, options] = verifyCall(dir, '--diff');
+    const git = join(dir, '.git');
+    const index = join(git, 'index');
+    options.env.GIT_DIR = git;
+    options.env.GIT_INDEX_FILE = index;
+    const result = spawnSync('bash', args, options);
+    assert.match(result.stdout, /ok +lint-rule-tests/);
+    const last = (step) =>
+      read(join(dir, '.logs/latest', step + '.log'))
+        .split('\n')
+        .at(-1);
+    assert.equal(last('lint'), git + '|' + index);
+    assert.equal(last('lint-rule-tests'), '|');
   });
 });

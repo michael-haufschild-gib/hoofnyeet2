@@ -166,6 +166,15 @@ static_gates() {
   step closure node tooling/gates/closure.mjs --check
 }
 
+# A hook in a linked checkout exports GIT_DIR and its index. The rule tests
+# create other repositories; their fixture commits must stay in those repos.
+rule_tests() (
+  local names
+  names=$(git rev-parse --local-env-vars) || return 1
+  unset $names
+  pnpm -s lint:rules
+)
+
 # The unit tests whose imports reach the given files. A failure to select
 # them fails the step, so a broken affected-tests cannot pass by running none.
 affected_unit_tests() {
@@ -200,7 +209,7 @@ run_diff() {
   # files differently when they are passed one by one.
   step lint pnpm -s lint
   if [[ -n "$(pick "$GATE_TOOLING")" ]]; then
-    step lint-rule-tests pnpm -s lint:rules
+    step lint-rule-tests rule_tests
   fi
   if [[ -n "$(pick "$AST_RULES")" ]]; then
     step ast-grep-rule-tests "$BIN/ast-grep" test --skip-snapshot-tests
@@ -216,7 +225,7 @@ run_all() {
   step typecheck "$BIN/tsc" -b
   step strict-ratchet node tooling/guardrails/tsc-ratchet.mjs
   step lint pnpm -s lint
-  step lint-rule-tests pnpm -s lint:rules
+  step lint-rule-tests rule_tests
   step ast-grep-rule-tests "$BIN/ast-grep" test --skip-snapshot-tests
   static_gates
   step unit-tests pnpm -s test

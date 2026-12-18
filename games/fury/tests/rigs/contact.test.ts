@@ -85,6 +85,37 @@ void test('an early Yeet drives the actual shoe into the running fleece and rele
   assert.equal(cast.where(sheep.uid), null);
 });
 
+void test('a kill three ticks before death releases the casket and lets the killer bounce as the field stands still', (t) => {
+  const { s, cast, draw, advance } = stage(t);
+  const victim = marchingSheep(s, 60 * STEP, 1);
+  victim.actor = 'casket';
+  const killer = marchingSheep(s, 31 * STEP, -1);
+  const other = marchingSheep(s, 117 * STEP, -1);
+  for (let tick = 1; tick < 60; tick++) advance();
+  s.pony.hearts = 1;
+  s.pony.mendAt = s.time + 6;
+  draw();
+  const kick = advance('R');
+  assert.equal(kick.find((ev) => ev.type === 'kill')?.uid, victim.uid);
+  draw();
+  for (let i = 0; i < 3; i++) advance();
+  draw();
+  assert.equal(s.phase, 'dead');
+  const when = s.time;
+  const waiting = cast.where(other.uid);
+  for (let i = 0; i < 12; i++) cast.update(s, when, 0, 340);
+  assert.equal(cast.blows.held(victim.uid), true);
+  assert.equal(cast.blows.held(killer.uid), true);
+  cast.update(s, when, 4 * STEP, 340);
+  assert.equal(cast.where(victim.uid), null);
+  assert.equal(cast.blows.held(killer.uid), true);
+  for (let i = 0; i < 8; i++) cast.update(s, when, 4 * STEP, 340);
+  assert.equal(cast.blows.busy(killer.uid), false);
+  assert.equal(cast.where(killer.uid), null);
+  assert.deepEqual(cast.where(other.uid), waiting);
+  assert.equal(s.time, when);
+});
+
 void test('simultaneous kicks at opposite heights keep both shoes planted across a 30 Hz frame', (t) => {
   const { s, cast, draw, advance, pony } = stage(t);
   const left = marchingSheep(s, 0.16, -1),

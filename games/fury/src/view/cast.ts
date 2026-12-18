@@ -21,6 +21,7 @@ const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot', 'pinata'];
 /** Sprites for everyone the simulation currently has in play. */
 export class CastView {
   readonly blows = new Blows();
+  private impactTime = 0;
   private readonly members = new Map<number, CastMember>();
   private readonly seen = new Set<number>();
   private readonly lit = new Set<number>();
@@ -110,7 +111,10 @@ export class CastView {
    * that steps no tick. `dt` is the time the frame stepped, which loose helmets run on.
    */
   update(s: FuryState, time: number, dt: number, span: number) {
-    this.blows.update(s.time, span);
+    // Death freezes the field. Impacts already in flight must still release their victims.
+    this.impactTime =
+      s.phase === 'dead' ? Math.max(s.time, this.impactTime + dt) : s.time;
+    this.blows.update(this.impactTime, span);
     const seen = this.seen;
     seen.clear();
     this.lit.clear();
@@ -249,6 +253,7 @@ export class CastView {
 
   /** Clears the stage between worlds. */
   clear() {
+    this.impactTime = 0;
     this.blows.clear();
     const everyone = [...this.members.keys()];
     for (const uid of everyone) this.drop(uid);

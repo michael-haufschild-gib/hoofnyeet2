@@ -37,6 +37,16 @@
           "value": 7,
           "wp": "Fury G4 · boss acts",
           "reason": "Bosses attack from their perches as well as lunging and crossing lanes. Each threat has a visible origin, readable timing and a playable counter, including at the Sun and in duos."
+        },
+        {
+          "value": 8,
+          "wp": "Fury G1 · Meat Copter range",
+          "reason": "Keep the spinning sausages in play against fast alternating kicks. A ten-tap-per-second player missed 23 launches in a row even with targets approaching on both sides."
+        },
+        {
+          "value": 9,
+          "wp": "Fury G0 · checkpoint order",
+          "reason": "Keep simultaneous arrivals in the same order on a continuous run and from its checkpoint. Floating-point ties in the final chart sort could switch foes on Again."
         }
       ],
       "viewRules": [

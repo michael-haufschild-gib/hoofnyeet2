@@ -14,7 +14,10 @@ import type {
   RigDef,
   SlotDef,
 } from '../../../../packages/rig/src/index';
+import { PONY_ACTS } from './pony-acts';
+import { PONY_KICKS } from './pony-kicks';
 import { PONY_MOVES } from './pony-moves';
+import { PONY_SPECIALS } from './pony-specials';
 
 /** The coats a run puts on the pony, as games/fury/src/content/ponies.ts lists them. */
 export const PONY_COATS = [
@@ -48,12 +51,15 @@ export type PonyFace = (typeof PONY_FACES)[number];
 
 /** The leg image's height, px; it is 23 px wide. */
 const LEG_HEIGHT = 58;
+const BENT_HEIGHT = 53;
 /** The fraction down the leg image that pivots at the hip. */
 const HIP_PIVOT = 0.1;
 /** The hoof's sole, as a fraction down the straight leg image. */
 const SOLE = 0.985;
 /** Hip to sole, px: each leg bone's length. */
 const LEG_LENGTH = LEG_HEIGHT * (SOLE - HIP_PIVOT);
+/** Distance along the leg bone to the sole when the knee folds. */
+export const PONY_BENT_LENGTH = BENT_HEIGHT * (SOLE - HIP_PIVOT);
 /** Height of the body's centre above the hooves when standing, px. */
 export const PONY_BODY_Y = -57;
 /** The far legs are drawn darker, behind the torso. */
@@ -95,7 +101,7 @@ function legImage(frame: string, h: number): RegionAttachment {
 function legs(coat: PonyCoat): Record<string, RegionAttachment> {
   return {
     straightLeg: legImage(coatFrame(coat, ART.straightLeg), LEG_HEIGHT),
-    bentLeg: legImage(coatFrame(coat, ART.bentLeg), 53),
+    bentLeg: legImage(coatFrame(coat, ART.bentLeg), BENT_HEIGHT),
   };
 }
 
@@ -175,7 +181,12 @@ export const PONY: RigDef = {
     default: coatSkin('buttercup'),
     ...Object.fromEntries(PONY_COATS.map((coat) => [coat, coatSkin(coat)])),
   },
-  clips: PONY_MOVES,
+  clips: {
+    ...PONY_MOVES,
+    ...PONY_KICKS,
+    ...PONY_SPECIALS,
+    headOn: PONY_ACTS.headOn,
+  },
   sockets: {
     hats: { bone: 'head', x: -6, y: -30, rotation: 0 },
     hoof: {

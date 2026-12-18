@@ -1,3 +1,4 @@
+import { dmath } from '../../../../../packages/core/src/index';
 import {
   channelAt,
   type Pose,
@@ -32,6 +33,9 @@ export interface PonyExtras {
 export interface ExtraTargets {
   readonly tip: number;
   readonly rise: number;
+  readonly tailX: number;
+  readonly tailY: number;
+  readonly tailTurn: number;
   /** Per slot: its setup tint's colour and alpha, and the gore it stains to. */
   readonly tints: readonly {
     readonly rgb: number;
@@ -45,6 +49,9 @@ export function extraTargets(r: Rig): ExtraTargets {
   return {
     tip: channelAt(r, 'body', 'rotate'),
     rise: channelAt(r, 'body', 'y'),
+    tailX: channelAt(r, 'tail', 'x'),
+    tailY: channelAt(r, 'tail', 'y'),
+    tailTurn: channelAt(r, 'tail', 'rotate'),
     tints: Array.from(r.setupRgba, (rgba) => {
       const rgb = rgba >>> 8;
       return {
@@ -70,6 +77,15 @@ function blend(from: number, to: number, k: number) {
   return out;
 }
 
+/** The tail is painted about its centre, with the root 16 px to the right and 16 up. */
+function tetherTail(at: ExtraTargets, p: Pose) {
+  const turn = p.local[at.tailTurn] ?? 0;
+  const sin = dmath.sin(turn);
+  const oneMinusCos = 1 - dmath.cos(turn);
+  p.local[at.tailX] = (p.local[at.tailX] ?? 0) + 16 * (oneMinusCos - sin);
+  p.local[at.tailY] = (p.local[at.tailY] ?? 0) - 16 * (oneMinusCos + sin);
+}
+
 /**
  * Lays `e` over pose `p` after the live layer and before solveWorld: the
  * whirl and the jetpack turn and raise the body, and the stain tints every
@@ -78,10 +94,13 @@ function blend(from: number, to: number, k: number) {
 export function poseExtras(at: ExtraTargets, p: Pose, e: PonyExtras): void {
   p.local[at.tip] = (p.local[at.tip] ?? 0) + e.spin - e.lift * LIFT_TIP;
   p.local[at.rise] = (p.local[at.rise] ?? 0) - e.lift * LIFT_HEIGHT;
-  at.tints.forEach((tint, slot) => {
+  tetherTail(at, p);
+  for (let slot = 0; slot < at.tints.length; slot += 1) {
+    const tint = at.tints[slot];
+    if (tint === undefined) continue;
     const rgb = e.stain > 0 ? blend(tint.rgb, tint.gore, e.stain) : tint.rgb;
     p.rgba[slot] = ((rgb << 8) | tint.alpha) >>> 0;
-  });
+  }
 }
 
 /** Strength of a kick at `at` (sim s) by `time`: 1 at impact, easing to 0, as the rig's live layer poses it. */

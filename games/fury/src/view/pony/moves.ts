@@ -13,7 +13,8 @@ import {
 import { PONY_MOVES } from '../../rigs/pony-moves';
 import { rampage } from '../../sim/combat/slay';
 import { STEP } from '../../sim/tuning';
-import type { FuryState, Phase } from '../../sim/types/types';
+import type { FuryState, Phase, Side } from '../../sim/types/types';
+import { PonyAttacks } from './attacks';
 
 /** The loop the pony stands in, by what the run is doing. */
 type PonyStance = 'breathe' | 'gallop' | 'rampage' | 'dizzy' | 'exhausted';
@@ -180,6 +181,8 @@ export function poseTrail(p: Pose): PoseTrail | null {
  * tick that called for it.
  */
 export class PonyMoves {
+  /** Each leg can launch independently even when both taps arrive between draws. */
+  readonly attacks: PonyAttacks;
   private readonly rig: Rig;
   private readonly tracks: Track[] = [];
   private readonly cues: RigEvent[] = [];
@@ -192,10 +195,13 @@ export class PonyMoves {
   private combo = 0;
   private phase: Phase | null = null;
   private hitAt: number | null = null;
+  private hitSide: Side = -1;
 
   constructor(rig: Rig) {
     this.rig = rig;
     this.trail = new PoseTrail(rig);
+    playClip(this.tracks, ACT_TRACK, null);
+    this.attacks = new PonyAttacks(rig, this.tracks);
   }
 
   /** The stance track 0 loops, or null before the first update. */
@@ -214,7 +220,8 @@ export class PonyMoves {
   }
 
   /** Moves the tracks on to `s`'s tick, then starts what `s` and a hit at `hitAt` (sim s) call for. */
-  update(s: FuryState, hitAt: number | null): void {
+  update(s: FuryState, hitAt: number | null, hitSide: Side = -1): void {
+    this.hitSide = hitSide;
     this.catchUp(s.step);
     this.endAct(s);
     this.stand(s);
@@ -222,6 +229,7 @@ export class PonyMoves {
     this.phase = s.phase;
     this.combo = s.tally.combo;
     this.hitAt = hitAt;
+    this.attacks.update(s);
   }
 
   /**
@@ -230,7 +238,7 @@ export class PonyMoves {
    */
   sample(p: Pose): void {
     if (!TRAILS.has(p)) TRAILS.set(p, this.trail);
-    sample(this.rig, this.tracks, 0, p);
+    this.attacks.sample(p);
   }
 
   /** Advances the tracks tick by tick to `step`, keeping the last two physics steps among those ticks on the trail. */
@@ -280,7 +288,8 @@ export class PonyMoves {
   }
 
   private play(act: PonyAct): void {
-    playClip(this.tracks, ACT_TRACK, act, { mixDuration: ACT_IN });
+    const clip = act === 'stagger' && this.hitSide === 1 ? 'headOn' : act;
+    playClip(this.tracks, ACT_TRACK, clip, { mixDuration: ACT_IN });
     this.acting = act;
   }
 

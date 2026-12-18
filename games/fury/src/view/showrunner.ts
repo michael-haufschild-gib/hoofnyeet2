@@ -255,7 +255,6 @@ function onArmed(show: Show, ev: Of<'armed'>) {
 }
 
 function onSuper(show: Show, ev: Of<'super'>) {
-  show.pads.press(ev.side);
   const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
   show.banner.show({
     title: weapon?.name ?? 'SUPER',

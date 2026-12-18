@@ -1,20 +1,19 @@
-import { Container, Matrix } from 'pixi.js';
+import { Container, Graphics, Matrix } from 'pixi.js';
 import { createScope } from '../../../../packages/core/src/index';
 import {
   compileRig,
   composeSkin,
   createPose,
-  IDENTITY_AFFINE,
   type Pose,
   POSE_STRIDE,
   type Rig,
   type RigEvent,
   solveSocket,
-  solveWorld,
 } from '../../../../packages/rig/src/index';
 import { RigView } from '../../../../packages/rig-pixi/src/index';
 import { coatAt } from '../content/coats';
-import { PONY, PONY_FRAMES, type PonyCoat } from '../rigs/pony';
+import { PONY, PONY_BODY_Y, PONY_FRAMES, type PonyCoat } from '../rigs/pony';
+import { ponyGround } from '../rigs/pony-ground';
 import {
   type PonyKick,
   ponyPoseLayer,
@@ -22,7 +21,7 @@ import {
 } from '../rigs/pony-layer';
 import { rampage } from '../sim/combat/slay';
 import { hatsWorn } from '../sim/gear/rank';
-import type { FuryState } from '../sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { Flies } from './gear/flies';
 import { Flight } from './gear/flight';
@@ -40,11 +39,6 @@ export type Flourish = 'spin' | 'dance';
 
 /** Seconds between the kicks of the dance flourish's jig. */
 const JIG = Math.PI / 19;
-/**
- * Seconds the dance flourish faces one way before it turns to the other: at
- * most three turns a second, eased like any turn, so the jig never strobes.
- */
-const DANCE_TURN = 1 / 3;
 /** How see-through the pony stands while hits bounce off it: steady, never blinking. */
 const MERCY_ALPHA = 0.7;
 /** How far above the body's middle the flies circle, px. */
@@ -74,11 +68,6 @@ function jigKick(time: number): PonyKick {
   return { at: time - (time % JIG), grade: 'good', y: 0 };
 }
 
-/** The way the dance flourish faces at `time`: 1 or -1, turning every DANCE_TURN. */
-function danceSide(time: number) {
-  return Math.floor(time / DANCE_TURN) % 2 === 0 ? 1 : -1;
-}
-
 /** How far through the grid's current beat `time` is, from 0 to 1. */
 export function beatPhase(s: FuryState, time: number) {
   const beats = (time - s.grid.zero) / s.grid.beat;
@@ -87,22 +76,31 @@ export function beatPhase(s: FuryState, time: number) {
 
 /**
  * The double-barrelled pony, drawn by its rig (games/fury/src/rigs/pony.ts)
- * with @kiln/rig-pixi#RigView: the stance and act PonyMoves plays, the live
- * layer of games/fury/src/rigs/pony-layer.ts over them (kicks from the tick
- * they land on, the flinch, the swagger, the face), then the whirl, the
+ * with @kiln/rig-pixi#RigView: the stance, act, upper body, special and
+ * independent kicks of PonyMoves, with the flinch, swagger and dance
+ * of games/fury/src/rigs/pony-layer.ts laid over them, then the whirl, the
  * jetpack and the stains. The coat is a skin of pictures baked once through
  * the palette pass when a painter is given; the hats ride the head socket;
  * wings and jetpack follow the body bone.
  */
 export class PonyView {
   readonly view = new Container({ label: 'pony' });
+  /** Ground contact draws below the actors, outside the aura. */
+  readonly shadow = new Graphics({ label: 'pony:shadow' })
+    .ellipse(0, 0, 68, 12)
+    .fill({ color: 0x281322, alpha: 0.08 })
+    .ellipse(0, 0, 59, 9)
+    .fill({ color: 0x21101a, alpha: 0.12 })
+    .ellipse(0, 0, 48, 6)
+    .fill({ color: 0x160b15, alpha: 0.15 });
   /** The pony rig, shared and read-only. */
   readonly rig: Rig;
-  /** This frame's solved pose, in the pony's own axes before its facing (view.scale.x). */
+  /** This frame's solved pose in the pony's own axes. */
   readonly pose: Pose;
   private readonly drawn: RigView;
   private readonly moves: PonyMoves;
   private readonly layer: ReturnType<typeof ponyPoseLayer>;
+  private readonly solve: ReturnType<typeof ponyGround>;
   private readonly extras: ReturnType<typeof extraTargets>;
   private readonly body: number;
   private readonly back = new Container({ label: 'pony:back' });
@@ -110,9 +108,7 @@ export class PonyView {
   private readonly matrix = new Matrix();
   private readonly socket = new Float64Array(POSE_STRIDE);
   private readonly art: FuryArt;
-  private facing = 1;
-  /** A hit told by hurt() that the next update stamps with the sim's time. */
-  private struck = false;
+  private hitSide: Side = 1;
   private hitAt: number | null = null;
   private gone = false;
   /** True while the level calls for sunglasses whatever the pony is doing. */
@@ -150,6 +146,7 @@ export class PonyView {
     this.view.once('destroyed', () => scope.dispose());
     this.moves = new PonyMoves(this.rig);
     this.layer = ponyPoseLayer(this.rig);
+    this.solve = ponyGround(this.rig);
     this.extras = extraTargets(this.rig);
     this.body = (this.rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
     this.hats = new HatTower(art);
@@ -163,8 +160,7 @@ export class PonyView {
   /** The hats as loose pictures, from where they sit, for when the head under them is gone. */
   looseHats() {
     solveSocket(this.rig, this.pose, 'hats', this.socket);
-    const side = Math.sign(this.facing || 1);
-    const x = (this.socket[4] ?? 0) * side;
+    const x = this.socket[4] ?? 0;
     const y = (this.socket[5] ?? 0) - HAT_LIFT;
     return Array.from({ length: this.hats.count }, (_, index) => ({
       texture: this.art.get(hatPath(index)),
@@ -177,9 +173,25 @@ export class PonyView {
     }));
   }
 
-  /** Starts the stagger and flinch that follow a hit. */
-  hurt() {
-    this.struck = true;
+  /** The torso centre in world units, for props rotating around the pony. */
+  get bodyX() {
+    return this.pose.world[this.body + 4] ?? 0;
+  }
+
+  /** Height of the torso centre relative to the lane, negative above the ground. */
+  get bodyY() {
+    return this.pose.world[this.body + 5] ?? PONY_BODY_Y;
+  }
+
+  /** Each limb reacts to its own event, even if the other fires in the same tick. */
+  kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
+    this.moves.attacks.kick(s, ev);
+  }
+
+  /** Starts the stagger and flinch on the tick of a hit, away from the attacker. */
+  hurt(s: FuryState, ev: Extract<FuryEvent, { type: 'hurt' }>) {
+    this.hitSide = ev.side;
+    this.hitAt = s.time;
   }
 
   /** Sets the aura off like a flashbulb: a trick, or a rampage starting. */
@@ -196,17 +208,19 @@ export class PonyView {
   vanish(gone: boolean) {
     this.gone = gone;
     this.view.visible = !gone;
+    this.shadow.visible = !gone;
   }
 
-  /** Eases the facing towards the side the pony kicks, the way of travel, or the dance's turn. */
-  private turn(s: FuryState, time: number, dt: number, dancing: boolean) {
-    const kicking = s.pony.aim === -1 ? 1 : -1;
-    const target = s.phase === 'travel' ? 1 : kicking;
-    const side = dancing ? danceSide(time) : target;
-    this.facing += (side - this.facing) * Math.min(1, dt * 30);
-    const facing = this.facing;
-    const turn = Math.max(0.25, Math.abs(facing)) * Math.sign(facing || 1);
-    this.view.scale.set(turn, 1);
+  /** Only distance above the track lightens the shadow. Swagger grows the contact patch with the pony. */
+  private ground() {
+    const big = 1 + this.swagger * SWAGGER_GROWTH;
+    const lift = Math.min(
+      1,
+      Math.max(0, (PONY_BODY_Y * big - this.bodyY) / 88),
+    );
+    this.shadow.position.set(this.bodyX, 1);
+    this.shadow.scale.set(big * (1 - 0.32 * lift), big * (1 - 0.45 * lift));
+    this.shadow.alpha = 1 - 0.61 * lift;
   }
 
   /** Dresses the pony in the coat the level calls for. */
@@ -225,17 +239,19 @@ export class PonyView {
     this.wet += (this.soak - this.wet) * Math.min(1, dt * 1.5);
   }
 
-  /** What the rig's live layer reads at `time`: a jig while dancing, else the last kick. */
+  /** Only the dance needs a procedural kick. Every real punch has its own track. */
   private input(s: FuryState, time: number, dancing: boolean): PonyPoseInput {
     const pop = Math.max(0, Math.min(1, this.flare) - 0.5) * 0.24;
+    const expressive = s.meter.special !== undefined;
     return {
       time,
-      kick: dancing ? jigKick(time) : s.pony.lastKick,
+      kick: dancing ? jigKick(time) : null,
       hitAt: this.hitAt,
-      rampage: rampage(s),
+      hitSide: this.hitSide,
+      rampage: !expressive && rampage(s),
       swagger: this.swagger + pop / SWAGGER_GROWTH,
-      cool: this.cool,
-      lastHeart: s.pony.hearts === 1,
+      cool: !expressive && this.cool,
+      lastHeart: !expressive && s.pony.hearts === 1,
     };
   }
 
@@ -247,7 +263,7 @@ export class PonyView {
     this.moves.sample(this.pose);
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift, stain });
-    solveWorld(this.rig, this.pose, IDENTITY_AFFINE);
+    this.solve(this.pose, s.meter.special?.id === 'quake');
     this.drawn.apply(this.pose);
     const w = this.pose.world;
     const o = this.body;
@@ -287,16 +303,18 @@ export class PonyView {
   /** Poses the pony for this frame at sim time `time`. `zoom` is screen pixels per world unit. */
   update(s: FuryState, time: number, dt: number, zoom: number) {
     if (this.gone) return;
-    if (this.struck) this.hitAt = time;
-    this.struck = false;
     this.act.left = Math.max(0, this.act.left - dt);
-    const dancing = this.act.kind === 'dance' && this.act.left > 0;
-    this.moves.update(s, this.hitAt);
-    this.turn(s, time, dt, dancing);
+    const dancing =
+      this.act.kind === 'dance' &&
+      this.act.left > 0 &&
+      s.meter.special === undefined &&
+      time - s.pony.lastKick.at >= 0.3;
+    this.moves.update(s, this.hitAt, this.hitSide);
     this.repaint(s.stop);
     this.heat(s, dt);
     this.flight.update(time, dt, this.swagger, s.phase === 'travel');
     this.place(s, time, dancing);
+    this.ground();
     const kicked = dancing ? jigKick(time).at : s.pony.lastKick.at;
     const kick = kickStrength(time, kicked);
     this.hats.wear(hatsWorn(s.tally.style));

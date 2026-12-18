@@ -11,20 +11,31 @@ import type { ClipDef } from '../../../../packages/rig/src/index';
 import { PONY_ACTS } from './pony-acts';
 import { HEAVE, type PonyMoveKeys, ponyClip, SNAP, SWING } from './pony-keys';
 
-/** Standing still: the chest rises and falls, the head and tail follow late. */
+/** Breathe, scrape the dirt impatiently, offer a smug side-eye, flick the tail. */
 const BREATHE: PonyMoveKeys = {
   duration: 2.4,
   rotate: {
     head: [
       [0, 0, SWING],
-      [0.5, -0.035, SWING],
+      [0.34, -0.09, SWING],
+      [0.53, 0.11, SNAP],
+      [0.67, -0.16, SWING],
       [1, 0],
     ],
     tail: [
       [0, 0, SWING],
-      [0.3, 0.08, SWING],
-      [0.65, -0.05, SWING],
+      [0.39, 0.16, SWING],
+      [0.57, -0.22, SNAP],
+      [0.7, 0.45, SWING],
+      [0.86, -0.11, SWING],
       [1, 0],
+    ],
+    frontLeg2: [
+      [0, 0],
+      [0.33, 0, SWING],
+      [0.47, -0.55, HEAVE],
+      [0.55, 0.19, SWING],
+      [0.68, 0],
     ],
   },
   y: {
@@ -35,8 +46,22 @@ const BREATHE: PonyMoveKeys = {
     ],
     head: [
       [0, 0, SWING],
-      [0.5, -1.8, SWING],
+      [0.36, -2.1, SWING],
+      [0.54, 3, SNAP],
+      [0.67, -3, SWING],
       [1, 0],
+    ],
+  },
+  show: {
+    head: [
+      [0, 'head'],
+      [0.62, 'face:smirk'],
+      [0.87, 'head'],
+    ],
+    frontLeg2: [
+      [0, 'straightLeg'],
+      [0.39, 'bentLeg'],
+      [0.51, 'straightLeg'],
     ],
   },
 };

@@ -41,8 +41,10 @@ function onWhiff(show: Show, s: FuryState, ev: Of<'kick'>) {
   popAt(show, call.text, ev.side * 70, -150, call.color, call.size);
 }
 
-function onKick(show: Show, s: FuryState, ev: Of<'kick'>) {
+function onKick(show: Show, s: FuryState, ev: Of<'kick' | 'super'>) {
+  show.pony.kick(s, ev);
   show.pads.press(ev.side);
+  if (ev.type === 'super') return;
   if (ev.grade === 'whiff') {
     onWhiff(show, s, ev);
     return;
@@ -223,8 +225,8 @@ function onBlast(show: Show, ev: Of<'blast'>) {
   popAt(show, 'BOOM', ev.x, -ev.y - 90, 0xffa53a, 34, 0.4);
 }
 
-function onHurt(show: Show, ev: Of<'hurt'>) {
-  show.pony.hurt();
+function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
+  show.pony.hurt(s, ev);
   show.arena.crowd.cheer(0);
   show.grade.wound();
   show.stage.shake(0.85);
@@ -294,6 +296,7 @@ function onMisc(show: Show, ev: FuryEvent) {
 export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
   switch (ev.type) {
     case 'kick':
+    case 'super':
       return onKick(show, s, ev);
     case 'hit':
       return onHit(show, ev);
@@ -302,7 +305,7 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
     case 'blast':
       return onBlast(show, ev);
     case 'hurt':
-      return onHurt(show, ev);
+      return onHurt(show, s, ev);
     case 'vip':
       return onVip(show, s, ev);
     case 'coins':

@@ -86,6 +86,48 @@ const STAGGER: PonyMoveKeys = {
   cues: [[0.17, 'stumble']],
 };
 
+/** A blow to the nose sits the pony back over its heels before the forefeet scrabble for the floor. */
+const HEAD_ON: PonyMoveKeys = {
+  ...STAGGER,
+  rotate: {
+    ...STAGGER.rotate,
+    head: [
+      [0, 0, SNAP],
+      [0.13, -0.57, SWING],
+      [0.32, 0.36, SWING],
+      [0.59, -0.08, SWING],
+      [0.9, 0],
+    ],
+    backLeg2: [
+      [0, 0, SNAP],
+      [0.1, 0.66, SWING],
+      [0.35, -0.22, SWING],
+      [0.69, 0],
+    ],
+    frontLeg2: [
+      [0, 0, SNAP],
+      [0.11, 0.68, SWING],
+      [0.37, -0.58, SWING],
+      [0.7, 0],
+    ],
+  },
+  x: {
+    body: [
+      [0, 0, SNAP],
+      [0.09, -18, SWING],
+      [0.37, 4, SWING],
+      [0.6, -1, SWING],
+      [0.81, 0],
+    ],
+  },
+  show: {
+    frontLeg2: [
+      [0, 'bentLeg'],
+      [0.36, 'straightLeg'],
+    ],
+  },
+};
+
 /**
  * Victory: a crouch on bent knees to gather, then up on the hind legs
  * pawing the air with a grin, and down onto the forehooves with a stomp
@@ -282,6 +324,7 @@ const TAUNT: PonyMoveKeys = {
 /** The one-shot moves as clips. */
 export const PONY_ACTS = {
   stagger: ponyClip(STAGGER),
+  headOn: ponyClip(HEAD_ON),
   victory: ponyClip(VICTORY),
   taunt: ponyClip(TAUNT),
 };

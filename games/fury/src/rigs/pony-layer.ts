@@ -17,7 +17,7 @@ import {
   type Rig,
   slotAt,
 } from '../../../../packages/rig/src/index';
-import type { Grade } from '../sim/types/types';
+import type { Grade, Side } from '../sim/types/types';
 import type { PonyFace } from './pony';
 
 /** Seconds a kick pose takes to settle back to standing. */
@@ -48,6 +48,8 @@ export interface PonyPoseInput {
   readonly kick: PonyKick | null;
   /** When the last hit landed, s, or null before any. */
   readonly hitAt: number | null;
+  /** Which side the blow came from. */
+  readonly hitSide?: Side;
   /** True while a rampage lasts: the shades go on. */
   readonly rampage: boolean;
   /** 0..1: how far the pony has grown into its rampage swagger. */
@@ -74,6 +76,7 @@ interface PonyTargets {
   readonly headSlot: number;
   readonly offended: number;
   readonly singed: number;
+  readonly spiral: number;
   readonly shades: number;
   readonly wail: number;
   readonly grin: number;
@@ -97,6 +100,7 @@ function targetsOf(r: Rig): PonyTargets {
     headSlot: slotAt(r, 'head'),
     offended: attachmentAt(r, 'offended-head'),
     singed: face('singed'),
+    spiral: face('spiral'),
     shades: face('shades'),
     wail: face('wail'),
     grin: face('grin'),
@@ -143,7 +147,8 @@ function poseBody(
   input: PonyPoseInput,
 ) {
   const big = 1 + input.swagger * SWAGGER_GROWTH;
-  plus(p.local, at.tip, kick * (0.5 + high * 0.35) - 0.3 * flinch(input));
+  const recoil = (input.hitSide ?? 1) * 0.3 * flinch(input);
+  plus(p.local, at.tip, kick * (0.5 + high * 0.35) - recoil);
   plus(p.local, at.shiftX, -kick * 14);
   times(p.local, at.lift, big);
   plus(p.local, at.lift, -kick * 16 * big);
@@ -187,6 +192,13 @@ function poseLegs(
   plus(p.local, at.legTurns[3] ?? -1, shuffle(time, 3) - kick * 0.55);
 }
 
+/** The burnt mug gives way to crossed eyes as the pony comes round. */
+function dazed(at: PonyTargets, input: PonyPoseInput) {
+  const hit = flinch(input);
+  if (hit <= 0) return -1;
+  return hit < 0.45 ? at.spiral : at.singed;
+}
+
 /**
  * The head the moment calls for, in PonyView's order: singed while
  * reeling, shades in a rampage, a wail after a whiff, shades when the
@@ -197,7 +209,8 @@ function headFor(at: PonyTargets, kick: number, input: PonyPoseInput): number {
   const grade = input.kick?.grade;
   const whiffed =
     grade === 'whiff' && since(input.time, input.kick?.at ?? null) < WAIL_TIME;
-  if (flinch(input) > 0) return at.singed;
+  const hurt = dazed(at, input);
+  if (hurt >= 0) return hurt;
   if (input.rampage) return at.shades;
   if (whiffed) return at.wail;
   if (input.cool) return at.shades;

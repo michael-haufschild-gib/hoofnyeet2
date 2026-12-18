@@ -56,3 +56,28 @@ void test('the softened landing and prop recordings keep their measured mono mas
   );
   assert.equal(mastered < 237939, true);
 });
+
+void test('the three earned attacks and charge chime keep their exact mastered length with headroom', () => {
+  const publicAudio = new URL('../../../public/audio/', import.meta.url);
+  const ledger: {
+    artifacts: (Print & {
+      duration: number;
+      originalDuration: number;
+      sha256?: string;
+    })[];
+  } = JSON.parse(readFileSync(new URL('manifest.json', publicAudio), 'utf8'));
+  let total = 0;
+  for (const id of ['assquake', 'dung-fu', 'meat-spin', 'saddle-up']) {
+    const take = ledger.artifacts.find((a) => a.id === id);
+    if (!take) throw new Error('No master for ' + id);
+    const file = readFileSync(new URL(take.filename, publicAudio));
+    assert.equal(take.sha256, createHash('sha256').update(file).digest('hex'));
+    assert.equal(take.bytes, file.length);
+    assert.equal(take.sampleRate, 22050);
+    assert.equal(take.duration, take.originalDuration);
+    assert.equal(take.channels, 1);
+    assert.ok(take.peakDBFS <= -4 && take.peakDBFS >= -12, id);
+    total += file.length;
+  }
+  assert.equal(total, 37160);
+});

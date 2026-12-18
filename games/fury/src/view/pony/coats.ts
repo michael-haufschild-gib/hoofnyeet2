@@ -1,8 +1,13 @@
 import type { Texture } from 'pixi.js';
 import type { RenderHost } from '../../../../../packages/render/src/index';
 import { bake } from '../../../../../packages/rig-pixi/src/index';
-import { PONY_COATS, type PonyCoat } from '../../rigs/pony';
-import { FACES, type FaceId, type FuryArt } from '../art';
+import {
+  PONY_COATS,
+  PONY_FACES,
+  type PonyFace,
+  type PonyCoat,
+} from '../../rigs/pony';
+import type { FuryArt } from '../art';
 import { coatColours, PONY_PALETTE } from './palette';
 
 /** What baking a coat takes: the page's render host, whose level scope keeps the bakes. */
@@ -16,8 +21,8 @@ function isCoat(name: string | undefined): name is PonyCoat {
   return PONY_COATS.some((coat) => coat === name);
 }
 
-function faceOf(name: string | undefined): FaceId | null {
-  return FACES.find((face) => face === name) ?? null;
+function faceOf(name: string | undefined): PonyFace | null {
+  return PONY_FACES.find((face) => face === name) ?? null;
 }
 
 /**
@@ -54,7 +59,7 @@ export class PonyArt {
     const id = faceOf(face[1]);
     if (id === null)
       throw new RangeError(
-        `pony frame ${frame} names no face of ${FACES.join(', ')}`,
+        `pony frame ${frame} names no face of ${PONY_FACES.join(', ')}`,
       );
     return this.art.face(id);
   }

@@ -7,6 +7,7 @@ import type {
 } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { PonyCue } from '../rigs/pony-keys';
+import type { SpecialId } from '../sim/types/special';
 import type { EnemyKind, FuryEvent, FuryState } from '../sim/types/types';
 import type { AudioId } from './ids';
 
@@ -77,6 +78,10 @@ export const FURY_SOUNDS = [
   'contralto',
   'wobble',
   'lovelight',
+  'assquake',
+  'dung-fu',
+  'meat-spin',
+  'saddle-up',
 ] as const satisfies readonly AudioId[];
 
 /** One effect the brawl can play. */
@@ -301,6 +306,12 @@ function arrivals(
   return due;
 }
 
+const ATTACK_SOUNDS: Readonly<Record<SpecialId, FurySfx>> = {
+  quake: 'assquake',
+  dung: 'dung-fu',
+  copter: 'meat-spin',
+};
+
 /**
  * Fury's sounds as the host plays them: one rule for each sim event whose
  * sound the event alone decides, the views' named cues, and the arrivals
@@ -314,6 +325,14 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
     shot: sfx('jump', 0.4, 0.9, 0),
     windup: sfx('warning', 0.6, 1.2, 2),
     armed: sfx('upgrade', 0.9, 0.8, 3),
+    special: {
+      sound(ev, s) {
+        if (ev.stage === 'fire') return ATTACK_SOUNDS[ev.id];
+        return s.meter.special ? null : 'saddle-up';
+      },
+      gain: 0.85,
+      priority: 3,
+    },
     beans: sfx('squish', 1, 0.55, 2),
     piano: sfx('piano', 1, 1, 3),
     revive: sfx('nuclear', 0.6, 1.6, 3),

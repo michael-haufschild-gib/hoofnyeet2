@@ -41,9 +41,11 @@ async function checkSeams(
   }
 }
 
-/** Checks every cell of an actor sheet cut on a three-column grid, as FuryArt cuts it. */
-async function checkGrid(sheet: keyof typeof SHEETS) {
-  const size = SHEETS[sheet];
+const GRIDS = { ...SHEETS, mugshots: 192, stunts: 160 };
+
+/** Checks every cell of a sheet cut on a three-column grid, as FuryArt cuts it. */
+async function checkGrid(sheet: keyof typeof GRIDS) {
+  const size = GRIDS[sheet];
   const atlas = sharp('public/arcade/' + sheet + '.webp');
   const { width, height } = await atlas.metadata();
   for (let cell = 0; cell < 6; cell++) {
@@ -283,4 +285,9 @@ void test('each pony coat has four distinct curtain calls with clean, transparen
     }
   }
   assert.equal(portraits.size, 16);
+});
+
+void test('all six new pony faces and six special props keep a four-pixel transparent rim', async () => {
+  assert.deepEqual(await checkGrid('mugshots'), [576, 384]);
+  assert.deepEqual(await checkGrid('stunts'), [480, 320]);
 });

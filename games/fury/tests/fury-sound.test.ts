@@ -87,17 +87,40 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('every rule of FURY_CUES, 138 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
+void test('every rule of FURY_CUES, 139 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    138,
+    139,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
     [],
   );
+});
+
+void test('the bank chimes once, with each fired special playing its own recording instead', () => {
+  const s = furySim.create({ seed: 10 }, []);
+  const rule = FURY_CUES.on.special;
+  if (!rule) throw new Error('missing special cue');
+  const soundOf = (
+    stage: 'ready' | 'fire',
+    id: 'quake' | 'dung' | 'copter',
+  ) => {
+    const place = { cue: 'special', key: '1', whenS: 0 };
+    const event = { type: 'special', stage, id } as const;
+    const plan = planCue(rule, event, s, place, stream(10, 'cue:special', 1));
+    return plan?.sound ?? null;
+  };
+  assert.equal(soundOf('ready', 'quake'), 'saddle-up');
+  s.meter.special = { id: 'quake', atHit: 5, caught: [], startTick: 0 };
+  assert.equal(soundOf('ready', 'quake'), null);
+  assert.equal(soundOf('fire', 'quake'), 'assquake');
+  assert.equal(soundOf('fire', 'dung'), 'dung-fu');
+  assert.equal(soundOf('fire', 'copter'), 'meat-spin');
+  for (const id of ['assquake', 'dung-fu', 'meat-spin', 'saddle-up'] as const)
+    assert.equal(FURY_SOUNDS.includes(id), true, id);
 });
 
 void test("each event the pony's moves raise names a cue of FURY_CUES, and a name the moves never raise names none", () => {

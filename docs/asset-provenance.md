@@ -98,3 +98,14 @@ The [audio manifest](../public/audio/manifest.json) records 75 samples, includin
 - The mixer adds original synthesized reeds, wood, bells and bass, with filtering and level correction for small speakers. The 22 mono prints total 232,825 bytes at 22.05 kHz. The underlying source terms above still apply.
 
 Run `node scripts/audio/print.mjs` using FFmpeg with libmp3lame. An optional output directory creates separate audition copies. Then run `node scripts/audio/envelopes.mjs` to derive animation amplitudes from the released prints. Set `FFMPEG` if the executable is outside the search path. The quartet uses four frequency bands. These recorded curves keep the mouths in time on mute, during a freeze and when scrubbing a replay. Wind, storm, crowd and impact accents also use local Web Audio synthesis.
+
+## Buttercup's new faces and special moves
+
+The two 1536×1024 masters in `assets/source-art/arcade` are original art generated with the OpenAI Images API through the imagegen CLI. Both use `gpt-image-2` at high quality. The exact prompts are in the adjacent `prompts` directory.
+
+- `mugshots.png` uses the game's `public/arcade/faces.webp` and `public/art/sprites/head.webp` as references. Its six faces fit all four coat skins.
+- `stunts.png` uses `public/arcade/broadside.webp` and `public/art/sprites/torso.webp`. Its three attacks share their cells with the matching button art. The other cells hold earth, terrified corn and an angry sausage.
+
+`node scripts/art/pack-fury.mjs` removes the green background, trims each cutout and packs transparent WebP cells with six pixels of padding on all sides. Staging output goes under `output/arcade`.
+
+`assets/audio/fury/specials.json` records the prompts and requested lengths of the four new effects. Generated with the ElevenLabs CLI, `elevenlabs text-to-sound-effects convert`, model `eleven_text_to_sound_v2`, prompt influence 0.55, MP3 at 44.1 kHz and 128 kbps. Original takes accompany the prompts. `scripts/audio/fury.mjs` prepares new effects as mono 22.05 kHz deliverables and refuses to replace published files. Gain, decoded peak, duration and SHA-256 of each delivered file are in `public/audio/manifest.json`.

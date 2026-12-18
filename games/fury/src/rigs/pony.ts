@@ -27,7 +27,7 @@ export const PONY_COATS = [
 /** One coat: its skin's name. */
 export type PonyCoat = (typeof PONY_COATS)[number];
 
-/** The pony's other heads, cells of Fury's faces sheet. */
+/** The pony's other heads, six cells per sheet in faces and mugshots order. */
 export const PONY_FACES = [
   'wail',
   'grin',
@@ -35,6 +35,12 @@ export const PONY_FACES = [
   'skull',
   'spring',
   'singed',
+  'smirk',
+  'strain',
+  'cackle',
+  'spiral',
+  'feral',
+  'bubble',
 ] as const;
 
 /** One of the other heads. */
@@ -97,7 +103,9 @@ function legs(coat: PonyCoat): Record<string, RegionAttachment> {
 function coatSkin(coat: PonyCoat) {
   const faces = PONY_FACES.map((face) => [
     `face:${face}`,
-    region(coatFrame(coat, `faces/${face}`), 86, 87),
+    face === 'bubble'
+      ? region(coatFrame(coat, `faces/${face}`), 112, 112, [0.4, 0.5])
+      : region(coatFrame(coat, `faces/${face}`), 86, 87),
   ]);
   return {
     tail: { tail: region(coatFrame(coat, ART.tail), 43, 65) },

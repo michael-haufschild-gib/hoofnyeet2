@@ -7,6 +7,8 @@ import {
   webMedia,
 } from '../../../../packages/assets/src/index';
 import { bitmapTexture } from '../../../../packages/render/src/index';
+import { PONY_FACES, type PonyFace } from '../rigs/pony';
+import type { SpecialId } from '../sim/types/special';
 import { HATS } from '../sim/gear/rank';
 import { GUESTS } from '../sim/gear/tourists';
 import { realmArt, type RealmDef } from '../sim/content/realms';
@@ -53,18 +55,14 @@ const COMMON = [
 /** Name of one always-loaded picture under /art. */
 export type CommonArt = (typeof COMMON)[number];
 
-/** Pony expressions on the shared faces sheet, in cell order. */
-export const FACES = [
-  'wail',
-  'grin',
-  'shades',
-  'skull',
-  'spring',
-  'singed',
-] as const;
-
-/** One alternative pony head. */
-export type FaceId = (typeof FACES)[number];
+const STUNTS = {
+  quake: 0,
+  dung: 1,
+  copter: 2,
+  clod: 3,
+  corn: 4,
+  link: 5,
+} as const;
 
 /** Characters that can turn up in any world. */
 const EVERYWHERE: readonly ActorId[] = [
@@ -94,6 +92,8 @@ export const PONY_BITS = [
 
 /** Pictures the supers and the scenery need whatever the world. */
 const EXTRAS = [
+  '/arcade/mugshots.webp',
+  '/arcade/stunts.webp',
   '/art/sprites/helmet.webp',
   '/arcade/lodger-0.webp',
   '/arcade/lodger-1.webp',
@@ -320,8 +320,15 @@ export class FuryArt {
   }
 
   /** One of the pony's alternative heads. */
-  face(face: FaceId) {
-    return this.cell('/arcade/faces.webp', 192, 3, FACES.indexOf(face));
+  face(face: PonyFace) {
+    const index = PONY_FACES.indexOf(face);
+    const page = index < 6 ? '/arcade/faces.webp' : '/arcade/mugshots.webp';
+    return this.cell(page, 192, 3, index % 6);
+  }
+
+  /** The move on the button, its flying ammunition or a piece of debris. */
+  stunt(prop: SpecialId | 'clod' | 'corn' | 'link') {
+    return this.cell('/arcade/stunts.webp', 160, 3, STUNTS[prop]);
   }
 
   /** Releases every picture this run loaded, once its renderer is gone. */

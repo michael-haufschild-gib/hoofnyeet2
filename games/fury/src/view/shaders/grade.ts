@@ -1,12 +1,10 @@
-import { Filter } from 'pixi.js';
-import { SCREEN_VERTEX } from './vertex';
+import type { Filter } from 'pixi.js';
+import {
+  definePass,
+  type RenderHost,
+} from '../../../../../packages/render/src/index';
 
 const FRAGMENT = `
-  in vec2 vTextureCoord;
-  in vec2 vUnit;
-  in vec2 vScale;
-  out vec4 finalColor;
-  uniform sampler2D uTexture;
   uniform vec4 uShock0;
   uniform vec4 uShock1;
   uniform vec4 uMood;
@@ -193,6 +191,40 @@ const FRAGMENT = `
   }
 `;
 
+/** A vec4 uniform starting at `x, y, z, w`. */
+function vec4(
+  x = 0,
+  y = 0,
+  z = 0,
+  w = 0,
+): {
+  value: Float32Array;
+  type: 'vec4<f32>';
+} {
+  return { value: new Float32Array([x, y, z, w]), type: 'vec4<f32>' };
+}
+
+/**
+ * The grade as a pass: essential and full at every tier, for it carries the
+ * red of dying (there is no life meter) and the impact frames.
+ */
+const GRADE = definePass({
+  id: 'fury-grade',
+  essential: true,
+  glsl: FRAGMENT,
+  uniforms: {
+    uShock0: vec4(),
+    uShock1: vec4(),
+    uMood: vec4(),
+    uFrame: vec4(1),
+    uTrip: vec4(),
+    uLamp: vec4(),
+    uVision: vec4(),
+    uLane: vec4(),
+  },
+  mode: () => 'full',
+});
+
 /** The standing tone of the scene, set once a frame. */
 export interface Tone {
   fury: boolean;
@@ -220,13 +252,13 @@ export interface Tone {
  */
 export class Grade {
   readonly filter: Filter;
-  private readonly shocks = [new Float32Array(4), new Float32Array(4)];
-  private readonly mood = new Float32Array(4);
-  private readonly frame = new Float32Array([1, 0, 0, 0]);
-  private readonly trip = new Float32Array(4);
-  private readonly lamp = new Float32Array(4);
-  private readonly vision = new Float32Array(4);
-  private readonly lane = new Float32Array(4);
+  private readonly shocks: readonly Float32Array[];
+  private readonly mood: Float32Array;
+  private readonly frame: Float32Array;
+  private readonly trip: Float32Array;
+  private readonly lamp: Float32Array;
+  private readonly vision: Float32Array;
+  private readonly lane: Float32Array;
   private next = 0;
   private fury = 0;
   private danger = 0;
@@ -243,26 +275,21 @@ export class Grade {
     lane: { top: 0.5, bottom: 0.8 },
   };
 
-  constructor() {
-    const vec4 = (value: Float32Array | undefined) => ({
-      value: value ?? new Float32Array(4),
-      type: 'vec4<f32>' as const,
-    });
-    this.filter = Filter.from({
-      gl: { vertex: SCREEN_VERTEX, fragment: FRAGMENT },
-      resources: {
-        grade: {
-          uShock0: vec4(this.shocks[0]),
-          uShock1: vec4(this.shocks[1]),
-          uMood: vec4(this.mood),
-          uFrame: vec4(this.frame),
-          uTrip: vec4(this.trip),
-          uLamp: vec4(this.lamp),
-          uVision: vec4(this.vision),
-          uLane: vec4(this.lane),
-        },
-      },
-    });
+  /** The grade on `host`'s level scope. */
+  constructor(host: Pick<RenderHost, 'passes' | 'scope'>) {
+    const pass = host.passes.use(GRADE, host.scope('level'));
+    // The whole scene goes through the grade: it is drawn at 1 CSS px, as
+    // the scene always was, whatever the screen's density.
+    pass.filter.resolution = 1;
+    this.filter = pass.filter;
+    const u = pass.uniforms;
+    this.shocks = [u.uShock0, u.uShock1];
+    this.mood = u.uMood;
+    this.frame = u.uFrame;
+    this.trip = u.uTrip;
+    this.lamp = u.uLamp;
+    this.vision = u.uVision;
+    this.lane = u.uLane;
   }
 
   /** Starts a ring at a point given 0..1 across the screen. */

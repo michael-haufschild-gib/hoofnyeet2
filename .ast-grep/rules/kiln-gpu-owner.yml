@@ -16,14 +16,6 @@ files:
   - 'games/*/src/**'
 ignores:
   - 'packages/render/src/**'
-  - 'games/fury/src/view/arena/ground.ts'
-  - 'games/fury/src/view/gore.ts'
-  - 'games/fury/src/view/shaders/aura.ts'
-  - 'games/fury/src/view/shaders/blanch.ts'
-  - 'games/fury/src/view/shaders/grade.ts'
-  - 'games/fury/src/view/shaders/lens.ts'
-  - 'games/fury/src/view/shaders/rupture.ts'
-  - 'games/fury/src/view/shaders/sun.ts'
 rule:
   any:
     - pattern: new Application($$$)

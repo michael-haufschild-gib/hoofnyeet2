@@ -71,7 +71,7 @@ export class FurySession {
   private readonly art: FuryArt;
   private readonly audio: FuryAudio;
   private readonly cues: FuryCues;
-  /** Bakes the pony's coats on the page's renderer. */
+  /** The page's render host: bakes the pony's coats, and keeps the gore's and the track's render targets. */
   private readonly painter: CoatPainter;
   private readonly show: Show;
   /** The colour grade's number for the vision this level is seen through. */
@@ -132,12 +132,12 @@ export class FurySession {
     const labels = new Container();
     const popups = new Popups(labels);
     const shadows = stage.floor;
-    const gore = new Gore(stage.fx, stage.floor, art, stage.renderer, roll);
+    const gore = new Gore(stage.fx, stage.floor, art, this.painter, roll);
     stage.floor.addChild(pads.marks);
     const cast = new CastView(stage.actors, shadows, art);
-    const arena = new Arena(stage, art, stage.renderer, roll);
-    const lens = new Lens();
-    const grade = new Grade();
+    const arena = new Arena(stage, art, this.painter, roll);
+    const lens = new Lens(this.painter);
+    const grade = new Grade(this.painter);
     const rupture = new Rupture();
     stage.scene.filters = [grade.filter, rupture.filter];
     stage.scene.filterArea = stage.renderer.screen;

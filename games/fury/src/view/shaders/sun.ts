@@ -1,9 +1,10 @@
-import { Filter, Sprite, Texture } from 'pixi.js';
-import { SCREEN_VERTEX } from './vertex';
+import { Sprite, Texture } from 'pixi.js';
+import {
+  definePass,
+  unownedPass,
+} from '../../../../../packages/render/src/index';
 
 const FRAGMENT = `
-  in vec2 vUnit;
-  out vec4 finalColor;
   uniform vec4 uSun;
 
   float hash(vec2 p) {
@@ -62,19 +63,27 @@ const FRAGMENT = `
   }
 `;
 
+const SUN = definePass({
+  id: 'fury-sun',
+  essential: false,
+  glsl: FRAGMENT,
+  uniforms: {
+    uSun: { value: new Float32Array([0, 1, 0, 0]), type: 'vec4<f32>' },
+  },
+  mode: () => 'full',
+});
+
 /** A procedural, ill-tempered sun. Size the sprite; the shader fills it. */
 export class SunDisc {
   readonly view = new Sprite(Texture.WHITE);
-  private readonly state = new Float32Array([0, 1, 0, 0]);
+  private readonly state: Float32Array;
 
   constructor() {
+    // Unowned: the cast, the doom sky and the super each make their own, out of the render host's reach.
+    const pass = unownedPass(SUN);
+    this.state = pass.uniforms.uSun;
     this.view.anchor.set(0.5);
-    this.view.filters = [
-      Filter.from({
-        gl: { vertex: SCREEN_VERTEX, fragment: FRAGMENT },
-        resources: { sun: { uSun: { value: this.state, type: 'vec4<f32>' } } },
-      }),
-    ];
+    this.view.filters = [pass.filter];
   }
 
   /**

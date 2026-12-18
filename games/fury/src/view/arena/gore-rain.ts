@@ -1,4 +1,8 @@
-import { Container, Sprite, type Renderer, type Texture } from 'pixi.js';
+import { Container, Sprite, type Texture } from 'pixi.js';
+import type {
+  GpuScope,
+  RenderHost,
+} from '../../../../../packages/render/src/index';
 import type { CommonArt, FuryArt } from '../art';
 import { blanch } from '../shaders/blanch';
 import type { Layout } from '../stage';
@@ -18,6 +22,9 @@ const GLYPHS: readonly CommonArt[] = [
 const TRAIL = 11;
 const HEAD = 0xffffff;
 const CODE = 0x8dffa6;
+
+/** What the gore rain bakes its glyphs with: the page's render host, whose level scope holds the bakes. */
+export type RainHost = Pick<RenderHost, 'renderer' | 'passes' | 'scope'>;
 
 interface Column {
   /** Screen height of the leading glyph, which is the bright one. */
@@ -52,7 +59,9 @@ export class GoreRain {
   private readonly columns: Column[] = [];
   private readonly organs: Organ[] = [];
   private readonly art: FuryArt;
-  private readonly renderer: Renderer;
+  private readonly host: RainHost;
+  /** Holds the baked glyphs until dispose(). */
+  private readonly scope: GpuScope;
   private readonly roll: () => number;
   /** The glyphs with their colour taken out, baked the first time it rains. */
   private pale: Texture[] = [];
@@ -62,9 +71,10 @@ export class GoreRain {
   private cell = 30;
   private fitted = '';
 
-  constructor(art: FuryArt, renderer: Renderer, roll: () => number) {
+  constructor(art: FuryArt, host: RainHost, roll: () => number) {
     this.art = art;
-    this.renderer = renderer;
+    this.host = host;
+    this.scope = host.scope('level').child('gore-rain');
     this.roll = roll;
     this.code.visible = false;
   }
@@ -77,7 +87,7 @@ export class GoreRain {
   private glyph() {
     if (this.pale.length === 0)
       this.pale = GLYPHS.map((name) =>
-        blanch(this.renderer, this.art.common(name)),
+        blanch(this.host, this.scope, this.art.common(name)),
       );
     const index = Math.floor(this.roll() * this.pale.length);
     return this.pale[index] ?? this.art.common('carnage/heart');
@@ -197,6 +207,7 @@ export class GoreRain {
 
   /** Frees the baked glyphs. */
   dispose() {
-    for (const texture of this.pale.splice(0)) texture.destroy(true);
+    this.pale = [];
+    this.scope.dispose();
   }
 }

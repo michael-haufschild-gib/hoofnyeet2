@@ -1,3 +1,4 @@
+import type { KvPort } from '../../../../packages/core/src/index';
 import { PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
@@ -42,18 +43,14 @@ export function defaultFurySave(): FurySave {
   };
 }
 
-/** The browser's storage, or the reason it cannot be used. */
-export type FuryVault =
-  | { storage: Storage; problem?: undefined }
-  | { storage?: undefined; problem: string };
+/** Where the save is kept: the page's KvPort, which the caller takes from @kiln/platform (Host.platform.kv). */
+export interface FuryVault {
+  readonly kv: KvPort;
+}
 
-/** Opens storage. Private windows and sandboxed frames report a problem. */
-export function furyStorage(): FuryVault {
-  try {
-    return { storage: globalThis.localStorage };
-  } catch (error) {
-    return { problem: 'Storage is blocked: ' + String(error) };
-  }
+/** The vault on `kv`, the page's KvPort; the save module never opens the browser's storage itself. */
+export function furyStorage(kv: KvPort): FuryVault {
+  return { kv };
 }
 
 function count(source: object, key: string, fallback: number) {
@@ -151,25 +148,15 @@ export function parseFurySave(text: string | null): FurySave {
   };
 }
 
-/** Reads the save; a blocked or unreadable store yields a fresh one. */
+/** Reads the save; a blocked or unreadable store (KvPort.get reads null) yields a fresh one. */
 export function readFurySave(vault: FuryVault): FurySave {
-  if (!vault.storage) return defaultFurySave();
-  try {
-    return parseFurySave(vault.storage.getItem(FURY_SAVE_KEY));
-  } catch {
-    return defaultFurySave();
-  }
+  return parseFurySave(vault.kv.get(FURY_SAVE_KEY));
 }
 
-/** Writes the save. Returns the problem when the browser refused it. */
+/** Writes the save. Returns the problem when the browser refused it, '' once stored. */
 export function writeFurySave(vault: FuryVault, save: FurySave) {
-  if (!vault.storage) return vault.problem;
-  try {
-    vault.storage.setItem(FURY_SAVE_KEY, JSON.stringify(save));
-    return '';
-  } catch (error) {
-    return 'Progress was not saved: ' + String(error);
-  }
+  const stored = vault.kv.set(FURY_SAVE_KEY, JSON.stringify(save));
+  return stored === 'ok' ? '' : 'Progress was not saved: ' + stored;
 }
 
 /**

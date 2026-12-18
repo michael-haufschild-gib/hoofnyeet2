@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { Host, Run, RunStatus } from '../../../../packages/host/src/index';
+import {
+  extendKiln,
+  type Host,
+  kilnBoot,
+  type Run,
+  type RunStatus,
+} from '../../../../packages/host/src/index';
 import {
   GameViewport,
   useCommand,
@@ -26,7 +32,7 @@ export interface FuryBoot {
 /** The boot request of a DEV or e2e page; none in production. */
 export function readBoot(): FuryBoot {
   if (!FURY_DEBUG) return {};
-  const boot: unknown = Reflect.get(window, '__kilnBoot');
+  const boot = kilnBoot();
   if (typeof boot !== 'object' || boot === null) return {};
   const seed: unknown = Reflect.get(boot, 'seed');
   const hold = Reflect.get(boot, 'hold') === true;
@@ -36,9 +42,7 @@ export function readBoot(): FuryBoot {
 /** DEV and e2e: Fury's part of window.__kiln, which the host has just set for `run`. */
 export function shareRun(host: Host, run: Run<FuryTypes>, kit: FuryKit) {
   if (!FURY_DEBUG) return;
-  const handle = window.__kiln;
-  if (handle)
-    Object.assign(handle, furyDebug(handle, run, kit, host.platform.frames));
+  extendKiln((handle) => furyDebug(handle, run, kit, host.platform.frames));
 }
 
 /** Milliseconds the death plays out before the results card covers it. */

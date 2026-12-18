@@ -1,8 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { game, play, rig, settled } from './support/rig.ts';
 
 const O = { seed: 7, level: 1 } as const;
+
+void test('after a restart and a return to the title, a fresh run on the same host loads and plays its first second', async () => {
+  const r = rig();
+  const run = r.host.start(game(), O);
+  await settled(run);
+  run.pause();
+  run.restart(O);
+  assert.deepEqual(await settled(run), { kind: 'running' });
+  run.dispose();
+
+  const next = r.host.start(game(), { seed: 8, level: 1 });
+  assert.deepEqual(await settled(next), { kind: 'running' });
+  play(r.platform, 60, r.platform.frames.ms + 1000);
+  assert.equal(next.log().end, 120);
+  r.host.dispose();
+});
+
+void test('an upload finishing after the host replaced its run leaves the new level as the only one warmed', async () => {
+  const r = rig();
+  r.render.uploads.hold = true;
+  const first = r.host.start(game([], { groups: () => ['level'] }), O);
+  await setImmediate();
+  assert.deepEqual(r.render.uploads.calls, [['level', true]]);
+  const next = r.host.start(game([], { groups: () => [] }), O);
+  assert.deepEqual(await settled(next), { kind: 'running' });
+  r.render.uploads.release();
+  await setImmediate();
+  assert.deepEqual([first.status.get().kind, r.render.warms], ['disposed', 1]);
+  r.host.dispose();
+});
 
 /**
  * A run of `O` on the audio clock, unlocked, played to its result screen;

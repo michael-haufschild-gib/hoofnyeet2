@@ -4,6 +4,7 @@ import { stepContacts } from '../../src/sim/combat/contact';
 import { startRampage } from '../../src/sim/combat/slay';
 import { furySim } from '../../src/sim/def';
 import { stepGadgets } from '../../src/sim/gear/gadgets';
+import { mutatorsAt } from '../../src/sim/gear/mutators';
 import { perkDef } from '../../src/sim/gear/perks';
 import { gradeLevel } from '../../src/sim/gear/rank';
 import type { FuryEvent } from '../../src/sim/types/types';
@@ -166,4 +167,19 @@ void test('rank C for an untouched masher blames the air even after taking damag
   for (const e of s.events) if (e.type === 'rank') directShow(show, s, e);
   assert.equal(s.rank, 'C');
   assert.equal(cards[0]?.sub, "UNHURT. AIR'S FUCKED. • +1 ●");
+});
+
+void test('when a new rule replaces the lap opener at the same count, the announcer still warns about it', () => {
+  const seed = 11;
+  const resume = { ...furySim.create({ seed }, []).checkpoint, stop: 13 };
+  const s = furySim.create({ seed, resume }, []);
+  const before = mutatorsAt(seed, 12);
+  assert.equal(before.length, 7);
+  assert.equal(before.at(-1), 'dark');
+  assert.equal(s.muts.length, 7);
+  assert.equal(s.muts.at(-1), 'moon');
+  const { show, cards } = audience();
+  directShow(show, s, { type: 'phase', phase: 'intro' });
+  assert.equal(cards.at(-1)?.title, 'LOW GRAVITY');
+  assert.equal(cards.at(-1)?.sub, 'BODIES TAKE THEIR TIME');
 });

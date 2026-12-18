@@ -96,8 +96,9 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
       color: 0x9fe8ff,
       span: 1.6,
     });
-  const known = resumed ? 0 : mutatorsAt(s.seed, s.stop - 1).length;
-  const worse = s.muts.slice(known).map(mutatorDef);
+  // A temporary cloak on the first stop of a lap can give way to a different rule.
+  const known = resumed ? [] : mutatorsAt(s.seed, s.stop - 1);
+  const worse = s.muts.filter((id) => !known.includes(id)).map(mutatorDef);
   const [first] = worse;
   if (!first) return;
   const many = worse.length > 1;

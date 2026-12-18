@@ -241,6 +241,7 @@ export class FurySession {
   /** Stages one event the sim raised, with `s` as it stands after the tick. */
   handle(s: FuryState, ev: FuryEvent) {
     const show = this.show;
+    if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
     directCombat(show, s, ev);
     directShow(show, s, ev);
     if (ev.type === 'music' && ev.track === bossTrack(s.stop)) {

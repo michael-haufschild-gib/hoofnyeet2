@@ -50,8 +50,15 @@ export class PonyArt {
       throw new RangeError(
         `pony frame ${frame} names no coat of ${PONY_COATS.join(', ')}`,
       );
-    return this.coated(name, drawn);
+    return this.coated(name, drawn, this.picture(drawn));
   };
+
+  /** Only the mane, ears, neck and eyelids take the dye. */
+  detail(coat: PonyCoat, cell: number) {
+    const texture = this.art.cutout('forelock', cell);
+    if (cell > 4 || coat === 'buttercup') return texture;
+    return this.coated(coat, 'forelock/' + cell, texture);
+  }
 
   private picture(frame: string): Texture {
     const face = FACE_FRAME.exec(frame);
@@ -65,9 +72,8 @@ export class PonyArt {
   }
 
   /** `frame` in `coat`, baked the first time it is asked for. */
-  private coated(coat: PonyCoat, frame: string): Texture {
+  private coated(coat: PonyCoat, frame: string, art: Texture): Texture {
     const painter = this.painter;
-    const art = this.picture(frame);
     if (painter === null) return art;
     const key = coat + '/' + frame;
     const known = this.baked.get(key);

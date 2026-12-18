@@ -42,7 +42,7 @@ async function checkSeams(
   }
 }
 
-const GRIDS = { ...SHEETS, mugshots: 192, stunts: 160 };
+const GRIDS = { ...SHEETS, mugshots: 192, reactions: 192, stunts: 160 };
 
 function checkGrid(sheet: keyof typeof GRIDS) {
   return inspectCells(sheet, GRIDS[sheet], 3, 2, 0.25);
@@ -291,8 +291,9 @@ void test('each pony coat has four distinct curtain calls with clean, transparen
   assert.equal(portraits.size, 16);
 });
 
-void test('all six new pony faces and six special props keep a four-pixel transparent rim', async () => {
+void test('the two extra sheets of pony faces and six special props keep a four-pixel transparent rim', async () => {
   assert.deepEqual(await checkGrid('mugshots'), [576, 384]);
+  assert.deepEqual(await checkGrid('reactions'), [576, 384]);
   assert.deepEqual(await checkGrid('stunts'), [480, 320]);
 });
 
@@ -304,7 +305,12 @@ void test('the flying banks and sideshow prizes fill two clean grids under 100 K
 });
 
 void test('all moving props and prizes have four clear pixels around every joint', async () => {
-  for (const sheet of ['cast/tongues', 'cast/spares', 'cast/workshop']) {
+  for (const sheet of [
+    'cast/tongues',
+    'cast/spares',
+    'cast/workshop',
+    'cast/forelock',
+  ]) {
     assert.deepEqual(await inspectCells(sheet, 144, 4, 3, 0.04), [576, 432]);
     assert.ok(
       (await fs.stat('public/arcade/' + sheet + '.webp')).size < 112 * 1024,

@@ -1,0 +1,255 @@
+import { Container, Sprite } from 'pixi.js';
+import { ease } from '../../../../../packages/core/src/index';
+import {
+  type Pose,
+  POSE_STRIDE,
+  type Rig,
+} from '../../../../../packages/rig/src/index';
+import type { PonyCoat } from '../../rigs/pony';
+import type { FuryState, Side } from '../../sim/types/types';
+import { bystander } from '../../sim/combat/slay';
+import type { PonyArt } from './coats';
+import { DoubleTake } from './takes';
+
+function piece(layer: Container, label: string, x = 0.5, y = 0.5) {
+  const part = new Sprite({ label });
+  part.anchor.set(x, y);
+  layer.addChild(part);
+  return part;
+}
+
+function closeAt(t: number) {
+  if (t < 0 || t >= 0.154) return 0;
+  return ease.smoothstep(t / 0.055) * ease.smoothstep((0.154 - t) / 0.075);
+}
+
+function blink(time: number) {
+  const t = time % 5.76;
+  return Math.max(
+    closeAt(t - 0.845),
+    closeAt(t - 2.72),
+    closeAt(t - 4.39),
+    closeAt(t - 4.63),
+  );
+}
+
+/** The iris tracks the nearest threat, including a lob overhead. */
+class Glance {
+  private readonly view = new Container({ label: 'look' });
+  private readonly eye = piece(this.view, 'eye', 0.57);
+  private readonly iris = piece(this.view, 'pupil');
+  private readonly lid = piece(this.view, 'lid', 0.56, 0.13);
+  private readonly far = piece(this.view, 'far lid', 0.56, 0.13);
+  private x = 0;
+  private y = 0;
+
+  constructor(over: Container) {
+    over.addChild(this.view);
+    this.eye.position.set(7.7, -4.6);
+    this.lid.position.set(7.7, -11.7);
+    this.far.position.set(22.1, -10);
+  }
+
+  dress(art: PonyArt, coat: PonyCoat) {
+    this.eye.texture = art.detail(coat, 5);
+    this.eye.setSize(22, 16);
+    this.lid.texture = this.far.texture = art.detail(coat, 4);
+    this.lid.width = 18.7;
+    this.far.width = 7.2;
+    this.iris.texture = art.detail(coat, 6);
+    this.iris.setSize(13.8, 11.4);
+  }
+
+  private aim(s: FuryState, time: number, facing: Side) {
+    let closest = 340;
+    this.x = 1.15 + Math.sin(time * 4.8) * 0.63;
+    this.y = Math.cos(time * 3.3) * 0.45;
+    for (const e of s.enemies) {
+      if (e.d >= closest || bystander(e)) continue;
+      closest = e.d;
+      this.x = e.side === facing ? 2.1 : -2.1;
+      this.y = Math.max(-1.32, Math.min(1.1, (32 - e.y) * 0.024));
+    }
+  }
+
+  draw(s: FuryState, time: number, facing: Side, resting: boolean) {
+    this.view.visible = resting;
+    if (!resting) return;
+    this.aim(s, time, facing);
+    const t = blink(time);
+    this.iris.position.set(7.7 + this.x, -4.6 + this.y);
+    this.lid.visible = this.far.visible = t > 0;
+    if (t > 0) {
+      this.lid.height = 23.7 * t;
+      this.far.height = 12.7 * t;
+    }
+    this.eye.visible = this.iris.visible = t < 0.975;
+  }
+}
+
+function shoulder(w: Float64Array, b: number, axis: 0 | 1) {
+  return (
+    (w[b + 4 + axis] ?? 0) +
+    39 * (w[b + axis] ?? 1 - axis) +
+    9 * (w[b + 2 + axis] ?? axis)
+  );
+}
+
+/**
+ * Behind the bridle a short neck reaches down to the shoulders. Recompute
+ * the joint from the final head matrix: the near hoof can move the skull
+ * out of harm's way even after the last bone has been solved.
+ */
+function attach(neck: Sprite, p: Pose, h: number, b: number) {
+  const w = p.world;
+  const a = w[h] ?? 1,
+    u = w[h + 1] ?? 0,
+    c = w[h + 2] ?? 0,
+    d = w[h + 3] ?? 1;
+  const x = shoulder(w, b, 0) - (w[h + 4] ?? 0);
+  const y = shoulder(w, b, 1) - (w[h + 5] ?? 0);
+  const det = a * d - u * c;
+  const dx = (d * x - c * y) / det - neck.x;
+  const dy = (a * y - u * x) / det - neck.y;
+  neck.rotation = Math.atan2(-dx, dy);
+  neck.height = Math.sqrt(dx * dx + dy * dy) + 8;
+}
+
+function flick(time: number) {
+  const t = time % 2.16;
+  return t < 0.34 ? Math.sin(t * 39) * Math.sin((t * Math.PI) / 0.34) : 0;
+}
+
+/** A damped spring. Its first peak lags the kick, even on a held frame. */
+function flutter(age: number) {
+  if (age < 0 || age >= 0.41) return 0;
+  const k = 1 - age / 0.41;
+  return Math.sin(age * 28) * k * k;
+}
+
+/** Posed inside the head slot so the extra pieces inherit turns, coat, gore and the same collision dodge. */
+export class PonyPortrait {
+  readonly take: DoubleTake;
+  private readonly slot: Container;
+  private readonly under = new Container({ label: 'nape' });
+  private readonly over = new Container({ label: 'fringe' });
+  private readonly neck = piece(this.under, 'neck', 0.5, 0.09);
+  private readonly mane = piece(this.under, 'mane', 0.67, 0.22);
+  private readonly ear = piece(this.over, 'ear', 0.5, 0.91);
+  private readonly lock = piece(this.over, 'lock', 0.16, 0.56);
+  private readonly glance = new Glance(this.over);
+  private readonly tongue = piece(this.over, 'tongue', 0.13, 0.52);
+  private readonly bubble = piece(this.over, 'gum', 0.12);
+  private readonly splash = piece(this.over, 'pop');
+  private readonly shades = piece(this.over, 'spectacles');
+  private readonly whiskers = piece(this.over, 'moustache');
+  private readonly pictures: PonyArt;
+  private readonly head: number;
+  private readonly body: number;
+
+  constructor(rig: Rig, drawn: Container, pictures: PonyArt) {
+    const slot = drawn.getChildByLabel('head');
+    if (!slot) throw new RangeError('Buttercup needs a head');
+    this.slot = slot;
+    this.take = new DoubleTake(rig);
+    this.pictures = pictures;
+    this.head = (rig.boneIndex.get('head') ?? 0) * POSE_STRIDE;
+    this.body = (rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
+    this.neck.position.set(-8, -3);
+    this.mane.position.set(-18, -4);
+    this.ear.position.set(-9.5, -15.5);
+    this.lock.position.set(12, -22.2);
+  }
+
+  /** Restore the two layers around the newly dressed head. No new display at a change of face. */
+  dress(coat: PonyCoat) {
+    const art = this.pictures;
+    this.slot.addChildAt(this.under, 0);
+    this.slot.addChild(this.over);
+    this.neck.texture = art.detail(coat, 0);
+    this.neck.width = 51;
+    this.mane.texture = art.detail(coat, 1);
+    this.mane.setSize(43, 47);
+    this.ear.texture = art.detail(coat, 2);
+    this.ear.setSize(27, 28);
+    this.lock.texture = art.detail(coat, 3);
+    this.lock.setSize(21, 18);
+    this.glance.dress(art, coat);
+    this.tongue.texture = art.detail(coat, 7);
+    this.bubble.texture = art.detail(coat, 8);
+    this.splash.texture = art.detail(coat, 9);
+    this.shades.texture = art.detail(coat, 10);
+    this.whiskers.texture = art.detail(coat, 11);
+    this.shades.setSize(41, 37);
+    this.whiskers.setSize(46, 41);
+  }
+
+  private hair(s: FuryState, time: number) {
+    const face = this.take.face;
+    const flow = flutter(time - s.pony.lastKick.at);
+    const slip = s.phase === 'travel' ? 0.42 : 0;
+    const singed = face === 'singed';
+    this.mane.visible = !singed;
+    this.mane.rotation = 0.16 + slip + 0.13 * Math.sin(time * 5) + flow * 0.86;
+    this.ear.visible = face === 'head' || face === 'smirk';
+    this.ear.rotation =
+      (face === 'head' ? 0.08 : -0.21) + 0.11 * flick(time) - flow * 0.06;
+    this.lock.visible = face === 'head' || face === 'smirk';
+    this.lock.rotation = 0.27 + Math.sin(time * 5.7) * 0.1 - flow * 0.62;
+  }
+
+  private mouth(time: number) {
+    const { face, progress, bit, elapsed } = this.take;
+    this.tongue.visible = face === 'roar';
+    if (this.tongue.visible) {
+      this.tongue.position.set(7, 14);
+      this.tongue.rotation = 0.29 + 0.36 * Math.sin(26 * time);
+      this.tongue.setSize(12 + 28 * ease.smoothstep(elapsed / 0.14), 23);
+    }
+    this.bubble.visible = bit === 'gum' && progress < 0.66;
+    this.splash.visible = bit === 'gum' && progress >= 0.66;
+    if (this.bubble.visible) {
+      const size = 5 + 54 * ease.smoothstep(progress / 0.64);
+      this.bubble.setSize(size);
+      this.bubble.position.set(35, 1);
+    }
+    if (this.splash.visible) {
+      const p = (progress - 0.66) / 0.34;
+      this.splash.setSize(55 + 28 * p);
+      this.splash.position.set(57 - 56 * ease.smoothstep(p), 3 - 20 * p);
+      this.splash.rotation = p * 2;
+      this.splash.alpha = 1 - ease.smoothstep((p - 0.52) / 0.48);
+    }
+  }
+
+  private accessories(time: number) {
+    const { bit, progress, face, elapsed } = this.take;
+    this.shades.visible = face === 'shades';
+    if (this.shades.visible) {
+      const bounce = flutter(elapsed);
+      this.shades.rotation = -0.015 + 0.14 * bounce;
+      this.shades.position.set(12.7, -7.5 - 3 * bounce);
+    }
+    this.whiskers.visible = bit === 'bowler' && progress >= 0.23;
+    if (!this.whiskers.visible) return;
+    const settle = ease.smoothstep((progress - 0.23) / 0.17);
+    const whisk = this.whiskers;
+    whisk.position.set(
+      24 - (1 - settle) * 26,
+      6 - (1 - settle) * 49 + Math.sin(26 * time),
+    );
+    whisk.rotation =
+      Math.PI * 2 * (1 - settle) - 0.09 + 0.11 * Math.sin(21 * time);
+    whisk.alpha = Math.min(1, settle * 3, (1 - progress) * 8);
+  }
+
+  /** Sample the secondary motion with the same time and final pose as the feet. */
+  draw(s: FuryState, p: Pose, time: number, facing: Side) {
+    this.neck.visible = this.take.face !== 'head';
+    if (this.neck.visible) attach(this.neck, p, this.head, this.body);
+    this.glance.draw(s, time, facing, this.take.face === 'head');
+    this.hair(s, time);
+    this.mouth(time);
+    this.accessories(time);
+  }
+}

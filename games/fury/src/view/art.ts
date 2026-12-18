@@ -81,9 +81,15 @@ export const PONY_BITS = [
   { name: 'eyeball-up', width: 22, height: 22 },
 ] as const;
 
+const MUGS = [
+  '/arcade/faces.webp',
+  '/arcade/mugshots.webp',
+  '/arcade/reactions.webp',
+] as const;
+
 /** Pictures the supers and the scenery need whatever the world. */
 const EXTRAS = [
-  '/arcade/mugshots.webp',
+  costumePath('forelock'),
   '/arcade/stunts.webp',
   '/art/sprites/helmet.webp',
   '/arcade/lodger-0.webp',
@@ -233,7 +239,7 @@ export class FuryArt {
   /** Loads the pony, the gore and the faces. */
   async prepareCommon() {
     const paths = COMMON.map((name) => '/art/' + name + '.webp');
-    const sheets = ['/arcade/faces.webp', FAN_SHEET, TOUR_RAILS, ...EXTRAS];
+    const sheets = [...MUGS, FAN_SHEET, TOUR_RAILS, ...EXTRAS];
     await Promise.all(
       [...paths, ...sheets, ...tracksideFiles()].map((p) => this.load(p)),
     );
@@ -356,7 +362,7 @@ export class FuryArt {
   /** One of the pony's alternative heads. */
   face(face: PonyFace) {
     const index = PONY_FACES.indexOf(face);
-    const page = index < 6 ? '/arcade/faces.webp' : '/arcade/mugshots.webp';
+    const page = MUGS[Math.floor(index / 6)] ?? MUGS[0];
     return this.cell(page, 192, 3, index % 6);
   }
 

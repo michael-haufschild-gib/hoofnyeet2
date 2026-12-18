@@ -147,7 +147,7 @@ async function readSheet(name, cols, rows) {
 }
 
 async function pack(name) {
-  const [cols, rows, cell] = name === 'fallout' ? [2, 2, 472] : [4, 3, 144];
+  const [cols, rows, cell] = dimensions(name);
   const sheet = await readSheet(name, cols, rows);
   const [part, across, replacements] = Object.hasOwn(inserts, name)
     ? inserts[name]
@@ -175,8 +175,19 @@ async function pack(name) {
   const result = await sharp({ create })
     .composite(tiles)
     .webp({ quality: 91, alphaQuality: 100, effort: 4, smartSubsample: true })
-    .toFile(output + '/' + name + '.webp');
+    .toFile(pathFor(name));
   console.log(name, cell, result.size);
+}
+
+function dimensions(name) {
+  if (name === 'fallout') return [2, 2, 472];
+  if (name === 'reactions') return [3, 2, 192];
+  return [4, 3, 144];
+}
+
+function pathFor(name) {
+  if (name === 'reactions') return 'output/arcade/reactions.webp';
+  return output + '/' + name + '.webp';
 }
 
 await mkdir(output, { recursive: true });

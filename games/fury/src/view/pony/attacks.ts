@@ -108,10 +108,16 @@ function weightShift(
 
 function expression(s: FuryState, ev: Kick, both: boolean): PonyFace {
   if (both) return 'strain';
-  if (ev.type === 'super') return 'feral';
-  if (ev.grade === 'whiff') return s.pony.whiffs < 3 ? 'wail' : 'spiral';
+  if (ev.type === 'super') return s.stop >= 5 ? 'roar' : 'feral';
+  if (ev.grade === 'whiff') return missedFace(s);
   if (ev.grade === 'good') return 'smirk';
+  if (s.stop >= 1 && s.tally.combo % 5 === 4) return 'wink';
   return perfectFace(s.tally.combo);
+}
+
+function missedFace(s: FuryState) {
+  if (s.pony.whiffs >= 3) return 'spiral';
+  return s.stop >= 2 && s.pony.whiffs === 2 ? 'trumpet' : 'wail';
 }
 
 function perfectFace(run: number): PonyFace {

@@ -29,7 +29,7 @@ export const PONY_COATS = [
 /** One coat: its skin's name. */
 export type PonyCoat = (typeof PONY_COATS)[number];
 
-/** The pony's other heads, six cells per sheet in faces and mugshots order. */
+/** The pony's other heads, six cells to a sheet in the order FuryArt draws them. */
 export const PONY_FACES = [
   'wail',
   'grin',
@@ -43,6 +43,12 @@ export const PONY_FACES = [
   'spiral',
   'feral',
   'bubble',
+  'wink',
+  'trumpet',
+  'smitten',
+  'aghast',
+  'roar',
+  'purse',
 ] as const;
 
 /** One of the other heads. */
@@ -120,6 +126,12 @@ const BRIDLE: Record<PonyFace, readonly [x: number, y: number, cap: number]> = {
   spiral: [73, 86, 100],
   feral: [75, 79, 101],
   bubble: [60, 84, 79],
+  wink: [74, 82, 100],
+  trumpet: [68, 84, 95],
+  smitten: [70, 82, 100],
+  aghast: [75, 81, 102],
+  roar: [72, 81, 101],
+  purse: [71, 81, 97],
 };
 
 /** The stud of the resting portrait is five pixels left and just under thirteen above the joint. */

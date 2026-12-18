@@ -16,6 +16,7 @@ import { tracksideCast } from '../arena/supporters';
 
 /** Grid pages of independently moving body parts. */
 export type PartSheet =
+  | 'forelock'
   | 'tongues'
   | 'spares'
   | 'workshop'

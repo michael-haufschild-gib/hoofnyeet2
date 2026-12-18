@@ -25,6 +25,12 @@ const BRIDLES = [
   ['face:spiral', 192, 192, 73, 86, 100],
   ['face:feral', 192, 192, 75, 79, 101],
   ['face:bubble', 192, 192, 60, 84, 79],
+  ['face:wink', 192, 192, 74, 82, 100],
+  ['face:trumpet', 192, 192, 68, 84, 95],
+  ['face:smitten', 192, 192, 70, 82, 100],
+  ['face:aghast', 192, 192, 75, 81, 102],
+  ['face:roar', 192, 192, 72, 81, 101],
+  ['face:purse', 192, 192, 71, 81, 97],
 ] as const;
 
 void test('every coat holds the helmet stud within a pixel of its resting point and keeps its brim within two through each expression', () => {

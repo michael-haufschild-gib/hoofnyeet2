@@ -29,6 +29,7 @@ import { HatTower, hatPath } from './gear/hats';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
+import { PonyPortrait } from './pony/portrait';
 import {
   CONTACT_LANE,
   CONTACT_TIME,
@@ -105,6 +106,7 @@ export class PonyView {
   /** This frame's solved pose in the pony's own axes. */
   readonly pose: Pose;
   private readonly drawn: RigView;
+  private readonly portrait: PonyPortrait;
   private readonly moves: PonyMoves;
   private readonly feet: Record<Side, StrikingHoof>;
   private readonly marks = { [-1]: new HoofMark(), 1: new HoofMark() };
@@ -154,6 +156,7 @@ export class PonyView {
     this.aura = new Aura(painter ?? null, scope);
     const pictures = new PonyArt(art, painter ?? null);
     this.drawn = new RigView(this.rig, pictures.frame, scope);
+    this.portrait = new PonyPortrait(this.rig, this.drawn.view, pictures);
     this.feet = {
       [-1]: new StrikingHoof(-1, this.rig, this.pose, this.drawn.view, scope),
       1: new StrikingHoof(1, this.rig, this.pose, this.drawn.view, scope),
@@ -202,6 +205,14 @@ export class PonyView {
   kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
     this.marks[ev.side].interrupt(s.time);
     this.moves.attacks.kick(s, ev);
+  }
+
+  /** A sideshow win gets its own little victory dance, even between two hoof taps. */
+  celebrate(
+    s: FuryState,
+    ev: Extract<FuryEvent, { type: 'jackpot' | 'flip' }>,
+  ) {
+    this.portrait.take.win(s, ev);
   }
 
   /** The original hip of this lane's hind leg, in the rig's own axes. */
@@ -255,6 +266,7 @@ export class PonyView {
     if (coat === this.coat) return;
     this.coat = coat;
     this.drawn.skin(composeSkin(this.rig, [coat]));
+    this.portrait.dress(coat);
     this.feet[-1].dress();
     this.feet[1].dress();
   }
@@ -290,10 +302,12 @@ export class PonyView {
     const stain = Math.min(1, this.wet) * 0.5;
     this.moves.sample(this.pose);
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
+    this.portrait.take.stage(s, this.pose, time);
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift, stain });
     this.solve(this.pose, s.meter.special?.id === 'quake');
     this.plant(time);
     this.drawn.apply(this.pose);
+    this.portrait.draw(s, this.pose, time, this.facing);
     const w = this.pose.world;
     const o = this.body;
     this.matrix.set(
@@ -327,7 +341,7 @@ export class PonyView {
   private turn(s: FuryState, time: number, dancing: boolean) {
     if (s.phase === 'travel') this.facing = 1;
     else if (dancing) this.facing = Math.floor(time / DANCE_TURN) % 2 ? -1 : 1;
-    else this.facing = s.pony.aim === 1 ? -1 : 1;
+    else this.facing = this.portrait.take.watch(s, time);
     this.view.scale.x = this.facing;
   }
 

@@ -251,6 +251,21 @@ void test('cues played while the device is locked and its context refuses a resu
   assert.deepEqual(unhandled, []);
 });
 
+void test('the page keeps its kick across a device pause and frees both sound groups when the host closes the device', async () => {
+  const { engine, cues, context } = await page({ autoplay: 'allowed' });
+  await engine.sounds.decode('candy', new Uint8Array(9600), {
+    group: 'fury:music',
+    use: 'music',
+  });
+  await engine.device.suspend();
+  await engine.device.resume();
+  cues.play('kick-perfect');
+  assert.equal(context.started.length, 1);
+  await engine.dispose();
+  assert.equal(engine.sounds.buffer('kick'), null);
+  assert.equal(engine.sounds.buffer('candy'), null);
+});
+
 void test('a cue with a buzz pulses the phone while effects are on and not once the player mutes them; a cue without one never does', async () => {
   const p = await page({ autoplay: 'allowed' });
   p.audio.setMix({ music: true, effects: true });

@@ -74,6 +74,16 @@ export class FuryAudio {
     this.engine = engine;
     this.haptics = page.haptics;
     this.music = new FuryMusic(engine, page.frames);
+    // Fast Refresh replays component cleanup while the host still plays
+    // the same run. Its device owns both the clock and the decoded bank.
+    if (engine.device.state === 'closed') this.dispose();
+    else {
+      const off = engine.device.on((state) => {
+        if (state !== 'closed') return;
+        off();
+        this.dispose();
+      });
+    }
   }
 
   /** Settles once the engine has measured its mixer's delay, which a track's first beat allows for. */
@@ -102,6 +112,7 @@ export class FuryAudio {
 
   /** Fetches and decodes the sounds not decoded or on their way yet; settles once all have, a failure kept in failures. */
   async load(ids: readonly AudioId[]): Promise<void> {
+    if (this.work.signal.aborted) return;
     await Promise.all(ids.map((id) => this.fetch(id)));
   }
 
@@ -111,7 +122,7 @@ export class FuryAudio {
   }
 
   /** Stops loading and lets go of every sound and the music's clock; the engine is the host's. */
-  dispose(): void {
+  private dispose(): void {
     this.work.abort();
     this.music.dispose();
     this.engine.sounds.release('fury:effects');

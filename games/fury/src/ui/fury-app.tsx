@@ -140,13 +140,6 @@ function useTitleSave(host: Host, open: boolean) {
  */
 function useAudio(host: Host) {
   const audio = useRef<FuryAudio | null>(null);
-  useEffect(
-    () => () => {
-      audio.current?.dispose();
-      audio.current = null;
-    },
-    [],
-  );
   return useCallback(
     (mix: FuryMix) => {
       const made = audio.current ?? furyAudio(host);

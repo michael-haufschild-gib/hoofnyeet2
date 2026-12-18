@@ -2,7 +2,7 @@ import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { FURY_SOUNDS } from '../audio/cues';
 import { TRACKS, type TrackId } from '../sim/chart/music';
-import { realmAt, REALMS } from '../sim/content/realms';
+import { realmAt, standardRoute } from '../sim/content/realms';
 import type { FuryOptions } from '../sim/fresh';
 import { createFury } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
@@ -35,7 +35,7 @@ export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
   try {
     await Promise.all([
       art.prepareCommon(),
-      art.prepareRealm(realm),
+      art.prepareStop(s.route, s.stop),
       audio.load([...FURY_SOUNDS, realm.music]),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
@@ -56,8 +56,9 @@ function isTrack(key: string): key is TrackId {
 /** Tooling seam: fetches every world's art, every sound and every track. */
 export async function preloadEverything(kit: FuryKit) {
   const tracks = Object.keys(TRACKS).filter(isTrack);
+  const route = standardRoute();
   await Promise.all([
-    ...REALMS.map((realm) => kit.art.prepareRealm(realm)),
+    ...route.map((_, stop) => kit.art.prepareStop(route, stop)),
     kit.art.prepareActors(['sun']),
     kit.audio.load([...FURY_SOUNDS, ...tracks]),
   ]);

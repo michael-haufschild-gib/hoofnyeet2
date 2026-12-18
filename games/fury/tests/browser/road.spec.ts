@@ -1,10 +1,13 @@
 import { test } from '@playwright/test';
+import { perfectBot, recordFury } from '../support/fury-bot';
 import { createFury } from '../../src/sim/sim';
 import {
   callFury,
   expect,
   furyState,
   prepare,
+  runPlaying,
+  type SeekTaps,
   seekTick,
   startRun,
 } from './fury-fixtures';
@@ -42,5 +45,56 @@ test('a missing trophy, banner pilot and physics module leave the current fight 
   await seekTick(page, 300);
   expect((await furyState(page)).phase).toBe('wave');
   expect([...missing].sort()).toEqual([TROPHY, PELICAN, 'physics']);
+  expect(errors).toEqual([]);
+});
+
+const CANDY = '/art/candy-crematorium.webp';
+
+test('a missed next painting stops the trip after banking the perk until the player retries', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  let misses = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  await prepare(context, {
+    save: { tutorialDone: true, runs: 3 },
+    boot: { seed: 11, hold: true },
+  });
+  const blocked = (url: URL) => url.pathname === CANDY;
+  await page.route(blocked, (route) => {
+    misses++;
+    return route.fulfill({ status: 404 });
+  });
+  const run = recordFury({ seed: 11 }, perfectBot, (s) => s.phase === 'pick');
+  const taps: SeekTaps = [];
+  for (const [tick, input] of run.inputs)
+    if (input === 'L' || input === 'R') taps.push([tick, input]);
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(page, run.end, taps);
+  const before = misses;
+  expect(before).toBeGreaterThan(0);
+  const perks = page.getByRole('region', { name: 'Choose a perk' });
+  await expect(perks).toBeVisible();
+  expect(errors).toEqual([]);
+  await perks.locator('button.fury-perk').first().click();
+  await callFury(page, 'release');
+  await expect(page.getByRole('alert')).toContainText('cable');
+  expect(await page.evaluate(() => window.__kiln?.run.status.get().kind)).toBe(
+    'paused',
+  );
+  expect((await furyState(page)).phase).toBe('travel');
+  expect(misses).toBeGreaterThan(before);
+  await page.unroute(blocked);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await runPlaying(page);
+  await expect.poll(async () => (await furyState(page)).stop).toBe(1);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const continued = await furyState(page);
+  expect(continued.seed).toBe(11);
+  expect(continued.perks).toHaveLength(1);
+  expect(continued.pony.hearts).toBe(continued.pony.maxHearts);
   expect(errors).toEqual([]);
 });

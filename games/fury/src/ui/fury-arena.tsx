@@ -22,6 +22,7 @@ import { rerollCost } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
 import { SPECIAL_COST } from '../sim/types/special';
 import { FuryControls } from './fury-controls';
+import { FuryLoadError } from './fury-crash';
 import { FuryPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
 
@@ -52,10 +53,16 @@ export function shareRun(host: Host, run: Run<FuryTypes>, kit: FuryKit) {
 /** Milliseconds the death plays out before the results card covers it. */
 const DEATH_HOLD = 1500;
 
+/** A live game and the missing pictures, if any, that must arrive before the next fight. */
+export interface FuryMatch {
+  run: Run<FuryTypes>;
+  onward: (state: FuryState) => Promise<unknown> | null;
+}
+
 interface ArenaProps {
   host: Host;
   /** The run on screen; null while its level loads. */
-  run: Run<FuryTypes> | null;
+  match: FuryMatch | null;
   daily: boolean;
   /** From the results: the level that killed the pony, once more. */
   onAgain: (state: FuryState) => void;
@@ -177,16 +184,70 @@ function failure(status: RunStatus | null) {
 
 const LOADING = <output className="fury-loading">Sharpening hooves…</output>;
 
+type Crossing = 'open' | 'loading' | { retry: () => void };
+
+function resumeTrip(run: Run<FuryTypes>) {
+  const status = run.status.get();
+  if (
+    status.kind === 'paused' &&
+    status.reasons.every((reason) => reason === 'user')
+  )
+    run.resume();
+}
+
+/** Travel has already banked the loot. Hold here if the next opponents are still invisible. */
+function cross(
+  { run, onward }: FuryMatch,
+  state: FuryState,
+  publish: (value: Crossing) => void,
+) {
+  let closed = false;
+  const playing = run.status.get().kind === 'running';
+  const arrive = () => {
+    if (closed) return;
+    publish('open');
+    if (playing) resumeTrip(run);
+  };
+  const failed = () => {
+    if (!closed) publish({ retry: attempt });
+  };
+  const attempt = () => {
+    const pending = onward(state);
+    if (!pending) return arrive();
+    if (playing) run.pause();
+    publish('loading');
+    void pending.then(arrive, failed);
+  };
+  attempt();
+  return () => {
+    closed = true;
+  };
+}
+
+function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
+  const [crossing, setCrossing] = useState<Crossing>('open');
+  const trip = ui?.phase === 'travel' ? ui.state : null;
+  useLayoutEffect(() => {
+    if (!trip) return undefined;
+    return cross(match, trip, setCrossing);
+  }, [match, trip]);
+  if (!trip || crossing === 'open') return null;
+  if (crossing === 'loading') return LOADING;
+  return <FuryLoadError onRetry={crossing.retry} onQuit={quit} />;
+}
+
 /** What covers the canvas while a run plays: the pause button and menu, the perks, the results. */
-function RunScreens(props: ArenaProps & { run: Run<FuryTypes> }) {
-  const { run } = props;
+function RunScreens(props: ArenaProps & { match: FuryMatch }) {
+  const { run } = props.match;
   const status = useSignal(run.status);
   const screen = useSignal(run.screen);
   const ui = useGame(run, whole);
   const banked = useBanked(run);
   const dead = useDeathHeld(screen, ui?.state ?? null);
+  const crossing = useCrossing(props.match, ui, props.onQuit);
   failure(status);
   if (ui === null || status?.kind === 'loading') return LOADING;
+  if (crossing) return crossing;
   const { state } = ui;
   // A page can come back paused at the loot screen, where no picks can land until Resume.
   if (status?.kind === 'paused')
@@ -227,7 +288,7 @@ function RunScreens(props: ArenaProps & { run: Run<FuryTypes> }) {
 
 /** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */
 export function FuryArena(props: ArenaProps) {
-  const { run } = props;
+  const { match } = props;
   return (
     <section
       className="fury-arena"
@@ -241,7 +302,7 @@ export function FuryArena(props: ArenaProps) {
         with S, D, J, right arrow or right click.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
-      {run === null ? LOADING : <RunScreens {...props} run={run} />}
+      {match === null ? LOADING : <RunScreens {...props} match={match} />}
     </section>
   );
 }

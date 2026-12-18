@@ -11,7 +11,13 @@ import { PONY_FACES, type PonyFace } from '../rigs/pony';
 import type { SpecialId } from '../sim/types/special';
 import { HATS } from '../sim/gear/rank';
 import { GUESTS } from '../sim/gear/tourists';
-import { realmArt, type RealmDef } from '../sim/content/realms';
+import {
+  realmArt,
+  realmAt,
+  bossAmmo,
+  plusOneAt,
+  type RealmDef,
+} from '../sim/content/realms';
 import type { RealmId } from '../sim/content/realms';
 import {
   actorDef,
@@ -157,12 +163,25 @@ function actorPath(actor: ActorId) {
 }
 
 /** Everyone a world can put on screen, its boss and its projectiles included. */
-export function realmCast(realm: RealmDef): ActorId[] {
+function realmCast(realm: RealmDef): ActorId[] {
   const cast = [...Object.values(realm.cast).flat(), ...GUESTS[realm.id]];
   const trackside = tracksideCast(realm.id);
   return [
     ...new Set([...cast, realm.shot, realm.boss, ...EVERYWHERE, ...trackside]),
   ];
+}
+
+function stopArt(route: readonly RealmId[], stop: number) {
+  const realm = realmAt(route, stop);
+  const paths = new Set(realmCast(realm).map(actorPath));
+  paths.add(realmArt(realm.id));
+  paths.add('/arcade/stomp-' + realm.id + '.webp');
+  const guest = plusOneAt(route, stop);
+  if (guest) {
+    paths.add(actorPath(guest.actor));
+    paths.add(actorPath(bossAmmo(guest.actor)));
+  }
+  return paths;
 }
 
 /** Fury's pictures are files no catalog lists yet: the loader fetches them by path. */
@@ -243,12 +262,13 @@ export class FuryArt {
     );
   }
 
-  /** Loads a world's backdrop and everyone who appears in it. */
-  async prepareRealm(realm: RealmDef) {
-    const paths = new Set(realmCast(realm).map(actorPath));
-    paths.add(realmArt(realm.id));
-    paths.add('/arcade/stomp-' + realm.id + '.webp');
-    await Promise.all([...paths].map((path) => this.load(path)));
+  /** The missing pictures at a stop, including a guest boss and its ammunition. */
+  prepareStop(route: readonly RealmId[], stop: number) {
+    const missing = [...stopArt(route, stop)].filter(
+      (path) => !this.loaded.has(path),
+    );
+    if (missing.length === 0) return null;
+    return Promise.all(missing.map((path) => this.load(path)));
   }
 
   /** Loads the pictures of actors visiting from another world. */

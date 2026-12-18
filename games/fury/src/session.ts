@@ -6,7 +6,7 @@ import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
 import { gibletsAt } from './content/ringside';
 import { bossTrack } from './sim/chart/music';
-import { bossAmmo, realmArt, plusOneAt, realmAt } from './sim/content/realms';
+import { realmArt, realmAt } from './sim/content/realms';
 import { furyLevel } from './sim/sim';
 import { rampage } from './sim/combat/slay';
 import { STRIKE } from './sim/tuning';
@@ -216,19 +216,13 @@ export class FurySession {
     const realm = realmAt(route, stop);
     const next = realmAt(route, stop + 1);
     const rain = gibletsAt(stop);
-    const backdrop = this.art.prepareRealm(realm).then(() => {
-      if (this.closed) return;
-      this.stage.setBackdrop(this.art.get(realmArt(realm.id)), instant);
-      show.arena.setRealm(realm.id);
-      show.arena.plague.active = s.muts.includes('plague');
-      show.arena.rain.active = rain;
-      show.arena.doom.stop = stop;
-      this.track(this.art.prepareRealm(next));
-    });
-    this.track(backdrop);
-    const guest = plusOneAt(route, stop);
-    if (guest)
-      this.track(this.art.prepareActors([guest.actor, bossAmmo(guest.actor)]));
+    this.stage.setBackdrop(this.art.get(realmArt(realm.id)), instant);
+    show.arena.setRealm(realm.id);
+    show.arena.plague.active = s.muts.includes('plague');
+    show.arena.rain.active = rain;
+    show.arena.doom.stop = stop;
+    const ahead = this.art.prepareStop(route, stop + 1);
+    if (ahead) this.track(ahead);
     const tracks = [realm.music, bossTrack(stop), next.music];
     this.audio.pin(tracks);
     this.track(this.audio.load(tracks));

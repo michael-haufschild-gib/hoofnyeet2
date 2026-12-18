@@ -26,7 +26,7 @@ import {
 import { FURY_SAVE, type FurySave } from '../save/save';
 import type { FuryOptions } from '../sim/fresh';
 import type { Checkpoint, FuryState } from '../sim/types/types';
-import { FuryArena, readBoot, shareRun } from './fury-arena';
+import { FuryArena, type FuryMatch, readBoot, shareRun } from './fury-arena';
 import { FuryCrash, FuryLoadError } from './fury-crash';
 import { FuryTitle, furyToday, type FuryMode } from './fury-title';
 
@@ -165,7 +165,7 @@ type Screen =
   | {
       readonly kind: 'run';
       readonly plan: Plan;
-      readonly run: Run<FuryTypes> | null;
+      readonly match: FuryMatch | null;
     };
 
 const TITLE: Screen = { kind: 'title' };
@@ -184,7 +184,7 @@ async function begin(
   const options = optionsFor(plan.seed, plan.resume, save);
   const clock =
     host.platform.frames instanceof HeldFrames ? 'performance' : 'audio';
-  show({ kind: 'run', plan, run: null });
+  show({ kind: 'run', plan, match: null });
   let kit: FuryKit | null = null;
   let run: Run<FuryTypes>;
   try {
@@ -196,7 +196,12 @@ async function begin(
     return;
   }
   shareRun(host, run, kit);
-  show({ kind: 'run', plan, run });
+  const { art } = kit;
+  const match: FuryMatch = {
+    run,
+    onward: ({ route, stop }) => art.prepareStop(route, stop + 1),
+  };
+  show({ kind: 'run', plan, match });
 }
 
 interface RunProps {
@@ -207,7 +212,8 @@ interface RunProps {
 
 /** A run on the page's canvas; Again and Start this level over replay its level from its checkpoint. */
 function RunPage({ host, screen, onQuit }: RunProps) {
-  const { run, plan } = screen;
+  const { match, plan } = screen;
+  const run = match?.run;
   const again = (state: FuryState) =>
     run?.restart(optionsFor(state.seed, state.checkpoint, run.save.get()));
   const quit = () => {
@@ -218,7 +224,7 @@ function RunPage({ host, screen, onQuit }: RunProps) {
     <main className="fury">
       <FuryArena
         host={host}
-        run={run}
+        match={match}
         daily={plan.daily !== null}
         onAgain={again}
         onRestart={again}
@@ -242,7 +248,11 @@ function FuryPage({ host }: { host: Host }) {
     void begin(host, plan, save, wake, setScreen);
   };
   if (screen.kind === 'failed')
-    return <FuryLoadError onRetry={() => start(screen.plan)} onQuit={quit} />;
+    return (
+      <main className="fury">
+        <FuryLoadError onRetry={() => start(screen.plan)} onQuit={quit} />
+      </main>
+    );
   return (
     <main className="fury">
       <FuryTitle

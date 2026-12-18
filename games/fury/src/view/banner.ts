@@ -98,7 +98,8 @@ export class Banner {
   }
 
   /** On shallow stages the opening stunt crosses the title's entire lane. */
-  private cue(s: FuryState, portrait: boolean, dt: number) {
+  private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
+    if (stunt && this.card?.minor) this.age = this.span;
     if (this.age < this.span && this.card?.billing) {
       const beat = openingBeat(s, this.card.billing, portrait);
       if (beat === 'stunt') {
@@ -143,8 +144,8 @@ export class Banner {
   }
 
   /** Fit the whole stroke, including the tilted corners at the top of the slam. */
-  update(s: FuryState, layout: Layout, dt: number) {
-    const live = this.cue(s, layout.portrait, dt);
+  update(s: FuryState, layout: Layout, dt: number, stunt = false) {
+    const live = this.cue(s, layout.portrait, dt, stunt);
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
     this.hint.visible = this.hinting && !live;

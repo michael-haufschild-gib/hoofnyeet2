@@ -53,6 +53,11 @@ export class ChainReaction {
     erupt(show);
   }
 
+  /** Keep the flight path and the cloud's grin clear until the last embers. */
+  get onStage() {
+    return this.landing >= 0;
+  }
+
   /** Measure from impact. Both fire and embers continue into a lull. */
   pose(show: Show, s: FuryState, tick: number) {
     if (this.landing < 0) return;

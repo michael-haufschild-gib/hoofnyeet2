@@ -1,8 +1,11 @@
-import { Container, Sprite } from 'pixi.js';
+import { Container, Matrix, Sprite } from 'pixi.js';
+import { ease } from '../../../../../packages/core/src/index';
 import {
   definePass,
   unownedPass,
 } from '../../../../../packages/render/src/index';
+import { DETONATION_TICKS } from '../../sim/combat/detonation';
+import type { FuryState, Side } from '../../sim/types/types';
 import { HATS, MAX_HATS } from '../../sim/gear/rank';
 import type { FuryArt } from '../art';
 
@@ -11,6 +14,10 @@ const WIDTH = 44;
 const STEP = 15;
 /** Seconds a new hat takes to fall onto the pile. */
 const DROP = 0.55;
+const SETTLE = 0.25;
+/** The cap drifts away just before it fades. Let the hats rise behind it. */
+const RELEASE = 153;
+const UNFOLD = 45;
 
 /**
  * Disco glints that sweep up the pile over the painted ink, leaving its
@@ -37,13 +44,16 @@ void main() {
 });
 
 interface Worn {
-  sprite: Sprite;
+  readonly sprite: Sprite;
+  readonly scale: number;
+  press: number;
+  speed: number;
   /** Seconds since it was added; a hat is in the air until DROP. */
   age: number;
 }
 
 /** A hat picture by its place in the pile: seven, repeating, then the crown. */
-export function hatPath(index: number) {
+function hatPath(index: number) {
   if (index >= MAX_HATS - 1) return '/art/sprites/crown.webp';
   const hat = HATS[index % HATS.length] ?? HATS[0];
   return '/art/costumes/' + hat.id + '.webp';
@@ -57,7 +67,7 @@ export class HatTower {
   readonly view = new Container();
   private readonly worn: Worn[] = [];
   private readonly art: FuryArt;
-  private whip = 0;
+  private landing = -1;
   private started = false;
   /** Glints that sweep up the pile, so a tall one reads as treasure. */
   private readonly sheen = unownedPass(SHEEN);
@@ -68,47 +78,127 @@ export class HatTower {
     this.view.once('destroyed', () => this.sheen.dispose());
   }
 
-  /** How many hats are on the pile. */
-  get count() {
-    return this.worn.length;
+  /** The flying copies pivot on their centres. Remove the camera and carry over the tilt and the fold. */
+  loose(rig: Container, facing: Side) {
+    const local = rig.getGlobalTransform().invert();
+    const m = new Matrix();
+    return this.worn.map(({ sprite }) => {
+      sprite.getGlobalTransform(m).prepend(local);
+      const { texture, anchor } = sprite;
+      const centre = (0.5 - anchor.y) * texture.height;
+      return {
+        texture,
+        x: facing * (m.tx + centre * m.c),
+        y: m.ty + centre * m.d,
+        width: texture.width * Math.hypot(m.a, m.b),
+        height: texture.height * Math.hypot(m.c, m.d),
+        rotation: facing * Math.atan2(m.b, m.a),
+        flip: facing,
+        blood: 0xffd23f,
+      };
+    });
   }
 
   private add(landed: boolean) {
     const texture = this.art.get(hatPath(this.worn.length));
     const sprite = new Sprite(texture);
     sprite.anchor.set(0.5, 0.92);
-    sprite.scale.set(WIDTH / Math.max(1, texture.width));
+    const scale = WIDTH / Math.max(1, texture.width);
+    sprite.scale.set(scale);
     this.view.addChild(sprite);
-    this.worn.push({ sprite, age: landed ? DROP : 0 });
+    this.worn.push({
+      sprite,
+      scale,
+      age: landed ? DROP + SETTLE : 0,
+      press: 0,
+      speed: 0,
+    });
   }
 
   /** Matches the pile to `count`. Hats earned mid-game fall from the sky. */
   wear(count: number) {
+    if (this.started && count === this.worn.length) return;
     while (this.worn.length > count) this.worn.pop()?.sprite.destroy();
     while (this.worn.length < count) this.add(!this.started);
     this.started = true;
+    this.sheen.filter.enabled = this.worn.length > 0;
   }
 
-  /** Sways the pile; `kick` (0..1) whips it back. */
-  update(time: number, dt: number, kick: number) {
-    this.sheen.uniforms.uTime = time;
-    this.sheen.filter.enabled = this.worn.length > 0;
-    this.whip += (kick - this.whip) * Math.min(1, dt * 9);
-    this.worn.forEach((hat, index) => {
-      hat.age += dt;
-      const fall = Math.max(0, 1 - hat.age / DROP);
-      const settle = Math.max(0, 1 - (hat.age - DROP) / 0.25);
-      const squash = fall > 0 ? 0 : Math.sin(settle * Math.PI) * 0.25;
-      const sway = Math.sin(time * 2.3 + index * 0.55) * 0.9 * index;
-      hat.sprite.position.set(
-        sway - this.whip * index * 5,
-        -index * STEP - fall * fall * 420,
-      );
-      hat.sprite.rotation =
-        Math.sin(time * 2.3 + index * 0.55) * 0.03 * index -
-        this.whip * 0.05 * index;
-      const base = WIDTH / Math.max(1, hat.sprite.texture.width);
-      hat.sprite.scale.set(base * (1 + squash), base * (1 - squash));
-    });
+  /** A short stack during the turns leaves room for the feet. It opens on the dive. @hot */
+  private compression(s: FuryState, kick: number) {
+    const takeoff = s.meter.detonationTick;
+    if (takeoff !== undefined) this.landing = takeoff + DETONATION_TICKS;
+    const special = s.meter.special ? 0.62 : 0;
+    const tap = special + (1 - special) * (kick * 0.53);
+    if (this.landing < 0) return tap;
+    const after = s.step - this.landing;
+    if (
+      after >= RELEASE + UNFOLD ||
+      s.phase === 'clear' ||
+      s.phase === 'travel'
+    ) {
+      this.landing = -1;
+      return tap;
+    }
+    if (after < 0)
+      return Math.max(tap, 0.89 - 0.42 * ease.smoothstep((after + 25) / 18));
+    return Math.max(tap, 1 - ease.smoothstep((after - RELEASE) / UNFOLD));
   }
+
+  /** At touchdown the crown flops over the shoulders, leaving the laughing cloud above it. @hot */
+  update(s: FuryState, time: number, dt: number, kick: number) {
+    if (!this.worn.length) return;
+    this.sheen.uniforms.uTime = time;
+    const reach = (this.worn.length - 1) / (MAX_HATS - 1);
+    const load = this.compression(s, kick) * (0.46 + 0.54 * reach);
+    const after = s.step - this.landing;
+    const fold =
+      this.landing < 0
+        ? 0
+        : ease.smoothstep((after + 4) / 12) *
+          (1 - ease.smoothstep((after - RELEASE + 7) / UNFOLD));
+    this.view.scale.y = 1 - 0.39 * fold * reach;
+    let y = 0;
+    for (let i = 0; i < this.worn.length; i++) {
+      const hat = this.worn[i];
+      if (!hat) continue;
+      recoil(hat, load, dt * (64 - i * 3.5));
+      const press = hat.press;
+      const drag = press - hat.speed * 0.82;
+      const flop = fold * reach * drag;
+      const sway = Math.sin(time * 2.3 + i * 0.55) * (1 - press * 0.78);
+      const tier = i / (MAX_HATS - 1);
+      const x = sway * 0.9 - drag * (2 + tier * 2) - flop * (3.5 - tier);
+      if (i) y -= STEP - press * 11.4 - flop * (2.4 + 3.25 * tier);
+      const fall = hat.age < DROP + SETTLE ? drop(hat, dt) : 0;
+      hat.sprite.position.set(x * i, y - fall);
+      hat.sprite.rotation =
+        sway * 0.03 * i -
+        drag * tier * 0.47 -
+        flop * tier * (3.03 - 1.78 * tier);
+    }
+  }
+}
+
+/** Each brim springs back against its neighbour. An implicit step stays stable when frames are missed. @hot */
+function recoil(hat: Worn, load: number, step: number) {
+  if (step <= 0) return;
+  const gap = load - hat.press;
+  if (Math.abs(gap) + Math.abs(hat.speed) < 0.001) {
+    hat.press = load;
+    hat.speed = 0;
+    return;
+  }
+  hat.speed = (hat.speed + step * gap) / (1 + step * (0.94 + step));
+  hat.press += hat.speed * step;
+}
+
+/** Only a newly earned hat squashes as it hits the pile. @hot */
+function drop(hat: Worn, dt: number) {
+  hat.age += dt;
+  const fall = Math.max(0, 1 - hat.age / DROP);
+  const settle = Math.max(0, 1 - (hat.age - DROP) / SETTLE);
+  const squash = fall > 0 ? 0 : Math.sin(settle * Math.PI) * 0.25;
+  hat.sprite.scale.set(hat.scale * (1 + squash), hat.scale * (1 - squash));
+  return fall * fall * 420;
 }

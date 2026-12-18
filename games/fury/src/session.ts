@@ -148,8 +148,8 @@ export class FurySession {
       gore.spray(x, -6, RAIN_BLOOD, 3, 0, 0.32);
     };
     stage.actors.addChild(pony.view);
-    stage.screen.addChildAt(pads.view, 0);
-    stage.screen.addChild(lens.view, tape.view, labels, hud.view, banner.view);
+    stage.screen.addChild(lens.view, pads.view);
+    stage.screen.addChild(tape.view, labels, hud.view, banner.view);
     const theatre = {
       stage,
       arena,
@@ -301,7 +301,7 @@ export class FurySession {
     show.loadout.update(s, layout, dt);
     show.gore.sky = layout.ground / layout.zoom;
     show.gore.update(dt, layout.span);
-    show.banner.update(s, layout, dt);
+    show.banner.update(s, layout, dt, this.specials.atomic.onStage);
     show.hud.update(s, layout, dt, show.banner.introducing);
     show.pads.update(s, layout, show.cast, dt);
     show.popups.update(dt, layout, show.banner.speaking);

@@ -1,30 +1,67 @@
-import { Graphics } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
+import { ease } from '../../../../../packages/core/src/index';
 
-/** Seconds one sweep across the glass takes; the blade goes over and back. */
+/** A stroke in each direction, then leave the road to the fighters. */
 const SWEEP = 0.4;
-/** Seconds the wiper rests before it can be bothered again. */
 const REST = 8;
-/** How far either side of upright the blade swings, in radians. */
-const SWING = 1.2;
 
-/**
- * A windscreen wiper for the camera. When enough gore has built up on the
- * lens it squeaks across, takes the mess with it and squeaks back.
- */
+/** A hinged arm, a black rubber lip and one bright strip down the blade. */
+function forge(arm: Graphics, reach: number, thickness: number) {
+  const joint = -reach * 0.51;
+  const t = thickness;
+  arm
+    .clear()
+    .moveTo(0, 0)
+    .lineTo(-1.6 * t, joint * 0.69)
+    .lineTo(0, joint)
+    .stroke({ color: 0x241a28, width: t * 0.79, join: 'round' })
+    .roundRect(-t * 0.52, -reach, t, reach * 0.72, t * 0.4)
+    .fill(0x1d192a)
+    .roundRect(-t * 0.46, -reach + t, t * 0.28, reach * 0.72 - 2 * t, t * 0.14)
+    .fill(0x9b93a6)
+    .circle(0, joint, t * 1.07)
+    .fill(0x181224)
+    .circle(0, joint, t * 0.62)
+    .fill(0xe7ae48)
+    .circle(0, joint, t * 0.31)
+    .fill(0x663a36);
+}
+
+/** Two wipers fling blood back out to the edges without crossing the pony. */
 export class Wiper {
-  readonly view = new Graphics();
-  /** Called as a sweep starts, and again as the blade clears the glass. */
+  readonly view = new Container({ label: 'windscreen', visible: false });
+  private readonly left = this.view.addChild(new Graphics());
+  private readonly right = this.view.addChild(new Graphics());
   onSqueak: () => void = () => {};
   onClear: () => void = () => {};
   private age = SWEEP * 2;
   private rested = REST;
   private cleared = true;
+  private width = 0;
+  private height = 0;
+  private tilt = 0;
 
-  constructor() {
-    this.view.visible = false;
+  /** Use the same two limiting dimensions as the world zoom. */
+  private fit(width: number, height: number) {
+    if (this.width === width && this.height === height) return;
+    this.width = width;
+    this.height = height;
+    const gap = Math.min(width * 0.184, height * 0.237);
+    const hinge = Math.min(width * 0.245, height * 0.338);
+    const reach = Math.hypot(hinge - gap, height * 0.917);
+    this.tilt = Math.atan2(hinge - gap, height * 0.917);
+    const thickness = Math.min(
+      6,
+      Math.max(2.6, Math.min(width, height) * 0.0086),
+    );
+    forge(this.left, reach, thickness);
+    forge(this.right, reach, thickness);
+    this.left.position.set(width * 0.5 - hinge, height + 5);
+    this.right.position.set(width * 0.5 + hinge, height + 5);
+    this.right.scale.x = -1;
   }
 
-  /** Starts a sweep if the glass is filthy and the wiper has had its rest. */
+  /** Starts a sweep if the glass is filthy and both blades are parked. */
   private wake(mess: number) {
     if (this.age < SWEEP * 2 || this.rested < REST || mess < 2) return;
     this.age = 0;
@@ -33,33 +70,21 @@ export class Wiper {
     this.onSqueak();
   }
 
-  /** Swings the blade. `width` and `height` are the playfield's, in pixels. */
+  /** The stroke stops short of the lane even if the phone turns mid-sweep. */
   update(dt: number, mess: number, width: number, height: number) {
     this.age += dt;
     this.rested += dt;
     this.wake(mess);
-    this.view.visible = this.age < SWEEP * 2;
-    if (!this.view.visible) return;
-    const k = this.age / SWEEP;
-    const there = k < 1 ? k : 2 - k;
-    const angle = (there * there * (3 - 2 * there) * 2 - 1) * SWING;
-    if (k > 0.5 && !this.cleared) {
+    if (!this.cleared && this.age > SWEEP * 0.5) {
       this.cleared = true;
       this.onClear();
     }
-    const x = width / 2;
-    const y = height + 24;
-    const reach = Math.hypot(x, height) * 1.04;
-    const tipX = x + Math.sin(angle) * reach;
-    const tipY = y - Math.cos(angle) * reach;
-    const thick = Math.max(8, width * 0.02);
-    this.view
-      .clear()
-      .moveTo(x, y)
-      .lineTo(tipX, tipY)
-      .stroke({ color: 0x17131c, width: thick, cap: 'round' })
-      .moveTo(x, y)
-      .lineTo(tipX, tipY)
-      .stroke({ color: 0x4a4452, width: thick * 0.3, cap: 'round' });
+    this.view.visible = this.age < SWEEP * 2;
+    if (!this.view.visible) return;
+    this.fit(width, height);
+    const stroke = ease.smoothstep(1 - Math.abs(1 - this.age / SWEEP));
+    const angle = stroke * (this.tilt + Math.PI / 2) - Math.PI / 2;
+    this.left.rotation = angle;
+    this.right.rotation = -angle;
   }
 }

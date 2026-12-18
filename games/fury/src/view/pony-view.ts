@@ -8,7 +8,6 @@ import {
   POSE_STRIDE,
   type Rig,
   type RigEvent,
-  solveSocket,
 } from '../../../../packages/rig/src/index';
 import { RigView } from '../../../../packages/rig-pixi/src/index';
 import { coatAt } from '../content/coats';
@@ -25,7 +24,7 @@ import type { FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { Flies } from './gear/flies';
 import { Flight } from './gear/flight';
-import { HatTower, hatPath } from './gear/hats';
+import { HatTower } from './gear/hats';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
@@ -52,9 +51,6 @@ const DANCE_TURN = 1 / 3;
 const MERCY_ALPHA = 0.7;
 /** How far above the body's middle the flies circle, px. */
 const FLIES_ABOVE = 27;
-/** From the hats socket to the middle of the lowest hat, and from one hat to the next, px. */
-const HAT_LIFT = 26;
-const HAT_STEP = 15;
 /** How much the burst's pop grows the pony for each unit of rampage swagger the rig's layer takes. */
 const SWAGGER_GROWTH = 0.2;
 
@@ -120,8 +116,6 @@ export class PonyView {
   private readonly back = new Container({ label: 'pony:back' });
   private readonly front = new Container({ label: 'pony:front' });
   private readonly matrix = new Matrix();
-  private readonly socket = new Float64Array(POSE_STRIDE);
-  private readonly art: FuryArt;
   private hitSide: Side = 1;
   private hitAt: number | null = null;
   private gone = false;
@@ -151,7 +145,6 @@ export class PonyView {
    * art as drawn.
    */
   constructor(art: FuryArt, painter?: CoatPainter) {
-    this.art = art;
     this.rig = ponyRig();
     this.pose = createPose(this.rig);
     const scope = createScope('pony');
@@ -180,18 +173,7 @@ export class PonyView {
 
   /** The hats as loose pictures, from where they sit, for when the head under them is gone. */
   looseHats() {
-    solveSocket(this.rig, this.pose, 'hats', this.socket);
-    const x = this.facing * (this.socket[4] ?? 0);
-    const y = (this.socket[5] ?? 0) - HAT_LIFT;
-    return Array.from({ length: this.hats.count }, (_, index) => ({
-      texture: this.art.get(hatPath(index)),
-      x,
-      y: y - index * HAT_STEP,
-      width: 44,
-      height: 40,
-      flip: this.facing,
-      blood: 0xffd23f,
-    }));
+    return this.hats.loose(this.drawn.view, this.facing);
   }
 
   /** The torso centre in world units, for props rotating around the pony. */
@@ -395,7 +377,7 @@ export class PonyView {
     const kicked = dancing ? jigKick(time).at : s.pony.lastKick.at;
     const kick = kickStrength(time, kicked);
     this.hats.wear(hatsWorn(s.tally.style));
-    this.hats.update(time, dt, kick);
+    this.hats.update(s, time, dt, kick);
     const w = this.pose.world;
     const fliesAt = (w[this.body + 5] ?? 0) - FLIES_ABOVE;
     this.flies.update(

@@ -97,7 +97,7 @@ function fragment(art: FuryArt, id: SpecialAttack['id']) {
 export class SpecialShow {
   private readonly aftermath: Aftershock;
   private readonly guard: SpecialGuard;
-  private readonly atomic: ChainReaction;
+  readonly atomic: ChainReaction;
   private readonly cast: Company;
   private readonly fault: Fault;
   private readonly duel: BlackBelt;

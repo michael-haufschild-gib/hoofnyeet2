@@ -113,11 +113,13 @@ const TINNED = 0xbfd8ff;
 
 /** Kinds that do not catch fire when the whole level is flammable. */
 const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot', 'pinata'];
-const NOBODY: ReadonlySet<number> = new Set();
 
 /** Sprites for everyone the simulation currently has in play. */
 export class CastView {
   private readonly members = new Map<number, Member>();
+  private readonly seen = new Set<number>();
+  private readonly lit = new Set<number>();
+  private readonly helmeted = new Set<number>();
   /** The sun and its children, which a shader draws instead of a picture. */
   private readonly suns = new Map<number, SunDisc>();
   private readonly layer: Container;
@@ -243,7 +245,10 @@ export class CastView {
    * flashes and loose helmets run on.
    */
   update(s: FuryState, time: number, dt: number, span: number) {
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
+    this.lit.clear();
+    this.helmeted.clear();
     const burning = s.muts.includes('volatile');
     const guest = plusOneAt(s.route, s.stop)?.actor;
     for (const e of s.enemies) {
@@ -275,8 +280,8 @@ export class CastView {
         span,
         time,
       );
-    this.torches.update(time, burning ? seen : NOBODY);
-    this.tins.update(seen, dt);
+    this.torches.update(time, this.lit);
+    this.tins.update(this.helmeted, dt);
   }
 
   /** Whatever an attacker has on its head this frame: fire, a helmet, both. */
@@ -286,6 +291,7 @@ export class CastView {
   }
 
   private helmet(e: Enemy, member: Member) {
+    this.helmeted.add(e.uid);
     const { sprite, lane } = member;
     this.tins.hold(e.uid, {
       x: member.x,
@@ -298,6 +304,7 @@ export class CastView {
   }
 
   private ignite(e: Enemy, member: Member) {
+    this.lit.add(e.uid);
     const tall = member.def.h * e.size;
     const top = member.y - tall * 0.2;
     // A linked pair's fire sits behind the rope so it never hides the connection.

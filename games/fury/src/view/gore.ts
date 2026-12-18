@@ -118,20 +118,20 @@ export class Gore {
   async prepare() {
     if (this.physics !== null) return;
     const loader = await physics.loadPhysics();
-    if (!this.scope.disposed) this.physics = loader;
+    if (this.scope.disposed) return;
+    this.physics = loader;
+    const cancel = loader.warmContacts();
+    if (cancel) this.scope.onDispose(cancel);
   }
 
   /** The physics world once Rapier has loaded, made for this world's gravity at first use. */
   world(): GoreWorld | null {
     if (this.tumble !== null || this.physics === null) return this.tumble;
-    const cap = physics.bodyBudget(isMobile.any ? 'mobile' : 'desktop', 0);
-    const bleed = (x: number, y: number, side: number) =>
-      this.spray(x, y, PONY_BLOOD, 1, side * 0.6, 0.55);
     this.tumble = new GoreWorld(
       this.physics,
       GRAVITY * this.gravity,
-      cap,
-      bleed,
+      physics.bodyBudget(isMobile.any ? 'mobile' : 'desktop', 0),
+      (x, y, side) => this.spray(x, y, PONY_BLOOD, 1, side * 0.6, 0.55),
     );
     return this.tumble;
   }

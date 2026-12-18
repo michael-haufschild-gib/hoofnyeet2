@@ -3,6 +3,7 @@
  * dynamically, so Rapier stays out of every chunk that does not ask for it.
  */
 
+import * as rapier from '@dimforge/rapier2d-deterministic-compat';
 import {
   EventQueue,
   init,
@@ -350,8 +351,53 @@ class RapierWorld<L extends string> implements PhysicsWorld<L> {
   }
 }
 
+// Only the browser build offers a worker. Short-lived, it needs no reserve.
+const browser: typeof rapier & {
+  bindRapierContacts?: (
+    entry: ImportMeta,
+    step: () => Promise<void>,
+  ) => PhysicsLoader['warmContacts'];
+} = rapier;
+
+async function firstContact() {
+  await init();
+  const stage = new RapierWorld({
+    hz: 60,
+    gravity: [0, 1700],
+    unitsPerMetre: 40,
+    layers: { chip: ['chip'] },
+    maxBodies: 2,
+  });
+  try {
+    const box: BodyDesc<'chip'> = {
+      kind: 'fixed',
+      x: 0,
+      y: 10,
+      angle: 0,
+      layer: 'chip',
+      shape: { type: 'box', w: 10, h: 10 },
+    };
+    stage.spawn(box);
+    const moving = stage.spawn({
+      ...box,
+      kind: 'dynamic',
+      y: 0,
+      vy: 25,
+      spin: 1,
+    });
+    stage.step();
+    stage.read(new Float64Array(2 * BODY_STRIDE));
+    stage.despawn(moving);
+    stage.step();
+  } finally {
+    stage.free();
+  }
+}
+
 /** The world factory loadPhysics resolves to. */
 const LOADER: PhysicsLoader = {
+  warmContacts:
+    browser.bindRapierContacts?.(import.meta, firstContact) ?? (() => null),
   world<L extends string>(o: WorldOptions<L>): PhysicsWorld<L> {
     return new RapierWorld(o);
   },

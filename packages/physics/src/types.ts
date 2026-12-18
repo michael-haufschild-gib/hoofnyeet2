@@ -148,6 +148,8 @@ export interface PhysicsWorld<L extends string = string> {
 
 /** What loadPhysics resolves to: the factory of worlds. */
 export interface PhysicsLoader {
+  /** Starts one optional contact warmup per engine. Returns its cancellation, or null if none started. */
+  warmContacts(): (() => void) | null;
   /** A new world; throws a RangeError naming the first bad option. */
   world<L extends string>(o: WorldOptions<L>): PhysicsWorld<L>;
 }

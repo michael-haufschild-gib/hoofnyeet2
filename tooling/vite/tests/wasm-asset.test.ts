@@ -310,6 +310,13 @@ void test('a Vite build of an entry using @kiln/physics emits one hashed wasm an
   const entry = scripts.find(({ name }) => html.includes(name));
   const engine = scripts.filter(({ code }) => code.includes(wasms[0] ?? ''));
   assert.equal(engine.length, 1, 'one chunk holds Rapier and names the wasm');
+  assert.deepEqual(
+    scripts
+      .filter(({ code }) => code.includes('kiln-first-contact'))
+      .map(({ name }) => name),
+    engine.map(({ name }) => name),
+    'only the lazy Rapier chunk owns the contact worker',
+  );
   assert.notEqual(entry?.name, engine[0]?.name);
   assert.equal(entry?.code.includes('rawphysicspipeline'), false);
   assert.match(

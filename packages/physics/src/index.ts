@@ -5,6 +5,8 @@
  *
  * - loadPhysics: the only way to Rapier; a dynamic import, so the engine and
  *   its WebAssembly sit in their own chunk, and a failed load can retry.
+ * - PhysicsLoader.warmContacts: optional first-use compilation in a browser
+ *   worker. Call the returned cleanup when the level closes.
  * - PhysicsLoader.world: a world stepped at a fixed rate, in px, seconds,
  *   radians and kg, with up to MAX_LAYERS named collision layers and a cap
  *   of maxBodies live bodies (bodyBudget gives it per device class and

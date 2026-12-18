@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Plugin } from 'vite';
+import { transformWithOxc, type Plugin } from 'vite';
 
 // Pin both halves of the wasm-bindgen contract: the loader's shape below and
 // these bytes. On a Rapier upgrade, re-pin after checking that the new wasm
@@ -22,26 +22,16 @@ const INLINE =
 const DOWNLOAD =
   /\("string"==typeof ([\w$]+)\|\|"function"==typeof Request&&[^;]*?=fetch\(\1\)\);(const\{instance:[\w$]+,module:[\w$]+\}=await )(async function\([\w$,]+\)\{if\("function"==typeof Response&&[\s\S]*?\})\(await \1,([\w$]+)\);/g;
 
-const BOUNDED_WASM = `
-async function loadRapierWasm(url, compile, imports) {
-  const request = new AbortController();
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error('Physics engine timed out. Try again.'));
-      request.abort();
-    }, 20000);
+// Compile the checked browser adapter in the same scope as the pinned
+// loader. There is one lazy module, no separate worker bundle or WASM URL.
+async function browserLoader() {
+  const path = new URL('./rapier-loader.ts', import.meta.url);
+  const text = await readFile(path, 'utf8');
+  const { code } = await transformWithOxc(text, 'rapier-loader.ts', {
+    target: 'es2022',
   });
-  try {
-    const pending = fetch(url, { signal: request.signal }).then(response => {
-      if (request.signal.aborted) throw new Error('Physics request expired.');
-      return compile(response, imports);
-    });
-    return await Promise.race([timeout, pending]);
-  } finally {
-    clearTimeout(timer);
-  }
-}`;
+  return code;
+}
 
 /** Routes wasm-bindgen's network load through loadRapierWasm. */
 function boundDownload(source: string): string {
@@ -94,7 +84,7 @@ export function wasmAsset() {
         );
       const code = [
         'import rapierWasm from "./' + BINARY + '?url";',
-        BOUNDED_WASM,
+        await browserLoader(),
         boundDownload(source).replace(inline[0], 'module_or_path:rapierWasm'),
       ].join('\n');
       return { code, map: null };

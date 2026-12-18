@@ -209,9 +209,9 @@ export class FurySession {
     this.lastFailedLoad = null;
     this.track(show.gore.prepare());
     this.track(this.art.prepareActors([BANNER_PILOT]));
-    for (const path of LOOT_ART)
-      if (this.art.get(path).width <= 1) this.track(this.art.load(path));
+    for (const path of LOOT_ART) this.track(this.art.load(path));
     const { route, stop } = s;
+    if (instant) this.art.keepTrip(route, stop);
     const realm = realmAt(route, stop);
     const rain = gibletsAt(stop);
     this.stage.setBackdrop(this.art.get(realmArt(realm.id)), instant);
@@ -303,7 +303,7 @@ export class FurySession {
     show.supers.update(dt);
     show.rupture.update(dt);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));
-    this.stage.frame(dt, show.arena);
+    if (this.stage.frame(dt, show.arena)) this.art.keepTrip(s.route, s.stop);
   }
 
   /** Frees the views and their layers; the renderer, the art and the sounds stay. */

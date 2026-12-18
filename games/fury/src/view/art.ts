@@ -226,12 +226,28 @@ export class FuryArt {
   private readonly work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
   private readonly cells = new Map<string, Texture>();
+  private readonly commonOwner = { shared: true };
+  private readonly claims = new Map<string, { shared: boolean }>();
 
   /**
    * Loads one picture, sharing it with every later request. A run that ends
    * mid-download cancels it; that is not a failure, and yields nothing.
    */
-  async load(path: string) {
+  load(path: string) {
+    return this.picture(path, true);
+  }
+
+  private claim(path: string, shared: boolean) {
+    const claim =
+      this.claims.get(path) ?? (shared ? this.commonOwner : { shared });
+    if (shared) claim.shared = true;
+    this.claims.set(path, claim);
+    return claim;
+  }
+
+  private async picture(path: string, shared: boolean) {
+    if (this.work.signal.aborted) return Texture.EMPTY;
+    const claim = this.claim(path, shared);
     const known = this.loaded.get(path);
     if (known) return known;
     if (!isMediaPath(path))
@@ -241,10 +257,10 @@ export class FuryArt {
     const signal = this.work.signal;
     const url = furyMediaPath(path);
     const fetched = await this.files.loadFile(url, 'image', {
-      owner: this,
+      owner: claim,
       signal,
     });
-    if (signal.aborted) return Texture.EMPTY;
+    if (signal.aborted || this.claims.get(path) !== claim) return Texture.EMPTY;
     const bitmap = this.files.bitmap(url);
     if (fetched.outcome !== 'loaded' || bitmap === null)
       throw unavailable(fetched.failed[0]);
@@ -268,7 +284,28 @@ export class FuryArt {
       (path) => !this.loaded.has(path),
     );
     if (missing.length === 0) return null;
-    return Promise.all(missing.map((path) => this.load(path)));
+    return Promise.all(missing.map((path) => this.picture(path, false)));
+  }
+
+  /** Once the fading sky has left, retain only the current and next casts and the shared pictures. */
+  keepTrip(route: readonly RealmId[], stop: number) {
+    const keep = stopArt(route, stop);
+    for (const path of stopArt(route, stop + 1)) keep.add(path);
+    for (const [key, texture] of this.cells) {
+      const path = texture.source.label;
+      const claim = this.claims.get(path);
+      if (claim && !claim.shared && !keep.has(path)) {
+        this.cells.delete(key);
+        texture.destroy(false);
+      }
+    }
+    for (const [path, claim] of this.claims) {
+      if (claim.shared || keep.has(path)) continue;
+      this.claims.delete(path);
+      this.loaded.get(path)?.destroy(true);
+      this.loaded.delete(path);
+      this.files.release(claim);
+    }
   }
 
   /** Loads the pictures of actors visiting from another world. */
@@ -363,6 +400,8 @@ export class FuryArt {
     for (const texture of this.loaded.values()) texture.destroy(true);
     this.cells.clear();
     this.loaded.clear();
-    this.files.release(this);
+    for (const claim of new Set(this.claims.values()))
+      this.files.release(claim);
+    this.claims.clear();
   }
 }

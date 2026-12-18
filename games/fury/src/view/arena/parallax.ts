@@ -448,13 +448,13 @@ export class Scenery {
    * all of it `sway` px right for the camera's shake.
    */
   frame(dt: number, track: SceneryTrack, sway: number) {
-    if (this.scope.disposed) return;
+    if (this.scope.disposed) return false;
     this.admit(track.realm);
     this.view.x = sway;
     const x = -track.scroll * this.size.zoom;
     this.shown?.frame(x, dt);
     this.leaving?.frame(x, dt);
-    this.crossfade(dt);
+    return this.crossfade(dt);
   }
 
   /** Builds the world `show` asked for, the one up now leaving or gone. */
@@ -475,12 +475,13 @@ export class Scenery {
   }
 
   private crossfade(dt: number) {
-    if (this.leaving === null || this.shown === null) return;
+    if (this.leaving === null || this.shown === null) return false;
     this.fade = Math.min(1, this.fade + dt / FADE_S);
     this.shown.view.alpha = this.fade;
-    if (this.fade < 1) return;
+    if (this.fade < 1) return false;
     this.leaving.dispose();
     this.leaving = null;
+    return true;
   }
 
   /** Frees every world's layers; the pictures stay. */

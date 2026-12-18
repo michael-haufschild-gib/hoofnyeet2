@@ -16,7 +16,8 @@ import {
   FURY_SAVE_KEY,
   parseFurySave,
 } from '../../src/save/save';
-import { realmAt, standardRoute } from '../../src/sim/content/realms';
+import { realmArt, realmAt, standardRoute } from '../../src/sim/content/realms';
+import type { FuryArt } from '../../src/view/art';
 import { STEP } from '../../src/sim/tuning';
 import { perfectBot, recordFury, type Recording } from '../support/fury-bot';
 import type { Layout } from '../../src/view/stage';
@@ -175,6 +176,14 @@ for (const [stop, realm] of standardRoute().entries())
     expect(trouble.errors).toEqual([]);
   });
 
+/** The departing painting is needed to the end of the fade, then its decoded memory can go. */
+async function farmOnBoard(page: Page) {
+  return page.evaluate((path) => {
+    const art: FuryArt = Reflect.get(Object(window.__kiln), 'art');
+    return art.get(path).width > 1;
+  }, realmArt('farm'));
+}
+
 test('on the trip out of the first world the far painting slides left by 0.08 of the track roll, then the candy painting fades in instead of snapping', async ({
   page,
   context,
@@ -197,7 +206,7 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   const perks = page.getByRole('region', { name: 'Choose a perk' });
   await expect(perks).toBeVisible();
   await perks.locator('button.fury-perk').nth(pick).click();
-  // A held run cannot step past the perk screen, so the trip plays on the page's frames.
+  // Measure the trip at the pace of the page's frames.
   await callFury(page, 'release');
   const near = await holdTrip(
     page,
@@ -213,6 +222,7 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   );
   expect([near.state.stop, far.state.stop]).toEqual([0, 0]);
   expect(await trackPrints(page)).toEqual(['farm']);
+  expect(await farmOnBoard(page)).toBe(true);
 
   // The roll itself, measured in the same pair of frames on the track between the pads, where the painting never shows.
   const ground = layout.ground / layout.height;
@@ -241,6 +251,7 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   const arrived = await furyState(page);
   expect(realmAt(arrived.route, arrived.stop).id).toBe('candy');
   expect(await trackPrints(page)).toEqual(['candy']);
+  expect(await farmOnBoard(page)).toBe(false);
   expect(shot && likeliest(shot, await allPaintings(layout))).toBe('candy');
   expect(trouble.console).toEqual([]);
   expect(trouble.errors).toEqual([]);

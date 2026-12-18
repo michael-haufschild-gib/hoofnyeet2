@@ -163,7 +163,7 @@ export class FuryStage {
     this.world.scale.set(zoom * (1 + this.punch));
     this.world.position.set(cx + dx, ground + dy);
     this.world.rotation = Math.sin(this.clock * 53) * power * 0.0004;
-    this.scenery.frame(dt, track, dx * 0.5);
+    return this.scenery.frame(dt, track, dx * 0.5);
   }
 
   /** Takes the layers off the renderer's root and frees them; the renderer stays. */

@@ -100,6 +100,14 @@ export class Plasma {
     }),
   });
 
+  constructor() {
+    // Mesh borrows both. The program itself is still shared with other bolts.
+    this.view.once('destroyed', () => {
+      this.view.shader?.destroy();
+      this.view.geometry.destroy(true);
+    });
+  }
+
   draw(
     from: Point,
     to: Point,

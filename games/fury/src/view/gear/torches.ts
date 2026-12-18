@@ -9,6 +9,11 @@ export class Torches {
 
   constructor(layer: Container) {
     this.layer = layer;
+    layer.once('destroyed', () => {
+      for (const flame of this.lit.values()) flame.shader?.destroy();
+      this.lit.clear();
+      this.geometry.destroy(true);
+    });
   }
 
   private light(uid: number) {

@@ -136,6 +136,7 @@ export type Cause =
   | 'perk'
   | 'super'
   | 'special'
+  | 'detonation'
   | 'gas'
   | 'gadget'
   | 'trick';
@@ -176,6 +177,10 @@ export type SuperId =
 /** The power meter and what it has armed or set loose. */
 export interface Power {
   special?: SpecialAttack;
+  /** A final second of cover carries the original receipt even after an empty swing. */
+  guard?: { readonly untilTick: number; readonly atHit: number };
+  /** Absolute takeoff step, through the last airborne tick. */
+  detonationTick?: number;
   meter: number;
   /** 0..1: style banked towards the next rampage. */
   rage: number;
@@ -196,53 +201,43 @@ export interface Power {
   stretch: number;
 }
 
+/** The affected body as it stood at contact, even if gone by the end of the tick. */
+type ImpactSite = Pick<Enemy, 'uid' | 'side' | 'x' | 'y'>;
+
 /** Something that happened this step, for the renderer, audio and HUD. */
 export type FuryEvent =
   | { type: 'spawn'; uid: number }
   | { type: 'kick'; side: Side; grade: Grade | 'whiff'; d: number; y: number }
-  | {
+  | (ImpactSite & {
       type: 'hit';
       source?: 'special';
       /** Shot sent straight back to the owner by a clean kick. */
       returned?: number;
-      uid: number;
-      side: Side;
       grade: Grade;
-      x: number;
-      y: number;
       kind: EnemyKind;
-    }
-  | {
+    })
+  | (ImpactSite & {
       type: 'kill';
       /** Loaded round that blew up in the headliner's face. */
       backfire?: ActorId;
-      uid: number;
       actor: ActorId;
       kind: EnemyKind;
-      side: Side;
-      x: number;
-      y: number;
       cause: Cause;
       grade: Grade;
       chain: number;
       points: number;
-    }
-  | {
+    })
+  | (ImpactSite & {
       type: 'stage';
       action: StageAction;
       /** Attacker or missile setting the action off. */
       source: number;
-      /** Body the action affected, at its point of contact. */
-      uid: number;
-      side: Side;
-      x: number;
-      y: number;
-    }
+    })
   | { type: 'flip'; uid: number; side: Side; coins?: number }
   | { type: 'blast'; x: number; y: number; r: number }
   | { type: 'hurt'; uid: number; actor: ActorId; hearts: number; side: Side }
   | { type: 'block'; uid: number; side: Side }
-  | { type: 'bonk'; uid: number; side: Side }
+  | { type: 'bonk'; uid: number; side: Side; guarded?: 'saved' | 'covered' }
   | { type: 'clang'; uid: number; shell?: true }
   | { type: 'vip'; uid: number; outcome: 'spared' | 'kicked'; x: number }
   | { type: 'coins'; n: number; x: number; y: number }
@@ -257,6 +252,7 @@ export type FuryEvent =
   | { type: 'rampage'; on: boolean }
   | { type: 'armed'; weapon: SuperId }
   | { type: 'special'; id: SpecialId; stage: 'ready' | 'fire' }
+  | { type: 'detonation'; stage: 'launch' | 'land' }
   | { type: 'super'; weapon: SuperId; side: Side }
   | { type: 'gadget'; id: GadgetId; side: Side; x: number; delay: number }
   | { type: 'trick'; id: TrickId; side: Side }
@@ -300,6 +296,7 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   rampage: true,
   armed: true,
   special: true,
+  detonation: true,
   super: true,
   gadget: true,
   trick: true,
@@ -368,7 +365,9 @@ export interface Pony {
   /** Sim time until which hits bounce off. */
   invuln: number;
   /** Per leg, a tap waiting for that leg's lockout to end. */
-  queued: Record<Side, { until: number; bided: boolean } | null>;
+  queued: Record<Side, { until: number; bided: boolean; free?: true } | null>;
+  /** Recent real presses in this wave, independent of the Perfect tape. */
+  flurry?: { tick: number; side: Side }[];
   /**
    * Per side, the sim time until which a swing at nothing is forgiven,
    * because something else has just dealt with what it was aimed at.
@@ -392,6 +391,8 @@ export interface Tally {
   hits: number;
   /** Replaced on contact so every checkpoint keeps its own charge. */
   lastSpecial?: { readonly atHit: number; readonly uses: number };
+  /** The cooldown carries through checkpoints, never a failed attempt. */
+  lastDetonationStop?: number;
   whiffs: number;
   coins: number;
   bosses: number;

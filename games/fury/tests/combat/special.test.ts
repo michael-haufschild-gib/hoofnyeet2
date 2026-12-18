@@ -40,7 +40,7 @@ void test('a fifth connected kick earns Assquake once, a whiff and a sixth hit l
   assert.equal(specialCharge(s), 4);
   assert.equal(specialReady(s), false);
   assert.equal(s.tally.whiffs, 1);
-  marchingSheep(s, 0.21, -1);
+  marchingSheep(s, 0.15, -1);
   const fifth = play(s, 'L');
   assert.deepEqual(
     fifth.filter((e) => e.type === 'special'),
@@ -48,7 +48,7 @@ void test('a fifth connected kick earns Assquake once, a whiff and a sixth hit l
   );
   assert.equal(specialReady(s), true);
   advance(s, 30);
-  marchingSheep(s, 0.46, 1);
+  marchingSheep(s, 0.41, 1);
   const sixth = play(s, 'R');
   assert.equal(sixth.filter((e) => e.type === 'special').length, 0);
   assert.equal(s.tally.hits, 6);
@@ -58,7 +58,7 @@ void test('a fifth connected kick earns Assquake once, a whiff and a sixth hit l
 void test('a pressed special after kick five fires on that tick, before it stays unearned', () => {
   for (const before of [false, true]) {
     const s = fight(4);
-    marchingSheep(s, 0.2, 1);
+    marchingSheep(s, 0.15, 1);
     marchingSheep(s, 0, -1);
     const events = before ? play(s, 'S', 'R') : play(s, 'R', 'S', 'S');
     assert.equal(
@@ -74,8 +74,8 @@ void test('a pressed special after kick five fires on that tick, before it stays
 
 void test('a double kick and a special can land together, credit both kicks and leave both queues free', () => {
   const s = fight();
-  marchingSheep(s, 0.2, 1);
-  marchingSheep(s, 0.2, -1);
+  marchingSheep(s, 0.15, 1);
+  marchingSheep(s, 0.15, -1);
   const extra = marchingSheep(s, 0.8, 1);
   extra.hard = true;
   const events = play(s, 'S', 'L', 'R');
@@ -132,7 +132,7 @@ void test('pressing Special on an empty lane refunds the attack after its last f
   assert.equal(nextSpecial(s), 'quake');
 });
 
-void test('Dung Fu smacks a late arrival on the way back and cannot hit a shoved tank twice', () => {
+void test('Dung Fu catches a late arrival inside the returning fists immediately and cannot hit a shoved tank twice', () => {
   const s = fight(10);
   s.tally.lastSpecial = { uses: 1, atHit: 5 };
   const tank = marchingSheep(s, 1.06, 1);
@@ -143,7 +143,12 @@ void test('Dung Fu smacks a late arrival on the way back and cannot hit a shoved
   advance(s, 70);
   assert.equal(tank.hp, 4);
   const late = marchingSheep(s, s.time + 0.27, -1);
-  assert.equal(play(s).filter((e) => e.type === 'kill').length, 0);
+  assert.deepEqual(
+    play(s)
+      .filter((e) => e.type === 'kill')
+      .map((e) => e.uid),
+    [late.uid],
+  );
   advance(s, 35);
   assert.equal(s.enemies.includes(late), false);
   assert.equal(tank.hp, 4);

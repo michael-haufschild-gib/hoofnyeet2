@@ -164,8 +164,7 @@ void test('a swing already on its way when something else takes its target is no
 });
 
 void test('a kick that spare eyes hold back ties up one leg, and still lands when its victim arrives', () => {
-  const s = createFury({ seed: 7 });
-  s.mods.patience = 0.25;
+  const s = createFury({ seed: 7, perks: ['eyes'] });
   const target = waitFor(s, 0.2, 0.3);
   const side = target.side;
   const other = side === 1 ? -1 : 1;

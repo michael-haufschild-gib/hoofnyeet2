@@ -58,7 +58,7 @@ export const RELICS = [
     name: 'Spare Eyes',
     blurb: 'Kick too early and the kick waits for its victim.',
     apply: (m: Mods) => {
-      m.patience = 0.25;
+      m.patience = 0.32;
     },
   },
   {

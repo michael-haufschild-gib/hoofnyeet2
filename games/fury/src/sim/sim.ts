@@ -10,6 +10,11 @@ import {
   THROW_FROM,
 } from './chart/compose';
 import { ringHeal, stepContacts } from './combat/contact';
+import {
+  primeDetonation,
+  launchDetonation,
+  stepDetonation,
+} from './combat/detonation';
 import { castResidents } from './chart/residents';
 import { sideshow } from './chart/sideshows';
 import { draws } from './draws';
@@ -19,7 +24,7 @@ import { installGadget, stepGadgets } from './gear/gadgets';
 import { mutatorsAt } from './gear/mutators';
 import { gradeLevel } from './gear/rank';
 import { twistChart } from './gear/twist';
-import { resolveTap } from './combat/kick';
+import { releaseWaitingTaps, resolveTap } from './combat/kick';
 import { stepMissiles } from './combat/missiles';
 import { approachOf, nextBeat } from './combat/paths';
 import { advanceEntrant, stepWind } from './combat/venue';
@@ -38,7 +43,7 @@ import {
 import type { ActorId } from './content/roster';
 import { enlist, stepScripts } from './combat/scripts';
 import { rampage, perkFired, startRampage } from './combat/slay';
-import { fireSpecial, stepSpecial } from './combat/special';
+import { expireSpecial, fireSpecial, stepSpecial } from './combat/special';
 import { pickSuper, stepSuper } from './combat/supers';
 import { SPAWN, STEP, STRIKE } from './tuning';
 import type { FuryState, Note, Phase, Side } from './types/types';
@@ -252,7 +257,7 @@ function fieldClear(s: FuryState) {
 }
 
 function stepWave(s: FuryState) {
-  if (!fieldClear(s)) return;
+  if (s.meter.detonationTick !== undefined || !fieldClear(s)) return;
   if (s.wind) delete s.wind;
   s.wave += 1;
   ringHeal(s);
@@ -371,21 +376,15 @@ export function choosePerk(s: FuryState, index: number) {
   enter(s, 'travel');
 }
 
-/** Both legs, in the order a waiting tap on each is released. */
-const LEGS: readonly Side[] = [-1, 1];
-
 function drainInbox(s: FuryState) {
-  const pony = s.pony;
-  for (const side of LEGS) {
-    const queued = pony.queued[side];
-    if (!queued || s.time < pony.locks[side]) continue;
-    pony.queued[side] = null;
-    if (s.time <= queued.until) resolveTap(s, side, queued.bided);
-  }
+  const primed = primeDetonation(s);
+  releaseWaitingTaps(s);
+  const hits = s.tally.hits;
   for (const button of s.inbox.splice(0)) {
     if (button === 'S') fireSpecial(s);
     else resolveTap(s, button);
   }
+  if (primed && s.tally.hits > hits) launchDetonation(s);
 }
 
 function settleRampage(s: FuryState) {
@@ -404,14 +403,17 @@ export function stepFury(s: FuryState) {
   s.time = s.step * STEP;
   spawnDue(s);
   for (const e of s.enemies) advanceEntrant(s, e);
+  expireSpecial(s);
   drainInbox(s);
   stepSpecial(s);
   stepSuper(s);
   stepMissiles(s);
   stepGadgets(s);
   stepScripts(s);
+  stepDetonation(s);
   stepContacts(s);
   if (s.wind) stepWind(s);
   settleRampage(s);
   PHASES[s.phase](s);
+  if (s.phase !== 'wave' && s.pony.flurry) delete s.pony.flurry;
 }

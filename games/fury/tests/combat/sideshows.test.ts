@@ -117,7 +117,7 @@ void test('a longer Rampage sweep waits until a fast bank is on the phone and gi
   advance(s, 'L');
   assert.ok(pig.d > 275);
   assert.equal(pig.flips, 5);
-  for (let tick = 0; tick < 12; tick++) advance(s);
+  for (let tick = 0; tick < 25; tick++) advance(s);
   advance(s, 'L');
   assert.equal(pig.flips, 4);
   assert.equal(pig.v, 200);
@@ -175,8 +175,8 @@ function prize(s: FuryState, actor: Enemy['actor'], side: Side, at: number) {
 function date() {
   const s = game();
   s.mods.coins = 2;
-  prize(s, 'braces', -1, 0.31);
-  prize(s, 'frenchie', 1, 0.31);
+  prize(s, 'braces', -1, 0.15);
+  prize(s, 'frenchie', 1, 0.15);
   return s;
 }
 
@@ -235,11 +235,12 @@ void test('a PERFECT ball takes all three pins even during Rampage or an automat
 });
 
 void test('a good ball leaves pins to kick separately and an ignored challenge costs no hearts', () => {
-  const s = alley(0.36);
+  const s = alley(0.15);
   advance(s, 'R');
   assert.equal(s.tally.coins, 2);
   assert.equal(s.missiles.length, 0);
   assert.equal(s.enemies.length, 3);
+  for (let i = 0; i < 28; i++) advance(s);
   advance(s, 'R');
   for (let i = 0; i < 166; i++) advance(s);
   assert.equal(s.tally.kills, 2);

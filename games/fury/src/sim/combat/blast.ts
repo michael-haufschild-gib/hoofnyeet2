@@ -135,8 +135,8 @@ export function explode(
 }
 
 /**
- * Kills every ordinary attacker in play, for a revive or a black hole. Tin
- * hats go too: it happens once a level and is the pony's last resort.
+ * Kills every ordinary attacker in play, even a tin hat. A recovery also
+ * clears stray drives, but a somersault keeps every launched body in play.
  */
 export function purge(s: FuryState, cause: Cause) {
   const live = [...s.enemies];
@@ -144,5 +144,6 @@ export function purge(s: FuryState, cause: Cause) {
     if (e.kind === 'boss' || bystander(e)) continue;
     slay(s, e, cause, 'good');
   }
-  s.missiles = s.missiles.filter((m) => m.actor === 'gutterBall');
+  if (cause !== 'detonation')
+    s.missiles = s.missiles.filter((m) => m.actor === 'gutterBall');
 }

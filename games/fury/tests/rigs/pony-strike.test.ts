@@ -42,9 +42,10 @@ function ring(t: TestContext) {
 
 void test('the first legal Yeet reaches the compressed wiener on its input tick without stretching the shoe', (t) => {
   const { pony, state, step, draw } = ring(t);
-  marchingSheep(state, 0.51, 1).actor = 'wiener';
+  marchingSheep(state, STEP + 0.16, 1).actor = 'wiener';
   const events = step('R');
   assert.equal(events.find((ev) => ev.type === 'kick')?.grade, 'good');
+  // Exercise a boosted aim beyond ordinary range independently of eligibility.
   const x = 174.1;
   const y = -46.11;
   pony.strike(1, x, y, state.time);
@@ -107,7 +108,7 @@ void test('a steep Yeet keeps the extended shin on the hind hip with the head cl
 void test('both shoes follow separate moving contact points for six ticks at 30, 60 and 120 Hz even across a spinning split', (t) => {
   for (const period of [4, 2, 1]) {
     const { pony, state, step, draw } = ring(t);
-    marchingSheep(state, 0.3, 1);
+    marchingSheep(state, 0.15, 1);
     marchingSheep(state, STEP, -1);
     const hits = step('L', 'R').filter((ev) => ev.type === 'hit');
     assert.equal(hits.length, 2);

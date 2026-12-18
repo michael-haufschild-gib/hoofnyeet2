@@ -77,6 +77,26 @@
           "value": 15,
           "wp": "Fury G13 · nuclear somersault",
           "reason": "Reward a burst of both hooves in a crowd with a somersault and a nuclear clear on touchdown. Keep optional bonuses, bosses and player-earned controls intact."
+        },
+        {
+          "value": 16,
+          "wp": "Fury G10 · close combat",
+          "reason": "Make an ordinary kick meet the enemy at natural hind-leg reach. Remove speed-dependent early hits, leave time for a thumb to answer and retain earned reach, bonus catches and clean timing rewards."
+        },
+        {
+          "value": 17,
+          "wp": "Fury G4 · first-circuit boss timing",
+          "reason": "Start attacks on planted feet in the first circuit too. Give each pitch and lunge a separate beat and keep the next warning from starting on the rebound."
+        },
+        {
+          "value": 18,
+          "wp": "Fury G20 · special protection and Dung Fu counters",
+          "reason": "Make every special protect Buttercup from activation until one second after it ends. A saved hit spends the charge once. Cover the gap behind the Dung Fu fists, keep kicks responsive and preserve their first shot at counters, prizes and VIPs."
+        },
+        {
+          "value": 19,
+          "wp": "Fury G20 · six more specials",
+          "reason": "Add six two-lane moves after the introductory rotation, earned with the same five kicks. Keep unused charges, refund empty moves and respect boss openings and bystanders."
         }
       ],
       "viewRules": [

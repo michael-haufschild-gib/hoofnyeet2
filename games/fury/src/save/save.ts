@@ -113,12 +113,22 @@ function runOf(source: object): Checkpoint | null {
   if (typeof value !== 'object' || value === null) return null;
   const tally: unknown = Reflect.get(value, 'tally');
   if (typeof tally !== 'object' || tally === null) return null;
+  const stop = count(value, 'stop', 0);
+  const totals = tallyOf(tally);
+  const last: unknown = Reflect.get(tally, 'lastDetonationStop');
+  if (
+    typeof last === 'number' &&
+    Number.isSafeInteger(last) &&
+    last >= 0 &&
+    last < stop
+  )
+    totals.lastDetonationStop = last;
   return {
     seed: count(value, 'seed', 1),
-    stop: count(value, 'stop', 0),
+    stop,
     tries: count(value, 'tries', 0),
     perks: perksOf(Reflect.get(value, 'perks')),
-    tally: tallyOf(tally),
+    tally: totals,
   };
 }
 
@@ -162,13 +172,20 @@ function fromVersionOne(raw: unknown) {
   return save;
 }
 
-/** The host upgrades the original unwrapped save and both envelope versions. */
+/** Version two had Special receipts but could never have spent a somersault. */
+function fromVersionTwo(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.tally.lastDetonationStop;
+  return save;
+}
+
+/** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 2,
+  version: 3,
   fresh: defaultFurySave,
   parse: decode,
-  migrate: { 1: fromVersionOne },
+  migrate: { 1: fromVersionOne, 2: fromVersionTwo },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };
 

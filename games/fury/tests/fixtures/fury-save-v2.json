@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "data": {
+    "best": 449450,
+    "bestCombo": 34,
+    "bestWorlds": 8,
+    "coins": 495,
+    "runs": 3,
+    "kills": 420,
+    "tutorialDone": true,
+    "music": true,
+    "effects": false,
+    "daily": { "day": "2026-12-16", "score": 42800 },
+    "feats": [],
+    "run": {
+      "seed": 11,
+      "stop": 8,
+      "tries": 1,
+      "perks": [
+        "defib",
+        "cupid",
+        "beater",
+        "carbon",
+        "eyes",
+        "valve",
+        "long",
+        "helmet"
+      ],
+      "tally": {
+        "score": 449450,
+        "combo": 0,
+        "bestCombo": 34,
+        "kills": 420,
+        "perfects": 167,
+        "hits": 173,
+        "lastSpecial": { "atHit": 170, "uses": 31 },
+        "whiffs": 0,
+        "coins": 495,
+        "bosses": 8,
+        "spared": 3,
+        "monstered": 0,
+        "deaths": 1,
+        "hurts": 3,
+        "tricks": 34,
+        "style": 23
+      }
+    }
+  }
+}

@@ -126,15 +126,25 @@ function makeWay(s: FuryState, boss: Enemy, at: number) {
   orderChart(s.chart, s.time);
 }
 
+function blocksAttack(e: Enemy, boss: Enemy, at: number) {
+  if (e === boss) return false;
+  if (near(e, boss.side, at)) return true;
+  // The next barrel or charge cannot pass a shot still flying down its lane.
+  return (
+    e.kind === 'shot' &&
+    e.owner === boss.uid &&
+    e.side === boss.side &&
+    e.at > at
+  );
+}
+
 /** A packed chorus must not leave a thrown egg hanging in the air for five seconds. */
 function quietBeat(s: FuryState, boss: Enemy, after: number) {
-  // A second barrel or charge must not steal the first round’s beat, even
-  // when an early counter has already taken that round out of the queue.
+  // Later circuits keep even an intercepted round’s beat reserved.
   const earliest =
     s.stop >= s.route.length ? Math.max(after, boss.at + BOOKING_GAP) : after;
   let at = nextBeat(s.grid, earliest);
-  while (s.enemies.some((e) => e !== boss && near(e, boss.side, at)))
-    at += s.grid.beat;
+  while (s.enemies.some((e) => blocksAttack(e, boss, at))) at += s.grid.beat;
   if (!s.chart.some((n) => near(n, boss.side, at))) return at;
   const next = at + s.grid.beat;
   if (!busy(s, boss.side, next)) return next;
@@ -182,10 +192,10 @@ function otherPerchFree(s: FuryState, boss: Enemy) {
   return !s.enemies.some((e) => e !== boss && e.kind === 'boss');
 }
 
-/** The late act's recovery can run out while the performer is still sliding back. */
+/** A short recovery can run out while the performer is still sliding back. */
 function readyAtPerch(s: FuryState, e: Enemy) {
   if (e.path.type !== 'hold' || s.time < e.next) return false;
-  return s.stop < s.route.length || !e.shove || e.d === PERCH;
+  return !e.shove || e.d === PERCH;
 }
 
 function stepBoss(s: FuryState, e: Enemy) {

@@ -1,8 +1,10 @@
 import { explode, PERCH, purge } from './blast';
+import { redeemSpecial } from './charge';
 import { awardFeats } from '../gear/feats';
 import { gooseGuards } from '../gear/gadgets';
 import { retreat, shoveQueueMember } from './paths';
-import { overtime } from '../content/realms';
+import { overtime, pityCap } from '../content/realms';
+import { pityFor } from '../fresh';
 import {
   breakCombo,
   rampage,
@@ -11,7 +13,7 @@ import {
   slay,
   stokeMeter,
 } from './slay';
-import { BLAST, CONTACT, INVULN, NEVER, SPAWN, STRIKE } from '../tuning';
+import { BLAST, CONTACT, INVULN, NEVER, SPAWN, STEP, STRIKE } from '../tuning';
 import type { Enemy, FuryState } from '../types/types';
 
 function remove(s: FuryState, e: Enemy) {
@@ -115,7 +117,9 @@ function hurt(s: FuryState, e: Enemy) {
   pony.hearts -= 1;
   s.tally.hurts += 1;
   pony.mendAt = s.time + mendTime(s);
-  pony.invuln = s.time + INVULN * (s.mods.ghost ? 2 : 1);
+  const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));
+  const mercy = INVULN * (s.mods.ghost ? 2 : 1);
+  pony.invuln = s.time + mercy + pity * s.grid.beat * 0.75;
   pony.excused = { [-1]: pony.invuln, 1: pony.invuln };
   breakCombo(s);
   s.events.push({
@@ -148,6 +152,15 @@ function rebound(s: FuryState, e: Enemy) {
   repel(s, e);
 }
 
+function turnAside(s: FuryState, e: Enemy) {
+  const cover = s.meter.special ?? s.meter.guard;
+  if (!cover) return false;
+  const guarded = redeemSpecial(s, cover.atHit) ? 'saved' : 'covered';
+  s.events.push({ type: 'bonk', uid: e.uid, side: e.side, guarded });
+  repel(s, e);
+  return true;
+}
+
 /** An attacker reached the pony: trampled, mercy, a helmet, or a hit. */
 function bite(s: FuryState, e: Enemy) {
   const pony = s.pony;
@@ -159,7 +172,7 @@ function bite(s: FuryState, e: Enemy) {
     rebound(s, e);
     return;
   }
-  if (gooseGuards(s, e)) return;
+  if (turnAside(s, e) || gooseGuards(s, e)) return;
   if (pony.helmet) {
     pony.helmet = false;
     pony.invuln = s.time + 0.6;
@@ -194,6 +207,12 @@ function touch(s: FuryState, e: Enemy) {
     remove(s, e);
     return;
   }
+  if (s.meter.detonationTick !== undefined && !rampage(s)) {
+    // Hold under the spinning hooves. Walking through would swap visible
+    // sides while the attacker is still kickable only on its starting leg.
+    e.at += STEP;
+    return;
+  }
   if (e.kind === 'bomber') {
     remove(s, e);
     explode(s, e.side, 0, BLAST);
@@ -202,21 +221,28 @@ function touch(s: FuryState, e: Enemy) {
   bite(s, e);
 }
 
-function canTouch(e: Enemy) {
-  return e.path.type !== 'arc' && e.path.type !== 'hold' && e.d <= CONTACT;
+function contactDue(e: Enemy) {
+  if (e.kind === 'vip') return true;
+  // A successful shove starts at the old coordinate. Its victim is already receding.
+  return (
+    !e.shove &&
+    e.path.type !== 'arc' &&
+    e.path.type !== 'hold' &&
+    e.d <= CONTACT
+  );
 }
 
 /** Resolves everyone who has reached the pony this step. */
 export function stepContacts(s: FuryState) {
-  const live = [...s.enemies];
+  // Freeze arrivals after the hoof strikes. Mercy recoil from one collision
+  // cannot revoke its neighbour's simultaneous rebound.
+  const live = s.enemies.filter(contactDue);
   for (const e of live) {
     if (s.phase === 'dead') return;
-    if (e.kind === 'vip') {
-      walkVip(s, e);
-      continue;
-    }
     // A previous contact can kill the rest of the pile in retaliation.
-    if (canTouch(e) && s.enemies.includes(e)) touch(s, e);
+    if (!s.enemies.includes(e)) continue;
+    if (e.kind === 'vip') walkVip(s, e);
+    else touch(s, e);
   }
   recover(s);
 }

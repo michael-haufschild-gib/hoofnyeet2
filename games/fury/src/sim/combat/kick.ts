@@ -1,5 +1,6 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { explode } from './blast';
+import { redeemSpecial } from './charge';
 import { knockBack, shoveQueueMember } from './paths';
 import {
   breakCombo,
@@ -16,7 +17,6 @@ import { strike, type KickBlasts } from './strike';
 import { unleash } from './supers';
 import {
   BUFFER,
-  EARLY_GRACE,
   KICK_LOCK,
   REACH,
   STEP,
@@ -26,8 +26,8 @@ import {
 } from '../tuning';
 import type { Enemy, FuryState, Grade, Side } from '../types/types';
 
-/** No prize gets scooped up off the edge of a phone, even with Long Legs. */
-const PRIZE_REACH = 275;
+/** The sky kick can reach this far above a grounded target of the same size. */
+const KICK_HEIGHT = 100;
 /** Seconds between beans. */
 const BEANS_COOLDOWN = 8;
 
@@ -36,11 +36,7 @@ function arcProgress(s: FuryState, e: Enemy) {
   return (s.time - e.path.at) / e.path.span;
 }
 
-/**
- * How close a lunging boss has to come before a kick reaches it. A boss is
- * big and its lunge is fast, so the usual reach would stop it far out, back
- * at its perch before it ever arrives.
- */
+/** A lunging boss leads with its nose, slightly ahead of a regular fighter. */
 const BOSS_REACH = 135;
 
 function sparePin(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
@@ -60,44 +56,56 @@ export function strikeBeat(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
   return e.kind === 'pinata' ? path.at + path.span : null;
 }
 
-function inLane(s: FuryState, e: Enemy, side: Side) {
-  if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
-  if (e.kind === 'pinata') return e.d <= PRIZE_REACH && !sparePin(s, e);
-  return e.d <= 300 || !(isResident(e) || e.lift);
-}
-
 /** True when a tap on `side` could connect with this attacker right now. */
 export function kickable(s: FuryState, e: Enemy, side: Side) {
-  if (!inLane(s, e, side)) return false;
+  if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
   if (e.kind === 'boss')
     return (
       e.path.type === 'lunge' &&
       e.at - s.time <= e.path.span &&
-      e.d <= BOSS_REACH * s.mods.reach + e.v * EARLY_GRACE
+      e.d <= BOSS_REACH * s.mods.reach
     );
+  const stretch = s.mods.reach * (rampage(s) ? 1.5 : 1);
+  if (e.d > REACH * stretch || e.y > KICK_HEIGHT * stretch) return false;
+  if (sparePin(s, e)) return false;
   if (e.path.type === 'arc')
     return e.kind === 'pinata' && arcProgress(s, e) >= 0.8;
-  const stretch = rampage(s) ? 1.5 : 1;
-  return e.d <= REACH * s.mods.reach * stretch + e.v * EARLY_GRACE;
+  return roundInReach(e, s.time);
 }
 
-function gradeOf(s: FuryState, e: Enemy): Grade {
+/** Every pitch clears the barrel. A sling or glide can still climb above a high kick after halfway. */
+function roundInReach(e: Enemy, time: number) {
+  const path = e.path;
+  if (path.type !== 'lob') return true;
+  const late = path.flight === 'sling' || path.flight === 'glide';
+  return e.at - time <= path.span * (late ? 0.25 : 0.5);
+}
+
+function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
+  const stance = s.meter.special;
+  if (stance?.id === 'dung' && !bystander(e)) {
+    redeemSpecial(s, stance.atHit);
+    return 'perfect';
+  }
+  if (rage) return 'perfect';
   if (e.path.type === 'arc')
     return arcProgress(s, e) >= 0.9 ? 'perfect' : 'good';
-  const edge = STRIKE + (SWEET - STRIKE) * s.mods.sweet;
-  return e.d <= edge ? 'perfect' : 'good';
+  const edge = (SWEET - STRIKE) * s.mods.sweet;
+  return Math.abs(e.d - STRIKE) <= edge ? 'perfect' : 'good';
 }
 
 /** How soon a kick should pick this attacker: a harmless piñata comes last. */
-function urgency(e: Enemy) {
-  return e.kind === 'pinata' ? e.d + 1000 : e.d;
+function urgency(s: FuryState, e: Enemy) {
+  if (e.kind === 'pinata') return e.d + 1000;
+  // During mercy a late body cannot hurt or steal a counter on the beat.
+  return s.time < s.pony.invuln ? Math.abs(e.d - STRIKE) : e.d;
 }
 
 function nearest(s: FuryState, side: Side) {
   let best: Enemy | undefined;
   for (const e of s.enemies) {
     if (!kickable(s, e, side)) continue;
-    if (!best || urgency(e) < urgency(best)) best = e;
+    if (!best || urgency(s, e) < urgency(s, best)) best = e;
   }
   return best;
 }
@@ -126,7 +134,7 @@ function flail(s: FuryState) {
   return again ? Math.min(FLAIL, s.pony.whiffs + 1) : 1;
 }
 
-function whiff(s: FuryState, side: Side) {
+function whiff(s: FuryState, side: Side, free: boolean) {
   const pony = s.pony;
   const streak = flail(s);
   const excused = !rampage(s) && s.time <= pony.excused[side];
@@ -134,8 +142,12 @@ function whiff(s: FuryState, side: Side) {
   pony.aim = side;
   pony.lastKick = { at: s.time, side, grade, y: 0 };
   s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
-  if (excused) pony.locks[side] = s.time + KICK_LOCK;
-  if (excused || rampage(s)) return;
+  if (free) return;
+  if (excused) {
+    pony.locks[side] = s.time + KICK_LOCK;
+    return;
+  }
+  if (rampage(s)) return;
   if (s.mods.beans && s.time >= pony.beansAt) {
     fart(s);
     return;
@@ -173,7 +185,7 @@ function bide(s: FuryState, side: Side) {
   const reach = REACH * s.mods.reach;
   const waits = s.enemies
     .filter((e) => walksIn(e, side))
-    .map((e) => (e.d - reach) / Math.max(1, e.v) - EARLY_GRACE);
+    .map((e) => (e.d - reach) / Math.max(1, e.v));
   const soonest = Math.min(...waits);
   if (soonest > patience) return false;
   const pony = s.pony;
@@ -244,7 +256,7 @@ function makeRoom(s: FuryState, side: Side) {
 /** Lands a kick on `first` and on whoever else it takes with it. */
 function connect(s: FuryState, side: Side, first: Enemy) {
   const rage = rampage(s);
-  const grade: Grade = rage ? 'perfect' : gradeOf(s, first);
+  const grade = judgeKick(s, first, rage);
   const pony = s.pony;
   pony.aim = side;
   pony.whiffs = 0;
@@ -273,10 +285,11 @@ function connect(s: FuryState, side: Side, first: Enemy) {
  * eyes are holding back stays as it is: a second tap on its side changes
  * nothing.
  */
-function tapWhileLocked(s: FuryState, side: Side) {
+function tapWhileLocked(s: FuryState, side: Side, free: boolean) {
   const queued = s.pony.queued;
   if (queued[side]?.bided) return;
-  queued[side] = { until: s.time + BUFFER, bided: false };
+  const next = { until: s.time + BUFFER, bided: false };
+  queued[side] = free ? { ...next, free: true } : next;
 }
 
 /**
@@ -284,10 +297,15 @@ function tapWhileLocked(s: FuryState, side: Side) {
  * nothing in reach is a whiff, which costs the streak and locks that leg for
  * a moment. A tap already `held` for its victim is not held again.
  */
-export function resolveTap(s: FuryState, side: Side, held = false) {
+export function resolveTap(
+  s: FuryState,
+  side: Side,
+  held = false,
+  free = s.meter.special?.id === 'dung',
+) {
   const pony = s.pony;
   if (s.time < pony.locks[side]) {
-    tapWhileLocked(s, side);
+    tapWhileLocked(s, side, free);
     return;
   }
   pony.queued[side] = null;
@@ -300,5 +318,19 @@ export function resolveTap(s: FuryState, side: Side, held = false) {
   }
   const first = nearest(s, side);
   if (first) connect(s, side, first);
-  else if (held || !bide(s, side)) whiff(s, side);
+  else if (free || held || !bide(s, side)) whiff(s, side, free);
+}
+
+/** Both legs, in the order a waiting tap on each is released. */
+const LEGS: readonly Side[] = [-1, 1];
+
+/** A buffered hit keeps its priority but cannot count as a fresh press. */
+export function releaseWaitingTaps(s: FuryState) {
+  const pony = s.pony;
+  for (const side of LEGS) {
+    const queued = pony.queued[side];
+    if (!queued || s.time < pony.locks[side]) continue;
+    pony.queued[side] = null;
+    if (s.time <= queued.until) resolveTap(s, side, queued.bided, queued.free);
+  }
 }

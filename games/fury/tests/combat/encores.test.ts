@@ -260,3 +260,36 @@ void test('a burst round from the returning cuckoo still reserves its beat throu
   for (const [i, t] of calls.entries())
     assert.ok(t - (calls[i - 1] ?? 0) >= 0.205, 'reused beat ' + t);
 });
+
+void test('a late grunt yields Brenda’s first on-beat counter during mercy and takes priority when it expires', () => {
+  const { s, host } = bossBout(35);
+  const egg = bossLaunch(s, host);
+  while (s.time + STEP < egg.at) stepOnce(s);
+  assert.equal(s.step, 300);
+  assert.equal(s.time < s.pony.invuln, true);
+  const threat = s.enemies.find(
+    (e) => e.side === host.side && e.actor === 'lieIn' && e.d < 80,
+  );
+  if (!threat) assert.fail('No late grunt at the hoof');
+
+  const exposed = structuredClone(s);
+  exposed.pony.invuln = (s.step + 1) * STEP;
+  tapFury(exposed, host.side);
+  const ordinary = stepOnce(exposed).find((ev) => ev.type === 'hit');
+  assert.equal(ordinary?.uid, threat.uid);
+  assert.ok(ordinary && Math.abs(ordinary.x + 77.38558) < 1e-5);
+
+  tapFury(s, host.side);
+  const hits = stepOnce(s).filter((ev) => ev.type === 'hit');
+  assert.deepEqual(
+    hits.map((ev) => [ev.uid, ev.returned, ev.grade]),
+    [
+      [egg.uid, undefined, 'perfect'],
+      [host.uid, egg.uid, 'perfect'],
+    ],
+  );
+  const counter = hits[0];
+  assert.ok(counter && Math.abs(counter.x + 91.74248) < 1e-5);
+  assert.equal(host.hp, host.maxHp - 1);
+  assert.equal(s.tally.hits, 1);
+});

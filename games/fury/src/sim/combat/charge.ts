@@ -22,3 +22,11 @@ export function specialReady(s: FuryState) {
     specialCharge(s) === SPECIAL_COST
   );
 }
+
+/** A single receipt covers the entire move, including a hit saved by its trailing guard. */
+export function redeemSpecial(s: FuryState, atHit: number) {
+  const last = s.tally.lastSpecial;
+  if (last?.atHit === atHit) return false;
+  s.tally.lastSpecial = { atHit, uses: (last?.uses ?? 0) + 1 };
+  return true;
+}

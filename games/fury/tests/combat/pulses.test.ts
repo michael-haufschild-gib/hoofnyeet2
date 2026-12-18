@@ -12,7 +12,7 @@ function from(s: FuryState, d: number, side: Side = 1) {
 }
 
 function glove(s: FuryState) {
-  const glove = from(s, 142);
+  const glove = from(s, 120);
   glove.kind = 'bellows';
   glove.actor = 'gloveYeti';
   return glove;
@@ -82,7 +82,7 @@ void test('a wake cannot linger into a boss entrance, touch an existing slide or
 function press(level: number, strong: boolean) {
   const s = stageWave(level);
   s.mods.driveSpan = strong ? 1.5 : 1;
-  const body = from(s, 105);
+  const body = from(s, 100);
   body.hard = true;
   const out = venueTick(s, 'R');
   return { body, out, shot: s.missiles[0] };
@@ -92,7 +92,7 @@ void test('a tinned primary becomes a flattened projectile on the press and the 
   for (const strong of [false, true]) {
     const { body, out, shot } = press(23, strong);
     const usual = press(22, strong);
-    const basic = 105 + DRIVE_SPAN * (strong ? 1.5 : 1);
+    const basic = 100 + DRIVE_SPAN * (strong ? 1.5 : 1);
     assert.equal(usual.shot?.end, basic);
     assert.equal(shot?.end, basic + 90);
     assert.deepEqual(venueEvents(out), [
@@ -101,7 +101,7 @@ void test('a tinned primary becomes a flattened projectile on the press and the 
         action: 'press',
         uid: body.uid,
         source: body.uid,
-        x: 105,
+        x: 100,
         y: 0,
         side: 1,
       },
@@ -120,7 +120,7 @@ function inRange(s: FuryState, e: Enemy) {
 void test('Long Legs can actually hit residents earlier on the same phone without making unseen cargo appear', () => {
   const s = stageWave(16);
   const pump = glove(s);
-  pump.at = (224 - STRIKE) / pump.v;
+  pump.at = (150 - STRIKE) / pump.v;
   placeEnemy(pump, s.time);
   assert.deepEqual(inRange(s, pump), [false, true]);
   s.meter.until = 2;

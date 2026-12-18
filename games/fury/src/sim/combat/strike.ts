@@ -1,9 +1,12 @@
+import { pityCap } from '../content/realms';
+import { pityFor } from '../fresh';
 import { wound } from './blast';
 import { stageContact } from './venue';
 import { partnerOf } from '../content/venues';
 import { flipOver } from './paths';
 import {
   breakCombo,
+  bystander,
   jackpot,
   payCoins,
   slay,
@@ -118,8 +121,8 @@ function kickSpring(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
   kickPrize(s, e, grade, cause);
 }
 
-/** A PERFECT kick sends a shot back: it kills a thrower and dents a boss. */
-function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
+/** A perfect counter sends a shot back to its living thrower, hoof or Dung Fu. */
+export function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
   const thrower = s.enemies.find((other) => other.uid === e.owner);
   slay(s, e, cause, grade);
   if (grade !== 'perfect' || !thrower) return;
@@ -187,6 +190,13 @@ const HANDLERS: Record<Enemy['kind'], Handler> = {
   vip: kickVip,
 };
 
+/** The crowd counts the combo at five. Until then a retry buys faster AUTO on real kicks. */
+function comeback(s: FuryState, e: Enemy) {
+  if (bystander(e) || s.tally.combo >= 5) return 1;
+  const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));
+  return 1 + pity * 0.15;
+}
+
 /** Give one target its own reaction to the kick at the original point of contact. */
 export function strike(
   s: FuryState,
@@ -204,7 +214,8 @@ export function strike(
     y: e.y,
     kind: e.kind,
   });
-  stokeMeter(s, grade === 'perfect' ? 0.055 : 0.025);
+  const gain = grade === 'perfect' ? 0.055 : 0.025;
+  stokeMeter(s, gain * comeback(s, e));
   if (grade === 'perfect' && cause === 'kick') stokeRage(s, 0.0035);
   HANDLERS[e.kind](s, e, grade, cause, blasts);
 }

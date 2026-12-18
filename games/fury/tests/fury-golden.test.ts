@@ -26,7 +26,7 @@ function golden(name: string) {
 }
 
 void test('every golden log replays to its recorded checks and summary at the current RULES', () => {
-  assert.equal(goldens.size, 19);
+  assert.equal(goldens.size, 20);
   for (const [name, log] of goldens)
     assert.deepEqual(checkFuryGolden(log), [], name);
 });
@@ -54,11 +54,25 @@ void test('together the goldens raise every one of the FuryEvent types at least 
   assert.deepEqual([...seen].sort(), [...FURY_EVENT_TYPES].sort());
 });
 
+void test('the double-thumb replay launches and lands once and stores the cooldown on the next level', () => {
+  const { events, state } = replayFury(golden('double-thumb-stop11'));
+  const flight = events.flatMap(([at, ev]) =>
+    ev.type === 'detonation' ? [[at, ev.stage]] : [],
+  );
+  assert.deepEqual(flight, [
+    [331, 'launch'],
+    [441, 'land'],
+  ]);
+  assert.equal(state.checkpoint.stop, 12);
+  assert.equal(state.checkpoint.tally.lastDetonationStop, 11);
+  assert.equal(state.meter.detonationTick, undefined);
+});
+
 void test('replaying the seed 11 four-level log ends where the perfect bot ends when it plays directly', () => {
   const direct = createFury({ seed: 11 });
   playFury(direct, (s) => s.stop === 4);
   const replayed = replayFury(golden('perfect-11-l4')).state;
-  assert.equal(replayed.step, 14239);
+  assert.equal(replayed.step, 14384);
   assert.equal(stateHash(replayed), stateHash(direct));
 });
 
@@ -82,12 +96,12 @@ void test('a golden with its checks emptied or cut short fails, even when its su
   assert.notDeepEqual(checkFuryGolden(forged), []);
   assert.equal(
     checkFuryGolden({ ...forged, checks: [] })[0],
-    'checks are not at ticks 0, 120, ..., 14160: first difference at tick 0',
+    'checks are not at ticks 0, 120, ..., 14280: first difference at tick 0',
   );
   const cut = checkFuryGolden({ ...log, checks: log.checks.slice(0, -1) });
   assert.equal(
     cut[0],
-    'checks are not at ticks 0, 120, ..., 14160: first difference at tick 14160',
+    'checks are not at ticks 0, 120, ..., 14280: first difference at tick 14280',
   );
 });
 

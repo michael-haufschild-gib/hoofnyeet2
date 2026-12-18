@@ -1,7 +1,7 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { Plasma } from '../fx/plasma';
 import type { GadgetId } from '../../sim/types/perk-ids';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Missile } from '../../sim/types/types';
 import type { Theatre } from '../supers/weapon';
 import { Acts, pictureOf } from './acts';
 
@@ -30,6 +30,8 @@ export class Gizmos {
   private readonly acts = new Acts(this.view);
   private readonly on: Theatre;
   private readonly clouds = new Map<number, Sprite>();
+  private readonly rolling = new Set<number>();
+  private dispersed = false;
   private readonly bolts: Bolt[] = [];
   private clock = 0;
   private readonly stagers: Record<GadgetId, (ev: Fired) => void> = {
@@ -167,16 +169,26 @@ export class Gizmos {
     });
   }
 
+  private rollGas(missile: Missile, dt: number) {
+    const cloud = this.clouds.get(missile.uid) ?? this.puff(missile.uid);
+    const bob = Math.sin(this.clock * 9 + missile.uid) * 6;
+    cloud.position.set(missile.side * missile.d, -56 + bob);
+    if (this.dispersed) return;
+    this.rolling.add(missile.uid);
+    cloud.rotation += dt * 2.6 * missile.side;
+    if (dt > 0 && this.on.roll() < dt * 16) this.wisp(cloud.x, cloud.y);
+  }
+
   private rollClouds(s: FuryState, dt: number) {
-    const live = new Set<number>();
+    // A launch and death can fall between draws. Give the last cloud one exit,
+    // then ignore the frozen missiles while the remaining smoke fades.
+    if (this.dispersed && s.phase === 'dead') return;
+    this.dispersed = s.phase === 'dead';
+    const live = this.rolling;
+    live.clear();
     for (const missile of s.missiles) {
       if (missile.kind !== 'gas') continue;
-      live.add(missile.uid);
-      const cloud = this.clouds.get(missile.uid) ?? this.puff(missile.uid);
-      const bob = Math.sin(this.clock * 9 + missile.uid) * 6;
-      cloud.position.set(missile.side * missile.d, -56 + bob);
-      cloud.rotation += dt * 2.6 * missile.side;
-      if (this.on.roll() < dt * 16) this.wisp(cloud.x, cloud.y);
+      this.rollGas(missile, dt);
     }
     for (const [uid, cloud] of this.clouds) {
       if (live.has(uid)) continue;
@@ -215,6 +227,8 @@ export class Gizmos {
     this.acts.clear();
     for (const cloud of this.clouds.values()) cloud.destroy();
     this.clouds.clear();
+    this.rolling.clear();
+    this.dispersed = false;
     for (const bolt of this.bolts) bolt.left = 0;
   }
 }

@@ -5,6 +5,7 @@ import {
   composeWave,
   entryTime,
   latestEntry,
+  orderChart,
   THROW_FROM,
 } from './chart/compose';
 import { ringHeal, stepContacts } from './combat/contact';
@@ -108,7 +109,7 @@ function schedule(s: FuryState, notes: Note[]) {
     if (entryTime(note) < open) note.lead = note.at - open;
   }
   s.chart.push(...notes);
-  s.chart.sort((a, b) => entryTime(a) - entryTime(b));
+  orderChart(s.chart);
 }
 
 function startWave(s: FuryState) {
@@ -159,12 +160,12 @@ export function composeEscort(s: FuryState) {
 /** Share of a boss's health each of two bosses turns up with. */
 const SHARED = { host: 0.55, guest: 0.45 };
 
-/** Drops a boss onto its perch; it first acts `beats` later. */
+/** A loaded boss drops onto its perch. Stagger the guest's opening shot. */
 function summon(
   s: FuryState,
   cast: { actor: ActorId; side: Side },
   hp: number,
-  beats: number,
+  delay: number,
 ) {
   const side = cast.side;
   const boss = enlist(s, {
@@ -175,7 +176,7 @@ function summon(
     v: 0,
     hp,
     flips: 0,
-    ammo: 0,
+    ammo: 1,
     cloak: false,
     wait: false,
     size: 1,
@@ -193,7 +194,7 @@ function summon(
     span: s.grid.beat * 3,
     apex: 200,
   };
-  boss.next = nextBeat(s.grid, s.time + s.grid.beat * beats);
+  boss.next = s.time + boss.path.span + 0.16 + delay * s.grid.beat;
 }
 
 /** The boss arrives, and from the ninth level so does the one before it. */
@@ -203,15 +204,15 @@ function startBoss(s: FuryState) {
   const host = bossAt(s.route, s.stop).actor;
   const guest = plusOneAt(s.route, s.stop);
   if (guest) {
-    summon(s, { actor: host, side }, Math.ceil(hp * SHARED.host), 5);
+    summon(s, { actor: host, side }, Math.ceil(hp * SHARED.host), 0);
     const far: Side = side === 1 ? -1 : 1;
     summon(
       s,
       { actor: guest.actor, side: far },
       Math.ceil(hp * SHARED.guest),
-      7,
+      1,
     );
-  } else summon(s, { actor: host, side }, hp, 5);
+  } else summon(s, { actor: host, side }, hp, 0);
   composeEscort(s);
   s.events.push({ type: 'wave', wave: s.wave, boss: true });
   enter(s, 'boss');

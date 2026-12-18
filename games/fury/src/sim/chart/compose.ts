@@ -231,6 +231,11 @@ export function entryTime(note: Note) {
   return note.at - leadTime(approachOf(note.kind), note.v, gapOf(note));
 }
 
+/** Spawn order after a wave is scheduled or an escort gives way to its boss. */
+export function orderChart(notes: Note[]) {
+  notes.sort((a, b) => entryTime(a) - entryTime(b));
+}
+
 /** How far a note walks in: from SPAWN to where it stops. */
 function gapOf(note: Note) {
   return SPAWN - (note.kind === 'thrower' ? THROW_FROM : STRIKE);

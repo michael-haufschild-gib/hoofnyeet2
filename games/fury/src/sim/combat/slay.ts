@@ -1,4 +1,5 @@
 import { SPECIAL_COST } from '../types/special';
+import { bossAmmo } from '../content/realms';
 import { nextSpecial } from './charge';
 import { RAMPAGE_TIME, REACH } from '../tuning';
 import type { PerkId } from '../types/perk-ids';
@@ -145,6 +146,7 @@ export function slay(
   if (e.kind === 'boss') s.tally.bosses += 1;
   s.events.push({
     type: 'kill',
+    ...(e.intercepted ? { backfire: bossAmmo(e.actor) } : {}),
     uid: e.uid,
     actor: e.actor,
     kind: e.kind,

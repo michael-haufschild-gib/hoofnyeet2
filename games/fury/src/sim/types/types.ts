@@ -28,7 +28,7 @@ export type Path =
   | { type: 'march' }
   | { type: 'dash' }
   | { type: 'swoop' }
-  | { type: 'lob'; span: number; apex: number }
+  | { type: 'lob'; span: number; apex: number; height?: number; skip?: boolean }
   | { type: 'hold'; d: number }
   | { type: 'lunge'; d: number; span: number }
   | {
@@ -88,6 +88,8 @@ export interface Enemy extends Note {
   maxHp: number;
   /** Boss: actions taken so far, which paces its hops. */
   count: number;
+  /** A hit intercepted on the way in, cashed on stage with the opening shot. */
+  intercepted?: { damage: number; cause: Cause; grade: Grade; chain: number };
 }
 
 /** A kicked body or bomb still travelling through the queue behind it. */
@@ -190,6 +192,8 @@ export type FuryEvent =
   | {
       type: 'hit';
       source?: 'special';
+      /** Shot sent straight back to the owner by a clean kick. */
+      returned?: number;
       uid: number;
       side: Side;
       grade: Grade;
@@ -199,6 +203,8 @@ export type FuryEvent =
     }
   | {
       type: 'kill';
+      /** Loaded round that blew up in the headliner's face. */
+      backfire?: ActorId;
       uid: number;
       actor: ActorId;
       kind: EnemyKind;
@@ -215,7 +221,7 @@ export type FuryEvent =
   | { type: 'hurt'; uid: number; actor: ActorId; hearts: number; side: Side }
   | { type: 'block'; uid: number; side: Side }
   | { type: 'bonk'; uid: number; side: Side }
-  | { type: 'clang'; uid: number }
+  | { type: 'clang'; uid: number; shell?: true }
   | { type: 'vip'; uid: number; outcome: 'spared' | 'kicked'; x: number }
   | { type: 'coins'; n: number; x: number; y: number }
   | { type: 'heal'; hearts: number }

@@ -1,4 +1,5 @@
 import { worldById, type WorldId } from './worlds';
+import type { BossActor } from './bosses';
 import type { TrackId } from '../chart/music';
 import type { ActorId } from './roster';
 
@@ -19,7 +20,7 @@ export interface RealmDef {
   id: RealmId;
   cast: Record<CastRole, readonly ActorId[]>;
   shot: ActorId;
-  boss: ActorId;
+  boss: Exclude<BossActor, 'sun'>;
   music: TrackId;
   /** Playback rate of the track, which also scales its tempo. */
   rate: number;
@@ -252,6 +253,14 @@ export function bossAt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
   if (sunStop(route, stop)) return { actor: 'sun' as const, name: 'The Sun' };
   return { actor: realm.boss, name: bossName(realm.id) };
+}
+
+/** A returning guest brings its own ammunition, wherever it fights. */
+export function bossAmmo(actor: ActorId): ActorId {
+  if (actor === 'sun') return actor;
+  const home = REALMS.find((r) => r.boss === actor);
+  if (!home) throw new Error('No home for ' + actor);
+  return home.shot;
 }
 
 /** Stop from which a boss brings the boss of the world before as its guest. */

@@ -12,7 +12,7 @@ import {
 import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
 import { visionAt, visionDef } from '../sim/gear/visions';
-import { bossStyle, type BossStyle } from '../sim/combat/scripts';
+import { BOSS_ACTS } from '../sim/content/bosses';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { SUN_LAP, SUN_NOTICES } from './arena/doom';
 import { stageDeath } from './deaths';
@@ -202,15 +202,13 @@ function obituary(s: FuryState) {
 function bossTip(s: FuryState) {
   if (sunStop(s.route, s.stop)) return SUN_TIP;
   const guest = plusOneAt(s.route, s.stop);
-  if (!guest) return BOSS_TIPS[bossStyle(s.stop)];
-  return 'AND ' + guest.name.toUpperCase() + ' IS BACK FROM THE PASTE';
+  if (guest)
+    return 'AND ' + guest.name.toUpperCase() + ' IS BACK FROM THE PASTE';
+  const act = BOSS_ACTS[bossAt(s.route, s.stop).actor];
+  if (act.moves.includes('pair'))
+    return 'PERFECT • KICK ITS JUNK BACK IN ITS FACE';
+  return 'KICK THE SHOT • THEN KICK THE BASTARD';
 }
-
-const BOSS_TIPS: Record<BossStyle, string> = {
-  brute: 'BOSS \u2022 KICK IT WHEN IT LUNGES',
-  pitcher: 'BOSS \u2022 KICK ITS JUNK BACK IN ITS FACE',
-  acrobat: 'BOSS \u2022 IT WILL NOT STAY ON ONE SIDE',
-};
 
 const SUN_TIP = 'IT CAME DOWN HERE ITSELF \u2022 KICK ITS CHILDREN BACK AT IT';
 

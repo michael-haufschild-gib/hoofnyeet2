@@ -1,9 +1,10 @@
-import { PERCH } from './blast';
-import { THROW_FROM } from '../chart/compose';
+import { PERCH, wound } from './blast';
+import { orderChart, THROW_FROM } from '../chart/compose';
 import { flipOver, lungeSpan, nextBeat, placeEnemy } from './paths';
-import { bossAt, realmAt } from '../content/realms';
+import { bossAmmo, realmAt } from '../content/realms';
+import { bossAct } from '../content/bosses';
 import { STRIKE } from '../tuning';
-import type { Enemy, FuryState } from '../types/types';
+import type { Enemy, FuryState, Note, Side } from '../types/types';
 
 /** Fills the fields every live attacker carries beyond its chart note. */
 export function enlist(
@@ -30,19 +31,29 @@ export function enlist(
 /** Lobs a shot at the pony. The sun has no junk to throw, only children. */
 function throwShot(s: FuryState, e: Enemy, arrive: number, span: number) {
   const solar = e.actor === 'sun';
+  const nozzle = e.kind === 'boss' ? bossAct(e.actor).muzzle : null;
+  const from = nozzle ? PERCH - nozzle.inset : THROW_FROM;
   const shot = enlist(s, {
     at: arrive,
     side: e.side,
     kind: 'shot',
-    actor: solar ? 'sun' : realmAt(s.route, s.stop).shot,
-    v: (THROW_FROM - STRIKE) / span,
+    actor: nozzle ? bossAmmo(e.actor) : realmAt(s.route, s.stop).shot,
+    v: (from - STRIKE) / span,
     hp: 1,
     flips: 0,
     ammo: 0,
     cloak: false,
     wait: false,
     size: solar ? 0.3 : 1,
-    path: { type: 'lob', span, apex: 190 },
+    path: nozzle
+      ? {
+          type: 'lob',
+          span,
+          apex: nozzle.apex,
+          height: nozzle.height,
+          skip: nozzle.skip,
+        }
+      : { type: 'lob', span, apex: 190 },
     next: 0,
     owner: e.uid,
     crossed: false,
@@ -78,95 +89,98 @@ function stepThrower(s: FuryState, e: Enemy) {
   e.v = (THROW_FROM - STRIKE) / (e.at - s.time);
 }
 
-/** How a boss fights. Each world's boss has one of three habits. */
-export type BossStyle = 'brute' | 'pitcher' | 'acrobat';
-
-const STYLES = ['pitcher', 'acrobat', 'brute'] as const;
-
-/** The first two bosses only lunge; after that the habits take turns. */
-export function bossStyle(stop: number): BossStyle {
-  if (stop < 2) return 'brute';
-  return STYLES[(stop - 2) % STYLES.length] ?? 'brute';
+/** Leave one thumb a fifth of a second even after rounding to a tick. */
+function near(note: Note, side: Side, at: number) {
+  return note.side === side && Math.abs(note.at - at) < 0.205;
 }
 
-/** Lobs the next shot of a volley so that it lands on its beat. */
-function pitch(s: FuryState, e: Enemy) {
-  const beat = s.grid.beat;
-  const span = lobSpan(beat);
-  if (s.time < e.next - span) return;
-  throwShot(s, e, e.next, span);
-  e.ammo -= 1;
-  e.next += beat * (e.ammo > 0 ? 1 : 3);
+function busy(s: FuryState, side: Side, at: number) {
+  return (
+    s.enemies.some((e) => near(e, side, at)) ||
+    s.chart.some((n) => near(n, side, at))
+  );
 }
 
-/** Loads a volley: junk to kick back, one piece a beat. */
-function loadVolley(s: FuryState, e: Enemy, enraged: boolean) {
-  const beat = s.grid.beat;
-  e.ammo = 2 + (enraged ? 1 : 0) + (s.stop >= 8 ? 1 : 0);
-  const from = nextBeat(s.grid, s.time + lobSpan(beat) + beat * 0.5);
-  e.next = quietBeat(s, e, from);
+/** Only an extra still offstage can change sides or take a later beat. */
+function makeWay(s: FuryState, boss: Enemy, at: number) {
+  const far: Side = boss.side === 1 ? -1 : 1;
+  for (const note of s.chart) {
+    if (!near(note, boss.side, at)) continue;
+    if (!busy(s, far, note.at)) {
+      note.side = far;
+      continue;
+    }
+    let later = at + s.grid.beat;
+    while (busy(s, boss.side, later)) later += s.grid.beat;
+    note.at = later;
+  }
+  orderChart(s.chart);
 }
 
-/** The first beat from `from` on which nobody else is due to arrive. */
-function quietBeat(s: FuryState, boss: Enemy, from: number) {
-  const beat = s.grid.beat;
-  const busy = (at: number) =>
-    s.chart.some((note) => Math.abs(note.at - at) < beat * 0.4) ||
-    s.enemies.some((e) => e !== boss && Math.abs(e.at - at) < beat * 0.4);
-  let at = from;
-  for (let tries = 0; tries < 4 && busy(at); tries += 1) at += beat;
+/** A packed chorus must not leave a thrown egg hanging in the air for five seconds. */
+function quietBeat(s: FuryState, boss: Enemy, after: number) {
+  let at = nextBeat(s.grid, after);
+  while (s.enemies.some((e) => e !== boss && near(e, boss.side, at)))
+    at += s.grid.beat;
+  if (!s.chart.some((n) => near(n, boss.side, at))) return at;
+  const next = at + s.grid.beat;
+  if (!busy(s, boss.side, next)) return next;
+  makeWay(s, boss, at);
   return at;
+}
+
+/** Each round is booked separately, including the second of a pair. */
+function pitch(s: FuryState, e: Enemy) {
+  if (e.count === 0) e.count = 1;
+  const hit = e.intercepted;
+  if (hit) {
+    if (wound(s, e, hit.damage, hit.cause, hit.grade, hit.chain)) return;
+    delete e.intercepted;
+  }
+  const beat = s.grid.beat;
+  const at = quietBeat(s, e, s.time + lobSpan(beat));
+  throwShot(s, e, at, at - s.time);
+  e.ammo -= 1;
+  e.next = s.time + beat;
 }
 
 /** Hops over the pony to the far perch. */
 function hop(s: FuryState, e: Enemy, hurry: boolean) {
   const beat = s.grid.beat;
-  const span = beat * (hurry ? 1 : 2);
+  const span = beat * (hurry ? 1.5 : 2);
   flipOver(e, s.time, span, PERCH);
-  e.next = nextBeat(s.grid, s.time + span + beat * 0.5);
+  e.next = s.time + span;
 }
 
-/** Rears back, then lunges onto a beat nobody else is using. */
+/** Hurrying shortens recovery, never a charge's tell or the charge itself. */
 function lunge(s: FuryState, e: Enemy, hurry: boolean) {
-  const beat = s.grid.beat;
-  const lead = beat * (hurry ? 1 : 2);
-  e.at = quietBeat(s, e, nextBeat(s.grid, s.time + lead - 0.01));
   const span = lungeSpan(s.stop);
+  e.at = quietBeat(s, e, s.time + span + 0.22);
   e.v = (PERCH - STRIKE) / span;
   e.path = { type: 'lunge', d: PERCH, span };
-  e.next = e.at + lead;
+  e.next = e.at + s.grid.beat * (hurry ? 0.4 : 0.8);
   s.events.push({ type: 'windup', uid: e.uid, at: e.at });
 }
 
-/** What a boss does on its nth action. An acrobat hops twice as often. */
-function bossMove(style: BossStyle, count: number) {
-  if (count % (style === 'acrobat' ? 2 : 3) === 0) return 'hop';
-  return style === 'pitcher' && count % 3 === 1 ? 'volley' : 'lunge';
+/** Two fully-grown arses do not fit on the same perch. */
+function otherPerchFree(s: FuryState, boss: Enemy) {
+  return !s.enemies.some((e) => e !== boss && e.kind === 'boss');
 }
 
-/** A guest boss keeps the habit it had in its own world. */
-function styleOf(s: FuryState, e: Enemy) {
-  const host = e.actor === bossAt(s.route, s.stop).actor;
-  return bossStyle(host ? s.stop : s.stop - 1);
-}
-
-/**
- * A boss acts from its perch: it lunges onto a beat, hops to the other side,
- * or lobs a volley of junk to kick back. Below half health it hurries.
- */
 function stepBoss(s: FuryState, e: Enemy) {
-  if (e.path.type !== 'hold') return;
-  if (e.ammo > 0) {
-    pitch(s, e);
+  if (e.path.type !== 'hold' || s.time < e.next) return;
+  if (e.ammo > 0) return pitch(s, e);
+  const moves = bossAct(e.actor).moves;
+  const move = moves[(e.count - 1) % moves.length];
+  const hurry = s.stop > 0 && e.hp <= e.maxHp / 2;
+  e.count += 1;
+  if (move === 'pitch' || move === 'pair') {
+    e.ammo = move === 'pair' ? 2 : 1;
+    e.next = s.time + s.grid.beat;
     return;
   }
-  if (s.time < e.next) return;
-  const enraged = s.stop > 0 && e.hp <= e.maxHp / 2;
-  e.count += 1;
-  const move = bossMove(styleOf(s, e), e.count);
-  if (move === 'hop') hop(s, e, enraged);
-  else if (move === 'volley') loadVolley(s, e, enraged);
-  else lunge(s, e, enraged);
+  if (move === 'cross' && otherPerchFree(s, e)) return hop(s, e, hurry);
+  lunge(s, e, hurry);
 }
 
 /** Runs the attackers that follow a routine instead of simply walking in. */

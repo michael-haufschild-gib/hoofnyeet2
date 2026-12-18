@@ -270,6 +270,17 @@ function onCoins(show: Show, s: FuryState, ev: Of<'coins'>) {
 
 /** Something bounced off a tin hat. A crowd of them rings once. */
 function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
+  if (ev.shell) {
+    show.banner.show({
+      title: 'HARD BOILED!',
+      sub: 'ONE LAST KICK. SCRAMBLE THE BASTARD.',
+      color: GOLD,
+      span: 1.25,
+    });
+    show.clanged = s.time;
+    show.cues.play('clang');
+    return;
+  }
   const where = show.cast.where(ev.uid);
   if (!where || s.time - show.clanged < 0.5) return;
   show.clanged = s.time;

@@ -49,6 +49,7 @@ export function kickable(s: FuryState, e: Enemy, side: Side) {
   if (e.kind === 'boss')
     return (
       e.path.type === 'lunge' &&
+      e.at - s.time <= e.path.span &&
       e.d <= BOSS_REACH * s.mods.reach + e.v * EARLY_GRACE
     );
   if (e.path.type === 'arc')
@@ -147,7 +148,16 @@ function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
     return;
   }
   const { uid, side, x, y } = thrower;
-  s.events.push({ type: 'hit', uid, side, grade, x, y, kind: 'boss' });
+  s.events.push({
+    type: 'hit',
+    uid,
+    side,
+    grade,
+    x,
+    y,
+    kind: 'boss',
+    returned: e.uid,
+  });
   wound(s, thrower, 1, 'return', grade, 2);
 }
 

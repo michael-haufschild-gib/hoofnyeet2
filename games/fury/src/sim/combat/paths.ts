@@ -1,5 +1,5 @@
 import { SPAWN, STRIKE } from '../tuning';
-import type { Enemy, EnemyKind, Grid, Side } from '../types/types';
+import type { Enemy, EnemyKind, Grid, Path, Side } from '../types/types';
 
 /** Seconds a runner spends sprinting before it arrives. */
 export const DASH_TIME = 0.62;
@@ -95,9 +95,16 @@ function lungeDistance(perch: number, span: number, v: number, tau: number) {
   return STRIKE + (perch - STRIKE) * (tau / span);
 }
 
-function lobHeight(span: number, apex: number, tau: number) {
-  const s = clamp01(1 - tau / span);
-  return 36 + apex * 4 * s * (1 - s);
+function lobHeight(path: Extract<Path, { type: 'lob' }>, tau: number) {
+  const t = clamp01(1 - tau / path.span);
+  const from = path.height ?? 36;
+  if (!path.skip)
+    return 36 + (from - 36) * (1 - t) + path.apex * 4 * t * (1 - t);
+  // A skipping round kisses the lane, then bounces up to hoof height.
+  const first = t < 0.58;
+  const f = first ? t / 0.58 : (t - 0.58) / 0.42;
+  const base = first ? from * (1 - f) : 36 * f;
+  return base + path.apex * (first ? 4 : 2.25) * f * (1 - f);
 }
 
 /**
@@ -122,7 +129,7 @@ function pathDistance(e: Enemy, tau: number) {
 
 function pathHeight(e: Enemy, tau: number) {
   if (e.path.type === 'swoop') return swoopHeight(tau);
-  if (e.path.type === 'lob') return lobHeight(e.path.span, e.path.apex, tau);
+  if (e.path.type === 'lob') return lobHeight(e.path, tau);
   return 0;
 }
 
@@ -159,7 +166,10 @@ export function sampleEnemy(e: Enemy, time: number, out: EnemyPlacement) {
   const path = e.path;
   if (path.type === 'arc') {
     const s = clamp01((time - path.at) / path.span);
-    const x = path.from + (path.to - path.from) * s;
+    // A headliner flies in fast and hangs where even a phone can see the tell.
+    const rest = 1 - s;
+    const progress = path.from * path.to > 0 ? 1 - rest * rest * rest : s;
+    const x = path.from + (path.to - path.from) * progress;
     const side = x === 0 ? e.side : x < 0 ? -1 : 1;
     out.x = x;
     out.y = path.apex * 4 * s * (1 - s);

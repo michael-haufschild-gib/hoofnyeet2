@@ -20,14 +20,29 @@ const HOOFWORK: readonly Cause[] = [
   'kick',
   'rampage',
   'trick',
-  'super',
   'special',
   'return',
 ];
 
 /** True when this cannot touch that attacker: it has to be kicked. */
 function shrugs(e: Enemy, cause: Cause) {
+  if (cause === 'super' && e.kind !== 'boss') return false;
   return e.hard === true && !HOOFWORK.includes(cause);
+}
+
+/** The next Sun has learnt from its brother. Someone must crack the last egg. */
+function hardBoiled(s: FuryState, e: Enemy, cause: Cause) {
+  return (
+    e.kind === 'boss' &&
+    e.actor === 'sun' &&
+    s.stop >= s.route.length &&
+    !HOOFWORK.includes(cause)
+  );
+}
+
+/** Opening ammunition is already loaded while its owner can still be offstage. */
+function makingEntrance(e: Enemy) {
+  return e.kind === 'boss' && e.count === 0 && e.ammo > 0;
 }
 
 /** As `shrugs`, and the tin hat rings when it does. */
@@ -50,6 +65,18 @@ export function wound(
   chain = 1,
 ) {
   if (deflects(s, e, cause)) return false;
+  if (makingEntrance(e)) {
+    const damage = e.intercepted?.damage ?? 0;
+    if (damage < e.hp)
+      e.intercepted = { damage: damage + amount, cause, grade, chain };
+    return false;
+  }
+  if (amount >= e.hp && hardBoiled(s, e, cause)) {
+    e.hp = 1;
+    e.hard = true;
+    s.events.push({ type: 'clang', uid: e.uid, shell: true });
+    return false;
+  }
   e.hp -= amount;
   if (e.hp > 0) {
     if (cause !== 'kick') excuse(s, e);

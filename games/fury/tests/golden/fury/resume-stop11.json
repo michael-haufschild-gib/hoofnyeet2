@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 6,
+    "rules": 7,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,21 +45,53 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 6,
-      "from": 5,
-      "reason": "Five connected kicks bank Assquake, Dung Fu or Meat Copter. A logged S releases it without stealing a leg, weapon or Rampage, and empty swings keep their charge.",
-      "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 5, "rows": 72, "outside": [] }
+      "rules": 7,
+      "from": 6,
+      "reason": "Give every boss a tell, a real counterable shot, and room to charge. A late Sun needs a final kick after an automatic lethal blow.",
+      "summary": {
+        "coins": [1142, 1153],
+        "end": [3662, 3908],
+        "levelSeconds": [[26.516666666666666], [28.566666666666666]],
+        "score": [902130, 914140]
+      },
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 6,
+        "rows": 72,
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 6,
+            "mean": 0.975,
+            "lo": 0.9,
+            "hi": 0.965
+          },
+          {
+            "skill": "masher",
+            "level": 7,
+            "mean": 0.9,
+            "lo": 0.79,
+            "hi": 0.895
+          },
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 0.81,
+            "lo": 0.685,
+            "hi": 0.805
+          }
+        ]
+      }
     }
   },
   "bot": { "name": "perfect", "until": 12 },
   "summary": {
     "stops": 1,
-    "score": 902130,
+    "score": 914140,
     "deaths": 0,
-    "coins": 1142,
-    "end": 3662,
-    "levelSeconds": [26.516666666666666]
+    "coins": 1153,
+    "end": 3908,
+    "levelSeconds": [28.566666666666666]
   },
   "inputs": [
     [307, "L"],
@@ -83,17 +115,20 @@
     [2216, "R"],
     [2274, "L"],
     [2519, "L"],
-    [2602, "R"],
-    [2726, "L"],
-    [2809, "L"],
-    [2850, "R"],
-    [2912, "R"],
-    [2995, "L"],
-    [3138, "R"],
-    [3182, "R"],
-    [3447, { "pick": 0 }]
+    [2583, "R"],
+    [2643, "L"],
+    [2681, "R"],
+    [2767, "L"],
+    [2832, "R"],
+    [2912, "L"],
+    [2974, "R"],
+    [3204, "R"],
+    [3264, "L"],
+    [3388, "L"],
+    [3428, "R"],
+    [3693, { "pick": 0 }]
   ],
-  "end": 3662,
+  "end": 3908,
   "checks": [
     [0, "6d6cd4398d3702b0", "13452ee0edcb81cc"],
     [120, "91e6ddff8e1dc06c", "741638a5c04d5548"],
@@ -115,16 +150,18 @@
     [2040, "42226937382c771a", "f263cb6f1ce45020"],
     [2160, "943627e1a6fd7948", "5c3351f1d30a24b8"],
     [2280, "7721557400f36f0c", "cb5acdb84e66610c"],
-    [2400, "86e013c2baa59fd4", "c1a0b1c1a39cca80"],
-    [2520, "f1b72d14aa18572c", "14893ce226076bfc"],
-    [2640, "6ee1d807348f6aca", "c0aba16373541110"],
-    [2760, "a31f0b40f35a743c", "6a6db662c6f5dd00"],
-    [2880, "d12c200c901d1b9c", "13983447e1107602"],
-    [3000, "99c1ac3f34f1c068", "344c60077c5ad4b0"],
-    [3120, "863167cb27fdae4c", "12d355bf139b0816"],
-    [3240, "2d0ea48e9279d680", "7581875e21cb17d4"],
-    [3360, "bff4f51e15b25600", "741638a5c04d5548"],
-    [3480, "da5c5b03ecf8d638", "6c025e56cd01093c"],
-    [3600, "b8c35df309b30590", "741638a5c04d5548"]
+    [2400, "446dd047279e1314", "c1a0b1c1a39cca80"],
+    [2520, "de36348f1f62f854", "cfe27a24c0c9fe3c"],
+    [2640, "f9ac81154c312334", "24c68d9dd65db0a6"],
+    [2760, "131423e041e863cc", "114320917e281104"],
+    [2880, "da52a187cede577e", "8c686e5715427c76"],
+    [3000, "f44a7e36f106f0d4", "9a845c230bb58d90"],
+    [3120, "4ecc306cde5d233c", "6e0350a66b1ea5e8"],
+    [3240, "3fcb51199d44d9a0", "689baf1e965cb09c"],
+    [3360, "38545127bf4faa7e", "ac151a860242b4a8"],
+    [3480, "b562fe5c2983d3fc", "6f569b79b3df3664"],
+    [3600, "127526584ebd9f74", "741638a5c04d5548"],
+    [3720, "5c61ac49ef1d05b0", "20fbe55b578d23d4"],
+    [3840, "12636131a1bfc828", "741638a5c04d5548"]
   ]
 }

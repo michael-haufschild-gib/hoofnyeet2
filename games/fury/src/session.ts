@@ -6,7 +6,13 @@ import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
 import { visionAt, visionNumber } from './sim/gear/visions';
 import { bossTrack } from './sim/chart/music';
-import { overtime, realmArt, plusOneAt, realmAt } from './sim/content/realms';
+import {
+  bossAmmo,
+  overtime,
+  realmArt,
+  plusOneAt,
+  realmAt,
+} from './sim/content/realms';
 import { furyLevel } from './sim/sim';
 import { rampage } from './sim/combat/slay';
 import { STRIKE } from './sim/tuning';
@@ -236,7 +242,8 @@ export class FurySession {
     });
     this.track(backdrop);
     const guest = plusOneAt(route, stop);
-    if (guest) this.track(this.art.prepareActors([guest.actor]));
+    if (guest)
+      this.track(this.art.prepareActors([guest.actor, bossAmmo(guest.actor)]));
     const tracks = [realm.music, bossTrack(stop), next.music];
     this.audio.pin(tracks);
     this.track(this.audio.load(tracks));

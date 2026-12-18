@@ -2,36 +2,28 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 16,
+    "rules": 17,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 16,
-      "from": 15,
-      "reason": "Meet the hind hoof at natural range, keep a late thumb viable, reward precise contact and soften retries for flailing players",
-      "summary": {
-        "coins": [641, 637],
-        "end": [33034, 33835],
-        "levelSeconds": [
-          [
-            26.125, 27.433333333333334, 25.933333333333334, 30.933333333333334,
-            34.275, 33.15, 34.358333333333334, 31.075
-          ],
-          [
-            26.258333333333333, 28.95, 25.65, 31.816666666666666,
-            31.466666666666665, 33.63333333333333, 37.5, 34.68333333333333
-          ]
-        ],
-        "score": [974880, 728110]
-      },
+      "rules": 17,
+      "from": 16,
+      "reason": "Plant the first-circuit bosses before warning, never let a charge or second round overtake a live shot",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 15,
+        "baselineRules": 16,
         "rows": 72,
         "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.79,
+            "lo": 0.795,
+            "hi": 0.895
+          }
         ]
       }
     }
@@ -352,7 +344,7 @@
     [6720, "2543b1f5412c67d8", "57f6678e9fccb198"],
     [6840, "28aa2c13981c0a50", "839450ff9dccecf0"],
     [6960, "c974a5433e290c68", "7ea1dc1e2a95d290"],
-    [7080, "0a69f9a8da7ffe64", "5857d52f5c57a152"],
+    [7080, "0a69f9a8da7ffe64", "1f7cb5327384fda8"],
     [7200, "8aaff877e4d6fb9a", "54325b79610c3310"],
     [7320, "1e42be352b621602", "741638a5c04d5548"],
     [7440, "4844f3506af9d36c", "8fb4022f8b308e50"],
@@ -416,17 +408,17 @@
     [14400, "a373b06343756df8", "a37ad58c2b656edc"],
     [14520, "2c5411dc16ac46bc", "f09d20916c429146"],
     [14640, "e3dd5ed437e5c74c", "cc6bdd515d451048"],
-    [14760, "b665d6a3e0015246", "965bd99347477d22"],
-    [14880, "3af1967cee5e987c", "a1efbe5c7613047c"],
-    [15000, "cdcdee5420affc8c", "4fc04f3e2784cde4"],
-    [15120, "d46efcc25568861c", "741638a5c04d5548"],
-    [15240, "f063baf62711e2a0", "f85f6c3395d9ef46"],
-    [15360, "29b35262af5cd858", "cf50bd2fb016971a"],
-    [15480, "e313ae61c245e704", "132aa5d56c163ab4"],
-    [15600, "0f2eff16fe4ccd20", "2ea22c02b827504c"],
-    [15720, "a7d6734f743cf9b2", "6ea63a4b6c3d43e0"],
-    [15840, "8cfc3e386452a4ec", "2bf4446e0fdd9654"],
-    [15960, "666c17371942c734", "bde95ef2c9bc5ab8"],
+    [14760, "55b68517612554ae", "965bd99347477d22"],
+    [14880, "2405477b816cabbc", "8d501da499f9435c"],
+    [15000, "8cf8c75f4a3575cc", "ae2f31c0e040a15c"],
+    [15120, "0484f1a9efc79280", "741638a5c04d5548"],
+    [15240, "6888b65df7e1ea1e", "f85f6c3395d9ef46"],
+    [15360, "c6e3c49d2b818438", "cf50bd2fb016971a"],
+    [15480, "5a445a8a6a848a00", "132aa5d56c163ab4"],
+    [15600, "f9e30579087a3382", "2ea22c02b827504c"],
+    [15720, "66611d6af9f4aec4", "6ea63a4b6c3d43e0"],
+    [15840, "6196cdf9a6e791fc", "2bf4446e0fdd9654"],
+    [15960, "32268e4c5a4805dc", "bde95ef2c9bc5ab8"],
     [16080, "97200c10429370e4", "f966c42223ffa4bc"],
     [16200, "0a7573c1935cd0ca", "71683b4b7337b962"],
     [16320, "7b25b54d821e01e4", "0cb69fe1735e0fd6"],
@@ -489,7 +481,7 @@
     [23160, "f4a8ec7642bc6dcc", "3f90049d870b105a"],
     [23280, "a473aecf70714066", "69346deaa59cbd54"],
     [23400, "f3e08a7ecbfa0fd0", "5d2b6834c7c4cd1c"],
-    [23520, "90fc5f6360c4af7c", "7fef26a02d2f7cb4"],
+    [23520, "90fc5f6360c4af7c", "db9aada315a47fc8"],
     [23640, "322feb5bee699ec6", "2b3730d911a9a12a"],
     [23760, "272c981b19031f9e", "9d3c25e63ac1c7b4"],
     [23880, "e3ae645f0533c822", "741638a5c04d5548"],

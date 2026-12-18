@@ -2,33 +2,28 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 16,
+    "rules": 17,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 16,
-      "from": 15,
-      "reason": "Meet the hind hoof at natural range, keep a late thumb viable, reward precise contact and soften retries for flailing players",
-      "summary": {
-        "coins": [248, 247],
-        "end": [14239, 14384],
-        "levelSeconds": [
-          [27.283333333333335, 27.35, 22.3, 25.725],
-          [
-            27.416666666666668, 27.083333333333332, 23.583333333333332,
-            25.783333333333335
-          ]
-        ],
-        "score": [251260, 228770]
-      },
+      "rules": 17,
+      "from": 16,
+      "reason": "Plant the first-circuit bosses before warning, never let a charge or second round overtake a live shot",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 15,
+        "baselineRules": 16,
         "rows": 72,
         "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.79,
+            "lo": 0.795,
+            "hi": 0.895
+          }
         ]
       }
     }
@@ -172,7 +167,7 @@
     [6600, "c7458113d1195698", "12c09fa1c4c6415a"],
     [6720, "f72de6d861a2438c", "be66ba284defc8ec"],
     [6840, "18530167b79cd9f8", "0622f67577a2c7d2"],
-    [6960, "9cca29505e69ea44", "1331bf0b8c6c5494"],
+    [6960, "9cca29505e69ea44", "4454f6a86e7058b4"],
     [7080, "34263e2e7ec043bc", "5e307673cac8e58e"],
     [7200, "a68a03380ad85e9c", "741638a5c04d5548"],
     [7320, "5e5113c2626a5c00", "c9fb08ac5730e4bc"],
@@ -229,7 +224,7 @@
     [13440, "687fd9c9f8080482", "000b89000350e42c"],
     [13560, "5678b6b25f98799c", "90df83be16185620"],
     [13680, "bbdc42330a019748", "dc667baacd992abc"],
-    [13800, "73a4797c28ca4c7c", "d9ae69d2b3ebfc4c"],
+    [13800, "73a4797c28ca4c7c", "fd8d86a196f7fe66"],
     [13920, "d97d7c6d4f39a45e", "1ea57b6fce66c95e"],
     [14040, "2ca545fe6a5d7870", "741638a5c04d5548"],
     [14160, "e0c73f86a792b740", "741638a5c04d5548"],

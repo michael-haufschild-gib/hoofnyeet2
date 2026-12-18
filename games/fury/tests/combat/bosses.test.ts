@@ -276,3 +276,71 @@ void test('a third Sun caught in an incoming sweep at 17 HP survives on one, cha
   }
   assert.fail('No playable last kick');
 });
+
+void test('the Baler plants both charges at its perch even after bouncing off an idle pony', () => {
+  const { s, host } = bout(0, 1);
+  s.pony.invuln = 40;
+  let calls = 0;
+  for (let n = 0; n < 500; n++) {
+    const events = stepOnce(s);
+    if (!events.some((e) => e.type === 'windup' && e.uid === host.uid))
+      continue;
+    calls += 1;
+    assert.equal(host.d, PERCH);
+    assert.equal(host.shove, null);
+  }
+  assert.equal(calls, 2);
+});
+
+void test('the Diva’s second shot reaches the same thumb after her first live shot', () => {
+  const { s } = bout(10, 10);
+  const guest = s.enemies[1];
+  if (!guest) assert.fail('missing guest');
+  assert.equal(guest.actor, 'diva');
+  s.pony.invuln = 40;
+  for (let n = 0; n < 800; n++) {
+    stepOnce(s);
+    const [first, second] = s.enemies.filter(
+      (e) => e.kind === 'shot' && e.owner === guest.uid,
+    );
+    if (!first || !second) continue;
+    assert.equal(second.side, first.side);
+    assert.ok(second.at - first.at >= 0.205, second.at + ' after ' + first.at);
+    return;
+  }
+  assert.fail('the pair never left the barrel');
+});
+
+void test('a burst opening shot leaves its beat free for the first Diva charge', () => {
+  const { s } = bout(10, 10);
+  const guest = s.enemies[1];
+  if (!guest) assert.fail('missing guest');
+  const shot = launch(s, guest);
+  assert.equal(wound(s, shot, 1, 'blast', 'good'), true);
+  for (let n = 0; n < 60; n++) {
+    const events = stepOnce(s);
+    for (const e of events) {
+      if (e.type !== 'windup' || e.uid !== guest.uid) continue;
+      assert.equal(e.at, shot.at);
+      return;
+    }
+  }
+  assert.fail('missing Diva warning');
+});
+
+void test('an opening charge stays behind the live round of either dueling boss', () => {
+  for (const [seed, index] of [
+    [1, 0],
+    [9, 1],
+  ] as const) {
+    const { s } = bout(10, seed);
+    const boss = s.enemies[index];
+    if (!boss) assert.fail('missing duelist');
+    const shot = launch(s, boss);
+    for (let n = 0; n < 48; n++) stepOnce(s);
+    assert.equal(boss.path.type, 'lunge');
+    assert.equal(s.enemies.includes(shot), true);
+    assert.equal(boss.side, shot.side);
+    assert.ok(boss.at - shot.at >= 0.205, boss.actor);
+  }
+});

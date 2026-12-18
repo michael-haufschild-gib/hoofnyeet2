@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 16,
+    "rules": 17,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,21 +69,22 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 16,
-      "from": 15,
-      "reason": "Meet the hind hoof at natural range, keep a late thumb viable, reward precise contact and soften retries for flailing players",
-      "summary": {
-        "coins": [6126, 6114],
-        "end": [3677, 3682],
-        "levelSeconds": [[26.641666666666666], [26.683333333333334]],
-        "score": [6106240, 6089430]
-      },
+      "rules": 17,
+      "from": 16,
+      "reason": "Plant the first-circuit bosses before warning, never let a charge or second round overtake a live shot",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 15,
+        "baselineRules": 16,
         "rows": 72,
         "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.79,
+            "lo": 0.795,
+            "hi": 0.895
+          }
         ]
       }
     }

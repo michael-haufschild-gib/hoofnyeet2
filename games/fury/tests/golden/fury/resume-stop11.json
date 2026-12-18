@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 16,
+    "rules": 17,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,21 +45,22 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 16,
-      "from": 15,
-      "reason": "Meet the hind hoof at natural range, keep a late thumb viable, reward precise contact and soften retries for flailing players",
-      "summary": {
-        "coins": [1225, 1221],
-        "end": [3941, 4066],
-        "levelSeconds": [[28.841666666666665], [29.883333333333333]],
-        "score": [896010, 889340]
-      },
+      "rules": 17,
+      "from": 16,
+      "reason": "Plant the first-circuit bosses before warning, never let a charge or second round overtake a live shot",
+      "summary": { "score": [889340, 889200] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 15,
+        "baselineRules": 16,
         "rows": 72,
         "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.79,
+            "lo": 0.795,
+            "hi": 0.895
+          }
         ]
       }
     }
@@ -67,7 +68,7 @@
   "bot": { "name": "perfect", "until": 12 },
   "summary": {
     "stops": 1,
-    "score": 889340,
+    "score": 889200,
     "deaths": 0,
     "coins": 1221,
     "end": 4066,
@@ -186,9 +187,9 @@
     [3240, "b2bab65f01814d10", "7263a44972c5968a"],
     [3360, "d9ab6ad8aae1bd7c", "c275516b27358e82"],
     [3480, "b134029041b87c24", "d170d0d89408e12c"],
-    [3600, "307ed213e436e622", "2d7ec2edaf5cd4a8"],
-    [3720, "503c897bc3cc0546", "741638a5c04d5548"],
-    [3840, "c909294b2690bc66", "741638a5c04d5548"],
-    [3960, "9387ed2e1be24488", "3b89cf7f3bf3cae4"]
+    [3600, "fd0355e6aa9adb44", "d62d002f62a83c1a"],
+    [3720, "bfacbabe45c4cf50", "741638a5c04d5548"],
+    [3840, "4695871ecb7f62cc", "741638a5c04d5548"],
+    [3960, "b3ce9b6b0753f9ce", "3b89cf7f3bf3cae4"]
   ]
 }

@@ -1,8 +1,8 @@
 import { deflects, explode, wound } from './blast';
 import { pressDamage } from './venue';
-import { bystander, jackpot, slay } from './slay';
+import { bystander, jackpot, slay, unseat } from './slay';
 import { BLAST, DRIVE_SPAN, DRIVE_SPEED, STEP } from '../tuning';
-import type { Enemy, FuryState, Missile } from '../types/types';
+import type { Cause, Enemy, FuryState, Missile } from '../types/types';
 
 /** Units per second: a bomb is slow enough to watch, a fart slower still. */
 const SPEEDS: Record<Missile['kind'], number> = {
@@ -27,6 +27,21 @@ function detonate(s: FuryState, m: Missile, d: number) {
   explode(s, m.side, d, BLAST * (m.big ? 1.35 : 1));
 }
 
+/** Only a planted strike or return carries the armor-breaking wake. @hot */
+export function chargedDrive(m: Missile) {
+  return m.big && m.kind === 'drive' && m.cause !== 'trick';
+}
+
+function impact(s: FuryState, m: Missile, e: Enemy, cause: Cause) {
+  const charged = chargedDrive(m);
+  if (charged) {
+    if (e.hard) e.hard = false;
+    if (e.riders) unseat(s, e, cause, true);
+  }
+  if (deflects(s, e, cause)) return 0;
+  return pressDamage(s, m, e) + (charged ? 1 : 0);
+}
+
 /** Knocks one attacker down with a line drive. A boss stops the body dead. */
 function bowl(s: FuryState, m: Missile, e: Enemy) {
   if (e.kind === 'boss') {
@@ -34,8 +49,8 @@ function bowl(s: FuryState, m: Missile, e: Enemy) {
     return;
   }
   const cause = m.cause ?? (m.kind === 'gas' ? 'gas' : 'drive');
-  if (deflects(s, e, cause)) return;
-  const damage = pressDamage(s, m, e);
+  const damage = impact(s, m, e, cause);
+  if (!damage) return;
   m.chain += 1;
   m.pierce -= 1;
   if (e.kind === 'bomber') {

@@ -45,7 +45,7 @@ export interface Mods {
   glaze: number;
   /** A cleared wave shakes one hit off. */
   waveHeal: boolean;
-  /** Coins a whiff pays. */
+  /** Coins an approved whiff claim pays. */
   whiffPay: number;
   /** Whatever hurts the pony explodes. */
   thorns: boolean;

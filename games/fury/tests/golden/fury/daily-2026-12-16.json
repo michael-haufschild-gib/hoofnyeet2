@@ -2,17 +2,22 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 20,
+    "rules": 21,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
-      "kind": "representation",
-      "rules": 20,
+      "kind": "outcome",
+      "rules": 21,
       "from": 20,
-      "reason": "Record the latest hoof press and its time separately from the resolving kick. Buttercup turns immediately even while Spare Eyes or a recovering leg holds the blow. All impact events and results stay on the original ticks.",
+      "reason": "Grow the number of visible, killable opponents in late waves. Make an aimed strike, counter or juggle break through larger groups and helmets as the tour advances. Keep ordinary kicks fast and protect the existing contact and special windows.",
       "summary": {},
-      "balance": null
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 20,
+        "rows": 72,
+        "outside": []
+      }
     }
   },
   "bot": { "name": "perfect", "until": 2 },

@@ -5,8 +5,7 @@ import {
   composeTutorial,
   composeWave,
   entryTime,
-  latestEntry,
-  orderChart,
+  scheduleChart,
   THROW_FROM,
 } from './chart/compose';
 import { ringHeal, stepContacts } from './combat/contact';
@@ -16,6 +15,7 @@ import {
   stepDetonation,
 } from './combat/detonation';
 import { castResidents } from './chart/residents';
+import { seatRiders } from './chart/riders';
 import { sideshow } from './chart/sideshows';
 import { draws } from './draws';
 import { blankFury, checkpointOf, sturdiness, type FuryOptions } from './fresh';
@@ -46,7 +46,7 @@ import { rampage, perkFired, startRampage } from './combat/slay';
 import { expireSpecial, fireSpecial, stepSpecial } from './combat/special';
 import { pickSuper, stepSuper } from './combat/supers';
 import { SPAWN, STEP, STRIKE } from './tuning';
-import type { FuryState, Note, Phase, Side } from './types/types';
+import type { FuryState, Phase, Side } from './types/types';
 
 /** Seconds each scripted phase lasts. */
 const PHASE_TIME = { intro: 1.2, lull: 0.4, clear: 2.2, travel: 1.8 };
@@ -101,32 +101,13 @@ function enter(s: FuryState, phase: Phase) {
   s.events.push({ type: 'phase', phase });
 }
 
-/**
- * Slides a freshly composed chart forward by whole beats until every
- * attacker has time to walk in from SPAWN at its full speed, then hurries
- * the runners and flyers that would have to have set out already, so a
- * wave they lead starts no later than one led by a marcher. Any note may
- * be the one that needs the most room: the twists reorder them.
- */
-function schedule(s: FuryState, notes: Note[], open = s.time + 0.25) {
-  if (notes.length === 0) return;
-  const late = open - Math.min(...notes.map(latestEntry));
-  const beats = Math.max(0, Math.ceil(late / s.grid.beat));
-  for (const note of notes) {
-    note.at += beats * s.grid.beat;
-    if (entryTime(note) < open) note.lead = note.at - open;
-  }
-  s.chart.push(...notes);
-  orderChart(s.chart, s.time);
-}
-
 function startWave(s: FuryState) {
   const realm = realmAt(s.route, s.stop);
   const start = nextBeat(s.grid, s.time);
   const level = furyLevel(s);
   s.pony.helmet = s.mods.helmet && !overtime(s.route, s.stop);
   if (s.tutorial && level === 0) {
-    schedule(s, composeTutorial(realm, s.grid, start));
+    scheduleChart(s, composeTutorial(realm, s.grid, start));
   } else {
     const bonus = s.wave === 1 && s.stop % 2 === 1;
     const roll = draws(s.seed, 'fury:wave', level);
@@ -135,7 +116,8 @@ function startWave(s: FuryState) {
     const chart = twistChart(notes, s.muts, s.grid.beat, twist);
     castResidents(s, notes, chart, start);
     sideshow(s, chart, start);
-    schedule(s, chart);
+    seatRiders(s, chart);
+    scheduleChart(s, chart);
   }
   s.events.push({ type: 'wave', wave: s.wave, boss: false });
   enter(s, 'wave');
@@ -166,7 +148,7 @@ export function composeEscort(s: FuryState, open?: number) {
   const shape = { tierCap, bars: 3 };
   const roll = draws(s.seed, 'fury:escort', s.stop, s.step - s.levelStep);
   const notes = composeWave(realm, furyLevel(s), roll, s.grid, start, shape);
-  schedule(s, notes, open);
+  scheduleChart(s, notes, open);
 }
 
 /** Share of a boss's health each of two bosses turns up with. */
@@ -322,6 +304,8 @@ function stepTravel(s: FuryState) {
   s.wave = 0;
   s.news = [];
   s.pony.blackholeUsed = false;
+  delete s.pony.scuffedUntil;
+  delete s.pony.claimTick;
   s.pony.defib = s.mods.defib && !overtime(s.route, s.stop);
   s.pony.maxHearts = sturdiness(s.perks, overtime(s.route, s.stop));
   s.pony.hearts = s.pony.maxHearts;

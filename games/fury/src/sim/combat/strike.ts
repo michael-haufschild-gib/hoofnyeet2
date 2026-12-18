@@ -1,6 +1,7 @@
 import { pityCap } from '../content/realms';
 import { pityFor } from '../fresh';
-import { wound } from './blast';
+import { rebuff, wound } from './blast';
+import { canRebound, followThrough, planted } from './carry';
 import { stageContact } from './venue';
 import { partnerOf } from '../content/venues';
 import { flipOver } from './paths';
@@ -12,6 +13,7 @@ import {
   slay,
   stokeMeter,
   stokeRage,
+  unseat,
 } from './slay';
 import { BLAST, DRIVE_SPAN, STRIKE } from '../tuning';
 import type { Cause, Enemy, FuryState, Grade } from '../types/types';
@@ -21,7 +23,7 @@ const LANDING = 215;
 /** Two human taps roughly a quarter second apart still count as a pair. */
 const KISS_TICKS = 29;
 
-function launchDrive(s: FuryState, e: Enemy, grade: Grade) {
+function launchDrive(s: FuryState, e: Enemy, grade: Grade, big = false) {
   const load = e.kind === 'bearer' ? partnerOf(e.actor) : null;
   const extra = load && grade === 'perfect' ? 1 : 0;
   if (load) stageContact(s, 'carry', e.uid, e);
@@ -31,9 +33,12 @@ function launchDrive(s: FuryState, e: Enemy, grade: Grade) {
     side: e.side,
     d: e.d - 1,
     end: e.d + DRIVE_SPAN * s.mods.driveSpan,
-    pierce: e.actor === 'gutterBall' ? 3 : s.mods.pierce + extra,
+    pierce:
+      e.actor === 'gutterBall'
+        ? 3
+        : s.mods.pierce + extra + (big ? followThrough(s.stop) : 0),
     chain: 1,
-    big: false,
+    big,
     bounced: false,
     actor: load ?? e.actor,
   });
@@ -147,6 +152,34 @@ export function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
 /** Splashes waiting on every directly hit victim of a swing. */
 export type KickBlasts = { d: number; radius: number }[];
 
+function dismount(s: FuryState, e: Enemy, cause: Cause, big: boolean) {
+  if (!e.riders) return false;
+  if (big) unseat(s, e, cause, true);
+  else if (e.hard && e.riders >= 3 && cause === 'kick' && !s.meter.special) {
+    unseat(s, e, cause, false, 1);
+    rebuff(s, e);
+    return true;
+  }
+  return false;
+}
+
+function splashes(
+  s: FuryState,
+  e: Enemy,
+  blasts: KickBlasts,
+  before: number,
+  died: boolean,
+) {
+  const every = s.mods.blastEvery;
+  if (
+    every > 0 &&
+    Math.floor(s.tally.kills / every) > Math.floor(before / every)
+  )
+    blasts.push({ d: e.d, radius: BLAST });
+  else if (died && s.muts.includes('volatile'))
+    blasts.push({ d: e.d, radius: 105 });
+}
+
 function kickBody(
   s: FuryState,
   e: Enemy,
@@ -154,14 +187,15 @@ function kickBody(
   cause: Cause,
   blasts: KickBlasts,
 ) {
+  const before = s.tally.kills;
+  const big = grade === 'perfect' && planted(s, e);
+  const stagger = dismount(s, e, cause, big);
   const heavy = grade === 'perfect' && e.maxHp > 1 ? 1 : 0;
-  const died = wound(s, e, s.mods.damage + heavy, cause, grade);
-  if (!died || e.kind === 'boss') return;
-  if (grade === 'perfect' || e.kind === 'bearer') launchDrive(s, e, grade);
-  const every = s.mods.blastEvery;
-  if (every > 0 && s.tally.kills % every === 0)
-    blasts.push({ d: e.d, radius: BLAST });
-  else if (s.muts.includes('volatile')) blasts.push({ d: e.d, radius: 105 });
+  const died = !stagger && wound(s, e, s.mods.damage + heavy, cause, grade);
+  if (e.kind === 'boss' || s.tally.kills === before) return;
+  if (died && (grade === 'perfect' || e.kind === 'bearer'))
+    launchDrive(s, e, grade, big);
+  splashes(s, e, blasts, before, died);
 }
 
 type Handler = (
@@ -189,6 +223,15 @@ const HANDLERS: Record<Enemy['kind'], Handler> = {
   shot: kickShot,
   vip: kickVip,
 };
+
+/** Would a tap on the selected target scatter a stack or send a powered drive? */
+export function driveReady(s: FuryState, e: Enemy) {
+  if (s.meter.armed || s.time < s.pony.locks[e.side] || !planted(s, e))
+    return false;
+  if (canRebound(e)) return true;
+  if (e.kind === 'boss' || HANDLERS[e.kind] !== kickBody) return false;
+  return !!e.riders || e.hp <= s.mods.damage + (e.maxHp > 1 ? 1 : 0);
+}
 
 /** The crowd counts the combo at five. Until then a retry buys faster AUTO on real kicks. */
 function comeback(s: FuryState, e: Enemy) {

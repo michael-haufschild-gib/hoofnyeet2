@@ -5,12 +5,13 @@ import { random, stream } from '../../../../packages/core/src/index';
  * composition (keyed by level), the side a boss lands on and the perks on
  * offer (by stop, and rerolls bought), the order of mutators
  * (by seed alone), a boss's escort and the gadget frogs (by stop and the steps
- * since the level's intro).
+ * since the level's intro) and riders (by stop and wave).
  */
 export type DrawLabel =
   | 'fury:twist'
   | 'fury:sideshow'
   | 'fury:wave'
+  | 'fury:riders'
   | 'fury:boss-side'
   | 'fury:offer'
   | 'fury:mutators'

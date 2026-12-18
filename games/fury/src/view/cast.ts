@@ -1,8 +1,9 @@
 import type { Container } from 'pixi.js';
+import { shoveDone } from '../sim/combat/paths';
 import { plusOneAt } from '../sim/content/realms';
-import type { Enemy, FuryState } from '../sim/types/types';
+import type { Enemy, FuryEvent, FuryState } from '../sim/types/types';
 import type { FuryArt } from './art';
-import { TinHats } from './gear/tinhats';
+import { type HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
 import { Headliner } from './headliners/headliner';
 import { fallen, type Remains } from './players/fall';
@@ -11,6 +12,9 @@ import { CastMember } from './players/member';
 import { Player } from './players/player';
 import { Tethers } from './players/tethers';
 import type { PonyView } from './pony-view';
+import { MountedMob } from './riders/mob';
+
+type Spill = Extract<FuryEvent, { type: 'scatter' }>;
 
 /** The helmet worn by attackers that machines and blasts cannot kill. */
 export const TIN_HAT = '/art/sprites/helmet.webp';
@@ -26,12 +30,23 @@ export class CastView {
   private readonly seen = new Set<number>();
   private readonly lit = new Set<number>();
   private readonly helmeted = new Set<number>();
+  private readonly cap: HatSpot = {
+    x: 0,
+    y: 0,
+    tall: 0,
+    side: 1,
+    lean: 0,
+    alpha: 1,
+    lane: 0,
+  };
   private readonly layer: Container;
   private readonly shadows: Container;
   private readonly art: FuryArt;
   private readonly tethers = new Tethers();
   private readonly torches: Torches;
   private readonly tins: TinHats;
+  private readonly gangs: MountedMob;
+  private readonly pending = new Map<number, Spill>();
 
   constructor(layer: Container, shadows: Container, art: FuryArt) {
     this.layer = layer;
@@ -39,6 +54,7 @@ export class CastView {
     this.art = art;
     this.torches = new Torches(layer);
     this.tins = new TinHats(layer, art.get(TIN_HAT));
+    this.gangs = new MountedMob(art, layer);
   }
 
   private join(
@@ -90,6 +106,35 @@ export class CastView {
       e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor,
     );
     member.place(s, e, s.time, span);
+    if (e.riders) this.gangs.place(e, s.stop, member, s.time, span);
+  }
+
+  /** A collision between draws needs one visible frame of the whole stack crumpling. */
+  scatter(ev: Spill, time: number) {
+    const { uid, count, side, clean } = ev;
+    if (!this.blows.held(uid))
+      return this.gangs.scatter(uid, count, side, time, clean);
+    const queued = this.pending.get(uid);
+    this.pending.set(
+      uid,
+      queued
+        ? { ...ev, count: count + queued.count, clean: clean || queued.clean }
+        : ev,
+    );
+  }
+
+  private unstack(uid: number) {
+    const ev = this.pending.get(uid);
+    if (!ev) return;
+    this.pending.delete(uid);
+    this.gangs.scatter(uid, ev.count, ev.side, this.impactTime, ev.clean);
+  }
+
+  /** A surviving leader and its last passenger resume marching together after the hold. */
+  private releaseRiders() {
+    if (!this.pending.size) return;
+    for (const uid of this.pending.keys())
+      if (!this.blows.held(uid)) this.unstack(uid);
   }
 
   /** Keep the actor on the strike line until the toe springs back. */
@@ -115,6 +160,7 @@ export class CastView {
     this.impactTime =
       s.phase === 'dead' ? Math.max(s.time, this.impactTime + dt) : s.time;
     this.blows.update(this.impactTime, span);
+    this.releaseRiders();
     const seen = this.seen;
     seen.clear();
     this.lit.clear();
@@ -123,17 +169,17 @@ export class CastView {
     const guest = plusOneAt(s.route, s.stop)?.actor;
     for (const e of s.enemies) {
       seen.add(e.uid);
-      const held = this.blows.held(e.uid) ? this.members.get(e.uid) : null;
-      const member =
-        held ?? this.join(s, e, e.kind === 'boss' && e.actor === guest);
-      if (held) held.pitch?.grip?.flail(time * 2.2);
-      else {
-        member.place(s, e, time, span);
-        this.blows.follow(e.uid);
-      }
+      const member = this.pose(
+        s,
+        e,
+        time,
+        span,
+        e.kind === 'boss' && e.actor === guest,
+      );
       this.dress(e, member, burning);
     }
     this.removeMissing();
+    this.gangs.update(this.impactTime, span);
     if (s.stop >= s.route.length)
       this.tethers.update(
         this.art,
@@ -147,6 +193,25 @@ export class CastView {
     this.tins.update(this.helmeted, dt);
   }
 
+  private pose(
+    s: FuryState,
+    e: Enemy,
+    time: number,
+    span: number,
+    guest: boolean,
+  ) {
+    const held = this.blows.held(e.uid) ? this.members.get(e.uid) : null;
+    if (held) {
+      held.pitch?.grip?.flail(time * 2.2);
+      return held;
+    }
+    const member = this.join(s, e, guest);
+    member.place(s, e, time, span);
+    this.blows.follow(e.uid);
+    if (e.riders) this.gangs.place(e, s.stop, member, time, span);
+    return member;
+  }
+
   /** Whatever an attacker has on its head this frame: fire, a helmet, both. */
   private dress(e: Enemy, member: CastMember, burning: boolean) {
     if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
@@ -157,15 +222,14 @@ export class CastView {
     this.helmeted.add(e.uid);
     const { sprite, player } = member;
     const grip = member.pitch?.grip;
-    const spot = {
-      x: member.x,
-      y: member.y,
-      tall: member.def.h * e.size,
-      side: e.side,
-      lean: sprite.rotation,
-      alpha: sprite.alpha,
-      lane: sprite.zIndex,
-    };
+    const spot = this.cap;
+    spot.x = member.x;
+    spot.y = member.y;
+    spot.tall = member.def.h * e.size;
+    spot.side = e.side;
+    spot.lean = sprite.rotation;
+    spot.alpha = sprite.alpha;
+    spot.lane = sprite.zIndex;
     if (grip?.seatHelmet(this.layer, spot))
       spot.tall = 100 * grip.view.scale.y * sprite.scale.y;
     else if (
@@ -175,7 +239,11 @@ export class CastView {
       spot.x += Math.sin(spot.lean) * up;
       spot.y -= Math.cos(spot.lean) * up;
     }
-    this.tins.hold(e.uid, spot);
+    this.tins.hold(
+      e.uid,
+      spot,
+      e.shove ? shoveDone(e.shove, this.impactTime) : 1,
+    );
   }
 
   private ignite(e: Enemy, member: CastMember) {
@@ -194,6 +262,8 @@ export class CastView {
   }
 
   private withdraw(uid: number, member: CastMember) {
+    this.unstack(uid);
+    this.gangs.drop(uid);
     this.blows.forget(uid);
     this.members.delete(uid);
     member.shadow.destroy();
@@ -260,6 +330,8 @@ export class CastView {
   /** Clears the stage between worlds. */
   clear() {
     this.impactTime = 0;
+    this.pending.clear();
+    this.gangs.clear();
     this.blows.clear();
     const everyone = [...this.members.keys()];
     for (const uid of everyone) this.drop(uid);

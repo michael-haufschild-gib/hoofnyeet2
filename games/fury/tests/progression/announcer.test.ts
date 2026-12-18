@@ -33,7 +33,7 @@ function audience() {
     banner: { show: record, queue: record },
     cues: { play: (id: string) => cues.push(id) },
     extras: { play: quiet },
-    popups: { show: quiet },
+    popups: { show: quiet, award: quiet },
     arena: {
       tag: quiet,
       radar: { clock: quiet },
@@ -48,6 +48,18 @@ function audience() {
   } as unknown as Show;
   return { show, cards, cues };
 }
+
+void test('the seventh level teaches the gold arrow on entry and leaves later waves to the regular count', () => {
+  const { show, cards } = audience();
+  const s = furySim.create({ seed: 7 }, []);
+  s.stop = 6;
+  directShow(show, s, { type: 'wave', wave: 0, boss: false });
+  directShow(show, s, { type: 'wave', wave: 1, boss: false });
+  assert.equal(cards[0]?.title, 'PILE DRIVER');
+  assert.equal(cards[0]?.sub, 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.');
+  assert.match(cards[1]?.title ?? '', /^WAVE 2\//u);
+  assert.equal(cards[1]?.minor, true);
+});
 
 void test('Curly Coil hits the farthest eligible foe and its offer promises a back row zap', () => {
   const s = furySim.create({ seed: 7 }, []);

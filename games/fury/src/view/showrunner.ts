@@ -10,6 +10,7 @@ import {
   WAVES,
 } from '../sim/content/realms';
 import { pityFor } from '../sim/fresh';
+import { RIDERS_FROM } from '../sim/chart/riders';
 import { hatName } from '../sim/gear/rank';
 import { gibletsAt } from '../content/ringside';
 import { BOSS_ACTS } from '../sim/content/bosses';
@@ -224,13 +225,22 @@ const TIN_SCHOOL = [13, 14];
 
 const TIN_NOTICE = {
   title: 'TIN HATS',
-  sub: 'BLAST-PROOF \u2022 MACHINE-PROOF \u2022 NOT HOOF-PROOF',
+  sub: 'KICK IT OR FIRE A BASTARD THROUGH IT',
   color: 0xbfd8ff,
   span: 2.6,
 };
 
 function onWave(show: Show, s: FuryState, ev: Of<'wave'>) {
   if (!ev.boss) {
+    if (ev.wave === 0 && s.stop === RIDERS_FROM) {
+      show.banner.show({
+        title: 'PILE DRIVER',
+        sub: 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.',
+        color: GOLD,
+        span: 2.5,
+      });
+      return;
+    }
     const title = 'WAVE ' + (ev.wave + 1) + '/' + WAVES;
     const school = ev.wave === 0 && TIN_SCHOOL.includes(s.stop);
     show.banner.show(school ? TIN_NOTICE : { title, span: 1.2, minor: true });

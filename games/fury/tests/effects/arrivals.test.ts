@@ -4,6 +4,8 @@ import { FURY_CUES } from '../../src/audio/cues';
 import { flipOver, placeEnemy } from '../../src/sim/combat/paths';
 import { standardRoute, WAVES } from '../../src/sim/content/realms';
 import { createFury, stepFury } from '../../src/sim/sim';
+import { resolveTap } from '../../src/sim/combat/kick';
+import { chargedDrive } from '../../src/sim/combat/missiles';
 import { STEP, STRIKE } from '../../src/sim/tuning';
 import type { FuryState, Side } from '../../src/sim/types/types';
 import { Litter } from '../../src/view/arena/litter';
@@ -38,6 +40,43 @@ function pad(s: FuryState, side: Side, cast: CastView) {
 function ahead(s: FuryState) {
   return FURY_CUES.ahead?.(s, 0, 1);
 }
+
+void test('the gold arrow singles out a clean drive on the free foot without cancelling a valid scuffed kick', (t) => {
+  const cast = stage(t);
+  const s = createFury({ seed: 11 });
+  s.phase = 'wave';
+  s.stop = 24;
+  s.pony.scuffedUntil = { [-1]: 0.3 };
+  for (const side of [-1, 1] as const) marchingSheep(s, 0, side);
+  const tired = pad(s, -1, cast);
+  assert.equal(tired.live, true);
+  assert.equal(tired.loaded, false);
+  assert.equal(pad(s, 1, cast).loaded, true);
+  resolveTap(s, -1);
+  resolveTap(s, 1);
+  assert.equal(s.tally.hits, 2);
+  assert.deepEqual(s.missiles.map(chargedDrive), [false, true]);
+});
+
+void test('the arrow stays plain for a newcomer, an early lunge, a whiff lock and the front VIP in a crowd', (t) => {
+  const cast = stage(t);
+  const s = createFury({ seed: 11 });
+  s.phase = 'wave';
+  marchingSheep(s, 0, -1);
+  assert.equal(pad(s, -1, cast).loaded, false);
+  s.stop = 6;
+  s.meter.until = 2;
+  marchingSheep(s, 0.28, 1);
+  assert.equal(pad(s, 1, cast).live, true);
+  assert.equal(pad(s, 1, cast).loaded, false);
+  s.pony.locks[-1] = 0.2;
+  assert.equal(pad(s, -1, cast).loaded, false);
+  s.pony.locks[-1] = 0;
+  assert.equal(pad(s, -1, cast).loaded, true);
+  const vip = marchingSheep(s, -0.02, -1);
+  vip.kind = 'vip';
+  assert.equal(pad(s, -1, cast).loaded, false);
+});
 
 void test('a pig tossed from the right cues the left thumb and its sound at touchdown then lights up in catching range', (t) => {
   const cast = stage(t);

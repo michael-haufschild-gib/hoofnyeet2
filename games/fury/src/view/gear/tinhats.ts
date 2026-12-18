@@ -37,12 +37,12 @@ function scatter(uid: number, salt: number) {
 }
 
 /**
- * Helmets on the attackers that only a hoof can kill. When one of them dies
- * its helmet pops off and tumbles away.
+ * A stagger rattles the helmet on its wearer. A piledriver knocks it off
+ * even if the wearer survives the impact.
  */
 export class TinHats {
   private readonly worn = new Map<number, Sprite>();
-  private loose: Loose[] = [];
+  private readonly loose: Loose[] = [];
   private readonly layer: Container;
   private readonly texture: Texture;
 
@@ -60,11 +60,16 @@ export class TinHats {
   }
 
   /** Puts a helmet on an attacker, or moves the one it already wears. */
-  hold(uid: number, spot: HatSpot) {
+  hold(uid: number, spot: HatSpot, slide: number) {
     const hat = this.worn.get(uid) ?? this.issue(uid);
     hat.position.copyFrom(spot);
     hat.rotation = spot.lean;
     const size = Math.max(SMALLEST, spot.tall * 0.48);
+    if (slide < 1) {
+      const hop = 4 * slide * (1 - slide);
+      hat.y -= size * 0.35 * hop;
+      hat.rotation -= spot.side * Math.sin(slide * 8) * hop * 0.58;
+    }
     const scale = size / Math.max(1, this.texture.height);
     hat.scale.set(spot.side * scale, scale);
     hat.alpha = spot.alpha;
@@ -72,6 +77,7 @@ export class TinHats {
   }
 
   private tumble(dt: number) {
+    let kept = 0;
     for (const piece of this.loose) {
       piece.age += dt;
       piece.vy += GRAVITY * dt;
@@ -80,8 +86,9 @@ export class TinHats {
       piece.hat.rotation += piece.spin * dt;
       piece.hat.alpha = Math.min(1, (TUMBLE - piece.age) * 4);
       if (piece.age >= TUMBLE) piece.hat.destroy();
+      else this.loose[kept++] = piece;
     }
-    this.loose = this.loose.filter((piece) => piece.age < TUMBLE);
+    this.loose.length = kept;
   }
 
   /** Knocks the helmet off everyone who is not in `alive`. */
@@ -106,6 +113,6 @@ export class TinHats {
     for (const hat of this.worn.values()) hat.destroy();
     for (const piece of this.loose) piece.hat.destroy();
     this.worn.clear();
-    this.loose = [];
+    this.loose.length = 0;
   }
 }

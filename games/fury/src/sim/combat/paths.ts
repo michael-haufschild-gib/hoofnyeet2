@@ -194,7 +194,7 @@ function pathHeight(e: Enemy, tau: number, d: number) {
 }
 
 /** Share of a knockback slide done at `time`; 1 once it is over. */
-function shoveDone(shove: { at: number }, time: number) {
+export function shoveDone(shove: { at: number }, time: number) {
   return clamp01((time - shove.at) / SHOVE_TIME);
 }
 

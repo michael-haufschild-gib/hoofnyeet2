@@ -1,10 +1,27 @@
 import { Container, Text, TextStyle } from 'pixi.js';
+import type { FuryEvent, Side } from '../sim/types/types';
 import type { Layout } from './stage';
+
+type Award = Extract<FuryEvent, { type: 'kill' | 'coins' | 'scatter' }>;
+
+interface Credit {
+  side: Side;
+  coins: boolean;
+  text: Text;
+  /** Everything paid since the last print, including identical prizes. */
+  pending: number;
+  total: number;
+  prints: number;
+  cool: number;
+  life: number;
+  peak: number;
+  bottom: number;
+}
 
 interface Popup {
   text: Text;
   label: string;
-  /** Original point of impact, independent of nudges around other labels. */
+  /** Point of impact, independent of the other words sharing this side. */
   x: number;
   y: number;
   life: number;
@@ -13,7 +30,7 @@ interface Popup {
   size: number;
   /** Fitted scale, zero until the first frame lays the text out. */
   base: number;
-  /** Half extents at the peak of the pop, including its tilt. */
+  /** Unscaled extents, including the tilt, independent of neighbouring labels. */
   w: number;
   h: number;
 }
@@ -27,19 +44,6 @@ export interface PopupStyle {
   /** Seconds the same words stay unsaid anywhere, however far apart. */
   hush?: number;
 }
-
-/** A neighbouring spot, in multiples of the label's own width and height. */
-const NUDGES = [
-  [0, 0],
-  [0, -1],
-  [1, 0],
-  [-1, 0],
-  [0, -2],
-  [0, 1],
-  [1, -1],
-  [-1, -1],
-  [0, -3],
-] as const;
 
 /** Font every in-canvas label is set in. */
 export const DISPLAY_FONT = 'Lilita One, Arial Rounded MT Bold, sans-serif';
@@ -89,6 +93,11 @@ export function hitLabelArea(layout: Layout, x: number, speaking: boolean) {
   return { left, right, top, bottom };
 }
 
+function sameWing(layout: Layout | null, a: number, b: number) {
+  if (!layout) return Math.abs(a - b) < 90;
+  return a < layout.cx ? b < layout.cx : b >= layout.cx;
+}
+
 function inside(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
 }
@@ -97,6 +106,8 @@ function inside(n: number, min: number, max: number) {
 export class Popups {
   private readonly layer: Container;
   private readonly active: Popup[] = [];
+  private readonly credits: Credit[] = [];
+  private readonly lane: Popup[] = [];
   private readonly spare: Text[] = [];
   private readonly style = new TextStyle({
     fontFamily: DISPLAY_FONT,
@@ -114,69 +125,188 @@ export class Popups {
   }
 
   private obtain() {
-    const reused = this.spare.pop();
-    if (reused) return reused;
-    return new Text({ text: '', style: this.style, anchor: 0.5 });
+    return this.spare.pop() ?? new Text({ style: this.style, anchor: 0.5 });
   }
 
-  /** True when the same words went up a moment ago, here or within `hush`. */
-  private echoes(label: string, x: number, y: number, hush: number) {
-    return this.active.some((p) => {
-      if (p.label !== label) return false;
-      const age = p.span - p.life;
-      const near = Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 90;
-      return age < hush || (near && age < 0.25);
-    });
+  private credit(ev: Award) {
+    const coins = ev.type === 'coins';
+    const side = coins ? (ev.x < 0 ? -1 : 1) : ev.side;
+    for (const c of this.credits)
+      if (c.side === side && c.coins === coins) return c;
+    const text = this.obtain();
+    text.rotation = 0;
+    text.visible = false;
+    this.layer.addChild(text);
+    const slot: Credit = {
+      side,
+      coins,
+      text,
+      pending: 0,
+      total: 0,
+      prints: 0,
+      cool: 0,
+      life: 0,
+      peak: 0,
+      bottom: 0,
+    };
+    this.credits.push(slot);
+    return slot;
   }
 
-  /** How clear a spot is of the earlier labels, even while they are still growing. */
-  private roomAt(p: Popup, x: number, y: number) {
-    let free = 1;
-    for (const other of this.active) {
-      if (other === p) break;
-      const across = Math.abs(other.text.x - x) / (p.w + other.w);
-      const up = Math.abs(other.text.y - y) / (p.h + other.h);
-      free = Math.min(free, Math.max(across, up));
+  /** Pool the purse and the points independently, one of each per hoof. */
+  award(ev: Award) {
+    const n = ev.type === 'coins' ? ev.n : ev.points;
+    if (n <= 0) return;
+    const c = this.credit(ev);
+    if (c.life <= 0) {
+      c.prints = 0;
+      c.cool = 0;
     }
-    return free;
+    if (!c.prints && !c.pending) c.text.tint = c.coins ? 0xffd75a : 0xffffff;
+    if (ev.type === 'kill' && ev.chain > 1) c.text.tint = 0xffe066;
+    c.pending += n;
+    c.life = 0.82;
   }
 
-  private place(p: Popup, layout: Layout) {
-    const box = hitLabelArea(layout, p.x, this.speaking);
-    const { text } = p;
-    const width = Math.max(1, box.right - box.left);
-    const height = Math.max(1, box.bottom - box.top);
-    text.text = splitCallout(p.label, width / (8 * layout.ui));
+  /** On tall phones the winnings fit above the safety sign even when the cry goes underneath. */
+  private fitCredit(c: Credit, layout: Layout) {
+    const { cx, sky, ui, board } = layout;
+    const box = hitLabelArea(layout, cx + c.side, this.speaking);
+    let top = box.top;
+    let height = Math.min(30 * ui, (box.bottom - top) * 0.45);
+    if (c.side < 0 && sky.stack) {
+      const high =
+        (this.speaking ? Math.max(board.bottom, sky.bottom) : board.bottom) +
+        3 * ui;
+      const room = sky.signTop - 5 * sky.signScale - high;
+      if (room >= 22 * ui) {
+        top = high;
+        height = Math.min(room, 30 * ui);
+      }
+    }
+    const { text, coins } = c;
     text.scale.set(1);
-    const w = text.width + text.height * Math.abs(text.rotation);
-    const h = text.height + text.width * Math.abs(text.rotation);
-    const peak = Math.min(
-      width / Math.max(w, 1),
-      height / Math.max(h, 1),
-      (p.size * 1.2) / 40,
+    const width = box.right - box.left;
+    const join = box.left + width * 0.59;
+    const space = width * (coins ? 0.41 : 0.59) - 2 * ui;
+    c.peak = Math.min(
+      space / text.width,
+      height / text.height,
+      coins ? 0.48 : 0.59,
     );
-    p.base = peak / 1.2;
-    rasterLabel(text, peak, layout.board.density);
-    p.w = w * peak * 0.5;
-    p.h = h * peak * 0.5;
-    const top = box.top + p.h;
-    const room = Math.max(0, height - 2 * p.h);
-    const lift = Math.min(room * 0.24, 32 * layout.ui);
-    let best = -1;
-    for (const [dx, dy] of NUDGES) {
-      const x = inside(
-        p.x + dx * (p.w * 2 + 3),
-        box.left + p.w,
-        box.right - p.w,
-      );
-      const y = inside(p.y + dy * (p.h * 2 + 2), top + lift, top + room);
-      const free = this.roomAt(p, x, y);
-      if (free <= best) continue;
-      text.position.set(x, y);
-      best = free;
-      if (best >= 1) break;
+    const dx = ui + text.width * c.peak * 0.5;
+    text.position.set(join + (coins ? dx : -dx), top + height * 0.5);
+    rasterLabel(text, c.peak, board.density);
+    c.bottom = top + height + ui;
+  }
+
+  /** A busy lane banks its final total for one print before the next pot starts. */
+  private settle(c: Credit, dt: number, layout: Layout, refit: boolean) {
+    if (c.life <= 0) return;
+    c.life -= dt;
+    c.cool -= dt;
+    const { text } = c;
+    text.visible = c.life > 0;
+    if (c.pending && c.cool <= 0) {
+      c.total = (c.prints ? c.total : 0) + c.pending;
+      c.pending = 0;
+      c.prints = (c.prints + 1) % 4;
+      c.cool = 0.33;
+      text.text = '+' + c.total + (c.coins ? ' \u25CF' : '');
+      this.fitCredit(c, layout);
+    } else if (refit) this.fitCredit(c, layout);
+    text.scale.set(c.peak * (0.89 + Math.max(0, c.life - 0.62) * 0.55));
+    text.alpha = inside(c.life * 4, 0, 1);
+  }
+
+  /** Freshen a repeated cry on the same side without printing a stack of PERFECTs. */
+  private echoes(label: string, x: number, y: number, hush: number) {
+    for (const p of this.active) {
+      if (p.label !== label) continue;
+      const age = p.span - p.life;
+      if (age < hush) return true;
+      if (!sameWing(this.layout, p.x, x)) continue;
+      if (age < 0.25) return true;
+      p.life = p.span * 0.9;
+      p.x = x;
+      p.y = y;
+      p.base = 0;
+      return true;
     }
-    p.vy = -Math.min(70, (text.y - top) / p.life);
+    return false;
+  }
+
+  /** Grouping the cries must not make Pixi reprint them at a different resolution. */
+  private measure(p: Popup, layout: Layout, across: number) {
+    const { text } = p;
+    text.text = splitCallout(p.label, across / (8 * layout.ui));
+    text.scale.set(1);
+    const tilt = Math.abs(text.rotation);
+    p.w = Math.max(1, text.width + text.height * tilt);
+    p.h = Math.max(1, text.height + text.width * tilt);
+    const peak = Math.min(across / p.w, (p.size * 1.2) / 40);
+    rasterLabel(text, peak, layout.board.density);
+  }
+
+  /** The lift and the overshoot both stay inside the space given to these words. */
+  private place(p: Popup, x: number, y: number, w: number, h: number) {
+    const peak = Math.min(w / p.w, h / p.h, (p.size * 1.2) / 40);
+    const half = p.w * peak * 0.5;
+    const top = y + p.h * peak * 0.5;
+    const room = Math.max(0, h - p.h * peak);
+    const lift = p.base ? 0 : Math.min(room * 0.24, 32);
+    const start = p.base ? p.text.y : p.y;
+    p.base = peak / 1.2;
+    p.text.position.set(
+      inside(p.x, x + half, x + w - half),
+      inside(start, top + lift, top + room),
+    );
+    p.vy = -Math.min(70, (p.text.y - top) / p.life);
+  }
+
+  private space(layout: Layout, side: Side) {
+    const box = hitLabelArea(layout, layout.cx + side, this.speaking);
+    for (const c of this.credits)
+      if (c.side === side && c.life > 0) box.top = Math.max(box.top, c.bottom);
+    return box;
+  }
+
+  /** A second column on wide phones leaves room to read a ticket through a BOOM. */
+  private lineUp(layout: Layout, side: Side) {
+    const { lane } = this;
+    lane.length = 0;
+    for (const p of this.active)
+      if (sameWing(layout, p.x, layout.cx + side)) lane.push(p);
+    const last = lane.at(-1);
+    if (!last) return;
+    const box = this.space(layout, side);
+    const across = box.right - box.left;
+    const cols = lane.length > 2 && across >= 150 * layout.ui ? 2 : 1;
+    const rows = Math.ceil(lane.length / cols);
+    const high = Math.min(72 * layout.ui, (box.bottom - box.top) / rows);
+    const start = last.y - high * (rows - 0.5);
+    box.top = inside(start, box.top, box.bottom - rows * high);
+    this.stack(layout, cols, high, box);
+  }
+
+  private stack(
+    layout: Layout,
+    cols: number,
+    high: number,
+    box: ReturnType<typeof hitLabelArea>,
+  ) {
+    const across = box.right - box.left;
+    const { lane } = this;
+    for (let i = 0; i < lane.length; i++) {
+      const p = lane[i];
+      if (!p) continue;
+      if (!p.base || this.layout !== layout) this.measure(p, layout, across);
+      const alone = i + 1 === lane.length && i % cols === 0;
+      const width = alone ? across : across / cols;
+      const x = box.left + (i % cols) * width;
+      const y = box.top + Math.floor(i / cols) * high;
+      this.place(p, x, y, width - 1, Math.max(1, high - 1));
+    }
   }
 
   /** Shows a label at a screen position, unless it would only repeat one. */
@@ -213,24 +343,42 @@ export class Popups {
   }
 
   /** Reproject an old hit from its original world position after a rotation. */
-  private reflow(p: Popup, layout: Layout, newlySpeaking: boolean) {
+  private reflow(layout: Layout) {
     const prev = this.layout;
-    if (p.base > 0 && prev && prev !== layout) {
-      const scale = layout.zoom / prev.zoom;
-      p.x = layout.cx + (p.x - prev.cx) * scale;
-      p.y = layout.ground + (p.y - prev.ground) * scale;
+    let fresh = false;
+    for (const p of this.active) {
+      if (!p.base) fresh = true;
+      else if (prev && prev !== layout) {
+        const scale = layout.zoom / prev.zoom;
+        p.x = layout.cx + (p.x - prev.cx) * scale;
+        p.y = layout.ground + (p.y - prev.ground) * scale;
+        p.base = 0;
+      }
     }
-    if (p.base === 0 || prev !== layout || newlySpeaking) this.place(p, layout);
+    return fresh;
+  }
+
+  private settleCredits(dt: number, layout: Layout, speaking: boolean) {
+    const refit = speaking !== this.speaking || layout !== this.layout;
+    this.speaking = speaking;
+    let occupied = refit;
+    for (const c of this.credits) {
+      if (c.life > 0 && !c.text.visible) occupied = true;
+      this.settle(c, dt, layout, refit);
+    }
+    return occupied;
   }
 
   /** Floats and fades every label, yielding the punchline on its first frame. */
   update(dt: number, layout: Layout, speaking: boolean) {
-    const newlySpeaking = speaking && !this.speaking;
-    this.speaking = speaking;
+    const occupied = this.settleCredits(dt, layout, speaking);
+    if (this.reflow(layout) || occupied) {
+      this.lineUp(layout, -1);
+      this.lineUp(layout, 1);
+    }
     for (let i = 0; i < this.active.length; i += 1) {
       const p = this.active[i];
       if (!p) continue;
-      this.reflow(p, layout, newlySpeaking);
       p.life -= dt;
       if (p.life <= 0) {
         this.retire(i);

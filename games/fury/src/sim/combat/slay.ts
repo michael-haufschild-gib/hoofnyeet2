@@ -91,9 +91,9 @@ export function startRampage(s: FuryState, seconds: number) {
 }
 
 /** Honey glaze: a kill on a rampage buys it a little longer, up to a point. */
-function glaze(s: FuryState) {
+function glaze(s: FuryState, count = 1) {
   const power = s.meter;
-  const more = Math.min(s.mods.glaze, GLAZE_CAP - power.stretch);
+  const more = Math.min(s.mods.glaze * count, GLAZE_CAP - power.stretch);
   if (!rampage(s) || more <= 0) return;
   power.stretch += more;
   power.until += more;
@@ -132,25 +132,61 @@ export function jackpot(s: FuryState, prize: 'kiss' | 'strike', x: number) {
   s.events.push({ type: 'jackpot', prize, x, y, coins });
 }
 
-function killPoints(s: FuryState, e: Enemy, grade: Grade, chain: number) {
+function killPoints(s: FuryState, bounty: number, grade: Grade, chain: number) {
   const combo = 1 + Math.min(s.tally.combo, 60) * 0.05;
   const timing = grade === 'perfect' ? 2 : 1;
   const bowling = 1 + (Math.min(chain, 9) - 1) * 0.5;
   const madness = 1 + s.muts.length * 0.1;
-  const bounty = isSprung(e.actor) ? BOUNTY.grunt : BOUNTY[e.kind];
   const raw = bounty * combo * timing * bowling * s.mods.score * madness;
   return Math.round(raw / 10) * 10;
 }
 
+/** Six passengers can cross a payout threshold before their mount hits the ground. */
+function dividends(s: FuryState, count: number) {
+  const kills = s.tally.kills;
+  const bonus = Math.floor(kills / 6) - Math.floor((kills - count) / 6);
+  return bonus + (s.mods.teeth ? count : 0);
+}
+
 function dropCoins(s: FuryState, e: Enemy) {
-  const bonus = s.tally.kills % 6 === 0 ? 1 : 0;
-  const teeth = s.mods.teeth ? 1 : 0;
   const purse = isBank(e.actor)
     ? 10
     : isSprung(e.actor)
       ? 1
       : (PURSE[e.kind] ?? 0);
-  payCoins(s, purse + bonus + teeth, e.x, e.y + 60);
+  payCoins(s, purse + dividends(s, 1), e.x, e.y + 60);
+}
+
+/** One physical spill, one cue and one purse, even for the whole top deck. */
+export function unseat(
+  s: FuryState,
+  e: Enemy,
+  cause: Cause,
+  clean: boolean,
+  keep = 0,
+) {
+  const count = (e.riders ?? 0) - keep;
+  if (count <= 0) return;
+  if (keep) e.riders = keep;
+  else delete e.riders;
+  const points =
+    count * killPoints(s, BOUNTY.grunt, clean ? 'perfect' : 'good', 1);
+  s.tally.kills += count;
+  s.tally.score += points;
+  glaze(s, count);
+  const { uid, side, x, y } = e;
+  s.events.push({
+    type: 'scatter',
+    uid,
+    side,
+    x,
+    y,
+    count,
+    points,
+    cause,
+    clean,
+  });
+  payCoins(s, dividends(s, count) + (clean ? count * 4 : 0), x, y + 104);
 }
 
 /**
@@ -166,9 +202,11 @@ export function slay(
 ) {
   const index = s.enemies.indexOf(e);
   if (index < 0) return;
+  if (e.riders) unseat(s, e, cause, false);
   s.enemies.splice(index, 1);
   if (cause !== 'kick') excuse(s, e);
-  const points = e.kind === 'vip' ? 0 : killPoints(s, e, grade, chain);
+  const bounty = isSprung(e.actor) ? BOUNTY.grunt : BOUNTY[e.kind];
+  const points = e.kind === 'vip' ? 0 : killPoints(s, bounty, grade, chain);
   s.tally.score += points;
   s.tally.kills += 1;
   glaze(s);

@@ -169,9 +169,8 @@ function eulogise(show: Show, ev: Of<'kill'>, x: number, y: number) {
 }
 
 function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
-  const color = ev.chain > 1 ? GOLD : 0xffffff;
   eulogise(show, ev, x, y);
-  if (ev.points > 0) popAt(show, '+' + ev.points, x, y - 40, color, 22);
+  show.popups.award(ev);
   const callout = chainTitle(ev.chain);
   if (callout)
     show.banner.show({ title: callout, color: GOLD, span: 0.9, minor: true });
@@ -296,7 +295,7 @@ function coinCue(n: number): FuryCue {
 }
 
 function onCoins(show: Show, s: FuryState, ev: Of<'coins'>) {
-  popAt(show, '+' + ev.n + ' \u25CF', ev.x, -ev.y - 30, 0xffd75a, 18);
+  show.popups.award(ev);
   if (s.time - show.chimed < 0.07) return;
   show.chimed = s.time;
   show.cues.play(coinCue(ev.n));
@@ -354,6 +353,11 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       return onMisc(show, ev);
     case 'kill':
       return onKill(show, ev, s.time);
+    case 'scatter':
+      show.popups.award(ev);
+      if (ev.clean && ev.count >= 3)
+        popAt(show, 'FLOCK OFF!', ev.x, -ev.y - 230, 0xff86db, 27);
+      return show.cast.scatter(ev, s.time);
     case 'blast':
       return onBlast(show, ev);
     case 'hurt':

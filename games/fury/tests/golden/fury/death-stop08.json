@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 20,
+    "rules": 21,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -41,20 +41,25 @@
     },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
-      "kind": "representation",
-      "rules": 20,
+      "kind": "outcome",
+      "rules": 21,
       "from": 20,
-      "reason": "Record the latest hoof press and its time separately from the resolving kick. Buttercup turns immediately even while Spare Eyes or a recovering leg holds the blow. All impact events and results stay on the original ticks.",
-      "summary": {},
-      "balance": null
+      "reason": "Grow the number of visible, killable opponents in late waves. Make an aimed strike, counter or juggle break through larger groups and helmets as the tour advances. Keep ordinary kicks fast and protect the existing contact and special windows.",
+      "summary": { "coins": [504, 522], "score": [469280, 471690] },
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 20,
+        "rows": 72,
+        "outside": []
+      }
     }
   },
   "bot": { "name": "quitter", "tick": 1200, "until": null },
   "summary": {
     "stops": 0,
-    "score": 469280,
+    "score": 471690,
     "deaths": 1,
-    "coins": 504,
+    "coins": 522,
     "end": 2664,
     "levelSeconds": []
   },
@@ -62,7 +67,7 @@
     [355, "L"],
     [462, "R"],
     [569, "R"],
-    [649, "R"],
+    [676, "R"],
     [730, "L"],
     [784, "L"],
     [810, "R"],
@@ -77,26 +82,26 @@
   "checks": [
     [0, "4800e9b05e1fdce4", "061634c8ff8c2d5c"],
     [120, "c83871f6671438f4", "741638a5c04d5548"],
-    [240, "d4392d5a7b6a3fec", "565dfe7d3bfc7e9c"],
-    [360, "e3507ae342851ef8", "6dff3e60dec4ae74"],
-    [480, "610b7ccd2307d870", "2e91450084f05b74"],
-    [600, "508e93698aa87cda", "43686c6fcc6e23da"],
-    [720, "1720860b316662d0", "b4fe753ca977987c"],
-    [840, "5676b63c2fea617c", "71385c17d46f7442"],
-    [960, "8eaf24b760f513d8", "e109c0737f69d294"],
-    [1080, "fabbe9c89535b9ec", "179e9ef7ec36a59e"],
-    [1200, "75c50994e39bc3dc", "84bf92e67972db60"],
-    [1320, "b4491eeddd6b0d54", "d1dca209a35de324"],
-    [1440, "145a839aaf85c4bc", "0425afac3876e81c"],
-    [1560, "783c5222f975db40", "4c35748f52bc903e"],
-    [1680, "1d18b1b7f4ec7c84", "2406f9f1d3424aa6"],
-    [1800, "0f7c1b8e39816f60", "4ff2ef5a7ccb6900"],
-    [1920, "b88f340ae5d3703c", "b75013d83e1bfa0c"],
-    [2040, "4984348aad6bbd10", "0b69be41f7b49660"],
-    [2160, "0e326f79aedfe76a", "1b72090edfb249d0"],
-    [2280, "04a47c7a915bc31c", "50312e0a44d5c570"],
-    [2400, "b77dfa8dadf2e4ba", "f54159c6a63e3560"],
-    [2520, "c7b51b379c40df46", "01d2696cf144d61c"],
-    [2640, "4ba425bc666bcffc", "5df3b6e25908391c"]
+    [240, "b67f9618c3919f04", "565dfe7d3bfc7e9c"],
+    [360, "cd21706f4bbeb9d4", "6dff3e60dec4ae74"],
+    [480, "d836dffc5cad197c", "e8ff199189e0e8ba"],
+    [600, "2173ecfda3338372", "24156db60548a828"],
+    [720, "32680855235f5824", "67f15ebece2bc4c8"],
+    [840, "fb8df96428b4b88c", "bc2cc62e637e4be8"],
+    [960, "40e9e1bdad152db4", "48b59e4fc4bd406c"],
+    [1080, "c1128a4bbb696328", "e4ec821052f1b884"],
+    [1200, "718338f4df821efc", "48af4579d09da0e6"],
+    [1320, "ebc918eb35f63734", "d1dca209a35de324"],
+    [1440, "ab06d5fc48d27c7c", "0425afac3876e81c"],
+    [1560, "b3cb8fccaff70bbc", "4c35748f52bc903e"],
+    [1680, "9b12416dca391088", "2406f9f1d3424aa6"],
+    [1800, "e8b6f1ccc3e4b07c", "4ff2ef5a7ccb6900"],
+    [1920, "9dbde60c63ebb07c", "b75013d83e1bfa0c"],
+    [2040, "40ae296491fc5d9c", "0b69be41f7b49660"],
+    [2160, "db37fc2cd7a89d9c", "3286f009fb131e7a"],
+    [2280, "c0121509dfb961a6", "50312e0a44d5c570"],
+    [2400, "51c208f452f4e6dc", "f54159c6a63e3560"],
+    [2520, "b568eb9cbe2afd7c", "01d2696cf144d61c"],
+    [2640, "15eff44752d679f4", "fbc53ca000312f4c"]
   ]
 }

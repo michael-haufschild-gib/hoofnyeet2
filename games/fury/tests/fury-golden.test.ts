@@ -5,7 +5,8 @@ import { CHECK_EVERY, stateHash } from '../../../packages/core/src/index';
 import { checkGolden, divergence } from '../../../packages/testkit/src/index';
 import { furySim } from '../src/sim/def';
 import { createFury } from '../src/sim/sim';
-import { FURY_EVENT_TYPES, type FuryState } from '../src/sim/types/types';
+import { FURY_EVENT_TYPES } from './support/fury-events';
+import type { FuryState } from '../src/sim/types/types';
 import { playFury } from './support/fury-bot';
 import { checkFuryGolden, type FuryGolden, replayFury } from './support/golden';
 

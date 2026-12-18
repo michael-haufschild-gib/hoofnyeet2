@@ -4,7 +4,7 @@ import { BONUS, PHRASES, type Hit, type Phrase, type Role } from './phrases';
 import type { RealmDef } from '../content/realms';
 import type { ActorId } from '../content/roster';
 import { SPAWN, STRIKE } from '../tuning';
-import type { EnemyKind, Grid, Note, Side } from '../types/types';
+import type { EnemyKind, FuryState, Grid, Note, Side } from '../types/types';
 
 /** Hardest phrase tier a level may draw, for the first sixteen levels. */
 const TIER_BY_LEVEL = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7];
@@ -332,4 +332,27 @@ export function composeTutorial(realm: RealmDef, grid: Grid, start: number) {
       size: 1,
     };
   });
+}
+
+/**
+ * Slides a freshly composed chart forward by whole beats until every
+ * attacker has time to walk in from SPAWN at its full speed, then hurries
+ * the runners and flyers that would have to have set out already, so a
+ * wave they lead starts no later than one led by a marcher. Any note may
+ * be the one that needs the most room: the twists reorder them.
+ */
+export function scheduleChart(
+  s: FuryState,
+  notes: Note[],
+  open = s.time + 0.25,
+) {
+  if (notes.length === 0) return;
+  const late = open - Math.min(...notes.map(latestEntry));
+  const beats = Math.max(0, Math.ceil(late / s.grid.beat));
+  for (const note of notes) {
+    note.at += beats * s.grid.beat;
+    if (entryTime(note) < open) note.lead = note.at - open;
+  }
+  s.chart.push(...notes);
+  orderChart(s.chart, s.time);
 }

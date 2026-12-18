@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { scuff } from '../../src/sim/combat/carry';
 import { kickable } from '../../src/sim/combat/kick';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { STEP, STRIKE } from '../../src/sim/tuning';
@@ -24,9 +25,14 @@ function local(
   return e;
 }
 
-void test('a pallbearer drops one real lid on GOOD, sends it through one extra body on PERFECT and keeps the actual grade', () => {
-  for (const d of [120, 92]) {
+void test('a pallbearer drops one lid on GOOD, earns one extra hit on PERFECT and two more with a clean second-lap drive', () => {
+  for (const [d, slipped, extra] of [
+    [120, false, 0],
+    [92, true, 1],
+    [92, false, 3],
+  ] as const) {
     const s = stageWave(13);
+    if (slipped) scuff(s, 1);
     const pig = local(s, d, 'bearer', 'pallboar');
     pig.hard = true;
     const crowd = at(s, d + 80);
@@ -52,10 +58,8 @@ void test('a pallbearer drops one real lid on GOOD, sends it through one extra b
     ]);
     assert.equal(s.missiles.length, 1);
     assert.equal(s.missiles[0]?.actor, 'coffinLid');
-    assert.equal(
-      s.missiles[0]?.pierce,
-      s.mods.pierce + (grade === 'perfect' ? 1 : 0),
-    );
+    assert.equal(s.missiles[0]?.pierce, s.mods.pierce + extra);
+    assert.equal(s.missiles[0]?.big, extra === 3);
     for (let i = 0; i < 10; i++) events.push(...venueTick(s));
     assert.equal(s.tally.kills, 2);
     const drive = events.find((e) => e.type === 'kill' && e.uid === crowd.uid);

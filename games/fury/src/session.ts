@@ -33,6 +33,7 @@ import { Hud } from './view/hud';
 import { Pads } from './view/pads';
 import { beatPhase, PonyView } from './view/pony-view';
 import { Popups } from './view/popups';
+import { DriveWakes } from './view/riders/wakes';
 import { CombatInk } from './view/fx/combat-ink';
 import { Lens } from './view/shaders/lens';
 import { Rupture } from './view/shaders/rupture';
@@ -69,6 +70,7 @@ export class FurySession {
   private readonly painter: CoatPainter;
   private readonly show: Show;
   private readonly specials: SpecialShow;
+  private readonly wakes: DriveWakes;
   private closed = false;
   /** Loads the level has started that have not settled yet, for `assetsIdle`. */
   private readonly pending = new Set<Promise<unknown>>();
@@ -99,6 +101,7 @@ export class FurySession {
     this.painter = host;
     this.show = this.build(s, host);
     this.specials = new SpecialShow(this.stage, this.art);
+    this.wakes = new DriveWakes(this.stage.world);
     voiceAmbience(this.show);
     this.enterRealm(s, true);
     announceLevel(this.show, s, s.stop > 0);
@@ -233,6 +236,7 @@ export class FurySession {
     show.gore.wipe();
     show.lens.clear();
     show.cast.clear();
+    this.wakes.clear();
     show.supers.clear();
     show.stunts.clear();
     show.gizmos.clear();
@@ -312,6 +316,7 @@ export class FurySession {
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
     show.cast.update(s, renderTime, dt, layout.span);
+    this.wakes.update(s, renderTime, layout.span);
     const turn = taps.length > 0 ? this.leanIntoPress(s, taps) : null;
     show.pony.update(s, s.time, dt, layout.zoom, turn);
     this.specials.update(show, s, renderTime);

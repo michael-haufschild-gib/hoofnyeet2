@@ -40,6 +40,7 @@ function stage(t: TestContext) {
         cast.blows.expect(ev);
       }
       if (ev.type === 'hurt' || ev.type === 'hit') cast.contact(pony, s, ev);
+      if (ev.type === 'scatter') cast.scatter(ev, s.time);
       if (ev.type === 'kill') cast.blows.after(ev.uid, () => cast.take(ev.uid));
     }
     return events;
@@ -53,6 +54,61 @@ function stage(t: TestContext) {
   });
   return { s, cast, draw, advance, actors, pony };
 }
+
+void test('six riders follow the crushed sheep through the hold then leave its shoulder together even after a hitch', (t) => {
+  const { s, actors, cast, draw, advance } = stage(t);
+  s.stop = 52;
+  const sheep = marchingSheep(s, STEP, 1);
+  sheep.riders = 6;
+  draw();
+  const gang = actors.getChildrenByLabel('rider');
+  assert.equal(gang.length, 6);
+  const spill = advance('R').find((ev) => ev.type === 'scatter');
+  assert.equal(spill?.count, 6);
+  for (let i = 0; i < 9; i++) advance();
+  draw();
+  assert.equal(cast.blows.held(sheep.uid), true);
+  const origins = gang.map((r) => [r.x, r.y]);
+  for (let i = 0; i < 8; i++) advance();
+  draw();
+  assert.equal(cast.where(sheep.uid), null);
+  assert.deepEqual(
+    gang.map((r) => [r.x, r.y]),
+    origins,
+  );
+  for (let i = 0; i < 5; i++) advance();
+  draw();
+  for (const [i, r] of gang.entries()) {
+    const [x, y] = origins[i] ?? [];
+    assert.ok(x !== undefined && y !== undefined && r.x > x && r.y < y);
+  }
+  for (let i = 0; i < 250; i++) advance();
+  draw();
+  assert.equal(actors.getChildrenByLabel('rider').length, 0);
+});
+
+void test('a glancing hoof sends only four passengers flying and leaves the fifth moving with its leader', (t) => {
+  const { s, actors, cast, draw, advance } = stage(t);
+  s.stop = 42;
+  const sheep = marchingSheep(s, STEP + 0.13, -1);
+  sheep.hard = true;
+  sheep.riders = 5;
+  draw();
+  const gang = actors.getChildrenByLabel('rider');
+  assert.equal(gang.length, 5);
+  advance('L');
+  draw();
+  for (let i = 0; i < 12; i++) advance();
+  draw();
+  assert.equal(cast.blows.held(sheep.uid), false);
+  assert.equal(actors.getChildrenByLabel('rider').length, 5);
+  s.time += 2;
+  draw();
+  assert.deepEqual(
+    actors.getChildrenByLabel('rider').map((r) => r.uid),
+    [gang[0]?.uid],
+  );
+});
 
 void test('an early Yeet drives the actual shoe into the running fleece and releases the same squashed actor after six ticks', (t) => {
   const { s, cast, draw, advance, actors, pony } = stage(t);

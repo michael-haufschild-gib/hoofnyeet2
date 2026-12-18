@@ -105,7 +105,7 @@ export const RELICS = [
   {
     id: 'salvage',
     name: 'Whiff Insurance',
-    blurb: 'Every whiff in a fight pays five coins. Fraud is a strong word.',
+    blurb: 'Whiff in a fight for five coins. One insurance scam every 2s.',
     apply: (m: Mods) => {
       m.whiffPay = 5;
     },

@@ -1,5 +1,6 @@
 import { PARTS, type CAST_PAGES } from './directory';
 import type { OutfitPage } from '../outfit/packing';
+import { RIDERS_FROM } from '../../sim/chart/riders';
 import type { EncoreId } from '../../sim/types/special';
 import { venueAt } from '../../sim/content/venues';
 import { bossAct, type BossActor } from '../../sim/content/bosses';
@@ -16,9 +17,17 @@ import {
 import { actorDef, type ActorId, type SheetId } from '../../sim/content/roster';
 import { tracksideCast } from '../arena/supporters';
 
+const PASSENGERS = ['bailiffs', 'probate', 'eggheads'] as const;
+
+/** The bank sends the bailiffs first. The will and the heirs follow. */
+export function riderPage(stop: number) {
+  return PASSENGERS[Math.floor(stop / 12) % PASSENGERS.length] ?? PASSENGERS[0];
+}
+
 /** Grid pages of independently moving body parts. */
 export type PartSheet =
   | OutfitPage
+  | (typeof PASSENGERS)[number]
   | EncoreId
   | 'aftershock'
   | 'shitstorm'
@@ -89,6 +98,16 @@ function headliner(paths: Set<string>, actor: BossActor) {
   bring(paths, bossAmmo(actor));
 }
 
+function bringGuests(paths: Set<string>, stop: number) {
+  if (stop > 0) paths.add(costumePath('spares'));
+  if (stop >= RIDERS_FROM) paths.add(costumePath(riderPage(stop)));
+  if (stop >= 2 && stop % 2 === 0) {
+    paths.add(sheetPath('skill-acts'));
+    paths.add(costumePath('tongues'));
+  }
+  if (stop >= 5 && stop % 2 === 1) paths.add(sheetPath('flying-pigs'));
+}
+
 /** Everything needed to dress this stop, including traveling acts. */
 export function stopArt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
@@ -100,12 +119,7 @@ export function stopArt(route: readonly RealmId[], stop: number) {
     bring(paths, resident.actor);
     if (resident.partner) bring(paths, resident.partner);
   }
-  if (stop > 0) paths.add(costumePath('spares'));
-  if (stop >= 2 && stop % 2 === 0) {
-    paths.add(sheetPath('skill-acts'));
-    paths.add(costumePath('tongues'));
-  }
-  if (stop >= 5 && stop % 2 === 1) paths.add(sheetPath('flying-pigs'));
+  bringGuests(paths, stop);
   paths.add(realmArt(realm.id));
   paths.add('/arcade/stomp-' + realm.id + '.webp');
   headliner(paths, bossAt(route, stop).actor);

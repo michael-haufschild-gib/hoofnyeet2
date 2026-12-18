@@ -1,6 +1,7 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { explode } from './blast';
 import { redeemSpecial } from './charge';
+import { scuff, sendWake } from './carry';
 import { knockBack, shoveQueueMember } from './paths';
 import {
   breakCombo,
@@ -106,12 +107,20 @@ function urgency(s: FuryState, e: Enemy) {
   return s.time < s.pony.invuln ? Math.abs(e.d - STRIKE) : e.d;
 }
 
+/** The lane cue and the kick must agree on which body gets the first blow. @hot */
+export function weighKick(
+  s: FuryState,
+  side: Side,
+  e: Enemy,
+  best: Enemy | undefined,
+) {
+  if (!kickable(s, e, side)) return best;
+  return !best || urgency(s, e) < urgency(s, best) ? e : best;
+}
+
 function nearest(s: FuryState, side: Side) {
   let best: Enemy | undefined;
-  for (const e of s.enemies) {
-    if (!kickable(s, e, side)) continue;
-    if (!best || urgency(s, e) < urgency(s, best)) best = e;
-  }
+  for (const e of s.enemies) best = weighKick(s, side, e, best);
   return best;
 }
 
@@ -139,6 +148,15 @@ function flail(s: FuryState) {
   return again ? Math.min(FLAIL, s.pony.whiffs + 1) : 1;
 }
 
+function insure(s: FuryState, side: Side) {
+  if (s.mods.whiffPay <= 0 || !s.enemies.length) return;
+  // One accident can cover both legs. Missing on purpose mustn't outpay a clean pile.
+  if (s.step < (s.pony.claimTick ?? 0)) return;
+  s.pony.claimTick = s.step + Math.round(2 / STEP);
+  payCoins(s, s.mods.whiffPay, side * 60, 120);
+  perkFired(s, 'salvage');
+}
+
 function whiff(s: FuryState, side: Side, free: boolean) {
   const pony = s.pony;
   const streak = flail(s);
@@ -146,6 +164,7 @@ function whiff(s: FuryState, side: Side, free: boolean) {
   const grade = excused ? 'good' : 'whiff';
   pony.lastKick = { at: s.time, side, grade, y: 0 };
   s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
+  if (!excused) scuff(s, side);
   if (free) return;
   if (excused) {
     pony.locks[side] = s.time + KICK_LOCK;
@@ -159,10 +178,7 @@ function whiff(s: FuryState, side: Side, free: boolean) {
   s.tally.whiffs += 1;
   pony.whiffs = streak;
   pony.locks[side] = s.time + WHIFF_LOCK * s.mods.whiff;
-  if (s.mods.whiffPay > 0 && s.enemies.length > 0) {
-    payCoins(s, s.mods.whiffPay, side * 60, 120);
-    perkFired(s, 'salvage');
-  }
+  insure(s, side);
   if (!s.mods.wobble) breakCombo(s);
 }
 
@@ -242,11 +258,25 @@ const BREATHER = 0.2;
 /** Seconds between attackers that a kick has pushed back together. */
 const STAGGER = 0.05;
 
+/** A body can steal the very last playable tick of a charge or a shot.
+ * Check the late arrival at the strike line without rewinding its tell. */
+function checkRush(s: FuryState, side: Side) {
+  for (const e of s.enemies) {
+    if (e.side !== side) continue;
+    const path = e.path.type;
+    if (path !== 'lunge' && path !== 'lob') continue;
+    // Keep landed shots flat. Rewinding the arc would fake a second hop.
+    const limit = path === 'lunge' ? s.pony.locks[side] : s.time;
+    if (e.at < limit) knockBack(e, s.time, limit);
+  }
+}
+
 /**
  * Nobody is asked to tap faster than a thumb can: whoever was due on the
  * heels of a kicked attacker flinches back far enough to be kicked in turn.
  */
 function makeRoom(s: FuryState, side: Side) {
+  checkRush(s, side);
   const queue = s.enemies
     .filter((e) => (walksIn(e, side) || divesIn(e, side)) && e.hp > 0)
     .sort((a, b) => a.at - b.at);
@@ -272,6 +302,7 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   // A cleave lands everywhere at once. Its own splash cannot steal a body
   // the same swing is about to launch.
   const blasts: KickBlasts = [];
+  if (grade === 'perfect') sendWake(s, first);
   const struck = victims(s, side, first, grade);
   for (const e of struck)
     if (s.enemies.includes(e))

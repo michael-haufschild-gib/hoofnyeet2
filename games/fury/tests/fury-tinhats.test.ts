@@ -90,10 +90,23 @@ void test('a scissor kick is hoofwork: its blast kills a tin hat that a bomb onl
 });
 
 void test('a body thrown outwards meets an attacker that ran inwards past it in the same step', () => {
-  const { s, grunt } = tinned();
-  grunt.hard = false;
-  const kills = s.tally.kills;
-  bowlAt(s, grunt, -1);
-  assert.equal(s.enemies.includes(grunt), false);
-  assert.equal(s.tally.kills, kills + 1);
+  for (const riders of [0, 2]) {
+    const { s, grunt } = tinned();
+    s.events.length = 0;
+    grunt.hard = false;
+    if (riders) grunt.riders = riders;
+    else delete grunt.riders;
+    const kills = s.tally.kills;
+    bowlAt(s, grunt, -1);
+    assert.equal(s.enemies.includes(grunt), false);
+    assert.equal(s.tally.kills, kills + 1 + riders);
+    assert.deepEqual(
+      s.events.filter((e) => e.type === 'kill').map((e) => e.uid),
+      [grunt.uid],
+    );
+    assert.deepEqual(
+      s.events.filter((e) => e.type === 'scatter').map((e) => [e.uid, e.count]),
+      riders ? [[grunt.uid, riders]] : [],
+    );
+  }
 });

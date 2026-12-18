@@ -66,6 +66,8 @@ export interface Note {
   size: number;
   /** Wears a tin hat: machines, blasts and ghosts cannot kill it. A hoof can. */
   hard?: boolean;
+  /** Other fighters still clinging to this one. */
+  riders?: number;
   /** Shared only by the two marching ends of a tether in this wave. */
   link?: number;
   /** A marked marcher follows the venue's updraft without changing its beat. */
@@ -115,6 +117,7 @@ export interface Missile {
   pierce: number;
   /** Kills so far, for the multi-kill callout. */
   chain: number;
+  /** Dynamite has a wider blast. A big drive punches through tin. */
   big: boolean;
   /** A rubber-boned drive that has already crossed to the other side. */
   bounced: boolean;
@@ -228,6 +231,13 @@ export type FuryEvent =
       points: number;
     })
   | (ImpactSite & {
+      type: 'scatter';
+      count: number;
+      points: number;
+      cause: Cause;
+      clean: boolean;
+    })
+  | (ImpactSite & {
       type: 'stage';
       action: StageAction;
       /** Attacker or missile setting the action off. */
@@ -275,57 +285,6 @@ export type FuryEvent =
   | { type: 'music'; track: TrackId | null; rate: number; zero: number }
   | { type: 'wave'; wave: number; boss: boolean }
   | { type: 'dead'; actor: ActorId };
-
-/** Every FuryEvent type as a key; tsc rejects the table when the union gains or loses one. */
-const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
-  spawn: true,
-  kick: true,
-  hit: true,
-  kill: true,
-  stage: true,
-  flip: true,
-  blast: true,
-  hurt: true,
-  block: true,
-  bonk: true,
-  clang: true,
-  vip: true,
-  coins: true,
-  jackpot: true,
-  heal: true,
-  rampage: true,
-  armed: true,
-  special: true,
-  detonation: true,
-  super: true,
-  gadget: true,
-  trick: true,
-  rank: true,
-  combo: true,
-  broken: true,
-  shot: true,
-  windup: true,
-  phase: true,
-  perk: true,
-  reroll: true,
-  proc: true,
-  revive: true,
-  beans: true,
-  bees: true,
-  piano: true,
-  launch: true,
-  music: true,
-  wave: true,
-  dead: true,
-};
-
-function isFuryEventType(key: string): key is FuryEvent['type'] {
-  return key in EVENT_TYPE_TABLE;
-}
-
-/** Every FuryEvent type, once each, in the order the union declares them. */
-export const FURY_EVENT_TYPES: readonly FuryEvent['type'][] =
-  Object.keys(EVENT_TYPE_TABLE).filter(isFuryEventType);
 
 /** Where the run is in its world. */
 export type Phase =
@@ -375,11 +334,15 @@ export interface Pony {
    * because something else has just dealt with what it was aimed at.
    */
   excused: Record<Side, number>;
+  /** Only a fresh miss on the kicking side costs the extra carry through armor. */
+  scuffedUntil?: Partial<Record<Side, number>>;
   /** Sim time of the last kick and how it was graded, for the pose. */
   lastKick: { at: number; side: Side; grade: Grade | 'whiff'; y: number };
   helmet: boolean;
   defib: boolean;
   beansAt: number;
+  /** The first tick that can pay the next insurance claim on either side. */
+  claimTick?: number;
   blackholeUsed: boolean;
 }
 

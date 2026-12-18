@@ -72,11 +72,14 @@ export function gradeLevel(s: FuryState) {
   const before = hatsWorn(s.tally.style);
   s.tally.style += POINTS[grade];
   const hats = hatsWorn(s.tally.style);
-  payCoins(s, BONUS[grade], 0, 120);
+  // On the return tour the panel triples the premium above a C.
+  const base = BONUS[grade];
+  const coins = s.stop < s.route.length ? base : 1 + (base - 1) * 3;
+  payCoins(s, coins, 0, 120);
   s.events.push({
     type: 'rank',
     grade,
-    coins: BONUS[grade],
+    coins,
     hat: hats > before ? hats - 1 : null,
   });
 }

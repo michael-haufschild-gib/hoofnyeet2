@@ -3,6 +3,7 @@ import {
   definePass,
   type RenderHost,
 } from '../../../../../packages/render/src/index';
+import { uniformVec4 } from './uniforms';
 
 const FRAGMENT = `
   uniform vec4 uShock0;
@@ -191,19 +192,6 @@ const FRAGMENT = `
   }
 `;
 
-/** A vec4 uniform starting at `x, y, z, w`. */
-function vec4(
-  x = 0,
-  y = 0,
-  z = 0,
-  w = 0,
-): {
-  value: Float32Array;
-  type: 'vec4<f32>';
-} {
-  return { value: new Float32Array([x, y, z, w]), type: 'vec4<f32>' };
-}
-
 /**
  * The grade as a pass: essential and full at every tier, for it carries the
  * red of dying (there is no life meter) and the impact frames.
@@ -213,14 +201,14 @@ const GRADE = definePass({
   essential: true,
   glsl: FRAGMENT,
   uniforms: {
-    uShock0: vec4(),
-    uShock1: vec4(),
-    uMood: vec4(),
-    uFrame: vec4(1),
-    uTrip: vec4(),
-    uLamp: vec4(),
-    uVision: vec4(),
-    uLane: vec4(),
+    uShock0: uniformVec4(),
+    uShock1: uniformVec4(),
+    uMood: uniformVec4(),
+    uFrame: uniformVec4(1),
+    uTrip: uniformVec4(),
+    uLamp: uniformVec4(),
+    uVision: uniformVec4(),
+    uLane: uniformVec4(),
   },
   mode: () => 'full',
 });

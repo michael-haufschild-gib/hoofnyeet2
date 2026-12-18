@@ -191,7 +191,7 @@ run_diff() {
   done < <(pick "$FORMATTED")
   while IFS= read -r file; do changed+=("$file"); done <"$CHANGED_LIST"
 
-  if ((${#format[@]})); then step format "$BIN/oxfmt" --check "${format[@]}"; fi
+  if ((${#format[@]})); then step format "$BIN/oxfmt" --check --no-error-on-unmatched-pattern "${format[@]}"; fi
   if [[ -n "$(pick "$TYPE_INPUTS")" ]]; then
     step typecheck "$BIN/tsc" -b
     step strict-ratchet node tooling/guardrails/tsc-ratchet.mjs

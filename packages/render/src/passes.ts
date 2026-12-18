@@ -185,9 +185,9 @@ class PassUse<U extends PassUniforms, P extends string> implements Pass<U, P> {
     const group = new UniformGroup(structuredClone(pass.uniforms));
     this.uniforms = group.uniforms;
     this.current = pass.modes[tier];
-    const resources: Record<string, UniformGroup | TextureSource> = {
-      passUniforms: group,
-    };
+    // An empty group would share Pixi's cached sync code with the filter's own uniforms and break it (TypeError at bind).
+    const resources: Record<string, UniformGroup | TextureSource> =
+      Object.keys(pass.uniforms).length > 0 ? { passUniforms: group } : {};
     for (const name of pass.samplers ?? [])
       resources[name] = Texture.WHITE.source;
     this.filter = new Filter({

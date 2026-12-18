@@ -3,6 +3,7 @@ import {
   definePass,
   type RenderHost,
 } from '../../../../../packages/render/src/index';
+import { uniformVec4 } from './uniforms';
 import { Wiper } from '../gear/wiper';
 
 /** Splats that can be on the glass at once. */
@@ -78,34 +79,21 @@ const FRAGMENT = `
   }
 `;
 
-/** A vec4 uniform starting at `x, y, z, w`. */
-function vec4(
-  x = 0,
-  y = 0,
-  z = 0,
-  w = 0,
-): {
-  value: Float32Array;
-  type: 'vec4<f32>';
-} {
-  return { value: new Float32Array([x, y, z, w]), type: 'vec4<f32>' };
-}
-
 /** The splats on the glass, at every tier: they are the gore a hit throws at the player. */
 const LENS = definePass({
   id: 'fury-lens',
   essential: false,
   glsl: FRAGMENT,
   uniforms: {
-    uS0: vec4(0, 0, 0, 99),
-    uS1: vec4(0, 0, 0, 99),
-    uS2: vec4(0, 0, 0, 99),
-    uS3: vec4(0, 0, 0, 99),
-    uC0: vec4(0.8, 0.1, 0.15, 1),
-    uC1: vec4(0.8, 0.1, 0.15, 1),
-    uC2: vec4(0.8, 0.1, 0.15, 1),
-    uC3: vec4(0.8, 0.1, 0.15, 1),
-    uFrame: vec4(1),
+    uS0: uniformVec4(0, 0, 0, 99),
+    uS1: uniformVec4(0, 0, 0, 99),
+    uS2: uniformVec4(0, 0, 0, 99),
+    uS3: uniformVec4(0, 0, 0, 99),
+    uC0: uniformVec4(0.8, 0.1, 0.15, 1),
+    uC1: uniformVec4(0.8, 0.1, 0.15, 1),
+    uC2: uniformVec4(0.8, 0.1, 0.15, 1),
+    uC3: uniformVec4(0.8, 0.1, 0.15, 1),
+    uFrame: uniformVec4(1),
   },
   mode: () => 'full',
 });

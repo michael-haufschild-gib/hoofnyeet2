@@ -227,3 +227,18 @@ void test('unownedPass of a pass with sampler uVisitor binds a white texture the
   );
   pass.dispose();
 });
+
+void test('a pass with no uniforms of its own binds no uniform group, which Pixi would mix up with the filter uniforms at bind', () => {
+  const pass = unownedPass(
+    definePass({
+      id: 'bare',
+      essential: false,
+      glsl: 'void main() { finalColor = texture(uTexture, vTextureCoord); }\n',
+      uniforms: {},
+      mode: () => 'full',
+    }),
+  );
+  const group: unknown = pass.filter.resources.passUniforms;
+  assert.equal(group, undefined);
+  pass.dispose();
+});

@@ -39,6 +39,7 @@ export function stageSpecial(
   if (event.stage === 'ready') {
     if (specialReady(s))
       show.banner.show({
+        ready: true,
         title: 'SPECIAL READY!',
         sub: card.name + ' · BOTH SIDES',
         color: GOLD,

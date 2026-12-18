@@ -1,4 +1,4 @@
-import { Graphics, Sprite } from 'pixi.js';
+import { Graphics, Sprite, type Text } from 'pixi.js';
 import { SPECIALS } from '../../content/specials';
 import {
   nextSpecial,
@@ -31,7 +31,8 @@ export class SpecialPad {
   private readonly cap = new Keycap();
   readonly view = this.cap.view;
   private readonly title = inkLabel('SPECIAL', 50);
-  private readonly caption = inkLabel('', 30);
+  private readonly captions = new Map<'move' | number, Text>();
+  private caption = inkLabel('', 30);
   private readonly icon = new Sprite();
   private readonly steps = new Graphics();
   private readonly art: FuryArt;
@@ -73,6 +74,23 @@ export class SpecialPad {
     this.icon.rotation = -0.12 + pop * 0.32;
   }
 
+  /** Keep each of the five counts and a single line for every move name. */
+  private useCaption(titled: boolean) {
+    const key = titled ? 'move' : this.amount;
+    let label = this.captions.get(key);
+    if (!label) {
+      label =
+        this.captions.size === 0
+          ? this.caption
+          : this.cap.top.addChild(inkLabel('', 30));
+      this.captions.set(key, label);
+    }
+    if (this.caption === label) return;
+    this.caption.visible = false;
+    this.caption = label;
+    this.caption.visible = true;
+  }
+
   private paint(layout: Layout, id: SpecialId) {
     const { w } = layout.pads.S;
     const h = this.cap.faceHeight;
@@ -85,6 +103,7 @@ export class SpecialPad {
     this.icon.x = start + icon * 0.49;
     const center = start + icon + width * 0.5;
     const titled = this.state !== 'charging';
+    this.useCaption(titled);
     const name = this.state === 'saved' ? 'BANKED' : SPECIALS[id].name + '!';
     const count = this.amount + ' / ' + SPECIAL_COST;
     this.caption.text = titled ? name : count + (slim ? '' : ' KICKS');

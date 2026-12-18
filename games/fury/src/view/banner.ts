@@ -30,6 +30,8 @@ export interface Card {
   span?: number;
   /** Smaller cards do not interrupt a bigger one. */
   minor?: boolean;
+  /** Same charge headline each time, a different move underneath. */
+  ready?: true;
   /** Full-strength actors whose names appear on this opening card. */
   billing?: 1 | 2;
 }
@@ -57,7 +59,9 @@ function headlineArea(s: FuryState, layout: Layout, introducing: boolean) {
 /** The announcer: title cards that slam in over the middle of the playfield. */
 export class Banner {
   readonly view = new Container();
-  private readonly title = line(72);
+  private readonly normal = line(72);
+  private ready: Text | null = null;
+  private title = this.normal;
   private readonly sub = line(30);
   private readonly hint = line(34);
   private card: Card | null = null;
@@ -78,6 +82,13 @@ export class Banner {
   show(card: Card) {
     const busy = this.age < this.span;
     if (busy && card.minor && !this.card?.minor) return;
+    const title = card.ready
+      ? (this.ready ??= this.view.addChildAt(line(72), 1))
+      : this.normal;
+    if (this.title !== title) {
+      this.title.visible = false;
+      this.title = title;
+    }
     this.card = card;
     this.area = null;
     this.title.tint = card.color ?? 0xffffff;

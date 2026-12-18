@@ -137,7 +137,7 @@ const CORE = [
   {
     id: 'jury',
     name: 'Bribed Judges',
-    blurb: 'Half as many points again. For everything.',
+    blurb: '50% more points per kill. Cash well spent.',
     apply: (m: Mods) => {
       m.score *= 1.5;
     },
@@ -145,7 +145,7 @@ const CORE = [
   {
     id: 'blackhole',
     name: 'Pocket Black Hole',
-    blurb: 'Getting hit deletes everyone. Once per world.',
+    blurb: 'First hit each level sucks in the mob. Bosses and VIPs stay.',
     apply: (m: Mods) => {
       m.blackhole = true;
     },
@@ -189,7 +189,7 @@ const CORE = [
   {
     id: 'coil',
     name: 'Curly Coil',
-    blurb: 'Zaps the nearest victim, on the beat, forever.',
+    blurb: 'Zaps the back row on the beat. Arse lightning.',
     apply: () => {},
   },
   {

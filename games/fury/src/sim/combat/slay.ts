@@ -54,7 +54,7 @@ export function perkFired(s: FuryState, perk: PerkId) {
   s.events.push({ type: 'proc', perk });
 }
 
-/** True while the pony is on a rampage: it kicks everything and fears nothing. */
+/** True while the pony tramples attackers other than bosses. */
 export function rampage(s: FuryState) {
   return s.time < s.meter.until;
 }

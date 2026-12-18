@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { stepContacts } from '../../src/sim/combat/contact';
+import { startRampage } from '../../src/sim/combat/slay';
+import { furySim } from '../../src/sim/def';
+import { stepGadgets } from '../../src/sim/gear/gadgets';
+import { perkDef } from '../../src/sim/gear/perks';
+import { FuryArt } from '../../src/view/art';
+import type { Card } from '../../src/view/banner';
+import type { Show } from '../../src/view/show';
+import { directShow } from '../../src/view/showrunner';
+import { marchingSheep } from '../combat/entrants';
+
+/** Collect just the calls the two directors make to the banner and speaker. */
+function audience() {
+  const cards: Card[] = [];
+  const cues: string[] = [];
+  const record = (card: Card) => cards.push(card);
+  const quiet = () => {};
+  const show = {
+    art: new FuryArt(),
+    stage: {
+      layout: { span: 290, cx: 195, ground: 455, zoom: 0.7 },
+      shake: quiet,
+      zoomPunch: quiet,
+    },
+    roll: () => 0.2,
+    kills: 0,
+    banner: { show: record, queue: record },
+    cues: { play: (id: string) => cues.push(id) },
+    extras: { play: quiet },
+    popups: { show: quiet },
+    arena: {
+      tag: quiet,
+      radar: { clock: quiet },
+      props: { smash: () => [] },
+      crowd: { splash: quiet, rave: quiet },
+    },
+    cast: { take: () => null },
+    pads: { splash: quiet },
+    pony: { burst: quiet },
+    grade: { impact: quiet, flash: quiet },
+    gore: { spray: quiet, giblets: quiet, stain: quiet },
+  } as unknown as Show;
+  return { show, cards, cues };
+}
+
+void test('Curly Coil hits the farthest eligible foe and its offer promises a back row zap', () => {
+  const s = furySim.create({ seed: 7 }, []);
+  s.phase = 'wave';
+  const close = marchingSheep(s, 1, 1);
+  const far = marchingSheep(s, 2, -1);
+  s.gadgets.push({ id: 'coil', next: 0, level: 1 });
+  stepGadgets(s);
+  assert.deepEqual(
+    s.enemies.map((e) => e.uid),
+    [close.uid],
+  );
+  assert.equal(s.events.find((e) => e.type === 'gadget')?.x, far.x);
+  assert.match(perkDef('coil').blurb, /back row/);
+});
+
+void test('Bribed Judges add half to kills while a spared VIP still pays 500 points', () => {
+  const s = furySim.create({ seed: 7, perks: ['jury'] }, []);
+  const guest = marchingSheep(s, -1, 1);
+  guest.kind = 'vip';
+  stepContacts(s);
+  assert.equal(s.tally.score, 500);
+  assert.equal(s.mods.score, 1.5);
+  assert.match(perkDef('jury').blurb, /kill/i);
+});
+
+void test('Pocket Black Hole eats the mob when hit and leaves the boss and VIP on stage', () => {
+  const s = furySim.create({ seed: 7, perks: ['blackhole'] }, []);
+  const boss = marchingSheep(s, 1, 1);
+  boss.kind = 'boss';
+  const vip = marchingSheep(s, 1, -1);
+  vip.kind = 'vip';
+  marchingSheep(s, 2, -1);
+  marchingSheep(s, -1, 1);
+  stepContacts(s);
+  assert.deepEqual(
+    s.enemies.map((e) => e.kind),
+    ['boss', 'vip'],
+  );
+  assert.match(perkDef('blackhole').blurb, /mob/i);
+});
+
+void test('Rampage tramples the mob but warns that a boss can still hurt the pony', () => {
+  const s = furySim.create({ seed: 7 }, []);
+  startRampage(s, 9);
+  marchingSheep(s, -1, -1);
+  const boss = marchingSheep(s, -1, 1);
+  boss.kind = 'boss';
+  stepContacts(s);
+  assert.equal(s.tally.hurts, 1);
+  assert.equal(s.events.find((e) => e.type === 'hurt')?.uid, boss.uid);
+  const { show, cards } = audience();
+  for (const e of s.events) if (e.type === 'rampage') directShow(show, s, e);
+  assert.match(cards[0]?.sub ?? '', /BOSSES/);
+});

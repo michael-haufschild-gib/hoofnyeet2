@@ -161,7 +161,7 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
   }
   show.banner.show({
     title: 'RAMPAGE!',
-    sub: 'YOU EARNED IT \u2022 NOTHING CAN TOUCH YOU',
+    sub: 'MOBS ARE MINCE \u2022 BOSSES BITE BACK',
     color: 0xff4fd8,
     span: 1.6,
   });

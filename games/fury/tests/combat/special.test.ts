@@ -132,7 +132,7 @@ void test('pressing Special on an empty lane refunds the attack after its last f
   assert.equal(nextSpecial(s), 'quake');
 });
 
-void test('Dung Fu smacks a late arrival on the way back and cannot hit a shoved tank twice', () => {
+void test('Dung Fu catches a late arrival inside the returning fists immediately and cannot hit a shoved tank twice', () => {
   const s = fight(10);
   s.tally.lastSpecial = { uses: 1, atHit: 5 };
   const tank = marchingSheep(s, 1.06, 1);
@@ -143,7 +143,12 @@ void test('Dung Fu smacks a late arrival on the way back and cannot hit a shoved
   advance(s, 70);
   assert.equal(tank.hp, 4);
   const late = marchingSheep(s, s.time + 0.27, -1);
-  assert.equal(play(s).filter((e) => e.type === 'kill').length, 0);
+  assert.deepEqual(
+    play(s)
+      .filter((e) => e.type === 'kill')
+      .map((e) => e.uid),
+    [late.uid],
+  );
   advance(s, 35);
   assert.equal(s.enemies.includes(late), false);
   assert.equal(tank.hp, 4);

@@ -121,8 +121,8 @@ function kickSpring(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
   kickPrize(s, e, grade, cause);
 }
 
-/** A PERFECT kick sends a shot back: it kills a thrower and dents a boss. */
-function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
+/** A perfect counter sends a shot back to its living thrower, hoof or Dung Fu. */
+export function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
   const thrower = s.enemies.find((other) => other.uid === e.owner);
   slay(s, e, cause, grade);
   if (grade !== 'perfect' || !thrower) return;

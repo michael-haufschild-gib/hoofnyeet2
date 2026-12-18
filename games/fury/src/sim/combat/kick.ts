@@ -1,5 +1,6 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { explode } from './blast';
+import { redeemSpecial } from './charge';
 import { knockBack, shoveQueueMember } from './paths';
 import {
   breakCombo,
@@ -80,7 +81,13 @@ function roundInReach(e: Enemy, time: number) {
   return e.at - time <= path.span * (late ? 0.25 : 0.5);
 }
 
-function gradeOf(s: FuryState, e: Enemy): Grade {
+function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
+  const stance = s.meter.special;
+  if (stance?.id === 'dung' && !bystander(e)) {
+    redeemSpecial(s, stance.atHit);
+    return 'perfect';
+  }
+  if (rage) return 'perfect';
   if (e.path.type === 'arc')
     return arcProgress(s, e) >= 0.9 ? 'perfect' : 'good';
   const edge = (SWEET - STRIKE) * s.mods.sweet;
@@ -127,7 +134,7 @@ function flail(s: FuryState) {
   return again ? Math.min(FLAIL, s.pony.whiffs + 1) : 1;
 }
 
-function whiff(s: FuryState, side: Side) {
+function whiff(s: FuryState, side: Side, free: boolean) {
   const pony = s.pony;
   const streak = flail(s);
   const excused = !rampage(s) && s.time <= pony.excused[side];
@@ -135,8 +142,12 @@ function whiff(s: FuryState, side: Side) {
   pony.aim = side;
   pony.lastKick = { at: s.time, side, grade, y: 0 };
   s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
-  if (excused) pony.locks[side] = s.time + KICK_LOCK;
-  if (excused || rampage(s)) return;
+  if (free) return;
+  if (excused) {
+    pony.locks[side] = s.time + KICK_LOCK;
+    return;
+  }
+  if (rampage(s)) return;
   if (s.mods.beans && s.time >= pony.beansAt) {
     fart(s);
     return;
@@ -245,7 +256,7 @@ function makeRoom(s: FuryState, side: Side) {
 /** Lands a kick on `first` and on whoever else it takes with it. */
 function connect(s: FuryState, side: Side, first: Enemy) {
   const rage = rampage(s);
-  const grade: Grade = rage ? 'perfect' : gradeOf(s, first);
+  const grade = judgeKick(s, first, rage);
   const pony = s.pony;
   pony.aim = side;
   pony.whiffs = 0;
@@ -274,10 +285,11 @@ function connect(s: FuryState, side: Side, first: Enemy) {
  * eyes are holding back stays as it is: a second tap on its side changes
  * nothing.
  */
-function tapWhileLocked(s: FuryState, side: Side) {
+function tapWhileLocked(s: FuryState, side: Side, free: boolean) {
   const queued = s.pony.queued;
   if (queued[side]?.bided) return;
-  queued[side] = { until: s.time + BUFFER, bided: false };
+  const next = { until: s.time + BUFFER, bided: false };
+  queued[side] = free ? { ...next, free: true } : next;
 }
 
 /**
@@ -285,10 +297,15 @@ function tapWhileLocked(s: FuryState, side: Side) {
  * nothing in reach is a whiff, which costs the streak and locks that leg for
  * a moment. A tap already `held` for its victim is not held again.
  */
-export function resolveTap(s: FuryState, side: Side, held = false) {
+export function resolveTap(
+  s: FuryState,
+  side: Side,
+  held = false,
+  free = s.meter.special?.id === 'dung',
+) {
   const pony = s.pony;
   if (s.time < pony.locks[side]) {
-    tapWhileLocked(s, side);
+    tapWhileLocked(s, side, free);
     return;
   }
   pony.queued[side] = null;
@@ -301,7 +318,7 @@ export function resolveTap(s: FuryState, side: Side, held = false) {
   }
   const first = nearest(s, side);
   if (first) connect(s, side, first);
-  else if (held || !bide(s, side)) whiff(s, side);
+  else if (free || held || !bide(s, side)) whiff(s, side, free);
 }
 
 /** Both legs, in the order a waiting tap on each is released. */
@@ -314,6 +331,6 @@ export function releaseWaitingTaps(s: FuryState) {
     const queued = pony.queued[side];
     if (!queued || s.time < pony.locks[side]) continue;
     pony.queued[side] = null;
-    if (s.time <= queued.until) resolveTap(s, side, queued.bided);
+    if (s.time <= queued.until) resolveTap(s, side, queued.bided, queued.free);
   }
 }

@@ -2,45 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 17,
+    "rules": 18,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 17,
-      "from": 16,
-      "reason": "Plant the first-circuit bosses before warning, never let a charge or second round overtake a live shot",
-      "summary": {
-        "coins": [1028, 1029],
-        "end": [33504, 33583],
-        "levelSeconds": [
-          [
-            27.416666666666668, 27.083333333333332, 23.583333333333332,
-            25.783333333333335, 38.541666666666664, 37.31666666666667,
-            36.208333333333336, 31.266666666666666
-          ],
-          [
-            27.416666666666668, 27.083333333333332, 23.583333333333332,
-            25.783333333333335, 38.541666666666664, 37.625, 36.208333333333336,
-            31.616666666666667
-          ]
-        ],
-        "score": [927730, 926380]
-      },
+      "rules": 18,
+      "from": 17,
+      "reason": "Guard the pony from the special press to one second past the move, let Dung Fu keep real counters and spare receding bodies",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 16,
+        "baselineRules": 17,
         "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.79,
-            "lo": 0.795,
-            "hi": 0.895
-          }
-        ]
+        "outside": []
       }
     }
   },

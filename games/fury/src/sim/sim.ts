@@ -43,7 +43,7 @@ import {
 import type { ActorId } from './content/roster';
 import { enlist, stepScripts } from './combat/scripts';
 import { rampage, perkFired, startRampage } from './combat/slay';
-import { fireSpecial, stepSpecial } from './combat/special';
+import { expireSpecial, fireSpecial, stepSpecial } from './combat/special';
 import { pickSuper, stepSuper } from './combat/supers';
 import { SPAWN, STEP, STRIKE } from './tuning';
 import type { FuryState, Note, Phase, Side } from './types/types';
@@ -403,6 +403,7 @@ export function stepFury(s: FuryState) {
   s.time = s.step * STEP;
   spawnDue(s);
   for (const e of s.enemies) advanceEntrant(s, e);
+  expireSpecial(s);
   drainInbox(s);
   stepSpecial(s);
   stepSuper(s);

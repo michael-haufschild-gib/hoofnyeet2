@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 17,
+    "rules": 18,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,23 +42,15 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 17,
-      "from": 16,
-      "reason": "Plant the first-circuit bosses before warning, never let a charge or second round overtake a live shot",
+      "rules": 18,
+      "from": 17,
+      "reason": "Guard the pony from the special press to one second past the move, let Dung Fu keep real counters and spare receding bodies",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 16,
+        "baselineRules": 17,
         "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.79,
-            "lo": 0.795,
-            "hi": 0.895
-          }
-        ]
+        "outside": []
       }
     }
   },

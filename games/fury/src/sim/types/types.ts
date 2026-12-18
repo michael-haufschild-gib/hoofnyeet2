@@ -177,6 +177,8 @@ export type SuperId =
 /** The power meter and what it has armed or set loose. */
 export interface Power {
   special?: SpecialAttack;
+  /** A final second of cover carries the original receipt even after an empty swing. */
+  guard?: { readonly untilTick: number; readonly atHit: number };
   /** Absolute takeoff step, through the last airborne tick. */
   detonationTick?: number;
   meter: number;
@@ -235,7 +237,7 @@ export type FuryEvent =
   | { type: 'blast'; x: number; y: number; r: number }
   | { type: 'hurt'; uid: number; actor: ActorId; hearts: number; side: Side }
   | { type: 'block'; uid: number; side: Side }
-  | { type: 'bonk'; uid: number; side: Side }
+  | { type: 'bonk'; uid: number; side: Side; guarded?: 'saved' | 'covered' }
   | { type: 'clang'; uid: number; shell?: true }
   | { type: 'vip'; uid: number; outcome: 'spared' | 'kicked'; x: number }
   | { type: 'coins'; n: number; x: number; y: number }
@@ -363,7 +365,7 @@ export interface Pony {
   /** Sim time until which hits bounce off. */
   invuln: number;
   /** Per leg, a tap waiting for that leg's lockout to end. */
-  queued: Record<Side, { until: number; bided: boolean } | null>;
+  queued: Record<Side, { until: number; bided: boolean; free?: true } | null>;
   /** Recent real presses in this wave, independent of the Perfect tape. */
   flurry?: { tick: number; side: Side }[];
   /**

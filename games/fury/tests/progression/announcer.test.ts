@@ -13,7 +13,7 @@ import type { Card } from '../../src/view/banner';
 import { directCombat } from '../../src/view/director';
 import { Blows } from '../../src/view/players/impact';
 import type { Show } from '../../src/view/show';
-import { directShow } from '../../src/view/showrunner';
+import { announceLevel, directShow } from '../../src/view/showrunner';
 import { marchingSheep } from '../combat/entrants';
 
 /** Collect just the calls the two directors make to the banner and speaker. */
@@ -85,6 +85,18 @@ void test('Bribed Judges add half to kills while a spared VIP still pays 500 poi
   assert.equal(s.tally.score, 500);
   assert.equal(s.mods.score, 1.5);
   assert.match(perkDef('jury').blurb, /kill/i);
+});
+
+void test('resuming level 25 gives all nine rules one short cue to check the pause menu', () => {
+  const seed = 11;
+  const resume = { ...furySim.create({ seed }, []).checkpoint, stop: 24 };
+  const s = furySim.create({ seed, resume }, []);
+  const { show, cards } = audience();
+  announceLevel(show, s, true);
+  const notice = cards.at(-1);
+  assert.equal(notice?.title, 'MADNESS ×9');
+  assert.equal(notice?.sub, "PAUSE TO SEE WHAT'S FUCKED");
+  assert.equal(notice?.span, 1.7);
 });
 
 void test('Pocket Black Hole eats the mob when hit and leaves the boss and VIP on stage', () => {

@@ -69,8 +69,8 @@ function announceOvertime(show: Show, s: FuryState, resumed: boolean) {
 }
 
 /**
- * Names the level, then warns about what has got worse. A run picked up
- * part-way (`resumed`) is told about everything in force, not just the newest.
+ * Names the level, then warns about changes. When picking up a whole stack
+ * at once the player can read the full list at their own pace in Pause.
  */
 export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   const realm = realmAt(s.route, s.stop);
@@ -104,7 +104,7 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   const many = worse.length > 1;
   show.banner.queue({
     title: many ? 'MADNESS \u00D7' + worse.length : first.name,
-    sub: many ? worse.map((entry) => entry.name).join(' \u2022 ') : first.blurb,
+    sub: many ? "PAUSE TO SEE WHAT'S FUCKED" : first.blurb,
     color: 0xb8e986,
     span: 1.7,
   });

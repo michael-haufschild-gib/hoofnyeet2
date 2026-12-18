@@ -1,7 +1,11 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
+import { venueAt } from '../sim/content/venues';
+import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
 import { SPECIAL_COST } from '../sim/types/special';
+import type { FuryState } from '../sim/types/types';
 import './fury-controls.css';
+import './fury-madness.css';
 
 const MOVES = [
   {
@@ -53,57 +57,47 @@ function MoveLegend({ desktop }: { desktop: boolean }) {
   );
 }
 
-interface ControlsProps {
+interface HelpProps {
   device: DeviceClass;
   onBack: () => void;
+}
+
+interface ControlsProps extends HelpProps {
   /** Only a new run waits here. Help from the title or pause menu goes straight back. */
   onPlay?: () => void;
   /** The endless level a new run would eventually replace. */
   replaces?: number;
 }
 
+interface PosterProps extends HelpProps {
+  title: 'Controls' | 'Madness';
+  onPlay?: () => void;
+  children: ReactNode;
+}
+
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
-export function FuryControls({
-  device,
-  onBack,
-  onPlay,
-  replaces,
-}: ControlsProps) {
+function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current;
     node?.showModal();
     return () => node?.close();
   }, []);
-  const desktop = device === 'desktop';
   return (
     <dialog
       className="fury-controls"
-      aria-label="Controls"
+      data-poster={title}
+      aria-label={title}
       ref={dialog}
       onCancel={onBack}
     >
       <div className="fury-poster">
         <h2>
           <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
-          Controls
+          {title}
           <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
         </h2>
-        <p className="fury-method">
-          {desktop
-            ? 'Use arrow keys, A W S or mouse buttons.'
-            : 'Tap a side. Hit SPECIAL when full.'}
-        </p>
-        <MoveLegend desktop={desktop} />
-        <p className="fury-charge-tip">
-          Land <b>{SPECIAL_COST} kicks</b>. Hit <b>SPECIAL</b>. Both sides eat
-          shit.
-        </p>
-        {replaces !== undefined && (
-          <p className="fury-replace">
-            Your first clear or death replaces the level {replaces} save.
-          </p>
-        )}
+        {children}
         <button
           type="button"
           className="fury-button fury-play"
@@ -111,7 +105,9 @@ export function FuryControls({
           aria-keyshortcuts="Enter Space"
         >
           {onPlay ? 'Play' : 'Back'}
-          {desktop && <small aria-hidden="true">Enter / Space</small>}
+          {device === 'desktop' && (
+            <small aria-hidden="true">Enter / Space</small>
+          )}
         </button>
         {onPlay && (
           <button
@@ -126,5 +122,71 @@ export function FuryControls({
         )}
       </div>
     </dialog>
+  );
+}
+
+/** The pad legend before a fresh run, or on demand from the title and Pause. */
+export function FuryControls({
+  device,
+  onBack,
+  onPlay,
+  replaces,
+}: ControlsProps) {
+  const desktop = device === 'desktop';
+  return (
+    <Poster title="Controls" device={device} onBack={onBack} onPlay={onPlay}>
+      <p className="fury-method">
+        {desktop
+          ? 'Use arrow keys, A W S or mouse buttons.'
+          : 'Tap a side. Hit SPECIAL when full.'}
+      </p>
+      <MoveLegend desktop={desktop} />
+      <p className="fury-charge-tip">
+        Land <b>{SPECIAL_COST} kicks</b>. Hit <b>SPECIAL</b>. Both sides eat
+        shit.
+      </p>
+      {replaces !== undefined && (
+        <p className="fury-replace">
+          Your first clear or death replaces the level {replaces} save.
+        </p>
+      )}
+    </Poster>
+  );
+}
+
+/** Explain what the one-line gags on arrival mean for a kick. */
+const EFFECT: Record<MutatorId, string> = {
+  giants: 'One extra hit. PERFECT skips it.',
+  tiny: 'Little shits run 20% faster.',
+  twins: 'Kick twice, half a beat apart.',
+  ghosts: 'Ghosts follow 4½ beats later.',
+  dark: 'Faded grunts reappear up close.',
+  hasty: 'The band plays 10% faster.',
+  moon: 'The dead float. The living run.',
+  plague: 'The rain only hits the crowd.',
+  volatile: 'Kick one dead. Neighbors fry.',
+};
+
+/** Only the rules affecting this stop, even after restarting or resuming a late lap. */
+export function FuryMadness({
+  device,
+  onBack,
+  state,
+}: HelpProps & { state: FuryState }) {
+  const venue = venueAt(state.route, state.stop);
+  return (
+    <Poster title="Madness" device={device} onBack={onBack}>
+      <p className="fury-venue">
+        Level {state.stop + 1} • {venue.title}
+      </p>
+      <ol className="fury-hazards" aria-label="In play">
+        {state.muts.map((id) => (
+          <li key={id}>
+            <h3>{mutatorDef(id).name}</h3>
+            <p>{EFFECT[id]}</p>
+          </li>
+        ))}
+      </ol>
+    </Poster>
   );
 }

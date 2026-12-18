@@ -21,7 +21,7 @@ import { perkLevel } from '../sim/types/perk-ids';
 import { rerollCost } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
 import { SPECIAL_COST } from '../sim/types/special';
-import { FuryControls } from './fury-controls';
+import { FuryControls, FuryMadness } from './fury-controls';
 import { FuryLoadError } from './fury-crash';
 import { FuryPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
@@ -113,21 +113,21 @@ function useDeathHeld(
 
 interface PauseProps {
   device: DeviceClass;
-  /** One line of advice to read while nothing is trying to kill you. */
-  tip: string;
+  state: FuryState;
   onResume: () => void;
   onRestart: () => void;
   onQuit: () => void;
 }
 
-function PauseVeil({ tip, device, onResume, onRestart, onQuit }: PauseProps) {
-  const [help, setHelp] = useState(false);
+function PauseVeil({ state, device, onResume, onRestart, onQuit }: PauseProps) {
+  const [help, setHelp] = useState<'controls' | 'madness' | null>(null);
+  const back = () => setHelp(null);
   const resume = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => resume.current?.focus(), []);
   return (
     <dialog className="fury-veil fury-paused" open aria-label="Paused">
       <h2>Paused</h2>
-      <p className="fury-tip">{tip}</p>
+      <p className="fury-tip">{pauseTip(state.tally.kills)}</p>
       <button
         ref={resume}
         type="button"
@@ -136,20 +136,36 @@ function PauseVeil({ tip, device, onResume, onRestart, onQuit }: PauseProps) {
       >
         Back to the violence
       </button>
-      <button
-        type="button"
-        className="fury-button"
-        onClick={() => setHelp(true)}
-      >
-        Controls
-      </button>
+      <div className="fury-guides">
+        <button
+          type="button"
+          className="fury-button"
+          aria-haspopup="dialog"
+          onClick={() => setHelp('controls')}
+        >
+          Controls
+        </button>
+        {state.muts.length > 0 && (
+          <button
+            type="button"
+            className="fury-button fury-rules"
+            aria-haspopup="dialog"
+            onClick={() => setHelp('madness')}
+          >
+            Madness ×{state.muts.length}
+          </button>
+        )}
+      </div>
       <button type="button" className="fury-button" onClick={onRestart}>
         Start this level over
       </button>
       <button type="button" className="fury-button" onClick={onQuit}>
         Flee to the title
       </button>
-      {help && <FuryControls device={device} onBack={() => setHelp(false)} />}
+      {help === 'controls' && <FuryControls device={device} onBack={back} />}
+      {help === 'madness' && (
+        <FuryMadness state={state} device={device} onBack={back} />
+      )}
     </dialog>
   );
 }
@@ -267,7 +283,7 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
     return (
       <PauseVeil
         device={props.host.platform.deviceClass}
-        tip={pauseTip(state.tally.kills)}
+        state={state}
         onResume={() => run.resume()}
         onRestart={() => props.onRestart(state)}
         onQuit={props.onQuit}

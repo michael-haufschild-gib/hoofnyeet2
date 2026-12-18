@@ -1,7 +1,8 @@
+import { venueAt } from './venues';
 import { worldById, type WorldId } from './worlds';
-import type { BossActor } from './bosses';
+import { bossAct, type BossActor } from './bosses';
 import type { TrackId } from '../chart/music';
-import type { ActorId } from './roster';
+import { actorDef, type ActorId } from './roster';
 
 /** Key of one world. Shared with the classic game's course table. */
 export type RealmId = WorldId;
@@ -20,7 +21,7 @@ export interface RealmDef {
   id: RealmId;
   cast: Record<CastRole, readonly ActorId[]>;
   shot: ActorId;
-  boss: Exclude<BossActor, 'sun'>;
+  boss: Exclude<BossActor, 'sun' | 'blueSun' | 'brenda'>;
   music: TrackId;
   /** Playback rate of the track, which also scales its tempo. */
   rate: number;
@@ -248,16 +249,47 @@ export function sunStop(route: readonly RealmId[], stop: number) {
   return stop % route.length === route.length - 1;
 }
 
-/** Who the boss at a stop is: the world's own, or the sun. */
-export function bossAt(route: readonly RealmId[], stop: number) {
+function billed(actor: BossActor) {
+  return { actor, name: actorDef(actor).name.replace(/^the /, 'The ') };
+}
+
+/** The clock's late acts stand in for the Sun at any lap's final venue. */
+const REVIVALS = {
+  farm: [billed('organCart'), billed('rent')],
+  candy: [billed('floss'), billed('sugar')],
+  carnival: [billed('popcorn'), billed('claw')],
+  office: [billed('frostbite'), billed('postmaster')],
+  moon: [billed('blender'), billed('ray')],
+  afterlife: [billed('toasterBoss'), billed('exorcyst')],
+  reef: [billed('shitbeard'), billed('codfish')],
+  feast: [billed('maitre'), billed('chef')],
+  jurassic: [billed('widow'), billed('granny')],
+  opera: [billed('dove'), billed('forceps')],
+  gut: [billed('rites'), billed('sphincter')],
+  clock: [billed('blueSun'), billed('brenda')],
+} as const;
+
+function headliner(route: readonly RealmId[], stop: number, finale: boolean) {
+  const { id, level } = venueAt(route, stop);
+  if (level > REALMS.length && (finale || id !== 'clock')) {
+    const acts = REVIVALS[finale ? 'clock' : id];
+    return acts[level <= 2 * REALMS.length ? 0 : 1];
+  }
+  if (finale) return { actor: 'sun' as const, name: 'The Sun' };
   const realm = realmAt(route, stop);
-  if (sunStop(route, stop)) return { actor: 'sun' as const, name: 'The Sun' };
   return { actor: realm.boss, name: bossName(realm.id) };
+}
+
+/** Who the boss at a stop is: the world's own, or the current lap's Sun. */
+export function bossAt(route: readonly RealmId[], stop: number) {
+  return headliner(route, stop, sunStop(route, stop));
 }
 
 /** A returning guest brings its own ammunition, wherever it fights. */
 export function bossAmmo(actor: ActorId): ActorId {
   if (actor === 'sun') return actor;
+  const round = bossAct(actor).round;
+  if (round) return round;
   const home = REALMS.find((r) => r.boss === actor);
   if (!home) throw new Error('No home for ' + actor);
   return home.shot;
@@ -274,8 +306,9 @@ export function plusOneAt(route: readonly RealmId[], stop: number) {
   if (stop < PLUS_ONE_FROM || sunStop(route, stop)) return null;
   const last = realmAt(route, stop - 1);
   if (last.id === realmAt(route, stop).id) return null;
-  const name = 'The Late ' + bossName(last.id).replace(/^The /, '');
-  return { actor: last.boss, name };
+  const guest = headliner(route, stop - 1, false);
+  const name = 'The Late ' + guest.name.replace(/^The /, '');
+  return { actor: guest.actor, name };
 }
 
 /** Laps of the tour a run gets before overtime. */

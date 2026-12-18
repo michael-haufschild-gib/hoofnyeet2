@@ -1,3 +1,4 @@
+import type { Lob } from '../types/lob';
 import { SPAWN, STRIKE } from '../tuning';
 import type { Enemy, EnemyKind, Grid, Path, Side } from '../types/types';
 
@@ -95,9 +96,59 @@ function lungeDistance(perch: number, span: number, v: number, tau: number) {
   return STRIKE + (perch - STRIKE) * (tau / span);
 }
 
-function lobHeight(path: Extract<Path, { type: 'lob' }>, tau: number) {
+/** A pop climbs out of the slot first. A slung round accelerates as its cord unwinds. */
+function lobDistance(path: Lob, v: number, tau: number) {
+  const t = clamp01(1 - tau / path.span);
+  let rest = 1 - t;
+  if (path.flight === 'pop') rest = 1 - t * t;
+  if (path.flight === 'sling') rest *= 1 + 0.65 * t * (1 - 2 * t);
+  if (path.flight === 'glide') rest *= 1 - 0.5 * t;
+  return STRIKE + v * path.span * rest;
+}
+
+function bounce(from: number, to: number, rise: number, t: number) {
+  return from * (1 - t) + to * t + 4 * rise * t * (1 - t);
+}
+
+/** Each impact spends some of the spring. The final hop still reaches the hoof. */
+function ricochet(from: number, rise: number, t: number) {
+  if (t < 0.32) return bounce(from, 0, rise, t / 0.32);
+  if (t < 0.63) return bounce(0, 0, rise * 0.75, (t - 0.32) / 0.31);
+  if (t < 0.85) return bounce(0, 0, rise * 0.44, (t - 0.63) / 0.22);
+  return bounce(0, 36, rise * 0.19, (t - 0.85) / 0.15);
+}
+
+function pitchHeight(path: Lob, from: number, t: number) {
+  const rise = path.apex;
+  switch (path.flight) {
+    case 'roll': {
+      const fall = Math.min(1, t / 0.24);
+      if (t < 0.7) return from * (1 - fall * fall);
+      return bounce(0, 36, rise, (t - 0.7) / 0.3);
+    }
+    case 'ricochet':
+      return ricochet(from, rise, t);
+    case 'sling': {
+      const tail = Math.max(0, 1 - t / 0.27);
+      if (t < 0.27) return 15 + (from - 15) * tail * tail;
+      return bounce(15, 36, rise, (t - 0.27) / 0.73);
+    }
+    case 'plunge': {
+      const fall = t / 0.68;
+      if (fall < 1) return bounce(from, 0, rise, fall * fall);
+      return bounce(0, 36, rise, (t - 0.68) / 0.32);
+    }
+    case 'glide':
+      return bounce(from, 36, rise, t * t);
+    default:
+      return bounce(from, 36, rise, t);
+  }
+}
+
+function lobHeight(path: Lob, tau: number) {
   const t = clamp01(1 - tau / path.span);
   const from = path.height ?? 36;
+  if (path.flight) return pitchHeight(path, from, t);
   if (!path.skip)
     return 36 + (from - 36) * (1 - t) + path.apex * 4 * t * (1 - t);
   // A skipping round kisses the lane, then bounces up to hoof height.
@@ -124,6 +175,7 @@ function pathDistance(e: Enemy, tau: number) {
   if (path.type === 'hold') return path.d;
   if (path.type === 'lunge') return lungeDistance(path.d, path.span, e.v, tau);
   if (tau < 0 && e.kind !== 'vip') return overrun(e.v, 0.6, tau);
+  if (path.type === 'lob' && path.flight) return lobDistance(path, e.v, tau);
   return STRIKE + e.v * tau;
 }
 

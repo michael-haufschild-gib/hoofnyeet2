@@ -1,3 +1,4 @@
+import { isSolarBoss } from '../content/bosses';
 import { knockBack, nextBeat, retreat } from './paths';
 import { bystander, excuse, slay } from './slay';
 import type { Cause, Enemy, FuryState, Grade, Side } from '../types/types';
@@ -34,7 +35,7 @@ function shrugs(e: Enemy, cause: Cause) {
 function hardBoiled(s: FuryState, e: Enemy, cause: Cause) {
   return (
     e.kind === 'boss' &&
-    e.actor === 'sun' &&
+    isSolarBoss(e.actor) &&
     s.stop >= s.route.length &&
     !HOOFWORK.includes(cause)
   );

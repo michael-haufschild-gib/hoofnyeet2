@@ -4,32 +4,13 @@ import { PERCH, wound } from '../../src/sim/combat/blast';
 import { kickable } from '../../src/sim/combat/kick';
 import { entryTime } from '../../src/sim/chart/compose';
 import { nextBeat, sampleEnemy } from '../../src/sim/combat/paths';
-import { WAVES, REALMS } from '../../src/sim/content/realms';
-import { createFury, tapFury } from '../../src/sim/sim';
+import { REALMS } from '../../src/sim/content/realms';
+import { tapFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import type { Enemy, FuryState } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 
-/** Let the last empty wave change the music and ring the bell on its own beat. */
-function bout(stop: number, seed = 11) {
-  const resume = {
-    seed,
-    stop,
-    tries: 0,
-    perks: [],
-    tally: createFury({ seed }).tally,
-  };
-  const s = createFury({ seed, resume });
-  s.phase = 'wave';
-  s.wave = WAVES - 1;
-  for (let i = 0; i < 60; i += 1) {
-    stepOnce(s);
-    if (s.enemies.length > 0) break;
-  }
-  const host = s.enemies[0];
-  if (host?.kind !== 'boss') throw new Error('No headliner');
-  return { s, host };
-}
+import { bossBout as bout, bossLaunch as launch, ENCORES } from './late-cast';
 
 function openingShots(s: FuryState) {
   const found = new Map<number, Enemy>();
@@ -44,9 +25,9 @@ function openingShots(s: FuryState) {
   return found;
 }
 
-void test('all thirteen bosses load their own ammunition, including the previous world’s guest at a duet', () => {
+void test('all 37 bosses load their own ammunition, including the previous world’s guest at a duet', () => {
   const seen = new Map<string, string | undefined>();
-  for (let stop = 0; stop <= 12; stop += 1) {
+  for (let stop = 0; stop <= 36; stop += 1) {
     const { s } = bout(stop);
     const bosses = s.enemies.slice();
     const shots = openingShots(s);
@@ -59,6 +40,8 @@ void test('all thirteen bosses load their own ammunition, including the previous
   }
   const cast = new Map<string, string>(REALMS.map((r) => [r.boss, r.shot]));
   cast.set('sun', 'sun');
+  for (const [boss, ammo] of ENCORES) cast.set(boss, ammo);
+  assert.equal(cast.size, 37);
   assert.deepEqual(seen, cast);
 });
 
@@ -114,7 +97,8 @@ void test('a first lunge and every enraged follow-up stay planted for at least 2
 });
 
 void test('dueling bosses keep their own side and give the same thumb time to answer each attack', () => {
-  for (const stop of [8, 9, 10, 12, 22, 24, 34]) {
+  for (let stop = 8; stop <= 37; stop++) {
+    if (stop % 12 === 11) continue;
     const { s, host } = bout(stop);
     const guest = s.enemies[1];
     if (!guest) throw new Error('No guest');
@@ -146,17 +130,6 @@ void test('dueling bosses keep their own side and give the same thumb time to an
     assert.equal(due.size, 2);
   }
 });
-
-function launch(s: FuryState, boss: Enemy) {
-  for (let i = 0; i < 240; i += 1) {
-    stepOnce(s);
-    const live = s.enemies.find(
-      (e) => e.kind === 'shot' && e.owner === boss.uid,
-    );
-    if (live) return live;
-  }
-  throw new Error('No opening shot from ' + boss.actor);
-}
 
 void test('the thresher spits a live egg from the rollers, bounces it off the lane and eats a perfect return', () => {
   const { s, host } = bout(0);

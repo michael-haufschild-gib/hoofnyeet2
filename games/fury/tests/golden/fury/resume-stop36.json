@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 13,
+    "rules": 14,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,18 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 13,
-      "from": 12,
-      "reason": "Book armed porters, linked arrivals, live springs and shot-popping bellows from the second circuit, with gusts, presses and updrafts.",
-      "summary": {
-        "coins": [6262, 6259],
-        "end": [3539, 3557],
-        "levelSeconds": [[25.491666666666667], [25.641666666666666]],
-        "score": [6261620, 6270490]
-      },
+      "rules": 14,
+      "from": 13,
+      "reason": "Second and third circuits bring their own bosses, duet scripts and six new projectile paths. Keep returns and give each attack its own beat.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 12,
+        "baselineRules": 13,
         "rows": 72,
         "outside": []
       }
@@ -122,7 +117,7 @@
     [2268, "L"],
     [2307, "L"],
     [2346, "L"],
-    [2836, "L"],
+    [2831, "L"],
     [2853, "R"],
     [2890, "R"],
     [3077, "L"],
@@ -152,11 +147,11 @@
     [2280, "d4647023a6ae9d82", "674b99964c68fc58"],
     [2400, "2795881f9091bbcc", "49acf08a75010b4c"],
     [2520, "eec5568ec26a4518", "37e8b451b1491178"],
-    [2640, "32097cc9f6d6ae40", "0169c088d76eedf4"],
-    [2760, "6e11d3a83c2a6ac4", "e4833f68e74168dc"],
-    [2880, "f77c0323560b2cee", "9e7e7f3e0dda9c6c"],
-    [3000, "1156e73f951c4b62", "1bb807347a1198ec"],
-    [3120, "94d529a8901b19fc", "19c8f6d0323e59c4"],
+    [2640, "f04d4de2afabc2dc", "0169c088d76eedf4"],
+    [2760, "9013a8f1f0aa2ad8", "e4833f68e74168dc"],
+    [2880, "e7b5e809f24a3d96", "29c0d5f8d3c55514"],
+    [3000, "2801ecf9fa75455e", "1bb807347a1198ec"],
+    [3120, "94d529a8901b19fc", "c0e03478940df5e4"],
     [3240, "c6e99f3465c9da3c", "741638a5c04d5548"],
     [3360, "7c368480ef29d0a4", "61c9b55d3fa9ee26"],
     [3480, "23b077c011dcb934", "741638a5c04d5548"]

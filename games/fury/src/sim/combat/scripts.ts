@@ -28,10 +28,16 @@ export function enlist(
   return enemy;
 }
 
-/** Lobs a shot at the pony. The sun has no junk to throw, only children. */
+function loadedBarrel(e: Enemy) {
+  if (e.kind !== 'boss') return null;
+  const act = bossAct(e.actor);
+  return e.ammo === 1 && act.second ? act.second : act.muzzle;
+}
+
+/** Only the first Sun throws a scale copy of itself. The others have their own eggs. */
 function throwShot(s: FuryState, e: Enemy, arrive: number, span: number) {
   const solar = e.actor === 'sun';
-  const nozzle = e.kind === 'boss' ? bossAct(e.actor).muzzle : null;
+  const nozzle = loadedBarrel(e);
   const from = nozzle ? PERCH - nozzle.inset : THROW_FROM;
   const shot = enlist(s, {
     at: arrive,
@@ -52,6 +58,7 @@ function throwShot(s: FuryState, e: Enemy, arrive: number, span: number) {
           apex: nozzle.apex,
           height: nozzle.height,
           skip: nozzle.skip,
+          ...(nozzle.flight ? { flight: nozzle.flight } : {}),
         }
       : { type: 'lob', span, apex: 190 },
     next: 0,
@@ -90,8 +97,10 @@ function stepThrower(s: FuryState, e: Enemy) {
 }
 
 /** Leave one thumb a fifth of a second even after rounding to a tick. */
+const BOOKING_GAP = 0.205;
+
 function near(note: Note, side: Side, at: number) {
-  return note.side === side && Math.abs(note.at - at) < 0.205;
+  return note.side === side && Math.abs(note.at - at) < BOOKING_GAP;
 }
 
 function busy(s: FuryState, side: Side, at: number) {
@@ -119,7 +128,11 @@ function makeWay(s: FuryState, boss: Enemy, at: number) {
 
 /** A packed chorus must not leave a thrown egg hanging in the air for five seconds. */
 function quietBeat(s: FuryState, boss: Enemy, after: number) {
-  let at = nextBeat(s.grid, after);
+  // A second barrel or charge must not steal the first round’s beat, even
+  // when an early counter has already taken that round out of the queue.
+  const earliest =
+    s.stop >= s.route.length ? Math.max(after, boss.at + BOOKING_GAP) : after;
+  let at = nextBeat(s.grid, earliest);
   while (s.enemies.some((e) => e !== boss && near(e, boss.side, at)))
     at += s.grid.beat;
   if (!s.chart.some((n) => near(n, boss.side, at))) return at;
@@ -139,8 +152,10 @@ function pitch(s: FuryState, e: Enemy) {
   }
   const beat = s.grid.beat;
   const at = quietBeat(s, e, s.time + lobSpan(beat));
+  if (s.stop >= s.route.length) e.at = at;
   throwShot(s, e, at, at - s.time);
-  e.ammo -= 1;
+  // Cracking the last shell on entry knocks the second egg out of the queue.
+  e.ammo = hit && e.hard ? 0 : e.ammo - 1;
   e.next = s.time + beat;
 }
 
@@ -167,8 +182,14 @@ function otherPerchFree(s: FuryState, boss: Enemy) {
   return !s.enemies.some((e) => e !== boss && e.kind === 'boss');
 }
 
+/** The late act's recovery can run out while the performer is still sliding back. */
+function readyAtPerch(s: FuryState, e: Enemy) {
+  if (e.path.type !== 'hold' || s.time < e.next) return false;
+  return s.stop < s.route.length || !e.shove || e.d === PERCH;
+}
+
 function stepBoss(s: FuryState, e: Enemy) {
-  if (e.path.type !== 'hold' || s.time < e.next) return;
+  if (!readyAtPerch(s, e)) return;
   if (e.ammo > 0) return pitch(s, e);
   const moves = bossAct(e.actor).moves;
   const move = moves[(e.count - 1) % moves.length];

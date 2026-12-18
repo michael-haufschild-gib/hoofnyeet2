@@ -1,3 +1,4 @@
+import { ENCORE_CAST, ENCORE_ROUNDS, ENCORE_SHEETS } from './encores';
 import { LOCAL_CAST, LOCAL_SHEETS } from './locals';
 import { TOURISTS } from '../gear/tourists';
 
@@ -61,6 +62,7 @@ export const SHEETS = {
   'post/gut': 224,
   'post/clock': 224,
   ...LOCAL_SHEETS,
+  ...ENCORE_SHEETS,
 } as const;
 
 /** Name of one character sheet. */
@@ -342,6 +344,8 @@ export const ACTORS = {
   sun: solo('carnage/nuclear-cloud', 'the Sun', 0, 'float', 420, 0xffa53a),
   ...TOURISTS,
   ...LOCAL_CAST,
+  ...ENCORE_CAST,
+  ...ENCORE_ROUNDS,
 } as const satisfies Record<string, ActorDef>;
 
 /** Stable key of one cast member. */

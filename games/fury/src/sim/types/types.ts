@@ -1,3 +1,4 @@
+import type { Lob } from './lob';
 import type { TrackId } from '../chart/music';
 import type { ActorId } from '../content/roster';
 import type { MutatorId } from '../gear/mutators';
@@ -30,7 +31,7 @@ export type Path =
   | { type: 'march' }
   | { type: 'dash' }
   | { type: 'swoop' }
-  | { type: 'lob'; span: number; apex: number; height?: number; skip?: boolean }
+  | Lob
   | { type: 'hold'; d: number }
   | { type: 'lunge'; d: number; span: number }
   | {

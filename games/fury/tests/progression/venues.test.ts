@@ -118,7 +118,8 @@ void test('a short route books the clock’s actual company without moving its S
   assert.deepEqual(venueAt(route, 3), venueAt(ROUTE, 23));
   assert.deepEqual(venueAt(route, 6), venueAt(ROUTE, 35));
   assert.equal(bossAt(route, 3).actor, 'cuckoo');
-  assert.equal(bossAt(route, 5).actor, 'sun');
+  assert.equal(bossAt(route, 5).actor, 'blueSun');
+  assert.equal(bossAt(route, 8).actor, 'brenda');
   assert.equal(venueAt(route, 8).title, 'The Yolk Belt');
   assert.equal(venueAt([], 0).title, 'Borrowed Farm');
   const visits = new Set<string>();

@@ -75,8 +75,13 @@ void main() {
   float cover = max(fire * 0.96, min(1.0, rim)) * (1.0 - base.a) * uReach.z;
   // On a rampage the pony itself runs hot, light crawling up its hide.
   float band = 0.5 + 0.5 * sin(at.y * 0.07 - t * 11.0);
-  vec3 skin = base.rgb + base.a * rage * band * vec3(0.32, 0.18, 0.03);
-  skin = mix(skin, vec3(base.a), flare * 0.8);
+  // Keep outlines legible through the flash. Scale luma thresholds and
+  // headroom by coverage so thin mane strands stay premultiplied.
+  float luma = dot(base.rgb, vec3(0.25, 0.625, 0.125));
+  float paint = smoothstep(0.04 * base.a, 0.54 * base.a + 0.0001, luma);
+  vec3 heat = vec3(0.49, 0.27, 0.05) * rage * band;
+  vec3 light = mix(heat, vec3(0.74), flare) * mix(0.08, 1.0, paint);
+  vec3 skin = base.rgb + (vec3(base.a) - base.rgb) * light;
   finalColor = vec4(skin + mix(edge, flame, fire) * cover, base.a + cover);
 }
 `;

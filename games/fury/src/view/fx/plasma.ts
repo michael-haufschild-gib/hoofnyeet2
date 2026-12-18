@@ -1,8 +1,4 @@
-import { Mesh, Shader } from 'pixi.js';
-import {
-  MESH_VERTEX,
-  unitQuad,
-} from '../../../../../packages/render/src/index';
+import { centredEffect } from './quad';
 
 // Work in multiples of the spill diameter, not device pixels. A twenty-pixel
 // spark and the sweeping theatre version can run from the same GL program.
@@ -80,33 +76,12 @@ interface Point {
 /** One pair of moving sockets, one narrow sliver of shaded pixels. Reverse
  * the sockets to send the current home. The path has no history buffer. */
 export class Plasma {
-  readonly view = new Mesh({
-    label: 'plasma',
-    geometry: unitQuad(-0.5, -0.5),
-    shader: Shader.from({
-      // highp keeps the stripes sharp along a long arc; WebGL2 has it in
-      // every fragment stage.
-      gl: {
-        vertex: MESH_VERTEX,
-        fragment: RAY,
-        preferredFragmentPrecision: 'highp',
-      },
-      resources: {
-        plasma: {
-          uArc: { value: new Float32Array([1, 0, 0, 0]), type: 'vec4<f32>' },
-          uDetail: { value: 1, type: 'f32' },
-        },
-      },
-    }),
+  readonly view = centredEffect('plasma', RAY, {
+    plasma: {
+      uArc: { value: new Float32Array([1, 0, 0, 0]), type: 'vec4<f32>' },
+      uDetail: { value: 1, type: 'f32' },
+    },
   });
-
-  constructor() {
-    // Mesh borrows both. The program itself is still shared with other bolts.
-    this.view.once('destroyed', () => {
-      this.view.shader?.destroy();
-      this.view.geometry.destroy(true);
-    });
-  }
 
   draw(
     from: Point,

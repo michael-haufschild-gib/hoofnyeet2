@@ -14,7 +14,7 @@ import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
 import { enterStage, fitHeadliner } from '../headliners/dais';
-import { SunDisc } from '../shaders/sun';
+import { SunDisc } from '../fx/sun';
 import { alleyRise, alleyScale } from './alley';
 import { cloakAlpha, flightTurn, gaitPose, tintFor } from './motion';
 import { wardrobe } from './pages';
@@ -22,6 +22,8 @@ import { carryLob, Pitch, type Release } from './pitch';
 import { Player } from './player';
 import { PERFORMERS } from './roles';
 import { approachDepth, approachFloor, approachLane } from './runway';
+
+type Picture = Sprite | SunDisc['view'];
 
 function picture(e: Enemy, art: FuryArt) {
   const actor = e.actor;
@@ -39,7 +41,7 @@ function picture(e: Enemy, art: FuryArt) {
 /** One ticket owns one costume. Its centre is the pivot used for hits, shadows and exits. */
 export class CastMember {
   readonly sprite: Container;
-  readonly player: Sprite | Player | Headliner;
+  readonly player: Picture | Player | Headliner;
   readonly pitch: Pitch | null;
   release: Release | null = null;
   readonly actor: ActorId;
@@ -67,7 +69,7 @@ export class CastMember {
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
     const player = held ?? this.disc?.view ?? picture(e, art);
     this.player = player;
-    this.sprite = player instanceof Sprite ? player : player.view;
+    this.sprite = 'view' in player ? player.view : player;
     if (player instanceof Sprite) player.anchor.set(0.5);
     if (player instanceof Headliner) this.sprite.pivot.y = -this.def.h * 0.47;
     this.lane = approachLane(s, e);
@@ -102,11 +104,11 @@ export class CastMember {
     s: FuryState,
     e: Enemy,
     time: number,
-    image: Sprite,
+    image: Picture,
     span: number,
   ) {
     const { sprite, shadow, def, at, disc } = this;
-    if (disc) disc.update(time, 1, s.stop >= SUN_LAP ? 1 : 0);
+    if (disc) disc.update(time, s.stop >= SUN_LAP ? 1 : 0);
     else if (image.texture.width <= 1) image.texture = this.art.actor(e.actor);
     const gait =
       e.kind === 'shot' ? { lift: 0, tilt: 0 } : gaitPose(def, e, at, time);

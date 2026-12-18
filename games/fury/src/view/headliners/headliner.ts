@@ -14,7 +14,7 @@ import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
 import { Grinder } from '../openers/grinder';
-import { SunDisc } from '../shaders/sun';
+import { SunDisc } from '../fx/sun';
 import { Player } from '../players/player';
 import { HeadlinerPerformance, type HeadlinerHit } from './performance';
 
@@ -160,9 +160,9 @@ export class Headliner {
     this.shot = prop;
     this.shot.visible = false;
     this.shot.label = 'loaded';
-    this.scale =
-      this.performance.shotHeight /
-      (prop instanceof Sprite ? prop.texture.height : 100);
+    const height =
+      shot instanceof Player ? 100 : (this.child?.view.texture ?? shot).height;
+    this.scale = this.performance.shotHeight / height;
     this.mount();
   }
 
@@ -170,7 +170,7 @@ export class Headliner {
   private mount() {
     if (this.gullet) this.view.addChild(this.gullet.view);
     if (this.disc) {
-      this.disc.view.setSize(this.mother ? 124 : actorDef('sun').h);
+      this.disc.view.scale.set(this.mother ? 124 : actorDef('sun').h);
       this.view.addChild(this.disc.view);
     }
     this.view.addChild(this.puppet.view, this.shot);
@@ -221,8 +221,8 @@ export class Headliner {
       (w[5] ?? 0) + x * (w[1] ?? 0) + y * d,
     );
     this.disc.view.rotation = Math.atan2(-c, d);
-    this.disc.update(time, 1, this.cold);
-    this.child?.update(time, 1, this.cold);
+    this.disc.update(time, this.cold);
+    this.child?.update(time, this.cold);
   }
 
   /** Draw the frame at the caller’s render time, including the live projectile before release. @hot */

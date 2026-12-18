@@ -2,6 +2,7 @@ import { Sprite, type Texture } from 'pixi.js';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
+import type { CastMember } from './member';
 import { Player } from './player';
 
 /** What is left of an attacker's sprite when the director takes it away. */
@@ -21,25 +22,20 @@ export interface Remains {
 /** Use a portrait for a super's meal, but let a launched actor keep its moving joints. */
 export function fallen(
   actor: ActorId,
-  body: Player | Sprite | Headliner,
+  body: CastMember['player'],
   art: FuryArt,
   struck: boolean,
   tumble: boolean,
 ): Remains {
-  const sprite = body instanceof Sprite ? body : body.view;
+  const rigged = 'view' in body;
+  const sprite = rigged ? body.view : body;
   const size = body instanceof Headliner ? actorDef(actor).h : 100;
   return {
-    texture:
-      !(body instanceof Sprite) || actor === 'sun'
-        ? art.actor(actor)
-        : body.texture,
+    texture: body instanceof Sprite ? body.texture : art.actor(actor),
     x: sprite.x,
     y: sprite.y,
-    width:
-      body instanceof Sprite
-        ? Math.abs(sprite.width)
-        : Math.abs(sprite.scale.x) * size,
-    height: body instanceof Sprite ? sprite.height : sprite.scale.y * size,
+    width: rigged ? Math.abs(sprite.scale.x) * size : sprite.width,
+    height: rigged ? sprite.scale.y * size : sprite.height,
     flip: Math.sign(sprite.scale.x) || 1,
     blood: actorDef(actor).blood,
     rotation: sprite.rotation,

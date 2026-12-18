@@ -44,7 +44,7 @@ export class Arena {
   readonly rain: GoreRain;
   /** Called with the world x of every organ that hits the track. */
   onSplat: (x: number) => void = () => {};
-  readonly doom = new DoomSun();
+  readonly doom: DoomSun;
   readonly omens: Omens;
   private readonly flyby: Flyby;
   readonly radar: Radar;
@@ -71,6 +71,7 @@ export class Arena {
     roll: () => number,
   ) {
     this.host = host;
+    this.doom = new DoomSun(host.renderer);
     this.ground = new Ground(host);
     this.crowd = new Crowd(art);
     this.props = new Props(art, roll);

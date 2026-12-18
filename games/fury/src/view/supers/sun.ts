@@ -1,6 +1,6 @@
 import { Graphics } from 'pixi.js';
 import type { Side } from '../../sim/types/types';
-import { SunDisc } from '../shaders/sun';
+import { SunDisc } from '../fx/sun';
 import { Weapon, type Theatre, type Victim } from './weapon';
 
 const LIFE = 1.8;
@@ -63,13 +63,13 @@ export class Sun extends Weapon {
     const power = Math.min(1, arrive * 1.5) * (1 - leave);
     const size =
       460 * (0.6 + 0.4 * settle) * (1 + Math.sin(this.age * 17) * 0.03);
-    this.disc.view.setSize(size, size);
+    this.disc.view.scale.set(size);
     const high = Math.max(230, Math.min(330, this.sky * 0.68));
     this.disc.view.position.set(
       this.side * Math.min(370, this.span * 0.68),
       -high - 700 * (1 - settle) - 900 * leave * leave,
     );
-    this.disc.update(this.age, 1);
+    this.disc.update(this.age);
     this.glow
       .clear()
       .ellipse(this.side * 400, 6, 420, 26)

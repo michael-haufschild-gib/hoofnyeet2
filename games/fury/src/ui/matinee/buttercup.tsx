@@ -1,5 +1,6 @@
+import { attachAt, holdPose, placeCel } from './pose';
 import { ButtercupFace } from './face';
-import { attachAt, placeCel, REEL, type CartoonCel } from './take';
+import { REEL, type CartoonCel } from './take';
 
 type Pony = CartoonCel['pony'];
 
@@ -76,22 +77,37 @@ function Mane({ p }: { p: Pony }) {
   );
 }
 
-function Tail({ p }: { p: Pony }) {
-  const { t, itch, buck, crouch, glance } = p;
-  const wave = Math.sin((t * Math.PI * 12) / REEL);
-  const trail = Math.sin((t * Math.PI * 12) / REEL - 0.84);
-  const wag = 12 * wave + 62 * itch + 68 * buck - 28 * crouch + 18 * glance;
+function Tail({ cel }: { cel: CartoonCel }) {
+  const { pony, lamb, t } = cel;
+  const { bite, mouth } = lamb;
+  const phase = (t * Math.PI * 10) / REEL;
+  const trail = Math.sin(phase - 0.84);
+  const root = attachAt(pony.chest, -132, -12);
+  const dx = 960 - mouth.x - root.x;
+  const dy = mouth.y - root.y;
+  const whip =
+    holdPose(t, 0.68, 0.79, 0.81, 1.2) + holdPose(t, 5.22, 5.41, 5.69, 6);
+  const wave =
+    0.26 * Math.sin(phase) +
+    0.87 * pony.buck +
+    1.09 * whip -
+    0.42 * pony.crouch -
+    0.29;
+  // The tip is caught between the incisors until the tail whips free.
+  const angle = (1 - bite) * wave + bite * Math.atan2(-dy, -dx);
+  const reach = 0.91 * (1 - bite) + (bite * Math.hypot(dx, dy)) / 142;
   return (
-    <g transform={`translate(-132 -12) rotate(${wag - 12})`}>
+    <g transform={placeCel({ ...root, angle })}>
       <g
-        transform={`translate(-43 34) rotate(${-36 + trail * 11}) scale(.6 .9)`}
+        transform={`translate(-43 34) rotate(${-36 + trail * 11 + 31 * bite}) scale(.6 .9)`}
       >
         {LOCK}
       </g>
-      <g transform={`rotate(${trail * 8}) scale(.85 .96)`}>
+      <g transform={`scale(${reach} ${0.96 - 0.47 * bite})`}>
         <Locks bend={trail * 12} />
       </g>
       <path
+        transform={`scale(1 ${1 - bite})`}
         d="M-39 -39Q-66 -77 -109 -28Q-59 -89 -39 -39Z"
         fill="url(#cel-flame)"
         strokeWidth="4"
@@ -233,12 +249,11 @@ function Leg({ p, front, near }: { p: Pony; front: boolean; near: boolean }) {
 }
 
 /** Hind and fore legs solve back from the sole so an acting beat never lifts a planted foot. */
-export function Buttercup({ p }: { p: Pony }) {
+export function Buttercup({ cel }: { cel: CartoonCel }) {
+  const p = cel.pony;
   return (
     <g transform="translate(960 0) scale(-1 1)">
-      <g transform={placeCel(p.chest)}>
-        <Tail p={p} />
-      </g>
+      <Tail cel={cel} />
       <Leg p={p} front={false} near={false} />
       <Leg p={p} front near={false} />
       <g transform={placeCel(p.chest)}>{BODY}</g>

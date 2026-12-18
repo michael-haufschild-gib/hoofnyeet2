@@ -1,61 +1,8 @@
+import { holdPose } from './pose';
 import { ease } from '../../../../../packages/core/src/index';
-import { holdPose, placeCel, REEL, type CartoonCel } from './take';
+import { BOOT, KICK, REEL, RIP, type CartoonCel } from './take';
 
-const PETALS = [0, 51, 103, 154, 206, 257, 309];
-
-function Daisy({ cel }: { cel: CartoonCel }) {
-  const { t, lamb } = cel;
-  const wobble = Math.sin((t * Math.PI * 24) / REEL);
-  const nudge = lamb.sniff * (1 + 0.19 * Math.sin(t * 22));
-  const stretch = 1 + 0.42 * nudge;
-  const { flower, rest: ground } = cel;
-  const sideEye =
-    holdPose(t, 19.32, 19.65, 21.1, 21.37) -
-    holdPose(t, 20.41, 20.48, 20.59, 20.77);
-  const dx = -73 * stretch;
-  const dy = -34 + wobble * 6 * (1 - ground) + nudge * 9;
-  return (
-    <g transform={placeCel(flower)} strokeWidth="4">
-      <path d={`M3 0Q-57 5 ${dx} ${dy}`} fill="none" strokeWidth="11" />
-      <path
-        d={`M3 0Q-57 5 ${dx} ${dy}`}
-        fill="none"
-        stroke="#aaca29"
-        strokeWidth="5"
-      />
-      <path d="M-28 -3Q-26 -22 -48 -24Q-51 -8 -28 -3Z" fill="#71c82a" />
-      <g
-        transform={`translate(${dx} ${dy}) rotate(${wobble * 10 * (1 - ground) + 39 * nudge})`}
-      >
-        {PETALS.map((angle) => (
-          <ellipse
-            key={angle}
-            transform={`rotate(${angle})`}
-            cy="-18"
-            rx="10"
-            ry="16"
-            fill="url(#cel-eye)"
-          />
-        ))}
-        <circle r="13" fill="url(#cel-brass)" />
-        <circle cx="-4" cy="-5" r="3" stroke="none" fill="#fffeed" />
-        {sideEye > 0 && (
-          <g transform={`scale(1 ${sideEye})`}>
-            <circle r="13" fill="url(#cel-eye)" />
-            <ellipse
-              cx="-3"
-              rx="7"
-              ry="10"
-              fill="url(#cel-coffee)"
-              strokeWidth="2"
-            />
-            <circle cx="-5" cy="-4" r="3" fill="#fffee4" stroke="none" />
-          </g>
-        )}
-      </g>
-    </g>
-  );
-}
+const ANGLES = [0, 51, 103, 154, 206, 257, 309];
 
 const POP = (
   <path
@@ -64,23 +11,20 @@ const POP = (
   />
 );
 
-function Puff({ progress, small }: { progress: number; small: boolean }) {
+function Puff({ progress }: { progress: number }) {
   const u = ease.outCubic(progress);
   const tail = 1 - progress;
   const zoom = ease.outQuad(progress * 5) * (1 - ease.inQuad(progress));
-  const drop = small ? 'url(#cel-cherry)' : 'url(#cel-wool)';
+
   return (
-    <g transform={`scale(${small ? 0.51 : 1})`}>
-      <g
-        transform={`rotate(${-8 + 14 * u}) scale(${zoom})`}
-        fill={small ? '#ed2240' : '#ffb218'}
-      >
+    <g>
+      <g transform={`rotate(${-8 + 14 * u}) scale(${zoom})`} fill="#ffb218">
         {POP}
         <g fill="#fff7b8" transform="scale(.6)">
           {POP}
         </g>
       </g>
-      {PETALS.map((a, n) => (
+      {ANGLES.map((a, n) => (
         <g
           key={a}
           transform={`translate(0 ${108 * progress * progress}) rotate(${a})`}
@@ -90,7 +34,7 @@ function Puff({ progress, small }: { progress: number; small: boolean }) {
           >
             <path
               d="M0 25Q-4 9 -12 2C-25 -26 23 -34 16 -4Q3 8 0 25Z"
-              fill={drop}
+              fill="url(#cel-wool)"
               strokeWidth="5"
             />
             <ellipse rx="5" ry="3" cx="-4" cy="-10" fill="#fff" stroke="none" />
@@ -101,24 +45,108 @@ function Puff({ progress, small }: { progress: number; small: boolean }) {
   );
 }
 
-/** The bloom drops into the dust and lies there until the lamb picks it up. */
-export function Business({ cel }: { cel: CartoonCel }) {
-  const { t, pony, lamb } = cel;
-  const gone = holdPose(t, 0.15, 0.51, 1.29, 1.79);
-  const spark = holdPose(t, 7.32, 7.8, 8.67, 8.99);
+function Spray({ age }: { age: number }) {
+  if (age <= 0 || age >= 1) return null;
+  const radius = ease.outCubic(age);
+  return (
+    <g strokeWidth="3.7" fill="url(#cel-cherry)">
+      {ANGLES.map((a, i) => {
+        const distance = radius * (121 + 67 * (i % 3));
+        return (
+          <g
+            key={a}
+            transform={`translate(0 ${309 * age * age}) rotate(${a + 17})`}
+          >
+            <g transform={`translate(0 ${-distance}) scale(${1 - age})`}>
+              <path d="M-9 -2C-16 -32 16 -35 12 -8Q9 7 0 47Q0 17 -9 -2Z" />
+              <ellipse
+                cy="-13"
+                cx="-3"
+                rx="3"
+                ry="5"
+                fill="#ffb2bb"
+                stroke="none"
+              />
+              <ellipse cy="-43" cx="7" rx="6" ry="11" />
+              <ellipse cy="28" cx="17" rx="6" ry="9" />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function Drip({ t }: { t: number }) {
+  const drop = ease.linear((t - 5.08) / 0.29);
+  const tap = holdPose(t, 5.34, 5.43, 5.48, 5.59);
+  const puddle = holdPose(t, 4.94, 5.06, 6.29, 6.8);
+  if (!puddle) return null;
+  return (
+    <g fill="url(#cel-cherry)" strokeWidth="3">
+      {drop > 0 && drop < 1 && (
+        <g
+          transform={`translate(${640 - 10 * drop} ${446 + 83 * drop * drop})`}
+        >
+          <path d="M1 -15C7 -3 16 12 0 12Q-15 11 1 -15Z" />
+          <circle cx="-2" cy="1" r="3" fill="white" stroke="none" />
+        </g>
+      )}
+      <g transform={`translate(633 535) scale(${puddle})`}>
+        <path d="M-32 3C-61 -15 -27 -5 -21 -10C-12 -16 41 -1 30 4Q56 11 16 10Q-30 16 -32 3Z" />
+        <ellipse rx="9" ry="4" cx="48" cy="-3" />
+        <ellipse rx="7" ry="3" cx="-54" cy="11" />
+        <path d="M-24 -2L-17 -3M-2 6L8 6" stroke="#ffb593" />
+        <path
+          transform={`scale(${tap})`}
+          d="M-12 1L-18 -22L-8 -10L-7 -38L0 -23L21 -38L9 -4"
+        />
+      </g>
+    </g>
+  );
+}
+
+function Shards({ cel }: { cel: CartoonCel }) {
+  const { t } = cel;
+  const strike = t < 3 ? KICK : BOOT;
+  const age = (t - strike) / 0.36;
   return (
     <g>
-      <Daisy cel={cel} />
-      {gone > 0 && (
+      {age >= 0 && age < 1 && (
+        <g transform="translate(667 362)">
+          <Puff progress={age} />
+        </g>
+      )}
+      <g transform="translate(554 239)">
+        <Spray age={(t - RIP) / 0.68} />
+      </g>
+      <g transform="translate(670 394)">
+        <Spray age={(t - BOOT) / 0.55} />
+      </g>
+    </g>
+  );
+}
+
+/** Each burst starts where the hoof or teeth made contact. */
+export function Business({ cel }: { cel: CartoonCel }) {
+  const { t, pony, lamb } = cel;
+  const love =
+    holdPose(t, 0, 0.11, 0.23, 0.35) + holdPose(t, 7.1, 7.29, 7.33, 7.46);
+  const spark = holdPose(t, 1.76, 1.89, 2.16, 2.31);
+  const nip =
+    holdPose(t, 0.23, 0.27, 0.31, 0.38) + holdPose(t, 3.14, 3.19, 3.24, 3.33);
+  return (
+    <g>
+      {love > 0 && (
         <use
           href="#cel-heart"
-          transform={`translate(789 ${285 - 62 * (t - 0.15)}) rotate(-14) scale(${1.7 * gone})`}
+          transform={`translate(${lamb.head.x + 44} ${lamb.head.y - 117 * love}) rotate(-14) scale(${1.42 * love})`}
         />
       )}
       {spark > 0 && (
         <g transform={`translate(172 109) scale(${spark})`}>
           <use href="#cel-twinkle" transform="scale(1.5)" />
-          <use href="#cel-twinkle" transform="translate(206 109)" />
+          <use href="#cel-twinkle" transform="translate(236 93)" />
           <use href="#cel-twinkle" transform="translate(-45 39) scale(.72)" />
         </g>
       )}
@@ -129,21 +157,16 @@ export function Business({ cel }: { cel: CartoonCel }) {
           strokeWidth="4"
         />
       )}
-      {t >= 5.33 && t < 5.8 && (
-        <g transform="translate(664 361)">
-          <Puff progress={(t - 5.33) / 0.47} small={false} />
+      {nip > 0 && (
+        <g
+          transform={`translate(${lamb.mouth.x - 17} ${lamb.mouth.y}) scale(${nip * 0.29})`}
+          fill="#ffda42"
+        >
+          {POP}
         </g>
       )}
-      {t >= 11.45 && t < 11.87 && (
-        <g transform={placeCel(lamb.eye)}>
-          <Puff progress={(t - 11.45) / 0.42} small />
-        </g>
-      )}
-      {t >= 16.24 && t < 16.67 && (
-        <g transform="translate(788 445)">
-          <Puff progress={(t - 16.24) / 0.43} small={false} />
-        </g>
-      )}
+      <Drip t={t} />
+      <Shards cel={cel} />
     </g>
   );
 }
@@ -154,7 +177,7 @@ export function Chaff({ cel }: { cel: CartoonCel }) {
   const wind = (camera.x - 480) * 0.27;
   return (
     <g stroke="none" fill="#fff28c">
-      {PETALS.map((a) => {
+      {ANGLES.map((a) => {
         const u = (t / REEL + a / 351) % 1;
         const x = 1040 * u - wind;
         const y = 130 + a * 0.83 + 32 * Math.sin(15 * u);

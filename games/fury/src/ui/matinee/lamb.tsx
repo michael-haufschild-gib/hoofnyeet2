@@ -1,4 +1,5 @@
-import { holdPose, placeCel, REEL, type CartoonCel } from './take';
+import { holdPose, placeCel } from './pose';
+import { REEL, type CartoonCel } from './take';
 
 type Lamb = CartoonCel['lamb'];
 
@@ -35,8 +36,8 @@ const SCALP = (
 
 function Coat({ cel }: { cel: CartoonCel }) {
   const { t, wool, size, lamb } = cel;
-  const settle = holdPose(t, 6.47, 6.61, 6.66, 6.99) + lamb.hit;
-  const squish = 1 - 0.29 * settle - 0.16 * lamb.brace;
+  const settle = holdPose(t, 1.58, 1.68, 1.72, 1.89);
+  const squish = 1 - 0.29 * settle - 0.16 * lamb.brace * (1 - lamb.naked);
   return (
     <g
       transform={`${placeCel(wool)} scale(${size / squish} ${size * squish})`}
@@ -60,7 +61,7 @@ function Coat({ cel }: { cel: CartoonCel }) {
         fill="#dd7473"
         opacity=".39"
       />
-      {cel.worn > 0.5 && (
+      {lamb.naked > 0.5 && (
         <path
           d="M-39 21Q-21 3 -4 16T27 9"
           stroke="#fffbdf"
@@ -73,20 +74,20 @@ function Coat({ cel }: { cel: CartoonCel }) {
 }
 
 function LambLeg({ l, fore, far }: { l: Lamb; fore: number; far: number }) {
-  const { t, fly, trot, tug, brace, hit, land, pick } = l;
-  const swing = Math.sin(t * 8 + fore * 1.6) * far;
+  const { t, loft, trot, tug, brace, hit, land, bite } = l;
+  const swing = Math.sin(t * 20 + fore * 1.6) * far;
   const reach =
-    swing * trot * 0.66 +
-    fore * Math.sin(Math.PI * fly) * 1.3 -
-    0.43 * tug +
+    swing * (trot * 0.66 + tug * 0.48) +
+    fore * loft * 1.3 -
+    0.39 * tug +
     fore * (0.24 - far * 0.08);
   const bottom =
     73 -
     18 * brace -
     33 * (hit + land) -
-    27 * pick * (fore === -1 ? 1 : 0) -
+    14 * bite * (fore === -1 ? 1 : 0) -
     20 * Math.max(0, swing) * trot +
-    12 * l.sniff;
+    11 * bite;
   const knee = 5 * fore + 14 * (brace + hit + land) * fore;
   const hip = 39 * fore + far * 14;
   return (
@@ -109,11 +110,13 @@ const PUPIL = (
   </g>
 );
 
-function Look({ l, far }: { l: Lamb; far: boolean }) {
-  const away = !far && l.t > 11.45 && l.t < 16.28;
-  const long = 1 + 0.58 * l.spit;
-  const mad = l.mad;
-  const recoil = holdPose(l.t, 6.28, 6.54, 7.75, 9.72);
+function Look({ l, far, gold }: { l: Lamb; far: boolean; gold: boolean }) {
+  const { mad, t, tug } = l;
+  const panic =
+    holdPose(t, 1.44, 1.77, 2.24, 2.48) + holdPose(t, 4.3, 4.49, 5.74, 6.05);
+  const flank = holdPose(t, 1.7, 1.88, 2, 2.28);
+  const gum = holdPose(t, 4.87, 5.16, 5.31, 5.55);
+  const up = gold ? holdPose(t, 5.13, 5.25, 5.66, 5.84) : 0;
   return (
     <g
       transform={far ? 'translate(-41 -7) scale(.72 .84)' : 'translate(-6 -5)'}
@@ -121,31 +124,19 @@ function Look({ l, far }: { l: Lamb; far: boolean }) {
       {l.lid > 0.68 ? (
         <path d="M-16 5Q-1 -11 16 6" fill="none" />
       ) : (
-        <g transform={`scale(${long} ${1 - l.lid})`}>
-          <ellipse
-            rx="18"
-            ry="25"
-            fill={away ? '#680827' : 'url(#cel-eye)'}
-            strokeWidth="4"
-          />
-          {!away && (
-            <g
-              transform={`translate(${-4 + 6 * l.pick} ${-4 + 8 * l.pick + 5 * mad}) scale(${1 - recoil * 0.44})`}
-            >
-              {PUPIL}
-            </g>
-          )}
-          {away && (
-            <path
-              d="M-9 18Q-11 46 -6 43Q-3 42 -3 32Q2 44 4 33L7 17Z"
-              fill="url(#cel-cherry)"
-              strokeWidth="2"
-            />
-          )}
+        <g
+          transform={`scale(${1 + 0.11 * panic} ${(1 - l.lid) * (1 + 0.12 * panic)})`}
+        >
+          <ellipse rx="18" ry="25" fill="url(#cel-eye)" strokeWidth="4" />
+          <g
+            transform={`translate(${-5 + 14 * flank + 3 * gum + (far ? 12 : 2) * up} ${-5 + 15 * (flank + gum) + 9 * l.riding - 17 * up}) scale(${1 - 0.44 * panic - 0.17 * tug})`}
+          >
+            {PUPIL}
+          </g>
         </g>
       )}
       <path
-        d={`M-18 ${-34 + 24 * mad - 5 * recoil}Q-6 ${-45 + 34 * mad - 10 * recoil} 19 ${-33 + mad * 5}`}
+        d={`M-18 ${-34 + 25 * mad - 5 * panic}Q-6 ${-45 + 34 * mad - 10 * panic} 19 ${-33 + mad * 5}`}
         fill="none"
         strokeWidth="6"
       />
@@ -154,10 +145,12 @@ function Look({ l, far }: { l: Lamb; far: boolean }) {
 }
 
 function Muzzle({ l }: { l: Lamb }) {
-  const { t, mad, fly, hit } = l;
-  const yelp =
-    Math.sin(Math.PI * fly) + holdPose(t, 6.56, 6.99, 8.8, 9.2) + hit;
-  const lip = mad + yelp > 0.5;
+  const { t, loft, hit } = l;
+  const lick = 1 - holdPose(t, 0.01, 0.23, 7.17, 7.48);
+  const gulp =
+    holdPose(t, 0.01, 0.18, 0.22, 0.3) + holdPose(t, 2.67, 2.93, 3.13, 3.21);
+  const yelp = holdPose(t, 4.35, 4.51, 5.42, 5.7);
+  const jaw = 6 + 17 * loft + 22 * gulp + 18 * yelp + 7 * hit + 6 * lick;
   return (
     <g>
       <ellipse
@@ -169,24 +162,33 @@ function Muzzle({ l }: { l: Lamb }) {
         stroke="none"
       />
       <path d="M10 21L13 17M19 20L22 16" stroke="#fff9d2" strokeWidth="3" />
-      <path d="M-43 20L-33 29Q-14 35 -4 22" fill="none" strokeWidth="4" />
-      {lip && (
-        <g transform={`translate(-23 34) scale(1 ${1 + yelp * 0.53})`}>
+      <g transform="translate(-33 34)">
+        <path
+          d={`M-24 -7Q-13 -14 30 -13Q39 ${jaw - 3} 12 ${jaw + 2}Q-14 ${jaw + 8} -24 -7Z`}
+          fill="#5e0c25"
+          strokeWidth="4"
+        />
+        <path
+          d={`M-7 ${jaw - 4}Q9 ${jaw - 13} 21 ${jaw - 3}Q11 ${jaw + 4} -7 ${jaw - 4}Z`}
+          fill="#ff6684"
+          stroke="none"
+        />
+        <g transform={`translate(7 8) scale(${lick})`}>
           <path
-            d="M-16 -5Q-6 -17 13 -8Q24 10 4 15Q-17 15 -16 -5Z"
-            fill="#650821"
+            d="M13 1Q-11 21 -26 8Q-59 -9 -56 11Q-44 36 -6 21Q15 15 13 1Z"
+            fill="url(#cel-gum)"
             strokeWidth="4"
           />
           <path
-            d="M-11 -4Q0 -11 10 -6L11 2Q5 5 2 3L1 -2L0 4L-9 5Z"
-            fill="white"
-            stroke="none"
+            d="M-43 9Q-34 8 -22 16"
+            stroke="#fffacb"
+            fill="none"
+            strokeWidth="3"
           />
-          <path d="M-6 9Q-4 4 9 10Q4 15 -6 9Z" fill="#ff7585" stroke="none" />
         </g>
-      )}
+      </g>
       <path
-        d="M-56 13Q-54 3 -33 10Q-27 16 -44 23Q-54 21 -56 13Z"
+        d="M-57 12Q-54 2 -33 9Q-28 14 -44 21Q-54 21 -57 12Z"
         fill="url(#cel-melon)"
         strokeWidth="3"
       />
@@ -194,14 +196,14 @@ function Muzzle({ l }: { l: Lamb }) {
   );
 }
 
-function LambHead({ l }: { l: Lamb }) {
+function LambHead({ l, gold }: { l: Lamb; gold: boolean }) {
   const { head, naked, t, mad, hit, smash } = l;
   const lift =
     11 * Math.sin((t * Math.PI * 24) / REEL) -
     34 * mad -
     43 * smash +
     29 * hit +
-    43 * l.spit +
+    43 * l.recoil +
     14 * l.trot;
   return (
     <g transform={placeCel(head)}>
@@ -213,8 +215,8 @@ function LambHead({ l }: { l: Lamb }) {
         fill={naked > 0.5 ? 'url(#cel-melon)' : 'url(#cel-chin)'}
       />
       <g transform={`translate(44 -10) rotate(${lift + 19})`}>{EARS}</g>
-      <Look l={l} far />
-      <Look l={l} far={false} />
+      <Look l={l} gold={gold} far />
+      <Look l={l} gold={gold} far={false} />
       <Muzzle l={l} />
       <g transform={`translate(0 -42) scale(${1 - naked}) translate(0 42)`}>
         {SCALP}
@@ -226,6 +228,54 @@ function LambHead({ l }: { l: Lamb }) {
           strokeWidth="4"
         />
       )}
+    </g>
+  );
+}
+
+const SILKS = ['#ea1f3d', '#0a9ba8', '#923cb4', '#387437'];
+
+// Hand-lettered bibs stay legible at phone size, even before the fonts arrive.
+const DIGITS = [
+  'M11 0C-2 0 -2 35 11 35S24 0 11 0Z',
+  'M0 8L11 0V35M1 35H21',
+  'M0 7C3 -6 29 -1 18 14L0 35H21',
+  'M1 3C18 -9 31 13 10 16C31 13 23 43 0 32',
+  'M20 24H0L13 0M15 13V35',
+  'M21 0H3L1 15C31 5 26 46 0 32',
+  'M20 2C1 -10 -6 37 11 35C30 35 19 3 2 20',
+  'M0 0H21L6 35',
+  'M10 0C-1 0 -4 13 10 17C28 22 22 35 10 35S-4 21 10 17C26 11 25 0 10 0Z',
+  'M2 32C21 45 32 0 11 0C-5 0 -3 25 19 17',
+];
+
+function Bib({ cel }: { cel: CartoonCel }) {
+  const { lamb, ticket } = cel;
+  const digits = String(ticket);
+  return (
+    <g
+      transform={`${placeCel(lamb.chest)} translate(29 3) rotate(${-10 + 14 * lamb.loft}) scale(${1 - 0.22 * lamb.naked})`}
+    >
+      <path
+        d="M-35 -30H35L38 30Q0 38 -38 30Z"
+        fill={SILKS[(ticket - 1) % 4]}
+        strokeWidth="4"
+      />
+      <path
+        d="M-30 -24H30M-31 25Q0 30 32 24"
+        stroke="#ffcd6c"
+        strokeWidth="3"
+      />
+      <g
+        stroke="#ffffda"
+        strokeWidth="8"
+        fill="none"
+        transform={`translate(${digits.length === 2 ? -25 : -10} -17)`}
+      >
+        <path d={DIGITS[Number(digits[0])]} />
+        {digits.length === 2 && (
+          <path d={DIGITS[Number(digits[1])]} transform="translate(30)" />
+        )}
+      </g>
     </g>
   );
 }
@@ -251,50 +301,8 @@ export function Lamb({ cel }: { cel: CartoonCel }) {
         <LambLeg l={lamb} fore={1} far={1} />
       </g>
       <Coat cel={cel} />
-      <LambHead l={lamb} />
-    </g>
-  );
-}
-
-/** The loose eye's nerve stretches around the mane before snapping back into its socket. */
-export function YoYo({ cel }: { cel: CartoonCel }) {
-  const { t, lamb, eye } = cel;
-  if (t <= 11.45 || t >= 16.28) return null;
-  const x = lamb.eye.x;
-  const y = lamb.eye.y;
-  const bow =
-    holdPose(t, 11.45, 12.21, 12.59, 13.88) * (112 + 19 * Math.sin(17 * t));
-  const wink = holdPose(t, 13.22, 13.31, 13.42, 13.56);
-  const nerve = `M${x} ${y}Q${(x + eye.x) / 2} ${(y + eye.y) / 2 + bow} ${eye.x} ${eye.y}`;
-  return (
-    <g>
-      <path d={nerve} fill="none" strokeWidth="13" />
-      <path d={nerve} fill="none" stroke="#ff2250" strokeWidth="8" />
-      <path
-        d={nerve}
-        fill="none"
-        stroke="#ff9091"
-        strokeDasharray="17 31"
-        strokeWidth="3"
-      />
-      <g transform={`${placeCel(eye)} scale(1.54)`}>
-        <g transform={`scale(1 ${1 - wink})`}>
-          <circle r="19" fill="url(#cel-eye)" strokeWidth="3" />
-          <path
-            d="M-16 4Q-8 2 -13 -6M12 -10L8 -3L14 -2M10 14L7 11"
-            stroke="#ed3750"
-            strokeWidth="1.5"
-            fill="none"
-          />
-          {PUPIL}
-        </g>
-        {t > 12.52 && t < 15.5 && (
-          <g strokeWidth="3.5" fill="none">
-            <path d="M-19 -20Q-4 -36 14 -22M-28 19Q-17 31 -5 25" />
-            {wink > 0.6 && <path d="M-19 3Q-4 -14 22 1" />}
-          </g>
-        )}
-      </g>
+      <Bib cel={cel} />
+      <LambHead l={lamb} gold={cel.gold} />
     </g>
   );
 }

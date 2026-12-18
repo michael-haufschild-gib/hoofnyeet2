@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { FramePort } from '../../../../../packages/core/src/index';
 import { TitleGlyph } from '../fury-title-art';
 import { Short } from './stage';
-import { REEL, titleTake } from './take';
+import { titleTake } from './take';
 
 interface ReelProps {
   frames: FramePort;
@@ -20,12 +20,12 @@ function useProjector(frames: FramePort, running: boolean) {
     let previous = frames.now();
     let remainder = 0;
     return frames.onFrame((ms) => {
-      remainder += Math.max(0, Math.min(0.1, (ms - previous) / 1000)) * FPS;
+      remainder += Math.max(0, Math.min(0.2, (ms - previous) / 1000)) * FPS;
       previous = ms;
       const advance = Math.floor(remainder);
       if (advance === 0) return;
       remainder -= advance;
-      setFrame((n) => (n + advance) % (REEL * FPS));
+      setFrame((n) => n + advance);
     });
   }, [frames, running]);
   return frame;

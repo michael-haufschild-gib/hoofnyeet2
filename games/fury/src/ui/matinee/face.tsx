@@ -1,4 +1,5 @@
-import { holdPose, REEL, type CartoonCel } from './take';
+import { holdPose } from './pose';
+import { REEL, type CartoonCel } from './take';
 
 type Pony = CartoonCel['pony'];
 
@@ -78,12 +79,13 @@ function Lash({ p, far }: { p: Pony; far: boolean }) {
   const { lid, glance, smug, itch, buck } = p;
   const open = 1 - lid;
   const doubt =
-    holdPose(p.t, 6.28, 6.71, 7.37, 7.73) +
-    holdPose(p.t, 16.63, 17.18, 17.85, 18.14);
+    holdPose(p.t, 1.42, 1.64, 1.83, 2.02) +
+    holdPose(p.t, 3.13, 3.38, 3.85, 4.17);
   const brow = -49 + 11 * smug + 4 * buck + (far ? -5 : 16) * doubt;
   const h = 41 + 5 * itch - 8 * smug;
-  const pupil = (far ? -4 : -2) - 10 * glance - 9 * smug - 4 * buck;
-  const rise = 1 - 9 * itch - 4 * glance - 13 * doubt;
+  const pupil =
+    (far ? -4 : -2) - 10 * glance - 9 * smug - 4 * buck + 19 * p.sniff;
+  const rise = 1 - 9 * itch - 4 * glance - 13 * doubt + 11 * p.sniff;
   return (
     <g
       transform={far ? 'translate(55 -9) scale(.79 .94)' : 'translate(-22 -1)'}
@@ -209,7 +211,11 @@ function Grin({ p }: { p: Pony }) {
       />
       <path d={`M45 ${73 + jaw * 14}L48 64`} strokeWidth="3" />
       {jaw > 0.08 && <Tongue p={p} />}
-      {SNOUT}
+      <g
+        transform={`translate(80 37) scale(${1 + 0.14 * p.sniff}) translate(-80 -37)`}
+      >
+        {SNOUT}
+      </g>
     </g>
   );
 }
@@ -218,7 +224,7 @@ function Grin({ p }: { p: Pony }) {
 export function ButtercupFace({ p }: { p: Pony }) {
   const { t, jaw, itch, buck, glance, lid } = p;
   const flick =
-    holdPose(t, 0.79, 0.9, 0.96, 1.22) + holdPose(t, 17.46, 17.6, 17.66, 17.97);
+    holdPose(t, 0.26, 0.35, 0.4, 0.61) + holdPose(t, 4.46, 4.52, 4.58, 4.7);
   const ear =
     8 * Math.sin((t * Math.PI * 10) / REEL) +
     31 * buck -

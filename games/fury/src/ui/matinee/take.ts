@@ -1,119 +1,94 @@
+import {
+  type CelJoint,
+  attachAt,
+  holdPose,
+  poseProgress,
+  reflectCel,
+  tossCel,
+} from './pose';
 import { ease } from '../../../../../packages/core/src/index';
 
-/** Seconds from the first nudge to the next. */
-export const REEL = 22;
-
-/** A joint in the cartoon's drawing plane. */
-interface Joint {
-  x: number;
-  y: number;
-  angle: number;
-}
-
-/** Follow an attachment, including the parent's turn. */
-export function attachAt(
-  { x, y, angle }: Joint,
-  dx: number,
-  dy: number,
-  turn = 0,
-): Joint {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  return {
-    x: x + dx * c - dy * s,
-    y: y + dx * s + dy * c,
-    angle: angle + turn,
-  };
-}
-
-/** The left-facing pony is drawn in the reflected half of the stage. */
-function reflectAt({ x, y, angle }: Joint): Joint {
-  return { x: 960 - x, y, angle: -angle };
-}
-
-/** SVG alone needs degrees. */
-export function placeCel({ x, y, angle }: Joint) {
-  return `translate(${x} ${y}) rotate(${(angle * 180) / Math.PI})`;
-}
-
-function span(t: number, from: number, to: number) {
-  return ease.smoothstep((t - from) / (to - from));
-}
-
-/** Anticipate, hold, release. Times are absolute so a dropped frame never changes a landing. */
-export function holdPose(
-  t: number,
-  start: number,
-  inAt: number,
-  outAt: number,
-  end: number,
-) {
-  return span(t, start, inAt) - span(t, outAt, end);
-}
+/** Seconds between contestants. */
+export const REEL = 7.5;
 
 function blink(t: number, ...times: number[]) {
   return times.reduce(
-    (lid, at) => Math.max(lid, span(Math.abs(t - at), 0.13, 0.02)),
+    (lid, at) => Math.max(lid, poseProgress(Math.abs(t - at), 0.13, 0.02)),
     0,
   );
 }
 
-function ponyTake(t: number, tug: number, snap: number) {
-  const breath = Math.sin((t * Math.PI * 8) / REEL);
-  const flutter = holdPose(t, 2, 2.6, 4.32, 4.73);
-  const itch = flutter * (0.6 + 0.4 * Math.sin(t * 22));
-  const crouch = holdPose(t, 4.15, 4.99, 5.16, 5.35);
-  const buck = holdPose(t, 5.13, 5.39, 5.64, 6.26);
-  const land = holdPose(t, 6.11, 6.3, 6.35, 6.72);
-  const shock = holdPose(t, 6.4, 6.57, 6.6, 6.94);
-  const strut = holdPose(t, 7.62, 8.44, 11.72, 12.36);
-  const eye = holdPose(t, 12.11, 12.39, 13.15, 13.54);
-  const stretch = holdPose(t, 13.45, 14.3, 15.53, 15.86);
+/** Contact times shared by the actors and the effects. */
+export const KICK = 1;
+/** The instant the incisors give way. */
+export const RIP = 4.375;
+/** The second kick sends this contestant out of the ring. */
+export const BOOT = 5.875;
+const CHANGE = 6.55;
+
+type Contestant = 'hungry' | 'barber' | 'king';
+
+function ponyTake(t: number, tug: number, sniff = 0) {
+  const breath = Math.sin((t * Math.PI * 6) / REEL);
+  const itch = holdPose(t, 0.3, 0.41, 0.62, 0.75);
+  const crouch =
+    holdPose(t, 0.61, 0.8, 0.85, 1) + holdPose(t, 5.45, 5.7, 5.75, BOOT);
+  const buck =
+    holdPose(t, 0.85, KICK, 1.21, 1.48) + holdPose(t, 5.74, BOOT, 6.13, 6.42);
+  const land =
+    holdPose(t, 1.41, 1.49, 1.55, 1.69) + holdPose(t, 6.35, 6.44, 6.51, 6.66);
+  const shock =
+    holdPose(t, 1.58, 1.7, 1.76, 1.94) + holdPose(t, 3.06, 3.2, 3.24, 3.42);
+  const strut =
+    holdPose(t, 1.76, 2.02, 2.59, 2.94) + holdPose(t, 6.48, 6.76, 7.03, 7.39);
+  const snap = holdPose(t, 4.04, RIP, 4.46, 4.69);
+  const peek =
+    holdPose(t, 0.04, 0.3, 0.86, 1.05) +
+    holdPose(t, 3, 3.2, 3.87, 4.38) +
+    holdPose(t, 4.59, 4.89, 5.71, 5.88);
   const chest = {
-    x: 589 + 11 * crouch - 9 * buck - 22 * tug + 35 * stretch + 18 * snap,
+    x: 589 + 11 * crouch - 9 * buck - 17 * tug + 14 * snap,
     y:
       353 +
       3 * breath +
       39 * crouch -
       56 * buck +
       22 * land -
-      12 * itch +
-      15 * tug,
-    angle: -0.06 - 0.04 * crouch + 0.39 * buck - 0.1 * strut + 0.09 * snap,
+      17 * itch +
+      12 * tug,
+    angle: -0.06 - 0.04 * crouch + 0.39 * buck - 0.08 * strut + 0.08 * snap,
   };
-  const peek =
-    holdPose(t, 1.67, 2.25, 4.88, 5.27) +
-    holdPose(t, 16.6, 17.22, 20.54, 21.53);
   const head = attachAt(
     chest,
-    139 + 8 * strut - 21 * peek - 21 * tug,
+    139 + 8 * strut - 16 * peek - 18 * tug + 8 * snap,
     -127 -
       4 * breath -
-      15 * strut -
+      11 * strut -
       19 * itch +
-      25 * shock +
-      18 * eye +
-      12 * tug,
+      24 * shock +
+      8 * tug +
+      8 * snap +
+      6 * sniff,
     0.02 +
       0.04 * breath -
-      0.27 * peek +
-      0.28 * buck -
-      0.17 * itch -
+      0.24 * peek +
+      0.33 * buck -
+      0.12 * itch -
       0.27 * strut -
-      0.16 * tug +
-      0.18 * snap,
+      0.1 * tug +
+      0.23 * snap +
+      0.18 * sniff,
   );
   const jaw =
     0.76 +
     0.07 * breath -
-    0.68 * peek +
-    0.69 * itch -
-    0.73 * crouch +
-    0.23 * buck -
-    0.58 * holdPose(t, 6.33, 6.5, 7.69, 8.25) -
-    0.4 * strut +
-    0.19 * eye -
-    0.7 * stretch;
+    0.63 * peek +
+    1.01 * itch -
+    0.74 * crouch +
+    0.24 * buck -
+    0.52 * shock -
+    0.43 * strut -
+    0.67 * snap;
   return {
     t,
     chest,
@@ -122,124 +97,166 @@ function ponyTake(t: number, tug: number, snap: number) {
     crouch,
     itch,
     tug,
-    jaw: ease.linear(jaw),
-    lid: Math.max(
-      blink(t, 1.41, 3.18, 6.6, 7.35, 12.26, 17.4, 19.94),
-      crouch,
-      stretch,
-      snap,
-    ),
-    glance: peek + eye + holdPose(t, 0, 0.43, 0.85, 1.32),
-    smug: strut + holdPose(t, 18.2, 19.4, 20.42, 21.39),
+    sniff,
+    jaw: ease.linear(jaw + 0.44 * sniff),
+    lid: Math.max(blink(t, 1.68, 2.76, 3.18, 4.91, 6.49, 7.03), crouch, snap),
+    glance: peek,
+    smug: strut + holdPose(t, 5.03, 5.21, 5.45, 5.75),
     lift:
       1 -
-      holdPose(t, 2.04, 2.36, 7.8, 8.3) -
-      holdPose(t, 12.35, 12.6, 19.74, 20.34),
+      holdPose(t, 0.29, 0.44, 1.87, 2.13) -
+      holdPose(t, 2.92, 3.22, 6.53, 6.88),
   };
 }
 
-function lambTake(t: number, tug: number, snap: number) {
-  const trot = holdPose(t, 0.5, 1, 2.2, 2.39);
-  const sniff = holdPose(t, 2.18, 2.6, 4.4, 4.79);
-  const brace = holdPose(t, 4.65, 4.99, 5.23, 5.36);
-  const fly = ease.linear((t - KICK) / 1.03);
-  const smash = holdPose(t, 5.3, 5.43, 5.49, 5.81);
-  const land = holdPose(t, 6.24, 6.41, 6.45, 6.77);
-  const mad = holdPose(t, 8.96, 10.18, 15.6, 15.98);
-  const anger = mad * (0.4 + 0.6 * Math.sin(27 * t));
-  const spit = holdPose(t, 11.26, 11.49, 11.62, 12.13);
-  const hit = holdPose(t, 16.18, 16.33, 16.41, 16.97);
-  const pick = holdPose(t, 17.66, 18.74, 19.2, 20.11);
+function lambFlight(t: number) {
+  const fly = ease.linear((t - 1.08) / 0.56);
+  const leap = ease.linear((t - 2.72) / 0.44);
+  const fall = ease.linear((t - RIP) / 0.53);
+  const leave = ease.linear((t - 5.94) / 0.59);
+  const rush = 1 - poseProgress(t, CHANGE, 7.19);
+  const loft =
+    Math.sin(Math.PI * fly) +
+    Math.sin(Math.PI * leap) +
+    Math.sin(Math.PI * fall) +
+    leave;
+  const riding = leap - fall;
+  const x =
+    807 -
+    74 * poseProgress(t, 0, 0.28) +
+    54 * holdPose(t, 0.31, 0.63, 0.68, 0.91) +
+    95 * ease.outQuad(fly) -
+    90 * poseProgress(t, 2.45, 2.74) -
+    244 * leap +
+    121 * poseProgress(t, 3.82, 4.36) +
+    132 * ease.outQuad(fall) +
+    leave * (593 + 437 * leave);
+  const y =
+    448 -
+    540 * fly * (1 - fly) -
+    265 * riding -
+    343 * leap * (1 - leap) -
+    331 * fall * (1 - fall) -
+    825 * leave * (1 - 0.72 * leave);
+  const angle =
+    2 * Math.PI * poseProgress(t, 1.12, 1.63) +
+    0.54 * Math.sin(Math.PI * leap) -
+    0.43 * Math.sin(Math.PI * fall) +
+    leave * 10;
+  if (t >= CHANGE)
+    return {
+      x: 807 + 1005 * rush * (0.35 + 0.65 * rush),
+      y: 448,
+      angle: -0.22 * rush,
+      loft: 0,
+      riding: 0,
+    };
+  return { x, y, angle, loft, riding };
+}
+
+function lambTake(t: number, tug: number) {
+  const f = lambFlight(t);
+  const trot =
+    holdPose(t, 2.37, 2.48, 2.65, 2.85) + holdPose(t, 6.67, 6.89, 7.09, 7.25);
+  const bite = holdPose(t, 0.1, 0.26, 0.66, 0.77);
+  const brace =
+    holdPose(t, 0.67, 0.82, 0.9, 1.11) +
+    holdPose(t, 2.48, 2.61, 2.73, 2.84) +
+    holdPose(t, 5.51, 5.72, 5.76, 5.96);
+  const smash =
+    holdPose(t, 0.97, 1.04, 1.1, 1.26) + holdPose(t, 5.84, 5.91, 6, 6.22);
+  const land =
+    holdPose(t, 1.57, 1.66, 1.7, 1.86) +
+    holdPose(t, 3.11, 3.2, 3.23, 3.33) +
+    holdPose(t, 7.09, 7.19, 7.23, 7.37);
+  const mad = holdPose(t, 2.2, 2.47, 4.17, 4.45);
+  const hit = holdPose(t, 4.9, 4.98, 5.04, 5.19);
+  const lunge = holdPose(t, 0, 0.22, 0.33, 0.63);
+  const recoil = holdPose(t, 4.32, 4.47, 4.75, 4.97);
   const chest = {
     x:
-      819 -
-      83 * span(t, 0.51, 2.38) +
-      99 * ease.outQuad(fly) -
-      16 * span(t, 17.43, 19.75) +
-      15 * tug -
-      30 * snap +
-      6 * anger -
-      12 * pick,
+      f.x +
+      84 * holdPose(t, 3.27, 3.57, 3.64, 3.82) +
+      4 * Math.sin(t * 33) * mad,
     y:
-      448 -
-      14 * Math.abs(Math.sin(t * 6)) * trot -
-      18 * sniff +
-      19 * brace -
-      460 * fly * (1 - fly) +
-      41 * (land + hit) +
-      17 * pick +
-      12 * tug,
-    angle:
-      0.07 * sniff +
-      0.26 * smash +
-      2 * Math.PI * span(t, 5.44, 6.32) +
-      0.13 * tug -
-      0.14 * snap -
-      0.27 * pick,
+      f.y -
+      14 * Math.abs(Math.sin(t * 19)) * trot -
+      26 * lunge +
+      19 * brace +
+      31 * (land + hit) +
+      55 * tug * f.riding +
+      37 * holdPose(t, 3.91, 4.32, 4.49, 4.92),
+    angle: f.angle + 0.23 * bite + 0.26 * smash + 0.39 * tug - 0.36 * hit,
   };
-  const bob = Math.sin((t * Math.PI * 16) / REEL);
+  const bob = Math.sin((t * Math.PI * 12) / REEL);
   const head = attachAt(
     chest,
-    -51 - 11 * sniff + 19 * smash + 7 * spit - 8 * pick,
-    -62 + 4 * bob + 18 * brace + 28 * hit + 7 * anger + 55 * pick - 14 * spit,
+    -51 - 14 * lunge + 19 * smash + 11 * tug - 15 * hit,
+    -62 + 4 * bob + 18 * brace + 33 * hit - 10 * lunge + 6 * tug,
     0.08 +
       0.06 * bob +
-      0.09 * sniff +
-      0.95 * smash -
-      0.15 * mad +
-      0.39 * spit -
-      0.73 * pick,
+      0.11 * bite +
+      0.95 * smash +
+      0.19 * mad -
+      0.34 * f.riding +
+      0.32 * recoil -
+      0.24 * tug -
+      0.55 * hit,
   );
   return {
     t,
     chest,
     head,
     trot,
-    fly,
+    bite,
     brace,
     smash,
     mad,
-    spit,
+    recoil,
     hit,
-    pick,
     tug,
-    sniff,
     land,
+    loft: f.loft,
+    riding: f.riding,
     lid: Math.max(
-      blink(t, 0.67, 2.36, 4.96, 6.4, 8.9, 9.17, 17.04, 19.2),
+      blink(t, 0.31, 1.65, 2.18, 3.14, 3.59, 4.26, 5.61, 7.22),
       smash,
       hit,
     ),
-    naked: holdPose(t, 5.34, 5.46, 16.25, 16.32),
-    eye: attachAt(head, -6, -5),
-    mouth: attachAt(head, -32, 30),
+    naked: t >= CHANGE ? 0 : poseProgress(t, KICK, 1.08),
+    mouth: attachAt(head, -39, 35),
   };
 }
 
-function toss(from: Joint, to: Joint, u: number, height: number) {
-  return {
-    x: from.x + (to.x - from.x) * u,
-    y: from.y + (to.y - from.y) * u - 4 * height * u * (1 - u),
-    angle: from.angle + (to.angle - from.angle) * u,
-  };
+const COLLISION = lambTake(KICK, 0);
+const CLAMP = lambTake(RIP, 1).mouth;
+const FLICK = ponyTake(5.92, 0);
+
+function wigOn(pony: ReturnType<typeof ponyTake>) {
+  return reflectCel(attachAt(pony.head, -19, -103, -0.12));
 }
 
-const KICK = 5.36;
-const COLLISION = lambTake(KICK, 0, 0);
+const RICOCHET = attachAt(wigOn(ponyTake(4.6, 0)), 112, 0, 2 * Math.PI - 0.55);
+const FOREHEAD = lambTake(5.23, 0).head;
 
-function loosenDaisy(t: number, lamb: ReturnType<typeof lambTake>) {
-  const drop = ease.linear((t - KICK) / 1.26);
-  const rest = drop - span(t, 18.61, 18.9);
-  const bounce = holdPose(t, 6.62, 6.79, 6.81, 7.02);
-  const stem = { x: 758, y: 525 - 21 * bounce, angle: -0.27 + bounce * 0.19 };
-  const grab = drop > 0 && drop < 1 ? COLLISION.mouth : lamb.mouth;
-  const mouth = {
-    ...grab,
-    angle: Math.atan2(Math.sin(grab.angle), Math.cos(grab.angle)),
-  };
-  const flower = toss(mouth, stem, rest, drop < 1 ? 242 : 0);
-  flower.angle += drop * Math.PI * 2;
-  return { flower, rest };
+function bounceGold(t: number, lamb: ReturnType<typeof lambTake>) {
+  const brow = attachAt(t < 5.23 ? FOREHEAD : lamb.head, -8, -55, 0.16);
+  return tossCel(RICOCHET, brow, ease.linear((t - 4.6) / 0.63), 131);
+}
+
+function whiskers(
+  t: number,
+  pony: ReturnType<typeof ponyTake>,
+  teeth: CelJoint,
+) {
+  const transfer = ease.linear((t - 4.6) / 0.34);
+  const sneeze = ease.linear((t - 5.73) / 0.45);
+  const lip = reflectCel(attachAt(pony.head, 80, 55));
+  const curl = tossCel(attachAt(teeth, 0, -12), lip, transfer, -14);
+  curl.x -= sneeze * 357;
+  curl.y += sneeze * 289;
+  curl.angle -= sneeze * 7;
+  return { curl, transfer };
 }
 
 function followWool(
@@ -247,55 +264,87 @@ function followWool(
   pony: ReturnType<typeof ponyTake>,
   lamb: ReturnType<typeof lambTake>,
 ) {
-  const launch = ease.linear((t - KICK) / 1.19);
-  const yank = ease.linear((t - 15.52) / 0.79);
-  const wig = reflectAt(attachAt(pony.head, -19, -109, -0.17));
-  const there = t < 15.52;
-  const worn = launch - yank;
-  // The lamb somersaults underneath. Release the wool from its launch pose.
-  const bare = there && launch > 0 ? COLLISION.chest : lamb.chest;
-  const wool = toss(bare, wig, worn, there ? 181 : 89);
-  wool.angle =
-    (((bare.angle + Math.PI) % (Math.PI * 2)) - Math.PI) * (1 - worn) +
-    wig.angle * worn -
-    2 * Math.PI * worn;
-  const size = 1 + 0.43 * worn;
-  const hook = attachAt(wool, 53 * size, 9 * size);
-  const shot = ease.linear((t - 11.45) / 0.93);
-  const snag = shot - span(t, 15.97, 16.28);
-  const eye = toss(lamb.eye, hook, snag, 182 * (1 - span(t, 12.5, 13)));
-  eye.angle =
-    lamb.eye.angle + snag * (hook.angle + 4 * Math.PI - lamb.eye.angle);
-  return { wool, size, eye, worn };
+  const launch = t >= CHANGE ? 0 : ease.linear((t - KICK) / 0.64);
+  const eject = t >= CHANGE ? 0 : ease.linear((t - 5.92) / 0.62);
+  const wig = wigOn(eject > 0 ? FLICK : pony);
+  // Freeze the release point through the somersault. The second buck throws both out.
+  const wool = tossCel(
+    launch === 0 ? lamb.chest : COLLISION.chest,
+    wig,
+    launch,
+    157,
+  );
+  wool.x += eject * (823 + 627 * eject);
+  wool.y -= eject * (197 - 437 * eject);
+  wool.angle += Math.PI * 2 * (2 * eject - launch);
+  const size = 1 + 0.4 * launch;
+  const root = attachAt(wool, 49 * size, -5 * size);
+  const torn = t >= RIP && t < CHANGE;
+  const teeth = torn
+    ? tossCel(
+        CLAMP,
+        attachAt(wool, 80 * size, 0, Math.PI * 4 - 0.55),
+        poseProgress(t, RIP, 4.6),
+        -32,
+      )
+    : lamb.mouth;
+  return { wool, size, teeth, torn, root };
 }
 
-/** A two-shot, the tickle insert, the reveal, a close-up on the offended party and the final tug. */
-function cameraTake(t: number) {
-  const nudge = holdPose(t, 0.2, 4.73, 4.92, 5.26);
-  const wig = holdPose(t, 6.58, 7.85, 8.99, 9.28);
-  const mad = holdPose(t, 9, 9.34, 11.18, 11.58);
-  const pluck = holdPose(t, 17.06, 18.67, 19.19, 21.64);
-  const z = 1 + 0.13 * nudge + 0.43 * wig + 0.92 * mad + 0.25 * pluck;
-  const x = 480 - 4 * nudge - 134 * wig + 218 * mad + 29 * pluck;
-  const y = 320 + 4 * nudge - 104 * wig + 58 * mad + 52 * pluck;
+function cameraTake(t: number, guest: Contestant) {
+  const bite = holdPose(t, 0.01, 0.32, 0.63, 0.89);
+  const wig = holdPose(t, 1.54, 1.89, 2.11, 2.36);
+  const glare = holdPose(t, 2.11, 2.36, 2.6, 2.87);
+  const pull = holdPose(t, 2.85, 3.22, 4.43, 4.83);
+  const mouth =
+    guest === 'king'
+      ? holdPose(t, 4.97, 5.29, 5.52, 5.8)
+      : holdPose(t, 4.66, 5.05, 5.46, 5.8);
+  if (guest === 'barber' && mouth > 0)
+    return {
+      x: 480 - 91 * pull - 213 * mouth,
+      y: 320 - 94 * pull - 67 * mouth,
+      z: 1 + 0.34 * pull + 0.64 * mouth,
+    };
+  const z =
+    1 + 0.075 * bite + 0.38 * wig + 0.9 * glare + 0.34 * pull + 0.94 * mouth;
+  const x = 480 + 6 * bite - 132 * wig + 220 * glare - 91 * pull + 203 * mouth;
+  const y = 320 + 3 * bite - 108 * wig + 67 * glare - 94 * pull + 76 * mouth;
   return { x, y, z };
 }
 
-/** Sample one looping cartoon cel in seconds. */
+/** Sample one exposure. A fresh ticket walks on only after the previous pair of teeth clears frame. */
 export function titleTake(time: number) {
   const t = time % REEL;
+  const ticket = ((Math.floor(time / REEL) + (t >= CHANGE ? 1 : 0)) % 99) + 1;
   const tug =
-    holdPose(t, 12.78, 15.29, 15.48, 15.73) * (0.86 + 0.14 * Math.cos(t * 18));
-  const snap = holdPose(t, 15.51, 15.86, 15.94, 16.33);
-  const pony = ponyTake(t, tug, snap);
-  const lamb = lambTake(t, tug, snap);
+    0.77 * holdPose(t, 3.29, 3.56, 3.63, 3.82) +
+    holdPose(t, 3.82, 4.21, RIP, 4.57);
+  const guest =
+    ticket % 3 === 0 ? 'king' : ticket % 3 === 2 ? 'barber' : 'hungry';
+  const sniff =
+    guest === 'barber'
+      ? holdPose(t, 4.95, 5.1, 5.43, 5.73) * (0.75 + 0.25 * Math.sin(t * 37))
+      : 0;
+  const pony = ponyTake(t, tug, sniff);
+  const lamb = lambTake(t, tug);
+  const grip = holdPose(t, 3.16, 3.23, 4.57, 4.66);
+  const coat = followWool(t, pony, lamb);
+  const gold = guest === 'king';
+  const teeth = gold && coat.torn && t > 4.6 ? bounceGold(t, lamb) : coat.teeth;
+  const moustache =
+    guest === 'barber' ? whiskers(t >= CHANGE ? 0 : t, pony, teeth) : null;
   return {
     t,
+    ticket,
+    grip,
     pony,
     lamb,
-    camera: cameraTake(t),
-    ...followWool(t, pony, lamb),
-    ...loosenDaisy(t, lamb),
+    camera: cameraTake(t, guest),
+    ...coat,
+    teeth,
+    gold,
+    moustache,
   };
 }
 

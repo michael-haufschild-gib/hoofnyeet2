@@ -3,7 +3,7 @@ import { REEL, type CartoonCel } from './take';
 /** Dust thrown up when the airborne pair land, on the near side of their feet. */
 export function Dust({ cel }: { cel: CartoonCel }) {
   const { t, camera } = cel;
-  const u = (t - 6.2) / 0.77;
+  const u = (t - (t < 3 ? 1.48 : t < 6 ? 4.9 : 6.4)) / 0.51;
   const dust = u > 0 && u < 1;
   const wind = Math.cos((t * Math.PI * 6) / REEL);
   return (
@@ -42,7 +42,7 @@ export function Dust({ cel }: { cel: CartoonCel }) {
 /** Wide, soft cast shadows plus narrow dark contacts that lift with each hoof. */
 export function CastShadows({ cel }: { cel: CartoonCel }) {
   const { lamb, pony } = cel;
-  const loft = Math.sin(lamb.fly * Math.PI);
+  const loft = Math.max(lamb.loft, lamb.riding);
   return (
     <g stroke="none" fill="#45142d">
       <ellipse cx="382" cy="537" rx="228" ry="28" opacity=".15" />

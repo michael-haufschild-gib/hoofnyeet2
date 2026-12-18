@@ -2,40 +2,65 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { REEL, titleTake } from '../../src/ui/matinee/take';
 
-void test('the title kick sends the fleece onto Buttercup and drops the daisy where the lamb can reach it', () => {
-  const first = titleTake(0);
-  assert.deepEqual(first.wool, first.lamb.chest);
-  assert.equal(first.flower.x, first.lamb.mouth.x);
-  assert.equal(first.flower.y, first.lamb.mouth.y);
-  assert.equal(titleTake(5).pony.crouch, 1);
-  const kicked = titleTake(5.6);
-  assert.equal(kicked.pony.buck, 1);
+void test('the hungry lamb clamps down immediately and the first kick sends its fleece onto Buttercup within two seconds', () => {
+  const bite = titleTake(0.5);
+  assert.equal(bite.lamb.bite, 1);
+  assert.equal(bite.pony.itch, 1);
+  assert.deepEqual(bite.wool, bite.lamb.chest);
+  assert.deepEqual(bite.teeth, bite.lamb.mouth);
+  assert.equal(titleTake(0.83).pony.crouch, 1);
+  assert.equal(titleTake(1).pony.buck, 1);
+  const kicked = titleTake(1.19);
   assert.equal(kicked.lamb.naked, 1);
   assert.ok(kicked.wool.y < kicked.lamb.head.y);
-  const wig = titleTake(8);
-  assert.equal(wig.worn, 1);
+  const wig = titleTake(2);
   assert.ok(wig.wool.y < wig.pony.head.y);
-  assert.equal(wig.flower.x, 758);
-  assert.equal(wig.flower.y, 525);
-  assert.deepEqual(titleTake(17).flower, wig.flower);
-  const recovered = titleTake(20);
-  assert.equal(recovered.flower.x, recovered.lamb.mouth.x);
-  assert.equal(recovered.flower.y, recovered.lamb.mouth.y);
+  assert.ok(Math.abs(wig.wool.x - (960 - wig.pony.head.x)) < 90);
 });
 
-void test('the lamb snags the wool with its eye and reels both home before the cartoon repeats', () => {
-  const mad = titleTake(10.4);
-  assert.equal(mad.lamb.mad, 1);
-  assert.deepEqual(mad.eye, mad.lamb.eye);
-  const hooked = titleTake(14);
-  assert.ok(hooked.eye.x < hooked.lamb.eye.x - 300);
+void test('two tugs on the wig stretch its wool and the second tug leaves the incisors stuck to the wig', () => {
+  for (const [t, taut] of [
+    [3.57, true],
+    [3.8, false],
+    [4.33, true],
+  ] as const) {
+    const pull = titleTake(t);
+    assert.equal(pull.grip, 1);
+    assert.deepEqual(pull.teeth, pull.lamb.mouth);
+    assert.equal(pull.teeth.x - pull.root.x > 100, taut);
+  }
+  const torn = titleTake(4.61);
+  assert.equal(torn.torn, true);
+  assert.ok(torn.lamb.mouth.x > torn.teeth.x + 200);
   assert.ok(
-    Math.hypot(hooked.eye.x - hooked.wool.x, hooked.eye.y - hooked.wool.y) < 80,
+    Math.hypot(torn.teeth.x - torn.wool.x, torn.teeth.y - torn.wool.y) < 120,
   );
-  const home = titleTake(17.5);
-  assert.deepEqual(home.eye, home.lamb.eye);
-  assert.equal(home.wool.x, home.lamb.chest.x);
-  assert.equal(home.wool.y, home.lamb.chest.y);
-  assert.equal(home.lamb.naked, 0);
-  assert.deepEqual(titleTake(REEL), titleTake(0));
+  assert.equal(titleTake(5).lamb.hit, 1);
+  assert.equal(titleTake(5.98).pony.buck, 1);
+});
+
+void test('the second kick clears the ring before the next numbered lamb trots in with its own fleece and teeth', () => {
+  const out = titleTake(6.49);
+  assert.equal(out.ticket, 1);
+  assert.ok(out.lamb.chest.x > 1080);
+  assert.ok(out.wool.x > 1080);
+  const next = titleTake(7);
+  assert.equal(next.ticket, 2);
+  assert.equal(next.lamb.trot, 1);
+  assert.ok(next.lamb.chest.x > titleTake(REEL).lamb.chest.x);
+  assert.deepEqual(next.wool, next.lamb.chest);
+  assert.deepEqual(next.teeth, next.lamb.mouth);
+  assert.deepEqual(titleTake(99 * REEL), titleTake(0));
+});
+
+void test('the next two contestants lose a moustache to Buttercup and take their own gold incisors to the forehead', () => {
+  const barber = titleTake(REEL + 5.28);
+  assert.equal(barber.ticket, 2);
+  assert.equal(barber.moustache?.transfer, 1);
+  assert.ok(barber.pony.sniff > 0);
+  const king = titleTake(2 * REEL + 5.28);
+  assert.equal(king.ticket, 3);
+  assert.equal(king.gold, true);
+  assert.ok(Math.abs(king.teeth.x - king.lamb.head.x) < 20);
+  assert.ok(king.teeth.y < king.lamb.head.y - 40);
 });

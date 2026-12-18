@@ -17,6 +17,8 @@ const FIXED = 2;
 
 /** Raw inputs in arrival order (which is their sequence order). */
 export class InputQueue<A> {
+  /** Arrivals still waiting for the next tick. Reused across frames. */
+  readonly preview: A[] = [];
   private actions: (A | undefined)[] = [];
   private eventMs = new Float64Array(16);
   private timed = new Uint8Array(16);
@@ -44,6 +46,7 @@ export class InputQueue<A> {
    * out those applied or dropped earlier in this frame (not yet compacted).
    */
   clear(): number {
+    this.clearPreview();
     let dropped = 0;
     for (let i = 0; i < this.count; i += 1) {
       if (this.due[i] !== APPLIED) dropped += 1;
@@ -51,6 +54,11 @@ export class InputQueue<A> {
     }
     this.count = 0;
     return dropped;
+  }
+
+  /** Keep the backing store warm even when a long chord spans just one frame. */
+  private clearPreview(): void {
+    while (this.preview.length > 0) this.preview.pop();
   }
 
   /**
@@ -69,6 +77,7 @@ export class InputQueue<A> {
     now: number,
     floorS: number,
   ): number {
+    this.clearPreview();
     let dropped = 0;
     for (let i = 0; i < this.count; i += 1) {
       const kind = this.timed[i];
@@ -79,6 +88,7 @@ export class InputQueue<A> {
           tick,
           hz,
           floorS,
+          now,
         );
       else if (kind === UNTIMED) {
         this.due[i] = Math.max(tick + 1, Math.ceil(now * hz));
@@ -99,12 +109,17 @@ export class InputQueue<A> {
     tick: number,
     hz: number,
     floorS: number,
+    now: number,
   ): number {
     if (t <= floorS) {
       this.due[i] = APPLIED;
       return 1;
     }
-    this.due[i] = Math.max(tick + 1, Math.ceil(t * hz));
+    const due = Math.max(tick + 1, Math.ceil(t * hz));
+    this.due[i] = due;
+    const action = this.actions[i];
+    if (t <= now && due > now * hz && action !== undefined)
+      this.preview.push(action);
     return 0;
   }
 

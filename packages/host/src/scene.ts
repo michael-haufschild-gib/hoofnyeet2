@@ -6,6 +6,7 @@
 import {
   type DeepReadonly,
   type FrameContext,
+  type Json,
   type Stream,
   stream,
   type Tier,
@@ -38,6 +39,7 @@ class TickView implements TickInfo {
 /** The FrameInfo every frame reuses. */
 class FrameView implements FrameInfo {
   tick = 0;
+  preview: readonly Json[] = [];
   alpha = 0;
   simTime = 0;
   renderTime = 0;
@@ -86,6 +88,7 @@ export class Scene<G extends GameTypes> {
     ctx: FrameContext,
     tier: Tier,
     paused: boolean,
+    preview: readonly Json[],
   ): void {
     const f = this.frames;
     f.tick = ctx.tick;
@@ -94,6 +97,7 @@ export class Scene<G extends GameTypes> {
     f.renderTime = ctx.renderTime;
     f.tier = tier;
     f.paused = paused;
+    f.preview = preview;
     for (const presenter of this.presenters) presenter.frame(s, f);
   }
 

@@ -339,8 +339,14 @@ export class PonyView {
     this.view.zIndex = a || b ? CONTACT_LANE + 1 : 7;
   }
 
-  private turn(s: FuryState, time: number, dancing: boolean) {
+  private turn(
+    s: FuryState,
+    time: number,
+    dancing: boolean,
+    press: Side | null,
+  ) {
     if (s.phase === 'travel') this.facing = 1;
+    else if (press !== null) this.facing = press === 1 ? -1 : 1;
     else if (dancing) this.facing = Math.floor(time / DANCE_TURN) % 2 ? -1 : 1;
     else this.facing = this.portrait.take.watch(s, time);
     this.view.scale.x = this.facing;
@@ -368,16 +374,23 @@ export class PonyView {
   }
 
   /** Poses the pony for this frame at sim time `time`. `zoom` is screen pixels per world unit. */
-  update(s: FuryState, time: number, dt: number, zoom: number) {
+  update(
+    s: FuryState,
+    time: number,
+    dt: number,
+    zoom: number,
+    press: Side | null = null,
+  ) {
     if (this.gone) return;
     this.act.left = Math.max(0, this.act.left - dt);
     const dancing =
+      press === null &&
       this.act.kind === 'dance' &&
       this.act.left > 0 &&
       s.meter.special === undefined &&
       time - Math.max(s.pony.lastKick.at, s.pony.aimedAt) >= 0.3 &&
       !s.pony.queued[s.pony.aim];
-    this.turn(s, time, dancing);
+    this.turn(s, time, dancing, press);
     this.moves.update(s, this.hitAt, this.localHit());
     this.repaint(s.stop);
     this.heat(s, dt);

@@ -6,6 +6,21 @@ import { marchingSheep } from '../combat/entrants';
 import { ponyRing } from './pony-ring';
 import { shoeTip } from './shoe-tip';
 
+void test('a key arriving between two ticks turns only the drawing and preserves a loaded heel on the other side', (t) => {
+  const { pony, state, step, draw } = ponyRing(t);
+  marchingSheep(state, STEP, -1);
+  step('L');
+  pony.strike(-1, -98, -40, state.time);
+  const before = structuredClone(state);
+  pony.update(state, state.time, 0, 1, 1);
+  assert.equal(pony.view.scale.x, -1);
+  const tip = shoeTip(pony, -1);
+  assert.deepEqual([Math.round(tip.x), Math.round(tip.y)], [-98, -40]);
+  assert.deepEqual(state, before);
+  draw();
+  assert.equal(pony.view.scale.x, 1);
+});
+
 void test('rapid reversals turn the hindquarters on every press while both legs recover independently', (t) => {
   const { pony, step, draw, state } = ponyRing(t);
   let kicks = 0;

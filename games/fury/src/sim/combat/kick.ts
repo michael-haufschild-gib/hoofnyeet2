@@ -24,7 +24,12 @@ import {
   SWEET,
   WHIFF_LOCK,
 } from '../tuning';
-import type { Enemy, FuryState, Grade, Side } from '../types/types';
+import type { Enemy, FuryState, Grade, Phase, Side } from '../types/types';
+
+/** A press can turn the pony only while the controls can throw a kick. */
+export function acceptsTap(phase: Phase) {
+  return phase !== 'dead' && phase !== 'pick' && phase !== 'travel';
+}
 
 /** The sky kick can reach this far above a grounded target of the same size. */
 const KICK_HEIGHT = 100;

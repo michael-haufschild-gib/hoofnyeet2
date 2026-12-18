@@ -79,7 +79,13 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     const s = level.view;
     const paused = level.runner.paused;
     const before = this.hashFor(level);
-    scene.frame(s, result.ctx, render.quality.get(), paused);
+    scene.frame(
+      s,
+      result.ctx,
+      render.quality.get(),
+      paused,
+      level.runner.preview,
+    );
     ui.set(def.ui(s, ui.get()));
     if (before !== null && before !== this.hashFor(level, true))
       throw new Error(

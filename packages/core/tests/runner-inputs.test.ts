@@ -75,6 +75,56 @@ void test('a tap stamped before the last stepped tick lands in the next tick, ne
   assert.deepEqual(state.applied, [[13, 'R']]);
 });
 
+void test('between ticks the runner previews arrived presses in order and logs each only on its due tick', () => {
+  const { clock, runner, state, log } = setup();
+  runner.input('L', clock.ms);
+  runner.input('R', msAt(clock, 0.101));
+  runner.input('L', msAt(clock, 0.102));
+  runner.input('R', msAt(clock, 0.107));
+  runner.input({ pick: 2 }, null);
+  clock.advance(0.104);
+  play(runner);
+  const presses = runner.preview;
+  assert.deepEqual(presses, ['R', 'L']);
+  assert.deepEqual(state.applied, []);
+  assert.deepEqual(log.log().inputs, []);
+  assert.equal(runner.dropped, 1);
+  clock.advance(0.002);
+  play(runner);
+  assert.equal(runner.preview, presses);
+  assert.deepEqual(presses, ['R', 'L']);
+  clock.advance(0.004);
+  play(runner);
+  assert.deepEqual(presses, []);
+  assert.deepEqual(log.log().inputs, [
+    [13, 'R'],
+    [13, 'L'],
+    [13, 'R'],
+    [13, { pick: 2 }],
+  ]);
+  assert.deepEqual(state.applied, log.log().inputs);
+});
+
+void test('a pause drops a previewed tap and the gesture that resumes it cannot preview', () => {
+  const { clock, runner, state } = setup();
+  runner.input('L', clock.ms + 1);
+  clock.advance(0.004);
+  play(runner);
+  assert.deepEqual(runner.preview, ['L']);
+  runner.pause('user');
+  assert.deepEqual(runner.preview, []);
+  clock.advance(0.3);
+  runner.resume();
+  runner.input('R', clock.ms);
+  clock.advance(0.003);
+  play(runner);
+  assert.deepEqual(runner.preview, []);
+  clock.advance(FRAME);
+  play(runner);
+  assert.deepEqual(state.applied, []);
+  assert.equal(runner.dropped, 2);
+});
+
 void test('a tap due after the frame target waits in the queue and lands in a later frame at its own tick', () => {
   const { clock, runner, state } = setup();
   clock.advance(0.1);

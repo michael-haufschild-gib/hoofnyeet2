@@ -28,6 +28,7 @@ void test('legacyPresenter updates its view once a frame with the ticks stepped 
   };
   const f: FrameInfo = {
     tick: 0,
+    preview: [],
     hz: 120,
     alpha: 0,
     simTime: 0,

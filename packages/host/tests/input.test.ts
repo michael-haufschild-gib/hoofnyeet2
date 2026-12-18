@@ -4,6 +4,36 @@ import { game, MetronomeProbe, play, rig, settled } from './support/rig.ts';
 
 const LEVEL = { seed: 7, level: 1 };
 
+void test('a frame before the next tick previews both key presses and keeps them out of the finished ticks', async () => {
+  const { host, platform } = rig();
+  const frames: unknown[] = [];
+  const def = game([], {
+    scene: () => [
+      {
+        name: 'keys',
+        frame(s, f) {
+          frames.push([s.tick, f.preview.slice()]);
+        },
+        dispose() {},
+      },
+    ],
+  });
+  const run = host.start(def, LEVEL);
+  await settled(run);
+  platform.press('L', 1002);
+  platform.press('R', 1003);
+  platform.frame(1005);
+  assert.deepEqual(frames.at(-1), [0, ['L', 'R']]);
+  assert.deepEqual(run.log().inputs, []);
+  platform.frame(1011);
+  assert.deepEqual(frames.at(-1), [1, []]);
+  assert.deepEqual(run.log().inputs, [
+    [1, 'L'],
+    [1, 'R'],
+  ]);
+  run.dispose();
+});
+
 void test('a mouse-only action reaches the log on its stamped tick and pause keeps the binding through resume', async () => {
   const { host, platform } = rig();
   const input = { mouse: { 1: 'R' }, pause: ['Escape'] } as const;

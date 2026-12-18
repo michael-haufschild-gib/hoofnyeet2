@@ -74,7 +74,7 @@ export class FuryScene implements Presenter<Drawn> {
       this.kit.audio.music.follow(Math.max(f.renderTime, f.tick / f.hz));
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
-    this.kit.session?.update(liveFury(s), f.renderTime, dt);
+    this.kit.session?.update(liveFury(s), f.renderTime, dt, f.preview);
   }
 
   layout(l: Layout): void {

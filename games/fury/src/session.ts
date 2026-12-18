@@ -1,5 +1,9 @@
 import { Container } from 'pixi.js';
-import { random, type ViewportInfo } from '../../../packages/core/src/index';
+import {
+  type Json,
+  random,
+  type ViewportInfo,
+} from '../../../packages/core/src/index';
 import type { FuryAudio } from './audio/audio';
 import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
@@ -8,9 +12,10 @@ import { gibletsAt } from './content/ringside';
 import { bossTrack } from './sim/chart/music';
 import { realmArt, realmAt } from './sim/content/realms';
 import { furyLevel } from './sim/sim';
+import { acceptsTap } from './sim/combat/kick';
 import { rampage } from './sim/combat/slay';
 import { STRIKE } from './sim/tuning';
-import type { FuryEvent, FuryState } from './sim/types/types';
+import type { FuryEvent, FuryState, Side } from './sim/types/types';
 import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
 import { BANNER_PILOT } from './view/arena/flyby';
@@ -280,13 +285,25 @@ export class FurySession {
     else show.banner.prompt(null);
   }
 
+  /** Both keys can bottom out on the same frame. The newest one sets the turn. */
+  private leanIntoPress(s: FuryState, taps: readonly Json[]) {
+    let side: Side | null = null;
+    if (!acceptsTap(s.phase)) return side;
+    for (const tap of taps) {
+      if (tap !== 'L' && tap !== 'R') continue;
+      side = tap === 'L' ? -1 : 1;
+      this.show.pads.press(side);
+    }
+    return side;
+  }
+
   /**
    * Moves every view on by `dt` seconds (0 while paused) and places the
    * world, the attackers where they stand at `renderTime` (the frame's
    * FrameInfo.renderTime, up to a step past the sim's time), so they move on
    * every display frame, not only on those that step.
    */
-  update(s: FuryState, renderTime: number, dt: number) {
+  update(s: FuryState, renderTime: number, dt: number, taps: readonly Json[]) {
     const show = this.show;
     const layout = this.stage.layout;
     this.coach(show, s);
@@ -294,7 +311,8 @@ export class FurySession {
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
     show.cast.update(s, renderTime, dt, layout.span);
-    show.pony.update(s, s.time, dt, layout.zoom);
+    const turn = taps.length > 0 ? this.leanIntoPress(s, taps) : null;
+    show.pony.update(s, s.time, dt, layout.zoom, turn);
     this.specials.update(show, s, renderTime);
     for (const event of show.pony.heard) {
       const cue = ponyCue(event.name);

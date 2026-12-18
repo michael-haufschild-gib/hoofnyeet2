@@ -147,6 +147,16 @@ export class Runner<S, A, E extends { readonly type: string }> {
     return this.queue.size;
   }
 
+  /**
+   * Stamped presses already made but waiting for the next tick at the end
+   * of frame(). A view may anticipate them without applying or logging
+   * anything. Read only until the next frame or pause. Commands, future
+   * stamps and discarded presses never appear.
+   */
+  get preview(): readonly A[] {
+    return this.queue.preview;
+  }
+
   /** Why the run is paused; empty while it runs. */
   get reasons(): readonly PauseReason[] {
     return this.pauseReasons;

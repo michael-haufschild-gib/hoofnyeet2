@@ -15,6 +15,33 @@ const FRESH = {
   boot: { hold: true, seed: 11 },
 };
 
+test('keyboard reversals outrun both recovering legs and ignore the repeat from a held key', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, FRESH);
+  await page.goto('/');
+  await startRun(page);
+  await page.keyboard.down('ArrowRight');
+  await seekTick(page, 2);
+  await page.keyboard.press('a');
+  await page.keyboard.down('ArrowRight');
+  await seekTick(page, 4);
+  await page.keyboard.up('ArrowRight');
+  expect((await furyState(page)).pony.aim).toBe(-1);
+  await page.keyboard.press('s');
+  await seekTick(page, 6);
+  const turning = await furyState(page);
+  expect(turning.pony.aim).toBe(1);
+  expect(turning.pony.lastKick.side).toBe(-1);
+  await page.keyboard.press('ArrowLeft');
+  await seekTick(page, 17);
+  const held = await furyState(page);
+  expect(held.pony.lastKick.side).toBe(1);
+  expect(held.pony.aim).toBe(-1);
+  expect(await applied(page)).toEqual(['R', 'L', 'R', 'L']);
+});
+
 test('arrows, A W S, legacy aliases and simultaneous mouse buttons log all three actions in order', async ({
   page,
   context,

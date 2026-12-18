@@ -100,6 +100,8 @@ export interface TickInfo {
 export interface FrameInfo extends FrameContext {
   readonly layout: Layout;
   readonly tier: Tier;
+  /** Live taps already made since the last whole tick. Draw feedback only, before the sim resolves them. */
+  readonly preview: readonly Json[];
   /** True while the run is paused: the picture holds. */
   readonly paused: boolean;
 }

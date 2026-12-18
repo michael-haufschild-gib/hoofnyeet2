@@ -24,7 +24,7 @@ import { installGadget, stepGadgets } from './gear/gadgets';
 import { mutatorsAt } from './gear/mutators';
 import { gradeLevel } from './gear/rank';
 import { twistChart } from './gear/twist';
-import { releaseWaitingTaps, resolveTap } from './combat/kick';
+import { acceptsTap, releaseWaitingTaps, resolveTap } from './combat/kick';
 import { stepMissiles } from './combat/missiles';
 import { approachOf, nextBeat } from './combat/paths';
 import { advanceEntrant, stepWind } from './combat/venue';
@@ -92,8 +92,7 @@ export function furyLevel(s: FuryState) {
 
 /** Hands a tap to the simulation, which judges it on its next step. */
 export function tapFury(s: FuryState, button: Side | 'S') {
-  if (s.phase === 'dead' || s.phase === 'pick' || s.phase === 'travel') return;
-  s.inbox.push(button);
+  if (acceptsTap(s.phase)) s.inbox.push(button);
 }
 
 function enter(s: FuryState, phase: Phase) {

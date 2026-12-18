@@ -109,7 +109,7 @@ function schedule(s: FuryState, notes: Note[]) {
     if (entryTime(note) < open) note.lead = note.at - open;
   }
   s.chart.push(...notes);
-  orderChart(s.chart);
+  orderChart(s.chart, s.time);
 }
 
 function startWave(s: FuryState) {

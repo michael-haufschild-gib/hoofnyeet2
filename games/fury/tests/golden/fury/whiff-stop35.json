@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 8,
+    "rules": 9,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,11 +69,11 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 8,
-      "from": 7,
-      "reason": "Let Meat Copter sweep beyond Long Legs while preserving simultaneous kicks and refunds on empty lanes",
+      "rules": 9,
+      "from": 8,
+      "reason": "Keep same-beat arrivals in the same stable order on Again, even after a long continuous run",
       "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 7, "rows": 72, "outside": [] }
+      "balance": { "seeds": 200, "baselineRules": 8, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "whiff", "seed": 3, "until": 36 },

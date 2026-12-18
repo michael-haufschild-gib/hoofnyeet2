@@ -13,7 +13,7 @@ interface LevelStart {
   /** Steps from the intro to the first wave. */
   waveStep: number;
   muts: string[];
-  /** Each charted attacker, its arrival as seconds after the intro, sorted. */
+  /** Each charted attacker, its arrival as seconds after the intro, in spawn order. */
   chart: string[];
 }
 
@@ -42,9 +42,53 @@ function levelStart(s: FuryState, play: boolean): LevelStart {
     stop,
     waveStep: s.step - s.levelStep,
     muts: [...s.muts],
-    chart: chart.sort(),
+    chart,
   };
 }
+
+/** Restage the same checkpoint on its original clock and on Again's. */
+function openingAt(seed: number, stop: number, start: number) {
+  const resume = { ...createFury({ seed }).checkpoint, stop };
+  const s = createFury({ seed, resume });
+  s.step = start;
+  s.levelStep = start;
+  s.time = start * STEP;
+  s.since = s.time;
+  s.grid.zero += s.time;
+  const startOfLevel = levelStart(s, false);
+  return {
+    startOfLevel,
+    order: s.chart.map((note) => [note.actor, note.side]),
+  };
+}
+
+void test('ghost and twin arrivals tied with the opposite lane keep their spawn order on Again', () => {
+  const first = openingAt(1014, 36, 0);
+  assert.equal(first.startOfLevel.waveStep, 144);
+  assert.deepEqual(openingAt(1014, 36, 22440), first);
+  assert.deepEqual(openingAt(1014, 36, 151557), first);
+  assert.deepEqual(first.order.slice(10, 12), [
+    ['ghost', -1],
+    ['aceEgg', 1],
+  ]);
+  assert.deepEqual(first.order.slice(32, 34), [
+    ['ghost', 1],
+    ['foreMan', -1],
+  ]);
+  const twins = openingAt(1042, 27, 0);
+  assert.deepEqual(openingAt(1042, 27, 7208), twins);
+  assert.deepEqual(twins.order.slice(7, 9), [
+    ['springSuit', -1],
+    ['stamp', 1],
+  ]);
+  for (const [seed, stop, clock] of [
+    [1042, 20, 28672],
+    [1049, 28, 82955],
+    [1049, 21, 91036],
+  ] as const) {
+    assert.deepEqual(openingAt(seed, stop, clock), openingAt(seed, stop, 0));
+  }
+});
 
 /** A deep copy of plain JSON state. */
 const copy = <T>(from: T): T => JSON.parse(JSON.stringify(from));

@@ -231,9 +231,14 @@ export function entryTime(note: Note) {
   return note.at - leadTime(approachOf(note.kind), note.v, gapOf(note));
 }
 
-/** Spawn order after a wave is scheduled or an escort gives way to its boss. */
-export function orderChart(notes: Note[]) {
-  notes.sort((a, b) => entryTime(a) - entryTime(b));
+/**
+ * Keep generation order for ties, including an echo and an opposite-lane
+ * arrival that only differ by the roundoff of a longer run's clock.
+ * Round each local key independently so the order stays transitive.
+ */
+export function orderChart(notes: Note[], now: number) {
+  const nanos = (note: Note) => Math.round((entryTime(note) - now) * 1e9);
+  notes.sort((a, b) => nanos(a) - nanos(b));
 }
 
 /** How far a note walks in: from SPAWN to where it stops. */

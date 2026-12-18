@@ -114,7 +114,7 @@ function makeWay(s: FuryState, boss: Enemy, at: number) {
     while (busy(s, boss.side, later)) later += s.grid.beat;
     note.at = later;
   }
-  orderChart(s.chart);
+  orderChart(s.chart, s.time);
 }
 
 /** A packed chorus must not leave a thrown egg hanging in the air for five seconds. */

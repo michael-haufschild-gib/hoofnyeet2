@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 8,
+    "rules": 9,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,11 +70,11 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 8,
-      "from": 7,
-      "reason": "Let Meat Copter sweep beyond Long Legs while preserving simultaneous kicks and refunds on empty lanes",
+      "rules": 9,
+      "from": 8,
+      "reason": "Keep same-beat arrivals in the same stable order on Again, even after a long continuous run",
       "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 7, "rows": 72, "outside": [] }
+      "balance": { "seeds": 200, "baselineRules": 8, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "perfect", "until": 37 },
@@ -136,13 +136,13 @@
     [1080, "4be96e7db53b9e34", "19297a226cb6b080"],
     [1200, "7527cbe8de99771c", "81ec00e0bc2cea5c"],
     [1320, "a3e25c82b59bdc94", "f177a29bec5f0d18"],
-    [1440, "e5612ea309bd6236", "ccfd35154ab72a36"],
-    [1560, "6496d9d94486c8dc", "7e33ec0ca26c7c3c"],
-    [1680, "20a927dfd3aa1c74", "b5c03ddccd48cb3c"],
-    [1800, "c039c0fb2817a116", "0641e1206f216c94"],
-    [1920, "7d7e38638c79114c", "e9b9942bb1f684dc"],
-    [2040, "9d0a6ba1a90d9c7c", "33ef86c0df257974"],
-    [2160, "1bb831408d0bf344", "04111666753552b0"],
+    [1440, "980c2b9d1a6b911e", "ccfd35154ab72a36"],
+    [1560, "c36eb623b625560c", "7e33ec0ca26c7c3c"],
+    [1680, "b8736bcdab001bcc", "b5c03ddccd48cb3c"],
+    [1800, "583b880dfbf5d602", "0641e1206f216c94"],
+    [1920, "35e86b252aedf060", "e9b9942bb1f684dc"],
+    [2040, "2dcb0a4333748f74", "33ef86c0df257974"],
+    [2160, "1bb831408d0bf344", "1f06c5a0e64a59ac"],
     [2280, "89da86d93f124666", "7084a154bbec2dfc"],
     [2400, "3898a3bc3c44527c", "69b9c7041635a6bc"],
     [2520, "8e98ac9f2d9dd090", "614afa2477ff558c"],

@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { ease } from '../../../../packages/core/src/index';
 import {
   type EnemyPlacement,
   LUNGE_TIME,
@@ -19,7 +20,6 @@ interface Member {
   def: ActorDef;
   /** Lane offset towards the camera, so a crowd does not stack on one line. */
   lane: number;
-  spin: number;
   /** Seconds of white flash left after taking a hit. */
   flash: number;
   /** A boss that has already been yeeted once and looks it. */
@@ -53,6 +53,17 @@ function gaitPose(def: ActorDef, e: Enemy, at: EnemyPlacement, time: number) {
   if (def.gait === 'drive')
     return { lift: Math.abs(Math.sin(time * 31)) * 1.5, tilt: 0 };
   return { lift: Math.abs(wobble) * 7, tilt: wobble * 0.08 };
+}
+
+/** Momentum follows the throw, even as the body crosses over Buttercup. @hot */
+export function flightTurn(e: Enemy, time: number, tilt: number) {
+  const path = e.path;
+  if (path.type === 'arc') {
+    const turn = ease.smoothstep((time - path.at) / path.span);
+    return Math.sign(path.to - path.from) * turn * (Math.PI * 2);
+  }
+  if (path.type === 'lob') return (time - e.born) * 11 * -e.side;
+  return tilt;
 }
 
 /** Opacity of a cloaked attacker `d` units out: it fades out mid-approach and back in late. */
@@ -109,10 +120,6 @@ export class CastView {
   private readonly tins: TinHats;
   /** Where the attacker being posed stands at the time drawn. */
   private readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
-  /** The time the last update drew; null before the first. */
-  private drawn: number | null = null;
-  /** Seconds of drawn time since the last update, which airborne spins turn by. */
-  private turn = 0;
 
   constructor(layer: Container, shadows: Container, art: FuryArt) {
     this.layer = layer;
@@ -138,7 +145,7 @@ export class CastView {
     sprite.zIndex = e.kind === 'boss' ? 3 : lane;
     this.layer.addChild(sprite);
     this.shadows.addChild(shadow);
-    const at = { spin: 0, flash: 0, x: 0, y: 0 };
+    const at = { flash: 0, x: 0, y: 0 };
     const member = { sprite, shadow, def, lane, undead, ...at };
     this.members.set(e.uid, member);
     return member;
@@ -156,8 +163,6 @@ export class CastView {
     const { sprite, shadow, def } = member;
     const at = sampleEnemy(e, time, this.at);
     const gait = gaitPose(def, e, at, time);
-    const airborne = e.path.type === 'arc' || e.path.type === 'lob';
-    member.spin = airborne ? member.spin + this.turn * 11 * at.side : 0;
     const grow = Math.min(1, (time - e.born) / 0.18);
     const rear = windingUp(e, time) ? 1 + Math.sin(time * 40) * 0.03 : 1;
     const tall = def.h * e.size;
@@ -170,7 +175,7 @@ export class CastView {
     member.x = at.x + jolt;
     member.y = -(at.y + gait.lift + tall * 0.47) + member.lane;
     sprite.position.set(member.x, member.y);
-    sprite.rotation = airborne ? member.spin : gait.tilt * flip;
+    sprite.rotation = flightTurn(e, time, gait.tilt * flip);
     sprite.alpha = cloakAlpha(e, at.d);
     sprite.tint = tintFor(e, member, time);
     const height = at.y + gait.lift;
@@ -188,8 +193,6 @@ export class CastView {
    * flashes and loose helmets run on.
    */
   update(s: FuryState, time: number, dt: number) {
-    this.turn = this.drawn === null ? 0 : Math.max(0, time - this.drawn);
-    this.drawn = time;
     const seen = new Set<number>();
     const burning = s.muts.includes('volatile');
     const guest = plusOneAt(s.route, s.stop)?.actor;

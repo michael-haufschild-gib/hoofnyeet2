@@ -1,10 +1,6 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
-import {
-  type EnemyPlacement,
-  LUNGE_TIME,
-  sampleEnemy,
-} from '../sim/combat/paths';
+import { type EnemyPlacement, sampleEnemy } from '../sim/combat/paths';
 import { SUN_LAP } from './arena/doom';
 import { plusOneAt } from '../sim/content/realms';
 import { actorDef, type ActorDef, type ActorId } from '../sim/content/roster';
@@ -84,7 +80,7 @@ function cloakAlpha(e: Enemy, d: number) {
 
 /** True while a boss is rearing back before its lunge lands. */
 export function windingUp(e: Enemy, time: number) {
-  return e.path.type === 'lunge' && e.at - time > LUNGE_TIME;
+  return e.path.type === 'lunge' && e.at - time > e.path.span;
 }
 
 /** The colour of something that has been dead for one level. */
@@ -100,8 +96,7 @@ function restTint(e: Enemy, member: Member) {
 
 function tintFor(e: Enemy, member: Member, time: number) {
   if (member.flash > 0) return 0xff8a8a;
-  if (e.kind === 'bomber' && Math.floor(time * 8) % 2 === 0) return 0xff6a4a;
-  if (windingUp(e, time) && Math.floor(time * 14) % 2 === 0) return 0xff5a5a;
+  if (windingUp(e, time)) return member.undead ? 0xc0ffa8 : 0xffb79f;
   return restTint(e, member);
 }
 
@@ -193,9 +188,8 @@ export class CastView {
     const at = this.at;
     const gait = gaitPose(def, e, at, time);
     const grow = Math.min(1, (time - e.born) / 0.18);
-    const rear = windingUp(e, time) ? 1 + Math.sin(time * 40) * 0.03 : 1;
     const tall = def.h * e.size;
-    const scale = (tall / Math.max(1, image.texture.height)) * grow * rear;
+    const scale = (tall / Math.max(1, image.texture.height)) * grow;
     const faceTo: Side = at.side === 1 ? -1 : 1;
     const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
     sprite.scale.set(scale * flip, scale);

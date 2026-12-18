@@ -13,7 +13,7 @@ import { PONY } from '../../src/rigs/pony';
 import { ponyGround } from '../../src/rigs/pony-ground';
 import { PONY_KICKS } from '../../src/rigs/pony-kicks';
 import { ponyPoseLayer } from '../../src/rigs/pony-layer';
-import { PONY_SPECIALS } from '../../src/rigs/pony-specials';
+import { ASSQUAKE_DROP, PONY_SPECIALS } from '../../src/rigs/pony-specials';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { type FuryAction, furySim } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
@@ -204,6 +204,7 @@ void test('the special tracks end with their actual attacks and all combat chann
 });
 
 void test('Assquake sits on tick 39 under alternating whiffs, its rear hoof stays clear of the floor and the hats stay attached', () => {
+  assert.equal(ASSQUAKE_DROP * SPECIAL_TICKS.quake, 39);
   const { p, s, step, draw } = fight();
   const heights: number[] = [];
   const hats = new Float64Array(POSE_STRIDE);

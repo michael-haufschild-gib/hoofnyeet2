@@ -31,6 +31,7 @@ import { Lens } from './view/shaders/lens';
 import { Rupture } from './view/shaders/rupture';
 import { toUnit, type Show } from './view/show';
 import { announceLevel, directShow } from './view/showrunner';
+import { SpecialShow } from './view/specials/special-show';
 import { FuryStage, type StageHost } from './view/stage';
 import { Stunts } from './view/stunts';
 import { SuperShow } from './view/supers/super-show';
@@ -74,6 +75,7 @@ export class FurySession {
   /** Bakes the pony's coats on the page's renderer. */
   private readonly painter: CoatPainter;
   private readonly show: Show;
+  private readonly specials: SpecialShow;
   /** The colour grade's number for the vision this level is seen through. */
   private vision = 0;
   private closed = false;
@@ -104,6 +106,7 @@ export class FurySession {
     this.painter = host;
     for (const path of LOOT_ART) this.track(this.art.load(path));
     this.show = this.build(s);
+    this.specials = new SpecialShow(this.stage, this.art);
     voiceAmbience(this.show);
     this.enterRealm(s, true);
     announceLevel(this.show, s, s.stop > 0);
@@ -291,6 +294,7 @@ export class FurySession {
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
     show.cast.update(s, renderTime, dt);
     show.pony.update(s, s.time, dt, layout.zoom);
+    this.specials.update(show, s, renderTime);
     for (const event of show.pony.heard) {
       const cue = ponyCue(event.name);
       if (cue !== null) show.cues.play(cue);

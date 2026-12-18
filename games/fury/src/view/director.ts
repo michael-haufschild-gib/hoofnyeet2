@@ -6,6 +6,7 @@ import type { Exit } from './gore';
 import { chainTitle, lastWords, ouch, scolding } from '../content/quips';
 import { toScreen, toUnit, type Show } from './show';
 import { HEADROOM } from './stage';
+import { specialHit } from './specials/special-show';
 
 type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
 
@@ -60,18 +61,14 @@ function praise(show: Show) {
   return show.arena.rain.active && show.roll() < 0.14 ? 'WHOA.' : 'PERFECT';
 }
 
-function onHit(show: Show, ev: Of<'hit'>) {
+function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   const perfect = ev.grade === 'perfect';
   const where = show.cast.where(ev.uid);
   const top = where ? where.y - where.h * 0.6 : -ev.y - 120;
-  popAt(
-    show,
-    perfect ? praise(show) : 'GOOD',
-    ev.x,
-    top,
-    perfect ? GOLD : 0xffffff,
-    perfect ? 30 : 20,
-  );
+  const move = ev.source === 'special' && s.meter.special;
+  if (move) popAt(show, specialHit(show, move, ev), ev.x, top, GOLD, 27, 0.15);
+  else if (perfect) popAt(show, praise(show), ev.x, top, GOLD, 30);
+  else popAt(show, 'GOOD', ev.x, top, 0xffffff, 20);
   show.cast.flash(ev.uid);
   show.stage.shake(perfect ? 0.2 : 0.1);
   if (perfect) show.arena.crowd.cheer(ev.x);
@@ -299,7 +296,7 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
     case 'super':
       return onKick(show, s, ev);
     case 'hit':
-      return onHit(show, ev);
+      return onHit(show, s, ev);
     case 'kill':
       return onKill(show, ev);
     case 'blast':

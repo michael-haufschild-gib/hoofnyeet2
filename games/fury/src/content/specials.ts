@@ -4,7 +4,7 @@ import type { SpecialId } from '../sim/types/special';
 export const SPECIALS: Readonly<
   Record<SpecialId, { name: string; cry: string }>
 > = {
-  quake: { name: 'ASSQUAKE', cry: 'FAULT LINE IN MY CRACK' },
-  dung: { name: 'DUNG FU', cry: 'RETURN TO SENDER' },
-  copter: { name: 'MEAT COPTER', cry: 'GET TO THE CHOPPER' },
+  quake: { name: 'ASSQUAKE', cry: '6.9 ON THE SHITTER SCALE' },
+  dung: { name: 'DUNG FU', cry: 'BLACK EYE. BROWN BELT.' },
+  copter: { name: 'MEAT COPTER', cry: 'THE WURST WAY TO DIE' },
 };

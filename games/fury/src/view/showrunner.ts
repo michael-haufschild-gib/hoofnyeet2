@@ -23,6 +23,7 @@ import { streakTitle } from '../content/quips';
 import { SUPERS } from '../sim/combat/supers';
 import { toScreen, type Show } from './show';
 import { stageTrick } from './trick-show';
+import { stageSpecial } from './specials/special-show';
 
 type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
 
@@ -315,6 +316,8 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
       return onWave(show, s, ev);
     case 'armed':
       return onArmed(show, ev);
+    case 'special':
+      return stageSpecial(show, s, ev);
     case 'super':
       return onSuper(show, ev);
     case 'music':

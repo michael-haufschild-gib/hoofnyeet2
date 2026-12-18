@@ -9,6 +9,9 @@ import {
   SWING,
 } from './pony-keys';
 
+/** Fraction of Assquake at which the arse meets the soil. */
+export const ASSQUAKE_DROP = 39 / 84;
+
 /**
  * Assquake. The knees fold through takeoff, then fly out of the way.
  * The arse touches down at tick 39, the cheeks catch up two ticks later.
@@ -19,7 +22,7 @@ const SLAM: PonyMoveKeys = {
     body: [
       [0, 4, SNAP],
       [0.24, -78, HEAVE],
-      [39 / 84, 16],
+      [ASSQUAKE_DROP, 16],
       [43 / 84, 16, SNAP],
       [0.61, -22, HEAVE],
       [0.8, 0, OVERSHOOT],
@@ -43,7 +46,7 @@ const SLAM: PonyMoveKeys = {
     body: [
       [0, 0.09, SWING],
       [0.26, -0.86, SWING],
-      [39 / 84, -0.53],
+      [ASSQUAKE_DROP, -0.53],
       [43 / 84, -0.5, SNAP],
       [0.66, 0.22, SWING],
       [0.81, -0.07, SWING],
@@ -100,7 +103,7 @@ const SLAM: PonyMoveKeys = {
     head: [
       [0, 'face:strain'],
       [0.24, 'face:smirk'],
-      [39 / 84, 'face:wail'],
+      [ASSQUAKE_DROP, 'face:wail'],
       [0.74, 'face:spiral'],
     ],
     backLeg1: [

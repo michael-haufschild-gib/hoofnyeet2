@@ -87,12 +87,12 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('every rule of FURY_CUES, 139 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
+void test('every rule of FURY_CUES, 140 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    139,
+    140,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
@@ -230,7 +230,9 @@ void test('a cue with a buzz pulses the phone while effects are on and not once 
   p.cues.play('hurt');
   p.cues.play('kick-perfect');
   p.cues.play('whiff');
+  p.cues.play('seat-impact');
   p.audio.setMix({ music: true, effects: false });
   p.cues.play('hurt');
-  assert.deepEqual(p.haptics.pulses, [[70, 40, 90], 14]);
+  p.cues.play('seat-impact');
+  assert.deepEqual(p.haptics.pulses, [[70, 40, 90], 14, 48]);
 });

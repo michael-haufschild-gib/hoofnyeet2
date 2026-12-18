@@ -243,6 +243,7 @@ const NAMED = {
   'pony-paw': sfx('ui-click', 0.35, [0.6, 0.7], 0),
   'pony-rear': sfx('jump', 0.6, 0.9),
   'pony-stomp': sfx('stamp', 0.8, 0.8),
+  'seat-impact': sfx('stamp', 0.65, 0.53, 2, { hapticMs: 48 }),
   'pony-pant': sfx('flap', 0.3, 0.7, 0),
   'pony-stamp': sfx('stamp', 0.6, 1.1),
   'pony-snort': sfx('honk', 0.35, 0.55, 0),

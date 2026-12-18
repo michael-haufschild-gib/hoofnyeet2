@@ -1,12 +1,15 @@
 import {
   Container,
   isMobile,
-  RenderTexture,
+  type RenderTexture,
   Sprite,
   Texture,
-  type Renderer,
 } from 'pixi.js';
 import * as physics from '../../../../packages/physics/src/index';
+import type {
+  GpuScope,
+  RenderHost,
+} from '../../../../packages/render/src/index';
 import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
 import type { CommonArt, FuryArt } from './art';
@@ -51,6 +54,9 @@ interface Bit {
   color: number;
 }
 
+/** What the gore draws its stains with: the page's render host, whose level scope keeps the stain canvas and the blanched blood. */
+type GoreHost = Pick<RenderHost, 'renderer' | 'passes' | 'scope'>;
+
 /** How a dead attacker leaves the stage. */
 export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
 
@@ -88,7 +94,8 @@ export class Gore {
   private tumble: GoreWorld | null = null;
   private readonly layer: Container;
   private readonly art: FuryArt;
-  private readonly renderer: Renderer;
+  private readonly host: GoreHost;
+  private readonly scope: GpuScope;
   private readonly roll: () => number;
   private readonly stains: RenderTexture;
   private readonly strip: Sprite;
@@ -106,16 +113,19 @@ export class Gore {
     layer: Container,
     floor: Container,
     art: FuryArt,
-    renderer: Renderer,
+    host: GoreHost,
     roll: () => number,
   ) {
     this.layer = layer;
     this.art = art;
-    this.renderer = renderer;
+    this.host = host;
     this.roll = roll;
-    this.stains = RenderTexture.create({
-      width: STRIP * 2 * DENSITY,
-      height: 150 * DENSITY,
+    this.scope = host.scope('level').child('gore');
+    this.stains = this.scope.target({
+      w: STRIP * 2 * DENSITY,
+      h: 150 * DENSITY,
+      label: 'gore:stains',
+      redraw: (target) => this.scrub(target),
     });
     this.strip = new Sprite(this.stains);
     this.strip.position.set(-STRIP, -14);
@@ -123,8 +133,8 @@ export class Gore {
     this.strip.alpha = 0.88;
     floor.addChild(this.strip);
     this.stamp.anchor.set(0.5);
-    this.drop = blanch(renderer, art.common('carnage/droplet'));
-    this.splat = blanch(renderer, art.common('carnage/splat'));
+    this.drop = blanch(host, this.scope, art.common('carnage/droplet'));
+    this.splat = blanch(host, this.scope, art.common('carnage/splat'));
     void physics.loadPhysics().then((loader) => {
       this.physics = loader;
     });
@@ -162,7 +172,7 @@ export class Gore {
     );
     stamp.rotation = this.between(-0.15, 0.15);
     stamp.position.set((x + STRIP) * DENSITY, (depth + 14) * DENSITY);
-    this.renderer.render({
+    this.host.renderer.render({
       container: stamp,
       target: this.stains,
       clear: false,
@@ -387,9 +397,14 @@ export class Gore {
     this.tumble?.free();
     this.tumble = null;
     this.strip.x = -STRIP;
-    this.renderer.render({
+    this.scrub(this.stains);
+  }
+
+  /** Clears the stain canvas `target`: when it is made, on a wipe, and after a lost context, which takes the stains with it. */
+  private scrub(target: RenderTexture) {
+    this.host.renderer.render({
       container: new Container(),
-      target: this.stains,
+      target,
       clear: true,
     });
   }
@@ -398,8 +413,6 @@ export class Gore {
   dispose() {
     this.tumble?.free();
     this.tumble = null;
-    this.stains.destroy(true);
-    this.drop.destroy(true);
-    this.splat.destroy(true);
+    this.scope.dispose();
   }
 }

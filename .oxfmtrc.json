@@ -8,6 +8,8 @@
     "assets/**/*.json",
     "public/**/*.json",
     ".guardrails/**",
-    ".ast-grep/lint-baseline.json"
+    ".ast-grep/lint-baseline.json",
+    "skills/**",
+    "docs/**"
   ]
 }

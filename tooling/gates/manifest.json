@@ -267,56 +267,7 @@
       "fresh": "generated-fresh"
     }
   ],
-  "exempt": [
-    {
-      "rule": "kiln-platform-owner",
-      "file": "games/fury/src/ui/fury-arena.tsx",
-      "owner": "W9-A",
-      "until": 9
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/gore.ts",
-      "owner": "W11-A",
-      "until": 11
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/arena/ground.ts",
-      "owner": "W11-A",
-      "until": 11
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/shaders/aura.ts",
-      "owner": "W11-A",
-      "until": 11
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/shaders/blanch.ts",
-      "owner": "W11-A",
-      "until": 11
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/shaders/lens.ts",
-      "owner": "W11-A",
-      "until": 11
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/shaders/rupture.ts",
-      "owner": "W11-A",
-      "until": 11
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/shaders/sun.ts",
-      "owner": "W11-A",
-      "until": 11
-    }
-  ],
+  "exempt": [],
   "steps": [
     {
       "name": "format",

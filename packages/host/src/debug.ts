@@ -34,3 +34,26 @@ export function exposeKiln(handle: KilnHandle | null): void {
   if (!(import.meta.env.DEV || import.meta.env.MODE === 'e2e')) return;
   window.__kiln = handle ?? undefined;
 }
+
+/**
+ * Adds a game's part to window.__kiln, made by `part` from the handle the
+ * host has just put there, in DEV and e2e builds; elsewhere, or with no
+ * handle on the page, does nothing.
+ */
+export function extendKiln(part: (handle: KilnHandle) => object): void {
+  if (!(import.meta.env.DEV || import.meta.env.MODE === 'e2e')) return;
+  const handle = window.__kiln;
+  if (handle) Object.assign(handle, part(handle));
+}
+
+/**
+ * window.__kilnBoot, the boot request a browser spec leaves on the page
+ * before it loads, in DEV and e2e builds; undefined elsewhere. Untrusted:
+ * the game checks every field it reads.
+ */
+export function kilnBoot(): unknown {
+  if (!(import.meta.env.DEV || import.meta.env.MODE === 'e2e'))
+    return undefined;
+  const boot: unknown = Reflect.get(window, '__kilnBoot');
+  return boot;
+}

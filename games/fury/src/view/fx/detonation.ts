@@ -1,10 +1,6 @@
 /** A single pass through the current scene, in screen fractions relative
  * to the shorter dimension. Fray stays attached to paper when seeking. */
 export const DETONATION = `
-in vec4 vFilterSize;
-in vec2 vFilterCoord;
-out vec4 finalColor;
-uniform sampler2D uTexture;
 uniform vec4 uInputClamp;
 uniform vec4 uBlast;
 uniform float uScale;

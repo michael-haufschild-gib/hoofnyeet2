@@ -1,6 +1,10 @@
-import { Container, Filter, Sprite, Texture } from 'pixi.js';
+import { Container, Sprite, Texture } from 'pixi.js';
+import {
+  definePass,
+  type RenderHost,
+} from '../../../../../packages/render/src/index';
+import { uniformVec4 } from './uniforms';
 import { Wiper } from '../gear/wiper';
-import { SCREEN_VERTEX } from './vertex';
 
 /** Splats that can be on the glass at once. */
 const SLOTS = 4;
@@ -8,8 +12,6 @@ const SLOTS = 4;
 const LIFE = 2.2;
 
 const FRAGMENT = `
-  in vec2 vUnit;
-  out vec4 finalColor;
   uniform vec4 uS0;
   uniform vec4 uS1;
   uniform vec4 uS2;
@@ -77,6 +79,25 @@ const FRAGMENT = `
   }
 `;
 
+/** The splats on the glass, at every tier: they are the gore a hit throws at the player. */
+const LENS = definePass({
+  id: 'fury-lens',
+  essential: false,
+  glsl: FRAGMENT,
+  uniforms: {
+    uS0: uniformVec4(0, 0, 0, 99),
+    uS1: uniformVec4(0, 0, 0, 99),
+    uS2: uniformVec4(0, 0, 0, 99),
+    uS3: uniformVec4(0, 0, 0, 99),
+    uC0: uniformVec4(0.8, 0.1, 0.15, 1),
+    uC1: uniformVec4(0.8, 0.1, 0.15, 1),
+    uC2: uniformVec4(0.8, 0.1, 0.15, 1),
+    uC3: uniformVec4(0.8, 0.1, 0.15, 1),
+    uFrame: uniformVec4(1),
+  },
+  mode: () => 'full',
+});
+
 function rgb(color: number) {
   return [
     ((color >> 16) & 255) / 255,
@@ -94,38 +115,19 @@ export class Lens {
   readonly view = new Container();
   readonly wiper = new Wiper();
   private readonly glass = new Sprite(Texture.WHITE);
-  private readonly splats: Float32Array[] = [];
-  private readonly colors: Float32Array[] = [];
-  private readonly frame = new Float32Array([1, 0, 0, 0]);
+  private readonly splats: readonly Float32Array[];
+  private readonly colors: readonly Float32Array[];
+  private readonly frame: Float32Array;
   private next = 0;
 
-  constructor() {
-    for (let i = 0; i < SLOTS; i += 1) {
-      this.splats.push(new Float32Array([0, 0, 0, 99]));
-      this.colors.push(new Float32Array([0.8, 0.1, 0.15, 1]));
-    }
-    const vec4 = (value: Float32Array | undefined) => ({
-      value: value ?? new Float32Array(4),
-      type: 'vec4<f32>' as const,
-    });
-    this.glass.filters = [
-      Filter.from({
-        gl: { vertex: SCREEN_VERTEX, fragment: FRAGMENT },
-        resources: {
-          lens: {
-            uS0: vec4(this.splats[0]),
-            uS1: vec4(this.splats[1]),
-            uS2: vec4(this.splats[2]),
-            uS3: vec4(this.splats[3]),
-            uC0: vec4(this.colors[0]),
-            uC1: vec4(this.colors[1]),
-            uC2: vec4(this.colors[2]),
-            uC3: vec4(this.colors[3]),
-            uFrame: vec4(this.frame),
-          },
-        },
-      }),
-    ];
+  /** The glass on `host`'s level scope. */
+  constructor(host: Pick<RenderHost, 'passes' | 'scope'>) {
+    const pass = host.passes.use(LENS, host.scope('level'));
+    const u = pass.uniforms;
+    this.splats = [u.uS0, u.uS1, u.uS2, u.uS3];
+    this.colors = [u.uC0, u.uC1, u.uC2, u.uC3];
+    this.frame = u.uFrame;
+    this.glass.filters = [pass.filter];
     this.glass.alpha = 0.999;
     this.glass.visible = false;
     this.view.addChild(this.glass, this.wiper.view);

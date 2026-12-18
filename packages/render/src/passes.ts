@@ -12,6 +12,7 @@ import {
   RenderTexture,
   Sprite,
   Texture,
+  type TextureSource,
   UniformGroup,
   type UniformData,
   type WebGLRenderer,
@@ -46,6 +47,8 @@ export interface PassSpec<U extends PassUniforms, P extends string = string> {
    * fragment stage has.
    */
   readonly precision?: 'mediump' | 'highp';
+  /** Extra sampler2D uniforms the GLSL reads, each bound to a white texture until the caller sets `filter.resources[name]`. */
+  readonly samplers?: readonly string[];
   /** The mode at each tier; asked once per tier when the pass is defined. */
   mode(tier: Tier): PassMode;
 }
@@ -60,6 +63,8 @@ export interface PassHandle<U extends PassUniforms, P extends string = string> {
   readonly fragment: Readonly<Record<'full' | 'cheap', string>>;
   readonly uniforms: U;
   readonly precision: 'mediump' | 'highp';
+  /** Extra sampler2D uniforms, as PassSpec.samplers. */
+  readonly samplers?: readonly string[];
 }
 
 /** One use of a pass: its filter goes in a container's filters, its uniforms are written in frame(). */
@@ -123,6 +128,7 @@ export function definePass<U extends PassUniforms, const P extends string>(
     }),
     uniforms: spec.uniforms,
     precision: spec.precision ?? 'mediump',
+    samplers: Object.freeze([...(spec.samplers ?? [])]),
   });
 }
 
@@ -179,9 +185,14 @@ class PassUse<U extends PassUniforms, P extends string> implements Pass<U, P> {
     const group = new UniformGroup(structuredClone(pass.uniforms));
     this.uniforms = group.uniforms;
     this.current = pass.modes[tier];
+    // An empty group would share Pixi's cached sync code with the filter's own uniforms and break it (TypeError at bind).
+    const resources: Record<string, UniformGroup | TextureSource> =
+      Object.keys(pass.uniforms).length > 0 ? { passUniforms: group } : {};
+    for (const name of pass.samplers ?? [])
+      resources[name] = Texture.WHITE.source;
     this.filter = new Filter({
       glProgram: programOf(pass, this.current),
-      resources: { passUniforms: group },
+      resources,
       resolution: 'inherit',
     });
     this.filter.enabled = this.current !== 'off';

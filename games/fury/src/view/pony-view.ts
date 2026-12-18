@@ -116,7 +116,7 @@ export class PonyView {
   /** 0..1: how much of this level's blood the pony is wearing by now. */
   soak = 0;
   private wet = 0;
-  private readonly aura = new Aura();
+  private readonly aura: Aura;
   private readonly hats: HatTower;
   private readonly flight: Flight;
   private readonly flies = new Flies();
@@ -141,6 +141,7 @@ export class PonyView {
     this.rig = ponyRig();
     this.pose = createPose(this.rig);
     const scope = createScope('pony');
+    this.aura = new Aura(painter ?? null, scope);
     const pictures = new PonyArt(art, painter ?? null);
     this.drawn = new RigView(this.rig, pictures.frame, scope);
     this.view.once('destroyed', () => scope.dispose());

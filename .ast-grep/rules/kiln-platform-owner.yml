@@ -16,7 +16,6 @@ files:
 ignores:
   - 'packages/platform/src/**'
   - 'packages/host/src/debug.ts'
-  - 'games/fury/src/ui/fury-arena.tsx'
 rule:
   any:
     - kind: call_expression

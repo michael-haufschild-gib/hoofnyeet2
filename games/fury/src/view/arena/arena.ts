@@ -7,8 +7,8 @@ import { Crowd } from './crowd';
 import { DoomSun } from './doom';
 import { Evidence } from './evidence';
 import { Flyby } from './flyby';
-import { GoreRain } from './gore-rain';
-import { Ground } from './ground';
+import { GoreRain, type RainHost } from './gore-rain';
+import { Ground, type GroundHost } from './ground';
 import { Litter } from './litter';
 import { Milepost } from './milepost';
 import { Omens } from './omens';
@@ -67,11 +67,11 @@ export class Arena {
   constructor(
     layers: ArenaLayers,
     art: FuryArt,
-    renderer: Renderer,
+    host: GroundHost & RainHost,
     roll: () => number,
   ) {
-    this.renderer = renderer;
-    this.ground = new Ground(renderer);
+    this.renderer = host.renderer;
+    this.ground = new Ground(host);
     this.crowd = new Crowd(art);
     this.props = new Props(art, roll);
     this.plague = new Plague(art, roll);
@@ -82,7 +82,7 @@ export class Arena {
     this.omens = new Omens(art);
     this.flyby = new Flyby(art, roll);
     this.radar = new Radar(art, roll);
-    this.rain = new GoreRain(art, renderer, roll);
+    this.rain = new GoreRain(art, host, roll);
     this.rain.onLand = (x, texture) => {
       const tall = (30 * texture.height) / Math.max(1, texture.width);
       this.leave(texture, x, 30, tall);

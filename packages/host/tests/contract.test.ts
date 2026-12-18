@@ -12,10 +12,12 @@ void test('@kiln/host may assemble core, assets, audio, render and platform for 
     [
       'assembleHost',
       'createHost',
+      'extendKiln',
       'FIRST_TIER',
       'HOST_VOICES',
       'hostReducer',
       'INITIAL_HOST',
+      'kilnBoot',
       'LEGACY_MAX_DT',
       'legacyPresenter',
       'openBoot',

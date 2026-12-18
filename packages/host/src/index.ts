@@ -35,7 +35,9 @@
  *   to offer again after the page died mid-level, and the crash loop that
  *   forces tier 3.
  * - HostRender: what the host needs of @kiln/render#RenderHost.
- * - KilnHandle: window.__kiln, published in DEV and e2e builds only.
+ * - KilnHandle, extendKiln, kilnBoot: window.__kiln, published in DEV and
+ *   e2e builds only, a game's part added to it, and the boot request a
+ *   browser spec leaves in window.__kilnBoot.
  */
 
 export {
@@ -44,7 +46,7 @@ export {
   planBoot,
   RESUME_POLICY,
 } from './boot.ts';
-export type { KilnHandle } from './debug.ts';
+export { extendKiln, type KilnHandle, kilnBoot } from './debug.ts';
 export type {
   CuePlayer,
   FlowEvent,

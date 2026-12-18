@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Sprite } from 'pixi.js';
-import { definePass, type PassMode } from '../src/index.ts';
+import { Sprite, Texture } from 'pixi.js';
+import { definePass, type PassMode, unownedPass } from '../src/index.ts';
 import { glOf } from './support/gl.ts';
 import { frames, mockTimers, openHost, outage } from './support/host.ts';
 
@@ -205,4 +205,40 @@ void test('a pass goes with its scope: Again empties live() and destroys its fil
   assert.deepEqual([host.passes.live(), host.live('run')], [[], []]);
   assert.equal(glow.filter.glProgram, null);
   host.dispose();
+});
+
+void test('unownedPass of a pass with sampler uVisitor binds a white texture there, which the caller swaps for its own', () => {
+  const pass = unownedPass(
+    definePass({
+      id: 'visitor',
+      essential: false,
+      glsl: 'uniform sampler2D uVisitor;\nvoid main() { finalColor = texture(uVisitor, vTextureCoord); }\n',
+      uniforms: {},
+      samplers: ['uVisitor'],
+      mode: () => 'full',
+    }),
+  );
+  const before: unknown = pass.filter.resources.uVisitor;
+  const own = new Texture().source;
+  pass.filter.resources.uVisitor = own;
+  assert.deepEqual(
+    [before === Texture.WHITE.source, pass.filter.resources.uVisitor === own],
+    [true, true],
+  );
+  pass.dispose();
+});
+
+void test('a pass with no uniforms of its own binds no uniform group, which Pixi would mix up with the filter uniforms at bind', () => {
+  const pass = unownedPass(
+    definePass({
+      id: 'bare',
+      essential: false,
+      glsl: 'void main() { finalColor = texture(uTexture, vTextureCoord); }\n',
+      uniforms: {},
+      mode: () => 'full',
+    }),
+  );
+  const group: unknown = pass.filter.resources.passUniforms;
+  assert.equal(group, undefined);
+  pass.dispose();
 });

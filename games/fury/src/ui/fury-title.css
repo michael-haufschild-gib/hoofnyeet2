@@ -162,21 +162,6 @@
   width: 19px;
 }
 
-/* Shared with the result cards. */
-.fury-portrait {
-  width: min(11rem, 38vw, 24vh);
-  height: auto;
-  margin-bottom: -0.6rem;
-  filter: drop-shadow(0 6px 0 rgb(0 0 0 / 40%));
-  animation: fury-bob 0.83s ease-in-out infinite alternate;
-}
-
-@keyframes fury-bob {
-  to {
-    transform: translateY(-8px) rotate(-1.5deg);
-  }
-}
-
 @media (max-height: 525px), (max-width: 770px) {
   .fury-title {
     --logo: min(34vw, 37vh);

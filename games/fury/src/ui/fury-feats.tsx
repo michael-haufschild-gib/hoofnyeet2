@@ -2,6 +2,7 @@ import { FEATS, featsNamed } from '../sim/gear/feats';
 import { bestGrade, gradeId, SOUVENIRS, souvenirsIn } from '../sim/gear/tour';
 import { REALMS, realmName, type RealmId } from '../sim/content/realms';
 import './fury-tour.css';
+import './paper/news.css';
 
 function Souvenir({ realm }: { realm: RealmId }) {
   return (
@@ -25,25 +26,25 @@ export function FuryNews({ news }: { news: readonly string[] }) {
   const feats = featsNamed(news).slice(0, NEWS_LINES - gifts.length);
   const more = news.length - gifts.length - feats.length;
   return (
-    <ul className="fury-news">
-      {gifts.map((realm) => (
-        <li key={realm}>
-          <Souvenir realm={realm} />
-          <span>
-            Souvenir: <b>{realmName(realm)}</b>
-          </span>
-        </li>
-      ))}
-      {feats.map((feat) => (
-        <li key={feat.id}>
-          <i className={'fury-feat-icon fury-feat-' + feat.cell} />
-          <span>
-            Rap sheet: <b>{feat.name}</b>
-          </span>
-        </li>
-      ))}
-      {more > 0 && <li>and {more} more on the rap sheet</li>}
-    </ul>
+    <div className="fury-news">
+      <h3>New on your rap sheet</h3>
+      <ul>
+        {gifts.map((realm) => (
+          <li key={realm}>
+            <Souvenir realm={realm} />
+            <span className="fury-sr">Souvenir</span>
+            <b>{realmName(realm)}</b>
+          </li>
+        ))}
+        {feats.map((feat) => (
+          <li key={feat.id}>
+            <i className={'fury-feat-icon fury-feat-' + feat.cell} />
+            <b>{feat.name}</b>
+          </li>
+        ))}
+        {more > 0 && <li>+{more} more</li>}
+      </ul>
+    </div>
   );
 }
 

@@ -15,14 +15,10 @@
   bottom: 0.4rem;
 }
 
-.fury-feats,
-.fury-news {
+.fury-feats {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.fury-feats {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   gap: 0.5rem;
@@ -101,32 +97,6 @@
 
 .fury-feat-8 {
   background-position: 100% 100%;
-}
-
-.fury-news li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  font-size: 0.95rem;
-  font-weight: 800;
-  animation: fury-veil-in 0.4s ease-out;
-}
-
-.fury-news b {
-  color: #ffe066;
-  font-family: var(--display);
-  font-weight: 400;
-}
-
-.fury-news .fury-feat-icon {
-  width: 1.8rem;
-  height: 1.8rem;
-}
-
-.fury-souvenir {
-  width: 1.8rem;
-  height: 1.8rem;
 }
 
 .fury-passport {

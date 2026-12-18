@@ -1,0 +1,70 @@
+.fury-news {
+  width: 100%;
+  font-size: clamp(0.8rem, 1.6vw, 1.05rem);
+  line-height: 1.12;
+  font-weight: 900;
+}
+
+.fury-news h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.58em;
+  margin-bottom: 0.3em;
+  font-size: clamp(0.7rem, 0.81em, 0.85rem);
+  font-weight: 1000;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.fury-news h3::before,
+.fury-news h3::after {
+  content: '';
+  width: 1.55em;
+  border-top: 2px solid;
+  opacity: 0.62;
+}
+
+.fury-news ul {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25em 1em;
+}
+
+.fury-news li {
+  display: flex;
+  gap: 0.25em;
+  align-items: center;
+  text-align: left;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.fury-news b {
+  font: 400 1.08em/1.04 var(--display);
+}
+
+.fury-news .fury-feat-icon,
+.fury-news .fury-souvenir {
+  width: 1.85em;
+  height: 1.85em;
+  flex: none;
+}
+
+@media (max-width: 480px), (max-height: 520px) {
+  .fury-news {
+    font-size: clamp(0.75rem, 3.3vw, 0.95rem);
+  }
+
+  .fury-news ul {
+    gap: 0.14em 0.72em;
+  }
+
+  .fury-news .fury-feat-icon,
+  .fury-news .fury-souvenir {
+    width: 1.55em;
+    height: 1.55em;
+  }
+}

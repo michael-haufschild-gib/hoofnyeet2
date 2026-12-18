@@ -189,6 +189,7 @@ function Perks({
   }
   const { state, offer } = ui;
   const rank = state.rank && {
+    level: state.stop + 1,
     grade: state.rank,
     verdict: rankVerdict(state, state.rank),
   };
@@ -201,6 +202,7 @@ function Perks({
       news={state.news}
       coins={ui.coins}
       cost={rerollCost(state)}
+      rerolls={state.rerolls}
       onReroll={() => command({ type: 'reroll' })}
     />
   );

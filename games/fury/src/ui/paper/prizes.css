@@ -1,0 +1,238 @@
+.fury-veil.fury-perks {
+  --gap: clamp(0.65rem, 2.55vh, 2rem);
+  justify-content: flex-start;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  color: var(--cream);
+  background-color: #55163a;
+  background-image:
+    radial-gradient(ellipse at 50% 0, transparent 25%, #210925d9 92%),
+    repeating-conic-gradient(
+      from -6deg at 50% 33%,
+      #ffb9551f 0deg 12deg,
+      transparent 12deg 24deg
+    ),
+    radial-gradient(ellipse at 50% 18%, #ee7139, #9d244a 38%, #32122f 87%);
+  animation: none;
+}
+
+.fury-prizes {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  justify-content: stretch;
+  gap: var(--gap);
+  width: min(100%, 67rem);
+  margin: auto;
+}
+
+.fury-prizes header {
+  display: grid;
+  justify-items: center;
+  gap: 0.38em;
+  line-height: 1.14;
+  font-size: clamp(0.86rem, 2.2vh, 1.12rem);
+  font-weight: 1000;
+  text-shadow:
+    0 1.5px 0 var(--ink),
+    0 0 5px #260518;
+}
+
+.fury-prizes h2 {
+  color: #ffe063;
+  font-size: clamp(2rem, min(11.5vw, 9.2vh), 5.4rem);
+  line-height: 1.08;
+  text-shadow: 0 0.087em 0 var(--ink);
+  -webkit-text-stroke: 0.125em var(--ink);
+  paint-order: stroke fill;
+  transform: rotate(-2deg);
+}
+
+.fury-rank {
+  display: flex;
+  gap: 0.52em;
+  align-items: center;
+  font: 400 clamp(1.3rem, 3.6vh, 2rem)/1 var(--display);
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.fury-rank b {
+  display: grid;
+  justify-content: center;
+  align-content: center;
+  position: relative;
+  isolation: isolate;
+  width: 1.86em;
+  height: 2.1em;
+  font-size: 1.21em;
+  font-weight: 400;
+  text-align: center;
+  padding-bottom: 0.29em;
+  color: var(--ink);
+  text-shadow: none;
+  transform: rotate(-12deg);
+  animation: fury-pin 0.36s cubic-bezier(0.26, 1.74, 0.42, 1);
+}
+
+@keyframes fury-pin {
+  from {
+    transform: rotate(39deg) translateY(-90%);
+  }
+}
+
+.fury-rank svg {
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #f7ac71;
+}
+
+.fury-rank[data-grade='S'] svg {
+  color: #ff5ccb;
+}
+
+.fury-rank[data-grade='A'] svg {
+  color: #ffd440;
+}
+
+.fury-rank[data-grade='B'] svg {
+  color: #3dd1c0;
+}
+
+.fury-rank small {
+  display: block;
+  margin-top: 0.2em;
+  font:
+    900 clamp(0.81rem, 1.9vh, 1rem)/1.08 Nunito,
+    system-ui,
+    sans-serif;
+  text-transform: none;
+}
+
+.fury-prizes .fury-news b {
+  color: #ffe296;
+}
+
+.fury-prizes button:focus-visible {
+  outline-color: #fff96e;
+}
+
+@media (max-width: 649px) {
+  .fury-prizes {
+    max-width: 31rem;
+  }
+
+  .fury-bribe {
+    gap: 0.52rem;
+  }
+
+  .fury-reroll {
+    font-size: clamp(1rem, 4.4vw, 1.4rem);
+    gap: 0.38em;
+  }
+}
+
+@media (max-height: 690px), (max-width: 350px) {
+  .fury-veil.fury-perks {
+    --gap: clamp(7px, 1.68vh, 11px);
+  }
+
+  .fury-rank {
+    font-size: 1.14rem;
+  }
+
+  .fury-rank small,
+  .fury-prizes header {
+    font-size: 0.8rem;
+  }
+
+  .fury-prizes header {
+    gap: 0.27rem;
+  }
+
+  .fury-reroll {
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 510px) and (max-height: 520px) {
+  .fury-veil.fury-perks {
+    padding-block: max(6px, env(safe-area-inset-top))
+      max(9px, env(safe-area-inset-bottom));
+  }
+
+  .fury-prizes {
+    max-width: 59rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+    align-items: center;
+    align-content: center;
+    column-gap: clamp(10px, 2.3vw, 26px);
+  }
+
+  .fury-prizes header {
+    align-self: end;
+  }
+
+  .fury-prizes h2 {
+    font-size: clamp(1.45rem, 4.65vw, 2.6rem);
+  }
+
+  .fury-rank {
+    font-size: clamp(1rem, 3.1vw, 1.38rem);
+    gap: 0.27em;
+  }
+
+  .fury-rank small {
+    font-size: 0.75rem;
+  }
+
+  .fury-prizes .fury-news {
+    grid-area: 2/1;
+    font-size: clamp(0.75rem, 1.95vw, 0.88rem);
+  }
+
+  .fury-prizes .fury-news ul {
+    display: grid;
+    justify-content: center;
+  }
+
+  .fury-prizes .fury-news h3::before,
+  .fury-prizes .fury-news h3::after {
+    content: none;
+  }
+
+  .fury-bribe {
+    grid-area: 3/1;
+    flex-direction: column;
+    align-self: start;
+    margin-top: 0;
+    gap: 0.49rem;
+  }
+
+  .fury-bribe output,
+  .fury-bribe output b {
+    display: inline;
+  }
+
+  .fury-bribe output b {
+    font-size: 1.22em;
+  }
+
+  .fury-reroll {
+    gap: 0.25em;
+    padding: 0.24em 0.38em 0.39em;
+    font-size: clamp(0.94rem, 2.6vw, 1.2rem);
+  }
+
+  .fury-reroll i {
+    width: 1.9em;
+    height: 1.9em;
+  }
+}

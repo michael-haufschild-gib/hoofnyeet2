@@ -92,6 +92,8 @@ export interface Enemy extends Note {
   count: number;
   /** A hit intercepted on the way in, cashed on stage with the opening shot. */
   intercepted?: { damage: number; cause: Cause; grade: Grade; chain: number };
+  /** Last tick to catch the first set of airborne teeth with its mate. */
+  kissBy?: number;
 }
 
 /** A kicked body or bomb still travelling through the queue behind it. */
@@ -218,7 +220,7 @@ export type FuryEvent =
       chain: number;
       points: number;
     }
-  | { type: 'flip'; uid: number; side: Side }
+  | { type: 'flip'; uid: number; side: Side; coins?: number }
   | { type: 'blast'; x: number; y: number; r: number }
   | { type: 'hurt'; uid: number; actor: ActorId; hearts: number; side: Side }
   | { type: 'block'; uid: number; side: Side }
@@ -226,6 +228,13 @@ export type FuryEvent =
   | { type: 'clang'; uid: number; shell?: true }
   | { type: 'vip'; uid: number; outcome: 'spared' | 'kicked'; x: number }
   | { type: 'coins'; n: number; x: number; y: number }
+  | {
+      type: 'jackpot';
+      prize: 'kiss' | 'strike';
+      coins: number;
+      x: number;
+      y: number;
+    }
   | { type: 'heal'; hearts: number }
   | { type: 'rampage'; on: boolean }
   | { type: 'armed'; weapon: SuperId }
@@ -267,6 +276,7 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   clang: true,
   vip: true,
   coins: true,
+  jackpot: true,
   heal: true,
   rampage: true,
   armed: true,

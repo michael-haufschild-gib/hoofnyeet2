@@ -56,7 +56,8 @@ function mow(s: FuryState, bosses: boolean) {
     slay(s, e, 'super', 'perfect', Math.min(sweep.chain, 9));
   }
   s.missiles = s.missiles.filter(
-    (m) => sweep.side !== 0 && m.side !== sweep.side,
+    (m) =>
+      m.actor === 'gutterBall' || (sweep.side !== 0 && m.side !== sweep.side),
   );
 }
 

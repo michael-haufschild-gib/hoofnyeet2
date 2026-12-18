@@ -344,6 +344,11 @@ export const ACTORS = {
 /** Stable key of one cast member. */
 export type ActorId = keyof typeof ACTORS;
 
+/** Banks pay on every bounce and break open for the sixth. */
+export function isBank(actor: ActorId) {
+  return actor === 'piggy' || actor === 'biggles' || actor === 'brunnhilde';
+}
+
 /** The definition behind an actor id. */
 export function actorDef(actor: ActorId): ActorDef {
   return ACTORS[actor];

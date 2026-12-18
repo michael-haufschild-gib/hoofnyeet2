@@ -296,7 +296,10 @@ export function composeWave(
   while (bar < plan.bars) {
     const rest = bar % 4 === 3 && bar !== plan.bars - 1;
     const pool = candidates(plan.tier, rest, vipUsed);
-    const entry: Phrase = bar === bonusBar ? BONUS : pick(pool, roll);
+    // An eight-beat phrase one bar before the interval would play straight through it.
+    const ready =
+      bar + 1 === bonusBar ? pool.filter((p) => p.beats === 4) : pool;
+    const entry: Phrase = bar === bonusBar ? BONUS : pick(ready, roll);
     vipUsed ||= entry.hits.some((hit) => hit.role === 'vip');
     writePhrase(entry, grid, cursor, cast);
     bar += Math.ceil(entry.beats / 4);

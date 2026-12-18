@@ -223,7 +223,13 @@ export function placeEnemy(e: Enemy, time: number) {
 }
 
 /** Sends an attacker over the pony to land `land` units out on the far side. */
-export function flipOver(e: Enemy, time: number, span: number, land: number) {
+export function flipOver(
+  e: Enemy,
+  time: number,
+  span: number,
+  land: number,
+  apex = 250,
+) {
   const far: Side = e.side === 1 ? -1 : 1;
   e.path = {
     type: 'arc',
@@ -232,7 +238,7 @@ export function flipOver(e: Enemy, time: number, span: number, land: number) {
     ...(e.y > 0 ? { fromY: e.y } : {}),
     to: far * land,
     span,
-    apex: 250,
+    apex,
   };
   e.shove = null;
 }

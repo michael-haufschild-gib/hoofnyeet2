@@ -9,6 +9,7 @@ import {
   THROW_FROM,
 } from './chart/compose';
 import { ringHeal, stepContacts } from './combat/contact';
+import { sideshow } from './chart/sideshows';
 import { draws } from './draws';
 import { blankFury, checkpointOf, sturdiness, type FuryOptions } from './fresh';
 import { awardFeats } from './gear/feats';
@@ -124,7 +125,9 @@ function startWave(s: FuryState) {
     const roll = draws(s.seed, 'fury:wave', level);
     const notes = composeWave(realm, level, roll, s.grid, start, { bonus });
     const twist = draws(s.seed, 'fury:twist', level);
-    schedule(s, twistChart(notes, s.muts, s.grid.beat, twist));
+    const chart = twistChart(notes, s.muts, s.grid.beat, twist);
+    sideshow(s, chart, start);
+    schedule(s, chart);
   }
   s.events.push({ type: 'wave', wave: s.wave, boss: false });
   enter(s, 'wave');

@@ -1,5 +1,5 @@
 import { deflects, explode, wound } from './blast';
-import { bystander, slay } from './slay';
+import { bystander, jackpot, slay } from './slay';
 import { BLAST, DRIVE_SPAN, DRIVE_SPEED, STEP } from '../tuning';
 import type { Enemy, FuryState, Missile } from '../types/types';
 
@@ -10,7 +10,8 @@ const SPEEDS: Record<Missile['kind'], number> = {
   gas: 520,
 };
 
-function bowlable(e: Enemy) {
+function bowlable(e: Enemy, m: Missile) {
+  if (m.actor === 'gutterBall') return e.actor === 'pulletPin';
   if (bystander(e) || e.kind === 'shot') return false;
   return e.path.type !== 'arc' && e.y < 130;
 }
@@ -41,6 +42,7 @@ function bowl(s: FuryState, m: Missile, e: Enemy) {
     return;
   }
   wound(s, e, 1, cause, 'perfect', m.chain);
+  if (m.actor === 'gutterBall' && m.chain === 4) jackpot(s, 'strike', e.x);
 }
 
 /** Rubber bones: a spent drive comes back along the other side. */
@@ -50,7 +52,13 @@ function finish(s: FuryState, m: Missile) {
     explode(s, m.side, m.d, BLAST * (m.big ? 1.35 : 1));
     return;
   }
-  if (!s.mods.rubber || m.bounced || m.kind === 'gas') return;
+  if (
+    !s.mods.rubber ||
+    m.bounced ||
+    m.kind === 'gas' ||
+    m.actor === 'gutterBall'
+  )
+    return;
   s.missiles.push({
     ...m,
     side: m.side === 1 ? -1 : 1,
@@ -73,7 +81,7 @@ function advance(s: FuryState, m: Missile) {
   const from = m.d;
   m.d += SPEEDS[m.kind] * STEP;
   const inPath = s.enemies
-    .filter((e) => e.side === m.side && bowlable(e) && met(e, from, m.d))
+    .filter((e) => e.side === m.side && bowlable(e, m) && met(e, from, m.d))
     .sort((a, b) => a.d - b.d);
   for (const e of inPath) {
     if (!s.enemies.includes(e)) continue;

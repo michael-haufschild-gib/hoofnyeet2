@@ -1,5 +1,6 @@
 import { SPECIAL_COST } from '../types/special';
 import { bossAmmo } from '../content/realms';
+import { isBank } from '../content/roster';
 import { nextSpecial } from './charge';
 import { RAMPAGE_TIME, REACH } from '../tuning';
 import type { PerkId } from '../types/perk-ids';
@@ -32,7 +33,7 @@ const BOUNTY: Record<EnemyKind, number> = {
 const PURSE: Partial<Record<EnemyKind, number>> = {
   tank: 2,
   thrower: 2,
-  pinata: 10,
+  pinata: 2,
   boss: 25,
 };
 
@@ -113,9 +114,17 @@ export function coinAmount(s: FuryState, n: number) {
 /** Pays coins at a spot in the world. */
 export function payCoins(s: FuryState, n: number, x: number, y: number) {
   const amount = coinAmount(s, n);
-  if (amount <= 0) return;
+  if (amount <= 0) return 0;
   s.tally.coins += amount;
   s.events.push({ type: 'coins', n: amount, x, y });
+  return amount;
+}
+
+/** Three pins from one ball, or a toothy kiss between the ears. */
+export function jackpot(s: FuryState, prize: 'kiss' | 'strike', x: number) {
+  const y = prize === 'kiss' ? 196 : 132;
+  const coins = payCoins(s, 12, x, y);
+  s.events.push({ type: 'jackpot', prize, x, y, coins });
 }
 
 function killPoints(s: FuryState, e: Enemy, grade: Grade, chain: number) {
@@ -131,7 +140,8 @@ function killPoints(s: FuryState, e: Enemy, grade: Grade, chain: number) {
 function dropCoins(s: FuryState, e: Enemy) {
   const bonus = s.tally.kills % 6 === 0 ? 1 : 0;
   const teeth = s.mods.teeth ? 1 : 0;
-  payCoins(s, (PURSE[e.kind] ?? 0) + bonus + teeth, e.x, e.y + 60);
+  const purse = isBank(e.actor) ? 10 : (PURSE[e.kind] ?? 0);
+  payCoins(s, purse + bonus + teeth, e.x, e.y + 60);
 }
 
 /**

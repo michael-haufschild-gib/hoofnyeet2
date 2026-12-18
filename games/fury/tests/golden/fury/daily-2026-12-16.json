@@ -2,25 +2,22 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 10,
+    "rules": 11,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 10,
-      "from": 9,
-      "reason": "Protect juggle targets from other powers and re-kick a piggybank at its true altitude",
-      "summary": {
-        "coins": [96, 110],
-        "end": [6178, 6564],
-        "levelSeconds": [
-          [23.941666666666666, 19.541666666666668],
-          [23.941666666666666, 22.758333333333333]
-        ],
-        "score": [43910, 53590]
-      },
-      "balance": { "seeds": 200, "baselineRules": 9, "rows": 72, "outside": [] }
+      "rules": 11,
+      "from": 10,
+      "reason": "Stagger pairs and trios of flying banks around real traffic, keep airborne catches in phone reach, and reward a two-legged snog or a three-pin strike on the existing kicks.",
+      "summary": {},
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 10,
+        "rows": 72,
+        "outside": []
+      }
     }
   },
   "bot": { "name": "perfect", "until": 2 },
@@ -108,9 +105,9 @@
     [4920, "377721808c543b5c", "612406632836b9b6"],
     [5040, "97c077250591ccd6", "0eeb10244cb6024c"],
     [5160, "2f7e8d70298ea1c4", "daafad7565fa949c"],
-    [5280, "98363625791e6010", "5d63443ada614658"],
-    [5400, "00bf8180cf551674", "e7e8669ffbdc61c4"],
-    [5520, "ea7c2006c3cb69c0", "9fa2016b68fcdaa6"],
+    [5280, "98363625791e6010", "159027b738833f1e"],
+    [5400, "00bf8180cf551674", "517942cf1dc91e9c"],
+    [5520, "ea7c2006c3cb69c0", "cfb7aa5f383b541e"],
     [5640, "a5c0fc581ff40cdc", "2463630e5bb4468c"],
     [5760, "a259ca37acbf2154", "e481a5e1c0634788"],
     [5880, "6aecc4dbbe1641fc", "eebac22dbae0e10a"],

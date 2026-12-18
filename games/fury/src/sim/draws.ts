@@ -9,6 +9,7 @@ import { random, stream } from '../../../../packages/core/src/index';
  */
 export type DrawLabel =
   | 'fury:twist'
+  | 'fury:sideshow'
   | 'fury:wave'
   | 'fury:boss-side'
   | 'fury:offer'

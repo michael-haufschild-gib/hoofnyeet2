@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 10,
+    "rules": 11,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,21 +46,31 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 10,
-      "from": 9,
-      "reason": "Protect juggle targets from other powers and re-kick a piggybank at its true altitude",
-      "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 9, "rows": 72, "outside": [] }
+      "rules": 11,
+      "from": 10,
+      "reason": "Stagger pairs and trios of flying banks around real traffic, keep airborne catches in phone reach, and reward a two-legged snog or a three-pin strike on the existing kicks.",
+      "summary": {
+        "coins": [1324, 1347],
+        "end": [3581, 3664],
+        "levelSeconds": [[25.841666666666665], [26.533333333333335]],
+        "score": [1032670, 1030380]
+      },
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 10,
+        "rows": 72,
+        "outside": []
+      }
     }
   },
   "bot": { "name": "perfect", "until": 13 },
   "summary": {
     "stops": 1,
-    "score": 1032670,
+    "score": 1030380,
     "deaths": 0,
-    "coins": 1324,
-    "end": 3581,
-    "levelSeconds": [25.841666666666665]
+    "coins": 1347,
+    "end": 3664,
+    "levelSeconds": [26.533333333333335]
   },
   "inputs": [
     [293, "L"],
@@ -81,18 +91,22 @@
     [1721, "R"],
     [1862, "R"],
     [1906, "L"],
+    [2020, "L"],
+    [2020, "R"],
     [2176, "R"],
     [2283, "L"],
+    [2323, "R"],
     [2370, "L"],
     [2458, "R"],
     [2759, "L"],
     [2776, "R"],
-    [2858, "L"],
     [3001, "R"],
     [3101, "L"],
-    [3366, { "pick": 0 }]
+    [3123, "R"],
+    [3184, "L"],
+    [3449, { "pick": 0 }]
   ],
-  "end": 3581,
+  "end": 3664,
   "checks": [
     [0, "682288767331d1f4", "30bbcc9ed86d5fd0"],
     [120, "3ccfef22b02b4030", "741638a5c04d5548"],
@@ -105,24 +119,25 @@
     [960, "497017b0ea50c92c", "253970695ab1a66a"],
     [1080, "1d499f288e7841f4", "37111165fcf89b42"],
     [1200, "6cc5228db2e84b24", "602d08761ba4acfc"],
-    [1320, "12a9490b8362735e", "816090f508b711be"],
-    [1440, "250990bbc009f324", "c8b67c4a36419d34"],
-    [1560, "8187bb0f9dab5c3c", "b33205867735ee74"],
-    [1680, "43dc42f2945fc2cc", "8bfc78626f97468c"],
-    [1800, "c7c3203e8b587d64", "d369a1d9bcffd73e"],
-    [1920, "05affe3c99d2b9fc", "f6323f3f06dee2a2"],
-    [2040, "198aa942a783a248", "bb19fca1753c6ed6"],
-    [2160, "8ce0ea51fe848b1c", "425726b2b68e5174"],
-    [2280, "dffdd6dd76c50864", "057ab45f17acdfac"],
-    [2400, "4b09c3e36d5f65b8", "b43e71eb4ae344b6"],
-    [2520, "5b620ca158132d7e", "a9b45506c5e70520"],
-    [2640, "f43461ef67859e46", "741638a5c04d5548"],
-    [2760, "d98ffdfd072534b0", "828053306d64c484"],
-    [2880, "10467298f8246664", "fb823bfbb055b7a2"],
-    [3000, "ee7c52859862c384", "a1c1719674c78464"],
-    [3120, "79007506e67e3ba0", "6faa3ab74b2a9fc8"],
-    [3240, "3aeb3338feb543f4", "741638a5c04d5548"],
-    [3360, "f4a67de2ed075d90", "741638a5c04d5548"],
-    [3480, "cba2c10838db008c", "011d99b7633a1b1c"]
+    [1320, "cfcd4c8867a9788c", "816090f508b711be"],
+    [1440, "83834c2263e7a34c", "c8b67c4a36419d34"],
+    [1560, "75fe360ca92f78fc", "b33205867735ee74"],
+    [1680, "b4bbe555fa6a0d5a", "8bfc78626f97468c"],
+    [1800, "397356c70fcac184", "d369a1d9bcffd73e"],
+    [1920, "ef709cc7a84a0dfa", "5047573ece29003c"],
+    [2040, "6fec2911de114cfe", "e2854ce8810439bc"],
+    [2160, "55c6486bbc25d8ae", "2bcba070440ddb9c"],
+    [2280, "8de40fae9e137a10", "c5e40ea6e6f08848"],
+    [2400, "bc07eb7024d8d76c", "92248917d9ad59d8"],
+    [2520, "0c627f47717329d2", "10e28b9102e486c6"],
+    [2640, "8c8a5e7b7e546778", "dc1fe84c1763d37c"],
+    [2760, "3699d968a5c0beb4", "c85df7fa5ec64594"],
+    [2880, "ce7370e4d3b4bfcc", "d0ba32bc83ef457c"],
+    [3000, "b7b1ed2133c76744", "9f18fd9caaf7f67c"],
+    [3120, "7caba10ae28401d4", "e0594246d0189e40"],
+    [3240, "c6d209501e5457bc", "eb01018d72386e20"],
+    [3360, "082706aede5b55ec", "741638a5c04d5548"],
+    [3480, "57aed230ea7f8bdc", "6372476369b7a0a4"],
+    [3600, "b8081390443be7ec", "741638a5c04d5548"]
   ]
 }

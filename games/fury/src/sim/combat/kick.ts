@@ -1,5 +1,5 @@
-import { explode, wound } from './blast';
-import { flipOver, knockBack } from './paths';
+import { explode } from './blast';
+import { knockBack } from './paths';
 import {
   breakCombo,
   bystander,
@@ -8,15 +8,12 @@ import {
   payCoins,
   perkFired,
   slay,
-  stokeMeter,
-  stokeRage,
 } from './slay';
 import { noteKick } from '../gear/tricks';
+import { strike, type KickBlasts } from './strike';
 import { unleash } from './supers';
 import {
-  BLAST,
   BUFFER,
-  DRIVE_SPAN,
   EARLY_GRACE,
   KICK_LOCK,
   REACH,
@@ -25,10 +22,10 @@ import {
   SWEET,
   WHIFF_LOCK,
 } from '../tuning';
-import type { Cause, Enemy, FuryState, Grade, Side } from '../types/types';
+import type { Enemy, FuryState, Grade, Side } from '../types/types';
 
-/** Where a flipped dodger lands on the far side before marching back in. */
-const LANDING = 215;
+/** No prize gets scooped up off the edge of a phone, even with Long Legs. */
+const PRIZE_REACH = 275;
 /** Seconds between beans. */
 const BEANS_COOLDOWN = 8;
 
@@ -44,9 +41,20 @@ function arcProgress(s: FuryState, e: Enemy) {
  */
 const BOSS_REACH = 135;
 
+function sparePin(s: FuryState, e: Enemy) {
+  if (e.actor !== 'pulletPin') return false;
+  // Give the ball first dibs, including on a sweeping Rampage kick.
+  return (
+    s.enemies.some((n) => n.actor === 'gutterBall') ||
+    s.missiles.some((m) => m.actor === 'gutterBall')
+  );
+}
+
 /** True when a tap on `side` could connect with this attacker right now. */
 export function kickable(s: FuryState, e: Enemy, side: Side) {
   if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
+  if (e.kind === 'pinata' && (e.d > PRIZE_REACH || sparePin(s, e)))
+    return false;
   if (e.kind === 'boss')
     return (
       e.path.type === 'lunge' &&
@@ -78,150 +86,6 @@ function nearest(s: FuryState, side: Side) {
     if (!best || urgency(e) < urgency(best)) best = e;
   }
   return best;
-}
-
-function launchDrive(s: FuryState, e: Enemy) {
-  s.missiles.push({
-    uid: e.uid,
-    kind: 'drive',
-    side: e.side,
-    d: e.d - 1,
-    end: e.d + DRIVE_SPAN * s.mods.driveSpan,
-    pierce: s.mods.pierce,
-    chain: 1,
-    big: false,
-    bounced: false,
-    actor: e.actor,
-  });
-  s.events.push({ type: 'launch', uid: e.uid, kind: 'drive', side: e.side });
-}
-
-function kickBomb(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
-  slay(s, e, cause, grade);
-  s.missiles.push({
-    uid: e.uid,
-    kind: 'bomb',
-    side: e.side,
-    d: e.d,
-    end: e.d + 280,
-    pierce: 1,
-    chain: 1,
-    big: grade === 'perfect',
-    bounced: false,
-    actor: e.actor,
-  });
-  s.events.push({ type: 'launch', uid: e.uid, kind: 'bomb', side: e.side });
-}
-
-function kickVip(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
-  s.tally.monstered += 1;
-  s.tally.score = Math.max(0, s.tally.score - 500);
-  s.events.push({ type: 'vip', uid: e.uid, outcome: 'kicked', x: e.x });
-  slay(s, e, cause, grade);
-  breakCombo(s);
-}
-
-/** A flipper with flips left sails over the pony; without, it just dies. */
-function kickFlipper(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
-  if (e.flips <= 0) {
-    slay(s, e, cause, grade);
-    return;
-  }
-  e.flips -= 1;
-  const beat = s.grid.beat;
-  if (e.kind === 'pinata') {
-    payCoins(s, 3, e.x, e.y + 60);
-    flipOver(e, s.time, beat * (1 + e.flips * 0.25), STRIKE);
-  } else {
-    e.v = (LANDING - STRIKE) / beat;
-    flipOver(e, s.time, beat, LANDING);
-  }
-  s.events.push({ type: 'flip', uid: e.uid, side: e.side });
-}
-
-/** A PERFECT kick sends a shot back: it kills a thrower and dents a boss. */
-function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
-  const thrower = s.enemies.find((other) => other.uid === e.owner);
-  slay(s, e, cause, grade);
-  if (grade !== 'perfect' || !thrower) return;
-  if (thrower.kind !== 'boss') {
-    slay(s, thrower, 'return', grade, 2);
-    return;
-  }
-  const { uid, side, x, y } = thrower;
-  s.events.push({
-    type: 'hit',
-    uid,
-    side,
-    grade,
-    x,
-    y,
-    kind: 'boss',
-    returned: e.uid,
-  });
-  wound(s, thrower, 1, 'return', grade, 2);
-}
-
-type KickBlasts = { d: number; radius: number }[];
-
-function kickBody(
-  s: FuryState,
-  e: Enemy,
-  grade: Grade,
-  cause: Cause,
-  blasts: KickBlasts,
-) {
-  const heavy = grade === 'perfect' && e.maxHp > 1 ? 1 : 0;
-  const died = wound(s, e, s.mods.damage + heavy, cause, grade);
-  if (!died || e.kind === 'boss') return;
-  if (grade === 'perfect') launchDrive(s, e);
-  const every = s.mods.blastEvery;
-  if (every > 0 && s.tally.kills % every === 0)
-    blasts.push({ d: e.d, radius: BLAST });
-  else if (s.muts.includes('volatile')) blasts.push({ d: e.d, radius: 105 });
-}
-
-type Handler = (
-  s: FuryState,
-  e: Enemy,
-  grade: Grade,
-  cause: Cause,
-  blasts: KickBlasts,
-) => void;
-
-const HANDLERS: Record<Enemy['kind'], Handler> = {
-  grunt: kickBody,
-  runner: kickBody,
-  tank: kickBody,
-  flyer: kickBody,
-  thrower: kickBody,
-  boss: kickBody,
-  dodger: kickFlipper,
-  pinata: kickFlipper,
-  bomber: kickBomb,
-  shot: kickShot,
-  vip: kickVip,
-};
-
-function strike(
-  s: FuryState,
-  e: Enemy,
-  grade: Grade,
-  cause: Cause,
-  blasts: KickBlasts,
-) {
-  s.events.push({
-    type: 'hit',
-    uid: e.uid,
-    side: e.side,
-    grade,
-    x: e.x,
-    y: e.y,
-    kind: e.kind,
-  });
-  stokeMeter(s, grade === 'perfect' ? 0.055 : 0.025);
-  if (grade === 'perfect' && cause === 'kick') stokeRage(s, 0.0035);
-  HANDLERS[e.kind](s, e, grade, cause, blasts);
 }
 
 /** Emergency beans: the miss becomes a shove for everyone nearby. */

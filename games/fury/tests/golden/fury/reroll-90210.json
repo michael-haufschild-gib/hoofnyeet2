@@ -2,35 +2,40 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 10,
+    "rules": 11,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 10,
-      "from": 9,
-      "reason": "Protect juggle targets from other powers and re-kick a piggybank at its true altitude",
+      "rules": 11,
+      "from": 10,
+      "reason": "Stagger pairs and trios of flying banks around real traffic, keep airborne catches in phone reach, and reward a two-legged snog or a three-pin strike on the existing kicks.",
       "summary": {
-        "coins": [53, 68],
-        "end": [10703, 10729],
+        "coins": [68, 85],
+        "end": [10729, 11322],
         "levelSeconds": [
-          [26.125, 26.208333333333332, 24.858333333333334],
-          [26.125, 29.575, 21.708333333333332]
+          [26.125, 29.575, 21.708333333333332],
+          [26.125, 29.575, 26.65]
         ],
-        "score": [120190, 107680]
+        "score": [107680, 136780]
       },
-      "balance": { "seeds": 200, "baselineRules": 9, "rows": 72, "outside": [] }
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 10,
+        "rows": 72,
+        "outside": []
+      }
     }
   },
   "bot": { "name": "reroll", "until": 3 },
   "summary": {
     "stops": 3,
-    "score": 107680,
+    "score": 136780,
     "deaths": 0,
-    "coins": 68,
-    "end": 10729,
-    "levelSeconds": [26.125, 29.575, 21.708333333333332]
+    "coins": 85,
+    "end": 11322,
+    "levelSeconds": [26.125, 29.575, 26.65]
   },
   "inputs": [
     [524, "L"],
@@ -75,15 +80,23 @@
     [8598, "L"],
     [9008, "R"],
     [9147, "L"],
+    [9380, "L"],
+    [9380, "R"],
     [9429, "L"],
     [9655, "R"],
     [9966, "L"],
-    [10110, "R"],
-    [10514, "X"],
-    [10514, "X"],
-    [10514, { "pick": 2 }]
+    [10024, "L"],
+    [10282, "L"],
+    [10301, "L"],
+    [10378, "L"],
+    [10453, "L"],
+    [10627, "L"],
+    [10842, "R"],
+    [11107, "X"],
+    [11107, "X"],
+    [11107, { "pick": 2 }]
   ],
-  "end": 10729,
+  "end": 11322,
   "checks": [
     [0, "72122781de6017c4", "7ce3bb87b323eb42"],
     [120, "3544336775d3dde0", "741638a5c04d5548"],
@@ -132,9 +145,9 @@
     [5280, "75aadc8491df243c", "799602a0f098ed94"],
     [5400, "94192633971bed5e", "c920d01f6acdda78"],
     [5520, "0f1e9e002f67cd3c", "741638a5c04d5548"],
-    [5640, "394e8dc375c5ba16", "985046dfd339df7e"],
-    [5760, "91ba7c61a5af80b2", "f2bf4feb4a738c60"],
-    [5880, "67730492c67af8a0", "2bd46b50263520ec"],
+    [5640, "394e8dc375c5ba16", "7791c48ee0aeead8"],
+    [5760, "91ba7c61a5af80b2", "ab603f639ef94198"],
+    [5880, "67730492c67af8a0", "4d97c7f86c8f75bc"],
     [6000, "9526d29d805beb50", "90d25762cb108a80"],
     [6120, "834347a95d941328", "ae9f5567ad638452"],
     [6240, "6b1afe159af72f96", "a9734ed62487fc8c"],
@@ -158,22 +171,27 @@
     [8400, "599e059fd3ebc846", "2cd37e50380be32c"],
     [8520, "7e57fdb8419035e4", "7e437850fedf6874"],
     [8640, "5f063481c0e139b6", "69913c805a3c2274"],
-    [8760, "d23a1a9872010edc", "700a8ff105a11922"],
-    [8880, "716e3d2433fdd14c", "0262b3eba1fbcbdc"],
-    [9000, "8d919f9b36698ac0", "b1980294ec9346fc"],
-    [9120, "7665e38b6028f59c", "4d2dbe2b88f6fb9e"],
-    [9240, "8a3538cbf3fa34f8", "ebff07407ac12fe4"],
-    [9360, "2bd7ead65701b760", "615d17b8a76e2ed4"],
-    [9480, "a6ebd92fb72d8f78", "c37e766eb9c3c7c8"],
-    [9600, "05ac1ded80cdeb00", "741638a5c04d5548"],
-    [9720, "0aa150322af63e64", "f4f404a104157d62"],
-    [9840, "547d4f99270ae00e", "44c0037e6cdf31e4"],
-    [9960, "04fb2d5a4cc97190", "2edcbf5df31819f2"],
-    [10080, "a4e5f6662c9b0b38", "a508a42cf955ce3c"],
-    [10200, "c9670ae1619322da", "efdf80deecf40168"],
-    [10320, "1dc4fbd8797743cc", "b09cbd793542d99a"],
-    [10440, "628ee5f4f5d0bbfc", "741638a5c04d5548"],
-    [10560, "fe3abf59e16fe718", "b0cfd7509186f6b4"],
-    [10680, "9d88a8216d47dc5c", "741638a5c04d5548"]
+    [8760, "53a8e409ee2c1da8", "700a8ff105a11922"],
+    [8880, "c94d7f53edae8160", "0262b3eba1fbcbdc"],
+    [9000, "75b09ff4c0ef20ac", "b1980294ec9346fc"],
+    [9120, "6586cfc0d070c3f4", "4d2dbe2b88f6fb9e"],
+    [9240, "10d049447516371c", "8739f878846b9854"],
+    [9360, "af96cf9bd470271c", "8c43e16f5e1ae40a"],
+    [9480, "ca6ffeb950a9ab1c", "a1b177311c7c4d4e"],
+    [9600, "681007d727224114", "741638a5c04d5548"],
+    [9720, "f1e76057a84bdfba", "32554ac989533406"],
+    [9840, "6d223cf8cff53ee4", "135587dcecaa7d7c"],
+    [9960, "c3e50f552dceccca", "dc31cf31a87fc20e"],
+    [10080, "9a1144056c32169e", "995de2fd3e1eaf88"],
+    [10200, "cd6ce15aca3031f8", "5ff6c0caa2672988"],
+    [10320, "00ad84911b302ace", "4e15b042cb701238"],
+    [10440, "39f3fdd68cbc62f4", "7a41f7061651da30"],
+    [10560, "e9868aff775005b8", "17975fdc34662bfc"],
+    [10680, "c86451072e0c5628", "a3f507a0d71da66c"],
+    [10800, "fc8a0a03fc40acb8", "2947e9886b51b6fc"],
+    [10920, "cca497e07996edcc", "dbc0846d74ff121a"],
+    [11040, "efb8f605fc7725b6", "741638a5c04d5548"],
+    [11160, "e4ca267ef1a10c78", "bfdf055bf4ac251a"],
+    [11280, "0ae2595a69d2743c", "741638a5c04d5548"]
   ]
 }

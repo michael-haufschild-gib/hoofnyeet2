@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 10,
+    "rules": 11,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,11 +42,16 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 10,
-      "from": 9,
-      "reason": "Protect juggle targets from other powers and re-kick a piggybank at its true altitude",
+      "rules": 11,
+      "from": 10,
+      "reason": "Stagger pairs and trios of flying banks around real traffic, keep airborne catches in phone reach, and reward a two-legged snog or a three-pin strike on the existing kicks.",
       "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 9, "rows": 72, "outside": [] }
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 10,
+        "rows": 72,
+        "outside": []
+      }
     }
   },
   "bot": { "name": "perfect", "until": 9, "after": "death-stop08" },

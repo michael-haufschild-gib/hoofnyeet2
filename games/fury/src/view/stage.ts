@@ -1,14 +1,15 @@
+import type { ViewportInfo } from '../../../../packages/core/src/index';
+import { furyControls, type FuryPadLayout } from '../controls';
 import { Container, Graphics, type Renderer, type Texture } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import { Scenery, type SceneryTrack } from './arena/parallax';
+import { fitScoreboard } from './controls/scoreboard';
 
 /** How the world maps onto the canvas, recomputed on every resize. */
-export interface Layout {
+export interface Layout extends FuryPadLayout {
+  board: ReturnType<typeof fitScoreboard>;
   width: number;
   height: number;
-  /** Height of the playfield; the rest of a portrait screen holds the pads. */
-  play: number;
-  portrait: boolean;
   /** Pixels per world unit. */
   zoom: number;
   /** Screen position of the pony's hooves. */
@@ -26,29 +27,23 @@ export interface Layout {
 /** World units above the ground that the fighters' heads reach. */
 export const HEADROOM = 170;
 
-const BLANK: Layout = {
-  width: 1,
-  height: 1,
-  play: 1,
-  portrait: false,
-  zoom: 1,
-  cx: 0,
-  ground: 0,
-  span: 400,
-  lane: 0,
-};
-
 /** Fits the playfield: a strip across a landscape screen, the top of a tall one. */
-export function fitLayout(width: number, height: number): Layout {
-  const portrait = height > width * 1.15;
-  const play = portrait ? Math.round(height * 0.7) : height;
+export function fitLayout(view: ViewportInfo): Layout {
+  const { width, height } = view;
+  const controls = furyControls(view);
+  const { play, portrait } = controls;
   const zoom = Math.min(width / (portrait ? 580 : 760), play / 470);
-  const ground = Math.round(play * (portrait ? 0.83 : 0.76));
+  const ground = Math.round(
+    Math.min(
+      play * (portrait ? 0.83 : 0.76),
+      controls.pads.L.y - 19 * controls.ui,
+    ),
+  );
   return {
     width,
     height,
-    play,
-    portrait,
+    ...controls,
+    board: fitScoreboard(view, controls.ui),
     zoom,
     cx: width / 2,
     ground,
@@ -89,13 +84,13 @@ export class FuryStage {
   readonly actors = new Container();
   readonly fx = new Container();
   readonly screen = new Container();
-  layout = BLANK;
+  layout: Layout;
   private trauma = 0;
   private punch = 0;
   private clock = 0;
 
   /** Builds the layer tree under `host`'s root, laid out on a `width` × `height` CSS px canvas. */
-  constructor(host: StageHost, width: number, height: number) {
+  constructor(host: StageHost, view: ViewportInfo) {
     this.renderer = host.renderer;
     this.renderer.background.color = BACKGROUND;
     this.scenery = new Scenery(host);
@@ -110,14 +105,19 @@ export class FuryStage {
     );
     this.scene.addChild(this.scenery.view, this.air, this.world, this.shade);
     host.stage.addChild(this.scene, this.screen);
-    this.resize(width, height);
+    this.layout = fitLayout(view);
+    this.place();
   }
 
-  /** Lays the playfield out anew on a `width` × `height` CSS px canvas. */
-  resize(width: number, height: number) {
-    this.layout = fitLayout(width, height);
+  /** Keeps the painted buttons in sync with hit testing after rotation and inset changes. */
+  resize(view: ViewportInfo) {
+    this.layout = fitLayout(view);
+    this.place();
+  }
+
+  private place() {
     this.scenery.resize(this.layout);
-    const { play } = this.layout;
+    const { width, height, play } = this.layout;
     this.shade
       .clear()
       .rect(0, play, width, Math.max(0, height - play))

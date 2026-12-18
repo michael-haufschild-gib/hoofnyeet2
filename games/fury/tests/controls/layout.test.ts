@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { ViewportInfo } from '../../../../packages/core/src/index';
+import { furyControls } from '../../src/controls';
+import { FURY_INPUT } from '../../src/input';
+import { fitScoreboard } from '../../src/view/controls/scoreboard';
+
+function screen(
+  width: number,
+  height: number,
+  bottom = 0,
+  top = 0,
+  inset = 0,
+): ViewportInfo {
+  return {
+    width,
+    height,
+    safe: { top, bottom, left: inset, right: inset },
+    dpr: 3,
+  };
+}
+
+const PHONES = [
+  screen(320, 480, 34),
+  screen(320, 568),
+  screen(375, 667),
+  screen(390, 844, 34, 47),
+  screen(430, 932, 34, 59),
+  screen(768, 1024, 20, 24),
+];
+
+const WIDE = [
+  screen(568, 320, 21, 0, 44),
+  screen(667, 375),
+  screen(844, 390, 21, 0, 47),
+  screen(1024, 768, 20, 24),
+  screen(1280, 720),
+  screen(2560, 1080),
+];
+
+void test('portrait keeps the existing play area and gives the entire bottom row to Special', () => {
+  for (const view of PHONES) {
+    const {
+      pads: { L, S, R },
+      play,
+      portrait,
+    } = furyControls(view);
+    assert.equal(portrait, true);
+    assert.equal(play, Math.round(0.7 * view.height));
+    assert.ok(L.y >= play);
+    assert.equal(L.y, R.y);
+    assert.equal(L.x, S.x);
+    assert.equal(S.w, R.x + R.w - L.x);
+    assert.ok(S.y > L.y + L.h);
+    assert.ok(L.h >= S.h);
+  }
+});
+
+void test('wide screens put Hoof and Yeet beside the safe edges and center Special between them', () => {
+  for (const view of WIDE) {
+    const {
+      pads: { L, S, R },
+      play,
+      portrait,
+    } = furyControls(view);
+    assert.equal(portrait, false);
+    assert.equal(play, view.height);
+    assert.equal(L.y, S.y);
+    assert.equal(L.y, R.y);
+    assert.ok(L.x + L.w < S.x);
+    assert.ok(S.x + S.w < R.x);
+    assert.ok(L.x - view.safe.left <= 16);
+    assert.ok(Math.abs(view.width - R.x - R.w - L.x) < 0.01);
+    assert.ok(Math.abs(S.x + S.w / 2 - view.width / 2) < 0.01);
+  }
+});
+
+void test('every drawn pad keeps a 44 px thumb target outside phone insets at any pixel ratio', () => {
+  for (const view of PHONES.concat(WIDE)) {
+    const controls = furyControls(view);
+    assert.deepEqual(controls, furyControls({ ...view, dpr: 1 }));
+    for (const action of ['L', 'R', 'S'] as const) {
+      const { x, y, w, h } = controls.pads[action];
+      const zone = FURY_INPUT.zones?.find((z) => z.action === action);
+      assert.equal(zone?.mousePrimary, true);
+      assert.deepEqual(zone?.rect(view), [x, y, w, h]);
+      assert.ok(x >= view.safe.left && y >= view.safe.top);
+      assert.ok(x + w <= view.width - view.safe.right);
+      assert.ok(y + h <= view.height - view.safe.bottom);
+      assert.ok(h >= 44 && w >= 44);
+    }
+  }
+});
+
+void test('the scoreboard keeps weapon charge separate from rage, pause and world announcements', () => {
+  for (const view of PHONES.concat(WIDE)) {
+    const controls = furyControls(view);
+    const board = fitScoreboard(view, controls.ui);
+    assert.ok(board.top >= view.safe.top);
+    assert.ok(board.left >= view.safe.left);
+    assert.ok(board.rageEnd < board.weaponStart);
+    assert.ok(board.weaponStart + 145 * controls.ui <= board.beforePause);
+    assert.ok(
+      board.beforePause < view.width - Math.max(8, view.safe.right) - 44,
+    );
+    assert.ok(board.bottom <= controls.play * 0.35);
+  }
+});

@@ -57,21 +57,9 @@ export function applied(page: Page) {
 
 /** How the level on screen maps onto the canvas. */
 export async function layoutOf(page: Page) {
-  const layout: Layout | null = await callFury(page, 'layout').then((found) =>
-    typeof found === 'object' && found !== null
-      ? {
-          width: Number(Reflect.get(found, 'width')),
-          height: Number(Reflect.get(found, 'height')),
-          play: Number(Reflect.get(found, 'play')),
-          portrait: Reflect.get(found, 'portrait') === true,
-          zoom: Number(Reflect.get(found, 'zoom')),
-          cx: Number(Reflect.get(found, 'cx')),
-          ground: Number(Reflect.get(found, 'ground')),
-          span: Number(Reflect.get(found, 'span')),
-          lane: Number(Reflect.get(found, 'lane')),
-        }
-      : null,
-  );
+  const found = await callFury(page, 'layout');
+  if (found === null) return null;
+  const layout: Layout = JSON.parse(JSON.stringify(found));
   return layout;
 }
 

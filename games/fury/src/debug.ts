@@ -4,6 +4,7 @@ import type {
   Platform,
   PlatformInput,
 } from '../../../packages/platform/src/index';
+import type { FuryButton } from './controls';
 import type { FuryTypes } from './game';
 import type { FuryState } from './sim/types/types';
 import { furySim } from './sim/def';
@@ -12,7 +13,7 @@ import type { Layout } from './view/stage';
 import { type FuryKit, preloadEverything } from './view/context';
 
 /** A logged tap, as InputLog format 1 writes it. */
-export type FuryTap = 'L' | 'R';
+export type FuryTap = FuryButton;
 
 /** Ordered taps, each applied at the tick it names. */
 export type FuryTaps = readonly (readonly [tick: number, tap: FuryTap])[];

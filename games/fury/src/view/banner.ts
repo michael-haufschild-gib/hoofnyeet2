@@ -1,5 +1,5 @@
 import { Container, Text } from 'pixi.js';
-import { uiScale } from './hud';
+import { fitWord } from './controls/keycap';
 import { DISPLAY_FONT } from './popups';
 import type { Layout } from './stage';
 
@@ -80,40 +80,43 @@ export class Banner {
     if (text !== null && this.hint.text !== text) this.hint.text = text;
   }
 
-  /** Animates the current card for this frame. */
-  update(layout: Layout, time: number, dt: number) {
-    const ui = uiScale(layout);
+  /** Drop into the sky between the meters and the tallest attackers. */
+  update(layout: Layout, dt: number) {
     this.age += dt;
     this.advance();
     const live = this.age < this.span;
     this.title.visible = live;
     this.sub.visible = live && this.sub.text !== '';
     this.hint.visible = this.hinting && !live;
-    this.hint.position.set(layout.cx, layout.play * 0.36);
-    const wide = this.hint.width / Math.max(0.01, this.hint.scale.x);
-    const snug = Math.min(ui, (layout.width * 0.9) / Math.max(1, wide));
-    this.hint.scale.set(snug * (1 + Math.sin(time * 6) * 0.03));
-    if (!live) return;
-    const k = this.age / this.span;
-    const slam = this.age < 0.12 ? 2.2 - (this.age / 0.12) * 1.2 : 1;
-    const scale = ui * (this.minor ? 0.5 : 0.8) * slam;
-    const fit = Math.min(
-      1,
-      (layout.width * 0.92) /
-        Math.max(1, (this.title.width / this.title.scale.x) * scale),
-    );
-    const alpha = k > 0.8 ? (1 - k) / 0.2 : 1;
-    const y = layout.play * (this.minor ? 0.3 : 0.26);
-    this.title.scale.set(scale * fit);
-    this.title.position.set(layout.cx, y);
-    this.title.rotation = this.minor
-      ? -0.04
-      : -0.03 + Math.sin(time * 3) * 0.01;
+    if (!live && !this.hint.visible) return;
+    const { ui, board, lane } = layout;
+    const x = (board.left + board.right) / 2;
+    const width = board.right - board.left - 8 * ui;
+    const room = Math.max(42 * ui, lane - board.bottom - 6 * ui);
+    if (this.hint.visible) {
+      const y = board.bottom + room * 0.5;
+      fitWord(this.hint, x, y, width, Math.min(82 * ui, room));
+      return;
+    }
+
+    const withSub = this.sub.visible;
+    const headline = this.minor ? 53 : 81;
+    const rise = Math.max(0, 1 - this.age / 0.16);
+    const squash = Math.max(0, 1 - Math.abs(this.age - 0.11) * 13);
+    const size = Math.min(headline * ui, room * (withSub ? 0.72 : 0.93));
+    const subtitle = withSub ? Math.min(35 * ui, room * 0.3) : 0;
+    fitWord(this.title, x, 0, width, size);
+    const impact = 1 + rise * 0.24 - squash * 0.13;
+    this.title.scale.y *= impact;
+    this.title.rotation = -0.028 - 0.042 * rise;
+    const block = this.title.height + subtitle;
+    const breath = Math.max(0, room - block) * (this.minor ? 0.56 : 0.35);
+    this.title.y = board.bottom + breath + this.title.height / 2;
+    const alpha = Math.min(1, (1 - this.age / this.span) * 5);
     this.title.alpha = alpha;
-    const room =
-      (layout.width * 0.94) / Math.max(1, this.sub.width / this.sub.scale.x);
-    this.sub.scale.set(Math.min(ui * 0.8 * fit, room));
-    this.sub.position.set(layout.cx, y + 56 * ui * fit);
+    if (!withSub) return;
+    const y = this.title.y + (this.title.height + subtitle) * 0.5;
+    fitWord(this.sub, x, y, width, subtitle);
     this.sub.alpha = alpha;
   }
 }

@@ -3,7 +3,7 @@ import { gadgetPeriod } from '../../sim/gear/gadgets';
 import type { PerkId } from '../../sim/types/perk-ids';
 import type { FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
-import { PERKS_PER_ROW, uiScale } from '../hud';
+import { fitWord, inkLabel } from '../controls/keycap';
 import type { Layout } from '../stage';
 
 function iconPath(id: PerkId) {
@@ -19,14 +19,23 @@ export class Loadout {
   private readonly icons = new Map<PerkId, Sprite>();
   private readonly pops = new Map<PerkId, number>();
   private readonly art: FuryArt;
+  private readonly extra = inkLabel('', 21);
+  private readonly shown: PerkId[] = [];
+  private held = 0;
+  private limit = 0;
 
   constructor(art: FuryArt) {
     this.art = art;
+    this.view.addChild(this.extra);
   }
 
   /** Makes one perk's icon jump. */
   pop(id: PerkId) {
     this.pops.set(id, 1);
+    const at = this.shown.indexOf(id);
+    if (at < this.limit || this.limit === 0) return;
+    this.shown.splice(at, 1);
+    this.shown.unshift(id);
   }
 
   /** True while a perk's icon is still mid-jump. */
@@ -41,7 +50,6 @@ export class Loadout {
         known.texture = this.art.get(iconPath(id));
       return known;
     }
-    void this.art.load(iconPath(id));
     const sprite = new Sprite(this.art.get(iconPath(id)));
     sprite.anchor.set(0.5);
     this.icons.set(id, sprite);
@@ -58,21 +66,47 @@ export class Loadout {
     return 1 - 0.6 * Math.min(1, left / Math.max(0.01, span));
   }
 
-  /** Lays the strip out for this frame. */
+  /** One row, newest additions first. A hidden perk jumps to the front on activation. */
+  private arrange(s: FuryState, layout: Layout) {
+    if (this.held !== s.perks.length) {
+      this.held = s.perks.length;
+      this.shown.length = 0;
+      this.shown.push(...new Set(s.perks.slice().reverse()));
+    }
+    const { board, ui } = layout;
+    const slots = Math.max(2, Math.floor(board.flank / (26 * ui)));
+    this.limit = this.shown.length > slots ? slots - 1 : slots;
+    const hidden = this.shown.length - this.limit;
+    this.extra.visible = hidden > 0;
+    if (hidden <= 0) return;
+    this.extra.text = '+' + hidden;
+    const x = board.left + board.flank - 13 * ui;
+    fitWord(this.extra, x, board.statusY, 28 * ui, 20 * ui);
+  }
+
+  /** Boss gauges take the same space. A jump still runs out while its icon is hidden. */
   update(s: FuryState, layout: Layout, dt: number) {
-    const ui = uiScale(layout);
-    const held = [...new Set(s.perks)];
-    for (const [id, sprite] of this.icons) sprite.visible = held.includes(id);
-    held.forEach((id, index) => {
+    this.view.visible = s.phase !== 'boss';
+    for (const [id, amount] of this.pops) {
+      if (amount <= dt * 4) this.pops.delete(id);
+      else this.pops.set(id, amount - dt * 4);
+    }
+    if (!this.view.visible) return;
+    this.arrange(s, layout);
+    const { ui, board } = layout;
+    for (const sprite of this.icons.values()) sprite.visible = false;
+    for (let index = 0; index < this.limit; index += 1) {
+      const id = this.shown[index];
+      if (!id) break;
       const sprite = this.icon(id);
+      sprite.visible = true;
       const pop = this.pops.get(id) ?? 0;
-      this.pops.set(id, Math.max(0, pop - dt * 4));
-      sprite.setSize(26 * ui * (1 + pop * 0.7));
+      sprite.setSize(23 * ui * (1 + pop * 0.32));
       sprite.alpha = this.charge(s, id);
       sprite.position.set(
-        (27 + (index % PERKS_PER_ROW) * 29) * ui,
-        (66 + Math.floor(index / PERKS_PER_ROW) * 29) * ui,
+        board.left + (13 + 26 * index) * ui,
+        board.statusY - pop * 3 * ui,
       );
-    });
+    }
   }
 }

@@ -102,15 +102,16 @@ export class Captions {
     this.view.text = text.slice(0, count) + cursor;
   }
 
-  /** Types the next letter. `ui` is the scale the rest of the HUD is at. */
-  update(vision: VisionId | null, layout: Layout, ui: number, dt: number) {
+  /** The right end of the status line doubles as the vision's typewriter. */
+  update(vision: VisionId | null, layout: Layout, dt: number) {
     if (vision !== this.vision) {
       this.vision = vision;
       this.line = 0;
       this.age = -LEAD;
+      this.typed = -1;
       if (vision) this.view.tint = INK[vision];
     }
-    this.view.visible = vision !== null;
+    this.view.visible = false;
     if (!vision) return;
     const lines = LINES[vision];
     const text = lines[this.line % lines.length] ?? '';
@@ -120,7 +121,11 @@ export class Captions {
       this.line += 1;
     }
     this.type(text);
-    this.view.scale.set(ui * 0.82);
-    this.view.position.set(layout.width - 12 * ui, 62 * ui);
+    this.view.visible = this.typed > 0;
+    const { ui, board } = layout;
+    this.view.scale.set(
+      Math.min(ui * 0.82, board.flank / (11 * text.length + 4)),
+    );
+    this.view.position.set(board.right, board.statusY - this.view.height / 2);
   }
 }

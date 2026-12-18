@@ -78,7 +78,7 @@ export class FuryScene implements Presenter<Drawn> {
 
   layout(l: Layout): void {
     this.size = l;
-    this.kit.session?.resize(l.width, l.height);
+    this.kit.session?.resize(l);
   }
 
   dispose(): void {

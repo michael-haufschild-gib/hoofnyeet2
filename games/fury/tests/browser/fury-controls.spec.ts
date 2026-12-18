@@ -1,0 +1,106 @@
+import { expect, test } from '@playwright/test';
+import { specialCharge, specialReady } from '../../src/sim/combat/charge';
+import { recordFury, specialBot } from '../support/fury-bot';
+import {
+  furyState,
+  prepare,
+  seekTick,
+  startRun,
+  type SeekTaps,
+} from './fury-fixtures';
+import { applied } from './fury-probes';
+
+const FRESH = {
+  save: { tutorialDone: true, runs: 3 },
+  boot: { hold: true, seed: 11 },
+};
+
+test('arrows, A W S, legacy aliases and simultaneous mouse buttons log all three actions in order', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, FRESH);
+  await page.goto('/');
+  await startRun(page);
+  for (const key of [
+    'ArrowLeft',
+    'ArrowUp',
+    'ArrowRight',
+    'a',
+    'w',
+    's',
+    'f',
+    'j',
+    'd',
+  ]) {
+    await page.keyboard.press(key);
+  }
+  await seekTick(page, 2);
+  expect(await applied(page)).toEqual([
+    'L',
+    'S',
+    'R',
+    'L',
+    'S',
+    'R',
+    'L',
+    'R',
+    'R',
+  ]);
+  await page.mouse.move(760, 218);
+  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
+  await page.mouse.up({ button: 'middle' });
+  await page.mouse.move(80, 222);
+  await page.mouse.wheel(0, 80);
+  await page.mouse.click(80, 222, { button: 'right' });
+  await seekTick(page, 4);
+  expect((await applied(page)).slice(9)).toEqual(['L', 'R', 'S', 'R']);
+  expect(specialCharge(await furyState(page))).toBe(0);
+});
+
+/** Real first five hits, up to the first time the bot would spend them. */
+function opening() {
+  const run = recordFury(
+    { seed: 11, tutorial: false },
+    specialBot,
+    (s) => s.tally.lastSpecial !== undefined,
+  );
+  const taps: SeekTaps = [];
+  for (const [tick, button] of run.inputs) {
+    if (button === 'S') return { taps, tick };
+    if (button === 'L' || button === 'R') taps.push([tick, button]);
+  }
+  throw new Error('The seed 11 opener did not earn its special.');
+}
+
+test('five landed kicks light the bank and a wheel click spends it once on a real incoming wave', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 720, height: 420 });
+  await prepare(context, FRESH);
+  await page.goto('/');
+  await startRun(page);
+  const { taps, tick } = opening();
+  await seekTick(page, tick - 1, taps);
+  const earned = await furyState(page);
+  expect(earned.tally.hits).toBe(5);
+  expect(specialReady(earned)).toBe(true);
+  await page.mouse.click(122, 210, { button: 'middle' });
+  await page.keyboard.press('w');
+  await seekTick(page, tick + 42);
+  const striking = await furyState(page);
+  expect(striking.meter.special).toMatchObject({
+    id: 'quake',
+    atHit: 5,
+    startTick: tick,
+  });
+  expect(striking.tally.lastSpecial).toEqual({ uses: 1, atHit: 5 });
+  expect(striking.tally.kills).toBeGreaterThan(earned.tally.kills);
+  expect(specialCharge(striking)).toBe(0);
+  expect((await applied(page)).slice(-2)).toEqual(['S', 'S']);
+});

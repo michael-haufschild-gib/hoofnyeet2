@@ -1,3 +1,4 @@
+import type { PadBox } from '../../controls';
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 
 /** Kills on a side between one new blot on its pad and the next. */
@@ -6,15 +7,6 @@ const EVERY = 3;
 const MOST = 8;
 /** How much of a blot shows: the button has to stay a button. */
 const FAINT = 0.36;
-
-/** Where a pad sits on the screen. */
-export interface PadBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  ui: number;
-}
 
 interface Blot {
   sprite: Sprite;
@@ -35,7 +27,7 @@ export class PadStains {
   private readonly roll: () => number;
   private readonly blots: Blot[] = [];
   private kills = 0;
-  private laid = '';
+  private laid: PadBox | null = null;
 
   constructor(texture: Texture, roll: () => number) {
     this.texture = texture;
@@ -72,19 +64,18 @@ export class PadStains {
   }
 
   /** Keeps every blot where it fell, whatever the pad has done since. */
-  lay(box: PadBox, dt: number) {
-    const key = [box.x, box.y, box.w, box.h].join(',');
-    if (key !== this.laid) {
-      this.laid = key;
+  lay(box: PadBox, height: number, dt: number) {
+    if (this.laid !== box) {
+      this.laid = box;
       this.cut
         .clear()
-        .roundRect(box.x, box.y, box.w, box.h, 22 * box.ui)
+        .roundRect(0, 0, box.w, height, Math.min(21 * box.ui, height * 0.31))
         .fill(0xffffff);
     }
-    const wide = Math.min(box.w, box.h);
+    const wide = Math.min(box.w, height);
     for (const blot of this.blots) {
       const { sprite } = blot;
-      sprite.position.set(box.x + blot.u * box.w, box.y + blot.v * box.h);
+      sprite.position.set(blot.u * box.w, blot.v * height);
       sprite.width = wide * blot.size * 1.6;
       sprite.scale.y = sprite.scale.x;
       sprite.alpha = Math.min(FAINT, sprite.alpha + dt * 1.6);

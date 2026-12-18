@@ -1,5 +1,5 @@
 import { Container } from 'pixi.js';
-import { random } from '../../../packages/core/src/index';
+import { random, type ViewportInfo } from '../../../packages/core/src/index';
 import type { FuryAudio } from './audio/audio';
 import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
@@ -89,7 +89,7 @@ export class FurySession {
    */
   constructor(
     host: StageHost & CoatPainter,
-    size: { readonly width: number; readonly height: number },
+    size: ViewportInfo,
     kit: {
       readonly art: FuryArt;
       readonly audio: FuryAudio;
@@ -97,7 +97,7 @@ export class FurySession {
     },
     s: FuryState,
   ) {
-    this.stage = new FuryStage(host, size.width, size.height);
+    this.stage = new FuryStage(host, size);
     this.art = kit.art;
     this.audio = kit.audio;
     this.cues = kit.cues;
@@ -115,14 +115,14 @@ export class FurySession {
   }
 
   /** Lays the views out anew on a `width` × `height` CSS px canvas. */
-  resize(width: number, height: number) {
-    this.stage.resize(width, height);
+  resize(view: ViewportInfo) {
+    this.stage.resize(view);
   }
 
   private build(s: FuryState): Show {
     const { stage, art, cues } = this;
     const roll = random(s.seed + 77);
-    const pads = new Pads(art.common('carnage/splat'), roll);
+    const pads = new Pads(art, roll);
     const pony = new PonyView(art, this.painter);
     const hud = new Hud();
     const tape = new TapeView();
@@ -296,7 +296,7 @@ export class FurySession {
       if (cue !== null) show.cues.play(cue);
     }
     show.stunts.update(dt);
-    show.tape.update(s, layout, s.time, dt);
+    show.tape.update(s, layout, dt);
     show.gizmos.update(s, dt);
     show.extras.update(dt);
     show.loadout.update(s, layout, dt);
@@ -304,9 +304,9 @@ export class FurySession {
     show.gore.update(dt);
     show.popups.wide = layout.width;
     show.popups.update(dt);
-    show.hud.update(s, layout, s.time, dt);
+    show.hud.update(s, layout, dt);
     show.pads.update(s, layout, s.time, dt);
-    show.banner.update(layout, s.time, dt);
+    show.banner.update(layout, dt);
     show.lens.update(dt, layout.width, layout.height, layout.play);
     show.supers.update(dt);
     show.rupture.update(dt);

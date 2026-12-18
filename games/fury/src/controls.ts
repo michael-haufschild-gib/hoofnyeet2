@@ -1,0 +1,75 @@
+import type { Insets, ViewportInfo } from '../../../packages/core/src/index';
+
+/** The three live inputs. The reroll and shop choices belong to the perk screen. */
+export type FuryButton = 'L' | 'S' | 'R';
+
+/** A visible button and its hit rectangle, in CSS pixels. */
+export interface PadBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly ui: number;
+}
+
+/** The playable part of the canvas and the three controls around it. */
+export interface FuryPadLayout {
+  readonly safe: Insets;
+  readonly portrait: boolean;
+  readonly play: number;
+  readonly ui: number;
+  readonly pads: Readonly<Record<FuryButton, PadBox>>;
+}
+
+/** All three pads fit in the same bottom 30% that used to hold two. */
+function stacked(v: ViewportInfo, ui: number, play: number) {
+  const panel = v.height - play - v.safe.bottom;
+  const gap = Math.max(
+    2,
+    Math.min(Math.round(9 * ui), Math.floor((panel - 88) / 3)),
+  );
+  const left = v.safe.left + gap;
+  const w = Math.max(2, v.width - left - v.safe.right - gap);
+  const half = (w - gap) / 2;
+  const available = Math.max(2, panel - 3 * gap);
+  const special = Math.min(
+    available / 2,
+    Math.max(44, Math.round(available * 0.44)),
+  );
+  const h = available - special;
+  const y = play + gap;
+  return {
+    L: { x: left, y, w: half, h, ui },
+    R: { x: left + half + gap, y, w: half, h, ui },
+    S: { x: left, y: y + h + gap, w, h: special, ui },
+  };
+}
+
+/** The outside buttons stay by the thumbs. Leave room below the hooves for the trick tape. */
+function row(v: ViewportInfo, ui: number) {
+  const { width, height, safe } = v;
+  const gap = Math.round(9 * ui);
+  const left = safe.left + gap;
+  const right = width - safe.right - gap;
+  const span = right - left;
+  const w = Math.max(1, Math.min(206 * ui, Math.floor((span - gap * 2) * 0.3)));
+  const center = Math.max(1, Math.min(span - w * 2 - gap * 2, 244 * ui));
+  const room = height - Math.round(height * 0.76) - safe.bottom - gap;
+  const h = Math.round(Math.max(44, Math.min(86 * ui, room - 19 * ui)));
+  const y = height - h - safe.bottom - gap;
+  return {
+    L: { x: left, y, w, h, ui },
+    R: { x: right - w, y, w, h, ui },
+    S: { x: left + (span - center) / 2, y, w: center, h, ui },
+  };
+}
+
+/** Both the input map and the renderer lay out controls with the same viewport and safe area. */
+export function furyControls(view: ViewportInfo): FuryPadLayout {
+  const { width, height, safe } = view;
+  const portrait = height > width * 1.15;
+  const play = portrait ? Math.round(height * 0.7) : height;
+  const ui = Math.min(1.7, Math.max(0.8, Math.min(width, play) / 420));
+  const pads = portrait ? stacked(view, ui, play) : row(view, ui);
+  return { safe, portrait, play, ui, pads };
+}

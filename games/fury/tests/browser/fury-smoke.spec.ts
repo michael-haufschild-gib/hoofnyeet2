@@ -26,7 +26,7 @@ import {
   unversioned,
 } from './fury-probes';
 
-/** A player past the tutorial, so Start kicking goes straight to a run. */
+/** A player past the tutorial's two training waves. */
 const RETURNING = { tutorialDone: true, runs: 3 };
 
 /**
@@ -319,6 +319,11 @@ test('turning the viewport from landscape to portrait lays the playfield and the
   await seekTick(page, 2);
   const wide = await layoutOf(page);
   expect(wide).toMatchObject({ width: 844, height: 390, portrait: false });
+  await page.mouse.click(88, 347);
+  await page.mouse.click(422, 347);
+  await page.mouse.click(755, 347);
+  await seekTick(page, 4);
+  expect(await applied(page)).toEqual(['L', 'S', 'R']);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(() => layoutOf(page))
@@ -327,15 +332,17 @@ test('turning the viewport from landscape to portrait lays the playfield and the
       height: 844,
       portrait: true,
     });
-  await seekTick(page, 4);
+  await seekTick(page, 6);
   const tall = await layoutOf(page);
-  expect(tall?.play).toBeLessThan(844);
+  expect(tall?.play).toBe(591);
   const canvas = await page.locator('.fury-canvas canvas').boundingBox();
   expect(canvas).toMatchObject({ width: 390, height: 844 });
-  await page.mouse.click(300, 800);
+  await page.mouse.click(300, 660);
+  await page.mouse.click(90, 660);
   await page.mouse.click(90, 800);
-  await seekTick(page, 6);
-  expect(await applied(page)).toEqual(['R', 'L']);
+  await page.mouse.click(300, 800);
+  await seekTick(page, 8);
+  expect(await applied(page)).toEqual(['L', 'S', 'R', 'R', 'L', 'S', 'S']);
   await page.screenshot({ path: test.info().outputPath('portrait.png') });
 });
 

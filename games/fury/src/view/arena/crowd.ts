@@ -1,4 +1,4 @@
-import { Container, Sprite } from 'pixi.js';
+import { Container, Sprite, Texture } from 'pixi.js';
 import type { RealmId } from '../../sim/content/realms';
 import type { FuryArt } from '../art';
 import { stained } from './litter';
@@ -74,6 +74,16 @@ export class Crowd {
   setRealm(id: RealmId) {
     this.realm = id;
     this.fans.clear();
+    // A resize can leave seats outside the next frame's loop. The previous
+    // world's actor sheet is only kept alive through the sky transition.
+    for (const seat of this.seats) {
+      seat.visible = false;
+      seat.texture = Texture.EMPTY;
+    }
+    for (const flyer of this.flyers) flyer.sprite.destroy();
+    this.flyers.length = 0;
+    this.placards.begin();
+    this.placards.end();
     const rail = this.art.rail(id);
     for (const sprite of this.rails) sprite.texture = rail;
   }

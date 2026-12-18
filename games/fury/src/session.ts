@@ -297,7 +297,7 @@ export class FurySession {
     show.machinery.update(dt);
     show.loadout.update(s, layout, dt);
     show.gore.sky = layout.ground / layout.zoom;
-    show.gore.update(dt);
+    show.gore.update(dt, layout.span);
     show.hud.update(s, layout, dt);
     show.pads.update(s, layout, s.time, dt);
     show.banner.update(layout, dt);

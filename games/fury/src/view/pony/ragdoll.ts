@@ -59,6 +59,8 @@ export interface Flung {
   readonly desc: physics.BodyDesc<GoreLayer>;
   hold: number;
   state: 'held' | 'tumbling' | 'frozen';
+  /** Consecutive physics steps with no visible roll or slide. */
+  still: number;
   body: physics.BodyId | null;
   readonly at: Float64Array;
 }
@@ -166,6 +168,7 @@ export class GoreWorld {
       },
       hold,
       state: 'held',
+      still: 0,
       body: null,
       at: Float64Array.of(x, y, 0, x, y, 0),
     };
@@ -202,7 +205,7 @@ export class GoreWorld {
     const n = this.world.read(this.read) * physics.BODY_STRIDE;
     for (let o = 0; o < n; o += physics.BODY_STRIDE) {
       const f = this.flung.find((one) => one.body === this.read[o]);
-      if (f !== undefined) this.keep(f.at, o);
+      if (f !== undefined) this.keep(f, o);
     }
   }
 
@@ -222,12 +225,18 @@ export class GoreWorld {
   }
 
   /** Moves the last place in `at` back and keeps the read at `o` as the new one. */
-  private keep(at: Float64Array, o: number): void {
+  private keep(body: Flung, o: number): void {
+    const at = body.at;
     at.copyWithin(0, 3, 6);
     at[3] = this.read[o + 1] ?? 0;
     at[4] = this.read[o + 2] ?? 0;
     const turn = (this.read[o + 3] ?? 0) - (at[2] ?? 0);
     at[5] = (at[2] ?? 0) + turn - TURN * Math.round(turn / TURN);
+    const dx = at[3] - (at[0] ?? 0);
+    const dy = at[4] - (at[1] ?? 0);
+    const roll = at[5] - (at[2] ?? 0);
+    body.still =
+      dx * dx + dy * dy < 0.81 && Math.abs(roll) < 0.04 ? body.still + 1 : 0;
   }
 }
 

@@ -1,9 +1,32 @@
-import { Sprite, type Texture } from 'pixi.js';
+import { type Container, Sprite, type Texture } from 'pixi.js';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
+import type { Flung } from '../pony/ragdoll';
 import type { CastMember } from './member';
 import { Player } from './player';
+
+/** How a dead attacker leaves the stage. */
+export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
+
+/** Flight state keeps the same rig until its last bounce or its exit. */
+export interface Corpse {
+  sprite: Container;
+  margin: number;
+  player: Remains['player'];
+  angle: number;
+  /** Its exit, or 'tumble': flung once physics has loaded, as `flung` in the world. */
+  exit: Exit | 'tumble';
+  flung: Flung | null;
+  vx: number;
+  vy: number;
+  spin: number;
+  /** Seconds the body hangs at the point of impact before it leaves. */
+  hold: number;
+  age: number;
+  blood: number;
+  base: number;
+}
 
 /** What is left of an attacker's sprite when the director takes it away. */
 export interface Remains {

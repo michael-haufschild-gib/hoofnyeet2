@@ -13,7 +13,12 @@ import type {
 import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
 import { GIBS, type FuryArt } from './art';
-import { flungActor, type Remains } from './players/fall';
+import {
+  type Corpse,
+  type Exit,
+  flungActor,
+  type Remains,
+} from './players/fall';
 import { type Flung, GoreWorld } from './pony/ragdoll';
 import { blanch } from './shaders/blanch';
 
@@ -46,28 +51,8 @@ interface Bit {
 /** What the gore draws its stains with: the page's render host, whose level scope keeps the stain canvas and the blanched blood. */
 type GoreHost = Pick<RenderHost, 'renderer' | 'passes' | 'scope'>;
 
-/** How a dead attacker leaves the stage. */
-export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
-
 /** The label of a dead attacker's sprite once its body is flung into the physics world. */
 export const TUMBLING = 'tumbling';
-
-interface Corpse {
-  sprite: Container;
-  player: Remains['player'];
-  angle: number;
-  /** Its exit, or 'tumble': flung once physics has loaded, as `flung` in the world. */
-  exit: Exit | 'tumble';
-  flung: Flung | null;
-  vx: number;
-  vy: number;
-  spin: number;
-  /** Seconds the body hangs at the point of impact before it leaves. */
-  hold: number;
-  age: number;
-  blood: number;
-  base: number;
-}
 
 /**
  * Droplets, giblets, flying bodies and the stains they leave behind. Once
@@ -247,6 +232,7 @@ export class Gore {
     if (flung !== undefined) sprite.label = TUMBLING;
     this.corpses.push({
       sprite,
+      margin: Math.max(remains.height, remains.width) * 1.5 + 24,
       angle: sprite.rotation,
       player: remains.player,
       exit: flung === undefined ? exit : 'tumble',
@@ -308,25 +294,24 @@ export class Gore {
     return true;
   }
 
-  /**
-   * Draws a tumbling body between its last two steps, trailing blood while
-   * it flies; one frozen to make room fades where it is. True once it has
-   * had its time or left.
-   */
+  /** Keep real bounces, then splat on the spot where the last one dies out. */
   private stepTumble(corpse: Corpse, flung: Flung, dt: number) {
+    if (flung.state === 'held') return false;
+    if (flung.state === 'frozen') return true;
     const sprite = corpse.sprite;
     const [x0 = 0, y0 = 0, a0 = 0, x1 = 0, y1 = 0, a1 = 0] = flung.at;
     const k = this.tumble?.alpha ?? 0;
-    if (flung.state === 'frozen')
-      corpse.age = Math.max(corpse.age, TUMBLE_LIFE - FADE);
-    else sprite.position.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
-    if (flung.state === 'tumbling')
-      sprite.rotation = corpse.angle + a0 + (a1 - a0) * k;
+    sprite.position.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+    sprite.rotation = corpse.angle + a0 + (a1 - a0) * k;
+    if (flung.still >= 4) {
+      this.stain(sprite.x, 6, corpse.blood, 0.89);
+      this.spray(sprite.x, sprite.y, corpse.blood, 7, 0, 0.41);
+      this.giblets(sprite.x, sprite.y, corpse.blood, 1, 0);
+      return true;
+    }
     sprite.alpha = Math.min(1, (TUMBLE_LIFE - corpse.age) / FADE);
     if (Math.abs(y1 - y0) > 8) this.trail(corpse, x1 - x0, dt);
-    const gone = corpse.age > TUMBLE_LIFE || Math.abs(sprite.x) > 1400;
-    if (gone) this.tumble?.drop(flung);
-    return gone;
+    return corpse.age > TUMBLE_LIFE;
   }
 
   /** Drips blood behind a flying body, leaning against `way`, its way of travel. */
@@ -337,7 +322,7 @@ export class Gore {
   }
 
   /** Moves one body; true once it has left and can be destroyed. */
-  private stepCorpse(corpse: Corpse, dt: number) {
+  private stepCorpse(corpse: Corpse, dt: number, span: number) {
     const sprite = corpse.sprite;
     if (corpse.hold > 0) {
       corpse.hold -= dt;
@@ -346,7 +331,11 @@ export class Gore {
     }
     sprite.tint = 0xffffff;
     corpse.age += dt;
-    corpse.player?.flail(3.1 * corpse.age);
+    if (corpse.exit !== 'lens' && Math.abs(sprite.x) > span + corpse.margin)
+      return true;
+    // One startled scramble winds down as it tumbles. No walking on its side.
+    if (corpse.age <= 0.58 && !corpse.flung?.still)
+      corpse.player?.flail(0.2 + corpse.age * (3.1 - 2.64 * corpse.age));
     if (corpse.flung !== null) return this.stepTumble(corpse, corpse.flung, dt);
     if (corpse.exit === 'lens') return this.stepLens(corpse, dt);
     const pull = corpse.exit === 'drive' ? 500 : GRAVITY * 0.8;
@@ -355,11 +344,11 @@ export class Gore {
     sprite.y += corpse.vy * dt;
     sprite.rotation += corpse.spin * dt;
     this.trail(corpse, corpse.vx, dt);
-    return Math.abs(sprite.x) > 1400 || sprite.y > 260 || corpse.age > 2.4;
+    return sprite.y > 260 || corpse.age > 2.4;
   }
 
   /** Advances every particle and body by `dt` seconds, and the physics world a step for every STEP_TICKS sim ticks in them. */
-  update(dt: number) {
+  update(dt: number, span: number) {
     this.tumble?.advance(Math.round(dt / STEP));
     for (let i = this.bits.length - 1; i >= 0; i -= 1) {
       const bit = this.bits[i];
@@ -369,9 +358,14 @@ export class Gore {
       bit.sprite.destroy();
       this.bits.splice(i, 1);
     }
+    this.flyingBodies(dt, span);
+  }
+
+  private flyingBodies(dt: number, span: number) {
     for (let i = this.corpses.length - 1; i >= 0; i -= 1) {
       const corpse = this.corpses[i];
-      if (!corpse || !this.stepCorpse(corpse, dt)) continue;
+      if (!corpse || !this.stepCorpse(corpse, dt, span)) continue;
+      if (corpse.flung) this.tumble?.drop(corpse.flung);
       corpse.sprite.destroy();
       this.corpses.splice(i, 1);
     }

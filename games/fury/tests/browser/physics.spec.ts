@@ -203,11 +203,13 @@ test('the title never fetches the physics engine, and the first level of a run f
   expect(trouble.failed).toEqual([]);
 });
 
-test('a sloppy run of seed 11 throws its first kill, a good kick, as a body that tumbles in the physics world and lands, photographed as it flies and once it is down', async ({
+test('a sloppy run of seed 11 throws its first kill, a good kick, as a tumbling body that clears the wide lane after landing', async ({
   page,
   context,
   baseURL,
 }, info) => {
+  // On a wide lane the first kill settles in view, right above the Yeet key.
+  await page.setViewportSize({ width: 1450, height: 520 });
   const kill = recordFury(
     { seed: SEED },
     sloppyBot(SLOPPY),
@@ -246,6 +248,9 @@ test('a sloppy run of seed 11 throws its first kill, a good kick, as a body that
     late.length > 0,
     Math.abs((late[0]?.x ?? 0) - (early[0]?.x ?? 0)) > 50,
   ]).toEqual(['good', kill.end + 60, true, false, true, true, true]);
+  await callFury(page, 'seekTick', [kill.end + 198, taps]);
+  expect((await furyState(page)).tally.kills).toEqual(1);
+  expect(await drawnLabelled(page, TUMBLING)).toEqual([]);
   expect(trouble.errors).toEqual([]);
   expect(trouble.console).toEqual([]);
 });

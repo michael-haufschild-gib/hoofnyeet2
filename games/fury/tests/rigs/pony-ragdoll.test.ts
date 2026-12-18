@@ -159,6 +159,30 @@ void test('a gore world steps every second sim tick: a box flung with a 1-step h
   world.free();
 });
 
+void test('a flying body gets the same rest signal with grouped frames and never settles at the crest', async () => {
+  const loader = await loadPhysics();
+  for (const side of [-1, 1]) {
+    const toss = { ...BOX, vx: side * 525, vy: -740, spin: side * 15 };
+    const a = new GoreWorld(loader, 2300, 8, () => {});
+    const b = new GoreWorld(loader, 2300, 8, () => {});
+    const x = a.fling(toss, 1);
+    const y = b.fling(toss, 1);
+    for (let i = 0; i < 40; i++) {
+      a.advance(12);
+      for (let j = 0; j < 12; j++) b.advance(1);
+      assert.equal(x.still, y.still);
+      if (i < 6) assert.equal(x.still, 0);
+    }
+    assert.ok(x.still >= 4);
+    assert.ok((x.at[4] ?? -100) > -32);
+    a.drop(x);
+    b.drop(y);
+    assert.deepEqual([x.body, y.body], [null, null]);
+    a.free();
+    b.free();
+  }
+});
+
 void test('a gore world capped at 16 bodies, the ground and 15 tumbling boxes, freezes the 7 oldest boxes to make room for a dead pony', async () => {
   const world = new GoreWorld(await loadPhysics(), 2300, 16, () => {});
   const boxes = Array.from({ length: 15 }, (_, i) =>

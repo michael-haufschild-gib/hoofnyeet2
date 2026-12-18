@@ -88,9 +88,13 @@ export class CastMember {
         x: player.contact.x,
         y: player.contact.y - sprite.pivot.y,
       };
+    // The Maître Dead's wrist sits below the midline. Aim through his
+    // knuckles to avoid the gap above the knife.
+    const { width, height } = player.texture;
+    if (this.actor === 'spareArm') return { x: -width * 0.1, y: height * 0.1 };
     return {
-      x: -side * Math.sign(sprite.scale.x) * player.texture.width * 0.27,
-      y: player.texture.height * 0.025,
+      x: -side * Math.sign(sprite.scale.x) * width * 0.15,
+      y: -height * 0.04,
     };
   }
 

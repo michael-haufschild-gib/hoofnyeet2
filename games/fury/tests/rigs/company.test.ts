@@ -122,3 +122,29 @@ void test('each puppet bends on approach and presents solid ink to the hoof thro
     }
   }
 });
+
+void test('a thrown prop presents solid ink to the hoof throughout the full flailing cycle', async (t) => {
+  const art = new FuryArt();
+  t.after(() => art.dispose());
+  const shots = new Set(REALMS.map((realm) => realm.shot));
+  assert.equal(shots.size, 11);
+  for (const actor of shots) {
+    const parts = PARTS.get(actor);
+    if (!parts) throw new Error('Missing prop ' + actor);
+    const alpha = await sharp('public/arcade/cast/' + parts.page + '.webp')
+      .extractChannel(3)
+      .raw()
+      .toBuffer();
+    const player = new Player(actor, wardrobe(art, actor));
+    for (let frame = 0; frame < 120; frame++) {
+      player.flail(frame / 120);
+      const { x, y } = player.contact;
+      assert.equal(
+        inkAt(actor, player, parts.offset, alpha, x, y),
+        true,
+        actor + ' frame ' + frame,
+      );
+    }
+    player.view.destroy();
+  }
+});

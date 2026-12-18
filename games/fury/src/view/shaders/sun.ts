@@ -84,6 +84,7 @@ export class SunDisc {
     this.state = pass.uniforms.uSun;
     this.view.anchor.set(0.5);
     this.view.filters = [pass.filter];
+    this.view.once('destroyed', () => pass.dispose());
   }
 
   /**

@@ -4,12 +4,26 @@ import {
   composeSkin,
   compileRig,
 } from '../../../../../packages/rig/src/index';
+import { BARN } from '../../rigs/barn/company';
+import { SWEETS } from '../../rigs/sweets/company';
+import { RINGS } from '../../rigs/rings/company';
+import { GRIND } from '../../rigs/grind/company';
+import { GRAVITY } from '../../rigs/gravity/company';
+import { SPIRITS } from '../../rigs/spirits/company';
+import { TIDAL } from '../../rigs/tidal/company';
 import { BANKS, DENTURES, BOWLER, SKITTLE } from '../../rigs/players/prizes';
 import { playerRig, type PlayerPlan } from '../../rigs/players/repertory';
 import type { ActorId } from '../../sim/content/roster';
 
 /** The cast's motions, authored in the local axes of their own cutouts. */
 export const PERFORMERS: Readonly<Partial<Record<ActorId, PlayerPlan>>> = {
+  ...BARN,
+  ...SWEETS,
+  ...RINGS,
+  ...GRIND,
+  ...GRAVITY,
+  ...SPIRITS,
+  ...TIDAL,
   ...BANKS,
   ...DENTURES,
   gutterBall: BOWLER,

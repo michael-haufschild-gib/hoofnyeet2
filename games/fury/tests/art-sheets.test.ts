@@ -4,6 +4,7 @@ import test from 'node:test';
 import sharp from 'sharp';
 import { REALMS, realmArt } from '../src/sim/content/realms';
 import { SHEETS } from '../src/sim/content/roster';
+import { CAST_PAGES } from '../src/view/players/directory';
 import frames from './fixtures/sheet-frames.json';
 
 type Frame = { left: number; top: number; width: number; height: number };
@@ -313,6 +314,19 @@ void test('all moving props and prizes have four clear pixels around every joint
     assert.deepEqual(await inspectCells(sheet, 144, 4, 3, 0.04), [576, 432]);
     assert.ok(
       (await fs.stat('public/arcade/' + sheet + '.webp')).size < 112 * 1024,
+    );
+  }
+});
+
+void test('the cast shares twelve padded body parts per page at less than 124 KiB per three actors', async () => {
+  for (const [page] of CAST_PAGES) {
+    assert.deepEqual(
+      await inspectCells('cast/' + page, 144, 4, 3, 0.04),
+      [576, 432],
+    );
+    assert.ok(
+      (await fs.stat('public/arcade/cast/' + page + '.webp')).size < 124 * 1024,
+      page,
     );
   }
 });

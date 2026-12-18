@@ -1,3 +1,4 @@
+import { PARTS, type CAST_PAGES } from './directory';
 import { venueAt } from '../../sim/content/venues';
 import { GUESTS } from '../../sim/gear/tourists';
 import {
@@ -12,7 +13,11 @@ import { actorDef, type ActorId, type SheetId } from '../../sim/content/roster';
 import { tracksideCast } from '../arena/supporters';
 
 /** Grid pages of independently moving body parts. */
-export type PartSheet = 'tongues' | 'spares' | 'workshop';
+export type PartSheet =
+  | 'tongues'
+  | 'spares'
+  | 'workshop'
+  | (typeof CAST_PAGES)[number][0];
 
 /** The one sheet shared by every part of three four-piece characters. */
 export function costumePath(sheet: PartSheet) {
@@ -53,15 +58,22 @@ function realmCast(realm: RealmDef): ActorId[] {
   ];
 }
 
+function bring(paths: Set<string>, actor: ActorId) {
+  paths.add(actorPath(actor));
+  const row = PARTS.get(actor);
+  if (row) paths.add(costumePath(row.page));
+}
+
 /** Everything needed to dress this stop, including traveling acts. */
 export function stopArt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
-  const paths = new Set(realmCast(realm).map(actorPath));
+  const paths = new Set<string>();
+  for (const actor of realmCast(realm)) bring(paths, actor);
   const { resident } = venueAt(route, stop);
   if (resident) {
     paths.add(costumePath('workshop'));
-    paths.add(actorPath(resident.actor));
-    if (resident.partner) paths.add(actorPath(resident.partner));
+    bring(paths, resident.actor);
+    if (resident.partner) bring(paths, resident.partner);
   }
   if (stop > 0) paths.add(costumePath('spares'));
   if (stop >= 2 && stop % 2 === 0) {
@@ -73,8 +85,8 @@ export function stopArt(route: readonly RealmId[], stop: number) {
   paths.add('/arcade/stomp-' + realm.id + '.webp');
   const guest = plusOneAt(route, stop);
   if (guest) {
-    paths.add(actorPath(guest.actor));
-    paths.add(actorPath(bossAmmo(guest.actor)));
+    bring(paths, guest.actor);
+    bring(paths, bossAmmo(guest.actor));
   }
   return paths;
 }

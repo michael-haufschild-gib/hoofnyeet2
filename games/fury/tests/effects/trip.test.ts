@@ -9,6 +9,7 @@ import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
 import { FuryArt } from '../../src/view/art';
 import { BANNER_PILOT } from '../../src/view/arena/flyby';
+import { wardrobe } from '../../src/view/players/pages';
 
 const ROUTE = standardRoute();
 const FARM = realmArt('farm');
@@ -40,6 +41,17 @@ function theatre(t: TestContext) {
   });
   return art;
 }
+
+void test('the returning Reaper brings all four moving parts of its bouquet to the reef on a cold start', async (t) => {
+  const art = theatre(t);
+  const route = standardRoute();
+  route.splice(5, 4, 'feast', 'jurassic', 'afterlife', 'reef');
+  await art.prepareStop(route, 8);
+  assert.deepEqual(
+    wardrobe(art, 'bouquet').map((part) => part.width),
+    [144, 144, 144, 144],
+  );
+});
 
 void test('a trip frees the departing cast, frames and bitmap but keeps its next two stops and the shared pilot', async (t) => {
   const art = theatre(t);

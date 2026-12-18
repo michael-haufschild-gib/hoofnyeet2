@@ -1,8 +1,11 @@
 import type { ActorId } from '../../sim/content/roster';
+import { PARTS } from './directory';
 import type { FuryArt } from '../art';
 
 /** The paper cutouts the puppeteer hangs on an actor's bones. */
 export function wardrobe(art: FuryArt, actor: ActorId) {
+  const row = PARTS.get(actor);
+  if (row) return [0, 1, 2, 3].map((i) => art.cutout(row.page, row.offset + i));
   const spares = (i: number) => art.cutout('spares', i);
   const set = (i: number) =>
     [0, 1, 2, 3].map((slot) => art.cutout('tongues', 4 * i + slot));

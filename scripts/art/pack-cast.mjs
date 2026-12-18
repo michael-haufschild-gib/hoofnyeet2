@@ -10,6 +10,15 @@ import { unspill } from './keyed.mjs';
 const source = 'assets/source-art/arcade/cast';
 const output = 'output/arcade/cast';
 
+// A clean hinge replaces the baked-in rigid part, keeping every other pose.
+const inserts = {
+  earful: [7, 'hardware', 2, 1],
+  injunction: [0, 'hardware', 2, 0],
+  peanuts: [8, 'redcoat', 1, 0],
+  tender: [0, 'pickle-brain', 1, 0],
+  soak: [0, 'fishwife', 1, 0],
+};
+
 function bounds(width, height) {
   return { x: width, right: 0, y: height, bottom: 0, n: 0 };
 }
@@ -42,7 +51,13 @@ function flood(start, { data, width, height, labels, queue }) {
   return box;
 }
 
-function parts(data, width, height, cols, rows) {
+function column(name, row, center, cols) {
+  // The spray of tears belongs to the head even as it crosses into the leg's cell.
+  if (name === 'nuts' && row === 2 && center > 0.715) return 3;
+  return Math.floor(center * cols);
+}
+
+function parts(name, data, width, height, cols, rows) {
   const labels = new Int32Array(width * height);
   const info = Array.from({ length: cols * rows }, () => bounds(width, height));
   const queue = new Int32Array(width * height);
@@ -51,9 +66,9 @@ function parts(data, width, height, cols, rows) {
     if (labels[start] || data[start * 4 + 3] < 64) continue;
     const { x, right, y, bottom, n } = flood(start, sheet);
     if (n < 75) continue;
-    const col = Math.floor(((x + right) * 0.5 * cols) / width);
     const row = Math.floor(((y + bottom) * 0.5 * rows) / height);
-    const key = col + row * cols;
+    const center = ((x + right) * 0.5) / width;
+    const key = column(name, row, center, cols) + row * cols;
     const box = info[key];
     expand(box, x, y);
     expand(box, right, bottom);
@@ -84,8 +99,7 @@ function tile(data, width, { labels, info }, id, cell) {
     .toBuffer();
 }
 
-async function pack(name) {
-  const [cols, rows, cell] = name === 'fallout' ? [2, 2, 472] : [4, 3, 144];
+async function readSheet(name, cols, rows) {
   const {
     data,
     info: { width, height },
@@ -94,7 +108,13 @@ async function pack(name) {
     .raw()
     .toBuffer({ resolveWithObject: true });
   unspill(data);
-  const sheet = parts(data, width, height, cols, rows);
+  const sheet = parts(name, data, width, height, cols, rows);
+  return { data, width, height, sheet };
+}
+
+async function pack(name) {
+  const [cols, rows, cell] = name === 'fallout' ? [2, 2, 472] : [4, 3, 144];
+  const { data, width, height, sheet } = await readSheet(name, cols, rows);
   const tiles = [];
   for (const [id, box] of sheet.info.entries()) {
     const { x, right, y, bottom, n } = box;
@@ -112,6 +132,17 @@ async function pack(name) {
       left: (id % cols) * cell + 4,
       top: Math.floor(id / cols) * cell + 4,
     });
+  }
+  if (Object.hasOwn(inserts, name)) {
+    const [replace, part, across, index] = inserts[name];
+    const extra = await readSheet('inserts/' + part, across, 1);
+    tiles[replace].input = await tile(
+      extra.data,
+      extra.width,
+      extra.sheet,
+      index,
+      cell,
+    );
   }
   const create = {
     width: cell * cols,

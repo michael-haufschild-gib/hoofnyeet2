@@ -62,7 +62,7 @@ export class SuperShow {
     sprite.position.set(remains.x, remains.y);
     sprite.setSize(remains.width, remains.height);
     if (remains.flip < 0) sprite.scale.x *= -1;
-    sprite.zIndex = 2;
+    sprite.zIndex = -2;
     this.on.stage.actors.addChild(sprite);
     const at = Math.max(weapon.age + 0.06, weapon.reach(remains.x, this.fed));
     this.victims.push({

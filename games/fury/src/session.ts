@@ -116,7 +116,7 @@ export class FurySession {
     const hud = new Hud();
     const tape = new TapeView();
     const stunts = new Stunts(art.common('sprites/straightLeg'));
-    stage.fx.addChild(stunts.view);
+    stage.decor.addChild(stunts.view);
     const banner = new Banner();
     const labels = new Container();
     const popups = new Popups(labels);

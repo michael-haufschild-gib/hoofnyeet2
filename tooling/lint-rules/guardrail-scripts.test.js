@@ -380,10 +380,10 @@ async function ruleNamesFiredBy(ruleName, source) {
 }
 
 void test('the package boundary rules match pnpm install paths, so pixi or react imports are caught', async () => {
-  const atlas = 'lib/game/renderer/atlas.ts';
-  const fired = await ruleNamesFiredBy('headless-simulation', atlas);
+  const mesh = 'games/fury/src/legacy/render/scene-mesh.ts';
+  const fired = await ruleNamesFiredBy('headless-simulation', mesh);
   assert.deepEqual(fired, ['headless-simulation']);
-  const app = 'app/fury/fury-app.tsx';
-  const react = await ruleNamesFiredBy('lib-is-framework-free', app);
-  assert.deepEqual(react, ['lib-is-framework-free']);
+  const app = 'games/fury/src/ui/fury-app.tsx';
+  const react = await ruleNamesFiredBy('react-confined', app);
+  assert.deepEqual(react, ['react-confined']);
 });

@@ -3,7 +3,6 @@
  * browser does, waiting for its events, and reading back what it drew.
  */
 
-import { TexturePool } from 'pixi.js';
 import type { RenderEvent, RenderHost } from '../../src/index.ts';
 
 /** WEBGL_lose_context of the host's context now; taken before a loss, which hides it. */
@@ -69,16 +68,6 @@ export function draw<Id extends string, G extends string>(
     if (i % 4 === 0 && (pixels[i] ?? 0) > 16) lit += 1;
   }
   return { hash: hash.toString(16), lit };
-}
-
-/** Bytes of the textures idle in Pixi's TexturePool. */
-export function pooled(): number {
-  const pool: unknown = Reflect.get(TexturePool, '_texturePool');
-  let total = 0;
-  for (const list of Object.values(pool ?? {}))
-    for (const texture of Array.isArray(list) ? list : [])
-      total += texture.source.pixelWidth * texture.source.pixelHeight * 4;
-  return total;
 }
 
 /** Counts textures the host's context creates and deletes from now. */

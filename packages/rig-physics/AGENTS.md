@@ -1,0 +1,16 @@
+# @kiln/rig-physics
+
+Layer 3 over @kiln/core, @kiln/rig and @kiln/physics: ragdolls of rigs. Never pixi.js or the DOM. Presentation only, as @kiln/physics: a sim never imports it and nothing it reports feeds an outcome. The API reference is the TSDoc of `packages/rig-physics/src/index.ts`; `packages/rig-physics/tests` drives real Rapier worlds with the rig of `packages/rig-physics/tests/fixtures/doll.ts`.
+
+## Contracts the code cannot show at a glance
+
+- Launch from physics-step poses: in the sim's tick, step the world, then sample now with aheadS 0 (keeping the previous step's pose as prev) and pass dtS = 1 / the world's hz. Never sample at frame time: the launch then equals at any display rate [test:packages/rig-physics/tests/cadence.test.ts].
+- Solve every pose with the root affine that places the rig in the world's px, Fury's facing flip included [test:packages/rig-physics/tests/ragdoll.test.ts].
+- `@kiln/rig-physics#Ragdoll` readInto writes Pose.world for every bone and nothing else: draw that pose as it is (`@kiln/rig-pixi#RigView` apply, `@kiln/rig#solveSocket`); a solveWorld after it would undo it.
+- Every body turns a quarter turn back from its bone (@kiln/physics lays a capsule along its body's y axis), so joint angles equal bone angles. A box is spec.thickness across by the bone's length, a capsule as thick with its caps centred on the bone's ends, a hull the bone's hull attachment from the first skin holding it, centred on its convex hull's centre of area so the body's position is its centre of mass [test:packages/rig-physics/tests/ragdoll.test.ts].
+- Each body is pinned at its bone's origin to the nearest bone above it with a body. RigDef.physics limits bound the angle from that bone to this one; a mirrored pose turns the other way, so [min, max] becomes [-max, -min]. The world measures joint angles in [-π, π]: keep limits and drive targets clear of ±π [test:packages/rig-physics/tests/drive.test.ts].
+- A bone without a body rides the nearest body above it as rigidly as at launch, keeping its scale, shear and mirror; a bone with no body above it keeps its launch matrix [test:packages/rig-physics/tests/ragdoll.test.ts].
+- drive takes one weight per bone, the joint's child: 0 is limp, 1 the spec's motor. It leaves a joint whose target and weight are unchanged alone, so a still ragdoll can sleep; call it from ticks, before the step [test:packages/rig-physics/tests/drive.test.ts].
+- detach spawns the limb's body again (a new BodyId) without its joint, since @kiln/physics removes joints only with their bodies, and joints the bodies below it to the new one; their motors are sent again at the next drive [test:packages/rig-physics/tests/drive.test.ts].
+- free() despawns every body; call it before the world's free(), whose despawn would throw.
+- Spawn inputs use `@kiln/core#dmath`, so equal poses spawn equal bodies in every engine. drive and readInto are @hot [oxlint:kiln/hot-no-alloc]: `pnpm bench -- rig-physics` holds the doll's drive and readInto to at most 2 scavenges per 10k ticks, and a whole tick with Rapier's step to 4 (`packages/rig-physics/tests/bench/rig-physics.bench.ts`). The read buffer grows only when the world holds more bodies than it has room for.

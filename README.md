@@ -30,9 +30,9 @@ Serve `dist/` at the site root over HTTPS. Send `index.html` with `Cache-Control
 
 ```sh
 pnpm test          # unit tests (node:test)
-pnpm golden        # Fury's golden replays in tests/golden/fury
+pnpm golden        # Fury's golden replays in games/fury/tests/golden/fury
 pnpm e2e           # browser smoke and pose specs in chromium, firefox and webkit
-pnpm vrt           # pixel stills in Docker, against tests/browser/__screenshots__
+pnpm vrt           # pixel stills in Docker (CI only), against games/fury/tests/browser/__screenshots__
 pnpm verify        # every gate: format, types, lint, ratchets, tests, build
 ```
 
@@ -40,4 +40,4 @@ pnpm verify        # every gate: format, types, lint, ratchets, tests, build
 
 ## Artwork and sound
 
-Credits and generation records are in [asset provenance](docs/asset-provenance.md). Masters live in `assets/`; `scripts/prepare-*.mjs`, `scripts/art/` and `scripts/audio/` derive the files in `public/` from them.
+Credits and generation records are in [asset provenance](docs/asset-provenance.md). Masters live in `assets/`; `scripts/prepare-*.mjs` and `scripts/audio/` derive the files in `public/` from them; the original game's atlas pipeline is in the quarry (`quarry:scripts/prepare-arcade.mjs`).

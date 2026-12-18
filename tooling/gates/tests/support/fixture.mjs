@@ -2,8 +2,8 @@
  * A fixture repository with this repository's gate configuration and
  * tooling, for tests that run the real gates the way tooling/verify.sh does
  * (from the fixture root, its own copies of the scripts): the configs,
- * tooling/ without its areas' tests, the hook and CI workflow the wiring check reads, @kiln/core and
- * @kiln/testkit, empty baselines, and node_modules linked entry by entry so
+ * tooling/ without its areas' tests, the hook and CI workflow the wiring check reads, @kiln/testkit
+ * and the packages it imports, empty baselines, and node_modules linked entry by entry so
  * a build cache the gates write stays inside the fixture. It is a git work
  * tree without commits, so `git ls-files` lists its files. The manifest is the real one with its packages narrowed to the
  * ones present and its transitional tags, exemptions and absent generators
@@ -54,8 +54,11 @@ const COPIED = [
  */
 const TOOLING_TESTS = /^tooling\/[^/]+\/tests(?:\/|$)/;
 
-/** The packages the fixture holds; their src and configs are copied. */
-const PACKAGES = ['core', 'testkit'];
+/**
+ * The packages the fixture holds, @kiln/testkit and the packages its src
+ * imports; their src and configs are copied.
+ */
+const PACKAGES = ['core', 'assets', 'audio', 'platform', 'testkit'];
 
 /** Empty baselines: the fixture starts with no recorded debt. */
 const BASELINES = {
@@ -145,6 +148,7 @@ export function gateFixture(change = () => {}, populate = () => {}) {
   for (const [path, text] of Object.entries(BASELINES)) plant(root, path, text);
   plant(root, '.guardrails/file-size-allowlist.json', allowlistFor(root));
   linkNodeModules(root);
+  linkWorkspace(root);
   execFileSync('git', ['init', '-q'], { cwd: root });
   const manifest = narrowedManifest(root);
   change(manifest);
@@ -177,13 +181,31 @@ function linkNodeModules(root) {
       symlinkSync(join(modules, name), join(root, 'node_modules', name));
 }
 
+/** Each package's @kiln dependencies linked as pnpm links them. */
+function linkWorkspace(root) {
+  for (const name of PACKAGES) {
+    const { dependencies = {} } = JSON.parse(
+      readFileSync(join(root, 'packages', name, 'package.json'), 'utf8'),
+    );
+    for (const dependency of Object.keys(dependencies)) {
+      const [scope, folder] = dependency.split('/');
+      if (scope !== '@kiln' || !PACKAGES.includes(folder)) continue;
+      const link = join(root, 'packages', name, 'node_modules', scope);
+      mkdirSync(link, { recursive: true });
+      symlinkSync(join('..', '..', '..', folder), join(link, folder));
+    }
+  }
+}
+
 /** The real manifest, describing only what the fixture holds. */
 function narrowedManifest(root) {
   const manifest = JSON.parse(readFileSync(join(REPO, MANIFEST), 'utf8'));
   manifest.packages = Object.fromEntries(
     PACKAGES.map((name) => [name, manifest.packages[name]]),
   );
-  manifest.packages.testkit.deps = ['core'];
+  manifest.packages.testkit.deps = manifest.packages.testkit.deps.filter(
+    (name) => PACKAGES.includes(name),
+  );
   manifest.tagged = {};
   manifest.exempt = [];
   manifest.generators = manifest.generators.filter((generator) =>

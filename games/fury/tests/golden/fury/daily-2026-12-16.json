@@ -1,0 +1,166 @@
+{
+  "header": {
+    "format": 1,
+    "game": "fury",
+    "rules": 4,
+    "hz": 120,
+    "options": { "seed": 832021923 },
+    "engine": { "sim": "lib/fury", "stateHash": "legacy" },
+    "update": {
+      "kind": "outcome",
+      "rules": 4,
+      "from": 3,
+      "reason": "W6-A(8): attackers enter at SPAWN on their own approach (paths.ts#leadTime, the inverse of each path), so runners and flyers no longer pop into view 340 to 420 units out but amble or drift in from the edge. schedule slides a wave by the latest time each attacker could enter at its full speed and hurries in the runners and flyers that would otherwise have had to set out already (Note.lead), so a wave they lead starts as early as at rules 3 and levels keep their length. The directives test (games/fury/tests/directives.test.ts) failed at rules 3 on these entrances",
+      "summary": {},
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 1,
+        "rows": 72,
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 5,
+            "mean": 0.98,
+            "lo": 0.525,
+            "hi": 0.655
+          },
+          {
+            "skill": "masher",
+            "level": 6,
+            "mean": 0.935,
+            "lo": 0.275,
+            "hi": 0.4
+          },
+          {
+            "skill": "masher",
+            "level": 7,
+            "mean": 0.84,
+            "lo": 0.145,
+            "hi": 0.26
+          },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.82,
+            "lo": 0.115,
+            "hi": 0.22
+          },
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 0.75,
+            "lo": 0.07,
+            "hi": 0.16
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.75,
+            "lo": 0.07,
+            "hi": 0.155
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.745,
+            "lo": 0.07,
+            "hi": 0.16
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.73,
+            "lo": 0.07,
+            "hi": 0.15
+          }
+        ]
+      }
+    }
+  },
+  "bot": { "name": "perfect", "until": 2 },
+  "summary": {
+    "stops": 2,
+    "score": 40090,
+    "deaths": 0,
+    "coins": 95,
+    "end": 5989,
+    "levelSeconds": [21.8, 20.108333333333334]
+  },
+  "inputs": [
+    [522, "L"],
+    [722, "R"],
+    [923, "L"],
+    [1124, "R"],
+    [1573, "R"],
+    [1975, "L"],
+    [2075, "R"],
+    [2445, "L"],
+    [2616, "L"],
+    [2881, { "pick": 0 }],
+    [3615, "L"],
+    [3705, "R"],
+    [3975, "R"],
+    [4065, "L"],
+    [4289, "R"],
+    [4612, "R"],
+    [4696, "L"],
+    [4966, "L"],
+    [5337, "L"],
+    [5420, "R"],
+    [5509, "L"],
+    [5774, { "pick": 0 }]
+  ],
+  "end": 5989,
+  "checks": [
+    [0, "ed1329b105c64dfc", "7ce3bb87b323eb42"],
+    [120, "7290f357963086a8", "741638a5c04d5548"],
+    [240, "bebba95a5304fd08", "8bcaac2c7f66ca3c"],
+    [360, "d65cd3a87326c6f4", "741638a5c04d5548"],
+    [480, "ec407f9879276ca4", "20111d25dc369e7c"],
+    [600, "a727be97a7b6ef96", "6d3f93c9530fe34e"],
+    [720, "2e3de1ba69da0940", "ebcb161329da171c"],
+    [840, "a25e11d0f7ab256c", "b93f294d93ed7d3e"],
+    [960, "bb079c926968b32c", "0859f46de672434c"],
+    [1080, "8290a097055296e4", "741638a5c04d5548"],
+    [1200, "3e1d6eae723a1b18", "765486ad9677fbb6"],
+    [1320, "78efa7c41592b69c", "f16b7c9cf772b6fc"],
+    [1440, "f890618da6ba9932", "c8c3b7a4853272ec"],
+    [1560, "bbcd9a88fc81ad2c", "72654313135a6424"],
+    [1680, "6134b2e2c562e42c", "696227c9fcd654a4"],
+    [1800, "0d04acbda21976fa", "5cf5ecaf7e3e30f2"],
+    [1920, "3f79439affb742dc", "26a7fe05161fb3d4"],
+    [2040, "b3f6ae582b26e4c4", "bc2285c43839c3ec"],
+    [2160, "34697ccc9d6230bc", "3be9823136754c70"],
+    [2280, "3871d1c0beff81ac", "741638a5c04d5548"],
+    [2400, "d6096ed3988df404", "d7491d9decdfae66"],
+    [2520, "df74bf16f695ea24", "cf923ef2a0f960f8"],
+    [2640, "0fda869f03702e68", "24833afb8a91d092"],
+    [2760, "fca9bcd9aafe6514", "741638a5c04d5548"],
+    [2880, "bdecfd3dcbb91746", "a8ccc9ca6d2237e0"],
+    [3000, "3a9b9c333f6a0b08", "dd581c54f7c7dcac"],
+    [3120, "44384ae99fe7a8ae", "f02cbc1c42ab16fc"],
+    [3240, "c0a379f8b406401c", "5a6200581771a23c"],
+    [3360, "ed955ba3e71e3902", "d960e93deeb7f918"],
+    [3480, "0f988c389128cf94", "58e4b62e01d882fc"],
+    [3600, "cf9bbad1312447ba", "9fdae0cc6b3b139c"],
+    [3720, "b462d469d0169be6", "bfaade53c70e4040"],
+    [3840, "ef72e195cd8c4098", "92a102cb7c031316"],
+    [3960, "e1db26b9fc5ebba8", "741638a5c04d5548"],
+    [4080, "ceb34dfe614543cc", "4f970388f753f52c"],
+    [4200, "d8c651d7f844f400", "7fecf0845a43e82c"],
+    [4320, "2c1bebfa025b3ddc", "9bec9ee9299c2728"],
+    [4440, "b23f4d62cbb55ff4", "28f217fad83febcc"],
+    [4560, "098fd13da0f54fae", "ca1d6034432252ec"],
+    [4680, "ca74cb9d5577bff8", "6eef057b1965c8a0"],
+    [4800, "7f87ad31a4ee8962", "819fbfd51c89e3e4"],
+    [4920, "cc8b59c58a73d6a2", "741638a5c04d5548"],
+    [5040, "80f18c986ed0be4c", "5d5fcf8e5dd940d8"],
+    [5160, "7a5cc5a7a90e9bc8", "6c431081fe277be4"],
+    [5280, "bc2caaf93d027354", "365322ea7ac9b358"],
+    [5400, "3c5946ca8a7b9dc4", "4bf3fcd540c90240"],
+    [5520, "e9a485fc5182417c", "a58f6a2537b13454"],
+    [5640, "5e47c3e69c0a57e0", "741638a5c04d5548"],
+    [5760, "25109a68038998cc", "741638a5c04d5548"],
+    [5880, "5b93f41282c6a428", "ee408653f108a7fe"]
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "rootDir": ".",
+    "outDir": "../../node_modules/.cache/kiln-tsc/fury"
+  },
+  "include": ["src"],
+  "exclude": ["src/sim"],
+  "references": [
+    {
+      "path": "./tsconfig.sim.json"
+    },
+    {
+      "path": "../../packages/assets"
+    },
+    {
+      "path": "../../packages/audio"
+    },
+    {
+      "path": "../../packages/core"
+    },
+    {
+      "path": "../../packages/host"
+    },
+    {
+      "path": "../../packages/platform"
+    },
+    {
+      "path": "../../packages/react"
+    },
+    {
+      "path": "../../packages/render"
+    },
+    {
+      "path": "../../packages/rig"
+    },
+    {
+      "path": "../../packages/rig-pixi"
+    }
+  ]
+}

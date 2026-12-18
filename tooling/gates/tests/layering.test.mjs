@@ -48,8 +48,7 @@ const PLANTS = {
   'app/arena.ts': "import 'pixi.js';\n",
   'app/other.ts': "import 'pixi.js';\n",
   'tests/r.test.ts': "import 'react';\n",
-  'lib/game/old.ts': "import 'pixi.js';\nimport 'react';\n",
-  'lib/fury/view/stage.ts': "import 'pixi.js';\n",
+  'games/fury/src/legacy/old.ts': "import 'pixi.js';\nimport 'react';\n",
 };
 
 /** "rule from to-prefix" for every violation the layering rules find in the plants. */
@@ -89,7 +88,7 @@ async function violations() {
         (rule) => !['no-circular', 'not-to-unresolvable'].includes(rule.name),
       ),
     };
-    const result = await cruise(['packages', 'games', 'app', 'tests', 'lib'], {
+    const result = await cruise(['packages', 'games', 'app', 'tests'], {
       ...cruiseOptions,
       baseDir: dir,
       validate: true,

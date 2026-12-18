@@ -1,5 +1,5 @@
 {
-  "about": "lib/game/content.ts random and hashSeed, which @kiln/core must copy bit for bit. hashSeed hashes the first UTF-16 unit of each code point, so the two emoji collide.",
+  "about": "@kiln/core random and hashSeed, which must stay bit copies of the original game's at the quarry commit. hashSeed hashes the first UTF-16 unit of each code point, so the two emoji collide.",
   "random": [
     {
       "seed": 0,

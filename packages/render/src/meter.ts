@@ -5,7 +5,8 @@
  */
 
 import type { Tier } from '@kiln/core';
-import { type Container, RenderGroup, Texture, TexturePool } from 'pixi.js';
+import { type Container, RenderGroup, Texture } from 'pixi.js';
+import { poolBuckets } from './pixi-patches.ts';
 
 /** One tier cheaper; tier 3 is the cheapest. */
 export const TIER_DOWN = {
@@ -32,19 +33,14 @@ export function resolutionAt(tier: Tier, dpr: number, maxDpr: number): number {
 
 /**
  * GPU bytes of the textures idle in Pixi's TexturePool, which keeps every
- * size it ever handed out (power-of-two keys) until cleared. Between frames
- * every pooled texture is idle, so this is what the pool holds. Throws an
- * [AGENT FIX] Error when Pixi's pool no longer keeps its textures where
- * this reads them.
+ * texture returned to it (one bucket per size, format, scale mode and
+ * flags) until cleared. Between frames every pooled texture is idle, so
+ * this is what the pool holds. Throws an [AGENT FIX] Error when Pixi's pool
+ * no longer keeps its textures where packages/render/src/pixi-patches.ts#poolBuckets reads them.
  */
 export function pooledBytes(): number {
-  const pool: unknown = Reflect.get(TexturePool, '_texturePool');
-  if (typeof pool !== 'object' || pool === null)
-    throw new Error(
-      '[AGENT FIX]: pixi.js TexturePool no longer keeps _texturePool, which packages/render/src/meter.ts#pooledBytes meters. Read the installed TexturePool and meter its textures again.',
-    );
   let total = 0;
-  for (const textures of Object.values(pool)) total += listBytes(textures);
+  for (const textures of poolBuckets()) total += listBytes(textures);
   return total;
 }
 

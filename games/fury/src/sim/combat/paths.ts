@@ -1,0 +1,230 @@
+import { SPAWN, STRIKE } from '../tuning';
+import type { Enemy, EnemyKind, Grid, Side } from '../types/types';
+
+/** Seconds a runner spends sprinting before it arrives. */
+export const DASH_TIME = 0.62;
+/** Seconds a flyer spends diving out of its hover. */
+export const SWOOP_TIME = 0.6;
+/** Share of its speed a runner ambles in at before it sprints. */
+const AMBLE = 0.28;
+/** Share of its speed a flyer drifts in at before it dives. */
+const DRIFT = 0.2;
+/** Seconds a late boss's lunge takes from its perch to the strike point. */
+export const LUNGE_TIME = 0.45;
+
+/** Lunge time of the boss at a route stop: the early ones are slower. */
+export function lungeSpan(stop: number) {
+  return LUNGE_TIME + Math.max(0, 0.24 - stop * 0.08);
+}
+
+/** How a charted attacker walks in: runners sprint and flyers dive at the end. */
+export type Approach = 'march' | 'dash' | 'swoop';
+
+/** The approach of a charted attacker of `kind`. */
+export function approachOf(kind: EnemyKind): Approach {
+  if (kind === 'runner') return 'dash';
+  if (kind === 'flyer') return 'swoop';
+  return 'march';
+}
+
+/** Seconds to cover `gap` at `share` of `v`, the last `burst` of them at `v`. */
+function burstLead(v: number, gap: number, burst: number, share: number) {
+  const sprint = v * burst;
+  return gap <= sprint ? gap / v : burst + (gap - sprint) / (v * share);
+}
+
+/**
+ * Seconds before its beat that an attacker on `approach` at `v` stands `gap`
+ * farther out than where it stops: the inverse of its path, so an attacker
+ * that enters this long ahead enters exactly that far out.
+ */
+export function leadTime(approach: Approach, v: number, gap: number) {
+  if (approach === 'dash') return burstLead(v, gap, DASH_TIME, AMBLE);
+  if (approach === 'swoop') return burstLead(v, gap, SWOOP_TIME, DRIFT);
+  return gap / v;
+}
+
+/** Seconds a knocked-back attacker slides before it resumes its path. */
+const SHOVE_TIME = 0.18;
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+
+/** The first beat of the grid at or after `time`. */
+export function nextBeat(grid: Grid, time: number, division = 1) {
+  const unit = grid.beat / division;
+  return grid.zero + Math.ceil((time - grid.zero) / unit - 1e-6) * unit;
+}
+
+/** Share of its speed an attacker keeps once past the strike point. */
+const LATE = 0.3;
+/**
+ * Fastest anyone covers the last step from the strike point to the pony, so
+ * a tap a tenth of a second late still lands however fast they came in.
+ */
+const CREEP = 230;
+
+/** Distance `tau` seconds past the beat (`tau` is negative) for a late arrival. */
+function overrun(v: number, share: number, tau: number) {
+  return STRIKE + Math.min(CREEP, v * share) * tau;
+}
+
+/**
+ * Speed of a runner or flyer before its last `burst` seconds: `share` of
+ * its own, or, hurried in `lead` before its beat, what covers the way in
+ * from SPAWN in that time.
+ */
+function slowPace(e: Enemy, burst: number, share: number) {
+  if (e.lead === undefined) return e.v * share;
+  return (SPAWN - STRIKE - e.v * burst) / (e.lead - burst);
+}
+
+function burstDistance(e: Enemy, tau: number, burst: number, share: number) {
+  if (tau < 0) return overrun(e.v, LATE, tau);
+  if (tau <= burst) return STRIKE + e.v * tau;
+  return STRIKE + e.v * burst + slowPace(e, burst, share) * (tau - burst);
+}
+
+function swoopHeight(tau: number) {
+  const dive = clamp01(tau / SWOOP_TIME);
+  return 44 + 150 * dive * dive * (3 - 2 * dive);
+}
+
+function lungeDistance(perch: number, span: number, v: number, tau: number) {
+  if (tau >= span) return perch;
+  if (tau < 0) return overrun(v, LATE, tau);
+  return STRIKE + (perch - STRIKE) * (tau / span);
+}
+
+function lobHeight(span: number, apex: number, tau: number) {
+  const s = clamp01(1 - tau / span);
+  return 36 + apex * 4 * s * (1 - s);
+}
+
+/**
+ * Seconds until the attacker's beat at `time`, negative once it is late. A
+ * waiting tutorial attacker stands on its beat until it is kicked.
+ */
+function beatIn(e: Enemy, time: number) {
+  if (e.wait && time > e.at && e.path.type === 'march') return 0;
+  return e.at - time;
+}
+
+/** Distance along the attacker's own path, before any knockback slide. */
+function pathDistance(e: Enemy, tau: number) {
+  const path = e.path;
+  if (path.type === 'dash') return burstDistance(e, tau, DASH_TIME, AMBLE);
+  if (path.type === 'swoop') return burstDistance(e, tau, SWOOP_TIME, DRIFT);
+  if (path.type === 'hold') return path.d;
+  if (path.type === 'lunge') return lungeDistance(path.d, path.span, e.v, tau);
+  if (tau < 0 && e.kind !== 'vip') return overrun(e.v, 0.6, tau);
+  return STRIKE + e.v * tau;
+}
+
+function pathHeight(e: Enemy, tau: number) {
+  if (e.path.type === 'swoop') return swoopHeight(tau);
+  if (e.path.type === 'lob') return lobHeight(e.path.span, e.path.apex, tau);
+  return 0;
+}
+
+/** Share of a knockback slide done at `time`; 1 once it is over. */
+function shoveDone(shove: { at: number }, time: number) {
+  return clamp01((time - shove.at) / SHOVE_TIME);
+}
+
+function shoved(e: Enemy, time: number, d: number) {
+  if (!e.shove) return d;
+  const k = shoveDone(e.shove, time);
+  if (k >= 1) return d;
+  const ease = 1 - (1 - k) * (1 - k);
+  return e.shove.from + (d - e.shove.from) * ease;
+}
+
+/** Where an attacker stands: what sampleEnemy writes. */
+export interface EnemyPlacement {
+  x: number;
+  y: number;
+  d: number;
+  /** The side it is on; a flip changes it on the way over the pony. */
+  side: Side;
+}
+
+/**
+ * Writes into `out` where `e` stands at `time` and returns `out`. It
+ * changes nothing in `e` and reads all of `e` before it writes, so `out`
+ * may be `e` itself. A marching distance below zero means it has walked
+ * past the pony, which only a spared VIP ever does.
+ * @hot
+ */
+export function sampleEnemy(e: Enemy, time: number, out: EnemyPlacement) {
+  const path = e.path;
+  if (path.type === 'arc') {
+    const s = clamp01((time - path.at) / path.span);
+    const x = path.from + (path.to - path.from) * s;
+    const side = x === 0 ? e.side : x < 0 ? -1 : 1;
+    out.x = x;
+    out.y = path.apex * 4 * s * (1 - s);
+    out.d = Math.abs(x);
+    out.side = side;
+    return out;
+  }
+  const tau = beatIn(e, time);
+  const along = shoved(e, time, pathDistance(e, tau));
+  const side = e.side;
+  out.y = pathHeight(e, tau);
+  out.x = side * along;
+  out.d = Math.abs(along);
+  out.side = side;
+  return out;
+}
+
+/** A flip that has come down: a boss holds its new perch, anyone else marches in. */
+function land(e: Enemy, time: number, to: number) {
+  if (e.kind === 'boss') {
+    e.path = { type: 'hold', d: Math.abs(to) };
+    return;
+  }
+  e.path = { type: 'march' };
+  e.at = time + (Math.abs(to) - STRIKE) / e.v;
+}
+
+/**
+ * Refreshes an attacker for `time`: its position (sampleEnemy), then what
+ * the moment settles. A waiting tutorial attacker's beat moves with the
+ * clock, a flip that has come down lands, a finished slide is forgotten.
+ */
+export function placeEnemy(e: Enemy, time: number) {
+  if (e.wait && time > e.at && e.path.type === 'march') e.at = time;
+  sampleEnemy(e, time, e);
+  const path = e.path;
+  if (path.type === 'arc') {
+    if (clamp01((time - path.at) / path.span) >= 1) land(e, time, path.to);
+    return;
+  }
+  if (e.shove && shoveDone(e.shove, time) >= 1) e.shove = null;
+}
+
+/** Sends an attacker over the pony to land `land` units out on the far side. */
+export function flipOver(e: Enemy, time: number, span: number, land: number) {
+  const far: Side = e.side === 1 ? -1 : 1;
+  e.path = {
+    type: 'arc',
+    at: time,
+    from: e.x,
+    to: far * land,
+    span,
+    apex: 250,
+  };
+  e.shove = null;
+}
+
+/** Sends a boss back to its perch from wherever its lunge ended. */
+export function retreat(e: Enemy, time: number, perch: number) {
+  e.shove = { from: e.d, at: time };
+  e.path = { type: 'hold', d: perch };
+}
+
+/** Slides an attacker back from where it stands and gives it a new arrival. */
+export function knockBack(e: Enemy, time: number, at: number) {
+  e.shove = { from: e.d, at: time };
+  e.at = at;
+}

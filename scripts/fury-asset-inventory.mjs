@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Writes tests/fixtures/fury-assets.json, the media Fury may request.
+ * Writes games/fury/tests/fixtures/fury-assets.json, the media Fury may request.
  * `requested` is every media path chromium fetched from an e2e build while
  * showing the title, the rap sheet and a run, then loading every world, sound
- * and track through `window.__fury.preloadAll()`. `files` is everything under
+ * and track through `window.__kiln.preloadAll()`. `files` is everything under
  * public/{art,arcade,audio,fonts}. fury-smoke.spec.ts fails on a media request
  * in neither list.
  *
@@ -19,7 +19,14 @@ import { format } from 'oxfmt';
 import { build, preview } from 'vite';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const target = join(root, 'tests', 'fixtures', 'fury-assets.json');
+const target = join(
+  root,
+  'games',
+  'fury',
+  'tests',
+  'fixtures',
+  'fury-assets.json',
+);
 const outDir = join(root, 'output', 'fury-inventory');
 const MEDIA = ['art', 'arcade', 'audio', 'fonts'];
 const MEDIA_PATH = /^\/(?:art|arcade|audio|fonts)\//;
@@ -64,10 +71,12 @@ async function requestLog(url) {
     await page.getByRole('button', { name: /^Rap sheet/ }).click();
     await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: 'Start kicking' }).click();
-    await page.waitForFunction(() => window.__fury !== undefined);
+    await page.waitForFunction(
+      () => typeof window.__kiln?.preloadAll === 'function',
+    );
     await page.evaluate(async () => {
-      await window.__fury.preloadAll();
-      await window.__fury.assetsIdle();
+      await window.__kiln.preloadAll();
+      await window.__kiln.assetsIdle();
     });
     return seen;
   } finally {
@@ -123,7 +132,7 @@ if (process.argv.includes('--check')) {
   const stale = readFileSync(target, 'utf8') !== text.code;
   process.stdout.write(
     stale
-      ? '[AGENT FIX]: tests/fixtures/fury-assets.json is stale; run node scripts/fury-asset-inventory.mjs and commit it.\n'
+      ? '[AGENT FIX]: games/fury/tests/fixtures/fury-assets.json is stale; run node scripts/fury-asset-inventory.mjs and commit it.\n'
       : 'fury-assets.json is current.\n',
   );
   process.exit(stale ? 1 : 0);

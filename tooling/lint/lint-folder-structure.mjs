@@ -4,8 +4,8 @@
  *
  * A folder that keeps growing is a folder nobody has had to name. Past roughly
  * twenty files, "where does this go?" stops having an answer and every new
- * module lands in the same bucket, which is how `lib/game/effects` becomes the
- * place all behaviour lives. The limit forces the split while the boundary is
+ * module lands in the same bucket, which is how the original game's `lib/game/effects` became the
+ * place all behaviour lived. The limit forces the split while the boundary is
  * still obvious.
  *
  * Run directly, or via `pnpm lint`. It scans the code directories in

@@ -4,7 +4,7 @@
  * game (games/x with sim, view and ui) and a new tooling folder (tooling/x),
  * holding one planted violation per gate in every root that gate covers,
  * plus a new top-level code folder outside the manifest roots (the wiring
- * check) and a lib/game file outside Fury's closure (the closure check).
+ * check) and a legacy file outside Fury's closure (the closure check).
  * Each static gate of tooling/verify.sh, run from the fixture root as verify
  * runs it, must fail and name every planted file: a gate whose scope misses
  * a new root lets its plant through and fails here. The steps that run tests
@@ -38,7 +38,7 @@ import {
   plantAll,
 } from './support/plants.mjs';
 
-/** verify's static gates; closure needs the lib/game the canary plants. */
+/** verify's static gates; closure needs the legacy files the canary plants. */
 const CANARY_GATES = {
   ...GATES,
   closure: ['node', ['tooling/gates/closure.mjs', '--check']],
@@ -115,7 +115,7 @@ void test('the wiring check fails on a new top-level code folder that no manifes
   );
 });
 
-void test('the closure check fails on a lib/game file Fury does not reach and spares the one it imports', async () => {
+void test('the closure check fails on a legacy file Fury does not reach and spares the one it imports', async () => {
   const result = await runs.closure;
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, [STRAY]), []);

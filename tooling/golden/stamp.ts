@@ -21,7 +21,7 @@ export interface OutsideRow {
 /** What the balance sweep of an update found against the baseline. */
 export interface BalanceRecord {
   readonly seeds: number;
-  /** The rules value the baseline (tests/golden/fury/balance.json) was swept at. */
+  /** The rules value the baseline (games/fury/tests/golden/fury/balance.json) was swept at. */
   readonly baselineRules: number;
   /** Skill and level rows compared. */
   readonly rows: number;

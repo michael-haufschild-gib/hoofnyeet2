@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../../node_modules/.cache/kiln-tsc/fury"
+  },
+  "include": ["src/sim"],
+  "references": [
+    {
+      "path": "../../packages/core"
+    }
+  ]
+}

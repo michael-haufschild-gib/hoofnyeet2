@@ -1,0 +1,207 @@
+{
+  "header": {
+    "format": 1,
+    "game": "fury",
+    "rules": 4,
+    "hz": 120,
+    "options": {
+      "seed": 11,
+      "resume": {
+        "seed": 11,
+        "stop": 24,
+        "tries": 0,
+        "perks": [
+          "defib",
+          "cupid",
+          "beater",
+          "carbon",
+          "eyes",
+          "valve",
+          "long",
+          "helmet",
+          "molar",
+          "confetti",
+          "rocket",
+          "sheepish",
+          "auditor",
+          "honk",
+          "cod",
+          "pepper",
+          "vows",
+          "aftershock",
+          "teapot",
+          "trifle",
+          "discount",
+          "cod",
+          "bees",
+          "dynamite"
+        ],
+        "tally": {
+          "score": 2993620,
+          "combo": 0,
+          "bestCombo": 34,
+          "kills": 2057,
+          "perfects": 567,
+          "hits": 580,
+          "whiffs": 1,
+          "coins": 3552,
+          "bosses": 38,
+          "spared": 6,
+          "monstered": 0,
+          "deaths": 0,
+          "hurts": 0,
+          "tricks": 105,
+          "style": 71
+        }
+      }
+    },
+    "engine": { "sim": "lib/fury", "stateHash": "legacy" },
+    "update": {
+      "kind": "outcome",
+      "rules": 4,
+      "from": 3,
+      "reason": "W6-A(8): attackers enter at SPAWN on their own approach (paths.ts#leadTime, the inverse of each path), so runners and flyers no longer pop into view 340 to 420 units out but amble or drift in from the edge. schedule slides a wave by the latest time each attacker could enter at its full speed and hurries in the runners and flyers that would otherwise have had to set out already (Note.lead), so a wave they lead starts as early as at rules 3 and levels keep their length. The directives test (games/fury/tests/directives.test.ts) failed at rules 3 on these entrances",
+      "summary": {},
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 1,
+        "rows": 72,
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 5,
+            "mean": 0.98,
+            "lo": 0.525,
+            "hi": 0.655
+          },
+          {
+            "skill": "masher",
+            "level": 6,
+            "mean": 0.935,
+            "lo": 0.275,
+            "hi": 0.4
+          },
+          {
+            "skill": "masher",
+            "level": 7,
+            "mean": 0.84,
+            "lo": 0.145,
+            "hi": 0.26
+          },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.82,
+            "lo": 0.115,
+            "hi": 0.22
+          },
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 0.75,
+            "lo": 0.07,
+            "hi": 0.16
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.75,
+            "lo": 0.07,
+            "hi": 0.155
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.745,
+            "lo": 0.07,
+            "hi": 0.16
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.73,
+            "lo": 0.07,
+            "hi": 0.15
+          }
+        ]
+      }
+    }
+  },
+  "bot": { "name": "perfect", "until": 25 },
+  "summary": {
+    "stops": 1,
+    "score": 3149090,
+    "deaths": 0,
+    "coins": 3742,
+    "end": 3832,
+    "levelSeconds": [27.933333333333334]
+  },
+  "inputs": [
+    [321, "R"],
+    [342, "L"],
+    [343, "L"],
+    [489, "L"],
+    [489, "R"],
+    [592, "R"],
+    [613, "L"],
+    [737, "L"],
+    [943, "R"],
+    [984, "L"],
+    [1067, "R"],
+    [1171, "L"],
+    [1274, "R"],
+    [1666, "R"],
+    [1770, "L"],
+    [1894, "R"],
+    [1935, "R"],
+    [2121, "R"],
+    [2162, "L"],
+    [2327, "L"],
+    [2348, "R"],
+    [2451, "R"],
+    [2617, "R"],
+    [2924, "L"],
+    [3002, "R"],
+    [3080, "R"],
+    [3158, "L"],
+    [3186, "R"],
+    [3236, "L"],
+    [3352, "R"],
+    [3617, { "pick": 0 }]
+  ],
+  "end": 3832,
+  "checks": [
+    [0, "11b555f9d587ab4e", "8f92d4f0cb0f6404"],
+    [120, "fb1ed18f1432173a", "741638a5c04d5548"],
+    [240, "b9b84b79ecbd9b84", "071674cce465891c"],
+    [360, "47a13afe8d3bbbe8", "528228e467d84afc"],
+    [480, "b77bb4f514cd29b2", "112fd6a175c34046"],
+    [600, "b6c2d568c1e91a54", "abb65d95c48ff7e8"],
+    [720, "e0cb3b61baffd3f8", "6c5b580911bf0012"],
+    [840, "a769205e78bc49e4", "504ba6916ef98254"],
+    [960, "3ebef4917c0031fa", "cf85fb9d7514cc68"],
+    [1080, "f5166fd3fdfcb3fc", "3c2055a86fa4b934"],
+    [1200, "30c255505881e34c", "2ea88412081d339c"],
+    [1320, "09c904a2208f776c", "2e858fdeacca1288"],
+    [1440, "f69ac3566a912dbc", "417b9c57194a95c6"],
+    [1560, "8e06171dfb8e0f20", "03f6d0f6a29755b8"],
+    [1680, "2adddfbe1ff461a4", "4f2ad36eae162fd4"],
+    [1800, "b166ea208679e6bc", "2d31647de083bd30"],
+    [1920, "3bc1837d66a7be70", "03cab31b57dcacc6"],
+    [2040, "3b0b55da8171c048", "2610ada36e5d089c"],
+    [2160, "26748d6af2653ac8", "3a424cfab94fb2d0"],
+    [2280, "ae9c963f837b23a6", "7c38902c96b1ca5c"],
+    [2400, "7f78605dba48d922", "4c5855eb5b0dd9da"],
+    [2520, "aa71952ee09964a0", "c5cdfb56e6b4f760"],
+    [2640, "a64d72b304099a02", "d622a9c15710f368"],
+    [2760, "5593b7c162af8c10", "78e8a2d96dff9898"],
+    [2880, "d660aada3f8bf0b4", "badaeaa27e92e204"],
+    [3000, "cd0cfa45ff16c774", "99ef3ee58a92a1f6"],
+    [3120, "ab4ae262e2f47794", "a705a3f124c6b2b2"],
+    [3240, "2e96fbc268d5e940", "5fe0a5a29eba8974"],
+    [3360, "246fed3f4265e912", "fc766cee25751c6c"],
+    [3480, "afdf2c6328bdb386", "741638a5c04d5548"],
+    [3600, "9de55fbf1e3f5154", "4f6d9b462a59d750"],
+    [3720, "afcdeb6cc319209c", "5f3190961a6691fc"]
+  ]
+}

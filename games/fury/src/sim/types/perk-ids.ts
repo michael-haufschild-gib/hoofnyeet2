@@ -1,0 +1,57 @@
+/**
+ * Every perk's id in catalogue order: games/fury/src/sim/gear/perks.ts#PERKS
+ * holds one entry for each, in this order. Saves check the perks they read
+ * against it without the catalogue.
+ */
+export const PERK_IDS = [
+  'long',
+  'lucky',
+  'pinball',
+  'dynamite',
+  'beans',
+  'helmet',
+  'defib',
+  'udder',
+  'pepper',
+  'disco',
+  'magnet',
+  'bees',
+  'piano',
+  'rubber',
+  'heavy',
+  'spring',
+  'jury',
+  'blackhole',
+  'molar',
+  'rocket',
+  'cupid',
+  'sheepish',
+  'cod',
+  'coil',
+  'honk',
+  'fridge',
+  'frog',
+  'aftershock',
+  'auditor',
+  'beater',
+  'carbon',
+  'confetti',
+  'discount',
+  'eyes',
+  'feather',
+  'flush',
+  'ghostly',
+  'honey',
+  'lifering',
+  'salvage',
+  'spikes',
+  'tailwind',
+  'teapot',
+  'trifle',
+  'valve',
+  'vows',
+  'wig',
+] as const;
+
+/** Stable key of one perk; also its icon file name. */
+export type PerkId = (typeof PERK_IDS)[number];

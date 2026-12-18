@@ -1,0 +1,14 @@
+{
+  "name": "@game/fury",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kiln/core": "workspace:*",
+    "pixi.js": "catalog:",
+    "react": "catalog:"
+  }
+}

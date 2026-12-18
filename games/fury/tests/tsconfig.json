@@ -1,0 +1,25 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "rootDir": ".",
+    "outDir": "../../../node_modules/.cache/kiln-tsc/fury/tests",
+    "jsx": "react-jsx"
+  },
+  "include": [".", "./**/*.json"],
+  "references": [
+    {
+      "path": ".."
+    },
+    {
+      "path": "../tsconfig.sim.json"
+    },
+    {
+      "path": "../../../packages/core"
+    },
+    {
+      "path": "../../../packages/testkit"
+    }
+  ]
+}

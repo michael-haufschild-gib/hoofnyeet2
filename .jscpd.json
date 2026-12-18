@@ -8,8 +8,8 @@
   "noTips": true,
   "path": [
     "app",
-    "lib",
     "packages",
+    "games",
     "tests",
     "scripts",
     "tooling",

@@ -2,9 +2,9 @@
 /**
  * Fails when a production build still carries a debug handle.
  *
- * DEV and e2e builds put the run on `window.__fury` (from W9 `window.__kiln`)
- * so tests and the console can drive it. `vite build` must drop that code,
- * so neither name may appear in any file of the build. Run after
+ * DEV and e2e builds put the run on `window.__kiln` (`window.__fury` before
+ * the host) so tests and the console can drive it. `vite build` must drop
+ * that code, so neither name may appear in any file of the build. Run after
  * `pnpm build`:
  *
  *   node tooling/build/check-dist.mjs [dir]   (default dist)
@@ -44,7 +44,7 @@ if (hits.length > 0) {
   process.stderr.write(
     `[AGENT FIX]: the production build ships a debug handle:\n${hits.join('\n')}\n` +
       "Keep handle code behind `import.meta.env.DEV || import.meta.env.MODE === 'e2e'`, " +
-      'as app/fury/fury-arena.tsx does, so vite build drops it.\n',
+      'as packages/host/src/debug.ts#exposeKiln and games/fury/src/game.ts#FURY_DEBUG do, so vite build drops it.\n',
   );
   process.exit(1);
 }

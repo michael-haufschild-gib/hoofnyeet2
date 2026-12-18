@@ -100,6 +100,12 @@
     },
     {
       "path": "packages/testkit/tests"
+    },
+    {
+      "path": "games/fury"
+    },
+    {
+      "path": "games/fury/tests"
     }
   ]
 }

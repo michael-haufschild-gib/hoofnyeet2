@@ -4,10 +4,11 @@ severity: error
 message: >-
   [AGENT FIX]: Raw `fetch()` is forbidden in shipped code (app/, lib/ and every
   package and game src/) outside the loaders that own it (packages/assets and
-  packages/physics; until they land, lib/game/renderer/asset-loading.ts#ArenaArtwork
-  for art and lib/game/load-step.ts#mediaBytes inside `loadStep` for other media
-  bytes). Load through them: they own the build's media versions, abort, timeout
-  and failure reporting.
+  packages/physics; until Fury moves onto them,
+  games/fury/src/legacy/render/asset-loading.ts#ArenaArtwork for art and
+  games/fury/src/legacy/assets/load-step.ts#mediaBytes inside `loadStep` for
+  other media bytes). Load through them: they own the build's media versions,
+  abort, timeout and failure reporting.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
   - 'app/**'
@@ -17,8 +18,8 @@ files:
 ignores:
   - 'packages/assets/src/**'
   - 'packages/physics/src/**'
-  - 'lib/game/load-step.ts'
-  - 'lib/game/renderer/asset-loading.ts'
+  - 'games/fury/src/legacy/assets/load-step.ts'
+  - 'games/fury/src/legacy/render/asset-loading.ts'
 rule:
   any:
     - pattern: fetch($$$)

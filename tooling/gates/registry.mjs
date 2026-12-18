@@ -21,7 +21,7 @@ export const META_GATES = {
   'approved-rules':
     'tooling/gates/approved-rules.json edited without the sha256 pin in tooling/lint/anti-tamper.mjs, or malformed',
   canary:
-    "a static verify gate that lets a planted violation pass: in a new package, game or tooling root, a top-level code folder outside the roots, or a lib/game file outside Fury's closure (tooling/gates/tests/canary.test.mjs)",
+    "a static verify gate that lets a planted violation pass: in a new package, game or tooling root, a top-level code folder outside the roots, or a legacy file outside Fury's closure (tooling/gates/tests/canary.test.mjs)",
   'lint-config-integrity':
     'a lint floor loosened, a rule below error, a lint root dropped, a manifest cap above its floor, a suppression comment',
   'check-wiring':

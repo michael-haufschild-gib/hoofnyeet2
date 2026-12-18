@@ -12,8 +12,7 @@ files:
   - 'packages/render/src/**'
   - 'packages/rig-pixi/src/**'
   - 'games/*/src/view/**'
-  - 'lib/fury/view/**'
-  - 'lib/fury/session.ts'
+  - 'games/fury/src/session.ts'
 rule:
   any:
     - pattern: Math.random

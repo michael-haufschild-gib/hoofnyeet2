@@ -1,10 +1,12 @@
 /**
- * Workarounds for Pixi bugs, each naming its upstream issue and pinned by a
+ * Workarounds for Pixi bugs, each naming its upstream issue, and the reads
+ * of Pixi's private fields that no public API replaces. Each is pinned by a
  * test in packages/render/tests/patches.test.ts that fails once Pixi fixes
- * it, so the workaround goes with the fix. Nothing else patches Pixi.
+ * the bug or moves the field, so the workaround goes with the change.
+ * Nothing else patches Pixi or reads its private fields.
  */
 
-import { GlLimitsSystem, type WebGLRenderer } from 'pixi.js';
+import { GlLimitsSystem, TexturePool, type WebGLRenderer } from 'pixi.js';
 
 /**
  * The most textures one batch samples (pixijs/pixijs#12336). Pixi compiles a
@@ -49,4 +51,19 @@ export function checkPatches(renderer: WebGLRenderer): void {
     throw new Error(
       `[AGENT FIX]: the renderer batches ${cap} textures after a context change, over MAX_BATCH_TEXTURES (${MAX_BATCH_TEXTURES}); installPatches() in packages/render/src/pixi-patches.ts must run before any renderer inits.`,
     );
+}
+
+/**
+ * The idle textures of Pixi's TexturePool, one list per bucket (size,
+ * format, scale mode and flags). Pixi has no public API for them, so this
+ * reads the private `_buckets` Map the pool keeps since Pixi 8.21. Throws an
+ * [AGENT FIX] Error when the pool no longer keeps them there.
+ */
+export function poolBuckets(): Iterable<unknown> {
+  const buckets: unknown = Reflect.get(TexturePool, '_buckets');
+  if (!(buckets instanceof Map))
+    throw new Error(
+      '[AGENT FIX]: pixi.js TexturePool no longer keeps its idle textures in the _buckets Map that packages/render/src/pixi-patches.ts#poolBuckets reads for packages/render/src/meter.ts#pooledBytes. Read the installed TexturePool and read its idle textures where it keeps them now.',
+    );
+  return buckets.values();
 }

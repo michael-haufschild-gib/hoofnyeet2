@@ -1,0 +1,29 @@
+# @game/fury
+
+Hoof & Yeet: Hind Legs of Fury, the two-button rhythm brawler. `games/fury/src/index.ts` exports `FuryApp`, which `app/main.tsx` loads as its own chunk. Engine-grade code kept from the original game waits in `games/fury/src/legacy` (`assets/`, `audio/`, `render/`; tagged legacy in `tooling/gates/manifest.json`) until the wave that wires Fury onto the package replacing it deletes it; `tooling/gates/closure.mjs` fails on a legacy file Fury no longer reaches.
+
+## Where code goes
+
+- `src/sim` is pure and stepped by `games/fury/src/sim/sim.ts#stepFury` once per `games/fury/src/sim/tuning.ts#STEP`: `combat/` (kicks, contact, blasts, missiles, supers, attacker paths, boss scripts), `chart/` (wave composer, phrases, track tempos), `content/` (worlds, roster), `gear/` (perks, relics, mods, feats, gadgets, mutators, tricks), `types/` (state and event types, the only place for Map and Set types) [depcruise:sim-pure] [ast-grep:kiln-pure] [ast-grep:kiln-sim-collections].
+- `src/content` holds pure data the view and UI read (`games/fury/src/content/quips.ts`, `games/fury/src/content/coats.ts`, `games/fury/src/content/ponies.ts`); `src/save` the save (`games/fury/src/save/save.ts#readFurySave`); `src/audio` `games/fury/src/audio/sound.ts#FurySound`; `src/view` the Pixi views on `games/fury/src/view/stage.ts#FuryStage`; `src/ui` the React screens and CSS, which never import `src/view` or pixi.js once W9 lands [depcruise:ui-reads-snapshots].
+- `games/fury/src/sim/def.ts#furySim` is Fury's `@kiln/core#SimDef`: a step applies its logged actions (`games/fury/src/sim/def.ts#FuryAction`) in order, then stepFury, and hands the events to the caller; `time` is `s.time`, frozen once the pony is dead. State hashes strictly: no Infinity or NaN in state; a time that never comes is `games/fury/src/sim/tuning.ts#NEVER` [ast-grep:kiln-pure-nonfinite].
+- Sim randomness comes from `games/fury/src/sim/draws.ts#draws`: one keyed stream per decision, derived where it is made and never stored. Draws keyed by steps count from the level's intro (`levelStep`), phase timers count whole steps and waves are composed from time 0, so a level resumed from its checkpoint (Again) starts as it did in the continuous run [test:games/fury/tests/fury-streams.test.ts].
+- `games/fury/src/sim/combat/paths.ts#sampleEnemy` reads where an attacker stands at any time without changing it, for views between steps; `games/fury/src/sim/combat/paths.ts#placeEnemy` wraps it [test:games/fury/tests/fury-paths.test.ts].
+- `games/fury/src/session.ts#FurySession` drives sim, view and sound from the audio clock; taps, picks and rerolls (`'L' | 'R' | {pick: n} | 'X'`) reach the sim only through it.
+
+## Directives (the user's standing rules)
+
+- Fury is a button masher: every tap registers on the next step, the two legs are independent, a whiff locks only its own leg briefly, and lockouts never grow [test:games/fury/tests/fury-fairness.test.ts].
+- A late tap still lands, a boss is kicked only once its lunge brings it close, and after a kick nobody walks in on that side faster than a thumb can tap [test:games/fury/tests/fury-fairness.test.ts].
+- No one-hit kill: a death takes every hidden hit point, and health is back next level [test:games/fury/tests/fury-run.test.ts]. No life meter; damage shows as a red vignette: playtested.
+- Again restarts the same level from its checkpoint, perks and score intact [test:games/fury/tests/fury-run.test.ts] [test:games/fury/tests/fury-golden.test.ts].
+- Rampage is earned with yeets and lasts: a full rage gauge starts it, and it cannot be topped up meanwhile [test:games/fury/tests/fury-rules.test.ts].
+- No beat-driven resizing and no brightness pulsing (players see flicker): no test yet, playtest it.
+- Levels last about 30 s: in the balance sweep recorded at the current RULES (`games/fury/tests/golden/fury/balance.json`, written by `games/fury/scripts/fury-balance.mjs` with `--json --seeds 200`), each of its six skills clears each of the first 12 levels in 23.5 to 39.5 s on average, the span W0's sweep measured; re-record the sweep with every RULES bump [test:games/fury/tests/directives.test.ts].
+- Nothing spawns from nowhere or out of sight: an attacker enters at `games/fury/src/sim/tuning.ts#SPAWN`, beyond every screen, timed by `games/fury/src/sim/combat/paths.ts#leadTime` for its own approach, and a shot comes from a thrower or boss on the field. A wave is slid only until each attacker could make it from SPAWN at full speed (`games/fury/src/sim/chart/compose.ts#latestEntry`); a runner or flyer that would have had to set out already is hurried in, never faster than its own speed, instead of holding the wave back [test:games/fury/tests/directives.test.ts].
+
+## Outcome, goldens and stills
+
+- An outcome change is alone in its commit: bump `RULES` in `games/fury/src/sim/tuning.ts` to the next value in `tooling/gates/approved-rules.json`, then `pnpm golden:update --game fury --reason "<why>"`. An unintended drift is a determinism bug: bisect to its first bad tick [gate:golden].
+- `games/fury/scripts/fury-golden.mjs` is Fury's golden runner: goldens in `games/fury/tests/golden/fury`, replayed by `@kiln/core#replay` through furySim (`games/fury/tests/support/golden.ts#checkFuryGolden`); `games/fury/tests/fury-golden.test.ts` also holds them to `@kiln/testkit#checkGolden`. The runner writes the determinism vectors that `packages/core/tests/fixtures` copies, from the independent hash in `games/fury/tests/support/golden.ts`. A change of state or event shape at the same RULES re-records with `pnpm golden:update --game fury --reason "<why>" --representation <map.json>`. Never edit a golden, a vector file or a still by hand.
+- Browser specs live in `games/fury/tests/browser`; the stills in its `__screenshots__` are compared by `pnpm vrt` in Docker. Move a held run with `games/fury/tests/browser/fury-fixtures.ts#seekTick` [ast-grep:no-wait-for-timeout].

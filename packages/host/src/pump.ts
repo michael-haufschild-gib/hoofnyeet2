@@ -1,0 +1,129 @@
+/**
+ * The frame pump: what one display frame does for the level being played.
+ * The Runner stamps input and steps ticks (each tick: presenter ticks, its
+ * cues, its outcomes), then the presenters frame, the UI snapshot is
+ * taken, the stage renders and the governor sees the frame.
+ */
+
+import { type ClockPort, type SignalSource, stateHash } from '@kiln/core';
+import type { CuePlanner } from './cues.ts';
+import type { GameDef, GameTypes, HostRender } from './game.ts';
+import type { Level } from './level.ts';
+import type { HostCommand, PlatformEvent } from './reducer.ts';
+import type { Scene } from './scene.ts';
+
+/** The level of a run of `G`. */
+export type RunLevel<G extends GameTypes> = Level<
+  G['state'],
+  G['action'],
+  G['event'],
+  G['options']
+>;
+
+/** What the pump works with: the game, the render host, the cue planner, the UI signal, and where its events go. */
+export interface PumpParts<G extends GameTypes, R extends HostRender> {
+  readonly def: GameDef<G, R>;
+  readonly render: R;
+  readonly cues: CuePlanner<G['state'], G['event']>;
+  readonly scene: Scene<G>;
+  /** The run's clock, which each level's start zeroes once tick 0's views are built. */
+  readonly clock: ClockPort;
+  readonly ui: SignalSource<G['ui'] | null>;
+  /** DEV and e2e: every STATE_CHECK_FRAMES-th frame throws when the frame phase changed the sim state. */
+  readonly check: boolean;
+  dispatch(e: PlatformEvent | HostCommand): void;
+}
+
+/** Frames between two checks that the frame phase left the sim state alone. */
+export const STATE_CHECK_FRAMES = 30;
+
+/** Frames one level at a time. */
+export class FramePump<G extends GameTypes, R extends HostRender> {
+  private readonly parts: PumpParts<G, R>;
+  private level: RunLevel<G> | null = null;
+  private frames = 0;
+
+  constructor(parts: PumpParts<G, R>) {
+    this.parts = parts;
+  }
+
+  /** Plays `level` from tick 0: create's events ticked, the clock zeroed, then tick 0 cued and its UI snapshot taken. */
+  start(level: RunLevel<G>): void {
+    const { scene, cues, clock, ui, def } = this.parts;
+    this.level = level;
+    cues.seed = level.seed;
+    scene.tick(level.view, level.created, 0, 0, level.seed);
+    // Tick 0's views can take long to build (a first GPU warm-up): time starts once they are, so the build is no frame gap, and tick 0's cues are placed on that time.
+    clock.rebase(0);
+    cues.tick(0, def.sim.hz, level.created, level.view);
+    this.outcomes(level.created);
+    ui.set(def.ui(level.view, null));
+  }
+
+  /** No level while the next one loads: frames only pump the render host. */
+  stop(): void {
+    this.level = null;
+  }
+
+  /** One display frame stamped `ms`; returns the ticks it stepped. */
+  frame(ms: number): number {
+    const { render, scene, ui, def } = this.parts;
+    const level = this.level;
+    if (level === null) {
+      render.render();
+      return 0;
+    }
+    const result = level.runner.frame(this.onTick);
+    if (result.stall === 'rebased') this.parts.cues.cancel();
+    if (result.stall === 'paused') this.parts.dispatch({ type: 'stall' });
+    const s = level.view;
+    const paused = level.runner.paused;
+    const before = this.hashFor(level);
+    scene.frame(s, result.ctx, render.quality.get(), paused);
+    ui.set(def.ui(s, ui.get()));
+    if (before !== null && before !== this.hashFor(level, true))
+      throw new Error(
+        `[AGENT FIX]: a presenter's frame or GameDef.ui changed the sim state at tick ${result.ctx.tick}; they read the state the host hands them, never write it.`,
+      );
+    if (!paused || result.stepped > 0) render.invalidate();
+    render.render();
+    render.govern(ms, def.calm(s));
+    return result.stepped;
+  }
+
+  /** After each tick the Runner steps: presenter ticks, cues, outcomes. */
+  private readonly onTick = (
+    tick: number,
+    events: readonly G['event'][],
+    _s: G['state'],
+    inFrame: number,
+  ): void => {
+    const level = this.level;
+    if (level === null) return;
+    this.parts.scene.tick(level.view, events, tick, inFrame, level.seed);
+    this.parts.cues.tick(tick, this.parts.def.sim.hz, events, level.view);
+    this.outcomes(events);
+  };
+
+  /** Hands each event's outcome to the run; a death first stops the voices not started yet. */
+  private outcomes(events: readonly G['event'][]): void {
+    const level = this.level;
+    if (level === null) return;
+    for (const ev of events) {
+      const outcome = this.parts.def.outcome(ev, level.view);
+      if (outcome === 'death') this.parts.cues.cancel();
+      if (outcome !== null) this.parts.dispatch({ type: 'outcome', outcome });
+    }
+  }
+
+  /**
+   * The state's hash on a checked frame (counting the frame unless
+   * `again`, the hash after the frame phase), else null.
+   */
+  private hashFor(level: RunLevel<G>, again = false): string | null {
+    if (!this.parts.check) return null;
+    if (!again) this.frames += 1;
+    if (this.frames % STATE_CHECK_FRAMES !== 0) return null;
+    return stateHash(level.view, this.parts.def.sim.hash);
+  }
+}

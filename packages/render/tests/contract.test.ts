@@ -23,6 +23,7 @@ void test('@kiln/render may use core, assets and pixi.js, with DOM types, and ex
       'LabelFont',
       'Labels',
       'MAX_BATCH_TEXTURES',
+      'ParallaxBackdrop',
       'ParticleField',
       'PASS_GLSL',
       'PASS_VERTEX',

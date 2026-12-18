@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  metronomeBot,
+  metronomeSim,
+  metronomeTaps,
+  playSim,
+} from '../../testkit/src/index.ts';
+import { game, play, rig, settled, type Tap } from './support/rig.ts';
+
+const OPTIONS = { seed: 7, level: 2 } as const;
+
+/** The metronome's perfect run on a host whose display draws at `hz`: its log, UI, status and screen at tick 480. */
+async function perfectAt(hz: number) {
+  const r = rig();
+  const run = r.host.start(game(), OPTIONS);
+  assert.deepEqual(await settled(run), { kind: 'running' });
+  const zero = r.platform.frames.ms;
+  const taps: Tap[] = metronomeTaps(OPTIONS).map(([atS, lane]) => [
+    zero + atS * 1000,
+    lane,
+  ]);
+  play(r.platform, hz, zero + 4000, taps);
+  return {
+    log: run.log(),
+    ui: run.ui.get(),
+    status: run.status.get(),
+    screen: run.screen.get(),
+  };
+}
+
+void test('the metronome played live at 20, 60 and 144 Hz display cadence logs the same inputs, checks and hashes as its bot run, and ends on the result screen', async () => {
+  const bot = playSim(metronomeSim, {
+    options: OPTIONS,
+    bot: metronomeBot,
+    until: (s) => s.endedAt !== null,
+    maxTicks: 1000,
+  });
+  for (const hz of [20, 60, 144]) {
+    const live = await perfectAt(hz);
+    assert.deepEqual(live.log, bot.log, `log at ${hz} Hz`);
+    assert.deepEqual(
+      [live.ui, live.status, live.screen],
+      [{ hits: 8, misses: 0, left: 0 }, { kind: 'ended' }, 'result'],
+      `ui, status and screen at ${hz} Hz`,
+    );
+  }
+  assert.equal(bot.log.end, 480);
+});

@@ -79,6 +79,13 @@ export {
   type PassUniforms,
 } from './passes.ts';
 export { type CpuCopy, type PictureSource } from './pictures.ts';
+export {
+  ParallaxBackdrop,
+  type ParallaxLayer,
+  type ParallaxOptions,
+  type ParallaxSway,
+  type ParallaxUniforms,
+} from './parallax/backdrop.ts';
 export { MAX_BATCH_TEXTURES } from './pixi-patches.ts';
 export { type GpuState, type RenderEvent, RESTORE_POLICY } from './restore.ts';
 export {

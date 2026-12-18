@@ -1,7 +1,7 @@
 /**
  * The fixed-step Runner: steps a SimDef on a ClockPort, stamps inputs onto
- * ticks, skips or pauses on stalls, and says where between two ticks to
- * draw (design §3.1, Runner.frame rules 1-5).
+ * ticks, skips or pauses on stalls (or plays on through them), and says
+ * where between two ticks to draw (design §3.1, Runner.frame rules 1-5).
  */
 
 import { InputQueue } from './inputs.ts';
@@ -20,8 +20,13 @@ import {
 /** How a Runner keeps time, handles stalls and records what it applies. */
 export interface RunnerOptions<A> {
   readonly clock: ClockPort;
-  /** Default DEFAULT_STALL. */
-  readonly stall?: StallPolicy;
+  /**
+   * Default DEFAULT_STALL. 'play-on', for a game that answers every press:
+   * a gap over DEFAULT_STALL.rebaseS is skipped (the clock rebased) but
+   * never pauses the run, however long or frequent, and each input stamped
+   * in it lands on the first tick after it instead of being dropped.
+   */
+  readonly stall?: StallPolicy | 'play-on';
   /** Told every action applied and every tick stepped (an InputLogRecorder). */
   readonly log?: InputLogWriter<A>;
 }
@@ -35,6 +40,9 @@ const NOT_PAUSED: readonly PauseReason[] = Object.freeze([]);
 function empty(list: unknown[]): void {
   while (list.length > 0) list.pop();
 }
+
+/** What a skipped gap does: 'skip' (the StallPolicy's drops and pauses) or 'play-on'. */
+type GapMode = 'skip' | 'play-on';
 
 /** Throws unless `hz` and `policy` describe a runnable sim and stall policy. */
 function assertRunnable(hz: number, policy: StallPolicy): void {
@@ -59,7 +67,9 @@ function assertRunnable(hz: number, policy: StallPolicy): void {
  * 2. Paused: nothing steps. A gap over `pauseS`, or the `stalls`-th skip
  *    within `windowS`, pauses ('stall'). A gap over `rebaseS` is skipped:
  *    the clock is rebased to tick / hz and inputs stamped in the skipped span
- *    are dropped. Otherwise the target is floor(now * hz).
+ *    are dropped. With stall 'play-on' no gap pauses, and the drop floor
+ *    moves back with the clock, so inputs stamped in the span are kept and
+ *    land on the next tick. Otherwise the target is floor(now * hz).
  * 3. Queued inputs get their ticks: t = clock.at(eventMs), or now of the
  *    first frame that sees an untimed command (its tick then stays fixed);
  *    tick = max(tick + 1, ceil(t * hz)); ticks past the target wait.
@@ -83,6 +93,7 @@ export class Runner<S, A, E extends { readonly type: string }> {
   private readonly hz: number;
   private readonly clock: ClockPort;
   private readonly policy: StallPolicy;
+  private readonly gaps: GapMode;
   private readonly writer: InputLogWriter<A> | null;
   private readonly queue = new InputQueue<A>();
   private readonly batch: A[] = [];
@@ -100,7 +111,9 @@ export class Runner<S, A, E extends { readonly type: string }> {
   private droppedCount = 0;
 
   constructor(sim: SimDef<S, A, E, never>, s: S, o: RunnerOptions<A>) {
-    this.policy = o.stall ?? DEFAULT_STALL;
+    const stall = o.stall ?? DEFAULT_STALL;
+    this.policy = stall === 'play-on' ? DEFAULT_STALL : stall;
+    this.gaps = stall === 'play-on' ? 'play-on' : 'skip';
     assertRunnable(sim.hz, this.policy);
     this.sim = sim;
     this.s = s;
@@ -207,7 +220,7 @@ export class Runner<S, A, E extends { readonly type: string }> {
       this.pause('stall');
       return;
     }
-    if (stall === 'rebased') this.rebase(this.ticks / this.hz);
+    if (stall === 'rebased') this.skipGap();
     else this.lastNow = now;
     if (this.queue.size > 0)
       this.droppedCount += this.queue.resolve(
@@ -227,9 +240,24 @@ export class Runner<S, A, E extends { readonly type: string }> {
    * @hot
    */
   private stallOf(gap: number): FrameResult['stall'] {
-    if (gap > this.policy.pauseS) return 'paused';
     if (gap <= this.policy.rebaseS) return 'none';
+    if (this.gaps === 'play-on') return 'rebased';
+    if (gap > this.policy.pauseS) return 'paused';
     return this.skip() ? 'paused' : 'rebased';
+  }
+
+  /**
+   * Rebases the clock to the last tick. Playing on, the drop floor moves
+   * back as far as the clock does, so it still marks the same instant and
+   * inputs stamped since then resolve to the next tick.
+   * @hot
+   */
+  private skipGap(): void {
+    const simS = this.ticks / this.hz;
+    const back = this.clock.now() - simS;
+    const floor = this.floorS - back;
+    this.rebase(simS);
+    if (this.gaps === 'play-on') this.floorS = floor;
   }
 
   /**

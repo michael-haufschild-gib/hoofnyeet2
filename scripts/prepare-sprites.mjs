@@ -208,6 +208,4 @@ await fs.writeFile(
   'public/art/sprites.json',
   JSON.stringify(manifest, null, 2) + '\n',
 );
-// Keep contact geometry in lockstep with the production texture silhouettes.
-await import('./measure-art.mjs');
 await optimizeImages();

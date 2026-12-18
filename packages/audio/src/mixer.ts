@@ -84,7 +84,7 @@ export interface MixContext {
 /** Whether a bus is heard. */
 export type Audibility = 'audible' | 'muted';
 
-/** Each bus's level while audible, under the master's 0.8: Fury's mix of lib/fury/audio/sound.ts. */
+/** Each bus's level while audible, under the master's 0.8: Fury's mix of games/fury/src/audio/sound.ts. */
 export const BUS_LEVELS: Readonly<Record<Bus, number>> = Object.freeze({
   music: 0.5,
   sfx: 0.65,

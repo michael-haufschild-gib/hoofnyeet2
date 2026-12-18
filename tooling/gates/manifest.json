@@ -12,8 +12,8 @@
     "playwright.config.ts"
   ],
   "shipped": ["app", "lib", "packages/*/src", "games/*/src"],
-  "legacy": ["lib/game"],
-  "transitional": ["lib/fury"],
+  "legacy": ["games/fury/src/legacy"],
+  "transitional": [],
   "packages": {
     "core": {
       "layer": 0,
@@ -153,39 +153,20 @@
       },
       "ui": {
         "tags": ["ui"]
+      },
+      "legacy": {
+        "tags": []
       }
     }
   },
   "tagged": {
-    "pure": [
-      "lib/fury/blast.ts",
-      "lib/fury/compose.ts",
-      "lib/fury/contact.ts",
-      "lib/fury/fresh.ts",
-      "lib/fury/kick.ts",
-      "lib/fury/missiles.ts",
-      "lib/fury/music.ts",
-      "lib/fury/paths.ts",
-      "lib/fury/perks.ts",
-      "lib/fury/phrases.ts",
-      "lib/fury/realms.ts",
-      "lib/fury/roster.ts",
-      "lib/fury/scripts.ts",
-      "lib/fury/sim.ts",
-      "lib/fury/slay.ts",
-      "lib/fury/supers.ts",
-      "lib/fury/tuning.ts",
-      "lib/fury/types.ts",
-      "lib/fury/gear/*.ts"
-    ],
-    "view": ["lib/fury/view/**", "lib/fury/session.ts"],
-    "legacy-io": ["lib/fury/save.ts", "lib/fury/audio/sound.ts"],
+    "view": ["games/fury/src/session.ts"],
     "ui": ["app/**"],
     "owns-fetch": [
-      "lib/game/load-step.ts",
-      "lib/game/renderer/asset-loading.ts"
+      "games/fury/src/legacy/assets/load-step.ts",
+      "games/fury/src/legacy/render/asset-loading.ts"
     ],
-    "owns-storage": ["lib/fury/save.ts"]
+    "owns-storage": ["games/fury/src/save/save.ts"]
   },
   "caps": {
     "fileCodeLines": 350,
@@ -198,18 +179,17 @@
     "dirs": ["tests", "packages/*/tests", "games/*/tests"],
     "unit": "^((tests|(packages|games)/[^/]+/tests)/.+\\.test\\.ts|tooling/(?!gates/)[^/]+/tests/.+\\.test\\.(ts|mjs))$",
     "browser": [
-      "tests/browser/fury-*.spec.ts",
       "packages/*/tests/browser/**/*.spec.ts",
       "games/*/tests/browser/**/*.spec.ts"
     ],
-    "golden": ["scripts/fury-golden.mjs"]
+    "golden": ["games/fury/scripts/fury-golden.mjs"]
   },
   "scripts": ["scripts", "games/*/scripts"],
   "generated": [
     "**/*.gen.ts",
     "**/*.gen.json",
-    "tests/golden/**/*.json",
-    "tests/fixtures/*-vectors.json",
+    "games/*/tests/golden/**/*.json",
+    "games/*/tests/fixtures/*-vectors.json",
     "packages/*/tests/fixtures/*-vectors.json",
     ".ast-grep/lint-baseline.json",
     ".guardrails/depcruise-known-violations.json",
@@ -221,15 +201,15 @@
   "generators": [
     {
       "name": "fury-goldens",
-      "files": ["tests/golden/**/*.json"],
+      "files": ["games/fury/tests/golden/**/*.json"],
       "run": "pnpm golden:record",
       "fresh": "golden"
     },
     {
       "name": "determinism-vectors",
       "files": [
-        "tests/fixtures/rng-vectors.json",
-        "tests/fixtures/hash-vectors.json"
+        "games/fury/tests/fixtures/rng-vectors.json",
+        "games/fury/tests/fixtures/hash-vectors.json"
       ],
       "run": "pnpm golden:record",
       "fresh": "unit-tests"
@@ -240,7 +220,7 @@
         "packages/core/tests/fixtures/rng-vectors.json",
         "packages/core/tests/fixtures/hash-vectors.json"
       ],
-      "run": "cp tests/fixtures/rng-vectors.json tests/fixtures/hash-vectors.json packages/core/tests/fixtures/",
+      "run": "cp games/fury/tests/fixtures/rng-vectors.json games/fury/tests/fixtures/hash-vectors.json packages/core/tests/fixtures/",
       "fresh": "unit-tests"
     },
     {
@@ -288,94 +268,70 @@
   ],
   "exempt": [
     {
-      "rule": "kiln-pure-pow",
-      "file": "lib/fury/sim.ts",
-      "owner": "W6-A",
-      "until": 6
-    },
-    {
-      "rule": "kiln-pure-nonfinite",
-      "file": "lib/fury/contact.ts",
-      "owner": "W6-A",
-      "until": 6
-    },
-    {
       "rule": "kiln-platform-owner",
-      "file": "lib/fury/save.ts",
+      "file": "games/fury/src/save/save.ts",
       "owner": "W9-A",
       "until": 9
     },
     {
       "rule": "kiln-platform-owner",
-      "file": "app/fury/fury-arena.tsx",
+      "file": "games/fury/src/ui/fury-arena.tsx",
       "owner": "W9-A",
       "until": 9
     },
     {
       "rule": "kiln-platform-owner",
-      "file": "lib/fury/audio/sound.ts",
+      "file": "games/fury/src/audio/sound.ts",
       "owner": "W10-A",
       "until": 10
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/stage.ts",
-      "owner": "W9-A",
-      "until": 9
-    },
-    {
-      "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/gore.ts",
+      "file": "games/fury/src/view/gore.ts",
       "owner": "W11-A",
       "until": 11
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/arena/ground.ts",
+      "file": "games/fury/src/view/arena/ground.ts",
       "owner": "W11-A",
       "until": 11
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/shaders/aura.ts",
+      "file": "games/fury/src/view/shaders/aura.ts",
       "owner": "W11-A",
       "until": 11
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/shaders/blanch.ts",
+      "file": "games/fury/src/view/shaders/blanch.ts",
       "owner": "W11-A",
       "until": 11
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/shaders/grade.ts",
+      "file": "games/fury/src/view/shaders/grade.ts",
       "owner": "W11-A",
       "until": 11
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/shaders/lens.ts",
+      "file": "games/fury/src/view/shaders/lens.ts",
       "owner": "W11-A",
       "until": 11
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/shaders/rupture.ts",
+      "file": "games/fury/src/view/shaders/rupture.ts",
       "owner": "W11-A",
       "until": 11
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "lib/fury/view/shaders/sun.ts",
+      "file": "games/fury/src/view/shaders/sun.ts",
       "owner": "W11-A",
       "until": 11
-    },
-    {
-      "rule": "pixi-confined",
-      "file": "app/fury/fury-arena.tsx",
-      "owner": "W9-A",
-      "until": 9
     }
   ],
   "steps": [

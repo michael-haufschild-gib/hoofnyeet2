@@ -1,0 +1,202 @@
+{
+  "weather": {
+    "barometer": {
+      "left": 4,
+      "top": 4,
+      "width": 504,
+      "height": 224
+    },
+    "singed": {
+      "left": 516,
+      "top": 4,
+      "width": 504,
+      "height": 224
+    },
+    "xray-head": {
+      "left": 4,
+      "top": 244,
+      "width": 210,
+      "height": 254
+    },
+    "moustache": {
+      "left": 222,
+      "top": 240,
+      "width": 284,
+      "height": 87
+    },
+    "bowler": {
+      "left": 258,
+      "top": 346,
+      "width": 213,
+      "height": 131
+    },
+    "frog": {
+      "left": 516,
+      "top": 242,
+      "width": 238,
+      "height": 236
+    },
+    "herring": {
+      "left": 764,
+      "top": 276,
+      "width": 252,
+      "height": 154
+    }
+  },
+  "gnashers": {
+    "upperPlate": {
+      "left": 21,
+      "top": 4,
+      "width": 469,
+      "height": 115
+    },
+    "lowerPlate": {
+      "left": 21,
+      "top": 123,
+      "width": 469,
+      "height": 79
+    },
+    "tongueBed": {
+      "left": 21,
+      "top": 206,
+      "width": 469,
+      "height": 46
+    },
+    "eyewitness": {
+      "left": 70,
+      "top": 260,
+      "width": 372,
+      "height": 248
+    }
+  },
+  "bandwagon": {
+    "soprano": {
+      "left": 4,
+      "top": 4,
+      "width": 368,
+      "height": 368
+    },
+    "wagonWheel": {
+      "left": 380,
+      "top": 4,
+      "width": 128,
+      "height": 130
+    },
+    "stocking": {
+      "left": 4,
+      "top": 378,
+      "width": 108,
+      "height": 59
+    },
+    "buckle": {
+      "left": 120,
+      "top": 378,
+      "width": 108,
+      "height": 59
+    },
+    "valance": {
+      "left": 4,
+      "top": 442,
+      "width": 450,
+      "height": 65
+    },
+    "bellows": {
+      "left": 380,
+      "top": 142,
+      "width": 128,
+      "height": 144
+    },
+    "operaPoint": {
+      "left": 380,
+      "top": 294,
+      "width": 56,
+      "height": 92
+    },
+    "baton": {
+      "left": 440,
+      "top": 294,
+      "width": 68,
+      "height": 84
+    },
+    "quaver": {
+      "left": 236,
+      "top": 378,
+      "width": 64,
+      "height": 60
+    }
+  },
+  "fans": {
+    "cowFan": {
+      "left": 8,
+      "top": 0,
+      "width": 128,
+      "height": 128
+    },
+    "gummyFan": {
+      "left": 176,
+      "top": 0,
+      "width": 128,
+      "height": 128
+    },
+    "sealFan": {
+      "left": 344,
+      "top": 0,
+      "width": 128,
+      "height": 128
+    },
+    "clerkFan": {
+      "left": 512,
+      "top": 0,
+      "width": 128,
+      "height": 128
+    },
+    "mouseFan": {
+      "left": 680,
+      "top": 0,
+      "width": 128,
+      "height": 128
+    },
+    "guardFan": {
+      "left": 848,
+      "top": 0,
+      "width": 128,
+      "height": 128
+    },
+    "farmRail": {
+      "left": 0,
+      "top": 128,
+      "width": 1024,
+      "height": 64
+    },
+    "candyRail": {
+      "left": 0,
+      "top": 192,
+      "width": 1024,
+      "height": 64
+    },
+    "carnivalRail": {
+      "left": 0,
+      "top": 256,
+      "width": 1024,
+      "height": 64
+    },
+    "officeRail": {
+      "left": 0,
+      "top": 320,
+      "width": 1024,
+      "height": 64
+    },
+    "moonRail": {
+      "left": 0,
+      "top": 384,
+      "width": 1024,
+      "height": 64
+    },
+    "afterlifeRail": {
+      "left": 0,
+      "top": 448,
+      "width": 1024,
+      "height": 64
+    }
+  }
+}

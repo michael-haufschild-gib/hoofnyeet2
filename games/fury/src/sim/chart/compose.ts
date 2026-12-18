@@ -1,0 +1,322 @@
+import { GUESTS, guestShare } from '../gear/tourists';
+import { approachOf, leadTime } from '../combat/paths';
+import { BONUS, PHRASES, type Hit, type Phrase, type Role } from './phrases';
+import type { RealmDef } from '../content/realms';
+import type { ActorId } from '../content/roster';
+import { SPAWN, STRIKE } from '../tuning';
+import type { EnemyKind, Grid, Note, Side } from '../types/types';
+
+/** Hardest phrase tier a level may draw, for the first sixteen levels. */
+const TIER_BY_LEVEL = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7];
+
+/** Characters who walk through and must not be kicked. */
+const VIPS: readonly ActorId[] = ['rescue', 'smooch', 'stork'];
+
+/** Worlds whose grunts can fade from view on the way in. */
+const HAUNTED: readonly RealmDef['id'][] = ['afterlife', 'clock'];
+
+/** How hard one wave is: phrase tier, walking speed and length in bars. */
+export interface Challenge {
+  tier: number;
+  speed: number;
+  bars: number;
+}
+
+/** Where the late speed-up levels off: a pace that can still be read. */
+const FRENZY_CAP = 2;
+
+/** Level, past the third sun, from which it creeps up again until it cannot. */
+const OVERTIME = 140;
+
+/** Level at which tin hats first turn up: one world after the dark one. */
+const TIN_FROM = 48;
+
+/**
+ * Share of attackers in a tin hat, by level. Past the speed cap this is what
+ * keeps getting harder: nothing the pony owns kills them for it.
+ */
+export function tinHatShare(level: number) {
+  if (level < TIN_FROM) return 0;
+  return Math.min(0.85, 0.1 + (level - TIN_FROM) * 0.00625);
+}
+
+/**
+ * Speed-up once the phrases can get no denser. It holds at a readable pace
+ * for a whole lap, then creeps on, so that no run lasts forever.
+ */
+function frenzy(level: number) {
+  const early = Math.min(FRENZY_CAP, 1 + Math.max(0, level - 24) * 0.014);
+  return early + Math.max(0, level - OVERTIME) * 0.005;
+}
+
+/**
+ * Share of the rank and file that bring a friend along, by level. On a second
+ * lap of the tour the packs keep growing, since by then the pony is a tank.
+ */
+function hordeShare(level: number) {
+  const first = Math.min(0.55, Math.max(0, level - 6) * 0.025);
+  return Math.min(0.9, first + Math.max(0, level - 44) * 0.008);
+}
+
+/**
+ * Packs: later levels send some grunts in with friends half a beat behind.
+ * A PERFECT kick bowls the first through the rest; anything less means
+ * kicking them one at a time.
+ */
+function addPacks(
+  notes: Note[],
+  level: number,
+  beat: number,
+  roll: () => number,
+) {
+  const share = hordeShare(level);
+  if (share <= 0) return notes;
+  const free = (note: Note, beats: number) =>
+    !notes.some(
+      (other) =>
+        other.side === note.side &&
+        Math.abs(other.at - note.at - beats * beat) < beat * 0.3,
+    );
+  const out: Note[] = [];
+  for (const note of notes) {
+    out.push(note);
+    if (note.kind !== 'grunt' || roll() >= share || !free(note, 0.5)) continue;
+    out.push({ ...note, at: note.at + beat / 2 });
+    if (roll() < share * 0.5 && free(note, 1))
+      out.push({ ...note, at: note.at + beat });
+  }
+  return out;
+}
+
+/**
+ * Difficulty of a level, where a level is one wave and rises forever. Slow
+ * music leaves more room between beats, so it draws denser phrases.
+ */
+export function challengeAt(level: number, beat: number): Challenge {
+  const late = Math.min(8, 7 + Math.floor((level - 18) / 6));
+  const slow = (beat > 0.44 ? 1 : 0) + (beat > 0.5 ? 1 : 0);
+  return {
+    tier: Math.min(8, (TIER_BY_LEVEL[level] ?? late) + (level > 1 ? slow : 0)),
+    speed: Math.min(400, 170 + level * 7) * frenzy(level),
+    bars: 4 + Math.min(2, Math.floor(level / 12)),
+  };
+}
+
+interface Casting {
+  realm: RealmDef;
+  level: number;
+  speed: number;
+  roll: () => number;
+}
+
+function pick<T>(list: readonly T[], roll: () => number): T {
+  const item = list[Math.floor(roll() * list.length)] ?? list[0];
+  if (item === undefined) throw new Error('Empty casting list');
+  return item;
+}
+
+const KIND_OF: Record<Role, EnemyKind> = {
+  grunt: 'grunt',
+  runner: 'runner',
+  tank: 'tank',
+  flyer: 'flyer',
+  dodger: 'dodger',
+  thrower: 'thrower',
+  bomber: 'bomber',
+  vip: 'vip',
+  pinata: 'pinata',
+};
+
+/** Speed multiplier and ceiling for each role, relative to a marching grunt. */
+const PACE: Record<Role, readonly [number, number]> = {
+  grunt: [1, 360],
+  runner: [1.9, 450],
+  tank: [0.62, 220],
+  flyer: [1.5, 430],
+  dodger: [1, 340],
+  thrower: [1, 300],
+  bomber: [1, 360],
+  vip: [0.6, 200],
+  pinata: [1, 300],
+};
+
+/** Roles a tourist can fill: anyone who simply walks up and gets kicked. */
+const GUEST_ROLES: readonly Role[] = ['grunt', 'runner', 'tank', 'dodger'];
+
+function actorFor(role: Role, cast: Casting): ActorId {
+  if (role === 'bomber') return 'tnt';
+  if (role === 'vip') return pick(VIPS, cast.roll);
+  if (role === 'pinata') return 'piggy';
+  const share = GUEST_ROLES.includes(role) ? guestShare(cast.level) : 0;
+  if (share > 0 && cast.roll() < share)
+    return pick(GUESTS[cast.realm.id], cast.roll);
+  return pick(cast.realm.cast[role], cast.roll);
+}
+
+/** Roles that never wear a tin hat: the ones not there to be killed. */
+const BAREHEADED: readonly Role[] = ['vip', 'pinata'];
+
+function tinHat(role: Role, cast: Casting) {
+  const share = BAREHEADED.includes(role) ? 0 : tinHatShare(cast.level);
+  return share > 0 && cast.roll() < share;
+}
+
+function noteFor(hit: Hit, at: number, side: Side, cast: Casting): Note {
+  const [scale, ceiling] = PACE[hit.role];
+  const haunted = HAUNTED.includes(cast.realm.id) && cast.level >= 10;
+  const cloak = haunted && hit.role === 'grunt' && cast.roll() < 0.4;
+  return {
+    at,
+    side,
+    kind: KIND_OF[hit.role],
+    actor: actorFor(hit.role, cast),
+    v: Math.min(ceiling * frenzy(cast.level), cast.speed * scale),
+    hp: hit.role === 'tank' ? 3 : 1,
+    flips: flipsFor(hit.role, cast.level),
+    ammo: hit.role === 'thrower' ? 3 : 0,
+    cloak,
+    wait: false,
+    size: 1,
+    hard: !cloak && tinHat(hit.role, cast),
+  };
+}
+
+function flipsFor(role: Role, level: number) {
+  if (role === 'pinata') return 5;
+  if (role !== 'dodger') return 0;
+  return level >= 18 ? 2 : 1;
+}
+
+/** Phrases a bar may draw: near the cap normally, well below it for a rest. */
+function candidates(tier: number, rest: boolean, vipUsed: boolean) {
+  const high = rest ? Math.max(0, tier - 3) : tier;
+  const low = rest ? Math.max(0, tier - 5) : Math.max(0, tier - 2);
+  return PHRASES.filter(
+    (entry) =>
+      entry.tier >= low &&
+      entry.tier <= high &&
+      !(vipUsed && entry.hits.some((hit) => hit.role === 'vip')),
+  );
+}
+
+interface Cursor {
+  time: number;
+  side: Side;
+  notes: Note[];
+}
+
+function writePhrase(entry: Phrase, grid: Grid, cursor: Cursor, cast: Casting) {
+  const jitter = 0.92 + cast.roll() * 0.16;
+  const paced = { ...cast, speed: cast.speed * jitter };
+  for (const hit of entry.hits) {
+    const side: Side =
+      hit.lane === 0 ? cursor.side : cursor.side === 1 ? -1 : 1;
+    const at = cursor.time + hit.beat * grid.beat;
+    cursor.notes.push(noteFor(hit, at, side, paced));
+  }
+  cursor.time += entry.beats * grid.beat;
+  if (cast.roll() < 0.65) cursor.side = cursor.side === 1 ? -1 : 1;
+}
+
+/** A thrower stops this far out and lobs things instead of closing in. */
+export const THROW_FROM = 250;
+
+/**
+ * Sim time at which a note enters the world at SPAWN to arrive on its beat:
+ * on its own approach, or later and faster once the schedule has hurried it
+ * (Note.lead).
+ */
+export function entryTime(note: Note) {
+  if (note.lead !== undefined) return note.at - note.lead;
+  return note.at - leadTime(approachOf(note.kind), note.v, gapOf(note));
+}
+
+/** How far a note walks in: from SPAWN to where it stops. */
+function gapOf(note: Note) {
+  return SPAWN - (note.kind === 'thrower' ? THROW_FROM : STRIKE);
+}
+
+/**
+ * The latest sim time a note can enter at SPAWN and still arrive on its
+ * beat: at its full speed all the way, which a runner or flyer can be
+ * hurried to instead of ambling or drifting in.
+ */
+export function latestEntry(note: Note) {
+  return note.at - gapOf(note) / note.v;
+}
+
+/** Optional shaping of one composed wave. */
+export interface WaveShape {
+  /** Insert the piñata bonus halfway through. */
+  bonus?: boolean;
+  /** Draw no phrase above this tier, for the helpers around a boss. */
+  tierCap?: number;
+  bars?: number;
+}
+
+function shapedPlan(level: number, grid: Grid, shape: WaveShape): Challenge {
+  const base = challengeAt(level, grid.beat);
+  return {
+    speed: base.speed,
+    tier: Math.min(base.tier, shape.tierCap ?? base.tier),
+    bars: shape.bars ?? base.bars,
+  };
+}
+
+/**
+ * Writes the chart for one wave: arrivals on the beat grid, sorted by the time
+ * each has to enter the world. `start` is the sim time of the first bar;
+ * `roll` draws every choice, from the stream of the wave it composes.
+ */
+export function composeWave(
+  realm: RealmDef,
+  level: number,
+  roll: () => number,
+  grid: Grid,
+  start: number,
+  shape: WaveShape = {},
+): Note[] {
+  const plan = shapedPlan(level, grid, shape);
+  const cast: Casting = { realm, level, speed: plan.speed, roll };
+  const side: Side = roll() < 0.5 ? -1 : 1;
+  const cursor: Cursor = { time: 0, side, notes: [] };
+  const bonusBar = shape.bonus ? Math.floor(plan.bars / 2) : -1;
+  let vipUsed = false;
+  let bar = 0;
+  while (bar < plan.bars) {
+    const rest = bar % 4 === 3 && bar !== plan.bars - 1;
+    const pool = candidates(plan.tier, rest, vipUsed);
+    const entry: Phrase = bar === bonusBar ? BONUS : pick(pool, roll);
+    vipUsed ||= entry.hits.some((hit) => hit.role === 'vip');
+    writePhrase(entry, grid, cursor, cast);
+    bar += Math.ceil(entry.beats / 4);
+  }
+  const packed = addPacks(cursor.notes, level, grid.beat, roll);
+  packed.sort((a, b) => entryTime(a) - entryTime(b));
+  // Timed from 0 and moved to `start` only once sorted: the order the twists
+  // draw in must not hang on the last bits of a clock, which differ between a
+  // level reached by playing on and the same level resumed.
+  for (const note of packed) note.at += start;
+  return packed;
+}
+
+/** The first wave of a first run: four patient sheep, then two that bite. */
+export function composeTutorial(realm: RealmDef, grid: Grid, start: number) {
+  const sides: Side[] = [-1, 1, -1, 1, -1, 1];
+  return sides.map((side, index): Note => {
+    const actor = realm.cast.grunt[index % realm.cast.grunt.length] ?? 'sheep';
+    return {
+      at: start + index * 4 * grid.beat,
+      side,
+      kind: 'grunt',
+      actor,
+      v: 150,
+      hp: 1,
+      flips: 0,
+      ammo: 0,
+      cloak: false,
+      wait: index < 4,
+      size: 1,
+    };
+  });
+}

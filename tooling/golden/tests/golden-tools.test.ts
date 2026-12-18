@@ -209,7 +209,7 @@ void test('vrt:update refuses with exit 1 while Fury declares no VIEW_RULES', ()
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /vrt:update refused: lib\/fury\/tuning\.ts declares no VIEW_RULES, so fury's stills stay at VIEW_RULES 1\./,
+    /vrt:update refused: games\/fury\/src\/sim\/tuning\.ts declares no VIEW_RULES, so fury's stills stay at VIEW_RULES 1\./,
   );
 });
 

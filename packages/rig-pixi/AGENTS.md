@@ -1,0 +1,15 @@
+# @kiln/rig-pixi
+
+Layer 3 over @kiln/core, @kiln/rig, @kiln/render and pixi.js: rigs drawn with Pixi. View code (tag `view`): it draws the poses it is handed and reads no clock or dice [ast-grep:kiln-view]; never physics. The API reference is the TSDoc of `packages/rig-pixi/src/index.ts`. `packages/rig-pixi/tests` runs real Pixi containers in Node on the rig of `packages/rig-pixi/tests/fixtures/puppet.ts`, and bake on the GPU-free scope, passes and renderer of `packages/rig-pixi/tests/support/gpu.ts`.
+
+## Contracts the code cannot show at a glance
+
+- `@kiln/rig-pixi#RigView` apply reads Pose.world only: solve the pose with `@kiln/rig#solveWorld` (or take it from `@kiln/rig-physics#Ragdoll` readInto) before applying it. Place the rig with the root affine or with the view's own transform, not both [test:packages/rig-pixi/tests/rig-view.test.ts].
+- Draw order: apply re-sorts the slots only when Pose.orderChanged is set, then clears it, so whatever writes Pose.order must set the flag (`@kiln/rig#sample` and `@kiln/rig#setupPose` do). Socket containers always draw above every slot [test:packages/rig-pixi/tests/rig-view.test.ts].
+- apply allocates nothing [oxlint:kiln/hot-no-alloc]: `pnpm bench -- rig-pixi` holds it to at most 2 scavenges per 10k applies (`packages/rig-pixi/tests/bench/rig-pixi.bench.ts`). A re-sort (Array.prototype.sort), skin() and socket() allocate: keep them off the per-frame path.
+- Nothing draws until skin(). skin() builds every attachment its Skin gives (regions as sprites, sliced limbs as meshes along the bone; points and hulls draw nothing) and frees the previous skin's, meshes with their geometry buffers. A slot shows only what its Pose.attachment index names in the current skin.
+- A sprite's size and a slice's UVs are fixed at skin() from the texture's frame size, so the art must hand out textures at their drawn size from the start, as `@kiln/render#GpuScope` texture (catalog size before it is resident) and `@kiln/render#Atlas` frames do. RigView never destroys an art texture.
+- Tints: a slot's 0xRRGGBBAA becomes its container's tint (0xRRGGBB) and alpha (AA / 255), written only when it changes [test:packages/rig-pixi/tests/rig-view.test.ts].
+- The scope given to the constructor owns the view (Scope.own): its end destroys it; an earlier destroy() makes that a no-op.
+- `@kiln/rig-pixi#bake` takes the render host's renderer and passes (`@kiln/rig-pixi#BakeHost`) besides design §3.8's scope, picture and pass: a GpuScope reaches neither, and only `@kiln/render` makes filters [ast-grep:kiln-gpu-owner]. It reads host.renderer at every draw, so a recreate's renderer is the one drawn on [test:packages/rig-pixi/tests/bake.test.ts].
+- A baked target is redrawn after every restore (the host restores owners first, so the pass is compiled again before) and whenever the picture's source swaps; it keeps the pass's mode at that draw and does not follow later tier changes. Its size is the picture's size when baked [test:packages/rig-pixi/tests/bake.test.ts].

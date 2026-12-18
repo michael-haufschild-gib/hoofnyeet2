@@ -28,7 +28,7 @@ void test('an exemption is written into its rule ignores and gates:sync puts the
     const rule = read(dir, '.ast-grep/rules/kiln-gpu-owner.yml');
     assert.match(
       rule,
-      /ignores:\n {2}- 'lib\/game\/\*\*'\n {2}- 'packages\/render\/src\/\*\*'\n/,
+      /ignores:\n {2}- 'lib\/legacy\/\*\*'\n {2}- 'packages\/render\/src\/\*\*'\n/,
     );
     assert.match(rule, /- 'lib\/fury\/view\/stage\.ts'\nrule:\n/);
   });

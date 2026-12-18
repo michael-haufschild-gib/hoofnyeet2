@@ -1,17 +1,1 @@
-[
-  {
-    "file": "lib/game/art/geometry.ts",
-    "code": "TS18048",
-    "count": 4
-  },
-  {
-    "file": "lib/game/simulation.ts",
-    "code": "TS2345",
-    "count": 1
-  },
-  {
-    "file": "tests/pose.test.ts",
-    "code": "TS2532",
-    "count": 2
-  }
-]
+[]

@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * The browser specs of tooling/gates/manifest.json `tests.browser`: Fury's
- * tests/browser/fury-*.spec.ts (the classic specs beside them are not run)
- * and every package's and game's tests/browser specs. Each run builds the
+ * The browser specs of tooling/gates/manifest.json `tests.browser`: every
+ * package's and game's tests/browser specs (Fury's are
+ * games/fury/tests/browser/fury-*.spec.ts). Each run builds the
  * game in e2e mode, which keeps window.__fury, and then the package fixture
  * harness (tooling/e2e/vite.config.ts) into E2E_OUT_DIR (dist-e2e), and
  * serves it on E2E_PORT (a free port in 4300-4399), so dist/ and the dev
@@ -73,7 +73,7 @@ function browserGlobs(): string[] {
 }
 
 /** Run only by VRT=1, inside the Playwright image. */
-const STILLS = 'tests/browser/fury-stills.spec.ts';
+const STILLS = 'games/fury/tests/browser/fury-stills.spec.ts';
 
 /**
  * Every manifest spec but the stills in every engine; desktop sizes, the

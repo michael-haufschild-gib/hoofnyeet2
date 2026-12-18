@@ -32,6 +32,30 @@ export { ManualClock } from './fakes/clock.ts';
 export * from './fakes/platform.ts';
 export * from './fakes/ports.ts';
 export * from './fakes/render.ts';
+export {
+  metronome,
+  type MetronomeCommand,
+  type MetronomeFlowEvent,
+  type MetronomeGroup,
+  type MetronomeSave,
+  type MetronomeScreen,
+  type MetronomeUi,
+} from './fixture-game/game.ts';
+export { MetronomeProbe, type ProbeCall } from './fixture-game/probe.ts';
+export {
+  METRONOME_BEATS,
+  METRONOME_WINDOW,
+  metronomeBeatTick,
+  metronomeBot,
+  type MetronomeEvent,
+  metronomeLane,
+  type MetronomeLane,
+  type MetronomeOptions,
+  metronomeSim,
+  type MetronomeState,
+  metronomeTaps,
+  type MissReason,
+} from './fixture-game/sim.ts';
 export { type FixtureHandle, type FixtureMount } from './harness.ts';
 export {
   checkGolden,
@@ -48,6 +72,11 @@ export {
   type SimBot,
 } from './play.ts';
 export { scavenges } from './scavenges.ts';
+export {
+  type ProbeContainer,
+  sceneProbe,
+  type SceneLine,
+} from './scene-probe.ts';
 export { statePath } from './state-path.ts';
 export {
   bootstrap,

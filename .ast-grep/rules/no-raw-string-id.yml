@@ -4,10 +4,10 @@ severity: error
 message: >-
   [AGENT FIX]: A raw `string` id (`id: string`, `fooId: string`) is forbidden in
   shipped code (app/, lib/ and every package and game src/). Type it with its
-  catalogue's id union, as lib/game/catalogue/cosmetics.ts#PonyId does (and
-  lib/game/content.ts#WorldId, lib/game/game-state.ts#LandingId,
-  lib/game/catalogue/audio-assets.ts#AudioId), or derive one from the catalogue
-  array the same way.
+  catalogue's id union, as games/fury/src/content/ponies.ts#PonyId does (and
+  games/fury/src/sim/content/worlds.ts#WorldId,
+  games/fury/src/audio/ids.ts#AudioId), or derive one from the catalogue array
+  the same way.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
   - 'app/**'

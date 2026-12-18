@@ -16,14 +16,8 @@ import {
   type RenderEvent,
   type RenderHost,
 } from '../../../src/index.ts';
-import {
-  afterLoss,
-  countTextures,
-  draw,
-  loseExtension,
-  next,
-  pooled,
-} from '../gl.ts';
+import { pooledBytes } from '../../../src/meter.ts';
+import { afterLoss, countTextures, draw, loseExtension, next } from '../gl.ts';
 
 /** Shipped pictures of public/, sized as the catalog generator reads them; budgets meter them here, not from sizes. */
 const catalog = defineCatalog({
@@ -311,13 +305,13 @@ function poolResize() {
   faces.filters = [new AlphaFilter({ alpha: 0.5 })];
   draw(host);
   host.fit();
-  const filled = { pool: pooled(), metered: budget.used('gpu') };
+  const filled = { pool: pooledBytes(), metered: budget.used('gpu') };
   host.resize({ width: 300, height: 160, dpr: 1 });
   host.fit();
   faces.filters = [];
   return {
     filled,
-    emptied: pooled(),
+    emptied: pooledBytes(),
     metered: budget.used('gpu'),
     resolution: host.renderer.resolution,
   };

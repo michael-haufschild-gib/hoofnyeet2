@@ -19,7 +19,7 @@ const ROOT = resolve(import.meta.dirname, '../..');
 /** The VIEW_RULES each game's committed stills were recorded at, and why. */
 const STAMPS = join(ROOT, 'tooling/e2e/view-rules.json');
 /** Where each game declares VIEW_RULES, next to its RULES. */
-const DECLARED = { fury: 'lib/fury/tuning.ts' } as const;
+const DECLARED = { fury: 'games/fury/src/sim/tuning.ts' } as const;
 
 interface ViewStamp {
   readonly viewRules: number;

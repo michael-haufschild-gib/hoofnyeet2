@@ -41,7 +41,9 @@ void test('a recreate empties the texture pool, whose textures belonged to the o
     },
     dispose: () => undefined,
   });
-  TexturePool.returnTexture(TexturePool.getOptimalTexture(32, 32, 1, false));
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 32, height: 32 }),
+  );
   assert.equal(pooledBytes(), 32 * 32 * 4);
   await outage(t, rig);
   assert.deepEqual([rig.events, pooledBytes()], [['lost', 'recreated'], 0]);

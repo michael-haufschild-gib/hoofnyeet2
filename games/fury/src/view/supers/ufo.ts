@@ -1,0 +1,138 @@
+import { Graphics, Sprite } from 'pixi.js';
+import type { Side } from '../../sim/types/types';
+import { stained } from '../arena/litter';
+import { Weapon, type Theatre, type Victim } from './weapon';
+
+/** Seconds it hoovers the lane, then hangs about, then leaves. */
+const SWEEP = 1.05;
+const DUMP = 1.35;
+const LIFE = 2.1;
+const NEAR = 150;
+const JAM = '/art/sprites/jam.webp';
+
+interface Jar {
+  sprite: Sprite;
+  x: number;
+  vy: number;
+  blood: number;
+}
+
+/** Abduction: a saucer hoovers up one lane and returns it as preserves. */
+export class Ufo extends Weapon {
+  private readonly saucer: Sprite;
+  private readonly beam = new Graphics();
+  private readonly taken: number[] = [];
+  private readonly jars: Jar[] = [];
+  private dumped = false;
+  /** How far down the lane it flies, and how high. */
+  private readonly far: number;
+  private readonly hover: number;
+
+  constructor(on: Theatre, side: Side) {
+    super(on, side);
+    this.far = Math.max(360, this.span * 1.25);
+    this.hover = -Math.min(300, this.sky * 0.78);
+    this.beam.blendMode = 'add';
+    this.saucer = new Sprite(on.art.actor('ufo'));
+    this.saucer.anchor.set(0.5);
+    this.saucer.setSize(250, 236);
+    if (side === -1) this.saucer.scale.x *= -1;
+    this.view.addChild(this.beam, this.saucer);
+    on.sound.play('ufo', 1, 1, 3);
+  }
+
+  /** Where the saucer is over the lane at a weapon age. */
+  private over(age: number) {
+    const k = Math.max(0, Math.min(1, (age - 0.2) / SWEEP));
+    return this.side * (NEAR + (this.far - NEAR) * k);
+  }
+
+  reach(x: number) {
+    const k = (Math.abs(x) - NEAR) / (this.far - NEAR);
+    return 0.2 + Math.max(0, Math.min(1, k)) * SWEEP + 0.28;
+  }
+
+  override doom(victim: Victim, k: number) {
+    const lift = Math.max(0, (k - 0.35) / 0.65);
+    const rise = lift * lift;
+    victim.sprite.position.set(
+      victim.x + (this.saucer.x - victim.x) * rise,
+      victim.y + (this.hover + 60 - victim.y) * rise,
+    );
+    victim.sprite.rotation = rise * 5 * this.side;
+    const shrink = 1 - rise * 0.75;
+    victim.sprite.width = victim.w * shrink;
+    victim.sprite.height = victim.h * shrink;
+    victim.sprite.tint = stained(0x7dffb0, rise * 0.6);
+  }
+
+  override finish(victim: Victim) {
+    const { gore, sound, roll } = this.on;
+    this.taken.push(victim.blood);
+    gore.spray(this.saucer.x, this.hover + 60, 0x7dffb0, 5, 0, 0.4);
+    if (this.taken.length % 3 === 1)
+      sound.play('vacuum-pack', 0.7, 1.2 + roll() * 0.3, 1);
+  }
+
+  /** Everything it took comes back out of the hatch as jam. */
+  private dump() {
+    this.dumped = true;
+    const { art, sound, roll } = this.on;
+    if (this.taken.length === 0) return;
+    sound.play('ufo-sneeze', 1, 1, 3);
+    for (const [index, blood] of this.taken.slice(0, 12).entries()) {
+      const sprite = new Sprite(art.get(JAM));
+      sprite.anchor.set(0.5);
+      sprite.setSize(96, 65);
+      sprite.tint = stained(blood, 0.75);
+      sprite.position.set(this.saucer.x, this.hover + 70);
+      this.view.addChild(sprite);
+      const x = this.side * (this.far - 40 - index * 46 - roll() * 30);
+      this.jars.push({ sprite, x, vy: -200 - roll() * 300, blood });
+    }
+  }
+
+  private pour(dt: number) {
+    const { arena, art, gore, sound, roll } = this.on;
+    for (let i = this.jars.length - 1; i >= 0; i -= 1) {
+      const jar = this.jars[i];
+      if (!jar) continue;
+      jar.vy += 3200 * dt;
+      jar.sprite.y += jar.vy * dt;
+      jar.sprite.x += (jar.x - jar.sprite.x) * Math.min(1, dt * 7);
+      jar.sprite.rotation += dt * 9;
+      if (jar.sprite.y < 0) continue;
+      arena.leave(art.get(JAM), jar.x, 110, 74).tint = stained(jar.blood, 0.75);
+      gore.spray(jar.x, -8, jar.blood, 16, 0, 1);
+      arena.crowd.splash(jar.x, jar.blood, 0.4);
+      sound.play('squish', 0.7, 0.9 + roll() * 0.5, 1);
+      jar.sprite.destroy();
+      this.jars.splice(i, 1);
+    }
+  }
+
+  step(dt: number) {
+    const enter = Math.min(1, this.age / 0.2);
+    const leave = Math.max(0, (this.age - (LIFE - 0.3)) / 0.3);
+    const bob = Math.sin(this.age * 9) * 10;
+    this.saucer.position.set(
+      this.over(this.age) + this.side * leave * leave * 900,
+      this.hover - 500 * (1 - enter) + bob - leave * leave * 500,
+    );
+    this.saucer.rotation = Math.sin(this.age * 6) * 0.08;
+    const power = this.age < DUMP ? enter : 0;
+    const x = this.saucer.x;
+    const top = this.saucer.y + 70;
+    this.beam
+      .clear()
+      .poly([x - 34, top, x + 34, top, x + 130, 14, x - 130, 14])
+      .fill({ color: 0x7dffb0, alpha: 0.32 * power })
+      .poly([x - 14, top, x + 14, top, x + 60, 14, x - 60, 14])
+      .fill({ color: 0xeafff2, alpha: 0.3 * power })
+      .ellipse(x, 12, 136, 20)
+      .fill({ color: 0x7dffb0, alpha: 0.45 * power });
+    if (this.age >= DUMP && !this.dumped) this.dump();
+    this.pour(dt);
+    return this.age < LIFE || this.jars.length > 0;
+  }
+}

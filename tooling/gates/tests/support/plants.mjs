@@ -3,7 +3,7 @@
  * (packages/x, tagged pure), a new game (games/x with sim, view and ui) and a
  * new tooling folder (tooling/x), each holding one violation per gate in
  * every root that gate covers; a new top-level code folder outside the
- * manifest roots; a lib/game file Fury's closure does not reach beside one it
+ * manifest roots; a legacy file Fury's closure does not reach beside one it
  * does; and the lists of planted paths each gate's output must name.
  */
 
@@ -18,10 +18,10 @@ const DOC = '/** Plant. */\n';
 
 /** A code file in a new top-level folder that no manifest root covers. */
 export const UNROOTED = 'extras/plant-unrooted.ts';
-/** A lib/game file Fury reaches, through the plant at app/main.tsx. */
-export const KEPT = 'lib/game/plant-kept.ts';
-/** A lib/game file nothing Fury builds, plays or tests imports. */
-export const STRAY = 'lib/game/plant-stray.ts';
+/** A legacy file Fury reaches, through the plant at app/main.tsx. */
+export const KEPT = 'games/fury/src/legacy/plant-kept.ts';
+/** A legacy file nothing Fury builds, plays or tests imports. */
+export const STRAY = 'games/fury/src/legacy/plant-stray.ts';
 
 /** The generated file with no generator, planted in the game's sim. */
 export const UNCLAIMED = `${S}/plant-tables.gen.ts`;

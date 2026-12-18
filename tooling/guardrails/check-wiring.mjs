@@ -51,7 +51,6 @@ const REQUIRED_VERIFY_STEPS = [
   'tooling/build/check-dist.mjs',
   'scripts/fury-asset-inventory.mjs --check',
   'pnpm -s e2e',
-  'pnpm -s vrt',
   'tooling/guardrails/verify-summary.mjs',
   '.logs/verify.lock',
   'LOCK_EX | LOCK_NB',
@@ -248,10 +247,10 @@ function checkManifest() {
   ];
 }
 
-/** Steps verify.sh runs and steps the manifest budgets must be the same set. */
+/** Steps verify.sh runs or records and steps the manifest budgets must be the same set. */
 function stepProblems(steps, verifyText) {
   const run = new Set(
-    [...verifyText.matchAll(/^\s*(?:step|skip) ([\w-]+)/gm)].map(
+    [...verifyText.matchAll(/^\s*(?:step|skip|record) ([\w-]+)/gm)].map(
       (match) => match[1],
     ),
   );

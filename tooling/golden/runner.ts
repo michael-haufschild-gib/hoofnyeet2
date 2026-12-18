@@ -1,8 +1,9 @@
 /**
  * The contract between tooling/golden and a game's golden runner, which
- * exports it as `runner` (Fury's: scripts/fury-golden.mjs). tooling/golden
- * checks, records and updates goldens through it and imports no game code,
- * so it builds and type-checks on its own, as the gate fixtures copy it.
+ * exports it as `runner` (Fury's: games/fury/scripts/fury-golden.mjs).
+ * tooling/golden checks, records and updates goldens through it and imports
+ * no game code, so it builds and type-checks on its own, as the gate fixtures
+ * copy it.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -58,7 +59,7 @@ export interface GoldenRunner {
 
 /** Where each game's runner lives, relative to the repository root. */
 export const RUNNERS: Readonly<Record<string, string>> = {
-  fury: 'scripts/fury-golden.mjs',
+  fury: 'games/fury/scripts/fury-golden.mjs',
 };
 
 const MEMBERS: Readonly<

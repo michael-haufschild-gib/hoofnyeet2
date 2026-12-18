@@ -9,7 +9,16 @@
   "include": ["src"],
   "references": [
     {
+      "path": "../assets"
+    },
+    {
+      "path": "../audio"
+    },
+    {
       "path": "../core"
+    },
+    {
+      "path": "../platform"
     }
   ]
 }

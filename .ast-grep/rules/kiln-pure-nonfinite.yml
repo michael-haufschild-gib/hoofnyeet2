@@ -15,27 +15,6 @@ files:
   - 'games/*/src/rigs/**'
   - 'games/*/src/content/**'
   - 'games/*/src/save/**'
-  - 'lib/fury/blast.ts'
-  - 'lib/fury/compose.ts'
-  - 'lib/fury/contact.ts'
-  - 'lib/fury/fresh.ts'
-  - 'lib/fury/kick.ts'
-  - 'lib/fury/missiles.ts'
-  - 'lib/fury/music.ts'
-  - 'lib/fury/paths.ts'
-  - 'lib/fury/perks.ts'
-  - 'lib/fury/phrases.ts'
-  - 'lib/fury/realms.ts'
-  - 'lib/fury/roster.ts'
-  - 'lib/fury/scripts.ts'
-  - 'lib/fury/sim.ts'
-  - 'lib/fury/slay.ts'
-  - 'lib/fury/supers.ts'
-  - 'lib/fury/tuning.ts'
-  - 'lib/fury/types.ts'
-  - 'lib/fury/gear/*.ts'
-ignores:
-  - 'lib/fury/contact.ts'
 rule:
   any:
     - kind: identifier

@@ -4,7 +4,7 @@ severity: error
 message: >-
   [AGENT FIX]: `as` type assertions are forbidden in shipped code (app/, lib/
   and every package and game src/). Narrow with a type guard, `satisfies`, or a
-  validating parse at the boundary, as lib/fury/save.ts#parseFurySave does field
+  validating parse at the boundary, as games/fury/src/save/save.ts#parseFurySave does field
   by field.
 note: An assertion tells the compiler to stop checking; the value it vouches for is never verified.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.

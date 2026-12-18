@@ -8,11 +8,12 @@
 #           whole-tree gate: lint, AST, duplication, size, exports,
 #           architecture, closure, doc references, goldens.
 #   --all   every gate: the above whole-tree, the full unit suite, the
-#           production build and its debug-handle scan, the asset inventory,
-#           the browser specs in three engines and the VRT stills.
+#           production build and its debug-handle scan, the asset inventory
+#           and the browser specs in three engines. The VRT stills run only
+#           in CI's own vrt job; here they are recorded as ci-only.
 #   --all --no-browsers
-#           --all without the browser specs and the VRT stills, for the CI
-#           job whose sibling jobs run those (check-wiring holds them there).
+#           --all without the browser specs, for the CI job whose sibling
+#           jobs run those (check-wiring holds them there).
 #
 # Every step runs even after one fails; the exit code is 1 when any failed.
 # Each run writes .logs/<run-id>/<step>.log and verify-summary.json
@@ -104,6 +105,8 @@ record() {
   printf '%s\t%s\t%s\n' "$name" "$status" "$ms" >>"$STEPS_FILE"
   if [[ "$status" == 0 ]]; then
     printf 'ok    %-20s %6s\n' "$name" "$(seconds "$ms")"
+  elif [[ "$status" == ci-only ]]; then
+    printf 'skip  %-20s %6s  CI only\n' "$name" "$(seconds "$ms")"
   else
     FAILED+=("$name")
     printf 'FAIL  %-20s %6s  %s\n' "$name" "$(seconds "$ms")" "$RUN_DIR/$name.log"
@@ -227,7 +230,9 @@ run_all() {
   step asset-inventory node scripts/fury-asset-inventory.mjs --check
   if [[ -n "$BROWSERS" ]]; then
     step e2e pnpm -s e2e
-    step vrt pnpm -s vrt
+    # Pixel stills run in CI's vrt job, in its Linux image.
+    printf 'not run here: the stills run in the CI vrt job\n' >"$RUN_DIR/vrt.log"
+    record vrt ci-only 0
   fi
 }
 

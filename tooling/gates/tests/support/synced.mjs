@@ -64,7 +64,7 @@ const EXEMPT = [
 /** The fixture manifest's transitional tree, tags and exemptions. */
 function standIns(manifest) {
   Object.assign(manifest, {
-    legacy: ['lib/game'],
+    legacy: ['lib/legacy'],
     transitional: ['lib/fury'],
     tagged: {
       pure: ['lib/fury/sim.ts', 'lib/fury/contact.ts'],

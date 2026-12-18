@@ -7,7 +7,7 @@ message: >-
   `requestAnimationFrame`, `navigator`, and `window.__*` debug handles (those
   only in the host's debug module). Use its ports (frames, lifecycle, input, kv,
   haptics) instead; until they land, save data goes through
-  lib/fury/save.ts#readFurySave and lib/fury/save.ts#writeFurySave.
+  games/fury/src/save/save.ts#readFurySave and games/fury/src/save/save.ts#writeFurySave.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
   - 'app/**'
@@ -15,11 +15,12 @@ files:
   - 'packages/*/src/**'
   - 'games/*/src/**'
 ignores:
-  - 'lib/game/**'
+  - 'games/fury/src/legacy/**'
   - 'packages/platform/src/**'
-  - 'app/fury/fury-arena.tsx'
-  - 'lib/fury/audio/sound.ts'
-  - 'lib/fury/save.ts'
+  - 'packages/host/src/debug.ts'
+  - 'games/fury/src/audio/sound.ts'
+  - 'games/fury/src/save/save.ts'
+  - 'games/fury/src/ui/fury-arena.tsx'
 rule:
   any:
     - kind: call_expression

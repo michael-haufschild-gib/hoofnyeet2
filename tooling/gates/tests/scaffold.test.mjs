@@ -9,7 +9,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GATES, gateFixture, plant, runIn } from './support/fixture.mjs';
 
@@ -33,11 +33,24 @@ function contractOnly() {
   return entry.replace(/^export (?:\*|\{[^}]*\}) from '\.\/[^']+';\n\n?/gm, '');
 }
 
+/** The packages besides core and testkit, which the empty core cannot build. */
+const DROPPED = ['assets', 'audio', 'platform'];
+
 /** Runs `check` on a fresh fixture with an empty core, then removes it. */
 async function withScaffoldRepo(check) {
   const root = gateFixture(
-    () => {},
+    (manifest) => {
+      for (const name of DROPPED) delete manifest.packages[name];
+      manifest.packages.testkit.deps = ['core'];
+    },
     (dir) => {
+      for (const name of DROPPED)
+        rmSync(join(dir, 'packages', name), { recursive: true });
+      const config = join(dir, 'packages/testkit/tsconfig.json');
+      const core =
+        '"references": [\n    {\n      "path": "../core"\n    }\n  ]';
+      const text = readFileSync(config, 'utf8');
+      writeFileSync(config, text.replace(/"references": \[[^]*\]/, core));
       for (const name of ['core', 'testkit'])
         rmSync(join(dir, 'packages', name, 'src'), { recursive: true });
       plant(

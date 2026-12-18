@@ -3,13 +3,14 @@ language: Tsx
 severity: error
 message: >-
   [AGENT FIX]: Wall-clock reads (`Date.now()`, `performance.now()`, `new
-  Date()`) are forbidden in simulation code (lib/game and every game's src/sim).
+  Date()`) are forbidden in simulation code (every game's src/sim) and in the
+  manifest's legacy tree.
   Take the time or date as a parameter from the caller:
-  lib/fury/session.ts#FurySession owns the clock and steps lib/fury/sim.ts by its
+  games/fury/src/session.ts#FurySession owns the clock and steps games/fury/src/sim/sim.ts by its
   fixed STEP, so a run stays a pure function of seed and step.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
-  - 'lib/game/**'
+  - 'games/fury/src/legacy/**'
   - 'games/*/src/sim/**'
 rule:
   any:

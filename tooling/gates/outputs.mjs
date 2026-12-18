@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { codeRoots } from './roots.mjs';
-import { AST_GREP_SCOPES, astGrepScope } from './scopes.mjs';
+import { AST_GREP_SCOPES, astGrepScope, subdirectories } from './scopes.mjs';
 
 const OXFMT = join(
   import.meta.dirname,
@@ -166,11 +166,14 @@ function withJscpdPaths(text, root) {
   return `${JSON.stringify({ ...JSON.parse(text), path: codeRoots(root) }, null, 2)}\n`;
 }
 
-/** Root tsconfig.json referencing every package project and its tests project. */
+/** Root tsconfig.json referencing every package and game project and its tests project. */
 function withReferences(text, root, manifest) {
-  const references = Object.keys(manifest.packages)
+  const packages = Object.keys(manifest.packages)
     .sort((left, right) => left.localeCompare(right))
-    .flatMap((name) => [`packages/${name}`, `packages/${name}/tests`])
+    .map((name) => `packages/${name}`);
+  const games = subdirectories(root, 'games').map((name) => `games/${name}`);
+  const references = [...packages, ...games]
+    .flatMap((path) => [path, `${path}/tests`])
     .filter((path) => existsSync(join(root, path, 'tsconfig.json')))
     .map((path) => ({ path }));
   const config = JSON.parse(text);

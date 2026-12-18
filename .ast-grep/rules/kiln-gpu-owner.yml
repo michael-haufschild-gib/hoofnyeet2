@@ -15,17 +15,16 @@ files:
   - 'packages/*/src/**'
   - 'games/*/src/**'
 ignores:
-  - 'lib/game/**'
+  - 'games/fury/src/legacy/**'
   - 'packages/render/src/**'
-  - 'lib/fury/view/arena/ground.ts'
-  - 'lib/fury/view/gore.ts'
-  - 'lib/fury/view/shaders/aura.ts'
-  - 'lib/fury/view/shaders/blanch.ts'
-  - 'lib/fury/view/shaders/grade.ts'
-  - 'lib/fury/view/shaders/lens.ts'
-  - 'lib/fury/view/shaders/rupture.ts'
-  - 'lib/fury/view/shaders/sun.ts'
-  - 'lib/fury/view/stage.ts'
+  - 'games/fury/src/view/arena/ground.ts'
+  - 'games/fury/src/view/gore.ts'
+  - 'games/fury/src/view/shaders/aura.ts'
+  - 'games/fury/src/view/shaders/blanch.ts'
+  - 'games/fury/src/view/shaders/grade.ts'
+  - 'games/fury/src/view/shaders/lens.ts'
+  - 'games/fury/src/view/shaders/rupture.ts'
+  - 'games/fury/src/view/shaders/sun.ts'
 rule:
   any:
     - pattern: new Application($$$)

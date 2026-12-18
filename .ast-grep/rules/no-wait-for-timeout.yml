@@ -5,7 +5,7 @@ message: >-
   [AGENT FIX]: `waitForTimeout` makes a browser test race the machine it runs
   on. Wait for the condition itself: a web-first assertion such as `await
   expect(locator).toBeVisible()`, `expect.poll`, `page.waitForFunction`, or move
-  a held run with tests/browser/fury-fixtures.ts#seekTick.
+  a held run with games/fury/tests/browser/fury-fixtures.ts#seekTick.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
   - 'tests/**'

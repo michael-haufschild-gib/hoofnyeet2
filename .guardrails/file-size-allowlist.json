@@ -1,9 +1,5 @@
 [
   {
-    "file": "lib/game/run.ts",
-    "lines": 406
-  },
-  {
     "file": "tooling/lint-rules/test-quality-rules.js",
     "lines": 379
   }

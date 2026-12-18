@@ -1,0 +1,213 @@
+{
+  "header": {
+    "format": 1,
+    "game": "fury",
+    "rules": 4,
+    "hz": 120,
+    "options": {
+      "seed": 11,
+      "resume": {
+        "seed": 11,
+        "stop": 35,
+        "tries": 0,
+        "perks": [
+          "defib",
+          "cupid",
+          "beater",
+          "carbon",
+          "eyes",
+          "valve",
+          "long",
+          "helmet",
+          "molar",
+          "confetti",
+          "rocket",
+          "sheepish",
+          "auditor",
+          "honk",
+          "cod",
+          "pepper",
+          "vows",
+          "aftershock",
+          "teapot",
+          "trifle",
+          "discount",
+          "cod",
+          "bees",
+          "dynamite",
+          "beans",
+          "heavy",
+          "jury",
+          "pinball",
+          "beans",
+          "udder",
+          "rubber",
+          "tailwind",
+          "ghostly",
+          "fridge",
+          "flush"
+        ],
+        "tally": {
+          "score": 5762060,
+          "combo": 0,
+          "bestCombo": 34,
+          "kills": 3291,
+          "perfects": 853,
+          "hits": 868,
+          "whiffs": 1,
+          "coins": 5877,
+          "bosses": 60,
+          "spared": 6,
+          "monstered": 1,
+          "deaths": 0,
+          "hurts": 0,
+          "tricks": 147,
+          "style": 104
+        }
+      }
+    },
+    "engine": { "sim": "lib/fury", "stateHash": "legacy" },
+    "update": {
+      "kind": "outcome",
+      "rules": 4,
+      "from": 3,
+      "reason": "W6-A(8): attackers enter at SPAWN on their own approach (paths.ts#leadTime, the inverse of each path), so runners and flyers no longer pop into view 340 to 420 units out but amble or drift in from the edge. schedule slides a wave by the latest time each attacker could enter at its full speed and hurries in the runners and flyers that would otherwise have had to set out already (Note.lead), so a wave they lead starts as early as at rules 3 and levels keep their length. The directives test (games/fury/tests/directives.test.ts) failed at rules 3 on these entrances",
+      "summary": {},
+      "balance": {
+        "seeds": 200,
+        "baselineRules": 1,
+        "rows": 72,
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 5,
+            "mean": 0.98,
+            "lo": 0.525,
+            "hi": 0.655
+          },
+          {
+            "skill": "masher",
+            "level": 6,
+            "mean": 0.935,
+            "lo": 0.275,
+            "hi": 0.4
+          },
+          {
+            "skill": "masher",
+            "level": 7,
+            "mean": 0.84,
+            "lo": 0.145,
+            "hi": 0.26
+          },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.82,
+            "lo": 0.115,
+            "hi": 0.22
+          },
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 0.75,
+            "lo": 0.07,
+            "hi": 0.16
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.75,
+            "lo": 0.07,
+            "hi": 0.155
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.745,
+            "lo": 0.07,
+            "hi": 0.16
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.73,
+            "lo": 0.07,
+            "hi": 0.15
+          }
+        ]
+      }
+    }
+  },
+  "bot": { "name": "perfect", "until": 36 },
+  "summary": {
+    "stops": 1,
+    "score": 5973520,
+    "deaths": 0,
+    "coins": 6060,
+    "end": 3406,
+    "levelSeconds": [24.383333333333333]
+  },
+  "inputs": [
+    [318, "R"],
+    [338, "L"],
+    [428, "R"],
+    [463, "L"],
+    [481, "R"],
+    [530, "R"],
+    [548, "L"],
+    [597, "L"],
+    [615, "R"],
+    [696, "R"],
+    [714, "L"],
+    [908, "L"],
+    [1036, "L"],
+    [1161, "R"],
+    [1393, "R"],
+    [1465, "L"],
+    [1500, "L"],
+    [1661, "R"],
+    [2127, "R"],
+    [2163, "R"],
+    [2376, "L"],
+    [2598, "L"],
+    [2636, "L"],
+    [2636, "R"],
+    [2711, "L"],
+    [2749, "L"],
+    [2918, "R"],
+    [2926, "L"],
+    [3191, { "pick": 0 }]
+  ],
+  "end": 3406,
+  "checks": [
+    [0, "37811b6e09d4474c", "fd7c20832d66042e"],
+    [120, "7eb0c9cab98044a8", "741638a5c04d5548"],
+    [240, "0d535a55e3a612b8", "2180be15f44bad00"],
+    [360, "92894215908de474", "b26287beda1caa7c"],
+    [480, "363b7a9706141bdc", "3424cba518501832"],
+    [600, "520299884d5b5224", "bac657ef80458c48"],
+    [720, "b054d17c493cec7c", "ddba6ef52264ca8c"],
+    [840, "50f0b524d1e0bc0c", "ed3c87ef50f1e690"],
+    [960, "72bff7baa8fe8fa8", "c6e8c49fd3eb33d0"],
+    [1080, "d54a02517c5d77f0", "67958b16d935cd74"],
+    [1200, "ac9e4fcd0f2e42fa", "288632225d1e62ac"],
+    [1320, "574ab3a12333bc52", "0a9a33897be52332"],
+    [1440, "de9aba0d07db3fb2", "4cc8d1599ce50b5a"],
+    [1560, "e8c7429c66b0b7bc", "a7d745cd4e126c5c"],
+    [1680, "0bdd85da9da99bbc", "09a8d9aa167388d0"],
+    [1800, "8379916cdaebe07c", "d98ea70779e96316"],
+    [1920, "622c059f2fbbe272", "741638a5c04d5548"],
+    [2040, "e10c4eaf1ec6d53e", "741638a5c04d5548"],
+    [2160, "d20022074de75c04", "8eed3f199fbff8b0"],
+    [2280, "9f17ecdee03e6398", "66cd31aa2ec48d40"],
+    [2400, "350b38a93f54ef92", "18e95e18bfbaa2b4"],
+    [2520, "d5f2a565b528a090", "ef5f7948d652b05c"],
+    [2640, "00c2a37fb832ff88", "e266150ade89ac48"],
+    [2760, "e2df29409ee06944", "6a2f1d41c52171f6"],
+    [2880, "39c086e550168f3c", "30f3d2e2e9b7f9b4"],
+    [3000, "f0e43dc68f83d8b4", "0d7b8298b4e7f41c"],
+    [3120, "4846150487cc1b0c", "741638a5c04d5548"],
+    [3240, "57077f8af58ed798", "1c9effb0fa78c3c4"],
+    [3360, "ad1e3b98fb5e0a74", "741638a5c04d5548"]
+  ]
+}

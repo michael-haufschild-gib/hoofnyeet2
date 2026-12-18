@@ -19,8 +19,7 @@ const TOOLING =
   '^(tests|scripts|tooling)/|^(packages|games)/[^/]+/(tests|scripts)/';
 
 /** Modules that make up the headless simulation the node tests and replays run. */
-const SIMULATION_CORE =
-  '^lib/game/(simulation|run|game-state|content|campaign|routine)\\.ts$|^lib/game/catalogue/';
+const SIMULATION_CORE = '^games/[^/]+/src/sim/';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -42,18 +41,10 @@ module.exports = {
       to: { path: '^prototypes/' },
     },
     {
-      name: 'lib-is-framework-free',
-      severity: 'error',
-      comment:
-        '[AGENT FIX]: lib/ must not import React or app/. Keep game logic in lib/ and render it from app/, as app/fury/fury-arena.tsx drives FurySession in lib/fury/session.ts.',
-      from: { path: '^lib/' },
-      to: { path: ['^app/', '(^|/)node_modules/react(-dom)?/'] },
-    },
-    {
       name: 'headless-simulation',
       severity: 'error',
       comment:
-        '[AGENT FIX]: The simulation core must not reach pixi.js, even transitively, so node tests and replays stay headless. Emit an event or expose state that the view in lib/fury/view reads instead of importing a drawing module.',
+        '[AGENT FIX]: The simulation core must not reach pixi.js, even transitively, so node tests and replays stay headless. Emit an event or expose state that the game view (games/fury/src/view) reads instead of importing a drawing module.',
       from: { path: SIMULATION_CORE },
       to: {
         path: '(^|/)node_modules/pixi\\.js/',

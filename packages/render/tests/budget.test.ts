@@ -8,9 +8,9 @@ import { openHost } from './support/host.ts';
 const MB = 1024 * 1024;
 const FACES = 576 * 384 * 4;
 
-void test("Pixi's TexturePool keeps returned textures under power-of-two keys in _texturePool, where pooledBytes meters them until clear()", () => {
+void test("pooledBytes meters a 100x60 texture returned to Pixi's TexturePool at its 128x64 bucket size, 32768 bytes, and 0 again after clear()", () => {
   TexturePool.clear(true);
-  const texture = TexturePool.getOptimalTexture(100, 60, 1, false);
+  const texture = TexturePool.getOptimalTexture({ width: 100, height: 60 });
   assert.equal(pooledBytes(), 0);
   TexturePool.returnTexture(texture);
   assert.equal(pooledBytes(), 128 * 64 * 4);
@@ -41,7 +41,9 @@ void test('fit() meters each scope and the texture pool on the gpu line, and a l
   host
     .scope('level')
     .target({ w: 10, h: 10, label: 'trail', redraw: () => undefined });
-  TexturePool.returnTexture(TexturePool.getOptimalTexture(64, 64, 1, false));
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 64, height: 64 }),
+  );
   host.fit();
   assert.equal(budget.used('gpu'), 1000 + 400 + 64 * 64 * 4);
   host.scope('level').dispose();
@@ -85,7 +87,9 @@ void test('fit() still over the gpu cap with nothing to evict drops one tier: th
     restore: () => undefined,
     dispose: () => undefined,
   });
-  TexturePool.returnTexture(TexturePool.getOptimalTexture(32, 32, 1, false));
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 32, height: 32 }),
+  );
   const tiers: number[] = [];
   host.quality.subscribe((tier) => tiers.push(tier));
   const plan = host.fit();
@@ -103,7 +107,9 @@ void test('fit() still over the gpu cap with nothing to evict drops one tier: th
 
 void test('resize() sizes the drawing buffer in CSS px at min(dpr, maxDpr) and clears the texture pool', async () => {
   const { host } = await openHost();
-  TexturePool.returnTexture(TexturePool.getOptimalTexture(32, 32, 1, false));
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 32, height: 32 }),
+  );
   host.resize({ width: 400.4, height: 300, dpr: 1.5 });
   assert.deepEqual(
     [

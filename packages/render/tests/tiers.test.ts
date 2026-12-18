@@ -9,7 +9,9 @@ void test('govern() moves the tier down after slow frames: the drawing buffer sh
   const { host } = await openHost();
   const tiers: number[] = [];
   host.quality.subscribe((tier) => tiers.push(tier));
-  TexturePool.returnTexture(TexturePool.getOptimalTexture(64, 64, 1, false));
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 64, height: 64 }),
+  );
   assert.equal(pooledBytes(), 64 * 64 * 4);
   assert.equal(host.renderer.resolution, 2);
   let ms = frames(host, 0, 3.5, true);

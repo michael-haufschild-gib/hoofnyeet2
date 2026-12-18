@@ -1,0 +1,127 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import type { Layout } from '../../src/view/stage';
+import { callFury, furyState } from './fury-fixtures';
+
+/** Sim seconds of the level on screen. */
+export async function simTime(page: Page) {
+  return (await furyState(page)).time;
+}
+
+/**
+ * How far the run's clock moves while 300 ms pass in the page. A pause may
+ * take a frame to reach the run, so callers poll for 0.
+ */
+export async function simMoved(page: Page) {
+  const from = await simTime(page);
+  const wall = await page.evaluate(() => performance.now());
+  await page.waitForFunction((start) => performance.now() > start + 300, wall, {
+    polling: 50,
+  });
+  return (await simTime(page)) - from;
+}
+
+/** Every media path the page requests, with its query. */
+export function mediaRequests(page: Page) {
+  const urls = new Set<string>();
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (/^\/(?:art|arcade|audio|fonts)\//.test(url.pathname))
+      urls.add(url.pathname + url.search);
+  });
+  return urls;
+}
+
+/**
+ * Requested media without `?v=` and the first 12 hex digits of the file's
+ * SHA-256, which a release would serve stale from the browser's cache.
+ */
+export function unversioned(urls: Iterable<string>) {
+  return [...urls].filter((url) => {
+    const [path = '', query = ''] = url.split('?');
+    const file = join('public', decodeURIComponent(path));
+    if (!existsSync(file)) return true;
+    const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
+    return query !== 'v=' + hash.slice(0, 12);
+  });
+}
+
+/** The actions the level on screen has applied, in order. */
+export function applied(page: Page) {
+  return page.evaluate(() =>
+    (window.__kiln?.log().inputs ?? []).map(([, action]) => action),
+  );
+}
+
+/** How the level on screen maps onto the canvas. */
+export async function layoutOf(page: Page) {
+  const layout: Layout | null = await callFury(page, 'layout').then((found) =>
+    typeof found === 'object' && found !== null
+      ? {
+          width: Number(Reflect.get(found, 'width')),
+          height: Number(Reflect.get(found, 'height')),
+          play: Number(Reflect.get(found, 'play')),
+          portrait: Reflect.get(found, 'portrait') === true,
+          zoom: Number(Reflect.get(found, 'zoom')),
+          cx: Number(Reflect.get(found, 'cx')),
+          ground: Number(Reflect.get(found, 'ground')),
+          span: Number(Reflect.get(found, 'span')),
+          lane: Number(Reflect.get(found, 'lane')),
+        }
+      : null,
+  );
+  return layout;
+}
+
+/** The canvases in the page, and whether the one drawn on is `marked` (window.__canvas). */
+export function canvases(page: Page) {
+  return page.evaluate(() => ({
+    count: document.querySelectorAll('canvas').length,
+    same:
+      document.querySelector('.fury-canvas canvas') ===
+      Reflect.get(window, '__canvas'),
+  }));
+}
+
+/**
+ * Blocks the page's main thread for `ms`, as a slow phone's hitch does,
+ * pressing F a third of the way in and J two thirds in: each key event is
+ * made then, so it carries that time stamp, and reaches the page once the
+ * block ends, as a press during a hitch does. Resolves the tick the run
+ * stood at and the inputs it had dropped when the block began.
+ */
+export function freezePressing(page: Page, ms: number) {
+  return page.evaluate((span) => {
+    const handle = window.__kiln;
+    const tick = Number(Reflect.get(Object(handle?.state()), 'step'));
+    const dropped = handle?.dropped() ?? -1;
+    const start = performance.now();
+    const keys: KeyboardEvent[] = [];
+    let spins = 0;
+    for (const [code, key, at] of [
+      ['KeyF', 'f', span / 3],
+      ['KeyJ', 'j', (span * 2) / 3],
+    ] as const) {
+      while (performance.now() < start + at) spins += 1;
+      keys.push(new KeyboardEvent('keydown', { code, key }));
+      keys.push(new KeyboardEvent('keyup', { code, key }));
+    }
+    while (performance.now() < start + span) spins += 1;
+    for (const event of keys) window.dispatchEvent(event);
+    return { tick, dropped, spins };
+  }, ms);
+}
+
+/**
+ * Seconds the music was ahead of the run at the last running frame, as
+ * that frame read it before putting the music back; throws before the
+ * level's first running frame.
+ */
+export async function musicDrift(page: Page) {
+  const drift: unknown = await callFury(page, 'musicDrift');
+  if (typeof drift !== 'number')
+    throw new Error('no running frame has compared the music with the run');
+  return drift;
+}

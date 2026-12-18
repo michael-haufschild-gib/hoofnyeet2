@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { TRACKS } from '../../../lib/fury/music.ts';
+import { TRACKS } from '../../../games/fury/src/sim/chart/music.ts';
 import { mp3Info } from '../mp3.mjs';
 
 const AUDIO = join(import.meta.dirname, '..', '..', '..', 'public', 'audio');

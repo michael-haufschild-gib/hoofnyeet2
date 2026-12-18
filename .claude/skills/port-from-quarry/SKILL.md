@@ -17,7 +17,7 @@ description: >-
 
 # Port from the quarry
 
-The quarry is the commit `tooling/quarry.json` names: the last one with the original game whole. The tree keeps only the part of lib/game that Fury still imports, and that part leaves as Fury moves onto the packages [gate:closure]. The rest (about 300 lib/game files, the classic screens and components, their tests and scripts) lives only in git. Most of it is the original game's content; the tables below name the engine-grade files and where each goes.
+The quarry is the commit `tooling/quarry.json` names: the last one with the original game whole. lib/game is gone from the tree: the part Fury still imports moved to games/fury/src/legacy/<area>/ and leaves as Fury moves onto the packages [gate:closure]. The rest (about 300 lib/game files, the classic screens and components, their tests and scripts) lives only in git. Most of it is the original game's content; the tables below name the engine-grade files and where each goes.
 
 ## Read it
 
@@ -30,13 +30,13 @@ git show "$Q:lib/game/audio/graph.ts"                        # one file
 git show "$Q:lib/game/audio/graph.ts" | grep '^import'       # what it leans on
 git grep -l 'lib/game/audio' "$Q" -- tests                   # the tests that covered it (they import barrels)
 git log --oneline "$Q" -- lib/game/audio/graph.ts            # why it looks the way it does
-git diff "$Q" HEAD -- lib/game/load-step.ts                  # a file still in the tree, edited since
-node tooling/gates/closure.mjs                               # the lib/game files Fury still imports
+git diff "$Q":lib/game/load-step.ts HEAD:games/fury/src/legacy/assets/load-step.ts   # a file still in the tree, edited since
+node tooling/gates/closure.mjs                               # the legacy files Fury still imports
 ```
 
 Where the local tag `quarry` exists it names the same commit, so a doc reference `quarry:<path>` is also a `git show` argument; clones without the tag use the SHA.
 
-- A file still in the tree wins over its quarry copy: it carries the fixes made since. Edit or move the tree file; never copy the quarry version over it. Once Fury moves into games/fury, the lib/game files still waiting for a package sit under games/fury/src/legacy/<area>/ until the wave that wires that package deletes them; find a symbol's current home with `rg` before reading the quarry.
+- A file still in the tree wins over its quarry copy: it carries the fixes made since. Edit or move the tree file; never copy the quarry version over it. The lib/game files still waiting for a package sit under games/fury/src/legacy/<area>/ until the wave that wires that package deletes them; find a symbol's current home with `rg` before reading the quarry.
 - Never restore a directory from the quarry (`git checkout "$Q" -- lib/game` brings back the original game), and never make a package import lib/game: a package imports only its manifest deps [gate:architecture].
 
 ## Decide
@@ -91,5 +91,5 @@ Engine-grade code talks to a browser, GPU or audio API in general terms, explain
 4. Apply the rules the quarry predates: in pure code the Math allowlist and `@kiln/core#dmath` [ast-grep:kiln-pure]; only render creates GPU resources [ast-grep:kiln-gpu-owner], only audio an AudioContext [ast-grep:kiln-audio-owner], only platform touches window, document, storage and rAF [ast-grep:kiln-platform-owner], only the loaders fetch [ast-grep:no-raw-fetch]; Pixi 8 idioms [ast-grep:kiln-shipped]; no `as` or `!` [ast-grep:no-type-assertion] [ast-grep:no-non-null-assertion]; TSDoc on every export [oxlint:kiln/require-tsdoc]; unique export names [gate:unique-exports]; the size caps [gate:file-size].
 5. Keep the credits: when `docs/asset-provenance.md` credits the quarry file (the Slot-derived shaders and particles), point its row at the new path in the same change.
 6. Cite the source in docs and [AGENT FIX] messages as `quarry:<path>`; the doc check resolves it at the quarry commit [gate:doc-refs]. Never cite a line number. Code comments say why the code is the way it is, not where it came from.
-7. Switch Fury's imports to the port in a change of its own, and delete the old tree file (in lib/game, or under games/fury/src/legacy/<area>/) once nothing imports it [gate:closure]. Fury's outcome stays the same: `pnpm golden` byte-identical [gate:golden], stills unchanged.
+7. Switch Fury's imports to the port in a change of its own, and delete the old tree file (under games/fury/src/legacy/<area>/) once nothing imports it [gate:closure]. Fury's outcome stays the same: `pnpm golden` byte-identical [gate:golden], stills unchanged.
 8. Run `pnpm test -- <file>` and `pnpm verify:diff` while working, and `pnpm verify` before stopping.

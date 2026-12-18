@@ -1,0 +1,49 @@
+/**
+ * Shared constants of the brawl. Durations are seconds, distances are world
+ * units measured from the pony, which stands at x = 0 on the ground line y = 0.
+ */
+
+/** Fixed simulation step. Every run is a pure function of seed and step count. */
+export const STEP = 1 / 120;
+/**
+ * Outcome version of the sim, stamped on every golden. Bump it, alone in its
+ * commit, when a change makes the same inputs play out differently.
+ */
+export const RULES = 4;
+/** Farthest distance at which a kick still connects. */
+export const REACH = 184;
+/** Outer edge of the zone that grades a kick as perfect. */
+export const SWEET = 118;
+/** Where an attacker stands exactly on its beat. */
+export const STRIKE = 92;
+/** Distance at which an unkicked attacker hurts the pony. */
+export const CONTACT = 68;
+/** Attackers enter the world here, beyond every supported aspect ratio. */
+export const SPAWN = 560;
+/** Lockout of one leg after it kicks at nothing; the other leg stays free. */
+export const WHIFF_LOCK = 0.12;
+/** Minimum gap between two connected kicks of the same leg. */
+export const KICK_LOCK = 0.07;
+/** A tap this early before an attacker enters reach still connects. */
+export const EARLY_GRACE = 0.07;
+/** A tap on a leg that is still locked waits this long for it. */
+export const BUFFER = 0.14;
+/** Seconds of mercy after a hit lands on the pony. */
+export const INVULN = 1.2;
+/** A line drive bowls through attackers this far behind its victim. */
+export const DRIVE_SPAN = 300;
+/** Speed of a line-driven body. */
+export const DRIVE_SPEED = 1500;
+/** Radius of a kicked bomb. */
+export const BLAST = 170;
+/** Seconds a rampage lasts once the rage gauge fills. */
+export const RAMPAGE_TIME = 9;
+/**
+ * A sim time that never comes. It is finite, so state stays plain JSON, and
+ * s.time + NEVER rounds back to NEVER, so it stays later than any sim time.
+ */
+export const NEVER = Number.MAX_VALUE;
+/** Hearts a fresh pony starts with. */
+export const HEARTS = 3;
+/** Beat length used when no soundtrack supplies one (144 BPM). */
+export const DEFAULT_BEAT = 60 / 144;

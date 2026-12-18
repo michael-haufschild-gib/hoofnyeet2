@@ -6,9 +6,9 @@ message: >-
   returning null/undefined/false/[]/{}) is forbidden in shipped code (app/, lib/
   and every package and game src/). Let the error propagate, or handle it
   visibly: return the problem for the player to read, as
-  lib/fury/save.ts#writeFurySave does for the title, or return a typed failure
+  games/fury/src/save/save.ts#writeFurySave does for the title, or return a typed failure
   the caller must branch on. A named fallback, such as
-  lib/fury/save.ts#readFurySave returning the default save for a corrupt one,
+  games/fury/src/save/save.ts#readFurySave returning the default save for a corrupt one,
   needs a test that pins it.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:

@@ -1,0 +1,188 @@
+/**
+ * Fury's pony as a rig: the seven sprites of PonyView
+ * (games/fury/src/view/pony-view.ts) on bones, with the leg hips and size
+ * of games/fury/src/view/pony/pivots.ts and the hoof sole of
+ * quarry:lib/game/renderer/pony-rig.ts. The setup pose is the pony
+ * standing still; ponyPoseLayer adds today's live pose and PONY_MOVES are
+ * the keyed moves played on tracks. The mane is painted on the head, so
+ * the head's lag is the mane's follow-through.
+ */
+
+import type {
+  BoneDef,
+  RegionAttachment,
+  RigDef,
+  SlotDef,
+} from '../../../../packages/rig/src/index';
+import { PONY_MOVES } from './pony-moves';
+
+/** The coats a run puts on the pony, as games/fury/src/content/ponies.ts lists them. */
+export const PONY_COATS = [
+  'buttercup',
+  'bubblegum',
+  'pistachio',
+  'midnight',
+] as const;
+
+/** One coat: its skin's name. */
+export type PonyCoat = (typeof PONY_COATS)[number];
+
+/** The pony's other heads, cells of Fury's faces sheet. */
+export const PONY_FACES = [
+  'wail',
+  'grin',
+  'shades',
+  'skull',
+  'spring',
+  'singed',
+] as const;
+
+/** One of the other heads. */
+export type PonyFace = (typeof PONY_FACES)[number];
+
+/** The leg image's height, px; it is 23 px wide. */
+const LEG_HEIGHT = 58;
+/** The fraction down the leg image that pivots at the hip. */
+const HIP_PIVOT = 0.1;
+/** The hoof's sole, as a fraction down the straight leg image. */
+const SOLE = 0.985;
+/** Hip to sole, px: each leg bone's length. */
+const LEG_LENGTH = LEG_HEIGHT * (SOLE - HIP_PIVOT);
+/** Height of the body's centre above the hooves when standing, px. */
+export const PONY_BODY_Y = -57;
+/** The far legs are drawn darker, behind the torso. */
+const FAR_LEG_TINT = 0xc6bca5ff;
+
+/** The art each region shows in the buttercup coat, which is the art as drawn. */
+const ART = {
+  tail: 'sprites/tail',
+  torso: 'sprites/torso',
+  head: 'sprites/head',
+  offended: 'sprites/offended-head',
+  straightLeg: 'sprites/straightLeg',
+  bentLeg: 'sprites/bentLeg',
+} as const;
+
+/**
+ * The frame a coat paints `frame` as: the art itself for buttercup, else
+ * the copy the view bakes through that coat's palette.
+ */
+export function coatFrame(coat: PonyCoat, frame: string): string {
+  return coat === 'buttercup' ? frame : `coats/${coat}/${frame}`;
+}
+
+function region(
+  frame: string,
+  w: number,
+  h: number,
+  pivot: readonly [number, number] = [0.5, 0.5],
+): RegionAttachment {
+  return { type: 'region', frame, x: 0, y: 0, rotation: 0, w, h, pivot };
+}
+
+/** A leg image, stood back upright against its bone's downward axis. */
+function legImage(frame: string, h: number): RegionAttachment {
+  return { ...region(frame, 23, h, [0.5, HIP_PIVOT]), rotation: -Math.PI / 2 };
+}
+
+/** A leg's attachments: straight, and bent at the knee for a stride's swing. */
+function legs(coat: PonyCoat): Record<string, RegionAttachment> {
+  return {
+    straightLeg: legImage(coatFrame(coat, ART.straightLeg), LEG_HEIGHT),
+    bentLeg: legImage(coatFrame(coat, ART.bentLeg), 53),
+  };
+}
+
+/** Every slot's attachments in one coat. */
+function coatSkin(coat: PonyCoat) {
+  const faces = PONY_FACES.map((face) => [
+    `face:${face}`,
+    region(coatFrame(coat, `faces/${face}`), 86, 87),
+  ]);
+  return {
+    tail: { tail: region(coatFrame(coat, ART.tail), 43, 65) },
+    backLeg1: legs(coat),
+    frontLeg1: legs(coat),
+    torso: { torso: region(coatFrame(coat, ART.torso), 108, 75) },
+    backLeg2: legs(coat),
+    frontLeg2: legs(coat),
+    head: {
+      head: region(coatFrame(coat, ART.head), 71, 87),
+      'offended-head': region(coatFrame(coat, ART.offended), 71, 66),
+      ...Object.fromEntries(faces),
+    },
+  };
+}
+
+/** A bone hung from 'body' at (x, y) in its axes, square to it. */
+function part(name: string, x: number, y: number): BoneDef {
+  return { name, parent: 'body', x, y, rotation: 0, length: 0 };
+}
+
+/** A leg bone from its hip at (x, 5) in body axes, its x axis pointing down the leg to the sole. */
+function leg(name: string, x: number): BoneDef {
+  return {
+    ...part(name, x, 5),
+    rotation: Math.PI / 2,
+    length: LEG_LENGTH,
+  };
+}
+
+/** A slot drawing `attachment` on the bone of the same name. */
+function drawn(name: string, attachment: string): SlotDef {
+  return { name, bone: name, attachment };
+}
+
+/**
+ * The pony. 'root' is where the hooves meet the ground and 'body' is
+ * PonyView's rig container; slots follow PonyView's draw order. Skins:
+ * 'default' is the art as drawn, and each coat has a skin of its own
+ * frames (coatFrame), complete, so composeSkin(r, [coat]) dresses it. The
+ * hats socket sits 6 px behind and 30 px above the head's centre and turns
+ * with it.
+ */
+export const PONY: RigDef = {
+  id: 'pony',
+  bones: [
+    { name: 'root', parent: null, x: 0, y: 0, rotation: 0, length: 0 },
+    { ...part('body', 0, PONY_BODY_Y), parent: 'root' },
+    part('tail', -63, -1),
+    part('torso', 0, 0),
+    part('head', 47, -27),
+    leg('backLeg1', -31),
+    leg('backLeg2', -40),
+    leg('frontLeg1', 27),
+    leg('frontLeg2', 36),
+  ],
+  slots: [
+    drawn('tail', 'tail'),
+    { ...drawn('backLeg1', 'straightLeg'), rgba: FAR_LEG_TINT },
+    { ...drawn('frontLeg1', 'straightLeg'), rgba: FAR_LEG_TINT },
+    drawn('torso', 'torso'),
+    drawn('backLeg2', 'straightLeg'),
+    drawn('frontLeg2', 'straightLeg'),
+    drawn('head', 'head'),
+  ],
+  skins: {
+    default: coatSkin('buttercup'),
+    ...Object.fromEntries(PONY_COATS.map((coat) => [coat, coatSkin(coat)])),
+  },
+  clips: PONY_MOVES,
+  sockets: {
+    hats: { bone: 'head', x: -6, y: -30, rotation: 0 },
+    hoof: {
+      bone: 'frontLeg2',
+      x: LEG_LENGTH,
+      y: 0,
+      rotation: -Math.PI / 2,
+    },
+  },
+};
+
+/** Every frame the pony's skins draw, in every coat. */
+export const PONY_FRAMES: ReadonlySet<string> = new Set(
+  PONY_COATS.flatMap((coat) => [
+    ...Object.values(ART).map((frame) => coatFrame(coat, frame)),
+    ...PONY_FACES.map((face) => coatFrame(coat, `faces/${face}`)),
+  ]),
+);

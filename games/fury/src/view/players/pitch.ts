@@ -8,7 +8,7 @@ import type { FuryArt } from '../art';
 import { wardrobe } from './pages';
 import { Player } from './player';
 
-/** Offset from the centre of the incoming lob to the actor's actual hand. */
+/** A lob keeps the hand's offset. A rising prize keeps the seat's world position. */
 export interface Release {
   x: number;
   y: number;
@@ -48,12 +48,38 @@ export class Pitch {
 
   /** The spent arm hangs briefly at release before the next reach. */
   pose(e: Enemy, d: number, time: number, beat: number) {
+    if (e.kind !== 'thrower') {
+      this.parent.update(e, d, time);
+      this.load(e, time, 1);
+      return;
+    }
     const ready = e.ammo > 0 && e.path.type === 'hold';
     const left = ready ? e.next - lobSpan(beat) - time : 1;
     const wind = Math.min(1, Math.max(0, 1 - left / 0.4));
     const follow = 1 - ease.smoothstep((time - this.last - 0.04) / 0.2);
     this.parent.update(e, d, time, Math.max(wind, follow));
     if (wind >= 0.15) this.load(e, time, wind);
+  }
+
+  /** A passenger keeps wriggling even when its carrier is pinned. */
+  get grip() {
+    return this.held;
+  }
+
+  /** Preserve the upright carrier’s actual position and squeeze on separation. */
+  take() {
+    const part = this.held;
+    if (!part) return null;
+    const { view } = part;
+    const body = this.parent.view;
+    view.position.set(
+      body.x + body.scale.x * view.x,
+      body.y + body.scale.y * view.y,
+    );
+    view.scale.set(body.scale.x * view.scale.x, body.scale.y * view.scale.y);
+    view.removeFromParent();
+    this.held = null;
+    return { part, scale: actorDef(this.round).h / 100 };
   }
 
   /** Resample the exact release, even if that tick fell between two draws. */

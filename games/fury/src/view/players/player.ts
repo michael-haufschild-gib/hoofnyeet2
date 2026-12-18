@@ -14,6 +14,8 @@ import { type ActorId, isBank } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
 import { booking } from './roles';
 
+const INHALE = 0.55;
+
 function picture(pieces: readonly Texture[], name: string) {
   const cell = pieces[Number(name)];
   if (!cell) throw new RangeError('Missing costume cell ' + name);
@@ -64,8 +66,19 @@ export class Player {
         : (time - e.born) / cycle.period;
     this.run.time = phase + e.uid * 0.371;
     this.near.time = ease.smoothstep((340 - d) / 265);
-    if (this.reaction)
-      this.reaction.time = isBank(e.actor) ? (5 - e.flips) / 5 : charge;
+    if (this.reaction) {
+      if (isBank(e.actor)) this.reaction.time = (5 - e.flips) / 5;
+      else if (e.kind === 'bellows')
+        this.reaction.time = INHALE * ease.smoothstep((395 - d) / 245);
+      else this.reaction.time = charge;
+    }
+    this.solve();
+  }
+
+  /** Blow out the last breath while the shoe squeezes the moving part. @hot */
+  exhale(t: number) {
+    if (!this.reaction) return;
+    this.reaction.time = INHALE + 0.3 * ease.outCubic(t * 2.5) + 0.15 * t;
     this.solve();
   }
 

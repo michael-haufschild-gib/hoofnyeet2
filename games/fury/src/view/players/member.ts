@@ -1,9 +1,11 @@
 import { type Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import { CONTACT_TIME } from '../pony/strike';
 import { PERCH } from '../../sim/combat/blast';
 import { type EnemyPlacement, sampleEnemy } from '../../sim/combat/paths';
 import { hasAct } from '../../sim/content/bosses';
 import { bossAmmo, realmAt } from '../../sim/content/realms';
+import { isSprung, partnerOf } from '../../sim/content/venues';
 import {
   actorDef,
   type ActorDef,
@@ -24,6 +26,12 @@ import { PERFORMERS } from './roles';
 import { approachDepth, approachFloor, approachLane } from './runway';
 
 type Picture = Sprite | SunDisc['view'];
+
+function loadFor(s: FuryState, e: Enemy) {
+  if (e.kind === 'thrower') return realmAt(s.route, s.stop).shot;
+  if (e.kind === 'bearer' || e.kind === 'spring') return partnerOf(e.actor);
+  return null;
+}
 
 function picture(e: Enemy, art: FuryArt) {
   const actor = e.actor;
@@ -75,10 +83,9 @@ export class CastMember {
     this.lane = approachLane(s, e);
     this.sprite.label = e.actor;
     this.sprite.zIndex = e.kind === 'boss' ? 3 : this.lane;
+    const load = loadFor(s, e);
     this.pitch =
-      e.kind === 'thrower' && player instanceof Player
-        ? new Pitch(player, art, realmAt(s.route, s.stop).shot)
-        : null;
+      load && player instanceof Player ? new Pitch(player, art, load) : null;
   }
 
   /** A point on painted flesh in the costume’s local axes, relative to its pivot. */
@@ -129,6 +136,13 @@ export class CastMember {
     shadow.scale.set(size);
   }
 
+  private act(e: Enemy, actor: Player, time: number, beat: number) {
+    if (this.pitch) this.pitch.pose(e, this.at.d, time, beat);
+    else if (e.path.type === 'lob' || isSprung(e.actor))
+      actor.flail(time * 2.2);
+    else actor.update(e, this.at.d, time);
+  }
+
   private perform(
     e: Enemy,
     time: number,
@@ -150,16 +164,31 @@ export class CastMember {
     const floor = rolling
       ? this.lane - alleyRise(depth)
       : approachFloor(e, this.lane, depth, at.d, span);
-    if (this.pitch) this.pitch.pose(e, at.d, time, beat);
-    else if (e.path.type === 'lob') actor.flail(time * 2.2);
-    else actor.update(e, at.d, time);
+    this.act(e, actor, time, beat);
     if (this.release) carryLob(e, time, this.release, at, span);
     this.x = at.x - at.side * depth;
     this.y = floor - at.y - tall * 0.47;
     sprite.scale.set(scale * flip * yaw, scale);
     sprite.rotation = flightTurn(e, time, 0);
+    if (this.release && e.path.type === 'arc')
+      this.spring(e.path, time, this.release);
     shadow.position.set(this.x, floor);
     shadow.scale.set((tall / 110) * Math.max(0.26, 1 - at.y / 385));
+  }
+
+  /** The foot held the loaded spring for six ticks. Catch up by the crest. */
+  private spring(
+    path: Extract<Enemy['path'], { type: 'arc' }>,
+    time: number,
+    seat: Release,
+  ) {
+    const t = ease.linear(
+      (time - path.at - CONTACT_TIME) / (path.span * 0.43 - CONTACT_TIME),
+    );
+    const u = 1 - t;
+    this.x += (seat.x - this.x) * u;
+    this.y += (seat.y - this.y) * u * u;
+    this.sprite.rotation *= t;
   }
 
   /** Charge with the weapon out in front. A large chassis must not drive through the pony. */

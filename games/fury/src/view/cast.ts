@@ -47,12 +47,12 @@ export class CastView {
     held?: Player,
   ): CastMember {
     const prior = this.members.get(e.uid);
-    if (prior) {
-      if (prior.actor === e.actor) return prior;
-      // A discharged spring keeps its ticket for the catch on the far side.
-      this.drop(e.uid);
-    }
-    const member = new CastMember(this.art, s, e, undead, held);
+    if (prior?.actor === e.actor) return prior;
+    // A discharged spring keeps its ticket for the catch on the far side.
+    const rider = prior?.pitch?.take()?.part;
+    if (prior) this.drop(e.uid);
+    const member = new CastMember(this.art, s, e, undead, rider ?? held);
+    if (rider) member.release = { x: rider.view.x, y: rider.view.y };
     this.layer.addChild(member.sprite);
     this.shadows.addChild(member.shadow);
     this.members.set(e.uid, member);
@@ -122,7 +122,8 @@ export class CastView {
       const held = this.blows.held(e.uid) ? this.members.get(e.uid) : null;
       const member =
         held ?? this.join(s, e, e.kind === 'boss' && e.actor === guest);
-      if (!held) {
+      if (held) held.pitch?.grip?.flail(time * 2.2);
+      else {
         member.place(s, e, time, span);
         this.blows.follow(e.uid);
       }
@@ -151,10 +152,14 @@ export class CastView {
   private helmet(e: Enemy, member: CastMember) {
     this.helmeted.add(e.uid);
     const { sprite } = member;
+    const cap =
+      e.kind === 'spring' || e.kind === 'bearer'
+        ? member.pitch?.grip?.view
+        : undefined;
     this.tins.hold(e.uid, {
-      x: member.x,
-      y: member.y,
-      tall: member.def.h * e.size,
+      x: member.x + (cap?.x ?? 0) * sprite.scale.x,
+      y: member.y + Math.min(0, cap?.y ?? 0) * sprite.scale.y,
+      tall: cap ? 100 * cap.scale.y * sprite.scale.y : member.def.h * e.size,
       lean: sprite.rotation,
       alpha: sprite.alpha,
       lane: sprite.zIndex,
@@ -193,6 +198,11 @@ export class CastView {
   where(uid: number) {
     const member = this.members.get(uid);
     return member ? { x: member.x, y: member.y, h: member.def.h } : null;
+  }
+
+  /** Peel the moving load off its porter before the corpse changes layers. */
+  handOver(uid: number) {
+    return this.members.get(uid)?.pitch?.take() ?? null;
   }
 
   /** Pass an actor to the short-lived effects layer, preserving the running pose. */

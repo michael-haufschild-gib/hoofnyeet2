@@ -1,10 +1,9 @@
 import { ease } from '../../../../../packages/core/src/index';
-import { actorDef } from '../../sim/content/roster';
-import { venueAt } from '../../sim/content/venues';
-import { DRIVE_SPEED } from '../../sim/tuning';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import { DRIVE_SPAN, DRIVE_SPEED } from '../../sim/tuning';
+import type { FuryEvent, FuryState, Missile } from '../../sim/types/types';
 import { pictureOf } from '../gear/acts';
 import type { Show } from '../show';
+import { laneDepth, laneRise } from './runway';
 
 type Contact = Extract<FuryEvent, { type: 'stage' }>;
 
@@ -64,18 +63,18 @@ function feather(show: Show, ev: Contact, i: number) {
 }
 
 /** The grate is under the rider as it crests, irrespective of the initial camera width. */
-function geyser(show: Show, ev: Contact) {
+function geyser(show: Show, ev: Contact, floor: number) {
   const grate = prop(show, 4, 104);
   const spout = prop(show, 5, 195);
   show.machinery.play(0.56, grate, (k) => {
-    grate.position.set(ev.x, 7);
+    grate.position.set(ev.x, floor + 7);
     grate.scale.y = 0.4 * ease.outCubic(k * 12);
     grate.alpha = 1 - ease.smoothstep((k - 0.7) / 0.3);
   });
   spout.anchor.y = 0.92;
   show.machinery.play(0.47, spout, (k) => {
     const reach = 0.64 + ease.outCubic(k * 7) * 0.85;
-    spout.position.set(ev.x, 2);
+    spout.position.set(ev.x, floor + 2);
     spout.scale.set(ev.side * (0.59 + Math.sin(k * 20) * 0.14), reach);
     spout.rotation = -ev.side * (0.19 * k + 0.08);
     spout.alpha = 0.73 * (1 - ease.smoothstep((k - 0.26) / 0.74));
@@ -110,7 +109,7 @@ function spring(show: Show, ev: Contact) {
   show.machinery.play(0.44, bolt, (k) => {
     const pop = ease.outCubic(k * 6);
     const settle = ease.smoothstep((k - 0.24) / 0.76);
-    bolt.position.set(ev.x, 4);
+    bolt.position.set(ev.x, 4 - ev.y);
     bolt.scale.set(
       ev.side * (0.8 - 0.2 * pop),
       0.27 + 0.88 * pop - 0.97 * settle,
@@ -122,27 +121,54 @@ function spring(show: Show, ev: Contact) {
 
 /** Follow the ejected load through real hits and retire it as soon as it stops traveling. */
 function fling(show: Show, s: FuryState, ev: Contact) {
-  const cargo = venueAt(s.route, s.stop).resident?.partner;
+  const cargo = show.cast.handOver(ev.uid);
   if (!cargo) return;
-  const picture = pictureOf(show.art.actor(cargo), actorDef(cargo).h);
-  const y = -ev.y - 98;
-  const from = Math.abs(ev.x);
-  let last = from;
-  let spent = -1;
-  const side = ev.side;
-  picture.label = cargo;
-  show.extras.play(0.54, picture, (k) => {
-    const missile = s.missiles.find((m) => m.uid === ev.uid && !m.bounced);
-    if (missile) last = missile.d;
-    else if (spent < 0) spent = k;
-    const coast = spent < 0 ? 0 : k - spent;
-    const at = last + coast * DRIVE_SPEED * 0.42;
+  const { part, scale } = cargo;
+  const picture = part.view;
+  let { x, y } = picture;
+  const w = picture.scale.x,
+    h = picture.scale.y;
+  const pass = (s.mods.driveSpan * DRIVE_SPAN) / DRIVE_SPEED;
+  const duration = (s.mods.rubber ? 2 : 1) * pass + 0.16;
+  const track = (m: Missile) => m.uid === ev.uid;
+  let start = s.time;
+  let last = Math.abs(ev.x);
+  let spent = 0;
+  let side = ev.side;
+  let vault = 0;
+  show.extras.play(duration, picture, (k) => {
+    if (k === 0) return;
+    const missile = s.missiles.find(track);
+    if (missile && missile.side !== side) {
+      // Rubber Bones switches lanes. Vault over Buttercup from the last visible frame.
+      x = picture.x;
+      y = picture.y;
+      start = s.time;
+      side = missile.side;
+      vault = 157;
+    }
+    if (missile) {
+      last = missile.d;
+      spent = k;
+    }
+    const coast = (k - spent) * duration;
+    const at = last + coast * DRIVE_SPEED * 0.78;
+    const depth = laneDepth(show.stage.layout.span, at);
+    const t = ease.linear((s.time - start) / 0.068);
+    const fly = ease.outCubic(t);
+    const hop = 4 * vault * t * (1 - t);
+    part.flail(s.time * 2.2);
     picture.position.set(
-      side * at,
-      y + ease.outCubic((at - from) / 85) * (-47 - y) - 80 * coast,
+      x + (side * (at - depth) - x) * fly,
+      y + (-47 - laneRise(depth) - y) * fly - 150 * coast - hop,
     );
-    picture.rotation = side * k * 17;
-    picture.alpha = Math.min(1, (1 - k) * 4, Math.max(0, 1 - coast * 5));
+    const release = ease.outCubic((k * duration) / 0.068);
+    picture.scale.set(
+      w + (Math.sign(w) * scale - w) * release,
+      h + (scale - h) * release,
+    );
+    picture.rotation = ev.side * k * duration * 31;
+    picture.alpha = 1 - ease.smoothstep(coast / 0.12);
   });
 }
 
@@ -163,11 +189,24 @@ function unpin(show: Show, ev: Contact) {
   }
 }
 
+/** A press can already have swallowed the actor when the stage gets its cue. */
+function onBank(show: Show, ev: Contact) {
+  const body = show.cast.where(ev.uid);
+  if (body) return { ...ev, x: body.x, y: -body.y - body.h * 0.47 };
+  if (ev.action === 'pop') return ev;
+  const depth = laneDepth(
+    show.stage.layout.span,
+    Math.abs(ev.x),
+    ev.action === 'yank',
+  );
+  return { ...ev, x: ev.x - ev.side * depth, y: ev.y + laneRise(depth) };
+}
+
 /** Props follow real contact events. The scenery never gets to invent an attack. */
-export function stageMachinery(show: Show, s: FuryState, ev: Contact) {
+export function stageMachinery(show: Show, s: FuryState, cue: Contact) {
+  if (cue.action === 'carry') return fling(show, s, cue);
+  const ev = onBank(show, cue);
   switch (ev.action) {
-    case 'carry':
-      return fling(show, s, ev);
     case 'yank':
       return unpin(show, ev);
     case 'spring':
@@ -175,7 +214,7 @@ export function stageMachinery(show: Show, s: FuryState, ev: Contact) {
     case 'press':
       return press(show, ev);
     case 'lift':
-      return geyser(show, ev);
+      return geyser(show, ev, cue.y - ev.y);
     case 'shove':
     case 'pop':
     case 'gust':

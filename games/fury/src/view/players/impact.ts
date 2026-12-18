@@ -1,5 +1,6 @@
-import type { Container } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import type { CastMember } from './member';
+import { Player } from './player';
 import type { FuryEvent, Side } from '../../sim/types/types';
 import type { PonyView } from '../pony-view';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
@@ -12,7 +13,7 @@ export type Collision = Extract<
   { type: 'hit' | 'hurt' | 'block' | 'bonk' }
 >;
 type Place = { x: number; y: number };
-type Target = Place & { sprite: Container; shadow: Container };
+type Target = Pick<CastMember, 'x' | 'y' | 'sprite' | 'shadow' | 'player'>;
 type Kind = 'shoe' | 'splash' | 'ram' | 'repel';
 
 const CONTACT_DEPTH: Record<Kind, number> = {
@@ -32,6 +33,7 @@ class Blow {
   private readonly side: Side;
   private readonly pony: PonyView;
   private readonly flank: Place;
+  private readonly bellows: Player | null;
   private readonly origin: Place;
   private readonly radius: number;
   private readonly size: Place;
@@ -71,7 +73,13 @@ class Blow {
     this.c = Math.cos(this.rotation);
     this.s = Math.sin(this.rotation);
     this.upright = Math.abs(this.c) >= Math.abs(this.s);
-    this.flank = { x: flank.x * sprite.scale.x, y: flank.y * sprite.scale.y };
+    this.flank = flank;
+    this.bellows =
+      ev.type === 'hit' &&
+      ev.kind === 'bellows' &&
+      member.player instanceof Player
+        ? member.player
+        : null;
     const pressure = ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
     // A heavy chassis takes most of its blow in the joints.
     this.force = h < 180 ? pressure : pressure * 0.45;
@@ -83,13 +91,16 @@ class Blow {
     const { member, side, flank, c, s, point } = this;
     const { sprite } = member;
     const t = ease.smoothstep(this.age / CONTACT_TIME);
+    this.bellows?.exhale(t);
     const pressure = this.force * (1 - t * 0.87);
     const narrow = 1 - pressure;
     const bulge = 1 + pressure * 0.53;
     const kx = this.upright ? narrow : bulge;
     const ky = this.upright ? bulge : narrow;
-    const dx = flank.x * kx * c - flank.y * ky * s;
-    const dy = flank.x * kx * s + flank.y * ky * c;
+    const x = flank.x * this.size.x * kx,
+      y = flank.y * this.size.y * ky;
+    const dx = x * c - y * s;
+    const dy = x * s + y * c;
     const ram = this.kind === 'ram' || this.kind === 'repel';
     const drive = side * pressure * this.radius;
     member.x = ram ? side * (46 - 8 * t) - dx : this.origin.x + drive;
@@ -110,6 +121,7 @@ class Blow {
 
   private restore() {
     const sprite = this.member.sprite;
+    this.bellows?.exhale(1);
     sprite.scale.copyFrom(this.size);
     sprite.zIndex = this.z;
   }

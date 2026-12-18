@@ -257,7 +257,18 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   expect(trouble.errors).toEqual([]);
 });
 
-test('after two Suns the painted sky keeps its daylight above the banner with a full-strength cloak mutator', async ({
+/** A splat can cover one part of this strip. The damage vignette must leave the rest in daylight. */
+function shadowedSky(before: Grey, after: Grey, layout: Layout) {
+  const row = Math.round((layout.board.bottom + layout.sky.top) / 2);
+  let dimmed = 0;
+  for (let x = 0; x < before.width; x++) {
+    const i = row * before.width + x;
+    if ((before.data[i] ?? 0) - (after.data[i] ?? 0) > 20) dimmed++;
+  }
+  return dimmed / before.width;
+}
+
+test('after two Suns the painted sky stays bright with cloaked enemies, on impact and down to the last heart', async ({
   page,
   context,
 }, info) => {
@@ -286,4 +297,21 @@ test('after two Suns the painted sky keeps its daylight above the banner with a 
     layout,
   );
   expect(skyDimming(shot, painted, layout)).toBeLessThan(15);
+
+  const idle = recordFury(
+    { seed: 11, resume: save.run },
+    () => {},
+    (s) => s.pony.hearts === 1,
+  );
+  // Catch the wound itself and the standing warning, both before the next hit can land.
+  for (const delay of [2, 96]) {
+    await seekTick(page, idle.end + delay);
+    expect((await furyState(page)).pony.hearts).toBe(1);
+    const hurt = await stageGrey(
+      page,
+      layout,
+      stillPath(info.project.name, 'last-heart-dawn-' + delay),
+    );
+    expect(shadowedSky(shot, hurt, layout)).toBeLessThan(0.33);
+  }
 });

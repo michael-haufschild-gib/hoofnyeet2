@@ -1,4 +1,6 @@
 import { Sprite, type Container, type Texture } from 'pixi.js';
+import type { FuryArt } from '../art';
+import type { PartSheet } from '../players/program';
 
 interface Act {
   age: number;
@@ -16,6 +18,21 @@ export function pictureOf(texture: Texture, height: number) {
   sprite.anchor.set(0.5);
   sprite.scale.set(height / Math.max(1, texture.height));
   return sprite;
+}
+
+/** A joint cut from a costume page, centred until the act sets its pivot. */
+export function stuntProp(
+  art: FuryArt,
+  page: PartSheet,
+  layer: Container,
+  i: number,
+  height: number,
+  label: string,
+) {
+  const part = pictureOf(art.cutout(page, i), height);
+  part.label = label;
+  layer.addChild(part);
+  return part;
 }
 
 /** Short-lived pictures, each posed by how far through its life it is. */

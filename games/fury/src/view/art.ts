@@ -89,6 +89,8 @@ const MUGS = [
 
 /** Pictures the supers and the scenery need whatever the world. */
 const EXTRAS = [
+  costumePath('aftershock'),
+  costumePath('shitstorm'),
   costumePath('forelock'),
   '/arcade/stunts.webp',
   '/art/sprites/helmet.webp',

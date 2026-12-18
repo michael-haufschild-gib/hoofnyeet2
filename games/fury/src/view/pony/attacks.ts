@@ -1,5 +1,6 @@
 import {
   attachmentAt,
+  channelAt,
   playClip,
   type Pose,
   type Rig,
@@ -139,6 +140,9 @@ export class PonyAttacks {
   private readonly heels: Swing;
   private lastSide: Side = -1;
   private readonly head: number;
+  private readonly buck: number;
+  private readonly duck: number;
+  private recoil = 0;
   private faceAt = -120;
   private face = -1;
   private showFace = false;
@@ -151,6 +155,8 @@ export class PonyAttacks {
     this.special = playClip(this.tracks, this.tracks.length, null);
     this.heels = new Swing(this.tracks);
     this.head = slotAt(rig, 'head');
+    this.buck = channelAt(rig, 'body', 'rotate');
+    this.duck = channelAt(rig, 'head', 'rotate');
   }
 
   /** Start the correct leg on the tap's actual tick, even between draws. */
@@ -181,12 +187,28 @@ export class PonyAttacks {
     }
     this.body.seek(s.step, move ? 0 : this.weight);
     this.heels.seek(s.step, 1);
+    this.recoil =
+      move?.id === 'dung' && this.heels.tick >= move.startTick
+        ? craneRecoil(s.step - this.heels.tick) * special.alpha
+        : 0;
     this.showFace = !move && s.step - this.body.tick < 39;
   }
 
   /** Write all tracks together, leaving flinch and swagger to the live layer. */
   sample(p: Pose) {
     sample(this.rig, this.tracks, 0, p);
+    if (this.recoil) {
+      p.local[this.buck] = (p.local[this.buck] ?? 0) + 0.19 * this.recoil;
+      p.local[this.duck] = (p.local[this.duck] ?? 0) - 0.31 * this.recoil;
+    }
     if (this.showFace) p.attachment[this.head] = this.face;
   }
+}
+
+/** Throw the neck back on contact, then tuck the chin before the next tap. */
+function craneRecoil(age: number) {
+  if (age >= 20) return 0;
+  if (age <= 4) return 0.36 + 0.16 * age;
+  const t = (age - 4) / 16;
+  return (1 - t) * Math.cos(1.36 * Math.PI * t);
 }

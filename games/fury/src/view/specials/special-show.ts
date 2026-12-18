@@ -3,11 +3,12 @@ import { specialReady } from '../../sim/combat/charge';
 import { SPECIAL_TICKS, specialReach } from '../../sim/combat/special';
 import type { SpecialAttack } from '../../sim/types/special';
 import { STEP } from '../../sim/tuning';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { pictureOf } from '../gear/acts';
 import type { Show } from '../show';
 import type { FuryStage } from '../stage';
+import { Aftershock } from './aftershock';
 import { BlackBelt } from './black-belt';
 import { Fault } from './fault';
 import { Rotor } from './rotor';
@@ -79,18 +80,32 @@ export function specialHit(
  * its radius. Sampling that same interval keeps both lanes true after a hitch.
  */
 export class SpecialShow {
+  private readonly aftermath: Aftershock;
   private readonly fault: Fault;
   private readonly duel: BlackBelt;
   private readonly rotor: Rotor;
+  private readonly taps: Record<Side, number> = { [-1]: -1, 1: -1 };
   private start = -1;
+  private dragon: 'coiled' | 'out' | 'burst' = 'coiled';
 
   constructor(stage: FuryStage, art: FuryArt) {
+    this.aftermath = new Aftershock(stage.decor, art);
     this.fault = new Fault(stage, art);
     this.duel = new BlackBelt(stage, art);
     this.rotor = new Rotor(stage, art);
   }
 
-  /** The end of an attack or death clears its props on this very frame. */
+  /** Two thumbs can land together between rendered frames. Keep the arc of each strike. */
+  strike(ev: FuryEvent, tick: number) {
+    if (ev.type === 'kick' || ev.type === 'super') this.taps[ev.side] = tick;
+  }
+
+  private snap(side: Side, tick: number) {
+    const at = this.taps[side];
+    return at < this.start ? 0 : Math.max(0, 1 - (tick - at) / 16);
+  }
+
+  /** After the last active frame only ballistic debris can remain. */
   update(show: Show, s: FuryState, renderTime: number) {
     const move = s.phase === 'dead' ? undefined : s.meter.special;
     const current = move?.startTick ?? -1;
@@ -101,17 +116,52 @@ export class SpecialShow {
       this.duel.visible = move?.id === 'dung';
       this.rotor.visible = move?.id === 'copter';
     }
-    if (!move) return;
     const offset = Math.max(0, Math.min(1, (renderTime - s.time) / STEP));
+    const live = s.phase === 'wave' || s.phase === 'boss' || s.phase === 'lull';
+    this.aftermath.seek(s.step + offset, show.stage.layout.span, move, live);
+    if (!move) return;
     const t = Math.min(1, (s.step + offset - current) / SPECIAL_TICKS[move.id]);
     const reach = specialReach(move.id, t);
     switch (move.id) {
       case 'quake':
         return this.fault.pose(show, t, reach, fresh);
       case 'dung':
-        return this.duel.pose(t, reach);
+        return this.kiai(show, s.step + offset, t, reach, fresh);
       case 'copter':
         return this.rotor.pose(show.pony, t, reach);
     }
+  }
+
+  private kiai(
+    show: Show,
+    tick: number,
+    t: number,
+    reach: number,
+    fresh: boolean,
+  ) {
+    if (fresh) {
+      this.dragon = 'coiled';
+      show.cues.play('bowel-solo');
+    }
+    if (this.dragon === 'coiled' && t >= 0.36) {
+      this.dragon = 'out';
+      show.cues.play('stool-dragon');
+      show.stage.shake(0.34);
+      show.arena.crowd.cheer(0);
+    }
+    if (this.dragon === 'out' && t >= 0.87) {
+      this.dragon = 'burst';
+      show.cues.play('smack');
+      show.stage.shake(0.29);
+      show.gore.spray(0, -174, 0x97340f, 18, 0, 0.74);
+      show.gore.spray(0, -174, 0xffce34, 8, 0, 0.54);
+    }
+    this.duel.pose(
+      t,
+      reach,
+      show.stage.layout.span,
+      this.snap(-1, tick),
+      this.snap(1, tick),
+    );
   }
 }

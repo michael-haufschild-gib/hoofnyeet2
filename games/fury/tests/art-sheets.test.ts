@@ -310,6 +310,8 @@ void test('all moving props and prizes have four clear pixels around every joint
     'cast/spares',
     'cast/workshop',
     'cast/forelock',
+    'cast/aftershock',
+    'cast/shitstorm',
   ]) {
     assert.deepEqual(await inspectCells(sheet, 144, 4, 3, 0.04), [576, 432]);
     assert.ok(

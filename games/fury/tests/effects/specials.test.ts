@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { specialReach, SPECIAL_TICKS } from '../../src/sim/combat/special';
+import type { SpecialAttack } from '../../src/sim/types/special';
+import { Litter } from '../../src/view/arena/litter';
+import { FuryArt } from '../../src/view/art';
+import { laneDepth, laneRise } from '../../src/view/players/runway';
+import { Aftershock } from '../../src/view/specials/aftershock';
+import { BlackBelt } from '../../src/view/specials/black-belt';
+
+function rehearsal(t: TestContext) {
+  const decor = new Litter().view;
+  const fx = new Litter().view;
+  const art = new FuryArt();
+  const part = (name: string) => {
+    const joint = decor.getChildByLabel(name, true);
+    if (!joint) throw new Error('Missing part ' + name);
+    return joint;
+  };
+  t.after(() => {
+    fx.destroy({ children: true });
+    decor.destroy({ children: true });
+    art.dispose();
+  });
+  return { decor, fx, art, part };
+}
+
+const QUAKE: SpecialAttack = {
+  id: 'quake',
+  caught: [],
+  startTick: 120,
+  atHit: 5,
+};
+
+void test('Assquake lands both cheeks on tick 39 then separates the sheep, door, sports page and toilet', (t) => {
+  const { decor, art, part } = rehearsal(t);
+  const act = new Aftershock(decor, art);
+  act.seek(139, 290, QUAKE, true);
+  const gold = part('the golden arse');
+  const door = part('hinge');
+  assert.ok(gold.y < -120);
+  assert.ok(door.scale.x > 0);
+  const tail = part('gilded tail').rotation;
+  act.seek(159, 290, QUAKE, true);
+  assert.equal(gold.y, 4);
+  assert.ok(Math.abs(part('gilded tail').rotation - tail) > 0.15);
+  assert.ok(door.scale.x < 0);
+  assert.equal(part('basalt').visible, false);
+  act.seek(178, 290, QUAKE, true);
+  assert.equal(part('basalt').visible, true);
+  assert.ok(part('reader').y < -105);
+  assert.ok(part('gazette').x < -41);
+  assert.ok(door.x > 31);
+  act.seek(120 + SPECIAL_TICKS.quake, 290, undefined, true);
+  const reader = part('reader');
+  const seat = part('porcelain');
+  assert.ok(reader.y < -220);
+  assert.ok(seat.y > -160);
+  assert.equal(gold.visible, true);
+  act.seek(229, 290, undefined, true);
+  assert.equal(gold.visible, false);
+  assert.equal(part('aftershock').visible, true);
+  assert.ok(reader.rotation < -2.8);
+  act.seek(291, 290, undefined, true);
+  assert.equal(part('aftershock').visible, false);
+});
+
+void test('Assquake keeps the same flight after skipped frames and clears flying props on death or a fresh move', (t) => {
+  const { decor, art, part } = rehearsal(t);
+  const act = new Aftershock(decor, art);
+  const flight = () =>
+    ['reader', 'porcelain', 'gilded tail', 'gazette', 'hinge'].map((name) => {
+      const joint = part(name);
+      return [joint.x, joint.y, joint.rotation];
+    });
+  for (let i = 120; i <= 198; i++) act.seek(i, 510, QUAKE, true);
+  const full = flight();
+  act.seek(199, 510, undefined, false);
+  assert.equal(part('aftershock').visible, false);
+  act.seek(120, 290, QUAKE, true);
+  act.seek(198, 510, QUAKE, true);
+  assert.deepEqual(flight(), full);
+  act.seek(204, 510, { ...QUAKE, id: 'dung', startTick: 204 }, true);
+  assert.equal(part('aftershock').visible, false);
+  act.seek(205, 510, undefined, true);
+  assert.equal(part('aftershock').visible, false);
+});
+
+void test('Dung Fu kicks both ways from the banked track and responds to each parry on its own side', (t) => {
+  const stage = rehearsal(t);
+  const { decor, fx, art, part } = stage;
+  const duet = new BlackBelt(stage, art);
+  const act = part('dung-fu');
+  const cuts = fx.getChildByLabel('parries');
+  if (!cuts) throw new Error('Missing parry arcs');
+  assert.equal(cuts.children.length, 2);
+  assert.equal(act.visible, false);
+  duet.visible = true;
+  const at = 0.25;
+  const reach = specialReach('dung', at);
+  duet.pose(at, reach, 290, 0, 1);
+  assert.deepEqual(
+    act.children.map((c) => c.scale.x),
+    [-1, 1],
+  );
+  assert.deepEqual(
+    cuts.children.map((c) => c.visible),
+    [false, true],
+  );
+  const [left, right] = act.children;
+  if (!left || !right) throw new Error('Both dancers need a lane');
+  const depth = laneDepth(290, reach);
+  assert.equal(left.y, -laneRise(depth));
+  assert.equal(right.y, left.y);
+  assert.equal(part('takeoff').x, reach - depth - 17);
+  assert.equal(part('stool dragon').visible, false);
+  const pivot = part('high kick').rotation;
+  const grip = part('corn').rotation;
+  duet.pose(0.3, specialReach('dung', 0.3), 290, 1, 0);
+  assert.ok(Math.abs(pivot - part('high kick').rotation) > 0.1);
+  assert.ok(Math.abs(grip - part('corn').rotation) > 0.1);
+  assert.deepEqual(
+    cuts.children.map((c) => c.visible),
+    [true, false],
+  );
+  duet.pose(0.35, specialReach('dung', 0.35), 290, 1, 1);
+  assert.deepEqual(
+    cuts.children.map((c) => c.visible),
+    [true, true],
+  );
+  duet.visible = false;
+  assert.deepEqual([act.visible, cuts.visible], [false, false]);
+  assert.equal(decor.children.length, 1);
+});
+
+void test('Dung Fu transfers both fighters to hinged jaws that carry the outer strike back home', (t) => {
+  const stage = rehearsal(t);
+  const { art, part } = stage;
+  const duet = new BlackBelt(stage, art);
+  duet.visible = true;
+  duet.pose(0.48, specialReach('dung', 0.48), 640, 0, 0);
+  assert.equal(part('sensei').visible, false);
+  assert.equal(part('stool dragon').visible, true);
+  const head = part('snout');
+  const far = head.x;
+  const tail = part('vertebra');
+  const tip = tail.y;
+  assert.ok(far > 210);
+  duet.pose(0.74, specialReach('dung', 0.74), 640, 0, 0);
+  assert.ok(head.x < far - 54);
+  assert.ok(Math.abs(tip - tail.y) > 12);
+  const hinge = part('jut');
+  const mouth = hinge.rotation;
+  duet.pose(0.74, specialReach('dung', 0.74), 640, 1, 0);
+  assert.ok(Math.abs(mouth - hinge.rotation) > 0.25);
+  assert.ok(part('hawk').scale.x > 1);
+  assert.equal(part('dung-fu').children.length, 2);
+});

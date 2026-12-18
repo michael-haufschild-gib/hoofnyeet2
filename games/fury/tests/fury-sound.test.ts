@@ -83,12 +83,12 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('every rule of FURY_CUES, 142 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
+void test('all 144 rules of FURY_CUES play an effect loaded before the first wave', () => {
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    142,
+    144,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),

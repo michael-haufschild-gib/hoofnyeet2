@@ -232,6 +232,36 @@ void test('Assquake sits on tick 39 under alternating whiffs, its rear hoof stay
   assert.equal(s.meter.special, undefined);
 });
 
+void test('Dung Fu lets a new tap buck the shoulders and neck without interrupting the crane stance', () => {
+  const strike = fight();
+  const hold = fight();
+  for (const act of [strike, hold]) {
+    act.s.tally.hits = 10;
+    act.s.tally.lastSpecial = { uses: 1, atHit: 5 };
+    act.step('S');
+    while (act.s.step < 48) act.step();
+  }
+  const angle = (bone: string) => {
+    const i = channelAt(rig, bone, 'rotate');
+    return (strike.p.local[i] ?? 0) - (hold.p.local[i] ?? 0);
+  };
+  for (let tick = 0; tick <= 21; tick++) {
+    if (tick === 0) strike.step('R');
+    else strike.step();
+    hold.step();
+    strike.draw();
+    hold.draw();
+    if (tick === 4) {
+      assert.ok(angle('body') > 0.1);
+      assert.ok(angle('head') < -0.15);
+      assert.equal(attachment(strike.p, 'head'), 'face:bubble');
+    }
+    for (const foot of FEET) assert.ok(sole(strike.p, foot).y <= 1);
+  }
+  assert.equal(angle('body'), 0);
+  assert.equal(angle('head'), 0);
+});
+
 void test('Dung Fu and Meat Copter change faces and strike with distinct limbs while their attacks are active', () => {
   function faces(uses: number, ticks: readonly number[]) {
     const { p, s, step, draw } = fight();

@@ -1,0 +1,94 @@
+import { Container, type Texture } from 'pixi.js';
+import { createScope, ease } from '../../../../../packages/core/src/index';
+import {
+  createPose,
+  IDENTITY_AFFINE,
+  playClip,
+  sample,
+  solveWorld,
+  solveSocket,
+  type Track,
+} from '../../../../../packages/rig/src/index';
+import { RigView } from '../../../../../packages/rig-pixi/src/index';
+import { type ActorId, isBank } from '../../sim/content/roster';
+import type { Enemy } from '../../sim/types/types';
+import { booking } from './roles';
+
+function picture(pieces: readonly Texture[], name: string) {
+  const cell = pieces[Number(name)];
+  if (!cell) throw new RangeError('Missing costume cell ' + name);
+  return cell;
+}
+
+/**
+ * A single actor. The walk, look and reaction all keep their own time.
+ * Pose coordinates are in hundredths of its standing height, before facing
+ * and flight. There is no pose advance to catch up after a missed frame.
+ */
+export class Player {
+  readonly view = new Container();
+  private readonly puppet: RigView;
+  private readonly role;
+  readonly pose;
+  readonly facing;
+  private readonly tracks: Track[] = [];
+  private readonly run = playClip(this.tracks, 0, 'run', { loop: true });
+  private readonly near = playClip(this.tracks, 1, 'near');
+  private readonly reaction;
+  private readonly socket = new Float64Array(6);
+  readonly contact = { x: 0, y: 0 };
+
+  constructor(actor: ActorId, parts: readonly Texture[]) {
+    this.role = booking(actor);
+    const { rig, skin, plan } = this.role;
+    this.view.label = actor;
+    this.pose = createPose(rig);
+    this.facing = plan.facing;
+    this.reaction = plan.reaction ? playClip(this.tracks, 2, 'reaction') : null;
+    this.near.additive = true;
+    if (this.reaction) this.reaction.additive = true;
+    const scope = createScope('fighter');
+    this.puppet = new RigView(rig, (frame) => picture(parts, frame), scope);
+    this.puppet.skin(skin);
+    this.view.addChild(this.puppet.view);
+    this.view.once('destroyed', () => scope.dispose());
+  }
+
+  /** Feet turn over with actual ground speed. Windsocks still flutter at a standstill. @hot */
+  update(e: Enemy, d: number, time: number) {
+    const cycle = this.role.plan.cycle;
+    const phase =
+      'stride' in cycle
+        ? (700 - d) / cycle.stride
+        : (time - e.born) / cycle.period;
+    this.run.time = phase + e.uid * 0.371;
+    this.near.time = ease.smoothstep((340 - d) / 265);
+    if (this.reaction && isBank(e.actor))
+      this.reaction.time = (5 - e.flips) / 5;
+    this.solve();
+  }
+
+  /** The bowler has lost its footing. The ball, flame and tongue still turn independently. @hot */
+  roll(d: number) {
+    this.run.time = d / 236;
+    this.near.time = 1;
+    this.solve();
+  }
+
+  /** Keep the wings, jaws and wind-up key going after a launch. @hot */
+  flail(phase: number) {
+    this.run.time = phase;
+    this.near.time = 1;
+    this.solve();
+  }
+
+  private solve() {
+    const { rig } = this.role;
+    sample(rig, this.tracks, 0, this.pose);
+    solveWorld(rig, this.pose, IDENTITY_AFFINE);
+    solveSocket(rig, this.pose, 'flank', this.socket);
+    this.contact.x = this.socket[4] ?? 0;
+    this.contact.y = this.socket[5] ?? 0;
+    this.puppet.apply(this.pose);
+  }
+}

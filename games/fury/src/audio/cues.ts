@@ -83,6 +83,10 @@ export const FURY_SOUNDS = [
   'dung-fu',
   'meat-spin',
   'saddle-up',
+  'sow-re-mi',
+  'smacker',
+  'bowl-movement',
+  'bankrupt',
 ] as const satisfies readonly AudioId[];
 
 /** One effect the brawl can play. */
@@ -122,7 +126,7 @@ const NAMED = {
   'kick-perfect': sfx('kick', 1, 1.12, 2, { hapticMs: 14 }),
   'kill-tank': sfx('metalcrash', 0.7, KILL_PITCH),
   'kill-shot': sfx('rebound', 0.7, KILL_PITCH),
-  'kill-pinata': sfx('glassbreak', 0.9, KILL_PITCH),
+  'kill-pinata': sfx('bankrupt', 0.9, [0.9, 1.16], 2, { max: 2 }),
   'kill-splat': sfx('splat', 0.8, KILL_PITCH),
   'kill-squish': sfx('squish', 0.8, KILL_PITCH),
   'kill-bleat': sfx('sheep', 0.45, [0.9, 1.4], 0),
@@ -324,7 +328,19 @@ const ATTACK_SOUNDS: Readonly<Record<SpecialId, FurySfx>> = {
  */
 export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
   on: {
-    flip: sfx('boing', 0.7, 1.1),
+    flip: {
+      sound: (ev) => (ev.coins === undefined ? 'boing' : 'sow-re-mi'),
+      gain: 0.72,
+      rate: [0.94, 1.27],
+      max: 3,
+      gapMs: 32,
+    },
+    jackpot: {
+      sound: (ev) => (ev.prize === 'kiss' ? 'smacker' : 'bowl-movement'),
+      gain: 1,
+      priority: 3,
+      duck: 'hit',
+    },
     block: sfx('rebound', 0.9, 0.8, 2),
     bonk: sfx('rebound', 0.4, 1.3, 0),
     shot: sfx('jump', 0.4, 0.9, 0),

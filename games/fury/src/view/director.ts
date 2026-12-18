@@ -7,6 +7,7 @@ import { chainTitle, lastWords, ouch, scolding } from '../content/quips';
 import { toScreen, toUnit, type Show } from './show';
 import { HEADROOM } from './stage';
 import { specialHit } from './specials/special-show';
+import { clink, jackpotShow, prizeFlight } from './players/payoff';
 
 type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
 
@@ -79,6 +80,10 @@ function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   const where = show.cast.where(ev.uid);
   const top = where ? where.y - where.h * 0.6 : -ev.y - 120;
   const move = ev.source === 'special' && s.meter.special;
+  if (ev.kind === 'pinata') {
+    show.stage.shake(perfect ? 0.16 : 0.1);
+    return;
+  }
   if (move) popAt(show, specialHit(show, move, ev), ev.x, top, GOLD, 27, 0.15);
   else if (perfect) popAt(show, praise(show), ev.x, top, GOLD, 30);
   else popAt(show, 'GOOD', ev.x, top, 0xffffff, 20);
@@ -106,7 +111,6 @@ function exitFor(show: Show, ev: Of<'kill'>): Exit {
 function killCue(show: Show, ev: Of<'kill'>): FuryCue {
   if (ev.kind === 'tank') return 'kill-tank';
   if (ev.kind === 'shot') return 'kill-shot';
-  if (ev.kind === 'pinata') return 'kill-pinata';
   return show.kills % 2 === 0 ? 'kill-splat' : 'kill-squish';
 }
 
@@ -179,6 +183,7 @@ function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
 function onKill(show: Show, ev: Of<'kill'>) {
   if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;
+  if (ev.kind === 'pinata') return prizeFlight(show, ev);
   show.pads.splash(ev.side);
   const remains = show.cast.take(ev.uid);
   const blood = bloodFor(ev);
@@ -296,6 +301,7 @@ function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
 
 function onMisc(show: Show, ev: FuryEvent) {
   if (ev.type === 'flip') {
+    if (ev.coins !== undefined) return clink(show, ev.uid);
     const where = show.cast.where(ev.uid);
     if (where)
       popAt(show, 'NOPE!', where.x, where.y - where.h * 0.6, 0xffffff, 22);
@@ -328,6 +334,8 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       return;
     case 'coins':
       return onCoins(show, s, ev);
+    case 'jackpot':
+      return jackpotShow(show, ev);
     case 'clang':
       return onClang(show, s, ev);
     default:

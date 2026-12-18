@@ -4,6 +4,7 @@
  */
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { unspill } from './keyed.mjs';
 import sharp from 'sharp';
 
 function keyed(cell, [gap, x1, x2, x3, x4]) {
@@ -41,30 +42,6 @@ const sheets = {
 const source = process.argv[2] ?? 'assets/source-art/arcade';
 const dest = 'output/arcade';
 await mkdir(dest, { recursive: true });
-
-/** Green spill on the antialiased rim comes out before resizing. */
-function unspill(data) {
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i],
-      g = data[i + 1],
-      b = data[i + 2];
-    const green = g - Math.max(r, b);
-    if (green < 20) continue;
-    if (green >= 204) {
-      data.fill(0, i, i + 4);
-      continue;
-    }
-    const opacity = (229 - green) / 229;
-    const clean = (g - 249 * (1 - opacity)) / opacity;
-    data[i] = Math.min(255, Math.round(r / opacity));
-    data[i + 1] = Math.max(
-      0,
-      Math.min(Math.max(data[i], Math.round(b / opacity)), Math.round(clean)),
-    );
-    data[i + 2] = Math.min(255, Math.round(b / opacity));
-    data[i + 3] = Math.round(255 * opacity);
-  }
-}
 
 async function cut(file, rect, cell, diagonal) {
   const { data, info: raw } = await sharp(file)

@@ -87,17 +87,48 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('every rule of FURY_CUES, 140 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
+void test('every rule of FURY_CUES, 141 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    140,
+    141,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
     [],
   );
+});
+
+void test('a bounce pays with an oink and only the two earned jackpots get a kiss or a clatter', () => {
+  const s = furySim.create({ seed: 121 }, []);
+  const { flip, jackpot } = FURY_CUES.on;
+  if (!flip || !jackpot) throw new Error('missing prize cue');
+  const hog = { type: 'flip', uid: 3, side: -1 } as const;
+  const win = { type: 'jackpot', x: 0, y: 196, coins: 12 } as const;
+  const place = { cue: 'flip', key: '3', whenS: 0 };
+  const draw = stream(121, 'cue:flip', 3);
+  assert.equal(planCue(flip, hog, s, place, draw)?.sound, 'boing');
+  assert.equal(
+    planCue(flip, { ...hog, coins: 3 }, s, place, draw)?.sound,
+    'sow-re-mi',
+  );
+  assert.equal(
+    planCue(jackpot, { ...win, prize: 'kiss' }, s, place, draw)?.sound,
+    'smacker',
+  );
+  assert.equal(
+    planCue(jackpot, { ...win, prize: 'strike' }, s, place, draw)?.sound,
+    'bowl-movement',
+  );
+  assert.equal(FURY_CUES.named['kill-pinata'].sound, 'bankrupt');
+  for (const id of [
+    'sow-re-mi',
+    'smacker',
+    'bowl-movement',
+    'bankrupt',
+  ] as const)
+    assert.equal(FURY_SOUNDS.includes(id), true, id);
 });
 
 void test('the bank chimes once, with each fired special playing its own recording instead', () => {

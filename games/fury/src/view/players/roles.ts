@@ -1,0 +1,49 @@
+import {
+  type Rig,
+  type Skin,
+  composeSkin,
+  compileRig,
+} from '../../../../../packages/rig/src/index';
+import { BANKS, DENTURES, BOWLER, SKITTLE } from '../../rigs/players/prizes';
+import { playerRig, type PlayerPlan } from '../../rigs/players/repertory';
+import type { ActorId } from '../../sim/content/roster';
+
+/** The cast's motions, authored in the local axes of their own cutouts. */
+export const PERFORMERS: Readonly<Partial<Record<ActorId, PlayerPlan>>> = {
+  ...BANKS,
+  ...DENTURES,
+  gutterBall: BOWLER,
+  pulletPin: SKITTLE,
+};
+
+interface Booking {
+  rig: Rig;
+  skin: Skin;
+  plan: PlayerPlan;
+}
+
+const roles = new Map<ActorId, Booking>();
+const FRAMES = new Set(['0', '1', '2', '3', '4', '5']);
+
+/** Pose memory belongs to each actor. Compiled motion and skin data are shared. */
+export function booking(actor: ActorId) {
+  const known = roles.get(actor);
+  if (known) return known;
+  const plan = PERFORMERS[actor];
+  if (!plan) throw new Error('No routine for ' + actor);
+  const rig = compileRig(playerRig(plan), FRAMES);
+  if (!rig.ok)
+    throw new Error(
+      '[AGENT FIX]: ' +
+        actor +
+        ' cannot take the stage. ' +
+        JSON.stringify(rig.error),
+    );
+  const role = {
+    rig: rig.value,
+    skin: composeSkin(rig.value, ['default']),
+    plan,
+  };
+  roles.set(actor, role);
+  return role;
+}

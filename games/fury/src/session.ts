@@ -281,7 +281,7 @@ export class FurySession {
     ambience(show, s);
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
-    show.cast.update(s, renderTime, dt);
+    show.cast.update(s, renderTime, dt, layout.span);
     show.pony.update(s, s.time, dt, layout.zoom);
     this.specials.update(show, s, renderTime);
     for (const event of show.pony.heard) {

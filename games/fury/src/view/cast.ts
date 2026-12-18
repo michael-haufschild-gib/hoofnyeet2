@@ -7,15 +7,21 @@ import {
 } from '../sim/combat/paths';
 import { SUN_LAP } from './arena/doom';
 import { plusOneAt } from '../sim/content/realms';
-import { actorDef, type ActorDef } from '../sim/content/roster';
+import { actorDef, type ActorDef, type ActorId } from '../sim/content/roster';
 import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
+import { alleyDepth, alleyRise, alleyScale } from './players/alley';
+import { wardrobe } from './players/pages';
+import { Player } from './players/player';
+import { PERFORMERS } from './players/roles';
 import { SunDisc } from './shaders/sun';
 
 interface Member {
-  sprite: Sprite;
+  sprite: Container;
+  player: Sprite | Player;
+  actor: ActorId;
   shadow: Graphics;
   def: ActorDef;
   /** Lane offset towards the camera, so a crowd does not stack on one line. */
@@ -105,7 +111,7 @@ export const TIN_HAT = '/art/sprites/helmet.webp';
 const TINNED = 0xbfd8ff;
 
 /** Kinds that do not catch fire when the whole level is flammable. */
-const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot'];
+const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot', 'pinata'];
 const NOBODY: ReadonlySet<number> = new Set();
 
 /** Sprites for everyone the simulation currently has in play. */
@@ -130,6 +136,8 @@ export class CastView {
   }
 
   private picture(e: Enemy) {
+    if (PERFORMERS[e.actor])
+      return new Player(e.actor, wardrobe(this.art, e.actor));
     if (e.actor !== 'sun') return new Sprite(this.art.actor(e.actor));
     const disc = new SunDisc();
     this.suns.set(e.uid, disc);
@@ -138,15 +146,25 @@ export class CastView {
 
   private join(e: Enemy, undead: boolean) {
     const def = actorDef(e.actor);
-    const sprite = this.picture(e);
-    sprite.anchor.set(0.5);
+    const player = this.picture(e);
+    const sprite = player instanceof Player ? player.view : player;
+    if (player instanceof Sprite) player.anchor.set(0.5);
     const shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
     const lane = ((e.uid * 7) % 5) * 3;
     sprite.zIndex = e.kind === 'boss' ? 3 : lane;
     this.layer.addChild(sprite);
     this.shadows.addChild(shadow);
     const at = { flash: 0, x: 0, y: 0 };
-    const member = { sprite, shadow, def, lane, undead, ...at };
+    const member = {
+      sprite,
+      player,
+      actor: e.actor,
+      shadow,
+      def,
+      lane,
+      undead,
+      ...at,
+    };
     this.members.set(e.uid, member);
     return member;
   }
@@ -159,30 +177,53 @@ export class CastView {
       sprite.texture = this.art.actor(e.actor);
   }
 
-  private pose(e: Enemy, member: Member, time: number, dt: number) {
+  private pose(e: Enemy, member: Member, time: number, image: Sprite) {
     const { sprite, shadow, def } = member;
-    const at = sampleEnemy(e, time, this.at);
+    const at = this.at;
     const gait = gaitPose(def, e, at, time);
     const grow = Math.min(1, (time - e.born) / 0.18);
     const rear = windingUp(e, time) ? 1 + Math.sin(time * 40) * 0.03 : 1;
     const tall = def.h * e.size;
-    const scale = (tall / Math.max(1, sprite.texture.height)) * grow * rear;
+    const scale = (tall / Math.max(1, image.texture.height)) * grow * rear;
     const faceTo: Side = at.side === 1 ? -1 : 1;
     const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
     sprite.scale.set(scale * flip, scale);
-    member.flash = Math.max(0, member.flash - dt);
     const jolt = member.flash > 0 ? Math.sin(time * 90) * 5 : 0;
     member.x = at.x + jolt;
     member.y = -(at.y + gait.lift + tall * 0.47) + member.lane;
     sprite.position.set(member.x, member.y);
     sprite.rotation = flightTurn(e, time, gait.tilt * flip);
-    sprite.alpha = cloakAlpha(e, at.d);
-    sprite.tint = tintFor(e, member, time);
     const height = at.y + gait.lift;
     const size = (tall / 110) * Math.max(0.35, 1 - height / 420);
     shadow.position.set(at.x, member.lane);
     shadow.scale.set(size);
-    shadow.alpha = 0.3 * sprite.alpha;
+  }
+
+  private perform(
+    e: Enemy,
+    member: Member,
+    time: number,
+    actor: Player,
+    span: number,
+  ) {
+    const { sprite, shadow, def } = member;
+    const at = this.at;
+    const rolling = e.actor === 'gutterBall' || e.actor === 'pulletPin';
+    const depth = rolling ? alleyDepth(span, at.d) : 0;
+    const tall = def.h * e.size * alleyScale(depth);
+    const scale = tall / 100;
+    const flip = actor.facing === at.side ? -1 : 1;
+    const yaw =
+      e.path.type === 'arc' ? 0.66 + 0.34 * ease.smoothstep(at.d / 61) : 1;
+    const floor = member.lane - alleyRise(depth);
+    actor.update(e, at.d, time);
+    member.x = at.x - at.side * depth;
+    member.y = floor - at.y - tall * 0.47;
+    sprite.position.set(member.x, member.y);
+    sprite.scale.set(scale * flip * yaw, scale);
+    sprite.rotation = flightTurn(e, time, 0);
+    shadow.position.set(member.x, floor);
+    shadow.scale.set((tall / 110) * Math.max(0.26, 1 - at.y / 385));
   }
 
   /**
@@ -192,7 +233,7 @@ export class CastView {
    * that steps no tick. `dt` is the time the frame stepped, which hit
    * flashes and loose helmets run on.
    */
-  update(s: FuryState, time: number, dt: number) {
+  update(s: FuryState, time: number, dt: number, span: number) {
     const seen = new Set<number>();
     const burning = s.muts.includes('volatile');
     const guest = plusOneAt(s.route, s.stop)?.actor;
@@ -200,8 +241,17 @@ export class CastView {
       seen.add(e.uid);
       const undead = e.kind === 'boss' && e.actor === guest;
       const member = this.members.get(e.uid) ?? this.join(e, undead);
-      this.refresh(s, e, member.sprite, time);
-      this.pose(e, member, time, dt);
+      const { player, sprite } = member;
+      member.flash = Math.max(0, member.flash - dt);
+      sampleEnemy(e, time, this.at);
+      if (player instanceof Player) this.perform(e, member, time, player, span);
+      else {
+        this.refresh(s, e, player, time);
+        this.pose(e, member, time, player);
+      }
+      sprite.alpha = cloakAlpha(e, this.at.d);
+      sprite.tint = tintFor(e, member, time);
+      member.shadow.alpha = 0.3 * sprite.alpha;
       this.dress(e, member, burning);
     }
     for (const uid of this.members.keys()) {
@@ -247,7 +297,7 @@ export class CastView {
   /** Flashes an attacker that took a hit and lived. */
   flash(uid: number) {
     const member = this.members.get(uid);
-    if (member) member.flash = 0.16;
+    if (member && !(member.player instanceof Player)) member.flash = 0.16;
   }
 
   /** Where an attacker's sprite is, in world units, if it is on stage. */
@@ -256,19 +306,35 @@ export class CastView {
     return member ? { x: member.x, y: member.y, h: member.def.h } : null;
   }
 
+  /** Pass an actor to the short-lived effects layer, preserving the running pose. */
+  release(uid: number) {
+    const member = this.members.get(uid);
+    if (!member || !(member.player instanceof Player)) return null;
+    this.members.delete(uid);
+    member.shadow.destroy();
+    member.sprite.removeFromParent();
+    return member.player;
+  }
+
   /** Removes an attacker's sprite and returns what the gore needs of it. */
   take(uid: number): Remains | null {
     const member = this.members.get(uid);
     if (!member) return null;
-    const { sprite, def } = member;
+    const { sprite, def, player } = member;
     // A sun leaves no body behind, only a small mushroom cloud.
     const solar = this.suns.has(uid);
     const remains = {
-      texture: solar ? this.art.actor('sun') : sprite.texture,
+      texture:
+        solar || player instanceof Player
+          ? this.art.actor(member.actor)
+          : player.texture,
       x: member.x,
       y: member.y,
-      width: Math.abs(sprite.width),
-      height: sprite.height,
+      width:
+        player instanceof Player
+          ? Math.abs(sprite.scale.x) * 100
+          : Math.abs(sprite.width),
+      height: player instanceof Player ? sprite.scale.y * 100 : sprite.height,
       flip: Math.sign(sprite.scale.x) || 1,
       blood: def.blood,
     };

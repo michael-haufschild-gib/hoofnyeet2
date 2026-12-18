@@ -43,15 +43,24 @@ async function checkSeams(
 
 const GRIDS = { ...SHEETS, mugshots: 192, stunts: 160 };
 
-/** Checks every cell of a sheet cut on a three-column grid, as FuryArt cuts it. */
-async function checkGrid(sheet: keyof typeof GRIDS) {
-  const size = GRIDS[sheet];
+function checkGrid(sheet: keyof typeof GRIDS) {
+  return inspectCells(sheet, GRIDS[sheet], 3, 2, 0.25);
+}
+
+/** Long, thin props like drumsticks and reins leave more of their cell empty. */
+async function inspectCells(
+  sheet: string,
+  size: number,
+  columns: number,
+  rows: number,
+  minInk: number,
+) {
   const atlas = sharp('public/arcade/' + sheet + '.webp');
   const { width, height } = await atlas.metadata();
-  for (let cell = 0; cell < 6; cell++) {
+  for (let cell = 0; cell < columns * rows; cell++) {
     const rect = {
-      left: (cell % 3) * size,
-      top: Math.floor(cell / 3) * size,
+      left: (cell % columns) * size,
+      top: Math.floor(cell / columns) * size,
       width: size,
       height: size,
     };
@@ -63,7 +72,7 @@ async function checkGrid(sheet: keyof typeof GRIDS) {
       .toBuffer();
     const occupied = pixels.filter((alpha) => alpha > 120);
     assert.ok(
-      occupied.length > pixels.length * 0.25,
+      occupied.length > pixels.length * minInk,
       `${sheet} cell ${cell} fills its cell`,
     );
     for (let y = 0; y < rect.height; y++) {
@@ -296,5 +305,14 @@ void test('the flying banks and sideshow prizes fill two clean grids under 100 K
   for (const name of ['flying-pigs', 'skill-acts'] as const) {
     assert.deepEqual(await checkGrid(name), [576, 384]);
     assert.ok((await fs.stat('public/arcade/' + name + '.webp')).size < 102400);
+  }
+});
+
+void test('each moving prize keeps four clear pixels all around each moving part', async () => {
+  for (const sheet of ['cast/tongues', 'cast/spares']) {
+    assert.deepEqual(await inspectCells(sheet, 144, 4, 3, 0.04), [576, 432]);
+    assert.ok(
+      (await fs.stat('public/arcade/' + sheet + '.webp')).size < 112 * 1024,
+    );
   }
 });

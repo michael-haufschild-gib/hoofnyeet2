@@ -20,7 +20,7 @@ import { stageDeath } from './deaths';
 import { seatJudges } from './gear/judges';
 import { junkShower } from './gear/loot';
 import { stageMend, stageProc } from './gear/procs';
-import { streakTitle } from '../content/quips';
+import { rankVerdict, streakTitle } from '../content/quips';
 import { SUPERS } from '../sim/combat/supers';
 import { toScreen, type Show } from './show';
 import { stageTrick } from './trick-show';
@@ -103,20 +103,20 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   });
 }
 
-const RANKS: Record<Of<'rank'>['grade'], { sub: string; color: number }> = {
-  S: { sub: 'FLAWLESS. DISGUSTING.', color: 0xff4fd8 },
-  A: { sub: 'STYLISH VIOLENCE', color: GOLD },
-  B: { sub: 'MESSY, BUT IT WORKED', color: 0xffffff },
-  C: { sub: 'YOU SURVIVED. BARELY.', color: 0xb0a0a8 },
+const RANK_COLORS: Record<Of<'rank'>['grade'], number> = {
+  S: 0xff4fd8,
+  A: GOLD,
+  B: 0xffffff,
+  C: 0xb0a0a8,
 };
 
 function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
-  const rank = RANKS[ev.grade];
+  const verdict = rankVerdict(s, ev.grade);
   const coins = coinAmount(s, ev.coins);
   show.banner.queue({
     title: 'RANK ' + ev.grade,
-    sub: rank.sub + ' \u2022 +' + coins + ' \u25CF',
-    color: rank.color,
+    sub: verdict.toUpperCase() + ' \u2022 +' + coins + ' \u25CF',
+    color: RANK_COLORS[ev.grade],
     span: 1.4,
   });
   seatJudges(show, ev.grade);

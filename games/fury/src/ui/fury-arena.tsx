@@ -7,7 +7,7 @@ import {
   useGame,
   useSignal,
 } from '../../../../packages/react/src/index';
-import { pauseTip } from '../content/quips';
+import { pauseTip, rankVerdict } from '../content/quips';
 import { furyDebug } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { perkDef } from '../sim/gear/perks';
@@ -147,12 +147,16 @@ function PauseVeil({ tip, device, onResume, onRestart, onQuit }: PauseProps) {
 function Perks({ run, ui }: { run: Run<FuryTypes>; ui: FuryUi }) {
   const command = useCommand(run);
   const { state, offer } = ui;
+  const rank = state.rank && {
+    grade: state.rank,
+    verdict: rankVerdict(state, state.rank),
+  };
   return (
     <FuryPerks
       offer={offer.map(perkDef)}
       held={offer.map((perk) => perkLevel(state.perks, perk))}
       onPick={(index) => command({ type: 'pick', index })}
-      rank={state.rank}
+      rank={rank}
       news={state.news}
       coins={ui.coins}
       cost={rerollCost(state)}

@@ -1,6 +1,22 @@
 /** Announcer copy. Nothing here affects play. */
 
-import type { FuryState } from '../sim/types/types';
+import type { FuryState, Rank } from '../sim/types/types';
+
+const VERDICTS: Record<Rank, string> = {
+  S: 'Disgusting. Do it again.',
+  A: 'Stylish violence.',
+  B: 'Messy, but it worked.',
+  C: 'C for carnage.',
+};
+
+/** The judges grade style. A pony can walk away unscathed with a C. */
+export function rankVerdict(s: FuryState, grade: Rank) {
+  const from = s.checkpoint.tally;
+  if (grade !== 'C' || s.tally.hurts > from.hurts) return VERDICTS[grade];
+  return s.tally.whiffs > from.whiffs
+    ? "Unhurt. Air's fucked."
+    : 'Untouched. Judges on glue.';
+}
 
 const STREAKS: readonly (readonly [number, string])[] = [
   [10, 'HOOFICIDE'],

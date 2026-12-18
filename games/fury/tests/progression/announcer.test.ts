@@ -142,3 +142,15 @@ void test('the judges announce the rank bonus actually paid with Coin Magnet and
     assert.equal(cards[0]?.sub?.split(' • ')[1], '+' + s.tally.coins + ' ●');
   }
 });
+
+void test('rank C for an untouched masher blames the air even after taking damage on a previous level', () => {
+  const s = furySim.create({ seed: 11 }, []);
+  s.checkpoint.tally.hurts = 3;
+  s.tally.hurts = 3;
+  s.tally.whiffs = 137;
+  gradeLevel(s);
+  const { show, cards } = audience();
+  for (const e of s.events) if (e.type === 'rank') directShow(show, s, e);
+  assert.equal(s.rank, 'C');
+  assert.equal(cards[0]?.sub, "UNHURT. AIR'S FUCKED. • +1 ●");
+});

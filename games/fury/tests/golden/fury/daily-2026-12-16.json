@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 19,
+    "rules": 20,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 19,
-      "from": 18,
-      "reason": "Bring on six new two-lane specials as paid casts accumulate. Keep the first three, exact charge refunds, once-per-target impacts, boss openings and one full second of protection.",
-      "summary": {},
+      "rules": 20,
+      "from": 19,
+      "reason": "Let a solo boss finish its entrance and first telegraph before helpers enter, without dropping an escort or shortening a route",
+      "summary": { "score": [54320, 53340] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 18,
+        "baselineRules": 19,
         "rows": 72,
         "outside": []
       }
@@ -23,7 +23,7 @@
   "bot": { "name": "perfect", "until": 2 },
   "summary": {
     "stops": 2,
-    "score": 54320,
+    "score": 53340,
     "deaths": 0,
     "coins": 110,
     "end": 6583,
@@ -108,13 +108,13 @@
     [5280, "2484cf98394ddb1c", "47e9d625f8dba80e"],
     [5400, "e46380337d6d8032", "ce755d5370e76f84"],
     [5520, "b3837fbf3048762e", "397fb93af19547b0"],
-    [5640, "8164f7943f44ae4c", "e7d428661a3f85cc"],
-    [5760, "9a67b11b4b7daaec", "06892088a3a2c15c"],
-    [5880, "b9cf5a7a0de44c00", "2071fd2ebc601bf8"],
-    [6000, "3d37f319d6307944", "0f4614a245910798"],
-    [6120, "74f6c0f80f2de2f4", "a40cbdce18939af0"],
-    [6240, "82e345c2f7ae46c8", "741638a5c04d5548"],
-    [6360, "16ee3c88363aebec", "741638a5c04d5548"],
-    [6480, "0e21b39c67e5e33c", "74065e51fd4f59de"]
+    [5640, "8b518dbd9f1599b4", "e7d428661a3f85cc"],
+    [5760, "5af0c5d4c36c1cdc", "487982ba667320dc"],
+    [5880, "a332baebf3959c50", "a1af606481b5183c"],
+    [6000, "4d858982897821fc", "2cc310e8fb32edc4"],
+    [6120, "9f851a7437b7999c", "e1ea2757b66bc124"],
+    [6240, "3f8e2b168f6f0b14", "741638a5c04d5548"],
+    [6360, "2bb01c786218a8fc", "741638a5c04d5548"],
+    [6480, "bb19f6fce758107c", "74065e51fd4f59de"]
   ]
 }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PERCH, wound } from '../../src/sim/combat/blast';
+import { entryTime } from '../../src/sim/chart/compose';
 import { kickable } from '../../src/sim/combat/kick';
-import { sampleEnemy } from '../../src/sim/combat/paths';
+import { placeEnemy, sampleEnemy } from '../../src/sim/combat/paths';
 import { BOSS_ACTS, bossAct } from '../../src/sim/content/bosses';
 import {
   bossAmmo,
@@ -15,6 +16,7 @@ import { tapFury } from '../../src/sim/sim';
 import { CONTACT, STEP, STRIKE } from '../../src/sim/tuning';
 import type { Enemy } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
+import { marchingSheep } from './entrants';
 import { bossBout, bossLaunch, ENCORES } from './late-cast';
 
 const TOUR = standardRoute();
@@ -267,10 +269,14 @@ void test('a late grunt yields Brenda’s first on-beat counter during mercy and
   while (s.time + STEP < egg.at) stepOnce(s);
   assert.equal(s.step, 300);
   assert.equal(s.time < s.pony.invuln, true);
-  const threat = s.enemies.find(
-    (e) => e.side === host.side && e.actor === 'lieIn' && e.d < 80,
-  );
-  if (!threat) assert.fail('No late grunt at the hoof');
+  // Recreate the half-beat collision from the old chart, before solo entrances had a clear runway.
+  const threat = marchingSheep(s, egg.at - s.grid.beat / 2, host.side);
+  threat.actor = 'lieIn';
+  threat.v = 720;
+  threat.cloak = true;
+  placeEnemy(threat, s.time);
+  assert.ok(Math.abs(threat.d - 78.13558) < 1e-5);
+  assert.equal(s.enemies.includes(threat), true);
 
   const exposed = structuredClone(s);
   exposed.pony.invuln = (s.step + 1) * STEP;
@@ -292,4 +298,30 @@ void test('a late grunt yields Brenda’s first on-beat counter during mercy and
   assert.ok(counter && Math.abs(counter.x + 91.74248) < 1e-5);
   assert.equal(host.hp, host.maxHp - 1);
   assert.equal(s.tally.hits, 1);
+});
+
+void test('a solo opening keeps helpers outside the stage until the first shot is ready', () => {
+  for (const stop of [1, 4, 7, 11, 23, 35, 47]) {
+    const { s, host } = bossBout(stop, 2109);
+    assert.equal(s.enemies.length, 1);
+    const first = Math.min(...s.chart.map(entryTime));
+    assert.ok(
+      first >= host.next - 1e-8,
+      host.actor +
+        ' entered with a helper ' +
+        (host.next - first) +
+        ' seconds early',
+    );
+    assert.ok(
+      first - host.next < 7 * s.grid.beat,
+      'no escort for ' + host.actor,
+    );
+    const launchAt = host.next;
+    while (s.time + STEP < launchAt) {
+      stepOnce(s);
+      assert.equal(s.enemies.length, 1);
+    }
+    assert.equal(host.d, PERCH);
+    assert.equal(host.count, 0);
+  }
 });

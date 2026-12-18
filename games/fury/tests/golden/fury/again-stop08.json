@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 19,
+    "rules": 20,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 19,
-      "from": 18,
-      "reason": "Bring on six new two-lane specials as paid casts accumulate. Keep the first three, exact charge refunds, once-per-target impacts, boss openings and one full second of protection.",
+      "rules": 20,
+      "from": 19,
+      "reason": "Let a solo boss finish its entrance and first telegraph before helpers enter, without dropping an escort or shortening a route",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 18,
+        "baselineRules": 19,
         "rows": 72,
         "outside": []
       }

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 19,
+    "rules": 20,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,13 +45,18 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 19,
-      "from": 18,
-      "reason": "Bring on six new two-lane specials as paid casts accumulate. Keep the first three, exact charge refunds, once-per-target impacts, boss openings and one full second of protection.",
-      "summary": {},
+      "rules": 20,
+      "from": 19,
+      "reason": "Let a solo boss finish its entrance and first telegraph before helpers enter, without dropping an escort or shortening a route",
+      "summary": {
+        "coins": [1221, 1241],
+        "end": [4066, 4420],
+        "levelSeconds": [[29.883333333333333], [32.833333333333336]],
+        "score": [889200, 886010]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 18,
+        "baselineRules": 19,
         "rows": 72,
         "outside": []
       }
@@ -60,11 +65,11 @@
   "bot": { "name": "perfect", "until": 12 },
   "summary": {
     "stops": 1,
-    "score": 889200,
+    "score": 886010,
     "deaths": 0,
-    "coins": 1221,
-    "end": 4066,
-    "levelSeconds": [29.883333333333333]
+    "coins": 1241,
+    "end": 4420,
+    "levelSeconds": [32.833333333333336]
   },
   "inputs": [
     [310, "L"],
@@ -131,23 +136,29 @@
     [2317, "R"],
     [2318, "R"],
     [2395, "R"],
-    [2678, "L"],
-    [2678, "R"],
-    [2760, "R"],
+    [2709, "R"],
+    [2719, "L"],
     [2802, "R"],
-    [2843, "L"],
     [2885, "R"],
-    [2988, "L"],
+    [2926, "L"],
+    [2968, "R"],
     [3008, "R"],
+    [3071, "L"],
     [3092, "R"],
     [3258, "L"],
-    [3380, "L"],
+    [3340, "R"],
+    [3423, "L"],
     [3485, "R"],
     [3505, "L"],
-    [3586, "R"],
-    [3851, { "pick": 0 }]
+    [3587, "L"],
+    [3630, "L"],
+    [3692, "L"],
+    [3795, "R"],
+    [3836, "L"],
+    [3940, "R"],
+    [4205, { "pick": 0 }]
   ],
-  "end": 4066,
+  "end": 4420,
   "checks": [
     [0, "e99072f1e54fc770", "13452ee0edcb81cc"],
     [120, "839a0ff752abb4b0", "741638a5c04d5548"],
@@ -170,18 +181,21 @@
     [2160, "fb81a3218b1f7fd6", "e5db7fd9c45f8bd6"],
     [2280, "c3dfcf184aa8b4d4", "e2e161f8029889ec"],
     [2400, "f58a6cc5cecf545a", "78b1ee3f7b27c2d2"],
-    [2520, "cbc1a4f827f043ec", "8abf8caa6e9b09a8"],
-    [2640, "31f818efe6e5430c", "f745081e01810170"],
-    [2760, "6ee17f9a37dbbc6c", "53e5fe772502d808"],
-    [2880, "0905f93f83c003f0", "5f60dac76d910c4c"],
-    [3000, "940c98f23d6a1a74", "80064a016ed6c9c2"],
-    [3120, "73b3ba81d63597cc", "cc4116f999be4ea2"],
-    [3240, "b2bab65f01814d10", "7263a44972c5968a"],
-    [3360, "d9ab6ad8aae1bd7c", "c275516b27358e82"],
-    [3480, "b134029041b87c24", "d170d0d89408e12c"],
-    [3600, "fd0355e6aa9adb44", "d62d002f62a83c1a"],
-    [3720, "bfacbabe45c4cf50", "741638a5c04d5548"],
-    [3840, "4695871ecb7f62cc", "741638a5c04d5548"],
-    [3960, "b3ce9b6b0753f9ce", "3b89cf7f3bf3cae4"]
+    [2520, "ce746b6878d8fd24", "13e9597beb0cab86"],
+    [2640, "8e9ada063d9dd5d0", "297510184c5384dc"],
+    [2760, "eff227c41223ca5c", "a402d6bf8ea850bc"],
+    [2880, "cdd7da9be9a3b1ee", "b157a3f7289bff7e"],
+    [3000, "87e9a1a480c1a07c", "fbb490f113a1b48c"],
+    [3120, "37c37da53a2e03d2", "afec3796ab55d9d0"],
+    [3240, "ff5904731bbc705e", "3a4a13a5b3899e42"],
+    [3360, "ca36453ed8a5e344", "fc65445789f95350"],
+    [3480, "67a604a069624ffc", "d43f33c82ee2bbac"],
+    [3600, "a2f7952e8a733a40", "d0b70e7fde367b14"],
+    [3720, "0b00c9d5b536cb1c", "cb358e9cba20e53c"],
+    [3840, "25d147f0bca323dc", "2321ff6eaeacffdc"],
+    [3960, "4828e260c243ba7c", "29a8ec3d4f9817bc"],
+    [4080, "4f3e77bd056e2fe0", "741638a5c04d5548"],
+    [4200, "822c0dce882c7f3c", "741638a5c04d5548"],
+    [4320, "f5ca87e59131f9ae", "0f497e33b9f8e888"]
   ]
 }

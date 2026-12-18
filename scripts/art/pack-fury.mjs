@@ -6,7 +6,20 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
+function keyed(cell, [gap, x1, x2, x3, x4]) {
+  return {
+    cell,
+    quality: 91,
+    rows: [
+      [gap, x1, x2],
+      [1024, x3, x4],
+    ],
+  };
+}
+
 const sheets = {
+  'flying-pigs': keyed(192, [478, 507, 1013, 484, 1004]),
+  'skill-acts': keyed(192, [502, 541, 981, 490, 1007]),
   mugshots: {
     cell: 192,
     quality: 92,

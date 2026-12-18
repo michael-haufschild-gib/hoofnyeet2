@@ -291,3 +291,10 @@ void test('all six new pony faces and six special props keep a four-pixel transp
   assert.deepEqual(await checkGrid('mugshots'), [576, 384]);
   assert.deepEqual(await checkGrid('stunts'), [480, 320]);
 });
+
+void test('the flying banks and sideshow prizes fill two clean grids under 100 KiB each', async () => {
+  for (const name of ['flying-pigs', 'skill-acts'] as const) {
+    assert.deepEqual(await checkGrid(name), [576, 384]);
+    assert.ok((await fs.stat('public/arcade/' + name + '.webp')).size < 102400);
+  }
+});

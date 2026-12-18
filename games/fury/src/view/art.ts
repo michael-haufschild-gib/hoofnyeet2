@@ -174,6 +174,8 @@ function realmCast(realm: RealmDef): ActorId[] {
 function stopArt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
   const paths = new Set(realmCast(realm).map(actorPath));
+  if (stop >= 2 && stop % 2 === 0) paths.add(sheetPath('skill-acts'));
+  if (stop >= 5 && stop % 2 === 1) paths.add(sheetPath('flying-pigs'));
   paths.add(realmArt(realm.id));
   paths.add('/arcade/stomp-' + realm.id + '.webp');
   const guest = plusOneAt(route, stop);

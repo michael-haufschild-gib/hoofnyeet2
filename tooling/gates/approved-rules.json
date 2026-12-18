@@ -22,6 +22,21 @@
           "value": 4,
           "wp": "W6-A(8)",
           "reason": "Only if the directives test of W6-A(7) fails: the fix that makes attackers enter off screen or behind a telegraph."
+        },
+        {
+          "value": 5,
+          "wp": "Fury G0 · contact fairness",
+          "reason": "An attacker already killed by retaliation during a contact step must not still strike, bonk or detonate in the same step."
+        },
+        {
+          "value": 6,
+          "wp": "Fury G1 · earned specials",
+          "reason": "A logged special press cashes in connected kicks for a chosen moment of mayhem, without delaying either leg or consuming automatic weapons or Rampage."
+        },
+        {
+          "value": 7,
+          "wp": "Fury G4 · boss acts",
+          "reason": "Bosses attack from their perches as well as lunging and crossing lanes. Each threat has a visible origin, readable timing and a playable counter, including at the Sun and in duos."
         }
       ],
       "viewRules": [

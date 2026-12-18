@@ -1,0 +1,254 @@
+import { Container, Graphics, Matrix, Sprite, type Texture } from 'pixi.js';
+import { createScope } from '../../../../../packages/core/src/index';
+import {
+  POSE_STRIDE,
+  skinAttachment,
+  type Pose,
+  type Rig,
+  type Skin,
+} from '../../../../../packages/rig/src/index';
+import { RigView } from '../../../../../packages/rig-pixi/src/index';
+import { isSolarBoss, type BossActor } from '../../sim/content/bosses';
+import { actorDef } from '../../sim/content/roster';
+import type { Enemy, FuryState, Side } from '../../sim/types/types';
+import { SUN_LAP } from '../arena/doom';
+import { SunDisc } from '../shaders/sun';
+import { Player } from '../players/player';
+import { HeadlinerPerformance, type HeadlinerHit } from './performance';
+
+/** One loose piece, centred in the actor’s axes in the pose it last wore. */
+export interface HeadlinerPart {
+  texture: Texture;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  flip: Side;
+  rotation: number;
+}
+
+function cel(parts: readonly Texture[], frame: string) {
+  const texture = parts[Number(frame)];
+  if (!texture) throw new RangeError('Missing puppet cell ' + frame);
+  return texture;
+}
+
+function offset(rig: Rig, name: string) {
+  const index = rig.boneIndex.get(name);
+  if (index === undefined) throw new RangeError('Missing jaw ' + name);
+  return index * POSE_STRIDE;
+}
+
+function gum(w: Float64Array, axis: number, down: number) {
+  return (w[axis + 4] ?? 0) - 84 * (w[axis] ?? 0) + down * (w[axis + 2] ?? 0);
+}
+
+/** The gap between the two independently hinged gums expands in both axes. */
+class Gullet {
+  readonly view = new Graphics()
+    .roundRect(-82, -50, 164, 100, 31)
+    .fill(0x631032)
+    .ellipse(0, -3, 67, 40)
+    .fill(0x340c29);
+  private readonly m = new Matrix();
+  private readonly u: number;
+  private readonly l: number;
+
+  constructor(rig: Rig) {
+    this.u = offset(rig, 'upper');
+    this.l = offset(rig, 'lower');
+    // Screen teardown can recurse with children:true and no context flag.
+    const context = this.view.context;
+    this.view.once('destroyed', () => context.destroy());
+  }
+
+  /** Keep the dark lining tucked inside both candy rims through the snap. @hot */
+  close(w: Float64Array) {
+    const u = this.u,
+      l = this.l;
+    const tx = gum(w, u, -21),
+      ty = gum(w, u + 1, -21);
+    const bx = gum(w, l, 18),
+      by = gum(w, l + 1, 18);
+    this.m.set(
+      ((w[u] ?? 0) + (w[l] ?? 0)) * 0.5,
+      ((w[u + 1] ?? 0) + (w[l + 1] ?? 0)) * 0.5,
+      (bx - tx) / 100,
+      (by - ty) / 100,
+      (tx + bx) * 0.5,
+      (ty + by) * 0.5,
+    );
+    this.view.setFromMatrix(this.m);
+  }
+}
+
+function loosen(
+  rig: Rig,
+  skin: Skin,
+  p: Pose,
+  textures: readonly Texture[],
+  s: number,
+): HeadlinerPart | null {
+  const image = skinAttachment(rig, skin, s, p.attachment[s] ?? -1);
+  if (image?.type !== 'region') return null;
+  const o = (rig.slotBone[s] ?? 0) * POSE_STRIDE;
+  const w = p.world;
+  const a = w[o] ?? 1,
+    b = w[o + 1] ?? 0,
+    c = w[o + 2] ?? 0,
+    d = w[o + 3] ?? 1;
+  const flip = a * d - b * c < 0 ? -1 : 1;
+  const x = image.w * (0.5 - image.pivot[0]);
+  const y = image.h * (0.5 - image.pivot[1]);
+  return {
+    texture: cel(textures, image.frame),
+    x: (w[o + 4] ?? 0) + x * a + y * c,
+    y: (w[o + 5] ?? 0) + x * b + y * d,
+    width: image.w * Math.hypot(a, b),
+    height: image.h * Math.hypot(c, d),
+    flip,
+    rotation: Math.atan2(flip * b, flip * a),
+  };
+}
+
+/**
+ * One boss. Place view at (sample.x, -sample.y). All its pins and loose
+ * pieces are relative to that point. A wound never delays a live lunge.
+ */
+export class Headliner {
+  readonly view = new Container({ label: 'headliner' });
+  private readonly performance: HeadlinerPerformance;
+  private readonly puppet: RigView;
+  private readonly pictures: readonly Texture[];
+  private readonly shot: Container;
+  private readonly projectile: Player | null;
+  private readonly mother: boolean;
+  private readonly disc: SunDisc | null;
+  private readonly child: SunDisc | null;
+  private readonly gullet: Gullet | null;
+  private readonly scale: number;
+  private cold = 0;
+
+  constructor(
+    actor: BossActor,
+    parts: readonly Texture[],
+    shot: Texture | Player,
+  ) {
+    this.performance = new HeadlinerPerformance(actor);
+    const { rig, skin } = this.performance;
+    this.pictures = parts;
+    const scope = createScope('headliner');
+    this.puppet = new RigView(rig, (frame) => cel(parts, frame), scope);
+    this.puppet.skin(skin);
+    this.view.once('destroyed', () => scope.dispose());
+    this.mother = actor === 'brenda';
+    this.disc = isSolarBoss(actor) ? new SunDisc() : null;
+    this.child = actor === 'sun' ? new SunDisc() : null;
+    this.gullet = actor === 'jaws' ? new Gullet(rig) : null;
+    this.projectile = shot instanceof Player ? shot : null;
+    const prop =
+      shot instanceof Player
+        ? shot.view
+        : (this.child?.view ?? new Sprite(shot));
+    if (prop instanceof Sprite) prop.anchor.set(0.5);
+    this.shot = prop;
+    this.shot.visible = false;
+    this.shot.label = 'loaded';
+    this.scale =
+      this.performance.shotHeight /
+      (prop instanceof Sprite ? prop.texture.height : 100);
+    this.mount();
+  }
+
+  /** Effects below the puppet, ammo above it. RigView owns the painted slots. */
+  private mount() {
+    if (this.gullet) this.view.addChild(this.gullet.view);
+    if (this.disc) {
+      this.disc.view.setSize(this.mother ? 124 : actorDef('sun').h);
+      this.view.addChild(this.disc.view);
+    }
+    this.view.addChild(this.puppet.view, this.shot);
+    const props = [this.shot, this.disc?.view, this.gullet?.view];
+    this.view.once('destroyed', () => {
+      for (const part of props) if (part && !part.destroyed) part.destroy();
+    });
+  }
+
+  /** A point just inside the leading edge of the posed limb. */
+  get contact() {
+    return this.performance.contact;
+  }
+
+  /** The loaded shot’s centre. */
+  get muzzle() {
+    return this.performance.muzzle;
+  }
+
+  /** Drop the hand-held round exactly when its free counterpart takes over. */
+  fire(time: number) {
+    this.performance.fire(time);
+    this.shot.visible = false;
+  }
+
+  /** Direct hits and perfect returns knock different amounts out of the pose. */
+  hit(time: number, kind: HeadlinerHit) {
+    this.performance.hit(time, kind);
+  }
+
+  private draw(time: number) {
+    const p = this.performance.pose;
+    this.puppet.apply(p);
+    this.gullet?.close(p.world);
+    if (!this.disc) return;
+    const w = p.world;
+    const x = this.mother ? 93 : 0;
+    const y = this.mother ? -219 : -201;
+    const c = w[2] ?? 0;
+    const d = w[3] ?? 1;
+    this.disc.view.position.set(
+      (w[4] ?? 0) + x * (w[0] ?? 1) + y * c,
+      (w[5] ?? 0) + x * (w[1] ?? 0) + y * d,
+    );
+    this.disc.view.rotation = Math.atan2(-c, d);
+    this.disc.update(time, 1, this.cold);
+    this.child?.update(time, 1, this.cold);
+  }
+
+  /** Draw the frame at the caller’s render time, including the live projectile before release. @hot */
+  update(s: FuryState, e: Enemy, time: number) {
+    this.performance.update(s, e, time);
+    this.cold = s.stop >= SUN_LAP ? 1 : 0;
+    this.draw(time);
+    const loaded = this.performance.loaded;
+    this.shot.visible = loaded > 0;
+    if (!this.shot.visible) return;
+    this.projectile?.flail(time * 2.2);
+    this.shot.position.set(this.muzzle.x, this.muzzle.y);
+    const scale = this.scale * loaded;
+    const face = this.projectile?.facing ?? this.performance.shotFace;
+    this.shot.scale.set(face === e.side ? -scale : scale, scale);
+  }
+
+  /** Carry a detached death pose through the hit before flinging its parts. */
+  finish(time: number) {
+    this.performance.finish(time);
+    this.shot.visible = false;
+    this.draw(time);
+  }
+
+  /** Painted parts in draw order. The shader and the ball are dealt with separately. */
+  parts(): readonly HeadlinerPart[] {
+    const { pose, rig, skin } = this.performance;
+    const out: HeadlinerPart[] = [];
+    for (const slot of pose.order) {
+      const item = loosen(rig, skin, pose, this.pictures, slot);
+      if (item) out.push(item);
+    }
+    return out;
+  }
+
+  /** Release the actor and its props. Textures belong to the art loader. */
+  dispose() {
+    this.view.destroy({ children: true });
+  }
+}

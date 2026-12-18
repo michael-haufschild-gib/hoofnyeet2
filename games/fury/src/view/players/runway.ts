@@ -38,6 +38,7 @@ export function laneRise(depth: number) {
 
 /** The nearer actor must stay in front even after its mate goes flying. */
 export function approachLane(s: FuryState, e: Enemy) {
+  if (e.kind === 'shot' || e.kind === 'boss') return 0;
   if (e.kind !== 'tandem') return ((e.uid * 7) % 5) * 3;
   return venueAt(s.route, s.stop).resident?.partner === e.actor ? 0 : 12;
 }

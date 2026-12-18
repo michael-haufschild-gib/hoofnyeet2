@@ -72,7 +72,9 @@ class Blow {
     this.s = Math.sin(this.rotation);
     this.upright = Math.abs(this.c) >= Math.abs(this.s);
     this.flank = { x: flank.x * sprite.scale.x, y: flank.y * sprite.scale.y };
-    this.force = ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
+    const pressure = ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
+    // A heavy chassis takes most of its blow in the joints.
+    this.force = h < 180 ? pressure : pressure * 0.45;
     this.squeeze(edge);
   }
 

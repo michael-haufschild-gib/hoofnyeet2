@@ -1,7 +1,9 @@
 import { actorDef } from '../sim/content/roster';
+import { isSolarBoss } from '../sim/content/bosses';
 import type { FuryCue } from '../audio/cues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { lootFountain } from './gear/loot';
+import { curtainCall } from './headliners/exit';
 import type { Remains } from './players/fall';
 import type { Exit } from './gore';
 import { chainTitle, lastWords, ouch, scolding } from '../content/quips';
@@ -180,7 +182,7 @@ function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
   show.ink.flash(0.6);
   show.stage.zoomPunch(0.12);
   lootFountain(show, x);
-  if (ev.actor === 'sun') supernova(show, at.x, at.y);
+  if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
 }
 
 function dispatchBody(
@@ -188,15 +190,17 @@ function dispatchBody(
   ev: Of<'kill'>,
   exit: Exit,
   caught: Remains | null,
+  time: number,
 ) {
   show.cast.blows.after(ev.uid, () => {
+    if (ev.kind === 'boss') return curtainCall(show, ev, time);
     const remains = caught ?? show.cast.take(ev.uid, exit !== 'pop');
     if (remains && exit !== 'pop')
       show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
   });
 }
 
-function onKill(show: Show, ev: Of<'kill'>) {
+function onKill(show: Show, ev: Of<'kill'>, time: number) {
   if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;
   if (ev.kind === 'pinata')
@@ -207,14 +211,15 @@ function onKill(show: Show, ev: Of<'kill'>) {
   const x = spot?.x ?? ev.x;
   const y = spot?.y ?? -ev.y - 50;
   announceKill(show, ev, x, y);
-  const caught = ev.cause === 'super' ? show.cast.take(ev.uid) : null;
+  const caught =
+    ev.cause === 'super' && ev.kind !== 'boss' ? show.cast.take(ev.uid) : null;
   if (caught && show.supers.feed(caught)) return;
   const mess = messFor(ev);
   const exit = exitFor(show, ev);
   show.gore.spray(x, y, blood, mess.drops, ev.side);
   show.gore.giblets(x, y, blood, mess.gibs, ev.side);
   show.gore.stain(x, 6 + show.roll() * 20, blood, mess.stain);
-  dispatchBody(show, ev, exit, caught);
+  dispatchBody(show, ev, exit, caught, time);
   wreckTrackside(show, ev, x, exit);
   show.arena.tag(x, 8 + show.roll() * 16);
   show.stage.shake(mess.shake + ev.chain * 0.06);
@@ -347,7 +352,7 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       show.cast.contact(show.pony, s, ev);
       return onMisc(show, ev);
     case 'kill':
-      return onKill(show, ev);
+      return onKill(show, ev, s.time);
     case 'blast':
       return onBlast(show, ev);
     case 'hurt':

@@ -1,41 +1,16 @@
-import { Container, Graphics, Sprite } from 'pixi.js';
-import { ease } from '../../../../packages/core/src/index';
-import { type EnemyPlacement, sampleEnemy } from '../sim/combat/paths';
-import { SUN_LAP } from './arena/doom';
-import { plusOneAt, realmAt } from '../sim/content/realms';
-import { actorDef, type ActorDef, type ActorId } from '../sim/content/roster';
-import type { Enemy, FuryState, Side } from '../sim/types/types';
+import type { Container } from 'pixi.js';
+import { plusOneAt } from '../sim/content/realms';
+import type { Enemy, FuryState } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
-import { alleyRise, alleyScale } from './players/alley';
-import { approachDepth, approachFloor, approachLane } from './players/runway';
+import { Headliner } from './headliners/headliner';
 import { fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
-import type { PonyView } from './pony-view';
-import { wardrobe } from './players/pages';
+import { CastMember } from './players/member';
 import { Player } from './players/player';
-import { carryLob, Pitch, type Release } from './players/pitch';
-import { cloakAlpha, flightTurn, gaitPose, tintFor } from './players/motion';
 import { Tethers } from './players/tethers';
-import { PERFORMERS } from './players/roles';
-import { SunDisc } from './shaders/sun';
-
-interface Member {
-  sprite: Container;
-  player: Sprite | Player;
-  pitch: Pitch | null;
-  release: Release | null;
-  actor: ActorId;
-  shadow: Graphics;
-  def: ActorDef;
-  /** Lane offset towards the camera, so a crowd does not stack on one line. */
-  lane: number;
-  /** A boss that has already been yeeted once and looks it. */
-  undead: boolean;
-  x: number;
-  y: number;
-}
+import type { PonyView } from './pony-view';
 
 /** The helmet worn by attackers that machines and blasts cannot kill. */
 export const TIN_HAT = '/art/sprites/helmet.webp';
@@ -46,20 +21,16 @@ const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot', 'pinata'];
 /** Sprites for everyone the simulation currently has in play. */
 export class CastView {
   readonly blows = new Blows();
-  private readonly members = new Map<number, Member>();
+  private readonly members = new Map<number, CastMember>();
   private readonly seen = new Set<number>();
   private readonly lit = new Set<number>();
   private readonly helmeted = new Set<number>();
-  /** The sun and its children, which a shader draws instead of a picture. */
-  private readonly suns = new Map<number, SunDisc>();
   private readonly layer: Container;
   private readonly shadows: Container;
   private readonly art: FuryArt;
   private readonly tethers = new Tethers();
   private readonly torches: Torches;
   private readonly tins: TinHats;
-  /** Where the attacker being posed stands at the time drawn. */
-  private readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
 
   constructor(layer: Container, shadows: Container, art: FuryArt) {
     this.layer = layer;
@@ -69,59 +40,30 @@ export class CastView {
     this.tins = new TinHats(layer, art.get(TIN_HAT));
   }
 
-  private picture(e: Enemy) {
-    if (PERFORMERS[e.actor])
-      return new Player(e.actor, wardrobe(this.art, e.actor));
-    if (e.actor !== 'sun') return new Sprite(this.art.actor(e.actor));
-    const disc = new SunDisc();
-    this.suns.set(e.uid, disc);
-    return disc.view;
-  }
-
-  private join(s: FuryState, e: Enemy, undead: boolean, held?: Player): Member {
+  private join(
+    s: FuryState,
+    e: Enemy,
+    undead: boolean,
+    held?: Player,
+  ): CastMember {
     const prior = this.members.get(e.uid);
     if (prior) {
       if (prior.actor === e.actor) return prior;
       // A discharged spring keeps its ticket for the catch on the far side.
       this.drop(e.uid);
     }
-    const def = actorDef(e.actor);
-    const player = held ?? this.picture(e);
-    const sprite = player instanceof Player ? player.view : player;
-    if (player instanceof Sprite) player.anchor.set(0.5);
-    const shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
-    const lane = approachLane(s, e);
-    sprite.label = e.actor;
-    sprite.zIndex = e.kind === 'boss' ? 3 : lane;
-    this.layer.addChild(sprite);
-    this.shadows.addChild(shadow);
-
-    const member = {
-      sprite,
-      player,
-      pitch: this.pitch(s, e, player),
-      release: null,
-      actor: e.actor,
-      shadow,
-      def,
-      lane,
-      undead,
-      x: 0,
-      y: 0,
-    };
+    const member = new CastMember(this.art, s, e, undead, held);
+    this.layer.addChild(member.sprite);
+    this.shadows.addChild(member.shadow);
     this.members.set(e.uid, member);
     return member;
-  }
-
-  private pitch(s: FuryState, e: Enemy, player: Player | Sprite) {
-    if (e.kind !== 'thrower' || !(player instanceof Player)) return null;
-    const round = realmAt(s.route, s.stop).shot;
-    return PERFORMERS[round] ? new Pitch(player, this.art, round) : null;
   }
 
   /** Move the round from the throwing joint to the live lob on its launch tick. */
   fire(s: FuryState, owner: number, uid: number) {
     const e = s.enemies.find((candidate) => candidate.uid === owner);
+    const actor = this.members.get(owner)?.player;
+    if (actor instanceof Headliner) return actor.fire(s.time);
     if (!e || e.kind !== 'thrower') return;
     const shot = s.enemies.find((candidate) => candidate.uid === uid);
     if (!shot) return;
@@ -137,95 +79,6 @@ export class CastView {
     round.y = pin.y;
   }
 
-  /** Keeps a sun boiling at `time`, or swaps in a picture that has finished loading. */
-  private refresh(s: FuryState, e: Enemy, sprite: Sprite, time: number) {
-    const disc = this.suns.get(e.uid);
-    if (disc) disc.update(time, 1, s.stop >= SUN_LAP ? 1 : 0);
-    else if (sprite.texture.width <= 1)
-      sprite.texture = this.art.actor(e.actor);
-  }
-
-  private pose(
-    e: Enemy,
-    member: Member,
-    time: number,
-    image: Sprite,
-    span: number,
-  ) {
-    const { sprite, shadow, def } = member;
-    const at = this.at;
-    const gait = gaitPose(def, e, at, time);
-    const grow = e.kind === 'shot' ? 1 : Math.min(1, (time - e.born) / 0.18);
-    const tall = def.h * e.size;
-    const scale = (tall / Math.max(1, image.texture.height)) * grow;
-    const faceTo: Side = at.side === 1 ? -1 : 1;
-    const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
-    sprite.scale.set(scale * flip, scale);
-    const depth = approachDepth(e, span, at.d);
-    const floor = approachFloor(e, member.lane, depth, at.d, span);
-    member.x = at.x - at.side * depth;
-    member.y = -(at.y + gait.lift + tall * 0.47) + floor;
-    sprite.position.set(member.x, member.y);
-    sprite.rotation = flightTurn(e, time, gait.tilt * flip);
-    const height = at.y + gait.lift;
-    const size = (tall / 110) * Math.max(0.35, 1 - height / 420);
-    shadow.position.set(member.x, floor);
-    shadow.scale.set(size);
-  }
-
-  private perform(
-    e: Enemy,
-    member: Member,
-    time: number,
-    actor: Player,
-    span: number,
-    beat: number,
-  ) {
-    const { sprite, shadow, def } = member;
-    const at = this.at;
-    const rolling = e.actor === 'gutterBall' || e.actor === 'pulletPin';
-    const depth = approachDepth(e, span, at.d);
-    const tall = def.h * e.size * (rolling ? alleyScale(depth) : 1);
-    const scale = tall / 100;
-    const flip = actor.facing === at.side ? -1 : 1;
-    const yaw =
-      e.path.type === 'arc' ? 0.66 + 0.34 * ease.smoothstep(at.d / 61) : 1;
-    const floor = rolling
-      ? member.lane - alleyRise(depth)
-      : approachFloor(e, member.lane, depth, at.d, span);
-    if (member.pitch) member.pitch.pose(e, at.d, time, beat);
-    else if (e.path.type === 'lob') actor.flail(time * 2.2);
-    else actor.update(e, at.d, time);
-    if (member.release) carryLob(e, time, member.release, at, span);
-    member.x = at.x - at.side * depth;
-    member.y = floor - at.y - tall * 0.47;
-    sprite.position.set(member.x, member.y);
-    sprite.scale.set(scale * flip * yaw, scale);
-    sprite.rotation = flightTurn(e, time, 0);
-    shadow.position.set(member.x, floor);
-    shadow.scale.set((tall / 110) * Math.max(0.26, 1 - at.y / 385));
-  }
-
-  private place(
-    s: FuryState,
-    e: Enemy,
-    member: Member,
-    time: number,
-    span: number,
-  ) {
-    const { player, sprite } = member;
-    sampleEnemy(e, time, this.at);
-    if (player instanceof Player)
-      this.perform(e, member, time, player, span, s.grid.beat);
-    else {
-      this.refresh(s, e, player, time);
-      this.pose(e, member, time, player, span);
-    }
-    sprite.alpha = cloakAlpha(e, this.at.d);
-    sprite.tint = tintFor(e, member, time);
-    member.shadow.alpha = 0.3 * sprite.alpha;
-  }
-
   /** A fast round can already meet a shoe before the next draw. */
   enter(s: FuryState, uid: number, span: number) {
     const e = s.enemies.find((n) => n.uid === uid);
@@ -235,25 +88,16 @@ export class CastView {
       e,
       e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor,
     );
-    this.place(s, e, member, s.time, span);
+    member.place(s, e, s.time, span);
   }
 
   /** Keep the actor on the strike line until the toe springs back. */
   contact(pony: PonyView, s: FuryState, ev: Collision) {
     const member = this.members.get(ev.uid);
     if (!member) return;
-    const { player, sprite } = member;
-    const flank =
-      player instanceof Player
-        ? player.contact
-        : {
-            x:
-              -ev.side *
-              Math.sign(sprite.scale.x) *
-              player.texture.width *
-              0.27,
-            y: player.texture.height * 0.025,
-          };
+    if (member.player instanceof Headliner && ev.type === 'hit')
+      member.player.hit(s.time, ev.returned === undefined ? 'hoof' : 'return');
+    const flank = member.flank(ev.side);
     const survivor =
       ev.type !== 'hit' && s.enemies.some((e) => e.uid === ev.uid);
     this.blows.land(member, flank, member.def.h, pony, ev, s.time, survivor);
@@ -279,7 +123,7 @@ export class CastView {
       const member =
         held ?? this.join(s, e, e.kind === 'boss' && e.actor === guest);
       if (!held) {
-        this.place(s, e, member, time, span);
+        member.place(s, e, time, span);
         this.blows.follow(e.uid);
       }
       this.dress(e, member, burning);
@@ -299,12 +143,12 @@ export class CastView {
   }
 
   /** Whatever an attacker has on its head this frame: fire, a helmet, both. */
-  private dress(e: Enemy, member: Member, burning: boolean) {
+  private dress(e: Enemy, member: CastMember, burning: boolean) {
     if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
     if (e.hard) this.helmet(e, member);
   }
 
-  private helmet(e: Enemy, member: Member) {
+  private helmet(e: Enemy, member: CastMember) {
     this.helmeted.add(e.uid);
     const { sprite } = member;
     this.tins.hold(e.uid, {
@@ -317,7 +161,7 @@ export class CastView {
     });
   }
 
-  private ignite(e: Enemy, member: Member) {
+  private ignite(e: Enemy, member: CastMember) {
     this.lit.add(e.uid);
     const tall = member.def.h * e.size;
     const top = member.y - tall * 0.2;
@@ -332,10 +176,9 @@ export class CastView {
     }
   }
 
-  private withdraw(uid: number, member: Member) {
+  private withdraw(uid: number, member: CastMember) {
     this.blows.forget(uid);
     this.members.delete(uid);
-    this.suns.delete(uid);
     member.shadow.destroy();
   }
 
@@ -356,6 +199,15 @@ export class CastView {
   release(uid: number) {
     const member = this.members.get(uid);
     if (!member || !(member.player instanceof Player)) return null;
+    this.withdraw(uid, member);
+    member.sprite.removeFromParent();
+    return member.player;
+  }
+
+  /** A headliner takes a final bow with its joints still moving. */
+  depart(uid: number) {
+    const member = this.members.get(uid);
+    if (!member || !(member.player instanceof Headliner)) return null;
     this.withdraw(uid, member);
     member.sprite.removeFromParent();
     return member.player;

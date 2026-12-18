@@ -113,6 +113,23 @@ function bringGuests(paths: Set<string>, stop: number) {
 export const TOWER_PARTS = '/arcade/scenery/clockwork.webp';
 /** Two tall banks and two low cloud trains, cut after keying. */
 export const FARM_CLOUDS = '/arcade/scenery/clouds.webp';
+/** Mounted animals, their poles and the organ's near rail. */
+export const CAROUSEL_PARTS = '/arcade/scenery/carousel.webp';
+/** Telephones, cords and the clerk's private entrance. */
+export const MINISTRY_PARTS_PATH = '/arcade/scenery/ministry.webp';
+/** The same rubber duck that keeps a career afloat joins the water slide. */
+export const DUCK_FLOAT = '/arcade/gear/lifering.webp';
+
+function scenery(paths: Set<string>, id: RealmId) {
+  if (id === 'clock') paths.add(TOWER_PARTS);
+  if (id === 'office') paths.add(MINISTRY_PARTS_PATH);
+  if (id === 'carnival') paths.add(CAROUSEL_PARTS);
+  if (id === 'afterlife') paths.add(DUCK_FLOAT);
+  if (id === 'farm') {
+    paths.add(costumePath('millworks'));
+    paths.add(FARM_CLOUDS);
+  }
+}
 
 /** Everything needed to dress this stop, including traveling acts. */
 export function stopArt(route: readonly RealmId[], stop: number) {
@@ -127,11 +144,7 @@ export function stopArt(route: readonly RealmId[], stop: number) {
   }
   bringGuests(paths, stop);
   paths.add(realmArt(realm.id));
-  if (realm.id === 'clock') paths.add(TOWER_PARTS);
-  if (realm.id === 'farm') {
-    paths.add(costumePath('millworks'));
-    paths.add(FARM_CLOUDS);
-  }
+  scenery(paths, realm.id);
   paths.add('/arcade/stomp-' + realm.id + '.webp');
   headliner(paths, bossAt(route, stop).actor);
   const guest = plusOneAt(route, stop);

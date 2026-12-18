@@ -2,10 +2,19 @@ import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
 import { realmArt, type RealmId } from '../../sim/content/realms';
 import type { FuryArt } from '../art';
-import { TOWER_PARTS } from '../players/program';
+import {
+  CAROUSEL_PARTS,
+  DUCK_FLOAT,
+  MINISTRY_PARTS_PATH,
+  TOWER_PARTS,
+} from '../players/program';
+import { CarnivalRide } from './carousel';
 import { composePicture } from './composition';
+import { MinistryOffice } from './office/ministry';
 import { FarmWinds } from './sky';
 import { ClockTower } from './tower';
+import { Vents } from './vents/vents';
+import { Waterworks } from './water';
 import { Windmill } from './windmill';
 
 function dress(scene: RealmId | null, art: FuryArt, picture: Texture) {
@@ -14,6 +23,19 @@ function dress(scene: RealmId | null, art: FuryArt, picture: Texture) {
       return new Windmill(art);
     case 'clock':
       return new ClockTower(picture, art.get(TOWER_PARTS));
+    case 'candy':
+    case 'jurassic':
+    case 'opera':
+      return new Vents(scene, picture);
+    case 'carnival':
+      return new CarnivalRide(picture, art.get(CAROUSEL_PARTS));
+    case 'office':
+      return new MinistryOffice(picture, art.get(MINISTRY_PARTS_PATH));
+    case 'reef':
+    case 'gut':
+      return new Waterworks(scene, picture);
+    case 'afterlife':
+      return new Waterworks(scene, picture, art.get(DUCK_FLOAT));
     default:
       return null;
   }

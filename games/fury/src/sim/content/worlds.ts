@@ -45,13 +45,13 @@ const WORLDS: Record<WorldId, WorldDef> = {
   carnival: {
     name: 'Carnage Carnival',
     boss: 'The Pianomancer',
-    art: '/art/dark-carnival.webp',
+    art: '/arcade/midnight-organ.webp',
     ground: '#7360a0',
   },
   office: {
     name: 'Ministry of Horse Affairs',
     boss: 'Human Resources Goose',
-    art: '/art/horse-affairs.webp',
+    art: '/arcade/ministry-court.webp',
     ground: '#779b91',
   },
   moon: {

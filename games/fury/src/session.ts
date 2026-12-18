@@ -13,6 +13,7 @@ import { STRIKE } from './sim/tuning';
 import type { FuryEvent, FuryState } from './sim/types/types';
 import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
+import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
 import { CastView } from './view/cast';
@@ -65,6 +66,8 @@ export class FurySession {
   private closed = false;
   /** Loads the level has started that have not settled yet, for `assetsIdle`. */
   private readonly pending = new Set<Promise<unknown>>();
+  /** The most recent background failure, retained for diagnostics until a new level. */
+  lastFailedLoad: unknown = null;
 
   /**
    * The views of the level `s` starts, on `host`'s renderer laid out on a
@@ -88,7 +91,6 @@ export class FurySession {
     this.audio = kit.audio;
     this.cues = kit.cues;
     this.painter = host;
-    for (const path of LOOT_ART) this.track(this.art.load(path));
     this.show = this.build(s, host);
     this.specials = new SpecialShow(this.stage, this.art);
     voiceAmbience(this.show);
@@ -193,18 +195,23 @@ export class FurySession {
     while (this.pending.size > 0) await Promise.allSettled(this.pending);
   }
 
-  /** Remembers a load until it settles. A failure still surfaces as before. */
+  /** Background work is optional for this fight. Required pictures block the trip if missing. */
   private track(work: Promise<unknown>) {
     this.pending.add(work);
     const settle = () => this.pending.delete(work);
     void work.then(settle, (error: unknown) => {
       settle();
-      throw error;
+      if (!this.closed) this.lastFailedLoad = error;
     });
   }
 
   private enterRealm(s: FuryState, instant: boolean) {
     const show = this.show;
+    this.lastFailedLoad = null;
+    this.track(show.gore.prepare());
+    this.track(this.art.prepareActors([BANNER_PILOT]));
+    for (const path of LOOT_ART)
+      if (this.art.get(path).width <= 1) this.track(this.art.load(path));
     const { route, stop } = s;
     const realm = realmAt(route, stop);
     const next = realmAt(route, stop + 1);

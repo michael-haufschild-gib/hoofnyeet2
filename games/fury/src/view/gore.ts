@@ -3,7 +3,7 @@ import {
   isMobile,
   type RenderTexture,
   Sprite,
-  Texture,
+  type Texture,
 } from 'pixi.js';
 import * as physics from '../../../../packages/physics/src/index';
 import type {
@@ -12,7 +12,7 @@ import type {
 } from '../../../../packages/render/src/index';
 import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
-import type { CommonArt, FuryArt } from './art';
+import { GIBS, type FuryArt } from './art';
 import type { Remains } from './cast';
 import { type Flung, GoreWorld } from './pony/ragdoll';
 import { blanch } from './shaders/blanch';
@@ -30,17 +30,6 @@ const FADE = 0.5;
 const HOLD_STEPS = 3;
 /** What the dead pony's stumps bleed. */
 const PONY_BLOOD = 0xc81e2e;
-
-const GIBS: readonly CommonArt[] = [
-  'carnage/brain',
-  'carnage/heart',
-  'carnage/tooth',
-  'carnage/sausage',
-  'carnage/skin',
-  'sprites/bone',
-  'sprites/eye',
-  'sprites/teeth',
-];
 
 interface Bit {
   sprite: Sprite;
@@ -82,10 +71,8 @@ interface Corpse {
  * Droplets, giblets, flying bodies and the stains they leave behind. Once
  * Rapier has loaded (when the level is built, never on the title), flung
  * bodies tumble in a GoreWorld, each labelled TUMBLING, and the dead pony
- * falls apart in it; until then they fly as pictures. A failed load
- * surfaces as the rejection it is, as the level's other loads do
- * (games/fury/src/session.ts), and the bodies of that level fly as
- * pictures; the next level loads afresh.
+ * falls apart in it. Until then they fly as pictures. The session keeps
+ * any load failure and tries again next level.
  */
 export class Gore {
   private readonly bits: Bit[] = [];
@@ -100,8 +87,8 @@ export class Gore {
   private readonly stains: RenderTexture;
   private readonly strip: Sprite;
   private readonly stamp = new Sprite();
-  private drop: Texture = Texture.WHITE;
-  private splat: Texture = Texture.WHITE;
+  private readonly drop: Texture;
+  private readonly splat: Texture;
   /** 1 on Earth; less where bodies should take their time coming down. */
   gravity = 1;
   /** World units of sky above the ground, which is where bodies fly to. */
@@ -135,9 +122,13 @@ export class Gore {
     this.stamp.anchor.set(0.5);
     this.drop = blanch(host, this.scope, art.common('carnage/droplet'));
     this.splat = blanch(host, this.scope, art.common('carnage/splat'));
-    void physics.loadPhysics().then((loader) => {
-      this.physics = loader;
-    });
+  }
+
+  /** Falling back to sprite flight is safe, so the fight can start before Rapier arrives. */
+  async prepare() {
+    if (this.physics !== null) return;
+    const loader = await physics.loadPhysics();
+    if (!this.scope.disposed) this.physics = loader;
   }
 
   /** The physics world once Rapier has loaded, made for this world's gravity at first use. */

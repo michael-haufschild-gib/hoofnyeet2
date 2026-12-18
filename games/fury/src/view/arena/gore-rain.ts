@@ -3,21 +3,10 @@ import type {
   GpuScope,
   RenderHost,
 } from '../../../../../packages/render/src/index';
-import type { CommonArt, FuryArt } from '../art';
+import { GIBS, type FuryArt } from '../art';
 import { blanch } from '../shaders/blanch';
 import type { Layout } from '../stage';
 
-/** What the code is written in, and what comes down. */
-const GLYPHS: readonly CommonArt[] = [
-  'carnage/brain',
-  'carnage/heart',
-  'carnage/tooth',
-  'carnage/sausage',
-  'carnage/skin',
-  'sprites/bone',
-  'sprites/eye',
-  'sprites/teeth',
-];
 /** Glyphs that glow behind the head of a column before it has gone dark. */
 const TRAIL = 11;
 const HEAD = 0xffffff;
@@ -80,13 +69,13 @@ export class GoreRain {
   }
 
   private organ() {
-    const name = GLYPHS[Math.floor(this.roll() * GLYPHS.length)];
+    const name = GIBS[Math.floor(this.roll() * GIBS.length)];
     return this.art.common(name ?? 'carnage/heart');
   }
 
   private glyph() {
     if (this.pale.length === 0)
-      this.pale = GLYPHS.map((name) =>
+      this.pale = GIBS.map((name) =>
         blanch(this.host, this.scope, this.art.common(name)),
       );
     const index = Math.floor(this.roll() * this.pale.length);

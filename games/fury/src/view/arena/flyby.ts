@@ -21,7 +21,8 @@ const ADS = [
 const QUIET = 17;
 /** Seconds a crossing takes. */
 const CROSSING = 12;
-const PILOT = 'pelican';
+/** The banner's pilot shares a sheet with some worlds' fighters. */
+export const BANNER_PILOT = 'pelican';
 const INK = 0x1c0a14;
 
 /**
@@ -51,11 +52,10 @@ export class Flyby {
     this.words.anchor.set(0.5);
     this.view.addChild(this.cloth, this.words, this.plane);
     this.view.visible = false;
-    void art.prepareActors([PILOT]);
   }
 
   private takeOff() {
-    const texture = this.art.actor(PILOT);
+    const texture = this.art.actor(BANNER_PILOT);
     if (texture.width <= 1) return;
     this.plane.texture = texture;
     this.words.text = ADS[Math.floor(this.roll() * ADS.length)] ?? 'HI MOM';

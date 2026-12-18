@@ -26,6 +26,18 @@ import {
   type FanId,
 } from './arena/supporters';
 
+/** Organs thrown by a kick and dropped by the rain. */
+export const GIBS = [
+  'carnage/brain',
+  'carnage/heart',
+  'carnage/tooth',
+  'carnage/sausage',
+  'carnage/skin',
+  'sprites/bone',
+  'sprites/eye',
+  'sprites/teeth',
+] as const;
+
 /** Loose pictures every world needs: the pony, the gore and the props. */
 const COMMON = [
   'sprites/torso',
@@ -38,16 +50,9 @@ const COMMON = [
   'sprites/wing-left',
   'sprites/jetpack',
   'sprites/crown',
-  'sprites/bone',
-  'sprites/eye',
-  'sprites/teeth',
-  'carnage/brain',
-  'carnage/heart',
-  'carnage/tooth',
+  ...GIBS,
   'carnage/droplet',
   'carnage/splat',
-  'carnage/sausage',
-  'carnage/skin',
   'carnage/nuclear-cloud',
   'carnage/camera',
 ] as const;

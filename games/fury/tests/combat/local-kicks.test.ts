@@ -25,7 +25,7 @@ function local(
 }
 
 void test('a pallbearer drops one real lid on GOOD, sends it through one extra body on PERFECT and keeps the actual grade', () => {
-  for (const d of [166, 92]) {
+  for (const d of [120, 92]) {
     const s = stageWave(13);
     const pig = local(s, d, 'bearer', 'pallboar');
     pig.hard = true;
@@ -68,7 +68,7 @@ void test('a pallbearer drops one real lid on GOOD, sends it through one extra b
 void test('splash after a good toast kick keeps its one tray launch and detonates at the original contact', () => {
   const s = stageWave(17);
   s.muts = ['volatile'];
-  const toast = local(s, 166, 'bearer', 'guardToast');
+  const toast = local(s, 120, 'bearer', 'guardToast');
   at(s, 203);
   const events = venueTick(s, 'R');
   assert.deepEqual(
@@ -77,13 +77,13 @@ void test('splash after a good toast kick keeps its one tray launch and detonate
   );
   assert.deepEqual(
     events.filter((ev) => ev.type === 'blast'),
-    [{ type: 'blast', x: 166, y: 40, r: 105 }],
+    [{ type: 'blast', x: 120, y: 40, r: 105 }],
   );
   assert.equal(s.tally.kills, 2);
 });
 
 function mints(s: FuryState, d: number) {
-  const first = local(s, 106, 'tandem', 'goldMint');
+  const first = local(s, 100, 'tandem', 'goldMint');
   first.link = 7;
   const second = local(s, d, 'tandem', 'debtMint');
   second.link = 7;
@@ -144,7 +144,7 @@ void test('the cord misses offstage, opposite and absent partners and a tin hat 
 void test('a cleave or Rampage launches both partners and their cord gives only the rear body extra reach', () => {
   for (const mode of ['cleave', 'rage']) {
     const s = stageWave(14);
-    const { first, second } = mints(s, 179);
+    const { first, second } = mints(s, 120);
     s.mods.cleave = mode === 'cleave';
     if (mode === 'rage') s.meter.until = 2;
     const out = venueTick(s, 'R');
@@ -157,7 +157,7 @@ void test('a cleave or Rampage launches both partners and their cord gives only 
     assert.equal(s.missiles.length, 2);
     assert.deepEqual(
       s.missiles.map((m) => m.end),
-      [406, 569],
+      [400, 510],
     );
     assert.deepEqual(
       out.filter((ev) => ev.type === 'kill').map((ev) => ev.chain),
@@ -168,7 +168,7 @@ void test('a cleave or Rampage launches both partners and their cord gives only 
 
 void test('a spring kick becomes one harmless hat across the pony and one optional body-rate swat', () => {
   const s = stageWave(15);
-  const mole = local(s, 166, 'spring', 'graveMole');
+  const mole = local(s, 120, 'spring', 'graveMole');
   mole.hard = true;
   const out = venueTick(s, 'R');
   assert.deepEqual(venueEvents(out), [
@@ -178,7 +178,7 @@ void test('a spring kick becomes one harmless hat across the pony and one option
       source: mole.uid,
       uid: mole.uid,
       side: 1,
-      x: 166,
+      x: 120,
       y: 0,
     },
   ]);
@@ -210,7 +210,7 @@ void test('a spring kick becomes one harmless hat across the pony and one option
 
 void test('an abandoned wind-up egg can bonk without costing a heart or holding the next wave hostage', () => {
   const s = stageWave(25);
-  const chicken = local(s, 170, 'spring', 'springChicken');
+  const chicken = local(s, 120, 'spring', 'springChicken');
   const out = venueTick(s, 'R');
   assert.equal(chicken.actor, 'bareEgg');
   assert.equal(s.phase, 'lull');
@@ -232,7 +232,7 @@ function lob(s: FuryState, d: number) {
 
 void test('a squeezed glove pops the nearer real round without returning it or inventing a hit on the owner', () => {
   const s = stageWave(16);
-  const glove = local(s, 160, 'bellows', 'gloveYeti');
+  const glove = local(s, 120, 'bellows', 'gloveYeti');
   const owner = local(s, 255, 'thrower', 'octoChef');
   const farther = lob(s, 241);
   const shot = lob(s, 192);
@@ -269,7 +269,7 @@ void test('a real PERFECT return in the same cleave beats Bellows and never doub
   s.mods.cleave = true;
   local(s, 102, 'bellows', 'gloveYeti');
   const owner = local(s, 255, 'thrower', 'octoChef');
-  lob(s, 155).owner = owner.uid;
+  lob(s, 114).owner = owner.uid;
   const out = venueTick(s, 'R');
   assert.deepEqual(venueEvents(out), []);
   assert.deepEqual(
@@ -307,7 +307,7 @@ void test('a long Rampage sweep leaves an unseen prop attached until its porter 
   const first = venueTick(s, 'R');
   assert.deepEqual(venueEvents(first), []);
   assert.equal(s.tally.hits, 0);
-  for (let i = 0; i < 20; i++) venueTick(s);
+  for (let i = 0; i < 50; i++) venueTick(s);
   const second = venueEvents(venueTick(s, 'R'));
   assert.deepEqual(
     second.map((ev) => ev.action),

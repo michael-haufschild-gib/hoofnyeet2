@@ -2,7 +2,8 @@ import { explode, PERCH, purge } from './blast';
 import { awardFeats } from '../gear/feats';
 import { gooseGuards } from '../gear/gadgets';
 import { retreat, shoveQueueMember } from './paths';
-import { overtime } from '../content/realms';
+import { overtime, pityCap } from '../content/realms';
+import { pityFor } from '../fresh';
 import {
   breakCombo,
   rampage,
@@ -115,7 +116,9 @@ function hurt(s: FuryState, e: Enemy) {
   pony.hearts -= 1;
   s.tally.hurts += 1;
   pony.mendAt = s.time + mendTime(s);
-  pony.invuln = s.time + INVULN * (s.mods.ghost ? 2 : 1);
+  const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));
+  const mercy = INVULN * (s.mods.ghost ? 2 : 1);
+  pony.invuln = s.time + mercy + pity * s.grid.beat * 0.75;
   pony.excused = { [-1]: pony.invuln, 1: pony.invuln };
   breakCombo(s);
   s.events.push({

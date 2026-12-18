@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { createFury } from '../../src/sim/sim';
+import { SWEET } from '../../src/sim/tuning';
 import type { ActorId } from '../../src/sim/content/roster';
 import { FuryArt } from '../../src/view/art';
 import {
@@ -86,7 +87,7 @@ void test('the holes turn half a revolution while the eyes and contact patch sta
 
 void test('the farthest recorded Rampage strike stays in sight on a narrow phone, with the strike spot untouched on every screen', () => {
   for (const span of [290, 380, 750]) {
-    assert.equal(alleyDepth(span, 118), 0);
+    assert.equal(alleyDepth(span, SWEET), 0);
     const pin = 436;
     const depth = alleyDepth(span, pin);
     assert.ok(pin - depth + 44 * alleyScale(depth) <= span);

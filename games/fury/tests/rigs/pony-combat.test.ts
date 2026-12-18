@@ -94,7 +94,7 @@ function blast(
   const { s, p, step, draw } = fight();
   if (aim === 'super') s.meter.armed = true;
   else if (aim !== 'miss') {
-    const target = marchingSheep(s, aim === 'good' ? 0.3 : STEP, side);
+    const target = marchingSheep(s, aim === 'good' ? 0.15 : STEP, side);
     if (aim === 'high') target.path = { type: 'swoop' };
   }
   step(side === -1 ? 'L' : 'R');

@@ -59,10 +59,10 @@ export function nextBeat(grid: Grid, time: number, division = 1) {
 /** Share of its speed an attacker keeps once past the strike point. */
 const LATE = 0.3;
 /**
- * Fastest anyone covers the last step from the strike point to the pony, so
- * a tap a tenth of a second late still lands however fast they came in.
+ * A thumb needs a quarter second to answer a lit pad. Give it that time
+ * on the final 24 units after the beat, with no advance hit on the way in.
  */
-const CREEP = 230;
+const CREEP = 90;
 
 /** Distance `tau` seconds past the beat (`tau` is negative) for a late arrival. */
 function overrun(v: number, share: number, tau: number) {

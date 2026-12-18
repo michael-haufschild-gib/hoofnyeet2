@@ -136,7 +136,7 @@ void test('a marked marcher rises and lands on the exact original beat at all in
     assert.equal(e.at, same.at);
     if (d === 275) assert.equal(e.y, 165);
     if (d <= 205 || d === 440) assert.equal(e.y, 0);
-    if (d < 205) assert.equal(kickable(s, e, 1), true);
+    assert.equal(kickable(s, e, 1), e.d <= 124);
   }
   const airborne = loft(s, 275);
   knockBack(airborne, s.time, airborne.at + 0.35);
@@ -144,7 +144,7 @@ void test('a marked marcher rises and lands on the exact original beat at all in
   assert.equal(spot.y, 165);
 });
 
-void test('at the crest only the low drive misses while a long Rampage hoof still reaches the rider', () => {
+void test('a drive passes below the crest and a boosted hoof catches the rider on the way down', () => {
   for (const d of [418, 275, 188]) {
     const s = stageWave(15);
     const e = loft(s, d);
@@ -152,10 +152,14 @@ void test('at the crest only the low drive misses while a long Rampage hoof stil
     assert.equal(s.enemies.includes(e), d === 275);
     if (d !== 275) continue;
     s.meter.until = 3;
+    s.mods.reach = 1.25;
+    assert.equal(kickable(s, e, 1), false);
+    for (let i = 0; i < 25; i++) venueTick(s);
     const events = venueTick(s, 'R');
     const hit = events.find((ev) => ev.type === 'hit');
     assert.equal(hit?.uid, e.uid);
-    assert.ok(hit && hit.y > 150);
+    assert.ok(hit && hit.y > 90 && hit.y < 110);
+    assert.ok(hit && hit.x <= 232.5);
     assert.equal(s.tally.kills, 1);
   }
 });
@@ -179,7 +183,7 @@ void test('a visible updraft reports the real feet of one marked enemy on the wa
 });
 
 function boot(s: FuryState) {
-  const source = sheep(s, 152);
+  const source = sheep(s, 120);
   const rear = sheep(s, 244);
   rear.hard = true;
   return { source, rear };

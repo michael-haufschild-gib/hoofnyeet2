@@ -19,7 +19,7 @@ function pair(s: FuryState, at: number) {
 
 void test('Spikes sets off the second bomber once without bouncing its corpse', () => {
   const s = createFury({ seed: 5, perks: ['spikes'] });
-  const { first, second } = pair(s, -0.25);
+  const { first, second } = pair(s, -0.27);
   assert.ok(first.d <= CONTACT);
   second.kind = 'bomber';
   stepContacts(s);
@@ -32,7 +32,7 @@ void test('Spikes sets off the second bomber once without bouncing its corpse', 
 
 void test('a tin hat surviving the Spikes blast still rebounds during mercy', () => {
   const s = createFury({ seed: 5, perks: ['spikes'] });
-  const { second } = pair(s, -0.25);
+  const { second } = pair(s, -0.27);
   second.hard = true;
   stepContacts(s);
   assert.equal(s.tally.hurts, 1);

@@ -29,17 +29,17 @@ function until(s: FuryState, at: number) {
   return out;
 }
 
-/** A fourth centre exactly 290 out at tick 120. Only the last tap can score. */
+/** A fourth centre exactly 250 out at tick 120. Only the last tap can score. */
 function lineup(presses = RUN, s = stageWave(5)) {
-  const edge = marchingSheep(s, 1.99, 1);
+  const edge = marchingSheep(s, 1.79, 1);
   for (const [at, key] of presses) {
     until(s, at - 1);
     tick(s, key);
   }
   until(s, 119);
-  const target = marchingSheep(s, 1.26, 1);
+  const target = marchingSheep(s, 1.14, 1);
   const left = marchingSheep(s, 1.73, -1);
-  const back = marchingSheep(s, 1.89, -1);
+  const back = marchingSheep(s, 1.69, -1);
   return { s, edge, target, left, back };
 }
 
@@ -51,7 +51,7 @@ void test('six taps in 108 ticks launch once on a real hit into four bodies befo
   const { s, edge, target } = lineup();
   s.tally.hits = 4;
   const out = tick(s, 'R');
-  assert.equal(edge.d, 290);
+  assert.equal(edge.d, 250);
   assert.equal(s.tally.hits, 5);
   assert.equal(s.tally.whiffs, 5);
   assert.equal(s.pony.lastKick.grade, 'good');
@@ -89,16 +89,16 @@ void test('two thumbs count once each on one tick and a repeated leg counts agai
   const { s, left } = lineup([]);
   // Two simultaneous pairs in the window, plus a third on impact.
   const pairs = stageWave(5);
-  marchingSheep(pairs, 1.99, 1);
+  marchingSheep(pairs, 1.79, 1);
   until(pairs, 11);
   tick(pairs, 'L', 'R');
   until(pairs, 65);
   tick(pairs, 'R', 'L');
   until(pairs, 119);
-  marchingSheep(pairs, 1.26, 1);
-  marchingSheep(pairs, 1.26, -1);
-  marchingSheep(pairs, 1.89, -1);
-  left.at = 1.26;
+  marchingSheep(pairs, 1.14, 1);
+  marchingSheep(pairs, 1.14, -1);
+  marchingSheep(pairs, 1.69, -1);
+  left.at = 1.14;
   assert.deepEqual(stages(tick(s, 'L', 'R', 'L', 'R', 'L', 'R')), []);
   assert.deepEqual(stages(tick(pairs, 'L', 'R')), ['launch']);
   assert.equal(pairs.tally.hits, 2);
@@ -114,7 +114,7 @@ void test('a buffered kick released without a fresh tap and a fresh whiff cannot
   assert.equal(whiff.tally.hits, 0);
 });
 
-void test('a fourth body outside 290, everyone on one side or a bonus anywhere keep the flight grounded', () => {
+void test('a fourth body outside 250, everyone on one side or a bonus anywhere keep the flight grounded', () => {
   const changes: ((row: ReturnType<typeof lineup>) => void)[] = [
     ({ edge }) => {
       edge.at += 0.001;
@@ -181,14 +181,14 @@ void test('an armed or newly earned weapon, copy, sweep or manual special retain
 
 void test('takeoff and flight shelter Buttercup until the exact +110 tick hit, including an incoming bomb', () => {
   const { s, left, back, edge } = lineup();
-  left.at = 0.82;
+  left.at = 0.72;
   left.kind = 'bomber';
   left.v = 600;
   edge.kind = 'tank';
   edge.hp = 30;
   edge.hard = true;
   back.kind = 'dodger';
-  back.path = { type: 'arc', at: 1, span: 2, apex: 270, from: -270, to: 240 };
+  back.path = { type: 'arc', at: 1, span: 2, apex: 270, from: -240, to: 240 };
   s.pony.helmet = true;
   assert.deepEqual(stages(tick(s, 'R')), ['launch']);
   assert.deepEqual(stages(until(s, 229)), []);
@@ -227,7 +227,10 @@ void test('takeoff and flight shelter Buttercup until the exact +110 tick hit, i
 });
 
 void test('a midair double Perfect can empty the wave without bringing a boss in before landing', () => {
-  const { s } = lineup();
+  const { s, edge, left, back } = lineup();
+  edge.at = 1.42;
+  left.at = 1.29;
+  back.at = 1.43;
   s.wave = 1;
   s.meter.until = 3;
   assert.deepEqual(stages(tick(s, 'R')), ['launch']);

@@ -10,7 +10,7 @@ const WINDOW_TICKS = 108;
 const REPEAT_TICKS = 9;
 const COOLDOWN_STOPS = 3;
 /** Count centres that fit even on a narrow phone, independent of layout. */
-const CROWD_EDGE = 290;
+const CROWD_EDGE = 250;
 
 function register(s: FuryState, side: Side) {
   const taps = (s.pony.flurry ??= []);

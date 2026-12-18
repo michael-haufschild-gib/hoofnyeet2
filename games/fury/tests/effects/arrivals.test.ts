@@ -29,7 +29,7 @@ void test('a pig tossed from the right cues the left thumb and its sound at touc
   assert.deepEqual(ahead(s), [
     { cue: 'arrival', atS: 0.75, key: 'arrival:1:750' },
   ]);
-  s.time = 0.66;
+  s.time = 0.68;
   placeEnemy(pig, s.time);
   assert.equal(pad(s, -1).live, true);
   assert.equal(pad(s, 1).live, false);

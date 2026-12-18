@@ -48,8 +48,8 @@ void test('stamped paired taps at 30, 60 or 120 Hz hit the same two flight cues 
       });
     }
     assert.deepEqual(flight, [
-      [301, 'launch'],
-      [411, 'land'],
+      [331, 'launch'],
+      [441, 'land'],
     ]);
     assert.equal(s.step, 480);
     assert.equal(stateHash(s), stateHash(state));
@@ -68,8 +68,8 @@ void test('a death after takeoff lets Again fly on the same tick, winning banks 
   assert.equal(died.checkpoint.tally.lastDetonationStop, undefined);
   assert.equal(died.checkpoint.tries, 1);
   const options = { seed: died.seed, resume: died.checkpoint };
-  const again = recordFury(options, doubleThumbBot, (s) => s.step === 301);
-  assert.equal(again.state.meter.detonationTick, 301);
+  const again = recordFury(options, doubleThumbBot, (s) => s.step === 331);
+  assert.equal(again.state.meter.detonationTick, 331);
   const won = recordFury(options, doubleThumbBot, (s) => s.stop === 12);
   assert.equal(won.state.stop, 12);
   const text = encodeSave(FURY_SAVE, {

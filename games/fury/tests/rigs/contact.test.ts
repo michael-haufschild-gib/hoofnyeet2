@@ -56,7 +56,7 @@ function stage(t: TestContext) {
 
 void test('an early Yeet drives the actual shoe into the running fleece and releases the same squashed actor after six ticks', (t) => {
   const { s, cast, draw, advance, actors, pony } = stage(t);
-  const sheep = marchingSheep(s, 0.51, 1);
+  const sheep = marchingSheep(s, STEP + 0.16, 1);
   draw();
   const wool = actors.children.find((c) => c.label === 'sheep' && c.x > 0);
   if (!wool) throw new Error('No wool');
@@ -75,7 +75,7 @@ void test('an early Yeet drives the actual shoe into the running fleece and rele
     const impact = cast.blows.point(sheep.uid);
     if (!impact) throw new Error('Contact vanished at ' + i);
     assert.ok(Math.hypot(foot.x - impact.x, foot.y - impact.y) < 0.01);
-    assert.ok(foot.x > 135 && foot.x < wool.x);
+    assert.ok(foot.x > 90 && foot.x <= 124 && foot.x < wool.x);
     assert.ok(wool.zIndex < pony.view.zIndex);
     assert.equal(wool.parent, actors);
   }
@@ -87,7 +87,7 @@ void test('an early Yeet drives the actual shoe into the running fleece and rele
 
 void test('simultaneous kicks at opposite heights keep both shoes planted across a 30 Hz frame', (t) => {
   const { s, cast, draw, advance, pony } = stage(t);
-  const left = marchingSheep(s, 0.4, -1),
+  const left = marchingSheep(s, 0.16, -1),
     right = marchingSheep(s, 0.1, 1);
   left.kind = 'flyer';
   left.path = { type: 'swoop' };
@@ -112,7 +112,7 @@ void test('the assailant that costs a heart stays against Buttercup for her flin
   const victim = marchingSheep(s, STEP, 1);
   draw();
   let hurt = 0;
-  for (let i = 0; i < 30 && !hurt; i++) {
+  for (let i = 0; i < 33 && !hurt; i++) {
     const events = advance();
     draw();
     if (events.some((ev) => ev.type === 'hurt')) hurt++;
@@ -139,7 +139,7 @@ void test('the assailant that costs a heart stays against Buttercup for her flin
 
 void test('a spring that has paid out becomes the hat without restoring the destroyed face on the next frame', (t) => {
   const { s, cast, draw, advance, actors } = stage(t);
-  const spring = marchingSheep(s, 0.21, 1);
+  const spring = marchingSheep(s, 0.15, 1);
   spring.kind = 'spring';
   spring.actor = 'graveMole';
   spring.born = -0.4;
@@ -162,7 +162,7 @@ void test('a spring that has paid out becomes the hat without restoring the dest
 
 void test('a bouncing tank taken by a splash cannot hand its recoil to the ragdoll or access a destroyed pose', (t) => {
   const { s, cast, draw, advance } = stage(t);
-  const tank = marchingSheep(s, 0.23, 1);
+  const tank = marchingSheep(s, 0.15, 1);
   tank.maxHp = 3;
   tank.hp = 3;
   tank.kind = 'tank';
@@ -187,7 +187,7 @@ void test('a portrait Rampage strike with Long Legs reaches the visible target b
     const { s, cast, pony, draw, advance } = stage(t);
     s.meter.until = 5;
     s.mods.reach = 1.25;
-    const sheep = marchingSheep(s, STEP + (382 - 92) / 600, side);
+    const sheep = marchingSheep(s, STEP + (232 - 92) / 600, side);
     sheep.v = 600;
     draw(290);
     const at = cast.where(sheep.uid);
@@ -197,7 +197,7 @@ void test('a portrait Rampage strike with Long Legs reaches the visible target b
       (e) => e.type === 'hit',
     );
     assert.equal(hits[0]?.uid, sheep.uid);
-    assert.equal(Math.round(Math.abs(hits[0]?.x ?? 0)), 382);
+    assert.equal(Math.round(Math.abs(hits[0]?.x ?? 0)), 232);
     draw(290);
     const reach = shoeTip(pony, side);
     const spot = cast.blows.point(sheep.uid);
@@ -211,7 +211,7 @@ void test('an early kick puts the trapped animal and shoe ahead of the next body
   const { s, actors, pony, draw, advance } = stage(t);
   const back = marchingSheep(s, 1.14, 1);
   back.actor = 'pantsPig';
-  const front = marchingSheep(s, 0.51, 1);
+  const front = marchingSheep(s, STEP + 0.16, 1);
   draw(290);
   const crowd = actors.children.find((c) => c.label === back.actor);
   const victim = actors.children.find(

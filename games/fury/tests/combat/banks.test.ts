@@ -47,7 +47,7 @@ void test('a bank entering a running nuke at the edge of the world gets its whol
   const { s, pig } = bank(2.34);
   s.meter.weapon = 'nuke';
   s.meter.sweep = { side: 0, until: 1.3, chain: 7 };
-  for (let step = 0; step < 250; step += 1) play(s);
+  for (let step = 0; step < 262; step += 1) play(s);
   assert.equal(s.enemies.includes(pig), true);
   assert.equal(s.tally.kills, 0);
   assert.equal(s.meter.sweep.chain, 7);
@@ -103,7 +103,7 @@ void test('a defibrillator revival clears threats and leaves an approaching bank
   const { s, pig } = bank(0.2);
   s.pony.hearts = 1;
   s.pony.defib = true;
-  marchingSheep(s, -0.2, 1);
+  marchingSheep(s, -0.27, 1);
   marchingSheep(s, 1.6, 1);
   const out = play(s);
   assert.equal(out.filter((ev) => ev.type === 'revive').length, 1);
@@ -123,10 +123,14 @@ void test('each airborne re-kick takes off where the hoof met the bank and peaks
   for (const press of ['R', 'L', 'R', 'L'] as const) {
     const flight = pig.path;
     assert.equal(flight.type, 'arc');
-    const late = flight.at + flight.span * 0.82;
-    while (s.time + STEP < late) play(s);
+    const late = flight.at + flight.span * 0.8;
+    while (
+      s.time + STEP < late ||
+      sampleEnemy(pig, (s.step + 1) * STEP, { ...pig }).y > 100
+    )
+      play(s);
     const from = sampleEnemy(pig, (s.step + 1) * STEP, { ...pig });
-    assert.ok(from.y > 90);
+    assert.ok(from.y > 90 && from.y <= 100);
     const out = play(s, press);
     assert.equal(out.find((ev) => ev.type === 'hit')?.y, from.y);
     assert.equal(sampleEnemy(pig, s.time, { ...pig }).y, from.y);

@@ -16,7 +16,6 @@ import { strike, type KickBlasts } from './strike';
 import { unleash } from './supers';
 import {
   BUFFER,
-  EARLY_GRACE,
   KICK_LOCK,
   REACH,
   STEP,
@@ -26,8 +25,8 @@ import {
 } from '../tuning';
 import type { Enemy, FuryState, Grade, Side } from '../types/types';
 
-/** No prize gets scooped up off the edge of a phone, even with Long Legs. */
-const PRIZE_REACH = 275;
+/** The sky kick can reach this far above a grounded target of the same size. */
+const KICK_HEIGHT = 100;
 /** Seconds between beans. */
 const BEANS_COOLDOWN = 8;
 
@@ -36,11 +35,7 @@ function arcProgress(s: FuryState, e: Enemy) {
   return (s.time - e.path.at) / e.path.span;
 }
 
-/**
- * How close a lunging boss has to come before a kick reaches it. A boss is
- * big and its lunge is fast, so the usual reach would stop it far out, back
- * at its perch before it ever arrives.
- */
+/** A lunging boss leads with its nose, slightly ahead of a regular fighter. */
 const BOSS_REACH = 135;
 
 function sparePin(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
@@ -60,44 +55,50 @@ export function strikeBeat(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
   return e.kind === 'pinata' ? path.at + path.span : null;
 }
 
-function inLane(s: FuryState, e: Enemy, side: Side) {
-  if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
-  if (e.kind === 'pinata') return e.d <= PRIZE_REACH && !sparePin(s, e);
-  return e.d <= 300 || !(isResident(e) || e.lift);
-}
-
 /** True when a tap on `side` could connect with this attacker right now. */
 export function kickable(s: FuryState, e: Enemy, side: Side) {
-  if (!inLane(s, e, side)) return false;
+  if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
   if (e.kind === 'boss')
     return (
       e.path.type === 'lunge' &&
       e.at - s.time <= e.path.span &&
-      e.d <= BOSS_REACH * s.mods.reach + e.v * EARLY_GRACE
+      e.d <= BOSS_REACH * s.mods.reach
     );
+  const stretch = s.mods.reach * (rampage(s) ? 1.5 : 1);
+  if (e.d > REACH * stretch || e.y > KICK_HEIGHT * stretch) return false;
+  if (sparePin(s, e)) return false;
   if (e.path.type === 'arc')
     return e.kind === 'pinata' && arcProgress(s, e) >= 0.8;
-  const stretch = rampage(s) ? 1.5 : 1;
-  return e.d <= REACH * s.mods.reach * stretch + e.v * EARLY_GRACE;
+  return roundInReach(e, s.time);
+}
+
+/** Every pitch clears the barrel. A sling or glide can still climb above a high kick after halfway. */
+function roundInReach(e: Enemy, time: number) {
+  const path = e.path;
+  if (path.type !== 'lob') return true;
+  const late = path.flight === 'sling' || path.flight === 'glide';
+  return e.at - time <= path.span * (late ? 0.25 : 0.5);
 }
 
 function gradeOf(s: FuryState, e: Enemy): Grade {
   if (e.path.type === 'arc')
     return arcProgress(s, e) >= 0.9 ? 'perfect' : 'good';
-  const edge = STRIKE + (SWEET - STRIKE) * s.mods.sweet;
-  return e.d <= edge ? 'perfect' : 'good';
+  const edge = (SWEET - STRIKE) * s.mods.sweet;
+  return Math.abs(e.d - STRIKE) <= edge ? 'perfect' : 'good';
 }
 
 /** How soon a kick should pick this attacker: a harmless piñata comes last. */
-function urgency(e: Enemy) {
-  return e.kind === 'pinata' ? e.d + 1000 : e.d;
+function urgency(s: FuryState, e: Enemy) {
+  if (e.kind === 'pinata') return e.d + 1000;
+  // During mercy a late body cannot hurt or steal a counter on the beat.
+  return s.time < s.pony.invuln ? Math.abs(e.d - STRIKE) : e.d;
 }
 
 function nearest(s: FuryState, side: Side) {
   let best: Enemy | undefined;
   for (const e of s.enemies) {
     if (!kickable(s, e, side)) continue;
-    if (!best || urgency(e) < urgency(best)) best = e;
+    if (!best || urgency(s, e) < urgency(s, best)) best = e;
   }
   return best;
 }
@@ -173,7 +174,7 @@ function bide(s: FuryState, side: Side) {
   const reach = REACH * s.mods.reach;
   const waits = s.enemies
     .filter((e) => walksIn(e, side))
-    .map((e) => (e.d - reach) / Math.max(1, e.v) - EARLY_GRACE);
+    .map((e) => (e.d - reach) / Math.max(1, e.v));
   const soonest = Math.min(...waits);
   if (soonest > patience) return false;
   const pony = s.pony;

@@ -42,6 +42,15 @@ export const specialBot: FuryBot = (s, act) => {
   perfectBot(s, act);
 };
 
+/** Mashes both thumbs together four times a second without watching the lane. */
+export const doubleThumbBot: FuryBot = (s, act) => {
+  if (s.phase === 'pick') act({ pick: 0 });
+  if (s.phase !== 'wave' && s.phase !== 'boss') return;
+  if ((s.step - s.levelStep) % 30 !== 0) return;
+  act('L');
+  act('R');
+};
+
 /** Plays perfectly, but rerolls twice when it can pay and takes the last perk. */
 export const rerollBot: FuryBot = (s, act) => {
   if (s.phase === 'pick') {

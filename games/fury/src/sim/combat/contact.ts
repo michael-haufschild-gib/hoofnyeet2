@@ -11,7 +11,7 @@ import {
   slay,
   stokeMeter,
 } from './slay';
-import { BLAST, CONTACT, INVULN, NEVER, SPAWN, STRIKE } from '../tuning';
+import { BLAST, CONTACT, INVULN, NEVER, SPAWN, STEP, STRIKE } from '../tuning';
 import type { Enemy, FuryState } from '../types/types';
 
 function remove(s: FuryState, e: Enemy) {
@@ -192,6 +192,12 @@ function touch(s: FuryState, e: Enemy) {
   if (e.kind === 'pinata') {
     s.events.push({ type: 'bonk', uid: e.uid, side: e.side });
     remove(s, e);
+    return;
+  }
+  if (s.meter.detonationTick !== undefined && !rampage(s)) {
+    // Hold under the spinning hooves. Walking through would swap visible
+    // sides while the attacker is still kickable only on its starting leg.
+    e.at += STEP;
     return;
   }
   if (e.kind === 'bomber') {

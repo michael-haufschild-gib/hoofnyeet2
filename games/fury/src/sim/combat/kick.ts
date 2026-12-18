@@ -302,3 +302,17 @@ export function resolveTap(s: FuryState, side: Side, held = false) {
   if (first) connect(s, side, first);
   else if (held || !bide(s, side)) whiff(s, side);
 }
+
+/** Both legs, in the order a waiting tap on each is released. */
+const LEGS: readonly Side[] = [-1, 1];
+
+/** A buffered hit keeps its priority but cannot count as a fresh press. */
+export function releaseWaitingTaps(s: FuryState) {
+  const pony = s.pony;
+  for (const side of LEGS) {
+    const queued = pony.queued[side];
+    if (!queued || s.time < pony.locks[side]) continue;
+    pony.queued[side] = null;
+    if (s.time <= queued.until) resolveTap(s, side, queued.bided);
+  }
+}

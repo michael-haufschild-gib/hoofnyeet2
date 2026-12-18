@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 14,
+    "rules": 15,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 14,
-      "from": 13,
-      "reason": "Second and third circuits bring their own bosses, duet scripts and six new projectile paths. Keep returns and give each attack its own beat.",
+      "rules": 15,
+      "from": 14,
+      "reason": "Reward rapid alternating hits in a crowd with an airborne somersault and a nuclear landing. Keep juggling, bosses and both legs live.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 13,
+        "baselineRules": 14,
         "rows": 72,
         "outside": []
       }
@@ -81,14 +81,14 @@
     [0, "15c10e6b441f7d1e", "061634c8ff8c2d5c"],
     [120, "3964da315f72a0ce", "741638a5c04d5548"],
     [240, "784024d5ff0c3cf4", "565dfe7d3bfc7e9c"],
-    [360, "8a2472988c609ec4", "de97b479de732fe4"],
-    [480, "7fd09a7e7e5b589c", "4de9ebeff9e8af24"],
+    [360, "58dffa0cdddba09c", "de97b479de732fe4"],
+    [480, "dfe3a505ab616dfc", "4de9ebeff9e8af24"],
     [600, "ea1dfcf0c6efc724", "a16232f3a8408596"],
-    [720, "45b487117a274fce", "12a8e17734fe5de8"],
-    [840, "525e992d289efdb2", "583ca500ecaeba9c"],
-    [960, "192d625f9283bde6", "2436854b57e722e6"],
-    [1080, "ce484ef8e5565a1c", "4ecd611bd09bd1f2"],
-    [1200, "0ca81af9447b7102", "467e6673b882753a"],
+    [720, "0af02f65c2b6d898", "12a8e17734fe5de8"],
+    [840, "940db5a5af09e25e", "583ca500ecaeba9c"],
+    [960, "5a72767bd8a0815a", "2436854b57e722e6"],
+    [1080, "d63e92a6cc5b3180", "4ecd611bd09bd1f2"],
+    [1200, "8e526b952793088e", "467e6673b882753a"],
     [1320, "cf95d144baf86c4c", "e5071805932c57a4"],
     [1440, "6ea01d94c1e357ec", "06ac133b9a28b626"],
     [1560, "0e575646e260d918", "83208c536fe40292"],

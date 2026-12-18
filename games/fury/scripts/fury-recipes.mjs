@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { hashSeed } from '../../../packages/core/src/index.ts';
 import {
+  doubleThumbBot,
   perfectBot,
   quitterBot,
   rerollBot,
@@ -14,6 +15,7 @@ export const FURY_STOPS = [8, 11, 12, 24, 35, 36, 48];
 
 /** The controlled input policy behind each recipe. */
 export const FURY_BOTS = {
+  doubleThumb: () => doubleThumbBot,
   perfect: () => perfectBot,
   special: () => specialBot,
   reroll: () => rerollBot,
@@ -42,6 +44,11 @@ export function furyRecipes(checkpointsFile) {
     resume: earlier.state.checkpoint,
   });
   return [
+    {
+      name: 'double-thumb-stop11',
+      bot: { name: 'doubleThumb', until: 12 },
+      options: resume(11),
+    },
     {
       name: 'special-777',
       bot: { name: 'special', until: 3 },

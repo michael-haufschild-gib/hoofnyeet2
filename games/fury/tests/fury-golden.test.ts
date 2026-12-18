@@ -26,7 +26,7 @@ function golden(name: string) {
 }
 
 void test('every golden log replays to its recorded checks and summary at the current RULES', () => {
-  assert.equal(goldens.size, 19);
+  assert.equal(goldens.size, 20);
   for (const [name, log] of goldens)
     assert.deepEqual(checkFuryGolden(log), [], name);
 });
@@ -52,6 +52,20 @@ void test('together the goldens raise every one of the FuryEvent types at least 
   for (const log of goldens.values())
     for (const [, ev] of replayFury(log).events) seen.add(ev.type);
   assert.deepEqual([...seen].sort(), [...FURY_EVENT_TYPES].sort());
+});
+
+void test('the double-thumb replay launches and lands once and stores the cooldown on the next level', () => {
+  const { events, state } = replayFury(golden('double-thumb-stop11'));
+  const flight = events.flatMap(([at, ev]) =>
+    ev.type === 'detonation' ? [[at, ev.stage]] : [],
+  );
+  assert.deepEqual(flight, [
+    [301, 'launch'],
+    [411, 'land'],
+  ]);
+  assert.equal(state.checkpoint.stop, 12);
+  assert.equal(state.checkpoint.tally.lastDetonationStop, 11);
+  assert.equal(state.meter.detonationTick, undefined);
 });
 
 void test('replaying the seed 11 four-level log ends where the perfect bot ends when it plays directly', () => {

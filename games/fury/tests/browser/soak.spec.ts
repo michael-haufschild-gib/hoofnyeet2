@@ -10,6 +10,7 @@ import {
   startRun,
   watch,
 } from './fury-fixtures';
+import { perfectBot, recordFury } from '../support/fury-bot';
 import { noteRenderers } from './fury-probes';
 
 /**
@@ -90,6 +91,60 @@ test('restarting after a missed kick frees its retired callout and the old scene
     ]),
   ).toEqual([0, [true], 0]);
   await old.dispose();
+});
+
+interface StainDraw {
+  readonly container: Drawn;
+  readonly target?: { source?: { label?: string } };
+}
+
+interface ObservedRenderer {
+  readonly runners: {
+    prerender: { add(watch: { prerender(draw: StainDraw): void }): void };
+  };
+}
+
+test('leaving after a kill frees the two offstage views used to wash and stain the floor', async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    const views = new Set<Drawn>();
+    Reflect.set(window, '__stainViews', views);
+    Reflect.set(
+      window,
+      '__PIXI_RENDERER_INIT__',
+      (renderer: ObservedRenderer) => {
+        renderer.runners.prerender.add({
+          prerender({ container, target }) {
+            if (target?.source?.label === 'gore:stains') views.add(container);
+          },
+        });
+      },
+    );
+  });
+  const hit = recordFury({ seed: 11 }, perfectBot, (s) => s.tally.kills > 0);
+  await prepare(context, { save: RETURNING, boot: { hold: true, seed: 11 } });
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(
+    page,
+    hit.end + 12,
+    hit.inputs.flatMap(([tick, action]) =>
+      action === 'L' || action === 'R' ? [[tick, action]] : [],
+    ),
+  );
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Flee to the title' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Hind Legs of Fury' }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => {
+      const views = Reflect.get(window, '__stainViews') as Set<Drawn>;
+      return [...views].map((view) => view.destroyed);
+    }),
+  ).toEqual([true, true]);
 });
 
 /**

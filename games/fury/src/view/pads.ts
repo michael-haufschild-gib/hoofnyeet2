@@ -1,6 +1,6 @@
 import { Container, Graphics, type Texture } from 'pixi.js';
 import type { PadBox } from '../controls';
-import { kickable } from '../sim/combat/kick';
+import { kickable, strikeBeat } from '../sim/combat/kick';
 import { rampage } from '../sim/combat/slay';
 import { REACH, STRIKE } from '../sim/tuning';
 import type { Enemy, FuryState, Side } from '../sim/types/types';
@@ -18,8 +18,13 @@ const INK = 0x210e21;
 const CUE = 0.9;
 const MAX_RINGS = 6;
 
+function landingSide(e: Enemy): Side {
+  if (e.path.type !== 'arc') return e.side;
+  return e.path.to < 0 ? -1 : 1;
+}
+
 /** One read of a lane drives the ground ring, thumb cue and off-screen alert together. */
-class Incoming {
+export class Incoming {
   readonly times: number[] = [];
   live = false;
   beyond: 'clear' | 'ordinary' | 'urgent' = 'clear';
@@ -29,7 +34,7 @@ class Incoming {
     this.live = false;
     this.beyond = 'clear';
     for (const e of s.enemies) {
-      if (e.side !== side || e.crossed || e.kind === 'vip') continue;
+      if (landingSide(e) !== side || e.crossed || e.kind === 'vip') continue;
       this.arrival(s, e, span);
     }
     this.times.sort((a, b) => a - b);
@@ -38,8 +43,9 @@ class Incoming {
   private arrival(s: FuryState, e: Enemy, span: number) {
     if (e.d > span + 20) this.warn(e.kind === 'runner' || e.kind === 'boss');
     if (kickable(s, e, e.side)) this.live = true;
-    if (e.path.type === 'hold' || e.path.type === 'arc') return;
-    const due = e.at - s.time;
+    const at = strikeBeat(s, e);
+    if (at === null) return;
+    const due = at - s.time;
     if (due <= CUE && due >= -0.12) this.times.push(due);
   }
 

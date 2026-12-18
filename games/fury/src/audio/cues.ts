@@ -7,6 +7,7 @@ import type {
 } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { PonyCue } from '../rigs/pony-keys';
+import { strikeBeat } from '../sim/combat/kick';
 import type { SpecialId } from '../sim/types/special';
 import type { EnemyKind, FuryEvent, FuryState } from '../sim/types/types';
 import type { AudioId } from './ids';
@@ -297,13 +298,16 @@ function arrivals(
   toS: number,
 ): readonly AheadCue<FuryCue>[] {
   const due: AheadCue<FuryCue>[] = [];
-  for (const e of s.enemies)
-    if (ARRIVING.has(e.kind) && e.at > fromS && e.at <= toS)
+  for (const e of s.enemies) {
+    if (!ARRIVING.has(e.kind)) continue;
+    const atS = strikeBeat(s, e);
+    if (atS !== null && atS > fromS && atS <= toS)
       due.push({
         cue: 'arrival',
-        atS: e.at,
-        key: `arrival:${e.uid}:${Math.round(e.at * 1000)}`,
+        atS,
+        key: `arrival:${e.uid}:${Math.round(atS * 1000)}`,
       });
+  }
   return due;
 }
 

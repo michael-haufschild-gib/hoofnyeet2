@@ -1,3 +1,4 @@
+import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { explode } from './blast';
 import { knockBack, shoveQueueMember } from './paths';
 import {
@@ -41,13 +42,21 @@ function arcProgress(s: FuryState, e: Enemy) {
  */
 const BOSS_REACH = 135;
 
-function sparePin(s: FuryState, e: Enemy) {
+function sparePin(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
   if (e.actor !== 'pulletPin') return false;
   // Give the ball first dibs, including on a sweeping Rampage kick.
   return (
     s.enemies.some((n) => n.actor === 'gutterBall') ||
     s.missiles.some((m) => m.actor === 'gutterBall')
   );
+}
+
+/** The next strike-line beat to show on the key and sound, if a tap there is possible. */
+export function strikeBeat(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
+  const path = e.path;
+  if (path.type === 'hold' || sparePin(s, e)) return null;
+  if (path.type !== 'arc') return e.at;
+  return e.kind === 'pinata' ? path.at + path.span : null;
 }
 
 /** True when a tap on `side` could connect with this attacker right now. */

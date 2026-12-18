@@ -1,5 +1,5 @@
 /**
- * Action maps: which keys, pause keys, gamepad buttons and screen zones
+ * Action maps: which keys, pause keys, mouse and gamepad buttons and zones
  * press which of a game's actions.
  */
 
@@ -13,9 +13,11 @@ export type ZoneRect = readonly [
   height: number,
 ];
 
-/** A part of the container that presses `action` when a finger, pen or the main mouse button goes down in it. */
+/** A region for fingers, pens and eligible primary mouse clicks. */
 export interface ActionZone<A> {
   readonly action: A;
+  /** A drawn control whose primary click takes precedence over mouse[0]. */
+  readonly mousePrimary?: true;
   /** Where the zone is for a viewport; the view draws the pad from the same rect. */
   rect(viewport: ViewportInfo): ZoneRect;
 }
@@ -29,9 +31,14 @@ export interface ActionMap<A> {
   readonly keys?: Readonly<Record<string, A>>;
   /** Codes that pause, such as 'Escape' and 'KeyP'. */
   readonly pause?: readonly string[];
+  /**
+   * Actions by MouseEvent.button (0 primary, 1 middle, 2 secondary, 3 back,
+   * 4 forward). Without a primary binding every zone accepts primary clicks.
+   */
+  readonly mouse?: Readonly<Record<number, A>>;
   /** Actions by button index of the standard gamepad layout (0 is the bottom face button). */
   readonly pad?: Readonly<Record<number, A>>;
-  /** Screen zones; where they overlap, the first listed takes the press. */
+  /** Where zones overlap, the first eligible zone takes the press. */
   readonly zones?: readonly ActionZone<A>[];
 }
 
@@ -39,6 +46,9 @@ export interface ActionMap<A> {
 export interface BoundMap {
   readonly keys: ReadonlyMap<string, Json>;
   readonly pause: ReadonlySet<string>;
+  readonly mouse: Readonly<Record<number, Json>>;
+  /** Zones eligible for a primary click, in hit-test order. */
+  readonly primaryZones: readonly ActionZone<Json>[];
   /** [button index, action] pairs. */
   readonly pad: readonly (readonly [number, Json])[];
   readonly zones: readonly ActionZone<Json>[];
@@ -74,6 +84,9 @@ function mapProblems(map: ActionMap<Json>): string[] {
     ...pause
       .filter((code) => keys.includes(code))
       .map((code) => `maps ${code} both to an action and to pause`),
+    ...Object.keys(map.mouse ?? {})
+      .filter((button) => !/^[0-4]$/.test(button))
+      .map((button) => `maps mouse button ${button}, outside 0 through 4`),
     ...Object.keys(map.pad ?? {})
       .filter((button) => !/^(0|[1-9][0-9]{0,2})$/.test(button))
       .map((button) => `maps gamepad button ${button}, not an index from 0`),
@@ -82,8 +95,8 @@ function mapProblems(map: ActionMap<Json>): string[] {
 
 /**
  * `map` laid out for lookups. Throws an [AGENT FIX] RangeError when a key is
- * a modifier, a code both presses an action and pauses, or a gamepad
- * button is not a whole index.
+ * a modifier, a code both presses an action and pauses, or a mouse or
+ * gamepad button index is invalid.
  */
 export function bindMap(map: ActionMap<Json>): BoundMap {
   const problems = mapProblems(map);
@@ -91,13 +104,20 @@ export function bindMap(map: ActionMap<Json>): BoundMap {
     throw new RangeError(
       `[AGENT FIX]: the action map ${problems.join('; ')}. Map each code once, to an action or to pause, and press actions with plain keys.`,
     );
+  const mouse = { ...map.mouse };
+  const zones = [...(map.zones ?? [])];
   return {
     keys: new Map(Object.entries(map.keys ?? {})),
     pause: new Set(map.pause),
+    mouse,
+    primaryZones:
+      mouse[0] === undefined
+        ? zones
+        : zones.filter((zone) => zone.mousePrimary),
     pad: Object.entries(map.pad ?? {}).map(
       ([button, action]) => [Number(button), action] as const,
     ),
-    zones: [...(map.zones ?? [])],
+    zones,
   };
 }
 

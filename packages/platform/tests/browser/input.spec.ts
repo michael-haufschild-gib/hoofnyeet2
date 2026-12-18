@@ -125,6 +125,72 @@ test('a mouse click on the stage presses its zone between the pointerdown gestur
   ]);
 });
 
+test('mapped mouse clicks and chords press once per button, and primary clicks on the two pads take their own actions', async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  await openPlatformPage(page);
+  await fixture(page, 'bindMouse');
+  await page.mouse.click(RIGHT.x, RIGHT.y);
+  await page.mouse.click(LEFT.x, LEFT.y, { button: 'right' });
+  await page.mouse.click(LEFT.x, LEFT.y, { button: 'middle' });
+  await page.mouse.click(1170, 640);
+  await page.mouse.click(640, 640);
+  await page.mouse.move(LEFT.x, LEFT.y);
+  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(RIGHT.x, RIGHT.y);
+  await page.mouse.up({ button: 'right' });
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.up({ button: 'middle' });
+  await page.mouse.up();
+  await page.locator('#menu').click();
+  const stamps = (await fixture(page, 'stamps')) as { action: string }[];
+  expect(stamps.map(({ action }) => action)).toEqual([
+    'L',
+    'R',
+    'S',
+    'R',
+    'S',
+    'L',
+    'R',
+    'S',
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('mapped right and middle clicks keep their browser defaults on nested controls, outside the stage and after unbinding', async ({
+  page,
+}) => {
+  await openPlatformPage(page);
+  await fixture(page, 'bindMouse');
+  const defaults = (selector: string) =>
+    page.locator(selector).evaluate((target) => {
+      const { left, top } = target.getBoundingClientRect();
+      const allowed = (type: string, button: number) =>
+        target.dispatchEvent(
+          new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            button,
+            clientX: left + 5,
+            clientY: top + 5,
+          }),
+        );
+      return [
+        allowed('contextmenu', 2),
+        allowed('mousedown', 1),
+        allowed('auxclick', 1),
+      ];
+    });
+  expect(await defaults('#stage')).toEqual([false, false, false]);
+  expect(await defaults('#menu')).toEqual([true, true, true]);
+  expect(await defaults('body')).toEqual([true, true, true]);
+  await fixture(page, 'unbind');
+  expect(await defaults('#stage')).toEqual([true, true, true]);
+  expect(await fixture(page, 'stamps')).toEqual([]);
+});
+
 test('two fingers on the two zones both press, each captured while it is down, and neither stays captured once the touches are cancelled', async ({
   page,
   browserName,

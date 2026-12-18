@@ -82,6 +82,17 @@ const mount: FixtureMount = (root) => {
   const store = openStore(COINS, platform.kv, platform.lifecycle);
 
   return {
+    bindMouse: () =>
+      platform.input.bind({
+        mouse: { 0: 'L', 1: 'S', 2: 'R' },
+        zones: [
+          { action: 'R', mousePrimary: true, rect: () => [1100, 600, 140, 80] },
+          { action: 'S', mousePrimary: true, rect: () => [580, 600, 120, 80] },
+          half(0),
+          half(1),
+        ],
+      }),
+    unbind: () => platform.input.bind({}),
     events: () => events,
     stamps: () => stamps,
     pointers: () => pointers,

@@ -26,6 +26,7 @@ import {
 /** A zone of a FakeActionMap, shaped like @kiln/platform's ActionZone. */
 export interface FakeActionZone {
   readonly action: Json;
+  readonly mousePrimary?: true;
   rect(
     viewport: ViewportInfo,
   ): readonly [x: number, y: number, width: number, height: number];
@@ -35,6 +36,7 @@ export interface FakeActionZone {
 export interface FakeActionMap {
   readonly keys?: Readonly<Record<string, Json>>;
   readonly pause?: readonly string[];
+  readonly mouse?: Readonly<Record<number, Json>>;
   readonly pad?: Readonly<Record<number, Json>>;
   readonly zones?: readonly FakeActionZone[];
 }

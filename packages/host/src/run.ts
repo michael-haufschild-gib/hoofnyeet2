@@ -108,7 +108,6 @@ export class LiveRun<
     const haptics = replay === null ? d.platform.haptics : null;
     this.cues = new CuePlanner(def.cues, d.audio, haptics, this.clock.place);
     this.actions = actionsOf(def.input);
-    d.platform.input.bind(def.input);
     this.ends = this.listen();
     if (d.audio.device.state === 'suspended') void d.audio.device.resume();
     this.move('start');
@@ -149,13 +148,13 @@ export class LiveRun<
     if (this.disposed) return;
     if (this.host.phase === 'running') this.settle('quit');
     this.token('clear');
+    this.d.platform.input.bind({});
     this.move('quit');
     this.disposed = true;
     this.loads.abort();
     this.store.close();
     for (const end of this.ends) end();
-    this.frameEnd?.();
-    this.d.audio.stop();
+    this.stop();
     this.clock.clock.dispose?.();
     this.d.render.scope('run').dispose();
     this.holds.releaseAll(this.d);
@@ -296,8 +295,11 @@ export class LiveRun<
   /** The reducer's next state and its effects carried out in order, then the status published. */
   private dispatch(e: PlatformEvent | HostCommand): void {
     if (this.disposed) return;
-    const [next, effects] = hostReducer(this.host, e);
-    this.host = next;
+    const [to, effects] = hostReducer(this.host, e);
+    // Pauses retain their input for the Runner's drop count. Other screens own the browser defaults.
+    if (to.phase !== this.host.phase)
+      this.d.platform.input.bind(to.phase === 'running' ? this.def.input : {});
+    this.host = to;
     for (const effect of effects) this.apply(effect);
     this.publish();
   }
@@ -373,7 +375,7 @@ export class LiveRun<
       this.dispatch({ type: 'audio', state: 'interrupted' });
   }
 
-  /** A failed run draws and sounds no more. */
+  /** Failure and disposal both stop drawing and sound. */
   private stop(): void {
     this.frameEnd?.();
     this.frameEnd = null;

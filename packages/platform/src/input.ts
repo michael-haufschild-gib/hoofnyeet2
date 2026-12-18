@@ -3,7 +3,13 @@
  * zones map to, stamped with the event's own time.
  */
 
-import type { GestureKind, InputPort, Json, ViewportPort } from '@kiln/core';
+import type {
+  GestureKind,
+  InputPort,
+  Json,
+  ViewportInfo,
+  ViewportPort,
+} from '@kiln/core';
 import {
   type ActionMap,
   type BoundMap,
@@ -72,6 +78,14 @@ function passesKey(event: KeyDown): boolean {
 /** A map binding nothing. */
 const UNBOUND = bindMap({});
 
+/** The buttons bit for each MouseEvent.button. Middle and secondary swap places. */
+const MOUSE_BITS = [1, 4, 2, 8, 16];
+
+/** Pointer capture can deliver a second button press from outside the game. */
+function inside(viewport: ViewportInfo, x: number, y: number): boolean {
+  return x >= 0 && x < viewport.width && y >= 0 && y < viewport.height;
+}
+
 /**
  * The input's state: the bound map, the keys and pointers held, and the
  * listeners. The page's handlers feed it events (see wire.ts); node tests
@@ -82,7 +96,8 @@ export class WebInput implements PlatformInput {
   activated = false;
   private bound: BoundMap = UNBOUND;
   private readonly keys = new Set<string>();
-  private readonly pointers = new Set<number>();
+  /** Captured pointer ids and the buttons last held on each. */
+  private readonly pointers = new Map<number, number>();
   private readonly gestures = new Listeners<[kind: GestureKind]>(
     'gesture listeners',
   );
@@ -107,6 +122,11 @@ export class WebInput implements PlatformInput {
 
   bind(map: ActionMap<Json>): void {
     this.bound = bindMap(map);
+    if (
+      this.bound.zones.length === 0 &&
+      Object.keys(this.bound.mouse).length === 0
+    )
+      this.releasePointers();
     this.rebound(this.bound);
   }
 
@@ -160,31 +180,54 @@ export class WebInput implements PlatformInput {
     else this.keys.delete(code);
   }
 
-  /**
-   * A pointerdown in the container. A finger, a pen or the main mouse
-   * button presses the zone under it, each pointer on its own, held by
-   * capture until it ends; a press on a control of the page's UI is the
-   * control's.
-   */
-  pointerDown(event: PointerPress, box: ContainerBox): void {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (isControl(event.target)) return;
+  /** Fingers and pens hit zones. Only a primary mouse click can hit a drawn control. */
+  private actionAt(event: PointerPress, box: ContainerBox): Json | undefined {
+    const { zones, mouse, primaryZones } = this.bound;
+    const viewport = this.viewport.get();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
-    const zone = zoneAt(this.bound.zones, this.viewport.get(), x, y);
-    if (zone === null) return;
-    if (this.capture.take(event.pointerId)) this.pointers.add(event.pointerId);
-    this.actions.emit(zone.action, event.timeStamp);
+    if (event.pointerType !== 'mouse')
+      return zoneAt(zones, viewport, x, y)?.action;
+    if (!inside(viewport, x, y)) return undefined;
+    if (event.button === 0) {
+      const zone = zoneAt(primaryZones, viewport, x, y);
+      if (zone !== null) return zone.action;
+    }
+    return mouse[event.button];
   }
 
-  /**
-   * A pointermove. A mouse reports its main button going down while
-   * another is held only as a move, so that move presses as a pointerdown.
-   * `box` is read only then: a plain move costs no layout.
-   */
+  /** A game's press is captured until it ends. Page controls own their presses. */
+  pointerDown(event: PointerPress, box: ContainerBox): void {
+    if (isControl(event.target)) return;
+    const action = this.actionAt(event, box);
+    if (action === undefined) return;
+    const id = event.pointerId;
+    if (this.pointers.has(id) || this.capture.take(id))
+      this.pointers.set(id, event.buttons);
+    this.actions.emit(action, event.timeStamp);
+  }
+
+  /** With another button held, presses and releases arrive as moves. Only a new press needs layout. */
   pointerMove(event: PointerPress, box: () => ContainerBox): void {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    if ((event.buttons & 1) === 1) this.pointerDown(event, box());
+    if (event.pointerType !== 'mouse') return;
+    const bit = MOUSE_BITS[event.button];
+    if (bit === undefined) return;
+    const held = this.pointers.get(event.pointerId);
+    if (held !== undefined) this.pointers.set(event.pointerId, event.buttons);
+    if ((event.buttons & bit) === 0 || ((held ?? 0) & bit) !== 0) return;
+    this.pointerDown(event, box());
+  }
+
+  /** A bound secondary click owns its menu, a middle click its autoscroll and paste. */
+  mouseDefault(event: MouseEvent, box: () => ContainerBox): void {
+    const button = event.type === 'contextmenu' ? 2 : 1;
+    if (event.button !== button || this.bound.mouse[button] === undefined)
+      return;
+    if ('pointerType' in event && event.pointerType !== 'mouse') return;
+    if (isControl(event.target)) return;
+    const { left, top } = box();
+    if (inside(this.viewport.get(), event.clientX - left, event.clientY - top))
+      event.preventDefault();
   }
 
   /** A pointer went up, was cancelled or lost its capture. */
@@ -195,7 +238,12 @@ export class WebInput implements PlatformInput {
   /** Lets go of every key and pointer held, as when the window loses focus. */
   clear(): void {
     this.keys.clear();
-    for (const pointerId of this.pointers) this.capture.release(pointerId);
+    this.releasePointers();
+  }
+
+  private releasePointers(): void {
+    for (const pointerId of this.pointers.keys())
+      this.capture.release(pointerId);
     this.pointers.clear();
   }
 }

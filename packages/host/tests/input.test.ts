@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { game, MetronomeProbe, play, rig, settled } from './support/rig.ts';
+
+const LEVEL = { seed: 7, level: 1 };
+
+void test('a mouse-only action reaches the log on its stamped tick and pause keeps the binding through resume', async () => {
+  const { host, platform } = rig();
+  const input = { mouse: { 1: 'R' }, pause: ['Escape'] } as const;
+  const run = host.start(game([], { input }), LEVEL);
+  await settled(run);
+  play(platform, 60, 1600, [[1500, 'R']]);
+  assert.deepEqual(run.log().inputs, [[60, 'R']]);
+  platform.input.pause();
+  assert.deepEqual(run.status.get(), { kind: 'paused', reasons: ['user'] });
+  assert.deepEqual(platform.input.map, input);
+  run.resume();
+  assert.deepEqual(run.status.get(), { kind: 'running' });
+  assert.deepEqual(platform.input.map, input);
+  run.dispose();
+});
+
+void test('the host releases its map at results, failure and disposal and binds it again on retry', async () => {
+  for (const phase of ['failed', 'ended'] as const) {
+    const { host, platform } = rig();
+    const def =
+      phase === 'failed' ? game([new MetronomeProbe('boom', [], 1)]) : game();
+    const run = host.start(def, LEVEL);
+    assert.equal(platform.input.map, null);
+    await settled(run);
+    assert.deepEqual(platform.input.map, def.input);
+    if (phase === 'failed') platform.frame();
+    else play(platform, 60, 5500);
+    assert.equal(run.status.get().kind, phase);
+    assert.deepEqual(platform.input.map, {});
+    run.restart(LEVEL);
+    assert.deepEqual(platform.input.map, {});
+    await settled(run);
+    assert.deepEqual(platform.input.map, def.input);
+    run.dispose();
+    assert.deepEqual(platform.input.map, {});
+  }
+});

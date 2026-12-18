@@ -119,6 +119,7 @@ function checking<A, O>(
 export function actionsOf<A>(input: ActionMap<A>): readonly A[] {
   return [
     ...Object.values(input.keys ?? {}),
+    ...Object.values(input.mouse ?? {}),
     ...Object.values(input.pad ?? {}),
     ...(input.zones ?? []).map((zone) => zone.action),
   ];

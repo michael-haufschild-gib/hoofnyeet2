@@ -136,6 +136,7 @@ function wireContainer(
   const box = () => container.getBoundingClientRect();
   const down = (event: PointerEvent) => input.pointerDown(event, box());
   const move = (event: PointerEvent) => input.pointerMove(event, box);
+  const mouse = (event: MouseEvent) => input.mouseDefault(event, box);
   const end = (event: PointerEvent) => input.pointerEnd(event.pointerId);
   const guard = (event: TouchEvent) => {
     if (isControl(event.target)) return;
@@ -143,13 +144,16 @@ function wireContainer(
       event.preventDefault();
   };
   const ends = ['pointerup', 'pointercancel', 'lostpointercapture'] as const;
+  const defaults = ['contextmenu', 'mousedown', 'auxclick'] as const;
   container.addEventListener('pointerdown', down);
   container.addEventListener('pointermove', move);
+  for (const kind of defaults) container.addEventListener(kind, mouse);
   for (const kind of ends) container.addEventListener(kind, end);
   container.addEventListener('touchstart', guard, { passive: false });
   scope.onDispose(() => {
     container.removeEventListener('pointerdown', down);
     container.removeEventListener('pointermove', move);
+    for (const kind of defaults) container.removeEventListener(kind, mouse);
     for (const kind of ends) container.removeEventListener(kind, end);
     container.removeEventListener('touchstart', guard);
   });

@@ -65,8 +65,55 @@ function wired() {
     container.down.delete(pointerId);
     container.dispatchEvent(withFields(new Event(type), { pointerId }));
   };
-  return { page, container, scope, seen, key, down, end };
+  return { page, container, scope, input, seen, key, down, end };
 }
+
+void test('only mapped mouse defaults on the game surface are prevented, until rebind or disposal', () => {
+  const { container, input, scope, seen } = wired();
+  const prevented = (
+    type: string,
+    button: number,
+    pointerType = 'mouse',
+    clientX = LEFT,
+  ) => {
+    const event = withFields(new Event(type, { cancelable: true }), {
+      button,
+      pointerType,
+      clientX,
+      clientY: BOX.top + 10,
+    });
+    container.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const defaults = () => [
+    prevented('contextmenu', 2),
+    prevented('mousedown', 1),
+    prevented('auxclick', 1),
+  ];
+  assert.deepEqual(defaults(), [false, false, false]);
+  input.bind({ mouse: { 1: 'S' } });
+  assert.deepEqual(defaults(), [false, true, true]);
+  input.bind({ mouse: { 2: 'R' } });
+  assert.deepEqual(defaults(), [true, false, false]);
+  input.bind({ mouse: { 0: 'L', 1: 'S', 2: 'R' } });
+  assert.deepEqual(defaults(), [true, true, true]);
+  assert.deepEqual(
+    [
+      prevented('mousedown', 0),
+      prevented('contextmenu', 0),
+      prevented('contextmenu', 2, 'pen'),
+      prevented('contextmenu', 2, 'touch'),
+      prevented('contextmenu', 2, 'mouse', BOX.left - 1),
+    ],
+    [false, false, false, false, false],
+  );
+  input.bind({});
+  assert.deepEqual(defaults(), [false, false, false]);
+  input.bind({ mouse: { 1: 'S', 2: 'R' } });
+  scope.dispose();
+  assert.deepEqual(defaults(), [false, false, false]);
+  assert.deepEqual(seen, []);
+});
 
 void test('blur, hidden, pagehide and a keyup each end the hold on a key, so its next keydown presses, while focus ends none', () => {
   const ends: Record<string, (view: ReturnType<typeof wired>) => void> = {

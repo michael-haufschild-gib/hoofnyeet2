@@ -10,10 +10,12 @@
  *   caps and deviceClass; dispose() undoes all of it.
  * - PlatformInput, ActionMap, ActionZone, ZoneRect: gestures delivered
  *   synchronously inside their DOM handler before any action, so audio can
- *   unlock; keys by KeyboardEvent.code, pause keys, gamepad buttons, and
- *   zones pressed by each pointer on its own, every action stamped with its
- *   event's timeStamp. Repeats never press, chords pass, holds end at blur
- *   and pointercancel, and touches at a side edge cannot swipe the page away.
+ *   unlock. Keys by KeyboardEvent.code, pause keys, gamepad buttons, mouse
+ *   buttons by MouseEvent.button and zones for individual pointers. Drawn
+ *   controls can take primary clicks ahead of the mouse binding. Actions
+ *   carry the event's timeStamp. Repeats never press, keyboard shortcuts
+ *   pass, holds end at blur and pointercancel, and touches at a side edge
+ *   cannot swipe the page away.
  * - openStore and SaveStore: a SaveSchema's save in memory over a KvPort,
  *   written coalesced (STORE_QUIET_MS), flushed when the page hides, kept in
  *   step with other tabs, and never written over a newer build's save.

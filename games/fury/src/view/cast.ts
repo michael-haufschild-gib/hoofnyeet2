@@ -15,6 +15,7 @@ import { Torches } from './gear/torches';
 import { alleyDepth, alleyRise, alleyScale } from './players/alley';
 import { wardrobe } from './players/pages';
 import { Player } from './players/player';
+import { Tethers } from './players/tethers';
 import { PERFORMERS } from './players/roles';
 import { SunDisc } from './shaders/sun';
 
@@ -122,6 +123,7 @@ export class CastView {
   private readonly layer: Container;
   private readonly shadows: Container;
   private readonly art: FuryArt;
+  private readonly tethers = new Tethers();
   private readonly torches: Torches;
   private readonly tins: TinHats;
   /** Where the attacker being posed stands at the time drawn. */
@@ -264,6 +266,15 @@ export class CastView {
     for (const uid of this.members.keys()) {
       if (!seen.has(uid)) this.drop(uid);
     }
+    if (s.stop >= s.route.length)
+      this.tethers.update(
+        this.art,
+        this.layer,
+        this.members,
+        s.enemies,
+        span,
+        time,
+      );
     this.torches.update(time, burning ? seen : NOBODY);
     this.tins.update(seen, dt);
   }
@@ -289,7 +300,9 @@ export class CastView {
   private ignite(e: Enemy, member: Member) {
     const tall = member.def.h * e.size;
     const top = member.y - tall * 0.2;
-    this.torches.hold(e.uid, member.x, top, tall, member.lane);
+    // A linked pair's fire sits behind the rope so it never hides the connection.
+    const lane = e.link === undefined ? member.lane : -1;
+    this.torches.hold(e.uid, member.x, top, tall, lane);
   }
 
   private drop(uid: number) {
@@ -354,5 +367,6 @@ export class CastView {
     const everyone = [...this.members.keys()];
     for (const uid of everyone) this.drop(uid);
     this.tins.clear();
+    this.tethers.clear();
   }
 }

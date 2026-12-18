@@ -176,6 +176,7 @@ export class FurySession {
       gizmos,
       loadout,
       extras,
+      machinery: new Acts(stage.decor),
       cast,
       popups,
       hud,
@@ -231,6 +232,7 @@ export class FurySession {
     show.stunts.clear();
     show.gizmos.clear();
     show.extras.clear();
+    show.machinery.clear();
     show.arena.doom.down = false;
     show.gore.gravity = s.muts.includes('moon') ? 0.32 : 1;
     show.pony.vanish(false);
@@ -292,6 +294,7 @@ export class FurySession {
     show.tape.update(s, layout, dt);
     show.gizmos.update(s, dt);
     show.extras.update(dt);
+    show.machinery.update(dt);
     show.loadout.update(s, layout, dt);
     show.gore.sky = layout.ground / layout.zoom;
     show.gore.update(dt);

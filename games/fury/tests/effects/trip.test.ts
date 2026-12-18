@@ -127,3 +127,36 @@ void test('the first overtime farm stop brings travelling acts from a different 
   assert.equal(art.actor('stuffedDuck').width, 192);
   assert.equal(art.actor('coffinLid').width, 1);
 });
+
+void test('a tandem fastens a single live cord once both ends are in frame and drops it when the lead dies', async (t) => {
+  const art = theatre(t);
+  await art.prepareStop(ROUTE, 13);
+  const actors = new Litter().view;
+  const floor = new Litter().view;
+  const cast = new CastView(actors, floor, art);
+  const s = createFury({ seed: 11 });
+  s.stop = 13;
+  const lead = marchingSheep(s, 0.1, 1);
+  const rear = marchingSheep(s, 1.3, 1);
+  lead.kind = rear.kind = 'tandem';
+  lead.link = rear.link = 3;
+  lead.actor = 'goldMint';
+  rear.actor = 'debtMint';
+  const ropes = () => actors.children.filter((c) => c.label === 'tandem');
+  cast.update(s, 0, 0.01, 290);
+  assert.equal(ropes().length, 0);
+  cast.update(s, 0, 0.01, 490);
+  const [one] = ropes();
+  if (!one) throw new Error('missing cord');
+  assert.equal(one.children.length, 8);
+  assert.equal(ropes().length, 1);
+  cast.update(s, 0.01, 0.01, 490);
+  assert.equal(ropes()[0], one);
+  s.enemies.shift();
+  cast.update(s, 0.02, 0.01, 490);
+  assert.equal(one.destroyed, true);
+  assert.equal(ropes().length, 0);
+  cast.clear();
+  actors.destroy({ children: true });
+  floor.destroy({ children: true });
+});

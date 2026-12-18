@@ -7,6 +7,7 @@ import { chainTitle, lastWords, ouch, scolding } from '../content/quips';
 import { toScreen, toUnit, type Show } from './show';
 import { HEADROOM } from './stage';
 import { specialHit } from './specials/special-show';
+import { stageMachinery } from './players/machinery';
 import { clink, jackpotShow, prizeFlight } from './players/payoff';
 
 type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
@@ -334,6 +335,8 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       return;
     case 'coins':
       return onCoins(show, s, ev);
+    case 'stage':
+      return stageMachinery(show, s, ev);
     case 'jackpot':
       return jackpotShow(show, ev);
     case 'clang':

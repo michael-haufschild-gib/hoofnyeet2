@@ -42,6 +42,8 @@ export interface Show {
   loadout: Loadout;
   /** Odd one-off pictures: the death gags and the like. */
   extras: Acts;
+  /** Machinery behind the fighters, clear of the player's targets. */
+  machinery: Acts;
   cues: FuryCues;
   music: FuryMusic;
   /** Cosmetic randomness; never feeds back into the simulation. */

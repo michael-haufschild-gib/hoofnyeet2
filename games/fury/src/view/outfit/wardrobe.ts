@@ -1,4 +1,4 @@
-import { Container } from 'pixi.js';
+import { Container, type PointData } from 'pixi.js';
 import type { Pose, Rig } from '../../../../../packages/rig/src/index';
 import type { PerkId } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
@@ -84,6 +84,17 @@ export class PonyOutfit {
   get hatLift() {
     const cap = this.worn.helmet;
     return cap ? 19 - 30 * cap.view.scale.y : 0;
+  }
+
+  /** The silver terminal in the sidecar cell, after this frame's turn and recoil. @hot */
+  coilTip(layer: Container, out: PointData) {
+    const plate = this.worn.coil?.part;
+    if (!plate) return false;
+    const { width, height } = plate.texture.orig;
+    out.x = (73.5 / 144 - plate.anchor.x) * width;
+    out.y = (19.5 / 144 - plate.anchor.y) * height;
+    layer.toLocal(out, plate, out);
+    return true;
   }
 
   /** A cue happens on the tick it was earned, even when the art draws at half rate. */

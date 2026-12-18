@@ -3,6 +3,8 @@ import { Plasma } from '../fx/plasma';
 import type { GadgetId } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState, Missile } from '../../sim/types/types';
 import type { Theatre } from '../supers/weapon';
+import type { PonyOutfit } from '../outfit/wardrobe';
+import { laneDepth, laneRise } from '../players/runway';
 import { Acts, pictureOf } from './acts';
 
 type Fired = Extract<FuryEvent, { type: 'gadget' }>;
@@ -17,7 +19,14 @@ const GAS = 0x9aa05a;
 interface Bolt {
   ray: Plasma;
   left: number;
+  x: number;
   to: { x: number; y: number };
+}
+
+function aim(bolt: Bolt, span: number) {
+  const depth = laneDepth(span, Math.abs(bolt.x));
+  bolt.to.x = bolt.x - Math.sign(bolt.x) * depth;
+  bolt.to.y = -64 - laneRise(depth);
 }
 
 /**
@@ -33,6 +42,8 @@ export class Gizmos {
   private readonly rolling = new Set<number>();
   private dispersed = false;
   private readonly bolts: Bolt[] = [];
+  private readonly outfit: PonyOutfit;
+  private readonly from = { x: 0, y: 0 };
   private clock = 0;
   private readonly stagers: Record<GadgetId, (ev: Fired) => void> = {
     beans: (ev) => this.beans(ev),
@@ -44,12 +55,14 @@ export class Gizmos {
     frog: (ev) => this.frog(ev),
   };
 
-  constructor(on: Theatre) {
+  constructor(on: Theatre, outfit: PonyOutfit) {
     this.on = on;
+    this.outfit = outfit;
     for (let index = 0; index < 2; index += 1) {
       const ray = new Plasma();
+      ray.view.visible = false;
       this.view.addChild(ray.view);
-      this.bolts.push({ ray, left: 0, to: { x: 0, y: 0 } });
+      this.bolts.push({ ray, left: 0, x: 0, to: { x: 0, y: 0 } });
     }
   }
 
@@ -92,11 +105,13 @@ export class Gizmos {
 
   private zap(ev: Fired) {
     const { cues, gore, roll } = this.on;
-    const bolt = [...this.bolts].sort((a, b) => a.left - b.left)[0];
-    if (!bolt) return;
+    const [a, b] = this.bolts;
+    if (!a || !b) return;
+    const bolt = a.left <= b.left ? a : b;
     bolt.left = 0.24;
-    bolt.to = { x: ev.x, y: -64 };
-    gore.spray(ev.x, -64, 0xbdf4ff, 10, 0);
+    bolt.x = ev.x;
+    aim(bolt, this.on.stage.layout.span);
+    gore.spray(bolt.to.x, bolt.to.y, 0xbdf4ff, 10, 0);
     cues.play('zap', roll());
   }
 
@@ -206,19 +221,18 @@ export class Gizmos {
     this.clock += dt;
     this.acts.update(dt);
     this.rollClouds(s, dt);
+    let wired = false;
     for (const bolt of this.bolts) {
-      bolt.left = Math.max(0, bolt.left - dt);
-      const live = bolt.left > 0;
-      const from = { x: 0, y: -104 };
-      bolt.ray.draw(
-        from,
-        bolt.to,
-        live ? 46 : 0,
-        this.clock,
-        live ? 1 : 0,
-        1,
-        1,
-      );
+      if (bolt.left <= 0) continue;
+      bolt.left = s.phase === 'dead' ? 0 : Math.max(0, bolt.left - dt);
+      if (bolt.left > 0) wired ||= this.outfit.coilTip(this.view, this.from);
+      if (!wired || bolt.left <= 0) {
+        bolt.ray.view.visible = false;
+        continue;
+      }
+      aim(bolt, this.on.stage.layout.span);
+      const power = Math.min(1, bolt.left / 0.085);
+      bolt.ray.draw(this.from, bolt.to, 46, this.clock, power, 1, 1);
     }
   }
 
@@ -229,6 +243,9 @@ export class Gizmos {
     this.clouds.clear();
     this.rolling.clear();
     this.dispersed = false;
-    for (const bolt of this.bolts) bolt.left = 0;
+    for (const bolt of this.bolts) {
+      bolt.left = 0;
+      bolt.ray.view.visible = false;
+    }
   }
 }

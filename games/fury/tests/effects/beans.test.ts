@@ -5,6 +5,7 @@ import { FuryArt } from '../../src/view/art';
 import { Gizmos } from '../../src/view/gear/gizmos';
 import type { Theatre } from '../../src/view/supers/weapon';
 import { shaderCanvas } from '../support/shader-canvas';
+import { ponyRing } from '../rigs/pony-ring';
 
 void test('a bean cloud and its last wisp disperse on death even though the projectile stays in the frozen run', (t) => {
   shaderCanvas(t);
@@ -17,7 +18,7 @@ void test('a bean cloud and its last wisp disperse on death even though the proj
       return 0;
     },
   } as unknown as Theatre;
-  const effects = new Gizmos(on);
+  const effects = new Gizmos(on, ponyRing(t).pony.outfit);
   t.after(() => {
     effects.clear();
     effects.view.destroy({ children: true });

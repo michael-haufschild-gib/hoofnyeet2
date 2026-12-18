@@ -131,11 +131,31 @@ function flex(
   mesh.geometry.getBuffer('aPosition').update();
 }
 
-/**
- * The nearer hoof of a pair. One mark per side follows moving targets during
- * the loaded part of the strike. Work in the solved lane after all the stance,
- * special and hit tracks. Local channels stay intact for the death ragdoll.
- */
+/** The target stays in its lane even when Buttercup turns her rump to the other side. */
+export class HoofMark {
+  x = 0;
+  y = 0;
+  at = -1;
+  locked = false;
+
+  /** Resample the same impact as the victim deforms, without resetting the clock. */
+  strike(x: number, y: number, at: number) {
+    if (at < this.at) return;
+    this.x = x;
+    this.y = y;
+    this.at = at;
+    this.locked = true;
+  }
+
+  /** The next tap interrupts only its own lane. */
+  interrupt(at: number) {
+    if (at <= this.at) return;
+    this.locked = false;
+    this.at = at;
+  }
+}
+
+/** The near hind leg delivers a buck. The far hind leg can scissor across in a split. */
 export class StrikingHoof {
   readonly hip = { x: 0, y: 0 };
   private readonly side: Side;
@@ -152,14 +172,12 @@ export class StrikingHoof {
   readonly view: MeshSimple;
   private x = 0;
   private y = 0;
-  private at = -1;
-  private locked = false;
   private raised = false;
   private lean = 0;
   private last = 0;
 
   constructor(side: Side, rig: Rig, p: Pose, drawn: Container, scope: Scope) {
-    const name = side === 1 ? 'frontLeg2' : 'backLeg2';
+    const name = side === 1 ? 'backLeg1' : 'backLeg2';
     const slot = slotAt(rig, name);
     const bone = rig.slotBone[slot] ?? 0;
     const limb = drawn.getChildByLabel(name);
@@ -187,22 +205,6 @@ export class StrikingHoof {
     this.limb.addChild(this.view);
   }
 
-  /** A retarget of the same blow moves its contact patch without restarting it. */
-  strike(x: number, y: number, at: number) {
-    if (at < this.at) return;
-    this.x = x;
-    this.y = y;
-    this.at = at;
-    this.locked = true;
-  }
-
-  /** The next tap can interrupt the return, even on a miss. */
-  interrupt(at: number) {
-    if (at <= this.at) return;
-    this.locked = false;
-    this.at = at;
-  }
-
   private readHip(p: Pose) {
     this.hip.x = p.world[this.base + 4] ?? 0;
     this.hip.y = p.world[this.base + 5] ?? 0;
@@ -222,7 +224,7 @@ export class StrikingHoof {
     w[i + 4] = root - this.side * Math.max(0, Math.min(52, past)) * drive;
   }
 
-  /** Pull the nose clear of a close uppercut. On rapid taps the neck can only settle so fast. */
+  /** The far heel may pass over the nose in a high split. Keep the face above the torso. */
   private guard(p: Pose, drive: number, time: number) {
     if (drive === 0 && this.lean === 0) {
       this.raised = false;
@@ -247,7 +249,7 @@ export class StrikingHoof {
     const reach = this.raised ? 72 : 66;
     const up = drive > 0.42 && dx * dx + dy * dy < reach * reach;
     if (up) {
-      p.order[this.slot] = this.head;
+      for (let i = this.slot; i < this.head; i++) p.order[i] = i + 1;
       p.order[this.head] = this.slot;
       // Sampling restores the setup order every frame. Sort only on entry and exit.
       p.orderChanged = !this.raised;
@@ -256,17 +258,20 @@ export class StrikingHoof {
   }
 
   /** Locks the shoe to its victim for the impact, then releases it on a high arc. */
-  apply(p: Pose, time: number) {
+  apply(p: Pose, time: number, mark: HoofMark, face: Side, split: boolean) {
     this.readHip(p);
-    const age = time - this.at;
+    const age = time - mark.at;
+    this.x = mark.x * face;
+    this.y = mark.y;
     const drive = 1 - ease.smoothstep((age - CONTACT_TIME) / RECOIL);
-    const live = this.locked && age >= 0 && drive > 0;
+    const live =
+      mark.locked && age >= 0 && drive > 0 && (this.side === -1 || split);
     if (this.side === 1) this.guard(p, live ? drive : 0, time);
     if (!live) {
       this.view.visible = false;
       return false;
     }
-    this.brace(p, drive);
+    if (!split || this.side === 1) this.brace(p, drive);
     const gap = this.aim(p, drive, age);
     this.view.visible = gap > 0.01;
     if (this.view.visible) flex(this.view, gap, this.side, age, drive);

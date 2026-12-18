@@ -190,7 +190,7 @@ export const PONY: RigDef = {
   sockets: {
     hats: { bone: 'head', x: -6, y: -30, rotation: 0 },
     hoof: {
-      bone: 'frontLeg2',
+      bone: 'backLeg2',
       x: LEG_LENGTH,
       y: 0,
       rotation: -Math.PI / 2,

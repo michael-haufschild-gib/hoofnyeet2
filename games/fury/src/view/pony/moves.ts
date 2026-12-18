@@ -181,7 +181,7 @@ export function poseTrail(p: Pose): PoseTrail | null {
  * tick that called for it.
  */
 export class PonyMoves {
-  /** Each leg can launch independently even when both taps arrive between draws. */
+  /** The buck can catch both taps even if they arrived between two draws. */
   readonly attacks: PonyAttacks;
   private readonly rig: Rig;
   private readonly tracks: Track[] = [];

@@ -29,7 +29,12 @@ import { HatTower, hatPath } from './gear/hats';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
-import { CONTACT_LANE, StrikingHoof } from './pony/strike';
+import {
+  CONTACT_LANE,
+  CONTACT_TIME,
+  HoofMark,
+  StrikingHoof,
+} from './pony/strike';
 import { Aura } from './shaders/aura';
 
 /** What a gone pony's moves raise. */
@@ -40,6 +45,7 @@ export type Flourish = 'spin' | 'dance';
 
 /** Seconds between the kicks of the dance flourish's jig. */
 const JIG = Math.PI / 19;
+const DANCE_TURN = 1 / 3;
 /** How see-through the pony stands while hits bounce off it: steady, never blinking. */
 const MERCY_ALPHA = 0.7;
 /** How far above the body's middle the flies circle, px. */
@@ -101,6 +107,8 @@ export class PonyView {
   private readonly drawn: RigView;
   private readonly moves: PonyMoves;
   private readonly feet: Record<Side, StrikingHoof>;
+  private readonly marks = { [-1]: new HoofMark(), 1: new HoofMark() };
+  private facing: Side = 1;
   private readonly layer: ReturnType<typeof ponyPoseLayer>;
   private readonly solve: ReturnType<typeof ponyGround>;
   private readonly extras: ReturnType<typeof extraTargets>;
@@ -167,7 +175,7 @@ export class PonyView {
   /** The hats as loose pictures, from where they sit, for when the head under them is gone. */
   looseHats() {
     solveSocket(this.rig, this.pose, 'hats', this.socket);
-    const x = this.socket[4] ?? 0;
+    const x = this.facing * (this.socket[4] ?? 0);
     const y = (this.socket[5] ?? 0) - HAT_LIFT;
     return Array.from({ length: this.hats.count }, (_, index) => ({
       texture: this.art.get(hatPath(index)),
@@ -175,14 +183,14 @@ export class PonyView {
       y: y - index * HAT_STEP,
       width: 44,
       height: 40,
-      flip: 1,
+      flip: this.facing,
       blood: 0xffd23f,
     }));
   }
 
   /** The torso centre in world units, for props rotating around the pony. */
   get bodyX() {
-    return this.pose.world[this.body + 4] ?? 0;
+    return this.facing * (this.pose.world[this.body + 4] ?? 0);
   }
 
   /** Height of the torso centre relative to the lane, negative above the ground. */
@@ -190,20 +198,20 @@ export class PonyView {
     return this.pose.world[this.body + 5] ?? PONY_BODY_Y;
   }
 
-  /** Each limb reacts to its own event, even if the other fires in the same tick. */
+  /** Pressing one side leaves any contact in the opposite lane intact. */
   kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
-    this.feet[ev.side].interrupt(s.time);
+    this.marks[ev.side].interrupt(s.time);
     this.moves.attacks.kick(s, ev);
   }
 
-  /** Last drawn hip before stretching, in lane coordinates. Read it before placing the blow. */
+  /** The original hip of this lane's hind leg, in the rig's own axes. */
   hip(side: Side): Readonly<{ x: number; y: number }> {
-    return this.feet[side].hip;
+    return this.feet[side === this.facing ? 1 : -1].hip;
   }
 
   /** Plant a shoe at this point on the victim. Keep the original tick's time as it deforms. */
   strike(side: Side, x: number, y: number, at: number) {
-    this.feet[side].strike(x, y, at);
+    this.marks[side].strike(x, y, at);
   }
 
   /** Starts the stagger and flinch on the tick of a hit, away from the attacker. */
@@ -267,7 +275,7 @@ export class PonyView {
       time,
       kick: dancing ? jigKick(time) : null,
       hitAt: this.hitAt,
-      hitSide: this.hitSide,
+      hitSide: this.localHit(),
       rampage: !expressive && rampage(s),
       swagger: this.swagger + pop / SWAGGER_GROWTH,
       cool: !expressive && this.cool,
@@ -284,9 +292,7 @@ export class PonyView {
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift, stain });
     this.solve(this.pose, s.meter.special?.id === 'quake');
-    const rear = this.feet[-1].apply(this.pose, time);
-    const fore = this.feet[1].apply(this.pose, time);
-    this.view.zIndex = rear || fore ? CONTACT_LANE + 1 : 7;
+    this.plant(time);
     this.drawn.apply(this.pose);
     const w = this.pose.world;
     const o = this.body;
@@ -300,6 +306,29 @@ export class PonyView {
     );
     this.back.setFromMatrix(this.matrix);
     this.front.setFromMatrix(this.matrix);
+  }
+
+  /** Read the incoming blow in the same axes as the neck and stagger tracks. */
+  private localHit(): Side {
+    return this.hitSide === this.facing ? 1 : -1;
+  }
+
+  /** Hips always face the last tap, including a miss. The cross kick belongs to the other hind foot. */
+  private plant(time: number) {
+    const face = this.facing;
+    const rear = this.marks[face === 1 ? -1 : 1];
+    const far = this.marks[face];
+    const split = Math.abs(far.at - rear.at) <= CONTACT_TIME + 1e-7;
+    const a = this.feet[-1].apply(this.pose, time, rear, face, split);
+    const b = this.feet[1].apply(this.pose, time, far, face, split);
+    this.view.zIndex = a || b ? CONTACT_LANE + 1 : 7;
+  }
+
+  private turn(s: FuryState, time: number, dancing: boolean) {
+    if (s.phase === 'travel') this.facing = 1;
+    else if (dancing) this.facing = Math.floor(time / DANCE_TURN) % 2 ? -1 : 1;
+    else this.facing = s.pony.aim === 1 ? -1 : 1;
+    this.view.scale.x = this.facing;
   }
 
   /** Feeds the aura: embers for banked rage, plasma for a rampage. */
@@ -332,7 +361,8 @@ export class PonyView {
       this.act.left > 0 &&
       s.meter.special === undefined &&
       time - s.pony.lastKick.at >= 0.3;
-    this.moves.update(s, this.hitAt, this.hitSide);
+    this.turn(s, time, dancing);
+    this.moves.update(s, this.hitAt, this.localHit());
     this.repaint(s.stop);
     this.heat(s, dt);
     this.flight.update(time, dt, this.swagger, s.phase === 'travel');

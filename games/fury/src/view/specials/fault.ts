@@ -45,7 +45,7 @@ function toss(rock: Sprite, i: number, t: number, reach: number) {
 }
 
 function land(show: Show) {
-  const x = show.pony.bodyX - 26;
+  const x = show.pony.bodyX - 26 * show.pony.view.scale.x;
   show.cues.play('seat-impact');
   show.stage.zoomPunch(0.095);
   show.stage.shake(0.78);

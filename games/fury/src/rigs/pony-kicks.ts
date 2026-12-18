@@ -8,66 +8,53 @@ import {
   SWING,
 } from './pony-keys';
 
-/** The forehoof punches below the chin. The rear leg can swing steeper. */
-const HIND = {
-  lead: 'backLeg2',
-  trail: 'backLeg1',
-  angle: 1.34,
-  down: 1,
-  tail: [0.89, -0.37, 0.12],
-} as const;
-const FORE = {
-  lead: 'frontLeg2',
-  trail: 'frontLeg1',
-  angle: 1.15,
-  down: 7,
-  tail: [-0.69, 0.44, -0.13],
-} as const;
-const PAIR = { [-1]: HIND, 1: FORE };
+/** Both controls buck with the same pair, in the pony's own axes. */
+const HIND = { lead: 'backLeg2', trail: 'backLeg1' } as const;
+const FORE = { lead: 'frontLeg2', trail: 'frontLeg1' } as const;
+const SWEEP = {
+  [-1]: { angle: 1.34, down: 1, lift: 0.39 },
+  1: { angle: 1.47, down: 4, lift: 0.22 },
+};
 
-/**
- * Each leg pair stays independent. The near hoof already connects on the
- * first key. The other catches up while it folds, so a repeated tap can
- * throw a fresh punch even before both have returned to the ground.
- */
+/** Yeet flicks up at the ankle. Hoof drives straight through the victim. */
 function strike(side: Side, style: 'jab' | 'hook' | 'miss' | 'lift') {
-  const { lead, trail, angle, down } = PAIR[side];
-  const turn = -side;
+  const { lead, trail } = HIND;
+  const { angle, down, lift } = SWEEP[side];
   const air = style === 'lift';
   const big = style === 'hook';
   const lost = style === 'miss';
-  const aim = angle + (air ? 0.39 : 0);
+  const aim = angle + (air ? lift : 0);
   const reach = big || air ? 9 : 5;
   return ponyClip({
     duration: 0.25,
     rotate: {
       [lead]: [
-        [0, turn * aim, SNAP],
-        [0.13, turn * (aim + (big ? 0.23 : 0.1)), HEAVE],
-        [0.29, turn * (lost ? 1.81 : 0.75), SNAP],
-        [0.51, turn * (lost ? -0.64 : -0.31), SWING],
-        [0.78, turn * 0.1, SWING],
+        [0, aim, SNAP],
+        [0.13, aim + (big ? 0.23 : 0.1), HEAVE],
+        [0.29, lost ? 1.81 : 0.75, SNAP],
+        [0.51, lost ? -0.64 : -0.31, SWING],
+        [0.78, 0.1, SWING],
         [1, 0],
       ],
       [trail]: [
-        [0, turn * (big ? 0.83 : 0.48), SWING],
-        [0.22, turn * (lost ? -0.48 : aim - 0.07), HEAVE],
-        [0.46, turn * (lost ? 0.9 : 0.32), SNAP],
-        [0.71, turn * -0.24, SWING],
+        [0, big ? 0.83 : 0.48, SWING],
+        [0.22, lost ? -0.48 : aim - 0.07, HEAVE],
+        [0.46, lost ? 0.9 : 0.32, SNAP],
+        [0.71, -0.24, SWING],
         [1, 0],
       ],
     },
     x: {
       [lead]: [
-        [0, side * 4, SNAP],
-        [0.15, side * reach, SWING],
-        [0.54, -side * 6, SWING],
+        [0, -4, SNAP],
+        [0.15, -reach, SWING],
+        [0.54, 6, SWING],
         [1, 0],
       ],
       [trail]: [
-        [0, -side * 3, SNAP],
-        [0.2, side * 7, SWING],
-        [0.66, -side * 3, SWING],
+        [0, 3, SNAP],
+        [0.2, -7, SWING],
+        [0.66, 3, SWING],
         [1, 0],
       ],
     },
@@ -95,17 +82,15 @@ function strike(side: Side, style: 'jab' | 'hook' | 'miss' | 'lift') {
   });
 }
 
-/**
- * The upper body lunges after the impact. A foreleg punch throws the
- * chin back to clear the knee. Bucking instead tips the pony onto its
- * front feet, the mane trailing the recoil.
- */
+/** The weight travels over the front feet and the head counter-rotates. */
 function recoil(side: Side, high: boolean) {
-  const rear = side === -1;
-  const tip = -side * (high ? 0.56 : 0.31);
+  const hoof = side === -1;
+  const tip = (high ? 0.56 : 0.31) * (hoof ? 1 : 1.18);
   const rise = high ? 27 : 14;
-  const { lead, trail } = rear ? FORE : HIND;
-  const tail = PAIR[side].tail;
+  const { lead, trail } = FORE;
+  const tail = hoof
+    ? ([0.89, -0.37, 0.12] as const)
+    : ([1.12, -0.58, 0.19] as const);
   return ponyClip({
     duration: 0.3,
     rotate: {
@@ -118,8 +103,8 @@ function recoil(side: Side, high: boolean) {
       ],
       head: [
         [0, -tip, HEAVE],
-        [0.1, rear ? -0.59 : 0.03, SNAP],
-        [0.38, rear ? 0.09 : 0.49, SWING],
+        [0.1, hoof ? -0.59 : -0.76, SNAP],
+        [0.38, hoof ? 0.09 : 0.39, SWING],
         [0.65, -0.13, SWING],
         [1, 0],
       ],
@@ -145,15 +130,15 @@ function recoil(side: Side, high: boolean) {
     },
     x: {
       body: [
-        [0, side * 5, SNAP],
-        [0.16, side * 16, SWING],
-        [0.57, -side * 4, SWING],
+        [0, -5, SNAP],
+        [0.16, -16, SWING],
+        [0.57, 4, SWING],
         [1, 0],
       ],
       head: [
-        [0, -side * 4, SWING],
-        [0.24, -side * 8, SWING],
-        [0.49, side * 3, SWING],
+        [0, 4, SWING],
+        [0.24, 8, SWING],
+        [0.49, -3, SWING],
         [1, 0],
       ],
     },
@@ -166,9 +151,9 @@ function recoil(side: Side, high: boolean) {
         [1, 0],
       ],
       head: [
-        [0, rear ? -1 : -10, SNAP],
-        [0.21, rear ? 7 : -12, HEAVE],
-        [0.49, rear ? -5 : 6, SWING],
+        [0, hoof ? -1 : -8, SNAP],
+        [0.21, hoof ? 7 : 2, HEAVE],
+        [0.49, hoof ? -5 : 4, SWING],
         [1, 0],
       ],
     },
@@ -181,33 +166,54 @@ function recoil(side: Side, high: boolean) {
   });
 }
 
-/** Two taps together lift all four feet. The rump hits first on the way down. */
+/** Facing into the turn, tuck both front knees and split the hind legs below the lifted rump. */
 const SPLITS: PonyMoveKeys = {
   duration: 0.3,
   rotate: {
     body: [
-      [0, 0, SNAP],
-      [0.24, -0.13, SWING],
-      [0.67, 0.07, SWING],
+      [0, -0.81, SNAP],
+      [0.2, -1.04, HEAVE],
+      [0.42, -0.85, SWING],
+      [0.73, 0.08, OVERSHOOT],
       [1, 0],
     ],
     head: [
-      [0, -0.07, SNAP],
-      [0.28, -0.46, HEAVE],
+      [0, 0.54, SNAP],
+      [0.28, 0.26, HEAVE],
       [0.71, 0.25, OVERSHOOT],
       [1, 0],
     ],
     tail: [
-      [0, 0.22, SNAP],
-      [0.31, 1.02, SWING],
+      [0, 0.82, SNAP],
+      [0.31, 1.46, SWING],
       [0.7, -0.24, SWING],
+      [1, 0],
+    ],
+    frontLeg1: [
+      [0, 0.87, SNAP],
+      [0.28, 1.44, SWING],
+      [0.71, -0.45, SWING],
+      [1, 0],
+    ],
+    frontLeg2: [
+      [0, 0.89, SNAP],
+      [0.28, 0.71, SWING],
+      [0.7, -0.41, SWING],
+      [1, 0],
+    ],
+  },
+  x: {
+    body: [
+      [0, 16, SNAP],
+      [0.24, 14, HEAVE],
+      [0.62, -4, SWING],
       [1, 0],
     ],
   },
   y: {
     body: [
-      [0, -8, SNAP],
-      [0.3, -39, HEAVE],
+      [0, -25, SNAP],
+      [0.28, -49, HEAVE],
       [0.66, 0, SNAP],
       [0.81, -4, SWING],
       [1, 0],
@@ -219,11 +225,53 @@ const SPLITS: PonyMoveKeys = {
       [1, 0],
     ],
   },
+  show: {
+    frontLeg1: [
+      [0, 'bentLeg'],
+      [0.52, 'straightLeg'],
+    ],
+    frontLeg2: [
+      [0, 'bentLeg'],
+      [0.62, 'straightLeg'],
+    ],
+  },
+};
+
+const SCISSORS: PonyMoveKeys = {
+  duration: 0.25,
+  rotate: {
+    backLeg2: [
+      [0, 2.36, SNAP],
+      [0.22, 2.65, SWING],
+      [0.48, 1.57, HEAVE],
+      [0.82, -0.21, SWING],
+      [1, 0],
+    ],
+    backLeg1: [
+      [0, -0.74, SNAP],
+      [0.22, -0.58, SWING],
+      [0.48, 0.2, HEAVE],
+      [0.82, -0.03, SWING],
+      [1, 0],
+    ],
+  },
+  show: {
+    backLeg1: [
+      [0, 'straightLeg'],
+      [0.41, 'bentLeg'],
+      [0.82, 'straightLeg'],
+    ],
+    backLeg2: [
+      [0, 'straightLeg'],
+      [0.37, 'bentLeg'],
+      [0.72, 'straightLeg'],
+    ],
+  },
 };
 
 /** Every third perfect combo beat and a fired weapon get a flying dropkick. */
 function dropkick(side: Side) {
-  const brace = side === -1 ? FORE : HIND;
+  const brace = FORE;
   return ponyClip({
     duration: 0.34,
     rotate: {
@@ -262,8 +310,8 @@ function dropkick(side: Side) {
     x: {
       body: [
         [0, 0, SNAP],
-        [0.16, side * 21, SWING],
-        [0.59, -side * 6, SWING],
+        [0.16, side === -1 ? -21 : -26, SWING],
+        [0.59, 6, SWING],
         [1, 0],
       ],
     },
@@ -291,13 +339,14 @@ function dropkick(side: Side) {
   });
 }
 
-/** Combat clips. The kick on either side can interrupt its own recovery independently. */
+/** Combat clips. The near hind hoof leads each new kick out of the turn. */
 export const PONY_KICKS = {
   buck: recoil(-1, false),
-  uppercut: recoil(1, false),
+  yeetBuck: recoil(1, false),
   skyBuck: recoil(-1, true),
-  skyPunch: recoil(1, true),
+  yeetLift: recoil(1, true),
   splits: ponyClip(SPLITS),
+  scissors: ponyClip(SCISSORS),
   flyingHoof: dropkick(-1),
   flyingYeet: dropkick(1),
   hoof: strike(-1, 'jab'),

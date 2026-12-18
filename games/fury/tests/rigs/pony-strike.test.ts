@@ -77,10 +77,10 @@ void test('a close split keeps the trailing pair of shoes behind both contact po
   assert.equal(offset, 0);
 });
 
-void test('a steep uppercut keeps the top of the extended shin at the shoulder beneath the head', (t) => {
+void test('a steep Yeet keeps the extended shin on the hind hip with the head clear on the other end', (t) => {
   const { pony, state, step, draw } = ring(t);
   const { rig, pose } = pony;
-  const slot = pony.view.getChildByLabel(rig.id)?.getChildByLabel('frontLeg2');
+  const slot = pony.view.getChildByLabel(rig.id)?.getChildByLabel('backLeg2');
   const mesh = slot?.children.find(isShin);
   if (!mesh) throw new Error('Missing shin');
   marchingSheep(state, STEP, 1);
@@ -97,7 +97,10 @@ void test('a steep uppercut keeps the top of the extended shin at the shoulder b
   assert.equal(mesh.visible, true);
   assert.ok(Math.hypot(top.x - hip.x, top.y - hip.y) < 1e-4);
   const head = rig.slotBone[slotAt(rig, 'head')] ?? 0;
-  assert.ok((pose.world[head * POSE_STRIDE + 4] ?? 0) < 33);
+  assert.equal(pony.view.scale.x, -1);
+  assert.ok(
+    (pose.world[head * POSE_STRIDE + 4] ?? 0) * pony.view.scale.x < -20,
+  );
   assert.equal(Math.round(shoeTip(pony, 1).y), -193);
 });
 
@@ -143,7 +146,8 @@ void test('a retargeted high strike gives the foreground shoe back to its stance
   const hit = ring(t);
   for (const fighter of [miss, hit]) {
     marchingSheep(fighter.state, STEP, 1);
-    fighter.step('R');
+    marchingSheep(fighter.state, STEP, -1);
+    fighter.step('R', 'L');
   }
   const { pony, state, step, draw } = hit;
   const at = state.time;
@@ -154,7 +158,7 @@ void test('a retargeted high strike gives the foreground shoe back to its stance
       step();
       miss.step();
     }
-    if (n <= 6) pony.strike(1, 104, -112, at);
+    if (n <= 6) pony.strike(1, 53, -149, at);
     if (n === 6) pony.strike(1, 78, -103, at - STEP);
     draw();
     miss.draw();
@@ -167,10 +171,10 @@ void test('a retargeted high strike gives the foreground shoe back to its stance
     assert.deepEqual(pony.pose.local, miss.pony.pose.local);
     assert.deepEqual(pony.hip(1), miss.pony.hip(1));
   }
-  assert.deepEqual(raised, ['frontLeg2', 'frontLeg2', 'head']);
+  assert.deepEqual(raised, ['backLeg1', 'backLeg1', 'head']);
   assert.deepEqual(arc.slice(0, 2), [
-    [104, -112],
-    [104, -112],
+    [53, -149],
+    [53, -149],
   ]);
   assert.deepEqual(pony.pose.world, miss.pony.pose.world);
   assert.deepEqual(pony.pose.attachment, miss.pony.pose.attachment);
@@ -196,7 +200,7 @@ void test('a fresh tap interrupts only its own returning shoe before the next mi
   assert.equal(Math.round(shoeTip(pony, 1).x), 175);
 });
 
-void test('a second rapid punch lands without resetting the held expression or snapping the neck back', (t) => {
+void test('a second rapid Yeet lands without resetting the held expression or snapping the neck back', (t) => {
   const bare = ring(t);
   const hit = ring(t);
   const { pony } = hit;
@@ -225,7 +229,8 @@ void test('a second rapid punch lands without resetting the held expression or s
     shifts.push((bare.pony.pose.world[x] ?? 0) - (pony.pose.world[x] ?? 0));
   }
   assert.deepEqual([...faces], ['face:grin']);
-  assert.ok((shifts[8] ?? 0) > 12);
+  assert.equal(pony.view.scale.x, -1);
+  assert.equal(shifts[8], 0);
   assert.ok(Math.abs((shifts[9] ?? 0) - (shifts[8] ?? 0)) < 5);
 });
 
@@ -317,4 +322,26 @@ void test('mashing empty air before the first wave leaves Buttercup dizzy with t
   state.pony.hearts = state.pony.maxHearts;
   draw();
   assert.equal(face(), 'face:spiral');
+});
+
+void test('alternating taps turn Buttercup away immediately and leave both front feet on the bracing end', (t) => {
+  const { pony, step, draw } = ring(t);
+  const head = (pony.rig.boneIndex.get('head') ?? 0) * POSE_STRIDE + 4;
+  const rear = (pony.rig.boneIndex.get('backLeg2') ?? 0) * POSE_STRIDE;
+  for (const side of [1, -1, 1, -1, 1] as const) {
+    const events = step(side === 1 ? 'R' : 'L');
+    assert.equal(events.find((ev) => ev.type === 'kick')?.side, side);
+    draw();
+    const w = pony.pose.world;
+    const face = pony.view.scale.x;
+    assert.equal(face, -side);
+    assert.ok((w[head] ?? 0) * face * side < -20);
+    const toe = (w[rear + 4] ?? 0) + (w[rear] ?? 0) * 51;
+    assert.ok(toe * face * side > 80);
+    for (let tick = 1; tick < 10; tick++) {
+      step();
+      draw();
+      assert.equal(pony.view.scale.x, -side);
+    }
+  }
 });

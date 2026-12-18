@@ -11,13 +11,14 @@ import type { PonyFace } from '../../rigs/pony';
 import { PONY_KICKS } from '../../rigs/pony-kicks';
 import { SPECIAL_TICKS } from '../../sim/combat/special';
 import { STEP } from '../../sim/tuning';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
+import { CONTACT_TIME } from './strike';
 
 type Kick = Extract<FuryEvent, { type: 'kick' | 'super' }>;
 type Strike = keyof typeof PONY_KICKS;
 
-/** Taps within a 30 Hz frame take both pairs of hooves off the ground together. */
-const SPLIT_TICKS = 4;
+/** Opposite taps that share the same loaded contact need both hind legs. */
+const SPLIT_TICKS = Math.round(CONTACT_TIME / STEP);
 /** Hold an expression long enough to read, even under a continuous barrage. */
 const FACE_HOLD = 26;
 /** Blend between weight shifts over five ticks. The legs always strike on tick zero. */
@@ -46,7 +47,7 @@ class Swing {
   }
 
   start(clip: Strike, tick: number, fade: boolean) {
-    if (tick !== this.tick) {
+    if (tick !== this.tick || !fade) {
       this.seek(tick, 1);
       playClip(this.tracks, this.index, clip, fade ? WEIGHT_SHIFT : STRIKE);
       this.outgoing = this.track.fromTime;
@@ -96,13 +97,13 @@ function weightShift(
   combo: number,
 ): Strike {
   if (both) return 'splits';
-  const rear = ev.side === -1;
-  if (high) return rear ? 'skyBuck' : 'skyPunch';
+  const hoof = ev.side === -1;
+  if (high) return hoof ? 'skyBuck' : 'yeetLift';
   const launch =
     ev.type === 'super' ||
     (ev.grade === 'perfect' && combo > 0 && combo % 3 === 0);
-  if (launch) return rear ? 'flyingHoof' : 'flyingYeet';
-  return rear ? 'buck' : 'uppercut';
+  if (launch) return hoof ? 'flyingHoof' : 'flyingYeet';
+  return hoof ? 'buck' : 'yeetBuck';
 }
 
 function expression(s: FuryState, ev: Kick, both: boolean): PonyFace {
@@ -120,8 +121,8 @@ function perfectFace(run: number): PonyFace {
 }
 
 /**
- * Real taps use opposite ends of one profile. Stance and act tracks are
- * shared with PonyMoves. Only the drawing gets the impact tracks, so an
+ * Every buck is authored facing right. PonyView turns the whole rig to
+ * put the hindquarters in the right lane. Only the drawing gets these tracks, so an
  * instant kick never turns into a teleport velocity on a death ragdoll.
  */
 export class PonyAttacks {
@@ -129,8 +130,8 @@ export class PonyAttacks {
   private readonly tracks: Track[];
   private readonly body: Swing;
   private readonly special: Track;
-  private readonly rear: Swing;
-  private readonly front: Swing;
+  private readonly heels: Swing;
+  private lastSide: Side = -1;
   private readonly head: number;
   private faceAt = -120;
   private face = -1;
@@ -142,21 +143,20 @@ export class PonyAttacks {
     this.tracks = moves.slice();
     this.body = new Swing(this.tracks);
     this.special = playClip(this.tracks, this.tracks.length, null);
-    this.rear = new Swing(this.tracks);
-    this.front = new Swing(this.tracks);
+    this.heels = new Swing(this.tracks);
     this.head = slotAt(rig, 'head');
   }
 
   /** Start the correct leg on the tap's actual tick, even between draws. */
   kick(s: FuryState, ev: Kick) {
-    const leg = ev.side === -1 ? this.rear : this.front;
-    const opposite = ev.side === -1 ? this.front : this.rear;
-    const both = s.step - opposite.tick <= SPLIT_TICKS;
+    const both =
+      ev.side !== this.lastSide && s.step - this.heels.tick <= SPLIT_TICKS;
+    this.lastSide = ev.side;
     const high = ev.type === 'kick' && ev.y >= AIR;
     const rapid = s.step - this.body.tick < 17;
     this.weight = rapid && !both ? 0.72 : 1;
-    leg.start(legStrike(ev, high), s.step, false);
-    this.body.start(weightShift(ev, high, both, s.tally.combo), s.step, true);
+    this.heels.start(both ? 'scissors' : legStrike(ev, high), s.step, false);
+    this.body.start(weightShift(ev, high, both, s.tally.combo), s.step, !both);
     if (s.step - this.faceAt < FACE_HOLD && !both) return;
     const face = expression(s, ev, both);
     this.face = attachmentAt(this.rig, 'face:' + face);
@@ -174,8 +174,7 @@ export class PonyAttacks {
       special.alpha = Math.min(1, (SPECIAL_TICKS[move.id] - elapsed) / 7);
     }
     this.body.seek(s.step, move ? 0 : this.weight);
-    this.rear.seek(s.step, 1);
-    this.front.seek(s.step, 1);
+    this.heels.seek(s.step, 1);
     this.showFace = !move && s.step - this.body.tick < 39;
   }
 

@@ -17,6 +17,8 @@ export interface LoadDevices {
   readonly render: HostRender;
   readonly audio: AudioEngine<EngineContext>;
   readonly budget: MemoryBudget;
+  /** Orders level uses across every run sharing the page's budget. */
+  nextStamp(): number;
 }
 
 /** Why a level did not load. */
@@ -135,20 +137,9 @@ async function warm(d: LoadDevices): Promise<Result<void, LoadFailed>> {
   }
 }
 
-/** Names `groups` the level's at `stamp` and frees every group the budget evicts. */
-function fit(
-  groups: readonly string[],
-  stamp: number,
-  d: LoadDevices,
-  holds: Holds,
-): void {
-  d.budget.use(groups, stamp);
-  for (const group of d.render.fit().evict) holds.release(group, d);
-}
-
 /**
  * Loads a level's `groups` in order for `holds`, then warms the passes
- * and fits the budget, the groups named at `stamp`. `progress` hears the
+ * and fits the budget while the level is still current. `progress` hears the
  * share done, 0 to 1. Resolves the first failure; never rejects.
  */
 export async function loadLevel(
@@ -157,7 +148,6 @@ export async function loadLevel(
   holds: Holds,
   o: {
     readonly signal: AbortSignal;
-    readonly stamp: number;
     progress(share: number): void;
   },
 ): Promise<Result<void, LoadFailed>> {
@@ -167,9 +157,11 @@ export async function loadLevel(
       signal: o.signal,
       progress: (share) => o.progress((index + share) / groups.length),
     });
-    if (!loaded.ok) return loaded;
+    if (!loaded.ok || o.signal.aborted) return loaded;
   }
   const warmed = await warm(d);
-  if (warmed.ok) fit(groups, o.stamp, d, holds);
+  if (!warmed.ok || o.signal.aborted) return warmed;
+  d.budget.use(groups, d.nextStamp());
+  for (const group of d.render.fit().evict) holds.release(group, d);
   return warmed;
 }

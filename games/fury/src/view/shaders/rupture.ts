@@ -59,6 +59,11 @@ export class Rupture {
     this.filter.enabled = false;
   }
 
+  /** Releases the sampler's binding to its visitor or the shared white texture. */
+  dispose() {
+    this.pass.dispose();
+  }
+
   /** Tears the screen open at a point given 0..1 across it. */
   fire(lodger: Texture, x: number, y: number) {
     this.filter.resources.uVisitor = lodger.source;

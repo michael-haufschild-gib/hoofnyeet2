@@ -5,6 +5,17 @@ import type { BrowserContext, Page } from '@playwright/test';
 import type { Layout } from '../../src/view/stage';
 import { callFury, furyState } from './fury-fixtures';
 
+/** Keeps each renderer on window.__renderers through Pixi's devtools hook. */
+export async function noteRenderers(context: BrowserContext) {
+  await context.addInitScript(() => {
+    const made: unknown[] = [];
+    Reflect.set(window, '__renderers', made);
+    Reflect.set(window, '__PIXI_RENDERER_INIT__', (renderer: unknown) =>
+      made.push(renderer),
+    );
+  });
+}
+
 /** Sim seconds of the level on screen. */
 export async function simTime(page: Page) {
   return (await furyState(page)).time;

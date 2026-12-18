@@ -126,7 +126,7 @@ export class FurySession {
     const lens = new Lens(this.painter);
     const ink = host.scope('level').own(new CombatInk());
     stage.scene.addChild(ink.view);
-    const rupture = new Rupture();
+    const rupture = host.scope('level').own(new Rupture());
     stage.scene.filters = [rupture.filter];
     stage.scene.filterArea = stage.renderer.screen;
     gore.onSmack = (x, y, blood) => {

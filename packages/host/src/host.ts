@@ -88,6 +88,11 @@ export function assembleHost<R extends HostRender>(
 ): Host<R> {
   const unlock = d.platform.input.onGesture(d.audio.device.unlock);
   let current: { dispose(): void } | null = null;
+  let stamp = 0;
+  const nextStamp = () => {
+    stamp += 1;
+    return stamp;
+  };
   return {
     render: d.render,
     audio: d.audio,
@@ -107,7 +112,7 @@ export function assembleHost<R extends HostRender>(
       const run = new LiveRun(
         def,
         o,
-        { ...d, boot: boot.log, debug: d.debug ?? false },
+        { ...d, nextStamp, boot: boot.log, debug: d.debug ?? false },
         replay ?? null,
       );
       current = run;

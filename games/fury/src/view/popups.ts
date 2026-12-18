@@ -177,6 +177,7 @@ export class Popups {
     if (this.echoes(label, x, y, style.hush ?? 0)) return;
     if (this.active.length >= 14) this.retire(0);
     const text = this.obtain();
+    text.visible = true;
     text.tint = style.color ?? 0xffffff;
     text.rotation = ((this.active.length % 3) - 1) * 0.05;
     this.layer.addChild(text);
@@ -199,7 +200,8 @@ export class Popups {
   private retire(index: number) {
     const [popup] = this.active.splice(index, 1);
     if (!popup) return;
-    this.layer.removeChild(popup.text);
+    // The layer destroys pooled labels along with the ones still floating.
+    popup.text.visible = false;
     this.spare.push(popup.text);
   }
 

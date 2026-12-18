@@ -81,7 +81,6 @@ export class LiveRun<
   private readonly ends: (() => void)[];
   private host: HostState = INITIAL_HOST;
   private progress = 0;
-  private levels = 0;
   private playedTicks = 0;
   private disposed = false;
   private loads = new AbortController();
@@ -208,12 +207,10 @@ export class LiveRun<
     this.loads.abort();
     this.loads = new AbortController();
     const signal = this.loads.signal;
-    this.levels += 1;
     this.progress = 0;
     this.publish();
     const loaded = await loadLevel(this.def.groups(o), this.d, this.holds, {
       signal,
-      stamp: this.levels,
       progress: (share) => {
         this.progress = share;
         this.publish();

@@ -239,19 +239,26 @@ export class FurySession {
     show.pony.cool = rain;
   }
 
-  /** Stages one event the sim raised, with `s` as it stands after the tick. */
-  handle(s: FuryState, ev: FuryEvent) {
-    const show = this.show;
-    this.specials.cue(show, ev, s.step);
+  private anticipate(s: FuryState, ev: FuryEvent) {
+    if ((ev.type === 'phase' && ev.phase === 'pick') || ev.type === 'reroll')
+      this.track(this.art.prepareOutfit(s.offer));
     if (ev.type === 'special') this.track(prepareEncores(this.art, s));
-    if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
-    directCombat(show, s, ev);
-    directShow(show, s, ev);
     if (ev.type === 'music' && ev.track === bossTrack(s.stop)) {
       const tracks = [ev.track, realmAt(s.route, s.stop + 1).music];
       this.audio.pin(tracks);
       this.track(this.audio.load(tracks));
     }
+  }
+
+  /** Stages one event the sim raised, with `s` as it stands after the tick. */
+  handle(s: FuryState, ev: FuryEvent) {
+    const show = this.show;
+    this.specials.cue(show, ev, s.step);
+    show.pony.outfit.cue(s, ev);
+    this.anticipate(s, ev);
+    if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
+    directCombat(show, s, ev);
+    directShow(show, s, ev);
     if (ev.type === 'reroll')
       this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
     if (ev.type === 'phase' && ev.phase === 'intro') this.enterRealm(s, false);

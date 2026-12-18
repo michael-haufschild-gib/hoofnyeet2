@@ -192,7 +192,7 @@ async function begin(
   const { art } = kit;
   const match: FuryMatch = {
     run,
-    onward: ({ route, stop }) => art.prepareStop(route, stop + 1),
+    onward: ({ route, stop, perks }) => art.prepareStop(route, stop + 1, perks),
   };
   show({ kind: 'run', plan, match });
 }

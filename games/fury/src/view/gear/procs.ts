@@ -19,19 +19,11 @@ const CRIES: Partial<Record<PerkId, readonly [string, FuryCue]>> = {
   wig: ['JUDGES FLATTERED', 'proc-wig'],
 };
 
-/** A held perk has just fired: its icon jumps out of the pony's head. */
+/** A held perk has just fired: its buckle answers on the harness. */
 export function stageProc(show: Show, perk: PerkId) {
   const busy = show.loadout.popping(perk);
   show.loadout.pop(perk);
   if (busy) return;
-  const icon = pictureOf(show.art.get('/arcade/gear/' + perk + '.webp'), 74);
-  const base = icon.scale.x;
-  show.extras.play(0.9, icon, (k) => {
-    const pop = Math.sin(Math.min(1, k * 5) * Math.PI) * 0.35;
-    icon.scale.set(base * (Math.min(1, k * 8) + pop));
-    icon.position.set(0, -215 - k * 70);
-    icon.alpha = Math.min(1, (1 - k) * 3);
-  });
   const cry = CRIES[perk];
   if (!cry) return;
   const [text, cue] = cry;

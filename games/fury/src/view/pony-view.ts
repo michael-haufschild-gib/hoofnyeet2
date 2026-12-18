@@ -25,6 +25,7 @@ import type { FuryArt } from './art';
 import { Flies } from './gear/flies';
 import { Flight } from './gear/flight';
 import { HatTower } from './gear/hats';
+import { PonyOutfit } from './outfit/wardrobe';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
@@ -106,6 +107,7 @@ export class PonyView {
   private readonly portrait: PonyPortrait;
   private readonly moves: PonyMoves;
   private readonly jump: Somersault;
+  readonly outfit: PonyOutfit;
   private readonly feet: Record<Side, StrikingHoof>;
   private readonly marks = { [-1]: new HoofMark(), 1: new HoofMark() };
   private facing: Side = 1;
@@ -156,6 +158,7 @@ export class PonyView {
       [-1]: new StrikingHoof(-1, this.rig, this.pose, this.drawn.view, scope),
       1: new StrikingHoof(1, this.rig, this.pose, this.drawn.view, scope),
     };
+    this.outfit = new PonyOutfit(this.rig, this.drawn.view, art);
     this.view.once('destroyed', () => scope.dispose());
     this.moves = new PonyMoves(this.rig);
     this.jump = new Somersault(this.rig);
@@ -252,6 +255,7 @@ export class PonyView {
     this.coat = coat;
     this.drawn.skin(composeSkin(this.rig, [coat]));
     this.portrait.dress(coat);
+    this.outfit.button(this.portrait.fringe);
     this.feet[-1].dress();
     this.feet[1].dress();
   }
@@ -376,6 +380,8 @@ export class PonyView {
     this.ground();
     const kicked = dancing ? jigKick(time).at : s.pony.lastKick.at;
     const kick = kickStrength(time, kicked);
+    this.outfit.pose(s, this.pose, time, kick);
+    this.hats.view.y = this.outfit.hatLift;
     this.hats.wear(hatsWorn(s.tally.style));
     this.hats.update(s, time, dt, kick);
     const w = this.pose.world;

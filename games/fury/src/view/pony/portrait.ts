@@ -132,17 +132,18 @@ export class PonyPortrait {
   readonly take: DoubleTake;
   private readonly slot: Container;
   private readonly under = new Container({ label: 'nape' });
-  private readonly over = new Container({ label: 'fringe' });
+  /** The moving forelock carries the bridle over the face on every change of coat. */
+  readonly fringe = new Container({ label: 'fringe' });
   private readonly neck = piece(this.under, 'neck', 0.5, 0.09);
   private readonly mane = piece(this.under, 'mane', 0.67, 0.22);
-  private readonly ear = piece(this.over, 'ear', 0.5, 0.91);
-  private readonly lock = piece(this.over, 'lock', 0.16, 0.56);
-  private readonly glance = new Glance(this.over);
-  private readonly tongue = piece(this.over, 'tongue', 0.13, 0.52);
-  private readonly bubble = piece(this.over, 'gum', 0.12);
-  private readonly splash = piece(this.over, 'pop');
-  private readonly shades = piece(this.over, 'spectacles');
-  private readonly whiskers = piece(this.over, 'moustache');
+  private readonly ear = piece(this.fringe, 'ear', 0.5, 0.91);
+  private readonly lock = piece(this.fringe, 'lock', 0.16, 0.56);
+  private readonly glance = new Glance(this.fringe);
+  private readonly tongue = piece(this.fringe, 'tongue', 0.13, 0.52);
+  private readonly bubble = piece(this.fringe, 'gum', 0.12);
+  private readonly splash = piece(this.fringe, 'pop');
+  private readonly shades = piece(this.fringe, 'spectacles');
+  private readonly whiskers = piece(this.fringe, 'moustache');
   private readonly pictures: PonyArt;
   private readonly head: number;
   private readonly body: number;
@@ -165,7 +166,7 @@ export class PonyPortrait {
   dress(coat: PonyCoat) {
     const art = this.pictures;
     this.slot.addChildAt(this.under, 0);
-    this.slot.addChild(this.over);
+    this.slot.addChild(this.fringe);
     this.neck.texture = art.detail(coat, 0);
     this.neck.width = 51;
     this.mane.texture = art.detail(coat, 1);

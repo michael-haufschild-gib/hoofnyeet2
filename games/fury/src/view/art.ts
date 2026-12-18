@@ -1,3 +1,5 @@
+import type { PerkId } from '../sim/types/perk-ids';
+import { outfitPages } from './outfit/packing';
 import { Rectangle, Texture } from 'pixi.js';
 import {
   AssetLoader,
@@ -250,13 +252,31 @@ export class FuryArt {
     );
   }
 
-  /** The missing pictures at a stop, including a guest boss and its ammunition. */
-  prepareStop(route: readonly RealmId[], stop: number) {
+  /** The shop previews the options. An acquired piece stays with its owner across trips. */
+  prepareOutfit(perks: readonly PerkId[]) {
+    if (!perks.length) return null;
+    const missing: Promise<Texture>[] = [];
+    for (const page of outfitPages(perks)) {
+      const path = costumePath(page);
+      if (!this.loaded.has(path)) missing.push(this.load(path));
+    }
+    return missing.length ? Promise.all(missing) : null;
+  }
+  /** An empty opening game never needs the outfit pages. */
+  prepareStop(
+    route: readonly RealmId[],
+    stop: number,
+    perks?: readonly PerkId[],
+  ) {
+    const costume = perks ? this.prepareOutfit(perks) : null;
     const missing = [...stopArt(route, stop)].filter(
       (path) => !this.loaded.has(path),
     );
-    if (missing.length === 0) return null;
-    return Promise.all(missing.map((path) => this.picture(path, false)));
+    if (missing.length === 0) return costume;
+    return Promise.all([
+      costume,
+      ...missing.map((path) => this.picture(path, false)),
+    ]);
   }
 
   /** Once the fading sky has left, retain only the current and next casts and the shared pictures. */

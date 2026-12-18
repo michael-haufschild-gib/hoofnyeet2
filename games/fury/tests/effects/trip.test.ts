@@ -282,3 +282,22 @@ void test('both members keep approaching through the turn and step onto the flat
     previous = x;
   }
 });
+
+void test('a bare first game loads no outfit pages and changing the scenery keeps the player’s boots without a second fetch', async (t) => {
+  const art = theatre(t);
+  await art.prepareStop(ROUTE, 0);
+  assert.equal(art.cutout('farrier', 0).width, 1);
+  assert.equal(art.cutout('sidecar', 0).width, 1);
+  await art.prepareOutfit(['beans', 'magnet', 'lucky']);
+  const boot = art.cutout('farrier', 0);
+  assert.equal(boot.width, 144);
+  assert.equal(art.cutout('sidecar', 0).width, 144);
+  assert.equal(art.cutout('tack', 7).width, 144);
+  assert.equal(art.cutout('bridle', 1).width, 1);
+  await art.prepareStop(ROUTE, 3, ['wig', 'long']);
+  art.keepTrip(ROUTE, 3);
+  assert.equal(art.cutout('farrier', 0), boot);
+  assert.equal(art.cutout('bridle', 1).width, 144);
+  assert.equal(boot.destroyed, false);
+  assert.equal(art.prepareStop(ROUTE, 3, ['helmet', 'long']), null);
+});

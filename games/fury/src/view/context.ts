@@ -1,3 +1,4 @@
+import { PERK_IDS } from '../sim/types/perk-ids';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { FURY_SOUNDS } from '../audio/ids';
@@ -40,7 +41,7 @@ export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
     await Promise.all([
       art.prepareCommon(),
       prepareEncores(art, s),
-      art.prepareStop(s.route, s.stop),
+      art.prepareStop(s.route, s.stop, s.perks),
       audio.load([...FURY_SOUNDS, realm.music]),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
@@ -67,6 +68,7 @@ export async function preloadEverything(kit: FuryKit) {
       kit.art.prepareStop(route, stop),
     ),
     kit.art.prepareActors(['sun']),
+    kit.art.prepareOutfit(PERK_IDS),
     ...ENCORES.map((id) => kit.art.load(costumePath(id))),
     kit.audio.load([...FURY_SOUNDS, ...tracks]),
   ]);

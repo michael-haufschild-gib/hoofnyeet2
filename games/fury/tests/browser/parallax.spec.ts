@@ -30,7 +30,7 @@ import {
   watch,
   type SeekTaps,
 } from './fury-fixtures';
-import { layoutOf } from './fury-probes';
+import { layoutOf, trackPrints } from './fury-probes';
 
 /**
  * The scenery of games/fury/src/view/arena/parallax.ts in the real game:
@@ -212,6 +212,7 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
     stillPath(info.project.name, 'trip-far'),
   );
   expect([near.state.stop, far.state.stop]).toEqual([0, 0]);
+  expect(await trackPrints(page)).toEqual(['farm']);
 
   // The roll itself, measured in the same pair of frames on the track between the pads, where the painting never shows.
   const ground = layout.ground / layout.height;
@@ -239,6 +240,7 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   expect(done - later).toBeGreaterThan(0.04);
   const arrived = await furyState(page);
   expect(realmAt(arrived.route, arrived.stop).id).toBe('candy');
+  expect(await trackPrints(page)).toEqual(['candy']);
   expect(shot && likeliest(shot, await allPaintings(layout))).toBe('candy');
   expect(trouble.console).toEqual([]);
   expect(trouble.errors).toEqual([]);

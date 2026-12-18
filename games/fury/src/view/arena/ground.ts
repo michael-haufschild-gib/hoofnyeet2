@@ -20,29 +20,13 @@ export type GroundHost = Pick<RenderHost, 'renderer' | 'scope'>;
 export class Ground {
   readonly view = new Container();
   private readonly tiles: Sprite[] = [];
-  private readonly prints = new Map<RealmId, Texture>();
   private readonly host: GroundHost;
-  private readonly scope: GpuScope;
+  private current: { id: RealmId; scope: GpuScope } | null = null;
   private texture = Texture.EMPTY;
 
   constructor(host: GroundHost) {
     this.host = host;
-    this.scope = host.scope('level').child('ground');
     this.view.y = -SHOULDER;
-  }
-
-  /** The print of world `id`, made the first time it is laid and printed again after a lost context. */
-  private print(id: RealmId) {
-    const known = this.prints.get(id);
-    if (known) return known;
-    const texture = this.scope.target({
-      w: TILE * PRINT_RESOLUTION,
-      h: DEPTH * PRINT_RESOLUTION,
-      label: `ground:${id}`,
-      redraw: (target) => this.paint(id, target),
-    });
-    this.prints.set(id, texture);
-    return texture;
   }
 
   /** Prints world `id`'s tile into `target`, PRINT_RESOLUTION texels a world unit. */
@@ -53,10 +37,19 @@ export class Ground {
     graphic.destroy();
   }
 
-  /** Lays the track of a world. */
+  /** Only the sky fades across a crossing. The old track can go once all tiles show the new print. */
   setRealm(id: RealmId) {
-    this.texture = this.print(id);
+    if (id === this.current?.id) return;
+    const scope = this.host.scope('level').child('ground');
+    this.texture = scope.target({
+      w: TILE * PRINT_RESOLUTION,
+      h: DEPTH * PRINT_RESOLUTION,
+      label: `ground:${id}`,
+      redraw: (target) => this.paint(id, target),
+    });
     for (const tile of this.tiles) tile.texture = this.texture;
+    this.current?.scope.dispose();
+    this.current = { id, scope };
   }
 
   /** Tiles the strip across `half` world units either side of the pony. */
@@ -76,9 +69,9 @@ export class Ground {
     });
   }
 
-  /** Frees every printed strip. */
+  /** Frees the current strip. */
   dispose() {
-    this.scope.dispose();
-    this.prints.clear();
+    this.current?.scope.dispose();
+    this.current = null;
   }
 }

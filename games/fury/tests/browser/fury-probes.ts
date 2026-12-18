@@ -164,3 +164,18 @@ export function effectStarts(page: Page) {
     );
   }, EFFECT_S);
 }
+
+/** A trip should retire the track we have left, including its render target. */
+export function trackPrints(page: Page) {
+  return page.evaluate(() => {
+    const run = Object(window.__kiln?.run);
+    const devices = Object(Reflect.get(run, 'd'));
+    const render = Object(Reflect.get(devices, 'render'));
+    const live: string[] = Reflect.apply(Reflect.get(render, 'live'), render, [
+      'level',
+    ]);
+    return live
+      .filter((label) => label.includes(':ground:'))
+      .map((label) => label.split(':').at(-1));
+  });
+}

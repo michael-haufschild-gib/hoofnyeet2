@@ -42,13 +42,13 @@ interface TitleProps {
 }
 
 interface PlayProps {
-  level: number;
+  level: number | null;
   daily: number | null;
   onPlay: (mode: FuryMode) => void;
 }
 
 function PlayButtons({ level, daily, onPlay }: PlayProps) {
-  const resume = level > 1;
+  const resume = level !== null;
   return (
     <div className="fury-start">
       <button
@@ -226,6 +226,12 @@ function guideBeforePlay(
   return mode;
 }
 
+/** Level one still earns pity. An untouched legacy checkpoint has nothing to resume. */
+function continueAt(run: FurySave['run']) {
+  if (!run || (run.stop === 0 && run.tries === 0)) return null;
+  return run.stop + 1;
+}
+
 /** The front door: start, carry on, or read up on the damage. */
 export function FuryTitle({
   save,
@@ -236,7 +242,8 @@ export function FuryTitle({
 }: TitleProps) {
   const [menu, setMenu] = useState<Menu>(null);
   const daily = useDailyScore(save.daily);
-  const level = (save.run?.stop ?? 0) + 1;
+  const { run } = save;
+  const level = continueAt(run);
   const back = () => setMenu(null);
   if (menu === 'sheet') return <FuryFeats earned={save.feats} onClose={back} />;
   const start = (mode: FuryMode) => {
@@ -247,7 +254,7 @@ export function FuryTitle({
   return (
     <section className="fury-title">
       <TitleArt />
-      <FuryPostcard realm={realmAt(standardRoute(), level - 1).id} />
+      <FuryPostcard realm={realmAt(standardRoute(), run?.stop ?? 0).id} />
       <TitleHead />
       <div className="fury-title-body">
         <PlayButtons level={level} daily={daily} onPlay={start} />
@@ -263,7 +270,7 @@ export function FuryTitle({
           device={device}
           onBack={back}
           onPlay={menu === 'controls' ? undefined : () => onPlay(menu)}
-          replaces={menu === 'fresh' && level > 1 ? level : undefined}
+          replaces={menu === 'fresh' && level !== null ? level : undefined}
         />
       )}
     </section>

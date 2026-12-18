@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { createFury } from '../../src/sim/sim';
 import {
   expect,
   furyState,
@@ -130,4 +131,29 @@ test('the daily score changes at UTC midnight even while the player stays on the
   await expect(daily).toContainText("today's best 7,935");
   await page.clock.fastForward(61_000);
   await expect(daily).toHaveAccessibleName('Daily massacre');
+});
+
+test('a death before level two still offers the original seed and accumulated pity from the title', async ({
+  page,
+  context,
+}) => {
+  const first = createFury({ seed: 57 });
+  const run = first.checkpoint;
+  run.tries = 2;
+  await prepare(context, {
+    save: { tutorialDone: true, run },
+    boot: { hold: true },
+  });
+  await page.goto('/');
+  const keep = page.getByRole('button', { name: /Keep kicking.*level 1/ });
+  await expect(keep).toBeVisible();
+  await keep.click();
+  await runPlaying(page);
+  const resumed = await furyState(page);
+  expect(resumed.pony.hearts).toBe(first.pony.hearts + 1);
+  expect(resumed.checkpoint).toMatchObject({
+    seed: 57,
+    stop: 0,
+    tries: 2,
+  });
 });

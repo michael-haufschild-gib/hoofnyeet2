@@ -7,7 +7,7 @@ import {
   type GadgetId,
   type PerkId,
 } from '../types/perk-ids';
-import { slay } from '../combat/slay';
+import { bystander, slay } from '../combat/slay';
 import { BLAST, DRIVE_SPAN } from '../tuning';
 import type { Enemy, FuryState, Gadget, Side } from '../types/types';
 
@@ -61,8 +61,7 @@ export function installGadget(s: FuryState, id: GadgetId) {
 
 /** True for attackers a machine may hit. */
 function prey(e: Enemy) {
-  if (e.kind === 'vip' || e.kind === 'pinata' || e.kind === 'shot')
-    return false;
+  if (bystander(e) || e.kind === 'shot') return false;
   if (e.hard) return false;
   return e.path.type !== 'arc' && e.path.type !== 'hold' && !e.crossed;
 }

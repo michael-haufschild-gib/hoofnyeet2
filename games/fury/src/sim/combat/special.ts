@@ -3,6 +3,7 @@ import type { Enemy, FuryState } from '../types/types';
 import { wound } from './blast';
 import { nextSpecial, specialReady } from './charge';
 import { kickable } from './kick';
+import { bystander } from './slay';
 
 /** Durations in simulation steps. All three start hitting on the press. */
 export const SPECIAL_TICKS: Readonly<Record<SpecialId, number>> = {
@@ -32,7 +33,7 @@ export function fireSpecial(s: FuryState) {
 }
 
 function inRange(s: FuryState, e: Enemy, id: SpecialId, reach: number) {
-  if (e.crossed || e.kind === 'vip' || e.path.type === 'arc') return false;
+  if (e.crossed || bystander(e) || e.path.type === 'arc') return false;
   if (e.kind === 'boss' && !kickable(s, e, e.side)) return false;
   if (id === 'dung') return Math.abs(e.d - reach) <= BALL;
   return e.d <= reach;

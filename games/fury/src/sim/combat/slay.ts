@@ -8,6 +8,11 @@ import type { Cause, Enemy, EnemyKind, FuryState, Grade } from '../types/types';
 /** Kills that count as yeeting like a boss: a body kicked into more bodies. */
 const BOWLED: readonly Cause[] = ['drive', 'return', 'trick'];
 
+/** Only a direct kick can claim a prize or ruin a VIP's day. */
+export function bystander(e: Enemy) {
+  return e.kind === 'vip' || e.kind === 'pinata';
+}
+
 /** Points a kill is worth before combo, grade and chain multipliers. */
 const BOUNTY: Record<EnemyKind, number> = {
   grunt: 100,

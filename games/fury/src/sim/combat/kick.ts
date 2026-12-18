@@ -2,6 +2,7 @@ import { explode, wound } from './blast';
 import { flipOver, knockBack } from './paths';
 import {
   breakCombo,
+  bystander,
   rampage,
   growCombo,
   payCoins,
@@ -311,14 +312,9 @@ function victims(s: FuryState, side: Side, first: Enemy, grade: Grade) {
   if (rampage(s)) return s.enemies.filter((e) => kickable(s, e, side));
   if (grade !== 'perfect' || !s.mods.cleave) return [first];
   const more = s.enemies.filter(
-    (e) => e !== first && kickable(s, e, side) && e.hp > 0 && !gentle(e),
+    (e) => e !== first && kickable(s, e, side) && e.hp > 0 && !bystander(e),
   );
   return [first, ...more];
-}
-
-/** Bystanders a scrambling kick leaves alone. */
-function gentle(e: Enemy) {
-  return e.kind === 'vip' || e.kind === 'pinata';
 }
 
 /** Perks that answer a connected kick: bees and falling pianos. */
@@ -406,8 +402,7 @@ function tapWhileLocked(s: FuryState, side: Side) {
 /**
  * Judges one tap. A tap on a locked leg waits briefly for it; a tap with
  * nothing in reach is a whiff, which costs the streak and locks that leg for
- * a moment. A
- * tap that has already been `held` for its victim is not held again.
+ * a moment. A tap already `held` for its victim is not held again.
  */
 export function resolveTap(s: FuryState, side: Side, held = false) {
   const pony = s.pony;
@@ -418,6 +413,9 @@ export function resolveTap(s: FuryState, side: Side, held = false) {
   pony.queued[side] = null;
   if (s.meter.armed) {
     unleash(s, side);
+    // The gun takes the queue. The hoof can still catch a falling pig.
+    const prize = nearest(s, side);
+    if (prize?.kind === 'pinata') connect(s, side, prize);
     return;
   }
   const first = nearest(s, side);

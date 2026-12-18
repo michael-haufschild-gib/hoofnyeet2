@@ -1,5 +1,5 @@
 import { wound } from './blast';
-import { perkFired, slay } from './slay';
+import { bystander, perkFired, slay } from './slay';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
 
 /** Seconds a fired super keeps clearing its lane. */
@@ -40,7 +40,7 @@ function bossDamage(s: FuryState) {
 
 function caught(s: FuryState, e: Enemy) {
   const side = s.meter.sweep.side;
-  return e.kind !== 'vip' && !e.crossed && (side === 0 || e.side === side);
+  return !bystander(e) && !e.crossed && (side === 0 || e.side === side);
 }
 
 /** Turns everyone on the swept side into gore; a boss is only maimed. */

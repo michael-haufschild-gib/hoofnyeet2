@@ -1,5 +1,5 @@
 import { knockBack, nextBeat, retreat } from './paths';
-import { excuse, slay } from './slay';
+import { bystander, excuse, slay } from './slay';
 import type { Cause, Enemy, FuryState, Grade, Side } from '../types/types';
 
 /** Where a boss waits between lunges. */
@@ -89,7 +89,7 @@ export function wound(
 
 /** True for anything a blast can reach at all, tin hat or not. */
 function exposed(e: Enemy) {
-  return e.kind !== 'vip' && e.kind !== 'pinata' && e.path.type !== 'arc';
+  return !bystander(e) && e.path.type !== 'arc';
 }
 
 /** Seconds between an explosion and its aftershock. */
@@ -140,7 +140,7 @@ export function explode(
 export function purge(s: FuryState, cause: Cause) {
   const live = [...s.enemies];
   for (const e of live) {
-    if (e.kind === 'boss' || e.kind === 'vip') continue;
+    if (e.kind === 'boss' || bystander(e)) continue;
     slay(s, e, cause, 'good');
   }
   s.missiles.length = 0;

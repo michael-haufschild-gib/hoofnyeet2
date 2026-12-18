@@ -35,6 +35,8 @@ export type Path =
       type: 'arc';
       at: number;
       from: number;
+      /** Altitude of a toss intercepted before it landed. */
+      fromY?: number;
       to: number;
       span: number;
       apex: number;

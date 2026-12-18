@@ -2,27 +2,35 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 9,
+    "rules": 10,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 9,
-      "from": 8,
-      "reason": "Keep same-beat arrivals in the same stable order on Again, even after a long continuous run",
-      "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 8, "rows": 72, "outside": [] }
+      "rules": 10,
+      "from": 9,
+      "reason": "Protect juggle targets from other powers and re-kick a piggybank at its true altitude",
+      "summary": {
+        "coins": [96, 110],
+        "end": [6178, 6564],
+        "levelSeconds": [
+          [23.941666666666666, 19.541666666666668],
+          [23.941666666666666, 22.758333333333333]
+        ],
+        "score": [43910, 53590]
+      },
+      "balance": { "seeds": 200, "baselineRules": 9, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "perfect", "until": 2 },
   "summary": {
     "stops": 2,
-    "score": 43910,
+    "score": 53590,
     "deaths": 0,
-    "coins": 96,
-    "end": 6178,
-    "levelSeconds": [23.941666666666666, 19.541666666666668]
+    "coins": 110,
+    "end": 6564,
+    "levelSeconds": [23.941666666666666, 22.758333333333333]
   },
   "inputs": [
     [522, "L"],
@@ -44,14 +52,17 @@
     [4546, "R"],
     [4869, "R"],
     [4953, "L"],
-    [5269, "L"],
-    [5321, "R"],
-    [5496, "L"],
-    [5664, "R"],
-    [5698, "L"],
-    [5963, { "pick": 0 }]
+    [5223, "L"],
+    [5307, "R"],
+    [5381, "L"],
+    [5445, "R"],
+    [5498, "L"],
+    [5541, "R"],
+    [5857, "L"],
+    [6084, "L"],
+    [6349, { "pick": 0 }]
   ],
-  "end": 6178,
+  "end": 6564,
   "checks": [
     [0, "ed1329b105c64dfc", "7ce3bb87b323eb42"],
     [120, "7290f357963086a8", "741638a5c04d5548"],
@@ -95,15 +106,18 @@
     [4680, "ecf9f96c9e69961c", "3d0bc561e0f95e3a"],
     [4800, "b13a948cc0a3d8bc", "fd2c0399c4caf048"],
     [4920, "377721808c543b5c", "612406632836b9b6"],
-    [5040, "edeb6ffd892db810", "446004ff20b3ed76"],
-    [5160, "75966a22ebe0eb94", "dc3e453846f01394"],
-    [5280, "9c698cad6335a53c", "2ff5cf801d8869bc"],
-    [5400, "133c73c0e15fada4", "ef948ab5c6dd9590"],
-    [5520, "da853fb6c4b7abe0", "acf0e214fe849c7c"],
-    [5640, "6c65c063819a7a66", "828042294bc1d3a2"],
-    [5760, "ac53e2782cb77cc4", "c6c33e5c52ed293c"],
-    [5880, "144935b836561534", "741638a5c04d5548"],
-    [6000, "60a390c47ae7bebc", "3786028308334392"],
-    [6120, "4ce7807a97fe2b74", "741638a5c04d5548"]
+    [5040, "97c077250591ccd6", "0eeb10244cb6024c"],
+    [5160, "2f7e8d70298ea1c4", "daafad7565fa949c"],
+    [5280, "98363625791e6010", "5d63443ada614658"],
+    [5400, "00bf8180cf551674", "e7e8669ffbdc61c4"],
+    [5520, "ea7c2006c3cb69c0", "9fa2016b68fcdaa6"],
+    [5640, "a5c0fc581ff40cdc", "2463630e5bb4468c"],
+    [5760, "a259ca37acbf2154", "e481a5e1c0634788"],
+    [5880, "6aecc4dbbe1641fc", "eebac22dbae0e10a"],
+    [6000, "c43ea4bdc127a620", "453a9975b9cf8420"],
+    [6120, "56120ae055b79654", "91478db5d866556a"],
+    [6240, "b9a86ed2bbc6986c", "741638a5c04d5548"],
+    [6360, "f379bdd90781cb92", "7ed0efe4b22be8ec"],
+    [6480, "b778c7eb6a6de6b2", "741638a5c04d5548"]
   ]
 }

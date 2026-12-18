@@ -1,5 +1,5 @@
 import { deflects, explode, wound } from './blast';
-import { slay } from './slay';
+import { bystander, slay } from './slay';
 import { BLAST, DRIVE_SPAN, DRIVE_SPEED, STEP } from '../tuning';
 import type { Enemy, FuryState, Missile } from '../types/types';
 
@@ -11,8 +11,7 @@ const SPEEDS: Record<Missile['kind'], number> = {
 };
 
 function bowlable(e: Enemy) {
-  if (e.kind === 'vip' || e.kind === 'shot' || e.kind === 'pinata')
-    return false;
+  if (bystander(e) || e.kind === 'shot') return false;
   return e.path.type !== 'arc' && e.y < 130;
 }
 

@@ -1,5 +1,5 @@
 import { explode, wound } from '../combat/blast';
-import { slay, stokeMeter, stokeRage } from '../combat/slay';
+import { bystander, slay, stokeMeter, stokeRage } from '../combat/slay';
 import { STRIKE } from '../tuning';
 import type { FuryState, Grade, Side, TrickId } from '../types/types';
 
@@ -52,7 +52,7 @@ export function trickAfter(tape: readonly Side[], side: Side) {
 function sweep(s: FuryState, reach: number, bossDamage: number) {
   let chain = 0;
   const caught = s.enemies.filter(
-    (e) => e.kind !== 'vip' && !e.crossed && e.d <= reach,
+    (e) => !bystander(e) && !e.crossed && e.d <= reach,
   );
   for (const e of caught) {
     if (e.kind === 'boss') {

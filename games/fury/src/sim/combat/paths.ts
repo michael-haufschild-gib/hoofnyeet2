@@ -138,6 +138,15 @@ function shoveDone(shove: { at: number }, time: number) {
   return clamp01((time - shove.at) / SHOVE_TIME);
 }
 
+/** The rise and fall of a parabola take time proportional to the square
+ * roots of their heights. Re-kicking in midair shortens just the ascent. */
+function arcHeight(path: Extract<Path, { type: 'arc' }>, t: number) {
+  if (!path.fromY) return path.apex * 4 * t * (1 - t);
+  const up = Math.sqrt(Math.max(0, path.apex - path.fromY));
+  const span = up + Math.sqrt(path.apex);
+  return (1 - t) * (path.fromY + span * span * t);
+}
+
 function shoved(e: Enemy, time: number, d: number) {
   if (!e.shove) return d;
   const k = shoveDone(e.shove, time);
@@ -172,7 +181,7 @@ export function sampleEnemy(e: Enemy, time: number, out: EnemyPlacement) {
     const x = path.from + (path.to - path.from) * progress;
     const side = x === 0 ? e.side : x < 0 ? -1 : 1;
     out.x = x;
-    out.y = path.apex * 4 * s * (1 - s);
+    out.y = arcHeight(path, s);
     out.d = Math.abs(x);
     out.side = side;
     return out;
@@ -220,6 +229,7 @@ export function flipOver(e: Enemy, time: number, span: number, land: number) {
     type: 'arc',
     at: time,
     from: e.x,
+    ...(e.y > 0 ? { fromY: e.y } : {}),
     to: far * land,
     span,
     apex: 250,

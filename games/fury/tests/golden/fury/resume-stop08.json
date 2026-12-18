@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 9,
+    "rules": 10,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,11 +42,11 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 9,
-      "from": 8,
-      "reason": "Keep same-beat arrivals in the same stable order on Again, even after a long continuous run",
+      "rules": 10,
+      "from": 9,
+      "reason": "Protect juggle targets from other powers and re-kick a piggybank at its true altitude",
       "summary": {},
-      "balance": { "seeds": 200, "baselineRules": 8, "rows": 72, "outside": [] }
+      "balance": { "seeds": 200, "baselineRules": 9, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "perfect", "until": 9 },

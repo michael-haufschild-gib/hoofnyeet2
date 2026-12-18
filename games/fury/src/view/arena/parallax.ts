@@ -39,20 +39,20 @@ type Recipe = readonly [
   flockColor: number,
 ];
 
-/** Each world's layers, coloured after its painting: dust drifts through space, steam over the feast and bubbles through the gut. */
-const RECIPES: Readonly<Record<RealmId, Recipe>> = {
-  farm: [0xffffff, 0.55, 0xdcefff, 0.16, 'bird', 0x2c3a46],
-  candy: [0xfff1ea, 0.45, 0xffd2c6, 0.16, 'bird', 0x6a2c48],
-  carnival: [0x4d73a6, 0.42, 0x3b2a68, 0.2, 'bat', 0x140c22],
-  office: [0xfff6e6, 0.42, 0xdde8d4, 0.15, 'bird', 0x3b4642],
-  moon: [0xc07cff, 0.3, 0xb48cff, 0.14, 'dust', 0x5c3d78],
-  afterlife: [0xfff3fb, 0.45, 0xead6f6, 0.16, 'bird', 0xfbf6ff],
-  reef: [0xe4ffff, 0.32, 0x9fe8f2, 0.18, 'fish', 0x0e5a6c],
-  feast: [0xffd8b8, 0.2, 0xffae86, 0.14, 'steam', 0xfffaf0],
-  jurassic: [0xfff6f2, 0.45, 0xeaf6d2, 0.16, 'bird', 0x3a2f24],
-  opera: [0xb4508e, 0.36, 0x7a3c9e, 0.18, 'bat', 0x1a0a20],
-  gut: [0xfff0f4, 0.22, 0xffc2d2, 0.14, 'bubble', 0xfff6fa],
-  clock: [0xd6e2ff, 0.38, 0xb4bcf4, 0.16, 'bird', 0x1a2044],
+/** Pale, thin wisps keep detail on both the night paintings and their daylight return trips. */
+export const SKY_INKS: Readonly<Record<RealmId, Recipe>> = {
+  farm: [0xffffff, 0.12, 0xf0f8ff, 0.08, 'bird', 0x2c3a46],
+  candy: [0xfff5ef, 0.11, 0xffedef, 0.08, 'bird', 0x6a2c48],
+  carnival: [0xeff6ff, 0.08, 0xf4ecff, 0.06, 'bat', 0x140c22],
+  office: [0xfff7ef, 0.1, 0xeff9ee, 0.08, 'bird', 0x3b4642],
+  moon: [0xf3ecff, 0.08, 0xf2eaff, 0.06, 'dust', 0x5c3d78],
+  afterlife: [0xfff3fb, 0.12, 0xf6efff, 0.08, 'bird', 0xfbf6ff],
+  reef: [0xebffff, 0.11, 0xeaffff, 0.08, 'fish', 0x0e5a6c],
+  feast: [0xfff5ef, 0.1, 0xfff1e9, 0.07, 'steam', 0xfffaf0],
+  jurassic: [0xfff6f2, 0.11, 0xf2fee9, 0.08, 'bird', 0x3a2f24],
+  opera: [0xffeff8, 0.09, 0xf9ecff, 0.07, 'bat', 0x1a0a20],
+  gut: [0xfff0f4, 0.1, 0xffe9ef, 0.08, 'bubble', 0xfff6fa],
+  clock: [0xecf4ff, 0.1, 0xeaf2ff, 0.08, 'bird', 0x1a2044],
 };
 
 /** Share of the track's roll each layer follows, far to near as they are drawn; the crowd and the track follow all of it. */
@@ -364,7 +364,7 @@ class WorldScenery {
     realm: RealmId,
     picture: Texture,
   ) {
-    const [clouds, cloudAlpha, haze, hazeAlpha, kind, color] = RECIPES[realm];
+    const [clouds, cloudAlpha, haze, hazeAlpha, kind, color] = SKY_INKS[realm];
     this.scope = scenes.child(realm);
     this.painting = new Painting(picture);
     this.clouds = skyStrip(host, this.scope, CLOUDS, clouds, cloudAlpha);

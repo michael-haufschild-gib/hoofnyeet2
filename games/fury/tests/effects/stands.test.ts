@@ -4,8 +4,25 @@ import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import type { ActorId } from '../../src/sim/content/roster';
 import { Crowd } from '../../src/view/arena/crowd';
+import { SKY_INKS } from '../../src/view/arena/parallax';
 import { Props } from '../../src/view/arena/props';
 import { FuryArt } from '../../src/view/art';
+
+/** White loses the most per channel. Round each blend up to cover 8-bit targets. */
+function loss(tint: number, opacity: number, shift: number) {
+  return Math.ceil((255 - ((tint >>> shift) & 255)) * opacity);
+}
+
+void test('even the thickest cloud over haze costs at most five shades of white and keeps four fifths of edge contrast', () => {
+  for (const [id, [cloud, a, haze, b]] of Object.entries(SKY_INKS)) {
+    for (const shift of [0, 8, 16]) {
+      const dimming = loss(cloud, a, shift) + loss(haze, b, shift);
+      assert.ok(dimming <= 5, id + ' loses ' + dimming);
+    }
+    assert.ok(a > 0 && b > 0, id);
+    assert.ok((1 - a) * (1 - b) >= 0.8, id);
+  }
+});
 
 // The sheep in cell six is centre stage. The one in cell nine is just off camera.
 const FRAME = {

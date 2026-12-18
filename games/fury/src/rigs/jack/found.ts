@@ -8,6 +8,7 @@ const bareEgg: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.36 },
   contact: ['shell', -19, 2],
+  crown: ['shell', 0, -40],
   joints: [
     ['shell', 'root', 0, -4, -10, 81, 2],
     ['bum', 'shell', 2, 11, 20, 51, 4],
@@ -35,6 +36,7 @@ const looseHalo: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.48 },
   contact: ['eye', -18, 2],
+  crown: ['gold', 11, -43],
   joints: [
     ['gold', 'root', 0, 0, -10, 102, 4],
     ['eye', 'gold', 2, -3, 0, 53, 3],
@@ -63,6 +65,7 @@ const looseWig: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.44 },
   contact: ['duck', -20, -1],
+  crown: ['duck', 1, -38],
   joints: [
     ['wig', 'root', 0, 0, 8, 91, 1],
     ['duck', 'wig', 1, -11, -6, 62, 3],

@@ -151,19 +151,27 @@ export class CastView {
 
   private helmet(e: Enemy, member: CastMember) {
     this.helmeted.add(e.uid);
-    const { sprite } = member;
-    const cap =
-      e.kind === 'spring' || e.kind === 'bearer'
-        ? member.pitch?.grip?.view
-        : undefined;
-    this.tins.hold(e.uid, {
-      x: member.x + (cap?.x ?? 0) * sprite.scale.x,
-      y: member.y + Math.min(0, cap?.y ?? 0) * sprite.scale.y,
-      tall: cap ? 100 * cap.scale.y * sprite.scale.y : member.def.h * e.size,
+    const { sprite, player } = member;
+    const grip = member.pitch?.grip;
+    const spot = {
+      x: member.x,
+      y: member.y,
+      tall: member.def.h * e.size,
+      side: e.side,
       lean: sprite.rotation,
       alpha: sprite.alpha,
       lane: sprite.zIndex,
-    });
+    };
+    if (grip?.seatHelmet(this.layer, spot))
+      spot.tall = 100 * grip.view.scale.y * sprite.scale.y;
+    else if (
+      !(player instanceof Player && player.seatHelmet(this.layer, spot))
+    ) {
+      const up = spot.tall * 0.36;
+      spot.x += Math.sin(spot.lean) * up;
+      spot.y -= Math.cos(spot.lean) * up;
+    }
+    this.tins.hold(e.uid, spot);
   }
 
   private ignite(e: Enemy, member: CastMember) {

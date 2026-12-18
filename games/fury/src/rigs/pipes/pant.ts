@@ -8,6 +8,7 @@ const fever: PlayerPlan = {
   facing: -1,
   cycle: { stride: 83 },
   contact: ['mercury', -18, 8],
+  crown: ['heart', 3, -42],
   joints: [
     ['heart', 'root', 0, 4, -3, 84, 2],
     ['mercury', 'heart', 1, -8, -1, 73, 4],
@@ -40,6 +41,7 @@ const enemaSponge: PlayerPlan = {
   facing: -1,
   cycle: { stride: 87 },
   contact: ['foam', -29, 5],
+  crown: ['foam', -3, -39],
   joints: [
     ['foam', 'root', 0, -3, -8, 76, 2],
     ['squint', 'foam', 3, -9, -9, 46, 3],
@@ -72,6 +74,7 @@ const goosePump: PlayerPlan = {
   facing: -1,
   cycle: { stride: 92 },
   contact: ['horn', -45, 2],
+  crown: ['bill', -2, -39],
   joints: [
     ['hen', 'root', 0, 9, 3, 81, 2],
     ['bill', 'hen', 1, -18, -12, 56, 3, [166, 215]],

@@ -8,6 +8,7 @@ const gloveYeti: PlayerPlan = {
   facing: -1,
   cycle: { stride: 88 },
   contact: ['cheeks', -21, 3],
+  crown: ['glove', -1, -42],
   joints: [
     ['glove', 'root', 0, 4, -7, 85, 2],
     ['cheeks', 'glove', 1, -16, -2, 57, 4],
@@ -40,6 +41,7 @@ const ballcock: PlayerPlan = {
   facing: -1,
   cycle: { stride: 144 },
   contact: ['lips', -24, 5],
+  crown: ['hat', -4, -31],
   joints: [
     ['tank', 'root', 0, -6, 13, 81, 2],
     ['lips', 'tank', 1, -8, -6, 65, 3],
@@ -74,6 +76,7 @@ const tenor: PlayerPlan = {
   facing: -1,
   cycle: { stride: 121 },
   contact: ['face', -15, 4],
+  crown: ['face', 2, -35],
   joints: [
     ['tux', 'root', 1, 2, 24, 81, 3],
     ['lung', 'tux', 0, -12, -32, 68, 2],

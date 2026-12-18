@@ -43,6 +43,7 @@ const snorkelBones: PlayerPlan = {
   facing: -1,
   cycle: { stride: 128 },
   contact: ['skull', -14, 3],
+  crown: ['skull', -1, -41],
   muzzle: ['ribs', -1, 9],
   joints: [
     ...COIL_SEAT,

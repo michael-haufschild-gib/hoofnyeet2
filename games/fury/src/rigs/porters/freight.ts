@@ -7,6 +7,7 @@ const spareShell: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.48 },
   contact: ['shell', -33, 1],
+  crown: ['yolk', 2, -43],
   joints: [
     ['shell', 'root', 0, 0, 9, 98, 2],
     ['yolk', 'shell', 1, -5, -30, 72, 1],
@@ -34,6 +35,7 @@ const eggParcel: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.44 },
   contact: ['box', -36, 1],
+  crown: ['box', -6, -44],
   joints: [
     ['box', 'root', 0, 0, 0, 91, 1],
     ['rooster', 'box', 1, 5, 1, 60, 3, [166, 158]],
@@ -67,6 +69,7 @@ const falsePancake: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.53 },
   contact: ['stack', -34, 7],
+  crown: ['stack', 1, -42],
   joints: [
     ['stack', 'root', 0, 0, 2, 96, 1],
     ['bite', 'stack', 1, -4, -8, 88, 4],

@@ -7,6 +7,7 @@ const coffinLid: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.53 },
   contact: ['box', -35, 9],
+  crown: ['lid', -42, -20],
   joints: [
     ['box', 'root', 0, 0, 13, 103, 2],
     ['lid', 'box', 1, 35, -12, 100, 5, [242, 95]],
@@ -42,6 +43,7 @@ const eggTray: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.46 },
   contact: ['tray', -35, 2],
+  crown: ['yolk', 4, -36],
   joints: [
     ['tray', 'root', 0, 0, 21, 107, 1],
     ['white', 'tray', 1, -4, -5, 89, 2],
@@ -82,6 +84,7 @@ const grill: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.4 },
   contact: ['iron', -34, 7],
+  crown: ['smoke', 1, -55],
   joints: [
     ['iron', 'root', 0, 0, 18, 102, 1, [144, 144], 0.32],
     ['wurst', 'iron', 1, -6, -3, 69, 3],

@@ -19,6 +19,8 @@ export interface PlayerPlan {
   readonly joints: readonly CastJoint[];
   /** A point on the part that meets Buttercup first. */
   readonly contact: CastPin;
+  /** Top of the moving head or cargo when this actor wears the tin. */
+  readonly crown?: CastPin;
   /** Throwers let go of their ammunition at this point on the firing bone. */
   readonly muzzle?: CastPin;
   /** Runners plant their feet by distance. Loose appendages keep moving during a hover. */
@@ -43,6 +45,7 @@ export function playerRig(plan: PlayerPlan): RigDef {
     },
     {
       flank: castSocket(plan.contact),
+      ...(plan.crown ? { crown: castSocket(plan.crown) } : {}),
       ...(plan.muzzle ? { muzzle: castSocket(plan.muzzle) } : {}),
     },
   );

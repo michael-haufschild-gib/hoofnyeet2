@@ -1,4 +1,5 @@
 import { Sprite, type Container, type Texture } from 'pixi.js';
+import type { Side } from '../../sim/types/types';
 
 /** Where a helmet sits and how it is drawn, in world units. */
 export interface HatSpot {
@@ -6,7 +7,9 @@ export interface HatSpot {
   y: number;
   /** Height of whoever is wearing it. */
   tall: number;
-  /** Lean of the wearer, which the helmet follows around its middle. */
+  /** Side of the lane so the visor always points inward. */
+  side: Side;
+  /** Lean of the wearer, including any sway of its head. */
   lean: number;
   alpha: number;
   lane: number;
@@ -21,8 +24,6 @@ interface Loose {
   age: number;
 }
 
-/** Share of the wearer's height the helmet stands above its middle. */
-const RIDE = 0.36;
 /** World units a helmet is never smaller than, however tiny its wearer. */
 const SMALLEST = 44;
 /** Seconds a knocked-off helmet tumbles before it is gone. */
@@ -61,14 +62,11 @@ export class TinHats {
   /** Puts a helmet on an attacker, or moves the one it already wears. */
   hold(uid: number, spot: HatSpot) {
     const hat = this.worn.get(uid) ?? this.issue(uid);
-    const up = spot.tall * RIDE;
-    hat.position.set(
-      spot.x + Math.sin(spot.lean) * up,
-      spot.y - Math.cos(spot.lean) * up,
-    );
+    hat.position.copyFrom(spot);
     hat.rotation = spot.lean;
     const size = Math.max(SMALLEST, spot.tall * 0.48);
-    hat.scale.set(size / Math.max(1, this.texture.height));
+    const scale = size / Math.max(1, this.texture.height);
+    hat.scale.set(spot.side * scale, scale);
     hat.alpha = spot.alpha;
     hat.zIndex = spot.lane + 0.5;
   }

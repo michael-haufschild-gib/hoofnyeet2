@@ -149,6 +149,37 @@ void test('each mounted act enters with its own moving load at the named joint a
     }
 });
 
+void test('armor rides the moving crown above each face through a full stride in both lanes', (t) => {
+  const faces = [
+    [18, 'skull', 32],
+    [26, 'yolk', 26],
+    [22, 'face', 25],
+    [36, 'bill', 32],
+  ] as const;
+  for (const [level, name, brow] of faces)
+    for (const side of SIDES) {
+      const { s, e, cast, body, actors, span } = resident(t, level, side);
+      e.at = 1;
+      e.v = 290;
+      const joint = body.getChildByLabel(name, true);
+      const tin = actors.children.find((c) => c.zIndex === body.zIndex + 0.5);
+      if (!joint || !tin) throw new Error('Missing armored ' + name);
+      const pin = joint.toLocal(tin.position);
+      assert.ok(pin.y <= -brow, e.actor + ' visor covers the eyes at ' + pin.y);
+      assert.equal(Math.sign(tin.scale.x), side);
+      const lean = tin.rotation;
+      let wobble = 0;
+      for (let i = 1; i <= 30; i++) {
+        cast.update(s, i / 30, 1 / 30, span);
+        const at = joint.toLocal(tin.position);
+        near(at.x, pin.x);
+        near(at.y, pin.y);
+        wobble = Math.max(wobble, Math.abs(tin.rotation - lean));
+      }
+      assert.ok(wobble > 0.03, e.actor + ' has a frozen visor');
+    }
+});
+
 void test('a bearer hands the same wriggling load to the missile at the compressed grip and clears both rigs', (t) => {
   for (const level of PORTERS)
     for (const side of SIDES) {

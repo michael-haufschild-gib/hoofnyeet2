@@ -12,6 +12,7 @@ import {
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
 import { type ActorId, isBank } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
+import type { HatSpot } from '../gear/tinhats';
 import { booking } from './roles';
 
 const INHALE = 0.55;
@@ -94,6 +95,19 @@ export class Player {
     this.run.time = phase;
     this.near.time = 1;
     this.solve();
+  }
+
+  /** A helmet rides the live joint even on a passenger one rig deeper. */
+  seatHelmet(layer: Container, spot: HatSpot) {
+    const { plan, rig } = this.role;
+    if (!plan.crown) return false;
+    solveSocket(rig, this.pose, 'crown', this.socket);
+    spot.x = this.socket[4] ?? 0;
+    spot.y = this.socket[5] ?? 0;
+    // A loose helmet rocks less than the part underneath it.
+    spot.lean += 0.4 * spot.side * (this.socket[1] ?? 0);
+    layer.toLocal(spot, this.view, spot);
+    return true;
   }
 
   private solve() {

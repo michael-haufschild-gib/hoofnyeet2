@@ -8,6 +8,7 @@ const velvetHat: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.42 },
   contact: ['crown', -34, 2],
+  crown: ['crown', 0, -65],
   joints: [
     ['brim', 'root', 1, 0, 27, 97, 1],
     ['crown', 'brim', 0, 0, -6, 92, 2, [146, 219]],
@@ -66,6 +67,7 @@ const looseBell: PlayerPlan = {
   facing: -1,
   cycle: { period: 0.37 },
   contact: ['left', 13, 15],
+  crown: ['arch', 0, -22],
   joints: [
     ['arch', 'root', 2, 0, -20, 76, 1],
     ['left', 'arch', 0, -16, 7, -56, 2, [163, 59], 0.44],

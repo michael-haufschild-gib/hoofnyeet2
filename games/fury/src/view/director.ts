@@ -164,6 +164,7 @@ function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
 }
 
 function onKill(show: Show, ev: Of<'kill'>) {
+  if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;
   show.pads.splash(ev.side);
   const remains = show.cast.take(ev.uid);
@@ -234,18 +235,10 @@ function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
   popAt(show, ouch(show.roll()), 0, -190, RED, 30);
 }
 
-function onVip(show: Show, s: FuryState, ev: Of<'vip'>) {
-  if (ev.outcome === 'spared') {
-    popAt(show, 'SPARED +500', ev.x, -180, 0x8dff9a, 26);
-    show.cues.play('spared');
-    return;
-  }
-  const victim = s.events.find(
-    (other) => other.type === 'kill' && other.uid === ev.uid,
-  );
-  const name = victim?.type === 'kill' ? actorDef(victim.actor).name : 'them';
+/** The kill carries the name even after the Runner has drained the tick. */
+function scold(show: Show, ev: Of<'kill'>) {
   show.banner.show({
-    title: scolding(name, show.roll()),
+    title: scolding(actorDef(ev.actor).name, show.roll()),
     sub: '-500',
     color: RED,
     span: 1.4,
@@ -315,7 +308,11 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
     case 'hurt':
       return onHurt(show, s, ev);
     case 'vip':
-      return onVip(show, s, ev);
+      if (ev.outcome === 'spared') {
+        popAt(show, 'SPARED +500', ev.x, -180, 0x8dff9a, 26);
+        show.cues.play('spared');
+      }
+      return;
     case 'coins':
       return onCoins(show, s, ev);
     case 'clang':

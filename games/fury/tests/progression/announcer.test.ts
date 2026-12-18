@@ -5,8 +5,10 @@ import { startRampage } from '../../src/sim/combat/slay';
 import { furySim } from '../../src/sim/def';
 import { stepGadgets } from '../../src/sim/gear/gadgets';
 import { perkDef } from '../../src/sim/gear/perks';
+import type { FuryEvent } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import type { Card } from '../../src/view/banner';
+import { directCombat } from '../../src/view/director';
 import type { Show } from '../../src/view/show';
 import { directShow } from '../../src/view/showrunner';
 import { marchingSheep } from '../combat/entrants';
@@ -98,4 +100,30 @@ void test('Rampage tramples the mob but warns that a boss can still hurt the pon
   const { show, cards } = audience();
   for (const e of s.events) if (e.type === 'rampage') directShow(show, s, e);
   assert.match(cards[0]?.sub ?? '', /BOSSES/);
+});
+
+void test('the announcer calls out each kicked VIP once by name after the Runner drains the tick', () => {
+  for (const [actor, name] of [
+    ['rescue', 'THE AMBULANCE'],
+    ['smooch', 'THE LADY IN RED'],
+    ['stork', 'THE STORK'],
+  ] as const) {
+    const s = furySim.create({ seed: 19 }, []);
+    s.tally.score = 1700;
+    const guest = marchingSheep(s, 0, 1);
+    guest.kind = 'vip';
+    guest.actor = actor;
+    const events: FuryEvent[] = [];
+    furySim.step(s, ['R'], events);
+    assert.equal(s.tally.score, 1200);
+    assert.deepEqual(s.events, []);
+    const { show, cards, cues } = audience();
+    for (const e of events)
+      if (e.type === 'vip' || e.type === 'kill') directCombat(show, s, e);
+    assert.deepEqual(
+      cards.map((card) => card.title),
+      ['YOU KICKED ' + name + '?!'],
+    );
+    assert.deepEqual(cues.slice(0, 2), ['scold-laugh', 'scold-glass']);
+  }
 });

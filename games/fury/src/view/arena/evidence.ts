@@ -43,13 +43,13 @@ export class Evidence {
     this.view.addChild(view);
     this.tents.push({ view, at, age: 0 });
     if (this.tents.length > MOST)
-      this.tents.shift()?.view.destroy({ children: true });
+      this.tents.shift()?.view.destroy({ children: true, context: true });
   }
 
   /** Clears the scene and starts numbering again from one. */
   clear() {
     for (const tent of this.tents.splice(0))
-      tent.view.destroy({ children: true });
+      tent.view.destroy({ children: true, context: true });
     this.count = 0;
     this.rest = 0;
   }
@@ -65,7 +65,7 @@ export class Evidence {
       tent.view.scale.set(Math.min(1, tent.age / 0.12));
       tent.view.alpha = Math.min(1, (LIFE - tent.age) / 1.2);
       if (tent.age < LIFE) continue;
-      tent.view.destroy({ children: true });
+      tent.view.destroy({ children: true, context: true });
       this.tents.splice(i, 1);
     }
   }

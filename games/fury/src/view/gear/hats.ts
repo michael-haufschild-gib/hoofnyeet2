@@ -65,6 +65,7 @@ export class HatTower {
   constructor(art: FuryArt) {
     this.art = art;
     this.view.filters = [this.sheen.filter];
+    this.view.once('destroyed', () => this.sheen.dispose());
   }
 
   /** How many hats are on the pile. */

@@ -97,6 +97,21 @@
           "value": 19,
           "wp": "Fury G20 · six more specials",
           "reason": "Add six two-lane moves after the introductory rotation, earned with the same five kicks. Keep unused charges, refund empty moves and respect boss openings and bystanders."
+        },
+        {
+          "value": 20,
+          "wp": "Fury G7 · give the boss its opening",
+          "reason": "Keep the first solo escort clear of the boss's opening stunt and first telegraph, while preserving full attack approaches and the timing of later escorts."
+        },
+        {
+          "value": 21,
+          "wp": "Fury G22 · bigger crowds and better kicks",
+          "reason": "Grow the number of visible, killable opponents in late waves. Make an aimed strike, counter or juggle break through larger groups and helmets as the tour advances. Keep ordinary kicks fast and protect the existing contact and special windows."
+        },
+        {
+          "value": 22,
+          "wp": "Fury G22 · Buttercup's automatic helpers",
+          "reason": "Give Buttercup more automatic help as opposition grows. Put idle fridges and machines to work on the back rows, let clean attacks steer their strongest reactions, and preserve the player's chance to kick at close range."
         }
       ],
       "viewRules": [

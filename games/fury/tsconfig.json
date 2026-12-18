@@ -7,7 +7,7 @@
     "rootDir": ".",
     "outDir": "../../node_modules/.cache/kiln-tsc/fury"
   },
-  "include": ["src"],
+  "include": ["src", "src/rigs/*.gen.json"],
   "exclude": ["src/sim"],
   "references": [
     {
@@ -26,6 +26,9 @@
       "path": "../../packages/host"
     },
     {
+      "path": "../../packages/physics"
+    },
+    {
       "path": "../../packages/platform"
     },
     {
@@ -36,6 +39,9 @@
     },
     {
       "path": "../../packages/rig"
+    },
+    {
+      "path": "../../packages/rig-physics"
     },
     {
       "path": "../../packages/rig-pixi"

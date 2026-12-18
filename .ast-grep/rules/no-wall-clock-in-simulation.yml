@@ -10,7 +10,6 @@ message: >-
   fixed STEP, so a run stays a pure function of seed and step.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
-  - 'games/fury/src/legacy/**'
   - 'games/*/src/sim/**'
 rule:
   any:

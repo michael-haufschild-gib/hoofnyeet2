@@ -55,5 +55,5 @@ export function seatJudges(show: Show, grade: Rank) {
       span: 1.5,
     });
   });
-  show.sound.play('stamp', 0.8, 1.1, 2);
+  show.cues.play('judges');
 }

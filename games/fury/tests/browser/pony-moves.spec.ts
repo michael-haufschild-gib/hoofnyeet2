@@ -221,6 +221,8 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   page,
   context,
 }, info) => {
+  // Seeks a whole level: about 1.5 min on chromium's software GL, more under a full e2e run.
+  test.setTimeout(240_000);
   const fresh = { seed: SEED };
   const combo = botRun(fresh, (s) => s.tally.combo >= 10, 60);
   const clear = botRun(fresh, (s) => s.phase === 'clear', 80);

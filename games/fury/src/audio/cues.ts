@@ -1,0 +1,326 @@
+import type {
+  AheadCue,
+  CueRule,
+  CueTable,
+  Duck,
+  Priority,
+} from '../../../../packages/audio/src/index';
+import type { DeepReadonly } from '../../../../packages/core/src/index';
+import type { PonyCue } from '../rigs/pony-keys';
+import type { EnemyKind, FuryEvent, FuryState } from '../sim/types/types';
+import type { AudioId } from './ids';
+
+/** Effects the brawl plays; loaded before the first wave. */
+export const FURY_SOUNDS = [
+  'kick',
+  'splat',
+  'squish',
+  'boneclatter',
+  'explosion',
+  'coin',
+  'honk',
+  'goose',
+  'sheep',
+  'laugh',
+  'crowd',
+  'fanfare',
+  'win',
+  'lose',
+  'warning',
+  'ring',
+  'boing',
+  'rebound',
+  'glassbreak',
+  'piano',
+  'nuclear',
+  'ui-click',
+  'upgrade',
+  'equip',
+  'stamp',
+  'flap',
+  'flip',
+  'jump',
+  'woodbreak',
+  'metalcrash',
+  'teethchomp',
+  'wind',
+  'eject',
+  'ghost',
+  'gallop',
+  'blackhole',
+  'baler',
+  'ufo',
+  'water',
+  'insurance',
+  'tissue-stretch',
+  'bone-pop',
+  'wet-baler',
+  'sausage-march',
+  'vacuum-pack',
+  'blood-bag',
+  'receipt-rip',
+  'ufo-sneeze',
+  'rib-xylophone',
+  'tooth-plink',
+  'wringer',
+  'monster-belch',
+  'organ-windup',
+  'bouquet-chomp',
+  'soul-reject',
+  'gore-ignite',
+  'organ-applause',
+  'gas-spring',
+  'retina-zap',
+  'haunted-encore',
+  'barbershop',
+  'shave',
+  'contralto',
+  'wobble',
+  'lovelight',
+] as const satisfies readonly AudioId[];
+
+/** One effect the brawl can play. */
+export type FurySfx = (typeof FURY_SOUNDS)[number];
+
+/** A playback rate, or the range a cue draws one from. */
+type Rate = number | readonly [number, number];
+
+/** What a named cue may add to its sound, level, pitch and rank. */
+type Extra = Pick<
+  CueRule<FuryState, void, FurySfx>,
+  'duck' | 'hapticMs' | 'gapMs' | 'max'
+>;
+
+/** A named cue: `sound` at `gain` on the effects bus, its pitch `rate` (or a range drawn from), ranked `priority`. */
+function sfx<Ev = void>(
+  sound: FurySfx,
+  gain: number,
+  rate: Rate = 1,
+  priority: Priority = 1,
+  extra: Extra = {},
+): CueRule<FuryState, Ev, FurySfx> {
+  const range = typeof rate === 'number' ? ([rate, rate] as const) : rate;
+  return { sound, gain, rate: range, priority, ...extra };
+}
+
+/** Every big hit dips the music as deep and as long as the others. */
+const BIG: Duck = 'big';
+
+/** A kill's pitch, a little different every time. */
+const KILL_PITCH = [0.85, 1.25] as const;
+
+/** What the views sound: each cue a sound at its level, pitch and rank, and the buzz some carry. */
+const NAMED = {
+  whiff: sfx('flap', 0.6, 1.25),
+  'kick-good': sfx('kick', 0.7, 0.92, 2, { hapticMs: 8 }),
+  'kick-perfect': sfx('kick', 1, 1.12, 2, { hapticMs: 14 }),
+  'kill-tank': sfx('metalcrash', 0.7, KILL_PITCH),
+  'kill-shot': sfx('rebound', 0.7, KILL_PITCH),
+  'kill-pinata': sfx('glassbreak', 0.9, KILL_PITCH),
+  'kill-splat': sfx('splat', 0.8, KILL_PITCH),
+  'kill-squish': sfx('squish', 0.8, KILL_PITCH),
+  'kill-bleat': sfx('sheep', 0.45, [0.9, 1.4], 0),
+  'boss-boom': sfx('explosion', 1, 0.8, 3, {
+    duck: BIG,
+    hapticMs: [40, 30, 40, 30, 160],
+  }),
+  'boss-cheer': sfx('crowd', 0.9, 1, 3),
+  'nova-boom': sfx('nuclear', 1, 0.7, 3),
+  'nova-glass': sfx('glassbreak', 0.9, 0.6, 3),
+  splinter: sfx('woodbreak', 0.7, [0.9, 1.3]),
+  blast: sfx('explosion', 1, [0.9, 1.2], 3, { duck: BIG }),
+  hurt: sfx('boneclatter', 1, 1, 3, { duck: BIG, hapticMs: [70, 40, 90] }),
+  'hurt-bleat': sfx('sheep', 0.8, 0.7, 3),
+  smack: sfx('splat', 0.9, [0.7, 0.9], 2),
+  spared: sfx('ring', 0.8, 1.2),
+  'scold-laugh': sfx('laugh', 0.9, 1, 2),
+  'scold-glass': sfx('glassbreak', 0.7),
+  'coins-few': sfx('coin', 0.5, 1.1, 0),
+  'coins-some': sfx('coin', 0.5, 1.3, 0),
+  'coins-many': sfx('coin', 0.5, 1.55, 0),
+  clang: sfx('rebound', 0.45, 1.6, 0),
+  'reroll-paid': sfx('coin', 0.8, 0.8, 2),
+  'reroll-broke': sfx('rebound', 0.8, 1.4, 2),
+  'new-hat': sfx('upgrade', 0.9, 1, 2),
+  'rampage-ignite': sfx('gore-ignite', 1, 1, 3),
+  'rampage-fanfare': sfx('fanfare', 0.9, 1.25, 3),
+  clear: sfx('win', 0.9, 1, 3),
+  travel: sfx('wind', 0.8, 1, 2),
+  'boss-warning': sfx('warning', 0.9, 0.8, 3),
+  'boss-honk': sfx('honk', 0.7, 0.7, 2),
+  'super-wood': sfx('woodbreak', 0.9, 0.8, 2, {
+    hapticMs: [30, 20, 30, 20, 220],
+  }),
+  'super-fanfare': sfx('fanfare', 0.9, 1.1, 3),
+  'super-nuke': sfx('nuclear', 0.5, 1.4, 2),
+  'jackhammer-gallop': sfx('gallop', 1, 1.6, 3),
+  'jackhammer-wood': sfx('woodbreak', 0.8, 0.8, 2),
+  'scissor-shave': sfx('shave', 1, 1.3, 3),
+  'scissor-rip': sfx('receipt-rip', 0.8, 0.9, 2),
+  'nado-wind': sfx('wind', 1, 1.7, 3),
+  'nado-suck': sfx('vacuum-pack', 0.8, 1.2, 2),
+  'riverdance-gallop': sfx('gallop', 1, 2, 3, { duck: BIG }),
+  'riverdance-applause': sfx('organ-applause', 1, 1, 3),
+  'loot-coin': sfx('coin', 0.9, 0.8, 2),
+  'loot-applause': sfx('organ-applause', 0.8, 1, 2),
+  judges: sfx('stamp', 0.8, 1.1, 2),
+  'proc-flush': sfx('water', 0.7),
+  'proc-ghostly': sfx('ghost', 0.7, 1.2),
+  'proc-lifering': sfx('goose', 0.7, 1.3),
+  'proc-spikes': sfx('metalcrash', 0.7, 1.2),
+  'proc-valve': sfx('gas-spring', 0.7),
+  'proc-salvage': sfx('insurance', 0.7, 1.2),
+  'proc-vows': sfx('organ-windup', 0.7, 1.2),
+  'proc-carbon': sfx('receipt-rip', 0.7),
+  'proc-auditor': sfx('stamp', 0.7, 0.9),
+  'proc-wig': sfx('barbershop', 0.7, 1.2),
+  mend: sfx('tissue-stretch', 0.5, 1.3, 0),
+  wiper: sfx('wringer', 0.45, 1.5, 0),
+  ticket: sfx('receipt-rip', 0.4, 1.1, 0),
+  'beans-squish': sfx('squish', 1, [0.5, 0.65], 2),
+  'beans-gas': sfx('gas-spring', 0.7),
+  'sheep-bleat': sfx('sheep', 0.9, [1.2, 1.5], 2),
+  'sheep-pop': sfx('explosion', 0.4, 1.7),
+  'glove-boing': sfx('boing', 0.8, 1.3),
+  'glove-punch': sfx('kick', 0.8, 0.8),
+  zap: sfx('retina-zap', 0.7, [1.1, 1.5]),
+  goose: sfx('goose', 1, 1, 3),
+  'goose-honk': sfx('honk', 0.7, 1.3, 2),
+  'fridge-fall': sfx('wind', 0.5, 2),
+  'fridge-land': sfx('metalcrash', 0.9, 0.7, 2),
+  frog: sfx('squish', 0.7, [1.3, 1.7]),
+  'sun-ignite': sfx('gore-ignite', 1, 0.8, 3),
+  'sun-nuke': sfx('nuclear', 0.5, 1.5, 2),
+  'sun-bone': sfx('bone-pop', 0.8, [0.8, 1.3]),
+  'vortex-open': sfx('blackhole', 1, 1, 3, { duck: BIG }),
+  'vortex-suck': sfx('vacuum-pack', 0.7, 1.2),
+  'vortex-belch': sfx('monster-belch', 1, 0.9, 3),
+  'jaws-windup': sfx('organ-windup', 0.8, 1.3, 2),
+  'jaws-chomp': sfx('teethchomp', 1, [0.8, 1.1], 3),
+  'jaws-plink': sfx('tooth-plink', 0.7, [0.8, 1.4]),
+  'jaws-belch': sfx('monster-belch', 0.9, 1.2, 2),
+  'rain-wind': sfx('wind', 0.9, 1.2, 2),
+  'rain-diva': sfx('contralto', 0.6),
+  'rain-piano': sfx('piano', 0.9, [0.7, 1.4], 2),
+  'rain-wood': sfx('woodbreak', 0.6, [0.8, 1.2]),
+  'boot-wind': sfx('wind', 0.8, 0.7, 2),
+  'boot-slam': sfx('kick', 1, 0.45, 3),
+  'boot-boom': sfx('explosion', 0.55, 1.5, 2),
+  'boot-squish': sfx('squish', 0.9, [0.6, 0.9], 2),
+  nuke: sfx('nuclear', 1, 1, 3),
+  'nuke-boom': sfx('explosion', 1, 0.6, 3, { duck: BIG }),
+  'laser-windup': sfx('organ-windup', 0.8, 1.6, 2),
+  'laser-burn': sfx('retina-zap', 0.8, [0.8, 1.3], 2),
+  'laser-fire': sfx('retina-zap', 1, 0.6, 3),
+  'laser-purr': sfx('lovelight', 0.7, 1.4, 2),
+  ufo: sfx('ufo', 1, 1, 3),
+  'ufo-suck': sfx('vacuum-pack', 0.7, [1.2, 1.5]),
+  'ufo-sneeze': sfx('ufo-sneeze', 1, 1, 3),
+  'ufo-squish': sfx('squish', 0.7, [0.9, 1.4]),
+  chipper: sfx('baler', 1, 1, 3),
+  'chipper-land': sfx('metalcrash', 0.9, 0.8, 3),
+  'chipper-wet': sfx('wet-baler', 0.9, [0.8, 1.3], 2),
+  'chipper-squish': sfx('squish', 0.9, [0.8, 1.3], 2),
+  'death-boom': sfx('explosion', 1, 0.7, 3),
+  'encore-diva': sfx('contralto', 1, 1, 3),
+  'encore-glass': sfx('glassbreak', 0.8, 0.9, 2),
+  baled: sfx('baler', 1, 1.2, 3),
+  'baled-wet': sfx('wet-baler', 0.9, 1, 2),
+  buried: sfx('metalcrash', 1, 0.7, 3),
+  'buried-encore': sfx('haunted-encore', 0.9, 1, 2),
+  xray: sfx('rib-xylophone', 1, 1, 3),
+  'xray-bones': sfx('boneclatter', 0.9, 0.8, 2),
+  reaped: sfx('soul-reject', 1, 1, 3),
+  'reaped-shave': sfx('shave', 0.8, 0.7, 2),
+  death: sfx('lose', 0.9, 1, 3, { hapticMs: [120, 60, 320] }),
+  'pony-footfall': sfx('ui-click', 0.3, [0.75, 0.95], 0, { gapMs: 40 }),
+  'pony-stumble': sfx('stamp', 0.45, 1.3, 0),
+  'pony-paw': sfx('ui-click', 0.35, [0.6, 0.7], 0),
+  'pony-rear': sfx('jump', 0.6, 0.9),
+  'pony-stomp': sfx('stamp', 0.8, 0.8),
+  'pony-pant': sfx('flap', 0.3, 0.7, 0),
+  'pony-stamp': sfx('stamp', 0.6, 1.1),
+  'pony-snort': sfx('honk', 0.35, 0.55, 0),
+  arrival: sfx('ui-click', 0.3, [0.95, 1.05], 0, { gapMs: 30 }),
+} as const;
+
+/** A cue a view plays by name (FuryCues.play). */
+export type FuryCue = keyof typeof NAMED;
+
+/** The cue each of the pony's move events sounds. */
+const PONY_CUES: Readonly<Record<PonyCue, FuryCue>> = {
+  footfall: 'pony-footfall',
+  stumble: 'pony-stumble',
+  paw: 'pony-paw',
+  rear: 'pony-rear',
+  stomp: 'pony-stomp',
+  pant: 'pony-pant',
+  stamp: 'pony-stamp',
+  snort: 'pony-snort',
+};
+
+function isPonyCue(name: string): name is PonyCue {
+  return Object.hasOwn(PONY_CUES, name);
+}
+
+/** The cue a rig event of the pony's moves sounds; null for an event that makes no sound. */
+export function ponyCue(name: string): FuryCue | null {
+  return isPonyCue(name) ? PONY_CUES[name] : null;
+}
+
+/** Attackers whose arrival on the strike point ticks on the beat: the chart's own, not shots, VIPs or bosses. */
+const ARRIVING: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
+  'grunt',
+  'runner',
+  'tank',
+  'flyer',
+  'dodger',
+  'bomber',
+  'thrower',
+  'pinata',
+]);
+
+/**
+ * The arrivals due after `fromS` up to `toS`: a tick on the beat as each
+ * attacker of the chart reaches the strike point. Keyed by the attacker and
+ * its arrival, so a kill or a knockback stops a tick not yet heard.
+ */
+function arrivals(
+  s: DeepReadonly<FuryState>,
+  fromS: number,
+  toS: number,
+): readonly AheadCue<FuryCue>[] {
+  const due: AheadCue<FuryCue>[] = [];
+  for (const e of s.enemies)
+    if (ARRIVING.has(e.kind) && e.at > fromS && e.at <= toS)
+      due.push({
+        cue: 'arrival',
+        atS: e.at,
+        key: `arrival:${e.uid}:${Math.round(e.at * 1000)}`,
+      });
+  return due;
+}
+
+/**
+ * Fury's sounds as the host plays them: one rule for each sim event whose
+ * sound the event alone decides, the views' named cues, and the arrivals
+ * planned ahead so they land on the beat.
+ */
+export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
+  on: {
+    flip: sfx('boing', 0.7, 1.1),
+    block: sfx('rebound', 0.9, 0.8, 2),
+    bonk: sfx('rebound', 0.4, 1.3, 0),
+    shot: sfx('jump', 0.4, 0.9, 0),
+    windup: sfx('warning', 0.6, 1.2, 2),
+    armed: sfx('upgrade', 0.9, 0.8, 3),
+    beans: sfx('squish', 1, 0.55, 2),
+    piano: sfx('piano', 1, 1, 3),
+    revive: sfx('nuclear', 0.6, 1.6, 3),
+    combo: sfx('crowd', 0.6, 1, 1),
+    heal: sfx('upgrade', 0.3, 1.5, 0),
+    perk: sfx('equip', 0.9, 1, 2),
+  },
+  named: NAMED,
+  ahead: arrivals,
+};

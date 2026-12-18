@@ -13,14 +13,14 @@ export function voiceAmbience(show: Show) {
     say(vigil(show.roll()), x, y, 0xd9d2ea);
   };
   show.lens.wiper.onSqueak = () => {
-    show.sound.play('wringer', 0.45, 1.5, 0);
+    show.cues.play('wiper');
   };
   show.arena.omens.onBury = (count, x, y) => {
     say('HERE LIES ATTEMPT ' + count, x, y, 0xb0a0a8);
   };
   show.arena.radar.onTicket = (speed, verdict, x, y) => {
     say(speed + '\n' + verdict, x, y, 0xffe066);
-    show.sound.play('receipt-rip', 0.4, 1.1, 0);
+    show.cues.play('ticket');
   };
 }
 

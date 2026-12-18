@@ -8,6 +8,7 @@ import {
   type Pose,
   POSE_STRIDE,
   type Rig,
+  type RigEvent,
   solveSocket,
   solveWorld,
 } from '../../../../packages/rig/src/index';
@@ -30,6 +31,9 @@ import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
 import { Aura } from './shaders/aura';
+
+/** What a gone pony's moves raise. */
+const NO_EVENTS: readonly RigEvent[] = [];
 
 /** A flourish the pony performs on top of its usual pose. */
 export type Flourish = 'spin' | 'dance';
@@ -273,6 +277,11 @@ export class PonyView {
     const shielded = time < s.pony.invuln && !rampage(s);
     const target = shielded ? MERCY_ALPHA : 1;
     this.view.alpha += (target - this.view.alpha) * Math.min(1, dt * 12);
+  }
+
+  /** The move events (PonyCue names) the last update's ticks raised, in order; none once the pony is gone. */
+  get heard(): readonly RigEvent[] {
+    return this.gone ? NO_EVENTS : this.moves.events;
   }
 
   /** Poses the pony for this frame at sim time `time`. `zoom` is screen pixels per world unit. */

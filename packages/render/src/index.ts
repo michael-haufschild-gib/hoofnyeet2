@@ -36,7 +36,12 @@
  * - definePass, PassHandle, Pass, PassRegistry (RenderHost.passes): filters
  *   written against the shader kit (PASS_VERTEX, PASS_GLSL), drawn 'full',
  *   'cheap' or 'off' by tier; an essential pass is never 'off'.
- *   RenderHost.warm compiles them under the loader.
+ *   RenderHost.warm compiles them under the loader. unownedPass is a use
+ *   for a view no render host reaches, at one tier, that its caller frees.
+ * - Meshes: MESH_VERTEX, the kit's vertex stage for a mesh whose fragment
+ *   paints inside unitQuad; warmMesh compiles one before it is shown.
+ * - bitmapTexture: the texture of a picture no catalog holds, from the
+ *   bitmap @kiln/assets AssetLoader.loadFile decoded.
  * - Camera2D (RenderHost.camera, CAMERA_FEEL): the world's placement, trauma
  *   shake and zoom kick, ticked with the sim and applied per frame.
  * - ParticleField: particles in typed arrays, stepped per tick and drawn into
@@ -63,6 +68,7 @@ export {
   type TickTime,
 } from './labels.ts';
 export { type LayerOptions, type Layers } from './layers.ts';
+export { unitQuad, warmMesh } from './meshes.ts';
 export {
   FADE_SHARE,
   ParticleField,
@@ -77,8 +83,9 @@ export {
   type PassRegistry,
   type PassSpec,
   type PassUniforms,
+  unownedPass,
 } from './passes.ts';
-export { type CpuCopy, type PictureSource } from './pictures.ts';
+export { bitmapTexture, type CpuCopy, type PictureSource } from './pictures.ts';
 export {
   ParallaxBackdrop,
   type ParallaxLayer,
@@ -95,5 +102,5 @@ export {
   type ScopeLevel,
   type TargetSpec,
 } from './scope.ts';
-export { PASS_GLSL, PASS_VERTEX } from './shader-kit.ts';
+export { MESH_VERTEX, PASS_GLSL, PASS_VERTEX } from './shader-kit.ts';
 export { UPLOAD_POLICY, type UploadQueue } from './uploads.ts';

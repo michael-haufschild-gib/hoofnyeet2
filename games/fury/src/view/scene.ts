@@ -9,6 +9,7 @@ import {
   type ViewContext,
 } from '../../../../packages/host/src/index';
 import type { RenderHost } from '../../../../packages/render/src/index';
+import { FuryCues } from '../audio/player';
 import { FurySession } from '../session';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { type FuryKit, liveFury } from './context';
@@ -24,22 +25,25 @@ type Drawn = GameTypes & {
  * of games/fury/src/session.ts, built anew on the page's renderer for every
  * level the host starts (its tick 0, at the start and at each Again), told
  * each tick's events, and moved on once a frame by min(LEGACY_MAX_DT, ticks
- * stepped since the last frame / hz), as they were before presenters. On
- * the audio clock each running frame keeps the music on the host's time
- * (games/fury/src/view/context.ts#HostSound).
+ * stepped since the last frame / hz), as they were before presenters, the
+ * attackers drawn at the frame's render time. On the audio clock each
+ * running frame keeps the music on the host's time
+ * (games/fury/src/audio/music.ts#FuryMusic).
  */
 export class FuryScene implements Presenter<Drawn> {
   readonly name = 'fury';
   private readonly render: RenderHost;
   private readonly kit: FuryKit;
+  private readonly cues: FuryCues;
   private readonly follows: boolean;
   private size: Layout;
   private stepped = 0;
 
-  /** The scene of `kit` on `ctx`'s render host, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
+  /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
   constructor(ctx: ViewContext<RenderHost>, kit: FuryKit, follows: boolean) {
     this.render = ctx.render;
     this.kit = kit;
+    this.cues = new FuryCues(ctx.cues, kit.audio);
     this.follows = follows;
     this.size = ctx.layout.get();
   }
@@ -50,18 +54,26 @@ export class FuryScene implements Presenter<Drawn> {
     t: TickInfo,
   ): void {
     const live = liveFury(s);
+    const music = this.kit.audio.music;
+    this.cues.at(t.tick);
     if (t.tick === 0) this.begin(live);
-    else this.stepped += 1;
+    else {
+      this.stepped += 1;
+      if (t.inFrame === 0) music.mark();
+    }
     const session = this.kit.session;
     if (session !== null) for (const ev of events) session.handle(live, ev);
+    // The host zeroes its clock as soon as tick 0 is staged: the music's goes with it, the track tick 0 cued with them.
+    if (t.tick === 0) music.begin();
   }
 
   frame(s: DeepReadonly<FuryState>, f: FrameInfo): void {
-    // Ticks, not the sim's own time, which stops when the pony dies.
-    if (this.follows && !f.paused) this.kit.sound.follow(f.tick / f.hz);
+    // Render time stops with the sim's when the pony dies; the ticks go on, and so does the music.
+    if (this.follows && !f.paused)
+      this.kit.audio.music.follow(Math.max(f.renderTime, f.tick / f.hz));
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
-    this.kit.session?.update(liveFury(s), dt);
+    this.kit.session?.update(liveFury(s), f.renderTime, dt);
   }
 
   layout(l: Layout): void {
@@ -75,14 +87,13 @@ export class FuryScene implements Presenter<Drawn> {
     this.kit.art.dispose();
   }
 
-  /**
-   * A level starts at `s`: fresh views, then FurySound's clock zeroed, as
-   * the host's is once tick 0's views are built.
-   */
+  /** A level starts at `s`: the music waits for the new time, and the views are built fresh. */
   private begin(s: FuryState): void {
     this.kit.session?.dispose();
     this.stepped = 0;
-    this.kit.session = new FurySession(this.render, this.size, this.kit, s);
-    this.kit.sound.startClock();
+    this.kit.audio.music.restart();
+    const { art, audio } = this.kit;
+    const kit = { art, audio, cues: this.cues };
+    this.kit.session = new FurySession(this.render, this.size, kit, s);
   }
 }

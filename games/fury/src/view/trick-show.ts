@@ -15,23 +15,23 @@ const STAGING: Record<TrickId, (show: Show, ev: Trick) => void> = {
     for (const x of show.arena.props.smash(ev.side * 300, 320, ev.side))
       show.gore.spray(x, -50, 0xc9a26a, 10, 0);
     shockAt(show, ev.side * 200, 0.9);
-    show.sound.play('gallop', 1, 1.6, 3);
-    show.sound.play('woodbreak', 0.8, 0.8, 2);
+    show.cues.play('jackhammer-gallop');
+    show.cues.play('jackhammer-wood');
   },
   scissor: (show) => {
     show.stunts.scissor();
     shockAt(show, -150, 0.8);
     shockAt(show, 150, 0.8);
-    show.sound.play('shave', 1, 1.3, 3);
-    show.sound.play('receipt-rip', 0.8, 0.9, 2);
+    show.cues.play('scissor-shave');
+    show.cues.play('scissor-rip');
   },
   nado: (show) => {
     show.stunts.nado();
     show.pony.flourish('spin', 0.7);
     show.arena.crowd.cheer(0);
     shockAt(show, 0, 1.1);
-    show.sound.play('wind', 1, 1.7, 3);
-    show.sound.play('vacuum-pack', 0.8, 1.2, 2);
+    show.cues.play('nado-wind');
+    show.cues.play('nado-suck');
   },
   riverdance: (show) => {
     show.stunts.riverdance(show.stage.layout.span);
@@ -40,9 +40,8 @@ const STAGING: Record<TrickId, (show: Show, ev: Trick) => void> = {
     show.grade.flash(0.7);
     show.arena.crowd.rave(6);
     shockAt(show, 0, 1.5);
-    show.sound.play('gallop', 1, 2, 3);
-    show.sound.play('organ-applause', 1, 1, 3);
-    show.sound.duck();
+    show.cues.play('riverdance-gallop');
+    show.cues.play('riverdance-applause');
   },
 };
 

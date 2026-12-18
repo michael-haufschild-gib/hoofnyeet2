@@ -15,10 +15,8 @@ files:
   - 'packages/*/src/**'
   - 'games/*/src/**'
 ignores:
-  - 'games/fury/src/legacy/**'
   - 'packages/platform/src/**'
   - 'packages/host/src/debug.ts'
-  - 'games/fury/src/audio/sound.ts'
   - 'games/fury/src/save/save.ts'
   - 'games/fury/src/ui/fury-arena.tsx'
 rule:

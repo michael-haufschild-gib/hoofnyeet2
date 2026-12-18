@@ -1,4 +1,5 @@
-import type { FurySound } from '../audio/sound';
+import type { FuryMusic } from '../audio/music';
+import type { FuryCues } from '../audio/player';
 import type { Arena } from './arena/arena';
 import type { FuryArt } from './art';
 import type { Banner } from './banner';
@@ -41,7 +42,8 @@ export interface Show {
   loadout: Loadout;
   /** Odd one-off pictures: the death gags and the like. */
   extras: Acts;
-  sound: FurySound;
+  cues: FuryCues;
+  music: FuryMusic;
   /** Cosmetic randomness; never feeds back into the simulation. */
   roll: () => number;
   /** Kills staged so far, which paces the bodies thrown at the camera. */

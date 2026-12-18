@@ -48,7 +48,7 @@ export class Jaws extends Weapon {
     }
     on.stage.decor.addChild(this.tongue);
     this.view.addChild(this.upper, this.lower);
-    on.sound.play('organ-windup', 0.8, 1.3, 2);
+    on.cues.play('jaws-windup');
   }
 
   reach(_x: number, index: number) {
@@ -56,12 +56,12 @@ export class Jaws extends Weapon {
   }
 
   private chomp() {
-    const { stage, grade, sound, gore, roll } = this.on;
+    const { stage, grade, cues, gore, roll } = this.on;
     this.bitten += 1;
     stage.shake(0.8);
     grade.impact(0.04);
     grade.lunge(0.04);
-    sound.play('teethchomp', 1, 0.8 + roll() * 0.3, 3);
+    cues.play('jaws-chomp', roll());
     for (let i = 0; i < 5; i += 1) {
       const x = this.side * (NEAR + (this.wide * (i + 0.5)) / 5);
       gore.spray(x, BITE, 0xfff4dc, 3, 0, 0.7);
@@ -84,17 +84,17 @@ export class Jaws extends Weapon {
   }
 
   override finish(victim: Victim) {
-    const { gore, arena, sound, roll } = this.on;
+    const { gore, arena, cues, roll } = this.on;
     gore.spray(victim.x, BITE, victim.blood, 34, 0, 1.5);
     gore.giblets(victim.x, BITE, victim.blood, 4, -this.side);
     gore.stain(victim.x, 6 + roll() * 20, victim.blood, 1.4);
     arena.crowd.splash(victim.x, victim.blood, 0.55);
-    if (roll() < 0.5) sound.play('tooth-plink', 0.7, 0.8 + roll() * 0.6, 1);
+    if (roll() < 0.5) cues.play('jaws-plink', roll());
   }
 
   override dispose() {
     this.tongue.destroy();
-    if (this.bitten > 0) this.on.sound.play('monster-belch', 0.9, 1.2, 2);
+    if (this.bitten > 0) this.on.cues.play('jaws-belch');
     super.dispose();
   }
 }

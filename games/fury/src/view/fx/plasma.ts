@@ -1,9 +1,8 @@
 import { Mesh, Shader } from 'pixi.js';
-import { proceduralProgram } from '../../legacy/render/procedural-program';
 import {
-  SCENE_MESH_VERTEX,
-  unitMeshQuad,
-} from '../../legacy/render/scene-mesh';
+  MESH_VERTEX,
+  unitQuad,
+} from '../../../../../packages/render/src/index';
 
 // Work in multiples of the spill diameter, not device pixels. A twenty-pixel
 // spark and the sweeping theatre version can run from the same GL program.
@@ -83,9 +82,15 @@ interface Point {
 export class Plasma {
   readonly view = new Mesh({
     label: 'plasma',
-    geometry: unitMeshQuad(-0.5, -0.5),
+    geometry: unitQuad(-0.5, -0.5),
     shader: Shader.from({
-      gl: proceduralProgram(SCENE_MESH_VERTEX, RAY),
+      // highp keeps the stripes sharp along a long arc; WebGL2 has it in
+      // every fragment stage.
+      gl: {
+        vertex: MESH_VERTEX,
+        fragment: RAY,
+        preferredFragmentPrecision: 'highp',
+      },
       resources: {
         plasma: {
           uArc: { value: new Float32Array([1, 0, 0, 0]), type: 'vec4<f32>' },

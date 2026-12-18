@@ -13,7 +13,6 @@ files:
   - 'packages/*/src/**'
   - 'games/*/src/**'
 ignores:
-  - 'games/fury/src/legacy/**'
   - 'packages/audio/src/**'
 rule:
   any:

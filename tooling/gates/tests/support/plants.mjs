@@ -18,10 +18,12 @@ const DOC = '/** Plant. */\n';
 
 /** A code file in a new top-level folder that no manifest root covers. */
 export const UNROOTED = 'extras/plant-unrooted.ts';
+/** The legacy directory of the closure plants; the real tree has none left, so declareX declares it. */
+const LEGACY = 'games/fury/src/legacy';
 /** A legacy file Fury reaches, through the plant at app/main.tsx. */
-export const KEPT = 'games/fury/src/legacy/plant-kept.ts';
+export const KEPT = `${LEGACY}/plant-kept.ts`;
 /** A legacy file nothing Fury builds, plays or tests imports. */
-export const STRAY = 'games/fury/src/legacy/plant-stray.ts';
+export const STRAY = `${LEGACY}/plant-stray.ts`;
 
 /** The generated file with no generator, planted in the game's sim. */
 export const UNCLAIMED = `${S}/plant-tables.gen.ts`;
@@ -174,8 +176,9 @@ export const DOCS = [
   'tooling/x/README.md',
 ];
 
-/** Adds packages/x to the manifest, as `pnpm kiln new package x` would. */
+/** Adds packages/x to the manifest, as `pnpm kiln new package x` would, and the legacy directory of the closure plants. */
 export function declareX(manifest) {
+  manifest.legacy = [LEGACY];
   manifest.packages.x = {
     layer: 1,
     tags: ['pure'],

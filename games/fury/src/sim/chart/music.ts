@@ -18,9 +18,6 @@ export const TRACKS = {
 /** Name of one bundled loop; also its file name under /audio. */
 export type TrackId = keyof typeof TRACKS;
 
-/** Seconds of decoder padding before the first beat of every file. */
-export const TRACK_LEAD = 0.023;
-
 /** Seconds per beat of a track played at `rate`. */
 export function trackBeat(track: TrackId, rate: number) {
   return 60 / TRACKS[track] / rate;

@@ -12,7 +12,7 @@
     "playwright.config.ts"
   ],
   "shipped": ["app", "lib", "packages/*/src", "games/*/src"],
-  "legacy": ["games/fury/src/legacy"],
+  "legacy": [],
   "transitional": [],
   "packages": {
     "core": {
@@ -162,10 +162,6 @@
   "tagged": {
     "view": ["games/fury/src/session.ts"],
     "ui": ["app/**"],
-    "owns-fetch": [
-      "games/fury/src/legacy/assets/load-step.ts",
-      "games/fury/src/legacy/render/asset-loading.ts"
-    ],
     "owns-storage": ["games/fury/src/save/save.ts"]
   },
   "caps": {
@@ -264,6 +260,12 @@
       "files": [".guardrails/depcruise-known-violations.json"],
       "run": "pnpm exec depcruise $(node tooling/gates/roots.mjs) --config .dependency-cruiser.cjs --output-type baseline --output-to .guardrails/depcruise-known-violations.json",
       "fresh": "architecture"
+    },
+    {
+      "name": "pony-hulls",
+      "files": ["games/fury/src/rigs/pony.hulls.gen.json"],
+      "run": "node tooling/assets/hulls.mjs",
+      "fresh": "generated-fresh"
     }
   ],
   "exempt": [
@@ -278,12 +280,6 @@
       "file": "games/fury/src/ui/fury-arena.tsx",
       "owner": "W9-A",
       "until": 9
-    },
-    {
-      "rule": "kiln-platform-owner",
-      "file": "games/fury/src/audio/sound.ts",
-      "owner": "W10-A",
-      "until": 10
     },
     {
       "rule": "kiln-gpu-owner",

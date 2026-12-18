@@ -24,7 +24,7 @@ export class Chipper extends Weapon {
     const scale = 250 / Math.max(1, this.machine.texture.height);
     this.machine.scale.set(side === 1 ? -scale : scale, scale);
     this.view.addChild(this.machine);
-    on.sound.play('baler', 1, 1, 3);
+    on.cues.play('chipper');
   }
 
   private x() {
@@ -37,11 +37,11 @@ export class Chipper extends Weapon {
 
   private land() {
     this.landed = true;
-    const { stage, gore, sound, grade } = this.on;
+    const { stage, gore, cues, grade } = this.on;
     stage.shake(0.7);
     grade.lunge(0.05);
     gore.spray(this.x(), 0, 0xd8b98a, 18, 0, 0.6);
-    sound.play('metalcrash', 0.9, 0.8, 3);
+    cues.play('chipper-land');
   }
 
   step(dt: number) {
@@ -62,7 +62,7 @@ export class Chipper extends Weapon {
   }
 
   override finish(victim: Victim) {
-    const { gore, arena, sound, stage, art, roll } = this.on;
+    const { gore, arena, cues, stage, art, roll } = this.on;
     const back = -this.side;
     const chute = this.x() + back * 70;
     this.fed += 1;
@@ -73,12 +73,7 @@ export class Chipper extends Weapon {
     arena.crowd.splash(victim.x + back * 320, victim.blood, 0.4);
     const bale = arena.leave(art.get(HAY), victim.x, 78, 56);
     bale.tint = stained(victim.blood, 0.7);
-    sound.play(
-      this.fed % 2 === 0 ? 'wet-baler' : 'squish',
-      0.9,
-      0.8 + roll() * 0.5,
-      2,
-    );
+    cues.play(this.fed % 2 === 0 ? 'chipper-wet' : 'chipper-squish', roll());
     stage.shake(0.3);
   }
 }

@@ -9,13 +9,14 @@ import {
   type FlowEvent,
   type GameDef,
   type GameTypes,
+  type Host,
   type Outcome,
-  type Presenter,
   type SettleWhy,
 } from '../../../packages/host/src/index';
 import type { Platform } from '../../../packages/platform/src/index';
 import type { RenderHost } from '../../../packages/render/src/index';
-import type { FuryMix } from './audio/sound';
+import { FuryAudio } from './audio/audio';
+import { FURY_CUES } from './audio/cues';
 import { FURY_INPUT } from './input';
 import {
   bankFuryProgress,
@@ -33,7 +34,7 @@ import type {
   FuryState,
   Phase,
 } from './sim/types/types';
-import { type FuryKit, HostSound, liveFury } from './view/context';
+import { type FuryKit, liveFury } from './view/context';
 import { FuryScene } from './view/scene';
 
 /** DEV and e2e builds: the host's debug handle and checks are on. */
@@ -178,19 +179,6 @@ function furyOutcome(ev: FuryEvent): Outcome | null {
   return ev.phase === 'dead' ? 'death' : null;
 }
 
-/**
- * Hands each display frame's render time to the level on screen before
- * FuryScene moves its views (FurySession.drawAt), so the attackers are drawn
- * where they stand at that instant and move smoothly at 90-144 Hz.
- */
-function renderTimes(kit: FuryKit): Presenter<FuryTypes> {
-  return {
-    name: 'fury-render-time',
-    frame: (_s, f) => kit.session?.drawAt(f.renderTime),
-    dispose: () => {},
-  };
-}
-
 /** True between fights, where a change of quality goes unseen. */
 function furyCalm(s: DeepReadonly<FuryState>) {
   return s.phase !== 'wave' && s.phase !== 'boss';
@@ -214,16 +202,13 @@ export function furyGame(
     catalog: FURY_CATALOG,
     groups: () => [],
     input: FURY_INPUT,
-    cues: { on: {}, named: {} },
+    cues: FURY_CUES,
     save: FURY_SAVE,
     clock,
     stall: 'play-on',
     blur: 'play-on',
     flow: FURY_FLOW,
-    scene: (ctx) => [
-      renderTimes(kit),
-      new FuryScene(ctx, kit, clock === 'audio'),
-    ],
+    scene: (ctx) => [new FuryScene(ctx, kit, clock === 'audio')],
     ui: furyUi,
     command: furyCommand,
     settle: settleFury(daily),
@@ -233,9 +218,9 @@ export function furyGame(
   };
 }
 
-/** The page's sound, made in the first gesture that starts a run. */
-export function furySound(mix: FuryMix): HostSound {
-  return new HostSound(mix);
+/** The page's sound on `host`'s audio engine: one per page, for every run it plays. */
+export function furyAudio(host: Host): FuryAudio {
+  return new FuryAudio(host.audio, host.platform);
 }
 
 /** The page's host for Fury in `container`, over `platform` (webPlatform of it). */

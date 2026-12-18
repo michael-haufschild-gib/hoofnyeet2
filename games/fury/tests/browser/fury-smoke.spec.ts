@@ -18,7 +18,9 @@ import {
   freezePressing,
   layoutOf,
   mediaRequests,
+  effectStarts,
   musicDrift,
+  noteStarts,
   simMoved,
   simTime,
   unversioned,
@@ -27,22 +29,28 @@ import {
 /** A player past the tutorial, so Start kicking goes straight to a run. */
 const RETURNING = { tutorialDone: true, runs: 3 };
 
-/** How far the music may part from the run at a frame: HostSound's DRIFT_S (games/fury/src/view/context.ts), plus a tick at 120 Hz. */
+/**
+ * How far the music may part from the run at a frame: 0.1 s, about where a
+ * listener hears the beat and the kicks part, plus a tick at 120 Hz.
+ * games/fury/src/audio/music.ts#FuryMusic puts the track back long before.
+ */
 const MUSIC_SLACK_S = 0.1 + 1 / 120;
 
 /**
  * The run is held at its start while the keys and the pointer go in, so no
  * time passes in it until `release` hands it the page's frames. From there a
- * pony that stands still is dead in about 8 s; the pause comes first. The
+ * pony that stands still is dead in about 8 s; the pause comes first, and
+ * a kick after it sounds on the running device again. The
  * save was stored by an earlier build under its old key: the title reads
  * it, and the run banks into the new one, leaving the old key alone.
  */
-test('a returning player kicks, pauses, dies, reads the results and goes again on one canvas, with no errors and only inventoried requests', async ({
+test('a returning player kicks, pauses, kicks with sound again, dies, reads the results and goes again on one canvas, with no errors and only inventoried requests', async ({
   page,
   context,
   baseURL,
 }) => {
   await prepare(context, { save: RETURNING, boot: { hold: true } });
+  await noteStarts(context);
   const trouble = watch(page, new URL(baseURL ?? '').origin);
   const media = mediaRequests(page);
   await page.goto('/');
@@ -84,6 +92,11 @@ test('a returning player kicks, pauses, dies, reads the results and goes again o
   const held = await simTime(page);
   await page.getByRole('button', { name: 'Back to the violence' }).click();
   await expect.poll(() => simTime(page)).toBeGreaterThan(held);
+  const heard = (await effectStarts(page)).length;
+  await page.keyboard.press('KeyF');
+  await expect
+    .poll(async () => (await effectStarts(page)).slice(heard))
+    .toContain('running');
 
   const results = page.getByRole('region', { name: 'Results' });
   await expect(results).toBeVisible({ timeout: 45_000 });
@@ -255,10 +268,10 @@ test('starting the level over twenty times from the pause menu keeps one canvas,
  * Fury is a button masher and never pauses itself while its page shows:
  * the window losing focus changes nothing, and the host skips the time of
  * a frame over 0.25 s but keeps the presses made in it, on the first tick
- * after it. The music plays on FurySound's own device: each running frame
- * puts the track back on the run's time once the two part by over
- * DRIFT_S, at a level's start and after a skip alike, so the drift a frame
- * reads stays within MUSIC_SLACK_S.
+ * after it. The music keeps a clock of its own on the run's audio device:
+ * each running frame puts it and the track back on the run's time once
+ * they part, at a level's start and after a skip alike, so the drift a
+ * frame reads stays within MUSIC_SLACK_S.
  */
 test('a window blur and a 450 ms freeze never pause the run, the keys pressed during the freeze kick on the first tick after it, and the music stays within 0.11 s of the run', async ({
   page,

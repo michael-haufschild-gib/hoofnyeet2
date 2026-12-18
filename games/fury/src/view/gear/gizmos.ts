@@ -52,14 +52,14 @@ export class Gizmos {
   }
 
   private beans(ev: Fired) {
-    const { gore, sound, roll } = this.on;
+    const { gore, cues, roll } = this.on;
     gore.spray(-ev.side * 40, -45, GAS, 14, -ev.side);
-    sound.play('squish', 1, 0.5 + roll() * 0.15, 2);
-    sound.play('gas-spring', 0.7, 1, 1);
+    cues.play('beans-squish', roll());
+    cues.play('beans-gas');
   }
 
   private sheep(ev: Fired) {
-    const { gore, art, sound, roll } = this.on;
+    const { gore, art, cues, roll } = this.on;
     const remains = {
       texture: art.actor('sheep'),
       x: ev.side * 60,
@@ -71,12 +71,12 @@ export class Gizmos {
     };
     gore.corpse(remains, 'drive', ev.side, 1);
     gore.spray(ev.side * 50, -60, 0xffffff, 8, ev.side);
-    sound.play('sheep', 0.9, 1.2 + roll() * 0.3, 2);
-    sound.play('explosion', 0.4, 1.7, 1);
+    cues.play('sheep-bleat', roll());
+    cues.play('sheep-pop');
   }
 
   private glove(ev: Fired) {
-    const { art, sound, gore } = this.on;
+    const { art, cues, gore } = this.on;
     const glove = pictureOf(art.get(GLOVE), 74);
     glove.scale.x *= ev.side;
     const from = ev.side * 50;
@@ -84,22 +84,22 @@ export class Gizmos {
       glove.position.set(from + (ev.x - from) * Math.sin(k * Math.PI), -72);
     });
     gore.spray(ev.x, -70, 0xffffff, 6, ev.side);
-    sound.play('boing', 0.8, 1.3, 1);
-    sound.play('kick', 0.8, 0.8, 1);
+    cues.play('glove-boing');
+    cues.play('glove-punch');
   }
 
   private zap(ev: Fired) {
-    const { sound, gore, roll } = this.on;
+    const { cues, gore, roll } = this.on;
     const bolt = [...this.bolts].sort((a, b) => a.left - b.left)[0];
     if (!bolt) return;
     bolt.left = 0.24;
     bolt.to = { x: ev.x, y: -64 };
     gore.spray(ev.x, -64, 0xbdf4ff, 10, 0);
-    sound.play('retina-zap', 0.7, 1.1 + roll() * 0.4, 1);
+    cues.play('zap', roll());
   }
 
   private goose(ev: Fired) {
-    const { art, sound } = this.on;
+    const { art, cues } = this.on;
     const goose = pictureOf(art.get(GOOSE), 84);
     goose.scale.x *= ev.side;
     this.acts.play(0.45, goose, (k) => {
@@ -107,8 +107,8 @@ export class Gizmos {
       goose.position.set(ev.side * 30 + (ev.x - ev.side * 30) * lunge, -50);
       goose.rotation = ev.side * lunge * 0.5;
     });
-    sound.play('goose', 1, 1, 3);
-    sound.play('honk', 0.7, 1.3, 2);
+    cues.play('goose');
+    cues.play('goose-honk');
   }
 
   /** Something falls from the top of the sky and lands after `delay`. */
@@ -123,22 +123,22 @@ export class Gizmos {
   }
 
   private fridge(ev: Fired) {
-    const { art, arena, sound } = this.on;
+    const { art, arena, cues } = this.on;
     const texture = art.get(FRIDGE);
-    sound.play('wind', 0.5, 2, 1);
+    cues.play('fridge-fall');
     this.drop(texture, ev, 120, () => {
       arena.leave(texture, ev.x, 100, 100).rotation = 0.5;
-      sound.play('metalcrash', 0.9, 0.7, 2);
+      cues.play('fridge-land');
     });
   }
 
   private frog(ev: Fired) {
-    const { art, arena, gore, sound, roll } = this.on;
+    const { art, arena, gore, cues, roll } = this.on;
     const texture = art.frame(WEATHER, 516, 242, 238, 236);
     this.drop(texture, ev, 64, () => {
       arena.leave(texture, ev.x, 44, 22);
       gore.spray(ev.x, -20, 0x7ed321, 12, 0);
-      sound.play('squish', 0.7, 1.3 + roll() * 0.4, 1);
+      cues.play('frog', roll());
     });
   }
 

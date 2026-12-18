@@ -1,5 +1,12 @@
 import { Rectangle, Texture } from 'pixi.js';
-import { ArenaArtwork } from '../legacy/render/asset-loading';
+import {
+  AssetLoader,
+  defineCatalog,
+  type LoadFailure,
+  type MediaPath,
+  webMedia,
+} from '../../../../packages/assets/src/index';
+import { bitmapTexture } from '../../../../packages/render/src/index';
 import { HATS } from '../sim/gear/rank';
 import { GUESTS } from '../sim/gear/tourists';
 import { realmArt, type RealmDef } from '../sim/content/realms';
@@ -153,12 +160,46 @@ export function realmCast(realm: RealmDef): ActorId[] {
   ];
 }
 
+/** Fury's pictures are files no catalog lists yet: the loader fetches them by path. */
+const NO_ENTRIES = defineCatalog({
+  images: {},
+  sounds: {},
+  fonts: {},
+  groups: {},
+  sizes: {},
+});
+
+/** True for a public path, which is how Fury names every picture and sound. */
+function isMediaPath(path: string): path is MediaPath {
+  return path.startsWith('/');
+}
+
+declare const __HOOF_COURSE_MEDIA__: Readonly<Record<string, string>>;
+
+/**
+ * `path` at this build's version. The build injects its version table as
+ * __HOOF_COURSE_MEDIA__ (tooling/vite/media-version.ts), which the loader's
+ * own versioning (@kiln/assets#mediaUrl) does not read; under the dev
+ * server and in node nothing is injected and the path stays as it is.
+ */
+export function furyMediaPath(path: MediaPath): MediaPath {
+  if (typeof __HOOF_COURSE_MEDIA__ === 'undefined') return path;
+  const versioned = __HOOF_COURSE_MEDIA__[path];
+  return versioned !== undefined && isMediaPath(versioned) ? versioned : path;
+}
+
+/** The error a picture that did not load rejects with: worded for players, the failure kept as its cause. */
+function unavailable(failure: LoadFailure | undefined) {
+  return new Error('Illustration unavailable. Try again.', { cause: failure });
+}
+
 /**
  * Textures for the brawl. Pictures load once and are then handed out
  * synchronously; anything not loaded yet draws as nothing rather than failing.
  */
 export class FuryArt {
-  private readonly artwork = new ArenaArtwork();
+  private readonly files = new AssetLoader(NO_ENTRIES, webMedia());
+  private readonly work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
   private readonly cells = new Map<string, Texture>();
 
@@ -169,12 +210,22 @@ export class FuryArt {
   async load(path: string) {
     const known = this.loaded.get(path);
     if (known) return known;
-    const closed = () => this.artwork.signal.aborted;
-    const texture = await this.artwork.load(path).catch((error: unknown) => {
-      if (!closed()) throw error;
-      return Texture.EMPTY;
+    if (!isMediaPath(path))
+      throw new Error(
+        `[AGENT FIX]: FuryArt.load(${path}) needs a public path from /, as /art/sprites/hay.webp.`,
+      );
+    const signal = this.work.signal;
+    const url = furyMediaPath(path);
+    const fetched = await this.files.loadFile(url, 'image', {
+      owner: this,
+      signal,
     });
-    if (!closed()) this.loaded.set(path, texture);
+    if (signal.aborted) return Texture.EMPTY;
+    const bitmap = this.files.bitmap(url);
+    if (fetched.outcome !== 'loaded' || bitmap === null)
+      throw unavailable(fetched.failed[0]);
+    const texture = this.loaded.get(path) ?? bitmapTexture(bitmap, path);
+    this.loaded.set(path, texture);
     return texture;
   }
 
@@ -275,9 +326,11 @@ export class FuryArt {
 
   /** Releases every picture this run loaded, once its renderer is gone. */
   dispose() {
+    this.work.abort();
     for (const texture of this.cells.values()) texture.destroy(false);
+    for (const texture of this.loaded.values()) texture.destroy(true);
     this.cells.clear();
     this.loaded.clear();
-    this.artwork.dispose();
+    this.files.release(this);
   }
 }

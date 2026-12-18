@@ -1,68 +1,213 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FakeAudioContext } from '../../../packages/testkit/src/index';
-import { FurySound } from '../src/audio/sound';
+import {
+  type AheadCue,
+  AudioEngine,
+  createAudioClock,
+  CUE_LOOKAHEAD_S,
+  planCue,
+  type VoicePlan,
+} from '../../../packages/audio/src/index';
+import {
+  createBudget,
+  DEVICE_BUDGETS,
+  hashSeed,
+  stream,
+} from '../../../packages/core/src/index';
+import type { CuePlayer } from '../../../packages/host/src/index';
+import {
+  type FakeAudioOptions,
+  FakeAudioContext,
+  FakeFrames,
+  FakeHaptics,
+} from '../../../packages/testkit/src/index';
+import { FuryAudio } from '../src/audio/audio';
+import {
+  FURY_CUES,
+  FURY_SOUNDS,
+  type FuryCue,
+  ponyCue,
+} from '../src/audio/cues';
+import { FuryCues } from '../src/audio/player';
+import { PONY_MOVES } from '../src/rigs/pony-moves';
+import { type FuryAction, furySim } from '../src/sim/def';
+import type { FuryEvent, FuryState } from '../src/sim/types/types';
 
-/**
- * A FurySound on a FakeAudioContext that starts by itself, as a page the
- * player has tapped does, and that context, running. The context refuses
- * its first `refusals` suspends, as a busy or closing device does, and
- * `asked` settles once a suspend is called, before it lands.
- */
-async function soundOnFake(refusals = 0) {
-  const made: PageContext[] = [];
-  let ask = () => {};
-  const asked = new Promise<void>((resolve) => {
-    ask = resolve;
-  });
-  class PageContext extends FakeAudioContext {
-    private left = refusals;
-
-    constructor() {
-      super({ page: { now: () => 0 }, autoplay: 'allowed' });
-      made.push(this);
-    }
-
-    override suspend(): Promise<void> {
-      ask();
-      if (this.left === 0) return super.suspend();
-      this.left -= 1;
-      this.suspendCalls += 1;
-      return Promise.reject(
-        new DOMException('device busy', 'InvalidStateError'),
-      );
-    }
-  }
-  const before: unknown = Reflect.get(globalThis, 'AudioContext');
-  Reflect.set(globalThis, 'AudioContext', PageContext);
-  const sound = new FurySound({ music: true, effects: true });
-  if (before === undefined) Reflect.deleteProperty(globalThis, 'AudioContext');
-  else Reflect.set(globalThis, 'AudioContext', before);
-  const [context] = made;
-  if (context === undefined) throw new Error('FurySound made no AudioContext');
-  await context.settle();
-  return { sound, context, asked };
+/** Every sound a rule of FURY_CUES can play. */
+function soundsOf(): Set<string> {
+  const rules = [
+    ...Object.values(FURY_CUES.named),
+    ...Object.values(FURY_CUES.on),
+  ];
+  const sounds = new Set<string>();
+  for (const rule of rules)
+    if (typeof rule.sound === 'string') sounds.add(rule.sound);
+  return sounds;
 }
 
-void test('FurySound resumed while its pause is still suspending the device waits for the suspend to land, then resumes, and the device ends running', async () => {
-  const { sound, context, asked } = await soundOnFake();
-  const paused = sound.pause();
-  await asked;
-  const resumed = sound.resume();
-  await Promise.all([paused, resumed]);
-  await context.settle();
-  assert.deepEqual(
-    [context.state, context.suspendCalls, context.resumeCalls],
-    ['running', 1, 1],
+/**
+ * Fury's sound on a page whose context is made with `o`, 'kick' decoded,
+ * and the views' cue player over it: each named cue planned as the host's
+ * CuePlanner.named plans it (now, from a stream keyed by its key) and
+ * played on the engine.
+ */
+async function page(o: Partial<FakeAudioOptions> = {}) {
+  const frames = new FakeFrames(1000);
+  const context = new FakeAudioContext({ page: frames, ...o });
+  const engine = new AudioEngine({
+    createContext: () => context,
+    budget: createBudget(DEVICE_BUDGETS.desktop),
+    voices: { music: 2, sfx: 16, ui: 4 },
+  });
+  const haptics = new FakeHaptics();
+  const audio = new FuryAudio(engine, { frames, haptics });
+  await engine.sounds.decode('kick', new Uint8Array(4800), {
+    group: 'fury:effects',
+    use: 'effect',
+  });
+  const s = furySim.create({ seed: 11 }, []);
+  const player: CuePlayer = {
+    play(cue, key) {
+      const rule = FURY_CUES.named[cueOf(cue)];
+      const rng = stream(11, `cue:${cue}`, hashSeed(key));
+      const plan = planCue(rule, undefined, s, { cue, key, whenS: 0 }, rng);
+      if (plan !== null) engine.play(plan);
+    },
+  };
+  const cues = new FuryCues(player, audio);
+  return { frames, context, engine, audio, haptics, cues };
+}
+
+function isCue(name: string): name is FuryCue {
+  return Object.hasOwn(FURY_CUES.named, name);
+}
+
+function cueOf(name: string): FuryCue {
+  if (isCue(name)) return name;
+  throw new RangeError(`no named cue ${name}`);
+}
+
+void test('every rule of FURY_CUES, 138 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
+  const loaded = new Set<string>(FURY_SOUNDS);
+  const played = soundsOf();
+  assert.equal(
+    Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
+    138,
   );
-  sound.dispose();
+  assert.deepEqual(
+    [...played].filter((sound) => !loaded.has(sound)),
+    [],
+  );
 });
 
-void test("FurySound rejects a pause whose suspend the device refuses with the device's error, and its next pause still suspends the device", async () => {
-  const { sound, context } = await soundOnFake(1);
-  await assert.rejects(sound.pause(), { name: 'InvalidStateError' });
-  await sound.pause();
-  await context.settle();
-  assert.deepEqual([context.state, context.suspendCalls], ['suspended', 2]);
-  sound.dispose();
+void test("each event the pony's moves raise names a cue of FURY_CUES, and a name the moves never raise names none", () => {
+  const raised = Object.values(PONY_MOVES).flatMap((clip) =>
+    (clip.events ?? []).map((event) => event.name),
+  );
+  assert.deepEqual(
+    [...new Set(raised)].map((name) => [name, ponyCue(name)]),
+    [
+      ['footfall', 'pony-footfall'],
+      ['stumble', 'pony-stumble'],
+      ['paw', 'pony-paw'],
+      ['snort', 'pony-snort'],
+      ['rear', 'pony-rear'],
+      ['stomp', 'pony-stomp'],
+      ['pant', 'pony-pant'],
+      ['stamp', 'pony-stamp'],
+    ],
+  );
+  assert.equal(ponyCue('wink'), null);
+});
+
+/** Seed 11 stepped with no input until the first attacker is due on the strike point within the lookahead, its arrival planned as the host plans ahead cues. */
+function arrivalDue() {
+  const out: FuryEvent[] = [];
+  const s: FuryState = furySim.create({ seed: 11 }, out);
+  let due: readonly AheadCue<FuryCue>[] = [];
+  while (due.length === 0) {
+    furySim.step(s, [], out);
+    due = FURY_CUES.ahead?.(s, s.time, s.time + CUE_LOOKAHEAD_S) ?? [];
+  }
+  return { s, out, due };
+}
+
+void test('the first grunt of seed 11 is due on the strike point at its beat, 4.467 s, keyed by its uid and that time, 0.1 s before it gets there', () => {
+  const { s, due } = arrivalDue();
+  assert.deepEqual(due, [
+    { cue: 'arrival', atS: s.enemies[0]?.at, key: 'arrival:1:4467' },
+  ]);
+  assert.equal(Math.abs(s.time - (4.467 - CUE_LOOKAHEAD_S)) < 1 / 120, true);
+});
+
+void test('a kick that kills the grunt after its arrival tick was scheduled, before the beat, stops the tick before it sounds', async () => {
+  const p = await page({ autoplay: 'allowed' });
+  await p.context.settle();
+  await p.engine.sounds.decode('ui-click', new Uint8Array(4800), {
+    group: 'fury:effects',
+    use: 'effect',
+  });
+  const host = createAudioClock(p.engine.device, p.frames);
+  host.rebase(0);
+  const { s, out, due } = arrivalDue();
+  p.frames.frame(p.frames.ms + s.time * 1000);
+  const plans = (cues: readonly AheadCue<FuryCue>[]): VoicePlan[] =>
+    cues.flatMap((cue) => {
+      const rng = stream(11, `cue:${cue.cue}`, hashSeed(cue.key));
+      const at = { cue: cue.cue, key: cue.key, whenS: host.device(cue.atS) };
+      const plan = planCue(FURY_CUES.named[cue.cue], undefined, s, at, rng);
+      return plan === null ? [] : [plan];
+    });
+  p.engine.ahead(plans(due));
+  const [tick] = p.context.started;
+  assert.equal(
+    Math.abs((tick?.startAt ?? 0) - host.device(4.467)) < 0.001,
+    true,
+  );
+  const side: FuryAction = (s.enemies[0]?.side ?? 1) < 0 ? 'L' : 'R';
+  furySim.step(s, [side], out);
+  p.frames.frame(p.frames.ms + 1000 / 120);
+  assert.equal(
+    out.some((ev) => ev.type === 'kill' && ev.uid === 1),
+    true,
+  );
+  p.engine.ahead(plans(FURY_CUES.ahead?.(s, s.time, s.time + 0.1) ?? []));
+  assert.equal((tick?.stopAt ?? 1e9) < (tick?.startAt ?? 0), true);
+});
+
+void test('cues played while the device is locked and its context refuses a resume (WebKit) ask the context for nothing and reject nothing unhandled; one refused unlock records why, and the next gesture starts the device for the next cue', async () => {
+  const unhandled: unknown[] = [];
+  const note = (reason: unknown) => unhandled.push(reason);
+  process.on('unhandledRejection', note);
+  const p = await page({ refusal: 'reject' });
+  for (let i = 0; i < 50; i += 1) p.cues.play('kick-good');
+  p.engine.device.unlock('pointerdown');
+  await p.context.settle();
+  for (let i = 0; i < 50; i += 1) p.cues.play('kick-good');
+  await p.context.settle();
+  assert.deepEqual(
+    [p.context.resumeCalls, p.engine.device.state, p.context.started.length],
+    [1, 'locked', 0],
+  );
+  assert.equal(p.engine.device.failure?.startsWith('pointerdown'), true);
+  p.context.gesture(() => p.engine.device.unlock('pointerup'));
+  await p.context.settle();
+  p.cues.play('kick-good');
+  process.off('unhandledRejection', note);
+  assert.deepEqual(
+    [p.context.resumeCalls, p.engine.device.state, p.context.started.length],
+    [2, 'running', 1],
+  );
+  assert.deepEqual(unhandled, []);
+});
+
+void test('a cue with a buzz pulses the phone while effects are on and not once the player mutes them; a cue without one never does', async () => {
+  const p = await page({ autoplay: 'allowed' });
+  p.audio.setMix({ music: true, effects: true });
+  p.cues.play('hurt');
+  p.cues.play('kick-perfect');
+  p.cues.play('whiff');
+  p.audio.setMix({ music: true, effects: false });
+  p.cues.play('hurt');
+  assert.deepEqual(p.haptics.pulses, [[70, 40, 90], 14]);
 });

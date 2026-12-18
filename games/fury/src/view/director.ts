@@ -1,4 +1,5 @@
 import { actorDef } from '../sim/content/roster';
+import type { FuryCue } from '../audio/cues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { lootFountain } from './gear/loot';
 import type { Exit } from './gore';
@@ -34,7 +35,7 @@ const FLAILS = [
 ] as const;
 
 function onWhiff(show: Show, s: FuryState, ev: Of<'kick'>) {
-  show.sound.play('flap', 0.6, 1.25);
+  show.cues.play('whiff');
   const streak = s.stop > 1 ? Math.min(FLAILS.length, s.pony.whiffs) : 1;
   const call = FLAILS[Math.max(0, streak - 1)] ?? FLAILS[0];
   popAt(show, call.text, ev.side * 70, -150, call.color, call.size);
@@ -48,9 +49,8 @@ function onKick(show: Show, s: FuryState, ev: Of<'kick'>) {
   }
   const perfect = ev.grade === 'perfect';
   if (perfect) show.pony.burst(0.4);
-  show.sound.buzz(perfect ? 14 : 8);
   show.stage.zoomPunch(perfect ? 0.03 : 0.012);
-  show.sound.play('kick', perfect ? 1 : 0.7, perfect ? 1.12 : 0.92, 2);
+  show.cues.play(perfect ? 'kick-perfect' : 'kick-good');
 }
 
 /** What a perfect kick is called. In the gore rain, now and then: whoa. */
@@ -90,20 +90,24 @@ function exitFor(show: Show, ev: Of<'kill'>): Exit {
   return show.kills % 9 === 0 ? 'lens' : 'fling';
 }
 
+/** The sound of a kill, by what died. */
+function killCue(show: Show, ev: Of<'kill'>): FuryCue {
+  if (ev.kind === 'tank') return 'kill-tank';
+  if (ev.kind === 'shot') return 'kill-shot';
+  if (ev.kind === 'pinata') return 'kill-pinata';
+  return show.kills % 2 === 0 ? 'kill-splat' : 'kill-squish';
+}
+
+/** A kill's sound; now and then a sheep has its say. */
 function killSound(show: Show, ev: Of<'kill'>) {
-  const pitch = 0.85 + show.roll() * 0.4;
+  const draw = show.roll();
   if (ev.kind === 'boss') {
-    show.sound.play('explosion', 1, 0.8, 3);
-    show.sound.play('crowd', 0.9, 1, 3);
-    show.sound.duck();
+    show.cues.play('boss-boom');
+    show.cues.play('boss-cheer');
     return;
   }
-  if (ev.kind === 'tank') show.sound.play('metalcrash', 0.7, pitch);
-  else if (ev.kind === 'shot') show.sound.play('rebound', 0.7, pitch);
-  else if (ev.kind === 'pinata') show.sound.play('glassbreak', 0.9, pitch);
-  else show.sound.play(show.kills % 2 === 0 ? 'splat' : 'squish', 0.8, pitch);
-  if (show.roll() < 0.12)
-    show.sound.play('sheep', 0.45, 0.9 + show.roll() * 0.5, 0);
+  show.cues.play(killCue(show, ev), draw);
+  if (show.roll() < 0.12) show.cues.play('kill-bleat', show.roll());
 }
 
 /** How much mess a death makes, by how heavy the victim was. */
@@ -128,8 +132,8 @@ function supernova(show: Show, x: number, y: number) {
   show.stage.shake(1);
   show.arena.crowd.rave(6);
   show.gore.spray(0, -200, 0xffa53a, 80, 0);
-  show.sound.play('nuclear', 1, 0.7, 3);
-  show.sound.play('glassbreak', 0.9, 0.6, 3);
+  show.cues.play('nova-boom');
+  show.cues.play('nova-glass');
 }
 
 /** Now and then somebody kicked off the stage gets a last word in. */
@@ -156,7 +160,6 @@ function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
   show.grade.shock(at.x, at.y, 1.4);
   show.grade.flash(0.6);
   show.stage.zoomPunch(0.12);
-  show.sound.buzz([40, 30, 40, 30, 160]);
   lootFountain(show, x);
   if (ev.actor === 'sun') supernova(show, at.x, at.y);
 }
@@ -201,7 +204,7 @@ function wreckTrackside(show: Show, ev: Of<'kill'>, x: number, exit: Exit) {
 function splinter(show: Show, spots: number[]) {
   for (const x of spots) {
     show.gore.spray(x, -50, 0xc9a26a, 10, 0);
-    show.sound.play('woodbreak', 0.7, 0.9 + show.roll() * 0.4, 1);
+    show.cues.play('splinter', show.roll());
   }
 }
 
@@ -216,8 +219,7 @@ function onBlast(show: Show, ev: Of<'blast'>) {
   show.grade.flash(0.25);
   show.stage.shake(0.6);
   show.stage.zoomPunch(0.05);
-  show.sound.play('explosion', 1, 0.9 + show.roll() * 0.3, 3);
-  show.sound.duck();
+  show.cues.play('blast', show.roll());
   popAt(show, 'BOOM', ev.x, -ev.y - 90, 0xffa53a, 34, 0.4);
 }
 
@@ -228,17 +230,15 @@ function onHurt(show: Show, ev: Of<'hurt'>) {
   show.stage.shake(0.85);
   show.gore.spray(0, -70, 0xc81e2e, 22, -ev.side);
   show.gore.onSmack(-ev.side * 60, -120, 0xc81e2e);
-  show.sound.play('boneclatter', 1, 1, 3);
-  show.sound.play('sheep', 0.8, 0.7, 3);
-  show.sound.buzz([70, 40, 90]);
-  show.sound.duck();
+  show.cues.play('hurt');
+  show.cues.play('hurt-bleat');
   popAt(show, ouch(show.roll()), 0, -190, RED, 30);
 }
 
 function onVip(show: Show, s: FuryState, ev: Of<'vip'>) {
   if (ev.outcome === 'spared') {
     popAt(show, 'SPARED +500', ev.x, -180, 0x8dff9a, 26);
-    show.sound.play('ring', 0.8, 1.2);
+    show.cues.play('spared');
     return;
   }
   const victim = s.events.find(
@@ -252,15 +252,21 @@ function onVip(show: Show, s: FuryState, ev: Of<'vip'>) {
     span: 1.4,
     minor: true,
   });
-  show.sound.play('laugh', 0.9, 1, 2);
-  show.sound.play('glassbreak', 0.7);
+  show.cues.play('scold-laugh');
+  show.cues.play('scold-glass');
+}
+
+/** A chime that climbs with the coins: a few, a handful, a jackpot. */
+function coinCue(n: number): FuryCue {
+  if (n < 4) return 'coins-few';
+  return n < 9 ? 'coins-some' : 'coins-many';
 }
 
 function onCoins(show: Show, s: FuryState, ev: Of<'coins'>) {
   popAt(show, '+' + ev.n + ' \u25CF', ev.x, -ev.y - 30, 0xffd75a, 18);
   if (s.time - show.chimed < 0.07) return;
   show.chimed = s.time;
-  show.sound.play('coin', 0.5, 1 + Math.min(0.6, ev.n * 0.05), 0);
+  show.cues.play(coinCue(ev.n));
 }
 
 /** Something bounced off a tin hat. A crowd of them rings once. */
@@ -269,27 +275,22 @@ function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
   if (!where || s.time - show.clanged < 0.5) return;
   show.clanged = s.time;
   popAt(show, 'CLANG!', where.x, where.y - where.h * 0.75, 0xbfd8ff, 24);
-  show.sound.play('rebound', 0.45, 1.6, 0);
+  show.cues.play('clang');
 }
 
 function onMisc(show: Show, ev: FuryEvent) {
   if (ev.type === 'flip') {
-    show.sound.play('boing', 0.7, 1.1);
     const where = show.cast.where(ev.uid);
     if (where)
       popAt(show, 'NOPE!', where.x, where.y - where.h * 0.6, 0xffffff, 22);
   } else if (ev.type === 'block') {
     popAt(show, 'HELMET!', 0, -180, 0x9fe8ff, 28);
-    show.sound.play('rebound', 0.9, 0.8, 2);
     show.stage.shake(0.3);
-  } else if (ev.type === 'bonk') show.sound.play('rebound', 0.4, 1.3, 0);
-  else if (ev.type === 'shot') show.sound.play('jump', 0.4, 0.9, 0);
-  else if (ev.type === 'windup') show.sound.play('warning', 0.6, 1.2, 2);
-  else if (ev.type === 'broken')
+  } else if (ev.type === 'broken')
     popAt(show, ev.n + ' COMBO LOST', 0, -210, 0xb0a0a8, 22);
 }
 
-/** Stages one combat event: gore, camera, labels and sound. */
+/** Stages one combat event: gore, camera, labels and the sounds the event alone does not decide (FURY_CUES.on has the rest). */
 export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
   switch (ev.type) {
     case 'kick':

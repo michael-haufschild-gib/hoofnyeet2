@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { Layout } from '../../src/view/stage';
 import { callFury, furyState } from './fury-fixtures';
 
@@ -117,11 +117,51 @@ export function freezePressing(page: Page, ms: number) {
 /**
  * Seconds the music was ahead of the run at the last running frame, as
  * that frame read it before putting the music back; throws before the
- * level's first running frame.
+ * level's first running frame, or while no track sounds.
  */
 export async function musicDrift(page: Page) {
   const drift: unknown = await callFury(page, 'musicDrift');
   if (typeof drift !== 'number')
     throw new Error('no running frame has compared the music with the run');
   return drift;
+}
+
+/** Effects are the sounds under this long; every track runs about 30 s. */
+const EFFECT_S = 5;
+
+/**
+ * Before any page script: each audio buffer source the page starts is
+ * noted on window.__starts with its buffer's length and the state of its
+ * context at that moment.
+ */
+export async function noteStarts(context: BrowserContext) {
+  await context.addInitScript(() => {
+    const starts: [seconds: number, state: string][] = [];
+    Reflect.set(window, '__starts', starts);
+    const native: unknown = Reflect.get(
+      AudioBufferSourceNode.prototype,
+      'start',
+    );
+    if (typeof native !== 'function') return;
+    Object.defineProperty(AudioBufferSourceNode.prototype, 'start', {
+      configurable: true,
+      value(this: AudioBufferSourceNode, ...rest: unknown[]) {
+        starts.push([this.buffer?.duration ?? 0, this.context.state]);
+        return Reflect.apply(native, this, rest);
+      },
+    });
+  });
+}
+
+/** The state of the context at each effect start noteStarts saw, in order. */
+export function effectStarts(page: Page) {
+  return page.evaluate((longest) => {
+    const starts: unknown = Reflect.get(window, '__starts');
+    if (!Array.isArray(starts)) return [];
+    return starts.flatMap((start: unknown) =>
+      Array.isArray(start) && Number(start[0]) < longest
+        ? [String(start[1])]
+        : [],
+    );
+  }, EFFECT_S);
 }

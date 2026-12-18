@@ -68,6 +68,7 @@ async function violations() {
     manifest.exempt = [
       { rule: 'pixi-confined', file: 'app/arena.ts', owner: 'W9-A', until: 9 },
     ];
+    manifest.legacy = ['games/fury/src/legacy'];
     writeFileSync(join(dir, MANIFEST), JSON.stringify(manifest));
     put(
       dir,

@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { AssetLoader, defineCatalog } from '../src/index.ts';
+import {
+  FakeMedia,
+  fakePicture,
+  FARM_BYTES,
+  live,
+  loaderOver,
+  servedMedia,
+  settle,
+} from './support/fixture.ts';
+
+const HAY = '/art/sprites/hay.webp';
+const COIN = '/audio/coin.mp3';
+
+/** A loader of a catalog with nothing in it, over media serving the hay picture and the coin sound. */
+function bareLoader(): { loader: AssetLoader; media: FakeMedia } {
+  const media = new FakeMedia()
+    .route(HAY, fakePicture(12, 6, 40))
+    .route(COIN, new Uint8Array(24).fill(3));
+  const empty = defineCatalog({
+    images: {},
+    sounds: {},
+    fonts: {},
+    groups: {},
+    sizes: {},
+  });
+  return { loader: new AssetLoader(empty, media), media };
+}
+
+void test('AssetLoader.loadFile of a picture no catalog lists fetches its path once, reports it loaded under its path, and keeps its bytes and an open bitmap read by that path', async () => {
+  const { loader, media } = bareLoader();
+  const report = await loader.loadFile(HAY, 'image', {
+    owner: {},
+    signal: live(),
+  });
+  assert.deepEqual(report, {
+    group: HAY,
+    outcome: 'loaded',
+    loaded: [HAY],
+    failed: [],
+    aborted: [],
+  });
+  assert.deepEqual(media.requests, [HAY]);
+  const bitmap = loader.bitmap(HAY);
+  assert.deepEqual([bitmap?.width, bitmap?.height], [12, 6]);
+  assert.equal(loader.encoded(HAY)?.length, 40);
+  assert.equal(loader.cpuBytes, 40 + 4 * 12 * 6);
+});
+
+void test('AssetLoader.loadFile of a sound keeps its encoded bytes and no bitmap', async () => {
+  const { loader } = bareLoader();
+  const report = await loader.loadFile(COIN, 'audio', {
+    owner: {},
+    signal: live(),
+  });
+  assert.equal(report.outcome, 'loaded');
+  assert.equal(loader.bitmap(COIN), null);
+  assert.deepEqual(loader.encoded(COIN), new Uint8Array(24).fill(3));
+});
+
+void test('two owners loading one file at once share one request, and the file stays until both release it, its bitmap closed then', async () => {
+  const { loader, media } = bareLoader();
+  const [run, rerun] = [{}, {}];
+  media.holdRequests();
+  const loads = Promise.all([
+    loader.loadFile(HAY, 'image', { owner: run, signal: live() }),
+    loader.loadFile(HAY, 'image', { owner: rerun, signal: live() }),
+  ]);
+  await settle();
+  assert.equal(media.requested(HAY), 1);
+  media.answerRequests();
+  const reports = await loads;
+  assert.deepEqual(
+    reports.map((report) => report.outcome),
+    ['loaded', 'loaded'],
+  );
+  loader.release(run);
+  assert.equal(loader.bitmap(HAY)?.width, 12);
+  loader.release(rerun);
+  assert.equal(loader.bitmap(HAY), null);
+  assert.equal(loader.encoded(HAY), null);
+  assert.deepEqual(
+    media.bitmaps.map((bitmap) => bitmap.open),
+    [false],
+  );
+});
+
+void test('a file load whose signal aborts resolves aborted with the file unloaded, and a later load requests it afresh', async () => {
+  const { loader, media } = bareLoader();
+  const stop = new AbortController();
+  media.holdRequests();
+  const first = loader.loadFile(HAY, 'image', {
+    owner: {},
+    signal: stop.signal,
+  });
+  await settle();
+  stop.abort();
+  const report = await first;
+  assert.deepEqual([report.outcome, report.aborted], ['aborted', [HAY]]);
+  assert.equal(loader.bitmap(HAY), null);
+  media.answerRequests();
+  const again = await loader.loadFile(HAY, 'image', {
+    owner: {},
+    signal: live(),
+  });
+  assert.equal(again.outcome, 'loaded');
+  assert.equal(media.requested(HAY), 2);
+});
+
+void test('a file answering 404 fails after three attempts with its path as id and its url, and is not kept', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { loader, media } = bareLoader();
+  media.route(HAY, 404);
+  const done = loader.loadFile(HAY, 'image', { owner: {}, signal: live() });
+  for (const ms of [0, 500, 1500]) {
+    t.mock.timers.tick(ms);
+    await settle();
+    await settle();
+  }
+  const report = await done;
+  assert.equal(report.outcome, 'failed');
+  assert.deepEqual(report.failed, [
+    {
+      id: HAY,
+      url: HAY,
+      reason: 'http',
+      status: 404,
+      attempts: 3,
+      message: 'HTTP 404',
+    },
+  ]);
+  assert.equal(loader.bitmap(HAY), null);
+  assert.equal(media.requested(HAY), 3);
+});
+
+void test('a catalog loader also loads files beside its groups, and refuses a file path a catalog entry already holds with another kind', async () => {
+  const media = servedMedia().route(HAY, fakePicture(12, 6, 40));
+  const loader = loaderOver(media);
+  const owner = {};
+  await loader.load('farm', { owner, signal: live() });
+  await loader.loadFile(HAY, 'image', { owner, signal: live() });
+  assert.deepEqual(loader.encoded('farm'), FARM_BYTES);
+  assert.equal(loader.bitmap(HAY)?.width, 12);
+  assert.throws(
+    () => loader.loadFile(HAY, 'audio', { owner, signal: live() }),
+    /\[AGENT FIX\]: loadFile\(\/art\/sprites\/hay\.webp, 'audio'\) names the image entry/,
+  );
+  loader.release(owner);
+  assert.equal(loader.cpuBytes, 0);
+});

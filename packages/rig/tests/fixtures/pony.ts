@@ -1,7 +1,7 @@
 /**
  * The pony as a rig: Fury's double-barrelled pony (PonyView in
  * games/fury/src/view/pony-view.ts) as bones, slots and a default skin, with
- * the leg hips and size of LEG_HIPS and LEG_SIZE
+ * the leg hips PonyView had before it became this rig, LEG_SIZE
  * (games/fury/src/view/pony/pivots.ts) and
  * the hoof sole of quarry:lib/game/renderer/pony-rig.ts. ponyLayer builds
  * PonyView's procedural pose as a Procedural layer, for a fresh pony at full

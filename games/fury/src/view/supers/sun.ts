@@ -24,8 +24,8 @@ export class Sun extends Weapon {
     super(on, side);
     this.glow.blendMode = 'add';
     this.view.addChild(this.glow, this.disc.view);
-    on.sound.play('gore-ignite', 1, 0.8, 3);
-    on.sound.play('nuclear', 0.5, 1.5, 2);
+    on.cues.play('sun-ignite');
+    on.cues.play('sun-nuke');
   }
 
   reach(x: number) {
@@ -47,13 +47,13 @@ export class Sun extends Weapon {
   }
 
   override finish(victim: Victim) {
-    const { gore, arena, art, sound, roll } = this.on;
+    const { gore, arena, art, cues, roll } = this.on;
     gore.spray(victim.x, victim.y, ASH, 24, 0, 0.5);
     gore.spray(victim.x, victim.y, 0xff7a1a, 8, 0, 0.7);
     gore.stain(victim.x, 8 + roll() * 16, ASH, 1.1);
     arena.leave(art.get(BONES), victim.x, 66, 48).tint = 0x9a8f86;
     arena.crowd.splash(victim.x, ASH, 0.45);
-    sound.play('bone-pop', 0.8, 0.8 + roll() * 0.5, 1);
+    cues.play('sun-bone', roll());
   }
 
   step(dt: number) {

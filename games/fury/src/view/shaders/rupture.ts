@@ -1,7 +1,6 @@
 import { Filter, Texture } from 'pixi.js';
-import { FILTER_VERTEX } from '../../legacy/render/filter-vertex';
+import { PASS_VERTEX } from '../../../../../packages/render/src/index';
 import { FIRE_HASH } from '../fx/fire-noise';
-import { proceduralProgram } from '../../legacy/render/procedural-program';
 import { DETONATION } from '../fx/detonation';
 
 /** Seconds from the first scorch to the screen being whole again. */
@@ -25,7 +24,17 @@ function ramp(from: number, to: number, value: number) {
  */
 export class Rupture {
   readonly filter = Filter.from({
-    gl: proceduralProgram(FILTER_VERTEX, DETONATION, FIRE_HASH),
+    // The detonation reads the varyings by their old names; the kit's filter
+    // stage hands the same values as vUnit and vSize. highp keeps the fire
+    // hash's noise, and every WebGL2 fragment stage has it.
+    gl: {
+      vertex: PASS_VERTEX,
+      fragment:
+        '#define vFilterCoord vUnit\n#define vFilterSize vSize\n' +
+        FIRE_HASH +
+        DETONATION,
+      preferredFragmentPrecision: 'highp',
+    },
     resolution: 'inherit',
     padding: 0,
     resources: {

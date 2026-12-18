@@ -38,7 +38,7 @@ export class Ufo extends Weapon {
     this.saucer.setSize(250, 236);
     if (side === -1) this.saucer.scale.x *= -1;
     this.view.addChild(this.beam, this.saucer);
-    on.sound.play('ufo', 1, 1, 3);
+    on.cues.play('ufo');
   }
 
   /** Where the saucer is over the lane at a weapon age. */
@@ -67,19 +67,18 @@ export class Ufo extends Weapon {
   }
 
   override finish(victim: Victim) {
-    const { gore, sound, roll } = this.on;
+    const { gore, cues, roll } = this.on;
     this.taken.push(victim.blood);
     gore.spray(this.saucer.x, this.hover + 60, 0x7dffb0, 5, 0, 0.4);
-    if (this.taken.length % 3 === 1)
-      sound.play('vacuum-pack', 0.7, 1.2 + roll() * 0.3, 1);
+    if (this.taken.length % 3 === 1) cues.play('ufo-suck', roll());
   }
 
   /** Everything it took comes back out of the hatch as jam. */
   private dump() {
     this.dumped = true;
-    const { art, sound, roll } = this.on;
+    const { art, cues, roll } = this.on;
     if (this.taken.length === 0) return;
-    sound.play('ufo-sneeze', 1, 1, 3);
+    cues.play('ufo-sneeze');
     for (const [index, blood] of this.taken.slice(0, 12).entries()) {
       const sprite = new Sprite(art.get(JAM));
       sprite.anchor.set(0.5);
@@ -93,7 +92,7 @@ export class Ufo extends Weapon {
   }
 
   private pour(dt: number) {
-    const { arena, art, gore, sound, roll } = this.on;
+    const { arena, art, gore, cues, roll } = this.on;
     for (let i = this.jars.length - 1; i >= 0; i -= 1) {
       const jar = this.jars[i];
       if (!jar) continue;
@@ -105,7 +104,7 @@ export class Ufo extends Weapon {
       arena.leave(art.get(JAM), jar.x, 110, 74).tint = stained(jar.blood, 0.75);
       gore.spray(jar.x, -8, jar.blood, 16, 0, 1);
       arena.crowd.splash(jar.x, jar.blood, 0.4);
-      sound.play('squish', 0.7, 0.9 + roll() * 0.5, 1);
+      cues.play('ufo-squish', roll());
       jar.sprite.destroy();
       this.jars.splice(i, 1);
     }

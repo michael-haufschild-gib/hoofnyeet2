@@ -16,7 +16,13 @@
       "path": "../tsconfig.sim.json"
     },
     {
+      "path": "../../../packages/audio"
+    },
+    {
       "path": "../../../packages/core"
+    },
+    {
+      "path": "../../../packages/host"
     },
     {
       "path": "../../../packages/testkit"

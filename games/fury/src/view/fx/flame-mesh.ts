@@ -1,9 +1,8 @@
 import { Mesh, type MeshGeometry, Shader } from 'pixi.js';
 import {
-  SCENE_MESH_VERTEX,
-  unitMeshQuad,
-} from '../../legacy/render/scene-mesh';
-import { proceduralProgram } from '../../legacy/render/procedural-program';
+  MESH_VERTEX,
+  unitQuad,
+} from '../../../../../packages/render/src/index';
 import { FIRE_HASH, FIRE_NOISE } from './fire-noise';
 
 // Three-octave fire noise and warm/hot grading adapted from the authorized
@@ -42,7 +41,7 @@ void main() {
  * the meshes borrow it rather than owning it.
  */
 export function flameGeometry() {
-  return unitMeshQuad(0, -0.5);
+  return unitQuad(0, -0.5);
 }
 
 /**
@@ -52,7 +51,13 @@ export function flameGeometry() {
  */
 export function flameMesh(geometry: MeshGeometry, seed: number) {
   const shader = Shader.from({
-    gl: proceduralProgram(SCENE_MESH_VERTEX, FRAGMENT, FIRE_HASH),
+    // The fire hash keeps fractions of large products, which needs highp:
+    // every WebGL2 fragment stage has it.
+    gl: {
+      vertex: MESH_VERTEX,
+      fragment: FIRE_HASH + FRAGMENT,
+      preferredFragmentPrecision: 'highp',
+    },
     resources: {
       flame: {
         uTime: { value: 0, type: 'f32' },

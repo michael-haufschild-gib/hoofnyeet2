@@ -2,11 +2,10 @@ import { Container, Mesh, MeshGeometry, Shader, type Renderer } from 'pixi.js';
 import { ATMOSPHERE_LIGHT } from './atmosphere-light';
 import { WEATHER_VERTEX } from './atmosphere-motion';
 import {
-  SCENE_MESH_VERTEX,
-  unitMeshQuad,
-} from '../../legacy/render/scene-mesh';
-import { proceduralProgram } from '../../legacy/render/procedural-program';
-import { prepareMesh } from '../../legacy/render/prepare-pipelines';
+  MESH_VERTEX,
+  unitQuad,
+  warmMesh,
+} from '../../../../../packages/render/src/index';
 import type { WorldId } from '../../sim/content/worlds';
 
 const SKY: Record<WorldId, number> = {
@@ -152,16 +151,17 @@ function atmosphereBatch() {
   return batch;
 }
 
-// Some WebGL1 drivers evaluate both sides of a uniform branch. Keep the
-// original fullscreen shader intact and use a separate program for the small
-// moving pieces. Only the selected circuit is prepared before a course.
+// Some drivers evaluate both sides of a uniform branch. Keep the original
+// fullscreen shader intact and use a separate program for the small moving
+// pieces. Only the selected circuit is prepared before a course. Both run at
+// highp, which every WebGL2 fragment stage has, so the hash keeps its noise.
 function weatherProgram(tour: boolean) {
   const gl = tour
-    ? proceduralProgram(WEATHER_VERTEX, ATMOSPHERE_LIGHT)
-    : proceduralProgram(SCENE_MESH_VERTEX, FRAGMENT, WEATHER_HASH);
+    ? { vertex: WEATHER_VERTEX, fragment: ATMOSPHERE_LIGHT }
+    : { vertex: MESH_VERTEX, fragment: WEATHER_HASH + FRAGMENT };
   const field = tour ? new Float32Array([1, 1, 0, 0]) : null;
   const shader = Shader.from({
-    gl,
+    gl: { ...gl, preferredFragmentPrecision: 'highp' },
     resources: {
       weather: {
         uWorld: { value: tour ? SKY.reef : SKY.farm, type: 'f32' },
@@ -177,10 +177,9 @@ function weatherProgram(tour: boolean) {
     },
   });
   return {
-    geometry: tour ? atmosphereBatch() : unitMeshQuad(0, 0),
+    geometry: tour ? atmosphereBatch() : unitQuad(0, 0),
     shader,
     field,
-    detail: gl.preferredFragmentPrecision === 'highp' ? 1 : 0.55,
     prepared: false,
   };
 }
@@ -236,7 +235,7 @@ export class WorldAtmosphere {
     if (sky.field) {
       // Keep the single-pixel offsets stable even on long recordings.
       // All turns and traversals are integral over the 64 second loop.
-      u.uDetail = Math.min(density, sky.detail);
+      u.uDetail = Math.min(density, 1);
       sky.field[0] = Math.max(1, width);
       sky.field[1] = height;
       sky.field[2] = (clock % 64) / 64;
@@ -282,7 +281,7 @@ export class WorldAtmosphere {
             shader: sky.shader,
           });
     try {
-      prepareMesh(renderer, target);
+      warmMesh(renderer, target);
       sky.prepared = true;
     } finally {
       if (target !== this.view) target.destroy();

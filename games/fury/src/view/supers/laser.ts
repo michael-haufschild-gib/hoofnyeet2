@@ -41,7 +41,7 @@ export class Laser extends Weapon {
     this.eye.anchor.set(0.5);
     this.eye.position.set(side * 120, -Math.min(280, this.sky * 0.76));
     this.view.addChild(this.ray.view, this.eye);
-    on.sound.play('organ-windup', 0.8, 1.6, 2);
+    on.cues.play('laser-windup');
   }
 
   /** How far down the lane the beam has cut at a weapon age. */
@@ -57,7 +57,7 @@ export class Laser extends Weapon {
 
   /** The top half leaves; the legs stay where they were standing. */
   override finish(victim: Victim) {
-    const { gore, arena, sound, roll } = this.on;
+    const { gore, arena, cues, roll } = this.on;
     const texture = victim.sprite.texture;
     const flip = victim.sprite.scale.x < 0 ? -1 : 1;
     gore.corpse(
@@ -85,14 +85,14 @@ export class Laser extends Weapon {
     gore.spray(victim.x, WAIST, 0xffb020, 8, this.side, 0.9);
     gore.stain(victim.x, 6 + roll() * 20, victim.blood, 1.2);
     arena.crowd.splash(victim.x, victim.blood, 0.45);
-    sound.play('retina-zap', 0.8, 0.8 + roll() * 0.5, 2);
+    cues.play('laser-burn', roll());
   }
 
   private fire() {
     this.firing = true;
-    const { sound, grade, stage } = this.on;
-    sound.play('retina-zap', 1, 0.6, 3);
-    sound.play('lovelight', 0.7, 1.4, 2);
+    const { cues, grade, stage } = this.on;
+    cues.play('laser-fire');
+    cues.play('laser-purr');
     grade.flash(0.5);
     grade.impact(0.05);
     stage.shake(0.6);

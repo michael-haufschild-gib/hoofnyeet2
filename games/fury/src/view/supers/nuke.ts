@@ -29,9 +29,8 @@ export class Nuke extends Weapon {
     for (const x of on.arena.props.smash(0, 3000, 0))
       on.gore.spray(x, -50, 0xc9a26a, 8, 0);
     on.arena.crowd.flatten();
-    on.sound.play('nuclear', 1, 1, 3);
-    on.sound.play('explosion', 1, 0.6, 3);
-    on.sound.duck();
+    on.cues.play('nuke');
+    on.cues.play('nuke-boom');
   }
 
   reach(x: number) {

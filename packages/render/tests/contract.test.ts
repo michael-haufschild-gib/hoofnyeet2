@@ -12,6 +12,7 @@ void test('@kiln/render may use core, assets and pixi.js, with DOM types, and ex
     [
       'Acts',
       'Atlas',
+      'bitmapTexture',
       'CAMERA_FEEL',
       'Camera2D',
       'createRenderHost',
@@ -23,13 +24,17 @@ void test('@kiln/render may use core, assets and pixi.js, with DOM types, and ex
       'LabelFont',
       'Labels',
       'MAX_BATCH_TEXTURES',
+      'MESH_VERTEX',
       'ParallaxBackdrop',
       'ParticleField',
       'PASS_GLSL',
       'PASS_VERTEX',
       'RESTORE_POLICY',
       'TIER_PARTICLES',
+      'unitQuad',
+      'unownedPass',
       'UPLOAD_POLICY',
+      'warmMesh',
     ],
   );
   assert.deepEqual(problems, []);

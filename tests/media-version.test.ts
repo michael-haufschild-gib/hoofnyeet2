@@ -144,7 +144,7 @@ void test('the production build requests media only at its version: CSS and HTML
   const unreplaced = chunks
     .filter((chunk) => chunk.code.includes('__HOOF_COURSE_MEDIA__'))
     .map((chunk) => chunk.fileName);
-  assert.deepEqual(unreplaced, [], 'courseMediaPath would fetch plain paths');
+  assert.deepEqual(unreplaced, [], 'furyMediaPath would fetch plain paths');
   assert.equal(tables.length, 1, 'the media table should ship exactly once');
   assert.deepEqual(tables[0], expectedTable());
 });

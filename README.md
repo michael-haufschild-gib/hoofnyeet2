@@ -31,12 +31,12 @@ Serve `dist/` at the site root over HTTPS. Send `index.html` with `Cache-Control
 ```sh
 pnpm test          # unit tests (node:test)
 pnpm golden        # Fury's golden replays in games/fury/tests/golden/fury
-pnpm e2e           # browser smoke and pose specs in chromium, firefox and webkit
-pnpm vrt           # pixel stills in Docker (CI only), against games/fury/tests/browser/__screenshots__
-pnpm verify        # every gate: format, types, lint, ratchets, tests, build
+pnpm e2e           # browser specs in chromium, firefox and webkit
+pnpm vrt           # pixel stills against games/fury/tests/browser/__screenshots__, in CI's vrt job only
+pnpm verify        # every gate but the stills: format, types, lint, ratchets, tests, build, browser specs
 ```
 
-`pnpm exec playwright install chromium firefox webkit` once before `pnpm e2e`. `pnpm vrt` needs Docker.
+`pnpm exec playwright install chromium firefox webkit` once before `pnpm e2e`.
 
 ## Artwork and sound
 

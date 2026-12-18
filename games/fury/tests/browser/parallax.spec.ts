@@ -276,19 +276,14 @@ async function playViews(page: Page, stop: number, seconds: number) {
   await paused(page);
 }
 
-test('each of the twelve worlds opens its level in route order on its own painting, with no console or page error, a still of each kept under output/parallax', async ({
-  page,
-  context,
-  baseURL,
-}, info) => {
-  test.setTimeout(360_000);
-  await prepare(context, { save: RETURNING, boot: { seed: 11, hold: true } });
-  const trouble = watch(page, new URL(baseURL ?? '').origin);
-  const route = standardRoute();
-  const opened: string[] = [];
-  const seen: (RealmId | null)[] = [];
-  let paintings: ReadonlyMap<RealmId, Grey> | null = null;
-  for (const [stop, realm] of route.entries()) {
+for (const [stop, realm] of standardRoute().entries())
+  test(`world ${stop + 1} of the route, ${realm}, opens its level on its own painting with no console or page error, a still kept under output/parallax`, async ({
+    page,
+    context,
+    baseURL,
+  }, info) => {
+    await prepare(context, { save: RETURNING, boot: { seed: 11, hold: true } });
+    const trouble = watch(page, new URL(baseURL ?? '').origin);
     const run = { seed: 11, stop, tries: 0, perks: [], tally: {} };
     const save = JSON.stringify({ ...defaultFurySave(), ...RETURNING, run });
     const resume = stop === 0 ? null : parseFurySave(save).run;
@@ -308,21 +303,18 @@ test('each of the twelve worlds opens its level in route order on its own painti
     await startRun(page, stop === 0 ? 'Start kicking' : 'Keep kicking');
     const layout = await layoutOf(page);
     if (!layout) throw new Error('the level on screen has no layout');
-    paintings ??= await allPaintings(layout);
+    const paintings = await allPaintings(layout);
     const name = String(stop + 1).padStart(2, '0') + '-' + realm;
     await seekTick(page, SEEN_TICK, tapsOf(played.inputs));
     const shot = stillPath(info.project.name, name + '-opening');
-    seen.push(likeliest(await stageGrey(page, layout, shot), paintings));
+    const seen = likeliest(await stageGrey(page, layout, shot), paintings);
     await seekTick(page, STILL_TICK, tapsOf(played.inputs));
     const s = await furyState(page);
-    opened.push(realmAt(s.route, s.stop).id);
     await page.screenshot({ path: stillPath(info.project.name, name) });
-  }
-  expect(opened).toEqual(route);
-  expect(seen).toEqual(route);
-  expect(trouble.console).toEqual([]);
-  expect(trouble.errors).toEqual([]);
-});
+    expect([realmAt(s.route, s.stop).id, seen]).toEqual([realm, realm]);
+    expect(trouble.console).toEqual([]);
+    expect(trouble.errors).toEqual([]);
+  });
 
 test('on the trip out of the first world the far painting slides left by 0.08 of the track roll, then the candy painting fades in instead of snapping', async ({
   page,

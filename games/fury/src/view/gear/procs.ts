@@ -1,4 +1,4 @@
-import type { FurySfx } from '../../audio/sound';
+import type { FuryCue } from '../../audio/cues';
 import type { PerkId } from '../../sim/types/perk-ids';
 import { toScreen, type Show } from '../show';
 import { pictureOf } from './acts';
@@ -6,17 +6,17 @@ import { pictureOf } from './acts';
 const KIT_SURGERY = '/arcade/kit-surgery.webp';
 
 /** What a perk shouts, and the noise it makes, when it does its thing. */
-const CRIES: Partial<Record<PerkId, readonly [string, FurySfx, number]>> = {
-  flush: ['FLUSHED', 'water', 1],
-  ghostly: ['BOO', 'ghost', 1.2],
-  lifering: ['QUACK', 'goose', 1.3],
-  spikes: ['OUCH FOR THEM', 'metalcrash', 1.2],
-  valve: ['PAIN IS FUEL', 'gas-spring', 1],
-  salvage: ['CLAIM APPROVED', 'insurance', 1.2],
-  vows: ['WEDDING CRASHED', 'organ-windup', 1.2],
-  carbon: ['COPY THAT', 'receipt-rip', 1],
-  auditor: ['AUDITED', 'stamp', 0.9],
-  wig: ['JUDGES FLATTERED', 'barbershop', 1.2],
+const CRIES: Partial<Record<PerkId, readonly [string, FuryCue]>> = {
+  flush: ['FLUSHED', 'proc-flush'],
+  ghostly: ['BOO', 'proc-ghostly'],
+  lifering: ['QUACK', 'proc-lifering'],
+  spikes: ['OUCH FOR THEM', 'proc-spikes'],
+  valve: ['PAIN IS FUEL', 'proc-valve'],
+  salvage: ['CLAIM APPROVED', 'proc-salvage'],
+  vows: ['WEDDING CRASHED', 'proc-vows'],
+  carbon: ['COPY THAT', 'proc-carbon'],
+  auditor: ['AUDITED', 'proc-auditor'],
+  wig: ['JUDGES FLATTERED', 'proc-wig'],
 };
 
 /** A held perk has just fired: its icon jumps out of the pony's head. */
@@ -34,10 +34,10 @@ export function stageProc(show: Show, perk: PerkId) {
   });
   const cry = CRIES[perk];
   if (!cry) return;
-  const [text, sound, rate] = cry;
+  const [text, cue] = cry;
   const at = toScreen(show.stage.layout, 0, -160);
   show.popups.show(text, at.x, at.y, { color: 0xb8e986, size: 22, span: 0.9 });
-  show.sound.play(sound, 0.7, rate, 1);
+  show.cues.play(cue);
 }
 
 /** A hit has worn off: the crab surgeon was passing and stitched it up. */
@@ -64,5 +64,5 @@ export function stageMend(show: Show) {
     size: 20,
     span: 0.9,
   });
-  show.sound.play('tissue-stretch', 0.5, 1.3, 0);
+  show.cues.play('mend');
 }

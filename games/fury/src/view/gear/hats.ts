@@ -1,5 +1,8 @@
 import { Container, Sprite } from 'pixi.js';
-import { CostumeSheen } from '../../legacy/render/costume-sheen';
+import {
+  definePass,
+  unownedPass,
+} from '../../../../../packages/render/src/index';
 import { HATS, MAX_HATS } from '../../sim/gear/rank';
 import type { FuryArt } from '../art';
 
@@ -8,6 +11,30 @@ const WIDTH = 44;
 const STEP = 15;
 /** Seconds a new hat takes to fall onto the pile. */
 const DROP = 0.55;
+
+/**
+ * Disco glints that sweep up the pile over the painted ink, leaving its
+ * alpha as it was: a rainbow sweep, brighter on alternate facets.
+ */
+const SHEEN = definePass({
+  id: 'hat-sheen',
+  essential: false,
+  glsl: `uniform float uTime;
+void main() {
+  vec4 source = texture(uTexture, vTextureCoord);
+  vec3 c = source.rgb / max(source.a, 0.0001);
+  float ink = smoothstep(0.13, 0.43, max(c.r, max(c.g, c.b)));
+  vec2 uv = vUnit;
+  float sweep = pow(max(0.0, sin((uv.x + uv.y * 0.55) * 8.0 - uTime * 1.8)), 22.0);
+  float faceted = step(0.38, fract(uv.x * 12.0 + floor(uv.y * 11.0) * 0.37));
+  vec3 rainbow = 0.65 + 0.35 * cos(vec3(0.0, 2.1, 4.2) + uv.y * 4.0 + uTime * 0.7);
+  c += rainbow * sweep * (0.11 + 0.1 * faceted) * ink;
+  finalColor = vec4(clamp(c, 0.0, 1.0) * source.a, source.a);
+}
+`,
+  uniforms: { uTime: { value: 0, type: 'f32' } },
+  mode: () => 'full',
+});
 
 interface Worn {
   sprite: Sprite;
@@ -33,7 +60,7 @@ export class HatTower {
   private whip = 0;
   private started = false;
   /** Glints that sweep up the pile, so a tall one reads as treasure. */
-  private readonly sheen = new CostumeSheen();
+  private readonly sheen = unownedPass(SHEEN);
 
   constructor(art: FuryArt) {
     this.art = art;
@@ -63,7 +90,7 @@ export class HatTower {
 
   /** Sways the pile; `kick` (0..1) whips it back. */
   update(time: number, dt: number, kick: number) {
-    this.sheen.update('disco', time, false, false);
+    this.sheen.uniforms.uTime = time;
     this.sheen.filter.enabled = this.worn.length > 0;
     this.whip += (kick - this.whip) * Math.min(1, dt * 9);
     this.worn.forEach((hat, index) => {

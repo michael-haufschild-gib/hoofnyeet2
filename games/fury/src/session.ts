@@ -1,6 +1,8 @@
 import { Container } from 'pixi.js';
 import { random } from '../../../packages/core/src/index';
-import type { FurySound } from './audio/sound';
+import type { FuryAudio } from './audio/audio';
+import { ponyCue } from './audio/cues';
+import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
 import { visionAt, visionNumber } from './sim/gear/visions';
 import { bossTrack } from './sim/chart/music';
@@ -61,20 +63,19 @@ function deliriumOf(s: FuryState) {
  * One level on screen: Fury's views on the page's renderer, told the events
  * of each tick and moved on once a frame by the time the frame stepped, as
  * they were before the host's presenters, with the attackers drawn at the
- * frame's render time (drawAt); games/fury/src/view/scene.ts adapts it into
- * one. The sim is the host's: nothing here writes it.
+ * frame's render time; games/fury/src/view/scene.ts adapts it into one. The
+ * sim is the host's: nothing here writes it.
  */
 export class FurySession {
   private readonly stage: FuryStage;
   private readonly art: FuryArt;
-  private readonly sound: FurySound;
+  private readonly audio: FuryAudio;
+  private readonly cues: FuryCues;
   /** Bakes the pony's coats on the page's renderer. */
   private readonly painter: CoatPainter;
   private readonly show: Show;
   /** The colour grade's number for the vision this level is seen through. */
   private vision = 0;
-  /** The instant the attackers are drawn at (drawAt). */
-  private renderTime: number;
   private closed = false;
   /** Loads the level has started that have not settled yet, for `assetsIdle`. */
   private readonly pending = new Set<Promise<unknown>>();
@@ -83,19 +84,24 @@ export class FurySession {
    * The views of the level `s` starts, on `host`'s renderer laid out on a
    * `width` × `height` CSS px canvas. The level's world, the common art,
    * the sounds and the display font are loaded already
-   * (games/fury/src/view/context.ts#prepareFury).
+   * (games/fury/src/view/context.ts#prepareFury); `kit.cues` sounds what
+   * the views stage.
    */
   constructor(
     host: StageHost & CoatPainter,
     size: { readonly width: number; readonly height: number },
-    kit: { readonly art: FuryArt; readonly sound: FurySound },
+    kit: {
+      readonly art: FuryArt;
+      readonly audio: FuryAudio;
+      readonly cues: FuryCues;
+    },
     s: FuryState,
   ) {
     this.stage = new FuryStage(host, size.width, size.height);
     this.art = kit.art;
-    this.sound = kit.sound;
+    this.audio = kit.audio;
+    this.cues = kit.cues;
     this.painter = host;
-    this.renderTime = s.time;
     for (const path of LOOT_ART) this.track(this.art.load(path));
     this.show = this.build(s);
     voiceAmbience(this.show);
@@ -113,17 +119,8 @@ export class FurySession {
     this.stage.resize(width, height);
   }
 
-  /**
-   * Draws the attackers where they stand at `renderTime` from the next
-   * update on: the frame's FrameInfo.renderTime, up to a step past the sim's
-   * time, so they move on every display frame, not only on those that step.
-   */
-  drawAt(renderTime: number) {
-    this.renderTime = renderTime;
-  }
-
   private build(s: FuryState): Show {
-    const { stage, art, sound } = this;
+    const { stage, art, cues } = this;
     const roll = random(s.seed + 77);
     const pads = new Pads(art.common('carnage/splat'), roll);
     const pony = new PonyView(art, this.painter);
@@ -153,7 +150,7 @@ export class FurySession {
       const lane = stage.layout.lane / stage.layout.height;
       const room = Math.max(0.04, lane - size * 1.2 - 0.1);
       lens.splat(sx, 0.1 + roll() * room, size, blood);
-      sound.play('splat', 0.9, 0.7 + roll() * 0.2, 2);
+      cues.play('smack', roll());
       stage.shake(0.25);
     };
     arena.onSplat = (x) => {
@@ -172,7 +169,7 @@ export class FurySession {
       grade,
       lens,
       rupture,
-      sound,
+      cues,
       roll,
     };
     const supers = new SuperShow(theatre);
@@ -183,6 +180,7 @@ export class FurySession {
     stage.screen.addChildAt(loadout.view, stage.screen.getChildIndex(hud.view));
     return {
       ...theatre,
+      music: this.audio.music,
       supers,
       stunts,
       tape,
@@ -236,7 +234,9 @@ export class FurySession {
     this.track(backdrop);
     const guest = plusOneAt(route, stop);
     if (guest) this.track(this.art.prepareActors([guest.actor]));
-    this.track(this.sound.load([realm.music, bossTrack(stop), next.music]));
+    const tracks = [realm.music, bossTrack(stop), next.music];
+    this.audio.pin(tracks);
+    this.track(this.audio.load(tracks));
     show.gore.wipe();
     show.lens.clear();
     show.cast.clear();
@@ -256,12 +256,7 @@ export class FurySession {
     directCombat(show, s, ev);
     directShow(show, s, ev);
     if (ev.type === 'reroll')
-      this.sound.play(
-        ev.paid ? 'coin' : 'rebound',
-        0.8,
-        ev.paid ? 0.8 : 1.4,
-        2,
-      );
+      this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
     if (ev.type === 'phase' && ev.phase === 'intro') this.enterRealm(s, false);
   }
 
@@ -281,16 +276,25 @@ export class FurySession {
     else show.banner.prompt(null);
   }
 
-  /** Moves every view on by `dt` seconds (0 while paused) and places the world. */
-  update(s: FuryState, dt: number) {
+  /**
+   * Moves every view on by `dt` seconds (0 while paused) and places the
+   * world, the attackers where they stand at `renderTime` (the frame's
+   * FrameInfo.renderTime, up to a step past the sim's time), so they move on
+   * every display frame, not only on those that step.
+   */
+  update(s: FuryState, renderTime: number, dt: number) {
     const show = this.show;
     const layout = this.stage.layout;
     this.coach(show, s);
     ambience(show, s);
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
-    show.cast.update(s, this.renderTime, dt);
+    show.cast.update(s, renderTime, dt);
     show.pony.update(s, s.time, dt, layout.zoom);
+    for (const event of show.pony.heard) {
+      const cue = ponyCue(event.name);
+      if (cue !== null) show.cues.play(cue);
+    }
     show.stunts.update(dt);
     show.tape.update(s, layout, s.time, dt);
     show.gizmos.update(s, dt);
@@ -325,7 +329,7 @@ export class FurySession {
     this.stage.frame(dt, show.arena);
   }
 
-  /** Frees the views and their layers; the renderer, the art and the sound stay. */
+  /** Frees the views and their layers; the renderer, the art and the sounds stay. */
   dispose() {
     if (this.closed) return;
     this.closed = true;

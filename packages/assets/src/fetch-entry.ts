@@ -29,6 +29,15 @@ export const LOAD_POLICY = Object.freeze({
  */
 export type FailReason = 'http' | 'network' | 'timeout' | 'decode';
 
+/**
+ * What one request is for: a catalog entry, or a picture or a sound known by
+ * its public path alone (AssetLoader.loadFile).
+ */
+export type Wanted =
+  | CatalogEntry
+  | { readonly kind: 'image'; readonly url: string }
+  | { readonly kind: 'audio'; readonly url: string };
+
 /** How one entry's fetch ended. */
 export type Fetched =
   | {
@@ -129,7 +138,7 @@ function unlessAborted<T>(
 /** The bitmap of a picture, the registration of a font; nothing for a sound. */
 async function decoded(
   media: MediaPort,
-  entry: CatalogEntry,
+  entry: Wanted,
   bytes: Uint8Array<ArrayBuffer>,
   signal: AbortSignal,
 ): Promise<ImageBitmap | null> {
@@ -146,7 +155,7 @@ async function decoded(
 /** One attempt under the deadline. */
 async function attempt(
   media: MediaPort,
-  entry: CatalogEntry,
+  entry: Wanted,
   signal: AbortSignal,
   attempts: number,
 ): Promise<Fetched> {
@@ -217,7 +226,7 @@ function pause(ms: number, signal: AbortSignal): Promise<'done' | 'aborted'> {
 export async function fetchEntry(
   media: MediaPort,
   gate: Gate,
-  entry: CatalogEntry,
+  entry: Wanted,
   signal: AbortSignal,
 ): Promise<Fetched> {
   let last: Fetched = ABORTED;

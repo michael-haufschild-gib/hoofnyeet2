@@ -27,7 +27,7 @@ export class Boot extends Weapon {
     this.boot.setSize(SIZE, SIZE);
     if (side === -1) this.boot.scale.x *= -1;
     this.view.addChild(this.boot);
-    on.sound.play('wind', 0.8, 0.7, 2);
+    on.cues.play('boot-wind');
   }
 
   private stomp(x: number) {
@@ -40,7 +40,7 @@ export class Boot extends Weapon {
   }
 
   private slam(x: number) {
-    const { stage, grade, gore, arena, sound } = this.on;
+    const { stage, grade, gore, arena, cues } = this.on;
     const at = unitAt(this.on, x, 0);
     grade.shock(at.x, at.y, 1.5);
     grade.impact(0.045);
@@ -51,8 +51,8 @@ export class Boot extends Weapon {
       gore.spray(hit, -50, 0xc9a26a, 8, this.side);
     arena.crowd.cheer(x);
     arena.crowd.knock(x + this.side * 60, this.side);
-    sound.play('kick', 1, 0.45, 3);
-    sound.play('explosion', 0.55, 1.5, 2);
+    cues.play('boot-slam');
+    cues.play('boot-boom');
   }
 
   step() {
@@ -94,7 +94,7 @@ export class Boot extends Weapon {
 
   /** Leaves them on the track as a pancake. */
   override finish(victim: Victim) {
-    const { gore, arena, sound, roll } = this.on;
+    const { gore, arena, cues, roll } = this.on;
     gore.spray(victim.x, -12, victim.blood, 30, 0, 1.3);
     gore.giblets(victim.x, -20, victim.blood, 3, this.side);
     gore.stain(victim.x, 6 + roll() * 20, victim.blood, 1.8);
@@ -106,6 +106,6 @@ export class Boot extends Weapon {
       Math.max(12, victim.h * 0.13),
     );
     flat.tint = stained(victim.blood, 0.45);
-    sound.play('squish', 0.9, 0.6 + roll() * 0.3, 2);
+    cues.play('boot-squish', roll());
   }
 }

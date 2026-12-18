@@ -128,7 +128,7 @@ function onRank(show: Show, ev: Of<'rank'>) {
     color: GOLD,
     span: 1.5,
   });
-  show.sound.play('upgrade', 0.9, 1, 2);
+  show.cues.play('new-hat');
 }
 
 const GADGET_CRY: Record<Of<'gadget'>['id'], string> = {
@@ -170,8 +170,8 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
   show.stage.zoomPunch(0.1);
   show.stage.shake(0.7);
   show.arena.crowd.rave(9);
-  show.sound.play('gore-ignite', 1, 1, 3);
-  show.sound.play('fanfare', 0.9, 1.25, 3);
+  show.cues.play('rampage-ignite');
+  show.cues.play('rampage-fanfare');
 }
 
 function onPhase(show: Show, s: FuryState, ev: Of<'phase'>) {
@@ -179,9 +179,9 @@ function onPhase(show: Show, s: FuryState, ev: Of<'phase'>) {
   else if (ev.phase === 'clear') {
     const solar = sunStop(s.route, s.stop);
     show.banner.show({ ...obituary(s), color: GOLD, span: solar ? 1.8 : 1.3 });
-    show.sound.play('win', 0.9, 1, 3);
+    show.cues.play('clear');
   } else if (ev.phase === 'dead') stageDeath(show, s);
-  else if (ev.phase === 'travel') show.sound.play('wind', 0.8, 1, 2);
+  else if (ev.phase === 'travel') show.cues.play('travel');
 }
 
 /** What the banner says about whoever has just been yeeted. */
@@ -238,8 +238,8 @@ function onWave(show: Show, s: FuryState, ev: Of<'wave'>) {
     color: RED,
     span: 2.6,
   });
-  show.sound.play('warning', 0.9, 0.8, 3);
-  show.sound.play('honk', 0.7, 0.7, 2);
+  show.cues.play('boss-warning');
+  show.cues.play('boss-honk');
 }
 
 function onArmed(show: Show, ev: Of<'armed'>) {
@@ -251,7 +251,6 @@ function onArmed(show: Show, ev: Of<'armed'>) {
     span: 1.6,
     minor: true,
   });
-  show.sound.play('upgrade', 0.9, 0.8, 3);
   show.grade.flash(0.3);
 }
 
@@ -264,7 +263,6 @@ function onSuper(show: Show, ev: Of<'super'>) {
     span: 1.5,
   });
   show.supers.fire(ev.weapon, ev.side);
-  show.sound.buzz([30, 20, 30, 20, 220]);
   show.grade.impact(0.06);
   show.grade.lunge(0.06);
   show.stage.shake(0.5);
@@ -272,9 +270,9 @@ function onSuper(show: Show, ev: Of<'super'>) {
   show.arena.crowd.rave(5);
   for (const x of show.arena.props.smash(ev.side * 600, 620, ev.side))
     show.gore.spray(x, -50, 0xc9a26a, 10, 0);
-  show.sound.play('woodbreak', 0.9, 0.8, 2);
-  show.sound.play('fanfare', 0.9, 1.1, 3);
-  show.sound.play('nuclear', 0.5, 1.4, 2);
+  show.cues.play('super-wood');
+  show.cues.play('super-fanfare');
+  show.cues.play('super-nuke');
 }
 
 function onPerkTrick(show: Show, ev: FuryEvent) {
@@ -285,7 +283,6 @@ function onPerkTrick(show: Show, ev: FuryEvent) {
       color: 0xb8e986,
       size: 26,
     });
-    show.sound.play('squish', 1, 0.55, 2);
     show.gore.spray(0, -40, 0x9aa05a, 18, 0);
   } else if (ev.type === 'bees') {
     const where = show.cast.where(ev.uid);
@@ -298,7 +295,6 @@ function onPerkTrick(show: Show, ev: FuryEvent) {
       span: 0.9,
       minor: true,
     });
-    show.sound.play('piano', 1, 1, 3);
   } else if (ev.type === 'revive') {
     show.banner.show({
       title: 'CLEAR!',
@@ -307,7 +303,6 @@ function onPerkTrick(show: Show, ev: FuryEvent) {
       span: 1.6,
     });
     show.stage.shake(0.8);
-    show.sound.play('nuclear', 0.6, 1.6, 3);
   }
 }
 
@@ -323,9 +318,8 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'super':
       return onSuper(show, ev);
     case 'music':
-      return show.sound.cue(ev.track, ev.rate, ev.zero);
+      return show.music.cue(ev.track, ev.rate, ev.zero);
     case 'combo':
-      show.sound.play('crowd', 0.6, 1, 1);
       return show.banner.show({
         title: streakTitle(ev.n),
         sub: ev.n + ' COMBO',
@@ -334,7 +328,6 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
         minor: true,
       });
     case 'heal':
-      show.sound.play('upgrade', 0.3, 1.5, 0);
       return stageMend(show);
     case 'proc':
       return stageProc(show, ev.perk);
@@ -346,8 +339,6 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
       return onGadget(show, ev);
     case 'rank':
       return onRank(show, ev);
-    case 'perk':
-      return show.sound.play('equip', 0.9, 1, 2);
     default:
       return onPerkTrick(show, ev);
   }

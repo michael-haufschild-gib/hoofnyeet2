@@ -2,7 +2,8 @@
  * The stable texture of every catalog picture, and its upload: one Texture
  * per id for the host's life, its source swapped in when the picture is
  * resident and back to the placeholder when it is evicted. Keeps the CPU
- * copy Pixi re-uploads from after a lost context.
+ * copy Pixi re-uploads from after a lost context. Also the texture of a
+ * picture no catalog holds.
  */
 
 import type { AssetLoader, Catalog } from '@kiln/assets';
@@ -15,6 +16,21 @@ import { ImageSource, Rectangle, Texture, type WebGLRenderer } from 'pixi.js';
  * restore.
  */
 export type CpuCopy = 'bitmap' | 'encoded';
+
+/**
+ * A texture showing `bitmap`, a decoded picture the host's catalog does not
+ * hold (one @kiln/assets#AssetLoader loadFile loaded), labelled `label`.
+ * The bitmap is its CPU copy: Pixi uploads it again on the first draw after
+ * a lost context, and after its collector frees the GPU copy of a picture
+ * left undrawn, so keep the bitmap open until the texture is destroyed.
+ * destroy(true) frees the GPU copy and leaves the bitmap to its loader.
+ */
+export function bitmapTexture(bitmap: ImageBitmap, label: string): Texture {
+  return new Texture({
+    source: new ImageSource({ resource: bitmap, label }),
+    label,
+  });
+}
 
 /** Where pictures come from: an @kiln/assets#AssetLoader that loaded their groups. */
 export type PictureSource<Id extends string, G extends string> = Pick<

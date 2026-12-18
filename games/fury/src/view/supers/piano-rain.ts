@@ -25,8 +25,8 @@ export class PianoRain extends Weapon {
 
   constructor(on: Theatre, side: Side) {
     super(on, side);
-    on.sound.play('wind', 0.9, 1.2, 2);
-    on.sound.play('contralto', 0.6, 1, 1);
+    on.cues.play('rain-wind');
+    on.cues.play('rain-diva');
   }
 
   private piano(x: number) {
@@ -52,13 +52,13 @@ export class PianoRain extends Weapon {
   }
 
   private wreck(x: number, blood: number) {
-    const { arena, art, sound, stage, gore, roll } = this.on;
+    const { arena, art, cues, stage, gore, roll } = this.on;
     const wreck = arena.leave(art.actor('piano'), x, WIDE, TALL * 0.8);
     wreck.rotation = (roll() - 0.5) * 0.5;
     wreck.tint = stained(blood, 0.35);
     gore.spray(x, -30, 0x3a2a22, 10, 0, 0.9);
-    sound.play('piano', 0.9, 0.7 + roll() * 0.7, 2);
-    sound.play('woodbreak', 0.6, 0.8 + roll() * 0.4, 1);
+    cues.play('rain-piano', roll());
+    cues.play('rain-wood', roll());
     stage.shake(0.5);
   }
 

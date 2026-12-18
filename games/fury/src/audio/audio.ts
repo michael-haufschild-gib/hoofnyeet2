@@ -1,0 +1,166 @@
+import {
+  AssetLoader,
+  defineCatalog,
+  type LoadReport,
+  webMedia,
+} from '../../../../packages/assets/src/index';
+import type {
+  AudioEngine,
+  EngineContext,
+} from '../../../../packages/audio/src/index';
+import type {
+  FramePort,
+  HapticsPort,
+} from '../../../../packages/core/src/index';
+import { TRACKS, type TrackId } from '../sim/chart/music';
+import { furyMediaPath } from '../view/art';
+import type { AudioId } from './ids';
+import { FuryMusic } from './music';
+
+/** Which halves of the mix are audible. */
+export interface FuryMix {
+  music: boolean;
+  effects: boolean;
+}
+
+/** The bank groups Fury's sounds are held for: no catalog names them, so no budget evicts the effects. */
+type FuryGroup = 'fury:effects' | 'fury:music';
+
+function isTrack(id: AudioId): id is TrackId {
+  return Object.hasOwn(TRACKS, id);
+}
+
+/** Fury's sounds are files no catalog lists yet: the loader fetches them by path. */
+const NO_SOUNDS = defineCatalog({
+  images: {},
+  sounds: {},
+  fonts: {},
+  groups: {},
+  sizes: {},
+});
+
+/** Why a sound's file did not arrive, for failures. */
+function missing(report: LoadReport): string {
+  const failure = report.failed[0];
+  if (failure === undefined) return `Audio unavailable: load ${report.outcome}`;
+  return `Audio unavailable: ${failure.url} ${failure.message} after ${failure.attempts} attempts`;
+}
+
+/**
+ * Fury's sound on the host's audio engine, one per page: the sounds it
+ * fetches and decodes into the engine's bank (where the host's cue planner
+ * finds them), the mix the player chose, the phone's buzz and the music.
+ * The host suspends and resumes the device with the run and unlocks it on
+ * every gesture, so nothing here wakes it.
+ */
+export class FuryAudio {
+  readonly music: FuryMusic;
+  private readonly engine: AudioEngine<EngineContext>;
+  private readonly haptics: HapticsPort;
+  private readonly files = new AssetLoader(NO_SOUNDS, webMedia());
+  private readonly loading = new Map<AudioId, Promise<void>>();
+  private readonly failed = new Map<AudioId, string>();
+  private readonly work = new AbortController();
+  private effects = true;
+
+  /** Sound on `engine`, timed by the page clock `frames` the host's run clock reads, buzzing through `haptics`. */
+  constructor(
+    engine: AudioEngine<EngineContext>,
+    page: {
+      readonly frames: Pick<FramePort, 'now'>;
+      readonly haptics: HapticsPort;
+    },
+  ) {
+    this.engine = engine;
+    this.haptics = page.haptics;
+    this.music = new FuryMusic(engine, page.frames);
+  }
+
+  /** Settles once the engine has measured its mixer's delay, which a track's first beat allows for. */
+  get measured(): Promise<unknown> {
+    return this.engine.latency;
+  }
+
+  /** The sounds whose last load failed, and why; a later load tries them again. */
+  get failures(): ReadonlyMap<AudioId, string> {
+    return this.failed;
+  }
+
+  /** Mutes or restores the music and the effects (the phone's buzz goes with them). */
+  setMix(mix: FuryMix): void {
+    this.effects = mix.effects;
+    const effects = mix.effects ? 'audible' : 'muted';
+    this.engine.mute('music', mix.music ? 'audible' : 'muted');
+    this.engine.mute('sfx', effects);
+    this.engine.mute('ui', effects);
+  }
+
+  /** Buzzes the phone for `pattern` ms (on, off, on…) while effects are on. */
+  buzz(pattern: number | readonly number[]): void {
+    if (this.effects) this.haptics.pulse(pattern);
+  }
+
+  /** Fetches and decodes the sounds not decoded or on their way yet; settles once all have, a failure kept in failures. */
+  async load(ids: readonly AudioId[]): Promise<void> {
+    await Promise.all(ids.map((id) => this.fetch(id)));
+  }
+
+  /** Keeps these tracks decoded whatever the memory cap: the level's, its boss's and the next. */
+  pin(tracks: readonly TrackId[]): void {
+    this.engine.sounds.pin(tracks);
+  }
+
+  /** Stops loading and lets go of every sound and the music's clock; the engine is the host's. */
+  dispose(): void {
+    this.work.abort();
+    this.music.dispose();
+    this.engine.sounds.release('fury:effects');
+    this.engine.sounds.release('fury:music');
+  }
+
+  private fetch(id: AudioId): Promise<void> {
+    if (this.engine.sounds.buffer(id) !== null) return Promise.resolve();
+    const known = this.loading.get(id);
+    if (known !== undefined) return known;
+    const done = this.decode(id).then(
+      (failure) => {
+        this.loading.delete(id);
+        if (failure === null) this.failed.delete(id);
+        else this.failed.set(id, failure);
+      },
+      (error: unknown) => {
+        this.loading.delete(id);
+        this.failed.set(id, String(error));
+      },
+    );
+    this.loading.set(id, done);
+    return done;
+  }
+
+  /**
+   * The bytes of `id` decoded into the bank: null when they are, else why
+   * not. The loader lets go of the file once the bank has decoded it.
+   */
+  private async decode(id: AudioId): Promise<string | null> {
+    const path = furyMediaPath(`/audio/${id}.mp3`);
+    const owner = {};
+    try {
+      const fetched = await this.files.loadFile(path, 'audio', {
+        owner,
+        signal: this.work.signal,
+      });
+      const bytes = this.files.encoded(path);
+      if (fetched.outcome !== 'loaded' || bytes === null)
+        return missing(fetched);
+      const music = isTrack(id);
+      const group: FuryGroup = music ? 'fury:music' : 'fury:effects';
+      const decoded = await this.engine.sounds.decode(id, bytes, {
+        group,
+        use: music ? 'music' : 'effect',
+      });
+      return decoded.ok ? null : decoded.error;
+    } finally {
+      this.files.release(owner);
+    }
+  }
+}

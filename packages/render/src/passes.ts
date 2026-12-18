@@ -40,6 +40,12 @@ export interface PassSpec<U extends PassUniforms, P extends string = string> {
   readonly glsl: string;
   /** Starting values and types; each use() gets its own copy. */
   readonly uniforms: U;
+  /**
+   * The fragment stage's float precision, mediump unless given: highp for
+   * a pass whose coordinates or noise need full floats, which every WebGL2
+   * fragment stage has.
+   */
+  readonly precision?: 'mediump' | 'highp';
   /** The mode at each tier; asked once per tier when the pass is defined. */
   mode(tier: Tier): PassMode;
 }
@@ -53,6 +59,7 @@ export interface PassHandle<U extends PassUniforms, P extends string = string> {
   /** The complete fragment stage of each mode, GLSL ES 3.00. */
   readonly fragment: Readonly<Record<'full' | 'cheap', string>>;
   readonly uniforms: U;
+  readonly precision: 'mediump' | 'highp';
 }
 
 /** One use of a pass: its filter goes in a container's filters, its uniforms are written in frame(). */
@@ -115,6 +122,7 @@ export function definePass<U extends PassUniforms, const P extends string>(
       cheap: passHeader(true) + spec.glsl,
     }),
     uniforms: spec.uniforms,
+    precision: spec.precision ?? 'mediump',
   });
 }
 
@@ -146,6 +154,7 @@ function programOf(pass: PassHandle<PassUniforms>, mode: PassMode): GlProgram {
     name: `pass-${pass.id}${mode === 'cheap' ? '-cheap' : ''}`,
     vertex: PASS_VERTEX,
     fragment: pass.fragment[mode === 'cheap' ? 'cheap' : 'full'],
+    preferredFragmentPrecision: pass.precision,
   });
 }
 
@@ -248,6 +257,20 @@ class PassUse<U extends PassUniforms, P extends string> implements Pass<U, P> {
       target.destroy(true);
     }
   }
+}
+
+/**
+ * A use of `pass` for a view no render host reaches: drawn at the mode of
+ * `tier` (0 unless given) and checked as RenderHost.passes.use checks a
+ * handle, but owned by no scope and moved by no tier change, so its caller
+ * disposes it. RenderHost.warm does not compile it; its first draw does.
+ */
+export function unownedPass<U extends PassUniforms, P extends string>(
+  pass: PassHandle<U, P>,
+  tier: Tier = 0,
+): Pass<U, P> {
+  checkModes(pass.id, pass.essential, pass.modes);
+  return new PassUse(pass, tier, () => undefined);
 }
 
 /** The registry behind RenderHost.passes. */

@@ -102,8 +102,8 @@ export function lootFountain(show: Show, x: number) {
       size: 34 + show.roll() * 30,
     });
   }
-  show.sound.play('coin', 0.9, 0.8, 2);
-  show.sound.play('organ-applause', 0.8, 1, 2);
+  show.cues.play('loot-coin');
+  show.cues.play('loot-applause');
 }
 
 /** The crowd shows its appreciation by throwing whatever it has on it. */

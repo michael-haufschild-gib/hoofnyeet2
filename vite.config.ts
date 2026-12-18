@@ -2,9 +2,10 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 import { versionMedia } from './tooling/vite/media-version';
+import { wasmAsset } from './tooling/vite/wasm-asset';
 
 export default defineConfig({
-  plugins: [versionMedia(), react()],
+  plugins: [wasmAsset(), versionMedia(), react()],
   build: {
     rolldownOptions: {
       output: {

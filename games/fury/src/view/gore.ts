@@ -1,13 +1,17 @@
 import {
   Container,
+  isMobile,
   RenderTexture,
   Sprite,
   Texture,
   type Renderer,
 } from 'pixi.js';
+import * as physics from '../../../../packages/physics/src/index';
+import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
 import type { CommonArt, FuryArt } from './art';
 import type { Remains } from './cast';
+import { type Flung, GoreWorld } from './pony/ragdoll';
 import { blanch } from './shaders/blanch';
 
 const GRAVITY = 2300;
@@ -16,6 +20,13 @@ const MAX_BITS = 320;
 const STRIP = 900;
 /** Texels per world unit in the stain texture. */
 const DENSITY = 1.1;
+/** Seconds a flung body tumbles in the physics world, the last FADE of them fading. */
+const TUMBLE_LIFE = 3.4;
+const FADE = 0.5;
+/** Physics steps a flung body hangs where it was hit: 0.05 s, as the hold. */
+const HOLD_STEPS = 3;
+/** What the dead pony's stumps bleed. */
+const PONY_BLOOD = 0xc81e2e;
 
 const GIBS: readonly CommonArt[] = [
   'carnage/brain',
@@ -43,9 +54,14 @@ interface Bit {
 /** How a dead attacker leaves the stage. */
 export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
 
+/** The label of a dead attacker's sprite once its body is flung into the physics world. */
+export const TUMBLING = 'tumbling';
+
 interface Corpse {
   sprite: Sprite;
-  exit: Exit;
+  /** Its exit, or 'tumble': flung once physics has loaded, as `flung` in the world. */
+  exit: Exit | 'tumble';
+  flung: Flung | null;
   vx: number;
   vy: number;
   spin: number;
@@ -56,10 +72,20 @@ interface Corpse {
   base: number;
 }
 
-/** Droplets, giblets, flying bodies and the stains they leave behind. */
+/**
+ * Droplets, giblets, flying bodies and the stains they leave behind. Once
+ * Rapier has loaded (when the level is built, never on the title), flung
+ * bodies tumble in a GoreWorld, each labelled TUMBLING, and the dead pony
+ * falls apart in it; until then they fly as pictures. A failed load
+ * surfaces as the rejection it is, as the level's other loads do
+ * (games/fury/src/session.ts), and the bodies of that level fly as
+ * pictures; the next level loads afresh.
+ */
 export class Gore {
   private readonly bits: Bit[] = [];
   private readonly corpses: Corpse[] = [];
+  private physics: physics.PhysicsLoader | null = null;
+  private tumble: GoreWorld | null = null;
   private readonly layer: Container;
   private readonly art: FuryArt;
   private readonly renderer: Renderer;
@@ -99,6 +125,24 @@ export class Gore {
     this.stamp.anchor.set(0.5);
     this.drop = blanch(renderer, art.common('carnage/droplet'));
     this.splat = blanch(renderer, art.common('carnage/splat'));
+    void physics.loadPhysics().then((loader) => {
+      this.physics = loader;
+    });
+  }
+
+  /** The physics world once Rapier has loaded, made for this world's gravity at first use. */
+  world(): GoreWorld | null {
+    if (this.tumble !== null || this.physics === null) return this.tumble;
+    const cap = physics.bodyBudget(isMobile.any ? 'mobile' : 'desktop', 0);
+    const bleed = (x: number, y: number, side: number) =>
+      this.spray(x, y, PONY_BLOOD, 1, side * 0.6, 0.55);
+    this.tumble = new GoreWorld(
+      this.physics,
+      GRAVITY * this.gravity,
+      cap,
+      bleed,
+    );
+    return this.tumble;
   }
 
   private between(low: number, high: number) {
@@ -180,7 +224,7 @@ export class Gore {
     }
   }
 
-  /** Sends a dead attacker's sprite on its way out. */
+  /** Sends a dead attacker's sprite on its way out; a flung one tumbles as a body once physics has loaded. */
   corpse(remains: Remains, exit: Exit, side: Side, power: number) {
     const sprite = new Sprite(remains.texture);
     sprite.anchor.set(0.5);
@@ -189,12 +233,25 @@ export class Gore {
     sprite.height = remains.height;
     this.layer.addChild(sprite);
     const drive = exit === 'drive';
+    const vx = side * (drive ? 1500 : this.between(700, 1200) * power);
+    const vy = drive ? -90 : -this.between(520, 980) * power;
+    const spin = side * this.between(9, 20);
+    const world = exit === 'fling' ? this.world() : null;
+    const w = Math.max(8, remains.width * 0.6);
+    const h = Math.max(8, remains.height * 0.8);
+    const { x, y } = remains;
+    const flung = world?.fling(
+      { x, y, w, h, vx: vx * 0.6, vy, spin },
+      HOLD_STEPS,
+    );
+    if (flung !== undefined) sprite.label = TUMBLING;
     this.corpses.push({
       sprite,
-      exit,
-      vx: side * (drive ? 1500 : this.between(700, 1200) * power),
-      vy: drive ? -90 : -this.between(520, 980) * power,
-      spin: side * this.between(9, 20),
+      exit: flung === undefined ? exit : 'tumble',
+      flung: flung ?? null,
+      vx,
+      vy,
+      spin,
       hold: 0.05,
       age: 0,
       blood: remains.blood,
@@ -249,6 +306,33 @@ export class Gore {
     return true;
   }
 
+  /**
+   * Draws a tumbling body between its last two steps, trailing blood while
+   * it flies; one frozen to make room fades where it is. True once it has
+   * had its time or left.
+   */
+  private stepTumble(corpse: Corpse, flung: Flung, dt: number) {
+    const sprite = corpse.sprite;
+    const [x0 = 0, y0 = 0, a0 = 0, x1 = 0, y1 = 0, a1 = 0] = flung.at;
+    const k = this.tumble?.alpha ?? 0;
+    if (flung.state === 'frozen')
+      corpse.age = Math.max(corpse.age, TUMBLE_LIFE - FADE);
+    else sprite.position.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+    if (flung.state === 'tumbling') sprite.rotation = a0 + (a1 - a0) * k;
+    sprite.alpha = Math.min(1, (TUMBLE_LIFE - corpse.age) / FADE);
+    if (Math.abs(y1 - y0) > 8) this.trail(corpse, x1 - x0, dt);
+    const gone = corpse.age > TUMBLE_LIFE || Math.abs(sprite.x) > 1400;
+    if (gone) this.tumble?.drop(flung);
+    return gone;
+  }
+
+  /** Drips blood behind a flying body, leaning against `way`, its way of travel. */
+  private trail(corpse: Corpse, way: number, dt: number) {
+    const { x, y } = corpse.sprite;
+    if (this.roll() < dt * 26)
+      this.spray(x, y, corpse.blood, 1, Math.sign(way) * -0.3);
+  }
+
   /** Moves one body; true once it has left and can be destroyed. */
   private stepCorpse(corpse: Corpse, dt: number) {
     const sprite = corpse.sprite;
@@ -259,25 +343,20 @@ export class Gore {
     }
     sprite.tint = 0xffffff;
     corpse.age += dt;
+    if (corpse.flung !== null) return this.stepTumble(corpse, corpse.flung, dt);
     if (corpse.exit === 'lens') return this.stepLens(corpse, dt);
     const pull = corpse.exit === 'drive' ? 500 : GRAVITY * 0.8;
     corpse.vy += pull * this.gravity * dt;
     sprite.x += corpse.vx * dt;
     sprite.y += corpse.vy * dt;
     sprite.rotation += corpse.spin * dt;
-    if (this.roll() < dt * 26)
-      this.spray(
-        sprite.x,
-        sprite.y,
-        corpse.blood,
-        1,
-        Math.sign(corpse.vx) * -0.3,
-      );
+    this.trail(corpse, corpse.vx, dt);
     return Math.abs(sprite.x) > 1400 || sprite.y > 260 || corpse.age > 2.4;
   }
 
-  /** Advances every particle and body by `dt` seconds. */
+  /** Advances every particle and body by `dt` seconds, and the physics world a step for every STEP_TICKS sim ticks in them. */
   update(dt: number) {
+    this.tumble?.advance(Math.round(dt / STEP));
     for (let i = this.bits.length - 1; i >= 0; i -= 1) {
       const bit = this.bits[i];
       if (!bit) continue;
@@ -301,10 +380,12 @@ export class Gore {
     for (const bit of this.bits) bit.sprite.x -= dx;
   }
 
-  /** Scrubs the floor and clears the air, for a change of world. */
+  /** Scrubs the floor and clears the air, for a change of world, whose gravity the next physics world takes. */
   wipe() {
     for (const bit of this.bits.splice(0)) bit.sprite.destroy();
     for (const corpse of this.corpses.splice(0)) corpse.sprite.destroy();
+    this.tumble?.free();
+    this.tumble = null;
     this.strip.x = -STRIP;
     this.renderer.render({
       container: new Container(),
@@ -313,8 +394,10 @@ export class Gore {
     });
   }
 
-  /** Frees the stain texture and the baked gore. */
+  /** Frees the stain texture, the baked gore and the physics world. */
   dispose() {
+    this.tumble?.free();
+    this.tumble = null;
     this.stains.destroy(true);
     this.drop.destroy(true);
     this.splat.destroy(true);

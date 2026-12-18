@@ -380,7 +380,7 @@ async function ruleNamesFiredBy(ruleName, source) {
 }
 
 void test('the package boundary rules match pnpm install paths, so pixi or react imports are caught', async () => {
-  const mesh = 'games/fury/src/legacy/render/scene-mesh.ts';
+  const mesh = 'games/fury/src/view/fx/plasma.ts';
   const fired = await ruleNamesFiredBy('headless-simulation', mesh);
   assert.deepEqual(fired, ['headless-simulation']);
   const app = 'games/fury/src/ui/fury-app.tsx';

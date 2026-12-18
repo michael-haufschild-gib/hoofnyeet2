@@ -111,7 +111,7 @@ export interface FuryDebug {
   assetsIdle(): Promise<void>;
   /** How the level on screen maps onto the canvas; null before it starts. */
   layout(): Layout | null;
-  /** Seconds the music was ahead of the run at the last running frame (HostSound.drift); null before the level's first. */
+  /** Seconds the music was ahead of the run at the last running frame (FuryMusic.drift); null before the level's first. */
   musicDrift(): number | null;
   /** The run's pictures, whose collection by Pixi the soak spec watches. */
   readonly art: FuryArt;
@@ -200,7 +200,7 @@ export function furyDebug(
     preloadAll: () => preloadEverything(kit),
     assetsIdle: () => idle(kit),
     layout: () => kit.session?.layout ?? null,
-    musicDrift: () => kit.sound.drift,
+    musicDrift: () => kit.audio.music.drift,
     art: kit.art,
   };
 }

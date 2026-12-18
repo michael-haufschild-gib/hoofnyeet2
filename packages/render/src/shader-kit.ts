@@ -1,7 +1,7 @@
 /**
  * The shader kit every pass is written against: one vertex stage for
- * filters, the fragment header definePass puts before a pass's GLSL, and
- * snippets a pass may paste in. All GLSL ES 3.00.
+ * filters, one for meshes, the fragment header definePass puts before a
+ * pass's GLSL, and snippets a pass may paste in. All GLSL ES 3.00.
  */
 
 /**
@@ -34,10 +34,34 @@ void main() {
 `;
 
 /**
+ * The vertex stage of a mesh whose fragment paints its own shape inside a
+ * unit square (unitQuad): it hands the fragment vUV, 0 to 1 across the
+ * quad, and vColor, the world and node tint and alpha together, which the
+ * fragment multiplies its colour by. Pixi's mesh bindings feed it.
+ */
+export const MESH_VERTEX = `in vec2 aPosition;
+in vec2 aUV;
+out vec2 vUV;
+out vec4 vColor;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+uniform vec4 uWorldColorAlpha;
+uniform vec4 uColor;
+void main() {
+  vec3 p = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0);
+  gl_Position = vec4(p.xy, 0.0, 1.0);
+  vUV = aUV;
+  vColor = uWorldColorAlpha * uColor;
+}
+`;
+
+/**
  * What definePass writes before a pass's own GLSL: the version, KILN_CHEAP
  * defined as 1 in the cheap variant, the varyings of PASS_VERTEX, the
  * output finalColor and the input picture uTexture. Pixi inserts the
- * precision line (mediump) after the version.
+ * precision line (the pass's precision, mediump by default) after the
+ * version.
  */
 export function passHeader(cheap: boolean): string {
   return `#version 300 es

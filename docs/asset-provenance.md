@@ -54,7 +54,7 @@ Two original, individually generated organ characters extend the existing injury
 Additional shader adaptations use the same explicit Slot reuse authorization:
 
 - The contact lens in `quarry:lib/game/effects/impact-lens.ts` adds bounded impact refraction using recorded event time. It is disabled before gameplay is affected by a reduced rendering budget.
-- The local black-hole and ghost vortex in `games/fury/src/legacy/render/portal-vortex.ts` adapts polar spiral/noise techniques from Slot's `featurePortalVortexFilter` and reverses at the recorded ability release.
+- The local black-hole and ghost vortex in `games/fury/src/view/supers/vortex.ts` adapts polar spiral/noise techniques from Slot's `featurePortalVortexFilter` and reverses at the recorded ability release.
 - `games/fury/src/view/fx/flame-mesh.ts` adapts fire-noise and warm/hot color grading from `pixi-runtime/src/shaders/anticipation/fireShaderFilter.ts`. Two locally transformed meshes keep rocket exhaust on the illustrated nozzle lips without filter render targets. Shader resources have explicit reset/disposal ownership; no independent clocks or timers were added.
 
 Three further original illustrations support the world-specific spectator cartoons: a bone-flash camera, anatomical popcorn tub and toothy photocopier. The built-in image generator produced each as an individual transparent asset; complete prompts and source/master paths are recorded in the carnage manifest. Their runtime WebPs total 62,490 bytes and load only with the farm, carnival or office world respectively. Existing spectator art and reactions remain in place.

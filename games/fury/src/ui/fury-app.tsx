@@ -13,12 +13,13 @@ import {
   webPlatform,
 } from '../../../../packages/platform/src/index';
 import { useHost, useSignal } from '../../../../packages/react/src/index';
+import type { FuryAudio, FuryMix } from '../audio/audio';
 import { HeldFrames, holdPlatform } from '../debug';
 import {
   createFuryHost,
+  furyAudio,
   FURY_SAVE,
   furyGame,
-  furySound,
   type FuryTypes,
   prepareFury,
 } from '../game';
@@ -28,9 +29,6 @@ import type { Checkpoint, FuryState } from '../sim/types/types';
 import { FuryArena, readBoot, shareRun } from './fury-arena';
 import { FuryCrash } from './fury-crash';
 import { FuryTitle, type FuryMode } from './fury-title';
-
-/** The sound device one page keeps across runs. */
-type HostSound = ReturnType<typeof furySound>;
 
 /** How this page plays its runs: a DEV or e2e boot request, or as a player would. */
 const BOOT = readBoot();
@@ -124,22 +122,28 @@ function useTitleSave(host: Host, open: boolean) {
 /** The title's save and how to write it and let it go. */
 type TitleSave = ReturnType<typeof useTitleSave>;
 
-/** The audio device, made on the first tap because browsers insist. */
-function useDevice() {
-  const sound = useRef<HostSound | null>(null);
+/**
+ * The page's sound, made on the first tap and kept across runs, mixed as
+ * the player chose. The host unlocks the audio device in every gesture.
+ */
+function useAudio(host: Host) {
+  const audio = useRef<FuryAudio | null>(null);
   useEffect(
     () => () => {
-      sound.current?.dispose();
-      sound.current = null;
+      audio.current?.dispose();
+      audio.current = null;
     },
     [],
   );
-  return useCallback((save: FurySave) => {
-    const device = sound.current ?? furySound(save);
-    sound.current = device;
-    void device.unlock();
-    return device;
-  }, []);
+  return useCallback(
+    (mix: FuryMix) => {
+      const made = audio.current ?? furyAudio(host);
+      audio.current = made;
+      made.setMix(mix);
+      return made;
+    },
+    [host],
+  );
 }
 
 /** Where the page is: the title, or a run (null while its first level loads). */
@@ -148,26 +152,26 @@ type Screen =
   | {
       readonly kind: 'run';
       readonly plan: Plan;
-      readonly sound: HostSound;
+      readonly audio: FuryAudio;
       readonly run: Run<FuryTypes> | null;
     };
 
 const TITLE: Screen = { kind: 'title' };
 
 /**
- * How a title button starts a run: inside its click the sound wakes and
- * the title's save lets go; the level loads, then the host plays it.
+ * How a title button starts a run: inside its click the sound is mixed
+ * and the title's save lets go; the level loads, then the host plays it.
  */
 function useBegin(
   host: Host,
   title: TitleSave,
-  wake: (save: FurySave) => HostSound,
+  wake: (mix: FuryMix) => FuryAudio,
   show: (screen: Screen) => void,
 ) {
   return (mode: FuryMode) => {
     const save = title.save;
     if (save === null) return;
-    const sound = wake(save);
+    const audio = wake(save);
     const start = mode === 'fresh' && save.run ? { ...save, run: null } : save;
     if (start !== save) title.write(start);
     title.close();
@@ -175,18 +179,18 @@ function useBegin(
     const options = optionsFor(plan.seed, plan.resume, start);
     const clock =
       host.platform.frames instanceof HeldFrames ? 'performance' : 'audio';
-    show({ kind: 'run', plan, sound, run: null });
-    void prepareFury(sound, options).then((kit) => {
+    show({ kind: 'run', plan, audio, run: null });
+    void prepareFury(audio, options).then((kit) => {
       const run = host.start(furyGame(kit, plan.daily, clock), options);
       shareRun(host, run, kit);
-      show({ kind: 'run', plan, sound, run });
+      show({ kind: 'run', plan, audio, run });
     });
   };
 }
 
 interface TitleProps {
   title: TitleSave;
-  wake: (save: FurySave) => HostSound;
+  wake: (mix: FuryMix) => FuryAudio;
   onPlay: (mode: FuryMode) => void;
 }
 
@@ -196,7 +200,7 @@ function TitlePage({ title, wake, onPlay }: TitleProps) {
   if (save === null) return <main className="fury" />;
   const toggle = (part: 'music' | 'effects') => {
     const next = { ...save, [part]: !save[part] };
-    wake(next).setMix(next);
+    wake(next);
     title.write(next);
   };
   return (
@@ -231,7 +235,6 @@ function RunPage({ host, screen, onQuit }: RunProps) {
       <FuryArena
         host={host}
         run={run}
-        sound={screen.sound}
         daily={plan.daily !== null}
         onAgain={again}
         onRestart={again}
@@ -245,7 +248,7 @@ function RunPage({ host, screen, onQuit }: RunProps) {
 function FuryPage({ host }: { host: Host }) {
   const [screen, setScreen] = useState<Screen>(TITLE);
   const title = useTitleSave(host, screen.kind === 'title');
-  const wake = useDevice();
+  const wake = useAudio(host);
   const begin = useBegin(host, title, wake, setScreen);
   if (screen.kind === 'title')
     return <TitlePage title={title} wake={wake} onPlay={begin} />;

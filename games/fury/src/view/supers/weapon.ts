@@ -1,5 +1,5 @@
 import { Container, type Sprite } from 'pixi.js';
-import type { FurySound } from '../../audio/sound';
+import type { FuryCues } from '../../audio/player';
 import type { Side } from '../../sim/types/types';
 import type { Arena } from '../arena/arena';
 import type { FuryArt } from '../art';
@@ -18,7 +18,7 @@ export interface Theatre {
   grade: Grade;
   lens: Lens;
   rupture: Rupture;
-  sound: FurySound;
+  cues: FuryCues;
   /** Cosmetic randomness; never feeds back into the simulation. */
   roll: () => number;
 }

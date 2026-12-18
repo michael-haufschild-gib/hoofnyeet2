@@ -6,7 +6,6 @@ import {
   useGame,
   useSignal,
 } from '../../../../packages/react/src/index';
-import type { FurySound } from '../audio/sound';
 import { pauseTip } from '../content/quips';
 import { furyDebug } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
@@ -49,7 +48,6 @@ interface ArenaProps {
   host: Host;
   /** The run on screen; null while its level loads. */
   run: Run<FuryTypes> | null;
-  sound: FurySound;
   daily: boolean;
   /** From the results: the level that killed the pony, once more. */
   onAgain: (state: FuryState) => void;
@@ -62,17 +60,6 @@ interface ArenaProps {
 /** The snapshot itself: the screens pick what they show from it. */
 function whole(ui: FuryUi) {
   return ui;
-}
-
-/** The sound pauses while the run is paused, whoever paused it, and plays on with it. */
-function useSoundFollows(run: Run<FuryTypes>, sound: FurySound) {
-  useEffect(
-    () =>
-      run.status.subscribe((status) => {
-        void (status.kind === 'paused' ? sound.pause() : sound.resume());
-      }),
-    [run, sound],
-  );
 }
 
 /** The save before its latest banking, and now: a death's record is the score against the one before. */
@@ -165,13 +152,12 @@ function failure(status: RunStatus | null) {
 
 /** What covers the canvas while a run plays: the pause button and menu, the perks, the results. */
 function RunScreens(props: ArenaProps & { run: Run<FuryTypes> }) {
-  const { run, sound } = props;
+  const { run } = props;
   const status = useSignal(run.status);
   const screen = useSignal(run.screen);
   const ui = useGame(run, whole);
   const banked = useBanked(run);
   const dead = useDeathHeld(screen, ui?.state ?? null);
-  useSoundFollows(run, sound);
   failure(status);
   if (ui === null || status?.kind === 'loading')
     return <p className="fury-loading">Sharpening hooves…</p>;

@@ -15,7 +15,6 @@ files:
   - 'packages/*/src/**'
   - 'games/*/src/**'
 ignores:
-  - 'games/fury/src/legacy/**'
   - 'packages/render/src/**'
   - 'games/fury/src/view/arena/ground.ts'
   - 'games/fury/src/view/gore.ts'

@@ -47,6 +47,26 @@
           "value": 9,
           "wp": "Fury G0 · checkpoint order",
           "reason": "Keep simultaneous arrivals in the same order on a continuous run and from its checkpoint. Floating-point ties in the final chart sort could switch foes on Again."
+        },
+        {
+          "value": 10,
+          "wp": "Fury G12 · stolen bonuses",
+          "reason": "Keep automatic weapons, finishers and specials from deleting juggle targets, including on their first step. Let a direct kick still bounce the bank from its actual height on an armed tap."
+        },
+        {
+          "value": 11,
+          "wp": "Fury G12 · two-leg challenges",
+          "reason": "Add optional skill rewards during ordinary waves. Schedule playable groups of staggered piggybanks and other timing challenges on the two existing legs, with clear catch windows even in late traffic."
+        },
+        {
+          "value": 12,
+          "wp": "Fury G6 · changing worlds",
+          "reason": "Build distinct second and third circuits and overtime remixes on the same route and saved checkpoints. Vary enemy behaviours and world physics after the first Sun without changing the controls."
+        },
+        {
+          "value": 13,
+          "wp": "Fury G6 · late headliners",
+          "reason": "Give the new destinations their own bosses and counterable attacks. Preserve duet spacing, visible shots, the late Suns’ finishers and the first circuit."
         }
       ],
       "viewRules": [

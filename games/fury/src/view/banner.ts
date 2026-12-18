@@ -102,12 +102,13 @@ export class Banner {
     this.hint.visible = this.hinting && !live;
     if (!live && !this.hint.visible) return;
     const { ui, sky } = layout;
+    const { density } = layout.board;
     const x = (sky.left + sky.right) / 2;
     const width = sky.right - sky.left;
     const room = sky.bottom - sky.top;
     if (this.hint.visible) {
       const y = sky.top + room * 0.5;
-      fitWord(this.hint, x, y, width, Math.min(82 * ui, room));
+      fitWord(this.hint, x, y, width, Math.min(82 * ui, room), density);
       return;
     }
     this.wrap(layout, width);
@@ -117,7 +118,7 @@ export class Banner {
     const squash = Math.max(0, 1 - Math.abs(this.age - 0.11) * 13);
     const size = Math.min(headline * ui, room * (withSub ? 0.6 : 0.87));
     const subtitle = withSub ? Math.min(40 * ui, room * 0.32) : 0;
-    fitWord(this.title, x, 0, width, size);
+    fitWord(this.title, x, 0, width, size, density, 1.24);
     const wide = Math.max(1, this.title.width);
     const impact = 1 + rise * 0.24 - squash * 0.13;
     const tilt = Math.min(0.028 + 0.042 * rise, (room * 0.1) / wide);
@@ -133,7 +134,7 @@ export class Banner {
     this.title.alpha = alpha;
     if (!withSub) return;
     const y = this.title.y + (block + subtitle) * 0.5;
-    fitWord(this.sub, x, y, width, subtitle);
+    fitWord(this.sub, x, y, width, subtitle, density);
     this.sub.alpha = alpha;
   }
 }

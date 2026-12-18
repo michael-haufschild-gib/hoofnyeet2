@@ -64,11 +64,11 @@ class LegPad {
     this.cap.top.addChild(this.stains.view, this.rings, this.arrow, this.word);
   }
 
-  private resize(box: PadBox) {
+  private resize(box: PadBox, density: number) {
     const { w } = box;
     const h = this.cap.faceHeight;
     const x = w * (0.5 - this.side * 0.063);
-    fitWord(this.word, x, h * 0.49, w * 0.69, h * 0.72);
+    fitWord(this.word, x, h * 0.49, w * 0.69, h * 0.72, density);
     this.word.rotation = this.side * 0.024;
     const radius = Math.min(h * 0.19, w * 0.066);
     this.arrow
@@ -107,10 +107,12 @@ class LegPad {
     }
   }
 
-  update(s: FuryState, box: PadBox, lane: Incoming, dt: number) {
+  update(s: FuryState, layout: Layout, lane: Incoming, dt: number) {
     const side = this.side;
+    const box = layout.pads[side === -1 ? 'L' : 'R'];
     if (s.pony.queued[side]?.bided) this.cap.press();
-    if (this.cap.lay(box, side === -1 ? HOOF : YEET, dt)) this.resize(box);
+    if (this.cap.lay(box, side === -1 ? HOOF : YEET, dt))
+      this.resize(box, layout.board.density);
     this.stains.lay(box, this.cap.faceHeight, dt);
     this.word.tint = s.meter.armed ? HOT : 0xffffff;
     const last = s.pony.lastKick;
@@ -204,9 +206,9 @@ export class Pads {
       this.lane.read(s, side, layout.span);
       this.drawMark(side, reach);
       this.warn(side, layout, time);
-      leg.update(s, layout.pads[side === -1 ? 'L' : 'R'], this.lane, dt);
+      leg.update(s, layout, this.lane, dt);
     }
     this.stop = s.stop;
-    this.special.update(s, layout.pads.S, dt);
+    this.special.update(s, layout, dt);
   }
 }

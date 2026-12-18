@@ -1,4 +1,4 @@
-import { Container, Text } from 'pixi.js';
+import { Container, Text, TextStyle } from 'pixi.js';
 import type { Layout } from './stage';
 
 interface Popup {
@@ -44,6 +44,16 @@ const NUDGES = [
 /** Font every in-canvas label is set in. */
 export const DISPLAY_FONT = 'Lilita One, Arial Rounded MT Bold, sans-serif';
 
+/**
+ * Round up to the nearest quarter at the largest displayed size, keeping
+ * thin strokes even on small type. A tier change then needs no repaint.
+ */
+export function rasterLabel(text: Text, peak: number, density: number) {
+  const fitted = Math.ceil(peak * density * 4) / 4;
+  const resolution = Math.min(density, Math.max(0.75, fitted));
+  if (text.resolution !== resolution) text.resolution = resolution;
+}
+
 /** Break a long punchline at its middle word before the type gets too small to read. */
 export function splitCallout(words: string, columns: number) {
   if (words.length <= columns || words.includes('\n')) return words;
@@ -88,6 +98,14 @@ export class Popups {
   private readonly layer: Container;
   private readonly active: Popup[] = [];
   private readonly spare: Text[] = [];
+  private readonly style = new TextStyle({
+    fontFamily: DISPLAY_FONT,
+    fontSize: 40,
+    fill: 0xffffff,
+    stroke: { color: 0x1c0a14, width: 7, join: 'round' },
+    align: 'center',
+    padding: 8,
+  });
   private layout: Layout | null = null;
   private speaking = false;
 
@@ -98,19 +116,7 @@ export class Popups {
   private obtain() {
     const reused = this.spare.pop();
     if (reused) return reused;
-    const text = new Text({
-      text: '',
-      style: {
-        fontFamily: DISPLAY_FONT,
-        fontSize: 40,
-        fill: 0xffffff,
-        stroke: { color: 0x1c0a14, width: 7, join: 'round' },
-        align: 'center',
-        padding: 8,
-      },
-    });
-    text.anchor.set(0.5);
-    return text;
+    return new Text({ text: '', style: this.style, anchor: 0.5 });
   }
 
   /** True when the same words went up a moment ago, here or within `hush`. */
@@ -150,6 +156,7 @@ export class Popups {
       (p.size * 1.2) / 40,
     );
     p.base = peak / 1.2;
+    rasterLabel(text, peak, layout.board.density);
     p.w = w * peak * 0.5;
     p.h = h * peak * 0.5;
     const top = box.top + p.h;

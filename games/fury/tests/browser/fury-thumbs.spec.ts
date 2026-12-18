@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepare, seekTick, startRun } from './fury-fixtures';
-import { applied, layoutOf } from './fury-probes';
+import { applied, turnPhone } from './fury-probes';
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -43,10 +43,7 @@ test('either thumb hits the full width special and the lane taps still kick afte
   }
   await seekTick(page, 4);
   expect(await applied(page)).toEqual(['S', 'S', 'L', 'R', 'L', 'R']);
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect
-    .poll(() => layoutOf(page))
-    .toMatchObject({ width: 844, height: 390 });
+  await turnPhone(page);
   await seekTick(page, 6);
   await page.touchscreen.tap(422, 346);
   await page.touchscreen.tap(770, 346);

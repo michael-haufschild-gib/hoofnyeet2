@@ -35,7 +35,14 @@ export class Captions {
       this.view.text = line;
       this.view.tint = index === 2 ? 0xffe26f : 0xfff3dd;
       const { ui, board } = layout;
-      fitWord(this.view, board.right, board.statusY, board.flank, 22 * ui);
+      fitWord(
+        this.view,
+        board.right,
+        board.statusY,
+        board.flank,
+        22 * ui,
+        board.density,
+      );
       this.view.x -= this.view.width / 2;
     }
     this.view.visible = true;

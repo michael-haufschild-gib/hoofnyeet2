@@ -1,4 +1,4 @@
-import { Container, Graphics, type Text } from 'pixi.js';
+import { CanvasTextMetrics, Container, Graphics, Text } from 'pixi.js';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { rampage } from '../sim/combat/slay';
 import { superName } from '../sim/combat/supers';
@@ -6,10 +6,60 @@ import { RAMPAGE_TIME } from '../sim/tuning';
 import type { Enemy, FuryState } from '../sim/types/types';
 import { fitWord, inkLabel } from './controls/keycap';
 import { Captions } from './gear/captions';
+import { rasterLabel } from './popups';
 import type { Layout } from './stage';
 
 const COMBO_TINTS = [0xffffff, 0xffe066, 0xffa53a, 0xff5a4a, 0xff4fd8];
 const INK = 0x201022;
+const POINTS = new Intl.NumberFormat('en-US');
+
+/** Keep the type in reading order, including repeated figures, and the spares on the same layer. */
+function figure(row: Container<Text>, at: number, char: string) {
+  for (let i = at; i < row.children.length; i += 1) {
+    const child = row.children[i];
+    if (child?.text === char) return row.addChildAt(child, at);
+  }
+  const style = row.children[0]?.style;
+  const glyph = style
+    ? new Text({ text: char, style, anchor: 0.5 })
+    : inkLabel(char, 44);
+  return row.addChildAt(glyph, at);
+}
+
+/**
+ * Pixi shares one texture per character while any copy lives. Redistribute
+ * those glyphs as the score rolls instead of painting the whole number on
+ * each tick. The outline extends beyond each figure's advance only once.
+ */
+function placeScore(row: Container<Text>, value: number, layout: Layout) {
+  const { board, ui } = layout;
+  let x = 0;
+  let width = 0;
+  let height = 0;
+  let index = 0;
+  for (const char of POINTS.format(value)) {
+    const label = figure(row, index++, char);
+    const metrics = CanvasTextMetrics.measureText(char, label.style);
+    label.visible = true;
+    rasterLabel(label, (31 * ui) / metrics.height, board.density);
+    label.x = x + metrics.width / 2;
+    width = x + metrics.width;
+    height = metrics.height;
+    x += metrics.maxLineWidth;
+  }
+  for (let i = index; i < row.children.length; i += 1) {
+    const spare = row.children[i];
+    if (spare) spare.visible = false;
+  }
+  row.pivot.x = width / 2;
+  row.position.set(board.scoreX, board.numbersY);
+  row.scale.set(
+    Math.min(
+      board.scoreSpace / Math.max(width, 1),
+      (31 * ui) / Math.max(height, 1),
+    ),
+  );
+}
 
 /** The name always sits inside its trough, even while the bar is empty. */
 function gauge(
@@ -18,10 +68,11 @@ function gauge(
   x: number,
   y: number,
   width: number,
-  ui: number,
+  layout: Layout,
   fill: number,
   color: number,
 ) {
+  const { ui, board } = layout;
   const h = 22 * ui;
   const r = h * 0.45;
   const w = Math.max(width, 1);
@@ -43,7 +94,14 @@ function gauge(
       2 * ui,
     )
     .fill({ color: 0xffffff, alpha: 0.2 });
-  fitWord(label, x + w / 2, y, Math.max(1, w - 9 * ui), h * 0.93);
+  fitWord(
+    label,
+    x + w / 2,
+    y,
+    Math.max(1, w - 9 * ui),
+    h * 0.93,
+    board.density,
+  );
 }
 
 /**
@@ -53,7 +111,8 @@ function gauge(
 export class Hud {
   readonly view = new Container();
   private readonly level = inkLabel('', 28);
-  private readonly score = inkLabel('', 44);
+  private readonly score = new Container<Text>();
+  private scoreLayout: Layout | null = null;
   private readonly combo = inkLabel('', 46);
   private readonly coins = inkLabel('', 26);
   private readonly bars = new Graphics();
@@ -86,20 +145,20 @@ export class Hud {
     const target = s.tally.score;
     this.rolling += (target - this.rolling) * Math.min(1, dt * 12);
     const value = Math.round(target - this.rolling < 5 ? target : this.rolling);
-    if (value !== this.shown.score) {
+    if (value !== this.shown.score || this.scoreLayout !== layout) {
       this.shown.score = value;
-      this.score.text = value.toLocaleString('en-US');
+      this.scoreLayout = layout;
+      placeScore(this.score, value, layout);
     }
     if (s.tally.coins !== this.shown.coins) {
       this.shown.coins = s.tally.coins;
       this.coins.text = '\u25cf ' + s.tally.coins;
     }
     const { ui, board } = layout;
-    const { left, numbersY: y, head, scoreX, scoreSpace, beforePause } = board;
-    fitWord(this.score, scoreX, y, scoreSpace, 31 * ui);
-    fitWord(this.level, left, y, head, 26 * ui);
+    const { left, numbersY: y, head, density, beforePause } = board;
+    fitWord(this.level, left, y, head, 26 * ui, density);
     this.level.x += this.level.width / 2;
-    fitWord(this.coins, beforePause, y, head, 26 * ui);
+    fitWord(this.coins, beforePause, y, head, 26 * ui, density);
     this.coins.x -= this.coins.width / 2;
   }
 
@@ -122,13 +181,16 @@ export class Hud {
       comboX,
       comboY,
       comboSpace,
-      Math.min(split ? 30 : 34, height) * layout.ui,
+      (split ? 30 : 34) * layout.ui,
+      layout.board.density,
     );
+    const pop = (height * layout.ui) / Math.max(1, this.combo.bounds.height);
+    this.combo.scale.set(Math.min(this.combo.scale.x, pop));
     this.combo.rotation = -0.065 + this.bump * 0.12;
   }
 
   private layMeters(s: FuryState, layout: Layout) {
-    const { board, ui } = layout;
+    const { board } = layout;
     const { left, gaugeY, rageEnd, weaponStart, beforePause } = board;
     const raging = rampage(s);
     const span = RAMPAGE_TIME * s.mods.furyTime;
@@ -141,7 +203,7 @@ export class Hud {
       left,
       gaugeY,
       rageEnd - left,
-      ui,
+      layout,
       fill,
       0xee3f85,
     );
@@ -155,7 +217,7 @@ export class Hud {
       weaponStart,
       gaugeY,
       beforePause - weaponStart,
-      ui,
+      layout,
       armed ? 1 : s.meter.meter,
       0xff8d20,
     );
@@ -185,7 +247,7 @@ export class Hud {
       x,
       layout.board.statusY,
       layout.board.flank,
-      layout.ui,
+      layout,
       ratio,
       ratio <= 0.5 ? 0xff3a3a : 0xc8203a,
     );
@@ -214,7 +276,14 @@ export class Hud {
     this.mood.visible =
       !bosses && !!this.mood.text && !this.captions.view.visible;
     if (this.mood.visible) {
-      fitWord(this.mood, right, statusY, flank, 22 * layout.ui);
+      fitWord(
+        this.mood,
+        right,
+        statusY,
+        flank,
+        22 * layout.ui,
+        layout.board.density,
+      );
       this.mood.x -= this.mood.width / 2;
     }
   }

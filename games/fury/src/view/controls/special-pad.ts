@@ -1,6 +1,5 @@
 import { Graphics, Sprite } from 'pixi.js';
 import { SPECIALS } from '../../content/specials';
-import type { PadBox } from '../../controls';
 import {
   nextSpecial,
   specialCharge,
@@ -9,6 +8,7 @@ import {
 import { SPECIAL_COST, type SpecialId } from '../../sim/types/special';
 import type { FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import type { Layout } from '../stage';
 import { fitWord, Keycap, inkLabel } from './keycap';
 
 const COLORS = {
@@ -47,13 +47,13 @@ export class SpecialPad {
   }
 
   /** A spent move stays on the pad until its last hit lands. */
-  update(s: FuryState, box: PadBox, dt: number) {
+  update(s: FuryState, layout: Layout, dt: number) {
     const current = s.meter.special;
     const move = current?.id ?? nextSpecial(s);
     const amount = specialCharge(s);
     const state = keyState(s, amount);
     if (state === 'firing' && this.state !== state) this.cap.press();
-    const changed = this.cap.lay(box, COLORS[state], dt);
+    const changed = this.cap.lay(layout.pads.S, COLORS[state], dt);
     if (state === 'ready' && this.state !== state) this.lift = 1;
     else if (amount > this.amount && this.amount >= 0) this.lift = 0.42;
     if (
@@ -65,7 +65,7 @@ export class SpecialPad {
       this.move = move;
       this.amount = amount;
       this.state = state;
-      this.paint(box, move);
+      this.paint(layout, move);
     }
     this.lift = Math.max(0, this.lift - dt * 3.6);
     const pop = Math.sin(this.lift * Math.PI);
@@ -73,8 +73,8 @@ export class SpecialPad {
     this.icon.rotation = -0.12 + pop * 0.32;
   }
 
-  private paint(box: PadBox, id: SpecialId) {
-    const { w } = box;
+  private paint(layout: Layout, id: SpecialId) {
+    const { w } = layout.pads.S;
     const h = this.cap.faceHeight;
     this.icon.texture = this.art.stunt(id);
     const icon = Math.min(w * 0.29, h * 0.94);
@@ -90,7 +90,7 @@ export class SpecialPad {
     this.caption.text = titled ? name : count + (slim ? '' : ' KICKS');
     this.caption.tint = titled ? 0xffffff : 0xffdf83;
     this.title.tint = this.state === 'ready' ? 0xfff5cb : 0xffffff;
-    this.layType(center, width, h, slim, titled);
+    this.layType(center, width, h, slim, titled, layout.board.density);
   }
 
   private layType(
@@ -99,6 +99,7 @@ export class SpecialPad {
     h: number,
     slim: boolean,
     titled: boolean,
+    density: number,
   ) {
     this.steps.clear();
     if (slim && !titled) {
@@ -108,6 +109,7 @@ export class SpecialPad {
         h * 0.42,
         width * 0.68,
         h * 0.66,
+        density,
       );
       fitWord(
         this.caption,
@@ -115,17 +117,19 @@ export class SpecialPad {
         h * 0.42,
         width * 0.27,
         h * 0.5,
+        density,
       );
       this.drawCharge(center, h, width);
       return;
     }
-    fitWord(this.title, center, h * 0.335, width * 0.96, h * 0.48);
+    fitWord(this.title, center, h * 0.335, width * 0.96, h * 0.48, density);
     fitWord(
       this.caption,
       center,
       h * (titled ? 0.72 : 0.655),
       width * 0.96,
       h * (titled ? 0.39 : 0.29),
+      density,
     );
     if (!titled) this.drawCharge(center, h, width);
   }

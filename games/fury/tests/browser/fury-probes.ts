@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Layout } from '../../src/view/stage';
-import { callFury, furyState } from './fury-fixtures';
+import { callFury, expect, furyState } from './fury-fixtures';
 
 /** Keeps each renderer on window.__renderers through Pixi's devtools hook. */
 export async function noteRenderers(context: BrowserContext) {
@@ -178,4 +178,12 @@ export function trackPrints(page: Page) {
       .filter((label) => label.includes(':ground:'))
       .map((label) => label.split(':').at(-1));
   });
+}
+
+/** Rotate a held portrait run to landscape and let the host lay out the new canvas. */
+export async function turnPhone(page: Page) {
+  const size = { width: 844, height: 390 };
+  await page.setViewportSize(size);
+  await expect.poll(() => layoutOf(page)).toMatchObject(size);
+  return size;
 }

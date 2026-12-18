@@ -62,7 +62,14 @@ export class TapeView {
     const gap = pad.y - ground;
     const h = Math.min(gap - 2, (portrait ? 26 : 22) * ui);
     const y = pad.y - Math.min((h + 2) * 0.9, gap / 2);
-    fitWord(text, pad.x + pad.w / 2, y, pad.w - 8 * ui, h);
+    fitWord(
+      text,
+      pad.x + pad.w / 2,
+      y,
+      pad.w - 8 * ui,
+      h,
+      layout.board.density,
+    );
   }
 
   /** Redraws the tape for this frame. */

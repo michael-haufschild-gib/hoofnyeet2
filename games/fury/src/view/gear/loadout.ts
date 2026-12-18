@@ -81,7 +81,7 @@ export class Loadout {
     if (hidden <= 0) return;
     this.extra.text = '+' + hidden;
     const x = board.left + board.flank - 13 * ui;
-    fitWord(this.extra, x, board.statusY, 28 * ui, 20 * ui);
+    fitWord(this.extra, x, board.statusY, 28 * ui, 20 * ui, board.density);
   }
 
   /** Boss gauges take the same space. A jump still runs out while its icon is hidden. */

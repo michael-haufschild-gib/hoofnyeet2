@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { PadBox } from '../../controls';
-import { DISPLAY_FONT } from '../popups';
+import { DISPLAY_FONT, rasterLabel } from '../popups';
 
 const INK = 0x210e21;
 
@@ -27,11 +27,14 @@ export function fitWord(
   y: number,
   w: number,
   h: number,
+  density: number,
+  stretch = 1,
 ) {
   text.position.set(x, y);
-  const width = text.width / text.scale.x;
-  const height = text.height / text.scale.y;
-  text.scale.set(Math.min(w / Math.max(width, 1), h / Math.max(height, 1)));
+  const width = Math.max(text.bounds.width, 1);
+  const height = Math.max(text.bounds.height, 1);
+  text.scale.set(Math.min(w / width, h / height));
+  rasterLabel(text, text.scale.x * stretch, density);
 }
 
 /** A sprung arcade key. Its face travels down into its rim on a press. */

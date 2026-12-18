@@ -31,6 +31,8 @@ export function fitScoreboard(view: ViewportInfo, ui: number) {
   const numbersY = top + 15 * ui;
   const statusY = top + 73 * ui;
   return {
+    // The host draws at most 2 device pixels per CSS pixel, even at its best tier.
+    density: Math.min(view.dpr, 2),
     split,
     left,
     right,

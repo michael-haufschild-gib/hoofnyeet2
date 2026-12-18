@@ -8,7 +8,7 @@ import {
   seekTick,
   startRun,
 } from './fury-fixtures';
-import { layoutOf } from './fury-probes';
+import { turnPhone } from './fury-probes';
 
 /** Lose WebGL mid-fight and make the first repair fail, forcing the host onto a fresh canvas. */
 async function replaceCanvas(page: Page) {
@@ -59,7 +59,7 @@ test('a fight restored onto a new canvas resumes in place and fills the screen a
   const recovered = await replaceCanvas(page);
   const size = { width: 844, height: 390 };
   await page.setViewportSize(size);
-  await expect.poll(() => layoutOf(page)).toMatchObject(size);
+  await expect.poll(() => turnPhone(page)).toMatchObject(size);
   await page.getByRole('button', { name: 'Back to the violence' }).click();
   await runPlaying(page);
   expect((await furyState(page)).step).toBe(330);

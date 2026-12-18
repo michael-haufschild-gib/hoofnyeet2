@@ -21,6 +21,13 @@ function keyed(cell, [gap, x1, x2, x3, x4]) {
 const sheets = {
   'flying-pigs': keyed(192, [478, 507, 1013, 484, 1004]),
   'skill-acts': keyed(192, [502, 541, 981, 490, 1007]),
+  bearers: keyed(192, [484, 525, 1008, 488, 991]),
+  carried: keyed(192, [478, 514, 1030, 496, 980]),
+  springs: keyed(192, [479, 489, 967, 498, 941]),
+  sprung: keyed(192, [455, 494, 1010, 476, 980]),
+  pals: keyed(192, [488, 525, 1016, 494, 987]),
+  pals2: keyed(192, [477, 525, 982, 473, 987]),
+  bellows: keyed(192, [485, 530, 975, 493, 947]),
   mugshots: {
     cell: 192,
     quality: 92,

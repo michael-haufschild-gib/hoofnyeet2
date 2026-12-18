@@ -308,11 +308,29 @@ void test('the flying banks and sideshow prizes fill two clean grids under 100 K
   }
 });
 
-void test('each moving prize keeps four clear pixels all around each moving part', async () => {
-  for (const sheet of ['cast/tongues', 'cast/spares']) {
+void test('all moving props and prizes have four clear pixels around every joint', async () => {
+  for (const sheet of ['cast/tongues', 'cast/spares', 'cast/workshop']) {
     assert.deepEqual(await inspectCells(sheet, 144, 4, 3, 0.04), [576, 432]);
     assert.ok(
       (await fs.stat('public/arcade/' + sheet + '.webp')).size < 112 * 1024,
+    );
+  }
+});
+
+void test('all 42 local performers and their loose props have six distinct cells per page with four clear pixels around them', async () => {
+  const troupe = [
+    'bearers',
+    'carried',
+    'pals',
+    'pals2',
+    'springs',
+    'sprung',
+    'bellows',
+  ] as const;
+  for (const page of troupe) {
+    assert.deepEqual(await checkGrid(page), [576, 384]);
+    assert.ok(
+      (await fs.stat('public/arcade/' + page + '.webp')).size < 100 * 1024,
     );
   }
 });

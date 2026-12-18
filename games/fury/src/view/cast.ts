@@ -145,12 +145,19 @@ export class CastView {
   }
 
   private join(e: Enemy, undead: boolean) {
+    const prior = this.members.get(e.uid);
+    if (prior) {
+      if (prior.actor === e.actor) return prior;
+      // A discharged spring keeps its ticket for the catch on the far side.
+      this.drop(e.uid);
+    }
     const def = actorDef(e.actor);
     const player = this.picture(e);
     const sprite = player instanceof Player ? player.view : player;
     if (player instanceof Sprite) player.anchor.set(0.5);
     const shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
     const lane = ((e.uid * 7) % 5) * 3;
+    sprite.label = e.actor;
     sprite.zIndex = e.kind === 'boss' ? 3 : lane;
     this.layer.addChild(sprite);
     this.shadows.addChild(shadow);
@@ -240,7 +247,7 @@ export class CastView {
     for (const e of s.enemies) {
       seen.add(e.uid);
       const undead = e.kind === 'boss' && e.actor === guest;
-      const member = this.members.get(e.uid) ?? this.join(e, undead);
+      const member = this.join(e, undead);
       const { player, sprite } = member;
       member.flash = Math.max(0, member.flash - dt);
       sampleEnemy(e, time, this.at);

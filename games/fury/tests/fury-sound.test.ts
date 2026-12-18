@@ -22,12 +22,8 @@ import {
   FakeHaptics,
 } from '../../../packages/testkit/src/index';
 import { FuryAudio } from '../src/audio/audio';
-import {
-  FURY_CUES,
-  FURY_SOUNDS,
-  type FuryCue,
-  ponyCue,
-} from '../src/audio/cues';
+import { FURY_CUES, type FuryCue, ponyCue } from '../src/audio/cues';
+import { FURY_SOUNDS } from '../src/audio/ids';
 import { FuryCues } from '../src/audio/player';
 import { PONY_MOVES } from '../src/rigs/pony-moves';
 import { type FuryAction, furySim } from '../src/sim/def';
@@ -87,12 +83,12 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('every rule of FURY_CUES, 141 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
+void test('every rule of FURY_CUES, 142 of them, plays an effect FURY_SOUNDS loads before the first wave, so no cue finds its sound missing', () => {
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    141,
+    142,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
@@ -266,4 +262,61 @@ void test('a cue with a buzz pulses the phone while effects are on and not once 
   p.cues.play('hurt');
   p.cues.play('seat-impact');
   assert.deepEqual(p.haptics.pulses, [[70, 40, 90], 14, 48]);
+});
+
+void test('the four new arrivals tick on their real beat and a discharged spring does not oink like a pig', () => {
+  const { s, due } = arrivalDue();
+  const first = s.enemies[0];
+  if (!first) throw new Error('missing first arrival');
+  for (const kind of ['bearer', 'tandem', 'bellows', 'spring'] as const) {
+    first.kind = kind;
+    assert.deepEqual(
+      FURY_CUES.ahead?.(s, s.time, s.time + CUE_LOOKAHEAD_S),
+      due,
+    );
+  }
+  first.kind = 'pinata';
+  first.actor = 'velvetHat';
+  const { stage, flip } = FURY_CUES.on;
+  if (!stage || !flip) throw new Error('missing spring cue');
+  const pin = { uid: first.uid, side: first.side };
+  const at = { cue: 'spring', key: '4', whenS: 0 };
+  const rng = stream(3, 'spring', 4);
+  const sound = planCue(flip, { ...pin, type: 'flip', coins: 3 }, s, at, rng);
+  assert.equal(sound, null);
+  const acts = [
+    'lift',
+    'gust',
+    'shove',
+    'spring',
+    'press',
+    'yank',
+    'carry',
+    'pop',
+  ] as const;
+  const sounds = acts.map(
+    (action) =>
+      planCue(
+        stage,
+        { ...pin, type: 'stage', action, source: 1, x: 200, y: 140 },
+        s,
+        at,
+        rng,
+      )?.sound,
+  );
+  assert.deepEqual(sounds, [
+    'up-yours',
+    'air-biscuit',
+    'air-biscuit',
+    'snaps',
+    'overbite',
+    'pull-out',
+    'woodbreak',
+    'bone-pop',
+  ]);
+  for (const sound of sounds)
+    assert.equal(
+      FURY_SOUNDS.find((id) => id === sound),
+      sound,
+    );
 });

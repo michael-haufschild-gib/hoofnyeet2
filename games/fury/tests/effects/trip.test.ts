@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import { realmArt, standardRoute } from '../../src/sim/content/realms';
+import { Litter } from '../../src/view/arena/litter';
+import { createFury } from '../../src/sim/sim';
+import { actorDef } from '../../src/sim/content/roster';
+import { CastView } from '../../src/view/cast';
+import { marchingSheep } from '../combat/entrants';
 import { FuryArt } from '../../src/view/art';
 import { BANNER_PILOT } from '../../src/view/arena/flyby';
 
@@ -77,4 +82,48 @@ void test('a discarded preload cannot repopulate a closed road or poison the ret
   art.dispose();
   await art.load(FARM);
   assert.equal(art.get(FARM).width, 1);
+});
+
+void test('the second tour loads both ends of a new act and turns a spring into its hat without replacing its ticket', async (t) => {
+  const art = theatre(t);
+  await art.prepareStop(ROUTE, 12);
+  assert.equal(art.actor('pallboar').width, 192);
+  assert.equal(art.actor('coffinLid').width, 192);
+  assert.equal(art.actor('debtMint').width, 1);
+  await art.prepareStop(ROUTE, 13);
+  assert.equal(art.actor('goldMint').width, 192);
+  assert.equal(art.actor('debtMint').width, 192);
+  await art.prepareStop(ROUTE, 14);
+  const actors = new Litter().view;
+  const floor = new Litter().view;
+  const cast = new CastView(actors, floor, art);
+  const s = createFury({ seed: 11 });
+  const hero = marchingSheep(s, 0, 1);
+  hero.kind = 'spring';
+  hero.actor = 'graveMole';
+  cast.update(s, 0, 0, 335);
+  const original = actors.children.find((x) => x.label === 'graveMole');
+  assert.equal(cast.where(hero.uid)?.h, actorDef('graveMole').h);
+  hero.kind = 'pinata';
+  hero.actor = 'velvetHat';
+  cast.update(s, 0.02, 0.02, 335);
+  assert.equal(cast.where(hero.uid)?.h, actorDef('velvetHat').h);
+  assert.equal(original?.destroyed, true);
+  assert.equal(
+    actors.children.filter((x) => x.label === 'velvetHat').length,
+    1,
+  );
+  assert.equal(floor.children.length, 1);
+  cast.clear();
+  assert.equal(floor.children.length, 0);
+  actors.destroy({ children: true });
+  floor.destroy({ children: true });
+});
+
+void test('the first overtime farm stop brings travelling acts from a different world', async (t) => {
+  const art = theatre(t);
+  await art.prepareStop(ROUTE, 36);
+  assert.equal(art.actor('stuffedHen').width, 192);
+  assert.equal(art.actor('stuffedDuck').width, 192);
+  assert.equal(art.actor('coffinLid').width, 1);
 });

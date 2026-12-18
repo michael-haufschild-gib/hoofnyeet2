@@ -1,6 +1,6 @@
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
-import { FURY_SOUNDS } from '../audio/cues';
+import { FURY_SOUNDS } from '../audio/ids';
 import { TRACKS, type TrackId } from '../sim/chart/music';
 import { realmAt, standardRoute } from '../sim/content/realms';
 import type { FuryOptions } from '../sim/fresh';
@@ -59,7 +59,9 @@ export async function preloadEverything(kit: FuryKit) {
   const tracks = Object.keys(TRACKS).filter(isTrack);
   const route = standardRoute();
   await Promise.all([
-    ...route.map((_, stop) => kit.art.prepareStop(route, stop)),
+    ...Array.from({ length: route.length * 3 }, (_, stop) =>
+      kit.art.prepareStop(route, stop),
+    ),
     kit.art.prepareActors(['sun']),
     kit.audio.load([...FURY_SOUNDS, ...tracks]),
   ]);

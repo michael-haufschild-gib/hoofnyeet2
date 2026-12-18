@@ -1,3 +1,4 @@
+import { venueAt } from '../../sim/content/venues';
 import { GUESTS } from '../../sim/gear/tourists';
 import {
   realmArt,
@@ -11,7 +12,7 @@ import { actorDef, type ActorId, type SheetId } from '../../sim/content/roster';
 import { tracksideCast } from '../arena/supporters';
 
 /** Grid pages of independently moving body parts. */
-export type PartSheet = 'tongues' | 'spares';
+export type PartSheet = 'tongues' | 'spares' | 'workshop';
 
 /** The one sheet shared by every part of three four-piece characters. */
 export function costumePath(sheet: PartSheet) {
@@ -56,6 +57,12 @@ function realmCast(realm: RealmDef): ActorId[] {
 export function stopArt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
   const paths = new Set(realmCast(realm).map(actorPath));
+  const { resident } = venueAt(route, stop);
+  if (resident) {
+    paths.add(costumePath('workshop'));
+    paths.add(actorPath(resident.actor));
+    if (resident.partner) paths.add(actorPath(resident.partner));
+  }
   if (stop > 0) paths.add(costumePath('spares'));
   if (stop >= 2 && stop % 2 === 0) {
     paths.add(sheetPath('skill-acts'));

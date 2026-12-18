@@ -29,6 +29,7 @@ import { HatTower, hatPath } from './gear/hats';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
+import { StrikingHoof } from './pony/strike';
 import { Aura } from './shaders/aura';
 
 /** What a gone pony's moves raise. */
@@ -99,6 +100,7 @@ export class PonyView {
   readonly pose: Pose;
   private readonly drawn: RigView;
   private readonly moves: PonyMoves;
+  private readonly feet: Record<Side, StrikingHoof>;
   private readonly layer: ReturnType<typeof ponyPoseLayer>;
   private readonly solve: ReturnType<typeof ponyGround>;
   private readonly extras: ReturnType<typeof extraTargets>;
@@ -144,6 +146,10 @@ export class PonyView {
     this.aura = new Aura(painter ?? null, scope);
     const pictures = new PonyArt(art, painter ?? null);
     this.drawn = new RigView(this.rig, pictures.frame, scope);
+    this.feet = {
+      [-1]: new StrikingHoof(-1, this.rig, this.pose, this.drawn.view, scope),
+      1: new StrikingHoof(1, this.rig, this.pose, this.drawn.view, scope),
+    };
     this.view.once('destroyed', () => scope.dispose());
     this.moves = new PonyMoves(this.rig);
     this.layer = ponyPoseLayer(this.rig);
@@ -186,7 +192,18 @@ export class PonyView {
 
   /** Each limb reacts to its own event, even if the other fires in the same tick. */
   kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
+    this.feet[ev.side].interrupt(s.time);
     this.moves.attacks.kick(s, ev);
+  }
+
+  /** Last drawn hip before stretching, in lane coordinates. Read it before placing the blow. */
+  hip(side: Side): Readonly<{ x: number; y: number }> {
+    return this.feet[side].hip;
+  }
+
+  /** Plant a shoe at this point on the victim. Keep the original tick's time as it deforms. */
+  strike(side: Side, x: number, y: number, at: number) {
+    this.feet[side].strike(x, y, at);
   }
 
   /** Starts the stagger and flinch on the tick of a hit, away from the attacker. */
@@ -230,6 +247,8 @@ export class PonyView {
     if (coat === this.coat) return;
     this.coat = coat;
     this.drawn.skin(composeSkin(this.rig, [coat]));
+    this.feet[-1].dress();
+    this.feet[1].dress();
   }
 
   /** Eases the swagger in and out with the rampage, lets a burst die down and the coat soak up the level's blood. */
@@ -265,6 +284,8 @@ export class PonyView {
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift, stain });
     this.solve(this.pose, s.meter.special?.id === 'quake');
+    this.feet[-1].apply(this.pose, time);
+    this.feet[1].apply(this.pose, time);
     this.drawn.apply(this.pose);
     const w = this.pose.world;
     const o = this.body;

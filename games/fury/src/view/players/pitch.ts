@@ -1,5 +1,7 @@
 import { ease } from '../../../../../packages/core/src/index';
 import { lobSpan } from '../../sim/combat/scripts';
+import { THROW_FROM } from '../../sim/chart/compose';
+import { laneDepth, laneRise } from './runway';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
 import type { FuryArt } from '../art';
@@ -70,7 +72,7 @@ export class Pitch {
 }
 
 /**
- * Rejoin the scheduled arc before the hoof. Spending the horizontal
+ * Rejoin the scheduled arc at the hoof. Spending the horizontal
  * correction early can send a round backwards through its thrower.
  * @hot
  */
@@ -79,9 +81,11 @@ export function carryLob(
   time: number,
   pin: Release,
   at: { x: number; y: number },
+  span: number,
 ) {
   if (e.path.type !== 'lob') return;
-  const through = (time - e.born) / e.path.span;
-  at.x += pin.x * Math.max(0, 1 - through / 0.8);
-  at.y -= pin.y * (1 - ease.smoothstep(through / 0.43));
+  const through = (time - e.born) / (e.at - e.born);
+  const turn = laneDepth(span, THROW_FROM);
+  at.x += (pin.x - e.side * turn) * Math.max(0, 1 - through);
+  at.y -= (pin.y - laneRise(turn)) * (1 - ease.smoothstep(through / 0.43));
 }

@@ -10,6 +10,7 @@ import type { FuryEvent } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import type { Card } from '../../src/view/banner';
 import { directCombat } from '../../src/view/director';
+import { Blows } from '../../src/view/players/impact';
 import type { Show } from '../../src/view/show';
 import { directShow } from '../../src/view/showrunner';
 import { marchingSheep } from '../combat/entrants';
@@ -39,7 +40,7 @@ function audience() {
       props: { smash: () => [] },
       crowd: { splash: quiet, rave: quiet },
     },
-    cast: { take: () => null },
+    cast: { blows: new Blows(), where: () => null, take: () => null },
     pads: { splash: quiet },
     pony: { burst: quiet },
     ink: { impact: quiet, flash: quiet },

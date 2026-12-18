@@ -1,5 +1,28 @@
 import { ease } from '../../../../../packages/core/src/index';
+import type { EnemyPlacement } from '../../sim/combat/paths';
+import type { ActorDef } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
+
+/** Vertical lift and tilt a gait adds on top of where the attacker stands (`at`). */
+export function gaitPose(
+  def: ActorDef,
+  e: Enemy,
+  at: EnemyPlacement,
+  time: number,
+) {
+  const stride = at.d / 44;
+  const wobble = Math.sin(stride * Math.PI);
+  if (def.gait === 'hop')
+    return { lift: Math.abs(wobble) * 24, tilt: wobble * 0.1 };
+  if (def.gait === 'roll') return { lift: 0, tilt: at.x / (def.h * 0.5) };
+  if (def.gait === 'fly')
+    return { lift: 26 + Math.sin(time * 5 + e.uid) * 9, tilt: wobble * 0.05 };
+  if (def.gait === 'float')
+    return { lift: 12 + Math.sin(time * 2.6 + e.uid) * 8, tilt: wobble * 0.04 };
+  if (def.gait === 'drive')
+    return { lift: Math.abs(Math.sin(time * 31)) * 1.5, tilt: 0 };
+  return { lift: Math.abs(wobble) * 7, tilt: wobble * 0.08 };
+}
 
 /** Momentum follows the throw, even as the body crosses over Buttercup. @hot */
 export function flightTurn(e: Enemy, time: number, tilt: number) {
@@ -30,7 +53,7 @@ export function windingUp(e: Enemy, time: number) {
 const UNDEAD = 0x8fe07a;
 
 /** What colour an attacker is when nothing is making it blink. */
-function restTint(e: Enemy, member: { undead: boolean; flash: number }) {
+function restTint(e: Enemy, member: { undead: boolean }) {
   if (e.hard) return TINNED;
   if (e.kind === 'tank' && e.hp < e.maxHp)
     return e.hp === 1 ? 0xd08a8a : 0xeab4b4;
@@ -38,12 +61,7 @@ function restTint(e: Enemy, member: { undead: boolean; flash: number }) {
 }
 
 /** The run-up carries a steady colour so the pose is readable in motion. */
-export function tintFor(
-  e: Enemy,
-  member: { undead: boolean; flash: number },
-  time: number,
-) {
-  if (member.flash > 0) return 0xff8a8a;
+export function tintFor(e: Enemy, member: { undead: boolean }, time: number) {
   if (windingUp(e, time)) return member.undead ? 0xc0ffa8 : 0xffb79f;
   return restTint(e, member);
 }

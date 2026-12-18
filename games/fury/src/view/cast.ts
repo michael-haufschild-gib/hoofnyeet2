@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import { type EnemyPlacement, sampleEnemy } from '../sim/combat/paths';
 import { SUN_LAP } from './arena/doom';
@@ -8,11 +8,15 @@ import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
-import { alleyDepth, alleyRise, alleyScale } from './players/alley';
+import { alleyRise, alleyScale } from './players/alley';
+import { approachDepth, laneRise } from './players/runway';
+import { fallen, type Remains } from './players/fall';
+import { Blows, type Collision } from './players/impact';
+import type { PonyView } from './pony-view';
 import { wardrobe } from './players/pages';
 import { Player } from './players/player';
 import { carryLob, Pitch, type Release } from './players/pitch';
-import { cloakAlpha, flightTurn, tintFor } from './players/motion';
+import { cloakAlpha, flightTurn, gaitPose, tintFor } from './players/motion';
 import { Tethers } from './players/tethers';
 import { PERFORMERS } from './players/roles';
 import { SunDisc } from './shaders/sun';
@@ -27,39 +31,10 @@ interface Member {
   def: ActorDef;
   /** Lane offset towards the camera, so a crowd does not stack on one line. */
   lane: number;
-  /** Seconds of white flash left after taking a hit. */
-  flash: number;
   /** A boss that has already been yeeted once and looks it. */
   undead: boolean;
   x: number;
   y: number;
-}
-
-/** What is left of an attacker's sprite when the director takes it away. */
-export interface Remains {
-  texture: Texture;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  flip: number;
-  blood: number;
-}
-
-/** Vertical lift and tilt a gait adds on top of where the attacker stands (`at`). */
-function gaitPose(def: ActorDef, e: Enemy, at: EnemyPlacement, time: number) {
-  const stride = at.d / 44;
-  const wobble = Math.sin(stride * Math.PI);
-  if (def.gait === 'hop')
-    return { lift: Math.abs(wobble) * 24, tilt: wobble * 0.1 };
-  if (def.gait === 'roll') return { lift: 0, tilt: at.x / (def.h * 0.5) };
-  if (def.gait === 'fly')
-    return { lift: 26 + Math.sin(time * 5 + e.uid) * 9, tilt: wobble * 0.05 };
-  if (def.gait === 'float')
-    return { lift: 12 + Math.sin(time * 2.6 + e.uid) * 8, tilt: wobble * 0.04 };
-  if (def.gait === 'drive')
-    return { lift: Math.abs(Math.sin(time * 31)) * 1.5, tilt: 0 };
-  return { lift: Math.abs(wobble) * 7, tilt: wobble * 0.08 };
 }
 
 /** The helmet worn by attackers that machines and blasts cannot kill. */
@@ -70,6 +45,7 @@ const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot', 'pinata'];
 
 /** Sprites for everyone the simulation currently has in play. */
 export class CastView {
+  readonly blows = new Blows();
   private readonly members = new Map<number, Member>();
   private readonly seen = new Set<number>();
   private readonly lit = new Set<number>();
@@ -119,7 +95,7 @@ export class CastView {
     sprite.zIndex = e.kind === 'boss' ? 3 : lane;
     this.layer.addChild(sprite);
     this.shadows.addChild(shadow);
-    const at = { flash: 0, x: 0, y: 0 };
+
     const member = {
       sprite,
       player,
@@ -130,7 +106,8 @@ export class CastView {
       def,
       lane,
       undead,
-      ...at,
+      x: 0,
+      y: 0,
     };
     this.members.set(e.uid, member);
     return member;
@@ -168,24 +145,31 @@ export class CastView {
       sprite.texture = this.art.actor(e.actor);
   }
 
-  private pose(e: Enemy, member: Member, time: number, image: Sprite) {
+  private pose(
+    e: Enemy,
+    member: Member,
+    time: number,
+    image: Sprite,
+    span: number,
+  ) {
     const { sprite, shadow, def } = member;
     const at = this.at;
     const gait = gaitPose(def, e, at, time);
-    const grow = Math.min(1, (time - e.born) / 0.18);
+    const grow = e.kind === 'shot' ? 1 : Math.min(1, (time - e.born) / 0.18);
     const tall = def.h * e.size;
     const scale = (tall / Math.max(1, image.texture.height)) * grow;
     const faceTo: Side = at.side === 1 ? -1 : 1;
     const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
     sprite.scale.set(scale * flip, scale);
-    const jolt = member.flash > 0 ? Math.sin(time * 90) * 5 : 0;
-    member.x = at.x + jolt;
-    member.y = -(at.y + gait.lift + tall * 0.47) + member.lane;
+    const depth = approachDepth(e, span, at.d);
+    const floor = member.lane - laneRise(depth);
+    member.x = at.x - at.side * depth;
+    member.y = -(at.y + gait.lift + tall * 0.47) + floor;
     sprite.position.set(member.x, member.y);
     sprite.rotation = flightTurn(e, time, gait.tilt * flip);
     const height = at.y + gait.lift;
     const size = (tall / 110) * Math.max(0.35, 1 - height / 420);
-    shadow.position.set(at.x, member.lane);
+    shadow.position.set(member.x, floor);
     shadow.scale.set(size);
   }
 
@@ -200,17 +184,17 @@ export class CastView {
     const { sprite, shadow, def } = member;
     const at = this.at;
     const rolling = e.actor === 'gutterBall' || e.actor === 'pulletPin';
-    const depth = rolling ? alleyDepth(span, at.d) : 0;
-    const tall = def.h * e.size * alleyScale(depth);
+    const depth = approachDepth(e, span, at.d);
+    const tall = def.h * e.size * (rolling ? alleyScale(depth) : 1);
     const scale = tall / 100;
     const flip = actor.facing === at.side ? -1 : 1;
     const yaw =
       e.path.type === 'arc' ? 0.66 + 0.34 * ease.smoothstep(at.d / 61) : 1;
-    const floor = member.lane - alleyRise(depth);
+    const floor = member.lane - (rolling ? alleyRise(depth) : laneRise(depth));
     if (member.pitch) member.pitch.pose(e, at.d, time, beat);
     else if (e.path.type === 'lob') actor.flail(time * 2.2);
     else actor.update(e, at.d, time);
-    if (member.release) carryLob(e, time, member.release, at);
+    if (member.release) carryLob(e, time, member.release, at, span);
     member.x = at.x - at.side * depth;
     member.y = floor - at.y - tall * 0.47;
     sprite.position.set(member.x, member.y);
@@ -220,14 +204,67 @@ export class CastView {
     shadow.scale.set((tall / 110) * Math.max(0.26, 1 - at.y / 385));
   }
 
+  private place(
+    s: FuryState,
+    e: Enemy,
+    member: Member,
+    time: number,
+    span: number,
+  ) {
+    const { player, sprite } = member;
+    sampleEnemy(e, time, this.at);
+    if (player instanceof Player)
+      this.perform(e, member, time, player, span, s.grid.beat);
+    else {
+      this.refresh(s, e, player, time);
+      this.pose(e, member, time, player, span);
+    }
+    sprite.alpha = cloakAlpha(e, this.at.d);
+    sprite.tint = tintFor(e, member, time);
+    member.shadow.alpha = 0.3 * sprite.alpha;
+  }
+
+  /** A fast round can already meet a shoe before the next draw. */
+  enter(s: FuryState, uid: number, span: number) {
+    const e = s.enemies.find((n) => n.uid === uid);
+    if (!e) return;
+    const member = this.join(
+      s,
+      e,
+      e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor,
+    );
+    this.place(s, e, member, s.time, span);
+  }
+
+  /** Keep the actor on the strike line until the toe springs back. */
+  contact(pony: PonyView, s: FuryState, ev: Collision) {
+    const member = this.members.get(ev.uid);
+    if (!member) return;
+    const { player, sprite } = member;
+    const flank =
+      player instanceof Player
+        ? player.contact
+        : {
+            x:
+              -ev.side *
+              Math.sign(sprite.scale.x) *
+              player.texture.width *
+              0.27,
+            y: player.texture.height * 0.025,
+          };
+    const survivor =
+      ev.type !== 'hit' && s.enemies.some((e) => e.uid === ev.uid);
+    this.blows.land(member, flank, member.def.h, pony, ev, s.time, survivor);
+  }
+
   /**
    * Matches the sprites to the simulation, each attacker drawn where it
    * stands at `time` (sampleEnemy): the frame's render time, up to a step
    * past the sim's, so attackers move on every display frame, also on one
-   * that steps no tick. `dt` is the time the frame stepped, which hit
-   * flashes and loose helmets run on.
+   * that steps no tick. `dt` is the time the frame stepped, which loose helmets run on.
    */
   update(s: FuryState, time: number, dt: number, span: number) {
+    this.blows.update(s.time, span);
     const seen = this.seen;
     seen.clear();
     this.lit.clear();
@@ -236,25 +273,16 @@ export class CastView {
     const guest = plusOneAt(s.route, s.stop)?.actor;
     for (const e of s.enemies) {
       seen.add(e.uid);
-      const undead = e.kind === 'boss' && e.actor === guest;
-      const member = this.join(s, e, undead);
-      const { player, sprite } = member;
-      member.flash = Math.max(0, member.flash - dt);
-      sampleEnemy(e, time, this.at);
-      if (player instanceof Player)
-        this.perform(e, member, time, player, span, s.grid.beat);
-      else {
-        this.refresh(s, e, player, time);
-        this.pose(e, member, time, player);
+      const held = this.blows.held(e.uid) ? this.members.get(e.uid) : null;
+      const member =
+        held ?? this.join(s, e, e.kind === 'boss' && e.actor === guest);
+      if (!held) {
+        this.place(s, e, member, time, span);
+        this.blows.follow(e.uid);
       }
-      sprite.alpha = cloakAlpha(e, this.at.d);
-      sprite.tint = tintFor(e, member, time);
-      member.shadow.alpha = 0.3 * sprite.alpha;
       this.dress(e, member, burning);
     }
-    for (const uid of this.members.keys()) {
-      if (!seen.has(uid)) this.drop(uid);
-    }
+    this.removeMissing();
     if (s.stop >= s.route.length)
       this.tethers.update(
         this.art,
@@ -296,19 +324,24 @@ export class CastView {
     this.torches.hold(e.uid, member.x, top, tall, lane);
   }
 
+  private removeMissing() {
+    for (const uid of this.members.keys()) {
+      if (!this.seen.has(uid) && !this.blows.busy(uid)) this.drop(uid);
+    }
+  }
+
+  private withdraw(uid: number, member: Member) {
+    this.blows.forget(uid);
+    this.members.delete(uid);
+    this.suns.delete(uid);
+    member.shadow.destroy();
+  }
+
   private drop(uid: number) {
     const member = this.members.get(uid);
     if (!member) return;
+    this.withdraw(uid, member);
     member.sprite.destroy();
-    member.shadow.destroy();
-    this.members.delete(uid);
-    this.suns.delete(uid);
-  }
-
-  /** Flashes an attacker that took a hit and lived. */
-  flash(uid: number) {
-    const member = this.members.get(uid);
-    if (member && !(member.player instanceof Player)) member.flash = 0.16;
   }
 
   /** Where an attacker's sprite is, in world units, if it is on stage. */
@@ -321,40 +354,30 @@ export class CastView {
   release(uid: number) {
     const member = this.members.get(uid);
     if (!member || !(member.player instanceof Player)) return null;
-    this.members.delete(uid);
-    member.shadow.destroy();
+    this.withdraw(uid, member);
     member.sprite.removeFromParent();
     return member.player;
   }
 
   /** Removes an attacker's sprite and returns what the gore needs of it. */
-  take(uid: number): Remains | null {
+  take(uid: number, tumble = false): Remains | null {
     const member = this.members.get(uid);
     if (!member) return null;
-    const { sprite, def, player } = member;
-    // A sun leaves no body behind, only a small mushroom cloud.
-    const solar = this.suns.has(uid);
-    const remains = {
-      texture:
-        solar || player instanceof Player
-          ? this.art.actor(member.actor)
-          : player.texture,
-      x: member.x,
-      y: member.y,
-      width:
-        player instanceof Player
-          ? Math.abs(sprite.scale.x) * 100
-          : Math.abs(sprite.width),
-      height: player instanceof Player ? sprite.scale.y * 100 : sprite.height,
-      flip: Math.sign(sprite.scale.x) || 1,
-      blood: def.blood,
-    };
-    this.drop(uid);
+    const remains = fallen(
+      member.actor,
+      member.player,
+      this.art,
+      this.blows.busy(uid),
+      tumble,
+    );
+    if (remains.player) this.release(uid);
+    else this.drop(uid);
     return remains;
   }
 
   /** Clears the stage between worlds. */
   clear() {
+    this.blows.clear();
     const everyone = [...this.members.keys()];
     for (const uid of everyone) this.drop(uid);
     this.tins.clear();

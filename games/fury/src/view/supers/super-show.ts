@@ -1,6 +1,6 @@
 import { Sprite } from 'pixi.js';
 import type { Side, SuperId } from '../../sim/types/types';
-import type { Remains } from '../cast';
+import type { Remains } from '../players/fall';
 import { Boot } from './boot';
 import { Chipper } from './chipper';
 import { Jaws } from './jaws';

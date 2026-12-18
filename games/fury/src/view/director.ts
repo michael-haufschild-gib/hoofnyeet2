@@ -2,6 +2,7 @@ import { actorDef } from '../sim/content/roster';
 import type { FuryCue } from '../audio/cues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { lootFountain } from './gear/loot';
+import type { Remains } from './players/fall';
 import type { Exit } from './gore';
 import { chainTitle, lastWords, ouch, scolding } from '../content/quips';
 import { toScreen, toUnit, type Show } from './show';
@@ -61,6 +62,7 @@ function onKick(show: Show, s: FuryState, ev: Of<'kick' | 'super'>) {
   show.pony.kick(s, ev);
   show.pads.press(ev.side);
   if (ev.type === 'super') return;
+  show.cast.blows.expect(ev);
   if (ev.grade === 'whiff') {
     onWhiff(show, s, ev);
     return;
@@ -77,6 +79,7 @@ function praise(show: Show) {
 }
 
 function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
+  show.cast.contact(show.pony, s, ev);
   const perfect = ev.grade === 'perfect';
   const where = show.cast.where(ev.uid);
   const top = where ? where.y - where.h * 0.6 : -ev.y - 120;
@@ -88,7 +91,6 @@ function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   if (move) popAt(show, specialHit(show, move, ev), ev.x, top, GOLD, 27, 0.15);
   else if (perfect) popAt(show, praise(show), ev.x, top, GOLD, 30);
   else popAt(show, 'GOOD', ev.x, top, 0xffffff, 20);
-  show.cast.flash(ev.uid);
   show.stage.shake(perfect ? 0.2 : 0.1);
   if (perfect) show.arena.crowd.cheer(ev.x);
 }
@@ -181,24 +183,38 @@ function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
   if (ev.actor === 'sun') supernova(show, at.x, at.y);
 }
 
+function dispatchBody(
+  show: Show,
+  ev: Of<'kill'>,
+  exit: Exit,
+  caught: Remains | null,
+) {
+  show.cast.blows.after(ev.uid, () => {
+    const remains = caught ?? show.cast.take(ev.uid, exit !== 'pop');
+    if (remains && exit !== 'pop')
+      show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
+  });
+}
+
 function onKill(show: Show, ev: Of<'kill'>) {
   if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;
-  if (ev.kind === 'pinata') return prizeFlight(show, ev);
+  if (ev.kind === 'pinata')
+    return show.cast.blows.after(ev.uid, () => prizeFlight(show, ev));
   show.pads.splash(ev.side);
-  const remains = show.cast.take(ev.uid);
+  const spot = show.cast.blows.point(ev.uid) ?? show.cast.where(ev.uid);
   const blood = bloodFor(ev);
-  const x = remains?.x ?? ev.x;
-  const y = remains?.y ?? -ev.y - 50;
+  const x = spot?.x ?? ev.x;
+  const y = spot?.y ?? -ev.y - 50;
   announceKill(show, ev, x, y);
-  if (ev.cause === 'super' && remains && show.supers.feed(remains)) return;
+  const caught = ev.cause === 'super' ? show.cast.take(ev.uid) : null;
+  if (caught && show.supers.feed(caught)) return;
   const mess = messFor(ev);
   const exit = exitFor(show, ev);
   show.gore.spray(x, y, blood, mess.drops, ev.side);
   show.gore.giblets(x, y, blood, mess.gibs, ev.side);
   show.gore.stain(x, 6 + show.roll() * 20, blood, mess.stain);
-  if (remains && exit !== 'pop')
-    show.gore.corpse(remains, exit, ev.side, mess.power);
+  dispatchBody(show, ev, exit, caught);
   wreckTrackside(show, ev, x, exit);
   show.arena.tag(x, 8 + show.roll() * 16);
   show.stage.shake(mess.shake + ev.chain * 0.06);
@@ -243,11 +259,13 @@ function onBlast(show: Show, ev: Of<'blast'>) {
 }
 
 function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
+  show.cast.contact(show.pony, s, ev);
   show.pony.hurt(s, ev);
   show.arena.crowd.cheer(0);
   show.ink.wound();
   show.stage.shake(0.85);
-  show.gore.spray(0, -70, 0xc81e2e, 22, -ev.side);
+  const impact = show.cast.blows.point(ev.uid);
+  show.gore.spray(impact?.x ?? 0, impact?.y ?? -70, 0xc81e2e, 22, -ev.side);
   show.gore.onSmack(-ev.side * 60, -120, 0xc81e2e);
   show.cues.play('hurt');
   show.cues.play('hurt-bleat');
@@ -322,7 +340,12 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
     case 'hit':
       return onHit(show, s, ev);
     case 'shot':
-      return show.cast.fire(s, ev.owner, ev.uid);
+      show.cast.fire(s, ev.owner, ev.uid);
+      return show.cast.enter(s, ev.uid, show.stage.layout.span);
+    case 'bonk':
+    case 'block':
+      show.cast.contact(show.pony, s, ev);
+      return onMisc(show, ev);
     case 'kill':
       return onKill(show, ev);
     case 'blast':

@@ -4,8 +4,7 @@
  * of games/fury/src/view/pony/pivots.ts and the hoof sole of
  * quarry:lib/game/renderer/pony-rig.ts. The setup pose is the pony
  * standing still; ponyPoseLayer adds today's live pose and PONY_MOVES are
- * the keyed moves played on tracks. The mane is painted on the head, so
- * the head's lag is the mane's follow-through.
+ * the keyed moves played on tracks.
  */
 
 import type {
@@ -105,13 +104,40 @@ function legs(coat: PonyCoat): Record<string, RegionAttachment> {
   };
 }
 
-/** Every slot's attachments in one coat. */
-function coatSkin(coat: PonyCoat) {
+// The size of an open mouth, a tongue or a colossal bubble must not
+// decide the size of Buttercup's skull. Measure the brass stud and
+// the width of the cap instead, in each 192 px frame.
+const BRIDLE: Record<PonyFace, readonly [x: number, y: number, cap: number]> = {
+  wail: [82, 84, 97],
+  grin: [75, 87, 101],
+  shades: [73, 88, 102],
+  skull: [77, 89, 99],
+  spring: [64, 86, 96],
+  singed: [67, 103, 95],
+  smirk: [73, 84, 107],
+  strain: [67, 85, 94],
+  cackle: [70, 84, 101],
+  spiral: [73, 86, 100],
+  feral: [75, 79, 101],
+  bubble: [60, 84, 79],
+};
+
+/** The stud of the resting portrait is five pixels left and just under thirteen above the joint. */
+function reaction(frame: string, face: PonyFace): RegionAttachment {
+  const [x, y, cap] = BRIDLE[face];
+  const edge = (38 * 192) / cap;
+  return { ...region(frame, edge, edge, [x / 192, y / 192]), x: -5, y: -12.75 };
+}
+
+/** The default skin holds the setup drawing. Worn coats register the drawings on the bridle. */
+function coatSkin(name: PonyCoat | 'default') {
+  const coat = name === 'default' ? 'buttercup' : name;
+  const offended = coatFrame(coat, ART.offended);
   const faces = PONY_FACES.map((face) => [
     `face:${face}`,
-    face === 'bubble'
-      ? region(coatFrame(coat, `faces/${face}`), 112, 112, [0.4, 0.5])
-      : region(coatFrame(coat, `faces/${face}`), 86, 87),
+    name === 'default'
+      ? region(coatFrame(coat, `faces/${face}`), 86, 87)
+      : reaction(coatFrame(coat, `faces/${face}`), face),
   ]);
   return {
     tail: { tail: region(coatFrame(coat, ART.tail), 43, 65) },
@@ -122,7 +148,14 @@ function coatSkin(coat: PonyCoat) {
     frontLeg2: legs(coat),
     head: {
       head: region(coatFrame(coat, ART.head), 71, 87),
-      'offended-head': region(coatFrame(coat, ART.offended), 71, 66),
+      'offended-head':
+        name === 'default'
+          ? region(offended, 71, 66)
+          : {
+              ...region(offended, 67, 62, [112 / 320, 127 / 296]),
+              x: -5,
+              y: -12.75,
+            },
       ...Object.fromEntries(faces),
     },
   };
@@ -178,7 +211,7 @@ export const PONY: RigDef = {
     drawn('head', 'head'),
   ],
   skins: {
-    default: coatSkin('buttercup'),
+    default: coatSkin('default'),
     ...Object.fromEntries(PONY_COATS.map((coat) => [coat, coatSkin(coat)])),
   },
   clips: {

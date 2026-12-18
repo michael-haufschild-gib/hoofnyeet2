@@ -1,5 +1,5 @@
 import { ease } from '../../../../../packages/core/src/index';
-import { DRIVE_SPAN, DRIVE_SPEED } from '../../sim/tuning';
+import { DRIVE_SPAN, DRIVE_SPEED, STRIKE } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Missile } from '../../sim/types/types';
 import { pictureOf } from '../gear/acts';
 import type { Show } from '../show';
@@ -119,6 +119,24 @@ function spring(show: Show, ev: Contact) {
   });
 }
 
+const TAKEOFF = { time: 0.068, lift: 0, ease: ease.outCubic };
+const VAULT = { time: 0.1, lift: 157, ease: ease.linear };
+
+function turnAt(
+  s: FuryState,
+  pass: number,
+  origin: number,
+  first: Missile | undefined,
+  live?: Missile,
+) {
+  if (live?.bounced) return s.time - pass + (live.end - live.d) / DRIVE_SPEED;
+  // A short return can hit its last victim between two draws. The outbound
+  // drive still records its terminal distance. A purge leaves it unspent.
+  if (live || !first || !s.mods.rubber) return null;
+  if (first.d < first.end && first.pierce > 0) return null;
+  return origin + first.d / DRIVE_SPEED;
+}
+
 /** Follow the ejected load through real hits and retire it as soon as it stops traveling. */
 function fling(show: Show, s: FuryState, ev: Contact) {
   const cargo = show.cast.handOver(ev.uid);
@@ -131,38 +149,43 @@ function fling(show: Show, s: FuryState, ev: Contact) {
   const pass = (s.mods.driveSpan * DRIVE_SPAN) / DRIVE_SPEED;
   const duration = (s.mods.rubber ? 2 : 1) * pass + 0.16;
   const track = (m: Missile) => m.uid === ev.uid;
+  const first = s.missiles.find(track);
+  const origin = s.time - (first?.d ?? 0) / DRIVE_SPEED;
   let start = s.time;
   let last = Math.abs(ev.x);
   let spent = 0;
-  let side = ev.side;
-  let vault = 0;
+  let side: number = ev.side;
+  let arc = TAKEOFF;
   show.extras.play(duration, picture, (k) => {
     if (k === 0) return;
     const missile = s.missiles.find(track);
-    if (missile && missile.side !== side) {
-      // Rubber Bones switches lanes. Vault over Buttercup from the last visible frame.
-      x = picture.x;
+    const turn = turnAt(s, pass, origin, first, missile);
+    if (arc === TAKEOFF && turn !== null) {
+      x =
+        side * Math.min(side * picture.x, show.stage.layout.span + 100 * scale);
       y = picture.y;
-      start = s.time;
-      side = missile.side;
-      vault = 157;
+      start = turn;
+      side = -ev.side;
+      arc = VAULT;
+      last = STRIKE;
+      spent = k + arc.time / duration;
     }
     if (missile) {
       last = missile.d;
-      spent = k;
+      spent = Math.max(spent, k);
     }
-    const coast = (k - spent) * duration;
+    const coast = Math.max(0, k - spent) * duration;
     const at = last + coast * DRIVE_SPEED * 0.78;
     const depth = laneDepth(show.stage.layout.span, at);
-    const t = ease.linear((s.time - start) / 0.068);
-    const fly = ease.outCubic(t);
-    const hop = 4 * vault * t * (1 - t);
+    const t = ease.linear((s.time - start) / arc.time);
+    const fly = arc.ease(t);
+    const hop = 4 * arc.lift * t * (1 - t);
     part.flail(s.time * 2.2);
     picture.position.set(
       x + (side * (at - depth) - x) * fly,
       y + (-47 - laneRise(depth) - y) * fly - 150 * coast - hop,
     );
-    const release = ease.outCubic((k * duration) / 0.068);
+    const release = ease.outCubic((k * duration) / TAKEOFF.time);
     picture.scale.set(
       w + (Math.sign(w) * scale - w) * release,
       h + (scale - h) * release,

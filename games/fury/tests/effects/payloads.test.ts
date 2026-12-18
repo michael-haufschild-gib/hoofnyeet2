@@ -83,21 +83,8 @@ function resident(t: TestContext, level: number, side: Side) {
   draw();
   const body = actors.getChildByLabel(act.actor);
   if (!body) throw new Error('Missing ' + act.actor);
-  return {
-    s,
-    e,
-    act,
-    body,
-    actors,
-    effects,
-    floor,
-    cast,
-    pony,
-    span,
-    kick,
-    draw,
-    show,
-  };
+  const scene = { actors, effects, floor, cast, pony, span };
+  return { ...scene, s, e, act, body, kick, draw, show };
 }
 
 function mounted(t: TestContext, level: number, side: Side) {
@@ -289,11 +276,20 @@ void test('a long drive with Rubber Bones carries one living parcel to the secon
   const { s, kick, draw, load, span, effects } = mounted(t, 28, 1);
   s.mods.rubber = true;
   s.mods.driveSpan = 1.5;
+  const vault = new Set<number>();
   kick();
   for (let i = 0; i < 65; i++) {
     venueTick(s);
-    if (i % 4 === 0) draw();
+    if (i % 4 !== 0) continue;
+    draw();
+    if (s.missiles[0]?.bounced && Math.abs(load.x) < span && load.y < -120)
+      vault.add(Math.sign(load.x));
   }
+  assert.deepEqual(
+    [...vault],
+    [1, -1],
+    'Phone missed a leg of the vault at 30 fps',
+  );
   const rebound = s.missiles.find((m) => m.bounced);
   if (!rebound) throw new Error('Lost rebound');
   assert.equal(rebound.side, -1);
@@ -307,6 +303,29 @@ void test('a long drive with Rubber Bones carries one living parcel to the secon
   for (let i = 0; i < 32; i++) venueTick(s);
   draw();
   assert.equal(load.destroyed, true);
+});
+
+void test('a short Rubber Bones return that bowls over two sheep between phone draws still vaults into their lane', (t) => {
+  const { s, kick, draw, load } = mounted(t, 28, 1);
+  s.mods.rubber = true;
+  kick();
+  marchingSheep(s, 0.175, -1);
+  marchingSheep(s, 0.232, -1);
+  let kills = 0;
+  let crossed = false;
+  for (let i = 0; i <= 39; i++) {
+    for (const ev of venueTick(s))
+      if (ev.type === 'kill' && ev.cause === 'drive') kills++;
+    if (i % 6 !== 3) continue;
+    draw();
+    assert.equal(
+      s.missiles.some((m) => m.bounced),
+      false,
+    );
+    if (load.x < 0 && load.alpha > 0.5) crossed = true;
+  }
+  assert.equal(kills, 2);
+  assert.equal(crossed, true);
 });
 
 void test('an elevated rider keeps its grate beneath its projected feet as the geyser opens on a phone', (t) => {

@@ -19,8 +19,8 @@ import {
   DEAD_PONY,
   dressDead,
   GoreWorld,
-  type Throw,
 } from '../../src/view/pony/ragdoll';
+import type { Throw } from '../../src/view/pony/tumble';
 import { stepOnce } from '../support/fury-bot';
 import { compiledPony } from './compiled-pony';
 
@@ -195,5 +195,31 @@ void test('a gore world capped at 16 bodies, the ground and 15 tumbling boxes, f
     [tumbling, fits, boxes.map((box) => box.state === 'frozen')],
     [15, true, boxes.map((_, i) => i < 7)],
   );
+  world.free();
+});
+void test('a slow rebound still falling freely in moon gravity clears the apex and only settles on the ground', async () => {
+  const world = new GoreWorld(await loadPhysics(), 2300 * 0.32, 8, () => {});
+  const box = world.fling(
+    {
+      x: 252.57,
+      y: -257.69,
+      w: 62.4,
+      h: 83.2,
+      vx: -18.27,
+      vy: -132.4,
+      spin: -0.648,
+    },
+    0,
+  );
+  let crest = 0;
+  for (let tick = 0; tick < 36; tick++) {
+    world.advance(2);
+    crest = Math.max(crest, box.still);
+  }
+  assert.ok((box.at[4] ?? 0) < -190);
+  assert.ok(crest < 4, 'free fall cannot count four steps of rest');
+  world.advance(480);
+  assert.ok((box.at[4] ?? -100) > -53);
+  assert.ok(box.still >= 4);
   world.free();
 });

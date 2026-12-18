@@ -2,7 +2,7 @@ import { type Container, Sprite, type Texture } from 'pixi.js';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
-import type { Flung } from '../pony/ragdoll';
+import type { Flung } from '../pony/tumble';
 import type { CastMember } from './member';
 import { Player } from './player';
 

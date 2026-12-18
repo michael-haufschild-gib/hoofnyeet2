@@ -19,7 +19,8 @@ import {
   flungActor,
   type Remains,
 } from './players/fall';
-import { type Flung, GoreWorld } from './pony/ragdoll';
+import type { Flung } from './pony/tumble';
+import { GoreWorld } from './pony/ragdoll';
 import { blanch } from './shaders/blanch';
 
 const GRAVITY = 2300;

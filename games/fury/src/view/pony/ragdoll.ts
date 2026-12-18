@@ -25,10 +25,13 @@ import {
 } from '../../../../../packages/rig-physics/src/index';
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
 import { STEP } from '../../sim/tuning';
+import {
+  captureTumble,
+  type GoreLayer,
+  type Throw,
+  type Flung,
+} from './tumble';
 import { poseTrail, STEP_TICKS } from './moves';
-
-/** The gore world's layers: the ground, the pony's limbs, and the bodies of the slain. */
-export type GoreLayer = 'ground' | 'pony' | 'debris';
 
 /** Px to Rapier's metre in the gore's world: about a limb's length, as its tolerances want. */
 export const GORE_PX_PER_METRE = 80;
@@ -40,41 +43,11 @@ const LIMP_STEPS = 36;
 const BLEED_STEPS = 45;
 /** Rad/s a torn-off limb spins at. */
 const LIMB_SPIN = 14;
-/** A full turn, radians. */
-const TURN = 2 * Math.PI;
-
 const SPEC: RagdollSpec<GoreLayer> = {
   layer: 'pony',
   thickness: 12,
   motor: { k: 1000, d: 200, maxForce: 1e6 },
 };
-
-/**
- * A body flung into a GoreWorld: held `hold` steps where it was hit, then
- * tumbling, until it is frozen (its body despawned) to make room for
- * another. `at` is its x, y and angle at the last two steps, the angle
- * unwound so the two never part by more than half a turn.
- */
-export interface Flung {
-  readonly desc: physics.BodyDesc<GoreLayer>;
-  hold: number;
-  state: 'held' | 'tumbling' | 'frozen';
-  /** Consecutive physics steps with no visible roll or slide. */
-  still: number;
-  body: physics.BodyId | null;
-  readonly at: Float64Array;
-}
-
-/** A box `w` by `h` px thrown from (x, y) at vx, vy px/s, spinning at `spin` rad/s. */
-export interface Throw {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-  readonly vx: number;
-  readonly vy: number;
-  readonly spin: number;
-}
 
 /** Where a stump bleeds, world px, and which way it faces: -1 or 1. */
 export type Bleed = (x: number, y: number, side: number) => void;
@@ -93,6 +66,7 @@ export class GoreWorld {
   private readonly bleed: Bleed;
   private readonly read: Float64Array;
   private readonly flung: Flung[] = [];
+  private readonly fallStep: number;
   private ticks = 0;
 
   /** A world of `loader`'s pulled down by `gravity` px/s², whose stumps bleed through `bleed`. */
@@ -103,6 +77,7 @@ export class GoreWorld {
     bleed: Bleed,
   ) {
     this.maxBodies = maxBodies;
+    this.fallStep = gravity * STEP_TICKS * STEP;
     this.bleed = bleed;
     this.read = new Float64Array(maxBodies * physics.BODY_STRIDE);
     this.world = loader.world<GoreLayer>({
@@ -205,7 +180,7 @@ export class GoreWorld {
     const n = this.world.read(this.read) * physics.BODY_STRIDE;
     for (let o = 0; o < n; o += physics.BODY_STRIDE) {
       const f = this.flung.find((one) => one.body === this.read[o]);
-      if (f !== undefined) this.keep(f, o);
+      if (f !== undefined) captureTumble(f, this.read, o, this.fallStep);
     }
   }
 
@@ -222,21 +197,6 @@ export class GoreWorld {
     if (f.body !== null) this.world.despawn(f.body);
     f.body = null;
     f.state = 'frozen';
-  }
-
-  /** Moves the last place in `at` back and keeps the read at `o` as the new one. */
-  private keep(body: Flung, o: number): void {
-    const at = body.at;
-    at.copyWithin(0, 3, 6);
-    at[3] = this.read[o + 1] ?? 0;
-    at[4] = this.read[o + 2] ?? 0;
-    const turn = (this.read[o + 3] ?? 0) - (at[2] ?? 0);
-    at[5] = (at[2] ?? 0) + turn - TURN * Math.round(turn / TURN);
-    const dx = at[3] - (at[0] ?? 0);
-    const dy = at[4] - (at[1] ?? 0);
-    const roll = at[5] - (at[2] ?? 0);
-    body.still =
-      dx * dx + dy * dy < 0.81 && Math.abs(roll) < 0.04 ? body.still + 1 : 0;
   }
 }
 

@@ -11,6 +11,14 @@ import { GRIND } from '../../rigs/grind/company';
 import { GRAVITY } from '../../rigs/gravity/company';
 import { SPIRITS } from '../../rigs/spirits/company';
 import { TIDAL } from '../../rigs/tidal/company';
+import { CAVES } from '../../rigs/caves/company';
+import { GALA } from '../../rigs/gala/company';
+import { GUT } from '../../rigs/gut/company';
+import { CLOCK } from '../../rigs/clock/company';
+import { PORTERS } from '../../rigs/porters/company';
+import { FRIENDS } from '../../rigs/friends/company';
+import { JACK } from '../../rigs/jack/company';
+import { PIPES } from '../../rigs/pipes/company';
 import { BANKS, DENTURES, BOWLER, SKITTLE } from '../../rigs/players/prizes';
 import { playerRig, type PlayerPlan } from '../../rigs/players/repertory';
 import type { ActorId } from '../../sim/content/roster';
@@ -24,6 +32,14 @@ export const PERFORMERS: Readonly<Partial<Record<ActorId, PlayerPlan>>> = {
   ...GRAVITY,
   ...SPIRITS,
   ...TIDAL,
+  ...CAVES,
+  ...GALA,
+  ...GUT,
+  ...CLOCK,
+  ...PORTERS,
+  ...FRIENDS,
+  ...JACK,
+  ...PIPES,
   ...BANKS,
   ...DENTURES,
   gutterBall: BOWLER,

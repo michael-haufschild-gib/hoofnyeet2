@@ -83,7 +83,7 @@ function pitch(t: TestContext, realm: RealmDef, side: Side) {
 }
 
 void test('a held round flies out of the same hand on either side and never reverses through its owner', (t) => {
-  for (const realm of REALMS.slice(0, 8))
+  for (const realm of REALMS)
     for (const side of [-1, 1] as const)
       assert.ok(Math.abs(pitch(t, realm, side) - 92 * side) < 0.01, realm.id);
 });

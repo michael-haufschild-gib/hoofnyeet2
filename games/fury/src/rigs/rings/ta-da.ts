@@ -58,7 +58,7 @@ const magicRabbit: PlayerPlan = {
   joints: [
     ['cape', 'root', 0, 12, 3, 75, 1],
     ['whiskers', 'cape', 1, -14, -12, 64, 3, [133, 231]],
-    ['serve', 'cape', 2, -16, -1, 49, 2, [252, 151], -0.27],
+    ['serve', 'cape', 2, -16, -5, 64, 2, [252, 151], -0.27],
     ['shoe', 'root', 3, -9, 9, 44, 0, [179, 32]],
     ['boot', 'root', 3, 3, 9, 44, -1, [179, 32], 0, FAR_LIMB],
   ],

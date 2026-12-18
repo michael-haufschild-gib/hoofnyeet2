@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
 import { skinAttachment } from '../../../../packages/rig/src/index';
+import { REALMS, standardRoute } from '../../src/sim/content/realms';
+import { venueAt } from '../../src/sim/content/venues';
 import type { ActorId } from '../../src/sim/content/roster';
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
@@ -10,6 +12,26 @@ import { wardrobe } from '../../src/view/players/pages';
 import { Player } from '../../src/view/players/player';
 import { booking, PERFORMERS } from '../../src/view/players/roles';
 import { marchingSheep } from '../combat/entrants';
+
+void test('every regular, thrown round, touring resident and carried partner has a moving part in the show', () => {
+  const route = standardRoute();
+  const absent = new Set<ActorId>();
+  function expectActor(actor: ActorId) {
+    if (!PERFORMERS[actor] || !PARTS.has(actor)) absent.add(actor);
+  }
+  for (const realm of REALMS) {
+    for (const group of Object.values(realm.cast))
+      for (const actor of group) expectActor(actor);
+    expectActor(realm.shot);
+  }
+  for (let i = route.length; i < route.length * 3; i++) {
+    const { resident } = venueAt(route, i);
+    if (!resident) throw new Error('Missing resident at stop ' + i);
+    expectActor(resident.actor);
+    if (resident.partner) expectActor(resident.partner);
+  }
+  assert.deepEqual([...absent], []);
+});
 
 function inkAt(
   actor: ActorId,

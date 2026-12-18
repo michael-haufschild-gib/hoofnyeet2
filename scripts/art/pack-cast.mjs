@@ -12,11 +12,24 @@ const output = 'output/arcade/cast';
 
 // A clean hinge replaces the baked-in rigid part, keeping every other pose.
 const inserts = {
-  earful: [7, 'hardware', 2, 1],
-  injunction: [0, 'hardware', 2, 0],
-  peanuts: [8, 'redcoat', 1, 0],
-  tender: [0, 'pickle-brain', 1, 0],
-  soak: [0, 'fishwife', 1, 0],
+  earful: ['hardware', 2, { 7: 1 }],
+  injunction: ['hardware', 2, { 0: 0 }],
+  peanuts: ['redcoat', 1, { 8: 0 }],
+  tender: ['pickle-brain', 1, { 0: 0 }],
+  soak: ['fishwife', 1, { 0: 0 }],
+  concerto: ['pit', 2, { 0: 0 }],
+  encore: ['pit', 2, { 0: 1 }],
+  linings: ['bowels', 3, { 0: 0 }],
+  seasick: ['bowels', 3, { 5: 1, 9: 2 }],
+  chew: ['tick', 2, { 0: 1 }],
+  cranky: ['tick', 2, { 1: 0 }],
+  buzzed: ['scrubs', 1, { 0: 0 }],
+  geriatric: ['strike-zone', 3, { 0: 0, 4: 1, 8: 2 }],
+  wound: ['follicles', 2, { 9: 0 }],
+  found: ['follicles', 2, { 0: 1 }],
+  pant: ['swollen', 2, { 0: 0, 4: 1 }],
+  debt: ['outsoles', 2, { 7: 0 }],
+  stuffing: ['outsoles', 2, { 3: 1 }],
 };
 
 function bounds(width, height) {
@@ -54,6 +67,9 @@ function flood(start, { data, width, height, labels, queue }) {
 function column(name, row, center, cols) {
   // The spray of tears belongs to the head even as it crosses into the leg's cell.
   if (name === 'nuts' && row === 2 && center > 0.715) return 3;
+  // Three original pieces leave the first slot for the ventricle.
+  if (name === 'pant' && row === 0)
+    return Math.min(3, 1 + Math.floor(center * cols));
   return Math.floor(center * cols);
 }
 
@@ -62,10 +78,11 @@ function parts(name, data, width, height, cols, rows) {
   const info = Array.from({ length: cols * rows }, () => bounds(width, height));
   const queue = new Int32Array(width * height);
   const sheet = { data, width, height, labels, queue };
+  const border = name === 'inserts/outsoles' ? height * 0.98 : height;
   for (let start = 0; start < labels.length; start++) {
     if (labels[start] || data[start * 4 + 3] < 64) continue;
     const { x, right, y, bottom, n } = flood(start, sheet);
-    if (n < 75) continue;
+    if (n < 75 || bottom - y > border) continue;
     const row = Math.floor(((y + bottom) * 0.5 * rows) / height);
     const center = ((x + right) * 0.5) / width;
     const key = column(name, row, center, cols) + row * cols;
@@ -78,8 +95,25 @@ function parts(name, data, width, height, cols, rows) {
   return { labels, info };
 }
 
-function tile(data, width, { labels, info }, id, cell) {
-  const { x, right, y, bottom } = info[id];
+function tile(
+  { name, data, width, cols, height, rows, labels, info },
+  id,
+  cell,
+) {
+  const { x, right, y, bottom, n } = info[id];
+  if (
+    n < 500 ||
+    right - x > (width / cols) * 1.45 ||
+    bottom - y > (height / rows) * 1.45
+  )
+    throw new Error(
+      'Bad silhouette in ' +
+        name +
+        ' cell ' +
+        id +
+        ' ' +
+        JSON.stringify(info[id]),
+    );
   const raw = { width: right - x + 1, height: bottom - y + 1, channels: 4 };
   const shot = Buffer.alloc(raw.width * raw.height * 4);
   let t = 0;
@@ -109,40 +143,28 @@ async function readSheet(name, cols, rows) {
     .toBuffer({ resolveWithObject: true });
   unspill(data);
   const sheet = parts(name, data, width, height, cols, rows);
-  return { data, width, height, sheet };
+  return { name, data, width, height, cols, rows, ...sheet };
 }
 
 async function pack(name) {
   const [cols, rows, cell] = name === 'fallout' ? [2, 2, 472] : [4, 3, 144];
-  const { data, width, height, sheet } = await readSheet(name, cols, rows);
+  const sheet = await readSheet(name, cols, rows);
+  const [part, across, replacements] = Object.hasOwn(inserts, name)
+    ? inserts[name]
+    : [null, 0, {}];
+  const extra = part ? await readSheet('inserts/' + part, across, 1) : null;
   const tiles = [];
-  for (const [id, box] of sheet.info.entries()) {
-    const { x, right, y, bottom, n } = box;
-    if (
-      n < 500 ||
-      right - x > (width / cols) * 1.45 ||
-      bottom - y > (height / rows) * 1.45
-    )
-      throw new Error(
-        'Bad silhouette in ' + name + ' cell ' + id + ' ' + JSON.stringify(box),
-      );
-    const input = await tile(data, width, sheet, id, cell);
+  for (const id of sheet.info.keys()) {
+    const sourceIndex = replacements[id];
+    const input =
+      extra && sourceIndex !== undefined
+        ? await tile(extra, sourceIndex, cell)
+        : await tile(sheet, id, cell);
     tiles.push({
       input,
       left: (id % cols) * cell + 4,
       top: Math.floor(id / cols) * cell + 4,
     });
-  }
-  if (Object.hasOwn(inserts, name)) {
-    const [replace, part, across, index] = inserts[name];
-    const extra = await readSheet('inserts/' + part, across, 1);
-    tiles[replace].input = await tile(
-      extra.data,
-      extra.width,
-      extra.sheet,
-      index,
-      cell,
-    );
   }
   const create = {
     width: cell * cols,

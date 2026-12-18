@@ -28,18 +28,31 @@ function popAt(
   show.popups.show(text, at.x, at.y, { color, size: size * fit, hush });
 }
 
-/** What the crowd calls a run of whiffs. */
+/** The crowd follows the escalating feud between Buttercup and thin air. */
 const FLAILS = [
-  { text: 'WHIFF', color: 0xb0a0a8, size: 22 },
-  { text: 'FLAILING', color: 0xffb060, size: 24 },
-  { text: 'LEGS TANGLED', color: 0xff5a5a, size: 27 },
+  'EAT SHIT, AIR!',
+  'AIR IS DEAD',
+  'AIR HAD KIDS!',
+  'OPEN CASKET',
+  'EMPTY CASKET',
+  'WIND BROKEN',
+  'RIP OXYGEN',
+  'GHOST FART!',
 ] as const;
+
+/** Air gets an obituary every two dozen misses. The special always gets the last word. */
+export function airObituary(s: FuryState) {
+  if (s.meter.special || s.time < s.meter.until || !s.pony.whiffs) return null;
+  const misses = s.tally.whiffs - s.checkpoint.tally.whiffs;
+  if (misses === 1) return 'WHIFF!';
+  if (misses % 24 !== 12) return null;
+  return FLAILS[Math.floor(misses / 24) % FLAILS.length] ?? null;
+}
 
 function onWhiff(show: Show, s: FuryState, ev: Of<'kick'>) {
   show.cues.play('whiff');
-  const streak = s.stop > 1 ? Math.min(FLAILS.length, s.pony.whiffs) : 1;
-  const call = FLAILS[Math.max(0, streak - 1)] ?? FLAILS[0];
-  popAt(show, call.text, ev.side * 70, -150, call.color, call.size);
+  const call = airObituary(s);
+  if (call) popAt(show, call, ev.side * 176, -165, 0xffd599, 23, 0.75);
 }
 
 function onKick(show: Show, s: FuryState, ev: Of<'kick' | 'super'>) {

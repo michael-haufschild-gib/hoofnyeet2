@@ -1,6 +1,6 @@
 import { Container, Text } from 'pixi.js';
 import { fitWord } from './controls/keycap';
-import { DISPLAY_FONT } from './popups';
+import { DISPLAY_FONT, splitCallout } from './popups';
 import type { Layout } from './stage';
 
 function line(size: number) {
@@ -27,7 +27,7 @@ export interface Card {
   color?: number;
   /** Seconds on screen. */
   span?: number;
-  /** Smaller cards sit lower and do not interrupt a bigger one. */
+  /** Smaller cards do not interrupt a bigger one. */
   minor?: boolean;
 }
 
@@ -37,9 +37,10 @@ export class Banner {
   private readonly title = line(72);
   private readonly sub = line(30);
   private readonly hint = line(34);
+  private card: Card | null = null;
+  private layout: Layout | null = null;
   private age = 0;
   private span = 0;
-  private minor = false;
   private hinting = false;
   private readonly pending: Card[] = [];
 
@@ -53,13 +54,12 @@ export class Banner {
   /** Shows a card, replacing a minor one but never cutting off a major one. */
   show(card: Card) {
     const busy = this.age < this.span;
-    if (busy && card.minor && !this.minor) return;
-    this.title.text = card.title;
+    if (busy && card.minor && !this.card?.minor) return;
+    this.card = card;
+    this.layout = null;
     this.title.tint = card.color ?? 0xffffff;
-    this.sub.text = card.sub ?? '';
     this.age = 0;
     this.span = card.span ?? 1.6;
-    this.minor = card.minor ?? false;
   }
 
   /** Lines a card up to follow whatever is showing now. */
@@ -69,7 +69,7 @@ export class Banner {
 
   /** Brings on the next card in line, which need not wait for a minor one. */
   private advance() {
-    if (this.age < this.span && !this.minor) return;
+    if (this.age < this.span && !this.card?.minor) return;
     const next = this.pending.shift();
     if (next) this.show(next);
   }
@@ -80,42 +80,59 @@ export class Banner {
     if (text !== null && this.hint.text !== text) this.hint.text = text;
   }
 
-  /** Drop into the sky between the meters and the tallest attackers. */
+  /** Drifting hit labels yield this space only while there is something to read. */
+  get speaking() {
+    return this.title.visible || this.hint.visible;
+  }
+
+  private wrap(layout: Layout, width: number) {
+    if (this.layout === layout || !this.card) return;
+    this.title.text = splitCallout(this.card.title, width / (10 * layout.ui));
+    this.sub.text = splitCallout(this.card.sub ?? '', width / (7 * layout.ui));
+    this.layout = layout;
+  }
+
+  /** Fit the whole stroke, including the tilted corners at the top of the slam. */
   update(layout: Layout, dt: number) {
     this.age += dt;
     this.advance();
     const live = this.age < this.span;
     this.title.visible = live;
-    this.sub.visible = live && this.sub.text !== '';
+    this.sub.visible = live && !!this.card?.sub;
     this.hint.visible = this.hinting && !live;
     if (!live && !this.hint.visible) return;
-    const { ui, board, lane } = layout;
-    const x = (board.left + board.right) / 2;
-    const width = board.right - board.left - 8 * ui;
-    const room = Math.max(42 * ui, lane - board.bottom - 6 * ui);
+    const { ui, sky } = layout;
+    const x = (sky.left + sky.right) / 2;
+    const width = sky.right - sky.left;
+    const room = sky.bottom - sky.top;
     if (this.hint.visible) {
-      const y = board.bottom + room * 0.5;
+      const y = sky.top + room * 0.5;
       fitWord(this.hint, x, y, width, Math.min(82 * ui, room));
       return;
     }
-
+    this.wrap(layout, width);
     const withSub = this.sub.visible;
-    const headline = this.minor ? 53 : 81;
+    const headline = this.card?.minor ? 53 : 81;
     const rise = Math.max(0, 1 - this.age / 0.16);
     const squash = Math.max(0, 1 - Math.abs(this.age - 0.11) * 13);
-    const size = Math.min(headline * ui, room * (withSub ? 0.72 : 0.93));
-    const subtitle = withSub ? Math.min(35 * ui, room * 0.3) : 0;
+    const size = Math.min(headline * ui, room * (withSub ? 0.6 : 0.87));
+    const subtitle = withSub ? Math.min(40 * ui, room * 0.32) : 0;
     fitWord(this.title, x, 0, width, size);
+    const wide = Math.max(1, this.title.width);
     const impact = 1 + rise * 0.24 - squash * 0.13;
-    this.title.scale.y *= impact;
-    this.title.rotation = -0.028 - 0.042 * rise;
-    const block = this.title.height + subtitle;
-    const breath = Math.max(0, room - block) * (this.minor ? 0.56 : 0.35);
-    this.title.y = board.bottom + breath + this.title.height / 2;
+    const tilt = Math.min(0.028 + 0.042 * rise, (room * 0.1) / wide);
+    this.title.rotation = -tilt;
+    const slack = room - subtitle - wide * tilt;
+    this.title.scale.y *= Math.min(
+      impact,
+      slack / Math.max(1, this.title.height),
+    );
+    const block = this.title.height + wide * tilt;
+    this.title.y = sky.top + (room - subtitle) * 0.5;
     const alpha = Math.min(1, (1 - this.age / this.span) * 5);
     this.title.alpha = alpha;
     if (!withSub) return;
-    const y = this.title.y + (this.title.height + subtitle) * 0.5;
+    const y = this.title.y + (block + subtitle) * 0.5;
     fitWord(this.sub, x, y, width, subtitle);
     this.sub.alpha = alpha;
   }

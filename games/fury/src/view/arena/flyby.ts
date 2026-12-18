@@ -79,15 +79,15 @@ export class Flyby {
       this.wait -= dt;
       if (this.wait <= 0) this.takeOff();
       this.view.visible = this.across >= 0;
-      return;
+      if (!this.view.visible) return;
     }
     this.across += dt / CROSSING;
-    const unit = Math.max(0.8, Math.min(1.5, layout.width / 520));
+    const { flightScale: unit, flightY } = layout.sky;
     const wide = (this.words.width + 22) * unit;
     const span = layout.width + wide * 2 + 160 * unit;
     const lead = -wide - 80 * unit + this.across * span;
     const x = this.dir > 0 ? lead : layout.width - lead;
-    const y = layout.lane * 0.46 + Math.sin(time * 1.1) * 6 * unit;
+    const y = flightY + Math.sin(time * 1.1) * 6 * unit;
     this.view.visible = true;
     this.view.scale.set(unit);
     this.view.position.set(x, y);

@@ -97,9 +97,8 @@ export class Hud {
       this.coins.text = '\u25cf ' + s.tally.coins;
     }
     const { ui, board } = layout;
-    const { left, top, head, scoreX, scoreSpace, beforePause } = board;
-    const y = top + 14 * ui;
-    fitWord(this.score, scoreX, y, scoreSpace, 39 * ui);
+    const { left, numbersY: y, head, scoreX, scoreSpace, beforePause } = board;
+    fitWord(this.score, scoreX, y, scoreSpace, 31 * ui);
     fitWord(this.level, left, y, head, 26 * ui);
     this.level.x += this.level.width / 2;
     fitWord(this.coins, beforePause, y, head, 26 * ui);
@@ -118,14 +117,14 @@ export class Hud {
     this.bump = Math.max(0, this.bump - dt * 7);
     const heat = Math.min(COMBO_TINTS.length - 1, Math.floor(combo / 12));
     this.combo.tint = COMBO_TINTS[heat] ?? 0xffffff;
-    const height = 32 + Math.min(9, combo * 0.12) + 6 * this.bump;
-    const { left, right, flank, statusY } = layout.board;
+    const height = 26 + Math.min(4, combo * 0.12) + 4 * this.bump;
+    const { comboX, comboY, comboSpace, split } = layout.board;
     fitWord(
       this.combo,
-      (left + right) / 2,
-      statusY,
-      right - left - 2 * flank - 8,
-      height * layout.ui,
+      comboX,
+      comboY,
+      comboSpace,
+      Math.min(split ? 30 : 34, height) * layout.ui,
     );
     this.combo.rotation = -0.065 + this.bump * 0.12;
   }
@@ -195,8 +194,8 @@ export class Hud {
     );
   }
 
-  private layStatus(s: FuryState, layout: Layout, dt: number) {
-    const { left, right, flank, statusY } = layout.board;
+  private layBosses(s: FuryState, layout: Layout) {
+    const { left, right, flank } = layout.board;
     const bosses = s.phase === 'boss';
     const lead = bosses && bossAt(s.route, s.stop);
     const host = lead
@@ -205,8 +204,15 @@ export class Hud {
     const guest = bosses
       ? s.enemies.find((e) => e.kind === 'boss' && e !== host)
       : undefined;
-    this.drawBoss(this.host, host, left, layout);
-    this.drawBoss(this.guest, guest, right - flank, layout);
+    const flipped = host ? host.side === 1 : guest?.side === -1;
+    this.drawBoss(this.host, host, flipped ? right - flank : left, layout);
+    this.drawBoss(this.guest, guest, flipped ? left : right - flank, layout);
+  }
+
+  private layStatus(s: FuryState, layout: Layout, dt: number) {
+    const { right, flank, statusY } = layout.board;
+    const bosses = s.phase === 'boss';
+    this.layBosses(s, layout);
     this.captions.update(bosses ? null : this.vision, layout, dt);
     this.mood.visible =
       !bosses && !!this.mood.text && !this.captions.view.visible;

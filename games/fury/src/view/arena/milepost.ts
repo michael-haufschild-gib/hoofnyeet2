@@ -1,9 +1,10 @@
 import { Container, Graphics } from 'pixi.js';
 import { boardLine } from './sign';
+import type { Layout } from '../stage';
 
 const WIDE = 178;
 const CREAM = 0xfff3d6;
-/** Seconds the board takes to come down out of the sky. */
+/** Seconds the post takes to swing upright. */
 const DROP = 0.22;
 
 /**
@@ -68,14 +69,15 @@ export class Milepost {
     this.view.visible = false;
   }
 
-  /** Drops the board into place, then keeps it where it was planted. */
-  update(dt: number, scroll: number) {
+  /** Snap upright from the verge, clear of both the result and the bosses' loot. */
+  update(dt: number, scroll: number, layout: Layout) {
     if (this.age < 0) return;
     this.age += dt;
     const fall = 1 - Math.min(1, this.age / DROP);
     const landed = Math.max(0, this.age - DROP);
     const wobble = Math.exp(-landed * 8) * Math.sin(landed * 28) * 0.07;
-    this.view.position.set(this.at - scroll, -fall * fall * 560);
-    this.view.rotation = this.age < DROP ? 0 : wobble;
+    const edge = (layout.board.right - layout.cx) / layout.zoom;
+    this.view.x = Math.min(this.at, edge - WIDE / 2 - 5) - scroll;
+    this.view.rotation = fall * fall * 1.55 + wobble;
   }
 }

@@ -1,8 +1,9 @@
 import type { ViewportInfo } from '../../../../../packages/core/src/index';
 
 /**
- * Reserve the pause button's 44 px even on small phones. Spread the meters
- * out to the sides on wide screens so the combo can grow between them.
+ * The sides of a wide screen carry the whole scoreboard, leaving space
+ * between them for the punchline even when the pony jumps. On a phone
+ * held upright the sky itself has enough room, so use the full width.
  */
 export function fitScoreboard(view: ViewportInfo, ui: number) {
   const { width, safe } = view;
@@ -11,28 +12,95 @@ export function fitScoreboard(view: ViewportInfo, ui: number) {
   const right = width - Math.max(10 * ui, safe.right + 4);
   const beforePause = width - Math.max(8, safe.right) - 44 - 10 * ui;
   const rail = beforePause - left;
-  const wide = rail >= 600 * ui;
-  const head = wide ? 182 * ui : rail * 0.24;
-  const rageEnd = left + (wide ? head : (rail - 7 * ui) / 3);
-  const weaponStart = wide ? beforePause - 230 * ui : rageEnd + 7 * ui;
-  const flank = Math.min((right - left) * 0.37, 226 * ui);
-  const scoreX = wide ? width / 2 : left + rail / 2;
-  const scoreSpace = wide
-    ? width - 2 * (head + Math.max(width - beforePause, left))
-    : rail - 2 * head;
+  const span = right - left;
+  const split = span >= 550 * ui;
+  const flank = Math.min(span * (split ? 0.29 : 0.37), 240 * ui);
+  const head = split ? flank * 0.38 : rail * 0.24;
+  const rageEnd = left + (split ? flank : (rail - 7 * ui) / 3);
+  const weaponStart = split
+    ? Math.min(right - flank, beforePause - 146 * ui)
+    : rageEnd + 7 * ui;
+  const scoreSpace = Math.max(
+    1,
+    (split ? flank - head : rail - 2 * head) - 6 * ui,
+  );
+  const comboSpace = Math.max(
+    1,
+    (split ? beforePause - weaponStart - head : span - 2 * flank) - 8 * ui,
+  );
+  const numbersY = top + 15 * ui;
+  const statusY = top + 73 * ui;
   return {
+    split,
     left,
     right,
     top,
     beforePause,
     head,
-    scoreX,
-    scoreSpace: Math.max(1, scoreSpace - 6 * ui),
+    scoreX: split ? rageEnd - scoreSpace / 2 : left + rail / 2,
+    scoreSpace,
+    numbersY,
+    comboSpace,
+    comboX: split ? weaponStart + comboSpace / 2 : (left + right) / 2,
+    comboY: split ? numbersY : statusY,
     rageEnd,
     weaponStart,
     flank,
     gaugeY: top + 44 * ui,
-    statusY: top + 73 * ui,
+    statusY,
     bottom: top + 90 * ui,
+  };
+}
+
+/** The pony reaches 245 world units above the track in mid-Assquake. */
+const JUMP = 252;
+
+/** Reserve space for hand lettering, then route scenery below both rows of live information. */
+export function fitSky(
+  board: ReturnType<typeof fitScoreboard>,
+  ui: number,
+  ground: number,
+  zoom: number,
+  lane: number,
+  cx: number,
+) {
+  const { split } = board;
+  // Beside the board, budget at least 75px for a pop. Phones without
+  // that much width stack the pop underneath, leaving room for two lines.
+  const gap = 115 * zoom;
+  const wing = cx - board.left - gap;
+  const stack = wing < 156;
+  const signScale = Math.max(
+    0.25,
+    Math.min(
+      zoom,
+      (ground - 134 * zoom - board.bottom - 7 * ui) / 108,
+      (wing - (stack ? 0 : 75)) / 180,
+    ),
+  );
+  const reserve = stack ? 96 * zoom + 108 * signScale + 10 * ui + 44 : 0;
+  const start = (split ? board.top : board.bottom) + 3 * ui;
+  const room = Math.max(
+    30 * ui,
+    ground - Math.max(JUMP * zoom, reserve) - start,
+  );
+  const height = Math.min(130 * ui, room);
+  const top = start + 0.35 * (room - height);
+  const bottom = top + height;
+  const clear = Math.max(board.bottom, bottom);
+  const air = Math.max(1, lane - clear);
+  const flightScale = Math.min(1.5, ui, air / 64);
+  const signTop = Math.max(clear + 7 * ui, ground - 290 * zoom);
+  return {
+    top,
+    bottom,
+    left: (split ? board.rageEnd : board.left) + 5 * ui,
+    right: (split ? board.weaponStart : board.right) - 5 * ui,
+    flightY: clear + 32 * flightScale + (air - 64 * flightScale) * 0.25,
+    flightScale,
+    signTop,
+    signScale,
+    stack,
+    gap,
   };
 }

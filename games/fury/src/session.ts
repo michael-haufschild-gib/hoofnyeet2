@@ -313,11 +313,10 @@ export class FurySession {
     show.loadout.update(s, layout, dt);
     show.gore.sky = layout.ground / layout.zoom;
     show.gore.update(dt);
-    show.popups.wide = layout.width;
-    show.popups.update(dt);
     show.hud.update(s, layout, dt);
     show.pads.update(s, layout, s.time, dt);
     show.banner.update(layout, dt);
+    show.popups.update(dt, layout, show.banner.speaking);
     show.lens.update(dt, layout.width, layout.height, layout.play);
     show.supers.update(dt);
     show.rupture.update(dt);

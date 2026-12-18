@@ -3,11 +3,12 @@ import { furyControls, type FuryPadLayout } from '../controls';
 import { Container, Graphics, type Renderer, type Texture } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import { Scenery, type SceneryTrack } from './arena/parallax';
-import { fitScoreboard } from './controls/scoreboard';
+import { fitScoreboard, fitSky } from './controls/scoreboard';
 
 /** How the world maps onto the canvas, recomputed on every resize. */
 export interface Layout extends FuryPadLayout {
   board: ReturnType<typeof fitScoreboard>;
+  sky: ReturnType<typeof fitSky>;
   width: number;
   height: number;
   /** Pixels per world unit. */
@@ -39,16 +40,19 @@ export function fitLayout(view: ViewportInfo): Layout {
       controls.pads.L.y - 19 * controls.ui,
     ),
   );
+  const board = fitScoreboard(view, controls.ui);
+  const lane = ground - HEADROOM * zoom;
   return {
     width,
     height,
     ...controls,
-    board: fitScoreboard(view, controls.ui),
+    board,
+    sky: fitSky(board, controls.ui, ground, zoom, lane, width / 2),
     zoom,
     cx: width / 2,
     ground,
     span: width / 2 / zoom,
-    lane: ground - HEADROOM * zoom,
+    lane,
   };
 }
 

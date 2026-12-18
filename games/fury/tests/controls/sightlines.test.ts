@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { ViewportInfo } from '../../../../packages/core/src/index';
+import { createFury, stepFury, tapFury } from '../../src/sim/sim';
+import { SafetySign } from '../../src/view/arena/sign';
+import { airObituary } from '../../src/view/director';
+import { hitLabelArea, splitCallout } from '../../src/view/popups';
+import { fitLayout } from '../../src/view/stage';
+
+function viewport(
+  width: number,
+  height: number,
+  inset = 0,
+  top = 0,
+  bottom = 0,
+): ViewportInfo {
+  return {
+    width,
+    height,
+    safe: { top, bottom, left: inset, right: inset },
+    dpr: 2,
+  };
+}
+
+const LANDSCAPE = [
+  viewport(568, 320, 44, 0, 21),
+  viewport(667, 375),
+  viewport(844, 390),
+  viewport(844, 390, 47, 0, 21),
+  viewport(1024, 768, 0, 24, 20),
+  viewport(1366, 768),
+  viewport(1920, 1080),
+];
+
+const ALL = [
+  ...LANDSCAPE,
+  viewport(320, 480, 0, 0, 34),
+  viewport(320, 568),
+  viewport(375, 667),
+  viewport(390, 844, 0, 47, 34),
+  viewport(430, 932, 0, 59, 34),
+  viewport(768, 1024, 0, 24, 20),
+];
+
+void test('two boss bars flank the headline even when the score and combo grow on a wide screen', () => {
+  for (const v of LANDSCAPE) {
+    const { board, sky } = fitLayout(v);
+    assert.ok(board.scoreX + board.scoreSpace / 2 <= board.rageEnd + 0.01);
+    assert.ok(board.rageEnd < sky.left);
+    assert.ok(board.left + board.flank < sky.left);
+    assert.ok(board.weaponStart > sky.right);
+    assert.ok(board.right - board.flank > sky.right);
+    assert.ok(board.comboX - board.comboSpace / 2 >= board.weaponStart - 0.01);
+  }
+});
+
+void test('Assquake leaves the eyes clear at the top of the jump on phones, tablets and desktops', () => {
+  for (const v of ALL) {
+    const { sky, ground, zoom, ui, board } = fitLayout(v);
+    assert.ok(sky.top >= v.safe.top);
+    assert.ok(sky.bottom < ground - 245 * zoom);
+    assert.ok(sky.bottom - sky.top >= 45 * ui);
+    assert.ok(sky.right - sky.left >= 170 * ui);
+    if (sky.left <= board.rageEnd) assert.ok(sky.top > board.bottom);
+  }
+});
+
+void test('the flying ad and the safety board both clear the status row and the punchline after rotation', () => {
+  for (const v of ALL) {
+    const { board, sky, lane } = fitLayout(v);
+    const top = Math.max(board.bottom, sky.bottom);
+    assert.ok(sky.flightY - 30 * sky.flightScale > top);
+    assert.ok(sky.flightY + 30 * sky.flightScale < lane);
+    assert.ok(sky.signTop - 4 * sky.signScale > top);
+    assert.ok(sky.signScale >= 0.45);
+  }
+});
+
+void test('hit labels stay in their own half and yield the entire headline on a special', () => {
+  for (const v of ALL) {
+    const layout = fitLayout(v);
+    const { sky, board, cx, zoom } = layout;
+    const left = hitLabelArea(layout, -120, true);
+    const right = hitLabelArea(layout, cx, true);
+    assert.ok(left.right <= cx - 110 * zoom);
+    assert.ok(right.left >= cx + 110 * zoom);
+    for (const box of [left, right]) {
+      assert.ok(box.top > Math.max(board.bottom, sky.bottom));
+      assert.ok(box.left >= board.left && box.right <= board.right);
+      assert.ok(box.right - box.left > 74);
+      assert.ok(box.bottom - box.top > 40);
+    }
+  }
+  assert.equal(
+    splitCallout('TWO DAYS FROM RETIREMENT', 16),
+    'TWO DAYS FROM\nRETIREMENT',
+  );
+  assert.equal(
+    splitCallout('1069 KM/H\nTICKET ISSUED', 12),
+    '1069 KM/H\nTICKET ISSUED',
+  );
+});
+
+void test('a score beside the jumping pony leaves the fatality count legible with or without a headline', () => {
+  for (const v of ALL) {
+    const layout = fitLayout(v);
+    const { board, sky } = layout;
+    const east = board.left + 179 * sky.signScale;
+    const north = sky.signTop - 4 * sky.signScale;
+    const south = sky.signTop + 106 * sky.signScale;
+    for (const speaking of [false, true]) {
+      const label = hitLabelArea(layout, 0, speaking);
+      assert.ok(
+        label.left >= east || label.top >= south || label.bottom <= north,
+        `score overlaps the record at ${v.width}×${v.height}`,
+      );
+    }
+  }
+});
+
+void test('twelve real misses get two heckles and Assquake takes precedence over both', () => {
+  const s = createFury({ seed: 11 });
+  const calls = [];
+  for (let tick = 0; tick < 120; tick += 1) {
+    if (tick % 10 === 0) tapFury(s, tick % 20 ? 1 : -1);
+    stepFury(s);
+    if (s.events.some((e) => e.type === 'kick')) {
+      const line = airObituary(s);
+      if (line) calls.push([s.tally.whiffs, line]);
+    }
+    s.events.length = 0;
+  }
+  assert.equal(s.tally.whiffs, 12);
+  assert.deepEqual(calls, [
+    [1, 'WHIFF!'],
+    [12, 'EAT SHIT, AIR!'],
+  ]);
+  s.tally.hits = 5;
+  s.phase = 'wave';
+  tapFury(s, 'S');
+  stepFury(s);
+  assert.equal(s.meter.special?.id, 'quake');
+  assert.equal(airObituary(s), null);
+});
+
+void test('a fresh safety board resets its record even if the last board also showed zero seconds', () => {
+  const layout = fitLayout(viewport(844, 390));
+  const sign = new SafetySign();
+  const record = () =>
+    sign.view.children.flatMap((child) =>
+      'text' in child &&
+      typeof child.text === 'string' &&
+      child.text.startsWith('SITE RECORD')
+        ? [child.text]
+        : [],
+    );
+  sign.report(0, 0);
+  sign.update(5, 0, layout);
+  sign.report(1, 5);
+  sign.update(5, 0, layout);
+  assert.deepEqual(record(), ['SITE RECORD: 5']);
+  sign.reset();
+  sign.report(1, 6);
+  sign.update(6, 0, layout);
+  assert.deepEqual(record(), ['SITE RECORD: 0']);
+});

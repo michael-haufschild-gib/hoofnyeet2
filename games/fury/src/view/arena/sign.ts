@@ -1,11 +1,8 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { DISPLAY_FONT } from '../popups';
+import type { Layout } from '../stage';
 
-/** Where the board stands, in world units from the pony. */
-const POST = -174;
 const INK = 0x1c0a14;
-/** World height the ropes hang from, which is somewhere off the screen. */
-const HUNG = -1100;
 
 /** One centred line of lettering for a board behind the track. */
 export function boardLine(size: number, color: number, y: number) {
@@ -20,13 +17,20 @@ export function boardLine(size: number, color: number, y: number) {
 }
 
 /**
- * The safety board hung behind the track. It counts the seconds since the
+ * The safety board behind the track. It counts the seconds since the
  * last fatality on site, which is to say that it mostly says nought.
  */
 export class SafetySign {
   readonly view = new Container();
-  private readonly count = boardLine(42, 0xc81e2e, -226);
-  private readonly best = boardLine(12, INK, -199);
+  private readonly post = new Graphics()
+    .rect(-7, 0, 14, 1)
+    .fill(INK)
+    .rect(-4, 0, 8, 1)
+    .fill(0x9c593a)
+    .rect(-4, 0, 3, 1)
+    .fill(0xc38759);
+  private readonly count = boardLine(40, 0xc81e2e, -223);
+  private readonly best = boardLine(13, INK, -199);
   private shown = -1;
   private record = 0;
   private kills = -1;
@@ -34,28 +38,37 @@ export class SafetySign {
   private last = 0;
 
   constructor() {
+    this.post.y = -188;
     const board = new Graphics()
-      .rect(-58, HUNG, 3, -290 - HUNG)
-      .rect(55, HUNG, 3, -290 - HUNG)
-      .fill(0x3a2a22)
       .roundRect(-78, -290, 156, 102, 9)
       .fill(0xf6ecc9)
       .roundRect(-78, -290, 156, 102, 9)
       .stroke({ color: INK, width: 5 })
       .rect(-75, -287, 150, 9)
-      .fill(0xffc928);
-    const title = boardLine(14, INK, -266);
+      .fill(0xffc928)
+      .circle(-68, -199, 2.5)
+      .circle(68, -199, 2.5)
+      .fill(INK);
+    for (let x = -73; x < 70; x += 19) {
+      board
+        .moveTo(x, -278)
+        .lineTo(x + 8, -287)
+        .lineTo(x + 17, -287)
+        .lineTo(x + 9, -278)
+        .closePath();
+    }
+    board.fill(INK);
+    const title = boardLine(16, INK, -266);
     title.text = 'SECONDS SINCE';
-    const under = boardLine(14, INK, -252);
+    const under = boardLine(16, INK, -250);
     under.text = 'LAST FATALITY';
-    this.view.addChild(board, title, under, this.count, this.best);
-    this.view.pivot.set(0, HUNG);
-    this.view.y = HUNG;
+    this.view.addChild(this.post, board, title, under, this.count, this.best);
   }
 
   /** Wipes the board for a new site. */
   reset() {
     this.record = 0;
+    this.shown = -1;
     this.kills = -1;
   }
 
@@ -66,10 +79,17 @@ export class SafetySign {
     this.last = time;
   }
 
-  /** Counts up, and lets the board swing a little where it hangs. */
-  update(time: number, scroll: number) {
-    this.view.x = POST - scroll;
-    this.view.rotation = Math.sin(time * 0.9) * 0.012;
+  /** Keep the post planted in the turf even when the HUD pushes the sign down. */
+  update(time: number, scroll: number, layout: Layout) {
+    const { signTop, signScale } = layout.sky;
+    const x = layout.board.left + 93 * signScale - scroll * layout.zoom;
+    this.view.position.set(x, signTop + 290 * signScale);
+    this.view.scale.set(signScale);
+    this.post.scale.y = Math.max(
+      1,
+      (layout.ground - signTop) / signScale - 102,
+    );
+    this.view.rotation = Math.sin(time * 0.9) * 0.011;
     const since = Math.max(0, Math.floor(time - this.last));
     if (since === this.shown) return;
     this.shown = since;

@@ -95,10 +95,10 @@ export class Arena {
       this.doom.view,
       this.rain.code,
       this.flyby.view,
+      this.sign.view,
     );
     layers.back.addChild(
       this.crowd.view,
-      this.sign.view,
       this.radar.view,
       this.milepost.view,
       this.omens.view,
@@ -174,9 +174,9 @@ export class Arena {
     this.rain.update(dt, layout);
     this.flyby.update(dt, time, layout);
     this.omens.update(time, dt, this.scroll);
-    this.sign.update(time, this.scroll);
+    this.sign.update(time, this.scroll, layout);
     this.radar.update(time, dt, this.scroll);
-    this.milepost.update(dt, this.scroll);
+    this.milepost.update(dt, this.scroll, layout);
     this.doom.update(time, dt, layout);
     this.sky.update(
       this.realm,

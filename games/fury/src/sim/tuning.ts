@@ -9,7 +9,7 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 19;
+export const RULES = 20;
 /** A regular buck reaches this far at full extension. */
 export const REACH = 124;
 /** Outer edge of the zone that grades a kick as perfect. */

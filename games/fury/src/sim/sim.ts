@@ -109,9 +109,8 @@ function enter(s: FuryState, phase: Phase) {
  * wave they lead starts no later than one led by a marcher. Any note may
  * be the one that needs the most room: the twists reorder them.
  */
-function schedule(s: FuryState, notes: Note[]) {
+function schedule(s: FuryState, notes: Note[], open = s.time + 0.25) {
   if (notes.length === 0) return;
-  const open = s.time + 0.25;
   const late = open - Math.min(...notes.map(latestEntry));
   const beats = Math.max(0, Math.ceil(late / s.grid.beat));
   for (const note of notes) {
@@ -154,8 +153,8 @@ function bossHealth(s: FuryState) {
   return Math.max(3, Math.round(hp * s.mods.bossHp));
 }
 
-/** Charts helpers around a boss. The first boss fights alone; later ones get more. */
-export function composeEscort(s: FuryState) {
+/** `open` keeps a solo headliner's entrance clear through its first telegraph. */
+export function composeEscort(s: FuryState, open?: number) {
   if (s.stop === 0) return;
   const realm = realmAt(s.route, s.stop);
   const beat = s.grid.beat;
@@ -167,7 +166,8 @@ export function composeEscort(s: FuryState) {
   const tierCap = Math.min(4, Math.floor((s.stop - 1) / 2));
   const shape = { tierCap, bars: 3 };
   const roll = draws(s.seed, 'fury:escort', s.stop, s.step - s.levelStep);
-  schedule(s, composeWave(realm, furyLevel(s), roll, s.grid, start, shape));
+  const notes = composeWave(realm, furyLevel(s), roll, s.grid, start, shape);
+  schedule(s, notes, open);
 }
 
 /** Share of a boss's health each of two bosses turns up with. */
@@ -208,6 +208,7 @@ function summon(
     apex: 200,
   };
   boss.next = s.time + boss.path.span + 0.16 + delay * s.grid.beat;
+  return boss;
 }
 
 /** The boss arrives, and from the ninth level so does the one before it. */
@@ -216,17 +217,14 @@ function startBoss(s: FuryState) {
   const hp = bossHealth(s);
   const host = bossAt(s.route, s.stop).actor;
   const guest = plusOneAt(s.route, s.stop);
+  const lead = guest ? Math.ceil(hp * SHARED.host) : hp;
+  const boss = summon(s, { actor: host, side }, lead, 0);
   if (guest) {
-    summon(s, { actor: host, side }, Math.ceil(hp * SHARED.host), 0);
-    const far: Side = side === 1 ? -1 : 1;
-    summon(
-      s,
-      { actor: guest.actor, side: far },
-      Math.ceil(hp * SHARED.guest),
-      1,
-    );
-  } else summon(s, { actor: host, side }, hp, 0);
-  composeEscort(s);
+    const other: Side = side === 1 ? -1 : 1;
+    const far = { actor: guest.actor, side: other };
+    summon(s, far, Math.ceil(hp * SHARED.guest), 1);
+  }
+  composeEscort(s, guest ? undefined : boss.next);
   s.events.push({ type: 'wave', wave: s.wave, boss: true });
   enter(s, 'boss');
 }

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 19,
+    "rules": 20,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,13 +69,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 19,
-      "from": 18,
-      "reason": "Bring on six new two-lane specials as paid casts accumulate. Keep the first three, exact charge refunds, once-per-target impacts, boss openings and one full second of protection.",
-      "summary": {},
+      "rules": 20,
+      "from": 19,
+      "reason": "Let a solo boss finish its entrance and first telegraph before helpers enter, without dropping an escort or shortening a route",
+      "summary": { "coins": [6112, 6107], "score": [6025780, 6020640] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 18,
+        "baselineRules": 19,
         "rows": 72,
         "outside": []
       }
@@ -84,9 +84,9 @@
   "bot": { "name": "perfect", "until": 36 },
   "summary": {
     "stops": 1,
-    "score": 6025780,
+    "score": 6020640,
     "deaths": 0,
-    "coins": 6112,
+    "coins": 6107,
     "end": 3153,
     "levelSeconds": [22.275]
   },
@@ -140,7 +140,7 @@
     [2139, "R"],
     [2164, "R"],
     [2173, "L"],
-    [2487, "L"],
+    [2562, "L"],
     [2581, "R"],
     [2673, "L"],
     [2938, { "pick": 0 }]
@@ -167,12 +167,12 @@
     [2040, "69909e5223d8dff8", "7940f72dce40ade6"],
     [2160, "766201413699e3ec", "619c73bfebff9ddc"],
     [2280, "27a32cf06dfb16ec", "78ce9cb3b77f458c"],
-    [2400, "e9d82de12146ed34", "6626006f137a78f0"],
-    [2520, "bcf7167f86e130bc", "7dfba3d7392e4cb4"],
-    [2640, "ab46b328f6c3cfd4", "23e95ed5ec6faf86"],
-    [2760, "cbb5bb5adbcf97a4", "8235e8ba44dcd8b0"],
-    [2880, "dcf188146ec2b01c", "741638a5c04d5548"],
-    [3000, "eba7089bf0357b70", "8b77dafa1bf1eecc"],
-    [3120, "98aae2678f60925c", "741638a5c04d5548"]
+    [2400, "85ac4451ebd17bb4", "6626006f137a78f0"],
+    [2520, "26ae233832e16f44", "42a9eada6ac079f8"],
+    [2640, "1c6ef2614bebe766", "19bbd1f38732ae24"],
+    [2760, "bd0b663c4739e5fc", "a1e04984f64f394c"],
+    [2880, "8dfe1f6ea00baca0", "741638a5c04d5548"],
+    [3000, "55691135c7741236", "8b77dafa1bf1eecc"],
+    [3120, "0f4a3e4dfdbce9d2", "741638a5c04d5548"]
   ]
 }

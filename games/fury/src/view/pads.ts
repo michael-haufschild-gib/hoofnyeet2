@@ -1,11 +1,12 @@
 import { Container, Graphics, type Texture } from 'pixi.js';
 import type { PadBox } from '../controls';
-import { approachDepth, laneDepth } from './players/runway';
+import { laneDepth } from './players/runway';
 import { kickable, strikeBeat } from '../sim/combat/kick';
 import { rampage } from '../sim/combat/slay';
 import { REACH, STRIKE } from '../sim/tuning';
 import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
+import type { CastView } from './cast';
 import { fitWord, Keycap, inkLabel } from './controls/keycap';
 import { SpecialPad } from './controls/special-pad';
 import { PadStains } from './gear/stains';
@@ -30,20 +31,20 @@ export class Incoming {
   live = false;
   beyond: 'clear' | 'ordinary' | 'urgent' = 'clear';
 
-  read(s: FuryState, side: Side, span: number) {
+  read(s: FuryState, side: Side, span: number, cast: CastView) {
     this.times.length = 0;
     this.live = false;
     this.beyond = 'clear';
     for (const e of s.enemies) {
       if (landingSide(e) !== side || e.crossed || e.kind === 'vip') continue;
-      this.arrival(s, e, span);
+      if (cast.outside(e.uid, span + 20))
+        this.warn(e.kind === 'runner' || e.kind === 'boss');
+      this.arrival(s, e);
     }
     this.times.sort((a, b) => a - b);
   }
 
-  private arrival(s: FuryState, e: Enemy, span: number) {
-    if (e.d - approachDepth(e, span, e.d) > span + 20)
-      this.warn(e.kind === 'runner' || e.kind === 'boss');
+  private arrival(s: FuryState, e: Enemy) {
     if (kickable(s, e, e.side)) this.live = true;
     const at = strikeBeat(s, e);
     if (at === null) return;
@@ -204,16 +205,16 @@ export class Pads {
   }
 
   /** Settle the springs, update the special bank and read both approaches. */
-  update(s: FuryState, layout: Layout, time: number, dt: number) {
+  update(s: FuryState, layout: Layout, cast: CastView, dt: number) {
     this.marks.clear();
     this.arrows.clear();
     const reach = REACH * s.mods.reach * (rampage(s) ? 1.5 : 1);
     for (const side of [-1, 1] as const) {
       const leg = this.legs[side];
       if (this.stop !== s.stop) leg.stains.wash();
-      this.lane.read(s, side, layout.span);
+      this.lane.read(s, side, layout.span, cast);
       this.drawMark(side, reach - laneDepth(layout.span, reach));
-      this.warn(side, layout, time);
+      this.warn(side, layout, s.time);
       leg.update(s, layout, this.lane, dt);
     }
     this.stop = s.stop;

@@ -54,6 +54,41 @@ void test('two boss bars flank the headline even when the score and combo grow o
   }
 });
 
+void test('the opening leaves both wings free and the live boss names clear the pause button', () => {
+  for (const v of LANDSCAPE) {
+    const { board, sky, cx, zoom, ui, ground } = fitLayout(v);
+    const { bout } = board;
+    const { opening } = sky;
+    const pause = v.width - Math.max(8, v.safe.right) - 44;
+    assert.ok(board.scoreX + board.scoreSpace / 2 < bout.left);
+    assert.ok(bout.rageEnd < bout.weaponStart);
+    assert.ok(bout.beforePause < board.comboX - board.comboSpace / 2);
+    assert.ok(bout.gaugeY + 13 * ui < opening.top);
+    assert.ok(opening.left >= cx - 115 * zoom);
+    assert.ok(opening.right <= cx + 115 * zoom);
+    assert.ok(opening.right - opening.left >= 170 * ui);
+    assert.ok(opening.bottom - opening.top >= 65 * ui);
+    assert.ok(opening.bottom <= ground - 198 * zoom);
+    assert.ok(board.left + bout.flank < opening.left);
+    assert.ok(bout.right - bout.flank > opening.right);
+    assert.ok(bout.right < pause);
+    assert.ok(bout.statusY - 13 * ui > board.numbersY + 15 * ui);
+    assert.ok(bout.statusY + 13 * ui < board.statusY);
+  }
+});
+
+void test('the portrait boss bill leaves the meters in place and the first jump clear', () => {
+  for (const v of ALL) {
+    const { board, sky, ground, zoom, portrait } = fitLayout(v);
+    if (!portrait) continue;
+    assert.equal(board.bout.gaugeY, board.gaugeY);
+    assert.equal(board.bout.statusY, board.statusY);
+    assert.equal(board.bout.weaponStart, board.weaponStart);
+    assert.ok(sky.opening.top > board.bottom);
+    assert.ok(sky.bout.bottom < ground - 245 * zoom);
+  }
+});
+
 void test('Assquake leaves the eyes clear at the top of the jump on phones, tablets and desktops', () => {
   for (const v of ALL) {
     const { sky, ground, zoom, ui, board } = fitLayout(v);

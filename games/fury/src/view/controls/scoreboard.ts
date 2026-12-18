@@ -5,7 +5,7 @@ import type { ViewportInfo } from '../../../../../packages/core/src/index';
  * between them for the punchline even when the pony jumps. On a phone
  * held upright the sky itself has enough room, so use the full width.
  */
-export function fitScoreboard(view: ViewportInfo, ui: number) {
+function regularBoard(view: ViewportInfo, ui: number) {
   const { width, safe } = view;
   const top = Math.max(8, safe.top);
   const left = Math.max(10 * ui, safe.left + 4);
@@ -54,6 +54,26 @@ export function fitScoreboard(view: ViewportInfo, ui: number) {
   };
 }
 
+/** Tuck the meters between score and combo during a fight so the actors have both wings. */
+export function fitScoreboard(view: ViewportInfo, ui: number) {
+  const board = regularBoard(view, ui);
+  if (!board.split) return { ...board, bout: board };
+  const left = board.rageEnd + 6 * ui;
+  const beforePause = board.weaponStart - 6 * ui;
+  const rageEnd = left + (beforePause - left - 7 * ui) / 3;
+  const bout = {
+    left,
+    rageEnd,
+    weaponStart: rageEnd + 7 * ui,
+    beforePause,
+    gaugeY: board.numbersY,
+    statusY: board.gaugeY,
+    right: board.beforePause,
+    flank: board.beforePause - board.weaponStart,
+  };
+  return { ...board, bout };
+}
+
 /** The pony reaches 245 world units above the track in mid-Assquake. */
 const JUMP = 252;
 
@@ -93,11 +113,26 @@ export function fitSky(
   const air = Math.max(1, lane - clear);
   const flightScale = Math.min(1.5, ui, air / 64);
   const signTop = Math.max(clear + 7 * ui, ground - 290 * zoom);
+  const left = (split ? board.rageEnd : board.left) + 5 * ui;
+  const right = (split ? board.weaponStart : board.right) - 5 * ui;
+  // Between unscaled bosses only the pony's lane stays clear all the way up.
+  const wingRoom = cx >= 370 * zoom ? gap : cx;
+  const bout = {
+    top: split ? Math.max(top, board.numbersY + 17 * ui) : top,
+    left: Math.max(left, cx - wingRoom),
+    right: Math.min(right, cx + wingRoom),
+    bottom,
+  };
   return {
     top,
     bottom,
-    left: (split ? board.rageEnd : board.left) + 5 * ui,
-    right: (split ? board.weaponStart : board.right) - 5 * ui,
+    left,
+    right,
+    bout,
+    opening: {
+      ...bout,
+      bottom: split ? Math.max(bottom, ground - 198 * zoom) : bottom,
+    },
     flightY: clear + 32 * flightScale + (air - 64 * flightScale) * 0.25,
     flightScale,
     signTop,

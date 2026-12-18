@@ -212,6 +212,12 @@ export class CastView {
     return member ? { x: member.x, y: member.y, h: member.def.h } : null;
   }
 
+  /** Bosses reach their mark long before the corresponding airborne path lands. @hot */
+  outside(uid: number, span: number) {
+    const member = this.members.get(uid);
+    return member !== undefined && Math.abs(member.x) > span;
+  }
+
   /** Peel the moving load off its porter before the corpse changes layers. */
   handOver(uid: number) {
     return this.members.get(uid)?.pitch?.take() ?? null;

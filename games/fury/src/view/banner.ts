@@ -1,4 +1,5 @@
 import { Container, Text } from 'pixi.js';
+import type { FuryState } from '../sim/types/types';
 import { fitWord } from './controls/keycap';
 import { DISPLAY_FONT, splitCallout } from './popups';
 import type { Layout } from './stage';
@@ -29,6 +30,28 @@ export interface Card {
   span?: number;
   /** Smaller cards do not interrupt a bigger one. */
   minor?: boolean;
+  /** Full-strength actors whose names appear on this opening card. */
+  billing?: 1 | 2;
+}
+
+function openingBeat(s: FuryState, expected: number, portrait: boolean) {
+  let actors = 0;
+  let beat = 'title';
+  for (const e of s.enemies) {
+    if (e.kind !== 'boss') continue;
+    if (e.hp < e.maxHp) return 'fight';
+    actors++;
+    if (!portrait && e.count === 0 && e.path.type === 'arc') beat = 'stunt';
+  }
+  if (actors !== expected) return 'fight';
+  return beat;
+}
+
+function headlineArea(s: FuryState, layout: Layout, introducing: boolean) {
+  if (s.phase !== 'boss') return layout.sky;
+  if (introducing && !s.meter.special && !layout.portrait)
+    return layout.sky.opening;
+  return layout.sky.bout;
 }
 
 /** The announcer: title cards that slam in over the middle of the playfield. */
@@ -38,7 +61,7 @@ export class Banner {
   private readonly sub = line(30);
   private readonly hint = line(34);
   private card: Card | null = null;
-  private layout: Layout | null = null;
+  private area: Layout['sky']['bout'] | null = null;
   private age = 0;
   private span = 0;
   private hinting = false;
@@ -56,7 +79,7 @@ export class Banner {
     const busy = this.age < this.span;
     if (busy && card.minor && !this.card?.minor) return;
     this.card = card;
-    this.layout = null;
+    this.area = null;
     this.title.tint = card.color ?? 0xffffff;
     this.age = 0;
     this.span = card.span ?? 1.6;
@@ -74,6 +97,21 @@ export class Banner {
     if (next) this.show(next);
   }
 
+  /** On shallow stages the opening stunt crosses the title's entire lane. */
+  private cue(s: FuryState, portrait: boolean, dt: number) {
+    if (this.age < this.span && this.card?.billing) {
+      const beat = openingBeat(s, this.card.billing, portrait);
+      if (beat === 'stunt') {
+        this.span -= dt;
+        return false;
+      }
+      if (beat === 'fight') this.age = this.span;
+    }
+    this.age += dt;
+    this.advance();
+    return this.age < this.span;
+  }
+
   /** Sets or clears the standing instruction shown to a first-time player. */
   prompt(text: string | null) {
     this.hinting = text !== null;
@@ -85,23 +123,34 @@ export class Banner {
     return this.title.visible || this.hint.visible;
   }
 
-  private wrap(layout: Layout, width: number) {
-    if (this.layout === layout || !this.card) return;
-    this.title.text = splitCallout(this.card.title, width / (10 * layout.ui));
-    this.sub.text = splitCallout(this.card.sub ?? '', width / (7 * layout.ui));
-    this.layout = layout;
+  /** The opening names give way to the health bars at the first injury or interruption. */
+  get introducing() {
+    return this.age < this.span && this.card?.billing !== undefined;
+  }
+
+  private get subtitleShare() {
+    return this.introducing && this.sub.text.includes('\n') ? 0.47 : 0.32;
+  }
+
+  private wrap(area: Layout['sky']['bout'], ui: number) {
+    if (this.area === area || !this.card) return;
+    const width = (area.right - area.left) / ui;
+    this.title.text = this.card.billing
+      ? this.card.title
+      : splitCallout(this.card.title, width / 10);
+    this.sub.text = splitCallout(this.card.sub ?? '', width / 7);
+    this.area = area;
   }
 
   /** Fit the whole stroke, including the tilted corners at the top of the slam. */
-  update(layout: Layout, dt: number) {
-    this.age += dt;
-    this.advance();
-    const live = this.age < this.span;
+  update(s: FuryState, layout: Layout, dt: number) {
+    const live = this.cue(s, layout.portrait, dt);
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
     this.hint.visible = this.hinting && !live;
     if (!live && !this.hint.visible) return;
-    const { ui, sky } = layout;
+    const { ui } = layout;
+    const sky = headlineArea(s, layout, this.introducing);
     const { density } = layout.board;
     const x = (sky.left + sky.right) / 2;
     const width = sky.right - sky.left;
@@ -111,13 +160,17 @@ export class Banner {
       fitWord(this.hint, x, y, width, Math.min(82 * ui, room), density);
       return;
     }
-    this.wrap(layout, width);
+    this.wrap(sky, ui);
     const withSub = this.sub.visible;
     const headline = this.card?.minor ? 53 : 81;
     const rise = Math.max(0, 1 - this.age / 0.16);
     const squash = Math.max(0, 1 - Math.abs(this.age - 0.11) * 13);
-    const size = Math.min(headline * ui, room * (withSub ? 0.6 : 0.87));
-    const subtitle = withSub ? Math.min(40 * ui, room * 0.32) : 0;
+    const share = this.subtitleShare;
+    const size = Math.min(
+      headline * ui,
+      room * (withSub ? 0.92 - share : 0.87),
+    );
+    const subtitle = withSub ? Math.min(40 * ui, room * share) : 0;
     fitWord(this.title, x, 0, width, size, density, 1.24);
     const wide = Math.max(1, this.title.width);
     const impact = 1 + rise * 0.24 - squash * 0.13;

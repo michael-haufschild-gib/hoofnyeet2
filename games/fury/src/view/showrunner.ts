@@ -241,6 +241,7 @@ function onWave(show: Show, s: FuryState, ev: Of<'wave'>) {
   show.banner.show({
     title: bossAt(s.route, s.stop).name.toUpperCase(),
     sub: bossTip(s),
+    billing: plusOneAt(s.route, s.stop) ? 2 : 1,
     color: RED,
     span: 2.6,
   });

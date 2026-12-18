@@ -184,14 +184,23 @@ export class Hud {
       (split ? 30 : 34) * layout.ui,
       layout.board.density,
     );
-    const pop = (height * layout.ui) / Math.max(1, this.combo.bounds.height);
-    this.combo.scale.set(Math.min(this.combo.scale.x, pop));
     this.combo.rotation = -0.065 + this.bump * 0.12;
+    // The outer digits swing into the cutout before the centre of the word does.
+    const tilt = Math.abs(this.combo.rotation);
+    const bounds = this.combo.bounds;
+    const room = Math.min(height, split ? 30 : 34) * layout.ui;
+    this.combo.scale.set(
+      Math.min(
+        comboSpace / Math.max(1, bounds.width + tilt * bounds.height),
+        room / Math.max(1, bounds.height + tilt * bounds.width),
+      ),
+    );
   }
 
   private layMeters(s: FuryState, layout: Layout) {
     const { board } = layout;
-    const { left, gaugeY, rageEnd, weaponStart, beforePause } = board;
+    const { left, gaugeY, rageEnd, weaponStart, beforePause } =
+      s.phase === 'boss' ? board.bout : board;
     const raging = rampage(s);
     const span = RAMPAGE_TIME * s.mods.furyTime;
     const fill = raging ? (s.meter.until - s.time) / span : s.meter.rage;
@@ -245,17 +254,17 @@ export class Hud {
       this.bars,
       label,
       x,
-      layout.board.statusY,
-      layout.board.flank,
+      layout.board.bout.statusY,
+      layout.board.bout.flank,
       layout,
       ratio,
       ratio <= 0.5 ? 0xff3a3a : 0xc8203a,
     );
   }
 
-  private layBosses(s: FuryState, layout: Layout) {
-    const { left, right, flank } = layout.board;
-    const bosses = s.phase === 'boss';
+  private layBosses(s: FuryState, layout: Layout, bosses: boolean) {
+    const left = layout.board.left;
+    const { right, flank } = layout.board.bout;
     const lead = bosses && bossAt(s.route, s.stop);
     const host = lead
       ? s.enemies.find((e) => e.kind === 'boss' && e.actor === lead.actor)
@@ -268,10 +277,15 @@ export class Hud {
     this.drawBoss(this.guest, guest, flipped ? left : right - flank, layout);
   }
 
-  private layStatus(s: FuryState, layout: Layout, dt: number) {
+  private layStatus(
+    s: FuryState,
+    layout: Layout,
+    dt: number,
+    introducing: boolean,
+  ) {
     const { right, flank, statusY } = layout.board;
     const bosses = s.phase === 'boss';
-    this.layBosses(s, layout);
+    this.layBosses(s, layout, bosses && !introducing);
     this.captions.update(bosses ? null : s.stop, layout, dt);
     this.mood.visible =
       !bosses && !!this.mood.text && !this.captions.view.visible;
@@ -289,12 +303,12 @@ export class Hud {
   }
 
   /** A score and combo can grow indefinitely without crowding out the controls. */
-  update(s: FuryState, layout: Layout, dt: number) {
+  update(s: FuryState, layout: Layout, dt: number, introducing: boolean) {
     if (this.shown.stop !== s.stop) this.setLevel(s);
     this.bars.clear();
     this.layScore(s, layout, dt);
     this.layCombo(s, layout, dt);
     this.layMeters(s, layout);
-    this.layStatus(s, layout, dt);
+    this.layStatus(s, layout, dt, introducing);
   }
 }

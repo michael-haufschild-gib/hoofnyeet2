@@ -30,7 +30,7 @@ import {
 } from './restore.ts';
 import { type GpuScope, type ScopeLevel, ScopeTree } from './scope.ts';
 import { Quality } from './tiers.ts';
-import { Uploads } from './uploads.ts';
+import { UPLOAD_POLICY, Uploads } from './uploads.ts';
 
 /** A size in CSS px and a pixel ratio. */
 type View = Pick<ViewportInfo, 'width' | 'height' | 'dpr'>;
@@ -42,6 +42,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 > {
   readonly stage = new Container({ label: 'stage' });
   readonly uploads: Uploads<Id, G>;
+  readonly trackPicture: RenderHost['trackPicture'];
   readonly camera = new Camera2D();
   readonly passes: Passes;
   private readonly container: HTMLElement;
@@ -75,7 +76,9 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.tiers = new Quality(o.tier);
     this.passes = new Passes(this.tiers.signal);
     this.unfollow = this.tiers.signal.subscribe(() => this.refit());
-    this.bank = new PictureBank(o.catalog, o.pictures, o.cpuCopy);
+    const { catalog, pictures, cpuCopy, budget } = o;
+    this.bank = new PictureBank(catalog, pictures, cpuCopy, budget);
+    this.trackPicture = this.bank.trackPicture;
     this.life = new Lifeline({
       now: o.now,
       restore: (alive) => this.restoreAll(alive),
@@ -166,6 +169,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 
   async warm(): Promise<void> {
     await this.whenDrawable();
+    this.bank.warm(this.gpu.renderer, UPLOAD_POLICY.frameBytes);
     await this.scopes.prepare(this.gpu.renderer);
   }
 
@@ -259,11 +263,13 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   private draw(): void {
     if (!this.drawable()) return;
     const { renderer } = this.gpu;
-    this.uploads.frame(renderer);
-    if (!this.dirty) return;
-    if (this.o.debug === true) this.layerSet?.checkResident();
-    this.dirty = false;
-    renderer.render(this.stage);
+    const spare = this.uploads.frame(renderer);
+    if (this.dirty) {
+      if (this.o.debug === true) this.layerSet?.checkResident();
+      this.dirty = false;
+      renderer.render(this.stage);
+    }
+    this.bank.trim(renderer, spare);
   }
 
   /** Resolves at the end of the next render() (or at dispose). */

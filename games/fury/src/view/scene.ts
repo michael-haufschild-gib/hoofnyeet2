@@ -42,6 +42,7 @@ export class FuryScene implements Presenter<Drawn> {
   /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
   constructor(ctx: ViewContext<RenderHost>, kit: FuryKit, follows: boolean) {
     this.render = ctx.render;
+    kit.art.attach(ctx.render);
     this.kit = kit;
     this.cues = new FuryCues(ctx.cues, kit.audio);
     this.follows = follows;

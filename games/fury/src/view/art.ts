@@ -6,7 +6,10 @@ import {
   type MediaPath,
   webMedia,
 } from '../../../../packages/assets/src/index';
-import { bitmapTexture } from '../../../../packages/render/src/index';
+import {
+  bitmapTexture,
+  type RenderHost,
+} from '../../../../packages/render/src/index';
 import { PONY_FACES, type PonyFace } from '../rigs/pony';
 import type { SpecialId } from '../sim/types/special';
 import { HATS } from '../sim/gear/rank';
@@ -228,8 +231,17 @@ export class FuryArt {
   private readonly work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
   private readonly cells = new Map<string, Texture>();
+  private render: RenderHost | null = null;
   private readonly commonOwner = { shared: true };
   private readonly claims = new Map<string, { shared: boolean }>();
+
+  /** Start applying the host's copy policy before the first sprite binds a sheet. */
+  attach(render: RenderHost) {
+    this.render = render;
+    for (const [path, texture] of this.loaded)
+      if (isMediaPath(path))
+        render.trackPicture(texture, furyMediaPath(path), this.files);
+  }
 
   /**
    * Loads one picture, sharing it with every later request. A run that ends
@@ -263,11 +275,14 @@ export class FuryArt {
       signal,
     });
     if (signal.aborted || this.claims.get(path) !== claim) return Texture.EMPTY;
+    const ready = this.loaded.get(path);
+    if (ready) return ready;
     const bitmap = this.files.bitmap(url);
     if (fetched.outcome !== 'loaded' || bitmap === null)
       throw unavailable(fetched.failed[0]);
-    const texture = this.loaded.get(path) ?? bitmapTexture(bitmap, path);
+    const texture = bitmapTexture(bitmap, path);
     this.loaded.set(path, texture);
+    this.render?.trackPicture(texture, url, this.files);
     return texture;
   }
 
@@ -398,6 +413,7 @@ export class FuryArt {
   /** Releases every picture this run loaded, once its renderer is gone. */
   dispose() {
     this.work.abort();
+    this.render = null;
     for (const texture of this.cells.values()) texture.destroy(false);
     for (const texture of this.loaded.values()) texture.destroy(true);
     this.cells.clear();

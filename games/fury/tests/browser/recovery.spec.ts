@@ -85,3 +85,37 @@ test('a fight restored onto a new canvas resumes in place and fills the screen a
   expect((await furyState(page)).step).toBe(342);
   expect(errors).toEqual([]);
 });
+
+/** What Fury's loader retains vs the bytes the host charges for pictures between frames. */
+function pictureBytes(page: Page) {
+  return page.evaluate(() => {
+    const devices = Object(Reflect.get(Object(window.__kiln?.run), 'd'));
+    const budget = Reflect.get(devices, 'budget') as {
+      used(line: 'imageCopies'): number;
+      caps: { imageCopies: number };
+    };
+    const art = Object(Reflect.get(Object(window.__kiln), 'art'));
+    const loader = Reflect.get(art, 'files') as { cpuBytes: number };
+    return {
+      bytes: loader.cpuBytes,
+      charged: budget.used('imageCopies'),
+      cap: budget.caps.imageCopies,
+    };
+  });
+}
+
+test('on a phone the opening fight keeps picture copies within 32 MiB through a fresh WebGL context', async ({
+  context,
+  page,
+}) => {
+  await prepare(context, { boot: { hold: true, seed: 11 } });
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(page, 180);
+  const loaded = await pictureBytes(page);
+  expect(loaded.cap).toBe(32 * 1024 * 1024);
+  expect(loaded.bytes).toBeLessThanOrEqual(loaded.cap);
+  expect(loaded.charged).toBe(loaded.bytes);
+  await replaceCanvas(page);
+  expect(await pictureBytes(page)).toEqual(loaded);
+});

@@ -3,7 +3,7 @@
  * createRenderHost.
  */
 
-import type { Catalog } from '@kiln/assets';
+import type { AssetLoader, Catalog, MediaPath } from '@kiln/assets';
 import type {
   BudgetPlan,
   MemoryBudget,
@@ -11,7 +11,7 @@ import type {
   Tier,
   ViewportInfo,
 } from '@kiln/core';
-import type { Container, WebGLRenderer } from 'pixi.js';
+import type { Container, Texture, WebGLRenderer } from 'pixi.js';
 import type { Camera2D } from './camera.ts';
 import type { LabelFont, LabelFontSpec } from './labels.ts';
 import type { LayerOptions, Layers } from './layers.ts';
@@ -58,6 +58,17 @@ export interface RenderHost<
   /** The root of everything drawn; it survives a recreate. */
   readonly stage: Container;
   readonly uploads: UploadQueue<G>;
+  /**
+   * Give a bitmapTexture from a loose file the host's phone copy policy.
+   * Register once, before drawing, and keep its loader owner until
+   * texture.destroy(true). All frames share this source. On desktop Pixi's
+   * collector and the open bitmap still own the upload cycle.
+   */
+  trackPicture(
+    texture: Texture,
+    url: MediaPath,
+    files: Pick<AssetLoader, 'bitmap' | 'encoded' | 'redecode'>,
+  ): void;
   /** The world camera presenters shake, kick, tick and apply. */
   readonly camera: Camera2D;
   /** Every pass in use, kept at the mode the quality tier gives it. */
@@ -96,7 +107,9 @@ export interface RenderHost<
   loaded(ms: number): void;
   /**
    * Compiles every owned pass's programs (GpuOwner.prepare), under the
-   * loader, so play never waits on a compile. Rejects when one fails to link.
+   * loader, so play never waits on a compile. On a restart, also settles
+   * pending phone picture uploads before fit() sets the quality floor.
+   * Rejects when a program fails to link.
    */
   warm(): Promise<void>;
   /**

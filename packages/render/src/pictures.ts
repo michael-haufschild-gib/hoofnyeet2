@@ -6,8 +6,18 @@
  * picture no catalog holds.
  */
 
-import type { AssetLoader, Catalog } from '@kiln/assets';
-import { ImageSource, Rectangle, Texture, type WebGLRenderer } from 'pixi.js';
+import type { AssetLoader, Catalog, MediaPath } from '@kiln/assets';
+import type { MemoryBudget } from '@kiln/core';
+import {
+  extensions,
+  ExtensionType,
+  type GLTextureUploader,
+  glUploadImageResource,
+  ImageSource,
+  Rectangle,
+  Texture,
+  type WebGLRenderer,
+} from 'pixi.js';
 
 /**
  * The CPU copy kept for restoring a lost context: 'bitmap' (desktop) keeps
@@ -20,14 +30,14 @@ export type CpuCopy = 'bitmap' | 'encoded';
 /**
  * A texture showing `bitmap`, a decoded picture the host's catalog does not
  * hold (one @kiln/assets#AssetLoader loadFile loaded), labelled `label`.
- * The bitmap is its CPU copy: Pixi uploads it again on the first draw after
- * a lost context, and after its collector frees the GPU copy of a picture
- * left undrawn, so keep the bitmap open until the texture is destroyed.
- * destroy(true) frees the GPU copy and leaves the bitmap to its loader.
+ * By default keep its bitmap open for Pixi to upload after collection or
+ * a lost context. RenderHost.trackPicture can hand the host responsibility
+ * for that copy on phones. destroy(true) ends the texture's lifetime and
+ * releases the GPU copy. Its loader still owns the file.
  */
 export function bitmapTexture(bitmap: ImageBitmap, label: string): Texture {
   return new Texture({
-    source: new ImageSource({ resource: bitmap, label }),
+    source: new FileImage({ resource: bitmap, label }),
     label,
   });
 }
@@ -48,21 +58,162 @@ interface Picture {
   source: ImageSource | null;
 }
 
-/** Every picture of a catalog, by id. */
+/** A loose file's first bind can be a draw or a background upload. */
+class FileImage extends ImageSource {
+  uploaded: (() => void) | null = null;
+}
+
+const FIRST_UPLOAD: GLTextureUploader = {
+  id: 'kiln-file',
+  upload(source, texture, gl, version, target, allocate) {
+    glUploadImageResource.upload(
+      source,
+      texture,
+      gl,
+      version,
+      target,
+      allocate,
+    );
+    if (source instanceof FileImage) source.uploaded?.();
+  },
+};
+
+// Pixi reads the named uploaders when each renderer is made. Observing
+// first bind here avoids scanning every sprite sheet after every frame.
+extensions.add({
+  type: ExtensionType.TextureUploaderWebGL,
+  name: FIRST_UPLOAD.id,
+  ref: FIRST_UPLOAD,
+});
+
+type Files = Pick<AssetLoader, 'bitmap' | 'encoded' | 'redecode'>;
+
+interface LoosePicture {
+  readonly url: MediaPath;
+  readonly files: Files;
+  readonly texture: Texture;
+  readonly source: FileImage;
+  readonly pixels: number;
+  readonly encoded: number;
+}
+
+const FILES = 'render:files';
+// A full four MiB transfer on the next frame after a draw can miss a
+// phone's refresh. Give first binds their own frame and stage a MiB at
+// a time on spare ones. A larger source must travel alone.
+const FILE_BATCH = 1024 * 1024;
+
+/** Every picture of a catalog, by id, and file pictures the host keeps encoded. */
 export class PictureBank<Id extends string, G extends string> {
   private readonly catalog: Catalog<Id, G>;
   private readonly art: PictureSource<Id, G>;
   private readonly copy: CpuCopy;
   private readonly pictures = new Map<Id, Picture>();
+  private readonly budget: MemoryBudget;
+  private readonly loose = new Map<FileImage, LoosePicture>();
+  private copies = 0;
+  private gpu = 0;
+  private sent = 0;
 
   constructor(
     catalog: Catalog<Id, G>,
     art: PictureSource<Id, G>,
     copy: CpuCopy,
+    budget: MemoryBudget,
   ) {
+    this.budget = budget;
     this.catalog = catalog;
     this.art = art;
     this.copy = copy;
+  }
+
+  /** Take care of a file's copy until the owner destroys its texture. */
+  readonly trackPicture = (texture: Texture, url: MediaPath, files: Files) => {
+    if (this.copy === 'bitmap') return;
+    const source = texture.source;
+    const bitmap = files.bitmap(url);
+    const bytes = files.encoded(url);
+    if (
+      !(source instanceof FileImage) ||
+      !bitmap ||
+      source.resource !== bitmap ||
+      !bytes
+    )
+      throw new Error(
+        `[AGENT FIX]: trackPicture needs the bitmapTexture of the loaded file ${url} before its first draw.`,
+      );
+    if (this.loose.has(source)) return;
+    const pixels = bitmap.width * bitmap.height * 4;
+    const encoded = bytes.byteLength;
+    const file = { url, files, texture, source, pixels, encoded };
+    this.loose.set(source, file);
+    this.copies += encoded + pixels;
+    this.meter();
+    source.once('destroy', () => this.drop(file));
+    source.uploadMethodId = FIRST_UPLOAD.id;
+    source.uploaded = () => {
+      source.uploadMethodId = glUploadImageResource.id;
+      source.uploaded = null;
+      source.autoGarbageCollect = false;
+      bitmap.close();
+      this.sent += pixels;
+      this.gpu += pixels;
+      this.copies -= pixels;
+      this.meter();
+    };
+  };
+
+  /** Use spare frame bytes to release excess phone copies once first binds have settled. */
+  trim(renderer: WebGLRenderer, allowance: number) {
+    if (this.sent === 0 && allowance > 0 && this.over())
+      this.advance(renderer, allowance, Math.min(FILE_BATCH, allowance));
+    this.sent = 0;
+  }
+
+  /** An immediate restart fits a permanent quality floor. Finish pending work under its loader first. */
+  warm(renderer: WebGLRenderer, maxFile: number) {
+    if (this.over()) this.advance(renderer, maxFile, this.budget.caps.gpu);
+    this.sent = 0;
+  }
+
+  private over() {
+    if (this.copies === 0) return false;
+    // Without catalog pictures our bill is the whole line. Avoid walking
+    // the ledger every frame once the phone is back under budget.
+    const used =
+      this.pictures.size === 0 ? this.copies : this.budget.used('imageCopies');
+    return used > this.budget.caps.imageCopies;
+  }
+
+  private advance(renderer: WebGLRenderer, maxFile: number, batch: number) {
+    let left = this.budget.caps.gpu - this.budget.used('gpu');
+    for (const { source, pixels } of this.loose.values()) {
+      if (source.uploaded === null || pixels > Math.min(maxFile, left))
+        continue;
+      if (renderer.gl.isContextLost()) return;
+      renderer.texture.initSource(source);
+      left = Math.min(left, batch) - pixels;
+      if (left <= 0 || !this.over()) return;
+    }
+  }
+
+  private drop({ source, pixels, encoded }: LoosePicture) {
+    this.loose.delete(source);
+    if (source.uploaded === null) this.gpu -= pixels;
+    else {
+      source.uploaded = null;
+      this.copies -= pixels;
+    }
+    this.copies -= encoded;
+    this.meter();
+  }
+
+  private meter() {
+    if (this.loose.size === 0) this.budget.release(FILES);
+    else {
+      this.budget.hold(FILES, 'gpu', this.gpu);
+      this.budget.hold(FILES, 'imageCopies', this.copies);
+    }
   }
 
   /** The stable texture of picture `id`; throws an [AGENT FIX] Error for an id that is no picture. */
@@ -146,21 +297,36 @@ export class PictureBank<Id extends string, G extends string> {
       const { source } = picture;
       if (source === null) continue;
       if (this.copy === 'bitmap') renderer.texture.initSource(source);
-      else await this.redecode(id, picture, source, renderer, alive);
+      else await this.redecode(this.art.redecode(id), source, renderer, alive);
+    }
+    if (this.loose.size > 0) await this.restoreFiles(renderer, alive);
+  }
+
+  private async restoreFiles(renderer: WebGLRenderer, alive: () => boolean) {
+    for (const { files, url, source } of this.loose.values()) {
+      if (!alive()) return;
+      if (source.uploaded === null)
+        await this.redecode(files.redecode(url), source, renderer, alive);
     }
   }
 
-  /** Swaps a fresh decode of picture `id` into `source`, uploads it and closes it. */
+  /** Swaps a fresh decode into `source`, uploads it and closes it. */
   private async redecode(
-    id: Id,
-    picture: Picture,
+    decoding: Promise<ImageBitmap>,
     source: ImageSource,
     renderer: WebGLRenderer,
     alive: () => boolean,
   ): Promise<void> {
-    const bitmap = await this.art.redecode(id);
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await decoding;
+    } catch (error) {
+      // Leaving the run mid-restore releases the file while the decoder runs.
+      if (!source.destroyed) throw error;
+      return;
+    }
     if (!alive()) return;
-    if (picture.source === source) {
+    if (!source.destroyed) {
       source.resource = bitmap;
       renderer.texture.initSource(source);
     }
@@ -174,6 +340,7 @@ export class PictureBank<Id extends string, G extends string> {
       picture.texture.destroy(false);
     }
     this.pictures.clear();
+    for (const { texture } of this.loose.values()) texture.destroy(true);
   }
 
   private picture(id: Id): Picture {

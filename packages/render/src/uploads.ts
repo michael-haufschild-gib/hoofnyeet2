@@ -120,8 +120,8 @@ export class Uploads<
     return this.groups.has(group);
   }
 
-  /** Uploads waiting pictures, oldest first, up to UPLOAD_POLICY.frameBytes. */
-  frame(renderer: WebGLRenderer): void {
+  /** Uploads waiting pictures, oldest first, and returns the frame's unspent bytes. */
+  frame(renderer: WebGLRenderer): number {
     let spent = 0;
     for (;;) {
       const job = this.queue[0];
@@ -133,6 +133,7 @@ export class Uploads<
       job.resolve();
     }
     if (spent > 0) this.host.changed();
+    return UPLOAD_POLICY.frameBytes - spent;
   }
 
   /** Rejects every waiting picture with `error`: the host failed or ended. */

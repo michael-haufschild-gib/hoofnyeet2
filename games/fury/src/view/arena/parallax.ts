@@ -401,7 +401,7 @@ class WorldScenery {
   /** Frees the strips and their passes, then the painting and the flock; the picture stays. */
   dispose() {
     this.scope.dispose();
-    this.view.destroy({ children: true });
+    this.view.destroy({ children: true, context: true });
   }
 }
 
@@ -486,6 +486,6 @@ export class Scenery {
   /** Frees every world's layers; the pictures stay. */
   dispose() {
     this.scope.dispose();
-    this.view.destroy({ children: true });
+    this.view.destroy({ children: true, context: true });
   }
 }

@@ -86,6 +86,7 @@ export class Gore {
   private readonly roll: () => number;
   private readonly stains: RenderTexture;
   private readonly strip: Sprite;
+  private readonly blank = new Container();
   private readonly stamp = new Sprite();
   private readonly drop: Texture;
   private readonly splat: Texture;
@@ -393,17 +394,16 @@ export class Gore {
 
   /** Clears the stain canvas `target`: when it is made, on a wipe, and after a lost context, which takes the stains with it. */
   private scrub(target: RenderTexture) {
-    this.host.renderer.render({
-      container: new Container(),
-      target,
-      clear: true,
-    });
+    this.host.renderer.render({ container: this.blank, target, clear: true });
   }
 
   /** Frees the stain texture, the baked gore and the physics world. */
   dispose() {
     this.tumble?.free();
     this.tumble = null;
+    // Pixi keeps a batch for each offstage render root until that root is destroyed.
+    this.blank.destroy();
+    this.stamp.destroy();
     this.scope.dispose();
   }
 }

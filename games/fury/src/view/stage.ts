@@ -164,7 +164,8 @@ export class FuryStage {
   /** Takes the layers off the renderer's root and frees them; the renderer stays. */
   dispose() {
     this.scenery.dispose();
-    this.scene.destroy({ children: true });
-    this.screen.destroy({ children: true });
+    // With an options object Pixi only frees a Graphics context when explicitly asked.
+    this.scene.destroy({ children: true, context: true });
+    this.screen.destroy({ children: true, context: true });
   }
 }

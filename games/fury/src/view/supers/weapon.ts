@@ -103,6 +103,6 @@ export abstract class Weapon {
 
   /** Removes the weapon's sprites. */
   dispose() {
-    this.view.destroy({ children: true });
+    this.view.destroy({ children: true, context: true });
   }
 }

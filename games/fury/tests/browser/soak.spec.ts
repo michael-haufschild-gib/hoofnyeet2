@@ -10,6 +10,7 @@ import {
   startRun,
   watch,
 } from './fury-fixtures';
+import { perfectBot, recordFury } from '../support/fury-bot';
 import { noteRenderers } from './fury-probes';
 
 /**
@@ -30,6 +31,7 @@ const RETURNING = { tutorialDone: true, runs: 3 };
 interface Drawn {
   readonly children: readonly Drawn[];
   readonly filters?: readonly { glProgram: unknown }[];
+  readonly context?: { destroyed: boolean };
   readonly text?: string;
   readonly parent: unknown;
   readonly visible: boolean;
@@ -41,20 +43,22 @@ function beforeRestart(page: Page) {
   return page.evaluateHandle(() => {
     const filters: { glProgram: unknown }[] = [];
     const labels: Drawn[] = [];
+    const contexts: { destroyed: boolean }[] = [];
     const visit = (node: Drawn) => {
       if (node.text === 'WHIFF!') labels.push(node);
       if (node.filters) filters.push(...node.filters);
+      if (node.context) contexts.push(node.context);
       node.children.forEach(visit);
     };
     const renderers = Reflect.get(window, '__renderers') as {
       lastObjectRendered: Drawn;
     }[];
     for (const renderer of renderers) visit(renderer.lastObjectRendered);
-    return { filters, labels };
+    return { filters, labels, contexts };
   });
 }
 
-test('restarting after a missed kick frees its retired callout and all the old scene filters', async ({
+test('restarting after a missed kick frees its retired callout and the old scene filters and graphics contexts', async ({
   page,
   context,
 }) => {
@@ -67,6 +71,9 @@ test('restarting after a missed kick frees its retired callout and all the old s
   expect(await old.evaluate(({ filters }) => filters.length)).toBeGreaterThan(
     0,
   );
+  expect(await old.evaluate(({ contexts }) => contexts.length)).toBeGreaterThan(
+    0,
+  );
   await seekTick(page, 120);
   expect(
     await old.evaluate(({ labels }) =>
@@ -77,12 +84,67 @@ test('restarting after a missed kick frees its retired callout and all the old s
   await page.getByRole('button', { name: 'Start this level over' }).click();
   await runPlaying(page);
   expect(
-    await old.evaluate(({ filters, labels }) => [
+    await old.evaluate(({ filters, labels, contexts }) => [
       filters.filter((filter) => filter.glProgram !== null).length,
       labels.map((label) => label.destroyed),
+      contexts.filter((drawing) => !drawing.destroyed).length,
     ]),
-  ).toEqual([0, [true]]);
+  ).toEqual([0, [true], 0]);
   await old.dispose();
+});
+
+interface StainDraw {
+  readonly container: Drawn;
+  readonly target?: { source?: { label?: string } };
+}
+
+interface ObservedRenderer {
+  readonly runners: {
+    prerender: { add(watch: { prerender(draw: StainDraw): void }): void };
+  };
+}
+
+test('leaving after a kill frees the two offstage views used to wash and stain the floor', async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    const views = new Set<Drawn>();
+    Reflect.set(window, '__stainViews', views);
+    Reflect.set(
+      window,
+      '__PIXI_RENDERER_INIT__',
+      (renderer: ObservedRenderer) => {
+        renderer.runners.prerender.add({
+          prerender({ container, target }) {
+            if (target?.source?.label === 'gore:stains') views.add(container);
+          },
+        });
+      },
+    );
+  });
+  const hit = recordFury({ seed: 11 }, perfectBot, (s) => s.tally.kills > 0);
+  await prepare(context, { save: RETURNING, boot: { hold: true, seed: 11 } });
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(
+    page,
+    hit.end + 12,
+    hit.inputs.flatMap(([tick, action]) =>
+      action === 'L' || action === 'R' ? [[tick, action]] : [],
+    ),
+  );
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Flee to the title' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Hind Legs of Fury' }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => {
+      const views = Reflect.get(window, '__stainViews') as Set<Drawn>;
+      return [...views].map((view) => view.destroyed);
+    }),
+  ).toEqual([true, true]);
 });
 
 /**

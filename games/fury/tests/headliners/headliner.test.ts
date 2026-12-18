@@ -224,6 +224,23 @@ function show(actor: BossActor) {
   return { act, sheet };
 }
 
+void test('closing the whole stage during a candy bite destroys the lining once and keeps the atlas', () => {
+  const { s, e } = justBeforeShot('jaws');
+  const { act, sheet } = show('jaws');
+  act.update(s, e, s.time);
+  const parts = [...act.view.children];
+  const lining = parts.find((part) => 'context' in part);
+  if (!lining || !('context' in lining)) throw new Error('Missing gullet');
+  const context = lining.context;
+  if (!context || typeof context !== 'object' || !('destroyed' in context))
+    throw new Error('No graphics context');
+  act.view.destroy({ children: true, context: true });
+  assert.equal(context.destroyed, true);
+  assert.equal(parts.filter((part) => !part.destroyed).length, 0);
+  assert.equal(sheet.frame('0').destroyed, false);
+  sheet.destroy();
+});
+
 void test('removing the stage during a bite frees the gullet and leaves the shared candy artwork intact', () => {
   const { s, e } = justBeforeShot('jaws');
   const { act, sheet } = show('jaws');

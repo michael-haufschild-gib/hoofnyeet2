@@ -45,6 +45,15 @@ function gum(w: Float64Array, axis: number, down: number) {
   return (w[axis + 4] ?? 0) - 84 * (w[axis] ?? 0) + down * (w[axis + 2] ?? 0);
 }
 
+/** A dropped ticket, a finished exit and a full stage teardown all own the same props.
+ * Pixi detaches children before emitting destroyed. Only its recursive pass may free them.
+ */
+class BossBody extends Container {
+  override destroy() {
+    super.destroy({ children: true, context: true });
+  }
+}
+
 /** The gap between the two independently hinged gums expands in both axes. */
 class Gullet {
   readonly view = new Graphics()
@@ -59,9 +68,6 @@ class Gullet {
   constructor(rig: Rig) {
     this.u = offset(rig, 'upper');
     this.l = offset(rig, 'lower');
-    // Screen teardown can recurse with children:true and no context flag.
-    const context = this.view.context;
-    this.view.once('destroyed', () => context.destroy());
   }
 
   /** Keep the dark lining tucked inside both candy rims through the snap. @hot */
@@ -118,7 +124,7 @@ function loosen(
  * pieces are relative to that point. A wound never delays a live lunge.
  */
 export class Headliner {
-  readonly view = new Container({ label: 'headliner' });
+  readonly view: Container = new BossBody({ label: 'headliner' });
   private readonly performance: HeadlinerPerformance;
   private readonly puppet: RigView;
   private readonly pictures: readonly Texture[];
@@ -174,10 +180,6 @@ export class Headliner {
       this.view.addChild(this.disc.view);
     }
     this.view.addChild(this.puppet.view, this.shot);
-    const props = [this.shot, this.disc?.view, this.gullet?.view];
-    this.view.once('destroyed', () => {
-      for (const part of props) if (part && !part.destroyed) part.destroy();
-    });
   }
 
   /** A point just inside the leading edge of the posed limb. */

@@ -77,6 +77,7 @@ function advance(s: FuryState, m: Missile) {
     .filter((e) => e.side === m.side && bowlable(e) && met(e, from, m.d))
     .sort((a, b) => a.d - b.d);
   for (const e of inPath) {
+    if (!s.enemies.includes(e)) continue;
     if (m.kind === 'bomb') {
       detonate(s, m, e.d);
       return;

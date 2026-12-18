@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 4,
+    "rules": 5,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,79 +46,17 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 4,
-      "from": 3,
-      "reason": "W6-A(8): attackers enter at SPAWN on their own approach (paths.ts#leadTime, the inverse of each path), so runners and flyers no longer pop into view 340 to 420 units out but amble or drift in from the edge. schedule slides a wave by the latest time each attacker could enter at its full speed and hurries in the runners and flyers that would otherwise have had to set out already (Note.lead), so a wave they lead starts as early as at rules 3 and levels keep their length. The directives test (games/fury/tests/directives.test.ts) failed at rules 3 on these entrances",
-      "summary": { "score": [1036360, 1027870] },
-      "balance": {
-        "seeds": 200,
-        "baselineRules": 1,
-        "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 5,
-            "mean": 0.98,
-            "lo": 0.525,
-            "hi": 0.655
-          },
-          {
-            "skill": "masher",
-            "level": 6,
-            "mean": 0.935,
-            "lo": 0.275,
-            "hi": 0.4
-          },
-          {
-            "skill": "masher",
-            "level": 7,
-            "mean": 0.84,
-            "lo": 0.145,
-            "hi": 0.26
-          },
-          {
-            "skill": "masher",
-            "level": 8,
-            "mean": 0.82,
-            "lo": 0.115,
-            "hi": 0.22
-          },
-          {
-            "skill": "masher",
-            "level": 9,
-            "mean": 0.75,
-            "lo": 0.07,
-            "hi": 0.16
-          },
-          {
-            "skill": "masher",
-            "level": 10,
-            "mean": 0.75,
-            "lo": 0.07,
-            "hi": 0.155
-          },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.745,
-            "lo": 0.07,
-            "hi": 0.16
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.73,
-            "lo": 0.07,
-            "hi": 0.15
-          }
-        ]
-      }
+      "rules": 5,
+      "from": 4,
+      "reason": "Apply all direct hits of a cleave before its splash, then ignore enemies already killed on the same step so they cannot be hit, bounce or detonate again.",
+      "summary": { "score": [1027870, 1033340] },
+      "balance": { "seeds": 200, "baselineRules": 4, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "perfect", "until": 13 },
   "summary": {
     "stops": 1,
-    "score": 1027870,
+    "score": 1033340,
     "deaths": 0,
     "coins": 1321,
     "end": 3542,
@@ -159,31 +97,31 @@
     [120, "3ccfef22b02b4030", "741638a5c04d5548"],
     [240, "d711bfb4b1a2dfbc", "4599c7d25d8629c8"],
     [360, "e0bc44998fad2e78", "10e691c661460a58"],
-    [480, "9756d547ee174560", "7824e9a3d3483a50"],
-    [600, "6ece86d7a8675be4", "1671a3419295fd9e"],
-    [720, "3354efae03eab3ac", "f22fa95d23aecee6"],
-    [840, "8231154cc4173bdc", "bb2c3cf842dcf3d4"],
-    [960, "9fdee94a3665e348", "253970695ab1a66a"],
-    [1080, "d864bfc59946a6c2", "37111165fcf89b42"],
-    [1200, "cb0a9eb44118e1dc", "32f746005d546f7c"],
-    [1320, "fa214da1f562409a", "bbbe5229e51fd092"],
-    [1440, "e597e9c14af35d38", "c8b67c4a36419d34"],
-    [1560, "6289bd9c44cd6b7c", "b33205867735ee74"],
-    [1680, "20e8be4be9f08c74", "8bfc78626f97468c"],
-    [1800, "19d04d6a178fd028", "d369a1d9bcffd73e"],
-    [1920, "835f9739cdc5acdc", "cdf59aae54d529e8"],
-    [2040, "a4ec823512645956", "bb19fca1753c6ed6"],
-    [2160, "1ba047803260b42c", "425726b2b68e5174"],
-    [2280, "b39202612f1c3d40", "057ab45f17acdfac"],
-    [2400, "9ae64f0127a5372c", "49c3e4e6a6086fcc"],
-    [2520, "57f9a959abfd109c", "a9b45506c5e70520"],
-    [2640, "b476647d6e6d88f4", "741638a5c04d5548"],
-    [2760, "89ab0fa354fbbb66", "9437603fb10d7420"],
-    [2880, "738372d1bd115192", "63ab4302967f25b8"],
-    [3000, "63716441e7481bf4", "31376fb265d38e88"],
-    [3120, "e081e75dbfc98f42", "2a42630a5e6e6f3c"],
-    [3240, "6b1f86a3d538564e", "741638a5c04d5548"],
-    [3360, "46eb68845410e9fc", "94d66fc42949546c"],
-    [3480, "9fa45bcae9a878dc", "741638a5c04d5548"]
+    [480, "b717504b639ba350", "b07e144eb1825b34"],
+    [600, "cf9070fb422386c4", "1671a3419295fd9e"],
+    [720, "5481ea83461b3edc", "e8beb5e4eb7fe1fc"],
+    [840, "13f4f275f4063672", "bb2c3cf842dcf3d4"],
+    [960, "497017b0ea50c92c", "253970695ab1a66a"],
+    [1080, "1d499f288e7841f4", "37111165fcf89b42"],
+    [1200, "6cc5228db2e84b24", "602d08761ba4acfc"],
+    [1320, "12a9490b8362735e", "816090f508b711be"],
+    [1440, "250990bbc009f324", "c8b67c4a36419d34"],
+    [1560, "8187bb0f9dab5c3c", "b33205867735ee74"],
+    [1680, "43dc42f2945fc2cc", "8bfc78626f97468c"],
+    [1800, "c7c3203e8b587d64", "d369a1d9bcffd73e"],
+    [1920, "05affe3c99d2b9fc", "f6323f3f06dee2a2"],
+    [2040, "198aa942a783a248", "bb19fca1753c6ed6"],
+    [2160, "8ce0ea51fe848b1c", "425726b2b68e5174"],
+    [2280, "dffdd6dd76c50864", "057ab45f17acdfac"],
+    [2400, "4b09c3e36d5f65b8", "b43e71eb4ae344b6"],
+    [2520, "eab21d1994798978", "a9b45506c5e70520"],
+    [2640, "f16ae76942b534a0", "741638a5c04d5548"],
+    [2760, "ea6626ab51eb6b9a", "9437603fb10d7420"],
+    [2880, "63a616eb23c43a8e", "63ab4302967f25b8"],
+    [3000, "cc4f684bab7c3e10", "31376fb265d38e88"],
+    [3120, "07fa5414279af8dc", "6cf3b061a202ed50"],
+    [3240, "e904696eb1456690", "741638a5c04d5548"],
+    [3360, "3abafcb111f475a0", "94d66fc42949546c"],
+    [3480, "039b424bcd1d4ae8", "741638a5c04d5548"]
   ]
 }

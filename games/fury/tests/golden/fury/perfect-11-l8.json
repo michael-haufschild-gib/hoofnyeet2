@@ -2,95 +2,17 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 4,
+    "rules": 5,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 4,
-      "from": 3,
-      "reason": "W6-A(8): attackers enter at SPAWN on their own approach (paths.ts#leadTime, the inverse of each path), so runners and flyers no longer pop into view 340 to 420 units out but amble or drift in from the edge. schedule slides a wave by the latest time each attacker could enter at its full speed and hurries in the runners and flyers that would otherwise have had to set out already (Note.lead), so a wave they lead starts as early as at rules 3 and levels keep their length. The directives test (games/fury/tests/directives.test.ts) failed at rules 3 on these entrances",
-      "summary": {
-        "coins": [854, 841],
-        "end": [31933, 32014],
-        "levelSeconds": [
-          [
-            25.958333333333332, 23.491666666666667, 24.341666666666665,
-            26.308333333333334, 31.658333333333335, 38.28333333333333,
-            30.091666666666665, 33.975
-          ],
-          [
-            25.958333333333332, 23.491666666666667, 24.341666666666665,
-            26.308333333333334, 31.641666666666666, 32.233333333333334,
-            36.483333333333334, 34.325
-          ]
-        ],
-        "score": [875570, 766200]
-      },
-      "balance": {
-        "seeds": 200,
-        "baselineRules": 1,
-        "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 5,
-            "mean": 0.98,
-            "lo": 0.525,
-            "hi": 0.655
-          },
-          {
-            "skill": "masher",
-            "level": 6,
-            "mean": 0.935,
-            "lo": 0.275,
-            "hi": 0.4
-          },
-          {
-            "skill": "masher",
-            "level": 7,
-            "mean": 0.84,
-            "lo": 0.145,
-            "hi": 0.26
-          },
-          {
-            "skill": "masher",
-            "level": 8,
-            "mean": 0.82,
-            "lo": 0.115,
-            "hi": 0.22
-          },
-          {
-            "skill": "masher",
-            "level": 9,
-            "mean": 0.75,
-            "lo": 0.07,
-            "hi": 0.16
-          },
-          {
-            "skill": "masher",
-            "level": 10,
-            "mean": 0.75,
-            "lo": 0.07,
-            "hi": 0.155
-          },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.745,
-            "lo": 0.07,
-            "hi": 0.16
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.73,
-            "lo": 0.07,
-            "hi": 0.15
-          }
-        ]
-      }
+      "rules": 5,
+      "from": 4,
+      "reason": "Apply all direct hits of a cleave before its splash, then ignore enemies already killed on the same step so they cannot be hit, bounce or detonate again.",
+      "summary": {},
+      "balance": { "seeds": 200, "baselineRules": 4, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "perfect", "until": 8 },

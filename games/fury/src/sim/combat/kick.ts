@@ -151,17 +151,32 @@ function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
   wound(s, thrower, 1, 'return', grade, 2);
 }
 
-function kickBody(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
+type KickBlasts = { d: number; radius: number }[];
+
+function kickBody(
+  s: FuryState,
+  e: Enemy,
+  grade: Grade,
+  cause: Cause,
+  blasts: KickBlasts,
+) {
   const heavy = grade === 'perfect' && e.maxHp > 1 ? 1 : 0;
   const died = wound(s, e, s.mods.damage + heavy, cause, grade);
   if (!died || e.kind === 'boss') return;
   if (grade === 'perfect') launchDrive(s, e);
   const every = s.mods.blastEvery;
-  if (every > 0 && s.tally.kills % every === 0) explode(s, e.side, e.d, BLAST);
-  else if (s.muts.includes('volatile')) explode(s, e.side, e.d, 105);
+  if (every > 0 && s.tally.kills % every === 0)
+    blasts.push({ d: e.d, radius: BLAST });
+  else if (s.muts.includes('volatile')) blasts.push({ d: e.d, radius: 105 });
 }
 
-type Handler = (s: FuryState, e: Enemy, grade: Grade, cause: Cause) => void;
+type Handler = (
+  s: FuryState,
+  e: Enemy,
+  grade: Grade,
+  cause: Cause,
+  blasts: KickBlasts,
+) => void;
 
 const HANDLERS: Record<Enemy['kind'], Handler> = {
   grunt: kickBody,
@@ -177,7 +192,13 @@ const HANDLERS: Record<Enemy['kind'], Handler> = {
   vip: kickVip,
 };
 
-function strike(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
+function strike(
+  s: FuryState,
+  e: Enemy,
+  grade: Grade,
+  cause: Cause,
+  blasts: KickBlasts,
+) {
   s.events.push({
     type: 'hit',
     uid: e.uid,
@@ -189,7 +210,7 @@ function strike(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
   });
   stokeMeter(s, grade === 'perfect' ? 0.055 : 0.025);
   if (grade === 'perfect' && cause === 'kick') stokeRage(s, 0.0035);
-  HANDLERS[e.kind](s, e, grade, cause);
+  HANDLERS[e.kind](s, e, grade, cause, blasts);
 }
 
 /** Emergency beans: the miss becomes a shove for everyone nearby. */
@@ -348,8 +369,13 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   s.events.push({ type: 'kick', side, grade, d: first.d, y: first.y });
   growCombo(s);
   if (grade === 'perfect') s.tally.perfects += 1;
+  // A cleave lands everywhere at once. Its own splash cannot steal a body
+  // the same swing is about to launch.
+  const blasts: KickBlasts = [];
   for (const e of victims(s, side, first, grade))
-    strike(s, e, grade, rage ? 'rampage' : 'kick');
+    if (s.enemies.includes(e))
+      strike(s, e, grade, rage ? 'rampage' : 'kick', blasts);
+  for (const { d, radius } of blasts) explode(s, side, d, radius);
   answerPerks(s, side, grade);
   if (rage) return;
   makeRoom(s, side);

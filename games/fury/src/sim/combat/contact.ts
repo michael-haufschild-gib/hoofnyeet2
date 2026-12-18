@@ -208,6 +208,10 @@ function touch(s: FuryState, e: Enemy) {
   bite(s, e);
 }
 
+function canTouch(e: Enemy) {
+  return e.path.type !== 'arc' && e.path.type !== 'hold' && e.d <= CONTACT;
+}
+
 /** Resolves everyone who has reached the pony this step. */
 export function stepContacts(s: FuryState) {
   const live = [...s.enemies];
@@ -217,8 +221,8 @@ export function stepContacts(s: FuryState) {
       walkVip(s, e);
       continue;
     }
-    if (e.path.type === 'arc' || e.path.type === 'hold') continue;
-    if (e.d <= CONTACT) touch(s, e);
+    // A previous contact can kill the rest of the pile in retaliation.
+    if (canTouch(e) && s.enemies.includes(e)) touch(s, e);
   }
   recover(s);
 }

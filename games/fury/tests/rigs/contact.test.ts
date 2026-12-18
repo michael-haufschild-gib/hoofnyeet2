@@ -20,7 +20,6 @@ function stage(t: TestContext) {
   const actors = new Litter().view;
   actors.sortableChildren = true;
   actors.addChild(pony.view);
-  pony.view.zIndex = 7;
   const cast = new CastView(actors, floor, art);
   const s = createFury({ seed: 11 });
   s.phase = 'wave';
@@ -206,4 +205,32 @@ void test('a portrait Rampage strike with Long Legs reaches the visible target b
     assert.ok(side * reach.x > 182 && side * reach.x < 246);
     assert.ok(Math.hypot(reach.x - spot.x, reach.y - spot.y) < 0.01);
   }
+});
+
+void test('an early kick puts the trapped animal and shoe ahead of the next body on the bank, then settles behind it', (t) => {
+  const { s, actors, pony, draw, advance } = stage(t);
+  const back = marchingSheep(s, 1.14, 1);
+  back.actor = 'pantsPig';
+  const front = marchingSheep(s, 0.51, 1);
+  draw(290);
+  const crowd = actors.children.find((c) => c.label === back.actor);
+  const victim = actors.children.find(
+    (c) => c.label === front.actor && c.x > 0,
+  );
+  if (!crowd || !victim) throw new Error('Both actors must be on stage');
+  assert.ok(crowd.zIndex > pony.view.zIndex);
+  const events = advance('R');
+  assert.equal(events.find((ev) => ev.type === 'hit')?.uid, front.uid);
+  draw(290);
+  for (let i = 0; i <= 6; i++) {
+    if (i) {
+      advance();
+      draw(290);
+    }
+    assert.ok(crowd.zIndex < victim.zIndex);
+    assert.ok(victim.zIndex < pony.view.zIndex);
+  }
+  for (let i = 0; i < 13; i++) advance();
+  draw(290);
+  assert.ok(crowd.zIndex > pony.view.zIndex);
 });

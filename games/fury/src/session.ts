@@ -146,7 +146,6 @@ export class FurySession {
       gore.stain(x, 6 + roll() * 20, RAIN_BLOOD, 0.45);
       gore.spray(x, -6, RAIN_BLOOD, 3, 0, 0.32);
     };
-    pony.view.zIndex = 7;
     stage.actors.addChild(pony.view);
     stage.screen.addChildAt(pads.view, 0);
     stage.screen.addChild(lens.view, tape.view, labels, hud.view, banner.view);

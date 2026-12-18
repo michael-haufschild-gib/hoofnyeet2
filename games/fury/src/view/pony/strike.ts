@@ -13,6 +13,8 @@ import { LEG_SIZE } from './pivots';
 
 /** Six ticks of loaded contact, then roughly nine to hand the leg back to its clip. */
 export const CONTACT_TIME = 0.05;
+/** Even the closest passing lane and its loose helmet stay behind the impact. */
+export const CONTACT_LANE = 14;
 const RECOIL = 0.075;
 /** The centre of the shoe is just off the axis, in the direction of the toe. */
 const SOLE_OFFSET = 2.5;
@@ -262,12 +264,13 @@ export class StrikingHoof {
     if (this.side === 1) this.guard(p, live ? drive : 0, time);
     if (!live) {
       this.view.visible = false;
-      return;
+      return false;
     }
     this.brace(p, drive);
     const gap = this.aim(p, drive, age);
     this.view.visible = gap > 0.01;
     if (this.view.visible) flex(this.view, gap, this.side, age, drive);
+    return true;
   }
 
   /** The boot keeps its width and a blunt end even when the hit is several leg lengths away. */

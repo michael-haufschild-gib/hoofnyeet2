@@ -2,7 +2,7 @@ import type { Container } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryEvent, Side } from '../../sim/types/types';
 import type { PonyView } from '../pony-view';
-import { CONTACT_TIME } from '../pony/strike';
+import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
 import { safeToe } from './runway';
 
 type Kick = Extract<FuryEvent, { type: 'kick' }>;
@@ -14,6 +14,13 @@ export type Collision = Extract<
 type Place = { x: number; y: number };
 type Target = Place & { sprite: Container; shadow: Container };
 type Kind = 'shoe' | 'splash' | 'ram' | 'repel';
+
+const CONTACT_DEPTH: Record<Kind, number> = {
+  shoe: CONTACT_LANE,
+  splash: 5,
+  ram: 6,
+  repel: 6,
+};
 
 const RECOVER = 0.085;
 const BOUNCE = 0.17;
@@ -91,7 +98,7 @@ class Blow {
       : this.origin.y;
     sprite.position.set(member.x, member.y);
     sprite.scale.set(this.size.x * kx, this.size.y * ky);
-    sprite.zIndex = this.kind === 'splash' ? 5 : 6;
+    sprite.zIndex = CONTACT_DEPTH[this.kind];
     sprite.alpha = 1;
     point.x = member.x + dx;
     point.y = member.y + dy;

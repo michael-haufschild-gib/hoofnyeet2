@@ -29,7 +29,7 @@ import { HatTower, hatPath } from './gear/hats';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
-import { StrikingHoof } from './pony/strike';
+import { CONTACT_LANE, StrikingHoof } from './pony/strike';
 import { Aura } from './shaders/aura';
 
 /** What a gone pony's moves raise. */
@@ -284,8 +284,9 @@ export class PonyView {
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift, stain });
     this.solve(this.pose, s.meter.special?.id === 'quake');
-    this.feet[-1].apply(this.pose, time);
-    this.feet[1].apply(this.pose, time);
+    const rear = this.feet[-1].apply(this.pose, time);
+    const fore = this.feet[1].apply(this.pose, time);
+    this.view.zIndex = rear || fore ? CONTACT_LANE + 1 : 7;
     this.drawn.apply(this.pose);
     const w = this.pose.world;
     const o = this.body;

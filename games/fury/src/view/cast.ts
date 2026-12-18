@@ -304,14 +304,14 @@ export class CastView {
 
   private helmet(e: Enemy, member: Member) {
     this.helmeted.add(e.uid);
-    const { sprite, lane } = member;
+    const { sprite } = member;
     this.tins.hold(e.uid, {
       x: member.x,
       y: member.y,
       tall: member.def.h * e.size,
       lean: sprite.rotation,
       alpha: sprite.alpha,
-      lane,
+      lane: sprite.zIndex,
     });
   }
 

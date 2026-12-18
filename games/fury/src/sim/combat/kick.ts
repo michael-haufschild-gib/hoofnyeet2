@@ -1,5 +1,5 @@
 import { explode } from './blast';
-import { knockBack } from './paths';
+import { knockBack, shoveQueueMember } from './paths';
 import {
   breakCombo,
   bystander,
@@ -93,10 +93,7 @@ function fart(s: FuryState) {
   s.pony.beansAt = s.time + BEANS_COOLDOWN;
   s.events.push({ type: 'beans' });
   for (const e of s.enemies) {
-    if (e.path.type !== 'march' && e.path.type !== 'dash') continue;
-    if (e.d > 320) continue;
-    e.shove = { from: e.d, at: s.time };
-    e.at += s.grid.beat * 2;
+    if (e.d <= 320) shoveQueueMember(e, s.time, s.grid.beat * 2);
   }
 }
 

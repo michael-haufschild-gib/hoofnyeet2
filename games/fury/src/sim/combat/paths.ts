@@ -249,6 +249,13 @@ export function retreat(e: Enemy, time: number, perch: number) {
   e.path = { type: 'hold', d: perch };
 }
 
+/** Queue-wide shoves can split the bowling lane at their radius or at the edge of spawn. */
+export function shoveQueueMember(e: Enemy, time: number, pause: number) {
+  if (e.actor === 'gutterBall' || e.actor === 'pulletPin') return;
+  if (e.path.type === 'march' || e.path.type === 'dash')
+    knockBack(e, time, e.at + pause);
+}
+
 /** Slides an attacker back from where it stands and gives it a new arrival. */
 export function knockBack(e: Enemy, time: number, at: number) {
   e.shove = { from: e.d, at: time };

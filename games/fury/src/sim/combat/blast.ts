@@ -143,5 +143,5 @@ export function purge(s: FuryState, cause: Cause) {
     if (e.kind === 'boss' || bystander(e)) continue;
     slay(s, e, cause, 'good');
   }
-  s.missiles.length = 0;
+  s.missiles = s.missiles.filter((m) => m.actor === 'gutterBall');
 }

@@ -2,27 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 11,
+    "rules": 12,
     "hz": 120,
     "options": { "seed": 2024 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 11,
-      "from": 10,
-      "reason": "Stagger pairs and trios of flying banks around real traffic, keep airborne catches in phone reach, and reward a two-legged snog or a three-pin strike on the existing kicks.",
-      "summary": {
-        "coins": [127, 144],
-        "end": [11331, 10862],
-        "levelSeconds": [
-          [27.458333333333332, 27.541666666666668, 27.425],
-          [27.458333333333332, 27.541666666666668, 23.516666666666666]
-        ],
-        "score": [100830, 95590]
-      },
+      "rules": 12,
+      "from": 11,
+      "reason": "Keep pins and ball in formation through Beans, Flush and recoil and leave a perfect roll alive during Black Hole or Defib.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 10,
+        "baselineRules": 11,
         "rows": 72,
         "outside": []
       }

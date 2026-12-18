@@ -1,7 +1,7 @@
 import { explode, PERCH, purge } from './blast';
 import { awardFeats } from '../gear/feats';
 import { gooseGuards } from '../gear/gadgets';
-import { retreat } from './paths';
+import { retreat, shoveQueueMember } from './paths';
 import { overtime } from '../content/realms';
 import {
   breakCombo,
@@ -78,11 +78,8 @@ function die(s: FuryState, e: Enemy) {
 function recoil(s: FuryState) {
   const beat = s.grid.beat;
   for (const e of s.enemies) {
-    const walking = e.path.type === 'march' || e.path.type === 'dash';
-    if (!walking || e.kind === 'vip' || e.d > 260) continue;
-    if (e.at - s.time > beat) continue;
-    e.shove = { from: e.d, at: s.time };
-    e.at += beat;
+    if (e.kind === 'vip' || e.d > 260 || e.at - s.time > beat) continue;
+    shoveQueueMember(e, s.time, beat);
   }
 }
 
@@ -93,10 +90,7 @@ function recoil(s: FuryState) {
 function flushQueue(s: FuryState) {
   const pause = s.grid.beat * 3;
   for (const e of s.enemies) {
-    const walking = e.path.type === 'march' || e.path.type === 'dash';
-    if (!walking || e.kind === 'vip') continue;
-    e.shove = { from: e.d, at: s.time };
-    e.at += pause;
+    if (e.kind !== 'vip') shoveQueueMember(e, s.time, pause);
   }
   s.pony.invuln += pause;
   perkFired(s, 'flush');

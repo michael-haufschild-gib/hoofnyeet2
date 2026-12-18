@@ -5,6 +5,7 @@ import { startRampage } from '../../src/sim/combat/slay';
 import { furySim } from '../../src/sim/def';
 import { stepGadgets } from '../../src/sim/gear/gadgets';
 import { perkDef } from '../../src/sim/gear/perks';
+import { gradeLevel } from '../../src/sim/gear/rank';
 import type { FuryEvent } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import type { Card } from '../../src/view/banner';
@@ -125,5 +126,19 @@ void test('the announcer calls out each kicked VIP once by name after the Runner
       ['YOU KICKED ' + name + '?!'],
     );
     assert.deepEqual(cues.slice(0, 2), ['scold-laugh', 'scold-glass']);
+  }
+});
+
+void test('the judges announce the rank bonus actually paid with Coin Magnet and Powdered Wig', () => {
+  for (const wig of [false, true]) {
+    const s = furySim.create(
+      { seed: 11, perks: wig ? ['magnet', 'wig'] : ['magnet'] },
+      [],
+    );
+    gradeLevel(s);
+    const { show, cards } = audience();
+    for (const e of s.events) if (e.type === 'rank') directShow(show, s, e);
+    assert.equal(s.tally.coins, wig ? 8 : 2);
+    assert.equal(cards[0]?.sub?.split(' • ')[1], '+' + s.tally.coins + ' ●');
   }
 });

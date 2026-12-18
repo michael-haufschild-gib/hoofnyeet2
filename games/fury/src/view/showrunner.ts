@@ -13,6 +13,7 @@ import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
 import { visionAt, visionDef } from '../sim/gear/visions';
 import { BOSS_ACTS } from '../sim/content/bosses';
+import { coinAmount } from '../sim/combat/slay';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { SUN_LAP, SUN_NOTICES } from './arena/doom';
 import { stageDeath } from './deaths';
@@ -109,11 +110,12 @@ const RANKS: Record<Of<'rank'>['grade'], { sub: string; color: number }> = {
   C: { sub: 'YOU SURVIVED. BARELY.', color: 0xb0a0a8 },
 };
 
-function onRank(show: Show, ev: Of<'rank'>) {
+function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
   const rank = RANKS[ev.grade];
+  const coins = coinAmount(s, ev.coins);
   show.banner.queue({
     title: 'RANK ' + ev.grade,
-    sub: rank.sub + ' \u2022 +' + ev.coins + ' \u25CF',
+    sub: rank.sub + ' \u2022 +' + coins + ' \u25CF',
     color: rank.color,
     span: 1.4,
   });
@@ -339,7 +341,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'gadget':
       return onGadget(show, ev);
     case 'rank':
-      return onRank(show, ev);
+      return onRank(show, s, ev);
     default:
       return onPerkTrick(show, ev);
   }

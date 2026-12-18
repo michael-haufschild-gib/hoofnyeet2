@@ -100,9 +100,14 @@ export function stokeRage(s: FuryState, amount: number) {
   if (power.rage >= 1) startRampage(s, RAMPAGE_TIME * s.mods.furyTime);
 }
 
+/** A prize after the pony's coin multiplier, as paid and announced. */
+export function coinAmount(s: FuryState, n: number) {
+  return Math.round(n * s.mods.coins);
+}
+
 /** Pays coins at a spot in the world. */
 export function payCoins(s: FuryState, n: number, x: number, y: number) {
-  const amount = Math.round(n * s.mods.coins);
+  const amount = coinAmount(s, n);
   if (amount <= 0) return;
   s.tally.coins += amount;
   s.events.push({ type: 'coins', n: amount, x, y });

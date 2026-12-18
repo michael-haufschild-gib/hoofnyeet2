@@ -4,7 +4,7 @@ import type { Side } from '../../sim/types/types';
 import type { Arena } from '../arena/arena';
 import type { FuryArt } from '../art';
 import type { Gore } from '../gore';
-import type { Grade } from '../shaders/grade';
+import type { CombatInk } from '../fx/combat-ink';
 import type { Lens } from '../shaders/lens';
 import type { Rupture } from '../shaders/rupture';
 import type { FuryStage } from '../stage';
@@ -15,7 +15,7 @@ export interface Theatre {
   arena: Arena;
   art: FuryArt;
   gore: Gore;
-  grade: Grade;
+  ink: CombatInk;
   lens: Lens;
   rupture: Rupture;
   cues: FuryCues;

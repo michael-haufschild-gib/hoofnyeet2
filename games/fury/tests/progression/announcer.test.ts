@@ -42,7 +42,7 @@ function audience() {
     cast: { take: () => null },
     pads: { splash: quiet },
     pony: { burst: quiet },
-    grade: { impact: quiet, flash: quiet },
+    ink: { impact: quiet, flash: quiet },
     gore: { spray: quiet, giblets: quiet, stain: quiet },
   } as unknown as Show;
   return { show, cards, cues };

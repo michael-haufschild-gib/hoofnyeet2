@@ -300,12 +300,6 @@
     },
     {
       "rule": "kiln-gpu-owner",
-      "file": "games/fury/src/view/shaders/grade.ts",
-      "owner": "W11-A",
-      "until": 11
-    },
-    {
-      "rule": "kiln-gpu-owner",
       "file": "games/fury/src/view/shaders/lens.ts",
       "owner": "W11-A",
       "until": 11

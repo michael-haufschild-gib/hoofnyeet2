@@ -12,7 +12,7 @@ import type { Hud } from './hud';
 import type { Pads } from './pads';
 import type { PonyView } from './pony-view';
 import type { Popups } from './popups';
-import type { Grade } from './shaders/grade';
+import type { CombatInk } from './fx/combat-ink';
 import type { Lens } from './shaders/lens';
 import type { Rupture } from './shaders/rupture';
 import type { FuryStage, Layout } from './stage';
@@ -33,7 +33,7 @@ export interface Show {
   banner: Banner;
   pony: PonyView;
   lens: Lens;
-  grade: Grade;
+  ink: CombatInk;
   rupture: Rupture;
   supers: SuperShow;
   stunts: Stunts;

@@ -55,7 +55,7 @@ function land(show: Show) {
   const shock = Math.min(0.54, (205 * layout.zoom) / layout.height);
   for (const side of [-1, 1] as const) {
     const at = toUnit(layout, x + side * 154, 8);
-    show.grade.shock(at.x, at.y, shock);
+    show.ink.shock(at.x, at.y, shock);
     show.gore.spray(x, -8, 0xe6a12d, 16, side, 0.58);
     for (const prop of show.arena.props.smash(
       (side * SPAN) / 2,

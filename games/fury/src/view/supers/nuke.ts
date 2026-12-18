@@ -21,9 +21,9 @@ export class Nuke extends Weapon {
     const lodger = '/arcade/lodger-' + Math.floor(on.roll() * 4) + '.webp';
     const zero = unitAt(on, 0, -120);
     on.rupture.fire(on.art.get(lodger), zero.x, zero.y);
-    on.grade.flash(1);
-    on.grade.impact(0.1);
-    on.grade.shock(zero.x, zero.y, 2);
+    on.ink.flash(1);
+    on.ink.impact(0.1);
+    on.ink.shock(zero.x, zero.y, 2);
     on.stage.shake(1);
     on.stage.zoomPunch(0.12);
     for (const x of on.arena.props.smash(0, 3000, 0))
@@ -61,12 +61,12 @@ export class Nuke extends Weapon {
     this.cloud.alpha = fade;
     const fury = Math.max(0, 1 - this.age / 1.3);
     this.on.stage.shake(dt * 3.2 * fury);
-    this.on.grade.heat(fury * 0.8);
+    this.on.ink.heat(fury * 0.8);
     const due = AFTERSHOCKS[this.rung];
     if (due !== undefined && this.age >= due) {
       this.rung += 1;
       const zero = unitAt(this.on, 0, -120);
-      this.on.grade.shock(zero.x, zero.y, 1.4);
+      this.on.ink.shock(zero.x, zero.y, 1.4);
     }
     return this.age < LIFE;
   }

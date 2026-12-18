@@ -3,7 +3,7 @@ import { random, stream } from '../../../../packages/core/src/index';
 /**
  * What a run's draws decide, one stream each (design §4): a wave's twist and
  * composition (keyed by level), the side a boss lands on and the perks on
- * offer (by stop, and rerolls bought), the order of mutators and of visions
+ * offer (by stop, and rerolls bought), the order of mutators
  * (by seed alone), a boss's escort and the gadget frogs (by stop and the steps
  * since the level's intro).
  */
@@ -13,7 +13,6 @@ export type DrawLabel =
   | 'fury:boss-side'
   | 'fury:offer'
   | 'fury:mutators'
-  | 'fury:visions'
   | 'fury:escort'
   | 'fury:frogs';
 

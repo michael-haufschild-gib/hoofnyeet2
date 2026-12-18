@@ -4,15 +4,9 @@ import type { FuryAudio } from './audio/audio';
 import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
-import { visionAt, visionNumber } from './sim/gear/visions';
+import { gibletsAt } from './content/ringside';
 import { bossTrack } from './sim/chart/music';
-import {
-  bossAmmo,
-  overtime,
-  realmArt,
-  plusOneAt,
-  realmAt,
-} from './sim/content/realms';
+import { bossAmmo, realmArt, plusOneAt, realmAt } from './sim/content/realms';
 import { furyLevel } from './sim/sim';
 import { rampage } from './sim/combat/slay';
 import { STRIKE } from './sim/tuning';
@@ -32,7 +26,7 @@ import { Hud } from './view/hud';
 import { Pads } from './view/pads';
 import { beatPhase, PonyView } from './view/pony-view';
 import { Popups } from './view/popups';
-import { Grade } from './view/shaders/grade';
+import { CombatInk } from './view/fx/combat-ink';
 import { Lens } from './view/shaders/lens';
 import { Rupture } from './view/shaders/rupture';
 import { toUnit, type Show } from './view/show';
@@ -43,9 +37,6 @@ import { Stunts } from './view/stunts';
 import { SuperShow } from './view/supers/super-show';
 import { TapeView } from './view/tape';
 
-/** The colour grade's number for the vision it rains gore in. */
-const GORE_RAIN = visionNumber('rain');
-
 /** What comes out of an organ when it meets the track. */
 const RAIN_BLOOD = 0xc81e2e;
 
@@ -53,17 +44,6 @@ const RAIN_BLOOD = 0xc81e2e;
 function dangerOf(s: FuryState) {
   const { hearts, maxHearts } = s.pony;
   return Math.min(1, (maxHearts - hearts) / Math.max(1, maxHearts - 1));
-}
-
-/** World units the lamp lights: less on the night after a sun has died. */
-function lampReach(s: FuryState) {
-  return s.stop > 0 && s.stop % s.route.length === 0 ? 235 : 340;
-}
-
-/** How far gone the picture is. In overtime it goes past all the way. */
-function deliriumOf(s: FuryState) {
-  const slide = Math.min(1, s.stop * 0.07 + s.tally.combo / 220);
-  return overtime(s.route, s.stop) ? slide + 0.25 : slide;
 }
 
 /**
@@ -82,8 +62,6 @@ export class FurySession {
   private readonly painter: CoatPainter;
   private readonly show: Show;
   private readonly specials: SpecialShow;
-  /** The colour grade's number for the vision this level is seen through. */
-  private vision = 0;
   private closed = false;
   /** Loads the level has started that have not settled yet, for `assetsIdle`. */
   private readonly pending = new Set<Promise<unknown>>();
@@ -111,7 +89,7 @@ export class FurySession {
     this.cues = kit.cues;
     this.painter = host;
     for (const path of LOOT_ART) this.track(this.art.load(path));
-    this.show = this.build(s);
+    this.show = this.build(s, host);
     this.specials = new SpecialShow(this.stage, this.art);
     voiceAmbience(this.show);
     this.enterRealm(s, true);
@@ -128,7 +106,7 @@ export class FurySession {
     this.stage.resize(view);
   }
 
-  private build(s: FuryState): Show {
+  private build(s: FuryState, host: StageHost): Show {
     const { stage, art, cues } = this;
     const roll = random(s.seed + 77);
     const pads = new Pads(art, roll);
@@ -146,9 +124,10 @@ export class FurySession {
     const cast = new CastView(stage.actors, shadows, art);
     const arena = new Arena(stage, art, stage.renderer, roll);
     const lens = new Lens();
-    const grade = new Grade();
+    const ink = host.scope('level').own(new CombatInk());
+    stage.scene.addChild(ink.view);
     const rupture = new Rupture();
-    stage.scene.filters = [grade.filter, rupture.filter];
+    stage.scene.filters = [rupture.filter];
     stage.scene.filterArea = stage.renderer.screen;
     gore.onSmack = (x, y, blood) => {
       const at = toUnit(stage.layout, x, y);
@@ -175,7 +154,7 @@ export class FurySession {
       arena,
       art,
       gore,
-      grade,
+      ink,
       lens,
       rupture,
       cues,
@@ -229,14 +208,13 @@ export class FurySession {
     const { route, stop } = s;
     const realm = realmAt(route, stop);
     const next = realmAt(route, stop + 1);
-    const dark = s.muts.includes('dark');
-    this.vision = visionNumber(visionAt(s.seed, stop, dark));
+    const rain = gibletsAt(stop);
     const backdrop = this.art.prepareRealm(realm).then(() => {
       if (this.closed) return;
       this.stage.setBackdrop(this.art.get(realmArt(realm.id)), instant);
       show.arena.setRealm(realm.id);
       show.arena.plague.active = s.muts.includes('plague');
-      show.arena.rain.active = this.vision === GORE_RAIN;
+      show.arena.rain.active = rain;
       show.arena.doom.stop = stop;
       this.track(this.art.prepareRealm(next));
     });
@@ -257,7 +235,7 @@ export class FurySession {
     show.arena.doom.down = false;
     show.gore.gravity = s.muts.includes('moon') ? 0.32 : 1;
     show.pony.vanish(false);
-    show.pony.cool = this.vision === GORE_RAIN;
+    show.pony.cool = rain;
   }
 
   /** Stages one event the sim raised, with `s` as it stands after the tick. */
@@ -320,22 +298,7 @@ export class FurySession {
     show.lens.update(dt, layout.width, layout.height, layout.play);
     show.supers.update(dt);
     show.rupture.update(dt);
-    show.grade.set({
-      fury: rampage(s),
-      danger: dangerOf(s),
-      madness: deliriumOf(s),
-      dark: s.muts.includes('dark'),
-      vision: this.vision,
-      lamp: {
-        y: (layout.ground - 60 * layout.zoom) / layout.height,
-        reach: (lampReach(s) * layout.zoom) / layout.height,
-      },
-      lane: {
-        top: layout.lane / layout.height,
-        bottom: (layout.ground + 26 * layout.zoom) / layout.height,
-      },
-    });
-    show.grade.update(dt, s.time, layout.width, layout.height);
+    show.ink.update(dt, layout, rampage(s), dangerOf(s));
     this.stage.frame(dt, show.arena);
   }
 

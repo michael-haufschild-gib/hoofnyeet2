@@ -37,9 +37,9 @@ export class Chipper extends Weapon {
 
   private land() {
     this.landed = true;
-    const { stage, gore, cues, grade } = this.on;
+    const { stage, gore, cues, ink } = this.on;
     stage.shake(0.7);
-    grade.lunge(0.05);
+    ink.lunge(0.05);
     gore.spray(this.x(), 0, 0xd8b98a, 18, 0, 0.6);
     cues.play('chipper-land');
   }

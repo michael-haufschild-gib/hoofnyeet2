@@ -132,7 +132,7 @@ export class Vortex extends Weapon {
   /** Everything it swallowed comes back out as paste, all at once. */
   private burp() {
     this.burped = true;
-    const { gore, grade, stage, cues, arena } = this.on;
+    const { gore, ink, stage, cues, arena } = this.on;
     const cx = this.side * this.out;
     const back = -this.side;
     for (const blood of this.eaten.slice(0, 12)) {
@@ -142,9 +142,9 @@ export class Vortex extends Weapon {
     }
     gore.onSmack(cx * 0.4, -160, this.eaten[0] ?? 0xc81e2e);
     const at = unitAt(this.on, cx, HIGH);
-    grade.shock(at.x, at.y, 1.8);
-    grade.flash(0.45);
-    grade.impact(0.07);
+    ink.shock(at.x, at.y, 1.8);
+    ink.flash(0.45);
+    ink.impact(0.07);
     stage.shake(0.9);
     cues.play('vortex-belch');
   }

@@ -14,7 +14,11 @@ export const MUTATORS = [
   { id: 'moon', name: 'LOW GRAVITY', blurb: 'BODIES TAKE THEIR TIME' },
   { id: 'twins', name: 'BUY ONE GET ONE', blurb: 'THEY BROUGHT A FRIEND' },
   { id: 'giants', name: 'BIG BOYS', blurb: 'SOME OF THEM ATE THE OTHERS' },
-  { id: 'dark', name: 'LIGHTS OUT', blurb: 'WHO TURNED OFF THE SUN' },
+  {
+    id: 'dark',
+    name: 'SHADY BASTARDS',
+    blurb: 'SOME OF THEM FADE ON THE WAY IN',
+  },
   { id: 'plague', name: 'BIBLICAL WEATHER', blurb: 'FROGS. HERRING. HATS.' },
   { id: 'hasty', name: 'ESPRESSO', blurb: 'EVERYTHING IS FASTER NOW' },
   {
@@ -65,7 +69,7 @@ const LAP = 12;
 
 /**
  * The mutators in force at a route stop. The first level of a new lap is
- * played in the dark, whatever else: somebody has just killed the sun.
+ * always haunted by half-visible grunts. Its recorded id dates from lights out.
  */
 export function mutatorsAt(seed: number, stop: number): MutatorId[] {
   const muts = mutatorOrder(seed).slice(0, Math.ceil(Math.max(0, stop) / 2));

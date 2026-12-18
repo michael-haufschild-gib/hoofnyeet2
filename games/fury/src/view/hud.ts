@@ -1,5 +1,4 @@
 import { Container, Graphics, type Text } from 'pixi.js';
-import { visionAt, type VisionId } from '../sim/gear/visions';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { rampage } from '../sim/combat/slay';
 import { superName } from '../sim/combat/supers';
@@ -64,7 +63,6 @@ export class Hud {
   private readonly guest = inkLabel('', 22);
   private readonly mood = inkLabel('', 21);
   private readonly captions = new Captions();
-  private vision: VisionId | null = null;
   private shown = { score: -1, combo: -1, coins: -1, stop: -1 };
   private rolling = 0;
   private bump = 0;
@@ -165,7 +163,6 @@ export class Hud {
 
   private setLevel(s: FuryState) {
     this.shown.stop = s.stop;
-    this.vision = visionAt(s.seed, s.stop, s.muts.includes('dark'));
     this.level.text = 'LEVEL ' + (s.stop + 1);
     this.host.text = bossAt(s.route, s.stop).name.toUpperCase();
     this.guest.text = plusOneAt(s.route, s.stop)?.name.toUpperCase() ?? '';
@@ -213,7 +210,7 @@ export class Hud {
     const { right, flank, statusY } = layout.board;
     const bosses = s.phase === 'boss';
     this.layBosses(s, layout);
-    this.captions.update(bosses ? null : this.vision, layout, dt);
+    this.captions.update(bosses ? null : s.stop, layout, dt);
     this.mood.visible =
       !bosses && !!this.mood.text && !this.captions.view.visible;
     if (this.mood.visible) {

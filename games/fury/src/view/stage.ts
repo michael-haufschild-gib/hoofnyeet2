@@ -71,7 +71,7 @@ export type StageHost = Pick<
  */
 export class FuryStage {
   readonly renderer: Renderer;
-  /** Everything the colour grade and shockwaves apply to. */
+  /** The action under the buttons and lettering. */
   readonly scene = new Container();
   /** The world's painting and its parallax layers, behind everything else. */
   private readonly scenery: Scenery;

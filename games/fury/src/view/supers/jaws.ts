@@ -56,11 +56,11 @@ export class Jaws extends Weapon {
   }
 
   private chomp() {
-    const { stage, grade, cues, gore, roll } = this.on;
+    const { stage, ink, cues, gore, roll } = this.on;
     this.bitten += 1;
     stage.shake(0.8);
-    grade.impact(0.04);
-    grade.lunge(0.04);
+    ink.impact(0.04);
+    ink.lunge(0.04);
     cues.play('jaws-chomp', roll());
     for (let i = 0; i < 5; i += 1) {
       const x = this.side * (NEAR + (this.wide * (i + 0.5)) / 5);

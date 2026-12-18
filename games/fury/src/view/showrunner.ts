@@ -11,7 +11,7 @@ import {
 } from '../sim/content/realms';
 import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
-import { visionAt, visionDef } from '../sim/gear/visions';
+import { gibletsAt } from '../content/ringside';
 import { BOSS_ACTS } from '../sim/content/bosses';
 import { coinAmount } from '../sim/combat/slay';
 import type { FuryEvent, FuryState } from '../sim/types/types';
@@ -46,7 +46,10 @@ function announceSun(show: Show, stop: number) {
   if (again && stop % SUN_LAP === 0)
     show.banner.queue({
       title: 'YOU KILLED THE SUN',
-      sub: 'IT IS NIGHT NOW \u2022 YOUR FAULT',
+      sub:
+        stop === SUN_LAP
+          ? 'WHO ORDERED TWELVE FUCKING WREATHS?'
+          : 'THAT ONE WAS STILL WARM',
       color: 0x9fd8ff,
       span: 1.8,
     });
@@ -76,11 +79,13 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
     span: 1.5,
   });
   announceSun(show, s.stop);
-  const vision = visionAt(s.seed, s.stop, s.muts.includes('dark'));
-  if (vision) {
-    const { name, blurb } = visionDef(vision);
-    show.banner.queue({ title: name, sub: blurb, color: 0xd9a6ff, span: 1.6 });
-  }
+  if (gibletsAt(s.stop))
+    show.banner.queue({
+      title: 'THE GIBLETRIX',
+      sub: 'THERE IS NO SPOON. ONLY SPLEEN.',
+      color: 0x9df783,
+      span: 1.6,
+    });
   announceOvertime(show, s, resumed);
   const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));
   if (pity > 0)
@@ -168,8 +173,8 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
     span: 1.6,
   });
   show.pony.burst(1.5);
-  show.grade.flash(0.5);
-  show.grade.impact(0.07);
+  show.ink.flash(0.5);
+  show.ink.impact(0.07);
   show.stage.zoomPunch(0.1);
   show.stage.shake(0.7);
   show.arena.crowd.rave(9);
@@ -252,7 +257,7 @@ function onArmed(show: Show, ev: Of<'armed'>) {
     span: 1.6,
     minor: true,
   });
-  show.grade.flash(0.3);
+  show.ink.flash(0.3);
 }
 
 function onSuper(show: Show, ev: Of<'super'>) {
@@ -264,8 +269,8 @@ function onSuper(show: Show, ev: Of<'super'>) {
     span: 1.5,
   });
   show.supers.fire(ev.weapon, ev.side);
-  show.grade.impact(0.06);
-  show.grade.lunge(0.06);
+  show.ink.impact(0.06);
+  show.ink.lunge(0.06);
   show.stage.shake(0.5);
   show.stage.zoomPunch(0.08);
   show.arena.crowd.rave(5);

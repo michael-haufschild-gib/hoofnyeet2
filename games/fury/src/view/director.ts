@@ -138,9 +138,9 @@ function messFor(ev: Of<'kill'>) {
 function supernova(show: Show, x: number, y: number) {
   const lodger = '/arcade/lodger-' + Math.floor(show.roll() * 4) + '.webp';
   show.rupture.fire(show.art.get(lodger), x, y);
-  show.grade.impact(0.3);
-  show.grade.flash(1);
-  show.grade.heat(1);
+  show.ink.impact(0.3);
+  show.ink.flash(1);
+  show.ink.heat(1);
   show.stage.shake(1);
   show.arena.crowd.rave(6);
   show.gore.spray(0, -200, 0xffa53a, 80, 0);
@@ -169,8 +169,8 @@ function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
     show.banner.show({ title: callout, color: GOLD, span: 0.9, minor: true });
   if (ev.kind !== 'boss') return;
   const at = toUnit(show.stage.layout, x, y);
-  show.grade.shock(at.x, at.y, 1.4);
-  show.grade.flash(0.6);
+  show.ink.shock(at.x, at.y, 1.4);
+  show.ink.flash(0.6);
   show.stage.zoomPunch(0.12);
   lootFountain(show, x);
   if (ev.actor === 'sun') supernova(show, at.x, at.y);
@@ -228,8 +228,8 @@ function onBlast(show: Show, ev: Of<'blast'>) {
   show.gore.spray(ev.x, -ev.y, 0xffa53a, 26, 0);
   show.gore.spray(ev.x, -ev.y, 0x35323d, 14, 0);
   const at = toUnit(show.stage.layout, ev.x, -ev.y - 40);
-  show.grade.shock(at.x, at.y, 1);
-  show.grade.flash(0.25);
+  show.ink.shock(at.x, at.y, 1);
+  show.ink.flash(0.25);
   show.stage.shake(0.6);
   show.stage.zoomPunch(0.05);
   show.cues.play('blast', show.roll());
@@ -239,7 +239,7 @@ function onBlast(show: Show, ev: Of<'blast'>) {
 function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
   show.pony.hurt(s, ev);
   show.arena.crowd.cheer(0);
-  show.grade.wound();
+  show.ink.wound();
   show.stage.shake(0.85);
   show.gore.spray(0, -70, 0xc81e2e, 22, -ev.side);
   show.gore.onSmack(-ev.side * 60, -120, 0xc81e2e);

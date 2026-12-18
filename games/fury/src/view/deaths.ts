@@ -309,7 +309,7 @@ function xrayed(show: Show) {
     bones.scale.y = stand * Math.max(0.12, 1 - drop);
     bones.alpha = Math.min(1, (1 - k) * 4);
   });
-  show.grade.impact(0.22);
+  show.ink.impact(0.22);
   show.gore.giblets(0, -60, 0xf4ead2, 8, 0);
   show.cues.play('xray');
   show.cues.play('xray-bones');
@@ -368,8 +368,8 @@ export function stageDeath(show: Show, s: FuryState) {
   show.pony.vanish(true);
   gag(show, s);
   show.gore.onSmack(0, -120, RED);
-  show.grade.shock(0.5, 0.6, 1.5);
-  show.grade.flash(0.7);
+  show.ink.shock(0.5, 0.6, 1.5);
+  show.ink.flash(0.7);
   show.stage.shake(1);
   show.stage.zoomPunch(0.12);
   show.cues.play('death');

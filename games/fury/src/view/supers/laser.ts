@@ -90,11 +90,11 @@ export class Laser extends Weapon {
 
   private fire() {
     this.firing = true;
-    const { cues, grade, stage } = this.on;
+    const { cues, ink, stage } = this.on;
     cues.play('laser-fire');
     cues.play('laser-purr');
-    grade.flash(0.5);
-    grade.impact(0.05);
+    ink.flash(0.5);
+    ink.impact(0.05);
     stage.shake(0.6);
   }
 
@@ -128,7 +128,7 @@ export class Laser extends Weapon {
       .stroke({ color: 0xfff2a8, width: 4, alpha: 0.8 * glow });
     if (live) {
       this.on.stage.shake(dt * 2.6);
-      this.on.grade.heat(0.5);
+      this.on.ink.heat(0.5);
     }
     return this.age < LIFE;
   }

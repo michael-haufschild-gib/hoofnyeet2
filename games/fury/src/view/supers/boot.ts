@@ -40,10 +40,10 @@ export class Boot extends Weapon {
   }
 
   private slam(x: number) {
-    const { stage, grade, gore, arena, cues } = this.on;
+    const { stage, ink, gore, arena, cues } = this.on;
     const at = unitAt(this.on, x, 0);
-    grade.shock(at.x, at.y, 1.5);
-    grade.impact(0.045);
+    ink.shock(at.x, at.y, 1.5);
+    ink.impact(0.045);
     stage.shake(0.9);
     stage.zoomPunch(0.05);
     gore.spray(x, -6, 0xcdb48c, 16, 0, 0.8);

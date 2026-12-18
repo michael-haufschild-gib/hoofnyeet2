@@ -6,7 +6,7 @@ type Trick = Extract<FuryEvent, { type: 'trick' }>;
 
 function shockAt(show: Show, x: number, strength: number) {
   const at = toUnit(show.stage.layout, x, -60);
-  show.grade.shock(at.x, at.y, strength);
+  show.ink.shock(at.x, at.y, strength);
 }
 
 const STAGING: Record<TrickId, (show: Show, ev: Trick) => void> = {
@@ -36,8 +36,8 @@ const STAGING: Record<TrickId, (show: Show, ev: Trick) => void> = {
   riverdance: (show) => {
     show.stunts.riverdance(show.stage.layout.span);
     show.pony.flourish('dance', 1.3);
-    show.grade.impact(0.12);
-    show.grade.flash(0.7);
+    show.ink.impact(0.12);
+    show.ink.flash(0.7);
     show.arena.crowd.rave(6);
     shockAt(show, 0, 1.5);
     show.cues.play('riverdance-gallop');
@@ -56,7 +56,7 @@ export function stageTrick(show: Show, ev: Trick) {
     minor: ev.id !== 'riverdance',
   });
   show.pony.burst(1);
-  show.grade.lunge(0.05);
+  show.ink.lunge(0.05);
   show.stage.zoomPunch(0.07);
   show.stage.shake(0.55);
   STAGING[ev.id](show, ev);

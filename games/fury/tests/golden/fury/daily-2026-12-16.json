@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 12,
+    "rules": 13,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 12,
-      "from": 11,
-      "reason": "Keep pins and ball in formation through Beans, Flush and recoil and leave a perfect roll alive during Black Hole or Defib.",
+      "rules": 13,
+      "from": 12,
+      "reason": "Book armed porters, linked arrivals, live springs and shot-popping bellows from the second circuit, with gusts, presses and updrafts.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 11,
+        "baselineRules": 12,
         "rows": 72,
         "outside": []
       }

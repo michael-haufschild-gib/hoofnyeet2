@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { entryTime } from '../src/sim/chart/compose';
 import { applyFury, type FuryAction } from '../src/sim/def';
 import { stepGadgets } from '../src/sim/gear/gadgets';
 import { composeEscort, createFury, stepFury } from '../src/sim/sim';
@@ -59,6 +60,7 @@ function openingAt(seed: number, stop: number, start: number) {
   return {
     startOfLevel,
     order: s.chart.map((note) => [note.actor, note.side]),
+    entries: s.chart.map((note) => fixed(entryTime(note) - s.levelStep * STEP)),
   };
 }
 
@@ -67,17 +69,20 @@ void test('ghost and twin arrivals tied with the opposite lane keep their spawn 
   assert.equal(first.startOfLevel.waveStep, 144);
   assert.deepEqual(openingAt(1014, 36, 22440), first);
   assert.deepEqual(openingAt(1014, 36, 151557), first);
+  assert.equal(first.entries[10], first.entries[11]);
   assert.deepEqual(first.order.slice(10, 12), [
     ['ghost', -1],
     ['aceEgg', 1],
   ]);
+  assert.equal(first.entries[32], first.entries[33]);
   assert.deepEqual(first.order.slice(32, 34), [
     ['ghost', 1],
     ['foreMan', -1],
   ]);
   const twins = openingAt(1042, 27, 0);
   assert.deepEqual(openingAt(1042, 27, 7208), twins);
-  assert.deepEqual(twins.order.slice(7, 9), [
+  assert.equal(twins.entries[8], twins.entries[9]);
+  assert.deepEqual(twins.order.slice(8, 10), [
     ['springSuit', -1],
     ['stamp', 1],
   ]);

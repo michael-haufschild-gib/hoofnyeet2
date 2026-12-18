@@ -1,3 +1,4 @@
+import { LOCAL_CAST, LOCAL_SHEETS } from './locals';
 import { TOURISTS } from '../gear/tourists';
 
 /**
@@ -59,6 +60,7 @@ export const SHEETS = {
   'post/opera': 224,
   'post/gut': 224,
   'post/clock': 224,
+  ...LOCAL_SHEETS,
 } as const;
 
 /** Name of one character sheet. */
@@ -339,6 +341,7 @@ export const ACTORS = {
   // Drawn by a shader; the picture is only what its body is made of.
   sun: solo('carnage/nuclear-cloud', 'the Sun', 0, 'float', 420, 0xffa53a),
   ...TOURISTS,
+  ...LOCAL_CAST,
 } as const satisfies Record<string, ActorDef>;
 
 /** Stable key of one cast member. */

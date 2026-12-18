@@ -1,4 +1,6 @@
 import { wound } from './blast';
+import { stageContact } from './venue';
+import { partnerOf } from '../content/venues';
 import { flipOver } from './paths';
 import {
   breakCombo,
@@ -16,18 +18,21 @@ const LANDING = 215;
 /** Two human taps roughly a quarter second apart still count as a pair. */
 const KISS_TICKS = 29;
 
-function launchDrive(s: FuryState, e: Enemy) {
+function launchDrive(s: FuryState, e: Enemy, grade: Grade) {
+  const load = e.kind === 'bearer' ? partnerOf(e.actor) : null;
+  const extra = load && grade === 'perfect' ? 1 : 0;
+  if (load) stageContact(s, 'carry', e.uid, e);
   s.missiles.push({
     uid: e.uid,
     kind: 'drive',
     side: e.side,
     d: e.d - 1,
     end: e.d + DRIVE_SPAN * s.mods.driveSpan,
-    pierce: e.actor === 'gutterBall' ? 3 : s.mods.pierce,
+    pierce: e.actor === 'gutterBall' ? 3 : s.mods.pierce + extra,
     chain: 1,
     big: false,
     bounced: false,
-    actor: e.actor,
+    actor: load ?? e.actor,
   });
   s.events.push({ type: 'launch', uid: e.uid, kind: 'drive', side: e.side });
 }
@@ -97,8 +102,20 @@ function kickPrize(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
     return;
   }
   slay(s, e, cause, grade);
-  if (e.actor === 'gutterBall' && grade === 'perfect') launchDrive(s, e);
+  if (e.actor === 'gutterBall' && grade === 'perfect') launchDrive(s, e, grade);
   if (e.actor === 'braces' || e.actor === 'frenchie') match(s, e);
+}
+
+function kickSpring(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
+  const prize = partnerOf(e.actor);
+  if (!prize) throw new Error('Spring has no prize: ' + e.actor);
+  stageContact(s, 'spring', e.uid, e);
+  e.kind = 'pinata';
+  e.actor = prize;
+  e.hard = false;
+  delete e.lift;
+  e.flips = 1;
+  kickPrize(s, e, grade, cause);
 }
 
 /** A PERFECT kick sends a shot back: it kills a thrower and dents a boss. */
@@ -137,7 +154,7 @@ function kickBody(
   const heavy = grade === 'perfect' && e.maxHp > 1 ? 1 : 0;
   const died = wound(s, e, s.mods.damage + heavy, cause, grade);
   if (!died || e.kind === 'boss') return;
-  if (grade === 'perfect') launchDrive(s, e);
+  if (grade === 'perfect' || e.kind === 'bearer') launchDrive(s, e, grade);
   const every = s.mods.blastEvery;
   if (every > 0 && s.tally.kills % every === 0)
     blasts.push({ d: e.d, radius: BLAST });
@@ -154,6 +171,10 @@ type Handler = (
 
 const HANDLERS: Record<Enemy['kind'], Handler> = {
   grunt: kickBody,
+  bearer: kickBody,
+  tandem: kickBody,
+  bellows: kickBody,
+  spring: kickSpring,
   runner: kickBody,
   tank: kickBody,
   flyer: kickBody,

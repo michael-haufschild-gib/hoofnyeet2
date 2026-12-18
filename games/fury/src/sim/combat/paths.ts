@@ -127,7 +127,15 @@ function pathDistance(e: Enemy, tau: number) {
   return STRIKE + e.v * tau;
 }
 
-function pathHeight(e: Enemy, tau: number) {
+/** The ground falls away under a booked marcher without moving its arrival. */
+function rideHeight(d: number) {
+  if (d >= 440 || d <= 205) return 0;
+  const progress = d > 275 ? (440 - d) / 165 : (d - 205) / 70;
+  return 165 * progress * (2 - progress);
+}
+
+function pathHeight(e: Enemy, tau: number, d: number) {
+  if (e.lift) return rideHeight(d);
   if (e.path.type === 'swoop') return swoopHeight(tau);
   if (e.path.type === 'lob') return lobHeight(e.path, tau);
   return 0;
@@ -189,7 +197,7 @@ export function sampleEnemy(e: Enemy, time: number, out: EnemyPlacement) {
   const tau = beatIn(e, time);
   const along = shoved(e, time, pathDistance(e, tau));
   const side = e.side;
-  out.y = pathHeight(e, tau);
+  out.y = pathHeight(e, tau, along);
   out.x = side * along;
   out.d = Math.abs(along);
   out.side = side;

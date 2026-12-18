@@ -202,3 +202,14 @@ void test('a tandem fastens a single live cord once both ends are in frame and d
   actors.destroy({ children: true });
   floor.destroy({ children: true });
 });
+
+void test('the returning Turkey has a real body for the first charge and its exit on a cold start in the caves', async (t) => {
+  const art = theatre(t);
+  const route = standardRoute();
+  route.splice(7, 2, 'feast', 'jurassic');
+  const guest = plusOneAt(route, 8);
+  assert.equal(guest?.actor, 'turkey');
+  await art.prepareStop(route, 8);
+  art.keepTrip(route, 8);
+  assert.equal(art.actor('turkey').width, 224);
+});

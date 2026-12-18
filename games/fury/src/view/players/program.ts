@@ -75,6 +75,8 @@ function bring(paths: Set<string>, actor: ActorId) {
 }
 
 function headliner(paths: Set<string>, actor: BossActor) {
+  // The host's kit need not include its guest. Supers still swallow the portrait.
+  bring(paths, actor);
   paths.add(headlinerPath(actor));
   bring(paths, bossAmmo(actor));
 }

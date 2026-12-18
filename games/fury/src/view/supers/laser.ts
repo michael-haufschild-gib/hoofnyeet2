@@ -1,4 +1,4 @@
-import { Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Graphics, Sprite, type Texture } from 'pixi.js';
 import { Plasma } from '../fx/plasma';
 import type { Side } from '../../sim/types/types';
 import { Weapon, type Theatre, type Victim } from './weapon';
@@ -10,18 +10,6 @@ const SWEEP = 0.62;
 const LIFE = 1.6;
 const NEAR = 130;
 const WAIST = -62;
-
-/** The top or bottom half of a picture. */
-function half(texture: Texture, top: boolean) {
-  const { x, y, width, height } = texture.frame;
-  const cut = Math.round(height / 2);
-  return new Texture({
-    source: texture.source,
-    frame: top
-      ? new Rectangle(x, y, width, cut)
-      : new Rectangle(x, y + cut, width, height - cut),
-  });
-}
 
 /** Evil eye: a very large eyeball draws a line through everyone's waist. */
 export class Laser extends Weapon {
@@ -55,6 +43,19 @@ export class Laser extends Weapon {
     return CHARGE + Math.max(0, Math.min(1, k)) * SWEEP;
   }
 
+  /** Both halves outlive the beam. The source label identifies the sheet even for a framed actor. */
+  private half(texture: Texture, top: boolean) {
+    const { x, y, width, height } = texture.frame;
+    const cut = Math.round(height / 2);
+    return this.on.art.frame(
+      texture.source.label,
+      x,
+      top ? y : y + cut,
+      width,
+      top ? cut : height - cut,
+    );
+  }
+
   /** The top half leaves; the legs stay where they were standing. */
   override finish(victim: Victim) {
     const { gore, arena, cues, roll } = this.on;
@@ -62,7 +63,7 @@ export class Laser extends Weapon {
     const flip = victim.sprite.scale.x < 0 ? -1 : 1;
     gore.corpse(
       {
-        texture: half(texture, true),
+        texture: this.half(texture, true),
         x: victim.x,
         y: victim.y - victim.h / 4,
         width: victim.w,
@@ -75,7 +76,7 @@ export class Laser extends Weapon {
       0.8,
     );
     const legs = arena.leave(
-      half(texture, false),
+      this.half(texture, false),
       victim.x,
       victim.w,
       victim.h / 2,

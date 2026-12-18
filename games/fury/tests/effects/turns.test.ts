@@ -3,7 +3,7 @@ import test from 'node:test';
 import { flipOver } from '../../src/sim/combat/paths';
 import { createFury } from '../../src/sim/sim';
 import type { Side } from '../../src/sim/types/types';
-import { flightTurn } from '../../src/view/cast';
+import { flightTurn } from '../../src/view/players/motion';
 import { marchingSheep } from '../combat/entrants';
 
 /** Absolute angle of the tumbling body on each sampled frame. */

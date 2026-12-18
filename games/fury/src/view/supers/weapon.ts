@@ -65,13 +65,14 @@ export abstract class Weapon {
   age = 0;
   protected readonly on: Theatre;
   protected readonly side: Side;
-  /** Sprites the weapon owns, in front of the fighters. */
+  /** The sweep passes between the bodies it collected and the next live kicks. */
   protected readonly view = new Container();
 
   constructor(on: Theatre, side: Side) {
     this.on = on;
     this.side = side;
-    on.stage.fx.addChild(this.view);
+    this.view.zIndex = -1;
+    on.stage.actors.addChild(this.view);
   }
 
   /** Half the width of the lane the player can see, in track units. */

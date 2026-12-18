@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Litter } from '../../src/view/arena/litter';
+import { shoeTip } from './shoe-tip';
+import { type FuryAction, furySim } from '../../src/sim/def';
+import { createFury } from '../../src/sim/sim';
+import { STEP } from '../../src/sim/tuning';
+import type { FuryEvent } from '../../src/sim/types/types';
+import { FuryArt } from '../../src/view/art';
+import { CastView } from '../../src/view/cast';
+import { PonyView } from '../../src/view/pony-view';
+import { marchingSheep } from '../combat/entrants';
+import { shaderCanvas } from '../support/shader-canvas';
+
+function stage(t: TestContext) {
+  shaderCanvas(t);
+  const art = new FuryArt();
+  const pony = new PonyView(art);
+  const floor = new Litter().view;
+  const actors = new Litter().view;
+  actors.sortableChildren = true;
+  actors.addChild(pony.view);
+  const cast = new CastView(actors, floor, art);
+  const s = createFury({ seed: 11 });
+  s.phase = 'wave';
+  marchingSheep(s, 10, -1);
+  let previous = 0;
+  function draw(span = 340) {
+    const dt = s.time - previous;
+    cast.update(s, s.time, dt, span);
+    pony.update(s, s.time, dt, 1);
+    previous = s.time;
+  }
+  function advance(...actions: FuryAction[]) {
+    const events: FuryEvent[] = [];
+    furySim.step(s, actions, events);
+    for (const ev of events) {
+      if (ev.type === 'kick') {
+        pony.kick(s, ev);
+        cast.blows.expect(ev);
+      }
+      if (ev.type === 'hurt' || ev.type === 'hit') cast.contact(pony, s, ev);
+      if (ev.type === 'kill') cast.blows.after(ev.uid, () => cast.take(ev.uid));
+    }
+    return events;
+  }
+  t.after(() => {
+    cast.clear();
+    actors.destroy({ children: true });
+    floor.destroy({ children: true });
+    pony.shadow.destroy({ context: true });
+    art.dispose();
+  });
+  return { s, cast, draw, advance, actors, pony };
+}
+
+void test('an early Yeet drives the actual shoe into the running fleece and releases the same squashed actor after six ticks', (t) => {
+  const { s, cast, draw, advance, actors, pony } = stage(t);
+  const sheep = marchingSheep(s, 0.51, 1);
+  draw();
+  const wool = actors.children.find((c) => c.label === 'sheep' && c.x > 0);
+  if (!wool) throw new Error('No wool');
+  const wide = Math.abs(wool.scale.x);
+  const events = advance('R');
+  assert.equal(events.find((e) => e.type === 'hit')?.grade, 'good');
+  draw();
+  assert.ok(Math.abs(wool.scale.x) < 0.87 * wide);
+  assert.ok(wool.scale.y > wide);
+  for (let i = 0; i <= 6; i++) {
+    if (i) {
+      advance();
+      draw();
+    }
+    const foot = shoeTip(pony, 1);
+    const impact = cast.blows.point(sheep.uid);
+    if (!impact) throw new Error('Contact vanished at ' + i);
+    assert.ok(Math.hypot(foot.x - impact.x, foot.y - impact.y) < 0.01);
+    assert.ok(foot.x > 135 && foot.x < wool.x);
+    assert.ok(wool.zIndex < pony.view.zIndex);
+    assert.equal(wool.parent, actors);
+  }
+  advance();
+  draw();
+  assert.equal(wool.destroyed, true);
+  assert.equal(cast.where(sheep.uid), null);
+});
+
+void test('simultaneous kicks at opposite heights keep both shoes planted across a 30 Hz frame', (t) => {
+  const { s, cast, draw, advance, pony } = stage(t);
+  const left = marchingSheep(s, 0.4, -1),
+    right = marchingSheep(s, 0.1, 1);
+  left.kind = 'flyer';
+  left.path = { type: 'swoop' };
+  draw();
+  const events = advance('L', 'R');
+  assert.equal(events.filter((e) => e.type === 'hit').length, 2);
+  advance();
+  advance();
+  advance();
+  draw();
+  for (const e of [left, right]) {
+    const foot = shoeTip(pony, e.side);
+    const target = cast.blows.point(e.uid);
+    if (!target) throw new Error('No contact');
+    assert.ok(Math.hypot(foot.x - target.x, foot.y - target.y) < 0.01);
+  }
+  assert.ok(shoeTip(pony, -1).y < shoeTip(pony, 1).y - 16);
+});
+
+void test('the assailant that costs a heart stays against Buttercup for her flinch before it recoils', (t) => {
+  const { s, cast, draw, advance } = stage(t);
+  const victim = marchingSheep(s, STEP, 1);
+  draw();
+  let hurt = 0;
+  for (let i = 0; i < 30 && !hurt; i++) {
+    const events = advance();
+    draw();
+    if (events.some((ev) => ev.type === 'hurt')) hurt++;
+  }
+  assert.equal(hurt, 1);
+  assert.equal(s.enemies.includes(victim), false);
+  const touch = cast.blows.point(victim.uid);
+  if (!touch) throw new Error('Already disappeared');
+  assert.ok(touch.x >= 29 && touch.x <= 65);
+  assert.ok(touch.y < -36);
+  advance();
+  advance();
+  advance();
+  advance();
+  draw();
+  assert.equal(
+    cast.where(victim.uid)?.h,
+    cast.where(s.enemies[0]?.uid ?? -1)?.h,
+  );
+  for (let i = 0; i < 40; i++) advance();
+  draw();
+  assert.equal(cast.where(victim.uid), null);
+});
+
+void test('a spring that has paid out becomes the hat without restoring the destroyed face on the next frame', (t) => {
+  const { s, cast, draw, advance, actors } = stage(t);
+  const spring = marchingSheep(s, 0.21, 1);
+  spring.kind = 'spring';
+  spring.actor = 'graveMole';
+  spring.born = -0.4;
+  draw();
+  const events = advance('R');
+  assert.equal(events.find((e) => e.type === 'hit')?.kind, 'spring');
+  assert.equal(spring.actor, 'velvetHat');
+  draw();
+  assert.ok(actors.children.some((e) => e.label === 'graveMole'));
+  for (let i = 0; i < 11; i++) {
+    advance();
+    draw();
+  }
+  assert.equal(
+    actors.children.filter((e) => e.label === 'velvetHat').length,
+    1,
+  );
+  assert.equal(cast.blows.point(spring.uid), undefined);
+});
+
+void test('a bouncing tank taken by a splash cannot hand its recoil to the ragdoll or access a destroyed pose', (t) => {
+  const { s, cast, draw, advance } = stage(t);
+  const tank = marchingSheep(s, 0.23, 1);
+  tank.maxHp = 3;
+  tank.hp = 3;
+  tank.kind = 'tank';
+  draw();
+  advance('R');
+  draw();
+  assert.equal(tank.hp, 2);
+  for (let i = 0; i < 7; i++) {
+    advance();
+    draw();
+  }
+  assert.equal(cast.blows.held(tank.uid), false);
+  s.enemies.splice(s.enemies.indexOf(tank), 1);
+  const remains = cast.take(tank.uid);
+  assert.equal(remains?.blood, 0xc81e2e);
+  advance();
+  draw();
+  assert.equal(cast.blows.busy(tank.uid), false);
+});
+void test('a portrait Rampage strike with Long Legs reaches the visible target before either hoof or attacker can pass the frame', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, cast, pony, draw, advance } = stage(t);
+    s.meter.until = 5;
+    s.mods.reach = 1.25;
+    const sheep = marchingSheep(s, STEP + (382 - 92) / 600, side);
+    sheep.v = 600;
+    draw(290);
+    const at = cast.where(sheep.uid);
+    if (!at) throw new Error('No actor');
+    assert.ok(Math.abs(at.x) + at.h * 0.47 < 290);
+    const hits = advance(side === 1 ? 'R' : 'L').filter(
+      (e) => e.type === 'hit',
+    );
+    assert.equal(hits[0]?.uid, sheep.uid);
+    assert.equal(Math.round(Math.abs(hits[0]?.x ?? 0)), 382);
+    draw(290);
+    const reach = shoeTip(pony, side);
+    const spot = cast.blows.point(sheep.uid);
+    if (!spot) throw new Error('No physical impact');
+    assert.ok(side * reach.x > 182 && side * reach.x < 246);
+    assert.ok(Math.hypot(reach.x - spot.x, reach.y - spot.y) < 0.01);
+  }
+});
+
+void test('an early kick puts the trapped animal and shoe ahead of the next body on the bank, then settles behind it', (t) => {
+  const { s, actors, pony, draw, advance } = stage(t);
+  const back = marchingSheep(s, 1.14, 1);
+  back.actor = 'pantsPig';
+  const front = marchingSheep(s, 0.51, 1);
+  draw(290);
+  const crowd = actors.children.find((c) => c.label === back.actor);
+  const victim = actors.children.find(
+    (c) => c.label === front.actor && c.x > 0,
+  );
+  if (!crowd || !victim) throw new Error('Both actors must be on stage');
+  assert.ok(crowd.zIndex > pony.view.zIndex);
+  const events = advance('R');
+  assert.equal(events.find((ev) => ev.type === 'hit')?.uid, front.uid);
+  draw(290);
+  for (let i = 0; i <= 6; i++) {
+    if (i) {
+      advance();
+      draw(290);
+    }
+    assert.ok(crowd.zIndex < victim.zIndex);
+    assert.ok(victim.zIndex < pony.view.zIndex);
+  }
+  for (let i = 0; i < 13; i++) advance();
+  draw(290);
+  assert.ok(crowd.zIndex > pony.view.zIndex);
+});

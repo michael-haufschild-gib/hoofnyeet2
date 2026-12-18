@@ -1,0 +1,67 @@
+import { ease } from '../../../../../packages/core/src/index';
+import { venueAt } from '../../sim/content/venues';
+import type { Enemy, FuryState } from '../../sim/types/types';
+import { SPAWN } from '../../sim/tuning';
+import { alleyDepth } from './alley';
+
+const PAIR_BACK = 460;
+const PAIR_MARGIN = 22;
+
+/** The cue and the actual blow stay on the same rail, even under a full camera punch. */
+export function safeToe(span: number) {
+  return (span - 48) / 1.12;
+}
+
+/**
+ * Narrow stages bend upstage after the sweet spot. The distance starts
+ * with the same derivative as the flat lane and increases strictly to
+ * the longest assisted strike. The entrance itself stays outside the frame.
+ * @hot
+ */
+export function laneDepth(span: number, d: number, tandem = false) {
+  const front = 150;
+  // With the lead in reach, its mate can still be a whole beat upstage.
+  const back = tandem ? PAIR_BACK : 420;
+  const end = safeToe(span) - (tandem ? PAIR_MARGIN : 9);
+  if (d <= front || d >= SPAWN || end >= back) return 0;
+  const turn = back - Math.max(front + 20, end);
+  if (d >= back) return (turn * (SPAWN - d)) / (SPAWN - back);
+  const t = d - front;
+  const slope = turn / ((back - front - turn) * (back - front));
+  return t - t / (1 + slope * t);
+}
+
+/** The far end runs up the bank so the approaching crowd can see over the front row. @hot */
+export function laneRise(depth: number) {
+  return depth * 0.29;
+}
+
+/** The nearer actor must stay in front even after its mate goes flying. */
+export function approachLane(s: FuryState, e: Enemy) {
+  if (e.kind === 'shot' || e.kind === 'boss') return 0;
+  if (e.kind !== 'tandem') return ((e.uid * 7) % 5) * 3;
+  return venueAt(s.route, s.stop).resident?.partner === e.actor ? 0 : 12;
+}
+
+/** Separate faces around the bend, then put both feet back on the flat for contact. @hot */
+export function approachFloor(
+  e: Enemy,
+  lane: number,
+  depth: number,
+  d: number,
+  span: number,
+) {
+  if (e.kind !== 'tandem') return lane - laneRise(depth);
+  if (lane !== 0) return lane - depth * 0.12;
+  const bank = ease.smoothstep((PAIR_BACK + PAIR_MARGIN - safeToe(span)) / 180);
+  const uphill = ease.smoothstep((d - 110) / 80);
+  return lane - laneRise(depth) - 46 * bank * uphill;
+}
+
+/** The bowling run and the headliner's fixed platform have their own sightlines. @hot */
+export function approachDepth(e: Enemy, span: number, d: number) {
+  if (e.kind === 'boss' || e.kind === 'shot') return 0;
+  if (e.actor === 'gutterBall' || e.actor === 'pulletPin')
+    return alleyDepth(span, d);
+  return laneDepth(span, d, e.kind === 'tandem');
+}

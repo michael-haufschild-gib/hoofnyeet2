@@ -48,7 +48,7 @@ void test('the laser reuses both halves of a sheet actor until the run releases 
       art,
       stage: {
         floor: floor.view,
-        fx: fx.view,
+        actors: fx.view,
         layout: { span: 290, ground: 455, zoom: 0.7 },
       },
       cues: { play: quiet },
@@ -67,6 +67,10 @@ void test('the laser reuses both halves of a sheet actor until the run releases 
       },
     } as unknown as Theatre,
     1,
+  );
+  assert.deepEqual(
+    fx.view.children.map((body) => body.zIndex),
+    [-1],
   );
   const sprite = fx.drop(actor, 140, 94, 96);
   const victim = {

@@ -1,5 +1,6 @@
 import { Container, Graphics, type Texture } from 'pixi.js';
 import type { PadBox } from '../controls';
+import { approachDepth, laneDepth } from './players/runway';
 import { kickable, strikeBeat } from '../sim/combat/kick';
 import { rampage } from '../sim/combat/slay';
 import { REACH, STRIKE } from '../sim/tuning';
@@ -41,7 +42,8 @@ export class Incoming {
   }
 
   private arrival(s: FuryState, e: Enemy, span: number) {
-    if (e.d > span + 20) this.warn(e.kind === 'runner' || e.kind === 'boss');
+    if (e.d - approachDepth(e, span, e.d) > span + 20)
+      this.warn(e.kind === 'runner' || e.kind === 'boss');
     if (kickable(s, e, e.side)) this.live = true;
     const at = strikeBeat(s, e);
     if (at === null) return;
@@ -210,7 +212,7 @@ export class Pads {
       const leg = this.legs[side];
       if (this.stop !== s.stop) leg.stains.wash();
       this.lane.read(s, side, layout.span);
-      this.drawMark(side, reach);
+      this.drawMark(side, reach - laneDepth(layout.span, reach));
       this.warn(side, layout, time);
       leg.update(s, layout, this.lane, dt);
     }

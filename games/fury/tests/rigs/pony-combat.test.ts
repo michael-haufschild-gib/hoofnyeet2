@@ -99,8 +99,8 @@ function blast(
   }
   step(side === -1 ? 'L' : 'R');
   draw();
-  const name = side === -1 ? 'backLeg2' : 'frontLeg2';
-  const contact = sole(p, name).x * side;
+  const name = 'backLeg2';
+  const contact = -sole(p, name).x;
   for (let i = 0; i < 5; i += 1) step();
   draw();
   const top = sole(p, name);
@@ -126,7 +126,7 @@ void test('Hoof and Yeet connect on the input tick, throw high at flyers, fold e
     );
     for (const kick of [low, high, miss, clean, auto]) {
       assert.ok(kick.contact > CONTACT + 14);
-      assert.ok(kick.top.x * side > STRIKE);
+      assert.ok(-kick.top.x > STRIKE);
       assert.deepEqual([kick.tucked, kick.end], ['bentLeg', 'straightLeg']);
     }
     assert.ok(high.top.y < low.top.y - 30);
@@ -139,11 +139,13 @@ void test('opposite taps on the same tick start a flying split with both heels o
     const { p, step, draw } = fight();
     step(first, first === 'R' ? 'L' : 'R');
     draw();
-    const reach = [sole(p, 'backLeg2').x, sole(p, 'frontLeg2').x];
+    const reach = [sole(p, 'backLeg2').x, sole(p, 'backLeg1').x];
+    assert.equal(attachment(p, 'frontLeg1'), 'bentLeg');
+    assert.equal(attachment(p, 'frontLeg2'), 'bentLeg');
     for (let i = 0; i < 8; i += 1) step();
     draw();
-    assert.ok((reach[0] ?? 0) < -82);
-    assert.ok((reach[1] ?? 0) > 82);
+    assert.ok((reach[0] ?? 0) < -44);
+    assert.ok((reach[1] ?? 0) > 44);
     assert.ok((p.local[channelAt(rig, 'body', 'y')] ?? 0) < -90);
     assert.equal(attachment(p, 'head'), 'face:strain');
     return [...reach, ...p.world];
@@ -166,8 +168,7 @@ void test('at 12 alternating taps per second each impulse reaches its lane on th
       draw();
       scales.add(p.local[channelAt(rig, 'body', 'scaleX')] ?? 0);
       if (pending !== null) {
-        const foot = pending === -1 ? 'backLeg2' : 'frontLeg2';
-        reach.push(sole(p, foot).x * pending);
+        reach.push(-sole(p, 'backLeg2').x);
         sides.push(pending);
         pending = null;
       }

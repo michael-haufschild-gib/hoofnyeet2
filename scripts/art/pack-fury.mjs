@@ -4,6 +4,7 @@
  */
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { unspill } from './keyed.mjs';
 import sharp from 'sharp';
 
 function keyed(cell, [gap, x1, x2, x3, x4]) {
@@ -20,6 +21,13 @@ function keyed(cell, [gap, x1, x2, x3, x4]) {
 const sheets = {
   'flying-pigs': keyed(192, [478, 507, 1013, 484, 1004]),
   'skill-acts': keyed(192, [502, 541, 981, 490, 1007]),
+  bearers: keyed(192, [484, 525, 1008, 488, 991]),
+  carried: keyed(192, [478, 514, 1030, 496, 980]),
+  springs: keyed(192, [479, 489, 967, 498, 941]),
+  sprung: keyed(192, [455, 494, 1010, 476, 980]),
+  pals: keyed(192, [488, 525, 1016, 494, 987]),
+  pals2: keyed(192, [477, 525, 982, 473, 987]),
+  bellows: keyed(192, [485, 530, 975, 493, 947]),
   mugshots: {
     cell: 192,
     quality: 92,
@@ -38,41 +46,77 @@ const sheets = {
   },
 };
 
+const acts = {
+  baler: [534, 548, 1103, 514, 958],
+  jaws: [517, 519, 1036, 518, 961],
+  piano: [555, 517, 1014, 478, 1010],
+  'office-goose': [502, 493, 1067, 493, 1116],
+  mothership: [485, 644, 1010, 537, 935],
+  reaper: [559, 525, 983, 512, 959],
+  lobster: [508, 474, 1011, 496, 958],
+  turkey: [504, 569, 1099, 480, 1006],
+  boar: [490, 521, 1006, 528, 971],
+  diva: [444, 552, 1034, 518, 988],
+  appendix: [454, 544, 983, 499, 992],
+  cuckoo: [479, 534, 1034, 460, 1022],
+  sun: [494, 500, 1012, 496, 994],
+  'organ-cart': [502, 569, 990, 472, 1033],
+  floss: [525, 547, 1020, 587, 1040],
+  concession: [499, 536, 1127, 589, 1037],
+  frostbite: [461, 566, 979, 587, 977],
+  blender: [510, 585, 1110, 559, 1028],
+  toaster: [495, 518, 1035, 539, 995],
+  shitbeard: [474, 536, 1019, 540, 1001],
+  maitre: [496, 526, 965, 529, 862],
+  widow: [505, 557, 996, 462, 1002],
+  dove: [513, 526, 983, 565, 1074],
+  rites: [471, 494, 962, 489, 969],
+  blue: [493, 502, 1017, 534, 968],
+  rent: [517, 604, 1015, 609, 990],
+  sugar: [505, 527, 960, 532, 998],
+  claw: [498, 627, 1017, 497, 995],
+  postmaster: [504, 498, 1013, 475, 1003],
+  ray: [487, 525, 1036, 479, 925],
+  exorcyst: [521, 527, 941, 596, 932],
+  cod: [537, 598, 885, 525, 925],
+  chef: [546, 585, 1011, 615, 962],
+  granny: [517, 550, 1040, 527, 999],
+  forceps: [507, 564, 987, 417, 962],
+  sphincter: [504, 538, 1001, 601, 1008],
+  brenda: [507, 562, 994, 544, 993],
+};
+
+for (const [name, marks] of Object.entries(acts))
+  sheets['acts/' + name] = keyed(288, marks);
+
 const source = process.argv[2] ?? 'assets/source-art/arcade';
 const dest = 'output/arcade';
-await mkdir(dest, { recursive: true });
+await mkdir(path.join(dest, 'acts'), { recursive: true });
 
-/** Green spill on the antialiased rim comes out before resizing. */
-function unspill(data) {
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i],
-      g = data[i + 1],
-      b = data[i + 2];
-    const green = g - Math.max(r, b);
-    if (green < 20) continue;
-    if (green >= 204) {
-      data.fill(0, i, i + 4);
-      continue;
-    }
-    const opacity = (229 - green) / 229;
-    const clean = (g - 249 * (1 - opacity)) / opacity;
-    data[i] = Math.min(255, Math.round(r / opacity));
-    data[i + 1] = Math.max(
-      0,
-      Math.min(Math.max(data[i], Math.round(b / opacity)), Math.round(clean)),
-    );
-    data[i + 2] = Math.min(255, Math.round(b / opacity));
-    data[i + 3] = Math.round(255 * opacity);
+// The concession stand's open jaw shares a short strip with its neighbour.
+function popcorn(data, rect, i) {
+  for (let y = 0; y < rect.height; y++) {
+    const x = (y < 230 ? 552 : 518) - rect.left;
+    const row = y * rect.width;
+    const lo = i === 0 ? x : 0;
+    const hi = i === 0 ? rect.width : x;
+    data.fill(0, 4 * (row + lo), 4 * (row + hi));
   }
 }
 
-async function cut(file, rect, cell, diagonal) {
+async function cut(file, rect, cell, diagonal, i) {
+  const overlap = path.basename(file) === 'concession.png' && i < 2;
+  if (overlap) {
+    if (i === 1) rect.left -= 28;
+    rect.width += 28;
+  }
   const { data, info: raw } = await sharp(file)
     .extract(rect)
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  unspill(data);
+  unspill(data, path.basename(file) === 'boar.png');
+  if (overlap) popcorn(data, rect, i);
   const sprite = sharp(data, { raw });
   // Pack the long sausage on the diagonal to use the full cell resolution.
   const ready = diagonal
@@ -100,7 +144,13 @@ async function pack(name, { cell, rows, quality }) {
     for (const x of [...columns, width]) {
       const rect = { left, top, width: x - left, height: y - top };
       const i = tiles.length;
-      const input = await cut(file, rect, cell, name === 'stunts' && i === 5);
+      const input = await cut(
+        file,
+        rect,
+        cell,
+        name === 'stunts' && i === 5,
+        i,
+      );
       tiles.push({
         input,
         left: (i % 3) * cell + 6,

@@ -1,0 +1,197 @@
+import { type Container, Graphics, Sprite } from 'pixi.js';
+import { ease } from '../../../../../packages/core/src/index';
+import { PERCH } from '../../sim/combat/blast';
+import { type EnemyPlacement, sampleEnemy } from '../../sim/combat/paths';
+import { hasAct } from '../../sim/content/bosses';
+import { bossAmmo, realmAt } from '../../sim/content/realms';
+import {
+  actorDef,
+  type ActorDef,
+  type ActorId,
+} from '../../sim/content/roster';
+import type { Enemy, FuryState, Side } from '../../sim/types/types';
+import { SUN_LAP } from '../arena/doom';
+import type { FuryArt } from '../art';
+import { Headliner } from '../headliners/headliner';
+import { fitHeadliner } from '../headliners/dais';
+import { SunDisc } from '../shaders/sun';
+import { alleyRise, alleyScale } from './alley';
+import { cloakAlpha, flightTurn, gaitPose, tintFor } from './motion';
+import { wardrobe } from './pages';
+import { carryLob, Pitch, type Release } from './pitch';
+import { Player } from './player';
+import { PERFORMERS } from './roles';
+import { approachDepth, approachFloor, approachLane } from './runway';
+
+function picture(e: Enemy, art: FuryArt) {
+  const actor = e.actor;
+  if (e.kind === 'boss' && hasAct(actor)) {
+    const ammo = bossAmmo(actor);
+    const round = PERFORMERS[ammo]
+      ? new Player(ammo, wardrobe(art, ammo))
+      : art.actor(ammo);
+    return new Headliner(actor, art.headliner(actor), round);
+  }
+  if (PERFORMERS[actor]) return new Player(actor, wardrobe(art, actor));
+  return new Sprite(art.actor(actor));
+}
+
+/** One ticket owns one costume. Its centre is the pivot used for hits, shadows and exits. */
+export class CastMember {
+  readonly sprite: Container;
+  readonly player: Sprite | Player | Headliner;
+  readonly pitch: Pitch | null;
+  release: Release | null = null;
+  readonly actor: ActorId;
+  readonly shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
+  readonly def: ActorDef;
+  readonly lane: number;
+  readonly undead: boolean;
+  private readonly disc: SunDisc | null;
+  private readonly art: FuryArt;
+  private readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
+  x = 0;
+  y = 0;
+
+  constructor(
+    art: FuryArt,
+    s: FuryState,
+    e: Enemy,
+    undead: boolean,
+    held?: Player,
+  ) {
+    this.art = art;
+    this.actor = e.actor;
+    this.def = actorDef(e.actor);
+    this.undead = undead;
+    this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
+    const player = held ?? this.disc?.view ?? picture(e, art);
+    this.player = player;
+    this.sprite = player instanceof Sprite ? player : player.view;
+    if (player instanceof Sprite) player.anchor.set(0.5);
+    if (player instanceof Headliner) this.sprite.pivot.y = -this.def.h * 0.47;
+    this.lane = approachLane(s, e);
+    this.sprite.label = e.actor;
+    this.sprite.zIndex = e.kind === 'boss' ? 3 : this.lane;
+    this.pitch =
+      e.kind === 'thrower' && player instanceof Player
+        ? new Pitch(player, art, realmAt(s.route, s.stop).shot)
+        : null;
+  }
+
+  /** A point on painted flesh in the costume’s local axes, relative to its pivot. */
+  flank(side: Side) {
+    const { player, sprite } = this;
+    if (player instanceof Player) return player.contact;
+    if (player instanceof Headliner)
+      return {
+        x: player.contact.x,
+        y: player.contact.y - sprite.pivot.y,
+      };
+    return {
+      x: -side * Math.sign(sprite.scale.x) * player.texture.width * 0.27,
+      y: player.texture.height * 0.025,
+    };
+  }
+
+  private pose(
+    s: FuryState,
+    e: Enemy,
+    time: number,
+    image: Sprite,
+    span: number,
+  ) {
+    const { sprite, shadow, def, at, disc } = this;
+    if (disc) disc.update(time, 1, s.stop >= SUN_LAP ? 1 : 0);
+    else if (image.texture.width <= 1) image.texture = this.art.actor(e.actor);
+    const gait =
+      e.kind === 'shot' ? { lift: 0, tilt: 0 } : gaitPose(def, e, at, time);
+    const grow = e.kind === 'shot' ? 1 : Math.min(1, (time - e.born) / 0.18);
+    const tall = def.h * e.size * fitHeadliner(e, at, span);
+    const scale = (tall / Math.max(1, image.texture.height)) * grow;
+    const faceTo: Side = at.side === 1 ? -1 : 1;
+    const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
+    sprite.scale.set(scale * flip, scale);
+    const depth = approachDepth(e, span, at.d);
+    const floor = approachFloor(e, this.lane, depth, at.d, span);
+    this.x = at.x - at.side * depth;
+    this.y = -(at.y + gait.lift + tall * 0.47) + floor;
+    sprite.rotation = flightTurn(e, time, gait.tilt * flip);
+    const height = at.y + gait.lift;
+    const size = (tall / 110) * Math.max(0.35, 1 - height / 420);
+    shadow.position.set(this.x, floor);
+    shadow.scale.set(size);
+  }
+
+  private perform(
+    e: Enemy,
+    time: number,
+    actor: Player,
+    span: number,
+    beat: number,
+  ) {
+    const { sprite, shadow, def, at } = this;
+    const rolling = e.actor === 'gutterBall' || e.actor === 'pulletPin';
+    const depth = approachDepth(e, span, at.d);
+    const tall =
+      def.h *
+      e.size *
+      (rolling ? alleyScale(depth) : fitHeadliner(e, at, span));
+    const scale = tall / 100;
+    const flip = actor.facing === at.side ? -1 : 1;
+    const yaw =
+      e.path.type === 'arc' ? 0.66 + 0.34 * ease.smoothstep(at.d / 61) : 1;
+    const floor = rolling
+      ? this.lane - alleyRise(depth)
+      : approachFloor(e, this.lane, depth, at.d, span);
+    if (this.pitch) this.pitch.pose(e, at.d, time, beat);
+    else if (e.path.type === 'lob') actor.flail(time * 2.2);
+    else actor.update(e, at.d, time);
+    if (this.release) carryLob(e, time, this.release, at, span);
+    this.x = at.x - at.side * depth;
+    this.y = floor - at.y - tall * 0.47;
+    sprite.scale.set(scale * flip * yaw, scale);
+    sprite.rotation = flightTurn(e, time, 0);
+    shadow.position.set(this.x, floor);
+    shadow.scale.set((tall / 110) * Math.max(0.26, 1 - at.y / 385));
+  }
+
+  /** Charge with the weapon out in front. A large chassis must not drive through the pony. */
+  private headline(
+    s: FuryState,
+    e: Enemy,
+    time: number,
+    boss: Headliner,
+    span: number,
+  ) {
+    boss.update(s, e, time);
+    const { at, shadow, sprite } = this;
+    const scale = fitHeadliner(e, at, span);
+    const reach = at.side * (at.x + boss.contact.x * scale);
+    const clear = Math.max(0, 28 + at.d * 0.39 - reach);
+    const back = clear * ease.smoothstep((PERCH - at.d) / 58);
+    this.x = at.x + at.side * back;
+    this.y = -at.y + sprite.pivot.y * scale;
+    sprite.scale.set(scale);
+    shadow.position.set(this.x, 0);
+    shadow.scale.set(
+      (this.def.h / 118) * scale * Math.max(0.3, 1 - at.y / 390),
+      1.4 * scale,
+    );
+  }
+
+  /** The simulation decides the trajectory and the actor plays independently of draw frequency. */
+  place(s: FuryState, e: Enemy, time: number, span: number) {
+    const { player, sprite } = this;
+    sampleEnemy(e, time, this.at);
+    if (player instanceof Player)
+      this.perform(e, time, player, span, s.grid.beat);
+    else if (player instanceof Headliner)
+      this.headline(s, e, time, player, span);
+    else this.pose(s, e, time, player, span);
+    sprite.position.set(this.x, this.y);
+    sprite.alpha = cloakAlpha(e, this.at.d);
+    sprite.tint = tintFor(e, this, time);
+    this.shadow.alpha = 0.3 * sprite.alpha;
+  }
+}

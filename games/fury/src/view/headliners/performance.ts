@@ -1,0 +1,208 @@
+import {
+  createPose,
+  playClip,
+  sample,
+  solveSocket,
+  solveWorld,
+  type Rig,
+  type Skin,
+  type Track,
+} from '../../../../../packages/rig/src/index';
+import { PERCH } from '../../sim/combat/blast';
+import { sampleEnemy, type EnemyPlacement } from '../../sim/combat/paths';
+import { bossAct, type BossActor } from '../../sim/content/bosses';
+import { bossAmmo } from '../../sim/content/realms';
+import { actorDef } from '../../sim/content/roster';
+import { STRIKE } from '../../sim/tuning';
+import type { Enemy, FuryState, Side } from '../../sim/types/types';
+import { headlinerAct } from './acts';
+
+const RELEASE = 0.65;
+const DASH = 0.32;
+const WINDUP = 0.22;
+const RECOVERY = 0.18;
+
+function unit(x: number) {
+  return Math.min(1, Math.max(0, x));
+}
+
+function slide(x: number) {
+  const t = unit(x);
+  return t * t * (3 - 2 * t);
+}
+
+/** Direct strikes knock a part loose. A return or backfire throws it outright. */
+export type HeadlinerHit = 'hoof' | 'return' | 'backfire';
+
+/**
+ * Idle plays under three actions sampled on their own clocks. A parked pose
+ * and a pose drawn every tick arrive at the same release and charge. The
+ * actor does not decide whether a shot fired, or whether it got hit.
+ */
+export class HeadlinerPerformance {
+  readonly rig: Rig;
+  readonly skin: Skin;
+  private readonly front: Side;
+  private readonly period: number;
+  private readonly height: number;
+  private readonly inset: number;
+  readonly shotHeight: number;
+  readonly shotFace;
+  readonly pose;
+  private readonly tracks: Track[] = [];
+  private readonly idle = playClip(this.tracks, 0, 'idle', { loop: true });
+  private readonly wear = playClip(this.tracks, 1, 'wear', { loop: true });
+  private readonly pitch = playClip(this.tracks, 2, 'pitch');
+  private readonly rush = playClip(this.tracks, 3, 'charge');
+  private readonly recoil = playClip(this.tracks, 4, 'struck');
+  private readonly placement: EnemyPlacement = { side: 1, x: 0, y: 0, d: 0 };
+  private readonly matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+  private readonly pin = new Float64Array(6);
+  private fired = -10;
+  private struck = -10;
+  readonly contact = { x: 0, y: 0 };
+  private readonly grip = { x: 0, y: 0 };
+  /** Relative to a grounded actor, positive y towards the dirt. */
+  readonly muzzle = { x: 0, y: 0 };
+  /** Visibility of the next round as it emerges from the hand. */
+  loaded = 0;
+
+  constructor(actor: BossActor) {
+    const { rig, skin, front, period } = headlinerAct(actor);
+    const ammo = actorDef(bossAmmo(actor));
+    const { height, inset } = bossAct(actor).muzzle;
+    this.shotFace = ammo.face;
+    this.shotHeight = ammo.h * (actor === 'sun' ? 0.3 : 1);
+    this.height = height + this.shotHeight * 0.47;
+    this.inset = inset;
+    this.rig = rig;
+    this.skin = skin;
+    this.front = front;
+    this.period = period;
+    this.pose = createPose(rig);
+    this.wear.additive = true;
+    this.pitch.additive = true;
+    this.rush.additive = true;
+    this.recoil.additive = true;
+    this.recoil.alpha = 0;
+  }
+
+  /** Starts recoil on a real release even if two shots share one barrel. */
+  fire(time: number) {
+    this.fired = time;
+    this.loaded = 0;
+  }
+
+  /** Plays the reaction over whichever part of the action took the blow. */
+  hit(time: number, kind: HeadlinerHit) {
+    this.struck = time;
+    this.recoil.alpha = kind === 'hoof' ? 0.74 : 1;
+    if (kind === 'backfire') this.fire(time);
+  }
+
+  private orient(e: Enemy, time: number) {
+    const place = sampleEnemy(e, time, this.placement);
+    const mirror = this.front === place.side ? -1 : 1;
+    const arc = e.path;
+    let theta = 0;
+    let x = mirror;
+    if (arc.type === 'arc') {
+      const t = unit((time - arc.at) / arc.span);
+      if (arc.from * arc.to < 0)
+        x *= 0.16 + 0.84 * slide(Math.abs(t - 0.5) * 5);
+      theta = Math.sign(arc.from) * Math.sin(t * Math.PI * 2) * 0.22;
+    }
+    const sin = Math.sin(theta),
+      cos = Math.cos(theta);
+    const m = this.matrix;
+    m.a = x * cos;
+    m.b = x * sin;
+    m.c = -sin;
+    m.d = cos;
+    m.tx = m.c * 125;
+    m.ty = (cos - 1) * 125;
+  }
+
+  private loading(e: Enemy, time: number, beat: number) {
+    const age = time - this.fired;
+    const eta = e.next - time;
+    // Reserve the first part of a double throw for the first ball's
+    // follow-through. Bring that arm home before winding it up again.
+    const settle = Math.min(RECOVERY, beat * 0.45);
+    const span =
+      e.count === 0
+        ? 0.74
+        : Math.max(0.01, Math.min(beat, e.next - this.fired - settle));
+    const wind = unit(1 - eta / span);
+    this.loaded = e.ammo === 0 ? 0 : e.count === 0 ? 1 : slide(wind * 3);
+    const recovery = age >= 0 && age < settle;
+    this.pitch.alpha = recovery || this.loaded > 0 ? 1 : 0;
+    this.pitch.time = recovery
+      ? RELEASE + ((1 - RELEASE) * age) / settle
+      : RELEASE * wind;
+    // Shorter throws need a shorter handoff or the ball outruns the hand.
+    return this.loaded > 0
+      ? slide((eta - 0.02) / Math.min(0.15, span * 0.2))
+      : 0;
+  }
+
+  private charging(e: Enemy, time: number) {
+    this.rush.alpha = 0;
+    if (e.path.type === 'lunge') {
+      const before = e.at - time - e.path.span;
+      this.rush.alpha = 1;
+      this.rush.time =
+        before > 0
+          ? DASH * unit(1 - before / WINDUP)
+          : DASH + (1 - DASH) * unit(-before / e.path.span);
+    } else if (e.shove && e.shove.from < PERCH) {
+      // Follow the same elbow through the first frames of the shove.
+      this.rush.alpha = 1 - slide((time - e.shove.at) / RECOVERY);
+      this.rush.time =
+        DASH + (1 - DASH) * unit((PERCH - e.shove.from) / (PERCH - STRIKE));
+    }
+  }
+
+  private socket(
+    name: 'flank' | 'feed' | 'feed2',
+    out: { x: number; y: number },
+  ) {
+    solveSocket(this.rig, this.pose, name, this.pin);
+    out.x = this.pin[4] ?? 0;
+    out.y = this.pin[5] ?? 0;
+  }
+
+  private solve(time: number) {
+    this.recoil.time = unit((time - this.struck) / 0.39);
+    if (this.recoil.time >= 1) this.recoil.alpha = 0;
+    sample(this.rig, this.tracks, 0, this.pose);
+    solveWorld(this.rig, this.pose, this.matrix);
+    this.socket('flank', this.contact);
+  }
+
+  /** Resolves arm, face and payload in the same local axes before the shot takes over. @hot */
+  update(s: FuryState, e: Enemy, time: number) {
+    this.orient(e, time);
+    this.idle.time = (time - e.born) / this.period;
+    this.wear.time = this.idle.time * 1.67;
+    this.wear.alpha = unit((e.maxHp - e.hp) / Math.max(1, e.maxHp - 1));
+    const carry = this.loading(e, time, s.grid.beat);
+    this.charging(e, time);
+    this.solve(time);
+    if (this.loaded > 0) {
+      const paired = e.ammo === 2 && this.rig.sockets.has('feed2');
+      this.socket(paired ? 'feed2' : 'feed', this.grip);
+    }
+    // Let the hand carry it in. Release into the real world-space trajectory
+    // before the final tick, including a boss whose shoulder is still recoiling.
+    const tx = -this.placement.side * this.inset;
+    this.muzzle.x = tx + (this.grip.x - tx) * carry;
+    this.muzzle.y = -this.height + (this.grip.y + this.height) * carry;
+  }
+
+  /** Keep the firing pose while the in-hand explosion throws its parts loose. */
+  finish(time: number) {
+    this.loaded = 0;
+    this.solve(time);
+  }
+}

@@ -1,12 +1,17 @@
 import { actorDef } from '../sim/content/roster';
+import { isSolarBoss } from '../sim/content/bosses';
 import type { FuryCue } from '../audio/cues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { lootFountain } from './gear/loot';
+import { curtainCall } from './headliners/exit';
+import type { Remains } from './players/fall';
 import type { Exit } from './gore';
 import { chainTitle, lastWords, ouch, scolding } from '../content/quips';
 import { toScreen, toUnit, type Show } from './show';
 import { HEADROOM } from './stage';
 import { specialHit } from './specials/special-show';
+import { stageMachinery } from './players/machinery';
+import { clink, jackpotShow, prizeFlight } from './players/payoff';
 
 type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
 
@@ -59,6 +64,7 @@ function onKick(show: Show, s: FuryState, ev: Of<'kick' | 'super'>) {
   show.pony.kick(s, ev);
   show.pads.press(ev.side);
   if (ev.type === 'super') return;
+  show.cast.blows.expect(ev);
   if (ev.grade === 'whiff') {
     onWhiff(show, s, ev);
     return;
@@ -75,14 +81,18 @@ function praise(show: Show) {
 }
 
 function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
+  show.cast.contact(show.pony, s, ev);
   const perfect = ev.grade === 'perfect';
   const where = show.cast.where(ev.uid);
   const top = where ? where.y - where.h * 0.6 : -ev.y - 120;
   const move = ev.source === 'special' && s.meter.special;
+  if (ev.kind === 'pinata') {
+    show.stage.shake(perfect ? 0.16 : 0.1);
+    return;
+  }
   if (move) popAt(show, specialHit(show, move, ev), ev.x, top, GOLD, 27, 0.15);
   else if (perfect) popAt(show, praise(show), ev.x, top, GOLD, 30);
   else popAt(show, 'GOOD', ev.x, top, 0xffffff, 20);
-  show.cast.flash(ev.uid);
   show.stage.shake(perfect ? 0.2 : 0.1);
   if (perfect) show.arena.crowd.cheer(ev.x);
 }
@@ -106,7 +116,6 @@ function exitFor(show: Show, ev: Of<'kill'>): Exit {
 function killCue(show: Show, ev: Of<'kill'>): FuryCue {
   if (ev.kind === 'tank') return 'kill-tank';
   if (ev.kind === 'shot') return 'kill-shot';
-  if (ev.kind === 'pinata') return 'kill-pinata';
   return show.kills % 2 === 0 ? 'kill-splat' : 'kill-squish';
 }
 
@@ -173,26 +182,44 @@ function announceKill(show: Show, ev: Of<'kill'>, x: number, y: number) {
   show.ink.flash(0.6);
   show.stage.zoomPunch(0.12);
   lootFountain(show, x);
-  if (ev.actor === 'sun') supernova(show, at.x, at.y);
+  if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
 }
 
-function onKill(show: Show, ev: Of<'kill'>) {
+function dispatchBody(
+  show: Show,
+  ev: Of<'kill'>,
+  exit: Exit,
+  caught: Remains | null,
+  time: number,
+) {
+  show.cast.blows.after(ev.uid, () => {
+    if (ev.kind === 'boss') return curtainCall(show, ev, time);
+    const remains = caught ?? show.cast.take(ev.uid, exit !== 'pop');
+    if (remains && exit !== 'pop')
+      show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
+  });
+}
+
+function onKill(show: Show, ev: Of<'kill'>, time: number) {
   if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;
+  if (ev.kind === 'pinata')
+    return show.cast.blows.after(ev.uid, () => prizeFlight(show, ev));
   show.pads.splash(ev.side);
-  const remains = show.cast.take(ev.uid);
+  const spot = show.cast.blows.point(ev.uid) ?? show.cast.where(ev.uid);
   const blood = bloodFor(ev);
-  const x = remains?.x ?? ev.x;
-  const y = remains?.y ?? -ev.y - 50;
+  const x = spot?.x ?? ev.x;
+  const y = spot?.y ?? -ev.y - 50;
   announceKill(show, ev, x, y);
-  if (ev.cause === 'super' && remains && show.supers.feed(remains)) return;
+  const caught =
+    ev.cause === 'super' && ev.kind !== 'boss' ? show.cast.take(ev.uid) : null;
+  if (caught && show.supers.feed(caught)) return;
   const mess = messFor(ev);
   const exit = exitFor(show, ev);
   show.gore.spray(x, y, blood, mess.drops, ev.side);
   show.gore.giblets(x, y, blood, mess.gibs, ev.side);
   show.gore.stain(x, 6 + show.roll() * 20, blood, mess.stain);
-  if (remains && exit !== 'pop')
-    show.gore.corpse(remains, exit, ev.side, mess.power);
+  dispatchBody(show, ev, exit, caught, time);
   wreckTrackside(show, ev, x, exit);
   show.arena.tag(x, 8 + show.roll() * 16);
   show.stage.shake(mess.shake + ev.chain * 0.06);
@@ -237,11 +264,13 @@ function onBlast(show: Show, ev: Of<'blast'>) {
 }
 
 function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
+  show.cast.contact(show.pony, s, ev);
   show.pony.hurt(s, ev);
   show.arena.crowd.cheer(0);
   show.ink.wound();
   show.stage.shake(0.85);
-  show.gore.spray(0, -70, 0xc81e2e, 22, -ev.side);
+  const impact = show.cast.blows.point(ev.uid);
+  show.gore.spray(impact?.x ?? 0, impact?.y ?? -70, 0xc81e2e, 22, -ev.side);
   show.gore.onSmack(-ev.side * 60, -120, 0xc81e2e);
   show.cues.play('hurt');
   show.cues.play('hurt-bleat');
@@ -296,6 +325,7 @@ function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
 
 function onMisc(show: Show, ev: FuryEvent) {
   if (ev.type === 'flip') {
+    if (ev.coins !== undefined) return clink(show, ev.uid);
     const where = show.cast.where(ev.uid);
     if (where)
       popAt(show, 'NOPE!', where.x, where.y - where.h * 0.6, 0xffffff, 22);
@@ -314,8 +344,15 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       return onKick(show, s, ev);
     case 'hit':
       return onHit(show, s, ev);
+    case 'shot':
+      show.cast.fire(s, ev.owner, ev.uid);
+      return show.cast.enter(s, ev.uid, show.stage.layout.span);
+    case 'bonk':
+    case 'block':
+      show.cast.contact(show.pony, s, ev);
+      return onMisc(show, ev);
     case 'kill':
-      return onKill(show, ev);
+      return onKill(show, ev, s.time);
     case 'blast':
       return onBlast(show, ev);
     case 'hurt':
@@ -328,6 +365,10 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       return;
     case 'coins':
       return onCoins(show, s, ev);
+    case 'stage':
+      return stageMachinery(show, s, ev);
+    case 'jackpot':
+      return jackpotShow(show, ev);
     case 'clang':
       return onClang(show, s, ev);
     default:

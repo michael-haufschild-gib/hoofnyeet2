@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createFury } from '../../src/sim/sim';
+import { FuryArt } from '../../src/view/art';
+import { CastView } from '../../src/view/cast';
+import { marchingSheep } from '../combat/entrants';
 import { Litter } from '../../src/view/arena/litter';
 import type { flameMesh } from '../../src/view/fx/flame-mesh';
 import { Plasma } from '../../src/view/fx/plasma';
@@ -65,4 +69,36 @@ void test('torches retire one flame at a time and release the last shader and sh
     buffers.map((b) => b.destroyed),
     [true, true, true],
   );
+});
+
+void test('a sprung prize on the same ticket drops its live flame and helmet while the prize stays in flight', (t) => {
+  shaderCanvas(t);
+  const art = new FuryArt();
+  const actors = new Litter().view;
+  const floor = new Litter().view;
+  const cast = new CastView(actors, floor, art);
+  const s = createFury({ seed: 23 });
+  s.muts = ['volatile'];
+  const foe = marchingSheep(s, 0.03, 1);
+  foe.actor = 'springChicken';
+  foe.kind = 'spring';
+  foe.hard = true;
+  cast.update(s, 0, 0.01, 340);
+  const flame = actors.children.find(isTorch);
+  if (!flame) throw new Error('Missing flame on the chicken');
+  assert.equal(actors.children.length, 3);
+  foe.actor = 'bareEgg';
+  foe.kind = 'pinata';
+  foe.hard = false;
+  cast.update(s, 0.01, 0.01, 340);
+  const afterFlip = [flame.destroyed, actors.children.length];
+  for (let i = 1; i <= 12; i++) cast.update(s, i / 12, 1 / 12, 340);
+  assert.deepEqual(
+    [afterFlip, actors.children.map((c) => c.label)],
+    [[true, 2], ['bareEgg']],
+  );
+  cast.clear();
+  actors.destroy({ children: true });
+  floor.destroy({ children: true });
+  art.dispose();
 });

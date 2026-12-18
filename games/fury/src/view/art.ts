@@ -13,27 +13,18 @@ import {
 import { PONY_FACES, type PonyFace } from '../rigs/pony';
 import type { SpecialId } from '../sim/types/special';
 import { HATS } from '../sim/gear/rank';
-import { GUESTS } from '../sim/gear/tourists';
-import {
-  realmArt,
-  realmAt,
-  bossAmmo,
-  plusOneAt,
-  type RealmDef,
-} from '../sim/content/realms';
+import type { BossActor } from '../sim/content/bosses';
 import type { RealmId } from '../sim/content/realms';
 import {
-  actorDef,
-  SHEETS,
-  type ActorId,
-  type SheetId,
-} from '../sim/content/roster';
-import {
-  FANS,
-  tracksideCast,
-  tracksideFiles,
-  type FanId,
-} from './arena/supporters';
+  costumePath,
+  type PartSheet,
+  sheetPath,
+  actorPath,
+  headlinerPath,
+  stopArt,
+} from './players/program';
+import { actorDef, SHEETS, type ActorId } from '../sim/content/roster';
+import { FANS, tracksideFiles, type FanId } from './arena/supporters';
 
 /** Organs thrown by a kick and dropped by the rain. */
 export const GIBS = [
@@ -77,20 +68,6 @@ const STUNTS = {
   corn: 4,
   link: 5,
 } as const;
-
-/** Characters that can turn up in any world. */
-const EVERYWHERE: readonly ActorId[] = [
-  'tnt',
-  'piggy',
-  'rescue',
-  'smooch',
-  'stork',
-  'piano',
-  'sheep',
-  'ghost',
-  'skeleton',
-  'reaper',
-];
 
 /** What is left of the pony when a death takes it apart. */
 export const PONY_BITS = [
@@ -155,39 +132,6 @@ const TOUR_RAIL_ORDER: readonly RealmId[] = [
   'gut',
   'clock',
 ];
-
-function sheetPath(sheet: SheetId) {
-  return '/arcade/' + sheet + '.webp';
-}
-
-function actorPath(actor: ActorId) {
-  const art = actorDef(actor).art;
-  return 'file' in art ? art.file : sheetPath(art.sheet);
-}
-
-/** Everyone a world can put on screen, its boss and its projectiles included. */
-function realmCast(realm: RealmDef): ActorId[] {
-  const cast = [...Object.values(realm.cast).flat(), ...GUESTS[realm.id]];
-  const trackside = tracksideCast(realm.id);
-  return [
-    ...new Set([...cast, realm.shot, realm.boss, ...EVERYWHERE, ...trackside]),
-  ];
-}
-
-function stopArt(route: readonly RealmId[], stop: number) {
-  const realm = realmAt(route, stop);
-  const paths = new Set(realmCast(realm).map(actorPath));
-  if (stop >= 2 && stop % 2 === 0) paths.add(sheetPath('skill-acts'));
-  if (stop >= 5 && stop % 2 === 1) paths.add(sheetPath('flying-pigs'));
-  paths.add(realmArt(realm.id));
-  paths.add('/arcade/stomp-' + realm.id + '.webp');
-  const guest = plusOneAt(route, stop);
-  if (guest) {
-    paths.add(actorPath(guest.actor));
-    paths.add(actorPath(bossAmmo(guest.actor)));
-  }
-  return paths;
-}
 
 /** Fury's pictures are files no catalog lists yet: the loader fetches them by path. */
 const NO_ENTRIES = defineCatalog({
@@ -358,7 +302,7 @@ export class FuryArt {
   }
 
   /** The picture of a castable character. */
-  actor(actor: ActorId) {
+  actor(actor: ActorId, offset = 0) {
     const art = actorDef(actor).art;
     if ('file' in art) return this.get(art.file);
     const columns = art.sheet === 'bank' ? 2 : 3;
@@ -366,8 +310,19 @@ export class FuryArt {
       sheetPath(art.sheet),
       SHEETS[art.sheet],
       columns,
-      art.cell,
+      art.cell + offset,
     );
+  }
+
+  /** A detachable body part on a four-column costume sheet. */
+  cutout(page: PartSheet, index: number) {
+    return this.cell(costumePath(page), 144, 4, index);
+  }
+
+  /** Six large cells share their source with the live ammunition of the encore acts. */
+  headliner(actor: BossActor) {
+    const path = headlinerPath(actor);
+    return [0, 1, 2, 3, 4, 5].map((i) => this.cell(path, 288, 3, i));
   }
 
   /** A rectangle cut out of a loaded picture. */

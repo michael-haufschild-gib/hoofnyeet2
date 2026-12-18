@@ -13,7 +13,7 @@ import type {
 import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
 import { GIBS, type FuryArt } from './art';
-import type { Remains } from './cast';
+import { flungActor, type Remains } from './players/fall';
 import { type Flung, GoreWorld } from './pony/ragdoll';
 import { blanch } from './shaders/blanch';
 
@@ -53,7 +53,9 @@ export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
 export const TUMBLING = 'tumbling';
 
 interface Corpse {
-  sprite: Sprite;
+  sprite: Container;
+  player: Remains['player'];
+  angle: number;
   /** Its exit, or 'tumble': flung once physics has loaded, as `flung` in the world. */
   exit: Exit | 'tumble';
   flung: Flung | null;
@@ -228,11 +230,7 @@ export class Gore {
 
   /** Sends a dead attacker's sprite on its way out; a flung one tumbles as a body once physics has loaded. */
   corpse(remains: Remains, exit: Exit, side: Side, power: number) {
-    const sprite = new Sprite(remains.texture);
-    sprite.anchor.set(0.5);
-    sprite.position.set(remains.x, remains.y);
-    sprite.width = remains.width * remains.flip;
-    sprite.height = remains.height;
+    const sprite = flungActor(remains);
     this.layer.addChild(sprite);
     const drive = exit === 'drive';
     const vx = side * (drive ? 1500 : this.between(700, 1200) * power);
@@ -244,17 +242,19 @@ export class Gore {
     const { x, y } = remains;
     const flung = world?.fling(
       { x, y, w, h, vx: vx * 0.6, vy, spin },
-      HOLD_STEPS,
+      remains.struck ? 0 : HOLD_STEPS,
     );
     if (flung !== undefined) sprite.label = TUMBLING;
     this.corpses.push({
       sprite,
+      angle: sprite.rotation,
+      player: remains.player,
       exit: flung === undefined ? exit : 'tumble',
       flung: flung ?? null,
       vx,
       vy,
       spin,
-      hold: 0.05,
+      hold: remains.struck ? 0 : 0.05,
       age: 0,
       blood: remains.blood,
       base: Math.abs(sprite.scale.y),
@@ -320,7 +320,8 @@ export class Gore {
     if (flung.state === 'frozen')
       corpse.age = Math.max(corpse.age, TUMBLE_LIFE - FADE);
     else sprite.position.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
-    if (flung.state === 'tumbling') sprite.rotation = a0 + (a1 - a0) * k;
+    if (flung.state === 'tumbling')
+      sprite.rotation = corpse.angle + a0 + (a1 - a0) * k;
     sprite.alpha = Math.min(1, (TUMBLE_LIFE - corpse.age) / FADE);
     if (Math.abs(y1 - y0) > 8) this.trail(corpse, x1 - x0, dt);
     const gone = corpse.age > TUMBLE_LIFE || Math.abs(sprite.x) > 1400;
@@ -345,6 +346,7 @@ export class Gore {
     }
     sprite.tint = 0xffffff;
     corpse.age += dt;
+    corpse.player?.flail(3.1 * corpse.age);
     if (corpse.flung !== null) return this.stepTumble(corpse, corpse.flung, dt);
     if (corpse.exit === 'lens') return this.stepLens(corpse, dt);
     const pull = corpse.exit === 'drive' ? 500 : GRAVITY * 0.8;

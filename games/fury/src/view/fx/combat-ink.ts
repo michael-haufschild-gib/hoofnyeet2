@@ -57,9 +57,12 @@ const FRAGMENT = `
     float brush = rush(at - vec2(0.5, (uLane.x + uLane.y) * 0.5), push);
     float white = min(0.93, 0.78 * brush + 0.9 * strokes.x + 0.12 * uFrame.x) * lane;
     float edge = length((vUV - 0.5) * vec2(1.0, 1.08)) * 1.35;
-    float rim = smoothstep(mix(0.7, 0.15, danger), mix(1.12, 0.94, danger), edge);
-    float red = rim * (1.0 - 0.60 * lane) * min(1.0, danger * 1.6);
-    red = min(0.92, red + hurt * 0.48 * smoothstep(0.2,0.7,edge));
+    // The warning grows in from the sides, leaving the sky and centre clear.
+    float side = abs(vUV.x - 0.5) * 2.0;
+    float rim = smoothstep(mix(0.89, 0.65, danger), 1.0, side);
+    float red = danger * rim * (0.88 - 0.34 * lane);
+    red = smoothstep(0.33, 0.55, vUV.y)
+      * min(0.9, red + hurt * 0.54 * smoothstep(0.55, 1.0, side));
     float burn = (0.17 * heat + 0.12 * fury) * smoothstep(0.24,0.6,edge);
     float gold = min(0.82, burn + 0.46 * strokes.y) * lane;
     vec4 base = vec4(0.68, 0.0, 0.04, 1.0) * red;

@@ -116,7 +116,7 @@ export class FurySession {
     const hud = new Hud();
     const tape = new TapeView();
     const stunts = new Stunts(art.common('sprites/straightLeg'));
-    stage.fx.addChild(stunts.view);
+    stage.decor.addChild(stunts.view);
     const banner = new Banner();
     const labels = new Container();
     const popups = new Popups(labels);
@@ -146,7 +146,6 @@ export class FurySession {
       gore.stain(x, 6 + roll() * 20, RAIN_BLOOD, 0.45);
       gore.spray(x, -6, RAIN_BLOOD, 3, 0, 0.32);
     };
-    pony.view.zIndex = 7;
     stage.actors.addChild(pony.view);
     stage.screen.addChildAt(pads.view, 0);
     stage.screen.addChild(lens.view, tape.view, labels, hud.view, banner.view);
@@ -176,6 +175,7 @@ export class FurySession {
       gizmos,
       loadout,
       extras,
+      machinery: new Acts(stage.decor),
       cast,
       popups,
       hud,
@@ -231,6 +231,7 @@ export class FurySession {
     show.stunts.clear();
     show.gizmos.clear();
     show.extras.clear();
+    show.machinery.clear();
     show.arena.doom.down = false;
     show.gore.gravity = s.muts.includes('moon') ? 0.32 : 1;
     show.pony.vanish(false);
@@ -281,7 +282,7 @@ export class FurySession {
     ambience(show, s);
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
-    show.cast.update(s, renderTime, dt);
+    show.cast.update(s, renderTime, dt, layout.span);
     show.pony.update(s, s.time, dt, layout.zoom);
     this.specials.update(show, s, renderTime);
     for (const event of show.pony.heard) {
@@ -292,6 +293,7 @@ export class FurySession {
     show.tape.update(s, layout, dt);
     show.gizmos.update(s, dt);
     show.extras.update(dt);
+    show.machinery.update(dt);
     show.loadout.update(s, layout, dt);
     show.gore.sky = layout.ground / layout.zoom;
     show.gore.update(dt);

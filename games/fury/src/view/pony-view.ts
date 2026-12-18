@@ -271,7 +271,7 @@ export class PonyView {
       rampage: !expressive && rampage(s),
       swagger: this.swagger + pop / SWAGGER_GROWTH,
       cool: !expressive && this.cool,
-      lastHeart: !expressive && s.pony.hearts === 1,
+      lastHeart: !expressive && s.pony.maxHearts > 1 && s.pony.hearts === 1,
     };
   }
 

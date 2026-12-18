@@ -108,10 +108,7 @@ function weightShift(
 function expression(s: FuryState, ev: Kick, both: boolean): PonyFace {
   if (both) return 'strain';
   if (ev.type === 'super') return 'feral';
-  if (ev.grade === 'whiff') {
-    if (s.pony.whiffs < 3) return 'wail';
-    return s.tally.whiffs % 7 < 4 ? 'spiral' : 'strain';
-  }
+  if (ev.grade === 'whiff') return s.pony.whiffs < 3 ? 'wail' : 'spiral';
   if (ev.grade === 'good') return 'smirk';
   return perfectFace(s.tally.combo);
 }

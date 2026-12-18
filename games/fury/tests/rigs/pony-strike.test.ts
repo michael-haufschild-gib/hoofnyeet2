@@ -292,3 +292,29 @@ void test('a long hoof reuses one batchable shin through a coat change and frees
     [true, true, true, true],
   );
 });
+
+void test('mashing empty air before the first wave leaves Buttercup dizzy with two eyes and no bruises until she takes real damage', (t) => {
+  const { pony, state, draw, step } = ring(t);
+  const head = slotAt(pony.rig, 'head');
+  const face = () => pony.rig.attachments[pony.pose.attachment[head] ?? -1];
+  const faces = new Set<string | undefined>();
+  for (let tick = 1; tick <= 360; tick++) {
+    if (tick === 150 || tick === 182) step('R');
+    else if (tick === 166) step('L');
+    else step();
+    draw();
+    faces.add(face());
+  }
+  assert.equal(state.pony.whiffs, 3);
+  assert.equal(state.tally.hurts, 0);
+  assert.equal(state.pony.hearts, state.pony.maxHearts);
+  assert.equal(faces.has('face:spring'), false);
+  assert.equal(faces.has('face:singed'), false);
+  assert.equal(face(), 'face:spiral');
+  state.pony.hearts = 1;
+  draw();
+  assert.equal(face(), 'face:spring');
+  state.pony.hearts = state.pony.maxHearts;
+  draw();
+  assert.equal(face(), 'face:spiral');
+});

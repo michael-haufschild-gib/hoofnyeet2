@@ -284,7 +284,7 @@ const DIZZY: PonyMoveKeys = {
       [1, -0.5],
     ],
   },
-  show: { head: [[0, 'face:spring']] },
+  show: { head: [[0, 'face:spiral']] },
 };
 
 /** Exhausted: slumped on bent knees, head hanging, each gasp a quick lift and a long sag. */

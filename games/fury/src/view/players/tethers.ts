@@ -74,12 +74,12 @@ export class Tethers {
   ) {
     this.used.clear();
     for (const e of enemies) {
-      if (e.link === undefined || e.d > span) continue;
-      const partner = mate(enemies, e, span);
+      if (e.link === undefined) continue;
+      const partner = mate(enemies, e);
       if (!partner) continue;
       const a = members.get(e.uid);
       const b = members.get(partner.uid);
-      if (!a || !b) continue;
+      if (!a || !b || Math.abs(a.x) > span || Math.abs(b.x) > span) continue;
       this.used.add(e.link);
       this.tether(art, layer, e.link).stretch(a, b, time);
     }
@@ -102,10 +102,10 @@ export class Tethers {
   }
 }
 
-function mate(enemies: readonly Enemy[], e: Enemy, span: number) {
+function mate(enemies: readonly Enemy[], e: Enemy) {
   for (const other of enemies) {
     if (other.link !== e.link || e.uid >= other.uid) continue;
-    if (other.side === e.side && other.d <= span) return other;
+    if (other.side === e.side) return other;
   }
   return null;
 }

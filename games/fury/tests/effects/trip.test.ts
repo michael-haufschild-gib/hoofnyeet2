@@ -10,6 +10,7 @@ import {
 } from '../../src/sim/content/realms';
 import { Litter } from '../../src/view/arena/litter';
 import { createFury } from '../../src/sim/sim';
+import { placeEnemy } from '../../src/sim/combat/paths';
 import { actorDef } from '../../src/sim/content/roster';
 import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
@@ -179,7 +180,7 @@ void test('a tandem fastens a single live cord once both ends are in frame and d
   const s = createFury({ seed: 11 });
   s.stop = 13;
   const lead = marchingSheep(s, 0.1, 1);
-  const rear = marchingSheep(s, 1.3, 1);
+  const rear = marchingSheep(s, 2.28, 1);
   lead.kind = rear.kind = 'tandem';
   lead.link = rear.link = 3;
   lead.actor = 'goldMint';
@@ -187,7 +188,12 @@ void test('a tandem fastens a single live cord once both ends are in frame and d
   const ropes = () => actors.children.filter((c) => c.label === 'tandem');
   cast.update(s, 0, 0.01, 290);
   assert.equal(ropes().length, 0);
-  cast.update(s, 0, 0.01, 490);
+  rear.at = 1.3;
+  placeEnemy(rear, 0);
+  cast.update(s, 0, 0.01, 290);
+  assert.ok(rear.d > 290);
+  assert.ok((cast.where(rear.uid)?.x ?? 300) < 290);
+  assert.equal(ropes().length, 1);
   const [one] = ropes();
   if (!one) throw new Error('missing cord');
   assert.equal(one.children.length, 8);

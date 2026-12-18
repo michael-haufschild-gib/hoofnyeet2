@@ -1,47 +1,15 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { POSE_STRIDE, slotAt } from '../../../../packages/rig/src/index';
 import { shoeTip } from './shoe-tip';
-import { type FuryAction, furySim } from '../../src/sim/def';
-import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import type { FuryEvent } from '../../src/sim/types/types';
-import { FuryArt } from '../../src/view/art';
-import { PonyView } from '../../src/view/pony-view';
-import type { StrikingHoof } from '../../src/view/pony/strike';
 import { marchingSheep } from '../combat/entrants';
-import { shaderCanvas } from '../support/shader-canvas';
-
-function ring(t: TestContext) {
-  shaderCanvas(t);
-  const art = new FuryArt();
-  const pony = new PonyView(art);
-  const state = createFury({ seed: 11 });
-  state.phase = 'wave';
-  marchingSheep(state, 10, -1);
-  let previous = 0;
-  const step = (...actions: FuryAction[]) => {
-    const events: FuryEvent[] = [];
-    furySim.step(state, actions, events);
-    for (const ev of events)
-      if (ev.type === 'kick' || ev.type === 'super') pony.kick(state, ev);
-    return events;
-  };
-  const draw = () => {
-    pony.update(state, state.time, state.time - previous, 1);
-    previous = state.time;
-  };
-  t.after(() => {
-    pony.view.destroy({ children: true });
-    pony.shadow.destroy({ context: true });
-    art.dispose();
-  });
-  draw();
-  return { pony, state, step, draw };
-}
+import { ponyRing } from './pony-ring';
+import type { PonyView } from '../../src/view/pony-view';
+import type { StrikingHoof } from '../../src/view/pony/strike';
 
 void test('the first legal Yeet reaches the compressed wiener on its input tick without stretching the shoe', (t) => {
-  const { pony, state, step, draw } = ring(t);
+  const { pony, state, step, draw } = ponyRing(t);
   marchingSheep(state, STEP + 0.16, 1).actor = 'wiener';
   const events = step('R');
   assert.equal(events.find((ev) => ev.type === 'kick')?.grade, 'good');
@@ -56,7 +24,7 @@ void test('the first legal Yeet reaches the compressed wiener on its input tick 
 });
 
 void test('a close split keeps the trailing pair of shoes behind both contact points through the hit', (t) => {
-  const { pony, state, step, draw } = ring(t);
+  const { pony, state, step, draw } = ponyRing(t);
   marchingSheep(state, STEP, 1);
   marchingSheep(state, STEP, -1);
   step('L', 'R');
@@ -79,7 +47,7 @@ void test('a close split keeps the trailing pair of shoes behind both contact po
 });
 
 void test('a steep Yeet keeps the extended shin on the hind hip with the head clear on the other end', (t) => {
-  const { pony, state, step, draw } = ring(t);
+  const { pony, state, step, draw } = ponyRing(t);
   const { rig, pose } = pony;
   const slot = pony.view.getChildByLabel(rig.id)?.getChildByLabel('backLeg2');
   const mesh = slot?.children.find(isShin);
@@ -107,7 +75,7 @@ void test('a steep Yeet keeps the extended shin on the hind hip with the head cl
 
 void test('both shoes follow separate moving contact points for six ticks at 30, 60 and 120 Hz even across a spinning split', (t) => {
   for (const period of [4, 2, 1]) {
-    const { pony, state, step, draw } = ring(t);
+    const { pony, state, step, draw } = ponyRing(t);
     marchingSheep(state, 0.15, 1);
     marchingSheep(state, STEP, -1);
     const hits = step('L', 'R').filter((ev) => ev.type === 'hit');
@@ -143,8 +111,8 @@ void test('both shoes follow separate moving contact points for six ticks at 30,
 });
 
 void test('a retargeted high strike gives the foreground shoe back to its stance and leaves the death launch channels alone', (t) => {
-  const miss = ring(t);
-  const hit = ring(t);
+  const miss = ponyRing(t);
+  const hit = ponyRing(t);
   for (const fighter of [miss, hit]) {
     marchingSheep(fighter.state, STEP, 1);
     marchingSheep(fighter.state, STEP, -1);
@@ -182,7 +150,7 @@ void test('a retargeted high strike gives the foreground shoe back to its stance
 });
 
 void test('a fresh tap interrupts only its own returning shoe before the next missed kick', (t) => {
-  const { pony, state, step, draw } = ring(t);
+  const { pony, state, step, draw } = ponyRing(t);
   marchingSheep(state, STEP, -1);
   step('L');
   const first = state.time;
@@ -202,8 +170,8 @@ void test('a fresh tap interrupts only its own returning shoe before the next mi
 });
 
 void test('a second rapid Yeet lands without resetting the held expression or snapping the neck back', (t) => {
-  const bare = ring(t);
-  const hit = ring(t);
+  const bare = ponyRing(t);
+  const hit = ponyRing(t);
   const { pony } = hit;
   const head = slotAt(pony.rig, 'head');
   const x = (pony.rig.slotBone[head] ?? 0) * POSE_STRIDE + 4;
@@ -237,7 +205,7 @@ void test('a second rapid Yeet lands without resetting the held expression or sn
 
 void test('a steep sky buck swings back around the hip through a half turn instead of flipping the shoe in one tick', (t) => {
   for (const y of [-250, -207, -185, -157]) {
-    const { pony, state, step, draw } = ring(t);
+    const { pony, state, step, draw } = ponyRing(t);
     const bone = pony.rig.boneIndex.get('backLeg2') ?? 0;
     const at = bone * POSE_STRIDE;
     const enemy = marchingSheep(state, STEP, -1);
@@ -265,7 +233,7 @@ function isShin(
 }
 
 void test('a long hoof reuses one batchable shin through a coat change and frees its buffers with the pony', (t) => {
-  const { pony, state, step, draw } = ring(t);
+  const { pony, state, step, draw } = ponyRing(t);
   const rig = pony.view.getChildByLabel(pony.rig.id);
   const slot = rig?.getChildByLabel('backLeg2');
   const mesh = slot?.children.find(isShin);
@@ -300,7 +268,7 @@ void test('a long hoof reuses one batchable shin through a coat change and frees
 });
 
 void test('mashing empty air before the first wave leaves Buttercup dizzy with two eyes and no bruises until she takes real damage', (t) => {
-  const { pony, state, draw, step } = ring(t);
+  const { pony, state, draw, step } = ponyRing(t);
   const head = slotAt(pony.rig, 'head');
   const face = () => pony.rig.attachments[pony.pose.attachment[head] ?? -1];
   const faces = new Set<string | undefined>();
@@ -326,7 +294,7 @@ void test('mashing empty air before the first wave leaves Buttercup dizzy with t
 });
 
 void test('alternating taps turn Buttercup away immediately and leave both front feet on the bracing end', (t) => {
-  const { pony, step, draw } = ring(t);
+  const { pony, step, draw } = ponyRing(t);
   const head = (pony.rig.boneIndex.get('head') ?? 0) * POSE_STRIDE + 4;
   const rear = (pony.rig.boneIndex.get('backLeg2') ?? 0) * POSE_STRIDE;
   for (const side of [1, -1, 1, -1, 1] as const) {

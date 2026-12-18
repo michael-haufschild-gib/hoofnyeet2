@@ -30,6 +30,7 @@ import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
 import { PonyPortrait } from './pony/portrait';
+import { Somersault } from './pony/somersault';
 import {
   CONTACT_LANE,
   CONTACT_TIME,
@@ -108,6 +109,7 @@ export class PonyView {
   private readonly drawn: RigView;
   private readonly portrait: PonyPortrait;
   private readonly moves: PonyMoves;
+  private readonly jump: Somersault;
   private readonly feet: Record<Side, StrikingHoof>;
   private readonly marks = { [-1]: new HoofMark(), 1: new HoofMark() };
   private facing: Side = 1;
@@ -163,6 +165,7 @@ export class PonyView {
     };
     this.view.once('destroyed', () => scope.dispose());
     this.moves = new PonyMoves(this.rig);
+    this.jump = new Somersault(this.rig);
     this.layer = ponyPoseLayer(this.rig);
     this.solve = ponyGround(this.rig);
     this.extras = extraTargets(this.rig);
@@ -297,14 +300,21 @@ export class PonyView {
 
   /** Samples, layers and solves this frame's pose, draws it, and moves what follows the body. */
   private place(s: FuryState, time: number, dancing: boolean) {
-    const whirl = this.act.kind === 'spin' && this.act.left > 0;
+    const whirl =
+      this.act.kind === 'spin' &&
+      this.act.left > 0 &&
+      s.meter.detonationTick === undefined;
     const spin = whirl ? (1 - this.act.left / this.act.span) * Math.PI * 4 : 0;
     const stain = Math.min(1, this.wet) * 0.5;
     this.moves.sample(this.pose);
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
+    this.jump.pose(s, this.pose, this.facing);
     this.portrait.take.stage(s, this.pose, time);
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift, stain });
-    this.solve(this.pose, s.meter.special?.id === 'quake');
+    this.solve(
+      this.pose,
+      s.meter.special?.id === 'quake' && s.meter.detonationTick === undefined,
+    );
     this.plant(time);
     this.drawn.apply(this.pose);
     this.portrait.draw(s, this.pose, time, this.facing);

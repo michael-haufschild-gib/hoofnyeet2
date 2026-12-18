@@ -91,6 +91,8 @@ const MUGS = [
 const EXTRAS = [
   costumePath('aftershock'),
   costumePath('shitstorm'),
+  costumePath('bunker'),
+  '/arcade/cast/fallout.webp',
   costumePath('forelock'),
   '/arcade/stunts.webp',
   '/art/sprites/helmet.webp',
@@ -325,6 +327,11 @@ export class FuryArt {
   /** A detachable body part on a four-column costume sheet. */
   cutout(page: PartSheet, index: number) {
     return this.cell(costumePath(page), 144, 4, index);
+  }
+
+  /** The mushroom cloud and its debris each cross most of the playfield. */
+  fallout(index: number) {
+    return this.cell('/arcade/cast/fallout.webp', 472, 2, index);
   }
 
   /** Six large cells share their source with the live ammunition of the encore acts. */

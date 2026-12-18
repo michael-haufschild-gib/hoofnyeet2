@@ -83,17 +83,39 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('all 144 rules of FURY_CUES play an effect loaded before the first wave', () => {
+void test('all 146 rules of FURY_CUES play an effect loaded before the first wave', () => {
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    144,
+    146,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
     [],
   );
+});
+
+void test('a somersault whistles on takeoff and explodes only on landing', () => {
+  const s = furySim.create({ seed: 121 }, []);
+  const rule = FURY_CUES.on.detonation;
+  if (!rule) throw new Error('missing flight cue');
+  const place = { cue: 'detonation', key: '331', whenS: 0 };
+  const rng = stream(121, 'cue:detonation', 331);
+  for (const stage of ['launch', 'land'] as const) {
+    const shot: VoicePlan | null = planCue(
+      rule,
+      { type: 'detonation', stage },
+      s,
+      place,
+      rng,
+    );
+    assert.equal(
+      shot?.sound,
+      stage === 'launch' ? 'drop-whistle' : 'atomic-arse',
+    );
+    assert.equal(shot?.priority, 3);
+  }
 });
 
 void test('a bounce pays with an oink and only the two earned jackpots get a kiss or a clatter', () => {

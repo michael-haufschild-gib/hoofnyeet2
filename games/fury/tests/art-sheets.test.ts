@@ -312,12 +312,20 @@ void test('all moving props and prizes have four clear pixels around every joint
     'cast/forelock',
     'cast/aftershock',
     'cast/shitstorm',
+    'cast/bunker',
   ]) {
     assert.deepEqual(await inspectCells(sheet, 144, 4, 3, 0.04), [576, 432]);
     assert.ok(
       (await fs.stat('public/arcade/' + sheet + '.webp')).size < 112 * 1024,
     );
   }
+});
+
+void test('the nuclear cloud keeps a clear rim on all four frames within one 944 pixel sheet', async () => {
+  assert.deepEqual(
+    await inspectCells('cast/fallout', 472, 2, 2, 0.16),
+    [944, 944],
+  );
 });
 
 void test('the cast shares twelve padded body parts per page at less than 124 KiB per three actors', async () => {

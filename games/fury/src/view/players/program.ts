@@ -18,6 +18,7 @@ import { tracksideCast } from '../arena/supporters';
 export type PartSheet =
   | 'aftershock'
   | 'shitstorm'
+  | 'bunker'
   | 'forelock'
   | 'tongues'
   | 'spares'

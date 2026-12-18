@@ -323,6 +323,8 @@ function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
 }
 
 function onMisc(show: Show, ev: FuryEvent) {
+  if (ev.type === 'bonk' && ev.guarded === 'saved')
+    return popAt(show, 'ASS SAVED!', ev.side * 82, -177, GOLD, 25);
   if (ev.type === 'flip') {
     if (ev.coins !== undefined) return clink(show, ev.uid);
     const where = show.cast.where(ev.uid);

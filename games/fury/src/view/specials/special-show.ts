@@ -10,7 +10,9 @@ import type { Show } from '../show';
 import type { FuryStage } from '../stage';
 import { Aftershock } from './aftershock';
 import { BlackBelt } from './black-belt';
+import { ChainReaction } from './chain-reaction';
 import { Fault } from './fault';
+import { SpecialGuard } from './guard';
 import { Rotor } from './rotor';
 
 const GOLD = 0xffdb6c;
@@ -81,6 +83,8 @@ export function specialHit(
  */
 export class SpecialShow {
   private readonly aftermath: Aftershock;
+  private readonly guard: SpecialGuard;
+  private readonly atomic: ChainReaction;
   private readonly fault: Fault;
   private readonly duel: BlackBelt;
   private readonly rotor: Rotor;
@@ -90,14 +94,18 @@ export class SpecialShow {
 
   constructor(stage: FuryStage, art: FuryArt) {
     this.aftermath = new Aftershock(stage.decor, art);
+    this.guard = new SpecialGuard(stage.actors, art);
+    this.atomic = new ChainReaction(stage, art);
     this.fault = new Fault(stage, art);
     this.duel = new BlackBelt(stage, art);
     this.rotor = new Rotor(stage, art);
   }
 
   /** Two thumbs can land together between rendered frames. Keep the arc of each strike. */
-  strike(ev: FuryEvent, tick: number) {
+  cue(show: Show, ev: FuryEvent, tick: number) {
     if (ev.type === 'kick' || ev.type === 'super') this.taps[ev.side] = tick;
+    if (ev.type === 'detonation') this.atomic.cue(show, ev, tick);
+    if (ev.type === 'bonk' && ev.guarded) this.guard.block(ev.side, tick);
   }
 
   private snap(side: Side, tick: number) {
@@ -118,7 +126,9 @@ export class SpecialShow {
     }
     const offset = Math.max(0, Math.min(1, (renderTime - s.time) / STEP));
     const live = s.phase === 'wave' || s.phase === 'boss' || s.phase === 'lull';
+    this.guard.pose(s, s.step + offset, show.pony.bodyX, show.pony.bodyY);
     this.aftermath.seek(s.step + offset, show.stage.layout.span, move, live);
+    this.atomic.pose(show, s, s.step + offset);
     if (!move) return;
     const t = Math.min(1, (s.step + offset - current) / SPECIAL_TICKS[move.id]);
     const reach = specialReach(move.id, t);

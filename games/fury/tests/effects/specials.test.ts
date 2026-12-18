@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { specialReach, SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { furySim } from '../../src/sim/def';
 import type { SpecialAttack } from '../../src/sim/types/special';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { laneDepth, laneRise } from '../../src/view/players/runway';
 import { Aftershock } from '../../src/view/specials/aftershock';
 import { BlackBelt } from '../../src/view/specials/black-belt';
+import { SpecialGuard } from '../../src/view/specials/guard';
 
 function rehearsal(t: TestContext) {
   const decor = new Litter().view;
@@ -31,6 +33,40 @@ const QUAKE: SpecialAttack = {
   startTick: 120,
   atHit: 5,
 };
+
+void test('the gold wings cover the whole strike and its last 120 steps before folding away', (t) => {
+  const { decor, art, part } = rehearsal(t);
+  const shell = new SpecialGuard(decor, art);
+  const s = furySim.create({ seed: 11 }, []);
+  s.phase = 'wave';
+  s.tally.hits = 5;
+  const guard = part('arse guard');
+  assert.equal(guard.visible, false);
+  const arc = part('right guard');
+  const wing = part('wingtip');
+  const bad = [];
+  for (let i = 0; i <= 204; i++) {
+    furySim.step(s, i ? [] : ['S'], []);
+    const y = -60 - i * 0.5;
+    shell.pose(s, s.step, 9, y);
+    if (guard.visible !== i < 204) bad.push(i);
+    if (i === 31) {
+      assert.equal(guard.y, y);
+      assert.equal(guard.x, 9);
+      assert.ok(guard.scale.x >= 0.95);
+      assert.ok(wing.rotation < 0.75);
+    }
+    if (i === 131) {
+      const x = arc.x;
+      shell.block(1, s.step);
+      shell.pose(s, s.step, 9, y);
+      assert.ok(arc.x < x - 8);
+      assert.ok(part('left guard').x < -x + 3);
+    }
+    if (i === 203) assert.ok(guard.scale.x < 0.6);
+  }
+  assert.deepEqual(bad, []);
+});
 
 void test('Assquake lands both cheeks on tick 39 then separates the sheep, door, sports page and toilet', (t) => {
   const { decor, art, part } = rehearsal(t);

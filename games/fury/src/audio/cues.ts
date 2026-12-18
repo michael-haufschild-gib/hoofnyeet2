@@ -188,6 +188,10 @@ const NAMED = {
   'seat-impact': sfx('throne-crack', 1, 0.93, 3, { hapticMs: 48 }),
   'bowel-solo': sfx('bowel-solo', 0.79, 1.3, 2),
   'stool-dragon': sfx('stool-dragon', 1, 1.13, 3),
+  'last-laugh': sfx('last-laugh', 0.88, 1, 3, {
+    duck: BIG,
+    hapticMs: [52, 34, 88],
+  }),
   'pony-pant': sfx('flap', 0.3, 0.7, 0),
   'pony-stamp': sfx('stamp', 0.6, 1.1),
   'pony-snort': sfx('honk', 0.35, 0.55, 0),
@@ -334,6 +338,11 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
     shot: sfx('jump', 0.4, 0.9, 0),
     windup: sfx('warning', 0.6, 1.2, 2),
     armed: sfx('upgrade', 0.9, 0.8, 3),
+    detonation: {
+      sound: (ev) => (ev.stage === 'launch' ? 'drop-whistle' : 'atomic-arse'),
+      gain: 1,
+      priority: 3,
+    },
     special: {
       sound(ev, s) {
         if (ev.stage === 'fire') return ATTACK_SOUNDS[ev.id];

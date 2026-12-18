@@ -232,7 +232,7 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   expect([taunting.step, taunting.tally.combo]).toEqual([2876, 10]);
   await shoot(page, info, 'taunt');
   const cleared = await replayBot(page, clear);
-  expect([cleared.step, cleared.phase]).toEqual([3196, 'clear']);
+  expect([cleared.step, cleared.phase]).toEqual([3354, 'clear']);
   await shoot(page, info, 'victory');
   expect((await seekThrough(page, loot + 2, clear.taps)).phase).toBe('pick');
   const perks = page.getByRole('region', { name: 'Choose a perk' });
@@ -253,7 +253,9 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   await expect(perks).toBeVisible();
   expect((await furyState(page)).offer).toEqual(offered);
   await perks.locator('button.fury-perk').first().click();
-  // A held run steps no frame at its perk screen; the page's frames take the pick.
+  await expect(perks).toBeHidden();
+  expect((await furyState(page)).phase).toBe('travel');
+  await seekThrough(page, (await furyState(page)).step + 8);
   await callFury(page, 'release');
   await page.waitForFunction(() => {
     const s: unknown = window.__kiln?.state();

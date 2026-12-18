@@ -42,6 +42,17 @@ export class HeldFrames implements FramePort {
     return this.held ? this.heldMs : this.page.now() - this.offset;
   }
 
+  /** True until the page takes over from seekTick. */
+  get holding() {
+    return this.held;
+  }
+
+  /** Stamp the untimed choice now before stepping to its tick. */
+  settleChoice() {
+    this.step(this.heldMs);
+    this.step(this.heldMs + 1000 / furySim.hz);
+  }
+
   onFrame(fn: (ms: number) => void): () => void {
     this.listeners.add(fn);
     const off = this.page.onFrame((ms) => {
@@ -147,18 +158,28 @@ class Seeker {
 
   async seek(tick: number, taps: FuryTaps): Promise<void> {
     const frames = this.frames;
-    if (!(frames instanceof HeldFrames))
+    if (!(frames instanceof HeldFrames) || !frames.holding)
       throw new Error('seekTick needs a held run: boot with { hold: true }');
     let s = this.state();
     while (s !== null && s.step < tick && !stopped(s)) {
+      this.requireRunning(frames);
       // A level not seen before stands at its tick 0: held time has not moved since it began.
       if (this.zero.state !== s) this.zero = { at: frames.now(), state: s };
-      const target = Math.min(tick, s.step + 2);
-      this.pressDue(taps, s.step, target);
+      const from = s.step;
+      const target = Math.min(tick, from + 2);
+      this.pressDue(taps, from, target);
       frames.step(this.msAt(target + 0.5));
       await this.kit.session?.assetsIdle();
       s = this.state();
+      if (s && s.step === from && !stopped(s))
+        throw new Error('seekTick stalled at step ' + from);
     }
+  }
+
+  private requireRunning(frames: HeldFrames) {
+    const status = this.run.status.get();
+    if (status.kind !== 'running' || !frames.holding)
+      throw new Error('seekTick needs a held run, status ' + status.kind);
   }
 
   private state(): FuryState | null {
@@ -170,10 +191,10 @@ class Seeker {
     return this.zero.at + (ticks * 1000) / furySim.hz;
   }
 
-  /** Presses each of `taps` due after tick `from` up to `to`, stamped inside its tick. */
+  /** Held frames land halfway through a tick. Clear the resume floor even for the very next tap. */
   private pressDue(taps: FuryTaps, from: number, to: number): void {
     for (const [at, tap] of taps)
-      if (at > from && at <= to) this.handle.press(tap, this.msAt(at - 0.5));
+      if (at > from && at <= to) this.handle.press(tap, this.msAt(at - 0.25));
   }
 }
 

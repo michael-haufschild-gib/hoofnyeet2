@@ -14,7 +14,7 @@ import {
   useSignal,
 } from '../../../../packages/react/src/index';
 import { pauseTip, rankVerdict } from '../content/quips';
-import { furyDebug } from '../debug';
+import { furyDebug, HeldFrames } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { perkDef } from '../sim/gear/perks';
 import { perkLevel } from '../sim/types/perk-ids';
@@ -155,8 +155,21 @@ function PauseVeil({ tip, device, onResume, onRestart, onQuit }: PauseProps) {
 }
 
 /** The perk screen of a run waiting at its pick. */
-function Perks({ run, ui }: { run: Run<FuryTypes>; ui: FuryUi }) {
-  const command = useCommand(run);
+function Perks({
+  host,
+  run,
+  ui,
+}: {
+  host: Host;
+  run: Run<FuryTypes>;
+  ui: FuryUi;
+}) {
+  const send = useCommand(run);
+  function command(choice: FuryTypes['command']) {
+    send(choice);
+    const { frames } = host.platform;
+    if (FURY_DEBUG && frames instanceof HeldFrames) frames.settleChoice();
+  }
   const { state, offer } = ui;
   const rank = state.rank && {
     grade: state.rank,
@@ -261,7 +274,7 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
       />
     );
   if (ui.phase === 'pick' && ui.offer.length > 0)
-    return <Perks run={run} ui={ui} />;
+    return <Perks host={props.host} run={run} ui={ui} />;
   if (dead)
     return (
       <FuryResults

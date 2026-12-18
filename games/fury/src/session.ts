@@ -278,7 +278,8 @@ export class FurySession {
     const waiting = s.enemies.find((e) => e.wait && e.d <= STRIKE + 4);
     if (waiting)
       show.banner.prompt(
-        waiting.side === -1 ? '\u25C0 TAP LEFT' : 'TAP RIGHT \u25B6',
+        waiting.side === -1 ? 'TAP LEFT' : 'TAP RIGHT',
+        waiting.side,
       );
     else if (s.enemies.some((e) => !e.wait))
       show.banner.prompt('KICK THEM ON\nTHE GLOWING SPOT');

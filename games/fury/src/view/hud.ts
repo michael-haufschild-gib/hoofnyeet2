@@ -1,4 +1,10 @@
-import { CanvasTextMetrics, Container, Graphics, Text } from 'pixi.js';
+import {
+  CanvasTextMetrics,
+  Container,
+  Graphics,
+  Text,
+  type TextStyle,
+} from 'pixi.js';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { rampage } from '../sim/combat/slay';
 import { superName } from '../sim/combat/supers';
@@ -13,52 +19,68 @@ const COMBO_TINTS = [0xffffff, 0xffe066, 0xffa53a, 0xff5a4a, 0xff4fd8];
 const INK = 0x201022;
 const POINTS = new Intl.NumberFormat('en-US');
 
-/** Keep the type in reading order, including repeated figures, and the spares on the same layer. */
-function figure(row: Container<Text>, at: number, char: string) {
-  for (let i = at; i < row.children.length; i += 1) {
-    const child = row.children[i];
-    if (child?.text === char) return row.addChildAt(child, at);
-  }
-  const style = row.children[0]?.style;
-  const glyph = style
-    ? new Text({ text: char, style, anchor: 0.5 })
-    : inkLabel(char, 44);
-  return row.addChildAt(glyph, at);
-}
-
 /**
- * Pixi shares one texture per character while any copy lives. Redistribute
- * those glyphs as the score rolls instead of painting the whole number on
- * each tick. The outline extends beyond each figure's advance only once.
+ * Share one set of 44px glyph textures across the three counters. Keep
+ * spares on their row so repeated figures need no new canvas or texture.
  */
-function placeScore(row: Container<Text>, value: number, layout: Layout) {
-  const { board, ui } = layout;
-  let x = 0;
-  let width = 0;
-  let height = 0;
-  let index = 0;
-  for (const char of POINTS.format(value)) {
-    const label = figure(row, index++, char);
-    const metrics = CanvasTextMetrics.measureText(char, label.style);
-    label.visible = true;
-    rasterLabel(label, (31 * ui) / metrics.height, board.density);
-    label.x = x + metrics.width / 2;
-    width = x + metrics.width;
-    height = metrics.height;
-    x += metrics.maxLineWidth;
+class Figures extends Container<Text> {
+  readonly ink: TextStyle;
+  private span = 0;
+  private rise = 0;
+
+  constructor(ink?: TextStyle) {
+    super();
+    this.ink = ink ?? this.addChild(inkLabel('0', 44)).style;
   }
-  for (let i = index; i < row.children.length; i += 1) {
-    const spare = row.children[i];
-    if (spare) spare.visible = false;
+
+  private figure(at: number, char: string) {
+    const here = this.children[at];
+    for (let i = at; i < this.children.length; i += 1) {
+      const child = this.children[i];
+      if (child?.text !== char) continue;
+      if (here && child !== here) this.swapChildren(child, here);
+      return child;
+    }
+    const glyph = new Text({ text: char, style: this.ink, anchor: 0.5 });
+    return this.addChildAt(glyph, at);
   }
-  row.pivot.x = width / 2;
-  row.position.set(board.scoreX, board.numbersY);
-  row.scale.set(
-    Math.min(
-      board.scoreSpace / Math.max(width, 1),
-      (31 * ui) / Math.max(height, 1),
-    ),
-  );
+
+  /** The outline extends beyond the advance only once. The coin carries its own space. */
+  write(value: string, layout: Layout) {
+    let x = 0;
+    let index = 0;
+    for (const char of value) {
+      const label = this.figure(index++, char === '\u25cf' ? '\u25cf ' : char);
+      const metrics = CanvasTextMetrics.measureText(label.text, label.style);
+      label.visible = true;
+      rasterLabel(
+        label,
+        (34 * layout.ui) / metrics.height,
+        layout.board.density,
+      );
+      label.x = x + metrics.width / 2;
+      this.span = x + metrics.width;
+      this.rise = metrics.height;
+      x += metrics.maxLineWidth;
+    }
+    for (let i = index; i < this.children.length; i += 1) {
+      const spare = this.children[i];
+      if (spare) spare.visible = false;
+    }
+  }
+
+  /** The outer digits swing into the cutout before the centre of the word does. */
+  fit(x: number, y: number, width: number, height: number, right = false) {
+    this.position.set(x, y);
+    this.pivot.x = right ? this.span : this.span / 2;
+    const tilt = Math.abs(this.rotation);
+    this.scale.set(
+      Math.min(
+        width / Math.max(1, this.span + tilt * this.rise),
+        height / Math.max(1, this.rise + tilt * this.span),
+      ),
+    );
+  }
 }
 
 /** The name always sits inside its trough, even while the bar is empty. */
@@ -111,10 +133,10 @@ function gauge(
 export class Hud {
   readonly view = new Container();
   private readonly level = inkLabel('', 28);
-  private readonly score = new Container<Text>();
-  private scoreLayout: Layout | null = null;
-  private readonly combo = inkLabel('', 46);
-  private readonly coins = inkLabel('', 26);
+  private readonly score = new Figures();
+  private numbersLayout: Layout | null = null;
+  private readonly combo = new Figures(this.score.ink);
+  private readonly coins = new Figures(this.score.ink);
   private readonly bars = new Graphics();
   private readonly auto = inkLabel('', 23);
   private readonly rage = inkLabel('', 23);
@@ -145,55 +167,43 @@ export class Hud {
     const target = s.tally.score;
     this.rolling += (target - this.rolling) * Math.min(1, dt * 12);
     const value = Math.round(target - this.rolling < 5 ? target : this.rolling);
-    if (value !== this.shown.score || this.scoreLayout !== layout) {
-      this.shown.score = value;
-      this.scoreLayout = layout;
-      placeScore(this.score, value, layout);
-    }
-    if (s.tally.coins !== this.shown.coins) {
-      this.shown.coins = s.tally.coins;
-      this.coins.text = '\u25cf ' + s.tally.coins;
-    }
     const { ui, board } = layout;
     const { left, numbersY: y, head, density, beforePause } = board;
+    if (value !== this.shown.score || this.numbersLayout !== layout) {
+      this.shown.score = value;
+      this.score.write(POINTS.format(value), layout);
+      this.score.fit(board.scoreX, y, board.scoreSpace, 31 * ui);
+    }
+    if (s.tally.coins !== this.shown.coins || this.numbersLayout !== layout) {
+      this.shown.coins = s.tally.coins;
+      this.coins.write('\u25cf' + s.tally.coins, layout);
+      this.coins.fit(beforePause, y, head, 26 * ui, true);
+    }
     fitWord(this.level, left, y, head, 26 * ui, density);
     this.level.x += this.level.width / 2;
-    fitWord(this.coins, beforePause, y, head, 26 * ui, density);
-    this.coins.x -= this.coins.width / 2;
   }
 
   private layCombo(s: FuryState, layout: Layout, dt: number) {
     const combo = s.tally.combo;
-    if (combo !== this.shown.combo) {
-      if (combo > this.shown.combo) this.bump = 1;
-      this.shown.combo = combo;
-      this.combo.text = combo + '\u00D7';
-    }
+    const changed = combo !== this.shown.combo;
+    if (combo > this.shown.combo) this.bump = 1;
+    this.shown.combo = combo;
     this.combo.visible = combo >= 2;
     if (!this.combo.visible) return;
+    if (changed || this.numbersLayout !== layout) {
+      this.combo.write(combo + '\u00D7', layout);
+      const heat = Math.min(COMBO_TINTS.length - 1, Math.floor(combo / 12));
+      this.combo.tint = COMBO_TINTS[heat] ?? 0xffffff;
+    }
     this.bump = Math.max(0, this.bump - dt * 7);
-    const heat = Math.min(COMBO_TINTS.length - 1, Math.floor(combo / 12));
-    this.combo.tint = COMBO_TINTS[heat] ?? 0xffffff;
     const height = 26 + Math.min(4, combo * 0.12) + 4 * this.bump;
     const { comboX, comboY, comboSpace, split } = layout.board;
-    fitWord(
-      this.combo,
+    this.combo.rotation = -0.065 + this.bump * 0.12;
+    this.combo.fit(
       comboX,
       comboY,
       comboSpace,
-      (split ? 30 : 34) * layout.ui,
-      layout.board.density,
-    );
-    this.combo.rotation = -0.065 + this.bump * 0.12;
-    // The outer digits swing into the cutout before the centre of the word does.
-    const tilt = Math.abs(this.combo.rotation);
-    const bounds = this.combo.bounds;
-    const room = Math.min(height, split ? 30 : 34) * layout.ui;
-    this.combo.scale.set(
-      Math.min(
-        comboSpace / Math.max(1, bounds.width + tilt * bounds.height),
-        room / Math.max(1, bounds.height + tilt * bounds.width),
-      ),
+      Math.min(height, split ? 30 : 34) * layout.ui,
     );
   }
 
@@ -308,6 +318,7 @@ export class Hud {
     this.bars.clear();
     this.layScore(s, layout, dt);
     this.layCombo(s, layout, dt);
+    this.numbersLayout = layout;
     this.layMeters(s, layout);
     this.layStatus(s, layout, dt, introducing);
   }

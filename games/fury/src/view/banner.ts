@@ -1,5 +1,6 @@
 import { Container, Text } from 'pixi.js';
-import type { FuryState } from '../sim/types/types';
+import type { FuryState, Side } from '../sim/types/types';
+import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import { DISPLAY_FONT, splitCallout } from './popups';
 import type { Layout } from './stage';
@@ -63,7 +64,7 @@ export class Banner {
   private ready: Text | null = null;
   private title = this.normal;
   private readonly sub = line(30);
-  private readonly hint = line(34);
+  private readonly hint = new SideHint(line(34));
   private card: Card | null = null;
   private area: Layout['sky']['bout'] | null = null;
   private age = 0;
@@ -72,10 +73,9 @@ export class Banner {
   private readonly pending: Card[] = [];
 
   constructor() {
-    this.view.addChild(this.title, this.sub, this.hint);
+    this.view.addChild(this.title, this.sub, this.hint.view);
     this.title.visible = false;
     this.sub.visible = false;
-    this.hint.visible = false;
   }
 
   /** Shows a card, replacing a minor one but never cutting off a major one. */
@@ -125,14 +125,14 @@ export class Banner {
   }
 
   /** Sets or clears the standing instruction shown to a first-time player. */
-  prompt(text: string | null) {
+  prompt(text: string | null, side: Side | null = null) {
     this.hinting = text !== null;
-    if (text !== null && this.hint.text !== text) this.hint.text = text;
+    if (text !== null) this.hint.set(text, side);
   }
 
   /** Drifting hit labels yield this space only while there is something to read. */
   get speaking() {
-    return this.title.visible || this.hint.visible;
+    return this.title.visible || this.hint.view.visible;
   }
 
   /** The opening names give way to the health bars at the first injury or interruption. */
@@ -159,17 +159,17 @@ export class Banner {
     const live = this.cue(s, layout.portrait, dt, stunt);
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
-    this.hint.visible = this.hinting && !live;
-    if (!live && !this.hint.visible) return;
+    this.hint.view.visible = this.hinting && !live;
+    if (!live && !this.hint.view.visible) return;
     const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing);
     const { density } = layout.board;
     const x = (sky.left + sky.right) / 2;
     const width = sky.right - sky.left;
     const room = sky.bottom - sky.top;
-    if (this.hint.visible) {
+    if (this.hint.view.visible) {
       const y = sky.top + room * 0.5;
-      fitWord(this.hint, x, y, width, Math.min(82 * ui, room), density);
+      this.hint.fit(x, y, width, Math.min(82 * ui, room), density);
       return;
     }
     this.wrap(sky, ui);

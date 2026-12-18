@@ -4,8 +4,8 @@ import type { ViewportInfo } from '../../../../packages/core/src/index';
 import { createFury, stepFury, tapFury } from '../../src/sim/sim';
 import { SafetySign } from '../../src/view/arena/sign';
 import { airObituary } from '../../src/view/director';
-import { hitLabelArea, splitCallout } from '../../src/view/popups';
-import { fitLayout } from '../../src/view/stage';
+import { splitCallout } from '../../src/view/popups';
+import { fitLayout, hitLabelArea } from '../../src/view/stage';
 
 function viewport(
   width: number,

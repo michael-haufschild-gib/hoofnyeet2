@@ -38,8 +38,8 @@ export class Nuke extends Weapon {
   }
 
   override doom(victim: Victim) {
-    const dark = Math.floor(this.age * 30) % 2 === 0;
-    victim.sprite.tint = dark ? 0x000000 : 0xffffff;
+    const ash = Math.round(255 * Math.max(0, 1 - this.age / 0.09));
+    victim.sprite.tint = ash * 0x010101;
   }
 
   override finish(victim: Victim) {

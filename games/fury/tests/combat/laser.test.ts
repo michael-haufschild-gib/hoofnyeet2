@@ -75,6 +75,11 @@ void test('the laser reuses both halves of a sheet actor until the run releases 
   const sprite = fx.drop(actor, 140, 94, 96);
   const victim = {
     sprite,
+    player: undefined,
+    texture: actor,
+    sx: sprite.scale.x,
+    sy: sprite.scale.y,
+    startAngle: sprite.rotation,
     x: 140,
     y: -48,
     w: 94,

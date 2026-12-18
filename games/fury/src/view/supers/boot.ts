@@ -87,7 +87,7 @@ export class Boot extends Weapon {
 
   override doom(victim: Victim, k: number) {
     const cower = 1 - 0.25 * k;
-    victim.sprite.height = victim.h * cower;
+    victim.sprite.scale.y = victim.sy * cower;
     victim.sprite.y = victim.y + (victim.h * (1 - cower)) / 2;
     victim.sprite.x = victim.x + Math.sin(this.age * 70 + victim.index) * 3;
   }
@@ -100,7 +100,7 @@ export class Boot extends Weapon {
     gore.stain(victim.x, 6 + roll() * 20, victim.blood, 1.8);
     arena.crowd.splash(victim.x, victim.blood, 0.5);
     const flat = arena.leave(
-      victim.sprite.texture,
+      victim.texture,
       victim.x,
       victim.w * 1.8,
       Math.max(12, victim.h * 0.13),

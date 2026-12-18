@@ -1,6 +1,5 @@
-import { Sprite } from 'pixi.js';
 import type { Side, SuperId } from '../../sim/types/types';
-import type { Remains } from '../players/fall';
+import { flungActor, type Remains } from '../players/fall';
 import { Boot } from './boot';
 import { Chipper } from './chipper';
 import { Jaws } from './jaws';
@@ -42,6 +41,11 @@ export class SuperShow {
     this.on = on;
   }
 
+  /** Hold the payout while its part of the sky is inside the event horizon. */
+  get swallowed() {
+    return this.weapon instanceof Vortex ? this.weapon.swallowed : 0;
+  }
+
   /** Puts a weapon on stage, clearing away the one before it. */
   fire(id: SuperId, side: Side) {
     this.clear();
@@ -57,16 +61,17 @@ export class SuperShow {
   feed(remains: Remains) {
     const weapon = this.weapon;
     if (!weapon) return false;
-    const sprite = new Sprite(remains.texture);
-    sprite.anchor.set(0.5);
-    sprite.position.set(remains.x, remains.y);
-    sprite.setSize(remains.width, remains.height);
-    if (remains.flip < 0) sprite.scale.x *= -1;
+    const sprite = flungActor(remains);
     sprite.zIndex = -2;
     this.on.stage.actors.addChild(sprite);
     const at = Math.max(weapon.age + 0.06, weapon.reach(remains.x, this.fed));
     this.victims.push({
       sprite,
+      player: remains.player,
+      texture: remains.texture,
+      sx: sprite.scale.x,
+      sy: sprite.scale.y,
+      startAngle: sprite.rotation,
       x: remains.x,
       y: remains.y,
       w: remains.width,
@@ -86,11 +91,14 @@ export class SuperShow {
       if (!victim) continue;
       if (weapon.age < victim.at) {
         const span = Math.max(0.01, victim.at - victim.from);
+        victim.player?.flail(
+          (weapon.age - victim.from) * 2.74 + victim.index * 0.39,
+        );
         weapon.doom(victim, Math.min(1, (weapon.age - victim.from) / span));
         continue;
       }
       weapon.finish(victim);
-      victim.sprite.destroy();
+      victim.sprite.destroy({ children: true });
       this.victims.splice(i, 1);
     }
   }
@@ -109,7 +117,8 @@ export class SuperShow {
 
   /** Removes the weapon and anyone still waiting for it. */
   clear() {
-    for (const victim of this.victims.splice(0)) victim.sprite.destroy();
+    for (const victim of this.victims.splice(0))
+      victim.sprite.destroy({ children: true });
     this.weapon?.dispose();
     this.weapon = null;
     this.running = false;

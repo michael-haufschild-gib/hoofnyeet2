@@ -61,8 +61,7 @@ export class Ufo extends Weapon {
     );
     victim.sprite.rotation = rise * 5 * this.side;
     const shrink = 1 - rise * 0.75;
-    victim.sprite.width = victim.w * shrink;
-    victim.sprite.height = victim.h * shrink;
+    victim.sprite.scale.set(victim.sx * shrink, victim.sy * shrink);
     victim.sprite.tint = stained(0x7dffb0, rise * 0.6);
   }
 

@@ -201,3 +201,26 @@ export class FuryStage {
     this.screen.destroy({ children: true, context: true });
   }
 }
+
+/**
+ * Give the pony's face a clear centre strip all the way up. Where there
+ * is room, keep the running death count readable beside the hit labels too.
+ */
+export function hitLabelArea(layout: Layout, x: number, speaking: boolean) {
+  const { board, sky, ground, zoom, cx, ui } = layout;
+  const west = x < cx;
+  const right = west ? cx - sky.gap : board.right;
+  let left = west ? board.left : cx + sky.gap;
+  let top =
+    (speaking ? Math.max(sky.bottom, board.bottom) : board.bottom) + 3 * ui;
+  let bottom = ground - 108 * zoom;
+  if (west && !sky.stack) left += 180 * sky.signScale;
+  if (west && sky.stack) {
+    const above = sky.signTop - 5 * sky.signScale;
+    const below = sky.signTop + 108 * sky.signScale + 3 * ui;
+    bottom = ground - 96 * zoom;
+    if (above - top > bottom - below) bottom = above;
+    else top = Math.max(top, below);
+  }
+  return { left, right, top, bottom };
+}

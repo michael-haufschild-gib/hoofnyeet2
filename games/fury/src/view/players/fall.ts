@@ -42,7 +42,7 @@ export interface Remains {
   struck?: boolean;
 }
 
-/** Use a portrait for a super's meal, but let a launched actor keep its moving joints. */
+/** Keep the joints for weapons and launches. Only the final debris needs the portrait. */
 export function fallen(
   actor: ActorId,
   body: CastMember['player'],

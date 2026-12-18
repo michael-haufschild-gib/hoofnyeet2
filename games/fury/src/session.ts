@@ -334,7 +334,7 @@ export class FurySession {
     show.banner.update(s, layout, dt, this.specials.atomic.onStage);
     show.hud.update(s, layout, dt, show.banner.introducing);
     show.pads.update(s, layout, show.cast, dt);
-    show.popups.update(dt, layout, show.banner.speaking);
+    show.popups.update(dt, layout, show.banner.speaking, show.supers.swallowed);
     show.lens.update(dt, layout.width, layout.height, layout.play);
     show.supers.update(dt);
     show.rupture.update(dt);

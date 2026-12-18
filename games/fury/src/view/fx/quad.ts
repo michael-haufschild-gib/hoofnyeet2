@@ -9,7 +9,7 @@ import {
  * stripes and the Sun's fire noise stable along a long arc.
  */
 export function centredEffect(
-  label: 'solar-disc' | 'plasma',
+  label: 'solar-disc' | 'plasma' | 'accretion',
   fragment: string,
   resources: NonNullable<ShaderFromResources['resources']>,
 ) {

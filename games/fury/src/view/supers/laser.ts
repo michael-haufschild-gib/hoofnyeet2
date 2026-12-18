@@ -59,7 +59,7 @@ export class Laser extends Weapon {
   /** The top half leaves; the legs stay where they were standing. */
   override finish(victim: Victim) {
     const { gore, arena, cues, roll } = this.on;
-    const texture = victim.sprite.texture;
+    const texture = victim.texture;
     const flip = victim.sprite.scale.x < 0 ? -1 : 1;
     gore.corpse(
       {

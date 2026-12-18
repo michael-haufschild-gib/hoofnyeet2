@@ -180,3 +180,24 @@ void test('a second perfect through a blast keeps the rider cry and ticket separ
     ]);
   }
 });
+
+void test('the black hole banks its lane and pays on collapse without covering the disc or hiding an opposite hit', (t) => {
+  const { popups, words, clear } = till(t);
+  const small = view(390, 844);
+  const wide = view(844, 390);
+  popups.show('NEW TRACK RECORD', 315, 300, { span: 1.7 });
+  popups.award({ type: 'coins', n: 13, x: 160, y: -45 });
+  popups.award({ type: 'coins', n: 7, x: -160, y: -45 });
+  popups.update(1 / 60, small, true, 1);
+  assert.deepEqual(words(), ['+7 ●']);
+  for (let i = 0; i < 80; i++) {
+    if (i === 50) popups.award({ type: 'coins', n: 22, x: 135, y: -57 });
+    popups.update(1 / 60, i < 48 ? small : wide, true, 1);
+  }
+  assert.deepEqual(words(), []);
+  popups.update(1 / 60, wide, true, 0);
+  assert.deepEqual(words(), ['NEW TRACK RECORD', '+35 ●']);
+  clear();
+  popups.update(0.44, wide, false, 0);
+  assert.deepEqual(words(), ['+35 ●']);
+});

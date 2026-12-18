@@ -1,6 +1,6 @@
 import { Container, Text, TextStyle } from 'pixi.js';
 import type { FuryEvent, Side } from '../sim/types/types';
-import type { Layout } from './stage';
+import { hitLabelArea, type Layout } from './stage';
 
 type Award = Extract<FuryEvent, { type: 'kill' | 'coins' | 'scatter' }>;
 
@@ -70,29 +70,6 @@ export function splitCallout(words: string, columns: number) {
     : words.slice(0, split) + '\n' + words.slice(split + 1);
 }
 
-/**
- * Give the pony's face a clear centre strip all the way up. Where there
- * is room, keep the running death count readable beside the hit labels too.
- */
-export function hitLabelArea(layout: Layout, x: number, speaking: boolean) {
-  const { board, sky, ground, zoom, cx, ui } = layout;
-  const west = x < cx;
-  const right = west ? cx - sky.gap : board.right;
-  let left = west ? board.left : cx + sky.gap;
-  let top =
-    (speaking ? Math.max(sky.bottom, board.bottom) : board.bottom) + 3 * ui;
-  let bottom = ground - 108 * zoom;
-  if (west && !sky.stack) left += 180 * sky.signScale;
-  if (west && sky.stack) {
-    const above = sky.signTop - 5 * sky.signScale;
-    const below = sky.signTop + 108 * sky.signScale + 3 * ui;
-    bottom = ground - 96 * zoom;
-    if (above - top > bottom - below) bottom = above;
-    else top = Math.max(top, below);
-  }
-  return { left, right, top, bottom };
-}
-
 function sameWing(layout: Layout | null, a: number, b: number) {
   if (!layout) return Math.abs(a - b) < 90;
   return a < layout.cx ? b < layout.cx : b >= layout.cx;
@@ -119,6 +96,7 @@ export class Popups {
   });
   private layout: Layout | null = null;
   private speaking = false;
+  private swallowed: Side | 0 = 0;
 
   constructor(layer: Container) {
     this.layer = layer;
@@ -358,20 +336,51 @@ export class Popups {
     return fresh;
   }
 
-  private settleCredits(dt: number, layout: Layout, speaking: boolean) {
-    const refit = speaking !== this.speaking || layout !== this.layout;
+  private settleCredits(
+    dt: number,
+    layout: Layout,
+    speaking: boolean,
+    swallowed: Side | 0,
+  ) {
+    const refit =
+      speaking !== this.speaking ||
+      layout !== this.layout ||
+      this.swallowed !== swallowed;
     this.speaking = speaking;
+    this.swallowed = swallowed;
     let occupied = refit;
     for (const c of this.credits) {
+      if (c.side === swallowed) {
+        // One payout at the belch, even if the first kills are already a second old.
+        c.text.visible = false;
+        c.cool = 0;
+        c.bottom = 0;
+        if (!c.pending) c.life = 0;
+        continue;
+      }
       if (c.life > 0 && !c.text.visible) occupied = true;
       this.settle(c, dt, layout, refit);
     }
     return occupied;
   }
 
+  private float(p: Popup, dt: number) {
+    const age = 1 - p.life / p.span;
+    const pop =
+      age < 0.15 ? 0.6 + (age / 0.15) * 0.6 : 1.2 - Math.min(0.2, age);
+    p.text.scale.set(p.base * pop);
+    p.text.y += p.vy * dt;
+    p.text.alpha = Math.min(1, p.life / (p.span * 0.35));
+  }
+
   /** Floats and fades every label, yielding the punchline on its first frame. */
-  update(dt: number, layout: Layout, speaking: boolean) {
-    const occupied = this.settleCredits(dt, layout, speaking);
+  update(
+    dt: number,
+    layout: Layout,
+    speaking: boolean,
+    swallowed: Side | 0 = 0,
+  ) {
+    const occupied = this.settleCredits(dt, layout, speaking, swallowed);
     if (this.reflow(layout) || occupied) {
       this.lineUp(layout, -1);
       this.lineUp(layout, 1);
@@ -379,18 +388,14 @@ export class Popups {
     for (let i = 0; i < this.active.length; i += 1) {
       const p = this.active[i];
       if (!p) continue;
+      p.text.visible = (p.x < layout.cx ? -1 : 1) !== swallowed;
       p.life -= dt;
       if (p.life <= 0) {
         this.retire(i);
         i -= 1;
         continue;
       }
-      const age = 1 - p.life / p.span;
-      const pop =
-        age < 0.15 ? 0.6 + (age / 0.15) * 0.6 : 1.2 - Math.min(0.2, age);
-      p.text.scale.set(p.base * pop);
-      p.text.y += p.vy * dt;
-      p.text.alpha = Math.min(1, p.life / (p.span * 0.35));
+      this.float(p, dt);
     }
     this.layout = layout;
   }

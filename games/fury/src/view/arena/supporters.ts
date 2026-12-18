@@ -56,7 +56,7 @@ export const TRACKSIDE: Record<RealmId, Trackside> = {
   },
   afterlife: {
     crowd: [fan('guardFan'), cast('ghost'), cast('skeleton')],
-    props: [loose('grave'), loose('bonepile'), loose('ghost-portal-ring')],
+    props: [loose('grave'), loose('bonepile'), loose('swimring')],
   },
   reef: {
     crowd: [cast('siren'), fan('sealFan'), fan('guardFan')],

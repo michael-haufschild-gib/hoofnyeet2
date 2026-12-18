@@ -107,7 +107,6 @@ const EXTRAS = [
   '/arcade/weather.webp',
   '/art/sprites/bonepile.webp',
   '/art/sprites/hay.webp',
-  '/art/sprites/ghost-portal-ring.webp',
   '/art/sprites/bean-propulsion-cloud.webp',
   '/art/sprites/baler.webp',
   '/art/sprites/piano.webp',

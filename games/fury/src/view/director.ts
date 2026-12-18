@@ -210,7 +210,9 @@ function onKill(show: Show, ev: Of<'kill'>, time: number) {
   const y = spot?.y ?? -ev.y - 50;
   announceKill(show, ev, x, y);
   const caught =
-    ev.cause === 'super' && ev.kind !== 'boss' ? show.cast.take(ev.uid) : null;
+    ev.cause === 'super' && ev.kind !== 'boss'
+      ? show.cast.take(ev.uid, true)
+      : null;
   if (caught && show.supers.feed(caught)) return;
   const mess = messFor(ev);
   const exit = exitFor(show, ev);

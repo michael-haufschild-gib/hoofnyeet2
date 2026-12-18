@@ -1,4 +1,5 @@
-import { Container, type Sprite } from 'pixi.js';
+import { Container, type Texture } from 'pixi.js';
+import type { Player } from '../players/player';
 import type { FuryCues } from '../../audio/player';
 import type { Side } from '../../sim/types/types';
 import type { Arena } from '../arena/arena';
@@ -28,7 +29,12 @@ export interface Theatre {
  * the weapon visibly gets to them.
  */
 export interface Victim {
-  sprite: Sprite;
+  sprite: Container;
+  player: Player | undefined;
+  texture: Texture;
+  sx: number;
+  sy: number;
+  startAngle: number;
   /** Where they stood when the weapon fired. */
   x: number;
   y: number;

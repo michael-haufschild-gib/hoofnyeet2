@@ -19,6 +19,7 @@ import {
   startRun,
   watch,
 } from './fury-fixtures';
+import { noteRenderers } from './fury-probes';
 
 /**
  * The gore's physics (games/fury/src/view/pony/ragdoll.ts): Rapier stays
@@ -86,17 +87,6 @@ async function noteWasm(context: BrowserContext) {
         },
       });
     }
-  });
-}
-
-/** Before any page script: keeps each Pixi renderer the page makes on window.__renderers, through Pixi's devtools hook. */
-async function noteRenderers(context: BrowserContext) {
-  await context.addInitScript(() => {
-    const made: unknown[] = [];
-    Reflect.set(window, '__renderers', made);
-    Reflect.set(window, '__PIXI_RENDERER_INIT__', (renderer: unknown) =>
-      made.push(renderer),
-    );
   });
 }
 

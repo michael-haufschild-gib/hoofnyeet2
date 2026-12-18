@@ -10,6 +10,7 @@ import {
   startRun,
   watch,
 } from './fury-fixtures';
+import { noteRenderers } from './fury-probes';
 
 /**
  * Pixi's collector (GCSystem: 60 s idle, checked every 30 s on the host's
@@ -25,6 +26,64 @@ const IDLE_MS = 61_000;
 
 /** A player past the tutorial, so Start kicking goes straight to a run. */
 const RETURNING = { tutorialDone: true, runs: 3 };
+
+interface Drawn {
+  readonly children: readonly Drawn[];
+  readonly filters?: readonly { glProgram: unknown }[];
+  readonly text?: string;
+  readonly parent: unknown;
+  readonly visible: boolean;
+  readonly destroyed: boolean;
+}
+
+/** Hold the old filters and a callout that retires into the label pool before Again. */
+function beforeRestart(page: Page) {
+  return page.evaluateHandle(() => {
+    const filters: { glProgram: unknown }[] = [];
+    const labels: Drawn[] = [];
+    const visit = (node: Drawn) => {
+      if (node.text === 'WHIFF!') labels.push(node);
+      if (node.filters) filters.push(...node.filters);
+      node.children.forEach(visit);
+    };
+    const renderers = Reflect.get(window, '__renderers') as {
+      lastObjectRendered: Drawn;
+    }[];
+    for (const renderer of renderers) visit(renderer.lastObjectRendered);
+    return { filters, labels };
+  });
+}
+
+test('restarting after a missed kick frees its retired callout and all the old scene filters', async ({
+  page,
+  context,
+}) => {
+  await noteRenderers(context);
+  await prepare(context, { save: RETURNING, boot: { hold: true, seed: 11 } });
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(page, 6, [[2, 'L']]);
+  const old = await beforeRestart(page);
+  expect(await old.evaluate(({ filters }) => filters.length)).toBeGreaterThan(
+    0,
+  );
+  await seekTick(page, 120);
+  expect(
+    await old.evaluate(({ labels }) =>
+      labels.map((label) => !label.parent || !label.visible),
+    ),
+  ).toEqual([true]);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Start this level over' }).click();
+  await runPlaying(page);
+  expect(
+    await old.evaluate(({ filters, labels }) => [
+      filters.filter((filter) => filter.glProgram !== null).length,
+      labels.map((label) => label.destroyed),
+    ]),
+  ).toEqual([0, [true]]);
+  await old.dispose();
+});
 
 /**
  * Watches every picture the run on screen has loaded; resolves how to read

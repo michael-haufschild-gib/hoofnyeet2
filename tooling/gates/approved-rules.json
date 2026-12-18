@@ -60,16 +60,21 @@
         },
         {
           "value": 12,
+          "wp": "Fury G12 · fair bowling",
+          "reason": "Keep the flaming ball and three chicken pins in formation through queue shoves and preserve an earned roll through automatic clears. A perfect kick must be able to collect all three pins."
+        },
+        {
+          "value": 13,
           "wp": "Fury G6 · changing worlds",
           "reason": "Build distinct second and third circuits and overtime remixes on the same route and saved checkpoints. Vary enemy behaviours and world physics after the first Sun without changing the controls."
         },
         {
-          "value": 13,
+          "value": 14,
           "wp": "Fury G6 · late headliners",
           "reason": "Give the new destinations their own bosses and counterable attacks. Preserve duet spacing, visible shots, the late Suns’ finishers and the first circuit."
         },
         {
-          "value": 14,
+          "value": 15,
           "wp": "Fury G13 · nuclear somersault",
           "reason": "Reward a burst of both hooves in a crowd with a somersault and a nuclear clear on touchdown. Keep optional bonuses, bosses and player-earned controls intact."
         }

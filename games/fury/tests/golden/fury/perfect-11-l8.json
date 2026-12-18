@@ -2,59 +2,17 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 7,
+    "rules": 8,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 7,
-      "from": 6,
-      "reason": "Give every boss a tell, a real counterable shot, and room to charge. A late Sun needs a final kick after an automatic lethal blow.",
-      "summary": {
-        "coins": [841, 840],
-        "end": [32014, 33481],
-        "levelSeconds": [
-          [
-            25.958333333333332, 23.491666666666667, 24.341666666666665,
-            26.308333333333334, 31.641666666666666, 32.233333333333334,
-            36.483333333333334, 34.325
-          ],
-          [
-            27.283333333333335, 25.4, 25.35, 31.308333333333334,
-            38.28333333333333, 35.475, 32.06666666666667, 31.841666666666665
-          ]
-        ],
-        "score": [766200, 906410]
-      },
-      "balance": {
-        "seeds": 200,
-        "baselineRules": 6,
-        "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 6,
-            "mean": 0.975,
-            "lo": 0.9,
-            "hi": 0.965
-          },
-          {
-            "skill": "masher",
-            "level": 7,
-            "mean": 0.9,
-            "lo": 0.79,
-            "hi": 0.895
-          },
-          {
-            "skill": "masher",
-            "level": 9,
-            "mean": 0.81,
-            "lo": 0.685,
-            "hi": 0.805
-          }
-        ]
-      }
+      "rules": 8,
+      "from": 7,
+      "reason": "Let Meat Copter sweep beyond Long Legs while preserving simultaneous kicks and refunds on empty lanes",
+      "summary": {},
+      "balance": { "seeds": 200, "baselineRules": 7, "rows": 72, "outside": [] }
     }
   },
   "bot": { "name": "perfect", "until": 8 },

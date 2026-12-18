@@ -18,7 +18,9 @@ const BALL = 53;
 export function specialReach(id: SpecialId, t: number) {
   if (id === 'quake') return 115 + 160 * Math.min(1, t * 2);
   if (id === 'dung') return 70 + 183 * (1 - Math.abs(t * 2 - 1));
-  return 158;
+  // The links straighten over a tenth of a second. Once taut the sweep
+  // reaches past Long Legs, still inside the narrowest portrait lane.
+  return 224 + 40 * Math.min(1, t * 13);
 }
 
 /** Reserves a move without disturbing a kick, leg lock, streak, weapon or Rampage. */

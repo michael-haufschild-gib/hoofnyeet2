@@ -157,15 +157,45 @@ void test('Meat Copter protects both sides over time, ends at 1.3 seconds and lo
   s.tally.lastSpecial = { uses: 2, atHit: 10 };
   marchingSheep(s, 0, 1);
   marchingSheep(s, 1.6, -1);
-  marchingSheep(s, 1.7, 1);
+  // This one first crosses the fully extended rotor on the tick it stops.
+  const spared = marchingSheep(s, 2.165, 1);
   play(s, 'S');
   assert.equal(s.tally.kills, 1);
   advance(s, SPECIAL_TICKS.copter);
   assert.equal(SPECIAL_TICKS.copter * STEP, 1.3);
   assert.equal(s.tally.kills, 2);
+  assert.equal(s.enemies.includes(spared), true);
   assert.equal(s.meter.special, undefined);
   assert.equal(nextSpecial(s), 'quake');
   assert.equal(s.tally.lastSpecial?.uses, 3);
+});
+
+void test('Meat Copter catches a line of sheep ahead of ten alternating Long Legs taps a second', () => {
+  const s = createFury({ seed: 1000, perks: ['beater', 'long'] });
+  s.phase = 'wave';
+  s.tally.hits = 49;
+  s.tally.lastSpecial = { uses: 8, atHit: 44 };
+  marchingSheep(s, 6, -1);
+  // First of 23 refunded launches in the level three and four playtest.
+  const flock = [
+    marchingSheep(s, 86 * STEP, 1),
+    marchingSheep(s, 133 * STEP, -1),
+    marchingSheep(s, 179 * STEP, 1),
+  ];
+  for (const sheep of flock) sheep.v = 204;
+  const taps = [3, 16, 27, 39, 52, 65, 78, 90];
+  play(s, 'S');
+  for (let tick = 1; tick <= 90; tick += 1) {
+    const press = taps.indexOf(tick);
+    if (press === -1) play(s);
+    else play(s, press % 2 === 0 ? 'L' : 'R');
+  }
+  assert.deepEqual(
+    s.meter.special?.caught,
+    flock.map((e) => e.uid),
+  );
+  assert.deepEqual(s.tally.lastSpecial, { uses: 9, atHit: 49 });
+  assert.equal(s.tally.hurts, 0);
 });
 
 void test('a special touches only a lunging boss and takes one hit point per boss', () => {

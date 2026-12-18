@@ -71,6 +71,10 @@ async function requestLog(url) {
     await page.getByRole('button', { name: /^Rap sheet/ }).click();
     await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: 'Start kicking' }).click();
+    await page
+      .getByRole('dialog', { name: 'Controls' })
+      .getByRole('button', { name: 'Play', exact: true })
+      .click();
     await page.waitForFunction(
       () => typeof window.__kiln?.preloadAll === 'function',
     );

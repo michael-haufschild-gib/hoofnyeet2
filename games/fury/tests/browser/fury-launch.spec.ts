@@ -1,0 +1,146 @@
+import { test, type Page } from '@playwright/test';
+import { encodeSave, hashSeed } from '../../../../packages/core/src/index';
+import { defaultFurySave, FURY_SAVE } from '../../src/save/save';
+import { createFury } from '../../src/sim/sim';
+import type { Checkpoint } from '../../src/sim/types/types';
+import { expect, furyState, prepare, runPlaying } from './fury-fixtures';
+
+const CHECKPOINT: Checkpoint = {
+  seed: 48,
+  stop: 4,
+  tries: 2,
+  perks: ['teapot', 'udder'],
+  tally: { ...createFury({ seed: 48 }).tally, hits: 6, score: 8211 },
+};
+
+const TORSO = /\/art\/sprites\/torso\.webp(?:\?|$)/;
+
+function bank(page: Page) {
+  return page.evaluate((key) => localStorage.getItem(key), FURY_SAVE.key);
+}
+
+test('a missing first-wave picture keeps the old checkpoint through a new run, a successful retry and an early quit', async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (reason) => errors.push(reason.message));
+  await prepare(context, {
+    save: { tutorialDone: true, run: CHECKPOINT },
+    boot: { hold: true },
+  });
+  await page.route(TORSO, (route) => route.fulfill({ status: 404 }));
+  await page.goto('/');
+  const fresh = page.getByRole('button', { name: 'New run' });
+  await expect(fresh).toBeVisible();
+  const before = await bank(page);
+  expect(JSON.parse(before ?? '{}')).toMatchObject({
+    version: 2,
+    data: { run: CHECKPOINT },
+  });
+
+  const missing = page.waitForResponse(TORSO);
+  await fresh.click();
+  await page.keyboard.press('Enter');
+  expect((await missing).status()).toBe(404);
+  expect(await bank(page)).toBe(before);
+  await expect(page.getByRole('alert')).toContainText(/load/i);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeFocused();
+  await page.unroute(TORSO);
+  await retry.click();
+  await runPlaying(page);
+  expect((await furyState(page)).stop).toBe(0);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Flee to the title' }).click();
+  const resume = page.getByRole('button', { name: /Keep kicking.*level 5/ });
+  await expect(resume).toBeVisible();
+  expect(await bank(page)).toBe(before);
+  await resume.click();
+  await runPlaying(page);
+  expect((await furyState(page)).checkpoint).toMatchObject({ ...CHECKPOINT });
+  expect(errors).toEqual([]);
+});
+
+test('a title left open while another tab advances preserves the newer level when changing sound', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, {});
+  await page.goto('/');
+  await expect(
+    page.getByRole('button', { name: 'Start kicking' }),
+  ).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/');
+  const updated = { ...defaultFurySave(), run: CHECKPOINT, best: 8211 };
+  await other.evaluate(([key, value]) => localStorage.setItem(key, value), [
+    FURY_SAVE.key,
+    encodeSave(FURY_SAVE, updated),
+  ] as const);
+  await other.close();
+  await expect(
+    page.getByRole('button', { name: /Keep kicking.*level 5/ }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Sound on' }).click();
+  await expect
+    .poll(() => bank(page))
+    .toBe(encodeSave(FURY_SAVE, { ...updated, effects: false }));
+});
+
+test('a title opened with a save from a newer version warns the player and never overwrites it', async ({
+  page,
+  context,
+}) => {
+  const newer = JSON.stringify({
+    version: FURY_SAVE.version + 1,
+    data: { run: CHECKPOINT },
+  });
+  await prepare(context, {});
+  await context.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    [FURY_SAVE.key, newer] as const,
+  );
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText(/newer version/i);
+  await page.getByRole('button', { name: 'Music on' }).click();
+  await expect(page.getByRole('button', { name: 'Music off' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(/newer version/i);
+  expect(await bank(page)).toBe(newer);
+});
+
+test('a title with an older daily record hides the old score and offers the controls for the new day', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, {
+    save: { daily: { day: '2000-01-01', score: 4532 }, tutorialDone: true },
+    boot: { hold: true },
+  });
+  await page.goto('/');
+  const daily = page.getByRole('button', { name: /Daily massacre/ });
+  await expect(daily).toHaveAccessibleName('Daily massacre');
+  await daily.click();
+  const guide = page.getByRole('dialog', { name: 'Controls' });
+  await expect(guide).toBeVisible();
+  await guide.getByRole('button', { name: 'Play', exact: true }).click();
+  await runPlaying(page);
+  expect((await furyState(page)).stop).toBe(0);
+});
+
+test('another try at an already banked daily score goes straight to the same daily seed', async ({
+  page,
+  context,
+}) => {
+  await page.clock.setFixedTime(new Date('2040-06-10T14:30:00Z'));
+  await prepare(context, {
+    save: { daily: { day: '2040-06-10', score: 0 }, tutorialDone: true },
+    boot: { hold: true },
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Daily massacre.*best 0/ }).click();
+  await expect(page.getByRole('region', { name: 'Arena' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Controls' })).toHaveCount(0);
+  await runPlaying(page);
+  expect((await furyState(page)).seed).toBe(hashSeed('fury-daily:2040-06-10'));
+});

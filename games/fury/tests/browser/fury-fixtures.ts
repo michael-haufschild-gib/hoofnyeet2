@@ -68,9 +68,14 @@ export async function runPlaying(page: Page) {
   });
 }
 
-/** Clicks the title's first play button and waits for the run to play. */
+/** Accepts the controls prompt on new desktop runs. Continue and touch go straight to the arena. */
 export async function startRun(page: Page, button = 'Start kicking') {
   await page.getByRole('button', { name: button }).click();
+  const guide = page.getByRole('dialog', { name: 'Controls' });
+  const arena = page.getByRole('region', { name: 'Arena' });
+  await guide.or(arena).first().waitFor();
+  if (await guide.isVisible())
+    await guide.getByRole('button', { name: 'Play', exact: true }).click();
   await runPlaying(page);
 }
 

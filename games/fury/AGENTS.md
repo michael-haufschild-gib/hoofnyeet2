@@ -1,6 +1,6 @@
 # @game/fury
 
-Hoof & Yeet: Hind Legs of Fury, the two-button rhythm brawler. `games/fury/src/index.ts` exports `FuryApp`, which `app/main.tsx` loads as its own chunk; the host plays it as the GameDef `games/fury/src/game.ts#furyGame`.
+Hoof & Yeet: Hind Legs of Fury, the three-button rhythm brawler. `games/fury/src/index.ts` exports `FuryApp`, which `app/main.tsx` loads as its own chunk; the host plays it as the GameDef `games/fury/src/game.ts#furyGame`.
 
 ## Where code goes
 

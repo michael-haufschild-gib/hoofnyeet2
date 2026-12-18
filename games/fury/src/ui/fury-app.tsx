@@ -19,6 +19,7 @@ import {
   createFuryHost,
   furyAudio,
   furyGame,
+  type FuryKit,
   type FuryTypes,
   prepareFury,
 } from '../game';
@@ -26,8 +27,8 @@ import { FURY_SAVE, type FurySave } from '../save/save';
 import type { FuryOptions } from '../sim/fresh';
 import type { Checkpoint, FuryState } from '../sim/types/types';
 import { FuryArena, readBoot, shareRun } from './fury-arena';
-import { FuryCrash } from './fury-crash';
-import { FuryTitle, type FuryMode } from './fury-title';
+import { FuryCrash, FuryLoadError } from './fury-crash';
+import { FuryTitle, furyToday, type FuryMode } from './fury-title';
 
 /** How this page plays its runs: a DEV or e2e boot request, or as a player would. */
 const BOOT = readBoot();
@@ -53,7 +54,7 @@ interface Plan {
 
 /** A daily run shares its seed with everyone playing that calendar day. */
 function planRun(mode: FuryMode, save: FurySave): Plan {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = furyToday();
   if (mode === 'daily')
     return { seed: hashSeed('fury-daily:' + day), daily: day, resume: null };
   if (mode === 'continue' && save.run)
@@ -80,46 +81,58 @@ function optionsFor(
 function problemOf(result: 'ok' | 'quota' | 'blocked' | 'unavailable') {
   if (result === 'ok') return '';
   return result === 'quota'
-    ? 'Progress was not saved: storage is full.'
-    : 'Progress was not saved: storage is blocked.';
+    ? 'Storage is full. Progress wasn’t saved.'
+    : 'Storage is blocked. Progress wasn’t saved.';
 }
 
-/**
- * The save while the title is up, open over the host's storage only then:
- * a run keeps it in its own store meanwhile, so each sees the other's
- * writes.
- */
+function saveWarning(store: SaveStore<FurySave>) {
+  const { opened } = store;
+  if (opened.from !== 'fresh') return '';
+  if (opened.why === 'newer')
+    return 'A newer version made your save. This game can’t overwrite it.';
+  if (opened.why === 'corrupt')
+    return 'Your save is damaged. A new game will start at level 1.';
+  return '';
+}
+
+interface SavedTitle {
+  save: FurySave;
+  problem: string;
+}
+
+/** The title and the run take turns owning the store, including changes from other tabs. */
 function useTitleSave(host: Host, open: boolean) {
   const store = useRef<SaveStore<FurySave> | null>(null);
-  const [shown] = useState(() => signal<FurySave | null>(null));
-  const save = useSignal(shown);
-  const [problem, setProblem] = useState('');
+  const [shown] = useState(() => signal<SavedTitle | null>(null));
+  const current = useSignal(shown);
   useLayoutEffect(() => {
     if (!open) return undefined;
     const { kv, lifecycle } = host.platform;
     const opened = openStore(FURY_SAVE, kv, lifecycle);
     store.current = opened;
-    shown.set(opened.read());
+    shown.set({ save: opened.read(), problem: saveWarning(opened) });
+    const stop = opened.external((save) => shown.set({ save, problem: '' }));
     return () => {
+      stop();
       opened.close();
       store.current = null;
     };
   }, [host, open, shown]);
-  const write = useCallback(
-    (next: FurySave) => {
-      const opened = store.current;
-      if (opened === null) return;
-      setProblem(problemOf(opened.write(next)));
-      shown.set(next);
-    },
-    [shown],
-  );
-  const close = useCallback(() => store.current?.close(), []);
-  return { save, problem, write, close };
+  const toggle = (part: 'music' | 'effects') => {
+    const opened = store.current;
+    if (!opened) return null;
+    const latest = opened.read();
+    const save = { ...latest, [part]: !latest[part] };
+    const result = opened.write(save);
+    const problem =
+      result === 'blocked'
+        ? saveWarning(opened) || problemOf(result)
+        : problemOf(result);
+    shown.set({ save, problem });
+    return save;
+  };
+  return { current, toggle };
 }
-
-/** The title's save and how to write it and let it go. */
-type TitleSave = ReturnType<typeof useTitleSave>;
 
 /**
  * The page's sound, made on the first tap and kept across runs, mixed as
@@ -145,73 +158,45 @@ function useAudio(host: Host) {
   );
 }
 
-/** Where the page is: the title, or a run (null while its first level loads). */
+/** A failed launch keeps its original plan, including the seed for a retry. */
 type Screen =
   | { readonly kind: 'title' }
+  | { readonly kind: 'failed'; readonly plan: Plan }
   | {
       readonly kind: 'run';
       readonly plan: Plan;
-      readonly audio: FuryAudio;
       readonly run: Run<FuryTypes> | null;
     };
 
 const TITLE: Screen = { kind: 'title' };
 
 /**
- * How a title button starts a run: inside its click the sound is mixed
- * and the title's save lets go; the level loads, then the host plays it.
+ * Leave an existing checkpoint in place until the new run actually banks
+ * progress. An abandoned start or a missing picture costs no levels.
  */
-function useBegin(
+async function begin(
   host: Host,
-  title: TitleSave,
+  plan: Plan,
+  save: FurySave,
   wake: (mix: FuryMix) => FuryAudio,
   show: (screen: Screen) => void,
 ) {
-  return (mode: FuryMode) => {
-    const save = title.save;
-    if (save === null) return;
-    const audio = wake(save);
-    const start = mode === 'fresh' && save.run ? { ...save, run: null } : save;
-    if (start !== save) title.write(start);
-    title.close();
-    const plan = planRun(mode, start);
-    const options = optionsFor(plan.seed, plan.resume, start);
-    const clock =
-      host.platform.frames instanceof HeldFrames ? 'performance' : 'audio';
-    show({ kind: 'run', plan, audio, run: null });
-    void prepareFury(audio, options).then((kit) => {
-      const run = host.start(furyGame(kit, plan.daily, clock), options);
-      shareRun(host, run, kit);
-      show({ kind: 'run', plan, audio, run });
-    });
-  };
-}
-
-interface TitleProps {
-  title: TitleSave;
-  wake: (mix: FuryMix) => FuryAudio;
-  onPlay: (mode: FuryMode) => void;
-}
-
-/** The title over the page's save; its toggles mix the sound and store the choice. */
-function TitlePage({ title, wake, onPlay }: TitleProps) {
-  const { save } = title;
-  if (save === null) return <main className="fury" />;
-  const toggle = (part: 'music' | 'effects') => {
-    const next = { ...save, [part]: !save[part] };
-    wake(next);
-    title.write(next);
-  };
-  return (
-    <main className="fury">
-      <FuryTitle
-        save={save}
-        problem={title.problem}
-        onPlay={onPlay}
-        onToggle={toggle}
-      />
-    </main>
-  );
+  const options = optionsFor(plan.seed, plan.resume, save);
+  const clock =
+    host.platform.frames instanceof HeldFrames ? 'performance' : 'audio';
+  show({ kind: 'run', plan, run: null });
+  let kit: FuryKit | null = null;
+  let run: Run<FuryTypes>;
+  try {
+    kit = await prepareFury(wake(save), options);
+    run = host.start(furyGame(kit, plan.daily, clock), options);
+  } catch {
+    kit?.art.dispose();
+    show({ kind: 'failed', plan });
+    return;
+  }
+  shareRun(host, run, kit);
+  show({ kind: 'run', plan, run });
 }
 
 interface RunProps {
@@ -246,13 +231,31 @@ function RunPage({ host, screen, onQuit }: RunProps) {
 /** The brawl on the page's host: the title, and runs, sharing one canvas and one audio device. */
 function FuryPage({ host }: { host: Host }) {
   const [screen, setScreen] = useState<Screen>(TITLE);
-  const title = useTitleSave(host, screen.kind === 'title');
+  const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
   const wake = useAudio(host);
-  const begin = useBegin(host, title, wake, setScreen);
-  if (screen.kind === 'title')
-    return <TitlePage title={title} wake={wake} onPlay={begin} />;
+  const quit = () => setScreen(TITLE);
+  if (screen.kind === 'run')
+    return <RunPage host={host} screen={screen} onQuit={quit} />;
+  if (!current) return <main className="fury" />;
+  const { save, problem } = current;
+  const start = (plan: Plan) => {
+    void begin(host, plan, save, wake, setScreen);
+  };
+  if (screen.kind === 'failed')
+    return <FuryLoadError onRetry={() => start(screen.plan)} onQuit={quit} />;
   return (
-    <RunPage host={host} screen={screen} onQuit={() => setScreen(TITLE)} />
+    <main className="fury">
+      <FuryTitle
+        save={save}
+        device={host.platform.deviceClass}
+        problem={problem}
+        onPlay={(mode) => start(planRun(mode, save))}
+        onToggle={(part) => {
+          const next = toggle(part);
+          if (next) wake(next);
+        }}
+      />
+    </main>
   );
 }
 

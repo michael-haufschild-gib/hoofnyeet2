@@ -217,7 +217,7 @@ test('three whiffs in a row on seed 11 kick at full strength on the tick of the 
   await shoot(page, info, 'dizzy');
 });
 
-test('the perfect bot on seed 11 taunts at its first called-out combo and rears in victory on the clear, then gallops off to the next world once its perk is taken, each photographed', async ({
+test('the perfect bot on seed 11 taunts at its first called-out combo and rears in victory on the clear, then recovers its perk choice after pause and gallops off to the next world, each photographed', async ({
   page,
   context,
 }, info) => {
@@ -236,6 +236,22 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   await shoot(page, info, 'victory');
   expect((await seekThrough(page, loot + 2, clear.taps)).phase).toBe('pick');
   const perks = page.getByRole('region', { name: 'Choose a perk' });
+  await expect(perks).toBeVisible();
+  const offered = (await furyState(page)).offer;
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent('pagehide', { persisted: true }),
+    );
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    );
+  });
+  const resume = page.getByRole('button', { name: 'Back to the violence' });
+  await expect(resume).toBeVisible();
+  await expect(perks).toBeHidden();
+  await resume.click();
+  await expect(perks).toBeVisible();
+  expect((await furyState(page)).offer).toEqual(offered);
   await perks.locator('button.fury-perk').first().click();
   // A held run steps no frame at its perk screen; the page's frames take the pick.
   await callFury(page, 'release');

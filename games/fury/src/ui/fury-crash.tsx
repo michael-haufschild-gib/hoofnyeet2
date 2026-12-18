@@ -1,4 +1,10 @@
-import { Component, Fragment, type ReactNode } from 'react';
+import {
+  Component,
+  Fragment,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 interface CrashProps {
   children: ReactNode;
@@ -47,4 +53,34 @@ export class FuryCrash extends Component<CrashProps, CrashState> {
       </main>
     );
   }
+}
+
+interface LoadErrorProps {
+  onRetry: () => void;
+  onQuit: () => void;
+}
+
+/** A launch can fail before React has a run to watch or its boundary can catch an error. */
+export function FuryLoadError({ onRetry, onQuit }: LoadErrorProps) {
+  const retry = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => retry.current?.focus(), []);
+  return (
+    <main className="fury">
+      <section className="fury-crash" role="alert">
+        <h1>The pony ate the cable</h1>
+        <p>Couldn’t load the brawl. Your last save is safe.</p>
+        <button
+          ref={retry}
+          type="button"
+          className="fury-button fury-play"
+          onClick={onRetry}
+        >
+          Try again
+        </button>
+        <button type="button" className="fury-button" onClick={onQuit}>
+          Title
+        </button>
+      </section>
+    </main>
+  );
 }

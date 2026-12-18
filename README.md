@@ -1,6 +1,6 @@
 # Hoof & Yeet: Hind Legs of Fury
 
-A two-button rhythm brawler for the browser. HOOF kicks left, YEET kicks right. Kick on the beat. Die, and go again from the same level.
+A three-button rhythm brawler for the browser. Smash both lanes of livestock to bits. Die and go again from the same level, perks intact.
 
 Coding agents: read `AGENTS.md` first.
 
@@ -13,7 +13,17 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` serves through [Portless](https://github.com/vercel-labs/portless); `pnpm exec portless get hoofnyeet2` prints the URL again. Kick left with the left half of the screen, Left arrow, A or F; kick right with the right half, Right arrow, D or J. Saves live in the browser origin.
+`pnpm dev` serves through [Portless](https://github.com/vercel-labs/portless). Run `pnpm exec portless get hoofnyeet2` to see the URL again. Progress stays in this browser on this origin.
+
+| Action  | Keyboard     | Mouse           | Touch      |
+| ------- | ------------ | --------------- | ---------- |
+| HOOF    | ←, A or F    | Left button     | Left half  |
+| SPECIAL | ↑ or W       | Press the wheel | Gold key   |
+| YEET    | →, S, D or J | Right button    | Right half |
+
+Left-clicking a drawn key also presses it. On portrait phones, SPECIAL spans the bottom row under both kick buttons. Land five kicks to turn it gold. Assquake, Dung Fu and Meat Copter rotate in that order. A move that hits nothing stays banked.
+
+The pink RAGE bar starts Rampage automatically. Fill the orange AUTO bar and the next kick fires the weapon named in it. Hit the glowing spots for PERFECT combos and watch the arrows under the horse for finishers.
 
 Supported: WebGL2 in Chrome and Edge 111, Firefox 114, Safari and iOS 16.4 or newer (`platform-support.json`).
 

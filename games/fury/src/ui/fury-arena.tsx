@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { DeviceClass } from '../../../../packages/core/src/index';
 import type { Host, Run, RunStatus } from '../../../../packages/host/src/index';
 import {
   GameViewport,
@@ -13,6 +14,8 @@ import { perkDef } from '../sim/gear/perks';
 import { perkLevel } from '../sim/types/perk-ids';
 import { rerollCost } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
+import { SPECIAL_COST } from '../sim/types/special';
+import { FuryControls } from './fury-controls';
 import { FuryPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
 
@@ -98,6 +101,7 @@ function useDeathHeld(
 }
 
 interface PauseProps {
+  device: DeviceClass;
   /** One line of advice to read while nothing is trying to kill you. */
   tip: string;
   onResume: () => void;
@@ -105,17 +109,28 @@ interface PauseProps {
   onQuit: () => void;
 }
 
-function PauseVeil({ tip, onResume, onRestart, onQuit }: PauseProps) {
+function PauseVeil({ tip, device, onResume, onRestart, onQuit }: PauseProps) {
+  const [help, setHelp] = useState(false);
+  const resume = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => resume.current?.focus(), []);
   return (
-    <div className="fury-veil fury-paused">
+    <dialog className="fury-veil fury-paused" open aria-label="Paused">
       <h2>Paused</h2>
-      <p className="fury-tip">Tip: {tip}</p>
+      <p className="fury-tip">{tip}</p>
       <button
+        ref={resume}
         type="button"
         className="fury-button fury-play"
         onClick={onResume}
       >
         Back to the violence
+      </button>
+      <button
+        type="button"
+        className="fury-button"
+        onClick={() => setHelp(true)}
+      >
+        Controls
       </button>
       <button type="button" className="fury-button" onClick={onRestart}>
         Start this level over
@@ -123,7 +138,8 @@ function PauseVeil({ tip, onResume, onRestart, onQuit }: PauseProps) {
       <button type="button" className="fury-button" onClick={onQuit}>
         Flee to the title
       </button>
-    </div>
+      {help && <FuryControls device={device} onBack={() => setHelp(false)} />}
+    </dialog>
   );
 }
 
@@ -151,6 +167,8 @@ function failure(status: RunStatus | null) {
     throw new Error(`the run failed (${status.error}): ${status.detail}`);
 }
 
+const LOADING = <output className="fury-loading">Sharpening hooves…</output>;
+
 /** What covers the canvas while a run plays: the pause button and menu, the perks, the results. */
 function RunScreens(props: ArenaProps & { run: Run<FuryTypes> }) {
   const { run } = props;
@@ -160,45 +178,46 @@ function RunScreens(props: ArenaProps & { run: Run<FuryTypes> }) {
   const banked = useBanked(run);
   const dead = useDeathHeld(screen, ui?.state ?? null);
   failure(status);
-  if (ui === null || status?.kind === 'loading')
-    return <p className="fury-loading">Sharpening hooves…</p>;
+  if (ui === null || status?.kind === 'loading') return LOADING;
   const { state } = ui;
+  // A page can come back paused at the loot screen, where no picks can land until Resume.
+  if (status?.kind === 'paused')
+    return (
+      <PauseVeil
+        device={props.host.platform.deviceClass}
+        tip={pauseTip(state.tally.kills)}
+        onResume={() => run.resume()}
+        onRestart={() => props.onRestart(state)}
+        onQuit={props.onQuit}
+      />
+    );
+  if (ui.phase === 'pick' && ui.offer.length > 0)
+    return <Perks run={run} ui={ui} />;
+  if (dead)
+    return (
+      <FuryResults
+        state={state}
+        save={banked.now}
+        fresh={state.tally.score > banked.before.best}
+        daily={props.daily}
+        onAgain={() => props.onAgain(state)}
+        onTitle={props.onQuit}
+      />
+    );
+  if (ui.phase === 'dead') return null;
   return (
-    <>
-      <button
-        type="button"
-        className="fury-pause"
-        onClick={() => run.pause()}
-        aria-label="Pause"
-      >
-        II
-      </button>
-      {status?.kind === 'paused' && (
-        <PauseVeil
-          tip={pauseTip(state.tally.kills)}
-          onResume={() => run.resume()}
-          onRestart={() => props.onRestart(state)}
-          onQuit={props.onQuit}
-        />
-      )}
-      {ui.phase === 'pick' && ui.offer.length > 0 && (
-        <Perks run={run} ui={ui} />
-      )}
-      {dead && (
-        <FuryResults
-          state={state}
-          save={banked.now}
-          fresh={state.tally.score > banked.before.best}
-          daily={props.daily}
-          onAgain={() => props.onAgain(state)}
-          onTitle={props.onQuit}
-        />
-      )}
-    </>
+    <button
+      type="button"
+      className="fury-pause"
+      onClick={() => run.pause()}
+      aria-label="Pause"
+    >
+      II
+    </button>
   );
 }
 
-/** The playfield: the page's canvas, taking both pads' presses, and the screens over it. */
+/** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */
 export function FuryArena(props: ArenaProps) {
   const { run } = props;
   return (
@@ -208,15 +227,13 @@ export function FuryArena(props: ArenaProps) {
       aria-describedby="fury-pads"
     >
       <p id="fury-pads" className="fury-sr">
-        Hoof: kick left with the left half of the screen, A, F or the left
-        arrow. Yeet: kick right with the right half, D, J or the right arrow.
+        Tap either side to kick. Hoof kicks left with A, F, left arrow or left
+        click. Land {SPECIAL_COST} kicks to charge Special. Tap Special or press
+        W, up arrow or click the mouse wheel to hit both sides. Yeet kicks right
+        with S, D, J, right arrow or right click.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
-      {run === null ? (
-        <p className="fury-loading">Sharpening hooves…</p>
-      ) : (
-        <RunScreens {...props} run={run} />
-      )}
+      {run === null ? LOADING : <RunScreens {...props} run={run} />}
     </section>
   );
 }

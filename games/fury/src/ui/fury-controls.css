@@ -1,5 +1,4 @@
 .fury-controls {
-  --ink: #260d20;
   --paper: #fff4dc;
   --edge: max(8px, env(safe-area-inset-left), env(safe-area-inset-right));
   --trim: max(4px, env(safe-area-inset-top), env(safe-area-inset-bottom));
@@ -47,7 +46,7 @@
   }
 }
 
-.fury-poster > h2 {
+.fury-poster h2 {
   display: flex;
   align-items: center;
   gap: 0.2em;
@@ -70,7 +69,7 @@
 
 .fury-poster .fury-method,
 .fury-poster .fury-charge-tip {
-  font-size: clamp(0.9rem, 2.6vw, 1.12rem);
+  font-size: clamp(0.86rem, 2.54vw, 1.12rem);
   font-weight: 900;
 }
 
@@ -84,6 +83,9 @@
 
 .fury-replace {
   font-size: 0.85rem;
+  font-weight: 900;
+  color: #7e132d;
+  text-wrap: balance;
 }
 
 .fury-bindings {
@@ -99,8 +101,10 @@
 }
 
 .fury-bindings li {
-  --pad: #ffd344;
+  --pad: #904ed8;
   --wheel: #ffbd00;
+  color: #fff8e2;
+  text-shadow: 0 0.1em #491049;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -116,13 +120,17 @@
 }
 
 .fury-bindings [data-move='HOOF'] {
-  --pad: #fa5263;
+  --pad: #ff6673;
+  color: var(--ink);
+  text-shadow: none;
   --left: #ec1738;
   --wheel: var(--ink);
 }
 
 .fury-bindings [data-move='YEET'] {
-  --pad: #39cbbd;
+  --pad: #3ed4c1;
+  color: var(--ink);
+  text-shadow: none;
   --right: #00aa99;
   --wheel: var(--ink);
 }
@@ -139,9 +147,7 @@
 }
 
 .fury-bindings [data-move='SPECIAL'] h3 {
-  color: var(--ink);
-  -webkit-text-stroke: 0;
-  text-shadow: 0 0.05em 0 var(--paper);
+  color: #ffdf58;
   transform: rotate(1deg);
 }
 
@@ -164,6 +170,8 @@
   aspect-ratio: 1;
   border: 0.1em solid var(--ink);
   border-radius: 0.28em;
+  color: var(--ink);
+  text-shadow: none;
   background: var(--paper);
   box-shadow:
     inset 0 -0.12em 0 #d3a889,
@@ -208,9 +216,10 @@
 
 .fury-poster .fury-play {
   min-width: min(14rem, 65vw);
-  padding: 0.35rem 1.5rem;
+  min-height: 44px;
+  padding: 0.31rem 1.5rem 0.52rem;
   border-color: var(--ink);
-  line-height: 1.12;
+  line-height: 1.06;
 }
 
 .fury-poster .fury-play small {
@@ -229,11 +238,6 @@
   font-weight: 1000;
   color: var(--ink);
   border-radius: 50%;
-}
-
-.fury-back:hover,
-.fury-back:focus-visible {
-  background: #260d2018;
 }
 
 @media (max-aspect-ratio: 20/23) {
@@ -277,7 +281,7 @@
     padding-block: 0.75rem 1.2rem;
   }
 
-  .fury-poster > h2 {
+  .fury-poster h2 {
     font-size: 2.3rem;
   }
 
@@ -315,7 +319,7 @@
     padding-block: 0.4rem 0.85rem;
   }
 
-  .fury-poster > h2 {
+  .fury-poster h2 {
     font-size: 1.65rem;
   }
 
@@ -330,5 +334,9 @@
 
   .fury-poster .fury-play small {
     display: none;
+  }
+
+  .fury-poster .fury-play {
+    padding-block: 0.18rem 0.3rem;
   }
 }

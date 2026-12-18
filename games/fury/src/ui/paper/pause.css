@@ -1,0 +1,317 @@
+.fury-veil.fury-paused {
+  width: 100%;
+  height: 100%;
+  padding: max(13px, env(safe-area-inset-top))
+    max(13px, env(safe-area-inset-right)) max(13px, env(safe-area-inset-bottom))
+    max(13px, env(safe-area-inset-left));
+  justify-content: flex-start;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  color: var(--cream);
+  background:
+    radial-gradient(#14051c50 1.3px, transparent 1.61px) 0 0 / 7px 7px,
+    linear-gradient(142deg, #471132e5, #210825e3);
+  animation: none;
+}
+
+.fury-timeout {
+  --gutter: clamp(0.7rem, min(1.88vh, 2.05vw), 1.1rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  align-items: center;
+  gap: clamp(1rem, 5.7vw, 4rem);
+  flex: none;
+  width: min(100%, 56rem);
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+
+.fury-intermission,
+.fury-break {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+}
+
+.fury-intermission {
+  line-height: 1;
+  font-size: clamp(1rem, min(2.1vw, 2.7vh), 1.32rem);
+  font-weight: 1000;
+}
+
+.fury-stop {
+  color: white;
+  text-shadow:
+    0 2px var(--ink),
+    0 1px 7px var(--ink);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.fury-intermission dl {
+  display: flex;
+  gap: 0.66em;
+  justify-content: center;
+  text-shadow: 0 2px var(--ink);
+}
+
+.fury-intermission dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em 0.39em;
+}
+
+.fury-intermission dt {
+  text-transform: uppercase;
+  font-size: 0.74em;
+  font-weight: 1000;
+  letter-spacing: 0.05em;
+}
+
+.fury-intermission dd {
+  color: #ffdf57;
+  font: 400 1.38em/1 var(--display);
+}
+
+.fury-tip {
+  position: relative;
+  max-width: 23rem;
+  align-self: center;
+  margin-top: 0.28em;
+  padding: 0.68em 0.97em 0.9em;
+  border-radius: 1.09em;
+  border: 0.2em solid var(--ink);
+  box-shadow:
+    inset 0 -0.29em #ecc188,
+    0 0.15em var(--ink);
+  background: var(--cream);
+  text-wrap: pretty;
+  color: var(--ink);
+  font-size: 0.92em;
+  line-height: 1.21;
+  font-weight: 900;
+}
+
+.fury-tip::before {
+  content: '';
+  position: absolute;
+  top: -0.73em;
+  left: 19%;
+  width: 1.21em;
+  height: 1.21em;
+  border: inherit;
+  border-width: 0.2em 0 0 0.2em;
+  background: inherit;
+  transform: skewX(22deg) rotate(45deg);
+}
+
+.fury-guides {
+  display: flex;
+  gap: var(--gutter);
+}
+
+.fury-break .fury-button {
+  justify-content: center;
+  flex-direction: row;
+  gap: 0.35em;
+  min-width: 0;
+  min-height: clamp(44px, 7.8vh, 65px);
+  padding: 0.34em 0.23em 0.51em;
+  border-radius: 0.85em;
+  font-size: clamp(1.1rem, min(2.34vw, 3.1vh), 1.48rem);
+  line-height: 1;
+}
+
+.fury-break svg {
+  width: 1.11em;
+  height: 1.11em;
+  flex: none;
+}
+
+.fury-break .fury-play {
+  min-height: clamp(50px, 10vh, 92px);
+  font-size: clamp(1.38rem, min(3.32vw, 4.3vh), 2.2rem);
+  border-radius: 0.68em;
+}
+
+.fury-break .fury-play svg {
+  color: #ffe370;
+  filter: drop-shadow(0 0.08em #9b1038);
+}
+
+.fury-guides .fury-button {
+  --surface: #52dece;
+  --rim: #1ea79f;
+  --shine: #b0fff2;
+  flex: 1;
+}
+
+.fury-guides .fury-rules {
+  --surface: #ffc64b;
+  --rim: #ed7c2e;
+  --shine: #ffe78b;
+}
+
+.fury-break .fury-pockets {
+  --surface: #cfa6ff;
+  --rim: #9863d6;
+  --shine: #ecd0ff;
+  padding-block: 0.13em 0.33em;
+}
+
+.fury-pockets i {
+  display: flex;
+  margin-right: 0.22em;
+}
+
+.fury-pockets img {
+  width: 1.96em;
+  height: 1.96em;
+  filter: drop-shadow(0 0.07em #481b4870);
+}
+
+.fury-pockets img + img {
+  margin-left: -0.57em;
+}
+
+.fury-break .fury-pockets svg {
+  width: 0.8em;
+}
+
+.fury-flee {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  color: white;
+  text-shadow: 0 2px var(--ink);
+  border-radius: 0.75em;
+  min-height: 44px;
+  font-weight: 1000;
+  gap: 0.46em;
+  padding: 0.3em 1em;
+  font-size: clamp(0.96rem, min(1.9vw, 2.52vh), 1.24rem);
+}
+
+.fury-flee:active {
+  transform: translateY(3px);
+}
+
+.fury-flee svg {
+  color: #ff9087;
+}
+
+.fury-break :focus-visible {
+  outline: 3px solid #ffe665;
+  outline-offset: 2px;
+}
+
+@media (max-width: 679px) and (min-height: 531px), (max-width: 479px) {
+  .fury-timeout {
+    width: min(100%, 25rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.2rem, 3.46vh, 2rem);
+  }
+
+  .fury-intermission {
+    gap: clamp(0.6rem, 1.62vh, 0.85rem);
+    font-size: clamp(0.93rem, 4.32vw, 1.12rem);
+  }
+
+  .fury-break .fury-button {
+    font-size: clamp(1.05rem, 4.9vw, 1.36rem);
+  }
+
+  .fury-break .fury-play {
+    font-size: clamp(1.45rem, 6.95vw, 1.91rem);
+  }
+}
+
+@media (max-height: 530px) and (min-width: 480px) {
+  .fury-timeout {
+    --gutter: clamp(0.55rem, 2.89vh, 0.86rem);
+    gap: 3.8vw;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+
+  .fury-intermission {
+    font-size: clamp(0.85rem, min(2.7vw, 4.11vh), 1rem);
+  }
+
+  .fury-break .fury-button {
+    padding-block: 0.21em 0.37em;
+    font-size: clamp(0.93rem, 2.73vw, 1.18rem);
+    border-width: 3px;
+  }
+
+  .fury-break .fury-play {
+    font-size: clamp(1.12rem, 3.83vw, 1.64rem);
+  }
+}
+
+@media (max-height: 530px) and (max-width: 479px) {
+  .fury-veil.fury-paused {
+    padding: max(8px, env(safe-area-inset-top))
+      max(9px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom)) max(9px, env(safe-area-inset-left));
+  }
+
+  .fury-timeout {
+    --gutter: 0.43rem;
+    grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
+    gap: var(--gutter);
+  }
+
+  .fury-intermission {
+    display: contents;
+    font-size: 0.85rem;
+  }
+
+  .fury-intermission dl {
+    grid-area: 1/2;
+    display: grid;
+    gap: 0.27em;
+  }
+
+  .fury-intermission dd {
+    font-size: 1.17em;
+  }
+
+  .fury-stop,
+  .fury-tip,
+  .fury-break {
+    grid-column: 1/-1;
+  }
+
+  .fury-tip {
+    grid-row: 4;
+    margin-top: 0.82em;
+    font-size: 0.83rem;
+  }
+
+  .fury-break {
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
+  }
+
+  .fury-break .fury-button,
+  .fury-flee {
+    padding: 0.17em 0.19em 0.24em;
+    border-width: 3px;
+    font-size: clamp(0.88rem, 4.12vw, 1.06rem);
+  }
+
+  .fury-break .fury-play,
+  .fury-guides,
+  .fury-pockets {
+    grid-column: span 2;
+  }
+
+  .fury-break .fury-play {
+    font-size: 1.26rem;
+  }
+}

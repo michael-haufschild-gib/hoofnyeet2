@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { DeviceClass } from '../../../../packages/core/src/index';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   extendKiln,
   type Host,
@@ -13,7 +12,7 @@ import {
   useGame,
   useSignal,
 } from '../../../../packages/react/src/index';
-import { pauseTip, rankVerdict } from '../content/quips';
+import { rankVerdict } from '../content/quips';
 import { furyDebug, HeldFrames } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { perkDef } from '../sim/gear/perks';
@@ -21,8 +20,8 @@ import { perkLevel } from '../sim/types/perk-ids';
 import { rerollCost } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
 import { SPECIAL_COST } from '../sim/types/special';
-import { FuryControls, FuryMadness } from './fury-controls';
-import { FuryLoadError } from './fury-crash';
+import { FuryPause } from './fury-pause';
+import { FURY_LOADING, FuryLoadError } from './fury-crash';
 import { FuryPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
 import { TitleGlyph } from './fury-title-art';
@@ -112,65 +111,6 @@ function useDeathHeld(
   return screen === 'results' && state !== null && heldFor === state;
 }
 
-interface PauseProps {
-  device: DeviceClass;
-  state: FuryState;
-  onResume: () => void;
-  onRestart: () => void;
-  onQuit: () => void;
-}
-
-function PauseVeil({ state, device, onResume, onRestart, onQuit }: PauseProps) {
-  const [help, setHelp] = useState<'controls' | 'madness' | null>(null);
-  const back = () => setHelp(null);
-  const resume = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => resume.current?.focus(), []);
-  return (
-    <dialog className="fury-veil fury-paused" open aria-label="Paused">
-      <h2>Paused</h2>
-      <p className="fury-tip">{pauseTip(state.tally.kills)}</p>
-      <button
-        ref={resume}
-        type="button"
-        className="fury-button fury-play"
-        onClick={onResume}
-      >
-        Back to the violence
-      </button>
-      <div className="fury-guides">
-        <button
-          type="button"
-          className="fury-button"
-          aria-haspopup="dialog"
-          onClick={() => setHelp('controls')}
-        >
-          Controls
-        </button>
-        {state.muts.length > 0 && (
-          <button
-            type="button"
-            className="fury-button fury-rules"
-            aria-haspopup="dialog"
-            onClick={() => setHelp('madness')}
-          >
-            Madness ×{state.muts.length}
-          </button>
-        )}
-      </div>
-      <button type="button" className="fury-button" onClick={onRestart}>
-        Start this level over
-      </button>
-      <button type="button" className="fury-button" onClick={onQuit}>
-        Flee to the title
-      </button>
-      {help === 'controls' && <FuryControls device={device} onBack={back} />}
-      {help === 'madness' && (
-        <FuryMadness state={state} device={device} onBack={back} />
-      )}
-    </dialog>
-  );
-}
-
 /** The perk screen of a run waiting at its pick. */
 function Perks({
   host,
@@ -213,8 +153,6 @@ function failure(status: RunStatus | null) {
   if (status?.kind === 'failed')
     throw new Error(`the run failed (${status.error}): ${status.detail}`);
 }
-
-const LOADING = <output className="fury-loading">Sharpening hooves…</output>;
 
 type Crossing = 'open' | 'loading' | { retry: () => void };
 
@@ -264,7 +202,7 @@ function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
     return cross(match, trip, setCrossing);
   }, [match, trip]);
   if (!trip || crossing === 'open') return null;
-  if (crossing === 'loading') return LOADING;
+  if (crossing === 'loading') return FURY_LOADING;
   return <FuryLoadError onRetry={crossing.retry} onQuit={quit} />;
 }
 
@@ -278,13 +216,13 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
   const dead = useDeathHeld(screen, ui?.state ?? null);
   const crossing = useCrossing(props.match, ui, props.onQuit);
   failure(status);
-  if (ui === null || status?.kind === 'loading') return LOADING;
+  if (ui === null || status?.kind === 'loading') return FURY_LOADING;
   if (crossing) return crossing;
   const { state } = ui;
   // A page can come back paused at the loot screen, where no picks can land until Resume.
   if (status?.kind === 'paused')
     return (
-      <PauseVeil
+      <FuryPause
         device={props.host.platform.deviceClass}
         state={state}
         onResume={() => run.resume()}
@@ -334,7 +272,7 @@ export function FuryArena(props: ArenaProps) {
         with S, D, J, right arrow or right click.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
-      {match === null ? LOADING : <RunScreens {...props} match={match} />}
+      {match === null ? FURY_LOADING : <RunScreens {...props} match={match} />}
     </section>
   );
 }

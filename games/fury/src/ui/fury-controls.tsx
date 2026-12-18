@@ -2,10 +2,15 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
 import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
+import { perkDef } from '../sim/gear/perks';
+import { gadgetPeriod } from '../sim/gear/gadgets';
+import { GADGET_LEVELS, type PerkId } from '../sim/types/perk-ids';
 import { SPECIAL_COST } from '../sim/types/special';
 import type { FuryState } from '../sim/types/types';
 import './fury-controls.css';
 import './fury-madness.css';
+import './paper/gear.css';
+import './paper/legend.css';
 
 const MOVES = [
   {
@@ -70,7 +75,7 @@ interface ControlsProps extends HelpProps {
 }
 
 interface PosterProps extends HelpProps {
-  title: 'Controls' | 'Madness';
+  title: 'Controls' | 'Madness' | 'Gear';
   onPlay?: () => void;
   children: ReactNode;
 }
@@ -83,6 +88,26 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
     node?.showModal();
     return () => node?.close();
   }, []);
+  const heading = (
+    <h2>
+      <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
+      {title}
+      <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
+    </h2>
+  );
+  const action = (
+    <button
+      type="button"
+      className="fury-button fury-play"
+      onClick={onPlay ?? onBack}
+      aria-keyshortcuts="Enter Space"
+    >
+      {onPlay ? 'Play' : 'Back'}
+      {title !== 'Gear' && device === 'desktop' && (
+        <small aria-hidden="true">Enter / Space</small>
+      )}
+    </button>
+  );
   return (
     <dialog
       className="fury-controls"
@@ -92,23 +117,16 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
       onCancel={onBack}
     >
       <div className="fury-poster">
-        <h2>
-          <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
-          {title}
-          <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
-        </h2>
+        {title === 'Gear' ? (
+          <header>
+            {heading}
+            {action}
+          </header>
+        ) : (
+          heading
+        )}
         {children}
-        <button
-          type="button"
-          className="fury-button fury-play"
-          onClick={onPlay ?? onBack}
-          aria-keyshortcuts="Enter Space"
-        >
-          {onPlay ? 'Play' : 'Back'}
-          {device === 'desktop' && (
-            <small aria-hidden="true">Enter / Space</small>
-          )}
-        </button>
+        {title !== 'Gear' && action}
         {onPlay && (
           <button
             type="button"
@@ -137,13 +155,26 @@ export function FuryControls({
     <Poster title="Controls" device={device} onBack={onBack} onPlay={onPlay}>
       <p className="fury-method">
         {desktop
-          ? 'Use arrow keys, A W S or mouse buttons.'
+          ? 'Arrows, A W S or mouse. Middle click fires SPECIAL.'
           : 'Tap a side. Hit SPECIAL when full.'}
       </p>
       <MoveLegend desktop={desktop} />
       <p className="fury-charge-tip">
-        Land <b>{SPECIAL_COST} kicks</b>. Hit <b>SPECIAL</b>. Both sides eat
-        shit.
+        <span className="fury-grin" aria-hidden="true">
+          {Array.from({ length: SPECIAL_COST }, (_, tooth) => (
+            <img
+              key={tooth}
+              src="/art/carnage/tooth.webp"
+              alt=""
+              width={103}
+              height={128}
+            />
+          ))}
+        </span>
+        <span>
+          Land <b>{SPECIAL_COST} kicks</b>. Hit <b>SPECIAL</b>. Both sides eat
+          shit.
+        </span>
       </p>
       {replaces !== undefined && (
         <p className="fury-replace">
@@ -187,6 +218,48 @@ export function FuryMadness({
           </li>
         ))}
       </ol>
+    </Poster>
+  );
+}
+
+interface GearProps extends HelpProps {
+  state: FuryState;
+  items: readonly PerkId[];
+}
+
+/** One line per distinct prize, with the machine level earned across repeat picks. */
+export function FuryGear({ state, device, items, onBack }: GearProps) {
+  return (
+    <Poster title="Gear" device={device} onBack={onBack}>
+      <ul className="fury-inventory" aria-label="This run">
+        {items.map((id) => {
+          const perk = perkDef(id);
+          const gadget = state.gadgets.find((machine) => machine.id === id);
+          return (
+            <li key={id}>
+              <img
+                src={'/arcade/gear/' + id + '.webp'}
+                alt=""
+                width={96}
+                height={96}
+                loading="lazy"
+              />
+              <div>
+                <h3>{perk.name}</h3>
+                {gadget && (
+                  <b>
+                    Machine • Level {gadget.level} of {GADGET_LEVELS}
+                  </b>
+                )}
+                <p>{perk.blurb}</p>
+                {gadget && (
+                  <small>{gadgetPeriod(gadget)} beats to recharge</small>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </Poster>
   );
 }

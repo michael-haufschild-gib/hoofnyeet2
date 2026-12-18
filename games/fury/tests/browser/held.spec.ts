@@ -1,6 +1,8 @@
 import { test, type Page } from '@playwright/test';
 import { mutatorDef } from '../../src/sim/gear/mutators';
 import { createFury } from '../../src/sim/sim';
+import { GADGET_LEVELS, PERK_IDS } from '../../src/sim/types/perk-ids';
+import type { Checkpoint } from '../../src/sim/types/types';
 import {
   callFury,
   expect,
@@ -57,19 +59,21 @@ test('a seek during pause rejects before the next tap and resumes on its exact t
   ]);
 });
 
-test('a paused level 25 lists its nine active rules through rotation and returns to the very same tick', async ({
-  page,
-  context,
-}) => {
-  const seed = 11;
-  const run = { ...createFury({ seed }).checkpoint, stop: 24 };
+async function keepKicking(page: Page, run: Checkpoint) {
   await page.setViewportSize({ width: 320, height: 568 });
-  await prepare(context, {
+  await prepare(page.context(), {
     save: { tutorialDone: true, run },
-    boot: { seed, hold: true },
+    boot: { seed: run.seed, hold: true },
   });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
+}
+
+test('a paused level 25 lists its nine active rules through rotation and returns to the very same tick', async ({
+  page,
+}) => {
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 24 };
+  await keepKicking(page, run);
   await seekTick(page, 250);
   const before = await furyState(page);
   await page.getByRole('button', { name: 'Pause' }).click();
@@ -112,5 +116,60 @@ test('a seek after release rejects before injecting taps into the running game',
   await startRun(page);
   await callFury(page, 'release');
   expect(await attempt(page)).toContain('held run');
+  expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([]);
+});
+
+test('a fully equipped pony can read each perk and its machine rank while the level stays frozen', async ({
+  page,
+}) => {
+  const seed = 11;
+  const run = createFury({
+    seed,
+    perks: [...PERK_IDS, 'fridge', 'fridge'],
+  }).checkpoint;
+  run.stop = 24;
+  await keepKicking(page, run);
+  await seekTick(page, 205);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const inspect = page.getByRole('button', {
+    name: 'Gear ×' + PERK_IDS.length,
+  });
+  const guide = page.getByRole('dialog', { name: 'Gear' });
+  const back = guide.getByRole('button', { name: 'Back', exact: true });
+  await expect(inspect).toBeInViewport({ ratio: 1 });
+  await inspect.press('Enter');
+  await expect(back).toBeFocused();
+  const items = guide.getByRole('listitem');
+  await expect(items).toHaveCount(PERK_IDS.length);
+  const fridge = items.filter({ hasText: 'Falling Fridge' });
+  await expect(fridge).toHaveCount(1);
+  await expect(fridge).toContainText('Level 3 of ' + GADGET_LEVELS);
+  await expect(fridge).toContainText('12 beats to recharge');
+  await expect(fridge).toContainText(
+    'Drops a fridge on the thickest part of the queue.',
+  );
+  await expect(items.filter({ hasText: 'Long Legs' })).toContainText(
+    'Kick from a quarter further away.',
+  );
+  for (const size of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    await back.press('End');
+    await expect(items.last()).toBeInViewport({ ratio: 1 });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() => guide.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBe(0);
+  }
+  await page.keyboard.press('Escape');
+  await expect(inspect).toBeFocused();
+  await page.getByRole('button', { name: 'Back to the violence' }).click();
+  await runPlaying(page);
+  const current = await furyState(page);
+  expect(current.step).toBe(205);
+  expect(current.perks).toEqual(run.perks);
   expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([]);
 });

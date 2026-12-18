@@ -1,0 +1,133 @@
+.fury-loading,
+.fury-crash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.64rem, 2.56vh, 1.6rem);
+  padding: max(0.9rem, env(safe-area-inset-top))
+    max(0.9rem, env(safe-area-inset-right))
+    max(1.1rem, env(safe-area-inset-bottom))
+    max(0.9rem, env(safe-area-inset-left));
+  background:
+    radial-gradient(#13081b40 1.4px, transparent 1.67px) 0 0 / 7px 7px,
+    radial-gradient(ellipse at center, #712448, #31102f 57%, #1a0b22);
+  color: var(--cream);
+  text-align: center;
+  font-weight: 900;
+}
+
+.fury-loading,
+.fury-crash h1 {
+  font: 400 clamp(1.94rem, min(8.35vw, 8.53vh), 3.8rem)/1.07 var(--display);
+  color: #ffdf6f;
+  text-shadow: 0 0.067em var(--ink);
+  text-wrap: balance;
+}
+
+.fury-loading svg {
+  width: min(70vw, 57vh, 17rem);
+}
+
+.fury-shoe {
+  transform-origin: 50% 73%;
+  animation: fury-anvil 0.39s ease;
+}
+
+@keyframes fury-anvil {
+  from {
+    transform: translateY(-19%) rotate(-20deg);
+  }
+  61% {
+    transform: rotate(4deg);
+  }
+  79% {
+    transform: translateY(-5%) rotate(-3deg);
+  }
+}
+
+.fury-sparks {
+  transform-origin: center 70%;
+  animation: fury-strike 0.18s cubic-bezier(0.13, 1.5, 0.5, 1) 0.22s backwards;
+}
+
+@keyframes fury-strike {
+  from {
+    transform: scale(0.01);
+  }
+}
+
+.fury-crash {
+  overflow: hidden auto;
+  justify-content: safe center;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.fury-crash > * {
+  flex: none;
+}
+
+.fury-crash svg {
+  width: min(17vw, 16vh, 7rem);
+  height: auto;
+  color: #ff799b;
+}
+
+.fury-crash .fury-wire {
+  width: min(72vw, 54vh, 20rem);
+}
+
+.fury-plug {
+  animation: fury-snap 0.42s cubic-bezier(0.15, 1.6, 0.29, 0.93);
+}
+
+.fury-socket {
+  --loose: -12%;
+  animation: fury-snap 0.39s cubic-bezier(0.15, 1.6, 0.29, 0.93);
+}
+
+@keyframes fury-snap {
+  from {
+    transform: translateX(var(--loose, 12%));
+  }
+}
+
+.fury-crash p {
+  width: min(100%, 27rem);
+  font-size: clamp(0.95rem, min(4.4vw, 3vh), 1.25rem);
+  line-height: 1.17;
+  text-wrap: balance;
+}
+
+.fury-salvage {
+  display: grid;
+  width: min(100%, 30rem);
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: clamp(0.65rem, 2.7vw, 1.32rem);
+  margin-top: min(1.2vh, 0.62rem);
+}
+
+.fury-crash .fury-button {
+  min-width: 0;
+  min-height: clamp(46px, 9.8vh, 78px);
+  padding: 0.27em 0.66em 0.44em;
+  line-height: 1;
+  font-size: clamp(1.2rem, min(5.6vw, 4.4vh), 1.7rem);
+}
+
+.fury-crash .fury-play {
+  font-size: clamp(1.48rem, min(7.5vw, 5.35vh), 2.32rem);
+}
+
+.fury-crash :focus-visible {
+  outline-color: #ffe570;
+}
+
+@media (max-height: 390px) {
+  .fury-crash {
+    gap: 0.55rem;
+  }
+}

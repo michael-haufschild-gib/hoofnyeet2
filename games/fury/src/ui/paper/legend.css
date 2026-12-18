@@ -1,0 +1,134 @@
+.fury-poster .fury-charge-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48em;
+  text-align: left;
+  line-height: 1.17;
+  text-wrap: pretty;
+}
+
+.fury-grin {
+  display: flex;
+  flex: none;
+  padding: 0.16em 0.46em 0.21em;
+  border-radius: 70% 70% 45% 45% / 80% 80% 45% 45%;
+  background: #711243;
+  box-shadow:
+    inset 0 -0.18em #ef446b,
+    0 0 0 2px var(--ink);
+}
+
+.fury-grin img {
+  width: 1.2em;
+  height: auto;
+  animation: fury-chatter 0.31s cubic-bezier(0.2, 1.62, 0.32, 1) both;
+}
+
+.fury-grin img:first-child {
+  transform: rotate(-15deg);
+}
+
+.fury-grin img:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.fury-grin img:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.fury-grin img:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.fury-grin img:last-child {
+  transform: rotate(12deg);
+  animation-delay: 240ms;
+}
+
+@keyframes fury-chatter {
+  from {
+    transform: translateY(-42%) rotate(-22deg);
+  }
+}
+
+.fury-poster .fury-back {
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 0 -3px #e3ac71,
+    0 2px var(--ink);
+  padding-bottom: 0.15em;
+}
+
+.fury-poster .fury-back:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px #e3ac71;
+}
+
+.fury-poster :focus-visible {
+  outline: 3px solid #672496;
+  outline-offset: 3px;
+}
+
+@media (max-width: 440px) {
+  .fury-grin {
+    font-size: clamp(0.64rem, 3.17vw, 0.84rem);
+  }
+
+  .fury-poster .fury-charge-tip {
+    gap: 0.68em;
+    padding-inline: 0.22em;
+  }
+
+  .fury-poster .fury-method {
+    text-wrap: balance;
+  }
+
+  .fury-poster h2 img {
+    width: 0.76em;
+  }
+}
+
+@media (max-height: 370px) and (min-width: 481px) {
+  [data-poster='Controls'] .fury-poster {
+    gap: 0.16rem;
+    padding-block: 0.28rem 0.69rem;
+  }
+
+  .fury-poster .fury-back {
+    top: 0.26rem;
+    right: 0.48rem;
+  }
+
+  .fury-poster .fury-replace {
+    font-size: 0.79rem;
+  }
+
+  .fury-poster .fury-method {
+    font-size: 0.84rem;
+    line-height: 1.1;
+  }
+
+  .fury-poster .fury-charge-tip {
+    margin-top: 0.22rem;
+    font-size: 0.82rem;
+  }
+
+  .fury-keys kbd {
+    width: 1.67rem;
+    font-size: 1.15rem;
+  }
+
+  .fury-keys {
+    padding-block: 0.14rem 0.32rem;
+  }
+
+  .fury-bindings li {
+    padding-block: 0.18rem 0.32rem;
+  }
+
+  .fury-bindings h3 {
+    font-size: 1.46rem;
+  }
+}

@@ -30,6 +30,26 @@ export interface FuryKit {
   session: FurySession | null;
 }
 
+// A stylesheet face that failed stays broken after reconnecting. Register a fresh face for this page.
+async function nunito(
+  audio: FuryAudio,
+  weight: '400' | '700' | '900',
+  signal: AbortSignal,
+) {
+  try {
+    await document.fonts.load(weight + ' 16px Nunito');
+  } catch (error) {
+    const report = await audio.files.load(weight, {
+      owner: document.fonts,
+      signal,
+    });
+    if (report.outcome !== 'loaded')
+      throw new Error('Lettering unavailable. Try again.', {
+        cause: report.failed[0] ?? error,
+      });
+  }
+}
+
 /** Hold the first beat until the fight, text and ragdoll code are local. A retry keeps the same plan. */
 export async function prepareFury(
   audio: FuryAudio,
@@ -37,19 +57,21 @@ export async function prepareFury(
   stage?: RenderHost['trackPicture'],
 ): Promise<FuryKit> {
   const art = new FuryArt(audio.files, stage);
+  const lettering = new AbortController();
   try {
     const [physics] = await Promise.all([
       loadPhysics(),
       prepareFight(art, audio, blankFury(o)),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
-      document.fonts.load('400 16px Nunito'),
-      document.fonts.load('700 16px Nunito'),
-      document.fonts.load('900 16px Nunito'),
+      nunito(audio, '400', lettering.signal),
+      nunito(audio, '700', lettering.signal),
+      nunito(audio, '900', lettering.signal),
     ]);
     return { art, audio, physics, session: null };
   } catch (error) {
     // The caller owns no kit yet. Abort other decodes before they acquire a texture.
+    lettering.abort();
     art.dispose();
     throw error;
   }

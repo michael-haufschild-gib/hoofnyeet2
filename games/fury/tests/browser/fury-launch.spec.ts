@@ -248,3 +248,53 @@ test('Again opens 350 ms into the death, ignores a held key and restarts from on
   await runPlaying(page);
   expect((await furyState(page)).seed).toBe(FIFTH_LEVEL.seed);
 });
+
+test('a missing Nunito face blocks a saved launch through held Enter until a fresh Retry restores it', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, {
+    save: { tutorialDone: true, run: FIFTH_LEVEL },
+    boot: { hold: true },
+  });
+  let online = false;
+  let requests = 0;
+  await page.route(
+    (url) => url.pathname === '/fonts/nunito-regular.woff2',
+    (route) => {
+      requests++;
+      return online ? route.continue() : route.fulfill({ status: 404 });
+    },
+  );
+  await page.goto('/');
+  const keep = page.getByRole('button', { name: /Keep kicking.*level 5/ });
+  await keep.focus();
+  const before = await storedFury(page);
+  await page.keyboard.down('Enter');
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  const attempts = requests;
+  expect(attempts).toBeGreaterThan(0);
+
+  online = true;
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(retry).toBeFocused();
+  expect(await storedFury(page)).toBe(before);
+  await page.keyboard.press('Enter');
+  await runPlaying(page);
+  const state = await furyState(page);
+  expect(state.step).toBe(0);
+  expect(state.checkpoint).toEqual(FIFTH_LEVEL);
+  expect(requests).toBeGreaterThan(attempts);
+  const restored = await page.evaluate(() =>
+    [...document.fonts].some(
+      (face) =>
+        face.family.includes('Nunito') &&
+        face.weight.startsWith('400') &&
+        face.status === 'loaded',
+    ),
+  );
+  expect(restored).toBe(true);
+});

@@ -193,6 +193,9 @@ export function FuryLoadError({ onRetry, onQuit }: LoadErrorProps) {
         <MenuButton
           ref={retry}
           className="fury-button fury-play"
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && event.repeat) event.preventDefault();
+          }}
           onClick={onRetry}
         >
           Try again

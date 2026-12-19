@@ -137,7 +137,9 @@ async function begin(
   let run: Run<FuryTypes>;
   try {
     // The run claims the opening before any title cleanup can cancel it.
-    const preparing = prepareFury(audio, options);
+    const mobile = host.platform.deviceClass === 'mobile';
+    const stage = mobile ? host.render.uploads.stageOpening : undefined;
+    const preparing = prepareFury(audio, options, stage);
     show({ kind: 'run', plan, match: null });
     kit = await preparing;
     run = host.start(furyGame(kit, plan.daily, clock, plan.replacing), options);

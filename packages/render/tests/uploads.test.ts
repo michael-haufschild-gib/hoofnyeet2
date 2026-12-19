@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Texture } from 'pixi.js';
+import { Sprite, Texture } from 'pixi.js';
+import { DEVICE_BUDGETS } from '../../core/src/index.ts';
 import { UPLOAD_POLICY } from '../src/index.ts';
 import {
   advance,
+  filePicture,
   flush,
   mockTimers,
   openHost,
@@ -168,5 +170,54 @@ void test('a texture asked for an id that is no picture throws an [AGENT FIX] er
     () => host.scope('page').texture('kick'),
     /\[AGENT FIX\]: kick is not a picture but a catalog audio entry/,
   );
+  host.dispose();
+});
+
+void test('a phone binds opening files under the loader, keeps the full first pose through restore and leaves tight or lost uploads to the draw', async (t) => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 6 * MB },
+  });
+  const { host, budget } = rig;
+  const stage = host.uploads.stageOpening;
+  const memory = () => [budget.used('imageCopies'), budget.used('gpu')];
+  const sky = await filePicture(rig, '/meadow.webp', 1536, 1024, stage);
+  assert.deepEqual(memory(), [8, 6 * MB]);
+  const sprite = host.stage.addChild(new Sprite(sky.texture));
+  const uploads = rig.gl().uploads.length;
+  host.render();
+  assert.equal(rig.gl().uploads.length, uploads);
+  const next = await filePicture(rig, '/sky.webp', 1536, 1024, stage);
+  assert.deepEqual(memory(), [6 * MB + 16, 6 * MB]);
+  assert.equal(sky.files.bitmap('/meadow.webp'), null);
+  assert.equal(next.files.bitmap('/sky.webp')?.width, 1536);
+  next.release();
+  mockTimers(t);
+  const gl = rig.gl();
+  gl.lose();
+  const pending = await filePicture(rig, '/pony.webp', 1536, 1024, stage);
+  assert.equal(pending.files.bitmap('/pony.webp')?.width, 1536);
+  gl.restore();
+  await advance(t);
+  assert.deepEqual(
+    [rig.events, memory()],
+    [
+      ['lost', 'restored'],
+      [6 * MB + 16, 6 * MB],
+    ],
+  );
+  assert.deepEqual(
+    [sky.media, next.media, pending.media].map((m) => m.bitmaps.length),
+    [2, 1, 1],
+  );
+  assert.equal(sky.texture.width, 1536);
+  sprite.texture = pending.texture;
+  sky.release();
+  host.invalidate();
+  host.render();
+  assert.deepEqual(memory(), [8, 6 * MB]);
+  sprite.destroy();
+  pending.release();
+  assert.deepEqual(memory(), [0, 0]);
   host.dispose();
 });

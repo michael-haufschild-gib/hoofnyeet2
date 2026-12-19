@@ -1,3 +1,4 @@
+import { LOAD_POLICY } from '../../../../packages/assets/src/index';
 import { setImmediate } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -275,4 +276,63 @@ void test('an equipped feather arriving after control uses its fitted plate then
     loadout.view.destroy({ children: true });
     art.dispose();
   }
+});
+
+void test('the opening registers each sheet once before control and releases closed bitmaps even when the sky has already been staged', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const options = { seed: 11, tutorial: true };
+  const names = new Set<string>();
+  const { art } = await prepareFury(audio, options, (texture, url, files) => {
+    assert.equal(names.has(url), false);
+    names.add(url);
+    const bitmap = files.bitmap(url);
+    assert.equal(texture.source.resource, bitmap);
+    bitmap?.close();
+  });
+  try {
+    const sky = '/arcade/borrowed-farm-sky.webp';
+    assert.equal(art.get(sky).width, 128);
+    assert.equal(audio.files.bitmap(sky), null);
+    assert.equal(names.has(sky), true);
+    assert.equal(
+      names.size,
+      requests.filter((path) => path.endsWith('.webp')).length,
+    );
+    assert.equal(await art.load(sky), art.get(sky));
+    assert.equal(requests.filter((path) => path === sky).length, 1);
+  } finally {
+    art.dispose();
+  }
+  assert.equal(audio.files.encoded('/arcade/borrowed-farm-sky.webp'), null);
+});
+
+void test('a failed arena after earlier opening uploads releases all image claims and the same plan can retry', async (t) => {
+  const { audio } = await openingRoom(t, 128);
+  const sky = '/arcade/borrowed-farm-sky.webp';
+  const request = globalThis.fetch;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let block = true;
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    block && url === sky ? new Response(null, { status: 404 }) : request(url),
+  );
+  let staged = 0;
+  const play = () =>
+    prepareFury(audio, { seed: 11, tutorial: true }, (_texture, url, files) => {
+      staged++;
+      files.bitmap(url)?.close();
+    });
+  const rejected = assert.rejects(play(), /Illustration unavailable/);
+  await setImmediate();
+  for (const delay of LOAD_POLICY.backoffMs) {
+    t.mock.timers.tick(delay);
+    await setImmediate();
+  }
+  await rejected;
+  assert.ok(staged > 0);
+  assert.equal(audio.files.cpuBytesOf('image'), 0);
+  block = false;
+  const { art } = await play();
+  assert.equal(art.get(sky).width, 128);
+  art.dispose();
+  assert.equal(audio.files.cpuBytesOf('image'), 0);
 });

@@ -23,6 +23,11 @@ export const UPLOAD_POLICY = Object.freeze({
 /** How a group's pictures reach the GPU. */
 export interface UploadQueue<G extends string> {
   /**
+   * Register a loose opening picture before the run starts. On phones
+   * upload and close it as it arrives while the renderer has room.
+   */
+  readonly stageOpening: PictureBank<string, string>['trackPicture'];
+  /**
    * Makes every picture of `group` resident: decoded from the loader (which
    * must hold the group), uploaded, and swapped into its stable texture.
    * Under a loader (`loader: true`) all upload at once, each as soon as the
@@ -55,6 +60,7 @@ export interface UploadQueue<G extends string> {
 export interface UploadHost {
   /** Resolves once the renderer draws; rejects once it failed or was disposed. */
   whenReady(): Promise<void>;
+  drawable(): boolean;
   renderer(): WebGLRenderer;
   /** A texture changed: the stage needs drawing. */
   changed(): void;
@@ -99,6 +105,17 @@ export class Uploads<
     this.host = host;
     this.budget = budget;
   }
+
+  readonly stageOpening: UploadQueue<G>['stageOpening'] = (
+    texture,
+    url,
+    files,
+  ) => {
+    this.bank.trackPicture(texture, url, files);
+    if (!this.host.drawable()) return;
+    this.host.measure();
+    this.bank.prime(texture, this.host.renderer());
+  };
 
   get pendingBytes(): number {
     let total = 0;

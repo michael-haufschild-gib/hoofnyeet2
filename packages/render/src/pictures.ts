@@ -259,6 +259,15 @@ export class PictureBank<Id extends string, G extends string> {
     }
   }
 
+  /** Under the loader, close each phone decode before later files can pile up. */
+  prime(texture: Texture, renderer: WebGLRenderer) {
+    const source = texture.source;
+    if (!(source instanceof FileImage) || !source.uploaded) return;
+    const file = this.loose.get(source);
+    if (file && file.pixels + this.budget.used('gpu') <= this.budget.caps.gpu)
+      renderer.texture.initSource(source);
+  }
+
   /** The stable texture of picture `id`; throws an [AGENT FIX] Error for an id that is no picture. */
   texture(id: Id): Texture {
     return this.picture(id).texture;

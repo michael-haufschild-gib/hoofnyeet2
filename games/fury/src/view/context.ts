@@ -13,6 +13,7 @@ import { ENCORES } from '../sim/types/special';
 import { FuryArt } from './art';
 import { prepareEncores } from './encores/company';
 import { costumePath } from './players/program';
+import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FurySession } from '../session';
 
 /**
@@ -32,10 +33,15 @@ export interface FuryKit {
  * mounted before its clock started: the common pictures and the level's
  * world, the effects and its track, and the display font, once the engine
  * knows its mixer's delay, which the first beat allows for. Resolves the
- * run's kit; the scene frees its pictures when the run ends.
+ * run's kit; the scene frees its pictures when the run ends. On a phone
+ * `stage` can upload a sheet as soon as it decodes under the loader.
  */
-export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
-  const art = new FuryArt(audio.files);
+export async function prepareFury(
+  audio: FuryAudio,
+  o: FuryOptions,
+  stage?: RenderHost['trackPicture'],
+) {
+  const art = new FuryArt(audio.files, stage);
   const s = createFury(o);
   const realm = realmAt(s.route, s.stop);
   try {

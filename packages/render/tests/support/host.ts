@@ -151,6 +151,7 @@ export async function filePicture(
   url: MediaPath,
   width = 1024,
   height = 512,
+  track = host.trackPicture.bind(host),
 ) {
   const media = new FakeMedia().route(url, fakePicture(width, height));
   const files = new AssetLoader(catalog, media);
@@ -162,7 +163,7 @@ export async function filePicture(
   const bitmap = files.bitmap(url);
   assert.ok(bitmap !== null && bitmap.width === width);
   const texture = bitmapTexture(bitmap, url);
-  host.trackPicture(texture, url, files);
+  track(texture, url, files);
   return {
     texture,
     bitmap,

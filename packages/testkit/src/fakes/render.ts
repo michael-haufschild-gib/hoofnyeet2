@@ -66,6 +66,12 @@ export class FakeUploads {
     return this.groups.has(group);
   }
 
+  /** Opening files received under the loader. */
+  openings = 0;
+  readonly stageOpening = () => {
+    this.openings += 1;
+  };
+
   /** Lets every held group() finish. */
   release(): void {
     this.hold = false;

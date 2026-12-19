@@ -62,20 +62,25 @@ export class FuryArt {
   private readonly work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
   private readonly cells = new Map<string, Texture>();
-  private render: RenderHost | null = null;
+  private track: RenderHost['trackPicture'] | undefined;
   private readonly commonOwner = { shared: true };
   private readonly claims = new Map<string, { shared: boolean }>();
 
-  constructor(files: AssetLoader = new AssetLoader(FURY_CATALOG, webMedia())) {
+  constructor(
+    files: AssetLoader = new AssetLoader(FURY_CATALOG, webMedia()),
+    stage?: RenderHost['trackPicture'],
+  ) {
     this.files = files;
+    this.track = stage;
   }
 
-  /** Start applying the host's copy policy before the first sprite binds a sheet. */
+  /** End opening transfers. Held tools may instead arrive with sheets still unregistered. */
   attach(render: RenderHost) {
-    this.render = render;
-    for (const [path, texture] of this.loaded)
-      if (isMediaPath(path))
-        render.trackPicture(texture, furyMediaPath(path), this.files);
+    if (!this.track)
+      for (const [path, texture] of this.loaded)
+        if (isMediaPath(path))
+          render.trackPicture(texture, furyMediaPath(path), this.files);
+    this.track = render.trackPicture.bind(render);
   }
 
   /**
@@ -121,7 +126,7 @@ export class FuryArt {
       texture.source.mipmapFilter = 'linear';
     }
     this.loaded.set(path, texture);
-    this.render?.trackPicture(texture, url, this.files);
+    this.track?.(texture, url, this.files);
     return texture;
   }
 
@@ -303,7 +308,7 @@ export class FuryArt {
   /** Releases every picture this run loaded, once its renderer is gone. */
   dispose() {
     this.work.abort();
-    this.render = null;
+    this.track = undefined;
     for (const texture of this.cells.values()) texture.destroy(false);
     for (const texture of this.loaded.values()) texture.destroy(true);
     this.cells.clear();

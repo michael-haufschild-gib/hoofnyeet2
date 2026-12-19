@@ -88,6 +88,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
       this.bank,
       {
         whenReady: () => this.whenDrawable(),
+        drawable: () => this.drawable(),
         renderer: () => this.gpu.renderer,
         changed: () => this.invalidate(),
         measure: () => this.measure(),

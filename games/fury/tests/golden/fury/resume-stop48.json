@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 47,
+    "rules": 48,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,22 +82,60 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 47,
-      "from": 46,
-      "reason": "Debut Jewish Space Laser on the first earned special at level 20, independent of special usage, then keep it in the rotation.",
-      "summary": {},
+      "rules": 48,
+      "from": 47,
+      "reason": "Bank Rage from Perfect hits and combos until Rampage, including across missed kicks, damage and saves. Reward a boss shot kicked back in Rampage with two damage while AUTO rests.",
+      "summary": { "score": [10608810, 10697160] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 46,
+        "baselineRules": 47,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
+          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.97,
+            "lo": 0.89,
+            "hi": 0.965
+          },
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 0.96,
+            "lo": 0.85,
+            "hi": 0.935
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.96,
+            "lo": 0.845,
+            "hi": 0.93
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.95,
+            "lo": 0.83,
+            "hi": 0.92
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.95,
+            "lo": 0.83,
+            "hi": 0.915
+          }
+        ]
       }
     }
   },
   "bot": { "name": "perfect", "until": 49 },
   "summary": {
     "stops": 1,
-    "score": 10608810,
+    "score": 10697160,
     "deaths": 0,
     "coins": 14091,
     "end": 5277,
@@ -187,16 +225,16 @@
     [3600, "cd218c8b97010a4e", "ed81acd464f3876c"],
     [3720, "75243cf483c72d7c", "e2279bc56562d47e"],
     [3840, "3d7af0d07e480d94", "4e7667b0c62bdc24"],
-    [3960, "a782909b2663b75c", "e7afe0809894dbfc"],
-    [4080, "8b5e9082af19fedc", "b2b18488342cd39c"],
-    [4200, "c5be2014caba610c", "95b5f4fddb2e342e"],
-    [4320, "2dc705c4d386d5ec", "ed9dd7dd4463190a"],
-    [4440, "65418e90202b460c", "e894b60fe5376096"],
-    [4560, "4809ed12255f1944", "c6d4bff6d9865ab8"],
-    [4680, "ca6ba0f843cbbb8c", "0d284e75b0a83cbc"],
-    [4800, "3c3d75de712d26a8", "741638a5c04d5548"],
-    [4920, "403b008a7ce7f07c", "741638a5c04d5548"],
-    [5040, "b3558cf9c51ae38a", "741638a5c04d5548"],
-    [5160, "87d17b5f81866d3e", "160cfb1c25ccabfc"]
+    [3960, "c664a524823430ac", "e7afe0809894dbfc"],
+    [4080, "209e95439d927f58", "b2b18488342cd39c"],
+    [4200, "70c22a062568c50c", "95b5f4fddb2e342e"],
+    [4320, "773ff78c54f1f23c", "ed9dd7dd4463190a"],
+    [4440, "ede976c7593b4c44", "72cd7bf97979e1d6"],
+    [4560, "0cc3d1a74bbba5d2", "c6d4bff6d9865ab8"],
+    [4680, "b2613eb017eeb9dc", "fdeae6ef4a87b33a"],
+    [4800, "1fbd2126ebb9ea58", "741638a5c04d5548"],
+    [4920, "50eda7829f53dc1c", "741638a5c04d5548"],
+    [5040, "085bec11e231579a", "741638a5c04d5548"],
+    [5160, "600495e7b84a0bce", "160cfb1c25ccabfc"]
   ]
 }

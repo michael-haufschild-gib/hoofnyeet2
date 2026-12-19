@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseFurySave } from '../../src/save/save';
+import { readFileSync } from 'node:fs';
+import { decodeSave, encodeSave } from '../../../../packages/core/src/index';
+import { defaultFurySave, FURY_SAVE, parseFurySave } from '../../src/save/save';
 import { standardRoute } from '../../src/sim/content/realms';
 import { checkpointOf } from '../../src/sim/fresh';
 import { FEATS } from '../../src/sim/gear/feats';
@@ -80,4 +82,46 @@ void test('a malformed save grants only the machine levels and single perks the 
     'honk',
     'honk',
   ]);
+});
+
+void test('a version five win without a Rage bank keeps its stop and score in version six', () => {
+  const old = readFileSync(
+    new URL('../fixtures/fury-save-v5.json', import.meta.url),
+    'utf8',
+  );
+  const loaded = decodeSave(FURY_SAVE, () => old);
+  assert.equal(loaded.from, 'migrated');
+  const current = encodeSave(FURY_SAVE, loaded.value);
+  assert.equal(JSON.parse(current).version, 6);
+  const resume = decodeSave(FURY_SAVE, () => current).value.run;
+  assert.equal(resume?.stop, 1);
+  assert.equal(resume?.tally.score, 28120);
+  assert.equal(createFury({ seed: 11, resume }).meter.rage, 0);
+});
+
+void test('Continue and Again restore the exact Rage bank earned before the level started', () => {
+  const s = createFury({ seed: 11 });
+  s.meter.rage = 0.73125;
+  const bank = checkpointOf(s, 'next');
+  const save = encodeSave(FURY_SAVE, { ...defaultFurySave(), run: bank });
+  const resumed = decodeSave(FURY_SAVE, () => save).value.run;
+  const next = createFury({ seed: 11, resume: resumed });
+  assert.equal(next.meter.rage, 0.73125);
+  assert.deepEqual(next.checkpoint, bank);
+  assert.equal(
+    createFury({ seed: 11, resume: next.checkpoint }).meter.rage,
+    0.73125,
+  );
+});
+
+void test('invalid or full saved Rage never grants a free Rampage or loses the rest of a run', () => {
+  const s = createFury({ seed: 11 });
+  for (const rage of [-1, 0, 1, 77, '0.45', null]) {
+    const resume = parseFurySave(
+      JSON.stringify({ run: { ...checkpointOf(s, 'next'), rage } }),
+    ).run;
+    assert.equal(resume?.stop, 1);
+    assert.equal(resume?.rage, undefined);
+    assert.equal(createFury({ seed: 11, resume }).meter.rage, 0);
+  }
 });

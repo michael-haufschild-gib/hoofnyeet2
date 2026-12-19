@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { rampage } from '../../src/sim/combat/slay';
 import { trickAfter } from '../../src/sim/gear/tricks';
 import { createFury } from '../../src/sim/sim';
-import { perfectBot, recordFury } from '../support/fury-bot';
+import { doubleThumbBot, perfectBot, recordFury } from '../support/fury-bot';
 import {
   furyState,
   runPlaying,
@@ -62,6 +62,33 @@ test('either thumb hits the full width special and the lane taps still kick afte
   await page.touchscreen.tap(80, 346);
   await seekTick(page, 8);
   expect((await applied(page)).slice(6)).toEqual(['S', 'R', 'L']);
+});
+
+test('a level 25 two-thumb mash earns nine seconds of Rampage despite more misses than Perfect kicks', async ({
+  context,
+  page,
+}) => {
+  const seed = 11;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 24 };
+  const run = recordFury(
+    { seed, resume },
+    doubleThumbBot,
+    (s) => rampage(s) || s.phase === 'clear',
+  );
+  await prepare(context, {
+    save: { tutorialDone: true, run: resume },
+    boot: { hold: true, seed },
+  });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, run.end, tapsIn(run));
+  const s = await furyState(page);
+  expect(s.stop).toBe(24);
+  expect(s.phase).toBe('wave');
+  expect(s.tally.whiffs).toBeGreaterThan(s.tally.perfects);
+  expect(s.tally.tricks).toBeGreaterThan(0);
+  expect(s.meter.until - s.time).toBeCloseTo(9, 5);
+  expect(s.meter.rage).toBe(0);
 });
 
 interface Painted {

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 47,
+    "rules": 48,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,15 +42,53 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 47,
-      "from": 46,
-      "reason": "Debut Jewish Space Laser on the first earned special at level 20, independent of special usage, then keep it in the rotation.",
+      "rules": 48,
+      "from": 47,
+      "reason": "Bank Rage from Perfect hits and combos until Rampage, including across missed kicks, damage and saves. Reward a boss shot kicked back in Rampage with two damage while AUTO rests.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 46,
+        "baselineRules": 47,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
+          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.97,
+            "lo": 0.89,
+            "hi": 0.965
+          },
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 0.96,
+            "lo": 0.85,
+            "hi": 0.935
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.96,
+            "lo": 0.845,
+            "hi": 0.93
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.95,
+            "lo": 0.83,
+            "hi": 0.92
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.95,
+            "lo": 0.83,
+            "hi": 0.915
+          }
+        ]
       }
     }
   },
@@ -91,13 +129,13 @@
     [1080, "eab3d753e37c295e", "62172a06f7133460"],
     [1200, "77cc86c9ed8ba2ac", "c9af8d078aee3290"],
     [1320, "f25ed5195fbca83a", "a65d2a5893093dcc"],
-    [1440, "365b513b5c396a76", "16da4e74dee489bc"],
-    [1560, "ebf61614bacf6e3c", "5f4cac585ccc4ca4"],
-    [1680, "1c4d558665316284", "87ac81e05f85a33c"],
-    [1800, "3129fd14d98dc5cc", "32f9b5a6c6cdcb04"],
-    [1920, "5edf0ac7c7d82dae", "2527071d7d9e4ab4"],
-    [2040, "e37be26b0a8db084", "d70384ed049bfdea"],
-    [2160, "23ef03920ad17754", "12de6967fc4fb14c"],
-    [2280, "3e8b14f26722b710", "df1078f7ed18b24e"]
+    [1440, "187df11e5f696780", "16da4e74dee489bc"],
+    [1560, "ed0bc20c6212dfdc", "5f4cac585ccc4ca4"],
+    [1680, "b93fab9acb44d008", "87ac81e05f85a33c"],
+    [1800, "c1ca89e756cb00ba", "32f9b5a6c6cdcb04"],
+    [1920, "1ac6bcdaf4e5c948", "2527071d7d9e4ab4"],
+    [2040, "bc3896daffdc0fd4", "d70384ed049bfdea"],
+    [2160, "028c9f4dfa8836ca", "12de6967fc4fb14c"],
+    [2280, "69e09dff534c3dae", "df1078f7ed18b24e"]
   ]
 }

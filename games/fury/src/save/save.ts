@@ -133,6 +133,11 @@ function readOrbitals(tally: Tally, source: object, stop: number) {
   if (carried || unlocked) tally.orbitalAt = slot;
 }
 
+function bankedRage(value: object) {
+  const rage: unknown = Reflect.get(value, 'rage');
+  return typeof rage === 'number' && rage > 0 && rage < 1 ? { rage } : {};
+}
+
 function runOf(source: object): Checkpoint | null {
   const value: unknown = Reflect.get(source, 'run');
   if (typeof value !== 'object' || value === null) return null;
@@ -153,6 +158,7 @@ function runOf(source: object): Checkpoint | null {
     seed: count(value, 'seed', 1),
     stop,
     tries: count(value, 'tries', 0),
+    ...bankedRage(value),
     perks: perksOf(Reflect.get(value, 'perks')),
     tally: totals,
   };
@@ -245,10 +251,17 @@ function fromVersionFour(raw: unknown) {
   return save;
 }
 
+/** Empty at the last checkpoint in old saves, which never recorded a partial gauge. */
+function fromVersionFive(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.rage;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 5,
+  version: 6,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -256,6 +269,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     2: fromVersionTwo,
     3: fromVersionThree,
     4: fromVersionFour,
+    5: fromVersionFive,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

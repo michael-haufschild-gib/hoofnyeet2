@@ -44,10 +44,8 @@ const RETURNING = { tutorialDone: true, runs: 3 };
 /** A saved run's totals before it has done anything: a fresh run's. */
 const FRESH_TALLY = createFury({ seed: SEED }).tally;
 /**
- * A saved run of seed 1 at its seventh world holding Boiling Point (RAGE
- * builds half as fast again), where the perfect bot reaches a rampage at
- * the boss without a perk screen on the way: a run's rage starts empty at
- * each level it resumes, and no seed's perfect first world fills it.
+ * This level seven save has no banked Rage. Boiling Point lets the
+ * perfect bot fill a whole bar without leaving the fight.
  */
 const RAGING: Checkpoint = {
   seed: 1,

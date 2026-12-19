@@ -1,0 +1,39 @@
+{
+  "version": 5,
+  "data": {
+    "best": 28120,
+    "bestCombo": 12,
+    "bestWorlds": 1,
+    "coins": 42,
+    "runs": 0,
+    "kills": 16,
+    "tutorialDone": true,
+    "music": true,
+    "effects": true,
+    "daily": null,
+    "run": {
+      "seed": 11,
+      "stop": 1,
+      "tries": 0,
+      "perks": [],
+      "tally": {
+        "score": 28120,
+        "combo": 0,
+        "bestCombo": 12,
+        "kills": 16,
+        "perfects": 12,
+        "hits": 12,
+        "whiffs": 0,
+        "coins": 42,
+        "bosses": 1,
+        "spared": 0,
+        "monstered": 0,
+        "deaths": 0,
+        "hurts": 0,
+        "tricks": 2,
+        "style": 3
+      }
+    },
+    "feats": ["stamp:farm", "grade:farm:S", "paste", "flawless"]
+  }
+}

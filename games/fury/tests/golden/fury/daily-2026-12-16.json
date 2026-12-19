@@ -2,32 +2,78 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 47,
+    "rules": 48,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 47,
-      "from": 46,
-      "reason": "Debut Jewish Space Laser on the first earned special at level 20, independent of special usage, then keep it in the rotation.",
-      "summary": {},
+      "rules": 48,
+      "from": 47,
+      "reason": "Bank Rage from Perfect hits and combos until Rampage, including across missed kicks, damage and saves. Reward a boss shot kicked back in Rampage with two damage while AUTO rests.",
+      "summary": {
+        "coins": [115, 116],
+        "end": [7384, 7512],
+        "levelSeconds": [
+          [24.025, 27.008333333333333],
+          [24.025, 28.075]
+        ],
+        "score": [51050, 52590]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 46,
+        "baselineRules": 47,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
+          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.97,
+            "lo": 0.89,
+            "hi": 0.965
+          },
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 0.96,
+            "lo": 0.85,
+            "hi": 0.935
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.96,
+            "lo": 0.845,
+            "hi": 0.93
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.95,
+            "lo": 0.83,
+            "hi": 0.92
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.95,
+            "lo": 0.83,
+            "hi": 0.915
+          }
+        ]
       }
     }
   },
   "bot": { "name": "perfect", "until": 2 },
   "summary": {
     "stops": 2,
-    "score": 51050,
+    "score": 52590,
     "deaths": 0,
-    "coins": 115,
-    "end": 7384,
-    "levelSeconds": [24.025, 27.008333333333333]
+    "coins": 116,
+    "end": 7512,
+    "levelSeconds": [24.025, 28.075]
   },
   "inputs": [
     [529, "L"],
@@ -62,9 +108,11 @@
     [6401, "L"],
     [6623, "R"],
     [6754, "R"],
-    [7169, { "pick": 0 }]
+    [6795, "L"],
+    [6882, "R"],
+    [7297, { "pick": 0 }]
   ],
-  "end": 7384,
+  "end": 7512,
   "checks": [
     [0, "412a795080538ef4", "7ce3bb87b323eb42"],
     [120, "f59593c2eb6916c0", "741638a5c04d5548"],
@@ -96,37 +144,38 @@
     [3240, "3007e86fa2d8060e", "741638a5c04d5548"],
     [3360, "c9a9352369fab5e6", "5db6d653183b9a6a"],
     [3480, "ce3e6defe88bad7a", "741638a5c04d5548"],
-    [3600, "1d112c06c1c0a504", "f640664bf190b1c0"],
-    [3720, "09584e93aa26582c", "aad17f481c378d6c"],
-    [3840, "4328a9f7f2e4381a", "9f7e944b065c7b18"],
-    [3960, "21c7787c2bb2a47c", "dce167e3ae527d50"],
-    [4080, "e7ee0bdaa01306a0", "42596677be152c20"],
-    [4200, "1f8ae8a86a22d6d4", "45e9a87f8c81aac4"],
-    [4320, "23805c0e1d94518c", "741638a5c04d5548"],
-    [4440, "d5f3d5240d3b510c", "741638a5c04d5548"],
-    [4560, "e314ebfdf8c78fd2", "ab02d0f2893f1ca4"],
-    [4680, "011ec8cfd5d05da2", "b19e136def6922f8"],
-    [4800, "fb91b5ab7f1326ca", "ca586ed1d66b28ac"],
-    [4920, "177fe3ec9dc247bc", "ccaa3199831a1994"],
-    [5040, "5a0789757ce25d40", "f7168524836323ec"],
-    [5160, "cf9ff43b5e1ba30c", "e3f734a1c8b2857c"],
-    [5280, "cf38cbb6aaeb1a10", "481768ee82d361e8"],
-    [5400, "d5dd561026038aa4", "741638a5c04d5548"],
-    [5520, "a0b76a7cf78c8c7c", "741638a5c04d5548"],
-    [5640, "a558ee93840494c4", "263a910d0e2c583a"],
-    [5760, "e7de38b4f560436c", "62de76bd61465d72"],
-    [5880, "7379f32f47f2a21a", "a5afb03edd62f71c"],
-    [6000, "f49375c4a9572e2c", "0d64550a2ad19610"],
-    [6120, "a4cb0c6ab933029c", "753df76ee0e9d104"],
-    [6240, "f441d5626d237828", "f301785d8d2c793a"],
-    [6360, "f8c54b0185e58108", "f4e49f558d952a86"],
-    [6480, "982656d3614f6684", "431dd86d08cc2ab4"],
-    [6600, "78cce9477f1eb26e", "4f62171b47d0d982"],
-    [6720, "23efbec2a6fabf7c", "27c2e0be53cca634"],
-    [6840, "2a63ffaaf4615848", "1b9398e633eee39c"],
-    [6960, "45580492650af4b8", "741638a5c04d5548"],
-    [7080, "247975c102b24db4", "741638a5c04d5548"],
-    [7200, "d6e3472719e3207e", "3ef9e84fa4e88986"],
-    [7320, "ebf892a1814d92ea", "741638a5c04d5548"]
+    [3600, "ce6857b939fdcbea", "f640664bf190b1c0"],
+    [3720, "7b763ac22b82dfb8", "aad17f481c378d6c"],
+    [3840, "1d8399443c85bc6c", "9f7e944b065c7b18"],
+    [3960, "5c5da7873045945c", "dce167e3ae527d50"],
+    [4080, "67d78133837a48fe", "42596677be152c20"],
+    [4200, "49c58127f8370926", "45e9a87f8c81aac4"],
+    [4320, "2aaa2ca1a382210e", "741638a5c04d5548"],
+    [4440, "ee79577f867978a2", "741638a5c04d5548"],
+    [4560, "95e4b40cc59008bc", "ab02d0f2893f1ca4"],
+    [4680, "30c1ac2f9244d92a", "b19e136def6922f8"],
+    [4800, "85cda6572621710a", "ca586ed1d66b28ac"],
+    [4920, "f055f04ec945798c", "ccaa3199831a1994"],
+    [5040, "196b0f0335a2a246", "f7168524836323ec"],
+    [5160, "c68234071b3f29ce", "e3f734a1c8b2857c"],
+    [5280, "54692abbcf587d6e", "481768ee82d361e8"],
+    [5400, "388d706b74995ca8", "741638a5c04d5548"],
+    [5520, "e58039a32deec53c", "741638a5c04d5548"],
+    [5640, "4b4b52b67e04858c", "263a910d0e2c583a"],
+    [5760, "0ba2aa50f7030db4", "62de76bd61465d72"],
+    [5880, "41c85c557d3669e8", "a5afb03edd62f71c"],
+    [6000, "cb9af8ec4584d21c", "0d64550a2ad19610"],
+    [6120, "e4ef9f4669affabc", "753df76ee0e9d104"],
+    [6240, "4a5ff0c3f9e907e8", "f301785d8d2c793a"],
+    [6360, "03d5cfcc35c9865c", "f4e49f558d952a86"],
+    [6480, "78c17c21935deb2a", "431dd86d08cc2ab4"],
+    [6600, "260169d782fa8a20", "4f62171b47d0d982"],
+    [6720, "329f2602b9310fcc", "a001aae7de2851d2"],
+    [6840, "1cc49eb04f43c9f4", "812fc6d52912abee"],
+    [6960, "ecbb406fd24b7f04", "44633bda8113e10c"],
+    [7080, "b6e17ad061637b94", "741638a5c04d5548"],
+    [7200, "6919dbb25d160c18", "741638a5c04d5548"],
+    [7320, "32af1ab18ea93752", "7dd94dfb74a5b646"],
+    [7440, "b0df5c5fa70141e6", "741638a5c04d5548"]
   ]
 }

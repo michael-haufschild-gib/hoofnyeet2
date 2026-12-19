@@ -70,6 +70,11 @@ export function bookOrbital(tally: Tally, stop: number) {
   tally.orbitalAt = (tally.lastSpecial?.uses ?? 0) + (held ? 1 : 0);
 }
 
+// Omit an empty meter so checkpoints without a bank still compare equal across tabs.
+function rageBank(rage = 0) {
+  return rage > 0 ? { rage } : {};
+}
+
 /** Retry the current stop or bank the next one before the travel animation. */
 export function checkpointOf(
   s: FuryState,
@@ -84,6 +89,7 @@ export function checkpointOf(
     seed: s.seed,
     stop,
     tries: 0,
+    ...rageBank(s.meter.rage),
     perks,
     tally,
   };
@@ -116,7 +122,7 @@ export function advanceFuryStop(s: FuryState) {
 
 /** A run standing at the top of a level, before any music has been cued. */
 export function blankFury(options: FuryOptions): FuryState {
-  const from = options.resume ?? null;
+  const from = options.resume;
   const stop = from?.stop ?? 0;
   const perks = withCrew(from?.perks ?? options.perks ?? [], stop);
   const tally = from ? { ...from.tally, combo: 0 } : zeroTally();
@@ -161,7 +167,7 @@ export function blankFury(options: FuryOptions): FuryState {
     tally,
     meter: {
       meter: mods.headStart,
-      rage: 0,
+      rage: from?.rage ?? 0,
       until: 0,
       armed: false,
       weapon: pickSuper(stop, 0),
@@ -179,6 +185,7 @@ export function blankFury(options: FuryOptions): FuryState {
       seed: options.seed,
       stop,
       tries,
+      ...rageBank(from?.rage),
       perks: [...perks],
       tally: { ...tally },
     },

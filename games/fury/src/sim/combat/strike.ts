@@ -160,7 +160,9 @@ export function kickShot(s: FuryState, e: Enemy, grade: Grade, cause: Cause) {
     kind: 'boss',
     returned: e.uid,
   });
-  wound(s, thrower, 1, 'return', grade, 2);
+  // AUTO rests during Rampage. A hoofed return hits as hard as a direct Perfect.
+  const damage = cause === 'rampage' ? 2 : 1;
+  wound(s, thrower, damage, 'return', grade, 2);
 }
 
 /** Splashes waiting on every directly hit victim of a swing. */

@@ -151,3 +151,57 @@ void test('the level 30 Spikes and Aftershock build still clears by aiming but c
   assert.equal(aimed.phase, 'clear');
   assert.ok(aimed.tally.hits > 10);
 });
+
+void test('alternating empty kicks break the chain but keep every Perfect in the Rage bar', () => {
+  const s = track();
+  at(s, 12);
+  connect(s);
+  const bank = s.meter.rage;
+  assert.equal(s.tally.perfects, 1);
+  assert.ok(bank > 0);
+  for (let n = 0; n < 20; n++) {
+    at(s, 36 + 24 * n);
+    resolveTap(s, n % 2 === 0 ? -1 : 1);
+    assert.equal(s.meter.rage, bank);
+  }
+  assert.equal(s.tally.combo, 0);
+  assert.deepEqual(s.tape, []);
+  assert.equal(s.tally.whiffs, 20);
+  at(s, 560);
+  connect(s);
+  assert.equal(s.meter.rage, bank * 2);
+});
+
+void test('taking a hit ends the combo but leaves the earned Rage intact', () => {
+  const s = track();
+  at(s, 12);
+  connect(s);
+  const bank = s.meter.rage;
+  const hearts = s.pony.hearts;
+  at(s, 84);
+  cross(s);
+  assert.equal(s.pony.hearts, hearts - 1);
+  assert.equal(s.tally.combo, 0);
+  assert.equal(s.meter.rage, bank);
+});
+
+void test('a plain good hit pays the combo counter without filling Rage on its own', () => {
+  const s = track();
+  at(s, 20);
+  marchingSheep(s, s.time + 0.135, 1);
+  resolveTap(s, 1);
+  assert.equal(s.pony.lastKick.grade, 'good');
+  assert.equal(s.tally.combo, 1);
+  assert.equal(s.meter.rage, 0);
+});
+
+void test('Wedding Crasher lends six seconds of Rampage without spending an unfinished Rage bar', () => {
+  const s = createFury({ seed: 11, perks: ['vows'] });
+  s.meter.rage = 0.83;
+  standStill(s, 1.5);
+  assert.ok(s.meter.until > s.time);
+  assert.equal(s.meter.rage, 0.83);
+  standStill(s, 7.5);
+  assert.equal(s.meter.until, 0);
+  assert.equal(s.meter.rage, 0.83);
+});

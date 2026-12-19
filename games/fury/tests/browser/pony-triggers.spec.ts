@@ -173,12 +173,12 @@ test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly t
   ).toEqual([
     [2826, 9, 10],
     [6376, 9, 10],
-    [9796, 24, 25],
+    [9808, 24, 25],
   ]);
   expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
     [2826, 2994],
     [6376, 6544],
-    [9796, 9964],
+    [9808, 9976],
   ]);
 });
 
@@ -190,13 +190,13 @@ test("PonyMoves on the perfect bot's seed 11 run rears in victory when each boss
   );
   expect(spans(timeline, (at) => at.act === 'victory')).toEqual([
     [3350, 3566],
-    [7441, 7657],
+    [7313, 7529],
   ]);
   const gallop = spans(timeline, (at) => at.stance === 'gallop');
   expect(gallop).toEqual(spans(timeline, (at) => at.phase === 'travel'));
   expect(gallop).toEqual([
     [3705, 3919],
-    [7796, 8010],
+    [7668, 7882],
   ]);
 });
 

@@ -431,6 +431,8 @@ export interface Checkpoint {
   stop: number;
   /** Deaths on this level so far. Enough of them earn some pity. */
   tries: number;
+  /** Earned fraction of the next Rampage at the start of the level. */
+  rage?: number;
   perks: PerkId[];
   tally: Tally;
 }

@@ -226,7 +226,7 @@ void test('a ten-tick hitch keeps the Sun’s own disc in the burst and a reset 
   assert.equal(cast.headliner(host.uid)?.destroyed, false);
 });
 
-void test('one Rampage kick returns both toasts and leaves the untouched eggs to burst at the pony', (t) => {
+void test('one Rampage kick returns both toasts for double damage and leaves the untouched eggs to burst at the pony', (t) => {
   const { cast, pony, lane, extras, show, flung } = counterStage(t);
   const { s, host } = bossBout(17, 820);
   const first = bossLaunch(s, host);
@@ -242,7 +242,7 @@ void test('one Rampage kick returns both toasts and leaves the untouched eggs to
     if (ev.type === 'hit') cast.contact(pony, s, ev);
     if (ev.type === 'kill') stageKnockout(show, ev, s);
   }
-  assert.equal(host.hp, hp - 2);
+  assert.equal(host.hp, hp - 4);
   cast.update(s, s.time, STEP, 290);
   cast.blows.update(s.time + 0.06, 290);
   const rounds = lane.getChildrenByLabel('counter round');

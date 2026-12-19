@@ -83,10 +83,9 @@ export function stokeMeter(s: FuryState, amount: number) {
   s.events.push({ type: 'armed', weapon: power.weapon });
 }
 
-/** Starts a rampage that lasts `seconds`. */
+/** A free Wedding Crasher opening leaves the earned charge for later. */
 export function startRampage(s: FuryState, seconds: number) {
   const power = s.meter;
-  power.rage = 0;
   power.stretch = 0;
   delete power.passenger;
   s.tape.length = 0;
@@ -118,7 +117,9 @@ export function stokeRage(s: FuryState, amount: number) {
   if (rampage(s)) return;
   const eager = 1 + 2 / (1 + s.stop);
   power.rage = Math.min(1, power.rage + amount * eager * s.mods.rageGain);
-  if (power.rage >= 1) startRampage(s, RAMPAGE_TIME * s.mods.furyTime);
+  if (power.rage < 1) return;
+  power.rage = 0;
+  startRampage(s, RAMPAGE_TIME * s.mods.furyTime);
 }
 
 /** A prize after the pony's coin multiplier, as paid and announced. */
@@ -246,12 +247,11 @@ export function slay(
   if (BOWLED.includes(cause)) stokeRage(s, 0.014);
 }
 
-/** Ends a streak, and costs the style a sloppy moment deserves. */
+/** Break the streak and trick pattern. Banked Rage survives a broken combo. */
 export function breakCombo(s: FuryState) {
   if (s.tally.combo >= 5) s.events.push({ type: 'broken', n: s.tally.combo });
   s.tally.combo = 0;
   s.tape.length = 0;
-  if (!rampage(s)) s.meter.rage = Math.max(0, s.meter.rage - 0.2);
 }
 
 const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 300, 400, 500];

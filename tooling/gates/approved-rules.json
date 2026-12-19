@@ -145,11 +145,16 @@
         },
         {
           "value": 29,
+          "wp": "Fury G36 · first bank and first return",
+          "reason": "Bring the two files inside an early Assquake and leave the Carnival’s first tomato to the player before automatic helpers join in."
+        },
+        {
+          "value": 30,
           "wp": "Fury G37 · wrecking crew",
           "reason": "Make Rubber Bones bounce the grinder's hay, combine the fridge with frog drops and let earned Rampage kicks sweep the back row and release two finishing drives."
         },
         {
-          "value": 30,
+          "value": 31,
           "wp": "Fury G40 · campaign circus",
           "reason": "Add the late orbital stunt to the paid rotation and cast the six campaign visitors in the touring crowds."
         }

@@ -56,6 +56,8 @@ function openingBeat(s: FuryState, expected: number, portrait: boolean) {
   return !portrait && crowded ? 'stunt' : 'title';
 }
 
+const LESSON_TIME = 1.2;
+
 type Wing = keyof Layout['sky']['wings'];
 
 /** Use the empty nameplate, or the gap under the far plate at a double bill. */
@@ -109,7 +111,9 @@ export class Banner {
   /** The move keeps its own bill, even if the lesson has not painted yet. */
   private carryLesson(card: Card) {
     const prior = this.reminder;
-    this.reminder = card.lesson ? { line: card.lesson, left: 1.2 } : null;
+    this.reminder = card.lesson
+      ? { line: card.lesson, left: LESSON_TIME }
+      : null;
     if (!prior || !card.move || !card.sub || this.age >= prior.left)
       return card;
     prior.left -= this.age;
@@ -170,14 +174,23 @@ export class Banner {
     if (late > 0 && late < dt) this.age = late;
   }
 
-  /** Keep the double somersault and the mushroom's grin clear of lettering. */
-  private get yieldsToStunt() {
-    return this.card?.minor || this.card?.move;
+  /** Only a live instruction gets the sky during the flips and the mushroom's grin. */
+  private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
+    if (stunt) {
+      // An announcement can wait. A move that has already landed cannot.
+      if (this.card?.minor || this.card?.move) this.age = this.span;
+      if (s.phase === 'wave') {
+        if (!this.card?.lesson) return false;
+        this.span = Math.min(this.span, LESSON_TIME);
+        this.age += dt;
+        return this.age < this.span;
+      }
+    }
+    return this.roll(s, portrait, dt);
   }
 
   /** On shallow stages the opening stunt crosses the title's entire lane. */
-  private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
-    if (stunt && this.yieldsToStunt) this.age = this.span;
+  private roll(s: FuryState, portrait: boolean, dt: number) {
     if (this.age === 0) this.wing = bankBill(s, this.card);
     if (this.age < this.span && this.card?.billing) {
       const beat = openingBeat(s, this.card.billing, portrait);

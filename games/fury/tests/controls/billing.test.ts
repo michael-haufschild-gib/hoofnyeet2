@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { createFury } from '../../src/sim/sim';
+import { announceLevel, directShow } from '../../src/view/showrunner';
 import { wound } from '../../src/sim/combat/blast';
 import { STEP } from '../../src/sim/tuning';
 import { directCombat } from '../../src/view/director';
@@ -274,4 +276,61 @@ void test('the first wave of the third tour teaches the matching helmet and leav
       ['WAVE 2/2', undefined],
     ],
   );
+});
+
+void test('a resumed level leaves both flips and the mushroom clear before finishing its rule notice', (t) => {
+  letteringCanvas(t);
+  const seed = 8699;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 31 };
+  const s = createFury({ seed, resume });
+  while (s.phase === 'intro') playButtons(s);
+  const short = standsLayout(568, 320);
+  const tall = standsLayout(320, 568);
+  for (const underway of [false, true]) {
+    const banner = new Banner();
+    t.after(() => banner.view.destroy({ children: true }));
+    announceLevel({ banner } as Show, s, true);
+    const title = () => posterLines(banner.view.children)[0]?.text;
+    banner.update(s, tall, 1.4);
+    assert.equal(title(), 'LEVEL 32');
+    if (underway) {
+      banner.update(s, tall, 0.24);
+      assert.equal(title(), 'MADNESS ×9');
+    } else {
+      banner.show({ title: 'WOODCHIPPER', move: 'auto' });
+    }
+    for (const screen of [tall, short, tall]) {
+      banner.update(s, screen, 0.9, true);
+      assert.equal(banner.speaking, false);
+      assert.equal(banner.room(s), 'wave');
+    }
+    banner.update(s, tall, STEP);
+    assert.equal(title(), 'MADNESS ×9');
+    banner.update(s, tall, 1.72);
+    assert.equal(banner.speaking, false);
+  }
+});
+
+void test('the first braced helmet lesson yields to a flip once its instruction has been readable', (t) => {
+  letteringCanvas(t);
+  const seed = 8699;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 24 };
+  const s = createFury({ seed, resume });
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  const show = { banner } as Show;
+  while (s.phase === 'intro') {
+    for (const ev of playButtons(s))
+      if (ev.type === 'wave') directShow(show, s, ev);
+  }
+  const layout = standsLayout(1280, 720);
+  banner.update(s, layout, 1.6);
+  assert.equal(
+    posterLines(banner.view.children)[1]?.text,
+    'WAIT FOR THE ARROW.',
+  );
+  banner.update(s, layout, STEP, true);
+  assert.equal(banner.speaking, false);
+  banner.update(s, layout, STEP);
+  assert.equal(banner.speaking, false);
 });

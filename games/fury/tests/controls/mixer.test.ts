@@ -268,6 +268,29 @@ for (const late of ['download', 'decode'] as const) {
   });
 }
 
+void test('Quit during the original title download reclaims it after Play and starts one theme', async (t) => {
+  const { audio, menu, engine, context, life } = await stage({
+    autoplay: 'allowed',
+  });
+  engine.sounds.release('fury:track:barn-burner');
+  const fetch = t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(new Uint8Array(42 * context.sampleRate)),
+  );
+  const leave = menu.open(life);
+  leave();
+  audio.pin(['farm']);
+  audio.pin([]);
+  const quit = menu.open(life);
+  await audio.titleReady;
+  await context.settle();
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(menu.status.get().music, 'on');
+  assert.equal(context.started.filter((node) => node.loop).length, 1);
+  quit();
+});
+
 void test('Pause and Flee while the device wakes give two separate clicks and one title theme across repeated syncs', async () => {
   const { menu, device, context, life, frames } = await stage({
     autoplay: 'allowed',

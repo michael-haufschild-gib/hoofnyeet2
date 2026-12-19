@@ -45,7 +45,7 @@ export class FuryMenuSound {
   private readonly engine: AudioEngine<EngineContext>;
   private readonly music: FuryMusic;
   private readonly load: (id: Recording) => Promise<void>;
-  private readonly loading = new Set<Recording>();
+  private readonly loading = new Map<Recording, Promise<void>>();
   private readonly frames: Pick<FramePort, 'now'>;
   private title: LifecyclePort | null = null;
   private mix: FuryMix = { music: true, effects: true };
@@ -155,9 +155,12 @@ export class FuryMenuSound {
 
   private preload(id: Recording) {
     if (this.engine.device.state === 'closed') return;
-    if (this.loading.has(id) || this.engine.sounds.buffer(id)) return;
-    this.loading.add(id);
-    void this.load(id).then(() => {
+    // Play retires a pending theme. Quit can reclaim the same request before it finishes.
+    if (!this.loading.has(id) && this.engine.sounds.buffer(id)) return;
+    const ready = this.load(id);
+    this.loading.set(id, ready);
+    void ready.then(() => {
+      if (this.loading.get(id) !== ready) return;
       this.loading.delete(id);
       this.sync();
     });

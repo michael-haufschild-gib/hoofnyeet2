@@ -7,6 +7,7 @@ import {
 } from 'pixi.js';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { oppositionLeft } from '../sim/combat/charge';
+import { survivingBosses } from '../sim/combat/blast';
 import { landedRecently, rampage } from '../sim/combat/slay';
 import { nuclearOpening, superName } from '../sim/combat/supers';
 import { RAMPAGE_TIME } from '../sim/tuning';
@@ -27,10 +28,12 @@ type Chamber = 'AUTO' | 'BANKED' | 'NEXT KICK' | 'aim' | 'both';
 function chamberOf(s: FuryState): Chamber {
   const { armed, weapon } = s.meter;
   if (!armed) return 'AUTO';
-  if (!oppositionLeft(s)) return 'BANKED';
-  if (weapon === 'nuke' && s.phase === 'boss')
-    return nuclearOpening(s) ?? 'NEXT KICK';
-  return 'NEXT KICK';
+  if (weapon === 'nuke' && s.phase === 'boss') {
+    const targets = survivingBosses(s);
+    if (targets === 2) return nuclearOpening(s) ?? 'both';
+    return targets === 1 ? 'NEXT KICK' : 'BANKED';
+  }
+  return oppositionLeft(s) ? 'NEXT KICK' : 'BANKED';
 }
 
 function cartridgeWord(chamber: Chamber, weapon: SuperId) {

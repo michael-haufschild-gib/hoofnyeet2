@@ -4,7 +4,7 @@ import { startRampage } from '../../src/sim/combat/slay';
 import { Gauge } from '../../src/view/controls/gauge';
 import { Hud } from '../../src/view/hud';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout } from '../combat/late-cast';
+import { bossBout, bossLaunch } from '../combat/late-cast';
 import { letteringCanvas } from '../support/lettering';
 import { theatre } from '../support/theatre';
 import { standsLayout } from './stand-fixture';
@@ -40,6 +40,25 @@ void test('an armed nuke shows when to wait and chimes once when the second barr
   assert.equal(read(390, 844)[0], 'NUKE BOTH!');
   s.meter.weapon = 'chipper';
   assert.equal(read()[0], 'NEXT KICK · WOODCHIPPER');
+});
+
+void test('the two-boss nuke call stays legible through the first pitch and clears on a lethal shot', async (t) => {
+  const { s, host } = bossBout(46, 1028);
+  const { read, hud } = await scoreboard(t, s);
+  s.meter.armed = true;
+  s.meter.weapon = 'nuke';
+  s.meter.meter = 1;
+  const short = standsLayout(568, 320);
+  bossLaunch(s, host);
+  assert.equal(read()[0], 'NUKE BOTH!');
+  for (let i = 0; i < 48; i++) playButtons(s);
+  assert.equal(hud.update(s, short, 1 / 30, false), false);
+  assert.equal(read(390, 844)[0], 'NUKE BOTH!');
+  const hit = playButtons(s, 'R');
+  assert.equal(hit.find((event) => event.type === 'super')?.weapon, 'nuke');
+  assert.equal(s.tally.bosses, 2);
+  assert.equal(s.meter.armed, false);
+  assert.equal(read()[0], 'AUTO · NUCLEAR OPTION');
 });
 
 void test('a full AUTO meter at the end of a wave says BANKED until there is another attacker to hit', async (t) => {

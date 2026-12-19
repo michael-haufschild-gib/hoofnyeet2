@@ -11,6 +11,8 @@ import { bystander } from '../../sim/combat/slay';
 import type { PonyArt } from './coats';
 import { DoubleTake } from './takes';
 
+const EYE = { x: 7.7, y: -4.6 };
+
 function piece(layer: Container, label: string, x = 0.5, y = 0.5) {
   const part = new Sprite({ label });
   part.anchor.set(x, y);
@@ -45,7 +47,7 @@ class Glance {
 
   constructor(over: Container) {
     over.addChild(this.view);
-    this.eye.position.set(7.7, -4.6);
+    this.eye.position.copyFrom(EYE);
     this.lid.position.set(7.7, -11.7);
     this.far.position.set(22.1, -10);
   }
@@ -77,7 +79,7 @@ class Glance {
     if (!resting) return;
     this.aim(s, time, facing);
     const t = blink(time);
-    this.iris.position.set(7.7 + this.x, -4.6 + this.y);
+    this.iris.position.set(EYE.x + this.x, EYE.y + this.y);
     this.lid.visible = this.far.visible = t > 0;
     if (t > 0) {
       this.lid.height = 23.7 * t;
@@ -130,6 +132,8 @@ function flutter(age: number) {
 /** Posed inside the head slot so the extra pieces inherit turns, coat and the same collision dodge. */
 export class PonyPortrait {
   readonly take: DoubleTake;
+  /** The moving eye in arena coordinates, after the contact dodge. */
+  readonly eye = { x: 0, y: 0 };
   private readonly slot: Container;
   private readonly under = new Container({ label: 'nape' });
   /** The moving forelock carries the bridle over the face on every change of coat. */
@@ -246,6 +250,9 @@ export class PonyPortrait {
 
   /** Sample the secondary motion with the same time and final pose as the feet. */
   draw(s: FuryState, p: Pose, time: number, facing: Side) {
+    this.slot.updateLocalTransform();
+    this.slot.localTransform.apply(EYE, this.eye);
+    this.eye.x *= facing;
     this.neck.visible = this.take.face !== 'head';
     if (this.neck.visible) attach(this.neck, p, this.head, this.body);
     this.glance.draw(s, time, facing, this.take.face === 'head');

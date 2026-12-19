@@ -328,11 +328,7 @@ export class FurySession {
     show.extras.update(beat);
     show.machinery.update(beat);
     show.loadout.update(s, layout, dt);
-    show.gore.update(
-      dt,
-      layout,
-      s.meter.detonationTick === undefined ? undefined : show.pony.bodyY,
-    );
+    show.gore.update(dt, layout);
     show.banner.update(s, layout, beat, this.specials.atomic.onStage);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
     show.pads.update(s, layout, show.cast, dt, taps);
@@ -360,6 +356,11 @@ export class FurySession {
       this.harvest ??= new Harvest(show, mill);
       this.harvest.frame(show, renderTime);
     }
+    // Supers and the mill can throw fresh spray after the physics step.
+    show.gore.partSpray(
+      show.pony.eye,
+      s.meter.detonationTick === undefined ? undefined : show.pony.bodyY,
+    );
     show.gore.stains.flush();
   }
 

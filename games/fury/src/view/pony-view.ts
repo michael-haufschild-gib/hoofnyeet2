@@ -196,6 +196,11 @@ export class PonyView {
     this.portrait.take.win(s, ev);
   }
 
+  /** The painted eye follows the solved head, including the instant mirror on a tap. */
+  get eye() {
+    return this.gone ? null : this.portrait.eye;
+  }
+
   /** The original hip of this lane's hind leg, in the rig's own axes. */
   hip(side: Side): Readonly<{ x: number; y: number }> {
     return this.feet[side === this.facing ? 1 : -1].hip;

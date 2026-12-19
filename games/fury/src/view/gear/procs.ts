@@ -38,7 +38,7 @@ export function stageMend(show: Show) {
   const crab = pictureOf(show.art.frame(KIT_SURGERY, 0, 0, 256, 256), 92);
   const needle = pictureOf(show.art.frame(KIT_SURGERY, 256, 256, 256, 256), 56);
   const width = crab.scale.x;
-  show.extras.play(1.2, crab, (k) => {
+  show.machinery.play(1.2, crab, (k) => {
     const up = Math.min(1, k * 6) - Math.max(0, (k - 0.82) / 0.18);
     crab.position.set(side * 84, 40 - up * 86);
     crab.scale.x = -side * width;

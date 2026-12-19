@@ -1,4 +1,10 @@
-import { Container, isMobile, type Sprite, type Texture } from 'pixi.js';
+import {
+  Container,
+  isMobile,
+  type PointData,
+  type Sprite,
+  type Texture,
+} from 'pixi.js';
 import * as physics from '../../../../packages/physics/src/index';
 import type {
   GpuScope,
@@ -332,7 +338,7 @@ export class Gore {
   }
 
   /** Advances every particle and body by `dt` seconds, and the physics world a step for every STEP_TICKS sim ticks in them. */
-  update(dt: number, layout: Layout, jumpY?: number) {
+  update(dt: number, layout: Layout) {
     this.sky = layout.ground / layout.zoom;
     this.tumble?.advance(Math.round(dt / STEP));
     for (let i = this.bits.length - 1; i >= 0; i -= 1) {
@@ -345,17 +351,20 @@ export class Gore {
       this.spare.push(bit);
     }
     this.flyingBodies(dt, layout.span);
-    if (jumpY !== undefined) this.clearArc(jumpY);
   }
 
-  /** Each drop passes behind the flip once. Let it finish the same arc on that side. */
-  private clearArc(y: number) {
-    // The turning eye can clear 92 units from the axis, plus 24 for a fat drop.
+  /** A droplet goes behind the face once, then finishes its arc there. */
+  partSpray(eye: PointData | null, jumpY?: number) {
+    if (!eye) return;
+    // Allow 24 units for the eyes and 24 for a fat drop. Protect the whole orbit in a flip.
+    const radius = jumpY === undefined ? 48 : 128;
+    const x = jumpY === undefined ? eye.x : 0;
+    const y = jumpY ?? eye.y;
     for (const { sprite, gib } of this.bits) {
       if (gib || sprite.parent !== this.layer) continue;
+      const dx = sprite.x - x;
       const dy = sprite.y - y;
-      if (sprite.x * sprite.x + dy * dy < 128 * 128)
-        this.backspray.addChild(sprite);
+      if (dx * dx + dy * dy < radius * radius) this.backspray.addChild(sprite);
     }
   }
 

@@ -33,7 +33,7 @@ interface Puff {
  */
 export class Gizmos {
   readonly view = new Container();
-  private readonly acts = new Acts(this.view);
+  private readonly smoke: Acts;
   private readonly on: Theatre;
   private readonly clouds = new Map<number, Puff>();
   private readonly cast: CastView;
@@ -74,6 +74,7 @@ export class Gizmos {
   constructor(on: Theatre, outfit: PonyOutfit, cast: CastView) {
     this.cast = cast;
     this.on = on;
+    this.smoke = new Acts(on.gore.backspray);
     this.outfit = outfit;
     for (let index = 0; index < 2; index += 1) {
       const ray = new Plasma();
@@ -142,8 +143,9 @@ export class Gizmos {
   private puff(missile: Missile) {
     const cloud = pictureOf(this.on.art.get(CLOUD), 120);
     cloud.alpha = 0.9;
-    this.view.addChild(cloud);
-    const puff = { cloud, from: departure(this.outfit, this.view, missile) };
+    const layer = this.on.gore.backspray;
+    layer.addChild(cloud);
+    const puff = { cloud, from: departure(this.outfit, layer, missile) };
     this.clouds.set(missile.uid, puff);
     return puff;
   }
@@ -154,7 +156,7 @@ export class Gizmos {
     wisp.position.set(x, y);
     wisp.tint = 0xd8f0a8;
     const base = wisp.scale.x;
-    this.acts.play(0.5, wisp, (k) => {
+    this.smoke.play(0.5, wisp, (k) => {
       wisp.alpha = 0.55 * (1 - k);
       wisp.scale.set(base * (1 + k));
     });
@@ -195,7 +197,7 @@ export class Gizmos {
       if (this.rolling.has(uid)) continue;
       this.clouds.delete(uid);
       const base = cloud.scale.x;
-      this.acts.play(0.35, cloud, (k) => {
+      this.smoke.play(0.35, cloud, (k) => {
         cloud.alpha = 0.9 * (1 - k);
         cloud.scale.set(base * (1 + k * 0.7));
       });
@@ -205,7 +207,7 @@ export class Gizmos {
   /** Moves whatever the machines have in the air this frame. */
   update(s: FuryState, dt: number) {
     this.clock += dt;
-    this.acts.update(dt);
+    this.smoke.update(dt);
     this.rollClouds(s, dt);
     this.catering?.update(s, dt);
     for (const frog of this.rain) frog.update(this.on, s);
@@ -239,7 +241,7 @@ export class Gizmos {
   /** Clears the air between levels. */
   clear() {
     this.volleyAt = -1;
-    this.acts.clear();
+    this.smoke.clear();
     this.catering?.clear();
     for (const frog of this.rain) frog.view.visible = false;
     this.goose?.clear();

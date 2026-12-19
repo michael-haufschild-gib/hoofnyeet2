@@ -11,6 +11,7 @@ import type { BakeHost } from '../../../../packages/rig-pixi/src/index';
 import { Litter } from '../../src/view/arena/litter';
 import { Gore } from '../../src/view/gore';
 import { fitLayout } from '../../src/view/stage';
+import { ponyRing } from '../rigs/pony-ring';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
 
@@ -260,7 +261,8 @@ void test('a flip carries only nearby spray below the turning pony until those d
   gore.giblets(90, -217, 0xff0000, 1, 1);
   const drops = layer.children.slice();
   const before = counts();
-  gore.update(0, portrait, -216);
+  gore.update(0, portrait);
+  gore.partSpray({ x: 90, y: -217 }, -216);
   assert.deepEqual(
     gore.backspray.children.map((c) => c.uid),
     drops.slice(0, 2).map((c) => c.uid),
@@ -282,5 +284,45 @@ void test('a flip carries only nearby spray below the turning pony until those d
   assert.equal(gore.backspray.children.length, 1);
   assert.equal(layer.children.at(-1)?.uid, drops[0]?.uid);
   gore.update(1, portrait);
+  assert.equal(gore.backspray.children.length, 0);
+});
+
+void test('a fresh spray parts only at Buttercup’s moving eye after either turn and stays in front once she is gone', async (t) => {
+  const { gore, layer, counts } = await floor(t);
+  const { pony, state, draw } = ponyRing(t);
+  const fringe = pony.view.getChildByLabel('fringe', true);
+  if (!fringe) throw new Error('Missing portrait');
+  for (const side of [-1, 1] as const) {
+    state.pony.aim = side;
+    state.step += 12;
+    state.time += 0.1;
+    pony.kick(state, { type: 'kick', side, grade: 'perfect', d: 106, y: 93 });
+    draw();
+    const p = fringe.toGlobal({ x: 7.7, y: -4.6 });
+    gore.spray(p.x, p.y, 0xff0000, 1, side);
+    gore.spray(p.x, p.y - 47, 0xff0000, 1, side);
+    gore.spray(p.x, p.y - 49, 0xff0000, 1, side);
+    gore.spray(-p.x, p.y, 0xff0000, 1, side);
+    gore.giblets(p.x, p.y, 0xff0000, 1, side);
+    const drops = layer.children.slice();
+    const before = counts();
+    gore.partSpray(pony.eye);
+    assert.deepEqual(
+      gore.backspray.children.map((q) => q.uid),
+      drops.slice(0, 2).map((q) => q.uid),
+    );
+    assert.deepEqual(
+      layer.children.map((q) => q.uid),
+      drops.slice(2).map((q) => q.uid),
+    );
+    assert.deepEqual(counts(), before);
+    gore.wipe();
+    assert.equal(gore.backspray.children.length, 0);
+  }
+  const eye = fringe.toGlobal({ x: 7.7, y: -4.6 });
+  pony.vanish(true);
+  gore.spray(eye.x, eye.y, 0xff0000, 1, 1);
+  gore.partSpray(pony.eye);
+  assert.equal(layer.children.length, 1);
   assert.equal(gore.backspray.children.length, 0);
 });

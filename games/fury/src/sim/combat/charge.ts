@@ -1,6 +1,7 @@
 import { OLD_BILL, SPECIAL_COST, type SpecialId } from '../types/special';
 import type { FuryState, Note } from '../types/types';
 import { bystander } from './slay';
+import { survivingBosses } from './blast';
 import { isSprung } from '../content/venues';
 
 function freshKicks(s: FuryState) {
@@ -23,8 +24,7 @@ function hostile(e: Note) {
 
 /** The last boss takes the remaining escort off stage with it, including scheduled arrivals. */
 export function oppositionLeft(s: FuryState) {
-  if (s.phase === 'boss')
-    return s.enemies.some((e) => e.kind === 'boss' && e.hp > 0);
+  if (s.phase === 'boss') return survivingBosses(s) > 0;
   if (s.phase !== 'wave') return false;
   return (
     s.enemies.some((e) => !e.crossed && e.hp > 0 && hostile(e)) ||

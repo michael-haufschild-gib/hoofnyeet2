@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PERCH, wound } from '../../src/sim/combat/blast';
+import { oppositionLeft, specialReady } from '../../src/sim/combat/charge';
 import { kickable } from '../../src/sim/combat/kick';
 import { bossAmmo, bossAt, plusOneAt } from '../../src/sim/content/realms';
 import { tapFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
+import { SPECIAL_COST } from '../../src/sim/types/special';
 import type { Enemy, FuryState, Side } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 import { bossBout, bossLaunch } from './late-cast';
@@ -51,6 +53,52 @@ void test('a Nuclear Option on the first beat of two arrivals detonates the chos
     assert.equal(other.hp, start - 2);
     assert.equal(other.intercepted, undefined);
   }
+});
+
+void test('a special pressed after lethal hits on both barrels stays banked even before the first backfire plays', () => {
+  for (const stop of [19, 46, 55]) {
+    const { s, host } = bossBout(stop);
+    if (host.path.type !== 'arc') assert.fail('opening leap');
+    const ready = host.path.at + host.path.span * 0.72;
+    while (s.time < ready) stepOnce(s);
+    s.tally.hits = SPECIAL_COST;
+    pressNuke(s, host.side);
+    assert.equal(s.phase, 'boss');
+    assert.equal(s.enemies.filter((e) => e.kind === 'boss').length, 2);
+    assert.equal(oppositionLeft(s), false);
+    assert.equal(specialReady(s), false);
+    tapFury(s, 'S');
+    const events = stepOnce(s);
+    assert.equal(
+      events.some((e) => e.type === 'special'),
+      false,
+    );
+    assert.equal(s.tally.lastSpecial, undefined);
+    for (let i = 0; i < 145; i++) stepOnce(s);
+    assert.equal(s.phase, 'clear');
+    assert.equal(s.tally.hits, SPECIAL_COST);
+  }
+});
+
+void test('a singed partner or a Sun that will survive its own blast keeps a real special available', () => {
+  const duet = bossBout(55);
+  duet.s.tally.hits = SPECIAL_COST;
+  pressNuke(duet.s, duet.host.side);
+  assert.equal(specialReady(duet.s), true);
+  const solo = bossBout(23);
+  solo.s.tally.hits = SPECIAL_COST;
+  wound(solo.s, solo.host, solo.host.hp, 'super', 'perfect');
+  assert.equal(specialReady(solo.s), true);
+  const unprotected = bossBout(23);
+  unprotected.s.tally.hits = SPECIAL_COST;
+  wound(
+    unprotected.s,
+    unprotected.host,
+    unprotected.host.hp,
+    'return',
+    'perfect',
+  );
+  assert.equal(specialReady(unprotected.s), false);
 });
 
 void test('waiting for both loads earns both backfires with one kick and a solo entrance always takes full damage', () => {

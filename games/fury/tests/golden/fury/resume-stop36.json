@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 36,
+    "rules": 37,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 36,
-      "from": 35,
-      "reason": "Prevent delayed kicks and Spare Eyes from spending an AUTO weapon armed after the press, and keep queued taps from crossing into a new wave or boss entrance.",
+      "rules": 37,
+      "from": 36,
+      "reason": "Bank SPECIAL and AUTO after lethal backfires are committed on the last bosses. A surviving partner or a protected Sun remains a live target.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 35,
+        "baselineRules": 36,
         "rows": 72,
         "outside": []
       }

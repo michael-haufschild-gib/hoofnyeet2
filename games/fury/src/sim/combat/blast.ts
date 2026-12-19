@@ -55,6 +55,17 @@ export function makingEntrance(e: Enemy) {
   return e.kind === 'boss' && e.count === 0 && e.ammo > 0;
 }
 
+/** A lethal opening hit is settled on the pitch. Do not sell that target twice. */
+export function survivingBosses(s: FuryState) {
+  let alive = 0;
+  for (const e of s.enemies) {
+    if (e.kind !== 'boss' || e.hp <= 0) continue;
+    const hit = e.intercepted;
+    if (!hit || hit.damage < e.hp || hardBoiled(s, e, hit.cause)) alive++;
+  }
+  return alive;
+}
+
 /** As `shrugs`, and the tin hat rings when it does. */
 export function deflects(s: FuryState, e: Enemy, cause: Cause) {
   if (!shrugs(e, cause)) return false;

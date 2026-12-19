@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { wound } from '../../src/sim/combat/blast';
 import { startRampage } from '../../src/sim/combat/slay';
 import { Gauge } from '../../src/view/controls/gauge';
 import { Hud } from '../../src/view/hud';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
+import { stepOnce } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
 import { theatre } from '../support/theatre';
 import { standsLayout } from './stand-fixture';
@@ -16,7 +18,7 @@ async function scoreboard(t: TestContext, s = chargedWave()) {
   const hud = new Hud(art);
   t.after(() => hud.view.destroy({ children: true }));
   const read = (width = 320, height = 568) => {
-    hud.update(s, standsLayout(width, height), 1 / 60, false);
+    hud.update(s, standsLayout(width, height), 1 / 60);
     return hud.view.children
       .filter((c) => c instanceof Gauge)
       .filter((c) => c.visible)
@@ -35,8 +37,8 @@ void test('an armed nuke shows when to wait and chimes once when the second barr
   assert.equal(read()[0], 'NUKE · WAIT FOR 2');
   s.time = arc.at + arc.span * 0.71;
   const short = standsLayout(568, 320);
-  assert.equal(hud.update(s, short, 1 / 30, true), true);
-  assert.equal(hud.update(s, short, 1 / 30, true), false);
+  assert.equal(hud.update(s, short, 1 / 30), true);
+  assert.equal(hud.update(s, short, 1 / 30), false);
   assert.equal(read(390, 844)[0], 'NUKE BOTH!');
   s.meter.weapon = 'chipper';
   assert.equal(read()[0], 'NEXT KICK · WOODCHIPPER');
@@ -52,7 +54,7 @@ void test('the two-boss nuke call stays legible through the first pitch and clea
   bossLaunch(s, host);
   assert.equal(read()[0], 'NUKE BOTH!');
   for (let i = 0; i < 48; i++) playButtons(s);
-  assert.equal(hud.update(s, short, 1 / 30, false), false);
+  assert.equal(hud.update(s, short, 1 / 30), false);
   assert.equal(read(390, 844)[0], 'NUKE BOTH!');
   const hit = playButtons(s, 'R');
   assert.equal(hit.find((event) => event.type === 'super')?.weapon, 'nuke');
@@ -82,4 +84,72 @@ void test('a quiet Rampage asks for contact and restores the full title as soon 
   assert.deepEqual(read(1280, 720), ['AUTO · WOODCHIPPER', 'RAMPAGE!']);
   for (let i = 0; i < 241; i++) playButtons(s);
   assert.deepEqual(read(), ['AUTO · WOODCHIPPER', 'KICK!']);
+});
+
+void test('the live Maître Dead and Shitbeard gauges restore full names on a wide screen and fit again on rotation', async (t) => {
+  const { s } = bossBout(19);
+  const { read } = await scoreboard(t, s);
+  const compact = ['THE MAÎTRE DEAD', 'SHITBEARD'];
+  const wide = ['THE MAÎTRE DEAD', 'THE LATE COMMODORE SHITBEARD'];
+  assert.deepEqual(read().slice(2), compact);
+  assert.deepEqual(read(1280, 720).slice(2), wide);
+  assert.deepEqual(read(568, 320).slice(2), compact);
+});
+
+void test('every live boss name on a 320px phone keeps the gauge height and leaves room for its rim', async (t) => {
+  const { hud } = await scoreboard(t);
+  const layout = standsLayout(320, 568);
+  const names = hud.view.children.filter((c) => c instanceof Gauge).slice(2);
+  for (let stop = 0; stop < 36; stop++) {
+    const { s } = bossBout(stop);
+    hud.update(s, layout, 1 / 60);
+    const shown = names.filter((gauge) => gauge.visible);
+    assert.equal(
+      shown.length,
+      s.enemies.filter((e) => e.kind === 'boss').length,
+    );
+    for (const gauge of shown) {
+      const title = gauge.title;
+      assert.ok(title.height * gauge.scale.y >= 17.99, title.text);
+      assert.ok(
+        title.width * gauge.scale.x <= layout.board.bout.flank - 6,
+        title.text,
+      );
+    }
+  }
+});
+
+void test('the boss carries a readable damage strip through its entrance, a three-point wound and the last empty socket', async (t) => {
+  const { s, host } = bossBout(1);
+  const { hud } = await scoreboard(t, s);
+  const phone = standsLayout(320, 568);
+  hud.update(s, phone, 1 / 60);
+  const jaw = hud.view.children.filter((c) => c instanceof Gauge)[2];
+  assert.equal(jaw?.visible, true);
+  const plates = jaw.getChildByLabel('armour');
+  const crack = jaw.getChildByLabel('broken armour');
+  assert.equal(plates?.scale.x, 1);
+  assert.equal(crack?.visible, false);
+  bossLaunch(s, host);
+  wound(s, host, 3, 'kick', 'perfect');
+  hud.update(s, phone, 1 / 60);
+  assert.equal(plates.scale.x, 4 / 7);
+  assert.equal(crack.visible, true);
+  assert.equal(crack.scale.x, 1);
+  const wide = standsLayout(1280, 720);
+  for (let i = 0; i < 30; i++) stepOnce(s);
+  hud.update(s, wide, 1 / 30);
+  assert.ok(crack.scale.x < 1 && crack.scale.x > plates.scale.x);
+  for (let i = 0; i < 40; i++) stepOnce(s);
+  hud.update(s, wide, 1 / 60);
+  assert.equal(crack.visible, false);
+  wound(s, host, host.hp, 'kick', 'perfect');
+  stepOnce(s);
+  hud.update(s, phone, 1 / 30);
+  assert.equal(plates.scale.x, 0);
+  assert.equal(crack.scale.x, 4 / 7);
+  assert.equal(jaw.visible, true);
+  for (let i = 0; i < 72; i++) stepOnce(s);
+  hud.update(s, phone, 1 / 30);
+  assert.equal(jaw.visible, false);
 });

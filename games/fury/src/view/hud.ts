@@ -11,11 +11,11 @@ import { survivingBosses } from '../sim/combat/blast';
 import { landedRecently, rampage } from '../sim/combat/slay';
 import { nuclearOpening, superName } from '../sim/combat/supers';
 import { RAMPAGE_TIME } from '../sim/tuning';
-import type { Enemy, FuryState, SuperId } from '../sim/types/types';
+import type { FuryState, SuperId } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { levelTicket, luckyCoin, RagePortrait } from './controls/fair';
 import { FightPurse } from './controls/purse';
-import { Gauge } from './controls/gauge';
+import { BossGauge, Gauge } from './controls/gauge';
 import { fitWord, inkLabel } from './controls/keycap';
 import { Captions } from './gear/captions';
 import { rasterLabel } from './popups';
@@ -124,8 +124,8 @@ export class Hud {
   private readonly auto = new Gauge('weapon');
   private readonly rage = new Gauge('rage');
   private readonly mug: RagePortrait;
-  private readonly host = new Gauge('boss');
-  private readonly guest = new Gauge('boss');
+  private readonly host = new BossGauge();
+  private readonly guest = new BossGauge();
   private readonly mood = inkLabel('', 21);
   private readonly captions = new Captions();
   private shown = { score: -1, combo: -1, coins: -1, stop: -1 };
@@ -182,7 +182,9 @@ export class Hud {
     }
   }
 
-  private layLevel(layout: Layout) {
+  private layLevel(s: FuryState, layout: Layout) {
+    this.host.nameBoss(bossAt(s.route, s.stop), layout);
+    this.guest.nameBoss(plusOneAt(s.route, s.stop), layout);
     const { ui, board } = layout;
     const { left, numbersY: y, head, density } = board;
     this.ticket.position.set(left, y);
@@ -265,35 +267,11 @@ export class Hud {
   private setLevel(s: FuryState) {
     this.shown.stop = s.stop;
     this.level.text = 'LEVEL ' + (s.stop + 1);
-    this.host.title.text = bossAt(s.route, s.stop).name.toUpperCase();
-    this.guest.title.text =
-      plusOneAt(s.route, s.stop)?.name.toUpperCase() ?? '';
     const status = overtime(s.route, s.stop) ? 'OVERTIME' : 'MADNESS';
     this.mood.text = s.muts.length ? status + ' ×' + s.muts.length : '';
   }
 
-  private drawBoss(
-    label: Gauge,
-    boss: Enemy | undefined,
-    x: number,
-    layout: Layout,
-  ) {
-    label.visible = boss !== undefined;
-    if (!boss) return;
-    const ratio = boss.hp / boss.maxHp;
-    label.show(
-      layout,
-      x,
-      layout.board.bout.statusY,
-      layout.board.bout.flank,
-      ratio,
-      ratio <= 0.5 ? 0xff3a3a : 0xc8203a,
-    );
-  }
-
   private layBosses(s: FuryState, layout: Layout, bosses: boolean) {
-    const left = layout.board.left;
-    const { right, flank } = layout.board.bout;
     const lead = bosses && bossAt(s.route, s.stop);
     const host = lead
       ? s.enemies.find((e) => e.kind === 'boss' && e.actor === lead.actor)
@@ -302,19 +280,14 @@ export class Hud {
       ? s.enemies.find((e) => e.kind === 'boss' && e !== host)
       : undefined;
     const flipped = host ? host.side === 1 : guest?.side === -1;
-    this.drawBoss(this.host, host, flipped ? right - flank : left, layout);
-    this.drawBoss(this.guest, guest, flipped ? left : right - flank, layout);
+    this.host.track(s, host, layout, !flipped);
+    this.guest.track(s, guest, layout, flipped);
   }
 
-  private layStatus(
-    s: FuryState,
-    layout: Layout,
-    dt: number,
-    introducing: boolean,
-  ) {
+  private layStatus(s: FuryState, layout: Layout, dt: number) {
     const { right, flank, statusY } = layout.board;
     const bosses = s.phase === 'boss';
-    this.layBosses(s, layout, bosses && !introducing);
+    this.layBosses(s, layout, bosses);
     const playing = bosses || s.phase === 'clear';
     this.captions.update(playing ? null : s.stop, layout, dt);
     this.mood.visible =
@@ -333,16 +306,16 @@ export class Hud {
   }
 
   /** Return true on the exact frame both bosses become targets for the armed nuke. */
-  update(s: FuryState, layout: Layout, dt: number, introducing: boolean) {
+  update(s: FuryState, layout: Layout, dt: number) {
     const previous = this.chamber;
     const changed = this.shown.stop !== s.stop;
     if (changed) this.setLevel(s);
-    if (changed || this.numbersLayout !== layout) this.layLevel(layout);
+    if (changed || this.numbersLayout !== layout) this.layLevel(s, layout);
     this.layScore(s, layout, dt);
     this.layCombo(s, layout, dt);
     this.numbersLayout = layout;
     this.layMeters(s, layout, dt);
-    this.layStatus(s, layout, dt, introducing);
+    this.layStatus(s, layout, dt);
     return previous !== 'both' && this.chamber === 'both';
   }
 }

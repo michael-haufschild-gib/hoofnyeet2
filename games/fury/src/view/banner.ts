@@ -136,7 +136,7 @@ export class Banner {
     );
   }
 
-  /** The opening names give way to the health bars at the first injury or interruption. */
+  /** Opening names yield the floor at the first injury or interruption. */
   get introducing() {
     return this.age < this.span && this.card?.billing !== undefined;
   }

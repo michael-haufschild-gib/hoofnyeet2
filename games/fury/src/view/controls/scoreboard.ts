@@ -118,7 +118,10 @@ export function fitSky(
   // Between unscaled bosses only the pony's lane stays clear all the way up.
   const wingRoom = cx >= 370 * zoom ? gap : cx;
   const bout = {
-    top: split ? Math.max(top, board.numbersY + 17 * ui) : top,
+    top: Math.max(
+      top,
+      split ? board.numbersY + 17 * ui : board.statusY + 24 * ui,
+    ),
     left: Math.max(left, cx - wingRoom),
     right: Math.min(right, cx + wingRoom),
     bottom,

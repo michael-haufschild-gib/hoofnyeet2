@@ -68,7 +68,7 @@ export class Jaws extends Weapon {
     }
   }
 
-  step(dt: number) {
+  step() {
     const enter = Math.min(1, this.age / 0.22);
     const leave = Math.max(0, (this.age - (LIFE - 0.3)) / 0.3);
     const away = (1 - enter * enter + leave * leave) * 620;
@@ -79,7 +79,6 @@ export class Jaws extends Weapon {
     this.tongue.alpha = enter * (1 - leave);
     const due = CHOMPS[this.bitten];
     if (due !== undefined && this.age >= due) this.chomp();
-    if (shut > 0.2) this.on.stage.shake(dt * 2);
     return this.age < LIFE;
   }
 

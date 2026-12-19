@@ -199,3 +199,63 @@ void test('an Again while both sheets download keeps the art without mounting it
     [true, true],
   );
 });
+
+function camera(stage: FuryStage) {
+  const { world } = stage;
+  return [world.x, world.y, world.rotation, world.scale.x];
+}
+
+void test('a kick, blast and their whole chain recoil only as hard as one blast', async (t) => {
+  const { stage } = await house(t);
+  const { cx, ground, zoom } = stage.layout;
+  stage.shake(0.8);
+  stage.zoomPunch(0.05);
+  stage.frame(1 / 30, 0);
+  const blast = camera(stage);
+  assert.ok(stage.world.x - cx > 3);
+  assert.ok(stage.world.scale.x > zoom);
+  stage.frame(5, 0);
+  for (const amount of [0.2, 0.8, 0.8, 0.55, 0.16, 0.3]) {
+    stage.shake(amount);
+    stage.zoomPunch(amount === 0.8 ? 0.05 : 0.03);
+  }
+  stage.frame(1 / 30, 0);
+  assert.deepEqual(
+    camera(stage).map((v) => v.toFixed(8)),
+    blast.map((v) => v.toFixed(8)),
+  );
+  const impact = camera(stage);
+  stage.frame(0, 0);
+  assert.deepEqual(camera(stage), impact);
+  for (let i = 0; i < 6; i++) {
+    stage.shake(0.16);
+    stage.frame(1 / 30, 0);
+  }
+  assert.deepEqual(camera(stage).slice(0, 3), [cx, ground, 0]);
+});
+
+void test('weak hits every frame leave the HUD still and a heavy slam can break through them at 30 Hz', async (t) => {
+  const { stage, paper } = await house(t);
+  const { world, layout, scene, screen } = stage;
+  const travel = () => Math.hypot(world.x - layout.cx, world.y - layout.ground);
+  for (let frame = 0; frame < 60; frame++) {
+    stage.shake(0.16);
+    stage.shake(0.1);
+    stage.frame(1 / 30, 0);
+    assert.ok(travel() < 0.7);
+    assert.deepEqual(
+      [world.scale.x, world.scale.y],
+      [layout.zoom, layout.zoom],
+    );
+    assert.deepEqual(
+      [screen.x, screen.y, world.alpha, scene.alpha, world.tint],
+      [0, 0, 1, 1, 0xffffff],
+    );
+    assert.equal(paper.visible, false);
+  }
+  stage.shake(1);
+  stage.frame(1 / 30, 0);
+  assert.ok(travel() > 5 && travel() < 8);
+  stage.frame(0.2, 0);
+  assert.deepEqual(camera(stage), [layout.cx, layout.ground, 0, layout.zoom]);
+});

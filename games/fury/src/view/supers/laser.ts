@@ -103,7 +103,7 @@ export class Laser extends Weapon {
     stage.shake(0.6);
   }
 
-  step(dt: number) {
+  step(_dt: number) {
     this.eye.focus(this.age, this.span, this.sky, this.muzzle);
     if (this.age >= EYE_LOCK && !this.firing) this.fire();
     const live = this.firing && this.age < EYE_LOCK + EYE_SWEEP + 0.12;
@@ -123,10 +123,7 @@ export class Laser extends Weapon {
       0,
       1 - (this.age - EYE_LOCK) / (LIFE - EYE_LOCK),
     );
-    if (live) {
-      this.on.stage.shake(dt * 2.6);
-      this.on.ink.heat(0.5);
-    }
+    if (live) this.on.ink.heat(0.5);
     return this.age < LIFE;
   }
 

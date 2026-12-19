@@ -67,8 +67,7 @@ export class Chipper extends Weapon {
       this.rolling = this.straw.step(this.on, this.machine, s);
   }
 
-  step(dt: number) {
-    if (this.landed && this.machine.view.visible) this.on.stage.shake(dt * 1.8);
+  step() {
     return this.age < SWEEP_TIME + 0.1 || this.rolling;
   }
 

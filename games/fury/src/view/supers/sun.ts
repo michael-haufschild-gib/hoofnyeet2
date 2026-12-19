@@ -77,7 +77,7 @@ export class Sun extends Weapon {
       .ellipse(this.side * 400, -160, 300, 240)
       .fill({ color: 0xffd060, alpha: 0.12 * power });
     this.on.ink.heat(power);
-    this.on.stage.shake(dt * 1.6 * power);
+    if (this.age >= 0.4 && this.age - dt < 0.4) this.on.stage.shake(0.48);
     return this.age < LIFE;
   }
 }

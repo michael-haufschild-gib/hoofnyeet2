@@ -34,7 +34,10 @@ export interface Layout extends FuryPadLayout {
 /** World units above the ground that the fighters' heads reach. */
 export const HEADROOM = 170;
 
-const KICK_SHAKE = 22;
+// Fast debris needs a small overscan beyond the peak of the recoil.
+const CULL_MARGIN = 22;
+const KICK_SHAKE = 16;
+const RECOIL = 0.22;
 const ROLL = 0.0004;
 
 /**
@@ -49,9 +52,9 @@ export function particleInSight(
   y: number,
   size: number,
 ) {
-  const roll = KICK_SHAKE * layout.zoom * ROLL;
+  const roll = CULL_MARGIN * layout.zoom * ROLL;
   const projection = 1 - (roll * roll) / 2;
-  const extra = KICK_SHAKE + size;
+  const extra = CULL_MARGIN + size;
   const across = Math.abs(x);
   return (
     across * projection <= layout.span + extra + Math.abs(y) * roll &&
@@ -132,7 +135,8 @@ export class FuryStage {
   readonly screen = new Container();
   readonly labels = new Container();
   layout: Layout;
-  private trauma = 0;
+  private impact = 0;
+  private impactAt = -1;
   private punch = 0;
   private closeAt = -2;
   private readonly paper: TornSky;
@@ -198,14 +202,17 @@ export class FuryStage {
       .fill(0x150c16);
   }
 
-  /** Adds camera shake; 1 is a death, 0.2 an ordinary kick. */
+  /** A strike, its victims and the resulting debris share a single recoil. */
   shake(amount: number) {
-    this.trauma = Math.min(1, this.trauma + amount);
+    const hit = Math.min(1, amount);
+    if (this.clock - this.impactAt < RECOIL && this.impact >= hit) return;
+    this.impact = hit;
+    this.impactAt = this.clock;
   }
 
-  /** Kicks the camera zoom, which then settles back. */
+  /** A pile-up cannot compound the zoom while a special is playing. */
   zoomPunch(amount: number) {
-    this.punch = Math.min(0.12, this.punch + amount);
+    this.punch = Math.max(this.punch, Math.min(0.085, amount * 0.8));
   }
 
   /** Frame the finishing blow. Two simultaneous knockouts share the centre. */
@@ -246,25 +253,28 @@ export class FuryStage {
   /** Settles camera shake and zoom over the track's current scroll in world units. */
   frame(dt: number, scroll: number) {
     this.clock += dt;
-    this.trauma = Math.max(0, this.trauma - dt * 1.9);
+    const recoil = Math.min(1, (this.clock - this.impactAt) / RECOIL);
+    const envelope = (1 - recoil) * (1 - recoil);
     this.punch *= Math.exp(-dt * 9);
     const age = this.closingAge;
     const lock = 1 - ease.smoothstep((age - 0.52) / 0.53);
     const travel = ease.outCubic(age / 0.19) * lock;
     const power =
-      this.trauma *
-      this.trauma *
+      this.impact *
+      (0.42 + this.impact * 0.58) *
+      envelope *
       KICK_SHAKE *
       this.layout.zoom *
       (1 - 0.67 * lock);
-    const dx = Math.sin(this.clock * 71) * power;
-    const dy = Math.cos(this.clock * 89) * power * 0.7;
+    const dx = Math.sin(recoil * Math.PI * 3) * power;
+    const dy = Math.sin(recoil * Math.PI * 4) * power * 0.7;
     const { cx, ground, zoom, span } = this.layout;
     const push = travel * (span < 360 ? 0.09 : 0.16);
     const pan = Math.max(-span, Math.min(span, this.subject)) * push * zoom;
     this.world.scale.set(zoom * (1 + this.punch + push));
     this.world.position.set(cx + dx - pan, ground + dy + push * zoom * 76);
-    this.world.rotation = Math.sin(this.clock * 53) * power * ROLL;
+    this.world.rotation =
+      power > 0 ? Math.sin(recoil * Math.PI * 2) * power * ROLL : 0;
     this.set.scale.copyFrom(this.world.scale);
     this.set.position.copyFrom(this.world.position);
     this.set.rotation = this.world.rotation;

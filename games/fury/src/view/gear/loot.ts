@@ -48,7 +48,7 @@ function junk(show: Show): Texture {
 }
 
 /** Height of something thrown up at t = 0 that keeps bouncing, lower each time. */
-function bounce(t: number, hop: number, peak: number) {
+function bounce(t: number, hop: number, peak: number, start = 0) {
   let from = 0;
   let span = hop;
   let height = peak;
@@ -58,48 +58,71 @@ function bounce(t: number, hop: number, peak: number) {
     height *= 0.3;
   }
   const k = Math.min(1, (t - from) / span);
-  return 4 * height * k * (1 - k);
+  if (from || !start) return 4 * height * k * (1 - k);
+  // From the boss's belly, reaching the apex takes less time than falling all the way to the floor.
+  const up = Math.sqrt(peak - start);
+  const distance = up - (up + Math.sqrt(peak)) * k;
+  return peak - distance * distance;
 }
 
-interface Toss {
+type Toss = {
   /** Where it starts, in world units. */
   x: number;
   y: number;
-  /** How far sideways it ends up. */
-  reach: number;
-  /** Seconds its first bounce lasts, and how high that goes. */
+  /** Seconds to the first landing. */
   hop: number;
-  peak: number;
   size: number;
-}
+} & (
+  | { from: 'boss'; order: number; across: number; rise: number }
+  | { from: 'crowd'; reach: number; peak: number }
+);
 
 function toss(show: Show, texture: Texture, shot: Toss) {
   const sprite = pictureOf(texture, shot.size);
+  const radius = Math.hypot(sprite.width, shot.size) * 0.5;
   const spin = (show.roll() - 0.5) * 14;
   const span = 2.4 + show.roll() * 0.8;
-  // The award shower and forty bouncing prizes leave the victory rear visible.
-  show.machinery.play(span, sprite, (k) => {
+  // The breakup and the prizes share a clock so a hitch never skips the launch.
+  const acts = shot.from === 'boss' ? show.extras : show.machinery;
+  acts.play(span, sprite, (k) => {
     const t = k * span;
     const drift = 1 - Math.exp(-t * 1.8);
-    const up = bounce(t, shot.hop, shot.peak) + shot.size / 2;
-    sprite.position.set(shot.x + shot.reach * drift, shot.y * (1 - drift) - up);
+    if (shot.from === 'boss') {
+      const { ground, board, zoom, span: width } = show.stage.layout;
+      // Fit the spinning corners while the camera pulls back. Refit on rotation.
+      const edge = Math.max(0, width - radius - 8);
+      const room = (ground - board.bottom) / zoom - radius - shot.size / 2 - 12;
+      const roof = Math.max(0, Math.min(470, room));
+      const start = Math.min(roof, Math.max(0, -shot.y - shot.size / 2));
+      const peak = start + (roof - start) * shot.rise;
+      sprite.x = shot.x + (shot.across * edge - shot.x) * drift;
+      sprite.y = -bounce(t, shot.hop, peak, start) - shot.size / 2;
+    } else {
+      sprite.x = shot.x + shot.reach * drift;
+      sprite.y =
+        shot.y * (1 - drift) - bounce(t, shot.hop, shot.peak) - shot.size / 2;
+    }
     sprite.rotation = spin * drift;
     sprite.alpha = Math.min(1, (1 - k) * 5);
   });
+  if (shot.from === 'boss') show.stage.world.addChildAt(sprite, shot.order);
 }
 
 /** A dead boss erupts: every piece of gear there is, and some junk. */
-export function lootFountain(show: Show, x: number) {
-  const edge = show.stage.layout.span - 30;
+export function lootFountain(show: Show, x: number, y: number) {
+  // Let a handful break through even a full Riverdance. Keep the fighters in front.
+  const fighters = show.stage.world.getChildIndex(show.stage.actors);
   for (let i = 0; i < 40; i += 1) {
     const shelf = SHELF[Math.floor(show.roll() * SHELF.length)] ?? '';
     const texture = i % 4 === 3 ? junk(show) : show.art.get(shelf);
     toss(show, texture, {
+      from: 'boss',
+      order: i < 32 ? i : fighters + i,
       x,
-      y: 0,
-      reach: (show.roll() * 2 - 1) * edge - x,
+      y,
+      across: show.roll() * 2 - 1,
       hop: 0.7 + show.roll() * 0.6,
-      peak: 170 + show.roll() * 300,
+      rise: show.roll(),
       size: 34 + show.roll() * 30,
     });
   }
@@ -111,6 +134,7 @@ export function junkShower(show: Show) {
   const edge = show.stage.layout.span - 20;
   for (let i = 0; i < 26; i += 1)
     toss(show, junk(show), {
+      from: 'crowd',
       x: (show.roll() * 2 - 1) * edge,
       y: -520 - show.roll() * 260,
       reach: (show.roll() - 0.5) * 60,

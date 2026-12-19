@@ -27,7 +27,12 @@ function panel(t: TestContext, rank: Rank, scheduled = false) {
   const cell = bitmapTexture(new FakeBitmap(144, 144), 'court');
   t.mock.method(art, 'cutout', () => cell);
   const cues: string[] = [];
-  const stage = { layout: standsLayout(320, 568) };
+  const world = new Litter().view;
+  const stage = {
+    layout: standsLayout(320, 568),
+    world,
+    actors: world.addChild(layer),
+  };
   const banner = new Banner();
   const purse = new FightPurse();
   const show = {
@@ -52,7 +57,7 @@ function panel(t: TestContext, rank: Rank, scheduled = false) {
     machinery.clear();
     back.destroy({ children: true });
     extras.clear();
-    layer.destroy({ children: true });
+    world.destroy({ children: true });
     cell.destroy(true);
     art.dispose();
   });
@@ -234,9 +239,10 @@ void test('drawing the verdict in one hitch or sixty steps gives the same final 
 
 void test('a perfect finish sends all 66 prizes behind the pony and keeps the four scorecards on top of late wreckage', (t) => {
   const { show, layer, back, joint } = panel(t, 'S');
-  lootFountain(show, 100);
+  lootFountain(show, 100, -90);
   junkShower(show);
-  assert.equal(back.children.length, 66);
+  assert.equal(back.children.length, 26);
+  assert.equal(show.stage.world.getChildIndex(layer), 40);
   assert.equal(layer.children.length, 1);
   const late = new Litter().view;
   show.extras.update(0.95);
@@ -247,13 +253,16 @@ void test('a perfect finish sends all 66 prizes behind the pony and keeps the fo
   layer.sortChildren();
   assert.equal(layer.children.at(-1), joint('bench'));
   assert.equal(layer.children[0], late);
-  assert.equal(back.children.length, 66);
+  assert.equal(back.children.length, 26);
+  assert.equal(show.stage.world.getChildIndex(layer), 40);
   assert.equal(
     back.children.some((drop) => drop.y < -90),
     true,
   );
+  show.extras.update(2.4);
   show.machinery.update(2.4);
   assert.equal(back.children.length, 0);
+  assert.equal(show.stage.world.getChildIndex(layer), 0);
 });
 
 void test('the panel calls its max share on a 320px phone and the purse banks the points and doubled coins once', (t) => {

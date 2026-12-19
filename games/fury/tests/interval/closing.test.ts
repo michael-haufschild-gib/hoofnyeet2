@@ -1,7 +1,10 @@
 import { LEGACY_MAX_DT } from '../../../../packages/host/src/index';
 import { STEP } from '../../src/sim/tuning';
 import { Stunts } from '../../src/view/stunts';
-import { knockoutStage } from './knockout';
+import { knockoutScreen, knockoutStage } from './knockout';
+import { random } from '../../../../packages/core/src/index';
+import { KNOCKOUT_CUES } from '../../src/content/finish';
+import { lootFountain, LOOT_ART } from '../../src/view/gear/loot';
 import { curtainDelta } from '../../src/view/stage';
 import { Acts } from '../../src/view/gear/acts';
 import assert from 'node:assert/strict';
@@ -189,4 +192,72 @@ void test('a winning Riverdance at 12 and 15 Hz holds on pause and retires befor
     assert.equal(legs.filter((leg) => leg.destroyed).length, 8);
     purse.destroy({ children: true });
   }
+});
+
+void test('forty prizes erupt through Riverdance below the scoreboard and release the stage after rotation', async (t) => {
+  const { stage, art, paper } = await knockoutStage(t, false);
+  await Promise.all(LOOT_ART.map((path) => art.load(path)));
+  const cues: string[] = [];
+  const extras = new Acts(stage.fx);
+  const machinery = new Acts(stage.decor);
+  const show = {
+    stage,
+    art,
+    extras,
+    machinery,
+    roll: random(742),
+    cues: { play: (id: string) => cues.push(id) },
+  } as unknown as Show;
+  const stunts = new Stunts(art.common('sprites/straightLeg'));
+  stage.decor.addChild(stunts.view);
+  stunts.riverdance(stage.layout.span);
+  const legs = stunts.view.children.slice();
+  stage.finishTrick(stunts.view);
+  const frame = (dt: number) => {
+    stunts.update(dt);
+    extras.update(dt);
+    machinery.update(dt);
+    stage.frame(dt, 0);
+  };
+  stage.closeUp(184, -96, 22);
+  extras.after(KNOCKOUT_CUES.coin, () => lootFountain(show, 184, -96));
+  frame(KNOCKOUT_CUES.coin);
+  const prizes = stage.world.children
+    .slice(0, stage.world.getChildIndex(stage.actors))
+    .filter((child) => !legs.includes(child));
+  assert.equal(prizes.length, 40);
+  assert.deepEqual(
+    legs.map((leg) => stage.world.getChildIndex(leg)),
+    [32, 33, 34, 35, 36, 37, 38, 39],
+  );
+  assert.equal(paper.visible, true);
+  assert.equal(
+    prizes.filter((p) => p.x === 184 && Math.abs(p.y + 96) < 0.01).length,
+    40,
+  );
+  for (let i = 0; i < 80; i++) {
+    if (i === 10) stage.resize(knockoutScreen(568, 320));
+    if (i === 50) stage.resize(knockoutScreen(320, 568));
+    frame(1 / 60);
+    for (const prize of prizes) {
+      const bounds = prize.getBounds();
+      assert.ok(bounds.minY >= stage.layout.board.bottom);
+      assert.ok(bounds.minX >= 0 && bounds.maxX <= stage.layout.width);
+    }
+    if (i === 4) {
+      const xs = prizes.map((p) => p.x);
+      assert.ok(Math.max(...xs) - Math.min(...xs) > 48);
+      const ys = prizes.map((p) => p.y);
+      assert.ok(Math.min(...ys) < -160);
+      frame(0);
+      assert.deepEqual(
+        prizes.map((p) => p.y),
+        ys,
+      );
+    }
+  }
+  assert.deepEqual(cues, ['loot-coin']);
+  frame(2);
+  assert.equal(prizes.filter((p) => p.destroyed).length, 40);
+  assert.equal(stage.world.getChildIndex(stage.actors), 0);
 });

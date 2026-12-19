@@ -127,7 +127,8 @@ function finishBout(
     show.gore.spray(x, y, blood, 11, ev.side);
     if (first) show.cues.play('boss-crack');
   };
-  let till = x;
+  let tillX = x;
+  let tillY = y;
   if (first) {
     show.cues.play('boss-wind');
     show.extras.after(KNOCKOUT_CUES.breakup, () => {
@@ -135,7 +136,9 @@ function finishBout(
       show.cues.play('boss-slam');
       show.cues.play('boss-pop');
     });
-    show.extras.after(KNOCKOUT_CUES.coin, () => lootFountain(show, till));
+    show.extras.after(KNOCKOUT_CUES.coin, () =>
+      lootFountain(show, tillX, tillY),
+    );
   }
   if (ev.cause !== 'return') impact();
   const shatter = (bx: number, by: number) => {
@@ -146,7 +149,8 @@ function finishBout(
     show.gore.stain(bx, 12, blood, 1.4);
     show.arena.crowd.splash(bx, blood, 0.8);
     if (isSolarBoss(ev.actor)) supernova(show, bx, by);
-    till = bx;
+    tillX = bx;
+    tillY = by;
   };
   show.cast.blows.after(ev.uid, () => {
     if (ev.cause === 'return') impact();

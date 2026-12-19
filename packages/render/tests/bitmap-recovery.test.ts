@@ -122,3 +122,85 @@ void test('a phone binds a title picture which arrived during owner restore befo
   assert.equal(late.length, 1);
   assert.equal(late[0]?.bitmap.width, 0);
 });
+
+void test('a second phone restore uploads the interrupted painting before opening the other one', async (t) => {
+  const rig = await openHost({ cpuCopy: 'encoded' });
+  const { host } = rig;
+  const first = await filePicture(
+    rig,
+    '/old.webp',
+    1368,
+    912,
+    host.uploads.stageOpening,
+  );
+  const next = await filePicture(
+    rig,
+    '/new.webp',
+    1368,
+    912,
+    host.uploads.stageOpening,
+  );
+  t.after(() => {
+    first.release();
+    next.release();
+    host.dispose();
+  });
+  mockTimers(t);
+  next.media.holdDecodes();
+  await outage(t, rig);
+  assert.equal(host.state, 'restoring');
+  const gl = rig.gl();
+  gl.lose();
+  next.media.finishDecodes();
+  await flush();
+  assert.equal(next.files.bitmap('/new.webp')?.width, 1368);
+  const held = () => first.files.cpuBytes + next.files.cpuBytes;
+  assert.equal(held(), 16 + 1368 * 912 * 4);
+  first.media.holdDecodes();
+  gl.restore();
+  await advance(t);
+  assert.equal(host.state, 'restoring');
+  assert.equal(held(), 16);
+  first.media.finishDecodes();
+  await flush();
+  assert.equal(host.state, 'ready');
+  assert.equal(held(), 16);
+  assert.deepEqual(
+    [first.media.bitmaps.length, next.media.bitmaps.length],
+    [3, 2],
+  );
+});
+
+void test('a waiting restore shares its decode through a second loss and releases it on departure', async (t) => {
+  const rig = await openHost({ cpuCopy: 'encoded' });
+  const { host } = rig;
+  t.after(() => host.dispose());
+  await host.uploads.group('title', { loader: true });
+  const next = await filePicture(
+    rig,
+    '/late.webp',
+    512,
+    512,
+    host.uploads.stageOpening,
+  );
+  mockTimers(t);
+  next.media.holdDecodes();
+  await outage(t, rig);
+  await outage(t, rig);
+  assert.equal(host.state, 'restoring');
+  assert.deepEqual(rig.pictures.redecoded, ['faces']);
+  next.release();
+  next.media.finishDecodes();
+  await flush();
+  assert.equal(host.state, 'ready');
+  assert.equal(next.files.cpuBytes, 0);
+  assert.deepEqual(
+    next.media.bitmaps.map((b) => b.open),
+    [false, false],
+  );
+  assert.deepEqual(rig.pictures.redecoded, ['faces', 'faces']);
+  host.uploads.evict('title');
+  await outage(t, rig);
+  assert.equal(host.state, 'ready');
+  assert.equal(rig.budget.used('imageCopies'), 0);
+});

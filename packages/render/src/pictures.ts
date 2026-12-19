@@ -36,10 +36,8 @@ export type CpuCopy = 'bitmap' | 'encoded';
  * releases the GPU copy. Its loader still owns the file.
  */
 export function bitmapTexture(bitmap: ImageBitmap, label: string): Texture {
-  return new Texture({
-    source: new FileImage({ resource: bitmap, label }),
-    label,
-  });
+  const source = new FileImage({ resource: bitmap, label });
+  return new Texture({ source, label });
 }
 
 /** Where pictures come from: an @kiln/assets#AssetLoader that loaded their groups. */
@@ -121,6 +119,7 @@ export class PictureBank<Id extends string, G extends string> {
   private readonly loose = new Map<FileImage, LoosePicture>();
   private readonly bitmaps = new Map<FileImage, Texture>();
   private readonly bound = new Set<FileImage>();
+  private interrupted: Id | LoosePicture | undefined;
   private copies = 0;
   private gpu = 0;
   private sent = 0;
@@ -153,17 +152,15 @@ export class PictureBank<Id extends string, G extends string> {
       );
     if (this.loose.has(source) || this.bitmaps.has(source)) return;
     const pixels = bitmap.width * bitmap.height * 4;
-    if (this.copy === 'bitmap') {
-      this.watch(texture, source, pixels);
-      return;
-    }
+    this.copies += pixels;
+    source.uploadMethodId = FIRST_UPLOAD.id;
+    if (this.copy === 'bitmap') return this.watch(texture, source, pixels);
     const encoded = bytes.byteLength;
     const file = { url, files, texture, source, pixels, encoded };
     this.loose.set(source, file);
-    this.copies += encoded + pixels;
+    this.copies += encoded;
     this.meter();
     source.once('destroy', () => this.drop(file));
-    source.uploadMethodId = FIRST_UPLOAD.id;
     source.uploaded = () => {
       source.uploadMethodId = glUploadImageResource.id;
       source.uploaded = null;
@@ -179,9 +176,7 @@ export class PictureBank<Id extends string, G extends string> {
   /** Desktop keeps the bitmap open. Pixi can collect and bind its texture repeatedly. */
   private watch(texture: Texture, source: FileImage, pixels: number) {
     this.bitmaps.set(source, texture);
-    this.copies += pixels;
     this.meter();
-    source.uploadMethodId = FIRST_UPLOAD.id;
     source.uploaded = () => {
       if (this.bound.has(source)) return;
       this.bound.add(source);
@@ -247,7 +242,9 @@ export class PictureBank<Id extends string, G extends string> {
     }
   }
 
-  private drop({ source, pixels, encoded }: LoosePicture) {
+  private drop(file: LoosePicture) {
+    if (this.interrupted === file) this.interrupted = undefined;
+    const { source, pixels, encoded } = file;
     this.loose.delete(source);
     if (source.uploaded === null) this.gpu -= pixels;
     else {
@@ -354,6 +351,7 @@ export class PictureBank<Id extends string, G extends string> {
     const picture = this.picture(id);
     const { source } = picture;
     if (source === null) return;
+    if (this.interrupted === id) this.interrupted = undefined;
     picture.source = null;
     picture.texture.source = Texture.EMPTY.source;
     picture.texture.update();
@@ -370,39 +368,43 @@ export class PictureBank<Id extends string, G extends string> {
    */
   async restore(renderer: WebGLRenderer, alive: () => boolean): Promise<void> {
     // A context reset frees Pixi's textures without emitting each source's unload.
-    if (this.bound.size > 0) {
+    if (this.copy === 'bitmap') {
       this.bound.clear();
       this.gpu = 0;
       this.meter();
+      for (const { source } of this.pictures.values())
+        if (source && alive()) renderer.texture.initSource(source);
+      return;
     }
-    for (const [id, picture] of this.pictures) {
+    for (const id of this.restoreOrder()) {
       if (!alive()) return;
-      const { source } = picture;
-      if (source === null) continue;
-      if (this.copy === 'bitmap') renderer.texture.initSource(source);
-      else await this.redecode(this.art.redecode(id), source, renderer, alive);
-    }
-    if (this.loose.size > 0) await this.restoreFiles(renderer, alive);
-  }
-
-  private async restoreFiles(renderer: WebGLRenderer, alive: () => boolean) {
-    for (const { files, url, source } of this.loose.values()) {
-      if (!alive()) return;
-      if (source.uploaded === null)
-        await this.redecode(files.redecode(url), source, renderer, alive);
+      await this.redecode(id, renderer, alive);
     }
   }
 
-  /** Swaps a fresh decode into `source`, uploads it and closes it. */
+  // A decode shared with a stale restore may still be pending or already open.
+  // Use it first so two entire venue paintings never overlap on a phone.
+  private *restoreOrder() {
+    const first = this.interrupted;
+    if (first !== undefined) yield first;
+    for (const [id, p] of this.pictures) if (id !== first && p.source) yield id;
+    for (const file of this.loose.values())
+      if (file !== first && !file.source.uploaded) yield file;
+  }
+
   private async redecode(
-    decoding: Promise<ImageBitmap>,
-    source: ImageSource,
+    id: Id | LoosePicture,
     renderer: WebGLRenderer,
     alive: () => boolean,
   ): Promise<void> {
+    const source = typeof id === 'string' ? this.picture(id).source : id.source;
+    if (!source) return;
+    this.interrupted = id;
     let bitmap: ImageBitmap;
     try {
-      bitmap = await decoding;
+      bitmap = await (typeof id === 'string'
+        ? this.art.redecode(id)
+        : id.files.redecode(id.url));
     } catch (error) {
       // Leaving the run mid-restore releases the file while the decoder runs.
       if (!source.destroyed) throw error;
@@ -414,6 +416,7 @@ export class PictureBank<Id extends string, G extends string> {
       renderer.texture.initSource(source);
     }
     bitmap.close();
+    this.interrupted = undefined;
   }
 
   /** Unloads every picture and destroys the stable textures. */

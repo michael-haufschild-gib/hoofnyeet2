@@ -33,8 +33,7 @@ function rememberKey(
   waiting: boolean,
 ) {
   if (event.key !== ' ' && event.key !== 'Enter') return;
-  if (event.repeat) event.preventDefault();
-  else unlock.current = waiting ? 'key' : null;
+  unlock.current = waiting ? 'key' : null;
 }
 
 function MixerButton({

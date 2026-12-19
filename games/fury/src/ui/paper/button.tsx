@@ -7,6 +7,7 @@ export const ButtonAudio = createContext<FuryMenuSound | null>(null);
 /** Native button activation gives touch, keyboard, mouse and readers a single answer. */
 export function MenuButton({
   onClick,
+  onKeyDown,
   ...props
 }: Omit<ComponentPropsWithRef<'button'>, 'type'>) {
   const sound = useContext(ButtonAudio);
@@ -14,6 +15,12 @@ export function MenuButton({
     <button
       {...props}
       type="button"
+      onKeyDown={(event) => {
+        // Enter can still be down when a new menu moves focus to its first action.
+        if (event.repeat && (event.key === 'Enter' || event.key === ' '))
+          event.preventDefault();
+        else onKeyDown?.(event);
+      }}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) sound?.press();

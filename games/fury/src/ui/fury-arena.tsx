@@ -257,14 +257,7 @@ function SaveMoved({
       <TitleGlyph name="lock" />
       <h1>Hold your horses!</h1>
       <p>Your save changed elsewhere. This ride won’t overwrite it.</p>
-      <MenuButton
-        ref={back}
-        className="fury-button fury-play"
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && event.repeat) event.preventDefault();
-        }}
-        onClick={onQuit}
-      >
+      <MenuButton ref={back} className="fury-button fury-play" onClick={onQuit}>
         Back to the title
       </MenuButton>
     </section>

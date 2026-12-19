@@ -172,3 +172,27 @@ test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only
   expect(specialCharge(guarded)).toBe(0);
   expect(await applied(page)).toEqual(Array(11).fill('S'));
 });
+
+test('one held Enter opens Pause and a fresh press resumes from the same tick', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, FRESH);
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(page, 250);
+  const pause = page.getByRole('button', { name: 'Pause' });
+  const resume = page.getByRole('button', { name: 'Back to the violence' });
+  await pause.focus();
+  await page.keyboard.down('Enter');
+  await expect(resume).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(resume).toBeFocused();
+  expect((await furyState(page)).step).toBe(250);
+  await page.keyboard.press('Enter');
+  await expect(pause).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await seekTick(page, 252);
+  expect(await applied(page)).toEqual(['L']);
+});

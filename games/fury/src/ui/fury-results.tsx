@@ -131,13 +131,11 @@ function Findings({ state, save }: Pick<ResultsProps, 'state' | 'save'>) {
 type Contact = 'pointer' | 'space' | null;
 
 function guardKey(event: KeyboardEvent, down: RefObject<Contact>) {
-  if (event.key !== ' ' && event.key !== 'Enter') return;
+  if (event.key !== ' ') return;
   if (event.type === 'keydown') {
-    if (event.repeat) event.preventDefault();
-    else if (event.key === ' ') down.current = 'space';
+    down.current = 'space';
     return;
   }
-  if (event.key !== ' ') return;
   if (down.current !== 'space') event.preventDefault();
   down.current = null;
 }

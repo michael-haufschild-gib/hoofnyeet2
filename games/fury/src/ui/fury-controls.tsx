@@ -1,13 +1,7 @@
 import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
-import {
-  useLayoutEffect,
-  useContext,
-  useRef,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, useContext, useRef, type ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
 import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
@@ -90,11 +84,6 @@ interface PosterProps extends ControlsProps {
   children: ReactNode;
 }
 
-/** Play receives focus before the player releases Enter on New run. */
-function requireFreshPress(event: KeyboardEvent) {
-  if (event.key === 'Enter' && event.repeat) event.preventDefault();
-}
-
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
 function Poster({
   title,
@@ -133,7 +122,6 @@ function Poster({
       className="fury-button fury-play"
       onClick={onPlay ?? onBack}
       aria-describedby={replaces !== undefined ? 'fury-replace' : undefined}
-      onKeyDown={requireFreshPress}
       aria-keyshortcuts="Enter Space"
     >
       {onPlay ? 'Play' : 'Back'}

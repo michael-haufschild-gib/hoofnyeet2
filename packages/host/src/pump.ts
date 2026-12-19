@@ -1,8 +1,8 @@
 /**
  * The frame pump: what one display frame does for the level being played.
  * The Runner stamps input and steps ticks (each tick: presenter ticks, its
- * cues, its outcomes), then the presenters frame, the UI snapshot is
- * taken, the stage renders and the governor sees the frame.
+ * cues, its outcomes), then the governor chooses the surface, the
+ * presenters frame, the UI snapshot is taken and the stage renders.
  */
 
 import { type ClockPort, type SignalSource, stateHash } from '@kiln/core';
@@ -79,13 +79,10 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     const s = level.view;
     const paused = level.runner.paused;
     const before = this.hashFor(level);
-    scene.frame(
-      s,
-      result.ctx,
-      render.quality.get(),
-      paused,
-      level.runner.preview,
-    );
+    // Changing resolution clears the canvas. Both the presenters and the
+    // final draw must use the new surface before the browser can display it.
+    const tier = render.govern(ms, def.calm(s));
+    scene.frame(s, result.ctx, tier, paused, level.runner.preview);
     ui.set(def.ui(s, ui.get()));
     if (before !== null && before !== this.hashFor(level, true))
       throw new Error(
@@ -93,7 +90,6 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
       );
     if (!paused || result.stepped > 0) render.invalidate();
     render.render();
-    render.govern(ms, def.calm(s));
     return result.stepped;
   }
 

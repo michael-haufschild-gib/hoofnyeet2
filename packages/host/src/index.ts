@@ -13,8 +13,8 @@
  *   UI snapshot, save and screen as signals, and its commands (pause,
  *   resume, restart for Again, dispose). The host owns the only frame
  *   listener: each frame steps the Runner on stamped input (per tick:
- *   presenter ticks, cues, outcomes), then presenter frames, the UI
- *   snapshot, render and the governor. A frame that throws fails the run
+ *   presenter ticks, cues, outcomes), then the governor, presenter frames,
+ *   the UI snapshot and render. A frame that throws fails the run
  *   ('frame') after banking and storing the save; in debug, so does a
  *   frame phase that changed the sim state (checked every 30 frames). A
  *   replay banks into Run.save only, and fails ('frame', no retry) at a

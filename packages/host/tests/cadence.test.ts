@@ -47,3 +47,35 @@ void test('the metronome played live at 20, 60 and 144 Hz display cadence logs t
   }
   assert.equal(bot.log.end, 480);
 });
+
+void test('a slow display changes resolution before the presenter and draws once on the resized surface in that very frame', async () => {
+  const r = rig();
+  let tier = -1;
+  let drawsAtResize = -1;
+  const def = game([], {
+    calm: () => true,
+    outcome: () => null,
+    scene: () => [
+      {
+        name: 'surface',
+        tick: () => {},
+        frame: (_s, frame) => {
+          tier = frame.tier;
+        },
+        dispose: () => {},
+      },
+    ],
+  });
+  const run = r.host.start(def, OPTIONS);
+  await settled(run);
+  const off = r.render.quality.subscribe(() => {
+    drawsAtResize = r.render.draws;
+  });
+  for (let n = 0; n < 200 && drawsAtResize < 0; n++)
+    r.platform.frame(r.platform.frames.ms + 50);
+  off();
+  assert.deepEqual(
+    [r.render.quality.get(), tier, r.render.draws - drawsAtResize],
+    [1, 1, 1],
+  );
+});

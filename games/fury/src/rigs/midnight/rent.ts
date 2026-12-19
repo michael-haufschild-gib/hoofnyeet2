@@ -15,6 +15,7 @@ export const RENT_COCK: HeadlinerPlan = {
     ['lock', 'crow', [null, 4], -45, -29, 92, 5, [144, 62]],
   ],
   feed: ['crow', -56, -22],
+  bullseye: ['crow', -22, -36],
   flank: ['spur', 31, 71],
   period: 1.07,
   wear: [

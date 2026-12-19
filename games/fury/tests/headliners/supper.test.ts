@@ -1,57 +1,20 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import type { FuryCue } from '../../src/audio/cues';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import { Litter } from '../../src/view/arena/litter';
-import { FuryArt } from '../../src/view/art';
 import { returnSupper } from '../../src/view/banquet/serving';
-import { CastView } from '../../src/view/cast';
-import { Acts } from '../../src/view/gear/acts';
 import { stagePin } from '../../src/view/openers/first/cameo';
 import { Player } from '../../src/view/players/player';
-import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 import { shoeTip } from '../rigs/shoe-tip';
+import { sparringRing } from './rehearsal';
 import { stepOnce } from '../support/fury-bot';
-import { shaderCanvas } from '../support/shader-canvas';
-
-function theatre(t: TestContext, span: number) {
-  shaderCanvas(t);
-  const lane = new Litter().view;
-  const floor = new Litter().view;
-  const art = new FuryArt();
-  const sounds: FuryCue[] = [];
-  const cues = { play: (note: FuryCue) => sounds.push(note) };
-  const cast = new CastView(lane, floor, art, cues);
-  const pony = new PonyView(art);
-  lane.addChild(pony.view);
-  const extras = new Acts(lane);
-  t.after(() => {
-    extras.clear();
-    cast.clear();
-    lane.destroy({ children: true });
-    floor.destroy({ children: true });
-    pony.shadow.destroy({ context: true });
-    art.dispose();
-  });
-  return {
-    stage: { layout: { span } },
-    lane,
-    art,
-    extras,
-    cast,
-    pony,
-    cues,
-    sounds,
-  };
-}
 
 void test('the femur reaches the brass horseshoe at mid-stride and the hoof strikes the moving lid on both sides', (t) => {
   for (const side of [-1, 1] as const) {
-    const { cast, lane, pony, sounds } = theatre(t, 290);
+    const { cast, lane, pony, sounds } = sparringRing(t, 290);
     const s = createFury({ seed: 11 });
     s.phase = 'wave';
     s.pony.aim = side;
@@ -96,7 +59,7 @@ void test('the femur reaches the brass horseshoe at mid-stride and the hoof stri
 });
 
 void test('a drive threads the skull onto the bloody end of the bone while an ordinary fling keeps its ribcage', (t) => {
-  const { art } = theatre(t, 460);
+  const { art } = sparringRing(t, 460);
   const body = new Player('drummer', art);
   const rig = body.view;
   t.after(() => rig.destroy());
@@ -122,7 +85,7 @@ void test('the Turkey lifts the floret over both shoulders and lets go at the pr
     [10, 290],
     [11, 530],
   ] as const) {
-    const { cast, lane } = theatre(t, span);
+    const { cast, lane } = sparringRing(t, span);
     const { s, host } = bossBout(7, seed);
     for (let i = 0; i < 210 && s.time < host.next - 0.188; i++) stepOnce(s);
     cast.update(s, s.time, STEP, span);
@@ -146,7 +109,7 @@ void test('the Turkey lifts the floret over both shoulders and lets go at the pr
 });
 
 function counter(t: TestContext, seed: number, span: number) {
-  const show = theatre(t, span);
+  const show = sparringRing(t, span);
   const { lane, cast, pony } = show;
   const { s, host } = bossBout(7, seed);
   const shot = bossLaunch(s, host);
@@ -161,10 +124,10 @@ function counter(t: TestContext, seed: number, span: number) {
     if (ev.type === 'hit') cast.contact(pony, s, ev);
     if (ev.type === 'kill')
       cast.blows.after(ev.uid, () => {
-        const remains = cast.take(ev.uid, true)?.player;
+        const remains = cast.take(ev.uid, true);
         if (!remains?.recipient) throw new Error('No recipient');
-        assert.equal(remains.recipient, boss);
-        assert.equal(remains.view, plate);
+        assert.equal(remains.recipient.view, boss);
+        assert.equal(remains.player?.view, plate);
         returnSupper(show, plate, boss, side);
       });
   }
@@ -208,7 +171,7 @@ void test('a perfect return travels from the shoe into the moving beak and blows
 });
 
 void test('the piano fires a tomato with its original face and never loads broccoli', (t) => {
-  const { lane, cast } = theatre(t, 290);
+  const { lane, cast } = sparringRing(t, 290);
   const { s, host } = bossBout(2);
   const shot = bossLaunch(s, host);
   assert.equal(shot.actor, 'tomato');

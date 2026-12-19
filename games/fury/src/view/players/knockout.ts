@@ -4,6 +4,7 @@ import type { FuryCue } from '../../audio/cues';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
 import { curtainCall } from '../headliners/exit';
+import { sendItBack } from '../headliners/counter';
 import { returnSupper } from '../banquet/serving';
 import type { OrganAct } from '../offal/burst';
 import type { Exit, Remains } from './fall';
@@ -118,23 +119,46 @@ function finishBout(
   const first = show.stage.closeUp(x);
   show.hud.purse.add(ev);
   const blood = bloodFor(ev);
-  show.stage.shake(0.55);
-  show.gore.spray(x, y, blood, 11, ev.side);
-  if (first) show.cues.play('boss-crack');
+  const impact = () => {
+    show.stage.shake(0.55);
+    show.gore.spray(x, y, blood, 11, ev.side);
+    if (first) show.cues.play('boss-crack');
+  };
+  if (ev.cause !== 'return') impact();
+  const shatter = (bx: number, by: number) => {
+    const at = toUnit(show.stage.layout, bx, by);
+    show.ink.shock(at.x, at.y, 1.05);
+    show.gore.spray(bx, by, blood, 36, ev.side);
+    show.gore.giblets(bx, by, blood, 7, ev.side);
+    show.gore.stain(bx, 12, blood, 1.4);
+    show.arena.crowd.splash(bx, blood, 0.8);
+    if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
+    if (!first) return;
+    show.stage.shake(0.73);
+    show.cues.play('boss-pop');
+    show.extras.after(0.16, () => lootFountain(show, bx));
+  };
   show.cast.blows.after(ev.uid, () => {
-    curtainCall(show, ev, time, (bx, by) => {
-      const at = toUnit(show.stage.layout, bx, by);
-      show.ink.shock(at.x, at.y, 1.05);
-      show.gore.spray(bx, by, blood, 36, ev.side);
-      show.gore.giblets(bx, by, blood, 7, ev.side);
-      show.gore.stain(bx, 12, blood, 1.4);
-      show.arena.crowd.splash(bx, blood, 0.8);
-      if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
-      if (!first) return;
-      show.stage.shake(0.73);
-      show.cues.play('boss-pop');
-      show.extras.after(0.16, () => lootFountain(show, bx));
-    });
+    if (ev.cause === 'return') impact();
+    curtainCall(show, ev, time, shatter);
+  });
+}
+
+/** The matching hit on the shooter follows the kill in this same tick. */
+function deflect(show: Show, ev: Knockout, s: FuryState) {
+  if (s.phase === 'clear') show.hud.purse.add(ev);
+  else {
+    show.popups.award(ev);
+    show.cues.play(killCue(show, ev), show.roll());
+  }
+  show.cast.blows.after(ev.uid, () => {
+    const body = show.cast.take(ev.uid, true);
+    if (!body) return;
+    const { player, recipient } = body;
+    if (!recipient) return launchBody(show, ev, body, 'fling', null);
+    if (recipient.actor === 'turkey' && player)
+      returnSupper(show, player.view, recipient.view, ev.side);
+    else sendItBack(show, body, recipient, ev.side);
   });
 }
 
@@ -149,12 +173,9 @@ function launchBody(
     if (spill && ev.cause === 'special') show.cues.play(spill(remains).cue);
     return;
   }
-  const round = remains.player;
-  if (round?.recipient)
-    return returnSupper(show, round.view, round.recipient, ev.side);
   if (spill) {
     const { cue, slug } = spill(remains);
-    round?.view.destroy({ children: true });
+    remains.player?.view.destroy({ children: true });
     show.cues.play(cue);
     if (slug)
       show.front.follow(ev.uid, show.gore.corpse(slug, 'drive', ev.side, 1));
@@ -188,7 +209,6 @@ function dispatchBody(
   const time = s.time;
   const spill = show.gore.offal.book(show, s, ev, x);
   show.cast.blows.after(ev.uid, () => {
-    if (ev.kind === 'boss') return curtainCall(show, ev, time);
     if (exit === 'pop') return pop(show, ev, time);
     const remains = caught ?? show.cast.take(ev.uid, true);
     if (remains) launchBody(show, ev, remains, exit, spill);
@@ -205,10 +225,27 @@ export function stageKnockout(show: Show, ev: Knockout, s: FuryState) {
   const spot = show.cast.blows.point(ev.uid) ?? show.cast.where(ev.uid);
   const x = spot?.x ?? ev.x;
   const y = spot?.y ?? -ev.y - 50;
-  if (ev.kind === 'boss' && s.phase === 'clear')
-    return finishBout(show, ev, s.time, x, y);
+  if (ev.kind === 'boss') return bossKill(show, ev, s, x, y);
   if (ev.cause === 'perk' && s.phase === 'clear') return sweepCorner(show, ev);
   ordinaryKill(show, ev, s, x, y);
+}
+
+function bossKill(
+  show: Show,
+  ev: Knockout,
+  s: FuryState,
+  x: number,
+  y: number,
+) {
+  if (s.phase === 'clear') return finishBout(show, ev, s.time, x, y);
+  const time = s.time;
+  show.cast.blows.after(ev.uid, () => {
+    announceKill(show, ev, x, y);
+    splatter(show, ev, x, y);
+    curtainCall(show, ev, time);
+    wreckTrackside(show, ev, x, 'lens');
+    killSound(show, ev);
+  });
 }
 
 /** Once the bell goes, send the losing corner flying out of the way. */
@@ -225,23 +262,30 @@ function ordinaryKill(
   x: number,
   y: number,
 ) {
+  if (
+    ev.kind === 'shot' &&
+    ev.grade === 'perfect' &&
+    (ev.cause === 'kick' || ev.cause === 'special')
+  )
+    return deflect(show, ev, s);
   announceKill(show, ev, x, y);
-  const blood = bloodFor(ev);
-  const caught =
-    ev.cause === 'super' && ev.kind !== 'boss'
-      ? show.cast.take(ev.uid, true)
-      : null;
+  const caught = ev.cause === 'super' ? show.cast.take(ev.uid, true) : null;
   if (caught && show.supers.feed(caught, s, ev.uid, ev.x)) return;
-  const mess = messFor(ev);
   const exit = exitFor(show, ev);
+  splatter(show, ev, x, y);
+  dispatchBody(show, ev, exit, caught, s, x);
+  wreckTrackside(show, ev, x, exit);
+  killSound(show, ev);
+}
+
+function splatter(show: Show, ev: Knockout, x: number, y: number) {
+  const mess = messFor(ev);
+  const blood = bloodFor(ev);
   show.gore.spray(x, y, blood, mess.drops, ev.side);
   show.gore.giblets(x, y, blood, mess.gibs, ev.side);
   show.gore.stain(x, 6 + show.roll() * 20, blood, mess.stain);
-  dispatchBody(show, ev, exit, caught, s, x);
-  wreckTrackside(show, ev, x, exit);
   show.arena.tag(x, 8 + show.roll() * 16);
   show.stage.shake(mess.shake + ev.chain * 0.06);
-  killSound(show, ev);
 }
 
 /** Flying bodies take fans out of the stand and clutter off the track. */

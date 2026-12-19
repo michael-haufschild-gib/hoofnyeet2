@@ -33,8 +33,6 @@ function picture(pieces: readonly Texture[], name: string) {
  */
 export class Player {
   readonly view = new Container();
-  /** The live target, when a return was confirmed during the projectile's contact hold. */
-  recipient?: Container;
   private readonly puppet: RigView;
   private readonly role;
   readonly pose;

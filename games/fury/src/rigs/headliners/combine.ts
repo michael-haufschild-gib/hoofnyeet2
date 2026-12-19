@@ -16,6 +16,7 @@ export const THRESHER: HeadlinerPlan = {
     ['temper', 'hopper', 4, -29, -86, 148, 6],
   ],
   feed: ['mill', -44, -12],
+  bullseye: ['mill', -67, 1],
   flank: ['mill', -131, 31],
   period: 0.77,
   entrance: [

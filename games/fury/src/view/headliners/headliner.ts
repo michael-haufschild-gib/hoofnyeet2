@@ -133,7 +133,7 @@ export class Headliner {
   private readonly pictures: readonly Texture[];
   private readonly shot: Container;
   private readonly projectile: Player | null;
-  private readonly mother: boolean;
+  readonly actor: BossActor;
   private readonly disc: SunDisc | null;
   private readonly child: SunDisc | null;
   private readonly gullet: Gullet | null;
@@ -156,7 +156,7 @@ export class Headliner {
     this.puppet.skin(skin);
     this.opening = openingAct(actor, this.puppet.view, art);
     this.view.once('destroyed', () => scope.dispose());
-    this.mother = actor === 'brenda';
+    this.actor = actor;
     this.disc = isSolarBoss(actor) ? new SunDisc() : null;
     this.child = actor === 'sun' ? new SunDisc() : null;
     this.gullet = actor === 'jaws' ? new Gullet(rig) : null;
@@ -179,7 +179,9 @@ export class Headliner {
   private mount() {
     if (this.gullet) this.view.addChild(this.gullet.view);
     if (this.disc) {
-      this.disc.view.scale.set(this.mother ? 124 : actorDef('sun').h);
+      this.disc.view.scale.set(
+        this.actor === 'brenda' ? 124 : actorDef('sun').h,
+      );
       this.view.addChild(this.disc.view);
     }
     this.view.addChild(this.puppet.view, this.shot, this.fuse.view);
@@ -188,6 +190,11 @@ export class Headliner {
   /** A point just inside the leading edge of the posed limb. */
   get contact() {
     return this.performance.contact;
+  }
+
+  /** A point on the presented face or mechanism in this actor's local coordinates. */
+  aim(out: { x: number; y: number }) {
+    this.performance.aim(out);
   }
 
   /** Progress of the first three beats. */
@@ -228,8 +235,8 @@ export class Headliner {
     this.gullet?.close(p.world);
     if (!this.disc) return;
     const w = p.world;
-    const x = this.mother ? 93 : 0;
-    const y = this.mother ? -219 : -201;
+    const x = this.actor === 'brenda' ? 93 : 0;
+    const y = this.actor === 'brenda' ? -219 : -201;
     const c = w[2] ?? 0;
     const d = w[3] ?? 1;
     this.disc.view.position.set(

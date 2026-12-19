@@ -18,6 +18,7 @@ export const MADAME_FORCEPS: HeadlinerPlan = {
     ['hush', 'neck', [null, 3], -84, -21, 86, 8, [112, 145], 2.27],
   ],
   feed: ['upper', -79, 1],
+  bullseye: ['neck', -50, -83],
   flank: ['lower', -84, -8],
   period: 1.34,
   wear: [

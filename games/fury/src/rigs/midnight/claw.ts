@@ -14,6 +14,7 @@ export const CLAWFUL_TRUTH: HeadlinerPlan = {
     ['chute', 'booth', 3, 21, -38, 144, 4, [243, 80], 0.15],
   ],
   feed: ['chute', -106, 51],
+  bullseye: ['magpie', -14, -56],
   flank: ['chute', -112, 75],
   period: 0.88,
   wear: [

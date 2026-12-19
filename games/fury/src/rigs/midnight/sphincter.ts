@@ -15,6 +15,7 @@ export const THE_SPHINCTER: HeadlinerPlan = {
     ['plug', 'ring', [null, 5], 1, 3, 95, 5],
   ],
   feed: ['sling', -137, -32],
+  bullseye: ['ring', 0, 0],
   flank: ['sling', -148, -6],
   period: 1.21,
   wear: [

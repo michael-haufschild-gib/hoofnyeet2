@@ -16,6 +16,7 @@ export const BARRISTER: HeadlinerPlan = {
     ['gavel', 'belly', 4, -32, -5, 162, 7, [44, 174], 0.27],
   ],
   feed: ['farFoot', 27, 37],
+  bullseye: ['honk', 16, -6],
   flank: ['web', 37, 69],
   period: 1.19,
   entrance: [

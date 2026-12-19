@@ -72,6 +72,7 @@ export interface Remains {
   blood: number;
   rotation?: number;
   player?: Player;
+  recipient?: Headliner;
   struck?: boolean;
 }
 

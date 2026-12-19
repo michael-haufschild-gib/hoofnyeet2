@@ -4,6 +4,7 @@ import { Player } from './player';
 import type { FuryEvent, Side } from '../../sim/types/types';
 import type { PonyView } from '../pony-view';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
+import { COUNTER_FLIGHT } from '../headliners/counter';
 import { safeToe } from './runway';
 
 type Kick = Extract<FuryEvent, { type: 'kick' }>;
@@ -46,6 +47,7 @@ class Blow {
   private readonly c: number;
   private readonly s: number;
   private readonly force: number;
+  private readonly flight: number;
   readonly point = { x: 0, y: 0 };
   private at: number;
   private drawn = false;
@@ -68,6 +70,8 @@ class Blow {
     this.side = ev.side;
     this.pony = pony;
     this.at = time;
+    this.flight =
+      ev.type === 'hit' && ev.returned !== undefined ? COUNTER_FLIGHT : 0;
     this.origin = { x, y };
     this.radius = Math.min(82, h * 0.43);
     this.size = { x: sprite.scale.x, y: sprite.scale.y };
@@ -168,7 +172,9 @@ class Blow {
   }
 
   holding() {
-    return this.age <= CONTACT_TIME + 1e-7;
+    // A living thrower keeps moving. A defeated one must stay on stage until its round arrives.
+    const wait = this.after ? this.flight : 0;
+    return this.age <= CONTACT_TIME + wait + 1e-7;
   }
 
   /** Ease a survivor back into the moving pose, taking the short way round a flip. */
@@ -191,6 +197,7 @@ class Blow {
 }
 
 function compression(ev: Collision) {
+  if (ev.type === 'hit' && ev.returned !== undefined) return 0;
   if (ev.type === 'bowled') return ev.bale ? 0.75 : 0.46;
   return ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
 }

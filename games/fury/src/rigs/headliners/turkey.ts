@@ -16,6 +16,7 @@ export const ROAST: HeadlinerPlan = {
     ['starboard', 'breast', 5, 6, 3, 122, 7, [104, 189], 0.04],
   ],
   feed: ['starboard', 58, -85],
+  bullseye: ['squawk', -26, -52],
   flank: ['boat', -106, -14],
   period: 1.13,
   entrance: [

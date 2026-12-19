@@ -15,6 +15,7 @@ export const FATHER_FLOSS: HeadlinerPlan = {
     ['drill', 'cassock', 3, 44, -30, 174, 5, [244, 151]],
   ],
   feed: ['reel', -55, -17],
+  bullseye: ['molar', 0, 1],
   flank: ['molar', -48, 29],
   period: 0.93,
   entrance: [

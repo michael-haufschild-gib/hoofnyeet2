@@ -15,6 +15,7 @@ export const LIFE_GUARD: HeadlinerPlan = {
     ['soul', 'hood', [null, 5], 78, -23, 106, 7],
   ],
   feed: ['hood', 85, -17],
+  bullseye: ['hood', 12, 5],
   flank: ['buoy', 107, 39],
   period: 1.08,
   entrance: [

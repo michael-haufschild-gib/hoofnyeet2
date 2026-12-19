@@ -7,7 +7,8 @@ import type { FuryArt } from './art';
 import { shoveDone } from '../sim/combat/paths';
 import { type HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
-import { winningDelay } from './pony/strike';
+import { CONTACT_TIME, winningDelay } from './pony/strike';
+import { COUNTER_FLIGHT } from './headliners/counter';
 import { Headliner } from './headliners/headliner';
 import { fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
@@ -156,20 +157,20 @@ export class CastView {
     return this.impactTime;
   }
 
+  private recoil(actor: Headliner, time: number, uid?: number) {
+    if (uid === undefined) return actor.hit(time, 'hoof');
+    const round = this.members.get(uid);
+    if (round) round.recipient = actor;
+    const wait = round ? CONTACT_TIME + COUNTER_FLIGHT : 0;
+    actor.hit(time + wait, 'return');
+  }
+
   /** Keep the actor on the strike line until the toe springs back. */
   contact(pony: PonyView, s: FuryState, ev: Collision) {
     const member = this.members.get(ev.uid);
     if (!member) return;
     if (member.player instanceof Headliner && ev.type === 'hit')
-      member.player.hit(s.time, ev.returned === undefined ? 'hoof' : 'return');
-    if (
-      ev.type === 'hit' &&
-      ev.returned !== undefined &&
-      member.actor === 'turkey'
-    ) {
-      const round = this.members.get(ev.returned)?.player;
-      if (round instanceof Player) round.recipient = member.sprite;
-    }
+      this.recoil(member.player, s.time, ev.returned);
     const flank = member.flank(ev.side);
     const survivor =
       ev.type !== 'hit' && s.enemies.some((e) => e.uid === ev.uid);
@@ -379,6 +380,7 @@ export class CastView {
       this.blows.busy(uid),
       tumble,
     );
+    if (member.recipient) remains.recipient = member.recipient;
     if (remains.player) this.release(uid);
     else this.drop(uid);
     return remains;

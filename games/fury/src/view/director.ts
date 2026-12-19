@@ -87,6 +87,8 @@ function onBowled(show: Show, s: FuryState, ev: Of<'bowled'>) {
 
 function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   show.cast.contact(show.pony, s, ev);
+  // The projectile has its own contact burst. One grade belongs on the shoe.
+  if (ev.returned !== undefined) return;
   const perfect = ev.grade === 'perfect';
   if (ev.kind === 'pinata') {
     show.stage.shake(perfect ? 0.16 : 0.1);
@@ -107,8 +109,9 @@ function labelHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   if (move) {
     const cry = specialHit(show, move, ev.side, x, point?.y ?? -ev.y - 56);
     popAt(show, cry, x, top, GOLD, 27, 0.15);
-  } else if (ev.grade === 'perfect')
-    popAt(show, praise(show), x, top, GOLD, 30);
+  } else if (ev.kind === 'shot' && ev.grade === 'perfect')
+    popAt(show, praise(show), ev.side * 62, Math.min(top, -269), GOLD, 27);
+  else if (ev.grade === 'perfect') popAt(show, praise(show), x, top, GOLD, 30);
   else popAt(show, 'GOOD', x, top, 0xffffff, 20);
   return x;
 }

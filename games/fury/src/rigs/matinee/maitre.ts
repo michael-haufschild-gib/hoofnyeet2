@@ -16,6 +16,7 @@ export const MAITRE_DEAD: HeadlinerPlan = {
     ['skull', 'tails', 1, -3, -106, 126, 5],
   ],
   feed: ['jaw', -30, -23],
+  bullseye: ['skull', -12, 13],
   flank: ['skate', -51, 68],
   period: 1.45,
   entrance: [

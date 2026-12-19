@@ -15,6 +15,7 @@ export const MOTHERSHIP: HeadlinerPlan = {
     ['pants', 'saucer', 5, 31, 69, 125, 1],
   ],
   feed: ['udder', -49, 24],
+  bullseye: ['pilot', 6, 8],
   flank: ['udder', -57, 26],
   period: 1.31,
   entrance: [

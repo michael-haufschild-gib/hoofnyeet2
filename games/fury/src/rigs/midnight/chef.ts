@@ -15,6 +15,7 @@ export const CANNIBALEGG: HeadlinerPlan = {
     ['toque', 'lick', 2, 8, -100, 123, 5, [91, 237], -0.25],
   ],
   feed: ['spoon', -137, -14],
+  bullseye: ['lick', -8, -56],
   flank: ['spoon', -159, -9],
   period: 0.92,
   wear: [

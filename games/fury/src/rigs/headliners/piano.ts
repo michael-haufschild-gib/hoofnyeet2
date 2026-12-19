@@ -15,6 +15,7 @@ export const PIANOMANCER: HeadlinerPlan = {
     ['hammer', 'case', 5, 36, -34, 116, 3, [30, 143], -0.57],
   ],
   feed: ['keys', 91, -23],
+  bullseye: ['singer', 20, 20],
   flank: ['keys', 126, 1],
   period: 0.91,
   entrance: [

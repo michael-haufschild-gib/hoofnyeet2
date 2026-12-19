@@ -15,6 +15,7 @@ export const LAST_RITES: HeadlinerPlan = {
     ['tail', 'tomb', 3, -2, 56, 155, 4, [231, 219], 0.06],
   ],
   feed: ['tail', -105, -77],
+  bullseye: ['head', -4, 5],
   flank: ['coils', -81, 16],
   period: 1.07,
   entrance: [

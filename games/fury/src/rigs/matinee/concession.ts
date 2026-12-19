@@ -18,6 +18,7 @@ export const CONCESSION: HeadlinerPlan = {
   ],
   feed2: ['far', -91, -3],
   feed: ['near', -125, 1],
+  bullseye: ['tongue', 0, -9],
   flank: ['near', -145, 0],
   period: 0.82,
   entrance: [

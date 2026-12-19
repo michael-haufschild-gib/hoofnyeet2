@@ -15,6 +15,7 @@ export const SHITBEARD: HeadlinerPlan = {
     ['match', 'china', 4, 65, -83, 94, 4, [231, 209], 0.05],
   ],
   feed: ['gun', -83, 2],
+  bullseye: ['admiral', -13, -4],
   flank: ['gun', -92, 0],
   period: 1.21,
   entrance: [

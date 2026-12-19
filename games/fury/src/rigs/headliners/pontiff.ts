@@ -15,6 +15,7 @@ export const BISHOP: HeadlinerPlan = {
     ['brush', 'cape', 5, 30, -2, 121, 2, [57, 246], 0.13],
   ],
   feed: ['brush', 79, -75],
+  bullseye: ['choir', -18, 5],
   flank: ['brush', 74, -83],
   period: 1.23,
   entrance: [

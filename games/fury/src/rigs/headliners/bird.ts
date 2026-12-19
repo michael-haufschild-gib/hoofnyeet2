@@ -16,6 +16,7 @@ export const ALARM: HeadlinerPlan = {
     ['spare', 'beak', [null, 3], 1, -69, 113, 6],
   ],
   feed: ['bells', 54, -23],
+  bullseye: ['beak', 6, -41],
   flank: ['bells', 72, 10],
   period: 0.83,
   entrance: [

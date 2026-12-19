@@ -16,6 +16,7 @@ export const ORGAN_CART: HeadlinerPlan = {
     ['crank', 'tub', 4, -9, 10, 91, 5, [61, 201]],
   ],
   feed: ['grin', 15, -39],
+  bullseye: ['grin', 11, 0],
   flank: ['tub', 112, 1],
   period: 1.12,
   entrance: [

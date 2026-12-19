@@ -14,6 +14,7 @@ export const BREAKFAST: HeadlinerPlan = {
     ['egg', 'root', [null, 5], -4, -204, 168, 3],
   ],
   feed: ['pan', 75, -30],
+  bullseye: ['egg', 10, 10],
   flank: ['pan', 124, -6],
   period: 1.54,
   entrance: [

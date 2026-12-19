@@ -15,6 +15,7 @@ export const BRENDA_AND_SON: HeadlinerPlan = {
     ['fling', 'brood', 3, 48, -6, 200, 5, [238, 133], -0.04],
   ],
   feed: ['fling', -134, -29],
+  bullseye: ['beak', -22, -46],
   flank: ['fling', -155, -5],
   period: 1.51,
   wear: [

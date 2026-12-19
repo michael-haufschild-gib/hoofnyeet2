@@ -16,6 +16,7 @@ export const BLUE_BASTARD: HeadlinerPlan = {
   ],
   feed: ['coffin', 103, -30],
   feed2: ['coffin', 63, -27],
+  bullseye: ['white', 12, 0],
   flank: ['coffin', 129, -3],
   period: 1.68,
   entrance: [

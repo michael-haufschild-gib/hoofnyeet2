@@ -15,6 +15,7 @@ export const BIDET: HeadlinerPlan = {
     ['plunger', 'ermine', 5, 9, -15, 119, 3, [41, 209], 0.42],
   ],
   feed: ['plunger', 106, -38],
+  bullseye: ['moustache', -5, 10],
   flank: ['plunger', 95, -43],
   period: 0.89,
   entrance: [

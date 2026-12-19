@@ -14,6 +14,7 @@ export const POSTMASTER: HeadlinerPlan = {
     ['letter', 'cap', [null, 4], -31, -34, 195, 4],
   ],
   feed: ['pouch', -111, -1],
+  bullseye: ['cap', -54, 3],
   flank: ['stamp', -126, 7],
   period: 1.12,
   wear: [

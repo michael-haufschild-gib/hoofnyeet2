@@ -15,6 +15,7 @@ export const TUSKS: HeadlinerPlan = {
     ['spore', 'snout', [null, 5], -91, 19, 67, 5],
   ],
   feed: ['snout', -98, 42],
+  bullseye: ['snout', -59, 12],
   flank: ['tail', -93, 26],
   period: 0.71,
   entrance: [

@@ -16,6 +16,7 @@ export const LUNAR_BLENDER: HeadlinerPlan = {
     ['cork', 'hose', [null, 5], -67, 9, -78, 5, [144, 144], 0.82],
   ],
   feed: ['hose', -65, 7],
+  bullseye: ['yolk', 9, -2],
   flank: ['brass', -95, -11],
   period: 1.03,
   entrance: [

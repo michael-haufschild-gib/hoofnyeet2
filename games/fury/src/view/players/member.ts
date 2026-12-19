@@ -71,6 +71,8 @@ function patient(s: FuryState, actor: ActorId, art: FuryArt, body: Container) {
 export class CastMember {
   readonly sprite: Container;
   readonly player: Picture | Player | Headliner;
+  /** Perfect counter confirmed between the projectile's death and the shoe letting go. */
+  recipient?: Headliner;
   readonly pitch: Pitch | null;
   release: Release | null = null;
   readonly actor: ActorId;

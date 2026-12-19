@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import type { FuryCue } from '../../src/audio/cues';
+import { Litter } from '../../src/view/arena/litter';
+import { CastView } from '../../src/view/cast';
+import { Acts } from '../../src/view/gear/acts';
+import { PonyView } from '../../src/view/pony-view';
 import type { ActorId } from '../../src/sim/content/roster';
 import { PARTS } from '../../src/view/players/directory';
 import { costumePath, stopArt } from '../../src/view/players/program';
@@ -92,4 +97,36 @@ export function packedVictims(
     }
   }
   return seen;
+}
+
+/** Pose real actors and impacts on one lane, with a silent cue log. */
+export function sparringRing(t: TestContext, span: number) {
+  shaderCanvas(t);
+  const lane = new Litter().view;
+  const floor = new Litter().view;
+  const art = new FuryArt();
+  const sounds: FuryCue[] = [];
+  const cues = { play: (note: FuryCue) => sounds.push(note) };
+  const cast = new CastView(lane, floor, art, cues);
+  const pony = new PonyView(art);
+  lane.addChild(pony.view);
+  const extras = new Acts(lane);
+  t.after(() => {
+    extras.clear();
+    cast.clear();
+    lane.destroy({ children: true });
+    floor.destroy({ children: true });
+    pony.shadow.destroy({ context: true });
+    art.dispose();
+  });
+  return {
+    stage: { layout: { span } },
+    lane,
+    art,
+    extras,
+    cast,
+    pony,
+    cues,
+    sounds,
+  };
 }

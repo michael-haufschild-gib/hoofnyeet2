@@ -16,6 +16,7 @@ export const SUGAR_BARON: HeadlinerPlan = {
     ['twirl', 'apple', 3, 57, 7, -115, -1, [241, 101], -0.48],
   ],
   feed: ['pluck', -125, -5],
+  bullseye: ['apple', -24, 4],
   flank: ['spat', -91, 73],
   period: 1.27,
   wear: [

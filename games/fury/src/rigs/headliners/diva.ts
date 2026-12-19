@@ -15,6 +15,7 @@ export const SINGER: HeadlinerPlan = {
     ['rose', 'sleeve', 5, 57, -62, 112, 5, [49, 233], -1.04],
   ],
   feed: ['farArm', 74, -72],
+  bullseye: ['face', 4, -41],
   flank: ['skirt', 83, 23],
   period: 1.45,
   entrance: [

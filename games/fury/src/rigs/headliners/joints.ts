@@ -25,6 +25,8 @@ export interface HeadlinerPlan {
   /** A second barrel for the first shot in a pair. */
   readonly feed2?: CastPin;
   readonly flank: CastPin;
+  /** Where the actor takes a return shot. The flank is at ground level on most rigs. */
+  readonly bullseye: CastPin;
   /** One idle cycle in seconds. Duets keep their actors’ individual rhythms. */
   readonly period: number;
   /** Loose fittings and nervous tics that get worse as the fight goes on. */
@@ -54,6 +56,7 @@ export function headlinerRig(plan: HeadlinerPlan): RigDef {
       feed: castSocket(plan.feed),
       ...(plan.feed2 ? { feed2: castSocket(plan.feed2) } : {}),
       flank: castSocket(plan.flank),
+      bullseye: castSocket(plan.bullseye),
     },
   );
 }

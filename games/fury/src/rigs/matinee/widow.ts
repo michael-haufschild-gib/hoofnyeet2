@@ -16,6 +16,7 @@ export const MERRY_WIDOW: HeadlinerPlan = {
   ],
   feed: ['mitt', -132, 26],
   feed2: ['far', -98, 22],
+  bullseye: ['face', 18, 3],
   flank: ['mitt', -151, 49],
   period: 1.17,
   entrance: [

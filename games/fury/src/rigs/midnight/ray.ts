@@ -15,6 +15,7 @@ export const RAY_DE_PLUME: HeadlinerPlan = {
     ['ash', 'shade', [null, 4], 6, 85, 88, 5, [84, 267], 3.12],
   ],
   feed: ['chick', -11, 89],
+  bullseye: ['chick', 0, 37],
   flank: ['iron', -89, 17],
   period: 1.33,
   wear: [

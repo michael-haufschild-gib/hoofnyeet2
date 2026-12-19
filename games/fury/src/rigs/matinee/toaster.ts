@@ -16,6 +16,7 @@ export const SOUL_TOASTER: HeadlinerPlan = {
   ],
   feed2: ['skull', -24, -76],
   feed: ['skull', 16, -77],
+  bullseye: ['skull', -15, 6],
   flank: ['chair', 49, -12],
   period: 1.49,
   entrance: [

@@ -15,6 +15,7 @@ export const EXORCYST: HeadlinerPlan = {
     ['bottle', 'bellows', [null, 4], 3, -63, 133, 5, [143, 249]],
   ],
   feed: ['horn', -91, -10],
+  bullseye: ['bishop', -13, -56],
   flank: ['clutch', -117, 19],
   period: 1.17,
   wear: [

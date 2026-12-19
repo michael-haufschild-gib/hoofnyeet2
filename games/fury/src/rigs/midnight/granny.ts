@@ -14,6 +14,7 @@ export const GRANNY_RAPTOR: HeadlinerPlan = {
     ['purse', 'frock', 3, 9, -24, 157, 4, [241, 54], 0.02],
   ],
   feed: ['purse', -83, 35],
+  bullseye: ['curlers', -45, -32],
   flank: ['purse', -120, 79],
   period: 1.04,
   wear: [

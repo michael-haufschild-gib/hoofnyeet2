@@ -32,8 +32,8 @@ function slide(x: number) {
   return t * t * (3 - 2 * t);
 }
 
-/** Direct strikes knock a part loose. A return or backfire throws it outright. */
-export type HeadlinerHit = 'hoof' | 'return' | 'backfire';
+/** Direct strikes knock a part loose. A return, blast or backfire throws it outright. */
+export type HeadlinerHit = 'hoof' | 'return' | 'backfire' | 'blast';
 
 /**
  * Idle plays under three actions sampled on their own clocks. A parked pose
@@ -62,6 +62,8 @@ export class HeadlinerPerformance {
   private readonly pin = new Float64Array(6);
   private fired = -10;
   private struck = -10;
+  private health = 0;
+  private signalled = false;
   readonly contact = { x: 0, y: 0 };
   private readonly grip = { x: 0, y: 0 };
   /** Relative to a grounded actor, positive y towards the dirt. */
@@ -104,6 +106,7 @@ export class HeadlinerPerformance {
   /** Plays the reaction over whichever part of the action took the blow. */
   hit(time: number, kind: HeadlinerHit) {
     this.struck = time;
+    this.signalled = true;
     this.recoil.alpha = kind === 'hoof' ? 0.74 : 1;
     if (kind === 'backfire') this.fire(time);
   }
@@ -177,12 +180,17 @@ export class HeadlinerPerformance {
   }
 
   private socket(
-    name: 'flank' | 'feed' | 'feed2',
+    name: 'flank' | 'feed' | 'feed2' | 'bullseye',
     out: { x: number; y: number },
   ) {
     solveSocket(this.rig, this.pose, name, this.pin);
     out.x = this.pin[4] ?? 0;
     out.y = this.pin[5] ?? 0;
+  }
+
+  /** Resolve only in flight. No additional joint work for the rest of the fight. */
+  aim(out: { x: number; y: number }) {
+    this.socket('bullseye', out);
   }
 
   private solve(time: number) {
@@ -191,6 +199,14 @@ export class HeadlinerPerformance {
     sample(this.rig, this.tracks, 0, this.pose);
     solveWorld(this.rig, this.pose, this.matrix);
     this.socket('flank', this.contact);
+  }
+
+  // Damage from a blast has no hit event. A direct blow already owns its recoil
+  // even if contact held the rig offstage for several frames.
+  private react(hp: number, time: number) {
+    if (hp < this.health && !this.signalled) this.hit(time, 'blast');
+    this.health = hp;
+    this.signalled = false;
   }
 
   private flinch(s: FuryState, e: Enemy, time: number) {
@@ -221,6 +237,7 @@ export class HeadlinerPerformance {
     const carry = this.loading(e, time, s.grid.beat);
     this.charging(e, time);
     this.flinch(s, e, time);
+    this.react(e.hp, s.time);
     this.solve(time);
     if (carry > 0) {
       const paired = e.ammo === 2 && this.rig.sockets.has('feed2');

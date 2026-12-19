@@ -22,6 +22,7 @@ export const HAND_OF_COD: HeadlinerPlan = {
     ['giblet', 'pinkie', [null, 4], 0, 73, 47, 13],
   ],
   feed: ['thumb', 0, 59],
+  bullseye: ['cod', 0, -52],
   flank: ['thumb', -3, 79],
   period: 0.97,
   wear: [

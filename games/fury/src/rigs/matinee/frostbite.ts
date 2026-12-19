@@ -16,6 +16,7 @@ export const FROSTBITE: HeadlinerPlan = {
     ['bite', 'foot', [null, 5], -87, 4, 97, 6],
   ],
   feed: ['tag', -14, 62],
+  bullseye: ['monocle', 12, 16],
   flank: ['blade', -105, 1],
   period: 1.32,
   entrance: [

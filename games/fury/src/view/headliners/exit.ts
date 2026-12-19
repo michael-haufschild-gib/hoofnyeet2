@@ -5,10 +5,13 @@ import type { Show } from '../show';
 import { regurgitate } from '../openers/reverse/serving';
 import type { Headliner } from './headliner';
 import { brokenPose, lastBurst } from './finish';
+import { COUNTER_FLIGHT } from './counter';
 
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 function parting(ev: Knockout) {
-  return ev.actor === 'turkey' && ev.cause === 'return' ? 0.41 : 0.155;
+  return ev.actor === 'turkey' && ev.cause === 'return'
+    ? 0.41 - COUNTER_FLIGHT
+    : 0.155;
 }
 
 function fragmentSide(ev: Knockout, x: number) {
@@ -99,7 +102,8 @@ function playExit(
     view,
     show.stage.world,
   );
-  const delay = Math.max(held ?? parting(ev), last ? 0.575 : 0);
+  const hang = ev.cause === 'return' ? 0.575 - COUNTER_FLIGHT : 0.575;
+  const delay = Math.max(held ?? parting(ev), last ? hang : 0);
   const seated = held !== undefined && ev.actor === 'lobster';
   const recoil = last && !seated && (held ?? 0) < 0.52;
   show.extras.play(

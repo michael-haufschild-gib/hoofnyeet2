@@ -15,6 +15,7 @@ export const SWEET_TOOTH: HeadlinerPlan = {
     ['rightEye', 'upper', 4, -37, -75, 115, 7],
   ],
   feed: ['tongue', -89, -19],
+  bullseye: ['upper', -86, 28],
   flank: ['lower', -170, 2],
   period: 0.68,
   entrance: [

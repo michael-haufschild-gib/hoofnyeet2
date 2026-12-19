@@ -16,6 +16,7 @@ export const MOURNING_DOVE: HeadlinerPlan = {
   ],
   feed: ['face', 12, -8],
   feed2: ['face', -41, -18],
+  bullseye: ['face', -11, 4],
   flank: ['fan', -51, -54],
   period: 1.79,
   entrance: [

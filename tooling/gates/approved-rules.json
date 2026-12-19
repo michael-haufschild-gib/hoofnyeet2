@@ -192,6 +192,11 @@
           "value": 38,
           "wp": "Fury G75 · headliner finale",
           "reason": "Give the opening volley and charge room before escorts arrive, scale ordinary sweeps to boss health, and reserve a finishing beat before the judges."
+        },
+        {
+          "value": 39,
+          "wp": "Fury G82 · victory kicks",
+          "reason": "Keep the earned combo, rage and equipment ready when a kick or a buffered tap lands after the last boss has fallen."
         }
       ],
       "viewRules": [

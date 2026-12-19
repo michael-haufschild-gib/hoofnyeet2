@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { wound } from '../../src/sim/combat/blast';
+import { bossBout, bossLaunch } from './late-cast';
 import { specialReady, specialCharge } from '../../src/sim/combat/charge';
 import { sampleEnemy } from '../../src/sim/combat/paths';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
@@ -153,4 +155,99 @@ void test('each airborne re-kick takes off where the hoof met the bank and peaks
     assert.ok(Math.abs(end.d - STRIKE) < 0.001);
   }
   assert.equal(s.tally.coins, 15);
+});
+
+void test('the boss bell keeps all three banks on their original arcs with both lanes playable', () => {
+  for (const actor of ['piggy', 'biggles', 'brunnhilde'] as const) {
+    const { s, pig } = bank();
+    s.wave = 1;
+    s.stop = 1;
+    pig.actor = actor;
+    const first = play(s, 'L');
+    assert.equal(first.find((e) => e.type === 'flip')?.uid, pig.uid);
+    assert.equal(s.phase, 'wave');
+    const out = pig.path;
+    if (out.type !== 'arc') assert.fail('bank must leave');
+    while (s.time + STEP < out.at + out.span) play(s);
+    assert.equal(s.phase, 'wave');
+    const back = play(s, 'R');
+    assert.equal(back.find((e) => e.type === 'flip')?.uid, pig.uid);
+    assert.equal(s.phase, 'lull');
+    const arc = pig.path;
+    if (arc.type !== 'arc') assert.fail('bank must cross');
+    const enterAt = s.step + 48;
+    while (s.step < enterAt - 1) play(s);
+    const before = sampleEnemy(pig, enterAt * STEP, { ...pig });
+    const bell = play(s);
+    assert.equal(
+      bell.some((e) => e.type === 'wave' && e.boss),
+      true,
+    );
+    assert.equal(s.phase, 'boss');
+    assert.equal(s.enemies.includes(pig), true);
+    assert.equal(pig.path, arc);
+    assert.deepEqual([pig.x, pig.y, pig.flips], [before.x, before.y, 3]);
+    assert.ok(pig.y > 0);
+    while (s.time + STEP < arc.at + arc.span) play(s);
+    const catchIt = play(s, 'L');
+    assert.equal(catchIt.find((e) => e.type === 'flip')?.uid, pig.uid);
+    assert.equal(s.tally.coins, 9);
+    assert.equal(pig.flips, 2);
+  }
+});
+
+void test('a catch buffered just before the entrance pays once without firing an AUTO at the new boss', () => {
+  const { s, pig } = bank(51 * STEP);
+  pig.flips = 3;
+  s.wave = 1;
+  s.stop = 1;
+  s.meter.armed = true;
+  while (s.step < 47) play(s);
+  s.pony.locks[-1] = 51 * STEP;
+  play(s, 'L');
+  assert.equal(s.pony.queued[-1]?.weapon, s.meter.weapon);
+  play(s);
+  assert.equal(s.phase, 'boss');
+  assert.equal(s.pony.queued[-1]?.weapon, undefined);
+  play(s);
+  const catchIt = play(s);
+  assert.equal(catchIt.find((e) => e.type === 'flip')?.uid, pig.uid);
+  assert.equal(s.tally.coins, 3);
+  assert.equal(s.meter.armed, true);
+  assert.equal(s.meter.used, 0);
+  assert.equal(s.pony.queued[-1], null);
+});
+
+void test('the winning blow cashes a live juggle once and leaves an untouched bank unpaid', () => {
+  const { s, host } = bossBout(1);
+  bossLaunch(s, host);
+  const pig = marchingSheep(s, s.time, -1);
+  pig.actor = 'piggy';
+  pig.kind = 'pinata';
+  pig.flips = 5;
+  play(s, 'L');
+  assert.equal(pig.flips, 4);
+  const fresh = marchingSheep(s, s.time + 0.5, 1);
+  fresh.actor = 'biggles';
+  fresh.kind = 'pinata';
+  fresh.flips = 5;
+  assert.equal(wound(s, host, host.hp, 'kick', 'perfect'), true);
+  const cash = play(s);
+  assert.equal(s.phase, 'clear');
+  assert.deepEqual(
+    cash.flatMap((e) =>
+      e.type === 'kill' && e.kind === 'pinata' ? [e.uid] : [],
+    ),
+    [pig.uid],
+  );
+  const paid = s.tally.coins;
+  assert.deepEqual(
+    cash.flatMap((e) => (e.type === 'coins' && e.x === pig.x ? [e.n] : [])),
+    [10],
+  );
+  assert.equal(s.tally.hits, 1);
+  assert.equal(s.enemies.includes(fresh), true);
+  for (let i = 0; i < 140; i++) play(s, 'R');
+  assert.equal(s.tally.coins, paid);
+  assert.equal(s.tally.hits, 1);
 });

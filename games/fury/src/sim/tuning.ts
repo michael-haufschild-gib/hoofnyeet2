@@ -9,7 +9,10 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 41;
+export const RULES = 42;
+
+/** Paid crossings before the next kick cracks a piggybank. */
+export const BANK_FLIPS = 5;
 
 /** Fight-ending recoil and breakup before the judges take the stage. */
 export const KNOCKOUT_TIME = 1.25;

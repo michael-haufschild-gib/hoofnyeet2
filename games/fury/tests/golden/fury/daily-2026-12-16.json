@@ -2,32 +2,54 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 41,
+    "rules": 42,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 41,
-      "from": 40,
-      "reason": "After the first circuit, pay 4,000 points and two coins for each whole mark over 25 for grades B to S, keeping combat and perk effects intact.",
-      "summary": {},
+      "rules": 42,
+      "from": 41,
+      "reason": "Let each piggybank make a clean out-and-back. Keep the juggle, queued hoof and full payout through the bell and knockout without advancing escort spawns.",
+      "summary": {
+        "end": [7575, 7384],
+        "levelSeconds": [
+          [24.025, 28.6],
+          [24.025, 27.008333333333333]
+        ],
+        "score": [51910, 51050]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 40,
+        "baselineRules": 41,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 7,
+            "mean": 0.925,
+            "lo": 0.93,
+            "hi": 0.985
+          },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.895,
+            "lo": 0.905,
+            "hi": 0.97
+          }
+        ]
       }
     }
   },
   "bot": { "name": "perfect", "until": 2 },
   "summary": {
     "stops": 2,
-    "score": 51910,
+    "score": 51050,
     "deaths": 0,
     "coins": 115,
-    "end": 7575,
-    "levelSeconds": [24.025, 28.6]
+    "end": 7384,
+    "levelSeconds": [24.025, 27.008333333333333]
   },
   "inputs": [
     [529, "L"],
@@ -52,19 +74,19 @@
     [5523, "L"],
     [5607, "R"],
     [5681, "L"],
-    [5745, "R"],
-    [5798, "L"],
-    [5841, "R"],
-    [6166, "L"],
-    [6388, "L"],
-    [6515, "L"],
-    [6635, "L"],
-    [6686, "L"],
-    [6771, "R"],
-    [6945, "R"],
-    [7360, { "pick": 0 }]
+    [5742, "R"],
+    [5793, "L"],
+    [5834, "R"],
+    [5932, "L"],
+    [6154, "L"],
+    [6281, "R"],
+    [6366, "L"],
+    [6401, "L"],
+    [6623, "R"],
+    [6754, "R"],
+    [7169, { "pick": 0 }]
   ],
-  "end": 7575,
+  "end": 7384,
   "checks": [
     [0, "412a795080538ef4", "7ce3bb87b323eb42"],
     [120, "f59593c2eb6916c0", "741638a5c04d5548"],
@@ -113,22 +135,20 @@
     [5280, "cf38cbb6aaeb1a10", "481768ee82d361e8"],
     [5400, "d5dd561026038aa4", "741638a5c04d5548"],
     [5520, "a0b76a7cf78c8c7c", "741638a5c04d5548"],
-    [5640, "3aed6f56ed740df0", "3c728334e1bd877c"],
-    [5760, "119803377a23dbda", "445ea8116f6876e8"],
-    [5880, "b6a3587dfcd27fe8", "4b561b20a05578bc"],
-    [6000, "17ecc42b5f20b4ea", "e055538a920a110c"],
-    [6120, "a035e557fb3213ea", "821ffd3f1ea41398"],
-    [6240, "8b78b47214ab4908", "fd863383cccaf6a2"],
-    [6360, "69a0693d1a06eeae", "dc4974f212f59758"],
-    [6480, "bbb2e2d5dc2e10b4", "2576c8e59692f4a4"],
-    [6600, "94938e2debca7a96", "f7a6dba56f5e3b76"],
-    [6720, "18e97682bd979a34", "939289c5af24a3cc"],
-    [6840, "89e776a487de067c", "2f530e00b0a474e4"],
-    [6960, "dbf9874f09d3c80c", "481dc9145291ca9c"],
-    [7080, "908d3c786d5db364", "741638a5c04d5548"],
-    [7200, "63b3085a1b640818", "741638a5c04d5548"],
-    [7320, "2629d1b0c776cdb4", "741638a5c04d5548"],
-    [7440, "13bca7d44fcc44bc", "02402b99b225a6ca"],
-    [7560, "f5018b2e1a731710", "741638a5c04d5548"]
+    [5640, "a558ee93840494c4", "263a910d0e2c583a"],
+    [5760, "e7de38b4f560436c", "62de76bd61465d72"],
+    [5880, "7379f32f47f2a21a", "a5afb03edd62f71c"],
+    [6000, "f49375c4a9572e2c", "0d64550a2ad19610"],
+    [6120, "a4cb0c6ab933029c", "753df76ee0e9d104"],
+    [6240, "f441d5626d237828", "f301785d8d2c793a"],
+    [6360, "f8c54b0185e58108", "f4e49f558d952a86"],
+    [6480, "982656d3614f6684", "431dd86d08cc2ab4"],
+    [6600, "78cce9477f1eb26e", "4f62171b47d0d982"],
+    [6720, "23efbec2a6fabf7c", "27c2e0be53cca634"],
+    [6840, "2a63ffaaf4615848", "1b9398e633eee39c"],
+    [6960, "45580492650af4b8", "741638a5c04d5548"],
+    [7080, "247975c102b24db4", "741638a5c04d5548"],
+    [7200, "d6e3472719e3207e", "3ef9e84fa4e88986"],
+    [7320, "ebf892a1814d92ea", "741638a5c04d5548"]
   ]
 }

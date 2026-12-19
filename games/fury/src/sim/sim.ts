@@ -36,11 +36,11 @@ import {
   sunStop,
   WAVES,
 } from './content/realms';
-import type { ActorId } from './content/roster';
+import { type ActorId, isBank } from './content/roster';
 import { enlist } from './combat/scripts';
 import { perkFired, startRampage } from './combat/slay';
 import { pickSuper } from './combat/supers';
-import { KNOCKOUT_TIME, SPAWN, STEP, STRIKE } from './tuning';
+import { BANK_FLIPS, KNOCKOUT_TIME, SPAWN, STEP, STRIKE } from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
 /** Seconds each scripted phase lasts. */
@@ -95,10 +95,19 @@ export function tapFury(s: FuryState, button: Side | 'S') {
   if (acceptsTap(s.phase)) s.inbox.push(button);
 }
 
+/** A catch tapped before the bell must not fire an AUTO at a newly arrived boss. */
+function keepCatch(s: FuryState, side: Side) {
+  const tap = s.pony.queued[side];
+  if (!tap) return;
+  if (s.enemies.some((e) => e.side === side && isBank(e.actor)))
+    delete tap.weapon;
+  else s.pony.queued[side] = null;
+}
+
 function enter(s: FuryState, phase: Phase) {
   if (phase === 'boss' || phase === 'wave') {
-    s.pony.queued[-1] = null;
-    s.pony.queued[1] = null;
+    keepCatch(s, -1);
+    keepCatch(s, 1);
   }
   s.phase = phase;
   s.since = s.time;
@@ -240,9 +249,16 @@ function spawnDue(s: FuryState) {
 }
 
 function fieldClear(s: FuryState) {
+  // Give the player one clean out-and-back before the boss shares the juggle.
+  const finale = s.wave === WAVES - 1;
   return (
     s.chart.length === 0 &&
-    s.enemies.every((e) => e.crossed || isSprung(e.actor))
+    s.enemies.every(
+      (e) =>
+        e.crossed ||
+        isSprung(e.actor) ||
+        (finale && isBank(e.actor) && e.flips <= BANK_FLIPS - 2),
+    )
   );
 }
 

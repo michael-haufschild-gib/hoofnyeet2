@@ -118,6 +118,10 @@ void test('the Jawbreaker lifts the last Riverdance clear during its leap and le
   const seed = 11;
   const resume = { ...furySim.create({ seed }, []).checkpoint, stop: 1 };
   const s = furySim.create({ seed, resume }, []);
+  // Eight alternating hoof strikes finish the last wave on a Riverdance.
+  s.phase = 'wave';
+  s.wave = WAVES - 1;
+  for (let i = 0; i < 8; i++) marchingSheep(s, 0.3 + i, i % 2 ? -1 : 1);
   const events = playFury(s, () => s.phase === 'lull' && s.wave === WAVES, 30);
   const trick = events.filter((ev) => ev.type === 'trick').at(-1);
   assert.equal(trick?.id, 'riverdance');

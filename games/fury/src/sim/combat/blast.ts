@@ -1,5 +1,7 @@
 import { circuitLength } from '../content/worlds';
 import { isSolarBoss } from '../content/bosses';
+import { isBank } from '../content/roster';
+import { BANK_FLIPS } from '../tuning';
 import { visiblePrey } from '../gear/crew';
 import { knockBack, nextBeat, retreat } from './paths';
 import { bystander, excuse, slay } from './slay';
@@ -182,8 +184,11 @@ export function explode(
  */
 export function purge(s: FuryState, cause: Cause) {
   const live = [...s.enemies];
+  // The last knockout closes scoring. Crack only the banks the player kept in play.
+  const won = cause !== 'detonation' && bossFightOver(s);
   for (const e of live) {
-    if (e.kind === 'boss' || bystander(e)) continue;
+    const cash = won && isBank(e.actor) && e.flips < BANK_FLIPS;
+    if (e.kind === 'boss' || (bystander(e) && !cash)) continue;
     slay(s, e, cause, 'good');
   }
   if (cause !== 'detonation')

@@ -4,7 +4,7 @@ import { approachOf, leadTime } from '../combat/paths';
 import { BONUS, PHRASES, type Hit, type Phrase, type Role } from './phrases';
 import type { RealmDef } from '../content/companies';
 import type { ActorId } from '../content/roster';
-import { SPAWN, STRIKE } from '../tuning';
+import { BANK_FLIPS, SPAWN, STRIKE } from '../tuning';
 import type { EnemyKind, FuryState, Grid, Note, Side } from '../types/types';
 
 /** Hardest phrase tier a level may draw, for the first sixteen levels. */
@@ -184,7 +184,7 @@ function noteFor(hit: Hit, at: number, side: Side, cast: Casting): Note {
 }
 
 function flipsFor(role: Role, level: number) {
-  if (role === 'pinata') return 5;
+  if (role === 'pinata') return BANK_FLIPS;
   if (role !== 'dodger') return 0;
   return level >= 18 ? 2 : 1;
 }

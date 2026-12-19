@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 41,
+    "rules": 42,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,15 +70,30 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 41,
-      "from": 40,
-      "reason": "After the first circuit, pay 4,000 points and two coins for each whole mark over 25 for grades B to S, keeping combat and perk effects intact.",
-      "summary": { "coins": [6804, 6934], "score": [6418120, 6678120] },
+      "rules": 42,
+      "from": 41,
+      "reason": "Let each piggybank make a clean out-and-back. Keep the juggle, queued hoof and full payout through the bell and knockout without advancing escort spawns.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 40,
+        "baselineRules": 41,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 7,
+            "mean": 0.925,
+            "lo": 0.93,
+            "hi": 0.985
+          },
+          {
+            "skill": "masher",
+            "level": 8,
+            "mean": 0.895,
+            "lo": 0.905,
+            "hi": 0.97
+          }
+        ]
       }
     }
   },

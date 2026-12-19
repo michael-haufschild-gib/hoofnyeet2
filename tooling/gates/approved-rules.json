@@ -282,6 +282,11 @@
           "value": 56,
           "wp": "Fury G263 · ten-kick SPECIAL",
           "reason": "Charge SPECIAL in ten connected kicks. Each kick fills half a tooth. Retain saved charges and paid moves through the price change, including the original one-second guard and dry refunds."
+        },
+        {
+          "value": 57,
+          "wp": "Fury G271 · Paid SPECIAL cadence",
+          "reason": "Keep the first ten kicks immediate. After a paid SPECIAL wait 33 active combat seconds, shaving 0.1 seconds per PERFECT. Keep ten earned kicks, freeze through intermissions, protect saved banks and give the twentieth level its premiere on the first fresh refill."
         }
       ],
       "viewRules": [

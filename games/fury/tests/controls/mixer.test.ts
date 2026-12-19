@@ -171,10 +171,10 @@ async function playing(elapsedMs: number) {
 void test('a paused menu click leaves the fight silent and the first resumed frame starts the loop on the held beat', async () => {
   const { audio, context, device, menu, frames } = await playing(12200);
   audio.music.follow(12.2);
-  const pressed = context.currentTime;
+  const silentAt = context.currentTime + 256 / context.sampleRate + 0.005;
   const paused = device.suspend();
   context.gesture(() => menu.press());
-  assert.equal(context.started[0]?.stopAt, pressed + 0.005);
+  assert.equal(context.started[0]?.stopAt, silentAt);
   await paused;
   await context.settle();
   frames.ms += 600;

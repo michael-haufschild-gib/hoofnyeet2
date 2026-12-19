@@ -6,6 +6,7 @@ import {
   busOf,
   FakeAudioContext,
   FakeGainNode,
+  gainOf,
   Page,
   voice,
 } from './support/rig.ts';
@@ -67,7 +68,7 @@ void test('engine.mute silences a bus absolutely, and cancel and stop reach the 
   const [later, now] = context.started;
   assert.deepEqual(
     [later?.stopAt, now?.stopAt, busOf(now).gain.value],
-    [0, 0.005, 0],
+    [0, 256 / context.sampleRate + 0.005, 0],
   );
 });
 
@@ -88,7 +89,7 @@ void test('dispose stops every voice, disconnects the graph and closes the devic
       source?.outputs,
       source?.onended,
     ],
-    ['closed', 'closed', 0.005, [], [], null],
+    ['closed', 'closed', 256 / context.sampleRate + 0.005, [], [], null],
   );
 });
 
@@ -147,7 +148,7 @@ void test('pause holds the engine immediately but keeps the graph rendering unti
   assert.deepEqual(master.gain.events.at(-1), {
     type: 'linear',
     value: 0,
-    time: 0.025,
+    time: 0.02 + 256 / context.sampleRate + 0.005,
     timeConstant: 0,
   });
   t.mock.timers.tick(40);
@@ -177,4 +178,66 @@ void test('a menu wake after the master drains but before the suspend callback n
   assert.equal(context.state, 'running');
   assert.equal(context.live().length, 0);
   assert.deepEqual(context.started[0]?.outputs, []);
+});
+
+void test('a live steal and a bus mute leave two render blocks for the control message before the full fade without delaying the new hoof', async () => {
+  const { page, context, audio } = await engine();
+  context.gesture(() => audio.device.unlock('keydown'));
+  await context.settle();
+  audio.play(voice('a', 0, { max: 1 }));
+  page.frame(1020);
+  assert.equal(audio.play(voice('b', 0, { max: 1 })), 'started');
+  audio.mute('sfx', 'muted');
+  const [old, hit] = context.started;
+  const start = 0.02 + 256 / context.sampleRate;
+  const end = start + 0.005;
+  assert.equal(hit?.startAt, 0.02);
+  for (const [node, level] of [
+    [gainOf(old), 1],
+    [busOf(hit), 0.65],
+  ] as const)
+    assert.deepEqual(
+      node.gain.events.slice(-2).map(({ value, time }) => [value, time]),
+      [
+        [level, start],
+        [0, end],
+      ],
+    );
+  assert.equal(old?.stopAt, end);
+});
+
+void test('a live reseek crossfades on the same samples and two rapid menu stops never prolong either release', async () => {
+  const { page, audio, context } = await engine();
+  context.gesture(() => audio.device.unlock('pointerup'));
+  await context.settle();
+  const old = voice('burner', 0, { bus: 'music', loop: [0, 0.1] });
+  audio.music(old);
+  page.frame(1010);
+  assert.equal(audio.reseek({ ...old, key: 'new' }), 'started');
+  const [before, after] = context.started;
+  const at = 0.01 + 256 / context.sampleRate;
+  assert.deepEqual(
+    gainOf(before)
+      .gain.events.slice(-2)
+      .map((e) => [e.time, e.value]),
+    [
+      [at, 1],
+      [at + 0.02, 0],
+    ],
+  );
+  assert.deepEqual(
+    gainOf(after)
+      .gain.events.slice(-2)
+      .map((e) => [e.time, e.value]),
+    [
+      [at, 0],
+      [at + 0.02, 1],
+    ],
+  );
+  const paused = audio.device.suspend();
+  audio.stop();
+  page.frame(1012);
+  audio.stop();
+  assert.deepEqual([before?.stopAt, after?.stopAt], [at + 0.005, at + 0.005]);
+  await paused;
 });

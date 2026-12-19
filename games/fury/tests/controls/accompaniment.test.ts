@@ -87,7 +87,10 @@ void test('the winning blow cuts a previous nuke and leaves its freeze to the ho
   cues.play('boss-wind');
   cues.play('boss-crack');
   music.cue(null, 1, s.time);
-  assert.equal(fallout?.stopAt, context.currentTime + 0.005);
+  assert.equal(
+    fallout?.stopAt,
+    context.currentTime + 256 / context.sampleRate + 0.005,
+  );
   s.time += 0.6;
   cues.at(3, s);
   cues.play('rain-piano');

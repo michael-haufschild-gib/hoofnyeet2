@@ -12,6 +12,7 @@ import {
   type MixContext,
   type MixGain,
   type MixSource,
+  RENDER_QUANTUM,
 } from './mixer.ts';
 import { wrapLoop } from './music.ts';
 import type { Bus, Priority, VoicePlan } from './plan.ts';
@@ -52,8 +53,6 @@ interface Voice {
 
 /** A stolen voice fades out over this long. */
 const STEAL_FADE_S = 0.005;
-/** The default Web Audio render block, in samples. */
-const QUANTUM_SAMPLES = 128;
 /** A reseek crossfades the music over this long. */
 const RESEEK_FADE_S = 0.02;
 /** A track change fades the old track with this time constant, and stops it this long after. */
@@ -230,7 +229,7 @@ export class Applier<Sound extends string = string> {
   private lastSlot(plan: VoicePlan<Sound>, now: number): number {
     if (plan.bus !== 'sfx' || plan.priority !== 0 || plan.loop !== undefined)
       return now;
-    const next = now + QUANTUM_SAMPLES / this.context.sampleRate;
+    const next = now + RENDER_QUANTUM / this.context.sampleRate;
     if (this.gapped(plan, next)) return now;
     for (const voice of this.voices.values())
       if (
@@ -255,8 +254,10 @@ export class Applier<Sound extends string = string> {
       plan.bus === 'music' && plan.loop !== undefined && offset > plan.loop[0];
     if (entry === 'fade' || joins) {
       const ramp = entry === 'fade' ? RESEEK_FADE_S : STEAL_FADE_S;
-      gain.gain.setValueAtTime(0, startS);
-      gain.gain.linearRampToValueAtTime(plan.gain, startS + ramp);
+      const rise = startS + this.mixer.releaseLeadS;
+      gain.gain.value = 0;
+      gain.gain.setValueAtTime(0, rise);
+      gain.gain.linearRampToValueAtTime(plan.gain, rise + ramp);
     } else gain.gain.value = plan.gain;
     return gain;
   }
@@ -352,8 +353,7 @@ export class Applier<Sound extends string = string> {
   /** A crowded stop can span render quanta. Give each release its own full interval. */
   private fade(voice: Voice, overS: number): void {
     const param = voice.gain.gain;
-    anchorGain(param, this.context.currentTime);
-    const end = this.context.currentTime + overS;
+    const end = this.mixer.holdGain(param) + overS;
     voice.source.stop(this.mixer.release(param, end));
     this.releasing.set(voice, end);
     voice.life = 'done';
@@ -413,8 +413,9 @@ export class Applier<Sound extends string = string> {
   }
 
   private hushTracks(now: number) {
+    const quiet = now + this.mixer.releaseLeadS + STEAL_FADE_S;
     for (const [voice, end] of this.releasing)
-      if (voice.origin === 'music' && end > now + STEAL_FADE_S)
+      if (voice.origin === 'music' && end > quiet)
         this.fade(voice, STEAL_FADE_S);
   }
 

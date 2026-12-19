@@ -95,6 +95,8 @@ export const BUS_LEVELS: Readonly<Record<Bus, number>> = Object.freeze({
 const MASTER = 0.8;
 /** Enough samples for a live wave to reach zero while the next kick starts immediately. */
 const RELEASE_S = 0.005;
+/** Web Audio's default render block in sample frames. */
+export const RENDER_QUANTUM = 128;
 
 /** How deep each duck dips the music, how long it holds, and its release time constant. */
 const DUCKS: Readonly<
@@ -231,10 +233,14 @@ export class Mixer {
   // A stopped voice can still be fading, even after the applier forgets it.
   private readonly routed = new Set<Bus>();
   private quietAtS: number | null = null;
+  /** Extra time to deliver an immediate release to a running audio thread. */
+  readonly releaseLeadS: number;
 
-  /** Builds the graph on `context` and connects it to the destination. */
-  constructor(context: MixContext) {
+  /** Offline renders receive their automation before the first sample. A live device is already rendering. */
+  constructor(context: MixContext, mode: 'live' | 'offline' = 'offline') {
     this.context = context;
+    this.releaseLeadS =
+      mode === 'live' ? (2 * RENDER_QUANTUM) / context.sampleRate : 0;
     this.master = context.createGain();
     this.master.gain.value = MASTER;
     const compressor = context.createDynamicsCompressor();
@@ -275,12 +281,21 @@ export class Mixer {
     return drained;
   }
 
+  /**
+   * A live graph can render two blocks between currentTime and receipt of
+   * a gain change. A 5 ms release scheduled for now can arrive entirely
+   * in the past. Hold the current level until the full ramp can reach it.
+   */
+  holdGain(param: MixParam, holdS = 0): number {
+    const from = anchorGain(param, this.context.currentTime);
+    const at = this.context.currentTime + this.releaseLeadS + holdS;
+    if (this.releaseLeadS + holdS > 0) param.linearRampToValueAtTime(from, at);
+    return at;
+  }
+
   /** Slide from the current sample even if a second gesture reverses a fade. */
   private glide(param: MixParam, level: number, holdS = 0) {
-    const now = this.context.currentTime;
-    const from = anchorGain(param, now);
-    if (holdS > 0) param.linearRampToValueAtTime(from, now + holdS);
-    const end = now + holdS + RELEASE_S;
+    const end = this.holdGain(param, holdS) + RELEASE_S;
     if (level === 0) return this.release(param, end);
     param.linearRampToValueAtTime(level, end);
     return null;
@@ -297,7 +312,7 @@ export class Mixer {
       quiet ? 0 : MASTER,
       waking ? RELEASE_S : 0,
     );
-    return quiet ? RELEASE_S + this.latencyS : 0;
+    return quiet ? this.releaseLeadS + RELEASE_S + this.latencyS : 0;
   }
 
   /** A delayed suspend timer may leave a completely silent graph running. */

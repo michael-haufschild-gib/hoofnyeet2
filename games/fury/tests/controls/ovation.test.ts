@@ -83,7 +83,10 @@ void test('a pause on the prize wipes the one-shot and resuming the clock does n
   assert.equal(fanfare(), 'started');
   const recorded = context.started.at(-1);
   music.hold();
-  assert.equal(recorded?.stopAt, context.currentTime + 0.005);
+  assert.equal(
+    recorded?.stopAt,
+    context.currentTime + 256 / context.sampleRate + 0.005,
+  );
   frames.frame(frames.ms + 5000);
   context.finish();
   music.follow(2);

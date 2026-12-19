@@ -15,6 +15,7 @@ async function motor(
   latencyS: number,
   mode: Cut | 'normal' | 'fast',
   cutS = 0,
+  timing: 'live' | 'offline' = 'offline',
 ) {
   const rate = mode === 'fast' ? 2 : 1;
   const out = new OfflineAudioContext(
@@ -31,7 +32,7 @@ async function motor(
     createWaveShaper: () => out.createWaveShaper(),
     createDynamicsCompressor: () => out.createDynamicsCompressor(),
   };
-  const mixer = new Mixer(device);
+  const mixer = new Mixer(device, timing);
   mixer.latencyS = latencyS;
   const applier = new Applier(device, mixer, () => buffer, {
     sfx: 1,
@@ -98,14 +99,21 @@ export async function bladeReleases(buffer: MixBuffer, latencyS: number) {
   const normal = await motor(buffer, latencyS, 'normal');
   const at = loudest(normal);
   const errors = [];
+  const liveErrors = [];
   for (const mode of MODES) {
-    const out = await motor(buffer, latencyS, mode, at / RATE - latencyS);
+    const cutS = at / RATE - latencyS;
+    const out = await motor(buffer, latencyS, mode, cutS);
     errors.push(deviation(normal, out, at));
+    // On the device, the control message can arrive after two render blocks.
+    // Hold the original signal through both, then deliver the same release.
+    const live = await motor(buffer, latencyS, mode, cutS, 'live');
+    liveErrors.push(deviation(normal, live, at + 256));
   }
   const fast = await motor(buffer, latencyS, 'fast');
   return {
     loud: Math.abs(normal[at] ?? 0),
     errors,
+    liveErrors,
     endings: [finalSample(normal), finalSample(fast)],
     fastPeak: Math.abs(fast[loudest(fast)] ?? 0),
   };

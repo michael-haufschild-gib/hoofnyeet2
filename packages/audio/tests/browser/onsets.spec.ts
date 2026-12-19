@@ -154,6 +154,7 @@ test('Meat Copter reaches silence naturally and keeps its full release on pause,
       loud: number;
       fastPeak: number;
       errors: number[];
+      liveErrors: number[];
       endings: number[];
     };
     last: number;
@@ -169,5 +170,7 @@ test('Meat Copter reaches silence naturally and keeps its full release on pause,
   expect(edge.cuts.fastPeak).toBeGreaterThan(0.05);
   expect(edge.cuts.errors).toHaveLength(4);
   expect(Math.max(...edge.cuts.errors)).toBeLessThan(0.003);
+  expect(edge.cuts.liveErrors).toHaveLength(4);
+  expect(Math.max(...edge.cuts.liveErrors)).toBeLessThan(0.003);
   expect(Math.max(...edge.cuts.endings)).toBeLessThan(0.0001);
 });

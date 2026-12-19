@@ -75,7 +75,7 @@ export class AudioEngine<
       this.latency = Promise.resolve(err('there is no audio context'));
       return;
     }
-    const mixer = new Mixer(context);
+    const mixer = new Mixer(context, 'live');
     this.latency = chainLatency(context.sampleRate).then(
       (latencyS) => {
         mixer.latencyS = latencyS;

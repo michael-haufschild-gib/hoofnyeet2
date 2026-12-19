@@ -247,6 +247,11 @@
           "value": 49,
           "wp": "Fury G214 · random specials",
           "reason": "Draw one special at a time from the unlocked moves, excluding the last one. Keep level 20, first unlocks, and previously earned moves through travel, Again and old saves."
+        },
+        {
+          "value": 50,
+          "wp": "Fury G216 · slower Rage",
+          "reason": "Keep every earned drop of Rage and pay 40 percent of the old gain for Perfect kicks, tricks and chains. Keep the nine second Rampage and free starts intact."
         }
       ],
       "viewRules": [

@@ -46,13 +46,13 @@ function takesClasp(next: Pin, worn: Pin, age: number) {
 
 /** A compact case leaves the bend of the belly visible even after a long campaign. */
 function straps(view: Container, art: FuryArt) {
-  const shoulder = stuntProp(art, 'tack', view, 9, 51, 'surcingle');
-  shoulder.width = 23;
-  shoulder.position.set(-7, -3);
+  const shoulder = stuntProp(art, 'tack', view, 9, 38, 'surcingle');
+  shoulder.width = 15;
+  shoulder.position.set(-9, -3);
   shoulder.rotation = -0.12;
-  const bag = stuntProp(art, 'tack', view, 8, 31, 'leather');
-  bag.width = 37;
-  bag.position.set(-7, 1);
+  const bag = stuntProp(art, 'tack', view, 8, 24, 'leather');
+  bag.width = 29;
+  bag.position.set(-9, 2);
   return view.addChild(new Container({ label: 'girth' }));
 }
 
@@ -193,6 +193,11 @@ export class Pannier {
     const pin = this.badge;
     if (!pin) return;
     this.dial(pin, s, time);
+    // Tuck above the kicking knee. A live charm drops clear of the saddle.
+    this.belt.position.set(
+      2 * kick + swing,
+      -8 - 2 * kick + swing + 5 * pin.force,
+    );
     this.belt.rotation = 0.049 * kick - 0.14 * swing;
     const sway = 0.064 * Math.sin(time * 6.1);
     pin.view.rotation =

@@ -80,8 +80,8 @@ function mount(tack: Container, weapons: Pin[], art: FuryArt) {
   const { size, seats } = layout;
   if (n > 2) brace(tack, seats[0][2]);
   const saddle = stuntProp(art, 'sidecar', tack, 3, 61, 'saddle');
-  saddle.position.set(-34, -28);
-  saddle.setSize(n === 1 ? 51 : 77, 42);
+  saddle.position.set(-34, -34);
+  saddle.setSize(n === 1 ? 51 : 72, 32);
   for (const [seat, x, y] of seats) {
     const pin = weapons[seat];
     if (pin) buckle(tack, pin, x, y, size);

@@ -38,7 +38,7 @@ void test('a full kit puts the newest charm on one small leather pouch and can s
   assert.equal(pins.length, 16);
   assert.equal(cargo.length, 16);
   const pouch = row.parent?.getChildByLabel('leather');
-  assert.deepEqual([pouch?.width, pouch?.height], [37, 31]);
+  assert.deepEqual([pouch?.width, pouch?.height], [29, 24]);
   for (const id of cargo) {
     const mounted = row.getChildByLabel(id);
     state.time += 2.1;
@@ -172,4 +172,31 @@ void test('the Pressure Valve turns with AUTO charge and stays put while rage bu
   state.meter.meter = 0.5;
   draw();
   assert.ok(dial.rotation > start + 0.4);
+});
+
+void test('the saddle clears the belly and the pouch lifts on either kick before dropping to show a live charm', (t) => {
+  for (const right of [false, true]) {
+    const { pony, state, step, draw } = ponyRing(t);
+    state.perks = ['coil', 'fridge', 'sheepish', 'heavy', 'magnet'];
+    draw();
+    const belt = pony.view.getChildByLabel('saddlebags', true);
+    const saddle = pony.view.getChildByLabel('saddle', true);
+    const pouch = belt?.getChildByLabel('leather');
+    if (!belt || !pouch || !saddle) assert.fail('Missing saddle or pouch');
+    assert.equal(saddle.y + saddle.height / 2, -18);
+    assert.equal(belt.y + pouch.y + pouch.height / 2, 6);
+    const coin = clasp(pony, 'magnet');
+    step(right ? 'R' : 'L');
+    draw();
+    assert.deepEqual([belt.x, belt.y], [2, -10]);
+    state.time += 0.6;
+    draw();
+    assert.deepEqual([belt.x, belt.y], [0, -8]);
+    pony.outfit.cue(state, COINS);
+    state.time += 0.06;
+    draw();
+    assert.equal(clasp(pony, 'magnet'), coin);
+    assert.ok(belt.y > -5);
+    assert.ok(coin.scale.x > 1.4);
+  }
 });

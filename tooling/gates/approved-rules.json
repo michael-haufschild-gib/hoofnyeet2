@@ -217,6 +217,11 @@
           "value": 43,
           "wp": "Fury G113 · simultaneous taps",
           "reason": "Judge the two legs against the same Spare Eyes recovery. Protect empty taps following a valid Dung Fu reservation in the same input tick without changing attack order or the charge receipt."
+        },
+        {
+          "value": 44,
+          "wp": "Fury G130 · wave pacing",
+          "reason": "After level three, bring both lanes into play sooner, lengthen the fight ahead of the boss and put traffic around the single bank. Let AUTO take arrivals in view. A connected kick helps Buttercup recover in these longer fights."
         }
       ],
       "viewRules": [

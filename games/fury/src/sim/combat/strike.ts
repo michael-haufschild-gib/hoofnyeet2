@@ -16,32 +16,46 @@ import {
   unseat,
 } from './slay';
 import { BLAST, DRIVE_SPAN, STRIKE } from '../tuning';
-import type { Cause, Enemy, FuryState, Grade } from '../types/types';
+import type { Cause, Enemy, FuryState, Grade, Missile } from '../types/types';
+import type { SpecialAttack } from '../types/special';
 
 /** Where a flipped dodger lands on the far side before marching back in. */
 const LANDING = 215;
 /** Two human taps roughly a quarter second apart still count as a pair. */
 const KISS_TICKS = 29;
 
-function launchDrive(s: FuryState, e: Enemy, grade: Grade, big = false) {
+function kickPierce(s: FuryState, e: Enemy, extra: number, big: boolean) {
+  if (e.actor === 'gutterBall') return 3;
+  return s.mods.pierce + extra + (big ? followThrough(s.stop) : 0);
+}
+
+/** Both the hoof and a paid release send a real body down the occupied lane. */
+export function launchDrive(
+  s: FuryState,
+  e: Enemy,
+  blow: Grade | SpecialAttack,
+  big = false,
+) {
   const load = e.kind === 'bearer' ? partnerOf(e.actor) : null;
-  const extra = load && grade === 'perfect' ? 1 : 0;
   if (load) stageContact(s, 'carry', e.uid, e);
-  s.missiles.push({
+  const missile: Missile = {
     uid: e.uid,
     kind: 'drive',
     side: e.side,
     d: e.d - 1,
-    end: e.d + DRIVE_SPAN * s.mods.driveSpan,
-    pierce:
-      e.actor === 'gutterBall'
-        ? 3
-        : s.mods.pierce + extra + (big ? followThrough(s.stop) : 0),
+    end: e.d + DRIVE_SPAN,
+    pierce: 2,
     chain: 1,
     big,
     bounced: false,
     actor: load ?? e.actor,
-  });
+  };
+  if (typeof blow === 'string') {
+    missile.end = e.d + DRIVE_SPAN * s.mods.driveSpan;
+    const extra = load && blow === 'perfect' ? 1 : 0;
+    missile.pierce = kickPierce(s, e, extra, big);
+  } else missile.specialAtHit = blow.atHit;
+  s.missiles.push(missile);
   s.events.push({ type: 'launch', uid: e.uid, kind: 'drive', side: e.side });
 }
 

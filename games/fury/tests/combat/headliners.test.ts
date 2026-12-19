@@ -83,7 +83,7 @@ void test('each debut is refunded in an empty lane and one real swarm spends exa
   }
 });
 
-void test('chilli bombs and judges only kill on their three visible impacts', () => {
+void test('chilli bombs and judges punch through stationary tanks only on their three visible impacts', () => {
   const volleys = [
     [11, [30, 75, 117], [140, 222, 300]],
     [65, [35, 83, 121], [164, 270, 340]],
@@ -92,6 +92,12 @@ void test('chilli bombs and judges only kill on their three visible impacts', ()
     const s = booked(uses);
     const shots = radii.map((d) => at(s, d));
     const outside = at(s, radii[2] + 1);
+    // A grunt can bowl over the next target between impacts.
+    for (const target of [...shots, outside]) {
+      target.kind = 'tank';
+      target.hp = 2;
+      target.maxHp = 2;
+    }
     playButtons(s, 'S');
     for (const [i, victim] of shots.entries()) {
       const tick = ticks[i] ?? 0;

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 26,
+    "rules": 27,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,13 +45,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 26,
-      "from": 25,
-      "reason": "Extend the main route to twenty-four different worlds and their residents without moving the major bosses, changing the short tours or restarting existing players.",
+      "rules": 27,
+      "from": 26,
+      "reason": "Turn the first ordinary kill on each side of a special into a drive that can hit two more targets. Keep one paid release and the same five connected kicks.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 25,
+        "baselineRules": 26,
         "rows": 72,
         "outside": []
       }

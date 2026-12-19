@@ -124,6 +124,8 @@ export interface Missile {
   actor: ActorId;
   /** What its kills count as, when not the usual for its kind. */
   cause?: Cause;
+  /** A flying passenger shares its special's list of victims for this payment only. */
+  specialAtHit?: number;
 }
 
 /** How well a kick was timed. */

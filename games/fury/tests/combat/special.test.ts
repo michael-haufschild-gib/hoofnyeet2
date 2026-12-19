@@ -196,18 +196,28 @@ void test('Meat Copter catches a line of sheep ahead of ten alternating Long Leg
     marchingSheep(s, 86 * STEP, 1),
     marchingSheep(s, 133 * STEP, -1),
     marchingSheep(s, 179 * STEP, 1),
-  ];
+  ] as const;
   for (const sheep of flock) sheep.v = 204;
   const taps = [3, 16, 27, 39, 52, 65, 78, 90];
-  play(s, 'S');
+  const events = play(s, 'S');
   for (let tick = 1; tick <= 90; tick += 1) {
     const press = taps.indexOf(tick);
-    if (press === -1) play(s);
-    else play(s, press % 2 === 0 ? 'L' : 'R');
+    if (press === -1) events.push(...play(s));
+    else events.push(...play(s, press % 2 === 0 ? 'L' : 'R'));
   }
+  const [front, opposite, back] = flock;
+  assert.deepEqual(s.meter.special?.caught, [
+    front.uid,
+    back.uid,
+    opposite.uid,
+  ]);
   assert.deepEqual(
-    s.meter.special?.caught,
-    flock.map((e) => e.uid),
+    events.flatMap((e) => (e.type === 'kill' ? [[e.uid, e.cause]] : [])),
+    [
+      [front.uid, 'special'],
+      [back.uid, 'drive'],
+      [opposite.uid, 'special'],
+    ],
   );
   assert.deepEqual(s.tally.lastSpecial, { uses: 9, atHit: 49 });
   assert.equal(s.tally.hurts, 0);

@@ -36,12 +36,16 @@ export function chargedDrive(m: Missile) {
 }
 
 function impact(s: FuryState, m: Missile, e: Enemy, cause: Cause) {
+  const sweep = s.meter.special;
+  const caught = m.specialAtHit === sweep?.atHit ? sweep?.caught : undefined;
+  if (caught?.includes(e.uid)) return 0;
   const charged = chargedDrive(m);
   if (charged) {
     if (e.hard) e.hard = false;
     if (e.riders) unseat(s, e, cause, true);
   }
   if (deflects(s, e, cause)) return 0;
+  caught?.push(e.uid);
   return pressDamage(s, m, e) + (charged ? 1 : 0);
 }
 
@@ -75,6 +79,7 @@ function finish(s: FuryState, m: Missile) {
   }
   if (
     !s.mods.rubber ||
+    m.specialAtHit !== undefined ||
     m.bounced ||
     m.kind === 'gas' ||
     m.actor === 'gutterBall'
@@ -98,13 +103,17 @@ function met(e: Enemy, from: number, to: number) {
   return e.d > from - e.v * STEP && e.d <= to;
 }
 
-function advance(s: FuryState, m: Missile) {
+function crossed(s: FuryState, m: Missile) {
   const from = m.d;
   m.d += SPEEDS[m.kind] * STEP;
-  const inPath = s.enemies
+  if (m.specialAtHit !== undefined) m.d = Math.min(m.d, m.end);
+  return s.enemies
     .filter((e) => e.side === m.side && met(e, from, m.d) && bowlable(s, e, m))
     .sort((a, b) => a.d - b.d);
-  for (const e of inPath) {
+}
+
+function advance(s: FuryState, m: Missile) {
+  for (const e of crossed(s, m)) {
     if (!s.enemies.includes(e)) continue;
     if (m.kind === 'bomb') {
       detonate(s, m, e.d);

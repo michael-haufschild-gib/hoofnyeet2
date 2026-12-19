@@ -29,4 +29,6 @@ export interface SpecialAttack {
   /** Redeem on contact, counting fresh kicks from the instant the button was pressed. */
   readonly atHit: number;
   readonly caught: number[];
+  /** A side stays spent after its body has left the stage. */
+  drove?: 'left' | 'right' | 'both';
 }

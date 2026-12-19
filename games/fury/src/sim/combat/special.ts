@@ -13,7 +13,7 @@ import {
 } from './charge';
 import { kickable } from './kick';
 import { bystander } from './slay';
-import { kickShot } from './strike';
+import { kickShot, launchDrive } from './strike';
 import { CONTACT, REACH, STEP } from '../tuning';
 
 /** Durations in simulation steps. All start hitting on the press. */
@@ -130,6 +130,14 @@ function inRange(
   return e.d <= reach;
 }
 
+function passenger(s: FuryState, attack: SpecialAttack, e: Enemy) {
+  if (e.kind !== 'grunt' && e.kind !== 'runner') return;
+  const lane = e.side === -1 ? 'left' : 'right';
+  if (attack.drove === 'both' || attack.drove === lane) return;
+  attack.drove = attack.drove ? 'both' : lane;
+  launchDrive(s, e, attack);
+}
+
 function clobber(s: FuryState, attack: SpecialAttack, e: Enemy) {
   redeemSpecial(s, attack.atHit);
   const { uid, side, x, y, kind } = e;
@@ -147,7 +155,7 @@ function clobber(s: FuryState, attack: SpecialAttack, e: Enemy) {
   });
   if (counter) return kickShot(s, e, 'perfect', 'special');
   const power = attack.id === 'quake' ? 3 : 2;
-  wound(
+  const killed = wound(
     s,
     e,
     kind === 'boss' ? 1 : power,
@@ -155,6 +163,7 @@ function clobber(s: FuryState, attack: SpecialAttack, e: Enemy) {
     'good',
     attack.caught.length,
   );
+  if (killed) passenger(s, attack, e);
 }
 
 /** Recall a missed move against a live threat once the last collision has settled. */

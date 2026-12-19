@@ -41,6 +41,7 @@ export function advanceEntrant(s: FuryState, e: Enemy) {
 
 /** The first real impact trips the jaws once. Even a light body comes out with an extra hit. */
 export function pressDamage(s: FuryState, m: Missile, e: Enemy) {
+  if (m.specialAtHit !== undefined) return 1;
   if (m.kind !== 'drive' || m.bounced || m.cause || m.actor === 'gutterBall')
     return 1;
   if (m.chain !== 1 || e.d > EDGE || s.phase !== 'wave') return 1;

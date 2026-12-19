@@ -1,4 +1,9 @@
-import { AssetLoader, defineCatalog, webMedia } from '@kiln/assets';
+import {
+  AssetLoader,
+  decodableCopy,
+  defineCatalog,
+  webMedia,
+} from '@kiln/assets';
 import { createBudget, DEVICE_BUDGETS } from '@kiln/core';
 import type { FixtureMount } from '../../../../testkit/src/index.ts';
 import {
@@ -11,7 +16,7 @@ import {
   planMusic,
   SoundBank,
 } from '../../../src/index.ts';
-import { bladeReleases } from '../releases.ts';
+import { bladeReleases, silentSong } from '../releases.ts';
 
 /** The context rate every render runs at. */
 const RATE = 48_000;
@@ -272,6 +277,10 @@ const mount: FixtureMount = () => {
       let last = 0;
       for (let i = end - 1; i < channel.length; i++)
         last = Math.max(last, Math.abs(channel[i] ?? 1));
+      await loaded;
+      const stereo = loader.encoded('farm');
+      if (!stereo) throw new Error('No stereo soundtrack');
+      const song = await decoder.decodeAudioData(decodableCopy(stereo));
       const spin = channel.subarray(
         end - Math.round(buffer.sampleRate * 0.025),
         end - Math.round(buffer.sampleRate * 0.01),
@@ -282,6 +291,7 @@ const mount: FixtureMount = () => {
         peak: Math.max(...spin.map(Math.abs)),
         rate: buffer.sampleRate,
         cuts: await bladeReleases(buffer, await latency),
+        overlap: await silentSong(buffer, song),
       };
     },
 

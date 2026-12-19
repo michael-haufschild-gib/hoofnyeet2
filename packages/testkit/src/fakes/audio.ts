@@ -114,6 +114,7 @@ export class FakeAudioNode {
 
 /** A GainNode. */
 export class FakeGainNode extends FakeAudioNode {
+  channelCountMode: ChannelCountMode = 'max';
   readonly gain = new FakeAudioParam(1);
 }
 

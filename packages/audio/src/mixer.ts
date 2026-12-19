@@ -28,6 +28,7 @@ export interface MixNode {
 
 /** A GainNode. */
 export interface MixGain extends MixNode {
+  channelCountMode: ChannelCountMode;
   readonly gain: MixParam;
 }
 
@@ -242,6 +243,9 @@ export class Mixer {
     this.releaseLeadS =
       mode === 'live' ? (2 * RENDER_QUANTUM) / context.sampleRate : 0;
     this.master = context.createGain();
+    // A stereo track joining a mono hit can reset the compressor's look-ahead,
+    // even on a muted bus. Keep the default two channels for the whole chain.
+    this.master.channelCountMode = 'explicit';
     this.master.gain.value = MASTER;
     const compressor = context.createDynamicsCompressor();
     for (const name of COMPRESSOR_PARAMS)

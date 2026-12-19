@@ -150,6 +150,7 @@ test('Meat Copter reaches silence naturally and keeps its full release on pause,
 }) => {
   await openOnsets(page);
   const edge = (await render(page, 'blade')) as {
+    overlap: { peak: number; error: number; channels: number[] };
     cuts: {
       loud: number;
       fastPeak: number;
@@ -166,6 +167,9 @@ test('Meat Copter reaches silence naturally and keeps its full release on pause,
   expect(edge.peak).toBeGreaterThan(0.02);
   expect(edge.before).toBeLessThan(0.0001);
   expect(edge.last).toBeLessThan(0.00001);
+  expect(edge.overlap.channels).toEqual([1, 2]);
+  expect(edge.overlap.peak).toBeGreaterThan(0.05);
+  expect(edge.overlap.error).toBeLessThan(0.00001);
   expect(edge.cuts.loud).toBeGreaterThan(0.05);
   expect(edge.cuts.fastPeak).toBeGreaterThan(0.05);
   expect(edge.cuts.errors).toHaveLength(4);

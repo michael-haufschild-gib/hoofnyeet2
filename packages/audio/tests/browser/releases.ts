@@ -118,3 +118,60 @@ export async function bladeReleases(buffer: MixBuffer, latencyS: number) {
     fastPeak: Math.abs(fast[loudest(fast)] ?? 0),
   };
 }
+
+/** A muted stereo song starts and ends during a mono swing. The effect must reach the speakers intact. */
+export async function silentSong(mono: MixBuffer, song: MixBuffer) {
+  const dry = await overlap(mono, null);
+  const mixed = await overlap(mono, song);
+  let error = 0;
+  let peak = 0;
+  for (let channel = 0; channel < 2; channel++) {
+    const alone = dry.getChannelData(channel);
+    const withSong = mixed.getChannelData(channel);
+    for (let i = RATE / 5; i < RATE / 2; i++) {
+      const a = alone[i] ?? 0;
+      peak = Math.max(peak, Math.abs(a));
+      error = Math.max(error, Math.abs(a - (withSong[i] ?? 0)));
+    }
+  }
+  return {
+    peak,
+    error,
+    channels: [mono.numberOfChannels, song.numberOfChannels],
+  };
+}
+
+async function overlap(mono: MixBuffer, song: MixBuffer | null) {
+  const out = new OfflineAudioContext(2, RATE, RATE);
+  const mixer = new Mixer(out);
+  mixer.mute('music', 'muted');
+  const applier = new Applier(
+    out,
+    mixer,
+    (id) => (id === 'mono' ? mono : song),
+    { music: 1, sfx: 1, ui: 1 },
+  );
+  const effect: VoicePlan = {
+    sound: 'mono',
+    key: 'spin',
+    cue: 'spin',
+    bus: 'sfx',
+    whenS: 0,
+    gain: 0.65,
+    offsetS: 0,
+    priority: 1,
+    rate: 1,
+  };
+  applier.play(effect);
+  if (song)
+    applier.music({
+      ...effect,
+      sound: 'stereo',
+      key: 'song',
+      cue: 'song',
+      bus: 'music',
+      whenS: 0.235,
+      offsetS: song.duration - 0.12,
+    });
+  return out.startRendering();
+}

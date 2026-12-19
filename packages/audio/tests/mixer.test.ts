@@ -39,6 +39,8 @@ void test('the mixer feeds sfx and ui into a master at 0.8, the music through it
   const music = fake(mixer.input('music'));
   const master = nextGain(sfx);
   const duck = nextGain(music);
+  assert.equal(master.channelCountMode, 'explicit');
+  assert.equal(busGain(sfx).channelCountMode, 'max');
   assert.deepEqual(
     [nextGain(ui), nextGain(duck), master.gain.value, duck.gain.value],
     [master, master, 0.8, 1],

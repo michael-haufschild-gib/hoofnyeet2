@@ -17,8 +17,9 @@ import { rankVerdict } from '../content/quips';
 import { furyDebug, HeldFrames } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { perkDef } from '../sim/gear/perks';
+import { nextBribe } from '../sim/gear/loot';
+import { recruitAt } from '../sim/gear/crew';
 import { perkLevel } from '../sim/types/perk-ids';
-import { rerollCost } from '../sim/sim';
 import type { FuryState } from '../sim/types/types';
 import { SPECIAL_COST } from '../sim/types/special';
 import { FuryPause } from './fury-pause';
@@ -138,11 +139,12 @@ function Perks({
     <FuryPerks
       offer={offer.map(perkDef)}
       held={offer.map((perk) => perkLevel(state.perks, perk))}
+      hire={recruitAt(state.stop + 1)}
       onPick={(index) => command({ type: 'pick', index })}
       rank={rank}
       news={state.news}
       coins={ui.coins}
-      cost={rerollCost(state)}
+      bribe={nextBribe(state)}
       rerolls={state.rerolls}
       onReroll={() => command({ type: 'reroll' })}
     />

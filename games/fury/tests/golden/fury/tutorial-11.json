@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 34,
+    "rules": 35,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 34,
-      "from": 33,
-      "reason": "Keep the Nuclear Option lethal on the chosen side. During a double entrance the opposite boss takes splash damage until both barrels rise, rewarding a timed double backfire.",
+      "rules": 35,
+      "from": 34,
+      "reason": "Only offer perks that work in the next round. Each bribe reveals fresh choices and the corpse stops taking coins when all remaining prizes have been shown.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 33,
+        "baselineRules": 34,
         "rows": 72,
         "outside": []
       }

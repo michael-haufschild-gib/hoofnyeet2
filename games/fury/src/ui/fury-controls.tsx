@@ -5,6 +5,8 @@ import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
 import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
 import { perkDef, perkName } from '../sim/gear/perks';
+import { retiredPerk } from '../sim/gear/loot';
+import { overtime } from '../sim/content/realms';
 import { CREW_INTERVAL, gadgetPeriod } from '../sim/gear/gadgets';
 import { GADGET_LEVELS, type PerkId } from '../sim/types/perk-ids';
 import { SPECIAL_COST } from '../sim/types/special';
@@ -229,6 +231,7 @@ interface GearProps extends HelpProps {
 
 /** One line per distinct prize, with the machine level earned across repeat picks. */
 export function FuryGear({ state, device, items, onBack }: GearProps) {
+  const late = overtime(state.route, state.stop);
   return (
     <Poster title="Gear" device={device} onBack={onBack}>
       {state.gadgets.some((gadget) => gadget.id !== 'honk') && (
@@ -256,7 +259,9 @@ export function FuryGear({ state, device, items, onBack }: GearProps) {
                     Level {gadget.level} of {GADGET_LEVELS}
                   </b>
                 )}
-                <p>{perk.blurb}</p>
+                <p>
+                  {retiredPerk(id, late) ? 'Off duty in overtime.' : perk.blurb}
+                </p>
                 {gadget && (
                   <small>{gadgetPeriod(gadget)} beats to recharge</small>
                 )}

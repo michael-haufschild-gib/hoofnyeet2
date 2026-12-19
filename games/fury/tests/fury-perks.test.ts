@@ -2,15 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { explode } from '../src/sim/combat/blast';
 import { rankFor } from '../src/sim/gear/rank';
+import { nextBribe } from '../src/sim/gear/loot';
 import { PERKS, perkOffer } from '../src/sim/gear/perks';
 import { PERK_IDS, type PerkId } from '../src/sim/types/perk-ids';
-import {
-  createFury,
-  rerollCost,
-  rerollPerks,
-  stepFury,
-  tapFury,
-} from '../src/sim/sim';
+import { createFury, rerollPerks, stepFury, tapFury } from '../src/sim/sim';
 import { rampage } from '../src/sim/combat/slay';
 import { REACH } from '../src/sim/tuning';
 import type { FuryEvent, FuryState } from '../src/sim/types/types';
@@ -210,11 +205,11 @@ function atPick(s: FuryState, coins: number) {
 void test('a reroll costs coins, doubles in price and changes the offer', () => {
   const s = atPick(runWith([], 0), 25);
   const first = [...s.offer];
-  assert.equal(rerollCost(s), 10);
+  assert.equal(nextBribe(s)?.cost, 10);
   assert.equal(rerollPerks(s), true);
   assert.equal(s.tally.coins, 15);
   assert.notDeepEqual(s.offer, first);
-  assert.equal(rerollCost(s), 20);
+  assert.equal(nextBribe(s)?.cost, 20);
   assert.equal(rerollPerks(s), false);
   assert.equal(s.tally.coins, 15);
 });

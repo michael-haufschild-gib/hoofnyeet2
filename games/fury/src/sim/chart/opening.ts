@@ -124,7 +124,7 @@ export function openingChart(s: FuryState, start: number) {
   );
 }
 
-/** A reroll, an alternate route or a pony already wearing gear gets the full pool. */
+/** The Farm teaches three perks first. An alternate route or a geared pony draws freely. */
 export function firstFitting(s: FuryState): PerkId[] | null {
   if (
     s.stop !== 0 ||

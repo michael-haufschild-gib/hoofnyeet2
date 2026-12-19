@@ -1,6 +1,6 @@
 {
   "about": "scripts/fury-balance.mjs --json: per skill and level, mean and bootstrap 95 % CI",
-  "rules": 34,
+  "rules": 35,
   "seeds": { "count": 200, "first": 1000, "step": 7 },
   "levels": 12,
   "giveUp": 30,
@@ -425,7 +425,7 @@
         "firstTry": { "n": 200, "mean": 0.995, "lo": 0.985, "hi": 1 },
         "attempts": { "n": 200, "mean": 1.005, "lo": 1, "hi": 1.015 },
         "hurts": { "n": 200, "mean": 0.5525, "lo": 0.4525, "hi": 0.66 },
-        "seconds": { "n": 200, "mean": 29.9559, "lo": 29.5838, "hi": 30.373 }
+        "seconds": { "n": 200, "mean": 29.9431, "lo": 29.5728, "hi": 30.3605 }
       },
       {
         "level": 11,
@@ -434,7 +434,7 @@
         "firstTry": { "n": 200, "mean": 0.955, "lo": 0.925, "hi": 0.98 },
         "attempts": { "n": 200, "mean": 1.05, "lo": 1.02, "hi": 1.08 },
         "hurts": { "n": 200, "mean": 0.7508, "lo": 0.6333, "hi": 0.8608 },
-        "seconds": { "n": 200, "mean": 31.147, "lo": 30.7359, "hi": 31.573 }
+        "seconds": { "n": 200, "mean": 31.1422, "lo": 30.7311, "hi": 31.568 }
       },
       {
         "level": 12,
@@ -442,8 +442,8 @@
         "clear": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
         "firstTry": { "n": 200, "mean": 0.975, "lo": 0.95, "hi": 0.995 },
         "attempts": { "n": 200, "mean": 1.025, "lo": 1.005, "hi": 1.05 },
-        "hurts": { "n": 200, "mean": 0.86, "lo": 0.7375, "hi": 0.99 },
-        "seconds": { "n": 200, "mean": 35.1722, "lo": 34.5538, "hi": 35.8011 }
+        "hurts": { "n": 200, "mean": 0.855, "lo": 0.7275, "hi": 0.985 },
+        "seconds": { "n": 200, "mean": 35.1696, "lo": 34.5466, "hi": 35.7963 }
       }
     ],
     "expert": [
@@ -654,7 +654,7 @@
         "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
         "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
         "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
-        "seconds": { "n": 200, "mean": 31.9693, "lo": 31.549, "hi": 32.3915 }
+        "seconds": { "n": 200, "mean": 31.9697, "lo": 31.5503, "hi": 32.3915 }
       },
       {
         "level": 12,
@@ -663,7 +663,7 @@
         "firstTry": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
         "attempts": { "n": 200, "mean": 1, "lo": 1, "hi": 1 },
         "hurts": { "n": 200, "mean": 0, "lo": 0, "hi": 0 },
-        "seconds": { "n": 200, "mean": 35.6343, "lo": 35.0627, "hi": 36.2343 }
+        "seconds": { "n": 200, "mean": 35.6494, "lo": 35.0701, "hi": 36.2491 }
       }
     ]
   }

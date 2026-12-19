@@ -1,6 +1,7 @@
 import { MenuButton } from './paper/button';
 import { type MouseEvent, useLayoutEffect, useRef } from 'react';
 import { type perkDef, perkName } from '../sim/gear/perks';
+import type { nextBribe } from '../sim/gear/loot';
 import { gadgetPeriod } from '../sim/gear/gadgets';
 import { type GadgetId, isGadget } from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
@@ -14,6 +15,8 @@ interface PerksProps {
   offer: ReturnType<typeof perkDef>[];
   /** Copies of each offered perk the run already holds. */
   held: number[];
+  /** A free rank arriving with the next round, in addition to the player's pick. */
+  hire: GadgetId | undefined;
   onPick: (index: number) => void;
   /** What the judges made of the level, if they saw it. */
   rank: { level: number; grade: Rank; verdict: string } | null;
@@ -21,7 +24,7 @@ interface PerksProps {
   news: readonly string[];
   /** Coins the run holds, and what another draw costs. */
   coins: number;
-  cost: number;
+  bribe: ReturnType<typeof nextBribe>;
   rerolls: number;
   onReroll: (event: MouseEvent<HTMLButtonElement>) => void;
 }
@@ -87,31 +90,43 @@ function Rosette({ rank }: Pick<PerksProps, 'rank'>) {
   );
 }
 
+function machineLabel(free: boolean, upgrade: boolean) {
+  if (free) return 'Free +1';
+  return upgrade ? 'Upgrade' : 'Machine';
+}
+
+function bribeLabel(deal: PerksProps['bribe'], coins: number) {
+  if (!deal) return 'All loot shown';
+  if (coins < deal.cost) return 'Need ' + (deal.cost - coins) + ' more';
+  return deal.fresh.length === 1
+    ? '1 fresh pick'
+    : deal.fresh.length + ' fresh picks';
+}
+
 function Bribe({
-  cost,
+  bribe,
   coins,
   rerolls,
   onReroll,
-}: Pick<PerksProps, 'coins' | 'cost' | 'rerolls' | 'onReroll'>) {
-  const broke = coins < cost;
+}: Pick<PerksProps, 'coins' | 'bribe' | 'rerolls' | 'onReroll'>) {
   return (
     <div className="fury-bribe">
       <MenuButton
         className="fury-reroll"
         onClick={onReroll}
-        disabled={broke}
+        disabled={!bribe || coins < bribe.cost}
         aria-describedby="fury-wallet"
       >
         <i key={rerolls} aria-hidden="true" data-paid={rerolls > 0} />
         <span>
-          Bribe the corpse
-          <small>
-            {broke ? 'Need ' + (cost - coins) + ' more' : 'Get fresh loot'}
-          </small>
+          {bribe ? 'Bribe the corpse' : 'Picked clean'}
+          <small>{bribeLabel(bribe, coins)}</small>
         </span>
-        <b>
-          {cost} <small>coins</small>
-        </b>
+        {bribe && (
+          <b>
+            {bribe.cost.toLocaleString('en-US')} <small>coins</small>
+          </b>
+        )}
       </MenuButton>
       <output id="fury-wallet">
         You have <b>{coins.toLocaleString('en-US')}</b>{' '}
@@ -155,13 +170,10 @@ export function FuryPerks(props: PerksProps) {
           <h2>Loot the corpse</h2>
           <p>Pick one. Keep it for this run.</p>
         </header>
-        <div
-          className="fury-perk-row"
-          key={props.rerolls}
-          data-opening={opening}
-        >
+        <div className="fury-perk-row" data-opening={opening}>
           {offer.map((perk, index) => {
-            const level = held[index] ?? 0;
+            const free = perk.id === props.hire;
+            const level = (held[index] ?? 0) + Number(free);
             const machine = isGadget(perk.id);
             const upgrade = machine && level > 0;
             return (
@@ -177,7 +189,7 @@ export function FuryPerks(props: PerksProps) {
                     opening={opening}
                     level={level + 1}
                   />
-                  {machine && <em>{upgrade ? 'Upgrade' : 'Machine'}</em>}
+                  {machine && <em>{machineLabel(free, upgrade)}</em>}
                 </span>
                 <strong>{perkName(perk.id, level + 1)}</strong>
                 {level > 0 && isGadget(perk.id) ? (
@@ -191,7 +203,7 @@ export function FuryPerks(props: PerksProps) {
         </div>
         <Bribe
           coins={props.coins}
-          cost={props.cost}
+          bribe={props.bribe}
           rerolls={props.rerolls}
           onReroll={choose}
         />

@@ -4,7 +4,8 @@ import type { FuryOptions } from '../../src/sim/fresh';
 import { specialReady } from '../../src/sim/combat/charge';
 import { kickable } from '../../src/sim/combat/kick';
 import type { PerkId } from '../../src/sim/types/perk-ids';
-import { createFury, rerollCost, stepFury } from '../../src/sim/sim';
+import { nextBribe } from '../../src/sim/gear/loot';
+import { createFury, stepFury } from '../../src/sim/sim';
 import { CONTACT, REACH, STEP, STRIKE, SWEET } from '../../src/sim/tuning';
 import type {
   Enemy,
@@ -54,7 +55,11 @@ export const doubleThumbBot: FuryBot = (s, act) => {
 /** Plays perfectly, but rerolls twice when it can pay and takes the last perk. */
 export const rerollBot: FuryBot = (s, act) => {
   if (s.phase === 'pick') {
-    while (s.rerolls < 2 && s.tally.coins >= rerollCost(s)) act('X');
+    while (s.rerolls < 2) {
+      const bribe = nextBribe(s);
+      if (!bribe || s.tally.coins < bribe.cost) break;
+      act('X');
+    }
     act({ pick: s.offer.length - 1 });
   }
   perfectBot(s, act);

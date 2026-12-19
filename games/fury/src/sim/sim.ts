@@ -1,5 +1,4 @@
 import { bossAct } from './content/bosses';
-import { dmath } from '../../../../packages/core/src/index';
 import { PERCH, purge } from './combat/blast';
 import {
   composeWave,
@@ -7,7 +6,7 @@ import {
   scheduleChart,
   THROW_FROM,
 } from './chart/compose';
-import { firstFitting, openingChart } from './chart/opening';
+import { openingChart } from './chart/opening';
 import { ringHeal } from './combat/contact';
 import { resolveCombat } from './combat/volley';
 import { castResidents } from './chart/residents';
@@ -26,7 +25,8 @@ import { approachOf, nextBeat } from './combat/paths';
 import { advanceEntrant } from './combat/venue';
 import { isSprung } from './content/venues';
 import { bossTrack, lapRate, trackBeat, type TrackId } from './chart/music';
-import { modsFor, perkOffer } from './gear/perks';
+import { nextBribe, perkTray } from './gear/loot';
+import { modsFor } from './gear/perks';
 import { isGadget } from './types/perk-ids';
 import {
   bossAt,
@@ -267,35 +267,28 @@ function stepBossPhase(s: FuryState) {
   enter(s, 'clear');
 }
 
-function offerRoll(s: FuryState) {
-  return draws(s.seed, 'fury:offer', s.stop, s.rerolls);
-}
-
-/** Coins the next reroll of the perks on offer costs. */
-export function rerollCost(s: FuryState) {
-  return 10 * dmath.ipow(2, s.rerolls);
-}
-
 /**
  * Swaps the perks on offer for another draw, for coins. True when it did; at
  * the pick it raises a reroll event either way, so the show can sound it.
  */
 export function rerollPerks(s: FuryState) {
   if (s.phase !== 'pick') return false;
-  const cost = rerollCost(s);
-  const paid = s.tally.coins >= cost;
-  s.events.push({ type: 'reroll', paid });
-  if (!paid) return false;
-  s.tally.coins -= cost;
+  const bribe = nextBribe(s);
+  if (!bribe || s.tally.coins < bribe.cost) {
+    s.events.push({ type: 'reroll', paid: false });
+    return false;
+  }
+  s.events.push({ type: 'reroll', paid: true });
+  s.tally.coins -= bribe.cost;
   s.rerolls += 1;
-  s.offer = perkOffer(s.perks, offerRoll(s), s.mods.choices);
+  s.offer = [...bribe.fresh, ...s.offer.slice(bribe.fresh.length)];
   return true;
 }
 
 function stepClear(s: FuryState) {
   if (!phaseOver(s, PHASE_TIME.clear)) return;
   s.rerolls = 0;
-  s.offer = firstFitting(s) ?? perkOffer(s.perks, offerRoll(s), s.mods.choices);
+  s.offer = perkTray(s, 0);
   if (s.offer.length === 0) enter(s, 'travel');
   else enter(s, 'pick');
 }

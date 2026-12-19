@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createFury } from '../../../src/sim/sim';
+import {
+  GADGETS,
+  PERK_IDS,
+  type PerkId,
+} from '../../../src/sim/types/perk-ids';
 import type { Checkpoint } from '../../../src/sim/types/types';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
@@ -99,6 +104,57 @@ test('two thumbs on one tray pay for one bribe and cannot pick a card that has n
   const banked = await furyState(page);
   expect(banked.phase).toBe('travel');
   expect(banked.perks).toEqual([twice.offer[0]]);
+});
+
+test('the last bribe advertises one new prize and the corpse cannot charge a second time', async ({
+  page,
+}) => {
+  const left: PerkId[] = ['honk', 'wig', 'beater', 'aftershock', 'vows'];
+  const perks = PERK_IDS.filter((id) => !left.includes(id));
+  const run = createFury({
+    seed: 11,
+    perks: [...perks, ...GADGETS, ...GADGETS],
+  }).checkpoint;
+  run.stop = 55;
+  const { prizes, coins } = await prizeBooth(page, run);
+  const bribe = prizes.getByRole('button', { name: /Bribe the corpse/ });
+  await expect(bribe).toContainText('1 fresh pick');
+  const cards = prizes.locator('button.fury-perk');
+  const before = await cards.allTextContents();
+  expect(before).toHaveLength(4);
+  await bribe.tap();
+  const shut = prizes.getByRole('button', { name: /Picked clean/ });
+  await expect(shut).toBeDisabled();
+  const after = await cards.allTextContents();
+  expect(after.slice(1)).toEqual(before.slice(1));
+  expect(before).not.toContain(after[0]);
+  await checkTickets(page);
+  const final = await furyState(page);
+  expect(final.tally.coins).toBe(coins - 10);
+  expect(final.offer).toEqual(['wig', 'aftershock', 'vows', 'beater']);
+  await cards.first().tap();
+  expect((await furyState(page)).perks.at(-1)).toBe('wig');
+});
+
+test('the Falling Fridge ticket shows the free hire and Continue loads the promised MK3 exactly once', async ({
+  page,
+}) => {
+  const run = createFury({ seed: 12, perks: ['fridge'] }).checkpoint;
+  run.stop = 8;
+  const { prizes } = await prizeBooth(page, run);
+  const fridge = prizes.getByRole('button', {
+    name: /Free \+1 Falling Fridge MK3/,
+  });
+  await expect(fridge).toBeVisible();
+  await checkTickets(page);
+  await fridge.tap();
+  expect((await furyState(page)).phase).toBe('travel');
+  await page.reload();
+  await startRun(page, 'Keep kicking');
+  const loaded = await furyState(page);
+  expect(loaded.stop).toBe(9);
+  expect(loaded.perks).toEqual(['fridge', 'fridge', 'fridge']);
+  expect(loaded.gadgets.map((g) => g.level)).toEqual([3]);
 });
 
 test('the first three Farm prizes play their own demos, stay readable with motion off and bank the chosen frog', async ({

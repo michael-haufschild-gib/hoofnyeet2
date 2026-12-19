@@ -5,6 +5,7 @@ import { furySim } from '../../src/sim/def';
 import type { SpecialAttack } from '../../src/sim/types/special';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
+import { CONTACT_LANE } from '../../src/view/pony/strike';
 import { laneDepth, laneRise } from '../../src/view/players/runway';
 import { Aftershock } from '../../src/view/specials/aftershock';
 import { BlackBelt } from '../../src/view/specials/black-belt';
@@ -34,23 +35,31 @@ const QUAKE: SpecialAttack = {
   atHit: 5,
 };
 
-void test('the gold wings cover the whole strike and its last 120 steps before folding away', (t) => {
+function chargedGuard(t: TestContext) {
   const { decor, art, part } = rehearsal(t);
   const shell = new SpecialGuard(decor, art);
   const s = furySim.create({ seed: 11 }, []);
   while (s.phase === 'intro') furySim.step(s, [], []);
   assert.equal(s.phase, 'wave');
   s.tally.hits = 5;
+  return { shell, s, part };
+}
+
+void test('the gold wings cover the whole strike and its last 120 steps before folding away', (t) => {
+  const { shell, s, part } = chargedGuard(t);
   const guard = part('arse guard');
-  assert.equal(guard.visible, false);
+  const plates = part('guard plates');
+  assert.deepEqual([guard.visible, plates.visible], [false, false]);
   const arc = part('right guard');
   const wing = part('wingtip');
   const bad = [];
+  const taps = { [-1]: -1, 1: -1 };
   for (let i = 0; i <= 204; i++) {
     furySim.step(s, i ? [] : ['S'], []);
     const y = -60 - i * 0.5;
-    shell.pose(s, s.step, 9, y);
-    if (guard.visible !== i < 204) bad.push(i);
+    shell.pose(s, s.step, 9, y, taps);
+    if (guard.visible !== i < 204 || plates.visible !== guard.visible)
+      bad.push(i);
     if (i === 31) {
       assert.equal(guard.y, y);
       assert.equal(guard.x, 9);
@@ -60,13 +69,47 @@ void test('the gold wings cover the whole strike and its last 120 steps before f
     if (i === 131) {
       const x = arc.x;
       shell.block(1, s.step);
-      shell.pose(s, s.step, 9, y);
+      shell.pose(s, s.step, 9, y, taps);
       assert.ok(arc.x < x - 8);
       assert.ok(part('left guard').x < -x + 3);
     }
     if (i === 203) assert.ok(guard.scale.x < 0.6);
   }
   assert.deepEqual(bad, []);
+});
+
+void test('a fresh kick tucks only its own guard through contact, then both guards recover independently', (t) => {
+  const { shell, s, part } = chargedGuard(t);
+  furySim.step(s, ['S'], []);
+  const left = part('left guard');
+  const right = part('right guard');
+  const start = s.step + 18;
+  const taps = { [-1]: start, 1: -1 };
+  function pose(age: number) {
+    shell.pose(s, start + age, 0, -62, taps);
+    return [left.x, right.x];
+  }
+  assert.deepEqual(pose(0), [-60, 80]);
+  assert.deepEqual(pose(6), [-60, 80]);
+  taps[1] = start + 11;
+  assert.deepEqual(pose(11), [-70, 60]);
+  assert.deepEqual(pose(16), [-80, 60]);
+  assert.deepEqual(pose(27), [-80, 80]);
+  taps[1] = start + 28;
+  taps[-1] = start + 28;
+  assert.deepEqual(pose(28), [-60, 60]);
+  shell.block(1, start + 28);
+  assert.deepEqual(pose(28), [-60, 46]);
+  const plates = part('guard plates');
+  const guard = part('arse guard');
+  assert.equal(plates.zIndex, 6.5);
+  assert.equal(guard.zIndex, CONTACT_LANE + 0.5);
+  assert.equal(left.parent, plates);
+  assert.equal(part('buttress').parent, guard);
+  assert.deepEqual(
+    [plates.x, plates.y, plates.scale.x],
+    [guard.x, guard.y, guard.scale.x],
+  );
 });
 
 void test('Assquake lands both cheeks on tick 39 then separates the sheep, door, sports page and toilet', (t) => {

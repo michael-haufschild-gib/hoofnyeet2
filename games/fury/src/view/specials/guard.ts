@@ -5,6 +5,7 @@ import { STEP } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
+import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
 
 class Pauldron {
   private readonly side: Side;
@@ -13,12 +14,12 @@ class Pauldron {
   private readonly spark: Sprite;
   at = -100;
 
-  constructor(layer: Container, art: FuryArt, side: Side) {
+  constructor(plates: Container, layer: Container, art: FuryArt, side: Side) {
     this.side = side;
     this.plate = stuntProp(
       art,
       'bunker',
-      layer,
+      plates,
       2,
       81,
       side === 1 ? 'right guard' : 'left guard',
@@ -31,14 +32,16 @@ class Pauldron {
   }
 
   /** The plates bow inward on the same tick as the rebound. @hot */
-  pose(tick: number, altitude: number, close: number) {
+  pose(tick: number, altitude: number, close: number, kick: number) {
     const { side, wing, plate, spark } = this;
     const t = Math.max(0, tick - this.at) * STEP;
     const jolt = 1 - ease.outQuad(t / 0.185);
     const deflect = jolt * Math.cos(37 * t);
     const wave = Math.sin(tick * STEP * 13);
     const tilt = 0.135 + 0.1 * wave + 0.5 * close;
-    plate.position.set(side * (80 - 14 * deflect), -6 - 7 * wave);
+    // Tuck against the hip until the striking hoof clears the rim.
+    const tuck = 1 - ease.smoothstep((tick - kick - CONTACT_TIME / STEP) / 10);
+    plate.position.set(side * (80 - 14 * deflect - 20 * tuck), -6 - 7 * wave);
     plate.rotation = -side * (tilt - 0.23 * deflect);
     plate.scale.y =
       (81 / plate.texture.height) * (1 - 0.39 * close - 0.2 * deflect);
@@ -58,15 +61,22 @@ export class SpecialGuard {
     label: 'arse guard',
     visible: false,
   });
+  private readonly plates = new Container({
+    label: 'guard plates',
+    visible: false,
+  });
   private readonly badge: Sprite;
   private readonly left: Pauldron;
   private readonly right: Pauldron;
 
   constructor(actors: Container, art: FuryArt) {
-    this.shell.zIndex = 16;
-    actors.addChild(this.shell);
-    this.left = new Pauldron(this.shell, art, -1);
-    this.right = new Pauldron(this.shell, art, 1);
+    // A rebound draws at 6, a resting hoof at 7. Keep the folding badge
+    // clear of the belly through the last protected tick.
+    this.plates.zIndex = 6.5;
+    this.shell.zIndex = CONTACT_LANE + 0.5;
+    actors.addChild(this.plates, this.shell);
+    this.left = new Pauldron(this.plates, this.shell, art, -1);
+    this.right = new Pauldron(this.plates, this.shell, art, 1);
     this.badge = stuntProp(art, 'bunker', this.shell, 0, 32, 'buttress');
   }
 
@@ -76,11 +86,18 @@ export class SpecialGuard {
   }
 
   /** The move owns the entrance. Only the last second can fold the protection away. @hot */
-  pose(s: FuryState, tick: number, x: number, y: number) {
+  pose(
+    s: FuryState,
+    tick: number,
+    x: number,
+    y: number,
+    taps: Readonly<Record<Side, number>>,
+  ) {
     const { special, guard } = s.meter;
     const shell = this.shell;
     shell.visible =
       s.phase !== 'dead' && (special !== undefined || guard !== undefined);
+    this.plates.visible = shell.visible;
     if (!shell.visible) return;
     const close = guard
       ? 1 - ease.linear((guard.untilTick - tick) / GUARD_TICKS)
@@ -90,9 +107,11 @@ export class SpecialGuard {
     const altitude = Math.min(64, -y + 9);
     shell.position.set(x, y);
     shell.scale.set(scale);
+    this.plates.position.set(x, y);
+    this.plates.scale.set(scale);
     this.badge.position.set(0, altitude);
     this.badge.rotation = 0.12 * Math.sin(tick * STEP * 8);
-    this.left.pose(tick, altitude, close);
-    this.right.pose(tick, altitude, close);
+    this.left.pose(tick, altitude, close, taps[-1]);
+    this.right.pose(tick, altitude, close, taps[1]);
   }
 }

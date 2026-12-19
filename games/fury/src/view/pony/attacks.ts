@@ -204,7 +204,21 @@ export class PonyAttacks {
       p.local[this.buck] = (p.local[this.buck] ?? 0) + 0.19 * this.recoil;
       p.local[this.duck] = (p.local[this.duck] ?? 0) - 0.31 * this.recoil;
     }
-    if (this.showFace) p.attachment[this.head] = this.face;
+    const face = this.showFace ? this.face : this.closingFace();
+    if (face !== undefined) p.attachment[this.head] = face;
+  }
+
+  private closingFace() {
+    // Below half weight the rig hands discrete slots back to the stance.
+    // Keep the final expression through the fade so no idle face flashes
+    // between the special and a kick already underway.
+    const { clip, alpha } = this.special;
+    if (clip === null || alpha >= 0.5) return undefined;
+    const slots = this.rig.clips.get(clip)?.attachments;
+    if (!slots) return undefined;
+    for (const keys of slots)
+      if (keys.slot === this.head) return keys.values.at(-1);
+    return undefined;
   }
 }
 

@@ -161,10 +161,10 @@ export class SpecialShow {
     }
     const offset = Math.max(0, Math.min(1, (renderTime - s.time) / STEP));
     const live = s.phase === 'wave' || s.phase === 'boss' || s.phase === 'lull';
-    this.guard.pose(s, s.step + offset, show.pony.bodyX, show.pony.bodyY);
-    this.aftermath.seek(s.step + offset, show.stage.layout.span, move, live);
-    this.atomic.pose(show, s, s.step + offset);
     const tick = s.step + offset;
+    this.guard.pose(s, tick, show.pony.bodyX, show.pony.bodyY, this.taps);
+    this.aftermath.seek(tick, show.stage.layout.span, move, live);
+    this.atomic.pose(show, s, tick);
     if (move) this.perform(show, move, tick, fresh);
     const collision = show.front.pose(
       Math.max(tick * STEP, show.cast.impactClock),

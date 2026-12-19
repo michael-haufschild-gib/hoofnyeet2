@@ -184,10 +184,9 @@ export class CastView {
     if (!member) return;
     if (member.player instanceof Headliner && ev.type === 'hit')
       this.recoil(member.player, s.time, ev.returned);
-    const flank = member.flank(
-      ev.side,
-      ev.type === 'hit' && ev.returned !== undefined,
-    );
+    if (ev.type === 'hit' && ev.kind === 'pinata') member.catchBank(s);
+    const returned = ev.type === 'hit' && ev.returned !== undefined;
+    const flank = member.flank(ev.side, returned);
     const survivor =
       ev.type !== 'hit' && s.enemies.some((e) => e.uid === ev.uid);
     this.blows.land(member, flank, member.def.h, pony, ev, s.time, survivor);

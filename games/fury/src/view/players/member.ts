@@ -4,12 +4,17 @@ import { ease } from '../../../../../packages/core/src/index';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
 import { STEP } from '../../sim/tuning';
 import { PERCH } from '../../sim/combat/blast';
-import { type EnemyPlacement, sampleEnemy } from '../../sim/combat/paths';
+import {
+  type EnemyPlacement,
+  placeEnemy,
+  sampleEnemy,
+} from '../../sim/combat/paths';
 import { hasAct } from '../../sim/content/bosses';
 import { bossAmmo, realmAt } from '../../sim/content/realms';
 import { isSprung, partnerOf, venueAt } from '../../sim/content/venues';
 import {
   actorDef,
+  isBank,
   type ActorDef,
   type ActorId,
 } from '../../sim/content/roster';
@@ -86,6 +91,7 @@ export class CastMember {
   readonly cover?: FaceCover;
   private readonly disc: SunDisc | null;
   private readonly art: FuryArt;
+  private bank?: { approach: Enemy; step: number; span: number };
   private readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
   x = 0;
   y = 0;
@@ -118,6 +124,37 @@ export class CastMember {
       load && player instanceof Player
         ? new Pitch(player, art, load, !!this.cover)
         : null;
+  }
+
+  private rememberBank(e: Enemy, step: number, span: number) {
+    if (!isBank(e.actor)) return;
+    const bank = (this.bank ??= { approach: { ...e }, step, span });
+    // A nearby kick can move the arrival without replacing the path.
+    if (bank.approach.path !== e.path || bank.approach.at !== e.at)
+      Object.assign(bank.approach, e);
+    bank.step = step;
+    bank.span = span;
+  }
+
+  /** A flip has already replaced the inbound arc by the time the hoof lands. */
+  catchBank(s: FuryState) {
+    const bank = this.bank;
+    if (!bank) return;
+    const e = bank.approach;
+    if (bank.step + 1 < s.step) {
+      // Restore the last pre-impact pose. Landing between draws starts a
+      // new march on that exact tick, so advance the private copy through it.
+      for (
+        let tick = bank.step + 1;
+        tick < s.step && e.path.type === 'arc';
+        tick++
+      )
+        placeEnemy(e, tick * STEP);
+      this.place(s, e, (s.step - 1) * STEP, bank.span);
+    }
+    // A short flight can reach the other hoof before another free draw.
+    const next = s.enemies.find((other) => other.uid === e.uid);
+    if (next) this.rememberBank(next, s.step, bank.span);
   }
 
   /** A point on painted flesh in the costume’s local axes, relative to its pivot. */
@@ -285,6 +322,7 @@ export class CastMember {
     const drummer =
       this.actor === 'skeleton' && player instanceof Player ? player : null;
     const beat = drummer?.drumStroke ?? -1;
+    this.rememberBank(e, s.step, span);
     sampleEnemy(e, time, this.at);
     if (player instanceof Player)
       this.perform(e, time, player, span, s.grid.beat);

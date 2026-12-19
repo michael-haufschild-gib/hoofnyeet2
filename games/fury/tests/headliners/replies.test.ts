@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import { startRampage } from '../../src/sim/combat/slay';
+import type { Remains } from '../../src/view/players/fall';
 import { FightPurse } from '../../src/view/controls/purse';
 import { stageKnockout } from '../../src/view/players/knockout';
 import type { Show } from '../../src/view/show';
@@ -118,9 +120,10 @@ void test('the shoe sends a real cake back to its moving owner on either side an
   }
 });
 
-void test('a winning return banks both kills and waits for contact before cracking the jaw with no speed ticket over its eyes', (t) => {
+function counterStage(t: TestContext) {
   const stage = sparringRing(t, 290);
-  const { cast, pony, lane, extras, sounds } = stage;
+  const { lane } = stage;
+  const flung: string[] = [];
   const machinery = new Acts(lane);
   const purse = new FightPurse();
   const tickets: number[] = [];
@@ -140,6 +143,10 @@ void test('a winning return banks both kills and waits for contact before cracki
     hud: { purse },
     popups: { award: noop },
     gore: {
+      corpse: (body: Remains) => {
+        flung.push(body.player?.view.label ?? 'sprite');
+        body.player?.view.destroy({ children: true });
+      },
       spray: noop,
       giblets: noop,
       stain: noop,
@@ -147,16 +154,59 @@ void test('a winning return banks both kills and waits for contact before cracki
     },
     arena: {
       tag: noop,
+      knockLater: noop,
       crowd: { splash: noop },
       props: { smash: () => [] },
       radar: { clock: (side: number) => tickets.push(side) },
     },
-    front: { carry: () => false },
+    front: { carry: () => false, follow: noop },
   } as unknown as Show;
   t.after(() => {
     machinery.clear();
     purse.destroy({ children: true });
   });
+  return { ...stage, show, flung, tickets, purse };
+}
+
+void test('one Rampage kick returns both toasts and leaves the untouched eggs to burst at the pony', (t) => {
+  const { cast, pony, lane, extras, show, flung } = counterStage(t);
+  const { s, host } = bossBout(17, 820);
+  const first = bossLaunch(s, host);
+  const guest = s.enemies.find((e) => e.actor === 'blender');
+  if (!guest) throw new Error('Missing Blender');
+  const before = guest.hp;
+  startRampage(s, 9);
+  for (let i = 0; i < 180 && first.d > 98; i++) stepOnce(s);
+  cast.update(s, s.time, STEP, 290);
+  const hp = host.hp;
+  for (const ev of playButtons(s, 'L')) {
+    if (ev.type === 'kick') cast.blows.expect(ev);
+    if (ev.type === 'hit') cast.contact(pony, s, ev);
+    if (ev.type === 'kill') stageKnockout(show, ev, s);
+  }
+  assert.equal(host.hp, hp - 2);
+  cast.update(s, s.time, STEP, 290);
+  cast.blows.update(s.time + 0.06, 290);
+  const rounds = lane.getChildrenByLabel('counter round');
+  assert.equal(rounds.length, 2);
+  assert.deepEqual(flung, []);
+  extras.update(COUNTER_FLIGHT + 0.001);
+  for (const round of rounds)
+    assert.equal(stagePin(round, 'counter impact').visible, true);
+  extras.update(0.2);
+  for (let i = 0; i < 175; i++) {
+    for (const ev of stepOnce(s))
+      if (ev.type === 'kill' && ev.kind === 'shot') stageKnockout(show, ev, s);
+    cast.update(s, s.time, STEP, 290);
+  }
+  assert.equal(guest.hp, before);
+  assert.equal(lane.getChildrenByLabel('counter round').length, 0);
+  assert.equal(flung.length, 2);
+});
+
+void test('a winning return banks both kills and waits for contact before cracking the jaw with no speed ticket over its eyes', (t) => {
+  const { cast, pony, lane, extras, sounds, show, tickets, purse } =
+    counterStage(t);
   const { s, host } = bossBout(1);
   const shot = bossLaunch(s, host);
   host.hp = 1;

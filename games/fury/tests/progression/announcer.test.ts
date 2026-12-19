@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { startRampage } from '../../src/sim/combat/slay';
+import { WAVES } from '../../src/sim/content/realms';
 import { furySim } from '../../src/sim/def';
 import { stepGadgets } from '../../src/sim/gear/gadgets';
 import { mutatorsAt } from '../../src/sim/gear/mutators';
@@ -9,13 +10,17 @@ import { perkDef } from '../../src/sim/gear/perks';
 import { gradeLevel } from '../../src/sim/gear/rank';
 import type { FuryEvent } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
-import type { Card } from '../../src/view/banner';
+import { Banner, type Card } from '../../src/view/banner';
 import { directCombat } from '../../src/view/director';
 import { Offal } from '../../src/view/offal/burst';
 import { Blows } from '../../src/view/players/impact';
 import type { Show } from '../../src/view/show';
 import { announceLevel, directShow } from '../../src/view/showrunner';
+import { Stunts } from '../../src/view/stunts';
 import { marchingSheep } from '../combat/entrants';
+import { standsLayout } from '../controls/stand-fixture';
+import { playFury } from '../support/fury-bot';
+import { letteringCanvas, posterLines } from '../support/lettering';
 
 /** Collect just the calls the two directors make to the banner and speaker. */
 function audience() {
@@ -33,10 +38,12 @@ function audience() {
     roll: () => 0.2,
     kills: 0,
     banner: { show: record, queue: record },
+    loadout: { pop: quiet, popping: () => false },
     cues: { play: (id: string) => cues.push(id) },
     extras: { play: quiet, after: quiet },
     popups: { show: quiet, award: quiet },
     arena: {
+      doom: { down: false },
       tag: quiet,
       radar: { clock: quiet },
       props: { smash: () => [] },
@@ -44,8 +51,8 @@ function audience() {
     },
     cast: { blows: new Blows(), where: () => null, take: () => null },
     pads: { splash: quiet },
-    pony: { burst: quiet },
-    ink: { impact: quiet, flash: quiet },
+    pony: { burst: quiet, flourish: quiet },
+    ink: { impact: quiet, flash: quiet, lunge: quiet, shock: quiet },
     gore: { spray: quiet, giblets: quiet, stain: quiet, offal: new Offal() },
   } as unknown as Show;
   return { show, cards, cues };
@@ -61,6 +68,93 @@ void test('the seventh level teaches the gold arrow on entry and leaves later wa
   assert.equal(cards[0]?.sub, 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.');
   assert.match(cards[1]?.title ?? '', /^WAVE 2\//u);
   assert.equal(cards[1]?.minor, true);
+});
+
+void test('Wedding Crasher leaves first-wave lessons and new hires readable on the first rampage frame', (t) => {
+  letteringCanvas(t);
+  const layout = standsLayout(320, 568);
+  const seed = 11;
+  const { checkpoint } = furySim.create({ seed, perks: ['vows'] }, []);
+  function opening(level: number) {
+    const resume = { ...checkpoint, stop: level - 1 };
+    const s = furySim.create({ seed, resume }, []);
+    const { show, cues } = audience();
+    const banner = new Banner();
+    t.after(() => banner.view.destroy({ children: true, context: true }));
+    show.banner = banner;
+    announceLevel(show, s, true);
+    const events: FuryEvent[] = [];
+    while (s.phase === 'intro') furySim.step(s, [], events);
+    assert.equal(s.step, 144);
+    banner.update(s, layout, s.time);
+    for (const event of events) directShow(show, s, event);
+    banner.update(s, layout, 1 / 60);
+    assert.deepEqual(cues, ['rampage-ignite', 'rampage-fanfare', 'proc-vows']);
+    return posterLines(banner.view.children).map((line) =>
+      line.text.replaceAll('\n', ' '),
+    );
+  }
+  const hats = ['TIN HATS', 'KICK IT OR FIRE A BASTARD THROUGH IT'];
+  const aim = 'CLEAN KICKS AIM THE CREW.';
+  assert.deepEqual([7, 10, 14, 15, 16, 22, 28, 34, 8].map(opening), [
+    ['PILE DRIVER', 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.'],
+    ['FALLING FRIDGE', 'ON PAYROLL. NAIL A KICK TO AIM IT.'],
+    hats,
+    hats,
+    ['SHEEP CANNON', aim],
+    ['PLAGUE OF FROGS', aim],
+    ['CURLY COIL', aim],
+    ['COLD KNUCKLE SANDWICH', aim],
+    ['RAMPAGE!', 'KICK TO TRAMPLE • BOSSES BITE BACK'],
+  ]);
+});
+
+void test('the Jawbreaker lifts the last Riverdance clear during its leap and leaves new tricks intact', (t) => {
+  const seed = 11;
+  const resume = { ...furySim.create({ seed }, []).checkpoint, stop: 1 };
+  const s = furySim.create({ seed, resume }, []);
+  const events = playFury(s, () => s.phase === 'lull' && s.wave === WAVES, 30);
+  const trick = events.filter((ev) => ev.type === 'trick').at(-1);
+  assert.equal(trick?.id, 'riverdance');
+  const start = s.time;
+  const { show, cues } = audience();
+  const stunts = new Stunts(show.art.common('sprites/straightLeg'));
+  show.stunts = stunts;
+  t.after(() => stunts.clear());
+  const layout = standsLayout(568, 320);
+  show.stage.layout = layout;
+  const chorus = stunts.view.children;
+  const visible = (view = layout) =>
+    chorus.filter((leg) => view.ground + view.zoom * (leg.y + leg.height) > 0);
+  directShow(show, s, trick);
+  const wave = playFury(s, () => s.phase === 'boss', 30).find(
+    (ev) => ev.type === 'wave',
+  );
+  assert.ok(wave?.boss);
+  stunts.update(s.time - start);
+  const positions = chorus.map((leg) => leg.y);
+  assert.equal(visible().length, 5);
+  directShow(show, s, wave);
+  stunts.update(0);
+  assert.deepEqual(
+    chorus.map((leg) => leg.y),
+    positions,
+  );
+  assert.deepEqual(cues, [
+    'riverdance-gallop',
+    'riverdance-applause',
+    'boss-roll',
+  ]);
+  stunts.update(0.1);
+  assert.ok(chorus[0] && positions[0] && chorus[0].y < positions[0]);
+  stunts.update(0.12);
+  assert.equal(visible().length, 0);
+  assert.equal(visible(standsLayout(390, 844)).length, 0);
+  stunts.riverdance(layout.span);
+  stunts.update(0.7);
+  assert.equal(visible().length, 8);
+  stunts.update(0.81);
+  assert.equal(chorus.length, 0);
 });
 
 void test('Curly Coil hits the farthest visible foe and leaves the one still entering alone', () => {

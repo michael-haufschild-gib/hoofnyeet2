@@ -27,6 +27,7 @@ const SUN_TIP = 'IT CAME DOWN HERE ITSELF \u2022 KICK ITS CHILDREN BACK AT IT';
 const TIN_SCHOOL = [13, 14];
 
 const TIN_NOTICE = {
+  lesson: true,
   title: 'TIN HATS',
   sub: 'KICK IT OR FIRE A BASTARD THROUGH IT',
   color: 0xbfd8ff,
@@ -36,6 +37,7 @@ const TIN_NOTICE = {
 function announceWave(show: Show, s: FuryState, ev: Opening) {
   if (ev.wave === 0 && s.stop === RIDERS_FROM) {
     show.banner.show({
+      lesson: true,
       title: 'PILE DRIVER',
       sub: 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.',
       color: 0xffe066,
@@ -47,6 +49,7 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
   if (hire) {
     show.loadout.pop(hire);
     show.banner.show({
+      lesson: true,
       title: perkName(hire, perkLevel(s.perks, hire)).toUpperCase(),
       sub:
         hire === 'fridge'
@@ -65,6 +68,7 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
 /** The first bill introduces a new hire or rule. The second names the boss and its returning guest. */
 export function billWave(show: Show, s: FuryState, ev: Opening) {
   if (!ev.boss) return announceWave(show, s, ev);
+  show.stunts.liftChorus();
   const solar = sunStop(s.route, s.stop);
   show.arena.doom.down = solar;
   show.banner.show({

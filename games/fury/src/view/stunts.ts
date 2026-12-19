@@ -32,6 +32,7 @@ export class Stunts {
   readonly view = new Container();
   private readonly acts = new Acts(this.view);
   private readonly texture: Texture;
+  private curtain = 0;
 
   constructor(leg: Texture) {
     this.texture = leg;
@@ -76,18 +77,28 @@ export class Stunts {
     this.acts.play(0.8, wind, (k) => drawWhirl(wind, k));
   }
 
+  /** Lift the outgoing company together. A new Riverdance still gets its full run. */
+  liftChorus() {
+    this.curtain++;
+  }
+
   /** A chorus line of legs stamps its way down both lanes. */
   riverdance(reach: number) {
+    const curtain = this.curtain;
+    let danced = 0;
     for (let index = 0; index < 8; index += 1) {
       const side = index % 2 === 0 ? -1 : 1;
       const x = side * reach * (0.22 + Math.floor(index / 2) * 0.23);
       const leg = this.leg(250);
       const delay = index * 0.08;
       this.acts.play(1.5, leg, (k) => {
-        const since = k * 1.5 - delay;
+        const age = k * 1.5;
+        if (curtain === this.curtain) danced = age;
+        const lift = Math.min(1, (age - danced) / 0.22);
+        const since = danced - delay;
         const fall = Math.max(0, Math.min(1, since / 0.14));
         const stamp = fall >= 1 ? Math.abs(Math.sin(since * 15)) * 70 : 0;
-        leg.position.set(x, -900 + fall * 675 - stamp);
+        leg.position.set(x, -900 + fall * 675 - stamp - 900 * lift * lift);
         leg.alpha = Math.min(1, (1 - k) * 6);
       });
     }

@@ -272,10 +272,11 @@ function ordinaryKill(
   x: number,
   y: number,
 ) {
+  // Rampage also tramples stray shots. Only a struck round has a contact pose.
   if (
     ev.kind === 'shot' &&
     ev.grade === 'perfect' &&
-    (ev.cause === 'kick' || ev.cause === 'special')
+    show.cast.blows.held(ev.uid)
   )
     return deflect(show, ev, s);
   announceKill(show, ev, x, y);

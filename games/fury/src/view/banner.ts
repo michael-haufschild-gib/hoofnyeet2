@@ -33,6 +33,8 @@ export interface Card {
   span?: number;
   /** Smaller cards do not interrupt a bigger one. */
   minor?: boolean;
+  /** New rules and hires get the first frame, even when Wedding Crasher fires. */
+  lesson?: boolean;
   /** Same charge headline each time, a different move underneath. */
   ready?: true;
   /** Full-strength actors whose names appear on this opening card. */
@@ -85,6 +87,7 @@ export class Banner {
   /** Shows a card, replacing a minor one but never cutting off a major one. */
   show(card: Card) {
     const busy = this.age < this.span;
+    if (this.card?.lesson && this.age === 0 && !card.ink) return;
     if (busy && this.card?.ink && !card.ink && this.age < 0.48) return;
     if (busy && card.minor && !this.card?.minor) return;
     const title = card.ready

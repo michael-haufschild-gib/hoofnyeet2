@@ -1,13 +1,15 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { Json } from '../../../../packages/core/src/index';
 import type { PadBox } from '../controls';
-import { laneDepth, waitForTin } from './players/runway';
-import { strikeBeat, weighKick } from '../sim/combat/kick';
+import { approachesLane, laneDepth, waitForTin } from './players/runway';
+import type { KickPreview } from '../sim/combat/carry';
+import { specialRunning } from '../sim/combat/special';
+import { LEGS, strikeBeat, weighKick } from '../sim/combat/kick';
 import { oppositionLeft } from '../sim/combat/charge';
 import { autoInSight } from '../sim/combat/supers';
 import { rampage } from '../sim/combat/slay';
 import { driveReady } from '../sim/combat/strike';
-import { REACH, STRIKE } from '../sim/tuning';
+import { REACH, STEP, STRIKE } from '../sim/tuning';
 import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { TIN_HAT, type CastView } from './cast';
@@ -25,14 +27,20 @@ const GOLD = 0xffc51d;
 const INK = 0x210e21;
 /** Seconds before a strike that its timing ring starts growing. */
 const CUE = 0.9;
-
-function landingSide(e: Enemy): Side {
-  if (e.path.type !== 'arc') return e.side;
-  return e.path.to < 0 ? -1 : 1;
-}
+const earlier = (a: number, b: number) => a - b;
 
 /** One read of a lane drives the ground ring, thumb cue and off-screen alert together. */
 export class Incoming {
+  private readonly press: KickPreview = {
+    d: 0,
+    x: 0,
+    y: 0,
+    side: 1,
+    at: 0,
+    rank: 0,
+    targetD: 0,
+    special: false,
+  };
   readonly times: number[] = [];
   live = false;
   loaded = false;
@@ -42,29 +50,28 @@ export class Incoming {
 
   read(s: FuryState, side: Side, span: number, cast: CastView) {
     this.times.length = 0;
+    // A press now lands after the next tick advances recovery and mercy.
+    this.press.at = (Math.round(s.time / STEP) + 1) * STEP;
+    this.press.special = specialRunning(s.meter.special, s.step + 1);
     let target: Enemy | undefined;
     let incoming: Enemy | undefined;
     let first = CUE;
     this.beyond = 'clear';
     for (const e of s.enemies) {
-      if (landingSide(e) !== side || e.crossed) continue;
-      target = weighKick(s, side, e, target);
+      if (!approachesLane(e, side)) continue;
+      target = weighKick(s, side, e, target, this.press);
       const due = this.arrival(s, e, span, cast);
       if (due !== undefined && (!incoming || due < first)) {
         first = due;
         incoming = e;
       }
     }
-    this.times.sort((a, b) => a - b);
-    this.guide(s, target, incoming);
-  }
-
-  private guide(s: FuryState, target?: Enemy, incoming?: Enemy) {
-    this.wait = waitForTin(s, target, incoming);
+    this.times.sort(earlier);
+    this.wait = waitForTin(s, this.press, target, incoming);
     this.live = !this.wait && !!target && target.kind !== 'vip';
-    this.loaded = !this.wait && !!target && driveReady(s, target);
-    // An overdue shot can still hurt. Leave the timing ring to the next arrival.
-    this.lateShot = target?.kind === 'shot' && target.at < s.time;
+    this.loaded = this.live && !!target && driveReady(s, target, this.press);
+    // The late alert punctuates the arrow. The helmet occupies that slot during WAIT.
+    this.lateShot = this.live && target?.kind === 'shot' && target.at < s.time;
   }
 
   private arrival(s: FuryState, e: Enemy, span: number, cast: CastView) {
@@ -253,7 +260,7 @@ class LegPad {
       last.side === side &&
       last.grade === 'whiff';
     this.arrow.x = box.w * (0.5 + side * 0.346) + side * this.cap.top.y * 0.64;
-    this.arrow.tint = locked ? 0x9b778f : lane.loaded ? GOLD : 0xffffff;
+    this.arrow.tint = lane.loaded ? GOLD : locked ? 0x9b778f : 0xffffff;
     this.alarm.x = this.arrow.x;
     this.alarm.visible = lane.lateShot;
     this.arrow.visible = !lane.wait;
@@ -363,7 +370,7 @@ export class Pads {
     if (!this.view.visible) return;
     const reach = REACH * s.mods.reach * (rampage(s) ? 1.5 : 1);
     const outer = reach - laneDepth(layout.span, reach);
-    for (const side of [-1, 1] as const) {
+    for (const side of LEGS) {
       const leg = this.legs[side];
       if (this.stop !== s.stop) leg.stains.wash();
       this.lane.read(s, side, layout.span, cast);

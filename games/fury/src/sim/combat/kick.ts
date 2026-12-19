@@ -1,8 +1,14 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { bossFightOver, explode } from './blast';
 import { creditSpecial, oppositionLeft, redeemSpecial } from './charge';
-import { scuff, sendWake, tinGuard, TIN_GUARD_FROM } from './carry';
-import { knockBack, shoveQueueMember } from './paths';
+import {
+  scuff,
+  sendWake,
+  tinGuard,
+  TIN_GUARD_FROM,
+  type KickPreview,
+} from './carry';
+import { arcProgress, knockBack, withinReach, shoveQueueMember } from './paths';
 import {
   breakCombo,
   bystander,
@@ -42,18 +48,8 @@ export function acceptsTap(phase: Phase) {
   return phase !== 'dead' && phase !== 'pick' && phase !== 'travel';
 }
 
-/** The sky kick can reach this far above a grounded target of the same size. */
-const KICK_HEIGHT = 100;
 /** Seconds between beans. */
 const BEANS_COOLDOWN = 8;
-
-function arcProgress(s: FuryState, e: Enemy) {
-  if (e.path.type !== 'arc') return 0;
-  return (s.time - e.path.at) / e.path.span;
-}
-
-/** A lunging boss leads with its nose, slightly ahead of a regular fighter. */
-const BOSS_REACH = 135;
 
 function sparePin(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
   if (e.actor !== 'pulletPin') return false;
@@ -73,28 +69,16 @@ export function strikeBeat(s: DeepReadonly<FuryState>, e: DeepReadonly<Enemy>) {
 }
 
 /** True when a tap on `side` could connect with this attacker right now. */
-export function kickable(s: FuryState, e: Enemy, side: Side) {
-  if (e.side !== side || e.crossed || e.path.type === 'hold') return false;
-  if (e.kind === 'boss')
-    return (
-      e.path.type === 'lunge' &&
-      e.at - s.time <= e.path.span &&
-      e.d <= BOSS_REACH * s.mods.reach
-    );
-  const stretch = s.mods.reach * (rampage(s) ? 1.5 : 1);
-  if (e.d > REACH * stretch || e.y > KICK_HEIGHT * stretch) return false;
-  if (sparePin(s, e)) return false;
-  if (e.path.type === 'arc')
-    return e.kind === 'pinata' && arcProgress(s, e) >= 0.8;
-  return roundInReach(e, s.time);
-}
-
-/** Every pitch clears the barrel. A sling or glide can still climb above a high kick after halfway. */
-function roundInReach(e: Enemy, time: number) {
-  const path = e.path;
-  if (path.type !== 'lob') return true;
-  const late = path.flight === 'sling' || path.flight === 'glide';
-  return e.at - time <= path.span * (late ? 0.25 : 0.5);
+export function kickable(
+  s: FuryState,
+  e: Enemy,
+  side: Side,
+  press?: KickPreview,
+) {
+  if (e.side !== side || e.crossed) return false;
+  const at = press?.at ?? s.time;
+  if (!withinReach(e, at, s.mods.reach, rampage(s, at), press)) return false;
+  return !sparePin(s, e);
 }
 
 function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
@@ -105,20 +89,21 @@ function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
   }
   if (rage) return 'perfect';
   if (e.path.type === 'arc')
-    return arcProgress(s, e) >= 0.9 ? 'perfect' : 'good';
+    return arcProgress(e, s.time) >= 0.9 ? 'perfect' : 'good';
   const edge = (SWEET - STRIKE) * s.mods.sweet;
   return Math.abs(e.d - STRIKE) <= edge ? 'perfect' : 'good';
 }
 
 /** How soon a kick should pick this attacker: a harmless piñata comes last. */
-function urgency(s: FuryState, e: Enemy) {
-  if (e.kind === 'pinata') return e.d + 1000;
-  if (s.time >= s.pony.invuln) return e.d;
-  const beat = Math.abs(e.d - STRIKE);
-  if (tinGuard(s, e) !== 'braced') return beat;
+function urgency(s: FuryState, e: Enemy, d: number, press?: KickPreview) {
+  if (e.kind === 'pinata') return d + 1000;
+  if ((press?.at ?? s.time) >= s.pony.invuln) return d;
+  const beat = Math.abs(d - STRIKE);
+  if (tinGuard(s, e, press) !== 'braced') return beat;
   // During mercy a hat can safely wait behind a clean counter. Never redirect a hoof into a VIP.
   for (const passer of s.enemies) {
-    if (passer.kind === 'vip' && kickable(s, passer, e.side)) return beat;
+    if (passer.kind === 'vip' && kickable(s, passer, e.side, press))
+      return beat;
   }
   return beat + REACH;
 }
@@ -129,9 +114,18 @@ export function weighKick(
   side: Side,
   e: Enemy,
   best: Enemy | undefined,
+  press?: KickPreview,
 ) {
-  if (!kickable(s, e, side)) return best;
-  return !best || urgency(s, e) < urgency(s, best) ? e : best;
+  if (!kickable(s, e, side, press)) return best;
+  if (!best && !press) return e;
+  const d = press?.d ?? e.d;
+  const rank = urgency(s, e, d, press);
+  if (best && rank >= (press?.rank ?? urgency(s, best, best.d))) return best;
+  if (press) {
+    press.rank = rank;
+    press.targetD = d;
+  }
+  return e;
 }
 
 function nearest(s: FuryState, side: Side) {
@@ -422,7 +416,7 @@ function swing(
 }
 
 /** Both legs, in the order a waiting tap on each is released. */
-const LEGS: readonly Side[] = [-1, 1];
+export const LEGS: readonly Side[] = [-1, 1];
 
 /** A buffered hit keeps its priority but cannot count as a fresh press. */
 export function releaseWaitingTaps(s: FuryState) {

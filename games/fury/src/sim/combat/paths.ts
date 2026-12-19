@@ -1,5 +1,5 @@
 import type { Lob } from '../types/lob';
-import { SPAWN, STRIKE } from '../tuning';
+import { REACH, SPAWN, STEP, STRIKE } from '../tuning';
 import type { Enemy, EnemyKind, Grid, Path, Side } from '../types/types';
 
 /** Seconds a runner spends sprinting before it arrives. */
@@ -320,4 +320,63 @@ export function shoveQueueMember(e: Enemy, time: number, pause: number) {
 export function knockBack(e: Enemy, time: number, at: number) {
   e.shove = { from: e.d, at: time };
   e.at = at;
+}
+
+/** Relative progress on the airborne leg of a catch. */
+export function arcProgress(e: Enemy, time: number) {
+  if (e.path.type !== 'arc') return 0;
+  return (time - e.path.at) / e.path.span;
+}
+
+/** Every pitch clears the barrel. A sling or glide can still climb above a high kick after halfway. */
+function roundInReach(e: Enemy, time: number) {
+  const path = e.path;
+  if (path.type !== 'lob') return true;
+  const late = path.flight === 'sling' || path.flight === 'glide';
+  return e.at - time <= path.span * (late ? 0.25 : 0.5);
+}
+
+/** The sky kick can reach this far above a grounded target of the same size. */
+const KICK_HEIGHT = 100;
+/** A lunging boss leads with its nose, slightly ahead of a regular fighter. */
+const BOSS_REACH = 135;
+
+// An unhurried march, dash or dive cannot close more than one step at
+// full pace. Keep a pixel for the rounded clock and sample every shove.
+function farAway(e: Enemy, reach: number) {
+  const kind = e.path.type;
+  if (kind !== 'march' && kind !== 'dash' && kind !== 'swoop') return false;
+  return !e.shove && e.lead === undefined && e.d > reach + e.v * STEP + 1;
+}
+
+function contactRange(e: Enemy, at: number, reach: number, stretch: number) {
+  const path = e.path;
+  if (path.type === 'hold') return 0;
+  if (e.kind === 'boss') {
+    if (path.type !== 'lunge' || e.at - at > path.span) return 0;
+    return BOSS_REACH * reach;
+  }
+  if (
+    path.type === 'arc' &&
+    arcProgress(e, at) < (e.kind === 'pinata' ? 0.8 : 1)
+  )
+    return 0;
+  return roundInReach(e, at) ? REACH * stretch : 0;
+}
+
+/** Distance and height at contact, sampling only reachable paths for a pad forecast. */
+export function withinReach(
+  e: Enemy,
+  at: number,
+  reach: number,
+  raging: boolean,
+  next?: EnemyPlacement,
+) {
+  const stretch = reach * (raging ? 1.5 : 1);
+  const range = contactRange(e, at, reach, stretch);
+  if (!range || (next && farAway(e, range))) return false;
+  const place = next ? sampleEnemy(e, at, next) : e;
+  return (
+    place.d <= range && (e.kind === 'boss' || place.y <= KICK_HEIGHT * stretch)
+  );
 }

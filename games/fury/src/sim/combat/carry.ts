@@ -1,3 +1,4 @@
+import type { EnemyPlacement } from './paths';
 import { rampage } from './slay';
 import { RIDERS_FROM } from '../chart/riders';
 import { overtime } from '../content/realms';
@@ -31,15 +32,24 @@ function tinRecoveryTicks(s: FuryState) {
   return span - Math.min(4, s.checkpoint.tries) * 6;
 }
 
+/** One contact clock and one reusable position for both hoof pads. */
+export interface KickPreview extends EnemyPlacement {
+  at: number;
+  special: boolean;
+  rank: number;
+  targetD: number;
+}
+
 /** Tin hats brace after a miss. The same hoof can still kick an unarmoured target. */
-export function tinGuard(s: FuryState, e: Enemy) {
+export function tinGuard(s: FuryState, e: Enemy, press?: KickPreview) {
   if (!canBrace(s.stop, e)) return null;
   if (s.phase !== 'wave' && s.phase !== 'boss') return null;
-  if (s.meter.special || rampage(s)) return null;
+  const at = press?.at ?? s.time;
+  if ((press?.special ?? s.meter.special) || rampage(s, at)) return null;
   const until = s.pony.scuffedUntil?.[e.side];
   if (until === undefined) return 'open';
   // Recover on the same tick even after a long campaign clock has accumulated roundoff.
-  const age = Math.round((s.time - (until - SCUFF)) / STEP);
+  const age = Math.round((at - (until - SCUFF)) / STEP);
   return age < tinRecoveryTicks(s) ? 'braced' : 'open';
 }
 
@@ -51,12 +61,16 @@ export function scuff(s: FuryState, side: Side) {
 }
 
 /** The sweet spot still counts during a move that makes every tap PERFECT. */
-export function planted(s: FuryState, e: Enemy) {
-  if (s.stop < RIDERS_FROM || s.time < (s.pony.scuffedUntil?.[e.side] ?? 0))
+export function planted(s: FuryState, e: Enemy, press?: KickPreview) {
+  const at = press?.at ?? s.time;
+  if (s.stop < RIDERS_FROM || at < (s.pony.scuffedUntil?.[e.side] ?? 0))
     return false;
   if (e.kind === 'pinata' && e.path.type === 'arc')
-    return s.time - e.path.at >= e.path.span * 0.9;
-  return Math.abs(e.d - STRIKE) <= (SWEET - STRIKE) * s.mods.sweet;
+    return at - e.path.at >= e.path.span * 0.9;
+  return (
+    Math.abs((press?.targetD ?? e.d) - STRIKE) <=
+    (SWEET - STRIKE) * s.mods.sweet
+  );
 }
 
 /** Each leg of the tour teaches Buttercup to carry a body through one more attacker. */

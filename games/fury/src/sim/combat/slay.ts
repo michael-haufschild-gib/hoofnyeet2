@@ -70,8 +70,8 @@ export function perkFired(s: FuryState, perk: PerkId) {
 }
 
 /** True while the pony tramples attackers other than bosses. */
-export function rampage(s: FuryState) {
-  return s.time < s.meter.until;
+export function rampage(s: FuryState, at = s.time) {
+  return at < s.meter.until;
 }
 
 /** Feeds the power meter; a full meter arms the super for the next tap. */

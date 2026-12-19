@@ -1,7 +1,7 @@
 import { pityCap } from '../content/realms';
 import { pityFor } from '../fresh';
 import { rebuff, wound } from './blast';
-import { canRebound, followThrough, planted } from './carry';
+import { canRebound, followThrough, planted, type KickPreview } from './carry';
 import { stageContact } from './venue';
 import { partnerOf } from '../content/venues';
 import { flipOver } from './paths';
@@ -241,8 +241,12 @@ const HANDLERS: Record<Enemy['kind'], Handler> = {
 };
 
 /** Would a tap on the selected target scatter a stack or send a powered drive? */
-export function driveReady(s: FuryState, e: Enemy) {
-  if (s.meter.armed || s.time < s.pony.locks[e.side] || !planted(s, e))
+export function driveReady(s: FuryState, e: Enemy, press?: KickPreview) {
+  if (
+    s.meter.armed ||
+    (press?.at ?? s.time) < s.pony.locks[e.side] ||
+    !planted(s, e, press)
+  )
     return false;
   if (canRebound(e)) return true;
   if (e.kind === 'boss' || HANDLERS[e.kind] !== kickBody) return false;

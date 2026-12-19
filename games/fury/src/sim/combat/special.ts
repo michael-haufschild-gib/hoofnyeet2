@@ -204,6 +204,11 @@ function expireCover(s: FuryState) {
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
+/** The stance still covers a tap resolved on this tick. */
+export function specialRunning(move: SpecialAttack | undefined, tick: number) {
+  return !!move && tick - move.startTick < SPECIAL_TICKS[move.id];
+}
+
 /** Close both windows before judging taps so the first ordinary miss counts again. */
 export function expireSpecial(s: FuryState) {
   const power = s.meter;
@@ -211,7 +216,7 @@ export function expireSpecial(s: FuryState) {
   // A press on this exact tick can still counter a hit about to land.
   if (power.refund && s.inbox.includes('S')) refundSpecial(s);
   const move = power.special;
-  if (!move || s.step - move.startTick < SPECIAL_TICKS[move.id]) return;
+  if (!move || specialRunning(move, s.step)) return;
   power.guard = { untilTick: s.step + GUARD_TICKS, atHit: move.atHit };
   delete power.special;
   if (specialReady(s))

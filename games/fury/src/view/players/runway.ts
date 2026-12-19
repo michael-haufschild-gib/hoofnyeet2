@@ -1,5 +1,5 @@
 import { ease } from '../../../../../packages/core/src/index';
-import { tinGuard } from '../../sim/combat/carry';
+import { tinGuard, type KickPreview } from '../../sim/combat/carry';
 import { chargedDrive } from '../../sim/combat/missiles';
 import { strikeBeat, weighKick } from '../../sim/combat/kick';
 import { venueAt } from '../../sim/content/venues';
@@ -28,6 +28,13 @@ export function leadsLane(s: FuryState, side: Side) {
   return target ?? approach;
 }
 
+/** A catch belongs to the lane where the prize is coming down. */
+export function approachesLane(e: Enemy, side: Side) {
+  if (e.crossed) return false;
+  if (e.path.type !== 'arc') return e.side === side;
+  return (e.path.to < 0 ? -1 : 1) === side;
+}
+
 function driveAhead(s: FuryState, next: Enemy) {
   for (const m of s.missiles) {
     if (m.side !== next.side || m.d > next.d) continue;
@@ -37,10 +44,15 @@ function driveAhead(s: FuryState, next: Enemy) {
 }
 
 /** A kickable body wins over any forecast. Drives clear hats before those warnings could be read. */
-export function waitForTin(s: FuryState, target?: Enemy, next?: Enemy) {
+export function waitForTin(
+  s: FuryState,
+  press: KickPreview,
+  target?: Enemy,
+  next?: Enemy,
+) {
   if (s.meter.armed) return false;
-  if (target) return tinGuard(s, target) === 'braced';
-  if (!next || !tinGuard(s, next)) return false;
+  if (target) return tinGuard(s, target, press) === 'braced';
+  if (!next || !tinGuard(s, next, press)) return false;
   const sweep = s.meter.sweep;
   if (s.time < sweep.until && (!sweep.side || next.side === sweep.side))
     return false;

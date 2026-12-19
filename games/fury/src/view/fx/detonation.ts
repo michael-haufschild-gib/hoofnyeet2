@@ -5,7 +5,6 @@ uniform vec4 uInputClamp;
 uniform vec4 uBlast;
 uniform float uScale;
 uniform float uMint;
-uniform sampler2D uVisitor;
 uniform vec4 uGuest;
 
 float fray(vec2 p) {
@@ -24,7 +23,7 @@ vec3 nextDoor(vec2 p,float t, float edge) {
   float bevel=1.-smoothstep(.465,.503,max(abs(centre.x),abs(centre.y)));
   float grout=1.-smoothstep(.446,.47,max(abs(centre.x),abs(centre.y)));
   float ceramic=mod(floor(tile.x)+floor(tile.y),2.);
-  vec3 sea=mix(vec3(.11,.73,.74),vec3(.63,.32,.74),uGuest.w);
+  vec3 sea=vec3(.11,.73,.74);
   vec3 wall=mix(vec3(.24,.059,.183),sea,bevel);
   wall+=vec3(.34,.22,.13)*grout*(.52+.47*ceramic-.42*centre.y);
   float beam=length(p);
@@ -33,10 +32,9 @@ vec3 nextDoor(vec2 p,float t, float edge) {
   wall=mix(wall,vec3(1.,.89,.41),rays*.47*smoothstep(.21,.69,beam));
   float shade=1.-smoothstep(0.,.20,edge);
   wall*=.7+.42*(1.-smoothstep(.2,.9,beam))-.54*shade;
-  // The person behind the wallpaper gets exactly one startled bounce.
-  vec2 delta=p-vec2(0.,uGuest.y);
+  vec2 delta=p-uGuest.wy;
   vec2 q=mat2(1.,uGuest.z,-uGuest.z,1.)*delta/uGuest.x+.5;
-  vec4 visitor=texture(uVisitor,clamp(q,vec2(.003),vec2(.997)));
+  vec4 visitor=lodger(q * 416.,t);
   vec2 floorShadow=(delta-vec2(.0,.437*uGuest.x))*vec2(3.35,28.);
   wall*=1.-.4*(1.-smoothstep(.28,1.,length(floorShadow)));
   return wall*(1.-visitor.a)+visitor.rgb;

@@ -18,9 +18,8 @@ export class Nuke extends Weapon {
     this.cloud = new Sprite(on.art.common('carnage/nuclear-cloud'));
     this.cloud.anchor.set(0.5, 1);
     on.stage.decor.addChild(this.cloud);
-    const lodger = '/arcade/lodger-' + Math.floor(on.roll() * 4) + '.webp';
     const zero = unitAt(on, 0, -120);
-    on.rupture.fire(on.art.get(lodger), zero.x, zero.y);
+    on.rupture.fire(on.art, on.roll(), zero.x, zero.y);
     on.ink.flash(1);
     on.ink.impact(0.1);
     on.ink.shock(zero.x, zero.y, 2);

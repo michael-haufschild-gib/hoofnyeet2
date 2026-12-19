@@ -70,9 +70,8 @@ function messFor(ev: Knockout) {
 
 /** The sun goes out: the picture burns through and the sky turns to ink. */
 function supernova(show: Show, x: number, y: number) {
-  const lodger = '/arcade/lodger-' + Math.floor(show.roll() * 4) + '.webp';
   const at = toUnit(show.stage.layout, x, y);
-  show.rupture.fire(show.art.get(lodger), at.x, at.y);
+  show.rupture.fire(show.art, show.roll(), at.x, at.y);
   show.ink.impact(0.3);
   show.ink.flash(1);
   show.ink.heat(1);

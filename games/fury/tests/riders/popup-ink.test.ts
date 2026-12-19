@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { STEP } from '../../src/sim/tuning';
 import { SPECIALS } from '../../src/content/specials';
 import { ringsideAt } from '../../src/content/ringside';
 import { SafetySign } from '../../src/view/arena/sign';
@@ -199,4 +201,46 @@ void test('the first fatality, all specials and ringside heckles use letters alr
   }
   assert.deepEqual(drawn, []);
   assert.equal(ink.bytes(), initial);
+});
+
+void test('mashing SPECIAL moves the spring once per charge even when Dung Fu starts on the last quake tick', async (t) => {
+  letteringCanvas(t);
+  const art = theatre(t);
+  await art.prepareCommon();
+  const pad = new SpecialPad(art);
+  t.after(() => {
+    pad.view.destroy({ children: true });
+  });
+  const layout = phone(390, 844, 2);
+  const top = pad.view.children.at(-1);
+  if (!top) throw new Error('Missing SPECIAL key');
+  const s = chargedWave();
+  marchingSheep(s, 10, -1);
+  marchingSheep(s, 0, 1);
+  pad.update(s, layout, 0);
+  playButtons(s, 'S');
+  pad.update(s, layout, 1 / 60);
+  const pressed = top.y;
+  assert.ok(pressed > 0);
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 5, uses: 1 });
+  for (let i = 1; i < SPECIAL_TICKS.quake; i++) {
+    if (i % 15 === 0) {
+      const side = i % 30 === 0 ? 1 : -1;
+      marchingSheep(s, s.time, side);
+      playButtons(s, side === 1 ? 'R' : 'L', 'S');
+    } else playButtons(s, 'S');
+    pad.update(s, layout, STEP);
+    if (i >= 16) assert.equal(top.y, 0);
+  }
+  assert.equal(s.tally.hits, 10);
+  assert.equal(s.meter.special?.id, 'quake');
+  const launches = playButtons(s, 'S', 'S').filter(
+    (e) => e.type === 'special' && e.stage === 'fire',
+  );
+  assert.deepEqual(launches, [{ type: 'special', id: 'dung', stage: 'fire' }]);
+  pad.update(s, layout, 1 / 60);
+  assert.equal(top.y, pressed);
+  playButtons(s, 'S');
+  pad.update(s, layout, 1 / 60);
+  assert.ok(top.y > 0 && top.y < pressed);
 });

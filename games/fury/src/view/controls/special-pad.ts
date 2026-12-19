@@ -57,6 +57,7 @@ export class SpecialPad {
   private amount = -1;
   private hits = -1;
   private state: State = 'charging';
+  private firedAt: number | undefined;
   private lift = 0;
 
   constructor(art: FuryArt) {
@@ -78,7 +79,9 @@ export class SpecialPad {
     const move = current?.id ?? nextSpecial(s);
     const amount = specialCharge(s);
     const state = keyState(s, amount);
-    if (state === 'firing' && this.state !== state) this.cap.press();
+    // Another five hits can pay for a launch on the very tick the old move expires.
+    if (current && this.firedAt !== current.startTick) this.cap.press();
+    this.firedAt = current?.startTick;
     const changed = this.cap.lay(layout.pads.S, COLORS[state], dt);
     const side = this.earned(s, amount);
     if (

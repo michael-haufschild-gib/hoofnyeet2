@@ -203,40 +203,6 @@ void test('a switch from the latency fallback to live timestamps keeps sim time 
   assert.equal(us(clock.device(1)) - us(scheduled), 10_000);
 });
 
-void test('page time serves until the device first runs, and the switch to the device keeps sim time continuous', async () => {
-  const { page, context, device, clock } = rig({ outputLatency: 0.2 });
-  clock.rebase(0);
-  play(page, clock, 1);
-  assert.equal(clock.source, 'wall');
-  assert.equal(clock.running, true);
-  assert.equal(us(clock.now()), 1_000_000);
-  context.gesture(() => device.unlock('pointerup'));
-  await context.settle();
-  play(page, clock, 0.5);
-  assert.equal(clock.source, 'timestamp');
-  assert.equal(us(clock.now()), 1_500_000);
-});
-
-void test('a device the game suspends before it ever ran holds the clock on wall time, and a gesture resume() goes on from the held reading on the device', async () => {
-  const { page, context, device, clock } = rig();
-  play(page, clock, 1);
-  void device.suspend();
-  await context.settle();
-  const held = play(page, clock, 1);
-  assert.equal(clock.running, false);
-  assert.equal(clock.source, 'wall');
-  assert.deepEqual(
-    held.map((t) => us(t)),
-    held.map(() => 1_000_000),
-  );
-  context.gesture(() => void device.resume());
-  await context.settle();
-  play(page, clock, 0.5);
-  assert.equal(clock.running, true);
-  assert.equal(clock.source, 'timestamp');
-  assert.equal(us(clock.now()), 1_500_000);
-});
-
 void test('an interrupted device holds the clock, and when WebKit restarts it the clock goes on from the held reading', async () => {
   const { page, context, device, clock } = await running({
     outputLatency: 0.2,

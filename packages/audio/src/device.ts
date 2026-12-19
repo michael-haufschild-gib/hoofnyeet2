@@ -11,8 +11,8 @@ import { type GestureKind, signal, type SignalSource } from '@kiln/core';
  * Where the device stands:
  * - 'locked': it has never run; a gesture's unlock() starts it.
  * - 'running': sound plays and the context's clock advances.
- * - 'suspended': the game paused it with suspend(), or is resuming it with
- *   resume() and the context has not started yet.
+ * - 'suspended': the game paused it with suspend(), or playback has
+ *   started before and the context has not resumed yet.
  * - 'interrupted': it ran, then the platform stopped it (a phone call, Siri,
  *   the back-forward cache); a gesture's unlock() or resume() starts it
  *   again, and WebKit may restart it by itself.
@@ -79,13 +79,12 @@ export interface AudioDevice<C extends DeviceContext = AudioContext> {
   suspend(): Promise<void>;
   /**
    * Undoes suspend(), calling the context's resume() synchronously, so call
-   * it in a gesture's handler too. The device stays 'suspended' until the
-   * context runs, never passing through 'interrupted' on the way, whether
-   * the context keeps the resume pending (Chrome) or refuses it (WebKit).
-   * Settles when the context answers; one waiting for a gesture answers only
-   * when a gesture's unlock() starts it, so watch on() rather than awaiting.
-   * A refusal lands in failure and leaves the device 'suspended', waiting
-   * for unlock().
+   * it in a gesture's handler too. Before playback has ever started, a
+   * resume returns the device to 'locked' so the page clock can advance.
+   * A previously playing device stays 'suspended' until the context runs.
+   * Neither passes through 'interrupted' on the way. A refusal lands in
+   * failure. A pending resume answers only once a gesture's unlock() starts
+   * the context, so watch on() rather than awaiting.
    */
   resume(): Promise<void>;
   /** Closes the context for good: 'closed' at once, and nothing reopens it. */
@@ -179,7 +178,10 @@ class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
     if (context === null) return Promise.resolve();
     if (this.want === 'pause') this.want = 'resume';
     this.cancelPause();
-    return context.resume().then(this.sync, this.refused('resume'));
+    const resumed = context.resume().then(this.sync, this.refused('resume'));
+    // A controller can resume the game before the browser will let audio start.
+    this.current.set(this.derive());
+    return resumed;
   }
 
   close(): Promise<void> {
@@ -279,7 +281,14 @@ class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
     const context = this.context;
     if (context === null || this.want === 'close' || context.state === 'closed')
       return 'closed';
-    if (this.want === 'pause' || this.want === 'resume') return 'suspended';
+    if (this.want === 'pause') return 'suspended';
+    if (this.want === 'resume') {
+      const waiting =
+        this.history === 'fresh' &&
+        this.suspending === 0 &&
+        context.state === 'suspended';
+      return waiting ? 'locked' : 'suspended';
+    }
     if (context.state === 'running') return 'running';
     return this.history === 'ran' ? 'interrupted' : 'locked';
   }

@@ -20,6 +20,7 @@ import {
 } from './special';
 import { stepSuper } from './supers';
 import { stepWind } from './venue';
+import { splitWheel } from './wheel';
 
 function drainInbox(s: FuryState) {
   const primed = primeDetonation(s);
@@ -42,6 +43,7 @@ function settleRampage(s: FuryState) {
   if (s.meter.until === 0 || rampage(s)) return;
   s.meter.until = 0;
   s.events.push({ type: 'rampage', on: false });
+  splitWheel(s);
 }
 
 /** Close the input and collision windows together, before a defeated boss can dismiss the crowd. */

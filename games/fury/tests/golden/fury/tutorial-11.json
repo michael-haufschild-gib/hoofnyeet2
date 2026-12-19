@@ -2,26 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 29,
+    "rules": 30,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 29,
-      "from": 28,
-      "reason": "Bring the two files inside an early Assquake and leave the Carnival’s first tomato to the player before automatic helpers join in.",
-      "summary": {
-        "end": [3770, 3670],
-        "levelSeconds": [[27.416666666666668], [26.583333333333332]]
-      },
+      "rules": 30,
+      "from": 29,
+      "reason": "Make Rubber Bones bounce the grinder's hay, combine the fridge with frog drops and let earned Rampage kicks sweep the back row and release two finishing drives.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 28,
+        "baselineRules": 29,
         "rows": 72,
-        "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
-        ]
+        "outside": []
       }
     }
   },

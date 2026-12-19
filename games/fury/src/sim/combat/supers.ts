@@ -1,9 +1,23 @@
 import { wound } from './blast';
 import { bystander, perkFired, slay } from './slay';
+import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
 
 /** Seconds a fired super keeps clearing its lane. */
 export const SWEEP_TIME = 1.3;
+
+/** The chute stays above the strike zone until each rubber bale has cleared Buttercup. */
+export const HAY_FLIGHT = 0.31;
+
+/** The rollers hit the ground next to the pony before driving down the lane. */
+export const CHIPPER = { drop: 0.2, start: 140, speed: 660 };
+
+/** Weapon age at the first bite. */
+export function chipperBite(x: number) {
+  return (
+    CHIPPER.drop + Math.max(0, Math.abs(x) - CHIPPER.start) / CHIPPER.speed
+  );
+}
 
 /** The armoury, in the order worlds unlock it. */
 export const SUPERS: readonly { id: SuperId; name: string; cry: string }[] = [
@@ -38,6 +52,27 @@ function bossDamage(s: FuryState) {
   return 3 + Math.floor(s.stop / 2);
 }
 
+function castHay(s: FuryState, e: Enemy) {
+  if (e.kind === 'shot') return;
+  const start = s.meter.sweep.until - SWEEP_TIME;
+  const fed = Math.max(s.time + 0.06, start + chipperBite(e.d));
+  const side = e.side === 1 ? -1 : 1;
+  s.missiles.push({
+    uid: e.uid,
+    side,
+    kind: 'bale',
+    rollAt: fed + HAY_FLIGHT,
+    actor: e.actor,
+    d: 0,
+    end: BACK_ROW,
+    pierce: 1,
+    chain: 1,
+    big: false,
+    bounced: true,
+  });
+  s.events.push({ type: 'launch', kind: 'bale', side, uid: e.uid });
+}
+
 function caught(s: FuryState, e: Enemy) {
   const side = s.meter.sweep.side;
   return !bystander(e) && !e.crossed && (side === 0 || e.side === side);
@@ -54,6 +89,7 @@ function mow(s: FuryState, bosses: boolean) {
     }
     sweep.chain += 1;
     slay(s, e, 'super', 'perfect', Math.min(sweep.chain, 9));
+    if (sweep.rubberHay) castHay(s, e);
   }
   s.missiles = s.missiles.filter(
     (m) =>
@@ -78,6 +114,7 @@ export function unleash(s: FuryState, side: Side) {
     until: s.time + SWEEP_TIME,
     chain: 0,
   };
+  if (weapon === 'chipper' && s.mods.rubber) power.sweep.rubberHay = true;
   const pony = s.pony;
   pony.invuln = Math.max(pony.invuln, s.time + SWEEP_TIME);
   pony.lastKick = { at: s.time, side, grade: 'perfect', y: 0 };

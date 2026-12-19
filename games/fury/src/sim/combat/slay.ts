@@ -13,6 +13,11 @@ export function bystander(e: Pick<Enemy, 'kind'>) {
   return e.kind === 'vip' || e.kind === 'pinata';
 }
 
+/** Only the crowd rolls up in the wake. Bosses, ammunition and prizes keep their own exits. */
+export function wheelPassenger(e: Enemy) {
+  return !bystander(e) && e.kind !== 'boss' && e.kind !== 'shot';
+}
+
 /** Points a kill is worth before combo, grade and chain multipliers. */
 const BOUNTY: Record<EnemyKind, number> = {
   grunt: 100,
@@ -83,6 +88,7 @@ export function startRampage(s: FuryState, seconds: number) {
   const power = s.meter;
   power.rage = 0;
   power.stretch = 0;
+  delete power.passenger;
   s.tape.length = 0;
   power.until = s.time + seconds;
   s.events.push({ type: 'rampage', on: true });
@@ -187,6 +193,17 @@ export function unseat(
   payCoins(s, dividends(s, count) + (clean ? count * 4 : 0), x, y + 104);
 }
 
+function bankVictim(s: FuryState, e: Enemy, grade: Grade, chain: number) {
+  const bounty = isSprung(e.actor) ? BOUNTY.grunt : BOUNTY[e.kind];
+  const points = e.kind === 'vip' ? 0 : killPoints(s, bounty, grade, chain);
+  s.tally.score += points;
+  s.tally.kills += 1;
+  if (rampage(s) && wheelPassenger(e)) s.meter.passenger ??= e.actor;
+  glaze(s);
+  if (e.kind === 'boss') s.tally.bosses += 1;
+  return points;
+}
+
 /**
  * Removes an attacker from play and banks everything its death is worth.
  * `chain` is its place in a multi-kill, starting at 1.
@@ -203,12 +220,7 @@ export function slay(
   if (e.riders) unseat(s, e, cause, false);
   s.enemies.splice(index, 1);
   if (cause !== 'kick') excuse(s, e);
-  const bounty = isSprung(e.actor) ? BOUNTY.grunt : BOUNTY[e.kind];
-  const points = e.kind === 'vip' ? 0 : killPoints(s, bounty, grade, chain);
-  s.tally.score += points;
-  s.tally.kills += 1;
-  glaze(s);
-  if (e.kind === 'boss') s.tally.bosses += 1;
+  const points = bankVictim(s, e, grade, chain);
   s.events.push({
     type: 'kill',
     ...(e.intercepted ? { backfire: bossAmmo(e.actor) } : {}),

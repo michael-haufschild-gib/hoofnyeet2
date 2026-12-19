@@ -108,7 +108,9 @@ export interface Enemy extends Note {
 /** A kicked body or bomb still travelling through the queue behind it. */
 export interface Missile {
   uid: number;
-  kind: 'drive' | 'bomb' | 'gas';
+  kind: 'drive' | 'bomb' | 'gas' | 'bale' | 'shadow' | 'wheel';
+  /** The chipper must finish its meal and spit the bale over the pony first. */
+  rollAt?: number;
   side: Side;
   d: number;
   /** Farthest distance it travels before leaving play. */
@@ -212,7 +214,9 @@ export interface Power {
   /** Supers fired in the current world, which rotates the armoury. */
   used: number;
   /** A fired super still clearing its lane; side 0 is both. */
-  sweep: { side: Side | 0; until: number; chain: number };
+  sweep: { side: Side | 0; until: number; chain: number; rubberHay?: true };
+  /** The first passenger in the rolling ball supplies the body for its two halves. */
+  passenger?: ActorId;
   /** The armed super is a photocopy, which is not copied again. */
   copy: boolean;
   /** Sim time at which a fired super's copy arms; 0 when none is due. */
@@ -288,6 +292,8 @@ export type FuryEvent =
       x: number;
       delay: number;
       target?: number;
+      /** Opposite-lane landings packed into this fridge in launch order. */
+      frogs?: number[];
     }
   | { type: 'trick'; id: TrickId; side: Side }
   | { type: 'rank'; grade: Rank; coins: number; hat: number | null }

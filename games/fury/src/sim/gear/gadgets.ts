@@ -28,6 +28,11 @@ const PERIOD: Record<GadgetId, readonly [number, number, number]> = {
 /** Seconds something dropped from the sky takes to land. */
 export const DROP_TIME = 0.5;
 
+/** The door blows out on impact. Each frog takes the same trip, one spring behind the last. */
+export function frogFlight(index: number) {
+  return 0.3 + index * 0.08;
+}
+
 /** Beats a machine rests between firings at its level. */
 export function gadgetPeriod(gadget: Pick<Gadget, 'id' | 'level'>) {
   return PERIOD[gadget.id][Math.min(2, gadget.level - 1)] ?? 8;
@@ -145,6 +150,33 @@ function lead(e: Enemy, floor: number, delay: number) {
   return Math.min(BACK_ROW - 24, Math.max(floor, e.d - e.v * delay));
 }
 
+function reload(s: FuryState, g: Gadget, beats: number) {
+  g.next = nextBeat(s.grid, s.time + (beats - 0.5) * s.grid.beat);
+}
+
+function packFrogs(s: FuryState, side: Side, frog: Gadget) {
+  const targets = inRange(s, 300, 700, side);
+  if (!targets.length) return;
+  const frogs: number[] = [];
+  for (let i = 0; i < frog.level; i++) {
+    const target = targets[i % targets.length];
+    if (!target) continue;
+    const delay = DROP_TIME + frogFlight(i);
+    const d = lead(target, outOfReach(s) + 20, delay);
+    frogs.push(d);
+    s.strikes.push({
+      at: s.time + delay,
+      side,
+      d,
+      r: 64,
+      echo: false,
+      cause: 'gadget',
+    });
+  }
+  reload(s, frog, gadgetPeriod(frog));
+  return frogs;
+}
+
 function dropFridge(s: FuryState, g: Gadget) {
   if (s.freezer) return false;
   const side = busier(s, 260, 680);
@@ -164,7 +196,18 @@ function dropFridge(s: FuryState, g: Gadget) {
     until: land + 1.6 + g.level * 0.4,
     ammo: g.level === GADGET_LEVELS ? 2 : 1,
   };
-  announce(s, g, side, side * d, DROP_TIME);
+  const frog = s.gadgets.find((a) => a.id === 'frog' && a.next <= s.time);
+  const frogs = frog && packFrogs(s, side === 1 ? -1 : 1, frog);
+  if (frogs)
+    s.events.push({
+      type: 'gadget',
+      id: 'fridge',
+      x: side * d,
+      side,
+      delay: DROP_TIME,
+      frogs,
+    });
+  else announce(s, g, side, side * d, DROP_TIME);
   return true;
 }
 
@@ -215,13 +258,24 @@ function landStrikes(s: FuryState) {
 /** Seconds between offensive assists across the whole rack, even with every upgrade. */
 export const CREW_INTERVAL = 8;
 
-function waiting(s: FuryState) {
+function longestWait(s: FuryState) {
   let first: Gadget | undefined;
   for (const g of s.gadgets) {
     if (g.id === 'honk' || s.time < g.next) continue;
     if (!first || first.next > g.next) first = g;
   }
   return first;
+}
+
+function waiting(s: FuryState) {
+  const first = longestWait(s);
+  if (first?.id !== 'frog' || s.freezer) return first;
+  const fridge = s.gadgets.find((g) => g.id === 'fridge' && g.next <= s.time);
+  if (!fridge) return first;
+  const side = busier(s, 260, 680);
+  return side && inRange(s, 300, 700, side === 1 ? -1 : 1).length
+    ? fridge
+    : first;
 }
 
 function buttercupBusy(s: FuryState) {
@@ -243,8 +297,7 @@ export function stepGadgets(s: FuryState) {
   const g = waiting(s);
   if (!g || !oppositionLeft(s)) return;
   const fired = FIRE[g.id]?.(s, g);
-  const beats = fired ? gadgetPeriod(g) : 1;
-  g.next = nextBeat(s.grid, s.time + (beats - 0.5) * s.grid.beat);
+  reload(s, g, fired ? gadgetPeriod(g) : 1);
   if (fired) s.crewAt = nextBeat(s.grid, s.time + CREW_INTERVAL);
 }
 

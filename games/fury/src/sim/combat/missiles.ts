@@ -1,5 +1,6 @@
 import { deflects, explode, wound } from './blast';
 import { pressDamage } from './venue';
+import { underHooves } from './wheel';
 import { visiblePrey } from '../gear/crew';
 import { bystander, jackpot, slay, unseat } from './slay';
 import { BLAST, DRIVE_SPAN, DRIVE_SPEED, STEP } from '../tuning';
@@ -10,14 +11,22 @@ const SPEEDS: Record<Missile['kind'], number> = {
   drive: DRIVE_SPEED,
   bomb: 900,
   gas: 520,
+  bale: 970,
+  shadow: DRIVE_SPEED,
+  wheel: 1220,
 };
 
 function bowlable(s: FuryState, e: Enemy, m: Missile) {
+  if (m.kind === 'bale')
+    return (
+      (e.kind === 'grunt' || e.kind === 'runner') && !e.hard && underHooves(e)
+    );
+  if (m.cause === 'rampage') return underHooves(e);
   if (m.actor === 'gutterBall') return e.actor === 'pulletPin';
-  if (m.kind === 'gas' || m.cause === 'gadget')
-    return e.y < 130 && visiblePrey(s, e);
+  if (e.y >= 130) return false;
+  if (m.kind === 'gas' || m.cause === 'gadget') return visiblePrey(s, e);
   if (bystander(e) || e.kind === 'shot') return false;
-  return e.path.type !== 'arc' && e.y < 130;
+  return e.path.type !== 'arc';
 }
 
 function retire(s: FuryState, m: Missile) {
@@ -50,7 +59,8 @@ function impact(s: FuryState, m: Missile, e: Enemy, cause: Cause) {
 }
 
 function collision(s: FuryState, m: Missile, e: Enemy, cause: Cause) {
-  if (cause !== 'drive' || m.actor === 'gutterBall') return;
+  if (cause !== 'drive' && cause !== 'rampage') return;
+  if (m.actor === 'gutterBall') return;
   const { uid, side, x, y } = e;
   s.events.push({
     type: 'bowled',
@@ -121,7 +131,12 @@ function met(e: Enemy, from: number, to: number) {
 function crossed(s: FuryState, m: Missile) {
   const from = m.d;
   m.d += SPEEDS[m.kind] * STEP;
-  if (m.specialAtHit !== undefined) m.d = Math.min(m.d, m.end);
+  if (
+    m.specialAtHit !== undefined ||
+    m.kind === 'bale' ||
+    m.cause === 'rampage'
+  )
+    m.d = Math.min(m.d, m.end);
   return s.enemies
     .filter((e) => e.side === m.side && met(e, from, m.d) && bowlable(s, e, m))
     .sort((a, b) => a.d - b.d);
@@ -142,6 +157,7 @@ function advance(s: FuryState, m: Missile) {
 
 /** Moves every kicked body and bomb one step through the queue behind it. */
 export function stepMissiles(s: FuryState) {
+  if (!s.missiles.length) return;
   const live = [...s.missiles];
-  for (const m of live) advance(s, m);
+  for (const m of live) if ((m.rollAt ?? 0) <= s.time) advance(s, m);
 }

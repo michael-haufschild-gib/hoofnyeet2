@@ -2,38 +2,28 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 29,
+    "rules": 30,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 29,
-      "from": 28,
-      "reason": "Bring the two files inside an early Assquake and leave the Carnival’s first tomato to the player before automatic helpers join in.",
-      "summary": {
-        "coins": [84, 92],
-        "end": [10847, 11176],
-        "levelSeconds": [
-          [26.258333333333333, 29.375, 22.758333333333333],
-          [26.258333333333333, 29.375, 25.5]
-        ],
-        "score": [106530, 127730]
-      },
+      "rules": 30,
+      "from": 29,
+      "reason": "Make Rubber Bones bounce the grinder's hay, combine the fridge with frog drops and let earned Rampage kicks sweep the back row and release two finishing drives.",
+      "summary": { "score": [127730, 127150] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 28,
+        "baselineRules": 29,
         "rows": 72,
-        "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
-        ]
+        "outside": []
       }
     }
   },
   "bot": { "name": "reroll", "until": 3 },
   "summary": {
     "stops": 3,
-    "score": 127730,
+    "score": 127150,
     "deaths": 0,
     "coins": 92,
     "end": 11176,
@@ -176,27 +166,27 @@
     [8280, "19b4cba77adeb50c", "d286037f1530a432"],
     [8400, "902838f19b1b114c", "0af90649c5aaafdc"],
     [8520, "59c1c2b06376dfc4", "437ba17e4d72aa04"],
-    [8640, "6cccc46755424590", "5fc961b08f2f7004"],
-    [8760, "ca5058f61617b94c", "a676915d09d31272"],
-    [8880, "d42f66515a1aad0a", "5db65af90fd98668"],
-    [9000, "90141f97659c9254", "849d40e82460f2ac"],
-    [9120, "9c8f90cd8c63252a", "ff5f03275d002e88"],
-    [9240, "765d7cbe00532c34", "5da9e3278fe48e7e"],
-    [9360, "d426506ce49cab7c", "de14841cdd4f5f7c"],
-    [9480, "3c704e584dcff28c", "5e42eef7f9258876"],
-    [9600, "302259e0f16fa184", "a7c9fbc4f360098c"],
-    [9720, "75d68ac45183232c", "0bd614cc5eaa5d7c"],
-    [9840, "79c247ce18bb9380", "717da38be3d7f6b6"],
-    [9960, "e74607f917ed6268", "ff96d747b161b7bc"],
-    [10080, "fb7dfb4c6d8aeadc", "29c7ed0438b0f45c"],
-    [10200, "321b3760c5b3cef4", "557300add347a816"],
-    [10320, "21048510ef7e14bc", "a1ccbce356bdac84"],
-    [10440, "1f0f0991d4fc4e52", "0d9a17ac14037b3c"],
-    [10560, "c92d338a74bf1ec4", "3dab7942d4bf31c0"],
-    [10680, "724bec72042df5cc", "83df51acbfa2f9fc"],
-    [10800, "5d56fd8d8210b708", "7b4b842dab67cdb4"],
-    [10920, "e9288ae7a5c8e37c", "741638a5c04d5548"],
-    [11040, "ace4880c1fe2cfdc", "8e2955b211e304dc"],
-    [11160, "361443943ad74e2c", "741638a5c04d5548"]
+    [8640, "f86c1b95da196340", "5fc961b08f2f7004"],
+    [8760, "0daa9da4768e515c", "a676915d09d31272"],
+    [8880, "8f58ce2f2b3597ae", "5db65af90fd98668"],
+    [9000, "fa036f4914751218", "849d40e82460f2ac"],
+    [9120, "a06f1e731955427a", "ff5f03275d002e88"],
+    [9240, "149b623335592920", "6752e09462b1616c"],
+    [9360, "ecee0e55abe75e46", "a9ae857ae3a4e1fc"],
+    [9480, "096d04731dce6696", "5ca2aae320c76d16"],
+    [9600, "c69bd8a1aaa901a4", "ebeae6e5d9a0ae12"],
+    [9720, "566fe057d7c5519a", "541c4f1008cabc6c"],
+    [9840, "b62f06b654d554a8", "dde81d123abe7c14"],
+    [9960, "1b525a8837393e1c", "14b7fad29b3b3e30"],
+    [10080, "bf1606d07a8768b4", "7ff61055495285ee"],
+    [10200, "c9271a2dff8c6636", "ae015a861801129c"],
+    [10320, "e15ba2f034db47ac", "abb1e56f725e0240"],
+    [10440, "895abab11a780a1e", "1f28dee403c4f41c"],
+    [10560, "aa934094d8f5d55c", "1e70b06d283e7be2"],
+    [10680, "a83b5178e2d3a4c4", "c729283c6a1edc7c"],
+    [10800, "234d5e3cfce558fc", "ee8b44ecd752ccbc"],
+    [10920, "9f665d824beb3690", "741638a5c04d5548"],
+    [11040, "14906931f7d56478", "8e2955b211e304dc"],
+    [11160, "daa8641d07515518", "741638a5c04d5548"]
   ]
 }

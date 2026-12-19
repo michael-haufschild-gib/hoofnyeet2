@@ -17,6 +17,7 @@ import { noteKick } from '../gear/tricks';
 import { sendOrder } from '../gear/crew';
 import { strike, type KickBlasts } from './strike';
 import { unleash } from './supers';
+import { echoKick } from './wheel';
 import {
   BUFFER,
   KICK_LOCK,
@@ -315,7 +316,7 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   releaseAct(s, first, struck);
   for (const { d, radius } of blasts) explode(s, side, d, radius);
   answerPerks(s, side, grade);
-  if (rage) return;
+  if (rage) return echoKick(s, side, first);
   makeRoom(s, side);
   noteKick(s, side, grade);
 }

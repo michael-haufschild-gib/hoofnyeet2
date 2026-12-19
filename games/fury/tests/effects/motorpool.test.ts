@@ -197,3 +197,32 @@ void test('paused, jumped and restarted salvos reuse their original joints and l
     }
   }
 });
+
+void test('both Pain Train drivers clear the broad saddle and the hat stack before the bell and stay on the rails until ejection', (t) => {
+  const { part, pose, act } = scene(t, 'runaway');
+  act.view.visible = true;
+  // Behind the visor, between the eyes, in pixels above the hinge.
+  const eyes = { x: 17, y: -23 };
+  for (const span of [290, 380, 570]) {
+    for (const tap of [0, 1]) {
+      for (let tick = 0; tick <= 84; tick++) {
+        pose(tick / 120, span, tap, 1 - tap);
+        for (const side of [-1, 1]) {
+          const cab = part('conductor', side < 0);
+          const eye = cab.toGlobal(eyes);
+          assert.ok(side * eye.x > 94, 'cab behind Buttercup at tick ' + tick);
+          assert.ok(side * eye.x < span - 20);
+          assert.ok(eye.y > -258 && eye.y < -90);
+          const nose = part('cowcatcher', side < 0);
+          const tip = nose.toGlobal({ x: 0, y: 0 });
+          // The heel rivet is 56 px behind and 4 px below the red point.
+          const heel = nose.toGlobal({
+            x: -56 / nose.scale.x,
+            y: 4 / nose.scale.y,
+          });
+          assert.ok(Math.abs(heel.y - tip.y) < 20, 'plough turned edge on');
+        }
+      }
+    }
+  }
+});

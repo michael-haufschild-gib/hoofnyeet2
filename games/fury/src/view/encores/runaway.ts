@@ -33,7 +33,7 @@ class Conductor {
   }
 
   /** Flying off the footplate on the last clang, still holding the bell. @hot */
-  pose(t: number, tap: number, phase: number) {
+  pose(t: number, tap: number, phase: number, tilt: number) {
     const ring = Math.cos(41 * t + phase);
     const shout = Math.max(tap, 0.5 + 0.5 * ring);
     const ejected = ease.linear((t - STOP) / 0.3);
@@ -41,7 +41,10 @@ class Conductor {
     const back = -129 + 165 * ejected;
     const top = -71 - 6 * shout - 5 * Math.sin(phase + 27 * t) - 82 * high;
     this.skull.position.set(back, top);
-    this.skull.rotation = 0.15 * ring + 5.2 * ejected - 0.24 * tap;
+    // Brace against the descent until the brakes throw the driver free.
+    const brace = Math.max(0, tilt) * (1 - ejected);
+    this.skull.rotation =
+      0.15 * ring + 5.2 * ejected - 0.24 * tap - 0.48 * brace;
     this.jaw.rotation = 0.09 + 0.48 * shout + 0.14 * high;
     this.teeth.rotation = 0.5 * this.jaw.rotation;
     this.teeth.scale.y = 0.43 + 0.56 * shout;
@@ -67,9 +70,13 @@ class Tracks {
   /** Throw down sleepers in front of the wheels, then peel them up behind the train. @hot */
   pose(t: number, x: number, rise: number, span: number, reach: number) {
     const roll = ease.outQuad((x - 102) / 108);
-    const tilt = -Math.atan2(rise, x) + 0.33 * (1 - roll);
-    const length = x + LOOK_AHEAD * roll;
-    const slope = Math.tan(tilt);
+    // Enter on a steep hump behind the saddle. On phones the nose runs
+    // out of room sooner, so the cab is still coming down when it wrecks.
+    const crest = 162 * (1 - ease.smoothstep((x - 156) / 170));
+    const slope = (crest - rise) / x;
+    const tilt = Math.atan(slope);
+    // Cut off the sleepers where the slope would drive them through the track.
+    const length = x + (LOOK_AHEAD * roll) / (1 + 6 * Math.max(0, slope));
     const scale = 1.075 / Math.cos(tilt);
     for (let i = 0; i < this.rails.length; i++) {
       const rail = this.rails[i];
@@ -160,6 +167,7 @@ class Engine {
   private readonly train = new Container({ label: 'locomotive' });
   private readonly wagon: BoneWagon;
   private readonly pistons = new Container({ label: 'boiler' });
+  private readonly brake = new Container({ label: 'brake' });
   private readonly driver: Conductor;
   private readonly bellows: Sprite;
   private readonly clouds: Sprite[] = [];
@@ -194,12 +202,13 @@ class Engine {
     this.link.anchor.set(67.5 / 144, 72.5 / 144);
     this.link.width = 84.75;
     this.driver = new Conductor(art, this.pistons);
-    this.plough = stuntProp(art, 'runaway', this.train, 1, 64, 'cowcatcher');
+    this.train.addChild(this.brake);
+    this.plough = stuntProp(art, 'runaway', this.brake, 1, 64, 'cowcatcher');
     this.plough.anchor.set(132 / 144, 113 / 144);
     this.sparks = stuntProp(
       art,
       'runaway',
-      this.train,
+      this.brake,
       10,
       104,
       'brake sparks',
@@ -265,9 +274,11 @@ class Engine {
     this.pistons.rotation = 0.02 * rattle - 0.29 * buck;
     this.pistons.y = -3 * rattle - 12 * kick - 26 * buck;
     this.pistons.x = 20 * crash;
-    this.driver.pose(t, tap, this.phase);
+    this.driver.pose(t, tap, this.phase, tilt);
     this.drive(reach, crash);
     this.whistle(t, tap);
+    // Hinge the plough down the slope until its heel would leave the bogie.
+    this.brake.rotation = -Math.min(0.74, Math.max(0, tilt));
     this.plough.rotation = 0.24 * kick;
     this.plough.height = 64 + 18 * kick;
     this.sparks.position.set(-22, 15);

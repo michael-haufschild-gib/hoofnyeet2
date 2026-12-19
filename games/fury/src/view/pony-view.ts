@@ -11,7 +11,7 @@ import {
 } from '../../../../packages/rig/src/index';
 import { RigView } from '../../../../packages/rig-pixi/src/index';
 import { coatAt } from '../content/coats';
-import { PONY, PONY_BODY_Y, PONY_FRAMES, type PonyCoat } from '../rigs/pony';
+import { PONY, PONY_BODY_Y, PONY_FRAMES } from '../rigs/pony';
 import { ponyGround } from '../rigs/pony-ground';
 import {
   type PonyKick,
@@ -133,7 +133,7 @@ export class PonyView {
   private readonly flight: Flight;
   private readonly flies = new Flies();
   private lit = false;
-  private coat: PonyCoat | null = null;
+  private readonly pictures: PonyArt;
   /** 0..1: how far the pony has eased into its rampage swagger. */
   private swagger = 0;
   private flare = 0;
@@ -153,9 +153,9 @@ export class PonyView {
     this.pose = createPose(this.rig);
     const scope = createScope('pony');
     this.aura = new Aura(painter ?? null, scope);
-    const pictures = new PonyArt(art, painter ?? null);
-    this.drawn = new RigView(this.rig, pictures.frame, scope);
-    this.portrait = new PonyPortrait(this.rig, this.drawn.view, pictures);
+    this.pictures = new PonyArt(art, painter ?? null);
+    this.drawn = new RigView(this.rig, this.pictures.frame, scope);
+    this.portrait = new PonyPortrait(this.rig, this.drawn.view, this.pictures);
     this.feet = {
       [-1]: new StrikingHoof(-1, this.rig, this.pose, this.drawn.view, scope),
       1: new StrikingHoof(1, this.rig, this.pose, this.drawn.view, scope),
@@ -259,8 +259,7 @@ export class PonyView {
   /** Dresses the pony in the coat the level calls for. */
   private repaint(stop: number) {
     const coat = coatAt(stop);
-    if (coat === this.coat) return;
-    this.coat = coat;
+    if (!this.pictures.wear(coat)) return;
     this.drawn.skin(composeSkin(this.rig, [coat]));
     this.portrait.dress(coat);
     this.outfit.button(this.portrait.fringe);

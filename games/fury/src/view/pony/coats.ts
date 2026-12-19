@@ -1,5 +1,8 @@
 import type { Texture } from 'pixi.js';
-import type { RenderHost } from '../../../../../packages/render/src/index';
+import type {
+  GpuScope,
+  RenderHost,
+} from '../../../../../packages/render/src/index';
 import { bake } from '../../../../../packages/rig-pixi/src/index';
 import {
   PONY_COATS,
@@ -35,10 +38,22 @@ export class PonyArt {
   private readonly art: FuryArt;
   private readonly painter: CoatPainter | null;
   private readonly baked = new Map<string, Texture>();
+  private coat: PonyCoat | null = null;
+  private scope: GpuScope | null = null;
 
   constructor(art: FuryArt, painter: CoatPainter | null) {
     this.art = art;
     this.painter = painter;
+  }
+
+  /** A tour stays on one host level. Keep the targets through the three fights in this coat, then retire them together. */
+  wear(coat: PonyCoat) {
+    if (this.coat === coat) return false;
+    this.coat = coat;
+    this.scope?.dispose();
+    this.scope = null;
+    this.baked.clear();
+    return true;
   }
 
   /** The texture of rig frame `frame`; throws a RangeError for one the pony rig does not draw. */
@@ -78,7 +93,7 @@ export class PonyArt {
     const key = coat + '/' + frame;
     const known = this.baked.get(key);
     if (known !== undefined) return known;
-    const scope = painter.scope('level');
+    const scope = (this.scope ??= painter.scope('level').child('coat'));
     const made = bake(painter, scope, art, PONY_PALETTE, coatColours(coat));
     this.baked.set(key, made);
     return made;

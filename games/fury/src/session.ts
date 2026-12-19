@@ -224,6 +224,12 @@ export class FurySession {
     });
   }
 
+  /** The fading painting still borrows its old cast. Let them leave before we decode the next one. */
+  private nextTrip({ route, stop }: FuryState) {
+    this.art.keepTrip(route, stop);
+    this.track(this.art.prepareStop(route, stop + 1));
+  }
+
   private enterRealm(s: FuryState, instant: boolean) {
     const show = this.show;
     this.lastFailedLoad = null;
@@ -231,7 +237,7 @@ export class FurySession {
     this.track(this.art.load(BANNER_PILOT));
     for (const path of LOOT_ART) this.track(this.art.load(path));
     const { route, stop } = s;
-    if (instant) this.art.keepTrip(route, stop);
+    if (instant) this.nextTrip(s);
     const realm = realmAt(route, stop);
     const venue = venueAt(route, stop);
     const rain = gibletsAt(stop);
@@ -246,7 +252,6 @@ export class FurySession {
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
     show.arena.doom.stop = stop;
-    this.track(this.art.prepareStop(route, stop + 1));
     const tracks = [realm.music, bossTrack(stop)];
     this.audio.pin(tracks);
     this.track(this.audio.load(tracks));
@@ -365,8 +370,7 @@ export class FurySession {
       this.stage.world,
       show.arena.crowd,
     );
-    if (this.stage.frame(dt, show.arena.scroll))
-      this.art.keepTrip(s.route, s.stop);
+    if (this.stage.frame(dt, show.arena.scroll)) this.nextTrip(s);
     const mill = this.stage.scenery.live?.mill;
     if (mill) {
       this.harvest ??= new Harvest(show, mill);

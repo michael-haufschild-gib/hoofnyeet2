@@ -1,4 +1,7 @@
-import { test } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
+import type { RenderHost } from '../../../../packages/render/src/index';
+import type { FuryArt } from '../../src/view/art';
+import { realmArt } from '../../src/sim/content/realms';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import { createFury } from '../../src/sim/sim';
 import { mediaRequests } from './fury-probes';
@@ -111,4 +114,65 @@ test('a missed next painting stops the trip after banking the perk until the pla
   expect(continued.perks).toHaveLength(1);
   expect(continued.pony.hearts).toBe(continued.pony.maxHearts);
   expect(errors).toEqual([]);
+});
+
+/** Only coats the rig can still draw and paintings in the trip or the crossfade. */
+function tourPictures(page: Page) {
+  return page.evaluate(
+    (paths) => {
+      const host: RenderHost = Reflect.get(
+        Object(Reflect.get(Object(window.__kiln?.run), 'd')),
+        'render',
+      );
+      const art: FuryArt = Reflect.get(Object(window.__kiln), 'art');
+      return {
+        dyed: host.passes
+          .live()
+          .some((pass) => pass.startsWith('pony-palette:')),
+        loaded: paths.map((path) => art.get(path).width > 1),
+      };
+    },
+    [
+      realmArt('clock'),
+      '/arcade/places/place-13.webp',
+      '/arcade/places/place-14.webp',
+    ],
+  );
+}
+
+test('leaving Midnight for Buttercup drops the dyed textures and only preloads level 14 after the level 12 sky retires', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(240_000);
+  const seed = 11;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 11 };
+  const run = recordFury(
+    { seed, resume },
+    perfectBot,
+    (s) => s.phase === 'pick',
+  );
+  const taps: SeekTaps = [];
+  for (const [tick, action] of run.inputs)
+    if (action === 'L' || action === 'R') taps.push([tick, action]);
+  await prepare(context, {
+    save: { runs: 1, tutorialDone: true, run: resume },
+    boot: { seed, hold: true },
+  });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, run.end, taps);
+  const ticket = await tourPictures(page);
+  const perks = page.getByRole('region', { name: 'Choose a perk' });
+  await perks.locator('button.fury-perk').first().click();
+  await expect(perks).toBeHidden();
+  await seekTick(page, run.end + 240);
+  const fade = await tourPictures(page);
+  await seekTick(page, run.end + 330);
+  expect((await furyState(page)).stop).toBe(12);
+  expect([ticket, fade, await tourPictures(page)]).toEqual([
+    { dyed: true, loaded: [true, true, false] },
+    { dyed: false, loaded: [true, true, false] },
+    { dyed: false, loaded: [false, true, true] },
+  ]);
 });

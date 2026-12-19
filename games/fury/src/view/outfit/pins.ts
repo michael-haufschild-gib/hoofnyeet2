@@ -1,4 +1,6 @@
 import { Container, type Sprite } from 'pixi.js';
+import { promotionCell } from '../../content/promotions';
+import { isGadget, type PerkId, perkLevel } from '../../sim/types/perk-ids';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
 import { FITTINGS, type Fitting } from './packing';
@@ -11,19 +13,29 @@ export class Pin {
   readonly page;
   private readonly art: FuryArt;
   private fired = -2;
-  /** Second and third fittings on a machine carry more ammunition. */
-  copies = 1;
+  readonly level: number;
   /** Time since activation and the remaining strength of its kick. */
   age = 2;
   force = 0;
 
-  constructor(id: Fitting, art: FuryArt) {
+  constructor(id: Fitting, art: FuryArt, held: readonly PerkId[]) {
     this.id = id;
     this.art = art;
     this.view = new Container({ label: id });
     const [page, index] = FITTINGS[id];
     this.page = page;
-    this.part = stuntProp(art, page, this.view, index, 1, 'plate');
+    this.level = isGadget(id) ? perkLevel(held, id) : 1;
+    this.part =
+      this.level > 1 && isGadget(id)
+        ? stuntProp(
+            art,
+            'promotions',
+            this.view,
+            promotionCell(id, this.level),
+            1,
+            'plate',
+          )
+        : stuntProp(art, page, this.view, index, 1, 'plate');
   }
 
   /** Fit this item at a joint and fasten it by the chosen point of the image. */
@@ -42,12 +54,21 @@ export class Pin {
     return this.part;
   }
 
-  /** A moving part on the same sheet, made only once. */
+  /** The cannon pilot gets his own helmet. Reusable hinges stay on the base sheet. */
   joint(
     index: number,
     size: number,
-    label: 'muzzle' | 'jet' | 'ring' | 'squall' | 'pilot' | 'round',
+    label: 'muzzle' | 'jet' | 'ring' | 'squall' | 'pilot',
   ) {
+    if (label === 'pilot' && this.level > 1)
+      return stuntProp(
+        this.art,
+        'promotions',
+        this.view,
+        promotionCell('sheepish', this.level) + 1,
+        size,
+        label,
+      );
     return stuntProp(this.art, this.page, this.view, index, size, label);
   }
 

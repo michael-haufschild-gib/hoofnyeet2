@@ -1,7 +1,6 @@
-import { districtOf } from '../sim/content/worlds';
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from './outfit/packing';
-import { withCrew } from '../sim/gear/crew';
+import { recruitAt, withCrew } from '../sim/gear/crew';
 import { Rectangle, Texture } from 'pixi.js';
 import {
   AssetLoader,
@@ -29,7 +28,14 @@ import {
   stopArt,
 } from './players/program';
 import { actorDef, SHEETS, type ActorId } from '../sim/content/roster';
-import { FANS, tracksideFiles, type FanId } from './arena/supporters';
+import {
+  FANS,
+  FAN_SHEET,
+  TOUR_RAILS,
+  railStrip,
+  tracksideFiles,
+  type FanId,
+} from './arena/supporters';
 
 /** Organs thrown by a kick and dropped by the rain. */
 export const GIBS = [
@@ -126,27 +132,6 @@ const EXTRAS = [
   '/arcade/kit-surgery.webp',
   ...HATS.map((hat) => '/art/costumes/' + hat.id + '.webp'),
   ...PONY_BITS.map((bit) => '/art/sprites/' + bit.name + '.webp'),
-];
-
-const FAN_SHEET = '/arcade/fans.webp';
-const TOUR_RAILS = '/arcade/tour-rails.webp';
-/** Fences on the fans sheet, top to bottom, below the row of fans. */
-const HOME_RAILS: readonly RealmId[] = [
-  'farm',
-  'candy',
-  'carnival',
-  'office',
-  'moon',
-  'afterlife',
-];
-/** Fences on the touring sheet, top to bottom. */
-const TOUR_RAIL_ORDER: readonly RealmId[] = [
-  'reef',
-  'feast',
-  'jurassic',
-  'opera',
-  'gut',
-  'clock',
 ];
 
 /** Fury's pictures are files no catalog lists yet: the loader fetches them by path. */
@@ -275,7 +260,12 @@ export class FuryArt {
     stop: number,
     perks?: readonly PerkId[],
   ) {
-    const costume = this.prepareOutfit(withCrew(perks ?? [], stop));
+    // A machine the player has just bought can report for duty again
+    // on arrival. The free promotion must be on board before the cut.
+    const packed = withCrew(perks ?? [], stop - 1);
+    const recruit = recruitAt(stop);
+    if (recruit) packed.push(recruit);
+    const costume = this.prepareOutfit(packed);
     const missing = [...stopArt(route, stop)].filter(
       (path) => !this.loaded.has(path),
     );
@@ -391,10 +381,8 @@ export class FuryArt {
 
   /** The repeating fence of a world or a single jointed section of that print. */
   rail(id: RealmId, width = 1024) {
-    const home = HOME_RAILS.indexOf(districtOf(id));
-    if (home >= 0) return this.frame(FAN_SHEET, 0, 129 + home * 64, width, 62);
-    const away = Math.max(0, TOUR_RAIL_ORDER.indexOf(districtOf(id)));
-    return this.frame(TOUR_RAILS, 0, 1 + away * 64, width, 62);
+    const { page, y } = railStrip(id);
+    return this.frame(page, 0, y, width, 62);
   }
 
   /** One of the pony's alternative heads. */

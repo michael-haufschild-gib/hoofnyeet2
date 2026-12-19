@@ -84,7 +84,7 @@ export class Gizmos {
   }
 
   private stretch(id: 'cod' | 'honk') {
-    const arm = new LongArm(this.on, id);
+    const arm = new LongArm(id);
     this.view.addChild(arm.view);
     return arm;
   }

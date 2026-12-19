@@ -1,9 +1,8 @@
-import { Container, Graphics, type PointData } from 'pixi.js';
+import { Container, Graphics, Matrix, type PointData, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { CastView } from '../cast';
 import type { PonyOutfit } from '../outfit/wardrobe';
 import type { Theatre } from '../supers/weapon';
-import { stuntProp } from './acts';
 import { Sight, type Discharge } from './sight';
 
 type GloveOrGoose = 'cod' | 'honk';
@@ -52,34 +51,28 @@ export class LongArm {
   private readonly target = new Sight();
   private readonly elbow: Graphics;
   private readonly forearm: Graphics;
-  private readonly tip;
+  private readonly tip = new Sprite();
+  private dock: Sprite | undefined;
   private age = -1;
   private readonly span: number;
-  private readonly length: number;
+  private side = 1;
+  private readonly rest = new Matrix();
+  private readonly inverse = new Matrix();
+  private readonly pivot = { x: 0, y: 0 };
 
-  constructor(on: Theatre, id: GloveOrGoose) {
+  constructor(id: GloveOrGoose) {
     const goose = id === 'honk';
     this.id = id;
     this.span = goose ? 0.39 : 0.29;
-    this.length = goose ? 42 : 49;
     this.view.visible = false;
     this.elbow = joint(this.view, goose);
     this.forearm = joint(this.view, goose);
-    this.tip = stuntProp(
-      on.art,
-      'sidecar',
-      this.view,
-      goose ? 10 : 9,
-      goose ? 70 : 79,
-      id + ' striker',
-    );
-    this.tip.anchor.set(
-      goose ? 121 / 144 : 132 / 144,
-      goose ? 36 / 144 : 58 / 144,
-    );
+    this.tip.label = id + ' striker';
+    this.view.addChild(this.tip);
   }
 
   fire(ev: Discharge, on: Theatre, cast: CastView) {
+    this.side = ev.side;
     this.age = 0;
     this.target.mark(ev, cast, this.view, on.stage.layout.span);
     if (this.id === 'cod') {
@@ -92,27 +85,44 @@ export class LongArm {
     }
   }
 
-  private retract(k: number) {
-    const { tip, from, hinge: knuckle, target, wrist } = this;
-    const stretch = 1 - ease.smoothstep((k - 0.18) / 0.82);
-    const dx = (target.x - from.x) * stretch;
-    const dy = (target.y - from.y) * stretch;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-    const fit = ease.smoothstep(distance / 72);
-    const amount = fit * (1 + 0.16 * Math.sin(k * 14) * stretch);
-    const facing = dx < 0 ? -1 : 1;
+  /** Blend from the exact saddle pose, including a mirrored or stretched rider. */
+  private open(dock: Sprite, fit: number, k: number) {
+    const { from, target, tip, side, rest, wrist, pivot } = this;
+    const dx = target.x - from.x;
+    const dy = target.y - from.y;
+    const reach = 1 - ease.smoothstep((k - 0.18) / 0.82);
+    const pitch = Math.atan2(side * dy, Math.max(30, Math.abs(dx))) * 0.68;
     const size = this.id === 'honk' ? 70 : 79;
-    const scale = (amount * size) / tip.texture.orig.height;
-    tip.position.set(from.x + dx, from.y + dy);
-    tip.rotation = Math.atan2(facing * dy, Math.max(30, Math.abs(dx))) * 0.68;
-    tip.scale.set(facing * scale, scale);
-    const grip = facing * this.length * amount;
-    wrist.x = tip.x - grip * Math.cos(tip.rotation);
-    wrist.y = tip.y - grip * Math.sin(tip.rotation);
+    const { width, height } = tip.texture.orig;
+    const scale = ((1 + 0.16 * Math.sin(k * 14) * reach) * size) / height;
+    const c = Math.cos(pitch) * scale;
+    const s = Math.sin(pitch) * scale;
+    dock
+      .getGlobalTransform(rest)
+      .prepend(this.view.getGlobalTransform(this.inverse).invert());
+    pivot.x = rest.tx;
+    pivot.y = rest.ty;
+    rest.a += (side * c - rest.a) * fit;
+    rest.b += (side * s - rest.b) * fit;
+    rest.c += (-s - rest.c) * fit;
+    rest.d += (c - rest.d) * fit;
+    rest.tx = from.x + dx * reach;
+    rest.ty = from.y + dy * reach;
+    tip.setFromMatrix(rest);
+    // The white neck joins the bow tie. The fish hooks onto its spring.
+    wrist.x = ((this.id === 'honk' ? 0.4 : 0.29) - tip.anchor.x) * width;
+    wrist.y = (0.75 - tip.anchor.y) * height;
+    rest.apply(wrist, wrist);
+  }
+
+  private retract(dock: Sprite, k: number) {
+    const { pivot, hinge: knuckle, wrist } = this;
+    const fit = 1 - ease.smoothstep((k - 0.45) / 0.55);
+    this.open(dock, fit, k);
     const swing = this.id === 'honk' ? -28 : 15;
-    knuckle.x = (wrist.x + from.x) * 0.5;
-    knuckle.y = (wrist.y + from.y) * 0.5 + fit * swing * Math.sin(7 * k);
-    hinge(this.elbow, from, knuckle);
+    knuckle.x = (wrist.x + pivot.x) * 0.5;
+    knuckle.y = (wrist.y + pivot.y) * 0.5 + fit * swing * Math.sin(7 * k);
+    hinge(this.elbow, pivot, knuckle);
     hinge(this.forearm, knuckle, wrist);
     this.elbow.scale.y = this.forearm.scale.y = fit;
   }
@@ -121,13 +131,20 @@ export class LongArm {
     if (this.age < 0) return;
     if (this.age >= this.span || !outfit.muzzle(this.id, this.view, this.from))
       return this.clear();
+    if (!this.dock || this.dock.destroyed) {
+      this.dock = outfit.extend(this.id, this.tip);
+      if (!this.dock) return this.clear();
+      this.dock.alpha = 0;
+    }
     this.view.visible = true;
     this.target.follow(cast, this.view);
-    this.retract(this.age / this.span);
+    this.retract(this.dock, this.age / this.span);
     this.age += dt;
   }
 
   clear() {
+    if (this.dock && !this.dock.destroyed) this.dock.alpha = 1;
+    this.dock = undefined;
     this.age = -1;
     this.view.visible = false;
   }

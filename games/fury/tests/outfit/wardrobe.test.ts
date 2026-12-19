@@ -79,8 +79,10 @@ void test('the can rattles at the sound of a fart, spits fuel, then resets acros
   const frog = attachment(pony, 'frog');
   const jet = tin.getChildByLabel('jet');
   const nozzle = tin.getChildByLabel('muzzle');
-  const reserves = tin.children.filter((child) => child.label === 'round');
-  assert.equal(reserves.length, 2);
+  assert.deepEqual(
+    tin.children.map((child) => child.label),
+    ['muzzle', 'plate', 'jet'],
+  );
   const start = tin.rotation;
   assert.equal(nozzle?.x, -15);
   for (const repeat of [false, true]) {
@@ -154,7 +156,7 @@ void test('a first play does not fetch costume pages and triple purchases share 
   assert.equal(outfitPages([]).size, 0);
   assert.deepEqual(
     [...outfitPages(['beans', 'beans', 'frog', 'rocket'])],
-    ['sidecar'],
+    ['sidecar', 'promotions'],
   );
   assert.deepEqual(
     [...outfitPages(['udder', 'salvage', 'teapot'])],
@@ -162,7 +164,7 @@ void test('a first play does not fetch costume pages and triple purchases share 
   );
   assert.deepEqual(
     [...outfitPages(['fridge', 'fridge', 'fridge'])],
-    ['sidecar', 'coldcase'],
+    ['sidecar', 'coldcase', 'promotions'],
   );
   assert.deepEqual([...outfitPages(PERK_IDS)].sort(), [
     'bridle',
@@ -172,4 +174,40 @@ void test('a first play does not fetch costume pages and triple purchases share 
     'sidecar',
     'tack',
   ]);
+});
+
+void test('promoting the last gadget picked keeps one plate per gun and parks the coil clear of the wing', (t) => {
+  const { pony, state, draw } = ponyRing(t);
+  state.perks = [
+    'helmet',
+    'vows',
+    'honk',
+    'frog',
+    'cod',
+    'fridge',
+    'sheepish',
+    'beans',
+    'coil',
+  ];
+  for (let tier = 1; tier <= 3; tier++) {
+    draw();
+    const coil = attachment(pony, 'coil');
+    const goose = attachment(pony, 'honk');
+    assert.deepEqual([coil.x, coil.y], [-65, -75]);
+    assert.deepEqual([goose.x, goose.y], [-61, -50]);
+    assert.equal(
+      coil.parent?.children.filter((c) => c.label === 'honk').length,
+      1,
+    );
+    for (const id of GADGETS) {
+      const gun = attachment(pony, id);
+      assert.equal(
+        gun.children.filter((c) => c.label === 'plate').length,
+        1,
+        id,
+      );
+      assert.equal(gun.getChildByLabel('round'), null, id);
+    }
+    if (tier < 3) state.perks.push(...GADGETS);
+  }
 });

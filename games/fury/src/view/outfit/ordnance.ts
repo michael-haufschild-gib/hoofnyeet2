@@ -1,49 +1,96 @@
-import { Container, type Sprite } from 'pixi.js';
+import { Container, Graphics, type Sprite } from 'pixi.js';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
-import { FITTINGS } from './packing';
 import type { Dressed, Pin } from './pins';
 
-/** Extra levels are physical spare rounds, tucked behind the pilot or the main tank. */
-function arm(pin: Pin, size: number) {
-  const mount = pin.view;
-  for (let i = 1; i < pin.copies; i++) {
-    const cell = pin.id === 'sheepish' ? 8 : FITTINGS[pin.id][1];
-    const round = pin.joint(cell, size * 0.57, 'round');
-    round.position.set(
-      (i === 1 ? -1 : 1) * size * 0.27,
-      -size * (pin.id === 'beans' ? 0.32 : 0.64),
-    );
-    round.rotation = i === 1 ? -0.47 : 0.47;
-    mount.setChildIndex(round, 0);
-  }
-}
+// Paint back to front, while reserving the outside seats for the coil
+// and the horn. The rising wing and bridal veil both cross the withers.
+const SEATS = [
+  { size: 39, seats: [[0, -42, -36]] },
+  {
+    size: 39,
+    seats: [
+      [0, -59, -34],
+      [1, -27, -35],
+    ],
+  },
+  {
+    size: 34,
+    seats: [
+      [0, -54, -61],
+      [1, -60, -32],
+      [2, -28, -32],
+    ],
+  },
+  {
+    size: 29,
+    seats: [
+      [0, -61, -53],
+      [2, -33, -53],
+      [1, -62, -29],
+      [3, -32, -28],
+    ],
+  },
+  {
+    size: 29,
+    seats: [
+      [0, -59, -74],
+      [1, -61, -50],
+      [3, -35, -51],
+      [2, -62, -29],
+      [4, -32, -28],
+    ],
+  },
+  {
+    size: 29,
+    seats: [
+      [0, -65, -75],
+      [3, -40, -74],
+      [1, -61, -50],
+      [4, -35, -51],
+      [2, -62, -29],
+      [5, -32, -28],
+    ],
+  },
+] as const;
 
-function seat(pin: Pin, tack: Container, x: number, y: number, size: number) {
-  const plate = pin.fit(tack, x, y, size, 0.5, 0.84);
-  if (pin.id === 'cod' || pin.id === 'honk') plate.scale.x *= -1;
-  arm(pin, size);
+function brace(tack: Container, y: number) {
+  const rail = new Graphics();
+  rail.label = 'carriage';
+  for (const [width, color] of [
+    [10, 0x340e1b],
+    [6, 0xad551d],
+    [2, 0xffca4d],
+  ] as const) {
+    rail
+      .moveTo(-17, -24)
+      .lineTo(-62, -32)
+      .lineTo(-62, y)
+      .lineTo(-38, y)
+      .lineTo(-33, -33)
+      .stroke({ width, color, join: 'round', cap: 'round' });
+  }
+  tack.addChild(rail);
 }
 
 function mount(tack: Container, weapons: Pin[], art: FuryArt) {
   const n = weapons.length;
-  if (n === 0) return;
+  const layout = SEATS[n - 1];
+  if (!layout) return;
+  const { size, seats } = layout;
+  if (n > 2) brace(tack, seats[0][2]);
   const saddle = stuntProp(art, 'sidecar', tack, 3, 61, 'saddle');
-  saddle.position.set(-20, -27);
-  saddle.setSize(n < 2 ? 46 : 72, 44);
-  const seats = Math.min(3, 1 + Math.floor(n / 2));
-  const pitch = seats === 3 ? 23 : 31;
-  const size = pitch * 1.26;
-  const rows = Math.ceil(n / seats);
-  for (let i = n - 1; i >= 0; i--) {
-    const pin = weapons[i];
-    if (!pin) continue;
-    const row = Math.floor(i / seats);
-    const span = Math.min(seats, n - row * seats);
-    const x = -23 + ((i % seats) - (span - 1) / 2) * pitch - row * 4;
-    const y = -31 - row * 23 + (rows > 1 ? 3 : 0);
-    seat(pin, tack, x, y, size);
+  saddle.position.set(-34, -28);
+  saddle.setSize(n === 1 ? 51 : 77, 42);
+  for (const [seat, x, y] of seats) {
+    const pin = weapons[seat];
+    if (pin) buckle(tack, pin, x, y, size);
   }
+}
+
+function buckle(tack: Container, pin: Pin, x: number, y: number, size: number) {
+  const plate = pin.fit(tack, x, y, size, 0.5, 0.84);
+  if (pin.id === 'cod' || pin.id === 'honk') plate.scale.x *= -1;
 }
 
 /** The machine rack pitches with the rear of the saddle. The can vents behind the tail. */
@@ -55,11 +102,10 @@ export class Ordnance {
   private readonly pilot: Sprite | undefined;
   private readonly riders: Pin[];
 
-  constructor(w: Dressed, list: Pin[], art: FuryArt, torso: Container) {
+  constructor(w: Dressed, art: FuryArt, torso: Container) {
     this.worn = w;
-    this.riders = list.filter(
-      (pin) =>
-        pin.page === 'sidecar' && pin.id !== 'beans' && pin.id !== 'rocket',
+    this.riders = [w.coil, w.honk, w.cod, w.fridge, w.frog, w.sheepish].filter(
+      (piece) => piece !== undefined,
     );
     if (this.riders.length) {
       torso.addChild(this.rack);
@@ -74,7 +120,6 @@ export class Ordnance {
       this.fuel = w.beans.joint(2, 42, 'jet');
       this.fuel.anchor.set(0.98, 0.5);
       w.beans.view.setChildIndex(this.nozzle, 0);
-      arm(w.beans, 39);
     }
     if (w.sheepish) {
       this.pilot = w.sheepish.joint(8, 17, 'pilot');

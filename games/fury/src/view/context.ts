@@ -1,5 +1,5 @@
 import { circuitLength } from '../sim/content/worlds';
-import { PERK_IDS } from '../sim/types/perk-ids';
+import { GADGETS, PERK_IDS } from '../sim/types/perk-ids';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { AUDIO_IDS, FURY_SOUNDS } from '../audio/ids';
@@ -63,7 +63,7 @@ export async function preloadEverything(kit: FuryKit) {
       kit.art.prepareStop(route, stop),
     ),
     kit.art.prepareActors(['sun']),
-    kit.art.prepareOutfit(PERK_IDS),
+    kit.art.prepareOutfit([...PERK_IDS, ...GADGETS]),
     ...ENCORES.map((id) => kit.art.load(costumePath(id))),
     kit.audio.load(AUDIO_IDS),
   ]);

@@ -63,8 +63,9 @@
   padding-block: 0.84em;
 }
 
-.fury-inventory img {
+.fury-inventory :is(img, .fury-machine-icon) {
   width: 100%;
+  height: auto;
   aspect-ratio: 1;
   border: 3px solid var(--ink);
   border-radius: 23%;
@@ -74,11 +75,11 @@
   box-shadow: 0 2px var(--ink);
 }
 
-.fury-inventory li:nth-child(even) img {
+.fury-inventory li:nth-child(even) :is(img, .fury-machine-icon) {
   transform: rotate(4deg);
 }
 
-.fury-inventory li:has(b) img {
+.fury-inventory li:has(b) :is(img, .fury-machine-icon) {
   background: linear-gradient(160deg, #f0ddff 43%, #cf93ff 44%);
 }
 
@@ -119,4 +120,36 @@
   .fury-inventory li {
     grid-template-columns: 3.4rem minmax(0, 1fr);
   }
+}
+
+.fury-machine-icon {
+  display: block;
+  aspect-ratio: 1;
+}
+
+.fury-machine-icon::before {
+  content: '';
+  display: block;
+  aspect-ratio: 1;
+  background: url('/arcade/cast/promotions.webp') var(--brass-x, 0%)
+    var(--brass-y, 0%) / 400% 400% no-repeat;
+}
+
+.fury-machine-icon[data-column='1'] {
+  --brass-x: calc(100% / 3);
+}
+.fury-machine-icon[data-column='2'] {
+  --brass-x: calc(200% / 3);
+}
+.fury-machine-icon[data-column='3'] {
+  --brass-x: 100%;
+}
+.fury-machine-icon[data-row='1'] {
+  --brass-y: calc(100% / 3);
+}
+.fury-machine-icon[data-row='2'] {
+  --brass-y: calc(200% / 3);
+}
+.fury-machine-icon[data-row='3'] {
+  --brass-y: 100%;
 }

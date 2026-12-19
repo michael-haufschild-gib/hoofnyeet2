@@ -167,17 +167,17 @@
   margin-right: 0.22em;
 }
 
-.fury-pockets img {
+.fury-break .fury-pockets i > :is(img, .fury-machine-icon) {
   width: 1.96em;
   height: 1.96em;
   filter: drop-shadow(0 0.07em #481b4870);
 }
 
-.fury-pockets img + img {
+.fury-pockets i > :not(:first-child) {
   margin-left: -0.57em;
 }
 
-.fury-break .fury-pockets svg {
+.fury-break .fury-pockets > svg {
   width: 0.8em;
 }
 

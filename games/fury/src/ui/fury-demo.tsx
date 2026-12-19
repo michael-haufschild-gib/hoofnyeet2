@@ -1,4 +1,5 @@
-import type { PerkId } from '../sim/types/perk-ids';
+import { promotionCell } from '../content/promotions';
+import { isGadget, type PerkId } from '../sim/types/perk-ids';
 import './paper/demo.css';
 
 type Demonstration = 'pinball' | 'rubber' | 'frog';
@@ -132,17 +133,38 @@ function Demo({ id }: { id: Demonstration }) {
   );
 }
 
-/** The standard badge stays on later tickets so players can find it again in Gear. */
+/** The offer previews the very part fitted to the saddle, also shown in Gear. */
 export function PrizePicture({
   perk,
-  opening,
+  opening = false,
+  level,
+  loading,
 }: {
   perk: PerkId;
-  opening: boolean;
+  opening?: boolean;
+  level: number;
+  loading?: 'lazy';
 }) {
   if (opening && (perk === 'pinball' || perk === 'rubber' || perk === 'frog'))
     return <Demo id={perk} />;
+  if (level > 1 && isGadget(perk)) {
+    const cell = promotionCell(perk, level);
+    return (
+      <span
+        aria-hidden="true"
+        className="fury-machine-icon"
+        data-column={cell % 4}
+        data-row={Math.floor(cell / 4)}
+      />
+    );
+  }
   return (
-    <img src={'/arcade/gear/' + perk + '.webp'} alt="" width={96} height={96} />
+    <img
+      src={'/arcade/gear/' + perk + '.webp'}
+      alt=""
+      width={96}
+      height={96}
+      loading={loading}
+    />
   );
 }

@@ -1,89 +1,15 @@
 import { plasmaTerminal } from '../support/plasma';
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { FISH_FLIGHT, OPEN_DOOR } from '../../src/sim/gear/freezer';
 import { DROP_TIME } from '../../src/sim/gear/gadgets';
 import { STEP } from '../../src/sim/tuning';
 import { GADGETS, PERK_IDS } from '../../src/sim/types/perk-ids';
-import type { Side } from '../../src/sim/types/types';
-import { Litter } from '../../src/view/arena/litter';
-import { CastView } from '../../src/view/cast';
-import { FuryArt } from '../../src/view/art';
 import { marchingSheep } from '../combat/entrants';
-import { Gizmos } from '../../src/view/gear/gizmos';
-import type { Theatre } from '../../src/view/supers/weapon';
-import { ponyRing } from '../rigs/pony-ring';
-
-function wire(t: TestContext) {
-  const actors = new Litter().view;
-  const world = new Litter().view;
-  const { pony, state, draw, step } = ponyRing(t);
-  const sparks: number[][] = [];
-  const art = new FuryArt();
-  const sounds: string[] = [];
-  const on = {
-    art,
-    cues: {
-      play(id: string) {
-        sounds.push(id);
-      },
-    },
-    roll: () => 0.5,
-    gore: { spray: (x: number, y: number) => sparks.push([x, y]) },
-    stage: { layout: { span: 290 }, actors, fx: world },
-  } as unknown as Theatre;
-  const cast = new CastView(actors, actors, art);
-  const effects = new Gizmos(on, pony.outfit, cast);
-  world.addChild(actors, effects.view);
-  actors.addChild(pony.view);
-  world.scale.set(0.83);
-  world.rotation = 0.04;
-  world.position.set(163, 298);
-  actors.position.set(8, -10);
-  actors.rotation = -0.03;
-  t.after(() => {
-    effects.clear();
-    cast.clear();
-    art.dispose();
-    pony.view.removeFromParent();
-    world.destroy({ children: true });
-  });
-  function zap(side: Side, x: number, target = 0) {
-    const event = {
-      type: 'gadget',
-      id: 'coil',
-      side,
-      x,
-      delay: 0,
-      target,
-    } as const;
-    pony.outfit.cue(state, event);
-    return effects.fire(event, state.time);
-  }
-  function render(dt: number) {
-    draw();
-    effects.update(state, dt);
-    return effects.view.children.filter(
-      (c) => c.label === 'plasma' && c.visible,
-    );
-  }
-  return {
-    render,
-    zap,
-    effects,
-    sparks,
-    sounds,
-    state,
-    step,
-    pony,
-    world,
-    cast,
-    actors,
-  };
-}
+import { strikeStage } from './strike-stage';
 
 void test('a twin zap throws two arcs but only one crack and one shout per firing, including after a reset', (t) => {
-  const { render, zap, effects, sounds, state } = wire(t);
+  const { render, zap, effects, sounds, state } = strikeStage(t);
   state.perks = ['coil', 'coil', 'coil'];
   render(0);
   assert.equal(zap(-1, -270), true);
@@ -98,7 +24,7 @@ void test('a twin zap throws two arcs but only one crack and one shout per firin
 });
 
 void test('both Curly Coil arcs stay on the silver ball through recoil, rapid kicks, a flip and a camera change', (t) => {
-  const { render, zap, pony, state, step, world } = wire(t);
+  const { render, zap, pony, state, step, world } = strikeStage(t);
   state.perks = [...PERK_IDS, ...GADGETS, ...GADGETS];
   render(0);
   const coil = pony.view.getChildByLabel('coil', true);
@@ -117,7 +43,7 @@ void test('both Curly Coil arcs stay on the silver ball through recoil, rapid ki
     const globe = plate.toGlobal({
       // The ring uses Pixi's unit texture in place of the loaded 144px cell.
       x: 73.5 / 144 - 0.5,
-      y: 19.5 / 144 - 0.84,
+      y: 17.5 / 144 - 0.84,
     });
     for (const beam of rays) {
       const pin = plasmaTerminal(beam, -1);
@@ -134,7 +60,7 @@ void test('both Curly Coil arcs stay on the silver ball through recoil, rapid ki
 });
 
 void test('on the bend of a narrow stage the two sparks and both far ends agree inside the frame', (t) => {
-  const { render, zap, effects, state, sparks } = wire(t);
+  const { render, zap, effects, state, sparks } = strikeStage(t);
   state.perks = ['coil', 'coil', 'coil'];
   render(0);
   zap(1, 390);
@@ -153,7 +79,7 @@ void test('on the bend of a narrow stage the two sparks and both far ends agree 
 });
 
 void test('the second coil terminal follows a live sheep on the sloped lane then holds the point of impact through the flash', (t) => {
-  const { render, zap, state, cast, effects, actors } = wire(t);
+  const { render, zap, state, cast, effects, actors } = strikeStage(t);
   state.perks = ['coil'];
   render(0);
   const ewe = marchingSheep(state, 1.42, 1);
@@ -184,7 +110,7 @@ void test('the second coil terminal follows a live sheep on the sloped lane then
 });
 
 void test('a fired coil leaves no arc hanging in the air when the wearer dies or enters the next level', (t) => {
-  const { render, zap, effects, state, pony } = wire(t);
+  const { render, zap, effects, state, pony } = strikeStage(t);
   state.perks = ['coil'];
   render(0);
   zap(1, 249);
@@ -199,7 +125,8 @@ void test('a fired coil leaves no arc hanging in the air when the wearer dies or
 });
 void test('a glove or goose lands on the live flank on both slopes and the shoulder stays attached through recoil', (t) => {
   for (const id of ['cod', 'honk'] as const) {
-    const { world, state, pony, actors, cast, effects, render } = wire(t);
+    const { world, state, pony, actors, cast, effects, render } =
+      strikeStage(t);
     state.perks = [id];
     render(0);
     for (const side of [-1, 1] as const) {
@@ -220,14 +147,18 @@ void test('a glove or goose lands on the live flank on both slopes and the shoul
       const shoulder = arm?.children[0];
       if (!tip || !arm || !shoulder) assert.fail(id + ' is missing');
       const to = { x: 0, y: 0 };
-      const from = { x: 0, y: 0 };
+      const plate = pony.view
+        .getChildByLabel(id, true)
+        ?.getChildByLabel('plate');
+      if (!plate) assert.fail('Missing dock for ' + id);
       for (const frame of [0, 1, 2, 3, 4, 5, 6, 7]) {
         actors.rotation += 0.023;
         cast.update(state, state.time + frame * 0.016, 0.016, 290);
         render(0.016);
         assert.equal(arm.visible, true);
         assert.equal(cast.target(ewe.uid, side, arm, to), true);
-        assert.equal(pony.outfit.muzzle(id, arm, from), true);
+        const from = arm.toLocal({ x: 0, y: 0 }, plate);
+        assert.equal(plate.alpha, 0);
         assert.ok(Math.hypot(shoulder.x - from.x, shoulder.y - from.y) < 0.01);
         const gap = Math.hypot(tip.x - to.x, tip.y - to.y);
         if (frame < 4) assert.ok(gap < 0.01);
@@ -236,13 +167,57 @@ void test('a glove or goose lands on the live flank on both slopes and the shoul
       render(0.41);
       render(0);
       assert.equal(arm.visible, false);
+      assert.equal(plate.alpha, 1);
       cast.clear();
     }
   }
 });
 
+void test('a promoted goose retracts into the exact horn position after Buttercup turns and restores only one head', (t) => {
+  const { world, state, pony, effects, render, step } = strikeStage(t);
+  for (const y of [36, 54, 68]) {
+    state.perks.push('honk');
+    render(0);
+    const order = {
+      type: 'gadget',
+      id: 'honk',
+      side: 1,
+      x: 230,
+      delay: 0,
+    } as const;
+    pony.outfit.cue(state, order);
+    effects.fire(order, state.time);
+    render(0.38999);
+    const head = world.getChildByLabel('honk striker', true);
+    const plate = pony.view
+      .getChildByLabel('honk', true)
+      ?.getChildByLabel('plate');
+    if (!head || !plate || !head.parent) assert.fail('Missing hood or bugle');
+    assert.equal(plate.alpha, 0);
+    step('R');
+    render(0.02);
+    const arm = head.parent;
+    const end = arm.toLocal(
+      { x: (y === 68 ? 120 : 121) / 144 - 0.5, y: y / 144 - 0.84 },
+      plate,
+    );
+    assert.ok(Math.hypot(head.x - end.x, head.y - end.y) < 0.002);
+    const beak = arm.toLocal({ x: 0.1, y: 0.2 }, head);
+    const parked = arm.toLocal(
+      { x: (y === 68 ? 120 : 121) / 144 - 0.4, y: y / 144 - 0.64 },
+      plate,
+    );
+    assert.ok(Math.hypot(beak.x - parked.x, beak.y - parked.y) < 0.002);
+    render(0);
+    assert.equal(plate.alpha, 1);
+    assert.equal(arm.visible, false);
+    step('L');
+  }
+});
+
 void test('a falling fridge opens on impact then its mackerel bites the tagged sheep through a camera turn and disappears on death', (t) => {
-  const { world, actors, sounds, state, cast, effects, render, pony } = wire(t);
+  const { world, actors, sounds, state, cast, effects, render, pony } =
+    strikeStage(t);
   const drop = {
     type: 'gadget',
     id: 'fridge',
@@ -297,7 +272,7 @@ void test('a falling fridge opens on impact then its mackerel bites the tagged s
 
 void test('a boss defeated during delivery cancels a later crash or bite without muting a landed shot', (t) => {
   for (const end of [0.48, 0.82, 0.91]) {
-    const { state, effects, sounds, render } = wire(t);
+    const { state, effects, sounds, render } = strikeStage(t);
     const drop = {
       type: 'gadget',
       id: 'fridge',

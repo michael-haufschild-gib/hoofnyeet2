@@ -1,3 +1,4 @@
+import { districtOf } from '../../sim/content/worlds';
 import type { RealmId } from '../../sim/content/realms';
 import type { ActorId } from '../../sim/content/roster';
 
@@ -146,4 +147,36 @@ export function tracksideFiles(): string[] {
     side.props.flatMap((prop) => ('file' in prop ? [prop.file] : [])),
   );
   return [...new Set(files)];
+}
+
+/** The spectators and the fences below them share this page. */
+export const FAN_SHEET = '/arcade/fans.webp';
+/** First tour expansion, with room for six more districts. */
+export const TOUR_RAILS = '/arcade/tour-rails.webp';
+/** Fences on the fans sheet, top to bottom, below the row of fans. */
+const HOME_RAILS: readonly RealmId[] = [
+  'farm',
+  'candy',
+  'carnival',
+  'office',
+  'moon',
+  'afterlife',
+];
+/** Fences on the touring sheet, top to bottom. */
+const TOUR_RAIL_ORDER: readonly RealmId[] = [
+  'reef',
+  'feast',
+  'jurassic',
+  'opera',
+  'gut',
+  'clock',
+];
+
+/** One two-pixel-gutter strip per district, shared by both legs of the tour. */
+export function railStrip(id: RealmId) {
+  const district = districtOf(id);
+  const home = HOME_RAILS.indexOf(district);
+  if (home >= 0) return { page: FAN_SHEET, y: 129 + home * 64 };
+  const away = Math.max(0, TOUR_RAIL_ORDER.indexOf(district));
+  return { page: TOUR_RAILS, y: 1 + away * 64 };
 }

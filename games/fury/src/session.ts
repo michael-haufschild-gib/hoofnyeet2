@@ -274,7 +274,7 @@ export class FurySession {
 
   private anticipate(s: FuryState, ev: FuryEvent) {
     if ((ev.type === 'phase' && ev.phase === 'pick') || ev.type === 'reroll')
-      this.track(this.art.prepareOutfit(s.offer));
+      this.track(this.art.prepareOutfit(s.perks.concat(s.offer)));
     if (ev.type === 'special') this.track(prepareEncores(this.art, s));
     if (ev.type === 'music' && ev.track === bossTrack(s.stop)) {
       const tracks = [ev.track, realmAt(s.route, s.stop + 1).music];

@@ -1,3 +1,4 @@
+import type { Recording } from '../support/fury-bot';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -279,3 +280,21 @@ export function drift(actual: unknown, expected: unknown, tolerance: number) {
 }
 
 export { expect };
+
+/** Widths and short edges used to exercise ticket and report reach. */
+export const thumbViewports = [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 800, height: 450 },
+  { width: 390, height: 844 },
+  { width: 568, height: 320 },
+  { width: 320, height: 568 },
+];
+
+/** Replay the recorded kicks without automatically cashing in a special. */
+export function tapsIn(recording: Recording) {
+  const taps: SeekTaps = [];
+  for (const [tick, action] of recording.inputs)
+    if (action === 'L' || action === 'R') taps.push([tick, action]);
+  return taps;
+}

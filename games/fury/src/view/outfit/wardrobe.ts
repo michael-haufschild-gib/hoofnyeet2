@@ -1,4 +1,4 @@
-import { Container, type PointData } from 'pixi.js';
+import { Container, type PointData, type Sprite } from 'pixi.js';
 import type { Pose, Rig } from '../../../../../packages/rig/src/index';
 import type { PerkId } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
@@ -12,12 +12,29 @@ import { Pin, type Dressed } from './pins';
 
 // UV landmarks in each 144-pixel cell, before a pin's anchor, mirror or recoil.
 const TERMINALS = {
-  coil: [73.5, 19.5],
-  beans: [18, 71],
-  sheepish: [24, 56],
-  cod: [132, 58],
-  honk: [121, 36],
+  coil: [
+    [73.5, 19.5],
+    [72.5, 18.5],
+    [73.5, 17.5],
+  ],
+  beans: [[18, 71]],
+  sheepish: [
+    [24, 56],
+    [27, 57],
+    [35, 66],
+  ],
+  cod: [[132, 58]],
+  honk: [
+    [121, 36],
+    [121, 54],
+    [120, 68],
+  ],
 } as const;
+
+function terminal(id: keyof typeof TERMINALS, pin: Pin) {
+  const ports = TERMINALS[id];
+  return ports[pin.level - 1] ?? ports[0];
+}
 
 function mount(drawn: Container, name: 'tail' | 'torso') {
   const parent = drawn.getChildByLabel(name);
@@ -73,12 +90,8 @@ export class PonyOutfit {
         this.farrier ??= new Farrier(this.rig, this.drawn, this.art);
         continue;
       }
-      const known = this.worn[id];
-      if (known) {
-        known.copies++;
-        continue;
-      }
-      const pin = new Pin(id, this.art);
+      if (this.worn[id]) continue;
+      const pin = new Pin(id, this.art, held);
       this.gear.push(pin);
       this.worn[id] = pin;
     }
@@ -86,7 +99,7 @@ export class PonyOutfit {
     const worn = this.worn;
     this.eyes = new Bridle(worn, this.head, this.tail);
     this.straps = new Pannier(worn, this.gear, this.art, this.torso, this.tail);
-    this.guns = new Ordnance(worn, this.gear, this.art, this.torso);
+    this.guns = new Ordnance(worn, this.art, this.torso);
   }
 
   /** The steel adds height to the brim, even after it has taken a dent. */
@@ -97,14 +110,26 @@ export class PonyOutfit {
 
   /** The discharge point on the live piece after this frame's turn and recoil. @hot */
   muzzle(id: keyof typeof TERMINALS, layer: Container, out: PointData) {
-    const plate = id === 'beans' ? this.guns?.nozzle : this.worn[id]?.part;
+    const pin = this.worn[id];
+    if (!pin) return false;
+    const plate = id === 'beans' ? this.guns?.nozzle : pin.part;
     if (!plate) return false;
     const { width, height } = plate.texture.orig;
-    const point = TERMINALS[id];
+    const point = terminal(id, pin);
     out.x = (point[0] / 144 - plate.anchor.x) * width;
     out.y = (point[1] / 144 - plate.anchor.y) * height;
     layer.toLocal(out, plate, out);
     return true;
+  }
+
+  /** A long arm borrows the fitted head, even on a turn away from the target. */
+  extend(id: 'honk' | 'cod', tip: Sprite) {
+    const pin = this.worn[id];
+    if (!pin) return;
+    const [x, y] = terminal(id, pin);
+    tip.texture = pin.part.texture;
+    tip.anchor.set(x / 144, y / 144);
+    return pin.part;
   }
 
   /** A cue happens on the tick it was earned, even when the art draws at half rate. */
@@ -117,6 +142,7 @@ export class PonyOutfit {
         return;
       case 'gadget':
         this.worn[ev.id]?.fire(time);
+        if (ev.frogs?.length) this.worn.frog?.fire(time);
         return;
       case 'beans':
       case 'bees':

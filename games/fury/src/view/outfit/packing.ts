@@ -1,4 +1,4 @@
-import type { PerkId } from '../../sim/types/perk-ids';
+import { isGadget, type PerkId } from '../../sim/types/perk-ids';
 
 /** Three places to hang the kit and a fourth where it takes the force of the kick. */
 export type OutfitPage =
@@ -7,6 +7,7 @@ export type OutfitPage =
   | 'tack'
   | 'saddlebag'
   | 'coldcase'
+  | 'promotions'
   | 'sidecar';
 
 const SHOES = [
@@ -79,11 +80,12 @@ export function onFoot(id: PerkId): id is Shod {
 /** Pages needed by the current offer or checkpoint, including the girth the pouches hang from. */
 export function outfitPages(perks: readonly PerkId[]) {
   const pages = new Set<OutfitPage>();
-  for (const id of perks) {
+  for (const [i, id] of perks.entries()) {
     const page = onFoot(id) ? 'farrier' : FITTINGS[id][0];
     pages.add(page);
     if (id === 'fridge') pages.add('coldcase');
     if (page === 'saddlebag') pages.add('tack');
+    if (isGadget(id) && perks.indexOf(id) !== i) pages.add('promotions');
   }
   return pages;
 }

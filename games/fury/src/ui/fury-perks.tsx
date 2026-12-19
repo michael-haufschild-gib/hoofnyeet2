@@ -157,7 +157,11 @@ export function FuryPerks(props: PerksProps) {
                 onClick={() => onPick(index)}
               >
                 <span className="fury-prize-art">
-                  <PrizePicture perk={perk.id} opening={opening} />
+                  <PrizePicture
+                    perk={perk.id}
+                    opening={opening}
+                    level={level + 1}
+                  />
                   {machine && <em>{upgrade ? 'Upgrade' : 'Machine'}</em>}
                 </span>
                 <strong>{perkName(perk.id, level + 1)}</strong>

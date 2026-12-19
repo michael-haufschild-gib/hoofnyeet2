@@ -4,7 +4,8 @@ import type { DeviceClass } from '../../../../packages/core/src/index';
 import { pauseTip } from '../content/quips';
 import { venueAt } from '../sim/content/venues';
 import type { FuryState } from '../sim/types/types';
-import type { PerkId } from '../sim/types/perk-ids';
+import { perkLevel, type PerkId } from '../sim/types/perk-ids';
+import { PrizePicture } from './fury-demo';
 import { FuryControls, FuryGear, FuryMadness } from './fury-controls';
 import { TitleGlyph } from './fury-title-art';
 import './paper/pause.css';
@@ -79,9 +80,11 @@ function BreakTime({ state }: { state: FuryState }) {
 
 function Pockets({
   items,
+  held,
   open,
 }: {
   items: readonly PerkId[];
+  held: readonly PerkId[];
   open: () => void;
 }) {
   if (!items.length) return null;
@@ -93,13 +96,7 @@ function Pockets({
     >
       <i aria-hidden="true">
         {items.slice(0, 3).map((id) => (
-          <img
-            key={id}
-            src={'/arcade/gear/' + id + '.webp'}
-            alt=""
-            width={96}
-            height={96}
-          />
+          <PrizePicture key={id} perk={id} level={perkLevel(held, id)} />
         ))}
       </i>
       Gear ×{items.length}
@@ -156,7 +153,11 @@ export function FuryPause({
               </MenuButton>
             )}
           </div>
-          <Pockets items={items} open={() => setHelp('gear')} />
+          <Pockets
+            items={items}
+            held={state.perks}
+            open={() => setHelp('gear')}
+          />
           <MenuButton className="fury-button" onClick={onRestart}>
             <TitleGlyph name="restart" />
             Start this level over

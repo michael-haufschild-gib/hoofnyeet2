@@ -1,4 +1,5 @@
 import { MenuButton } from './paper/button';
+import { PrizePicture } from './fury-demo';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
@@ -242,11 +243,9 @@ export function FuryGear({ state, device, items, onBack }: GearProps) {
           const gadget = state.gadgets.find((machine) => machine.id === id);
           return (
             <li key={id}>
-              <img
-                src={'/arcade/gear/' + id + '.webp'}
-                alt=""
-                width={96}
-                height={96}
+              <PrizePicture
+                perk={id}
+                level={gadget?.level ?? 1}
                 loading="lazy"
               />
               <div>

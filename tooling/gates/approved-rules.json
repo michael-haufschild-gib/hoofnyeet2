@@ -112,6 +112,31 @@
           "value": 22,
           "wp": "Fury G22 · Buttercup's automatic helpers",
           "reason": "Give Buttercup more automatic help as opposition grows. Put idle fridges and machines to work on the back rows, let clean attacks steer their strongest reactions, and preserve the player's chance to kick at close range."
+        },
+        {
+          "value": 23,
+          "wp": "Fury G34 · special reservations",
+          "reason": "Reserve all five hits until the attack and its trailing cover resolve. Keep an unspent move for the next real threat and prevent spending after the round's last kill."
+        },
+        {
+          "value": 24,
+          "wp": "Fury G32 · second tour",
+          "reason": "Extend the main route to twenty-four different worlds and their residents without moving the major bosses, changing the short tours or restarting existing players."
+        },
+        {
+          "value": 25,
+          "wp": "Fury G35 · flying passengers",
+          "reason": "Turn the first ordinary kill on each side of a special into a drive that can hit two more targets. Keep one paid release and the same five connected kicks."
+        },
+        {
+          "value": 26,
+          "wp": "Fury G36 · Borrowed Farm opener",
+          "reason": "Teach both legs and the five-hit bank in the first fight. Give the first perk choice a matching crowd to use it on and introduce armoured and throwing enemies in stages."
+        },
+        {
+          "value": 27,
+          "wp": "Fury G37 · wrecking crew",
+          "reason": "Make Rubber Bones bounce the grinder's hay, combine the fridge with frog drops and let earned Rampage kicks sweep the back row and release two finishing drives."
         }
       ],
       "viewRules": [

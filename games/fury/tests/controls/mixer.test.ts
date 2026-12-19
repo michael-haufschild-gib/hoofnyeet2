@@ -258,3 +258,49 @@ for (const late of ['download', 'decode'] as const) {
     quit();
   });
 }
+
+void test('Pause and Flee while the device wakes give two separate clicks and one title theme across repeated syncs', async () => {
+  const { menu, device, context, life, frames } = await stage({
+    autoplay: 'allowed',
+  });
+  const paused = device.suspend();
+  context.gesture(() => menu.press());
+  frames.ms += 37;
+  context.gesture(() => menu.press());
+  const leave = menu.open(life);
+  await paused;
+  await context.settle();
+  menu.sync();
+  menu.sync();
+  const clicks = context.started.filter((node) => !node.loop);
+  assert.deepEqual(
+    clicks.map((node) => node.playbackRate.value),
+    [1.125, 1.125],
+  );
+  const [first = 0, second = 0] = clicks.map((node) => node.startAt ?? 0);
+  assert.equal(Math.round((second - first) * 1000), 35);
+  assert.equal(context.live().filter((node) => node.loop).length, 1);
+  leave();
+});
+
+void test('a late Flee has no Pause echo and a muted pair stays quiet after the next wake', async () => {
+  const { menu, device, context, audio, frames } = await stage({
+    autoplay: 'allowed',
+  });
+  const paused = device.suspend();
+  context.gesture(() => menu.press());
+  frames.ms += 181;
+  context.gesture(() => menu.press());
+  await paused;
+  await context.settle();
+  assert.equal(context.started.length, 1);
+  const held = device.suspend();
+  context.gesture(() => menu.press());
+  context.gesture(() => menu.press());
+  audio.setMix({ music: true, effects: false });
+  await held;
+  await context.settle();
+  audio.setMix(BOTH);
+  menu.sync();
+  assert.equal(context.started.length, 1);
+});

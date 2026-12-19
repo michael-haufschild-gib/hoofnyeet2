@@ -30,6 +30,9 @@ type Recording = 'main' | 'ui-click';
 
 /** Don't play a belated answer to a gesture that never unlocked the device. */
 const CLICK_WINDOW_MS = 180;
+const BUTTON_VOICES = 2;
+/** Distinguish two buttons that became audible in the same audio quantum. */
+const WAKE_GAP_S = 0.035;
 
 /** Title music and the woodblock on menu buttons share the fight's mixer and one device. */
 export class FuryMenuSound {
@@ -45,7 +48,7 @@ export class FuryMenuSound {
   private title: LifecyclePort | null = null;
   private mix: FuryMix = { music: true, effects: true };
   private serial = 0;
-  private pressedMs: number | null = null;
+  private readonly pressesMs: number[] = [];
 
   /** The page's preferences, clock and decoded bank survive a trip to the arena. */
   constructor(
@@ -67,7 +70,7 @@ export class FuryMenuSound {
     this.prepareTheme();
     const stop = life.on((event) => {
       if (event === 'hidden' || event === 'pagehide') {
-        this.pressedMs = null;
+        this.pressesMs.length = 0;
         this.engine.stop();
       } else if (event === 'visible' || event === 'restored') this.wake();
     });
@@ -88,7 +91,7 @@ export class FuryMenuSound {
   setMix({ music, effects }: FuryMix) {
     const changed = this.mix.music !== music;
     this.mix = { music, effects };
-    if (!effects) this.pressedMs = null;
+    if (!effects) this.pressesMs.length = 0;
     if (!this.title) return;
     if (changed) {
       if (!music) this.silence();
@@ -101,7 +104,9 @@ export class FuryMenuSound {
   press() {
     const { device } = this.engine;
     if (!this.mix.effects || device.state === 'closed') return;
-    this.pressedMs = this.frames.now();
+    // WebKit may still be waking from Pause when Flee arrives.
+    if (this.pressesMs.length === BUTTON_VOICES) this.pressesMs.shift();
+    this.pressesMs.push(this.frames.now());
     if (device.state === 'suspended') {
       // Pause froze the whole context. Retire combat voices before waking the UI.
       this.music.hold();
@@ -183,24 +188,32 @@ export class FuryMenuSound {
   }
 
   private playClick() {
-    const stamp = this.pressedMs;
-    if (stamp === null) return;
+    if (this.pressesMs.length === 0) return;
     const { device, sounds } = this.engine;
     if (device.state !== 'running' || !sounds.buffer('ui-click')) return;
-    this.pressedMs = null;
-    if (this.frames.now() - stamp > CLICK_WINDOW_MS) return;
+    const now = this.frames.now();
+    let whenS = device.context?.currentTime ?? 0;
+    for (const stamp of this.pressesMs) {
+      if (now - stamp > CLICK_WINDOW_MS) continue;
+      this.pop(whenS);
+      whenS += WAKE_GAP_S;
+    }
+    this.pressesMs.length = 0;
+  }
+
+  private pop(whenS: number) {
     this.serial++;
     this.engine.play({
       cue: 'button',
       key: 'button:' + this.serial,
       bus: 'ui',
       sound: 'ui-click',
-      whenS: device.context?.currentTime ?? 0,
+      whenS,
       offsetS: 0,
       gain: 0.83,
       rate: 1.125,
       priority: 3,
-      max: 2,
+      max: BUTTON_VOICES,
     });
   }
 }

@@ -82,8 +82,14 @@ const STILLS = 'games/fury/tests/browser/fury-stills.spec.ts';
  */
 function engines() {
   const testMatch = browserGlobs();
+  // Three software renderers contend for the same CPU during full-level
+  // seeks. Let headless Chromium use the Mac GPU for live tests.
+  const args = process.platform === 'darwin' ? ['--enable-gpu'] : [];
   return [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], launchOptions: { args } },
+    },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ].map((project) => ({ ...project, testMatch, testIgnore: STILLS }));

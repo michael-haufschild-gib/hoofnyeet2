@@ -103,3 +103,33 @@ void test('the drop jars the door open, the airborne heart returns to its drawer
   assert.equal(fish.visible, false);
   assert.equal(ice.visible, true);
 });
+
+void test('a mackerel crossing either lane clears the pony’s face and still reaches a moving target on the scheduled bite', (t) => {
+  const { rig, part } = delivery(t);
+  const fish = part('mackerel');
+  for (const side of [-1, 1] as const) {
+    for (const start of [184, 251, 394]) {
+      for (const end of [177, 237, 381]) {
+        const floor = start === 184 ? -36 : 0;
+        rig.view.position.set(-side * start, floor);
+        rig.shot.position.copyFrom(rig.view.position);
+        for (let frame = 1; frame <= 60; frame++) {
+          const k = frame / 60;
+          const target = end + 25 * (1 - k);
+          rig.pose('fire', k, side * (target + start), -70 - floor, side);
+          if (!fish.visible) continue;
+          const x = rig.shot.x + side * fish.x;
+          const y = rig.shot.y + fish.y;
+          if (Math.abs(x) < 64)
+            assert.ok(y < -178, 'fish crossed the face at ' + x + ',' + y);
+          assert.ok(y > -263, 'fish met the score at ' + y);
+        }
+        assert.equal(rig.shot.x + side * fish.x, end * side);
+        assert.equal(rig.shot.y + fish.y, -70);
+      }
+    }
+  }
+  rig.view.position.set(234, -12);
+  rig.pose('fire', 0.55, 124, -55, 1);
+  assert.ok(fish.y > -124 && fish.y < -98);
+});

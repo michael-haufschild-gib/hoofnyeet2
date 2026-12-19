@@ -3525,9 +3525,32 @@
       "bytes": 5267,
       "sha256": "4a478b67f4a96743c5f73c0f8b199c48c5a1e195cf2a7b5f1102eec1836470c6",
       "verified": true
+    },
+    {
+      "id": "spring-croak",
+      "filename": "spring-croak.mp3",
+      "kind": "sfx",
+      "generator": "elevenlabs text-to-sound-effects convert",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A cartoon steel spring breaks free, TWANG with one very distinct deep frog KERRRUP ending it abruptly. Single close dry arcade game sound, crisp and readable on tiny phone speakers. No music, room sound or reverb tail.",
+      "promptInfluence": 0.55,
+      "originalPath": "assets/audio/fury/spring-croak.mp3",
+      "originalDuration": 0.56,
+      "durationRequested": 0.56,
+      "normalization": "highpass=f=64,lowpass=f=9300,volume=-8.1dB",
+      "path": "public/audio/spring-croak.mp3",
+      "codec": "mp3",
+      "channels": 1,
+      "sampleRate": 22050,
+      "peakDBFS": -6.3,
+      "meanDBFS": -24.4,
+      "duration": 0.56,
+      "bytes": 5267,
+      "sha256": "fea16d5b9a26ba6c88610f4e67afaf9a14973d6702c7c64a33cc9d19495fe22f",
+      "verified": true
     }
   ],
-  "totalBytes": 5278605,
+  "totalBytes": 5283872,
   "normalization": "EBU R128 measured static gain: music targets -20 LUFS, stings and SFX -17 LUFS, constrained by -3.5 dBTP headroom before MP3 encoding. Short transient effects may remain below the LUFS target. 4 ms onset and 8 ms tail fades prevent clicks. MP3 encoder padding is reflected in duration.",
   "verification": {
     "allDecoded": true,

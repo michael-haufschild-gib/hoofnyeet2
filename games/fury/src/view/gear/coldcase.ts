@@ -34,7 +34,7 @@ class Mackerel {
 
   /** Keep the upper tooth on the arc through every turn.
    * A close target still gets a rising fish and a visible dive. @hot */
-  swim(k: number, x: number, y: number) {
+  swim(k: number, x: number, y: number, pony: number, floor: number) {
     this.view.visible = k > 0;
     if (!this.view.visible) return;
     const flex = Math.sin(10 * k);
@@ -43,11 +43,23 @@ class Mackerel {
     const vault = 4 * k * (1 - k);
     const start = 28;
     const side = Math.max(0, 20 - x * 0.18);
+    // Shape the extra height around the pony's actual position on unequal lanes.
+    // Both the lift and its slope vanish at each end so the bite still meets the tooth.
+    const mid = Math.min(
+      0.74,
+      Math.max(0.26, (pony - start) / Math.max(1, x - start)),
+    );
+    const low = floor - 54 + (y + 54) * mid - 4 * mid * (1 - mid) * rise;
+    const high = pony > 0 && pony < x ? Math.max(0, 241 + low) : 0;
+    const leg = k < mid ? mid : mid - 1;
+    const offset = (mid - k) / leg;
+    const lift = 1 - offset * offset;
     this.view.position.set(
       start * (1 - k) + x * k + side * vault,
-      -54 * (1 - k) + y * k - rise * vault,
+      -54 * (1 - k) + y * k - rise * vault - high * lift * lift,
     );
-    const drop = y + 54 - 4 * rise * (1 - 2 * k);
+    const drop =
+      y + 54 - 4 * rise * (1 - 2 * k) - (4 * high * lift * offset) / leg;
     this.view.rotation = Math.atan2(drop, Math.max(46, x - start)) + 0.1 * flex;
     this.view.scale.set(0.2 + 0.8 * ease.outQuad(k * 4.6));
     this.spine.rotation = 0.28 * flex - 0.12;
@@ -67,7 +79,9 @@ export class ColdCase {
   private readonly box = new Container({ label: 'freezer' });
   private readonly siren: Sprite;
   private readonly eyes: Sprite;
-  private readonly door: Sprite;
+  /** The same hinged panel goes flying on a charged delivery. */
+  readonly door: Sprite;
+  private prince?: Sprite;
   private readonly tray: Sprite;
   private readonly meat: Sprite;
   private readonly cube: Sprite;
@@ -103,6 +117,43 @@ export class ColdCase {
     this.view.addChild(this.floor, this.side);
   }
 
+  /** A full egg tray pushes the door ajar before the fridge hits the ground. */
+  stock(art: FuryArt, loaded: boolean) {
+    this.door.visible = true;
+    if (this.door.parent !== this.box) {
+      this.box.addChildAt(this.door, this.box.getChildIndex(this.eyes));
+      this.door.anchor.set(0.92, 0.5);
+      this.door.position.set(39, -51);
+      this.door.rotation = 0;
+      this.door.scale.y = 78 / CELL;
+    }
+    if (loaded && !this.prince) {
+      this.prince = stuntProp(art, 'sidecar', this.box, 5, 43, 'egg prince');
+      this.prince.anchor.set(0.39, 0.81);
+      this.box.setChildIndex(this.prince, this.box.getChildIndex(this.tray));
+    }
+    if (this.prince) this.prince.visible = loaded;
+    this.meat.visible = !loaded;
+  }
+
+  /** The last small passenger ducks behind the lip of the crisper on every recoil. @hot */
+  private ride(phase: Phase, k: number) {
+    const prince = this.prince;
+    if (!prince?.visible) return;
+    const recoil =
+      phase === 'wait' ? Math.sin(k * 10) * 0.12 : Math.sin(k * Math.PI);
+    const pop = phase === 'land' ? Math.sin(7.8 * k) * (1 - k) : 0;
+    prince.position.set(
+      this.tray.x - 1,
+      this.tray.y - 10 - 11 * pop + 2 * recoil,
+    );
+    prince.scale.set(
+      (43 / CELL) * (1 + 0.23 * recoil),
+      (43 / CELL) * (1 - 0.21 * recoil + 0.42 * pop),
+    );
+    prince.rotation = this.tray.rotation - 0.18 * recoil + 0.4 * pop;
+  }
+
   /** Feet pivot on their outside corners and the roof alarm lags behind the box. @hot */
   private brace(lift: number, lean: number, rattle: number) {
     this.box.rotation = lean;
@@ -114,9 +165,11 @@ export class ColdCase {
 
   /** Foreshorten the door about its painted hinge until it passes edge-on. @hot */
   private open(amount: number, toss: number, slide: number) {
-    const angle = amount * 1.74;
-    this.door.scale.x = (77 / CELL) * Math.cos(angle);
-    this.door.skew.y = 0.16 * Math.sin(angle);
+    if (this.door.parent === this.box) {
+      const angle = amount * 1.74;
+      this.door.scale.x = (77 / CELL) * Math.cos(angle);
+      this.door.skew.y = 0.16 * Math.sin(angle);
+    }
     this.tray.position.set(8 + slide * 17, -26 + 7 * slide);
     this.tray.rotation = 0.11 * slide;
     this.meat.position.set(4 - 18 * slide, -28 - 38 * toss);
@@ -138,7 +191,11 @@ export class ColdCase {
     const before = ease.inQuad(1 - 2 * k);
     const drop = ease.inQuad(2 * k - 1);
     this.brace(200 + 560 * before - 200 * drop, 0.32 * wind, -0.5 * wind);
-    this.open(0, 0, 0);
+    const peek = this.prince?.visible
+      ? ease.smoothstep((k - 0.22) * 3.8) *
+        (1 - ease.smoothstep((k - 0.73) * 3.8))
+      : 0;
+    this.open(0.72 * peek, 0, 0.56 * peek);
     this.squint(wind, 0.28 + 0.72 * drop);
   }
 
@@ -180,7 +237,7 @@ export class ColdCase {
     this.squint(kick, 0.86 * kick);
     this.jaws.position.set(10 + 14 * kick, -52 + 3 * kick);
     this.jaws.rotation = -0.26 * kick;
-    this.cube.visible = k < 0.1 || k > 0.78;
+    this.cube.visible = k < 0.1 || (k > 0.78 && !this.prince?.visible);
     if (k > 0.78) this.cube.y += 22 * (1 - ease.outQuad((k - 0.78) / 0.22));
     this.chips.visible = burst > 0 && burst < 1;
     this.chips.scale.set(ease.outQuad(burst));
@@ -212,12 +269,13 @@ export class ColdCase {
     this.shot.scale.x = this.side.scale.x;
     // Toggling the active sprites twice would dirty Pixi's tree on every shot frame.
     if (phase !== 'fire') {
-      this.cube.visible = true;
+      this.cube.visible = !this.prince?.visible;
       this.chips.visible = false;
     }
     this.jaws.visible = phase === 'fire' && k >= 0.1 && k < 0.9;
     this[phase](k);
+    this.ride(phase, k);
     const fired = phase === 'fire' ? ease.linear((k - 0.1) / 0.9) : 0;
-    this.fish.swim(fired, dx * facing, dy);
+    this.fish.swim(fired, dx * facing, dy, -this.view.x * facing, this.view.y);
   }
 }

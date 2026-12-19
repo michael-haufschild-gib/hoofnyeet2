@@ -6,13 +6,15 @@ import type { CastView } from '../cast';
 import { laneDepth, laneRise } from '../players/runway';
 import type { Theatre } from '../supers/weapon';
 import { ColdCase } from './coldcase';
+import { FrogVolley } from './frogs';
 import { Sight, type Discharge } from './sight';
 
-/** The freezer stays behind the queue. Teeth and groceries fly over its heads. */
+/** The freezer stays behind the queue. Flying teeth pass under the pony’s jumping pose. */
 export class Catering {
   private readonly on: Theatre;
   private readonly cast: CastView;
   private readonly prop: ColdCase;
+  private volley?: FrogVolley;
   private readonly aim = new Sight();
   private mark = 0;
   private land = 0;
@@ -26,8 +28,8 @@ export class Catering {
     this.cast = cast;
     const prop = new ColdCase(on.art);
     prop.view.zIndex = -1;
-    on.stage.actors.addChild(prop.view);
-    on.stage.fx.addChild(prop.shot);
+    prop.shot.zIndex = 6;
+    on.stage.actors.addChild(prop.view, prop.shot);
     this.prop = prop;
   }
 
@@ -49,23 +51,30 @@ export class Catering {
       this.leaving = 0;
       this.shot = null;
       this.facing = ev.side === 1 ? -1 : 1;
+      this.volley?.clear();
+      this.prop.stock(this.on.art, !!ev.frogs);
+      if (ev.frogs) {
+        this.volley ??= new FrogVolley(this.on, this.prop.door);
+        this.volley.load(ev.frogs, this.facing, time);
+      }
       this.on.cues.play('fridge-fall');
       return;
     }
     this.place();
     this.shot = { start: time, span: ev.delay };
     const { stage } = this.on;
-    this.aim.mark(ev, this.cast, stage.fx, stage.layout.span);
+    this.aim.mark(ev, this.cast, stage.actors, stage.layout.span);
     this.facing = this.aim.x < this.prop.view.x ? -1 : 1;
     this.on.cues.play('glove-boing');
   }
 
   private bite(time: number) {
     if (!this.shot) return;
-    const k = ease.linear((time - this.shot.start) / this.shot.span);
+    const { start, span } = this.shot;
+    const k = time >= start + span ? 1 : ease.linear((time - start) / span);
     const { view } = this.prop;
     const { stage } = this.on;
-    this.aim.follow(this.cast, stage.fx);
+    this.aim.follow(this.cast, stage.actors);
     this.prop.pose(
       'fire',
       k,
@@ -79,9 +88,20 @@ export class Catering {
     }
   }
 
+  /** stepBossPhase cancels the remaining strikes after the winning tick.
+   * A capped display frame can straddle both the winning hit and a cancelled one. */
+  private settle(s: FuryState) {
+    const end = s.phase === 'clear' ? s.since : s.time;
+    this.volley?.update(end, this.prop.view);
+    if (s.phase !== 'clear') return;
+    this.volley?.clear();
+    if (this.shot && this.shot.start + this.shot.span > end) this.shot = null;
+  }
+
   update(s: FuryState, dt: number) {
     if (!this.mark) return;
-    if (s.phase === 'dead') return this.clear();
+    if (s.phase === 'dead' || (s.phase === 'clear' && this.land > s.since))
+      return this.clear();
     this.place();
     const age = s.time - this.land;
     if (age < 0)
@@ -95,6 +115,7 @@ export class Catering {
       this.opening = false;
       this.on.cues.play('fridge-land');
     }
+    this.settle(s);
     if (this.shot) return this.bite(s.time);
     if (age < OPEN_DOOR)
       return this.prop.pose('land', age / OPEN_DOOR, this.facing, 0);
@@ -106,6 +127,7 @@ export class Catering {
   }
 
   clear() {
+    this.volley?.clear();
     this.shot = null;
     this.mark = 0;
     this.prop.view.visible = false;

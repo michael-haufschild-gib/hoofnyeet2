@@ -242,7 +242,7 @@ void test('a glove or goose lands on the live flank on both slopes and the shoul
 });
 
 void test('a falling fridge opens on impact then its mackerel bites the tagged sheep through a camera turn and disappears on death', (t) => {
-  const { world, actors, sounds, state, cast, effects, render } = wire(t);
+  const { world, actors, sounds, state, cast, effects, render, pony } = wire(t);
   const drop = {
     type: 'gadget',
     id: 'fridge',
@@ -257,6 +257,8 @@ void test('a falling fridge opens on impact then its mackerel bites the tagged s
   const counter = world.getChildByLabel('fish counter', true);
   if (!fridge || !fish || !counter) assert.fail('Missing freezer or fish');
   assert.equal(fridge.visible, true);
+  assert.equal(counter.parent === actors, true);
+  assert.ok(counter.zIndex < pony.view.zIndex);
   assert.equal(counter.visible, false);
   assert.deepEqual(sounds, ['fridge-fall']);
   state.time = DROP_TIME;
@@ -291,4 +293,35 @@ void test('a falling fridge opens on impact then its mackerel bites the tagged s
   render(0);
   assert.equal(fridge.visible, false);
   assert.equal(counter.visible, false);
+});
+
+void test('a boss defeated during delivery cancels a later crash or bite without muting a landed shot', (t) => {
+  for (const end of [0.48, 0.82, 0.91]) {
+    const { state, effects, sounds, render } = wire(t);
+    const drop = {
+      type: 'gadget',
+      id: 'fridge',
+      side: 1,
+      x: 336,
+      delay: DROP_TIME,
+    } as const;
+    effects.fire(drop, 0);
+    render(0);
+    const expected = ['fridge-fall'];
+    if (end > DROP_TIME) {
+      state.time = DROP_TIME;
+      render(0.02);
+      const start = DROP_TIME + OPEN_DOOR;
+      effects.fire({ ...drop, delay: FISH_FLIGHT, target: 39 }, start);
+      expected.push('fridge-land', 'glove-boing');
+      if (end >= start + FISH_FLIGHT) expected.push('beans-squish');
+    }
+    state.phase = 'clear';
+    state.since = end;
+    delete state.freezer;
+    state.time = 1.05;
+    render(0.05);
+    render(0);
+    assert.deepEqual(sounds, expected);
+  }
 });

@@ -156,8 +156,12 @@ function onGadget(show: Show, ev: Of<'gadget'>, time: number) {
   const depth = laneDepth(show.stage.layout.span, Math.abs(ev.x));
   const x = near ? ev.side * 70 : ev.x - ev.side * depth;
   const at = toScreen(show.stage.layout, x, -165 - laneRise(depth));
-  const fish = ev.id === 'fridge' && ev.target !== undefined;
-  show.popups.show(fish ? 'FISH SLAP!' : GADGET_CRY[ev.id], at.x, at.y, {
+  let cry = GADGET_CRY[ev.id];
+  if (ev.frogs) {
+    cry = 'FROG LEGS!';
+    show.loadout.pop('frog');
+  } else if (ev.id === 'fridge' && ev.target !== undefined) cry = 'FISH SLAP!';
+  show.popups.show(cry, at.x, at.y, {
     color: 0xb8e986,
     size: 22,
   });

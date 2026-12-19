@@ -4,6 +4,7 @@ import {
   composeSkin,
   compileRig,
 } from '../../../../../packages/rig/src/index';
+import { HOGBALL } from '../halftime/hogball';
 import { BARN } from '../../rigs/barn/company';
 import { SWEETS } from '../../rigs/sweets/company';
 import { RINGS } from '../../rigs/rings/company';
@@ -54,14 +55,14 @@ interface Booking {
   plan: PlayerPlan;
 }
 
-const roles = new Map<ActorId, Booking>();
+const roles = new Map<ActorId | 'hogball', Booking>();
 const FRAMES = new Set(['0', '1', '2', '3', '4', '5']);
 
 /** Pose memory belongs to each actor. Compiled motion and skin data are shared. */
-export function booking(actor: ActorId) {
+export function booking(actor: ActorId | 'hogball') {
   const known = roles.get(actor);
   if (known) return known;
-  const plan = PERFORMERS[actor];
+  const plan = actor === 'hogball' ? HOGBALL : PERFORMERS[actor];
   if (!plan) throw new Error('No routine for ' + actor);
   const rig = compileRig(playerRig(plan), FRAMES);
   if (!rig.ok)

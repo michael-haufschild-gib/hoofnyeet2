@@ -252,6 +252,13 @@ void test('all moving props and prizes have four clear pixels around every joint
     'cast/spares',
     'cast/workshop',
     'cast/millworks',
+    'cast/haywire',
+    'cast/halftime',
+    'cast/tribunal',
+    'cast/objection',
+    'cast/lastbell',
+    'cast/wrecks',
+    'cast/ringpull',
     'cast/forelock',
     'cast/bailiffs',
     'cast/probate',
@@ -276,6 +283,13 @@ void test('all moving props and prizes have four clear pixels around every joint
       (await fs.stat('public/arcade/' + sheet + '.webp')).size < 112 * 1024,
     );
   }
+});
+
+void test('the sheep’s smile, stamp and loose veneers have clean borders on the four-cell close-up sheet', async () => {
+  assert.deepEqual(
+    await inspectCells('cast/veneers', 240, 2, 2, 0.14),
+    [480, 480],
+  );
 });
 
 void test('the nuclear cloud keeps a clear rim on all four frames within one 944 pixel sheet', async () => {

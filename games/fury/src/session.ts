@@ -18,6 +18,7 @@ import type { FuryEvent, FuryState, Side } from './sim/types/types';
 import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
 import { FrontRow } from './view/arena/stands/front-row';
+import { Harvest } from './view/farm/harvest';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
@@ -28,6 +29,7 @@ import { Acts } from './view/gear/acts';
 import { Gizmos } from './view/gear/gizmos';
 import { LOOT_ART } from './view/gear/loot';
 import { Loadout } from './view/gear/loadout';
+import { Halftime } from './view/halftime/halftime';
 import { Gore } from './view/gore';
 import { Hud } from './view/hud';
 import { Pads } from './view/pads';
@@ -71,6 +73,7 @@ export class FurySession {
   private readonly show: Show;
   private readonly specials: SpecialShow;
   private readonly wakes: DriveWakes;
+  private harvest: Harvest | null = null;
   private closed = false;
   /** Loads the level has started that have not settled yet, for `assetsIdle`. */
   private readonly pending = new Set<Promise<unknown>>();
@@ -178,6 +181,7 @@ export class FurySession {
     return {
       ...theatre,
       front: new FrontRow(stage, art, arena.crowd),
+      halftime: new Halftime(stage, art, cues),
       music: this.audio.music,
       supers,
       stunts,
@@ -227,6 +231,8 @@ export class FurySession {
     const venue = venueAt(route, stop);
     const rain = gibletsAt(stop);
     this.stage.scenery.show(venue, instant);
+    this.harvest?.dispose();
+    this.harvest = null;
     show.arena.setRealm(realm.id, venue.level);
     show.front.arrive(s, realm.id);
     show.arena.plague.active = s.muts.includes('plague');
@@ -239,6 +245,7 @@ export class FurySession {
     show.gore.wipe();
     show.lens.clear();
     show.cast.clear();
+    show.halftime.clear();
     this.wakes.clear();
     show.supers.clear();
     show.stunts.clear();
@@ -264,7 +271,9 @@ export class FurySession {
 
   /** Read a whole tick before dispatch. Both legs and SPECIAL can book the same frame. */
   handle(s: FuryState, events: readonly FuryEvent[]) {
+    this.show.halftime.read(s, events);
     this.show.front.read(s, events);
+    if (events.length) this.harvest?.read(this.show, s, events);
     for (const ev of events) this.direct(s, ev);
   }
 
@@ -308,6 +317,7 @@ export class FurySession {
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
     show.cast.update(s, renderTime, dt, layout.span);
+    show.halftime.pose(renderTime);
     this.wakes.update(s, renderTime, layout.span);
     const turn = taps.length > 0 ? this.leanIntoPress(s, taps) : null;
     show.pony.update(s, s.time, dt, layout.zoom, turn);
@@ -341,13 +351,20 @@ export class FurySession {
     );
     if (this.stage.frame(dt, show.arena.scroll))
       this.art.keepTrip(s.route, s.stop);
+    const mill = this.stage.scenery.live?.mill;
+    if (mill) {
+      this.harvest ??= new Harvest(show, mill);
+      this.harvest.frame(show, renderTime);
+    }
   }
 
   /** Frees the views and their layers; the renderer, the art and the sounds stay. */
   dispose() {
     if (this.closed) return;
     this.closed = true;
+    this.harvest?.dispose();
     this.show.supers.clear();
+    this.show.halftime.clear();
     this.show.gore.dispose();
     this.show.arena.dispose();
     this.stage.dispose();

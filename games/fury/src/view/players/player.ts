@@ -14,6 +14,7 @@ import { type ActorId, isBank } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
 import type { HatSpot } from '../gear/tinhats';
 import type { FuryArt } from '../art';
+import { hogballKit } from '../halftime/hogball';
 import { wardrobe } from './pages';
 import { booking } from './roles';
 
@@ -44,8 +45,8 @@ export class Player {
   readonly contact = { x: 0, y: 0 };
   readonly muzzle = { x: 0, y: 0 };
 
-  constructor(actor: ActorId, art: FuryArt) {
-    const parts = wardrobe(art, actor);
+  constructor(actor: ActorId | 'hogball', art: FuryArt) {
+    const parts = actor === 'hogball' ? hogballKit(art) : wardrobe(art, actor);
     this.role = booking(actor);
     const { rig, skin, plan } = this.role;
     this.view.label = actor;

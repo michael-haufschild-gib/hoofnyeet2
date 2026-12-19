@@ -350,8 +350,9 @@ export class FuryArt {
     );
   }
 
-  /** A detachable body part on a four-column costume sheet. */
+  /** The close-up smile needs larger cells than the four-column costume sheets. */
   cutout(page: PartSheet, index: number) {
+    if (page === 'veneers') return this.cell(costumePath(page), 240, 2, index);
     return this.cell(costumePath(page), 144, 4, index);
   }
 

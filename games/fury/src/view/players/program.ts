@@ -37,7 +37,10 @@ export type PartSheet =
   | 'forelock'
   | 'tongues'
   | 'spares'
+  | 'halftime'
   | 'millworks'
+  | 'haywire'
+  | 'veneers'
   | 'spacing'
   | 'workshop'
   | 'tribunal'
@@ -109,6 +112,7 @@ function headliner(paths: Set<string>, actor: BossActor) {
 
 function bringGuests(paths: Set<string>, stop: number) {
   if (stop > 0) paths.add(costumePath('spares'));
+  if (stop >= 2) paths.add(costumePath('halftime'));
   if (stop >= RIDERS_FROM) paths.add(costumePath(riderPage(stop)));
   if (stop >= 2 && stop % 2 === 0) {
     paths.add(sheetPath('skill-acts'));
@@ -173,6 +177,8 @@ function scenery(paths: Set<string>, { id, level }: Venue) {
   if (id === 'afterlife') paths.add(DUCK_FLOAT);
   if (id === 'farm') {
     paths.add(costumePath('millworks'));
+    paths.add(costumePath('haywire'));
+    paths.add(costumePath('veneers'));
     paths.add(FARM_CLOUDS);
   }
 }

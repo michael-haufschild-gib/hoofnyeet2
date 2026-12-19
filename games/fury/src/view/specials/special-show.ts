@@ -52,7 +52,8 @@ export function stageSpecial(
     title: card.name,
     sub: card.cry,
     color: GOLD,
-    span: 1.15,
+    // Give the first clap time to show both palms above the smoke.
+    span: s.stop === 0 && event.id === 'quake' ? 0.93 : 1.15,
   });
   show.pony.burst(0.22);
   show.stage.zoomPunch(0.045);

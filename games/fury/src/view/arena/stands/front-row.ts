@@ -162,6 +162,11 @@ export class FrontRow {
       for (const p of this.held.row) if (p.side === side) p.whip(time);
   }
 
+  /** The mill replaces one paid post. The other lane still has its own drive. */
+  wheel(side: Side, uid: number) {
+    return this.posts[side]?.wheel(uid) ?? null;
+  }
+
   private earn(time: number, hit: Hit, events: readonly FuryEvent[]) {
     const side = hit.side;
     const dead = fallen(events, hit.uid);

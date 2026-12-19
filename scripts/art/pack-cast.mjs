@@ -67,6 +67,7 @@ async function pack(name) {
 }
 
 function dimensions(name) {
+  if (name === 'veneers') return [2, 2, 240];
   if (name === 'fallout') return [2, 2, 472];
   if (name === 'reactions') return [3, 2, 192];
   return [4, 3, 144];

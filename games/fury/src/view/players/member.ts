@@ -14,6 +14,7 @@ import {
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
+import { shootsHoops } from '../halftime/hogball';
 import { Headliner } from '../headliners/headliner';
 import { enterStage, fitHeadliner } from '../headliners/dais';
 import { SunDisc } from '../fx/sun';
@@ -32,13 +33,14 @@ function loadFor(s: FuryState, e: Enemy) {
   return null;
 }
 
-function picture(e: Enemy, art: FuryArt) {
+function picture(e: Enemy, art: FuryArt, stop: number) {
   const actor = e.actor;
   if (e.kind === 'boss' && hasAct(actor)) {
     const ammo = bossAmmo(actor);
     const round = PERFORMERS[ammo] ? new Player(ammo, art) : art.actor(ammo);
     return new Headliner(actor, art.headliner(actor), round, art);
   }
+  if (shootsHoops(stop, actor)) return new Player('hogball', art);
   if (PERFORMERS[actor]) return new Player(actor, art);
   return new Sprite(art.actor(actor));
 }
@@ -72,7 +74,7 @@ export class CastMember {
     this.def = actorDef(e.actor);
     this.undead = undead;
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
-    const player = held ?? this.disc?.view ?? picture(e, art);
+    const player = held ?? this.disc?.view ?? picture(e, art, s.stop);
     this.player = player;
     this.sprite = 'view' in player ? player.view : player;
     if (player instanceof Sprite) player.anchor.set(0.5);

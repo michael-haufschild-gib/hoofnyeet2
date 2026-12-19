@@ -8,6 +8,7 @@ import type { Acts } from './gear/acts';
 import type { Gizmos } from './gear/gizmos';
 import type { Loadout } from './gear/loadout';
 import type { CastView } from './cast';
+import type { Halftime } from './halftime/halftime';
 import type { Gore } from './gore';
 import type { Hud } from './hud';
 import type { Pads } from './pads';
@@ -26,6 +27,7 @@ export interface Show {
   stage: FuryStage;
   arena: Arena;
   front: FrontRow;
+  halftime: Halftime;
   art: FuryArt;
   cast: CastView;
   gore: Gore;

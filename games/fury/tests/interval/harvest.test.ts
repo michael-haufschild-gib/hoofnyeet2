@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import type { FuryAction } from '../../src/sim/def';
+import { Litter } from '../../src/view/arena/litter';
+import { Radar } from '../../src/view/arena/radar';
+import { Harvest } from '../../src/view/farm/harvest';
+import { Windmill } from '../../src/view/scenery/windmill';
+import type { Show } from '../../src/view/show';
+import { marchingSheep } from '../combat/entrants';
+import { fenceSeats, standsLayout } from '../controls/stand-fixture';
+
+async function farm(t: TestContext, hits = 0) {
+  const { art, s, play, stage, row } = await fenceSeats(t, hits);
+  await art.prepareStop(s.route, 0);
+  const root = new Litter().view;
+  const air = new Litter().view;
+  const screen = new Litter().view;
+  const mill = new Windmill(art);
+  const radar = new Radar(art, () => 0.2);
+  const sounds: string[] = [];
+  const notes: string[] = [];
+  radar.onTicket = (speed, text) => notes.push(speed + ' ' + text);
+  root.addChild(mill.view, air, screen);
+  stage.back.addChild(radar.view);
+  const scene = { ...stage, air, screen };
+  const show = {
+    stage: scene,
+    front: row,
+    art,
+    pony: { bodyX: 5, bodyY: -58 },
+    arena: { radar },
+    cues: { play: (name: string) => sounds.push(name) },
+  } as unknown as Show;
+  const harvest = new Harvest(show, mill);
+  mill.fit(1368, 912, 0.65, 500);
+  const seek = (time: number) => {
+    mill.frame(time);
+    harvest.frame(show, time);
+  };
+  const step = (...actions: FuryAction[]) => {
+    const events = play(...actions);
+    if (events.length) harvest.read(show, s, events);
+    radar.update(s.time, 1 / 120, 0);
+    seek(s.time);
+    return events;
+  };
+  const place = (label: string) => {
+    const view =
+      stage.decor.getChildByLabel(label, true) ??
+      stage.fx.getChildByLabel(label, true) ??
+      root.getChildByLabel(label, true);
+    if (!view) throw new Error('Missing ' + label);
+    return view;
+  };
+  t.after(() => {
+    if (!mill.view.destroyed) harvest.dispose();
+    root.destroy({ children: true, context: true, style: true });
+  });
+  return {
+    s,
+    stage: scene,
+    place,
+    mill,
+    seek,
+    step,
+    harvest,
+    sounds,
+    radar,
+    notes,
+  };
+}
+
+void test('a GOOD on the first sheep spins the cloth one quarter turn and a later swing sprays forty teeth exactly once', async (t) => {
+  const { s, mill, seek, step, place, sounds } = await farm(t);
+  marchingSheep(s, 0.105, -1);
+  seek(0);
+  const first = mill.rotor.rotation;
+  const events = step('L');
+  assert.ok(events.some((e) => e.type === 'hit' && e.grade === 'good'));
+  for (let i = 0; i < 70; i++) step();
+  assert.ok(Math.abs(mill.rotor.rotation - first + Math.PI / 2) < 0.0001);
+  assert.equal(place('hoofprint').visible, true);
+  assert.equal(place('the good teeth').visible, true);
+  assert.equal(place('the getaway').children.length, 4);
+  const smile = place('dental work');
+  assert.equal(smile.children.filter((x) => x.visible).length, 1);
+  step('R');
+  for (let i = 0; i < 6; i++) step();
+  assert.equal(smile.children.filter((x) => x.visible).length, 41);
+  assert.equal(place('the real teeth').visible, true);
+  assert.deepEqual(sounds, ['veneers']);
+  for (let i = 0; i < 84; i++) step();
+  assert.equal(smile.visible, false);
+  assert.deepEqual(sounds, ['veneers']);
+});
+
+void test('the busier launch takes the real rotor once and the other post still bowls its own sheep', async (t) => {
+  const { s, mill, step, stage, place, sounds, seek } = await farm(t, 5);
+  const left = marchingSheep(s, 0, -1);
+  const right = marchingSheep(s, 0, 1);
+  marchingSheep(s, 0.63, 1);
+  marchingSheep(s, 0.92, 1);
+  const opened = step('S');
+  const launches = opened.flatMap((e) => (e.type === 'launch' ? [e.uid] : []));
+  assert.deepEqual(launches, [right.uid, left.uid]);
+  assert.equal(mill.rotor.parent, place('runaway mill'));
+  assert.equal(mill.hen.bird.parent, place('chicken cannon'));
+  assert.equal(mill.hen.view.visible, false);
+  const poles = stage.fx.getChildrenByLabel('runaway plank', true);
+  assert.deepEqual(
+    poles.map((p) => p.visible),
+    [false, true],
+  );
+  for (let i = 0; i < 15; i++) step();
+  assert.ok(mill.rotor.x > 0);
+  stage.layout = standsLayout(844, 390);
+  for (let i = 0; i < 24; i++) step();
+  seek(s.time);
+  assert.deepEqual(sounds, ['axle', 'applause']);
+  const [a, b] = stage.air.getChildrenByLabel('black cat hand', true);
+  if (!a || !b) throw new Error('lost a hand');
+  assert.ok(
+    Math.abs(a.getGlobalPosition().x - b.getGlobalPosition().x) <
+      stage.layout.width * 0.09,
+  );
+  for (let i = 0; i < 46; i++) step();
+  assert.equal(place('sheep print').visible, true);
+  assert.equal(stage.air.getChildrenByLabel('still kicking', true).length, 8);
+  assert.equal(s.tally.lastSpecial?.uses, 1);
+  assert.deepEqual(sounds, ['axle', 'applause']);
+  seek(1.9);
+  assert.equal(place('runaway mill').visible, false);
+  assert.equal(place('barn cat').visible, false);
+});
+
+void test('a missed Assquake leaves the mill intact and both hands clean without spending a charge', async (t) => {
+  const { s, mill, step, place } = await farm(t, 5);
+  step('S');
+  for (let i = 0; i < 87; i++) step();
+  assert.equal(mill.rotor.parent, mill.axle);
+  assert.equal(place('sheep print').visible, false);
+  assert.equal(place('chicken cannon').visible, false);
+  assert.equal(s.tally.lastSpecial, undefined);
+});
+
+void test('ordinary kicks tear the mill down on the last kill and send the perched hen through the live speed camera', async (t) => {
+  const { s, mill, step, place, sounds, notes, radar } = await farm(t);
+  s.enemies.length = 0;
+  marchingSheep(s, 0, -1);
+  step('L');
+  assert.equal(s.phase, 'lull');
+  assert.equal(place('runaway mill').visible, true);
+  for (let i = 0; i < 150; i++) step();
+  assert.equal(s.wave, 1);
+  assert.equal(mill.hen.bird.x, 5);
+  assert.equal(mill.hen.bird.y, -102);
+  const wing = mill.hen.bird.children[1];
+  const turn = wing?.rotation;
+  step('R');
+  for (let i = 0; i < 24; i++) step();
+  assert.notEqual(wing?.rotation, turn);
+  assert.deepEqual(notes, ['1,024 KM/H POULTRY IN MOTION']);
+  assert.equal(sounds.filter((id) => id === 'axle').length, 1);
+  assert.equal(sounds.filter((id) => id === 'scold-glass').length, 1);
+  for (let i = 0; i < 120; i++) step();
+  assert.equal(place('chicken cannon').visible, false);
+  assert.equal(radar.head.x, 0);
+  assert.equal(radar.head.y, -196);
+});
+
+void test('leaving the Farm in mid flight retires both borrowed props and every glass piece', async (t) => {
+  const { s, step, stage, place, harvest, mill } = await farm(t, 5);
+  marchingSheep(s, 0, 1);
+  step('S');
+  const glass = place('dental work');
+  const hand = place('black cat hand');
+  harvest.dispose();
+  assert.equal(mill.rotor.destroyed, true);
+  assert.equal(mill.hen.bird.destroyed, true);
+  assert.equal(glass.destroyed, true);
+  assert.equal(hand.destroyed, true);
+  assert.equal(stage.decor.getChildByLabel('runaway mill'), null);
+  mill.view.destroy({ children: true, context: true });
+});

@@ -52,6 +52,10 @@ function bankrupt(show: Show, toy: Player) {
     body.scale.set(w * (1 - 0.55 * wind), h * (1 + 0.35 * wind));
     body.alpha = 1 - wind * wind;
   });
+  bankCoins(show, x, y);
+}
+
+function bankCoins(show: Show, x: number, y: number) {
   shower(show, show.art.cutout('spares', 11), x, y, 5, 38);
   shower(show, show.art.actor('piggy', 3), x, y, 8, 39);
   show.cues.play('kill-pinata', show.roll());
@@ -59,21 +63,25 @@ function bankrupt(show: Show, toy: Player) {
   show.stage.shake(0.42);
 }
 
-/** Both sets of jaws reach the rendezvous even if the second kick was a quarter second late. */
+/** Spring out from under the roosters so the beaks meet above the teeth. */
 function smooch(show: Show, toy: Player, side: Side) {
   const body = toy.view;
   const x = body.x,
     y = body.y;
-  show.extras.play(0.72, body, (k) => {
+  const w = body.scale.x,
+    h = body.scale.y;
+  show.extras.play(0.53, body, (k) => {
     const close = ease.outCubic(k * 5);
-    const spit = ease.smoothstep((k - 0.57) / 0.43);
+    const spit = ease.outQuad((k - 0.28) / 0.72);
+    const squeeze = 1 - 0.28 * close - 0.15 * spit;
     toy.flail(3.2 * k);
+    body.scale.set(w * squeeze, h * squeeze);
     body.position.set(
-      x + (side * 42 - x) * close + spit * 270 * side,
-      y - (200 + y) * close - 90 * spit * (1 - spit) + 260 * spit * spit,
+      x + (side * 29 - x) * close + spit * 326 * side,
+      y - (132 + y) * close - 60 * spit * (1 - spit) + 184 * spit * spit,
     );
-    body.rotation = side * (Math.sin(k * 14) * 0.14 + spit * 5);
-    body.alpha = Math.min(1, (1 - k) * 4);
+    body.rotation = side * (Math.sin(k * 14) * 0.14 + spit * 6);
+    body.alpha = Math.min(1, (1 - k) * 3);
   });
 }
 
@@ -126,7 +134,11 @@ function scatter(show: Show, toy: Player, ev: Prize) {
 export function prizeFlight(show: Show, ev: Prize) {
   const toy = show.cast.release(ev.uid);
   if (!toy) return;
-  if (isBank(ev.actor)) return bankrupt(show, toy);
+  if (isBank(ev.actor)) {
+    if (!show.halftime.dunk(ev.uid, toy, (x, y) => bankCoins(show, x, y)))
+      bankrupt(show, toy);
+    return;
+  }
   if (ev.actor === 'braces' || ev.actor === 'frenchie')
     return smooch(show, toy, ev.side);
   if (ev.actor === 'gutterBall' && ev.grade === 'perfect')
@@ -135,12 +147,12 @@ export function prizeFlight(show: Show, ev: Prize) {
 }
 
 function hickey(show: Show) {
-  const kiss = pictureOf(show.art.actor('braces', 2), 130);
+  const kiss = pictureOf(show.art.actor('braces', 2), 65);
   const base = kiss.scale.x;
-  show.extras.play(0.62, kiss, (k) => {
+  show.extras.play(0.37, kiss, (k) => {
     const pop = ease.outCubic((k - 0.15) * 6);
     const stretch = Math.sin(k * 16);
-    kiss.position.set(0, -202 - 18 * k);
+    kiss.position.set(0, -128 + 49 * ease.inQuad(k));
     kiss.scale.set(
       base * pop * (1 + 0.24 * stretch),
       base * pop * (1 - 0.22 * stretch),
@@ -148,10 +160,10 @@ function hickey(show: Show) {
     kiss.rotation = 0.22 * stretch;
     kiss.alpha = Math.min(1, 4 * (1 - k));
   });
-  shower(show, show.art.cutout('spares', 7), 0, -180, 5, 39);
-  const molar = pictureOf(show.art.actor('gutterBall', 2), 64);
+  shower(show, show.art.cutout('spares', 7), 0, -128, 5, 30);
+  const molar = pictureOf(show.art.actor('gutterBall', 2), 46);
   show.extras.play(0.89, molar, (k) => {
-    molar.position.set(Math.sin(k * 11) * 39, -180 - k * 240);
+    molar.position.set(-321 * ease.outQuad(k), -126 - k * 202);
     molar.rotation = Math.sin(k * 14) * 0.62;
     molar.alpha = Math.min(1, 3 * (1 - k));
   });

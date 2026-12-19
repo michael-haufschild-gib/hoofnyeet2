@@ -7,11 +7,13 @@ import { FlywheelHen, millPart } from './sails';
 export class Windmill {
   readonly view = new Container({ label: 'borrowed farm' });
   private readonly tower = new Container({ label: 'mill' });
-  private readonly rotor = new Container({ label: 'capstan' });
+  readonly axle = new Container({ label: 'axle' });
+  readonly rotor = new Container({ label: 'capstan' });
+  readonly hen: FlywheelHen;
+  driven = false;
   private readonly vane = new Container({ label: 'weathercock' });
   private readonly arrow = new Container();
   private readonly rooster: Sprite;
-  private readonly hen: FlywheelHen;
 
   constructor(art: FuryArt) {
     this.hen = new FlywheelHen(art);
@@ -21,8 +23,7 @@ export class Windmill {
       .ellipse(-6, 104, 51, 5)
       .fill({ color: 0x36391b, alpha: 0.33 });
     const paint = millPart(art, 0, 77, 34);
-    const front = new Container();
-    front.scale.x = 0.94;
+    this.axle.scale.x = 0.94;
     for (let i = 0; i < 4; i++) {
       const sail = millPart(art, 1, 72, 145);
       sail.rotation = (i * Math.PI) / 2;
@@ -31,8 +32,8 @@ export class Windmill {
     }
     const hub = millPart(art, 2);
     hub.scale.set(0.17);
-    front.addChild(this.rotor, hub, this.hen.view);
-    this.tower.addChild(shade, paint, front);
+    this.axle.addChild(this.rotor, hub, this.hen.view);
+    this.tower.addChild(shade, paint, this.axle);
     const post = millPart(art, 5, 72, 138);
     post.scale.set(0.68);
     this.rooster = millPart(art, 3, 72, 138);
@@ -60,8 +61,8 @@ export class Windmill {
     const wind =
       t * 1.34 - 0.27 * Math.sin(t * 1.37) - 0.17 * Math.sin(2.57 * t);
     const angle = wind + Math.PI * 3;
-    this.rotor.rotation = angle;
-    this.hen.frame(angle, t);
+    if (!this.driven) this.rotor.rotation = angle;
+    if (this.hen.view.visible) this.hen.frame(this.rotor.rotation, t);
     this.arrow.scale.x = Math.tanh(3.2 * Math.cos(t * 0.92 + 0.5));
     this.arrow.rotation = 0.052 * Math.sin(t * 2.93);
     this.rooster.rotation =

@@ -87,6 +87,13 @@ export class FlyingPost {
     if (killed) this.passengers.push({ uid: ev.uid, at: time, carried: null });
   }
 
+  /** Give the mill this drive's exact pin, leaving the real bodies on it. */
+  wheel(uid: number) {
+    if (this.id !== uid) return null;
+    this.tip.visible = false;
+    return this.tip;
+  }
+
   /** Pin the struck rig to its own impact, including on frames spanning several collisions. */
   take(uid: number, skin: Remains) {
     for (const place of this.passengers) {

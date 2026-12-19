@@ -16,7 +16,7 @@ const STEP = 1.95;
 /** A chicken keeps trying to eat the grain stuck to a sail. She almost has it. */
 export class FlywheelHen {
   readonly view = new Container({ label: 'free range' });
-  private readonly bird = new Container({ label: 'hen' });
+  readonly bird = new Container({ label: 'hen' });
   private readonly wing: Sprite;
   private readonly feather: Sprite;
 
@@ -34,7 +34,7 @@ export class FlywheelHen {
 
   /** The ride and its take-off share the sail's angle and tangential velocity. */
   frame(angle: number, time: number) {
-    const phase = angle % (2 * TAU);
+    const phase = ((angle % (2 * TAU)) + 2 * TAU) % (2 * TAU);
     const flight = phase - RIDE;
     if (flight < 0) this.ride(phase);
     else if (flight < JUMP) this.fly(flight / JUMP);
@@ -60,6 +60,11 @@ export class FlywheelHen {
     this.bird.position.set(-94 * Math.sin(phase), 94 * Math.cos(phase));
     this.bird.rotation = phase - 0.12 * Math.sin(phase * 4);
     this.bird.scale.x = 0.26;
+  }
+
+  /** The hen still tries to fly once her perch has gone through the crowd. */
+  flap(time: number) {
+    this.wing.rotation = 0.25 + 0.94 * Math.sin(34 * time);
   }
 
   private fly(k: number) {

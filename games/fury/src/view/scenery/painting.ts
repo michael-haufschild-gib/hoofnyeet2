@@ -138,6 +138,11 @@ export class Painting {
   private time = 0;
   private wrecked = false;
 
+  /** The neighbour on the far side of the seam never supplies another wheel. */
+  get mill() {
+    return this.main.details instanceof Windmill ? this.main.details : null;
+  }
+
   constructor(picture: Texture, art: FuryArt, venue: Venue, fade: number) {
     this.scene = venue;
     this.fade = fade;

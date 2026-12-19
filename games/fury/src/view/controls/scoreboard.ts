@@ -74,6 +74,48 @@ export function fitScoreboard(view: ViewportInfo, ui: number) {
   return { ...board, bout };
 }
 
+/** A live bank crosses the centre. Keep the opening in one place until the first volley ends. */
+function bankWings(
+  board: ReturnType<typeof fitScoreboard>,
+  ui: number,
+  cx: number,
+  zoom: number,
+  ground: number,
+) {
+  // Leave room for Brunnhilde at full stretch, plus the camera punch.
+  const rail = board.bottom + 6 * ui;
+  const ceiling = ground - 420 * zoom;
+  if (ceiling - rail >= 84 * ui) {
+    const overhead = {
+      left: board.left,
+      right: board.right,
+      top: rail,
+      bottom: Math.min(ceiling, rail + 126 * ui),
+    };
+    return { left: overhead, right: overhead, duet: overhead };
+  }
+  const gap = 101 * zoom;
+  const { flank, statusY, right } = board.bout;
+  const top = statusY - 10 * ui;
+  const tall = 69 * ui;
+  const single = { top, bottom: top + tall };
+  const edge = Math.min(right - 80 * ui, Math.max(right - flank, cx + gap));
+  const end = Math.max(
+    board.left + 80 * ui,
+    Math.min(board.left + flank, cx - gap),
+  );
+  return {
+    left: { ...single, left: board.left, right: end },
+    right: { ...single, left: edge, right },
+    duet: {
+      left: edge,
+      right,
+      top: top + 31 * ui,
+      bottom: top + 31 * ui + tall,
+    },
+  };
+}
+
 /** The pony reaches 245 world units above the track in mid-Assquake. */
 const JUMP = 252;
 
@@ -146,6 +188,7 @@ export function fitSky(
     right,
     bout,
     ring,
+    wings: bankWings(board, ui, cx, zoom, ground),
     opening: {
       ...bout,
       bottom: split ? Math.max(bottom, ground - 198 * zoom) : bottom,

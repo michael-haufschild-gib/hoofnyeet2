@@ -8,6 +8,7 @@ import {
 } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import { ringLettering } from './controls/print';
+import { isBank } from '../sim/content/roster';
 import type { Enemy, FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
@@ -73,8 +74,24 @@ function openingBeat(s: FuryState, expected: number, portrait: boolean) {
   return !portrait && crowded ? 'stunt' : 'title';
 }
 
-function headlineArea(s: FuryState, layout: Layout, introducing: boolean) {
+type Wing = keyof Layout['sky']['wings'];
+
+/** Use the empty nameplate, or the gap under the far plate at a double bill. */
+function bankBill(s: FuryState, billing: Card['billing']): Wing | null {
+  if (!billing || !s.enemies.some((e) => isBank(e.actor))) return null;
+  if (billing === 2) return 'duet';
+  const boss = s.enemies.find((e) => e.kind === 'boss');
+  return boss?.side === 1 ? 'left' : 'right';
+}
+
+function headlineArea(
+  s: FuryState,
+  layout: Layout,
+  introducing: boolean,
+  wing: Wing | null,
+) {
   if (s.phase !== 'boss') return layout.sky;
+  if (introducing && wing) return layout.sky.wings[wing];
   if (introducing && !s.meter.special && !layout.portrait)
     return layout.sky.opening;
   return introducing ? layout.sky.bout : layout.sky.ring;
@@ -90,6 +107,7 @@ export class Banner {
   private readonly sub: BitmapText;
   private readonly hint = new SideHint(line(34));
   private card: Card | null = null;
+  private wing: Wing | null = null;
   private area: Layout['sky']['bout'] | null = null;
   private age = 0;
   private span = 0;
@@ -119,6 +137,7 @@ export class Banner {
     }
     this.card = card;
     this.area = null;
+    this.wing = null;
     this.title.tint = card.color ?? 0xffffff;
     this.age = 0;
     this.span = card.span ?? 1.6;
@@ -143,6 +162,7 @@ export class Banner {
   /** On shallow stages the opening stunt crosses the title's entire lane. */
   private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
     if (stunt && this.card?.minor) this.age = this.span;
+    if (this.age === 0) this.wing = bankBill(s, this.card?.billing);
     if (this.age < this.span && this.card?.billing) {
       const beat = openingBeat(s, this.card.billing, portrait);
       if (beat === 'stunt' && !this.openingStrike) {
@@ -199,6 +219,7 @@ export class Banner {
     const sub = opening ? 0 : Math.min(42 * layout.ui, room * 0.29);
     const size = Math.min((opening ? 92 : 122) * layout.ui, room - sub);
     const scale = Math.min(size / ink.height, width / ink.width);
+    const tall = this.wing ? Math.min(size / ink.height, scale * 1.32) : scale;
     const arrive = 1 - ease.outCubic(age / 0.14);
     const squash = Math.max(0, 1 - Math.abs(age - 0.095) * 12);
     const until = opening ? 0.48 : this.span;
@@ -206,11 +227,14 @@ export class Banner {
     const x = (sky.left + sky.right) / 2;
     const y = sky.top + (room - sub) / 2;
     mark.alpha = fade;
-    mark.position.set(x - 0.11 * width * arrive, y);
+    mark.position.set(
+      x - (this.wing === 'left' ? -1 : 1) * 0.11 * width * arrive,
+      y,
+    );
     mark.rotation = -0.16 * arrive + squash * 0.033;
     mark.scale.set(
       scale * (0.94 - 0.46 * arrive + squash * 0.06),
-      scale * (0.97 - 0.23 * arrive - squash * 0.21),
+      tall * (0.97 - 0.23 * arrive - squash * 0.21),
     );
     if (!sub) return;
     this.wrap(sky, layout.ui);
@@ -237,7 +261,7 @@ export class Banner {
     this.sub.text =
       area.bottom - area.top < 60 * ui && !this.introducing
         ? sub
-        : splitCallout(sub, width / 7);
+        : splitCallout(sub, width / (this.wing ? 9 : 7));
     this.area = area;
   }
 
@@ -250,7 +274,7 @@ export class Banner {
     this.hint.view.visible = !live && s.tutorial && this.hint.teach(s);
     if (!live && !this.hint.view.visible) return;
     const { ui } = layout;
-    const sky = headlineArea(s, layout, this.introducing);
+    const sky = headlineArea(s, layout, this.introducing, this.wing);
     if (live && this.card?.ink && (!this.card.billing || this.openingStrike)) {
       this.title.visible = false;
       this.sub.visible = false;

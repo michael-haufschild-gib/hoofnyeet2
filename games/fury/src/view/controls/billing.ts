@@ -18,7 +18,7 @@ const CHALLENGES: Record<BossActor, readonly [string, string]> = {
   mothership: ['DAIRY RAID!', 'PUNT THE CHEESE'],
   reaper: ['CATCH, BITCH!', 'KICK THE FLOWERS BACK'],
   lobster: ['PULL THE PLUG!', 'BOOT IT BACK'],
-  turkey: ['NO LEFTOVERS!', 'RETURN THE TOMATO'],
+  turkey: ['NO LEFTOVERS!', 'RETURN THE BROCCOLI'],
   boar: ['DOUBLE TROUBLE', 'ONE FOR EACH HOOF'],
   diva: ['DUET FROM HELL', 'RING BOTH BELLS'],
   appendix: ['OPEN UP!', 'KICK THE TOOTH BACK'],

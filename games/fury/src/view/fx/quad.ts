@@ -11,13 +11,20 @@ import {
  * stripes and the Sun's fire noise stable along a long arc.
  */
 export function centredEffect(
-  label: 'solar-disc' | 'plasma' | 'accretion' | 'torn-sky' | 'combat-ink',
+  label:
+    | 'solar-disc'
+    | 'plasma'
+    | 'accretion'
+    | 'torn-sky'
+    | 'combat-ink'
+    | 'sky-strip',
   fragment: string,
   resources: NonNullable<ShaderFromResources['resources']>,
+  preferredFragmentPrecision: 'highp' | 'mediump' = 'highp',
 ) {
   const geometry = unitQuad(-0.5, -0.5);
   const shader = Shader.from({
-    gl: { vertex: MESH_VERTEX, fragment, preferredFragmentPrecision: 'highp' },
+    gl: { vertex: MESH_VERTEX, fragment, preferredFragmentPrecision },
     resources,
   });
   const mesh = new Mesh({ label, geometry, shader });

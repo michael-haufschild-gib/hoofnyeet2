@@ -17,13 +17,11 @@ import type { Venue } from '../../sim/content/venues';
 import { Flock, type FlockKind } from '../scenery/flock';
 import { Painting } from '../scenery/painting';
 import { waterReady } from '../scenery/water';
-import { Color, Container, Texture } from 'pixi.js';
-import {
-  definePass,
-  type GpuScope,
-  ParallaxBackdrop,
-  PASS_GLSL,
-  type RenderHost,
+import { Container, Texture } from 'pixi.js';
+import { SkyStrip } from '../fx/sky-strip';
+import type {
+  GpuScope,
+  RenderHost,
 } from '../../../../../packages/render/src/index';
 import type { RealmId } from '../../sim/content/realms';
 
@@ -73,77 +71,11 @@ const DEPTH = { painting: 0.08, clouds: 0.1, flock: 0.14, haze: 0.3 } as const;
 
 /** Seconds a new world takes to fade in over the old one. */
 const FADE_S = 0.6;
-/** px the cloud and haze strips reach past either side of the screen, for the shake. */
-const BLEED = 48;
 /** Share of the lane's headroom the haze reaches above the top of the lane. */
 const HAZE_RISE = 0.35;
-/**
- * Fury's sky strip: fbm wisps in uTint at most uAlpha strong. uShape holds
- * the noise's x and y frequency a px and how fast it evolves a second; uBand
- * the shares of the strip's height it fades in by and out from, then the
- * noise level where it starts and where it is full. uScroll moves it, uTime
- * evolves it. The cheap tier draws one octave; from tier 2 it is off.
- */
-const SKY_STRIP = definePass({
-  id: 'fury-sky-strip',
-  essential: false,
-  glsl: `${PASS_GLSL.hash}${PASS_GLSL.noise}uniform float uTime;
-uniform float uScroll;
-uniform vec3 uTint;
-uniform float uAlpha;
-uniform vec4 uShape;
-uniform vec4 uBand;
-void main() {
-  float cover = texture(uTexture, vTextureCoord).a;
-  vec2 px = vUnit * vSize.xy;
-  vec2 p = vec2(px.x - uScroll, px.y) * uShape.xy + vec2(0.0, uTime * uShape.z);
-#ifdef KILN_CHEAP
-  float n = noise(p) * 0.9;
-#else
-  float n = fbm(p);
-#endif
-  float body = smoothstep(0.0, uBand.x, vUnit.y) * (1.0 - smoothstep(uBand.y, 1.0, vUnit.y));
-  float a = smoothstep(uBand.z, uBand.w, n) * body * uAlpha;
-  finalColor = vec4(uTint * a, a) * cover;
-}
-`,
-  uniforms: {
-    uTime: { value: 0, type: 'f32' },
-    uScroll: { value: 0, type: 'f32' },
-    uTint: { value: new Float32Array([1, 1, 1]), type: 'vec3<f32>' },
-    uAlpha: { value: 0, type: 'f32' },
-    uShape: { value: new Float32Array(4), type: 'vec4<f32>' },
-    uBand: { value: new Float32Array(4), type: 'vec4<f32>' },
-  },
-  mode: (tier) => (tier === 0 ? 'full' : tier === 1 ? 'cheap' : 'off'),
-});
 
-/** How a sky strip is shaped (SKY_STRIP's uShape and uBand), how deep it sits and how fast it drifts on its own, in px a second. */
-interface StripLook {
-  readonly shape: readonly number[];
-  readonly band: readonly number[];
-  readonly depth: number;
-  readonly drift: number;
-}
-
-/** Long wisps high in the sky, slowly changing shape as they drift. */
-const CLOUDS: StripLook = {
-  shape: [0.0032, 0.009, 0.006, 0],
-  band: [0.16, 0.6, 0.42, 0.74],
-  depth: DEPTH.clouds,
-  drift: 7,
-};
-
-/** A soft, still band over the horizon that moves only when the track rolls. */
-const HAZE: StripLook = {
-  shape: [0.0022, 0.006, 0, 0],
-  band: [0.45, 0.86, -0.5, 1.3],
-  depth: DEPTH.haze,
-  drift: 0,
-};
-
-/** What the scenery is drawn with: the render host's scopes, its quality tier and its passes. */
-export type SceneryHost = Pick<RenderHost, 'scope' | 'quality' | 'passes'>;
+/** The current drawing surface sets the sky's clip and pixel grid. */
+export type SceneryHost = Pick<RenderHost, 'scope' | 'quality' | 'renderer'>;
 
 /** The part of games/fury/src/view/stage.ts#Layout the scenery is fitted to, in CSS px. */
 export interface SceneryFit {
@@ -155,37 +87,16 @@ export interface SceneryFit {
   readonly zoom: number;
 }
 
-/** A sky strip shaped by `look` in `color` at most `alpha` strong, one ParallaxBackdrop owned by `scope`. */
-function skyStrip(
-  host: SceneryHost,
-  scope: GpuScope,
-  look: StripLook,
-  color: number,
-  alpha: number,
-) {
-  const pass = host.passes.use(SKY_STRIP, scope);
-  pass.uniforms.uTint.set(new Color(color).toRgbArray());
-  pass.uniforms.uAlpha = alpha;
-  pass.uniforms.uShape.set(look.shape);
-  pass.uniforms.uBand.set(look.band);
-  return new ParallaxBackdrop(scope, {
-    layers: [{ fill: pass, depth: look.depth, drift: look.drift, lastTier: 1 }],
-    quality: host.quality,
-    width: 1,
-    height: 1,
-  });
-}
-
 /** One world's layers, far to near: its painting, its clouds, its flock and its haze. */
 class WorldScenery {
   readonly view = new Container({ label: 'world-scenery' });
   /** False once a newer world has come: this one holds where the track left it. */
   following = true;
   private readonly scope: GpuScope;
-  private readonly quality: SceneryHost['quality'];
+  private readonly host: SceneryHost;
   readonly painting: Painting;
-  private readonly clouds: ParallaxBackdrop | null;
-  private readonly haze: ParallaxBackdrop;
+  private readonly clouds: SkyStrip | null;
+  private readonly haze: SkyStrip;
   private readonly flock: Flock;
   /** Seconds this world has been on screen. */
   private clock = 0;
@@ -203,12 +114,12 @@ class WorldScenery {
     const [clouds, cloudAlpha, haze, hazeAlpha, kind, color] =
       SKY_INKS[venue.id];
     this.scope = scenes.child(venue.id);
-    this.quality = host.quality;
+    this.host = host;
     this.painting = new Painting(picture, art, venue, fade);
     this.clouds = this.painting.wind
       ? null
-      : skyStrip(host, this.scope, CLOUDS, clouds, cloudAlpha);
-    this.haze = skyStrip(host, this.scope, HAZE, haze, hazeAlpha);
+      : this.scope.own(new SkyStrip('clouds', clouds, cloudAlpha));
+    this.haze = this.scope.own(new SkyStrip('haze', haze, hazeAlpha));
     this.flock = new Flock(kind, color);
     this.view.addChild(this.painting.view);
     if (this.clouds) this.view.addChild(this.clouds.view);
@@ -219,10 +130,8 @@ class WorldScenery {
   fit(f: SceneryFit) {
     this.painting.fit(f.width, f.ground, f.lane);
     const top = Math.max(0, f.lane - (f.ground - f.lane) * HAZE_RISE);
-    this.clouds?.resize(f.width + BLEED * 2, Math.max(1, f.lane));
-    this.clouds?.view.position.set(-BLEED, 0);
-    this.haze.resize(f.width + BLEED * 2, Math.max(1, f.ground - top));
-    this.haze.view.position.set(-BLEED, top);
+    this.clouds?.fit(f.width, 0, f.lane);
+    this.haze.fit(f.width, top, f.ground);
     this.flock.fit(f.width, f.ground, f.zoom);
   }
 
@@ -231,20 +140,18 @@ class WorldScenery {
    * negative) while this world follows it.
    * @hot
    */
-  frame(x: number, dt: number) {
+  frame(x: number, dt: number, sway: number) {
     this.clock += dt;
     if (this.following) this.x = x;
-    this.painting.place(
-      this.x * DEPTH.painting,
-      this.clock,
-      this.quality.get(),
-    );
-    this.clouds?.frame(this.x, this.clock);
-    this.haze.frame(this.x, this.clock);
+    const { renderer, quality } = this.host;
+    const tier = quality.get();
+    this.painting.place(this.x * DEPTH.painting, this.clock, tier);
+    this.clouds?.frame(this.x * DEPTH.clouds, this.clock, sway, tier, renderer);
+    this.haze.frame(this.x * DEPTH.haze, this.clock, sway, tier, renderer);
     this.flock.frame(this.x * DEPTH.flock, this.clock);
   }
 
-  /** Frees the strips and their passes, then the painting and the flock; the picture stays. */
+  /** Frees the strips, the painting and the flock; the picture stays. */
   dispose() {
     this.scope.dispose();
     this.view.destroy({ children: true, context: true });
@@ -301,8 +208,8 @@ export class Scenery {
     this.admit();
     this.view.x = sway;
     const x = -scroll * this.size.zoom;
-    this.shown?.frame(x, dt);
-    this.leaving?.frame(x, dt);
+    this.shown?.frame(x, dt, sway);
+    this.leaving?.frame(x, dt, sway);
     return this.crossfade(dt);
   }
 

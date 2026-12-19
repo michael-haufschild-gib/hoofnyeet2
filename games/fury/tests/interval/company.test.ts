@@ -5,6 +5,8 @@ import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
 import type { FuryAction } from '../../src/sim/def';
 import { CLUCK_AT } from '../../src/sim/types/special';
 import { Litter } from '../../src/view/arena/litter';
+import { stagePin } from '../../src/view/openers/first/cameo';
+import { Blows } from '../../src/view/players/impact';
 import { costumePath } from '../../src/view/players/program';
 import type { Show } from '../../src/view/show';
 import { SpecialShow } from '../../src/view/specials/special-show';
@@ -45,7 +47,7 @@ function company(stage: FuryStage, art: FuryArt, uses: number) {
     stage,
     cues: { play: (cue: string) => sounds.push(cue) },
     pony: { bodyX: 0, bodyY: -78 },
-    cast: { impactClock: 0 },
+    cast: { impactClock: 0, blows: new Blows() },
     front: { pose: () => null },
   } as unknown as Show;
   const cast = new SpecialShow(stage, art);
@@ -202,4 +204,57 @@ void test('late gavels finish on the sky and return behind newer props when a ra
   assert.equal(judges.visible, false);
   assert.equal(decor.getChildIndex(judges) + 1, decor.getChildIndex(later));
   assert.equal(stage.world.getChildIndex(stage.actors), 0);
+});
+
+void test('a whiff bends the satellite wing but only a caught attacker lights a lane before the forecast fires', async (t) => {
+  const { s, decor, play, art, sounds } = bill(t);
+  s.stop = 19;
+  s.tally.orbitalAt = GAVEL;
+  await art.load(costumePath('orbital'));
+  const close = marchingSheep(s, 0.08, -1);
+  marchingSheep(s, 0.61, 1);
+  marchingSheep(s, 10, -1);
+  play('S');
+  const act = stagePin(decor, 'orbital');
+  const left = stagePin(act, 'left');
+  const right = stagePin(act, 'right');
+  const beam = stagePin(left, 'core');
+  const sight = stagePin(right, 'core');
+  const to = (age: number) => {
+    while (s.step < 1 + age) play();
+  };
+
+  to(15);
+  play('R');
+  assert.equal(s.pony.lastKick.grade, 'whiff');
+  const port = stagePin(act, 'port array');
+  const starboard = stagePin(act, 'starboard array');
+  assert.ok(port.height + starboard.height > 96);
+  assert.equal(sight.scale.y, 0.12);
+  assert.equal(stagePin(right, 'charge').visible, false);
+
+  play();
+  assert.deepEqual(s.meter.special?.caught, [close.uid]);
+  assert.ok(beam.scale.y > 0.65);
+  assert.equal(stagePin(left, 'charge').visible, true);
+  assert.equal(stagePin(right, 'charge').visible, false);
+  to(24);
+  const cooling = beam.scale.y;
+  play('L');
+  assert.equal(s.pony.lastKick.side, -1);
+  assert.ok(beam.scale.y < cooling);
+  assert.deepEqual(sounds, []);
+
+  to(64);
+  play('R');
+  assert.equal(s.pony.lastKick.grade, 'perfect');
+  assert.deepEqual(s.meter.special?.caught, [close.uid]);
+  assert.deepEqual(sounds, ['peck-it']);
+  assert.equal(stagePin(right, 'charge').visible, false);
+  assert.ok(sight.scale.y > 0.19 && sight.scale.y < 0.2);
+  play();
+  assert.deepEqual(sounds, ['peck-it', 'forecast']);
+  assert.ok(sight.scale.y > beam.scale.y + 0.5);
+  to(76);
+  assert.ok(beam.scale.y > 0.9 && sight.scale.y > 0.9);
 });

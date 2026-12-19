@@ -44,10 +44,29 @@ export class WeatherBeam {
     ray.visible = width > 0 && length > 0;
     ray.rotation = Math.atan2(dy, dx);
     this.core.scale.set(axis / 100, width);
+    this.arc.x = 0;
+    this.arc.rotation = 0;
     this.arc.scale.set(axis / 100, width * Math.sin(39 * t));
     this.pulse.visible = width > 0.25;
     this.pulse.position.set(axis * train, 0);
     this.pulse.scale.set(0.47 + train * 0.72, width * (0.82 + train * 0.53));
+  }
+
+  /** Borrow the filament above the crowd, leaving the primary beam on its moving scorch mark. @hot */
+  fork(x: number, y: number) {
+    const { view, arc } = this;
+    const end = 100 * this.core.scale.x;
+    const sin = Math.sin(view.rotation);
+    const dy = y - view.y;
+    if (dy >= sin * end - 96) return;
+    const cos = Math.cos(view.rotation);
+    const dx = x - view.x;
+    const along = dx * cos + dy * sin;
+    const across = dy * cos - dx * sin;
+    if (across >= -24) return;
+    arc.x = 0.43 * end;
+    arc.rotation = Math.atan2(across, along - arc.x);
+    arc.scale.set(Math.hypot(along - arc.x, across) / 100, -2.3);
   }
 }
 

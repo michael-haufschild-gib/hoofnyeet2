@@ -44,6 +44,8 @@ export abstract class Encore<Lane extends Performer = Performer> {
     leftTap: number,
     rightTap: number,
     _ceiling = 252,
+    _leftHit?: number,
+    _rightHit?: number,
   ) {
     const depth = laneDepth(span, reach);
     const x = reach - depth;

@@ -146,7 +146,10 @@ export class SpecialShow {
   }
 
   private snap(side: Side, tick: number) {
-    const at = Math.max(this.taps[side], this.hits[side]);
+    return this.pulse(Math.max(this.taps[side], this.hits[side]), tick);
+  }
+
+  private pulse(at: number, tick: number) {
     return at < this.start ? 0 : Math.max(0, 1 - (tick - at) / 16);
   }
 
@@ -203,11 +206,13 @@ export class SpecialShow {
       default:
         return this.cast.pose(
           show,
-          move.id,
+          move,
           t,
           reach,
           this.snap(-1, tick),
           this.snap(1, tick),
+          this.pulse(this.hits[-1], tick),
+          this.pulse(this.hits[1], tick),
         );
     }
   }

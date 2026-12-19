@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
-import { specialReach } from '../../src/sim/combat/special';
+import type { SpecialAttack } from '../../src/sim/types/special';
+import { SPECIAL_TICKS, specialReach } from '../../src/sim/combat/special';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { Company } from '../../src/view/encores/company';
@@ -11,6 +12,7 @@ import { directCombat } from '../../src/view/director';
 import { Acts } from '../../src/view/gear/acts';
 import { laneDepth, laneRise } from '../../src/view/players/runway';
 import type { Show } from '../../src/view/show';
+import { contactStage } from '../support/contacts';
 import { standsLayout } from '../controls/stand-fixture';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 
@@ -29,9 +31,15 @@ function broadcast(t: TestContext) {
     stage,
     cues: { play: (cue: string) => sounds.push(cue) },
   } as unknown as Show;
-  const pose = (time: number, left = 0, right = 0) => {
+  const blank: SpecialAttack = {
+    id: 'orbital',
+    atHit: 5,
+    caught: [],
+    startTick: 0,
+  };
+  const pose = (time: number, left = 0, right = 0, move = blank) => {
     const reach = specialReach('orbital', time);
-    cast.pose(show, 'orbital', time, reach, left, right);
+    cast.pose(show, move, time, reach, left, right);
     return reach;
   };
   const joint = (name: string, parent = layer) => {
@@ -44,7 +52,24 @@ function broadcast(t: TestContext) {
     cell.destroy(true);
     art.dispose();
   });
-  return { stage, layer, cast, sounds, pose, joint, art };
+  const grounded = (
+    lane: ReturnType<typeof joint>,
+    side: number,
+    reach: number,
+  ) => {
+    const depth = laneDepth(stage.layout.span, reach);
+    const x = side * (reach - depth);
+    const y = -laneRise(depth);
+    aligned(
+      joint('core', lane).toGlobal({ x: 100, y: 0 }),
+      layer.toGlobal({ x, y: y - 34 }),
+    );
+    aligned(
+      joint('scorch', lane).getGlobalPosition(),
+      layer.toGlobal({ x, y }),
+    );
+  };
+  return { stage, layer, cast, sounds, pose, joint, art, show, grounded };
 }
 
 type Point = { x: number; y: number };
@@ -69,7 +94,7 @@ void test('an early contact heats only the tracking beam on the struck side befo
 });
 
 void test('a beam on a bent phone lane throws shrapnel and its cry from the flesh on screen', (t) => {
-  const { layer, art, stage } = broadcast(t);
+  const { layer, art, stage, pose, show: report, joint } = broadcast(t);
   const floor = new Litter().view;
   const fx = new Litter().view;
   const cast = new CastView(layer, floor, art);
@@ -107,6 +132,11 @@ void test('a beam on a bent phone lane throws shrapnel and its cry from the fles
   assert.deepEqual(words, [stage.layout.cx + stage.layout.zoom * point.x]);
   assert.equal(fx.children[0]?.x, point.x);
   assert.equal(fx.children[0]?.y, point.y);
+  report.cast = cast;
+  pose(s.step / SPECIAL_TICKS.orbital, 0, 1, s.meter.special);
+  const ray = joint('ray', joint('right', joint('orbital')));
+  assert.equal(ray.children[1]?.x, 0);
+  assert.equal(ray.children[1]?.rotation, 0);
 });
 
 void test('the foil hat presses the moving cap with its beak while Leah pulls her hand clear in horror', (t) => {
@@ -133,7 +163,7 @@ void test('the foil hat presses the moving cap with its beak while Leah pulls he
 });
 
 void test('every beam leaves the recoiling lens and strikes its moving bank across a rotation', (t) => {
-  const { stage, pose, joint, layer } = broadcast(t);
+  const { stage, pose, joint, grounded } = broadcast(t);
   for (const layout of [
     standsLayout(320, 568),
     standsLayout(568, 320),
@@ -142,23 +172,13 @@ void test('every beam leaves the recoiling lens and strikes its moving bank acro
     stage.layout = layout;
     for (const at of [0.34, 0.419, 0.53, 0.613, 0.722, 0.867, 0.961]) {
       const reach = pose(at, 0.95, 0.21);
-      const depth = laneDepth(layout.span, reach);
       const lens = joint('weather satellite').getGlobalPosition();
       for (const side of [-1, 1]) {
         const lane = joint(side === -1 ? 'left' : 'right');
         const beam = joint('core', lane);
         assert.equal(joint('ray', lane).visible, true);
-        const x = side * (reach - depth);
-        const y = -laneRise(depth);
         aligned(beam.getGlobalPosition(), lens);
-        aligned(
-          beam.toGlobal({ x: 100, y: 0 }),
-          layer.toGlobal({ x, y: y - 34 }),
-        );
-        aligned(
-          joint('scorch', lane).getGlobalPosition(),
-          layer.toGlobal({ x, y }),
-        );
+        grounded(lane, side, reach);
       }
     }
   }
@@ -212,4 +232,57 @@ void test('an orbital catch-up skips stale cues and the next cast restores its l
   aligned(joint('guilty claw').getGlobalPosition(), perched);
   assert.equal(layer.children.length, 1);
   assert.deepEqual(sounds, ['shellshock', 'peck-it', 'shellshock']);
+});
+
+void test('each ray forks into its own airborne catch through a missed draw and goes straight back to the sweep on release', (t) => {
+  const { layer, joint, pose, show, grounded } = broadcast(t);
+  const { s, advance, draw, cast } = contactStage(t);
+  show.cast = cast;
+  s.stop = 19;
+  s.tally.orbitalAt = 0;
+  s.tally.hits = 5;
+  pose(0);
+  const shots = ([-1, 1] as const).map((side) => {
+    const shot = marchingSheep(s, 1.4, side);
+    shot.path = { type: 'lob', span: 1.4, apex: 175 };
+    shot.actor = 'tomato';
+    shot.kind = 'shot';
+    const lane = joint(side < 0 ? 'left' : 'right', joint('orbital'));
+    const core = joint('core', lane);
+    const ray = joint('ray', lane);
+    const arc = ray.children[1];
+    if (!arc) throw new Error('Missing tracking arc');
+    return { shot, lane, core, arc, ray };
+  });
+  draw(290);
+  advance('S');
+  const move = s.meter.special;
+  assert.equal(move?.id, 'orbital');
+  if (!move) throw new Error('Missing launch');
+  for (let i = 0; i < 80; i++) advance();
+  draw(290);
+  for (let i = 0; i < 12; i++) advance();
+  assert.equal(move.caught.length, 2);
+  for (const age of [92, 96, 100]) {
+    while (s.step < age + 1) advance();
+    draw(290);
+    const reach = pose(age / SPECIAL_TICKS.orbital, 1, 1, move);
+    for (const { shot, lane, arc, core, ray } of shots) {
+      grounded(lane, shot.side, reach);
+      assert.equal(ray.children.length, 3);
+      assert.equal(arc.parent, ray);
+      if (age < 100) {
+        const point = cast.blows.point(shot.uid);
+        if (!point) throw new Error('Missing airborne contact');
+        aligned(arc.toGlobal({ x: 100, y: 0 }), layer.toGlobal(point));
+        assert.ok(arc.x > 40 * core.scale.x && arc.x < 50 * core.scale.x);
+        assert.equal(arc.y, 0);
+      } else {
+        aligned(
+          arc.toGlobal({ x: 100, y: 0 }),
+          core.toGlobal({ x: 100, y: 0 }),
+        );
+      }
+    }
+  }
 });

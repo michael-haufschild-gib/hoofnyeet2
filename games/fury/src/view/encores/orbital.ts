@@ -1,5 +1,6 @@
 import { Container, Graphics, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import type { Blows } from '../players/impact';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
 import { Encore } from './duet';
@@ -241,6 +242,17 @@ export class WeatherReport extends Encore<ScorchedEarth> {
     this.satellite = new Satellite(art, this.view);
   }
 
+  /** Fork once per lane. A second high catch in the same squeeze takes over the arc. @hot */
+  intercept(caught: readonly number[], blows: Blows) {
+    for (const uid of caught) {
+      if (!blows.held(uid)) continue;
+      const point = blows.point(uid);
+      if (!point) continue;
+      const lane = point.x < 0 ? this.left : this.right;
+      lane.ray.fork(Math.abs(point.x), point.y);
+    }
+  }
+
   /** The stage ceiling is the lower of the scoreboard and the headline. @hot */
   override pose(
     t: number,
@@ -249,6 +261,8 @@ export class WeatherReport extends Encore<ScorchedEarth> {
     leftTap: number,
     rightTap: number,
     ceiling = 252,
+    leftHit = leftTap,
+    rightHit = rightTap,
   ) {
     const above = Math.min(354, ceiling - 7);
     const scale = Math.min(1, (span - 146) / 155);
@@ -257,7 +271,9 @@ export class WeatherReport extends Encore<ScorchedEarth> {
     const lens = this.satellite.lens;
     this.left.ray.view.position.set(-lens.x, lens.y);
     this.right.ray.view.position.copyFrom(lens.position);
-    super.pose(t, reach, span, leftTap, rightTap);
+    // The cast answers every kick, but only a real catch fires the sight early.
+    if (t < FORECAST.fire) super.pose(t, reach, span, leftHit, rightHit);
+    else super.pose(t, reach, span, leftTap, rightTap);
     this.earth.pose(t, -wing - 4, -above + 68, span, leftTap, lens);
     this.desk.pose(t, wing, -above + 104 * scale, scale, rightTap);
     this.chicken.pose(

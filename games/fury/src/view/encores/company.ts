@@ -11,6 +11,7 @@ import {
   SPECIAL_COST,
   isEncore,
   type EncoreId,
+  type SpecialAttack,
   type SpecialId,
 } from '../../sim/types/special';
 import type { FuryState } from '../../sim/types/types';
@@ -139,18 +140,24 @@ export class Company {
   /** A catch-up frame gets the latest accent, never a stack of identical gavel cracks. */
   pose(
     show: Show,
-    id: EncoreId,
+    move: SpecialAttack,
     t: number,
     reach: number,
     left: number,
     right: number,
+    leftHit = left,
+    rightHit = right,
   ) {
+    const { id, caught } = move;
+    if (!isEncore(id)) return;
     this.standing = this.warm(id);
     if (!this.standing) return;
     this.standing.view.visible = true;
     const { span, ground, sky, board, zoom } = show.stage.layout;
     const ceiling = (ground - Math.max(sky.bottom, board.bottom)) / zoom;
-    this.standing.pose(t, reach, span, left, right, ceiling);
+    this.standing.pose(t, reach, span, left, right, ceiling, leftHit, rightHit);
+    if (caught.length && this.standing instanceof WeatherReport)
+      this.standing.intercept(caught, show.cast.blows);
     const beats = BEATS[id];
     let beat = beats[this.sounded];
     if (!beat || beat[0] > t) return this.standing.view;

@@ -1,11 +1,17 @@
 import { type BitmapText, Container, Graphics } from 'pixi.js';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
+import { entryTime } from '../sim/chart/compose';
 import { oppositionLeft } from '../sim/combat/charge';
 import { survivingBosses } from '../sim/combat/blast';
 import { landedRecently, rampage } from '../sim/combat/slay';
-import { autoInSight, nuclearOpening, superName } from '../sim/combat/supers';
+import {
+  autoInSight,
+  nuclearOpening,
+  superName,
+  SWEEP_TIME,
+} from '../sim/combat/supers';
 import { RAMPAGE_TIME } from '../sim/tuning';
-import type { FuryState, SuperId } from '../sim/types/types';
+import type { FuryState, Side, SuperId } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { levelTicket, luckyCoin, RagePortrait } from './controls/fair';
 import { FightPurse } from './controls/purse';
@@ -30,12 +36,31 @@ type Chamber =
   | 'aim'
   | 'both';
 
+function laneWord(side: Side, compact: boolean): Chamber {
+  if (side === -1) return compact ? 'LEFT' : 'KICK LEFT';
+  return compact ? 'RIGHT' : 'KICK RIGHT';
+}
+
+// Only the opening volley holds the same perch. Once charges start, a boss
+// can cross and the escort can switch sides while the weapon is sweeping.
+function openingAim(s: FuryState, compact: boolean): Chamber {
+  const lead = s.enemies.find((e) => e.kind === 'boss');
+  if (!lead || lead.hard || lead.count > 1) return 'NEXT KICK';
+  if (s.enemies.some((e) => e.side !== lead.side && e.kind !== 'vip'))
+    return 'NEXT KICK';
+  const end = s.time + SWEEP_TIME;
+  for (const note of s.chart) {
+    if (entryTime(note) > end) break;
+    if (note.side !== lead.side) return 'NEXT KICK';
+  }
+  return laneWord(lead.side, compact);
+}
+
 function waveAim(s: FuryState, compact: boolean): Chamber {
   const left = autoInSight(s, -1);
   const right = autoInSight(s, 1);
   if (left && right) return compact ? 'EITHER' : 'NEXT KICK';
-  if (left) return compact ? 'LEFT' : 'KICK LEFT';
-  if (right) return compact ? 'RIGHT' : 'KICK RIGHT';
+  if (left || right) return laneWord(left ? -1 : 1, compact);
   return 'BANKED';
 }
 
@@ -48,7 +73,7 @@ function chamberOf(s: FuryState, compact: boolean): Chamber {
     return targets === 1 ? 'NEXT KICK' : 'BANKED';
   }
   if (!oppositionLeft(s)) return 'BANKED';
-  return s.phase === 'wave' ? waveAim(s, compact) : 'NEXT KICK';
+  return s.phase === 'wave' ? waveAim(s, compact) : openingAim(s, compact);
 }
 
 function cartridgeWord(chamber: Chamber, weapon: SuperId) {

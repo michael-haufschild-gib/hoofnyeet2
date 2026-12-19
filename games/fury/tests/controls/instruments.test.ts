@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { entryTime } from '../../src/sim/chart/compose';
 import { wound } from '../../src/sim/combat/blast';
+import { SWEEP_TIME } from '../../src/sim/combat/supers';
 import { startRampage } from '../../src/sim/combat/slay';
 import { Gauge } from '../../src/view/controls/gauge';
 import { createFury } from '../../src/sim/sim';
+import { STEP } from '../../src/sim/tuning';
 import { Hud } from '../../src/view/hud';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
@@ -91,6 +94,71 @@ void test('the two-boss nuke call stays legible through the first pitch and clea
   assert.equal(s.tally.bosses, 2);
   assert.equal(s.meter.armed, false);
   assert.equal(read()[0], 'AUTO · NUCLEAR OPTION');
+});
+
+void test('a solo arrival names the open AUTO shot and keeps both hooves free to fire', async (t) => {
+  const { s, host } = bossBout(59, 820);
+  const { read } = await scoreboard(t, s);
+  s.meter.used = 2;
+  s.meter.weapon = 'chipper';
+  s.meter.armed = true;
+  assert.equal(host.side, 1);
+  assert.equal(read()[0], 'KICK RIGHT · WOODCHIPPER');
+  assert.equal(read(568, 320)[0], 'RIGHT · WOODCHIPPER');
+
+  const miss = structuredClone(s);
+  const left = playButtons(miss, 'L');
+  assert.equal(left.find((e) => e.type === 'super')?.side, -1);
+  assert.equal(miss.meter.armed, false);
+  assert.equal(miss.enemies[0]?.intercepted, undefined);
+
+  const right = playButtons(s, 'R');
+  assert.equal(right.find((e) => e.type === 'super')?.side, 1);
+  assert.equal(host.intercepted?.damage, 23);
+  bossLaunch(s, host);
+  assert.equal(host.hp, 11);
+  assert.equal(read()[0], 'AUTO · EVIL EYE');
+});
+
+void test('an opening shot keeps the same AUTO cue until an opposite escort can enter the sweep', async (t) => {
+  const { s, host } = bossBout(59, 419);
+  const { read } = await scoreboard(t, s);
+  s.meter.weapon = 'jaws';
+  s.meter.armed = true;
+  assert.equal(read()[0], 'KICK LEFT · DENTAL PLAN');
+  assert.equal(bossLaunch(s, host).side, -1);
+  assert.equal(read(568, 320)[0], 'LEFT · DENTAL PLAN');
+  const escort = s.chart[0];
+  if (!escort) assert.fail('missing first escort');
+  assert.equal(escort.side, 1);
+  const at = entryTime(escort);
+  while (s.time + SWEEP_TIME + STEP < at) playButtons(s);
+  assert.equal(read()[0], 'KICK LEFT · DENTAL PLAN');
+  playButtons(s);
+  assert.equal(host.count, 1);
+  assert.equal(read()[0], 'NEXT KICK · DENTAL PLAN');
+  for (let i = 0; i < 180; i += 1) {
+    playButtons(s);
+    assert.equal(read()[0], 'NEXT KICK · DENTAL PLAN');
+  }
+  assert.ok(s.enemies.some((e) => e.side === 1));
+});
+
+void test('a live threat across the ring, a nuke and a final shell leave the boss AUTO cue neutral', async (t) => {
+  const { s, host } = bossBout(59, 820);
+  const { read } = await scoreboard(t, s);
+  s.meter.armed = true;
+  s.meter.weapon = 'nuke';
+  assert.equal(read()[0], 'NEXT KICK · NUCLEAR OPTION');
+  s.meter.weapon = 'laser';
+  assert.equal(read()[0], 'KICK RIGHT · EVIL EYE');
+  const other = marchingSheep(s, s.time + 0.5, -1);
+  assert.equal(read()[0], 'NEXT KICK · EVIL EYE');
+  wound(s, other, 1, 'kick', 'good');
+  bossLaunch(s, host);
+  wound(s, host, host.hp, 'blast', 'good');
+  assert.equal(host.hard, true);
+  assert.equal(read()[0], 'NEXT KICK · EVIL EYE');
 });
 
 void test('a full AUTO meter at the end of a wave says BANKED until there is another attacker to hit', async (t) => {

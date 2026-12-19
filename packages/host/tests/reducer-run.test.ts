@@ -127,6 +127,17 @@ void test('hostReducer starts a loaded level running, paused at once when the pa
           SUSPEND,
         ],
       ],
+      [
+        'visible again before the level was ready',
+        { ...INITIAL_HOST, reasons: ['hidden'] },
+        { type: 'loaded' },
+        at({ reasons: ['hidden'] }),
+        [
+          { type: 'token', to: 'unclean' },
+          { type: 'pause', reason: 'hidden' },
+          SUSPEND,
+        ],
+      ],
       ['loaded twice', at(), { type: 'loaded' }, at(), []],
       [
         'a load fails',

@@ -60,7 +60,7 @@ void test('hostReducer pauses, suspends audio, banks as hidden, flushes and writ
         'hidden while loading: nothing to bank yet',
         INITIAL_HOST,
         hidden('hidden'),
-        { ...INITIAL_HOST, page: 'hidden' },
+        { ...INITIAL_HOST, page: 'hidden', reasons: ['hidden'] },
         [],
       ],
       [
@@ -74,7 +74,7 @@ void test('hostReducer pauses, suspends audio, banks as hidden, flushes and writ
   );
 });
 
-void test('hostReducer marks the exit clean on a pagehide in every phase, after the end, a failure and during a load, while hidden leaves a failed or loading run as it is', () => {
+void test('hostReducer marks the exit clean on a pagehide in every phase, after the end, a failure and during a load, without banking failed or loading runs', () => {
   const frame = { error: 'frame', retry: true, detail: 'Error: boom' } as const;
   const clean = { type: 'token', to: 'clean' } as const;
   assert.deepEqual(
@@ -97,7 +97,7 @@ void test('hostReducer marks the exit clean on a pagehide in every phase, after 
         'pagehide while the level loads again after Again',
         INITIAL_HOST,
         hidden('pagehide'),
-        { ...INITIAL_HOST, page: 'hidden' },
+        { ...INITIAL_HOST, page: 'hidden', reasons: ['hidden'] },
         [clean],
       ],
       [

@@ -14,6 +14,13 @@ async function liveRun(gesture: 'keydown' | 'pointerup') {
   return { r, run };
 }
 
+function assertHidden({ r, run }: Awaited<ReturnType<typeof liveRun>>) {
+  assert.deepEqual(
+    [run.status.get(), r.host.audio.device.state, r.context.suspendCalls],
+    [{ kind: 'paused', reasons: ['hidden'] }, 'suspended', 1],
+  );
+}
+
 void test("pause() then resume() in one task, while the pause's suspend is still in flight, ends with the device and its context running, and the first beat's hit after it still sounds its cue and the beat tick", async () => {
   const { r, run } = await liveRun('keydown');
   r.context.gesture(() => {
@@ -68,14 +75,87 @@ void test('a hidden page suspends during loading and the completed load cannot w
   r.platform.emit('visible');
   await r.context.settle();
   run.resume('loading');
-  assert.deepEqual(
-    [run.status.get(), r.host.audio.device.state, r.context.suspendCalls],
-    [{ kind: 'paused', reasons: ['hidden'] }, 'suspended', 1],
-  );
+  assertHidden({ r, run });
   run.dispose();
   run.resume('loading');
   assert.deepEqual(
     [run.status.get().kind, r.context.resumeCalls],
     ['disposed', 1],
   );
+});
+
+void test('a run started behind another tab leaves suspended audio asleep and holds tick zero until the player resumes on return', async () => {
+  const r = rig();
+  await r.host.audio.device.suspend();
+  r.platform.emit('hidden');
+  const run = r.host.start(game([], { clock: 'audio' }), O);
+  await settled(run);
+  run.resume();
+  await r.context.settle();
+  assert.deepEqual(
+    [run.status.get(), r.context.resumeCalls],
+    [{ kind: 'paused', reasons: ['hidden'] }, 0],
+  );
+  r.platform.emit('visible');
+  r.context.gesture(() => r.platform.input.gesture('pointerdown'));
+  await r.context.settle();
+  play(r.platform, 60, r.platform.frames.ms + 500);
+  assert.deepEqual(
+    [run.log().end, r.host.audio.device.state, r.context.resumeCalls],
+    [0, 'suspended', 0],
+  );
+  r.context.gesture(() => run.resume());
+  await r.context.settle();
+  play(r.platform, 60, r.platform.frames.ms + 1000);
+  assert.deepEqual(
+    [run.log().end, r.host.audio.device.state, r.context.resumeCalls],
+    [120, 'running', 1],
+  );
+  r.host.dispose();
+});
+
+void test('a back-forward restore while a hidden launch loads holds a previously playing device until Resume', async () => {
+  const r = rig();
+  r.context.gesture(() => r.platform.input.gesture('touchend'));
+  await r.context.settle();
+  r.platform.emit('pagehide');
+  const run = r.host.start(game([], { clock: 'audio' }), O);
+  r.platform.emit('restored');
+  await settled(run);
+  await r.context.settle();
+  assertHidden({ r, run });
+  r.context.gesture(() => run.resume());
+  await r.context.settle();
+  assert.deepEqual(
+    [run.status.get().kind, r.host.audio.device.state],
+    ['running', 'running'],
+  );
+  r.host.dispose();
+});
+
+void test('starting on an already visible page retries a suspended device in a gesture and a later pause still holds the run', async () => {
+  const r = rig();
+  await r.host.audio.device.suspend();
+  r.platform.emit('hidden');
+  r.platform.emit('visible');
+  const run = r.host.start(game([], { clock: 'audio' }), O);
+  await settled(run);
+  await r.context.settle();
+  assert.deepEqual(
+    [run.status.get().kind, r.context.resumeCalls],
+    ['running', 1],
+  );
+  r.context.gesture(() => r.platform.input.gesture('pointerup'));
+  await r.context.settle();
+  assert.deepEqual(
+    [run.status.get().kind, r.host.audio.device.state, r.context.resumeCalls],
+    ['running', 'running', 2],
+  );
+  r.context.gesture(() => run.pause());
+  await r.context.settle();
+  assert.deepEqual(
+    [run.status.get(), r.host.audio.device.state],
+    [{ kind: 'paused', reasons: ['user'] }, 'suspended'],
+  );
+  r.host.dispose();
 });

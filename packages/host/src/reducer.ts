@@ -96,6 +96,8 @@ function hide(s: HostState, to: 'unclean' | 'clean'): HostStep {
   const hidden: HostState = { ...s, page: 'hidden' };
   const token: HostEffect = { type: 'token', to };
   const left: readonly HostEffect[] = to === 'clean' ? [token] : [];
+  // A visible or restored event may arrive before the Runner exists to pause.
+  if (s.phase === 'loading') return [{ ...hidden, reasons: ['hidden'] }, left];
   if (s.phase === 'ended') return [hidden, [SUSPEND, FLUSH, ...left]];
   if (s.phase !== 'running') return [hidden, left];
   if (s.reasons.includes('hidden')) return [hidden, [FLUSH, token]];
@@ -161,7 +163,8 @@ function loaded(s: HostState): HostStep {
   if (s.phase !== 'loading') return [s, []];
   const running: HostState = { ...s, phase: 'running', reasons: [] };
   const token: HostEffect = { type: 'token', to: 'unclean' };
-  if (s.page === 'visible') return [running, [token]];
+  if (s.page === 'visible' && !s.reasons.includes('hidden'))
+    return [running, [token]];
   const [paused, effects] = pauseFor(running, 'hidden');
   return [paused, [token, ...effects]];
 }

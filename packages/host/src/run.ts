@@ -63,10 +63,7 @@ export class LiveRun<
   G extends GameTypes,
   R extends HostRender,
 > implements Run<G> {
-  readonly status: SignalSource<RunStatus> = signal<RunStatus>(
-    { kind: 'booting' },
-    sameStatus,
-  );
+  readonly status = signal<RunStatus>({ kind: 'booting' }, sameStatus);
   readonly ui: SignalSource<G['ui'] | null> = signal<G['ui'] | null>(null);
   readonly save: SignalSource<G['save']>;
   readonly screen: SignalSource<G['screen']>;
@@ -109,7 +106,10 @@ export class LiveRun<
     this.cues = new CuePlanner(def.cues, d.audio, haptics, this.clock.place);
     this.actions = actionsOf(def.input);
     this.ends = this.listen();
-    if (d.audio.device.state === 'suspended') void d.audio.device.resume();
+    // The page can hide while a game prepares its assets before start().
+    if (d.platform.lifecycle.visibility === 'hidden')
+      this.dispatch({ type: 'life', event: 'hidden' });
+    else if (d.audio.device.state === 'suspended') void d.audio.device.resume();
     this.move('start');
     void this.begin(o);
   }

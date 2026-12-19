@@ -1,5 +1,5 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
-import { explode } from './blast';
+import { bossFightOver, explode } from './blast';
 import { creditSpecial, oppositionLeft, redeemSpecial } from './charge';
 import { scuff, sendWake } from './carry';
 import { knockBack, shoveQueueMember } from './paths';
@@ -166,19 +166,29 @@ function insure(s: FuryState, side: Side) {
   perkFired(s, 'salvage');
 }
 
+function kickAir(s: FuryState, side: Side, grade: 'good' | 'whiff') {
+  s.pony.lastKick = { at: s.time, side, grade, y: 0 };
+  s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
+}
+
 function whiff(s: FuryState, side: Side, free: boolean) {
+  // Paid blasts can already have sealed the fight while a volley is still live.
+  if (s.phase === 'boss' && !oppositionLeft(s)) return kickAir(s, side, 'good');
   const pony = s.pony;
   const streak = flail(s);
   const excused = !rampage(s) && s.time <= pony.excused[side];
-  const grade = excused ? 'good' : 'whiff';
-  pony.lastKick = { at: s.time, side, grade, y: 0 };
-  s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
+  kickAir(s, side, excused ? 'good' : 'whiff');
   if (!excused) scuff(s, side);
   if (free) return;
   if (excused) {
     pony.locks[side] = s.time + KICK_LOCK;
     return;
   }
+  chargeMiss(s, side, streak);
+}
+
+function chargeMiss(s: FuryState, side: Side, streak: number) {
+  const pony = s.pony;
   if (rampage(s)) return;
   if (s.mods.beans && s.time >= pony.beansAt) {
     fart(s);
@@ -370,6 +380,8 @@ function swing(s: FuryState, side: Side, waiting?: WaitingKick) {
     return;
   }
   pony.queued[side] = null;
+  // The other leg can arrive between the final kill and the escort purge.
+  if (s.phase === 'clear' || bossFightOver(s)) return kickAir(s, side, 'good');
   if (autoShot(s, side, waiting)) return;
   const first = nearest(s, side);
   if (first) connect(s, side, first);

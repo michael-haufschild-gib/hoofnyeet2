@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 38,
+    "rules": 39,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,18 +69,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 38,
-      "from": 37,
-      "reason": "Reserve opening exchanges for the bosses, scale lane sweeps to shared duet health, and let the knockout land for 1.25 seconds before the judges.",
-      "summary": {
-        "coins": [6314, 6307],
-        "end": [3751, 4080],
-        "levelSeconds": [[27.258333333333333], [28.75]],
-        "score": [6124080, 6057540]
-      },
+      "rules": 39,
+      "from": 38,
+      "reason": "Keep post-knockout taps and escorts from breaking a win, a combo or a saved perk. Let players defend until the last boss leaves.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 37,
+        "baselineRules": 38,
         "rows": 72,
         "outside": []
       }
@@ -247,11 +242,11 @@
     [3120, "8d6655324373a03c", "45ea21fa0f169e00"],
     [3240, "37f2c63363f1f02e", "868d6cf6e7676694"],
     [3360, "1270b5ac20cdd1dc", "21c3b2a3c8793d14"],
-    [3480, "7072e3015c665d08", "3fb1d2e6473b7e38"],
-    [3600, "ea301d864694d0c4", "730b4a24529fea7c"],
-    [3720, "71441d97fa6cab76", "82a33c1f66826af2"],
-    [3840, "5da3d56933ed25ee", "741638a5c04d5548"],
-    [3960, "8adcc23b6e014306", "1190c5cf14991034"],
-    [4080, "6783619ca6630bfc", "36e1c5f78ff4dfce"]
+    [3480, "3b8dfff1a0a99a86", "d10a3a9bfda9f8dc"],
+    [3600, "830f4219d51118f2", "6ed197a289ef1bc0"],
+    [3720, "920cac7b8fffd236", "a7fe91b12f6a6daa"],
+    [3840, "0c45e8ed825470f2", "741638a5c04d5548"],
+    [3960, "a1ab3ae7b24dd444", "c7612cce790e012c"],
+    [4080, "a5a4ec1f10c08518", "36e1c5f78ff4dfce"]
   ]
 }

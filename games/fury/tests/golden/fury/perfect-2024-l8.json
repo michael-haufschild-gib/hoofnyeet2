@@ -2,35 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 38,
+    "rules": 39,
     "hz": 120,
     "options": { "seed": 2024 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 38,
-      "from": 37,
-      "reason": "Reserve opening exchanges for the bosses, scale lane sweeps to shared duet health, and let the knockout land for 1.25 seconds before the judges.",
-      "summary": {
-        "coins": [782, 765],
-        "end": [34404, 35584],
-        "levelSeconds": [
-          [
-            27.416666666666668, 30.025, 24.775, 30.891666666666666,
-            37.18333333333333, 32.266666666666666, 36.583333333333336,
-            35.55833333333333
-          ],
-          [
-            27.416666666666668, 30.025, 25.133333333333333, 28.991666666666667,
-            36.13333333333333, 37.31666666666667, 35.708333333333336,
-            33.80833333333333
-          ]
-        ],
-        "score": [1290300, 1198910]
-      },
+      "rules": 39,
+      "from": 38,
+      "reason": "Keep post-knockout taps and escorts from breaking a win, a combo or a saved perk. Let players defend until the last boss leaves.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 37,
+        "baselineRules": 38,
         "rows": 72,
         "outside": []
       }

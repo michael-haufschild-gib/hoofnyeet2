@@ -55,6 +55,11 @@ export function makingEntrance(e: Enemy) {
   return e.kind === 'boss' && e.count === 0 && e.ammo > 0;
 }
 
+/** Until they physically leave, even doomed bosses can have live shots to return. */
+export function bossFightOver(s: FuryState) {
+  return s.phase === 'boss' && !s.enemies.some((e) => e.kind === 'boss');
+}
+
 /** A lethal opening hit is settled on the pitch. Do not sell that target twice. */
 export function survivingBosses(s: FuryState) {
   let alive = 0;

@@ -1,5 +1,5 @@
 import { bossAct } from './content/bosses';
-import { PERCH, purge } from './combat/blast';
+import { bossFightOver, PERCH, purge } from './combat/blast';
 import {
   composeWave,
   entryTime,
@@ -262,8 +262,7 @@ function stepLull(s: FuryState) {
 }
 
 function stepBossPhase(s: FuryState) {
-  const alive = s.enemies.some((e) => e.kind === 'boss');
-  if (alive) {
+  if (!bossFightOver(s)) {
     if (s.chart.length === 0) composeEscort(s);
     return;
   }

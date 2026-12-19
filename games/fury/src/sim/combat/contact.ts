@@ -1,4 +1,4 @@
-import { explode, PERCH, purge } from './blast';
+import { bossFightOver, explode, PERCH, purge } from './blast';
 import { redeemSpecial } from './charge';
 import { awardFeats } from '../gear/feats';
 import { gooseGuards } from '../gear/gadgets';
@@ -224,6 +224,8 @@ function touch(s: FuryState, e: Enemy) {
     remove(s, e);
     explode(s, e.side, 0, BLAST);
     explode(s, e.side === 1 ? -1 : 1, 0, BLAST);
+    // A contact bomb can end the bout before its own bite.
+    if (bossFightOver(s)) return;
   }
   bite(s, e);
 }
@@ -246,6 +248,7 @@ export function stepContacts(s: FuryState) {
   const live = s.enemies.filter(contactDue);
   for (const e of live) {
     if (s.phase === 'dead') return;
+    if (bossFightOver(s)) break;
     // A previous contact can kill the rest of the pile in retaliation.
     if (!s.enemies.includes(e)) continue;
     if (e.kind === 'vip') walkVip(s, e);

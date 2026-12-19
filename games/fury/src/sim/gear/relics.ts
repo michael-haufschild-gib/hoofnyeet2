@@ -89,9 +89,9 @@ export const RELICS = [
   {
     id: 'honey',
     name: 'Honey Glaze',
-    blurb: 'Every kill makes a RAMPAGE last longer.',
+    blurb: 'Each kick you land in RAMPAGE buys 1s. Up to 4s.',
     apply: (m: Mods) => {
-      m.glaze = 0.25;
+      m.glaze = 1;
     },
   },
   {
@@ -113,7 +113,7 @@ export const RELICS = [
   {
     id: 'spikes',
     name: 'Spiked Shoes',
-    blurb: 'Whatever hurts you explodes. So does everyone standing near you.',
+    blurb: 'Get hit, blow up that side. Land kicks to blow up BOTH.',
     apply: (m: Mods) => {
       m.thorns = true;
     },

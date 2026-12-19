@@ -7,6 +7,7 @@ import { overtime, pityCap } from '../content/realms';
 import { pityFor } from '../fresh';
 import {
   breakCombo,
+  landedRecently,
   rampage,
   payCoins,
   perkFired,
@@ -105,8 +106,9 @@ function payBack(s: FuryState, e: Enemy) {
     perkFired(s, 'valve');
   }
   if (s.mods.thorns) {
-    explode(s, e.side, 80, BLAST * 1.3);
-    explode(s, e.side === 1 ? -1 : 1, 80, BLAST * 1.3);
+    const both = landedRecently(s);
+    explode(s, e.side, 80, BLAST * (both ? 1.3 : 0.85));
+    if (both) explode(s, e.side === 1 ? -1 : 1, 80, BLAST * 1.3);
     perkFired(s, 'spikes');
   }
   if (s.mods.flush) flushQueue(s);
@@ -148,6 +150,10 @@ function rebound(s: FuryState, e: Enemy) {
     slay(s, e, 'perk', 'good');
     return;
   }
+  bounce(s, e);
+}
+
+function bounce(s: FuryState, e: Enemy) {
   s.events.push({ type: 'bonk', uid: e.uid, side: e.side });
   repel(s, e);
 }
@@ -165,6 +171,7 @@ function turnAside(s: FuryState, e: Enemy) {
 function bite(s: FuryState, e: Enemy) {
   const pony = s.pony;
   if (rampage(s) && e.kind !== 'boss') {
+    if (!landedRecently(s)) return bounce(s, e);
     slay(s, e, 'rampage', 'perfect');
     return;
   }

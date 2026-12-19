@@ -313,6 +313,7 @@ function stepTravel(s: FuryState) {
   s.pony.blackholeUsed = false;
   delete s.pony.scuffedUntil;
   delete s.pony.claimTick;
+  delete s.pony.connectedTick;
   s.pony.defib = s.mods.defib && !overtime(s.route, s.stop);
   s.pony.maxHearts = sturdiness(s.perks, overtime(s.route, s.stop));
   s.pony.hearts = s.pony.maxHearts;

@@ -369,6 +369,8 @@ export interface Pony {
   scuffedUntil?: Partial<Record<Side, number>>;
   /** Sim time of the last kick and how it was graded, for the pose. */
   lastKick: { at: number; side: Side; grade: Grade | 'whiff'; y: number };
+  /** Last connected swing. A miss or an automatic shot can replace lastKick. */
+  connectedTick?: number;
   helmet: boolean;
   defib: boolean;
   beansAt: number;

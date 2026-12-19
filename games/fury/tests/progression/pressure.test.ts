@@ -1,0 +1,153 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { stepContacts } from '../../src/sim/combat/contact';
+import { resolveTap } from '../../src/sim/combat/kick';
+import { startRampage, slay } from '../../src/sim/combat/slay';
+import { createFury } from '../../src/sim/sim';
+import { STEP, BLAST } from '../../src/sim/tuning';
+import type { FuryState } from '../../src/sim/types/types';
+import { marchingSheep } from '../combat/entrants';
+import { playFury, standStill } from '../support/fury-bot';
+
+function track() {
+  const s = createFury({ seed: 33, perks: ['spikes', 'honey'] });
+  s.phase = 'wave';
+  s.grid.beat = 0.4;
+  return s;
+}
+
+function at(s: FuryState, tick: number) {
+  s.step = tick;
+  s.time = tick * STEP;
+  s.events.length = 0;
+}
+
+function connect(s: FuryState, n = 1) {
+  for (let count = 0; count < n; count++) marchingSheep(s, s.time + 0.035, 1);
+  resolveTap(s, 1);
+}
+
+function cross(s: FuryState) {
+  const sheep = marchingSheep(s, s.time - 0.27, -1);
+  s.events.length = 0;
+  stepContacts(s);
+  return sheep.uid;
+}
+
+void test('Wedding Crasher protects the mare while idle but only the two seconds after contact mince the crowd', () => {
+  const s = track();
+  startRampage(s, 6);
+  const hearts = s.pony.hearts;
+  at(s, 12);
+  const first = cross(s);
+  assert.deepEqual(s.events, [{ type: 'bonk', uid: first, side: -1 }]);
+  assert.equal(s.meter.until, 6);
+  assert.equal(s.pony.hearts, hearts);
+  assert.equal(s.meter.passenger, undefined);
+  at(s, 18);
+  connect(s, 4);
+  assert.equal(s.tally.hits, 1);
+  assert.equal(s.meter.until, 7);
+  assert.equal(s.tally.kills, 4);
+  at(s, 258);
+  const last = cross(s);
+  assert.equal(s.events.find((e) => e.type === 'kill')?.uid, last);
+  at(s, 259);
+  const late = cross(s);
+  assert.deepEqual(s.events, [{ type: 'bonk', uid: late, side: -1 }]);
+  assert.equal(s.tally.kills, 5);
+  assert.equal(s.pony.hearts, hearts);
+  assert.equal(s.meter.until, 7);
+});
+
+void test('a connected swing buys exactly one Honey Glaze second up to four, even through riders and automatic chain kills', () => {
+  const s = track();
+  startRampage(s, 9);
+  for (let i = 1; i <= 6; i++) {
+    at(s, i * 39);
+    connect(s);
+    const target = marchingSheep(s, s.time + 0.39, -1);
+    target.riders = 5;
+    slay(s, target, 'blast', 'good', 4);
+    assert.equal(s.tally.hits, i);
+    assert.equal(s.meter.until, 9 + Math.min(i, 4));
+  }
+  assert.equal(s.meter.stretch, 4);
+});
+
+void test('Spiked Shoes kick back locally on an empty swing and cover both halves after a real hit', () => {
+  const blasts = (idle: boolean) => {
+    const s = track();
+    if (idle) resolveTap(s, 1);
+    else connect(s);
+    at(s, 101);
+    cross(s);
+    return s.events.flatMap((e) => (e.type === 'blast' ? [[e.x, e.r]] : []));
+  };
+  assert.deepEqual(blasts(true), [[-80, BLAST * 0.85]]);
+  assert.deepEqual(blasts(false), [
+    [-80, BLAST * 1.3],
+    [80, BLAST * 1.3],
+  ]);
+});
+
+function feast() {
+  const seed = 1007;
+  const { tally } = createFury({ seed }).checkpoint;
+  return createFury({
+    seed,
+    tutorial: true,
+    resume: {
+      seed,
+      stop: 29,
+      tries: 0,
+      tally,
+      perks: [
+        'pinball',
+        'honey',
+        'helmet',
+        'pepper',
+        'eyes',
+        'spring',
+        'lifering',
+        'salvage',
+        'dynamite',
+        'fridge',
+        'rocket',
+        'udder',
+        'defib',
+        'spikes',
+        'beans',
+        'long',
+        'sheepish',
+        'molar',
+        'cupid',
+        'piano',
+        'bees',
+        'aftershock',
+        'auditor',
+        'frog',
+        'vows',
+        'carbon',
+        'lucky',
+        'blackhole',
+        'honk',
+        'ghostly',
+        'coil',
+        'flush',
+        'teapot',
+      ],
+    },
+  });
+}
+
+void test('the level 30 Spikes and Aftershock build still clears by aiming but cannot earn a free rematch victory', () => {
+  const idle = feast();
+  standStill(idle, 60);
+  assert.equal(idle.tally.hits, 0);
+  assert.equal(idle.phase, 'dead');
+  const aimed = feast();
+  playFury(aimed, (s) => s.phase === 'clear', 60);
+  assert.equal(aimed.phase, 'clear');
+  assert.ok(aimed.tally.hits > 10);
+});

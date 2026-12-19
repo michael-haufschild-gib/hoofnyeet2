@@ -3,7 +3,7 @@ import test from 'node:test';
 import { resolveTap } from '../../src/sim/combat/kick';
 import { stepMissiles } from '../../src/sim/combat/missiles';
 import { placeEnemy } from '../../src/sim/combat/paths';
-import { startRampage, slay } from '../../src/sim/combat/slay';
+import { startRampage } from '../../src/sim/combat/slay';
 import { unleash, stepSuper } from '../../src/sim/combat/supers';
 import { resolveCombat } from '../../src/sim/combat/volley';
 import { stepGadgets } from '../../src/sim/gear/gadgets';
@@ -189,12 +189,12 @@ void test('a Rampage whiff still turns but cannot start a back row farm or fill 
 function wheel() {
   const s = start();
   startRampage(s, 9);
-  s.step = 1079;
+  s.step = 720;
   s.time = s.step * STEP;
-  const body = marchingSheep(s, 9.1, -1);
-  slay(s, body, 'rampage', 'perfect');
-  s.step = 1080;
-  s.time = s.step * STEP;
+  marchingSheep(s, 6.04, -1);
+  resolveTap(s, -1);
+  assert.equal(s.tally.hits, 1);
+  advance(s, 3);
   return s;
 }
 
@@ -211,7 +211,7 @@ void test('the hooves split the last passenger once into one real drive on each 
   assert.equal(s.missiles.length, 2);
   advance(s, 0.47);
   assert.equal(s.enemies.length, 0);
-  assert.equal(s.tally.hits, 0);
+  assert.equal(s.tally.hits, 1);
   assert.deepEqual(
     s.events.flatMap((e) => (e.type === 'rampage' ? [e.on] : [])),
     [true, false],

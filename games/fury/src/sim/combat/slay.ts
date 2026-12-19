@@ -1,7 +1,7 @@
 import { bossAmmo } from '../content/realms';
 import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
-import { RAMPAGE_TIME, REACH } from '../tuning';
+import { RAMPAGE_TIME, REACH, STEP } from '../tuning';
 import type { PerkId } from '../types/perk-ids';
 import type { Cause, Enemy, EnemyKind, FuryState, Grade } from '../types/types';
 
@@ -94,10 +94,16 @@ export function startRampage(s: FuryState, seconds: number) {
   s.events.push({ type: 'rampage', on: true });
 }
 
-/** Honey glaze: a kill on a rampage buys it a little longer, up to a point. */
-function glaze(s: FuryState, count = 1) {
+/** One landed swing keeps both lanes open for retaliation for two seconds. */
+export function landedRecently(s: FuryState) {
+  const last = s.pony.connectedTick;
+  return last !== undefined && s.step - last <= Math.round(2 / STEP);
+}
+
+/** Credit one swing, however many passengers or collateral kills it pays for. */
+function glaze(s: FuryState) {
   const power = s.meter;
-  const more = Math.min(s.mods.glaze * count, GLAZE_CAP - power.stretch);
+  const more = Math.min(s.mods.glaze, GLAZE_CAP - power.stretch);
   if (!rampage(s) || more <= 0) return;
   power.stretch += more;
   power.until += more;
@@ -177,7 +183,6 @@ export function unseat(
     count * killPoints(s, BOUNTY.grunt, clean ? 'perfect' : 'good', 1);
   s.tally.kills += count;
   s.tally.score += points;
-  glaze(s, count);
   const { uid, side, x, y } = e;
   s.events.push({
     type: 'scatter',
@@ -198,8 +203,8 @@ function bankVictim(s: FuryState, e: Enemy, grade: Grade, chain: number) {
   const points = e.kind === 'vip' ? 0 : killPoints(s, bounty, grade, chain);
   s.tally.score += points;
   s.tally.kills += 1;
-  if (rampage(s) && wheelPassenger(e)) s.meter.passenger ??= e.actor;
-  glaze(s);
+  if (rampage(s) && wheelPassenger(e) && landedRecently(s))
+    s.meter.passenger ??= e.actor;
   if (e.kind === 'boss') s.tally.bosses += 1;
   return points;
 }
@@ -253,6 +258,8 @@ const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 300, 400, 500];
 
 /** Counts one connected kick towards the streak. */
 export function growCombo(s: FuryState) {
+  s.pony.connectedTick = s.step;
+  glaze(s);
   s.tally.combo += 1;
   s.tally.hits += 1;
   s.tally.bestCombo = Math.max(s.tally.bestCombo, s.tally.combo);

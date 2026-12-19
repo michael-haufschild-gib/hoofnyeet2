@@ -19,12 +19,16 @@ function pair(s: FuryState, at: number) {
 
 void test('Spikes sets off the second bomber once without bouncing its corpse', () => {
   const s = createFury({ seed: 5, perks: ['spikes'] });
+  marchingSheep(s, 0.03, -1);
+  resolveTap(s, -1);
+  assert.equal(s.tally.hits, 1);
+  const before = s.tally.kills;
   const { first, second } = pair(s, -0.27);
   assert.ok(first.d <= CONTACT);
   second.kind = 'bomber';
   stepContacts(s);
   assert.equal(s.tally.hurts, 1);
-  assert.equal(s.tally.kills, 1);
+  assert.equal(s.tally.kills - before, 1);
   assert.equal(s.events.find((e) => e.type === 'kill')?.uid, second.uid);
   assert.equal(s.events.filter((e) => e.type === 'blast').length, 3);
   assert.equal(s.events.filter((e) => e.type === 'bonk').length, 0);

@@ -17,8 +17,9 @@
  *   pass, holds end at blur and pointercancel, and touches at a side edge
  *   cannot swipe the page away.
  * - openStore and SaveStore: a SaveSchema's save in memory over a KvPort,
- *   written coalesced (STORE_QUIET_MS), flushed when the page hides, kept in
- *   step with other tabs, and never written over a newer build's save.
+ *   written coalesced (STORE_QUIET_MS) or committed immediately after a
+ *   refresh. Pending writes flush when the page hides. Other tabs supply
+ *   updates and newer saves are protected.
  * - classifyDevice: 'mobile' or 'desktop' from CapsPort, iPadOS included.
  */
 

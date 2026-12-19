@@ -11,10 +11,12 @@ import type { FuryTap } from '../../src/debug';
 import type { FuryBoot } from '../../src/ui/fury-arena';
 import {
   defaultFurySave,
+  FURY_SAVE,
   FURY_SAVE_KEY,
   type FurySave,
 } from '../../src/save/save';
-import type { FuryState } from '../../src/sim/types/types';
+import { createFury } from '../../src/sim/sim';
+import type { Checkpoint, FuryState } from '../../src/sim/types/types';
 
 declare global {
   interface Window {
@@ -297,4 +299,28 @@ export function tapsIn(recording: Recording) {
   for (const [tick, action] of recording.inputs)
     if (action === 'L' || action === 'R') taps.push([tick, action]);
   return taps;
+}
+
+/** A checkpoint late enough to exercise loot, retries and missed storage events. */
+export const FIFTH_LEVEL: Checkpoint = {
+  seed: 48,
+  stop: 4,
+  tries: 2,
+  perks: ['teapot', 'udder'],
+  tally: { ...createFury({ seed: 48 }).tally, hits: 6, score: 8211 },
+};
+
+/** The complete stored envelope, including its version. */
+export function storedFury(page: Page) {
+  return page.evaluate((key) => localStorage.getItem(key), FURY_SAVE.key);
+}
+
+/** Resume the fifth level held at its first controllable frame. */
+export async function continueFifth(page: Page) {
+  await prepare(page.context(), {
+    save: { tutorialDone: true, run: FIFTH_LEVEL },
+    boot: { hold: true },
+  });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
 }

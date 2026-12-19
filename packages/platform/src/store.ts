@@ -19,6 +19,8 @@ import { Listeners } from './listeners.ts';
 /** How long, in ms, a store gathers writes after storing one before it stores the newest. */
 export const STORE_QUIET_MS = 500;
 
+type Recovery<T> = (before: T, held: T, latest: T) => T;
+
 /** A game's save, open for the page's life. */
 export interface SaveStore<T> {
   /** What the store found when it opened, and where: show the player a 'newer' or 'corrupt' save. */
@@ -34,6 +36,13 @@ export interface SaveStore<T> {
    * answers 'blocked', as a closed store does.
    */
   write(value: T): KvWrite;
+  /**
+   * Rechecks storage for missed changes, applies one edit and stores it
+   * immediately. Use for a checkpoint or setting that depends on an
+   * up-to-date save. On a failed write, `recover` can reconcile the last
+   * stored save, the edit held in memory and another tab's new save.
+   */
+  commit(edit: (current: T) => T, recover?: Recovery<T>): KvWrite;
   /** Stores a write still waiting for its quiet time to end. */
   flush(): void;
   /**
@@ -65,6 +74,7 @@ class Opened<T> implements SaveStore<T> {
   private stored: string | null;
   private status: KvWrite = 'ok';
   private pending = false;
+  private recovery?: Recovery<T>;
   private writing: Writing;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Listeners<[value: T]>('save listeners');
@@ -81,8 +91,9 @@ class Opened<T> implements SaveStore<T> {
     this.writing = isNewer(this.opened) ? 'newer' : 'open';
     this.ends = [
       life.on((event) => this.lifecycle(event)),
-      kv.watch((key, text) => {
-        if (key === schema.key) this.changed(text);
+      kv.watch((key) => {
+        // An event can arrive after another writer replaced or removed its value.
+        if (key === schema.key) this.refresh();
       }),
     ];
     if (this.opened.from === 'migrated' || this.opened.from === 'legacy')
@@ -94,11 +105,22 @@ class Opened<T> implements SaveStore<T> {
   }
 
   write(value: T): KvWrite {
+    this.recovery = undefined;
     this.value = value;
     if (this.writing !== 'open') return 'blocked';
     if (this.timer === null) return this.store();
     this.pending = true;
     return this.status;
+  }
+
+  commit(edit: (current: T) => T, recover?: Recovery<T>): KvWrite {
+    const read = this.writing === 'open' ? this.refresh() : 'blocked';
+    this.value = edit(this.value);
+    if (this.writing !== 'open') return 'blocked';
+    this.pending = false;
+    const result = read === 'ok' ? this.store() : read;
+    this.recovery = result === 'ok' ? undefined : recover;
+    return result;
   }
 
   flush(): void {
@@ -130,6 +152,14 @@ class Opened<T> implements SaveStore<T> {
     this.pending = false;
     const text = encodeSave(this.schema, this.value);
     if (text === this.stored) return this.status;
+    // A timer or pagehide can flush before a newer build's event arrives.
+    const latest = this.kv.get(this.schema.key);
+    if (
+      latest !== null &&
+      latest !== this.stored &&
+      this.blockedBy(this.decode(latest))
+    )
+      return 'blocked';
     this.status = this.kv.set(this.schema.key, text);
     if (this.status === 'ok') this.stored = text;
     if (this.timer !== null) clearTimeout(this.timer);
@@ -144,27 +174,44 @@ class Opened<T> implements SaveStore<T> {
 
   private lifecycle(event: LifecycleEvent): void {
     if (event === 'hidden' || event === 'pagehide') this.flush();
-    if (event === 'visible' || event === 'restored')
-      this.changed(this.kv.get(this.schema.key));
+    if (event === 'visible' || event === 'restored') this.refresh();
+  }
+
+  private refresh(): KvWrite {
+    // A refused read is no evidence that another tab removed the save.
+    let status: KvWrite = 'ok';
+    const text = this.kv.get(this.schema.key, (reason) => {
+      status = reason;
+    });
+    if (status === 'ok') this.changed(text);
+    return status;
+  }
+
+  private blockedBy(found: DecodedSave<T>): boolean {
+    if (!isNewer(found)) return false;
+    this.writing = 'newer';
+    this.pending = false;
+    return true;
   }
 
   /** Another tab left `text` under the key. */
   private changed(text: string | null): void {
     if (text === this.stored) return;
-    this.stored = text;
     const found = this.decode(text);
-    if (isNewer(found)) {
-      this.writing = 'newer';
-      this.pending = false;
-      return;
-    }
+    if (this.blockedBy(found)) return;
+    const before = this.stored;
+    this.stored = text;
     if (this.pending) {
       this.store();
       return;
     }
     if (found.from === 'fresh' && found.why !== 'empty') return;
-    this.value = found.value;
-    this.listeners.emit(found.value);
+    this.value =
+      this.recovery && found.from !== 'fresh'
+        ? this.recovery(this.decode(before).value, this.value, found.value)
+        : found.value;
+    if (this.value === found.value) this.recovery = undefined;
+    this.listeners.emit(this.value);
   }
 }
 

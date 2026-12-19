@@ -45,6 +45,8 @@ interface Plan {
   daily: string | null;
   /** The level to start from, or null for the first. */
   resume: Checkpoint | null;
+  /** The checkpoint New may replace, even after a loading retry. */
+  replacing?: Checkpoint | null;
 }
 
 /** A daily run shares its seed with everyone playing that calendar day. */
@@ -55,7 +57,7 @@ function planRun(mode: FuryMode, save: FurySave): Plan {
   if (mode === 'continue' && save.run)
     return { seed: save.run.seed, daily: null, resume: save.run };
   const seed = hashSeed(day + ':' + save.runs + ':' + performance.now());
-  return { seed, daily: null, resume: null };
+  return { seed, daily: null, resume: null, replacing: save.run };
 }
 
 /** What a level of the run starts from, for a player with `save`. */
@@ -124,9 +126,9 @@ function useTitleSave(host: Host, open: boolean) {
   const toggle = (part: 'music' | 'effects', unlock: boolean) => {
     const opened = store.current;
     if (unlock || !opened || !current) return;
-    const latest = opened.read();
-    const save = { ...latest, [part]: !latest[part] };
-    const result = opened.write(save);
+    const enabled = !opened.read()[part];
+    const result = opened.commit((latest) => ({ ...latest, [part]: enabled }));
+    const save = opened.read();
     const problem =
       result === 'blocked'
         ? saveWarning(opened) || problemOf(result)
@@ -169,7 +171,7 @@ async function begin(
   let run: Run<FuryTypes>;
   try {
     kit = await prepareFury(audio, options);
-    run = host.start(furyGame(kit, plan.daily, clock), options);
+    run = host.start(furyGame(kit, plan.daily, clock, plan.replacing), options);
   } catch {
     kit?.art.dispose();
     audio.pin([]);
@@ -180,6 +182,7 @@ async function begin(
   const { art } = kit;
   const match: FuryMatch = {
     run,
+    replacing: plan.replacing,
     onward: ({ route, stop, perks }) => art.prepareStop(route, stop + 1, perks),
   };
   show({ kind: 'run', plan, match });

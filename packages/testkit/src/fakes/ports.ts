@@ -203,8 +203,14 @@ export class FakeKv implements KvPort {
       this.stored.set(key, text);
   }
 
-  get(key: string): string | null {
-    if (this.writes === 'blocked' || this.writes === 'unavailable') return null;
+  get(
+    key: string,
+    failed?: (reason: Exclude<KvWrite, 'ok'>) => void,
+  ): string | null {
+    if (this.writes === 'blocked' || this.writes === 'unavailable') {
+      failed?.(this.writes);
+      return null;
+    }
     return this.stored.get(key) ?? null;
   }
 

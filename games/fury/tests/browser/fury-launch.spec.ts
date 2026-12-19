@@ -1,30 +1,18 @@
 import { test, type Locator, type Page } from '@playwright/test';
-import { encodeSave, hashSeed } from '../../../../packages/core/src/index';
-import { defaultFurySave, FURY_SAVE } from '../../src/save/save';
-import { createFury } from '../../src/sim/sim';
-import type { Checkpoint } from '../../src/sim/types/types';
+import { hashSeed } from '../../../../packages/core/src/index';
+import { FURY_SAVE } from '../../src/save/save';
 import {
+  storedFury,
+  FIFTH_LEVEL,
+  continueFifth,
   expect,
   furyState,
   prepare,
   runPlaying,
   seekTick,
-  startRun,
 } from './fury-fixtures';
 
-const CHECKPOINT: Checkpoint = {
-  seed: 48,
-  stop: 4,
-  tries: 2,
-  perks: ['teapot', 'udder'],
-  tally: { ...createFury({ seed: 48 }).tally, hits: 6, score: 8211 },
-};
-
 const TORSO = /\/art\/sprites\/torso\.webp(?:\?|$)/;
-
-function bank(page: Page) {
-  return page.evaluate((key) => localStorage.getItem(key), FURY_SAVE.key);
-}
 
 test('a missing first-wave picture keeps the old checkpoint through a new run, a successful retry and an early quit', async ({
   page,
@@ -33,24 +21,24 @@ test('a missing first-wave picture keeps the old checkpoint through a new run, a
   const errors: string[] = [];
   page.on('pageerror', (reason) => errors.push(reason.message));
   await prepare(context, {
-    save: { tutorialDone: true, run: CHECKPOINT },
+    save: { tutorialDone: true, run: FIFTH_LEVEL },
     boot: { hold: true },
   });
   await page.route(TORSO, (route) => route.fulfill({ status: 404 }));
   await page.goto('/');
   const fresh = page.getByRole('button', { name: 'New run' });
   await expect(fresh).toBeVisible();
-  const before = await bank(page);
+  const before = await storedFury(page);
   expect(JSON.parse(before ?? '{}')).toMatchObject({
     version: 4,
-    data: { run: CHECKPOINT },
+    data: { run: FIFTH_LEVEL },
   });
 
   const missing = page.waitForResponse(TORSO);
   await fresh.click();
   await page.keyboard.press('Enter');
   expect((await missing).status()).toBe(404);
-  expect(await bank(page)).toBe(before);
+  expect(await storedFury(page)).toBe(before);
   await expect(page.getByRole('alert')).toContainText(/load/i);
   const retry = page.getByRole('button', { name: 'Try again' });
   await expect(retry).toBeFocused();
@@ -62,37 +50,11 @@ test('a missing first-wave picture keeps the old checkpoint through a new run, a
   await page.getByRole('button', { name: 'Flee to the title' }).click();
   const resume = page.getByRole('button', { name: /Keep kicking.*level 5/ });
   await expect(resume).toBeVisible();
-  expect(await bank(page)).toBe(before);
+  expect(await storedFury(page)).toBe(before);
   await resume.click();
   await runPlaying(page);
-  expect((await furyState(page)).checkpoint).toMatchObject({ ...CHECKPOINT });
+  expect((await furyState(page)).checkpoint).toMatchObject({ ...FIFTH_LEVEL });
   expect(errors).toEqual([]);
-});
-
-test('a title left open while another tab advances preserves the newer level when changing sound', async ({
-  page,
-  context,
-}) => {
-  await prepare(context, {});
-  await page.goto('/');
-  await expect(
-    page.getByRole('button', { name: 'Start kicking' }),
-  ).toBeVisible();
-  const other = await context.newPage();
-  await other.goto('/');
-  const updated = { ...defaultFurySave(), run: CHECKPOINT, best: 8211 };
-  await other.evaluate(([key, value]) => localStorage.setItem(key, value), [
-    FURY_SAVE.key,
-    encodeSave(FURY_SAVE, updated),
-  ] as const);
-  await other.close();
-  await expect(
-    page.getByRole('button', { name: /Keep kicking.*level 5/ }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Sound on' }).click();
-  await expect
-    .poll(() => bank(page))
-    .toBe(encodeSave(FURY_SAVE, { ...updated, effects: false }));
 });
 
 test('a title opened with a save from a newer version warns the player and never overwrites it', async ({
@@ -101,7 +63,7 @@ test('a title opened with a save from a newer version warns the player and never
 }) => {
   const newer = JSON.stringify({
     version: FURY_SAVE.version + 1,
-    data: { run: CHECKPOINT },
+    data: { run: FIFTH_LEVEL },
   });
   await prepare(context, {});
   await context.addInitScript(
@@ -113,7 +75,7 @@ test('a title opened with a save from a newer version warns the player and never
   await page.getByRole('button', { name: 'Music on' }).click();
   await expect(page.getByRole('button', { name: 'Music off' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText(/newer version/i);
-  expect(await bank(page)).toBe(newer);
+  expect(await storedFury(page)).toBe(newer);
 });
 
 test('a title with an older daily record hides the old score and offers the controls for the new day', async ({
@@ -219,17 +181,11 @@ function hitTarget(button: Locator) {
 
 test('Again opens 350 ms into the death, ignores a held key and restarts from one new press before the report', async ({
   page,
-  context,
 }) => {
   const wide = { width: 1280, height: 720 };
   await page.setViewportSize(wide);
   await page.clock.install();
-  await prepare(context, {
-    save: { tutorialDone: true, run: CHECKPOINT },
-    boot: { hold: true },
-  });
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
+  await continueFifth(page);
   await seekTick(page, 4);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
   await page.keyboard.down('Enter');
@@ -254,9 +210,9 @@ test('Again opens 350 ms into the death, ignores a held key and restarts from on
   await page.keyboard.press('Enter');
   await runPlaying(page);
   const retry = await furyState(page);
-  expect(retry.stop).toBe(CHECKPOINT.stop);
-  expect(retry.tally.score).toBe(CHECKPOINT.tally.score);
-  expect(retry.perks).toEqual(CHECKPOINT.perks);
+  expect(retry.stop).toBe(FIFTH_LEVEL.stop);
+  expect(retry.tally.score).toBe(FIFTH_LEVEL.tally.score);
+  expect(retry.perks).toEqual(FIFTH_LEVEL.perks);
   await page.keyboard.down('Space');
   await seekTick(page, 4500);
   await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
@@ -290,5 +246,5 @@ test('Again opens 350 ms into the death, ignores a held key and restarts from on
   ).toBe(true);
   await page.keyboard.press('Space');
   await runPlaying(page);
-  expect((await furyState(page)).seed).toBe(CHECKPOINT.seed);
+  expect((await furyState(page)).seed).toBe(FIFTH_LEVEL.seed);
 });

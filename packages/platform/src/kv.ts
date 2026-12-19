@@ -90,12 +90,15 @@ class WebKv implements KvPort {
     scope.onDispose(() => page.removeEventListener('storage', changed));
   }
 
-  get(key: string): string | null {
+  get(key: string, failed?: (reason: KvFailure) => void): string | null {
     this.known.add(key);
     const { storage } = this;
-    if (!storage.ok) return null;
-    const read = attempt(() => storage.value.getItem(key));
-    return read.ok ? read.value : null;
+    const read = storage.ok
+      ? attempt(() => storage.value.getItem(key))
+      : storage;
+    if (read.ok) return read.value;
+    failed?.(read.error);
+    return null;
   }
 
   set(key: string, text: string): KvWrite {

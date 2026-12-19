@@ -114,8 +114,11 @@ export type KvWrite = 'ok' | 'quota' | 'blocked' | 'unavailable';
 
 /** Text stored by key that outlives the page (localStorage on the web). */
 export interface KvPort {
-  /** The text under `key`, or null when there is none or the store cannot be read. Never throws. */
-  get(key: string): string | null;
+  /** The text under `key` or null if absent or unreadable. Reports a refused read to `failed`. Never throws. */
+  get(
+    key: string,
+    failed?: (reason: Exclude<KvWrite, 'ok'>) => void,
+  ): string | null;
   /** Stores `text` under `key`. Never throws. */
   set(key: string, text: string): KvWrite;
   /** Deletes what is stored under `key`. Never throws. */

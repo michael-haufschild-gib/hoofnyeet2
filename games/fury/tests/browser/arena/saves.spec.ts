@@ -1,0 +1,128 @@
+import { test } from '@playwright/test';
+import { encodeSave } from '../../../../../packages/core/src/index';
+import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
+import type { Checkpoint } from '../../../src/sim/types/types';
+import {
+  storedFury,
+  FIFTH_LEVEL,
+  continueFifth,
+  expect,
+  furyState,
+  prepare,
+  runPlaying,
+  seekTick,
+  startRun,
+} from '../fury-fixtures';
+
+test('a title left open while another tab advances preserves the newer level when changing sound', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, {});
+  await page.goto('/');
+  await expect(
+    page.getByRole('button', { name: 'Start kicking' }),
+  ).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/');
+  const updated = { ...defaultFurySave(), run: FIFTH_LEVEL, best: 8211 };
+  await other.evaluate(([key, value]) => localStorage.setItem(key, value), [
+    FURY_SAVE.key,
+    encodeSave(FURY_SAVE, updated),
+  ] as const);
+  await other.close();
+  await expect(
+    page.getByRole('button', { name: /Keep kicking.*level 5/ }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Sound on' }).click();
+  await expect
+    .poll(() => storedFury(page))
+    .toBe(encodeSave(FURY_SAVE, { ...updated, effects: false }));
+});
+
+test('another tab changing the same level’s loot pauses the old ride and keeps the new pick on return', async ({
+  page,
+  context,
+}) => {
+  const save = { ...defaultFurySave(), tutorialDone: true, run: FIFTH_LEVEL };
+  await prepare(context, { save, boot: { hold: true } });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, 20);
+  const other = await context.newPage();
+  await other.goto('/');
+  const run: Checkpoint = { ...FIFTH_LEVEL, perks: ['teapot', 'eyes'] };
+  const next = encodeSave(FURY_SAVE, { ...save, run });
+  await other.evaluate(([key, text]) => localStorage.setItem(key, text), [
+    FURY_SAVE.key,
+    next,
+  ] as const);
+  await other.close();
+  await expect(page.getByRole('alert')).toContainText(
+    'Your save changed elsewhere',
+  );
+  expect(await page.evaluate(() => window.__kiln?.run.status.get().kind)).toBe(
+    'paused',
+  );
+  const back = page.getByRole('button', { name: 'Back to the title' });
+  await expect(back).toBeFocused();
+  await expect(page.getByRole('button')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('button', { name: /Keep kicking.*level 5/ }),
+  ).toBeVisible();
+  expect(await storedFury(page)).toBe(next);
+  await startRun(page, 'Keep kicking');
+  expect((await furyState(page)).checkpoint).toEqual(run);
+});
+
+test('a full disk during a death keeps Again playable across a peer mute and the next save includes both attempts', async ({
+  page,
+  context,
+}) => {
+  await continueFifth(page);
+  await seekTick(page, 20);
+  const before = await storedFury(page);
+  await page.evaluate((key) => {
+    const put = Reflect.get(Storage.prototype, 'setItem');
+    Object.defineProperty(Storage.prototype, 'setItem', {
+      configurable: true,
+      value(this: Storage, name: string, text: string) {
+        if (name === key) throw new DOMException('full', 'QuotaExceededError');
+        return Reflect.apply(put, this, [name, text]);
+      },
+    });
+    window.addEventListener('storage', (e) => {
+      if (e.key === key)
+        Object.defineProperty(Storage.prototype, 'setItem', {
+          configurable: true,
+          value: put,
+        });
+    });
+  }, FURY_SAVE.key);
+  await seekTick(page, 4500);
+  const again = page.getByRole('button', { name: /^Again/ });
+  await expect(again).toBeVisible();
+  expect(await storedFury(page)).toBe(before);
+  const other = await context.newPage();
+  await other.goto('/');
+  const muted = encodeSave(FURY_SAVE, {
+    ...defaultFurySave(),
+    tutorialDone: true,
+    run: FIFTH_LEVEL,
+    music: false,
+  });
+  await other.evaluate(([key, text]) => localStorage.setItem(key, text), [
+    FURY_SAVE.key,
+    muted,
+  ] as const);
+  await other.close();
+  await again.click();
+  await runPlaying(page);
+  expect((await furyState(page)).checkpoint.tries).toBe(3);
+  await seekTick(page, 4500);
+  await expect(again).toBeVisible();
+  expect(JSON.parse((await storedFury(page)) ?? '{}')).toMatchObject({
+    data: { music: false, run: { stop: 4, tries: 4 } },
+  });
+});

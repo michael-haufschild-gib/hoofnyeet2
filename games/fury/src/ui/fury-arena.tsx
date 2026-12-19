@@ -1,5 +1,5 @@
 import { MenuButton } from './paper/button';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   extendKiln,
   type Host,
@@ -16,9 +16,11 @@ import {
 import { rankVerdict } from '../content/quips';
 import { furyDebug, HeldFrames } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
+import { holdsFuryCheckpoint } from '../progress';
+import { checkpointOf } from '../sim/fresh';
 import { perkDef } from '../sim/gear/perks';
 import { nextBribe } from '../sim/gear/loot';
-import type { FuryState } from '../sim/types/types';
+import type { Checkpoint, FuryState } from '../sim/types/types';
 import { SPECIAL_COST } from '../sim/types/special';
 import { FuryPause } from './fury-pause';
 import { FURY_LOADING, FuryLoadError } from './fury-crash';
@@ -53,6 +55,7 @@ export function shareRun(host: Host, run: Run<FuryTypes>, kit: FuryKit) {
 /** A live game and the missing pictures, if any, that must arrive before the next fight. */
 export interface FuryMatch {
   run: Run<FuryTypes>;
+  replacing?: Checkpoint | null;
   onward: (state: FuryState) => Promise<unknown> | null;
 }
 
@@ -93,7 +96,7 @@ function useBanked(run: Run<FuryTypes>) {
 /** Start both timers together so a late rematch frame cannot delay the full report. */
 function useDeathHeld(
   screen: FuryTypes['screen'] | null,
-  state: FuryState | null,
+  state: FuryState | undefined,
 ) {
   const [shown, show] = useState<{
     state: FuryState;
@@ -108,7 +111,9 @@ function useDeathHeld(
       clearTimeout(report);
     };
   }, [screen, state]);
-  return screen === 'results' && shown?.state === state ? shown.stage : null;
+  return screen === 'results' && shown && shown.state === state
+    ? shown.stage
+    : null;
 }
 
 /** The perk screen of a run waiting at its pick. */
@@ -202,6 +207,59 @@ function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
   return <FuryLoadError onRetry={crossing.retry} onQuit={quit} />;
 }
 
+function useSaveConflict(
+  { run, replacing }: FuryMatch,
+  daily: boolean,
+  state: FuryState | undefined,
+) {
+  const saved = useSignal(run.save)?.run ?? null;
+  const start = state?.checkpoint;
+  const trip = state?.phase === 'travel' ? state : null;
+  return useMemo(() => {
+    if (daily || !start) return false;
+    // The loot was banked before the road opened.
+    const expected = trip ? checkpointOf(trip, 'next') : start;
+    return !holdsFuryCheckpoint(saved, expected, replacing);
+  }, [daily, start, trip, saved, replacing]);
+}
+
+function SaveMoved({
+  run,
+  onQuit,
+}: {
+  run: Run<FuryTypes>;
+  onQuit: () => void;
+}) {
+  const back = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const status = run.status.get();
+    // A wait for pictures alone keeps the music playing.
+    if (
+      status.kind === 'running' ||
+      (status.kind === 'paused' && status.reasons.every((r) => r === 'loading'))
+    )
+      run.pause();
+    back.current?.focus();
+  }, [run]);
+  return (
+    <section className="fury-crash" role="alert">
+      <TitleGlyph name="lock" />
+      <h1>Hold your horses!</h1>
+      <p>Your save changed elsewhere. This ride won’t overwrite it.</p>
+      <MenuButton
+        ref={back}
+        className="fury-button fury-play"
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.repeat) event.preventDefault();
+        }}
+        onClick={onQuit}
+      >
+        Back to the title
+      </MenuButton>
+    </section>
+  );
+}
+
 /** What covers the canvas while a run plays: the pause button and menu, the perks, the results. */
 function RunScreens(props: ArenaProps & { match: FuryMatch }) {
   const { run } = props.match;
@@ -209,10 +267,13 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
   const screen = useSignal(run.screen);
   const ui = useGame(run, whole);
   const banked = useBanked(run);
-  const stage = useDeathHeld(screen, ui?.state ?? null);
-  const crossing = useCrossing(props.match, ui, props.onQuit);
+  const conflict = useSaveConflict(props.match, props.daily, ui?.state);
+  const active = conflict ? null : ui;
+  const stage = useDeathHeld(screen, active?.state);
+  const crossing = useCrossing(props.match, active, props.onQuit);
   failure(status);
   if (ui === null || status?.kind === 'loading') return FURY_LOADING;
+  if (conflict) return <SaveMoved run={run} onQuit={props.onQuit} />;
   if (crossing) return crossing;
   const { state } = ui;
   // A page can come back paused at the loot screen, where no picks can land until Resume.

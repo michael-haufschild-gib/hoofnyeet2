@@ -39,8 +39,9 @@ async function resumeInGesture(r: Rig, run: Run<MetronomeTypes>) {
 }
 
 /** A rig with a run of `O` loaded and its audio unlocked by a bare gesture. */
-async function started(probes: readonly MetronomeProbe[] = [], r: Rig = rig()) {
-  const run = r.host.start(game(probes), O);
+async function started(definition = game()) {
+  const r = rig();
+  const run = r.host.start(definition, O);
   await settled(run);
   r.context.gesture(() => r.platform.input.gesture('pointerdown'));
   await r.context.settle();
@@ -164,10 +165,22 @@ void test('a frame after a gap over a second pauses the run for a stall instead 
   );
 });
 
+void test('an immediate settlement counts a missed save before adding the current play and reports the combined total', async () => {
+  const { r, run, zero } = await started(game([], { banking: 'immediate' }));
+  r.platform.kv.stored.set(SAVE, '{"version":2,"data":{"best":12,"plays":5}}');
+  play(r.platform, 60, zero + 4000, taps(zero));
+  assert.deepEqual(run.save.get(), { best: 12, plays: 6 });
+  assert.equal(
+    r.platform.kv.stored.get(SAVE),
+    '{"version":2,"data":{"best":12,"plays":6}}',
+  );
+  run.dispose();
+});
+
 void test('a perfect run ends on the result screen with the save banked once, Again starts the same level over on fresh level scope with the presenters reset, and dispose frees the run', async () => {
   const journal: ProbeCall[] = [];
   const probe = new MetronomeProbe('probe', journal);
-  const { r, run, zero } = await started([probe]);
+  const { r, run, zero } = await started(game([probe]));
   r.render.scope('level').own({ label: 'level art', dispose: () => undefined });
   play(r.platform, 60, zero + 4000, taps(zero));
   assert.deepEqual(

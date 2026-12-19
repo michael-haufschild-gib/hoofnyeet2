@@ -36,6 +36,7 @@ import {
   type PlatformEvent,
   statusOf,
 } from './reducer.ts';
+import { settleSave } from './settlement.ts';
 import { Scene } from './scene.ts';
 import { type Run, type RunStatus, sameStatus } from './status.ts';
 
@@ -341,10 +342,12 @@ export class LiveRun<
 
   /** Banks the level into the save and stores it; a replay's banking stays in Run.save, for it is not the player's run. */
   private settle(why: SettleWhy): void {
-    if (this.level === null) return;
-    const next = this.def.settle(this.save.get(), this.level.view, why);
-    this.save.set(next);
-    if (this.replay === null) this.store.write(next);
+    const level = this.level;
+    if (level === null) return;
+    const store = this.replay === null ? this.store : null;
+    settleSave(store, this.save, this.def.banking, (save) =>
+      this.def.settle(save, level.view, why),
+    );
   }
 
   /** Writes the boot record for a resume effect; a replay writes none. */

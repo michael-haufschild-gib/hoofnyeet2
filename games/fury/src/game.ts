@@ -14,9 +14,10 @@ import type { RenderHost } from '../../../packages/render/src/index';
 import { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
 import { FURY_INPUT } from './input';
-import { bankFuryProgress, FURY_SAVE, type FurySave } from './save/save';
+import { bankFuryRun, recoverFurySave } from './progress';
+import { FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
-import { checkpointOf, type FuryOptions } from './sim/fresh';
+import type { FuryOptions } from './sim/fresh';
 import type { PerkId } from './sim/types/perk-ids';
 import type { FuryEvent, FuryState, Phase } from './sim/types/types';
 import { type FuryKit, liveFury } from './view/context';
@@ -85,35 +86,14 @@ function furyCommand(c: FuryCommand): FuryAction {
   return c.type === 'pick' ? { pick: c.index } : 'X';
 }
 
-/** What a death (`died`), or a cleared level, of a run `daily` or not (null) writes to the save. */
-function bankRun(
-  save: FurySave,
-  state: FuryState,
-  daily: string | null,
-  died: boolean,
-): FurySave {
-  const banked = bankFuryProgress(
-    save,
-    state.tally,
-    state.checkpoint.tally,
-    state.stop + (died ? 0 : 1),
-    daily,
-  );
-  const runs = save.runs + (died ? 1 : 0);
-  const feats = [...new Set([...save.feats, ...state.feats])];
-  if (daily) return { ...banked, runs, feats };
-  const run = died ? state.checkpoint : checkpointOf(state, 'next');
-  return { ...banked, runs, feats, run };
-}
-
 /**
  * Banks a death or a cleared level of a run that is `daily` (its day) or
  * not (null). Pausing, hiding and quitting bank nothing, as before the host.
  */
-function settleFury(daily: string | null) {
+function settleFury(daily: string | null, replacing?: FurySave['run']) {
   return (save: FurySave, s: DeepReadonly<FuryState>, why: SettleWhy) =>
     why === 'level' || why === 'death'
-      ? bankRun(save, liveFury(s), daily, why === 'death')
+      ? bankFuryRun(save, liveFury(s), daily, why === 'death', replacing)
       : save;
 }
 
@@ -140,6 +120,7 @@ export function furyGame(
   kit: FuryKit,
   daily: string | null,
   clock: 'audio' | 'performance',
+  replacing?: FurySave['run'],
 ): GameDef<FuryTypes, RenderHost> {
   return {
     id: furySim.id,
@@ -149,6 +130,7 @@ export function furyGame(
     input: FURY_INPUT,
     cues: FURY_CUES,
     save: FURY_SAVE,
+    banking: { afterFailure: recoverFurySave },
     clock,
     stall: 'play-on',
     blur: 'play-on',
@@ -156,7 +138,7 @@ export function furyGame(
     scene: (ctx) => [new FuryScene(ctx, kit, clock === 'audio')],
     ui: furyUi,
     command: furyCommand,
-    settle: settleFury(daily),
+    settle: settleFury(daily, replacing),
     calm: furyCalm,
     resume: () => null,
     outcome: furyOutcome,

@@ -3,6 +3,7 @@
  * its scene draws with, and what the host hands them each tick and frame.
  */
 
+import type { BankPolicy } from './settlement.ts';
 import type { Catalog } from '@kiln/assets';
 import type { CueTable } from '@kiln/audio';
 import type {
@@ -163,6 +164,8 @@ export interface GameDef<
   readonly input: ActionMap<G['action']>;
   readonly cues: CueTable<G['state'], G['event']>;
   readonly save: SaveSchema<G['save']>;
+  /** Immediate banking rechecks other tabs before settlement and skips the write delay. */
+  readonly banking?: BankPolicy<G['save']>;
   /** 'audio': sim time is what the player hears; 'performance': the page clock. */
   readonly clock: 'audio' | 'performance';
   /**

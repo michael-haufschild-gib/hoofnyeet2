@@ -10,6 +10,9 @@ import {
 } from '../../../../packages/testkit/src/index';
 import { FURY_CUES, type FuryCue } from '../../src/audio/cues';
 import { createFury } from '../../src/sim/sim';
+import type { FuryEvent } from '../../src/sim/types/types';
+
+type Attack = Extract<FuryEvent, { type: 'armed' | 'special' }>;
 
 /** Decoded lengths of the impacts and multikill tails on the Reef. */
 const LENGTHS = {
@@ -24,6 +27,16 @@ const LENGTHS = {
   sheep: 1.25,
   coin: 0.6,
   crowd: 2.5,
+  shave: 2.25,
+  upgrade: 4,
+  ring: 1.15,
+  blackhole: 2.2,
+  'organ-applause': 1.37,
+  'saddle-up': 0.67,
+  assquake: 1.22,
+  gallop: 1.5,
+  'monster-belch': 1.38,
+  'meat-spin': 1.35,
 };
 
 async function reef() {
@@ -48,12 +61,20 @@ async function reef() {
   const s = createFury({ seed: 3 });
   const rng = stream(3, 'reef', 18);
   let index = 0;
-  return (ms: number, cue: FuryCue) => {
+  const { special, armed } = FURY_CUES.on;
+  if (!special || !armed) throw new Error('missing attack cues');
+  return (ms: number, cue: FuryCue | Attack) => {
     page.frame(ms + 1000);
     context.finish();
-    const at = { cue, key: String(index++), whenS: 0 };
-    const plan = planCue(FURY_CUES.named[cue], undefined, s, at, rng);
-    if (!plan) throw new Error('missing ' + cue);
+    const name = typeof cue === 'string' ? cue : cue.type;
+    const at = { cue: name, key: String(index++), whenS: 0 };
+    const plan =
+      typeof cue === 'string'
+        ? planCue(FURY_CUES.named[cue], undefined, s, at, rng)
+        : cue.type === 'armed'
+          ? planCue(armed, cue, s, at, rng)
+          : planCue(special, cue, s, at, rng);
+    if (!plan) throw new Error('missing ' + name);
     return mix.play(plan);
   };
 }
@@ -69,6 +90,42 @@ void test('twelve kicks per second still land under a rolling chain of Reef blas
   }
   assert.deepEqual(kicks, Array(20).fill('started'));
   assert.equal(sound(1667, 'kick-perfect'), 'started');
+});
+
+void test('a rolling chain sounds once per blast group without holding the music down, while damage still ducks the score', async () => {
+  const sound = await reef();
+  assert.deepEqual(
+    [0, 42, 75, 130].map((at) => sound(at, 'blast')),
+    ['started', 'gap', 'gap', 'started'],
+  );
+  assert.equal(FURY_CUES.named.blast.duck, undefined);
+  assert.equal(FURY_CUES.named.hurt.duck, 'big');
+});
+
+void test('the level 24 vortex, back-to-back specials and two Jackhammers leave space for the next hoof', async () => {
+  const sound = await reef();
+  const rush: readonly [number, FuryCue | Attack][] = [
+    [0, 'scissor-shave'],
+    [0, 'blast'],
+    [466, { type: 'armed', weapon: 'vortex' }],
+    [516, 'vortex-open'],
+    [675, 'riverdance-applause'],
+    [983, { type: 'special', stage: 'ready', id: 'quake' }],
+    [991, { type: 'special', stage: 'fire', id: 'quake' }],
+    [1333, 'jackhammer-gallop'],
+    [1333, 'jackhammer-wood'],
+    [1500, 'kick-perfect'],
+    [1575, 'kick-good'],
+    [1650, 'kick-perfect'],
+    [1650, 'jackhammer-gallop'],
+    [1650, 'jackhammer-wood'],
+    [1666, 'vortex-belch'],
+    [1691, { type: 'special', stage: 'ready', id: 'copter' }],
+    [1700, { type: 'special', stage: 'fire', id: 'copter' }],
+    [1725, 'kick-good'],
+  ];
+  const played = rush.map(([ms, cue]) => sound(ms, cue));
+  assert.deepEqual(played, Array(rush.length).fill('started'));
 });
 
 void test('a simultaneous piano stampede shares its attack but the next crash plays, with room for the hoof and the crowd', async () => {

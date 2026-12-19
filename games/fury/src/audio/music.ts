@@ -2,12 +2,19 @@ import {
   type AudioClock,
   type AudioEngine,
   createAudioClock,
+  CUE_LOOKAHEAD_S,
   type EngineContext,
   type MusicMeta,
+  musicLead,
   planMusic,
 } from '../../../../packages/audio/src/index';
-import type { FramePort } from '../../../../packages/core/src/index';
+import type {
+  DeepReadonly,
+  FramePort,
+} from '../../../../packages/core/src/index';
 import type { TrackId } from '../sim/chart/music';
+import type { FuryState } from '../sim/types/types';
+import { playAlong } from './accompaniment';
 
 /** What tooling/assets/mp3.mjs reads from every level and boss loop in public/audio: 30 s at 44.1 kHz. */
 const LOOP = {
@@ -68,6 +75,8 @@ export class FuryMusic {
   /** The clock read at the frame's first tick, nearest the host's own reading. */
   private marked: number | null = null;
   private seen: number | null = null;
+  private audible = true;
+  private lastEighth = -1;
 
   /** The music of `engine`, on a clock of its device over the page clock `page` the host's shares. */
   constructor(
@@ -85,6 +94,12 @@ export class FuryMusic {
    */
   get drift(): number | null {
     return this.seen;
+  }
+
+  /** Keep the backing track in sync behind a mute. Nobody needs the extra notes while muted. */
+  setAudible(enabled: boolean): void {
+    this.audible = enabled;
+    this.engine.mute('music', enabled ? 'audible' : 'muted');
   }
 
   /** A level's tick 0 is under way: the track before is forgotten, and what the tick cues waits for begin(). */
@@ -107,8 +122,50 @@ export class FuryMusic {
   cue(track: TrackId | null, rate: number, zero: number): void {
     this.cued = track === null ? null : { track, rate, zero };
     this.planned = null;
-    if (track === null) this.engine.music(null);
-    else if (this.phase === 'playing') this.start('music');
+    this.lastEighth = -1;
+    if (track === null) {
+      // The last boss takes the remaining scheduled strikes offstage too.
+      this.engine.cancel();
+      this.engine.music(null);
+    } else if (this.phase === 'playing') this.start('music');
+  }
+
+  /** Sound at most one note per subdivision, locked to the loop's own audio origin. */
+  accompany(s: DeepReadonly<FuryState>): void {
+    const track = this.cued;
+    if (
+      !this.audible ||
+      !track ||
+      track.track === 'main' ||
+      this.planned === null
+    )
+      return;
+    const step = s.grid.beat * 0.5;
+    // Leave at least one 30 Hz frame and the mixer's delay after a slow
+    // output device has taken its share of the scheduling window.
+    const lead = Math.max(CUE_LOOKAHEAD_S, this.clock.latencyS + 0.05);
+    const eighth = Math.floor((s.time + lead - track.zero) / step);
+    if (eighth <= this.lastEighth) return;
+    this.lastEighth = eighth;
+    const at = track.zero + step * eighth;
+    if (at < s.time) return;
+    const note = playAlong(s, track.track, track.rate, eighth);
+    if (!note) return;
+    const { instrument, gain, rate } = note;
+    const buffer = this.engine.sounds.buffer(instrument.sound);
+    if (!buffer) return;
+    this.engine.play({
+      sound: instrument.sound,
+      gain,
+      rate,
+      bus: 'music',
+      cue: 'accompaniment',
+      key: `band:${track.track}:${track.zero}:${eighth}`,
+      whenS: this.planned + at,
+      offsetS: musicLead(instrument, buffer.duration),
+      priority: 0,
+      max: 1,
+    });
   }
 
   /** The sim's first tick of a display frame: the moment nearest the host's reading of its clock. */
@@ -162,5 +219,6 @@ export class FuryMusic {
     const sounding =
       outcome === 'started' || outcome === 'scheduled' || outcome === 'kept';
     this.planned = sounding ? this.clock.device(0) : null;
+    this.lastEighth = -1;
   }
 }

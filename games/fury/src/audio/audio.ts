@@ -108,7 +108,7 @@ export class FuryAudio {
   setMix(mix: FuryMix): void {
     this.effects = mix.effects;
     const effects = mix.effects ? 'audible' : 'muted';
-    this.engine.mute('music', mix.music ? 'audible' : 'muted');
+    this.music.setAudible(mix.music);
     this.engine.mute('sfx', effects);
     this.engine.mute('ui', effects);
     this.menu.setMix(mix);

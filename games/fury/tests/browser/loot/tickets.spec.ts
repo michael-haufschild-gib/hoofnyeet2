@@ -70,6 +70,37 @@ test('a four choice ticket shows the wallet through a paid bribe, then banks the
   expect(travel.perks).toEqual(['discount', changed.offer[3]]);
 });
 
+test('two thumbs on one tray pay for one bribe and cannot pick a card that has not appeared yet', async ({
+  page,
+}) => {
+  const run = createFury({ seed: 1000 }).checkpoint;
+  run.tries = 1;
+  run.tally.coins = 85;
+  const { prizes, coins } = await prizeBooth(page, run);
+  const cards = prizes.locator('button.fury-perk');
+  const bribe = prizes.getByRole('button', { name: /Bribe the corpse/ });
+  await expect(cards).toHaveCount(3);
+  await prizes.evaluate((tray) => {
+    const pay = tray.querySelector<HTMLButtonElement>('.fury-reroll');
+    const left = tray.querySelector<HTMLButtonElement>('.fury-perk');
+    if (!pay || !left) throw new Error('Missing bribe or first card');
+    pay.click();
+    pay.click();
+    left.click();
+  });
+  const once = await furyState(page);
+  expect(once.phase).toBe('pick');
+  expect(once.tally.coins).toBe(coins - 10);
+  await expect(bribe).toContainText('20');
+  await bribe.tap();
+  const twice = await furyState(page);
+  expect(twice.tally.coins).toBe(coins - 30);
+  await cards.first().tap();
+  const banked = await furyState(page);
+  expect(banked.phase).toBe('travel');
+  expect(banked.perks).toEqual([twice.offer[0]]);
+});
+
 test('the first three Farm prizes play their own demos, stay readable with motion off and bank the chosen frog', async ({
   page,
   context,

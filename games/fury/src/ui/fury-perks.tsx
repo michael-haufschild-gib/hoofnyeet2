@@ -1,5 +1,5 @@
 import { MenuButton } from './paper/button';
-import { useLayoutEffect, useRef } from 'react';
+import { type MouseEvent, useLayoutEffect, useRef } from 'react';
 import { type perkDef, perkName } from '../sim/gear/perks';
 import { gadgetPeriod } from '../sim/gear/gadgets';
 import { type GadgetId, isGadget } from '../sim/types/perk-ids';
@@ -23,7 +23,7 @@ interface PerksProps {
   coins: number;
   cost: number;
   rerolls: number;
-  onReroll: () => void;
+  onReroll: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 const UPGRADE: Record<GadgetId, readonly [string, string]> = {
@@ -121,11 +121,26 @@ function Bribe({
   );
 }
 
+/** Commands land next tick. Two thumbs can still be touching the old row. */
+function useTrayChoice({ onPick, onReroll, rerolls }: PerksProps) {
+  const spent = useRef(-1);
+  return (event: MouseEvent<HTMLButtonElement>, slot?: number) => {
+    if (spent.current === rerolls) {
+      event.preventDefault();
+      return;
+    }
+    spent.current = rerolls;
+    if (slot === undefined) onReroll(event);
+    else onPick(slot);
+  };
+}
+
 /** The reward for a dead boss: take one perk or pay to see others. */
 export function FuryPerks(props: PerksProps) {
-  const { offer, held, onPick, rank, news } = props;
+  const { offer, held, rank, news } = props;
   const opening = rank?.level === 1 && props.rerolls === 0;
   const counter = useRef<HTMLElement>(null);
+  const choose = useTrayChoice(props);
   useLayoutEffect(() => counter.current?.focus({ preventScroll: true }), []);
   return (
     <section
@@ -154,7 +169,7 @@ export function FuryPerks(props: PerksProps) {
                 key={perk.id}
                 className="fury-perk"
                 data-upgrade={upgrade || undefined}
-                onClick={() => onPick(index)}
+                onClick={(event) => choose(event, index)}
               >
                 <span className="fury-prize-art">
                   <PrizePicture
@@ -178,7 +193,7 @@ export function FuryPerks(props: PerksProps) {
           coins={props.coins}
           cost={props.cost}
           rerolls={props.rerolls}
-          onReroll={props.onReroll}
+          onReroll={choose}
         />
         <FuryNews news={news} />
       </div>

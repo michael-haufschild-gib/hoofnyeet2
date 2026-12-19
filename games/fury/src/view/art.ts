@@ -94,6 +94,8 @@ const MUGS = [
 
 /** Pictures the supers and the scenery need whatever the world. */
 const EXTRAS = [
+  costumePath('tribunal'),
+  costumePath('objection'),
   costumePath('aftershock'),
   costumePath('shitstorm'),
   costumePath('bunker'),

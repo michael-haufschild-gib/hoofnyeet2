@@ -19,7 +19,6 @@ import { enterStage, fitHeadliner } from '../headliners/dais';
 import { SunDisc } from '../fx/sun';
 import { alleyRise, alleyScale } from './alley';
 import { cloakAlpha, flightTurn, gaitPose, tintFor } from './motion';
-import { wardrobe } from './pages';
 import { carryLob, Pitch, type Release } from './pitch';
 import { Player } from './player';
 import { PERFORMERS } from './roles';
@@ -37,12 +36,10 @@ function picture(e: Enemy, art: FuryArt) {
   const actor = e.actor;
   if (e.kind === 'boss' && hasAct(actor)) {
     const ammo = bossAmmo(actor);
-    const round = PERFORMERS[ammo]
-      ? new Player(ammo, wardrobe(art, ammo))
-      : art.actor(ammo);
+    const round = PERFORMERS[ammo] ? new Player(ammo, art) : art.actor(ammo);
     return new Headliner(actor, art.headliner(actor), round, art);
   }
-  if (PERFORMERS[actor]) return new Player(actor, wardrobe(art, actor));
+  if (PERFORMERS[actor]) return new Player(actor, art);
   return new Sprite(art.actor(actor));
 }
 

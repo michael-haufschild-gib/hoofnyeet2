@@ -17,9 +17,9 @@ function delivered(): Delivered[] {
   return manifest.artifacts;
 }
 
-void test('AUDIO_IDS names exactly the 102 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
+void test('AUDIO_IDS names exactly the 104 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
   const files = delivered();
-  assert.equal(files.length, 102);
+  assert.equal(files.length, 104);
   assert.deepEqual(
     [...new Set(files.map((file) => file.id))].sort(),
     [...AUDIO_IDS].sort(),

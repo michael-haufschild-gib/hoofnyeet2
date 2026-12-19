@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { bitmapTexture } from '../../../../packages/render/src/index';
+import { FakeBitmap } from '../../../../packages/testkit/src/index';
+import type { Rank } from '../../src/sim/types/types';
+import { Litter } from '../../src/view/arena/litter';
+import { FuryArt } from '../../src/view/art';
+import { Acts } from '../../src/view/gear/acts';
+import { seatJudges } from '../../src/view/gear/judges';
+import { lootFountain, junkShower } from '../../src/view/gear/loot';
+import type { Show } from '../../src/view/show';
+import { fitLayout } from '../../src/view/stage';
+
+function room(width: number, height: number) {
+  return fitLayout({
+    width,
+    height,
+    dpr: 2,
+    safe: { top: 0, bottom: 0, left: 0, right: 0 },
+  });
+}
+
+function panel(t: TestContext, rank: Rank) {
+  const layer = new Litter().view;
+  const extras = new Acts(layer);
+  const back = new Litter().view;
+  const machinery = new Acts(back);
+  const art = new FuryArt();
+  const cell = bitmapTexture(new FakeBitmap(144, 144), 'court');
+  t.mock.method(art, 'cutout', () => cell);
+  const cues: string[] = [];
+  const stage = { layout: room(320, 568) };
+  const show = {
+    art,
+    extras,
+    stage,
+    machinery,
+    roll: () => 0.25,
+    cues: { play: (id: string) => cues.push(id) },
+  } as unknown as Show;
+  const joint = (name: string) => {
+    const found = layer.getChildByLabel(name, true);
+    if (!found) throw new Error('No ' + name);
+    return found;
+  };
+  t.after(() => {
+    machinery.clear();
+    back.destroy({ children: true });
+    extras.clear();
+    layer.destroy({ children: true });
+    cell.destroy(true);
+    art.dispose();
+  });
+  seatJudges(show, rank);
+  return { layer, extras, cues, joint, stage, show, back };
+}
+
+void test('the wigged panel keeps every grade on its own raised paddles through a rotation', (t) => {
+  for (const [rank, expected] of [
+    ['S', ['10', '10', '10', 'ROYAL FLUSH']],
+    ['A', ['9', '8', '9', 'GLUG']],
+    ['B', ['6', '7', '5', 'GLUG']],
+    ['C', ['2', '3', '1', 'BLOCKED']],
+  ] as const) {
+    const { joint, stage, extras, cues } = panel(t, rank);
+    extras.update(0.9);
+    const boards = ['red', 'queen', 'general', 'toilet'].map((name) => {
+      const label = joint(name).getChildByLabel('score', true);
+      if (!label || !('text' in label) || typeof label.text !== 'string')
+        throw new Error('No card for ' + name);
+      return { label, text: label.text };
+    });
+    assert.deepEqual(
+      boards.map((b) => b.text.replace('\n', ' ')),
+      expected,
+    );
+    for (const layout of [room(320, 568), room(568, 320), room(1280, 720)]) {
+      stage.layout = layout;
+      extras.update(0);
+      const places = boards.map(
+        ({ label }) => label.toGlobal({ x: 0, y: 0 }).x,
+      );
+      assert.ok((places[0] ?? 0) > -layout.span + 30);
+      assert.ok((places[3] ?? 0) < layout.span - 30);
+      assert.ok((places[1] ?? 0) < -100);
+      assert.ok((places[2] ?? 0) > 100);
+      assert.deepEqual(
+        places,
+        [...places].sort((a, b) => a - b),
+      );
+      for (const { label } of boards)
+        assert.ok(
+          label.toGlobal({ x: 1, y: 0 }).x > label.toGlobal({ x: 0, y: 0 }).x,
+        );
+    }
+    assert.deepEqual(cues, ['judges', 'gavel']);
+  }
+});
+
+void test('the red judge strikes the sounding block and the wig bounces independently of the head', (t) => {
+  const { joint, extras } = panel(t, 'S');
+  extras.update(0.27);
+  const gavel = joint('gavel');
+  const wig = joint('white wig');
+  const wind = gavel.rotation;
+  extras.update(0.14);
+  assert.ok(gavel.rotation < wind - 1);
+  // Sheet pixels (56,18) and (71,33) sit on the striking face and the block's top edge.
+  const mallet = gavel.toGlobal({ x: -26.08, y: -102.96 });
+  const landing = joint('block').toGlobal({ x: -1, y: -39 });
+  assert.ok(Math.hypot(mallet.x - landing.x, mallet.y - landing.y) < 1);
+  const initial = wig.y;
+  extras.update(0.15);
+  assert.ok(wig.y < initial - 10);
+  extras.update(0.29);
+  assert.ok(Math.abs(wig.y - initial) < 6);
+});
+
+void test('the queen blows a kiss for high scores and the general pulls the flush before the royal projectile lands', (t) => {
+  const { joint, extras } = panel(t, 'S');
+  const blocked = panel(t, 'C');
+  extras.update(0.89);
+  blocked.extras.update(0.89);
+  assert.equal(joint('heart').visible, true);
+  assert.equal(blocked.joint('heart').visible, false);
+  const lid = joint('seat');
+  const lever = joint('lever');
+  const projectile = joint('meringue');
+  assert.equal(projectile.visible, false);
+  const start = lever.rotation;
+  extras.update(0.19);
+  assert.ok(Math.abs(lever.rotation - start) > 0.3);
+  const hand = joint('glove').toGlobal({ x: -26.64, y: -60.08 });
+  const handle = lever.toGlobal({ x: 31, y: 6 });
+  assert.ok(Math.hypot(hand.x - handle.x, hand.y - handle.y) < 0.1);
+  extras.update(0.14);
+  assert.equal(projectile.visible, true);
+  const air = projectile.toGlobal({ x: 0, y: 0 });
+  const hinge = lid.rotation;
+  extras.update(0.38);
+  const landed = projectile.toGlobal({ x: 0, y: 0 });
+  assert.ok(landed.y > air.y + 10);
+  assert.ok(landed.x < air.x - 25);
+  assert.ok(Math.abs(lid.rotation - hinge) > 0.2);
+});
+
+void test('drawing the verdict in one hitch or sixty steps gives the same final pose and frees each prop at exit', (t) => {
+  const fast = panel(t, 'S');
+  const slow = panel(t, 'S');
+  fast.extras.update(1.5);
+  for (let i = 0; i < 60; i++) slow.extras.update(0.025);
+  for (const name of [
+    'gavel',
+    'fan',
+    'glove',
+    'lilac wig',
+    'meringue',
+    'seat',
+  ]) {
+    const a = fast.joint(name);
+    const b = slow.joint(name);
+    assert.ok(Math.abs(a.rotation - b.rotation) < 0.00001, name);
+    assert.ok(
+      Math.abs(a.toGlobal({ x: 0, y: 0 }).x - b.toGlobal({ x: 0, y: 0 }).x) <
+        0.00001,
+      name,
+    );
+  }
+  assert.deepEqual(fast.cues, ['judges', 'gavel', 'flush']);
+  assert.deepEqual(slow.cues, fast.cues);
+  const label = fast.joint('score');
+  const wig = slow.joint('amber wig');
+  fast.extras.update(0.69);
+  slow.extras.clear();
+  assert.equal(fast.layer.children.length, 0);
+  assert.equal(slow.layer.children.length, 0);
+  assert.deepEqual([label.destroyed, wig.destroyed], [true, true]);
+});
+
+void test('a perfect finish sends all 66 prizes behind the pony and keeps the four scorecards on top of late wreckage', (t) => {
+  const { show, layer, back, joint } = panel(t, 'S');
+  lootFountain(show, 100);
+  junkShower(show);
+  assert.equal(back.children.length, 66);
+  assert.equal(layer.children.length, 1);
+  const late = new Litter().view;
+  show.extras.update(0.95);
+  show.machinery.update(0.95);
+  // A splash can arrive after Acts.update, just before Pixi sorts the layer to draw.
+  show.extras.play(1.8, late, () => {});
+  assert.equal(layer.sortableChildren, true);
+  layer.sortChildren();
+  assert.equal(layer.children.at(-1), joint('bench'));
+  assert.equal(layer.children[0], late);
+  assert.equal(back.children.length, 66);
+  assert.equal(
+    back.children.some((drop) => drop.y < -90),
+    true,
+  );
+  show.machinery.update(2.4);
+  assert.equal(back.children.length, 0);
+});

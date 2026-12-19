@@ -1,59 +1,48 @@
-import { Sprite } from 'pixi.js';
+import { Container } from 'pixi.js';
 import type { Rank } from '../../sim/types/types';
-import { toScreen, type Show } from '../show';
+import type { Show } from '../show';
+import { Appeal, GAVEL_STRIKE } from '../tribunal/appeal';
+import { RoyalFlush, FLUSH_PULL } from '../tribunal/flush';
 
-const KIT_RALLY = '/arcade/kit-rally.webp';
-const CELL = 192;
-/** What each judge holds up, by grade. The fourth judge is a toilet. */
-const SCORES: Record<Rank, readonly string[]> = {
-  S: ['10', '10', '10', 'ROYAL FLUSH'],
+/** Each paddle has its own lettering. Even three identical tens must all be visible. */
+const SCORES: Record<Rank, readonly [string, string, string, string]> = {
+  S: ['10', '10', '10', 'ROYAL\nFLUSH'],
   A: ['9', '8', '9', 'GLUG'],
   B: ['6', '7', '5', 'GLUG'],
   C: ['2', '3', '1', 'BLOCKED'],
 };
-/** Where the panel sits, as shares of the room either side of the pony. */
-const SEATS = [-0.86, -0.46, 0.46, 0.86];
-/** Seconds the panel stays up. */
-const STAY = 2.3;
 
-function unit(value: number) {
-  return Math.max(0, Math.min(1, value));
+/** Leave the track clear by the time the perks arrive. */
+const STAY = 2.16;
+
+class Bench extends Container {
+  override destroy() {
+    super.destroy({ children: true, style: true });
+  }
 }
 
-/** The panel pops up either side of the pony and holds up its scores. */
+/** Give the judges the wings while Buttercup rears in the middle of the ring. */
 export function seatJudges(show: Show, grade: Rank) {
-  const layout = show.stage.layout;
-  const reach = Math.min(250, layout.span - 55);
-  const tall = Math.min(112, reach * 0.52);
-  SEATS.forEach((seat, index) => {
-    const judge = new Sprite(
-      show.art.frame(
-        KIT_RALLY,
-        (index % 3) * CELL,
-        Math.floor(index / 3) * CELL,
-        CELL,
-        CELL,
-      ),
-    );
-    judge.anchor.set(0.5, 1);
-    const size = tall / CELL;
-    const x = seat * reach;
-    show.extras.play(STAY, judge, (k) => {
-      const t = k * STAY - index * 0.07;
-      const up = unit(t / 0.16) - unit((t - STAY + 0.4) / 0.2);
-      const boing = Math.sin(unit(t / 0.45) * Math.PI) * 0.22;
-      judge.position.set(x, 6);
-      judge.scale.set(
-        size * (1 - boing) * (seat < 0 ? 1 : -1),
-        size * Math.max(0, up) * (1 + boing),
-      );
-    });
-    const at = toScreen(layout, x, -tall - 26);
-    show.popups.show(SCORES[grade][index] ?? '', at.x, at.y, {
-      color: index === 3 ? 0x9fe8ff : 0xffe066,
-      size: 26,
-      span: 1.5,
-    });
+  const [first, second, third, word] = SCORES[grade];
+  // Gore can arrive after this act poses, while Pixi still has time to sort it underneath.
+  const bench = new Bench({ label: 'bench', zIndex: 1 });
+  const left = new Appeal(show.art, grade, first, second);
+  const right = new RoyalFlush(show.art, grade, third, word);
+  bench.addChild(left.view, right.view);
+  let previous = 0;
+  show.extras.play(STAY, bench, (k) => {
+    const t = k * STAY;
+    if (previous < GAVEL_STRIKE && t >= GAVEL_STRIKE) show.cues.play('gavel');
+    if (previous < FLUSH_PULL && t >= FLUSH_PULL) show.cues.play('flush');
+    previous = t;
+    const size = Math.min(1.2, (show.stage.layout.span - 116) / 200);
+    const centre = 105 + 50 * size;
+    left.view.position.set(-centre, 6);
+    left.view.scale.set(-size, size);
+    right.view.position.set(centre, 6);
+    right.view.scale.set(size);
+    left.pose(t);
+    right.pose(t);
   });
   show.cues.play('judges');
 }

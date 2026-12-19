@@ -77,7 +77,8 @@ function toss(show: Show, texture: Texture, shot: Toss) {
   const sprite = pictureOf(texture, shot.size);
   const spin = (show.roll() - 0.5) * 14;
   const span = 2.4 + show.roll() * 0.8;
-  show.extras.play(span, sprite, (k) => {
+  // The award shower and forty bouncing prizes leave the victory rear visible.
+  show.machinery.play(span, sprite, (k) => {
     const t = k * span;
     const drift = 1 - Math.exp(-t * 1.8);
     const up = bounce(t, shot.hop, shot.peak) + shot.size / 2;

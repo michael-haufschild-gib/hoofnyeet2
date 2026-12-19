@@ -327,11 +327,18 @@ export class FurySession {
     show.hud.update(s, layout, dt, show.banner.introducing);
     show.pads.update(s, layout, show.cast, dt);
     show.popups.update(dt, layout, show.banner.speaking, show.supers.swallowed);
-    show.lens.update(dt, layout.width, layout.height, layout.play);
+    show.lens.update(dt, layout, s.phase === 'wave' || s.phase === 'boss');
     show.supers.update(dt);
     show.rupture.update(dt);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));
-    this.stage.scenery.live?.react(s);
+    const painting = this.stage.scenery.live;
+    painting?.react(s);
+    painting?.rivals(
+      s,
+      show.cast.headliner,
+      this.stage.world,
+      show.arena.crowd,
+    );
     if (this.stage.frame(dt, show.arena.scroll))
       this.art.keepTrip(s.route, s.stop);
   }

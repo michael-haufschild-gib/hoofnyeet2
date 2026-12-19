@@ -99,6 +99,19 @@ void test('the first Combine finishes winding up when its slow lunge starts movi
   assert.equal(windingUp(e, 0.32), false);
 });
 
+void test('a departing King Bidet leaves the boss lane behind and takes his bow under the score paddles', (t) => {
+  const { s, cast } = troupe(t);
+  const e = marchingSheep(s, 1.5, 1);
+  e.kind = 'boss';
+  e.actor = 'lobster';
+  e.path = { type: 'lunge', d: 250, span: lungeSpan(0) };
+  cast.update(s, 0.7, 1 / 120, 290);
+  const king = cast.depart(e.uid);
+  if (!king) throw new Error('Missing King Bidet');
+  t.after(() => king.view.destroy());
+  assert.equal(king.view.zIndex, 0);
+});
+
 void test('the bomber and boss signal danger without cycling brightness during windup', (t) => {
   for (const kind of ['bomber', 'boss'] as const) {
     const { s, cast, performers } = troupe(t);

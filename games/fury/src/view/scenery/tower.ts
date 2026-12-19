@@ -1,4 +1,7 @@
 import { Container, Matrix, Rectangle, Sprite, Texture } from 'pixi.js';
+import type { Side } from '../../sim/types/types';
+import { MidwayWreck } from './midway/wreck';
+import { clockSlip } from './encore/escapement';
 import { ease } from '../../../../../packages/core/src/index';
 
 /** scripts/art/clockwork.mjs, packed around the brass silhouettes. */
@@ -201,6 +204,17 @@ function driveWheel(layer: Container, sheet: Texture) {
 export class ClockTower {
   readonly view = new Container({ label: 'clock-tower' });
   private readonly dial: Dial;
+  private readonly damage = new MidwayWreck();
+
+  /** The same jam throws both tower faces into reverse, including a hidden mirror. */
+  wreck(seconds: number) {
+    this.damage.begin(seconds);
+  }
+
+  /** Every landed kick takes the clock back one more tooth. */
+  kick(seconds: number, side: Side) {
+    this.damage.kick(seconds, side);
+  }
   private readonly wheel: Container;
   private readonly pinion: Container;
   private readonly lower = new Container({ label: 'lower-clock' });
@@ -251,13 +265,14 @@ export class ClockTower {
     this.view.alpha =
       fadeDuration > 0 ? ease.smoothstep((time - fadeDuration) / 0.15) : 1;
     const t = Math.max(0, time - fadeDuration - (fadeDuration > 0 ? 0.15 : 0));
-    const second = Math.floor(t);
-    const phase = t - second;
+    const backwards = t - clockSlip(this.damage.sample(time));
+    const second = Math.floor(backwards);
+    const phase = backwards - second;
     const tooth = second + phase * 0.53 + 0.47 * ease.smoothstep(phase / 0.26);
     this.wheel.rotation = (tooth * TURN) / 24;
     this.pinion.rotation = (-tooth * TURN) / 12;
     this.dial.view.visible = cutoff * 912 >= 456;
-    this.dial.frame(t, tooth);
+    this.dial.frame(backwards, tooth);
     this.lower.visible = cutoff * 912 >= 572;
     this.drive.rotation = (-tooth * TURN) / 28;
     this.left.frame(t);

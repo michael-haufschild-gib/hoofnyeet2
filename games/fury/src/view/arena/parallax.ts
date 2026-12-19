@@ -16,6 +16,7 @@ import { stageParts, venuePainting } from '../players/program';
 import type { Venue } from '../../sim/content/venues';
 import { Flock, type FlockKind } from '../scenery/flock';
 import { Painting } from '../scenery/painting';
+import { waterReady } from '../scenery/water';
 import { Color, Container, Texture } from 'pixi.js';
 import {
   definePass,
@@ -305,14 +306,21 @@ export class Scenery {
     return this.crossfade(dt);
   }
 
+  private ready(level: number) {
+    const parts = stageParts(level);
+    return (
+      (!parts || this.art.get(parts).source !== Texture.EMPTY.source) &&
+      waterReady(level, this.art)
+    );
+  }
+
   /** Builds the world `show` asked for, the one up now leaving or gone. */
   private admit() {
     const next = this.next;
     if (next === null) return;
     const picture = this.art.get(venuePainting(next.venue));
     if (picture.source === Texture.EMPTY.source) return;
-    const parts = stageParts(next.venue.level);
-    if (parts && this.art.get(parts).source === Texture.EMPTY.source) return;
+    if (!this.ready(next.venue.level)) return;
     this.next = null;
     const world = new WorldScenery(
       this.host,

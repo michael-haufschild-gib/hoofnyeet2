@@ -4,7 +4,6 @@ import { specialCharge } from '../../src/sim/combat/charge';
 import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { RailJoint } from '../../src/view/arena/stands/seating';
 import type { Corpse } from '../../src/view/players/fall';
-import { wardrobe } from '../../src/view/players/pages';
 import { Player } from '../../src/view/players/player';
 
 import { marchingSheep } from '../combat/entrants';
@@ -54,7 +53,7 @@ void test('a second hit on the same side moves the original sheep outwards and t
   const { s, row, play, board, until, art } = await fenceSeats(t, 0);
   const sheep = marchingSheep(s, 0.13, 1);
   play('R');
-  const rig = new Player('sheep', wardrobe(art, 'sheep'));
+  const rig = new Player('sheep', art);
   const body = falling(rig);
   body.sprite.position.set(340, -100);
   row.follow(sheep.uid, body);

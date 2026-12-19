@@ -1,5 +1,7 @@
 import { MeshSimple, type Texture } from 'pixi.js';
 
+type GutPatch = 'folds' | 'bile' | 'nave' | 'gut-string' | 'zipper';
+
 /** Dimensions and texture of the source painting, before downsampling or stage transforms. */
 export interface PaintSource {
   readonly picture: Texture;
@@ -27,9 +29,9 @@ export function paintGrid(
     | 'swell'
     | 'pennants'
     | 'lifering'
+    | 'flush-pipe'
     | 'splashdown'
-    | 'folds'
-    | 'bile'
+    | GutPatch
     | 'steam'
     | 'candy-ovens'
     | 'chimneys'

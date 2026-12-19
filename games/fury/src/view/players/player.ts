@@ -13,6 +13,8 @@ import { RigView } from '../../../../../packages/rig-pixi/src/index';
 import { type ActorId, isBank } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
 import type { HatSpot } from '../gear/tinhats';
+import type { FuryArt } from '../art';
+import { wardrobe } from './pages';
 import { booking } from './roles';
 
 const INHALE = 0.55;
@@ -42,7 +44,8 @@ export class Player {
   readonly contact = { x: 0, y: 0 };
   readonly muzzle = { x: 0, y: 0 };
 
-  constructor(actor: ActorId, parts: readonly Texture[]) {
+  constructor(actor: ActorId, art: FuryArt) {
+    const parts = wardrobe(art, actor);
     this.role = booking(actor);
     const { rig, skin, plan } = this.role;
     this.view.label = actor;

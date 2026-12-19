@@ -47,6 +47,26 @@ void test('a dirty lens clears on one stroke, leaving Buttercup and her kicking 
   assert.equal(wipes, 2);
 });
 
+void test('the last hit parks moving wipers before the judges hold up their numbers and their splatter cannot restart them', (t) => {
+  const blades = new Wiper();
+  t.after(() => blades.view.destroy({ children: true }));
+  let starts = 0;
+  blades.onSqueak = () => {
+    starts++;
+  };
+  blades.update(0, 3, 320, 398);
+  blades.update(0.17, 3, 320, 398);
+  const oldAngle = blades.view.children[0]?.rotation;
+  blades.update(0, null, 320, 398);
+  assert.equal(blades.view.children[0]?.rotation, oldAngle);
+  blades.update(0.19, null, 320, 398);
+  assert.equal(blades.view.visible, false);
+  blades.update(8, null, 320, 398);
+  assert.equal(starts, 1);
+  blades.update(0.01, 2, 320, 398);
+  assert.equal(starts, 2);
+});
+
 void test('a mushroom cloud dismisses minor kill banners but keeps the billing for an incoming boss', (t) => {
   const banner = new Banner();
   t.after(() => banner.view.destroy({ children: true }));

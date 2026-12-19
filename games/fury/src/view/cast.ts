@@ -277,6 +277,12 @@ export class CastView {
     member.sprite.destroy();
   }
 
+  /** Keep a first-tour flying prop attached to the posed headliner through a contact hold. */
+  readonly headliner = (uid: number) => {
+    const player = this.members.get(uid)?.player;
+    return player instanceof Headliner ? player.view : null;
+  };
+
   /** Where an attacker's sprite is, in world units, if it is on stage. */
   where(uid: number) {
     const member = this.members.get(uid);
@@ -320,6 +326,8 @@ export class CastView {
     if (!member || !(member.player instanceof Headliner)) return null;
     this.withdraw(uid, member);
     member.sprite.removeFromParent();
+    // Boss depth belongs to the fighting lane. The judges own the front of the effects layer.
+    member.sprite.zIndex = 0;
     return member.player;
   }
 

@@ -5,6 +5,7 @@ import {
 } from '../../../../../packages/render/src/index';
 import { uniformVec4 } from './uniforms';
 import { Wiper } from '../gear/wiper';
+import type { Layout } from '../stage';
 
 /** Splats that can be on the glass at once. */
 const SLOTS = 4;
@@ -103,14 +104,6 @@ const LENS = definePass({
   mode: () => 'full',
 });
 
-function rgb(color: number) {
-  return [
-    ((color >> 16) & 255) / 255,
-    ((color >> 8) & 255) / 255,
-    (color & 255) / 255,
-  ] as const;
-}
-
 /**
  * Gore on the camera: procedural splats that hit the glass and run down it,
  * and the wiper that deals with them. The splats are drawn by a shader over a
@@ -143,7 +136,9 @@ export class Lens {
 
   /** Splats still wet enough to be worth wiping. */
   private mess() {
-    return this.splats.filter((slot) => (slot[3] ?? 99) < LIFE * 0.5).length;
+    let n = 0;
+    for (const slot of this.splats) if ((slot[3] ?? 99) < LIFE * 0.5) n++;
+    return n;
   }
 
   /** Hurries every splat off the glass, as a wiper blade would. */
@@ -161,8 +156,13 @@ export class Lens {
     const tint = this.colors[this.next];
     this.next = (this.next + 1) % SLOTS;
     if (!slot || !tint) return;
-    slot.set([x * (this.frame[0] ?? 1), y, size, 0]);
-    tint.set([...rgb(color), 1]);
+    slot[0] = x * (this.frame[0] ?? 1);
+    slot[1] = y;
+    slot[2] = size;
+    slot[3] = 0;
+    tint[0] = ((color >> 16) & 255) / 255;
+    tint[1] = ((color >> 8) & 255) / 255;
+    tint[2] = (color & 255) / 255;
     this.glass.visible = true;
   }
 
@@ -170,11 +170,12 @@ export class Lens {
    * Ages every splat and resizes the overlay to the screen. `play` is the
    * height of the playfield, which is the part the wiper sweeps.
    */
-  update(dt: number, width: number, height: number, play: number) {
+  update(dt: number, layout: Layout, fighting: boolean) {
+    const { width, height, play } = layout;
+    this.wiper.update(dt, fighting ? this.mess() : null, width, play);
     this.frame[0] = width / Math.max(1, height);
-    this.glass.width = width;
-    this.glass.height = height;
-    this.wiper.update(dt, this.mess(), width, play);
+    if (!this.glass.visible) return;
+    this.glass.setSize(width, height);
     let live = false;
     for (const slot of this.splats) {
       slot[3] = (slot[3] ?? 99) + dt;

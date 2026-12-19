@@ -10,7 +10,6 @@ import type { ActorId } from '../../src/sim/content/roster';
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
 import { CAST_PAGES, PARTS } from '../../src/view/players/directory';
-import { wardrobe } from '../../src/view/players/pages';
 import { Player } from '../../src/view/players/player';
 import { booking, PERFORMERS } from '../../src/view/players/roles';
 import { marchingSheep } from '../combat/entrants';
@@ -79,7 +78,7 @@ function checkRole(
   offset: number,
   raw: Uint8Array,
 ) {
-  const player = new Player(actor, wardrobe(art, actor));
+  const player = new Player(actor, art);
   const e = marchingSheep(createFury({ seed: 10 }), 0, 1);
   e.actor = actor;
   const first = player.pose.local.slice();
@@ -139,7 +138,7 @@ void test('a thrown prop presents solid ink to the hoof throughout the full flai
       .extractChannel(3)
       .raw()
       .toBuffer();
-    const player = new Player(actor, wardrobe(art, actor));
+    const player = new Player(actor, art);
     for (let frame = 0; frame < 120; frame++) {
       player.flail(frame / 120);
       const { x, y } = player.contact;

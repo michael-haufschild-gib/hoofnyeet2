@@ -70,11 +70,12 @@ export class Wiper {
     this.onSqueak();
   }
 
-  /** The stroke stops short of the lane even if the phone turns mid-sweep. */
-  update(dt: number, mess: number, width: number, height: number) {
+  /** A null reading parks both arms on the return leg before the verdict. */
+  update(dt: number, mess: number | null, width: number, height: number) {
+    if (mess === null && this.age < SWEEP) this.age = 2 * SWEEP - this.age;
     this.age += dt;
     this.rested += dt;
-    this.wake(mess);
+    if (mess !== null) this.wake(mess);
     if (!this.cleared && this.age > SWEEP * 0.5) {
       this.cleared = true;
       this.onClear();

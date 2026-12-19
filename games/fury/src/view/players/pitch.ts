@@ -5,7 +5,6 @@ import { laneDepth, laneRise } from './runway';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
 import type { FuryArt } from '../art';
-import { wardrobe } from './pages';
 import { Player } from './player';
 
 /** A lob keeps the hand's offset. A rising prize keeps the seat's world position. */
@@ -33,8 +32,7 @@ export class Pitch {
 
   private load(e: Enemy, time: number, wind: number) {
     const actor = this.parent;
-    const part =
-      this.held ?? new Player(this.round, wardrobe(this.art, this.round));
+    const part = this.held ?? new Player(this.round, this.art);
     const scale =
       (actorDef(this.round).h / (actorDef(e.actor).h * e.size)) *
       (0.25 + 0.75 * Math.min(1, (wind - 0.15) / 0.72));

@@ -9,14 +9,13 @@ import {
   alleyRise,
   alleyScale,
 } from '../../src/view/players/alley';
-import { wardrobe } from '../../src/view/players/pages';
 import { Player } from '../../src/view/players/player';
 import { booking } from '../../src/view/players/roles';
 import { marchingSheep } from '../combat/entrants';
 
 function perform(t: TestContext, actor: ActorId) {
   const art = new FuryArt();
-  const player = new Player(actor, wardrobe(art, actor));
+  const player = new Player(actor, art);
   const { rig } = booking(actor);
   const root = player.view.children[0];
   const e = marchingSheep(createFury({ seed: 10 }), 0, 1);

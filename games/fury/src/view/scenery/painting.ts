@@ -1,6 +1,8 @@
+import type { RidgeFrame } from './showground/ridge';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
 import type { RealmId } from '../../sim/content/realms';
+import type { ActorId } from '../../sim/content/roster';
 import type { Venue } from '../../sim/content/venues';
 import { CIRCUIT } from '../../sim/content/worlds';
 import type { FuryState, Side } from '../../sim/types/types';
@@ -19,6 +21,7 @@ import { MidwayMotion } from './midway/midway';
 import { isMidwayLevel } from './midway/pages';
 import { ReturnVenue, rollReturnVenue } from './venues/venues';
 import { MinistryOffice } from './office/ministry';
+import { Showground } from './showground/showground';
 import { FarmWinds } from './sky';
 import { ClockTower } from './tower';
 import { Vents } from './vents/vents';
@@ -59,9 +62,13 @@ function home(scene: RealmId, art: FuryArt, picture: Texture) {
       return new MinistryOffice(picture, art.get(MINISTRY_PARTS_PATH));
     case 'reef':
     case 'gut':
-      return new Waterworks(scene, picture);
     case 'afterlife':
-      return new Waterworks(scene, picture, art.get(DUCK_FLOAT));
+      return new Waterworks(
+        scene,
+        picture,
+        scene === 'afterlife' ? art.get(DUCK_FLOAT) : undefined,
+        art,
+      );
     default:
       return null;
   }
@@ -70,7 +77,7 @@ function home(scene: RealmId, art: FuryArt, picture: Texture) {
 class Landscape {
   readonly image: Sprite;
   readonly front = new Container();
-  private readonly details: ReturnType<typeof dress>;
+  readonly details: ReturnType<typeof dress>;
   private cutoff = 1;
 
   constructor(picture: Texture, art: FuryArt, scene: Venue) {
@@ -94,6 +101,8 @@ class Landscape {
       this.details.headland?.fit(this.front, visible);
     if (this.details instanceof DinnerMotion)
       this.details.fitSky(top / (height * unit));
+    if (this.details instanceof Waterworks)
+      this.details.fitSky(top / (height * unit), visible);
   }
 
   get responsive() {
@@ -117,6 +126,7 @@ class Landscape {
 export class Painting {
   readonly view = new Container({ label: 'painting' });
   readonly wind: FarmWinds | null;
+  readonly racket: Showground | null;
   private readonly main: Landscape;
   private readonly mirror: Landscape;
   private readonly scene: Venue;
@@ -137,6 +147,18 @@ export class Painting {
     this.wind = venue.level === 1 ? new FarmWinds(art) : null;
     if (this.wind) this.view.addChild(this.wind.view);
     this.view.addChild(this.main.front, this.mirror.front);
+    const { id } = venue;
+    this.racket =
+      venue.level <= CIRCUIT &&
+      (id === 'candy' ||
+        id === 'carnival' ||
+        id === 'office' ||
+        id === 'jurassic' ||
+        id === 'opera' ||
+        id === 'clock')
+        ? new Showground(id, art)
+        : null;
+    if (this.racket) this.view.addChild(this.racket.view);
   }
 
   /** Sink the foot of each image into the track. Refitting leaves motion on its original timeline. */
@@ -156,21 +178,48 @@ export class Painting {
     this.main.fit(scale, top, width / span, lane);
     this.mirror.fit(-scale, top, width / span, lane);
     this.wind?.fit(width, span, top, lane);
+    this.racket?.fit(width, ground, lane);
   }
 
   /** A leg that connects at both ends of the screen still moves the set only once. */
   kick(side: Side) {
+    this.racket?.kick(this.time, side);
     this.main.responsive?.kick(this.time, side);
     this.mirror.responsive?.kick(this.time, side);
   }
 
   /** An empty move leaves the backdrop intact. A cover that saved the pony counts. */
   react(s: FuryState) {
-    if (this.wrecked || !this.main.responsive) return;
+    if (this.wrecked || !(this.racket || this.main.responsive)) return;
     if (!stageDamage(s)) return;
     this.wrecked = true;
-    this.main.responsive.wreck(this.time);
+    this.racket?.wreck(this.time);
+    this.main.responsive?.wreck(this.time);
     this.mirror.responsive?.wreck(this.time);
+  }
+
+  /** Only one copy of the reef supplies a seal for the throne, even across a seam. */
+  rivals(
+    s: FuryState,
+    find: (uid: number) => Container | null,
+    world: Container,
+    crowd: RidgeFrame['crowd'],
+  ) {
+    this.racket?.rivals(s, find, world, crowd);
+    const rig = this.main.details;
+    if (s.phase !== 'boss' || !(rig instanceof Waterworks)) return;
+    for (const e of s.enemies) {
+      if (e.actor !== 'lobster') continue;
+      const body = find(e.uid);
+      if (body) rig.rival(e, body);
+    }
+  }
+
+  /** Keep a headliner that caught a prop through its last motion. */
+  finish(foe: ActorId, body: Container, world: Container) {
+    const rig = this.main.details;
+    if (rig instanceof Waterworks) return rig.finish(foe, body);
+    return this.racket?.finish(foe, body, world);
   }
 
   /** A whole period is two paintings so the joins match at both seams. @hot */
@@ -195,6 +244,7 @@ export class Painting {
       this.fade,
     );
     this.wind?.frame(time, shift);
+    this.racket?.frame(shift, time, this.fade);
   }
 }
 

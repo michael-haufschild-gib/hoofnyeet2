@@ -40,6 +40,11 @@ export type PartSheet =
   | 'millworks'
   | 'spacing'
   | 'workshop'
+  | 'tribunal'
+  | 'objection'
+  | 'wrecks'
+  | 'ringpull'
+  | 'lastbell'
   | (typeof CAST_PAGES)[number][0];
 
 /** The one sheet shared by every part of three four-piece characters. */
@@ -126,8 +131,17 @@ export const EVIL_EYE = '/arcade/cast/evil-eye.webp';
 export const DUCK_FLOAT = '/arcade/gear/lifering.webp';
 
 const MACHINES: Partial<Record<number, string>> = {
+  2: costumePath('wrecks'),
+  3: costumePath('wrecks'),
+  4: costumePath('wrecks'),
   5: '/arcade/scenery/moon-parts.webp',
+  6: costumePath('ringpull'),
+  7: costumePath('ringpull'),
   8: '/arcade/scenery/feast-parts.webp',
+  9: costumePath('lastbell'),
+  10: costumePath('lastbell'),
+  11: costumePath('ringpull'),
+  12: costumePath('lastbell'),
   15: '/arcade/scenery/coffin-wheel.webp',
   16: costumePath('spacing'),
   27: '/arcade/scenery/egg-claw.webp',

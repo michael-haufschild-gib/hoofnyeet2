@@ -1,7 +1,6 @@
 import { Container, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
-import { wardrobe } from '../players/pages';
 import { Player } from '../players/player';
 import { stuntProp } from '../gear/acts';
 
@@ -23,7 +22,7 @@ export class FlyingThrone {
     this.cabin.anchor.set(0.5, 0.96);
     this.cabin.position.set(0, 7);
     this.seat = part(6, 98, 'porcelain');
-    this.reader = new Player('sheep', wardrobe(art, 'sheep'));
+    this.reader = new Player('sheep', art);
     this.reader.view.label = 'reader';
     this.booth.addChild(this.reader.view);
     this.paper = part(7, 83, 'gazette');

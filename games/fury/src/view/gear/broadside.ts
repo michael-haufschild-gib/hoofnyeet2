@@ -3,7 +3,6 @@ import { ease } from '../../../../../packages/core/src/index';
 import type { Missile } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { PonyOutfit } from '../outfit/wardrobe';
-import { wardrobe } from '../players/pages';
 import { Player } from '../players/player';
 import { laneDepth, laneRise } from '../players/runway';
 
@@ -43,7 +42,7 @@ export class Ewe {
   private from = { x: 0, y: 0 };
 
   constructor(art: FuryArt, layer: Container) {
-    this.player = new Player('sheep', wardrobe(art, 'sheep'));
+    this.player = new Player('sheep', art);
     layer.addChild(this.player.view);
   }
 

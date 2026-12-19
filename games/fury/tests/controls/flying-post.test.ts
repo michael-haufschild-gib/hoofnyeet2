@@ -4,7 +4,6 @@ import { marchingSheep } from '../combat/entrants';
 import { fenceSeats, standsLayout } from './stand-fixture';
 import { laneDepth } from '../../src/view/players/runway';
 import { Player } from '../../src/view/players/player';
-import { wardrobe } from '../../src/view/players/pages';
 import type { Remains } from '../../src/view/players/fall';
 
 void test('a real sheep and two fresh victims travel together down the bent phone lane and retire without occupying the next bank', async (t) => {
@@ -25,7 +24,7 @@ void test('a real sheep and two fresh victims travel together down the bent phon
       height: 98,
       flip: 1,
       blood: 0xff0000,
-      player: new Player('sheep', wardrobe(art, 'sheep')),
+      player: new Player('sheep', art),
     };
     assert.equal(row.carry(uid, remains), true);
     return remains.player?.view;
@@ -72,7 +71,7 @@ void test('a fresh world releases the cast in flight on the right and retires th
   marchingSheep(s, 0, -1);
 
   play('S');
-  const sprite = new Player('sheep', wardrobe(art, 'sheep'));
+  const sprite = new Player('sheep', art);
   const body: Remains = {
     x: 92,
     y: -65,

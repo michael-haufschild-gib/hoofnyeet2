@@ -1,7 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
-import { wardrobe } from '../players/pages';
 import { Player } from '../players/player';
 import { headlinerPath } from '../players/program';
 import { Debris } from './debris';
@@ -47,7 +46,7 @@ function tooth(strip: Sprite, turns: number, top: boolean) {
 }
 
 function supper(layer: Container, art: FuryArt, name: string) {
-  const sheep = new Player('sheep', wardrobe(art, 'sheep'));
+  const sheep = new Player('sheep', art);
   layer.addChild(sheep.view);
   sheep.view.label = name;
   return sheep;

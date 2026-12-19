@@ -114,6 +114,8 @@ const NAMED = {
   'loot-coin': sfx('coin', 0.9, 0.8, 2),
   'loot-applause': sfx('organ-applause', 0.8, 1, 2),
   judges: sfx('stamp', 0.8, 1.1, 2),
+  gavel: sfx('court-clobber', 0.92, 1, 3),
+  flush: sfx('court-flush', 0.81, 1, 2),
   'proc-flush': sfx('water', 0.7),
   'proc-ghostly': sfx('ghost', 0.7, 1.2),
   'proc-lifering': sfx('goose', 0.7, 1.3),

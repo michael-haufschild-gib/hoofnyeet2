@@ -162,6 +162,14 @@ test('a fully equipped pony can read each perk and its machine rank while the le
     await page.setViewportSize(size);
     await back.press('End');
     await expect(items.last()).toBeInViewport({ ratio: 1 });
+    const bottom = await guide.evaluate((el) => el.scrollTop);
+    expect(bottom).toBeGreaterThan(0);
+    // WebKit scrolls on a held arrow, starting on the next frame.
+    await page.keyboard.down('ArrowUp');
+    await expect
+      .poll(() => guide.evaluate((el) => el.scrollTop))
+      .toBeLessThan(bottom);
+    await page.keyboard.up('ArrowUp');
     await expect(back).toBeInViewport({ ratio: 1 });
     await expect
       .poll(() => guide.evaluate((el) => el.scrollWidth - el.clientWidth))

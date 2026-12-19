@@ -253,7 +253,7 @@ function SaveMoved({
     back.current?.focus();
   }, [run]);
   return (
-    <section className="fury-crash" role="alert">
+    <section className="fury-crash" role="alert" data-kiln-arrows="">
       <TitleGlyph name="lock" />
       <h1>Hold your horses!</h1>
       <p>Your save changed elsewhere. This ride won’t overwrite it.</p>

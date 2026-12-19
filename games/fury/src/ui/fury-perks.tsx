@@ -162,6 +162,7 @@ export function FuryPerks(props: PerksProps) {
     <section
       ref={counter}
       tabIndex={-1}
+      data-kiln-arrows=""
       className="fury-veil fury-perks"
       aria-label="Choose a perk"
       aria-describedby="fury-pick"

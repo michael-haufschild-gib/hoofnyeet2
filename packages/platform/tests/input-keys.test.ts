@@ -127,3 +127,42 @@ void test('gestures reach their listeners in order and mark the page as activate
   assert.deepEqual(seen, ['gesture keydown', 'gesture touchend']);
   assert.equal(input.activated, true);
 });
+
+void test('arrows scroll a marked region and its buttons until release, even after focus moves to play', () => {
+  const { input, seen } = boundInput({
+    keys: { ArrowUp: 'S', ArrowLeft: 'L' },
+  });
+  const scroll = new EventTarget();
+  const target = Object.assign(new EventTarget(), {
+    closest(selector: string) {
+      return selector === '[data-kiln-arrows]' ? scroll : null;
+    },
+  });
+  const down = keyDown('ArrowUp', { target });
+  const repeated = keyDown('ArrowUp', { target, repeat: true });
+  input.keyDown(down.event);
+  input.keyDown(repeated.event);
+  assert.equal(down.state.prevented, false);
+  assert.equal(repeated.state.prevented, false);
+  assert.deepEqual(seen, []);
+  input.keyDown(keyDown('ArrowUp', { timeStamp: 1 }).event);
+  input.keyDown(
+    keyDown('ArrowLeft', { target: elementLike('button'), timeStamp: 2 }).event,
+  );
+  input.keyUp('ArrowUp');
+  input.keyDown(keyDown('ArrowUp', { timeStamp: 3 }).event);
+  assert.deepEqual(seen, ['"L" at 2', '"S" at 3']);
+});
+
+void test('ArrowUp held while no game is bound cannot spend a special at the next launch', () => {
+  const { input, seen } = boundInput({});
+  const before = keyDown('ArrowUp');
+  input.keyDown(before.event);
+  assert.equal(before.state.prevented, false);
+  input.bind({ keys: { ArrowUp: 'S' } });
+  input.keyDown(keyDown('ArrowUp', { repeat: true, timeStamp: 1 }).event);
+  input.keyDown(keyDown('ArrowUp', { timeStamp: 2 }).event);
+  input.keyUp('ArrowUp');
+  input.keyDown(keyDown('ArrowUp', { timeStamp: 3 }).event);
+  assert.deepEqual(seen, ['"S" at 3']);
+});

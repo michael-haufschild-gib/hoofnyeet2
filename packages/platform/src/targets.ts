@@ -44,6 +44,21 @@ function within(target: EventTarget | null, selector: string): boolean {
   return found !== null && found !== undefined;
 }
 
+/**
+ * A menu marked data-kiln-arrows leaves arrow keys to native navigation.
+ * The same applies before a game binds the arrow.
+ */
+export function usesNativeArrow(
+  target: EventTarget | null,
+  code: string,
+  mapped: boolean,
+): boolean {
+  return (
+    code.startsWith('Arrow') &&
+    (!mapped || within(target, '[data-kiln-arrows]'))
+  );
+}
+
 /** True when a press on `target` belongs to a control or field of the page's UI. */
 export function isControl(target: EventTarget | null): boolean {
   return within(target, `${CONTROLS}, ${EDITABLE}`);

@@ -18,7 +18,7 @@ import {
   zoneAt,
 } from './actions.ts';
 import { Listeners } from './listeners.ts';
-import { isControl, ownsKey } from './targets.ts';
+import { isControl, ownsKey, usesNativeArrow } from './targets.ts';
 
 /** The platform's InputPort, told by the host which action map is in force. */
 export interface PlatformInput extends InputPort<Json> {
@@ -163,7 +163,13 @@ export class WebInput implements PlatformInput {
     if (passesKey(event)) return;
     const { keys, pause } = this.bound;
     const pauses = pause.has(event.code);
-    if (!pauses && !keys.has(event.code)) return;
+    const mapped = pauses || keys.has(event.code);
+    if (usesNativeArrow(event.target, event.code, mapped)) {
+      // Focus can return to the game before keyup, including on devices without a repeat flag.
+      this.keys.add(event.code);
+      return;
+    }
+    if (!mapped) return;
     event.preventDefault();
     if (event.repeat || this.keys.has(event.code)) return;
     this.keys.add(event.code);

@@ -121,7 +121,12 @@ export function FuryPause({
   useLayoutEffect(() => resume.current?.focus(), []);
   const items = [...new Set([...state.perks].reverse())];
   return (
-    <dialog className="fury-veil fury-paused" open aria-label="Paused">
+    <dialog
+      className="fury-veil fury-paused"
+      open
+      aria-label="Paused"
+      data-kiln-arrows=""
+    >
       <div className="fury-timeout">
         <BreakTime state={state} />
         <div className="fury-break">

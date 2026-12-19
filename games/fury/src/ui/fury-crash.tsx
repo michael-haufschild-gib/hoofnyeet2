@@ -140,7 +140,7 @@ export function FuryLoadError({ onRetry, onQuit }: LoadErrorProps) {
   const retry = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => retry.current?.focus(), []);
   return (
-    <section className="fury-crash" role="alert">
+    <section className="fury-crash" role="alert" data-kiln-arrows="">
       <Cable />
       <h1>The pony ate the cable</h1>
       <p>Couldn’t load the brawl. Your last save is safe.</p>

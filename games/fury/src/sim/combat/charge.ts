@@ -71,7 +71,7 @@ export function nextSpecial(s: FuryState, ahead = 0) {
 export function specialReady(s: FuryState) {
   return (
     !s.meter.special &&
-    s.meter.refundAtHit === undefined &&
+    s.meter.refund !== 'banked' &&
     specialCharge(s) === SPECIAL_COST &&
     oppositionLeft(s)
   );
@@ -79,8 +79,8 @@ export function specialReady(s: FuryState) {
 
 /** A fresh connection can also call the bank back from the crowd after a complete miss. */
 export function creditSpecial(s: FuryState) {
-  const returned = s.meter.refundAtHit !== undefined;
-  if (returned) delete s.meter.refundAtHit;
+  const returned = s.meter.refund === 'banked';
+  if (s.meter.refund) delete s.meter.refund;
   if (!s.meter.special && (returned || freshKicks(s) === SPECIAL_COST))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }

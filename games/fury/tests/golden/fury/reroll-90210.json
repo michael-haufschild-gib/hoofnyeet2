@@ -2,45 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 24,
+    "rules": 25,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 24,
-      "from": 23,
-      "reason": "Keep Buttercup’s kicks and tricks in charge. Give offensive helpers one shared interval, take away stackable reloads and keep crew explosions off the front row.",
-      "summary": {
-        "coins": [84, 83],
-        "end": [10675, 10542],
-        "levelSeconds": [
-          [26.258333333333333, 28.95, 21.75],
-          [26.258333333333333, 27.516666666666666, 22.075]
-        ],
-        "score": [131180, 134270]
-      },
+      "rules": 25,
+      "from": 24,
+      "reason": "Keep a last-target cancellation neutral for the entire crew and rearm a refunded move while a fresh press can still connect.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 23,
+        "baselineRules": 24,
         "rows": 72,
-        "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.83,
-            "lo": 0.84,
-            "hi": 0.93
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.825,
-            "lo": 0.835,
-            "hi": 0.925
-          }
-        ]
+        "outside": []
       }
     }
   },
@@ -159,9 +135,9 @@
     [5400, "b6960a1a5a8d85e0", "4ffcf327a6f44224"],
     [5520, "dafe5438415d58a4", "741638a5c04d5548"],
     [5640, "fe7151b52f66f14e", "e09433900053426c"],
-    [5760, "313a96f530ded41c", "271515e275538ac0"],
-    [5880, "84ca479e2e940288", "82c3cb0a8a89f5bc"],
-    [6000, "859948916f8250f0", "a3092890f1e5cd84"],
+    [5760, "d5001c0bdd327d04", "271515e275538ac0"],
+    [5880, "a48a74e95fbdfd26", "82c3cb0a8a89f5bc"],
+    [6000, "7d3a15427bbe7c7c", "a3092890f1e5cd84"],
     [6120, "98469180b9c91384", "38f35629d2b9f9dc"],
     [6240, "737565bab1fcd2bc", "5a6c3aebb3e27ac6"],
     [6360, "93aac2c5d42626fa", "1c479f13eea375da"],

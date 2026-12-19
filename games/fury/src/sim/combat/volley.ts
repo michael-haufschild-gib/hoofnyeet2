@@ -14,6 +14,7 @@ import { rampage } from './slay';
 import {
   expireSpecial,
   fireSpecial,
+  refundSpecial,
   settleLaunch,
   stepSpecial,
 } from './special';
@@ -57,4 +58,5 @@ export function resolveCombat(s: FuryState) {
   if (s.wind) stepWind(s);
   settleRampage(s);
   settleLaunch(s);
+  refundSpecial(s);
 }

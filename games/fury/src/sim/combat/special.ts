@@ -14,7 +14,7 @@ import {
 import { kickable } from './kick';
 import { bystander } from './slay';
 import { kickShot } from './strike';
-import { CONTACT, STEP } from '../tuning';
+import { CONTACT, REACH, STEP } from '../tuning';
 
 /** Durations in simulation steps. All start hitting on the press. */
 export const SPECIAL_TICKS: Readonly<Record<SpecialId, number>> = {
@@ -100,6 +100,7 @@ export function settleLaunch(s: FuryState) {
   if (!move || move.startTick !== s.step) return;
   if (s.tally.lastSpecial?.atHit === move.atHit || oppositionLeft(s)) {
     delete s.meter.guard;
+    delete s.meter.refund;
     return;
   }
   delete s.meter.special;
@@ -111,13 +112,19 @@ export function settleLaunch(s: FuryState) {
   }
 }
 
-function inRange(s: FuryState, e: Enemy, id: SpecialId, reach: number) {
+function inRange(
+  s: FuryState,
+  e: Enemy,
+  id: SpecialId,
+  reach: number,
+  counterAt = CONTACT,
+) {
   if (e.crossed || bystander(e) || e.path.type === 'arc') return false;
   if (e.kind === 'boss' && !kickable(s, e, e.side)) return false;
   if (id === 'dung') {
     // Give the player the whole perfect window. Counter a missed shot or
     // lunge at the heels, even with both fists at full extension.
-    if (e.kind === 'shot' || e.kind === 'boss') return e.d <= CONTACT;
+    if (e.kind === 'shot' || e.kind === 'boss') return e.d <= counterAt;
     return e.d <= reach + BALL;
   }
   return e.d <= reach;
@@ -150,24 +157,23 @@ function clobber(s: FuryState, attack: SpecialAttack, e: Enemy) {
   );
 }
 
-/** A dry spin cannot restart itself on a vacant lane or replace a pending save. */
-function refund(s: FuryState) {
-  const waiting = s.meter.refundAtHit;
-  if (waiting === undefined) return;
+/** Recall a missed move against a live threat once the last collision has settled. */
+export function refundSpecial(s: FuryState) {
+  if (!s.meter.refund) return;
   if (s.phase === 'intro' || s.phase === 'clear') {
-    delete s.meter.refundAtHit;
+    delete s.meter.refund;
     return;
   }
   const id = nextSpecial(s);
-  // A free second try must be able to connect on the press. At the outer
-  // edge of a later sweep a receding target can fund another empty attack.
+  // Offer Dung Fu on the incoming beat, giving a thumb the whole overrun
+  // to answer. The counter itself still waits until the very last instant.
   const reach = specialReach(id, 0);
-  if (
-    s.tally.hits === waiting &&
-    !s.enemies.some((e) => !e.shove && inRange(s, e, id, reach))
-  )
+  if (!s.enemies.some((e) => !e.shove && inRange(s, e, id, reach, REACH))) {
+    s.meter.refund = 'banked';
     return;
-  delete s.meter.refundAtHit;
+  }
+  if (s.meter.refund === 'offered') return;
+  s.meter.refund = 'offered';
   if (specialReady(s)) s.events.push({ type: 'special', stage: 'ready', id });
 }
 
@@ -176,15 +182,18 @@ function expireCover(s: FuryState) {
   if (!guard || s.step < guard.untilTick) return;
   delete s.meter.guard;
   if (s.tally.lastSpecial?.atHit === guard.atHit) return;
-  if (s.tally.hits - guard.atHit < SPECIAL_COST)
-    s.meter.refundAtHit = guard.atHit;
+  const fresh = s.tally.hits - guard.atHit;
+  if (fresh === 0) s.meter.refund = 'banked';
+  else if (fresh < SPECIAL_COST && specialReady(s))
+    s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
 /** Close both windows before judging taps so the first ordinary miss counts again. */
 export function expireSpecial(s: FuryState) {
   const power = s.meter;
   expireCover(s);
-  refund(s);
+  // A press on this exact tick can still counter a hit about to land.
+  if (power.refund && s.inbox.includes('S')) refundSpecial(s);
   const move = power.special;
   if (!move || s.step - move.startTick < SPECIAL_TICKS[move.id]) return;
   power.guard = { untilTick: s.step + GUARD_TICKS, atHit: move.atHit };

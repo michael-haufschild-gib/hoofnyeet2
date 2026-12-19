@@ -1,4 +1,5 @@
 import { explode, PERCH, wound } from '../combat/blast';
+import { oppositionLeft } from '../combat/charge';
 import { draws } from '../draws';
 import { nextBeat, retreat } from '../combat/paths';
 import {
@@ -238,10 +239,9 @@ export function stepGadgets(s: FuryState) {
   landStrikes(s);
   if (s.orders && s.time >= s.orders.until) delete s.orders;
   runFreezer(s);
-  if (s.phase !== 'wave' && s.phase !== 'boss') return;
   if (s.time < (s.crewAt ?? 0) || buttercupBusy(s)) return;
   const g = waiting(s);
-  if (!g) return;
+  if (!g || !oppositionLeft(s)) return;
   const fired = FIRE[g.id]?.(s, g);
   const beats = fired ? gadgetPeriod(g) : 1;
   g.next = nextBeat(s.grid, s.time + (beats - 0.5) * s.grid.beat);

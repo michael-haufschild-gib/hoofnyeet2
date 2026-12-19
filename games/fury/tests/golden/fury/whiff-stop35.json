@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 24,
+    "rules": 25,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,36 +69,15 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 24,
-      "from": 23,
-      "reason": "Keep Buttercup’s kicks and tricks in charge. Give offensive helpers one shared interval, take away stackable reloads and keep crew explosions off the front row.",
-      "summary": {
-        "coins": [6354, 6314],
-        "end": [4079, 3977],
-        "levelSeconds": [[29.991666666666667], [29.141666666666666]],
-        "score": [6107600, 6160710]
-      },
+      "rules": 25,
+      "from": 24,
+      "reason": "Keep a last-target cancellation neutral for the entire crew and rearm a refunded move while a fresh press can still connect.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 23,
+        "baselineRules": 24,
         "rows": 72,
-        "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.83,
-            "lo": 0.84,
-            "hi": 0.93
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.825,
-            "lo": 0.835,
-            "hi": 0.925
-          }
-        ]
+        "outside": []
       }
     }
   },

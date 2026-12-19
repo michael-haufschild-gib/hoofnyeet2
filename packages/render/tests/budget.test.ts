@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TexturePool } from 'pixi.js';
+import { Sprite, TexturePool } from 'pixi.js';
 import { DEVICE_BUDGETS } from '../../core/src/index.ts';
 import { pooledBytes, resolutionAt } from '../src/meter.ts';
-import { openHost } from './support/host.ts';
+import { filePicture, mockTimers, openHost, outage } from './support/host.ts';
 
 const MB = 1024 * 1024;
 const FACES = 576 * 384 * 4;
@@ -121,5 +121,46 @@ void test('resize() sizes the drawing buffer in CSS px at min(dpr, maxDpr) and c
     [400, 300, 1.5, 600],
   );
   assert.equal(pooledBytes(), 0);
+  host.dispose();
+});
+
+void test('desktop loose pictures bill one bitmap each and GPU bytes only from first bind to collection, including after a lost context', async (t) => {
+  const rig = await openHost();
+  const { host, budget } = rig;
+  const url = '/unicorn.webp';
+  const file = await filePicture(rig, url, 40, 30);
+  const { texture, files, bitmap, media } = file;
+  host.trackPicture(texture, url, files);
+  const memory = () => [budget.used('imageCopies'), budget.used('gpu')];
+  const bytes = 40 * 30 * 4;
+  assert.deepEqual(memory(), [bytes, 0]);
+  const sprite = host.stage.addChild(new Sprite(texture));
+  host.render();
+  texture.source.update();
+  assert.deepEqual(memory(), [bytes, bytes]);
+  texture.source.unload();
+  assert.deepEqual(memory(), [bytes, 0]);
+  host.invalidate();
+  host.render();
+  assert.deepEqual(memory(), [bytes, bytes]);
+  sprite.visible = false;
+  mockTimers(t);
+  await outage(t, rig);
+  assert.deepEqual(
+    [rig.events, memory()],
+    [
+      ['lost', 'restored'],
+      [bytes, 0],
+    ],
+  );
+  sprite.visible = true;
+  host.invalidate();
+  host.render();
+  assert.deepEqual(memory(), [bytes, bytes]);
+  assert.equal(media.bitmaps.length, 1);
+  sprite.destroy();
+  file.release();
+  assert.deepEqual(memory(), [0, 0]);
+  assert.equal(bitmap.width, 0);
   host.dispose();
 });

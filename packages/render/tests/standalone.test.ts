@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Sprite } from 'pixi.js';
-import { AssetLoader, type MediaPath } from '../../assets/src/index.ts';
 import { DEVICE_BUDGETS } from '../../core/src/index.ts';
-import { FakeMedia, fakePicture } from '../../testkit/src/index.ts';
 import { bitmapTexture, definePass, unownedPass } from '../src/index.ts';
-import { asBitmap, catalog, FakeBitmap } from './support/gl.ts';
+import { asBitmap, FakeBitmap } from './support/gl.ts';
 import {
   flush,
   mockTimers,
   openHost,
   outage,
-  type Rig,
+  filePicture,
 } from './support/host.ts';
 
 /** A glint: full at tiers 0-1, cheap at 2, off at 3. */
@@ -103,36 +101,6 @@ void test('bitmapTexture shows its bitmap at its size, collectable by Pixi, and 
   assert.equal(bitmap.closed, false);
   rig.host.dispose();
 });
-
-/** A picture loaded outside the catalog, through the real loader. */
-async function filePicture(
-  { host }: Rig,
-  url: MediaPath,
-  width = 1024,
-  height = 512,
-) {
-  const media = new FakeMedia().route(url, fakePicture(width, height));
-  const files = new AssetLoader(catalog, media);
-  const owner = {};
-  await files.loadFile(url, 'image', {
-    owner,
-    signal: new AbortController().signal,
-  });
-  const bitmap = files.bitmap(url);
-  assert.ok(bitmap !== null && bitmap.width === width);
-  const texture = bitmapTexture(bitmap, url);
-  host.trackPicture(texture, url, files);
-  return {
-    texture,
-    bitmap,
-    files,
-    media,
-    release() {
-      texture.destroy(true);
-      files.release(owner);
-    },
-  };
-}
 
 const FILE_BYTES = 1024 * 512 * 4;
 

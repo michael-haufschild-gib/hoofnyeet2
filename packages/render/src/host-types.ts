@@ -59,7 +59,7 @@ export interface RenderHost<
   readonly stage: Container;
   readonly uploads: UploadQueue<G>;
   /**
-   * Give a bitmapTexture from a loose file the host's phone copy policy.
+   * Meter a loose bitmapTexture and apply the host's copy policy.
    * Register once, before drawing, and keep its loader owner until
    * texture.destroy(true). All frames share this source. On desktop Pixi's
    * collector and the open bitmap still own the upload cycle.

@@ -103,7 +103,7 @@ const FILES = 'render:files';
 // a time on spare ones. A larger source must travel alone.
 const FILE_BATCH = 1024 * 1024;
 
-/** Every picture of a catalog, by id, and file pictures the host keeps encoded. */
+/** Every picture of a catalog, by id, and metered loose files. */
 export class PictureBank<Id extends string, G extends string> {
   private readonly catalog: Catalog<Id, G>;
   private readonly art: PictureSource<Id, G>;
@@ -111,6 +111,8 @@ export class PictureBank<Id extends string, G extends string> {
   private readonly pictures = new Map<Id, Picture>();
   private readonly budget: MemoryBudget;
   private readonly loose = new Map<FileImage, LoosePicture>();
+  private readonly bitmaps = new Map<FileImage, Texture>();
+  private readonly bound = new Set<FileImage>();
   private copies = 0;
   private gpu = 0;
   private sent = 0;
@@ -129,7 +131,6 @@ export class PictureBank<Id extends string, G extends string> {
 
   /** Take care of a file's copy until the owner destroys its texture. */
   readonly trackPicture = (texture: Texture, url: MediaPath, files: Files) => {
-    if (this.copy === 'bitmap') return;
     const source = texture.source;
     const bitmap = files.bitmap(url);
     const bytes = files.encoded(url);
@@ -142,8 +143,12 @@ export class PictureBank<Id extends string, G extends string> {
       throw new Error(
         `[AGENT FIX]: trackPicture needs the bitmapTexture of the loaded file ${url} before its first draw.`,
       );
-    if (this.loose.has(source)) return;
+    if (this.loose.has(source) || this.bitmaps.has(source)) return;
     const pixels = bitmap.width * bitmap.height * 4;
+    if (this.copy === 'bitmap') {
+      this.watch(texture, source, pixels);
+      return;
+    }
     const encoded = bytes.byteLength;
     const file = { url, files, texture, source, pixels, encoded };
     this.loose.set(source, file);
@@ -163,6 +168,31 @@ export class PictureBank<Id extends string, G extends string> {
     };
   };
 
+  /** Desktop keeps the bitmap open. Pixi can collect and bind its texture repeatedly. */
+  private watch(texture: Texture, source: FileImage, pixels: number) {
+    this.bitmaps.set(source, texture);
+    this.copies += pixels;
+    this.meter();
+    source.uploadMethodId = FIRST_UPLOAD.id;
+    source.uploaded = () => {
+      if (this.bound.has(source)) return;
+      this.bound.add(source);
+      this.gpu += pixels;
+      this.meter();
+    };
+    source.on('unload', () => {
+      if (!this.bound.delete(source)) return;
+      this.gpu -= pixels;
+      this.meter();
+    });
+    source.once('destroy', () => {
+      source.uploaded = null;
+      this.bitmaps.delete(source);
+      this.copies -= pixels;
+      this.meter();
+    });
+  }
+
   /** Use spare frame bytes to release excess phone copies once first binds have settled. */
   trim(renderer: WebGLRenderer, allowance: number) {
     if (this.sent === 0 && allowance > 0 && this.over())
@@ -177,7 +207,7 @@ export class PictureBank<Id extends string, G extends string> {
   }
 
   private over() {
-    if (this.copies === 0) return false;
+    if (this.copy === 'bitmap' || this.copies === 0) return false;
     // Without catalog pictures our bill is the whole line. Avoid walking
     // the ledger every frame once the phone is back under budget.
     const used =
@@ -209,7 +239,8 @@ export class PictureBank<Id extends string, G extends string> {
   }
 
   private meter() {
-    if (this.loose.size === 0) this.budget.release(FILES);
+    if (this.loose.size === 0 && this.bitmaps.size === 0)
+      this.budget.release(FILES);
     else {
       this.budget.hold(FILES, 'gpu', this.gpu);
       this.budget.hold(FILES, 'imageCopies', this.copies);
@@ -292,6 +323,12 @@ export class PictureBank<Id extends string, G extends string> {
    * between callers, so it may be the one the live restore uploads.
    */
   async restore(renderer: WebGLRenderer, alive: () => boolean): Promise<void> {
+    // A context reset frees Pixi's textures without emitting each source's unload.
+    if (this.bound.size > 0) {
+      this.bound.clear();
+      this.gpu = 0;
+      this.meter();
+    }
     for (const [id, picture] of this.pictures) {
       if (!alive()) return;
       const { source } = picture;
@@ -341,6 +378,7 @@ export class PictureBank<Id extends string, G extends string> {
     }
     this.pictures.clear();
     for (const { texture } of this.loose.values()) texture.destroy(true);
+    for (const texture of this.bitmaps.values()) texture.destroy(true);
   }
 
   private picture(id: Id): Picture {

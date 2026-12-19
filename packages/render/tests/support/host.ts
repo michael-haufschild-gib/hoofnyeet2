@@ -3,6 +3,9 @@
  * pictures, a desktop budget and a clock the test sets.
  */
 
+import assert from 'node:assert/strict';
+import { AssetLoader, type MediaPath } from '../../../assets/src/index.ts';
+import { FakeMedia, fakePicture } from '../../../testkit/src/index.ts';
 import {
   type BudgetCaps,
   createBudget,
@@ -11,6 +14,7 @@ import {
 } from '../../../core/src/index.ts';
 import type { TestContext } from 'node:test';
 import {
+  bitmapTexture,
   type CpuCopy,
   createRenderHost,
   type RenderHost,
@@ -139,4 +143,34 @@ export async function outage(t: TestContext, rig: Rig): Promise<void> {
   gl.lose();
   gl.restore();
   await advance(t);
+}
+
+/** A picture loaded outside the catalog, through the real loader. */
+export async function filePicture(
+  { host }: Rig,
+  url: MediaPath,
+  width = 1024,
+  height = 512,
+) {
+  const media = new FakeMedia().route(url, fakePicture(width, height));
+  const files = new AssetLoader(catalog, media);
+  const owner = {};
+  await files.loadFile(url, 'image', {
+    owner,
+    signal: new AbortController().signal,
+  });
+  const bitmap = files.bitmap(url);
+  assert.ok(bitmap !== null && bitmap.width === width);
+  const texture = bitmapTexture(bitmap, url);
+  host.trackPicture(texture, url, files);
+  return {
+    texture,
+    bitmap,
+    files,
+    media,
+    release() {
+      texture.destroy(true);
+      files.release(owner);
+    },
+  };
 }

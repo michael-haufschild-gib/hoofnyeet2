@@ -42,7 +42,7 @@
  *   paints inside unitQuad; warmMesh compiles one before it is shown.
  * - bitmapTexture: the texture of a picture no catalog holds, from the
  *   bitmap @kiln/assets AssetLoader.loadFile decoded. Register it with
- *   RenderHost.trackPicture for encoded copies on phones.
+ *   RenderHost.trackPicture to meter it and keep encoded copies on phones.
  * - Camera2D (RenderHost.camera, CAMERA_FEEL): the world's placement, trauma
  *   shake and zoom kick, ticked with the sim and applied per frame.
  * - ParticleField: particles in typed arrays, stepped per tick and drawn into

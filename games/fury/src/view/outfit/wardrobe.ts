@@ -36,7 +36,7 @@ function terminal(id: keyof typeof TERMINALS, pin: Pin) {
   return ports[pin.level - 1] ?? ports[0];
 }
 
-function mount(drawn: Container, name: 'tail' | 'torso') {
+function mount(drawn: Container, name: 'head' | 'tail' | 'torso') {
   const parent = drawn.getChildByLabel(name);
   if (!parent) throw new RangeError('Missing pony joint ' + name);
   return parent;
@@ -78,10 +78,16 @@ export class PonyOutfit {
   }
 
   /** New coat drawings go on the same joints. Pull the old fastenings back through. */
-  button(fringe: Container) {
+  button(fringe: Container, drawn = this.drawn) {
     fringe.addChild(this.head);
-    mount(this.drawn, 'tail').addChild(this.tail);
-    mount(this.drawn, 'torso').addChild(this.torso);
+    mount(drawn, 'tail').addChild(this.tail);
+    mount(drawn, 'torso').addChild(this.torso);
+  }
+
+  /** The skull has no forelock, so the bridle fastens straight to its head slot. */
+  handOver(drawn: Container) {
+    if (this.gear.length) this.button(mount(drawn, 'head'), drawn);
+    this.farrier?.handOver(drawn);
   }
 
   private dress(held: readonly PerkId[]) {

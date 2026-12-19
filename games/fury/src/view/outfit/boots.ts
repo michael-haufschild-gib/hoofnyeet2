@@ -137,6 +137,22 @@ export class Farrier {
     this.drip = fitting(art, 'drip', 11, 15, 16);
   }
 
+  /** Move each fitted shoe with its own leg, preserving the last bend and squash. */
+  handOver(drawn: Container) {
+    for (const { gear } of [
+      this.hind,
+      this.farHind,
+      this.front,
+      this.farFront,
+    ]) {
+      if (!gear.parent) continue;
+      const name = gear.parent.label;
+      const limb = drawn.getChildByLabel(name);
+      if (!limb) throw new RangeError('Missing pony leg ' + name);
+      limb.addChild(gear);
+    }
+  }
+
   /** The fourth pair turns into pink galoshes under the laces of the front boot. */
   private shoes(held: readonly PerkId[]) {
     const pairs = PAIRS.filter((id) => held.includes(id));

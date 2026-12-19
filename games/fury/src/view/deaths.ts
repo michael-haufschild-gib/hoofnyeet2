@@ -177,6 +177,7 @@ function fallApart(show: Show, s: FuryState): PonyRagdoll | null {
     );
   const skin = composeSkin(rig, [coatAt(s.stop)]);
   const { view, look, scope } = dressDead(worn, rig, pose, skin);
+  show.pony.outfit.handOver(view.view);
   view.view.zIndex = placed.zIndex;
   placed.parent?.addChild(view.view);
   const [a, d] = [placed.scale.x, placed.scale.y];

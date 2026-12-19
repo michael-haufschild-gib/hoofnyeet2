@@ -24,7 +24,9 @@ import { type FuryKit, liveFury } from './view/context';
 import { FuryScene } from './view/scene';
 
 /** DEV and e2e builds: the host's debug handle and checks are on. */
-export const FURY_DEBUG = import.meta.env.DEV || import.meta.env.MODE === 'e2e';
+export const FURY_DEBUG =
+  typeof import.meta.env !== 'undefined' &&
+  (import.meta.env.DEV || import.meta.env.MODE === 'e2e');
 
 export { FURY_CATALOG };
 
@@ -110,19 +112,21 @@ function furyCalm(s: DeepReadonly<FuryState>) {
 }
 
 /**
- * One run of Fury as the host plays it: `kit`'s pictures and sound, banked
+ * Starts a run on `host`, taking ownership of `kit` on success. Bank it
  * as the daily run of `daily` or as the endless run (null), on the audio
  * clock or, while DEV and e2e hold the page's frames, the page's. A button
  * masher never pauses itself while its page shows: a hitch is skipped with
  * every press in it kept, and the window losing focus changes nothing.
  */
-export function furyGame(
+export function startFury(
+  host: Host,
+  options: FuryOptions,
   kit: FuryKit,
   daily: string | null,
   clock: 'audio' | 'performance',
   replacing?: FurySave['run'],
-): GameDef<FuryTypes, RenderHost> {
-  return {
+) {
+  const game: GameDef<FuryTypes, RenderHost> = {
     id: furySim.id,
     sim: furySim,
     catalog: FURY_CATALOG,
@@ -143,6 +147,13 @@ export function furyGame(
     resume: () => null,
     outcome: furyOutcome,
   };
+  const run = host.start(game, options);
+  // start disposes the previous run. This one can end before its first scene
+  // if the GPU is lost while the host warms its passes.
+  const scope = host.render.scope('run');
+  scope.own(kit.art);
+  scope.onDispose(() => kit.audio.pin([]));
+  return run;
 }
 
 /** The page's sound on `host`'s audio engine: one per page, for every run it plays. */

@@ -12,11 +12,11 @@ import { HeldFrames, holdPlatform } from '../debug';
 import {
   createFuryHost,
   furyAudio,
-  furyGame,
   type FuryKit,
   type FuryTypes,
   prepareFury,
   prepareTrip,
+  startFury,
 } from '../game';
 import { FURY_SAVE, type FurySave } from '../save/save';
 import type { FuryState } from '../sim/types/types';
@@ -146,7 +146,7 @@ async function begin(
     const preparing = prepareFury(audio, options, stage, ticket.mark);
     show({ kind: 'run', plan, match: null, ticket });
     kit = await preparing;
-    run = host.start(furyGame(kit, plan.daily, clock, plan.replacing), options);
+    run = startFury(host, options, kit, plan.daily, clock, plan.replacing);
   } catch {
     kit?.art.dispose();
     audio.pin([]);

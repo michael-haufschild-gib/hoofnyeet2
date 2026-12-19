@@ -4,6 +4,7 @@ import { perfectBot, recordFury } from '../support/fury-bot';
 import {
   expect,
   prepare,
+  runPlaying,
   seekTick,
   startRun,
   type SeekTaps,
@@ -73,7 +74,7 @@ async function readout(page: Page) {
 
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
 
-test('a phone shares repeated figures across rolling score, coins and combo through a turn and paints each digit once', async ({
+test('a phone shares repeated figures across rolling score, coins and combo through a turn and a restart and paints each digit once', async ({
   page,
   context,
 }) => {
@@ -108,17 +109,15 @@ test('a phone shares repeated figures across rolling score, coins and combo thro
   await startRun(page, 'Keep kicking');
   await seekTick(page, 2);
   const first = await readout(page);
-  expect(first.score.text).toBe('222,222');
+  expect(first.score.text).toBe('1,111,110');
   expect(first.coins.text).toBe('111111');
   expect(first.stamp.right - first.stamp.left).toBeGreaterThan(6);
   expect(first.stamp.right).toBeLessThan(first.coins.left);
   expect(first.coins.right).toBeCloseTo(first.board.beforePause);
   expect(first.combo.text).toBe('');
-  await seekTick(page, 4);
-  expect((await readout(page)).score.text).toBe('400,000');
   await seekTick(page, 64);
   const settled = await readout(page);
-  expect(settled.score.text).toBe('1,110,230');
+  expect(settled.score.text).toBe(first.score.text);
   expect([...settled.ink].sort()).toEqual(',0123456789'.split(''));
   await turnPhone(page);
   await seekTick(page, 116);
@@ -135,6 +134,12 @@ test('a phone shares repeated figures across rolling score, coins and combo thro
   const taps: SeekTaps = [];
   for (const [at, action] of play.inputs)
     if (action === 'L' || action === 'R') taps.push([at, action]);
+  const hit = taps[0]?.[0];
+  if (!hit) throw new Error('Missing first scoring kick');
+  await seekTick(page, hit, taps);
+  expect((await readout(page)).score.text).toBe('1,111,133');
+  await seekTick(page, hit + 2);
+  expect((await readout(page)).score.text).toBe('1,111,174');
   await seekTick(page, play.end, taps);
   const hot = await readout(page);
   expect(hot.combo.text).toBe('11×');
@@ -146,4 +151,13 @@ test('a phone shares repeated figures across rolling score, coins and combo thro
     hot.board.head + 0.01,
   );
   expect(hot.ink).toEqual(settled.ink);
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Start this level over' }).click();
+  await runPlaying(page);
+  await seekTick(page, 116);
+  const restart = await readout(page);
+  expect(restart.score.text).toBe(wide.score.text);
+  expect(restart.coins.text).toBe(wide.coins.text);
+  expect(restart.ink).toEqual(settled.ink);
 });

@@ -8,7 +8,11 @@ import {
   type TickInfo,
   type ViewContext,
 } from '../../../../packages/host/src/index';
-import type { RenderHost } from '../../../../packages/render/src/index';
+import {
+  LabelFont,
+  type RenderHost,
+} from '../../../../packages/render/src/index';
+import { FURY_LETTERS } from './controls/print';
 import { FuryCues } from '../audio/player';
 import { FurySession } from '../session';
 import { venueAt } from '../sim/content/venues';
@@ -44,11 +48,14 @@ export class FuryScene implements Presenter<Drawn> {
   /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
   constructor(ctx: ViewContext<RenderHost>, kit: FuryKit, follows: boolean) {
     this.render = ctx.render;
-    kit.art.attach(ctx.render);
     this.kit = kit;
     this.cues = new FuryCues(ctx.cues, kit.audio);
     this.follows = follows;
     this.size = ctx.layout.get();
+    // Again rebuilds the labels at the same glyph resolution. Keep their
+    // pages until the host disposes this presenter and then its run.
+    kit.art.attach(ctx.render);
+    ctx.render.scope('run').own(new LabelFont(FURY_LETTERS, 1));
   }
 
   tick(
@@ -98,8 +105,6 @@ export class FuryScene implements Presenter<Drawn> {
   dispose(): void {
     this.kit.session?.dispose();
     this.kit.session = null;
-    this.kit.audio.pin([]);
-    this.kit.art.dispose();
   }
 
   /** A level starts at `s`: the music waits for the new time, and the views are built fresh. */

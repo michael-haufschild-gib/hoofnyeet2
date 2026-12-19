@@ -1,6 +1,4 @@
 import { venueAt } from './sim/content/venues';
-import { LabelFont } from '../../../packages/render/src/index';
-import { FURY_LETTERS } from './view/controls/print';
 import {
   type Json,
   random,
@@ -123,7 +121,6 @@ export class FurySession {
     const { stage, cues } = this;
     const { art, audio } = this.loads;
     const roll = random(s.seed + 77);
-    host.scope('level').own(new LabelFont(FURY_LETTERS, 1));
     const pads = new Pads(art, roll);
     const pony = new PonyView(art, this.painter, stage.world);
     const hud = new Hud(art);

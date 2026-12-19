@@ -18,7 +18,7 @@ const IGNORE_TICKS = () => {};
 
 /**
  * Fury's seed 11 on a Runner over a ManualClock that plays on through
- * frame gaps, as Fury's GameDef has it (games/fury/src/game.ts#furyGame),
+ * frame gaps, as Fury's GameDef has it (games/fury/src/game.ts#startFury),
  * recording its InputLog as the host's levels do.
  */
 function furyRunner() {

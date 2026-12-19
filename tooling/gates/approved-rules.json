@@ -292,6 +292,11 @@
           "value": 58,
           "wp": "Fury G273 · Restore debuts under the slower SPECIAL clock",
           "reason": "Keep later moves arriving at the same levels after the thirty-second SPECIAL refill. Give new acts their debuts after 3, 5, 8, 12, 17 and 23 paid normal moves, preserve every older bank and leave level twenty's laser in place."
+        },
+        {
+          "value": 59,
+          "wp": "Fury G277 · Twenty kicks, five teeth and no timer",
+          "reason": "Remove the combat timer from SPECIAL. Earn one quarter of each of five teeth per connected kick. Preserve the fill and next draw of every existing bank."
         }
       ],
       "viewRules": [

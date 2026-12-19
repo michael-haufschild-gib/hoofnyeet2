@@ -11,6 +11,7 @@ import {
   perkLevel,
 } from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
+import { usePromotionSheet } from './paper/pictures';
 import { PrizePicture } from './fury-demo';
 import { FuryNews } from './fury-feats';
 import './paper/wallet.css';
@@ -158,6 +159,7 @@ export function FuryPerks(props: PerksProps) {
   const { offer, held, rank, news } = props;
   const arrival = [...held];
   const hire = hireCrew(arrival, props.nextStop);
+  const sheet = usePromotionSheet(arrival.some(isGadget));
   const opening = rank?.level === 1 && props.rerolls === 0;
   const counter = useRef<HTMLElement>(null);
   const choose = useTrayChoice(props);
@@ -172,6 +174,7 @@ export function FuryPerks(props: PerksProps) {
       tabIndex={-1}
       data-kiln-arrows=""
       className="fury-veil fury-perks"
+      style={sheet}
       aria-label="Choose a perk"
       aria-describedby="fury-pick"
     >

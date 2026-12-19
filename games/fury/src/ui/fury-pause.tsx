@@ -5,6 +5,7 @@ import { pauseTip } from '../content/quips';
 import { venueAt } from '../sim/content/venues';
 import type { FuryState } from '../sim/types/types';
 import { perkLevel, type PerkId } from '../sim/types/perk-ids';
+import { usePromotionSheet } from './paper/pictures';
 import { PrizePicture } from './fury-demo';
 import { FuryControls, FuryGear, FuryMadness } from './fury-controls';
 import { TitleGlyph } from './fury-title-art';
@@ -120,9 +121,11 @@ export function FuryPause({
   const resume = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => resume.current?.focus(), []);
   const items = [...new Set([...state.perks].reverse())];
+  const sheet = usePromotionSheet(state.gadgets.some((g) => g.level > 1));
   return (
     <dialog
       className="fury-veil fury-paused"
+      style={sheet}
       open
       aria-label="Paused"
       data-kiln-arrows=""

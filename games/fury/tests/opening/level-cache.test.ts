@@ -36,6 +36,7 @@ import {
 import { prepareFury } from '../../src/view/context';
 import { FuryLoads, prepareTrip } from '../../src/loads';
 import { openingRoom } from './sound-room';
+import { paperSheets } from '../../src/ui/paper/pictures';
 
 const PIANO = '/art/sprites/piano.webp';
 const LASER = costumePath('orbital');
@@ -116,6 +117,7 @@ void test('the level 19 pick reserves the laser once and level 20 starts with it
 const WEATHER = '/arcade/weather.webp';
 const GAS = '/art/sprites/bean-propulsion-cloud.webp';
 const COLD = '/arcade/cast/coldcase.webp';
+const PROMOTION = costumePath('promotions');
 
 void test('Farm keeps every card ready and reserves only the effects in the draw and its paid reroll', async (t) => {
   const { audio, requests } = await openingRoom(t, 128);
@@ -128,7 +130,12 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
   try {
     verifySheets(
       art,
-      SHARED.filter((path) => path !== COLD),
+      SHARED.filter((path) => path !== COLD && path !== PROMOTION),
+    );
+    assert.equal(requests.includes(PROMOTION), false);
+    assert.match(
+      paperSheets(art.prints.get)['--paper-sidecar'] ?? '',
+      /data:image/,
     );
     assert.deepEqual(effects(), []);
     assert.equal(requests.includes(PIANO), false);
@@ -139,6 +146,8 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
     loads.anticipate(s);
     await loads.idle();
     assert.deepEqual(effects(), [WEATHER]);
+    assert.equal(art.ready(PROMOTION), false);
+    assert.equal(audio.files.encoded(PROMOTION)?.length, 192);
     assert.equal(requests.filter((p) => p === PIANO).length, 1);
     assert.equal(rerollPerks(s), true);
     assert.ok(s.offer.includes('fridge'));
@@ -148,7 +157,8 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
     assert.equal(art.ready(COLD), false);
     choosePerk(s, s.offer.indexOf('fridge'));
     await prepareTrip(art, audio, s);
-    verifySheets(art, [COLD, PIANO]);
+    verifySheets(art, [COLD, PIANO, PROMOTION]);
+    assert.equal(requests.filter((p) => p === PROMOTION).length, 1);
     assert.equal(requests.filter((p) => p === PIANO).length, 1);
     assert.equal(art.ready(WEATHER), false);
     assert.deepEqual(effects(), [WEATHER, COLD]);
@@ -168,7 +178,7 @@ void test('a restored plague without frog gear reserves the free fridge and offe
   try {
     assert.ok(s.muts.includes('plague'));
     assert.deepEqual(s.perks, []);
-    verifySheets(art, [WEATHER]);
+    verifySheets(art, [WEATHER, PROMOTION]);
     assert.equal(art.ready(COLD), false);
     s.phase = 'pick';
     s.offer = ['beans'];

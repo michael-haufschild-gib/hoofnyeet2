@@ -1,4 +1,4 @@
-import type { PerkId } from '../sim/types/perk-ids';
+import { isGadget, type PerkId } from '../sim/types/perk-ids';
 import { mutatorsAt } from '../sim/gear/mutators';
 import { recruitAt, withCrew } from '../sim/gear/crew';
 import { bossAt } from '../sim/content/realms';
@@ -85,6 +85,7 @@ export const PONY_BITS = [
 
 const HAT_FILES = HATS.map((hat) => '/art/costumes/' + hat.id + '.webp');
 const ENCORE_ICONS = '/arcade/encores.webp';
+const PROMOTIONS = costumePath('promotions');
 const WEATHER = '/arcade/weather.webp';
 const GAS = '/art/sprites/bean-propulsion-cloud.webp';
 
@@ -168,6 +169,8 @@ export function fightPictures(s: FuryState) {
     files.push(...(AUTO[id] ?? []));
   if (s.stop < 2 && isSolarBoss(bossAt(s.route, s.stop).actor))
     files.push(...(AUTO.nuke ?? []));
+  // The shop counts a free hire before previewing the rank of each card.
+  if (s.gadgets.length || recruitAt(s.stop + 1)) files.push(PROMOTIONS);
   if (hat) files.push(hat);
   return files;
 }
@@ -187,6 +190,7 @@ export function offerPictures(s: FuryState) {
   const files: string[] = [];
   if (gear.includes('frog') || mutatorsAt(s.seed, stop).includes('plague'))
     files.push(WEATHER);
+  if (gear.some(isGadget) || recruitAt(stop + 1)) files.push(PROMOTIONS);
   if (gear.includes('beans')) files.push(GAS);
   if (gear.includes('fridge')) files.push(costumePath('coldcase'));
   return files;

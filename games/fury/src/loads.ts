@@ -1,7 +1,7 @@
 import type { FuryAudio } from './audio/audio';
 import { realmAt } from './sim/content/realms';
 import { blankFury, checkpointOf } from './sim/fresh';
-import { GADGETS, PERK_IDS } from './sim/types/perk-ids';
+import { PERK_IDS } from './sim/types/perk-ids';
 import { ENCORES, ORBITAL_STOP } from './sim/types/special';
 import type { FuryState } from './sim/types/types';
 import { BANNER_PILOT } from './view/arena/flyby';
@@ -15,12 +15,9 @@ import {
 } from './view/pictures';
 import { costumePath } from './view/players/program';
 
-// A long boss fight can unlock every regular act. Rerolls and promotions can expose
-// other gear before the next trip, and any of the prizes can fly out at K.O.
-const STOCK = [...PERK_IDS, ...GADGETS];
-// Fridge offers share the sidecar and promotion plates with other machines.
-// The falling fridge and fish require their own sheet only when equipped.
-const CARDS = STOCK.filter((id) => id !== 'fridge');
+// Rerolls expose every basic plate. Only an equipped fridge needs the falling fish.
+const CARDS = PERK_IDS.filter((id) => id !== 'fridge');
+// A long boss fight can unlock every regular act, then throw every prize at K.O.
 const PRIZES = [
   BANNER_PILOT,
   '/arcade/honours.webp',
@@ -53,7 +50,7 @@ export async function prepareFight(
     art.prints.prepare(s.stop),
     art.prepareStop(s.route, s.stop, undefined, when),
     Promise.all([
-      art.prepareOutfit(s.perks.includes('fridge') ? STOCK : CARDS),
+      art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),
       ...prizes.map((path) => art.load(path)),
       ...fightPictures(s).map((path) => art.load(path)),
     ]),

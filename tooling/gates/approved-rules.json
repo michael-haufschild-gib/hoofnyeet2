@@ -297,6 +297,11 @@
           "value": 59,
           "wp": "Fury G277 · Twenty kicks, five teeth and no timer",
           "reason": "Remove the combat timer from SPECIAL. Earn one quarter of each of five teeth per connected kick. Preserve the fill and next draw of every existing bank."
+        },
+        {
+          "value": 60,
+          "wp": "Fury G279 · Count players back in after death",
+          "reason": "After a death retry, reveal the world and count three full seconds before GO. Count those ticks toward the run while leaving the opening chart, perks and bank intact."
         }
       ],
       "viewRules": [

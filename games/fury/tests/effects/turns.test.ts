@@ -6,6 +6,9 @@ import { STEP } from '../../src/sim/tuning';
 import type { Side } from '../../src/sim/types/types';
 import { flightTurn } from '../../src/view/players/motion';
 import { marchingSheep } from '../combat/entrants';
+import { directCombat } from '../../src/view/director';
+import type { Show } from '../../src/view/show';
+import { shoeTip } from '../rigs/shoe-tip';
 import { contactStage } from '../support/contacts';
 
 /** Absolute angle of the tumbling body on each sampled frame. */
@@ -69,5 +72,42 @@ void test('a dodger crossing during a delayed heel hold keeps turning toward the
       assert.equal(e.side, -side);
       assert.equal(body.rotation, 0);
     }
+  }
+});
+
+void test('a blocked kick rattles the original helmet wearer at the shoe even between two sound cues', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, cast, draw, advance, pony, actors } = contactStage(t);
+    s.stop = 29;
+    s.pony.scuffedUntil = { [side]: 0.32 };
+    const tin = marchingSheep(s, STEP + 0.11, side);
+    tin.hard = true;
+    draw();
+    const target = actors.children.find(
+      (c) => c.label === 'sheep' && Math.abs(c.x) < 160,
+    );
+    if (!target) throw new Error('No front sheep');
+    const width = Math.abs(target.scale.x);
+    const events = advance(side === 1 ? 'R' : 'L');
+    const clang = events.find((e) => e.type === 'clang');
+    if (!clang) throw new Error('Expected a deflection');
+    const show = { cast, pony, clanged: 0 } as unknown as Show;
+    directCombat(show, s, clang);
+    for (let tick = 1; tick < 4; tick++) advance();
+    draw();
+    assert.equal(cast.blows.held(tin.uid), true);
+    const shoe = shoeTip(pony, side);
+    const strike = cast.blows.point(tin.uid);
+    assert.ok(
+      strike && Math.hypot(strike.x - shoe.x, strike.y - shoe.y) < 0.01,
+    );
+    assert.ok(Math.abs(target.scale.x) < width);
+    assert.equal(s.tally.hits, 0);
+    assert.equal(tin.hp, 1);
+    for (let tick = 0; tick < 16; tick++) advance();
+    draw();
+    assert.equal(cast.blows.held(tin.uid), false);
+    assert.equal(cast.blows.point(tin.uid), undefined);
+    assert.equal(s.enemies.includes(tin), true);
   }
 });

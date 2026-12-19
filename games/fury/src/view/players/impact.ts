@@ -11,6 +11,7 @@ import { safeToe } from './runway';
 type Kick = Extract<FuryEvent, { type: 'kick' }>;
 /** Physical contact with a cast member while its pose is still on stage. */
 export type Collision =
+  | { type: 'clang'; uid: number; side: Side }
   | Extract<FuryEvent, { type: 'hit' | 'hurt' | 'block' | 'bonk' }>
   | (Extract<FuryEvent, { type: 'bowled' }> & { bale?: true });
 type Place = { x: number; y: number };
@@ -258,6 +259,7 @@ class Blow {
 }
 
 function compression(ev: Collision) {
+  if (ev.type === 'clang') return 0.14;
   if (ev.type === 'hit' && ev.returned !== undefined) return 0;
   if (ev.type === 'bowled') return ev.bale ? 0.75 : 0.46;
   return ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
@@ -289,6 +291,7 @@ export class Blows {
   }
 
   private classify(ev: Collision, surviving: boolean): Kind {
+    if (ev.type === 'clang') return 'shoe';
     if (ev.type === 'bowled') return ev.bale ? 'pancake' : 'splash';
     if (ev.type !== 'hit') return surviving ? 'repel' : 'ram';
     const aim = this.aim;

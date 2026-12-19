@@ -39,13 +39,25 @@ const OVERTIME = 140;
 /** Level at which tin hats first turn up: one world after the dark one. */
 const TIN_FROM = 48;
 
+/** First wave after the second Sun. At 112 (level 30) four in five can wear a hat. */
+const THIRD_TOUR = 92;
+
+/** Extend the closing rush at levels 28 and 33. Overtime cuts healing instead. */
+function closingBars(level: number) {
+  if (level < 104 || level >= OVERTIME) return 0;
+  return level < 124 ? 1 : 2;
+}
+
 /**
  * Share of attackers in a tin hat, by level. Past the speed cap this is what
  * keeps getting harder: nothing the pony owns kills them for it.
  */
 export function tinHatShare(level: number) {
   if (level < TIN_FROM) return 0;
-  return Math.min(0.85, 0.1 + (level - TIN_FROM) * 0.00625);
+  const normal = Math.min(0.85, 0.1 + (level - TIN_FROM) * 0.00625);
+  if (level < THIRD_TOUR) return normal;
+  const late = Math.min(0.8, 0.375 + (level - THIRD_TOUR) * 0.02125);
+  return Math.max(normal, late);
 }
 
 /**
@@ -54,8 +66,8 @@ export function tinHatShare(level: number) {
  * destination (two waves and the escort), then continue from that pace.
  */
 function approachLevel(level: number) {
-  const progress = Math.max(0, Math.min(1, (level - 6) / (92 - 6)));
-  return level - (92 - 52) * progress;
+  const progress = Math.max(0, Math.min(1, (level - 6) / (THIRD_TOUR - 6)));
+  return level - (THIRD_TOUR - 52) * progress;
 }
 
 /** The third sun still marks the start of overtime. */
@@ -111,7 +123,7 @@ function waveBars(level: number, beat: number) {
   if (level < 24) return 6;
   // Difficulty 40 starts the first Sun's longer solo, 44 starts the second circuit.
   const span = level < 40 ? 11.6 : level < 44 ? 9.5 : 12.5;
-  return Math.max(6, Math.round(span / (4 * beat)));
+  return Math.max(6, Math.round(span / (4 * beat))) + closingBars(level);
 }
 
 /**
@@ -313,10 +325,12 @@ export interface WaveShape {
 
 function shapedPlan(level: number, grid: Grid, shape: WaveShape): Challenge {
   const base = challengeAt(level, grid.beat);
+  // Keep both bars of the bank act without trading away the closing rush.
+  const bonus = shape.bonus && closingBars(level) > 0 ? BONUS.beats / 4 : 0;
   return {
     speed: base.speed,
     tier: Math.min(base.tier, shape.tierCap ?? base.tier),
-    bars: shape.bars ?? base.bars,
+    bars: shape.bars ?? base.bars + bonus,
   };
 }
 

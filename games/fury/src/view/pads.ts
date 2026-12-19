@@ -1,7 +1,7 @@
-import { Container, Graphics, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import type { Json } from '../../../../packages/core/src/index';
 import type { PadBox } from '../controls';
-import { laneDepth } from './players/runway';
+import { laneDepth, waitForTin } from './players/runway';
 import { strikeBeat, weighKick } from '../sim/combat/kick';
 import { oppositionLeft } from '../sim/combat/charge';
 import { autoInSight } from '../sim/combat/supers';
@@ -10,8 +10,9 @@ import { driveReady } from '../sim/combat/strike';
 import { REACH, STRIKE } from '../sim/tuning';
 import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
-import type { CastView } from './cast';
+import { TIN_HAT, type CastView } from './cast';
 import { fitWord, Keycap, inkLabel } from './controls/keycap';
+import { ringLettering } from './controls/print';
 import { StrikeRings } from './controls/shoe';
 import { SpecialPad } from './controls/special-pad';
 import { PadStains } from './gear/stains';
@@ -36,22 +37,34 @@ export class Incoming {
   live = false;
   loaded = false;
   lateShot = false;
+  wait = false;
   beyond: 'clear' | 'ordinary' | 'urgent' = 'clear';
 
   read(s: FuryState, side: Side, span: number, cast: CastView) {
     this.times.length = 0;
     let target: Enemy | undefined;
+    let incoming: Enemy | undefined;
+    let first = CUE;
     this.beyond = 'clear';
     for (const e of s.enemies) {
       if (landingSide(e) !== side || e.crossed) continue;
       target = weighKick(s, side, e, target);
-      this.arrival(s, e, span, cast);
+      const due = this.arrival(s, e, span, cast);
+      if (due !== undefined && (!incoming || due < first)) {
+        first = due;
+        incoming = e;
+      }
     }
-    this.live = !!target && target.kind !== 'vip';
-    this.loaded = !!target && driveReady(s, target);
+    this.times.sort((a, b) => a - b);
+    this.guide(s, target, incoming);
+  }
+
+  private guide(s: FuryState, target?: Enemy, incoming?: Enemy) {
+    this.wait = waitForTin(s, target, incoming);
+    this.live = !this.wait && !!target && target.kind !== 'vip';
+    this.loaded = !this.wait && !!target && driveReady(s, target);
     // An overdue shot can still hurt. Leave the timing ring to the next arrival.
     this.lateShot = target?.kind === 'shot' && target.at < s.time;
-    this.times.sort((a, b) => a - b);
   }
 
   private arrival(s: FuryState, e: Enemy, span: number, cast: CastView) {
@@ -61,7 +74,9 @@ export class Incoming {
     const at = strikeBeat(s, e);
     if (at === null) return;
     const due = at - s.time;
-    if (due <= CUE && due >= -0.12) this.times.push(due);
+    if (due > CUE || due < -0.12) return;
+    this.times.push(due);
+    return due;
   }
 
   private warn(urgent: boolean) {
@@ -162,18 +177,27 @@ class LegPad {
     .circle(-0.1, 0.38, 0.15)
     .fill(INK);
   private readonly word = inkLabel('', 64);
+  private readonly wait = ringLettering(64);
+  private readonly hat: Sprite;
   private readonly side: Side;
 
-  constructor(side: Side, blot: Texture, roll: () => number) {
+  constructor(side: Side, art: FuryArt, roll: () => number) {
     this.side = side;
     this.cap = new Keycap(side);
-    this.stains = new PadStains(blot, roll);
+    this.stains = new PadStains(art.common('carnage/splat'), roll);
+    this.hat = new Sprite(art.get(TIN_HAT));
+    this.hat.label = 'tin warning';
+    this.hat.anchor.set(0.5);
+    this.wait.text = 'WAIT';
+    this.wait.tint = 0xbfeaff;
     this.word.text = side === -1 ? 'HOOF' : 'YEET';
     this.cap.top.addChild(
       this.stains.view,
       this.rings,
       this.arrow,
       this.alarm,
+      this.hat,
+      this.wait,
       this.word,
     );
   }
@@ -182,8 +206,14 @@ class LegPad {
     const { w } = box;
     const h = this.cap.faceHeight;
     const x = w * (0.5 - this.side * 0.077);
-    fitWord(this.word, x, h * 0.485, w * 0.635, h * 0.73, density);
-    this.word.rotation = this.side * 0.042;
+    for (const text of [this.wait, this.word]) {
+      fitWord(text, x, h * 0.485, w * 0.635, h * 0.73, density);
+      text.rotation = this.side * 0.042;
+    }
+    const size =
+      Math.min(h * 0.62, w * 0.2) / Math.max(this.hat.texture.height, 1);
+    this.hat.scale.set(this.side * size, size);
+    this.hat.position.set(w * (0.5 + this.side * 0.355), h * 0.49);
     this.rings.fit(this.side, w, h, Math.min(box.ui, h / 62), HOT);
     const radius = Math.min(h * 0.254, w * 0.088);
     this.arrow
@@ -223,6 +253,8 @@ class LegPad {
     this.arrow.tint = locked ? 0x9b778f : lane.loaded ? GOLD : 0xffffff;
     this.alarm.x = this.arrow.x;
     this.alarm.visible = lane.lateShot;
+    this.word.visible = this.arrow.visible = !lane.wait;
+    this.wait.visible = this.hat.visible = lane.wait;
     this.rings.cue(
       lane.times,
       lane.live,
@@ -273,10 +305,9 @@ export class Pads {
   private stop = -1;
 
   constructor(art: FuryArt, roll: () => number) {
-    const blot = art.common('carnage/splat');
     this.legs = {
-      [-1]: new LegPad(-1, blot, roll),
-      1: new LegPad(1, blot, roll),
+      [-1]: new LegPad(-1, art, roll),
+      1: new LegPad(1, art, roll),
     };
     this.special = new SpecialPad(art);
     this.view.addChild(

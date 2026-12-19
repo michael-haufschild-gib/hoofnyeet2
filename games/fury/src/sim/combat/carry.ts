@@ -1,12 +1,39 @@
+import { rampage } from './slay';
 import { RIDERS_FROM } from '../chart/riders';
-import { STRIKE, SWEET } from '../tuning';
+import { overtime } from '../content/realms';
+import { STEP, STRIKE, SWEET } from '../tuning';
 import type { Enemy, FuryState, Side } from '../types/types';
 
-/** A miss costs only the extra force on this side, not the next kick, counter or PERFECT. */
+/** Stop where tin hats start watching the last miss on their own side. */
+export const TIN_GUARD_FROM = 24;
+
+const SCUFF = 0.32;
+
+/** The third circuit teaches the pause over four stops. Recovery comes sooner on Again. */
+function tinRecoveryTicks(s: FuryState) {
+  const opening = Math.ceil(SCUFF / STEP);
+  const rise = (s.stop - TIN_GUARD_FROM) * 4;
+  const span = overtime(s.route, s.stop) ? 42 : Math.min(54, opening + rise);
+  return span - Math.min(4, s.checkpoint.tries) * 6;
+}
+
+/** Tin hats brace after a miss. The same hoof can still kick an unarmoured target. */
+export function tinGuard(s: FuryState, e: Enemy) {
+  if (!e.hard || s.stop < TIN_GUARD_FROM || e.kind === 'boss') return null;
+  if (s.phase !== 'wave' && s.phase !== 'boss') return null;
+  if (s.meter.special || rampage(s)) return null;
+  const until = s.pony.scuffedUntil?.[e.side];
+  if (until === undefined) return 'open';
+  // Recover on the same tick even after a long campaign clock has accumulated roundoff.
+  const age = Math.round((s.time - (until - SCUFF)) / STEP);
+  return age < tinRecoveryTicks(s) ? 'braced' : 'open';
+}
+
+/** Mark just this hoof, keeping the other lane open for an immediate drive. */
 export function scuff(s: FuryState, side: Side) {
   if (s.stop < RIDERS_FROM) return;
   const tired = (s.pony.scuffedUntil ??= {});
-  tired[side] = s.time + 0.32;
+  tired[side] = s.time + SCUFF;
 }
 
 /** The sweet spot still counts during a move that makes every tap PERFECT. */

@@ -337,3 +337,22 @@ void test('the final knockout gives the judges their full sitting after a second
   assert.equal(s.step - start, 414);
   assert.equal(s.phase, 'pick');
 });
+
+void test('a third-tour boss shrugs off the last tooth of a woodchipper but a fully loaded nuke still wins', () => {
+  for (const stop of [22, 24]) {
+    const { s, host } = bossBout(stop);
+    bossLaunch(s, host);
+    wound(s, host, host.hp - 1, 'return', 'perfect');
+    pressAuto(s, host.side, 'chipper');
+    assert.equal(s.enemies.includes(host), stop === 24);
+    if (stop === 24) {
+      assert.equal(host.hp, 1);
+      pressAuto(s, host.side);
+      assert.equal(s.enemies.includes(host), false);
+    }
+  }
+  const { s, host } = bossBout(24);
+  bossLaunch(s, host);
+  pressAuto(s, host.side);
+  assert.equal(s.enemies.includes(host), false);
+});

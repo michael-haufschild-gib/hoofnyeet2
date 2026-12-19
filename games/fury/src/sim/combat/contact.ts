@@ -3,6 +3,7 @@ import { redeemSpecial } from './charge';
 import { awardFeats } from '../gear/feats';
 import { gooseGuards } from '../gear/gadgets';
 import { retreat, shoveQueueMember } from './paths';
+import { TIN_GUARD_FROM } from './carry';
 import { overtime, pityCap } from '../content/realms';
 import { pityFor } from '../fresh';
 import {
@@ -34,7 +35,9 @@ function repel(s: FuryState, e: Enemy) {
  */
 function mendTime(s: FuryState) {
   if (overtime(s.route, s.stop)) return NEVER;
-  return (6 + Math.min(16, s.stop * 4)) * s.mods.mend;
+  const pace = 6 + Math.min(16, s.stop * 4);
+  const late = Math.min(6, Math.max(0, s.stop - TIN_GUARD_FROM));
+  return (pace + late * 6) * s.mods.mend;
 }
 
 /** Rubber ducky: a cleared wave shakes one hit off. */

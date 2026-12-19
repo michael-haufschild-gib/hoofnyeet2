@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 50,
+    "rules": 51,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,18 +82,18 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 50,
-      "from": 49,
-      "reason": "Keep every earned drop of Rage and pay 40 percent of the old gain for Perfect kicks, tricks and chains. Keep the nine second Rampage and free starts intact.",
+      "rules": 51,
+      "from": 50,
+      "reason": "On the third tour let tin hats brace against a rushed follow-up and bosses keep a last plate for hoofwork. Build the closing rush toward level 30, keep the bank interval and ease repeated attempts without speeding up opponents.",
       "summary": {
-        "coins": [14091, 14027],
-        "end": [5277, 4939],
-        "levelSeconds": [[38.725], [35.90833333333333]],
-        "score": [10697160, 10641570]
+        "coins": [14027, 14049],
+        "end": [4939, 5150],
+        "levelSeconds": [[35.90833333333333], [37.666666666666664]],
+        "score": [10641570, 10710880]
       },
       "balance": {
         "seeds": 200,
-        "baselineRules": 49,
+        "baselineRules": 50,
         "rows": 72,
         "outside": []
       }
@@ -102,11 +102,11 @@
   "bot": { "name": "perfect", "until": 49 },
   "summary": {
     "stops": 1,
-    "score": 10641570,
+    "score": 10710880,
     "deaths": 0,
-    "coins": 14027,
-    "end": 4939,
-    "levelSeconds": [35.90833333333333]
+    "coins": 14049,
+    "end": 5150,
+    "levelSeconds": [37.666666666666664]
   },
   "inputs": [
     [188, "L"],
@@ -155,9 +155,12 @@
     [4273, "L"],
     [4273, "R"],
     [4309, "R"],
-    [4724, { "pick": 0 }]
+    [4342, "R"],
+    [4469, "R"],
+    [4520, "L"],
+    [4935, { "pick": 0 }]
   ],
-  "end": 4939,
+  "end": 5150,
   "checks": [
     [0, "3d2399b86827d8ec", "c87b4242494f6fdc"],
     [120, "7187af7ca53ba27c", "619fc62fde4d4274"],
@@ -195,11 +198,12 @@
     [3960, "2db9c1294d790380", "e0edb120846f2524"],
     [4080, "20865b9af28fccdc", "e2524e8944a26006"],
     [4200, "c650946dc1936544", "3f364f1f5fdc5fec"],
-    [4320, "89a37ad6aaa1e554", "7bc454e6a220aff8"],
-    [4440, "e44543fca8a3d57c", "741638a5c04d5548"],
-    [4560, "a5c3c9eb2f1eaf64", "ad37abb46dffad2c"],
-    [4680, "218e23413c8b2cb0", "741638a5c04d5548"],
-    [4800, "d8d0fdd115590f4a", "ec728f417de8a29c"],
-    [4920, "6dd42e6d77e2acaa", "741638a5c04d5548"]
+    [4320, "f00179d4a1c579fc", "0a59cf6517d09e32"],
+    [4440, "f4df9028f72f71ac", "8657f5b003117914"],
+    [4560, "fb3463028c02f71c", "537a6a4188f0a836"],
+    [4680, "f763bfbcb3a6d9fc", "741638a5c04d5548"],
+    [4800, "62131dca2745ec9c", "741638a5c04d5548"],
+    [4920, "13c47c0e20fb9d90", "741638a5c04d5548"],
+    [5040, "37810d6e78e7b0f0", "cf7675db0f684ef0"]
   ]
 }

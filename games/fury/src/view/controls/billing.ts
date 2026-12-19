@@ -1,3 +1,4 @@
+import { TIN_GUARD_FROM } from '../../sim/combat/carry';
 import { RIDERS_FROM } from '../../sim/chart/riders';
 import type { BossActor } from '../../sim/content/bosses';
 import { bossAt, plusOneAt, sunStop, WAVES } from '../../sim/content/realms';
@@ -5,6 +6,7 @@ import { recruitAt } from '../../sim/gear/crew';
 import { perkName } from '../../sim/gear/perks';
 import { perkLevel } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { Card } from '../banner';
 import type { Show } from '../show';
 
 type Opening = Extract<FuryEvent, { type: 'wave' }>;
@@ -50,9 +52,6 @@ const CHALLENGES: Record<BossActor, readonly [string, string]> = {
   brenda: ['MOTHERCLUCKER!', 'KICK HER KIDS BACK'],
 };
 
-/** Stops whose first wave explains the tin hats: the first two with any. */
-const TIN_SCHOOL = [13, 14];
-
 const TIN_NOTICE = {
   lesson: 'KICK THE TIN HATS!',
   title: 'TIN HATS',
@@ -61,17 +60,28 @@ const TIN_NOTICE = {
   span: 2.6,
 };
 
+const LESSONS: Readonly<Partial<Record<number, Card>>> = {
+  [RIDERS_FROM]: {
+    lesson: 'KICK ON THE GOLD ARROW.',
+    title: 'PILE DRIVER',
+    sub: 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.',
+    color: 0xffe066,
+    span: 2.5,
+  },
+  13: TIN_NOTICE,
+  14: TIN_NOTICE,
+  [TIN_GUARD_FROM]: {
+    lesson: 'WAIT FOR THE ARROW.',
+    title: 'TIN HATS!',
+    sub: 'WAIT FOR THE ARROW.',
+    color: TIN_NOTICE.color,
+    span: 2.6,
+  },
+};
+
 function announceWave(show: Show, s: FuryState, ev: Opening) {
-  if (ev.wave === 0 && s.stop === RIDERS_FROM) {
-    show.banner.show({
-      lesson: 'KICK ON THE GOLD ARROW.',
-      title: 'PILE DRIVER',
-      sub: 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.',
-      color: 0xffe066,
-      span: 2.5,
-    });
-    return;
-  }
+  const lesson = ev.wave === 0 ? LESSONS[s.stop] : undefined;
+  if (lesson) return show.banner.show(lesson);
   const hire = ev.wave === 0 ? recruitAt(s.stop) : undefined;
   if (hire) {
     show.loadout.pop(hire);
@@ -91,8 +101,7 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
     return;
   }
   const title = 'WAVE ' + (ev.wave + 1) + '/' + WAVES;
-  const school = ev.wave === 0 && TIN_SCHOOL.includes(s.stop);
-  show.banner.show(school ? TIN_NOTICE : { title, span: 1.2, minor: true });
+  show.banner.show({ title, span: 1.2, minor: true });
 }
 
 /** The first bill introduces a new hire or rule. The second foreshadows the opening volley. */

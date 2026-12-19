@@ -48,16 +48,22 @@ void test('a sloppy swing spills the upper rows of an armored gang once and leav
   assert.equal(s.enemies.length, 0);
 });
 
-void test('a clean kick sends one body through two tin hats while a recent miss on that foot spends the extra force', () => {
-  for (const slip of [0, 1, -1] as const) {
-    const s = stageWave(29);
+void test('a clean drive bowls over both hats while a scuffed hoof loses its drive and can bounce off the first helmet', () => {
+  for (const [level, hard, slip, kills, hits, clangs] of [
+    [29, true, 0, 9, 1, 0],
+    [29, true, -1, 9, 1, 0],
+    [29, true, 1, 0, 0, 1],
+    [29, false, 1, 2, 1, 2],
+    [24, true, 1, 2, 1, 2],
+  ] as const) {
+    const s = stageWave(level);
     s.time = 1.2;
     if (slip) {
       resolveTap(s, slip);
       assert.equal(s.pony.lastKick.grade, 'whiff');
     }
     s.time += 0.25;
-    mob(s, 0, 1);
+    mob(s, 0, 1).hard = hard;
     mob(s, 0.36, 2);
     mob(s, 0.65, 3);
     resolveTap(s, 1);
@@ -66,11 +72,8 @@ void test('a clean kick sends one body through two tin hats while a recent miss 
       for (const e of s.enemies) placeEnemy(e, s.time);
       stepMissiles(s);
     }
-    assert.equal(s.tally.kills, slip === 1 ? 2 : 9);
-    assert.equal(s.tally.hits, 1);
-    assert.equal(
-      s.events.filter((ev) => ev.type === 'clang').length,
-      slip === 1 ? 2 : 0,
-    );
+    assert.equal(s.tally.kills, kills);
+    assert.equal(s.tally.hits, hits);
+    assert.equal(s.events.filter((ev) => ev.type === 'clang').length, clangs);
   }
 });

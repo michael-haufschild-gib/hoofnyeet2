@@ -2,34 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 50,
+    "rules": 51,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 50,
-      "from": 49,
-      "reason": "Keep every earned drop of Rage and pay 40 percent of the old gain for Perfect kicks, tricks and chains. Keep the nine second Rampage and free starts intact.",
-      "summary": {
-        "coins": [687, 696],
-        "end": [36185, 36283],
-        "levelSeconds": [
-          [
-            26.258333333333333, 22.783333333333335, 26.008333333333333,
-            37.81666666666667, 36.65833333333333, 37.108333333333334,
-            37.891666666666666, 35.016666666666666
-          ],
-          [
-            26.258333333333333, 22.783333333333335, 27.375, 36.8,
-            36.30833333333333, 36.11666666666667, 37.86666666666667, 36.85
-          ]
-        ],
-        "score": [1084890, 924850]
-      },
+      "rules": 51,
+      "from": 50,
+      "reason": "On the third tour let tin hats brace against a rushed follow-up and bosses keep a last plate for hoofwork. Build the closing rush toward level 30, keep the bank interval and ease repeated attempts without speeding up opponents.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 49,
+        "baselineRules": 50,
         "rows": 72,
         "outside": []
       }

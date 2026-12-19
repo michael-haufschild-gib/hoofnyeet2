@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { tinGuard } from '../src/sim/combat/carry';
 import { explode } from '../src/sim/combat/blast';
 import { composeWave } from '../src/sim/chart/compose';
 import { draws } from '../src/sim/draws';
@@ -10,6 +11,11 @@ import { stepMissiles } from '../src/sim/combat/missiles';
 import { REALMS } from '../src/sim/content/realms';
 import { createFury } from '../src/sim/sim';
 import type { Cause, Enemy, FuryState } from '../src/sim/types/types';
+import { marchingSheep, playButtons } from './combat/entrants';
+import { bossBout } from './combat/late-cast';
+import { stageWave } from './combat/venue-run';
+import { KICK_LOCK, STEP } from '../src/sim/tuning';
+import { specialCharge } from '../src/sim/combat/charge';
 import { playFury } from './support/fury-bot';
 
 /** A run in the first tin-hat world with one tin-hatted grunt on stage. */
@@ -108,5 +114,214 @@ void test('a body thrown outwards meets an attacker that ran inwards past it in 
       s.events.filter((e) => e.type === 'scatter').map((e) => [e.uid, e.count]),
       riders ? [[grunt.uid, riders]] : [],
     );
+  }
+});
+
+function missed(level: number, ticks: number) {
+  const s = stageWave(level);
+  const tin = marchingSheep(s, 0.32, 1);
+  tin.hard = true;
+  const swing = playButtons(s, 'R');
+  assert.equal(swing.find((e) => e.type === 'kick')?.grade, 'whiff');
+  while (s.step < ticks) playButtons(s);
+  return { s, tin };
+}
+
+void test('tin hats brace progressively from levels 25 to 29, then give the hoof a shorter recovery in overtime', () => {
+  for (const [level, delay, blocks] of [
+    [24, 38, false],
+    [25, 38, true],
+    [25, 39, false],
+    [26, 42, true],
+    [26, 43, false],
+    [27, 46, true],
+    [27, 47, false],
+    [28, 50, true],
+    [28, 51, false],
+    [29, 53, true],
+    [29, 54, false],
+    [36, 53, true],
+    [36, 54, false],
+    [37, 41, true],
+    [37, 42, false],
+  ] as const) {
+    const { s, tin } = missed(level, delay);
+    s.tally.hits = 4;
+    s.meter.rage = 0.47;
+    const out = playButtons(s, 'R');
+    assert.equal(s.step, 1 + delay);
+    assert.equal(s.enemies.includes(tin), blocks);
+    assert.deepEqual(
+      out.filter((e) => e.type === 'clang'),
+      blocks ? [{ type: 'clang', uid: tin.uid, side: 1 }] : [],
+    );
+    assert.equal(s.tally.whiffs, 1);
+    assert.equal(s.pony.locks[1], s.time + KICK_LOCK);
+    assert.equal(specialCharge(s), blocks ? 4 : 5);
+    assert.equal(
+      out.some((e) => e.type === 'hit'),
+      !blocks,
+    );
+    if (blocks) {
+      assert.equal(s.tally.combo, 0);
+      assert.equal(s.meter.rage, 0.47);
+      assert.equal(s.meter.meter, 0);
+    }
+  }
+});
+
+void test('a tin deflection leaves the other hoof free and a queued tap rings again without stretching either lock', () => {
+  const { s, tin } = missed(30, 27);
+  const free = marchingSheep(s, s.time + STEP, -1);
+  free.hard = true;
+  const chord = playButtons(s, 'R', 'L');
+  assert.deepEqual(
+    chord.filter((e) => e.type === 'kick').map((e) => e.side),
+    [1, -1],
+  );
+  assert.deepEqual(
+    chord.filter((e) => e.type === 'kill').map((e) => e.uid),
+    [free.uid],
+  );
+  assert.equal(s.tally.hits, 1);
+  assert.equal(s.enemies.includes(tin), true);
+  const next = s.step + Math.ceil(KICK_LOCK / STEP);
+  playButtons(s, 'R');
+  assert.equal(s.pony.queued[1]?.bided, false);
+  while (s.step < next - 1) playButtons(s);
+  const buffered = playButtons(s);
+  assert.deepEqual(
+    buffered.filter((e) => e.type === 'clang'),
+    [{ type: 'clang', uid: tin.uid, side: 1 }],
+  );
+  assert.equal(s.pony.queued[1], null);
+  assert.equal(s.pony.locks[1], s.time + KICK_LOCK);
+  while (s.step < 52) playButtons(s);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
+    tin.uid,
+  );
+  assert.equal(s.tally.hits, 1);
+  assert.equal(s.tally.whiffs, 1);
+});
+
+void test('only a marked fighter can deflect a rush and paid protection still covers the collision', () => {
+  for (const mode of ['soft', 'special', 'rampage', 'guard', 'armed']) {
+    const { s, tin } = missed(30, 39);
+    if (mode === 'soft') tin.hard = false;
+    if (mode === 'special' || mode === 'guard') s.tally.hits = 5;
+    if (mode === 'special')
+      s.meter.special = { id: 'dung', atHit: 5, startTick: s.step, caught: [] };
+    if (mode === 'rampage') s.meter.until = s.time + 1;
+    if (mode === 'armed') s.meter.armed = true;
+    if (mode === 'guard') s.meter.guard = { atHit: 5, untilTick: s.step + 120 };
+    const out = playButtons(s, 'R');
+    if (mode === 'guard') {
+      assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
+      while (s.step < 74) out.push(...playButtons(s));
+      assert.equal(out.find((e) => e.type === 'bonk')?.guarded, 'saved');
+    } else {
+      assert.equal(
+        out.some((e) => e.type === 'clang'),
+        false,
+        mode,
+      );
+      assert.equal(out.find((e) => e.type === 'kill')?.uid, tin.uid, mode);
+    }
+    assert.equal(s.tally.hurts, 0);
+  }
+});
+
+void test('a boss escort deflects the rushed hoof while its headliner still accepts a counter', () => {
+  const { s, host } = bossBout(29);
+  const escort = marchingSheep(s, s.time + 0.24, 1);
+  escort.hard = true;
+  playButtons(s, 'R');
+  const start = s.step;
+  while (s.step < start + 25) playButtons(s);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
+    escort.uid,
+  );
+  host.hard = true;
+  assert.equal(tinGuard(s, host), null);
+  assert.equal(tinGuard(s, escort), 'braced');
+});
+
+void test('a simultaneous SPECIAL still clears a braced wave target in either input order', () => {
+  for (const keys of [
+    ['S', 'R'],
+    ['R', 'S'],
+  ] as const) {
+    const { s: wave, tin } = missed(30, 39);
+    wave.tally.hits = 5;
+    wave.tally.drawnSpecial = 'quake';
+    const out = playButtons(wave, ...keys);
+    assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
+    assert.equal(out.find((e) => e.type === 'kill')?.cause, 'special');
+    assert.equal(wave.tally.hits, 5);
+    assert.deepEqual(wave.tally.lastSpecial, { atHit: 5, uses: 1 });
+  }
+});
+
+void test('during mercy a braced helmet on the beat leaves the first free kick to its escort', () => {
+  for (const mode of ['live', 'mercy', 'clean', 'vip']) {
+    const { s, tin } = missed(30, 39);
+    if (mode !== 'live') s.pony.invuln = s.time + 0.5;
+    if (mode === 'clean') delete s.pony.scuffedUntil;
+    const escort = marchingSheep(s, s.time + 0.13, 1);
+    if (mode === 'vip') escort.kind = 'vip';
+    const swing = playButtons(s, 'R');
+    if (mode === 'live' || mode === 'vip') {
+      assert.equal(swing.find((e) => e.type === 'clang')?.uid, tin.uid);
+      assert.equal(s.tally.hits, 0);
+    } else {
+      assert.equal(
+        swing.find((e) => e.type === 'kill')?.uid,
+        mode === 'mercy' ? escort.uid : tin.uid,
+      );
+      assert.equal(s.tally.hits, 1);
+    }
+  }
+});
+
+void test('only overtime lets a clanging leg shake off the original scuff without starting another one', () => {
+  for (const level of [36, 37]) {
+    const { s, tin } = missed(level, 27);
+    const until = s.pony.scuffedUntil?.[1];
+    assert.equal(
+      playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
+      tin.uid,
+    );
+    assert.equal(
+      s.pony.scuffedUntil?.[1],
+      level === 36 ? s.time + 0.32 : until,
+    );
+    while (s.step < 42) playButtons(s);
+    const retry = playButtons(s, 'R');
+    if (level === 36)
+      assert.equal(retry.find((e) => e.type === 'clang')?.uid, tin.uid);
+    else assert.equal(retry.find((e) => e.type === 'kill')?.uid, tin.uid);
+  }
+});
+
+void test('a first retry shortens the brace and the second lets a ringing hoof recover without a second wait', () => {
+  for (const tries of [0, 1, 2]) {
+    const { s, tin } = missed(30, 27);
+    s.checkpoint.tries = tries;
+    assert.equal(tinGuard(s, tin), 'braced');
+    const before = s.pony.scuffedUntil?.[1];
+    if (tries === 2) {
+      const clang = playButtons(s, 'R').find((e) => e.type === 'clang');
+      assert.equal(clang?.uid, tin.uid);
+      assert.equal(s.pony.scuffedUntil?.[1], before);
+    }
+    while (s.step < 48) playButtons(s);
+    const swing = playButtons(s, 'R');
+    assert.equal(
+      swing.some((e) => e.type === 'kill'),
+      tries > 0,
+    );
+    assert.equal(s.pony.locks[1], s.time + KICK_LOCK);
   }
 });

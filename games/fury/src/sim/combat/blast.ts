@@ -42,14 +42,24 @@ function shrugs(e: Enemy, cause: Cause) {
   return e.hard === true && !HOOFWORK.includes(cause);
 }
 
-/** The next Sun has learnt from its brother. Someone must crack the last egg. */
-function hardBoiled(s: FuryState, e: Enemy, cause: Cause) {
+/** Only a nuke can take a full duet's life on entry. It lands on the pitch, even after its sweep ends. */
+function nuclearFinish(s: FuryState, e: Enemy, cause: Cause) {
+  if (cause !== 'super' || e.kind !== 'boss' || isSolarBoss(e.actor))
+    return false;
+  const sweep = s.meter.sweep;
   return (
-    e.kind === 'boss' &&
-    isSolarBoss(e.actor) &&
-    s.stop >= circuitLength(s.route) &&
-    !HOOFWORK.includes(cause)
+    makingEntrance(e) ||
+    !!e.intercepted ||
+    (sweep.side === 0 && s.time < sweep.until)
   );
+}
+
+/** After the second Sun, each headliner keeps a last plate for the player. */
+function hardBoiled(s: FuryState, e: Enemy, cause: Cause) {
+  if (e.kind !== 'boss' || HOOFWORK.includes(cause)) return false;
+  const lap = circuitLength(s.route);
+  if (isSolarBoss(e.actor)) return s.stop >= lap;
+  return s.stop >= 2 * lap && !nuclearFinish(s, e, cause);
 }
 
 /** Opening ammunition is already loaded while its owner can still be offstage. */
@@ -75,7 +85,7 @@ export function survivingBosses(s: FuryState) {
 
 /** As `shrugs`, and the tin hat rings when it does. */
 export function deflects(s: FuryState, e: Enemy, cause: Cause) {
-  if (!shrugs(e, cause)) return false;
+  if (!shrugs(e, cause) || nuclearFinish(s, e, cause)) return false;
   s.events.push({ type: 'clang', uid: e.uid });
   return true;
 }

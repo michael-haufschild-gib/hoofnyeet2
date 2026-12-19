@@ -1,7 +1,7 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { bossFightOver, explode } from './blast';
 import { creditSpecial, oppositionLeft, redeemSpecial } from './charge';
-import { scuff, sendWake } from './carry';
+import { scuff, sendWake, tinGuard, TIN_GUARD_FROM } from './carry';
 import { knockBack, shoveQueueMember } from './paths';
 import {
   breakCombo,
@@ -13,6 +13,7 @@ import {
   slay,
 } from './slay';
 import { isResident, releaseAct } from './venue';
+import { overtime } from '../content/realms';
 import { noteKick } from '../gear/tricks';
 import { sendOrder } from '../gear/crew';
 import { strike, type KickBlasts } from './strike';
@@ -112,8 +113,14 @@ function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
 /** How soon a kick should pick this attacker: a harmless piñata comes last. */
 function urgency(s: FuryState, e: Enemy) {
   if (e.kind === 'pinata') return e.d + 1000;
-  // During mercy a late body cannot hurt or steal a counter on the beat.
-  return s.time < s.pony.invuln ? Math.abs(e.d - STRIKE) : e.d;
+  if (s.time >= s.pony.invuln) return e.d;
+  const beat = Math.abs(e.d - STRIKE);
+  if (tinGuard(s, e) !== 'braced') return beat;
+  // During mercy a hat can safely wait behind a clean counter. Never redirect a hoof into a VIP.
+  for (const passer of s.enemies) {
+    if (passer.kind === 'vip' && kickable(s, passer, e.side)) return beat;
+  }
+  return beat + REACH;
 }
 
 /** The lane cue and the kick must agree on which body gets the first blow. @hot */
@@ -166,9 +173,9 @@ function insure(s: FuryState, side: Side) {
   perkFired(s, 'salvage');
 }
 
-function kickAir(s: FuryState, side: Side, grade: 'good' | 'whiff') {
-  s.pony.lastKick = { at: s.time, side, grade, y: 0 };
-  s.events.push({ type: 'kick', side, grade, d: 0, y: 0 });
+function kickAir(s: FuryState, side: Side, grade: 'good' | 'whiff', y = 0) {
+  s.pony.lastKick = { at: s.time, side, grade, y };
+  s.events.push({ type: 'kick', side, grade, d: 0, y });
 }
 
 function whiff(s: FuryState, side: Side, free: boolean) {
@@ -181,6 +188,9 @@ function whiff(s: FuryState, side: Side, free: boolean) {
   if (!excused) scuff(s, side);
   if (free) return;
   if (excused) {
+    // Cover a swing already on its way when a helper took the target.
+    if (s.stop >= TIN_GUARD_FROM && s.time >= pony.invuln)
+      pony.excused[side] = 0;
     pony.locks[side] = s.time + KICK_LOCK;
     return;
   }
@@ -307,13 +317,21 @@ function makeRoom(s: FuryState, side: Side) {
   }
 }
 
+// Show a kick at helmet height without claiming a hit or an extra whiff.
+function glance(s: FuryState, e: Enemy) {
+  if (s.checkpoint.tries < 2 && !overtime(s.route, s.stop)) scuff(s, e.side);
+  kickAir(s, e.side, 'good', e.y);
+  s.events.push({ type: 'clang', uid: e.uid, side: e.side });
+}
+
 /** Lands a kick on `first` and on whoever else it takes with it. */
 function connect(s: FuryState, side: Side, first: Enemy) {
+  const pony = s.pony;
+  pony.locks[side] = s.time + KICK_LOCK;
+  if (tinGuard(s, first) === 'braced') return glance(s, first);
   const rage = rampage(s);
   const grade = judgeKick(s, first, rage);
-  const pony = s.pony;
   pony.whiffs = 0;
-  pony.locks[side] = s.time + KICK_LOCK;
   pony.lastKick = { at: s.time, side, grade, y: first.y };
   s.events.push({ type: 'kick', side, grade, d: first.d, y: first.y });
   growCombo(s, grade);

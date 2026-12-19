@@ -1,4 +1,6 @@
 import { ease } from '../../../../../packages/core/src/index';
+import { tinGuard } from '../../sim/combat/carry';
+import { chargedDrive } from '../../sim/combat/missiles';
 import { strikeBeat, weighKick } from '../../sim/combat/kick';
 import { venueAt } from '../../sim/content/venues';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
@@ -24,6 +26,25 @@ export function leadsLane(s: FuryState, side: Side) {
     }
   }
   return target ?? approach;
+}
+
+function driveAhead(s: FuryState, next: Enemy) {
+  for (const m of s.missiles) {
+    if (m.side !== next.side || m.d > next.d) continue;
+    if (chargedDrive(m) && m.actor !== 'gutterBall') return true;
+  }
+  return false;
+}
+
+/** A kickable body wins over any forecast. Drives clear hats before those warnings could be read. */
+export function waitForTin(s: FuryState, target?: Enemy, next?: Enemy) {
+  if (s.meter.armed) return false;
+  if (target) return tinGuard(s, target) === 'braced';
+  if (!next || !tinGuard(s, next)) return false;
+  const sweep = s.meter.sweep;
+  if (s.time < sweep.until && (!sweep.side || next.side === sweep.side))
+    return false;
+  return !driveAhead(s, next);
 }
 
 /** The cue and the actual blow stay on the same rail, even under a full camera punch. */

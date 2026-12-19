@@ -316,3 +316,28 @@ void test('the boss carries a readable damage strip through its entrance, a thre
   hud.update(s, phone, 1 / 30);
   assert.equal(jaw.visible, false);
 });
+
+void test('each late boss shows KICK! over its own last plate through a phone turn and drops the call as soon as it falls', async (t) => {
+  const { s, host } = bossBout(24);
+  const guest = s.enemies[1];
+  if (!guest) assert.fail('missing partner');
+  bossLaunch(s, guest);
+  const { read, hud } = await scoreboard(t, s);
+  const [lead, second] = read().slice(2);
+  wound(s, host, host.hp, 'blast', 'good');
+  assert.deepEqual(read().slice(2), ['KICK!', second]);
+  wound(s, guest, guest.hp, 'blast', 'good');
+  assert.deepEqual(read(568, 320).slice(2), ['KICK!', 'KICK!']);
+  const bars = hud.view.children.filter((c) => c instanceof Gauge).slice(2);
+  assert.equal(bars.length, 2);
+  for (const [i, actor] of [host, guest].entries()) {
+    const bar = bars[i];
+    if (!bar) assert.fail('missing corner');
+    assert.equal(Math.sign(bar.x - 284), actor.side);
+    assert.ok(bar.title.height * bar.scale.y >= 18);
+  }
+  wound(s, host, 1, 'kick', 'good');
+  assert.deepEqual(read().slice(2), [lead, 'KICK!']);
+  wound(s, guest, 1, 'special', 'good');
+  assert.deepEqual(read().slice(2), [lead, second]);
+});

@@ -1,12 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  challengeAt,
+  composeWave,
+  tinHatShare,
+} from '../../src/sim/chart/compose';
+import { REALMS } from '../../src/sim/content/realms';
+import { draws } from '../../src/sim/draws';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { resolveTap } from '../../src/sim/combat/kick';
-import { startRampage, slay } from '../../src/sim/combat/slay';
+import { startRampage, slay, excuse } from '../../src/sim/combat/slay';
 import { createFury } from '../../src/sim/sim';
 import { STEP, BLAST } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
-import { marchingSheep } from '../combat/entrants';
+import { stageWave } from '../combat/venue-run';
+import { marchingSheep, playButtons } from '../combat/entrants';
 import { playFury, standStill } from '../support/fury-bot';
 
 function track() {
@@ -225,4 +233,75 @@ void test('a level thirty two-body line drive banks the Perfect and the first pa
   slay(s, marchingSheep(s, 0.8, 1), 'drive', 'perfect', 2);
   assert.equal(s.tally.kills, 2);
   assert.equal(Math.round(s.meter.rage * 1_000_000), 7467);
+});
+
+void test('third tour helmets enlist faster through level 30 and pressure rises by two bars before overtime', () => {
+  assert.equal(tinHatShare(92), 0.375);
+  assert.equal(tinHatShare(104), 0.63);
+  assert.equal(tinHatShare(112), 0.8);
+  assert.equal(tinHatShare(140), 0.8);
+  const bars = (level: number) => challengeAt(level, 0.5).bars;
+  assert.deepEqual(
+    [92, 100, 104, 112, 120, 124, 136, 140].map(bars),
+    [6, 6, 7, 7, 7, 8, 8, 6],
+  );
+});
+
+void test('the late piggybank break gets both bars back while an explicit boss escort stays three bars', () => {
+  const farm = REALMS[0];
+  if (!farm) throw new Error('No farm');
+  const wave = (bars?: number) =>
+    composeWave(
+      farm,
+      113,
+      draws(311, 'fury:wave', 113),
+      { beat: 0.5, zero: 0 },
+      0,
+      { bonus: true, bars },
+    );
+  const earned = wave();
+  assert.deepEqual(earned, wave(9));
+  assert.equal(earned.filter((n) => n.kind === 'pinata').length, 1);
+  assert.ok(earned.some((n) => n.at >= 16 && n.kind !== 'pinata'));
+  assert.ok(wave(3).every((n) => n.at < 6));
+});
+
+void test('a stolen target excuses one stray swing on tour three and preserves every swing during hurt recovery', () => {
+  for (const mode of ['second', 'third', 'recovering']) {
+    const s = stageWave(mode === 'second' ? 24 : 30);
+    marchingSheep(s, 3, -1);
+    const victim = marchingSheep(s, 0.1, 1);
+    excuse(s, victim);
+    s.enemies.pop();
+    if (mode === 'recovering') s.pony.invuln = 1;
+    const tap = () => playButtons(s, 'R').find((e) => e.type === 'kick')?.grade;
+    assert.equal(tap(), 'good');
+    while (s.step < 14) playButtons(s);
+    assert.equal(tap(), mode === 'third' ? 'whiff' : 'good');
+    assert.equal(s.tally.whiffs, Number(mode === 'third'));
+  }
+});
+
+void test('one lost heart takes longer to mend on tour three while hoofwork and Tailwind still cut the wait', () => {
+  for (const [level, seconds] of [
+    [24, 22],
+    [25, 22],
+    [30, 52],
+    [36, 58],
+  ] as const) {
+    const s = stageWave(level);
+    s.mods.mend = 0.5;
+    marchingSheep(s, 5, 1);
+    marchingSheep(s, 0.1, -1);
+    const hit = playButtons(s);
+    while (!s.tally.hurts && s.step < 120) hit.push(...playButtons(s));
+    assert.equal(hit.find((e) => e.type === 'hurt')?.side, -1);
+    const hurt = s.time;
+    assert.equal(s.pony.mendAt, hurt + seconds * 0.5);
+    assert.equal(s.pony.invuln, hurt + 1.2);
+    marchingSheep(s, s.time + STEP, -1);
+    const foot = playButtons(s, 'L');
+    assert.equal(foot.find((e) => e.type === 'kick')?.grade, 'perfect');
+    assert.equal(s.pony.mendAt, hurt + seconds * 0.5 - 3 * s.grid.beat);
+  }
 });

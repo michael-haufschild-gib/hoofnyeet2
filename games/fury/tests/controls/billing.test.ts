@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { wound } from '../../src/sim/combat/blast';
+import { STEP } from '../../src/sim/tuning';
+import { directCombat } from '../../src/view/director';
 import { bossAt } from '../../src/sim/content/realms';
 import { FuryArt } from '../../src/view/art';
 import { Banner, type Card } from '../../src/view/banner';
@@ -21,12 +24,15 @@ function opening(t: TestContext, stop: number) {
   });
   const cards: Card[] = [];
   const quiet = () => {};
+  const cues: string[] = [];
   const show = {
     art,
     banner: { show: (card: Card) => cards.push(card) },
     stunts: { liftChorus: quiet },
     arena: { doom: { down: false } },
-    cues: { play: quiet },
+    cues: { play: (id: string) => cues.push(id) },
+    clanged: 0,
+    cast: { where: () => null },
   } as unknown as Show;
   billWave(show, s, { type: 'wave', wave: s.wave, boss: true });
   const [card] = cards;
@@ -38,7 +44,7 @@ function opening(t: TestContext, stop: number) {
     assert.equal(host.hp, host.maxHp);
     assert.equal(s.enemies.includes(shot), false);
   }
-  return { card, banner, s, host, block };
+  return { card, banner, s, host, block, show, cues, cards };
 }
 
 void test('the first volley leaves names on the gauges and gives every act its own short challenge', (t) => {
@@ -193,4 +199,79 @@ void test('Turkey calls the broccoli on its plate while Piano keeps its hecklerâ
   letteringCanvas(t);
   assert.equal(opening(t, 7).card.sub, 'RETURN THE BROCCOLI');
   assert.equal(opening(t, 2).card.sub, 'RETURN THE TOMATO');
+});
+
+void test('both bosses take a tin hat once, bounce the next blast and lose their last point on an actual return each', () => {
+  const { s, host } = bossBout(24);
+  const guest = s.enemies[1];
+  if (!guest) assert.fail('missing partner');
+  const second = bossLaunch(s, guest);
+  const first = s.enemies.find(
+    (e) => e.owner === host.uid && e.kind === 'shot',
+  );
+  if (!first) assert.fail('missing opening round');
+  for (const e of [host, guest]) {
+    assert.equal(wound(s, e, e.hp + 3, 'blast', 'good'), false);
+    assert.equal(wound(s, e, 3, 'gadget', 'good'), false);
+    assert.equal(e.hp, 1);
+    assert.equal(e.hard, true);
+  }
+  assert.deepEqual(
+    s.events.map((e) => e.type === 'clang' && !!e.shell),
+    [true, false, true, false],
+  );
+  for (const shot of [first, second]) {
+    while (s.time + STEP < shot.at) stepOnce(s);
+    const kill = playButtons(s, shot.side === 1 ? 'R' : 'L').find(
+      (e) => e.type === 'kill' && e.uid === shot.owner,
+    );
+    if (kill?.type !== 'kill') assert.fail('missing counter');
+    assert.equal(kill.cause, 'return');
+  }
+  assert.equal(s.tally.bosses, 2);
+  assert.equal(s.phase, 'clear');
+});
+
+void test('two shells on one beat or a few ticks apart ring just once, leaving the Sun its own headline', (t) => {
+  letteringCanvas(t);
+  for (const delay of [0, 9, 63]) {
+    const { show, s, host, cues, card, cards } = opening(t, 24);
+    cues.length = 0;
+    const guest = s.enemies[1];
+    if (!guest) assert.fail('missing partner');
+    bossLaunch(s, guest);
+    for (const e of [host, guest]) {
+      wound(s, e, e.hp, 'blast', 'good');
+      wound(s, e, 1, 'blast', 'good');
+      for (const ev of s.events.splice(0)) {
+        if (ev.type === 'clang') directCombat(show, s, ev);
+      }
+      for (let i = 0; i < delay; i++) stepOnce(s);
+    }
+    assert.deepEqual(cues, delay >= 60 ? ['clang', 'clang'] : ['clang']);
+    assert.deepEqual(cards, [card]);
+  }
+  const { s, host, show, cards } = opening(t, 23);
+  bossLaunch(s, host);
+  wound(s, host, host.hp, 'blast', 'good');
+  for (const ev of s.events) directCombat(show, s, ev);
+  assert.deepEqual(
+    cards.map((card) => card.title),
+    ['IT HAD A BROTHER', 'HARD BOILED!'],
+  );
+});
+
+void test('the first wave of the third tour teaches the matching helmet and leaves the second bill to the normal wave', (t) => {
+  letteringCanvas(t);
+  const { s, show, cards } = opening(t, 24);
+  s.phase = 'wave';
+  for (const wave of [0, 1])
+    billWave(show, s, { type: 'wave', wave, boss: false });
+  assert.deepEqual(
+    cards.slice(1).map((card) => [card.title, card.sub]),
+    [
+      ['TIN HATS!', 'WAIT FOR THE ARROW.'],
+      ['WAVE 2/2', undefined],
+    ],
+  );
 });

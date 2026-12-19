@@ -79,17 +79,18 @@ void test('ghost and twin arrivals tied with the opposite lane keep their spawn 
     ['ghost', -1],
     ['foreMan', 1],
   ]);
-  const twins = openingAt(1042, 27, 0);
-  assert.deepEqual(openingAt(1042, 27, 7208), twins);
-  assert.equal(twins.entries[9], twins.entries[10]);
-  assert.deepEqual(twins.order.slice(9, 11), [
-    ['springSuit', -1],
-    ['judgeEgg', 1],
+  const twins = openingAt(1043, 27, 0);
+  assert.deepEqual(openingAt(1043, 27, 7208), twins);
+  assert.equal(twins.entries[24], twins.entries[25]);
+  assert.deepEqual(twins.order.slice(24, 26), [
+    ['partyPrinter', 1],
+    ['stamp', -1],
   ]);
   for (const [seed, stop, clock] of [
     [1014, 36, 22440],
     [1014, 36, 151557],
     [1042, 20, 28672],
+    [1042, 27, 7208],
     [1049, 28, 82955],
     [1049, 21, 91036],
   ] as const) {

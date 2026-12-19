@@ -1,7 +1,7 @@
 import { CanvasTextMetrics, Container, Graphics } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { Enemy, FuryState } from '../../sim/types/types';
-import type { BossActor } from '../../sim/content/bosses';
+import { isSolarBoss, type BossActor } from '../../sim/content/bosses';
 import type { Layout } from '../stage';
 import { fitWord, inkLabel } from './keycap';
 
@@ -180,6 +180,7 @@ export class Gauge extends Container {
 /** Armour plates below the name. A white scar leaves the old extent readable after a burst. */
 export class BossGauge extends Gauge {
   private readonly loss = new Graphics();
+  private billing = '';
   private hp = 0;
   private max = 0;
   private from = 0;
@@ -200,7 +201,7 @@ export class BossGauge extends Gauge {
   nameBoss(boss: { actor: BossActor; name: string } | null, layout: Layout) {
     if (!boss) {
       this.hp = this.max = 0;
-      this.title.text = '';
+      this.billing = '';
       return;
     }
     const full = boss.name.toUpperCase();
@@ -209,7 +210,7 @@ export class BossGauge extends Gauge {
       this.title.style,
     );
     const room = layout.board.bout.flank - MARGIN * layout.ui;
-    this.title.text =
+    this.billing =
       width * 18 <= room * MAX_SQUEEZE * height
         ? full
         : (RING_NAMES[boss.actor] ?? full.replace(/^THE (?:LATE )?/u, ''));
@@ -237,10 +238,13 @@ export class BossGauge extends Gauge {
     const age = this.hurt(s.time, boss?.hp ?? 0);
     this.visible = !!boss || age < 0.53;
     if (!this.visible) return;
-    this.drawArmour(layout, age, !!boss);
+    this.drawArmour(layout, age, boss);
   }
 
-  private drawArmour(layout: Layout, age: number, alive: boolean) {
+  private drawArmour(layout: Layout, age: number, boss: Enemy | undefined) {
+    // The last plate travels with the actor, even if both helmets land together.
+    this.title.text =
+      boss?.hard && !isSolarBoss(boss.actor) ? 'KICK!' : this.billing;
     const { flank, statusY, right } = layout.board.bout;
     const x = this.left ? layout.board.left : right - flank;
     const ratio = this.hp / this.max;
@@ -252,7 +256,7 @@ export class BossGauge extends Gauge {
       ratio,
       ratio <= 0.5 ? 0xff613f : 0xff2954,
     );
-    this.alpha = alive ? 1 : 1 - ease.smoothstep((age - 0.37) / 0.16);
+    this.alpha = boss ? 1 : 1 - ease.smoothstep((age - 0.37) / 0.16);
     this.loss.visible = age < 0.43;
     this.loss.scale.x =
       ratio + (this.from - ratio) * (1 - ease.smoothstep((age - 0.12) / 0.31));

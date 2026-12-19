@@ -7,7 +7,9 @@ import { REACH, STRIKE } from '../../src/sim/tuning';
 import { Pads } from '../../src/view/pads';
 import { laneDepth } from '../../src/view/players/runway';
 import { fitLayout } from '../../src/view/stage';
-import { marchingSheep } from '../combat/entrants';
+import { marchingSheep, playButtons } from '../combat/entrants';
+import { posterLines } from '../support/lettering';
+import { standsLayout } from './stand-fixture';
 import { weaponStage } from '../support/weapon-stage';
 
 async function floor(t: TestContext) {
@@ -27,7 +29,7 @@ async function floor(t: TestContext) {
   draw();
   const [left, cue, right, far] = marks.children;
   if (!left || !cue || !right || !far) throw new Error('Missing floor marks');
-  return { s, marks, left, cue, right, far, layout, draw };
+  return { s, pads, marks, left, cue, right, far, layout, draw };
 }
 
 function paints(mark: Pads['marks']['children'][number]) {
@@ -118,4 +120,144 @@ void test('turning a phone refits rampage reach on each side and death retires t
   assert.equal(right.getLocalBounds().maxX, REACH);
   marks.destroy({ children: true, context: true });
   for (const context of contexts) assert.equal(context.destroyed, true);
+});
+
+function legends(pads: Pads) {
+  return pads.view.children
+    .slice(0, 2)
+    .map((key) =>
+      posterLines(key.children.at(-1)?.children ?? []).map((line) => line.text),
+    );
+}
+
+void test('the next tin hat calls WAIT on its own hoof, then restores the gold drive and its original word on a clean beat', async (t) => {
+  const { s, pads, draw, left } = await floor(t);
+  s.stop = 27;
+  const tin = marchingSheep(s, 0.65, -1);
+  tin.hard = true;
+  const clean = [['HOOF'], ['YEET']];
+  for (const layout of [
+    standsLayout(320, 568),
+    standsLayout(568, 320),
+    standsLayout(1280, 720),
+  ]) {
+    draw(layout);
+    assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+    const west = pads.view.children[0]?.children.at(-1);
+    const hat = west?.getChildByLabel('tin warning');
+    if (!hat || !west) throw new Error('Missing tin warning');
+    assert.equal(hat.visible, true);
+    const bounds = hat.getBounds();
+    const word = posterLines(west.children)[0]?.getBounds();
+    if (!word) throw new Error('Missing wait cue');
+    assert.ok(bounds.maxX <= word.minX);
+    assert.ok(bounds.minX >= layout.pads.L.x);
+    assert.ok(bounds.height >= 15);
+  }
+  s.time = tin.at;
+  placeEnemy(tin, s.time);
+  s.pony.scuffedUntil = { [-1]: 0.57 };
+  draw();
+  assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+  assert.deepEqual(paints(left)[1], [0xed2947, 0.32]);
+  s.time += 0.03;
+  placeEnemy(tin, s.time);
+  draw();
+  assert.deepEqual(legends(pads), clean);
+  assert.deepEqual(paints(left)[1], [0xffc51d, 0.7]);
+});
+
+void test('the helmet cue yields to an earlier body, both guns, Rampage, a live special and the boss but still calls out a marked escort', async (t) => {
+  const { s, pads, draw } = await floor(t);
+  s.stop = 24;
+  const tin = marchingSheep(s, 0.75, 1);
+  tin.hard = true;
+  const clean = [['HOOF'], ['YEET']];
+  const wait = [['HOOF'], ['WAIT']];
+  marchingSheep(s, 0.46, 1);
+  draw();
+  assert.deepEqual(legends(pads), clean);
+  s.enemies.pop();
+  draw();
+  assert.deepEqual(legends(pads), wait);
+  for (const weapon of ['chipper', 'nuke'] as const) {
+    s.meter.weapon = weapon;
+    s.meter.armed = true;
+    draw();
+    assert.deepEqual(legends(pads), clean);
+  }
+  s.meter.armed = false;
+  s.meter.until = 2;
+  draw();
+  assert.deepEqual(legends(pads), clean);
+  s.meter.until = 0;
+  s.meter.special = { id: 'dung', atHit: 5, startTick: 0, caught: [] };
+  draw();
+  assert.deepEqual(legends(pads), clean);
+  delete s.meter.special;
+  s.phase = 'boss';
+  draw();
+  assert.deepEqual(legends(pads), wait);
+  tin.kind = 'boss';
+  draw();
+  assert.deepEqual(legends(pads), clean);
+  tin.kind = 'grunt';
+  s.phase = 'lull';
+  draw();
+  assert.deepEqual(legends(pads), clean);
+  s.phase = 'wave';
+  s.stop = 23;
+  draw();
+  assert.deepEqual(legends(pads), clean);
+});
+
+void test('a charged drive hides the doomed helmet while a scuffed drive leaves the opposite WAIT in place', async (t) => {
+  const { s, pads, draw } = await floor(t);
+  s.stop = 24;
+  s.pony.scuffedUntil = { [-1]: 0.3 };
+  marchingSheep(s, 0, 1);
+  marchingSheep(s, 0, -1);
+  const right = marchingSheep(s, 0.52, 1);
+  const left = marchingSheep(s, 0.52, -1);
+  right.hard = true;
+  left.hard = true;
+  const out = playButtons(s, 'R', 'L');
+  assert.deepEqual(
+    s.missiles.map((m) => [m.side, m.big]),
+    [
+      [1, true],
+      [-1, false],
+    ],
+  );
+  for (let i = 0; i < 11; i++) {
+    draw();
+    assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+    out.push(...playButtons(s));
+  }
+  assert.equal(
+    out.filter((e) => e.type === 'kill').find((e) => e.cause === 'drive')?.uid,
+    right.uid,
+  );
+  assert.equal(out.find((e) => e.type === 'clang')?.uid, left.uid);
+});
+
+void test('a rolling AUTO clears just its own warning until its last pass', async (t) => {
+  const { s, pads, draw } = await floor(t);
+  s.stop = 24;
+  marchingSheep(s, 0, 1);
+  for (const side of [-1, 1] as const) {
+    const one = marchingSheep(s, 0.8, side);
+    one.hard = true;
+    one.v = 460;
+    placeEnemy(one, s.time);
+  }
+  s.meter.weapon = 'chipper';
+  s.meter.armed = true;
+  playButtons(s, 'R');
+  assert.equal(s.meter.sweep.side, 1);
+  draw();
+  assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+  s.meter.sweep.until = s.time;
+  draw();
+  assert.deepEqual(legends(pads), [['WAIT'], ['WAIT']]);
 });

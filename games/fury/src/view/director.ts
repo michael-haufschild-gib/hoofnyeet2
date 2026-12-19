@@ -1,5 +1,6 @@
 import { stageKnockout, stageSplinters } from './players/knockout';
 import { laneDepth, laneRise } from './players/runway';
+import { sunStop } from '../sim/content/realms';
 import type { FuryCue } from '../audio/cues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { ouch } from '../content/quips';
@@ -185,21 +186,27 @@ function onCoins(show: Show, s: FuryState, ev: Of<'coins'>) {
 
 /** Something bounced off a tin hat. A crowd of them rings once. */
 function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
-  if (ev.shell) {
+  // A braced body takes the hoof even if another hat just stole its sound.
+  if (ev.side)
+    show.cast.contact(show.pony, s, {
+      type: 'clang',
+      uid: ev.uid,
+      side: ev.side,
+    });
+  if (ev.shell && sunStop(s.route, s.stop)) {
     show.banner.show({
       title: 'HARD BOILED!',
       sub: 'ONE LAST KICK. SCRAMBLE THE BASTARD.',
       color: GOLD,
       span: 1.25,
     });
-    show.clanged = s.time;
-    show.cues.play('clang');
-    return;
+  } else if (s.time - show.clanged < 0.5) return;
+  if (!ev.shell) {
+    const where = show.cast.where(ev.uid);
+    if (!where) return;
+    popAt(show, 'CLANG!', where.x, where.y - where.h * 0.75, 0xbfd8ff, 24);
   }
-  const where = show.cast.where(ev.uid);
-  if (!where || s.time - show.clanged < 0.5) return;
   show.clanged = s.time;
-  popAt(show, 'CLANG!', where.x, where.y - where.h * 0.75, 0xbfd8ff, 24);
   show.cues.play('clang');
 }
 

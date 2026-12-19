@@ -1,9 +1,12 @@
+import { SUPERS } from '../types/auto';
 import { makingEntrance, wound } from './blast';
 import { plusOneAt, sunStop } from '../content/realms';
 import { bystander, perkFired, slay } from './slay';
 import { LESSON_STOPS } from '../tuning';
 import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
+
+export { SUPERS };
 
 /** Seconds a fired super keeps clearing its lane. */
 export const SWEEP_TIME = 1.3;
@@ -20,19 +23,6 @@ export function chipperBite(x: number) {
     CHIPPER.drop + Math.max(0, Math.abs(x) - CHIPPER.start) / CHIPPER.speed
   );
 }
-
-/** The armoury, in the order worlds unlock it. */
-export const SUPERS: readonly { id: SuperId; name: string; cry: string }[] = [
-  { id: 'chipper', name: 'WOODCHIPPER', cry: 'FEED THE MACHINE' },
-  { id: 'vortex', name: 'BLACK HOLE', cry: 'SPAGHETTI TIME' },
-  { id: 'sun', name: 'THE SUN', cry: 'FACTOR ZERO' },
-  { id: 'nuke', name: 'NUCLEAR OPTION', cry: 'BOTH SIDES. ALL OF IT.' },
-  { id: 'boot', name: 'THE BOOT', cry: 'SIZE NINE HUNDRED' },
-  { id: 'jaws', name: 'DENTAL PLAN', cry: 'OPEN WIDE' },
-  { id: 'piano', name: 'PIANO RAIN', cry: 'ALL THE WRONG NOTES' },
-  { id: 'ufo', name: 'ABDUCTION', cry: 'PROBING HOUR' },
-  { id: 'laser', name: 'EVIL EYE', cry: 'IT SAW EVERYTHING' },
-];
 
 /** Display name of a super. */
 export function superName(weapon: SuperId) {

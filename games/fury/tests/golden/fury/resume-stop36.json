@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 53,
+    "rules": 54,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 53,
-      "from": 52,
-      "reason": "Pay a Rampage earned by the round-winning hit at the start of the next wave. Keep its full duration through perk selection, Again and Continue without banking time from an already active Rampage.",
+      "rules": 54,
+      "from": 53,
+      "reason": "Restore partial AUTO charge and the exact loaded weapon on Continue and Again. Preserve a Photocopier reload as a copy, and use the perk floor without adding it twice.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 52,
+        "baselineRules": 53,
         "rows": 72,
         "outside": []
       }

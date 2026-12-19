@@ -2,15 +2,25 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { decodeSave, encodeSave } from '../../../../packages/core/src/index';
-import { defaultFurySave, FURY_SAVE, parseFurySave } from '../../src/save/save';
+import {
+  defaultFurySave,
+  FURY_SAVE,
+  type FurySave,
+  parseFurySave,
+} from '../../src/save/save';
 import { standardRoute } from '../../src/sim/content/realms';
 import { checkpointOf } from '../../src/sim/fresh';
 import { FEATS } from '../../src/sim/gear/feats';
 import { gradeId, stampId } from '../../src/sim/gear/tour';
-import { createFury } from '../../src/sim/sim';
+import { nextSpecial, specialCharge } from '../../src/sim/combat/charge';
+import { stokeMeter } from '../../src/sim/combat/slay';
+import { autoInSight, unleash } from '../../src/sim/combat/supers';
+import { playButtons } from '../combat/entrants';
+import { choosePerk, createFury } from '../../src/sim/sim';
 import { type GadgetId, perkLevel } from '../../src/sim/types/perk-ids';
+import type { FuryState } from '../../src/sim/types/types';
 import { bankFuryRun } from '../../src/progress';
-import { standStill, stepOnce } from '../support/fury-bot';
+import { playFury, standStill, stepOnce } from '../support/fury-bot';
 
 void test('Continue and Again retain exactly the crew upgrade earned by playing through each hiring stop', () => {
   const hires: [number, GadgetId][] = [
@@ -93,7 +103,7 @@ void test('a version five win without a Rage bank keeps its stop and score in ve
   const loaded = decodeSave(FURY_SAVE, () => old);
   assert.equal(loaded.from, 'migrated');
   const current = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(current).version, 8);
+  assert.equal(JSON.parse(current).version, 9);
   const resume = decodeSave(FURY_SAVE, () => current).value.run;
   assert.equal(resume?.stop, 1);
   assert.equal(resume?.tally.score, 28120);
@@ -127,6 +137,14 @@ void test('invalid or unearned saved Rage never grants a free Rampage or loses t
   }
 });
 
+function retryAfterLoss(save: FurySave, fresh: FuryState) {
+  standStill(fresh);
+  assert.equal(fresh.phase, 'dead');
+  const retry = bankFuryRun(save, fresh, null, true);
+  assert.equal(retry.run?.tries, 1);
+  return createFury({ seed: fresh.seed, resume: retry.run });
+}
+
 void test('a version seven checkpoint retains its paid draw and partial Rage but cannot grant a full bar', () => {
   const old = readFileSync(
     new URL('../fixtures/fury-save-v7.json', import.meta.url),
@@ -140,7 +158,7 @@ void test('a version seven checkpoint retains its paid draw and partial Rage but
   assert.equal(run.tally.drawnSpecial, 'copter');
   assert.equal(run.rage, 0.2256000000000001);
   const bumped = encodeSave(FURY_SAVE, save);
-  assert.equal(JSON.parse(bumped).version, 8);
+  assert.equal(JSON.parse(bumped).version, 9);
   const loaded = decodeSave(FURY_SAVE, () => bumped);
   assert.deepEqual(loaded.value, save);
   run.rage = 1;
@@ -151,11 +169,143 @@ void test('a version seven checkpoint retains its paid draw and partial Rage but
   assert.equal(resume?.rage, 1);
   const fresh = createFury({ seed: run.seed, resume });
   assert.deepEqual(fresh.checkpoint, run);
-  standStill(fresh);
-  assert.equal(fresh.phase, 'dead');
-  const retry = bankFuryRun(save, fresh, null, true);
-  assert.equal(retry.run?.tries, 1);
-  const again = createFury({ seed: run.seed, resume: retry.run });
+  const again = retryAfterLoss(save, fresh);
   assert.equal(again.meter.rage, 1);
   assert.equal(again.meter.until, 0);
+});
+
+void test('a version eight knockout keeps its Rage, next move and Head Start without inventing a loaded AUTO', () => {
+  const old = readFileSync(
+    new URL('../fixtures/fury-save-v8.json', import.meta.url),
+    'utf8',
+  );
+  const loaded = decodeSave(FURY_SAVE, () => old);
+  assert.equal(loaded.from, 'migrated');
+  const run = loaded.value.run;
+  if (!run) assert.fail('Missing version eight checkpoint');
+  const opening = createFury({ seed: run.seed, resume: run });
+  assert.equal(opening.stop, 11);
+  assert.equal(opening.tally.score, 1943310);
+  assert.equal(opening.meter.rage, 1);
+  assert.equal(nextSpecial(opening), 'trojan');
+  assert.equal(opening.meter.meter, 0.5);
+  assert.equal(opening.meter.armed, false);
+  assert.deepEqual(opening.checkpoint, run);
+  const next = encodeSave(FURY_SAVE, loaded.value);
+  assert.equal(JSON.parse(next).version, 9);
+  assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, loaded.value);
+  run.auto = { weapon: 'chipper', copy: false };
+  const invalid = JSON.stringify({ version: 8, data: loaded.value });
+  assert.equal(decodeSave(FURY_SAVE, () => invalid).value.run?.auto, undefined);
+});
+
+function crossWithAuto(
+  charge: number,
+  pick: 'rocket' | 'carbon',
+  copy = false,
+) {
+  const seed = 621;
+  const resume = createFury({ seed }).checkpoint;
+  resume.stop = 18;
+  resume.tally.bosses = 18;
+  resume.tally.hits = 5;
+  resume.tally.drawnSpecial = 'dung';
+  if (copy) resume.perks.push('carbon');
+  const s = createFury({ seed, resume });
+  const before = { ...defaultFurySave(), run: s.checkpoint };
+  s.tally.bosses++;
+  stokeMeter(s, charge);
+  if (copy) unleash(s, -1);
+  s.phase = 'clear';
+  while (s.phase === 'clear') stepOnce(s);
+  s.offer = [pick];
+  choosePerk(s, 0);
+  const banked = bankFuryRun(before, s, null, false);
+  const text = encodeSave(FURY_SAVE, banked);
+  const save = decodeSave(FURY_SAVE, () => text).value;
+  while (s.phase === 'travel') stepOnce(s);
+  const fresh = createFury({ seed, resume: save.run });
+  assert.equal(s.stop, 19);
+  assert.deepEqual(s.checkpoint, save.run);
+  assert.deepEqual(fresh.checkpoint, s.checkpoint);
+  assert.equal(specialCharge(fresh), 5);
+  assert.equal(nextSpecial(fresh), 'dung');
+  assert.equal(nextSpecial(fresh, 1), 'orbital');
+  return { s, save, fresh };
+}
+
+void test('Head Start raises only a smaller AUTO charge at a crossing and a charged Continue keeps the new opener', () => {
+  for (const charge of [0.25, 0.8125]) {
+    const { s, fresh } = crossWithAuto(charge, 'rocket');
+    assert.equal(fresh.meter.meter, Math.max(charge, 0.5));
+    assert.equal(fresh.meter.meter, s.meter.meter);
+    assert.equal(fresh.meter.armed, false);
+    assert.equal(fresh.meter.weapon, 'boot');
+  }
+});
+
+function fireOpeningChipper(fresh: FuryState) {
+  playFury(
+    fresh,
+    (state) => state.phase === 'wave' && autoInSight(state, -1),
+    6,
+  );
+  const shot = playButtons(fresh, 'L');
+  assert.equal(shot.find((e) => e.type === 'super')?.weapon, 'chipper');
+}
+
+void test('an armed AUTO keeps its weapon and a newly purchased Photocopier gives that shot one reload', () => {
+  const { fresh, s } = crossWithAuto(1, 'carbon');
+  assert.equal(fresh.meter.armed, true);
+  assert.equal(fresh.meter.weapon, 'chipper');
+  assert.equal(fresh.meter.weapon, s.meter.weapon);
+  assert.equal(fresh.meter.copy, false);
+  fireOpeningChipper(fresh);
+  for (let i = 0; i < 176; i++) stepOnce(fresh);
+  assert.equal(fresh.meter.copy, true);
+  assert.equal(fresh.meter.armed, true);
+});
+
+void test('a free AUTO copy cannot copy itself and Again restores the original copy after spending it', () => {
+  const { s, save, fresh } = crossWithAuto(1, 'rocket', true);
+  assert.equal(s.meter.copy, true);
+  assert.equal(fresh.meter.copy, true);
+  assert.equal(fresh.meter.copyAt, 0);
+  assert.equal(fresh.meter.meter, 1);
+  fireOpeningChipper(fresh);
+  assert.equal(fresh.meter.copyAt, 0);
+  assert.equal(fresh.meter.weapon, 'nuke');
+  const again = retryAfterLoss(save, fresh);
+  assert.equal(again.meter.weapon, 'chipper');
+  assert.equal(again.meter.copy, true);
+  assert.equal(again.meter.armed, true);
+  assert.equal(again.tally.score, s.tally.score);
+  assert.equal(nextSpecial(again, 1), 'orbital');
+});
+
+void test('malformed AUTO banks cannot grant locked weapons, extra copies or a charge before the first win', () => {
+  const saved = (auto: unknown, stop = 1) =>
+    parseFurySave(
+      JSON.stringify({ run: { stop, tally: { bosses: stop }, auto } }),
+    ).run;
+  const round = { weapon: 'chipper', copy: false };
+  assert.deepEqual(saved(round)?.auto, round);
+  assert.equal(saved(round, 0)?.auto, undefined);
+  for (const auto of [
+    -1,
+    0,
+    1,
+    3,
+    '0.7',
+    null,
+    { weapon: 'chipper' },
+    { weapon: 'vortex', copy: false },
+    { weapon: 'orbital', copy: false },
+    { weapon: 'chipper', copy: 1 },
+    { weapon: 'chipper', copy: true },
+  ]) {
+    const run = saved(auto);
+    assert.equal(run?.stop, 1);
+    assert.equal(run?.auto, undefined);
+  }
 });

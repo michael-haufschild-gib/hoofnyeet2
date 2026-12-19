@@ -12,7 +12,7 @@ import { mutatorsAt } from './gear/mutators';
 import { pickSuper } from './combat/supers';
 import { ORBITAL_STOP } from './types/special';
 import { HEARTS } from './tuning';
-import type { Checkpoint, FuryState, Tally } from './types/types';
+import type { Checkpoint, FuryState, Power, Tally } from './types/types';
 
 /** What a new run starts from. */
 export interface FuryOptions {
@@ -76,6 +76,13 @@ function rageBank(rage = 0) {
   return rage > 0 ? { rage } : {};
 }
 
+// Head Start already guarantees the floor, including when selected on this trip.
+function autoBank(s: FuryState) {
+  const { armed, meter, weapon, copy } = s.meter;
+  if (armed) return { auto: { weapon, copy } };
+  return meter > s.mods.headStart ? { auto: meter } : {};
+}
+
 /** Retry the current stop or bank the next one before the travel animation. */
 export function checkpointOf(
   s: FuryState,
@@ -91,6 +98,7 @@ export function checkpointOf(
     stop,
     tries: 0,
     ...rageBank(s.meter.rage),
+    ...autoBank(s),
     perks,
     tally,
   };
@@ -119,6 +127,28 @@ export function advanceFuryStop(s: FuryState) {
   }
   s.checkpoint = checkpointOf(s);
   s.levelStep = s.step;
+}
+
+function openingPower(
+  stop: number,
+  floor: number,
+  from?: Checkpoint | null,
+): Power {
+  const bank = from?.auto;
+  const loaded = typeof bank === 'object' ? bank : undefined;
+  const charge = typeof bank === 'number' ? Math.max(floor, bank) : floor;
+  return {
+    meter: loaded ? 1 : charge,
+    rage: from?.rage ?? 0,
+    until: 0,
+    armed: loaded !== undefined,
+    weapon: loaded?.weapon ?? pickSuper(stop, 0),
+    used: 0,
+    sweep: { side: 0, until: 0, chain: 0 },
+    copy: loaded?.copy ?? false,
+    copyAt: 0,
+    stretch: 0,
+  };
 }
 
 /** A run standing at the top of a level, before any music has been cued. */
@@ -166,18 +196,7 @@ export function blankFury(options: FuryOptions): FuryState {
       blackholeUsed: false,
     },
     tally,
-    meter: {
-      meter: mods.headStart,
-      rage: from?.rage ?? 0,
-      until: 0,
-      armed: false,
-      weapon: pickSuper(stop, 0),
-      used: 0,
-      sweep: { side: 0, until: 0, chain: 0 },
-      copy: false,
-      copyAt: 0,
-      stretch: 0,
-    },
+    meter: openingPower(stop, mods.headStart, from),
     perks,
     gadgets: gadgetsFor(perks),
     strikes: [],
@@ -187,6 +206,7 @@ export function blankFury(options: FuryOptions): FuryState {
       stop,
       tries,
       ...rageBank(from?.rage),
+      ...(from?.auto ? { auto: from.auto } : {}),
       perks: [...perks],
       tally: { ...tally },
     },

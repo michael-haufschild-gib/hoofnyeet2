@@ -8,6 +8,7 @@ import {
   type SpecialId,
   regularSpecials,
 } from '../sim/types/special';
+import { SUPERS } from '../sim/types/auto';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import { printedSpecial } from './printed';
 import type { Checkpoint, Tally } from '../sim/types/types';
@@ -162,12 +163,27 @@ function bankedRage(value: object, stop: number, tally: Tally) {
   return typeof rage === 'number' && rage > 0 && rage < 1 ? { rage } : {};
 }
 
+// Only weapons unlocked before this level can arrive already loaded.
+function bankedAuto(value: object, stop: number, perks: readonly PerkId[]) {
+  const auto: unknown = Reflect.get(value, 'auto');
+  if (typeof auto === 'number' && stop > 0 && auto > 0 && auto < 1)
+    return { auto };
+  if (typeof auto !== 'object' || auto === null) return {};
+  const id: unknown = Reflect.get(auto, 'weapon');
+  const copy: unknown = Reflect.get(auto, 'copy');
+  if (typeof copy !== 'boolean' || (copy && !perks.includes('carbon')))
+    return {};
+  const weapon = SUPERS.find((entry, index) => index < stop && entry.id === id);
+  return weapon ? { auto: { weapon: weapon.id, copy } } : {};
+}
+
 function runOf(source: object): Checkpoint | null {
   const value: unknown = Reflect.get(source, 'run');
   if (typeof value !== 'object' || value === null) return null;
   const tally: unknown = Reflect.get(value, 'tally');
   if (typeof tally !== 'object' || tally === null) return null;
   const stop = count(value, 'stop', 0);
+  const perks = perksOf(Reflect.get(value, 'perks'));
   const totals = tallyOf(tally);
   readOrbitals(totals, tally, stop);
   readDraw(totals, tally, stop);
@@ -184,7 +200,8 @@ function runOf(source: object): Checkpoint | null {
     stop,
     tries: count(value, 'tries', 0),
     ...bankedRage(value, stop, totals),
-    perks: perksOf(Reflect.get(value, 'perks')),
+    ...(totals.bosses > 0 ? bankedAuto(value, stop, perks) : {}),
+    perks,
     tally: totals,
   };
 }
@@ -302,10 +319,17 @@ function fromVersionSeven(raw: unknown) {
   return save;
 }
 
+/** Before AUTO was banked only Head Start could charge a cold opening. */
+function fromVersionEight(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.auto;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 8,
+  version: 9,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -316,6 +340,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     5: fromVersionFive,
     6: fromVersionSix,
     7: fromVersionSeven,
+    8: fromVersionEight,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

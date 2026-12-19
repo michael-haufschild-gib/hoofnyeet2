@@ -1,3 +1,4 @@
+import type { SuperId } from './auto';
 import type { Lob } from './lob';
 import type { TrackId } from '../chart/music';
 import type { ActorId } from '../content/roster';
@@ -7,6 +8,8 @@ import type { GadgetId, PerkId } from './perk-ids';
 import type { LocalKind, StageAction, StageWind } from './stage';
 import type { SpecialAttack, SpecialId } from './special';
 import type { RealmId } from '../content/realms';
+
+export type { SuperId } from './auto';
 
 /** -1 is the left of the pony (the HOOF pad), 1 the right (the YEET pad). */
 export type Side = -1 | 1;
@@ -181,18 +184,6 @@ export interface Strike {
   /** A helper's explosion must leave the front row alone, even on the echo. */
   cause: 'gadget' | 'blast';
 }
-
-/** A lane-clearing weapon the power meter arms. */
-export type SuperId =
-  | 'chipper'
-  | 'vortex'
-  | 'sun'
-  | 'nuke'
-  | 'boot'
-  | 'jaws'
-  | 'piano'
-  | 'ufo'
-  | 'laser';
 
 /** The power meter and what it has armed or set loose. */
 export interface Power {
@@ -435,6 +426,8 @@ export interface Checkpoint {
   tries: number;
   /** Earned fraction of the next Rampage at the start of the level. */
   rage?: number;
+  /** A partial AUTO charge or the loaded weapon, including its last free reload. */
+  auto?: number | { readonly weapon: SuperId; readonly copy: boolean };
   perks: PerkId[];
   tally: Tally;
 }

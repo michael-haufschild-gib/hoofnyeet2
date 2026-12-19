@@ -156,7 +156,7 @@ export class Banner {
   /** The challenge hits before the first leap. Leave the closing hit bare until recoil. */
   private stamped(layout: Layout, sky: Layout['sky']['bout'], ink: Texture) {
     const opening = this.openingStrike;
-    const age = this.age - (opening ? 0 : KNOCKOUT_CUES.breakup);
+    const age = this.age - (opening ? 0 : KNOCKOUT_CUES.verdict);
     if (age < 0) return;
     const mark = (this.strike ??= this.view.addChild(new Sprite(ink)));
     mark.texture = ink;
@@ -171,7 +171,7 @@ export class Banner {
     const arrive = 1 - ease.outCubic(age / 0.14);
     const squash = Math.max(0, 1 - Math.abs(age - 0.095) * 12);
     const until = opening ? 0.48 : this.span;
-    const fade = ease.smoothstep((until - this.age) / (opening ? 0.1 : 0.22));
+    const fade = ease.smoothstep((until - this.age) / 0.1);
     const x = (sky.left + sky.right) / 2;
     const y = sky.top + (room - sub) / 2;
     mark.alpha = fade;
@@ -184,7 +184,7 @@ export class Banner {
     if (!sub) return;
     this.wrap(sky, layout.ui);
     this.sub.visible = true;
-    this.sub.alpha = fade * ease.smoothstep((age - 0.1) / 0.14);
+    this.sub.alpha = fade * ease.smoothstep(age / 0.06);
     fitWord(
       this.sub,
       x,

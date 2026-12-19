@@ -4,6 +4,7 @@ export const KNOCKOUT_CUES = {
   bell: 0.625,
   coin: 88 / 120,
   crowd: 92 / 120,
+  verdict: 0.88,
   rank: 1.65,
   hat: 310 / 120,
 } as const;

@@ -109,6 +109,7 @@ const EXTRAS = [
   costumePath('bunker'),
   '/arcade/cast/fallout.webp',
   '/arcade/cast/curtain-call.webp',
+  '/arcade/cast/sacred-shoe.webp',
   costumePath('forelock'),
   '/arcade/stunts.webp',
   '/arcade/encores.webp',
@@ -352,6 +353,11 @@ export class FuryArt {
   /** The mushroom cloud and its debris each cross most of the playfield. */
   fallout(index: number) {
     return this.cell('/arcade/cast/fallout.webp', 472, 2, index);
+  }
+
+  /** The articulated emblem revealed inside the torn sky. */
+  seraph(index: number) {
+    return this.cell('/arcade/cast/sacred-shoe.webp', 288, 3, index);
   }
 
   /** The two hand-lettered strikes bookending a bout. */

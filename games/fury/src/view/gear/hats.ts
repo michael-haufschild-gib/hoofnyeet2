@@ -125,11 +125,11 @@ export class HatTower {
   }
 
   /** A short stack during the turns leaves room for the feet. It opens on the dive. @hot */
-  private compression(s: FuryState, kick: number) {
+  private compression(s: FuryState, kick: number, bow: number) {
     const takeoff = s.meter.detonationTick;
     if (takeoff !== undefined) this.landing = takeoff + DETONATION_TICKS;
     const special = s.meter.special ? 0.62 : 0;
-    const tap = special + (1 - special) * (kick * 0.53);
+    const tap = Math.max(bow, special + (1 - special) * (kick * 0.53));
     if (this.landing < 0) return tap;
     const after = s.step - this.landing;
     if (
@@ -150,13 +150,15 @@ export class HatTower {
     if (!this.worn.length) return;
     this.sheen.uniforms.uTime = time;
     const reach = (this.worn.length - 1) / (MAX_HATS - 1);
-    const load = this.compression(s, kick) * (0.46 + 0.54 * reach);
+    const bow = s.phase === 'clear' ? timeUnderCrown(s) : 0;
+    const load = this.compression(s, kick, bow) * (0.46 + 0.54 * reach);
     const after = s.step - this.landing;
-    const fold =
+    const landing =
       this.landing < 0
         ? 0
         : ease.smoothstep((after + 4) / 12) *
           (1 - ease.smoothstep((after - RELEASE + 7) / UNFOLD));
+    const fold = Math.max(bow, landing);
     this.view.scale.y = 1 - 0.39 * fold * reach;
     let y = 0;
     for (let i = 0; i < this.worn.length; i++) {
@@ -178,6 +180,14 @@ export class HatTower {
         flop * tier * (3.03 - 1.78 * tier);
     }
   }
+}
+
+/** Bow out of the crest's way before the next hat drops. @hot */
+function timeUnderCrown(s: FuryState) {
+  const age = s.time - s.since;
+  return (
+    ease.smoothstep(age / 0.22) * (1 - ease.smoothstep((age - 1.34) / 0.42))
+  );
 }
 
 /** Each brim springs back against its neighbour. An implicit step stays stable when frames are missed. @hot */

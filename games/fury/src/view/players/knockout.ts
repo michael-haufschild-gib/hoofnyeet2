@@ -70,13 +70,14 @@ function messFor(ev: Knockout) {
 /** The sun goes out: the picture burns through and the sky turns to ink. */
 function supernova(show: Show, x: number, y: number) {
   const lodger = '/arcade/lodger-' + Math.floor(show.roll() * 4) + '.webp';
-  show.rupture.fire(show.art.get(lodger), x, y);
+  const at = toUnit(show.stage.layout, x, y);
+  show.rupture.fire(show.art.get(lodger), at.x, at.y);
   show.ink.impact(0.3);
   show.ink.flash(1);
   show.ink.heat(1);
   show.stage.shake(1);
   show.arena.crowd.rave(6);
-  show.gore.spray(0, -200, 0xffa53a, 80, 0);
+  show.gore.spray(x, y, 0xffa53a, 80, 0);
   show.cues.play('nova-boom');
   show.cues.play('nova-glass');
 }
@@ -106,18 +107,19 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   show.ink.shock(at.x, at.y, 1.4);
   show.ink.flash(0.6);
   show.stage.zoomPunch(0.12);
-  if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
+  if (isSolarBoss(ev.actor)) supernova(show, x, y);
 }
 
 /** The winning blow gets a clear frame before the prize money and the front row react. */
 function finishBout(
   show: Show,
   ev: Knockout,
-  time: number,
+  s: FuryState,
   x: number,
   y: number,
 ) {
-  const first = show.stage.closeUp(x);
+  const time = s.time;
+  const first = show.stage.closeUp(x, y, s.stop);
   show.hud.purse.add(ev);
   const blood = bloodFor(ev);
   const impact = () => {
@@ -143,7 +145,7 @@ function finishBout(
     show.gore.giblets(bx, by, blood, 7, ev.side);
     show.gore.stain(bx, 12, blood, 1.4);
     show.arena.crowd.splash(bx, blood, 0.8);
-    if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
+    if (isSolarBoss(ev.actor)) supernova(show, bx, by);
     till = bx;
   };
   show.cast.blows.after(ev.uid, () => {
@@ -245,7 +247,7 @@ function bossKill(
   x: number,
   y: number,
 ) {
-  if (s.phase === 'clear') return finishBout(show, ev, s.time, x, y);
+  if (s.phase === 'clear') return finishBout(show, ev, s, x, y);
   const time = s.time;
   show.cast.blows.after(ev.uid, () => {
     announceKill(show, ev, x, y);

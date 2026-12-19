@@ -1,5 +1,4 @@
 import { venueAt } from './sim/content/venues';
-import { Container } from 'pixi.js';
 import {
   type Json,
   random,
@@ -135,7 +134,7 @@ export class FurySession {
     const stunts = new Stunts(art.common('sprites/straightLeg'));
     stage.decor.addChild(stunts.view);
     const banner = new Banner();
-    const labels = new Container();
+    const { labels } = stage;
     const popups = new Popups(labels);
     const shadows = stage.floor;
     const gore = new Gore(stage.fx, stage.floor, art, this.painter, roll);

@@ -116,14 +116,18 @@ export class CastMember {
   }
 
   /** A point on painted flesh in the costume’s local axes, relative to its pivot. */
-  flank(side: Side) {
+  flank(side: Side, returned = false) {
     const { player, sprite } = this;
     if (player instanceof Player) return player.contact;
-    if (player instanceof Headliner)
-      return {
-        x: player.contact.x,
-        y: player.contact.y - sprite.pivot.y,
-      };
+    if (player instanceof Headliner) {
+      const hit = { x: player.contact.x, y: player.contact.y };
+      if (returned) {
+        player.aim(hit);
+        hit.x -= sprite.pivot.x;
+      }
+      hit.y -= sprite.pivot.y;
+      return hit;
+    }
     // The Maître Dead's wrist sits below the midline. Aim through his
     // knuckles to avoid the gap above the knife.
     const { width, height } = player.texture;

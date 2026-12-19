@@ -141,3 +141,16 @@ void test('flung hats leave the compressed stack at their worn centres and angle
     next(40);
   }
 });
+
+void test('a full hat tower bows beneath the winged shoe and springs back before the award', (t) => {
+  const { state, next, pile, height } = dressed(t);
+  state.checkpoint.tally.style = 30;
+  state.phase = 'clear';
+  state.since = state.time;
+  next(65);
+  assert.equal(pile.scale.y, 0.61);
+  assert.ok(height() < 48);
+  next(180);
+  assert.equal(pile.scale.y, 1);
+  assert.ok(height() > 125);
+});

@@ -5,6 +5,8 @@ import { furyControls, type FuryPadLayout } from '../controls';
 import { Container, Graphics } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FuryArt } from './art';
+import { TornSky } from './fx/torn-sky';
+import { WingedShoe } from './headliners/winged-shoe';
 import { Scenery } from './arena/parallax';
 import { fitScoreboard, fitSky } from './controls/scoreboard';
 
@@ -127,11 +129,16 @@ export class FuryStage {
   readonly actors = new Container();
   readonly fx = new Container();
   readonly screen = new Container();
+  readonly labels = new Container();
   layout: Layout;
   private trauma = 0;
   private punch = 0;
   private closeAt = -2;
+  private readonly paper: TornSky;
+  private readonly shoe: WingedShoe;
   private subject = 0;
+  private contactY = 0;
+  private stop = 0;
   private clock = 0;
 
   /** Builds the layer tree under `host`'s root, laid out on a `width` × `height` CSS px canvas. */
@@ -148,7 +155,9 @@ export class FuryStage {
     this.set.addChild(this.back, this.terrain, this.floor, this.decor);
     this.world.addChild(this.actors, this.fx);
     this.scene.addChild(this.scenery.view, this.air, this.set);
-    this.fight.addChild(this.world, this.shade);
+    this.paper = host.scope('level').own(new TornSky());
+    this.shoe = new WingedShoe(art);
+    this.fight.addChild(this.paper.view, this.world, this.shoe, this.shade);
     host.stage.addChild(this.scene, this.fight, this.screen);
     this.layout = fitLayout(view);
     this.place();
@@ -180,9 +189,11 @@ export class FuryStage {
   }
 
   /** Frame the finishing blow. Two simultaneous knockouts share the centre. */
-  closeUp(x: number) {
+  closeUp(x: number, y: number, stop: number) {
     const first = this.clock - this.closeAt >= 0.2;
     this.subject = first ? x : 0;
+    this.contactY = first ? y : (y + this.contactY) * 0.5;
+    this.stop = stop;
     this.closeAt = this.clock;
     this.punch = 0;
     return first;
@@ -191,6 +202,24 @@ export class FuryStage {
   /** Seconds on the same clock as the departing actors, including any held contact. */
   get closingAge() {
     return this.clock - this.closeAt;
+  }
+
+  private finale(age: number) {
+    if (age >= 1.5 && !this.shoe.visible && !this.paper.view.visible) return;
+    const { layout, world } = this;
+    const x = world.x + this.subject * world.scale.x;
+    const y = world.y + this.contactY * world.scale.y;
+    this.scene.visible = !this.paper.pose(
+      age,
+      layout.width,
+      layout.play,
+      x,
+      y,
+      this.stop,
+    );
+    this.shoe.pose(age, layout, x, y, this.stop);
+    this.labels.alpha =
+      1 - ease.smoothstep(age / 0.18) + ease.smoothstep((age - 1.12) / 0.3);
   }
 
   /** Settles camera shake and zoom over the track's current scroll in world units. */
@@ -218,6 +247,7 @@ export class FuryStage {
     this.set.scale.copyFrom(this.world.scale);
     this.set.position.copyFrom(this.world.position);
     this.set.rotation = this.world.rotation;
+    this.finale(age);
     return this.scenery.frame(dt, scroll, dx * 0.5);
   }
 

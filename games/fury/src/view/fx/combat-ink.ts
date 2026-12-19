@@ -1,10 +1,4 @@
-import { Mesh, Shader, type Renderer } from 'pixi.js';
-import {
-  type GpuOwner,
-  MESH_VERTEX,
-  unitQuad,
-  warmMesh,
-} from '../../../../../packages/render/src/index';
+import { ArenaQuad, centredEffect } from './quad';
 import type { Layout } from '../stage';
 
 /**
@@ -74,57 +68,23 @@ const FRAGMENT = `
 const vec = (value: Float32Array) => ({ value, type: 'vec4<f32>' as const });
 
 /** A moving panel of impact ink. It sits below scores and above the track. */
-export class CombatInk implements GpuOwner {
-  readonly label = 'combat-ink';
+export class CombatInk extends ArenaQuad {
   private readonly mood = new Float32Array(4);
   private readonly frame = new Float32Array(4);
   private readonly lane = new Float32Array(4);
   private readonly left = new Float32Array(4);
   private readonly right = new Float32Array(4);
-  private readonly geometry = unitQuad(0, 0);
-  private readonly shader = Shader.from({
-    gl: {
-      vertex: MESH_VERTEX,
-      fragment: FRAGMENT,
-      preferredFragmentPrecision: 'highp',
+  readonly view = centredEffect('combat-ink', FRAGMENT, {
+    ink: {
+      uLeft: vec(this.left),
+      uRight: vec(this.right),
+      uMood: vec(this.mood),
+      uFrame: vec(this.frame),
+      uLane: vec(this.lane),
     },
-    resources: {
-      ink: {
-        uLeft: vec(this.left),
-        uRight: vec(this.right),
-        uMood: vec(this.mood),
-        uFrame: vec(this.frame),
-        uLane: vec(this.lane),
-      },
-    },
-  });
-  readonly view = new Mesh({
-    geometry: this.geometry,
-    shader: this.shader,
-    label: this.label,
   });
   private readonly shocks = [this.left, this.right];
   private next = 0;
-
-  bytes() {
-    return (
-      4 * 4 * Float32Array.BYTES_PER_ELEMENT + 6 * Uint16Array.BYTES_PER_ELEMENT
-    );
-  }
-
-  prepare(renderer: Renderer) {
-    warmMesh(renderer, this.view);
-  }
-
-  restore(renderer: Renderer) {
-    this.prepare(renderer);
-  }
-
-  dispose() {
-    this.view.destroy();
-    this.shader.destroy();
-    this.geometry.destroy(true);
-  }
 
   /** Starts a ring at a point given 0..1 across the screen. */
   shock(x: number, y: number, strength: number) {
@@ -183,7 +143,7 @@ export class CombatInk implements GpuOwner {
     this.view.visible =
       Math.max(strike, this.mood[0], this.mood[1], this.mood[2], this.mood[3]) >
       0.001;
-    this.view.scale.set(layout.width, layout.play);
+    this.cover(layout.width, layout.play);
     this.lane[3] = layout.width / layout.height;
     this.lane[0] = layout.lane / layout.height;
     this.lane[1] = (layout.ground + 26 * layout.zoom) / layout.height;

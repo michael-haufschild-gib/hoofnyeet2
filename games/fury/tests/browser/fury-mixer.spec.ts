@@ -1,0 +1,201 @@
+import { test, type Page } from '@playwright/test';
+import { FURY_SAVE } from '../../src/save/save';
+import {
+  expect,
+  furyState,
+  prepare,
+  runPlaying,
+  seekTick,
+  startRun,
+  type Setup,
+} from './fury-fixtures';
+
+/** Watch real Web Audio sources before prepare's cut at the speakers. */
+async function listen(page: Page, setup: Setup = {}) {
+  await prepare(page.context(), { boot: { hold: true, seed: 11 }, ...setup });
+  await page.addInitScript(() => {
+    const sources: AudioBufferSourceNode[] = [];
+    const finished = new Set<AudioBufferSourceNode>();
+    const start: unknown = Reflect.get(
+      AudioBufferSourceNode.prototype,
+      'start',
+    );
+    if (typeof start !== 'function')
+      throw new Error('Missing native audio start');
+    Object.defineProperty(AudioBufferSourceNode.prototype, 'start', {
+      value(this: AudioBufferSourceNode, ...args: number[]) {
+        if (this.context instanceof AudioContext) {
+          sources.push(this);
+          this.addEventListener('ended', () => finished.add(this));
+        }
+        return Reflect.apply(start, this, args);
+      },
+    });
+    Object.defineProperty(window, 'heard', {
+      value: () => ({
+        pops: sources.filter(
+          (s) =>
+            !s.loop &&
+            s.playbackRate.value === 1.125 &&
+            (s.buffer?.duration ?? 0) < 0.6,
+        ).length,
+        loops: sources
+          .filter((s) => s.loop && !finished.has(s))
+          .map((s) => Math.round(s.loopEnd - s.loopStart)),
+        devices: new Set(sources.map((s) => s.context)).size,
+      }),
+    });
+  });
+  await page.goto('/');
+  await expect(
+    page.getByRole('button', { name: 'Start kicking' }),
+  ).toBeVisible();
+}
+
+function heard(page: Page) {
+  return page.evaluate(
+    (): { pops: number; loops: number[]; devices: number } => {
+      const read: unknown = Reflect.get(window, 'heard');
+      if (typeof read !== 'function') throw new Error('No audio probe');
+      return read();
+    },
+  );
+}
+
+function saved(page: Page) {
+  return page.evaluate((key) => localStorage.getItem(key), FURY_SAVE.key);
+}
+
+function button(page: Page, name: string | RegExp) {
+  return page.getByRole('button', { name, exact: true });
+}
+
+/** The title may open locked even when a player chose music. */
+async function activate(page: Page) {
+  const before = await saved(page);
+  await button(page, 'Controls').click();
+  await button(page, 'Back').press('Enter');
+  await expect(button(page, 'Music on')).toBeVisible();
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 2, loops: [45], devices: 1 });
+  expect(await saved(page)).toBe(before);
+}
+
+test('title controls, keyboard Play and the paused guide each click once and the title yields to the level and returns on quit', async ({
+  page,
+}) => {
+  await listen(page, { save: { tutorialDone: true }, boot: { seed: 11 } });
+  await activate(page);
+  await button(page, 'Start kicking').click();
+  await button(page, 'Play').press('Enter');
+  await runPlaying(page);
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 4, loops: [30], devices: 1 });
+  await button(page, 'Pause').click();
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 5, loops: [], devices: 1 });
+  const frozen = (await furyState(page)).step;
+  await button(page, 'Controls').click();
+  await button(page, 'Back').click();
+  expect((await furyState(page)).step).toBe(frozen);
+  await button(page, 'Back to the violence').click();
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 8, loops: [30], devices: 1 });
+  await button(page, 'Pause').click();
+  await button(page, 'Flee to the title').click();
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 10, loops: [45], devices: 1 });
+});
+
+test('a saved sound mute suppresses button pops until enabled and a music mute returns to the title off', async ({
+  page,
+}) => {
+  await listen(page, { save: { effects: false } });
+  await button(page, 'Controls').click();
+  await button(page, 'Back').click();
+  await expect(button(page, 'Sound off')).toBeVisible();
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 0, loops: [45], devices: 1 });
+  await button(page, 'Sound off').click();
+  await button(page, 'Music on').click();
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 2, loops: [], devices: 1 });
+  await startRun(page);
+  await button(page, 'Pause').click();
+  await button(page, 'Flee to the title').click();
+  await expect(button(page, 'Sound on')).toBeVisible();
+  await expect(button(page, 'Music off')).toBeVisible();
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 6, loops: [], devices: 1 });
+});
+
+test('a missing theme reports unavailable and a new game can still load its own loop', async ({
+  page,
+}) => {
+  await page.route(/\/audio\/main\.mp3(?:\?|$)/, (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await listen(page, { save: { tutorialDone: true } });
+  await button(page, 'Controls').click();
+  await button(page, 'Back').click();
+  await expect(button(page, 'Music unavailable')).toBeVisible();
+  await startRun(page);
+  await seekTick(page, 90);
+  await expect.poll(async () => (await heard(page)).loops).toEqual([30]);
+});
+
+const touch = test.extend({
+  hasTouch: true,
+  viewport: { width: 390, height: 844 },
+});
+
+touch(
+  'a first tap on the title mixer respects the state shown on contact even if the browser unlocks before release',
+  async ({ page }) => {
+    await listen(page);
+    const sound = button(page, /Sound (on|tap to enable)/);
+    await expect(sound).toBeVisible();
+    const before = await saved(page);
+    if ((await sound.getAttribute('data-state')) === 'tap') {
+      await sound.tap();
+      await expect(button(page, 'Sound on')).toBeVisible();
+      expect(await saved(page)).toBe(before);
+    }
+    await button(page, 'Sound on').tap();
+    await expect(button(page, 'Sound off')).toBeVisible();
+    await button(page, 'Sound off').tap();
+    await expect(button(page, 'Sound on')).toBeVisible();
+    await expect.poll(async () => (await heard(page)).loops).toEqual([45]);
+  },
+);
+
+touch(
+  'Play from a fresh touch visit enables sound without turning pad hits into menu presses',
+  async ({ page }) => {
+    await listen(page, { save: { tutorialDone: true } });
+    await button(page, 'Start kicking').tap();
+    await runPlaying(page);
+    await seekTick(page, 205);
+    await expect
+      .poll(() => heard(page))
+      .toEqual({ pops: 1, loops: [30], devices: 1 });
+    await page.touchscreen.tap(55, 715);
+    await page.touchscreen.tap(340, 715);
+    await page.touchscreen.tap(195, 799);
+    await seekTick(page, 209);
+    expect((await heard(page)).pops).toBe(1);
+    await button(page, 'Pause').tap();
+    await button(page, 'Flee to the title').tap();
+    await expect
+      .poll(() => heard(page))
+      .toEqual({ pops: 3, loops: [45], devices: 1 });
+  },
+);

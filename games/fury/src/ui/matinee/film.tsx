@@ -1,3 +1,4 @@
+import { MenuButton } from '../paper/button';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { FramePort } from '../../../../../packages/core/src/index';
 import { TitleGlyph } from '../fury-title-art';
@@ -46,15 +47,14 @@ export function TitleFilm({ frames, still, obscured }: ReelProps) {
       <div className="fury-film">
         <Short cel={cel} />
       </div>
-      <button
-        type="button"
+      <MenuButton
         className="fury-projector"
         aria-label={paused ? 'Resume cartoon' : 'Pause cartoon'}
         title={paused ? 'Resume cartoon' : 'Pause cartoon'}
         onClick={() => setPaused(!paused)}
       >
         <TitleGlyph name={paused ? 'film' : 'pause'} />
-      </button>
+      </MenuButton>
     </>
   );
 }

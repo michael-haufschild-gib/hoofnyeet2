@@ -132,6 +132,13 @@ export class FuryMusic {
       this.start('reseek');
   }
 
+  /** A menu needs the device while paused. Silence the fight and replan on the next running frame. */
+  hold(): void {
+    this.engine.stop();
+    this.planned = null;
+    this.marked = null;
+  }
+
   /** Stops watching the device. */
   dispose(): void {
     this.clock.dispose();

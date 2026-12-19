@@ -1,3 +1,4 @@
+import { MenuButton } from './paper/button';
 import {
   Component,
   Fragment,
@@ -161,14 +162,13 @@ export class FuryCrash extends Component<CrashProps, CrashState> {
           <p>
             Natural causes. Probably. Every level you cleared is still cleared.
           </p>
-          <button
-            type="button"
+          <MenuButton
             className="fury-button fury-play"
             ref={(button) => button?.focus()}
             onClick={this.revive}
           >
             Dig it up
-          </button>
+          </MenuButton>
         </section>
       </main>
     );
@@ -190,17 +190,16 @@ export function FuryLoadError({ onRetry, onQuit }: LoadErrorProps) {
       <h1>The pony ate the cable</h1>
       <p>Couldn’t load the brawl. Your last save is safe.</p>
       <div className="fury-salvage">
-        <button
+        <MenuButton
           ref={retry}
-          type="button"
           className="fury-button fury-play"
           onClick={onRetry}
         >
           Try again
-        </button>
-        <button type="button" className="fury-button" onClick={onQuit}>
+        </MenuButton>
+        <MenuButton className="fury-button" onClick={onQuit}>
           Title
-        </button>
+        </MenuButton>
       </div>
     </section>
   );

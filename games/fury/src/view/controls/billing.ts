@@ -2,7 +2,8 @@ import { RIDERS_FROM } from '../../sim/chart/riders';
 import { BOSS_ACTS } from '../../sim/content/bosses';
 import { bossAt, plusOneAt, sunStop, WAVES } from '../../sim/content/realms';
 import { recruitAt } from '../../sim/gear/crew';
-import { perkDef } from '../../sim/gear/perks';
+import { perkName } from '../../sim/gear/perks';
+import { perkLevel } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import type { Show } from '../show';
 
@@ -46,7 +47,7 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
   if (hire) {
     show.loadout.pop(hire);
     show.banner.show({
-      title: perkDef(hire).name.toUpperCase(),
+      title: perkName(hire, perkLevel(s.perks, hire)).toUpperCase(),
       sub:
         hire === 'fridge'
           ? 'ON PAYROLL. NAIL A KICK TO AIM IT.'

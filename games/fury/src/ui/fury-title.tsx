@@ -1,3 +1,4 @@
+import { MenuButton } from './paper/button';
 import { useEffect, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import type { Platform } from '../../../../packages/platform/src/index';
@@ -10,6 +11,8 @@ import { FuryControls } from './fury-controls';
 import { FuryFeats, FuryPostcard } from './fury-feats';
 import { FuryStats } from './fury-stats';
 import { TitleHead, TitleGlyph } from './fury-title-art';
+import type { FuryPlayback } from '../audio/menu';
+import { MixerButtons } from './paper/mixer';
 import { TitleFilm } from './matinee/film';
 import './fury-title.css';
 import './fury-title-controls.css';
@@ -44,7 +47,8 @@ interface TitleProps {
   /** Why progress is not being kept, or an empty string. */
   problem: string;
   onPlay: (mode: FuryMode) => void;
-  onToggle: (part: 'music' | 'effects') => void;
+  playback: FuryPlayback;
+  onToggle: (part: 'music' | 'effects', unlock: boolean) => void;
 }
 
 interface PlayProps {
@@ -57,8 +61,7 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
   const resume = level !== null;
   return (
     <div className="fury-start">
-      <button
-        type="button"
+      <MenuButton
         className="fury-button fury-play"
         onClick={() => onPlay(resume ? 'continue' : 'fresh')}
       >
@@ -72,20 +75,15 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
             'Start kicking'
           )}
         </span>
-      </button>
+      </MenuButton>
       <div className="fury-other-runs">
         {resume && (
-          <button
-            type="button"
-            className="fury-button"
-            onClick={() => onPlay('fresh')}
-          >
+          <MenuButton className="fury-button" onClick={() => onPlay('fresh')}>
             <TitleGlyph name="restart" />
             New run
-          </button>
+          </MenuButton>
         )}
-        <button
-          type="button"
+        <MenuButton
           className="fury-button fury-daily"
           onClick={() => onPlay('daily')}
         >
@@ -96,7 +94,7 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
               <small>today&apos;s best {daily.toLocaleString('en-US')}</small>
             )}
           </span>
-        </button>
+        </MenuButton>
       </div>
       <p className="fury-pitch">
         <b>HOOF</b> left. <b>YEET</b> right. Kick on the beat.
@@ -110,9 +108,10 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
 function TitleFooter({
   save,
   problem,
+  playback,
   onToggle,
   show,
-}: Pick<TitleProps, 'save' | 'problem' | 'onToggle'> & {
+}: Pick<TitleProps, 'save' | 'problem' | 'onToggle' | 'playback'> & {
   show: (menu: 'sheet' | 'controls') => void;
 }) {
   const done = FEATS.filter((feat) => save.feats.includes(feat.id)).length;
@@ -132,33 +131,12 @@ function TitleFooter({
         </p>
       )}
       <div className="fury-toggles">
-        <button
-          type="button"
-          aria-pressed={save.music}
-          aria-label={save.music ? 'Music on' : 'Music off'}
-          onClick={() => onToggle('music')}
-        >
-          <TitleGlyph name="music" />
-          <span>
-            Music <b>{save.music ? 'on' : 'off'}</b>
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={save.effects}
-          aria-label={save.effects ? 'Sound on' : 'Sound off'}
-          onClick={() => onToggle('effects')}
-        >
-          <TitleGlyph name="sound" />
-          <span>
-            Sound <b>{save.effects ? 'on' : 'off'}</b>
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => show('sheet')}
-        >
+        <MixerButtons
+          music={playback.music}
+          effects={playback.effects}
+          onToggle={onToggle}
+        />
+        <MenuButton aria-haspopup="dialog" onClick={() => show('sheet')}>
           <TitleGlyph name="rap" />
           <span>
             Rap sheet{' '}
@@ -166,15 +144,11 @@ function TitleFooter({
               {done}/{FEATS.length}
             </b>
           </span>
-        </button>
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => show('controls')}
-        >
+        </MenuButton>
+        <MenuButton aria-haspopup="dialog" onClick={() => show('controls')}>
           <TitleGlyph name="controls" />
           Controls
-        </button>
+        </MenuButton>
       </div>
     </>
   );
@@ -201,6 +175,7 @@ export function FuryTitle({
   save,
   platform,
   problem,
+  playback,
   onPlay,
   onToggle,
 }: TitleProps) {
@@ -235,6 +210,7 @@ export function FuryTitle({
           <TitleFooter
             save={save}
             problem={problem}
+            playback={playback}
             onToggle={onToggle}
             show={setMenu}
           />

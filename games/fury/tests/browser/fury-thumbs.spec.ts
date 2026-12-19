@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { rampage } from '../../src/sim/combat/slay';
 import { trickAfter } from '../../src/sim/gear/tricks';
 import { createFury } from '../../src/sim/sim';
+import type { Checkpoint } from '../../src/sim/types/types';
 import { perfectBot, recordFury, type Recording } from '../support/fury-bot';
 import {
   furyState,
@@ -219,21 +220,14 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   ).toBeVisible();
 });
 
-test('a four choice ticket shows the wallet through a paid bribe, then banks the tapped machine or perk', async ({
-  context,
-  page,
-}) => {
-  const seed = 11;
-  const run = createFury({ seed, perks: ['discount'] }).checkpoint;
-  run.stop = 1;
-  run.tally.coins = 57;
+async function prizeBooth(page: Page, run: Checkpoint) {
   const recording = recordFury(
-    { seed, resume: run },
+    { seed: run.seed, resume: run },
     perfectBot,
     (s) => s.phase === 'pick',
     5000,
   );
-  await prepare(context, {
+  await prepare(page.context(), {
     save: { run, tutorialDone: true },
     boot: { hold: true },
   });
@@ -241,18 +235,34 @@ test('a four choice ticket shows the wallet through a paid bribe, then banks the
   await startRun(page, 'Keep kicking');
   await seekTick(page, recording.end, tapsIn(recording));
   const prizes = page.getByRole('region', { name: 'Choose a perk' });
+  return { prizes, coins: recording.state.tally.coins };
+}
+
+async function checkTickets(page: Page) {
+  const prizes = page.getByRole('region', { name: 'Choose a perk' });
+  const buttons = await prizes.getByRole('button').all();
+  for (const size of windows) {
+    await page.setViewportSize(size);
+    for (const button of buttons)
+      await expect(button).toBeInViewport({ ratio: 1 });
+  }
+}
+
+test('a four choice ticket shows the wallet through a paid bribe, then banks the tapped machine or perk', async ({
+  page,
+}) => {
+  const seed = 11;
+  const run = createFury({ seed, perks: ['discount'] }).checkpoint;
+  run.stop = 1;
+  run.tally.coins = 57;
+  const { prizes, coins } = await prizeBooth(page, run);
   const options = prizes.locator('button.fury-perk');
   const bribe = prizes.getByRole('button', { name: /Bribe the corpse/ });
-  const coins = recording.state.tally.coins;
   await expect(options).toHaveCount(4);
   await expect(prizes.getByRole('status')).toContainText(
     'You have ' + coins + ' coins',
   );
-  for (const size of windows) {
-    await page.setViewportSize(size);
-    for (const button of await prizes.getByRole('button').all())
-      await expect(button).toBeInViewport({ ratio: 1 });
-  }
+  await checkTickets(page);
   await bribe.tap();
   const changed = await furyState(page);
   expect(changed.tally.coins).toBe(coins - 10);
@@ -309,13 +319,43 @@ test('the first three Farm prizes play their own demos, stay readable with motio
   await expect.poll(moving).toEqual(['pinball', 'rubber', 'frog']);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(moving).toEqual([]);
-  for (const size of windows) {
-    await page.setViewportSize(size);
-    for (const action of await prizes.getByRole('button').all())
-      await expect(action).toBeInViewport({ ratio: 1 });
-  }
+  await checkTickets(page);
   await prizes.getByRole('button', { name: /Plague of Frogs/ }).tap();
   const travel = await furyState(page);
   expect(travel.phase).toBe('travel');
   expect(travel.perks).toEqual(['frog']);
 });
+
+for (const mk of [2, 3]) {
+  test(`a Guard Goose MK${mk} ticket shows the exact recharge change then upgrades the existing goose in place`, async ({
+    page,
+  }) => {
+    const seed = 17;
+    const run = createFury({
+      seed,
+      perks: mk === 2 ? ['honk'] : ['honk', 'honk'],
+    }).checkpoint;
+    run.stop = 1;
+    const { prizes } = await prizeBooth(page, run);
+    const goose = prizes.getByRole('button', {
+      name: /Upgrade Guard Goose MK/,
+    });
+    await expect(goose).toContainText('Guard Goose MK' + mk);
+    await expect(goose).toContainText(
+      mk === 2 ? '24 → 18 beats' : '18 → 12 beats',
+    );
+    for (const size of windows) {
+      await page.setViewportSize(size);
+      await expect(goose).toBeInViewport({ ratio: 1 });
+      expect(
+        await goose.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
+    await goose.tap();
+    const travel = await furyState(page);
+    expect(travel.phase).toBe('travel');
+    const guards = travel.gadgets.filter((g) => g.id === 'honk');
+    expect(guards).toHaveLength(1);
+    expect(guards[0]?.level).toBe(mk);
+  });
+}

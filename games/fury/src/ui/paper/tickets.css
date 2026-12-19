@@ -132,6 +132,31 @@
   text-wrap: pretty;
 }
 
+.fury-perk[data-upgrade] {
+  --stock: #5ae2b6;
+  background: linear-gradient(165deg, #fff8d9 52%, #f3ffcb);
+}
+
+.fury-perk[data-upgrade] .fury-prize-art em {
+  color: #fff4a8;
+  background: #1f1752;
+  box-shadow:
+    0 0 0 2px #ffe563,
+    0 3px var(--ink);
+}
+
+.fury-recharge {
+  display: block;
+  color: #602055;
+  font-weight: 1000;
+}
+
+.fury-recharge b {
+  white-space: nowrap;
+  color: #005645;
+  font-weight: 1000;
+}
+
 .fury-perk:active {
   transform: translateY(4px);
   box-shadow:

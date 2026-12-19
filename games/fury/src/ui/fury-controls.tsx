@@ -1,8 +1,9 @@
+import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
 import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
-import { perkDef } from '../sim/gear/perks';
+import { perkDef, perkName } from '../sim/gear/perks';
 import { CREW_INTERVAL, gadgetPeriod } from '../sim/gear/gadgets';
 import { GADGET_LEVELS, type PerkId } from '../sim/types/perk-ids';
 import { SPECIAL_COST } from '../sim/types/special';
@@ -96,8 +97,7 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
     </h2>
   );
   const action = (
-    <button
-      type="button"
+    <MenuButton
       className="fury-button fury-play"
       onClick={onPlay ?? onBack}
       aria-keyshortcuts="Enter Space"
@@ -106,7 +106,7 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
       {title !== 'Gear' && device === 'desktop' && (
         <small aria-hidden="true">Enter / Space</small>
       )}
-    </button>
+    </MenuButton>
   );
   return (
     <dialog
@@ -128,15 +128,14 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
         {children}
         {title !== 'Gear' && action}
         {onPlay && (
-          <button
-            type="button"
+          <MenuButton
             className="fury-back"
             onClick={onBack}
             aria-label="Back"
             aria-keyshortcuts="Escape"
           >
             ×
-          </button>
+          </MenuButton>
         )}
       </div>
     </dialog>
@@ -251,10 +250,11 @@ export function FuryGear({ state, device, items, onBack }: GearProps) {
                 loading="lazy"
               />
               <div>
-                <h3>{perk.name}</h3>
+                <h3>{perkName(id, gadget?.level ?? 1)}</h3>
                 {gadget && (
                   <b>
-                    Machine • Level {gadget.level} of {GADGET_LEVELS}
+                    {gadget.level === GADGET_LEVELS ? 'Maxed' : 'Machine'} •
+                    Level {gadget.level} of {GADGET_LEVELS}
                   </b>
                 )}
                 <p>{perk.blurb}</p>

@@ -28,7 +28,7 @@ const PERIOD: Record<GadgetId, readonly [number, number, number]> = {
 export const DROP_TIME = 0.5;
 
 /** Beats a machine rests between firings at its level. */
-export function gadgetPeriod(gadget: Gadget) {
+export function gadgetPeriod(gadget: Pick<Gadget, 'id' | 'level'>) {
   return PERIOD[gadget.id][Math.min(2, gadget.level - 1)] ?? 8;
 }
 

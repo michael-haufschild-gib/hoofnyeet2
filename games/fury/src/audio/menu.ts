@@ -1,0 +1,201 @@
+import {
+  type AudioEngine,
+  type EngineContext,
+  planMusic,
+} from '../../../../packages/audio/src/index';
+import {
+  type FramePort,
+  type LifecyclePort,
+  type SignalSource,
+  signal,
+} from '../../../../packages/core/src/index';
+import { FURY_TRACKS, type FuryMusic } from './music';
+
+/** Which halves of the mix the player wants to hear. */
+export interface FuryMix {
+  music: boolean;
+  effects: boolean;
+}
+
+/** Off is a player choice. Tap means the browser still needs a gesture. */
+export type FuryMixerState = 'on' | 'off' | 'tap' | 'loading' | 'unavailable';
+
+/** What the player can hear now. Never written into a save. */
+export interface FuryPlayback {
+  music: FuryMixerState;
+  effects: FuryMixerState;
+}
+
+type Recording = 'main' | 'ui-click';
+
+/** Don't play a belated answer to a gesture that never unlocked the device. */
+const CLICK_WINDOW_MS = 180;
+
+/** Title music and the woodblock on menu buttons share the fight's mixer and one device. */
+export class FuryMenuSound {
+  readonly status: SignalSource<FuryPlayback> = signal<FuryPlayback>(
+    { music: 'loading', effects: 'loading' },
+    (a, b) => a.music === b.music && a.effects === b.effects,
+  );
+  private readonly engine: AudioEngine<EngineContext>;
+  private readonly music: FuryMusic;
+  private readonly load: (id: Recording) => Promise<void>;
+  private readonly loading = new Set<Recording>();
+  private readonly frames: Pick<FramePort, 'now'>;
+  private title: LifecyclePort | null = null;
+  private mix: FuryMix = { music: true, effects: true };
+  private serial = 0;
+  private pressedMs: number | null = null;
+
+  /** The page's preferences, clock and decoded bank survive a trip to the arena. */
+  constructor(
+    engine: AudioEngine<EngineContext>,
+    music: FuryMusic,
+    frames: Pick<FramePort, 'now'>,
+    load: (id: Recording) => Promise<void>,
+  ) {
+    this.engine = engine;
+    this.music = music;
+    this.load = load;
+    this.frames = frames;
+  }
+
+  /** Stay silent behind a hidden tab. A later Play gesture must never wait for resume(). */
+  open(life: LifecyclePort) {
+    this.title = life;
+    this.preload('ui-click');
+    this.prepareTheme();
+    const stop = life.on((event) => {
+      if (event === 'hidden' || event === 'pagehide') {
+        this.pressedMs = null;
+        this.engine.stop();
+      } else if (event === 'visible' || event === 'restored') this.wake();
+    });
+    this.wake();
+    return () => {
+      stop();
+      this.title = null;
+      this.silence();
+    };
+  }
+
+  /** Apply a local or cross-tab choice without turning a playback restriction into a mute. */
+  setMix({ music, effects }: FuryMix) {
+    const changed = this.mix.music !== music;
+    this.mix = { music, effects };
+    if (!effects) this.pressedMs = null;
+    if (!this.title) return;
+    if (changed) {
+      if (!music) this.silence();
+      this.prepareTheme();
+    }
+    this.sync();
+  }
+
+  /** Called from a DOM button click, after its action. The three fight pads live on the canvas. */
+  press() {
+    const { device } = this.engine;
+    if (!this.mix.effects || device.state === 'closed') return;
+    this.pressedMs = this.frames.now();
+    if (device.state === 'suspended') {
+      // Pause froze the whole context. Retire combat voices before waking the UI.
+      this.music.hold();
+      void device.resume();
+    }
+    this.playClick();
+  }
+
+  /** A device transition or a decode can be the last thing preventing either channel. */
+  sync() {
+    if (this.title?.visibility === 'visible') {
+      const music = this.channel('main', this.mix.music);
+      this.status.set({
+        music: music === 'on' ? this.theme() : music,
+        effects: this.channel('ui-click', this.mix.effects),
+      });
+    }
+    this.playClick();
+  }
+
+  private wake() {
+    if (this.title?.visibility !== 'visible') return;
+    const { device } = this.engine;
+    // The host's deliberate pause blocks even its gesture listener. Release it
+    // on return to the title, including when both gains still belong at zero.
+    if (
+      device.state === 'suspended' ||
+      (device.state !== 'running' && (this.mix.music || this.mix.effects))
+    ) {
+      void device.resume();
+    }
+    this.sync();
+  }
+
+  private silence() {
+    if (this.engine.device.state === 'running') this.engine.music(null);
+    else this.engine.stop();
+  }
+
+  private prepareTheme() {
+    this.engine.sounds.pin(this.mix.music ? ['main'] : []);
+    if (this.mix.music) this.preload('main');
+  }
+
+  private preload(id: Recording) {
+    if (this.engine.device.state === 'closed') return;
+    if (this.loading.has(id) || this.engine.sounds.buffer(id)) return;
+    this.loading.add(id);
+    void this.load(id).then(() => {
+      this.loading.delete(id);
+      this.sync();
+    });
+  }
+
+  private channel(id: Recording, enabled: boolean): FuryMixerState {
+    if (!enabled) return 'off';
+    const { device, sounds } = this.engine;
+    if (device.state === 'closed') return 'unavailable';
+    const ready = sounds.buffer(id) !== null;
+    if (!ready && !this.loading.has(id)) return 'unavailable';
+    if (device.state !== 'running') return 'tap';
+    return ready ? 'on' : 'loading';
+  }
+
+  private theme(): FuryMixerState {
+    const recording = this.engine.sounds.buffer('main');
+    if (!recording) return 'loading';
+    const plan = planMusic(FURY_TRACKS.main, {
+      rate: 1,
+      zeroS: 0,
+      nowS: 0,
+      decodedS: recording.duration,
+      device: () => this.engine.device.context?.currentTime ?? 0,
+    });
+    const result = this.engine.music({ ...plan, gain: 0.72 });
+    return result === 'started' || result === 'scheduled' || result === 'kept'
+      ? 'on'
+      : 'unavailable';
+  }
+
+  private playClick() {
+    const stamp = this.pressedMs;
+    if (stamp === null) return;
+    const { device, sounds } = this.engine;
+    if (device.state !== 'running' || !sounds.buffer('ui-click')) return;
+    this.pressedMs = null;
+    if (this.frames.now() - stamp > CLICK_WINDOW_MS) return;
+    this.serial++;
+    this.engine.play({
+      cue: 'button',
+      key: 'button:' + this.serial,
+      bus: 'ui',
+      sound: 'ui-click',
+      whenS: device.context?.currentTime ?? 0,
+      offsetS: 0,
+      gain: 0.83,
+      rate: 1.125,
+      priority: 3,
+      max: 2,
+    });
+  }
+}

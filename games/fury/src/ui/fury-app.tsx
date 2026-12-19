@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hashSeed, signal } from '../../../../packages/core/src/index';
 import type { Host, Run } from '../../../../packages/host/src/index';
 import {
@@ -13,7 +7,7 @@ import {
   webPlatform,
 } from '../../../../packages/platform/src/index';
 import { useHost, useSignal } from '../../../../packages/react/src/index';
-import type { FuryAudio, FuryMix } from '../audio/audio';
+import type { FuryAudio } from '../audio/audio';
 import { HeldFrames, holdPlatform } from '../debug';
 import {
   createFuryHost,
@@ -28,6 +22,7 @@ import type { FuryOptions } from '../sim/fresh';
 import type { Checkpoint, FuryState } from '../sim/types/types';
 import { FuryArena, type FuryMatch, readBoot, shareRun } from './fury-arena';
 import { FuryCrash, FuryLoadError } from './fury-crash';
+import { ButtonAudio } from './paper/button';
 import { FuryTitle, furyToday, type FuryMode } from './fury-title';
 
 /** How this page plays its runs: a DEV or e2e boot request, or as a player would. */
@@ -97,6 +92,7 @@ function saveWarning(store: SaveStore<FurySave>) {
 
 interface SavedTitle {
   save: FurySave;
+  audio: FuryAudio;
   problem: string;
 }
 
@@ -110,17 +106,24 @@ function useTitleSave(host: Host, open: boolean) {
     const { kv, lifecycle } = host.platform;
     const opened = openStore(FURY_SAVE, kv, lifecycle);
     store.current = opened;
-    shown.set({ save: opened.read(), problem: saveWarning(opened) });
-    const stop = opened.external((save) => shown.set({ save, problem: '' }));
+    const audio = shown.get()?.audio ?? furyAudio(host);
+    const display = (save: FurySave, problem = '') => {
+      audio.setMix(save);
+      shown.set({ audio, save, problem });
+    };
+    display(opened.read(), saveWarning(opened));
+    const leave = audio.menu.open(lifecycle);
+    const stop = opened.external((save) => display(save));
     return () => {
+      leave();
       stop();
       opened.close();
       store.current = null;
     };
   }, [host, open, shown]);
-  const toggle = (part: 'music' | 'effects') => {
+  const toggle = (part: 'music' | 'effects', unlock: boolean) => {
     const opened = store.current;
-    if (!opened) return null;
+    if (unlock || !opened || !current) return;
     const latest = opened.read();
     const save = { ...latest, [part]: !latest[part] };
     const result = opened.write(save);
@@ -128,27 +131,11 @@ function useTitleSave(host: Host, open: boolean) {
       result === 'blocked'
         ? saveWarning(opened) || problemOf(result)
         : problemOf(result);
-    shown.set({ save, problem });
-    return save;
+    const { audio } = current;
+    audio.setMix(save);
+    shown.set({ audio, save, problem });
   };
   return { current, toggle };
-}
-
-/**
- * The page's sound, made on the first tap and kept across runs, mixed as
- * the player chose. The host unlocks the audio device in every gesture.
- */
-function useAudio(host: Host) {
-  const audio = useRef<FuryAudio | null>(null);
-  return useCallback(
-    (mix: FuryMix) => {
-      const made = audio.current ?? furyAudio(host);
-      audio.current = made;
-      made.setMix(mix);
-      return made;
-    },
-    [host],
-  );
 }
 
 /** A failed launch keeps its original plan, including the seed for a retry. */
@@ -171,7 +158,7 @@ async function begin(
   host: Host,
   plan: Plan,
   save: FurySave,
-  wake: (mix: FuryMix) => FuryAudio,
+  audio: FuryAudio,
   show: (screen: Screen) => void,
 ) {
   const options = optionsFor(plan.seed, plan.resume, save);
@@ -181,7 +168,7 @@ async function begin(
   let kit: FuryKit | null = null;
   let run: Run<FuryTypes>;
   try {
-    kit = await prepareFury(wake(save), options);
+    kit = await prepareFury(audio, options);
     run = host.start(furyGame(kit, plan.daily, clock), options);
   } catch {
     kit?.art.dispose();
@@ -214,16 +201,14 @@ function RunPage({ host, screen, onQuit }: RunProps) {
     onQuit();
   };
   return (
-    <main className="fury">
-      <FuryArena
-        host={host}
-        match={match}
-        daily={plan.daily !== null}
-        onAgain={again}
-        onRestart={again}
-        onQuit={quit}
-      />
-    </main>
+    <FuryArena
+      host={host}
+      match={match}
+      daily={plan.daily !== null}
+      onAgain={again}
+      onRestart={again}
+      onQuit={quit}
+    />
   );
 }
 
@@ -231,34 +216,32 @@ function RunPage({ host, screen, onQuit }: RunProps) {
 function FuryPage({ host }: { host: Host }) {
   const [screen, setScreen] = useState<Screen>(TITLE);
   const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
-  const wake = useAudio(host);
+  const playback = useSignal(current?.audio.menu.status ?? null);
+  if (!current || !playback) return <main className="fury" />;
+  const { audio, save, problem } = current;
   const quit = () => setScreen(TITLE);
-  if (screen.kind === 'run')
-    return <RunPage host={host} screen={screen} onQuit={quit} />;
-  if (!current) return <main className="fury" />;
-  const { save, problem } = current;
   const start = (plan: Plan) => {
-    void begin(host, plan, save, wake, setScreen);
+    void begin(host, plan, save, audio, setScreen);
   };
-  if (screen.kind === 'failed')
-    return (
-      <main className="fury">
-        <FuryLoadError onRetry={() => start(screen.plan)} onQuit={quit} />
-      </main>
-    );
   return (
-    <main className="fury">
-      <FuryTitle
-        save={save}
-        platform={host.platform}
-        problem={problem}
-        onPlay={(mode) => start(planRun(mode, save))}
-        onToggle={(part) => {
-          const next = toggle(part);
-          if (next) wake(next);
-        }}
-      />
-    </main>
+    <ButtonAudio value={audio.menu}>
+      <main className="fury">
+        {screen.kind === 'run' ? (
+          <RunPage host={host} screen={screen} onQuit={quit} />
+        ) : screen.kind === 'failed' ? (
+          <FuryLoadError onRetry={() => start(screen.plan)} onQuit={quit} />
+        ) : (
+          <FuryTitle
+            save={save}
+            platform={host.platform}
+            problem={problem}
+            playback={playback}
+            onPlay={(mode) => start(planRun(mode, save))}
+            onToggle={toggle}
+          />
+        )}
+      </main>
+    </ButtonAudio>
   );
 }
 

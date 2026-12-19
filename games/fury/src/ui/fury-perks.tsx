@@ -1,6 +1,8 @@
+import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef } from 'react';
-import type { perkDef } from '../sim/gear/perks';
-import { isGadget } from '../sim/types/perk-ids';
+import { type perkDef, perkName } from '../sim/gear/perks';
+import { gadgetPeriod } from '../sim/gear/gadgets';
+import { type GadgetId, isGadget } from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
 import { PrizePicture } from './fury-demo';
 import { FuryNews } from './fury-feats';
@@ -24,9 +26,30 @@ interface PerksProps {
   onReroll: () => void;
 }
 
-function tagFor(perk: PerksProps['offer'][number], held: number) {
-  if (held > 0) return 'Level ' + (held + 1);
-  return isGadget(perk.id) ? 'Machine' : '';
+const UPGRADE: Record<GadgetId, readonly [string, string]> = {
+  beans: ['Gas pierces 2 bodies.', 'One fart, 3 bodies.'],
+  sheepish: ['Bowls through 3 bodies.', 'Bowls through 4 bodies.'],
+  cod: ['Longer sucker punch.', 'More reach. Double damage.'],
+  coil: ['Faster arse lightning.', 'Zaps 2 at once.'],
+  honk: ['Blocks a hit. Bites sooner.', 'Blocks a hit. Twice as fast as MK1.'],
+  fridge: ['Wider splat. Stays longer.', 'Wider splat. Fires 2 fish.'],
+  frog: ['Drops 2 fat frogs.', 'Drops 3 fat frogs.'],
+};
+
+function Benefits({ id, held }: { id: GadgetId; held: number }) {
+  const was = gadgetPeriod({ id, level: held });
+  const now = gadgetPeriod({ id, level: held + 1 });
+  return (
+    <span>
+      {UPGRADE[id][held - 1]}{' '}
+      <span className="fury-recharge">
+        Recharge{' '}
+        <b>
+          {was} → {now} beats
+        </b>
+      </span>
+    </span>
+  );
 }
 
 function Rosette({ rank }: Pick<PerksProps, 'rank'>) {
@@ -73,8 +96,7 @@ function Bribe({
   const broke = coins < cost;
   return (
     <div className="fury-bribe">
-      <button
-        type="button"
+      <MenuButton
         className="fury-reroll"
         onClick={onReroll}
         disabled={broke}
@@ -90,7 +112,7 @@ function Bribe({
         <b>
           {cost} <small>coins</small>
         </b>
-      </button>
+      </MenuButton>
       <output id="fury-wallet">
         You have <b>{coins.toLocaleString('en-US')}</b>{' '}
         {coins === 1 ? 'coin' : 'coins'}
@@ -124,21 +146,27 @@ export function FuryPerks(props: PerksProps) {
           data-opening={opening}
         >
           {offer.map((perk, index) => {
-            const tag = tagFor(perk, held[index] ?? 0);
+            const level = held[index] ?? 0;
+            const machine = isGadget(perk.id);
+            const upgrade = machine && level > 0;
             return (
-              <button
-                type="button"
+              <MenuButton
                 key={perk.id}
                 className="fury-perk"
+                data-upgrade={upgrade || undefined}
                 onClick={() => onPick(index)}
               >
                 <span className="fury-prize-art">
                   <PrizePicture perk={perk.id} opening={opening} />
-                  {tag && <em>{tag}</em>}
+                  {machine && <em>{upgrade ? 'Upgrade' : 'Machine'}</em>}
                 </span>
-                <strong>{perk.name}</strong>
-                <span>{perk.blurb}</span>
-              </button>
+                <strong>{perkName(perk.id, level + 1)}</strong>
+                {level > 0 && isGadget(perk.id) ? (
+                  <Benefits id={perk.id} held={level} />
+                ) : (
+                  <span>{perk.blurb}</span>
+                )}
+              </MenuButton>
             );
           })}
         </div>

@@ -15,13 +15,8 @@ import type {
 import { TRACKS, type TrackId } from '../sim/chart/music';
 import { furyMediaPath } from '../view/art';
 import type { AudioId } from './ids';
+import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
-
-/** Which halves of the mix are audible. */
-export interface FuryMix {
-  music: boolean;
-  effects: boolean;
-}
 
 /** The bank groups Fury's sounds are held for: no catalog names them, so no budget evicts the effects. */
 type FuryGroup = 'fury:effects' | 'fury:music';
@@ -50,11 +45,12 @@ function missing(report: LoadReport): string {
  * Fury's sound on the host's audio engine, one per page: the sounds it
  * fetches and decodes into the engine's bank (where the host's cue planner
  * finds them), the mix the player chose, the phone's buzz and the music.
- * The host suspends and resumes the device with the run and unlocks it on
- * every gesture, so nothing here wakes it.
+ * The host unlocks on each gesture. Menus can wake the same device after
+ * the host suspended the fight.
  */
 export class FuryAudio {
   readonly music: FuryMusic;
+  readonly menu: FuryMenuSound;
   private readonly engine: AudioEngine<EngineContext>;
   private readonly haptics: HapticsPort;
   private readonly files = new AssetLoader(NO_SOUNDS, webMedia());
@@ -74,11 +70,15 @@ export class FuryAudio {
     this.engine = engine;
     this.haptics = page.haptics;
     this.music = new FuryMusic(engine, page.frames);
+    this.menu = new FuryMenuSound(engine, this.music, page.frames, (id) =>
+      this.load([id]),
+    );
     // Fast Refresh replays component cleanup while the host still plays
     // the same run. Its device owns both the clock and the decoded bank.
     if (engine.device.state === 'closed') this.dispose();
     else {
       const off = engine.device.on((state) => {
+        this.menu.sync();
         if (state !== 'closed') return;
         off();
         this.dispose();
@@ -103,6 +103,7 @@ export class FuryAudio {
     this.engine.mute('music', mix.music ? 'audible' : 'muted');
     this.engine.mute('sfx', effects);
     this.engine.mute('ui', effects);
+    this.menu.setMix(mix);
   }
 
   /** Buzzes the phone for `pattern` ms (on, off, on…) while effects are on. */

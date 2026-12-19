@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { AudioEngine } from '../../../../packages/audio/src/index';
+import {
+  createBudget,
+  DEVICE_BUDGETS,
+} from '../../../../packages/core/src/index';
+import {
+  FakeAudioContext,
+  FakeFrames,
+  FakeHaptics,
+  FakeLifecycle,
+  type FakeAudioOptions,
+} from '../../../../packages/testkit/src/index';
+import { FuryAudio } from '../../src/audio/audio';
+
+const BOTH = { music: true, effects: true };
+
+async function stage(options: Partial<FakeAudioOptions> = {}) {
+  const frames = new FakeFrames(9000);
+  const context = new FakeAudioContext({ page: frames, ...options });
+  const engine = new AudioEngine({
+    createContext: () => context,
+    budget: createBudget(DEVICE_BUDGETS.mobile),
+    voices: { music: 2, sfx: 16, ui: 4 },
+  });
+  const life = new FakeLifecycle();
+  const audio = new FuryAudio(engine, { frames, haptics: new FakeHaptics() });
+  await engine.sounds.decode('main', new Uint8Array(45 * context.sampleRate), {
+    use: 'music',
+    group: 'fury:music',
+  });
+  await engine.sounds.decode('ui-click', new Uint8Array(24000), {
+    use: 'effect',
+    group: 'fury:effects',
+  });
+  await context.settle();
+  const { menu } = audio;
+  const { device } = engine;
+  return { frames, context, engine, device, life, audio, menu };
+}
+
+for (const refusal of ['reject', 'wait'] as const) {
+  void test(`a browser set to ${refusal} before activation shows two tap prompts then one title theme and one click`, async () => {
+    const { audio, context, device, life, menu } = await stage({ refusal });
+    audio.setMix(BOTH);
+    const leave = menu.open(life);
+    await context.settle();
+    assert.deepEqual(menu.status.get(), { music: 'tap', effects: 'tap' });
+    assert.equal(context.started.length, 0);
+    context.gesture(() => {
+      device.unlock('touchend');
+      menu.press();
+    });
+    await context.settle();
+    assert.deepEqual(menu.status.get(), { music: 'on', effects: 'on' });
+    assert.deepEqual(
+      context
+        .live()
+        .map((s) => s.loop)
+        .sort((a, b) => Number(a) - Number(b)),
+      [false, true],
+    );
+    device.unlock('click');
+    audio.setMix(BOTH);
+    await context.settle();
+    assert.equal(context.started.length, 2);
+    leave();
+    assert.equal(context.started.find((s) => s.loop)?.stopAt, 0.5);
+  });
+}
+
+void test('an allowed title starts at the hook, loops for 45 seconds and never doubles up on tab restore', async () => {
+  const { audio, context, life, menu, frames } = await stage({
+    autoplay: 'allowed',
+  });
+  audio.setMix(BOTH);
+  const leave = menu.open(life);
+  await context.settle();
+  const theme = context.started[0];
+  assert.deepEqual(
+    [theme?.loop, theme?.loopStart, theme?.loopEnd, theme?.offset],
+    [true, 0, 45, 0],
+  );
+  frames.ms += 12000;
+  life.emit('hidden');
+  life.emit('pagehide');
+  frames.ms += 18000;
+  assert.equal(context.live().length, 0);
+  life.emit('restored');
+  life.emit('visible');
+  await context.settle();
+  assert.equal(context.started.length, 2);
+  assert.equal(context.live().length, 1);
+  leave();
+  life.emit('hidden');
+  life.emit('visible');
+  frames.ms += 500;
+  assert.equal(context.live().length, 0);
+  assert.equal(context.started.length, 2);
+});
+
+void test('saved channel choices survive activation, a browser interruption and a new mix from another tab', async () => {
+  const { audio, context, device, life, menu, frames } = await stage();
+  audio.setMix({ music: false, effects: true });
+  const leave = menu.open(life);
+  assert.deepEqual(menu.status.get(), { music: 'off', effects: 'tap' });
+  context.gesture(() => device.unlock('keydown'));
+  await context.settle();
+  assert.deepEqual(menu.status.get(), { music: 'off', effects: 'on' });
+  menu.press();
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [false],
+  );
+  frames.ms += 1000;
+  audio.setMix({ music: true, effects: false });
+  await context.settle();
+  menu.press();
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [true],
+  );
+  context.interrupt();
+  await context.settle();
+  assert.deepEqual(menu.status.get(), { music: 'tap', effects: 'off' });
+  context.endInterruption();
+  await context.settle();
+  assert.deepEqual(menu.status.get(), { music: 'on', effects: 'off' });
+  assert.equal(context.started.length, 2);
+  audio.setMix({ music: false, effects: false });
+  menu.press();
+  frames.ms += 500;
+  assert.equal(context.live().length, 0);
+  leave();
+});
+
+void test('a blocked click expires before a later gesture and closing the device retires both mixer lights', async () => {
+  const { audio, menu, device, context, life, frames } = await stage();
+  audio.setMix(BOTH);
+  const leave = menu.open(life);
+  menu.press();
+  frames.ms += 1000;
+  context.gesture(() => device.unlock('pointerup'));
+  await context.settle();
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [true],
+  );
+  await device.close();
+  assert.deepEqual(menu.status.get(), {
+    music: 'unavailable',
+    effects: 'unavailable',
+  });
+  leave();
+});
+
+void test('a paused menu click leaves the fight silent and the first resumed frame starts the loop on the held beat', async () => {
+  const { audio, context, device, menu, frames } = await stage({
+    autoplay: 'allowed',
+  });
+  audio.setMix(BOTH);
+  audio.music.cue('main', 1, 0);
+  audio.music.begin();
+  frames.ms += 12200;
+  audio.music.follow(12.2);
+  const paused = device.suspend();
+  context.gesture(() => menu.press());
+  await paused;
+  await context.settle();
+  frames.ms += 600;
+  assert.equal(context.live().length, 0);
+  menu.press();
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [false],
+  );
+  assert.equal(context.started.filter((s) => !s.loop).length, 2);
+  frames.ms += 3000;
+  audio.music.follow(12.2);
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [true],
+  );
+  assert.equal(Math.round((context.started.at(-1)?.offset ?? 0) * 100), 1220);
+});
+
+void test('leaving a paused fight with both channels muted still lets one music gesture start the theme alone', async () => {
+  const { audio, menu, device, context, life } = await stage();
+  audio.setMix({ music: false, effects: false });
+  context.gesture(() => device.unlock('click'));
+  await context.settle();
+  await device.suspend();
+  const leave = menu.open(life);
+  await context.settle();
+  assert.deepEqual(menu.status.get(), { music: 'off', effects: 'off' });
+  context.gesture(() => {
+    device.unlock('pointerdown');
+    audio.setMix({ music: true, effects: false });
+    menu.press();
+  });
+  await context.settle();
+  assert.deepEqual(menu.status.get(), { music: 'on', effects: 'off' });
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [true],
+  );
+  leave();
+});

@@ -43,7 +43,7 @@ const CORE = [
   {
     id: 'beans',
     name: 'Bean Propulsion',
-    blurb: 'Farts on the beat. Lethal at range. A whiff lets one rip too.',
+    blurb: 'Farts at range. A whiff lets one rip too.',
     apply: (m: Mods) => {
       m.beans = true;
     },
@@ -195,7 +195,7 @@ const CORE = [
   {
     id: 'honk',
     name: 'Guard Goose',
-    blurb: 'Bites the next thing that would hurt you. Recharges.',
+    blurb: 'Bites the next bastard who tries to hit you.',
     apply: () => {},
   },
   {
@@ -222,6 +222,12 @@ export function perkDef(perk: PerkId) {
   const found = PERKS.find((entry) => entry.id === perk);
   if (!found) throw new Error('Unknown perk ' + perk);
   return found;
+}
+
+/** The same mark follows the machine from the prize ticket to the arena. */
+export function perkName(id: PerkId, level: number) {
+  const name = perkDef(id).name;
+  return level > 1 ? name + ' MK' + level : name;
 }
 
 /** Folds every held perk into one set of modifiers. */

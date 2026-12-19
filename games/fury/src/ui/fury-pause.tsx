@@ -1,3 +1,4 @@
+import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { pauseTip } from '../content/quips';
@@ -85,9 +86,8 @@ function Pockets({
 }) {
   if (!items.length) return null;
   return (
-    <button
+    <MenuButton
       className="fury-button fury-pockets"
-      type="button"
       aria-haspopup="dialog"
       onClick={open}
     >
@@ -104,7 +104,7 @@ function Pockets({
       </i>
       Gear ×{items.length}
       <TitleGlyph name="next" />
-    </button>
+    </MenuButton>
   );
 }
 
@@ -128,46 +128,43 @@ export function FuryPause({
       <div className="fury-timeout">
         <BreakTime state={state} />
         <div className="fury-break">
-          <button
+          <MenuButton
             ref={resume}
-            type="button"
             className="fury-button fury-play"
             onClick={onResume}
           >
             <TitleGlyph name="play" />
             Back to the violence
-          </button>
+          </MenuButton>
           <div className="fury-guides">
-            <button
-              type="button"
+            <MenuButton
               className="fury-button"
               aria-haspopup="dialog"
               onClick={() => setHelp('controls')}
             >
               <TitleGlyph name="controls" />
               Controls
-            </button>
+            </MenuButton>
             {state.muts.length > 0 && (
-              <button
-                type="button"
+              <MenuButton
                 className="fury-button fury-rules"
                 aria-haspopup="dialog"
                 onClick={() => setHelp('madness')}
               >
                 <TitleGlyph name="skull" />
                 Madness ×{state.muts.length}
-              </button>
+              </MenuButton>
             )}
           </div>
           <Pockets items={items} open={() => setHelp('gear')} />
-          <button type="button" className="fury-button" onClick={onRestart}>
+          <MenuButton className="fury-button" onClick={onRestart}>
             <TitleGlyph name="restart" />
             Start this level over
-          </button>
-          <button type="button" className="fury-flee" onClick={onQuit}>
+          </MenuButton>
+          <MenuButton className="fury-flee" onClick={onQuit}>
             <TitleGlyph name="exit" />
             Flee to the title
-          </button>
+          </MenuButton>
         </div>
       </div>
       {help === 'controls' && <FuryControls device={device} onBack={back} />}

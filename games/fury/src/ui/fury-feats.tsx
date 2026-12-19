@@ -1,3 +1,4 @@
+import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FEATS, featsNamed } from '../sim/gear/feats';
 import { bestGrade, gradeId, SOUVENIRS, souvenirsIn } from '../sim/gear/tour';
@@ -178,16 +179,11 @@ export function FuryFeats({ earned, onClose }: SheetProps) {
       <header>
         <div className="fury-docket">
           <Suspect done={done} />
-          <button
-            type="button"
-            className="fury-button fury-play"
-            onClick={onClose}
-          >
+          <MenuButton className="fury-button fury-play" onClick={onClose}>
             Back
-          </button>
+          </MenuButton>
           <fieldset aria-label="Records">
-            <button
-              type="button"
+            <MenuButton
               aria-pressed={page === 'Souvenirs'}
               onClick={() => setPage('Souvenirs')}
             >
@@ -195,9 +191,8 @@ export function FuryFeats({ earned, onClose }: SheetProps) {
               <b>
                 {souvenirsIn(earned).length}/{REALMS.length}
               </b>
-            </button>
-            <button
-              type="button"
+            </MenuButton>
+            <MenuButton
               aria-pressed={page === 'Offences'}
               onClick={() => setPage('Offences')}
             >
@@ -205,7 +200,7 @@ export function FuryFeats({ earned, onClose }: SheetProps) {
               <b>
                 {done}/{FEATS.length}
               </b>
-            </button>
+            </MenuButton>
           </fieldset>
         </div>
       </header>

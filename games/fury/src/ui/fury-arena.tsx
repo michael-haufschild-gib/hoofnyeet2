@@ -1,3 +1,4 @@
+import { MenuButton } from './paper/button';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   extendKiln,
@@ -246,14 +247,13 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
     );
   if (ui.phase === 'dead') return null;
   return (
-    <button
-      type="button"
+    <MenuButton
       className="fury-pause"
       onClick={() => run.pause()}
       aria-label="Pause"
     >
       <TitleGlyph name="pause" />
-    </button>
+    </MenuButton>
   );
 }
 

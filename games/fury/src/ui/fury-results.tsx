@@ -1,3 +1,4 @@
+import { MenuButton } from './paper/button';
 import {
   useLayoutEffect,
   useRef,
@@ -159,8 +160,7 @@ function Retry({ state, onAgain }: Pick<ResultsProps, 'state' | 'onAgain'>) {
   const taken = useRef(false);
   useLayoutEffect(() => button.current?.focus({ preventScroll: true }), []);
   return (
-    <button
-      type="button"
+    <MenuButton
       className="fury-button fury-play"
       ref={button}
       onPointerDown={(event) => {
@@ -172,8 +172,10 @@ function Retry({ state, onAgain }: Pick<ResultsProps, 'state' | 'onAgain'>) {
       onKeyDown={(event) => guardKey(event, down)}
       onKeyUp={(event) => guardKey(event, down)}
       onClick={(event) => {
-        if (taken.current || (event.detail > 0 && down.current !== 'pointer'))
+        if (taken.current || (event.detail > 0 && down.current !== 'pointer')) {
+          event.preventDefault();
           return;
+        }
         taken.current = true;
         onAgain();
       }}
@@ -182,7 +184,7 @@ function Retry({ state, onAgain }: Pick<ResultsProps, 'state' | 'onAgain'>) {
       <span>
         Again<small>level {state.stop + 1}, perks and all</small>
       </span>
-    </button>
+    </MenuButton>
   );
 }
 
@@ -221,9 +223,9 @@ export function FuryResults({
         <div className="fury-repeat">
           <Retry state={state} onAgain={onAgain} />
           {report ? (
-            <button type="button" className="fury-button" onClick={onTitle}>
+            <MenuButton className="fury-button" onClick={onTitle}>
               Title
-            </button>
+            </MenuButton>
           ) : (
             <span className="fury-stub">
               <small>Score</small>

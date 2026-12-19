@@ -192,8 +192,9 @@ export class GpuScopeNode<Id extends string> implements GpuScope<Id> {
 
   target(spec: TargetSpec): RenderTexture {
     const texture = RenderTexture.create({
-      width: spec.w,
-      height: spec.h,
+      // Match Pixi's resize rounding even on the first allocation of a scaled target.
+      width: Math.max(1, Math.round(spec.w)),
+      height: Math.max(1, Math.round(spec.h)),
       label: spec.label,
     });
     texture.source.autoGarbageCollect = false;
@@ -218,7 +219,10 @@ export class GpuScopeNode<Id extends string> implements GpuScope<Id> {
   ownBytes(): number {
     let total = 0;
     for (const owner of this.owners) total += owner.bytes();
-    for (const { spec } of this.targets) total += spec.w * spec.h * 4;
+    for (const { texture } of this.targets) {
+      const { pixelWidth, pixelHeight } = texture.source;
+      total += pixelWidth * pixelHeight * 4;
+    }
     return total;
   }
 

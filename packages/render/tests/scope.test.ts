@@ -148,3 +148,26 @@ void test('an owner handed to a disposed scope is freed at once and never restor
   assert.deepEqual([late.counts.restores, host.state], [0, 'ready']);
   host.dispose();
 });
+
+void test('a scaled stain strip allocates whole texels and fit counts the actual backing store', async () => {
+  const { host, budget } = await openHost();
+  const scope = host.scope('level');
+  const strip = scope.target({
+    w: 1800 * 1.1,
+    h: 150 * 1.1,
+    label: 'blood',
+    redraw: () => undefined,
+  });
+  host.fit();
+  assert.deepEqual(
+    [strip.source.pixelWidth, strip.source.pixelHeight],
+    [1980, 165],
+  );
+  assert.equal(budget.used('gpu'), 1980 * 165 * 4);
+  strip.resize(123, 99, 2);
+  host.fit();
+  assert.equal(budget.used('gpu'), 246 * 198 * 4);
+  scope.dispose();
+  assert.equal(budget.used('gpu'), 0);
+  host.dispose();
+});

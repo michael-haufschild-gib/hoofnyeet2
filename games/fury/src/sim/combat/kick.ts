@@ -337,14 +337,19 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   noteKick(s, side, grade);
 }
 
-/**
- * A tap on a leg that is still busy waits briefly for it. A kick that spare
- * eyes are holding back stays as it is: a second tap on its side changes
- * nothing.
- */
+/** A fresh press can release the held kick early. Its original charge predates any newly armed AUTO. */
+function interruptHold(s: FuryState, side: Side) {
+  if (s.phase === 'clear' || bossFightOver(s)) return;
+  const first = nearest(s, side);
+  if (!first || bystander(first)) return;
+  s.pony.queued[side] = null;
+  connect(s, side, first);
+}
+
+/** Only a recovering leg needs a new buffer. Spare Eyes already owns its tap. */
 function tapWhileLocked(s: FuryState, side: Side, free: boolean) {
   const queued = s.pony.queued;
-  if (queued[side]?.bided) return;
+  if (queued[side]?.bided) return interruptHold(s, side);
   const next: WaitingKick = { until: s.time + BUFFER, bided: false };
   if (s.meter.armed) next.weapon = s.meter.weapon;
   if (free) next.free = true;

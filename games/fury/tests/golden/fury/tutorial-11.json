@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 44,
+    "rules": 45,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 44,
-      "from": 43,
-      "reason": "Bring the fight into view sooner after level three, extend both lanes before the boss, reserve AUTO for visible victims and reward landed kicks with faster recovery.",
+      "rules": 45,
+      "from": 44,
+      "reason": "Let a fresh press release a kick held by Spare Eyes when a threat is already within reach. Preserve normal recovery and keep an AUTO earned by the other leg.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 43,
+        "baselineRules": 44,
         "rows": 72,
         "outside": []
       }

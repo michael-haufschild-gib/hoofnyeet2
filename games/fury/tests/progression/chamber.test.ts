@@ -193,3 +193,81 @@ void test('a previous tick still puts Spare Eyes into recovery when the other le
   assert.equal(s.tally.hits, 1);
   assert.equal(s.tally.whiffs, 1);
 });
+
+/** A walker is just within Spare Eyes' patience. A fast dive cuts in front for ticks 3 through 39. */
+function interceptedLeg(side: -1 | 1) {
+  const s = createFury({ seed: 11, perks: ['eyes'] });
+  s.phase = 'wave';
+  marchingSheep(s, 0.487, side);
+  const bird = marchingSheep(s, 0.055, side);
+  bird.path = { type: 'swoop' };
+  bird.kind = 'flyer';
+  bird.actor = 'airliner';
+  bird.v = 840;
+  const key = side === 1 ? 'R' : 'L';
+  playButtons(s, key);
+  assert.equal(s.pony.queued[side]?.bided, true);
+  return { s, bird, key } as const;
+}
+
+void test('a second tap during Spare Eyes can catch the diving flyer on all 37 reachable ticks on either side', () => {
+  for (const side of [-1, 1] as const) {
+    for (let at = 3; at <= 39; at++) {
+      const { s, bird, key } = interceptedLeg(side);
+      while (s.step < at - 1) playButtons(s);
+      const now = playButtons(s, key);
+      assert.equal(
+        now.find((e) => e.type === 'hit')?.uid,
+        bird.uid,
+        'tick ' + at,
+      );
+      assert.equal(s.pony.queued[side], null);
+      if (at === 16) assert.equal(s.pony.lastKick.grade, 'perfect');
+      while (s.step <= 40) playButtons(s);
+      assert.equal(s.tally.hits, 1);
+      assert.equal(s.tally.hurts, 0);
+      assert.equal(s.tally.whiffs, 0);
+    }
+  }
+});
+
+void test('a repeated press before the dive is in reach keeps the original hold until the walker arrives', () => {
+  const { s, key, bird } = interceptedLeg(-1);
+  const until = s.pony.locks[-1];
+  playButtons(s, key);
+  assert.equal(s.pony.locks[-1], until);
+  assert.equal(s.pony.queued[-1]?.bided, true);
+  while (s.step < 38) playButtons(s);
+  assert.equal(playButtons(s).find((e) => e.type === 'hurt')?.uid, bird.uid);
+  const release = playButtons(s, key);
+  assert.equal(release.filter((e) => e.type === 'kick').length, 1);
+  assert.equal(s.pony.queued[-1]?.bided, false);
+});
+
+void test('an early catch with Spare Eyes protects the AUTO earned during the hold on the other leg', () => {
+  const { s, bird } = interceptedLeg(1);
+  s.meter.meter = 0.999;
+  marchingSheep(s, 0, -1);
+  playButtons(s, 'L');
+  assert.equal(s.meter.armed, true);
+  const swing = playButtons(s, 'R');
+  assert.equal(swing.find((e) => e.type === 'hit')?.uid, bird.uid);
+  assert.equal(s.meter.armed, true);
+  assert.equal(s.meter.used, 0);
+  assert.equal(s.pony.queued[1], null);
+});
+
+void test('a bank or a VIP inside a held leg never steals the early kick from the walking target', () => {
+  for (const kind of ['vip', 'pinata'] as const) {
+    const { s, bird, key } = interceptedLeg(1);
+    bird.kind = kind;
+    while (s.step < 15) playButtons(s);
+    const events = playButtons(s, key);
+    assert.equal(
+      events.some((e) => e.type === 'kick'),
+      false,
+    );
+    assert.equal(s.pony.queued[1]?.bided, true);
+    assert.equal(s.tally.hits, 0);
+  }
+});

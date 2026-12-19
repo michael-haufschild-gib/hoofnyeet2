@@ -19,10 +19,15 @@ import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
 
 /** The bank groups Fury's sounds are held for: no catalog names them, so no budget evicts the effects. */
-type FuryGroup = 'fury:effects' | 'fury:music';
+type FuryGroup = 'fury:effects' | 'fury:music' | 'fury:title';
 
 function isTrack(id: AudioId): id is TrackId {
   return Object.hasOwn(TRACKS, id);
+}
+
+function ownerOf(id: AudioId): FuryGroup {
+  if (id === 'main') return 'fury:title';
+  return isTrack(id) ? 'fury:music' : 'fury:effects';
 }
 
 /** Fury's sounds are files no catalog lists yet: the loader fetches them by path. */
@@ -128,6 +133,7 @@ export class FuryAudio {
     this.music.dispose();
     this.engine.sounds.release('fury:effects');
     this.engine.sounds.release('fury:music');
+    this.engine.sounds.release('fury:title');
   }
 
   private fetch(id: AudioId): Promise<void> {
@@ -154,6 +160,8 @@ export class FuryAudio {
    * not. The loader lets go of the file once the bank has decoded it.
    */
   private async decode(id: AudioId): Promise<string | null> {
+    // A tooling preload may also ask for main without a title on screen.
+    const theme = id === 'main' && this.menu.wantsTheme;
     const path = furyMediaPath(`/audio/${id}.mp3`);
     const owner = {};
     try {
@@ -164,12 +172,15 @@ export class FuryAudio {
       const bytes = this.files.encoded(path);
       if (fetched.outcome !== 'loaded' || bytes === null)
         return missing(fetched);
-      const music = isTrack(id);
-      const group: FuryGroup = music ? 'fury:music' : 'fury:effects';
+      if (theme && !this.menu.wantsTheme) return null;
       const decoded = await this.engine.sounds.decode(id, bytes, {
-        group,
-        use: music ? 'music' : 'effect',
+        group: ownerOf(id),
+        use: isTrack(id) ? 'music' : 'effect',
       });
+      // Web Audio cannot cancel a decode already in progress. A late 45 s
+      // theme must not outlive the title alongside two pinned game loops.
+      if (theme && !this.menu.wantsTheme)
+        this.engine.sounds.release('fury:title');
       return decoded.ok ? null : decoded.error;
     } finally {
       this.files.release(owner);

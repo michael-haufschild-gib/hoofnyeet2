@@ -79,6 +79,11 @@ export class FuryMenuSound {
     };
   }
 
+  /** A hidden tab may return to the same title. Playing a round or muting retires its outstanding request. */
+  get wantsTheme() {
+    return this.title !== null && this.mix.music;
+  }
+
   /** Apply a local or cross-tab choice without turning a playback restriction into a mute. */
   setMix({ music, effects }: FuryMix) {
     const changed = this.mix.music !== music;

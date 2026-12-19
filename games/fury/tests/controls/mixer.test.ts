@@ -207,3 +207,54 @@ void test('leaving a paused fight with both channels muted still lets one music 
   );
   leave();
 });
+
+for (const late of ['download', 'decode'] as const) {
+  void test(`Play during the title ${late} keeps only the fight tracks, and Quit plays a fresh theme`, async (t) => {
+    const { context, engine, life, menu, audio } = await stage({
+      autoplay: 'allowed',
+    });
+    const { sounds } = engine;
+    sounds.release('fury:music');
+    for (const id of ['farm', 'boss-act1'])
+      await sounds.decode(id, new Uint8Array(30 * context.sampleRate), {
+        group: 'fury:music',
+        use: 'music',
+      });
+    let started = false;
+    const launch = (when: 'download' | 'decode') => {
+      if (when !== late || started) return;
+      started = true;
+      leave();
+      audio.pin(['farm', 'boss-act1']);
+    };
+    t.mock.method(globalThis, 'fetch', async () => {
+      await Promise.resolve();
+      launch('download');
+      return new Response(new Uint8Array(45 * context.sampleRate));
+    });
+    const decode = context.decodeAudioData.bind(context);
+    const decodes: number[] = [];
+    context.decodeAudioData = (bytes) => {
+      decodes.push(bytes.byteLength);
+      launch('decode');
+      return decode(bytes);
+    };
+    const leave = menu.open(life);
+    await audio.load(['main']);
+    assert.equal(sounds.buffer('main')?.duration ?? 0, 0);
+    assert.deepEqual(
+      decodes,
+      late === 'download' ? [] : [45 * context.sampleRate],
+    );
+    assert.equal(sounds.buffer('farm')?.duration, 30);
+    assert.equal(sounds.buffer('boss-act1')?.duration, 30);
+    assert.equal(audio.failures.size, 0);
+    const quit = menu.open(life);
+    await audio.load(['main']);
+    await context.settle();
+    assert.equal(sounds.buffer('main')?.duration, 45);
+    assert.equal(menu.status.get().music, 'on');
+    assert.equal(context.live().filter((node) => node.loop).length, 1);
+    quit();
+  });
+}

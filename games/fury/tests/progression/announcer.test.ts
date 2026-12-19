@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { LEGACY_MAX_DT } from '../../../../packages/host/src/index';
+import { STEP } from '../../src/sim/tuning';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { startRampage } from '../../src/sim/combat/slay';
 import { WAVES } from '../../src/sim/content/realms';
@@ -47,7 +49,7 @@ function audience() {
       tag: quiet,
       radar: { clock: quiet },
       props: { smash: () => [] },
-      crowd: { splash: quiet, rave: quiet },
+      crowd: { splash: quiet, rave: quiet, cheer: quiet },
     },
     cast: {
       blows: new Blows(),
@@ -317,4 +319,47 @@ void test('when a new rule replaces the lap opener at the same count, the announ
   directShow(show, s, { type: 'phase', phase: 'intro' });
   assert.equal(cards.at(-1)?.title, 'LOW GRAVITY');
   assert.equal(cards.at(-1)?.sub, 'BODIES TAKE THEIR TIME');
+});
+
+void test('the last Riverdance heel clears a live spin through an irregular frame and both moves keep their own first tick', (t) => {
+  const { show, cues } = audience();
+  const stunts = new Stunts(show.art.common('sprites/straightLeg'));
+  show.stunts = stunts;
+  t.after(() => stunts.clear());
+  const s = furySim.create({ seed: 11 }, []);
+  s.phase = 'wave';
+  const frame = (ticks: number, id?: 'riverdance' | 'nado') => {
+    s.step += ticks;
+    if (id) directShow(show, s, { type: 'trick', id, side: 1 });
+    const dt = Math.min(LEGACY_MAX_DT, ticks * STEP);
+    stunts.update(dt, dt, s);
+  };
+  frame(0);
+  frame(10, 'riverdance');
+  const first = stunts.view.children[0];
+  if (!first) throw new Error('Missing chorus');
+  assert.equal(Math.round(first.y), -860);
+  const irregular = [10, 8, 4, 9, 5, 8, 7, 5, 8, 7, 9];
+  for (const ticks of [...irregular, ...irregular]) frame(ticks);
+  assert.equal(stunts.view.children.length, 8);
+  assert.equal(Math.round(first.alpha * 100), 63);
+  const y = first.y;
+  frame(0);
+  assert.equal(first.y, y);
+  frame(10);
+  frame(8, 'nado');
+  assert.equal(stunts.view.children.length, 9);
+  frame(3);
+  assert.equal(stunts.view.children.length, 1);
+  assert.equal(first.destroyed, true);
+  frame(91);
+  assert.equal(stunts.view.children.length, 1);
+  frame(2);
+  assert.equal(stunts.view.children.length, 0);
+  assert.deepEqual(cues, [
+    'riverdance-gallop',
+    'riverdance-applause',
+    'nado-wind',
+    'nado-suck',
+  ]);
 });

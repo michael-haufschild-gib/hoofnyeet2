@@ -319,7 +319,7 @@ export class FurySession {
       if (cue !== null) show.cues.play(cue);
     }
     const beat = curtainDelta(s, this.stage.closingAge, dt);
-    show.stunts.update(dt, beat);
+    show.stunts.update(dt, beat, s);
     show.tape.update(s, layout, dt);
     show.gizmos.update(s, dt);
     show.extras.update(beat);

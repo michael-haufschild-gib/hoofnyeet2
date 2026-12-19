@@ -239,12 +239,11 @@ export class PonyPortrait {
     if (!this.whiskers.visible) return;
     const settle = ease.smoothstep((progress - 0.23) / 0.17);
     const whisk = this.whiskers;
-    whisk.position.set(
-      24 - (1 - settle) * 26,
-      6 - (1 - settle) * 49 + Math.sin(26 * time),
-    );
+    // Spin below the chin so the tips are level before they reach the smile.
+    const rise = 1 - settle;
+    whisk.position.set(24 - rise * 26, 6 + rise * 49 + Math.sin(26 * time));
     whisk.rotation =
-      Math.PI * 2 * (1 - settle) - 0.09 + 0.11 * Math.sin(21 * time);
+      Math.PI * 2 * rise * rise - 0.09 + 0.11 * Math.sin(21 * time);
     whisk.alpha = Math.min(1, settle * 3, (1 - progress) * 8);
   }
 

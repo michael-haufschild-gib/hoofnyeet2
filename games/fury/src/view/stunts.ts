@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import type { Side } from '../sim/types/types';
+import { STEP } from '../sim/tuning';
+import type { FuryState, Side } from '../sim/types/types';
 import { Acts } from './gear/acts';
 import { LEG_SIZE } from './pony/pivots';
 
@@ -33,6 +34,7 @@ export class Stunts {
   private readonly acts = new Acts(this.view);
   private readonly texture: Texture;
   private curtain = 0;
+  private step?: number;
 
   constructor(leg: Texture) {
     this.texture = leg;
@@ -78,7 +80,8 @@ export class Stunts {
   }
 
   /** Lift the outgoing company together. A new Riverdance still gets its full run. */
-  liftChorus() {
+  liftChorus(tick: number) {
+    this.advanceTo(tick - 1);
     this.curtain++;
   }
 
@@ -104,13 +107,24 @@ export class Stunts {
     }
   }
 
+  /** Live tricks follow their earning taps even when the frame is longer than the physics cap. */
+  advanceTo(tick: number) {
+    const elapsed = tick - (this.step ?? tick);
+    this.step = tick;
+    if (elapsed > 0) this.acts.update(elapsed * STEP);
+  }
+
   /** Keep the first contact frame, then catch up to the judges if physics caps a long frame. */
-  update(dt: number, curtain = dt) {
+  update(dt: number, curtain = dt, s?: FuryState) {
+    if (s && s.phase !== 'clear' && s.phase !== 'dead')
+      return this.advanceTo(s.step);
+    this.step = undefined;
     this.acts.update(Math.max(dt, curtain));
   }
 
   /** Strikes the set between levels. */
   clear() {
+    this.step = undefined;
     this.acts.clear();
   }
 }

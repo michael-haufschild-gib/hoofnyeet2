@@ -6,6 +6,8 @@ import { STEP } from '../../src/sim/tuning';
 import { FuryArt } from '../../src/view/art';
 import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
+import { contactStage } from '../support/contacts';
+import { shoeTip } from './shoe-tip';
 import { shaderCanvas } from '../support/shader-canvas';
 
 function sitter(t: TestContext) {
@@ -123,9 +125,15 @@ void test('a paid juggle gets a wink while flipping a shield alone cannot, and a
     y: 0,
   });
   assert.equal(draw(22), 'face:wink');
-  assert.equal(draw(64), 'face:smirk');
+  assert.equal(draw(46), 'face:smirk');
   const whiskers = part('moustache');
   assert.equal(whiskers.visible, true);
+  assert.ok(whiskers.y > 24);
+  draw(52);
+  assert.ok(whiskers.y > 8 && whiskers.y < 11);
+  assert.ok(Math.abs(whiskers.rotation) < 0.02);
+  assert.equal(draw(64), 'face:smirk');
+  assert.equal(whiskers.x, 24);
   const before = whiskers.y;
   draw(83);
   assert.ok(Math.abs(whiskers.y - before) > 0.45);
@@ -169,4 +177,73 @@ void test('Buttercup looks at the entering chipper and immediately wheels around
   assert.equal(pony.view.scale.x, 1);
   draw(149);
   assert.equal(pony.view.scale.x, 1);
+});
+
+void test('a wrung elephant squashes under the eyes, settles on the lip and launches from the same point after a turn', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, pony, part, draw } = sitter(t);
+    s.pony.aim = side === 1 ? -1 : 1;
+    pony.hurt(s, { type: 'hurt', uid: 7, side, actor: 'propeller', hearts: 2 });
+    assert.equal(draw(0), 'face:singed');
+    const guest = part('mouthful');
+    assert.deepEqual(
+      [guest.x, guest.y, Math.round(guest.height)],
+      [17, 20, 51],
+    );
+    draw(6);
+    assert.ok(guest.rotation > 0.72);
+    assert.equal(draw(32), 'face:spiral');
+    draw(56);
+    assert.deepEqual([guest.x, guest.y, guest.height], [26, 18, 40]);
+    assert.ok(guest.y - guest.height / 2 > -4.6);
+    draw(408);
+    assert.equal(guest.visible, true);
+    s.pony.aim = side;
+    s.pony.lastKick = { at: s.time, side, grade: 'good', y: 0 };
+    pony.kick(s, { type: 'kick', side, grade: 'good', d: 106, y: 0 });
+    assert.equal(draw(408), 'face:purse');
+    const shot = part('spitball');
+    const lip = guest.toGlobal({ x: 0, y: 0 });
+    const start = shot.toGlobal({ x: 0, y: 0 });
+    assert.deepEqual(
+      [guest.visible, shot.visible, pony.view.scale.x],
+      [false, true, -side],
+    );
+    assert.ok(Math.hypot(lip.x - start.x, lip.y - start.y) < 1e-5);
+  }
+});
+
+void test('an egg, stamp, plunger or goose sticks through an excused tap and lands on the first victim inside six ticks', (t) => {
+  for (const guest of ['panicEgg', 'stamp', 'plunger', 'goose'] as const) {
+    const { pony, s, cast, advance, draw } = contactStage(t);
+    marchingSheep(s, -0.32, -1).actor = guest;
+    draw();
+    const hurt = advance().find((ev) => ev.type === 'hurt');
+    assert.ok(hurt && hurt.actor === guest);
+    pony.hurt(s, hurt);
+    draw();
+    const stuck = pony.view.getChildByLabel('mouthful', true);
+    if (guest === 'stamp' || guest === 'plunger')
+      assert.equal(stuck?.rotation, 1.47);
+    const free = advance('L').find((ev) => ev.type === 'kick');
+    draw();
+    assert.equal(free?.grade, 'good');
+    assert.equal(free?.d, 0);
+    assert.equal(stuck?.visible, true);
+    const sheep = marchingSheep(s, s.time + STEP, 1);
+    draw();
+    advance('R');
+    for (let tick = 0; tick < 6; tick++) advance();
+    draw();
+    const spit = pony.view.getChildByLabel('spitball', true);
+    const mark = cast.where(sheep.uid);
+    const heel = cast.blows.point(sheep.uid);
+    if (!spit || !mark || !heel) throw new Error('Lost contact');
+    assert.equal(stuck?.visible, false);
+    assert.equal(spit.visible, true);
+    assert.ok(Math.abs(shoeTip(pony, 1).x - heel.x) < 1e-6);
+    assert.ok(Math.abs(spit.x * pony.view.scale.x - mark.x) < 1e-6);
+    pony.vanish(true);
+    assert.equal(spit.visible, false);
+  }
 });

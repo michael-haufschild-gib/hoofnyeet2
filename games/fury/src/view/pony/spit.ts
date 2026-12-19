@@ -18,9 +18,13 @@ type Kick = Extract<FuryEvent, { type: 'kick' }>;
 type Hurt = Extract<FuryEvent, { type: 'hurt' }>;
 
 function biteAngle(guest: Hurt['actor']) {
-  if (guest === 'stamp') return 1.47;
+  if (guest === 'stamp' || guest === 'plunger') return 1.47;
   if (guest === 'goose') return -0.65;
   return 0.22;
+}
+
+function fromChin(w: Float64Array, axis: number, x: number, y: number) {
+  return (w[axis + 4] ?? 0) + x * (w[axis] ?? 0) + y * (w[axis + 2] ?? 0);
 }
 
 /** A second, much smaller version of the offending party hangs from her lip. */
@@ -89,7 +93,9 @@ export class SpitTake {
     const squash = 1 - ease.smoothstep(age / 0.08);
     const spring = Math.sin(age * 34) * (1 - ease.smoothstep(age / 0.32));
     const width = 40 / Math.max(part.texture.width, part.texture.height);
-    part.position.set(33 - 9 * squash, 10 + 6 * spring);
+    // Pin the top of the catch to the lower lip so the stretched cell clears both eyes.
+    const droop = 2 * squash + 3 * spring * (1 - squash);
+    part.position.set(26 - 9 * squash, 18 + droop);
     part.rotation = this.tilt + 0.66 * spring;
     part.scale.set(width * (1 - 0.36 * squash), width * (1 + 0.28 * squash));
   }
@@ -113,6 +119,7 @@ export class SpitTake {
         new Sprite({ anchor: 0.5, label: 'spitball' }),
       );
       this.slug.texture = this.held.texture;
+      this.tilt = this.held.rotation;
       this.slug.visible = true;
       this.held.visible = false;
     }
@@ -150,11 +157,23 @@ export class SpitTake {
 
   private shoot(w: Float64Array, age: number, flip: Side) {
     const h = this.chin;
-    const x =
-      this.face * ((w[h + 4] ?? 0) + 31 * (w[h] ?? 1) + 5 * (w[h + 2] ?? 0));
-    const y = (w[h + 5] ?? 0) + 31 * (w[h + 1] ?? 0) + 5 * (w[h + 3] ?? 1);
-    if (this.shoe?.visible) this.hurl(this.shoe, age, flip, x, y);
-    if (this.slug?.visible) this.smack(this.slug, age, flip, x, y);
+    if (this.shoe?.visible)
+      this.hurl(
+        this.shoe,
+        age,
+        flip,
+        this.face * fromChin(w, h, 31, 5),
+        fromChin(w, h + 1, 31, 5),
+      );
+    const lip = this.held;
+    if (this.slug?.visible && lip)
+      this.smack(
+        this.slug,
+        age,
+        flip,
+        this.face * fromChin(w, h, lip.x, lip.y),
+        fromChin(w, h + 1, lip.x, lip.y),
+      );
   }
 
   /** The iron goes out the opposite end from the kick. Keep its last turn inside portrait. @hot */

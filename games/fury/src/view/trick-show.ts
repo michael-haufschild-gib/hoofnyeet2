@@ -62,5 +62,7 @@ export function stageTrick(show: Show, ev: Trick, tick: number) {
   show.ink.lunge(0.05);
   show.stage.zoomPunch(0.07);
   show.stage.shake(0.55);
+  // Only earlier acts ran before the tap, even when two tricks arrive between draws.
+  show.stunts.advanceTo(tick - 1);
   STAGING[ev.id](show, ev, tick);
 }

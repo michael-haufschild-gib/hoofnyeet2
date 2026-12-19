@@ -95,7 +95,7 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
 /** The first bill introduces a new hire or rule. The second foreshadows the opening volley. */
 export function billWave(show: Show, s: FuryState, ev: Opening) {
   if (!ev.boss) return announceWave(show, s, ev);
-  show.stunts.liftChorus();
+  show.stunts.liftChorus(s.step);
   const solar = sunStop(s.route, s.stop);
   show.arena.doom.down = solar;
   const [title, sub] = CHALLENGES[bossAt(s.route, s.stop).actor];

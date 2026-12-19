@@ -10,14 +10,15 @@ import type { VoicePlan } from './plan.ts';
 
 /**
  * A track as the catalog measured it (an AudioEntry with its id): the music
- * is `samples` long at `rate`, beat 1 on its first sample, and it loops
- * whole.
+ * is `samples` long at `rate`. The first beat can follow a recorded count-in.
  */
 export interface MusicMeta<Sound extends string = string> extends Pick<
   AudioEntry,
   'samples' | 'rate' | 'delaySamples' | 'paddingSamples'
 > {
   readonly sound: Sound;
+  /** First sample of the loop in the gapless file. Defaults to the beginning. */
+  readonly startSample?: number;
 }
 
 /** When and how fast a track plays: planMusic's second argument. */
@@ -75,7 +76,7 @@ export function wrapLoop(
  * `o.zeroS` and every loop after it lands on the grid: on the 'music' bus,
  * looping over the music alone, keyed `<sound>@<zeroS>`, so planning the
  * same cue again keeps the voice playing (AudioEngine.music). Planned
- * before its start, it starts then from the top; planned late (a late join,
+ * before its start, it skips any count-in. Planned late (a late join,
  * a reseek), it starts at `o.nowS` as far in as the music has got.
  */
 export function planMusic<Sound extends string>(
@@ -83,15 +84,23 @@ export function planMusic<Sound extends string>(
   o: MusicTiming,
 ): VoicePlan<Sound> {
   const leadS = musicLead(m, o.decodedS);
-  const loop: readonly [number, number] = [leadS, leadS + m.samples / m.rate];
-  const startSim = o.zeroS - leadS / o.rate;
+  const first = m.startSample ?? 0;
+  if (!Number.isInteger(first) || first < 0 || first >= m.samples)
+    throw new RangeError('The first beat must be a sample inside the track.');
+  const beatS = leadS + first / m.rate;
+  const loop: readonly [number, number] = [beatS, leadS + m.samples / m.rate];
+  // Decoder pre-roll is silent. A count-in may have music right up to beat one.
+  const offset = first === 0 ? 0 : beatS;
+  const startSim = o.zeroS - (beatS - offset) / o.rate;
   const late = o.nowS > startSim;
   return {
     sound: m.sound,
     cue: MUSIC_CUE,
     key: `${m.sound}@${o.zeroS}`,
     whenS: o.device(late ? o.nowS : startSim),
-    offsetS: late ? wrapLoop(leadS + (o.nowS - o.zeroS) * o.rate, loop) : 0,
+    offsetS: late
+      ? wrapLoop(beatS + (o.nowS - o.zeroS) * o.rate, loop)
+      : offset,
     bus: 'music',
     gain: 1,
     rate: o.rate,

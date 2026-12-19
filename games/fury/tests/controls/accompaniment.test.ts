@@ -31,7 +31,9 @@ void test('every arena and boss recording loops on one source through a full rou
     assert.equal(context.started.length, 1, sound);
     assert.equal(loop?.buffer, engine.sounds.buffer(sound));
     assert.equal(loop?.loop, true);
-    assert.equal(loop?.loopStart, 0);
+    const downbeat = sound === 'afterlife' ? 5 : 0;
+    assert.equal(loop?.loopStart, downbeat);
+    assert.equal(loop?.offset, downbeat);
     assert.equal(loop?.loopEnd, 30);
     assert.equal(loop?.playbackRate.value, rate);
     await engine.dispose();

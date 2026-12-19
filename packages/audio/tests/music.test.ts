@@ -111,3 +111,27 @@ void test('planMusic keys a track by sound and sim zero: the same cue planned ag
   );
   assert.equal(planMusic(farm, { ...timing, zeroS: 32.5 }).key, 'farm@32.5');
 });
+
+void test('a five second count-in is skipped on the first beat, every repeat and a fast late join under either decoder', () => {
+  const song = { ...farm, startSample: 220_500 };
+  for (const decodedS of [gaplessS, blindS]) {
+    const timing = { rate: 1.25, zeroS: 2, nowS: 0, decodedS, device };
+    const lead = decodedS === blindS ? leadS : 0;
+    const play = planMusic(song, timing);
+    assert.deepEqual(play.loop, [lead + 5, lead + 30]);
+    assert.equal(play.whenS, 12);
+    assert.equal(play.offsetS, lead + 5);
+    const late = planMusic(song, { ...timing, nowS: 45 });
+    assert.equal(late.whenS, 55);
+    assert.equal(us(late.offsetS), us(lead + 8.75));
+  }
+});
+
+void test('a count-in outside the recording cannot create a backwards or zero-length loop', () => {
+  const timing = { rate: 1, zeroS: 0, nowS: 0, decodedS: gaplessS, device };
+  for (const startSample of [-1, 0.5, farm.samples, farm.samples + 1])
+    assert.throws(
+      () => planMusic({ ...farm, startSample }, timing),
+      RangeError,
+    );
+});

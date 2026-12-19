@@ -24,7 +24,8 @@ export const FURY_TRACKS: Readonly<Record<TrackId, MusicMeta<TrackId>>> = {
   carnival: { sound: 'carnival', ...LOOP },
   office: { sound: 'office', ...LOOP },
   moon: { sound: 'moon', ...LOOP },
-  afterlife: { sound: 'afterlife', ...LOOP },
+  // The brush count-in lasts nine beats. The bass enters on sample 220500.
+  afterlife: { sound: 'afterlife', ...LOOP, startSample: 220_500 },
   'boss-act1': { sound: 'boss-act1', ...LOOP },
   'boss-act2': { sound: 'boss-act2', ...LOOP },
   'boss-act3': { sound: 'boss-act3', ...LOOP },

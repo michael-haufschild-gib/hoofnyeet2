@@ -149,7 +149,13 @@ async function begin(
     // The run claims the opening before any title cleanup can cancel it.
     const mobile = host.platform.deviceClass === 'mobile';
     const stage = mobile ? host.render.uploads.stageOpening : undefined;
-    const preparing = prepareFury(audio, options, stage, ticket.mark);
+    const preparing = prepareFury(
+      audio,
+      options,
+      stage,
+      ticket.mark,
+      host.render.scope('page'),
+    );
     show({ kind: 'run', plan, match: null, ticket });
     kit = await preparing;
     run = startFury(host, options, kit, plan.daily, clock, plan.replacing);

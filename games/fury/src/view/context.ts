@@ -1,6 +1,6 @@
 import { circuitLength } from '../sim/content/worlds';
 import { GADGETS, PERK_IDS } from '../sim/types/perk-ids';
-import type { DeepReadonly } from '../../../../packages/core/src/index';
+import type { DeepReadonly, Scope } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { AUDIO_IDS } from '../audio/ids';
 import {
@@ -56,9 +56,18 @@ export async function prepareFury(
   o: FuryOptions,
   stage?: RenderHost['trackPicture'],
   ready?: () => void,
+  page?: Scope,
 ): Promise<FuryKit> {
   const art = new FuryArt(audio.files, stage);
   const lettering = new AbortController();
+  // Until a run takes over, a failed renderer or an unmount can end the
+  // page while a response is still outstanding.
+  const cancel = () => {
+    if (lettering.signal.aborted) return;
+    lettering.abort();
+    art.dispose();
+  };
+  const leave = page?.onDispose(cancel);
   try {
     const [physics] = await Promise.all([
       loadPhysics(),
@@ -69,12 +78,13 @@ export async function prepareFury(
       nunito(audio, '700', lettering.signal),
       nunito(audio, '900', lettering.signal),
     ]);
+    lettering.signal.throwIfAborted();
     return { art, audio, physics, session: null };
   } catch (error) {
-    // The caller owns no kit yet. Abort other decodes before they acquire a texture.
-    lettering.abort();
-    art.dispose();
+    cancel();
     throw error;
+  } finally {
+    leave?.();
   }
 }
 

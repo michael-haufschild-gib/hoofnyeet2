@@ -3,6 +3,7 @@ import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import {
   createBudget,
+  createScope,
   DEVICE_BUDGETS,
 } from '../../../../packages/core/src/index';
 import { assembleHost } from '../../../../packages/host/src/index';
@@ -63,3 +64,38 @@ for (const quit of ['immediately', 'after GPU failure']) {
     assert.equal(audio.files.cpuBytesOf('image'), 0);
   });
 }
+
+void test('closing the page during launch cancels an unfinished icon and releases completed images before that response arrives', async (t) => {
+  const { audio } = await openingRoom(t, 128);
+  const page = createScope('page');
+  const fetch = globalThis.fetch;
+  const held: AbortSignal[] = [];
+  let release = () => {};
+  const waiting = new Promise<void>((go) => {
+    release = go;
+  });
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === '/arcade/gear/honey.webp' && init.signal) {
+      held.push(init.signal);
+      await waiting;
+    }
+    return fetch(url, init);
+  });
+  const kit = prepareFury(audio, { seed: 11 }, undefined, undefined, page);
+  await setImmediate();
+  const cached = audio.files.cpuBytesOf('image');
+  page.dispose();
+  const remaining = audio.files.cpuBytesOf('image');
+  const cancelled = held.map((signal) => signal.aborted);
+  release();
+  const outcome = await kit.then(
+    ({ art }) => {
+      art.dispose();
+      return 'ready';
+    },
+    (error: unknown) => (error instanceof Error ? error.name : 'other'),
+  );
+  assert.ok(cached > 65536);
+  assert.deepEqual(cancelled, [true]);
+  assert.deepEqual([remaining, outcome], [0, 'AbortError']);
+});

@@ -69,6 +69,7 @@ void test('the fire reaches the cap before the face billows and releases its buf
   assert.equal(face.visible, true);
   assert.ok(face.y < -190 && face.y > -310);
   assert.ok(column.height > startHeight + 310);
+  assert.equal(face.batched, true);
   const { geometry } = face;
   const vertices = geometry.getBuffer('aPosition');
   const at = new Float32Array(vertices.data);

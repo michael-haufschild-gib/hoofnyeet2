@@ -29,6 +29,7 @@ void test('@kiln/render may use core, assets and pixi.js, with DOM types, and ex
       'ParticleField',
       'PASS_GLSL',
       'PASS_VERTEX',
+      'reclaimLargeTargets',
       'RESTORE_POLICY',
       'TIER_PARTICLES',
       'unitQuad',

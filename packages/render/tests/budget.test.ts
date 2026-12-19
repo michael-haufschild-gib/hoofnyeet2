@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Sprite, TexturePool } from 'pixi.js';
 import { DEVICE_BUDGETS } from '../../core/src/index.ts';
+import { reclaimLargeTargets } from '../src/index.ts';
 import { pooledBytes, resolutionAt } from '../src/meter.ts';
 import { filePicture, mockTimers, openHost, outage } from './support/host.ts';
 
@@ -233,4 +234,25 @@ void test('a phone travel loader reclaims a large idle filter pool before the sk
   sky.release();
   sheet.release();
   host.dispose();
+});
+
+void test('a between-frame trim keeps the small pool, releases the full idle limit and leaves a borrowed texture alive', (t) => {
+  TexturePool.clear(true);
+  t.after(() => TexturePool.clear(true));
+  const small = TexturePool.getOptimalTexture({ width: 512, height: 1024 });
+  const wide = TexturePool.getOptimalTexture({ width: 2048, height: 1024 });
+  const active = TexturePool.getOptimalTexture({ width: 1536, height: 1536 });
+  TexturePool.returnTexture(small);
+  assert.equal(reclaimLargeTargets(), 2 * MB);
+  assert.equal(small.destroyed, false);
+  TexturePool.returnTexture(wide);
+  assert.equal(pooledBytes(), 10 * MB);
+  assert.equal(reclaimLargeTargets(), 0);
+  assert.equal(pooledBytes(), 0);
+  assert.deepEqual(
+    [small.destroyed, wide.destroyed, active.destroyed],
+    [true, true, false],
+  );
+  TexturePool.returnTexture(active);
+  assert.equal(active.destroyed, true);
 });

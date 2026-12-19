@@ -4,9 +4,11 @@
  * instructions for a new renderer.
  */
 
-import type { Tier } from '@kiln/core';
-import { type Container, RenderGroup, Texture } from 'pixi.js';
+import type { MemoryBudget, Tier } from '@kiln/core';
+import { type Container, RenderGroup, Texture, TexturePool } from 'pixi.js';
 import { poolBuckets } from './pixi-patches.ts';
+import type { ScopeTree } from './scope.ts';
+import { UPLOAD_POLICY } from './uploads.ts';
 
 /** One tier cheaper; tier 3 is the cheapest. */
 export const TIER_DOWN = {
@@ -42,6 +44,29 @@ export function pooledBytes(): number {
   let total = 0;
   for (const textures of poolBuckets()) total += listBytes(textures);
   return total;
+}
+
+/**
+ * Between draws, release an oversized idle pool before or after a full-screen
+ * pass or crossfade. Return the GPU bytes kept for reuse on the next draw.
+ */
+export function reclaimLargeTargets(): number {
+  const idle = pooledBytes();
+  if (idle < UPLOAD_POLICY.reclaimPoolBytes) return idle;
+  TexturePool.clear(true);
+  return 0;
+}
+
+/** Count active owners and returned targets together before admitting another stage. */
+export function measureGpu<Id extends string>(
+  budget: MemoryBudget,
+  scopes: ScopeTree<Id>,
+  overlap?: 'crossfade',
+): void {
+  for (const node of scopes.page.tree())
+    budget.hold(`render:${node.name}`, 'gpu', node.ownBytes());
+  const idle = overlap ? reclaimLargeTargets() : pooledBytes();
+  budget.hold('render:pool', 'gpu', idle);
 }
 
 /** GPU bytes of the textures in one pool list. */

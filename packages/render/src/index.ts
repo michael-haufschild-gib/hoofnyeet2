@@ -24,7 +24,8 @@
  * - Budgets: RenderHost.fit meters every scope, picture group and Pixi's
  *   texture pool on the page's @kiln/core#MemoryBudget, evicts the
  *   render side of its plan, and drops a quality tier when the GPU line
- *   stays over.
+ *   stays over. Between large passes, reclaimLargeTargets releases excess
+ *   idle render targets and reports how many bytes remain for reuse.
  * - Tiers: RenderHost.govern feeds @kiln/core#createGovernor; a tier costs
  *   resolution first (0.85×, 0.7×, then 1 CSS px), then passes (each
  *   pass's mode), then particles (TIER_PARTICLES, which each presenter
@@ -70,6 +71,7 @@ export {
 } from './labels.ts';
 export { type LayerOptions, type Layers } from './layers.ts';
 export { unitQuad, warmMesh } from './meshes.ts';
+export { reclaimLargeTargets } from './meter.ts';
 export {
   FADE_SHARE,
   ParticleField,

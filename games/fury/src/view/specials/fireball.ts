@@ -14,6 +14,8 @@ function inferno(art: FuryArt) {
     label: 'mushroom laugh',
   });
   const grid = face.geometry;
+  // The shared mesh shader otherwise holds this sheet past the end of the run.
+  grid.batchMode = 'batch';
   face.once('destroyed', () => grid.destroy(true));
   return face;
 }

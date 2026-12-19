@@ -1,3 +1,4 @@
+import type { RenderHost } from '../../../../../packages/render/src/index';
 import type { MemoryBudget } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../../../src/view/art';
 import { test } from '@playwright/test';
@@ -97,4 +98,61 @@ test('level 64 releases the Carnival cast before the two skies blend and finishe
   });
   expect([...files]).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('a level 67 tablet detonation reuses one full-screen surface and releases it when the paper closes', async ({
+  page,
+  context,
+}) => {
+  const seed = 11;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 66 };
+  const shot = recordFury(
+    { seed, resume },
+    perfectBot,
+    (s) =>
+      (s.meter.sweep.side === 0 && s.meter.sweep.until > s.time) ||
+      s.phase === 'pick',
+  );
+  expect(shot.state.phase).toBe('wave');
+  await prepare(context, {
+    save: { tutorialDone: true, runs: 3, run: resume },
+    boot: { seed, hold: true },
+  });
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  const taps = tapsIn(shot);
+  await seekTick(page, shot.end - 2, taps);
+  const targets = await page.evaluateHandle(() => {
+    const env = Reflect.get(Object(window.__kiln?.run), 'd');
+    const render: RenderHost = Reflect.get(env, 'render');
+    const gl = render.renderer.gl;
+    const images = new Set<WebGLTexture>();
+    const upload = gl.texImage2D.bind(gl);
+    Reflect.set(gl, 'texImage2D', (...args: unknown[]) => {
+      Reflect.apply(upload, gl, args);
+      if (args[8] !== null || args[1] !== 0) return;
+      if (
+        Number(args[3]) < gl.drawingBufferWidth ||
+        Number(args[4]) < gl.drawingBufferHeight
+      )
+        return;
+      images.add(gl.getParameter(gl.TEXTURE_BINDING_2D));
+    });
+    return () => ({
+      allocated: images.size,
+      resident: [...images].filter((target) => gl.isTexture(target)).length,
+    });
+  });
+  await seekTick(page, shot.end + 108, taps);
+  expect(await targets.evaluate((read) => read())).toEqual({
+    allocated: 1,
+    resident: 1,
+  });
+  await seekTick(page, shot.end + 190);
+  expect(await targets.evaluate((read) => read())).toEqual({
+    allocated: 1,
+    resident: 0,
+  });
+  await targets.dispose();
 });

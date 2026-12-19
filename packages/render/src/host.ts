@@ -17,7 +17,7 @@ import {
 import type { RenderHost, RenderHostOptions } from './host-types.ts';
 import { faceReady, LabelFont, type LabelFontSpec } from './labels.ts';
 import { type LayerOptions, type Layers, LayerSet } from './layers.ts';
-import { pooledBytes, rebuildGroups, resolutionAt } from './meter.ts';
+import { measureGpu, rebuildGroups, resolutionAt } from './meter.ts';
 import { Passes } from './passes.ts';
 import { PictureBank } from './pictures.ts';
 import { checkPatches } from './pixi-patches.ts';
@@ -91,7 +91,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
         drawable: () => this.drawable(),
         renderer: () => this.gpu.renderer,
         changed: () => this.invalidate(),
-        measure: (overlap) => this.measure(overlap),
+        measure: (overlap) => measureGpu(budget, this.scopes, overlap),
       },
       o.budget,
     );
@@ -193,20 +193,8 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.refit();
   }
 
-  private measure(overlap?: 'crossfade') {
-    const { budget } = this.o;
-    for (const node of this.scopes.page.tree())
-      budget.hold(`render:${node.name}`, 'gpu', node.ownBytes());
-    const idle = pooledBytes();
-    // A tablet can retain a full-size target from the finishing blow.
-    // Reuse smaller buckets, reclaim the large pool before decoding the next cast.
-    const reclaim = overlap && idle >= UPLOAD_POLICY.reclaimPoolBytes;
-    if (reclaim) TexturePool.clear(true);
-    budget.hold('render:pool', 'gpu', reclaim ? 0 : idle);
-  }
-
   fit(): BudgetPlan<string> {
-    this.measure();
+    measureGpu(this.o.budget, this.scopes);
     const plan = this.o.budget.plan();
     for (const group of plan.evict)
       if (this.isGroup(group) && this.uploads.resident(group))

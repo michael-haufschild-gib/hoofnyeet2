@@ -1,6 +1,7 @@
 import type { Filter, Texture } from 'pixi.js';
 import {
   definePass,
+  reclaimLargeTargets,
   unownedPass,
 } from '../../../../../packages/render/src/index';
 import { FIRE_HASH } from '../fx/fire-noise';
@@ -67,6 +68,8 @@ export class Rupture {
 
   /** Tears the screen open at a point given 0..1 across it. */
   fire(lodger: Texture, x: number, y: number) {
+    // Both shots in a volley can use the same full-screen target.
+    if (!this.filter.enabled) reclaimLargeTargets();
     this.filter.resources.uVisitor = lodger.source;
     this.at = { x, y };
     this.age = 0;
@@ -80,6 +83,7 @@ export class Rupture {
     const age = this.age;
     if (age >= LIFE) {
       this.filter.enabled = false;
+      reclaimLargeTargets();
       return;
     }
     const stay = 1 - ramp(0.11, 0.42, age);

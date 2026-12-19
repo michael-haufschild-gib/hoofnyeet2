@@ -8,27 +8,22 @@ import {
   scheduleChart,
   THROW_FROM,
 } from './chart/compose';
-import { ringHeal, stepContacts } from './combat/contact';
-import {
-  primeDetonation,
-  launchDetonation,
-  stepDetonation,
-} from './combat/detonation';
+import { ringHeal } from './combat/contact';
+import { resolveCombat } from './combat/volley';
 import { castResidents } from './chart/residents';
 import { seatRiders } from './chart/riders';
 import { sideshow } from './chart/sideshows';
 import { draws } from './draws';
 import { blankFury, checkpointOf, sturdiness, type FuryOptions } from './fresh';
 import { awardFeats } from './gear/feats';
-import { installGadget, stepGadgets } from './gear/gadgets';
+import { installGadget } from './gear/gadgets';
 import { recruitAt } from './gear/crew';
 import { mutatorsAt } from './gear/mutators';
 import { gradeLevel } from './gear/rank';
 import { twistChart } from './gear/twist';
-import { acceptsTap, releaseWaitingTaps, resolveTap } from './combat/kick';
-import { stepMissiles } from './combat/missiles';
+import { acceptsTap } from './combat/kick';
 import { approachOf, nextBeat } from './combat/paths';
-import { advanceEntrant, stepWind } from './combat/venue';
+import { advanceEntrant } from './combat/venue';
 import { isSprung } from './content/venues';
 import { bossTrack, lapRate, trackBeat, type TrackId } from './chart/music';
 import { modsFor, perkOffer } from './gear/perks';
@@ -42,10 +37,9 @@ import {
   WAVES,
 } from './content/realms';
 import type { ActorId } from './content/roster';
-import { enlist, stepScripts } from './combat/scripts';
-import { rampage, perkFired, startRampage } from './combat/slay';
-import { expireSpecial, fireSpecial, stepSpecial } from './combat/special';
-import { pickSuper, stepSuper } from './combat/supers';
+import { enlist } from './combat/scripts';
+import { perkFired, startRampage } from './combat/slay';
+import { pickSuper } from './combat/supers';
 import { SPAWN, STEP, STRIKE } from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
@@ -365,25 +359,6 @@ export function choosePerk(s: FuryState, index: number) {
   enter(s, 'travel');
 }
 
-function drainInbox(s: FuryState) {
-  const primed = primeDetonation(s);
-  releaseWaitingTaps(s);
-  if (s.inbox.length === 0) return;
-  const hits = s.tally.hits;
-  for (const button of s.inbox) {
-    if (button === 'S') fireSpecial(s);
-    else resolveTap(s, button);
-  }
-  s.inbox.length = 0;
-  if (primed && s.tally.hits > hits) launchDetonation(s);
-}
-
-function settleRampage(s: FuryState) {
-  if (s.meter.until === 0 || rampage(s)) return;
-  s.meter.until = 0;
-  s.events.push({ type: 'rampage', on: false });
-}
-
 /**
  * Advances the run by one fixed step. Events for the step are appended to
  * `s.events`; the caller drains them. A dead run no longer advances.
@@ -394,17 +369,7 @@ export function stepFury(s: FuryState) {
   s.time = s.step * STEP;
   spawnDue(s);
   for (const e of s.enemies) advanceEntrant(s, e);
-  expireSpecial(s);
-  drainInbox(s);
-  stepSpecial(s);
-  stepSuper(s);
-  stepMissiles(s);
-  stepGadgets(s);
-  stepScripts(s);
-  stepDetonation(s);
-  stepContacts(s);
-  if (s.wind) stepWind(s);
-  settleRampage(s);
+  resolveCombat(s);
   PHASES[s.phase](s);
   if (s.phase !== 'wave' && s.pony.flurry) delete s.pony.flurry;
 }

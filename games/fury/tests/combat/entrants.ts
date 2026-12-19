@@ -1,5 +1,7 @@
+import { furySim, type FuryAction } from '../../src/sim/def';
+import { SPECIAL_COST } from '../../src/sim/types/special';
 import { enlist } from '../../src/sim/combat/scripts';
-import type { FuryState, Side } from '../../src/sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../../src/sim/types/types';
 
 /** A plain charted sheep scheduled to reach the strike line at `at`. */
 export function marchingSheep(s: FuryState, at: number, side: Side) {
@@ -21,4 +23,20 @@ export function marchingSheep(s: FuryState, at: number, side: Side) {
     crossed: false,
     count: 0,
   });
+}
+
+/** A full bank with exactly this many previous paid launches. */
+export function chargedWave(uses = 0) {
+  const s = furySim.create({ seed: 11 }, []);
+  s.phase = 'wave';
+  s.tally.hits = (uses + 1) * SPECIAL_COST;
+  if (uses) s.tally.lastSpecial = { atHit: uses * SPECIAL_COST, uses };
+  return s;
+}
+
+/** All the actions and cues from a single clock tick, in controller order. */
+export function playButtons(s: FuryState, ...input: FuryAction[]) {
+  const events: FuryEvent[] = [];
+  furySim.step(s, input, events);
+  return events;
 }

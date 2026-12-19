@@ -38,7 +38,8 @@ void test('the gold wings cover the whole strike and its last 120 steps before f
   const { decor, art, part } = rehearsal(t);
   const shell = new SpecialGuard(decor, art);
   const s = furySim.create({ seed: 11 }, []);
-  s.phase = 'wave';
+  while (s.phase === 'intro') furySim.step(s, [], []);
+  assert.equal(s.phase, 'wave');
   s.tally.hits = 5;
   const guard = part('arse guard');
   assert.equal(guard.visible, false);

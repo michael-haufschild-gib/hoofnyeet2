@@ -1,6 +1,6 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { explode } from './blast';
-import { redeemSpecial } from './charge';
+import { creditSpecial, redeemSpecial } from './charge';
 import { scuff, sendWake } from './carry';
 import { knockBack, shoveQueueMember } from './paths';
 import {
@@ -299,6 +299,7 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   pony.lastKick = { at: s.time, side, grade, y: first.y };
   s.events.push({ type: 'kick', side, grade, d: first.d, y: first.y });
   growCombo(s);
+  creditSpecial(s);
   if (grade === 'perfect') s.tally.perfects += 1;
   // A cleave lands everywhere at once. Its own splash cannot steal a body
   // the same swing is about to launch.

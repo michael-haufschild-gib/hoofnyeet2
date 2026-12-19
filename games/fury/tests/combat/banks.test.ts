@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { specialReady } from '../../src/sim/combat/charge';
+import { specialReady, specialCharge } from '../../src/sim/combat/charge';
 import { sampleEnemy } from '../../src/sim/combat/paths';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { type FuryAction, furySim } from '../../src/sim/def';
@@ -75,12 +75,16 @@ void test('finishing a Hoofnado or Riverdance on a bank keeps the toss and kills
   }
 });
 
-void test('a special sweeping a lone piggybank refunds its charge and leaves the coins to earn', () => {
+void test('a lone piggybank keeps a special banked and leaves the coins to earn', () => {
   const { s, pig } = bank(1);
   s.tally.hits = 5;
-  play(s, 'S');
+  assert.deepEqual(
+    play(s, 'S').filter((e) => e.type === 'special'),
+    [],
+  );
   for (let t = 0; t < SPECIAL_TICKS.quake; t += 1) play(s);
-  assert.equal(specialReady(s), true);
+  assert.equal(specialCharge(s), 5);
+  assert.equal(specialReady(s), false);
   assert.equal(s.enemies.includes(pig), true);
   assert.equal(s.tally.coins, 0);
   assert.equal(s.tally.lastSpecial, undefined);

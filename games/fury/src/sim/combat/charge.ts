@@ -1,10 +1,35 @@
 import { SPECIAL_COST, type SpecialId } from '../types/special';
-import type { FuryState } from '../types/types';
+import type { FuryState, Note } from '../types/types';
+import { bystander } from './slay';
+import { isSprung } from '../content/venues';
 
-/** Only one attack can be saved. Holding it never changes the sequence. */
+function freshKicks(s: FuryState) {
+  const spent =
+    s.meter.special?.atHit ??
+    s.meter.guard?.atHit ??
+    s.tally.lastSpecial?.atHit ??
+    0;
+  return s.tally.hits - spent;
+}
+
+/** The last second of cover can still spend the original five. New kicks count separately. */
 export function specialCharge(s: FuryState) {
-  const spent = s.meter.special?.atHit ?? s.tally.lastSpecial?.atHit ?? 0;
-  return Math.min(SPECIAL_COST, s.tally.hits - spent);
+  return Math.min(SPECIAL_COST, freshKicks(s));
+}
+
+function hostile(e: Note) {
+  return !bystander(e) && !isSprung(e.actor);
+}
+
+/** The last boss takes the remaining escort off stage with it, including scheduled arrivals. */
+export function oppositionLeft(s: FuryState) {
+  if (s.phase === 'boss')
+    return s.enemies.some((e) => e.kind === 'boss' && e.hp > 0);
+  if (s.phase !== 'wave') return false;
+  return (
+    s.enemies.some((e) => !e.crossed && e.hp > 0 && hostile(e)) ||
+    s.chart.some(hostile)
+  );
 }
 
 // Paid casts, never raw presses. A move held through a level or an Again
@@ -45,16 +70,25 @@ export function nextSpecial(s: FuryState, ahead = 0) {
 /** A full bank waits through the bus ride and the boss announcement. */
 export function specialReady(s: FuryState) {
   return (
-    (s.phase === 'wave' || s.phase === 'boss') &&
     !s.meter.special &&
-    specialCharge(s) === SPECIAL_COST
+    s.meter.refundAtHit === undefined &&
+    specialCharge(s) === SPECIAL_COST &&
+    oppositionLeft(s)
   );
+}
+
+/** A fresh connection can also call the bank back from the crowd after a complete miss. */
+export function creditSpecial(s: FuryState) {
+  const returned = s.meter.refundAtHit !== undefined;
+  if (returned) delete s.meter.refundAtHit;
+  if (!s.meter.special && (returned || freshKicks(s) === SPECIAL_COST))
+    s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
 /** A single receipt covers the entire move, including a hit saved by its trailing guard. */
 export function redeemSpecial(s: FuryState, atHit: number) {
   const last = s.tally.lastSpecial;
-  if (last?.atHit === atHit) return false;
+  if (last && last.atHit >= atHit) return false;
   s.tally.lastSpecial = { atHit, uses: (last?.uses ?? 0) + 1 };
   return true;
 }

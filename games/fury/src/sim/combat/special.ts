@@ -1,7 +1,16 @@
-import type { SpecialAttack, SpecialId } from '../types/special';
+import {
+  SPECIAL_COST,
+  type SpecialAttack,
+  type SpecialId,
+} from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
 import { wound } from './blast';
-import { nextSpecial, redeemSpecial, specialReady } from './charge';
+import {
+  nextSpecial,
+  oppositionLeft,
+  redeemSpecial,
+  specialReady,
+} from './charge';
 import { kickable } from './kick';
 import { bystander } from './slay';
 import { kickShot } from './strike';
@@ -74,13 +83,32 @@ export function specialReach(id: SpecialId, t: number) {
   return EDGE[id](t);
 }
 
-/** Reserves a move without disturbing a kick, leg lock, streak, weapon or Rampage. */
-export function fireSpecial(s: FuryState) {
-  if (!specialReady(s)) return;
+/** The receipt belongs to the press even when another kick landed on the same tick. */
+export function fireSpecial(s: FuryState, atHit: number) {
+  if (!oppositionLeft(s)) return;
   const id = nextSpecial(s);
-  delete s.meter.guard;
-  s.meter.special = { id, startTick: s.step, atHit: s.tally.hits, caught: [] };
+  s.meter.special = { id, startTick: s.step, atHit, caught: [] };
   s.events.push({ type: 'special', stage: 'fire', id });
+}
+
+/**
+ * A rolling body or an automatic weapon can take the last target on this
+ * very tick. Keep any previous cover intact until the launch sticks.
+ */
+export function settleLaunch(s: FuryState) {
+  const move = s.meter.special;
+  if (!move || move.startTick !== s.step) return;
+  if (s.tally.lastSpecial?.atHit === move.atHit || oppositionLeft(s)) {
+    delete s.meter.guard;
+    return;
+  }
+  delete s.meter.special;
+  for (let i = s.events.length - 1; i >= 0; i--) {
+    const ev = s.events[i];
+    if (ev?.type !== 'special' || ev.stage !== 'fire') continue;
+    s.events.splice(i, 1);
+    return;
+  }
 }
 
 function inRange(s: FuryState, e: Enemy, id: SpecialId, reach: number) {
@@ -122,19 +150,50 @@ function clobber(s: FuryState, attack: SpecialAttack, e: Enemy) {
   );
 }
 
+/** A dry spin cannot restart itself on a vacant lane or replace a pending save. */
+function refund(s: FuryState) {
+  const waiting = s.meter.refundAtHit;
+  if (waiting === undefined) return;
+  if (s.phase === 'intro' || s.phase === 'clear') {
+    delete s.meter.refundAtHit;
+    return;
+  }
+  const id = nextSpecial(s);
+  // A free second try must be able to connect on the press. At the outer
+  // edge of a later sweep a receding target can fund another empty attack.
+  const reach = specialReach(id, 0);
+  if (
+    s.tally.hits === waiting &&
+    !s.enemies.some((e) => !e.shove && inRange(s, e, id, reach))
+  )
+    return;
+  delete s.meter.refundAtHit;
+  if (specialReady(s)) s.events.push({ type: 'special', stage: 'ready', id });
+}
+
+function expireCover(s: FuryState) {
+  const { guard } = s.meter;
+  if (!guard || s.step < guard.untilTick) return;
+  delete s.meter.guard;
+  if (s.tally.lastSpecial?.atHit === guard.atHit) return;
+  if (s.tally.hits - guard.atHit < SPECIAL_COST)
+    s.meter.refundAtHit = guard.atHit;
+}
+
 /** Close both windows before judging taps so the first ordinary miss counts again. */
 export function expireSpecial(s: FuryState) {
   const power = s.meter;
-  if (power.guard && s.step >= power.guard.untilTick) delete power.guard;
+  expireCover(s);
+  refund(s);
   const move = power.special;
   if (!move || s.step - move.startTick < SPECIAL_TICKS[move.id]) return;
   power.guard = { untilTick: s.step + GUARD_TICKS, atHit: move.atHit };
   delete power.special;
-  if (s.tally.lastSpecial?.atHit === move.atHit && specialReady(s))
+  if (specialReady(s))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
-/** A move that found only air ends with its charge untouched. */
+/** One hit per ticket across the full sweep, including the way back. */
 export function stepSpecial(s: FuryState) {
   const attack = s.meter.special;
   if (!attack) return;

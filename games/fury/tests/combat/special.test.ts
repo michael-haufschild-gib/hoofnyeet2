@@ -5,7 +5,7 @@ import {
   specialReady,
   nextSpecial,
 } from '../../src/sim/combat/charge';
-import { SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { furySim, type FuryAction } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
@@ -119,16 +119,26 @@ void test('Assquake catches tin hats on both sides, leaves VIPs untouched and co
   assert.equal(specialCharge(s), 0);
 });
 
-void test('pressing Special on an empty lane refunds the attack after its last frame', () => {
+void test('pressing Special on an empty lane returns five after cover expires and reopens against the next threat', () => {
   const s = fight();
   play(s, 'S');
   advance(s, SPECIAL_TICKS.quake - 1);
   assert.equal(specialReady(s), false);
   const out = play(s);
-  assert.equal(specialReady(s), true);
+  assert.equal(specialReady(s), false);
+  assert.equal(specialCharge(s), 0);
   assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(s.meter.special, undefined);
   assert.equal(out.filter((e) => e.type === 'special').length, 0);
+  advance(s, GUARD_TICKS);
+  assert.equal(specialCharge(s), 5);
+  assert.equal(specialReady(s), false);
+  marchingSheep(s, s.time, 1);
+  assert.deepEqual(
+    play(s).filter((e) => e.type === 'special'),
+    [{ type: 'special', stage: 'ready', id: 'quake' }],
+  );
+  assert.equal(specialReady(s), true);
   assert.equal(nextSpecial(s), 'quake');
 });
 

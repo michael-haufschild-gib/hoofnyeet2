@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nextSpecial, specialCharge } from '../../src/sim/combat/charge';
-import { SPECIAL_TICKS, specialReach } from '../../src/sim/combat/special';
-import { furySim, type FuryAction } from '../../src/sim/def';
+import {
+  GUARD_TICKS,
+  SPECIAL_TICKS,
+  specialReach,
+} from '../../src/sim/combat/special';
 import { STRIKE } from '../../src/sim/tuning';
-import { SPECIAL_COST } from '../../src/sim/types/special';
-import type { FuryEvent, FuryState } from '../../src/sim/types/types';
-import { marchingSheep } from './entrants';
+import type { FuryState } from '../../src/sim/types/types';
+import { chargedWave, marchingSheep, playButtons } from './entrants';
 
 const DEBUTS = [
   [5, 'trojan', 144],
@@ -18,18 +20,9 @@ const DEBUTS = [
 ] as const;
 
 function booked(uses: number) {
-  const s = furySim.create({ seed: 11 }, []);
-  s.phase = 'wave';
-  s.tally.hits = (uses + 1) * SPECIAL_COST;
-  if (uses) s.tally.lastSpecial = { atHit: uses * SPECIAL_COST, uses };
+  const s = chargedWave(uses);
   marchingSheep(s, 9, -1);
   return s;
-}
-
-function play(s: FuryState, ...input: FuryAction[]) {
-  const out: FuryEvent[] = [];
-  furySim.step(s, input, out);
-  return out;
 }
 
 function at(s: FuryState, d: number) {
@@ -60,16 +53,18 @@ void test('a player who spends five kicks at a time adds six new specials withou
 void test('each debut is refunded in an empty lane and one real swarm spends exactly one receipt across both sides', () => {
   for (const [uses, id, duration] of DEBUTS) {
     const s = booked(uses);
-    play(s, 'S');
+    playButtons(s, 'S');
     assert.equal(s.meter.special?.id, id);
-    for (let i = 0; i < duration; i++) play(s);
+    for (let i = 0; i < duration; i++) playButtons(s);
     assert.equal(nextSpecial(s), id);
+    assert.equal(specialCharge(s), 0);
+    for (let i = 0; i < GUARD_TICKS; i++) playButtons(s);
     assert.equal(specialCharge(s), 5);
     const right = at(s, 217);
-    const left = at(s, 140);
+    const left = at(s, 85);
     left.side = -1;
-    const events = play(s, 'S');
-    for (let i = 0; i < duration; i++) events.push(...play(s));
+    const events = playButtons(s, 'S');
+    for (let i = 0; i < duration; i++) events.push(...playButtons(s));
     const hit = events.filter(
       (e) => e.type === 'hit' && e.source === 'special',
     );
@@ -97,13 +92,13 @@ void test('chilli bombs and judges only kill on their three visible impacts', ()
     const s = booked(uses);
     const shots = radii.map((d) => at(s, d));
     const outside = at(s, radii[2] + 1);
-    play(s, 'S');
+    playButtons(s, 'S');
     for (const [i, victim] of shots.entries()) {
       const tick = ticks[i] ?? 0;
       assert.equal(victim.d, radii[i]);
-      while (s.step < tick) play(s);
+      while (s.step < tick) playButtons(s);
       assert.ok(s.enemies.includes(victim));
-      play(s);
+      playButtons(s);
       assert.equal(s.enemies.includes(victim), false);
       assert.ok(s.enemies.includes(outside));
     }

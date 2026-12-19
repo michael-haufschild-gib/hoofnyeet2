@@ -6,28 +6,18 @@ import {
   specialCharge,
 } from '../../src/sim/combat/charge';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
-import { furySim, type FuryAction } from '../../src/sim/def';
 import { CONTACT, STRIKE } from '../../src/sim/tuning';
-import type { FuryState, FuryEvent } from '../../src/sim/types/types';
-import { marchingSheep } from './entrants';
+import type { FuryState } from '../../src/sim/types/types';
+import { chargedWave, marchingSheep, playButtons } from './entrants';
 
 function ready(uses = 1) {
-  const s = furySim.create({ seed: 11 }, []);
-  s.phase = 'wave';
-  s.tally.hits = (uses + 1) * 5;
-  if (uses) s.tally.lastSpecial = { atHit: uses * 5, uses };
+  const s = chargedWave(uses);
   marchingSheep(s, 10, -1);
   return s;
 }
 
-function play(s: FuryState, ...input: FuryAction[]) {
-  const events: FuryEvent[] = [];
-  furySim.step(s, input, events);
-  return events;
-}
-
 function until(s: FuryState, tick: number) {
-  while (s.step < tick && s.phase !== 'dead') play(s);
+  while (s.step < tick && s.phase !== 'dead') playButtons(s);
 }
 
 function collision(s: FuryState) {
@@ -40,37 +30,38 @@ void test('every special defends through one extra second then a new hit costs o
     const duration = SPECIAL_TICKS[nextSpecial(s)];
     const hearts = s.pony.hearts;
     collision(s);
-    play(s, 'S');
+    playButtons(s, 'S');
     assert.equal(s.pony.hearts, hearts);
     const end = s.step + duration;
     until(s, end - 1);
     collision(s);
-    play(s);
+    playButtons(s);
     assert.equal(s.meter.special, undefined);
     until(s, end + 118);
     collision(s);
-    play(s);
+    playButtons(s);
     assert.equal(s.tally.hurts, 0);
     assert.equal(s.tally.lastSpecial?.uses, uses + 1);
     collision(s);
-    play(s);
+    playButtons(s);
     assert.equal(s.pony.hearts, hearts - 1);
     assert.equal(s.tally.hurts, 1);
   }
 });
 
-void test('an empty special refunds until its guard saves a hit, then spends the original five once and keeps every fresh kick', () => {
+void test('an empty special reserves its cost until a save spends the original five once and keeps every fresh kick', () => {
   const s = ready();
-  play(s, 'S');
+  playButtons(s, 'S');
   until(s, 1 + SPECIAL_TICKS.dung);
-  assert.equal(specialReady(s), true);
+  assert.equal(specialReady(s), false);
+  assert.equal(specialCharge(s), 0);
   marchingSheep(s, s.time, -1);
-  play(s, 'L');
+  playButtons(s, 'L');
   assert.equal(s.tally.hits, 11);
   s.pony.helmet = true;
   for (let n = 0; n < 3; n++) {
     collision(s);
-    play(s);
+    playButtons(s);
   }
   assert.equal(s.pony.helmet, true);
   assert.equal(s.tally.hurts, 0);
@@ -79,7 +70,7 @@ void test('an empty special refunds until its guard saves a hit, then spends the
   assert.equal(specialCharge(s), 1);
   assert.equal(nextSpecial(s), 'copter');
   assert.equal(
-    play(s, 'S').some((e) => e.type === 'special'),
+    playButtons(s, 'S').some((e) => e.type === 'special'),
     false,
   );
 });
@@ -87,9 +78,16 @@ void test('an empty special refunds until its guard saves a hit, then spends the
 void test('an untouched guard expires with no charge spent and never shortens an existing recovery', () => {
   const s = ready();
   s.pony.invuln = 9;
-  play(s, 'S');
+  playButtons(s, 'S');
   until(s, 1 + SPECIAL_TICKS.dung + 120);
   assert.equal(s.pony.invuln, 9);
+  assert.equal(specialCharge(s), 5);
+  assert.equal(specialReady(s), false);
+  marchingSheep(s, s.time + 0.06, 1);
+  assert.deepEqual(
+    playButtons(s).filter((ev) => ev.type === 'special'),
+    [{ type: 'special', stage: 'ready', id: 'dung' }],
+  );
   assert.equal(specialReady(s), true);
   assert.equal(nextSpecial(s), 'dung');
   assert.equal(s.tally.lastSpecial?.uses, 1);
@@ -102,7 +100,7 @@ void test('a tank shoved off the line on the contact tick stays in play without 
     tank.kind = 'tank';
     tank.hp = 6;
     tank.maxHp = 6;
-    const events = play(s, button);
+    const events = playButtons(s, button);
     assert.equal(events.filter((e) => e.type === 'hit').length, 1);
     assert.equal(tank.hp, button === 'R' ? 5 : 4);
     assert.ok(tank.d <= CONTACT);
@@ -118,15 +116,18 @@ void test('Dung Fu lets six nervous taps through without locking a leg or breaki
   const s = ready();
   s.tally.combo = 4;
   s.pony.excused[1] = 1;
-  play(s, 'S');
+  playButtons(s, 'S');
   for (const button of ['R', 'L', 'R', 'L', 'R', 'L'] as const) {
-    assert.equal(play(s, button).filter((e) => e.type === 'kick').length, 1);
+    assert.equal(
+      playButtons(s, button).filter((e) => e.type === 'kick').length,
+      1,
+    );
   }
   assert.deepEqual(s.pony.locks, { '-1': 0, 1: 0 });
   until(s, SPECIAL_TICKS.dung);
   assert.equal(s.tally.whiffs, 0);
   assert.equal(s.tally.combo, 4);
-  play(s, 'L');
+  playButtons(s, 'L');
   assert.equal(s.tally.whiffs, 1);
   assert.equal(s.tally.combo, 0);
 });
@@ -149,10 +150,10 @@ function counter(opponent: 'boss' | 'shot', answer: boolean, at = 60) {
     shot.kind = 'shot';
     shot.owner = foe.uid;
   }
-  play(s, 'S');
+  playButtons(s, 'S');
   until(s, at - 1);
   assert.equal(foe.hp, 8);
-  const events = answer ? play(s, 'R') : play(s);
+  const events = answer ? playButtons(s, 'R') : playButtons(s);
   until(s, 110);
   assert.equal(s.tally.hurts, 0);
   assert.equal(foe.hp, opponent === 'boss' && answer ? 6 : 7);
@@ -170,11 +171,11 @@ void test('an early Dung Fu buck and a last-instant hoof own the counter through
 
 void test('a kick buffered behind real contact on the last Dung Fu tick keeps its miss protection on release', () => {
   const s = ready();
-  play(s, 'S');
+  playButtons(s, 'S');
   until(s, SPECIAL_TICKS.dung - 2);
   marchingSheep(s, s.time, 1);
-  play(s, 'R');
-  play(s, 'R');
+  playButtons(s, 'R');
+  playButtons(s, 'R');
   assert.equal(s.tally.hits, 11);
   assert.equal(s.pony.queued[1]?.bided, false);
   until(s, SPECIAL_TICKS.dung + 10);

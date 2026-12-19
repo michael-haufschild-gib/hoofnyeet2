@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  specialCharge,
+  specialReady,
+  nextSpecial,
+} from '../../src/sim/combat/charge';
+import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { furySim } from '../../src/sim/def';
+import type { FuryEvent } from '../../src/sim/types/types';
+import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { bossBout } from '../combat/late-cast';
+
+function casts(events: FuryEvent[]) {
+  return events.flatMap((ev) =>
+    ev.type === 'special' && ev.stage === 'fire' ? [ev.id] : [],
+  );
+}
+
+void test('four seconds of pressing SPECIAL twelve times per second cannot replay any of the nine moves against empty air', () => {
+  const ids = new Set<string>();
+  for (const uses of [0, 1, 2, 5, 11, 26, 44, 65, 89]) {
+    const s = chargedWave(uses);
+    const id = nextSpecial(s);
+    ids.add(id);
+    marchingSheep(s, 8, -1);
+    const ons: FuryEvent[] = [];
+    for (let i = 0; i < 480; i++)
+      ons.push(
+        ...(i % 10 === 0 ? playButtons(s, 'S', 'S', 'S') : playButtons(s)),
+      );
+    assert.deepEqual(casts(ons), [id], id);
+    assert.equal(s.tally.lastSpecial?.uses ?? 0, uses);
+    assert.equal(s.meter.guard, undefined);
+    assert.equal(specialCharge(s), 5);
+    assert.equal(specialReady(s), false);
+    marchingSheep(s, s.time - 0.16, 1);
+    assert.deepEqual(casts(playButtons(s, 'S', 'S')), [id]);
+    assert.equal(s.tally.lastSpecial?.uses, uses + 1);
+    assert.equal(specialCharge(s), 0);
+    assert.equal(s.tally.hurts, 0);
+  }
+  assert.equal(ids.size, 9);
+});
+
+void test('a missed Meat Copter stays reserved while one covering second runs down and a late save pays once', () => {
+  const s = chargedWave(2);
+  marchingSheep(s, 12, -1);
+  let launched = 0;
+  const span = SPECIAL_TICKS.copter + GUARD_TICKS;
+  for (let i = 0; i < span - 1; i++)
+    launched += casts(playButtons(s, 'S')).length;
+  marchingSheep(s, s.time - 0.32, 1);
+  const save = playButtons(s, 'S');
+  assert.equal(launched, 1);
+  assert.deepEqual(casts(save), []);
+  assert.equal(save.find((e) => e.type === 'bonk')?.guarded, 'saved');
+  assert.deepEqual(s.tally.lastSpecial, { uses: 3, atHit: 15 });
+  assert.equal(specialCharge(s), 0);
+  marchingSheep(s, s.time - 0.32, -1);
+  playButtons(s, 'S');
+  assert.equal(s.tally.hurts, 1);
+});
+
+void test('mashing through the first approach on the farm cannot relaunch either returning fist at a distant sheep', () => {
+  const s = furySim.create({ seed: 11 }, []);
+  s.tally.hits = 10;
+  s.tally.lastSpecial = { uses: 1, atHit: 5 };
+  const fires: number[] = [];
+  const ready: number[] = [];
+  while (s.step < 410) {
+    const events = s.step >= 146 ? playButtons(s, 'S') : playButtons(s);
+    for (const event of events) {
+      if (event.type !== 'special') continue;
+      if (event.stage === 'fire') fires.push(s.step);
+      else ready.push(s.step);
+    }
+  }
+  assert.deepEqual(fires, [147]);
+  assert.deepEqual(ready, []);
+  assert.equal(specialCharge(s), 5);
+  assert.equal(specialReady(s), false);
+  assert.deepEqual(s.tally.lastSpecial, { uses: 1, atHit: 5 });
+});
+
+void test('pressing SPECIAL on either side of a final kill in the same tick leaves it banked into the next wave', () => {
+  for (const actions of [
+    ['R', 'S'],
+    ['S', 'R'],
+    ['S', 'R', 'S'],
+  ] as const) {
+    const s = chargedWave();
+    marchingSheep(s, 0, 1);
+    const round = playButtons(s, ...actions);
+    assert.equal(s.tally.kills, 1);
+    assert.equal(s.phase, 'lull');
+    assert.deepEqual(casts(round), []);
+    assert.equal(s.meter.special, undefined);
+    assert.equal(s.meter.guard, undefined);
+    assert.equal(specialCharge(s), 5);
+    for (let i = 0; i < 48; i++) playButtons(s);
+    assert.equal(s.phase, 'wave');
+    assert.equal(specialReady(s), true);
+  }
+});
+
+void test('a boss death cancels the urge to spend a saved special on a leftover escort', () => {
+  for (const actions of [
+    ['L', 'S'],
+    ['S', 'L'],
+  ] as const) {
+    const { s, host } = bossBout(3);
+    const extra = marchingSheep(s, s.time, 1);
+    s.tally.hits = 5;
+    host.hp = 1;
+    host.side = -1;
+    host.next = s.time + 1;
+    host.at = s.time;
+    host.ammo = 0;
+    host.path = { type: 'lunge', d: 250, span: 0.45 };
+    const events = playButtons(s, ...actions);
+    assert.equal(s.phase, 'clear');
+    assert.equal(specialCharge(s), 5);
+    assert.deepEqual(casts(events), []);
+    assert.deepEqual(
+      events.flatMap((ev) =>
+        ev.type === 'kill' && ev.uid === extra.uid ? [ev.cause] : [],
+      ),
+      ['perk'],
+    );
+    assert.equal(s.tally.lastSpecial, undefined);
+  }
+});
+
+void test('a canceled special leaves the previous guard and the ordinary final kick intact in either button order', () => {
+  const wave = chargedWave(1);
+  wave.meter.guard = { atHit: 5, untilTick: 50 };
+  marchingSheep(wave, 0, 1);
+  const plain = structuredClone(wave);
+  const kick = playButtons(plain, 'R');
+  assert.equal(plain.phase, 'lull');
+  assert.equal(plain.tally.kills, 1);
+  assert.deepEqual(plain.meter.guard, { atHit: 5, untilTick: 50 });
+  for (const order of [
+    ['R', 'S'],
+    ['S', 'R'],
+    ['S', 'S', 'R', 'S'],
+  ] as const) {
+    const special = structuredClone(wave);
+    assert.deepEqual(playButtons(special, ...order), kick);
+    assert.deepEqual(special, plain);
+  }
+});
+
+void test('a live chart can cover an empty gap but an exhausted wave or a passing VIP cannot start a special', () => {
+  const s = chargedWave();
+  assert.equal(specialReady(s), false);
+  const guest = marchingSheep(s, 2, 1);
+  guest.kind = 'vip';
+  assert.equal(specialReady(s), false);
+  const queued = marchingSheep(s, 6, -1);
+  s.chart.push(queued);
+  s.enemies.pop();
+  assert.equal(specialReady(s), true);
+  assert.deepEqual(casts(playButtons(s, 'S')), ['quake']);
+});
+
+void test('a HOOFNADO finishing a tin hat pays all four riders even if SPECIAL arrives one tap earlier', () => {
+  const s = chargedWave();
+  s.stop = 56;
+  s.tape = [-1, -1, 1];
+  s.mods.sloppy = true;
+  s.mods.reach = 1.5;
+  const last = marchingSheep(s, 0.2, 1);
+  last.hard = true;
+  last.riders = 4;
+  const plain = structuredClone(s);
+  const events = playButtons(plain, 'R');
+  assert.equal(plain.phase, 'lull');
+  assert.equal(plain.tally.kills, 5);
+  assert.deepEqual(
+    events.flatMap((e) => (e.type === 'scatter' ? [e.count] : [])),
+    [3, 1],
+  );
+  assert.deepEqual(playButtons(s, 'S', 'R', 'S'), events);
+  assert.deepEqual(s, plain);
+});

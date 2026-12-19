@@ -195,6 +195,8 @@ export interface Power {
   special?: SpecialAttack;
   /** A final second of cover carries the original receipt even after an empty swing. */
   guard?: { readonly untilTick: number; readonly atHit: number };
+  /** An unused charge stays banked for the next real target or connected kick. */
+  refundAtHit?: number;
   /** Absolute takeoff step, through the last airborne tick. */
   detonationTick?: number;
   meter: number;

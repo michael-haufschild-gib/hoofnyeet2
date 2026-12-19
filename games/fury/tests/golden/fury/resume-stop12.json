@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 22,
+    "rules": 23,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,18 +46,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 22,
-      "from": 21,
-      "reason": "Give Buttercup more automatic help as opposition grows. Put idle fridges and machines to work on the back rows, let clean attacks steer their strongest reactions, and preserve the player's chance to kick at close range.",
-      "summary": {
-        "coins": [1440, 1442],
-        "end": [3544, 3815],
-        "levelSeconds": [[25.533333333333335], [27.791666666666668]],
-        "score": [1069330, 1060930]
-      },
+      "rules": 23,
+      "from": 22,
+      "reason": "Reserve all five hits until the attack and its trailing cover resolve. Keep an unspent move for the next real threat and prevent spending after the round's last kill.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 21,
+        "baselineRules": 22,
         "rows": 72,
         "outside": []
       }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { random } from '../../../../packages/core/src/index';
 import { FURY_CUES } from '../../src/audio/cues';
 import { flipOver, placeEnemy } from '../../src/sim/combat/paths';
 import { standardRoute, WAVES } from '../../src/sim/content/realms';
@@ -12,14 +13,16 @@ import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { Banner } from '../../src/view/banner';
 import { CastView } from '../../src/view/cast';
-import { Incoming } from '../../src/view/pads';
+import { Incoming, Pads } from '../../src/view/pads';
 import { fitLayout } from '../../src/view/stage';
+import { TapeView } from '../../src/view/tape';
 import { marchingSheep } from '../combat/entrants';
+import { playFury } from '../support/fury-bot';
+import { letteringCanvas } from '../support/lettering';
 
-function stage(t: TestContext) {
+function stage(t: TestContext, art = new FuryArt()) {
   const layer = new Litter().view;
   const floor = new Litter().view;
-  const art = new FuryArt();
   const cast = new CastView(layer, floor, art);
   t.after(() => {
     cast.clear();
@@ -136,9 +139,37 @@ function lastWave(stop: number) {
   return s;
 }
 
+function offstage(t: TestContext, s: FuryState) {
+  letteringCanvas(t);
+  const art = new FuryArt();
+  const cast = stage(t, art);
+  const pads = new Pads(art, random(11));
+  const tape = new TapeView();
+  t.after(() => {
+    pads.view.destroy({ children: true });
+    pads.marks.destroy();
+    tape.view.destroy({ children: true });
+  });
+  const draw = (width: number, height: number, inset = 0, bottom = 0) => {
+    const layout = fitLayout({
+      width,
+      height,
+      dpr: 2,
+      safe: { left: inset, right: inset, top: 0, bottom },
+    });
+    cast.update(s, s.time, STEP, layout.span);
+    pads.update(s, layout, cast, STEP);
+    tape.update(s, layout, STEP);
+    const signs = pads.view.children.at(-1);
+    if (!signs) throw new Error('Missing approach warnings');
+    return { bounds: signs.getBounds(), layout };
+  };
+  return { cast, draw, tape };
+}
+
 void test('the urgent offscreen arrow retires as the combine enters the screen and still warns of a trailing runner', (t) => {
-  const cast = stage(t);
   const s = lastWave(0);
+  const { cast, draw } = offstage(t, s);
   const boss = s.enemies[0];
   if (!boss || boss.path.type !== 'arc') throw new Error('No opening arc');
   assert.equal(boss.actor, 'baler');
@@ -163,10 +194,70 @@ void test('the urgent offscreen arrow retires as the combine enters the screen a
   const runner = marchingSheep(s, s.time + 2.6, -1);
   runner.kind = 'runner';
   assert.equal(seek(0.32, 290), 'urgent');
+  const { bounds, layout } = draw(320, 568);
+  assert.ok(bounds.minY > layout.ground && bounds.maxY < layout.pads.L.y);
+  assert.ok(bounds.minX > 0 && bounds.maxX < 40);
   runner.kind = 'grunt';
   assert.equal(seek(0.32, 290), 'ordinary');
   runner.kind = 'vip';
   assert.equal(seek(0.32, 290), 'clear');
+  assert.equal(draw(320, 568).bounds.width, 0);
+});
+
+void test('the left warning during the Pianomancer’s tomato pair clears the stage and the Jackhammer hint on small phones', (t) => {
+  const resume = { ...createFury({ seed: 11 }).checkpoint, stop: 2 };
+  const s = createFury({ seed: 11, resume });
+  const { draw, tape } = offstage(t, s);
+  playFury(
+    s,
+    () =>
+      s.phase === 'boss' &&
+      s.enemies.filter((e) => e.actor === 'tomato').length === 2,
+    40,
+  );
+  assert.equal(s.phase, 'boss');
+  for (const height of [480, 568]) {
+    const { bounds, layout } = draw(320, height);
+    const hint = tape.view.children[0];
+    assert.equal(hint?.visible, true);
+    assert.ok(bounds.minY > layout.ground);
+    assert.ok(bounds.maxY < hint.getBounds().minY);
+    assert.ok(bounds.minX > 0 && bounds.maxX < 40);
+    assert.ok(bounds.width >= 20 && bounds.height >= 18);
+  }
+});
+
+void test('the Widow and the Dove keep both flanks clear for trailing attackers when the player turns the phone', (t) => {
+  const resume = { ...createFury({ seed: 11 }).checkpoint, stop: 21 };
+  const s = createFury({ seed: 11, resume });
+  const { draw } = offstage(t, s);
+  playFury(
+    s,
+    () =>
+      s.phase === 'boss' &&
+      [-1, 1].every((side) =>
+        s.enemies.some(
+          (e) => e.kind !== 'boss' && e.side === side && e.d > 520,
+        ),
+      ),
+    40,
+  );
+  assert.equal(s.phase, 'boss');
+  for (const [w, h, inset, bottom] of [
+    [320, 568],
+    [568, 320, 44, 21],
+    [390, 844],
+  ] as const) {
+    const { bounds, layout } = draw(w, h, inset, bottom);
+    const { width, ground, pads, safe } = layout;
+    assert.ok(bounds.minY > ground);
+    assert.ok(bounds.maxY < pads.L.y + pads.L.h * 0.35);
+    assert.ok(bounds.minX >= safe.left && bounds.minX < safe.left + 12);
+    assert.ok(
+      bounds.maxX <= width - safe.right &&
+        bounds.maxX > width - safe.right - 12,
+    );
+  }
 });
 
 void test('the duo opens without a banner in landscape but a wounded guest gets a bar immediately', () => {

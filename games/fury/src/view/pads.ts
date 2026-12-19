@@ -129,11 +129,37 @@ class LegPad {
   }
 }
 
+/** A folded race flag. The sprinter gets an inked alarm even without colour. */
+function pennant(urgent: boolean) {
+  const flag = new Graphics()
+    .poly([-15, -13, -4, -12, 16, 0, -3, 12, -15, 13, -12, 0])
+    .fill(urgent ? 0xff6247 : 0xffdf57)
+    .stroke({ color: INK, width: 3.5, join: 'round' })
+    .poly([-12, -10, -4, -9, 7, -2, -4, -6, -11, -6])
+    .fill(0xfff7cd)
+    .poly([-11, 6, -3, 6, 10, 1, -4, 10, -12, 10])
+    .fill(urgent ? 0xd82042 : 0xff902e);
+  if (urgent)
+    flag.poly([-7, -8, -1, -8, -2, 2, -6, 2]).circle(-4, 6, 2.5).fill(INK);
+  return flag;
+}
+
+function roadside(layer: Container) {
+  const view = layer.addChild(new Container({ visible: false }));
+  const ordinary = view.addChild(pennant(false));
+  const urgent = view.addChild(pennant(true));
+  return { view, ordinary, urgent };
+}
+
 /** The three arcade keys and the two lanes that cue each kick. */
 export class Pads {
   readonly view = new Container();
   readonly marks = new Graphics();
-  private readonly arrows = new Graphics();
+  private readonly arrows = new Container({ label: 'approach warnings' });
+  private readonly flags = {
+    [-1]: roadside(this.arrows),
+    1: roadside(this.arrows),
+  };
   private readonly legs: Record<Side, LegPad>;
   private readonly special: SpecialPad;
   private readonly lane = new Incoming();
@@ -202,24 +228,29 @@ export class Pads {
     });
   }
 
+  /** Flank the trick stamps in portrait. On a short stage only the key's outer rivet is free. */
   private warn(side: Side, layout: Layout, time: number) {
-    if (this.lane.beyond === 'clear') return;
-    const { ui, safe } = layout;
-    const edge = (23 - Math.sin(time * 9) * 4) * ui;
-    const x = side === -1 ? safe.left + edge : layout.width - safe.right - edge;
-    const y = layout.ground - 70 * layout.zoom;
-    const r = 16 * ui;
-    this.arrows
-      .poly([x - side * r, y - r, x + side * r, y, x - side * r, y + r])
-      .fill(this.lane.beyond === 'urgent' ? 0xff5640 : 0xffe066)
-      .stroke({ color: INK, width: 3, join: 'round' });
+    const { view, ordinary, urgent } = this.flags[side];
+    view.visible = this.lane.beyond !== 'clear';
+    if (!view.visible) return;
+    urgent.visible = this.lane.beyond === 'urgent';
+    ordinary.visible = !urgent.visible;
+    const { ui, safe, ground, pads, portrait } = layout;
+    const pad = side === -1 ? pads.L : pads.R;
+    const gap = pad.y - ground;
+    const w = portrait ? ui : Math.min(ui * 0.75, pad.w / 206, pad.h / 75);
+    const h = portrait ? Math.min(ui, gap / 104) : Math.min(w, pad.h / 110);
+    const sway = Math.sin(time * 9);
+    const edge = (portrait ? 23 - 4 * sway : 20.5 - sway) * w;
+    view.scale.set(side * w, h);
+    view.x = side === -1 ? safe.left + edge : layout.width - safe.right - edge;
+    view.y = portrait ? ground + gap * 0.34 : pad.y + 19 * h;
   }
 
   /** Settle the springs, update the special bank and read both approaches. */
   update(s: FuryState, layout: Layout, cast: CastView, dt: number) {
     this.view.visible = s.phase !== 'dead';
     this.marks.clear();
-    this.arrows.clear();
     if (!this.view.visible) return;
     const reach = REACH * s.mods.reach * (rampage(s) ? 1.5 : 1);
     for (const side of [-1, 1] as const) {

@@ -42,7 +42,10 @@ export function stageSpecial(
       show.banner.show({
         ready: true,
         title: 'SPECIAL READY!',
-        sub: card.name + ' · BOTH SIDES',
+        sub:
+          s.tutorial && !s.tally.lastSpecial
+            ? 'PRESS GOLD FOR BOTH SIDES'
+            : card.name + ' · BOTH SIDES',
         color: GOLD,
         span: 1.25,
         minor: true,

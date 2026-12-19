@@ -69,7 +69,7 @@ export async function runPlaying(page: Page) {
   });
 }
 
-/** Accepts the controls prompt on new desktop runs. Continue and touch go straight to the arena. */
+/** Accepts the desktop guide or save replacement warning when the title asks before play. */
 export async function startRun(page: Page, button = 'Start kicking') {
   await page.getByRole('button', { name: button }).click();
   const guide = page.getByRole('dialog', { name: 'Controls' });

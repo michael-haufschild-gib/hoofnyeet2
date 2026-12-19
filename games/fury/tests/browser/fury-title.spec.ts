@@ -20,9 +20,13 @@ test('a fresh desktop game teaches every move before play and consumes no presse
   await prepare(context, { boot: { hold: true } });
   await page.goto('/');
   const start = page.getByRole('button', { name: 'Start kicking' });
-  await start.press('Enter');
+  await start.focus();
+  await page.keyboard.down('Enter');
   const guide = page.getByRole('dialog', { name: 'Controls' });
   const play = guide.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
   await expect(play).toBeFocused();
   await expect(guide.getByRole('heading', { level: 3 })).toHaveText([
     'HOOF',
@@ -43,7 +47,11 @@ test('a fresh desktop game teaches every move before play and consumes no presse
     /Wheel click/,
     /Right click/,
   ]);
-  await expect(guide).toContainText('Land 5 kicks');
+  await expect(guide).toContainText('Arrow keys, A W S or mouse buttons.');
+  await expect(guide).toContainText('Land 5 kicks. Press SPECIAL when gold.');
+  await expect(guide).toContainText(
+    'Full AUTO fires on your next kick in a fight.',
+  );
   for (const key of ['ArrowUp', 'a', 'w', 's']) await page.keyboard.press(key);
   await expect(guide).toBeVisible();
   await expect(page.getByRole('region', { name: 'Arena' })).toHaveCount(0);
@@ -116,6 +124,9 @@ test('the desktop guide keeps all three controls and Play reachable in short and
     await page.setViewportSize(viewport);
     await expect(play).toBeInViewport({ ratio: 1 });
     await expect(guide.getByText('Wheel click')).toBeInViewport({ ratio: 1 });
+    await expect(guide.locator('.fury-charge-tip')).toBeInViewport({
+      ratio: 1,
+    });
     await expect
       .poll(() => guide.evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBe(0);

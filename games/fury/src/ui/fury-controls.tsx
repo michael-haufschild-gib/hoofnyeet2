@@ -1,6 +1,11 @@
 import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
 import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
@@ -78,14 +83,25 @@ interface ControlsProps extends HelpProps {
   replaces?: number;
 }
 
-interface PosterProps extends HelpProps {
+interface PosterProps extends ControlsProps {
   title: 'Controls' | 'Madness' | 'Gear';
-  onPlay?: () => void;
   children: ReactNode;
 }
 
+/** Play receives focus before the player releases Enter on New run. */
+function requireFreshPress(event: KeyboardEvent) {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault();
+}
+
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
-function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
+function Poster({
+  title,
+  device,
+  onBack,
+  onPlay,
+  replaces,
+  children,
+}: PosterProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -103,6 +119,8 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
     <MenuButton
       className="fury-button fury-play"
       onClick={onPlay ?? onBack}
+      aria-describedby={replaces !== undefined ? 'fury-replace' : undefined}
+      onKeyDown={requireFreshPress}
       aria-keyshortcuts="Enter Space"
     >
       {onPlay ? 'Play' : 'Back'}
@@ -129,6 +147,11 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
           heading
         )}
         {children}
+        {replaces !== undefined && (
+          <p id="fury-replace" className="fury-replace">
+            Your first clear or death replaces the level {replaces} save.
+          </p>
+        )}
         {title !== 'Gear' && action}
         {onPlay && (
           <MenuButton
@@ -146,19 +169,14 @@ function Poster({ title, device, onBack, onPlay, children }: PosterProps) {
 }
 
 /** The pad legend before a fresh run, or on demand from the title and Pause. */
-export function FuryControls({
-  device,
-  onBack,
-  onPlay,
-  replaces,
-}: ControlsProps) {
-  const desktop = device === 'desktop';
+export function FuryControls(props: ControlsProps) {
+  const desktop = props.device === 'desktop';
   return (
-    <Poster title="Controls" device={device} onBack={onBack} onPlay={onPlay}>
+    <Poster title="Controls" {...props}>
       <p className="fury-method">
         {desktop
-          ? 'Arrows, A W S or mouse. Middle click fires SPECIAL.'
-          : 'Tap a side. Hit SPECIAL when full.'}
+          ? 'Arrow keys, A W S or mouse buttons.'
+          : 'Tap either side. Or both, you animal.'}
       </p>
       <MoveLegend desktop={desktop} />
       <p className="fury-charge-tip">
@@ -174,15 +192,12 @@ export function FuryControls({
           ))}
         </span>
         <span>
-          Land <b>{SPECIAL_COST} kicks</b>. Hit <b>SPECIAL</b>. Both sides eat
-          shit.
+          Land <b>{SPECIAL_COST} kicks</b>. Press <b>SPECIAL</b> when gold.
+          <br />
+          Full <b className="fury-auto">AUTO</b> fires on your next kick in a
+          fight.
         </span>
       </p>
-      {replaces !== undefined && (
-        <p className="fury-replace">
-          Your first clear or death replaces the level {replaces} save.
-        </p>
-      )}
     </Poster>
   );
 }
@@ -255,8 +270,8 @@ export function FuryGear({ state, device, items, onBack }: GearProps) {
                 <h3>{perkName(id, gadget?.level ?? 1)}</h3>
                 {gadget && (
                   <b>
-                    {gadget.level === GADGET_LEVELS ? 'Maxed' : 'Machine'} •
-                    Level {gadget.level} of {GADGET_LEVELS}
+                    {gadget.level === GADGET_LEVELS ? 'Maxed' : 'Crew'} • Level{' '}
+                    {gadget.level} of {GADGET_LEVELS}
                   </b>
                 )}
                 <p>

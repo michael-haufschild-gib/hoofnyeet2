@@ -78,7 +78,11 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
       </MenuButton>
       <div className="fury-other-runs">
         {resume && (
-          <MenuButton className="fury-button" onClick={() => onPlay('fresh')}>
+          <MenuButton
+            className="fury-button"
+            aria-haspopup="dialog"
+            onClick={() => onPlay('fresh')}
+          >
             <TitleGlyph name="restart" />
             New run
           </MenuButton>
@@ -158,7 +162,9 @@ function guideBeforePlay(
   mode: FuryMode,
   device: DeviceClass,
   daily: number | null,
+  level: number | null,
 ) {
+  if (mode === 'fresh' && level !== null) return mode;
   if (device !== 'desktop' || mode === 'continue') return null;
   if (mode === 'daily' && daily !== null) return null;
   return mode;
@@ -187,7 +193,7 @@ export function FuryTitle({
   const back = () => setMenu(null);
   const sheet = menu === 'sheet';
   const start = (mode: FuryMode) => {
-    const guide = guideBeforePlay(mode, device, daily);
+    const guide = guideBeforePlay(mode, device, daily, level);
     if (guide) setMenu(guide);
     else onPlay(mode);
   };

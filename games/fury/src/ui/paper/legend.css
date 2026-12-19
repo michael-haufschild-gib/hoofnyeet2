@@ -5,7 +5,15 @@
   gap: 0.48em;
   text-align: left;
   line-height: 1.17;
-  text-wrap: pretty;
+  text-wrap: balance;
+}
+
+.fury-charge-tip .fury-auto {
+  padding: 0 0.25em;
+  border-radius: 0.23em;
+  background: #ff981d;
+  color: var(--ink);
+  box-shadow: inset 0 -0.15em #df6719;
 }
 
 .fury-grin {
@@ -103,6 +111,7 @@
 
   .fury-poster .fury-replace {
     font-size: 0.79rem;
+    line-height: 1.1;
   }
 
   .fury-poster .fury-method {

@@ -101,10 +101,10 @@
 }
 
 .fury-bindings li {
-  --pad: #904ed8;
+  --pad: #ffbe1e;
   --wheel: #ffbd00;
-  color: #fff8e2;
-  text-shadow: 0 0.1em #491049;
+  color: var(--ink);
+  text-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -121,16 +121,12 @@
 
 .fury-bindings [data-move='HOOF'] {
   --pad: #ff6673;
-  color: var(--ink);
-  text-shadow: none;
   --left: #ec1738;
   --wheel: var(--ink);
 }
 
 .fury-bindings [data-move='YEET'] {
   --pad: #3ed4c1;
-  color: var(--ink);
-  text-shadow: none;
   --right: #00aa99;
   --wheel: var(--ink);
 }
@@ -147,7 +143,7 @@
 }
 
 .fury-bindings [data-move='SPECIAL'] h3 {
-  color: #ffdf58;
+  color: #fff5cb;
   transform: rotate(1deg);
 }
 

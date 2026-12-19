@@ -3,7 +3,13 @@ import { type MouseEvent, useLayoutEffect, useRef } from 'react';
 import { type perkDef, perkName } from '../sim/gear/perks';
 import type { nextBribe } from '../sim/gear/loot';
 import { gadgetPeriod } from '../sim/gear/gadgets';
-import { type GadgetId, isGadget } from '../sim/types/perk-ids';
+import { hireCrew } from '../sim/gear/crew';
+import {
+  type GadgetId,
+  isGadget,
+  type PerkId,
+  perkLevel,
+} from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
 import { PrizePicture } from './fury-demo';
 import { FuryNews } from './fury-feats';
@@ -13,10 +19,8 @@ import './paper/tickets.css';
 
 interface PerksProps {
   offer: ReturnType<typeof perkDef>[];
-  /** Copies of each offered perk the run already holds. */
-  held: number[];
-  /** A free rank arriving with the next round, in addition to the player's pick. */
-  hire: GadgetId | undefined;
+  held: readonly PerkId[];
+  nextStop: number;
   onPick: (index: number) => void;
   /** What the judges made of the level, if they saw it. */
   rank: { level: number; grade: Rank; verdict: string } | null;
@@ -90,11 +94,6 @@ function Rosette({ rank }: Pick<PerksProps, 'rank'>) {
   );
 }
 
-function machineLabel(free: boolean, upgrade: boolean) {
-  if (free) return 'Free +1';
-  return upgrade ? 'Upgrade' : 'Machine';
-}
-
 function bribeLabel(deal: PerksProps['bribe'], coins: number) {
   if (!deal) return 'All loot shown';
   if (coins < deal.cost) return 'Need ' + (deal.cost - coins) + ' more';
@@ -156,6 +155,8 @@ function useTrayChoice({ onPick, onReroll, rerolls }: PerksProps) {
 /** The reward for a dead boss: take one perk or pay to see others. */
 export function FuryPerks(props: PerksProps) {
   const { offer, held, rank, news } = props;
+  const arrival = [...held];
+  const hire = hireCrew(arrival, props.nextStop);
   const opening = rank?.level === 1 && props.rerolls === 0;
   const counter = useRef<HTMLElement>(null);
   const choose = useTrayChoice(props);
@@ -166,17 +167,26 @@ export function FuryPerks(props: PerksProps) {
       tabIndex={-1}
       className="fury-veil fury-perks"
       aria-label="Choose a perk"
+      aria-describedby="fury-pick"
     >
       <div className="fury-prizes">
         <header>
           <Rosette rank={rank} />
           <h2>Loot the corpse</h2>
-          <p>Pick one. Keep it for this run.</p>
+          <p id="fury-pick">
+            {hire ? (
+              <>
+                Pick any perk. <b>{perkName(hire, perkLevel(arrival, hire))}</b>{' '}
+                rides free.
+              </>
+            ) : (
+              'Pick one. Keep it for this run.'
+            )}
+          </p>
         </header>
         <div className="fury-perk-row" data-opening={opening}>
           {offer.map((perk, index) => {
-            const free = perk.id === props.hire;
-            const level = (held[index] ?? 0) + Number(free);
+            const level = perkLevel(arrival, perk.id);
             const machine = isGadget(perk.id);
             const upgrade = machine && level > 0;
             return (
@@ -192,7 +202,7 @@ export function FuryPerks(props: PerksProps) {
                     opening={opening}
                     level={level + 1}
                   />
-                  {machine && <em>{machineLabel(free, upgrade)}</em>}
+                  {machine && <em>{upgrade ? 'Upgrade' : 'Crew'}</em>}
                 </span>
                 <strong>{perkName(perk.id, level + 1)}</strong>
                 {level > 0 && isGadget(perk.id) ? (

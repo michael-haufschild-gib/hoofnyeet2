@@ -42,6 +42,14 @@
     0 0 5px #260518;
 }
 
+#fury-pick {
+  text-wrap: balance;
+}
+
+#fury-pick b {
+  color: #8ff6d6;
+}
+
 .fury-prizes h2 {
   color: #ffe063;
   font-size: clamp(2rem, min(11.5vw, 9.2vh), 5.4rem);

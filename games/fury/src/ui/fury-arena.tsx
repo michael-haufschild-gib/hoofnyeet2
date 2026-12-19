@@ -18,8 +18,6 @@ import { furyDebug, HeldFrames } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { perkDef } from '../sim/gear/perks';
 import { nextBribe } from '../sim/gear/loot';
-import { recruitAt } from '../sim/gear/crew';
-import { perkLevel } from '../sim/types/perk-ids';
 import type { FuryState } from '../sim/types/types';
 import { SPECIAL_COST } from '../sim/types/special';
 import { FuryPause } from './fury-pause';
@@ -138,8 +136,8 @@ function Perks({
   return (
     <FuryPerks
       offer={offer.map(perkDef)}
-      held={offer.map((perk) => perkLevel(state.perks, perk))}
-      hire={recruitAt(state.stop + 1)}
+      held={state.perks}
+      nextStop={state.stop + 1}
       onPick={(index) => command({ type: 'pick', index })}
       rank={rank}
       news={state.news}
@@ -272,7 +270,8 @@ export function FuryArena(props: ArenaProps) {
         Tap either side to kick. Hoof kicks left with A, F, left arrow or left
         click. Land {SPECIAL_COST} kicks to charge Special. Tap Special or press
         W, up arrow or click the mouse wheel to hit both sides. Yeet kicks right
-        with S, D, J, right arrow or right click.
+        with S, D, J, right arrow or right click. Full AUTO fires on your next
+        kick in a fight.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
       {match === null ? FURY_LOADING : <RunScreens {...props} match={match} />}

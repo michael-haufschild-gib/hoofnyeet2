@@ -29,3 +29,13 @@ export function letteringCanvas(t: TestContext) {
     });
   }
 }
+
+/** Visible text in draw order, skipping stamps and hidden alternates. */
+export function posterLines<T extends { visible: boolean }>(
+  children: readonly T[],
+) {
+  return children.filter(
+    (child): child is T & { text: string } =>
+      child.visible && 'text' in child && typeof child.text === 'string',
+  );
+}

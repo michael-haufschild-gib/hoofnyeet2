@@ -142,10 +142,14 @@ test('the Falling Fridge ticket shows the free hire and Continue loads the promi
   const run = createFury({ seed: 12, perks: ['fridge'] }).checkpoint;
   run.stop = 8;
   const { prizes } = await prizeBooth(page, run);
+  await expect(prizes).toHaveAccessibleDescription(
+    'Pick any perk. Falling Fridge MK2 rides free.',
+  );
   const fridge = prizes.getByRole('button', {
-    name: /Free \+1 Falling Fridge MK3/,
+    name: /Upgrade Falling Fridge MK3/,
   });
   await expect(fridge).toBeVisible();
+  await expect(fridge).toContainText('40 → 36 beats');
   await checkTickets(page);
   await fridge.tap();
   expect((await furyState(page)).phase).toBe('travel');
@@ -155,6 +159,28 @@ test('the Falling Fridge ticket shows the free hire and Continue loads the promi
   expect(loaded.stop).toBe(9);
   expect(loaded.perks).toEqual(['fridge', 'fridge', 'fridge']);
   expect(loaded.gadgets.map((g) => g.level)).toEqual([3]);
+});
+
+test('a free fridge survives a bribe and joins the next level alongside a different pick', async ({
+  page,
+}) => {
+  const run = createFury({ seed: 12 }).checkpoint;
+  run.stop = 8;
+  const { prizes } = await prizeBooth(page, run);
+  const free = prizes.getByText('Pick any perk. Falling Fridge rides free.');
+  await expect(free).toBeVisible();
+  await prizes.getByRole('button', { name: /Bribe the corpse/ }).tap();
+  expect((await furyState(page)).offer[0]).toBe('beater');
+  await expect(prizes.getByRole('button', { name: /Fridge/ })).toHaveCount(0);
+  for (const size of thumbViewports) {
+    await page.setViewportSize(size);
+    await expect(free).toBeInViewport({ ratio: 1 });
+  }
+  await prizes.getByRole('button', { name: /Egg Beater/ }).tap();
+  expect((await furyState(page)).phase).toBe('travel');
+  await page.reload();
+  await startRun(page, 'Keep kicking');
+  expect((await furyState(page)).perks).toEqual(['beater', 'fridge']);
 });
 
 test('holding Enter on the bribe spends once until the key is released and pressed again', async ({

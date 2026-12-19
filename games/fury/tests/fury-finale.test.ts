@@ -48,6 +48,8 @@ void test('the sun is the boss of the last level of every lap', () => {
   assert.equal(sunStop(route, 11), true);
   assert.equal(sunStop(route, 23), true);
   assert.equal(bossAt(route, 11).actor, 'sun');
+  assert.equal(bossAt(route, 23).actor, 'blueSun');
+  assert.equal(bossAt(route, 35).actor, 'brenda');
   assert.notEqual(bossAt(route, 12).actor, 'sun');
 });
 
@@ -110,7 +112,7 @@ void test('a save keeps its rap sheet and survives one that is missing', () => {
 
 void test('every world has three tourists of its own and one souvenir', () => {
   const all = Object.values(GUESTS).flat();
-  assert.equal(all.length, 36);
+  assert.equal(all.length, 72);
   assert.equal(new Set(all).size, Object.keys(TOURISTS).length);
   for (const id of all) assert.ok(ACTORS[id].name.length > 5, id);
   const gifts = Object.values(SOUVENIRS);
@@ -150,9 +152,13 @@ void test("clearing a level brings home that world's souvenir, once", () => {
   assert.deepEqual(souvenirsIn(s.feats), ['farm']);
   assert.equal(s.news.filter((id) => id === stampId('farm')).length, 1);
   assert.ok(!s.feats.includes('tourist'));
-  for (const realm of REALMS) s.feats.push(stampId(realm.id));
+  for (const realm of REALMS.slice(1, 12)) s.feats.push(stampId(realm.id));
   awardFeats(s, false);
   assert.ok(s.feats.includes('tourist'));
+  assert.equal(s.feats.includes('wake'), false);
+  for (const realm of REALMS.slice(12)) s.feats.push(stampId(realm.id));
+  awardFeats(s, false);
+  assert.equal(s.feats.includes('wake'), true);
 });
 
 void test("from the ninth level the last world's boss comes back, but never beside the sun", () => {
@@ -207,9 +213,13 @@ void test('clearing a world files its rank, the passport keeps the best, and twe
   assert.equal(bestGrade(s.feats, realmAt(s.route, 3).id), null);
   assert.equal(s.news.includes(gradeId(realm, 'S')), false);
   assert.equal(s.feats.includes('dean'), false);
-  for (const world of REALMS) s.feats.push(gradeId(world.id, 'S'));
+  for (const world of REALMS.slice(0, 12)) s.feats.push(gradeId(world.id, 'S'));
   awardFeats(s, false);
   assert.equal(s.feats.includes('dean'), true);
+  assert.equal(s.feats.includes('honours'), false);
+  for (const world of REALMS.slice(12)) s.feats.push(gradeId(world.id, 'S'));
+  awardFeats(s, false);
+  assert.equal(s.feats.includes('honours'), true);
 });
 
 void test('tin hats turn up one world after the dark one and then never stop multiplying', () => {

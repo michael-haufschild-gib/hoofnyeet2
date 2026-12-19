@@ -1,3 +1,5 @@
+import { venueAt } from './sim/content/venues';
+import { venuePainting } from './view/players/program';
 import { Container } from 'pixi.js';
 import {
   type Json,
@@ -10,7 +12,7 @@ import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
 import { gibletsAt } from './content/ringside';
 import { bossTrack } from './sim/chart/music';
-import { realmArt, realmAt } from './sim/content/realms';
+import { realmAt } from './sim/content/realms';
 import { furyLevel } from './sim/sim';
 import { acceptsTap } from './sim/combat/kick';
 import { rampage } from './sim/combat/slay';
@@ -223,9 +225,10 @@ export class FurySession {
     const { route, stop } = s;
     if (instant) this.art.keepTrip(route, stop);
     const realm = realmAt(route, stop);
+    const venue = venueAt(route, stop);
     const rain = gibletsAt(stop);
-    this.stage.setBackdrop(this.art.get(realmArt(realm.id)), instant);
-    show.arena.setRealm(realm.id);
+    this.stage.setBackdrop(this.art.get(venuePainting(venue)), instant);
+    show.arena.setRealm(realm.id, venue.level);
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
     show.arena.doom.stop = stop;

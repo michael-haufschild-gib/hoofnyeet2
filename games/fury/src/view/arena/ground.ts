@@ -21,7 +21,8 @@ export class Ground {
   readonly view = new Container();
   private readonly tiles: Sprite[] = [];
   private readonly host: GroundHost;
-  private current: { id: RealmId; scope: GpuScope } | null = null;
+  private current: { id: RealmId; level: number; scope: GpuScope } | null =
+    null;
   private texture = Texture.EMPTY;
 
   constructor(host: GroundHost) {
@@ -30,26 +31,26 @@ export class Ground {
   }
 
   /** Prints world `id`'s tile into `target`, PRINT_RESOLUTION texels a world unit. */
-  private paint(id: RealmId, target: RenderTexture) {
-    const graphic = terrainGraphic(id);
+  private paint(id: RealmId, level: number, target: RenderTexture) {
+    const graphic = terrainGraphic(id, level);
     graphic.scale.set(PRINT_RESOLUTION);
     this.host.renderer.render({ container: graphic, target, clear: true });
     graphic.destroy();
   }
 
   /** Only the sky fades across a crossing. The old track can go once all tiles show the new print. */
-  setRealm(id: RealmId) {
-    if (id === this.current?.id) return;
+  setRealm(id: RealmId, level = 0) {
+    if (id === this.current?.id && level === this.current.level) return;
     const scope = this.host.scope('level').child('ground');
     this.texture = scope.target({
       w: TILE * PRINT_RESOLUTION,
       h: DEPTH * PRINT_RESOLUTION,
       label: `ground:${id}`,
-      redraw: (target) => this.paint(id, target),
+      redraw: (target) => this.paint(id, level, target),
     });
     for (const tile of this.tiles) tile.texture = this.texture;
     this.current?.scope.dispose();
-    this.current = { id, scope };
+    this.current = { id, level, scope };
   }
 
   /** Tiles the strip across `half` world units either side of the pony. */

@@ -1,6 +1,10 @@
 import type { Graphics } from 'pixi.js';
 import { kitLanes } from './tour-ground';
-import type { WorldId } from '../../sim/content/worlds';
+import {
+  districtOf,
+  type WorldId,
+  type District,
+} from '../../sim/content/worlds';
 
 /** World units of track behind the contact line. Spectators stand at the back edge. */
 export const SHOULDER = 11;
@@ -218,7 +222,7 @@ const afterlife: Painter = (g) => {
   }
 };
 
-const lanes: Record<WorldId, Painter> = {
+const lanes: Record<District, Painter> = {
   farm,
   candy,
   carnival,
@@ -230,5 +234,5 @@ const lanes: Record<WorldId, Painter> = {
 
 /** Illustrate the road once, inside the 1024-unit repeat of the ground. */
 export function runningLane(g: Graphics, id: WorldId, rng: () => number) {
-  lanes[id](g, rng);
+  lanes[districtOf(id)](g, rng);
 }

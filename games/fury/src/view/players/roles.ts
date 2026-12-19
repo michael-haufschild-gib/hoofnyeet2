@@ -18,6 +18,7 @@ import { CLOCK } from '../../rigs/clock/company';
 import { PORTERS } from '../../rigs/porters/company';
 import { FRIENDS } from '../../rigs/friends/company';
 import { JACK } from '../../rigs/jack/company';
+import { WAKE_PLAYERS } from '../../rigs/wake/company';
 import { PIPES } from '../../rigs/pipes/company';
 import { BANKS, DENTURES, BOWLER, SKITTLE } from '../../rigs/players/prizes';
 import { playerRig, type PlayerPlan } from '../../rigs/players/repertory';
@@ -40,6 +41,7 @@ export const PERFORMERS: Readonly<Partial<Record<ActorId, PlayerPlan>>> = {
   ...FRIENDS,
   ...JACK,
   ...PIPES,
+  ...WAKE_PLAYERS,
   ...BANKS,
   ...DENTURES,
   gutterBall: BOWLER,

@@ -44,14 +44,15 @@ export async function stageGrey(page: Page, layout: Layout, path: string) {
 export type Grey = Awaited<ReturnType<typeof stageGrey>>;
 
 /**
- * `realm`'s painting in grey as the scenery frames it at rest on `layout`,
+ * The painting at `path` in grey as the scenery frames it at rest on `layout`,
  * from the top of the screen down to the top of the lane.
  */
 export async function framedPainting(
-  realm: RealmId,
+  path: string,
   layout: Layout,
 ): Promise<Grey> {
-  const picture = sharp('public' + realmArt(realm));
+  const realm = standardRoute().find((id) => realmArt(id) === path) ?? null;
+  const picture = sharp('public' + path);
   const { width, height } = await picture.metadata();
   const { span, top, pan } = composePicture(
     realm,
@@ -115,7 +116,7 @@ export function likeliest(shot: Grey, paintings: ReadonlyMap<RealmId, Grey>) {
 export async function allPaintings(layout: Layout) {
   const framed = new Map<RealmId, Grey>();
   for (const realm of standardRoute())
-    framed.set(realm, await framedPainting(realm, layout));
+    framed.set(realm, await framedPainting(realmArt(realm), layout));
   return framed;
 }
 

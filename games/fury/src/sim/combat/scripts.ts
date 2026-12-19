@@ -1,3 +1,4 @@
+import { circuitLength } from '../content/worlds';
 import { PERCH, wound } from './blast';
 import { orderChart, THROW_FROM } from '../chart/compose';
 import { flipOver, lungeSpan, nextBeat, placeEnemy } from './paths';
@@ -142,7 +143,9 @@ function blocksAttack(e: Enemy, boss: Enemy, at: number) {
 function quietBeat(s: FuryState, boss: Enemy, after: number) {
   // Later circuits keep even an intercepted round’s beat reserved.
   const earliest =
-    s.stop >= s.route.length ? Math.max(after, boss.at + BOOKING_GAP) : after;
+    s.stop >= circuitLength(s.route)
+      ? Math.max(after, boss.at + BOOKING_GAP)
+      : after;
   let at = nextBeat(s.grid, earliest);
   while (s.enemies.some((e) => blocksAttack(e, boss, at))) at += s.grid.beat;
   if (!s.chart.some((n) => near(n, boss.side, at))) return at;
@@ -162,7 +165,7 @@ function pitch(s: FuryState, e: Enemy) {
   }
   const beat = s.grid.beat;
   const at = quietBeat(s, e, s.time + lobSpan(beat));
-  if (s.stop >= s.route.length) e.at = at;
+  if (s.stop >= circuitLength(s.route)) e.at = at;
   throwShot(s, e, at, at - s.time);
   // Cracking the last shell on entry knocks the second egg out of the queue.
   e.ammo = hit && e.hard ? 0 : e.ammo - 1;

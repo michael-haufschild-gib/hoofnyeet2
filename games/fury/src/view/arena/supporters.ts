@@ -82,6 +82,54 @@ export const TRACKSIDE: Record<RealmId, Trackside> = {
     crowd: [cast('snooze'), fan('mouseFan'), cast('officeGoose')],
     props: [cast('nest'), cast('cog'), cast('alarm')],
   },
+  hearse: {
+    crowd: [fan('cowFan'), cast('sheep'), cast('skeleton')],
+    props: [loose('grave'), loose('hay'), cast('casket')],
+  },
+  chapel: {
+    crowd: [fan('gummyFan'), cast('donut'), cast('ballerina')],
+    props: [loose('pastry'), cast('rose'), cast('cake')],
+  },
+  pier: {
+    crowd: [fan('sealFan'), cast('aquaPenguin'), cast('pieClown')],
+    props: [loose('drum'), loose('swimring'), cast('topHat')],
+  },
+  morgue: {
+    crowd: [fan('clerkFan'), cast('stamp'), cast('screaming')],
+    props: [cast('cabinet'), loose('crate'), loose('bonepile')],
+  },
+  nebula: {
+    crowd: [fan('mouseFan'), cast('pilot'), cast('toast')],
+    props: [loose('cheese'), loose('astronaut-helmet'), cast('breakfastPan')],
+  },
+  flume: {
+    crowd: [fan('guardFan'), cast('skeleton'), cast('ghost')],
+    props: [loose('swimring'), loose('bonepile'), cast('plunger')],
+  },
+  cistern: {
+    crowd: [fan('sealFan'), cast('captain'), cast('siren')],
+    props: [cast('plunger'), cast('soap'), loose('barrel')],
+  },
+  diner: {
+    crowd: [fan('gummyFan'), cast('donut'), cast('bones')],
+    props: [cast('gravy'), cast('toast'), cast('cloche')],
+  },
+  ashes: {
+    crowd: [fan('cowFan'), cast('plucked'), cast('hamlet')],
+    props: [loose('bonepile'), cast('truffle'), loose('barrel')],
+  },
+  aviary: {
+    crowd: [fan('clerkFan'), cast('goose'), cast('vibrato')],
+    props: [cast('rose'), cast('bell'), loose('drum')],
+  },
+  crypt: {
+    crowd: [fan('guardFan'), cast('friar'), cast('skeleton')],
+    props: [loose('grave'), loose('bonepile'), cast('kidney')],
+  },
+  noon: {
+    crowd: [fan('mouseFan'), cast('alarm'), cast('snooze')],
+    props: [cast('cog'), cast('alarm'), loose('grave')],
+  },
 };
 
 /** Cast members a world needs loaded for its crowd and props. */

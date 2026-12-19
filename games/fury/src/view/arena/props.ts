@@ -22,6 +22,18 @@ const STOWAWAY: Record<RealmId, CommonArt> = {
   opera: 'sprites/teeth',
   gut: 'carnage/sausage',
   clock: 'carnage/brain',
+  hearse: 'carnage/heart',
+  chapel: 'sprites/teeth',
+  pier: 'carnage/brain',
+  morgue: 'sprites/teeth',
+  nebula: 'carnage/heart',
+  flume: 'carnage/brain',
+  cistern: 'carnage/sausage',
+  diner: 'carnage/sausage',
+  ashes: 'carnage/heart',
+  aviary: 'sprites/teeth',
+  crypt: 'carnage/brain',
+  noon: 'carnage/heart',
 };
 
 interface Prop {

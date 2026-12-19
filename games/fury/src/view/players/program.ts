@@ -1,8 +1,10 @@
+import { CIRCUIT } from '../../sim/content/worlds';
+import type { RealmDef } from '../../sim/content/companies';
 import { PARTS, type CAST_PAGES } from './directory';
 import type { OutfitPage } from '../outfit/packing';
 import { RIDERS_FROM } from '../../sim/chart/riders';
 import type { EncoreId } from '../../sim/types/special';
-import { venueAt } from '../../sim/content/venues';
+import { venueAt, type Venue } from '../../sim/content/venues';
 import { bossAct, type BossActor } from '../../sim/content/bosses';
 import { GUESTS } from '../../sim/gear/tourists';
 import {
@@ -11,7 +13,6 @@ import {
   bossAmmo,
   bossAt,
   plusOneAt,
-  type RealmDef,
   type RealmId,
 } from '../../sim/content/realms';
 import { actorDef, type ActorId, type SheetId } from '../../sim/content/roster';
@@ -133,20 +134,28 @@ function scenery(paths: Set<string>, id: RealmId) {
   }
 }
 
+/** The encore stops in a new venue, with the world’s original cast and trophy. */
+export function venuePainting({ id, level }: Venue) {
+  return level <= CIRCUIT
+    ? realmArt(id)
+    : '/arcade/places/place-' + level + '.webp';
+}
+
 /** Everything needed to dress this stop, including traveling acts. */
 export function stopArt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
   const paths = new Set<string>();
   if (stop >= 8) paths.add(EVIL_EYE);
   for (const actor of realmCast(realm)) bring(paths, actor);
-  const { resident } = venueAt(route, stop);
+  const venue = venueAt(route, stop);
+  const { resident } = venue;
   if (resident) {
     paths.add(costumePath('workshop'));
     bring(paths, resident.actor);
     if (resident.partner) bring(paths, resident.partner);
   }
   bringGuests(paths, stop);
-  paths.add(realmArt(realm.id));
+  paths.add(venuePainting(venue));
   scenery(paths, realm.id);
   paths.add('/arcade/stomp-' + realm.id + '.webp');
   headliner(paths, bossAt(route, stop).actor);

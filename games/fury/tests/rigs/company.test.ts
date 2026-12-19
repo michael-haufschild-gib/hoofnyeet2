@@ -1,3 +1,5 @@
+import { GUESTS } from '../../src/sim/gear/tourists';
+import { circuitLength } from '../../src/sim/content/worlds';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
@@ -23,8 +25,10 @@ void test('every regular, thrown round, touring resident and carried partner has
     for (const group of Object.values(realm.cast))
       for (const actor of group) expectActor(actor);
     expectActor(realm.shot);
+    for (const guest of GUESTS[realm.id]) expectActor(guest);
   }
-  for (let i = route.length; i < route.length * 3; i++) {
+  const span = circuitLength(route);
+  for (let i = span; i < span * 3; i++) {
     const { resident } = venueAt(route, i);
     if (!resident) throw new Error('Missing resident at stop ' + i);
     expectActor(resident.actor);

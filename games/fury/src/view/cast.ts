@@ -1,3 +1,4 @@
+import { circuitLength } from '../sim/content/worlds';
 import type { Container, PointData } from 'pixi.js';
 import { shoveDone } from '../sim/combat/paths';
 import { plusOneAt } from '../sim/content/realms';
@@ -180,7 +181,7 @@ export class CastView {
     }
     this.removeMissing();
     this.gangs.update(this.impactTime, span);
-    if (s.stop >= s.route.length)
+    if (s.stop >= circuitLength(s.route))
       this.tethers.update(
         this.art,
         this.layer,

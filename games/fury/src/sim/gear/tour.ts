@@ -15,6 +15,18 @@ export const SOUVENIRS: Record<RealmId, string> = {
   opera: 'bell',
   gut: 'germ',
   clock: 'alarm',
+  hearse: 'uncle',
+  chapel: 'forever',
+  pier: 'death-token',
+  morgue: 'toe-tag',
+  nebula: 'event-shell',
+  flume: 'rubber-ducky',
+  cistern: 'golden-flush',
+  diner: 'last-supper',
+  ashes: 'wishbone',
+  aviary: 'swan-song',
+  crypt: 'jewels',
+  noon: 'eclipse',
 };
 
 /** Every souvenir picture, for the things that throw them about. */

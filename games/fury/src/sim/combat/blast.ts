@@ -1,3 +1,4 @@
+import { circuitLength } from '../content/worlds';
 import { isSolarBoss } from '../content/bosses';
 import { visiblePrey } from '../gear/crew';
 import { knockBack, nextBeat, retreat } from './paths';
@@ -44,7 +45,7 @@ function hardBoiled(s: FuryState, e: Enemy, cause: Cause) {
   return (
     e.kind === 'boss' &&
     isSolarBoss(e.actor) &&
-    s.stop >= s.route.length &&
+    s.stop >= circuitLength(s.route) &&
     !HOOFWORK.includes(cause)
   );
 }

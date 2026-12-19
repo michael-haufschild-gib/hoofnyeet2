@@ -1,3 +1,4 @@
+import { venueAt } from '../sim/content/venues';
 import { billWave } from './controls/billing';
 import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
@@ -6,8 +7,6 @@ import {
   overtime,
   pityCap,
   plusOneAt,
-  realmAt,
-  realmName,
   sunStop,
 } from '../sim/content/realms';
 import { pityFor } from '../sim/fresh';
@@ -72,10 +71,10 @@ function announceOvertime(show: Show, s: FuryState, resumed: boolean) {
  * at once the player can read the full list at their own pace in Pause.
  */
 export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
-  const realm = realmAt(s.route, s.stop);
+  const venue = venueAt(s.route, s.stop);
   show.banner.show({
     title: 'LEVEL ' + (s.stop + 1),
-    sub: realmName(realm.id).toUpperCase(),
+    sub: venue.title.toUpperCase(),
     span: 1.5,
   });
   announceSun(show, s.stop);

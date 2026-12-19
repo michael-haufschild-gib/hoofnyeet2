@@ -53,6 +53,18 @@ export const SKY_INKS: Readonly<Record<RealmId, Recipe>> = {
   opera: [0xffeff8, 0.09, 0xf9ecff, 0.07, 'bat', 0x1a0a20],
   gut: [0xfff0f4, 0.1, 0xffe9ef, 0.08, 'bubble', 0xfff6fa],
   clock: [0xecf4ff, 0.1, 0xeaf2ff, 0.08, 'bird', 0x1a2044],
+  hearse: [0xeaf5ff, 0.06, 0xeee3ff, 0.038, 'bat', 0x1c142d],
+  chapel: [0xfff5ef, 0.07, 0xffedef, 0.04, 'bird', 0x724452],
+  pier: [0xfff2df, 0.065, 0xffefde, 0.047, 'bird', 0x32254a],
+  morgue: [0xddeefe, 0.086, 0xeeffff, 0.052, 'dust', 0xc6f9ff],
+  nebula: [0xecf4ff, 0.07, 0xfffaff, 0.045, 'dust', 0xfffeb5],
+  flume: [0xedf4fe, 0.074, 0xdff0fc, 0.051, 'bubble', 0xe2eeff],
+  cistern: [0xe3f4ff, 0.061, 0xe1fafc, 0.05, 'fish', 0x11435a],
+  diner: [0xfff3e1, 0.06, 0xffe9d5, 0.038, 'steam', 0xfff0ce],
+  ashes: [0xffeada, 0.062, 0xffebd8, 0.041, 'steam', 0xffd983],
+  aviary: [0xfbf1ff, 0.077, 0xfbeeff, 0.05, 'bird', 0x331641],
+  crypt: [0xfff0dc, 0.045, 0xffedda, 0.03, 'bat', 0x260f26],
+  noon: [0xdeeaff, 0.055, 0xf4f5ff, 0.035, 'dust', 0xfff1a1],
 };
 
 /** Share of the track's roll each layer follows, far to near as they are drawn; the crowd and the track follow all of it. */

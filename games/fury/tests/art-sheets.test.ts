@@ -68,9 +68,10 @@ async function inspectCells(
 
 void test('every world backdrop is an opaque 3:2 picture at most 1536 px wide, the farm under 125 KB', async () => {
   const urls = new Set(REALMS.map((realm) => realmArt(realm.id)));
-  assert.equal(urls.size, 12);
-  for (const url of urls) {
-    assert.match(url, /^\/(art|arcade)\/[a-z-]+\.webp$/);
+  assert.equal(urls.size, 24);
+  for (const [i, url] of [...urls].entries()) {
+    if (i < 12) assert.match(url, /^\/(art|arcade)\/[a-z-]+\.webp$/);
+    else assert.equal(url, '/arcade/places/place-' + (i + 1) + '.webp');
     const path = 'public' + url;
     const image = await sharp(path).metadata();
     assert.equal(image.hasAlpha, false, url);

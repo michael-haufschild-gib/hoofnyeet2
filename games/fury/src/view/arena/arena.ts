@@ -115,11 +115,11 @@ export class Arena {
   }
 
   /** Rebuilds the arena for a world. Its pictures must already be loaded. */
-  setRealm(id: RealmId) {
+  setRealm(id: RealmId, level = 0) {
     this.realm = id;
     this.scroll = 0;
     this.speed = 0;
-    this.ground.setRealm(id);
+    this.ground.setRealm(id, level);
     this.crowd.setRealm(id);
     this.props.setRealm(id);
     this.litter.clear();

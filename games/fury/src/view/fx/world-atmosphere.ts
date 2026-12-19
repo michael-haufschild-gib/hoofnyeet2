@@ -21,6 +21,18 @@ const SKY: Record<WorldId, number> = {
   opera: 9,
   gut: 10,
   clock: 11,
+  hearse: 5,
+  chapel: 1,
+  pier: 2,
+  morgue: 4,
+  nebula: 11,
+  flume: 5,
+  cistern: 6,
+  diner: 7,
+  ashes: 8,
+  aviary: 9,
+  crypt: 10,
+  noon: 11,
 };
 
 // Slot nebulaStarfallVeil and spotlightSweep techniques, adapted to a single

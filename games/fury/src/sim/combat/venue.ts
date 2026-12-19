@@ -1,3 +1,4 @@
+import { circuitLength } from '../content/worlds';
 import { wound } from './blast';
 import { knockBack, placeEnemy } from './paths';
 import { bystander } from './slay';
@@ -134,7 +135,7 @@ function machinery(s: FuryState, first: Enemy) {
 
 /** Direct blows and real shot returns have priority over links and stray puffs of air. */
 export function releaseAct(s: FuryState, first: Enemy, struck: Enemy[]) {
-  if (s.phase !== 'wave' || s.stop < s.route.length) return;
+  if (s.phase !== 'wave' || s.stop < circuitLength(s.route)) return;
   for (const e of struck) if (e.kind === 'tandem') yank(s, e, struck);
   const glove = struck.find((e) => e.kind === 'bellows');
   if (glove) squeeze(s, glove);

@@ -105,7 +105,8 @@ function featsOf(source: object) {
   const value: unknown = Reflect.get(source, 'feats');
   if (!Array.isArray(value)) return [];
   const ids = value.filter((entry) => typeof entry === 'string');
-  return [...new Set(ids)].slice(0, 99);
+  // Each of 24 destinations can retain four separate grades and a stamp.
+  return [...new Set(ids)].slice(0, 180);
 }
 
 function runOf(source: object): Checkpoint | null {

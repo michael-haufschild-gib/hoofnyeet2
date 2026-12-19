@@ -1,7 +1,8 @@
+import { districtOf } from '../content/worlds';
 import { GUESTS, guestShare } from '../gear/tourists';
 import { approachOf, leadTime } from '../combat/paths';
 import { BONUS, PHRASES, type Hit, type Phrase, type Role } from './phrases';
-import type { RealmDef } from '../content/realms';
+import type { RealmDef } from '../content/companies';
 import type { ActorId } from '../content/roster';
 import { SPAWN, STRIKE } from '../tuning';
 import type { EnemyKind, FuryState, Grid, Note, Side } from '../types/types';
@@ -163,7 +164,8 @@ function tinHat(role: Role, cast: Casting) {
 
 function noteFor(hit: Hit, at: number, side: Side, cast: Casting): Note {
   const [scale, ceiling] = PACE[hit.role];
-  const haunted = HAUNTED.includes(cast.realm.id) && cast.level >= 10;
+  const haunted =
+    HAUNTED.includes(districtOf(cast.realm.id)) && cast.level >= 10;
   const cloak = haunted && hit.role === 'grunt' && cast.roll() < 0.4;
   return {
     at,

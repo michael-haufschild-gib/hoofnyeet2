@@ -1,5 +1,11 @@
 import type { ActorId } from './roster';
-import { worldById, type WorldId } from './worlds';
+import {
+  districtOf,
+  CIRCUIT,
+  worldById,
+  type District,
+  type WorldId,
+} from './worlds';
 import type { LocalKind } from '../types/stage';
 
 type Physics = 'press' | 'lift' | 'gust';
@@ -11,7 +17,7 @@ interface Resident {
   partner: ActorId | null;
 }
 
-/** A stop's scenery, local act and machinery. Its passport stamp stays the same. */
+/** A stop's scenery, local act and machinery. Return venues carry their own stamps. */
 export interface Venue {
   id: WorldId;
   /** One-based painting number on the standard tour, even on a custom route. */
@@ -55,53 +61,59 @@ export function isSprung(actor: ActorId) {
   return PRIZES[actor] === true;
 }
 
-const PROGRAMME: Record<WorldId, readonly [Bill, Bill]> = {
+const PROGRAMME: Record<District, readonly [Bill, Bill]> = {
   farm: [
-    bill('Black Ribbon Farm', 'press', 'bearer', 'pallboar', 'coffinLid'),
+    bill(worldById('hearse').name, 'press', 'bearer', 'pallboar', 'coffinLid'),
     bill('Brenda’s Brood', 'lift', 'spring', 'springChicken', 'bareEgg'),
   ],
   candy: [
-    bill('The Icing Chapel', 'press', 'tandem', 'goldMint', 'debtMint'),
+    bill(worldById('chapel').name, 'press', 'tandem', 'goldMint', 'debtMint'),
     bill('Shellac Falls', 'press', 'bearer', 'yolkPorter', 'spareShell'),
   ],
   carnival: [
-    bill('Coffin Wheel', 'lift', 'spring', 'graveMole', 'velvetHat'),
+    bill(worldById('pier').name, 'lift', 'spring', 'graveMole', 'velvetHat'),
     bill('The Claw Arcade', 'press', 'tandem', 'stuffedHen', 'stuffedDuck'),
   ],
   office: [
-    bill('Toe Tag Alps', 'gust', 'bellows', 'gloveYeti'),
+    bill(worldById('morgue').name, 'gust', 'bellows', 'gloveYeti'),
     bill('Air Mail Canyon', 'gust', 'bearer', 'pigeonPost', 'eggParcel'),
   ],
   moon: [
-    bill('Egg Cup Nebula', 'lift', 'bearer', 'guardToast', 'eggTray'),
+    bill(worldById('nebula').name, 'lift', 'bearer', 'guardToast', 'eggTray'),
     bill('The Yolk Belt', 'lift', 'bellows', 'fever'),
   ],
   afterlife: [
-    bill('Dead Man’s Flume', 'lift', 'spring', 'snorkelBones', 'duckRing'),
+    bill(worldById('flume').name, 'lift', 'spring', 'snorkelBones', 'duckRing'),
     bill('Secondhand Souls', 'lift', 'spring', 'poultrygeist', 'looseHalo'),
   ],
   reef: [
-    bill('Burial at Cistern', 'gust', 'bellows', 'ballcock'),
+    bill(worldById('cistern').name, 'gust', 'bellows', 'ballcock'),
     bill('The Egg Wash', 'gust', 'bellows', 'enemaSponge'),
   ],
   feast: [
-    bill('Last Rites Diner', 'press', 'tandem', 'lastKetchup', 'lastMustard'),
+    bill(
+      worldById('diner').name,
+      'press',
+      'tandem',
+      'lastKetchup',
+      'lastMustard',
+    ),
     bill('Omelette Dome', 'press', 'bearer', 'syrupBandit', 'falsePancake'),
   ],
   jurassic: [
-    bill('Ash Wednesday', 'lift', 'bearer', 'ashBanger', 'grill'),
+    bill(worldById('ashes').name, 'lift', 'bearer', 'ashBanger', 'grill'),
     bill('The First Chicken', 'gust', 'tandem', 'fossilLeg', 'grannyLeg'),
   ],
   opera: [
-    bill('The Last Squawk', 'gust', 'bellows', 'tenor'),
+    bill(worldById('aviary').name, 'gust', 'bellows', 'tenor'),
     bill('Mothercluck Hall', 'lift', 'spring', 'midwife', 'looseWig'),
   ],
   gut: [
-    bill('The Family Crypt', 'press', 'tandem', 'litTaper', 'meltedTaper'),
+    bill(worldById('crypt').name, 'press', 'tandem', 'litTaper', 'meltedTaper'),
     bill('The Birth Canal', 'press', 'tandem', 'nursePin', 'babyPin'),
   ],
   clock: [
-    bill('High Noon Wake', 'lift', 'spring', 'wakeUp', 'looseBell'),
+    bill(worldById('noon').name, 'lift', 'spring', 'wakeUp', 'looseBell'),
     bill('The Crack of Dawn', 'gust', 'bellows', 'goosePump'),
   ],
 };
@@ -110,7 +122,7 @@ const SHIFTS: readonly Physics[] = ['press', 'gust', 'lift'];
 const TOURS = Object.values(PROGRAMME);
 const GUESTS = TOURS.flatMap(([wake, eggs]) => [wake.resident, eggs.resident]);
 
-function calendar(id: WorldId) {
+function calendar(id: District) {
   const shows = PROGRAMME[id];
   const i = TOURS.indexOf(shows);
   const first: Venue = {
@@ -151,8 +163,13 @@ const CALENDAR = {
 /** Resolve the stop by the route's actual realm and lap, including a short daily route. */
 export function venueAt(route: readonly WorldId[], stop: number): Venue {
   const id = route[stop % route.length] ?? 'farm';
-  const c = CALENDAR[id];
-  const lap = route.length ? Math.floor(stop / route.length) : 0;
+  const home = districtOf(id);
+  const c = CALENDAR[home];
+  // A short tour returns to the same district for its next performance.
+  // A full route already names both performances, even when reversed.
+  const cycle = route.length ? Math.floor(stop / route.length) : 0;
+  const lap =
+    (route.length > CIRCUIT ? cycle * 2 : cycle) + (id === home ? 0 : 1);
   if (lap <= 0) return c.first;
   if (lap === 1) return c.wake;
   if (lap === 2) return c.eggs;

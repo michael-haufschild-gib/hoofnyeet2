@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import sharp from 'sharp';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
@@ -17,13 +20,68 @@ import { approachDepth, safeToe } from '../../src/view/players/runway';
 import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
 import { theatre } from '../support/theatre';
-import { FARM_CLOUDS } from '../../src/view/players/program';
+import { FARM_CLOUDS, stopArt } from '../../src/view/players/program';
 import { BANNER_PILOT } from '../../src/view/arena/flyby';
 import { wardrobe } from '../../src/view/players/pages';
 
 const ROUTE = standardRoute();
 const FARM = realmArt('farm');
 const CANDY = realmArt('candy');
+
+const PLACES = Array.from(
+  { length: 24 },
+  (_, i) => '/arcade/places/place-' + (13 + i) + '.webp',
+);
+
+void test('the two later tours ship 24 different opaque 1368 by 912 paintings under 224 KiB apiece', async () => {
+  const hashes = new Set<string>();
+  for (const path of PLACES) {
+    const bytes = await readFile('public' + path);
+    const { width, height, hasAlpha } = await sharp(bytes).metadata();
+    assert.deepEqual([width, height, hasAlpha], [1368, 912, false], path);
+    assert.ok(bytes.length < 224 * 1024, path);
+    hashes.add(createHash('sha256').update(bytes).digest('hex'));
+  }
+  assert.equal(hashes.size, 24);
+});
+
+void test('the thirty-six stops request one distinct painting each and keep the original twelve in order', () => {
+  const paintings = [...ROUTE.slice(0, 12).map(realmArt), ...PLACES];
+  assert.equal(new Set(paintings).size, 36);
+  for (const [stop, expected] of paintings.entries()) {
+    const paths = stopArt(ROUTE, stop);
+    assert.deepEqual(
+      paintings.filter((p) => paths.has(p)),
+      [expected],
+    );
+  }
+});
+
+void test('a short daily trip preloads the next painting, releases the old one and revisits both in overtime', async (t) => {
+  const art = theatre(t);
+  const wake = '/arcade/places/place-19.webp';
+  const eggs = '/arcade/places/place-31.webp';
+  const next = '/arcade/places/place-13.webp';
+  const route: typeof ROUTE = ['reef', 'farm'];
+  await art.prepareStop(route, 2);
+  const sky = art.get(wake);
+  const bitmap = sky.source.resource;
+  assert.ok(bitmap instanceof FakeBitmap);
+  assert.equal(art.get(next).width, 1);
+  await art.prepareStop(route, 3);
+  art.keepTrip(route, 2);
+  assert.equal(art.get(wake), sky);
+  assert.equal(art.get(next).width, 2048);
+  assert.equal(art.prepareStop(route, 3), null);
+  assert.equal(art.get(eggs).width, 1);
+  await art.prepareStop(route, 4);
+  art.keepTrip(route, 3);
+  assert.equal(sky.destroyed, true);
+  assert.equal(bitmap.open, false);
+  assert.equal(art.get(eggs).width, 2048);
+  assert.equal(stopArt(route, 6).has(wake), true);
+  assert.equal(stopArt(route, 8).has(eggs), true);
+});
 
 void test('the returning Reaper brings all four moving parts of its bouquet to the reef on a cold start', async (t) => {
   const art = theatre(t);

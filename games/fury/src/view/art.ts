@@ -1,3 +1,4 @@
+import { districtOf } from '../sim/content/worlds';
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from './outfit/packing';
 import { withCrew } from '../sim/gear/crew';
@@ -386,9 +387,9 @@ export class FuryArt {
 
   /** The fence of a world, which repeats along the track. */
   rail(id: RealmId) {
-    const home = HOME_RAILS.indexOf(id);
+    const home = HOME_RAILS.indexOf(districtOf(id));
     if (home >= 0) return this.frame(FAN_SHEET, 0, 129 + home * 64, 1024, 62);
-    const away = Math.max(0, TOUR_RAIL_ORDER.indexOf(id));
+    const away = Math.max(0, TOUR_RAIL_ORDER.indexOf(districtOf(id)));
     return this.frame(TOUR_RAILS, 0, 1 + away * 64, 1024, 62);
   }
 

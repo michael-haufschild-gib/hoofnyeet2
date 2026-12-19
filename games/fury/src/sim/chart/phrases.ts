@@ -1,4 +1,4 @@
-import type { CastRole } from '../content/realms';
+import type { CastRole } from '../content/companies';
 
 /** What a chart slot asks the composer to cast. */
 export type Role = CastRole | 'bomber' | 'vip' | 'pinata';

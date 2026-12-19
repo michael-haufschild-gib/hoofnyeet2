@@ -17,6 +17,18 @@ const LOCALS: Record<RealmId, readonly [string, string]> = {
   opera: ['HIGH C', 'LOW\nBLOW'],
   gut: ['LET\nME OUT', 'WRONG\nEND!'],
   clock: ['STOP\nTIME', 'UNDO!'],
+  hearse: ['PULL MY\nFINGER', 'WRONG\nURN'],
+  chapel: ['I DO', "I DIDN'T"],
+  pier: ['FREE\nRIDES', 'I PAID\nA LEG'],
+  morgue: ['3 FEET', '4 HOOVES'],
+  nebula: ['FRESH\nEGGS', 'FREE\nRANGE'],
+  flume: ['NO\nDIVING', 'NO\nPULSE'],
+  cistern: ['ABANDON\nSHIP', 'I SHAT\nMY SHIP'],
+  diner: ['MY\nUSUAL', "THAT'S\nMY LIVER"],
+  ashes: ['PIG\nROAST', "I'M PIG"],
+  aviary: ['ENCORE', 'INDOORS\nVOICE'],
+  crypt: ['FAMILY\nPLOT', 'ROOM\nFOR ONE'],
+  noon: ['NOON', 'TOO\nSOON'],
 };
 
 // Front and back. The first time the crowd gets soaked, the reviews come in.

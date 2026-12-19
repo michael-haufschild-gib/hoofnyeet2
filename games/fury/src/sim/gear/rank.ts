@@ -1,3 +1,4 @@
+import { circuitLength } from '../content/worlds';
 import { payCoins, perkFired } from '../combat/slay';
 import type { FuryState, Rank } from '../types/types';
 
@@ -74,7 +75,7 @@ export function gradeLevel(s: FuryState) {
   const hats = hatsWorn(s.tally.style);
   // On the return tour the panel triples the premium above a C.
   const base = BONUS[grade];
-  const coins = s.stop < s.route.length ? base : 1 + (base - 1) * 3;
+  const coins = s.stop < circuitLength(s.route) ? base : 1 + (base - 1) * 3;
   payCoins(s, coins, 0, 120);
   s.events.push({
     type: 'rank',

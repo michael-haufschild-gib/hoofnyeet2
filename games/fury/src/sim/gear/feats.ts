@@ -1,3 +1,4 @@
+import { CIRCUIT } from '../content/worlds';
 import { isGadget } from '../types/perk-ids';
 import {
   overtime,
@@ -35,8 +36,10 @@ function unhurt(s: FuryState) {
   return s.tally.hurts === s.checkpoint.tally.hurts;
 }
 
-function souvenirs(s: FuryState) {
-  return souvenirsIn(s.feats).length;
+const FIRST_TOUR = REALMS.slice(0, CIRCUIT);
+
+function swept(s: FuryState, tour: typeof REALMS) {
+  return tour.every((realm) => s.feats.includes(gradeId(realm.id, 'S')));
 }
 
 /** Things worth bragging about. Nothing here makes the pony any stronger. */
@@ -169,11 +172,25 @@ export const FEATS = [
     'tourist',
     4,
     'Gift Shop',
-    'Bring home a souvenir from all twelve worlds.',
-    (s) => souvenirs(s) >= REALMS.length,
+    'Bring home all twelve first-tour souvenirs.',
+    (s) => FIRST_TOUR.every(({ id }) => s.feats.includes(stampId(id))),
   ),
-  feat('dean', 0, 'Dean of Yeet', 'Hold a rank S in all twelve worlds.', (s) =>
-    REALMS.every((realm) => s.feats.includes(gradeId(realm.id, 'S'))),
+  feat(
+    'dean',
+    0,
+    'Dean of Yeet',
+    'Hold rank S in all twelve first-tour worlds.',
+    (s) => swept(s, FIRST_TOUR),
+  ),
+  feat(
+    'wake',
+    4,
+    'The Full Wake',
+    'Collect a souvenir in all 24 worlds.',
+    (s) => souvenirsIn(s.feats).length === REALMS.length,
+  ),
+  feat('honours', 0, 'Summa Cum Loud', 'Hold rank S in all 24 worlds.', (s) =>
+    swept(s, REALMS),
   ),
   feat(
     'million',

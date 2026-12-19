@@ -82,6 +82,18 @@ export const CAST_PAGES = [
   ['found', 'bareEgg', 'looseHalo', 'looseWig'],
   ['puff', 'gloveYeti', 'ballcock', 'tenor'],
   ['pant', 'fever', 'enemaSponge', 'goosePump'],
+  ['pall', 'mascara', 'urnie', 'stiff'],
+  ['lastbite', 'divorceCake', 'drillBaby', 'flowerSnout'],
+  ['boardwalk', 'rigor', 'rigger', 'lastRide'],
+  ['freezer', 'bigToe', 'icedHam', 'stBernard'],
+  ['poached', 'crater', 'rockette', 'toastonaut'],
+  ['deepend', 'soggy', 'cork', 'bellyFlop'],
+  ['davy', 'poopDeck', 'pegRoll', 'narwhal'],
+  ['griddle', 'zombieBurger', 'shakes', 'blackPudding'],
+  ['rotisserie', 'emberPig', 'cornCoffin', 'rotorRib'],
+  ['stalls', 'altoCrow', 'fanClub', 'cagey'],
+  ['nextofkin', 'grief', 'familyJewels', 'brainDrain'],
+  ['blacktie', 'lastLight', 'deadRinger', 'solarFlare'],
 ] as const satisfies readonly (readonly [string, ActorId, ActorId, ActorId])[];
 
 type Page = (typeof CAST_PAGES)[number][0];

@@ -1,8 +1,14 @@
 import { Graphics } from 'pixi.js';
 import { kitVerges } from './tour-ground';
+import { tourPrints } from './paving/index';
 import { runningLane } from './running-lane';
 import { random } from '../../../../../packages/core/src/index';
-import { worldById, type WorldId } from '../../sim/content/worlds';
+import {
+  worldById,
+  districtOf,
+  type WorldId,
+  type District,
+} from '../../sim/content/worlds';
 
 /** Ground, track and the speckle every world shares, drawn before its scenery. */
 function paintGround(g: Graphics, id: WorldId, rng: () => number) {
@@ -137,27 +143,34 @@ function paintAfterlife(g: Graphics, rng: () => number) {
 }
 
 /** The scenery pass that follows the shared ground pass, one entry per world. */
-const WORLD_SCENERY: Record<WorldId, (g: Graphics, rng: () => number) => void> =
-  {
-    farm: paintFarm,
-    candy: paintCandy,
-    carnival: paintCarnival,
-    office: paintOffice,
-    moon: paintMoon,
-    afterlife: paintAfterlife,
-    ...kitVerges,
-  };
+const WORLD_SCENERY: Record<
+  District,
+  (g: Graphics, rng: () => number) => void
+> = {
+  farm: paintFarm,
+  candy: paintCandy,
+  carnival: paintCarnival,
+  office: paintOffice,
+  moon: paintMoon,
+  afterlife: paintAfterlife,
+  ...kitVerges,
+};
 
 /**
  * A 1024x360 tile of the world's ground, drawn once and repeated across the
  * track. The seed is fixed, so the same world always yields the same tile and
  * the scenery never shimmers between runs.
  */
-export function terrainGraphic(id: WorldId) {
-  const g = new Graphics(),
-    rng = random(7847);
+export function terrainGraphic(id: WorldId, level = 0) {
+  const g = new Graphics();
+  const print = tourPrints[level];
+  if (print) {
+    print(g, random(7847 + level));
+    return g;
+  }
+  const rng = random(7847);
   paintGround(g, id, rng);
-  WORLD_SCENERY[id](g, rng);
+  WORLD_SCENERY[districtOf(id)](g, rng);
   runningLane(g, id, rng);
   return g;
 }

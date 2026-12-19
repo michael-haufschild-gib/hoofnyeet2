@@ -1,4 +1,4 @@
-import { realmAt, realmName } from '../sim/content/realms';
+import { venueAt } from '../sim/content/venues';
 import type { FuryState } from '../sim/types/types';
 import { bodyCount, vigil } from '../content/quips';
 import { toScreen, type Show } from './show';
@@ -46,7 +46,7 @@ function leave(show: Show, s: FuryState) {
   const { arena, stage } = show;
   const done = s.phase === 'clear' || s.phase === 'pick';
   if (done && !arena.milepost.up) {
-    const name = realmName(realmAt(s.route, s.stop).id);
+    const name = venueAt(s.route, s.stop).title;
     const was = s.tally.kills - s.checkpoint.tally.kills;
     arena.depart(name, was, Math.min(230, stage.layout.span - 96));
   }

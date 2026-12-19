@@ -237,7 +237,7 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   expect(Math.abs(painting / track - PAINTING_DEPTH)).toBeLessThan(0.008);
 
   // On into the next world: a fade makes its sky more like candy's painting at each look, a snap at one.
-  const candy = await framedPainting('candy', layout);
+  const candy = await framedPainting(realmArt('candy'), layout);
   const likeness: number[] = [];
   let shot: Grey | null = null;
   for (const [name, seconds] of FADE_LOOKS) {
@@ -292,10 +292,7 @@ test('after two Suns the painted sky stays bright with cloaked enemies, on impac
     layout,
     stillPath(info.project.name, 'second-dawn'),
   );
-  const painted = await framedPainting(
-    realmAt(state.route, state.stop).id,
-    layout,
-  );
+  const painted = await framedPainting('/arcade/places/place-25.webp', layout);
   expect(skyDimming(shot, painted, layout)).toBeLessThan(15);
 
   const idle = recordFury(

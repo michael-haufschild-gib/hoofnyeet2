@@ -1,3 +1,4 @@
+import { circuitLength } from '../sim/content/worlds';
 import { PERK_IDS } from '../sim/types/perk-ids';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
@@ -64,7 +65,7 @@ export async function preloadEverything(kit: FuryKit) {
   const tracks = Object.keys(TRACKS).filter(isTrack);
   const route = standardRoute();
   await Promise.all([
-    ...Array.from({ length: route.length * 3 }, (_, stop) =>
+    ...Array.from({ length: circuitLength(route) * 3 }, (_, stop) =>
       kit.art.prepareStop(route, stop),
     ),
     kit.art.prepareActors(['sun']),

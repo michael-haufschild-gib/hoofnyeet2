@@ -12,6 +12,7 @@ const output = 'output/arcade/cast';
 
 // A clean hinge replaces the baked-in rigid part, keeping every other pose.
 const inserts = {
+  blacktie: ['widow-wax', 1, { 0: 0 }],
   earful: ['hardware', 2, { 7: 1 }],
   injunction: ['hardware', 2, { 0: 0 }],
   peanuts: ['redcoat', 1, { 8: 0 }],

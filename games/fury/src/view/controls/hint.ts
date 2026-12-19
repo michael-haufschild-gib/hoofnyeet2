@@ -1,8 +1,27 @@
-import { Container, Graphics, type Text } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import { rampage } from '../../sim/combat/slay';
 import { STRIKE } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import { fitWord } from './keycap';
+import { DISPLAY_FONT } from '../popups';
+
+function hintText() {
+  const size = 34;
+  const text = new Text({
+    text: '',
+    style: {
+      fontFamily: DISPLAY_FONT,
+      fontSize: size,
+      fill: 0xffffff,
+      align: 'center',
+      stroke: { color: 0x1c0a14, width: size / 6, join: 'round' },
+      dropShadow: { color: 0x000000, alpha: 0.5, blur: 0, distance: 6 },
+      padding: 10,
+    },
+  });
+  text.anchor.set(0.5);
+  return text;
+}
 
 function waiting(s: FuryState) {
   let side: Side | null = null;
@@ -27,7 +46,7 @@ export class SideHint {
   private readonly word: Text;
   private side: Side | null = null;
 
-  constructor(text: Text) {
+  constructor(text: Text = hintText()) {
     this.word = text;
     this.view.addChild(text, this.mark);
     this.view.visible = false;

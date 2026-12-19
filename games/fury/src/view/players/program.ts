@@ -54,6 +54,7 @@ export type PartSheet =
 
 /** The one sheet shared by every part of three four-piece characters. */
 export function costumePath(sheet: PartSheet) {
+  if (sheet === 'orbital') return '/arcade/cast/skyhook.webp';
   return '/arcade/cast/' + sheet + '.webp';
 }
 

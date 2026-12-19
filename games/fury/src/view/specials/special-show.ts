@@ -27,8 +27,14 @@ const PAYOFF = {
   runaway: { chip: 5, cry: 'ALL ABOARD!' },
   gavel: { chip: 11, cry: 'GUILTY!' },
   cluck: { chip: 5, cry: 'SCRAMBLED!' },
-  orbital: { chip: 9, cry: 'FRIED!' },
+  orbital: { chip: 13, cry: 'FRIED!' },
 } as const;
+
+function billingTime(id: SpecialAttack['id'], stop: number) {
+  if (id === 'orbital') return SPECIAL_TICKS.orbital * STEP;
+  // Give the first clap time to show both palms above the smoke.
+  return stop === 0 && id === 'quake' ? 0.93 : 1.15;
+}
 
 /** A fresh charge and a deliberate button press can land in either order on the same tick. */
 export function stageSpecial(
@@ -53,12 +59,11 @@ export function stageSpecial(
     return;
   }
   show.banner.show({
-    move: 'special',
+    move: event.id === 'orbital' ? 'orbital' : 'special',
     title: card.name,
     sub: card.cry,
     color: GOLD,
-    // Give the first clap time to show both palms above the smoke.
-    span: s.stop === 0 && event.id === 'quake' ? 0.93 : 1.15,
+    span: billingTime(event.id, s.stop),
   });
   show.pony.burst(0.22);
   show.stage.zoomPunch(0.045);
@@ -116,7 +121,7 @@ export class SpecialShow {
     this.aftermath = new Aftershock(stage.decor, art);
     this.guard = new SpecialGuard(stage.actors, art);
     this.atomic = new ChainReaction(stage, art);
-    this.cast = new Company(stage.decor, art);
+    this.cast = new Company(stage.decor, art, stage.overhead);
     this.fault = new Fault(stage, art);
     this.duel = new BlackBelt(stage, art);
     this.rotor = new Rotor(stage, art);

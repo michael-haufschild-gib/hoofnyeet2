@@ -4,6 +4,7 @@ import {
   definePass,
   unownedPass,
 } from '../../../../../packages/render/src/index';
+import { SPECIAL_TICKS } from '../../sim/combat/special';
 import { DETONATION_TICKS } from '../../sim/combat/detonation';
 import type { FuryState, Side } from '../../sim/types/types';
 import { KNOCKOUT_TIME } from '../../sim/tuning';
@@ -155,14 +156,17 @@ export class HatTower {
     this.sheen.uniforms.uTime = time;
     const reach = (this.worn.length - 1) / (MAX_HATS - 1);
     const bow = s.phase === 'clear' ? timeUnderCrown(s) : 0;
-    const load = this.compression(s, kick, bow) * (0.46 + 0.54 * reach);
+    const tuck = underLaser(s);
+    const load =
+      this.compression(s, kick, Math.max(bow, 0.86 * tuck)) *
+      (0.46 + 0.54 * reach);
     const after = s.step - this.landing;
     const landing =
       this.landing < 0
         ? 0
         : ease.smoothstep((after + 4) / 12) *
           (1 - ease.smoothstep((after - RELEASE + 7) / UNFOLD));
-    const fold = Math.max(bow, landing);
+    const fold = Math.max(bow, landing, tuck);
     this.view.scale.y = 1 - 0.39 * fold * reach;
     let y = 0;
     for (let i = 0; i < this.worn.length; i++) {
@@ -184,6 +188,17 @@ export class HatTower {
         flop * tier * (3.03 - 1.78 * tier);
     }
   }
+}
+
+/** The blast folds the crown down behind the ears until the satellite is on its way out. @hot */
+function underLaser(s: FuryState) {
+  const special = s.meter.special;
+  if (special?.id !== 'orbital') return 0;
+  const dt = s.step - special.startTick;
+  return (
+    ease.smoothstep(dt / 26) *
+    ease.smoothstep((SPECIAL_TICKS.orbital - dt) / 38)
+  );
 }
 
 /** Bow out of the crest's way before the next hat drops. @hot */

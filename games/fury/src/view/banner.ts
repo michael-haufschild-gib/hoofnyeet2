@@ -1,36 +1,16 @@
+import { FORECAST } from '../sim/types/special';
+import { SPECIAL_TICKS } from '../sim/combat/special';
+import { STEP } from '../sim/tuning';
 import { KNOCKOUT_CUES } from '../content/finish';
-import {
-  type BitmapText,
-  Container,
-  Sprite,
-  Text,
-  type Texture,
-} from 'pixi.js';
+import { type BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import { ringLettering } from './controls/print';
 import { isBank } from '../sim/content/roster';
 import type { Enemy, FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
-import { DISPLAY_FONT, splitCallout } from './popups';
+import { splitCallout } from './popups';
 import type { HitLabelRoom, Layout } from './stage';
-
-function line(size: number) {
-  const text = new Text({
-    text: '',
-    style: {
-      fontFamily: DISPLAY_FONT,
-      fontSize: size,
-      fill: 0xffffff,
-      align: 'center',
-      stroke: { color: 0x1c0a14, width: size / 6, join: 'round' },
-      dropShadow: { color: 0x000000, alpha: 0.5, blur: 0, distance: 6 },
-      padding: 10,
-    },
-  });
-  text.anchor.set(0.5);
-  return text;
-}
 
 /** One announcement: a headline, an optional line under it, and its colour. */
 export interface Card {
@@ -42,7 +22,7 @@ export interface Card {
   /** Smaller cards do not interrupt a bigger one. */
   minor?: boolean;
   /** Announces a move that also has its own cast or choreography. */
-  move?: 'special' | 'auto' | 'trick' | 'rampage';
+  move?: 'special' | 'orbital' | 'auto' | 'trick' | 'rampage';
   /** Short instruction under a move that interrupts the lesson. */
   lesson?: string;
   /** Same charge headline each time, a different move underneath. */
@@ -107,7 +87,7 @@ export class Banner {
   private ready: BitmapText | null = null;
   private title: BitmapText;
   private readonly sub: BitmapText;
-  private readonly hint = new SideHint(line(34));
+  private readonly hint = new SideHint();
   private card: Card | null = null;
   private reminder: { line: string; left: number } | null = null;
   private wing: Wing | null = null;
@@ -133,21 +113,26 @@ export class Banner {
       return card;
     prior.left -= this.age;
     this.reminder = prior;
+    if (card.move === 'orbital') return card;
     return { ...card, sub: card.sub + '\n' + prior.line };
+  }
+
+  private holdsFloor(card: Card) {
+    if (card.ink) return false;
+    const prior = this.card;
+    if (prior?.lesson && this.age === 0)
+      return card.move !== 'special' && card.move !== 'orbital';
+    if (!prior || this.age >= this.span) return false;
+    return (
+      prior.move === 'orbital' ||
+      (prior.ink && this.age < 0.48) ||
+      (card.minor && !prior.minor)
+    );
   }
 
   /** Shows a card, replacing a minor one but never cutting off a major one. */
   show(card: Card) {
-    const busy = this.age < this.span;
-    if (
-      this.card?.lesson &&
-      this.age === 0 &&
-      !card.ink &&
-      card.move !== 'special'
-    )
-      return;
-    if (busy && this.card?.ink && !card.ink && this.age < 0.48) return;
-    if (busy && card.minor && !this.card?.minor) return;
+    if (this.holdsFloor(card)) return;
     const title = card.ready
       ? (this.ready ??= this.view.addChildAt(ringLettering(72), 1))
       : this.normal;
@@ -217,8 +202,8 @@ export class Banner {
   room(s: FuryState): HitLabelRoom {
     if (this.introducing) return 'hidden';
     if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
-    if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
     if (s.meter.special?.id === 'orbital') return 'orbital';
+    if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
     return this.speaking ? 'below' : 'wave';
   }
 
@@ -301,6 +286,33 @@ export class Banner {
     this.area = area;
   }
 
+  /** One line changes at impact so the barrel can hang above even a full hat stack. */
+  private broadcast(layout: Layout, bout: boolean, card: Card) {
+    const band = bout ? layout.sky.orbitBout : layout.sky.orbit;
+    const { density } = layout.board;
+    const quip = this.age >= FORECAST.split * SPECIAL_TICKS.orbital * STEP;
+    const { title, sub, reminder } = this;
+    const x = (band.left + band.right) * 0.5;
+    const y = (band.top + band.bottom) * 0.5;
+    const width = band.right - band.left;
+    const height = band.bottom - band.top;
+    title.text = quip ? (card.sub ?? '') : card.title;
+    title.rotation = 0;
+    title.alpha = ease.linear((this.span - this.age) / 0.115);
+    fitWord(title, x, y, width, height, density);
+    sub.visible = false;
+    if (!reminder || bout || this.age >= reminder.left) return;
+    sub.text = reminder.line;
+    sub.visible = true;
+    sub.alpha = 1;
+    const depth = Math.min(17 * layout.ui, 20 * layout.zoom);
+    fitWord(sub, x, band.bottom + depth / 2, width, depth, density);
+  }
+
+  private shouldStamp(live: boolean) {
+    return live && (!this.card?.billing || this.openingStrike);
+  }
+
   /** Fit the whole stroke, including the tilted corners at the top of the slam. */
   update(s: FuryState, layout: Layout, dt: number, stunt = false) {
     const live = this.cue(s, layout.portrait, dt, stunt);
@@ -309,9 +321,11 @@ export class Banner {
     this.sub.visible = live && !!this.card?.sub;
     this.hint.view.visible = !live && s.tutorial && this.hint.teach(s);
     if (!live && !this.hint.view.visible) return;
+    if (live && this.card?.move === 'orbital')
+      return this.broadcast(layout, s.phase === 'boss', this.card);
     const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing, this.wing);
-    if (live && this.card?.ink && (!this.card.billing || this.openingStrike)) {
+    if (this.card?.ink && this.shouldStamp(live)) {
       this.title.visible = false;
       this.sub.visible = false;
       this.stamped(layout, sky, this.card.ink);

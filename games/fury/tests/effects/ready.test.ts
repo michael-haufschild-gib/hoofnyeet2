@@ -199,7 +199,7 @@ function lesson(show: Show, level: number, delay: number) {
 void test('a special during a first lesson keeps its title and punchline above the instruction on short and tall stages', async (t) => {
   const { show: supers, cues } = await weaponStage(t);
   const quake = '6.9 ON THE SHITTER SCALE';
-  const laser = 'LEAH SAID NO. THE CHICKEN HIT IT.';
+  const laser = 'I SAID SOFT-BOILED!';
   for (const [level, delay, name, cry, line] of [
     [7, 0, 'ASSQUAKE', quake, 'KICK ON THE GOLD ARROW.'],
     [7, 55, 'ASSQUAKE', quake, 'KICK ON THE GOLD ARROW.'],
@@ -218,6 +218,14 @@ void test('a special during a first lesson keeps its title and punchline above t
       banner.update(s, layout, 1 / 30);
       const [title, sub] = posterLines(banner.view.children);
       assert.equal(title?.text.replaceAll('\n', ' '), name);
+      if (level === 22) {
+        assert.equal(sub?.text, line);
+        assert.ok(sub.height >= 10);
+        assert.ok(sub.y + sub.height / 2 <= layout.sky.bottom + 0.01);
+        assert.ok(sub.width <= layout.sky.right - layout.sky.left + 0.01);
+        assert.ok(title.y + title.height / 2 <= sub.y - sub.height / 2 + 0.01);
+        continue;
+      }
       assert.equal(sub?.text, cry + '\n' + line);
       assert.ok(sub.height >= 22, level + ' / ' + sub.height);
       assert.ok(sub.width <= layout.sky.right - layout.sky.left + 0.01);
@@ -259,7 +267,11 @@ void test('the level 22 queue waits until the chicken has left the satellite bef
   while (s.step < 283) {
     if (s.step === 269) banner.show({ title: 'DOUBLE YEET', minor: true });
     banner.update(s, layout, 2 * STEP);
-    if (s.step >= 229) assert.equal(banner.speaking, false);
+    if (s.step >= 229 && s.step < 281)
+      assert.equal(
+        posterLines(banner.view.children)[0]?.text,
+        'I SAID SOFT-BOILED!',
+      );
     playButtons(s);
     playButtons(s);
   }
@@ -268,7 +280,7 @@ void test('the level 22 queue waits until the chicken has left the satellite bef
   assert.equal(posterLines(banner.view.children)[0]?.text, 'THE GIBLETRIX');
 });
 
-void test('a laser in the low rail between boss plates gives the entire punchline two lines clear of both wings', async (t) => {
+void test('the satellite keeps one clear headline between the two boss plates then answers the split with a punchline', async (t) => {
   const { show: supers, cues, layout } = await weaponStage(t, 568, 320);
   const { banner, show } = firingStage(t, supers, cues);
   const { s } = bossBout(34);
@@ -277,14 +289,23 @@ void test('a laser in the low rail between boss plates gives the entire punchlin
   const paid = playButtons(s, 'S').find((ev) => ev.type === 'special');
   if (!paid) assert.fail('Missing paid move');
   directShow(show, s, paid);
-  banner.update(s, layout, 0.25);
-  const [name, joke] = posterLines(banner.view.children);
-  assert.equal(name?.text, 'JEWISH SPACE LASER');
-  assert.equal(joke?.text, 'LEAH SAID NO. THE\nCHICKEN HIT IT.');
-  assert.ok(joke.height >= 20);
-  const { ring } = layout.sky;
-  for (const label of [name, joke]) {
-    assert.ok(label.width <= ring.right - ring.left + 0.01);
-    assert.ok(label.y + label.height / 2 <= ring.bottom + 0.01);
-  }
+  const line = (dt: number) => {
+    banner.update(s, layout, dt);
+    const visible = posterLines(banner.view.children);
+    assert.equal(visible.length, 1);
+    const label = visible[0];
+    if (!label) assert.fail('Missing satellite headline');
+    assert.ok(
+      label.width <= layout.sky.ring.right - layout.sky.ring.left + 0.01,
+    );
+    assert.ok(label.height >= 10);
+    assert.ok(
+      label.y + label.height / 2 <= layout.sky.ring.top + 24 * layout.ui + 0.01,
+    );
+    return label.text;
+  };
+  assert.equal(line(0.25), 'JEWISH SPACE LASER');
+  banner.show({ title: 'THE BOOT', sub: 'SIZE NINE HUNDRED', move: 'auto' });
+  assert.equal(line(0.26), 'JEWISH SPACE LASER');
+  assert.equal(line(0.4), 'I SAID SOFT-BOILED!');
 });

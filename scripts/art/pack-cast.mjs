@@ -53,9 +53,19 @@ async function pack(name) {
       top: Math.floor(id / cols) * cell + 4,
     });
   }
+  // Ship one atlas for the astronaut and the planet he cracks. No second decode for four props.
+  if (name === 'skyhook') {
+    const globe = await readSheet('orbital', 4, 3);
+    for (let i = 0; i < 4; i++)
+      tiles.push({
+        input: await tile(globe, 8 + i, cell),
+        left: i * cell + 4,
+        top: rows * cell + 4,
+      });
+  }
   const create = {
     width: cell * cols,
-    height: cell * rows,
+    height: cell * Math.ceil(tiles.length / cols),
     channels: 4,
     background: '#0000',
   };

@@ -133,6 +133,8 @@ export class FuryStage {
   readonly actors = new Container();
   readonly fx = new Container();
   readonly screen = new Container();
+  /** World-space beams drawn above the blood on the glass, below the controls. */
+  readonly overhead = this.screen.addChild(new Container());
   readonly labels = new Container();
   layout: Layout;
   private impact = 0;
@@ -261,6 +263,12 @@ export class FuryStage {
       1 - ease.smoothstep(age / 0.18) + ease.smoothstep((age - 1.12) / 0.3);
   }
 
+  private followCamera(layer: Container) {
+    layer.scale.copyFrom(this.world.scale);
+    layer.position.copyFrom(this.world.position);
+    layer.rotation = this.world.rotation;
+  }
+
   /** Settles camera shake and zoom over the track's current scroll in world units. */
   frame(dt: number, scroll: number) {
     this.clock += dt;
@@ -286,9 +294,8 @@ export class FuryStage {
     this.world.position.set(cx + dx - pan, ground + dy + push * zoom * 76);
     this.world.rotation =
       power > 0 ? Math.sin(recoil * Math.PI * 2) * power * ROLL : 0;
-    this.set.scale.copyFrom(this.world.scale);
-    this.set.position.copyFrom(this.world.position);
-    this.set.rotation = this.world.rotation;
+    this.followCamera(this.set);
+    if (this.overhead.children.length) this.followCamera(this.overhead);
     this.finale(age);
     return this.scenery.frame(dt, scroll, dx * 0.5);
   }

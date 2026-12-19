@@ -163,7 +163,7 @@ test('level 20 has the whole laser cast and score cached before the first input 
   await startRun(page, 'Keep kicking');
   expect(files).toEqual(
     expect.arrayContaining([
-      '/arcade/cast/orbital.webp',
+      '/arcade/cast/skyhook.webp',
       '/audio/peck-it.mp3',
       '/audio/forecast.mp3',
       '/audio/world-cracks.mp3',

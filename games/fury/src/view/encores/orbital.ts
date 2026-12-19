@@ -6,95 +6,9 @@ import { stuntProp } from '../gear/acts';
 import { Encore } from './duet';
 import { FORECAST } from '../../sim/types/special';
 import { ScorchedEarth, WeatherBeam } from './transmission';
-import { ButtonPecker, WeatherDesk } from './weather-desk';
-
-/** All three rays share one lens. The red glass itself is the pivot of the moving bus. */
-class Satellite {
-  readonly lens = new Container({ label: 'emitter' });
-  private readonly starboard: Sprite;
-  readonly port: Sprite;
-  private readonly dish: Sprite;
-  private readonly coil = new Graphics()
-    .ellipse(0, 0, 14, 5)
-    .fill(0xfe483d)
-    .ellipse(0, 0, 10, 3)
-    .fill(0xffdd48)
-    .ellipse(0, 0, 5, 2)
-    .fill(0xffffd7);
-  private readonly alarm = new Graphics()
-    .ellipse(0, 0, 15, 7)
-    .stroke({ width: 2.7, color: 0xf42439 })
-    .ellipse(0, 0, 13, 6)
-    .stroke({ width: 1.3, color: 0xffda67 });
-
-  constructor(art: FuryArt, layer: Container) {
-    const mount = (i: number, h: number, name: string) =>
-      stuntProp(art, 'orbital', this.lens, i, h, name);
-    layer.addChild(this.lens);
-    this.starboard = mount(5, 58, 'starboard array');
-    this.port = mount(5, 58, 'port array');
-    this.starboard.anchor.set(0.043, 0.5);
-    this.port.anchor.set(0.043, 0.5);
-    this.starboard.position.set(24, -21);
-    this.port.position.set(-24, -21);
-    this.dish = mount(6, 30, 'weather dish');
-    this.dish.anchor.set(0.76, 0.82);
-    this.dish.position.set(12, -38);
-    this.dish.scale.x *= -1;
-    mount(4, 60, 'weather satellite').anchor.set(71 / 144, 121 / 144);
-    this.lens.addChild(this.alarm, this.coil);
-  }
-
-  private hinges(t: number, pressure: number, left: number, right: number) {
-    const unfold = ease.outBack(t / 0.154);
-    const roll = Math.sin(t * 22);
-    const bend = (1 - unfold) * 1.14 - pressure * 0.52;
-    this.port.rotation = bend - 0.08 * roll - 0.27 * left;
-    this.starboard.rotation = -bend + 0.06 * roll + 0.27 * right;
-    this.port.setSize(32 + 26 * unfold, 45 + 11 * roll + 7 * left);
-    this.port.scale.x = -Math.abs(this.port.scale.x);
-    this.starboard.setSize(32 + 26 * unfold, 45 - 11 * roll + 7 * right);
-    this.dish.rotation = 0.62 * roll + 0.4 * pressure;
-  }
-
-  /** Recoil changes the firing point before either beam gets aimed. @hot */
-  pose(t: number, above: number, left: number, right: number, wide: number) {
-    const enter = ease.outBack(t / 0.182);
-    const fire = ease.outQuad((t - FORECAST.fire) / 0.04);
-    const load = ease.outQuad((t - FORECAST.peck) / 0.102);
-    const shock = ease.outQuad((t - FORECAST.split) / 0.043);
-    const pressure =
-      fire * (1 - ease.smoothstep((t - 0.383) / 0.121)) +
-      shock * (1 - ease.smoothstep((t - 0.568) / 0.136));
-    const exit = ease.inQuad((t - 0.9) / 0.1);
-    const yaw = Math.sin(14 * t);
-    const lens = this.lens;
-    lens.position.set(
-      9 * yaw + 6 * (left - right) - 22 * wide,
-      -above +
-        55 +
-        20 * ease.smoothstep((t - 0.641) / 0.118) -
-        5 * pressure +
-        3 * Math.cos(25 * t) -
-        42 * (1 - enter) -
-        38 * exit,
-    );
-    lens.rotation = 0.12 * yaw + 0.083 * (left - right) + 0.23 * pressure;
-    const scale = 1 - 0.31 * wide;
-    const size = 0.83 + 0.17 * enter;
-    lens.scale.set(scale * size, scale * (size - 0.084 * pressure));
-    lens.alpha = Math.max(left, right, ease.linear(t / 0.058)) * (1 - exit);
-    this.hinges(t, pressure, left, right);
-    this.coil.scale.set(
-      load * (0.66 + 0.32 * fire),
-      load * (0.97 + 0.24 * pressure),
-    );
-    const alarm = ease.outQuad((t - FORECAST.peck) / 0.144);
-    this.alarm.visible = alarm > 0 && alarm < 1;
-    this.alarm.alpha = 1 - alarm;
-    this.alarm.scale.set(1 + 1.95 * alarm);
-  }
-}
+import { Hatchling, WeatherDesk } from './weather-desk';
+import { SkyCannon } from './sky-cannon';
+import type { Layout } from '../stage';
 
 function fissure() {
   return new Graphics()
@@ -139,9 +53,9 @@ class BadEgg {
     this.laser.view.label = 'cross-shot';
     layer.addChild(this.world);
     this.world.addChild(this.burst);
-    this.full = stuntProp(art, 'orbital', this.world, 8, 116, 'angry planet');
-    this.west = stuntProp(art, 'orbital', this.world, 9, 116, 'west');
-    this.east = stuntProp(art, 'orbital', this.world, 10, 116, 'east');
+    this.full = stuntProp(art, 'orbital', this.world, 12, 116, 'angry planet');
+    this.west = stuntProp(art, 'orbital', this.world, 13, 116, 'west');
+    this.east = stuntProp(art, 'orbital', this.world, 14, 116, 'east');
     this.west.anchor.set(0.615, 0.5);
     this.east.anchor.set(0.385, 0.5);
     for (let i = 0; i < 7; i++) {
@@ -230,19 +144,46 @@ class BadEgg {
   }
 }
 
-/** An unauthorised peck. One weather satellite, two live strike lanes and an egg-sized planet. */
+function tracer(label: string) {
+  return new Graphics({ label })
+    .poly([0, -3, 60, -6, 100, -9, 100, 9, 60, 6, 0, 3])
+    .fill({ color: 0x287fff, alpha: 0.3 })
+    .poly([0, -2, 74, -3, 100, -5, 100, 5, 74, 3, 0, 2])
+    .fill({ color: 0x6afaff, alpha: 0.89 })
+    .poly([0, -1, 53, -1.7, 100, -3.2, 100, 3.2, 53, 1.7, 0, 1])
+    .fill(0xffffea);
+}
+
+/** A weather satellite, two live strike lanes and an egg-sized planet. */
 export class WeatherReport extends Encore<ScorchedEarth> {
-  private readonly satellite: Satellite;
+  readonly sky = new Container({ label: 'flight crew', visible: false });
+  private readonly west = this.sky.addChild(tracer('left light'));
+  private readonly east = this.sky.addChild(tracer('right light'));
+  private readonly satellite: SkyCannon;
   private readonly earth: BadEgg;
   private readonly desk: WeatherDesk;
-  private readonly chicken: ButtonPecker;
+  private readonly chicken: Hatchling;
+  private roof = 0;
+  private sides = 0;
 
-  constructor(decor: Container, art: FuryArt) {
+  constructor(decor: Container, art: FuryArt, overhead?: Container) {
     super(decor, art, 'orbital', ScorchedEarth);
-    this.desk = new WeatherDesk(art, this.view);
-    this.earth = new BadEgg(art, this.view);
-    this.chicken = new ButtonPecker(art, this.view);
-    this.satellite = new Satellite(art, this.view);
+    (overhead ?? this.view).addChild(this.sky);
+    this.earth = new BadEgg(art, this.sky);
+    this.satellite = new SkyCannon(art, this.sky);
+    this.desk = new WeatherDesk(art, this.sky);
+    this.chicken = new Hatchling(art, this.sky);
+  }
+
+  /** The lens fits in the high gap between the gauges. Its two wings have less headroom. @hot */
+  frame(layout: Layout, bout: boolean) {
+    const { board, sky, zoom, ground } = layout;
+    const strip = bout ? sky.orbitBout : sky.orbit;
+    this.roof = Math.min(445, (ground - strip.bottom) / zoom - 7);
+    this.sides = Math.min(
+      435,
+      (ground - Math.max(board.bottom, strip.bottom)) / zoom - 7,
+    );
   }
 
   /** Fork once per lane. A second high catch in the same squeeze takes over the arc. @hot */
@@ -256,49 +197,47 @@ export class WeatherReport extends Encore<ScorchedEarth> {
     }
   }
 
-  /** The stage ceiling is the lower of the scoreboard and the headline. @hot */
+  /** The sweep passes behind the actors while the crew stays clear of the flying bodies. @hot */
   override pose(
     t: number,
     reach: number,
     span: number,
     leftTap: number,
     rightTap: number,
-    ceiling = 252,
+    _ceiling = 252,
     leftHit = leftTap,
     rightHit = rightTap,
     bout = false,
   ) {
-    const above = Math.min(354, ceiling - 7);
-    // In a low ring the two bosses take both wings. On phones they step back.
-    const shift = bout ? ease.smoothstep((354 - above) / 74) : 0;
-    const wide = shift * ease.smoothstep((span - 290) / 90);
-    const cast = 1 - 0.22 * shift - 0.12 * wide;
-    const scale = Math.min(1 - 0.29 * shift - 0.14 * wide, (span - 146) / 155);
-    const wing = Math.min(212 - 96 * shift - 50 * wide, span - 122 * scale);
-    this.satellite.pose(t, above, leftTap, rightTap, wide);
+    this.sky.visible = true;
+    const scale = Math.max(0.6, Math.min(1.15, (this.roof - 207) / 110));
+    const crew = Math.min(
+      1.08,
+      (span - 117) / 178,
+      Math.max(0.68, (this.sides - 112) / 160),
+    );
+    // Keep both boss silhouettes recognisable, especially on a short phone held sideways.
+    const pinch = bout ? ease.smoothstep((327 - this.sides) / 80) : 0;
+    const wing = Math.min(span - 150 * crew - 19, 194 - 81 * pinch);
+    this.satellite.pose(t, -this.roof, scale, leftTap, rightTap);
     const lens = this.satellite.lens;
     this.left.ray.view.position.set(-lens.x, lens.y);
     this.right.ray.view.position.copyFrom(lens.position);
     // The cast answers every kick, but only a real catch fires the sight early.
     if (t < FORECAST.fire) super.pose(t, reach, span, leftHit, rightHit);
     else super.pose(t, reach, span, leftTap, rightTap);
+    this.left.ray.transmit(this.west, -1);
+    this.right.ray.transmit(this.east, 1);
     this.earth.pose(
       t,
-      -wing - 4 - 26 * wide,
-      -above + 68 - 14 * shift,
+      -Math.min(219 - 103 * pinch, span - 100),
+      -this.sides + 62 * crew,
       span,
       leftTap,
       lens,
-      cast,
+      crew,
     );
-    this.desk.pose(t, wing, -above + 104 * scale - 8 * wide, scale, rightTap);
-    this.chicken.pose(
-      t,
-      this.desk,
-      this.earth.world,
-      leftTap,
-      this.satellite.port,
-      cast,
-    );
+    this.desk.pose(t, wing, -this.sides + 115 * crew, crew, rightTap);
+    this.chicken.pose(t, this.earth.world, leftTap, this.satellite.port, crew);
   }
 }

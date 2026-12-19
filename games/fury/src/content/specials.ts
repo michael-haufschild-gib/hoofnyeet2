@@ -15,6 +15,6 @@ export const SPECIALS: Readonly<
   cluck: { name: 'MOTHERCLUCKER', cry: 'FREE RANGE. NO SURVIVORS.' },
   orbital: {
     name: 'JEWISH SPACE LASER',
-    cry: 'LEAH SAID NO. THE CHICKEN HIT IT.',
+    cry: 'I SAID SOFT-BOILED!',
   },
 };

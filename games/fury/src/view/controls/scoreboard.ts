@@ -181,11 +181,17 @@ export function fitSky(
     left: Math.max(bout.left, Math.min(cx, outerLeft + reserveWing)),
     right: Math.min(bout.right, Math.max(cx, outerRight - reserveWing)),
   };
+  const bandTop = Math.max(start, ground - 495 * zoom);
+  const cap = Math.min(24 * ui, 32 * zoom);
+  const orbit = { left, right, top: bandTop, bottom: bandTop + cap };
+  const orbitBout = { ...ring, bottom: ring.top + cap };
   return {
     top,
     bottom,
     left,
     right,
+    orbit,
+    orbitBout,
     bout,
     ring,
     wings: bankWings(board, ui, cx, zoom, ground),

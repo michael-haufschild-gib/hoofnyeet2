@@ -8,7 +8,7 @@ export const PONY_ORBITAL = ponyClip({
     body: [
       [0, 0, SWING],
       [0.17, -7, HEAVE],
-      [FORECAST.peck, 3, SNAP],
+      [FORECAST.press, 3, SNAP],
       [FORECAST.fire, -29, HEAVE],
       [0.48, -21, SNAP],
       [FORECAST.split, 6, SNAP],
@@ -20,7 +20,7 @@ export const PONY_ORBITAL = ponyClip({
     head: [
       [0, 0, SNAP],
       [0.13, -11, HEAVE],
-      [FORECAST.peck, -9, SNAP],
+      [FORECAST.press, -9, SNAP],
       [0.315, 8, SNAP],
       [0.44, -6, HEAVE],
       [FORECAST.split, 14, SNAP],
@@ -34,7 +34,7 @@ export const PONY_ORBITAL = ponyClip({
     body: [
       [0, 0, SNAP],
       [0.15, -0.2, SWING],
-      [FORECAST.peck, -0.1, SNAP],
+      [FORECAST.press, -0.1, SNAP],
       [FORECAST.fire, -0.48, HEAVE],
       [0.45, -0.38, SNAP],
       [FORECAST.split, 0.21, SNAP],
@@ -46,7 +46,7 @@ export const PONY_ORBITAL = ponyClip({
     head: [
       [0, 0, SNAP],
       [0.12, -0.54, SWING],
-      [FORECAST.peck, -0.69, SNAP],
+      [FORECAST.press, -0.69, SNAP],
       [0.314, 0.28, SNAP],
       [0.42, -0.19, HEAVE],
       [FORECAST.split, 0.32, SNAP],
@@ -58,7 +58,7 @@ export const PONY_ORBITAL = ponyClip({
     frontLeg2: [
       [0, 0, SNAP],
       [0.17, -1.18, HEAVE],
-      [FORECAST.peck, -0.85, SNAP],
+      [FORECAST.press, -0.85, SNAP],
       [0.31, -2.41, SWING],
       [0.42, -2.13, HEAVE],
       [FORECAST.split, -0.31, SNAP],
@@ -91,7 +91,7 @@ export const PONY_ORBITAL = ponyClip({
     ],
     backLeg1: [
       [0, 0, HEAVE],
-      [FORECAST.peck, -0.23, SWING],
+      [FORECAST.press, -0.23, SWING],
       [0.47, 0.34, SNAP],
       [FORECAST.split, -0.31, SNAP],
       [0.65, 1.08, SWING],

@@ -9,7 +9,7 @@ export const ORBITAL_STOP = 19;
 export const OLD_BILL = 9;
 
 /** Button, ignition, full extension and recall on the same clock as the special's cast. */
-export const FORECAST = { peck: 0.23, fire: 0.34, split: 0.53, hatch: 0.72 };
+export const FORECAST = { press: 0.23, fire: 0.34, split: 0.53, hatch: 0.72 };
 
 /** The seven special moves with their own casts. */
 export const ENCORES = [

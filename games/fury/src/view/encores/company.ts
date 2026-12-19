@@ -27,7 +27,10 @@ import { WeatherReport } from './orbital';
 import { PainTrain } from './runaway';
 import { Trojans } from './trojan';
 
-const CAST: Record<EncoreId, new (decor: Container, art: FuryArt) => Encore> = {
+const CAST: Record<
+  EncoreId,
+  new (decor: Container, art: FuryArt, overhead?: Container) => Encore
+> = {
   trojan: Trojans,
   napalm: Bombers,
   bovine: HolyCow,
@@ -71,7 +74,7 @@ const BEATS: Record<EncoreId, readonly Beat[]> = {
     [0.83, 'chipper-wet', 0.31],
   ],
   orbital: [
-    [FORECAST.peck, 'peck-it', 0.12],
+    [FORECAST.press, 'peck-it', 0.12],
     [FORECAST.fire, 'forecast', 0.25],
     [FORECAST.split, 'world-cracks', 0.43],
     [FORECAST.hatch, 'shellshock', 0.18],
@@ -83,13 +86,15 @@ export class Company {
   private readonly actors: Partial<Record<EncoreId, Encore>> = {};
   private readonly decor: Container;
   private readonly art: FuryArt;
+  private readonly overhead: Container | undefined;
   private standing: Encore | undefined;
   private sounded = 0;
   private bout = false;
   private preparedUses = -1;
   private waiting: Encore | undefined;
 
-  constructor(decor: Container, art: FuryArt) {
+  constructor(decor: Container, art: FuryArt, overhead?: Container) {
+    this.overhead = overhead;
     this.decor = decor;
     this.art = art;
   }
@@ -99,6 +104,8 @@ export class Company {
     // A wave can end mid-act. Keep the same blocking through its last frame.
     this.bout = phase === 'boss' || phase === 'clear';
     if (this.standing) this.standing.view.visible = false;
+    if (this.standing instanceof WeatherReport)
+      this.standing.sky.visible = false;
     this.standing = undefined;
     this.sounded = 0;
   }
@@ -135,7 +142,7 @@ export class Company {
       return known;
     }
     if (this.art.get(costumePath(id)) === Texture.EMPTY) return;
-    const actor = new CAST[id](this.decor, this.art);
+    const actor = new CAST[id](this.decor, this.art, this.overhead);
     this.actors[id] = actor;
     return actor;
   }
@@ -158,6 +165,8 @@ export class Company {
     this.standing.view.visible = true;
     const { span, ground, sky, board, zoom } = show.stage.layout;
     const ceiling = (ground - Math.max(sky.bottom, board.bottom)) / zoom;
+    if (this.standing instanceof WeatherReport)
+      this.standing.frame(show.stage.layout, this.bout);
     this.standing.pose(
       t,
       reach,

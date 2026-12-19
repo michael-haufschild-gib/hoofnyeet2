@@ -157,3 +157,23 @@ void test('a full hat tower bows beneath the winged shoe and springs back before
   assert.equal(pile.scale.y, 1);
   assert.ok(height() > 125);
 });
+
+void test('ten hats bend away from the orbital lens as it opens and rebound after recall', (t) => {
+  const { state, pile, height, at, step, draw, next } = dressed(t);
+  state.stop = 19;
+  state.tally.hits = 5;
+  state.tally.orbitalAt = 0;
+  step('S');
+  draw();
+  assert.equal(state.meter.special?.id, 'orbital');
+  assert.equal(pile.scale.y, 1);
+  next(44);
+  for (const dt of [0, 22, 36, 38]) {
+    next(dt);
+    assert.ok(height() * pile.scale.y < 28);
+    assert.ok(at(9).x < -36);
+    assert.equal(pile.children.length, 10);
+  }
+  next(SPECIAL_TICKS.orbital - 140 + 85);
+  assert.deepEqual([height(), pile.scale.y], [135, 1]);
+});

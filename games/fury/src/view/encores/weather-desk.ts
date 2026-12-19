@@ -32,27 +32,19 @@ function sleeve() {
     .fill(0xc9bec2);
 }
 
-function warning() {
-  return new Graphics()
-    .poly([-6, -21, 6, -21, 3, 0, -3, 0])
-    .fill(0xffdb42)
-    .stroke({ width: 2.3, color: 0x3a0f2a })
-    .circle(0, 7, 4.1)
-    .fill(0xffdb42)
-    .stroke({ width: 2.3, color: 0x3a0f2a });
-}
-
-/** Leah wags a warning finger, yanks it back before the peck and plants it on her forehead. */
+/** Avi hits the switch, loses his hat in the exhaust, then gives the hatchling a thumbs-up. */
 export class WeatherDesk {
   private readonly view = new Container({ label: 'weather desk' });
-  private readonly bust = new Container({ label: 'Leah' });
-  private readonly head = new Container({ label: 'headset' });
+  private readonly bust = new Container({ label: 'flight deck' });
+  private readonly head = new Container({ label: 'Avi' });
   private readonly calm: Sprite;
-  private readonly aghast: Sprite;
-  private readonly hand: Sprite;
+  private readonly grin: Sprite;
+  private readonly gale: Sprite;
+  private readonly hat: Sprite;
+  private readonly fist: Sprite;
+  private readonly thumb: Sprite;
   private readonly forearm = sleeve();
   private readonly button: Sprite;
-  private readonly alert = warning();
   private readonly plunger = new Graphics()
     .poly([-14, 0, -32, -10, -30, -14])
     .fill(0xffe270)
@@ -60,83 +52,110 @@ export class WeatherDesk {
     .poly([16, -6, 25, -19, 30, -15])
     .fill(0xffe270)
     .stroke({ width: 1.2, color: 0x3d1530 });
-  keyX = 0;
-  keyY = 0;
 
   constructor(art: FuryArt, layer: Container) {
     layer.addChild(this.view);
     this.view.addChild(this.bust);
-    stuntProp(art, 'orbital', this.bust, 0, 73, 'flight suit');
+    const part = (i: number, h: number, label: string) =>
+      stuntProp(art, 'orbital', this.head, i, h, label);
+    stuntProp(art, 'orbital', this.bust, 4, 92, 'flight suit');
     this.bust.addChild(this.head);
-    this.calm = stuntProp(art, 'orbital', this.head, 1, 84, 'sceptic');
-    this.aghast = stuntProp(art, 'orbital', this.head, 2, 84, 'horrified');
-    this.calm.anchor.set(0.34, 0.81);
-    this.aghast.anchor.set(0.34, 0.81);
-    this.bust.addChild(this.forearm);
-    this.hand = stuntProp(art, 'orbital', this.bust, 3, 55, 'stop');
-    this.hand.anchor.set(0.51, 0.89);
-    this.view.addChild(consoleRail(), this.alert, this.plunger);
-    this.button = stuntProp(art, 'orbital', this.view, 7, 66, 'panic button');
-    this.button.anchor.set(67 / 144, 136 / 144);
-    this.button.position.set(0, 25);
+    this.calm = part(0, 86, 'target acquired');
+    this.grin = part(1, 89, 'fire at will');
+    this.gale = part(2, 108, 'blast face');
+    // Register the lenses of the spectacles. The wind takes a full third of the last cell.
+    this.calm.anchor.set(47 / 144, 69 / 144);
+    this.grin.anchor.set(32 / 144, 64 / 144);
+    this.gale.anchor.set(28 / 144, 64 / 144);
+    this.hat = part(3, 99, 'flight hat');
+    this.hat.anchor.set(0.48, 0.704);
+    this.view.addChild(this.forearm, consoleRail());
+    this.button = stuntProp(art, 'orbital', this.view, 7, 72, 'panic button');
+    this.button.anchor.set(0.5, 121 / 144);
+    this.button.y = 25;
+    this.fist = stuntProp(art, 'orbital', this.view, 5, 58, 'knuckles');
+    this.fist.anchor.set(44 / 144, 100 / 144);
+    this.thumb = stuntProp(art, 'orbital', this.view, 6, 59, 'all clear');
+    this.thumb.anchor.set(49 / 144, 107 / 144);
+    this.view.addChild(this.plunger);
   }
 
-  private warn(t: number, alarm: number, palm: number, tap: number) {
-    const wag = Math.sin(56 * t);
-    const flinch = alarm * (1 - ease.smoothstep((t - 0.37) / 0.17));
-    const wave = 0.24 * wag * (1 - palm);
-    const hand = this.hand;
+  /** Keep the arm connected to the wrist while the knuckles follow the moving cap. @hot */
+  private slam(t: number, tap: number, recoil: number) {
+    const press =
+      ease.outQuad((t - FORECAST.press) / 0.04) -
+      ease.smoothstep((t - 0.288) / 0.066);
+    const height = 72 - 22 * press;
+    this.button.setSize(72 + 5 * press, height);
+    const cap = this.button.y - (81 * height) / 144;
+    this.plunger.position.set(0, cap);
+    this.plunger.scale.set(0.76 + press * 0.78);
+    this.plunger.alpha = press;
+    const wind = ease.outQuad(t / 0.129);
+    const down = ease.inCubic((t - 0.13) / (FORECAST.press - 0.13));
+    const up = ease.outBack((t - 0.306) / 0.135);
+    const wave = ease.outBack((t - 0.722) / 0.113);
+    const hand = t < 0.737 ? this.fist : this.thumb;
+    this.fist.visible = hand === this.fist;
+    this.thumb.visible = !this.fist.visible;
+    const reach =
+      24 * (wind * (1 - down * down * down) + up * (1 - 0.75 * wave));
     hand.position.set(
-      -30 - 5 * flinch + 16 * palm,
-      -6 - 11 * alarm - 12 * palm - 4 * tap + 3 * wave,
+      (1 - down) * (4 + 12 * wind) + up * (11 + 9 * recoil) - wave * 11 - reach,
+      cap -
+        (1 - down) * (16 + 41 * wind) -
+        up * (16 + 11 * recoil + tap * 5) -
+        wave * 15,
     );
-    hand.rotation = -0.24 + wave + 0.32 * flinch + 0.71 * palm;
-    const elbowX = -17;
-    const elbowY = 5;
-    this.forearm.position.set(elbowX, elbowY);
-    this.forearm.rotation = Math.atan2(hand.y - elbowY, hand.x - elbowX);
-    this.forearm.scale.x = Math.hypot(hand.y - elbowY, hand.x - elbowX) / 30;
-    this.alert.visible = flinch > 0;
-    this.alert.position.set(21 - 8 * flinch, -63 - 12 * flinch);
-    this.alert.rotation = -0.32 + 0.2 * wag;
-    this.alert.scale.set(flinch);
+    hand.rotation =
+      (1 - down) * (0.68 * wind - 0.25) +
+      up * (0.29 * recoil - 0.21) +
+      wave * (0.26 + 0.17 * Math.sin(57 * t));
+    const cuffX = hand.x + 25 * Math.cos(hand.rotation);
+    const cuffY = hand.y + 25 * Math.sin(hand.rotation);
+    const dx = cuffX - this.bust.x + 29;
+    const dy = cuffY - this.bust.y + 9;
+    this.forearm.position.set(this.bust.x - 29, this.bust.y - 9);
+    this.forearm.rotation = Math.atan2(dy, dx);
+    this.forearm.scale.x = Math.hypot(dy, dx) / 30;
   }
 
-  /** Track the real button cap through its short throw. Only the beak gets down this far. @hot */
+  /** The blast bends the pilot, catches his hat a beat later and throws his beard sideways. @hot */
   pose(t: number, x: number, y: number, scale: number, tap: number) {
-    const enter = ease.outBack(t / 0.11);
-    const leave = ease.inQuad((t - 0.88) / 0.12);
-    const startled = ease.outBack((t - 0.184) / 0.104);
-    const shame = ease.smoothstep((t - 0.575) / 0.142);
+    const enter = ease.outBack(t / 0.128);
+    const leave = ease.inQuad((t - 0.906) / 0.094);
+    const shove =
+      ease.outQuad((t - 0.185) / 0.066) *
+      (1 - ease.smoothstep((t - 0.26) / 0.085));
+    const recoil =
+      ease.outBack((t - FORECAST.fire) / 0.09) *
+      (1 - ease.smoothstep((t - 0.65) / 0.112));
+    const toss = ease.linear((t - 0.364) / 0.366);
+    const lift = 4 * toss * (1 - toss);
     const bob = Math.sin(28 * t);
     this.view.position.set(
-      x + 45 * (1 - enter) + 36 * leave,
-      y + 24 * (1 - enter) + 32 * leave,
+      x + 45 * (1 - enter) + 76 * leave,
+      y + 18 * (1 - enter) + 25 * leave,
     );
     this.view.scale.set(scale);
-    this.view.alpha = ease.outQuad(t / 0.068) * (1 - leave);
+    this.view.alpha = ease.outQuad(t / 0.061) * (1 - leave);
     this.bust.position.set(
-      64 + 7 * startled - 4 * shame,
-      1 - 4 * startled + 3 * shame + 2 * bob,
+      67 - 6 * shove + 4 * recoil,
+      -4 + 5 * shove - 3 * recoil + 1.8 * bob,
     );
-    this.bust.rotation =
-      0.11 * startled - 0.2 * shame - 0.07 * tap + 0.025 * bob;
-    this.head.position.set(-7 + 5 * startled, -20 - 4 * startled + 7 * shame);
-    this.head.rotation = 0.07 * bob + 0.25 * startled - 0.64 * shame;
-    this.aghast.visible = t >= 0.201 && t < 0.723;
-    this.calm.visible = !this.aghast.visible;
-    this.warn(t, startled, shame, tap);
-    const press =
-      ease.outQuad((t - FORECAST.peck) / 0.04) -
-      ease.smoothstep((t - 0.288) / 0.076);
-    const height = 66 - 17 * press;
-    this.button.setSize(66 + 6 * press, height);
-    const cap = this.button.y - ((136 - 62) * height) / 144;
-    this.plunger.position.set(0, cap);
-    this.plunger.scale.set(0.8 + press * 0.7);
-    this.plunger.alpha = press;
-    this.keyX = this.view.x;
-    this.keyY = this.view.y + scale * cap;
+    this.bust.rotation = -0.15 * shove + 0.097 * recoil - 0.052 * tap;
+    this.head.position.set(
+      -20 - 2 * shove + 3 * recoil,
+      -49 + 4 * shove - 3 * recoil,
+    );
+    this.head.rotation =
+      0.038 * bob - 0.22 * shove + 0.14 * recoil - 0.109 * tap;
+    this.calm.visible = t < 0.164;
+    this.gale.visible = t >= FORECAST.fire && t < 0.691;
+    this.grin.visible = !this.calm.visible && !this.gale.visible;
+    this.hat.position.set(14 + 14 * lift, -21 - 11 * lift - 3 * tap);
+    this.hat.rotation = -0.038 + 0.33 * lift + 0.13 * recoil * Math.sin(t * 49);
+    this.slam(t, tap, recoil);
   }
 }
 
@@ -147,8 +166,8 @@ function claw() {
     .stroke({ width: 2, color: 0x34172d });
 }
 
-/** One foil hat all the way from the red switch to the yolk of the planet. */
-export class ButtonPecker {
+/** One foil hat survives the end of the world. */
+export class Hatchling {
   private readonly view = new Container({ label: 'tinfoil chicken' });
   private readonly layer: Container;
   private readonly nail = { x: 0, y: 0 };
@@ -184,9 +203,9 @@ export class ButtonPecker {
     layer.addChild(this.view);
     this.view.addChild(this.toe, this.heel);
     this.toe.label = 'guilty claw';
-    this.toe.position.set(16, 37);
-    this.heel.position.set(31, 37);
-    const bird = stuntProp(art, 'orbital', this.view, 11, 99, 'conspiracist');
+    this.toe.position.set(16, 34);
+    this.heel.position.set(31, 34);
+    const bird = stuntProp(art, 'orbital', this.view, 15, 92, 'conspiracist');
     bird.anchor.set(38 / 144, 69 / 144);
     this.blush.label = 'red cheeks';
     this.blush.position.set(26, 5);
@@ -200,72 +219,60 @@ export class ButtonPecker {
     this.toe.rotation = 0.32 + 0.78 * kick + 0.4 * tap;
     this.heel.rotation = -0.33 - 0.81 * kick;
     this.blush.alpha = ease.outQuad((t - FORECAST.hatch) / 0.084);
-    this.eyelid.visible = egg > 0.8 || t >= 0.829;
+    this.eyelid.visible = egg > 0.8 || t >= 0.809;
+    this.eyelid.y = -5 + 2 * ease.smoothstep((t - 0.809) / 0.046);
     const bead = ease.linear((t - 0.764) / 0.184);
     this.sweat.visible = bead > 0 && bead < 1;
-    this.sweat.position.set(45 + 6 * bead, -19 + 31 * bead * bead);
-    this.sweat.rotation = -0.46 + 0.69 * bead;
+    // The tear keeps falling while the chicken swings upside down.
+    const turn = this.view.rotation;
+    const drop = 34 * bead * bead;
+    this.sweat.position.set(
+      40 - Math.sin(turn) * drop,
+      -11 + Math.cos(turn) * drop,
+    );
+    this.sweat.rotation = turn - 0.46 + 0.69 * bead;
     this.sweat.scale.set(4 * bead * (1 - bead));
   }
 
-  /** Pin one claw to the live hinge as the foil hat hangs in shame. @hot */
+  /** Catch the painted end of the solar panel with one claw. @hot */
   private perch(t: number, panel: Sprite) {
     const hop = ease.smoothstep((t - 0.623) / 0.15);
     if (hop <= 0) return;
     const seat = this.seat;
     const nail = this.nail;
-    seat.x = (0.82 - panel.anchor.x) * panel.texture.width;
-    seat.y = (0.28 - panel.anchor.y) * panel.texture.height;
+    seat.x = (0.88 - panel.anchor.x) * panel.texture.width;
+    seat.y = (0.72 - panel.anchor.y) * panel.texture.height;
     nail.x = 0;
     nail.y = 13;
     this.layer.toLocal(seat, panel, seat);
     this.layer.toLocal(nail, this.toe, nail);
     this.view.x += (seat.x - nail.x) * hop;
-    this.view.y += (seat.y - nail.y) * hop - 79 * hop * (1 - hop);
+    this.view.y += (seat.y - nail.y) * hop - 46 * hop * (1 - hop);
   }
 
-  /** Lunge, bottom out the switch, recoil straight into the globe and hatch red-faced. @hot */
-  pose(
-    t: number,
-    desk: WeatherDesk,
-    earth: Container,
-    tap: number,
-    panel: Sprite,
-    sizeAtDesk: number,
-  ) {
-    const peck = ease.inCubic((t - 0.123) / (FORECAST.peck - 0.123));
-    const push = ease.smoothstep((t - FORECAST.peck) / 0.039);
-    const launch = ease.linear((t - 0.288) / 0.191);
-    const arc = 4 * launch * (1 - launch);
-    const recoil = push * (1 - ease.outQuad(launch * 4));
-    const shame = ease.outQuad((t - 0.804) / 0.104);
-    const hatch = ease.outBack((t - 0.59) / 0.15);
-    const egg = ease.smoothstep((t - 0.397) / 0.071) * (1 - hatch);
-    const bob = Math.sin(t * 27);
-    const lean = (1 - peck) * sizeAtDesk;
-    const x = desk.keyX - (10 + 5 * bob) * lean;
-    const y = desk.keyY - (28 + 8 * bob) * lean;
-    const landX = earth.x + 18 * (1 - egg);
-    const landY = earth.y + 4 - 17 * hatch + 12 * shame + 3 * bob - 8 * tap;
+  /** The chicken was inside the planet all along. It claws its way out and grabs a solar panel. @hot */
+  pose(t: number, earth: Container, tap: number, panel: Sprite, scale: number) {
+    const hatch = ease.outBack((t - FORECAST.split - 0.021) / 0.163);
+    const bob = Math.sin(27 * t);
+    this.view.visible = t > FORECAST.split;
     this.view.position.set(
-      x + (landX - x) * launch,
-      y + (landY - y) * launch - 47 * arc,
+      earth.x + 17 * scale * hatch,
+      earth.y + scale * (7 + 10 * hatch + 3 * bob - 7 * tap),
     );
-    const size =
-      (0.72 + 0.28 * ease.outQuad(t / 0.09)) *
-      (1 - 0.88 * egg) *
-      (sizeAtDesk + (1 - sizeAtDesk) * launch);
-    this.view.scale.set(
-      -size * (1 + 0.19 * recoil),
-      size * (1 - 0.19 * recoil + 0.05 * bob),
-    );
+    const size = scale * (0.21 + 0.76 * hatch);
+    this.view.scale.set(-size, size * (1 + 0.05 * bob));
+    // The foil hat sweeps outside the wing, then gravity catches the toe.
+    const roll = ease.smoothstep((t - 0.602) / 0.196);
+    const swing = ease.smoothstep((t - 0.757) / 0.19);
     this.view.rotation =
-      -0.16 + 0.91 * peck - 7.09 * launch + 0.4 * shame + 0.09 * bob;
+      0.41 * (1 - hatch) +
+      0.072 * bob -
+      3.06 * roll +
+      1.9 * swing * (1 - swing);
     this.view.alpha =
-      ease.linear(t / 0.065) *
-      (1 - ease.inQuad((t - 0.914) / 0.086)) *
-      (1 - ease.smoothstep((egg - 0.36) / 0.49));
-    this.regret(t, egg, tap);
+      ease.outQuad((t - FORECAST.split - 0.021) / 0.085) *
+      (1 - ease.smoothstep((t - 0.88) / 0.069));
+    this.regret(t, 1 - hatch, tap);
     this.perch(t, panel);
   }
 }

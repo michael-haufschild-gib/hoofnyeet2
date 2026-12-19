@@ -258,3 +258,43 @@ void test('a whiff bends the satellite wing but only a caught attacker lights a 
   to(76);
   assert.ok(beam.scale.y > 0.9 && sight.scale.y > 0.9);
 });
+
+void test('the laser crew clears the dirty windscreen without losing the moving lens at a knockout', async (t) => {
+  const { stage, art } = await knockoutStage(t, false);
+  const { s, decor, play, draw } = company(stage, art, GAVEL);
+  s.stop = 19;
+  s.tally.orbitalAt = GAVEL;
+  await art.load(costumePath('orbital'));
+  marchingSheep(s, 10, -1);
+  play('S');
+  assert.equal(s.meter.special?.id, 'orbital');
+  stage.shake(0.9);
+  stage.zoomPunch(0.1);
+  for (const dt of [68, 7, 20, 22, 19]) {
+    for (let i = 0; i < dt; i++) playButtons(s);
+    draw();
+    stage.frame(dt / 120, 0);
+    const crew = stagePin(stage.screen, 'flight crew');
+    assert.equal(crew.visible, true);
+    const lens = stagePin(crew, 'weather satellite');
+    const lane = stagePin(s.phase === 'clear' ? stage.world : decor, 'orbital');
+    for (const side of ['left', 'right']) {
+      const core = stagePin(stagePin(lane, side), 'core');
+      const ray = stagePin(crew, side + ' light');
+      assert.equal(ray.visible, true);
+      const start = lens.getGlobalPosition();
+      const a = ray.getGlobalPosition();
+      assert.ok(Math.hypot(a.x - start.x, a.y - start.y) < 0.001);
+      const end = core.toGlobal({ x: 100, y: 0 });
+      const b = ray.toGlobal({ x: 100, y: 0 });
+      assert.ok(Math.hypot(b.x - end.x, b.y - end.y) < 0.001);
+    }
+    if (s.phase !== 'clear') {
+      s.phase = 'clear';
+      stage.closeUp(174, -112, s.stop);
+    }
+  }
+  for (let i = 0; i < 64; i++) playButtons(s);
+  draw();
+  assert.equal(stagePin(stage.screen, 'flight crew').visible, false);
+});

@@ -133,7 +133,7 @@ export class FurySession {
     const stunts = new Stunts(art.common('sprites/straightLeg'));
     stage.decor.addChild(stunts.view);
     const banner = new Banner();
-    const { labels } = stage;
+    const { labels, screen, overhead } = stage;
     const popups = new Popups(labels);
     const gore = new Gore(stage.fx, stage.floor, art, this.painter, roll);
     stage.floor.addChild(pony.shadow, pads.marks);
@@ -164,8 +164,8 @@ export class FurySession {
       gore.spray(x, -6, RAIN_BLOOD, 3, 0, 0.32);
     };
     stage.actors.addChild(pony.view, gore.backspray, gore.heelSpray);
-    stage.screen.addChild(lens.view, lens.wiper.view, pads.view);
-    stage.screen.addChild(tape.view, labels, hud.view, banner.view);
+    screen.addChild(lens.view, lens.wiper.view, overhead, pads.view);
+    screen.addChild(tape.view, labels, hud.view, banner.view);
     const theatre = {
       cast,
       stage,

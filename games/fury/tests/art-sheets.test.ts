@@ -333,3 +333,13 @@ void test('all 48 local performers and their loose props have six distinct cells
     );
   }
 });
+
+void test('the satellite crew and fractured globe share one phone sheet with sixteen painted cells', async () => {
+  assert.deepEqual(
+    await inspectCells('cast/skyhook', 144, 4, 4, 0.04),
+    [576, 576],
+  );
+  assert.ok(
+    (await fs.stat('public/arcade/cast/skyhook.webp')).size < 140 * 1024,
+  );
+});

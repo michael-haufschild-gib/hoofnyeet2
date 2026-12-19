@@ -1,86 +1,19 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { bitmapTexture } from '../../../../packages/render/src/index';
-import { FakeBitmap } from '../../../../packages/testkit/src/index';
-import type { SpecialAttack } from '../../src/sim/types/special';
-import { SPECIAL_TICKS, specialReach } from '../../src/sim/combat/special';
+import test from 'node:test';
+import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { Litter } from '../../src/view/arena/litter';
-import { FuryArt } from '../../src/view/art';
-import { Company } from '../../src/view/encores/company';
 import { CastView } from '../../src/view/cast';
 import { directCombat } from '../../src/view/director';
 import { Acts } from '../../src/view/gear/acts';
-import { laneDepth, laneRise } from '../../src/view/players/runway';
 import type { Show } from '../../src/view/show';
 import { contactStage } from '../support/contacts';
 import { standsLayout } from '../controls/stand-fixture';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 
-function broadcast(t: TestContext) {
-  const layer = new Litter().view;
-  layer.position.set(175, 218);
-  layer.scale.set(0.63);
-  const art = new FuryArt();
-  const cell = bitmapTexture(new FakeBitmap(144, 144), 'orbital');
-  t.mock.method(art, 'get', () => cell);
-  t.mock.method(art, 'cutout', () => cell);
-  const cast = new Company(layer, art);
-  const sounds: string[] = [];
-  const stage = { layout: standsLayout(320, 568), shake() {} };
-  const show = {
-    stage,
-    cues: { play: (cue: string) => sounds.push(cue) },
-  } as unknown as Show;
-  const blank: SpecialAttack = {
-    id: 'orbital',
-    atHit: 5,
-    caught: [],
-    startTick: 0,
-  };
-  const pose = (time: number, left = 0, right = 0, move = blank) => {
-    const reach = specialReach('orbital', time);
-    cast.pose(show, move, time, reach, left, right);
-    return reach;
-  };
-  const joint = (name: string, parent = layer) => {
-    const found = parent.getChildByLabel(name, true);
-    if (!found) throw new Error('Missing ' + name);
-    return found;
-  };
-  t.after(() => {
-    layer.destroy({ children: true, context: true });
-    cell.destroy(true);
-    art.dispose();
-  });
-  const grounded = (
-    lane: ReturnType<typeof joint>,
-    side: number,
-    reach: number,
-  ) => {
-    const depth = laneDepth(stage.layout.span, reach);
-    const x = side * (reach - depth);
-    const y = -laneRise(depth);
-    aligned(
-      joint('core', lane).toGlobal({ x: 100, y: 0 }),
-      layer.toGlobal({ x, y: y - 34 }),
-    );
-    aligned(
-      joint('scorch', lane).getGlobalPosition(),
-      layer.toGlobal({ x, y }),
-    );
-  };
-  return { stage, layer, cast, sounds, pose, joint, art, show, grounded };
-}
-
-type Point = { x: number; y: number };
-
-function aligned(a: Point, b: Point) {
-  assert.ok(Math.abs(a.x - b.x) < 0.001, a.x + ' vs ' + b.x);
-  assert.ok(Math.abs(a.y - b.y) < 0.001, a.y + ' vs ' + b.y);
-}
+import { orbitalBroadcast, alignedOrbit } from './laser-rig';
 
 void test('an early contact heats only the tracking beam on the struck side before the big discharge', (t) => {
-  const { pose, joint, sounds } = broadcast(t);
+  const { pose, joint, sounds } = orbitalBroadcast(t);
   pose(0.08, 1, 0);
   const left = joint('left');
   const right = joint('right');
@@ -94,7 +27,7 @@ void test('an early contact heats only the tracking beam on the struck side befo
 });
 
 void test('a beam on a bent phone lane throws shrapnel and its cry from the flesh on screen', (t) => {
-  const { layer, art, stage, pose, show: report, joint } = broadcast(t);
+  const { layer, art, stage, pose, show: report, joint } = orbitalBroadcast(t);
   const floor = new Litter().view;
   const fx = new Litter().view;
   const cast = new CastView(layer, floor, art);
@@ -139,31 +72,48 @@ void test('a beam on a bent phone lane throws shrapnel and its cry from the fles
   assert.equal(ray.children[1]?.rotation, 0);
 });
 
-void test('the foil hat presses the moving cap with its beak while Leah pulls her hand clear in horror', (t) => {
-  const { pose, stage, joint } = broadcast(t);
+void test('Avi raises a gloved fist, bottoms out the switch, loses his hat in the blast and salutes the hatchling', (t) => {
+  const { pose, stage, joint } = orbitalBroadcast(t);
   for (const layout of [standsLayout(320, 568), standsLayout(1280, 720)]) {
     stage.layout = layout;
-    pose(0.162);
+    pose(0.13);
     const cap = joint('panic button');
-    const beak = joint('conspiracist');
-    assert.equal(joint('sceptic').visible, true);
-    assert.equal(cap.height, 66);
+    const fist = joint('knuckles');
+    assert.equal(joint('target acquired').visible, true);
+    assert.equal(cap.height, 72);
     assert.ok(
-      beak.getGlobalPosition().y < cap.toGlobal({ x: 0, y: -74 }).y - 8,
+      fist.getGlobalPosition().y < cap.toGlobal({ x: 0, y: -81 }).y - 20,
     );
     for (const at of [0.23, 0.253, 0.274, 0.288]) {
       pose(at, 0, 1);
-      const contact = cap.toGlobal({ x: 0, y: -74 });
-      aligned(beak.getGlobalPosition(), contact);
-      assert.equal(joint('horrified').visible, true);
-      assert.ok(joint('stop').getGlobalPosition().x > contact.x + 10);
+      const contact = cap.toGlobal({ x: 0, y: -81 });
+      alignedOrbit(fist.getGlobalPosition(), contact);
+      assert.equal(joint('fire at will').visible, true);
+      assert.equal(joint('all clear').visible, false);
     }
-    assert.equal(cap.height, 49);
+    assert.equal(cap.height, 50);
+    pose(0.53);
+    assert.equal(joint('blast face').visible, true);
+    for (const time of [0.13, 0.385, 0.53]) {
+      pose(time);
+      assert.ok(
+        joint('Avi').getGlobalPosition().x - fist.getGlobalPosition().x >
+          38 * joint('weather desk').scale.x * 0.63,
+      );
+    }
+    assert.ok(joint('flight hat').y < -30);
+    assert.ok(
+      fist.getGlobalPosition().y < cap.toGlobal({ x: 0, y: -81 }).y - 6,
+    );
+    pose(0.78);
+    assert.equal(fist.visible, false);
+    assert.equal(joint('all clear').visible, true);
+    assert.equal(joint('fire at will').visible, true);
   }
 });
 
 void test('every beam leaves the recoiling lens and strikes its moving bank across a rotation', (t) => {
-  const { stage, pose, joint, grounded } = broadcast(t);
+  const { stage, pose, joint, grounded } = orbitalBroadcast(t);
   for (const layout of [
     standsLayout(320, 568),
     standsLayout(568, 320),
@@ -177,7 +127,7 @@ void test('every beam leaves the recoiling lens and strikes its moving bank acro
         const lane = joint(side === -1 ? 'left' : 'right');
         const beam = joint('core', lane);
         assert.equal(joint('ray', lane).visible, true);
-        aligned(beam.getGlobalPosition(), lens);
+        alignedOrbit(beam.getGlobalPosition(), lens);
         grounded(lane, side, reach);
       }
     }
@@ -185,7 +135,7 @@ void test('every beam leaves the recoiling lens and strikes its moving bank acro
 });
 
 void test('the third ray splits the planet before the blushing hatchling grabs the live solar panel', (t) => {
-  const { pose, joint, sounds } = broadcast(t);
+  const { pose, joint, sounds } = orbitalBroadcast(t);
   pose(0.23);
   pose(0.34);
   pose(0.529);
@@ -193,11 +143,14 @@ void test('the third ray splits the planet before the blushing hatchling grabs t
   assert.equal(joint('tinfoil chicken').alpha, 0);
   pose(0.53);
   const blast = joint('core', joint('cross-shot'));
-  aligned(
+  alignedOrbit(
     blast.getGlobalPosition(),
     joint('weather satellite').getGlobalPosition(),
   );
-  aligned(blast.toGlobal({ x: 100, y: 0 }), joint('earth').getGlobalPosition());
+  alignedOrbit(
+    blast.toGlobal({ x: 100, y: 0 }),
+    joint('earth').getGlobalPosition(),
+  );
   assert.equal(joint('angry planet').visible, false);
   pose(0.72);
   assert.ok(joint('west').x < -30 && joint('east').x > 30);
@@ -206,7 +159,12 @@ void test('the third ray splits the planet before the blushing hatchling grabs t
     for (const tap of [0, 1]) {
       pose(at, tap, 0);
       const claw = joint('guilty claw').toGlobal({ x: 0, y: 13 });
-      aligned(claw, wing.toGlobal({ x: 144 * (0.82 - 0.043), y: -0.22 * 144 }));
+      const eye = joint('conspiracist').toGlobal({ x: 30, y: -4 });
+      assert.ok(eye.y > claw.y + 12);
+      alignedOrbit(
+        claw,
+        wing.toGlobal({ x: 144 * (0.88 - 0.08), y: (0.72 - 0.43) * 144 }),
+      );
     }
   }
   assert.equal(joint('red cheeks').alpha, 1);
@@ -219,7 +177,7 @@ void test('the third ray splits the planet before the blushing hatchling grabs t
 });
 
 void test('an orbital catch-up skips stale cues and the next cast restores its live contact without growing the stage', (t) => {
-  const { cast, joint, sounds, pose, layer } = broadcast(t);
+  const { cast, joint, sounds, pose, layer } = orbitalBroadcast(t);
   pose(0.832, 0.67, 0);
   const perched = joint('guilty claw').getGlobalPosition();
   cast.clear();
@@ -229,13 +187,13 @@ void test('an orbital catch-up skips stale cues and the next cast restores its l
   assert.equal(joint('west').visible, false);
   assert.equal(joint('cross-shot').visible, false);
   pose(0.832, 0.67, 0);
-  aligned(joint('guilty claw').getGlobalPosition(), perched);
+  alignedOrbit(joint('guilty claw').getGlobalPosition(), perched);
   assert.equal(layer.children.length, 1);
   assert.deepEqual(sounds, ['shellshock', 'peck-it', 'shellshock']);
 });
 
 void test('each ray forks into its own airborne catch through a missed draw and goes straight back to the sweep on release', (t) => {
-  const { layer, joint, pose, show, grounded } = broadcast(t);
+  const { layer, joint, pose, show, grounded } = orbitalBroadcast(t);
   const { s, advance, draw, cast } = contactStage(t);
   show.cast = cast;
   s.stop = 19;
@@ -274,11 +232,11 @@ void test('each ray forks into its own airborne catch through a missed draw and 
       if (age < 100) {
         const point = cast.blows.point(shot.uid);
         if (!point) throw new Error('Missing airborne contact');
-        aligned(arc.toGlobal({ x: 100, y: 0 }), layer.toGlobal(point));
+        alignedOrbit(arc.toGlobal({ x: 100, y: 0 }), layer.toGlobal(point));
         assert.ok(arc.x > 40 * core.scale.x && arc.x < 50 * core.scale.x);
         assert.equal(arc.y, 0);
       } else {
-        aligned(
+        alignedOrbit(
           arc.toGlobal({ x: 100, y: 0 }),
           core.toGlobal({ x: 100, y: 0 }),
         );
@@ -287,43 +245,54 @@ void test('each ray forks into its own airborne catch through a missed draw and 
   }
 });
 
-void test('a boss broadcast fits both wings behind the live perches and resets the next wave', (t) => {
-  const { stage, layer, pose, joint, cast, grounded } = broadcast(t);
-  stage.layout = standsLayout(568, 320);
-  pose(0.23);
-  const desk = joint('weather desk');
-  const earth = joint('earth');
-  const beak = joint('conspiracist');
-  const cap = joint('panic button');
-  const full = beak.getGlobalPosition();
-  assert.equal(desk.x, 212);
-  cast.clear('boss');
-  for (const layout of [standsLayout(568, 320), standsLayout(320, 568)]) {
-    stage.layout = layout;
-    for (const time of [0.23, 0.253, 0.288]) {
-      pose(time, 0, 1);
-      const tip = beak.getGlobalPosition();
-      aligned(tip, cap.toGlobal({ x: 0, y: -74 }));
-      const point = layer.toLocal(tip);
-      assert.ok(point.x > 50 && point.x < (layout.portrait ? 128 : 74));
-      assert.ok(point.y < (layout.portrait ? -200 : -160));
-      assert.ok(earth.x < -80 && earth.x > (layout.portrait ? -132 : -110));
-      const array = joint('starboard array');
-      assert.ok(array.toGlobal({ x: 120, y: 0 }).x < tip.x);
+void test('the laser stays in the sky in front of airborne debris while the rays stay behind Buttercup on all five layouts', (t) => {
+  const { stage, layer, pose, joint, cast, grounded, front } = orbitalBroadcast(
+    t,
+    true,
+  );
+  if (!front) assert.fail('Missing sky');
+  for (const phase of ['wave', 'boss'] as const) {
+    cast.clear(phase);
+    for (const layout of [
+      standsLayout(320, 480),
+      standsLayout(320, 568),
+      standsLayout(390, 844),
+      standsLayout(568, 320),
+      standsLayout(1280, 720),
+    ]) {
+      stage.layout = layout;
+      for (const at of [0.23, 0.253, 0.288, 0.34, 0.53, 0.72, 0.82]) {
+        const reach = pose(at, 0, 1);
+        const command = joint('flight crew');
+        assert.equal(command.parent, front);
+        assert.equal(command.visible, true);
+        const lens = joint('weather satellite').getGlobalPosition();
+        const seal = joint('Star of David').getGlobalPosition();
+        const eyes = joint('Avi').getGlobalPosition();
+        const mark = layer.toLocal(seal);
+        assert.ok(mark.y < -230, 'emblem ' + mark.y);
+        assert.ok(
+          layer.toLocal(lens).y < -200,
+          'lens ' + layer.toLocal(lens).y,
+        );
+        assert.ok(layer.toLocal(eyes).x > 128 && layer.toLocal(eyes).y < -163);
+        assert.ok(joint('Star of David').width >= 33);
+        if (at <= 0.288)
+          alignedOrbit(
+            joint('knuckles').getGlobalPosition(),
+            joint('panic button').toGlobal({ x: 0, y: -81 }),
+          );
+        if (at < 0.34) continue;
+        for (const side of [-1, 1]) {
+          const lane = joint(side === -1 ? 'left' : 'right');
+          assert.equal(lane.parent, joint('orbital'));
+          alignedOrbit(joint('core', lane).getGlobalPosition(), lens);
+          grounded(lane, side, reach);
+        }
+      }
     }
-    const reach = pose(0.53, 1, 0);
-    const origin = joint('weather satellite').getGlobalPosition();
-    for (const side of [-1, 1]) {
-      const lane = joint(side === -1 ? 'left' : 'right');
-      aligned(joint('core', lane).getGlobalPosition(), origin);
-      grounded(lane, side, reach);
-    }
-    const cross = joint('core', joint('cross-shot'));
-    aligned(cross.toGlobal({ x: 100, y: 0 }), earth.getGlobalPosition());
+    cast.clear();
+    assert.equal(joint('flight crew').visible, false);
+    assert.equal(front.children.length, 1);
   }
-  cast.clear();
-  stage.layout = standsLayout(568, 320);
-  pose(0.23);
-  aligned(beak.getGlobalPosition(), full);
-  assert.equal(desk.x, 212);
 });

@@ -15,6 +15,26 @@ async function listen(page: Page, setup: Setup = {}) {
   await prepare(page.context(), { boot: { hold: true, seed: 11 }, ...setup });
   await page.addInitScript(() => {
     const sources: AudioBufferSourceNode[] = [];
+    const decoded = new WeakSet<AudioBuffer>();
+    const decode = Reflect.get(BaseAudioContext.prototype, 'decodeAudioData');
+    let unrecorded = 0;
+    Object.defineProperty(BaseAudioContext.prototype, 'decodeAudioData', {
+      async value(
+        this: BaseAudioContext,
+        ...args: Parameters<BaseAudioContext['decodeAudioData']>
+      ) {
+        const recording = await Reflect.apply(decode, this, args);
+        decoded.add(recording);
+        return recording;
+      },
+    });
+    const tone = Reflect.get(OscillatorNode.prototype, 'start');
+    Object.defineProperty(OscillatorNode.prototype, 'start', {
+      value(this: OscillatorNode, ...args: number[]) {
+        if (this.context instanceof AudioContext) unrecorded++;
+        return Reflect.apply(tone, this, args);
+      },
+    });
     const finished = new Set<AudioBufferSourceNode>();
     const start: unknown = Reflect.get(
       AudioBufferSourceNode.prototype,
@@ -25,6 +45,7 @@ async function listen(page: Page, setup: Setup = {}) {
     Object.defineProperty(AudioBufferSourceNode.prototype, 'start', {
       value(this: AudioBufferSourceNode, ...args: number[]) {
         if (this.context instanceof AudioContext) {
+          if (!this.buffer || !decoded.has(this.buffer)) unrecorded++;
           sources.push(this);
           this.addEventListener('ended', () => finished.add(this));
         }
@@ -43,6 +64,7 @@ async function listen(page: Page, setup: Setup = {}) {
           .filter((s) => s.loop && !finished.has(s))
           .map((s) => Math.round(s.loopEnd - s.loopStart)),
         devices: new Set(sources.map((s) => s.context)).size,
+        unrecorded,
       }),
     });
   });
@@ -54,7 +76,12 @@ async function listen(page: Page, setup: Setup = {}) {
 
 function heard(page: Page) {
   return page.evaluate(
-    (): { pops: number; loops: number[]; devices: number } => {
+    (): {
+      pops: number;
+      loops: number[];
+      devices: number;
+      unrecorded: number;
+    } => {
       const read: unknown = Reflect.get(window, 'heard');
       if (typeof read !== 'function') throw new Error('No audio probe');
       return read();
@@ -78,7 +105,7 @@ async function activate(page: Page) {
   await expect(button(page, 'Music on')).toBeVisible();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 2, loops: [42], devices: 1 });
+    .toEqual({ pops: 2, loops: [42], devices: 1, unrecorded: 0 });
   expect(await saved(page)).toBe(before);
 }
 
@@ -92,11 +119,11 @@ test('title controls, keyboard Play and the paused guide each click once and the
   await runPlaying(page);
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 4, loops: [30], devices: 1 });
+    .toEqual({ pops: 4, loops: [30], devices: 1, unrecorded: 0 });
   await button(page, 'Pause').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 5, loops: [], devices: 1 });
+    .toEqual({ pops: 5, loops: [], devices: 1, unrecorded: 0 });
   const frozen = (await furyState(page)).step;
   await button(page, 'Controls').click();
   await button(page, 'Back').click();
@@ -104,12 +131,12 @@ test('title controls, keyboard Play and the paused guide each click once and the
   await button(page, 'Back to the violence').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 8, loops: [30], devices: 1 });
+    .toEqual({ pops: 8, loops: [30], devices: 1, unrecorded: 0 });
   await button(page, 'Pause').click();
   await button(page, 'Flee to the title').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 10, loops: [42], devices: 1 });
+    .toEqual({ pops: 10, loops: [42], devices: 1, unrecorded: 0 });
 });
 
 test('a saved sound mute suppresses button pops until enabled and a music mute returns to the title off', async ({
@@ -121,12 +148,12 @@ test('a saved sound mute suppresses button pops until enabled and a music mute r
   await expect(button(page, 'Sound off')).toBeVisible();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 0, loops: [42], devices: 1 });
+    .toEqual({ pops: 0, loops: [42], devices: 1, unrecorded: 0 });
   await button(page, 'Sound off').click();
   await button(page, 'Music on').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 2, loops: [], devices: 1 });
+    .toEqual({ pops: 2, loops: [], devices: 1, unrecorded: 0 });
   await startRun(page);
   await button(page, 'Pause').click();
   await button(page, 'Flee to the title').click();
@@ -134,7 +161,7 @@ test('a saved sound mute suppresses button pops until enabled and a music mute r
   await expect(button(page, 'Music off')).toBeVisible();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 6, loops: [], devices: 1 });
+    .toEqual({ pops: 6, loops: [], devices: 1, unrecorded: 0 });
 });
 
 test('a missing theme reports unavailable and a new game can still load its own loop', async ({
@@ -186,7 +213,7 @@ touch(
     await seekTick(page, 205);
     await expect
       .poll(() => heard(page))
-      .toEqual({ pops: 1, loops: [30], devices: 1 });
+      .toEqual({ pops: 1, loops: [30], devices: 1, unrecorded: 0 });
     await page.touchscreen.tap(55, 715);
     await page.touchscreen.tap(340, 715);
     await page.touchscreen.tap(195, 799);
@@ -196,6 +223,6 @@ touch(
     await button(page, 'Flee to the title').tap();
     await expect
       .poll(() => heard(page))
-      .toEqual({ pops: 3, loops: [42], devices: 1 });
+      .toEqual({ pops: 3, loops: [42], devices: 1, unrecorded: 0 });
   },
 );

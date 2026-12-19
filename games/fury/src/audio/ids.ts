@@ -1,6 +1,6 @@
 import { TITLE_TRACK } from '../sim/chart/music';
 
-/** Effects the brawl plays; loaded before the first wave. */
+/** Effects and one-shot music cues loaded before the first wave. */
 export const FURY_SOUNDS = [
   'kick',
   'splat',
@@ -29,10 +29,6 @@ export const FURY_SOUNDS = [
   'fury-stampede',
   'fury-detonate',
   'fury-bell',
-  'frog-tom',
-  'clack-block',
-  'marrow',
-  'peanut-gallery',
   'ui-click',
   'upgrade',
   'equip',
@@ -158,13 +154,17 @@ export const FURY_SOUNDS = [
 
 /**
  * Every recording bundled in public/audio, by file name without `.mp3`:
- * the effects, then the music loops. public/audio/manifest.json lists the
+ * the active cues, retired files and music loops. public/audio/manifest.json lists the
  * same ids, which games/fury/tests/audio-ids.test.ts holds both ways.
  */
 export const AUDIO_IDS = [
   ...FURY_SOUNDS,
   'eject',
   'main',
+  'frog-tom',
+  'clack-block',
+  'marrow',
+  'peanut-gallery',
   TITLE_TRACK,
   'farm',
   'candy',

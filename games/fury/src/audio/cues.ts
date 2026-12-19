@@ -76,7 +76,7 @@ const NAMED = {
   'new-hat': sfx('upgrade', 0.9, 0.75, 2),
   'rampage-ignite': sfx('gore-ignite', 1, 1, 3),
   'rampage-fanfare': sfx('fanfare', 0.6, 1.25, 3),
-  clear: sfx('win', 0.9, 1, 3),
+  clear: { sound: 'win', bus: 'music', priority: 3, max: 1 },
   travel: sfx('wind', 0.8, 1, 2),
   'super-wood': sfx('woodbreak', 0.72, 0.8, 2, {
     hapticMs: [30, 20, 30, 20, 220],

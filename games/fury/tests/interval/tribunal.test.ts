@@ -65,17 +65,25 @@ function panel(t: TestContext, rank: Rank, scheduled = false) {
 void test('the winning blow owns the stage through recoil and breakup before the bell, crowd and judging panel answer', (t) => {
   const { extras, layer, cues, back } = panel(t, 'S', true);
   assert.equal(layer.children.length, 0);
-  extras.update(0.6);
-  extras.update(0);
+  extras.update(0.49);
   assert.deepEqual(cues, []);
-  extras.update(0.09);
-  assert.deepEqual(cues, ['last-bell']);
+  extras.update(0.01);
+  extras.update(0);
+  assert.deepEqual(cues, ['clear']);
+  extras.update(0.19);
+  assert.deepEqual(cues, ['clear', 'last-bell']);
   extras.update(0.55);
-  assert.deepEqual(cues, ['last-bell', 'rave 3', 'boss-cheer']);
+  assert.deepEqual(cues, ['clear', 'last-bell', 'rave 3', 'boss-cheer']);
   assert.equal(layer.children.length, 0);
   assert.equal(back.children.length, 0);
   extras.update(0.02);
-  assert.deepEqual(cues.slice(-2), ['judges', 'clear']);
+  assert.deepEqual(cues, [
+    'clear',
+    'last-bell',
+    'rave 3',
+    'boss-cheer',
+    'judges',
+  ]);
   assert.equal(layer.children[0]?.label, 'bench');
   assert.equal(back.children.length, 26);
   const hitched = panel(t, 'S', true);
@@ -85,9 +93,9 @@ void test('the winning blow owns the stage through recoil and breakup before the
   assert.equal(layer.children.length, 0);
 });
 
-void test('resetting before the bell cancels the entire delayed victory and its sound', (t) => {
+void test('resetting before the breakup cancels the entire delayed victory and its sound', (t) => {
   const { extras, cues, layer, back } = panel(t, 'S', true);
-  extras.update(0.53);
+  extras.update(0.49);
   extras.clear();
   extras.update(5);
   assert.deepEqual(cues, []);

@@ -31,8 +31,15 @@ void test('AUDIO_IDS names exactly the 164 recordings public/audio/manifest.json
   assert.deepEqual(small, []);
 });
 
-void test('the retired ejector and previous title stay off the live soundtrack', () => {
+void test('the retired ejector, title and four instruments stay off the live soundtrack', () => {
   const eager = new Set<string>(FURY_SOUNDS);
   const cold = AUDIO_IDS.filter((id) => !(id in TRACKS) && !eager.has(id));
-  assert.deepEqual(cold, ['eject', 'main']);
+  assert.deepEqual(cold, [
+    'eject',
+    'main',
+    'frog-tom',
+    'clack-block',
+    'marrow',
+    'peanut-gallery',
+  ]);
 });

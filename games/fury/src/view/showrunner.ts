@@ -126,6 +126,7 @@ function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
     },
     true,
   );
+  show.extras.after(KNOCKOUT_CUES.breakup, () => show.cues.play('clear'));
   show.extras.after(KNOCKOUT_CUES.bell, () => show.cues.play('last-bell'));
   show.extras.after(KNOCKOUT_CUES.crowd, () => {
     show.arena.crowd.rave(3);
@@ -134,7 +135,6 @@ function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
   show.extras.after(KNOCKOUT_TIME, () => {
     seatJudges(show, ev.grade);
     if (ev.grade === 'S') junkShower(show);
-    show.cues.play('clear');
   });
   if (ev.hat === null) return;
   show.banner.queue({

@@ -18,6 +18,8 @@ export const UPLOAD_POLICY = Object.freeze({
   frameBytes: 4 * MB,
   /** Between levels, a single loose backdrop up to 1536 × 1024 can use a quiet frame. */
   backdropBytes: 6 * MB,
+  /** A tablet's idle texture pool may otherwise displace a full batch of new pictures. */
+  reclaimPoolBytes: 10 * MB,
 });
 
 /** How a group's pictures reach the GPU. */
@@ -70,7 +72,7 @@ export interface UploadHost {
   /** A texture changed: the stage needs drawing. */
   changed(): void;
   /** Refresh live targets and pools before admission without evicting groups or changing tier. */
-  measure(): void;
+  measure(overlap?: 'crossfade'): void;
 }
 
 /** A decoded picture waiting for a frame. */
@@ -119,7 +121,7 @@ export class Uploads<
   ) => {
     this.bank.trackPicture(texture, url, files);
     if (!this.host.drawable()) return;
-    this.host.measure();
+    this.host.measure(overlap);
     this.bank.prime(texture, this.host.renderer(), overlap);
   };
 

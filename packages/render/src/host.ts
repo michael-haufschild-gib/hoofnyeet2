@@ -91,7 +91,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
         drawable: () => this.drawable(),
         renderer: () => this.gpu.renderer,
         changed: () => this.invalidate(),
-        measure: () => this.measure(),
+        measure: (overlap) => this.measure(overlap),
       },
       o.budget,
     );
@@ -193,11 +193,16 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.refit();
   }
 
-  private measure() {
+  private measure(overlap?: 'crossfade') {
     const { budget } = this.o;
     for (const node of this.scopes.page.tree())
       budget.hold(`render:${node.name}`, 'gpu', node.ownBytes());
-    budget.hold('render:pool', 'gpu', pooledBytes());
+    const idle = pooledBytes();
+    // A tablet can retain a full-size target from the finishing blow.
+    // Reuse smaller buckets, reclaim the large pool before decoding the next cast.
+    const reclaim = overlap && idle >= UPLOAD_POLICY.reclaimPoolBytes;
+    if (reclaim) TexturePool.clear(true);
+    budget.hold('render:pool', 'gpu', reclaim ? 0 : idle);
   }
 
   fit(): BudgetPlan<string> {

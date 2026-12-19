@@ -7,6 +7,7 @@ import {
   picturesLoaded,
   prepare,
   seekTick,
+  runPlaying,
   startRun,
   type SeekTaps,
 } from './fury-fixtures';
@@ -77,6 +78,7 @@ test('seed 11 played by the perfect bot looks the way it was recorded at ticks 6
   await expect(page).toHaveScreenshot('fury-seed11-pick.png');
   await perks.locator('button.fury-perk').nth(run.pick.index).click();
   await expect(perks).toBeHidden();
+  await runPlaying(page);
   await seekTick(page, 4800, run.taps);
   const s = await furyState(page);
   const live = {

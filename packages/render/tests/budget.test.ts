@@ -202,3 +202,35 @@ void test('a transition admits one loose phone backdrop only if both stages fit 
   sky.release();
   host.dispose();
 });
+
+void test('a phone travel loader reclaims a large idle filter pool before the sky upload and leaves a small reusable bucket alone', async () => {
+  const rig = await openHost({ cpuCopy: 'encoded' });
+  const { host, budget } = rig;
+  const stage: typeof host.trackPicture = (picture, url, files) =>
+    host.uploads.stageOpening(picture, url, files, 'crossfade');
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 1760, height: 1360 }),
+  );
+  assert.equal(pooledBytes(), 16 * MB);
+  const old = await filePicture(
+    rig,
+    '/start.webp',
+    512,
+    512,
+    host.uploads.stageOpening,
+  );
+  assert.equal(pooledBytes(), 16 * MB);
+  const sky = await filePicture(rig, '/tablet.webp', 1536, 1024, stage);
+  assert.equal(pooledBytes(), 0);
+  assert.equal(budget.used('gpu'), 7 * MB);
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 2048, height: 1024 }),
+  );
+  const sheet = await filePicture(rig, '/berry.webp', 512, 512, stage);
+  assert.equal(pooledBytes(), 8 * MB);
+  assert.equal(budget.used('gpu'), 16 * MB);
+  old.release();
+  sky.release();
+  sheet.release();
+  host.dispose();
+});

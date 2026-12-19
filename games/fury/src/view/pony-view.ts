@@ -80,7 +80,7 @@ export function beatPhase(s: FuryState, time: number) {
  * wings and jetpack follow the body bone.
  */
 export class PonyView {
-  readonly view = new Container({ label: 'pony' });
+  readonly view: Aura;
   /** Ground contact draws below the actors, outside the aura. */
   readonly shadow = new Graphics({ label: 'pony:shadow' })
     .ellipse(0, 0, 68, 12)
@@ -116,11 +116,9 @@ export class PonyView {
   /** True while the level calls for sunglasses whatever the pony is doing. */
   cool = false;
   private wet = 0;
-  private readonly aura: Aura;
   private readonly hats: HatTower;
   private readonly flight: Flight;
   private readonly flies = new Flies();
-  private lit = false;
   private readonly pictures: PonyArt;
   /** 0..1: how far the pony has eased into its rampage swagger. */
   private swagger = 0;
@@ -137,7 +135,7 @@ export class PonyView {
     this.rig = ponyRig();
     this.pose = createPose(this.rig);
     const scope = createScope('pony');
-    this.aura = new Aura(painter ?? null, scope);
+    this.view = new Aura(painter ?? null, scope);
     this.pictures = new PonyArt(art, painter ?? null);
     this.drawn = new RigView(this.rig, this.pictures.frame, scope);
     this.portrait = new PonyPortrait(this.rig, this.drawn.view, this.pictures);
@@ -368,10 +366,7 @@ export class PonyView {
   private glow(s: FuryState, time: number, zoom: number) {
     const heat = Math.max(s.meter.rage, s.tape.length / 10);
     const mercy = s.pony.invuln - time;
-    this.aura.update(time, heat, this.swagger, this.flare, zoom, mercy);
-    if (this.aura.live === this.lit) return;
-    this.lit = this.aura.live;
-    this.view.filters = this.lit ? [this.aura.filter] : [];
+    this.view.update(time, heat, this.swagger, this.flare, zoom, mercy);
   }
 
   /** The move events (PonyCue names) the last update's ticks raised, in order; none once the pony is gone. */

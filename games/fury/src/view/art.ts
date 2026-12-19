@@ -33,6 +33,7 @@ import {
   sheetPath,
   actorPath,
   headlinerPath,
+  leavingPictures,
   tinyScenery,
   stopArt,
   venuePainting,
@@ -213,10 +214,18 @@ export class FuryArt {
     ]);
   }
 
-  /** Once the fading sky has left, retain only the current and next casts and the shared pictures. */
-  keepTrip(route: readonly RealmId[], stop: number) {
+  /** Only the outgoing scenery survives the change of cast. After the fade, keep any reservations ahead. */
+  keepTrip(
+    route: readonly RealmId[],
+    stop: number,
+    phase: 'crossfade' | 'settled' = 'settled',
+  ) {
     const keep = stopArt(route, stop);
-    for (const path of stopArt(route, stop + 1)) keep.add(path);
+    const neighbor =
+      phase === 'crossfade'
+        ? leavingPictures(route, stop - 1)
+        : stopArt(route, stop + 1);
+    for (const path of neighbor) keep.add(path);
     for (const [key, texture] of this.cells) {
       const path = texture.source.label;
       const claim = this.claims.get(path);

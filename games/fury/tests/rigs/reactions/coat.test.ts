@@ -202,3 +202,37 @@ void test('a rampage keeps the blue rim until protection expires and leaves the 
   assert.equal(garment(pony, 'disco').y, -13);
   assert.equal(rack.y, 0);
 });
+
+void test('a fully lit pony keeps the tallest flame and rim while the sides and ground reserve only the shader reach', (t) => {
+  const { pony, state } = ponyRing(t);
+  pony.view.isRenderGroup = true;
+  const area = pony.view.getLocalBounds().rectangle.clone();
+  pony.view.boundsArea = area;
+  area.x = -140;
+  area.y = -290;
+  area.width = 280;
+  area.height = 290;
+  state.meter.rage = 1;
+  pony.update(state, 0, 0, 2);
+  const filter = pony.view.filters?.[0];
+  if (!filter) assert.fail('No rage outline');
+  const fire = pony.view.getFastGlobalBounds();
+  const bounds = pony.view.getFastGlobalBounds(true, fire);
+  assert.equal(bounds, fire);
+  // At 2x the 140 px search rises by at most 18/20, leaning by 12% of that rise.
+  assert.ok(area.y - fire.minY + filter.padding >= 126);
+  assert.ok(filter.padding >= 16 && filter.padding <= 20);
+  assert.deepEqual(
+    [fire.minX, fire.maxX, fire.maxY],
+    [area.left, area.right, area.bottom],
+  );
+  area.width = 780;
+  const wide = pony.view.getFastGlobalBounds(true);
+  assert.equal(wide.width, 780);
+  assert.equal(wide.height, wide.width);
+  state.meter.rage = 0;
+  state.pony.invuln = 1;
+  pony.update(state, 0, 0, 2);
+  assert.equal(pony.view.getFastGlobalBounds().minY, area.y);
+  assert.equal(filter.padding, 11);
+});

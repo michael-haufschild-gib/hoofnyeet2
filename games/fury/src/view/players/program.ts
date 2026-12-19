@@ -196,6 +196,15 @@ export function venuePainting({ id, level }: Venue) {
     : '/arcade/places/place-' + level + '.webp';
 }
 
+/** First-tour sets borrow cast members. Returns carry all moving parts on the scenery itself. */
+export function leavingPictures(route: readonly RealmId[], stop: number) {
+  const venue = venueAt(route, stop);
+  if (venue.level <= CIRCUIT) return stopArt(route, stop);
+  const paths = new Set([venuePainting(venue)]);
+  scenery(paths, venue);
+  return paths;
+}
+
 /** Everything needed to dress this stop, including traveling acts. */
 export function stopArt(
   route: readonly RealmId[],

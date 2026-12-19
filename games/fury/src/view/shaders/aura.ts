@@ -1,4 +1,4 @@
-import type { Filter } from 'pixi.js';
+import { Container, type Bounds, type Filter } from 'pixi.js';
 import type { Scope } from '../../../../../packages/core/src/index';
 import {
   definePass,
@@ -124,12 +124,11 @@ const AURA = definePass({
  * Fire that grows out of whatever it is applied to: embers while rage builds,
  * a white flash for a trick and rainbow plasma for the length of a rampage.
  */
-export class Aura {
-  readonly filter: Filter;
+export class Aura extends Container {
+  private rise = 0;
+  private readonly filter: Filter;
   private readonly state: Float32Array;
   private readonly reach: Float32Array;
-  /** False while there is nothing to draw, so the pass can be skipped. */
-  live = false;
 
   /**
    * The fire on `host`'s level scope; without a host (the pose trace) on a
@@ -139,6 +138,7 @@ export class Aura {
     host: Pick<RenderHost, 'passes' | 'scope' | 'renderer'> | null,
     scope: Scope,
   ) {
+    super({ label: 'pony' });
     const pass =
       host === null
         ? scope.own(unownedPass(AURA))
@@ -148,6 +148,16 @@ export class Aura {
     this.filter = pass.filter;
     this.state = pass.uniforms.uAura;
     this.reach = pass.uniforms.uReach;
+  }
+
+  /** Pixi measures the filter in screen space after every socket has moved.
+   * Extend that same result upward without walking the whole rig twice. @hot */
+  override getFastGlobalBounds(layers?: boolean, bounds?: Bounds) {
+    const ink = super.getFastGlobalBounds(layers, bounds);
+    // Let a wide buck reuse the taller fire target instead of pooling a second size.
+    if (this.rise > 0)
+      ink.minY = Math.min(ink.minY - this.rise, ink.maxY - ink.width);
+    return ink;
   }
 
   /**
@@ -166,7 +176,9 @@ export class Aura {
     const presence = Math.max(heat, rage, flash);
     const fire = presence > 0.03;
     const shield = Math.max(0, Math.min(1, mercy / 0.12));
-    this.live = fire || shield > 0;
+    const live = fire || shield > 0;
+    if (live !== (this.filters?.[0] === this.filter))
+      this.filters = live ? this.filter : null;
     const flames = fire ? zoom * (14 + 56 * heat + 44 * rage + 50 * flash) : 0;
     const rim = zoom * (2 + 3 * heat + 3 * rage + 7 * flash);
     this.state[0] = time % 600;
@@ -177,6 +189,11 @@ export class Aura {
     this.reach[1] = rim + (Math.max(2.5, zoom * 4.5) - rim) * shield;
     this.reach[2] = fire ? Math.min(1, presence * 5) : 0;
     this.reach[3] = shield;
-    this.filter.padding = flames + 14;
+    // The highest tap rises 18/20 of the reach, leaning by at most 12%.
+    // Only the outline needs room below the feet. Keep two texels for sampling.
+    const height = flames * 0.9;
+    const edge = Math.max(this.reach[1], height * 0.12);
+    this.filter.padding = Math.ceil(edge) + 2;
+    this.rise = Math.max(0, Math.ceil(height) + 2 - this.filter.padding);
   }
 }

@@ -240,6 +240,7 @@ export class FurySession {
     show.gizmos.clear();
     show.extras.clear();
     show.machinery.clear();
+    if (!instant) show.art.keepTrip(route, stop, 'crossfade');
     show.arena.doom.down = false;
     show.gore.gravity = s.muts.includes('moon') ? 0.32 : 1;
     show.pony.vanish(false);

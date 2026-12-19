@@ -19,6 +19,7 @@ import {
   expect,
   furyState,
   prepare,
+  runPlaying,
   startRun,
 } from './fury-fixtures';
 import { layoutOf } from './fury-probes';
@@ -254,6 +255,7 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   expect((await furyState(page)).offer).toEqual(offered);
   await perks.locator('button.fury-perk').first().click();
   await expect(perks).toBeHidden();
+  await runPlaying(page);
   expect((await furyState(page)).phase).toBe('travel');
   await seekThrough(page, (await furyState(page)).step + 8);
   await callFury(page, 'release');

@@ -10,7 +10,7 @@ type Kick = Extract<FuryEvent, { type: 'kick' }>;
 /** Physical contact with a cast member while its pose is still on stage. */
 export type Collision = Extract<
   FuryEvent,
-  { type: 'hit' | 'hurt' | 'block' | 'bonk' }
+  { type: 'hit' | 'hurt' | 'block' | 'bonk' | 'bowled' }
 >;
 type Place = { x: number; y: number };
 type Target = Pick<CastMember, 'x' | 'y' | 'sprite' | 'shadow' | 'player'>;
@@ -80,7 +80,7 @@ class Blow {
       member.player instanceof Player
         ? member.player
         : null;
-    const pressure = ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
+    const pressure = compression(ev);
     // A heavy chassis takes most of its blow in the joints.
     this.force = h < 180 ? pressure : pressure * 0.45;
     this.squeeze(edge);
@@ -116,7 +116,8 @@ class Blow {
     point.x = member.x + dx;
     point.y = member.y + dy;
     member.shadow.x = member.x;
-    if (this.kind === 'shoe') this.pony.strike(side, point.x, point.y, this.at);
+    if (this.kind === 'shoe')
+      this.pony.strike(side, point.x, point.y, this.at, sprite);
   }
 
   private restore() {
@@ -179,10 +180,26 @@ class Blow {
   }
 }
 
-/**
- * A single tap can hit a whole queue. Match only its actual first victim by
- * the strike line the sim chose. A returned shot never redirects the foot.
- */
+function compression(ev: Collision) {
+  if (ev.type === 'bowled') return 0.46;
+  return ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
+}
+
+/** A cleave can stage its secondary victims first. Only the chosen strike line receives the shoe. */
+export function caughtByHoof(
+  aim: Kick,
+  ev: Extract<FuryEvent, { type: 'hit' }>,
+) {
+  return (
+    !ev.source &&
+    ev.returned === undefined &&
+    ev.side === aim.side &&
+    Math.abs(ev.x) === aim.d &&
+    ev.y === aim.y
+  );
+}
+
+/** All the active impacts, including two legs connecting between draws. */
 export class Blows {
   private aim: Kick | null = null;
   private edge = safeToe(290);
@@ -194,11 +211,10 @@ export class Blows {
   }
 
   private classify(ev: Collision, surviving: boolean): Kind {
+    if (ev.type === 'bowled') return 'splash';
     if (ev.type !== 'hit') return surviving ? 'repel' : 'ram';
     const aim = this.aim;
-    if (!aim || ev.source || ev.returned !== undefined || ev.side !== aim.side)
-      return 'splash';
-    if (Math.abs(ev.x) !== aim.d || ev.y !== aim.y) return 'splash';
+    if (!aim || !caughtByHoof(aim, ev)) return 'splash';
     this.aim = null;
     return 'shoe';
   }

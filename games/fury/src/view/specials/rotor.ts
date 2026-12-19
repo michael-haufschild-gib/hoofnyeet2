@@ -1,4 +1,4 @@
-import { Container, Graphics, type Sprite } from 'pixi.js';
+import { Container, Graphics, type PointData, type Sprite } from 'pixi.js';
 import type { FuryArt } from '../art';
 import { pictureOf } from '../gear/acts';
 import type { PonyView } from '../pony-view';
@@ -32,6 +32,7 @@ class Blade {
   private readonly sausage: Sprite;
   private readonly streak: Graphics;
   private readonly handle = new Graphics();
+  readonly hook = { x: 0, y: 0 };
 
   constructor(
     art: FuryArt,
@@ -59,6 +60,8 @@ class Blade {
     const sin = Math.sin(angle);
     const cos = Math.cos(angle);
     const depth = sin * PITCH;
+    this.hook.x = span * cos * 0.57;
+    this.hook.y = span * depth * 0.57;
     const scale = Math.sqrt(cos * cos + depth * depth);
     const layer = sin > 0 ? this.front : this.back;
     if (this.links.parent !== layer) layer.addChild(this.links);
@@ -79,7 +82,7 @@ export class Rotor {
   private readonly blades: Blade[] = [];
   private readonly pin: Sprite;
 
-  constructor(stage: FuryStage, art: FuryArt) {
+  constructor(stage: Pick<FuryStage, 'decor' | 'fx'>, art: FuryArt) {
     this.pin = pictureOf(art.stunt('copter'), 65);
     this.back.addChild(this.blur);
     for (let i = 0; i < BLADE_COUNT; i += 1) {
@@ -98,8 +101,16 @@ export class Rotor {
     this.back.visible = shown;
   }
 
+  /** Follow a moving blade behind and in front of the pony. The last pair rides at the buckle. */
+  hitch(slot: number, out: PointData) {
+    const hook = this.blades[slot]?.hook;
+    out.x = this.front.x + (hook?.x ?? 0);
+    out.y = this.front.y + (hook?.y ?? 0);
+    return !hook || hook.y > 0;
+  }
+
   /** The rotor spools up off the belt, decelerating to drop the pony back on the track. */
-  pose(pony: PonyView, t: number, reach: number) {
+  pose(pony: Pick<PonyView, 'bodyX' | 'bodyY'>, t: number, reach: number) {
     const angle = TURN * (2.5 * t - Math.sin(TURN * t) * 0.15);
     const x = pony.bodyX;
     const y = pony.bodyY + 14;

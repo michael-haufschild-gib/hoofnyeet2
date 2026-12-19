@@ -1,4 +1,4 @@
-import { Container, Graphics, type Sprite } from 'pixi.js';
+import { Container, Graphics, type PointData, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
@@ -10,7 +10,7 @@ import { stuntProp } from '../gear/acts';
 
 class Dojo {
   private readonly lane = new Container({ label: 'dirty dojo' });
-  private readonly dragon: StoolDragon;
+  readonly dragon: StoolDragon;
   private readonly twin = new Container({ label: 'takeoff' });
   private readonly fighter: BlackBeltTwin;
   private readonly rush: Sprite[] = [];
@@ -88,6 +88,16 @@ export class BlackBelt {
   set visible(shown: boolean) {
     this.back.visible = shown;
     this.front.visible = shown;
+  }
+
+  /** The gulp hits the real mouth through the head's turn, kick recoil and rising lane. */
+  swallow(side: Side, out: PointData) {
+    const { dragon } = side === -1 ? this.left : this.right;
+    const { spit } = dragon;
+    if (!this.back.visible || !dragon.view.visible || !spit.parent)
+      return false;
+    this.back.toLocal(spit.position, spit.parent, out);
+    return true;
   }
 
   /** Use the same bend in the runway as the victims. Keep the flying feet visible on top. */

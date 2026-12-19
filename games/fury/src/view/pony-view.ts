@@ -26,6 +26,7 @@ import { Flies } from './gear/flies';
 import { Flight } from './gear/flight';
 import { HatTower } from './gear/hats';
 import { PonyOutfit } from './outfit/wardrobe';
+import { Backfire } from './pony/backfire';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
@@ -107,6 +108,7 @@ export class PonyView {
   private readonly portrait: PonyPortrait;
   private readonly moves: PonyMoves;
   private readonly jump: Somersault;
+  private readonly gag: Backfire;
   readonly outfit: PonyOutfit;
   private readonly feet: Record<Side, StrikingHoof>;
   private readonly marks = { [-1]: new HoofMark(), 1: new HoofMark() };
@@ -146,7 +148,7 @@ export class PonyView {
    * page's render host; without one (the pose trace) every coat shows the
    * art as drawn.
    */
-  constructor(art: FuryArt, painter?: CoatPainter) {
+  constructor(art: FuryArt, painter?: CoatPainter, world?: Container) {
     this.rig = ponyRig();
     this.pose = createPose(this.rig);
     const scope = createScope('pony');
@@ -162,6 +164,8 @@ export class PonyView {
     this.view.once('destroyed', () => scope.dispose());
     this.moves = new PonyMoves(this.rig);
     this.jump = new Somersault(this.rig);
+    const drawn = this.drawn.view;
+    this.gag = new Backfire(this.rig, drawn, art, world ?? drawn);
     this.layer = ponyPoseLayer(this.rig);
     this.solve = ponyGround(this.rig);
     this.extras = extraTargets(this.rig);
@@ -189,10 +193,11 @@ export class PonyView {
     return this.pose.world[this.body + 5] ?? PONY_BODY_Y;
   }
 
-  /** Pressing one side leaves any contact in the opposite lane intact. */
+  /** Preserve contact in the opposite lane. Return true on the first buck of a twerk. */
   kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
     this.marks[ev.side].interrupt(s.time);
     this.moves.attacks.kick(s, ev);
+    return this.gag.kick(s, ev);
   }
 
   /** A sideshow win gets its own little victory dance, even between two hoof taps. */
@@ -209,14 +214,16 @@ export class PonyView {
   }
 
   /** Plant a shoe at this point on the victim. Keep the original tick's time as it deforms. */
-  strike(side: Side, x: number, y: number, at: number) {
+  strike(side: Side, x: number, y: number, at: number, victim?: Container) {
     this.marks[side].strike(x, y, at);
+    this.gag.spit.follow(side, x, y, at, victim);
   }
 
   /** Starts the stagger and flinch on the tick of a hit, away from the attacker. */
   hurt(s: FuryState, ev: Extract<FuryEvent, { type: 'hurt' }>) {
     this.hitSide = ev.side;
     this.hitAt = s.time;
+    this.gag.spit.catch(s, ev);
   }
 
   /** Sets the aura off like a flashbulb: a trick, or a rampage starting. */
@@ -232,6 +239,7 @@ export class PonyView {
   /** Hides the pony once it has been turned into giblets. */
   vanish(gone: boolean) {
     this.gone = gone;
+    this.gag.clear();
     this.view.visible = !gone;
     this.shadow.visible = !gone;
   }
@@ -297,6 +305,7 @@ export class PonyView {
     const spin = whirl ? (1 - this.act.left / this.act.span) * Math.PI * 4 : 0;
     const stain = Math.min(1, this.wet) * 0.5;
     this.moves.sample(this.pose);
+    this.gag.pose(s, this.pose, time);
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
     this.jump.pose(s, this.pose, this.facing);
     this.portrait.take.stage(s, this.pose, time);
@@ -308,6 +317,7 @@ export class PonyView {
     this.plant(time);
     this.drawn.apply(this.pose);
     this.portrait.draw(s, this.pose, time, this.facing);
+    this.gag.spit.draw(this.pose, time, this.facing);
     const w = this.pose.world;
     const o = this.body;
     this.matrix.set(
@@ -336,6 +346,7 @@ export class PonyView {
     const split = rear.at - far.at <= CONTACT_TIME + 1e-7;
     const a = this.feet[-1].apply(this.pose, time, rear, face, split);
     const b = this.feet[1].apply(this.pose, time, far, face, split);
+    if (!a) this.gag.whip(this.pose, this.feet[-1]);
     this.view.zIndex = a || b ? CONTACT_LANE + 1 : 7;
   }
 

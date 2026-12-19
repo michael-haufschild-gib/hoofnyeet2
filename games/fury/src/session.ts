@@ -12,13 +12,12 @@ import type { CoatPainter } from './view/pony/coats';
 import { gibletsAt } from './content/ringside';
 import { bossTrack } from './sim/chart/music';
 import { realmAt } from './sim/content/realms';
-import { furyLevel } from './sim/sim';
 import { acceptsTap } from './sim/combat/kick';
 import { rampage } from './sim/combat/slay';
-import { STRIKE } from './sim/tuning';
 import type { FuryEvent, FuryState, Side } from './sim/types/types';
 import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
+import { FrontRow } from './view/arena/stands/front-row';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
@@ -122,7 +121,7 @@ export class FurySession {
     const { stage, art, cues } = this;
     const roll = random(s.seed + 77);
     const pads = new Pads(art, roll);
-    const pony = new PonyView(art, this.painter);
+    const pony = new PonyView(art, this.painter, stage.world);
     const hud = new Hud(art);
     const tape = new TapeView();
     const stunts = new Stunts(art.common('sprites/straightLeg'));
@@ -178,6 +177,7 @@ export class FurySession {
     stage.screen.addChildAt(loadout.view, stage.screen.getChildIndex(hud.view));
     return {
       ...theatre,
+      front: new FrontRow(stage, art, arena.crowd),
       music: this.audio.music,
       supers,
       stunts,
@@ -228,6 +228,7 @@ export class FurySession {
     const rain = gibletsAt(stop);
     this.stage.scenery.show(venue, instant);
     show.arena.setRealm(realm.id, venue.level);
+    show.front.arrive(s, realm.id);
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
     show.arena.doom.stop = stop;
@@ -261,8 +262,13 @@ export class FurySession {
     }
   }
 
-  /** Stages one event the sim raised, with `s` as it stands after the tick. */
-  handle(s: FuryState, ev: FuryEvent) {
+  /** Read a whole tick before dispatch. Both legs and SPECIAL can book the same frame. */
+  handle(s: FuryState, events: readonly FuryEvent[]) {
+    this.show.front.read(s, events);
+    for (const ev of events) this.direct(s, ev);
+  }
+
+  private direct(s: FuryState, ev: FuryEvent) {
     const show = this.show;
     // A free swing during recovery can grade GOOD even when it caught nothing.
     if (ev.type === 'kick' && ev.d > 0) this.stage.scenery.live?.kick(ev.side);
@@ -275,23 +281,6 @@ export class FurySession {
     if (ev.type === 'reroll')
       this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
     if (ev.type === 'phase' && ev.phase === 'intro') this.enterRealm(s, false);
-  }
-
-  private coach(show: Show, s: FuryState) {
-    const busy = rampage(s) || s.meter.armed;
-    if (!s.tutorial || furyLevel(s) > 0 || s.phase !== 'wave' || busy) {
-      show.banner.prompt(null);
-      return;
-    }
-    const waiting = s.enemies.find((e) => e.wait && e.d <= STRIKE + 4);
-    if (waiting)
-      show.banner.prompt(
-        waiting.side === -1 ? 'TAP LEFT' : 'TAP RIGHT',
-        waiting.side,
-      );
-    else if (s.enemies.some((e) => !e.wait))
-      show.banner.prompt('KICK THEM ON\nTHE GLOWING SPOT');
-    else show.banner.prompt(null);
   }
 
   /** Both keys can bottom out on the same frame. The newest one sets the turn. */
@@ -315,7 +304,6 @@ export class FurySession {
   update(s: FuryState, renderTime: number, dt: number, taps: readonly Json[]) {
     const show = this.show;
     const layout = this.stage.layout;
-    this.coach(show, s);
     ambience(show, s);
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));

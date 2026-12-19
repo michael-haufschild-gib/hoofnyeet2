@@ -8,7 +8,7 @@ const INK = 0x32102a;
 const RIVETS = [-13, 13] as const;
 
 /** The open end trails the heat of the shoe. Six nail holes keep the silhouette legible in flight. */
-function horseshoe() {
+export function horseshoe() {
   const iron = new Graphics()
     .moveTo(-16, -17)
     .bezierCurveTo(16, -29, 23, -11, 23, 0)

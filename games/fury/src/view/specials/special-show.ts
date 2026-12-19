@@ -147,14 +147,24 @@ export class SpecialShow {
     this.guard.pose(s, s.step + offset, show.pony.bodyX, show.pony.bodyY);
     this.aftermath.seek(s.step + offset, show.stage.layout.span, move, live);
     this.atomic.pose(show, s, s.step + offset);
-    if (!move) return;
-    const t = Math.min(1, (s.step + offset - current) / SPECIAL_TICKS[move.id]);
+    const tick = s.step + offset;
+    if (move) this.perform(show, move, tick, fresh);
+    show.front.pose(tick * STEP, show.arena.scroll, this.rotor, this.duel);
+  }
+
+  private perform(
+    show: Show,
+    move: SpecialAttack,
+    tick: number,
+    fresh: boolean,
+  ) {
+    const t = Math.min(1, (tick - this.start) / SPECIAL_TICKS[move.id]);
     const reach = specialReach(move.id, t);
     switch (move.id) {
       case 'quake':
         return this.fault.pose(show, t, reach, fresh);
       case 'dung':
-        return this.kiai(show, s.step + offset, t, reach, fresh);
+        return this.kiai(show, tick, t, reach, fresh);
       case 'copter':
         return this.rotor.pose(show.pony, t, reach);
       default:
@@ -163,8 +173,8 @@ export class SpecialShow {
           move.id,
           t,
           reach,
-          this.snap(-1, s.step + offset),
-          this.snap(1, s.step + offset),
+          this.snap(-1, tick),
+          this.snap(1, tick),
         );
     }
   }

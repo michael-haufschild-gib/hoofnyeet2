@@ -161,10 +161,9 @@ export class Gore {
   }
 
   private spawn(texture: Texture, x: number, y: number, color: number): Bit {
-    const sprite = new Sprite(texture);
+    const sprite = this.layer.addChild(new Sprite(texture));
     sprite.anchor.set(0.5);
     sprite.position.set(x, y);
-    this.layer.addChild(sprite);
     const bit = {
       sprite,
       vx: 0,
@@ -217,8 +216,7 @@ export class Gore {
 
   /** Sends a dead attacker's sprite on its way out; a flung one tumbles as a body once physics has loaded. */
   corpse(remains: Remains, exit: Exit, side: Side, power: number) {
-    const sprite = flungActor(remains);
-    this.layer.addChild(sprite);
+    const sprite = this.layer.addChild(flungActor(remains));
     const drive = exit === 'drive';
     const vx = side * (drive ? 1500 : this.between(700, 1200) * power);
     const vy = drive ? -90 : -this.between(520, 980) * power;
@@ -232,7 +230,7 @@ export class Gore {
       remains.struck ? 0 : HOLD_STEPS,
     );
     if (flung !== undefined) sprite.label = TUMBLING;
-    this.corpses.push({
+    const body: Corpse = {
       sprite,
       margin: Math.max(remains.height, remains.width) * 1.5 + 24,
       angle: sprite.rotation,
@@ -246,7 +244,9 @@ export class Gore {
       age: 0,
       blood: remains.blood,
       base: Math.abs(sprite.scale.y),
-    });
+    };
+    this.corpses.push(body);
+    return body;
   }
 
   private landBit(bit: Bit) {
@@ -372,7 +372,8 @@ export class Gore {
       const corpse = this.corpses[i];
       if (!corpse || !this.stepCorpse(corpse, dt, span)) continue;
       if (corpse.flung) this.tumble?.drop(corpse.flung);
-      corpse.sprite.destroy();
+      if (corpse.catch) corpse.catch(corpse);
+      else corpse.sprite.destroy();
       this.corpses.splice(i, 1);
     }
   }

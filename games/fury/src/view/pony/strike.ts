@@ -91,6 +91,7 @@ function flex(
   side: Side,
   age: number,
   drive: number,
+  curl = 0,
 ) {
   const { width, height, anchorY } = LEG_SIZE;
   const points = mesh.vertices;
@@ -99,7 +100,7 @@ function flex(
   const pressure = drive * ease.outQuad(gap / 12);
   const long = ease.linear((gap - 24) / 84);
   const spring = 4 * (1 - drive) * drive;
-  const bow = -side * long * (3 + spring * 11);
+  const bow = curl - side * long * (3 + spring * 11);
   const wave = 1 - ease.outQuad(age / 0.064);
   let i = 0;
   for (const [v, swell] of ROWS) {
@@ -276,6 +277,19 @@ export class StrikingHoof {
     this.view.visible = gap > 0.01;
     if (this.view.visible) flex(this.view, gap, this.side, age, drive);
     return true;
+  }
+
+  /** A kink runs to the ankle and back, keeping the heel rigid and on its original hip. @hot */
+  whip(p: Pose, gap: number, bend: number) {
+    const w = p.world;
+    const o = this.base;
+    const dy = w[o + 1] ?? 0;
+    if (dy > 0) gap = Math.min(gap, -this.hip.y / dy - this.length);
+    if (gap <= 0.1) return;
+    this.view.visible = true;
+    w[o + 4] = this.hip.x + gap * (w[o] ?? 0);
+    w[o + 5] = this.hip.y + gap * dy;
+    flex(this.view, gap, this.side, CONTACT_TIME, 0, bend);
   }
 
   /** The boot keeps its width and a blunt end even when the hit is several leg lengths away. */

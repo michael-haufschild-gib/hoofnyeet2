@@ -62,8 +62,7 @@ export class FuryScene implements Presenter<Drawn> {
       this.stepped += 1;
       if (t.inFrame === 0) music.mark();
     }
-    const session = this.kit.session;
-    if (session !== null) for (const ev of events) session.handle(live, ev);
+    this.kit.session?.handle(live, events);
     // The host zeroes its clock as soon as tick 0 is staged: the music's goes with it, the track tick 0 cued with them.
     if (t.tick === 0) music.begin();
   }

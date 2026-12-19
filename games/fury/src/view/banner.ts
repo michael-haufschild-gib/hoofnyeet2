@@ -1,5 +1,5 @@
 import { Container, Text } from 'pixi.js';
-import type { FuryState, Side } from '../sim/types/types';
+import type { FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import { DISPLAY_FONT, splitCallout } from './popups';
@@ -69,7 +69,6 @@ export class Banner {
   private area: Layout['sky']['bout'] | null = null;
   private age = 0;
   private span = 0;
-  private hinting = false;
   private readonly pending: Card[] = [];
 
   constructor() {
@@ -124,12 +123,6 @@ export class Banner {
     return this.age < this.span;
   }
 
-  /** Sets or clears the standing instruction shown to a first-time player. */
-  prompt(text: string | null, side: Side | null = null) {
-    this.hinting = text !== null;
-    if (text !== null) this.hint.set(text, side);
-  }
-
   /** Drifting hit labels yield this space only while there is something to read. */
   get speaking() {
     return this.title.visible || this.hint.view.visible;
@@ -159,7 +152,7 @@ export class Banner {
     const live = this.cue(s, layout.portrait, dt, stunt);
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
-    this.hint.view.visible = this.hinting && !live;
+    this.hint.view.visible = !live && s.tutorial && this.hint.teach(s);
     if (!live && !this.hint.view.visible) return;
     const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing);

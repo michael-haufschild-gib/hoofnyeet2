@@ -209,7 +209,7 @@ export function bankFuryProgress(
     bestWorlds: Math.max(save.bestWorlds, level),
     coins: save.coins + Math.max(0, now.coins - earlier.coins),
     kills: save.kills + Math.max(0, now.kills - earlier.kills),
-    tutorialDone: true,
+    tutorialDone: save.tutorialDone || level > 0,
     daily: day ? { day, score: Math.max(previous, now.score) } : save.daily,
   };
 }

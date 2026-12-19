@@ -12,7 +12,7 @@ export class StoolDragon {
   private readonly skirt: Sprite;
   private readonly muzzle: Sprite;
   private readonly jaw: Sprite;
-  private readonly spit: Sprite;
+  readonly spit: Sprite;
   private readonly marks: Sprite[] = [];
 
   constructor(art: FuryArt) {

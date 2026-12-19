@@ -12,6 +12,8 @@ export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
 /** Flight state keeps the same rig until its last bounce or its exit. */
 export interface Corpse {
   sprite: Container;
+  /** A paying spectator can catch this same body, but only at the end of its flight. */
+  catch?: (body: Corpse) => void;
   margin: number;
   player: Remains['player'];
   angle: number;

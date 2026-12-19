@@ -86,6 +86,49 @@ void test('the save keeps a run in progress and throws rubbish away', () => {
   assert.equal(forged.run?.tally.score, 0);
 });
 
+void test('a first death on the Farm keeps its opening pair for Again until the player finishes the round', () => {
+  const seed = 11;
+  const start = createFury({ seed, tutorial: true });
+  const earlier = start.checkpoint.tally;
+  standStill(start);
+  assert.equal(start.phase, 'dead');
+  const lost = bankFuryProgress(
+    defaultFurySave(),
+    start.tally,
+    earlier,
+    0,
+    null,
+  );
+  assert.equal(lost.tutorialDone, false);
+  const retry = createFury({
+    seed,
+    resume: start.checkpoint,
+    tutorial: !lost.tutorialDone,
+  });
+  playFury(retry, (s) => s.phase === 'wave');
+  assert.deepEqual(
+    retry.chart.slice(0, 2).map((e) => [e.actor, e.wait]),
+    [
+      ['sheep', true],
+      ['sheep', true],
+    ],
+  );
+  playFury(retry, (s) => s.stop === 1);
+  assert.equal(retry.stop, 1);
+  const won = bankFuryProgress(
+    lost,
+    retry.tally,
+    start.checkpoint.tally,
+    1,
+    null,
+  );
+  assert.equal(won.tutorialDone, true);
+  assert.equal(
+    bankFuryProgress(won, start.tally, earlier, 0, '2026-12-18').tutorialDone,
+    true,
+  );
+});
+
 void test('banking counts only what was earned since the checkpoint', () => {
   const s = createFury({ seed: 31 });
   playFury(s, (now) => now.stop === 1);

@@ -1,6 +1,18 @@
 import { Container, Graphics, type Text } from 'pixi.js';
-import type { Side } from '../../sim/types/types';
+import { rampage } from '../../sim/combat/slay';
+import { STRIKE } from '../../sim/tuning';
+import type { FuryState, Side } from '../../sim/types/types';
 import { fitWord } from './keycap';
+
+function waiting(s: FuryState) {
+  let side: Side | null = null;
+  for (const e of s.enemies) {
+    if (!e.wait || e.d > STRIKE + 4) continue;
+    if (side && side !== e.side) return 'both';
+    side = e.side;
+  }
+  return side;
+}
 
 /** Keep each cue and its arrow together. Measuring an arrow glyph on a cold
  * fallback face can block the next kick for several frames. */
@@ -21,11 +33,24 @@ export class SideHint {
     this.view.visible = false;
   }
 
-  /** Set both the copy and the direction, including a centred cue for either thumb. */
+  /** Offer either hoof together, then point to the survivor the player left behind. */
+  teach(s: FuryState) {
+    if (s.stop || s.wave || s.phase !== 'wave' || s.meter.armed || rampage(s))
+      return false;
+    const target = waiting(s);
+    if (target === 'both') return this.set('EITHER SIDE\nOR BOTH!', null);
+    if (target)
+      return this.set(target === -1 ? 'KICK LEFT' : 'KICK RIGHT', target);
+    if (s.tally.hits === 2) return this.set('5 HITS = SPECIAL', null);
+    return false;
+  }
+
+  /** Update copy and arrow together. A neutral cue needs the full width. */
   set(word: string, side: Side | null) {
     this.word.text = word;
     this.side = side;
     this.mark.visible = side !== null;
+    return true;
   }
 
   /** Reserve the tip and its gap before scaling. Return the full width for the tape label. */

@@ -384,12 +384,12 @@ export class FuryArt {
     return this.frame(FAN_SHEET, 8 + FANS.indexOf(id) * 168, 0, 128, 128);
   }
 
-  /** The fence of a world, which repeats along the track. */
-  rail(id: RealmId) {
+  /** The repeating fence of a world or a single jointed section of that print. */
+  rail(id: RealmId, width = 1024) {
     const home = HOME_RAILS.indexOf(districtOf(id));
-    if (home >= 0) return this.frame(FAN_SHEET, 0, 129 + home * 64, 1024, 62);
+    if (home >= 0) return this.frame(FAN_SHEET, 0, 129 + home * 64, width, 62);
     const away = Math.max(0, TOUR_RAIL_ORDER.indexOf(districtOf(id)));
-    return this.frame(TOUR_RAILS, 0, 1 + away * 64, 1024, 62);
+    return this.frame(TOUR_RAILS, 0, 1 + away * 64, width, 62);
   }
 
   /** One of the pony's alternative heads. */

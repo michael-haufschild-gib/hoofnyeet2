@@ -321,3 +321,36 @@ void test('an early kick puts the trapped animal and shoe ahead of the next body
   draw(290);
   assert.ok(crowd.zIndex > pony.view.zIndex);
 });
+
+void test('an egg, stamp or goose sticks through an excused tap and lands on the first victim inside six ticks', (t) => {
+  for (const guest of ['panicEgg', 'stamp', 'goose'] as const) {
+    const { pony, s, cast, advance, draw } = stage(t);
+    marchingSheep(s, -0.32, -1).actor = guest;
+    draw();
+    const hurt = advance().find((ev) => ev.type === 'hurt');
+    assert.ok(hurt && hurt.actor === guest);
+    pony.hurt(s, hurt);
+    draw();
+    const stuck = pony.view.getChildByLabel('mouthful', true);
+    const free = advance('L').find((ev) => ev.type === 'kick');
+    draw();
+    assert.equal(free?.grade, 'good');
+    assert.equal(free?.d, 0);
+    assert.equal(stuck?.visible, true);
+    const sheep = marchingSheep(s, s.time + STEP, 1);
+    draw();
+    advance('R');
+    for (let tick = 0; tick < 6; tick++) advance();
+    draw();
+    const spit = pony.view.getChildByLabel('spitball', true);
+    const mark = cast.where(sheep.uid);
+    const heel = cast.blows.point(sheep.uid);
+    if (!spit || !mark || !heel) throw new Error('Lost contact');
+    assert.equal(stuck?.visible, false);
+    assert.equal(spit.visible, true);
+    assert.ok(Math.abs(shoeTip(pony, 1).x - heel.x) < 1e-6);
+    assert.ok(Math.abs(spit.x * pony.view.scale.x - mark.x) < 1e-6);
+    pony.vanish(true);
+    assert.equal(spit.visible, false);
+  }
+});

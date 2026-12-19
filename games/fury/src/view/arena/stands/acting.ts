@@ -191,20 +191,33 @@ export class AudienceEyes {
     }
   }
 
-  private pop(art: FuryArt, x: number, y: number, size: number, look: number) {
+  private pop(
+    art: FuryArt,
+    x: number,
+    y: number,
+    size: number,
+    look: number,
+    down: number,
+  ) {
     let eye = this.view.children[this.used++];
     if (!eye) {
       eye = this.view.addChild(new Sprite(art.common('sprites/eye')));
       eye.anchor.set(0.5);
     }
     eye.visible = true;
-    eye.position.set(x, y);
+    eye.position.set(x, y + down * 10);
     eye.scale.set((look * size) / eye.texture.width, size / eye.texture.height);
-    eye.rotation = -look * 0.18;
+    eye.rotation = look * (1.33 * down - 0.18);
   }
 
   /** Socket positions rotate with the head. Each pupil tracks the latest impact. */
-  watch(art: FuryArt, fan: Spectator, body: Sprite, edge: number) {
+  watch(
+    art: FuryArt,
+    fan: Spectator,
+    body: Sprite,
+    edge: number,
+    down: number,
+  ) {
     if (!fan.sockets || fan.stare < 0.18) return;
     const [cx, cy, gap] = fan.sockets;
     const scale = fan.stare;
@@ -219,7 +232,7 @@ export class AudienceEyes {
     const size = body.height * scale * (gap ? 0.29 : 0.36);
     if (Math.abs(x) > edge + radius + size) return;
     this.owners[this.used] = body;
-    this.pop(art, x - radius * cos, y - radius * sin, size, look);
+    this.pop(art, x - radius * cos, y - radius * sin, size, look, down);
     if (gap) {
       this.owners[this.used] = body;
       const lag = ease.outQuad((scale - 0.18) * 3);
@@ -229,6 +242,7 @@ export class AudienceEyes {
         y + radius * sin - 2,
         size * 0.92 * lag,
         look,
+        down,
       );
     }
   }

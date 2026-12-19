@@ -67,6 +67,9 @@ const NAMED = {
   'kill-splat': sfx('splat', 0.8, KILL_PITCH, 1, IMPACT),
   'kill-squish': sfx('squish', 0.8, KILL_PITCH, 1, IMPACT),
   'kill-bleat': sfx('sheep', 0.45, [0.9, 1.4], 0, RATTLE),
+  'bowl-low': sfx('sheep', 0.34, 0.9, 0, RATTLE),
+  'bowl-mid': sfx('sheep', 0.4, 1.2, 0, RATTLE),
+  'bowl-high': sfx('sheep', 0.47, 1.6, 0, RATTLE),
   'boss-boom': sfx('explosion', 1, 0.8, 3, {
     duck: BIG,
     hapticMs: [40, 30, 40, 30, 160],

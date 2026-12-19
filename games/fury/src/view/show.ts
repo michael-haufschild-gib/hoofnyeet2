@@ -1,6 +1,7 @@
 import type { FuryMusic } from '../audio/music';
 import type { FuryCues } from '../audio/player';
 import type { Arena } from './arena/arena';
+import type { FrontRow } from './arena/stands/front-row';
 import type { FuryArt } from './art';
 import type { Banner } from './banner';
 import type { Acts } from './gear/acts';
@@ -24,6 +25,7 @@ import type { TapeView } from './tape';
 export interface Show {
   stage: FuryStage;
   arena: Arena;
+  front: FrontRow;
   art: FuryArt;
   cast: CastView;
   gore: Gore;

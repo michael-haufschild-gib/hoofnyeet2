@@ -9,6 +9,11 @@
 import { decodableCopy } from '@kiln/assets';
 import { err, type MemoryBudget, ok, type Result } from '@kiln/core';
 import type { MixBuffer } from './mixer.ts';
+import {
+  recordingFormat,
+  type RecordingFormat,
+  releaseTail,
+} from './recording.ts';
 
 /** What decodes the bank's sounds: an AudioContext, or the testkit's fake. */
 export interface DecodeContext {
@@ -63,32 +68,6 @@ function reasonOf(reason: unknown): string {
     : String(reason);
 }
 
-// ID3v2 stores its byte length in four seven-bit digits, excluding the header.
-function firstFrame(bytes: Uint8Array) {
-  if (bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return 0;
-  let size = 0;
-  for (let i = 6; i < 10; i++) {
-    const digit = bytes[i];
-    if (digit === undefined || digit > 127) return bytes.length;
-    size = size * 128 + digit;
-  }
-  return 10 + size;
-}
-
-const MPEG_RATES = [44_100, 48_000, 32_000];
-
-/** A hint for Layer III only. Unknown containers stay on the device decoder. */
-function mp3Rate(bytes: Uint8Array) {
-  const first = firstFrame(bytes);
-  const mpeg = bytes[first + 1] ?? 0;
-  const bits = bytes[first + 2] ?? 0xff;
-  if (bytes[first] !== 0xff || (mpeg & 0xe6) !== 0xe2 || bits >= 0xf0) return 0;
-  const version = (mpeg >> 3) & 3;
-  if (version < 2) return 0;
-  const rate = MPEG_RATES[(bits >> 2) & 3] ?? 0;
-  return version === 3 ? rate : rate / 2;
-}
-
 /** The decoded sounds of one context. */
 export class SoundBank<
   Sound extends string = string,
@@ -134,8 +113,9 @@ export class SoundBank<
     }
     if (this.context === null)
       return Promise.resolve(err(`${sound}: there is no audio context`));
-    const done = this.decodeFile(this.context, bytes).then(
-      (buffer) => this.landed(sound, flight, buffer, hold),
+    const format = recordingFormat(bytes);
+    const done = this.decodeFile(this.context, bytes, format.rate).then(
+      (buffer) => this.landed(sound, flight, buffer, hold, format),
       (reason: unknown) => this.failed(sound, flight, reason),
     );
     const flight: Flight<Group> = {
@@ -150,8 +130,8 @@ export class SoundBank<
   private async decodeFile(
     context: DecodeContext,
     bytes: Uint8Array<ArrayBuffer>,
+    rate: number,
   ) {
-    const rate = mp3Rate(bytes);
     if (
       !rate ||
       typeof OfflineAudioContext !== 'function' ||
@@ -222,12 +202,14 @@ export class SoundBank<
     flight: Flight<Group>,
     buffer: MixBuffer,
     hold: SoundHold<Group>,
+    format: RecordingFormat,
   ): Result<MixBuffer, string> {
     if (this.flights.get(sound) !== flight)
       return err(
         `${sound}: its group ${hold.group} was released while it decoded`,
       );
     this.flights.delete(sound);
+    if (hold.use === 'effect') releaseTail(buffer, format);
     const bytes = buffer.length * buffer.numberOfChannels * 4;
     const { holders } = flight;
     this.held.set(sound, { buffer, bytes, holders, used: ++this.clock });

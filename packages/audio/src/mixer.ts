@@ -48,6 +48,7 @@ export interface MixShaper extends MixNode {
 
 /** A decoded AudioBuffer. */
 export interface MixBuffer {
+  getChannelData(channel: number): Float32Array;
   readonly duration: number;
   readonly length: number;
   readonly numberOfChannels: number;

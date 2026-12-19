@@ -144,3 +144,19 @@ test('a track joined late, by planMusic at the sim time heard or by the applier 
     description: JSON.stringify(seen),
   });
 });
+
+test('Meat Copter lands its final hit and reaches silence before the decoder padding in every engine', async ({
+  page,
+}) => {
+  await openOnsets(page);
+  const edge = (await render(page, 'blade')) as {
+    last: number;
+    before: number;
+    peak: number;
+    rate: number;
+  };
+  expect([22050, 48000]).toContain(edge.rate);
+  expect(edge.peak).toBeGreaterThan(0.02);
+  expect(edge.before).toBeLessThan(0.0001);
+  expect(edge.last).toBeLessThan(0.00001);
+});

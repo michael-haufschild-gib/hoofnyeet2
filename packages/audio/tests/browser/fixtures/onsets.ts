@@ -17,10 +17,19 @@ const RATE = 48_000;
 const NONE = { gpu: 0, imageCopies: 0, audio: 0, encodedAudio: 0 };
 const VOICES = { music: 2, sfx: 8, ui: 2 } as const;
 
-/** Two shipped MP3s as the catalog generator measured them: a track every engine decodes gapless, and a clip WebKit decodes tag-blind. */
+/** Shipped MP3s as the catalog generator measured them: a track every engine decodes gapless, and a clip WebKit decodes tag-blind. */
 const catalog = defineCatalog({
   images: {},
   sounds: {
+    blades: {
+      url: '/audio/meat-spin.mp3',
+      bytes: 11_327,
+      samples: 29_106,
+      rate: 22_050,
+      channels: 1,
+      delaySamples: 1105,
+      paddingSamples: 317,
+    },
     farm: {
       url: '/audio/farm.mp3',
       bytes: 360_847,
@@ -41,8 +50,8 @@ const catalog = defineCatalog({
     },
   },
   fonts: {},
-  groups: { tracks: ['farm', 'coin'] },
-  sizes: { tracks: NONE },
+  groups: { tracks: ['farm', 'coin'], blades: ['blades'] },
+  sizes: { tracks: NONE, blades: NONE },
 });
 
 type Track = 'farm' | 'coin';
@@ -236,6 +245,44 @@ const mount: FixtureMount = () => {
         errorMs: (lag / RATE) * 1000,
       };
     },
+    /** The propeller master ends mid-swing. Count the last audible sample even if the decoder kept padding. */
+    async blade() {
+      await loader.load('blades', {
+        owner: {},
+        signal: new AbortController().signal,
+      });
+      const bytes = loader.encoded('blades');
+      if (!bytes) throw new Error('No Meat Copter');
+      const meta = catalog.entries.blades;
+      if (meta.kind !== 'audio') throw new Error('No blade recording');
+      const decoder = new OfflineAudioContext(1, 1, RATE);
+      const bank = new SoundBank(decoder, createBudget(DEVICE_BUDGETS.desktop));
+      const result = await bank.decode('blades', bytes, {
+        group: 'blades',
+        use: 'effect',
+      });
+      if (!result.ok) throw new Error(result.error);
+      const buffer = result.value;
+      const lead = musicLead({ sound: 'blades', ...meta }, buffer.duration);
+      const end = Math.round(
+        (lead + meta.samples / meta.rate) * buffer.sampleRate,
+      );
+      const channel = buffer.getChannelData(0);
+      let last = 0;
+      for (let i = end - 1; i < channel.length; i++)
+        last = Math.max(last, Math.abs(channel[i] ?? 1));
+      const spin = channel.subarray(
+        end - Math.round(buffer.sampleRate * 0.025),
+        end - Math.round(buffer.sampleRate * 0.01),
+      );
+      return {
+        last,
+        before: Math.abs(channel[end - 2] ?? 1),
+        peak: Math.max(...spin.map(Math.abs)),
+        rate: buffer.sampleRate,
+      };
+    },
+
     /** Every click of 20 loops at `rate`, beat 1 heard at context time 0.05: each one's error in frames, and the chain delay made good. */
     async seam(rate: number) {
       const seconds = 0.1 + (20 * 0.5) / rate;

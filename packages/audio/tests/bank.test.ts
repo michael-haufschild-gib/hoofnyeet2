@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { type BudgetCaps, createBudget, err } from '@kiln/core';
 import { SoundBank } from '../src/index.ts';
-import { FakeAudioContext, Page } from './support/rig.ts';
+import { FakeAudioBuffer, FakeAudioContext, Page } from './support/rig.ts';
 
 const CAPS: BudgetCaps = {
   gpu: 1_000_000,
@@ -203,4 +204,75 @@ void test('a decode that fails, or one without a context, resolves an error valu
     }),
     err('coin: there is no audio context'),
   );
+});
+
+void test('a hard ending fades to zero on both channels once per decode without moving the attack or the beat', async () => {
+  const { context, sounds } = bank();
+  const clip = new FakeAudioBuffer(2, 1000, 1000);
+  const loop = new FakeAudioBuffer(2, 1000, 1000);
+  clip.getChannelData(0).fill(0.5);
+  clip.getChannelData(1).fill(-0.125);
+  loop.getChannelData(0).fill(0.5);
+  context.decodeAudioData = async () => clip;
+  const bytes = new Uint8Array(100);
+  const held = await sounds.decode('meat-spin', bytes, {
+    group: 'run',
+    use: 'effect',
+  });
+  if (!held.ok) throw new Error(held.error);
+  assert.equal(held.value, clip);
+  assert.equal(clip.length, 1000);
+  for (const [i, amplitude] of [0.5, -0.125].entries()) {
+    const pcm = clip.getChannelData(i);
+    assert.equal(pcm[0], amplitude);
+    assert.equal(pcm[990], amplitude);
+    assert.equal(Math.abs(pcm[999] ?? 1), 0);
+    const before = Math.abs(pcm[995] ?? 0);
+    assert.ok(before > 0 && before < Math.abs(amplitude));
+    const tail = pcm.slice(-10);
+    for (let n = 1; n < tail.length; n++)
+      assert.ok(Math.abs(tail[n] ?? 0) <= Math.abs(tail[n - 1] ?? 0));
+    await sounds.decode('meat-spin', bytes, {
+      group: 'level-1',
+      use: 'effect',
+    });
+    assert.deepEqual(pcm.slice(-10), tail);
+  }
+  context.decodeAudioData = async () => loop;
+  await sounds.decode('farm', bytes, { group: 'run', use: 'music' });
+  assert.equal(loop.getChannelData(0)[999], 0.5);
+});
+
+void test('gapless and padded Meat Copter decodes fade at the same last blade before encoder padding', async () => {
+  const encoded = new Uint8Array(
+    readFileSync(
+      new URL('../../../public/audio/meat-spin.mp3', import.meta.url),
+    ),
+  );
+  const original = encoded.slice();
+  for (const rate of [22050, 48000]) {
+    for (const tagged of [true, false]) {
+      const { context, sounds } = bank();
+      const scale = rate / 22050;
+      const end = Math.round((29106 + (tagged ? 0 : 576)) * scale);
+      const clip = new FakeAudioBuffer(
+        1,
+        Math.round((tagged ? 29106 : 30528) * scale),
+        rate,
+      );
+      const pcm = clip.getChannelData(0);
+      pcm.fill(-0.171, end - Math.ceil(rate * 0.01), end);
+      context.decodeAudioData = async () => clip;
+      const result = await sounds.decode('meat-spin', encoded, {
+        group: 'run',
+        use: 'effect',
+      });
+      if (!result.ok) throw new Error(result.error);
+      assert.equal(pcm[end - Math.round(rate * 0.009)], Math.fround(-0.171));
+      assert.ok(Math.abs(pcm[end - 1] ?? 1) < 0.00001);
+      assert.ok(Math.abs(pcm[end - 2] ?? 1) < 0.0001);
+      assert.equal(pcm[end] ?? 0, 0);
+      assert.deepEqual(encoded, original);
+    }
+  }
 });

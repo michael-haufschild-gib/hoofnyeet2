@@ -23,6 +23,7 @@ import type { FuryState } from '../sim/types/types';
 import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
 import { FuryCrash, FuryLoadError } from './fury-crash';
 import { ButtonAudio } from './paper/button';
+import { loadingTicket, type LoadingTicket } from './paper/loading';
 import { FuryTitle } from './fury-title';
 import {
   FURY_BOOT,
@@ -116,6 +117,7 @@ type Screen =
       readonly kind: 'run';
       readonly plan: FuryPlan;
       readonly match: FuryMatch | null;
+      readonly ticket: LoadingTicket;
     };
 
 const TITLE: Screen = { kind: 'title' };
@@ -134,14 +136,15 @@ async function begin(
   const options = optionsFor(plan.seed, plan.resume, save);
   const clock =
     host.platform.frames instanceof HeldFrames ? 'performance' : 'audio';
+  const ticket = loadingTicket(plan.resume?.stop ?? 0, 'launch');
   let kit: FuryKit | null = null;
   let run: Run<FuryTypes>;
   try {
     // The run claims the opening before any title cleanup can cancel it.
     const mobile = host.platform.deviceClass === 'mobile';
     const stage = mobile ? host.render.uploads.stageOpening : undefined;
-    const preparing = prepareFury(audio, options, stage);
-    show({ kind: 'run', plan, match: null });
+    const preparing = prepareFury(audio, options, stage, ticket.mark);
+    show({ kind: 'run', plan, match: null, ticket });
     kit = await preparing;
     run = host.start(furyGame(kit, plan.daily, clock, plan.replacing), options);
   } catch {
@@ -156,9 +159,9 @@ async function begin(
     run,
     replacing: plan.replacing,
     picture: art.prints.get,
-    onward: (state) => prepareTrip(art, audio, state),
+    onward: (state, mark) => prepareTrip(art, audio, state, mark),
   };
-  show({ kind: 'run', plan, match });
+  show({ kind: 'run', plan, match, ticket });
 }
 
 interface RunProps {
@@ -171,8 +174,11 @@ interface RunProps {
 function RunPage({ host, screen, onQuit }: RunProps) {
   const { match, plan } = screen;
   const run = match?.run;
-  const again = (state: FuryState) =>
+  const [ticket, setTicket] = useState(screen.ticket);
+  const again = (state: FuryState) => {
+    setTicket(loadingTicket(state.stop, 'again'));
     run?.restart(optionsFor(state.seed, state.checkpoint, run.save.get()));
+  };
   const quit = () => {
     run?.dispose();
     onQuit();
@@ -181,6 +187,7 @@ function RunPage({ host, screen, onQuit }: RunProps) {
     <FuryArena
       host={host}
       match={match}
+      ticket={ticket}
       daily={plan.daily !== null}
       onAgain={again}
       onRestart={again}

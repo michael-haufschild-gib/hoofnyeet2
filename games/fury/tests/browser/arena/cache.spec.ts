@@ -67,6 +67,7 @@ test('a delayed second boss track holds the trip and level five can run from fir
   context,
 }) => {
   const seed = 11;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const resume = { ...createFury({ seed }).checkpoint, stop: 3 };
   const run = recordFury(
     { seed, resume },
@@ -102,6 +103,9 @@ test('a delayed second boss track holds the trip and level five can run from fir
     await perks.locator('button.fury-perk').first().click();
     await expect.poll(() => hits).toBe(1);
     await expect(page.getByText('Sharpening hooves…')).toBeVisible();
+    await expect(
+      page.getByRole('progressbar', { name: 'Level 5 · Cheese Moon' }),
+    ).toHaveAttribute('value', '4');
     const state = await furyState(page);
     expect(state.phase).toBe('travel');
     expect(state.stop).toBe(3);

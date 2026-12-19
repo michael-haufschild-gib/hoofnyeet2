@@ -27,16 +27,21 @@ export async function prepareFight(
   audio: FuryAudio,
   s: FuryState,
   when: 'all' | 'travel' = 'all',
+  ready?: () => void,
 ) {
-  await Promise.all([
+  // One rivet per playable set. Compressed previews and failed requests don't count.
+  const sets = [
     audio.prepareLevel(s),
     art.prepareCommon(s),
     art.prints.prepare(s.stop),
     art.prepareStop(s.route, s.stop, undefined, when),
-    art.prepareOutfit([...PERK_IDS, ...GADGETS]),
-    ...PRIZES.map((path) => art.load(path)),
-    ...fightPictures(s).map((path) => art.load(path)),
-  ]);
+    Promise.all([
+      art.prepareOutfit([...PERK_IDS, ...GADGETS]),
+      ...PRIZES.map((path) => art.load(path)),
+      ...fightPictures(s).map((path) => art.load(path)),
+    ]),
+  ];
+  await Promise.all(sets.map((set) => Promise.resolve(set).then(ready)));
 }
 
 /** The player has banked the choice. Include the incoming recruit, route and new weapon unlocks. */
@@ -44,6 +49,7 @@ export async function prepareTrip(
   art: FuryArt,
   audio: FuryAudio,
   s: FuryState,
+  ready?: () => void,
 ) {
   const next = blankFury({
     seed: s.seed,
@@ -51,7 +57,7 @@ export async function prepareTrip(
     resume: checkpointOf(s, 'next'),
   });
   try {
-    await prepareFight(art, audio, next, 'travel');
+    await prepareFight(art, audio, next, 'travel', ready);
   } catch (error) {
     art.cancelTrip();
     throw error;

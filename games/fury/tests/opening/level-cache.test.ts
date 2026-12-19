@@ -51,8 +51,12 @@ void test('Play caches all possible Farm guests, ten specials, gear offers, deat
   const { audio, requests } = await openingRoom(t, 128);
   const options = { seed: 11, tutorial: true };
   const s = createFury(options);
-  const { art } = await prepareFury(audio, options);
+  let ready = 0;
+  const { art } = await prepareFury(audio, options, undefined, () => {
+    ready++;
+  });
   try {
+    assert.equal(ready, 5);
     verifySheets(art, [...SHARED, ...stopArt(s.route, 0), ...fightPictures(s)]);
     assert.equal(art.ready('/art/candy-crematorium.webp'), false);
     assert.equal(requests.includes('/audio/candy.mp3'), false);

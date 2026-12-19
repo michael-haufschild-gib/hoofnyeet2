@@ -211,6 +211,13 @@ test('a delayed honey jar holds Continue at the loader and the first pause shows
     await page.getByRole('button', { name: /Keep kicking/ }).click();
     await expect.poll(() => requested).toBe(true);
     await expect(page.getByText('Sharpening hooves…')).toBeVisible();
+    const loading = page.getByRole('progressbar', {
+      name: 'Level 5 · Cheese Moon',
+    });
+    await expect(loading).toHaveAttribute('max', '5');
+    await expect(loading).toHaveAttribute('value', '4');
+    await expect(page.getByText('Cheese Moon', { exact: true })).toBeVisible();
+    await expect(page.locator('.fury-forge .fury-rivet')).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
   } finally {
     deliver();

@@ -55,13 +55,14 @@ export async function prepareFury(
   audio: FuryAudio,
   o: FuryOptions,
   stage?: RenderHost['trackPicture'],
+  ready?: () => void,
 ): Promise<FuryKit> {
   const art = new FuryArt(audio.files, stage);
   const lettering = new AbortController();
   try {
     const [physics] = await Promise.all([
       loadPhysics(),
-      prepareFight(art, audio, blankFury(o)),
+      prepareFight(art, audio, blankFury(o), 'all', ready),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
       nunito(audio, '400', lettering.signal),

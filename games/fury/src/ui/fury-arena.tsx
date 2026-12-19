@@ -25,7 +25,12 @@ import { nextBribe } from '../sim/gear/loot';
 import type { Checkpoint, FuryState } from '../sim/types/types';
 import { SPECIAL_COST } from '../sim/types/special';
 import { FuryPause } from './fury-pause';
-import { FURY_LOADING, FuryLoadError } from './fury-crash';
+import { FuryLoadError } from './fury-crash';
+import {
+  FuryLoading,
+  type LoadingTicket,
+  loadingTicket,
+} from './paper/loading';
 import { FuryPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
 import { TitleGlyph } from './fury-title-art';
@@ -59,13 +64,14 @@ export interface FuryMatch {
   run: Run<FuryTypes>;
   replacing?: Checkpoint | null;
   picture: FuryPrints['get'];
-  onward: (state: FuryState) => Promise<unknown>;
+  onward: (state: FuryState, mark: () => void) => Promise<unknown>;
 }
 
 interface ArenaProps {
   host: Host;
   /** The run on screen; null while its level loads. */
   match: FuryMatch | null;
+  ticket: LoadingTicket;
   daily: boolean;
   /** From the results: the level that killed the pony, once more. */
   onAgain: (state: FuryState) => void;
@@ -163,7 +169,7 @@ function failure(status: RunStatus | null) {
     throw new Error(`the run failed (${status.error}): ${status.detail}`);
 }
 
-type Crossing = 'open' | 'loading' | { retry: () => void };
+type Crossing = 'open' | LoadingTicket | { retry: () => void };
 
 /** Travel banks the loot first. Keep the same crossing on a failed load or retry. */
 function cross(
@@ -172,6 +178,7 @@ function cross(
   publish: (value: Crossing) => void,
 ) {
   let request: 'ready' | 'pending' | 'closed' = 'ready';
+  let trip: 'travel' | 'retry' = 'travel';
   const arrive = () => {
     if (request !== 'pending') return;
     request = 'closed';
@@ -186,9 +193,11 @@ function cross(
   const attempt = () => {
     if (request !== 'ready') return;
     request = 'pending';
-    const pending = onward(state);
+    const ticket = loadingTicket(state.stop + 1, trip);
+    trip = 'retry';
+    const pending = onward(state, ticket.mark);
     run.pause('loading');
-    publish('loading');
+    publish(ticket);
     void pending.then(arrive, failed);
   };
   attempt();
@@ -205,7 +214,7 @@ function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
     return cross(match, trip, setCrossing);
   }, [match, trip]);
   if (!trip || crossing === 'open') return null;
-  if (crossing === 'loading') return FURY_LOADING;
+  if (!('retry' in crossing)) return <FuryLoading ticket={crossing} />;
   return <FuryLoadError onRetry={crossing.retry} onQuit={quit} />;
 }
 
@@ -263,9 +272,11 @@ function SaveMoved({
 }
 
 /** What covers the canvas while a run plays: the pause button and menu, the perks, the results. */
-function RunScreens(props: ArenaProps & { match: FuryMatch }) {
+function RunScreens(
+  props: ArenaProps & { match: FuryMatch; status: RunStatus | null },
+) {
   const { run } = props.match;
-  const status = useSignal(run.status);
+  const { status } = props;
   const screen = useSignal(run.screen);
   const ui = useGame(run, whole);
   const banked = useBanked(run);
@@ -274,7 +285,7 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
   const stage = useDeathHeld(screen, active?.state);
   const crossing = useCrossing(props.match, active, props.onQuit);
   failure(status);
-  if (ui === null || status?.kind === 'loading') return FURY_LOADING;
+  if (ui === null) return null;
   if (conflict) return <SaveMoved run={run} onQuit={props.onQuit} />;
   if (crossing) return crossing;
   const { state } = ui;
@@ -318,6 +329,7 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
 /** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */
 export function FuryArena(props: ArenaProps) {
   const { match } = props;
+  const status = useSignal(match?.run.status ?? null);
   return (
     <section
       className="fury-arena"
@@ -333,11 +345,13 @@ export function FuryArena(props: ArenaProps) {
         an enemy to fire.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
-      {match === null ? (
-        FURY_LOADING
+      {match === null ||
+      status?.kind === 'loading' ||
+      status?.kind === 'booting' ? (
+        <FuryLoading ticket={props.ticket} />
       ) : (
         <PaperPicture value={match.picture}>
-          <RunScreens {...props} match={match} />
+          <RunScreens {...props} match={match} status={status} />
         </PaperPicture>
       )}
     </section>

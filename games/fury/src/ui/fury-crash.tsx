@@ -9,51 +9,6 @@ import {
 import { TitleGlyph } from './fury-title-art';
 import './paper/repair.css';
 
-/** A single strike marks the wait. There is no reliable download percentage. */
-export const FURY_LOADING = (
-  <output className="fury-loading">
-    <svg viewBox="0 0 280 154" aria-hidden="true">
-      <g stroke="var(--ink)" strokeWidth="6" strokeLinejoin="round">
-        <path
-          d="M45 119H229L222 134H206L196 152H92L81 133H68Z"
-          fill="#7e5685"
-        />
-        <path d="M44 116H230L227 126H52Z" fill="#d3b6ff" />
-        <g className="fury-shoe">
-          <path
-            d="M87 24L116 14L123 32Q103 58 128 80Q157 99 176 69Q184 56 168 33L173 14L205 23Q228 62 201 97Q163 136 113 105Q70 77 87 24Z"
-            fill="#db6d1f"
-          />
-          <path
-            d="M87 19L113 11L123 24Q98 61 132 74Q158 83 173 62Q181 45 166 25L174 8L201 17Q223 53 200 86Q161 128 109 98Q72 73 87 19Z"
-            fill="#ffcb2e"
-          />
-          <path
-            d="M90 47Q94 88 140 96"
-            fill="none"
-            stroke="#fffaab"
-            strokeLinecap="round"
-            strokeWidth="7"
-          />
-        </g>
-      </g>
-      <g className="fury-sparks" fill="#ffdf72">
-        <path d="M43 78L15 44L61 72L43 68L76 105L17 68ZM225 97L239 48L243 67L262 35L255 77L248 71ZM236 106L272 80L265 99Z" />
-        <path
-          d="M57 20L63 37L79 42L63 48L57 64L51 48L34 42L51 37Z"
-          fill="#fff9de"
-        />
-      </g>
-      <path
-        d="M98 29L105 25L109 32L102 36ZM106 66L112 62L118 69L112 73ZM153 92H162V101H153ZM184 72L191 65L196 72L190 79ZM187 27L195 30L192 39L184 36Z"
-        fill="var(--ink)"
-        className="fury-shoe"
-      />
-    </svg>
-    Sharpening hooves…
-  </output>
-);
-
 function Cable() {
   return (
     <svg className="fury-wire" viewBox="0 0 308 133" aria-hidden="true">

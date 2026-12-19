@@ -48,6 +48,7 @@ export class Gizmos {
   private readonly outfit: PonyOutfit;
   private readonly from = { x: 0, y: 0 };
   private clock = 0;
+  private volleyAt = -1;
   private readonly stagers: Record<
     GadgetId,
     (ev: Discharge, time: number) => void
@@ -109,14 +110,13 @@ export class Gizmos {
   }
 
   private zap(ev: Discharge) {
-    const { cues, gore, roll } = this.on;
+    const { gore } = this.on;
     const [a, b] = this.bolts;
     if (!a || !b) return;
     const bolt = a.left <= b.left ? a : b;
     bolt.left = 0.24;
     bolt.to.mark(ev, this.cast, this.view, this.on.stage.layout.span);
     gore.spray(bolt.to.x, bolt.to.y, 0xbdf4ff, 10, 0);
-    cues.play('zap', roll());
   }
 
   private frog(ev: Discharge) {
@@ -145,9 +145,14 @@ export class Gizmos {
     );
   }
 
-  /** Stages one firing of a machine. */
+  /** Show every target but give the volley one sound and one caption. */
   fire(ev: Discharge, time: number) {
     this.stagers[ev.id](ev, time);
+    if (ev.id !== 'coil' && ev.id !== 'frog') return true;
+    if (time === this.volleyAt) return false;
+    this.volleyAt = time;
+    if (ev.id === 'coil') this.on.cues.play('zap', this.on.roll());
+    return true;
   }
 
   private puff(missile: Missile) {
@@ -248,6 +253,7 @@ export class Gizmos {
 
   /** Clears the air between levels. */
   clear() {
+    this.volleyAt = -1;
     this.acts.clear();
     this.catering?.clear();
     this.goose?.clear();

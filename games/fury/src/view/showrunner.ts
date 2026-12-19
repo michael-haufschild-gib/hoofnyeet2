@@ -151,6 +151,7 @@ const GADGET_CRY: Record<Of<'gadget'>['id'], string> = {
 };
 
 function onGadget(show: Show, ev: Of<'gadget'>, time: number) {
+  if (!show.gizmos.fire(ev, time)) return;
   const near = ev.id === 'beans' || ev.id === 'sheepish';
   const depth = laneDepth(show.stage.layout.span, Math.abs(ev.x));
   const x = near ? ev.side * 70 : ev.x - ev.side * depth;
@@ -160,7 +161,6 @@ function onGadget(show: Show, ev: Of<'gadget'>, time: number) {
     color: 0xb8e986,
     size: 22,
   });
-  show.gizmos.fire(ev, time);
   show.loadout.pop(ev.id);
 }
 

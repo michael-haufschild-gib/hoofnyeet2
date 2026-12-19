@@ -58,7 +58,7 @@ function wire(t: TestContext) {
       target,
     } as const;
     pony.outfit.cue(state, event);
-    effects.fire(event, state.time);
+    return effects.fire(event, state.time);
   }
   function render(dt: number) {
     draw();
@@ -81,6 +81,21 @@ function wire(t: TestContext) {
     actors,
   };
 }
+
+void test('a twin zap throws two arcs but only one crack and one shout per firing, including after a reset', (t) => {
+  const { render, zap, effects, sounds, state } = wire(t);
+  state.perks = ['coil', 'coil', 'coil'];
+  render(0);
+  assert.equal(zap(-1, -270), true);
+  assert.equal(zap(1, 265), false);
+  assert.equal(render(0).length, 2);
+  assert.deepEqual(sounds, ['zap']);
+  state.time += 9;
+  assert.equal(zap(1, 290), true);
+  effects.clear();
+  assert.equal(zap(1, 290), true);
+  assert.deepEqual(sounds, ['zap', 'zap', 'zap']);
+});
 
 void test('both Curly Coil arcs stay on the silver ball through recoil, rapid kicks, a flip and a camera change', (t) => {
   const { render, zap, pony, state, step, world } = wire(t);

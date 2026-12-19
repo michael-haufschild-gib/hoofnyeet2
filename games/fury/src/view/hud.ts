@@ -128,6 +128,7 @@ export class Hud {
 
   private layScore(s: FuryState, layout: Layout, dt: number) {
     const target = this.purse.score(s);
+    if (!this.numbersLayout) this.rolling = s.checkpoint.tally.score;
     this.rolling += (target - this.rolling) * Math.min(1, dt * 12);
     const value = Math.round(target - this.rolling < 5 ? target : this.rolling);
     const { ui, board } = layout;

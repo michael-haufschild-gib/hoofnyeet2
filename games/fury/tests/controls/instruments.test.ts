@@ -3,11 +3,12 @@ import test, { type TestContext } from 'node:test';
 import { wound } from '../../src/sim/combat/blast';
 import { startRampage } from '../../src/sim/combat/slay';
 import { Gauge } from '../../src/view/controls/gauge';
+import { createFury } from '../../src/sim/sim';
 import { Hud } from '../../src/view/hud';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
-import { letteringCanvas } from '../support/lettering';
+import { letteringCanvas, posterLines } from '../support/lettering';
 import { theatre } from '../support/theatre';
 import { standsLayout } from './stand-fixture';
 
@@ -25,6 +26,35 @@ async function scoreboard(t: TestContext, s = chargedWave()) {
       .map((c) => c.title.text);
   };
   return { s, read, hud };
+}
+
+for (const [tries, dt] of [
+  [0, 0],
+  [2, 1 / 30],
+] as const) {
+  void test(`the level 20 scoreboard at ${tries} retries opens on the saved score and rolls in only the next kick`, async (t) => {
+    const seed = 2641;
+    const resume = createFury({ seed }).checkpoint;
+    resume.stop = 19;
+    resume.tries = tries;
+    resume.tally.score = 5_116_830;
+    const { hud, s } = await scoreboard(t, createFury({ seed, resume }));
+    const layout = standsLayout(568, 320);
+    const points = () =>
+      posterLines(hud.view.children).find(
+        (line) => line.x === layout.board.scoreX,
+      )?.text;
+    hud.update(s, layout, dt);
+    assert.equal(points(), '5,116,830');
+    while (s.phase === 'intro') playButtons(s);
+    marchingSheep(s, s.time + 0.02, 1);
+    playButtons(s, 'R');
+    assert.equal(s.tally.score, 5_117_230);
+    hud.update(s, layout, 1 / 60);
+    assert.equal(points(), '5,116,910');
+    for (let frame = 0; frame < 24; frame++) hud.update(s, layout, 1 / 60);
+    assert.equal(points(), '5,117,230');
+  });
 }
 
 void test('an armed nuke shows when to wait and chimes once when the second barrel lifts, even through a phone turn', async (t) => {

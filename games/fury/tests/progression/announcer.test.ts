@@ -158,6 +158,23 @@ void test('the announcer calls out each kicked VIP once by name after the Runner
   }
 });
 
+void test('kicking the bridal bouquet snaps its jaws once while other shots keep their rebound', () => {
+  for (const [actor, cue] of [
+    ['bouquet', 'kill-bouquet'],
+    ['panicEgg', 'kill-shot'],
+  ] as const) {
+    const s = furySim.create({ seed: 19 }, []);
+    const shot = marchingSheep(s, 0, 1);
+    shot.kind = 'shot';
+    shot.actor = actor;
+    const events: FuryEvent[] = [];
+    furySim.step(s, ['R'], events);
+    const { show, cues } = audience();
+    for (const e of events) if (e.type === 'kill') directCombat(show, s, e);
+    assert.deepEqual(cues, [cue]);
+  }
+});
+
 void test('the judges announce the rank bonus actually paid with Coin Magnet and Powdered Wig', () => {
   for (const wig of [false, true]) {
     const s = furySim.create(

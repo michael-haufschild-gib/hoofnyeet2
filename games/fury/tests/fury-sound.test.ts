@@ -84,18 +84,24 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('all 219 rules of FURY_CUES play an effect loaded before the first wave', () => {
+void test('all 220 rules of FURY_CUES play an effect loaded before the first wave', () => {
   assert.equal(FURY_CUES.named['kill-rupture'].sound, 'blood-bag');
+  assert.equal(FURY_CUES.named['kill-bouquet'].sound, 'bouquet-chomp');
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    219,
+    220,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
     [],
   );
+});
+
+void test('the ghost diva sings different takes for piano rain and the pile of corpses', () => {
+  assert.equal(FURY_CUES.named['rain-diva'].sound, 'contralto');
+  assert.equal(FURY_CUES.named['encore-diva'].sound, 'wobble');
 });
 
 void test('a somersault whistles on takeoff and explodes only on landing', () => {

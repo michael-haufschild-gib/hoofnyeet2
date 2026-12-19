@@ -32,7 +32,6 @@ export const FURY_SOUNDS = [
   'metalcrash',
   'teethchomp',
   'wind',
-  'eject',
   'ghost',
   'gallop',
   'blackhole',
@@ -152,6 +151,7 @@ export const FURY_SOUNDS = [
  */
 export const AUDIO_IDS = [
   ...FURY_SOUNDS,
+  'eject',
   'main',
   'farm',
   'candy',

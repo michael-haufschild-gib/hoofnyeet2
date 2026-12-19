@@ -2,8 +2,7 @@ import { circuitLength } from '../sim/content/worlds';
 import { PERK_IDS } from '../sim/types/perk-ids';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
-import { FURY_SOUNDS } from '../audio/ids';
-import { TRACKS, type TrackId } from '../sim/chart/music';
+import { AUDIO_IDS, FURY_SOUNDS } from '../audio/ids';
 import { realmAt, standardRoute } from '../sim/content/realms';
 import type { FuryOptions } from '../sim/fresh';
 import { createFury } from '../sim/sim';
@@ -56,13 +55,8 @@ export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
   return kit;
 }
 
-function isTrack(key: string): key is TrackId {
-  return key in TRACKS;
-}
-
 /** Tooling seam: fetches every world's art, every sound and every track. */
 export async function preloadEverything(kit: FuryKit) {
-  const tracks = Object.keys(TRACKS).filter(isTrack);
   const route = standardRoute();
   await Promise.all([
     ...Array.from({ length: circuitLength(route) * 3 }, (_, stop) =>
@@ -71,7 +65,7 @@ export async function preloadEverything(kit: FuryKit) {
     kit.art.prepareActors(['sun']),
     kit.art.prepareOutfit(PERK_IDS),
     ...ENCORES.map((id) => kit.art.load(costumePath(id))),
-    kit.audio.load([...FURY_SOUNDS, ...tracks]),
+    kit.audio.load(AUDIO_IDS),
   ]);
 }
 

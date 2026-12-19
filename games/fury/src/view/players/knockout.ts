@@ -37,7 +37,8 @@ function killCue(show: Show, ev: Knockout): FuryCue {
   const sound = HECKLERS[ev.actor]?.sound;
   if (sound) return sound;
   if (ev.kind === 'tank') return 'kill-tank';
-  if (ev.kind === 'shot') return 'kill-shot';
+  if (ev.kind === 'shot')
+    return ev.actor === 'bouquet' ? 'kill-bouquet' : 'kill-shot';
   return show.kills % 2 === 0 ? 'kill-splat' : 'kill-squish';
 }
 

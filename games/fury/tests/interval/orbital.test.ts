@@ -286,3 +286,44 @@ void test('each ray forks into its own airborne catch through a missed draw and 
     }
   }
 });
+
+void test('a boss broadcast fits both wings behind the live perches and resets the next wave', (t) => {
+  const { stage, layer, pose, joint, cast, grounded } = broadcast(t);
+  stage.layout = standsLayout(568, 320);
+  pose(0.23);
+  const desk = joint('weather desk');
+  const earth = joint('earth');
+  const beak = joint('conspiracist');
+  const cap = joint('panic button');
+  const full = beak.getGlobalPosition();
+  assert.equal(desk.x, 212);
+  cast.clear('boss');
+  for (const layout of [standsLayout(568, 320), standsLayout(320, 568)]) {
+    stage.layout = layout;
+    for (const time of [0.23, 0.253, 0.288]) {
+      pose(time, 0, 1);
+      const tip = beak.getGlobalPosition();
+      aligned(tip, cap.toGlobal({ x: 0, y: -74 }));
+      const point = layer.toLocal(tip);
+      assert.ok(point.x > 50 && point.x < (layout.portrait ? 128 : 74));
+      assert.ok(point.y < (layout.portrait ? -200 : -160));
+      assert.ok(earth.x < -80 && earth.x > (layout.portrait ? -132 : -110));
+      const array = joint('starboard array');
+      assert.ok(array.toGlobal({ x: 120, y: 0 }).x < tip.x);
+    }
+    const reach = pose(0.53, 1, 0);
+    const origin = joint('weather satellite').getGlobalPosition();
+    for (const side of [-1, 1]) {
+      const lane = joint(side === -1 ? 'left' : 'right');
+      aligned(joint('core', lane).getGlobalPosition(), origin);
+      grounded(lane, side, reach);
+    }
+    const cross = joint('core', joint('cross-shot'));
+    aligned(cross.toGlobal({ x: 100, y: 0 }), earth.getGlobalPosition());
+  }
+  cast.clear();
+  stage.layout = standsLayout(568, 320);
+  pose(0.23);
+  aligned(beak.getGlobalPosition(), full);
+  assert.equal(desk.x, 212);
+});

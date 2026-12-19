@@ -58,7 +58,7 @@ class Satellite {
   }
 
   /** Recoil changes the firing point before either beam gets aimed. @hot */
-  pose(t: number, above: number, left: number, right: number) {
+  pose(t: number, above: number, left: number, right: number, wide: number) {
     const enter = ease.outBack(t / 0.182);
     const fire = ease.outQuad((t - FORECAST.fire) / 0.04);
     const load = ease.outQuad((t - FORECAST.peck) / 0.102);
@@ -70,7 +70,7 @@ class Satellite {
     const yaw = Math.sin(14 * t);
     const lens = this.lens;
     lens.position.set(
-      9 * yaw + 6 * (left - right),
+      9 * yaw + 6 * (left - right) - 22 * wide,
       -above +
         55 +
         20 * ease.smoothstep((t - 0.641) / 0.118) -
@@ -80,7 +80,9 @@ class Satellite {
         38 * exit,
     );
     lens.rotation = 0.12 * yaw + 0.083 * (left - right) + 0.23 * pressure;
-    lens.scale.set(0.83 + 0.17 * enter, 0.83 + 0.17 * enter - 0.084 * pressure);
+    const scale = 1 - 0.31 * wide;
+    const size = 0.83 + 0.17 * enter;
+    lens.scale.set(scale * size, scale * (size - 0.084 * pressure));
     lens.alpha = Math.max(left, right, ease.linear(t / 0.058)) * (1 - exit);
     this.hinges(t, pressure, left, right);
     this.coil.scale.set(
@@ -191,6 +193,7 @@ class BadEgg {
     span: number,
     tap: number,
     source: Container,
+    scale: number,
   ) {
     const age = t - FORECAST.split;
     const arrive = ease.outBack(t / 0.16);
@@ -205,8 +208,8 @@ class BadEgg {
       y + 4 * Math.sin(17 * t) - 23 * recoil + 36 * escape,
     );
     this.world.scale.set(
-      (0.63 + 0.37 * arrive) * (1 - 0.136 * thud),
-      0.68 + 0.32 * arrive + 0.13 * thud,
+      (0.63 + 0.37 * arrive) * (1 - 0.136 * thud) * scale,
+      (0.68 + 0.32 * arrive + 0.13 * thud) * scale,
     );
     this.world.rotation =
       0.09 * bob + 0.33 * thud - 0.27 * recoil + 0.43 * (1 - arrive);
@@ -263,25 +266,39 @@ export class WeatherReport extends Encore<ScorchedEarth> {
     ceiling = 252,
     leftHit = leftTap,
     rightHit = rightTap,
+    bout = false,
   ) {
     const above = Math.min(354, ceiling - 7);
-    const scale = Math.min(1, (span - 146) / 155);
-    const wing = Math.min(212, span - 122 * scale);
-    this.satellite.pose(t, above, leftTap, rightTap);
+    // In a low ring the two bosses take both wings. On phones they step back.
+    const shift = bout ? ease.smoothstep((354 - above) / 74) : 0;
+    const wide = shift * ease.smoothstep((span - 290) / 90);
+    const cast = 1 - 0.22 * shift - 0.12 * wide;
+    const scale = Math.min(1 - 0.29 * shift - 0.14 * wide, (span - 146) / 155);
+    const wing = Math.min(212 - 96 * shift - 50 * wide, span - 122 * scale);
+    this.satellite.pose(t, above, leftTap, rightTap, wide);
     const lens = this.satellite.lens;
     this.left.ray.view.position.set(-lens.x, lens.y);
     this.right.ray.view.position.copyFrom(lens.position);
     // The cast answers every kick, but only a real catch fires the sight early.
     if (t < FORECAST.fire) super.pose(t, reach, span, leftHit, rightHit);
     else super.pose(t, reach, span, leftTap, rightTap);
-    this.earth.pose(t, -wing - 4, -above + 68, span, leftTap, lens);
-    this.desk.pose(t, wing, -above + 104 * scale, scale, rightTap);
+    this.earth.pose(
+      t,
+      -wing - 4 - 26 * wide,
+      -above + 68 - 14 * shift,
+      span,
+      leftTap,
+      lens,
+      cast,
+    );
+    this.desk.pose(t, wing, -above + 104 * scale - 8 * wide, scale, rightTap);
     this.chicken.pose(
       t,
       this.desk,
       this.earth.world,
       leftTap,
       this.satellite.port,
+      cast,
     );
   }
 }

@@ -85,6 +85,7 @@ export class Company {
   private readonly art: FuryArt;
   private standing: Encore | undefined;
   private sounded = 0;
+  private bout = false;
   private preparedUses = -1;
   private waiting: Encore | undefined;
 
@@ -94,7 +95,9 @@ export class Company {
   }
 
   /** A missed press can repeat the same move. Reset both the pose and sound cursor. */
-  clear() {
+  clear(phase: FuryState['phase'] = 'wave') {
+    // A wave can end mid-act. Keep the same blocking through its last frame.
+    this.bout = phase === 'boss' || phase === 'clear';
     if (this.standing) this.standing.view.visible = false;
     this.standing = undefined;
     this.sounded = 0;
@@ -155,7 +158,17 @@ export class Company {
     this.standing.view.visible = true;
     const { span, ground, sky, board, zoom } = show.stage.layout;
     const ceiling = (ground - Math.max(sky.bottom, board.bottom)) / zoom;
-    this.standing.pose(t, reach, span, left, right, ceiling, leftHit, rightHit);
+    this.standing.pose(
+      t,
+      reach,
+      span,
+      left,
+      right,
+      ceiling,
+      leftHit,
+      rightHit,
+      this.bout,
+    );
     if (caught.length && this.standing instanceof WeatherReport)
       this.standing.intercept(caught, show.cast.blows);
     const beats = BEATS[id];

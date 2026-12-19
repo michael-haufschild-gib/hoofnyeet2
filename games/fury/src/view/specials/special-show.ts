@@ -160,7 +160,7 @@ export class SpecialShow {
     const fresh = this.start !== current;
     if (fresh) {
       this.start = current;
-      this.cast.clear();
+      this.cast.clear(s.phase);
       this.fault.view.visible = move?.id === 'quake';
       this.duel.visible = move?.id === 'dung';
       this.rotor.visible = move?.id === 'copter';

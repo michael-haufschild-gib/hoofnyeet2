@@ -231,6 +231,7 @@ export class ButtonPecker {
     earth: Container,
     tap: number,
     panel: Sprite,
+    sizeAtDesk: number,
   ) {
     const peck = ease.inCubic((t - 0.123) / (FORECAST.peck - 0.123));
     const push = ease.smoothstep((t - FORECAST.peck) / 0.039);
@@ -241,15 +242,19 @@ export class ButtonPecker {
     const hatch = ease.outBack((t - 0.59) / 0.15);
     const egg = ease.smoothstep((t - 0.397) / 0.071) * (1 - hatch);
     const bob = Math.sin(t * 27);
-    const x = desk.keyX - (10 + 5 * bob) * (1 - peck);
-    const y = desk.keyY - (28 + 8 * bob) * (1 - peck);
+    const lean = (1 - peck) * sizeAtDesk;
+    const x = desk.keyX - (10 + 5 * bob) * lean;
+    const y = desk.keyY - (28 + 8 * bob) * lean;
     const landX = earth.x + 18 * (1 - egg);
     const landY = earth.y + 4 - 17 * hatch + 12 * shame + 3 * bob - 8 * tap;
     this.view.position.set(
       x + (landX - x) * launch,
       y + (landY - y) * launch - 47 * arc,
     );
-    const size = (0.72 + 0.28 * ease.outQuad(t / 0.09)) * (1 - 0.88 * egg);
+    const size =
+      (0.72 + 0.28 * ease.outQuad(t / 0.09)) *
+      (1 - 0.88 * egg) *
+      (sizeAtDesk + (1 - sizeAtDesk) * launch);
     this.view.scale.set(
       -size * (1 + 0.19 * recoil),
       size * (1 - 0.19 * recoil + 0.05 * bob),

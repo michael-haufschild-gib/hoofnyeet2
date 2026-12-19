@@ -10,6 +10,7 @@ import {
 import type { BakeHost } from '../../../../packages/rig-pixi/src/index';
 import { Litter } from '../../src/view/arena/litter';
 import { Gore } from '../../src/view/gore';
+import { CONTACT_LANE } from '../../src/view/pony/strike';
 import { fitLayout } from '../../src/view/stage';
 import { ponyRing } from '../rigs/pony-ring';
 import { shaderCanvas } from '../support/shader-canvas';
@@ -325,4 +326,31 @@ void test('a fresh spray parts only at Buttercup’s moving eye after either tur
   gore.partSpray(pony.eye);
   assert.equal(layer.children.length, 1);
   assert.equal(gore.backspray.children.length, 0);
+});
+
+void test('a split kick lifts both shoes above their spray but keeps the blood over the victims and the teeth in front', async (t) => {
+  const { gore, layer, counts } = await floor(t);
+  const eye = { x: 55, y: -112 };
+  const left = { x: -178, y: -67 };
+  const right = { x: 161, y: -148 };
+  gore.spray(left.x, left.y, 0xbc2727, 1, -1);
+  gore.spray(right.x + 21, right.y, 0xbc2727, 1, 1);
+  gore.spray(right.x + 23, right.y, 0xbc2727, 1, 1);
+  gore.giblets(left.x, left.y, 0xbc2727, 1, -1);
+  const drops = layer.children.slice();
+  const rolls = counts();
+  gore.partSpray(eye, undefined, left, right);
+  assert.equal(layer.children.length, 2);
+  assert.equal(layer.children[0], drops[2]);
+  assert.equal(layer.children[1], drops[3]);
+  const spray = gore.heelSpray;
+  assert.equal(spray.children[0], drops[0]);
+  assert.equal(spray.children[1], drops[1]);
+  assert.ok(spray.zIndex > CONTACT_LANE && spray.zIndex < CONTACT_LANE + 1);
+  gore.partSpray(left);
+  assert.equal(gore.backspray.children[0], drops[0]);
+  assert.equal(spray.children[0], drops[1]);
+  assert.deepEqual(counts(), rolls);
+  gore.update(1, portrait);
+  assert.equal(spray.children.length, 0);
 });

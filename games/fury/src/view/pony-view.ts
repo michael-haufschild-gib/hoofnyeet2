@@ -197,6 +197,18 @@ export class PonyView {
     return this.gone ? null : this.portrait.eye;
   }
 
+  /** The planted heel on the impact clock, including a late first draw and the slowed knockout. */
+  heelAt(
+    side: Side,
+    time: number,
+  ): Readonly<{ x: number; y: number }> | undefined {
+    const mark = this.marks[side];
+    const age = time - mark.plantedAt;
+    return mark.locked && age >= 0 && age <= CONTACT_TIME + 1e-7
+      ? mark
+      : undefined;
+  }
+
   /** The original hip of this lane's hind leg, in the rig's own axes. */
   hip(side: Side): Readonly<{ x: number; y: number }> {
     return this.feet[side === this.facing ? 1 : -1].hip;

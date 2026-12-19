@@ -1,4 +1,4 @@
-import { type Container, Sprite, type Texture } from 'pixi.js';
+import { type Container, type PointData, Sprite, type Texture } from 'pixi.js';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
@@ -20,6 +20,47 @@ export interface Bit {
   floor: number;
   gib: boolean;
   color: number;
+}
+
+function nearHeel(sprite: Sprite, heel?: PointData) {
+  if (!heel) return false;
+  const dx = sprite.x - heel.x;
+  const dy = sprite.y - heel.y;
+  // A shod heel reaches 17 units from the contact, with a little room for the treads.
+  return dx * dx + dy * dy < 22 * 22;
+}
+
+function underBoot(
+  sprite: Sprite,
+  heels: Container,
+  left?: PointData,
+  right?: PointData,
+) {
+  if (sprite.parent === heels) return false;
+  return nearHeel(sprite, left) || nearHeel(sprite, right);
+}
+
+/** Drops only move upstage. The same burst can start under the heel and pass behind the eye later. */
+export function partDroplets(
+  bits: readonly Bit[],
+  back: Container,
+  heels: Container,
+  eye: PointData,
+  jumpY?: number,
+  left?: PointData,
+  right?: PointData,
+) {
+  // Allow 24 units for the eyes and 24 for a fat drop. Protect the whole orbit in a flip.
+  const radius = jumpY === undefined ? 48 : 128;
+  const x = jumpY === undefined ? eye.x : 0;
+  const y = jumpY ?? eye.y;
+  for (const { sprite, gib } of bits) {
+    if (gib || sprite.parent === back) continue;
+    const dx = sprite.x - x;
+    const dy = sprite.y - y;
+    if (dx * dx + dy * dy < radius * radius) back.addChild(sprite);
+    else if (underBoot(sprite, heels, left, right)) heels.addChild(sprite);
+  }
 }
 
 /** Free fragments leave their source, move in arena coordinates, then land with a little depth. */

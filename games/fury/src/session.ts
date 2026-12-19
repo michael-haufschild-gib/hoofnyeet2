@@ -163,7 +163,7 @@ export class FurySession {
       gore.stain(x, 6 + roll() * 20, RAIN_BLOOD, 0.45);
       gore.spray(x, -6, RAIN_BLOOD, 3, 0, 0.32);
     };
-    stage.actors.addChild(pony.view, gore.backspray);
+    stage.actors.addChild(pony.view, gore.backspray, gore.heelSpray);
     stage.screen.addChild(lens.view, lens.wiper.view, pads.view);
     stage.screen.addChild(tape.view, labels, hud.view, banner.view);
     const theatre = {
@@ -360,6 +360,8 @@ export class FurySession {
     show.gore.partSpray(
       show.pony.eye,
       s.meter.detonationTick === undefined ? undefined : show.pony.bodyY,
+      show.pony.heelAt(-1, show.cast.impactClock),
+      show.pony.heelAt(1, show.cast.impactClock),
     );
     show.gore.stains.flush();
   }

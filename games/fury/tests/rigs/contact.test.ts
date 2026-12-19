@@ -326,3 +326,27 @@ void test('a lethal sheep sends Buttercup away from its lane even when another s
     assert.deepEqual(pony.deathKnock(), [-side * 260, -460]);
   }
 });
+
+void test('after a hitch only a held shoe parts the spray and a whiff on the other side cannot steal its contact', (t) => {
+  const { s, pony, cast, advance, draw } = contactStage(t);
+  const sheep = marchingSheep(s, STEP, 1);
+  draw();
+  advance('R');
+  for (let i = 0; i < 9; i++) advance();
+  draw();
+  const mark = cast.blows.point(sheep.uid);
+  assert.ok(mark && mark.x > 0);
+  const hit = pony.heelAt(1, cast.impactClock);
+  assert.ok(hit && hit.x > 0);
+  assert.deepEqual([hit.x, hit.y], [mark.x, mark.y]);
+  advance('L');
+  draw();
+  assert.equal(pony.heelAt(-1, cast.impactClock), undefined);
+  assert.equal(pony.heelAt(1, cast.impactClock), hit);
+  for (let i = 0; i < 5; i++) advance();
+  draw();
+  assert.equal(pony.heelAt(1, cast.impactClock), hit);
+  advance();
+  draw();
+  assert.equal(pony.heelAt(1, cast.impactClock), undefined);
+});

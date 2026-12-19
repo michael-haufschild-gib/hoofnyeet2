@@ -18,12 +18,14 @@ import { StainStrip } from './offal/stains';
 import {
   type Bit,
   flingBit,
+  partDroplets,
   type Corpse,
   type Exit,
   flungActor,
   type Remains,
 } from './players/fall';
 import type { Flung } from './pony/tumble';
+import { CONTACT_LANE } from './pony/strike';
 import { GoreWorld } from './pony/ragdoll';
 import { particleInSight, type Layout } from './stage';
 import { blanch } from './shaders/blanch';
@@ -56,6 +58,11 @@ export class Gore {
   offal = new Offal();
   /** Behind the belly and its guard, ahead of a rebounding target. */
   readonly backspray = new Container({ label: 'flight spray', zIndex: 6.25 });
+  /** A fresh spray bursts in front of the victim and under the boot. */
+  readonly heelSpray = new Container({
+    label: 'heel spray',
+    zIndex: CONTACT_LANE + 0.25,
+  });
   private readonly bits: Bit[] = [];
   private readonly spare: Bit[] = [];
   private readonly corpses: Corpse[] = [];
@@ -350,19 +357,16 @@ export class Gore {
     this.flyingBodies(dt, layout.span);
   }
 
-  /** A droplet goes behind the face once, then finishes its arc there. */
-  partSpray(eye: PointData | null, jumpY?: number) {
+  /** A droplet can clear the heel and cross the face later in its flight. */
+  partSpray(
+    eye: PointData | null,
+    jumpY?: number,
+    left?: PointData,
+    right?: PointData,
+  ) {
     if (!eye) return;
-    // Allow 24 units for the eyes and 24 for a fat drop. Protect the whole orbit in a flip.
-    const radius = jumpY === undefined ? 48 : 128;
-    const x = jumpY === undefined ? eye.x : 0;
-    const y = jumpY ?? eye.y;
-    for (const { sprite, gib } of this.bits) {
-      if (gib || sprite.parent !== this.layer) continue;
-      const dx = sprite.x - x;
-      const dy = sprite.y - y;
-      if (dx * dx + dy * dy < radius * radius) this.backspray.addChild(sprite);
-    }
+    const { bits, backspray, heelSpray } = this;
+    partDroplets(bits, backspray, heelSpray, eye, jumpY, left, right);
   }
 
   private flyingBodies(dt: number, span: number) {

@@ -21,9 +21,12 @@ pnpm dev
 | SPECIAL | ↑ or W       | Press the wheel | Gold key   |
 | YEET    | →, S, D or J | Right button    | Right half |
 
-Left-clicking a drawn key also presses it. On portrait phones, SPECIAL spans the bottom row under both kick buttons. Land five kicks to turn it gold. Assquake, Dung Fu and Meat Copter rotate in that order. A move that hits nothing stays banked.
+Click a drawn key to press it. On portrait phones, SPECIAL fills the bottom row under both kicks.
 
-The pink RAGE bar starts Rampage automatically. Fill the orange AUTO bar and the next kick fires the weapon named in it. Hit the glowing spots for PERFECT combos and watch the arrows under the horse for finishers.
+- **SPECIAL** turns gold after five kicks land. It draws from unlocked moves at random between debuts. No back-to-back repeats. A clean miss keeps the move banked. It lights back up when a target arrives or another kick lands. Buttercup is invincible during the move and for one second after.
+- **RAGE** fills on PERFECT kicks, tricks and chain kills. A broken combo costs no Rage. A full bar starts Rampage automatically. Fill it on the winning blow and you get all nine seconds next round.
+- **AUTO** fires the weapon named in the orange bar on your next kick once full. Continue and Again keep your charge and any loaded weapon.
+- **Tin hats** learn to brace at level 25. If you swing at air, watch for WAIT beside that hoof. Smash the other side until the arrow comes back. When a boss is **1 KICK AWAY**, finish the bastard yourself.
 
 Supported: WebGL2 in Chrome and Edge 111, Firefox 114, Safari and iOS 16.4 or newer (`platform-support.json`).
 

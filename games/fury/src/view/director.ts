@@ -59,7 +59,7 @@ function onWhiff(show: Show, s: FuryState, ev: Of<'kick'>) {
 function onKick(show: Show, s: FuryState, ev: Of<'kick' | 'super'>) {
   if (show.pony.kick(s, ev)) show.arena.crowd.cheer(0);
   show.pads.press(ev.side);
-  if (ev.type === 'super') return;
+  if (ev.type === 'super' || (s.phase === 'clear' && ev.d === 0)) return;
   show.cast.blows.expect(ev);
   if (ev.grade === 'whiff') {
     onWhiff(show, s, ev);

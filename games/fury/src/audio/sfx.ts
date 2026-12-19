@@ -25,3 +25,17 @@ export function sfx<Ev = void>(
   const range = typeof rate === 'number' ? ([rate, rate] as const) : rate;
   return { sound, gain, rate: range, priority, ...extra };
 }
+
+/** A field prize gives way to the podium if earned on the finishing blow. */
+export function fieldReward<Ev>(
+  sound: FurySfx,
+  gain: number,
+  rate: number,
+  priority: Priority,
+  extra: EffectMix,
+): CueRule<FuryState, Ev, FurySfx> {
+  return {
+    ...sfx<Ev>(sound, gain, rate, priority, extra),
+    sound: (_, s) => (s.phase === 'clear' ? null : sound),
+  };
+}

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AudioEngine } from '../../../../packages/audio/src/index';
+import { AudioEngine, planCue } from '../../../../packages/audio/src/index';
 import {
   createBudget,
   DEVICE_BUDGETS,
+  stream,
 } from '../../../../packages/core/src/index';
 import { HOST_VOICES } from '../../../../packages/host/src/index';
 import {
@@ -12,6 +13,8 @@ import {
   FakeHaptics,
 } from '../../../../packages/testkit/src/index';
 import { FuryAudio } from '../../src/audio/audio';
+import { FURY_CUES } from '../../src/audio/cues';
+import { FuryCues } from '../../src/audio/player';
 import {
   bossTrack,
   lapRate,
@@ -21,7 +24,7 @@ import {
 import { PERCH } from '../../src/sim/combat/blast';
 import { applyFury } from '../../src/sim/def';
 import { createFury, stepFury } from '../../src/sim/sim';
-import { STEP } from '../../src/sim/tuning';
+import { KNOCKOUT_TIME, STEP } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
 import { bossBout } from '../combat/late-cast';
 import { perfectBot } from '../support/fury-bot';
@@ -292,4 +295,62 @@ void test('a wounded boss telegraphs the lunge with one pickup and leaves the co
   pulse(s, 9);
   pulse(s, 10);
   assert.deepEqual(heard(), ['frog-tom']);
+});
+
+void test('the winning blow cuts a previous nuke and leaves its freeze to the hoof, breakup, loot and bell', async () => {
+  const { audio, engine, context, music } = await orchestra('boss-act3');
+  const heard: string[] = [];
+  const cues = new FuryCues({ play: (cue) => heard.push(cue) }, audio);
+  const { s } = bossBout(23);
+  const at = { cue: 'nuke', key: '1', whenS: 0 };
+  const rng = stream(11, 'nuke', 0);
+  const nuke = planCue(FURY_CUES.named.nuke, undefined, s, at, rng);
+  if (!nuke) throw new Error('No launch');
+  await engine.sounds.decode('nuclear', new Uint8Array(232000), {
+    group: 'nuke',
+    use: 'effect',
+  });
+  assert.equal(engine.play(nuke), 'started');
+  const fallout = context.started.at(-1);
+  cues.at(1, s);
+  cues.play('scissor-shave');
+  s.phase = 'clear';
+  s.since = s.time;
+  cues.at(2, s);
+  cues.play('kick-perfect');
+  cues.play('blast');
+  cues.play('scissor-shave');
+  cues.play('boss-crack');
+  music.cue(null, 1, s.time);
+  assert.equal(fallout?.stopAt, context.currentTime + 0.005);
+  s.time += 0.6;
+  cues.at(3, s);
+  cues.play('rain-piano');
+  cues.play('boss-pop');
+  cues.play('loot-coin');
+  cues.play('last-bell');
+  s.time = s.since + KNOCKOUT_TIME;
+  cues.at(4, s);
+  cues.play('gavel');
+  assert.deepEqual(heard, [
+    'scissor-shave',
+    'kick-perfect',
+    'boss-crack',
+    'boss-pop',
+    'loot-coin',
+    'last-bell',
+    'gavel',
+  ]);
+});
+
+void test('a combo on the winning hit leaves the crowd to the delayed victory cheer', () => {
+  const { s } = bossBout(1);
+  const rule = FURY_CUES.on.combo;
+  if (!rule) throw new Error('No combo cue');
+  const at = { cue: 'combo', key: '1', whenS: 0 };
+  const event = { type: 'combo', n: 10 } as const;
+  const play = () => planCue(rule, event, s, at, stream(11, 'combo', 0));
+  assert.equal(play()?.sound, 'crowd');
+  s.phase = 'clear';
+  assert.equal(play(), null);
 });

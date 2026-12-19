@@ -16,8 +16,8 @@ import type {
   FuryState,
 } from '../sim/types/types';
 import { type BossActor, hasAct } from '../sim/content/bosses';
-import { sfx, type FurySfx, type EffectMix } from './sfx';
-import { ENTRANCE_SOUNDS, OVERTURE_CUES } from './entrances';
+import { fieldReward, sfx, type FurySfx, type EffectMix } from './sfx';
+import { BOSS_TOSS, ENTRANCE_SOUNDS, OVERTURE_CUES } from './entrances';
 import { SIDESHOW_CUES } from './sideshow';
 
 /** Every big hit dips the music as deep and as long as the others. */
@@ -358,9 +358,9 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
     },
     block: sfx('rebound', 0.9, 0.8, 2),
     bonk: sfx('rebound', 0.4, 1.3, 0),
-    shot: sfx('jump', 0.4, 0.9, 0),
+    shot: BOSS_TOSS,
     windup: sfx('warning', 0.48, 1.2, 2, { max: 1 }),
-    armed: sfx('ring', 0.52, 0.9, 2, { max: 1 }),
+    armed: fieldReward('ring', 0.52, 0.9, 2, { max: 1 }),
     detonation: {
       sound: (ev) => (ev.stage === 'launch' ? 'drop-whistle' : 'atomic-arse'),
       gain: 1,
@@ -369,7 +369,7 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
     special: {
       sound(ev, s) {
         if (ev.stage === 'fire') return ATTACK_SOUNDS[ev.id];
-        return s.meter.special ? null : 'saddle-up';
+        return s.phase === 'clear' || s.meter.special ? null : 'saddle-up';
       },
       gain: 0.85,
       priority: 3,
@@ -378,8 +378,8 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
     beans: sfx('squish', 1, 0.55, 2),
     piano: sfx('piano', 1, 1, 3, IMPACT),
     revive: sfx('nuclear', 0.38, 1.6, 3),
-    combo: sfx('crowd', 0.33, 1.1, 1, { max: 1, gapMs: 650 }),
-    heal: sfx('ring', 0.26, 1.5, 0, RATTLE),
+    combo: fieldReward('crowd', 0.33, 1.1, 1, { max: 1, gapMs: 650 }),
+    heal: fieldReward('ring', 0.26, 1.5, 0, RATTLE),
     perk: sfx('equip', 0.9, 1, 2),
   },
   named: NAMED,

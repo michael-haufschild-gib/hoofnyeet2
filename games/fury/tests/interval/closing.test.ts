@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FURY_CUES } from '../../src/audio/cues';
 import { wound } from '../../src/sim/combat/blast';
+import { directCombat } from '../../src/view/director';
+import type { Show } from '../../src/view/show';
 import { FightPurse } from '../../src/view/controls/purse';
 import { winningDelay } from '../../src/view/pony/strike';
 import { bossBout, bossLaunch } from '../combat/late-cast';
@@ -81,4 +83,44 @@ void test('the entrance roll, winning hit, bursting body and bell each play thei
 void test('the louder crowd bed leaves room for the final bell and prize sting', () => {
   assert.equal(FURY_CUES.named['boss-cheer'].gain, 0.46);
   assert.equal(FURY_CUES.named['last-bell'].gain, 0.94);
+});
+
+void test('an empty celebration kick moves Buttercup and presses the pad without a second hit sound or camera punch', () => {
+  const { s, purse } = knockOutJaws();
+  purse.destroy({ children: true });
+  const calls: string[] = [];
+  const show = {
+    pony: {
+      kick: () => {
+        calls.push('buck');
+        return false;
+      },
+    },
+    pads: { press: (side: number) => calls.push('pad ' + side) },
+    stage: { zoomPunch: () => calls.push('impact') },
+    cues: { play: (cue: string) => calls.push(cue) },
+    cast: { blows: { expect: () => calls.push('target') } },
+  } as unknown as Show;
+  directCombat(show, s, {
+    type: 'kick',
+    side: -1,
+    grade: 'good',
+    d: 0,
+    y: 0,
+  });
+  assert.deepEqual(calls, ['buck', 'pad -1']);
+  directCombat(show, s, {
+    type: 'kick',
+    side: 1,
+    grade: 'good',
+    d: 92,
+    y: 0,
+  });
+  assert.deepEqual(calls.slice(2), [
+    'buck',
+    'pad 1',
+    'target',
+    'impact',
+    'kick-good',
+  ]);
 });

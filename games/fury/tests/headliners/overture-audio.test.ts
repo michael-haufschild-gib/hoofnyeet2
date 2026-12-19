@@ -1,7 +1,48 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { planCue } from '../../../../packages/audio/src/index';
+import { stream } from '../../../../packages/core/src/index';
 import { FURY_CUES } from '../../src/audio/cues';
-import { bossBout } from '../combat/late-cast';
+import { bossBout, bossLaunch } from '../combat/late-cast';
+
+function toss(stop: number) {
+  const { s, host } = bossBout(stop);
+  const shot = bossLaunch(s, host);
+  const ev = { type: 'shot', uid: shot.uid, owner: host.uid } as const;
+  const rule = FURY_CUES.on.shot;
+  if (!rule) throw new Error('Missing volley cue');
+  const at = { cue: 'shot', key: 'volley', whenS: 0 };
+  const plan = () => planCue(rule, ev, s, at, stream(11, 'volley', stop));
+  return { host, plan };
+}
+
+void test('the baler sneezes a sheep and the office goose stamps its mail, while a side act keeps its ordinary lob', () => {
+  const first = toss(0);
+  assert.equal(first.plan()?.sound, 'hay-sneeze');
+  assert.equal(toss(3).plan()?.sound, 'stamp');
+  first.host.kind = 'thrower';
+  assert.equal(first.plan()?.sound, 'jump');
+});
+
+void test('six late launch sounds distinguish a roll, sling, glide, ricochet, pop and plunge by ear', () => {
+  const shots = [12, 13, 14, 15, 17, 21].map((stop) => toss(stop).plan());
+  assert.deepEqual(
+    shots.map((shot) => shot?.sound),
+    [
+      'beat-box',
+      'tissue-stretch',
+      'udder-zap',
+      'boing',
+      'gore-ignite',
+      'sickle',
+    ],
+  );
+  for (const shot of shots) {
+    assert.equal(shot?.max, 2);
+    assert.equal(shot?.loop, undefined);
+    assert.equal(shot?.duck, undefined);
+  }
+});
 
 void test('every headliner sounds its weapon once across touching lookahead windows and falls silent on death', () => {
   const attacks = [];

@@ -189,7 +189,7 @@ export class FuryMusic {
       this.start('reseek');
   }
 
-  /** A menu needs the device while paused. Silence the fight and replan on the next running frame. */
+  /** Fade the fight for a menu or winning blow. A surviving loop resumes on the next running frame. */
   hold(): void {
     this.engine.stop();
     this.planned = null;

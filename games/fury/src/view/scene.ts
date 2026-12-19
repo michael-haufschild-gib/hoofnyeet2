@@ -56,7 +56,7 @@ export class FuryScene implements Presenter<Drawn> {
   ): void {
     const live = liveFury(s);
     const music = this.kit.audio.music;
-    this.cues.at(t.tick);
+    this.cues.at(t.tick, s);
     if (t.tick === 0) this.begin(live);
     else {
       this.stepped += 1;

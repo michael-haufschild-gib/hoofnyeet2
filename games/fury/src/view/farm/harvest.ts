@@ -49,7 +49,7 @@ export class Harvest {
     this.wheel = new Harrow(art, mill);
     this.cat = new BlackCat(art);
     this.smile = new HollywoodSmile(art);
-    this.speed = new SpeedTrap(art, mill.hen);
+    this.speed = new SpeedTrap(art, mill);
     stage.decor.addChild(this.wheel.view);
     stage.air.addChild(this.cat.view);
     stage.screen.addChildAt(this.smile.view, 0);

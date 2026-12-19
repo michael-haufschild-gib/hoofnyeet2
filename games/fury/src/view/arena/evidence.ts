@@ -27,7 +27,7 @@ export class Evidence {
     if (this.rest > 0) return;
     this.rest = PACE;
     this.count += 1;
-    const view = new Container();
+    const view = new Container({ label: 'exhibit' });
     const number = boardLine(15, INK, -11);
     number.text = String(this.count);
     number.scale.set(Math.min(1, 15 / Math.max(1, number.width)));
@@ -44,6 +44,14 @@ export class Evidence {
     this.tents.push({ view, at, age: 0 });
     if (this.tents.length > MOST)
       this.tents.shift()?.view.destroy({ children: true, context: true });
+  }
+
+  /** The numbered exhibits leave the track. New ones must keep counting. */
+  gather(scroll: number) {
+    return this.tents.splice(0).map((tent) => {
+      tent.view.x = tent.at - scroll;
+      return tent.view;
+    });
   }
 
   /** Clears the scene and starts numbering again from one. */

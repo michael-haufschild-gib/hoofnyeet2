@@ -14,6 +14,8 @@ import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
 import { GIBS, type FuryArt } from './art';
 import {
+  type Bit,
+  flingBit,
   type Corpse,
   type Exit,
   flungActor,
@@ -37,18 +39,6 @@ const FADE = 0.5;
 const HOLD_STEPS = 3;
 /** What the dead pony's stumps bleed. */
 const PONY_BLOOD = 0xc81e2e;
-
-interface Bit {
-  sprite: Sprite;
-  vx: number;
-  vy: number;
-  spin: number;
-  life: number;
-  /** Ground height for this bit, so a pile has some depth. */
-  floor: number;
-  gib: boolean;
-  color: number;
-}
 
 /** What the gore draws its stains with: the page's render host, whose level scope keeps the stain canvas and the blanched blood. */
 type GoreHost = Pick<RenderHost, 'renderer' | 'passes' | 'scope'>;
@@ -161,19 +151,7 @@ export class Gore {
   }
 
   private spawn(texture: Texture, x: number, y: number, color: number): Bit {
-    const sprite = this.layer.addChild(new Sprite(texture));
-    sprite.anchor.set(0.5);
-    sprite.position.set(x, y);
-    const bit = {
-      sprite,
-      vx: 0,
-      vy: 0,
-      spin: 0,
-      life: 4,
-      floor: this.between(0, 30),
-      gib: false,
-      color,
-    };
+    const bit = flingBit(this.layer, texture, x, y, color, this.between(0, 30));
     this.bits.push(bit);
     if (this.bits.length > MAX_BITS) this.bits.shift()?.sprite.destroy();
     return bit;
@@ -212,6 +190,24 @@ export class Gore {
       const size = this.between(24, 40);
       bit.sprite.scale.set(size / Math.max(1, bit.sprite.texture.height));
     }
+  }
+
+  /** A sweep lifts the ivory without taking the rest of the gore. */
+  liftTeeth() {
+    const loose: Sprite[] = [];
+    const tooth = this.art.common('carnage/tooth');
+    const teeth = this.art.common('sprites/teeth');
+    for (let i = this.bits.length - 1; i >= 0 && loose.length < 9; i--) {
+      const sprite = this.bits[i]?.sprite;
+      if (
+        !sprite?.visible ||
+        (sprite.texture !== tooth && sprite.texture !== teeth)
+      )
+        continue;
+      this.bits.splice(i, 1);
+      loose.push(sprite);
+    }
+    return loose;
   }
 
   /** Sends a dead attacker's sprite on its way out; a flung one tumbles as a body once physics has loaded. */

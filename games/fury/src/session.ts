@@ -162,6 +162,7 @@ export class FurySession {
     stage.screen.addChild(lens.view, pads.view);
     stage.screen.addChild(tape.view, labels, hud.view, banner.view);
     const theatre = {
+      cast,
       stage,
       arena,
       art,
@@ -190,7 +191,6 @@ export class FurySession {
       loadout,
       extras,
       machinery: new Acts(stage.decor),
-      cast,
       popups,
       hud,
       pads,
@@ -223,7 +223,7 @@ export class FurySession {
     const show = this.show;
     this.lastFailedLoad = null;
     this.track(show.gore.prepare());
-    this.track(this.art.prepareActors([BANNER_PILOT]));
+    this.track(this.art.load(BANNER_PILOT));
     for (const path of LOOT_ART) this.track(this.art.load(path));
     const { route, stop } = s;
     if (instant) this.art.keepTrip(route, stop);

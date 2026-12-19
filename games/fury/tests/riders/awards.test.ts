@@ -5,6 +5,7 @@ import { createFury } from '../../src/sim/sim';
 import { Litter } from '../../src/view/arena/litter';
 import { Popups } from '../../src/view/popups';
 import { fitLayout } from '../../src/view/stage';
+import { letteringCanvas } from '../support/lettering';
 import { marchingSheep } from '../combat/entrants';
 
 function view(width: number, height: number) {
@@ -17,31 +18,7 @@ function view(width: number, height: number) {
 }
 
 function till(t: TestContext) {
-  // Only the canvas is absent in node. Pixi measures and places the real labels.
-  if (!('CanvasRenderingContext2D' in globalThis)) {
-    Object.defineProperty(globalThis, 'CanvasRenderingContext2D', {
-      configurable: true,
-      value: { prototype: {} },
-    });
-    t.after(() => {
-      Reflect.deleteProperty(globalThis, 'CanvasRenderingContext2D');
-    });
-  }
-  if (!('document' in globalThis)) {
-    const measureText = (text: string) => ({
-      width: text.length * 23,
-      actualBoundingBoxAscent: 32,
-      actualBoundingBoxDescent: 8,
-    });
-    const createElement = () => ({ getContext: () => ({ measureText }) });
-    Object.defineProperty(globalThis, 'document', {
-      configurable: true,
-      value: { createElement },
-    });
-    t.after(() => {
-      Reflect.deleteProperty(globalThis, 'document');
-    });
-  }
+  letteringCanvas(t);
   const layer = new Litter().view;
   const popups = new Popups(layer);
   const visible = () => layer.children.filter((child) => child.visible);

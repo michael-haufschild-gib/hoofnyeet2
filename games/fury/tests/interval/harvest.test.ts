@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import type { FuryAction } from '../../src/sim/def';
 import { Litter } from '../../src/view/arena/litter';
+import { Flyby } from '../../src/view/arena/flyby';
 import { Radar } from '../../src/view/arena/radar';
 import { Harvest } from '../../src/view/farm/harvest';
 import { Windmill } from '../../src/view/scenery/windmill';
@@ -16,6 +17,8 @@ async function farm(t: TestContext, hits = 0) {
   const air = new Litter().view;
   const screen = new Litter().view;
   const mill = new Windmill(art);
+  const flyby = new Flyby(art, () => 0.2);
+  air.addChild(flyby.view);
   const radar = new Radar(art, () => 0.2);
   const sounds: string[] = [];
   const notes: string[] = [];
@@ -28,7 +31,7 @@ async function farm(t: TestContext, hits = 0) {
     front: row,
     art,
     pony: { bodyX: 5, bodyY: -58 },
-    arena: { radar },
+    arena: { radar, flyby },
     cues: { play: (name: string) => sounds.push(name) },
   } as unknown as Show;
   const harvest = new Harvest(show, mill);
@@ -144,7 +147,7 @@ void test('a missed Assquake leaves the mill intact and both hands clean without
 });
 
 void test('ordinary kicks tear the mill down on the last kill and send the perched hen through the live speed camera', async (t) => {
-  const { s, mill, step, place, sounds, notes, radar } = await farm(t);
+  const { s, mill, step, place, sounds, notes, radar, stage } = await farm(t);
   s.enemies.length = 0;
   marchingSheep(s, 0, -1);
   step('L');
@@ -157,13 +160,16 @@ void test('ordinary kicks tear the mill down on the last kill and send the perch
   const wing = mill.hen.bird.children[1];
   const turn = wing?.rotation;
   step('R');
+  assert.equal(stage.air.getChildrenByLabel('spooled ad', true).length, 0);
   for (let i = 0; i < 24; i++) step();
+  const coil = place('spooled ad');
   assert.notEqual(wing?.rotation, turn);
   assert.deepEqual(notes, ['1,024 KM/H POULTRY IN MOTION']);
   assert.equal(sounds.filter((id) => id === 'axle').length, 1);
   assert.equal(sounds.filter((id) => id === 'scold-glass').length, 1);
   for (let i = 0; i < 120; i++) step();
   assert.equal(place('chicken cannon').visible, false);
+  assert.equal(place('spooled ad'), coil);
   assert.equal(radar.head.x, 0);
   assert.equal(radar.head.y, -196);
 });

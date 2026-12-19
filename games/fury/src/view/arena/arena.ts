@@ -46,12 +46,12 @@ export class Arena {
   onSplat: (x: number) => void = () => {};
   readonly doom: DoomSun;
   readonly omens: Omens;
-  private readonly flyby: Flyby;
+  readonly flyby: Flyby;
   readonly radar: Radar;
   readonly milepost = new Milepost();
   readonly sign = new SafetySign();
   private readonly litter = new Litter();
-  private readonly evidence = new Evidence();
+  readonly evidence = new Evidence();
   private readonly ground: Ground;
   private readonly sky = new WorldAtmosphere();
   private readonly host: GroundHost;
@@ -124,6 +124,7 @@ export class Arena {
     this.props.setRealm(id);
     this.litter.clear();
     this.evidence.clear();
+    this.flyby.clear();
     this.plague.clear();
     this.rain.clear();
     this.sign.reset();

@@ -9,6 +9,34 @@ import { Player } from './player';
 /** How a dead attacker leaves the stage. */
 export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
 
+/** One loose organ or droplet until the track, the lens or a weapon catches it. */
+export interface Bit {
+  sprite: Sprite;
+  vx: number;
+  vy: number;
+  spin: number;
+  life: number;
+  /** Ground height for this bit, so a pile has some depth. */
+  floor: number;
+  gib: boolean;
+  color: number;
+}
+
+/** Free fragments leave their source, move in arena coordinates, then land with a little depth. */
+export function flingBit(
+  layer: Container,
+  texture: Texture,
+  x: number,
+  y: number,
+  color: number,
+  floor: number,
+): Bit {
+  const sprite = layer.addChild(new Sprite(texture));
+  sprite.anchor.set(0.5);
+  sprite.position.set(x, y);
+  return { sprite, vx: 0, vy: 0, spin: 0, life: 4, floor, gib: false, color };
+}
+
 /** A spectator can catch a physics tumble or a paired flight, never both. */
 export interface TicketHolder {
   sprite: Container;

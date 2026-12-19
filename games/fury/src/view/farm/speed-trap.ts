@@ -2,7 +2,7 @@ import { Container, Point } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
 import type { Show } from '../show';
-import type { FlywheelHen } from '../scenery/sails';
+import type { Windmill } from '../scenery/windmill';
 import { millPart } from '../scenery/sails';
 
 const ORIGIN = new Point();
@@ -14,15 +14,15 @@ export class SpeedTrap {
   readonly view = new Container({ label: 'chicken cannon', visible: false });
   private readonly target = new Point();
   private readonly from = new Point();
-  private readonly hen;
+  private readonly mill: Windmill;
   private readonly feathers;
   private born: number | null = null;
   private arrive: number | null = null;
   private kick: number | null = null;
   private smashed = false;
 
-  constructor(art: FuryArt, hen: FlywheelHen) {
-    this.hen = hen;
+  constructor(art: FuryArt, mill: Windmill) {
+    this.mill = mill;
     this.feathers = Array.from({ length: 7 }, (_, i) => {
       const feather = millPart(art, 11);
       feather.visible = false;
@@ -36,7 +36,7 @@ export class SpeedTrap {
     if (this.born !== null) return;
     this.born = time;
     this.view.visible = true;
-    const { bird, view } = this.hen;
+    const { bird, view } = this.mill.hen;
     this.view.toLocal(ORIGIN, bird, this.from);
     view.visible = false;
     this.view.addChild(bird);
@@ -62,7 +62,7 @@ export class SpeedTrap {
     const x = this.from.x + (sweep - this.from.x) * soar;
     const y =
       this.from.y + (roof + Math.sin(7 * age) * 11 - this.from.y) * soar;
-    const bird = this.hen.bird;
+    const bird = this.mill.hen.bird;
     const sit = 1 - ease.outQuad(Math.abs(t) / 0.16);
     const size = 0.19 + 0.088 * soar;
     bird.position.set(
@@ -91,7 +91,7 @@ export class SpeedTrap {
   }
 
   private shoot(show: Show, t: number) {
-    const bird = this.hen.bird;
+    const bird = this.mill.hen.bird;
     const radar = show.arena.radar;
     if (!this.smashed) this.view.toLocal(ORIGIN, radar.head, this.target);
     const k = ease.inQuad(Math.min(1, t / SHOT));
@@ -99,6 +99,7 @@ export class SpeedTrap {
     if (!this.smashed && t >= SHOT) {
       this.smashed = true;
       radar.pluck();
+      show.arena.flyby.reel(this.mill.axle);
       show.cues.play('scold-glass');
     }
     const x = show.pony.bodyX;
@@ -120,7 +121,7 @@ export class SpeedTrap {
 
   frame(show: Show, time: number) {
     if (this.born === null || !this.view.visible) return;
-    this.hen.flap(time);
+    this.mill.hen.flap(time);
     if (this.kick === null || time < this.kick)
       this.fall(show, time, time - this.born);
     else this.shoot(show, time - this.kick);

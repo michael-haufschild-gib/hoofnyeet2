@@ -98,7 +98,9 @@ export class SuperShow {
         continue;
       }
       weapon.finish(victim);
-      victim.sprite.destroy({ children: true });
+      // A numbered return moves the real puppet to the weapon. Only the unclaimed bodies die here.
+      if (victim.sprite.parent === this.on.stage.actors)
+        victim.sprite.destroy({ children: true });
       this.victims.splice(i, 1);
     }
   }

@@ -122,7 +122,10 @@ void test('a trip frees the departing cast, frames and bitmap but keeps its next
   const art = theatre(t);
   await art.prepareStop(ROUTE, 0);
   const sheep = art.actor('sheep');
-  const pilot = art.actor(BANNER_PILOT);
+  await art.prepareStop(ROUTE, 6);
+  const pilot = art.cutout('bathroom', 9);
+  assert.equal(pilot.width, 144);
+  await art.load(BANNER_PILOT);
   const actor = art.actor('hindMan');
   const fold = art.frame('/arcade/pantomime.webp', 0, 0, 44, 52);
   const sky = art.get(FARM);
@@ -133,7 +136,6 @@ void test('a trip frees the departing cast, frames and bitmap but keeps its next
   const image = sky.source.resource;
   assert.ok(image instanceof FakeBitmap);
   assert.equal(image.open, true);
-  await art.prepareActors([BANNER_PILOT]);
   await Promise.all([art.prepareStop(ROUTE, 1), art.prepareStop(ROUTE, 2)]);
   art.keepTrip(ROUTE, 1);
   assert.equal(sky.destroyed, true);
@@ -144,7 +146,7 @@ void test('a trip frees the departing cast, frames and bitmap but keeps its next
   assert.equal(fold.destroyed, true);
   assert.equal(actor.destroyed, true);
   assert.equal(art.actor('sheep'), sheep);
-  assert.equal(art.actor(BANNER_PILOT), pilot);
+  assert.equal(art.cutout('bathroom', 9), pilot);
   assert.equal(pilot.destroyed, false);
   assert.equal(art.get(CANDY).width, 2048);
   assert.equal(art.prepareStop(ROUTE, 1), null);

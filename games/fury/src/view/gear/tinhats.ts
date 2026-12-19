@@ -108,6 +108,11 @@ export class TinHats {
     this.tumble(dt);
   }
 
+  /** Only helmets already knocked free can join a passing black hole. */
+  falling() {
+    return this.loose.splice(0).map((piece) => piece.hat);
+  }
+
   /** Takes every helmet away at once, worn or flying. */
   clear() {
     for (const hat of this.worn.values()) hat.destroy();

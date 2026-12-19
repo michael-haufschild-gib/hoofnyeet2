@@ -4,6 +4,7 @@ import type { FuryCues } from '../../audio/player';
 import type { Side } from '../../sim/types/types';
 import type { Arena } from '../arena/arena';
 import type { FuryArt } from '../art';
+import type { CastView } from '../cast';
 import type { Gore } from '../gore';
 import type { CombatInk } from '../fx/combat-ink';
 import type { Lens } from '../shaders/lens';
@@ -13,6 +14,7 @@ import type { FuryStage } from '../stage';
 /** What a weapon can reach to make its mess. The show satisfies it. */
 export interface Theatre {
   stage: FuryStage;
+  cast: CastView;
   arena: Arena;
   art: FuryArt;
   gore: Gore;

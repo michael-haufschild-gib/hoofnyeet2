@@ -45,7 +45,7 @@ export class CastView {
   private readonly art: FuryArt;
   private readonly tethers = new Tethers();
   private readonly torches: Torches;
-  private readonly tins: TinHats;
+  readonly tins: TinHats;
   private readonly gangs: MountedMob;
   private readonly pending = new Map<number, Spill>();
 

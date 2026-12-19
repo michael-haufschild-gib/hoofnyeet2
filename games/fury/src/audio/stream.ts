@@ -10,7 +10,7 @@ import type { SpecialId } from '../sim/types/special';
 import type { FuryState, SuperId } from '../sim/types/types';
 import { FURY_CUES, SPECIAL_RECORDING } from './cues';
 import { ENTRANCE_SOUNDS, tossSound } from './entrances';
-import type { AudioId } from './ids';
+import { type AudioId, BUTTON_POP } from './ids';
 import type { FurySfx } from './sfx';
 
 type Clips = readonly FurySfx[];
@@ -23,7 +23,7 @@ const CONTACT: Clips = [
   'stamp',
   'jump',
   'honk',
-  'ui-click',
+  'gumboot',
   'splat',
   'squish',
   'blood-bag',
@@ -122,6 +122,7 @@ export function openingSounds(s: FuryState, stop = s.stop): AudioId[] {
 
 // A reload changes the death gag. All six are needed to make Again local.
 const FIGHT: Clips = [
+  BUTTON_POP,
   'crowd',
   'tissue-stretch',
   'tooth-plink',

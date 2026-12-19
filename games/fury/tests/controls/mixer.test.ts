@@ -34,7 +34,7 @@ async function stage(options: Partial<FakeAudioOptions> = {}) {
       group: 'fury:track:barn-burner',
     },
   );
-  await engine.sounds.decode('ui-click', new Uint8Array(24000), {
+  await engine.sounds.decode('hay-bubble', new Uint8Array(24000), {
     use: 'effect',
     group: 'fury:effects',
   });

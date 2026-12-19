@@ -30,18 +30,6 @@ import { PONY_MOVES } from '../src/rigs/pony-moves';
 import { type FuryAction, furySim } from '../src/sim/def';
 import type { FuryEvent, FuryState } from '../src/sim/types/types';
 
-/** Every sound a rule of FURY_CUES can play. */
-function soundsOf(): Set<string> {
-  const rules = [
-    ...Object.values(FURY_CUES.named),
-    ...Object.values(FURY_CUES.on),
-  ];
-  const sounds = new Set<string>();
-  for (const rule of rules)
-    if (typeof rule.sound === 'string') sounds.add(rule.sound);
-  return sounds;
-}
-
 /**
  * Fury's sound on a page whose context is made with `o`, 'kick' decoded,
  * and the views' cue player over it: each named cue planned as the host's
@@ -83,22 +71,6 @@ function cueOf(name: string): FuryCue {
   if (isCue(name)) return name;
   throw new RangeError(`no named cue ${name}`);
 }
-
-void test('all 222 rules of FURY_CUES play a sound from the effects catalogue', () => {
-  assert.equal(FURY_CUES.named['both-barrels'].sound, 'upgrade');
-  assert.equal(FURY_CUES.named['kill-rupture'].sound, 'blood-bag');
-  assert.equal(FURY_CUES.named['kill-bouquet'].sound, 'bouquet-chomp');
-  const loaded = new Set<string>(FURY_SOUNDS);
-  const played = soundsOf();
-  assert.equal(
-    Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    222,
-  );
-  assert.deepEqual(
-    [...played].filter((sound) => !loaded.has(sound)),
-    [],
-  );
-});
 
 void test('the ghost diva sings different takes for piano rain and the pile of corpses', () => {
   assert.equal(FURY_CUES.named['rain-diva'].sound, 'contralto');
@@ -229,7 +201,7 @@ void test('the first grunt of seed 11 is due on the strike point at its beat, 4.
 void test('a kick that kills the grunt after its arrival tick was scheduled, before the beat, stops the tick before it sounds', async () => {
   const p = await page({ autoplay: 'allowed' });
   await p.context.settle();
-  await p.engine.sounds.decode('ui-click', new Uint8Array(4800), {
+  await p.engine.sounds.decode('gumboot', new Uint8Array(4800), {
     group: 'fury:effects',
     use: 'effect',
   });

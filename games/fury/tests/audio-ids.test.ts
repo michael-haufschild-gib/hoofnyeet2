@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
+import { FURY_CUES } from '../src/audio/cues';
 import { AUDIO_IDS, FURY_SOUNDS } from '../src/audio/ids';
 import { TRACKS } from '../src/sim/chart/music';
 
@@ -18,9 +19,9 @@ function delivered(): Delivered[] {
   return manifest.artifacts;
 }
 
-void test('AUDIO_IDS names exactly the 164 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
+void test('AUDIO_IDS names exactly the 166 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
   const files = delivered();
-  assert.equal(files.length, 164);
+  assert.equal(files.length, 166);
   assert.deepEqual(
     [...new Set(files.map((file) => file.id))].sort(),
     [...AUDIO_IDS].sort(),
@@ -31,10 +32,11 @@ void test('AUDIO_IDS names exactly the 164 recordings public/audio/manifest.json
   assert.deepEqual(small, []);
 });
 
-void test('the retired ejector, title and four instruments stay off the live soundtrack', () => {
+void test('the old menu click, ejector, title and four instruments stay off the live soundtrack', () => {
   const eager = new Set<string>(FURY_SOUNDS);
   const cold = AUDIO_IDS.filter((id) => !(id in TRACKS) && !eager.has(id));
   assert.deepEqual(cold, [
+    'ui-click',
     'eject',
     'main',
     'frog-tom',
@@ -42,4 +44,40 @@ void test('the retired ejector, title and four instruments stay off the live sou
     'marrow',
     'peanut-gallery',
   ]);
+});
+
+/** Every sound a rule of FURY_CUES can play. */
+function soundsOf(): Set<string> {
+  const rules = [
+    ...Object.values(FURY_CUES.named),
+    ...Object.values(FURY_CUES.on),
+  ];
+  const sounds = new Set<string>();
+  for (const rule of rules)
+    if (typeof rule.sound === 'string') sounds.add(rule.sound);
+  return sounds;
+}
+
+void test('all 222 rules of FURY_CUES play a sound from the effects catalogue', () => {
+  assert.equal(FURY_CUES.named['both-barrels'].sound, 'upgrade');
+  assert.equal(FURY_CUES.named['kill-rupture'].sound, 'blood-bag');
+  assert.equal(FURY_CUES.named['kill-bouquet'].sound, 'bouquet-chomp');
+  const loaded = new Set<string>(FURY_SOUNDS);
+  const played = soundsOf();
+  assert.equal(
+    Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
+    222,
+  );
+  assert.deepEqual(
+    [...played].filter((sound) => !loaded.has(sound)),
+    [],
+  );
+});
+
+void test('hoof shifts and enemy approaches use a soft footfall and leave the button pop to menus', () => {
+  for (const cue of ['arrival', 'pony-paw', 'pony-footfall'] as const)
+    assert.equal(FURY_CUES.named[cue].sound, 'gumboot');
+  const played = soundsOf();
+  assert.equal(played.has('hay-bubble'), false);
+  assert.equal(played.has('ui-click'), false);
 });

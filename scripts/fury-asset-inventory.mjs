@@ -67,6 +67,11 @@ async function requestLog(url) {
       if (at.origin === origin && MEDIA_PATH.test(at.pathname))
         seen.add(at.pathname);
     });
+    // A live second frame evicts distant stops while the inventory loads
+    // them. A held run streams its opening cast before the first frame.
+    await page.addInitScript(() => {
+      window.__kilnBoot = { hold: true };
+    });
     await page.goto(url);
     await page.getByRole('button', { name: /^Rap sheet/ }).click();
     await page.getByRole('button', { name: 'Back' }).click();
@@ -76,9 +81,12 @@ async function requestLog(url) {
       .getByRole('button', { name: 'Play', exact: true })
       .click();
     await page.waitForFunction(
-      () => typeof window.__kiln?.preloadAll === 'function',
+      () =>
+        typeof window.__kiln?.preloadAll === 'function' &&
+        window.__kiln.run.status.get().kind === 'running',
     );
     await page.evaluate(async () => {
+      await window.__kiln.assetsIdle();
       await window.__kiln.preloadAll();
       await window.__kiln.assetsIdle();
     });

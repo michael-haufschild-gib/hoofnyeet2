@@ -10,6 +10,7 @@ import {
   signal,
 } from '../../../../packages/core/src/index';
 import { TITLE_TRACK } from '../sim/chart/music';
+import { BUTTON_POP } from './ids';
 import { FURY_TRACKS, type FuryMusic } from './music';
 
 /** Which halves of the mix the player wants to hear. */
@@ -27,7 +28,7 @@ export interface FuryPlayback {
   effects: FuryMixerState;
 }
 
-type Recording = typeof TITLE_TRACK | 'ui-click';
+type Recording = typeof TITLE_TRACK | typeof BUTTON_POP;
 
 /** Don't play a belated answer to a gesture that never unlocked the device. */
 const CLICK_WINDOW_MS = 180;
@@ -35,7 +36,7 @@ const BUTTON_VOICES = 2;
 /** Distinguish two buttons that became audible in the same audio quantum. */
 const WAKE_GAP_S = 0.035;
 
-/** Title music and the woodblock on menu buttons share the fight's mixer and one device. */
+/** Title music and the bubble pop on menu buttons share the fight's mixer and one device. */
 export class FuryMenuSound {
   readonly status: SignalSource<FuryPlayback> = signal<FuryPlayback>(
     { music: 'loading', effects: 'loading' },
@@ -67,7 +68,7 @@ export class FuryMenuSound {
   /** Stay silent behind a hidden tab. A later Play gesture must never wait for resume(). */
   open(life: LifecyclePort) {
     this.title = life;
-    this.preload('ui-click');
+    this.preload(BUTTON_POP);
     this.prepareTheme();
     const stop = life.on((event) => {
       if (event === 'hidden' || event === 'pagehide') {
@@ -122,7 +123,7 @@ export class FuryMenuSound {
       const music = this.channel(TITLE_TRACK, this.mix.music);
       this.status.set({
         music: music === 'on' ? this.theme() : music,
-        effects: this.channel('ui-click', this.mix.effects),
+        effects: this.channel(BUTTON_POP, this.mix.effects),
       });
     }
     this.playClick();
@@ -191,7 +192,7 @@ export class FuryMenuSound {
   private playClick() {
     if (this.pressesMs.length === 0) return;
     const { device, sounds } = this.engine;
-    if (device.state !== 'running' || !sounds.buffer('ui-click')) return;
+    if (device.state !== 'running' || !sounds.buffer(BUTTON_POP)) return;
     const now = this.frames.now();
     let whenS = device.context?.currentTime ?? 0;
     for (const stamp of this.pressesMs) {
@@ -208,10 +209,10 @@ export class FuryMenuSound {
       cue: 'button',
       key: 'button:' + this.serial,
       bus: 'ui',
-      sound: 'ui-click',
+      sound: BUTTON_POP,
       whenS,
       offsetS: 0,
-      gain: 0.83,
+      gain: 0.59,
       rate: 1.125,
       priority: 3,
       max: BUTTON_VOICES,

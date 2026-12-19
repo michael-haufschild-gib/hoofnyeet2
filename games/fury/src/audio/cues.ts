@@ -171,9 +171,9 @@ const NAMED = {
   reaped: sfx('soul-reject', 1, 1, 3),
   'reaped-shave': sfx('shave', 0.8, 0.7, 2),
   death: sfx('lose', 0.9, 1, 3, { hapticMs: [120, 60, 320] }),
-  'pony-footfall': sfx('ui-click', 0.3, [0.75, 0.95], 0, { gapMs: 40 }),
+  'pony-footfall': sfx('gumboot', 0.3, [0.75, 0.95], 0, { gapMs: 40 }),
   'pony-stumble': sfx('stamp', 0.45, 1.3, 0),
-  'pony-paw': sfx('ui-click', 0.35, [0.6, 0.7], 0),
+  'pony-paw': sfx('gumboot', 0.35, [0.6, 0.7], 0),
   'pony-rear': sfx('jump', 0.6, 0.9),
   'pony-stomp': sfx('stamp', 0.8, 0.8),
   'seat-impact': sfx('throne-crack', 1, 0.93, 3, { hapticMs: 48 }),
@@ -199,7 +199,7 @@ const NAMED = {
   'pony-pant': sfx('flap', 0.3, 0.7, 0),
   'pony-stamp': sfx('stamp', 0.6, 1.1),
   'pony-snort': sfx('honk', 0.35, 0.55, 0),
-  arrival: sfx('ui-click', 0.3, [0.95, 1.05], 0, { gapMs: 30 }),
+  arrival: sfx('gumboot', 0.3, [0.95, 1.05], 0, { gapMs: 30 }),
 } as const;
 
 /** A cue a view plays by name (FuryCues.play). */

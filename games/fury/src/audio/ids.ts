@@ -1,5 +1,8 @@
 import { TITLE_TRACK } from '../sim/chart/music';
 
+/** Menu feedback is distinct from any rhythm cue in the arena. */
+export const BUTTON_POP = 'hay-bubble';
+
 /** Effects and one-shot music cues available to each company. */
 export const FURY_SOUNDS = [
   'kick',
@@ -29,7 +32,8 @@ export const FURY_SOUNDS = [
   'fury-stampede',
   'fury-detonate',
   'fury-bell',
-  'ui-click',
+  BUTTON_POP,
+  'gumboot',
   'upgrade',
   'equip',
   'stamp',
@@ -159,6 +163,7 @@ export const FURY_SOUNDS = [
  */
 export const AUDIO_IDS = [
   ...FURY_SOUNDS,
+  'ui-click',
   'eject',
   'main',
   'frog-tom',

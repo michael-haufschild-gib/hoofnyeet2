@@ -209,7 +209,7 @@ void test('a muted opening keeps the field and kicks, reserves the boss until wa
   const leave = audio.menu.open(new FakeLifecycle());
   await setImmediate();
   leave();
-  assert.deepEqual(requests, ['/audio/ui-click.mp3']);
+  assert.deepEqual(requests, ['/audio/hay-bubble.mp3']);
   const options = { seed: 11, tutorial: true };
   const s = createFury(options);
   const { art } = await prepareFury(audio, options);

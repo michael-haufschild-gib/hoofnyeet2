@@ -82,6 +82,15 @@ export class FuryScene implements Presenter<Drawn> {
       this.kit.audio.music.follow(Math.max(f.renderTime, f.tick / f.hz));
     const live = liveFury(s);
     if (!f.paused && live.phase === 'travel') this.backdrop(live, f.hz);
+    // The first intro frame has its own binds. Offer one spare sheet on later quiet frames.
+    if (
+      !f.paused &&
+      live.phase === 'intro' &&
+      live.step - live.levelStep > this.stepped
+    ) {
+      const sheet = this.kit.art.introPicture();
+      if (sheet) this.render.uploads.stageBackdrop(sheet);
+    }
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
     this.kit.session?.update(live, f.renderTime, dt, f.preview);

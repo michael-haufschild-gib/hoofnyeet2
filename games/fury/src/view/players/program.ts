@@ -91,7 +91,7 @@ export function headlinerPath(actor: BossActor) {
   return '/arcade/acts/' + file + '.webp';
 }
 
-/** Everyone a world can put on screen, its boss and its projectiles included. */
+/** The waves and crowd stay local. The two billed bosses can come from elsewhere. */
 function realmCast(realm: RealmDef, stop: number, opening: boolean) {
   // Both procedural Farm waves are tier zero. The scripted chase adds one runner.
   // Keep the union through Again, even if the tutorial flag changes after death.
@@ -101,7 +101,7 @@ function realmCast(realm: RealmDef, stop: number, opening: boolean) {
     : Object.values(realm.cast).flat();
   // Even the fourth boss escort is below the guestShare threshold.
   if (stop >= 4) cast.push(...GUESTS[realm.id]);
-  if (!firstFarm || !opening) cast.push(realm.shot, realm.boss, ...EVERYWHERE);
+  if (!firstFarm || !opening) cast.push(realm.shot, ...EVERYWHERE);
   return new Set([...cast, ...tracksideCast(realm.id)]);
 }
 

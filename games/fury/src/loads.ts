@@ -2,7 +2,7 @@ import type { FuryAudio } from './audio/audio';
 import { realmAt } from './sim/content/realms';
 import { blankFury, checkpointOf } from './sim/fresh';
 import { GADGETS, PERK_IDS } from './sim/types/perk-ids';
-import { ENCORES } from './sim/types/special';
+import { ENCORES, ORBITAL_STOP } from './sim/types/special';
 import type { FuryState } from './sim/types/types';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
@@ -15,7 +15,7 @@ import {
 } from './view/pictures';
 import { costumePath } from './view/players/program';
 
-// A long boss fight can cycle every special. Rerolls and promotions can expose
+// A long boss fight can unlock every regular act. Rerolls and promotions can expose
 // other gear before the next trip, and any of the prizes can fly out at K.O.
 const STOCK = [...PERK_IDS, ...GADGETS];
 // Fridge offers share the sidecar and promotion plates with other machines.
@@ -30,6 +30,9 @@ const PRIZES = [
   ...LOOT_ART,
 ];
 
+const LASER = costumePath('orbital');
+const EARLY_PRIZES = PRIZES.filter((path) => path !== LASER);
+
 /** Claim every file synchronously so a title or perk preview can safely let go. */
 export async function prepareFight(
   art: FuryArt,
@@ -38,6 +41,11 @@ export async function prepareFight(
   when: 'all' | 'travel' = 'all',
   ready?: () => void,
 ) {
+  // The twentieth stop books a slot even behind a carried move. Old saves can bring one earlier.
+  const prizes =
+    s.tally.orbitalAt !== undefined || s.tally.drawnSpecial === 'orbital'
+      ? PRIZES
+      : EARLY_PRIZES;
   // One rivet per playable set. Compressed previews and failed requests don't count.
   const sets = [
     audio.prepareLevel(s),
@@ -46,7 +54,7 @@ export async function prepareFight(
     art.prepareStop(s.route, s.stop, undefined, when),
     Promise.all([
       art.prepareOutfit(s.perks.includes('fridge') ? STOCK : CARDS),
-      ...PRIZES.map((path) => art.load(path)),
+      ...prizes.map((path) => art.load(path)),
       ...fightPictures(s).map((path) => art.load(path)),
     ]),
   ];
@@ -97,6 +105,8 @@ export class FuryLoads {
     if (!s.rerolls) {
       this.track(this.audio.reserve(realmAt(s.route, s.stop + 1).music));
       this.track(this.art.reserveStop(s.route, s.stop + 1));
+      if (s.stop + 1 === ORBITAL_STOP)
+        this.track(this.art.reserve(LASER, 'run'));
     }
     for (const path of offerPictures(s))
       this.track(this.art.reserve(path, 'run'));

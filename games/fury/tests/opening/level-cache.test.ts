@@ -11,7 +11,11 @@ import {
   AssetLoader,
   LOAD_POLICY,
 } from '../../../../packages/assets/src/index';
-import { FakeMedia, fakePicture } from '../../../../packages/testkit/src/index';
+import {
+  FakeMedia,
+  fakePicture,
+  FakeRenderHost,
+} from '../../../../packages/testkit/src/index';
 import { FURY_CATALOG } from '../../src/media';
 import { FuryArt } from '../../src/view/art';
 import { LOOT_ART } from '../../src/view/gear/loot';
@@ -33,12 +37,13 @@ import { prepareFury } from '../../src/view/context';
 import { FuryLoads, prepareTrip } from '../../src/loads';
 import { openingRoom } from './sound-room';
 
+const LASER = costumePath('orbital');
 const SHARED = [
   SHOE_SHEET,
   FALLOUT_SHEET,
   BANNER_PILOT,
   ...LOOT_ART,
-  ...ENCORES.map(costumePath),
+  ...ENCORES.filter((id) => id !== 'orbital').map(costumePath),
   ...Array.from(outfitPages([...PERK_IDS, ...GADGETS]), costumePath),
 ];
 
@@ -49,7 +54,7 @@ function verifySheets(art: FuryArt, paths: Iterable<string>) {
   }
 }
 
-void test('Play caches all possible Farm guests, ten specials, gear offers, death props and prizes before tick zero', async (t) => {
+void test('Play caches all possible Farm guests, playable specials, gear offers, death props and prizes before tick zero', async (t) => {
   const { audio, requests } = await openingRoom(t, 128);
   const options = { seed: 11, tutorial: true, perks: ['fridge' as const] };
   const s = createFury(options);
@@ -62,11 +67,38 @@ void test('Play caches all possible Farm guests, ten specials, gear offers, deat
     verifySheets(art, [...SHARED, ...stopArt(s.route, 0), ...fightPictures(s)]);
     assert.equal(art.ready('/art/candy-crematorium.webp'), false);
     assert.equal(requests.includes('/audio/candy.mp3'), false);
+    assert.equal(requests.includes(LASER), false);
     const before = requests.slice();
     await Promise.all(SHARED.map((path) => art.load(path)));
     assert.deepEqual(requests, before);
     assert.equal(new Set(requests).size, requests.length);
   } finally {
+    art.dispose();
+  }
+});
+
+void test('the level 19 pick reserves the laser once and level 20 starts with its full sheet decoded', async (t) => {
+  const { audio, requests } = await openingRoom(t, 576);
+  const seed = 11;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 18 };
+  const options = { seed, resume };
+  const s = createFury(options);
+  const { art } = await prepareFury(audio, options);
+  const loads = new FuryLoads(art, audio);
+  try {
+    assert.equal(requests.includes(LASER), false);
+    s.phase = 'pick';
+    s.offer = perkTray(s, 0);
+    loads.anticipate(s);
+    await loads.idle();
+    assert.equal(audio.files.encoded(LASER)?.length, 192);
+    assert.equal(art.ready(LASER), false);
+    choosePerk(s, 0);
+    await prepareTrip(art, audio, s);
+    assert.equal(art.stunt('orbital').width, 144);
+    assert.equal(requests.filter((path) => path === LASER).length, 1);
+  } finally {
+    loads.dispose();
     art.dispose();
   }
 });
@@ -278,4 +310,34 @@ void test('the first reef keeps actors still playing the outgoing sideshow throu
   assert.equal(stopper.destroyed, false);
   art.keepTrip(ROUTE, 7);
   assert.equal(stopper.destroyed, true);
+});
+
+void test('after a phone crossing the intro offers one unbound sheet at a time and leaves oversized backdrops alone', async () => {
+  const media = new FakeMedia();
+  const files = new AssetLoader(FURY_CATALOG, media);
+  const host = new FakeRenderHost();
+  const art = new FuryArt(files, host.uploads.stageOpening);
+  const first = '/arcade/pals.webp';
+  const second = '/arcade/pals2.webp';
+  const ready = '/arcade/flying-pigs.webp';
+  media.route(first, fakePicture(576, 384));
+  media.route(second, fakePicture(576, 384));
+  media.route(ready, fakePicture(576, 384));
+  media.route(CANDY, fakePicture(1536, 1024));
+  art.attach({ trackPicture() {}, uploads: host.uploads });
+  try {
+    await art.load(first);
+    await art.load(second);
+    await art.load(CANDY);
+    await art.load(ready);
+    files.bitmap(ready)?.close();
+    assert.equal(art.introPicture()?.source.label, first);
+    assert.equal(art.introPicture()?.source.label, second);
+    assert.equal(art.introPicture(), null);
+    assert.equal(media.requests.length, 4);
+  } finally {
+    art.dispose();
+    host.dispose();
+  }
+  assert.equal(files.cpuBytes, 0);
 });

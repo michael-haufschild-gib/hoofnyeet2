@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { LOAD_POLICY } from '../../../../packages/assets/src/index';
-import { DEVICE_BUDGETS } from '../../../../packages/core/src/index';
+import {
+  decodeSave,
+  DEVICE_BUDGETS,
+} from '../../../../packages/core/src/index';
 import { FakeLifecycle } from '../../../../packages/testkit/src/index';
 import { prepareFight } from '../../src/loads';
 import { FuryPreview } from '../../src/preview';
+import { FURY_SAVE } from '../../src/save/save';
 import { createFury } from '../../src/sim/sim';
 import { prepareFury } from '../../src/view/context';
 import { openingRoom } from './sound-room';
@@ -247,4 +251,28 @@ void test('switching title routes and muting during a shared request still gives
     art.dispose();
   }
   assert.equal(audio.files.cpuBytesOf('image'), 0);
+});
+
+void test('a carried version four laser before level 20 shares its preview sheet with Play', async (t) => {
+  const { audio, requests } = await openingRoom(t, 576);
+  const laser = '/arcade/cast/skyhook.webp';
+  const tally = { hits: 492, lastSpecial: { uses: 98, atHit: 490 } };
+  const data = { run: { seed: 11, stop: 4, tally } };
+  const raw = JSON.stringify({ version: 4, data });
+  const resume = decodeSave(FURY_SAVE, () => raw).value.run;
+  assert.equal(resume?.tally.orbitalAt, 98);
+  const options = { seed: data.run.seed, resume };
+  const preview = new FuryPreview(audio, 'mobile');
+  preview.select(options, MIX);
+  await setImmediate();
+  assert.equal(requests.includes(laser), true);
+  const start = prepareFury(audio, options);
+  preview.clear();
+  const { art } = await start;
+  try {
+    assert.equal(art.stunt('orbital').width, 144);
+    assert.equal(requests.filter((path) => path === laser).length, 1);
+  } finally {
+    art.dispose();
+  }
 });

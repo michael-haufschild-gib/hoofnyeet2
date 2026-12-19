@@ -11,6 +11,7 @@ import {
 } from '../../../../packages/assets/src/index';
 import {
   bitmapTexture,
+  UPLOAD_POLICY,
   type RenderHost,
 } from '../../../../packages/render/src/index';
 import { PONY_FACES, type PonyFace } from '../rigs/pony';
@@ -76,6 +77,7 @@ export class FuryArt {
   private work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
   private readonly cells = new Map<string, Texture>();
+  private readonly waiting = new Set<string>();
   private track: RenderHost['trackPicture'] | undefined;
   private readonly commonOwner = { shared: true };
   private readonly claims = new Map<string, { shared: boolean }>();
@@ -90,15 +92,29 @@ export class FuryArt {
   }
 
   /** End opening transfers. Held tools may instead arrive with sheets still unregistered. */
-  attach(render: RenderHost) {
+  attach(render: Pick<RenderHost, 'trackPicture' | 'uploads'>) {
     if (this.track) {
-      this.track = (texture, url, files) =>
+      this.track = (texture, url, files) => {
         render.uploads.stageOpening(texture, url, files, 'crossfade');
+        const image = files.bitmap(url);
+        if (image && image.width * image.height * 4 <= UPLOAD_POLICY.frameBytes)
+          this.waiting.add(texture.source.label);
+      };
       return;
     }
     for (const [path, texture] of this.loaded)
       render.trackPicture(texture, pictureUrl(path), this.files);
     this.track = render.trackPicture.bind(render);
+  }
+
+  /** A sheet that could not fit beside the outgoing cast. The first draw can already have bound it. */
+  introPicture() {
+    for (const path of this.waiting) {
+      this.waiting.delete(path);
+      if (this.files.bitmap(pictureUrl(path)))
+        return this.loaded.get(path) ?? null;
+    }
+    return null;
   }
 
   /**
@@ -253,6 +269,7 @@ export class FuryArt {
       this.claims.delete(path);
       this.loaded.get(path)?.destroy(true);
       this.loaded.delete(path);
+      this.waiting.delete(path);
       this.files.release(claim);
     }
   }
@@ -383,6 +400,7 @@ export class FuryArt {
     this.work.abort();
     this.prints.dispose();
     this.track = undefined;
+    this.waiting.clear();
     for (const texture of this.cells.values()) texture.destroy(false);
     for (const texture of this.loaded.values()) texture.destroy(true);
     this.cells.clear();

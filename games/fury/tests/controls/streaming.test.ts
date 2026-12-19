@@ -9,13 +9,20 @@ import { nextSpecial } from '../../src/sim/combat/charge';
 import { challengeAt } from '../../src/sim/chart/compose';
 import { openingChart } from '../../src/sim/chart/opening';
 import { PHRASES } from '../../src/sim/chart/phrases';
-import { realmAt, WAVES } from '../../src/sim/content/realms';
+import {
+  bossAmmo,
+  bossAt,
+  plusOneAt,
+  realmAt,
+  WAVES,
+} from '../../src/sim/content/realms';
 import { GUESTS, guestShare } from '../../src/sim/gear/tourists';
 import { createFury, furyLevel } from '../../src/sim/sim';
 import { PARTS } from '../../src/view/players/directory';
 import {
   actorPath,
   costumePath,
+  headlinerPath,
   stopArt,
 } from '../../src/view/players/program';
 import { PERK_IDS } from '../../src/sim/types/perk-ids';
@@ -201,6 +208,21 @@ void test('the first five stops admit tourists with the same portraits and costu
       const parts = PARTS.get(actor);
       if (parts)
         assert.equal(paths.has(costumePath(parts.page)), guests, parts.page);
+    }
+  }
+});
+
+void test('later Farm and Candy revivals carry the billed portraits and rounds without their original solo pictures', () => {
+  const { route } = createFury({ seed: 11 });
+  for (const stop of [24, 25, 48, 49]) {
+    const paths = stopArt(route, stop);
+    const retired = realmAt(route, stop).boss;
+    assert.equal(paths.has(actorPath(retired)), false, retired);
+    for (const billed of [bossAt(route, stop), plusOneAt(route, stop)]) {
+      if (!billed) assert.fail('Missing guest at stop ' + stop);
+      assert.ok(paths.has(actorPath(billed.actor)), billed.actor);
+      assert.ok(paths.has(headlinerPath(billed.actor)), billed.actor);
+      assert.ok(paths.has(actorPath(bossAmmo(billed.actor))), billed.actor);
     }
   }
 });

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { advanceFuryStop } from '../../src/sim/fresh';
+import { createFury } from '../../src/sim/sim';
+import { costumePath } from '../../src/view/players/program';
 import { STEP } from '../../src/sim/tuning';
 import { SPECIALS } from '../../src/content/specials';
 import { ringsideAt } from '../../src/content/ringside';
@@ -167,6 +170,41 @@ void test('a full charge, live special and changing totals share the same glyphs
     assert.ok(key.width < layout.pads.S.w);
   }
   assert.deepEqual(drawn, []);
+});
+
+void test('the SPECIAL key on level twenty replaces an empty starter draw and holds the laser until its last frame', async (t) => {
+  letteringCanvas(t);
+  const art = theatre(t);
+  await art.prepareCommon();
+  await art.load(costumePath('orbital'));
+  const pad = new SpecialPad(art);
+  t.after(() => pad.view.destroy({ children: true }));
+  const face = pad.view.children.at(-1);
+  if (!face) assert.fail('Missing SPECIAL key');
+  const layout = phone(390, 844, 2);
+  const resume = createFury({ seed: 11 }).checkpoint;
+  resume.stop = 18;
+  const s = createFury({ seed: 11, resume });
+  pad.update(s, layout, 0);
+  const icon = face.children.find(
+    (c) => 'texture' in c && c.texture === art.stunt('copter'),
+  );
+  if (!icon || !('texture' in icon)) assert.fail('Missing starter');
+  advanceFuryStop(s);
+  s.phase = 'wave';
+  s.tally.hits = 5;
+  marchingSheep(s, 0.8, 1);
+  marchingSheep(s, 3, -1);
+  pad.update(s, layout, STEP);
+  assert.equal(icon.texture, art.stunt('orbital'));
+  playButtons(s, 'S');
+  while (s.step < SPECIAL_TICKS.orbital) playButtons(s);
+  assert.equal(s.tally.drawnSpecial, 'dung');
+  pad.update(s, layout, STEP);
+  assert.equal(icon.texture, art.stunt('orbital'));
+  playButtons(s);
+  pad.update(s, layout, STEP);
+  assert.equal(icon.texture, art.stunt('dung'));
 });
 
 void test('the first fatality, all specials and ringside heckles use letters already on the page', (t) => {

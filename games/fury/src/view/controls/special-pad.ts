@@ -24,8 +24,8 @@ type State = keyof typeof COLORS;
 
 function keyState(s: FuryState, amount: number): State {
   if (s.meter.special) return 'firing';
-  if (specialReady(s)) return 'ready';
-  return amount === SPECIAL_COST ? 'saved' : 'charging';
+  if (amount < SPECIAL_COST) return 'charging';
+  return specialReady(s) ? 'ready' : 'saved';
 }
 
 /** The manual weapon keeps its move and charge on the key that spends it. */
@@ -53,6 +53,8 @@ export class SpecialPad {
   } | null = null;
   private sway: Side = 1;
   private readonly art: FuryArt;
+  private checkpoint: FuryState['checkpoint'] | undefined;
+  private first: SpecialId | undefined;
   private move: SpecialId | null = null;
   private amount = -1;
   private hits = -1;
@@ -73,10 +75,19 @@ export class SpecialPad {
     );
   }
 
+  // An unpaid draw can change at a new stop. Each payment records the following draw.
+  private preview(s: FuryState) {
+    if (this.checkpoint !== s.checkpoint) {
+      this.checkpoint = s.checkpoint;
+      this.first = undefined;
+    }
+    return s.tally.drawnSpecial ?? (this.first ??= nextSpecial(s));
+  }
+
   /** A spent move stays on the pad until its last hit lands. */
   update(s: FuryState, layout: Layout, dt: number, pending = false) {
     const current = s.meter.special;
-    const move = current?.id ?? nextSpecial(s);
+    const move = current?.id ?? this.preview(s);
     const amount = specialCharge(s);
     const state = keyState(s, amount);
     // Another five hits can pay for a launch on the very tick the old move expires.
@@ -89,12 +100,12 @@ export class SpecialPad {
       pending && state === 'ready',
     );
     const side = this.earned(s, amount);
-    if (
+    const repaint =
       changed ||
       move !== this.move ||
       amount !== this.amount ||
-      state !== this.state
-    ) {
+      state !== this.state;
+    if (repaint) {
       this.move = move;
       this.amount = amount;
       this.state = state;
@@ -102,7 +113,7 @@ export class SpecialPad {
     }
     this.steps.advance(layout, dt);
     if (this.opening) this.spread(layout);
-    this.shake(dt);
+    if (repaint || this.lift) this.shake(dt);
   }
 
   /** A dry guard can return all five charges without a single kick. */

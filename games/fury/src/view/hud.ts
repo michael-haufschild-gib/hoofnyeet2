@@ -199,7 +199,7 @@ export class Hud {
       this.combo.text = combo + '\u00D7';
       const heat = Math.min(COMBO_TINTS.length - 1, Math.floor(combo / 12));
       this.combo.tint = COMBO_TINTS[heat] ?? 0xffffff;
-    }
+    } else if (this.bump === 0) return;
     this.bump = Math.max(0, this.bump - dt * 7);
     const height = 26 + Math.min(4, combo * 0.12) + 4 * this.bump;
     const { comboX, comboY, comboSpace, split } = layout.board;

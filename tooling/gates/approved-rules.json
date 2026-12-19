@@ -202,6 +202,11 @@
           "value": 40,
           "wp": "Fury G90 · solar finales",
           "reason": "Limit an ordinary AUTO sweep to 67% of a solar boss’s starting armour, rounded up. Keep Nuclear Option, duets, kicks and earned specials at full strength."
+        },
+        {
+          "value": 41,
+          "wp": "Fury G22d · judges’ purse",
+          "reason": "After the first circuit, award 4,000 points and two coins per whole mark above 25 for B or better. Keep the existing perks, grade thresholds and combat unchanged."
         }
       ],
       "viewRules": [

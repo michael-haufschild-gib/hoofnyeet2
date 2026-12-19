@@ -32,6 +32,15 @@
   font-size: clamp(1.65rem, min(7.8vw, 6.4vh), 2.9rem);
 }
 
+.fury-crew-turns {
+  padding-block: 0.6em;
+  border-bottom: 2px dashed #c17656;
+  color: #75226a;
+  font-size: clamp(0.9rem, 2.58vw, 1.1rem);
+  font-weight: 1000;
+  line-height: 1.2;
+}
+
 .fury-inventory {
   width: 100%;
   display: grid;

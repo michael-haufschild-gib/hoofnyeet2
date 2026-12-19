@@ -189,7 +189,7 @@ const CORE = [
   {
     id: 'coil',
     name: 'Curly Coil',
-    blurb: 'Zaps the back row on the beat. Arse lightning.',
+    blurb: 'Zaps the back row. Arse lightning.',
     apply: () => {},
   },
   {

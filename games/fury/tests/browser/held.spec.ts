@@ -144,7 +144,8 @@ test('a fully equipped pony can read each perk and its machine rank while the le
   const fridge = items.filter({ hasText: 'Falling Fridge' });
   await expect(fridge).toHaveCount(1);
   await expect(fridge).toContainText('Level 3 of ' + GADGET_LEVELS);
-  await expect(fridge).toContainText('12 beats to recharge');
+  await expect(guide).toContainText('At least 8s between attacks');
+  await expect(fridge).toContainText('36 beats to recharge');
   await expect(fridge).toContainText(
     'Crushes the queue. Spits frozen fish at survivors.',
   );

@@ -50,9 +50,9 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
       sub:
         hire === 'fridge'
           ? 'ON PAYROLL. NAIL A KICK TO AIM IT.'
-          : 'CLEAN KICKS AIM & RELOAD THE CREW.',
+          : 'CLEAN KICKS AIM THE CREW.',
       color: 0x8ff6d6,
-      span: 2.6,
+      span: 1.6,
     });
     return;
   }

@@ -3,7 +3,7 @@ import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
 import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
 import { perkDef } from '../sim/gear/perks';
-import { gadgetPeriod } from '../sim/gear/gadgets';
+import { CREW_INTERVAL, gadgetPeriod } from '../sim/gear/gadgets';
 import { GADGET_LEVELS, type PerkId } from '../sim/types/perk-ids';
 import { SPECIAL_COST } from '../sim/types/special';
 import type { FuryState } from '../sim/types/types';
@@ -231,6 +231,12 @@ interface GearProps extends HelpProps {
 export function FuryGear({ state, device, items, onBack }: GearProps) {
   return (
     <Poster title="Gear" device={device} onBack={onBack}>
+      {state.gadgets.some((gadget) => gadget.id !== 'honk') && (
+        <p className="fury-crew-turns">
+          Crew takes turns. At least {CREW_INTERVAL}s between attacks. Clean
+          kicks aim them.
+        </p>
+      )}
       <ul className="fury-inventory" aria-label="This run">
         {items.map((id) => {
           const perk = perkDef(id);

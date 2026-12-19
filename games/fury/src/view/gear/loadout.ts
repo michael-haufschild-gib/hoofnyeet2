@@ -62,7 +62,8 @@ export class Loadout {
     const gadget = s.gadgets.find((entry) => entry.id === id);
     if (!gadget) return 1;
     const span = gadgetPeriod(gadget) * s.grid.beat;
-    const left = Math.max(0, gadget.next - s.time);
+    const turn = id === 'honk' ? 0 : (s.crewAt ?? 0);
+    const left = Math.max(0, Math.max(turn, gadget.next) - s.time);
     return 1 - 0.6 * Math.min(1, left / Math.max(0.01, span));
   }
 

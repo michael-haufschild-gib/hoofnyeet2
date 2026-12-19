@@ -287,12 +287,12 @@ void test('cues played while the device is locked and its context refuses a resu
   assert.deepEqual(unhandled, []);
 });
 
-void test('the page keeps its kick across a device pause and frees both sound groups when the host closes the device', async () => {
-  const { engine, cues, context } = await page({ autoplay: 'allowed' });
-  await engine.sounds.decode('candy', new Uint8Array(9600), {
-    group: 'fury:music',
-    use: 'music',
-  });
+void test('the page keeps its kick across a device pause and releases the field loop and effects on close', async (t) => {
+  const { engine, cues, context, audio } = await page({ autoplay: 'allowed' });
+  const track = new Uint8Array(9600);
+  t.mock.method(globalThis, 'fetch', async () => new Response(track));
+  await audio.load(['candy']);
+  assert.equal(engine.sounds.buffer('candy')?.length, 9600);
   await engine.device.suspend();
   await engine.device.resume();
   cues.play('kick-perfect');

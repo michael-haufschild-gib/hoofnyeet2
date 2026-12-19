@@ -172,6 +172,7 @@ async function begin(
     run = host.start(furyGame(kit, plan.daily, clock), options);
   } catch {
     kit?.art.dispose();
+    audio.pin([]);
     show({ kind: 'failed', plan });
     return;
   }

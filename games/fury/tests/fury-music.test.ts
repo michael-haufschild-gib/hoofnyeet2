@@ -49,7 +49,7 @@ async function page(decodedS: number | null) {
     engine.sounds.decode(
       'farm',
       new Uint8Array(Math.round(seconds * context.sampleRate)),
-      { group: 'fury:music', use: 'music' },
+      { group: 'fury:track:farm', use: 'music' },
     );
   if (decodedS !== null) assert.equal((await decode(decodedS)).ok, true);
   return { frames, context, engine, audio, host, decode };

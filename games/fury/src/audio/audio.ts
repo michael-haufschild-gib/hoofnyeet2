@@ -14,20 +14,22 @@ import type {
 } from '../../../../packages/core/src/index';
 import { TRACKS, type TrackId } from '../sim/chart/music';
 import { furyMediaPath } from '../view/art';
-import type { AudioId } from './ids';
+import { AUDIO_IDS, type AudioId } from './ids';
 import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
 
 /** The bank groups Fury's sounds are held for: no catalog names them, so no budget evicts the effects. */
-type FuryGroup = 'fury:effects' | 'fury:music' | 'fury:title';
+type FuryGroup = 'fury:effects' | `fury:track:${TrackId}`;
 
 function isTrack(id: AudioId): id is TrackId {
   return Object.hasOwn(TRACKS, id);
 }
 
+const LOOPS = AUDIO_IDS.filter(isTrack);
+const SCORES = new Map<AudioId, object>(LOOPS.map((id) => [id, { id }]));
+
 function ownerOf(id: AudioId): FuryGroup {
-  if (id === 'main') return 'fury:title';
-  return isTrack(id) ? 'fury:music' : 'fury:effects';
+  return isTrack(id) ? `fury:track:${id}` : 'fury:effects';
 }
 
 /** Fury's sounds are files no catalog lists yet: the loader fetches them by path. */
@@ -59,6 +61,7 @@ export class FuryAudio {
   private readonly engine: AudioEngine<EngineContext>;
   private readonly haptics: HapticsPort;
   private readonly files = new AssetLoader(NO_SOUNDS, webMedia());
+  private readonly retiring = new Set<AudioId>();
   private readonly loading = new Map<AudioId, Promise<void>>();
   private readonly failed = new Map<AudioId, string>();
   private readonly work = new AbortController();
@@ -122,68 +125,96 @@ export class FuryAudio {
     await Promise.all(ids.map((id) => this.fetch(id)));
   }
 
-  /** Pin only the playing track and its immediate successor in the decoded bank. */
+  /** Fetch the next loop on the long approach. Its PCM waits for the previous crossfade to finish. */
+  async reserve(track: TrackId): Promise<void> {
+    if (this.work.signal.aborted) return;
+    const owner = SCORES.get(track);
+    if (!owner) return;
+    const recording = await this.recording(track, owner);
+    if (typeof recording === 'string' && !this.work.signal.aborted)
+      this.failed.set(track, recording);
+  }
+
+  /** Drop idle loops even with room left in the bank. A fading source holds its own buffer. */
   pin(tracks: readonly TrackId[]): void {
     this.engine.sounds.pin(tracks);
+    for (const id of LOOPS) {
+      if (tracks.includes(id)) this.retiring.delete(id);
+      else if (this.loading.has(id)) this.retiring.add(id);
+      else if (this.engine.sounds.buffer(id))
+        this.engine.sounds.release(ownerOf(id));
+    }
   }
 
   /** Stops loading and lets go of every sound and the music's clock; the engine is the host's. */
   private dispose(): void {
     this.work.abort();
     this.music.dispose();
+    for (const owner of SCORES.values()) this.files.release(owner);
     this.engine.sounds.release('fury:effects');
-    this.engine.sounds.release('fury:music');
-    this.engine.sounds.release('fury:title');
+    for (const id of LOOPS) this.engine.sounds.release(ownerOf(id));
   }
 
   private fetch(id: AudioId): Promise<void> {
+    this.retiring.delete(id);
     if (this.engine.sounds.buffer(id) !== null) return Promise.resolve();
     const known = this.loading.get(id);
     if (known !== undefined) return known;
     const done = this.decode(id).then(
-      (failure) => {
-        this.loading.delete(id);
-        if (failure === null) this.failed.delete(id);
-        else this.failed.set(id, failure);
-      },
-      (error: unknown) => {
-        this.loading.delete(id);
-        this.failed.set(id, String(error));
-      },
+      (failure) => this.settle(id, failure),
+      (error: unknown) => this.settle(id, String(error)),
     );
     this.loading.set(id, done);
     return done;
   }
 
-  /**
-   * The bytes of `id` decoded into the bank: null when they are, else why
-   * not. The loader lets go of the file once the bank has decoded it.
-   */
+  private settle(id: AudioId, failure: string | null) {
+    this.loading.delete(id);
+    if (this.work.signal.aborted) return;
+    if (this.retiring.delete(id)) this.engine.sounds.release(ownerOf(id));
+    else if (failure !== null) {
+      this.failed.set(id, failure);
+      return;
+    }
+    this.failed.delete(id);
+  }
+
+  private async recording(id: AudioId, owner: object) {
+    const path = furyMediaPath(`/audio/${id}.mp3`);
+    const report = await this.files.loadFile(path, 'audio', {
+      owner,
+      signal: this.work.signal,
+    });
+    if (report.outcome !== 'loaded') return missing(report);
+    return this.files.encoded(path) ?? missing(report);
+  }
+
+  /** Web Audio cannot cancel a decode, so check the destination on both sides of it. */
+  private retired(id: AudioId, theme: boolean) {
+    return this.retiring.has(id) || (theme && !this.menu.wantsTheme);
+  }
+
+  /** Keep compressed field and boss loops for Again. Effects stay decoded for the entire run. */
   private async decode(id: AudioId): Promise<string | null> {
     // A tooling preload may also ask for main without a title on screen.
     const theme = id === 'main' && this.menu.wantsTheme;
-    const path = furyMediaPath(`/audio/${id}.mp3`);
-    const owner = {};
+    const loop = SCORES.get(id);
+    const owner = loop ?? {};
+    let retain = false;
     try {
-      const fetched = await this.files.loadFile(path, 'audio', {
-        owner,
-        signal: this.work.signal,
-      });
-      const bytes = this.files.encoded(path);
-      if (fetched.outcome !== 'loaded' || bytes === null)
-        return missing(fetched);
-      if (theme && !this.menu.wantsTheme) return null;
+      const bytes = await this.recording(id, owner);
+      if (typeof bytes === 'string') return bytes;
+      if (this.retired(id, theme)) return null;
       const decoded = await this.engine.sounds.decode(id, bytes, {
         group: ownerOf(id),
         use: isTrack(id) ? 'music' : 'effect',
       });
-      // Web Audio cannot cancel a decode already in progress. A late 45 s
-      // theme must not outlive the title alongside two pinned game loops.
-      if (theme && !this.menu.wantsTheme)
-        this.engine.sounds.release('fury:title');
-      return decoded.ok ? null : decoded.error;
+      if (this.retired(id, theme)) this.retiring.add(id);
+      if (!decoded.ok) return decoded.error;
+      retain = !!loop && id !== 'main';
+      return null;
     } finally {
-      this.files.release(owner);
+      if (!retain) this.files.release(owner);
     }
   }
 }

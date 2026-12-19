@@ -84,6 +84,7 @@ export class FuryScene implements Presenter<Drawn> {
   dispose(): void {
     this.kit.session?.dispose();
     this.kit.session = null;
+    this.kit.audio.pin([]);
     this.kit.art.dispose();
   }
 

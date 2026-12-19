@@ -252,9 +252,10 @@ export class FurySession {
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
     show.arena.doom.stop = stop;
-    const tracks = [realm.music, bossTrack(stop)];
-    this.audio.pin(tracks);
-    this.track(this.audio.load(tracks));
+    const boss = bossTrack(stop);
+    this.audio.pin([realm.music, boss]);
+    this.track(this.audio.load([realm.music]));
+    this.track(this.audio.reserve(boss));
     show.gore.wipe();
     show.lens.clear();
     show.cast.clear();
@@ -276,10 +277,15 @@ export class FurySession {
     if ((ev.type === 'phase' && ev.phase === 'pick') || ev.type === 'reroll')
       this.track(this.art.prepareOutfit(s.perks.concat(s.offer)));
     if (ev.type === 'special') this.track(prepareEncores(this.art, s));
-    if (ev.type === 'music' && ev.track === bossTrack(s.stop)) {
-      const tracks = [ev.track, realmAt(s.route, s.stop + 1).music];
-      this.audio.pin(tracks);
-      this.track(this.audio.load(tracks));
+    if (ev.type === 'music' && ev.track === bossTrack(s.stop))
+      this.track(this.audio.reserve(realmAt(s.route, s.stop + 1).music));
+    if (ev.type !== 'phase') return;
+    if (ev.phase === 'wave' && s.wave === 0)
+      this.track(this.audio.load([bossTrack(s.stop)]));
+    if (ev.phase === 'travel') {
+      const next = realmAt(s.route, s.stop + 1).music;
+      this.audio.pin([bossTrack(s.stop), next]);
+      this.track(this.audio.load([next]));
     }
   }
 

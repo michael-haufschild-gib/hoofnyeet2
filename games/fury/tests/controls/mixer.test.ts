@@ -28,7 +28,7 @@ async function stage(options: Partial<FakeAudioOptions> = {}) {
   const audio = new FuryAudio(engine, { frames, haptics: new FakeHaptics() });
   await engine.sounds.decode('main', new Uint8Array(45 * context.sampleRate), {
     use: 'music',
-    group: 'fury:music',
+    group: 'fury:track:main',
   });
   await engine.sounds.decode('ui-click', new Uint8Array(24000), {
     use: 'effect',
@@ -214,10 +214,10 @@ for (const late of ['download', 'decode'] as const) {
       autoplay: 'allowed',
     });
     const { sounds } = engine;
-    sounds.release('fury:music');
+    sounds.release('fury:track:main');
     for (const id of ['farm', 'boss-act1'])
       await sounds.decode(id, new Uint8Array(30 * context.sampleRate), {
-        group: 'fury:music',
+        group: `fury:track:${id}`,
         use: 'music',
       });
     let started = false;

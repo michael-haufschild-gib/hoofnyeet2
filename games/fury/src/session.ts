@@ -140,7 +140,7 @@ export class FurySession {
     const shadows = stage.floor;
     const gore = new Gore(stage.fx, stage.floor, art, this.painter, roll);
     stage.floor.addChild(pony.shadow, pads.marks);
-    const cast = new CastView(stage.actors, shadows, art);
+    const cast = new CastView(stage.actors, shadows, art, cues);
     const arena = new Arena(stage, art, this.painter, roll);
     const lens = new Lens(this.painter);
     const ink = host.scope('level').own(new CombatInk());

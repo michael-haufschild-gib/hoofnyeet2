@@ -34,14 +34,26 @@ function loadFor(s: FuryState, e: Enemy) {
   return null;
 }
 
-function picture(e: Enemy, art: FuryArt, stop: number) {
+function bossRound(actor: ActorId, art: FuryArt) {
+  if (actor === 'turkey') return new Player('broccoli', art);
+  const ammo = bossAmmo(actor);
+  return PERFORMERS[ammo] ? new Player(ammo, art) : art.actor(ammo);
+}
+
+function picture(e: Enemy, art: FuryArt, s: FuryState) {
   const actor = e.actor;
   if (e.kind === 'boss' && hasAct(actor)) {
-    const ammo = bossAmmo(actor);
-    const round = PERFORMERS[ammo] ? new Player(ammo, art) : art.actor(ammo);
+    const round = bossRound(actor, art);
     return new Headliner(actor, art.headliner(actor), round, art);
   }
-  if (shootsHoops(stop, actor)) return new Player('hogball', art);
+  if (actor === 'skeleton') return new Player('drummer', art);
+  if (
+    actor === 'tomato' &&
+    e.kind === 'shot' &&
+    s.enemies.some((owner) => owner.uid === e.owner && owner.actor === 'turkey')
+  )
+    return new Player('broccoli', art);
+  if (shootsHoops(s.stop, actor)) return new Player('hogball', art);
   if (PERFORMERS[actor]) return new Player(actor, art);
   return new Sprite(art.actor(actor));
 }
@@ -84,7 +96,7 @@ export class CastMember {
     this.def = actorDef(e.actor);
     this.undead = undead;
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
-    const player = held ?? this.disc?.view ?? picture(e, art, s.stop);
+    const player = held ?? this.disc?.view ?? picture(e, art, s);
     this.player = player;
     this.sprite = 'view' in player ? player.view : player;
     if (player instanceof Sprite) player.anchor.set(0.5);
@@ -228,9 +240,12 @@ export class CastMember {
     );
   }
 
-  /** The simulation decides the trajectory and the actor plays independently of draw frequency. */
+  /** Play at render time. Report a lid strike even when its exact pose fell between draws. */
   place(s: FuryState, e: Enemy, time: number, span: number) {
     const { player, sprite } = this;
+    const drummer =
+      this.actor === 'skeleton' && player instanceof Player ? player : null;
+    const beat = drummer?.drumStroke ?? -1;
     sampleEnemy(e, time, this.at);
     if (player instanceof Player)
       this.perform(e, time, player, span, s.grid.beat);
@@ -242,5 +257,6 @@ export class CastMember {
     sprite.tint = tintFor(e, this, time);
     this.cover?.breathe(time + e.uid * 0.63, e.shove ? time - e.shove.at : 1);
     this.shadow.alpha = 0.3 * sprite.alpha;
+    return beat >= 0 && drummer !== null && drummer.drumStroke > beat;
   }
 }

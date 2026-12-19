@@ -16,7 +16,7 @@ import type {
 } from '../../../../packages/rig/src/index';
 import { SWING } from './pony-keys';
 
-type Cell = 0 | 1 | 2 | 3 | 4 | 5;
+type Cell = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 type Picture = Cell | readonly [Cell | null, Cell, ...Cell[]];
 type Pivot = readonly [number, number];
 /** A hinged part, positioned in the axes of its parent and layered by depth. */

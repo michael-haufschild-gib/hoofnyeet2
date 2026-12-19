@@ -1,5 +1,6 @@
 import { circuitLength } from '../sim/content/worlds';
 import type { Container, PointData } from 'pixi.js';
+import type { FuryCues } from '../audio/player';
 import { shoveDone } from '../sim/combat/paths';
 import { plusOneAt } from '../sim/content/realms';
 import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
@@ -48,8 +49,16 @@ export class CastView {
   readonly tins: TinHats;
   private readonly gangs: MountedMob;
   private readonly pending = new Map<number, Spill>();
+  private readonly cues?: Pick<FuryCues, 'play'>;
+  private knocked = -1;
 
-  constructor(layer: Container, shadows: Container, art: FuryArt) {
+  constructor(
+    layer: Container,
+    shadows: Container,
+    art: FuryArt,
+    cues?: Pick<FuryCues, 'play'>,
+  ) {
+    this.cues = cues;
     this.layer = layer;
     this.shadows = shadows;
     this.art = art;
@@ -149,6 +158,14 @@ export class CastView {
     if (!member) return;
     if (member.player instanceof Headliner && ev.type === 'hit')
       member.player.hit(s.time, ev.returned === undefined ? 'hoof' : 'return');
+    if (
+      ev.type === 'hit' &&
+      ev.returned !== undefined &&
+      member.actor === 'turkey'
+    ) {
+      const round = this.members.get(ev.returned)?.player;
+      if (round instanceof Player) round.recipient = member.sprite;
+    }
     const flank = member.flank(ev.side);
     const survivor =
       ev.type !== 'hit' && s.enemies.some((e) => e.uid === ev.uid);
@@ -212,7 +229,11 @@ export class CastView {
       return held;
     }
     const member = this.join(s, e, guest);
-    member.place(s, e, time, span);
+    const struck = member.place(s, e, time, span);
+    if (struck && Math.abs(member.x) < span && time - this.knocked > 0.18) {
+      this.knocked = time;
+      this.cues?.play('lid-knock');
+    }
     this.blows.follow(e.uid);
     if (e.riders) this.gangs.place(e, s.stop, member, time, span);
     return member;
@@ -303,6 +324,15 @@ export class CastView {
     return member ? { x: member.x, y: member.y, h: member.def.h } : null;
   }
 
+  /** Keep a PERFECT above the whole counter as it flies from shoe to beak. */
+  callout(uid: number) {
+    const member = this.members.get(uid);
+    if (!member) return null;
+    if (member.actor === 'tomato' && member.sprite.getChildByLabel('broccoli'))
+      return -352;
+    return member.y - member.def.h * 0.6;
+  }
+
   /** Locate the same painted joint as a kick while the weapon tracks it. */
   target(uid: number, side: Side, layer: Container, out: PointData) {
     const member = this.members.get(uid);
@@ -363,6 +393,7 @@ export class CastView {
 
   /** Clears the stage between worlds. */
   clear() {
+    this.knocked = -1;
     this.impactTime = 0;
     this.pending.clear();
     this.gangs.clear();

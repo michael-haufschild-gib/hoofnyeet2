@@ -4,6 +4,7 @@ import type { FuryCue } from '../../audio/cues';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
 import { curtainCall } from '../headliners/exit';
+import { returnSupper } from '../banquet/serving';
 import type { Exit, Remains } from './fall';
 import { chainTitle, lastWords, scolding } from '../../content/quips';
 import { toScreen, toUnit, type Show } from '../show';
@@ -21,6 +22,8 @@ function bloodFor(ev: Knockout) {
 
 function exitFor(show: Show, ev: Knockout): Exit {
   if (POPS.includes(ev.cause)) return 'pop';
+  if (ev.actor === 'skeleton' && ev.cause === 'kick' && ev.grade === 'perfect')
+    return 'drive';
   if (ev.kind === 'boss' || (ev.chain >= 3 && ev.chain % 3 === 0))
     return 'lens';
   if (ev.cause === 'kick' && ev.grade === 'perfect') return 'drive';
@@ -99,6 +102,19 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
 }
 
+function launchBody(show: Show, ev: Knockout, remains: Remains, exit: Exit) {
+  if (show.front.carry(ev.uid, remains)) return;
+  const round = remains.player;
+  if (round?.recipient)
+    return returnSupper(show, round.view, round.recipient, ev.side);
+  const body = show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
+  if (ev.actor === 'skeleton' && exit === 'drive') {
+    body.spin = ev.side * 0.73;
+    show.cues.play('bone-kebab');
+  }
+  show.front.follow(ev.uid, body);
+}
+
 function pop(show: Show, ev: Knockout, time: number) {
   if (
     ev.cause === 'perk' &&
@@ -119,9 +135,7 @@ function dispatchBody(
     if (ev.kind === 'boss') return curtainCall(show, ev, time);
     if (exit === 'pop') return pop(show, ev, time);
     const remains = caught ?? show.cast.take(ev.uid, true);
-    if (!remains || show.front.carry(ev.uid, remains)) return;
-    const body = show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
-    show.front.follow(ev.uid, body);
+    if (remains) launchBody(show, ev, remains, exit);
   });
 }
 

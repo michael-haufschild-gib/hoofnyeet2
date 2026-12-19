@@ -10,13 +10,13 @@ import {
   type Track,
 } from '../../../../../packages/rig/src/index';
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
-import { type ActorId, isBank } from '../../sim/content/roster';
+import { isBank } from '../../sim/content/roster';
+import { DRUMMER, LID_STRIKE } from '../../rigs/players/supper';
 import type { Enemy } from '../../sim/types/types';
 import type { HatSpot } from '../gear/tinhats';
 import type { FuryArt } from '../art';
-import { hogballKit } from '../halftime/hogball';
 import { wardrobe } from './pages';
-import { booking } from './roles';
+import { booking, type PlayerRole } from './roles';
 
 const INHALE = 0.55;
 
@@ -33,6 +33,8 @@ function picture(pieces: readonly Texture[], name: string) {
  */
 export class Player {
   readonly view = new Container();
+  /** The live target, when a return was confirmed during the projectile's contact hold. */
+  recipient?: Container;
   private readonly puppet: RigView;
   private readonly role;
   readonly pose;
@@ -45,8 +47,8 @@ export class Player {
   readonly contact = { x: 0, y: 0 };
   readonly muzzle = { x: 0, y: 0 };
 
-  constructor(actor: ActorId | 'hogball', art: FuryArt) {
-    const parts = actor === 'hogball' ? hogballKit(art) : wardrobe(art, actor);
+  constructor(actor: PlayerRole, art: FuryArt) {
+    const parts = wardrobe(art, actor);
     this.role = booking(actor);
     const { rig, skin, plan } = this.role;
     this.view.label = actor;
@@ -55,6 +57,7 @@ export class Player {
     this.reaction = plan.reaction ? playClip(this.tracks, 2, 'reaction') : null;
     this.near.additive = true;
     if (this.reaction) this.reaction.additive = true;
+    if (this.reaction && plan === DRUMMER) this.reaction.alpha = 0;
     const scope = createScope('fighter');
     this.puppet = new RigView(rig, (frame) => picture(parts, frame), scope);
     this.puppet.skin(skin);
@@ -98,6 +101,22 @@ export class Player {
   flail(phase: number) {
     this.run.time = phase;
     this.near.time = 1;
+    this.solve();
+  }
+
+  /** Count only forward crossings of the painted lid, independent of display frequency. */
+  get drumStroke() {
+    return Math.floor(this.run.time - LID_STRIKE);
+  }
+
+  /** On the line drive, fold the four running limbs onto one sliding spike. @hot */
+  tumble(age: number, drive: boolean) {
+    if (!drive || this.role.plan !== DRUMMER || !this.reaction)
+      return this.flail(0.2 + age * (3.1 - 2.64 * age));
+    const t = ease.linear(age / 0.119);
+    this.run.alpha = this.near.alpha = 1 - ease.smoothstep(t * 3);
+    this.reaction.alpha = 1;
+    this.reaction.time = t;
     this.solve();
   }
 

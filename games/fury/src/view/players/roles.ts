@@ -5,6 +5,7 @@ import {
   compileRig,
 } from '../../../../../packages/rig/src/index';
 import { HOGBALL } from '../halftime/hogball';
+import { BROCCOLI, DRUMMER } from '../../rigs/players/supper';
 import { BARN } from '../../rigs/barn/company';
 import { SWEETS } from '../../rigs/sweets/company';
 import { RINGS } from '../../rigs/rings/company';
@@ -55,14 +56,20 @@ interface Booking {
   plan: PlayerPlan;
 }
 
-const roles = new Map<ActorId | 'hogball', Booking>();
-const FRAMES = new Set(['0', '1', '2', '3', '4', '5']);
+const VARIANTS = { hogball: HOGBALL, drummer: DRUMMER, broccoli: BROCCOLI };
+
+/** The same simulation actor can wear another costume for a particular act. */
+export type PlayerRole = ActorId | keyof typeof VARIANTS;
+
+const PLANS = { ...PERFORMERS, ...VARIANTS };
+const roles = new Map<PlayerRole, Booking>();
+const FRAMES = new Set(['0', '1', '2', '3', '4', '5', '6', '7']);
 
 /** Pose memory belongs to each actor. Compiled motion and skin data are shared. */
-export function booking(actor: ActorId | 'hogball') {
+export function booking(actor: PlayerRole) {
   const known = roles.get(actor);
   if (known) return known;
-  const plan = actor === 'hogball' ? HOGBALL : PERFORMERS[actor];
+  const plan = PLANS[actor];
   if (!plan) throw new Error('No routine for ' + actor);
   const rig = compileRig(playerRig(plan), FRAMES);
   if (!rig.ok)

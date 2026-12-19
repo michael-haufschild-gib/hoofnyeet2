@@ -1,9 +1,18 @@
-import type { ActorId } from '../../sim/content/roster';
+import { hogballKit } from '../halftime/hogball';
+import type { PlayerRole } from './roles';
 import { PARTS } from './directory';
 import type { FuryArt } from '../art';
 
 /** The paper cutouts the puppeteer hangs on an actor's bones. */
-export function wardrobe(art: FuryArt, actor: ActorId) {
+export function wardrobe(art: FuryArt, actor: PlayerRole) {
+  if (actor === 'hogball') return hogballKit(art);
+  if (actor === 'broccoli')
+    return [9, 8].map((i) => art.cutout('bonebroth', i));
+  if (actor === 'drummer')
+    return [
+      ...[8, 9, 10, 11].map((i) => art.cutout('nightshift', i)),
+      ...[2, 3, 1, 7].map((i) => art.cutout('bonebroth', i)),
+    ];
   const row = PARTS.get(actor);
   if (row) return [0, 1, 2, 3].map((i) => art.cutout(row.page, row.offset + i));
   const spares = (i: number) => art.cutout('spares', i);

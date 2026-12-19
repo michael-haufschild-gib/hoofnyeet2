@@ -6,7 +6,9 @@ import { regurgitate } from '../openers/reverse/serving';
 import type { Headliner } from './headliner';
 
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
-const PARTING = 0.155;
+function parting(ev: Knockout) {
+  return ev.actor === 'turkey' && ev.cause === 'return' ? 0.41 : 0.155;
+}
 
 function fragmentSide(ev: Knockout, x: number) {
   if (ev.actor === 'baler' || Math.abs(x) <= 30) return ev.side;
@@ -67,7 +69,7 @@ export function curtainCall(show: Show, ev: Knockout, time: number) {
     view,
     show.stage.world,
   );
-  const delay = held ?? PARTING;
+  const delay = held ?? parting(ev);
   const seated = held !== undefined && ev.actor === 'lobster';
   show.extras.play(
     delay,

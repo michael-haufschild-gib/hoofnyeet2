@@ -91,8 +91,7 @@ function onBowled(show: Show, s: FuryState, ev: Of<'bowled'>) {
 function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   show.cast.contact(show.pony, s, ev);
   const perfect = ev.grade === 'perfect';
-  const where = show.cast.where(ev.uid);
-  const top = where ? where.y - where.h * 0.6 : -ev.y - 120;
+  const top = show.cast.callout(ev.uid) ?? -ev.y - 120;
   const move = ev.source === 'special' && s.meter.special;
   if (ev.kind === 'pinata') {
     show.stage.shake(perfect ? 0.16 : 0.1);

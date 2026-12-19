@@ -336,7 +336,7 @@ export class Gore {
       return true;
     // One startled scramble winds down as it tumbles. No walking on its side.
     if (corpse.age <= 0.58 && !corpse.flung?.still)
-      corpse.player?.flail(0.2 + corpse.age * (3.1 - 2.64 * corpse.age));
+      corpse.player?.tumble(corpse.age, corpse.exit === 'drive');
     if (corpse.flung !== null) return this.stepTumble(corpse, corpse.flung, dt);
     if (corpse.exit === 'lens') return this.stepLens(corpse, dt);
     const pull = corpse.exit === 'drive' ? 500 : GRAVITY * 0.8;

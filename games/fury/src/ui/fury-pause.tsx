@@ -158,10 +158,13 @@ export function FuryPause({
             held={state.perks}
             open={() => setHelp('gear')}
           />
-          <MenuButton className="fury-button" onClick={onRestart}>
-            <TitleGlyph name="restart" />
-            Start this level over
-          </MenuButton>
+          {/* Travel has banked the next level, but the live checkpoint still points back. */}
+          {state.phase !== 'travel' && (
+            <MenuButton className="fury-button" onClick={onRestart}>
+              <TitleGlyph name="restart" />
+              Start this level over
+            </MenuButton>
+          )}
           <MenuButton className="fury-flee" onClick={onQuit}>
             <TitleGlyph name="exit" />
             Flee to the title

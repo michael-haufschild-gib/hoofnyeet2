@@ -166,6 +166,15 @@ test('leaving Midnight for Buttercup drops the dyed textures and only preloads l
   const perks = page.getByRole('region', { name: 'Choose a perk' });
   await perks.locator('button.fury-perk').first().click();
   await expect(perks).toBeHidden();
+  const pause = page.getByRole('button', { name: 'Pause' });
+  const restart = page.getByRole('button', { name: 'Start this level over' });
+  await pause.click();
+  const resumeTrip = page.getByRole('button', { name: 'Back to the violence' });
+  await expect(resumeTrip).toBeVisible();
+  expect((await furyState(page)).phase).toBe('travel');
+  await expect(restart).toHaveCount(0);
+  await resumeTrip.click();
+  await runPlaying(page);
   await seekTick(page, run.end + 240);
   const fade = await tourPictures(page);
   await seekTick(page, run.end + 330);
@@ -175,4 +184,7 @@ test('leaving Midnight for Buttercup drops the dyed textures and only preloads l
     { dyed: false, loaded: [true, true, false] },
     { dyed: false, loaded: [false, true, true] },
   ]);
+  await pause.click();
+  await expect(restart).toBeVisible();
+  expect((await furyState(page)).checkpoint.stop).toBe(12);
 });

@@ -13,13 +13,16 @@ import { layoutOf, noteRenderers, turnPhone } from './fury-probes';
 interface Label {
   text?: string;
   visible: boolean;
-  style?: { fontSize: number };
+  x: number;
+  y: number;
+  context?: unknown;
+  style?: { fontFamily: string; fontSize: number };
   children: Label[];
-  parent: { x: number };
+  parent: Label;
   getBounds(): { left: number; right: number };
 }
 
-/** Read each counter in painted order, including repeated digits. */
+/** Each counter is a run of shared bitmap glyphs, with a separate die-struck coin. */
 async function readout(page: Page) {
   const layout = await layoutOf(page);
   if (!layout) throw new Error('Missing HUD layout');
@@ -31,30 +34,37 @@ async function readout(page: Page) {
     const digits: Label[] = [];
     const visit = (node: Label) => {
       if (!node.visible) return;
-      if (node.style?.fontSize === 44 && node.text) digits.push(node);
+      if (
+        node.style?.fontFamily === 'Ringside' &&
+        node.style.fontSize === 44 &&
+        node.text
+      )
+        digits.push(node);
       node.children.forEach(visit);
     };
     for (const renderer of renderers) visit(renderer.lastObjectRendered);
     const row = (x: number) => {
-      const marks = digits
-        .filter((digit) => digit.parent.x === x)
-        .map((digit) => {
-          const { left, right } = digit.getBounds();
-          return { text: digit.text, left, right };
-        });
-      marks.sort((a, b) => a.left - b.left);
-      const left = Math.min(...marks.map((m) => m.left));
-      const right = Math.max(...marks.map((m) => m.right));
-      return {
-        text: marks.map((m) => m.text).join(''),
-        width: marks.length ? right - left : 0,
-        right,
-      };
+      const figures = digits.find((node) => node.x === x);
+      if (!figures) return { text: '', left: 0, right: 0, width: 0 };
+      const { left, right } = figures.getBounds();
+      return { text: figures.text, left, right, width: right - left };
     };
+    const cash = digits.find((node) => node.x === board.beforePause);
+    const coin = cash?.parent.children.find(
+      (c) =>
+        c.visible &&
+        c.context &&
+        c.y === cash.y &&
+        c.x < cash.x &&
+        c.x > board.beforePause - board.head,
+    );
+    if (!coin) throw new Error('Missing horseshoe beside the coin count');
+    const { left, right } = coin.getBounds();
     return {
       score: row(board.scoreX),
       combo: row(board.comboX),
       coins: row(board.beforePause),
+      stamp: { left, right },
       board,
       ink,
     };
@@ -79,24 +89,29 @@ test('a phone shares repeated figures across rolling score, coins and combo thro
   await context.addInitScript(() => {
     const ink: string[] = [];
     Reflect.set(window, '__scoreInk', ink);
-    const paint: unknown = Reflect.get(
-      CanvasRenderingContext2D.prototype,
-      'fillText',
-    );
-    if (typeof paint !== 'function')
-      throw new Error('Missing canvas lettering');
-    CanvasRenderingContext2D.prototype.fillText = function (...args) {
-      if (this.font.includes('44px') && /^[\d,]+$/.test(args[0]))
-        ink.push(args[0]);
-      Reflect.apply(paint, this, args);
+    const watch = (prototype: CanvasText) => {
+      const paint: unknown = Reflect.get(prototype, 'fillText');
+      if (typeof paint !== 'function')
+        throw new Error('Missing canvas lettering');
+      prototype.fillText = function (...args) {
+        const font = Reflect.get(this, 'font');
+        if (font.includes('68px') && /^[\d,]+$/.test(args[0]))
+          ink.push(args[0]);
+        Reflect.apply(paint, this, args);
+      };
     };
+    watch(CanvasRenderingContext2D.prototype);
+    if (typeof OffscreenCanvasRenderingContext2D !== 'undefined')
+      watch(OffscreenCanvasRenderingContext2D.prototype);
   });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
   await seekTick(page, 2);
   const first = await readout(page);
   expect(first.score.text).toBe('222,222');
-  expect(first.coins.text).toBe('● 111111');
+  expect(first.coins.text).toBe('111111');
+  expect(first.stamp.right - first.stamp.left).toBeGreaterThan(6);
+  expect(first.stamp.right).toBeLessThan(first.coins.left);
   expect(first.coins.right).toBeCloseTo(first.board.beforePause);
   expect(first.combo.text).toBe('');
   await seekTick(page, 4);
@@ -124,8 +139,11 @@ test('a phone shares repeated figures across rolling score, coins and combo thro
   const hot = await readout(page);
   expect(hot.combo.text).toBe('11×');
   expect(hot.combo.width).toBeLessThanOrEqual(hot.board.comboSpace + 0.01);
-  expect(hot.coins.text).toBe('● ' + play.state.tally.coins);
+  expect(hot.coins.text).toBe(String(play.state.tally.coins));
+  expect(hot.stamp.right).toBeLessThan(hot.coins.left);
   expect(hot.coins.right).toBeCloseTo(hot.board.beforePause);
-  expect(hot.coins.width).toBeLessThanOrEqual(hot.board.head + 0.01);
+  expect(hot.coins.right - hot.stamp.left).toBeLessThanOrEqual(
+    hot.board.head + 0.01,
+  );
   expect(hot.ink).toEqual(settled.ink);
 });

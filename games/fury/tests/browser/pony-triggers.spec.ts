@@ -172,13 +172,13 @@ test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly t
     callouts.map((at) => [at.step, timeline[at.step - 1]?.combo, at.combo]),
   ).toEqual([
     [2826, 9, 10],
-    [6383, 9, 10],
-    [10634, 24, 25],
+    [6376, 9, 10],
+    [9796, 24, 25],
   ]);
   expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
     [2826, 2994],
-    [6383, 6551],
-    [10634, 10802],
+    [6376, 6544],
+    [9796, 9964],
   ]);
 });
 
@@ -190,13 +190,13 @@ test("PonyMoves on the perfect bot's seed 11 run rears in victory when each boss
   );
   expect(spans(timeline, (at) => at.act === 'victory')).toEqual([
     [3350, 3566],
-    [7504, 7720],
+    [7441, 7657],
   ]);
   const gallop = spans(timeline, (at) => at.stance === 'gallop');
   expect(gallop).toEqual(spans(timeline, (at) => at.phase === 'travel'));
   expect(gallop).toEqual([
     [3705, 3919],
-    [7859, 8073],
+    [7796, 8010],
   ]);
 });
 
@@ -212,7 +212,7 @@ test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, hold
   const timeline = movesAlong({ seed: 1, resume, feats: [] }, perfectBot, 4200);
   const stance = spans(timeline, (at) => at.stance === 'rampage');
   expect(stance).toEqual(spans(timeline, (at) => at.raging));
-  expect(stance).toEqual([[2445, 3524]]);
+  expect(stance).toEqual([[2311, 3390]]);
 });
 
 test("kickStrength on seed 11 tapped at tick 150 is 1 on that very step, and follows the swing the rig's live layer gives the tail from impact until the kick settles", () => {

@@ -280,9 +280,15 @@ test('after two Suns the painted sky stays bright with cloaked enemies, on impac
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
-  await seekTick(page, 202);
+  const opening = recordFury(
+    { seed: 11, resume: save.run },
+    () => {},
+    (s) => s.tally.hurts > 0,
+  );
+  await seekTick(page, opening.end - 2);
   const state = await furyState(page);
   expect(state.stop).toBe(24);
+  expect(state.enemies.some((e) => !e.crossed)).toBe(true);
   expect(state.muts).toContain('dark');
   expect(state.tally.hurts).toBe(0);
   const layout = await layoutOf(page);

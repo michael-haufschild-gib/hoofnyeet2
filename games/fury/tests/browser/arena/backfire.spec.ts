@@ -17,13 +17,14 @@ test('the flat next door burns into view behind Buttercup and both loaded bosses
   context,
 }) => {
   const seed = 13;
-  const run = createFury({ seed, perks: ['vows', 'long', 'udder'] }).checkpoint;
+  const run = createFury({ seed }).checkpoint;
   run.stop = 19;
   const fight = recordFury(
     { seed, resume: run },
     perfectBot,
     (s) => s.phase === 'boss',
   );
+  expect(fight.state.meter).toMatchObject({ armed: true, weapon: 'nuke' });
   const taps = tapsIn(fight);
   taps.push([fight.end + 24, 'L']);
   await prepare(context, {

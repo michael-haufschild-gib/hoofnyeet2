@@ -304,7 +304,7 @@ for (const [stop, coat] of COATS)
   }, info) => {
     const run = { seed: SEED, stop, tries: 0, perks: [], tally: FRESH_TALLY };
     await open(page, context, SEED, 'Keep kicking', run);
-    const s = await seekThrough(page, 100);
+    const s = await seekThrough(page, 60);
     expect([s.stop, s.phase, coatAt(s.stop)]).toEqual([stop, 'intro', coat]);
     await shoot(page, info, 'coat-' + coat);
   });

@@ -102,6 +102,10 @@ function bribeLabel(deal: PerksProps['bribe'], coins: number) {
     : deal.fresh.length + ' fresh picks';
 }
 
+function bribeClosed(deal: PerksProps['bribe'], coins: number) {
+  return !deal || coins < deal.cost;
+}
+
 function Bribe({
   bribe,
   coins,
@@ -113,7 +117,7 @@ function Bribe({
       <MenuButton
         className="fury-reroll"
         onClick={onReroll}
-        disabled={!bribe || coins < bribe.cost}
+        disabled={bribeClosed(bribe, coins)}
         aria-describedby="fury-wallet"
       >
         <i key={rerolls} aria-hidden="true" data-paid={rerolls > 0} />
@@ -157,7 +161,11 @@ export function FuryPerks(props: PerksProps) {
   const opening = rank?.level === 1 && props.rerolls === 0;
   const counter = useRef<HTMLElement>(null);
   const choose = useTrayChoice(props);
-  useLayoutEffect(() => counter.current?.focus({ preventScroll: true }), []);
+  // When the last bribe disables the focused button, Tab should start at the new cards.
+  const closed = bribeClosed(props.bribe, props.coins);
+  useLayoutEffect(() => {
+    counter.current?.focus({ preventScroll: true });
+  }, [closed]);
   return (
     <section
       ref={counter}

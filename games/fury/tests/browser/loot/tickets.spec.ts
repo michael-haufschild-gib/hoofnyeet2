@@ -123,9 +123,11 @@ test('the last bribe advertises one new prize and the corpse cannot charge a sec
   const cards = prizes.locator('button.fury-perk');
   const before = await cards.allTextContents();
   expect(before).toHaveLength(4);
+  await bribe.focus();
   await bribe.tap();
   const shut = prizes.getByRole('button', { name: /Picked clean/ });
   await expect(shut).toBeDisabled();
+  await expect(prizes).toBeFocused();
   const after = await cards.allTextContents();
   expect(after.slice(1)).toEqual(before.slice(1));
   expect(before).not.toContain(after[0]);

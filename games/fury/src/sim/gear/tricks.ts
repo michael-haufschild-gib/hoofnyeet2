@@ -109,6 +109,7 @@ export function noteKick(s: FuryState, side: Side, grade: Grade) {
   if (!trick) return;
   if (trick !== 'scissor') s.tape.length = 0;
   s.tally.tricks += 1;
+  if (s.gadgets.length) s.crewAt = Math.max(s.crewAt ?? 0, s.time + 1.3);
   s.events.push({ type: 'trick', id: trick, side });
   FIRE[trick](s, side);
   stokeRage(s, 0.03);

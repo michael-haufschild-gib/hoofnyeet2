@@ -436,6 +436,8 @@ export interface FuryState {
   gadgets: Gadget[];
   /** A planted kick directs the machines down that lane for one beat. */
   orders?: { side: Side; until: number };
+  /** Next time any offensive machine may take the stage, including after a trick. */
+  crewAt?: number;
   freezer?: Freezer;
   strikes: Strike[];
   /** Ways the current world has got worse. */

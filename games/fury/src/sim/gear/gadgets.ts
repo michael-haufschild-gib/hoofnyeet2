@@ -15,13 +15,13 @@ import type { Enemy, FuryState, Gadget, Missile, Side } from '../types/types';
 
 /** Beats between firings at each level. */
 const PERIOD: Record<GadgetId, readonly [number, number, number]> = {
-  beans: [10, 8, 6],
-  sheepish: [14, 11, 8],
-  cod: [8, 6, 5],
-  coil: [7, 5, 4],
+  beans: [36, 32, 28],
+  sheepish: [40, 36, 32],
+  cod: [36, 32, 28],
+  coil: [38, 34, 30],
   honk: [24, 18, 12],
-  fridge: [18, 15, 12],
-  frog: [14, 11, 8],
+  fridge: [44, 40, 36],
+  frog: [40, 36, 32],
 };
 
 /** Seconds something dropped from the sky takes to land. */
@@ -42,7 +42,7 @@ export function gadgetsFor(perks: readonly PerkId[]): Gadget[] {
       out.push({
         id,
         level: Math.min(GADGET_LEVELS, level),
-        next: 2 + out.length * 0.9,
+        next: id === 'honk' ? 2 : 5 + out.length * 0.3,
       });
   }
   return out;
@@ -52,7 +52,8 @@ export function gadgetsFor(perks: readonly PerkId[]): Gadget[] {
 export function installGadget(s: FuryState, id: GadgetId) {
   const held = s.gadgets.find((gadget) => gadget.id === id);
   if (held) held.level = Math.min(GADGET_LEVELS, held.level + 1);
-  else s.gadgets.push({ id, level: 1, next: s.time });
+  else
+    s.gadgets.push({ id, level: 1, next: id === 'honk' ? s.time : s.time + 5 });
 }
 
 /** Prey between two distances, nearest first. */
@@ -160,7 +161,7 @@ function dropFridge(s: FuryState, g: Gadget) {
     land,
     next: land + OPEN_DOOR,
     until: land + 1.6 + g.level * 0.4,
-    ammo: g.level + Math.min(2, Math.floor(s.stop / 12)),
+    ammo: g.level === GADGET_LEVELS ? 2 : 1,
   };
   announce(s, g, side, side * d, DROP_TIME);
   return true;
@@ -210,18 +211,41 @@ function landStrikes(s: FuryState) {
   }
 }
 
-/** Fires every machine that is due and lands whatever is already falling. */
+/** Seconds between offensive assists across the whole rack, even with every upgrade. */
+export const CREW_INTERVAL = 8;
+
+function waiting(s: FuryState) {
+  let first: Gadget | undefined;
+  for (const g of s.gadgets) {
+    if (g.id === 'honk' || s.time < g.next) continue;
+    if (!first || first.next > g.next) first = g;
+  }
+  return first;
+}
+
+function buttercupBusy(s: FuryState) {
+  const m = s.meter;
+  return (
+    m.special ||
+    m.guard ||
+    m.detonationTick !== undefined ||
+    s.time < m.sweep.until
+  );
+}
+
+/** Let committed attacks land. The oldest ready helper gets first refusal in a gap. */
 export function stepGadgets(s: FuryState) {
   landStrikes(s);
   if (s.orders && s.time >= s.orders.until) delete s.orders;
   runFreezer(s);
   if (s.phase !== 'wave' && s.phase !== 'boss') return;
-  for (const gadget of s.gadgets) {
-    const fire = FIRE[gadget.id];
-    if (!fire || s.time < gadget.next) continue;
-    const beats = fire(s, gadget) ? gadgetPeriod(gadget) : 1;
-    gadget.next = nextBeat(s.grid, s.time + (beats - 0.5) * s.grid.beat);
-  }
+  if (s.time < (s.crewAt ?? 0) || buttercupBusy(s)) return;
+  const g = waiting(s);
+  if (!g) return;
+  const fired = FIRE[g.id]?.(s, g);
+  const beats = fired ? gadgetPeriod(g) : 1;
+  g.next = nextBeat(s.grid, s.time + (beats - 0.5) * s.grid.beat);
+  if (fired) s.crewAt = nextBeat(s.grid, s.time + CREW_INTERVAL);
 }
 
 /** The guard goose takes a bite meant for the pony. True when it did. */

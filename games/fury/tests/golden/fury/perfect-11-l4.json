@@ -2,21 +2,37 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 23,
+    "rules": 24,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 23,
-      "from": 22,
-      "reason": "Reserve all five hits until the attack and its trailing cover resolve. Keep an unspent move for the next real threat and prevent spending after the round's last kill.",
+      "rules": 24,
+      "from": 23,
+      "reason": "Keep Buttercup’s kicks and tricks in charge. Give offensive helpers one shared interval, take away stackable reloads and keep crew explosions off the front row.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 22,
+        "baselineRules": 23,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.83,
+            "lo": 0.84,
+            "hi": 0.93
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.825,
+            "lo": 0.835,
+            "hi": 0.925
+          }
+        ]
       }
     }
   },

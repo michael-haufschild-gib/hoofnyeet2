@@ -141,7 +141,7 @@ void test('a late checkpoint from before recruitment restores every past helper 
   assert.deepEqual(s.checkpoint.perks, ['magnet', 'coil', 'coil', 'helmet']);
 });
 
-void test('a planted kick winds the next offensive machine by one beat without spending guard goose', () => {
+void test('a planted kick aims the next assist without accelerating either machine or spending the guard goose', () => {
   const s = createFury({ seed: 2, perks: ['honk', 'coil', 'frog'] });
   s.stop = 16;
   s.grid.beat = 0.5;
@@ -155,7 +155,7 @@ void test('a planted kick winds the next offensive machine by one beat without s
   resolveTap(s, -1);
   assert.deepEqual(
     s.gadgets.map((g) => g.next),
-    [1, 4, 1.5],
+    [1, 4, 2],
   );
   assert.equal(s.orders?.side, -1);
   later(s, 0.5);

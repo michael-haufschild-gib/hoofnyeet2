@@ -1,8 +1,7 @@
 import { planted } from '../combat/carry';
-import { nextBeat } from '../combat/paths';
 import { bystander, rampage } from '../combat/slay';
 import { REACH } from '../tuning';
-import type { Enemy, FuryState, Gadget, Side } from '../types/types';
+import type { Enemy, FuryState, Side } from '../types/types';
 import type { GadgetId, PerkId } from '../types/perk-ids';
 
 // The advance party gets another hand every six stops. Buying their gear
@@ -54,16 +53,8 @@ export function directedLane(s: FuryState): Side | 0 {
   return s.orders && s.time < s.orders.until ? s.orders.side : 0;
 }
 
-/** Actual timing earns a beat off one reload, even during a string of free PERFECTs. */
+/** A clean kick can aim a pending assist. It never shortens a reload. */
 export function sendOrder(s: FuryState, first: Enemy) {
   if (!s.gadgets.length || !planted(s, first)) return;
-  const { beat } = s.grid;
-  s.orders = { side: first.side, until: s.time + beat };
-  const due = nextBeat(s.grid, s.time + 0.08);
-  let next: Gadget | null = null;
-  for (const hand of s.gadgets) {
-    if (hand.id === 'honk' || hand.next <= due) continue;
-    if (!next || next.next > hand.next) next = hand;
-  }
-  if (next) next.next = Math.max(due, next.next - beat);
+  s.orders = { side: first.side, until: s.time + s.grid.beat };
 }

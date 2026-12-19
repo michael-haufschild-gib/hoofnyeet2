@@ -58,7 +58,8 @@ function bowl(s: FuryState, m: Missile, e: Enemy) {
   m.pierce -= 1;
   if (e.kind === 'bomber') {
     slay(s, e, cause, 'perfect', m.chain);
-    explode(s, m.side, e.d, BLAST);
+    const crew = cause === 'gas' || cause === 'gadget';
+    explode(s, m.side, e.d, BLAST, true, crew ? 'gadget' : 'blast');
     return;
   }
   wound(s, e, damage, cause, 'perfect', m.chain);

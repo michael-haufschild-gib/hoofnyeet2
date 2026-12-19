@@ -139,3 +139,33 @@ void test('a reseek whose track is no longer decoded leaves no track, so the nex
     [2, 0.52, 1],
   );
 });
+
+void test('a finished music fade releases its handler while a reseek under the same key stays live', async () => {
+  const { page, context, applier, plan } = await band();
+  const first = plan(tune, -0.5, -0.5);
+  applier.music(first);
+  page.frame(1600);
+  applier.reseek(first);
+  page.frame(1630);
+  assert.equal(context.finish(), 1);
+  assert.equal(context.started[0]?.onended, null);
+  assert.equal(applier.count('music'), 1);
+  assert.equal(applier.music(first), 'kept');
+  applier.music(null);
+  page.frame(2150);
+  assert.equal(context.finish(), 1);
+  assert.equal(context.started[1]?.onended, null);
+  assert.equal(applier.count('music'), 0);
+  assert.equal(applier.music(first), 'started');
+});
+
+void test('a source ending before its next music cue lets that same cue restart the track', async () => {
+  const { page, context, applier, plan } = await band();
+  const first = plan(tune, -0.5, -0.5);
+  assert.equal(applier.music(first), 'started');
+  context.started[0]?.stop(context.currentTime);
+  page.frame(1510);
+  assert.equal(context.finish(), 1);
+  assert.equal(applier.music(first), 'started');
+  assert.equal(context.started.length, 2);
+});

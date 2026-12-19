@@ -200,7 +200,10 @@ export class Applier<Sound extends string = string> {
     source.connect(gain);
     gain.connect(this.mixer.input(plan.bus));
     const voice: Voice = { plan, origin, source, gain, startS, life: 'live' };
-    source.onended = () => this.ended(voice);
+    // Short cues keep their deduplication window. Music only needs its key
+    // while playing, and a whole decoded track can outlive the fade here.
+    source.onended = () =>
+      this.ended(voice, origin === 'music' ? plan.key : undefined);
     source.start(startS, this.offset(plan, startS));
     this.voices.set(plan.key, voice);
     if (origin === 'music') this.track = voice;
@@ -320,11 +323,8 @@ export class Applier<Sound extends string = string> {
 
   /** Stops a voice that has not started, disconnects it and forgets its key, taking back its duck alone. */
   private drop(key: string, voice: Voice): void {
-    voice.source.onended = null;
     voice.source.stop(this.context.currentTime);
-    this.ended(voice);
-    if (this.voices.get(key) === voice) this.voices.delete(key);
-    if (this.track === voice) this.track = null;
+    this.ended(voice, key);
     if (voice.plan.duck !== undefined) this.mixer.duck(this.ducks());
   }
 
@@ -339,7 +339,11 @@ export class Applier<Sound extends string = string> {
     return ducks;
   }
 
-  private ended(voice: Voice): void {
+  private ended(voice: Voice, forget: string | undefined): void {
+    voice.source.onended = null;
+    if (this.track === voice) this.track = null;
+    if (forget !== undefined && this.voices.get(forget) === voice)
+      this.voices.delete(forget);
     voice.source.disconnect();
     voice.gain.disconnect();
     voice.life = 'done';

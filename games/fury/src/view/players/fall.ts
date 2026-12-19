@@ -172,3 +172,26 @@ export function flungActor(remains: Remains) {
   sprite.rotation = remains.rotation ?? 0;
   return sprite;
 }
+
+/** A camera hit grows clear of the fight before its full-size smack. */
+export function flyToGlass(
+  corpse: Pick<Corpse, 'sprite' | 'age' | 'base' | 'spin' | 'margin'>,
+  dt: number,
+  span: number,
+  sky: number,
+) {
+  const sprite = corpse.sprite;
+  const k = Math.min(1, corpse.age / 0.3);
+  // It leaves the fight at its own size and only swells once it is clear.
+  const late = Math.max(0, (k - 0.35) / 0.65);
+  const grow = corpse.base * (1 + late * late * 3.6);
+  sprite.scale.set(Math.sign(sprite.scale.x) * grow, grow);
+  sprite.alpha = 1 - 0.6 * late * late;
+  // Give a widening silhouette its own side of the glass. A centred
+  // severed head still comes straight down the middle.
+  const edge = Math.min(span * 0.9, corpse.margin * 1.6);
+  sprite.x += (Math.sign(sprite.x) * edge - sprite.x) * Math.min(1, dt * 7);
+  sprite.y += (-sky * 0.7 - sprite.y) * Math.min(1, dt * 16);
+  sprite.rotation += corpse.spin * dt * 0.5;
+  return k >= 1;
+}

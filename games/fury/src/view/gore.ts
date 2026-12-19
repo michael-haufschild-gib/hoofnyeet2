@@ -22,6 +22,7 @@ import {
   type Corpse,
   type Exit,
   flungActor,
+  flyToGlass,
   type Remains,
 } from './players/fall';
 import type { Flung } from './pony/tumble';
@@ -272,19 +273,9 @@ export class Gore {
     sprite.alpha = Math.min(1, bit.life * 2.5);
   }
 
-  private stepLens(corpse: Corpse, dt: number) {
-    const sprite = corpse.sprite;
-    const k = Math.min(1, corpse.age / 0.3);
-    // It leaves the fight at its own size and only swells once it is clear.
-    const late = Math.max(0, (k - 0.35) / 0.65);
-    const grow = corpse.base * (1 + late * late * 3.6);
-    sprite.scale.set(Math.sign(sprite.scale.x) * grow, grow);
-    sprite.alpha = 1 - 0.6 * late * late;
-    sprite.x += (sprite.x * 0.5 - sprite.x) * Math.min(1, dt * 7);
-    sprite.y += (-this.sky * 0.66 - sprite.y) * Math.min(1, dt * 16);
-    sprite.rotation += corpse.spin * dt * 0.5;
-    if (k < 1) return false;
-    this.onSmack(sprite.x, sprite.y, corpse.blood);
+  private stepLens(corpse: Corpse, dt: number, span: number) {
+    if (!flyToGlass(corpse, dt, span, this.sky)) return false;
+    this.onSmack(corpse.sprite.x, corpse.sprite.y, corpse.blood);
     return true;
   }
 
@@ -331,7 +322,7 @@ export class Gore {
     if (corpse.age <= 0.58 && !corpse.flung?.still)
       corpse.player?.tumble(corpse.age, corpse.exit === 'drive');
     if (corpse.flung !== null) return this.stepTumble(corpse, corpse.flung, dt);
-    if (corpse.exit === 'lens') return this.stepLens(corpse, dt);
+    if (corpse.exit === 'lens') return this.stepLens(corpse, dt, span);
     const pull = corpse.exit === 'drive' ? 500 : GRAVITY * 0.8;
     corpse.vy += pull * this.gravity * dt;
     sprite.x += corpse.vx * dt;

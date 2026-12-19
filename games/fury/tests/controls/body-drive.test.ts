@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { theatre } from '../support/theatre';
 import { marchingSheep } from '../combat/entrants';
 import { fenceSeats, standsLayout } from './stand-fixture';
 import { laneDepth } from '../../src/view/players/runway';
 import { Player } from '../../src/view/players/player';
-import type { Remains } from '../../src/view/players/fall';
+import {
+  flungActor,
+  flyToGlass,
+  type Remains,
+} from '../../src/view/players/fall';
 
 void test('a real sheep and two fresh victims travel together down the bent phone lane and retire without occupying the next bank', async (t) => {
   const { s, art, stage, row, play } = await fenceSeats(t, 5);
@@ -95,4 +100,64 @@ void test('a fresh world releases the cast in flight on the right and retires th
     [false, false],
   );
   assert.equal(sprite.view.destroyed, true);
+});
+
+void test('a platter flies past the jumping pony on either side and fills the camera before one impact', async (t) => {
+  const art = theatre(t);
+  await art.prepareActors(['platter']);
+  for (const side of [-1, 1]) {
+    const { view: sprite } = new Player('platter', art);
+    t.after(() => sprite.destroy({ children: true }));
+    sprite.position.set(side * 212, -64);
+    sprite.scale.set(-side * 1.5, 1.5);
+    const body = { sprite, spin: side * 16.14, base: 1.5, margin: 249, age: 0 };
+    const { span, ground, zoom } = standsLayout(568, 320);
+    const step = (time: number) => {
+      body.age = time;
+      return flyToGlass(body, 1 / 30, span, ground / zoom);
+    };
+    for (let frame = 1; frame <= 8; frame++) {
+      assert.equal(step(frame / 30), false);
+    }
+    assert.ok(side * sprite.x > 320 && side * sprite.x < span);
+    assert.ok(sprite.y < -225);
+    assert.equal(Math.sign(sprite.scale.x), -side);
+    assert.ok(sprite.scale.y > 5 && sprite.alpha > 0.57);
+    assert.equal(step(0.3), true);
+    assert.ok(Math.abs(sprite.scale.y - 6.9) < 0.001);
+    assert.ok(Math.abs(sprite.alpha - 0.4) < 0.001);
+  }
+});
+
+void test('a centred head and two side impacts keep distinct landing spots on narrow glass', async (t) => {
+  const art = theatre(t);
+  await art.prepareCommon();
+  const { span, zoom, ground } = standsLayout(320, 568);
+  for (const x of [0, 162, 400]) {
+    const height = x === 400 ? 150 : 46;
+    const sprite = flungActor({
+      texture: art.common('sprites/ghost-head'),
+      x,
+      y: -90,
+      width: height,
+      height,
+      flip: 1,
+      blood: 0x9fe8ff,
+    });
+    t.after(() => sprite.destroy());
+    const body = {
+      sprite,
+      spin: 12,
+      base: sprite.scale.y,
+      margin: height * 1.5 + 24,
+      age: 0,
+    };
+    for (let frame = 1; frame <= 5; frame++) {
+      body.age = frame / 15;
+      assert.equal(flyToGlass(body, 1 / 15, span, ground / zoom), frame === 5);
+    }
+    if (x === 0) assert.equal(sprite.x, 0);
+    else if (x === 162) assert.ok(sprite.x > 125 && sprite.x < 180);
+    else assert.ok(sprite.x > 240 && sprite.x < span);
+  }
 });

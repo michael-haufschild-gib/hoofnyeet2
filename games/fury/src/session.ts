@@ -151,7 +151,9 @@ export class FurySession {
       const at = toUnit(stage.layout, x, y);
       const fit = Math.min(1, (stage.layout.width / stage.layout.height) * 1.3);
       const out = (at.x < 0.5 ? -1 : 1) * (0.16 + roll() * 0.2);
-      const sx = Math.max(0.06, Math.min(0.94, at.x + out));
+      // A body arriving near the rim still needs room for the outward spray.
+      const launch = Math.max(0.38, Math.min(0.62, at.x));
+      const sx = Math.max(0.06, Math.min(0.94, launch + out));
       const size = (0.075 + roll() * 0.05) * fit;
       const lane = stage.layout.lane / stage.layout.height;
       const room = Math.max(0.04, lane - size * 1.2 - 0.1);

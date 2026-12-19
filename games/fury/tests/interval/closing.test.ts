@@ -261,3 +261,35 @@ void test('forty prizes erupt through Riverdance below the scoreboard and releas
   assert.equal(prizes.filter((p) => p.destroyed).length, 40);
   assert.equal(stage.world.getChildIndex(stage.actors), 0);
 });
+
+void test('the knockout payout unfolds between the score and perk row at every tick through the coin transfer', (t) => {
+  letteringCanvas(t);
+  const { s, purse, after } = knockOutJaws();
+  t.after(() => purse.destroy({ children: true }));
+  const screens = [
+    standsLayout(320, 568),
+    standsLayout(568, 320),
+    standsLayout(1280, 720),
+  ];
+  after(81);
+  for (let tick = 82; tick <= 112; tick++) {
+    after(1);
+    for (const layout of screens) {
+      const { board, ui } = layout;
+      assert.equal(purse.present(s, layout), true);
+      const bounds = purse.getBounds();
+      assert.ok(
+        bounds.minY >= board.numbersY + 13 * ui,
+        `score row at tick ${tick}: ${bounds.minY}`,
+      );
+      assert.ok(
+        bounds.maxY <= board.statusY - 12 * ui,
+        `perk row at tick ${tick}: ${bounds.maxY}`,
+      );
+      assert.ok(
+        bounds.minX >= board.left - ui && bounds.maxX <= board.beforePause,
+      );
+    }
+  }
+  assert.equal(purse.alpha, 1);
+});

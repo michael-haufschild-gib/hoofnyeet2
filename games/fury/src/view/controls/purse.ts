@@ -88,9 +88,12 @@ export class FightPurse extends Container {
     if (layout !== this.layout) this.typeset(layout);
     const pull = 1 - ease.outCubic((age - 0.68) / 0.2);
     this.alpha = 1 - pull;
-    this.position.y = pull * 72 * layout.ui;
+    // Stamp into the vacant gauges without sliding through the player's gear.
+    this.pivot.y = layout.board.gaugeY;
+    this.y = this.pivot.y;
+    this.scale.y = 1 - 0.74 * pull;
     this.medal.scale.x = this.medal.scale.y * Math.cos(pull * Math.PI * 2);
-    this.payout.rotation = -0.03 + pull * 0.21;
+    this.payout.rotation = pull * 0.095;
     return true;
   }
 }

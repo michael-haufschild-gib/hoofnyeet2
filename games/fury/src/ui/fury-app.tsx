@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -24,6 +25,7 @@ import {
   prepareTrip,
   startFury,
 } from '../game';
+import { wireFuryPad } from '../input';
 import { FURY_SAVE, type FurySave } from '../save/save';
 import type { FuryState } from '../sim/types/types';
 import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
@@ -214,6 +216,10 @@ function FuryPage({ host }: { host: Host }) {
   const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
   const playback = useSignal(current?.audio.menu.status ?? null);
   const starting = useRef(false);
+  const bindPad = useCallback(
+    (root: HTMLElement | null) => wireFuryPad(host.platform.input, root),
+    [host],
+  );
   const { select, launch, release } = useTitlePlan(
     host,
     screen.kind === 'title' ? current : null,
@@ -237,7 +243,7 @@ function FuryPage({ host }: { host: Host }) {
   };
   return (
     <ButtonAudio value={audio.menu}>
-      <main className="fury">
+      <main className="fury" ref={bindPad}>
         {screen.kind === 'run' ? (
           <RunPage host={host} screen={screen} onQuit={quit} />
         ) : screen.kind === 'failed' ? (

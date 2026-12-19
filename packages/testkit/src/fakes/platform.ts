@@ -43,6 +43,33 @@ export interface FakeActionMap {
 
 /** The platform's input fake: FakeInput plus the map the code under test bound. */
 export class FakePlatformInput extends FakeInput<Json> {
+  private screen?: (pressed: number) => boolean;
+  private held = 0;
+
+  /** The latest page screen gets first refusal, including before and after a run. */
+  onPad(screen: (pressed: number) => boolean): () => void {
+    this.screen = screen;
+    return () => {
+      if (this.screen === screen) this.screen = undefined;
+    };
+  }
+
+  /** Sample a standard controller without activating the page as a keyboard or pointer would. */
+  samplePad(down: readonly number[], atMs: number): void {
+    let mask = 0;
+    for (const button of down)
+      if (button >= 0 && button < 17) mask |= 1 << button;
+    const edges = mask & ~this.held;
+    this.held = mask;
+    if (!edges || this.screen?.(edges)) return;
+    const mapped = this.map?.pad;
+    for (let button = 0; button < 17; button++) {
+      const action = mapped?.[button];
+      if (action !== undefined && (edges & (1 << button)) !== 0)
+        this.actions.emit(action, atMs);
+    }
+  }
+
   /** The map bound last; null before any bind(). */
   map: FakeActionMap | null = null;
 

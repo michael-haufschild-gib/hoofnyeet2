@@ -23,6 +23,8 @@ const MOVES = [
     action: 'Kick left',
     arrow: '←',
     key: 'A',
+    pad: 'LB / L1',
+    position: 'Left shoulder',
     mouse: 'Left click',
   },
   {
@@ -30,6 +32,8 @@ const MOVES = [
     action: 'Both sides',
     arrow: '↑',
     key: 'W',
+    pad: 'A / ✕',
+    position: 'Bottom face',
     mouse: 'Wheel click',
   },
   {
@@ -37,6 +41,8 @@ const MOVES = [
     action: 'Kick right',
     arrow: '→',
     key: 'S',
+    pad: 'RB / R1',
+    position: 'Right shoulder',
     mouse: 'Right click',
   },
 ];
@@ -44,12 +50,14 @@ const MOVES = [
 function MoveLegend({ desktop }: { desktop: boolean }) {
   return (
     <ul className={desktop ? 'fury-bindings' : 'fury-bindings fury-thumbs'}>
-      {MOVES.map(({ name, action, arrow, key, mouse }) => (
+      {MOVES.map(({ name, action, arrow, key, mouse, pad, position }) => (
         <li key={name} data-move={name}>
           <h3>{name}</h3>
           <p>{action}</p>
           {desktop && (
             <>
+              <span className="fury-pad-only fury-pad-key">{pad}</span>
+              <span className="fury-pad-only">{position}</span>
               <div className="fury-keys">
                 <kbd>{arrow}</kbd>
                 <kbd>{key}</kbd>
@@ -82,6 +90,15 @@ interface ControlsProps extends HelpProps {
 interface PosterProps extends ControlsProps {
   title: 'Controls' | 'Madness' | 'Gear';
   children: ReactNode;
+}
+
+function DesktopHint() {
+  return (
+    <small aria-hidden="true">
+      <span className="fury-key-only">Enter / Space</span>
+      <span className="fury-pad-only">Bottom face button</span>
+    </small>
+  );
 }
 
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
@@ -125,9 +142,7 @@ function Poster({
       aria-keyshortcuts="Enter Space"
     >
       {onPlay ? 'Play' : 'Back'}
-      {title !== 'Gear' && device === 'desktop' && (
-        <small aria-hidden="true">Enter / Space</small>
-      )}
+      {title !== 'Gear' && device === 'desktop' && <DesktopHint />}
     </MenuButton>
   );
   return (
@@ -176,9 +191,18 @@ export function FuryControls(props: ControlsProps) {
   return (
     <Poster title="Controls" {...props}>
       <p className="fury-method">
-        {desktop
-          ? 'Arrow keys, A W S or mouse buttons.'
-          : 'Tap either side. Or both, you animal.'}
+        {desktop ? (
+          <>
+            <span className="fury-key-only">
+              Arrow keys, A W S or mouse buttons.
+            </span>
+            <span className="fury-pad-only">
+              D-pad to move. Right face to go back. Start to pause.
+            </span>
+          </>
+        ) : (
+          'Tap either side. Or both, you animal.'
+        )}
       </p>
       <MoveLegend desktop={desktop} />
       <p className="fury-charge-tip">

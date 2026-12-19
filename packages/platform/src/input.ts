@@ -17,6 +17,7 @@ import {
   COMMAND_KEYS,
   zoneAt,
 } from './actions.ts';
+import type { BindPad, PadScreen } from './pad.ts';
 import { Listeners } from './listeners.ts';
 import { isControl, ownsKey, usesNativeArrow } from './targets.ts';
 
@@ -27,6 +28,12 @@ export interface PlatformInput extends InputPort<Json> {
    * (none at first: nothing presses an action). Throws as bindMap does.
    */
   bind(map: ActionMap<Json>): void;
+  /**
+   * Watch the standard gamepad even between runs. The low 17 bits are
+   * newly pressed buttons by index across all pads. Return true to
+   * consume this frame before gameplay. The latest screen owns the pad.
+   */
+  onPad(screen: PadScreen): () => void;
 }
 
 /** The fields of a keydown the input reads. */
@@ -107,14 +114,13 @@ export class WebInput implements PlatformInput {
   private readonly pauses = new Listeners<[]>('pause listeners');
   private readonly viewport: ViewportPort;
   private readonly capture: Capture;
-  private readonly rebound: (map: BoundMap) => void;
+  private readonly rebound: BindPad;
+  private screen?: PadScreen;
+  private readonly keyStamps = new Map<Json, number>();
+  private readonly padStamps = new Map<Json, number>();
 
   /** Input whose zones lay out on `viewport`; `rebound` hears each newly bound map. */
-  constructor(
-    viewport: ViewportPort,
-    capture: Capture,
-    rebound: (map: BoundMap) => void,
-  ) {
+  constructor(viewport: ViewportPort, capture: Capture, rebound: BindPad) {
     this.viewport = viewport;
     this.capture = capture;
     this.rebound = rebound;
@@ -122,12 +128,24 @@ export class WebInput implements PlatformInput {
 
   bind(map: ActionMap<Json>): void {
     this.bound = bindMap(map);
+    this.keyStamps.clear();
+    this.padStamps.clear();
     if (
       this.bound.zones.length === 0 &&
       Object.keys(this.bound.mouse).length === 0
     )
       this.releasePointers();
-    this.rebound(this.bound);
+    this.rebound(this.bound, this.screen);
+  }
+
+  onPad(screen: PadScreen): () => void {
+    this.screen = screen;
+    this.rebound(this.bound, screen);
+    return () => {
+      if (this.screen !== screen) return;
+      this.screen = undefined;
+      this.rebound(this.bound);
+    };
   }
 
   onGesture(fn: (kind: GestureKind) => void): () => void {
@@ -146,7 +164,24 @@ export class WebInput implements PlatformInput {
 
   /** Presses `action` at `eventMs` (a gamepad button, for one). */
   press(action: Json, eventMs: number): void {
-    this.actions.emit(action, eventMs);
+    this.pressOnce(action, eventMs, this.padStamps, this.keyStamps);
+  }
+
+  /** Match controller mirrors only at an identical stamp, never debounce a real rapid kick. */
+  private pressOnce(
+    action: Json,
+    ms: number,
+    source: Map<Json, number>,
+    other: Map<Json, number>,
+  ) {
+    if (this.screen && this.bound.pad.length > 0) {
+      if (other.get(action) === ms) {
+        other.delete(action);
+        return;
+      }
+      source.set(action, ms);
+    }
+    this.actions.emit(action, ms);
   }
 
   onPause(fn: () => void): () => void {
@@ -174,7 +209,13 @@ export class WebInput implements PlatformInput {
     if (event.repeat || this.keys.has(event.code)) return;
     this.keys.add(event.code);
     if (pauses) this.pauses.emit();
-    else this.actions.emit(keys.get(event.code) ?? null, event.timeStamp);
+    else
+      this.pressOnce(
+        keys.get(event.code) ?? null,
+        event.timeStamp,
+        this.keyStamps,
+        this.padStamps,
+      );
   }
 
   /**
@@ -244,6 +285,8 @@ export class WebInput implements PlatformInput {
   /** Lets go of every key and pointer held, as when the window loses focus. */
   clear(): void {
     this.keys.clear();
+    this.keyStamps.clear();
+    this.padStamps.clear();
     this.releasePointers();
   }
 

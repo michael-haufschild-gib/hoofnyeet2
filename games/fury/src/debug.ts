@@ -97,6 +97,7 @@ function heldInput(input: PlatformInput, frames: HeldFrames): PlatformInput {
         fn(action, frames.stamp(eventMs)),
       ),
     onPause: (fn) => input.onPause(fn),
+    onPad: (fn) => input.onPad(fn),
   };
 }
 

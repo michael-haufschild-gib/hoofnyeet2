@@ -68,7 +68,11 @@ function MixerButton({
       onKeyDown={(event) => rememberKey(event, unlock, waiting)}
       onClick={(event) => {
         const source = event.detail > 0 ? 'pointer' : 'key';
-        const enable = waiting || unlock.current === source;
+        // A controller can change the saved mix while the browser still requires a tap.
+        const controller =
+          !event.isTrusted &&
+          event.currentTarget.closest('[data-kiln-pad]') !== null;
+        const enable = !controller && (waiting || unlock.current === source);
         clear();
         onToggle(part, enable);
       }}

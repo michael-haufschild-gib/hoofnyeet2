@@ -159,7 +159,8 @@
   padding: 0.55rem 0 0.85rem;
 }
 
-.fury-keys kbd {
+.fury-keys kbd,
+.fury-pad-key {
   display: grid;
   place-items: center;
   width: clamp(1.25rem, 6.7vw, 3rem);
@@ -173,6 +174,32 @@
     inset 0 -0.12em 0 #d3a889,
     0 0.11em 0 var(--ink);
   font: 400 clamp(0.93rem, 5.1vw, 2rem) / 1 var(--display);
+}
+
+.fury-pad-only,
+[data-kiln-pad] .fury-key-only,
+[data-kiln-pad] .fury-keys,
+[data-kiln-pad] .fury-click {
+  display: none;
+}
+
+[data-kiln-pad] .fury-pad-only {
+  display: inline;
+}
+
+[data-kiln-pad] .fury-pad-key {
+  display: grid;
+  width: auto;
+  min-width: 3.25em;
+  aspect-ratio: auto;
+  margin-block: 0.35em 0.48em;
+  padding: 0.26em 0.35em 0.37em;
+  white-space: nowrap;
+  font-size: clamp(1rem, min(4.4vw, 5.4vh), 1.86rem);
+}
+
+[data-kiln-pad] [data-move='SPECIAL'] .fury-pad-key {
+  border-radius: 3em;
 }
 
 .fury-keys kbd:first-child {

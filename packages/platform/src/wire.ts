@@ -110,7 +110,14 @@ function styleContainer(container: InputContainer, scope: Scope): void {
 /** Window listeners: every gesture first (capture phase), then keys after the page's own handlers. */
 function wireWindow(page: InputPage, input: WebInput, scope: Scope): void {
   const gestures = GESTURES.map(
-    (kind) => [kind, () => input.gesture(kind)] as const,
+    (kind) =>
+      [
+        kind,
+        (event: Event) => {
+          // A screen can call button.click() from a gamepad sample. It grants no browser activation.
+          if (kind !== 'click' || event.isTrusted) input.gesture(kind);
+        },
+      ] as const,
   );
   const keyDown = (event: KeyboardEvent) => input.keyDown(event);
   const keyUp = (event: KeyboardEvent) => input.keyUp(event.code);
@@ -179,7 +186,7 @@ export function webInput(
   scope: Scope,
 ): WebInput {
   const press = (action: Json, eventMs: number) => input.press(action, eventMs);
-  const pad = webPad(page, ports.frames, press, scope);
+  const pad = webPad(page, ports.frames, press, scope, ports.lifecycle);
   const input = new WebInput(ports.viewport, captureOf(container), pad);
   styleContainer(container, scope);
   wireWindow(page, input, scope);

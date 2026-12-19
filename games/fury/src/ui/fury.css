@@ -48,6 +48,15 @@
   height: 100%;
 }
 
+.fury[data-kiln-pad] button:focus {
+  outline: 3px solid #fff7b4;
+  outline-offset: 3px;
+}
+
+.fury[data-kiln-pad] .fury-poster button:focus {
+  outline-color: #672496;
+}
+
 .fury-pause {
   position: absolute;
   top: max(8px, env(safe-area-inset-top));

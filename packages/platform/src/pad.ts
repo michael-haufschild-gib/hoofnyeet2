@@ -1,10 +1,15 @@
 /**
- * Gamepad buttons as actions: the Gamepad API has no events for buttons,
- * so the pads are read once per frame while one is connected and the map
- * names a button.
+ * Gamepad buttons as actions. One frame reads every connected pad once,
+ * even when the page's menus and a live run both want buttons.
  */
 
-import type { FramePort, Json, Scope } from '@kiln/core';
+import type {
+  FramePort,
+  Json,
+  LifecycleEvent,
+  LifecyclePort,
+  Scope,
+} from '@kiln/core';
 import type { BoundMap } from './actions.ts';
 
 /** What the poller reads from the page. */
@@ -15,19 +20,54 @@ export type PadPage = Pick<
   readonly navigator: Partial<Pick<Navigator, 'getGamepads'>>;
 };
 
-/** Button indexes per pad in the hold keys: more than any layout has. */
+/** A screen gets first refusal on the new presses of all standard pads in this frame. */
+export type PadScreen = (pressed: number) => boolean;
+
+/** Change the game map independently of the screen watching the pad. */
+export type BindPad = (map: BoundMap, screen?: PadScreen) => void;
+
+const EMPTY: readonly (Gamepad | null)[] = [];
+const STANDARD_BUTTONS = 17;
 const BUTTON_SLOTS = 1024;
+
+/** A blocked iframe can still run with keys and pointers. */
+function devices({ navigator }: PadPage) {
+  try {
+    return navigator.getGamepads?.() ?? EMPTY;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'SecurityError')
+      return EMPTY;
+    throw error;
+  }
+}
+
+/** Held buttons are copied because browsers can reuse live Gamepad objects. @hot */
+function heldMask(pad: Gamepad) {
+  if (pad.mapping !== 'standard' || !pad.connected) return 0;
+  let mask = 0;
+  for (let i = 0; i < STANDARD_BUTTONS; i += 1)
+    if (pad.buttons[i]?.pressed) mask |= 1 << i;
+  return mask;
+}
+
+interface Slot {
+  held: number;
+  edges: number;
+}
 
 /** Reads the pads each frame and presses the mapped buttons that went down. */
 class PadPoller {
   private buttons: BoundMap['pad'] = [];
-  private connected: number;
+  private screen?: PadScreen;
+  private readonly slots = new Map<number, Slot>();
   private stop: (() => void) | null = null;
   private readonly held = new Set<number>();
   private readonly page: PadPage;
   private readonly frames: FramePort;
   private readonly press: (action: Json, eventMs: number) => void;
   private readonly poll: (ms: number) => void;
+  private focused = true;
+  private visible = true;
 
   constructor(
     page: PadPage,
@@ -38,19 +78,38 @@ class PadPoller {
     this.frames = frames;
     this.press = press;
     this.poll = (ms) => this.read(ms);
-    this.connected = this.pads().filter((pad) => pad !== null).length;
+    for (const pad of devices(page)) if (pad) this.connect(pad);
   }
 
-  /** Reads `buttons` from now on. */
-  bind(buttons: BoundMap['pad']): void {
+  /** The run can bind or release its map without losing the menu button's hold. */
+  bind(buttons: BoundMap['pad'], screen?: PadScreen): void {
     this.buttons = buttons;
+    this.screen = screen;
     this.update();
   }
 
-  /** A pad connected (+1) or disconnected (-1, with its index). */
-  count(change: 1 | -1, index: number): void {
-    this.connected = Math.max(0, this.connected + change);
-    if (change === -1) this.forget(index);
+  /** No accidental confirm from a pad plugged in with a button already down. */
+  connect(pad: Gamepad): void {
+    if (this.slots.has(pad.index)) return;
+    const held = this.focused && this.visible ? heldMask(pad) : -1;
+    this.slots.set(pad.index, { held, edges: 0 });
+    this.update();
+  }
+
+  /** A slot can be reused as soon as the device leaves. */
+  disconnect(index: number): void {
+    this.slots.delete(index);
+    for (const key of this.held)
+      if (Math.floor(key / BUTTON_SLOTS) === index) this.held.delete(key);
+    this.update();
+  }
+
+  /** The first sample after a gap establishes holds, never fresh presses. */
+  lifecycle(event: LifecycleEvent) {
+    if (event === 'blur' || event === 'focus') this.focused = event === 'focus';
+    else this.visible = event === 'visible' || event === 'restored';
+    if (!this.focused || !this.visible)
+      for (const slot of this.slots.values()) slot.held = -1;
     this.update();
   }
 
@@ -60,54 +119,87 @@ class PadPoller {
     this.stop = null;
   }
 
-  private pads(): readonly (Gamepad | null)[] {
-    const { navigator } = this.page;
-    return typeof navigator.getGamepads === 'function'
-      ? navigator.getGamepads()
-      : [];
-  }
-
   private update(): void {
-    const wanted = this.buttons.length > 0 && this.connected > 0;
+    const wanted =
+      (this.buttons.length > 0 || this.screen !== undefined) &&
+      this.slots.size > 0 &&
+      this.focused &&
+      this.visible;
     if (wanted && this.stop === null)
       this.stop = this.frames.onFrame(this.poll);
     if (!wanted) this.close();
   }
 
-  private forget(index: number): void {
-    for (const key of this.held)
-      if (Math.floor(key / BUTTON_SLOTS) === index) this.held.delete(key);
-  }
-
   /**
-   * One frame's reading: each mapped button seen down after being seen up
-   * presses once, stamped with the pad's own sample time when it has one.
+   * Collect before dispatch. A pause or restart on either pad takes the
+   * entire sample, even if its handler replaces the action map.
    * @hot
    */
+  private collect(pads: readonly (Gamepad | null)[]) {
+    let all = 0;
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i];
+      if (!pad) continue;
+      const slot = this.slots.get(pad.index);
+      if (!slot) continue;
+      const down = heldMask(pad);
+      slot.edges = down & ~slot.held;
+      slot.held = down;
+      all |= slot.edges;
+    }
+    return all;
+  }
+
+  /** A screen consumes at most one chord. Unclaimed presses keep each pad's timestamp. @hot */
   private read(ms: number): void {
-    const pads = this.pads();
-    for (let slot = 0; slot < pads.length; slot += 1) {
-      const pad = pads[slot];
-      if (pad !== null && pad !== undefined) this.readPad(pad, ms);
+    const pads = devices(this.page);
+    const screen = this.screen;
+    if (screen) {
+      const edges = this.collect(pads);
+      if (!edges || screen(edges)) return;
+    }
+    this.dispatch(pads, ms, screen);
+  }
+
+  /** All screen decisions have settled before the first action is sent. @hot */
+  private dispatch(
+    pads: readonly (Gamepad | null)[],
+    ms: number,
+    screen?: PadScreen,
+  ) {
+    for (let i = 0; i < pads.length; i += 1) {
+      const pad = pads[i];
+      if (!pad) continue;
+      const slot = this.slots.get(pad.index);
+      if (slot) this.readPad(pad, ms, screen ? slot.edges : undefined);
     }
   }
 
-  /**
-   * One pad's mapped buttons, stamped with its sample time when that falls
-   * by the frame stamp `ms`.
-   * @hot
-   */
-  private readPad(pad: Gamepad, ms: number): void {
+  /** Raw maps without a standard screen can bind arbitrary button indices. @hot */
+  private rose(pad: Gamepad, button: number) {
+    const key = pad.index * BUTTON_SLOTS + button;
+    if (!pad.buttons[button]?.pressed) {
+      this.held.delete(key);
+      return false;
+    }
+    if (this.held.has(key)) return false;
+    this.held.add(key);
+    return true;
+  }
+
+  /** A missing or future sample time falls back to the display frame. @hot */
+  private readPad(pad: Gamepad, ms: number, edges?: number): void {
     const stamp = pad.timestamp > 0 && pad.timestamp <= ms ? pad.timestamp : ms;
-    for (let entry = 0; entry < this.buttons.length; entry += 1) {
-      const mapped = this.buttons[entry];
-      if (mapped === undefined) continue;
-      const key = pad.index * BUTTON_SLOTS + mapped[0];
-      if (pad.buttons[mapped[0]]?.pressed !== true) this.held.delete(key);
-      else if (!this.held.has(key)) {
-        this.held.add(key);
-        this.press(mapped[1], stamp);
-      }
+    const buttons = this.buttons;
+    for (let entry = 0; entry < buttons.length; entry += 1) {
+      const mapped = buttons[entry];
+      if (!mapped) continue;
+      const button = mapped[0];
+      const fresh =
+        edges === undefined
+          ? this.rose(pad, button)
+          : button < STANDARD_BUTTONS && (edges & (1 << button)) !== 0;
+      if (fresh) this.press(mapped[1], stamp);
     }
   }
 }
@@ -121,12 +213,16 @@ export function webPad(
   frames: FramePort,
   press: (action: Json, eventMs: number) => void,
   scope: Scope,
-): (map: BoundMap) => void {
+  lifecycle?: LifecyclePort,
+): BindPad {
   const poller = new PadPoller(page, frames, press);
-  const connected = (event: GamepadEvent) =>
-    poller.count(1, event.gamepad.index);
+  const connected = (event: GamepadEvent) => poller.connect(event.gamepad);
   const disconnected = (event: GamepadEvent) =>
-    poller.count(-1, event.gamepad.index);
+    poller.disconnect(event.gamepad.index);
+  if (lifecycle) {
+    if (lifecycle.visibility === 'hidden') poller.lifecycle('hidden');
+    scope.onDispose(lifecycle.on((event) => poller.lifecycle(event)));
+  }
   page.addEventListener('gamepadconnected', connected);
   page.addEventListener('gamepaddisconnected', disconnected);
   scope.onDispose(() => {
@@ -134,5 +230,5 @@ export function webPad(
     page.removeEventListener('gamepaddisconnected', disconnected);
     poller.close();
   });
-  return (map) => poller.bind(map.pad);
+  return (map, screen) => poller.bind(map.pad, screen);
 }

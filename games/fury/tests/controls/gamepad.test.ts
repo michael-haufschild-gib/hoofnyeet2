@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Runner } from '../../../../packages/core/src/index';
+import {
+  FakePlatform,
+  ManualClock,
+} from '../../../../packages/testkit/src/index';
+import { FURY_INPUT, wireFuryPad } from '../../src/input';
+import { type FuryAction, furySim } from '../../src/sim/def';
+
+void test('both shoulders stamp independent kicks on one Fury tick and holding south stamps a single SPECIAL', () => {
+  const { input } = new FakePlatform();
+  const clock = new ManualClock(0);
+  const applied: [number, FuryAction][] = [];
+  const runner = new Runner(furySim, furySim.create({ seed: 11 }, []), {
+    clock,
+    log: {
+      input: (tick, action) => applied.push([tick, action]),
+      stepped: () => {},
+    },
+  });
+  input.bind(FURY_INPUT);
+  input.onAction((action, ms) => {
+    if (action === 'L' || action === 'R' || action === 'S')
+      runner.input(action, ms);
+  });
+  input.samplePad([4, 5], 6);
+  input.samplePad([4, 5, 0], 10);
+  input.samplePad([4, 5, 0], 20);
+  input.samplePad([4], 25);
+  input.samplePad([4, 5], 30);
+  clock.advance(0.04);
+  runner.frame(() => {});
+  assert.deepEqual(applied, [
+    [1, 'L'],
+    [1, 'R'],
+    [2, 'S'],
+    [4, 'R'],
+  ]);
+});
+
+interface Sheet {
+  activeElement: unknown;
+  body: object;
+  first?: Panel;
+  querySelector: () => Panel | undefined;
+}
+
+function sheet(): Sheet {
+  return {
+    activeElement: null,
+    body: {},
+    querySelector() {
+      return this.first;
+    },
+  };
+}
+
+/** Minimal DOM surface. Each screen replaces its own buttons, with nested native dialogs above. */
+class Panel {
+  readonly ownerDocument: Sheet;
+  readonly isConnected = true;
+  readonly dataset: Record<string, string> = {};
+  readonly dialogs: Panel[] = [];
+  readonly clicks: string[] = [];
+  readonly buttons: ReturnType<Panel['button']>[] = [];
+  readonly classList: Set<string> & { contains: (name: string) => boolean };
+
+  constructor(doc: Sheet = sheet(), name = 'fury') {
+    this.ownerDocument = doc;
+    doc.first ??= this;
+    const names = new Set([name]);
+    this.classList = Object.assign(names, {
+      contains: (kind: string) => names.has(kind),
+    });
+  }
+  button(name: string, kind = '', visible = true) {
+    const button = {
+      name,
+      kind,
+      disabled: false,
+      getClientRects: () => (visible ? [1] : []),
+      focus: () => {
+        this.ownerDocument.activeElement = button;
+      },
+      click: () => {
+        this.clicks.push(name);
+      },
+    };
+    return button;
+  }
+  add(...buttons: ReturnType<Panel['button']>[]) {
+    this.buttons.push(...buttons);
+  }
+  contains(target: unknown): boolean {
+    return (
+      this.buttons.some((button) => button === target) ||
+      this.dialogs.some((dialog) => dialog.contains(target))
+    );
+  }
+  querySelector(query: string) {
+    return (
+      this.buttons.find((button) => 'button.' + button.kind === query) ?? null
+    );
+  }
+  querySelectorAll(query: string) {
+    if (query === 'dialog[open]') return this.dialogs;
+    assert.equal(query, 'button:enabled');
+    return this.buttons.filter((button) => !button.disabled);
+  }
+  mount(input: FakePlatform['input']) {
+    return wireFuryPad(input, this as unknown as HTMLElement);
+  }
+}
+
+void test('a held title confirmation opens one guide, East backs out safely and Again never starts with a SPECIAL', () => {
+  const { input } = new FakePlatform();
+  const page = new Panel();
+  page.add(page.button('Play', 'fury-play'));
+  const guide = new Panel(page.ownerDocument, 'fury-controls');
+  guide.add(
+    guide.button('Replace', 'fury-play'),
+    guide.button('Cancel', 'fury-back'),
+  );
+  const events: unknown[] = [];
+  input.onAction((action) => events.push(action));
+  page.mount(input);
+  input.samplePad([0], 10);
+  page.dialogs.push(guide);
+  input.samplePad([0], 20);
+  input.samplePad([0, 1], 30);
+  input.samplePad([], 40);
+  input.samplePad([0, 4], 50);
+  assert.deepEqual(page.clicks, ['Play']);
+  assert.deepEqual(guide.clicks, ['Cancel', 'Replace']);
+  page.dialogs.length = 0;
+  page.buttons.length = 0;
+  input.bind(FURY_INPUT);
+  input.samplePad([0, 4, 5], 60);
+  page.add(page.button('Pause', 'fury-pause'));
+  input.samplePad([0, 4, 5], 70);
+  input.samplePad([], 80);
+  input.samplePad([4, 5], 90);
+  page.buttons.length = 0;
+  input.bind({});
+  input.samplePad([0], 100);
+  page.add(page.button('Again', 'fury-play'));
+  input.samplePad([0], 110);
+  input.samplePad([], 120);
+  input.samplePad([0], 130);
+  page.buttons.length = 0;
+  page.add(page.button('Pause', 'fury-pause'));
+  input.bind(FURY_INPUT);
+  input.samplePad([0], 140);
+  input.samplePad([], 150);
+  input.samplePad([0], 160);
+  assert.deepEqual(page.clicks, ['Play', 'Again']);
+  assert.deepEqual(events, ['L', 'R', 'S']);
+});
+
+void test('Start takes the entire chord, waits through nested help and resumes even when Quit has focus', () => {
+  const { input } = new FakePlatform();
+  const page = new Panel();
+  page.add(page.button('Pause', 'fury-pause'));
+  const pause = new Panel(page.ownerDocument, 'fury-paused');
+  const quit = pause.button('Quit');
+  pause.add(pause.button('Resume', 'fury-play'), quit);
+  const help = new Panel(page.ownerDocument, 'fury-controls');
+  help.add(help.button('Back', 'fury-play'));
+  const actions: unknown[] = [];
+  input.bind(FURY_INPUT);
+  input.onAction((action) => actions.push(action));
+  page.mount(input);
+  input.samplePad([9, 0, 4], 10);
+  page.dialogs.push(pause);
+  input.samplePad([9, 5], 20);
+  input.samplePad([], 30);
+  page.dialogs.push(help);
+  input.samplePad([9], 40);
+  input.samplePad([1, 5], 50);
+  page.dialogs.pop();
+  quit.focus();
+  input.samplePad([9, 0], 60);
+  assert.deepEqual(page.clicks, ['Pause']);
+  assert.deepEqual(pause.clicks, ['Resume']);
+  assert.deepEqual(help.clicks, ['Back']);
+  assert.deepEqual(actions, []);
+});
+
+void test('D-pad moves once in menu order past hidden settings and disabled rerolls and never picks during navigation', () => {
+  const { input } = new FakePlatform();
+  const page = new Panel();
+  const card = page.button('Card 1');
+  const retired = page.button('Spent');
+  retired.disabled = true;
+  page.add(
+    card,
+    page.button('Hidden', '', false),
+    retired,
+    page.button('Reroll'),
+  );
+  page.mount(input);
+  input.bind(FURY_INPUT);
+  input.samplePad([13], 10);
+  input.samplePad([13], 20);
+  assert.equal(page.ownerDocument.activeElement, card);
+  input.samplePad([15, 0], 30);
+  input.samplePad([], 40);
+  input.samplePad([0], 50);
+  input.samplePad([12], 60);
+  input.samplePad([0], 70);
+  input.samplePad([14], 80);
+  input.samplePad([0], 90);
+  assert.deepEqual(page.clicks, ['Reroll', 'Card 1', 'Reroll']);
+  assert.equal(page.dataset.kilnPad, '');
+  input.gesture('click');
+  assert.equal(page.dataset.kilnPad, '');
+  input.gesture('keydown');
+  assert.equal(page.dataset.kilnPad, undefined);
+});
+
+void test('two pages sharing one document answer only on the focused page and release focus styling on cleanup', () => {
+  const a = new FakePlatform();
+  const b = new FakePlatform();
+  const first = new Panel();
+  const second = new Panel(first.ownerDocument);
+  first.add(first.button('First'));
+  const next = second.button('Second');
+  second.add(next);
+  first.mount(a.input);
+  const off = second.mount(b.input);
+  function sample(buttons: number[]) {
+    a.input.samplePad(buttons, 100);
+    b.input.samplePad(buttons, 100);
+  }
+  sample([0]);
+  sample([]);
+  next.focus();
+  sample([0]);
+  off?.();
+  sample([]);
+  sample([0]);
+  assert.deepEqual(first.clicks, ['First']);
+  assert.deepEqual(second.clicks, ['Second']);
+  assert.equal(second.dataset.kilnPad, undefined);
+});

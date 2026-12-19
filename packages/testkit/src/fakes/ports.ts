@@ -150,7 +150,7 @@ export class FakeViewport implements ViewportPort {
  */
 export class FakeInput<A = unknown> implements InputPort<A> {
   private readonly gestures = new Listeners<[kind: GestureKind]>();
-  private readonly actions = new Listeners<[action: A, eventMs: number]>();
+  protected readonly actions = new Listeners<[action: A, eventMs: number]>();
   private readonly pauses = new Listeners<[]>();
 
   onGesture(fn: (kind: GestureKind) => void): () => void {

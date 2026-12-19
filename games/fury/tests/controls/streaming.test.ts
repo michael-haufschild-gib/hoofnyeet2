@@ -9,7 +9,8 @@ import { nextSpecial } from '../../src/sim/combat/charge';
 import { challengeAt } from '../../src/sim/chart/compose';
 import { openingChart } from '../../src/sim/chart/opening';
 import { PHRASES } from '../../src/sim/chart/phrases';
-import { realmAt } from '../../src/sim/content/realms';
+import { realmAt, WAVES } from '../../src/sim/content/realms';
+import { GUESTS, guestShare } from '../../src/sim/gear/tourists';
 import { createFury, furyLevel } from '../../src/sim/sim';
 import { PARTS } from '../../src/view/players/directory';
 import {
@@ -179,4 +180,27 @@ void test('the first Farm drawing list covers both scripted waves and every proc
   }
   assert.equal(paths.has(actorPath('roastRunner')), false);
   assert.equal(paths.has(costumePath('coach')), false);
+  const fight = stopArt(s.route, 0);
+  for (const path of paths) assert.ok(fight.has(path), path);
+  for (const id of ['eggatha', 'rooster', 'buck', 'groom'] as const)
+    assert.equal(fight.has(actorPath(id)), false, id);
+  assert.equal(fight.has(costumePath('parade')), false);
+  for (const id of ['goose', 'tnt', 'baler', 'panicEgg'] as const)
+    assert.ok(fight.has(actorPath(id)), id);
+});
+
+void test('the first five stops admit tourists with the same portraits and costumes their waves and escorts can draw', () => {
+  const s = createFury({ seed: 11 });
+  for (let stop = 0; stop < 5; stop++) {
+    const realm = realmAt(s.route, stop);
+    const guests = guestShare(furyLevel({ ...s, stop, wave: WAVES })) > 0;
+    assert.equal(guests, stop === 4);
+    const paths = stopArt(s.route, stop);
+    for (const actor of GUESTS[realm.id]) {
+      assert.equal(paths.has(actorPath(actor)), guests, actor);
+      const parts = PARTS.get(actor);
+      if (parts)
+        assert.equal(paths.has(costumePath(parts.page)), guests, parts.page);
+    }
+  }
 });

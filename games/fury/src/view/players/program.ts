@@ -91,16 +91,17 @@ export function headlinerPath(actor: BossActor) {
 }
 
 /** Everyone a world can put on screen, its boss and its projectiles included. */
-function realmCast(realm: RealmDef, opening: boolean): ActorId[] {
+function realmCast(realm: RealmDef, stop: number, opening: boolean) {
   // Both procedural Farm waves are tier zero. The scripted chase adds one runner.
   // Keep the union through Again, even if the tutorial flag changes after death.
-  if (opening && realm.id === 'farm')
-    return [...realm.cast.grunt, 'fireGoose', ...tracksideCast(realm.id)];
-  const cast = [...Object.values(realm.cast).flat(), ...GUESTS[realm.id]];
-  const trackside = tracksideCast(realm.id);
-  return [
-    ...new Set([...cast, realm.shot, realm.boss, ...EVERYWHERE, ...trackside]),
-  ];
+  const firstFarm = stop === 0 && realm.id === 'farm';
+  const cast: ActorId[] = firstFarm
+    ? [...realm.cast.grunt, 'fireGoose']
+    : Object.values(realm.cast).flat();
+  // Even the fourth boss escort is below the guestShare threshold.
+  if (stop >= 4) cast.push(...GUESTS[realm.id]);
+  if (!firstFarm || !opening) cast.push(realm.shot, realm.boss, ...EVERYWHERE);
+  return new Set([...cast, ...tracksideCast(realm.id)]);
 }
 
 function bring(paths: Set<string>, actor: ActorId) {
@@ -214,7 +215,7 @@ export function stopArt(
   const realm = realmAt(route, stop);
   const paths = new Set<string>();
   if (stop >= 8) paths.add(EVIL_EYE);
-  for (const actor of realmCast(realm, group === 'opening' && stop === 0))
+  for (const actor of realmCast(realm, stop, group === 'opening'))
     bring(paths, actor);
   for (const file of tracksideFiles(realm.id)) paths.add(file);
   paths.add(railStrip(realm.id).page);

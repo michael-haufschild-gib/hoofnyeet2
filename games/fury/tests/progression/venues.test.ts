@@ -69,8 +69,9 @@ function chart(
 }
 
 void test('the first Sun closes the unaltered twelve stamps and the next two tours have their own locations', () => {
-  assert.equal(ROUTE.length, 12);
-  for (const [i, id] of ROUTE.entries()) {
+  assert.equal(ROUTE.length, 24);
+  assert.equal(new Set(ROUTE).size, 24);
+  for (const [i, id] of ROUTE.slice(0, 12).entries()) {
     assert.deepEqual(venueAt(ROUTE, i), {
       id,
       level: i + 1,
@@ -86,7 +87,8 @@ void test('the first Sun closes the unaltered twelve stamps and the next two tou
     const here = venueAt(ROUTE, i + 12);
     assert.equal(here.level, i + 13);
     assert.equal(here.title, title);
-    assert.equal(here.id, ROUTE[i % 12]);
+    assert.equal(here.id, ROUTE[(i + 12) % 24]);
+    if (i < 12) assert.equal(realmName(here.id), title);
     const { resident } = here;
     if (!resident || !here.physics) assert.fail('no company for ' + title);
     (physics[here.physics] ??= []).push(here.level);
@@ -125,7 +127,7 @@ void test('a short route books the clock’s actual company without moving its S
   const visits = new Set<string>();
   for (let i = 3; i < 12; i++) {
     const here = venueAt(route, i * 3);
-    assert.equal(here.id, 'clock');
+    assert.equal(here.id, i % 2 ? 'noon' : 'clock');
     if (!here.resident || !here.physics)
       assert.fail('the overtime act got away');
     visits.add([here.level, here.resident.actor, here.physics].join('/'));

@@ -1,6 +1,7 @@
 import type { ActorId } from './roster';
 import {
   districtOf,
+  DISTRICTS,
   CIRCUIT,
   worldById,
   type District,
@@ -132,7 +133,11 @@ function calendar(id: District) {
     resident: null,
     physics: null,
   };
-  const wake: Venue = { id, level: i + 1 + TOURS.length, ...shows[0] };
+  const wake: Venue = {
+    id: DISTRICTS[id],
+    level: i + 1 + TOURS.length,
+    ...shows[0],
+  };
   const eggs: Venue = { id, level: i + 1 + 2 * TOURS.length, ...shows[1] };
   // A five-slot stride visits all twenty-four acts before repeating.
   const overtime = GUESTS.map(

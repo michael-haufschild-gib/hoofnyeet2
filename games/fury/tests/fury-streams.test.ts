@@ -72,7 +72,7 @@ void test('ghost and twin arrivals tied with the opposite lane keep their spawn 
   assert.equal(first.entries[10], first.entries[11]);
   assert.deepEqual(first.order.slice(10, 12), [
     ['ghost', -1],
-    ['aceEgg', 1],
+    ['mascara', 1],
   ]);
   assert.equal(first.entries[32], first.entries[33]);
   assert.deepEqual(first.order.slice(32, 34), [

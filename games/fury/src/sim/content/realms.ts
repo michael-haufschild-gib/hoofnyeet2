@@ -19,7 +19,7 @@ export const WAVES = 2;
 
 /** The world at a route position; the route wraps for later laps. */
 export function realmAt(route: readonly RealmId[], stop: number): RealmDef {
-  const id = route[stop % route.length] ?? 'farm';
+  const { id } = venueAt(route, stop);
   const realm = REALMS.find((row) => row.id === id);
   if (!realm) throw new Error('Missing company for ' + id);
   return realm;
@@ -146,5 +146,5 @@ export function realmArt(id: RealmId) {
 
 /** The standard tour, farm first. */
 export function standardRoute(): RealmId[] {
-  return HOME_CASTS.map((realm) => realm.id);
+  return REALMS.map((realm) => realm.id);
 }

@@ -43,7 +43,7 @@ function runAt(stop: number, feats: string[] = []): FuryState {
 
 void test('the sun is the boss of the last level of every lap', () => {
   const route = standardRoute();
-  assert.equal(route.length, 12);
+  assert.equal(route.length, 24);
   assert.equal(sunStop(route, 10), false);
   assert.equal(sunStop(route, 11), true);
   assert.equal(sunStop(route, 23), true);
@@ -220,6 +220,24 @@ void test('clearing a world files its rank, the passport keeps the best, and twe
   for (const world of REALMS.slice(12)) s.feats.push(gradeId(world.id, 'S'));
   awardFeats(s, false);
   assert.equal(s.feats.includes('honours'), true);
+});
+
+void test('the second tour awards twelve independent stamps and grades without filling the first tour by accident', () => {
+  const s = runAt(12);
+  for (let stop = 12; stop < 24; stop++) {
+    s.stop = stop;
+    s.rank = 'A';
+    awardFeats(s, true);
+    const first = realmAt(s.route, stop - 12);
+    const wake = realmAt(s.route, stop);
+    assert.notEqual(first.id, wake.id);
+    assert.notDeepEqual(first.cast.grunt, wake.cast.grunt);
+    assert.equal(bestGrade(s.feats, first.id), null);
+    assert.equal(bestGrade(s.feats, wake.id), 'A');
+  }
+  assert.deepEqual(souvenirsIn(s.feats), standardRoute().slice(12));
+  assert.equal(s.feats.includes('tourist'), false);
+  assert.equal(s.feats.includes('wake'), false);
 });
 
 void test('tin hats turn up one world after the dark one and then never stop multiplying', () => {

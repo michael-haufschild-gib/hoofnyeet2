@@ -1,6 +1,7 @@
+import type { HatSpot } from '../gear/tinhats';
 import { type Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
-import { CONTACT_TIME } from '../pony/strike';
+import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
 import { PERCH } from '../../sim/combat/blast';
 import { type EnemyPlacement, sampleEnemy } from '../../sim/combat/paths';
 import { hasAct } from '../../sim/content/bosses';
@@ -240,8 +241,35 @@ export class CastMember {
     );
   }
 
+  /** The passenger's crown or a bare actor's own head supplies the seat. */
+  seat(e: Enemy, layer: Container, spot: HatSpot) {
+    const { sprite, player } = this;
+    const grip = this.pitch?.grip;
+    spot.x = this.x;
+    spot.y = this.y;
+    spot.tall = this.def.h * e.size;
+    spot.side = e.side;
+    spot.lean = sprite.rotation;
+    spot.alpha = sprite.alpha;
+    spot.lane = sprite.zIndex;
+    if (grip?.seatHelmet(layer, spot))
+      spot.tall = 100 * grip.view.scale.y * sprite.scale.y;
+    else if (!(player instanceof Player && player.seatHelmet(layer, spot))) {
+      const up = spot.tall * 0.36;
+      spot.x += Math.sin(spot.lean) * up;
+      spot.y -= Math.cos(spot.lean) * up;
+    }
+  }
+
+  private foreground(e: Enemy, first: boolean) {
+    // The tandem already has a lead. Allow room for a soloist's helmet
+    // below the next physical impact.
+    if (e.kind !== 'boss' && e.kind !== 'tandem')
+      this.sprite.zIndex = first ? CONTACT_LANE - 1 : this.lane;
+  }
+
   /** Play at render time. Report a lid strike even when its exact pose fell between draws. */
-  place(s: FuryState, e: Enemy, time: number, span: number) {
+  place(s: FuryState, e: Enemy, time: number, span: number, first = false) {
     const { player, sprite } = this;
     const drummer =
       this.actor === 'skeleton' && player instanceof Player ? player : null;
@@ -253,6 +281,7 @@ export class CastMember {
       this.headline(s, e, time, player, span);
     else this.pose(s, e, time, player, span);
     sprite.position.set(this.x, this.y);
+    this.foreground(e, first);
     sprite.alpha = cloakAlpha(e, this.at.d);
     sprite.tint = tintFor(e, this, time);
     this.cover?.breathe(time + e.uid * 0.63, e.shove ? time - e.shove.at : 1);

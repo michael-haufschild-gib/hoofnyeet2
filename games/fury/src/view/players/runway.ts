@@ -1,11 +1,30 @@
 import { ease } from '../../../../../packages/core/src/index';
+import { strikeBeat, weighKick } from '../../sim/combat/kick';
 import { venueAt } from '../../sim/content/venues';
-import type { Enemy, FuryState } from '../../sim/types/types';
+import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SPAWN } from '../../sim/tuning';
 import { alleyDepth } from './alley';
 
 const PAIR_BACK = 460;
 const PAIR_MARGIN = 22;
+
+/** Give the next beat the foreground until someone comes into actual kicking range. @hot */
+export function leadsLane(s: FuryState, side: Side) {
+  let target: Enemy | undefined;
+  let approach: Enemy | undefined;
+  let due = s.time + 1.3;
+  for (const e of s.enemies) {
+    target = weighKick(s, side, e, target);
+    if (target || e.side !== side || e.crossed || e.path.type === 'arc')
+      continue;
+    const beat = strikeBeat(s, e) ?? due;
+    if (beat < due) {
+      due = beat;
+      approach = e;
+    }
+  }
+  return target ?? approach;
+}
 
 /** The cue and the actual blow stay on the same rail, even under a full camera punch. */
 export function safeToe(span: number) {

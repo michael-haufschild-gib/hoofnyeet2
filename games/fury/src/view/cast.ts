@@ -1,10 +1,10 @@
 import { circuitLength } from '../sim/content/worlds';
 import type { Container, PointData } from 'pixi.js';
 import type { FuryCues } from '../audio/player';
-import { shoveDone } from '../sim/combat/paths';
 import { plusOneAt } from '../sim/content/realms';
 import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
+import { shoveDone } from '../sim/combat/paths';
 import { type HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
 import { Headliner } from './headliners/headliner';
@@ -12,6 +12,7 @@ import { fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
 import { CastMember } from './players/member';
 import { Player } from './players/player';
+import { leadsLane } from './players/runway';
 import { Soapbox } from './players/soapbox';
 import { Tethers } from './players/tethers';
 import type { PonyView } from './pony-view';
@@ -192,18 +193,22 @@ export class CastView {
     this.helmeted.clear();
     const burning = s.muts.includes('volatile');
     const guest = plusOneAt(s.route, s.stop)?.actor;
+    const left = leadsLane(s, -1);
+    const right = leadsLane(s, 1);
     this.soapbox.begin();
     for (const e of s.enemies) {
       seen.add(e.uid);
+      const first = e === left || e === right;
       const member = this.pose(
         s,
         e,
         time,
         span,
         e.kind === 'boss' && e.actor === guest,
+        first,
       );
       this.dress(e, member, burning);
-      this.soapbox.approach(this.layer, s, e, member, time, span);
+      if (first) this.soapbox.approach(this.layer, s, e, member, time, span);
     }
     this.removeMissing();
     this.gangs.update(this.impactTime, span);
@@ -226,6 +231,7 @@ export class CastView {
     time: number,
     span: number,
     guest: boolean,
+    first: boolean,
   ) {
     const held = this.blows.held(e.uid) ? this.members.get(e.uid) : null;
     if (held) {
@@ -233,7 +239,7 @@ export class CastView {
       return held;
     }
     const member = this.join(s, e, guest);
-    const struck = member.place(s, e, time, span);
+    const struck = member.place(s, e, time, span, first);
     if (struck && Math.abs(member.x) < span && time - this.knocked > 0.18) {
       this.knocked = time;
       this.cues?.play('lid-knock');
@@ -246,35 +252,15 @@ export class CastView {
   /** Whatever an attacker has on its head this frame: fire, a helmet, both. */
   private dress(e: Enemy, member: CastMember, burning: boolean) {
     if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
-    if (e.hard) this.helmet(e, member);
-  }
-
-  private helmet(e: Enemy, member: CastMember) {
-    this.helmeted.add(e.uid);
-    const { sprite, player } = member;
-    const grip = member.pitch?.grip;
-    const spot = this.cap;
-    spot.x = member.x;
-    spot.y = member.y;
-    spot.tall = member.def.h * e.size;
-    spot.side = e.side;
-    spot.lean = sprite.rotation;
-    spot.alpha = sprite.alpha;
-    spot.lane = sprite.zIndex;
-    if (grip?.seatHelmet(this.layer, spot))
-      spot.tall = 100 * grip.view.scale.y * sprite.scale.y;
-    else if (
-      !(player instanceof Player && player.seatHelmet(this.layer, spot))
-    ) {
-      const up = spot.tall * 0.36;
-      spot.x += Math.sin(spot.lean) * up;
-      spot.y -= Math.cos(spot.lean) * up;
+    if (e.hard) {
+      this.helmeted.add(e.uid);
+      member.seat(e, this.layer, this.cap);
+      this.tins.hold(
+        e.uid,
+        this.cap,
+        e.shove ? shoveDone(e.shove, this.impactTime) : 1,
+      );
     }
-    this.tins.hold(
-      e.uid,
-      spot,
-      e.shove ? shoveDone(e.shove, this.impactTime) : 1,
-    );
   }
 
   private ignite(e: Enemy, member: CastMember) {
@@ -282,7 +268,7 @@ export class CastView {
     const tall = member.def.h * e.size;
     const top = member.y - tall * 0.2;
     // A linked pair's fire sits behind the rope so it never hides the connection.
-    const lane = e.link === undefined ? member.lane : -1;
+    const lane = e.link === undefined ? member.sprite.zIndex : -1;
     this.torches.hold(e.uid, member.x, top, tall, lane);
   }
 

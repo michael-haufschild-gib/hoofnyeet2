@@ -30,6 +30,40 @@ function debate(t: TestContext) {
   return { s, cast, lane, draw };
 }
 
+void test('the podcaster at the front of the pack stays ahead of all three singers and takes his helmet with him', (t) => {
+  const { s, lane, cast, draw } = debate(t);
+  s.uid = 14;
+  const front = marchingSheep(s, 1, 1);
+  front.actor = 'podfather';
+  front.hard = true;
+  const group = ['vibrato', 'noodles', 'lungs'] as const;
+  for (const [index, actor] of group.entries()) {
+    const e = marchingSheep(s, 1.09 + 0.09 * index, 1);
+    e.actor = actor;
+  }
+  for (const e of s.enemies) e.v = 414;
+  for (const step of [0.51, 0.625, 0.85, 0.98]) {
+    draw(step);
+    const alpha = stagePin(lane, 'podfather');
+    for (const name of group)
+      assert.ok(alpha.zIndex > stagePin(lane, name).zIndex);
+    assert.ok(lane.children.some((c) => c.zIndex === alpha.zIndex + 0.5));
+    assert.equal(cast.soapbox.retort(front.uid), 'MUM, PICK ME UP.');
+  }
+});
+
+void test('a faster late arrival gets the lane and the speech bubble before a slower speaker already on stage', (t) => {
+  const { s, lane, cast, draw } = debate(t);
+  const late = marchingSheep(s, 1.25, -1);
+  late.actor = 'duty';
+  const early = marchingSheep(s, 1, -1);
+  early.actor = 'hoax';
+  draw(0.53);
+  assert.equal(cast.soapbox.retort(late.uid), undefined);
+  assert.equal(cast.soapbox.retort(early.uid), 'GLUG.');
+  assert.ok(stagePin(lane, 'hoax').zIndex > stagePin(lane, 'duty').zIndex);
+});
+
 void test('two simultaneous hecklers share one balloon and only the speaker gets a reply on the 320 px lane', (t) => {
   const { s, lane, cast, draw } = debate(t);
   const left = marchingSheep(s, 1, -1);
@@ -47,6 +81,7 @@ void test('two simultaneous hecklers share one balloon and only the speaker gets
   draw(0.43);
   assert.equal(mouth.visible, false);
   assert.equal(cast.soapbox.retort(left.uid), undefined);
+  s.enemies.splice(0);
   const next = marchingSheep(s, 5, 1);
   next.actor = 'moderator';
   draw(4.36);

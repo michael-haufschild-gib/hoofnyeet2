@@ -143,3 +143,30 @@ void test('a simultaneous piano stampede shares its attack but the next crash pl
   assert.equal(sound(90, 'kick-perfect'), 'started');
   assert.equal(sound(90, 'boss-cheer'), 'started');
 });
+
+void test('a final special, piano and bounced shot leave the knockout clear and the next fight gets all three sounds back', () => {
+  const s = createFury({ seed: 7 });
+  s.phase = 'boss';
+  const { special, piano, flip } = FURY_CUES.on;
+  if (!special || !piano || !flip) throw new Error('Missing combat cues');
+  const sound = () => {
+    const at = { cue: 'field', key: 'last', whenS: 0 };
+    const draw = stream(7, 'field', 20);
+    return [
+      planCue(
+        special,
+        { type: 'special', stage: 'fire', id: 'quake' },
+        s,
+        at,
+        draw,
+      )?.sound,
+      planCue(piano, { type: 'piano', side: -1 }, s, at, draw)?.sound,
+      planCue(flip, { type: 'flip', uid: 2, side: 1 }, s, at, draw)?.sound,
+    ];
+  };
+  assert.deepEqual(sound(), ['assquake', 'piano', 'boing']);
+  s.phase = 'clear';
+  assert.deepEqual(sound(), [undefined, undefined, undefined]);
+  s.phase = 'wave';
+  assert.deepEqual(sound(), ['assquake', 'piano', 'boing']);
+});

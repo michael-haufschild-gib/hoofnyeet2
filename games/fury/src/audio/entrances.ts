@@ -1,8 +1,7 @@
-import type { CueRule } from '../../../../packages/audio/src/index';
 import type { ActorId } from '../sim/content/roster';
 import type { PitchShape } from '../sim/types/lob';
-import type { FuryEvent, FuryState } from '../sim/types/types';
-import { sfx, type FurySfx } from './sfx';
+import type { FuryEvent } from '../sim/types/types';
+import { fieldSound, sfx, type FurySfx } from './sfx';
 
 const LOAD: Partial<Record<ActorId, FurySfx>> = {
   panicEgg: 'hay-sneeze',
@@ -32,8 +31,8 @@ type Shot = Extract<FuryEvent, { type: 'shot' }>;
 
 /** The first twelve bosses announce what left the barrel. In later duets
  * the flight itself is the tell, even for two rounds from the same gun. */
-export const BOSS_TOSS: CueRule<FuryState, Shot, FurySfx> = {
-  sound(ev, s) {
+export const BOSS_TOSS = fieldSound<Shot>(
+  (ev, s) => {
     const owner = s.enemies.find((e) => e.uid === ev.owner);
     if (owner?.kind !== 'boss') return 'jump';
     const shot = s.enemies.find((e) => e.uid === ev.uid);
@@ -42,11 +41,11 @@ export const BOSS_TOSS: CueRule<FuryState, Shot, FurySfx> = {
       ? FLIGHT[shot.path.flight]
       : (LOAD[shot.actor] ?? 'jump');
   },
-  gain: 0.48,
-  rate: [0.94, 1.08],
-  priority: 2,
-  max: 2,
-};
+  0.48,
+  [0.94, 1.08],
+  2,
+  { max: 2 },
+);
 
 /** Short attacks with enough space for the next hoof and each boss's first real round. */
 export const OVERTURE_CUES = {

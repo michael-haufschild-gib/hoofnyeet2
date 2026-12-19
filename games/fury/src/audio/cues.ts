@@ -1,8 +1,4 @@
-import type {
-  AheadCue,
-  CueTable,
-  Duck,
-} from '../../../../packages/audio/src/index';
+import type { AheadCue, CueTable } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { PonyCue } from '../rigs/pony-keys';
 import { isSprung } from '../sim/content/venues';
@@ -16,12 +12,12 @@ import type {
   FuryState,
 } from '../sim/types/types';
 import { type BossActor, hasAct } from '../sim/content/bosses';
-import { fieldReward, sfx, type FurySfx, type EffectMix } from './sfx';
+import { fieldSound, sfx, type FurySfx, type EffectMix } from './sfx';
 import { BOSS_TOSS, ENTRANCE_SOUNDS, OVERTURE_CUES } from './entrances';
 import { SIDESHOW_CUES } from './sideshow';
 
 /** Every big hit dips the music as deep and as long as the others. */
-const BIG: Duck = 'big';
+const BIG = 'big';
 
 /** A kill's pitch, a little different every time. */
 const KILL_PITCH = [0.85, 1.25] as const;
@@ -331,55 +327,57 @@ const ATTACK_SOUNDS: Readonly<Record<SpecialId, FurySfx>> = {
  */
 export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
   on: {
-    flip: {
-      sound(ev, s) {
+    flip: fieldSound(
+      (ev, s) => {
         if (ev.coins === undefined) return 'boing';
         const prize = s.enemies.find((e) => e.uid === ev.uid);
         return prize && isSprung(prize.actor) ? null : 'sow-re-mi';
       },
-      gain: 0.72,
-      rate: [0.94, 1.27],
-      max: 3,
-      gapMs: 32,
-    },
-    stage: {
-      sound: (ev) => CONTACT_SOUNDS[ev.action],
-      gain: 0.73,
-      rate: [0.88, 1.07],
-      priority: 2,
-      max: 2,
-      gapMs: 70,
-    },
-    jackpot: {
-      sound: (ev) => (ev.prize === 'kiss' ? 'smacker' : 'bowl-movement'),
-      gain: 1,
-      priority: 3,
-      duck: 'hit',
-    },
-    block: sfx('rebound', 0.9, 0.8, 2),
-    bonk: sfx('rebound', 0.4, 1.3, 0),
+      0.72,
+      [0.94, 1.27],
+      1,
+      { max: 3, gapMs: 32 },
+    ),
+    stage: fieldSound(
+      (ev) => CONTACT_SOUNDS[ev.action],
+      0.73,
+      [0.88, 1.07],
+      2,
+      { max: 2, gapMs: 70 },
+    ),
+    jackpot: fieldSound(
+      (ev) => (ev.prize === 'kiss' ? 'smacker' : 'bowl-movement'),
+      1,
+      1,
+      3,
+      { duck: 'hit' },
+    ),
+    block: fieldSound('rebound', 0.9, 0.8, 2),
+    bonk: fieldSound('rebound', 0.4, 1.3, 0),
     shot: BOSS_TOSS,
-    windup: sfx('warning', 0.48, 1.2, 2, { max: 1 }),
-    armed: fieldReward('ring', 0.52, 0.9, 2, { max: 1 }),
-    detonation: {
-      sound: (ev) => (ev.stage === 'launch' ? 'drop-whistle' : 'atomic-arse'),
-      gain: 1,
-      priority: 3,
-    },
-    special: {
-      sound(ev, s) {
+    windup: fieldSound('warning', 0.48, 1.2, 2, { max: 1 }),
+    armed: fieldSound('ring', 0.52, 0.9, 2, { max: 1 }),
+    detonation: fieldSound(
+      (ev) => (ev.stage === 'launch' ? 'drop-whistle' : 'atomic-arse'),
+      1,
+      1,
+      3,
+    ),
+    special: fieldSound(
+      (ev, s) => {
         if (ev.stage === 'fire') return ATTACK_SOUNDS[ev.id];
-        return s.phase === 'clear' || s.meter.special ? null : 'saddle-up';
+        return s.meter.special ? null : 'saddle-up';
       },
-      gain: 0.85,
-      priority: 3,
-      max: 1,
-    },
-    beans: sfx('squish', 1, 0.55, 2),
-    piano: sfx('piano', 1, 1, 3, IMPACT),
-    revive: sfx('nuclear', 0.38, 1.6, 3),
-    combo: fieldReward('crowd', 0.33, 1.1, 1, { max: 1, gapMs: 650 }),
-    heal: fieldReward('ring', 0.26, 1.5, 0, RATTLE),
+      0.85,
+      1,
+      3,
+      { max: 1 },
+    ),
+    beans: fieldSound('squish', 1, 0.55, 2),
+    piano: fieldSound('piano', 1, 1, 3, IMPACT),
+    revive: fieldSound('nuclear', 0.38, 1.6, 3),
+    combo: fieldSound('crowd', 0.33, 1.1, 1, { max: 1, gapMs: 650 }),
+    heal: fieldSound('ring', 0.26, 1.5, 0, RATTLE),
     perk: sfx('equip', 0.9, 1, 2),
   },
   named: NAMED,

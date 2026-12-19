@@ -14,9 +14,14 @@ export type EffectMix = Pick<
   'duck' | 'hapticMs' | 'gapMs' | 'max'
 >;
 
+type FieldSound<Ev> = Exclude<
+  CueRule<FuryState, Ev, FurySfx>['sound'],
+  readonly FurySfx[]
+>;
+
 /** A named cue: `sound` at `gain` on the effects bus, its pitch `rate` (or a range drawn from), ranked `priority`. */
 export function sfx<Ev = void>(
-  sound: FurySfx,
+  sound: FieldSound<Ev>,
   gain: number,
   rate: Rate = 1,
   priority: Priority = 1,
@@ -26,16 +31,22 @@ export function sfx<Ev = void>(
   return { sound, gain, rate: range, priority, ...extra };
 }
 
-/** A field prize gives way to the podium if earned on the finishing blow. */
-export function fieldReward<Ev>(
-  sound: FurySfx,
+/** Host event cues run after the stage has silenced the fight on the winning tick. */
+export function fieldSound<Ev>(
+  sound: FieldSound<Ev>,
   gain: number,
-  rate: number,
+  rate: Rate,
   priority: Priority,
-  extra: EffectMix,
+  extra: EffectMix = {},
 ): CueRule<FuryState, Ev, FurySfx> {
-  return {
-    ...sfx<Ev>(sound, gain, rate, priority, extra),
-    sound: (_, s) => (s.phase === 'clear' ? null : sound),
-  };
+  return sfx<Ev>(
+    (ev, s) => {
+      if (s.phase === 'clear') return null;
+      return typeof sound === 'string' ? sound : sound(ev, s);
+    },
+    gain,
+    rate,
+    priority,
+    extra,
+  );
 }

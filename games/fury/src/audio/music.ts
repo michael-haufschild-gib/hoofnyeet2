@@ -134,8 +134,10 @@ export class FuryMusic {
     const planned = this.planned;
     this.seen =
       planned === null ? null : ahead + this.clock.device(0) - planned;
-    if (Math.abs(ahead) > CLOCK_SLACK_S)
-      this.clock.rebase(this.clock.now() - ahead);
+    // Between songs the Runner can wait on pictures while audio keeps moving.
+    // Even a short hold must shift the next downbeat.
+    const slack = this.cued === null ? 0 : CLOCK_SLACK_S;
+    if (Math.abs(ahead) > slack) this.clock.rebase(this.clock.now() - ahead);
     if (planned === null) this.start('music');
     else if (Math.abs(this.clock.device(0) - planned) > MUSIC_SLACK_S)
       this.start('reseek');

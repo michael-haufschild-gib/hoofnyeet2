@@ -120,12 +120,12 @@ export class LiveRun<
     if (action !== null) level.input(action, null);
   }
 
-  pause(): void {
-    this.dispatch({ type: 'pause' });
+  pause(reason: 'user' | 'loading' = 'user'): void {
+    this.dispatch({ type: 'pause', reason });
   }
 
-  resume(): void {
-    this.dispatch({ type: 'resume' });
+  resume(reason: 'user' | 'loading' = 'user'): void {
+    this.dispatch({ type: 'resume', reason });
   }
 
   restart(o: G['options']): void {

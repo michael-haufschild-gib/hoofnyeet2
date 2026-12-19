@@ -79,9 +79,10 @@ export interface ClockPort {
   rebase(simS: number): void;
 }
 
-/** Why a run is paused. Every pause lasts until the player's next gesture. */
+/** Why a run is paused. Only a loading hold can end without a gesture. */
 export type PauseReason =
   | 'user'
+  | 'loading'
   | 'hidden'
   | 'blur'
   | 'stall'

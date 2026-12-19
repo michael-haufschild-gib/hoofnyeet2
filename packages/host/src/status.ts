@@ -54,13 +54,14 @@ export interface Run<G extends GameTypes> {
   readonly screen: Signal<G['screen']>;
   /** Sends an on-screen command (GameDef.command); untimed, it lands on the next frame's tick. */
   command(c: G['command']): void;
-  /** Pauses ('user'). */
-  pause(): void;
+  /** Pauses for the player. Between levels, 'loading' holds the Runner but lets the last cue finish. */
+  pause(reason?: 'user' | 'loading'): void;
   /**
-   * Resumes once the page is visible and the GPU draws; call it in a
-   * gesture's handler, as audio resumes inside it.
+   * The player's gesture resumes the run and audio once the page is visible
+   * and both GPU and assets are ready. Finishing a download with 'loading'
+   * clears only the asset hold.
    */
-  resume(): void;
+  resume(reason?: 'user' | 'loading'): void;
   /**
    * Again: the run starts over at `o` (the same level), devices and
    * presenters kept; call it in a gesture's handler, as audio resumes

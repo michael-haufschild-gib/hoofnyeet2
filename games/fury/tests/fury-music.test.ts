@@ -159,3 +159,19 @@ void test('a level started again (Again) stops waiting for the old track: the ne
   assert.equal(p.context.started.length, 2);
   assert.equal(Math.abs(beatOne(p, 1.25, DECODED.blind) - ZERO) < 0.001, true);
 });
+
+void test('a 15 ms loading hold between songs leaves the next first beat on the host clock without a reseek', async () => {
+  const p = await page(DECODED.gapless);
+  levelStart(p, 1);
+  playFor(p, 1);
+  p.audio.music.cue(null, 1, p.host.now());
+  const held = p.host.now();
+  p.frames.frame(p.frames.ms + 15);
+  p.host.rebase(held);
+  playFor(p, 1);
+  const downbeat = p.host.now() + ZERO;
+  p.audio.music.cue('farm', 1, downbeat);
+  playFor(p, 1);
+  assert.equal(p.context.started.length, 2);
+  assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - downbeat) < 0.001);
+});

@@ -99,9 +99,10 @@ test('a missed next painting stops the trip after banking the perk until the pla
   await perks.locator('button.fury-perk').first().click();
   await callFury(page, 'release');
   await expect(page.getByRole('alert')).toContainText('cable');
-  expect(await page.evaluate(() => window.__kiln?.run.status.get().kind)).toBe(
-    'paused',
-  );
+  expect(await page.evaluate(() => window.__kiln?.run.status.get())).toEqual({
+    kind: 'paused',
+    reasons: ['loading'],
+  });
   expect((await furyState(page)).phase).toBe('travel');
   expect(misses).toBeGreaterThan(before);
   await page.unroute(blocked);

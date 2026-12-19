@@ -157,41 +157,36 @@ function failure(status: RunStatus | null) {
 
 type Crossing = 'open' | 'loading' | { retry: () => void };
 
-function resumeTrip(run: Run<FuryTypes>) {
-  const status = run.status.get();
-  if (
-    status.kind === 'paused' &&
-    status.reasons.every((reason) => reason === 'user')
-  )
-    run.resume();
-}
-
 /** Travel has already banked the loot. Hold here if the next opponents are still invisible. */
 function cross(
   { run, onward }: FuryMatch,
   state: FuryState,
   publish: (value: Crossing) => void,
 ) {
-  let closed = false;
-  const playing = run.status.get().kind === 'running';
+  let request: 'ready' | 'pending' | 'closed' = 'ready';
   const arrive = () => {
-    if (closed) return;
+    if (request !== 'pending') return;
+    request = 'closed';
     publish('open');
-    if (playing) resumeTrip(run);
+    run.resume('loading');
   };
   const failed = () => {
-    if (!closed) publish({ retry: attempt });
+    if (request !== 'pending') return;
+    request = 'ready';
+    publish({ retry: attempt });
   };
   const attempt = () => {
+    if (request !== 'ready') return;
+    request = 'pending';
     const pending = onward(state);
     if (!pending) return arrive();
-    if (playing) run.pause();
+    run.pause('loading');
     publish('loading');
     void pending.then(arrive, failed);
   };
   attempt();
   return () => {
-    closed = true;
+    request = 'closed';
   };
 }
 

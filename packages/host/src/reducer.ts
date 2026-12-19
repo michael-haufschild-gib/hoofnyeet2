@@ -49,7 +49,8 @@ export type PlatformEvent =
 
 /** What the run and its player ask. */
 export type HostCommand =
-  | { readonly type: 'pause' | 'resume' | 'loaded' | 'restart' }
+  | { readonly type: 'pause' | 'resume'; readonly reason?: 'user' | 'loading' }
+  | { readonly type: 'loaded' | 'restart' }
   | { readonly type: 'outcome'; readonly outcome: Outcome }
   | ({ readonly type: 'fail' } & HostFailure);
 
@@ -76,15 +77,14 @@ const SUSPEND: HostEffect = { type: 'audio', to: 'suspend' };
 const FLUSH: HostEffect = { type: 'flush' };
 const WAKE: HostEffect = { type: 'audio', to: 'resume' };
 
-/** Pauses a running run for `reason`: the Runner first, audio once, as the first reason comes. */
+/** The first real pause also suspends audio, even during a wait for assets. */
 function pauseFor(s: HostState, reason: PauseReason): HostStep {
   if (s.phase !== 'running' || s.reasons.includes(reason)) return [s, []];
   const pause: HostEffect = { type: 'pause', reason };
   const reasons = [...s.reasons, reason];
-  return [
-    { ...s, reasons },
-    s.reasons.length === 0 ? [pause, SUSPEND] : [pause],
-  ];
+  const suspend =
+    reason !== 'loading' && s.reasons.every((held) => held === 'loading');
+  return [{ ...s, reasons }, suspend ? [pause, SUSPEND] : [pause]];
 }
 
 /**
@@ -139,11 +139,21 @@ function gpu(s: HostState, event: RenderEvent): HostStep {
   return fail({ ...s, gpu: 'failed' }, { error: 'gpu', retry: false, detail });
 }
 
-/** Resumes a paused run, once the page shows and the GPU draws: audio first, inside the gesture. */
-function wake(s: HostState): HostStep {
+/** An asset completion cannot wake the device or release a later pause. */
+function wake(s: HostState, reason: 'user' | 'loading' = 'user'): HostStep {
   if (s.phase !== 'running' || s.reasons.length === 0) return [s, []];
+  // Pictures can finish behind a player pause, even in a background tab.
+  if (s.reasons.includes('loading') !== (reason === 'loading')) return [s, []];
+  if (reason === 'loading' && s.reasons.length > 1) {
+    const reasons = s.reasons.filter((held) => held !== 'loading');
+    return [{ ...s, reasons }, []];
+  }
   if (s.page !== 'visible' || s.gpu !== 'ready') return [s, []];
-  return [{ ...s, reasons: [] }, [WAKE, { type: 'resume' }]];
+  const resume: HostEffect = { type: 'resume' };
+  return [
+    { ...s, reasons: [] },
+    reason === 'loading' ? [resume] : [WAKE, resume],
+  ];
 }
 
 /** A level is ready: the run plays, paused at once if the page hid meanwhile. */
@@ -190,9 +200,9 @@ function restart(s: HostState): HostStep {
 function command(s: HostState, e: HostCommand): HostStep {
   switch (e.type) {
     case 'pause':
-      return pauseFor(s, 'user');
+      return pauseFor(s, e.reason ?? 'user');
     case 'resume':
-      return wake(s);
+      return wake(s, e.reason);
     case 'loaded':
       return loaded(s);
     case 'restart':

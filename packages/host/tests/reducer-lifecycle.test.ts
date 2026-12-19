@@ -197,3 +197,60 @@ void test('hostReducer pauses on blur, an interrupted audio device, a stall and 
     ]),
   );
 });
+
+void test('hostReducer holds only the runner for loading, and a late asset cannot release a user pause or lost focus', () => {
+  const waiting = at({ reasons: ['loading'] });
+  const user = at({ reasons: ['loading', 'user'] });
+  const blur = at({ reasons: ['loading', 'blur'] });
+  const ready = { type: 'resume', reason: 'loading' } as const;
+  assert.deepEqual(
+    ...table([
+      [
+        'awaiting pictures',
+        at(),
+        { type: 'pause', reason: 'loading' },
+        waiting,
+        [{ type: 'pause', reason: 'loading' }],
+      ],
+      ['pictures ready', waiting, ready, at(), [{ type: 'resume' }]],
+      [
+        'the player pauses during loading',
+        waiting,
+        { type: 'pause' },
+        user,
+        [{ type: 'pause', reason: 'user' }, SUSPEND],
+      ],
+      [
+        'the window loses focus during loading',
+        waiting,
+        { type: 'life', event: 'blur' },
+        blur,
+        [{ type: 'pause', reason: 'blur' }, SUSPEND],
+      ],
+      ['still out of focus', blur, ready, at({ reasons: ['blur'] }), []],
+      ['still paused', user, ready, at({ reasons: ['user'] }), []],
+      [
+        'a gesture cannot skip the download',
+        waiting,
+        { type: 'resume' },
+        waiting,
+        [],
+      ],
+      ['the player is waiting too', user, { type: 'resume' }, user, []],
+      [
+        'ready while hidden',
+        at({ page: 'hidden', reasons: ['hidden', 'loading'] }),
+        ready,
+        at({ page: 'hidden', reasons: ['hidden'] }),
+        [],
+      ],
+      [
+        'player resumes after the download',
+        at({ reasons: ['user'] }),
+        { type: 'resume' },
+        at(),
+        [WAKE, { type: 'resume' }],
+      ],
+    ]),
+  );
+});

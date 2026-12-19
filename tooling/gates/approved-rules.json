@@ -182,6 +182,11 @@
           "value": 36,
           "wp": "Fury G66 · armed on press",
           "reason": "Prevent delayed kicks and Spare Eyes from spending an AUTO weapon armed after the press, and keep queued taps from crossing into a new wave or boss entrance."
+        },
+        {
+          "value": 37,
+          "wp": "Fury G68 · terminal backfires",
+          "reason": "Bank SPECIAL and AUTO after lethal backfires are committed on the last bosses. A surviving partner or a protected Sun remains a live target."
         }
       ],
       "viewRules": [

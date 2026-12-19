@@ -32,7 +32,8 @@
  * - SoundBank, SoundHold, SoundUse, DecodeContext: decoded buffers held for
  *   every group that decodes them and metered once on the budget's 'audio'
  *   line, music least recently used past its cap. Low-rate MP3s can keep
- *   their recorded rate. Use each buffer's sampleRate for its frame counts.
+ *   their recorded rate. Effect buffers start with the recorded attack.
+ *   Use each buffer's sampleRate for its frame counts.
  */
 
 export {

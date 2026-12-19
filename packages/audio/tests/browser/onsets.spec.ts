@@ -158,7 +158,7 @@ test('a track joined late, by planMusic at the sim time heard or by the applier 
   });
 });
 
-test('Meat Copter reaches silence naturally and keeps its full release on pause, mute, stop and voice stealing', async ({
+test('Meat Copter starts on cue, reaches silence naturally and keeps its full release on pause, mute, stop and voice stealing', async ({
   page,
 }) => {
   await openOnsets(page);
@@ -172,11 +172,13 @@ test('Meat Copter reaches silence naturally and keeps its full release on pause,
       endings: number[];
     };
     last: number;
+    firstMs: number;
     before: number;
     peak: number;
     rate: number;
   };
   expect([22050, 48000]).toContain(edge.rate);
+  expect(edge.firstMs).toBeLessThan(1);
   expect(edge.peak).toBeGreaterThan(0.02);
   expect(edge.before).toBeLessThan(0.0001);
   expect(edge.last).toBeLessThan(0.00001);

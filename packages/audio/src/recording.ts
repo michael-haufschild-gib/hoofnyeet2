@@ -22,10 +22,11 @@ const MPEG_RATES = [44_100, 48_000, 32_000];
 export interface RecordingFormat {
   readonly rate: number;
   readonly samples: number;
+  readonly encoderDelay: number;
   readonly padding: number;
 }
 
-const UNKNOWN = { rate: 0, samples: 0, padding: 0 };
+const UNKNOWN = { rate: 0, samples: 0, encoderDelay: 0, padding: 0 };
 
 // Xing's optional frame count, file size, seek table and quality precede the LAME tag.
 function paddingOf(data: DataView, at: number) {
@@ -44,6 +45,7 @@ function paddingOf(data: DataView, at: number) {
     return null;
   return {
     frames: data.getUint32(at + 8),
+    encoderDelay: data.getUint16(encoder + 21) >>> 4,
     padding: data.getUint16(encoder + 22) & 0xfff,
   };
 }
@@ -62,6 +64,7 @@ function frameRange(
   return {
     rate,
     samples: (tag?.frames ?? 0) * (full ? 1152 : 576),
+    encoderDelay: tag?.encoderDelay ?? 0,
     padding: tag?.padding ?? 0,
   };
 }
@@ -83,19 +86,22 @@ export function recordingFormat(bytes: Uint8Array): RecordingFormat {
   return frameRange(rate, full, paddingOf(data, first + 4 + side));
 }
 
-function lastSample(buffer: MixBuffer, format: RecordingFormat) {
-  const { rate, samples, padding } = format;
-  if (!rate || !padding || padding >= samples) return buffer.length;
-  // WebKit can leave encoder padding inside the buffer. Its audible cut
-  // is before those samples. A gapless decode already ends on that cut.
+function recordedSpan(buffer: MixBuffer, format: RecordingFormat) {
+  const { rate, samples, encoderDelay, padding } = format;
+  const full = { lead: 0, limit: buffer.length };
+  if (!rate || !padding || encoderDelay + padding >= samples) return full;
   const scale = buffer.sampleRate / rate;
-  if (Math.abs(buffer.length - samples * scale) > 1) return buffer.length;
-  return Math.min(buffer.length, Math.round((samples - padding) * scale));
+  // WebKit removes decoder lag but can leave the encoder lead and padding
+  // in place. Move only a known full-frame decode. Keep intentional silence.
+  if (Math.abs(buffer.length - samples * scale) > 1) return full;
+  const lead = Math.round(encoderDelay * scale);
+  const count = Math.round((samples - encoderDelay - padding) * scale);
+  return { lead, limit: Math.min(buffer.length - lead, count) };
 }
 
-/** Fade a one-shot once at decode, before sharing it across voices and playback rates. */
-export function releaseTail(buffer: MixBuffer, format: RecordingFormat) {
-  const limit = lastSample(buffer, format);
+/** Align a one-shot's first sample and wind down its tail once before sharing it across voices. */
+export function prepareOneShot(buffer: MixBuffer, format: RecordingFormat) {
+  const { lead, limit } = recordedSpan(buffer, format);
   const end =
     limit -
     Math.min(Math.floor(limit / 4), Math.ceil(buffer.sampleRate * SILENCE_S));
@@ -106,6 +112,7 @@ export function releaseTail(buffer: MixBuffer, format: RecordingFormat) {
   if (length === 0) return;
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
     const pcm = buffer.getChannelData(ch);
+    if (lead > 0) pcm.copyWithin(0, lead, lead + end);
     for (let i = 1; i < length; i++) {
       const t = i / (length - 1);
       const at = end - 1 - i;

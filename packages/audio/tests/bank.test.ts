@@ -247,7 +247,7 @@ void test('a hard ending fades to zero on both channels once per decode without 
   assert.equal(loop.getChannelData(0)[999], 0.5);
 });
 
-void test('gapless and padded Meat Copter decodes fade at the same last blade before encoder padding', async () => {
+void test('gapless and padded Meat Copter decodes start on the same frame and fade at the same last blade', async () => {
   const encoded = new Uint8Array(
     readFileSync(
       new URL('../../../public/audio/meat-spin.mp3', import.meta.url),
@@ -258,20 +258,24 @@ void test('gapless and padded Meat Copter decodes fade at the same last blade be
     for (const tagged of [true, false]) {
       const { context, sounds } = bank();
       const scale = rate / 22050;
-      const end = Math.round((29106 + (tagged ? 0 : 576)) * scale);
+      const end = Math.round(29106 * scale);
+      const lead = tagged ? 0 : Math.round(576 * scale);
       const clip = new FakeAudioBuffer(
         1,
         Math.round((tagged ? 29106 : 30528) * scale),
         rate,
       );
       const pcm = clip.getChannelData(0);
-      pcm.fill(-0.171, end - Math.ceil(rate * 0.025), end);
+      pcm[lead] = 0.375;
+      pcm[lead + 1] = -0.75;
+      pcm.fill(-0.171, lead + end - Math.ceil(rate * 0.025), lead + end);
       context.decodeAudioData = async () => clip;
       const result = await sounds.decode('meat-spin', encoded, {
         group: 'run',
         use: 'effect',
       });
       if (!result.ok) throw new Error(result.error);
+      assert.deepEqual(Array.from(pcm.slice(0, 3)), [0.375, -0.75, 0]);
       assert.equal(pcm[end - Math.round(rate * 0.024)], Math.fround(-0.171));
       const fading = Math.abs(pcm[end - Math.round(rate * 0.018)] ?? 0);
       assert.ok(fading > 0.065 && fading < 0.104);

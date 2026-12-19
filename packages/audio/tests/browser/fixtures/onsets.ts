@@ -272,10 +272,7 @@ const mount: FixtureMount = () => {
       });
       if (!result.ok) throw new Error(result.error);
       const buffer = result.value;
-      const lead = musicLead({ sound: 'blades', ...meta }, buffer.duration);
-      const end = Math.round(
-        (lead + meta.samples / meta.rate) * buffer.sampleRate,
-      );
+      const end = Math.round((meta.samples / meta.rate) * buffer.sampleRate);
       const channel = buffer.getChannelData(0);
       let last = 0;
       for (let i = end - 1; i < channel.length; i++)
@@ -290,6 +287,7 @@ const mount: FixtureMount = () => {
       );
       return {
         last,
+        firstMs: onsetS(channel, buffer.sampleRate) * 1000,
         before: Math.abs(channel[end - 2] ?? 1),
         peak: Math.max(...spin.map(Math.abs)),
         rate: buffer.sampleRate,

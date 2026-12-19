@@ -16,9 +16,9 @@ import {
 } from '@kiln/core';
 import type { MixBuffer } from './mixer.ts';
 import {
+  prepareOneShot,
   recordingFormat,
   type RecordingFormat,
-  releaseTail,
 } from './recording.ts';
 
 /** What decodes the bank's sounds: an AudioContext, or the testkit's fake. */
@@ -258,7 +258,7 @@ export class SoundBank<
       );
     this.flights.delete(sound);
     const buffer = this.compact(decoded, format.rate);
-    if (hold.use === 'effect') releaseTail(buffer, format);
+    if (hold.use === 'effect') prepareOneShot(buffer, format);
     const bytes = buffer.length * buffer.numberOfChannels * 4;
     const { holders } = flight;
     this.held.set(sound, { buffer, bytes, holders, used: ++this.clock });

@@ -21,7 +21,11 @@ test('the flat next door burns into view behind Buttercup and both loaded bosses
   run.stop = 19;
   const fight = recordFury(
     { seed, resume: run },
-    perfectBot,
+    (s, press) => {
+      // Bank the blast for the headliners even when a last straggler comes within reach.
+      if (s.meter.armed && s.meter.weapon === 'nuke') return;
+      perfectBot(s, press);
+    },
     (s) => s.phase === 'boss',
   );
   expect(fight.state.meter).toMatchObject({ armed: true, weapon: 'nuke' });

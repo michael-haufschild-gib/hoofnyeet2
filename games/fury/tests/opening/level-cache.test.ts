@@ -3,7 +3,8 @@ import test from 'node:test';
 import { GADGETS, PERK_IDS } from '../../src/sim/types/perk-ids';
 import { ENCORES } from '../../src/sim/types/special';
 import { outfitPages } from '../../src/content/outfit';
-import { createFury } from '../../src/sim/sim';
+import { choosePerk, createFury, rerollPerks } from '../../src/sim/sim';
+import { perkTray } from '../../src/sim/gear/loot';
 import { BANNER_PILOT } from '../../src/view/arena/flyby';
 import { setImmediate } from 'node:timers/promises';
 import {
@@ -29,6 +30,7 @@ import {
   venuePainting,
 } from '../../src/view/players/program';
 import { prepareFury } from '../../src/view/context';
+import { FuryLoads, prepareTrip } from '../../src/loads';
 import { openingRoom } from './sound-room';
 
 const SHARED = [
@@ -49,7 +51,7 @@ function verifySheets(art: FuryArt, paths: Iterable<string>) {
 
 void test('Play caches all possible Farm guests, ten specials, gear offers, death props and prizes before tick zero', async (t) => {
   const { audio, requests } = await openingRoom(t, 128);
-  const options = { seed: 11, tutorial: true };
+  const options = { seed: 11, tutorial: true, perks: ['fridge' as const] };
   const s = createFury(options);
   let ready = 0;
   const { art } = await prepareFury(audio, options, undefined, () => {
@@ -65,6 +67,82 @@ void test('Play caches all possible Farm guests, ten specials, gear offers, deat
     assert.deepEqual(requests, before);
     assert.equal(new Set(requests).size, requests.length);
   } finally {
+    art.dispose();
+  }
+});
+
+const WEATHER = '/arcade/weather.webp';
+const GAS = '/art/sprites/bean-propulsion-cloud.webp';
+const COLD = '/arcade/cast/coldcase.webp';
+
+void test('Farm keeps every card ready and reserves only the effects in the draw and its paid reroll', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const options = { seed: 2, tutorial: true };
+  const s = createFury(options);
+  const { art } = await prepareFury(audio, options);
+  const loads = new FuryLoads(art, audio);
+  const effects = () =>
+    requests.filter((path) => [COLD, WEATHER, GAS].includes(path));
+  try {
+    verifySheets(
+      art,
+      SHARED.filter((path) => path !== COLD),
+    );
+    assert.deepEqual(effects(), []);
+    s.phase = 'pick';
+    s.tally.coins = 10;
+    s.offer = perkTray(s, 0);
+    assert.ok(s.offer.includes('frog'));
+    loads.anticipate(s);
+    await loads.idle();
+    assert.deepEqual(effects(), [WEATHER]);
+    assert.equal(rerollPerks(s), true);
+    assert.ok(s.offer.includes('fridge'));
+    loads.anticipate(s);
+    await loads.idle();
+    assert.deepEqual(effects(), [WEATHER, COLD]);
+    assert.equal(art.ready(COLD), false);
+    choosePerk(s, s.offer.indexOf('fridge'));
+    await prepareTrip(art, audio, s);
+    verifySheets(art, [COLD]);
+    assert.equal(art.ready(WEATHER), false);
+    assert.deepEqual(effects(), [WEATHER, COLD]);
+  } finally {
+    loads.dispose();
+    art.dispose();
+  }
+});
+
+void test('a restored plague without frog gear reserves the free fridge and offered gas before departure', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const resume = { ...createFury({ seed: 11 }).checkpoint, stop: 8 };
+  const options = { seed: 11, resume };
+  const s = createFury(options);
+  const { art } = await prepareFury(audio, options);
+  const loads = new FuryLoads(art, audio);
+  try {
+    assert.ok(s.muts.includes('plague'));
+    assert.deepEqual(s.perks, []);
+    verifySheets(art, [WEATHER]);
+    assert.equal(art.ready(COLD), false);
+    s.phase = 'pick';
+    s.offer = ['beans'];
+    loads.anticipate(s);
+    await loads.idle();
+    const before = requests.length;
+    assert.ok(requests.includes(COLD));
+    assert.ok(requests.includes(GAS));
+    choosePerk(s, 0);
+    await prepareTrip(art, audio, s);
+    verifySheets(art, [WEATHER, COLD, GAS]);
+    assert.deepEqual(
+      requests
+        .slice(before)
+        .filter((path) => [COLD, WEATHER, GAS].includes(path)),
+      [],
+    );
+  } finally {
+    loads.dispose();
     art.dispose();
   }
 });
@@ -133,6 +211,28 @@ void test('quitting under a perk screen abandons all cast reservations without l
   assert.equal(files.cpuBytesOf('image'), 0);
   assert.equal(media.bitmaps.length, 0);
   assert.equal(media.requests.length, LOAD_POLICY.parallel);
+});
+
+void test('a crossing cancels a stalled unchosen prop and reuses a finished one on a later draw', async () => {
+  const { media, files, route, art } = candyCast();
+  media.route(COLD, fakePicture(48, 32));
+  media.route(GAS, fakePicture(64, 32));
+  await art.reserve(COLD, 'run');
+  media.holdRequests();
+  const stalled = art.reserve(GAS, 'run');
+  await setImmediate();
+  assert.equal(media.heldRequests, 1);
+  art.keepTrip(route, 1, 'crossfade');
+  await stalled;
+  media.answerRequests();
+  assert.equal(files.encoded(GAS), null);
+  assert.equal(files.encoded(COLD)?.length, 8);
+  assert.equal(media.bitmaps.length, 0);
+  await art.load(COLD);
+  assert.equal(art.get(COLD).width, 48);
+  assert.equal(media.requested(COLD), 1);
+  art.dispose();
+  assert.equal(files.cpuBytesOf('image'), 0);
 });
 
 const ROUTE = standardRoute();

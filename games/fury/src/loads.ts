@@ -7,11 +7,20 @@ import type { FuryState } from './sim/types/types';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
 import { LOOT_ART } from './view/gear/loot';
-import { FALLOUT_SHEET, SHOE_SHEET, fightPictures } from './view/pictures';
+import {
+  FALLOUT_SHEET,
+  SHOE_SHEET,
+  fightPictures,
+  offerPictures,
+} from './view/pictures';
 import { costumePath } from './view/players/program';
 
 // A long boss fight can cycle every special. Rerolls and promotions can expose
 // other gear before the next trip, and any of the prizes can fly out at K.O.
+const STOCK = [...PERK_IDS, ...GADGETS];
+// Fridge offers share the sidecar and promotion plates with other machines.
+// The falling fridge and fish require their own sheet only when equipped.
+const CARDS = STOCK.filter((id) => id !== 'fridge');
 const PRIZES = [
   BANNER_PILOT,
   '/arcade/honours.webp',
@@ -36,7 +45,7 @@ export async function prepareFight(
     art.prints.prepare(s.stop),
     art.prepareStop(s.route, s.stop, undefined, when),
     Promise.all([
-      art.prepareOutfit([...PERK_IDS, ...GADGETS]),
+      art.prepareOutfit(s.perks.includes('fridge') ? STOCK : CARDS),
       ...PRIZES.map((path) => art.load(path)),
       ...fightPictures(s).map((path) => art.load(path)),
     ]),
@@ -84,9 +93,13 @@ export class FuryLoads {
   }
 
   /** The perk panel can hide most of the trip without competing with a single kick. */
-  anticipate({ route, stop }: FuryState) {
-    this.track(this.audio.reserve(realmAt(route, stop + 1).music));
-    this.track(this.art.reserveStop(route, stop + 1));
+  anticipate(s: FuryState) {
+    if (!s.rerolls) {
+      this.track(this.audio.reserve(realmAt(s.route, s.stop + 1).music));
+      this.track(this.art.reserveStop(s.route, s.stop + 1));
+    }
+    for (const path of offerPictures(s))
+      this.track(this.art.reserve(path, 'run'));
   }
 
   /** Settles once every load the level has started has finished. */

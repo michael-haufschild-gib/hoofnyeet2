@@ -270,8 +270,10 @@ export class FurySession {
     if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
     directCombat(show, s, ev);
     directShow(show, s, ev);
-    if (ev.type === 'reroll')
+    if (ev.type === 'reroll') {
       this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
+      if (ev.paid) this.loads.anticipate(s);
+    }
     if (ev.type === 'phase') this.phase(s, ev.phase);
   }
 

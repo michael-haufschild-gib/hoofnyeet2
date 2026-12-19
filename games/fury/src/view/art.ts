@@ -165,16 +165,22 @@ export class FuryArt {
   /** Keep the next cast compressed while the current level is still on screen. */
   async reserveStop(route: readonly RealmId[], stop: number) {
     await Promise.all(
-      Array.from(stopArt(route, stop), async (path) => {
-        if (this.loaded.has(path)) return;
-        const fetched = await this.files.loadFile(pictureUrl(path), 'image', {
-          owner: this.claim(path, false),
-          signal: this.work.signal,
-          images: 'encoded',
-        });
-        if (fetched.outcome === 'failed') throw unavailable(fetched.failed[0]);
-      }),
+      Array.from(stopArt(route, stop), (path) => this.reserve(path, 'stop')),
     );
+  }
+
+  /** Keep finished prop reservations across rerolls. At the crossing a
+   * pending, unchosen prop must still be cancellable along with the old set. */
+  async reserve(path: string, lifetime: 'stop' | 'run') {
+    if (this.loaded.has(path)) return;
+    const claim = this.claim(path, false);
+    const fetched = await this.files.loadFile(pictureUrl(path), 'image', {
+      owner: claim,
+      signal: this.work.signal,
+      images: 'encoded',
+    });
+    if (fetched.outcome === 'failed') throw unavailable(fetched.failed[0]);
+    if (fetched.outcome === 'loaded' && lifetime === 'run') claim.shared = true;
   }
 
   /** A failed crossing keeps registered art but lets Retry start fresh requests. */

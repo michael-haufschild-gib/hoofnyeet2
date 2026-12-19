@@ -1,4 +1,5 @@
 import type { PerkId } from '../sim/types/perk-ids';
+import { mutatorsAt } from '../sim/gear/mutators';
 import { recruitAt, withCrew } from '../sim/gear/crew';
 import { bossAt } from '../sim/content/realms';
 import { isSolarBoss } from '../sim/content/bosses';
@@ -162,7 +163,7 @@ export function commonPictures(s?: FuryState) {
 /** Stage remaining weapons and the next unlock. A verdict earns at most one additional hat. */
 export function fightPictures(s: FuryState) {
   const hat = HAT_FILES[hatsWorn(s.tally.style)];
-  const files = [ENCORE_ICONS, WEATHER, GAS, ...APPROACH];
+  const files = [ENCORE_ICONS, ...APPROACH];
   for (const { id } of SUPERS.slice(0, s.stop + 2))
     files.push(...(AUTO[id] ?? []));
   if (s.stop < 2 && isSolarBoss(bossAt(s.route, s.stop).actor))
@@ -177,6 +178,18 @@ export function arrivalOutfit(perks: readonly PerkId[], stop: number) {
   const recruit = recruitAt(stop);
   if (recruit) packed.push(recruit);
   return packed;
+}
+
+/** A pick or paid reroll can change the first shot of the incoming wave. */
+export function offerPictures(s: FuryState) {
+  const stop = s.stop + 1;
+  const gear = arrivalOutfit(s.offer, stop);
+  const files: string[] = [];
+  if (gear.includes('frog') || mutatorsAt(s.seed, stop).includes('plague'))
+    files.push(WEATHER);
+  if (gear.includes('beans')) files.push(GAS);
+  if (gear.includes('fridge')) files.push(costumePath('coldcase'));
+  return files;
 }
 
 /** The next visible act and the ones available immediately after a charge. */

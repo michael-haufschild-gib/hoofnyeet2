@@ -1,6 +1,6 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { explode } from './blast';
-import { creditSpecial, redeemSpecial } from './charge';
+import { creditSpecial, oppositionLeft, redeemSpecial } from './charge';
 import { scuff, sendWake } from './carry';
 import { knockBack, shoveQueueMember } from './paths';
 import {
@@ -358,10 +358,12 @@ function swing(
   }
   pony.queued[side] = null;
   if (s.meter.armed) {
-    unleash(s, side);
+    const fire = oppositionLeft(s);
+    if (fire) unleash(s, side);
     // The gun takes the queue. The hoof can still catch a falling pig.
     const prize = nearest(s, side);
     if (prize?.kind === 'pinata') connect(s, side, prize);
+    else if (!fire) whiff(s, side, true);
     return;
   }
   const first = nearest(s, side);

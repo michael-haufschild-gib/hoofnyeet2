@@ -38,12 +38,14 @@ export function superName(weapon: SuperId) {
 }
 
 /**
- * The weapon the next full meter arms. Each world unlocks one more; a world
- * opens with its newest and then works back through the older ones.
+ * Each new weapon gets its debut. Once all nine are unlocked, advancing
+ * four slots each level covers all nine before repeating an opener and
+ * keeps adjacent levels' first volleys distinct.
  */
 export function pickSuper(stop: number, used: number): SuperId {
   const unlocked = Math.min(SUPERS.length, 1 + stop);
-  const index = (((unlocked - 1 - used) % unlocked) + unlocked) % unlocked;
+  const first = stop < SUPERS.length ? unlocked - 1 : (stop * 4) % unlocked;
+  const index = (((first - used) % unlocked) + unlocked) % unlocked;
   return SUPERS[index]?.id ?? 'chipper';
 }
 

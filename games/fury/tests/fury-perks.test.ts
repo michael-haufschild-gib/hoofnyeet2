@@ -79,6 +79,11 @@ void test('a photocopied super arms itself a second time, not a third', () => {
   const weapon = s.meter.weapon;
   tapFury(s, 1);
   stepOnce(s);
+  assert.equal(s.meter.armed, true);
+  assert.equal(s.meter.copyAt, 0);
+  playFury(s, (state) => state.phase === 'wave', 2);
+  tapFury(s, 1);
+  stepOnce(s);
   assert.equal(s.meter.armed, false);
   for (let i = 0; i < 240 && !s.meter.armed; i += 1) stepFury(s);
   assert.equal(s.meter.armed, true);

@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 31,
+    "rules": 32,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 31,
-      "from": 30,
-      "reason": "Keep rampage protection and tie trampling, Honey Glaze extensions and both lanes of Spiked Shoes to Buttercup's landed swings so helpers cannot finish a string of levels alone.",
+      "rules": 32,
+      "from": 31,
+      "reason": "Keep every AUTO unlock, cadence and carried charge. Rotate the opening weapon after Evil Eye so Rubber Bones can still meet the Woodchipper late in the tour.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 30,
+        "baselineRules": 31,
         "rows": 72,
         "outside": []
       }

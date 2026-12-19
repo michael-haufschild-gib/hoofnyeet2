@@ -1,4 +1,5 @@
 import { circuitLength } from '../content/worlds';
+import { openingHelmet } from './carry';
 import { PERCH, wound } from './blast';
 import { orderChart, THROW_FROM } from '../chart/compose';
 import { flipOver, lungeSpan, nextBeat, placeEnemy } from './paths';
@@ -63,6 +64,7 @@ function throwShot(s: FuryState, e: Enemy, arrive: number, span: number) {
         }
       : { type: 'lob', span, apex: 190 },
     next: 0,
+    ...(openingHelmet(s.stop, e) ? { hard: true } : {}),
     owner: e.uid,
     crossed: false,
     count: 0,

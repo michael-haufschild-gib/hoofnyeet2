@@ -9,6 +9,20 @@ export const TIN_GUARD_FROM = 24;
 
 const SCUFF = 0.32;
 
+/** From level 28 the last round in each boss's opening volley wears the tin hat. */
+export function openingHelmet(stop: number, boss: Enemy) {
+  // The first pitch increments count before handing the round to the flight path.
+  return (
+    stop >= 27 && boss.kind === 'boss' && boss.count <= 1 && boss.ammo === 1
+  );
+}
+
+// The boss can lower its head on a charge without gaining a last armour plate.
+function canBrace(stop: number, e: Enemy) {
+  if (e.kind === 'boss') return stop >= 29 && e.path.type === 'lunge';
+  return stop >= TIN_GUARD_FROM && e.hard;
+}
+
 /** The third circuit teaches the pause over four stops. Recovery comes sooner on Again. */
 function tinRecoveryTicks(s: FuryState) {
   const opening = Math.ceil(SCUFF / STEP);
@@ -19,7 +33,7 @@ function tinRecoveryTicks(s: FuryState) {
 
 /** Tin hats brace after a miss. The same hoof can still kick an unarmoured target. */
 export function tinGuard(s: FuryState, e: Enemy) {
-  if (!e.hard || s.stop < TIN_GUARD_FROM || e.kind === 'boss') return null;
+  if (!canBrace(s.stop, e)) return null;
   if (s.phase !== 'wave' && s.phase !== 'boss') return null;
   if (s.meter.special || rampage(s)) return null;
   const until = s.pony.scuffedUntil?.[e.side];

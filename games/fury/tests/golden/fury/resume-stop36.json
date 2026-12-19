@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 54,
+    "rules": 55,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 54,
-      "from": 53,
-      "reason": "Restore partial AUTO charge and the exact loaded weapon on Continue and Again. Preserve a Photocopier reload as a copy, and use the perk floor without adding it twice.",
+      "rules": 55,
+      "from": 54,
+      "reason": "Let each boss put a tin hat on the last shot of the opening volley from level 28 and brace a charge against a rushed hoof from level 30. Keep the full counter window, the other hoof, earned powers and retry relief.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 53,
+        "baselineRules": 54,
         "rows": 72,
         "outside": []
       }
@@ -167,7 +167,7 @@
     [3240, "17750812c7d49190", "c23e5049de312020"],
     [3360, "5e6240673ef1c872", "fef5f424207142dc"],
     [3480, "aa1926701776c11c", "13e05cd83ce414ec"],
-    [3600, "6a4742e25f45b6c8", "a6e8d7be4e9862a0"],
+    [3600, "dfc9a28daf79f968", "a6e8d7be4e9862a0"],
     [3720, "63312e8e29dda260", "a688911144c9b102"],
     [3840, "14c3af9dd5219d38", "42619311421f532c"],
     [3960, "094e4cb61dfc3ec4", "2f5b634343377d46"],

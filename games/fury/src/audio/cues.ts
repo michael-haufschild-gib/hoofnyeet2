@@ -53,7 +53,7 @@ const NAMED = {
     duck: BIG,
     hapticMs: [40, 30, 40, 30, 160],
   }),
-  'boss-cheer': sfx('crowd', 0.9, 1, 3),
+  'boss-cheer': sfx('crowd', 0.46, 1, 3),
   'boss-roll': sfx('fury-rush', 0.76, 1, 2, { max: 1 }),
   'boss-crack': sfx('fury-clincher', 1, 1, 3, {
     max: 1,

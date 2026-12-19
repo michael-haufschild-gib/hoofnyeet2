@@ -77,3 +77,8 @@ void test('the entrance roll, winning hit, bursting body and bell each play thei
   assert.equal(FURY_CUES.named['boss-pop'].sound, 'fury-detonate');
   assert.equal(FURY_CUES.named['boss-roll'].sound, 'fury-rush');
 });
+
+void test('the louder crowd bed leaves room for the final bell and prize sting', () => {
+  assert.equal(FURY_CUES.named['boss-cheer'].gain, 0.46);
+  assert.equal(FURY_CUES.named['last-bell'].gain, 0.94);
+});

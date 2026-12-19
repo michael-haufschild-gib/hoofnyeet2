@@ -173,12 +173,12 @@ test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly t
   ).toEqual([
     [2826, 9, 10],
     [6376, 9, 10],
-    [9808, 24, 25],
+    [9796, 24, 25],
   ]);
   expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
     [2826, 2994],
     [6376, 6544],
-    [9808, 9976],
+    [9796, 9964],
   ]);
 });
 
@@ -190,23 +190,24 @@ test("PonyMoves on the perfect bot's seed 11 run rears in victory when each boss
   );
   expect(spans(timeline, (at) => at.act === 'victory')).toEqual([
     [3350, 3566],
-    [7313, 7529],
+    [7441, 7657],
   ]);
   const gallop = spans(timeline, (at) => at.stance === 'gallop');
   expect(gallop).toEqual(spans(timeline, (at) => at.phase === 'travel'));
   expect(gallop).toEqual([
     [3705, 3919],
-    [7668, 7882],
+    [7796, 8010],
   ]);
 });
 
-test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, holding Boiling Point, stands in the rampage stance for the nine seconds of rampage", () => {
+test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, with half a bar and Boiling Point, stands in the rampage stance for the nine seconds of rampage", () => {
   const tally = createFury({ seed: 1 }).tally;
   const resume: Checkpoint = {
     seed: 1,
     stop: 6,
     tries: 0,
     perks: ['teapot'],
+    rage: 0.5,
     tally,
   };
   const timeline = movesAlong({ seed: 1, resume, feats: [] }, perfectBot, 4200);
@@ -215,8 +216,8 @@ test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, hold
   const switches = timeline
     .filter((at) => at.events.includes('rampage'))
     .map((at) => at.step);
-  expect(switches).toEqual([2216, 3296]);
-  expect(stance).toEqual([[2216, 3295]]);
+  expect(switches).toEqual([2350, 3430]);
+  expect(stance).toEqual([[2350, 3429]]);
 });
 
 test("kickStrength on seed 11 tapped at tick 150 is 1 on that very step, and follows the swing the rig's live layer gives the tail from impact until the kick settles", () => {

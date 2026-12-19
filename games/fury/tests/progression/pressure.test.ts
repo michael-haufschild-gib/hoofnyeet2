@@ -205,3 +205,24 @@ void test('Wedding Crasher lends six seconds of Rampage without spending an unfi
   assert.equal(s.meter.until, 0);
   assert.equal(s.meter.rage, 0.83);
 });
+void test('a Farm Perfect banks 0.42 percent and the next missed kick leaves the entire deposit alone', () => {
+  const s = track();
+  at(s, 12);
+  connect(s);
+  assert.equal(s.tally.perfects, 1);
+  assert.equal(Math.round(s.meter.rage * 1_000_000), 4200);
+  at(s, 37);
+  resolveTap(s, -1);
+  assert.equal(s.tally.whiffs, 1);
+  assert.equal(Math.round(s.meter.rage * 1_000_000), 4200);
+});
+
+void test('a level thirty two-body line drive banks the Perfect and the first passenger at the slower rate', () => {
+  const s = track();
+  s.stop = 29;
+  at(s, 12);
+  connect(s);
+  slay(s, marchingSheep(s, 0.8, 1), 'drive', 'perfect', 2);
+  assert.equal(s.tally.kills, 2);
+  assert.equal(Math.round(s.meter.rage * 1_000_000), 7467);
+});

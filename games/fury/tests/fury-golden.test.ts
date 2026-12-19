@@ -73,7 +73,7 @@ void test('replaying the seed 11 four-level log ends where the perfect bot ends 
   const direct = createFury({ seed: 11 });
   playFury(direct, (s) => s.stop === 4);
   const replayed = replayFury(golden('perfect-11-l4')).state;
-  assert.equal(replayed.step, 16473);
+  assert.equal(replayed.step, 16370);
   assert.equal(stateHash(replayed), stateHash(direct));
 });
 
@@ -97,12 +97,12 @@ void test('a golden with its checks emptied or cut short fails, even when its su
   assert.notDeepEqual(checkFuryGolden(forged), []);
   assert.equal(
     checkFuryGolden({ ...forged, checks: [] })[0],
-    'checks are not at ticks 0, 120, ..., 16440: first difference at tick 0',
+    'checks are not at ticks 0, 120, ..., 16320: first difference at tick 0',
   );
   const cut = checkFuryGolden({ ...log, checks: log.checks.slice(0, -1) });
   assert.equal(
     cut[0],
-    'checks are not at ticks 0, 120, ..., 16440: first difference at tick 16440',
+    'checks are not at ticks 0, 120, ..., 16320: first difference at tick 16320',
   );
 });
 

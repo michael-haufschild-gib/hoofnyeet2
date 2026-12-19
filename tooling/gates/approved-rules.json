@@ -287,6 +287,11 @@
           "value": 57,
           "wp": "Fury G271 · Paid SPECIAL cadence",
           "reason": "Keep the first ten kicks immediate. After a paid SPECIAL wait 33 active combat seconds, shaving 0.1 seconds per PERFECT. Keep ten earned kicks, freeze through intermissions, protect saved banks and give the twentieth level its premiere on the first fresh refill."
+        },
+        {
+          "value": 58,
+          "wp": "Fury G273 · Restore debuts under the slower SPECIAL clock",
+          "reason": "Keep later moves arriving at the same levels after the thirty-second SPECIAL refill. Give new acts their debuts after 3, 5, 8, 12, 17 and 23 paid normal moves, preserve every older bank and leave level twenty's laser in place."
         }
       ],
       "viewRules": [

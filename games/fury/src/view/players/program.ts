@@ -58,13 +58,13 @@ export function costumePath(sheet: PartSheet) {
   return '/arcade/cast/' + sheet + '.webp';
 }
 
+const VIPS: readonly ActorId[] = ['rescue', 'smooch', 'stork'];
+
 /** Characters that can turn up in any world. */
 const EVERYWHERE: readonly ActorId[] = [
   'tnt',
   'piggy',
-  'rescue',
-  'smooch',
-  'stork',
+  ...VIPS,
   'piano',
   'sheep',
   'ghost',
@@ -105,8 +105,16 @@ function realmCast(realm: RealmDef, stop: number, opening: boolean) {
   return new Set([...cast, ...tracksideCast(realm.id)]);
 }
 
-function bring(paths: Set<string>, actor: ActorId) {
-  paths.add(actorPath(actor));
+// A boss can borrow the costume even when the portrait never appears.
+// The first perk can add a piano. Starting gear and headliners book their own.
+function needsPortrait(actor: ActorId, stop: number, level: number) {
+  if (actor === 'piano') return stop > 0;
+  // VIPs need a tier-five phrase or a returning venue's curtain act.
+  return stop >= 3 || level > CIRCUIT || !VIPS.includes(actor);
+}
+
+function bring(paths: Set<string>, actor: ActorId, portrait = true) {
+  if (portrait) paths.add(actorPath(actor));
   const row = PARTS.get(actor);
   if (row) paths.add(costumePath(row.page));
 }
@@ -214,13 +222,13 @@ export function stopArt(
   group: 'opening' | 'all' = 'all',
 ) {
   const realm = realmAt(route, stop);
+  const venue = venueAt(route, stop);
   const paths = new Set<string>();
   if (stop >= 8) paths.add(EVIL_EYE);
   for (const actor of realmCast(realm, stop, group === 'opening'))
-    bring(paths, actor);
+    bring(paths, actor, needsPortrait(actor, stop, venue.level));
   for (const file of tracksideFiles(realm.id)) paths.add(file);
   paths.add(railStrip(realm.id).page);
-  const venue = venueAt(route, stop);
   const { resident } = venue;
   if (resident) {
     paths.add(costumePath('workshop'));
@@ -230,8 +238,7 @@ export function stopArt(
   bringGuests(paths, stop);
   paths.add(venuePainting(venue));
   scenery(paths, venue);
-  if (group === 'all' || stop >= 4)
-    paths.add('/arcade/stomp-' + realm.id + '.webp');
+  if (stop >= 4) paths.add('/arcade/stomp-' + realm.id + '.webp');
   headliner(paths, bossAt(route, stop).actor);
   const guest = plusOneAt(route, stop);
   if (guest) headliner(paths, guest.actor);

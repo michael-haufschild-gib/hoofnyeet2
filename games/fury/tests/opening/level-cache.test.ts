@@ -37,6 +37,7 @@ import { prepareFury } from '../../src/view/context';
 import { FuryLoads, prepareTrip } from '../../src/loads';
 import { openingRoom } from './sound-room';
 
+const PIANO = '/art/sprites/piano.webp';
 const LASER = costumePath('orbital');
 const SHARED = [
   SHOE_SHEET,
@@ -56,7 +57,11 @@ function verifySheets(art: FuryArt, paths: Iterable<string>) {
 
 void test('Play caches all possible Farm guests, playable specials, gear offers, death props and prizes before tick zero', async (t) => {
   const { audio, requests } = await openingRoom(t, 128);
-  const options = { seed: 11, tutorial: true, perks: ['fridge' as const] };
+  const options = {
+    seed: 11,
+    tutorial: true,
+    perks: ['fridge' as const, 'piano' as const],
+  };
   const s = createFury(options);
   let ready = 0;
   const { art } = await prepareFury(audio, options, undefined, () => {
@@ -64,7 +69,12 @@ void test('Play caches all possible Farm guests, playable specials, gear offers,
   });
   try {
     assert.equal(ready, 5);
-    verifySheets(art, [...SHARED, ...stopArt(s.route, 0), ...fightPictures(s)]);
+    verifySheets(art, [
+      PIANO,
+      ...SHARED,
+      ...stopArt(s.route, 0),
+      ...fightPictures(s),
+    ]);
     assert.equal(art.ready('/art/candy-crematorium.webp'), false);
     assert.equal(requests.includes('/audio/candy.mp3'), false);
     assert.equal(requests.includes(LASER), false);
@@ -121,6 +131,7 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
       SHARED.filter((path) => path !== COLD),
     );
     assert.deepEqual(effects(), []);
+    assert.equal(requests.includes(PIANO), false);
     s.phase = 'pick';
     s.tally.coins = 10;
     s.offer = perkTray(s, 0);
@@ -128,6 +139,7 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
     loads.anticipate(s);
     await loads.idle();
     assert.deepEqual(effects(), [WEATHER]);
+    assert.equal(requests.filter((p) => p === PIANO).length, 1);
     assert.equal(rerollPerks(s), true);
     assert.ok(s.offer.includes('fridge'));
     loads.anticipate(s);
@@ -136,7 +148,8 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
     assert.equal(art.ready(COLD), false);
     choosePerk(s, s.offer.indexOf('fridge'));
     await prepareTrip(art, audio, s);
-    verifySheets(art, [COLD]);
+    verifySheets(art, [COLD, PIANO]);
+    assert.equal(requests.filter((p) => p === PIANO).length, 1);
     assert.equal(art.ready(WEATHER), false);
     assert.deepEqual(effects(), [WEATHER, COLD]);
   } finally {

@@ -6,9 +6,10 @@ import { FURY_CUES } from '../../src/audio/cues';
 import { FURY_SOUNDS } from '../../src/audio/ids';
 import { levelSounds, openingSounds } from '../../src/audio/stream';
 import { nextSpecial } from '../../src/sim/combat/charge';
+import { pickSuper, SUPERS } from '../../src/sim/combat/supers';
 import { challengeAt } from '../../src/sim/chart/compose';
 import { openingChart } from '../../src/sim/chart/opening';
-import { PHRASES } from '../../src/sim/chart/phrases';
+import { BONUS, PHRASES, RUSHES } from '../../src/sim/chart/phrases';
 import {
   bossAmmo,
   bossAt,
@@ -224,5 +225,45 @@ void test('later Farm and Candy revivals carry the billed portraits and rounds w
       assert.ok(paths.has(headlinerPath(billed.actor)), billed.actor);
       assert.ok(paths.has(actorPath(bossAmmo(billed.actor))), billed.actor);
     }
+  }
+});
+
+void test('the first three stops keep shared VIP costume pieces and portraits with another part to play', () => {
+  const s = createFury({ seed: 11 });
+  for (const stop of [0, 1, 2]) {
+    // Even at the slowest music setting, an escort can only lower this ceiling.
+    const level = furyLevel({ ...s, stop, wave: WAVES - 1 });
+    const { tier } = challengeAt(level, 1);
+    const choices = [...PHRASES, ...RUSHES, BONUS].filter(
+      (p) => p.tier <= tier,
+    );
+    assert.equal(
+      choices.some((p) => p.hits.some((hit) => hit.role === 'vip')),
+      false,
+    );
+    const paths = stopArt(s.route, stop);
+    for (const page of ['hotseat', 'boudoir', 'nightshift'] as const)
+      assert.ok(paths.has(costumePath(page)), page);
+    assert.equal(paths.has(actorPath('rescue')), false);
+    assert.equal(paths.has(actorPath('smooch')), false);
+    assert.equal(paths.has(actorPath('stork')), stop === 2);
+  }
+  assert.equal(actorPath('stork'), actorPath('dachshund'));
+  const after = stopArt(s.route, 3);
+  for (const id of ['rescue', 'smooch', 'stork'] as const)
+    assert.ok(after.has(actorPath(id)), id);
+});
+
+void test('the local boot joins every stop where AUTO can fire it, including the first unlock', () => {
+  const { route } = createFury({ seed: 11 });
+  for (let stop = 0; stop < route.length; stop++) {
+    const realm = realmAt(route, stop);
+    const path = '/arcade/stomp-' + realm.id + '.webp';
+    const weapons = SUPERS.map((_, used) => pickSuper(stop, used));
+    assert.equal(
+      stopArt(route, stop).has(path),
+      weapons.includes('boot'),
+      path,
+    );
   }
 });

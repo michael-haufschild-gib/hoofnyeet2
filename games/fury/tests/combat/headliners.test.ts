@@ -15,12 +15,12 @@ import type { FuryState } from '../../src/sim/types/types';
 import { chargedWave, marchingSheep, playButtons } from './entrants';
 
 const DEBUTS = [
-  [5, 'trojan', 144],
-  [11, 'napalm', 162],
-  [26, 'bovine', 156],
-  [44, 'runaway', 120],
-  [65, 'gavel', 150],
-  [89, 'cluck', 132],
+  [3, 'trojan', 144],
+  [5, 'napalm', 162],
+  [8, 'bovine', 156],
+  [12, 'runaway', 120],
+  [17, 'gavel', 150],
+  [23, 'cluck', 132],
   [98, 'orbital', 192],
 ] as const;
 
@@ -98,8 +98,8 @@ void test('each debut is refunded in an empty lane and one real swarm spends exa
 
 void test('chilli bombs and judges punch through stationary tanks only on their three visible impacts', () => {
   const volleys = [
-    [11, [30, 75, 117], [140, 222, 300]],
-    [65, [35, 83, 121], [164, 270, 340]],
+    [5, [30, 75, 117], [140, 222, 300]],
+    [17, [35, 83, 121], [164, 270, 340]],
   ] as const;
   for (const [uses, ticks, radii] of volleys) {
     const s = booked(uses);
@@ -125,7 +125,7 @@ void test('chilli bombs and judges punch through stationary tanks only on their 
 });
 
 void test('automatic helpers, a partial bank and crossing into a new world leave a held special alone', () => {
-  const s = booked(65);
+  const s = booked(17);
   s.tally.hits -= 2;
   assert.equal(nextSpecial(s), 'gavel');
   s.stop = 16;

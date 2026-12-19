@@ -1,5 +1,12 @@
-import { OLD_BILL, type SpecialId } from '../sim/types/special';
-import type { Tally } from '../sim/types/types';
+import { random, stream } from '../../../../packages/core/src/index';
+import {
+  CLUCK_AT,
+  OLD_BILL,
+  ORBITAL_STOP,
+  SPECIAL_POOL,
+  type SpecialId,
+} from '../sim/types/special';
+import type { Checkpoint, Tally } from '../sim/types/types';
 
 // Version six printed the same line-up on every ticket. Honor the one already on the pad.
 const SETS: readonly (readonly SpecialId[])[] = [
@@ -42,4 +49,39 @@ export function printedSpecial(tally: Tally) {
   const since = paid - debut;
   if (since % (OLD_BILL + 1) === 0) return 'orbital';
   return ordinarySpecial(uses - Math.ceil(since / (OLD_BILL + 1)));
+}
+
+// An unprinted bank had no previous move to take out of the draw.
+function earlierDraw(
+  seed: number,
+  paid: number,
+  ordinary: number,
+  laser: boolean,
+) {
+  let regular = 3;
+  for (const debut of [5, 11, 26, 44, 65, CLUCK_AT]) {
+    if (ordinary < debut) break;
+    if (ordinary === debut) return SPECIAL_POOL[regular] ?? 'quake';
+    regular++;
+  }
+  const roll = random(stream(seed, 'fury:special', paid >>> 0).s)();
+  const pick = Math.floor(roll * (regular + Number(laser)));
+  return pick === regular ? 'orbital' : (SPECIAL_POOL[pick] ?? 'quake');
+}
+
+/** An empty v6 meter could earn a bank after upgrade without ever writing its seeded draw. */
+export function restoreUnprintedSpecial({ seed, stop, tally }: Checkpoint) {
+  const receipt = tally.lastSpecial;
+  if (!receipt || tally.drawnSpecial || tally.hits === receipt.atHit) return;
+  const slot = tally.orbitalAt;
+  if (slot === receipt.uses) return;
+  const seen = slot !== undefined && receipt.uses > slot;
+  const ordinary = receipt.uses - (tally.pastOrbitals ?? 0) - Number(seen);
+  if (ordinary < 3 || ordinary > CLUCK_AT) return;
+  tally.drawnSpecial = earlierDraw(
+    seed,
+    receipt.uses,
+    ordinary,
+    seen && stop >= ORBITAL_STOP,
+  );
 }

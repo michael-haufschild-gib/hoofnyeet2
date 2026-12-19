@@ -8,11 +8,7 @@ import { fenceSeats } from '../controls/stand-fixture';
 import { marchingSheep } from '../combat/entrants';
 
 void test('Holy Cow opens four rising mouths on the two original sheep before squeezing them into a single carton', async (t) => {
-  const { row, s, art, play, stage, until, heard } = await fenceSeats(
-    t,
-    10,
-    26,
-  );
+  const { row, s, art, play, stage, until, heard } = await fenceSeats(t, 10, 8);
   await art.prepareStop(s.route, 0);
   const a = marchingSheep(s, -0.1, 1);
   const b = marchingSheep(s, -0.1, -1);
@@ -80,7 +76,7 @@ void test('the cow head tracks a survivor without claiming a later ordinary kill
   const { row, s, art, play, stage, until, cast, heard } = await fenceSeats(
     t,
     10,
-    26,
+    8,
   );
   await art.prepareStop(s.route, 0);
   const e = marchingSheep(s, -0.1, 1);
@@ -107,10 +103,10 @@ void test('the cow head tracks a survivor without claiming a later ordinary kill
 });
 
 void test('an empty Holy Cow sweep leaves the emergency refund and the soundtrack untouched', async (t) => {
-  const { s, stage, play, until, heard } = await fenceSeats(t, 10, 26);
+  const { s, stage, play, until, heard } = await fenceSeats(t, 10, 8);
   play('S');
   until(1 + SPECIAL_TICKS.bovine);
-  assert.equal(s.tally.lastSpecial?.uses, 26);
+  assert.equal(s.tally.lastSpecial?.uses, 8);
   assert.deepEqual(heard, []);
   assert.equal(stage.decor.getChildByLabel('choir carton', true), null);
 });

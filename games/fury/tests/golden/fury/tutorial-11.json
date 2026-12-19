@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 57,
+    "rules": 58,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 57,
-      "from": 56,
-      "reason": "Keep the first ten kicks immediate. After a paid SPECIAL wait 33 active combat seconds, shaving 0.1 seconds per PERFECT. Keep ten earned kicks, freeze through intermissions, protect saved banks and give the twentieth level its premiere on the first fresh refill.",
+      "rules": 58,
+      "from": 57,
+      "reason": "Keep later moves arriving at the same levels after the thirty-second SPECIAL refill. Give new acts their debuts after 3, 5, 8, 12, 17 and 23 paid normal moves, preserve every older bank and leave level twenty's laser in place.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 56,
+        "baselineRules": 57,
         "rows": 72,
         "outside": []
       }

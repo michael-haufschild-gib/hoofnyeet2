@@ -7,7 +7,7 @@ export const SPECIAL_COOLDOWN_TICKS = 3960;
 /** A pair of landed kicks fills one of the five slots in the grin. */
 export const SPECIAL_TEETH = SPECIAL_COST / 2;
 
-/** Receipts before the chicken joins the bill. */
+/** Chicken debut on the original bills, needed to recover pre-draw saves. */
 export const CLUCK_AT = 89;
 /** The twentieth stop is indexed from zero. */
 export const ORBITAL_STOP = 19;
@@ -34,8 +34,8 @@ export type EncoreId = (typeof ENCORES)[number];
 /** The attack on the middle pad, independent of the automatic weapon. */
 export type SpecialId = 'quake' | 'dung' | 'copter' | EncoreId;
 
-/** First paid receipt of each regular act. The laser follows the level instead. */
-export const SPECIAL_DEBUT = [0, 0, 0, 5, 11, 26, 44, 65, CLUCK_AT] as const;
+/** Ordinary receipts required before each debut. The laser follows the level instead. */
+export const SPECIAL_DEBUT = [0, 0, 0, 3, 5, 8, 12, 17, 23] as const;
 
 /** The pool grows on first performances. The last place is reserved for the satellite. */
 export const SPECIAL_POOL: readonly SpecialId[] = [

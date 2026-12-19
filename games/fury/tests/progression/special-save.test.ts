@@ -105,10 +105,17 @@ void test('new careers draw all three starter moves and repeated paid attacks ne
     const s = createFury({ seed });
     opening.add(nextSpecial(s));
     const moves = Array.from({ length: 27 }, (_, i) => nextSpecial(s, i));
-    assert.equal(new Set(moves.slice(0, 5)).size <= 3, true);
-    assert.equal(moves[5], 'trojan');
-    assert.equal(moves[11], 'napalm');
-    assert.equal(moves[26], 'bovine');
+    assert.ok(
+      moves
+        .slice(0, 3)
+        .every((id) => id === 'quake' || id === 'dung' || id === 'copter'),
+    );
+    assert.equal(moves[3], 'trojan');
+    assert.equal(moves[5], 'napalm');
+    assert.equal(moves[8], 'bovine');
+    assert.equal(moves[12], 'runaway');
+    assert.equal(moves[17], 'gavel');
+    assert.equal(moves[23], 'cluck');
     rolls.add(moves.join(' '));
     for (let i = 0; i < moves.length; i++) {
       const id = nextSpecial(s);

@@ -91,3 +91,60 @@ void test('a future bill count cannot skip a current player’s next paid move',
   assert.equal(specialCharge(s), 10);
   assert.equal(nextSpecial(s), 'cluck');
 });
+
+void test('an unprinted v9 or v10 bank keeps its earned move before the level twenty laser after a rewrite', () => {
+  for (const [uses, id] of [
+    [3, 'dung'],
+    [5, 'trojan'],
+    [12, 'napalm'],
+    [23, 'trojan'],
+    [26, 'bovine'],
+  ] as const) {
+    const atHit = uses * 10;
+    for (const version of [9, 10]) {
+      for (const kicks of [1, 5, 10]) {
+        const tally = { hits: atHit + kicks, lastSpecial: { uses, atHit } };
+        const run = { seed: 11, stop: 19, tally };
+        const text = JSON.stringify({ version, data: { run } });
+        const loaded = decodeSave(FURY_SAVE, () => text);
+        assert.equal(loaded.from, 'migrated');
+        const saved = encodeSave(FURY_SAVE, loaded.value);
+        const resume = decodeSave(FURY_SAVE, () => saved).value.run;
+        const s = createFury({ seed: 11, resume });
+        assert.equal(
+          specialCharge(s),
+          version === 9 ? Math.min(10, kicks * 2) : kicks,
+        );
+        assert.equal(nextSpecial(s), id);
+        assert.equal(nextSpecial(s, 1), 'orbital');
+      }
+    }
+  }
+});
+
+void test('a v10 repair keeps recorded icons and the old laser pool while an empty meter gets the new debut', () => {
+  const lastSpecial = { uses: 3, atHit: 30 };
+  function move(tally: object) {
+    const run = { seed: 29, stop: 20, tally };
+    const text = JSON.stringify({ version: 10, data: { run } });
+    const resume = decodeSave(FURY_SAVE, () => text).value.run;
+    return nextSpecial(createFury({ seed: 29, resume }));
+  }
+  assert.equal(
+    move({ lastSpecial, hits: 39, drawnSpecial: 'copter' }),
+    'copter',
+  );
+  assert.equal(move({ lastSpecial, hits: 39, orbitalAt: 3 }), 'orbital');
+  assert.equal(
+    move({ lastSpecial: { uses: 23, atHit: 230 }, hits: 235, orbitalAt: 17 }),
+    'orbital',
+  );
+  assert.equal(
+    move({ lastSpecial: { uses: 27, atHit: 270 }, hits: 275, orbitalAt: 17 }),
+    'bovine',
+  );
+  assert.equal(
+    move({ lastSpecial: { uses: 4, atHit: 40 }, hits: 40, orbitalAt: 3 }),
+    'trojan',
+  );
+});

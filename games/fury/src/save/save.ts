@@ -11,7 +11,7 @@ import {
 } from '../sim/types/special';
 import { SUPERS } from '../sim/types/auto';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
-import { printedSpecial } from './printed';
+import { printedSpecial, restoreUnprintedSpecial } from './printed';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
 /** Where the brawl keeps its progress, separate from the classic game's save. */
@@ -353,7 +353,10 @@ function fromVersionNine(raw: unknown) {
 /** No older receipt owes time, even when the player just spent their last ten kicks. */
 function fromVersionTen(raw: unknown) {
   const save = decode(raw);
-  if (save.run) delete save.run.tally.cooldownTicks;
+  if (save.run) {
+    delete save.run.tally.cooldownTicks;
+    restoreUnprintedSpecial(save.run);
+  }
   return save;
 }
 

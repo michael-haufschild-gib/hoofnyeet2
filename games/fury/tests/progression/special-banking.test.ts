@@ -19,7 +19,7 @@ function casts(events: FuryEvent[]) {
 
 void test('four seconds of pressing SPECIAL twelve times per second cannot replay any of the ten moves against empty air', () => {
   const ids = new Set<string>();
-  for (const uses of [0, 1, 2, 5, 11, 26, 44, 65, 89, 98]) {
+  for (const uses of [0, 1, 2, 3, 5, 8, 12, 17, 23, 98]) {
     const s = chargedWave(uses, uses === 98 ? uses : undefined);
     const id = nextSpecial(s);
     ids.add(id);

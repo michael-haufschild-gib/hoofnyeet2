@@ -16,7 +16,7 @@ import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { theatre } from '../support/theatre';
 
-const GAVEL = 65;
+const GAVEL = 17;
 
 function bill(t: TestContext, uses = GAVEL) {
   const art = theatre(t);

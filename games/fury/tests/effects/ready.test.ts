@@ -140,7 +140,7 @@ void test('Pain Train spends its charge mid-somersault and keeps the name on the
   });
   const top = pad.view.children.at(-1);
   if (!top) assert.fail('Missing SPECIAL key');
-  const s = chargedWave(44);
+  const s = chargedWave(12);
   s.meter.detonationTick = s.step;
   marchingSheep(s, 1, -1);
   while (s.step < 47) playButtons(s);

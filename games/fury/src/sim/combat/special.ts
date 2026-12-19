@@ -6,6 +6,9 @@ import {
   type SpecialId,
 } from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
+import type { FootMark } from '../types/footwork';
+import { commandShow } from '../types/command';
+import { COMMAND_REST_TICKS, performCommand, restCommands } from './perform';
 import { wound } from './blast';
 import {
   nextSpecial,
@@ -91,11 +94,19 @@ export function specialReach(id: SpecialId, t: number) {
 }
 
 /** The receipt belongs to the press even when another kick landed on the same tick. */
-export function fireSpecial(s: FuryState, atHit: number) {
+export function fireSpecial(s: FuryState, atHit: number, footwork?: FootMark) {
   if (!oppositionLeft(s)) return;
   const id = nextSpecial(s);
-  s.meter.special = { id, startTick: s.step, atHit, caught: [] };
-  s.events.push({ type: 'special', stage: 'fire', id });
+  const mark = footwork ? { footwork } : {};
+  s.meter.special = {
+    id,
+    startTick: s.step,
+    atHit,
+    caught: [],
+    ...mark,
+    ...(footwork && specialReady(s) ? { gold: true } : {}),
+  };
+  s.events.push({ type: 'special', stage: 'fire', id, ...mark });
 }
 
 /**
@@ -105,9 +116,11 @@ export function fireSpecial(s: FuryState, atHit: number) {
 export function settleLaunch(s: FuryState) {
   const move = s.meter.special;
   if (!move || move.startTick !== s.step) return;
-  if (s.tally.lastSpecial?.atHit === move.atHit || oppositionLeft(s)) {
-    delete s.meter.guard;
-    delete s.meter.refund;
+  const paid = move.footwork
+    ? move.performed
+    : s.tally.lastSpecial?.atHit === move.atHit;
+  if (paid || oppositionLeft(s)) {
+    register(s, move);
     return;
   }
   delete s.meter.special;
@@ -116,6 +129,17 @@ export function settleLaunch(s: FuryState) {
     if (ev?.type !== 'special' || ev.stage !== 'fire') continue;
     s.events.splice(i, 1);
     return;
+  }
+}
+
+function register(s: FuryState, move: SpecialAttack) {
+  if (move.footwork) {
+    const list = (s.meter.resting ??= []);
+    list.push({ code: move.footwork.code, ticks: COMMAND_REST_TICKS });
+    if (s.meter.guard?.footwork) delete s.meter.guard;
+  } else {
+    delete s.meter.guard;
+    delete s.meter.refund;
   }
 }
 
@@ -197,7 +221,7 @@ function expireCover(s: FuryState) {
   const { guard } = s.meter;
   if (!guard || s.step < guard.untilTick) return;
   delete s.meter.guard;
-  if (s.tally.lastSpecial?.atHit === guard.atHit) return;
+  if (guard.footwork || s.tally.lastSpecial?.atHit === guard.atHit) return;
   const fresh = s.tally.hits - guard.atHit;
   if (fresh === 0) s.meter.refund = 'banked';
   else if (fresh < SPECIAL_COST && specialReady(s))
@@ -206,20 +230,31 @@ function expireCover(s: FuryState) {
 
 /** The stance still covers a tap resolved on this tick. */
 export function specialRunning(move: SpecialAttack | undefined, tick: number) {
-  return !!move && tick - move.startTick < SPECIAL_TICKS[move.id];
+  if (!move) return false;
+  const ticks = move.footwork
+    ? commandShow(move.footwork.code).ticks
+    : SPECIAL_TICKS[move.id];
+  return tick - move.startTick < ticks;
 }
 
 /** Close both windows before judging taps so the first ordinary miss counts again. */
 export function expireSpecial(s: FuryState) {
   const power = s.meter;
+  restCommands(s);
   expireCover(s);
   // A press on this exact tick can still counter a hit about to land.
-  if (power.refund && s.inbox.includes('S')) refundSpecial(s);
+  if (power.refund && (s.inbox.includes('S') || s.inbox.includes('sDown')))
+    refundSpecial(s);
   const move = power.special;
   if (!move || specialRunning(move, s.step)) return;
-  power.guard = { untilTick: s.step + GUARD_TICKS, atHit: move.atHit };
+  power.guard = {
+    untilTick: s.step + GUARD_TICKS,
+    atHit: move.atHit,
+    ...(move.performed ? { performed: move.performed } : {}),
+    ...(move.footwork ? { footwork: move.footwork } : {}),
+  };
   delete power.special;
-  if (specialReady(s))
+  if (!move.gold && specialReady(s))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
@@ -227,6 +262,7 @@ export function expireSpecial(s: FuryState) {
 export function stepSpecial(s: FuryState) {
   const attack = s.meter.special;
   if (!attack) return;
+  if (attack.footwork) return performCommand(s, attack, attack.footwork);
   const t = (s.step - attack.startTick) / SPECIAL_TICKS[attack.id];
   const reach = specialReach(attack.id, t);
   // A returned round can remove its owner too. A repeated ticket is protected by caught.

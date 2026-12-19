@@ -1,20 +1,20 @@
 import { stepGadgets } from '../gear/gadgets';
 import type { FuryState } from '../types/types';
+import { takeButton, pressedLeg, finishPress, soloDung } from './buttons';
 import { bossFightOver } from './blast';
 import { stepContacts } from './contact';
-import { nextSpecial, specialReady } from './charge';
 import {
   primeDetonation,
   launchDetonation,
   stepDetonation,
 } from './detonation';
+import { dungStance } from './carry';
 import { releaseWaitingTaps, resolveTap } from './kick';
 import { stepMissiles } from './missiles';
 import { stepScripts } from './scripts';
 import { rampage } from './slay';
 import {
   expireSpecial,
-  fireSpecial,
   refundSpecial,
   settleLaunch,
   stepSpecial,
@@ -26,23 +26,18 @@ import { splitWheel } from './wheel';
 function drainInbox(s: FuryState) {
   const primed = primeDetonation(s);
   releaseWaitingTaps(s);
-  if (s.inbox.length === 0) return;
+  if (!s.inbox.length && !s.meter.solo) return;
   const hits = s.tally.hits;
-  // Check the bank in input order, but let both hooves resolve the last
-  // target before a provisional cast can alter a grade or strip a tin hat.
-  let reserved: number | undefined;
-  let covered = s.meter.special?.id === 'dung';
-  // Spare Eyes judges both fresh presses against the same recovery.
+  const covered = dungStance(s) !== undefined;
   const previousKickAt = s.pony.lastKick.at;
+  // A reserved S cannot erase a target before both hooves have landed.
   for (const button of s.inbox) {
-    if (button !== 'S') resolveTap(s, button, previousKickAt, covered);
-    else if (reserved === undefined && specialReady(s)) {
-      reserved = s.tally.hits;
-      covered = nextSpecial(s) === 'dung';
-    }
+    takeButton(s, button);
+    const side = pressedLeg(button);
+    if (side) resolveTap(s, side, previousKickAt, covered || soloDung(s));
   }
   s.inbox.length = 0;
-  if (reserved !== undefined) fireSpecial(s, reserved);
+  finishPress(s);
   if (primed && s.tally.hits > hits) launchDetonation(s);
 }
 

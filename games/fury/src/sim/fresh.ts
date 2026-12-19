@@ -122,6 +122,7 @@ export function advanceFuryStop(s: FuryState) {
   s.pony.maxHearts = sturdiness(s.perks, overtime(s.route, s.stop));
   s.pony.hearts = s.pony.maxHearts;
   s.meter.used = 0;
+  delete s.meter.scored;
   s.muts = mutatorsAt(s.seed, s.stop);
   if (!s.meter.armed) {
     s.meter.weapon = pickSuper(s.stop, 0);

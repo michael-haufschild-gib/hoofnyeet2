@@ -100,7 +100,7 @@ export function furyLevel(s: FuryState) {
 }
 
 /** Hands a tap to the simulation, which judges it on its next step. */
-export function tapFury(s: FuryState, button: Side | 'S') {
+export function tapFury(s: FuryState, button: FuryState['inbox'][number]) {
   if (!retryWaiting(s) && acceptsTap(s.phase)) s.inbox.push(button);
 }
 
@@ -387,5 +387,13 @@ export function stepFury(s: FuryState) {
   for (const e of s.enemies) advanceEntrant(s, e);
   resolveCombat(s);
   PHASES[s.phase](s);
+  retirePresses(s);
+}
+
+function retirePresses(s: FuryState) {
+  if (s.meter.solo && s.phase !== 'wave' && s.phase !== 'boss')
+    delete s.meter.solo;
   if (s.phase !== 'wave' && s.pony.flurry) delete s.pony.flurry;
+  if (s.footwork && (s.phase === 'clear' || !acceptsTap(s.phase)))
+    delete s.footwork;
 }

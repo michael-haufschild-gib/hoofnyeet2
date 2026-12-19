@@ -11,11 +11,15 @@ import { draws } from '../draws';
 import { bystander } from './slay';
 import { survivingBosses } from './blast';
 import { isSprung } from '../content/venues';
+import { CIRCUIT } from '../content/worlds';
+import { commandShow } from '../types/command';
+import type { FootCode } from '../types/footwork';
 
 function freshKicks(s: FuryState) {
-  const reserved = s.meter.special ?? s.meter.guard;
+  const { special, guard } = s.meter;
+  const reserved = special?.footwork ? guard : (special ?? guard);
   const tally = s.tally;
-  if (reserved) return tally.hits - reserved.atHit;
+  if (reserved && !reserved.footwork) return tally.hits - reserved.atHit;
   return (
     tally.hits - (tally.lastSpecial?.atHit ?? 0) + (tally.carriedKicks ?? 0)
   );
@@ -96,8 +100,40 @@ export function creditSpecial(s: FuryState) {
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
+// The six best distinct paid acts count. A displaced act cannot return because the floor only rises.
+function performanceValue(bill: FootCode[], code: FootCode) {
+  if (bill.includes(code)) return 0;
+  const tier = commandShow(code).tier;
+  if (bill.length < 6) {
+    bill.push(code);
+    return tier + 1;
+  }
+  let lowest = code;
+  for (const previous of bill)
+    if (commandShow(previous).tier < commandShow(lowest).tier)
+      lowest = previous;
+  if (lowest === code) return 0;
+  bill[bill.indexOf(lowest)] = code;
+  return tier - commandShow(lowest).tier;
+}
+
 /** A single receipt covers the entire move, including a hit saved by its trailing guard. */
 export function redeemSpecial(s: FuryState, atHit: number) {
+  const source = s.meter.special ?? s.meter.guard;
+  if (source?.atHit === atHit && source.footwork) {
+    if (source.performed) return false;
+    source.performed = true;
+    const bill = (s.meter.scored ??= []);
+    const stake = 500 * Math.min(s.stop + 1, 4 * CIRCUIT);
+    const points = stake * performanceValue(bill, source.footwork.code);
+    s.tally.score += points;
+    s.events.push({ type: 'footwork', ...source.footwork, points });
+    return true;
+  }
+  return spendBank(s, atHit);
+}
+
+function spendBank(s: FuryState, atHit: number) {
   const last = s.tally.lastSpecial;
   if (last && last.atHit >= atHit) return false;
   s.tally.drawnSpecial = nextSpecial(s, 1);

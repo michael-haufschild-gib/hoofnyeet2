@@ -43,6 +43,52 @@ export const specialBot: FuryBot = (s, act) => {
   perfectBot(s, act);
 };
 
+/** Perform the mercenary's score twice on the second level, then use the ordinary bank. */
+export function footworkBot(): FuryBot {
+  // Independent of the matcher. Opposite chord orders and the real S releases reach the log.
+  const line = [
+    [1, 'L'],
+    [2, 'R'],
+    [3, 'R'],
+    [3.2, { key: 'P', held: 'R' }],
+    [5, 'P'],
+    [6, 'L'],
+    [6.2, { key: 'R', held: 'L' }],
+    [8, 'L'],
+    [9, 'P'],
+    [9.2, { key: 'R', held: 'P' }],
+    [11, 'sDown'],
+    [11.2, { key: 'P', held: 'S' }],
+    [11.5, 'sUp'],
+    [12, 'sDown'],
+    [12.2, 'sUp'],
+  ] as const;
+  let start: number | undefined;
+  let half = 0;
+  let next = 0;
+  let repeated = false;
+  return (s, act) => {
+    if (s.meter.special?.footwork) return;
+    if (next === line.length && !repeated) {
+      repeated = true;
+      next = 0;
+      start = undefined;
+    }
+    const press = line[next];
+    if (!press) return specialBot(s, act);
+    if (start === undefined) {
+      if (s.stop === 0 || s.phase !== 'wave' || !s.enemies.length)
+        return perfectBot(s, act);
+      start = s.step;
+      half = s.grid.beat / (2 * STEP);
+    }
+    const [slot, key] = press;
+    if (s.step - start < Math.round(slot * half)) return;
+    act(key);
+    next++;
+  };
+}
+
 /** Mashes both thumbs together four times a second without watching the lane. */
 export const doubleThumbBot: FuryBot = (s, act) => {
   if (s.phase === 'pick') act({ pick: 0 });

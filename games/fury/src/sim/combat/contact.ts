@@ -210,15 +210,22 @@ function walkVip(s: FuryState, e: Enemy) {
   if (e.d > SPAWN - 40) remove(s, e);
 }
 
+function waitForAnswer(s: FuryState, e: Enemy) {
+  if (s.meter.detonationTick !== undefined && !rampage(s)) return true;
+  const pending = s.meter.solo;
+  if (pending?.kind !== 'gold' && pending?.kind !== 'command') return false;
+  return !rampage(s) || e.kind === 'boss';
+}
+
 function touch(s: FuryState, e: Enemy) {
   if (e.kind === 'pinata') {
     s.events.push({ type: 'bonk', uid: e.uid, side: e.side });
     remove(s, e);
     return;
   }
-  if (s.meter.detonationTick !== undefined && !rampage(s)) {
-    // Hold under the spinning hooves. Walking through would swap visible
-    // sides while the attacker is still kickable only on its starting leg.
+  if (waitForAnswer(s, e)) {
+    // A primed somersault or a legal S already down can answer this contact.
+    // Keep the attacker on its real side until launch or chord cancellation.
     e.at += STEP;
     return;
   }

@@ -1,11 +1,12 @@
 import type { SimDef, TickEvent } from '../../../../packages/core/src/index';
+import type { FootAction } from './types/footwork';
 import type { FuryOptions } from './fresh';
 import { choosePerk, createFury, rerollPerks, stepFury, tapFury } from './sim';
 import { RULES, STEP } from './tuning';
 import type { FuryEvent, FuryState } from './types/types';
 
-/** A logged input: tap left, tap right, special, take the offered perk at `pick`, reroll. */
-export type FuryAction = 'L' | 'R' | 'S' | { pick: number } | 'X';
+/** A logged input includes overlapping physical presses, solo SPECIAL taps and perk choices. */
+export type FuryAction = FootAction | { pick: number } | 'X';
 
 /** Sim steps per second. */
 const HZ = Math.round(1 / STEP);
@@ -52,9 +53,10 @@ export function summarizeFury(
 export function applyFury(s: FuryState, action: FuryAction) {
   if (action === 'L') tapFury(s, -1);
   else if (action === 'R') tapFury(s, 1);
-  else if (action === 'S') tapFury(s, 'S');
   else if (action === 'X') rerollPerks(s);
-  else choosePerk(s, action.pick);
+  else if (typeof action === 'object' && 'pick' in action)
+    choosePerk(s, action.pick);
+  else tapFury(s, action);
 }
 
 /** Hands the events `s` has raised to `out`, leaving none in the state. */

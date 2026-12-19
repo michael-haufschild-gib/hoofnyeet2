@@ -1,3 +1,4 @@
+import { pressedLeg } from './buttons';
 import type { FuryState, Side } from '../types/types';
 import { purge } from './blast';
 import { bystander } from './slay';
@@ -33,8 +34,10 @@ function expire(s: FuryState) {
 
 function rapid(s: FuryState) {
   let pressed = false;
-  for (const button of s.inbox)
-    if (button !== 'S' && register(s, button)) pressed = true;
+  for (const button of s.inbox) {
+    const side = pressedLeg(button);
+    if (side && register(s, side)) pressed = true;
+  }
   const recent = s.pony.flurry;
   if (!pressed || recent?.length !== TAPS) return false;
   let left = 0;

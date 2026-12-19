@@ -60,6 +60,12 @@ export function scuff(s: FuryState, side: Side) {
   tired[side] = s.time + SCUFF;
 }
 
+/** A learned command leaves the next draw and its Dung Fu bonuses untouched. */
+export function dungStance(s: FuryState) {
+  const move = s.meter.special;
+  return move?.id === 'dung' && !move.footwork ? move : undefined;
+}
+
 /** The sweet spot still counts during a move that makes every tap PERFECT. */
 export function planted(s: FuryState, e: Enemy, press?: KickPreview) {
   const at = press?.at ?? s.time;

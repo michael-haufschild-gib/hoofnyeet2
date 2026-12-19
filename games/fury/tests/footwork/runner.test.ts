@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  InputLogRecorder,
+  Runner,
+  stateHash,
+} from '../../../../packages/core/src/index';
+import { ManualClock } from '../../../../packages/testkit/src/index';
+import { furySim, type FuryAction } from '../../src/sim/def';
+import type { FuryEvent } from '../../src/sim/types/types';
+import { STEP } from '../../src/sim/tuning';
+import { chargedWave, marchingSheep } from '../combat/entrants';
+import { replayFury } from '../support/golden';
+
+const boot: [number, FuryAction][] = [
+  [180, 'L'],
+  [205, 'L'],
+  [230, 'P'],
+  [255, 'R'],
+  [280, 'P'],
+  [305, 'R'],
+  [330, 'sDown'],
+  [338, { key: 'P', held: 'S' }],
+  [340, 'sUp'],
+  [355, 'sDown'],
+  [359, 'sUp'],
+];
+
+function perform(hz: number) {
+  const clock = new ManualClock(1000);
+  const incoming: FuryEvent[] = [];
+  const options = { seed: 11 };
+  const state = furySim.create(options, incoming);
+  const log = new InputLogRecorder<FuryAction, typeof options>(
+    furySim,
+    options,
+    state,
+    incoming,
+  );
+  const runner = new Runner(furySim, state, { clock, stall: 'play-on', log });
+  const frame = 120 / hz;
+  for (const [tick, action] of boot)
+    runner.input(action, clock.ms + (tick - 0.25) * STEP * 1000);
+  clock.advance(0.25 * STEP);
+  for (let t = frame; t <= 600; t += frame) {
+    clock.advance(frame * STEP);
+    runner.frame(() => {});
+  }
+  const tape = log.log();
+  assert.deepEqual(tape.inputs, boot);
+  assert.equal(runner.dropped, 0);
+  const run = replayFury(tape);
+  assert.equal(run.mismatch, null);
+  assert.equal(stateHash(run.state), stateHash(state));
+  const launches = run.events.flatMap(([tick, e]) =>
+    e.type === 'special' && e.stage === 'fire' ? [[tick, e.footwork]] : [],
+  );
+  assert.deepEqual(launches, [[359, { code: 'LLRR.LLR', side: -1 }]]);
+  assert.equal(state.tally.lastSpecial, undefined);
+  return tape;
+}
+
+void test('a stamped Boot of Justice with an S-first overlap replays identically at 30, 60 and 120 Hz', () => {
+  const reference = perform(120);
+  assert.deepEqual(perform(30), reference);
+  assert.deepEqual(perform(60), reference);
+});
+
+void test('a cancel stamped on the first resumed tick prevents a paused gold S firing during a late frame', () => {
+  const state = chargedWave();
+  marchingSheep(state, 3, -1);
+  const clock = new ManualClock(1000);
+  const runner = new Runner(furySim, state, { clock, stall: 'play-on' });
+  runner.input('sDown', clock.ms + 1);
+  clock.advance(8.25 * STEP);
+  runner.frame(() => {});
+  assert.equal(state.meter.solo?.kind, 'gold');
+  runner.pause('user');
+  clock.advance(1);
+  runner.resume();
+  runner.input('cancel', clock.ms + 1);
+  clock.advance(12 * STEP);
+  runner.frame(() => {});
+  assert.equal(runner.dropped, 0);
+  assert.equal(state.meter.solo, undefined);
+  assert.equal(state.meter.special, undefined);
+  assert.equal(state.footwork, undefined);
+});

@@ -1,3 +1,5 @@
+import type { FootCode, FootMark } from './footwork';
+
 /** Connected kicks needed to bank one two-lane attack. */
 export const SPECIAL_COST = 20;
 
@@ -62,9 +64,45 @@ export function isEncore(id: SpecialId): id is EncoreId {
 export interface SpecialAttack {
   readonly id: SpecialId;
   readonly startTick: number;
+  readonly footwork?: FootMark;
+  /** A signature already struck or saved a heart, independently of the ordinary charge. */
+  performed?: true;
+  /** Do not replay the ready chime for a bank already gold at the opening. */
+  readonly gold?: true;
   /** Redeem on contact, counting fresh kicks from the instant the button was pressed. */
   readonly atHit: number;
   readonly caught: number[];
   /** A side stays spent after its body has left the stage. */
   drove?: 'left' | 'right' | 'both';
 }
+
+/** A physical S owns only the opportunity that was available on its down edge. */
+export type SoloPress = { untilTick: number } & (
+  | { kind: 'gold'; atHit: number }
+  | { kind: 'command'; atHit: number; mark: FootMark }
+  | { kind: 'switch'; mark: FootMark }
+  | { kind: 'miss' }
+);
+
+/** Active sweep, trailing protection and its single outstanding charge. */
+export interface SpecialBank {
+  /** In launch order. Each command has one recovery shared by either chord order. */
+  resting?: { code: FootCode; ticks: number }[];
+  /** Only this stop's six highest-paying performances contribute to the bonus. */
+  scored?: FootCode[];
+  special?: SpecialAttack;
+  solo?: SoloPress;
+  /** A final second of cover carries the original receipt even after an empty swing. */
+  guard?: Pick<SpecialAttack, 'atHit' | 'footwork' | 'performed'> & {
+    readonly untilTick: number;
+  };
+  /** The reserved kicks return on a payable approach. A retreat closes that offer until the next. */
+  refund?: 'banked' | 'offered';
+}
+
+/** A command can launch dry. Its first contact or actual save earns the receipt. */
+export type SpecialCue =
+  | { type: 'special'; id: SpecialId; stage: 'ready' }
+  | { type: 'special'; id: SpecialId; stage: 'fire'; footwork?: FootMark }
+  | ({ type: 'footwork'; points: number } & FootMark)
+  | ({ type: 'switchTricks' } & FootMark);

@@ -6,7 +6,9 @@ import type { MutatorId } from '../gear/mutators';
 import type { Mods } from '../gear/mods';
 import type { GadgetId, PerkId } from './perk-ids';
 import type { LocalKind, StageAction, StageWind } from './stage';
-import type { SpecialAttack, SpecialId } from './special';
+import type { SpecialBank, SpecialCue, SpecialId } from './special';
+import type { FootPress, FootAction } from './footwork';
+import type { CommandHit } from './command';
 import type { RealmId } from '../content/realms';
 
 export type { SuperId } from './auto';
@@ -186,12 +188,7 @@ export interface Strike {
 }
 
 /** The power meter and what it has armed or set loose. */
-export interface Power {
-  special?: SpecialAttack;
-  /** A final second of cover carries the original receipt even after an empty swing. */
-  guard?: { readonly untilTick: number; readonly atHit: number };
-  /** The reserved kicks return on a payable approach. A retreat closes that offer until the next. */
-  refund?: 'banked' | 'offered';
+export interface Power extends SpecialBank {
   /** Absolute takeoff step, through the last airborne tick. */
   detonationTick?: number;
   meter: number;
@@ -226,6 +223,7 @@ export type FuryEvent =
   | (ImpactSite & {
       type: 'hit';
       source?: 'special';
+      footwork?: CommandHit;
       /** Shot sent straight back to the owner by a clean kick. */
       returned?: number;
       grade: Grade;
@@ -273,7 +271,7 @@ export type FuryEvent =
   | { type: 'heal'; hearts: number }
   | { type: 'rampage'; on: boolean }
   | { type: 'armed'; weapon: SuperId }
-  | { type: 'special'; id: SpecialId; stage: 'ready' | 'fire' }
+  | SpecialCue
   | { type: 'detonation'; stage: 'launch' | 'land' }
   | { type: 'super'; weapon: SuperId; side: Side }
   | {
@@ -476,6 +474,8 @@ export interface FuryState {
   killer: ActorId | null;
   /** Sides of the unbroken run of PERFECT kicks, oldest first. */
   tape: Side[];
+  /** The last physical presses, independent of connected kicks and queued retries. */
+  footwork?: FootPress[];
   offer: PerkId[];
   /** Ids of everything on the rap sheet, from this run or an earlier one. */
   feats: string[];
@@ -489,7 +489,7 @@ export interface FuryState {
   events: FuryEvent[];
   uid: number;
   /** Taps the controller has delivered but the simulation has not judged yet. */
-  inbox: (Side | 'S')[];
+  inbox: (Side | Exclude<FootAction, 'L' | 'R'>)[];
   /** First run ever: the opening wave waits for the player. */
   tutorial: boolean;
 }

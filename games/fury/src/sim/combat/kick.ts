@@ -2,6 +2,7 @@ import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { bossFightOver, explode } from './blast';
 import { creditSpecial, oppositionLeft, redeemSpecial } from './charge';
 import {
+  dungStance,
   scuff,
   sendWake,
   tinGuard,
@@ -82,8 +83,8 @@ export function kickable(
 }
 
 function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
-  const stance = s.meter.special;
-  if (stance?.id === 'dung' && !bystander(e)) {
+  const stance = dungStance(s);
+  if (stance && !bystander(e)) {
     redeemSpecial(s, stance.atHit);
     return 'perfect';
   }
@@ -373,7 +374,7 @@ export function resolveTap(
   s: FuryState,
   side: Side,
   previousKickAt = s.pony.lastKick.at,
-  covered = s.meter.special?.id === 'dung',
+  covered = dungStance(s) !== undefined,
 ) {
   s.pony.aim = side;
   s.pony.aimedAt = s.time;
@@ -426,7 +427,7 @@ export function releaseWaitingTaps(s: FuryState) {
     if (!queued || s.time < pony.locks[side]) continue;
     pony.queued[side] = null;
     if (s.time > queued.until) continue;
-    const free = queued.free ?? s.meter.special?.id === 'dung';
+    const free = queued.free ?? dungStance(s) !== undefined;
     swing(s, side, pony.lastKick.at, free, queued);
   }
 }

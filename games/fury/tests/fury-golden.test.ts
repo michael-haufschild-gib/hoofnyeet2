@@ -141,7 +141,12 @@ void test('the reroll golden pays 10 then 20 coins for its first two rerolls bef
   const upTo = log.inputs.filter(([at]) => at <= tick);
   const actions = upTo.filter(([at]) => at === tick).map(([, a]) => a);
   assert.deepEqual(actions.slice(0, 2), ['X', 'X']);
-  assert.equal(typeof actions[2] === 'object' && actions[2].pick > 0, true);
+  assert.equal(
+    typeof actions[2] === 'object' &&
+      'pick' in actions[2] &&
+      actions[2].pick > 0,
+    true,
+  );
   const cut = { ...log, end: tick, checks: [] };
   const paid = replayFury({ ...cut, inputs: upTo }).state.tally.coins;
   const unpaid = upTo.filter(([, action]) => action !== 'X');

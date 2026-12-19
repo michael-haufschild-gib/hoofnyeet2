@@ -8,7 +8,9 @@ import {
 import { ManualClock } from '../../../../packages/testkit/src/index';
 import { type FuryAction, furySim, summarizeFury } from '../../src/sim/def';
 import type { FuryOptions } from '../../src/sim/fresh';
-import { createFury, stepFury } from '../../src/sim/sim';
+import { createFury, stepFury, tapFury } from '../../src/sim/sim';
+import { playButtons, checkBankedTap } from '../combat/entrants';
+import { specialReady } from '../../src/sim/combat/charge';
 import type { PerkId } from '../../src/sim/types/perk-ids';
 import type { FuryEvent } from '../../src/sim/types/types';
 import { perfectBot, standStill } from '../support/fury-bot';
@@ -25,7 +27,23 @@ function death(stop: number, perks: PerkId[] = ['honk']) {
   return { seed, resume: s.checkpoint };
 }
 
-const mash: FuryAction[] = ['L', 'R', 'S', 'X', { pick: 0 }];
+const mash: FuryAction[] = [
+  'L',
+  'R',
+  'S',
+  'X',
+  { pick: 0 },
+  'P',
+  { key: 'R', held: 'P' },
+  'sDown',
+  { key: 'P', held: 'S' },
+  'sUp',
+  'cancel',
+  'L',
+  'L',
+  'P',
+  'sDown',
+];
 
 for (const [stop, reveal] of [
   [0, 144],
@@ -64,6 +82,8 @@ for (const [stop, reveal] of [
       [ordinary.pony, ordinary.meter, ordinary.tally],
     );
     assert.deepEqual(s.inbox, []);
+    assert.equal(s.footwork, undefined);
+    assert.equal(s.meter.solo, undefined);
     furySim.step(s, ['L'], out);
     assert.equal(s.tally.whiffs, 1);
     assert.equal(s.pony.lastKick.side, -1);
@@ -142,4 +162,58 @@ void test('pausing on two freezes the retry clock and a second death buys exactl
   const again = createFury({ ...checkpoint, retry: 'death' });
   assert.equal(again.goTick, 426);
   assert.equal(createFury(checkpoint).goTick, undefined);
+});
+
+void test('a physical SPECIAL held across GO and then released leaves the bank for the next fresh press', () => {
+  for (const [stop, go] of [
+    [0, 504],
+    [4, 426],
+  ] as const) {
+    const lost = death(stop);
+    const s = furySim.create({ ...lost, retry: 'death' }, []);
+    while (s.step < go - 2) playButtons(s);
+    tapFury(s, -1);
+    tapFury(s, 'P');
+    assert.deepEqual(s.inbox, []);
+    playButtons(s, 'sDown');
+    playButtons(s);
+    assert.equal(s.phase, 'wave');
+    assert.equal(specialReady(s), true);
+    for (let i = 0; i < 12; i++) playButtons(s);
+    const release = playButtons(s, 'sUp');
+    assert.deepEqual(
+      release.filter((e) => e.type === 'special' || e.type === 'footwork'),
+      [],
+    );
+    assert.equal(s.meter.solo, undefined);
+    assert.equal(s.footwork, undefined);
+    assert.equal(s.tally.lastSpecial, undefined);
+    assert.equal(specialReady(s), true);
+    const fresh = playButtons(s, 'sDown', 'sUp');
+    assert.equal(fresh.find((e) => e.type === 'special')?.stage, 'fire');
+    assert.equal(s.meter.special?.startTick, go + 14);
+  }
+});
+
+void test('straddling GO with either order of SPECIAL and POWER cannot release a banked attack', () => {
+  for (const first of ['sDown', 'P'] as const) {
+    const lost = death(4);
+    const s = furySim.create({ ...lost, retry: 'death' }, []);
+    while (s.step < 425) playButtons(s);
+    playButtons(s, first);
+    assert.equal(s.step, 426);
+    assert.equal(s.footwork, undefined);
+    const chord =
+      first === 'P'
+        ? ({ key: 'S', held: 'P' } as const)
+        : ({ key: 'P', held: 'S' } as const);
+    const cues = playButtons(s, chord);
+    cues.push(...playButtons(s, 'sUp'));
+    for (let i = 0; i < 12; i++) cues.push(...playButtons(s));
+    assert.deepEqual(
+      cues.filter((e) => e.type === 'special' || e.type === 'footwork'),
+      [],
+    );
+    checkBankedTap(s);
+  }
 });

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { specialReady, nextSpecial } from '../../src/sim/combat/charge';
 import { furySim, type FuryAction } from '../../src/sim/def';
 import { SPECIAL_COST } from '../../src/sim/types/special';
 import { enlist } from '../../src/sim/combat/scripts';
@@ -45,4 +47,22 @@ export function playButtons(s: FuryState, ...input: FuryAction[]) {
   const events: FuryEvent[] = [];
   furySim.step(s, input, events);
   return events;
+}
+
+/** Which hooves physically kicked this tick, in the order the stage saw them. */
+export function kickingSides(events: readonly FuryEvent[]) {
+  return events.filter((e) => e.type === 'kick').map((e) => e.side);
+}
+
+/** A ruined command leaves one full bank for the very next deliberate tap. */
+export function checkBankedTap(s: FuryState) {
+  assert.equal(specialReady(s), true);
+  assert.equal(s.meter.solo, undefined);
+  assert.equal(s.tally.lastSpecial, undefined);
+  const expected = nextSpecial(s);
+  const fresh = playButtons(s, 'sDown', 'sUp');
+  assert.deepEqual(
+    fresh.filter((e) => e.type === 'special'),
+    [{ type: 'special', stage: 'fire', id: expected }],
+  );
 }

@@ -1,0 +1,283 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  nextSpecial,
+  specialCharge,
+  specialReady,
+} from '../../src/sim/combat/charge';
+import { commandShow } from '../../src/sim/types/command';
+import { SPECIAL_COST } from '../../src/sim/types/special';
+import type { FuryState } from '../../src/sim/types/types';
+import { STEP } from '../../src/sim/tuning';
+import {
+  chargedWave,
+  marchingSheep,
+  playButtons,
+  checkBankedTap,
+} from '../combat/entrants';
+
+function until(s: FuryState, tick: number) {
+  while (s.step < tick && s.phase !== 'dead') playButtons(s);
+}
+function stage(hits = SPECIAL_COST) {
+  const s = chargedWave();
+  s.tally.hits = hits;
+  s.grid.beat = 1 / 3;
+  marchingSheep(s, 30, 1);
+  return s;
+}
+function phrase(s: FuryState, other = false) {
+  const base = s.step;
+  if (other) {
+    playButtons(s, 'L');
+    until(s, base + 20);
+    playButtons(s, 'L');
+    until(s, base + 40);
+    playButtons(s, 'P');
+    until(s, base + 60);
+    return;
+  }
+  for (const [i, key] of (['L', 'R', 'R', 'L', 'P', 'R'] as const).entries()) {
+    until(s, base + (i < 4 ? i : i + 1) * 20);
+    playButtons(s, key);
+  }
+  until(s, base + 140);
+}
+function launch(s: FuryState) {
+  phrase(s);
+  marchingSheep(s, s.time, -1);
+  return playButtons(s, 'S');
+}
+
+void test('a learned move on zero, partial and gold banks pays without spending the orbital or changing the next ordinary draw', () => {
+  for (const bank of [0, 7, SPECIAL_COST]) {
+    const s = stage(bank);
+    s.stop = 19;
+    s.tally.drawnSpecial = 'orbital';
+    s.tally.orbitalAt = 0;
+    const events = launch(s);
+    assert.deepEqual(
+      events.filter((e) => e.type === 'footwork'),
+      [{ type: 'footwork', code: 'LRRL.RR', side: -1, points: 20000 }],
+    );
+    assert.equal(s.tally.lastSpecial, undefined);
+    assert.equal(s.tally.orbitalAt, 0);
+    assert.equal(nextSpecial(s), 'orbital');
+    assert.equal(specialCharge(s), bank);
+    until(s, s.step + commandShow('LRRL.RR').ticks);
+    assert.equal(specialReady(s), bank === SPECIAL_COST);
+  }
+});
+
+void test('an exact repeat preserves gold through duplicate S inputs and only the next ordinary S spends it', () => {
+  const s = stage();
+  launch(s);
+  until(s, s.step + commandShow('LRRL.RR').ticks);
+  phrase(s);
+  const rest = playButtons(s, 'S', 'S');
+  assert.deepEqual(
+    rest.filter((e) => e.type === 'switchTricks' || e.type === 'special'),
+    [{ type: 'switchTricks', code: 'LRRL.RR', side: -1 }],
+  );
+  assert.equal(specialReady(s), true);
+  marchingSheep(s, s.time, -1);
+  const regular = playButtons(s, 'S');
+  assert.deepEqual(
+    regular.filter((e) => e.type === 'special'),
+    [{ type: 'special', stage: 'fire', id: 'quake' }],
+  );
+  assert.equal(s.tally.lastSpecial?.uses, 1);
+  assert.equal(specialCharge(s), 0);
+});
+
+void test('a real kick completing the ordinary charge on a cooling command still earns the ready chime', () => {
+  const s = stage(SPECIAL_COST - 1);
+  launch(s);
+  until(s, s.step + commandShow('LRRL.RR').ticks);
+  phrase(s);
+  marchingSheep(s, s.time, -1);
+  const events = playButtons(s, 'S', 'L');
+  assert.deepEqual(
+    events.filter((e) => e.type === 'special' || e.type === 'switchTricks'),
+    [
+      { type: 'special', stage: 'ready', id: 'quake' },
+      { type: 'switchTricks', code: 'LRRL.RR', side: -1 },
+    ],
+  );
+  assert.equal(specialReady(s), true);
+});
+
+void test('one recovery second can start another pattern while an active performer takes no queued S', () => {
+  const s = stage(0);
+  launch(s);
+  const boot = s.step;
+  const blocked = playButtons(s, 'S');
+  assert.equal(blocked.filter((e) => e.type === 'special').length, 0);
+  until(s, boot + commandShow('LRRL.RR').ticks);
+  phrase(s, true);
+  const go = playButtons(s, 'S');
+  assert.deepEqual(
+    go.filter((e) => e.type === 'special'),
+    [
+      {
+        type: 'special',
+        id: 'quake',
+        stage: 'fire',
+        footwork: { code: 'LLRR.LL', side: -1 },
+      },
+    ],
+  );
+  assert.equal(specialCharge(s), 0);
+});
+
+void test('the same move rests fourteen active seconds including dry runs and excluding a pause on the perk screen', () => {
+  for (const offset of [-1, 0]) {
+    const s = stage(0);
+    phrase(s);
+    playButtons(s, 'S');
+    const first = s.step;
+    until(s, first + 400);
+    s.phase = 'pick';
+    until(s, s.step + 180);
+    s.phase = 'wave';
+    until(s, first + 180 + 14 / STEP + offset - 141);
+    phrase(s);
+    const events = playButtons(s, 'S');
+    assert.equal(
+      events.filter((e) => e.type === 'switchTricks').length,
+      offset === -1 ? 1 : 0,
+    );
+    assert.equal(
+      events.filter((e) => e.type === 'special' && e.stage === 'fire').length,
+      offset === 0 ? 1 : 0,
+    );
+  }
+});
+
+void test('a command during a missed ordinary guard preserves its pending refund for an actual approach', () => {
+  const s = stage();
+  playButtons(s, 'S');
+  phrase(s);
+  const start = playButtons(s, 'S');
+  assert.equal(
+    start.filter((e) => e.type === 'special' && e.stage === 'fire').length,
+    1,
+  );
+  assert.equal(specialCharge(s), 0);
+  until(s, 210);
+  assert.equal(s.meter.refund, 'banked');
+  assert.equal(specialCharge(s), SPECIAL_COST);
+  until(s, 460);
+  marchingSheep(s, s.time, -1);
+  const hit = playButtons(s, 'S');
+  assert.deepEqual(
+    hit.filter((e) => e.type === 'special' && e.stage === 'fire'),
+    [{ type: 'special', stage: 'fire', id: 'quake' }],
+  );
+  assert.equal(s.tally.lastSpecial?.uses, 1);
+});
+
+void test('the end of a command chimes only if the ordinary bank became ready during the act', () => {
+  for (const missing of [0, 1]) {
+    const s = stage(SPECIAL_COST - missing);
+    launch(s);
+    const start = s.step;
+    until(s, start + 40);
+    marchingSheep(s, s.time, -1);
+    const kick = playButtons(s, 'L');
+    assert.equal(kick.filter((e) => e.type === 'special').length, 0);
+    until(s, start + commandShow('LRRL.RR').ticks - 1);
+    const cues = playButtons(s).filter(
+      (e) => e.type === 'special' && e.stage === 'ready',
+    );
+    assert.equal(cues.length, missing);
+    assert.equal(specialReady(s), true);
+  }
+});
+
+void test('a whole rejected phrase during a show leaves the next fresh SPECIAL available without queuing an attack', () => {
+  const s = stage();
+  launch(s);
+  const end = s.step + commandShow('LRRL.RR').ticks;
+  until(s, end - 83);
+  phrase(s, true);
+  assert.deepEqual(
+    playButtons(s, 'sDown', 'sUp').filter((e) => e.type === 'special'),
+    [],
+  );
+  until(s, end + 20);
+  assert.equal(specialReady(s), true);
+  marchingSheep(s, s.time, -1);
+  const fresh = playButtons(s, 'sDown', 'sUp');
+  assert.deepEqual(
+    fresh.filter((e) => e.type === 'special'),
+    [{ type: 'special', stage: 'fire', id: 'quake' }],
+  );
+  assert.equal(s.tally.lastSpecial?.uses, 1);
+});
+
+function checkProtectedFinish(s: FuryState) {
+  const finish = playButtons(s, 'sDown', 'sUp');
+  assert.deepEqual(
+    finish.filter((e) => e.type === 'special' || e.type === 'switchTricks'),
+    [],
+  );
+  checkBankedTap(s);
+}
+
+void test('both SP orders finishing inside a show or across its last tick protect the terminal S only', () => {
+  for (const start of [-11, -4])
+    for (const powerFirst of [false, true]) {
+      const s = stage();
+      launch(s);
+      const end = s.step + commandShow('LRRL.RR').ticks;
+      until(s, end + start - 1);
+      playButtons(s, powerFirst ? 'P' : 'sDown');
+      until(s, end + start + 7);
+      playButtons(
+        s,
+        powerFirst ? { key: 'S', held: 'P' } : { key: 'P', held: 'S' },
+      );
+      playButtons(s, 'sUp');
+      until(s, end + 19);
+      checkProtectedFinish(s);
+      assert.equal(s.meter.special?.startTick, end + 21);
+    }
+});
+
+void test('an S first overlap on a cooling repeat cancels the switch request without taking the bank', () => {
+  const s = stage();
+  launch(s);
+  until(s, s.step + commandShow('LRRL.RR').ticks);
+  phrase(s);
+  playButtons(s, 'sDown');
+  assert.equal(s.meter.solo?.kind, 'switch');
+  until(s, s.step + 7);
+  const events = playButtons(s, { key: 'P', held: 'S' }, 'sUp');
+  assert.deepEqual(
+    events.filter((e) => e.type === 'special' || e.type === 'switchTricks'),
+    [],
+  );
+  assert.equal(s.meter.solo, undefined);
+  checkProtectedFinish(s);
+});
+
+void test('a split POWER then SPECIAL on either side of the show ending protects the final boot tap only', () => {
+  for (const offset of [-4, 4]) {
+    const s = stage();
+    launch(s);
+    const end = s.step + commandShow('LRRL.RR').ticks;
+    const split = end + offset;
+    for (const [i, key] of (
+      ['L', 'L', 'P', 'R', 'P', 'R', 'P'] as const
+    ).entries()) {
+      until(s, split - 10 - (6 - i) * 20 - 1);
+      playButtons(s, key);
+    }
+    until(s, split - 1);
+    playButtons(s, 'sDown', 'sUp');
+    until(s, split + 9);
+    checkProtectedFinish(s);
+    assert.equal(s.meter.special?.startTick, split + 11);
+  }
+});

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 60,
+    "rules": 61,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 60,
-      "from": 59,
-      "reason": "After a death retry, reveal the world and count three full seconds before GO. Count those ticks toward the run while leaving the opening chart, perks and bank intact.",
+      "rules": 61,
+      "from": 60,
+      "reason": "Give Buttercup fifty learnable four-button acts. Preserve kicks, protect charged specials on overlapping presses and missed finishes, limit each performance to its own targets, and pay for the six best distinct acts with a hit or save per round.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 59,
+        "baselineRules": 60,
         "rows": 72,
         "outside": []
       }
@@ -82,22 +82,22 @@
     [0, "6cd8489c15208cbc", "061634c8ff8c2d5c"],
     [120, "a7619dda3effb62c", "dcd1783927c3660a"],
     [240, "e888fe1cb9db0b3c", "61dc3f737396aa54"],
-    [360, "f0d33c79e4111f9e", "945a9c38cc35499c"],
-    [480, "56b745eeb43f4a34", "6ec6f1609ae9d424"],
-    [600, "d598ffb9a2a13ea6", "664c7ffb7f423c6a"],
-    [720, "a93c1bf21eb88374", "80041bc439e059bc"],
-    [840, "8e07dcf6ab85b66c", "3c1a1069d8d22d0a"],
-    [960, "bf7b06a80bc59a64", "ed0ae2cd30a77d6e"],
-    [1080, "e583b192361f7388", "62172a06f7133460"],
-    [1200, "2d5305546e273a0c", "c9af8d078aee3290"],
-    [1320, "7b78d8787ab0a7ec", "a65d2a5893093dcc"],
-    [1440, "9be4b01f8cebc620", "16da4e74dee489bc"],
-    [1560, "e3f077d5d7e14e46", "5f4cac585ccc4ca4"],
-    [1680, "60d013fbb5f9d9e2", "87ac81e05f85a33c"],
-    [1800, "5ba0e06c40beabbc", "32f9b5a6c6cdcb04"],
-    [1920, "3046d57594009ed8", "2527071d7d9e4ab4"],
-    [2040, "0d334c0562b2d1b6", "d70384ed049bfdea"],
-    [2160, "b02363349a2ee48c", "12de6967fc4fb14c"],
-    [2280, "a696a21e05a2d77c", "df1078f7ed18b24e"]
+    [360, "7de94a2cd2300c5c", "945a9c38cc35499c"],
+    [480, "04df021abcf2e4fc", "6ec6f1609ae9d424"],
+    [600, "d79720d48a92c81c", "664c7ffb7f423c6a"],
+    [720, "309b1491084d2778", "80041bc439e059bc"],
+    [840, "4c4e557d054168ce", "3c1a1069d8d22d0a"],
+    [960, "630feff126316674", "ed0ae2cd30a77d6e"],
+    [1080, "4434ac52c69b22e0", "62172a06f7133460"],
+    [1200, "e1ce240f72a65e44", "c9af8d078aee3290"],
+    [1320, "1ae880db1c4b515e", "a65d2a5893093dcc"],
+    [1440, "6e34e4604b3c5af4", "16da4e74dee489bc"],
+    [1560, "9ae4af7ab3d744e0", "5f4cac585ccc4ca4"],
+    [1680, "e4bd445c5fe3167c", "87ac81e05f85a33c"],
+    [1800, "142d361b7e529306", "32f9b5a6c6cdcb04"],
+    [1920, "842d1a9aec4167c0", "2527071d7d9e4ab4"],
+    [2040, "92ebd2823649d43c", "d70384ed049bfdea"],
+    [2160, "2c5f8caf4560efca", "12de6967fc4fb14c"],
+    [2280, "4370fec557b40e3a", "df1078f7ed18b24e"]
   ]
 }

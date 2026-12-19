@@ -194,7 +194,7 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   const taps = tapsOf(run.inputs);
   let pick: number | null = null;
   for (const [, input] of run.inputs)
-    if (typeof input === 'object') pick ??= input.pick;
+    if (typeof input === 'object' && 'pick' in input) pick ??= input.pick;
   if (pick === null) throw new Error('the bot took no perk before tick 4800');
   await prepare(context, { save: RETURNING, boot: { seed: 11, hold: true } });
   const trouble = watch(page, new URL(baseURL ?? '').origin);

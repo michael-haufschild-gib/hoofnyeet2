@@ -1,0 +1,150 @@
+import {
+  CHORD_TICKS,
+  intermediateSpecial,
+  stampFootwork,
+  type FootFigure,
+} from '../footwork';
+import { STEP } from '../tuning';
+import type { FootPress, FootPad } from '../types/footwork';
+import type { SoloPress } from '../types/special';
+import type { FuryState, Side } from '../types/types';
+import { nextSpecial, oppositionLeft, specialReady } from './charge';
+import { commandResting } from './perform';
+import { fireSpecial } from './special';
+
+type Button = FuryState['inbox'][number];
+
+// Even the longest stretch from POWER to the finish fits inside two slow beats plus grace.
+const INTENT_TICKS = Math.round(1.4 / STEP);
+
+/** Both physical legs still kick on the stamped tick, including either half of LR or RP. */
+export function pressedLeg(button: Button): Side | undefined {
+  if (typeof button === 'number') return button;
+  if (typeof button !== 'object') return;
+  if (button.key === 'L') return -1;
+  if (button.key === 'R') return 1;
+  return undefined;
+}
+
+function pad(button: Exclude<Button, 'sUp' | 'cancel'>): FootPad {
+  if (typeof button === 'object') return button.key;
+  if (typeof button === 'number') return button === -1 ? 'L' : 'R';
+  return button === 'P' ? 'P' : 'S';
+}
+
+function protectedFinish(s: FuryState) {
+  if (!s.footwork) return false;
+  for (const p of s.footwork)
+    if (p.key === 'P' && s.step - p.tick <= INTENT_TICKS) return true;
+  return false;
+}
+
+function reserve(
+  s: FuryState,
+  untilTick: number,
+  piece?: FootFigure,
+): SoloPress {
+  const atHit = s.tally.hits;
+  if (piece && !s.meter.special && oppositionLeft(s)) {
+    const mark = { code: piece.code, side: piece.side };
+    if (commandResting(s, mark)) return { kind: 'switch', untilTick, mark };
+    return { kind: 'command', atHit, untilTick, mark };
+  }
+  if (!protectedFinish(s) && specialReady(s))
+    return { kind: 'gold', atHit, untilTick };
+  return { kind: 'miss', untilTick };
+}
+
+function record(s: FuryState, edge: FootPress) {
+  // A partner held from before GO never entered this phrase.
+  if (edge.held === 'S' && !s.footwork) return;
+  const tape = (s.footwork ??= []);
+  const previous = tape.at(-1);
+  const joined =
+    edge.held &&
+    previous?.key === edge.held &&
+    edge.tick - previous.tick <= CHORD_TICKS;
+  if (joined && edge.key === 'P' && edge.held === 'S') delete s.meter.solo;
+  return stampFootwork(tape, edge);
+}
+
+function issue(s: FuryState, button: Button, edge: FootPress) {
+  const piece = record(s, edge);
+  if (edge.key !== 'S' || edge.held === 'P') return;
+  if (
+    !piece &&
+    s.footwork &&
+    intermediateSpecial(s.footwork, protectedFinish(s))
+  )
+    return;
+  const previous = s.meter.solo;
+  if (previous && (previous.kind !== 'miss' || previous.untilTick !== s.step))
+    return;
+  s.meter.solo = reserve(
+    s,
+    button === 'S' ? s.step : s.step + CHORD_TICKS,
+    piece,
+  );
+}
+
+/** Only a real S down reserves the bank. A cancel or SP releases it without payment. */
+export function takeButton(s: FuryState, button: Button) {
+  if (button === 'cancel') {
+    delete s.meter.solo;
+    delete s.footwork;
+    return;
+  }
+  if (button === 'sUp') {
+    if (s.meter.solo) s.meter.solo.untilTick = s.step;
+    return;
+  }
+  const tick = s.step;
+  const beat = s.grid.beat;
+  const key = pad(button);
+  const edge: FootPress =
+    typeof button === 'object'
+      ? { ...button, tick, beat }
+      : { key, tick, beat };
+  // A split SP needs its setup across the last tick, but a running act
+  // cannot contribute even one tap to a new command.
+  issue(
+    s,
+    button,
+    s.meter.special?.footwork ? { ...edge, duringShow: true } : edge,
+  );
+}
+
+/** An unresolved overlap can never grant a free perfect kick. */
+export function soloDung(s: FuryState) {
+  const press = s.meter.solo;
+  return (
+    press?.kind === 'gold' &&
+    press.untilTick === s.step &&
+    nextSpecial(s) === 'dung'
+  );
+}
+
+function retirePhrase(s: FuryState, press: SoloPress) {
+  // A separate P on the release tick still protects the next S.
+  if (press.kind === 'miss' && s.footwork?.at(-1)?.key === 'P') return;
+  // A simultaneous hoof can begin the next phrase if the last target disappears.
+  const fresh = s.footwork?.filter(
+    (e) => e.tick === s.step && (e.key === 'L' || e.key === 'R'),
+  );
+  if (fresh?.length) s.footwork = fresh;
+  else delete s.footwork;
+}
+
+/** The last legal overlap is processed before an ordinary attack or learned command releases. */
+export function finishPress(s: FuryState) {
+  const press = s.meter.solo;
+  if (!press || press.untilTick > s.step) return;
+  delete s.meter.solo;
+  retirePhrase(s, press);
+  if (press.kind === 'switch') {
+    s.events.push({ type: 'switchTricks', ...press.mark });
+    return;
+  }
+  if (press.kind === 'gold') fireSpecial(s, press.atHit);
+  if (press.kind === 'command') fireSpecial(s, press.atHit, press.mark);
+}

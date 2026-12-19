@@ -22,6 +22,8 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   rampage: true,
   armed: true,
   special: true,
+  footwork: true,
+  switchTricks: true,
   detonation: true,
   super: true,
   gadget: true,

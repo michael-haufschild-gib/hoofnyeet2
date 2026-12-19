@@ -38,7 +38,8 @@ function botRun() {
   let pick: { tick: number; index: number } | null = null;
   for (const [tick, input] of run.inputs) {
     if (input === 'L' || input === 'R') taps.push([tick, input]);
-    else if (typeof input === 'object') pick ??= { tick, index: input.pick };
+    else if (typeof input === 'object' && 'pick' in input)
+      pick ??= { tick, index: input.pick };
   }
   if (!pick) throw new Error('the bot took no perk before tick 4800');
   return { taps, pick, state: run.state };

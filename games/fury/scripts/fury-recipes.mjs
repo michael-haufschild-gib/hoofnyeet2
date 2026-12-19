@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { hashSeed } from '../../../packages/core/src/index.ts';
 import {
   doubleThumbBot,
+  footworkBot,
   perfectBot,
   quitterBot,
   rerollBot,
   sloppyBot,
-  specialBot,
   whiffBot,
 } from '../tests/support/fury-bot.ts';
 
@@ -17,7 +17,7 @@ export const FURY_STOPS = [8, 11, 12, 24, 35, 36, 48];
 export const FURY_BOTS = {
   doubleThumb: () => doubleThumbBot,
   perfect: () => perfectBot,
-  special: () => specialBot,
+  special: footworkBot,
   reroll: () => rerollBot,
   sloppy: (bot) => sloppyBot(bot.seed),
   whiff: (bot) => whiffBot(bot.seed),

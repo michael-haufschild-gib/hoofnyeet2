@@ -125,11 +125,16 @@ export class Aura {
    * The fire on `host`'s level scope; without a host (the pose trace) on a
    * use of its own that `scope` frees.
    */
-  constructor(host: Pick<RenderHost, 'passes' | 'scope'> | null, scope: Scope) {
+  constructor(
+    host: Pick<RenderHost, 'passes' | 'scope' | 'renderer'> | null,
+    scope: Scope,
+  ) {
     const pass =
       host === null
         ? scope.own(unownedPass(AURA))
         : host.passes.use(AURA, host.scope('level'));
+    // The pony is built after the host's warm pass. Never link on a kick.
+    if (host) void pass.prepare?.(host.renderer);
     this.filter = pass.filter;
     this.state = pass.uniforms.uAura;
     this.reach = pass.uniforms.uReach;

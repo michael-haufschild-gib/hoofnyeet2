@@ -27,6 +27,10 @@ export interface LabelFontSpec {
   readonly size: number;
   /** The outline: 0xRRGGBB and its width in px at `size`. */
   readonly stroke: { readonly color: number; readonly width: number };
+  /** A compact initial character set for rapidly changing labels. Missing glyphs can still be added. */
+  readonly chars?: string;
+  /** Distance in px of a hard black shadow at half opacity. */
+  readonly shadow?: number;
 }
 
 /** An installed label font: a GpuOwner of the scope RenderHost.font was given. */
@@ -36,7 +40,7 @@ export class LabelFont implements GpuOwner {
   readonly size: number;
   private readonly font: BitmapFont;
 
-  /** Installs `spec` as a bitmap font of printable ASCII (more glyphs are drawn on demand) at `resolution`. */
+  /** Installs the requested letters or printable ASCII at `resolution`. */
   constructor(spec: LabelFontSpec, resolution: number) {
     this.name = spec.name;
     this.size = spec.size;
@@ -46,15 +50,19 @@ export class LabelFont implements GpuOwner {
         fontFamily: spec.family,
         fontSize: spec.size,
         fill: 0xffffff,
+        dropShadow: spec.shadow
+          ? { color: 0x000000, alpha: 0.5, blur: 0, distance: spec.shadow }
+          : false,
         stroke: {
           color: spec.stroke.color,
           width: spec.stroke.width,
           join: 'round',
         },
       },
-      chars: [[' ', '~']],
+      chars: spec.chars ?? [[' ', '~']],
+      skipKerning: spec.chars !== undefined,
       resolution,
-      padding: 8,
+      padding: spec.chars === undefined ? 8 : 1,
     });
     for (const page of this.font.pages)
       page.texture.source.autoGarbageCollect = false;

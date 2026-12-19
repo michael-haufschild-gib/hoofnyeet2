@@ -1,5 +1,6 @@
 import { ringsideAt } from '../../content/ringside';
-import { fitWord, inkLabel } from '../controls/keycap';
+import { fitWord } from '../controls/keycap';
+import { ringLettering } from '../controls/print';
 import type { Layout } from '../stage';
 
 /** Give the entrance its own space, and the madness counter a turn between lines. */
@@ -9,7 +10,7 @@ const GAP = 1.35;
 
 /** A tiny exchange in the corner. A live boss always gets the seat back. */
 export class Captions {
-  readonly view = inkLabel('', 24);
+  readonly view = ringLettering(24);
   private stop: number | null = null;
   private age = -LEAD;
   private layout: Layout | null = null;

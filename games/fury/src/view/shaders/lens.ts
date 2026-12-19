@@ -119,8 +119,9 @@ export class Lens {
   private next = 0;
 
   /** The glass on `host`'s level scope. */
-  constructor(host: Pick<RenderHost, 'passes' | 'scope'>) {
+  constructor(host: Pick<RenderHost, 'passes' | 'scope' | 'renderer'>) {
     const pass = host.passes.use(LENS, host.scope('level'));
+    void pass.prepare?.(host.renderer);
     const u = pass.uniforms;
     this.splats = [u.uS0, u.uS1, u.uS2, u.uS3];
     this.colors = [u.uC0, u.uC1, u.uC2, u.uC3];

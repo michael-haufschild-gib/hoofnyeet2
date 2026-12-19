@@ -1,10 +1,4 @@
-import {
-  Container,
-  isMobile,
-  type RenderTexture,
-  Sprite,
-  type Texture,
-} from 'pixi.js';
+import { type Container, isMobile, type Sprite, type Texture } from 'pixi.js';
 import * as physics from '../../../../packages/physics/src/index';
 import type {
   GpuScope,
@@ -14,6 +8,7 @@ import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
 import { GIBS, type FuryArt } from './art';
 import { Offal } from './offal/burst';
+import { StainStrip } from './offal/stains';
 import {
   type Bit,
   flingBit,
@@ -29,10 +24,6 @@ import { blanch } from './shaders/blanch';
 
 const GRAVITY = 2300;
 const MAX_BITS = 320;
-/** Half the width of the stained ground strip, in world units. */
-const STRIP = 900;
-/** Texels per world unit in the stain texture. */
-const DENSITY = 1.1;
 /** Seconds a flung body tumbles in the physics world, the last FADE of them fading. */
 const TUMBLE_LIFE = 3.4;
 const FADE = 0.5;
@@ -63,15 +54,10 @@ export class Gore {
   private tumble: GoreWorld | null = null;
   private readonly layer: Container;
   private readonly art: FuryArt;
-  private readonly host: GoreHost;
   private readonly scope: GpuScope;
   private readonly roll: () => number;
-  private readonly stains: RenderTexture;
-  private readonly strip: Sprite;
-  private readonly blank = new Container();
-  private readonly stamp = new Sprite();
+  readonly stains: StainStrip;
   private readonly drop: Texture;
-  private readonly splat: Texture;
   /** 1 on Earth; less where bodies should take their time coming down. */
   gravity = 1;
   /** World units of sky above the ground, which is where bodies fly to. */
@@ -88,23 +74,12 @@ export class Gore {
   ) {
     this.layer = layer;
     this.art = art;
-    this.host = host;
     this.roll = roll;
     this.scope = host.scope('level').child('gore');
-    this.stains = this.scope.target({
-      w: STRIP * 2 * DENSITY,
-      h: 150 * DENSITY,
-      label: 'gore:stains',
-      redraw: (target) => this.scrub(target),
-    });
-    this.strip = new Sprite(this.stains);
-    this.strip.position.set(-STRIP, -14);
-    this.strip.scale.set(1 / DENSITY);
-    this.strip.alpha = 0.88;
-    floor.addChild(this.strip);
-    this.stamp.anchor.set(0.5);
     this.drop = blanch(host, this.scope, art.common('carnage/droplet'));
-    this.splat = blanch(host, this.scope, art.common('carnage/splat'));
+    const splat = blanch(host, this.scope, art.common('carnage/splat'));
+    this.stains = new StainStrip(host, this.scope, splat);
+    floor.addChild(this.stains.view);
   }
 
   /** Falling back to sprite flight is safe, so the fight can start before Rapier arrives. */
@@ -135,22 +110,13 @@ export class Gore {
 
   /** Leaves a puddle on the ground at a world position. */
   stain(x: number, depth: number, color: number, size: number) {
-    if (Math.abs(x) > STRIP - 40) return;
-    const stamp = this.stamp;
-    stamp.texture = this.splat;
-    stamp.tint = color;
-    stamp.alpha = 0.8;
+    const stamp = this.stains.place(x, depth, color);
+    if (!stamp) return;
     stamp.scale.set(
       size * this.between(0.7, 1.2),
       size * this.between(0.5, 0.9),
     );
     stamp.rotation = this.between(-0.15, 0.15);
-    stamp.position.set((x + STRIP) * DENSITY, (depth + 14) * DENSITY);
-    this.host.renderer.render({
-      container: stamp,
-      target: this.stains,
-      clear: false,
-    });
   }
 
   private spawn(texture: Texture, x: number, y: number, color: number): Bit {
@@ -380,7 +346,7 @@ export class Gore {
   /** Leaves the mess `dx` world units behind, as the track rolls on. */
   slide(dx: number) {
     if (dx === 0) return;
-    this.strip.x -= dx;
+    this.stains.view.x -= dx;
     for (const bit of this.bits) bit.sprite.x -= dx;
   }
 
@@ -391,22 +357,14 @@ export class Gore {
     for (const corpse of this.corpses.splice(0)) corpse.sprite.destroy();
     this.tumble?.free();
     this.tumble = null;
-    this.strip.x = -STRIP;
-    this.scrub(this.stains);
-  }
-
-  /** Clears the stain canvas `target`: when it is made, on a wipe, and after a lost context, which takes the stains with it. */
-  private scrub(target: RenderTexture) {
-    this.host.renderer.render({ container: this.blank, target, clear: true });
+    this.stains.wipe();
   }
 
   /** Frees the stain texture, the baked gore and the physics world. */
   dispose() {
     this.tumble?.free();
     this.tumble = null;
-    // Pixi keeps a batch for each offstage render root until that root is destroyed.
-    this.blank.destroy();
-    this.stamp.destroy();
+    this.stains.dispose();
     this.scope.dispose();
   }
 }

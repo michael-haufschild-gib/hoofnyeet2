@@ -1,6 +1,13 @@
 import { KNOCKOUT_CUES } from '../content/finish';
-import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import {
+  type BitmapText,
+  Container,
+  Sprite,
+  Text,
+  type Texture,
+} from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
+import { ringLettering } from './controls/print';
 import type { Enemy, FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
@@ -76,11 +83,11 @@ function headlineArea(s: FuryState, layout: Layout, introducing: boolean) {
 /** The announcer: title cards that slam in over the middle of the playfield. */
 export class Banner {
   readonly view = new Container();
-  private readonly normal = line(72);
+  private readonly normal: BitmapText;
   private strike: Sprite | null = null;
-  private ready: Text | null = null;
-  private title = this.normal;
-  private readonly sub = line(30);
+  private ready: BitmapText | null = null;
+  private title: BitmapText;
+  private readonly sub: BitmapText;
   private readonly hint = new SideHint(line(34));
   private card: Card | null = null;
   private area: Layout['sky']['bout'] | null = null;
@@ -89,6 +96,9 @@ export class Banner {
   private readonly pending: Card[] = [];
 
   constructor() {
+    this.normal = ringLettering(72);
+    this.title = this.normal;
+    this.sub = ringLettering(30);
     this.view.addChild(this.title, this.sub, this.hint.view);
     this.title.visible = false;
     this.sub.visible = false;
@@ -101,7 +111,7 @@ export class Banner {
     if (busy && this.card?.ink && !card.ink && this.age < 0.48) return;
     if (busy && card.minor && !this.card?.minor) return;
     const title = card.ready
-      ? (this.ready ??= this.view.addChildAt(line(72), 1))
+      ? (this.ready ??= this.view.addChildAt(ringLettering(72), 1))
       : this.normal;
     if (this.title !== title) {
       this.title.visible = false;

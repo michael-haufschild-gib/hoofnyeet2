@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { ease } from '../../../../../packages/core/src/index';
 import { SPECIAL_COST } from '../../sim/types/special';
 import type { Side } from '../../sim/types/types';
 import type { Layout } from '../stage';
@@ -118,6 +119,11 @@ export class Dentures extends Container {
     tooth.rotation = -0.09 * k + this.side * t * Math.PI * 2;
     const wide = this.pitch * (0.88 + arc * 2);
     tooth.setSize(wide, wide * 1.24);
+  }
+
+  /** How much of the key is free after the teeth leave their sockets. */
+  get clearance() {
+    return ease.smoothstep((0.76 - this.left / SCATTER) / 0.61);
   }
 
   private scatter(layout: Layout) {

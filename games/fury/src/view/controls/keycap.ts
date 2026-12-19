@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { type BitmapText, Container, Graphics, Text } from 'pixi.js';
 import type { PadBox } from '../../controls';
 import type { Side } from '../../sim/types/types';
 import { bootKey } from './shoe';
@@ -24,7 +24,7 @@ export function inkLabel(word: string, size: number) {
 
 /** Fit the word by its real glyphs so the rounded ends of a key stay clear. */
 export function fitWord(
-  text: Text,
+  text: Text | BitmapText,
   x: number,
   y: number,
   w: number,

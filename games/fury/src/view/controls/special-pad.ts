@@ -1,4 +1,4 @@
-import { Graphics, Sprite, type Text } from 'pixi.js';
+import { Graphics, Sprite } from 'pixi.js';
 import { SPECIALS } from '../../content/specials';
 import {
   nextSpecial,
@@ -9,6 +9,7 @@ import { SPECIAL_COST, type SpecialId } from '../../sim/types/special';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../stage';
+import { ringLettering } from './print';
 import { Dentures } from './dentures';
 import { fitWord, Keycap, inkLabel } from './keycap';
 
@@ -32,8 +33,7 @@ export class SpecialPad {
   private readonly cap = new Keycap();
   readonly view = this.cap.view;
   private readonly title = inkLabel('SPECIAL', 50);
-  private readonly captions = new Map<'move' | number, Text>();
-  private caption = inkLabel('', 30);
+  private readonly caption = ringLettering(30);
   private readonly icon = new Sprite();
   private readonly flash = new Graphics()
     .poly([
@@ -45,6 +45,12 @@ export class SpecialPad {
     .fill(0xffffff);
   private readonly steps: Dentures;
   private baseX = 0;
+  private opening: {
+    center: number;
+    offset: number;
+    digits: number;
+    full: number;
+  } | null = null;
   private sway: Side = 1;
   private readonly art: FuryArt;
   private move: SpecialId | null = null;
@@ -87,6 +93,7 @@ export class SpecialPad {
       this.paint(layout, move, side);
     }
     this.steps.advance(layout, dt);
+    if (this.opening) this.spread(layout);
     this.shake(dt);
   }
 
@@ -112,23 +119,6 @@ export class SpecialPad {
     this.icon.x = this.baseX + jolt * this.cap.faceHeight * 0.087;
     this.icon.y = this.flash.y - this.cap.faceHeight * Math.abs(jolt) * 0.12;
     this.icon.rotation = -0.12 + jolt * 0.49;
-  }
-
-  /** Keep each of the five counts and a single line for every move name. */
-  private useCaption(titled: boolean) {
-    const key = titled ? 'move' : this.amount;
-    let label = this.captions.get(key);
-    if (!label) {
-      label =
-        this.captions.size === 0
-          ? this.caption
-          : this.cap.top.addChild(inkLabel('', 30));
-      this.captions.set(key, label);
-    }
-    if (this.caption === label) return;
-    this.caption.visible = false;
-    this.caption = label;
-    this.caption.visible = true;
   }
 
   private paint(layout: Layout, id: SpecialId, side: Side | null) {
@@ -160,7 +150,6 @@ export class SpecialPad {
 
   private subtitle(id: SpecialId, width: number, h: number) {
     const titled = this.state !== 'charging';
-    this.useCaption(titled);
     const roomy = width > h * 2.4 && h >= 55;
     this.caption.text = this.note(id, roomy);
     this.caption.tint = titled ? 0xffffff : 0xffe387;
@@ -184,16 +173,41 @@ export class SpecialPad {
     digits: number,
     tucked: boolean,
   ) {
-    const h = this.cap.faceHeight;
     const offset = this.charge(layout, side, center, width, digits, tucked);
-    const mid = h * 0.704;
-    const full = tucked || this.state === 'firing';
+    const full = width * 0.96;
+    this.opening = null;
+    if (!tucked && this.state === 'firing') {
+      this.opening = { center, offset, digits, full };
+      return;
+    }
+    this.print(
+      layout,
+      tucked ? center : center - offset,
+      tucked ? full : digits,
+    );
+  }
+
+  /** Let the stencil grow into the space left by the departing molars. */
+  private spread(layout: Layout) {
+    const box = this.opening;
+    if (!box) return;
+    const t = this.steps.clearance;
+    this.print(
+      layout,
+      box.center - (1 - t) * box.offset,
+      box.digits + (box.full - box.digits) * t,
+    );
+    if (t === 1) this.opening = null;
+  }
+
+  private print(layout: Layout, x: number, width: number) {
+    const h = this.cap.faceHeight;
     const stretch = this.state === 'charging' ? 1 : 1.28;
     fitWord(
       this.caption,
-      full ? center : center - offset,
-      mid,
-      full ? width * 0.96 : digits,
+      x,
+      h * 0.704,
+      width,
       h * 0.39,
       layout.board.density,
       stretch,

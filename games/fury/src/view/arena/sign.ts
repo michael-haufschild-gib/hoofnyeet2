@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { DISPLAY_FONT } from '../popups';
+import { ringLettering } from '../controls/print';
 import type { Layout } from '../stage';
 
 const INK = 0x1c0a14;
@@ -29,7 +30,7 @@ export class SafetySign {
     .fill(0x9c593a)
     .rect(-4, 0, 3, 1)
     .fill(0xc38759);
-  private readonly count = boardLine(40, 0xc81e2e, -223);
+  private readonly count = ringLettering(32);
   private readonly best = boardLine(13, INK, -199);
   private shown = -1;
   private record = 0;
@@ -39,6 +40,8 @@ export class SafetySign {
 
   constructor() {
     this.post.y = -188;
+    this.count.tint = 0xff4647;
+    this.count.y = -223;
     const board = new Graphics()
       .roundRect(-78, -290, 156, 102, 9)
       .fill(0xf6ecc9)

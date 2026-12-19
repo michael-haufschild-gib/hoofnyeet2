@@ -1,10 +1,4 @@
-import {
-  CanvasTextMetrics,
-  Container,
-  Graphics,
-  Text,
-  type TextStyle,
-} from 'pixi.js';
+import { type BitmapText, Container, Graphics } from 'pixi.js';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { oppositionLeft } from '../sim/combat/charge';
 import { survivingBosses } from '../sim/combat/blast';
@@ -18,7 +12,7 @@ import { FightPurse } from './controls/purse';
 import { BossGauge, Gauge } from './controls/gauge';
 import { fitWord, inkLabel } from './controls/keycap';
 import { Captions } from './gear/captions';
-import { rasterLabel } from './popups';
+import { ringLettering } from './controls/print';
 import type { Layout } from './stage';
 
 const COMBO_TINTS = [0xffffff, 0xffe066, 0xffa53a, 0xff5a4a, 0xff4fd8];
@@ -43,68 +37,24 @@ function cartridgeWord(chamber: Chamber, weapon: SuperId) {
   return chamber + ' · ' + superName(weapon);
 }
 
-/**
- * Share one set of 44px glyph textures across the three counters. Keep
- * spares on their row so repeated figures need no new canvas or texture.
- */
-class Figures extends Container<Text> {
-  readonly ink: TextStyle;
-  private span = 0;
-  private rise = 0;
-
-  constructor(ink?: TextStyle) {
-    super();
-    this.ink = ink ?? this.addChild(inkLabel('0', 44)).style;
-  }
-
-  private figure(at: number, char: string) {
-    const here = this.children[at];
-    for (let i = at; i < this.children.length; i += 1) {
-      const child = this.children[i];
-      if (child?.text !== char) continue;
-      if (here && child !== here) this.swapChildren(child, here);
-      return child;
-    }
-    const glyph = new Text({ text: char, style: this.ink, anchor: 0.5 });
-    return this.addChildAt(glyph, at);
-  }
-
-  /** The outline extends beyond the advance only once. The coin carries its own space. */
-  write(value: string, layout: Layout) {
-    let x = 0;
-    let index = 0;
-    for (const char of value) {
-      const label = this.figure(index++, char === '\u25cf' ? '\u25cf ' : char);
-      const metrics = CanvasTextMetrics.measureText(label.text, label.style);
-      label.visible = true;
-      rasterLabel(
-        label,
-        (34 * layout.ui) / metrics.height,
-        layout.board.density,
-      );
-      label.x = x + metrics.width / 2;
-      this.span = x + metrics.width;
-      this.rise = metrics.height;
-      x += metrics.maxLineWidth;
-    }
-    for (let i = index; i < this.children.length; i += 1) {
-      const spare = this.children[i];
-      if (spare) spare.visible = false;
-    }
-  }
-
-  /** The outer digits swing into the cutout before the centre of the word does. */
-  fit(x: number, y: number, width: number, height: number, right = false) {
-    this.position.set(x, y);
-    this.pivot.x = right ? this.span : this.span / 2;
-    const tilt = Math.abs(this.rotation);
-    this.scale.set(
-      Math.min(
-        width / Math.max(1, this.span + tilt * this.rise),
-        height / Math.max(1, this.rise + tilt * this.span),
-      ),
-    );
-  }
+/** Keep the rotating combo inside the cutout and reserve the coin's diameter and gutter. */
+function fitFigures(
+  row: BitmapText,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  coin = false,
+) {
+  row.position.set(x, y);
+  const { width: span, height: rise } = row.bounds;
+  const tilt = Math.abs(row.rotation);
+  row.scale.set(
+    Math.min(
+      width / Math.max(1, span + (tilt + (coin ? 0.91 : 0)) * rise),
+      height / Math.max(1, rise + tilt * span),
+    ),
+  );
 }
 
 /**
@@ -115,10 +65,10 @@ export class Hud {
   readonly purse = new FightPurse();
   readonly view = new Container();
   private readonly level = inkLabel('', 36);
-  private readonly score = new Figures();
+  private readonly score = ringLettering(44);
   private numbersLayout: Layout | null = null;
-  private readonly combo = new Figures(this.score.ink);
-  private readonly coins = new Figures(this.score.ink);
+  private readonly combo = ringLettering(44);
+  private readonly coins = ringLettering(44);
   private readonly ticket = new Graphics();
   private readonly stamp = luckyCoin();
   private readonly auto = new Gauge('weapon');
@@ -141,6 +91,7 @@ export class Hud {
     this.rage.addChild(this.mug);
     this.mug.setSize(35);
     this.mug.position.set(-14, 0);
+    this.coins.anchor.x = 1;
     this.coins.tint = 0xffd245;
     this.mood.tint = 0xd4ffa1;
     this.view.addChild(
@@ -163,19 +114,17 @@ export class Hud {
     const { numbersY: y, head, beforePause } = board;
     if (value !== this.shown.score || this.numbersLayout !== layout) {
       this.shown.score = value;
-      this.score.write(POINTS.format(value), layout);
-      this.score.fit(board.scoreX, y, board.scoreSpace, 31 * ui);
+      this.score.text = POINTS.format(value);
+      fitFigures(this.score, board.scoreX, y, board.scoreSpace, 31 * ui);
     }
     const coins = this.purse.balance(s);
     if (coins !== this.shown.coins || this.numbersLayout !== layout) {
       this.shown.coins = coins;
-      this.coins.write('\u25cf' + coins, layout);
-      this.coins.fit(beforePause, y, head, 26 * ui, true);
-      const scale = this.coins.scale.x;
-      const mark = this.coins.children[0];
-      const diameter = Math.min(21 * ui, (mark?.width ?? 0) * scale * 0.97);
+      this.coins.text = String(coins);
+      fitFigures(this.coins, beforePause, y, head, 26 * ui, true);
+      const diameter = this.coins.height * 0.8;
       this.stamp.position.set(
-        beforePause - this.coins.pivot.x * scale + diameter * 0.33,
+        beforePause - this.coins.width - diameter * 0.61,
         y,
       );
       this.stamp.scale.set(diameter / 24);
@@ -201,7 +150,7 @@ export class Hud {
     this.combo.visible = combo >= 2;
     if (!this.combo.visible) return;
     if (changed || this.numbersLayout !== layout) {
-      this.combo.write(combo + '\u00D7', layout);
+      this.combo.text = combo + '\u00D7';
       const heat = Math.min(COMBO_TINTS.length - 1, Math.floor(combo / 12));
       this.combo.tint = COMBO_TINTS[heat] ?? 0xffffff;
     }
@@ -209,7 +158,8 @@ export class Hud {
     const height = 26 + Math.min(4, combo * 0.12) + 4 * this.bump;
     const { comboX, comboY, comboSpace, split } = layout.board;
     this.combo.rotation = -0.065 + this.bump * 0.12;
-    this.combo.fit(
+    fitFigures(
+      this.combo,
       comboX,
       comboY,
       comboSpace,

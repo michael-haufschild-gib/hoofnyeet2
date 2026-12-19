@@ -1,26 +1,33 @@
-import { Container, Text, TextStyle } from 'pixi.js';
+import { BitmapText, type Container, type Text, TextStyle } from 'pixi.js';
+import { FURY_LETTERS } from './controls/print';
 import type { FuryEvent, Side } from '../sim/types/types';
 import { hitLabelArea, type HitLabelRoom, type Layout } from './stage';
 
 type Award = Extract<FuryEvent, { type: 'kill' | 'coins' | 'scatter' }>;
 
-interface Credit {
-  side: Side;
-  coins: boolean;
-  text: Text;
+class Credit {
+  readonly side: Side;
+  readonly coins: boolean;
+  readonly text: BitmapText;
   /** Everything paid since the last print, including identical prizes. */
-  pending: number;
-  total: number;
-  prints: number;
-  cool: number;
-  life: number;
-  peak: number;
-  tall: number;
-  bottom: number;
+  pending = 0;
+  total = 0;
+  prints = 0;
+  cool = 0;
+  life = 0;
+  peak = 0;
+  tall = 0;
+  bottom = 0;
+
+  constructor(side: Side, coins: boolean, text: BitmapText) {
+    this.side = side;
+    this.coins = coins;
+    this.text = text;
+  }
 }
 
 interface Popup {
-  text: Text;
+  text: BitmapText;
   label: string;
   /** Point of impact, independent of the other words sharing this side. */
   x: number;
@@ -53,7 +60,12 @@ export const DISPLAY_FONT = 'Lilita One, Arial Rounded MT Bold, sans-serif';
  * Round up to the nearest quarter at the largest displayed size, keeping
  * thin strokes even on small type. A tier change then needs no repaint.
  */
-export function rasterLabel(text: Text, peak: number, density: number) {
+export function rasterLabel(
+  text: Text | BitmapText,
+  peak: number,
+  density: number,
+) {
+  if (text instanceof BitmapText) return;
   const fitted = Math.ceil(peak * density * 4) / 4;
   const resolution = Math.min(density, Math.max(0.75, fitted));
   if (text.resolution !== resolution) text.resolution = resolution;
@@ -86,25 +98,29 @@ export class Popups {
   private readonly active: Popup[] = [];
   private readonly credits: Credit[] = [];
   private readonly lane: Popup[] = [];
-  private readonly spare: Text[] = [];
-  private readonly style = new TextStyle({
-    fontFamily: DISPLAY_FONT,
-    fontSize: 40,
-    fill: 0xffffff,
-    stroke: { color: 0x1c0a14, width: 7, join: 'round' },
-    align: 'center',
-    padding: 8,
-  });
+  private readonly spare: BitmapText[] = [];
+  private readonly style: TextStyle;
   private layout: Layout | null = null;
   private room: HitLabelRoom = 'wave';
   private swallowed: Side | 0 = 0;
 
   constructor(layer: Container) {
     this.layer = layer;
+    this.style = new TextStyle({
+      fontFamily: FURY_LETTERS.name,
+      fontSize: 40,
+      fill: 0xffffff,
+      stroke: { color: 0x1c0a14, width: 7, join: 'round' },
+      align: 'center',
+      // The atlas has its own padding. Leave room between the individually outlined letters.
+      letterSpacing: 0.5,
+    });
   }
 
   private obtain() {
-    return this.spare.pop() ?? new Text({ style: this.style, anchor: 0.5 });
+    return (
+      this.spare.pop() ?? new BitmapText({ style: this.style, anchor: 0.5 })
+    );
   }
 
   private credit(ev: Award) {
@@ -116,19 +132,7 @@ export class Popups {
     text.rotation = 0;
     text.visible = false;
     this.layer.addChild(text);
-    const slot: Credit = {
-      side,
-      coins,
-      text,
-      pending: 0,
-      total: 0,
-      prints: 0,
-      cool: 0,
-      life: 0,
-      peak: 0,
-      tall: 0,
-      bottom: 0,
-    };
+    const slot = new Credit(side, coins, text);
     this.credits.push(slot);
     return slot;
   }
@@ -149,7 +153,7 @@ export class Popups {
   }
 
   private fitCredit(c: Credit, layout: Layout) {
-    const { ui, board } = layout;
+    const { ui } = layout;
     const box = hitLabelArea(layout, layout.cx + c.side, this.room);
     const { payTop: top, payHeight: height } = box;
     const { text, coins } = c;
@@ -162,7 +166,6 @@ export class Popups {
     c.tall = box.boss ? Math.min(max, c.peak * 1.3) : c.peak;
     const dx = ui + text.width * c.peak * 0.5;
     text.position.set(join + (coins ? dx : -dx), top + height * 0.5);
-    rasterLabel(text, c.tall, board.density);
     c.bottom = top + height + ui;
   }
 
@@ -203,7 +206,7 @@ export class Popups {
     return false;
   }
 
-  /** Grouping the cries must not make Pixi reprint them at a different resolution. */
+  /** Include the leaning corners when grouping the cries into lanes. */
   private measure(p: Popup, layout: Layout, across: number) {
     const { text } = p;
     text.text = splitCallout(p.label, across / (8 * layout.ui));
@@ -211,8 +214,6 @@ export class Popups {
     const tilt = Math.abs(text.rotation);
     p.w = Math.max(1, text.width + text.height * tilt);
     p.h = Math.max(1, text.height + text.width * tilt);
-    const peak = Math.min(across / p.w, (p.size * 1.2) / 40);
-    rasterLabel(text, peak, layout.board.density);
   }
 
   /** The lift and the overshoot both stay inside the space given to these words. */

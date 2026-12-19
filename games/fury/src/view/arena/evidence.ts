@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { boardLine } from './sign';
+import { ringLettering } from '../controls/print';
 
 /** Most tents standing at once; forensics collects the oldest first. */
 const MOST = 6;
@@ -28,7 +28,8 @@ export class Evidence {
     this.rest = PACE;
     this.count += 1;
     const view = new Container({ label: 'exhibit' });
-    const number = boardLine(15, INK, -11);
+    const number = ringLettering(14);
+    number.y = -11;
     number.text = String(this.count);
     number.scale.set(Math.min(1, 15 / Math.max(1, number.width)));
     view.addChild(

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BitmapText, Cache, Container } from 'pixi.js';
+import { type BitmapFont, BitmapText, Cache, Container } from 'pixi.js';
 import {
   FONT_WAIT_FRAMES,
   LABEL_FEEL,
@@ -76,6 +76,37 @@ void test('a label font meters its glyph pages, and freeing its scope uninstalls
     [[], false],
   );
   rig.host.dispose();
+});
+
+void test('a compact font packs only requested characters onto its first page and shares it across sizes', async () => {
+  const rig = await openHost();
+  rig.page.doc.fonts.add('Lilita One', 'loaded');
+  const ready = rig.host.font(
+    { ...SPEC, chars: 'HO!2', shadow: 3 },
+    rig.host.scope('level'),
+  );
+  rig.host.render();
+  rig.host.render();
+  const font = await ready;
+  const page = Cache.get<BitmapFont>('popup-bitmap');
+  assert.deepEqual(Object.keys(page.chars).sort(), ['!', '2', 'H', 'O']);
+  assert.equal(page.pages.length, 1);
+  const bytes = font.bytes();
+  const label = new BitmapText({
+    text: 'HOO!',
+    style: { fontFamily: font.name, fontSize: 30 },
+  });
+  const width = label.width;
+  assert.ok(width > 0);
+  label.style.fontSize = 60;
+  assert.equal(label.width, 2 * width);
+  label.text = '2';
+  assert.ok(label.width > 0 && label.width < width);
+  assert.equal(font.bytes(), bytes);
+  assert.equal(page, Cache.get('popup-bitmap'));
+  label.destroy();
+  rig.host.dispose();
+  assert.equal(Cache.has('popup-bitmap'), false);
 });
 
 void test('a label pops in at its tick, rises 70 px a second, swells then settles, fades over its last 35 %, and goes at the end of its span', async () => {

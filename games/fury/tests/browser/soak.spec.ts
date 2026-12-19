@@ -1,3 +1,4 @@
+import type { Gore } from '../../src/view/gore';
 import { test, type Page } from '@playwright/test';
 import {
   callFury,
@@ -93,47 +94,122 @@ test('restarting after a missed kick frees its retired callout and the old scene
   await old.dispose();
 });
 
+type Mark = Gore['stains']['view'];
+type Impact = Pick<Mark, 'x' | 'y' | 'rotation' | 'tint' | 'alpha'> & {
+  w: number;
+  h: number;
+};
+
 interface StainDraw {
-  readonly container: Drawn;
-  readonly target?: { source?: { label?: string } };
+  readonly container: { children: Mark[]; destroyed: boolean };
+  readonly target: Mark['texture'];
+  readonly clear: boolean;
 }
 
 interface ObservedRenderer {
   readonly runners: {
     prerender: { add(watch: { prerender(draw: StainDraw): void }): void };
   };
+  readonly extract: {
+    pixels(texture: Mark['texture']): { pixels: Uint8Array };
+  };
+  render(draw: StainDraw): void;
 }
 
-test('leaving after a kill frees the two offstage views used to wash and stain the floor', async ({
+function observeStains() {
+  const roots = new Set<StainDraw['container']>();
+  const kept = new Set<Mark>();
+  const impacts: Impact[] = [];
+  let passes = 0;
+  let replaying = false;
+  Reflect.set(window, '__stainViews', { roots, kept });
+  Reflect.set(
+    window,
+    '__PIXI_RENDERER_INIT__',
+    (renderer: ObservedRenderer) => {
+      let blank: StainDraw | undefined;
+      let paint: StainDraw | undefined;
+      renderer.runners.prerender.add({
+        prerender({ container, target, clear }) {
+          if (replaying || target?.source?.label !== 'gore:stains') return;
+          roots.add(container);
+          if (clear) {
+            blank = { container, target, clear };
+            impacts.length = passes = 0;
+            return;
+          }
+          paint = { container, target, clear };
+          passes += 1;
+          for (const mark of container.children) {
+            kept.add(mark);
+            if (!mark.visible) continue;
+            const { x, y, rotation, tint, alpha, scale } = mark;
+            impacts.push({
+              x,
+              y,
+              rotation,
+              tint,
+              alpha,
+              w: scale.x,
+              h: scale.y,
+            });
+          }
+        },
+      });
+      // Repaint this held run one stamp at a time, on the same texture and GPU.
+      Reflect.set(window, '__repaint', () => {
+        const stamp = paint?.container.children[0];
+        if (!blank || !paint || !stamp) throw new Error('No floor paint');
+        replaying = true;
+        const before = renderer.extract.pixels(paint.target).pixels;
+        renderer.render(blank);
+        const washed = renderer.extract.pixels(paint.target).pixels;
+        for (const mark of kept) mark.visible = mark === stamp;
+        for (const { w, h, ...at } of impacts) {
+          Object.assign(stamp, at);
+          stamp.scale.set(w, h);
+          renderer.render({ ...paint });
+        }
+        const after = renderer.extract.pixels(paint.target).pixels;
+        return {
+          marks: impacts.length,
+          passes,
+          painted: before.some((v, i) => v !== washed[i]),
+          equal: before.every((v, i) => v === after[i]),
+        };
+      });
+    },
+  );
+}
+
+test('a kill leaves the same pixels as single stamps and frees both floor views and the pool on exit', async ({
   page,
   context,
 }) => {
-  await context.addInitScript(() => {
-    const views = new Set<Drawn>();
-    Reflect.set(window, '__stainViews', views);
-    Reflect.set(
-      window,
-      '__PIXI_RENDERER_INIT__',
-      (renderer: ObservedRenderer) => {
-        renderer.runners.prerender.add({
-          prerender({ container, target }) {
-            if (target?.source?.label === 'gore:stains') views.add(container);
-          },
-        });
-      },
-    );
-  });
-  const hit = recordFury({ seed: 11 }, perfectBot, (s) => s.tally.kills > 0);
+  await context.addInitScript(observeStains);
+  const hit = recordFury({ seed: 11 }, perfectBot, (s) => s.tally.kills >= 3);
   await prepare(context, { save: RETURNING, boot: { hold: true, seed: 11 } });
   await page.goto('/');
   await startRun(page);
   await seekTick(
     page,
-    hit.end + 12,
+    hit.end + 120,
     hit.inputs.flatMap(([tick, action]) =>
       action === 'L' || action === 'R' ? [[tick, action]] : [],
     ),
   );
+  const result = await page.evaluate(() => {
+    const repaint = Reflect.get(window, '__repaint') as () => {
+      marks: number;
+      passes: number;
+      painted: boolean;
+      equal: boolean;
+    };
+    return repaint();
+  });
+  expect(result.marks).toBeGreaterThan(result.passes);
+  expect(result.painted).toBe(true);
+  expect(result.equal).toBe(true);
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Flee to the title' }).click();
   await expect(
@@ -141,10 +217,16 @@ test('leaving after a kill frees the two offstage views used to wash and stain t
   ).toBeVisible();
   expect(
     await page.evaluate(() => {
-      const views = Reflect.get(window, '__stainViews') as Set<Drawn>;
-      return [...views].map((view) => view.destroyed);
+      const { roots, kept } = Reflect.get(window, '__stainViews') as {
+        roots: Set<Drawn>;
+        kept: Set<Mark>;
+      };
+      return [
+        [...roots].map((view) => view.destroyed),
+        [...kept].filter((mark) => !mark.destroyed).length,
+      ];
     }),
-  ).toEqual([true, true]);
+  ).toEqual([[true, true], 0]);
 });
 
 /**

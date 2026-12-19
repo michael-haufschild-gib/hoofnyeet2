@@ -1,5 +1,6 @@
 /** Announcer copy. Nothing here affects play. */
 
+import { SPECIAL_COST } from '../sim/types/special';
 import type { FuryState, Rank } from '../sim/types/types';
 
 const VERDICTS: Record<Rank, string> = {
@@ -111,7 +112,9 @@ const TIPS = [
   'They cannot hurt you if they are paste.',
   'The VIP is not your enemy. The VIP has a lawyer.',
   'The crowd paid to be here. No refunds.',
-  'Land five kicks to charge SPECIAL. Miss the whole herd? Keep the charge.',
+  'Land ' +
+    SPECIAL_COST +
+    ' kicks to charge SPECIAL. Miss the whole herd? Keep the charge.',
   'AUTO full? Kick toward some poor bastard. No extra button.',
   'The pause menu is the only safe place.',
   'The sun started it.',

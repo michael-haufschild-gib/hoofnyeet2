@@ -1,5 +1,8 @@
 /** Connected kicks needed to bank one two-lane attack. */
-export const SPECIAL_COST = 5;
+export const SPECIAL_COST = 10;
+
+/** A pair of landed kicks fills one of the five slots in the grin. */
+export const SPECIAL_TEETH = SPECIAL_COST / 2;
 
 /** Receipts before the chicken joins the bill. */
 export const CLUCK_AT = 89;

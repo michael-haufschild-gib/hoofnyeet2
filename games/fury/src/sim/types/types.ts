@@ -190,7 +190,7 @@ export interface Power {
   special?: SpecialAttack;
   /** A final second of cover carries the original receipt even after an empty swing. */
   guard?: { readonly untilTick: number; readonly atHit: number };
-  /** The first five return on a payable approach. A retreat closes that offer until the next. */
+  /** The reserved kicks return on a payable approach. A retreat closes that offer until the next. */
   refund?: 'banked' | 'offered';
   /** Absolute takeoff step, through the last airborne tick. */
   detonationTick?: number;
@@ -392,6 +392,8 @@ export interface Tally {
   kills: number;
   perfects: number;
   hits: number;
+  /** Extra half teeth owed on a pre-ten-kick bank until its first payment. */
+  carriedKicks?: number;
   /** Replaced on contact so every checkpoint keeps its own charge. */
   lastSpecial?: { readonly atHit: number; readonly uses: number };
   /** Selected on payment, using the move that just hit as the one to exclude. */

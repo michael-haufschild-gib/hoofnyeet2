@@ -5,7 +5,11 @@ import {
   specialCharge,
   specialReady,
 } from '../../sim/combat/charge';
-import { SPECIAL_COST, type SpecialId } from '../../sim/types/special';
+import {
+  SPECIAL_COST,
+  SPECIAL_TEETH,
+  type SpecialId,
+} from '../../sim/types/special';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../stage';
@@ -64,7 +68,7 @@ export class SpecialPad {
 
   constructor(art: FuryArt) {
     this.art = art;
-    this.steps = new Dentures(art.common('carnage/tooth'));
+    this.steps = new Dentures(art);
     this.icon.anchor.set(0.5);
     this.cap.top.addChild(
       this.flash,
@@ -90,7 +94,7 @@ export class SpecialPad {
     const move = current?.id ?? this.preview(s);
     const amount = specialCharge(s);
     const state = keyState(s, amount);
-    // Another five hits can pay for a launch on the very tick the old move expires.
+    // A new bank can pay for a launch on the very tick the old move expires.
     if (current && this.firedAt !== current.startTick) this.cap.press();
     this.firedAt = current?.startTick;
     const changed = this.cap.lay(
@@ -116,7 +120,7 @@ export class SpecialPad {
     if (repaint || this.lift) this.shake(dt);
   }
 
-  /** A dry guard can return all five charges without a single kick. */
+  /** A dry guard can restore the entire bank without a single kick. */
   private earned(s: FuryState, amount: number) {
     const before = this.hits;
     this.hits = s.tally.hits;
@@ -250,9 +254,9 @@ export class SpecialPad {
       : width * 0.94 - digits - gap;
     const pitch = Math.max(
       1,
-      Math.min(h * 0.232, space / (SPECIAL_COST + 0.4)),
+      Math.min(h * 0.232, space / (SPECIAL_TEETH + 0.4)),
     );
-    const strip = pitch * (SPECIAL_COST + 0.4);
+    const strip = pitch * (SPECIAL_TEETH + 0.4);
     const mid = h * 0.704;
     const amount = this.state === 'firing' ? null : this.amount;
     this.steps.setCharge(

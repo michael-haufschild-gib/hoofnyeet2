@@ -9,29 +9,8 @@ import { isBank } from '../sim/content/roster';
 import type { Enemy, FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
-import { splitCallout } from './popups';
+import { wrapHeadline, type Card } from './controls/headline';
 import type { HitLabelRoom, Layout } from './stage';
-
-/** One announcement: a headline, an optional line under it, and its colour. */
-export interface Card {
-  title: string;
-  sub?: string;
-  color?: number;
-  /** Seconds on screen. */
-  span?: number;
-  /** Smaller cards do not interrupt a bigger one. */
-  minor?: boolean;
-  /** Announces a move that also has its own cast or choreography. */
-  move?: 'special' | 'orbital' | 'auto' | 'trick' | 'rampage';
-  /** Short instruction under a move that interrupts the lesson. */
-  lesson?: string;
-  /** Same charge headline each time, a different move underneath. */
-  ready?: true;
-  /** Full-strength actors sharing the opening volley. */
-  billing?: 1 | 2;
-  /** Illustrated first and last words of a bout. */
-  ink?: Texture;
-}
 
 // An interception can clear a volley without costing its owner a tooth.
 function hasRound(s: FuryState, boss: Enemy) {
@@ -227,6 +206,7 @@ export class Banner {
   }
 
   private subtitleShare(height: number) {
+    if (this.card?.ready && height < 60) return 0.49;
     if (!this.sub.text.includes('\n')) return 0.32;
     if (this.introducing || this.reminder) return 0.47;
     return height < 60 && this.card?.move === 'special' ? 0.56 : 0.32;
@@ -284,20 +264,10 @@ export class Banner {
 
   private wrap(area: Layout['sky']['bout'], ui: number) {
     if (this.area === area || !this.card) return;
-    const width = (area.right - area.left) / ui;
-    const sub = this.card.sub ?? '';
-    const height = (area.bottom - area.top) / ui;
-    const low = height < 60 && !this.introducing;
-    // A long joke reads larger if the title gives it the second line of the low rail.
-    const compact =
-      low && this.card.move === 'special' && sub.length * height > 10 * width;
-    this.title.text =
-      this.card.billing || compact
-        ? this.card.title
-        : splitCallout(this.card.title, width / 10);
-    const columns = width / (this.wing ? 9 : 7);
-    this.sub.text = low && !compact ? sub : splitCallout(sub, columns);
     this.area = area;
+    const width = (area.right - area.left) / ui;
+    const height = (area.bottom - area.top) / ui;
+    wrapHeadline(this.title, this.sub, this.card, width, height, !!this.wing);
   }
 
   private broadcastBand(s: FuryState, sky: Layout['sky']) {

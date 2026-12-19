@@ -34,7 +34,7 @@ void test('a v3 level 20 save keeps its full Assquake and 99 receipts through a 
   const retry = createFury({ seed: 1014, resume: again.state.checkpoint });
   for (const s of [first, retry]) {
     assert.deepEqual(s.tally.lastSpecial, { uses: 99, atHit: 574 });
-    assert.equal(specialCharge(s), 5);
+    assert.equal(specialCharge(s), 10);
     assert.equal(nextSpecial(s), 'quake');
     assert.equal(nextSpecial(s, 1), 'orbital');
     assert.notEqual(nextSpecial(s, 2), 'orbital');
@@ -67,7 +67,7 @@ void test('v3 saves keep full and partial banks at every slot of ten nine-move r
       const text = JSON.stringify({ version: 3, data });
       const save = decodeSave(FURY_SAVE, () => text);
       const s = createFury({ seed: 1014, resume: save.value.run });
-      assert.equal(specialCharge(s), charge);
+      assert.equal(specialCharge(s), charge * 2);
       const old = offset % 9;
       assert.equal(nextSpecial(s), order[old]);
       assert.equal(nextSpecial(s, 1), 'orbital');
@@ -88,6 +88,6 @@ void test('a future bill count cannot skip a current player’s next paid move',
   const save = decodeSave(FURY_SAVE, () => text);
   const s = createFury({ seed: 1014, resume: save.value.run });
   assert.equal(s.tally.pastOrbitals, 1);
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 10);
   assert.equal(nextSpecial(s), 'cluck');
 });

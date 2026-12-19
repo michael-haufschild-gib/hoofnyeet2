@@ -77,7 +77,7 @@ function setup(side: Side = 1, wide = false) {
     return offal.book(show, s, ev, body.x)?.(body) ?? null;
   }
   function special(id: SpecialId) {
-    s.meter.special = { id, startTick: s.step, atHit: 5, caught: [9] };
+    s.meter.special = { id, startTick: s.step, atHit: 10, caught: [9] };
     return hit({ cause: 'special', grade: 'good' });
   }
   return { extras, layer, hit, special, s, art, body, layout };
@@ -189,7 +189,7 @@ void test('a spent line drive still sends a chunk but a non-launching special le
 void test('a body riding an Assquake fence spills its own heart and never launches a second projectile', () => {
   const { s, hit, extras, layer } = setup();
   s.phase = 'wave';
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   s.tally.drawnSpecial = 'quake';
   const target = marchingSheep(s, 0.55, 1);
   const out: FuryEvent[] = [];
@@ -282,7 +282,7 @@ function sequence(levelStep: number, stop: number) {
 void test('a returning Dung Fu pushes the kernel in the opposite direction and the bite lines up at 30 and 120 Hz', () => {
   function bite(hz: number, returning: boolean) {
     const { s, hit, layer, extras } = setup();
-    s.meter.special = { id: 'dung', startTick: 0, atHit: 5, caught: [9] };
+    s.meter.special = { id: 'dung', startTick: 0, atHit: 10, caught: [9] };
     s.step = returning ? 83 : 31;
     hit({ cause: 'special', grade: 'good' });
     for (let i = 0; i < hz / 3; i++) extras.update(1 / hz);

@@ -103,7 +103,7 @@ void test('a version five win without a Rage bank keeps its stop and score in ve
   const loaded = decodeSave(FURY_SAVE, () => old);
   assert.equal(loaded.from, 'migrated');
   const current = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(current).version, 9);
+  assert.equal(JSON.parse(current).version, 10);
   const resume = decodeSave(FURY_SAVE, () => current).value.run;
   assert.equal(resume?.stop, 1);
   assert.equal(resume?.tally.score, 28120);
@@ -158,7 +158,7 @@ void test('a version seven checkpoint retains its paid draw and partial Rage but
   assert.equal(run.tally.drawnSpecial, 'copter');
   assert.equal(run.rage, 0.2256000000000001);
   const bumped = encodeSave(FURY_SAVE, save);
-  assert.equal(JSON.parse(bumped).version, 9);
+  assert.equal(JSON.parse(bumped).version, 10);
   const loaded = decodeSave(FURY_SAVE, () => bumped);
   assert.deepEqual(loaded.value, save);
   run.rage = 1;
@@ -192,7 +192,7 @@ void test('a version eight knockout keeps its Rage, next move and Head Start wit
   assert.equal(opening.meter.armed, false);
   assert.deepEqual(opening.checkpoint, run);
   const next = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(next).version, 9);
+  assert.equal(JSON.parse(next).version, 10);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, loaded.value);
   run.auto = { weapon: 'chipper', copy: false };
   const invalid = JSON.stringify({ version: 8, data: loaded.value });
@@ -208,7 +208,7 @@ function crossWithAuto(
   const resume = createFury({ seed }).checkpoint;
   resume.stop = 18;
   resume.tally.bosses = 18;
-  resume.tally.hits = 5;
+  resume.tally.hits = 10;
   resume.tally.drawnSpecial = 'dung';
   if (copy) resume.perks.push('carbon');
   const s = createFury({ seed, resume });
@@ -228,7 +228,7 @@ function crossWithAuto(
   assert.equal(s.stop, 19);
   assert.deepEqual(s.checkpoint, save.run);
   assert.deepEqual(fresh.checkpoint, s.checkpoint);
-  assert.equal(specialCharge(fresh), 5);
+  assert.equal(specialCharge(fresh), 10);
   assert.equal(nextSpecial(fresh), 'dung');
   assert.equal(nextSpecial(fresh, 1), 'orbital');
   return { s, save, fresh };

@@ -30,7 +30,7 @@ test('a missing first-wave picture keeps the old checkpoint through a new run, a
   await expect(fresh).toBeVisible();
   const before = await storedFury(page);
   expect(JSON.parse(before ?? '{}')).toMatchObject({
-    version: 9,
+    version: 10,
     data: { run: FIFTH_LEVEL },
   });
 
@@ -286,7 +286,10 @@ test('a missing Nunito face blocks a saved launch through held Enter until a fre
   await runPlaying(page);
   const state = await furyState(page);
   expect(state.step).toBe(0);
-  expect(state.checkpoint).toEqual(FIFTH_LEVEL);
+  expect(state.checkpoint).toEqual({
+    ...FIFTH_LEVEL,
+    tally: { ...FIFTH_LEVEL.tally, carriedKicks: 4 },
+  });
   expect(requests).toBeGreaterThan(attempts);
   const restored = await page.evaluate(() =>
     [...document.fonts].some(

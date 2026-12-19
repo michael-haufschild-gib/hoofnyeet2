@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { rampage } from '../../sim/combat/slay';
+import { SPECIAL_COST } from '../../sim/types/special';
 import { STRIKE } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import { fitWord } from './keycap';
@@ -60,7 +61,8 @@ export class SideHint {
     if (target === 'both') return this.set('EITHER SIDE\nOR BOTH!', null);
     if (target)
       return this.set(target === -1 ? 'KICK LEFT' : 'KICK RIGHT', target);
-    if (s.tally.hits === 2) return this.set('5 HITS = SPECIAL', null);
+    if (s.tally.hits === 2)
+      return this.set(SPECIAL_COST + ' HITS = SPECIAL', null);
     return false;
   }
 

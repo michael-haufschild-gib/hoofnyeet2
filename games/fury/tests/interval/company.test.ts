@@ -75,7 +75,7 @@ void test('both legs can finish the charge and spend it together with one silent
   assert.equal(judges(), null);
   marchingSheep(s, 0, 1);
   play('R');
-  assert.equal(specialCharge(s), 3);
+  assert.equal(specialCharge(s), 8);
   assert.equal(judges(), null);
   draw(true);
   assert.equal(judges(), null);
@@ -102,7 +102,8 @@ void test('a late costume prepares in silence behind the train and takes over on
     GAVEL - 1,
   );
   await art.load(costumePath('runaway'));
-  marchingSheep(s, 10, -1);
+  s.chart.push(marchingSheep(s, 10, -1));
+  s.enemies.pop();
   marchingSheep(s, 0, 1);
   play('S');
   const train = decor.getChildByLabel('runaway');
@@ -110,10 +111,11 @@ void test('a late costume prepares in silence behind the train and takes over on
   for (let i = 1; i <= 75; i++) {
     if (i % 15 === 0) {
       marchingSheep(s, s.time, 1);
-      play('R', 'S');
+      marchingSheep(s, s.time, -1);
+      play('R', 'L', 'S');
     } else play();
   }
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 10);
   assert.equal(judges(), null);
   await load();
   draw();

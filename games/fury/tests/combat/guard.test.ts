@@ -49,7 +49,7 @@ void test('every special defends through one extra second then a new hit costs o
   }
 });
 
-void test('an empty special reserves its cost until a save spends the original five once and keeps every fresh kick', () => {
+void test('an empty special reserves its cost until a save spends the original ten once and keeps every fresh kick', () => {
   const s = ready();
   playButtons(s, 'S');
   until(s, 1 + SPECIAL_TICKS.dung);
@@ -57,7 +57,7 @@ void test('an empty special reserves its cost until a save spends the original f
   assert.equal(specialCharge(s), 0);
   marchingSheep(s, s.time, -1);
   playButtons(s, 'L');
-  assert.equal(s.tally.hits, 11);
+  assert.equal(s.tally.hits, 21);
   s.pony.helmet = true;
   for (let n = 0; n < 3; n++) {
     collision(s);
@@ -65,7 +65,7 @@ void test('an empty special reserves its cost until a save spends the original f
   }
   assert.equal(s.pony.helmet, true);
   assert.equal(s.tally.hurts, 0);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 2 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 2 });
   assert.equal(specialReady(s), false);
   assert.equal(specialCharge(s), 1);
   assert.notEqual(nextSpecial(s), 'dung');
@@ -81,7 +81,7 @@ void test('an untouched guard expires with no charge spent and never shortens an
   playButtons(s, 'S');
   until(s, 1 + SPECIAL_TICKS.dung + 120);
   assert.equal(s.pony.invuln, 9);
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 10);
   assert.equal(specialReady(s), false);
   marchingSheep(s, s.time + 0.06, 1);
   assert.deepEqual(
@@ -176,7 +176,7 @@ void test('a kick buffered behind real contact on the last Dung Fu tick keeps it
   marchingSheep(s, s.time, 1);
   playButtons(s, 'R');
   playButtons(s, 'R');
-  assert.equal(s.tally.hits, 11);
+  assert.equal(s.tally.hits, 21);
   assert.equal(s.pony.queued[1]?.bided, false);
   until(s, SPECIAL_TICKS.dung + 10);
   assert.equal(s.tally.combo, 1);
@@ -226,7 +226,7 @@ void test('a paid Dung Fu press protects a following empty hoof on its very firs
     assert.equal(hit?.source, undefined);
     assert.equal(s.tally.combo, 12);
     assert.equal(s.pony.queued[1], null);
-    assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 2 });
+    assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 2 });
   }
 });
 

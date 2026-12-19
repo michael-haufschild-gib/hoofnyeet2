@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 55,
+    "rules": 56,
     "hz": 120,
     "options": { "seed": 2024 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 55,
-      "from": 54,
-      "reason": "Let each boss put a tin hat on the last shot of the opening volley from level 28 and brace a charge against a rushed hoof from level 30. Keep the full counter window, the other hoof, earned powers and retry relief.",
+      "rules": 56,
+      "from": 55,
+      "reason": "Charge SPECIAL in ten connected kicks. Each kick fills half a tooth. Retain saved charges and paid moves through the price change, including the original one-second guard and dry refunds.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 54,
+        "baselineRules": 55,
         "rows": 72,
         "outside": []
       }
@@ -287,7 +287,7 @@
     [1320, "6345feeaa06b5aac", "fa379e7b608d79f6"],
     [1440, "a70786d058afcbac", "8df4c28b9d724f76"],
     [1560, "d191d543bc42b1e8", "d060525935f05586"],
-    [1680, "0ff374d3a3b096b8", "f3641e2fd4872404"],
+    [1680, "0ff374d3a3b096b8", "94cbb828a269447c"],
     [1800, "12c56c9fef97f78c", "1650b9ad5b9630ce"],
     [1920, "2c3d1b40bb844384", "8142dd0f6d8517fc"],
     [2040, "978f2f0b8909d746", "86cbd2dbcaf42f26"],
@@ -299,7 +299,7 @@
     [2760, "d3ba2d8dededd7ec", "fb28e1b328969946"],
     [2880, "7506a80ef114cbc0", "4e75ea06f155a0c0"],
     [3000, "75b04aabbee29272", "bc8ab1b85ddf1abc"],
-    [3120, "358d5476fe40dbd0", "cf906c49c91f5586"],
+    [3120, "358d5476fe40dbd0", "c8f59735fa5e88be"],
     [3240, "b0e29a19a6f58b56", "dcb9a714c649718c"],
     [3360, "cbd535133b6be7b8", "b9b7d869309b9644"],
     [3480, "0ab211b71f5ba904", "741638a5c04d5548"],

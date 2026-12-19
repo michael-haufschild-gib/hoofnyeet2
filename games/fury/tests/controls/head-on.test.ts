@@ -96,7 +96,7 @@ void test('a pair of sheep kicked with the bank full tumble past the wings witho
     right,
     launch,
     s,
-  } = await stage(t, 5);
+  } = await stage(t, 10);
   arena.layout = standsLayout(320, 568);
   play('R', 'L');
   until(7);
@@ -113,7 +113,7 @@ void test('a pair of sheep kicked with the bank full tumble past the wings witho
   until(176);
   assert.equal(a.destroyed, true);
   assert.equal(b.destroyed, true);
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 10);
 });
 
 void test('a tank that stays standing cannot steal the flight of the next tick’s kill', async (t) => {
@@ -150,7 +150,7 @@ void test('a Scissor blast that beats the second hoof leaves the original finish
   assert.equal(arena.fx.getChildByLabel('head-on', true), null);
 });
 
-void test('the last charge keeps one swapped head for a later attack while both actors finish their flight', async (t) => {
+void test('the last free seat keeps one swapped head for a later attack while both actors finish their flight', async (t) => {
   const {
     left,
     right,
@@ -172,7 +172,7 @@ void test('the last charge keeps one swapped head for a later attack while both 
   assert.equal(a.label, 'returned');
   assert.equal(b.destroyed, true);
   assert.equal(a.getChildByLabel('head of palePig', true)?.destroyed, false);
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 6);
   assert.equal(arena.fx.getChildByLabel('head-on', true), null);
 });
 
@@ -186,7 +186,7 @@ void test('spending the last two charges midair lets both bodies spin off beyond
     s,
     board,
     stage: arena,
-  } = await stage(t, 3);
+  } = await stage(t, 8);
   play('R', 'L');
   until(7);
   const a = launch(left),

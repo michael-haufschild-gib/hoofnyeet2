@@ -2,7 +2,7 @@ import { Container } from 'pixi.js';
 import type { FuryCues } from '../../../audio/player';
 import { specialCharge } from '../../../sim/combat/charge';
 import { STEP } from '../../../sim/tuning';
-import { SPECIAL_COST, type SpecialAttack } from '../../../sim/types/special';
+import { SPECIAL_TEETH, type SpecialAttack } from '../../../sim/types/special';
 import type { FuryEvent, FuryState, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
 import type { CastView } from '../../cast';
@@ -111,7 +111,7 @@ export class FrontRow {
   /** Carry charge across a checkpoint without carrying the last world's cast. */
   arrive(s: FuryState) {
     this.clear();
-    const count = specialCharge(s);
+    const count = Math.min(SPECIAL_TEETH, specialCharge(s));
     for (let i = 0; i < count; i++) {
       const p = this.spare();
       p.bank(i % 2 === 0 ? -1 : 1);
@@ -172,7 +172,7 @@ export class FrontRow {
     const dead = fallen(events, hit.uid);
     if (dead) this.twins.book(time, dead);
     this.crowd.cheer(hit.x);
-    if (this.row.length >= SPECIAL_COST) return;
+    if (this.row.length >= SPECIAL_TEETH) return;
     const p = this.spare();
     p.bank(side, hit, dead);
     this.row.unshift(p);
@@ -191,7 +191,7 @@ export class FrontRow {
 
   private recover(house: FullHouse) {
     for (const p of house.row) {
-      if (this.row.length === SPECIAL_COST) p.clear();
+      if (this.row.length === SPECIAL_TEETH) p.clear();
       else this.row.push(p);
     }
     this.held = null;

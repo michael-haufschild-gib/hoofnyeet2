@@ -69,7 +69,7 @@ void test('two SPECIAL presses in one chord bottom the key before tick one and s
   assert.deepEqual(launches, []);
   assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(draw(1010), down);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 5, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 1 });
   const up = draw(1019);
   assert.ok(up > 0 && up < down);
   for (let ms = 1025; ms <= 1150; ms += 5) draw(ms);
@@ -88,9 +88,9 @@ void test('a stored SPECIAL stays up without opposition, during a refund lock an
   s.meter.refund = 'banked';
   assert.equal(draw(1003), 0);
   delete s.meter.refund;
-  s.tally.hits = 4;
+  s.tally.hits = 9;
   assert.equal(draw(1004), 0);
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   s.phase = 'pick';
   assert.equal(draw(1005), 0);
   assert.deepEqual(runner.preview, ['S']);

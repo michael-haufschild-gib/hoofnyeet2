@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { encodeSave } from '../../../../../packages/core/src/index';
+import { decodeSave, encodeSave } from '../../../../../packages/core/src/index';
 import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
 import type { Checkpoint } from '../../../src/sim/types/types';
 import {
@@ -106,12 +106,10 @@ test('a full disk during a death keeps Again playable across a peer mute and the
   expect(await storedFury(page)).toBe(before);
   const other = await context.newPage();
   await other.goto('/');
-  const muted = encodeSave(FURY_SAVE, {
-    ...defaultFurySave(),
-    tutorialDone: true,
-    run: FIFTH_LEVEL,
-    music: false,
-  });
+  const peer = decodeSave(FURY_SAVE, () => before);
+  expect(peer.from).toBe('current');
+  expect(peer.value.run?.tally.carriedKicks).toBe(4);
+  const muted = encodeSave(FURY_SAVE, { ...peer.value, music: false });
   await other.evaluate(([key, text]) => localStorage.setItem(key, text), [
     FURY_SAVE.key,
     muted,
@@ -123,6 +121,9 @@ test('a full disk during a death keeps Again playable across a peer mute and the
   await seekTick(page, 4500);
   await expect(again).toBeVisible();
   expect(JSON.parse((await storedFury(page)) ?? '{}')).toMatchObject({
-    data: { music: false, run: { stop: 4, tries: 4 } },
+    data: {
+      music: false,
+      run: { stop: 4, tries: 4, tally: { carriedKicks: 4 } },
+    },
   });
 });

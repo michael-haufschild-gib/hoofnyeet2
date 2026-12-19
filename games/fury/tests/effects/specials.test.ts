@@ -32,7 +32,7 @@ const QUAKE: SpecialAttack = {
   id: 'quake',
   caught: [],
   startTick: 120,
-  atHit: 5,
+  atHit: 10,
 };
 
 function chargedGuard(t: TestContext) {
@@ -41,7 +41,7 @@ function chargedGuard(t: TestContext) {
   const s = furySim.create({ seed: 11 }, []);
   while (s.phase === 'intro') furySim.step(s, [], []);
   assert.equal(s.phase, 'wave');
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   s.tally.drawnSpecial = 'quake';
   return { shell, s, part };
 }

@@ -267,8 +267,8 @@ void test('a Hoofnado crosses one full turn on tick 42 and releases both hind sh
 
 void test('a Napalm overlap ending three ticks before the next Riverdance pair waits for a full turn', (t) => {
   const { pony, state, step, draw } = ponyRing(t);
-  state.tally.hits = 60;
-  state.tally.lastSpecial = { atHit: 55, uses: 11 };
+  state.tally.hits = 120;
+  state.tally.lastSpecial = { atHit: 110, uses: 11 };
   step('S');
   assert.equal(state.meter.special?.id, 'napalm');
   while (state.step < 85) step();

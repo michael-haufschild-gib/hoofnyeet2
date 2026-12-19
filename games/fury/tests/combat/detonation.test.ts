@@ -49,10 +49,10 @@ function stages(out: FuryEvent[]) {
 
 void test('six taps in 108 ticks launch once on a real hit into four bodies before the kick', () => {
   const { s, edge, target } = lineup();
-  s.tally.hits = 4;
+  s.tally.hits = 9;
   const out = tick(s, 'R');
   assert.equal(edge.d, 250);
-  assert.equal(s.tally.hits, 5);
+  assert.equal(s.tally.hits, 10);
   assert.equal(s.tally.whiffs, 5);
   assert.equal(s.pony.lastKick.grade, 'good');
   assert.equal(s.enemies.length, 3);
@@ -173,7 +173,7 @@ void test('an armed or newly earned weapon, copy, sweep or manual special retain
     assert.deepEqual(stages(tick(s, 'R')), []);
   }
   const { s } = lineup();
-  s.tally.hits = 4;
+  s.tally.hits = 9;
   const out = tick(s, 'R', 'S');
   assert.deepEqual(stages(out), []);
   assert.equal(s.meter.special?.startTick, 120);
@@ -255,7 +255,7 @@ void test('a midair double Perfect can empty the wave without bringing a boss in
 
 void test('a charged S just before touchdown still fires, while VIPs and banks entering midair survive', () => {
   const { s } = lineup();
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   tick(s, 'R');
   until(s, 228);
   const vip = marchingSheep(s, 2.1, -1);
@@ -264,7 +264,7 @@ void test('a charged S just before touchdown still fires, while VIPs and banks e
   bank.kind = 'pinata';
   tick(s, 'S');
   assert.equal(s.meter.special?.startTick, 229);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 6, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 11, uses: 1 });
   assert.deepEqual(stages(tick(s)), ['land']);
   assert.deepEqual(s.enemies, [vip, bank]);
   assert.equal(s.tally.monstered, 0);

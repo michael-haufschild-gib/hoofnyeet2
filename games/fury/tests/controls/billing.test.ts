@@ -7,7 +7,8 @@ import { STEP } from '../../src/sim/tuning';
 import { directCombat } from '../../src/view/director';
 import { bossAt } from '../../src/sim/content/realms';
 import { FuryArt } from '../../src/view/art';
-import { Banner, type Card } from '../../src/view/banner';
+import { Banner } from '../../src/view/banner';
+import type { Card } from '../../src/view/controls/headline';
 import { billWave } from '../../src/view/controls/billing';
 import type { Show } from '../../src/view/show';
 import { marchingSheep, playButtons } from '../combat/entrants';
@@ -105,7 +106,7 @@ void test('a special on a shallow stage leaves the first shot clear of the instr
   const layout = standsLayout(568, 320);
   banner.update(s, layout, 0.6);
   assert.equal(banner.speaking, true);
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   s.tally.drawnSpecial = 'quake';
   playButtons(s, 'S');
   assert.equal(s.enemies.includes(shot), true);

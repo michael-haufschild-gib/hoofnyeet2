@@ -40,8 +40,8 @@ void test('two crowded lanes release just one grunt and one runner per paid move
     s.enemies.map((e) => e.d),
     [346, 346],
   );
-  assert.equal(s.tally.hits, 5);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 5, uses: 1 });
+  assert.equal(s.tally.hits, 10);
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 1 });
   assert.equal(specialCharge(s), 0);
 });
 

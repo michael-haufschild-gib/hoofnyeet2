@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 55,
+    "rules": 56,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,13 +46,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 55,
-      "from": 54,
-      "reason": "Let each boss put a tin hat on the last shot of the opening volley from level 28 and brace a charge against a rushed hoof from level 30. Keep the full counter window, the other hoof, earned powers and retry relief.",
+      "rules": 56,
+      "from": 55,
+      "reason": "Charge SPECIAL in ten connected kicks. Each kick fills half a tooth. Retain saved charges and paid moves through the price change, including the original one-second guard and dry refunds.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 54,
+        "baselineRules": 55,
         "rows": 72,
         "outside": []
       }

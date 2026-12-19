@@ -1,5 +1,6 @@
 import type { TestContext } from 'node:test';
 import type { FuryCue } from '../../src/audio/cues';
+import { SPECIAL_COST } from '../../src/sim/types/special';
 import type { FuryAction } from '../../src/sim/def';
 import { CastView } from '../../src/view/cast';
 import { Crowd } from '../../src/view/arena/crowd';
@@ -24,7 +25,7 @@ export function standsLayout(width: number, height: number) {
 /** Seat real passengers on both rails by playing the relevant controller tick. */
 export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
   const s = chargedWave(uses);
-  s.tally.hits = uses * 5 + hits;
+  s.tally.hits = uses * SPECIAL_COST + hits;
   const art = theatre(t);
   await art.prepareCommon();
   const back = new Litter().view;

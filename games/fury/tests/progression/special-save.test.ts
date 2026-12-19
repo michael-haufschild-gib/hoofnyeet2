@@ -8,6 +8,8 @@ import {
   FURY_SAVE_KEY,
   parseFurySave,
 } from '../../src/save/save';
+import { marchingSheep, playButtons } from '../combat/entrants';
+import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { checkpointOf } from '../../src/sim/fresh';
 import {
   nextSpecial,
@@ -42,7 +44,7 @@ void test('version one checkpoints keep their winnings and start with earned kic
   });
   const s = createFury({ seed: 11, resume: decoded.value.run });
   assert.equal(s.tally.hits, 173);
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 10);
   assert.equal(nextSpecial(s), 'quake');
   const bare = decodeSave(FURY_SAVE, (key) =>
     key === FURY_SAVE_KEY ? JSON.stringify(data) : null,
@@ -50,12 +52,12 @@ void test('version one checkpoints keep their winnings and start with earned kic
   assert.equal(bare.from, 'legacy');
   assert.deepEqual(bare.value, decoded.value);
   const current = encodeSave(FURY_SAVE, decoded.value);
-  assert.equal(JSON.parse(current).version, 9);
+  assert.equal(JSON.parse(current).version, 10);
   assert.equal(decodeSave(FURY_SAVE, () => current).from, 'current');
 });
 
 void test('a special carried into another level survives save, reload and Again with the same move and charge', () => {
-  const { state } = recordFury({ seed: 777 }, specialBot, (s) => s.stop === 1);
+  const { state } = recordFury({ seed: 777 }, specialBot, (s) => s.stop === 2);
   const start = state.checkpoint;
   assert.ok((start.tally.lastSpecial?.uses ?? 0) > 0);
   const text = encodeSave(FURY_SAVE, { ...defaultFurySave(), run: start });
@@ -63,6 +65,7 @@ void test('a special carried into another level survives save, reload and Again 
   assert.equal(save.from, 'current');
   assert.deepEqual(save.value.run, start);
   const expected = specialCharge(state);
+  assert.equal(expected, 9);
   const move = nextSpecial(state);
   const resume = createFury({ seed: 777, resume: save.value.run });
   assert.equal(specialCharge(resume), expected);
@@ -109,7 +112,7 @@ void test('new careers draw all three starter moves and repeated paid attacks ne
       const id = nextSpecial(s);
       assert.equal(id, moves[i]);
       assert.notEqual(id, moves[i - 1]);
-      s.tally.hits += 5;
+      s.tally.hits += 10;
       assert.equal(redeemSpecial(s, s.tally.hits), true);
       assert.equal(redeemSpecial(s, s.tally.hits), false);
     }
@@ -129,7 +132,7 @@ void test('a version six bank retains Assquake through migration then follows th
   if (!resume) assert.fail('missing version six run');
   const s = createFury({ seed: resume.seed, resume });
   assert.equal(nextSpecial(s), 'quake');
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 10);
   assert.equal(s.meter.rage, 0.6794999999999998);
   const before = nextSpecial(s, 1);
   assert.equal(redeemSpecial(s, s.tally.hits), true);
@@ -162,4 +165,100 @@ void test('a forged draw cannot unlock late moves on the Farm or stand in for th
   const resume = parseFurySave(JSON.stringify({ run })).run;
   assert.equal(resume?.tally.drawnSpecial, undefined);
   assert.equal(nextSpecial(createFury({ seed: 11, resume })), 'orbital');
+});
+
+void test('a version nine bank keeps one full tooth through reload and spends its extra half only once', () => {
+  const text = readFileSync(
+    new URL('../fixtures/fury-save-v9.json', import.meta.url),
+    'utf8',
+  );
+  const migrated = decodeSave(FURY_SAVE, () => text);
+  assert.equal(migrated.from, 'migrated');
+  const copy = encodeSave(FURY_SAVE, migrated.value);
+  const saved = decodeSave(FURY_SAVE, () => copy);
+  assert.equal(saved.from, 'current');
+  const resume = saved.value.run;
+  if (!resume) assert.fail('missing version nine run');
+  const s = createFury({ seed: resume.seed, resume });
+  assert.equal(s.tally.hits, 12);
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 11, uses: 2 });
+  assert.equal(specialCharge(s), 2);
+  assert.equal(nextSpecial(s), 'dung');
+  s.phase = 'wave';
+  marchingSheep(s, 6, 1);
+  s.tally.hits += 7;
+  playButtons(s, 'S');
+  assert.equal(specialCharge(s), 9);
+  assert.equal(s.meter.special, undefined);
+  marchingSheep(s, s.time, -1);
+  marchingSheep(s, s.time, 1);
+  playButtons(s, 'L', 'S', 'R');
+  marchingSheep(s, s.time, 1);
+  playButtons(s);
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 3 });
+  assert.equal(specialCharge(s), 1);
+  const again = checkpointOf(s);
+  const banked = encodeSave(FURY_SAVE, { ...saved.value, run: again });
+  const restored = decodeSave(FURY_SAVE, () => banked).value;
+  assert.deepEqual(restored.run, again);
+  assert.equal(
+    specialCharge(createFury({ seed: resume.seed, resume: restored.run })),
+    1,
+  );
+});
+
+void test('a version nine charge preserves all five teeth without inventing hits or paying out the surplus', () => {
+  for (const spent of [0, 5, 10]) {
+    for (let kicks = 0; kicks <= 12; kicks++) {
+      const lastSpecial = spent ? { atHit: spent, uses: spent / 5 } : undefined;
+      const hits = spent + kicks;
+      const run = { stop: 4, tally: { hits, lastSpecial } };
+      const text = JSON.stringify({ version: 9, data: { run } });
+      const save = decodeSave(FURY_SAVE, () => text);
+      const s = createFury({ seed: 1, resume: save.value.run });
+      assert.equal(s.tally.hits, hits);
+      assert.deepEqual(s.tally.lastSpecial, lastSpecial);
+      assert.equal(specialCharge(s), Math.min(10, kicks * 2));
+    }
+  }
+});
+
+void test('the last second of a migrated Dung Fu spends its five old kicks on a block or restores every tooth on a miss', () => {
+  for (const block of [false, true]) {
+    const tally = {
+      hits: 10,
+      lastSpecial: { atHit: 5, uses: 1 },
+      drawnSpecial: 'dung',
+    };
+    const raw = JSON.stringify({
+      version: 9,
+      data: { run: { stop: 3, seed: 11, tally } },
+    });
+    const saved = decodeSave(FURY_SAVE, () => raw).value;
+    const s = createFury({ seed: 11, resume: saved.run });
+    s.phase = 'wave';
+    marchingSheep(s, 10, -1);
+    assert.equal(specialCharge(s), 10);
+    playButtons(s, 'S', 'S');
+    assert.equal(specialCharge(s), 0);
+    const end = SPECIAL_TICKS.dung + 1;
+    for (let i = 1; i < end; i++) playButtons(s);
+    assert.equal(s.meter.guard?.atHit, 10);
+    if (block) marchingSheep(s, s.time - 0.26, 1);
+    for (let i = 0; i < 120; i++) playButtons(s);
+    assert.equal(s.tally.hurts, 0);
+    assert.equal(s.tally.hits, 10);
+    const resume = checkpointOf(s);
+    const copy = encodeSave(FURY_SAVE, { ...saved, run: resume });
+    const again = createFury({
+      seed: 11,
+      resume: decodeSave(FURY_SAVE, () => copy).value.run,
+    });
+    assert.equal(specialCharge(again), block ? 0 : 10);
+    assert.deepEqual(
+      again.tally.lastSpecial,
+      block ? { atHit: 10, uses: 2 } : tally.lastSpecial,
+    );
+    assert.equal(again.tally.carriedKicks, block ? undefined : 5);
+  }
 });

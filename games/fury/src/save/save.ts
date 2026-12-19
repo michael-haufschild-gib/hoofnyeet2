@@ -78,6 +78,9 @@ function completedBills(uses: number) {
   return Math.max(0, Math.floor((uses - CLUCK_AT) / OLD_BILL));
 }
 
+// Existing runs can have receipts from both prices, all at the original cost or more.
+const OLD_KICKS = 5;
+
 function tallyOf(source: object): Tally {
   const tally: Tally = {
     score: count(source, 'score', 0),
@@ -100,7 +103,7 @@ function tallyOf(source: object): Tally {
   if (typeof receipt !== 'object' || !receipt) return tally;
   const atHit = count(receipt, 'atHit', 0);
   const uses = count(receipt, 'uses', 0);
-  if (uses > 0 && uses * SPECIAL_COST <= atHit && atHit <= tally.hits) {
+  if (uses > 0 && uses * OLD_KICKS <= atHit && atHit <= tally.hits) {
     tally.lastSpecial = { atHit, uses };
   }
   return tally;
@@ -185,6 +188,10 @@ function runOf(source: object): Checkpoint | null {
   const stop = count(value, 'stop', 0);
   const perks = perksOf(Reflect.get(value, 'perks'));
   const totals = tallyOf(tally);
+  const carried = count(tally, 'carriedKicks', 0);
+  const unspent = totals.hits - (totals.lastSpecial?.atHit ?? 0);
+  if (carried > 0 && carried <= Math.min(OLD_KICKS, unspent))
+    totals.carriedKicks = carried;
   readOrbitals(totals, tally, stop);
   readDraw(totals, tally, stop);
   const last: unknown = Reflect.get(tally, 'lastDetonationStop');
@@ -326,10 +333,22 @@ function fromVersionEight(raw: unknown) {
   return save;
 }
 
+/** Keep the old grin exactly once, without changing the player's lifetime hits. */
+function fromVersionNine(raw: unknown) {
+  const save = decode(raw);
+  const tally = save.run?.tally;
+  if (!tally) return save;
+  const unspent = tally.hits - (tally.lastSpecial?.atHit ?? 0);
+  const credit = Math.min(unspent, SPECIAL_COST - unspent);
+  if (credit > 0) tally.carriedKicks = credit;
+  else delete tally.carriedKicks;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 9,
+  version: 10,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -341,6 +360,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     6: fromVersionSix,
     7: fromVersionSeven,
     8: fromVersionEight,
+    9: fromVersionNine,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

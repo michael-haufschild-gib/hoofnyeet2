@@ -1,33 +1,45 @@
-import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
-import { SPECIAL_COST } from '../../sim/types/special';
+import { SPECIAL_COST, SPECIAL_TEETH } from '../../sim/types/special';
 import type { Side } from '../../sim/types/types';
+import type { FuryArt } from '../art';
 import type { Layout } from '../stage';
 
 const FLIGHT = 0.25;
 const SCATTER = 0.31;
-const MID = (SPECIAL_COST - 1) / 2;
+const MID = (SPECIAL_TEETH - 1) / 2;
+const EMPTY = 0xa65bb6;
 
-/** A kick knocks a molar into the rack. Keep the full grin until the player fires. */
+/** Each pair of kicks completes one molar. Keep the full grin until the player fires. */
 export class Dentures extends Container {
   private readonly gums = new Graphics();
   private readonly lip = new Graphics();
   private readonly teeth: Sprite[] = [];
+  private readonly half: Sprite;
   private seen = -1;
   private side: Side = 1;
   private pitch = 0;
   private left = 0;
 
-  constructor(texture: Texture) {
+  constructor(art: FuryArt) {
     super();
+    const texture = art.common('carnage/tooth');
     this.socketStrip();
     this.addChild(this.gums);
-    for (let i = 0; i < SPECIAL_COST; i += 1) {
+    for (let i = 0; i < SPECIAL_TEETH; i += 1) {
       const tooth = this.addChild(new Sprite(texture));
       tooth.anchor.set(0.5);
       this.teeth.push(tooth);
     }
-    this.addChild(this.lip);
+    // One cropped overlay follows the active socket, even in flight. No masks or extra passes.
+    const half = texture.width / 2;
+    this.half = new Sprite(
+      art.frame('/art/carnage/tooth.webp', half, 0, half, texture.height),
+    );
+    this.half.label = 'unfilled half';
+    this.half.anchor.set(0, 0.5);
+    this.half.tint = EMPTY;
+    this.addChild(this.half, this.lip);
   }
 
   /** Never replay the hits from an earlier checkpoint or from a refunded move. */
@@ -42,6 +54,7 @@ export class Dentures extends Container {
     const casting = amount === null;
     if (value !== this.seen) this.receive(value, side);
     this.visible = !casting || this.left > 0;
+    this.half.visible = value % 2 === 1;
     this.gums.visible = !casting;
     this.lip.visible = value === SPECIAL_COST;
     if (!this.visible) return;
@@ -53,11 +66,21 @@ export class Dentures extends Container {
     }
     for (const [i, tooth] of this.teeth.entries()) {
       const k = i - MID;
-      tooth.tint = casting || i < value ? 0xffffff : 0xa65bb6;
+      tooth.tint = casting || i * 2 < value ? 0xffffff : EMPTY;
       tooth.position.set(k * pitch, -k * k * pitch * 0.025);
       tooth.rotation = -0.09 * k;
       tooth.setSize(pitch * 0.88, pitch * 1.09);
     }
+    this.alignHalf();
+  }
+
+  private alignHalf() {
+    if (!this.half.visible) return;
+    const tooth = this.teeth[Math.floor(this.seen / 2)];
+    if (!tooth) return;
+    this.half.position.copyFrom(tooth.position);
+    this.half.rotation = tooth.rotation;
+    this.half.setSize(tooth.width / 2, tooth.height);
   }
 
   private receive(amount: number, side: Side | null) {
@@ -70,7 +93,7 @@ export class Dentures extends Container {
   }
 
   private socketStrip() {
-    const w = SPECIAL_COST * 0.5 + 0.15;
+    const w = SPECIAL_TEETH * 0.5 + 0.15;
     this.gums
       .roundRect(-w, -0.67, 2 * w, 1.4, 0.51)
       .fill(0xba4977)
@@ -103,11 +126,12 @@ export class Dentures extends Container {
       this.scatter(layout);
       return;
     }
-    const tooth = this.teeth[this.seen - 1];
+    const socket = Math.floor((this.seen - 1) / 2);
+    const tooth = this.teeth[socket];
     if (!tooth) return;
     const { L, S, R } = layout.pads;
     const origin = this.side === -1 ? L : R;
-    const k = this.seen - 1 - MID;
+    const k = socket - MID;
     const x = k * this.pitch;
     const y = -k * k * this.pitch * 0.025;
     const dx =
@@ -119,6 +143,7 @@ export class Dentures extends Container {
     tooth.rotation = -0.09 * k + this.side * t * Math.PI * 2;
     const wide = this.pitch * (0.88 + arc * 2);
     tooth.setSize(wide, wide * 1.24);
+    this.alignHalf();
   }
 
   /** How much of the key is free after the teeth leave their sockets. */

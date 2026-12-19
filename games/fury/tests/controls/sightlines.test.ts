@@ -178,7 +178,7 @@ void test('twelve real misses get two heckles and Assquake takes precedence over
     [1, 'WHIFF!'],
     [12, 'EAT SHIT, AIR!'],
   ]);
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   s.tally.drawnSpecial = 'quake';
   while (s.phase === 'intro') stepFury(s);
   assert.equal(airObituary(s), 'EAT SHIT, AIR!');
@@ -273,7 +273,7 @@ function satellite(t: TestContext, banks = 0) {
       apex: 250,
     };
   }
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   playButtons(s, 'S');
   assert.equal(s.meter.special?.id, 'orbital');
   banner.show({

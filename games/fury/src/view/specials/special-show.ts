@@ -36,6 +36,19 @@ function billingTime(id: SpecialAttack['id'], stop: number) {
   return stop === 0 && id === 'quake' ? 0.93 : 1.15;
 }
 
+function announceCharge(show: Show, s: FuryState, name: string) {
+  if (!specialReady(s)) return;
+  const first = s.tutorial && !s.tally.lastSpecial;
+  show.banner.show({
+    ready: first ? 'PRESS GOLD' : name,
+    title: 'SPECIAL READY!',
+    sub: first ? 'PRESS GOLD FOR BOTH SIDES' : name + ' · BOTH SIDES',
+    color: GOLD,
+    span: 1.25,
+    minor: true,
+  });
+}
+
 /** A fresh charge and a deliberate button press can land in either order on the same tick. */
 export function stageSpecial(
   show: Show,
@@ -43,21 +56,7 @@ export function stageSpecial(
   event: Extract<FuryEvent, { type: 'special' }>,
 ) {
   const card = SPECIALS[event.id];
-  if (event.stage === 'ready') {
-    if (specialReady(s))
-      show.banner.show({
-        ready: true,
-        title: 'SPECIAL READY!',
-        sub:
-          s.tutorial && !s.tally.lastSpecial
-            ? 'PRESS GOLD FOR BOTH SIDES'
-            : card.name + ' · BOTH SIDES',
-        color: GOLD,
-        span: 1.25,
-        minor: true,
-      });
-    return;
-  }
+  if (event.stage === 'ready') return announceCharge(show, s, card.name);
   show.banner.show({
     move: event.id === 'orbital' ? 'orbital' : 'special',
     title: card.name,

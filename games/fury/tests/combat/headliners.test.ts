@@ -52,7 +52,7 @@ void test('a player entering level 20 with a banked Gavelanche adds seven specia
     assert.equal(redeemSpecial(s, s.tally.hits), true);
     assert.equal(nextSpecial(s), forecast);
     assert.notEqual(forecast, move);
-    s.tally.hits += 5;
+    s.tally.hits += 10;
   }
   for (const [uses, id, duration] of DEBUTS) {
     assert.equal(order.indexOf(id), uses, id);
@@ -72,7 +72,7 @@ void test('each debut is refunded in an empty lane and one real swarm spends exa
     assert.equal(nextSpecial(s), id);
     assert.equal(specialCharge(s), 0);
     for (let i = 0; i < GUARD_TICKS; i++) playButtons(s);
-    assert.equal(specialCharge(s), 5);
+    assert.equal(specialCharge(s), 10);
     const right = at(s, 217);
     const left = at(s, 85);
     left.side = -1;
@@ -124,14 +124,14 @@ void test('chilli bombs and judges punch through stationary tanks only on their 
   }
 });
 
-void test('automatic helpers, a half-empty bank and crossing into a new world leave a held special alone', () => {
+void test('automatic helpers, a partial bank and crossing into a new world leave a held special alone', () => {
   const s = booked(65);
   s.tally.hits -= 2;
   assert.equal(nextSpecial(s), 'gavel');
   s.stop = 16;
   s.tally.kills += 57;
   s.tally.hits += 1;
-  assert.equal(specialCharge(s), 4);
+  assert.equal(specialCharge(s), 9);
   assert.equal(nextSpecial(s), 'gavel');
   assert.equal(specialReach('runaway', 0.35), 172.75);
   assert.equal(specialReach('bovine', 0.47), 310);

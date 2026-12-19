@@ -21,7 +21,7 @@ void test('the first two sheep share the prompt until one hoof lands and the sur
   assert.equal(cue.view.children[1]?.visible, true);
   playButtons(s, 'L');
   assert.equal(cue.teach(s), true);
-  assert.equal(text.text, '5 HITS = SPECIAL');
+  assert.equal(text.text, '10 HITS = SPECIAL');
   assert.equal(cue.view.children[1]?.visible, false);
   s.wave = 1;
   assert.equal(cue.teach(s), false);

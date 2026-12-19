@@ -12,7 +12,7 @@ import { STEP } from '../../src/sim/tuning';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { marchingSheep } from './entrants';
 
-function fight(hits = 5) {
+function fight(hits = 10) {
   const s = createFury({ seed: 1 });
   s.phase = 'wave';
   s.tally.hits = hits;
@@ -32,33 +32,33 @@ function advance(s: FuryState, count: number) {
   for (let i = 0; i < count; i += 1) play(s);
 }
 
-void test('a fifth connected kick earns Assquake once, a whiff and a sixth hit leave it banked', () => {
-  const s = fight(4);
+void test('a tenth connected kick earns Assquake once, a whiff and an eleventh hit leave it banked', () => {
+  const s = fight(9);
   assert.deepEqual(
     play(s, 'S', 'R').map((e) => e.type),
     ['kick'],
   );
-  assert.equal(specialCharge(s), 4);
+  assert.equal(specialCharge(s), 9);
   assert.equal(specialReady(s), false);
   assert.equal(s.tally.whiffs, 1);
   marchingSheep(s, 0.15, -1);
-  const fifth = play(s, 'L');
+  const tenth = play(s, 'L');
   assert.deepEqual(
-    fifth.filter((e) => e.type === 'special'),
+    tenth.filter((e) => e.type === 'special'),
     [{ type: 'special', stage: 'ready', id: 'quake' }],
   );
   assert.equal(specialReady(s), true);
   advance(s, 30);
   marchingSheep(s, 0.41, 1);
-  const sixth = play(s, 'R');
-  assert.equal(sixth.filter((e) => e.type === 'special').length, 0);
-  assert.equal(s.tally.hits, 6);
-  assert.equal(specialCharge(s), 5);
+  const eleventh = play(s, 'R');
+  assert.equal(eleventh.filter((e) => e.type === 'special').length, 0);
+  assert.equal(s.tally.hits, 11);
+  assert.equal(specialCharge(s), 10);
 });
 
-void test('a pressed special after kick five fires on that tick, before it stays unearned', () => {
+void test('a pressed special after kick ten fires on that tick, before it stays unearned', () => {
   for (const before of [false, true]) {
-    const s = fight(4);
+    const s = fight(9);
     marchingSheep(s, 0.15, 1);
     marchingSheep(s, 0, -1);
     const events = before ? play(s, 'S', 'R') : play(s, 'R', 'S', 'S');
@@ -67,8 +67,8 @@ void test('a pressed special after kick five fires on that tick, before it stays
       before ? 0 : 1,
     );
     assert.equal(s.tally.kills, before ? 1 : 2);
-    assert.equal(s.tally.hits, 5);
-    assert.equal(specialCharge(s), before ? 5 : 0);
+    assert.equal(s.tally.hits, 10);
+    assert.equal(specialCharge(s), before ? 10 : 0);
     assert.equal(s.pony.locks[-1], 0);
   }
 });
@@ -85,10 +85,10 @@ void test('a double kick and a special can land together, credit both kicks and 
     events.filter((e) => e.type === 'kick').map((e) => e.side),
     [-1, 1],
   );
-  assert.equal(s.tally.hits, 7);
+  assert.equal(s.tally.hits, 12);
   assert.deepEqual(s.pony.queued, { '-1': null, '1': null });
   advance(s, 25);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 5, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 1 });
   assert.equal(s.tally.kills, 3);
   assert.equal(specialCharge(s), 2);
   assert.equal(nextSpecial(s), forecast);
@@ -122,7 +122,7 @@ void test('Assquake catches tin hats on both sides, leaves VIPs untouched and co
   assert.equal(specialCharge(s), 0);
 });
 
-void test('pressing Special on an empty lane returns five after cover expires and reopens against the next threat', () => {
+void test('pressing Special on an empty lane returns the charge after cover expires and reopens against the next threat', () => {
   const s = fight();
   play(s, 'S');
   advance(s, SPECIAL_TICKS.quake - 1);
@@ -134,7 +134,7 @@ void test('pressing Special on an empty lane returns five after cover expires an
   assert.equal(s.meter.special, undefined);
   assert.equal(out.filter((e) => e.type === 'special').length, 0);
   advance(s, GUARD_TICKS);
-  assert.equal(specialCharge(s), 5);
+  assert.equal(specialCharge(s), 10);
   assert.equal(specialReady(s), false);
   marchingSheep(s, s.time, 1);
   assert.deepEqual(
@@ -146,8 +146,8 @@ void test('pressing Special on an empty lane returns five after cover expires an
 });
 
 void test('Dung Fu catches a late arrival inside the returning fists immediately and cannot hit a shoved tank twice', () => {
-  const s = fight(10);
-  s.tally.lastSpecial = { uses: 1, atHit: 5 };
+  const s = fight(20);
+  s.tally.lastSpecial = { uses: 1, atHit: 10 };
   s.tally.drawnSpecial = 'dung';
   const forecast = nextSpecial(s, 1);
   const tank = marchingSheep(s, 1.06, 1);
@@ -174,8 +174,8 @@ void test('Dung Fu catches a late arrival inside the returning fists immediately
 });
 
 void test('Meat Copter protects both sides over time, ends at 1.3 seconds and draws a different move', () => {
-  const s = fight(15);
-  s.tally.lastSpecial = { uses: 2, atHit: 10 };
+  const s = fight(30);
+  s.tally.lastSpecial = { uses: 2, atHit: 20 };
   s.tally.drawnSpecial = 'copter';
   const forecast = nextSpecial(s, 1);
   marchingSheep(s, 0, 1);
@@ -197,9 +197,9 @@ void test('Meat Copter protects both sides over time, ends at 1.3 seconds and dr
 void test('Meat Copter catches a line of sheep ahead of ten alternating Long Legs taps a second', () => {
   const s = createFury({ seed: 1000, perks: ['beater', 'long'] });
   s.phase = 'wave';
-  s.tally.hits = 49;
+  s.tally.hits = 94;
   s.tally.drawnSpecial = 'copter';
-  s.tally.lastSpecial = { uses: 8, atHit: 44 };
+  s.tally.lastSpecial = { uses: 8, atHit: 84 };
   marchingSheep(s, 6, -1);
   // First of 23 refunded launches in the level three and four playtest.
   const flock = [
@@ -229,7 +229,7 @@ void test('Meat Copter catches a line of sheep ahead of ten alternating Long Leg
       [opposite.uid, 'special'],
     ],
   );
-  assert.deepEqual(s.tally.lastSpecial, { uses: 9, atHit: 49 });
+  assert.deepEqual(s.tally.lastSpecial, { uses: 9, atHit: 94 });
   assert.equal(s.tally.hurts, 0);
 });
 
@@ -267,7 +267,22 @@ void test('a banked move waits through intro, lull, clear, pick, travel and deat
     s.phase = phase;
     const events = play(s, 'S');
     assert.equal(events.filter((e) => e.type === 'special').length, 0, phase);
-    assert.equal(specialCharge(s), 5, phase);
+    assert.equal(specialCharge(s), 10, phase);
     assert.equal(s.meter.special, undefined, phase);
+  }
+});
+
+void test('one kick fills half a tooth and only the tenth connected kick can buy a special', () => {
+  const s = fight(0);
+  for (let i = 1; i <= 10; i++) {
+    marchingSheep(s, s.time + 0.025, 1);
+    const events = play(s, 'R', 'S', 'S');
+    const signals = events.flatMap((event) =>
+      event.type === 'special' ? [event.stage] : [],
+    );
+    assert.equal(s.tally.hits, i);
+    assert.deepEqual(signals, i === 10 ? ['ready', 'fire'] : []);
+    assert.equal(specialCharge(s), i === 10 ? 0 : i);
+    advance(s, 30);
   }
 });

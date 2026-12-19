@@ -94,7 +94,7 @@ void test('the charging boss keeps the plate separate from bracing and always yi
   s.meter.until = s.time + 1;
   assert.equal(tinGuard(s, host), null);
   s.meter.until = 0;
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   s.tally.drawnSpecial = 'dung';
   const cast = playButtons(s, 'S');
   assert.equal(cast.find((e) => e.type === 'special')?.stage, 'fire');

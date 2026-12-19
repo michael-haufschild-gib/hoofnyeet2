@@ -20,6 +20,9 @@ test('a fresh desktop game teaches every move before play and consumes no presse
   await prepare(context, { boot: { hold: true } });
   await page.goto('/');
   const start = page.getByRole('button', { name: 'Start kicking' });
+  await expect(page.locator('.fury-pitch')).toContainText(
+    'Land 10 kicks to charge SPECIAL.',
+  );
   await start.focus();
   await page.keyboard.down('Enter');
   const guide = page.getByRole('dialog', { name: 'Controls' });
@@ -48,7 +51,8 @@ test('a fresh desktop game teaches every move before play and consumes no presse
     /Right click/,
   ]);
   await expect(guide).toContainText('Arrow keys, A W S or mouse buttons.');
-  await expect(guide).toContainText('Land 5 kicks. Press SPECIAL when gold.');
+  await expect(guide.locator('.fury-grin img')).toHaveCount(5);
+  await expect(guide).toContainText('Land 10 kicks. Press SPECIAL when gold.');
   await expect(guide).toContainText('Full AUTO? Kick toward an enemy to fire.');
   for (const key of ['ArrowUp', 'a', 'w', 's']) await page.keyboard.press(key);
   await expect(guide).toBeVisible();

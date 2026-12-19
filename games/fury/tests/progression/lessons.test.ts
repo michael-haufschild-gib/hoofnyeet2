@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { specialReady } from '../../src/sim/combat/charge';
+import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { applyFury } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
 import { STEP, STRIKE } from '../../src/sim/tuning';
@@ -46,11 +46,12 @@ void test('a fresh Farm offers one patient sheep to each hoof and accepts either
   }
 });
 
-void test('five direct kicks bank Assquake before two staggered files reach the first rider', () => {
+void test('five direct kicks half-charge Assquake before two staggered files reach the first rider', () => {
   const s = createFury(first);
   const chart = arrive(s);
-  const events = playFury(s, specialReady, 12);
-  assert.equal(specialReady(s), true);
+  const events = playFury(s, (now) => now.tally.hits === 5, 12);
+  assert.equal(specialReady(s), false);
+  assert.equal(specialCharge(s), 5);
   assert.equal(s.tally.hits, 5);
   assert.deepEqual(
     events.filter((e) => e.type === 'kill').map((e) => e.cause),
@@ -159,23 +160,24 @@ void test('Carnival puts a rabbit in the open for a return and its partner behin
   );
 });
 
-void test('the first Assquake catches a real line at once even after the earliest possible fifth kick', () => {
-  for (const lead of [0, 15]) {
-    const s = createFury(first);
-    playFury(s, (now) => now.tally.hits === 4, 10);
-    const pig = s.enemies.find((e) => e.actor === 'palePig');
-    assert.ok(pig?.side === -1);
-    while (s.step < Math.round(pig.at / STEP) - lead - 7) stepOnce(s);
-    playButtons(s, 'L');
-    assert.equal(specialReady(s), true);
-    const events = playButtons(s, 'S');
-    for (let i = 0; i < 84; i++) events.push(...stepOnce(s));
-    assert.equal(s.tally.lastSpecial?.atHit, 5);
-    for (let i = 0; i < 24; i++) events.push(...stepOnce(s));
-    const victims = events.filter((e) => e.type === 'kill').map((e) => e.actor);
-    assert.deepEqual(victims, ['panicWool', 'foreMan', 'wiener']);
-    assert.equal(s.tally.hurts, 0);
-  }
+void test('the tenth Farm kick finishes the chase and the first Assquake catches the Combine egg', () => {
+  const s = createFury(first);
+  playFury(s, (now) => now.tally.hits === 10, 22);
+  assert.equal(s.phase, 'lull');
+  assert.equal(specialReady(s), false);
+  playButtons(s, 'S');
+  assert.equal(specialCharge(s), 10);
+  assert.equal(s.tally.lastSpecial, undefined);
+  while (s.phase === 'lull') stepOnce(s);
+  assert.equal(specialReady(s), true);
+  const events = playButtons(s, 'S');
+  for (let i = 0; i < 170; i++) events.push(...stepOnce(s));
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 1 });
+  assert.deepEqual(
+    events.filter((e) => e.type === 'kill').map((e) => [e.actor, e.cause]),
+    [['panicEgg', 'special']],
+  );
+  assert.equal(s.tally.hurts, 0);
 });
 
 void test('the Carnival crew waits for the first tomato return and starts up again behind the clown', () => {

@@ -192,7 +192,7 @@ void test('the SPECIAL key on level twenty replaces an empty starter draw and ho
   if (!icon || !('texture' in icon)) assert.fail('Missing starter');
   advanceFuryStop(s);
   s.phase = 'wave';
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   marchingSheep(s, 0.8, 1);
   marchingSheep(s, 3, -1);
   pad.update(s, layout, STEP);
@@ -254,24 +254,25 @@ void test('mashing SPECIAL moves the spring once per charge even when Dung Fu st
   const top = pad.view.children.at(-1);
   if (!top) throw new Error('Missing SPECIAL key');
   const s = chargedWave();
-  marchingSheep(s, 10, -1);
+  s.chart.push(marchingSheep(s, 10, -1));
+  s.enemies.pop();
   marchingSheep(s, 0, 1);
   pad.update(s, layout, 0);
   playButtons(s, 'S');
   pad.update(s, layout, 1 / 60);
   const pressed = top.y;
   assert.ok(pressed > 0);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 5, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 1 });
   for (let i = 1; i < SPECIAL_TICKS.quake; i++) {
     if (i % 15 === 0) {
-      const side = i % 30 === 0 ? 1 : -1;
-      marchingSheep(s, s.time, side);
-      playButtons(s, side === 1 ? 'R' : 'L', 'S');
+      marchingSheep(s, s.time, 1);
+      marchingSheep(s, s.time, -1);
+      playButtons(s, 'R', 'L', 'S');
     } else playButtons(s, 'S');
     pad.update(s, layout, STEP);
     if (i >= 16) assert.equal(top.y, 0);
   }
-  assert.equal(s.tally.hits, 10);
+  assert.equal(s.tally.hits, 20);
   assert.equal(s.meter.special?.id, 'quake');
   const launches = playButtons(s, 'S', 'S').filter(
     (e) => e.type === 'special' && e.stage === 'fire',

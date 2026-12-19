@@ -10,7 +10,7 @@ import { retiredPerk } from '../sim/gear/loot';
 import { overtime } from '../sim/content/realms';
 import { CREW_INTERVAL, gadgetPeriod } from '../sim/gear/gadgets';
 import { GADGET_LEVELS, type PerkId } from '../sim/types/perk-ids';
-import { SPECIAL_COST } from '../sim/types/special';
+import { SPECIAL_COST, SPECIAL_TEETH } from '../sim/types/special';
 import type { FuryState } from '../sim/types/types';
 import './fury-controls.css';
 import './fury-madness.css';
@@ -183,7 +183,7 @@ export function FuryControls(props: ControlsProps) {
       <MoveLegend desktop={desktop} />
       <p className="fury-charge-tip">
         <span className="fury-grin" aria-hidden="true">
-          {Array.from({ length: SPECIAL_COST }, (_, tooth) => (
+          {Array.from({ length: SPECIAL_TEETH }, (_, tooth) => (
             <img
               key={tooth}
               src={picture('/art/carnage/tooth.webp')}

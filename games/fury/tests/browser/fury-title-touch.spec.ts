@@ -19,7 +19,7 @@ for (const viewport of [
     const guide = page.getByRole('dialog', { name: 'Controls' });
     await expect(guide).toContainText('Tap either side');
     const tip = guide.locator('.fury-charge-tip');
-    await expect(tip).toContainText('Land 5 kicks. Press SPECIAL when gold.');
+    await expect(tip).toContainText('Land 10 kicks. Press SPECIAL when gold.');
     await expect(tip).toContainText('Full AUTO? Kick toward an enemy to fire.');
     await expect(tip).toBeInViewport({ ratio: 1 });
     await expect(guide.locator('kbd')).toHaveCount(0);
@@ -32,7 +32,7 @@ for (const viewport of [
   });
 }
 
-test('the guide banks five teeth before SPECIAL turns gold and opens fully charged with reduced motion', async ({
+test('the guide fills five teeth in ten half steps, turns SPECIAL gold on the tenth and skips the wait with reduced motion', async ({
   page,
   context,
 }) => {
@@ -49,21 +49,36 @@ test('the guide banks five teeth before SPECIAL turns gold and opens fully charg
     if (!pad || typeof full !== 'number')
       throw new Error('Missing SPECIAL charge');
     const actions = dialog.getAnimations({ subtree: true });
-    return [0, full * 0.8, full].map((time) => {
+    // One count for the poster, then ten kicks. Seek between the edges.
+    return Array.from({ length: 11 }, (_, hits) => {
+      const time = hits === 10 ? full : ((hits + 1.5) * full) / 11;
       for (const action of actions) {
         action.pause();
         action.currentTime = time;
       }
       return [
-        teeth.filter((tooth) => getComputedStyle(tooth).opacity === '1').length,
+        teeth.map((tooth) => {
+          const style = getComputedStyle(tooth);
+          if (style.maskImage === 'none') throw new Error('Missing tooth mask');
+          return 100 - Number.parseFloat(style.maskPosition);
+        }),
         getComputedStyle(pad).backgroundColor,
       ];
     });
   });
+  const purple = 'rgb(121, 63, 198)';
   expect(phases).toEqual([
-    [0, 'rgb(121, 63, 198)'],
-    [4, 'rgb(121, 63, 198)'],
-    [5, 'rgb(255, 190, 30)'],
+    [[0, 0, 0, 0, 0], purple],
+    [[50, 0, 0, 0, 0], purple],
+    [[100, 0, 0, 0, 0], purple],
+    [[100, 50, 0, 0, 0], purple],
+    [[100, 100, 0, 0, 0], purple],
+    [[100, 100, 50, 0, 0], purple],
+    [[100, 100, 100, 0, 0], purple],
+    [[100, 100, 100, 50, 0], purple],
+    [[100, 100, 100, 100, 0], purple],
+    [[100, 100, 100, 100, 50], purple],
+    [[100, 100, 100, 100, 100], 'rgb(255, 190, 30)'],
   ]);
   await guide.getByRole('button', { name: 'Back' }).tap();
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -72,6 +87,15 @@ test('the guide banks five teeth before SPECIAL turns gold and opens fully charg
     'background-color',
     'rgb(255, 190, 30)',
   );
+  expect(
+    await guide
+      .locator('.fury-grin img')
+      .evaluateAll((teeth) =>
+        teeth.map((tooth) =>
+          Number.parseFloat(getComputedStyle(tooth).maskPosition),
+        ),
+      ),
+  ).toEqual([0, 0, 0, 0, 0]);
   expect(
     await guide.evaluate(
       (dialog) => dialog.getAnimations({ subtree: true }).length,

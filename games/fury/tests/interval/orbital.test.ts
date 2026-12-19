@@ -41,7 +41,7 @@ void test('a beam on a bent phone lane throws shrapnel and its cry from the fles
   const s = chargedWave();
   const e = marchingSheep(s, 3, 1);
   e.path = { type: 'hold', d: 324 };
-  s.meter.special = { id: 'orbital', atHit: 5, caught: [], startTick: 0 };
+  s.meter.special = { id: 'orbital', atHit: 10, caught: [], startTick: 0 };
   const words: number[] = [];
   const show = {
     stage,
@@ -198,7 +198,7 @@ void test('each ray forks into its own airborne catch through a missed draw and 
   show.cast = cast;
   s.stop = 19;
   s.tally.orbitalAt = 0;
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   pose(0);
   const shots = ([-1, 1] as const).map((side) => {
     const shot = marchingSheep(s, 1.4, side);

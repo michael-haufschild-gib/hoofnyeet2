@@ -92,10 +92,10 @@ test('arrows, A W S, legacy aliases and simultaneous mouse buttons log all three
   expect(specialCharge(await furyState(page))).toBe(0);
 });
 
-/** Real first five hits, up to the first time the bot would spend them. */
-function opening() {
+/** Real first ten hits, up to the first time the bot would spend them. */
+function opening(seed: number) {
   const run = recordFury(
-    { seed: 11, tutorial: false },
+    { seed, tutorial: false },
     specialBot,
     (s) => s.tally.lastSpecial !== undefined,
   );
@@ -104,21 +104,22 @@ function opening() {
     if (button === 'S') return { taps, tick };
     if (button === 'L' || button === 'R') taps.push([tick, button]);
   }
-  throw new Error('The seed 11 opener did not earn its special.');
+  throw new Error('The Farm opener did not earn its special.');
 }
 
-test('five landed kicks light the bank and a wheel click spends it once on a real incoming wave', async ({
+test('ten landed kicks light the bank and a wheel click spends it once on a real incoming wave', async ({
   page,
   context,
 }) => {
+  const seed = 8;
   await page.setViewportSize({ width: 720, height: 420 });
-  await prepare(context, FRESH);
+  await prepare(context, { ...FRESH, boot: { ...FRESH.boot, seed } });
   await page.goto('/');
   await startRun(page);
-  const { taps, tick } = opening();
+  const { taps, tick } = opening(seed);
   await seekTick(page, tick - 1, taps);
   const earned = await furyState(page);
-  expect(earned.tally.hits).toBe(5);
+  expect(earned.tally.hits).toBe(10);
   expect(specialReady(earned)).toBe(true);
   await page.mouse.click(122, 210, { button: 'middle' });
   await page.keyboard.press('w');
@@ -126,10 +127,10 @@ test('five landed kicks light the bank and a wheel click spends it once on a rea
   const striking = await furyState(page);
   expect(striking.meter.special).toMatchObject({
     id: 'copter',
-    atHit: 5,
+    atHit: 10,
     startTick: tick,
   });
-  expect(striking.tally.lastSpecial).toEqual({ uses: 1, atHit: 5 });
+  expect(striking.tally.lastSpecial).toEqual({ uses: 1, atHit: 10 });
   expect(striking.tally.kills).toBeGreaterThan(earned.tally.kills);
   expect(specialCharge(striking)).toBe(0);
   expect((await applied(page)).slice(-2)).toEqual(['S', 'S']);
@@ -142,9 +143,9 @@ test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only
   await prepare(context, FRESH);
   const run = createFury({ seed: 11 }).checkpoint;
   run.tries = 1;
-  run.tally.hits = 15;
+  run.tally.hits = 30;
   run.tally.drawnSpecial = 'copter';
-  run.tally.lastSpecial = { uses: 2, atHit: 10 };
+  run.tally.lastSpecial = { uses: 2, atHit: 20 };
   const save = { ...defaultFurySave(), ...FRESH.save, run };
   await context.addInitScript(
     ([key, text]) => localStorage.setItem(key, text),
@@ -157,7 +158,7 @@ test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only
   await seekTick(page, 148);
   expect((await furyState(page)).meter.special).toMatchObject({
     id: 'copter',
-    atHit: 15,
+    atHit: 30,
     startTick: 147,
   });
   for (const tick of [170, 300, 304, 332, 360]) {
@@ -168,8 +169,8 @@ test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only
   await seekTick(page, 364);
   const guarded = await furyState(page);
   expect('special' in guarded.meter).toBe(false);
-  expect(guarded.meter.guard).toEqual({ atHit: 15, untilTick: 423 });
-  expect(guarded.tally.lastSpecial).toEqual({ uses: 2, atHit: 10 });
+  expect(guarded.meter.guard).toEqual({ atHit: 30, untilTick: 423 });
+  expect(guarded.tally.lastSpecial).toEqual({ uses: 2, atHit: 20 });
   expect(specialCharge(guarded)).toBe(0);
   expect(await applied(page)).toEqual(Array(11).fill('S'));
 });

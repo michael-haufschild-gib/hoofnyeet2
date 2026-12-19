@@ -6,7 +6,7 @@ import { recruitAt } from '../../sim/gear/crew';
 import { perkName } from '../../sim/gear/perks';
 import { perkLevel } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
-import type { Card } from '../banner';
+import type { Card } from './headline';
 import type { Show } from '../show';
 
 type Opening = Extract<FuryEvent, { type: 'wave' }>;

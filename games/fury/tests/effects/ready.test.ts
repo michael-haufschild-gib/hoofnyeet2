@@ -21,7 +21,7 @@ void test('a ready headline waits for the first free card, then returns for ever
   t.after(() => banner.view.destroy({ children: true, context: true }));
   const notice = {
     title: 'SPECIAL READY!',
-    ready: true,
+    ready: 'ASSQUAKE',
     minor: true,
     color: 0xffdd66,
   } as const;
@@ -49,21 +49,27 @@ void test('the first Farm charge points to the gold button on either phone layou
   letteringCanvas(t);
   for (const tutorial of [true, false]) {
     const s = createFury({ seed: 11, tutorial });
-    const earned = playFury(s, specialReady, 15).find(
+    const earned = playFury(s, specialReady, 26).find(
       (ev) => ev.type === 'special' && ev.stage === 'ready',
     );
     if (earned?.type !== 'special') assert.fail('Missing charge');
-    assert.equal(s.tally.hits, 5);
+    assert.equal(s.tally.hits, 10);
     const banner = new Banner();
     t.after(() => banner.view.destroy({ children: true, context: true }));
     stageSpecial({ banner } as Show, s, earned);
     for (const layout of [standsLayout(320, 568), standsLayout(568, 320)]) {
       banner.update(s, layout, 1 / 60);
       const [headline, action] = posterLines(banner.view.children);
-      assert.equal(headline?.text, 'SPECIAL READY!');
+      assert.equal(headline?.text.replaceAll('\n', ' '), 'SPECIAL READY!');
       assert.equal(
         action?.text.replaceAll('\n', ' '),
-        tutorial ? 'PRESS GOLD FOR BOTH SIDES' : 'MEAT COPTER · BOTH SIDES',
+        layout.portrait
+          ? tutorial
+            ? 'PRESS GOLD FOR BOTH SIDES'
+            : 'MEAT COPTER · BOTH SIDES'
+          : tutorial
+            ? 'PRESS GOLD'
+            : 'MEAT COPTER',
       );
       assert.ok(action && action.height >= 18);
       assert.ok(action.width <= layout.sky.right - layout.sky.left + 0.01);
@@ -179,7 +185,7 @@ function lesson(show: Show, level: number, delay: number) {
   const seed = 820;
   const resume = createFury({ seed }).checkpoint;
   resume.stop = level - 1;
-  resume.tally.hits = 5;
+  resume.tally.hits = 10;
   if (level === 22) resume.tally.orbitalAt = 0;
   else resume.tally.drawnSpecial = 'quake';
   const s = createFury({ seed, resume });
@@ -285,7 +291,7 @@ void test('the satellite keeps one clear headline between the two boss plates th
   const { banner, show } = firingStage(t, supers, cues);
   const { s } = bossBout(34);
   s.tally.orbitalAt = 0;
-  s.tally.hits = 5;
+  s.tally.hits = 10;
   const paid = playButtons(s, 'S').find((ev) => ev.type === 'special');
   if (!paid) assert.fail('Missing paid move');
   directShow(show, s, paid);

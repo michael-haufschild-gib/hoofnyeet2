@@ -13,15 +13,15 @@ import { survivingBosses } from './blast';
 import { isSprung } from '../content/venues';
 
 function freshKicks(s: FuryState) {
-  const spent =
-    s.meter.special?.atHit ??
-    s.meter.guard?.atHit ??
-    s.tally.lastSpecial?.atHit ??
-    0;
-  return s.tally.hits - spent;
+  const reserved = s.meter.special ?? s.meter.guard;
+  const tally = s.tally;
+  if (reserved) return tally.hits - reserved.atHit;
+  return (
+    tally.hits - (tally.lastSpecial?.atHit ?? 0) + (tally.carriedKicks ?? 0)
+  );
 }
 
-/** The last second of cover can still spend the original five. New kicks count separately. */
+/** The last second of cover can still spend the original charge. New kicks count separately. */
 export function specialCharge(s: FuryState) {
   return Math.min(SPECIAL_COST, freshKicks(s));
 }
@@ -105,6 +105,7 @@ export function redeemSpecial(s: FuryState, atHit: number) {
     s.tally.pastOrbitals = (s.tally.pastOrbitals ?? 0) + 1;
     delete s.tally.orbitalAt;
   }
+  delete s.tally.carriedKicks;
   s.tally.lastSpecial = { atHit, uses: (last?.uses ?? 0) + 1 };
   return true;
 }

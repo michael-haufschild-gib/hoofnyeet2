@@ -7,7 +7,13 @@
  */
 
 import { decodableCopy } from '@kiln/assets';
-import { err, type MemoryBudget, ok, type Result } from '@kiln/core';
+import {
+  DEVICE_BUDGETS,
+  err,
+  type MemoryBudget,
+  ok,
+  type Result,
+} from '@kiln/core';
 import type { MixBuffer } from './mixer.ts';
 import {
   recordingFormat,
@@ -18,6 +24,11 @@ import {
 /** What decodes the bank's sounds: an AudioContext, or the testkit's fake. */
 export interface DecodeContext {
   decodeAudioData(data: ArrayBuffer): Promise<MixBuffer>;
+  createBuffer?(
+    channels: number,
+    length: number,
+    sampleRate: number,
+  ): MixBuffer;
 }
 
 /** How the bank keeps a sound: an effect for its group's life, music only while it fits or is pinned. */
@@ -137,7 +148,7 @@ export class SoundBank<
       typeof OfflineAudioContext !== 'function' ||
       typeof BaseAudioContext !== 'function' ||
       !(context instanceof BaseAudioContext) ||
-      context.sampleRate < 2 * rate
+      (context.sampleRate < 2 * rate && context.sampleRate <= 48_000)
     )
       return context.decodeAudioData(decodableCopy(bytes));
 
@@ -197,10 +208,47 @@ export class SoundBank<
     return total;
   }
 
+  // A device-only decode can expand a whole MP3 bank past the mobile cap.
+  // The decoder has already band-limited these samples to the recording.
+  // Keep an integral grid at or above that rate, starting at sample zero.
+  private compact(buffer: MixBuffer, rate: number): MixBuffer {
+    const context = this.context;
+    if (
+      !rate ||
+      buffer.sampleRate <= 44_100 ||
+      this.budget.caps.audio > DEVICE_BUDGETS.mobile.audio ||
+      !context?.createBuffer ||
+      !('sampleRate' in context) ||
+      buffer.sampleRate !== context.sampleRate
+    )
+      return buffer;
+    const step = Math.floor(buffer.sampleRate / rate);
+    if (step < 2) return buffer;
+    const target = buffer.sampleRate / step;
+    const length = Math.ceil(buffer.length / step);
+    try {
+      const kept = context.createBuffer(
+        buffer.numberOfChannels,
+        length,
+        target,
+      );
+      if (kept.sampleRate !== target || kept.length !== length) return buffer;
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        const src = buffer.getChannelData(ch);
+        const dst = kept.getChannelData(ch);
+        for (let i = 0; i < dst.length; i++) dst[i] = src[i * step] ?? 0;
+      }
+      return kept;
+    } catch {
+      // A decoder can decline a second buffer. Keep the playable original.
+      return buffer;
+    }
+  }
+
   private landed(
     sound: Sound,
     flight: Flight<Group>,
-    buffer: MixBuffer,
+    decoded: MixBuffer,
     hold: SoundHold<Group>,
     format: RecordingFormat,
   ): Result<MixBuffer, string> {
@@ -209,6 +257,7 @@ export class SoundBank<
         `${sound}: its group ${hold.group} was released while it decoded`,
       );
     this.flights.delete(sound);
+    const buffer = this.compact(decoded, format.rate);
     if (hold.use === 'effect') releaseTail(buffer, format);
     const bytes = buffer.length * buffer.numberOfChannels * 4;
     const { holders } = flight;

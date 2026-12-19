@@ -51,14 +51,14 @@ interface Late {
  */
 const MUSIC_ONSET_MS = { farm: 27.77, coin: 1.21 } as const;
 
-test('a failed low-rate decode still plays the original coin on time through the device decoder', async ({
+test('a refused recording rate preserves the first beat through desktop and compact mobile device decodes', async ({
   page,
 }) => {
   await page.addInitScript(() => {
     Object.defineProperty(OfflineAudioContext.prototype, 'decodeAudioData', {
       configurable: true,
       value(this: OfflineAudioContext, data: ArrayBuffer) {
-        if (this.sampleRate !== 22_050)
+        if (this.sampleRate !== 22_050 && this.sampleRate !== 44_100)
           return BaseAudioContext.prototype.decodeAudioData.call(this, data);
         document.documentElement.dataset.refused = String(this.sampleRate);
         structuredClone(data, { transfer: [data] });
@@ -70,6 +70,19 @@ test('a failed low-rate decode still plays the original coin on time through the
   const beat = (await render(page, 'beat', 'coin', 1)) as Beat;
   await expect(page.locator('html')).toHaveAttribute('data-refused', '22050');
   expect(beat.sampleRate).toBe(48_000);
+  for (const [track, hardware, expected] of [
+    ['coin', 48_000, 24_000],
+    ['coin', 96_000, 24_000],
+    ['farm', 96_000, 48_000],
+  ] as const) {
+    const mobile = (await render(page, 'beat', track, 1.2, hardware)) as Beat;
+    expect(mobile.sampleRate).toBe(expected);
+    expect(Math.abs(mobile.errorMs)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(mobile.musicOnsetMs - MUSIC_ONSET_MS[track]),
+    ).toBeLessThanOrEqual(1);
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-refused', '44100');
   expect(Math.abs(beat.errorMs)).toBeLessThanOrEqual(1);
   expect(Math.abs(beat.musicOnsetMs - MUSIC_ONSET_MS.coin)).toBeLessThanOrEqual(
     1,

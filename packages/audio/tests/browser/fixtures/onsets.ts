@@ -202,12 +202,15 @@ const mount: FixtureMount = () => {
      * taken right, it is the same in every engine), and how far the render
      * lags the decoded music started at 0.2.
      */
-    async beat(track: Track, rate: number) {
+    async beat(track: Track, rate: number, mobileRate?: number) {
       await loaded;
       const meta = { sound: track, ...catalog.entries[track] };
       if (meta.kind !== 'audio') throw new Error(`${track} is not a sound`);
-      const decoder = new OfflineAudioContext(1, 1, RATE);
-      const bank = new SoundBank(decoder, createBudget(DEVICE_BUDGETS.desktop));
+      const decoder = new OfflineAudioContext(1, 1, mobileRate ?? RATE);
+      const budget = mobileRate
+        ? DEVICE_BUDGETS.mobile
+        : DEVICE_BUDGETS.desktop;
+      const bank = new SoundBank(decoder, createBudget(budget));
       const bytes = loader.encoded(track);
       if (bytes === null) throw new Error(`${track} did not load`);
       const decoded = await bank.decode(track, bytes, {

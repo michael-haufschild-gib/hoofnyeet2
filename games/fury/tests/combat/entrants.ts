@@ -25,10 +25,12 @@ export function marchingSheep(s: FuryState, at: number, side: Side) {
   });
 }
 
-/** A full bank after exactly this many launches, optionally after arriving at level 20. */
+/** A full bank. Stage each starter once, then use actual debuts and random draws. */
 export function chargedWave(uses = 0, orbitalAt?: number) {
   const s = furySim.create({ seed: 11 }, []);
   s.phase = 'wave';
+  const starter = (['quake', 'dung', 'copter'] as const)[uses];
+  if (starter && uses !== orbitalAt) s.tally.drawnSpecial = starter;
   if (orbitalAt !== undefined) {
     s.stop = 19;
     s.tally.orbitalAt = orbitalAt;

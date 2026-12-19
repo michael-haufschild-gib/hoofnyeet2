@@ -68,7 +68,7 @@ void test('an empty special reserves its cost until a save spends the original f
   assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 2 });
   assert.equal(specialReady(s), false);
   assert.equal(specialCharge(s), 1);
-  assert.equal(nextSpecial(s), 'copter');
+  assert.notEqual(nextSpecial(s), 'dung');
   assert.equal(
     playButtons(s, 'S').some((e) => e.type === 'special'),
     false,

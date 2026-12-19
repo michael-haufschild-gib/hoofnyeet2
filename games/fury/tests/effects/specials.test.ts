@@ -42,6 +42,7 @@ function chargedGuard(t: TestContext) {
   while (s.phase === 'intro') furySim.step(s, [], []);
   assert.equal(s.phase, 'wave');
   s.tally.hits = 5;
+  s.tally.drawnSpecial = 'quake';
   return { shell, s, part };
 }
 

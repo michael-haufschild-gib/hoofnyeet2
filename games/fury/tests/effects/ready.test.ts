@@ -63,7 +63,7 @@ void test('the first Farm charge points to the gold button on either phone layou
       assert.equal(headline?.text, 'SPECIAL READY!');
       assert.equal(
         action?.text.replaceAll('\n', ' '),
-        tutorial ? 'PRESS GOLD FOR BOTH SIDES' : 'ASSQUAKE · BOTH SIDES',
+        tutorial ? 'PRESS GOLD FOR BOTH SIDES' : 'MEAT COPTER · BOTH SIDES',
       );
       assert.ok(action && action.height >= 18);
       assert.ok(action.width <= layout.sky.right - layout.sky.left + 0.01);
@@ -181,6 +181,7 @@ function lesson(show: Show, level: number, delay: number) {
   resume.stop = level - 1;
   resume.tally.hits = 5;
   if (level === 22) resume.tally.orbitalAt = 0;
+  else resume.tally.drawnSpecial = 'quake';
   const s = createFury({ seed, resume });
   while (s.phase === 'intro') {
     for (const ev of playButtons(s))

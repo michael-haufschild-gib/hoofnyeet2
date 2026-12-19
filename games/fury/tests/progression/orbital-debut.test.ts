@@ -29,12 +29,12 @@ void test('level 20 gives both first-time and regular users the laser on the fir
       assert.equal(specialCharge(start), charge);
       if (slot) assert.equal(nextSpecial(start), nextSpecial(before));
       assert.equal(nextSpecial(start, slot), 'orbital');
-      for (let i = 1; i < 10; i++)
-        assert.equal(
-          nextSpecial(start, slot + i),
-          nextSpecial(before, slot + i - 1),
-        );
-      assert.equal(nextSpecial(start, slot + 10), 'orbital');
+      const draws = Array.from({ length: 100 }, (_, i) =>
+        nextSpecial(start, slot + i),
+      );
+      for (let i = 1; i < draws.length; i++)
+        assert.notEqual(draws[i], draws[i - 1]);
+      assert.ok(draws.slice(2).includes('orbital'));
     }
   }
 });
@@ -47,6 +47,7 @@ void test('a level 20 laser waits for five hits, spends once and leaves the next
   assert.equal(s.meter.special, undefined);
   s.tally.hits = 5;
   marchingSheep(s, 0.9, 1);
+  const forecast = Array.from({ length: 30 }, (_, i) => nextSpecial(s, i + 1));
   const events = playButtons(s, 'S', 'S', 'S');
   for (let tick = 0; tick < 330; tick++) events.push(...playButtons(s, 'S'));
   assert.deepEqual(
@@ -65,8 +66,11 @@ void test('a level 20 laser waits for five hits, spends once and leaves the next
     resume: decodeSave(FURY_SAVE, () => save).value.run,
   });
   assert.equal(next.stop, 20);
-  assert.equal(nextSpecial(next), 'quake');
-  assert.equal(nextSpecial(next, 9), 'orbital');
+  assert.notEqual(nextSpecial(next), 'orbital');
+  assert.deepEqual(
+    Array.from({ length: 30 }, (_, i) => nextSpecial(next, i)),
+    forecast,
+  );
   assert.equal(specialCharge(next), 0);
 });
 
@@ -81,7 +85,8 @@ void test('a player waiting for level 21 can still use the laser earned on level
   const next = createFury({ seed: 11, resume: loaded.value.run });
   assert.equal(nextSpecial(next), 'orbital');
   assert.equal(specialCharge(next), 5);
-  assert.equal(nextSpecial(next, 1), nextSpecial(arrive(18, 110, 0)));
+  assert.equal(nextSpecial(next, 1), nextSpecial(s, 1));
+  assert.notEqual(nextSpecial(next, 1), 'orbital');
 });
 
 void test('a v4 player with eleven paid lasers keeps the exact bank and gets the level 20 broadcast next', () => {
@@ -99,7 +104,7 @@ void test('a v4 player with eleven paid lasers keeps the exact bank and gets the
   assert.equal(next.stop, 19);
   assert.equal(nextSpecial(next), 'bovine');
   assert.equal(nextSpecial(next, 1), 'orbital');
-  assert.equal(nextSpecial(next, 2), 'copter');
+  assert.notEqual(nextSpecial(next, 2), 'orbital');
   assert.equal(specialCharge(next), 5);
 });
 
@@ -137,8 +142,11 @@ void test('an early v4 laser already on the pad plays once, then waits until lev
       resume: decodeSave(FURY_SAVE, () => saved).value.run,
     });
     assert.equal(nextSpecial(s), 'orbital');
-    assert.equal(nextSpecial(s, 1), 'cluck');
-    assert.equal(nextSpecial(s, 10), 'cluck');
+    const expected = Array.from({ length: 90 }, (_, i) =>
+      nextSpecial(s, i + 1),
+    );
+    assert.equal(expected.includes('orbital'), false);
+    assert.equal(new Set(expected).size, 9);
     assert.equal(specialCharge(s), charge);
     s.phase = 'wave';
     s.tally.hits = 545;
@@ -146,10 +154,12 @@ void test('an early v4 laser already on the pad plays once, then waits until lev
     playButtons(s, 'S');
     for (let i = 0; i < 320; i++) playButtons(s);
     assert.equal(s.tally.lastSpecial?.uses, 109);
-    assert.equal(nextSpecial(s), 'cluck');
-    assert.equal(nextSpecial(s, 9), 'cluck');
+    assert.deepEqual(
+      Array.from({ length: 90 }, (_, i) => nextSpecial(s, i)),
+      expected,
+    );
     const next = createFury({ seed: 11, resume: checkpointOf(s, 'next') });
     assert.equal(nextSpecial(next), 'orbital');
-    assert.equal(nextSpecial(next, 1), 'cluck');
+    assert.notEqual(nextSpecial(next, 1), 'orbital');
   }
 });

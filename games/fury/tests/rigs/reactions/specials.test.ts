@@ -5,6 +5,7 @@ import { SPECIAL_TICKS } from '../../../src/sim/combat/special';
 import { STEP } from '../../../src/sim/tuning';
 import {
   CLUCK_AT,
+  SPECIAL_POOL,
   SPECIAL_COST,
   type SpecialId,
 } from '../../../src/sim/types/special';
@@ -25,10 +26,12 @@ const FINAL: Record<SpecialId, string> = {
   orbital: 'face:wink',
 };
 
-function closing(t: TestContext, uses: number) {
+function closing(t: TestContext, moveId: SpecialId) {
+  const uses = CLUCK_AT + 2;
   const { pony, state, step, draw } = ponyRing(t);
   state.stop = 20;
   state.tally.orbitalAt = CLUCK_AT - 1;
+  state.tally.drawnSpecial = moveId;
   state.tally.hits = (uses + 1) * SPECIAL_COST;
   state.tally.lastSpecial = { uses, atHit: uses * SPECIAL_COST };
   step('S');
@@ -48,8 +51,9 @@ function closing(t: TestContext, uses: number) {
 
 void test('a split after 18 missed ticks keeps both shoes planted and the special face through its last active tick', (t) => {
   const played = new Set<SpecialId>();
-  for (let i = 0; i < Object.keys(FINAL).length; i++) {
-    const { pony, state, step, face, end, id } = closing(t, CLUCK_AT + i + 1);
+  for (const moveId of SPECIAL_POOL) {
+    const { pony, state, step, face, end, id } = closing(t, moveId);
+    assert.equal(id, moveId);
     played.add(id);
     marchingSheep(state, state.time + STEP, -1);
     marchingSheep(state, state.time + STEP, 1);
@@ -71,7 +75,7 @@ void test('a split after 18 missed ticks keeps both shoes planted and the specia
 
 void test('a hit interrupts the last Assquake frames while earned shades and a kiss resume on release', (t) => {
   for (const reward of ['hit', 'rampage', 'kiss'] as const) {
-    const { pony, state, step, face, end } = closing(t, 0);
+    const { pony, state, step, face, end } = closing(t, 'quake');
     if (reward === 'hit')
       pony.hurt(state, {
         type: 'hurt',

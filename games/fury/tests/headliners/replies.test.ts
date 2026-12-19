@@ -135,6 +135,7 @@ function launchCopter(t: TestContext, seed: number) {
   const { s, host } = bossBout(1, seed);
   const hp = host.hp;
   s.tally.hits = 15;
+  s.tally.drawnSpecial = 'copter';
   s.tally.lastSpecial = { atHit: 10, uses: 2 };
   for (let tick = 1; tick <= 195; tick++) {
     const events = tick === 40 ? playButtons(s, 'S') : stepOnce(s);
@@ -212,6 +213,7 @@ void test('a ten-tick hitch keeps the Sun’s own disc in the burst and a reset 
   assert.equal(cast.atMuzzle(shot.uid, born + 12), true);
   assert.equal(cast.atMuzzle(shot.uid, born + 13), false);
   s.tally.hits = 15;
+  s.tally.drawnSpecial = 'copter';
   s.tally.lastSpecial = { atHit: 10, uses: 2 };
   for (const ev of playButtons(s, 'S'))
     if (ev.type === 'hit' || ev.type === 'kill') directCombat(show, s, ev);

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 48,
+    "rules": 49,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,53 +42,15 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 48,
-      "from": 47,
-      "reason": "Bank Rage from Perfect hits and combos until Rampage, including across missed kicks, damage and saves. Reward a boss shot kicked back in Rampage with two damage while AUTO rests.",
+      "rules": 49,
+      "from": 48,
+      "reason": "Draw one special at a time from the unlocked moves, excluding the last one. Keep level 20, first unlocks, and previously earned moves through travel, Again and old saves.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 47,
+        "baselineRules": 48,
         "rows": 72,
-        "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
-          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 },
-          {
-            "skill": "masher",
-            "level": 8,
-            "mean": 0.97,
-            "lo": 0.89,
-            "hi": 0.965
-          },
-          {
-            "skill": "masher",
-            "level": 9,
-            "mean": 0.96,
-            "lo": 0.85,
-            "hi": 0.935
-          },
-          {
-            "skill": "masher",
-            "level": 10,
-            "mean": 0.96,
-            "lo": 0.845,
-            "hi": 0.93
-          },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.95,
-            "lo": 0.83,
-            "hi": 0.92
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.95,
-            "lo": 0.83,
-            "hi": 0.915
-          }
-        ]
+        "outside": []
       }
     }
   },

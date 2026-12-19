@@ -214,6 +214,7 @@ void test('Assquake sits on tick 39 under alternating whiffs, its rear hoof stay
   let error = 0;
   let depth = -100;
   s.tally.hits = 5;
+  s.tally.drawnSpecial = 'quake';
   for (let tick = 0; tick <= SPECIAL_TICKS.quake; tick += 1) {
     if (tick === 0) step('S', 'R');
     else if (tick % 10 === 0) step(tick % 20 === 0 ? 'R' : 'L');
@@ -238,6 +239,7 @@ void test('Dung Fu lets a new tap buck the shoulders and neck without interrupti
   const hold = fight();
   for (const act of [strike, hold]) {
     act.s.tally.hits = 10;
+    act.s.tally.drawnSpecial = 'dung';
     act.s.tally.lastSpecial = { uses: 1, atHit: 5 };
     act.step('S');
     while (act.s.step < 48) act.step();
@@ -267,6 +269,7 @@ void test('Dung Fu and Meat Copter change faces and strike with distinct limbs w
   function faces(uses: number, ticks: readonly number[]) {
     const { p, s, step, draw } = fight();
     s.tally.hits = (uses + 1) * 5;
+    s.tally.drawnSpecial = uses === 1 ? 'dung' : 'copter';
     s.tally.lastSpecial = { uses, atHit: uses * 5 };
     step('S');
     const sequence = [];

@@ -16,6 +16,7 @@ function fight(hits = 5) {
   const s = createFury({ seed: 1 });
   s.phase = 'wave';
   s.tally.hits = hits;
+  s.tally.drawnSpecial = 'quake';
   marchingSheep(s, 6, -1);
   s.events.length = 0;
   return s;
@@ -76,6 +77,7 @@ void test('a double kick and a special can land together, credit both kicks and 
   const s = fight();
   marchingSheep(s, 0.15, 1);
   marchingSheep(s, 0.15, -1);
+  const forecast = nextSpecial(s, 1);
   const extra = marchingSheep(s, 0.8, 1);
   extra.hard = true;
   const events = play(s, 'S', 'L', 'R');
@@ -89,7 +91,8 @@ void test('a double kick and a special can land together, credit both kicks and 
   assert.deepEqual(s.tally.lastSpecial, { atHit: 5, uses: 1 });
   assert.equal(s.tally.kills, 3);
   assert.equal(specialCharge(s), 2);
-  assert.equal(nextSpecial(s), 'dung');
+  assert.equal(nextSpecial(s), forecast);
+  assert.notEqual(forecast, 'quake');
   assert.equal(s.tally.combo, 2);
 });
 
@@ -145,6 +148,8 @@ void test('pressing Special on an empty lane returns five after cover expires an
 void test('Dung Fu catches a late arrival inside the returning fists immediately and cannot hit a shoved tank twice', () => {
   const s = fight(10);
   s.tally.lastSpecial = { uses: 1, atHit: 5 };
+  s.tally.drawnSpecial = 'dung';
+  const forecast = nextSpecial(s, 1);
   const tank = marchingSheep(s, 1.06, 1);
   tank.hp = 6;
   tank.kind = 'tank';
@@ -164,12 +169,15 @@ void test('Dung Fu catches a late arrival inside the returning fists immediately
   assert.equal(tank.hp, 4);
   assert.equal(s.tally.hurts, 0);
   assert.deepEqual(s.meter.special?.caught, [tank.uid, late.uid]);
-  assert.equal(nextSpecial(s), 'copter');
+  assert.equal(nextSpecial(s), forecast);
+  assert.notEqual(forecast, 'dung');
 });
 
-void test('Meat Copter protects both sides over time, ends at 1.3 seconds and loops to Assquake', () => {
+void test('Meat Copter protects both sides over time, ends at 1.3 seconds and draws a different move', () => {
   const s = fight(15);
   s.tally.lastSpecial = { uses: 2, atHit: 10 };
+  s.tally.drawnSpecial = 'copter';
+  const forecast = nextSpecial(s, 1);
   marchingSheep(s, 0, 1);
   marchingSheep(s, 1.6, -1);
   // This one first crosses the fully extended rotor on the tick it stops.
@@ -181,7 +189,8 @@ void test('Meat Copter protects both sides over time, ends at 1.3 seconds and lo
   assert.equal(s.tally.kills, 2);
   assert.equal(s.enemies.includes(spared), true);
   assert.equal(s.meter.special, undefined);
-  assert.equal(nextSpecial(s), 'quake');
+  assert.equal(nextSpecial(s), forecast);
+  assert.notEqual(forecast, 'copter');
   assert.equal(s.tally.lastSpecial?.uses, 3);
 });
 
@@ -189,6 +198,7 @@ void test('Meat Copter catches a line of sheep ahead of ten alternating Long Leg
   const s = createFury({ seed: 1000, perks: ['beater', 'long'] });
   s.phase = 'wave';
   s.tally.hits = 49;
+  s.tally.drawnSpecial = 'copter';
   s.tally.lastSpecial = { uses: 8, atHit: 44 };
   marchingSheep(s, 6, -1);
   // First of 23 refunded launches in the level three and four playtest.

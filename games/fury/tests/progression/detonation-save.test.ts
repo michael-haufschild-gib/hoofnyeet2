@@ -15,13 +15,18 @@ void test('a version two checkpoint keeps all old progress and special receipts 
   const original: { data: FurySave } = JSON.parse(v2);
   const restored = decodeSave(FURY_SAVE, () => v2);
   assert.equal(restored.from, 'migrated');
-  assert.deepEqual(restored.value, original.data);
+  const run = original.data.run;
+  if (!run) assert.fail('missing version two run');
+  assert.deepEqual(restored.value, {
+    ...original.data,
+    run: { ...run, tally: { ...run.tally, drawnSpecial: 'dung' } },
+  });
   const s = createFury({ seed: 11, resume: restored.value.run });
   assert.equal(s.stop, 8);
   assert.equal(specialCharge(s), 3);
   assert.equal(nextSpecial(s), 'dung');
   assert.equal(s.tally.lastDetonationStop, undefined);
-  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 6);
+  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 7);
 });
 
 void test('a valid nuclear receipt survives saving and Again but cannot be smuggled through an older schema', () => {

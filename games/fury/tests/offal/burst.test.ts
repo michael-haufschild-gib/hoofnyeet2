@@ -190,6 +190,7 @@ void test('a body riding an Assquake fence spills its own heart and never launch
   const { s, hit, extras, layer } = setup();
   s.phase = 'wave';
   s.tally.hits = 5;
+  s.tally.drawnSpecial = 'quake';
   const target = marchingSheep(s, 0.55, 1);
   const out: FuryEvent[] = [];
   furySim.step(s, ['S'], out);

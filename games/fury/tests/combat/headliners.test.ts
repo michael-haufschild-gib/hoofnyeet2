@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nextSpecial, specialCharge } from '../../src/sim/combat/charge';
+import {
+  redeemSpecial,
+  nextSpecial,
+  specialCharge,
+} from '../../src/sim/combat/charge';
 import {
   GUARD_TICKS,
   SPECIAL_TICKS,
@@ -34,23 +38,29 @@ function at(s: FuryState, d: number) {
 }
 
 void test('a player entering level 20 with a banked Gavelanche adds seven specials without losing the first three', () => {
-  const order = Array.from({ length: 109 }, (_, i) => nextSpecial(booked(i)));
-  assert.deepEqual(order.slice(0, 5), [
-    'quake',
-    'dung',
-    'copter',
-    'quake',
-    'copter',
-  ]);
+  const s = booked(0);
+  const order = [];
+  for (let i = 0; i < 400; i++) {
+    if (i === 97) {
+      s.stop = 19;
+      s.tally.orbitalAt = 98;
+      s.tally.drawnSpecial = 'gavel';
+    }
+    const move = nextSpecial(s);
+    order.push(move);
+    const forecast = nextSpecial(s, 1);
+    assert.equal(redeemSpecial(s, s.tally.hits), true);
+    assert.equal(nextSpecial(s), forecast);
+    assert.notEqual(forecast, move);
+    s.tally.hits += 5;
+  }
   for (const [uses, id, duration] of DEBUTS) {
     assert.equal(order.indexOf(id), uses, id);
     assert.equal(SPECIAL_TICKS[id], duration, id);
   }
-  const full = order.slice(89, 99);
-  assert.equal(new Set(full).size, 10);
-  assert.deepEqual(order.slice(99), full);
-  assert.equal(nextSpecial(booked(97), 1), 'orbital');
-  assert.equal(nextSpecial(booked(97), 2), 'cluck');
+  assert.deepEqual(order.slice(97, 99), ['gavel', 'orbital']);
+  assert.equal(new Set(order.slice(99)).size, 10);
+  assert.notDeepEqual(order.slice(100, 110), order.slice(110, 120));
 });
 
 void test('each debut is refunded in an empty lane and one real swarm spends exactly one receipt across both sides', () => {

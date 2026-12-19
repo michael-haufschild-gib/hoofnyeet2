@@ -4,8 +4,12 @@ import {
   OLD_BILL,
   ORBITAL_STOP,
   SPECIAL_COST,
+  SPECIAL_POOL,
+  type SpecialId,
+  regularSpecials,
 } from '../sim/types/special';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
+import { printedSpecial } from './printed';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
 /** Where the brawl keeps its progress, separate from the classic game's save. */
@@ -133,6 +137,24 @@ function readOrbitals(tally: Tally, source: object, stop: number) {
   if (carried || unlocked) tally.orbitalAt = slot;
 }
 
+/** A checkpoint can carry its draw, but never a locked act or an alternative to the debut. */
+function readDraw(tally: Tally, source: object, stop: number) {
+  const raw: unknown = Reflect.get(source, 'drawnSpecial');
+  const id = SPECIAL_POOL.find((move) => move === raw);
+  if (!id || !tally.hits) return;
+  if (hasDraw(tally, stop, id)) tally.drawnSpecial = id;
+}
+
+function hasDraw(tally: Tally, stop: number, id: SpecialId) {
+  const paid = tally.lastSpecial?.uses ?? 0;
+  const debut = tally.orbitalAt;
+  const seen = debut !== undefined && paid > debut;
+  const receipts = paid - (tally.pastOrbitals ?? 0) - Number(seen);
+  return id === 'orbital'
+    ? paid === debut || (seen && stop >= ORBITAL_STOP)
+    : paid !== debut && SPECIAL_POOL.indexOf(id) < regularSpecials(receipts);
+}
+
 function bankedRage(value: object) {
   const rage: unknown = Reflect.get(value, 'rage');
   return typeof rage === 'number' && rage > 0 && rage < 1 ? { rage } : {};
@@ -146,6 +168,7 @@ function runOf(source: object): Checkpoint | null {
   const stop = count(value, 'stop', 0);
   const totals = tallyOf(tally);
   readOrbitals(totals, tally, stop);
+  readDraw(totals, tally, stop);
   const last: unknown = Reflect.get(tally, 'lastDetonationStop');
   if (
     typeof last === 'number' &&
@@ -258,10 +281,22 @@ function fromVersionFive(raw: unknown) {
   return save;
 }
 
+/** Preserve the exact icon already being charged. Empty meters get a fresh draw. */
+function fromVersionSix(raw: unknown) {
+  const save = decode(raw);
+  const tally = save.run?.tally;
+  if (tally) {
+    delete tally.drawnSpecial;
+    if (tally.hits > (tally.lastSpecial?.atHit ?? 0))
+      tally.drawnSpecial = printedSpecial(tally);
+  }
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 6,
+  version: 7,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -270,6 +305,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     3: fromVersionThree,
     4: fromVersionFour,
     5: fromVersionFive,
+    6: fromVersionSix,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

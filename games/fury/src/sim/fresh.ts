@@ -67,6 +67,7 @@ export function sturdiness(perks: readonly PerkId[], late = false) {
 export function bookOrbital(tally: Tally, stop: number) {
   if (stop < ORBITAL_STOP || tally.orbitalAt !== undefined) return;
   const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  if (!held) delete tally.drawnSpecial;
   tally.orbitalAt = (tally.lastSpecial?.uses ?? 0) + (held ? 1 : 0);
 }
 

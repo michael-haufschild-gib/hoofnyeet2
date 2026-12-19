@@ -2,67 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 48,
+    "rules": 49,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 48,
-      "from": 47,
-      "reason": "Bank Rage from Perfect hits and combos until Rampage, including across missed kicks, damage and saves. Reward a boss shot kicked back in Rampage with two damage while AUTO rests.",
-      "summary": {
-        "coins": [115, 116],
-        "end": [7384, 7512],
-        "levelSeconds": [
-          [24.025, 27.008333333333333],
-          [24.025, 28.075]
-        ],
-        "score": [51050, 52590]
-      },
+      "rules": 49,
+      "from": 48,
+      "reason": "Draw one special at a time from the unlocked moves, excluding the last one. Keep level 20, first unlocks, and previously earned moves through travel, Again and old saves.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 47,
+        "baselineRules": 48,
         "rows": 72,
-        "outside": [
-          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 },
-          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 },
-          {
-            "skill": "masher",
-            "level": 8,
-            "mean": 0.97,
-            "lo": 0.89,
-            "hi": 0.965
-          },
-          {
-            "skill": "masher",
-            "level": 9,
-            "mean": 0.96,
-            "lo": 0.85,
-            "hi": 0.935
-          },
-          {
-            "skill": "masher",
-            "level": 10,
-            "mean": 0.96,
-            "lo": 0.845,
-            "hi": 0.93
-          },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.95,
-            "lo": 0.83,
-            "hi": 0.92
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.95,
-            "lo": 0.83,
-            "hi": 0.915
-          }
-        ]
+        "outside": []
       }
     }
   },
@@ -128,7 +82,7 @@
     [1320, "e8ef8f43d222aa58", "f16b7c9cf772b6fc"],
     [1440, "8d187e867a476418", "c8c3b7a4853272ec"],
     [1560, "332e79e33379c20c", "72654313135a6424"],
-    [1680, "e3303a7bafd7a518", "3fb99e567f855158"],
+    [1680, "e3303a7bafd7a518", "86d11d3eb58d1544"],
     [1800, "87c1a4617262ff54", "5cf5ecaf7e3e30f2"],
     [1920, "8e8c65bebbe4b1a4", "26a7fe05161fb3d4"],
     [2040, "d48eef8024614d5c", "fc103438656f2f5c"],

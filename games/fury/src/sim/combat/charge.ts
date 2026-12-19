@@ -1,10 +1,13 @@
 import {
-  OLD_BILL,
+  SPECIAL_DEBUT,
+  SPECIAL_POOL,
+  regularSpecials,
   ORBITAL_STOP,
   SPECIAL_COST,
   type SpecialId,
 } from '../types/special';
 import type { FuryState, Note } from '../types/types';
+import { draws } from '../draws';
 import { bystander } from './slay';
 import { survivingBosses } from './blast';
 import { isSprung } from '../content/venues';
@@ -37,52 +40,42 @@ export function oppositionLeft(s: FuryState) {
   );
 }
 
-// Paid casts, never raw presses. A move held through a level or an Again
-// stays exactly the same, even as the player's repertoire grows.
-const SETS: readonly (readonly SpecialId[])[] = [
-  ['quake', 'dung', 'copter'],
-  ['quake', 'copter', 'trojan', 'dung'],
-  ['napalm', 'dung', 'trojan', 'copter', 'quake'],
-  ['bovine', 'quake', 'trojan', 'copter', 'napalm', 'dung'],
-  ['runaway', 'quake', 'bovine', 'napalm', 'copter', 'trojan', 'dung'],
-  ['gavel', 'copter', 'trojan', 'napalm', 'quake', 'runaway', 'bovine', 'dung'],
-];
-const FINALE: readonly SpecialId[] = [
-  'cluck',
-  'quake',
-  'trojan',
-  'dung',
-  'napalm',
-  'bovine',
-  'copter',
-  'runaway',
-  'gavel',
-];
-
-/** The move the pony has banked, or is working towards. */
-export function nextSpecial(s: FuryState, ahead = 0) {
-  const paid = (s.tally.lastSpecial?.uses ?? 0) + ahead;
-  const debut = s.tally.orbitalAt;
-  const uses = paid - (s.tally.pastOrbitals ?? 0);
-  if (debut === undefined || paid < debut) return ordinarySpecial(uses);
-  const since = paid - debut;
-  if (since === 0) return 'orbital';
-  // A v4 laser already on the pad is good for one early show.
-  if (s.stop < ORBITAL_STOP) return ordinarySpecial(uses - 1);
-  if (since % (OLD_BILL + 1) === 0) return 'orbital';
-  // Inserting a broadcast must never skip an act or erase its debut.
-  return ordinarySpecial(uses - Math.ceil(since / (OLD_BILL + 1)));
+function randomSpecial(
+  regular: number,
+  laser: boolean,
+  roll: number,
+  previous?: SpecialId,
+): SpecialId {
+  const count = regular + Number(laser);
+  const last =
+    previous === 'orbital'
+      ? regular
+      : SPECIAL_POOL.indexOf(previous ?? 'orbital');
+  const omit = previous !== undefined && last < count;
+  const index = Math.floor(roll * (count - Number(omit)));
+  const pick = omit && index >= last ? index + 1 : index;
+  return pick === regular ? 'orbital' : (SPECIAL_POOL[pick] ?? 'quake');
 }
 
-function ordinarySpecial(uses: number) {
-  let rounds = 1;
-  for (const set of SETS) {
-    const span = rounds * set.length;
-    if (uses < span) return set[uses % set.length] ?? 'quake';
-    uses -= span;
-    rounds = Math.min(3, rounds + 1);
-  }
-  return FINALE[uses % FINALE.length] ?? 'cluck';
+function deal(s: FuryState, paid: number, previous?: SpecialId): SpecialId {
+  const debut = s.tally.orbitalAt;
+  if (paid === debut) return 'orbital';
+  const seen = debut !== undefined && paid > debut;
+  const ordinary = paid - (s.tally.pastOrbitals ?? 0) - (seen ? 1 : 0);
+  const regular = regularSpecials(ordinary);
+  if (regular > 3 && SPECIAL_DEBUT[regular - 1] === ordinary)
+    return SPECIAL_POOL[regular - 1] ?? 'quake';
+  const laser = seen && s.stop >= ORBITAL_STOP;
+  const roll = draws(s.seed, 'fury:special', paid >>> 0)();
+  return randomSpecial(regular, laser, roll, previous);
+}
+
+/** Only paid hits advance the draw. A preview walks the same decisions without touching the bank. */
+export function nextSpecial(s: FuryState, ahead = 0): SpecialId {
+  const paid = s.tally.lastSpecial?.uses ?? 0;
+  let id = s.tally.drawnSpecial ?? deal(s, paid);
+  for (let i = 1; i <= ahead; i++) id = deal(s, paid + i, id);
+  return id;
 }
 
 /** A full bank waits through the bus ride and the boss announcement. */
@@ -107,6 +100,7 @@ export function creditSpecial(s: FuryState) {
 export function redeemSpecial(s: FuryState, atHit: number) {
   const last = s.tally.lastSpecial;
   if (last && last.atHit >= atHit) return false;
+  s.tally.drawnSpecial = nextSpecial(s, 1);
   if (s.stop < ORBITAL_STOP && s.tally.orbitalAt !== undefined) {
     s.tally.pastOrbitals = (s.tally.pastOrbitals ?? 0) + 1;
     delete s.tally.orbitalAt;

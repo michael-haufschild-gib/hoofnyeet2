@@ -92,7 +92,7 @@ void test('a version five win without a Rage bank keeps its stop and score in ve
   const loaded = decodeSave(FURY_SAVE, () => old);
   assert.equal(loaded.from, 'migrated');
   const current = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(current).version, 6);
+  assert.equal(JSON.parse(current).version, 7);
   const resume = decodeSave(FURY_SAVE, () => current).value.run;
   assert.equal(resume?.stop, 1);
   assert.equal(resume?.tally.score, 28120);

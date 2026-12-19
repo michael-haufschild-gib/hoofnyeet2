@@ -11,7 +11,7 @@ export const OLD_BILL = 9;
 /** Button, ignition, full extension and recall on the same clock as the special's cast. */
 export const FORECAST = { peck: 0.23, fire: 0.34, split: 0.53, hatch: 0.72 };
 
-/** The acts in order of debut, also the order on the special key. */
+/** The seven special moves with their own casts. */
 export const ENCORES = [
   'trojan',
   'napalm',
@@ -27,6 +27,25 @@ export type EncoreId = (typeof ENCORES)[number];
 
 /** The attack on the middle pad, independent of the automatic weapon. */
 export type SpecialId = 'quake' | 'dung' | 'copter' | EncoreId;
+
+/** First paid receipt of each regular act. The laser follows the level instead. */
+export const SPECIAL_DEBUT = [0, 0, 0, 5, 11, 26, 44, 65, CLUCK_AT] as const;
+
+/** The pool grows on first performances. The last place is reserved for the satellite. */
+export const SPECIAL_POOL: readonly SpecialId[] = [
+  'quake',
+  'dung',
+  'copter',
+  ...ENCORES,
+];
+
+/** The laser on level twenty leaves the next regular debut in place. */
+export function regularSpecials(uses: number) {
+  let count = 3;
+  while (count < SPECIAL_DEBUT.length && (SPECIAL_DEBUT[count] ?? 0) <= uses)
+    count++;
+  return count;
+}
 
 /** The first three acts travel with the pony. Each later act brings a cast of its own. */
 export function isEncore(id: SpecialId): id is EncoreId {

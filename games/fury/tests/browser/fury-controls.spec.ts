@@ -125,7 +125,7 @@ test('five landed kicks light the bank and a wheel click spends it once on a rea
   await seekTick(page, tick + 42);
   const striking = await furyState(page);
   expect(striking.meter.special).toMatchObject({
-    id: 'quake',
+    id: 'copter',
     atHit: 5,
     startTick: tick,
   });
@@ -143,6 +143,7 @@ test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only
   const run = createFury({ seed: 11 }).checkpoint;
   run.tries = 1;
   run.tally.hits = 15;
+  run.tally.drawnSpecial = 'copter';
   run.tally.lastSpecial = { uses: 2, atHit: 10 };
   const save = { ...defaultFurySave(), ...FRESH.save, run };
   await context.addInitScript(

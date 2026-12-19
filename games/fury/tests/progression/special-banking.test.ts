@@ -65,6 +65,7 @@ void test('a missed Meat Copter stays reserved while one covering second runs do
 void test('mashing through the first approach on the farm cannot relaunch either returning fist at a distant sheep', () => {
   const s = furySim.create({ seed: 11 }, []);
   s.tally.hits = 10;
+  s.tally.drawnSpecial = 'dung';
   s.tally.lastSpecial = { uses: 1, atHit: 5 };
   const fires: number[] = [];
   const ready: number[] = [];
@@ -107,6 +108,7 @@ void test('pressing SPECIAL on either side of a final kill in the same tick leav
 function returningFists(late: number) {
   const { s, host } = bossBout(3);
   s.tally.hits = 10;
+  s.tally.drawnSpecial = 'dung';
   s.tally.lastSpecial = { atHit: 5, uses: 1 };
   s.meter.guard = { atHit: 10, untilTick: s.step + 1 };
   host.v = 400;

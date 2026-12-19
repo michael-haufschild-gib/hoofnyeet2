@@ -174,6 +174,7 @@ void test('twelve real misses get two heckles and Assquake takes precedence over
     [12, 'EAT SHIT, AIR!'],
   ]);
   s.tally.hits = 5;
+  s.tally.drawnSpecial = 'quake';
   while (s.phase === 'intro') stepFury(s);
   assert.equal(airObituary(s), 'EAT SHIT, AIR!');
   tapFury(s, 'S');

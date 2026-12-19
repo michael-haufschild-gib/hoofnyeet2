@@ -8,7 +8,12 @@ import {
   FURY_SAVE_KEY,
   parseFurySave,
 } from '../../src/save/save';
-import { nextSpecial, specialCharge } from '../../src/sim/combat/charge';
+import { checkpointOf } from '../../src/sim/fresh';
+import {
+  nextSpecial,
+  redeemSpecial,
+  specialCharge,
+} from '../../src/sim/combat/charge';
 import { createFury } from '../../src/sim/sim';
 import type { Checkpoint } from '../../src/sim/types/types';
 import { recordFury, specialBot } from '../support/fury-bot';
@@ -31,7 +36,10 @@ void test('version one checkpoints keep their winnings and start with earned kic
   assert.equal(decoded.from, 'migrated');
   assert.equal(decoded.value.best, 449450);
   assert.equal(decoded.value.runs, 3);
-  assert.deepEqual(decoded.value.run, original);
+  assert.deepEqual(decoded.value.run, {
+    ...original,
+    tally: { ...original.tally, drawnSpecial: 'quake' },
+  });
   const s = createFury({ seed: 11, resume: decoded.value.run });
   assert.equal(s.tally.hits, 173);
   assert.equal(specialCharge(s), 5);
@@ -42,7 +50,7 @@ void test('version one checkpoints keep their winnings and start with earned kic
   assert.equal(bare.from, 'legacy');
   assert.deepEqual(bare.value, decoded.value);
   const current = encodeSave(FURY_SAVE, decoded.value);
-  assert.equal(JSON.parse(current).version, 6);
+  assert.equal(JSON.parse(current).version, 7);
   assert.equal(decodeSave(FURY_SAVE, () => current).from, 'current');
 });
 
@@ -83,4 +91,75 @@ void test('an impossible special receipt cannot lock the next move or erase othe
     assert.equal(restored?.tally.hits, 10);
     assert.equal(restored?.tally.lastSpecial, undefined);
   }
+});
+
+void test('new careers draw all three starter moves and repeated paid attacks never cycle in a fixed order', () => {
+  const opening = new Set<string>();
+  const rolls = new Set<string>();
+  for (let seed = 1; seed <= 64; seed++) {
+    const s = createFury({ seed });
+    opening.add(nextSpecial(s));
+    const moves = Array.from({ length: 27 }, (_, i) => nextSpecial(s, i));
+    assert.equal(new Set(moves.slice(0, 5)).size <= 3, true);
+    assert.equal(moves[5], 'trojan');
+    assert.equal(moves[11], 'napalm');
+    assert.equal(moves[26], 'bovine');
+    rolls.add(moves.join(' '));
+    for (let i = 0; i < moves.length; i++) {
+      const id = nextSpecial(s);
+      assert.equal(id, moves[i]);
+      assert.notEqual(id, moves[i - 1]);
+      s.tally.hits += 5;
+      assert.equal(redeemSpecial(s, s.tally.hits), true);
+      assert.equal(redeemSpecial(s, s.tally.hits), false);
+    }
+  }
+  assert.deepEqual([...opening].sort(), ['copter', 'dung', 'quake']);
+  assert.equal(rolls.size, 64);
+});
+
+void test('a version six bank retains Assquake through migration then follows the same random draws after reload', () => {
+  const raw = readFileSync(
+    new URL('../fixtures/fury-save-v6.json', import.meta.url),
+    'utf8',
+  );
+  const saved = decodeSave(FURY_SAVE, () => raw);
+  assert.equal(saved.from, 'migrated');
+  const resume = saved.value.run;
+  if (!resume) assert.fail('missing version six run');
+  const s = createFury({ seed: resume.seed, resume });
+  assert.equal(nextSpecial(s), 'quake');
+  assert.equal(specialCharge(s), 5);
+  assert.equal(s.meter.rage, 0.6794999999999998);
+  const before = nextSpecial(s, 1);
+  assert.equal(redeemSpecial(s, s.tally.hits), true);
+  assert.equal(nextSpecial(s), before);
+  assert.notEqual(before, 'quake');
+  const text = encodeSave(FURY_SAVE, { ...saved.value, run: checkpointOf(s) });
+  const restored = decodeSave(FURY_SAVE, () => text);
+  const again = createFury({ seed: resume.seed, resume: restored.value.run });
+  for (let i = 0; i < 60; i++)
+    assert.equal(nextSpecial(again, i), nextSpecial(s, i));
+});
+
+void test('a forged draw cannot unlock late moves on the Farm or stand in for the level twenty laser', () => {
+  for (const drawnSpecial of [
+    'cluck',
+    'orbital',
+    'gavel',
+    'bogus',
+    ['quake'],
+  ]) {
+    const run = { stop: 0, tally: { hits: 4, drawnSpecial } };
+    const loaded = parseFurySave(JSON.stringify({ run })).run;
+    assert.equal(loaded?.tally.drawnSpecial, undefined);
+    assert.equal(loaded?.tally.hits, 4);
+  }
+  const run = {
+    stop: 19,
+    tally: { hits: 5, orbitalAt: 0, drawnSpecial: 'dung' },
+  };
+  const resume = parseFurySave(JSON.stringify({ run })).run;
+  assert.equal(resume?.tally.drawnSpecial, undefined);
+  assert.equal(nextSpecial(createFury({ seed: 11, resume })), 'orbital');
 });

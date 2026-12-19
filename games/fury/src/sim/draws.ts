@@ -8,6 +8,7 @@ import { random, stream } from '../../../../packages/core/src/index';
  * since the level's intro) and riders (by stop and wave).
  */
 export type DrawLabel =
+  | 'fury:special'
   | 'fury:twist'
   | 'fury:sideshow'
   | 'fury:wave'

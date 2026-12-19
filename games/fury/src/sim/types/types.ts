@@ -403,6 +403,8 @@ export interface Tally {
   hits: number;
   /** Replaced on contact so every checkpoint keeps its own charge. */
   lastSpecial?: { readonly atHit: number; readonly uses: number };
+  /** Selected on payment, using the move that just hit as the one to exclude. */
+  drawnSpecial?: SpecialId;
   /** Paid slot reserved on entering level 20. Travelling with a full bank does not move it. */
   orbitalAt?: number;
   /** Lasers from the v4 rotation never count towards the nine regular moves. */

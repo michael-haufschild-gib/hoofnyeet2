@@ -101,6 +101,7 @@ void test('each special takes its hats below the title and hands all ten back at
   let uses = 0;
   for (const id of ['quake', 'dung', 'copter'] as const) {
     state.tally.hits = 5 * (uses + 1);
+    state.tally.drawnSpecial = id;
     state.tally.lastSpecial = { uses, atHit: 5 * uses };
     step('S');
     draw();

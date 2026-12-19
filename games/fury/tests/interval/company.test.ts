@@ -3,7 +3,6 @@ import test, { type TestContext } from 'node:test';
 import { specialCharge } from '../../src/sim/combat/charge';
 import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
 import type { FuryAction } from '../../src/sim/def';
-import { CLUCK_AT } from '../../src/sim/types/special';
 import { Litter } from '../../src/view/arena/litter';
 import { stagePin } from '../../src/view/openers/first/cameo';
 import { Blows } from '../../src/view/players/impact';
@@ -17,7 +16,7 @@ import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { theatre } from '../support/theatre';
 
-const GAVEL = CLUCK_AT + 8;
+const GAVEL = 65;
 
 function bill(t: TestContext, uses = GAVEL) {
   const art = theatre(t);
@@ -52,6 +51,7 @@ function company(stage: FuryStage, art: FuryArt, uses: number) {
   } as unknown as Show;
   const cast = new SpecialShow(stage, art);
   const s = chargedWave(uses);
+  if (uses === GAVEL - 1) s.tally.drawnSpecial = 'runaway';
   const draw = (previewing = false) => cast.update(show, s, s.time, previewing);
   const play = (...buttons: FuryAction[]) => {
     const events = playButtons(s, ...buttons);

@@ -98,6 +98,7 @@ void test('a special on a shallow stage leaves the first shot clear of the instr
   banner.update(s, layout, 0.6);
   assert.equal(banner.speaking, true);
   s.tally.hits = 5;
+  s.tally.drawnSpecial = 'quake';
   playButtons(s, 'S');
   assert.equal(s.enemies.includes(shot), true);
   assert.equal(s.meter.special?.id, 'quake');

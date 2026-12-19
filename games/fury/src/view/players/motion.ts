@@ -67,4 +67,4 @@ export function tintFor(e: Enemy, member: { undead: boolean }, time: number) {
 }
 
 /** Steel, for whoever is under one. */
-const TINNED = 0xbfd8ff;
+export const TINNED = 0xbfd8ff;

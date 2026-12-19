@@ -8,7 +8,9 @@ import {
   type Skin,
 } from '../../../../../packages/rig/src/index';
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
+import { openingHelmet } from '../../sim/combat/carry';
 import { isSolarBoss, type BossActor } from '../../sim/content/bosses';
+import { bossAmmo } from '../../sim/content/realms';
 import { actorDef } from '../../sim/content/roster';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
@@ -17,6 +19,8 @@ import { stagePin } from '../openers/first/cameo';
 import { Grinder } from '../openers/grinder';
 import { openingAct } from '../openers/playbill';
 import { SunDisc } from '../fx/sun';
+import { seatRound, type HatSpot } from '../gear/tinhats';
+import { TINNED } from '../players/motion';
 import { Player } from '../players/player';
 import { HeadlinerPerformance, type HeadlinerHit } from './performance';
 import { BarrelFuse } from './fuse';
@@ -258,6 +262,20 @@ export class Headliner {
     return this.opening instanceof Grinder ? this.opening.mill : null;
   }
 
+  /** Keep the helmet on the muzzle as the round emerges, including the second of a pair. */
+  seatLoad(layer: Container, side: Side, cap: HatSpot) {
+    const { loaded, shotHeight } = this.performance;
+    if (!loaded) return 0;
+    layer.toLocal(this.muzzle, this.view, cap);
+    cap.side = side;
+    cap.tall = shotHeight * this.view.scale.y * loaded;
+    cap.lean = this.view.rotation;
+    cap.alpha = this.view.alpha;
+    cap.lane = this.view.zIndex;
+    seatRound(cap, bossAmmo(this.actor), loaded);
+    return loaded;
+  }
+
   /** The loaded shot’s centre. */
   get muzzle() {
     return this.performance.muzzle;
@@ -309,6 +327,7 @@ export class Headliner {
     const loaded = this.performance.loaded;
     this.shot.visible = loaded > 0;
     if (!this.shot.visible) return;
+    this.shot.tint = openingHelmet(s.stop, e) ? TINNED : 0xffffff;
     this.projectile?.flail(time * 2.2);
     this.shot.position.set(this.muzzle.x, this.muzzle.y);
     const scale = this.scale * loaded;

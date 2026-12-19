@@ -1,4 +1,4 @@
-import type { HatSpot } from '../gear/tinhats';
+import { seatRound, type HatSpot } from '../gear/tinhats';
 import { type Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
@@ -320,6 +320,10 @@ export class CastMember {
     spot.lean = sprite.rotation;
     spot.alpha = sprite.alpha;
     spot.lane = sprite.zIndex;
+    if (e.kind === 'shot' && player instanceof Sprite) {
+      spot.tall = player.height;
+      return seatRound(spot, e.actor, 1);
+    }
     if (grip?.seatHelmet(layer, spot))
       spot.tall = 100 * grip.view.scale.y * sprite.scale.y;
     else if (!(player instanceof Player && player.seatHelmet(layer, spot))) {

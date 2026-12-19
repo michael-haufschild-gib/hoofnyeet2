@@ -5,7 +5,8 @@ import { plusOneAt } from '../sim/content/realms';
 import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { shoveDone } from '../sim/combat/paths';
-import { type HatSpot, TinHats } from './gear/tinhats';
+import { openingHelmet } from '../sim/combat/carry';
+import { HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
 import { CONTACT_TIME, winningDelay } from './pony/strike';
 import { COUNTER_FLIGHT } from './headliners/counter';
@@ -37,15 +38,7 @@ export class CastView {
   private readonly seen = new Set<number>();
   private readonly lit = new Set<number>();
   private readonly helmeted = new Set<number>();
-  private readonly cap: HatSpot = {
-    x: 0,
-    y: 0,
-    tall: 0,
-    side: 1,
-    lean: 0,
-    alpha: 1,
-    lane: 0,
-  };
+  private readonly cap = new HatSpot();
   private readonly layer: Container;
   private readonly shadows: Container;
   private readonly art: FuryArt;
@@ -95,7 +88,10 @@ export class CastView {
   fire(s: FuryState, owner: number, uid: number) {
     const e = s.enemies.find((candidate) => candidate.uid === owner);
     const actor = this.members.get(owner)?.player;
-    if (actor instanceof Headliner) return actor.fire(s.time);
+    if (actor instanceof Headliner) {
+      this.tins.launch(owner, uid);
+      return actor.fire(s.time);
+    }
     if (!e || e.kind !== 'thrower') return;
     const shot = s.enemies.find((candidate) => candidate.uid === uid);
     if (!shot) return;
@@ -226,7 +222,8 @@ export class CastView {
         e.kind === 'boss' && e.actor === guest,
         first,
       );
-      this.dress(e, member, burning);
+      if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
+      this.dress(s.stop, e, member);
       if (first) this.soapbox.approach(this.layer, s, e, member, time, span);
     }
     this.removeMissing();
@@ -269,18 +266,17 @@ export class CastView {
     return member;
   }
 
-  /** Whatever an attacker has on its head this frame: fire, a helmet, both. */
-  private dress(e: Enemy, member: CastMember, burning: boolean) {
-    if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
+  private dress(stop: number, e: Enemy, member: CastMember) {
+    const { cap, tins, helmeted } = this;
     if (e.hard) {
-      this.helmeted.add(e.uid);
-      member.seat(e, this.layer, this.cap);
-      this.tins.hold(
-        e.uid,
-        this.cap,
-        e.shove ? shoveDone(e.shove, this.impactTime) : 1,
-      );
+      helmeted.add(e.uid);
+      member.seat(e, this.layer, cap);
+      tins.hold(e.uid, cap, e.shove ? shoveDone(e.shove, this.impactTime) : 1);
     }
+    const boss = member.player;
+    if (!(boss instanceof Headliner) || !openingHelmet(stop, e)) return;
+    const load = boss.seatLoad(this.layer, e.side, cap);
+    if (load > 0) helmeted.add(tins.load(e.uid, cap, load));
   }
 
   private ignite(e: Enemy, member: CastMember) {

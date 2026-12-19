@@ -14,6 +14,7 @@ import {
 } from './slay';
 import { isResident, releaseAct } from './venue';
 import { noteKick } from '../gear/tricks';
+import { sendOrder } from '../gear/crew';
 import { strike, type KickBlasts } from './strike';
 import { unleash } from './supers';
 import {
@@ -302,7 +303,10 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   // A cleave lands everywhere at once. Its own splash cannot steal a body
   // the same swing is about to launch.
   const blasts: KickBlasts = [];
-  if (grade === 'perfect') sendWake(s, first);
+  if (grade === 'perfect') {
+    sendOrder(s, first);
+    sendWake(s, first);
+  }
   const struck = victims(s, side, first, grade);
   for (const e of struck)
     if (s.enemies.includes(e))

@@ -7,9 +7,11 @@ import {
   type GadgetId,
   type PerkId,
 } from '../types/perk-ids';
-import { bystander, slay } from '../combat/slay';
+import { slay } from '../combat/slay';
+import { BACK_ROW, directedLane, machinePrey, outOfReach } from './crew';
+import { OPEN_DOOR, runFreezer } from './freezer';
 import { BLAST, DRIVE_SPAN } from '../tuning';
-import type { Enemy, FuryState, Gadget, Side } from '../types/types';
+import type { Enemy, FuryState, Gadget, Missile, Side } from '../types/types';
 
 /** Beats between firings at each level. */
 const PERIOD: Record<GadgetId, readonly [number, number, number]> = {
@@ -21,12 +23,6 @@ const PERIOD: Record<GadgetId, readonly [number, number, number]> = {
   fridge: [18, 15, 12],
   frog: [14, 11, 8],
 };
-
-/**
- * Machines leave everything this close alone: it is the pony's to kick, and a
- * kick that lands on thin air costs the streak.
- */
-const HANDS_OFF = 205;
 
 /** Seconds something dropped from the sky takes to land. */
 export const DROP_TIME = 0.5;
@@ -59,18 +55,16 @@ export function installGadget(s: FuryState, id: GadgetId) {
   else s.gadgets.push({ id, level: 1, next: s.time });
 }
 
-/** True for attackers a machine may hit. */
-function prey(e: Enemy) {
-  if (bystander(e) || e.kind === 'shot') return false;
-  if (e.hard) return false;
-  return e.path.type !== 'arc' && e.path.type !== 'hold' && !e.crossed;
-}
-
 /** Prey between two distances, nearest first. */
 function inRange(s: FuryState, near: number, far: number, side?: Side) {
   return s.enemies
-    .filter((e) => prey(e) && e.d >= near && e.d <= far)
-    .filter((e) => side === undefined || e.side === side)
+    .filter(
+      (e) =>
+        machinePrey(e) &&
+        e.d >= near &&
+        e.d <= far &&
+        (side === undefined || e.side === side),
+    )
     .sort((a, b) => a.d - b.d);
 }
 
@@ -79,7 +73,12 @@ function busier(s: FuryState, near: number, far: number): Side | 0 {
   const all = inRange(s, near, far);
   const first = all[0];
   if (!first) return 0;
-  const left = all.filter((e) => e.side === -1).length;
+  const lane = directedLane(s);
+  let left = 0;
+  for (const e of all) {
+    if (e.side === lane) return lane;
+    if (e.side === -1) left++;
+  }
   if (left * 2 === all.length) return first.side;
   return left * 2 > all.length ? -1 : 1;
 }
@@ -88,77 +87,81 @@ function announce(s: FuryState, g: Gadget, side: Side, x: number, delay = 0) {
   s.events.push({ type: 'gadget', id: g.id, side, x, delay });
 }
 
-function fart(s: FuryState, g: Gadget) {
-  const side = busier(s, HANDS_OFF, 560);
-  if (side === 0) return false;
-  s.uid += 1;
-  s.missiles.push({
-    uid: s.uid,
-    kind: 'gas',
-    side,
-    d: HANDS_OFF,
-    end: 420 + g.level * 90,
-    pierce: g.level,
-    chain: 0,
-    big: false,
-    bounced: true,
-    actor: 'sheep',
-  });
-  announce(s, g, side, side * 40);
-  return true;
+function aim(s: FuryState, g: Gadget, target: Enemy) {
+  const { side, x, uid } = target;
+  s.events.push({ type: 'gadget', id: g.id, side, x, target: uid, delay: 0 });
 }
 
-function fireSheep(s: FuryState, g: Gadget) {
-  const side = busier(s, HANDS_OFF, 700);
+function fireProjectile(s: FuryState, g: Gadget) {
+  const side = busier(s, outOfReach(s), BACK_ROW);
   if (side === 0) return false;
+  const gas = g.id === 'beans';
   s.uid += 1;
-  s.missiles.push({
+  const shot: Missile = {
     uid: s.uid,
-    kind: 'drive',
+    kind: gas ? 'gas' : 'drive',
     side,
-    d: HANDS_OFF,
-    end: HANDS_OFF + DRIVE_SPAN * 1.5 * s.mods.driveSpan,
-    pierce: 1 + g.level,
+    d: gas ? 56 : 60,
+    end: gas ? 420 + g.level * 90 : 205 + DRIVE_SPAN * 1.5 * s.mods.driveSpan,
+    pierce: gas ? g.level : 1 + g.level,
     chain: 0,
     big: false,
-    bounced: false,
+    bounced: gas,
     actor: 'sheep',
-  });
-  announce(s, g, side, side * 50);
+  };
+  if (!gas) shot.cause = 'gadget';
+  s.missiles.push(shot);
+  announce(s, g, side, side * (gas ? 40 : 50));
   return true;
 }
 
 function punch(s: FuryState, g: Gadget) {
-  const target = inRange(s, HANDS_OFF, 280 + g.level * 40)[0];
+  const choices = inRange(s, outOfReach(s), 280 + g.level * 40);
+  const lane = directedLane(s);
+  const target = choices.find((e) => e.side === lane) ?? choices[0];
   if (!target) return false;
-  announce(s, g, target.side, target.x);
+  aim(s, g, target);
   wound(s, target, g.level >= GADGET_LEVELS ? 2 : 1, 'gadget', 'good');
   return true;
 }
 
 function zap(s: FuryState, g: Gadget) {
-  const targets = inRange(s, HANDS_OFF, 640).slice(-Math.ceil(g.level / 2));
+  const queue = inRange(s, outOfReach(s), BACK_ROW);
+  const lane = directedLane(s);
+  if (lane)
+    queue.sort((a, b) => Number(a.side === lane) - Number(b.side === lane));
+  const targets = queue.slice(-Math.ceil(g.level / 2));
   for (const target of targets) {
-    announce(s, g, target.side, target.x);
+    aim(s, g, target);
     wound(s, target, 1, 'gadget', 'good');
   }
   return targets.length > 0;
 }
 
 /** Where a walker will be when something dropped now lands on it. */
-function lead(e: Enemy, floor: number) {
-  return Math.max(floor, e.d - e.v * DROP_TIME);
+function lead(e: Enemy, floor: number, delay: number) {
+  return Math.min(BACK_ROW - 24, Math.max(floor, e.d - e.v * delay));
 }
 
 function dropFridge(s: FuryState, g: Gadget) {
+  if (s.freezer) return false;
   const side = busier(s, 260, 680);
   if (side === 0) return false;
   const queue = inRange(s, 260, 680, side);
   const middle = queue[Math.floor(queue.length / 2)];
   if (!middle) return false;
-  const d = lead(middle, HANDS_OFF + 30);
+  const d = lead(middle, outOfReach(s) + 46, DROP_TIME);
   const r = BLAST * (0.9 + g.level * 0.15);
-  s.strikes.push({ at: s.time + DROP_TIME, side, d, r, echo: false });
+  const land = s.time + DROP_TIME;
+  s.strikes.push({ at: land, side, d, r, echo: false, cause: 'gadget' });
+  s.freezer = {
+    side,
+    d,
+    land,
+    next: land + OPEN_DOOR,
+    until: land + 1.6 + g.level * 0.4,
+    ammo: g.level + Math.min(2, Math.floor(s.stop / 12)),
+  };
   announce(s, g, side, side * d, DROP_TIME);
   return true;
 }
@@ -170,14 +173,15 @@ function rainFrogs(s: FuryState, g: Gadget) {
   for (let i = 0; i < g.level; i += 1) {
     const target = queue[Math.floor(roll() * queue.length)];
     if (!target) continue;
-    const d = lead(target, HANDS_OFF + 20);
     const delay = DROP_TIME + i * 0.08;
+    const d = lead(target, outOfReach(s) + 20, delay);
     s.strikes.push({
       at: s.time + delay,
       side: target.side,
       d,
       r: 64,
       echo: false,
+      cause: 'gadget',
     });
     announce(s, g, target.side, target.side * d, delay);
   }
@@ -188,8 +192,8 @@ type Fire = (s: FuryState, g: Gadget) => boolean;
 
 /** What each machine does when it is due. The goose waits to be needed. */
 const FIRE: Record<GadgetId, Fire | null> = {
-  beans: fart,
-  sheepish: fireSheep,
+  beans: fireProjectile,
+  sheepish: fireProjectile,
   cod: punch,
   coil: zap,
   honk: null,
@@ -202,13 +206,15 @@ function landStrikes(s: FuryState) {
     const strike = s.strikes[i];
     if (!strike || strike.at > s.time) continue;
     s.strikes.splice(i, 1);
-    explode(s, strike.side, strike.d, strike.r, !strike.echo);
+    explode(s, strike.side, strike.d, strike.r, !strike.echo, strike.cause);
   }
 }
 
 /** Fires every machine that is due and lands whatever is already falling. */
 export function stepGadgets(s: FuryState) {
   landStrikes(s);
+  if (s.orders && s.time >= s.orders.until) delete s.orders;
+  runFreezer(s);
   if (s.phase !== 'wave' && s.phase !== 'boss') return;
   for (const gadget of s.gadgets) {
     const fire = FIRE[gadget.id];
@@ -223,7 +229,7 @@ export function gooseGuards(s: FuryState, e: Enemy) {
   const goose = s.gadgets.find((gadget) => gadget.id === 'honk');
   if (!goose || s.time < goose.next || e.hard) return false;
   goose.next = s.time + gadgetPeriod(goose) * s.grid.beat;
-  announce(s, goose, e.side, e.x);
+  aim(s, goose, e);
   s.pony.invuln = Math.max(s.pony.invuln, s.time + 0.5);
   if (e.kind === 'boss') retreat(e, s.time, PERCH);
   else slay(s, e, 'gadget', 'good');

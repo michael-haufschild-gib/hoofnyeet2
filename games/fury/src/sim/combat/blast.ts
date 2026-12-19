@@ -1,7 +1,15 @@
 import { isSolarBoss } from '../content/bosses';
+import { visiblePrey } from '../gear/crew';
 import { knockBack, nextBeat, retreat } from './paths';
 import { bystander, excuse, slay } from './slay';
-import type { Cause, Enemy, FuryState, Grade, Side } from '../types/types';
+import type {
+  Cause,
+  Enemy,
+  FuryState,
+  Grade,
+  Side,
+  Strike,
+} from '../types/types';
 
 /** Where a boss waits between lunges. */
 export const PERCH = 250;
@@ -96,6 +104,22 @@ function exposed(e: Enemy) {
 /** Seconds between an explosion and its aftershock. */
 const ECHO = 0.4;
 
+function blastAt(
+  s: FuryState,
+  side: Side,
+  d: number,
+  radius: number,
+  cause: Cause,
+) {
+  const caught = s.enemies.filter(
+    (e) =>
+      e.side === side &&
+      Math.abs(e.d - d) <= radius &&
+      (cause === 'gadget' ? visiblePrey(s, e) : exposed(e)),
+  );
+  return caught.filter((e) => !deflects(s, e, cause));
+}
+
 /**
  * Detonates at a distance on one side. Everything inside the radius takes two
  * damage, and any bomb caught in it goes off too. A `fresh` explosion can have
@@ -111,25 +135,26 @@ export function explode(
   cause: Cause = 'blast',
 ) {
   s.events.push({ type: 'blast', x: side * d, y: 40, r: radius });
-  if (fresh && s.mods.echo)
-    s.strikes.push({
+  const follow = cause === 'gadget' ? cause : 'blast';
+  if (fresh && s.mods.echo) {
+    const echo: Strike = {
       at: s.time + ECHO,
       side,
       d,
       r: radius * 0.85,
       echo: true,
-    });
-  const near = s.enemies.filter(
-    (e) => e.side === side && exposed(e) && Math.abs(e.d - d) <= radius,
-  );
-  const caught = near.filter((e) => !deflects(s, e, cause));
+      cause: follow,
+    };
+    s.strikes.push(echo);
+  }
+  const caught = blastAt(s, side, d, radius, cause);
   let chain = 0;
   for (const e of caught) {
     if (!s.enemies.includes(e)) continue;
     chain += 1;
     if (e.kind === 'bomber') {
       slay(s, e, cause, 'good', chain);
-      explode(s, side, e.d, radius, fresh);
+      explode(s, side, e.d, radius, fresh, follow);
     } else wound(s, e, 2, cause, 'good', chain);
   }
 }

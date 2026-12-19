@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 21,
+    "rules": 22,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,18 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 21,
-      "from": 20,
-      "reason": "Grow the number of visible, killable opponents in late waves. Make an aimed strike, counter or juggle break through larger groups and helmets as the tour advances. Keep ordinary kicks fast and protect the existing contact and special windows.",
-      "summary": {
-        "coins": [584, 612],
-        "end": [4769, 4648],
-        "levelSeconds": [[35.74166666666667], [34.733333333333334]],
-        "score": [645720, 635180]
-      },
+      "rules": 22,
+      "from": 21,
+      "reason": "Give Buttercup more automatic help as opposition grows. Put idle fridges and machines to work on the back rows, let clean attacks steer their strongest reactions, and preserve the player's chance to kick at close range.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 20,
+        "baselineRules": 21,
         "rows": 72,
         "outside": []
       }

@@ -201,7 +201,7 @@ const CORE = [
   {
     id: 'fridge',
     name: 'Falling Fridge',
-    blurb: 'Drops a fridge on the thickest part of the queue.',
+    blurb: 'Crushes the queue. Spits frozen fish at survivors.',
     apply: () => {},
   },
   {

@@ -155,6 +155,17 @@ export interface Gadget {
   next: number;
 }
 
+/** The cold storage door stays open until the last fish has landed. */
+export interface Freezer {
+  side: Side;
+  d: number;
+  land: number;
+  until: number;
+  ammo: number;
+  next: number;
+  shot?: { uid: number; at: number };
+}
+
 /** Something already falling from the sky, and where it lands. */
 export interface Strike {
   at: number;
@@ -163,6 +174,8 @@ export interface Strike {
   r: number;
   /** The second going-off of an explosion, which does not go off again. */
   echo: boolean;
+  /** A helper's explosion must leave the front row alone, even on the echo. */
+  cause: 'gadget' | 'blast';
 }
 
 /** A lane-clearing weapon the power meter arms. */
@@ -264,7 +277,14 @@ export type FuryEvent =
   | { type: 'special'; id: SpecialId; stage: 'ready' | 'fire' }
   | { type: 'detonation'; stage: 'launch' | 'land' }
   | { type: 'super'; weapon: SuperId; side: Side }
-  | { type: 'gadget'; id: GadgetId; side: Side; x: number; delay: number }
+  | {
+      type: 'gadget';
+      id: GadgetId;
+      side: Side;
+      x: number;
+      delay: number;
+      target?: number;
+    }
   | { type: 'trick'; id: TrickId; side: Side }
   | { type: 'rank'; grade: Rank; coins: number; hat: number | null }
   | { type: 'combo'; n: number }
@@ -412,6 +432,9 @@ export interface FuryState {
   meter: Power;
   perks: PerkId[];
   gadgets: Gadget[];
+  /** A planted kick directs the machines down that lane for one beat. */
+  orders?: { side: Side; until: number };
+  freezer?: Freezer;
   strikes: Strike[];
   /** Ways the current world has got worse. */
   muts: MutatorId[];

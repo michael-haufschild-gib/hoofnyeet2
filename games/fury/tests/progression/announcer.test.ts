@@ -62,18 +62,20 @@ void test('the seventh level teaches the gold arrow on entry and leaves later wa
   assert.equal(cards[1]?.minor, true);
 });
 
-void test('Curly Coil hits the farthest eligible foe and its offer promises a back row zap', () => {
+void test('Curly Coil hits the farthest visible foe and leaves the one still entering alone', () => {
   const s = furySim.create({ seed: 7 }, []);
   s.phase = 'wave';
   const close = marchingSheep(s, 1, 1);
-  const far = marchingSheep(s, 2, -1);
+  const far = marchingSheep(s, 1.55, -1);
+  const arriving = marchingSheep(s, 2, -1);
   s.gadgets.push({ id: 'coil', next: 0, level: 1 });
   stepGadgets(s);
   assert.deepEqual(
     s.enemies.map((e) => e.uid),
-    [close.uid],
+    [close.uid, arriving.uid],
   );
   assert.equal(s.events.find((e) => e.type === 'gadget')?.x, far.x);
+  assert.equal(s.events.find((e) => e.type === 'gadget')?.target, far.uid);
   assert.match(perkDef('coil').blurb, /back row/);
 });
 

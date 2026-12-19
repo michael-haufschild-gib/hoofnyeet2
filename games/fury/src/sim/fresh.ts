@@ -1,4 +1,5 @@
 import { gadgetsFor } from './gear/gadgets';
+import { withCrew } from './gear/crew';
 import { modsFor } from './gear/perks';
 import type { PerkId } from './types/perk-ids';
 import {
@@ -75,8 +76,8 @@ export function checkpointOf(s: FuryState): Checkpoint {
 /** A run standing at the top of a level, before any music has been cued. */
 export function blankFury(options: FuryOptions): FuryState {
   const from = options.resume ?? null;
-  const perks = from?.perks ?? options.perks ?? [];
   const stop = from?.stop ?? 0;
+  const perks = withCrew(from?.perks ?? options.perks ?? [], stop);
   const tally = from ? { ...from.tally, combo: 0 } : zeroTally();
   const mods = modsFor(perks);
   const tries = from?.tries ?? 0;
@@ -128,7 +129,7 @@ export function blankFury(options: FuryOptions): FuryState {
       copyAt: 0,
       stretch: 0,
     },
-    perks: [...perks],
+    perks,
     gadgets: gadgetsFor(perks),
     strikes: [],
     muts: mutatorsAt(options.seed, stop),

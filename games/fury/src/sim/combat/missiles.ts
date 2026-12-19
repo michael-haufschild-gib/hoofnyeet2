@@ -1,5 +1,6 @@
 import { deflects, explode, wound } from './blast';
 import { pressDamage } from './venue';
+import { visiblePrey } from '../gear/crew';
 import { bystander, jackpot, slay, unseat } from './slay';
 import { BLAST, DRIVE_SPAN, DRIVE_SPEED, STEP } from '../tuning';
 import type { Cause, Enemy, FuryState, Missile } from '../types/types';
@@ -11,8 +12,10 @@ const SPEEDS: Record<Missile['kind'], number> = {
   gas: 520,
 };
 
-function bowlable(e: Enemy, m: Missile) {
+function bowlable(s: FuryState, e: Enemy, m: Missile) {
   if (m.actor === 'gutterBall') return e.actor === 'pulletPin';
+  if (m.kind === 'gas' || m.cause === 'gadget')
+    return e.y < 130 && visiblePrey(s, e);
   if (bystander(e) || e.kind === 'shot') return false;
   return e.path.type !== 'arc' && e.y < 130;
 }
@@ -98,7 +101,7 @@ function advance(s: FuryState, m: Missile) {
   const from = m.d;
   m.d += SPEEDS[m.kind] * STEP;
   const inPath = s.enemies
-    .filter((e) => e.side === m.side && bowlable(e, m) && met(e, from, m.d))
+    .filter((e) => e.side === m.side && met(e, from, m.d) && bowlable(s, e, m))
     .sort((a, b) => a.d - b.d);
   for (const e of inPath) {
     if (!s.enemies.includes(e)) continue;

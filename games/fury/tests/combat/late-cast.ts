@@ -56,6 +56,8 @@ export function bossBout(stop: number, seed = 11, clock = 0) {
   s.time = clock * STEP;
   s.since = s.time;
   s.grid.zero += s.time;
+  // A translated checkpoint still owes each crew member its opening delay.
+  for (const hand of s.gadgets) hand.next += s.time;
   s.phase = 'wave';
   s.wave = WAVES - 1;
   for (let i = 0; i < 60; i += 1) {

@@ -21,6 +21,7 @@ import { draws } from './draws';
 import { blankFury, checkpointOf, sturdiness, type FuryOptions } from './fresh';
 import { awardFeats } from './gear/feats';
 import { installGadget, stepGadgets } from './gear/gadgets';
+import { recruitAt } from './gear/crew';
 import { mutatorsAt } from './gear/mutators';
 import { gradeLevel } from './gear/rank';
 import { twistChart } from './gear/twist';
@@ -31,7 +32,7 @@ import { advanceEntrant, stepWind } from './combat/venue';
 import { isSprung } from './content/venues';
 import { bossTrack, lapRate, trackBeat, type TrackId } from './chart/music';
 import { modsFor, perkOffer } from './gear/perks';
-import { isGadget } from './types/perk-ids';
+import { canTakePerk, isGadget } from './types/perk-ids';
 import {
   bossAt,
   overtime,
@@ -258,6 +259,8 @@ function stepBossPhase(s: FuryState) {
   }
   s.chart.length = 0;
   s.strikes.length = 0;
+  delete s.freezer;
+  delete s.orders;
   purge(s, 'perk');
   gradeLevel(s);
   awardFeats(s, true);
@@ -301,6 +304,11 @@ function stepClear(s: FuryState) {
 function stepTravel(s: FuryState) {
   if (!phaseOver(s, PHASE_TIME.travel)) return;
   s.stop += 1;
+  const recruit = recruitAt(s.stop);
+  if (recruit && canTakePerk(s.perks, recruit)) {
+    s.perks.push(recruit);
+    installGadget(s, recruit);
+  }
   s.wave = 0;
   s.news = [];
   s.pony.blackholeUsed = false;

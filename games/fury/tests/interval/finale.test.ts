@@ -172,18 +172,10 @@ void test('the verdict wings land on the lettering and keep both tips in view on
   }
 });
 
-void test('the cold arena stages its two large effects once in the approach and lands a synchronous knockout', async (t) => {
-  const { stage, art, find } = await knockoutStage(t, true);
+void test('a ready arena mounts both large effects synchronously once and keeps the same trophy across a knockout', async (t) => {
+  const { stage, art, find } = await knockoutStage(t, false);
   const atomic = new ChainReaction(stage, art);
-  assert.deepEqual(
-    [art.ready(SHOE_SHEET), art.ready(FALLOUT_SHEET)],
-    [false, false],
-  );
-  assert.equal(stage.fight.getChildByLabel('winged horseshoe', true), null);
-  assert.equal(stage.decor.getChildByLabel('ground zero', true), null);
-  const warm = () =>
-    Promise.all([stage.prepareFinale(art), atomic.prepare(art)]);
-  await Promise.all([warm(), warm()]);
+  assert.equal(atomic.onStage, false);
   assert.deepEqual([art.seraph(0).width, art.fallout(0).width], [288, 472]);
   const hero = find('winged horseshoe');
   assert.equal(stage.decor.getChildrenByLabel('ground zero', true).length, 1);
@@ -195,13 +187,13 @@ void test('the cold arena stages its two large effects once in the approach and 
   stage.closeUp(114, -86, 0);
   stage.frame(0.45, 0);
   assert.deepEqual([stage.scene.visible, hero.visible], [false, true]);
-  await warm();
+  stage.frame(1.2, 0);
   assert.equal(find('winged horseshoe'), hero);
 });
 
 void test('a trophy arriving during the last blow cannot hide the arena halfway through the knockout', async (t) => {
   const { stage, paper, art } = await knockoutStage(t, true);
-  const arriving = stage.prepareFinale(art);
+  const arriving = art.load(SHOE_SHEET);
   stage.closeUp(114, -86, 0);
   await arriving;
   stage.frame(0.45, 0);
@@ -214,8 +206,7 @@ void test('a trophy arriving during the last blow cannot hide the arena halfway 
 
 void test('an Again while both sheets download keeps the art without mounting it on the retired stage', async (t) => {
   const { stage, art } = await knockoutStage(t, true);
-  const atomic = new ChainReaction(stage, art);
-  const pending = Promise.all([stage.prepareFinale(art), atomic.prepare(art)]);
+  const pending = Promise.all([art.load(SHOE_SHEET), art.load(FALLOUT_SHEET)]);
   stage.dispose();
   await pending;
   assert.deepEqual(

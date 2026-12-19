@@ -101,7 +101,12 @@ const FILES = 'render:files';
 // A full four MiB transfer on the next frame after a draw can miss a
 // phone's refresh. Give first binds their own frame and stage a MiB at
 // a time on spare ones. A larger source must travel alone.
-const FILE_BATCH = 1024 * 1024;
+const MIB = 1024 * 1024;
+const FILE_BATCH = MIB;
+// Two live stages can add four 4 MiB targets and two backdrop-sized first
+// binds. Even with those targets reported, preserve room for fresh draws.
+const CROSSFADE_RESERVE = 28 * MIB;
+const DRAW_RESERVE = 8 * MIB;
 
 /** Every picture of a catalog, by id, and metered loose files. */
 export class PictureBank<Id extends string, G extends string> {
@@ -260,12 +265,17 @@ export class PictureBank<Id extends string, G extends string> {
   }
 
   /** Under the loader, close each phone decode before later files can pile up. */
-  prime(texture: Texture, renderer: WebGLRenderer) {
+  prime(texture: Texture, renderer: WebGLRenderer, overlap?: 'crossfade') {
     const source = texture.source;
     if (!(source instanceof FileImage) || !source.uploaded) return;
     const file = this.loose.get(source);
-    if (file && file.pixels + this.budget.used('gpu') <= this.budget.caps.gpu)
-      renderer.texture.initSource(source);
+    if (!file) return;
+    const limit = this.budget.caps.gpu;
+    const used = this.budget.used('gpu');
+    const bill = overlap
+      ? Math.max(this.gpu + CROSSFADE_RESERVE, used + DRAW_RESERVE)
+      : used;
+    if (bill + file.pixels <= limit) renderer.texture.initSource(source);
   }
 
   /** The stable texture of picture `id`; throws an [AGENT FIX] Error for an id that is no picture. */

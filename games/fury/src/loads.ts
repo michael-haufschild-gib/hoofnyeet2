@@ -1,15 +1,55 @@
 import type { FuryAudio } from './audio/audio';
-import { openingSounds, fightSounds, specialSounds } from './audio/stream';
-import { bossTrack } from './sim/chart/music';
 import { realmAt } from './sim/content/realms';
-import type { FuryEvent, FuryState } from './sim/types/types';
+import { blankFury, checkpointOf } from './sim/fresh';
+import { GADGETS, PERK_IDS } from './sim/types/perk-ids';
+import { ENCORES } from './sim/types/special';
+import type { FuryState } from './sim/types/types';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
-import { prepareEncores } from './view/encores/company';
 import { LOOT_ART } from './view/gear/loot';
-import { fightPictures } from './view/pictures';
+import { FALLOUT_SHEET, SHOE_SHEET, fightPictures } from './view/pictures';
+import { costumePath } from './view/players/program';
 
-/** The loads belonging to a single level. Again keeps the art and sound banks but starts a fresh set of observers. */
+// A long boss fight can cycle every special. Rerolls and promotions can expose
+// other gear before the next trip, and any of the prizes can fly out at K.O.
+const PRIZES = [
+  BANNER_PILOT,
+  '/arcade/honours.webp',
+  FALLOUT_SHEET,
+  SHOE_SHEET,
+  ...ENCORES.map(costumePath),
+  ...LOOT_ART,
+];
+
+/** Claim every file synchronously so a title or perk preview can safely let go. */
+export async function prepareFight(
+  art: FuryArt,
+  audio: FuryAudio,
+  s: FuryState,
+  when: 'all' | 'travel' = 'all',
+) {
+  await Promise.all([
+    audio.prepareLevel(s),
+    art.prepareCommon(s),
+    art.prints.prepare(s.stop),
+    art.prepareStop(s.route, s.stop, undefined, when),
+    art.prepareOutfit([...PERK_IDS, ...GADGETS]),
+    ...PRIZES.map((path) => art.load(path)),
+    ...fightPictures(s).map((path) => art.load(path)),
+  ]);
+}
+
+/** The player has banked the choice. Include the incoming recruit, route and new weapon unlocks. */
+export function prepareTrip(art: FuryArt, audio: FuryAudio, s: FuryState) {
+  const next = blankFury({
+    seed: s.seed,
+    route: s.route,
+    resume: checkpointOf(s, 'next'),
+  });
+  return prepareFight(art, audio, next, 'travel');
+}
+
+/** Only the next stop may load after control. Its failures belong to this session. */
 export class FuryLoads {
   readonly art: FuryArt;
   readonly audio: FuryAudio;
@@ -23,50 +63,15 @@ export class FuryLoads {
     this.audio = audio;
   }
 
-  /** Reuse the active loops on Again. A failed first load gets another chance. */
-  enter(s: FuryState) {
+  /** The first stop is ready on Play. A traveling level crosses only after the same check. */
+  enter() {
     this.lastFailedLoad = null;
-    const { music } = realmAt(s.route, s.stop);
-    this.audio.pin([music, bossTrack(s.stop)]);
-    this.track(
-      this.audio.load(this.audio.failures.size ? openingSounds(s) : [music]),
-    );
   }
 
-  /** Queue the boss and current combat before the optional trophy art. */
-  fight(s: FuryState) {
-    this.track(this.audio.reserve(bossTrack(s.stop)));
-    this.track(this.audio.load(fightSounds(s)));
-    this.track(prepareEncores(this.art, s));
-    for (const path of fightPictures(s)) this.track(this.art.load(path));
-    this.track(this.art.load(BANNER_PILOT));
-    for (const path of LOOT_ART) this.track(this.art.load(path));
-  }
-
-  /** The fading painting still borrows its old cast. Let them leave before we decode the next one. */
-  nextTrip({ route, stop }: FuryState) {
-    this.art.keepTrip(route, stop);
-    this.track(this.art.prepareStop(route, stop + 1));
-  }
-
-  /** Bring the next special and the next field in while their predecessors are still on stage. */
-  anticipate(s: FuryState, ev: FuryEvent) {
-    if ((ev.type === 'phase' && ev.phase === 'pick') || ev.type === 'reroll')
-      this.track(this.art.prepareOutfit(s.perks.concat(s.offer)));
-    if (ev.type === 'special') {
-      this.track(prepareEncores(this.art, s));
-      this.track(this.audio.load(specialSounds(s)));
-    }
-    if (ev.type === 'music' && ev.track === bossTrack(s.stop))
-      this.track(this.audio.reserve(realmAt(s.route, s.stop + 1).music));
-    if (ev.type !== 'phase') return;
-    if (ev.phase === 'wave' && s.wave === 0)
-      this.track(this.audio.load([bossTrack(s.stop)]));
-    if (ev.phase === 'travel') {
-      const next = realmAt(s.route, s.stop + 1).music;
-      this.audio.pin([bossTrack(s.stop), next]);
-      this.track(this.audio.load(openingSounds(s, s.stop + 1)));
-    }
+  /** The perk panel can hide most of the trip without competing with a single kick. */
+  anticipate({ route, stop }: FuryState) {
+    this.track(this.audio.reserve(realmAt(route, stop + 1).music));
+    this.track(this.art.reserveStop(route, stop + 1));
   }
 
   /** Settles once every load the level has started has finished. */

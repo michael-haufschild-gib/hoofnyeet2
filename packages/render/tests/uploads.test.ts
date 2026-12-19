@@ -221,3 +221,41 @@ void test('a phone binds opening files under the loader, keeps the full first po
   assert.deepEqual(memory(), [0, 0]);
   host.dispose();
 });
+
+void test('a phone crossfade stages the incoming sky and leaves room for two stages until the outgoing sky is released', async () => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 40 * MB },
+  });
+  const { host, budget } = rig;
+  const stage: typeof host.trackPicture = (picture, url, files) =>
+    host.uploads.stageOpening(picture, url, files, 'crossfade');
+  const old = await filePicture(
+    rig,
+    '/sunset.webp',
+    1536,
+    1024,
+    host.uploads.stageOpening,
+  );
+  const sky = await filePicture(rig, '/night.webp', 1536, 1024, stage);
+  const actor = await filePicture(rig, '/sheep.webp', 512, 512, stage);
+  assert.equal(sky.files.bitmap('/night.webp'), null);
+  assert.equal(actor.files.bitmap('/sheep.webp')?.height, 512);
+  assert.deepEqual(
+    [budget.used('gpu'), budget.used('imageCopies')],
+    [12 * MB, MB + 24],
+  );
+  old.release();
+  budget.hold('live targets', 'gpu', 26 * MB);
+  const late = await filePicture(rig, '/goal.webp', 256, 512, stage);
+  assert.equal(late.files.bitmap('/goal.webp')?.width, 256);
+  budget.release('live targets');
+  const first = new Sprite(actor.texture);
+  host.stage.addChild(first);
+  host.render();
+  assert.equal(actor.files.bitmap('/sheep.webp'), null);
+  first.destroy();
+  for (const file of [sky, actor, late]) file.release();
+  assert.deepEqual([budget.used('gpu'), budget.used('imageCopies')], [0, 0]);
+  host.dispose();
+});

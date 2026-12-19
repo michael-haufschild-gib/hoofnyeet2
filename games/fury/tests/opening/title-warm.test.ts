@@ -4,7 +4,7 @@ import { setImmediate } from 'node:timers/promises';
 import { LOAD_POLICY } from '../../../../packages/assets/src/index';
 import { DEVICE_BUDGETS } from '../../../../packages/core/src/index';
 import { FakeLifecycle } from '../../../../packages/testkit/src/index';
-import { FuryLoads } from '../../src/loads';
+import { prepareFight } from '../../src/loads';
 import { FuryPreview } from '../../src/preview';
 import { createFury } from '../../src/sim/sim';
 import { prepareFury } from '../../src/view/context';
@@ -67,10 +67,11 @@ void test('a painted Farm title retains its theme and transfers every opening fi
   try {
     assert.equal(art.ready(SKY), true);
     assert.deepEqual(held('barn-burner', 'farm', 'kick'), ['farm', 'kick']);
-    assert.deepEqual(requests, cold);
+    assert.deepEqual(requests.slice(0, cold.length), cold);
+    assert.equal(requests.includes('/audio/boss-act1.mp3'), true);
     assert.equal(
       unpack.mock.callCount(),
-      cold.filter((path) => path.endsWith('.mp3')).length - 2,
+      requests.filter((path) => path.endsWith('.mp3')).length - 2,
     );
     assert.equal(new Set(requests).size, requests.length);
   } finally {
@@ -148,7 +149,9 @@ void test('a muted mobile title keeps only the click and leaves room for its in-
   assert.ok(audio.files.cpuBytes < DEVICE_BUDGETS.mobile.imageCopies);
   preview.clear();
   leave();
-  assert.equal(audio.files.cpuBytes, 0);
+  assert.equal(audio.files.cpuBytesOf('image'), 0);
+  assert.equal(audio.files.encoded('/audio/hay-bubble.mp3')?.byteLength, 192);
+  assert.equal(audio.files.cpuBytes, 192);
 });
 
 void test('a broken picture while browsing makes a fresh request on Play and leaves no failed claim behind', async (t) => {
@@ -234,28 +237,12 @@ void test('switching title routes and muting during a shared request still gives
   const { art } = await play;
   const state = createFury(FARM);
   try {
-    const first = new FuryLoads(art, audio);
-    first.enter(state);
-    first.fight(state);
-    first.nextTrip(state);
-    first.dispose();
-    const again = new FuryLoads(art, audio);
-    again.enter(state);
-    again.fight(state);
-    again.nextTrip(state);
-    await again.idle();
-    const settled = requests.length;
-    assert.equal(again.lastFailedLoad, null);
+    const settled = requests.slice();
+    await prepareFight(art, audio, state);
+    await prepareFight(art, audio, state);
+    assert.deepEqual(requests, settled);
     assert.equal(requests.filter((path) => path === TORSO).length, 1);
-    const third = new FuryLoads(art, audio);
-    third.enter(state);
-    third.fight(state);
-    third.nextTrip(state);
-    await third.idle();
-    assert.equal(requests.length, settled);
     assert.equal(art.ready(TORSO), true);
-    third.dispose();
-    again.dispose();
   } finally {
     art.dispose();
   }

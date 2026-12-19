@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
 import { mutatorDef } from '../../src/sim/gear/mutators';
 import { createFury } from '../../src/sim/sim';
@@ -176,14 +177,20 @@ test('a fully equipped pony can read each perk and its machine rank while the le
   expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([]);
 });
 
-test('a stalled honey jar and missing feather leave the paused gear plates readable from launch and recover independently', async ({
+test('a delayed honey jar holds Continue at the loader and the first pause shows both gear illustrations', async ({
   page,
+  context,
 }) => {
   const run = createFury({
     seed: 11,
     perks: ['piano', 'coil', 'honey', 'feather'],
   }).checkpoint;
   run.stop = 4;
+  await page.setViewportSize({ width: 320, height: 568 });
+  await prepare(context, {
+    save: { tutorialDone: true, run },
+    boot: { seed: 11, hold: true },
+  });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   let deliver: () => void = () => {
@@ -192,55 +199,49 @@ test('a stalled honey jar and missing feather leave the paused gear plates reada
   const wait = new Promise<void>((resolve) => {
     deliver = resolve;
   });
-  await page.route(
-    (url) => url.pathname === '/arcade/gear/honey.webp',
-    async (route) => {
-      await wait;
-      await route.continue();
-    },
-  );
-  await page.route(
-    (url) => url.pathname === '/arcade/gear/feather.webp',
-    (route) => route.fulfill({ status: 404 }),
-  );
+  const blocked = (url: URL) => url.pathname === '/arcade/gear/honey.webp';
+  let requested = false;
+  await page.route(blocked, async (route) => {
+    requested = true;
+    await wait;
+    await route.continue();
+  });
   try {
-    await keepKicking(page, run);
-    await page.locator('.fury-pause').click();
-    const preview = page.locator('.fury-pockets');
-    await expect(preview.locator('[data-page="bridle"]')).toBeVisible();
-    await preview.click();
-    const gear = page.locator('.fury-inventory');
-    const feather = gear.locator('[data-page="bridle"]');
-    const honey = gear.locator('[data-page="saddlebag"][data-column="2"]');
-    await expect(feather.locator('img')).toHaveJSProperty('complete', true);
-    await expect(feather.locator('img')).toHaveJSProperty('naturalWidth', 0);
-    for (const icon of [feather, honey]) {
-      await expect(icon).toBeVisible();
-      await expect(icon.locator('img')).toBeHidden();
-      const plate = await icon.evaluate((node) => {
-        const style = getComputedStyle(node, '::before');
-        return {
-          sheet: style.backgroundImage,
-          visible: style.visibility,
-          width: parseFloat(style.width),
-        };
-      });
-      expect(plate.visible).toBe('visible');
-      expect(plate.width).toBeGreaterThan(20);
-      expect(plate.sheet).toContain(
-        icon === honey ? '/saddlebag.webp' : '/bridle.webp',
-      );
-    }
-    deliver();
-    await expect(honey.locator('img')).toBeVisible();
-    await expect(feather.locator('img')).toBeHidden();
-    await page.keyboard.press('Escape');
-    await page.locator('.fury-paused .fury-play').click();
-    await runPlaying(page);
-    await seekTick(page, 200);
-    expect((await furyState(page)).phase).toBe('wave');
-    expect(errors).toEqual([]);
+    await page.goto('/');
+    await page.getByRole('button', { name: /Keep kicking/ }).click();
+    await expect.poll(() => requested).toBe(true);
+    await expect(page.getByText('Sharpening hooves…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
   } finally {
     deliver();
   }
+  await runPlaying(page);
+  expect((await furyState(page)).step).toBe(0);
+  await page.locator('.fury-pause').click();
+  const preview = page.locator('.fury-pockets');
+  await expect(preview.locator('[data-page="bridle"]')).toBeVisible();
+  await preview.click();
+  const gear = page.locator('.fury-inventory');
+  const feather = gear.locator('[data-page="bridle"]');
+  const honey = gear.locator('[data-page="saddlebag"][data-column="2"]');
+  for (const [icon, name] of [
+    [feather, 'bridle'],
+    [honey, 'saddlebag'],
+  ] as const) {
+    await expect(icon).toBeVisible();
+    await expect(icon.locator('img')).toBeVisible();
+    await expect(icon.locator('img')).toHaveJSProperty('naturalWidth', 160);
+    const plate = await icon.evaluate(
+      (node) => getComputedStyle(node, '::before').backgroundImage,
+    );
+    expect(plate).toContain(
+      readFileSync('public/arcade/cast/' + name + '.webp', 'base64'),
+    );
+  }
+  await page.keyboard.press('Escape');
+  await page.locator('.fury-paused .fury-play').click();
+  await runPlaying(page);
+  await seekTick(page, 200);
+  expect((await furyState(page)).phase).toBe('wave');
+  expect(errors).toEqual([]);
 });

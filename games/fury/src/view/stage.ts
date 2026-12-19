@@ -174,20 +174,6 @@ export class FuryStage {
     this.fight.addChildAt(this.shoe, this.fight.getChildIndex(this.shade));
   }
 
-  /** Set up the trophy during the approach, never half way through a knockout or on a retired stage. */
-  async prepareFinale(art: FuryArt) {
-    if (this.shoe) return;
-    await art.load(SHOE_SHEET);
-    if (
-      this.fight.destroyed ||
-      this.closingAge < 1.5 ||
-      this.shoe ||
-      !art.ready(SHOE_SHEET)
-    )
-      return;
-    this.mountShoe(art);
-  }
-
   /** Reserve the original depth even when a rail guest leaves during the knockout. */
   finishSpecial(view: Container) {
     if (this.solo || !this.shoe) return;

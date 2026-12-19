@@ -11,6 +11,8 @@ import {
   startRun,
 } from './fury-fixtures';
 import { turnPhone } from './fury-probes';
+import { levelSounds } from '../../src/audio/stream';
+import { createFury } from '../../src/sim/sim';
 
 /** Lose WebGL mid-fight and make the first repair fail, forcing the host onto a fresh canvas. */
 async function replaceCanvas(page: Page) {
@@ -121,8 +123,10 @@ test('on a phone the opening fight keeps picture copies within 32 MiB through a 
   expect(loaded.bytes).toBeLessThanOrEqual(loaded.cap);
   expect(loaded.charged).toBe(loaded.bytes);
   expect(loaded.sounds).toBe(
-    statSync('public/audio/farm.mp3').size +
-      statSync('public/audio/boss-act1.mp3').size,
+    levelSounds(createFury({ seed: 11 })).reduce(
+      (bytes, id) => bytes + statSync('public/audio/' + id + '.mp3').size,
+      0,
+    ),
   );
   expect(loaded.total).toBe(loaded.charged + loaded.sounds);
   await replaceCanvas(page);

@@ -9,7 +9,7 @@ import {
 import { soundHall, openingRoom } from './sound-room';
 import type { AudioId } from '../../src/audio/ids';
 import { createFury } from '../../src/sim/sim';
-import { FuryLoads } from '../../src/loads';
+import { FuryLoads, prepareTrip } from '../../src/loads';
 import { prepareFury } from '../../src/view/context';
 import { Loadout } from '../../src/view/gear/loadout';
 import { standsLayout } from '../controls/stand-fixture';
@@ -158,8 +158,8 @@ void test('closing the device with a decoder backlog cancels every waiting decod
   assert.equal(audio.failures.size, 0);
 });
 
-void test('a muted opening keeps the field and kicks, reserves the boss until wave one and reloads neither on Again', async (t) => {
-  const { audio, requests, held } = await openingRoom(t);
+void test('a muted opening holds both loops and the funeral before control and reserves the next field only at the perk screen', async (t) => {
+  const { audio, requests, held } = await openingRoom(t, 128);
   audio.setMix({ music: false, effects: false });
   const leave = audio.menu.open(new FakeLifecycle());
   await setImmediate();
@@ -171,42 +171,21 @@ void test('a muted opening keeps the field and kicks, reserves the boss until wa
   try {
     assert.equal(requests[1], '/audio/farm.mp3');
     const cast: AudioId[] = ['farm', 'kick', 'boss-act1', 'candy', 'lose'];
-    assert.deepEqual(held(...cast), ['farm', 'kick']);
-    assert.equal(requests.includes('/audio/boss-act1.mp3'), false);
-    const loads = new FuryLoads(art, audio);
-    loads.enter(s);
-    loads.fight(s);
-    loads.nextTrip(s);
-    await loads.idle();
-    assert.ok(requests.includes('/audio/boss-act1.mp3'));
-    assert.deepEqual(held(...cast), ['farm', 'kick', 'lose']);
-    loads.anticipate(s, { type: 'phase', phase: 'wave' });
-    await loads.idle();
     assert.deepEqual(held(...cast), ['farm', 'kick', 'boss-act1', 'lose']);
-    assert.equal(loads.lastFailedLoad, null);
-    loads.dispose();
     const count = requests.length;
-    const again = new FuryLoads(art, audio);
-    again.enter(s);
-    again.fight(s);
-    again.nextTrip(s);
-    again.anticipate(s, { type: 'phase', phase: 'wave' });
-    await again.idle();
+    const loads = new FuryLoads(art, audio);
+    loads.enter();
+    await loads.idle();
     assert.equal(requests.length, count);
-    assert.equal(again.lastFailedLoad, null);
-    again.anticipate(s, {
-      type: 'music',
-      track: 'boss-act1',
-      rate: 1,
-      zero: 0,
-    });
-    await again.idle();
-    assert.equal(requests.at(-1), '/audio/candy.mp3');
+    loads.anticipate(s);
+    await loads.idle();
+    assert.equal(loads.lastFailedLoad, null);
+    assert.equal(requests.filter((p) => p === '/audio/candy.mp3').length, 1);
     assert.deepEqual(held(...cast), ['farm', 'kick', 'boss-act1', 'lose']);
-    again.anticipate(s, { type: 'phase', phase: 'travel' });
-    await again.idle();
+    await prepareTrip(art, audio, s);
     assert.deepEqual(held(...cast), ['kick', 'boss-act1', 'candy', 'lose']);
-    again.dispose();
+    assert.equal(requests.filter((p) => p === '/audio/candy.mp3').length, 1);
+    loads.dispose();
   } finally {
     art.dispose();
   }
@@ -226,7 +205,7 @@ void test('a late background failure after quitting cannot replace a fresh level
   assert.equal(loads.lastFailedLoad, broken);
 });
 
-void test('an equipped feather arriving after control uses its fitted plate then replaces that one icon without refetching', async (t) => {
+void test('a held feather delays control and draws its final icon on the very first frame from one request', async (t) => {
   const { audio, requests } = await openingRoom(t);
   const path = '/arcade/gear/feather.webp';
   let resume: () => void = () => {
@@ -237,42 +216,40 @@ void test('an equipped feather arriving after control uses its fitted plate then
   });
   const request = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const reply = await request(url);
     if (url === path) await wait;
-    return request(url);
+    return reply;
   });
   const resumeRun = createFury({
     seed: 11,
     perks: ['piano', 'honey', 'coil', 'feather'],
   }).checkpoint;
   const options = { seed: 11, resume: resumeRun };
-  const level = prepareFury(audio, options);
-  const result = await Promise.race([level, setImmediate()]);
-  if (!result) {
+  let opened = false;
+  const level = prepareFury(audio, options).then((kit) => {
+    opened = true;
+    return kit;
+  });
+  try {
+    await setImmediate();
+    assert.equal(requests.includes(path), true);
+    assert.equal(opened, false);
+  } finally {
     resume();
-    (await level).art.dispose();
-    assert.fail('An optional icon held up launch');
   }
-  const { art } = result;
+  const { art } = await level;
   const loadout = new Loadout(art);
   try {
     const s = createFury(options);
-    const layout = standsLayout(1280, 720);
-    loadout.update(s, layout, 0);
+    loadout.update(s, standsLayout(1280, 720), 0);
     const icon = loadout.view.children[1];
     assert.ok(icon && 'texture' in icon);
-    assert.equal(art.ready(path), false);
     assert.ok(art.cutout('bridle', 3).width > 1);
-    assert.equal(icon.texture, art.cutout('bridle', 3));
-    for (const id of ['piano', 'honey', 'coil'])
-      assert.equal(art.ready('/arcade/gear/' + id + '.webp'), true);
-    const loaded = art.load(path);
-    resume();
-    await loaded;
-    loadout.update(s, layout, 0);
     assert.equal(icon.texture, art.get(path));
+    for (const id of resumeRun.perks)
+      assert.equal(art.ready('/arcade/gear/' + id + '.webp'), true);
     assert.equal(requests.filter((url) => url === path).length, 1);
   } finally {
-    resume();
     loadout.view.destroy({ children: true });
     art.dispose();
   }
@@ -296,7 +273,10 @@ void test('the opening registers each sheet once before control and releases clo
     assert.equal(names.has(sky), true);
     assert.equal(
       names.size,
-      requests.filter((path) => path.endsWith('.webp')).length,
+      requests.filter(
+        (path) =>
+          path.endsWith('.webp') && !path.startsWith('/arcade/curtain-'),
+      ).length,
     );
     assert.equal(await art.load(sky), art.get(sky));
     assert.equal(requests.filter((path) => path === sky).length, 1);

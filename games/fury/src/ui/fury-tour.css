@@ -2,7 +2,8 @@
   grid-row: span 2;
   width: 2.6rem;
   height: 2.6rem;
-  background: url('/arcade/arcade-icons.webp') no-repeat 0 0 / 300% 300%;
+  background: var(--paper-badges, url('/arcade/arcade-icons.webp')) no-repeat 0
+    0 / 300% 300%;
 }
 
 .fury-feat-1 {

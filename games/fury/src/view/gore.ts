@@ -91,11 +91,8 @@ export class Gore {
     floor.addChild(this.stains.view);
   }
 
-  /** Falling back to sprite flight is safe, so the fight can start before Rapier arrives. */
-  async prepare() {
-    if (this.physics !== null) return;
-    const loader = await physics.loadPhysics();
-    if (this.scope.disposed) return;
+  /** Contact warming belongs to the stage. The physics module already belongs to the page. */
+  prepare(loader: physics.PhysicsLoader) {
     this.physics = loader;
     const cancel = loader.warmContacts();
     if (cancel) this.scope.onDispose(cancel);

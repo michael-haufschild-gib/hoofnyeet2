@@ -1,5 +1,6 @@
 import { nextSpecial } from '../sim/combat/charge';
 import { pickSuper, SUPERS } from '../sim/combat/supers';
+import { bossTrack } from '../sim/chart/music';
 import { bossAct, isSolarBoss, type BossActor } from '../sim/content/bosses';
 import { bossAmmo, bossAt, plusOneAt, realmAt } from '../sim/content/realms';
 import type { ActorId } from '../sim/content/roster';
@@ -15,8 +16,7 @@ import type { FurySfx } from './sfx';
 
 type Clips = readonly FurySfx[];
 
-// Both legs work in the intro. The face, paws, taps and first hit must
-// sound even while the first optional recording is still downloading.
+// The selected route's title preview starts with the first touch and impact.
 const CONTACT: Clips = [
   'flap',
   'kick',
@@ -90,22 +90,13 @@ const SPECIAL: Record<SpecialId, Clips> = {
   orbital: ['peck-it', 'forecast', 'world-cracks', 'shellshock'],
 };
 
-function attack(s: FuryState, ahead: number): FurySfx[] {
-  const id = nextSpecial(s, ahead);
-  return [SPECIAL_RECORDING[id], ...SPECIAL[id]];
-}
-
-/** Keep the same three moves in reserve as the outfit pages, including after a refund. */
-export function specialSounds(s: FuryState): FurySfx[] {
-  return [...attack(s, 0), ...attack(s, 1), ...attack(s, 2), ...attack(s, 3)];
-}
-
-/** A saved move may fire on the first wave tick. Queue the field loop first so it has the whole opening to decode. */
+/** The opening the title can preview. A banked move may fire on the first wave tick. */
 export function openingSounds(s: FuryState, stop = s.stop): AudioId[] {
   const { music, cast, shot } = realmAt(s.route, stop);
   const actors = [...Object.values(cast).flat(), shot];
   const gear = withCrew(s.perks, stop).flatMap((id) => EQUIPPED[id] ?? []);
   if (venueAt(s.route, stop).level === 16) gear.push('gas-spring');
+  const move = nextSpecial(s);
   const weapon = s.meter.armed ? s.meter.weapon : pickSuper(stop, 0);
   return [
     ...new Set<AudioId>([
@@ -113,7 +104,8 @@ export function openingSounds(s: FuryState, stop = s.stop): AudioId[] {
       ...CONTACT,
       ...actors.flatMap((id) => CAST[id] ?? []),
       ...venueSounds(s, stop),
-      ...attack(s, 0),
+      SPECIAL_RECORDING[move],
+      ...SPECIAL[move],
       ...AUTO[weapon],
       ...gear,
     ]),
@@ -210,8 +202,8 @@ function headliner(actor: BossActor) {
   return clips;
 }
 
-/** Everything the rest of this stop can play, including returning guests and their own ammunition. */
-export function fightSounds(s: FuryState): FurySfx[] {
+/** Field and boss loops, both casts and every move. Boss escorts can repeat until any encore comes up. */
+export function levelSounds(s: FuryState): AudioId[] {
   const { route, stop } = s;
   const farm: Clips =
     venueAt(route, stop).level === 1
@@ -221,10 +213,14 @@ export function fightSounds(s: FuryState): FurySfx[] {
   const guest = plusOneAt(route, stop);
   const weapons = SUPERS.slice(0, stop + 1).flatMap(({ id }) => AUTO[id]);
   return [
-    ...new Set([
+    ...new Set<AudioId>([
+      realmAt(route, stop).music,
+      bossTrack(stop),
+      ...openingSounds(s),
       ...FIGHT,
       ...farm,
-      ...specialSounds(s),
+      ...Object.values(SPECIAL_RECORDING),
+      ...Object.values(SPECIAL).flat(),
       ...weapons,
       ...interval(stop),
       ...headliner(host.actor),

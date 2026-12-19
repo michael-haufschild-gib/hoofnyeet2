@@ -1,3 +1,5 @@
+import { PaperPicture } from './paper/pictures';
+import { useContext } from 'react';
 import { outfitCell } from '../content/outfit';
 import { promotionCell } from '../content/promotions';
 import { isGadget, type PerkId } from '../sim/types/perk-ids';
@@ -103,6 +105,7 @@ function Rain() {
 
 /** A silent sideshow on each of the three opening tickets. */
 function Demo({ id }: { id: Demonstration }) {
+  const picture = useContext(PaperPicture);
   return (
     <span className="fury-demo" data-act={id} aria-hidden="true">
       <svg
@@ -122,13 +125,18 @@ function Demo({ id }: { id: Demonstration }) {
         {id === 'frog' && <Rain />}
       </svg>
       <img
-        src={'/arcade/gear/' + id + '.webp'}
+        src={picture('/arcade/gear/' + id + '.webp')}
         alt=""
         width={160}
         height={160}
       />
       {id === 'frog' && (
-        <img src="/arcade/gear/frog.webp" alt="" width={160} height={160} />
+        <img
+          src={picture('/arcade/gear/frog.webp')}
+          alt=""
+          width={160}
+          height={160}
+        />
       )}
     </span>
   );
@@ -146,6 +154,7 @@ export function PrizePicture({
   level: number;
   loading?: 'lazy';
 }) {
+  const picture = useContext(PaperPicture);
   if (opening && (perk === 'pinball' || perk === 'rubber' || perk === 'frog'))
     return <Demo id={perk} />;
   const [page, cell] =
@@ -163,7 +172,7 @@ export function PrizePicture({
       {page !== 'promotions' && (
         <img
           key={perk}
-          src={'/arcade/gear/' + perk + '.webp'}
+          src={picture('/arcade/gear/' + perk + '.webp')}
           alt=""
           width={96}
           height={96}

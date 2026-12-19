@@ -16,6 +16,7 @@ import {
   type FuryKit,
   type FuryTypes,
   prepareFury,
+  prepareTrip,
 } from '../game';
 import { FURY_SAVE, type FurySave } from '../save/save';
 import type { FuryState } from '../sim/types/types';
@@ -154,7 +155,8 @@ async function begin(
   const match: FuryMatch = {
     run,
     replacing: plan.replacing,
-    onward: ({ route, stop, perks }) => art.prepareStop(route, stop + 1, perks),
+    picture: art.prints.get,
+    onward: (state) => prepareTrip(art, audio, state),
   };
   show({ kind: 'run', plan, match });
 }

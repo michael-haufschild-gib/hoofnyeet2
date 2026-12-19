@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { createFury } from '../../../src/sim/sim';
 import {
@@ -275,7 +276,7 @@ for (const mk of [2, 3]) {
       await plate.evaluate(
         (icon) => getComputedStyle(icon, '::before').backgroundImage,
       ),
-    ).toContain('/arcade/cast/promotions.webp');
+    ).toContain(readFileSync('public/arcade/cast/promotions.webp', 'base64'));
     await expect(goose).toContainText(
       mk === 2 ? '24 → 18 beats' : '18 → 12 beats',
     );

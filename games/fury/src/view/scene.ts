@@ -40,7 +40,6 @@ export class FuryScene implements Presenter<Drawn> {
   private readonly follows: boolean;
   private size: Layout;
   private stepped = 0;
-  private untilStream = 0;
 
   /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
   constructor(ctx: ViewContext<RenderHost>, kit: FuryKit, follows: boolean) {
@@ -79,8 +78,6 @@ export class FuryScene implements Presenter<Drawn> {
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
     this.kit.session?.update(live, f.renderTime, dt, f.preview);
-    if (!f.paused && this.untilStream > 0 && --this.untilStream === 0)
-      this.kit.session?.stream(live);
   }
 
   /** The middle of the bus ride leaves the perk choice and the new ground print separate. */
@@ -107,14 +104,15 @@ export class FuryScene implements Presenter<Drawn> {
 
   /** A level starts at `s`: the music waits for the new time, and the views are built fresh. */
   private begin(s: FuryState): void {
-    this.kit.session?.dispose();
+    if (this.kit.session) {
+      this.kit.session.dispose();
+      // Restart can interrupt a crossfade before it retires the outgoing cast.
+      this.kit.art.keepTrip(s.route, s.stop);
+    }
     this.stepped = 0;
     this.kit.audio.music.restart();
-    const { art, audio } = this.kit;
-    const kit = { art, audio, cues: this.cues };
+    const { art, audio, physics } = this.kit;
+    const kit = { art, audio, physics, cues: this.cues };
     this.kit.session = new FurySession(this.render, this.size, kit, s);
-    // The pump draws after frame() returns. A held run instead waits for assets before advancing.
-    if (this.follows) this.untilStream = 2;
-    else this.kit.session.stream(s);
   }
 }

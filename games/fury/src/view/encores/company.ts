@@ -15,7 +15,6 @@ import {
 } from '../../sim/types/special';
 import type { FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
-import { encorePictures } from '../pictures';
 import { costumePath } from '../players/program';
 import type { Show } from '../show';
 import { HolyCow } from './bovine';
@@ -36,15 +35,6 @@ const CAST: Record<EncoreId, new (decor: Container, art: FuryArt) => Encore> = {
   cluck: Motherclucker,
   orbital: WeatherReport,
 };
-
-/** A returning player might already be holding a move. New runs need no encore pages yet. */
-export function prepareEncores(art: FuryArt, s: FuryState, reserve = 3) {
-  const missing: Promise<Texture>[] = [];
-  for (const path of encorePictures(s, reserve)) {
-    if (!art.ready(path)) missing.push(art.load(path));
-  }
-  return missing.length > 0 ? Promise.all(missing) : null;
-}
 
 type Beat = readonly [time: number, cue: FuryCue, weight: number];
 

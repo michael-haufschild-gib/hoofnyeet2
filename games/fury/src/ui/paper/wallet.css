@@ -27,7 +27,7 @@
   width: 2.3em;
   height: 2.3em;
   flex: none;
-  background: url('/arcade/honours.webp') no-repeat 50% 100% / 300% 200%;
+  background: var(--paper-bribe) no-repeat 50% 100% / 300% 200%;
   transform: rotate(-10deg);
 }
 

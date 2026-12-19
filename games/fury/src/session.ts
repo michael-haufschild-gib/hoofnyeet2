@@ -6,6 +6,7 @@ import {
   random,
   type ViewportInfo,
 } from '../../../packages/core/src/index';
+import type { PhysicsLoader } from '../../../packages/physics/src/index';
 import type { FuryAudio } from './audio/audio';
 import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
@@ -89,6 +90,7 @@ export class FurySession {
     kit: {
       readonly art: FuryArt;
       readonly audio: FuryAudio;
+      readonly physics: PhysicsLoader;
       readonly cues: FuryCues;
     },
     s: FuryState,
@@ -98,6 +100,7 @@ export class FurySession {
     this.cues = kit.cues;
     this.painter = host;
     this.show = this.build(s, host);
+    this.show.gore.prepare(kit.physics);
     this.specials = new SpecialShow(this.stage, kit.art);
     this.stampede = new Stampede(this.show);
     this.wakes = new DriveWakes(this.stage.world);
@@ -208,20 +211,9 @@ export class FurySession {
     return this.loads.idle();
   }
 
-  /** Start after the first draw. Held clocks may never get a second frame. */
-  stream(s: FuryState, first = true) {
-    const { art } = this.loads;
-    this.loads.track(this.specials.atomic.prepare(art));
-    this.loads.track(this.stage.prepareFinale(art));
-    this.loads.track(this.show.gore.prepare());
-    this.loads.fight(s);
-    if (first) this.loads.nextTrip(s);
-  }
-
   private enterRealm(s: FuryState, instant: boolean) {
     const show = this.show;
-    this.loads.enter(s);
-    if (!instant) this.stream(s, false);
+    this.loads.enter();
     const { route, stop } = s;
     const realm = realmAt(route, stop);
     const venue = venueAt(route, stop);
@@ -272,15 +264,19 @@ export class FurySession {
     }
     this.specials.cue(show, ev, s.step);
     show.pony.outfit.cue(s, ev);
-    this.loads.anticipate(s, ev);
     if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
     directCombat(show, s, ev);
     directShow(show, s, ev);
     if (ev.type === 'reroll')
       this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
-    if (ev.type !== 'phase') return;
-    if (ev.phase === 'intro') this.enterRealm(s, false);
-    if (ev.phase === 'clear')
+    if (ev.type === 'phase') this.phase(s, ev.phase);
+  }
+
+  private phase(s: FuryState, phase: FuryState['phase']) {
+    if (phase === 'pick') this.loads.anticipate(s);
+    const show = this.show;
+    if (phase === 'intro') this.enterRealm(s, false);
+    if (phase === 'clear')
       this.stage.finishTrick(show.stunts.view, show.halftime.kittens);
   }
 
@@ -350,7 +346,8 @@ export class FurySession {
       this.stage.world,
       show.arena.crowd,
     );
-    if (this.stage.frame(beat, show.arena.scroll)) this.loads.nextTrip(s);
+    if (this.stage.frame(beat, show.arena.scroll))
+      show.art.keepTrip(s.route, s.stop);
     const mill = this.stage.scenery.live?.mill;
     if (mill) {
       this.harvest ??= new Harvest(show, mill);

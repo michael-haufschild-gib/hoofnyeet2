@@ -1,5 +1,6 @@
+import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { FEATS, featsNamed } from '../sim/gear/feats';
 import { bestGrade, gradeId, SOUVENIRS, souvenirsIn } from '../sim/gear/tour';
 import { REALMS, realmName, type RealmId } from '../sim/content/realms';
@@ -11,10 +12,11 @@ import './paper/passport.css';
 import './paper/news.css';
 
 function Souvenir({ realm }: { realm: RealmId }) {
+  const picture = useContext(PaperPicture);
   return (
     <img
       className="fury-souvenir"
-      src={'/arcade/cards/' + SOUVENIRS[realm] + '.webp'}
+      src={picture('/arcade/cards/' + SOUVENIRS[realm] + '.webp')}
       alt=""
       width={152}
       height={152}

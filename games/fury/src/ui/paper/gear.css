@@ -149,22 +149,22 @@
 }
 
 .fury-machine-icon[data-page='bridle'] {
-  --plate: url('/arcade/cast/bridle.webp');
+  --plate: var(--paper-bridle);
 }
 .fury-machine-icon[data-page='farrier'] {
-  --plate: url('/arcade/cast/farrier.webp');
+  --plate: var(--paper-farrier);
 }
 .fury-machine-icon[data-page='saddlebag'] {
-  --plate: url('/arcade/cast/saddlebag.webp');
+  --plate: var(--paper-saddlebag);
 }
 .fury-machine-icon[data-page='sidecar'] {
-  --plate: url('/arcade/cast/sidecar.webp');
+  --plate: var(--paper-sidecar);
 }
 .fury-machine-icon[data-page='tack'] {
-  --plate: url('/arcade/cast/tack.webp');
+  --plate: var(--paper-tack);
 }
 .fury-machine-icon[data-page='promotions'] {
-  --plate: url('/arcade/cast/promotions.webp');
+  --plate: var(--paper-promotions);
 }
 .fury-machine-icon[data-page='promotions']::before {
   background-size: 400% 400%;

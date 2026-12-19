@@ -158,4 +158,5 @@ export function createFuryHost(container: HTMLElement, platform: Platform) {
   });
 }
 
+export { prepareTrip } from './loads';
 export { prepareFury, type FuryKit } from './view/context';

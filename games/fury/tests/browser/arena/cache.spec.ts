@@ -1,0 +1,133 @@
+import { test, type Page } from '@playwright/test';
+import { perfectBot, recordFury } from '../../support/fury-bot';
+import { createFury } from '../../../src/sim/sim';
+import {
+  continueFifth,
+  expect,
+  furyState,
+  prepare,
+  runPlaying,
+  seekTick,
+  tapsIn,
+  startRun,
+} from '../fury-fixtures';
+
+const FILE = /\.(webp|wasm|mp3|woff2)$/;
+
+function arrivals(page: Page) {
+  const files: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith('http') && FILE.test(url.pathname))
+      files.push(url.pathname);
+  });
+  return files;
+}
+
+test('an offline Continue opens the inventory, spends a special, dies, shows the result and plays Again with no media requests', async ({
+  page,
+  context,
+}) => {
+  await continueFifth(page);
+  const files = arrivals(page);
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.locator('.fury-pockets').click();
+  const gear = page.locator('.fury-inventory .fury-machine-icon img');
+  await expect(gear).toHaveCount(2);
+  await expect
+    .poll(() =>
+      gear.evaluateAll((images) =>
+        images.map((img) =>
+          img instanceof HTMLImageElement ? img.naturalWidth : 0,
+        ),
+      ),
+    )
+    .toEqual([160, 160]);
+  await page.keyboard.press('Escape');
+  await page.locator('.fury-paused .fury-play').click();
+  await runPlaying(page);
+  await seekTick(page, 12_000, [[200, 'S']]);
+  const end = await furyState(page);
+  expect(end.phase).toBe('dead');
+  expect(end.tally.lastSpecial?.uses).toBe(1);
+  const portrait = page.locator('.fury-portrait');
+  await expect(portrait).toBeVisible();
+  await expect(portrait).toHaveJSProperty('naturalWidth', 512);
+  await page.getByRole('button', { name: /Again/ }).click();
+  await runPlaying(page);
+  await seekTick(page, 300);
+  expect((await furyState(page)).stop).toBe(4);
+  expect(files).toEqual([]);
+});
+
+test('a delayed second boss track holds the trip and level five can run from first tap to its final blow offline', async ({
+  page,
+  context,
+}) => {
+  const seed = 11;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 3 };
+  const run = recordFury(
+    { seed, resume },
+    perfectBot,
+    (s) => s.stop === 4 && s.phase === 'pick',
+  );
+  const taps = tapsIn(run);
+  await prepare(context, {
+    save: { tutorialDone: true, run: resume },
+    boot: { seed, hold: true },
+  });
+  let release: () => void = () => {
+    throw new Error('No pending boss song');
+  };
+  const wait = new Promise<void>((resumeTrack) => {
+    release = resumeTrack;
+  });
+  let hits = 0;
+  await page.route(
+    (url) => url.pathname === '/audio/boss-act2.mp3',
+    async (route) => {
+      hits++;
+      await wait;
+      await route.continue();
+    },
+  );
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, run.end, taps);
+  const perks = page.getByRole('region', { name: 'Choose a perk' });
+  await expect(perks).toBeVisible();
+  try {
+    await perks.locator('button.fury-perk').first().click();
+    await expect.poll(() => hits).toBe(1);
+    await expect(page.getByText('Sharpening hooves…')).toBeVisible();
+    const state = await furyState(page);
+    expect(state.phase).toBe('travel');
+    expect(state.stop).toBe(3);
+    expect(await page.evaluate(() => window.__kiln?.run.status.get())).toEqual({
+      kind: 'paused',
+      reasons: ['loading'],
+    });
+  } finally {
+    release();
+  }
+  await runPlaying(page);
+  await seekTick(page, run.state.levelStep + 12);
+  const next = await furyState(page);
+  expect(next.stop).toBe(4);
+  // The live perk command uses the following host tick. Replay kicks relative to this intro.
+  const delay = next.levelStep - run.state.levelStep;
+  expect(delay).toBe(1);
+  const files = arrivals(page);
+  await context.setOffline(true);
+  await seekTick(
+    page,
+    run.end + delay - 1,
+    taps.map(([tick, input]) => [tick + delay, input]),
+  );
+  const done = await furyState(page);
+  expect(done.phase).toBe('clear');
+  expect(done.tally.bosses).toBe(next.tally.bosses + 1);
+  expect(hits).toBe(1);
+  expect(files).toEqual([]);
+});

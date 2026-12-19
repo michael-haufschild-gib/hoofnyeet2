@@ -4,11 +4,7 @@ import { planCue } from '../../../../packages/audio/src/index';
 import { stream } from '../../../../packages/core/src/index';
 import { FURY_CUES } from '../../src/audio/cues';
 import { FURY_SOUNDS } from '../../src/audio/ids';
-import {
-  fightSounds,
-  openingSounds,
-  specialSounds,
-} from '../../src/audio/stream';
+import { levelSounds, openingSounds } from '../../src/audio/stream';
 import { nextSpecial } from '../../src/sim/combat/charge';
 import { challengeAt } from '../../src/sim/chart/compose';
 import { openingChart } from '../../src/sim/chart/opening';
@@ -25,7 +21,7 @@ import { PERK_IDS } from '../../src/sim/types/perk-ids';
 import { openingIcons } from '../../src/view/gear/loadout';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 
-void test('a first tutorial opens with the farm loop and both kicks, leaving the boss, funeral and later guests behind', () => {
+void test('the first tutorial previews both kicks then admits its whole soundtrack without later guests', () => {
   const s = createFury({ seed: 11, tutorial: true });
   const open = openingSounds(s);
   assert.equal(open[0], 'farm');
@@ -43,13 +39,16 @@ void test('a first tutorial opens with the farm loop and both kicks, leaving the
       open.some((id) => id === FURY_CUES.named[cue].sound),
       cue,
     );
-  const fight = fightSounds(s);
+  const fight = levelSounds(s);
+  assert.deepEqual(fight.slice(0, 2), ['farm', 'boss-act1']);
+  assert.equal(new Set(fight).size, fight.length);
   for (const id of [
     'lose',
     'hay-sneeze',
     'unminced',
     'court-flush',
     'fury-bell',
+    'shellshock',
   ] as const) {
     assert.equal(open.includes(id), false, id);
     assert.ok(fight.includes(id), id);
@@ -61,9 +60,9 @@ void test('a first tutorial opens with the farm loop and both kicks, leaving the
     'ban-hammer',
     'spring-croak',
     'lovelight',
-    'shellshock',
+    'boss-act2',
   ] as const)
-    assert.equal([...open, ...fight].includes(id), false, id);
+    assert.equal(fight.includes(id), false, id);
 });
 
 void test('a resumed opening takes its own field, free crew, purchased gear and the move held through Again', () => {
@@ -96,7 +95,7 @@ void test('a resumed opening takes its own field, free crew, purchased gear and 
 void test('the active company covers both bosses even when the returning guest finishes the whole entrance alone', () => {
   for (let stop = 0; stop < 60; stop++) {
     const { s, host } = bossBout(stop);
-    const loaded = [...openingSounds(s), ...fightSounds(s)];
+    const loaded = levelSounds(s);
     const hosts = s.enemies.filter((e) => e.kind === 'boss');
     for (const boss of hosts) {
       const all = { ...s, enemies: [boss] };
@@ -128,12 +127,7 @@ void test('the tour covers the active recordings except the superseded flip, inc
   for (let stop = 0; stop < 120; stop++) {
     s.stop = stop;
     s.tally.lastSpecial = { atHit: 5 * stop, uses: stop };
-    for (const id of [
-      ...openingSounds(s),
-      ...fightSounds(s),
-      ...specialSounds(s),
-    ])
-      heard.add(id);
+    for (const id of levelSounds(s)) heard.add(id);
   }
   assert.deepEqual(
     FURY_SOUNDS.filter((id) => !heard.has(id)),

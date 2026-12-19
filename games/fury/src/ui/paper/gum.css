@@ -16,7 +16,7 @@
   z-index: 1;
   flex: 0 0 35%;
   aspect-ratio: 1;
-  background: url('/arcade/reactions.webp') right bottom / 300% 200%;
+  background: var(--paper-face) right bottom / 300% 200%;
   transform-origin: 94% 62%;
   animation: fury-chomp 0.49s ease-out;
 }

@@ -1,9 +1,11 @@
+import { FuryPrints } from '../prints';
 import { FURY_CATALOG, furyMediaPath, isMediaPath } from '../media';
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from '../content/outfit';
 import { Rectangle, Texture } from 'pixi.js';
 import {
   AssetLoader,
+  LOAD_POLICY,
   type LoadFailure,
   webMedia,
 } from '../../../../packages/assets/src/index';
@@ -23,6 +25,7 @@ import {
 } from './pictures';
 import type { FuryState } from '../sim/types/types';
 import type { BossActor } from '../sim/content/bosses';
+import { venueAt } from '../sim/content/venues';
 import type { RealmId } from '../sim/content/realms';
 import {
   costumePath,
@@ -32,6 +35,7 @@ import {
   headlinerPath,
   tinyScenery,
   stopArt,
+  venuePainting,
 } from './players/program';
 import { actorDef, SHEETS, type ActorId } from '../sim/content/roster';
 import { FANS, FAN_SHEET, railStrip, type FanId } from './arena/supporters';
@@ -53,11 +57,20 @@ function unavailable(failure: LoadFailure | undefined) {
   return new Error('Illustration unavailable. Try again.', { cause: failure });
 }
 
+function pictureUrl(path: string) {
+  if (!isMediaPath(path))
+    throw new Error(
+      `[AGENT FIX]: FuryArt.load(${path}) needs a public path from /, as /art/sprites/hay.webp.`,
+    );
+  return furyMediaPath(path);
+}
+
 /**
  * Textures for the brawl. Pictures load once and are then handed out
  * synchronously; anything not loaded yet draws as nothing rather than failing.
  */
 export class FuryArt {
+  readonly prints: FuryPrints;
   private readonly files: AssetLoader;
   private readonly work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
@@ -71,15 +84,19 @@ export class FuryArt {
     stage?: RenderHost['trackPicture'],
   ) {
     this.files = files;
+    this.prints = new FuryPrints(files, this.work.signal);
     this.track = stage;
   }
 
   /** End opening transfers. Held tools may instead arrive with sheets still unregistered. */
   attach(render: RenderHost) {
-    if (!this.track)
-      for (const [path, texture] of this.loaded)
-        if (isMediaPath(path))
-          render.trackPicture(texture, furyMediaPath(path), this.files);
+    if (this.track) {
+      this.track = (texture, url, files) =>
+        render.uploads.stageOpening(texture, url, files, 'crossfade');
+      return;
+    }
+    for (const [path, texture] of this.loaded)
+      render.trackPicture(texture, pictureUrl(path), this.files);
     this.track = render.trackPicture.bind(render);
   }
 
@@ -104,12 +121,8 @@ export class FuryArt {
     const claim = this.claim(path, shared);
     const known = this.loaded.get(path);
     if (known) return known;
-    if (!isMediaPath(path))
-      throw new Error(
-        `[AGENT FIX]: FuryArt.load(${path}) needs a public path from /, as /art/sprites/hay.webp.`,
-      );
     const signal = this.work.signal;
-    const url = furyMediaPath(path);
+    const url = pictureUrl(path);
     const fetched = await this.files.loadFile(url, 'image', {
       owner: claim,
       signal,
@@ -118,8 +131,11 @@ export class FuryArt {
     const ready = this.loaded.get(path);
     if (ready) return ready;
     const bitmap = this.files.bitmap(url);
-    if (fetched.outcome !== 'loaded' || bitmap === null)
+    if (fetched.outcome !== 'loaded' || bitmap === null) {
+      // Drop corrupt reservations before Retry so it starts with a fresh request.
+      if (claim !== this.commonOwner) this.files.release(claim);
       throw unavailable(fetched.failed[0]);
+    }
     const texture = bitmapTexture(bitmap, path);
     if (tinyScenery(path)) {
       texture.source.autoGenerateMipmaps = true;
@@ -145,18 +161,52 @@ export class FuryArt {
     }
     return missing.length ? Promise.all(missing) : null;
   }
+  /** Keep the next cast compressed while the current level is still on screen. */
+  async reserveStop(route: readonly RealmId[], stop: number) {
+    await Promise.all(
+      Array.from(stopArt(route, stop), async (path) => {
+        if (this.loaded.has(path)) return;
+        const fetched = await this.files.loadFile(pictureUrl(path), 'image', {
+          owner: this.claim(path, false),
+          signal: this.work.signal,
+          images: 'encoded',
+        });
+        if (fetched.outcome === 'failed') throw unavailable(fetched.failed[0]);
+      }),
+    );
+  }
+
+  /** Bind the large incoming sky first. Hold each slot through registration
+   * so instant cache hits cannot leave two batches of open bitmaps on phones. */
+  private async crossing(sky: string, paths: string[]) {
+    await this.picture(sky, false);
+    let next = 0;
+    const worker = async () => {
+      while (next < paths.length && !this.work.signal.aborted) {
+        const path = paths[next++];
+        if (path && path !== sky) await this.picture(path, false);
+      }
+    };
+    await Promise.all(Array.from({ length: LOAD_POLICY.parallel }, worker));
+  }
+
   /** An empty opening game never needs the outfit pages. */
   prepareStop(
     route: readonly RealmId[],
     stop: number,
     perks?: readonly PerkId[],
-    group: 'opening' | 'all' = 'all',
+    group: 'opening' | 'all' | 'travel' = 'all',
   ) {
     const costume = this.prepareOutfit(arrivalOutfit(perks ?? [], stop));
-    const missing = [...stopArt(route, stop, group)].filter(
-      (path) => !this.loaded.has(path),
-    );
+    const missing = [
+      ...stopArt(route, stop, group === 'travel' ? 'all' : group),
+    ].filter((path) => !this.loaded.has(path));
     if (missing.length === 0) return costume;
+    if (group === 'travel')
+      return Promise.all([
+        costume,
+        this.crossing(venuePainting(venueAt(route, stop)), missing),
+      ]);
     return Promise.all([
       costume,
       ...missing.map((path) => this.picture(path, false)),
@@ -308,6 +358,7 @@ export class FuryArt {
   /** Releases every picture this run loaded, once its renderer is gone. */
   dispose() {
     this.work.abort();
+    this.prints.dispose();
     this.track = undefined;
     for (const texture of this.cells.values()) texture.destroy(false);
     for (const texture of this.loaded.values()) texture.destroy(true);

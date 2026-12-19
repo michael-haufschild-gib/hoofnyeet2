@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import {
   type AheadCue,
   AudioEngine,
@@ -36,7 +36,7 @@ import type { FuryEvent, FuryState } from '../src/sim/types/types';
  * CuePlanner.named plans it (now, from a stream keyed by its key) and
  * played on the engine.
  */
-async function page(o: Partial<FakeAudioOptions> = {}) {
+async function page(t: TestContext, o: Partial<FakeAudioOptions>) {
   const frames = new FakeFrames(1000);
   const context = new FakeAudioContext({ page: frames, ...o });
   const engine = new AudioEngine({
@@ -46,10 +46,13 @@ async function page(o: Partial<FakeAudioOptions> = {}) {
   });
   const haptics = new FakeHaptics();
   const audio = new FuryAudio(engine, { frames, haptics });
-  await engine.sounds.decode('kick', new Uint8Array(4800), {
-    group: 'fury:effects',
-    use: 'effect',
-  });
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: string) =>
+      new Response(new Uint8Array(url === '/audio/candy.mp3' ? 9600 : 4800)),
+  );
+  await audio.load(['kick']);
   const s = furySim.create({ seed: 11 }, []);
   const player: CuePlayer = {
     play(cue, key) {
@@ -198,13 +201,10 @@ void test('the first grunt of seed 11 is due on the strike point at its beat, 4.
   assert.equal(Math.abs(s.time - (4.467 - CUE_LOOKAHEAD_S)) < 1 / 120, true);
 });
 
-void test('a kick that kills the grunt after its arrival tick was scheduled, before the beat, stops the tick before it sounds', async () => {
-  const p = await page({ autoplay: 'allowed' });
+void test('a kick that kills the grunt after its arrival tick was scheduled, before the beat, stops the tick before it sounds', async (t) => {
+  const p = await page(t, { autoplay: 'allowed' });
   await p.context.settle();
-  await p.engine.sounds.decode('gumboot', new Uint8Array(4800), {
-    group: 'fury:effects',
-    use: 'effect',
-  });
+  await p.audio.load(['gumboot']);
   const host = createAudioClock(p.engine.device, p.frames);
   host.rebase(0);
   const { s, out, due } = arrivalDue();
@@ -233,11 +233,11 @@ void test('a kick that kills the grunt after its arrival tick was scheduled, bef
   assert.equal((tick?.stopAt ?? 1e9) < (tick?.startAt ?? 0), true);
 });
 
-void test('cues played while the device is locked and its context refuses a resume (WebKit) ask the context for nothing and reject nothing unhandled; one refused unlock records why, and the next gesture starts the device for the next cue', async () => {
+void test('cues played while the device is locked and its context refuses a resume (WebKit) ask the context for nothing and reject nothing unhandled; one refused unlock records why, and the next gesture starts the device for the next cue', async (t) => {
   const unhandled: unknown[] = [];
   const note = (reason: unknown) => unhandled.push(reason);
   process.on('unhandledRejection', note);
-  const p = await page({ refusal: 'reject' });
+  const p = await page(t, { refusal: 'reject' });
   for (let i = 0; i < 50; i += 1) p.cues.play('kick-good');
   p.engine.device.unlock('pointerdown');
   await p.context.settle();
@@ -260,9 +260,9 @@ void test('cues played while the device is locked and its context refuses a resu
 });
 
 void test('the page keeps its kick across a device pause and releases the field loop and effects on close', async (t) => {
-  const { engine, cues, context, audio } = await page({ autoplay: 'allowed' });
-  const track = new Uint8Array(9600);
-  t.mock.method(globalThis, 'fetch', async () => new Response(track));
+  const { engine, cues, context, audio } = await page(t, {
+    autoplay: 'allowed',
+  });
   await audio.load(['candy']);
   assert.equal(engine.sounds.buffer('candy')?.length, 9600);
   await engine.device.suspend();
@@ -272,10 +272,11 @@ void test('the page keeps its kick across a device pause and releases the field 
   await engine.dispose();
   assert.equal(engine.sounds.buffer('kick'), null);
   assert.equal(engine.sounds.buffer('candy'), null);
+  assert.equal(audio.files.cpuBytesOf('audio'), 0);
 });
 
-void test('a cue with a buzz pulses the phone while effects are on and not once the player mutes them; a cue without one never does', async () => {
-  const p = await page({ autoplay: 'allowed' });
+void test('a cue with a buzz pulses the phone while effects are on and not once the player mutes them; a cue without one never does', async (t) => {
+  const p = await page(t, { autoplay: 'allowed' });
   p.audio.setMix({ music: true, effects: true });
   p.cues.play('hurt');
   p.cues.play('kick-perfect');

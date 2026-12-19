@@ -1,11 +1,13 @@
 import { MenuButton } from './paper/button';
 import {
   useLayoutEffect,
+  useContext,
   useRef,
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import { coatAt } from '../content/coats';
+import { resultPicture } from '../content/coats';
+import { PaperPicture } from './paper/pictures';
 import { venueAt } from '../sim/content/venues';
 import { actorDef } from '../sim/content/roster';
 import type { FurySave } from '../save/save';
@@ -38,17 +40,6 @@ const FATES = [
   'Violin strings',
   'A cautionary tale',
 ];
-
-const LOSSES = ['doughnut', 'dizzy', 'cool'];
-
-/** How the pony looks about it: a new record, or one of the ways of losing. */
-function portrait(fresh: boolean, deaths: number, stop: number) {
-  const coat = coatAt(stop);
-  const curtain = coat === 'buttercup' ? '' : coat + '-';
-  return (
-    curtain + (fresh ? 'cup' : (LOSSES[deaths % LOSSES.length] ?? 'dizzy'))
-  );
-}
 
 function Hoofprint() {
   return (
@@ -85,6 +76,7 @@ function Verdict({
   fresh,
   daily,
 }: Pick<ResultsProps, 'state' | 'fresh' | 'daily'>) {
+  const picture = useContext(PaperPicture);
   const { tally, stop } = state;
   const where = venueAt(state.route, stop).title;
   const fate = FATES[(tally.deaths + stop) % FATES.length];
@@ -93,9 +85,7 @@ function Verdict({
       <div className="fury-victim">
         <img
           className="fury-portrait"
-          src={
-            '/arcade/curtain-' + portrait(fresh, tally.deaths, stop) + '.webp'
-          }
+          src={picture(resultPicture(stop, fresh, tally.deaths))}
           alt=""
           width={512}
           height={512}

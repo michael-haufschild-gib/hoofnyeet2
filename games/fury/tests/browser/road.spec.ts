@@ -21,36 +21,40 @@ test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 1 });
 
 const TROPHY = '/arcade/gear/sneeze.webp';
 
-test('a missing trophy, banner pilot and physics module leave the current fight playable without page errors', async ({
-  page,
-  context,
-}) => {
-  const errors: string[] = [];
-  const missing = new Set<string>();
-  page.on('pageerror', (e) => errors.push(e.message));
-  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 3 };
-  await prepare(context, {
-    save: { tutorialDone: true, runs: 3, run },
-    boot: { seed: 11, hold: true },
+for (const path of [TROPHY, BANNER_PILOT, '/audio/boss-act1.mp3', '.wasm']) {
+  test(`a missing ${path} blocks the opening frame until Retry completes the same level`, async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const run = { ...createFury({ seed: 11 }).checkpoint, stop: 3 };
+    await prepare(context, {
+      save: { tutorialDone: true, runs: 3, run },
+      boot: { seed: 11, hold: true },
+    });
+    const blocked = (url: URL) => url.pathname.endsWith(path);
+    await page.route(blocked, (route) => route.fulfill({ status: 404 }));
+    await page.goto('/');
+    await page.getByRole('button', { name: /Keep kicking/ }).click();
+    await expect(page.getByRole('alert')).toContainText('cable');
+    await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => window.__kiln?.run.status.get().kind ?? 'unmounted',
+      ),
+    ).toBe('unmounted');
+    await page.unroute(blocked);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await runPlaying(page);
+    const state = await furyState(page);
+    expect(state.step).toBe(0);
+    expect(state.checkpoint).toEqual(run);
+    await seekTick(page, 300);
+    expect((await furyState(page)).phase).toBe('wave');
+    expect(errors).toEqual([]);
   });
-  await page.route(
-    (url) =>
-      [BANNER_PILOT, TROPHY].includes(url.pathname) ||
-      url.pathname.endsWith('.wasm'),
-    (route) => {
-      const path = new URL(route.request().url()).pathname;
-      missing.add(path.endsWith('.wasm') ? 'physics' : path);
-      return route.fulfill({ status: 404 });
-    },
-  );
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
-  await callFury(page, 'assetsIdle');
-  await seekTick(page, 300);
-  expect((await furyState(page)).phase).toBe('wave');
-  expect([...missing].sort()).toEqual([BANNER_PILOT, TROPHY, 'physics'].sort());
-  expect(errors).toEqual([]);
-});
+}
 
 const CANDY = '/art/candy-crematorium.webp';
 
@@ -141,51 +145,69 @@ function tourPictures(page: Page) {
   );
 }
 
-test('leaving Midnight for Buttercup drops the dyed textures and only preloads level 14 after the level 12 sky retires', async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(240_000);
-  const seed = 11;
-  const resume = { ...createFury({ seed }).checkpoint, stop: 11 };
-  const run = recordFury(
-    { seed, resume },
-    perfectBot,
-    (s) => s.phase === 'pick',
-  );
-  const taps: SeekTaps = [];
-  for (const [tick, action] of run.inputs)
-    if (action === 'L' || action === 'R') taps.push([tick, action]);
-  await prepare(context, {
-    save: { runs: 1, tutorialDone: true, run: resume },
-    boot: { seed, hold: true },
+for (const interrupt of [true, false]) {
+  const finish = interrupt ? 'on an immediate restart' : 'after the crossfade';
+  test(`leaving Midnight for Buttercup drops the outgoing sky ${finish} and holds level 14 until the next perk screen`, async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(240_000);
+    const requests: string[] = [];
+    page.on('request', (request) =>
+      requests.push(new URL(request.url()).pathname),
+    );
+    const seed = 11;
+    const resume = { ...createFury({ seed }).checkpoint, stop: 11 };
+    const run = recordFury(
+      { seed, resume },
+      perfectBot,
+      (s) => s.phase === 'pick',
+    );
+    const taps: SeekTaps = [];
+    for (const [tick, action] of run.inputs)
+      if (action === 'L' || action === 'R') taps.push([tick, action]);
+    await prepare(context, {
+      save: { runs: 1, tutorialDone: true, run: resume },
+      boot: { seed, hold: true },
+    });
+    await page.goto('/');
+    await startRun(page, 'Keep kicking');
+    await seekTick(page, run.end, taps);
+    const ticket = await tourPictures(page);
+    const skies = () =>
+      requests.filter((url) => url.includes('/arcade/places/'));
+    expect(skies()).toEqual(['/arcade/places/place-13.webp']);
+    const perks = page.getByRole('region', { name: 'Choose a perk' });
+    await perks.locator('button.fury-perk').first().click();
+    await expect(perks).toBeHidden();
+    const pause = page.getByRole('button', { name: 'Pause' });
+    const restart = page.getByRole('button', { name: 'Start this level over' });
+    await pause.click();
+    const resumeTrip = page.getByRole('button', {
+      name: 'Back to the violence',
+    });
+    await expect(resumeTrip).toBeVisible();
+    expect((await furyState(page)).phase).toBe('travel');
+    await expect(restart).toHaveCount(0);
+    await resumeTrip.click();
+    await runPlaying(page);
+    await seekTick(page, run.end + 240);
+    const fade = await tourPictures(page);
+    if (interrupt) {
+      await pause.click();
+      await restart.click();
+      await runPlaying(page);
+      expect((await furyState(page)).step).toBe(0);
+    } else await seekTick(page, run.end + 330);
+    expect((await furyState(page)).stop).toBe(12);
+    expect([ticket, fade, await tourPictures(page)]).toEqual([
+      { dyed: true, loaded: [true, false, false] },
+      { dyed: false, loaded: [true, true, false] },
+      { dyed: false, loaded: [false, true, false] },
+    ]);
+    await pause.click();
+    expect(skies()).toEqual(['/arcade/places/place-13.webp']);
+    await expect(restart).toBeVisible();
+    expect((await furyState(page)).checkpoint.stop).toBe(12);
   });
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
-  await seekTick(page, run.end, taps);
-  const ticket = await tourPictures(page);
-  const perks = page.getByRole('region', { name: 'Choose a perk' });
-  await perks.locator('button.fury-perk').first().click();
-  await expect(perks).toBeHidden();
-  const pause = page.getByRole('button', { name: 'Pause' });
-  const restart = page.getByRole('button', { name: 'Start this level over' });
-  await pause.click();
-  const resumeTrip = page.getByRole('button', { name: 'Back to the violence' });
-  await expect(resumeTrip).toBeVisible();
-  expect((await furyState(page)).phase).toBe('travel');
-  await expect(restart).toHaveCount(0);
-  await resumeTrip.click();
-  await runPlaying(page);
-  await seekTick(page, run.end + 240);
-  const fade = await tourPictures(page);
-  await seekTick(page, run.end + 330);
-  expect((await furyState(page)).stop).toBe(12);
-  expect([ticket, fade, await tourPictures(page)]).toEqual([
-    { dyed: true, loaded: [true, true, false] },
-    { dyed: false, loaded: [true, true, false] },
-    { dyed: false, loaded: [false, true, true] },
-  ]);
-  await pause.click();
-  await expect(restart).toBeVisible();
-  expect((await furyState(page)).checkpoint.stop).toBe(12);
-});
+}

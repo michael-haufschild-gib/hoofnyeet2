@@ -14,22 +14,26 @@ import type {
   HapticsPort,
 } from '../../../../packages/core/src/index';
 import { TITLE_TRACK, TRACKS, type TrackId } from '../sim/chart/music';
-import { AUDIO_IDS, type AudioId, BUTTON_POP } from './ids';
+import type { FuryState } from '../sim/types/types';
+import { AUDIO_IDS, type AudioId, BUTTON_POP, FURY_SOUNDS } from './ids';
 import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
+import { levelSounds } from './stream';
 
-/** The bank groups Fury's sounds are held for: no catalog names them, so no budget evicts the effects. */
-type FuryGroup = 'fury:effects' | `fury:track:${TrackId}`;
+/** A new cast can release its predecessor's recordings without dropping shared cues. */
+type FuryGroup = `fury:effect:${AudioId}` | `fury:track:${TrackId}`;
 
 function isTrack(id: AudioId): id is TrackId {
   return Object.hasOwn(TRACKS, id);
 }
 
 const LOOPS = AUDIO_IDS.filter(isTrack);
-const SCORES = new Map<AudioId, object>(LOOPS.map((id) => [id, { id }]));
+const RECORDINGS = new Map<AudioId, object>(
+  AUDIO_IDS.map((id) => [id, { id }]),
+);
 
 function ownerOf(id: AudioId): FuryGroup {
-  return isTrack(id) ? `fury:track:${id}` : 'fury:effects';
+  return isTrack(id) ? `fury:track:${id}` : `fury:effect:${id}`;
 }
 
 /** Why a sound's file did not arrive, for failures. */
@@ -142,10 +146,26 @@ export class FuryAudio {
     await Promise.all(ids.map((id) => this.fetch(id)));
   }
 
-  /** Fetch the next loop on the long approach. Its PCM waits for the previous crossfade to finish. */
+  /** Claim the title's files before its owner leaves. Muting changes gain, never the required set. */
+  async prepareLevel(s: FuryState): Promise<void> {
+    if (this.work.signal.aborted) return;
+    const ids = levelSounds(s);
+    this.pin(ids.filter(isTrack));
+    const needed = new Set(ids);
+    for (const id of FURY_SOUNDS) if (!needed.has(id)) this.retire(id);
+    await this.load(ids);
+    // A browser with no Web Audio runs silently on the page clock.
+    if (this.work.signal.aborted) return;
+    for (const id of ids) {
+      if (this.engine.sounds.buffer(id)) continue;
+      throw new Error(this.failed.get(id) ?? 'Audio unavailable: ' + id);
+    }
+  }
+
+  /** Fetch the next field on the perk screen without changing the current pins. */
   async reserve(track: TrackId): Promise<void> {
     if (this.work.signal.aborted) return;
-    const owner = SCORES.get(track);
+    const owner = RECORDINGS.get(track);
     if (!owner) return;
     const recording = await this.recording(track, owner);
     if (typeof recording === 'string' && !this.work.signal.aborted)
@@ -157,19 +177,24 @@ export class FuryAudio {
     this.engine.sounds.pin(tracks);
     for (const id of LOOPS) {
       if (tracks.includes(id)) this.retiring.delete(id);
-      else if (this.loading.has(id)) this.retiring.add(id);
-      else if (this.engine.sounds.buffer(id))
-        this.engine.sounds.release(ownerOf(id));
+      else this.retire(id);
     }
+  }
+
+  private retire(id: AudioId) {
+    if (this.loading.has(id)) this.retiring.add(id);
+    else if (this.engine.sounds.buffer(id))
+      this.engine.sounds.release(ownerOf(id));
   }
 
   /** Stops loading and lets go of every sound and the music's clock; the engine is the host's. */
   private dispose(): void {
     this.work.abort();
     this.music.dispose();
-    for (const owner of SCORES.values()) this.files.release(owner);
-    this.engine.sounds.release('fury:effects');
-    for (const id of LOOPS) this.engine.sounds.release(ownerOf(id));
+    for (const [id, owner] of RECORDINGS) {
+      this.files.release(owner);
+      this.engine.sounds.release(ownerOf(id));
+    }
   }
 
   private fetch(id: AudioId): Promise<void> {
@@ -245,20 +270,20 @@ export class FuryAudio {
     }
   }
 
-  /** Keep compressed field and boss loops for Again. Effects stay decoded for the entire run. */
+  /** Keep successful arena MP3s for return visits. Bad recordings must be fetched again on Retry. */
   private async decode(id: AudioId): Promise<string | null> {
     // A tooling preload may also ask for the theme without a title on screen.
     const theme = id === TITLE_TRACK && this.menu.wantsTheme;
-    const loop = SCORES.get(id);
-    const owner = loop ?? {};
+    const owner = RECORDINGS.get(id);
+    if (!owner) return 'Unknown recording: ' + id;
     let retain = false;
     try {
       const bytes = await this.recording(id, owner);
       if (typeof bytes === 'string') return bytes;
       const decoded = await this.unpack(id, bytes, theme);
-      if (!decoded) return null;
-      if (!decoded.ok) return decoded.error;
-      retain = !!loop && id !== TITLE_TRACK;
+      if (decoded && !decoded.ok) return decoded.error;
+      // Quit can retire a song before its decode starts. Continue can use the download.
+      retain = id !== TITLE_TRACK;
       return null;
     } finally {
       if (!retain) this.files.release(owner);

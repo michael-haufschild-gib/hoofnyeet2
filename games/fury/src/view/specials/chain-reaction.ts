@@ -1,5 +1,4 @@
 import { Container } from 'pixi.js';
-import { FALLOUT_SHEET } from '../pictures';
 import { DETONATION_TICKS } from '../../sim/combat/detonation';
 import { STEP } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
@@ -32,24 +31,16 @@ function erupt(show: Show) {
 /** The crowd attack can coincide with a banked move or a weapon. No other act owns its timer. */
 export class ChainReaction {
   private readonly charge: Warhead;
-  private readonly layer = new Container();
-  private blast: Fireball | null = null;
+  private readonly blast: Fireball;
   private cloud: Fireball | null = null;
   private readonly sheep: LastLamb;
   private landing = -1;
   private previous = -1;
   constructor(stage: FuryStage, art: FuryArt) {
     this.charge = new Warhead(stage.floor, stage.actors, art);
-    stage.decor.addChild(this.layer);
+    const layer = stage.decor.addChild(new Container());
     this.sheep = new LastLamb(stage.decor, stage.actors, art);
-  }
-
-  /** Keep the original depth while the cloud loads. The warhead and survivor are always present. */
-  async prepare(art: FuryArt) {
-    if (this.blast) return;
-    await art.load(FALLOUT_SHEET);
-    if (this.layer.destroyed || this.blast || !art.ready(FALLOUT_SHEET)) return;
-    this.blast = new Fireball(this.layer, art);
+    this.blast = new Fireball(layer, art);
   }
 
   /** Keep both cues even when one frame processes takeoff and a fresh special. */

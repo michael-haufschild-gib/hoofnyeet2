@@ -23,10 +23,15 @@ export const UPLOAD_POLICY = Object.freeze({
 /** How a group's pictures reach the GPU. */
 export interface UploadQueue<G extends string> {
   /**
-   * Register a loose opening picture before the run starts. On phones
-   * upload and close it as it arrives while the renderer has room.
+   * Register a loose picture under a loader. Phones upload and close it as
+   * it arrives. During a crossfade allow for two stages and their first draws.
    */
-  readonly stageOpening: PictureBank<string, string>['trackPicture'];
+  readonly stageOpening: (
+    ...args: [
+      ...Parameters<PictureBank<string, string>['trackPicture']>,
+      overlap?: 'crossfade',
+    ]
+  ) => void;
   /**
    * Makes every picture of `group` resident: decoded from the loader (which
    * must hold the group), uploaded, and swapped into its stable texture.
@@ -110,11 +115,12 @@ export class Uploads<
     texture,
     url,
     files,
+    overlap,
   ) => {
     this.bank.trackPicture(texture, url, files);
     if (!this.host.drawable()) return;
     this.host.measure();
-    this.bank.prime(texture, this.host.renderer());
+    this.bank.prime(texture, this.host.renderer(), overlap);
   };
 
   get pendingBytes(): number {

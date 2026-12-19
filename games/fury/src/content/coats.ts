@@ -8,3 +8,13 @@ export function coatAt(stop: number): PonyId {
   const turn = Math.floor(Math.max(0, stop) / WEAR) % PONIES.length;
   return PONIES[turn]?.id ?? 'buttercup';
 }
+
+const LOSSES = ['doughnut', 'dizzy', 'cool'];
+
+/** The record pose or one of the three bad endings for the current pony. */
+export function resultPicture(stop: number, fresh: boolean, deaths: number) {
+  const coat = coatAt(stop);
+  const prefix = coat === 'buttercup' ? '' : coat + '-';
+  const face = fresh ? 'cup' : (LOSSES[deaths % LOSSES.length] ?? 'dizzy');
+  return '/arcade/curtain-' + prefix + face + '.webp';
+}

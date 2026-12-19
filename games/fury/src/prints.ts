@@ -1,0 +1,74 @@
+import type { AssetLoader } from '../../../packages/assets/src/index';
+import { resultPicture } from './content/coats';
+import { furyMediaPath, isMediaPath } from './media';
+
+// Blob URLs can fail to open once WebKit goes offline. Reuse the exact cached bytes.
+// Older phones have btoa but no typed-array base64 conversion.
+function base64(bytes: Uint8Array & { toBase64?: () => string }) {
+  if (bytes.toBase64) return bytes.toBase64();
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
+}
+
+/** The DOM cannot consume a Pixi texture. Give it local URLs backed by the same download. */
+export class FuryPrints {
+  private readonly files: AssetLoader;
+  private readonly signal: AbortSignal;
+  private readonly local = new Map<string, string>();
+
+  constructor(files: AssetLoader, signal: AbortSignal) {
+    this.files = files;
+    this.signal = signal;
+  }
+
+  /** The title uses public paths. During a run even an offline inventory uses only these local files. */
+  readonly get = (path: string) => {
+    const known = this.local.get(path);
+    if (known) return known;
+    const bytes = isMediaPath(path) && this.files.encoded(furyMediaPath(path));
+    if (!bytes) throw new Error('[AGENT FIX]: No cached Fury picture ' + path);
+    const url = 'data:image/webp;base64,' + base64(bytes);
+    this.local.set(path, url);
+    return url;
+  };
+
+  /** Every death can show a new expression. Only the currently playable coat is needed. */
+  async prepare(stop: number) {
+    const portraits = [
+      resultPicture(stop, true, 0),
+      ...[0, 1, 2].map((deaths) => resultPicture(stop, false, deaths)),
+    ];
+    for (const path of this.local.keys()) {
+      if (path.startsWith('/arcade/curtain-') && !portraits.includes(path))
+        this.local.delete(path);
+    }
+    await Promise.all(portraits.map((path) => this.portrait(path)));
+  }
+
+  private async portrait(path: string) {
+    if (this.local.has(path) || !isMediaPath(path)) return;
+    const owner = {};
+    try {
+      const report = await this.files.loadFile(furyMediaPath(path), 'image', {
+        owner,
+        signal: this.signal,
+      });
+      if (this.signal.aborted) return;
+      if (report.outcome !== 'loaded')
+        throw new Error('Portrait unavailable. Try again.', {
+          cause: report.failed[0],
+        });
+      this.get(path);
+    } finally {
+      // Only a DOM image uses this one. No GPU upload or retained bitmap.
+      this.files.release(owner);
+    }
+  }
+
+  /** A paused or dead run can still read its pictures until Quit. */
+  dispose() {
+    this.local.clear();
+  }
+}

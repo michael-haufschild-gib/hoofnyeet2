@@ -1,3 +1,5 @@
+import { PaperPicture, paperSheets } from './paper/pictures';
+import type { FuryPrints } from '../prints';
 import { MenuButton } from './paper/button';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -52,11 +54,12 @@ export function shareRun(host: Host, run: Run<FuryTypes>, kit: FuryKit) {
   extendKiln((handle) => furyDebug(handle, run, kit, host.platform.frames));
 }
 
-/** A live game and the missing pictures, if any, that must arrive before the next fight. */
+/** A live game and the load that holds its next fight at the checkpoint. */
 export interface FuryMatch {
   run: Run<FuryTypes>;
   replacing?: Checkpoint | null;
-  onward: (state: FuryState) => Promise<unknown> | null;
+  picture: FuryPrints['get'];
+  onward: (state: FuryState) => Promise<unknown>;
 }
 
 interface ArenaProps {
@@ -162,7 +165,7 @@ function failure(status: RunStatus | null) {
 
 type Crossing = 'open' | 'loading' | { retry: () => void };
 
-/** Travel has already banked the loot. Hold here if the next opponents are still invisible. */
+/** Travel banks the loot first. Keep the same crossing on a failed load or retry. */
 function cross(
   { run, onward }: FuryMatch,
   state: FuryState,
@@ -184,7 +187,6 @@ function cross(
     if (request !== 'ready') return;
     request = 'pending';
     const pending = onward(state);
-    if (!pending) return arrive();
     run.pause('loading');
     publish('loading');
     void pending.then(arrive, failed);
@@ -319,6 +321,7 @@ export function FuryArena(props: ArenaProps) {
   return (
     <section
       className="fury-arena"
+      style={match ? paperSheets(match.picture) : undefined}
       aria-label="Arena"
       aria-describedby="fury-pads"
     >
@@ -330,7 +333,13 @@ export function FuryArena(props: ArenaProps) {
         an enemy to fire.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
-      {match === null ? FURY_LOADING : <RunScreens {...props} match={match} />}
+      {match === null ? (
+        FURY_LOADING
+      ) : (
+        <PaperPicture value={match.picture}>
+          <RunScreens {...props} match={match} />
+        </PaperPicture>
+      )}
     </section>
   );
 }

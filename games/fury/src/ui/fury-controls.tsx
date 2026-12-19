@@ -1,7 +1,9 @@
+import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
 import {
   useLayoutEffect,
+  useContext,
   useRef,
   type KeyboardEvent,
   type ReactNode,
@@ -102,6 +104,7 @@ function Poster({
   replaces,
   children,
 }: PosterProps) {
+  const picture = useContext(PaperPicture);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -110,9 +113,19 @@ function Poster({
   }, []);
   const heading = (
     <h2>
-      <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
+      <img
+        src={picture('/art/sprites/bone.webp')}
+        width={96}
+        height={60}
+        alt=""
+      />
       {title}
-      <img src="/art/sprites/bone.webp" width={96} height={60} alt="" />
+      <img
+        src={picture('/art/sprites/bone.webp')}
+        width={96}
+        height={60}
+        alt=""
+      />
     </h2>
   );
   const action = (
@@ -170,6 +183,7 @@ function Poster({
 
 /** The pad legend before a fresh run, or on demand from the title and Pause. */
 export function FuryControls(props: ControlsProps) {
+  const picture = useContext(PaperPicture);
   const desktop = props.device === 'desktop';
   return (
     <Poster title="Controls" {...props}>
@@ -184,7 +198,7 @@ export function FuryControls(props: ControlsProps) {
           {Array.from({ length: SPECIAL_COST }, (_, tooth) => (
             <img
               key={tooth}
-              src="/art/carnage/tooth.webp"
+              src={picture('/art/carnage/tooth.webp')}
               alt=""
               width={103}
               height={128}

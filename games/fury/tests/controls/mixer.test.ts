@@ -36,7 +36,7 @@ async function stage(options: Partial<FakeAudioOptions> = {}) {
   );
   await engine.sounds.decode('hay-bubble', new Uint8Array(24000), {
     use: 'effect',
-    group: 'fury:effects',
+    group: 'fury:effect:hay-bubble',
   });
   await context.settle();
   const { menu } = audio;

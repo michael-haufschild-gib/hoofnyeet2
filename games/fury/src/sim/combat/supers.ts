@@ -1,4 +1,4 @@
-import { wound } from './blast';
+import { makingEntrance, wound } from './blast';
 import { bystander, perkFired, slay } from './slay';
 import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
@@ -49,9 +49,29 @@ export function pickSuper(stop: number, used: number): SuperId {
   return SUPERS[index]?.id ?? 'chipper';
 }
 
-/** Damage a super does to a boss caught on its side. */
-function bossDamage(s: FuryState) {
-  return 3 + Math.floor(s.stop / 2);
+/** Fraction of the entrance arc where each boss starts lifting its ammunition. */
+export const BARREL_LIFT = 0.7;
+
+/** A pair can be detonated together as soon as the second round comes into view. */
+export function nuclearOpening(s: FuryState) {
+  let barrels = 0;
+  let lifting = true;
+  for (const e of s.enemies) {
+    if (!makingEntrance(e)) continue;
+    barrels++;
+    const arc = e.path;
+    if (arc.type === 'arc' && s.time < arc.at + BARREL_LIFT * arc.span)
+      lifting = false;
+  }
+  if (barrels !== 2) return null;
+  return lifting ? 'both' : 'aim';
+}
+
+/** Until both barrels rise, the other boss takes ordinary blast splash. */
+function strikeBoss(s: FuryState, e: Enemy, aim: Side) {
+  const splash = e.side !== aim && nuclearOpening(s) === 'aim';
+  const damage = splash ? 2 : 3 + Math.floor(s.stop / 2);
+  wound(s, e, damage, 'super', 'perfect');
 }
 
 function castHay(s: FuryState, e: Enemy) {
@@ -80,13 +100,13 @@ function caught(s: FuryState, e: Enemy) {
   return !bystander(e) && !e.crossed && (side === 0 || e.side === side);
 }
 
-/** Turns everyone on the swept side into gore; a boss is only maimed. */
-function mow(s: FuryState, bosses: boolean) {
+/** A sweep keeps chewing through arrivals. Bosses only take the opening hit. */
+function mow(s: FuryState, aim: Side | 0) {
   const sweep = s.meter.sweep;
   const live = s.enemies.filter((e) => caught(s, e));
   for (const e of live) {
     if (e.kind === 'boss') {
-      if (bosses) wound(s, e, bossDamage(s), 'super', 'perfect');
+      if (aim) strikeBoss(s, e, aim);
       continue;
     }
     sweep.chain += 1;
@@ -121,7 +141,7 @@ export function unleash(s: FuryState, side: Side) {
   pony.invuln = Math.max(pony.invuln, s.time + SWEEP_TIME);
   pony.lastKick = { at: s.time, side, grade: 'perfect', y: 0 };
   s.events.push({ type: 'super', weapon, side });
-  mow(s, true);
+  mow(s, side);
   if (again) return;
   power.used += 1;
   power.weapon = pickSuper(s.stop, power.used);
@@ -130,7 +150,7 @@ export function unleash(s: FuryState, side: Side) {
 /** Keeps a fired super chewing through whoever walks into its lane. */
 export function stepSuper(s: FuryState) {
   const power = s.meter;
-  if (s.time < power.sweep.until) mow(s, false);
+  if (s.time < power.sweep.until) mow(s, 0);
   if (power.copyAt <= 0 || s.time < power.copyAt) return;
   power.copyAt = 0;
   power.copy = true;

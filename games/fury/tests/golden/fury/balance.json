@@ -1,6 +1,6 @@
 {
   "about": "scripts/fury-balance.mjs --json: per skill and level, mean and bootstrap 95 % CI",
-  "rules": 33,
+  "rules": 34,
   "seeds": { "count": 200, "first": 1000, "step": 7 },
   "levels": 12,
   "giveUp": 30,
@@ -102,18 +102,18 @@
         "reached": 167,
         "clear": { "n": 200, "mean": 0.83, "lo": 0.775, "hi": 0.885 },
         "firstTry": { "n": 167, "mean": 0.0479, "lo": 0.018, "hi": 0.0838 },
-        "attempts": { "n": 166, "mean": 5.5783, "lo": 5.0783, "hi": 6.0663 },
-        "hurts": { "n": 167, "mean": 4.3714, "lo": 4.2156, "hi": 4.5221 },
-        "seconds": { "n": 166, "mean": 31.3462, "lo": 30.6923, "hi": 31.98 }
+        "attempts": { "n": 166, "mean": 5.6928, "lo": 5.1687, "hi": 6.1747 },
+        "hurts": { "n": 167, "mean": 4.3954, "lo": 4.2487, "hi": 4.5441 },
+        "seconds": { "n": 166, "mean": 31.6546, "lo": 31.0322, "hi": 32.283 }
       },
       {
         "level": 12,
         "reached": 166,
         "clear": { "n": 200, "mean": 0.83, "lo": 0.775, "hi": 0.88 },
-        "firstTry": { "n": 166, "mean": 0.0843, "lo": 0.0422, "hi": 0.1265 },
-        "attempts": { "n": 166, "mean": 6.6084, "lo": 5.9578, "hi": 7.3434 },
-        "hurts": { "n": 166, "mean": 4.7308, "lo": 4.5629, "hi": 4.9012 },
-        "seconds": { "n": 166, "mean": 34.58, "lo": 33.8548, "hi": 35.3513 }
+        "firstTry": { "n": 166, "mean": 0.0783, "lo": 0.0422, "hi": 0.1205 },
+        "attempts": { "n": 166, "mean": 6.6566, "lo": 5.994, "hi": 7.3855 },
+        "hurts": { "n": 166, "mean": 4.7381, "lo": 4.5687, "hi": 4.9063 },
+        "seconds": { "n": 166, "mean": 34.5798, "lo": 33.8634, "hi": 35.311 }
       }
     ],
     "novice": [

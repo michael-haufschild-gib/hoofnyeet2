@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 33,
+    "rules": 34,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 33,
-      "from": 32,
-      "reason": "Add the late orbital stunt to the paid rotation and cast the six campaign visitors in the touring crowds.",
+      "rules": 34,
+      "from": 33,
+      "reason": "Keep the Nuclear Option lethal on the chosen side. During a double entrance the opposite boss takes splash damage until both barrels rise, rewarding a timed double backfire.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 32,
+        "baselineRules": 33,
         "rows": 72,
         "outside": []
       }

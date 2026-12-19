@@ -51,7 +51,7 @@ function hardBoiled(s: FuryState, e: Enemy, cause: Cause) {
 }
 
 /** Opening ammunition is already loaded while its owner can still be offstage. */
-function makingEntrance(e: Enemy) {
+export function makingEntrance(e: Enemy) {
   return e.kind === 'boss' && e.count === 0 && e.ammo > 0;
 }
 

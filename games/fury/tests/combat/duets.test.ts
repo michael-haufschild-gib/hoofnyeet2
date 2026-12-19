@@ -5,7 +5,7 @@ import { kickable } from '../../src/sim/combat/kick';
 import { bossAmmo, bossAt, plusOneAt } from '../../src/sim/content/realms';
 import { tapFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import type { Enemy, FuryState } from '../../src/sim/types/types';
+import type { Enemy, FuryState, Side } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 import { bossBout, bossLaunch } from './late-cast';
 
@@ -13,6 +13,69 @@ function grounded(actor: Enemy) {
   assert.equal(actor.d, PERCH, actor.actor + ' at ' + actor.x);
   assert.equal(actor.y, 0, actor.actor);
 }
+
+function pressNuke(s: FuryState, side: Side) {
+  s.meter.armed = true;
+  s.meter.meter = 1;
+  s.meter.weapon = 'nuke';
+  tapFury(s, side);
+  const events = stepOnce(s);
+  assert.deepEqual(
+    events.filter((e) => e.type === 'super'),
+    [{ type: 'super', weapon: 'nuke', side }],
+  );
+}
+
+void test('a Nuclear Option on the first beat of two arrivals detonates the chosen ammunition and singes the other boss once', () => {
+  for (const side of [-1, 1] as const) {
+    const { s } = bossBout(55);
+    const struck = s.enemies.find((e) => e.side === side);
+    const other = s.enemies.find((e) => e.side !== side);
+    if (!struck || !other) assert.fail('missing second barrel');
+    const start = other.hp;
+    pressNuke(s, side);
+    assert.equal(s.meter.sweep.side, 0);
+    assert.equal(struck.intercepted?.damage, 30);
+    assert.equal(other.intercepted?.damage, 2);
+    const events = [];
+    for (let t = 0; t < 180; t++) events.push(...stepOnce(s));
+    const killed = events.filter((e) => e.type === 'kill' && e.backfire);
+    assert.deepEqual(
+      killed.map((e) => e.type === 'kill' && e.uid),
+      [struck.uid],
+    );
+    assert.equal(
+      events.some((e) => e.type === 'shot' && e.owner === other.uid),
+      true,
+    );
+    assert.equal(other.hp, start - 2);
+    assert.equal(other.intercepted, undefined);
+  }
+});
+
+void test('waiting for both loads earns both backfires with one kick and a solo entrance always takes full damage', () => {
+  const { s, host } = bossBout(55);
+  if (host.path.type !== 'arc') assert.fail('opening leap');
+  const reveal = host.path.at + host.path.span * 0.7;
+  while (s.time + STEP < reveal) stepOnce(s);
+  pressNuke(s, host.side);
+  assert.deepEqual(
+    s.enemies
+      .filter((e) => e.kind === 'boss')
+      .map((e) => e.intercepted?.damage),
+    [30, 30],
+  );
+  const kills = [];
+  for (let t = 0; t < 180; t++) {
+    for (const ev of stepOnce(s)) {
+      if (ev.type === 'kill' && ev.backfire) kills.push(ev.backfire);
+    }
+  }
+  assert.deepEqual(kills, ['friedSibling', 'codSoap']);
+  const solo = bossBout(3);
+  pressNuke(solo.s, solo.host.side === 1 ? -1 : 1);
+  assert.equal(solo.host.intercepted?.damage, 4);
+});
 
 void test('an ignored charge recoils completely before the next planted warning, including furious guests and both later Suns', () => {
   let warnings = 0;

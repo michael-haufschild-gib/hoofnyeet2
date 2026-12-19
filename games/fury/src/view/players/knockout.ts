@@ -12,6 +12,7 @@ import type { Exit, Remains } from './fall';
 import { chainTitle, lastWords, scolding } from '../../content/quips';
 import { toScreen, toUnit, type Show } from '../show';
 import { HEADROOM } from '../stage';
+import { burstPitch } from './intercept';
 import { prizeFlight } from './payoff';
 import { HECKLERS } from './soapbox';
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
@@ -280,6 +281,15 @@ function ordinaryKill(
   )
     return deflect(show, ev, s);
   announceKill(show, ev, x, y);
+  // A super stages the catch when its weapon actually reaches this spot.
+  if (
+    ev.kind === 'shot' &&
+    ev.cause !== 'super' &&
+    show.cast.atMuzzle(ev.uid, s.step)
+  ) {
+    burstPitch(show, ev, s);
+    return killSound(show, ev);
+  }
   const caught = ev.cause === 'super' ? show.cast.take(ev.uid, true) : null;
   if (caught && show.supers.feed(caught, s, ev.uid, ev.x)) return;
   const exit = exitFor(show, ev);

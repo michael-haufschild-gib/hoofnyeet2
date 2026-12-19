@@ -2,6 +2,7 @@ import type { HatSpot } from '../gear/tinhats';
 import { type Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
+import { STEP } from '../../sim/tuning';
 import { PERCH } from '../../sim/combat/blast';
 import { type EnemyPlacement, sampleEnemy } from '../../sim/combat/paths';
 import { hasAct } from '../../sim/content/bosses';
@@ -73,6 +74,8 @@ export class CastMember {
   readonly player: Picture | Player | Headliner;
   /** Perfect counter confirmed between the projectile's death and the shoe letting go. */
   recipient?: Headliner;
+  /** Keep the firing hand while a pitch can still burst against it. */
+  readonly lob?: { owner: number; through: number };
   readonly pitch: Pitch | null;
   release: Release | null = null;
   readonly actor: ActorId;
@@ -96,6 +99,8 @@ export class CastMember {
   ) {
     this.art = art;
     this.actor = e.actor;
+    if (e.kind === 'shot')
+      this.lob = { owner: e.owner, through: Math.round(e.born / STEP) + 12 };
     this.def = actorDef(e.actor);
     this.undead = undead;
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;

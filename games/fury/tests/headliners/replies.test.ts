@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { startRampage } from '../../src/sim/combat/slay';
 import type { Remains } from '../../src/view/players/fall';
 import { FightPurse } from '../../src/view/controls/purse';
+import { directCombat } from '../../src/view/director';
 import { stageKnockout } from '../../src/view/players/knockout';
 import type { Show } from '../../src/view/show';
 import { COUNTER_FLIGHT, sendItBack } from '../../src/view/headliners/counter';
@@ -141,6 +142,7 @@ function counterStage(t: TestContext) {
     },
     pads: { splash: noop },
     hud: { purse },
+    kills: 0,
     popups: { award: noop },
     gore: {
       corpse: (body: Remains) => {
@@ -167,6 +169,103 @@ function counterStage(t: TestContext) {
   });
   return { ...stage, show, flung, tickets, purse };
 }
+
+function launchCopter(t: TestContext, seed: number) {
+  const castmates = counterStage(t);
+  const { show, cast, lane } = castmates;
+  const { s, host } = bossBout(1, seed);
+  const hp = host.hp;
+  s.tally.hits = 15;
+  s.tally.lastSpecial = { atHit: 10, uses: 2 };
+  for (let tick = 1; tick <= 195; tick++) {
+    const events = tick === 40 ? playButtons(s, 'S') : stepOnce(s);
+    const throwPie = events.find((ev) => ev.type === 'shot');
+    if (throwPie) {
+      assert.equal(s.meter.special?.id, 'copter');
+      directCombat(show, s, throwPie);
+      cast.update(s, s.time, STEP, 290);
+      const pie = stagePin(lane, 'cake');
+      const { x, y } = pie;
+      const before = s.tally.score;
+      for (const ev of stepOnce(s)) {
+        if (ev.type === 'hit' || ev.type === 'kill') directCombat(show, s, ev);
+      }
+      assert.equal(host.hp, hp);
+      assert.equal(s.tally.score - before, 60);
+      assert.equal(cast.where(throwPie.uid), null);
+      return { ...castmates, pie, x, y, side: host.side };
+    }
+    cast.update(s, s.time, STEP, 290);
+  }
+  throw new Error('Missing opening pie');
+}
+
+void test('the Meat Copter cuts the same pie at release on either wing and leaves cream dripping from the moving teeth', (t) => {
+  for (const seed of [10, 11]) {
+    const { lane, extras, flung, pie, x, y, side, sounds } = launchCopter(
+      t,
+      seed,
+    );
+    const jaws = stagePin(lane, 'jaws');
+    const cut = stagePin(lane, 'interception');
+    const wake = stagePin(cut, 'cut');
+    assert.equal(stagePin(cut, 'cake'), pie);
+    assert.equal(pie.x, x);
+    assert.equal(pie.y, y);
+    assert.equal(stagePin(jaws, 'loaded').visible, false);
+    assert.ok(side * (wake.x - x) < -25);
+    assert.deepEqual(flung, []);
+    assert.deepEqual(sounds, ['kill-shot']);
+    extras.update(0.05);
+    assert.ok(side * (pie.x - x) > 0);
+    assert.ok(pie.y >= y);
+    assert.equal(stagePin(cut, 'crumbs').visible, true);
+    extras.update(0.08);
+    assert.equal(pie.visible, false);
+    const icing = stagePin(cut, 'icing');
+    const drop = stagePin(icing, 'drip');
+    assert.equal(icing.visible, true);
+    const at = icing.x;
+    jaws.x += side * 12;
+    extras.update(0);
+    assert.ok(Math.abs(icing.x - at - side * 12) < 0.01);
+    const dy = drop.y;
+    extras.update(0.21);
+    assert.ok(drop.y > dy + 9);
+    assert.equal(wake.visible, false);
+    extras.update(0.32);
+    assert.equal(pie.destroyed, true);
+    assert.equal(cut.destroyed, true);
+    assert.equal(jaws.destroyed, false);
+  }
+});
+
+void test('a ten-tick hitch keeps the Sun’s own disc in the burst and a reset removes both the disc and the splash', (t) => {
+  const { cast, extras, lane, show, flung } = counterStage(t);
+  const { s, host } = bossBout(11);
+  const shot = bossLaunch(s, host);
+  const born = s.step;
+  for (let i = 0; i < 10; i++) stepOnce(s);
+  cast.update(s, s.time, 10 * STEP, 290);
+  const sun = lane
+    .getChildrenByLabel('sun')
+    .find((item) => item !== cast.headliner(host.uid));
+  assert.equal(cast.atMuzzle(shot.uid, born + 12), true);
+  assert.equal(cast.atMuzzle(shot.uid, born + 13), false);
+  s.tally.hits = 15;
+  s.tally.lastSpecial = { atHit: 10, uses: 2 };
+  for (const ev of playButtons(s, 'S'))
+    if (ev.type === 'hit' || ev.type === 'kill') directCombat(show, s, ev);
+  const cut = stagePin(lane, 'interception');
+  assert.equal(stagePin(cut, 'sun'), sun);
+  assert.equal(cut.getChildByLabel('icing', true), null);
+  extras.update(0.05);
+  assert.deepEqual(flung, []);
+  extras.clear();
+  assert.equal(sun?.destroyed, true);
+  assert.equal(cut.destroyed, true);
+  assert.equal(cast.headliner(host.uid)?.destroyed, false);
+});
 
 void test('one Rampage kick returns both toasts and leaves the untouched eggs to burst at the pony', (t) => {
   const { cast, pony, lane, extras, show, flung } = counterStage(t);

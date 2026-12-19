@@ -1,4 +1,5 @@
 import { Container, Graphics, type PointData, type Sprite } from 'pixi.js';
+import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { pictureOf } from '../gear/acts';
 import type { PonyView } from '../pony-view';
@@ -6,7 +7,23 @@ import type { FuryStage } from '../stage';
 
 const BLADE_COUNT = 4;
 const PITCH = 0.215;
+const HOOK = 0.57;
 const TURN = Math.PI * 2;
+
+function spin(t: number) {
+  return TURN * (2.5 * t - Math.sin(TURN * t) * 0.15);
+}
+
+/** Hook on the blade nearest this wing at the tick of interception. */
+export function cuttingBlade(t: number, reach: number, side: Side) {
+  const angle = spin(t);
+  const turn = TURN / BLADE_COUNT;
+  const a = angle - Math.round(angle / turn) * turn;
+  return {
+    x: side * Math.cos(a) * reach * HOOK,
+    y: side * Math.sin(a) * reach * HOOK * PITCH,
+  };
+}
 
 /** A quarter turn of the elliptical path, with a long tapered red afterimage. */
 function wake(color: number) {
@@ -60,8 +77,8 @@ class Blade {
     const sin = Math.sin(angle);
     const cos = Math.cos(angle);
     const depth = sin * PITCH;
-    this.hook.x = span * cos * 0.57;
-    this.hook.y = span * depth * 0.57;
+    this.hook.x = span * cos * HOOK;
+    this.hook.y = span * depth * HOOK;
     const scale = Math.sqrt(cos * cos + depth * depth);
     const layer = sin > 0 ? this.front : this.back;
     if (this.links.parent !== layer) layer.addChild(this.links);
@@ -111,7 +128,7 @@ export class Rotor {
 
   /** The rotor spools up off the belt, decelerating to drop the pony back on the track. */
   pose(pony: Pick<PonyView, 'bodyX' | 'bodyY'>, t: number, reach: number) {
-    const angle = TURN * (2.5 * t - Math.sin(TURN * t) * 0.15);
+    const angle = spin(t);
     const x = pony.bodyX;
     const y = pony.bodyY + 14;
     this.back.position.set(x, y);

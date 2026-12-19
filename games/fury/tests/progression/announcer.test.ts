@@ -49,7 +49,12 @@ function audience() {
       props: { smash: () => [] },
       crowd: { splash: quiet, rave: quiet },
     },
-    cast: { blows: new Blows(), where: () => null, take: () => null },
+    cast: {
+      blows: new Blows(),
+      where: () => null,
+      take: () => null,
+      atMuzzle: () => false,
+    },
     pads: { splash: quiet },
     pony: { burst: quiet, flourish: quiet },
     ink: { impact: quiet, flash: quiet, lunge: quiet, shock: quiet },

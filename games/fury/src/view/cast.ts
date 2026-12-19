@@ -111,6 +111,19 @@ export class CastView {
     round.y = pin.y;
   }
 
+  /** The first tenth of a second still belongs to the releasing hand. */
+  atMuzzle(uid: number, step: number) {
+    return step <= (this.members.get(uid)?.lob?.through ?? -1);
+  }
+
+  /** Hand the exact moving projectile to the impact, including a spinning Sun. */
+  intercept(uid: number) {
+    const m = this.members.get(uid);
+    if (!m?.lob) return null;
+    this.withdraw(uid, m);
+    return { shot: m.sprite, owner: this.members.get(m.lob.owner)?.player };
+  }
+
   /** A fast round can already meet a shoe before the next draw. */
   enter(s: FuryState, uid: number, span: number) {
     const e = s.enemies.find((n) => n.uid === uid);
@@ -290,6 +303,7 @@ export class CastView {
     this.gangs.drop(uid);
     this.blows.forget(uid);
     this.members.delete(uid);
+    member.sprite.removeFromParent();
     member.shadow.destroy();
   }
 
@@ -357,7 +371,6 @@ export class CastView {
     const member = this.members.get(uid);
     if (!member || !(member.player instanceof Player)) return null;
     this.withdraw(uid, member);
-    member.sprite.removeFromParent();
     return member.player;
   }
 
@@ -366,7 +379,6 @@ export class CastView {
     const member = this.members.get(uid);
     if (!member || !(member.player instanceof Headliner)) return null;
     this.withdraw(uid, member);
-    member.sprite.removeFromParent();
     // Boss depth belongs to the fighting lane. The judges own the front of the effects layer.
     member.sprite.zIndex = 0;
     return member.player;

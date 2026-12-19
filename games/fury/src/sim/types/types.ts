@@ -336,6 +336,14 @@ export interface Grid {
   zero: number;
 }
 
+/** A delayed kick can only spend the AUTO weapon seen on its original press. */
+export interface WaitingKick {
+  until: number;
+  bided: boolean;
+  free?: true;
+  weapon?: SuperId;
+}
+
 /** The pony's own state. */
 export interface Pony {
   /** Hits it can still take. Never shown as a number: the screen reddens. */
@@ -357,7 +365,7 @@ export interface Pony {
   /** Sim time until which hits bounce off. */
   invuln: number;
   /** Per leg, a tap waiting for that leg's lockout to end. */
-  queued: Record<Side, { until: number; bided: boolean; free?: true } | null>;
+  queued: Record<Side, WaitingKick | null>;
   /** Recent real presses in this wave, independent of the Perfect tape. */
   flurry?: { tick: number; side: Side }[];
   /**

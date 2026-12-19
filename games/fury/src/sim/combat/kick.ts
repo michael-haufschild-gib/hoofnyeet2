@@ -27,7 +27,14 @@ import {
   SWEET,
   WHIFF_LOCK,
 } from '../tuning';
-import type { Enemy, FuryState, Grade, Phase, Side } from '../types/types';
+import type {
+  Enemy,
+  FuryState,
+  Grade,
+  Phase,
+  Side,
+  WaitingKick,
+} from '../types/types';
 
 /** A press can turn the pony only while the controls can throw a kick. */
 export function acceptsTap(phase: Phase) {
@@ -329,8 +336,10 @@ function connect(s: FuryState, side: Side, first: Enemy) {
 function tapWhileLocked(s: FuryState, side: Side, free: boolean) {
   const queued = s.pony.queued;
   if (queued[side]?.bided) return;
-  const next = { until: s.time + BUFFER, bided: false };
-  queued[side] = free ? { ...next, free: true } : next;
+  const next: WaitingKick = { until: s.time + BUFFER, bided: false };
+  if (s.meter.armed) next.weapon = s.meter.weapon;
+  if (free) next.free = true;
+  queued[side] = next;
 }
 
 /** Turn on the actual press, even when this leg needs another beat to fire. */
@@ -340,35 +349,31 @@ export function resolveTap(s: FuryState, side: Side) {
   swing(s, side);
 }
 
-/**
- * Judges one tap. A tap on a locked leg waits briefly for it; a tap with
- * nothing in reach is a whiff, which costs the streak and locks that leg for
- * a moment. A tap already `held` for its victim is not held again.
- */
-function swing(
-  s: FuryState,
-  side: Side,
-  held = false,
-  free = s.meter.special?.id === 'dung',
-) {
+function autoShot(s: FuryState, side: Side, waiting?: WaitingKick) {
+  if (!s.meter.armed) return false;
+  const fire = oppositionLeft(s);
+  if (fire && waiting && waiting.weapon !== s.meter.weapon) return false;
+  if (fire) unleash(s, side);
+  // The gun takes the queue. The hoof can still catch a falling pig.
+  const prize = nearest(s, side);
+  if (prize?.kind === 'pinata') connect(s, side, prize);
+  else if (!fire) whiff(s, side, true);
+  return true;
+}
+
+/** A busy leg waits briefly. Spare Eyes can hold a tap for its victim only once. */
+function swing(s: FuryState, side: Side, waiting?: WaitingKick) {
   const pony = s.pony;
+  const free = waiting?.free ?? s.meter.special?.id === 'dung';
   if (s.time < pony.locks[side]) {
     tapWhileLocked(s, side, free);
     return;
   }
   pony.queued[side] = null;
-  if (s.meter.armed) {
-    const fire = oppositionLeft(s);
-    if (fire) unleash(s, side);
-    // The gun takes the queue. The hoof can still catch a falling pig.
-    const prize = nearest(s, side);
-    if (prize?.kind === 'pinata') connect(s, side, prize);
-    else if (!fire) whiff(s, side, true);
-    return;
-  }
+  if (autoShot(s, side, waiting)) return;
   const first = nearest(s, side);
   if (first) connect(s, side, first);
-  else if (free || held || !bide(s, side)) whiff(s, side, free);
+  else if (free || waiting?.bided || !bide(s, side)) whiff(s, side, free);
 }
 
 /** Both legs, in the order a waiting tap on each is released. */
@@ -381,6 +386,6 @@ export function releaseWaitingTaps(s: FuryState) {
     const queued = pony.queued[side];
     if (!queued || s.time < pony.locks[side]) continue;
     pony.queued[side] = null;
-    if (s.time <= queued.until) swing(s, side, queued.bided, queued.free);
+    if (s.time <= queued.until) swing(s, side, queued);
   }
 }

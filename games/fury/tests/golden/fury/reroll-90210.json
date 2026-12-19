@@ -2,27 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 35,
+    "rules": 36,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 35,
-      "from": 34,
-      "reason": "Only offer perks that work in the next round. Each bribe reveals fresh choices and the corpse stops taking coins when all remaining prizes have been shown.",
-      "summary": {
-        "coins": [92, 91],
-        "end": [11176, 11245],
-        "levelSeconds": [
-          [26.258333333333333, 29.375, 25.5],
-          [26.258333333333333, 28.625, 26.825]
-        ],
-        "score": [127150, 115470]
-      },
+      "rules": 36,
+      "from": 35,
+      "reason": "Prevent delayed kicks and Spare Eyes from spending an AUTO weapon armed after the press, and keep queued taps from crossing into a new wave or boss entrance.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 34,
+        "baselineRules": 35,
         "rows": 72,
         "outside": []
       }

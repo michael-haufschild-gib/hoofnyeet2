@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pickSuper, SUPERS } from '../../src/sim/combat/supers';
+import { WAVES } from '../../src/sim/content/realms';
+import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { playFury } from '../support/fury-bot';
@@ -80,6 +82,60 @@ void test('a tap buffered behind a locked leg outlives the boss and keeps Piano 
   assert.equal(fired.find((e) => e.type === 'super')?.weapon, 'piano');
   assert.equal(s.meter.armed, false);
   assert.equal(s.meter.weapon, 'nuke');
+});
+
+void test('a left tap held by Spare Eyes lands its kick and leaves AUTO earned by the next right tap alone', () => {
+  const s = createFury({ seed: 11, perks: ['eyes'] });
+  s.phase = 'wave';
+  s.meter.meter = 0.999;
+  marchingSheep(s, 0.32, -1);
+  marchingSheep(s, 0, 1);
+  playButtons(s, 'L');
+  assert.equal(s.pony.queued[-1]?.bided, true);
+  const right = playButtons(s, 'R');
+  assert.equal(right.find((e) => e.type === 'armed')?.weapon, s.meter.weapon);
+  for (let i = 0; i < 17; i++) playButtons(s);
+  const left = playButtons(s);
+  assert.equal(s.step, 20);
+  assert.equal(left.find((e) => e.type === 'kick')?.side, -1);
+  assert.equal(s.tally.kills, 2);
+  assert.equal(s.meter.armed, true);
+  assert.equal(s.meter.used, 0);
+});
+
+void test('a fast second tap on a locked leg can fire the AUTO weapon it saw on that press', () => {
+  const s = armed();
+  s.pony.locks[1] = 3 * STEP;
+  marchingSheep(s, 0.3, 1);
+  playButtons(s, 'R');
+  playButtons(s);
+  const fire = playButtons(s);
+  assert.equal(fire.find((e) => e.type === 'super')?.weapon, 'piano');
+  assert.equal(s.meter.used, 1);
+});
+
+void test('a queued tap from the lull keeps its turn without firing on a new wave or boss', () => {
+  for (const wave of [1, WAVES]) {
+    const s = armed();
+    s.phase = 'lull';
+    s.wave = wave;
+    s.step = 47;
+    s.time = 47 * STEP;
+    s.pony.locks[-1] = 49 * STEP;
+    playButtons(s, 'L');
+    assert.equal(s.phase, wave === WAVES ? 'boss' : 'wave');
+    assert.equal(s.pony.aim, -1);
+    assert.equal(s.pony.locks[-1], 49 * STEP);
+    const arrived = playButtons(s);
+    assert.equal(
+      arrived.some((event) => event.type === 'super'),
+      false,
+    );
+    assert.equal(s.meter.armed, true);
+    assert.equal(s.pony.queued[-1], null);
+    const fresh = playButtons(s, 'R');
+    assert.equal(fresh.find((e) => e.type === 'super')?.side, 1);
+  }
 });
 
 void test('the final bank gets a normal juggle without emptying the AUTO meter on a harmless target', () => {

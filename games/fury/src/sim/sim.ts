@@ -91,6 +91,10 @@ export function tapFury(s: FuryState, button: Side | 'S') {
 }
 
 function enter(s: FuryState, phase: Phase) {
+  if (phase === 'boss' || phase === 'wave') {
+    s.pony.queued[-1] = null;
+    s.pony.queued[1] = null;
+  }
   s.phase = phase;
   s.since = s.time;
   s.events.push({ type: 'phase', phase });

@@ -27,6 +27,8 @@ const FINAL: Record<SpecialId, string> = {
 
 function closing(t: TestContext, uses: number) {
   const { pony, state, step, draw } = ponyRing(t);
+  state.stop = 20;
+  state.tally.orbitalAt = CLUCK_AT - 1;
   state.tally.hits = (uses + 1) * SPECIAL_COST;
   state.tally.lastSpecial = { uses, atHit: uses * SPECIAL_COST };
   step('S');
@@ -47,7 +49,7 @@ function closing(t: TestContext, uses: number) {
 void test('a split after 18 missed ticks keeps both shoes planted and the special face through its last active tick', (t) => {
   const played = new Set<SpecialId>();
   for (let i = 0; i < Object.keys(FINAL).length; i++) {
-    const { pony, state, step, face, end, id } = closing(t, CLUCK_AT + i);
+    const { pony, state, step, face, end, id } = closing(t, CLUCK_AT + i + 1);
     played.add(id);
     marchingSheep(state, state.time + STEP, -1);
     marchingSheep(state, state.time + STEP, 1);

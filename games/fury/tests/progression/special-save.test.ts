@@ -42,7 +42,7 @@ void test('version one checkpoints keep their winnings and start with earned kic
   assert.equal(bare.from, 'legacy');
   assert.deepEqual(bare.value, decoded.value);
   const current = encodeSave(FURY_SAVE, decoded.value);
-  assert.equal(JSON.parse(current).version, 4);
+  assert.equal(JSON.parse(current).version, 5);
   assert.equal(decodeSave(FURY_SAVE, () => current).from, 'current');
 });
 

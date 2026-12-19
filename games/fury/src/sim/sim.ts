@@ -13,11 +13,9 @@ import { castResidents } from './chart/residents';
 import { seatRiders } from './chart/riders';
 import { sideshow } from './chart/sideshows';
 import { draws } from './draws';
-import { blankFury, checkpointOf, sturdiness, type FuryOptions } from './fresh';
+import { advanceFuryStop, blankFury, type FuryOptions } from './fresh';
 import { awardFeats } from './gear/feats';
 import { installGadget } from './gear/gadgets';
-import { hireCrew } from './gear/crew';
-import { mutatorsAt } from './gear/mutators';
 import { gradeLevel } from './gear/rank';
 import { twistChart } from './gear/twist';
 import { acceptsTap } from './combat/kick';
@@ -39,7 +37,6 @@ import {
 import { type ActorId, isBank } from './content/roster';
 import { enlist } from './combat/scripts';
 import { perkFired, startRampage } from './combat/slay';
-import { pickSuper } from './combat/supers';
 import {
   BANK_FLIPS,
   KNOCKOUT_TIME,
@@ -329,26 +326,7 @@ function stepClear(s: FuryState) {
 
 function stepTravel(s: FuryState) {
   if (!phaseOver(s, PHASE_TIME.travel)) return;
-  s.stop += 1;
-  const recruit = hireCrew(s.perks, s.stop);
-  if (recruit) installGadget(s, recruit);
-  s.wave = 0;
-  s.news = [];
-  s.pony.blackholeUsed = false;
-  delete s.pony.scuffedUntil;
-  delete s.pony.claimTick;
-  delete s.pony.connectedTick;
-  s.pony.defib = s.mods.defib && !overtime(s.route, s.stop);
-  s.pony.maxHearts = sturdiness(s.perks, overtime(s.route, s.stop));
-  s.pony.hearts = s.pony.maxHearts;
-  s.meter.used = 0;
-  s.muts = mutatorsAt(s.seed, s.stop);
-  if (!s.meter.armed) {
-    s.meter.weapon = pickSuper(s.stop, 0);
-    s.meter.meter = Math.max(s.meter.meter, s.mods.headStart);
-  }
-  s.checkpoint = checkpointOf(s);
-  s.levelStep = s.step;
+  advanceFuryStop(s);
   cueRealm(s);
   enter(s, 'intro');
 }

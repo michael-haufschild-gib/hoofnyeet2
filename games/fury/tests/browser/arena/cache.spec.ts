@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test';
-import { perfectBot, recordFury } from '../../support/fury-bot';
+import { perfectBot, recordFury, specialBot } from '../../support/fury-bot';
 import { createFury } from '../../../src/sim/sim';
 import {
   continueFifth,
@@ -8,6 +8,7 @@ import {
   prepare,
   runPlaying,
   seekTick,
+  type SeekTaps,
   tapsIn,
   startRun,
 } from '../fury-fixtures';
@@ -130,4 +131,47 @@ test('a delayed second boss track holds the trip and level five can run from fir
   expect(done.tally.bosses).toBe(next.tally.bosses + 1);
   expect(hits).toBe(1);
   expect(files).toEqual([]);
+});
+
+test('level 20 has the whole laser cast and score cached before the first input and pays one charge offline', async ({
+  page,
+  context,
+}) => {
+  const seed = 820;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 19 };
+  const play = recordFury(
+    { seed, resume },
+    specialBot,
+    (s) =>
+      s.meter.special?.id === 'orbital' &&
+      s.step - s.meter.special.startTick >= 119,
+  );
+  const taps: SeekTaps = [];
+  for (const [tick, input] of play.inputs)
+    if (input === 'L' || input === 'R' || input === 'S')
+      taps.push([tick, input]);
+  await prepare(context, {
+    save: { tutorialDone: true, run: resume },
+    boot: { hold: true, seed },
+  });
+  const files = arrivals(page);
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  expect(files).toEqual(
+    expect.arrayContaining([
+      '/arcade/cast/orbital.webp',
+      '/audio/peck-it.mp3',
+      '/audio/forecast.mp3',
+      '/audio/world-cracks.mp3',
+      '/audio/shellshock.mp3',
+    ]),
+  );
+  const at = files.length;
+  await context.setOffline(true);
+  await seekTick(page, play.end, taps);
+  const s = await furyState(page);
+  expect(s.stop).toBe(19);
+  expect(s.meter.special?.id).toBe('orbital');
+  expect(s.tally.lastSpecial).toEqual({ atHit: 5, uses: 1 });
+  expect(files.slice(at)).toEqual([]);
 });

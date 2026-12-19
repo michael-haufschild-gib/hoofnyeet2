@@ -21,7 +21,7 @@ const DEBUTS = [
 ] as const;
 
 function booked(uses: number) {
-  const s = chargedWave(uses);
+  const s = chargedWave(uses, uses >= 97 ? 98 : undefined);
   marchingSheep(s, 9, -1);
   return s;
 }
@@ -33,7 +33,7 @@ function at(s: FuryState, d: number) {
   return e;
 }
 
-void test('a player who spends five kicks at a time adds seven new specials without losing any of the first three', () => {
+void test('a player entering level 20 with a banked Gavelanche adds seven specials without losing the first three', () => {
   const order = Array.from({ length: 109 }, (_, i) => nextSpecial(booked(i)));
   assert.deepEqual(order.slice(0, 5), [
     'quake',

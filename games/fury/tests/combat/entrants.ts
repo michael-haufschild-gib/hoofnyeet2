@@ -25,10 +25,14 @@ export function marchingSheep(s: FuryState, at: number, side: Side) {
   });
 }
 
-/** A full bank with exactly this many previous paid launches. */
-export function chargedWave(uses = 0) {
+/** A full bank after exactly this many launches, optionally after arriving at level 20. */
+export function chargedWave(uses = 0, orbitalAt?: number) {
   const s = furySim.create({ seed: 11 }, []);
   s.phase = 'wave';
+  if (orbitalAt !== undefined) {
+    s.stop = 19;
+    s.tally.orbitalAt = orbitalAt;
+  }
   s.tally.hits = (uses + 1) * SPECIAL_COST;
   if (uses) s.tally.lastSpecial = { atHit: uses * SPECIAL_COST, uses };
   return s;

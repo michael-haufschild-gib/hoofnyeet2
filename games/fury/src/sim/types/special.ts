@@ -3,7 +3,9 @@ export const SPECIAL_COST = 5;
 
 /** Receipts before the chicken joins the bill. */
 export const CLUCK_AT = 89;
-/** Performances in a complete pre-orbital bill. */
+/** The twentieth stop is indexed from zero. */
+export const ORBITAL_STOP = 19;
+/** Ordinary performances between two orbital attacks. */
 export const OLD_BILL = 9;
 
 /** Button, ignition, full extension and recall on the same clock as the special's cast. */

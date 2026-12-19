@@ -1,5 +1,10 @@
 import type { SaveSchema } from '../../../../packages/core/src/index';
-import { CLUCK_AT, OLD_BILL, SPECIAL_COST } from '../sim/types/special';
+import {
+  CLUCK_AT,
+  OLD_BILL,
+  ORBITAL_STOP,
+  SPECIAL_COST,
+} from '../sim/types/special';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
@@ -92,8 +97,6 @@ function tallyOf(source: object): Tally {
   const uses = count(receipt, 'uses', 0);
   if (uses > 0 && uses * SPECIAL_COST <= atHit && atHit <= tally.hits) {
     tally.lastSpecial = { atHit, uses };
-    const bills = count(source, 'previousBills', 0);
-    if (bills > 0 && bills <= completedBills(uses)) tally.previousBills = bills;
   }
   return tally;
 }
@@ -116,6 +119,20 @@ function featsOf(source: object) {
   return [...new Set(ids)].slice(0, 180);
 }
 
+/** A saved unlock cannot defer the next laser beyond the carried act. */
+function readOrbitals(tally: Tally, source: object, stop: number) {
+  const uses = tally.lastSpecial?.uses ?? 0;
+  const past = count(source, 'pastOrbitals', 0);
+  const available = Math.floor((uses - CLUCK_AT) / (OLD_BILL + 1));
+  if (past > 0 && past <= available) tally.pastOrbitals = past;
+  const slot = count(source, 'orbitalAt', -1);
+  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  const carried = held && slot === uses && uses >= CLUCK_AT + OLD_BILL;
+  const unlocked =
+    stop >= ORBITAL_STOP && slot >= 0 && slot <= uses + (held ? 1 : 0);
+  if (carried || unlocked) tally.orbitalAt = slot;
+}
+
 function runOf(source: object): Checkpoint | null {
   const value: unknown = Reflect.get(source, 'run');
   if (typeof value !== 'object' || value === null) return null;
@@ -123,6 +140,7 @@ function runOf(source: object): Checkpoint | null {
   if (typeof tally !== 'object' || tally === null) return null;
   const stop = count(value, 'stop', 0);
   const totals = tallyOf(tally);
+  readOrbitals(totals, tally, stop);
   const last: unknown = Reflect.get(tally, 'lastDetonationStop');
   if (
     typeof last === 'number' &&
@@ -193,18 +211,52 @@ function fromVersionThree(raw: unknown) {
   const tally = save.run?.tally;
   if (tally) {
     const bills = completedBills(tally.lastSpecial?.uses ?? 0);
-    if (bills) tally.previousBills = bills;
+    if (bills) Object.assign(tally, { previousBills: bills });
   }
+  return save;
+}
+
+function previousBills(raw: unknown) {
+  if (typeof raw !== 'object' || raw === null) return 0;
+  const run: unknown = Reflect.get(raw, 'run');
+  if (typeof run !== 'object' || run === null) return 0;
+  const tally: unknown = Reflect.get(run, 'tally');
+  return typeof tally === 'object' && tally !== null
+    ? count(tally, 'previousBills', 0)
+    : 0;
+}
+
+/** Count only broadcasts that really happened in the old ten-act cycle. */
+function fromVersionFour(raw: unknown) {
+  const save = decode(raw);
+  if (!save.run) return save;
+  const { tally, stop } = save.run;
+  delete tally.orbitalAt;
+  delete tally.pastOrbitals;
+  const uses = tally.lastSpecial?.uses ?? 0;
+  const bills = previousBills(raw);
+  const offset = bills <= completedBills(uses) ? bills * OLD_BILL : 0;
+  const paid = uses - CLUCK_AT - offset;
+  const past = Math.floor(paid / (OLD_BILL + 1));
+  if (past > 0) tally.pastOrbitals = past;
+  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  if ((held || stop >= ORBITAL_STOP) && paid % (OLD_BILL + 1) === OLD_BILL)
+    tally.orbitalAt = uses;
   return save;
 }
 
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 4,
+  version: 5,
   fresh: defaultFurySave,
   parse: decode,
-  migrate: { 1: fromVersionOne, 2: fromVersionTwo, 3: fromVersionThree },
+  migrate: {
+    1: fromVersionOne,
+    2: fromVersionTwo,
+    3: fromVersionThree,
+    4: fromVersionFour,
+  },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };
 

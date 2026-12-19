@@ -1,4 +1,9 @@
-import { OLD_BILL, SPECIAL_COST, type SpecialId } from '../types/special';
+import {
+  OLD_BILL,
+  ORBITAL_STOP,
+  SPECIAL_COST,
+  type SpecialId,
+} from '../types/special';
 import type { FuryState, Note } from '../types/types';
 import { bystander } from './slay';
 import { survivingBosses } from './blast';
@@ -52,12 +57,24 @@ const FINALE: readonly SpecialId[] = [
   'copter',
   'runaway',
   'gavel',
-  'orbital',
 ];
 
 /** The move the pony has banked, or is working towards. */
 export function nextSpecial(s: FuryState, ahead = 0) {
-  let uses = (s.tally.lastSpecial?.uses ?? 0) + ahead;
+  const paid = (s.tally.lastSpecial?.uses ?? 0) + ahead;
+  const debut = s.tally.orbitalAt;
+  const uses = paid - (s.tally.pastOrbitals ?? 0);
+  if (debut === undefined || paid < debut) return ordinarySpecial(uses);
+  const since = paid - debut;
+  if (since === 0) return 'orbital';
+  // A v4 laser already on the pad is good for one early show.
+  if (s.stop < ORBITAL_STOP) return ordinarySpecial(uses - 1);
+  if (since % (OLD_BILL + 1) === 0) return 'orbital';
+  // Inserting a broadcast must never skip an act or erase its debut.
+  return ordinarySpecial(uses - Math.ceil(since / (OLD_BILL + 1)));
+}
+
+function ordinarySpecial(uses: number) {
   let rounds = 1;
   for (const set of SETS) {
     const span = rounds * set.length;
@@ -65,8 +82,7 @@ export function nextSpecial(s: FuryState, ahead = 0) {
     uses -= span;
     rounds = Math.min(3, rounds + 1);
   }
-  const paid = (s.tally.previousBills ?? 0) * OLD_BILL;
-  return FINALE[(uses - paid) % FINALE.length] ?? 'cluck';
+  return FINALE[uses % FINALE.length] ?? 'cluck';
 }
 
 /** A full bank waits through the bus ride and the boss announcement. */
@@ -91,6 +107,10 @@ export function creditSpecial(s: FuryState) {
 export function redeemSpecial(s: FuryState, atHit: number) {
   const last = s.tally.lastSpecial;
   if (last && last.atHit >= atHit) return false;
+  if (s.stop < ORBITAL_STOP && s.tally.orbitalAt !== undefined) {
+    s.tally.pastOrbitals = (s.tally.pastOrbitals ?? 0) + 1;
+    delete s.tally.orbitalAt;
+  }
   s.tally.lastSpecial = { atHit, uses: (last?.uses ?? 0) + 1 };
   return true;
 }

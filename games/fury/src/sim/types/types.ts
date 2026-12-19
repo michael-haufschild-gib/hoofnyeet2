@@ -403,8 +403,10 @@ export interface Tally {
   hits: number;
   /** Replaced on contact so every checkpoint keeps its own charge. */
   lastSpecial?: { readonly atHit: number; readonly uses: number };
-  /** Nine-move rotations already paid in a pre-orbital save. The held move keeps its place. */
-  previousBills?: number;
+  /** Paid slot reserved on entering level 20. Travelling with a full bank does not move it. */
+  orbitalAt?: number;
+  /** Lasers from the v4 rotation never count towards the nine regular moves. */
+  pastOrbitals?: number;
   /** The cooldown carries through checkpoints, never a failed attempt. */
   lastDetonationStop?: number;
   whiffs: number;

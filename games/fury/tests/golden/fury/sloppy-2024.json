@@ -2,50 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 46,
+    "rules": 47,
     "hz": 120,
     "options": { "seed": 2024 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 46,
-      "from": 45,
-      "reason": "Keep the three lessons and full waves, then stretch enemy movement so both waves and the escort at level 25 use the old level 15 speeds.",
+      "rules": 47,
+      "from": 46,
+      "reason": "Debut Jewish Space Laser on the first earned special at level 20, independent of special usage, then keep it in the rotation.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 45,
+        "baselineRules": 46,
         "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 7,
-            "mean": 0.97,
-            "lo": 0.875,
-            "hi": 0.955
-          },
-          {
-            "skill": "masher",
-            "level": 10,
-            "mean": 0.89,
-            "lo": 0.785,
-            "hi": 0.885
-          },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.875,
-            "lo": 0.755,
-            "hi": 0.86
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.875,
-            "lo": 0.755,
-            "hi": 0.865
-          }
-        ]
+        "outside": []
       }
     }
   },

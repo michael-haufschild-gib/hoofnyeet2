@@ -1,4 +1,4 @@
-import { gadgetsFor } from './gear/gadgets';
+import { gadgetsFor, installGadget } from './gear/gadgets';
 import { hireCrew, withCrew } from './gear/crew';
 import { modsFor } from './gear/perks';
 import type { PerkId } from './types/perk-ids';
@@ -10,6 +10,7 @@ import {
 } from './content/realms';
 import { mutatorsAt } from './gear/mutators';
 import { pickSuper } from './combat/supers';
+import { ORBITAL_STOP } from './types/special';
 import { HEARTS } from './tuning';
 import type { Checkpoint, FuryState, Tally } from './types/types';
 
@@ -62,6 +63,13 @@ export function sturdiness(perks: readonly PerkId[], late = false) {
   return late ? Math.max(2, hits - 1) : hits;
 }
 
+/** Keep even a partly earned move. The first fresh charge at the twentieth stop is the laser. */
+export function bookOrbital(tally: Tally, stop: number) {
+  if (stop < ORBITAL_STOP || tally.orbitalAt !== undefined) return;
+  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  tally.orbitalAt = (tally.lastSpecial?.uses ?? 0) + (held ? 1 : 0);
+}
+
 /** Retry the current stop or bank the next one before the travel animation. */
 export function checkpointOf(
   s: FuryState,
@@ -70,13 +78,40 @@ export function checkpointOf(
   const stop = leg === 'next' ? s.stop + 1 : s.stop;
   const perks = [...s.perks];
   if (leg === 'next') hireCrew(perks, stop);
+  const tally = { ...s.tally, combo: 0 };
+  bookOrbital(tally, stop);
   return {
     seed: s.seed,
     stop,
     tries: 0,
     perks,
-    tally: { ...s.tally, combo: 0 },
+    tally,
   };
+}
+
+/** Install the next stop's crew, reserve its first new special and bank the starting conditions. */
+export function advanceFuryStop(s: FuryState) {
+  s.stop += 1;
+  bookOrbital(s.tally, s.stop);
+  const recruit = hireCrew(s.perks, s.stop);
+  if (recruit) installGadget(s, recruit);
+  s.wave = 0;
+  s.news = [];
+  s.pony.blackholeUsed = false;
+  delete s.pony.scuffedUntil;
+  delete s.pony.claimTick;
+  delete s.pony.connectedTick;
+  s.pony.defib = s.mods.defib && !overtime(s.route, s.stop);
+  s.pony.maxHearts = sturdiness(s.perks, overtime(s.route, s.stop));
+  s.pony.hearts = s.pony.maxHearts;
+  s.meter.used = 0;
+  s.muts = mutatorsAt(s.seed, s.stop);
+  if (!s.meter.armed) {
+    s.meter.weapon = pickSuper(s.stop, 0);
+    s.meter.meter = Math.max(s.meter.meter, s.mods.headStart);
+  }
+  s.checkpoint = checkpointOf(s);
+  s.levelStep = s.step;
 }
 
 /** A run standing at the top of a level, before any music has been cued. */
@@ -85,6 +120,7 @@ export function blankFury(options: FuryOptions): FuryState {
   const stop = from?.stop ?? 0;
   const perks = withCrew(from?.perks ?? options.perks ?? [], stop);
   const tally = from ? { ...from.tally, combo: 0 } : zeroTally();
+  bookOrbital(tally, stop);
   const mods = modsFor(perks);
   const tries = from?.tries ?? 0;
   const route = options.route ?? standardRoute();

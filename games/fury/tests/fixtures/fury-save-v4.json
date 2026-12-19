@@ -1,0 +1,43 @@
+{
+  "version": 4,
+  "data": {
+    "best": 0,
+    "bestCombo": 0,
+    "bestWorlds": 0,
+    "coins": 0,
+    "runs": 0,
+    "kills": 0,
+    "tutorialDone": false,
+    "music": true,
+    "effects": true,
+    "daily": null,
+    "run": {
+      "seed": 11,
+      "stop": 19,
+      "tries": 0,
+      "perks": [],
+      "tally": {
+        "score": 0,
+        "combo": 0,
+        "bestCombo": 0,
+        "kills": 0,
+        "perfects": 0,
+        "hits": 1137,
+        "whiffs": 0,
+        "coins": 0,
+        "bosses": 0,
+        "spared": 0,
+        "monstered": 0,
+        "deaths": 0,
+        "hurts": 0,
+        "tricks": 0,
+        "style": 0,
+        "lastSpecial": {
+          "uses": 204,
+          "atHit": 1132
+        }
+      }
+    },
+    "feats": []
+  }
+}

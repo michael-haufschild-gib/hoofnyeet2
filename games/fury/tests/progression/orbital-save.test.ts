@@ -21,7 +21,7 @@ void test('a v3 level 20 save keeps its full Assquake and 99 receipts through a 
   assert.deepEqual(current.value, loaded.value);
   const resume = current.value.run;
   assert.ok(resume?.stop === 19);
-  assert.equal(resume.tally.previousBills, 1);
+  assert.equal(resume.tally.pastOrbitals, undefined);
   assert.equal(resume.tally.lastDetonationStop, 11);
   const options = { seed: 1014, resume };
   const first = createFury(options);
@@ -36,10 +36,11 @@ void test('a v3 level 20 save keeps its full Assquake and 99 receipts through a 
     assert.deepEqual(s.tally.lastSpecial, { uses: 99, atHit: 574 });
     assert.equal(specialCharge(s), 5);
     assert.equal(nextSpecial(s), 'quake');
-    assert.equal(nextSpecial(s, 7), 'gavel');
-    assert.equal(nextSpecial(s, 8), 'orbital');
+    assert.equal(nextSpecial(s, 1), 'orbital');
+    assert.equal(nextSpecial(s, 2), 'trojan');
+    assert.equal(nextSpecial(s, 8), 'gavel');
     assert.equal(nextSpecial(s, 9), 'cluck');
-    assert.equal(nextSpecial(s, 18), 'orbital');
+    assert.equal(nextSpecial(s, 11), 'orbital');
   }
 });
 
@@ -70,8 +71,10 @@ void test('v3 saves keep full and partial banks at every slot of ten nine-move r
       assert.equal(specialCharge(s), charge);
       const old = offset % 9;
       assert.equal(nextSpecial(s), order[old]);
-      assert.equal(nextSpecial(s, 9 - old), 'orbital');
+      assert.equal(nextSpecial(s, 1), 'orbital');
+      assert.equal(nextSpecial(s, 2), order[(old + 1) % order.length]);
       assert.equal(nextSpecial(s, 10 - old), 'cluck');
+      assert.equal(nextSpecial(s, 11), 'orbital');
     }
   }
 });
@@ -79,10 +82,12 @@ void test('v3 saves keep full and partial banks at every slot of ten nine-move r
 void test('a future bill count cannot skip a current player’s next paid move', () => {
   const { data }: { data: FurySave } = JSON.parse(raw);
   assert.ok(data.run?.tally.lastSpecial?.uses === 99);
-  data.run.tally.previousBills = 2;
-  const save = decodeSave(FURY_SAVE, () => encodeSave(FURY_SAVE, data));
+  const tally = { ...data.run.tally, previousBills: 2 };
+  const run = { ...data.run, tally };
+  const text = JSON.stringify({ version: 4, data: { ...data, run } });
+  const save = decodeSave(FURY_SAVE, () => text);
   const s = createFury({ seed: 1014, resume: save.value.run });
-  assert.equal(s.tally.previousBills, undefined);
+  assert.equal(s.tally.pastOrbitals, 1);
   assert.equal(specialCharge(s), 5);
   assert.equal(nextSpecial(s), 'cluck');
 });

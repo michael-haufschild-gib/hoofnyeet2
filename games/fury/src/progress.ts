@@ -1,6 +1,6 @@
 import { stateHash } from '../../../packages/core/src/index';
 import { bankFuryProgress, type FurySave } from './save/save';
-import { checkpointOf } from './sim/fresh';
+import { bookOrbital, checkpointOf } from './sim/fresh';
 import { withCrew } from './sim/gear/crew';
 import type { Checkpoint, FuryState } from './sim/types/types';
 
@@ -20,13 +20,14 @@ export function holdsFuryCheckpoint(
   if (first && replacing !== undefined)
     return stateHash(saved) === stateHash(replacing);
   if (!saved) return first;
-  // Loading restores missing crew. A death already advanced the retry counters.
+  // Loading restores crew and books the first fresh laser. A death advanced both counters.
   const expected = {
     ...saved,
     perks: withCrew(saved.perks, saved.stop),
     tries: saved.tries + loss,
     tally: { ...saved.tally, deaths: saved.tally.deaths + loss },
   };
+  bookOrbital(expected.tally, saved.stop);
   return stateHash(expected) === stateHash(from);
 }
 

@@ -28,8 +28,9 @@ export interface VoicePlan<Sound extends string = string> {
   readonly key: string;
   /**
    * The target start in context time. A late one-shot plays from offsetS,
-   * a late loop seeks to its beat. A priority-0 effect filling the bus can
-   * wait one render block if it would be the first voice stolen.
+   * a late loop seeks to its beat. An effect filling the bus can wait one
+   * block if it is the first priority-0 steal target or a priority-1
+   * one-shot with max 1.
    */
   readonly whenS: number;
   /** Seconds into the buffer to start from. */

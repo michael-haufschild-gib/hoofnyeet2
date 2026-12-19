@@ -237,13 +237,14 @@ export class Applier<Sound extends string = string> {
     return startS > now ? 'scheduled' : 'started';
   }
 
-  // A late ambient cue about to fill the bus can be the first one a kick
-  // steals in this very block. Leave it cancellable instead of playing
-  // only its first 5 ms. Never put it behind an existing steal target.
+  // One burst can steal several splats in the block that replaced their
+  // tails. Keep those attacks cancellable even if they stole a slot too.
+  // Ambient cues still wait only when first in line to be stolen.
   private lastSlot(plan: VoicePlan<Sound>, now: number): number {
-    if (plan.bus !== 'sfx' || plan.priority !== 0 || plan.loop !== undefined)
+    if (plan.bus !== 'sfx' || plan.priority > 1 || plan.loop !== undefined)
       return now;
     const next = now + RENDER_QUANTUM / this.context.sampleRate;
+    if (plan.priority === 1) return plan.max === 1 ? next : now;
     if (this.gapped(plan, next)) return now;
     for (const voice of this.voices.values())
       if (
@@ -323,8 +324,8 @@ export class Applier<Sound extends string = string> {
       if (same !== null && same.count >= max) this.steal(same.voice);
     }
     const free = this.caps[plan.bus] - this.count(plan.bus);
-    if (free <= 0) return this.stealBelow(plan.bus, plan.priority) ? due : null;
-    return free === 1 && due === now && this.caps[plan.bus] > 1
+    if (free <= 0 && !this.stealBelow(plan.bus, plan.priority)) return null;
+    return free <= 1 && due === now && this.caps[plan.bus] > 1
       ? this.lastSlot(plan, now)
       : due;
   }

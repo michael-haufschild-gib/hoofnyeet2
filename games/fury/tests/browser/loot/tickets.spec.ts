@@ -157,6 +157,27 @@ test('the Falling Fridge ticket shows the free hire and Continue loads the promi
   expect(loaded.gadgets.map((g) => g.level)).toEqual([3]);
 });
 
+test('holding Enter on the bribe spends once until the key is released and pressed again', async ({
+  page,
+}) => {
+  const run = createFury({ seed: 1000 }).checkpoint;
+  run.stop = 1;
+  run.tally.coins = 1441;
+  const { prizes, coins } = await prizeBooth(page, run);
+  const bribe = prizes.getByRole('button', { name: /Bribe the corpse/ });
+  await bribe.focus();
+  await page.keyboard.down('Enter');
+  await expect(bribe).toContainText('20');
+  await expect(bribe).toBeFocused();
+  for (let repeat = 0; repeat < 6; repeat++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  const once = await furyState(page);
+  expect(once.tally.coins).toBe(coins - 10);
+  await page.keyboard.press('Enter');
+  const twice = await furyState(page);
+  expect(twice.tally.coins).toBe(coins - 30);
+});
+
 test('the first three Farm prizes play their own demos, stay readable with motion off and bank the chosen frog', async ({
   page,
   context,

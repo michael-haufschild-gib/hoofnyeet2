@@ -113,6 +113,9 @@ function Bribe({
     <div className="fury-bribe">
       <MenuButton
         className="fury-reroll"
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.repeat) event.preventDefault();
+        }}
         onClick={onReroll}
         disabled={!bribe || coins < bribe.cost}
         aria-describedby="fury-wallet"

@@ -49,6 +49,7 @@ export class Gore {
   /** Spacing between organ gags belongs to one attempt. */
   offal = new Offal();
   private readonly bits: Bit[] = [];
+  private readonly spare: Bit[] = [];
   private readonly corpses: Corpse[] = [];
   private physics: physics.PhysicsLoader | null = null;
   private tumble: GoreWorld | null = null;
@@ -120,9 +121,20 @@ export class Gore {
   }
 
   private spawn(texture: Texture, x: number, y: number, color: number): Bit {
-    const bit = flingBit(this.layer, texture, x, y, color, this.between(0, 30));
+    // A single Vortex can exceed MAX_BITS before the next draw. The
+    // oldest still leaves first, but lends its sprite to the newest.
+    const spare =
+      this.bits.length === MAX_BITS ? this.bits.shift() : this.spare.pop();
+    const bit = flingBit(
+      this.layer,
+      texture,
+      x,
+      y,
+      color,
+      this.between(0, 30),
+      spare,
+    );
     this.bits.push(bit);
-    if (this.bits.length > MAX_BITS) this.bits.shift()?.sprite.destroy();
     return bit;
   }
 
@@ -326,8 +338,9 @@ export class Gore {
       if (!bit) continue;
       this.stepBit(bit, dt, layout);
       if (bit.life > 0) continue;
-      bit.sprite.destroy();
+      bit.sprite.removeFromParent();
       this.bits.splice(i, 1);
+      this.spare.push(bit);
     }
     this.flyingBodies(dt, layout.span);
   }
@@ -350,10 +363,17 @@ export class Gore {
     for (const bit of this.bits) bit.sprite.x -= dx;
   }
 
+  private clearBits() {
+    for (const bit of this.bits) bit.sprite.destroy();
+    for (const bit of this.spare) bit.sprite.destroy();
+    this.bits.length = 0;
+    this.spare.length = 0;
+  }
+
   /** Scrubs the floor and clears the air, for a change of world, whose gravity the next physics world takes. */
   wipe() {
     this.offal = new Offal();
-    for (const bit of this.bits.splice(0)) bit.sprite.destroy();
+    this.clearBits();
     for (const corpse of this.corpses.splice(0)) corpse.sprite.destroy();
     this.tumble?.free();
     this.tumble = null;
@@ -362,6 +382,7 @@ export class Gore {
 
   /** Frees the stain texture, the baked gore and the physics world. */
   dispose() {
+    this.clearBits();
     this.tumble?.free();
     this.tumble = null;
     this.stains.dispose();

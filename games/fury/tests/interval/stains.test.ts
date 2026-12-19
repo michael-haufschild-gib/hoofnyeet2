@@ -10,6 +10,7 @@ import {
 import type { BakeHost } from '../../../../packages/rig-pixi/src/index';
 import { Litter } from '../../src/view/arena/litter';
 import { Gore } from '../../src/view/gore';
+import { fitLayout } from '../../src/view/stage';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
 
@@ -18,7 +19,7 @@ type Stamp = Gore['stains']['view'];
 type Target = ReturnType<GpuScope['target']>;
 type GoreHost = ConstructorParameters<typeof Gore>[3];
 
-async function floor(t: TestContext) {
+async function floor(t: TestContext, draw = 0.5) {
   shaderCanvas(t);
   const art = theatre(t, 96, 96);
   await art.prepareCommon();
@@ -65,7 +66,7 @@ async function floor(t: TestContext) {
   };
   const gore = new Gore(layer, ground, art, host as unknown as GoreHost, () => {
     rolls += 1;
-    return 0.5;
+    return draw;
   });
   t.after(() => {
     if (root.live().length) gore.dispose();
@@ -74,6 +75,8 @@ async function floor(t: TestContext) {
     ground.destroy({ children: true });
   });
   return {
+    art,
+    layer,
     gore,
     roots,
     batches,
@@ -171,4 +174,73 @@ void test('restoration clears pending blood without undoing travel and a new rea
   gore.stain(0, 12, 4, 1);
   gore.stains.flush();
   assert.deepEqual(colors, [1, 4]);
+});
+
+const portrait = fitLayout({
+  width: 390,
+  height: 844,
+  dpr: 2,
+  safe: { left: 0, top: 0, right: 0, bottom: 0 },
+});
+
+void test('a Vortex burst reuses the oldest sprite and draws the latest 320 fragments above the previous gag', async (t) => {
+  const { gore, layer, art, counts } = await floor(t);
+  gore.spray(3000, -100, 0xff6060, 320, 1);
+  gore.update(1 / 60, portrait);
+  const pool = layer.children.slice() as Stamp[];
+  const first = pool[0];
+  if (!first) throw new Error('No spray');
+  assert.equal(first.visible, false);
+  const gag = layer.addChild(new Litter().view);
+  const front = layer.addChild(new Litter().view);
+  front.zIndex = 3;
+  layer.sortChildren();
+  gore.giblets(0, -110, 0xaa6600, 1, -1);
+  assert.equal(layer.children.at(-1)?.uid, first.uid);
+  assert.equal(first.texture, art.common('carnage/skin'));
+  assert.deepEqual(
+    [first.visible, first.tint, first.rotation, first.alpha, first.scale.x],
+    [true, 0xffffff, 0, 1, 32 / 96],
+  );
+  for (let x = 1; x < 372; x++) gore.spray(x, -110, x, 1, 1);
+  layer.sortChildren();
+  assert.equal(layer.children.length, 322);
+  assert.equal(layer.children.at(-1)?.uid, front.uid);
+  assert.equal(layer.children[0], gag);
+  const visible = layer.children.slice(1, -1) as Stamp[];
+  assert.deepEqual(
+    visible.map((p) => [p.uid, p.x, p.tint]),
+    Array.from({ length: 320 }, (_, i) => {
+      const x = i + 52;
+      return [pool[x % 320]?.uid, x, x];
+    }),
+  );
+  assert.equal(counts()[1], 3462);
+  gore.wipe();
+  assert.equal(pool.filter((p) => p.destroyed).length, 320);
+  assert.equal(layer.children.length, 2);
+});
+
+void test('a landed spray leaves the stage, lends a tooth to the inquest and frees the other fragments on dispose', async (t) => {
+  const { gore, layer } = await floor(t, 0.25);
+  gore.spray(0, -50, 0xb0ff00, 3, 1);
+  const original = layer.children.slice();
+  gore.update(1, portrait);
+  assert.equal(layer.children.length, 0);
+  assert.equal(original.filter((p) => p.destroyed).length, 0);
+  gore.giblets(0, -50, 0x666666, 1, -1);
+  const [tooth] = gore.liftTeeth();
+  if (!tooth) throw new Error('No loose tooth');
+  assert.equal(original.includes(tooth), true);
+  const gag = layer.addChild(new Litter().view);
+  gag.addChild(tooth);
+  gore.spray(0, -50, 0xb0ff00, 3, -1);
+  const fresh = layer.children.slice(1);
+  assert.equal(fresh.length, 3);
+  assert.equal(fresh.filter((p) => original.includes(p)).length, 2);
+  assert.equal(tooth.parent, gag);
+  gore.update(1, portrait);
+  gore.dispose();
+  assert.equal(fresh.filter((p) => p.destroyed).length, 3);
+  assert.equal(tooth.destroyed, false);
 });

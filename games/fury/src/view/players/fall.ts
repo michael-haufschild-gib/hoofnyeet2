@@ -30,11 +30,28 @@ export function flingBit(
   y: number,
   color: number,
   floor: number,
+  spare?: Bit,
 ): Bit {
-  const sprite = layer.addChild(new Sprite(texture));
-  sprite.anchor.set(0.5);
+  // A recycled child must sort alongside other deaths at its new depth.
+  spare?.sprite.removeFromParent();
+  const sprite = layer.addChild(spare?.sprite ?? new Sprite(texture));
   sprite.position.set(x, y);
-  return { sprite, vx: 0, vy: 0, spin: 0, life: 4, floor, gib: false, color };
+  if (!spare) {
+    sprite.anchor.set(0.5);
+    return { sprite, vx: 0, vy: 0, spin: 0, life: 4, floor, gib: false, color };
+  }
+  // A hidden droplet can return as an untinted organ, or vice versa.
+  sprite.texture = texture;
+  sprite.tint = 0xffffff;
+  sprite.rotation = 0;
+  sprite.alpha = 1;
+  sprite.visible = true;
+  spare.spin = 0;
+  spare.floor = floor;
+  spare.life = 4;
+  spare.gib = false;
+  spare.color = color;
+  return spare;
 }
 
 /** An attack may reuse a launched actor after its exit. */

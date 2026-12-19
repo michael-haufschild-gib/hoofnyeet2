@@ -224,11 +224,11 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   expect(await trackPrints(page)).toEqual(['farm']);
   expect(await farmOnBoard(page)).toBe(true);
 
-  // The roll itself, measured in the same pair of frames on the track between the pads, where the painting never shows.
+  // The painted track runs to the canvas edges. Stop above the fixed button rims.
   const ground = layout.ground / layout.height;
   const trackBand: Band = {
-    x: [0.22, 0.78],
-    y: [ground + 0.004, ground + 0.06],
+    x: [0, 1],
+    y: [ground, (layout.pads.L.y - 4 * layout.ui) / layout.height],
   };
   const track = bandShift(near.grey, far.grey, trackBand, -1000, 30);
   const skyBand: Band = { x: [0.02, 0.98], y: [0.12, 0.5] };

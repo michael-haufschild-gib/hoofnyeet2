@@ -65,12 +65,12 @@ function panel(t: TestContext, rank: Rank, scheduled = false) {
 void test('the winning blow owns the stage through recoil and breakup before the bell, crowd and judging panel answer', (t) => {
   const { extras, layer, cues, back } = panel(t, 'S', true);
   assert.equal(layer.children.length, 0);
-  extras.update(0.8);
+  extras.update(0.6);
   extras.update(0);
   assert.deepEqual(cues, []);
-  extras.update(0.1);
+  extras.update(0.09);
   assert.deepEqual(cues, ['last-bell']);
-  extras.update(0.34);
+  extras.update(0.55);
   assert.deepEqual(cues, ['last-bell', 'rave 3', 'boss-cheer']);
   assert.equal(layer.children.length, 0);
   assert.equal(back.children.length, 0);

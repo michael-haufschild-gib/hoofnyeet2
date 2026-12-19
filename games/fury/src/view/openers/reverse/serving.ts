@@ -103,9 +103,8 @@ class SecondHelping extends Container {
 }
 
 function footsteps(show: Show, prior: number, age: number) {
-  if (prior < PRESS + CATCH && age >= PRESS + CATCH)
-    show.cues.play('catch-link');
-  if (prior < PRESS + 0.66 && age >= PRESS + 0.66) show.cues.play('leg-it');
+  if (prior < CATCH && age >= CATCH) show.cues.play('catch-link');
+  if (prior < 0.66 && age >= 0.66) show.cues.play('leg-it');
 }
 
 /** The final recoil releases the old rollers and their supper on one clock. */
@@ -116,6 +115,7 @@ export function regurgitate(
   side: Side,
   time: number,
   scatter: () => void,
+  press = PRESS,
 ) {
   const body = actor.view;
   const { x, y } = body;
@@ -126,7 +126,7 @@ export function regurgitate(
     scatter();
     actor.dispose();
   };
-  const span = PRESS + RACE_TIME;
+  const span = press + RACE_TIME;
   let prior = 0;
   show.cues.play('unminced');
   show.extras.play(
@@ -134,10 +134,10 @@ export function regurgitate(
     serving,
     (k) => {
       const age = span * k;
-      footsteps(show, prior, age);
+      footsteps(show, prior - press, age - press);
       prior = age;
       if (!body.destroyed) {
-        const p = Math.min(1, age / PRESS);
+        const p = Math.min(1, age / press);
         const kick = ease.outCubic(p);
         const room = 1 - ease.smoothstep((show.stage.layout.span - 300) / 90);
         body.position.set(x + side * 44 * kick, y - (24 + 100 * room) * kick);
@@ -145,9 +145,9 @@ export function regurgitate(
         serving.squeeze(mill, p);
         spray.update(p, -71, 5);
       }
-      if (age < PRESS) return;
+      if (age < press) return;
       burst();
-      serving.flee(age - PRESS, show.stage.layout.span);
+      serving.flee(age - press, show.stage.layout.span);
       // Vault upstage of the victory rear without ever crossing the pony's face.
       if (serving.link.casing.x > 55 && serving.parent !== show.stage.decor)
         show.stage.decor.addChild(serving);

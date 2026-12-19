@@ -14,7 +14,8 @@ import type {
 } from '../../../../packages/core/src/index';
 import type { TrackId } from '../sim/chart/music';
 import type { FuryState } from '../sim/types/types';
-import { playAlong } from './accompaniment';
+import { STEP } from '../sim/tuning';
+import { type FuryNote, playAlong, playOvation } from './accompaniment';
 
 /** What tooling/assets/mp3.mjs reads from every level and boss loop in public/audio: 30 s at 44.1 kHz. */
 const LOOP = {
@@ -130,16 +131,12 @@ export class FuryMusic {
     } else if (this.phase === 'playing') this.start('music');
   }
 
-  /** Sound at most one note per subdivision, locked to the loop's own audio origin. */
+  /** Follow the loop's subdivisions until the final blow hands the beat to the animation. */
   accompany(s: DeepReadonly<FuryState>): void {
+    if (!this.audible) return;
+    if (s.phase === 'clear') return this.ovation(s);
     const track = this.cued;
-    if (
-      !this.audible ||
-      !track ||
-      track.track === 'main' ||
-      this.planned === null
-    )
-      return;
+    if (!track || track.track === 'main' || this.planned === null) return;
     const step = s.grid.beat * 0.5;
     // Leave at least one 30 Hz frame and the mixer's delay after a slow
     // output device has taken its share of the scheduling window.
@@ -150,8 +147,31 @@ export class FuryMusic {
     const at = track.zero + step * eighth;
     if (at < s.time) return;
     const note = playAlong(s, track.track, track.rate, eighth);
-    if (!note) return;
-    const { instrument, gain, rate } = note;
+    if (note)
+      this.strike(
+        note,
+        `band:${track.track}:${track.zero}:${eighth}`,
+        this.planned + at,
+      );
+  }
+
+  private ovation(s: DeepReadonly<FuryState>): void {
+    const tick = Math.round((s.time - s.since) / STEP);
+    const accent = playOvation(s, tick);
+    if (!accent) return;
+    // Play on the visible tick like the hit SFX. Scheduling the next
+    // stroke ahead steals the current one early and outlives a pause.
+    const key = `victory:${s.since}:${tick}`;
+    this.strike(accent[0], key, 0);
+    if (accent[1]) this.strike(accent[1], `backing:${key}`, 0, 'backing');
+  }
+
+  private strike(
+    { instrument, gain, rate }: FuryNote,
+    key: string,
+    whenS: number,
+    cue: 'accompaniment' | 'backing' = 'accompaniment',
+  ): void {
     const buffer = this.engine.sounds.buffer(instrument.sound);
     if (!buffer) return;
     this.engine.play({
@@ -159,9 +179,9 @@ export class FuryMusic {
       gain,
       rate,
       bus: 'music',
-      cue: 'accompaniment',
-      key: `band:${track.track}:${track.zero}:${eighth}`,
-      whenS: this.planned + at,
+      cue,
+      key,
+      whenS,
       offsetS: musicLead(instrument, buffer.duration),
       priority: 0,
       max: 1,

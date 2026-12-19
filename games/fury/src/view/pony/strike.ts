@@ -15,8 +15,8 @@ import { LEG_SIZE } from './pivots';
 export function winningDelay(s: FuryState) {
   if (s.phase !== 'clear') return 0;
   const age = s.time - s.since;
-  const loaded = Math.min(0.13, age * (0.13 / 0.18));
-  return loaded * (1 - ease.smoothstep((age - 0.24) / 0.39));
+  const loaded = Math.min(CONTACT_TIME, age * 0.5);
+  return loaded * (1 - ease.smoothstep((age - 0.16) / 0.29));
 }
 
 /** Six ticks of loaded contact, then roughly nine to hand the leg back to its clip. */

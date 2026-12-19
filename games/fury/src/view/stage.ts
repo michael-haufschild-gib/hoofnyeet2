@@ -1,3 +1,5 @@
+import { STEP } from '../sim/tuning';
+import type { FuryState } from '../sim/types/types';
 import { ease, type ViewportInfo } from '../../../../packages/core/src/index';
 import { furyControls, type FuryPadLayout } from '../controls';
 import { Container, Graphics } from 'pixi.js';
@@ -84,6 +86,15 @@ export function fitLayout(view: ViewportInfo): Layout {
 
 /** What shows where nothing is drawn. */
 const BACKGROUND = 0x120a12;
+
+/**
+ * The orchestra plays every sim tick. Let the actors keep up even when physics caps dt.
+ * Half a tick places exact cue boundaries between two samples despite clock roundoff.
+ */
+export function curtainDelta(s: FuryState, age: number, dt: number) {
+  if (s.phase !== 'clear' || dt === 0) return dt;
+  return Math.max(0, s.time - s.since + STEP * 0.5 - age);
+}
 
 /** What the stage draws on: the page's render host, its root, its renderer, and the scopes, tier and passes the scenery uses. */
 export type StageHost = Pick<
@@ -177,12 +188,17 @@ export class FuryStage {
     return first;
   }
 
+  /** Seconds on the same clock as the departing actors, including any held contact. */
+  get closingAge() {
+    return this.clock - this.closeAt;
+  }
+
   /** Settles camera shake and zoom over the track's current scroll in world units. */
   frame(dt: number, scroll: number) {
     this.clock += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     this.punch *= Math.exp(-dt * 9);
-    const age = this.clock - this.closeAt;
+    const age = this.closingAge;
     const lock = 1 - ease.smoothstep((age - 0.52) / 0.53);
     const travel = ease.outCubic(age / 0.19) * lock;
     const power =

@@ -129,7 +129,13 @@ void test('a winning return banks both kills and waits for contact before cracki
     ...stage,
     machinery,
     roll: () => 0.5,
-    stage: { ...stage.stage, closeUp: () => true, shake: noop, scenery: {} },
+    stage: {
+      ...stage.stage,
+      closeUp: () => true,
+      closingAge: COUNTER_FLIGHT,
+      shake: noop,
+      scenery: {},
+    },
     pads: { splash: noop },
     hud: { purse },
     popups: { award: noop },
@@ -179,6 +185,7 @@ void test('a winning return banks both kills and waits for contact before cracki
   extras.update(COUNTER_FLIGHT - 0.01);
   assert.notEqual(round.x, x);
   assert.equal(cast.headliner(host.uid), boss);
+  assert.equal(sounds.filter((cue) => cue === 'boss-wind').length, 1);
   assert.equal(sounds.includes('boss-crack'), false);
   cast.blows.update(s.time + 0.06 + COUNTER_FLIGHT, 290);
   extras.update(0.02);
@@ -190,4 +197,5 @@ void test('a winning return banks both kills and waits for contact before cracki
   assert.equal(boss.destroyed, true);
   extras.update(1);
   assert.equal(sounds.includes('boss-pop'), false);
+  assert.equal(sounds.includes('boss-slam'), false);
 });

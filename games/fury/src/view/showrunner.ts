@@ -1,3 +1,4 @@
+import { KNOCKOUT_CUES } from '../content/finish';
 import { venueAt } from '../sim/content/venues';
 import { billWave } from './controls/billing';
 import { laneDepth, laneRise } from './players/runway';
@@ -119,14 +120,14 @@ function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
   show.banner.queue(
     {
       title: 'RANK ' + ev.grade,
-      sub: verdict.toUpperCase() + ' \u2022 +' + coins + ' \u25CF',
+      sub: verdict.toUpperCase() + ' \u2022 ' + coins + ' FOR STYLE',
       color: RANK_COLORS[ev.grade],
-      span: 1.38,
+      span: ev.hat === null ? 1.38 : KNOCKOUT_CUES.hat - KNOCKOUT_CUES.rank,
     },
     true,
   );
-  show.extras.after(0.82, () => show.cues.play('last-bell'));
-  show.extras.after(0.94, () => {
+  show.extras.after(KNOCKOUT_CUES.bell, () => show.cues.play('last-bell'));
+  show.extras.after(KNOCKOUT_CUES.crowd, () => {
     show.arena.crowd.rave(3);
     show.cues.play('boss-cheer');
   });
@@ -140,9 +141,9 @@ function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
     title: 'NEW HAT!',
     sub: hatName(ev.hat),
     color: GOLD,
-    span: 1.5,
+    span: 0.85,
   });
-  show.extras.after(KNOCKOUT_TIME + 1.32, () => show.cues.play('new-hat'));
+  show.extras.after(KNOCKOUT_CUES.hat, () => show.cues.play('new-hat'));
 }
 
 const GADGET_CRY: Record<Of<'gadget'>['id'], string> = {
@@ -205,7 +206,7 @@ function onPhase(show: Show, s: FuryState, ev: Of<'phase'>) {
         !!plusOneAt(s.route, s.stop),
       ),
       ink: show.art.handbill('verdict'),
-      span: KNOCKOUT_TIME + 0.6,
+      span: KNOCKOUT_CUES.rank,
     });
   } else if (ev.phase === 'dead') stageDeath(show, s);
   else if (ev.phase === 'travel') show.cues.play('travel');

@@ -1,9 +1,10 @@
 import type { MusicMeta } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
-import { TRACKS, type TrackId } from '../sim/chart/music';
+import { KNOCKOUT_CUES } from '../content/finish';
+import { bossTrack, lapRate, TRACKS, type TrackId } from '../sim/chart/music';
 import { SWEEP_TIME } from '../sim/combat/supers';
-import { STEP } from '../sim/tuning';
-import type { FuryState } from '../sim/types/types';
+import { KNOCKOUT_TIME, STEP } from '../sim/tuning';
+import type { FuryState, Rank } from '../sim/types/types';
 import type { FurySfx } from './sfx';
 
 type Loop = Exclude<TrackId, 'main'>;
@@ -164,7 +165,8 @@ const TOOTH = {
   paddingSamples: 83,
 } as const;
 
-interface Note {
+/** One pitched stroke of the combat or victory score. */
+export interface FuryNote {
   instrument: MusicMeta<FurySfx>;
   rate: number;
   gain: number;
@@ -172,26 +174,40 @@ interface Note {
 
 // The rib, floor tom and tooth ring at 295, 92 and 1496 Hz respectively.
 // Transpose the whole section with the recorded loop on later circuits.
-function voice(stroke: Stroke, [root, third]: Chord, rate: number): Note {
-  const pitch = 293.665 * rate * 2 ** (root / 12);
+const D4 = 293.665;
+
+function rootHz([root]: Chord, rate: number) {
+  return D4 * rate * 2 ** (root / 12);
+}
+
+function rib(hz: number, gain: number): FuryNote {
+  return { instrument: RIB, rate: hz / 295, gain };
+}
+
+function tom(hz: number, gain: number): FuryNote {
+  return { instrument: TOM, rate: hz / 92, gain };
+}
+
+function tooth(hz: number, gain: number): FuryNote {
+  return { instrument: TOOTH, rate: hz / 1496, gain };
+}
+
+function voice(stroke: Stroke, chord: Chord, rate: number): FuryNote {
+  const pitch = rootHz(chord, rate);
   switch (stroke) {
     case 'drum':
-      return { instrument: TOM, gain: 0.78, rate: pitch / (2 * 92) };
+      return tom(pitch / 2, 0.78);
     case 'tap':
-      return { instrument: TOM, gain: 0.48, rate: pitch / (3 * 92) };
+      return tom(pitch / 3, 0.48);
     case 'gallop':
       return { instrument: BLOCK, gain: 1, rate };
     case 'clap':
       return { instrument: CLAP, gain: 0.7, rate };
     case 'tooth':
-      return { instrument: TOOTH, gain: 0.24, rate: (pitch * 4) / 1496 };
+      return tooth(pitch * 4, 0.24);
     default: {
-      const interval = stroke === 3 ? third : INTERVALS[stroke];
-      return {
-        instrument: RIB,
-        gain: 0.51,
-        rate: (pitch * 2 ** (interval / 12)) / 295,
-      };
+      const interval = stroke === 3 ? chord[1] : INTERVALS[stroke];
+      return rib(pitch * 2 ** (interval / 12), 0.51);
     }
   }
 }
@@ -212,4 +228,77 @@ export function playAlong(s: Fight, track: Loop, rate: number, eighth: number) {
   const bar = Math.floor(index / part.backbeat.length);
   const chord = part.chords[bar % part.chords.length] ?? D;
   return voice(stroke, chord, rate);
+}
+
+// The orchestral stab was recorded in G major, also the key of the
+// judges' banjo. The low answer starts in the boss's relative major.
+const STAB = {
+  ...MP3,
+  sound: 'upgrade',
+  rate: 44_100,
+  samples: 176_400,
+  paddingSamples: 1055,
+} as const;
+const G4 = 391.995;
+const B4 = 493.883;
+const D5 = 2 * D4;
+const BURST = Math.round(KNOCKOUT_CUES.breakup / STEP);
+const JUDGES = Math.round(KNOCKOUT_TIME / STEP);
+const GRADE = Math.round(KNOCKOUT_CUES.rank / STEP);
+
+type Accent = readonly [melody: FuryNote, backing?: FuryNote];
+type Phrase = Readonly<Partial<Record<number, Accent>>>;
+
+// Sixteenths at 120 bpm. Let the high bell and coin take the first
+// offbeat, then climb through G as the crowd piles in.
+const REVEAL: Phrase = {
+  [BURST]: [tom(G4 / 4, 1), { instrument: STAB, rate: 1, gain: 1 }],
+  [BURST + 30]: [{ instrument: CLAP, rate: 1, gain: 0.85 }],
+  [BURST + 45]: [rib(D4, 0.84)],
+  [BURST + 60]: [rib(G4, 0.89)],
+  [BURST + 75]: [rib(B4, 0.93)],
+  [JUDGES]: [tooth(D5, 0.54), tom(G4 / 4, 0.93)],
+  [JUDGES + 15]: [rib(D5, 0.78)],
+  [JUDGES + 30]: [rib(B4, 0.91)],
+};
+
+// Meet the banjo at 128 bpm. The best runs get a flourish up to
+// high G and a C gets a deadpan octave drop.
+const BOWS: Record<Rank, Phrase> = {
+  S: {
+    0: [rib(G4, 1), tom(G4 / 2, 0.91)],
+    14: [rib(B4, 0.98)],
+    28: [rib(D5, 0.97)],
+    42: [tooth(G4 * 2, 0.68)],
+  },
+  A: { 0: [rib(D4, 0.96)], 14: [rib(G4, 0.98)], 28: [tooth(D5, 0.57)] },
+  B: { 0: [rib(D4, 0.98)], 28: [rib(G4, 0.97)] },
+  C: { 0: [rib(G4, 0.96)], 28: [rib(G4 / 2, 1)] },
+};
+
+/** Two parts on the freed music bus, in sim ticks since the final blow. */
+export function playOvation(s: Fight, tick: number): Accent | undefined {
+  if (tick >= GRADE && s.rank) return BOWS[s.rank][tick - GRADE];
+  if (tick >= BURST) return REVEAL[tick];
+  if (tick % 15 !== 0) return;
+  // The tom and ribs answer the outgoing loop even on its sped-up laps.
+  const loop = bossTrack(s.stop);
+  const chord = loop === 'main' ? Em : (PARTS[loop].chords[0] ?? Em);
+  const root = rootHz(chord, lapRate(s.stop));
+  const third = root * 2 ** (chord[1] / 12);
+  switch (tick) {
+    case 0:
+      return [
+        tom(root / 3, 1),
+        { instrument: STAB, rate: third / (2 * G4), gain: 0.97 },
+      ];
+    case 15:
+      return [rib(root, 0.82)];
+    case 30:
+      return [rib(third, 0.92)];
+    case 45:
+      return [rib(root * 2 ** (7 / 12), 1)];
+    default:
+      return;
+  }
 }

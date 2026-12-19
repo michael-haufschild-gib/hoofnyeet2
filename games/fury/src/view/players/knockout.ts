@@ -1,3 +1,4 @@
+import { KNOCKOUT_CUES } from '../../content/finish';
 import { actorDef } from '../../sim/content/roster';
 import { isSolarBoss } from '../../sim/content/bosses';
 import type { FuryCue } from '../../audio/cues';
@@ -124,6 +125,16 @@ function finishBout(
     show.gore.spray(x, y, blood, 11, ev.side);
     if (first) show.cues.play('boss-crack');
   };
+  let till = x;
+  if (first) {
+    show.cues.play('boss-wind');
+    show.extras.after(KNOCKOUT_CUES.breakup, () => {
+      show.stage.shake(0.73);
+      show.cues.play('boss-slam');
+      show.cues.play('boss-pop');
+    });
+    show.extras.after(KNOCKOUT_CUES.coin, () => lootFountain(show, till));
+  }
   if (ev.cause !== 'return') impact();
   const shatter = (bx: number, by: number) => {
     const at = toUnit(show.stage.layout, bx, by);
@@ -133,10 +144,7 @@ function finishBout(
     show.gore.stain(bx, 12, blood, 1.4);
     show.arena.crowd.splash(bx, blood, 0.8);
     if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
-    if (!first) return;
-    show.stage.shake(0.73);
-    show.cues.play('boss-pop');
-    show.extras.after(0.16, () => lootFountain(show, bx));
+    till = bx;
   };
   show.cast.blows.after(ev.uid, () => {
     if (ev.cause === 'return') impact();

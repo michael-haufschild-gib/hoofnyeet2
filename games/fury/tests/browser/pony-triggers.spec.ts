@@ -160,7 +160,7 @@ test('PonyMoves on seed 11 left standing staggers for 0.8 s from the tick of eac
 /** The second tap whiffs as the doughnut recoils. The rebuilt combo reaches 25 at the carnival. */
 let perfectRun: readonly MovesAt[] | null = null;
 function perfectTimeline() {
-  perfectRun ??= movesAlong({ seed: SEED }, perfectBot, 9300);
+  perfectRun ??= movesAlong({ seed: SEED }, perfectBot, 10850);
   return perfectRun;
 }
 
@@ -172,29 +172,31 @@ test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly t
     callouts.map((at) => [at.step, timeline[at.step - 1]?.combo, at.combo]),
   ).toEqual([
     [2826, 9, 10],
-    [6233, 9, 10],
-    [8987, 24, 25],
+    [6383, 9, 10],
+    [10634, 24, 25],
   ]);
   expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
     [2826, 2994],
-    [6233, 6401],
-    [8987, 9155],
+    [6383, 6551],
+    [10634, 10802],
   ]);
 });
 
-test("PonyMoves on the perfect bot's seed 11 run rears in victory from the tick each level clears and gallops on exactly the ticks it travels to the next world", () => {
+test("PonyMoves on the perfect bot's seed 11 run rears in victory when each boss bursts and gallops on exactly the ticks it travels to the next world", () => {
   const timeline = perfectTimeline();
   const clears = spans(timeline, (at) => at.phase === 'clear');
-  expect(startsOf(timeline, 'victory')).toEqual(clears.map(([first]) => first));
+  expect(startsOf(timeline, 'victory')).toEqual(
+    clears.map(([first]) => first + 60),
+  );
   expect(spans(timeline, (at) => at.act === 'victory')).toEqual([
-    [3290, 3506],
-    [7508, 7724],
+    [3350, 3566],
+    [7504, 7720],
   ]);
   const gallop = spans(timeline, (at) => at.stance === 'gallop');
   expect(gallop).toEqual(spans(timeline, (at) => at.phase === 'travel'));
   expect(gallop).toEqual([
-    [3555, 3769],
-    [7773, 7987],
+    [3705, 3919],
+    [7859, 8073],
   ]);
 });
 

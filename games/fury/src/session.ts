@@ -44,7 +44,7 @@ import { toUnit, type Show } from './view/show';
 import { announceLevel, directShow } from './view/showrunner';
 import { SpecialShow } from './view/specials/special-show';
 import { Stampede } from './view/stampede/stampede';
-import { FuryStage, type StageHost } from './view/stage';
+import { curtainDelta, FuryStage, type StageHost } from './view/stage';
 import { Stunts } from './view/stunts';
 import { SuperShow } from './view/supers/super-show';
 import { TapeView } from './view/tape';
@@ -356,11 +356,12 @@ export class FurySession {
     show.stunts.update(dt);
     show.tape.update(s, layout, dt);
     show.gizmos.update(s, dt);
-    show.extras.update(dt);
-    show.machinery.update(dt);
+    const beat = curtainDelta(s, this.stage.closingAge, dt);
+    show.extras.update(beat);
+    show.machinery.update(beat);
     show.loadout.update(s, layout, dt);
     show.gore.update(dt, layout);
-    show.banner.update(s, layout, dt, this.specials.atomic.onStage);
+    show.banner.update(s, layout, beat, this.specials.atomic.onStage);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
     show.pads.update(s, layout, show.cast, dt);
     show.popups.update(dt, layout, show.banner.speaking, show.supers.swallowed);
@@ -376,7 +377,7 @@ export class FurySession {
       this.stage.world,
       show.arena.crowd,
     );
-    if (this.stage.frame(dt, show.arena.scroll)) this.nextTrip(s);
+    if (this.stage.frame(beat, show.arena.scroll)) this.nextTrip(s);
     const mill = this.stage.scenery.live?.mill;
     if (mill) {
       this.harvest ??= new Harvest(show, mill);

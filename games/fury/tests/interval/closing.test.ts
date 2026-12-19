@@ -1,3 +1,5 @@
+import { curtainDelta } from '../../src/view/stage';
+import { Acts } from '../../src/view/gear/acts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FURY_CUES } from '../../src/audio/cues';
@@ -28,11 +30,13 @@ function knockOutJaws() {
   return { s, purse, after };
 }
 
-void test('a finishing hoof and its target share six slow ticks before they both catch up to the real clock', () => {
+void test('a finishing hoof and its target hold half speed for a tenth of a second and catch up by breakup', () => {
   const { s, purse, after } = knockOutJaws();
-  const age = after(18);
-  assert.ok(Math.abs(age - winningDelay(s) - 1 / 24) < 1e-6);
-  after(60);
+  const start = after(6);
+  assert.ok(Math.abs(start - winningDelay(s) - 0.025) < 1e-6);
+  const contact = after(6);
+  assert.ok(Math.abs(contact - winningDelay(s) - 0.05) < 1e-6);
+  after(45);
   assert.equal(winningDelay(s), 0);
   purse.destroy({ children: true });
 });
@@ -76,6 +80,8 @@ void test('the purse reveals the full kill, cake and judges’ reward after the 
 void test('the entrance roll, winning hit, bursting body and bell each play their own recording', () => {
   assert.equal(FURY_CUES.named['boss-crack'].sound, 'fury-clincher');
   assert.equal(FURY_CUES.named['last-bell'].sound, 'fury-bell');
+  assert.equal(FURY_CUES.named['boss-wind'].sound, 'fury-scrunch');
+  assert.equal(FURY_CUES.named['boss-slam'].sound, 'fury-stampede');
   assert.equal(FURY_CUES.named['boss-pop'].sound, 'fury-detonate');
   assert.equal(FURY_CUES.named['boss-roll'].sound, 'fury-rush');
 });
@@ -123,4 +129,26 @@ void test('an empty celebration kick moves Buttercup and presses the pad without
     'impact',
     'kick-good',
   ]);
+});
+
+void test('a kill mid-frame at 15 fps bursts on the same frame as tick 60 and a paused winner holds the shot', () => {
+  const { s, purse, after } = knockOutJaws();
+  const acts = new Acts(purse);
+  const heard: number[] = [];
+  let age = 0;
+  acts.after(0.5, () => heard.push(Math.round((s.time - s.since) * 120)));
+  for (const ticks of [3, 8, 8, 8, 8, 8, 8, 8]) {
+    after(ticks);
+    const dt = curtainDelta(s, age, Math.min(0.05, ticks / 120));
+    acts.update(dt);
+    age += dt;
+  }
+  assert.deepEqual(heard, []);
+  assert.equal(curtainDelta(s, age, 0), 0);
+  after(8);
+  acts.update(curtainDelta(s, age, 0.05));
+  assert.deepEqual(heard, [67]);
+  s.phase = 'travel';
+  assert.equal(curtainDelta(s, age, 0.05), 0.05);
+  purse.destroy({ children: true });
 });

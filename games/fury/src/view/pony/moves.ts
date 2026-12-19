@@ -12,7 +12,8 @@ import {
 } from '../../../../../packages/rig/src/index';
 import { PONY_MOVES } from '../../rigs/pony-moves';
 import { rampage } from '../../sim/combat/slay';
-import { KNOCKOUT_TIME, STEP } from '../../sim/tuning';
+import { KNOCKOUT_CUES } from '../../content/finish';
+import { STEP } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import { PonyAttacks } from './attacks';
 
@@ -226,7 +227,8 @@ export class PonyMoves {
     this.endAct(s);
     this.stand(s);
     const rear =
-      s.phase === 'clear' && s.time - s.since >= KNOCKOUT_TIME * 0.56;
+      s.phase === 'clear' &&
+      s.time - s.since + STEP * 0.5 >= KNOCKOUT_CUES.breakup;
     if (this.reared !== null) this.cue(s, hitAt, rear);
     this.reared = rear;
     this.combo = s.tally.combo;

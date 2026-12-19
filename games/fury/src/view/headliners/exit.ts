@@ -1,3 +1,4 @@
+import { KNOCKOUT_CUES } from '../../content/finish';
 import { ease } from '../../../../../packages/core/src/index';
 import { actorDef } from '../../sim/content/roster';
 import type { FuryEvent } from '../../sim/types/types';
@@ -66,9 +67,12 @@ export function curtainCall(
   time: number,
   shatter?: (x: number, y: number) => void,
 ) {
+  const span = shatter
+    ? Math.max(0.08, KNOCKOUT_CUES.breakup - show.stage.closingAge)
+    : 0;
   const actor = show.cast.depart(ev.uid);
   if (!actor) {
-    if (shatter) show.extras.after(0.575, () => shatter(ev.x, -ev.y - 85));
+    if (shatter) show.extras.after(span, () => shatter(ev.x, -ev.y - 85));
     return;
   }
   const { view } = actor;
@@ -81,8 +85,17 @@ export function curtainCall(
     shatter?.(view.x, view.y);
   };
   const mill = actor.chute;
-  if (mill) return regurgitate(show, actor, mill, ev.side, time, burst);
-  playExit(show, actor, ev, time, !!shatter, burst);
+  if (mill)
+    return regurgitate(
+      show,
+      actor,
+      mill,
+      ev.side,
+      time,
+      burst,
+      span || undefined,
+    );
+  playExit(show, actor, ev, time, span, burst);
 }
 
 function playExit(
@@ -90,7 +103,7 @@ function playExit(
   actor: Headliner,
   ev: Knockout,
   time: number,
-  last: boolean,
+  span: number,
   burst: () => void,
 ) {
   const { view } = actor;
@@ -102,10 +115,9 @@ function playExit(
     view,
     show.stage.world,
   );
-  const hang = ev.cause === 'return' ? 0.575 - COUNTER_FLIGHT : 0.575;
-  const delay = Math.max(held ?? parting(ev), last ? hang : 0);
+  const delay = Math.max(held ?? parting(ev), span);
   const seated = held !== undefined && ev.actor === 'lobster';
-  const recoil = last && !seated && (held ?? 0) < 0.52;
+  const recoil = span > 0 && !seated && (held ?? 0) < 0.52;
   show.extras.play(
     delay,
     view,

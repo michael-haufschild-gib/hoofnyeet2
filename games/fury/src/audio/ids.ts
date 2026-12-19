@@ -23,6 +23,8 @@ export const FURY_SOUNDS = [
   'nuclear',
   'fury-rush',
   'fury-clincher',
+  'fury-scrunch',
+  'fury-stampede',
   'fury-detonate',
   'fury-bell',
   'frog-tom',

@@ -1,3 +1,4 @@
+import { KNOCKOUT_CUES } from '../content/finish';
 import { Container, Sprite, Text, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import type { FuryState } from '../sim/types/types';
@@ -107,10 +108,13 @@ export class Banner {
   }
 
   /** Brings on the next card in line, which need not wait for a minor one. */
-  private advance() {
+  private advance(dt: number) {
     if (this.age < this.span && !this.card?.minor) return;
     const next = this.pending.shift();
-    if (next) this.show(next);
+    if (!next) return;
+    const late = this.age - this.span;
+    this.show(next);
+    if (late > 0 && late < dt) this.age = late;
   }
 
   /** On shallow stages the opening stunt crosses the title's entire lane. */
@@ -125,7 +129,7 @@ export class Banner {
       if (beat === 'fight') this.age = this.span;
     }
     this.age += dt;
-    this.advance();
+    this.advance(dt);
     return this.age < this.span;
   }
 
@@ -152,7 +156,7 @@ export class Banner {
   /** The challenge hits before the first leap. Leave the closing hit bare until recoil. */
   private stamped(layout: Layout, sky: Layout['sky']['bout'], ink: Texture) {
     const opening = this.openingStrike;
-    const age = this.age - (opening ? 0 : 0.52);
+    const age = this.age - (opening ? 0 : KNOCKOUT_CUES.breakup);
     if (age < 0) return;
     const mark = (this.strike ??= this.view.addChild(new Sprite(ink)));
     mark.texture = ink;

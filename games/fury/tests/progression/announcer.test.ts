@@ -185,7 +185,7 @@ void test('the judges announce the rank bonus actually paid with Coin Magnet and
     const { show, cards } = audience();
     for (const e of s.events) if (e.type === 'rank') directShow(show, s, e);
     assert.equal(s.tally.coins, wig ? 8 : 2);
-    assert.equal(cards[0]?.sub?.split(' • ')[1], '+' + s.tally.coins + ' ●');
+    assert.equal(cards[0]?.sub?.split(' • ')[1], s.tally.coins + ' FOR STYLE');
   }
 });
 
@@ -198,7 +198,7 @@ void test('rank C for an untouched masher blames the air even after taking damag
   const { show, cards } = audience();
   for (const e of s.events) if (e.type === 'rank') directShow(show, s, e);
   assert.equal(s.rank, 'C');
-  assert.equal(cards[0]?.sub, "UNHURT. AIR'S FUCKED. • +1 ●");
+  assert.equal(cards[0]?.sub, "UNHURT. AIR'S FUCKED. • 1 FOR STYLE");
 });
 
 void test('when a new rule replaces the lap opener at the same count, the announcer still warns about it', () => {

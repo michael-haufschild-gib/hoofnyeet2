@@ -48,6 +48,8 @@ interface Voice {
   readonly gain: MixGain;
   /** The context time it starts sounding at. */
   readonly startS: number;
+  /** One attack keeps its identity across changes to the scheduled mix. */
+  readonly duck: Ducking | undefined;
   life: Life;
 }
 
@@ -211,7 +213,19 @@ export class Applier<Sound extends string = string> {
     const gain = this.voiceGain(plan, entry, startS, offset);
     source.connect(gain);
     gain.connect(this.mixer.input(plan.bus));
-    const voice: Voice = { plan, origin, source, gain, startS, life: 'live' };
+    const duck =
+      plan.duck === undefined
+        ? undefined
+        : { kind: plan.duck, atS: startS, bus: plan.bus };
+    const voice: Voice = {
+      plan,
+      origin,
+      source,
+      gain,
+      startS,
+      duck,
+      life: 'live',
+    };
     // Short cues keep their deduplication window. Music only needs its key
     // while playing, and a whole decoded track can outlive the fade here.
     source.onended = () =>
@@ -396,8 +410,8 @@ export class Applier<Sound extends string = string> {
    */
   private ducks(): Ducking[] {
     const ducks: Ducking[] = [];
-    for (const { plan, startS } of this.voices.values())
-      if (plan.duck !== undefined) ducks.push({ kind: plan.duck, atS: startS });
+    for (const { duck } of this.voices.values())
+      if (duck !== undefined) ducks.push(duck);
     return ducks;
   }
 

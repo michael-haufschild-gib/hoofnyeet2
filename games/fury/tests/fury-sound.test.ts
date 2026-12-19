@@ -1,79 +1,21 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import {
   type AheadCue,
-  AudioEngine,
   createAudioClock,
   CUE_LOOKAHEAD_S,
   planCue,
   type VoicePlan,
 } from '../../../packages/audio/src/index';
-import {
-  createBudget,
-  DEVICE_BUDGETS,
-  hashSeed,
-  stream,
-} from '../../../packages/core/src/index';
-import type { CuePlayer } from '../../../packages/host/src/index';
-import {
-  type FakeAudioOptions,
-  FakeAudioContext,
-  FakeFrames,
-  FakeHaptics,
-} from '../../../packages/testkit/src/index';
-import { FuryAudio } from '../src/audio/audio';
+import { hashSeed, stream } from '../../../packages/core/src/index';
+import { FakeGainNode } from '../../../packages/testkit/src/index';
 import { FURY_CUES, type FuryCue, ponyCue } from '../src/audio/cues';
 import { FURY_SOUNDS } from '../src/audio/ids';
 import type { SpecialId } from '../src/sim/types/special';
-import { FuryCues } from '../src/audio/player';
+import { furySoundPage } from './support/sound-page';
 import { PONY_MOVES } from '../src/rigs/pony-moves';
 import { type FuryAction, furySim } from '../src/sim/def';
 import type { FuryEvent, FuryState } from '../src/sim/types/types';
-
-/**
- * Fury's sound on a page whose context is made with `o`, 'kick' decoded,
- * and the views' cue player over it: each named cue planned as the host's
- * CuePlanner.named plans it (now, from a stream keyed by its key) and
- * played on the engine.
- */
-async function page(t: TestContext, o: Partial<FakeAudioOptions>) {
-  const frames = new FakeFrames(1000);
-  const context = new FakeAudioContext({ page: frames, ...o });
-  const engine = new AudioEngine({
-    createContext: () => context,
-    budget: createBudget(DEVICE_BUDGETS.desktop),
-    voices: { music: 2, sfx: 16, ui: 4 },
-  });
-  const haptics = new FakeHaptics();
-  const audio = new FuryAudio(engine, { frames, haptics });
-  t.mock.method(
-    globalThis,
-    'fetch',
-    async (url: string) =>
-      new Response(new Uint8Array(url === '/audio/candy.mp3' ? 9600 : 4800)),
-  );
-  await audio.load(['kick']);
-  const s = furySim.create({ seed: 11 }, []);
-  const player: CuePlayer = {
-    play(cue, key) {
-      const rule = FURY_CUES.named[cueOf(cue)];
-      const rng = stream(11, `cue:${cue}`, hashSeed(key));
-      const plan = planCue(rule, undefined, s, { cue, key, whenS: 0 }, rng);
-      if (plan !== null) engine.play(plan);
-    },
-  };
-  const cues = new FuryCues(player, audio);
-  return { frames, context, engine, audio, haptics, cues };
-}
-
-function isCue(name: string): name is FuryCue {
-  return Object.hasOwn(FURY_CUES.named, name);
-}
-
-function cueOf(name: string): FuryCue {
-  if (isCue(name)) return name;
-  throw new RangeError(`no named cue ${name}`);
-}
 
 void test('the ghost diva sings different takes for piano rain and the pile of corpses', () => {
   assert.equal(FURY_CUES.named['rain-diva'].sound, 'contralto');
@@ -202,7 +144,7 @@ void test('the first grunt of seed 11 is due on the strike point at its beat, 4.
 });
 
 void test('a kick that kills the grunt after its arrival tick was scheduled, before the beat, stops the tick before it sounds', async (t) => {
-  const p = await page(t, { autoplay: 'allowed' });
+  const p = await furySoundPage(t, { autoplay: 'allowed' });
   await p.context.settle();
   await p.audio.load(['gumboot']);
   const host = createAudioClock(p.engine.device, p.frames);
@@ -237,7 +179,7 @@ void test('cues played while the device is locked and its context refuses a resu
   const unhandled: unknown[] = [];
   const note = (reason: unknown) => unhandled.push(reason);
   process.on('unhandledRejection', note);
-  const p = await page(t, { refusal: 'reject' });
+  const p = await furySoundPage(t, { refusal: 'reject' });
   for (let i = 0; i < 50; i += 1) p.cues.play('kick-good');
   p.engine.device.unlock('pointerdown');
   await p.context.settle();
@@ -260,7 +202,7 @@ void test('cues played while the device is locked and its context refuses a resu
 });
 
 void test('the page keeps its kick across a device pause and releases the field loop and effects on close', async (t) => {
-  const { engine, cues, context, audio } = await page(t, {
+  const { engine, cues, context, audio } = await furySoundPage(t, {
     autoplay: 'allowed',
   });
   await audio.load(['candy']);
@@ -276,7 +218,7 @@ void test('the page keeps its kick across a device pause and releases the field 
 });
 
 void test('a cue with a buzz pulses the phone while effects are on and not once the player mutes them; a cue without one never does', async (t) => {
-  const p = await page(t, { autoplay: 'allowed' });
+  const p = await furySoundPage(t, { autoplay: 'allowed' });
   p.audio.setMix({ music: true, effects: true });
   p.cues.play('hurt');
   p.cues.play('kick-perfect');
@@ -343,4 +285,31 @@ void test('the four new arrivals tick on their real beat and a discharged spring
       FURY_SOUNDS.find((id) => id === sound),
       sound,
     );
+});
+
+void test('music-only keeps a silent Riverdance and nuke off the score and lets the next audible hit dip it', async (t) => {
+  const { audio, context, engine, frames, cues } = await furySoundPage(t, {
+    autoplay: 'allowed',
+  });
+  t.after(() => engine.dispose());
+  await audio.load(['candy', 'gallop', 'explosion', 'boneclatter']);
+  audio.setMix({ music: true, effects: false });
+  audio.music.cue('candy', 1, 0);
+  const score = context.started[0]?.outputs[0]?.outputs[0];
+  if (!(score instanceof FakeGainNode)) assert.fail('Missing score bus');
+  const duck = score.outputs[0];
+  if (!(duck instanceof FakeGainNode)) assert.fail('Missing score duck');
+  frames.frame(1100);
+  cues.play('riverdance-gallop');
+  frames.frame(1150);
+  cues.play('nuke-boom');
+  assert.equal(context.started[2]?.buffer, engine.sounds.buffer('explosion'));
+  assert.deepEqual([score.gain.value, duck.gain.events], [0.5, []]);
+  frames.frame(1170);
+  audio.setMix({ music: true, effects: true });
+  cues.play('hurt');
+  assert.deepEqual(duck.gain.events, [
+    { type: 'target', value: 0.4, time: 0.17, timeConstant: 0.02 },
+    { type: 'target', value: 1, time: 0.17 + 0.18, timeConstant: 0.14 },
+  ]);
 });

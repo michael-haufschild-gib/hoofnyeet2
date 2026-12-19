@@ -123,3 +123,49 @@ void test('a duck that has begun holds on after its voice ends, and stop (Again)
     [1, 650, 0.14],
   ]);
 });
+
+void test('a muted blast cannot extend a live hit duck or join the first hit after unmute', async () => {
+  const { page, mixer, applier, duck } = await ducking();
+  applier.play(voice('heard', 0.5, { duck: 'hit' }));
+  page.frame(1520);
+  mixer.mute('sfx', 'muted');
+  page.frame(1550);
+  applier.play(voice('silent', 0.55, { duck: 'big' }));
+  assert.deepEqual(curve(duck), [
+    [0.7, 500, 0.02],
+    [1, 620, 0.1],
+  ]);
+  page.frame(1560);
+  mixer.mute('sfx', 'audible');
+  applier.play(voice('follow', 0.56, { duck: 'hit' }));
+  assert.deepEqual(curve(duck), [
+    [0.7, 500, 0.02],
+    [0.7, 560, 0.02],
+    [1, 680, 0.1],
+  ]);
+});
+
+void test('a scheduled voice follows its own bus until its attack and keeps that decision through later mute changes', async () => {
+  const { page, mixer, applier, duck } = await ducking();
+  applier.ahead([
+    voice('silent', 0.6, { duck: 'big' }),
+    voice('menu', 0.62, { bus: 'ui', duck: 'hit' }),
+    voice('heard', 0.7, { duck: 'big' }),
+  ]);
+  page.frame(1550);
+  mixer.mute('sfx', 'muted');
+  assert.deepEqual(curve(duck).slice(-2), [
+    [0.7, 620, 0.02],
+    [1, 740, 0.1],
+  ]);
+  page.frame(1650);
+  mixer.mute('sfx', 'audible');
+  assert.deepEqual(curve(duck).slice(-3), [
+    [0.7, 650, 0.02],
+    [0.4, 700, 0.02],
+    [1, 880, 0.14],
+  ]);
+  page.frame(1720);
+  mixer.mute('sfx', 'muted');
+  assert.deepEqual(curve(duck).at(-1), [1, 880, 0.14]);
+});

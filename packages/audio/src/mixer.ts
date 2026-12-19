@@ -152,6 +152,8 @@ export function anchorGain(param: MixParam, atS: number): number {
 
 /** A ducking voice as the mixer reads it: its duck and the context time it starts sounding. */
 export interface Ducking {
+  /** A source bus can be muted before this attack. Direct envelopes have no source. */
+  readonly bus?: Bus;
   readonly kind: Duck;
   readonly atS: number;
 }
@@ -231,6 +233,9 @@ export class Mixer {
   private readonly chain: readonly MixNode[];
   private readonly buses: Readonly<Record<Bus, MixGain>>;
   private readonly ducking: MixGain;
+  private readonly muted = new Set<Bus>();
+  private requested: readonly Ducking[] = [];
+  private heard: readonly Ducking[] = [];
   // A stopped voice can still be fading, even after the applier forgets it.
   private readonly routed = new Set<Bus>();
   private quietAtS: number | null = null;
@@ -331,17 +336,30 @@ export class Mixer {
     const now = this.context.currentTime;
     if (now > 0 && this.routed.has(bus)) this.glide(gain, level);
     else gain.setValueAtTime(level, now);
+    if (to === 'muted') this.muted.add(bus);
+    else this.muted.delete(bus);
+    if (this.requested.some((d) => d.bus === bus && d.atS > now))
+      this.duck(this.requested);
   }
 
   /**
    * Sets the music duck from now on to what `ducks` make of it: each dips
    * the music from its start for its hold, the deepest winning where holds
    * overlap. Hand it every ducking voice there is, started or not, on every
-   * change: a duck left out is taken back from now, the rest stay whole.
+   * change, reusing each attack's object. A muted attack stays silent and
+   * an audible one keeps its hold, even if the player switches mix mid-hit.
    */
   duck(ducks: readonly Ducking[]): void {
     const now = this.context.currentTime;
-    const steps = envelope(ducks);
+    const heard = ducks.filter((d) => this.audible(d, now));
+    this.requested = ducks;
+    if (
+      heard.length === this.heard.length &&
+      heard.every((d, i) => this.heard[i] === d)
+    )
+      return;
+    this.heard = heard;
+    const steps = envelope(heard);
     let current = LET_BACK;
     for (const step of steps) if (step.atS <= now) current = step;
     const gain = this.ducking.gain;
@@ -349,6 +367,13 @@ export class Mixer {
     gain.setTargetAtTime(current.level, now, current.tc);
     for (const { atS, level, tc } of steps)
       if (atS > now) gain.setTargetAtTime(level, atS, tc);
+  }
+
+  // Latch the decision at attack. A later unmute must not revive a silent hit.
+  private audible(d: Ducking, now: number): boolean {
+    if (d.atS <= now && this.requested.includes(d))
+      return this.heard.includes(d);
+    return d.bus === undefined || !this.muted.has(d.bus);
   }
 
   /** Disconnects the whole graph. */

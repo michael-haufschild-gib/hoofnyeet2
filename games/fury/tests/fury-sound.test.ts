@@ -143,6 +143,38 @@ void test('the first grunt of seed 11 is due on the strike point at its beat, 4.
   assert.equal(Math.abs(s.time - (4.467 - CUE_LOOKAHEAD_S)) < 1 / 120, true);
 });
 
+void test('the death cue leaves two frozen marchers inside the lookahead without replaying their footfalls', () => {
+  const seed = 2641;
+  const checkpoint = furySim.create({ seed }, []).checkpoint;
+  const events: FuryEvent[] = [];
+  const s = furySim.create(
+    { seed, resume: { ...checkpoint, stop: 9 } },
+    events,
+  );
+  for (let t = 0; t < 596; t++) {
+    events.length = 0;
+    furySim.step(s, [], events);
+  }
+  assert.deepEqual(
+    events.map((e) => e.type),
+    ['hurt', 'dead', 'phase'],
+  );
+  const frozen = s.time;
+  const end = frozen + CUE_LOOKAHEAD_S;
+  const arrivals = s.enemies.filter(
+    (e) => e.path.type === 'march' && e.at > frozen && e.at <= end,
+  );
+  assert.deepEqual(
+    arrivals.map((e) => e.uid),
+    [20, 24],
+  );
+  // The host cancels ahead cues on death but keeps ticking the end scene.
+  furySim.step(s, [], []);
+  assert.equal(s.time, frozen);
+  assert.deepEqual(FURY_CUES.ahead?.(s, frozen, end), []);
+  assert.deepEqual(FURY_CUES.ahead?.(s, end, frozen + 1), []);
+});
+
 void test('a kick that kills the grunt after its arrival tick was scheduled, before the beat, stops the tick before it sounds', async (t) => {
   const p = await furySoundPage(t, { autoplay: 'allowed' });
   await p.context.settle();

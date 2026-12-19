@@ -276,6 +276,8 @@ function arrivals(
   toS: number,
 ): readonly AheadCue<FuryCue>[] {
   const due: AheadCue<FuryCue>[] = [];
+  // The host keeps ticking the death scene after cancelling the last live plan.
+  if (s.phase === 'dead') return due;
   let lead = true;
   for (const e of s.enemies) {
     if (e.kind === 'boss') {

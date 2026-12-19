@@ -11,6 +11,7 @@ import {
   recordFury,
   stepOnce,
 } from '../support/fury-bot';
+import { playButtons } from '../combat/entrants';
 
 const first = { seed: 11, tutorial: true };
 
@@ -155,5 +156,58 @@ void test('Carnival puts a rabbit in the open for a return and its partner behin
       .filter((e) => e.actor === 'magicRabbit')
       .map((e) => e.cause),
     ['return', 'drive'],
+  );
+});
+
+void test('the first Assquake catches a real line at once even after the earliest possible fifth kick', () => {
+  for (const lead of [0, 15]) {
+    const s = createFury(first);
+    playFury(s, (now) => now.tally.hits === 4, 10);
+    const pig = s.enemies.find((e) => e.actor === 'palePig');
+    assert.ok(pig?.side === -1);
+    while (s.step < Math.round(pig.at / STEP) - lead - 7) stepOnce(s);
+    playButtons(s, 'L');
+    assert.equal(specialReady(s), true);
+    const events = playButtons(s, 'S');
+    for (let i = 0; i < 84; i++) events.push(...stepOnce(s));
+    assert.equal(s.tally.lastSpecial?.atHit, 5);
+    for (let i = 0; i < 24; i++) events.push(...stepOnce(s));
+    const victims = events.filter((e) => e.type === 'kill').map((e) => e.actor);
+    assert.deepEqual(victims, ['panicWool', 'foreMan', 'wiener']);
+    assert.equal(s.tally.hurts, 0);
+  }
+});
+
+void test('the Carnival crew waits for the first tomato return and starts up again behind the clown', () => {
+  const s = createFury({
+    seed: 11,
+    resume: {
+      ...createFury({ seed: 11 }).checkpoint,
+      stop: 2,
+      perks: ['frog'],
+    },
+  });
+  const frog = s.gadgets[0];
+  assert.ok(frog?.id === 'frog');
+  frog.next = 0;
+  const chart = arrive(s);
+  const clown = chart.find((n) => n.actor === 'pieClown');
+  assert.ok(clown?.kind === 'grunt');
+  assert.equal(s.crewAt, clown.at);
+  const events = playFury(s, (now) => now.phase === 'lull', 18);
+  const tomato = events.findIndex(
+    (e) =>
+      e.type === 'kill' && e.actor === 'magicRabbit' && e.cause === 'return',
+  );
+  const assist = events.findIndex(
+    (e) => e.type === 'gadget' && e.id === 'frog',
+  );
+  assert.ok(tomato >= 0 && assist > tomato);
+  assert.equal(
+    events.filter(
+      (e) =>
+        e.type === 'kill' && e.actor === 'magicRabbit' && e.cause === 'drive',
+    ).length,
+    1,
   );
 });

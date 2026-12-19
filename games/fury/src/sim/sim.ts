@@ -103,7 +103,11 @@ function startWave(s: FuryState) {
   s.pony.helmet = s.mods.helmet && !overtime(s.route, s.stop);
   const opening = openingChart(s, start);
   if (opening) {
+    const [solo, lead] = opening;
     scheduleChart(s, opening);
+    // Nothing in the back row should shoot the rabbit before the first return.
+    if (solo?.kind === 'thrower' && lead)
+      s.crewAt = Math.max(s.crewAt ?? 0, lead.at);
   } else {
     const bonus = s.wave === 1 && s.stop % 2 === 1;
     const roll = draws(s.seed, 'fury:wave', level);

@@ -4,7 +4,13 @@ import type { PerkId } from '../types/perk-ids';
 import type { FuryState, Note, Side } from '../types/types';
 
 type Role = 'grunt' | 'runner' | 'tank' | 'thrower';
-type Beat = readonly [beat: number, side: Side, actor: ActorId, kind?: Role];
+type Beat = readonly [
+  beat: number,
+  side: Side,
+  actor: ActorId,
+  kind?: Role,
+  speed?: number,
+];
 
 const PACE: Record<Role, number> = {
   grunt: 175,
@@ -21,12 +27,14 @@ const FARM: readonly Beat[] = [
   [6, -1, 'hindMan'],
   [10, 1, 'foreMan'],
   [14, -1, 'palePig'],
-  [20, 1, 'panicWool'],
-  [21, -1, 'wiener'],
-  [22, 1, 'foreMan'],
-  [23, -1, 'palePig'],
-  [24, 1, 'wiener'],
-  [25, -1, 'hindMan'],
+  // The right file sets out early so all three are in play even if
+  // Buttercup fires on the first possible input after earning SPECIAL.
+  [18, 1, 'panicWool', 'grunt', 150],
+  [19, -1, 'wiener'],
+  [20, 1, 'foreMan', 'grunt', 150],
+  [21, -1, 'palePig'],
+  [22, 1, 'wiener', 'grunt', 150],
+  [23, -1, 'hindMan'],
 ];
 
 const CHASE: readonly Beat[] = [
@@ -100,12 +108,12 @@ export function openingChart(s: FuryState, start: number) {
   const score = opening(s);
   if (!score) return null;
   return score.map(
-    ([beat, side, actor, kind = 'grunt'], index): Note => ({
+    ([beat, side, actor, kind = 'grunt', speed = PACE[kind]], index): Note => ({
       at: start + beat * s.grid.beat,
       side,
       kind,
       actor,
-      v: PACE[kind],
+      v: speed,
       hp: kind === 'tank' ? 3 : 1,
       flips: 0,
       ammo: kind === 'thrower' ? 1 : 0,

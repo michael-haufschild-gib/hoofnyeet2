@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 28,
+    "rules": 29,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,15 +70,17 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 28,
-      "from": 27,
-      "reason": "Teach both legs and the five-hit bank in the first fight. Give the first perk choice a matching crowd to use it on and introduce armoured and throwing enemies in stages.",
+      "rules": 29,
+      "from": 28,
+      "reason": "Bring the two files inside an early Assquake and leave the Carnival’s first tomato to the player before automatic helpers join in.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 27,
+        "baselineRules": 28,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
+        ]
       }
     }
   },

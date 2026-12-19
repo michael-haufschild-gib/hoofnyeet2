@@ -2,29 +2,23 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 28,
+    "rules": 29,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 28,
-      "from": 27,
-      "reason": "Teach both legs and the five-hit bank in the first fight. Give the first perk choice a matching crowd to use it on and introduce armoured and throwing enemies in stages.",
-      "summary": {
-        "coins": [179, 186],
-        "end": [10109, 9952],
-        "levelSeconds": [
-          [24.85, 23.483333333333334, 23.908333333333335],
-          [24.85, 23.966666666666665, 22.116666666666667]
-        ],
-        "score": [209480, 134390]
-      },
+      "rules": 29,
+      "from": 28,
+      "reason": "Bring the two files inside an early Assquake and leave the Carnival’s first tomato to the player before automatic helpers join in.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 27,
+        "baselineRules": 28,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 5, "mean": 0.995, "lo": 1, "hi": 1 }
+        ]
       }
     }
   },
@@ -147,29 +141,29 @@
     [6720, "1297e3b46c816e8c", "292147e582acf9ca"],
     [6840, "bd16080b594777a6", "eda580b69b7e184c"],
     [6960, "acc9d12f2bae9582", "741638a5c04d5548"],
-    [7080, "d7d25ec9066b5a3c", "10ae52886042320c"],
-    [7200, "43d9b5634abc5d60", "741638a5c04d5548"],
-    [7320, "10b1a6dec0d7615c", "649ae2e29fe2c554"],
-    [7440, "46edd92927c6e2e6", "e2f2533b82db1c66"],
-    [7560, "81afeae3b8ed8dac", "19658c3be8256ac2"],
-    [7680, "5fd5f96178008ab2", "86882e8c65ef367c"],
-    [7800, "11906e4eb59f01e0", "9c73cbce4799e1e0"],
-    [7920, "741642a80b3c6794", "53955d4734824768"],
-    [8040, "c2dbca4ed5ac60e8", "e135e6f9d563d160"],
-    [8160, "323037916a0ea68c", "b01ccdb0cdc54fbc"],
-    [8280, "58debb24a4faa85c", "0d41f71caabb1a7c"],
-    [8400, "c1ea022f996eee6c", "b9174c326b528a4c"],
-    [8520, "c230258c5e57005c", "b9dab0b822fb8ed4"],
-    [8640, "157d595472f49aac", "cddc28eaea4610dc"],
-    [8760, "8d94484a0eaba1e0", "b0a2dddcb9f8297c"],
-    [8880, "094262e39f745df8", "741638a5c04d5548"],
-    [9000, "b2bfd1bf1bbf615c", "0095016cfcb6aa5c"],
-    [9120, "2def7c8dd5fbdbae", "bbbb5d3def61a562"],
-    [9240, "2a3bb42330b58878", "900bc12cf81ba7bc"],
-    [9360, "3890606e1bb74614", "ecfaebbdcdb5e402"],
-    [9480, "b21b7a164cf896f4", "73d95cd408249b9c"],
-    [9600, "d7524690189cfdcc", "741638a5c04d5548"],
-    [9720, "8b7c064cda44bdfc", "741638a5c04d5548"],
-    [9840, "fc69fc9eeeb47230", "7c16afde281e684c"]
+    [7080, "346651a322dd4516", "10ae52886042320c"],
+    [7200, "d1e3cbcdb01c7542", "741638a5c04d5548"],
+    [7320, "907745205f479d9c", "649ae2e29fe2c554"],
+    [7440, "52d9974922dbed20", "e2f2533b82db1c66"],
+    [7560, "8fb2f1bde217c10e", "19658c3be8256ac2"],
+    [7680, "2830c25bc781e714", "86882e8c65ef367c"],
+    [7800, "08eec6a8cc1ce6fc", "9c73cbce4799e1e0"],
+    [7920, "b70486a0f2cbca8c", "53955d4734824768"],
+    [8040, "dc1a71de858aef40", "e135e6f9d563d160"],
+    [8160, "9ac520a9727faf2a", "b01ccdb0cdc54fbc"],
+    [8280, "b000b914385c828c", "0d41f71caabb1a7c"],
+    [8400, "0194ec8d699a750e", "b9174c326b528a4c"],
+    [8520, "eff1a3aeb63cf6c4", "b9dab0b822fb8ed4"],
+    [8640, "9d85ef5a757bf514", "cddc28eaea4610dc"],
+    [8760, "48116732d64a4050", "b0a2dddcb9f8297c"],
+    [8880, "24e1a59b910eae06", "741638a5c04d5548"],
+    [9000, "ebed2f8fc1ac9512", "0095016cfcb6aa5c"],
+    [9120, "b1832877bb4a2c78", "bbbb5d3def61a562"],
+    [9240, "41a1382d0144df72", "900bc12cf81ba7bc"],
+    [9360, "25f923d6e96a9da4", "ecfaebbdcdb5e402"],
+    [9480, "a884a714d3e01acc", "73d95cd408249b9c"],
+    [9600, "55e03b36a78d78bc", "741638a5c04d5548"],
+    [9720, "4ee1384e155f6f50", "741638a5c04d5548"],
+    [9840, "e829347871e7d15c", "7c16afde281e684c"]
   ]
 }

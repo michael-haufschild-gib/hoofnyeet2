@@ -8,7 +8,12 @@ import { bossAmmo, bossAt, plusOneAt } from '../../src/sim/content/realms';
 import { tapFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import { SPECIAL_COST } from '../../src/sim/types/special';
-import type { Enemy, FuryState, Side } from '../../src/sim/types/types';
+import type {
+  Enemy,
+  FuryState,
+  Side,
+  SuperId,
+} from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 import { bossBout, bossLaunch } from './late-cast';
 
@@ -17,15 +22,15 @@ function grounded(actor: Enemy) {
   assert.equal(actor.y, 0, actor.actor);
 }
 
-function pressNuke(s: FuryState, side: Side) {
+function pressAuto(s: FuryState, side: Side, weapon: SuperId = 'nuke') {
   s.meter.armed = true;
   s.meter.meter = 1;
-  s.meter.weapon = 'nuke';
+  s.meter.weapon = weapon;
   tapFury(s, side);
   const events = stepOnce(s);
   assert.deepEqual(
     events.filter((e) => e.type === 'super'),
-    [{ type: 'super', weapon: 'nuke', side }],
+    [{ type: 'super', weapon, side }],
   );
 }
 
@@ -36,7 +41,7 @@ void test('a Nuclear Option on the first beat of two arrivals detonates the chos
     const other = s.enemies.find((e) => e.side !== side);
     if (!struck || !other) assert.fail('missing second barrel');
     const start = other.hp;
-    pressNuke(s, side);
+    pressAuto(s, side);
     assert.equal(s.meter.sweep.side, 0);
     assert.equal(struck.intercepted?.damage, 30);
     assert.equal(other.intercepted?.damage, 2);
@@ -63,7 +68,7 @@ void test('a special pressed after lethal hits on both barrels stays banked even
     const ready = host.path.at + host.path.span * 0.72;
     while (s.time < ready) stepOnce(s);
     s.tally.hits = SPECIAL_COST;
-    pressNuke(s, host.side);
+    pressAuto(s, host.side);
     assert.equal(s.phase, 'boss');
     assert.equal(s.enemies.filter((e) => e.kind === 'boss').length, 2);
     assert.equal(oppositionLeft(s), false);
@@ -84,7 +89,7 @@ void test('a special pressed after lethal hits on both barrels stays banked even
 void test('a singed partner or a Sun that will survive its own blast keeps a real special available', () => {
   const duet = bossBout(55);
   duet.s.tally.hits = SPECIAL_COST;
-  pressNuke(duet.s, duet.host.side);
+  pressAuto(duet.s, duet.host.side);
   assert.equal(specialReady(duet.s), true);
   const solo = bossBout(23);
   solo.s.tally.hits = SPECIAL_COST;
@@ -107,7 +112,7 @@ void test('waiting for both loads earns both backfires with one kick and a solo 
   if (host.path.type !== 'arc') assert.fail('opening leap');
   const reveal = host.path.at + host.path.span * 0.7;
   while (s.time + STEP < reveal) stepOnce(s);
-  pressNuke(s, host.side);
+  pressAuto(s, host.side);
   assert.deepEqual(
     s.enemies
       .filter((e) => e.kind === 'boss')
@@ -122,7 +127,7 @@ void test('waiting for both loads earns both backfires with one kick and a solo 
   }
   assert.deepEqual(kills, ['friedSibling', 'codSoap']);
   const solo = bossBout(3);
-  pressNuke(solo.s, solo.host.side === 1 ? -1 : 1);
+  pressAuto(solo.s, solo.host.side === 1 ? -1 : 1);
   assert.equal(solo.host.intercepted?.damage, 4);
 });
 
@@ -286,6 +291,39 @@ void test('a woodchipper sunk into a fresh overtime headliner leaves the boss fi
   while (s.time < landing) stepOnce(s);
   assert.equal(host.hp, hp - 6);
   assert.equal(guest.hp, guest.maxHp);
+});
+
+void test('a lane sweep leaves armour for a return on late Suns both in the air and after the first shot', () => {
+  for (const [stop, damage] of [
+    [0, 3],
+    [11, 8],
+    [12, 4],
+    [23, 14],
+    [35, 18],
+    [47, 21],
+    [59, 23],
+    [71, 26],
+    [95, 31],
+  ] as const) {
+    const opener = bossBout(stop);
+    pressAuto(opener.s, opener.host.side, 'chipper');
+    assert.equal(opener.host.intercepted?.damage, damage, 'arrival ' + stop);
+    const { s, host } = bossBout(stop);
+    bossLaunch(s, host);
+    pressAuto(s, host.side, 'vortex');
+    assert.equal(host.hp, host.maxHp - damage, 'after launch ' + stop);
+  }
+});
+
+void test('an audited Brenda has seven points left after an ordinary sweep but a nuclear hit retains its full power', () => {
+  const { s, host } = bossBout(59, 11, 0, ['auditor']);
+  assert.equal(host.maxHp, 23);
+  bossLaunch(s, host);
+  pressAuto(s, host.side, 'laser');
+  assert.equal(host.hp, 7);
+  const bomb = bossBout(59, 11, 0, ['auditor']);
+  pressAuto(bomb.s, bomb.host.side);
+  assert.equal(bomb.host.intercepted?.damage, 32);
 });
 
 void test('the final knockout gives the judges their full sitting after a second and a quarter of recoil', () => {

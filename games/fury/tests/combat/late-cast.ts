@@ -1,6 +1,7 @@
 import { STEP } from '../../src/sim/tuning';
 import { WAVES } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
+import type { PerkId } from '../../src/sim/types/perk-ids';
 import type { Enemy, FuryState } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 
@@ -42,12 +43,17 @@ export const ENCORES = [
 ] as const;
 
 /** Let the last empty wave change the music and ring the bell on its own beat. */
-export function bossBout(stop: number, seed = 11, clock = 0) {
+export function bossBout(
+  stop: number,
+  seed = 11,
+  clock = 0,
+  perks: PerkId[] = [],
+) {
   const resume = {
     seed,
     stop,
     tries: 0,
-    perks: [],
+    perks,
     tally: createFury({ seed }).tally,
   };
   const s = createFury({ seed, resume });

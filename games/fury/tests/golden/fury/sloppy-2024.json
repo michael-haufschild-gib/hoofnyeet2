@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 39,
+    "rules": 40,
     "hz": 120,
     "options": { "seed": 2024 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 39,
-      "from": 38,
-      "reason": "Keep post-knockout taps and escorts from breaking a win, a combo or a saved perk. Let players defend until the last boss leaves.",
+      "rules": 40,
+      "from": 39,
+      "reason": "Leave a solar boss alive for an exchange after one ordinary AUTO. Keep timed nukes and duets at full power.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 38,
+        "baselineRules": 39,
         "rows": 72,
         "outside": []
       }

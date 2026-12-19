@@ -65,11 +65,14 @@ void test('leaving during native decode retires that song and preserves the aler
   await audio.load(['boss-act1']);
   assert.deepEqual(held('farm', 'warning', 'boss-act1'), ['warning']);
   context.decodeAudioData = original;
-  await audio.load(['main']);
-  assert.deepEqual(held('main', 'boss-act1'), ['main']);
+  await audio.load(['barn-burner']);
+  assert.deepEqual(held('barn-burner', 'boss-act1'), ['barn-burner']);
   audio.pin(['farm', 'boss-act1']);
   await audio.load(['farm', 'boss-act1']);
-  assert.deepEqual(held('main', 'farm', 'boss-act1'), ['farm', 'boss-act1']);
+  assert.deepEqual(held('barn-burner', 'farm', 'boss-act1'), [
+    'farm',
+    'boss-act1',
+  ]);
   assert.equal(requests.length, 4);
   assert.equal(audio.failures.size, 0);
 });

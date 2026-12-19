@@ -26,10 +26,14 @@ async function stage(options: Partial<FakeAudioOptions> = {}) {
   });
   const life = new FakeLifecycle();
   const audio = new FuryAudio(engine, { frames, haptics: new FakeHaptics() });
-  await engine.sounds.decode('main', new Uint8Array(45 * context.sampleRate), {
-    use: 'music',
-    group: 'fury:track:main',
-  });
+  await engine.sounds.decode(
+    'barn-burner',
+    new Uint8Array(42 * context.sampleRate),
+    {
+      use: 'music',
+      group: 'fury:track:barn-burner',
+    },
+  );
   await engine.sounds.decode('ui-click', new Uint8Array(24000), {
     use: 'effect',
     group: 'fury:effects',
@@ -70,7 +74,7 @@ for (const refusal of ['reject', 'wait'] as const) {
   });
 }
 
-void test('an allowed title starts at the hook, loops for 45 seconds and never doubles up on tab restore', async () => {
+void test('an allowed title starts at the hook, loops for 42 seconds and never doubles up on tab restore', async () => {
   const { audio, context, life, menu, frames } = await stage({
     autoplay: 'allowed',
   });
@@ -80,7 +84,7 @@ void test('an allowed title starts at the hook, loops for 45 seconds and never d
   const theme = context.started[0];
   assert.deepEqual(
     [theme?.loop, theme?.loopStart, theme?.loopEnd, theme?.offset],
-    [true, 0, 45, 0],
+    [true, 0, 42, 0],
   );
   frames.ms += 12000;
   life.emit('hidden');
@@ -160,7 +164,7 @@ void test('a paused menu click leaves the fight silent and the first resumed fra
     autoplay: 'allowed',
   });
   audio.setMix(BOTH);
-  audio.music.cue('main', 1, 0);
+  audio.music.cue('barn-burner', 1, 0);
   audio.music.begin();
   frames.ms += 12200;
   audio.music.follow(12.2);
@@ -214,7 +218,7 @@ for (const late of ['download', 'decode'] as const) {
       autoplay: 'allowed',
     });
     const { sounds } = engine;
-    sounds.release('fury:track:main');
+    sounds.release('fury:track:barn-burner');
     for (const id of ['farm', 'boss-act1'])
       await sounds.decode(id, new Uint8Array(30 * context.sampleRate), {
         group: `fury:track:${id}`,
@@ -230,7 +234,7 @@ for (const late of ['download', 'decode'] as const) {
     t.mock.method(globalThis, 'fetch', async () => {
       await Promise.resolve();
       launch('download');
-      return new Response(new Uint8Array(45 * context.sampleRate));
+      return new Response(new Uint8Array(42 * context.sampleRate));
     });
     const decode = context.decodeAudioData.bind(context);
     const decodes: number[] = [];
@@ -240,19 +244,19 @@ for (const late of ['download', 'decode'] as const) {
       return decode(bytes);
     };
     const leave = menu.open(life);
-    await audio.load(['main']);
-    assert.equal(sounds.buffer('main')?.duration ?? 0, 0);
+    await audio.load(['barn-burner']);
+    assert.equal(sounds.buffer('barn-burner')?.duration ?? 0, 0);
     assert.deepEqual(
       decodes,
-      late === 'download' ? [] : [45 * context.sampleRate],
+      late === 'download' ? [] : [42 * context.sampleRate],
     );
     assert.equal(sounds.buffer('farm')?.duration, 30);
     assert.equal(sounds.buffer('boss-act1')?.duration, 30);
     assert.equal(audio.failures.size, 0);
     const quit = menu.open(life);
-    await audio.load(['main']);
+    await audio.load(['barn-burner']);
     await context.settle();
-    assert.equal(sounds.buffer('main')?.duration, 45);
+    assert.equal(sounds.buffer('barn-burner')?.duration, 42);
     assert.equal(menu.status.get().music, 'on');
     assert.equal(context.live().filter((node) => node.loop).length, 1);
     quit();

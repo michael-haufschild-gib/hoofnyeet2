@@ -25,7 +25,7 @@ void test('every Fury music track is 44.1 kHz stereo with the LAME lead of 1105 
   );
 });
 
-void test('each Fury track pads its last frame by 695 samples past the decoder delay, main.mp3 by 443, as its LAME tag records', () => {
+void test('each Fury track pads its last frame by 695 samples past the decoder delay, barn-burner.mp3 by 263, as its LAME tag records', () => {
   const padding = Object.fromEntries(
     Object.keys(TRACKS).map((id) => [id, track(id).paddingSamples]),
   );
@@ -39,11 +39,11 @@ void test('each Fury track pads its last frame by 695 samples past the decoder d
     'boss-act1': 695,
     'boss-act2': 695,
     'boss-act3': 695,
-    main: 443,
+    'barn-burner': 263,
   });
 });
 
-void test('each Fury track holds a whole number of beats at its TRACKS tempo: 30 s loops, and the 45 s main theme', () => {
+void test('each Fury track holds a whole number of beats at its TRACKS tempo: 30 s loops, and the 42 s title theme', () => {
   const beats = Object.entries(TRACKS).map(([id, bpm]) => {
     const { samples, rate } = track(id);
     return [id, samples / rate, (samples * bpm) / (60 * rate)];
@@ -58,6 +58,6 @@ void test('each Fury track holds a whole number of beats at its TRACKS tempo: 30
     ['boss-act1', 30, 84],
     ['boss-act2', 30, 86],
     ['boss-act3', 30, 87],
-    ['main', 45, 111],
+    ['barn-burner', 42, 112],
   ]);
 });

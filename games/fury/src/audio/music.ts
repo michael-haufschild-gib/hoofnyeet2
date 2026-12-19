@@ -12,7 +12,7 @@ import type {
   DeepReadonly,
   FramePort,
 } from '../../../../packages/core/src/index';
-import type { TrackId } from '../sim/chart/music';
+import { TITLE_TRACK, type TrackId } from '../sim/chart/music';
 import type { FuryState } from '../sim/types/types';
 import { STEP } from '../sim/tuning';
 import { type FuryNote, playAlong, playOvation } from './accompaniment';
@@ -36,12 +36,12 @@ export const FURY_TRACKS: Readonly<Record<TrackId, MusicMeta<TrackId>>> = {
   'boss-act1': { sound: 'boss-act1', ...LOOP },
   'boss-act2': { sound: 'boss-act2', ...LOOP },
   'boss-act3': { sound: 'boss-act3', ...LOOP },
-  main: {
-    sound: 'main',
+  [TITLE_TRACK]: {
+    sound: TITLE_TRACK,
     rate: 44_100,
-    samples: 1_984_500,
+    samples: 1_852_200,
     delaySamples: 1105,
-    paddingSamples: 443,
+    paddingSamples: 263,
   },
 };
 
@@ -136,7 +136,7 @@ export class FuryMusic {
     if (!this.audible) return;
     if (s.phase === 'clear') return this.ovation(s);
     const track = this.cued;
-    if (!track || track.track === 'main' || this.planned === null) return;
+    if (!track || track.track === TITLE_TRACK || this.planned === null) return;
     const step = s.grid.beat * 0.5;
     // Leave at least one 30 Hz frame and the mixer's delay after a slow
     // output device has taken its share of the scheduling window.

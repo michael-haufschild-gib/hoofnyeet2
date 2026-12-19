@@ -1,13 +1,19 @@
 import type { MusicMeta } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import { KNOCKOUT_CUES } from '../content/finish';
-import { bossTrack, lapRate, TRACKS, type TrackId } from '../sim/chart/music';
+import {
+  bossTrack,
+  lapRate,
+  TITLE_TRACK,
+  TRACKS,
+  type TrackId,
+} from '../sim/chart/music';
 import { SWEEP_TIME } from '../sim/combat/supers';
 import { KNOCKOUT_TIME, STEP } from '../sim/tuning';
 import type { FuryState, Rank } from '../sim/types/types';
 import type { FurySfx } from './sfx';
 
-type Loop = Exclude<TrackId, 'main'>;
+type Loop = Exclude<TrackId, typeof TITLE_TRACK>;
 type Fight = DeepReadonly<FuryState>;
 type Stroke = 'drum' | 'tap' | 'clap' | 'gallop' | 'tooth' | 1 | 3 | 5 | 8;
 type Bar = readonly (Stroke | null)[];
@@ -283,7 +289,7 @@ export function playOvation(s: Fight, tick: number): Accent | undefined {
   if (tick % 15 !== 0) return;
   // The tom and ribs answer the outgoing loop even on its sped-up laps.
   const loop = bossTrack(s.stop);
-  const chord = loop === 'main' ? Em : (PARTS[loop].chords[0] ?? Em);
+  const chord = loop === TITLE_TRACK ? Em : (PARTS[loop].chords[0] ?? Em);
   const root = rootHz(chord, lapRate(s.stop));
   const third = root * 2 ** (chord[1] / 12);
   switch (tick) {

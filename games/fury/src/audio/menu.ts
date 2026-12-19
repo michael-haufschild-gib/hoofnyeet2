@@ -9,6 +9,7 @@ import {
   type SignalSource,
   signal,
 } from '../../../../packages/core/src/index';
+import { TITLE_TRACK } from '../sim/chart/music';
 import { FURY_TRACKS, type FuryMusic } from './music';
 
 /** Which halves of the mix the player wants to hear. */
@@ -26,7 +27,7 @@ export interface FuryPlayback {
   effects: FuryMixerState;
 }
 
-type Recording = 'main' | 'ui-click';
+type Recording = typeof TITLE_TRACK | 'ui-click';
 
 /** Don't play a belated answer to a gesture that never unlocked the device. */
 const CLICK_WINDOW_MS = 180;
@@ -118,7 +119,7 @@ export class FuryMenuSound {
   /** A device transition or a decode can be the last thing preventing either channel. */
   sync() {
     if (this.title?.visibility === 'visible') {
-      const music = this.channel('main', this.mix.music);
+      const music = this.channel(TITLE_TRACK, this.mix.music);
       this.status.set({
         music: music === 'on' ? this.theme() : music,
         effects: this.channel('ui-click', this.mix.effects),
@@ -147,8 +148,8 @@ export class FuryMenuSound {
   }
 
   private prepareTheme() {
-    this.engine.sounds.pin(this.mix.music ? ['main'] : []);
-    if (this.mix.music) this.preload('main');
+    this.engine.sounds.pin(this.mix.music ? [TITLE_TRACK] : []);
+    if (this.mix.music) this.preload(TITLE_TRACK);
   }
 
   private preload(id: Recording) {
@@ -172,9 +173,9 @@ export class FuryMenuSound {
   }
 
   private theme(): FuryMixerState {
-    const recording = this.engine.sounds.buffer('main');
+    const recording = this.engine.sounds.buffer(TITLE_TRACK);
     if (!recording) return 'loading';
-    const plan = planMusic(FURY_TRACKS.main, {
+    const plan = planMusic(FURY_TRACKS[TITLE_TRACK], {
       rate: 1,
       zeroS: 0,
       nowS: 0,

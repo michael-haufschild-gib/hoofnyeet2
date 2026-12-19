@@ -1,6 +1,9 @@
+/** The single title recording. It never takes a turn as a combat loop. */
+export const TITLE_TRACK = 'barn-burner';
+
 /**
- * Tempo of every bundled loop. Each file is exactly thirty seconds and a whole
- * number of beats long, so a looping source never drifts off its grid.
+ * Tempo of the title's 28 bars and each 30 s fight loop. Each holds a whole
+ * number of beats, so a looping source never drifts off its grid.
  */
 export const TRACKS = {
   farm: 144,
@@ -12,7 +15,7 @@ export const TRACKS = {
   'boss-act1': 168,
   'boss-act2': 172,
   'boss-act3': 174,
-  main: 148,
+  [TITLE_TRACK]: 160,
 } as const;
 
 /** Name of one bundled loop; also its file name under /audio. */

@@ -78,7 +78,7 @@ async function activate(page: Page) {
   await expect(button(page, 'Music on')).toBeVisible();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 2, loops: [45], devices: 1 });
+    .toEqual({ pops: 2, loops: [42], devices: 1 });
   expect(await saved(page)).toBe(before);
 }
 
@@ -109,7 +109,7 @@ test('title controls, keyboard Play and the paused guide each click once and the
   await button(page, 'Flee to the title').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 10, loops: [45], devices: 1 });
+    .toEqual({ pops: 10, loops: [42], devices: 1 });
 });
 
 test('a saved sound mute suppresses button pops until enabled and a music mute returns to the title off', async ({
@@ -121,7 +121,7 @@ test('a saved sound mute suppresses button pops until enabled and a music mute r
   await expect(button(page, 'Sound off')).toBeVisible();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 0, loops: [45], devices: 1 });
+    .toEqual({ pops: 0, loops: [42], devices: 1 });
   await button(page, 'Sound off').click();
   await button(page, 'Music on').click();
   await expect
@@ -140,7 +140,7 @@ test('a saved sound mute suppresses button pops until enabled and a music mute r
 test('a missing theme reports unavailable and a new game can still load its own loop', async ({
   page,
 }) => {
-  await page.route(/\/audio\/main\.mp3(?:\?|$)/, (route) =>
+  await page.route(/\/audio\/barn-burner\.mp3(?:\?|$)/, (route) =>
     route.fulfill({ status: 404 }),
   );
   await listen(page, { save: { tutorialDone: true } });
@@ -173,7 +173,7 @@ touch(
     await expect(button(page, 'Sound off')).toBeVisible();
     await button(page, 'Sound off').tap();
     await expect(button(page, 'Sound on')).toBeVisible();
-    await expect.poll(async () => (await heard(page)).loops).toEqual([45]);
+    await expect.poll(async () => (await heard(page)).loops).toEqual([42]);
   },
 );
 
@@ -196,6 +196,6 @@ touch(
     await button(page, 'Flee to the title').tap();
     await expect
       .poll(() => heard(page))
-      .toEqual({ pops: 3, loops: [45], devices: 1 });
+      .toEqual({ pops: 3, loops: [42], devices: 1 });
   },
 );

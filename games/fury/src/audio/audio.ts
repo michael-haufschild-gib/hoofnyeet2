@@ -12,7 +12,7 @@ import type {
   FramePort,
   HapticsPort,
 } from '../../../../packages/core/src/index';
-import { TRACKS, type TrackId } from '../sim/chart/music';
+import { TITLE_TRACK, TRACKS, type TrackId } from '../sim/chart/music';
 import { furyMediaPath } from '../view/art';
 import { AUDIO_IDS, type AudioId } from './ids';
 import { FuryMenuSound, type FuryMix } from './menu';
@@ -196,8 +196,8 @@ export class FuryAudio {
 
   /** Keep compressed field and boss loops for Again. Effects stay decoded for the entire run. */
   private async decode(id: AudioId): Promise<string | null> {
-    // A tooling preload may also ask for main without a title on screen.
-    const theme = id === 'main' && this.menu.wantsTheme;
+    // A tooling preload may also ask for the theme without a title on screen.
+    const theme = id === TITLE_TRACK && this.menu.wantsTheme;
     const loop = SCORES.get(id);
     const owner = loop ?? {};
     let retain = false;
@@ -211,7 +211,7 @@ export class FuryAudio {
       });
       if (this.retired(id, theme)) this.retiring.add(id);
       if (!decoded.ok) return decoded.error;
-      retain = !!loop && id !== 'main';
+      retain = !!loop && id !== TITLE_TRACK;
       return null;
     } finally {
       if (!retain) this.files.release(owner);

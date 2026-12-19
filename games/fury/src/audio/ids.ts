@@ -1,3 +1,5 @@
+import { TITLE_TRACK } from '../sim/chart/music';
+
 /** Effects the brawl plays; loaded before the first wave. */
 export const FURY_SOUNDS = [
   'kick',
@@ -163,6 +165,7 @@ export const AUDIO_IDS = [
   ...FURY_SOUNDS,
   'eject',
   'main',
+  TITLE_TRACK,
   'farm',
   'candy',
   'carnival',

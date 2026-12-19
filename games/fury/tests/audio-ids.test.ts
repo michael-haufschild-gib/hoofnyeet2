@@ -18,9 +18,9 @@ function delivered(): Delivered[] {
   return manifest.artifacts;
 }
 
-void test('AUDIO_IDS names exactly the 163 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
+void test('AUDIO_IDS names exactly the 164 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
   const files = delivered();
-  assert.equal(files.length, 163);
+  assert.equal(files.length, 164);
   assert.deepEqual(
     [...new Set(files.map((file) => file.id))].sort(),
     [...AUDIO_IDS].sort(),
@@ -31,8 +31,8 @@ void test('AUDIO_IDS names exactly the 163 recordings public/audio/manifest.json
   assert.deepEqual(small, []);
 });
 
-void test('only the retired ejector stays in the full effects inventory without loading before the first wave', () => {
+void test('the retired ejector and previous title stay off the live soundtrack', () => {
   const eager = new Set<string>(FURY_SOUNDS);
   const cold = AUDIO_IDS.filter((id) => !(id in TRACKS) && !eager.has(id));
-  assert.deepEqual(cold, ['eject']);
+  assert.deepEqual(cold, ['eject', 'main']);
 });

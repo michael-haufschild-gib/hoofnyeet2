@@ -63,7 +63,7 @@
   padding-block: 0.84em;
 }
 
-.fury-inventory :is(img, .fury-machine-icon) {
+.fury-inventory .fury-machine-icon {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
@@ -75,11 +75,11 @@
   box-shadow: 0 2px var(--ink);
 }
 
-.fury-inventory li:nth-child(even) :is(img, .fury-machine-icon) {
+.fury-inventory li:nth-child(even) .fury-machine-icon {
   transform: rotate(4deg);
 }
 
-.fury-inventory li:has(b) :is(img, .fury-machine-icon) {
+.fury-inventory li:has(b) .fury-machine-icon {
   background: linear-gradient(160deg, #f0ddff 43%, #cf93ff 44%);
 }
 
@@ -123,16 +123,51 @@
 }
 
 .fury-machine-icon {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   aspect-ratio: 1;
 }
 
 .fury-machine-icon::before {
   content: '';
-  display: block;
+  grid-area: 1 / 1;
+  width: 100%;
   aspect-ratio: 1;
-  background: url('/arcade/cast/promotions.webp') var(--brass-x, 0%)
-    var(--brass-y, 0%) / 400% 400% no-repeat;
+  background: var(--plate) var(--brass-x, 0%) var(--brass-y, 0%) / 400% 300%
+    no-repeat;
+}
+
+.fury-machine-icon img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: auto;
+}
+
+.fury-machine-icon img:not([data-ready]),
+.fury-machine-icon:has(img[data-ready])::before {
+  visibility: hidden;
+}
+
+.fury-machine-icon[data-page='bridle'] {
+  --plate: url('/arcade/cast/bridle.webp');
+}
+.fury-machine-icon[data-page='farrier'] {
+  --plate: url('/arcade/cast/farrier.webp');
+}
+.fury-machine-icon[data-page='saddlebag'] {
+  --plate: url('/arcade/cast/saddlebag.webp');
+}
+.fury-machine-icon[data-page='sidecar'] {
+  --plate: url('/arcade/cast/sidecar.webp');
+}
+.fury-machine-icon[data-page='tack'] {
+  --plate: url('/arcade/cast/tack.webp');
+}
+.fury-machine-icon[data-page='promotions'] {
+  --plate: url('/arcade/cast/promotions.webp');
+}
+.fury-machine-icon[data-page='promotions']::before {
+  background-size: 400% 400%;
 }
 
 .fury-machine-icon[data-column='1'] {
@@ -145,9 +180,15 @@
   --brass-x: 100%;
 }
 .fury-machine-icon[data-row='1'] {
-  --brass-y: calc(100% / 3);
+  --brass-y: 50%;
 }
 .fury-machine-icon[data-row='2'] {
+  --brass-y: 100%;
+}
+.fury-machine-icon[data-page='promotions'][data-row='1'] {
+  --brass-y: calc(100% / 3);
+}
+.fury-machine-icon[data-page='promotions'][data-row='2'] {
   --brass-y: calc(200% / 3);
 }
 .fury-machine-icon[data-row='3'] {

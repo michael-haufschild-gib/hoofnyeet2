@@ -38,6 +38,7 @@ export class FuryScene implements Presenter<Drawn> {
   private readonly follows: boolean;
   private size: Layout;
   private stepped = 0;
+  private untilStream = 0;
 
   /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
   constructor(ctx: ViewContext<RenderHost>, kit: FuryKit, follows: boolean) {
@@ -73,7 +74,10 @@ export class FuryScene implements Presenter<Drawn> {
       this.kit.audio.music.follow(Math.max(f.renderTime, f.tick / f.hz));
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
-    this.kit.session?.update(liveFury(s), f.renderTime, dt, f.preview);
+    const live = liveFury(s);
+    this.kit.session?.update(live, f.renderTime, dt, f.preview);
+    if (!f.paused && this.untilStream > 0 && --this.untilStream === 0)
+      this.kit.session?.stream(live);
   }
 
   layout(l: Layout): void {
@@ -96,5 +100,8 @@ export class FuryScene implements Presenter<Drawn> {
     const { art, audio } = this.kit;
     const kit = { art, audio, cues: this.cues };
     this.kit.session = new FurySession(this.render, this.size, kit, s);
+    // The pump draws after frame() returns. A held run instead waits for assets before advancing.
+    if (this.follows) this.untilStream = 2;
+    else this.kit.session.stream(s);
   }
 }

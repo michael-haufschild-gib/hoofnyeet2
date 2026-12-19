@@ -2,7 +2,7 @@ import { CIRCUIT } from '../../sim/content/worlds';
 import { isMidwayLevel } from '../scenery/midway/pages';
 import type { RealmDef } from '../../sim/content/companies';
 import { PARTS, type CAST_PAGES } from './directory';
-import type { OutfitPage } from '../outfit/packing';
+import type { OutfitPage } from '../../content/outfit';
 import { RIDERS_FROM } from '../../sim/chart/riders';
 import type { EncoreId } from '../../sim/types/special';
 import { venueAt, type Venue } from '../../sim/content/venues';
@@ -17,7 +17,7 @@ import {
   type RealmId,
 } from '../../sim/content/realms';
 import { actorDef, type ActorId, type SheetId } from '../../sim/content/roster';
-import { tracksideCast } from '../arena/supporters';
+import { railStrip, tracksideCast, tracksideFiles } from '../arena/supporters';
 
 const PASSENGERS = ['bailiffs', 'probate', 'eggheads'] as const;
 
@@ -91,7 +91,11 @@ export function headlinerPath(actor: BossActor) {
 }
 
 /** Everyone a world can put on screen, its boss and its projectiles included. */
-function realmCast(realm: RealmDef): ActorId[] {
+function realmCast(realm: RealmDef, opening: boolean): ActorId[] {
+  // Both procedural Farm waves are tier zero. The scripted chase adds one runner.
+  // Keep the union through Again, even if the tutorial flag changes after death.
+  if (opening && realm.id === 'farm')
+    return [...realm.cast.grunt, 'fireGoose', ...tracksideCast(realm.id)];
   const cast = [...Object.values(realm.cast).flat(), ...GUESTS[realm.id]];
   const trackside = tracksideCast(realm.id);
   return [
@@ -193,11 +197,18 @@ export function venuePainting({ id, level }: Venue) {
 }
 
 /** Everything needed to dress this stop, including traveling acts. */
-export function stopArt(route: readonly RealmId[], stop: number) {
+export function stopArt(
+  route: readonly RealmId[],
+  stop: number,
+  group: 'opening' | 'all' = 'all',
+) {
   const realm = realmAt(route, stop);
   const paths = new Set<string>();
   if (stop >= 8) paths.add(EVIL_EYE);
-  for (const actor of realmCast(realm)) bring(paths, actor);
+  for (const actor of realmCast(realm, group === 'opening' && stop === 0))
+    bring(paths, actor);
+  for (const file of tracksideFiles(realm.id)) paths.add(file);
+  paths.add(railStrip(realm.id).page);
   const venue = venueAt(route, stop);
   const { resident } = venue;
   if (resident) {
@@ -208,7 +219,8 @@ export function stopArt(route: readonly RealmId[], stop: number) {
   bringGuests(paths, stop);
   paths.add(venuePainting(venue));
   scenery(paths, venue);
-  paths.add('/arcade/stomp-' + realm.id + '.webp');
+  if (group === 'all' || stop >= 4)
+    paths.add('/arcade/stomp-' + realm.id + '.webp');
   headliner(paths, bossAt(route, stop).actor);
   const guest = plusOneAt(route, stop);
   if (guest) headliner(paths, guest.actor);

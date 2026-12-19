@@ -7,6 +7,7 @@ import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FuryArt } from './art';
 import { TornSky } from './fx/torn-sky';
 import { WingedShoe } from './headliners/winged-shoe';
+import { SHOE_SHEET } from './pictures';
 import { Scenery } from './arena/parallax';
 import { fitScoreboard, fitSky } from './controls/scoreboard';
 
@@ -135,7 +136,7 @@ export class FuryStage {
   private punch = 0;
   private closeAt = -2;
   private readonly paper: TornSky;
-  private readonly shoe: WingedShoe;
+  private shoe: WingedShoe | null = null;
   private subject = 0;
   private contactY = 0;
   private stop = 0;
@@ -156,11 +157,30 @@ export class FuryStage {
     this.world.addChild(this.actors, this.fx);
     this.scene.addChild(this.scenery.view, this.air, this.set);
     this.paper = host.scope('level').own(new TornSky());
-    this.shoe = new WingedShoe(art);
-    this.fight.addChild(this.paper.view, this.world, this.shoe, this.shade);
+    this.fight.addChild(this.paper.view, this.world, this.shade);
+    if (art.ready(SHOE_SHEET)) this.mountShoe(art);
     host.stage.addChild(this.scene, this.fight, this.screen);
     this.layout = fitLayout(view);
     this.place();
+  }
+
+  private mountShoe(art: FuryArt) {
+    this.shoe = new WingedShoe(art);
+    this.fight.addChildAt(this.shoe, this.fight.getChildIndex(this.shade));
+  }
+
+  /** Set up the trophy during the approach, never half way through a knockout or on a retired stage. */
+  async prepareFinale(art: FuryArt) {
+    if (this.shoe) return;
+    await art.load(SHOE_SHEET);
+    if (
+      this.fight.destroyed ||
+      this.closingAge < 1.5 ||
+      this.shoe ||
+      !art.ready(SHOE_SHEET)
+    )
+      return;
+    this.mountShoe(art);
   }
 
   /** Keeps the painted buttons in sync with hit testing after rotation and inset changes. */
@@ -205,6 +225,7 @@ export class FuryStage {
   }
 
   private finale(age: number) {
+    if (!this.shoe) return;
     if (age >= 1.5 && !this.shoe.visible && !this.paper.view.visible) return;
     const { layout, world } = this;
     const x = world.x + this.subject * world.scale.x;

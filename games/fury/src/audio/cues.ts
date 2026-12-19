@@ -305,7 +305,8 @@ const CONTACT_SOUNDS: Record<StageAction, FurySfx> = {
   lift: 'up-yours',
 };
 
-const ATTACK_SOUNDS: Readonly<Record<SpecialId, FurySfx>> = {
+/** The same recorded attack is prepared for the button and played on the firing tick. */
+export const SPECIAL_RECORDING: Readonly<Record<SpecialId, FurySfx>> = {
   quake: 'assquake',
   dung: 'dung-fu',
   copter: 'meat-spin',
@@ -363,7 +364,7 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
     ),
     special: fieldSound(
       (ev, s) => {
-        if (ev.stage === 'fire') return ATTACK_SOUNDS[ev.id];
+        if (ev.stage === 'fire') return SPECIAL_RECORDING[ev.id];
         return s.meter.special ? null : 'saddle-up';
       },
       0.85,

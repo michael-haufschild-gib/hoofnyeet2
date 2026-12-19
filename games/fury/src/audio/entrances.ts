@@ -27,6 +27,11 @@ const FLIGHT: Record<PitchShape, FurySfx> = {
   plunge: 'sickle',
 };
 
+/** The recording that telegraphs this projectile, shared by the cue and its load window. */
+export function tossSound(actor: ActorId, flight?: PitchShape) {
+  return flight ? FLIGHT[flight] : (LOAD[actor] ?? 'jump');
+}
+
 type Shot = Extract<FuryEvent, { type: 'shot' }>;
 
 /** The first twelve bosses announce what left the barrel. In later duets
@@ -37,9 +42,7 @@ export const BOSS_TOSS = fieldSound<Shot>(
     if (owner?.kind !== 'boss') return 'jump';
     const shot = s.enemies.find((e) => e.uid === ev.uid);
     if (shot?.path.type !== 'lob') return 'jump';
-    return shot.path.flight
-      ? FLIGHT[shot.path.flight]
-      : (LOAD[shot.actor] ?? 'jump');
+    return tossSound(shot.actor, shot.path.flight);
   },
   0.48,
   [0.94, 1.08],

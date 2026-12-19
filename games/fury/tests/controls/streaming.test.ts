@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { planCue } from '../../../../packages/audio/src/index';
+import { stream } from '../../../../packages/core/src/index';
+import { FURY_CUES } from '../../src/audio/cues';
+import { FURY_SOUNDS } from '../../src/audio/ids';
+import {
+  fightSounds,
+  openingSounds,
+  specialSounds,
+} from '../../src/audio/stream';
+import { nextSpecial } from '../../src/sim/combat/charge';
+import { challengeAt } from '../../src/sim/chart/compose';
+import { openingChart } from '../../src/sim/chart/opening';
+import { PHRASES } from '../../src/sim/chart/phrases';
+import { realmAt } from '../../src/sim/content/realms';
+import { createFury, furyLevel } from '../../src/sim/sim';
+import { PARTS } from '../../src/view/players/directory';
+import {
+  actorPath,
+  costumePath,
+  stopArt,
+} from '../../src/view/players/program';
+import { PERK_IDS } from '../../src/sim/types/perk-ids';
+import { openingIcons } from '../../src/view/gear/loadout';
+import { bossBout, bossLaunch } from '../combat/late-cast';
+
+void test('a first tutorial opens with the farm loop and both kicks, leaving the boss, funeral and later guests behind', () => {
+  const s = createFury({ seed: 11, tutorial: true });
+  const open = openingSounds(s);
+  assert.equal(open[0], 'farm');
+  assert.ok(open.length < 30);
+  assert.equal(new Set(open).size, open.length);
+  for (const cue of [
+    'whiff',
+    'kick-good',
+    'kick-perfect',
+    'kill-splat',
+    'hurt',
+    'arrival',
+  ] as const)
+    assert.ok(
+      open.some((id) => id === FURY_CUES.named[cue].sound),
+      cue,
+    );
+  const fight = fightSounds(s);
+  for (const id of [
+    'lose',
+    'hay-sneeze',
+    'unminced',
+    'court-flush',
+    'fury-bell',
+  ] as const) {
+    assert.equal(open.includes(id), false, id);
+    assert.ok(fight.includes(id), id);
+  }
+  for (const id of [
+    'last-crack',
+    'sunny-side',
+    'money-shot',
+    'ban-hammer',
+    'spring-croak',
+    'lovelight',
+    'shellshock',
+  ] as const)
+    assert.equal([...open, ...fight].includes(id), false, id);
+});
+
+void test('a resumed opening takes its own field, free crew, purchased gear and the move held through Again', () => {
+  const resume = createFury({
+    seed: 11,
+    perks: ['beans', 'vows', 'lifering', 'defib'],
+  }).checkpoint;
+  resume.stop = 21;
+  resume.tally.hits = 10;
+  resume.tally.lastSpecial = { atHit: 5, uses: 1 };
+  const s = createFury({ seed: 11, resume });
+  const open = openingSounds(s);
+  assert.equal(open[0], 'carnival');
+  assert.equal(nextSpecial(s), 'dung');
+  for (const id of [
+    'gas-spring',
+    'goose',
+    'organ-windup',
+    'gore-ignite',
+    'bear-hug',
+    'wind',
+    'spring-croak',
+    'dung-fu',
+    'stool-dragon',
+  ] as const)
+    assert.ok(open.includes(id), id);
+  assert.equal(open.includes('sickle'), false);
+});
+
+void test('the active company covers both bosses even when the returning guest finishes the whole entrance alone', () => {
+  for (let stop = 0; stop < 60; stop++) {
+    const { s, host } = bossBout(stop);
+    const loaded = [...openingSounds(s), ...fightSounds(s)];
+    const hosts = s.enemies.filter((e) => e.kind === 'boss');
+    for (const boss of hosts) {
+      const all = { ...s, enemies: [boss] };
+      const ahead = FURY_CUES.ahead?.(all, s.time - 1, s.time + 5) ?? [];
+      for (const { cue } of ahead) {
+        const sound = FURY_CUES.named[cue].sound;
+        assert.ok(
+          loaded.some((id) => id === sound),
+          boss.actor + ' ' + cue,
+        );
+      }
+    }
+    const shot = bossLaunch(s, host);
+    const rule = FURY_CUES.on.shot;
+    if (!rule) throw new Error('Missing volley cue');
+    const ev = { type: 'shot', uid: shot.uid, owner: host.uid } as const;
+    const at = { cue: 'shot', key: 'volley', whenS: 0 };
+    const plan = planCue(rule, ev, s, at, stream(11, 'volley', stop));
+    assert.ok(
+      loaded.some((id) => id === plan?.sound),
+      host.actor,
+    );
+  }
+});
+
+void test('the tour covers the active recordings except the superseded flip, including all ten special attacks', () => {
+  const s = createFury({ seed: 11, perks: [...PERK_IDS] });
+  const heard = new Set<string>();
+  for (let stop = 0; stop < 120; stop++) {
+    s.stop = stop;
+    s.tally.lastSpecial = { atHit: 5 * stop, uses: stop };
+    for (const id of [
+      ...openingSounds(s),
+      ...fightSounds(s),
+      ...specialSounds(s),
+    ])
+      heard.add(id);
+  }
+  assert.deepEqual(
+    FURY_SOUNDS.filter((id) => !heard.has(id)),
+    ['flip'],
+  );
+});
+
+void test('a second lap lift and the first four active venue mechanisms are ready on the first entrant', () => {
+  const run = createFury({ seed: 11 }).checkpoint;
+  const s = createFury({ seed: 11, resume: { ...run, stop: 48 } });
+  const clips = openingSounds(s);
+  assert.ok(clips.includes('up-yours'));
+  assert.ok(clips.includes('snaps'));
+  assert.ok(openingSounds(s, 12).includes('overbite'));
+  assert.ok(openingSounds(s, 13).includes('pull-out'));
+  assert.ok(openingSounds(s, 15).includes('air-biscuit'));
+});
+
+void test('only the nine newest distinct icons compete with launch, including a promoted crew member', () => {
+  const icons = openingIcons([...PERK_IDS, 'beans', 'beans']);
+  assert.equal(icons.length, 9);
+  assert.equal(icons[0], '/arcade/gear/beans.webp');
+  assert.equal(icons[1], '/arcade/gear/wig.webp');
+  assert.equal(icons.at(-1), '/arcade/gear/salvage.webp');
+  assert.equal(icons.includes('/arcade/gear/long.webp'), false);
+});
+
+void test('the first Farm drawing list covers both scripted waves and every procedural grunt without the late tourists', () => {
+  const s = createFury({ seed: 11, tutorial: true });
+  const paths = stopArt(s.route, 0, 'opening');
+  const realm = realmAt(s.route, 0);
+  const company = new Set(realm.cast.grunt);
+  for (const wave of [0, 1]) {
+    const at = { ...s, wave };
+    const { tier } = challengeAt(furyLevel(at), at.grid.beat);
+    const roles = PHRASES.filter((phrase) => phrase.tier <= tier).flatMap(
+      ({ hits }) => hits.map(({ role }) => role),
+    );
+    assert.deepEqual([...new Set(roles)], ['grunt']);
+    const notes = openingChart(at, 0) ?? [];
+    assert.equal(notes.length, wave === 0 ? 11 : 3);
+    for (const { actor } of notes) company.add(actor);
+  }
+  assert.ok(company.has('fireGoose'));
+  for (const actor of company) {
+    assert.ok(paths.has(actorPath(actor)), actor);
+    const parts = PARTS.get(actor);
+    if (parts) assert.ok(paths.has(costumePath(parts.page)), parts.page);
+  }
+  assert.equal(paths.has(actorPath('roastRunner')), false);
+  assert.equal(paths.has(costumePath('coach')), false);
+});

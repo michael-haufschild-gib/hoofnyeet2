@@ -1,3 +1,5 @@
+import { Container } from 'pixi.js';
+import { FALLOUT_SHEET } from '../pictures';
 import { DETONATION_TICKS } from '../../sim/combat/detonation';
 import { STEP } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
@@ -30,14 +32,24 @@ function erupt(show: Show) {
 /** The crowd attack can coincide with a banked move or a weapon. No other act owns its timer. */
 export class ChainReaction {
   private readonly charge: Warhead;
-  private readonly blast: Fireball;
+  private readonly layer = new Container();
+  private blast: Fireball | null = null;
+  private cloud: Fireball | null = null;
   private readonly sheep: LastLamb;
   private landing = -1;
   private previous = -1;
   constructor(stage: FuryStage, art: FuryArt) {
     this.charge = new Warhead(stage.floor, stage.actors, art);
-    this.blast = new Fireball(stage.decor, art);
+    stage.decor.addChild(this.layer);
     this.sheep = new LastLamb(stage.decor, stage.actors, art);
+  }
+
+  /** Keep the original depth while the cloud loads. The warhead and survivor are always present. */
+  async prepare(art: FuryArt) {
+    if (this.blast) return;
+    await art.load(FALLOUT_SHEET);
+    if (this.layer.destroyed || this.blast || !art.ready(FALLOUT_SHEET)) return;
+    this.blast = new Fireball(this.layer, art);
   }
 
   /** Keep both cues even when one frame processes takeoff and a fresh special. */
@@ -45,12 +57,14 @@ export class ChainReaction {
     if (ev.stage === 'launch') {
       this.landing = tick + DETONATION_TICKS;
       this.previous = -1;
+      this.cloud = null;
       this.sheep.reset();
       show.stage.shake(0.33);
       show.arena.crowd.rave(3);
       return;
     }
     this.landing = tick;
+    this.cloud = this.blast;
     erupt(show);
   }
 
@@ -81,7 +95,7 @@ export class ChainReaction {
       bodyX,
       bodyY,
     );
-    this.blast.pose(time, span, ground / zoom);
+    this.cloud?.pose(time, span, ground / zoom);
     this.sheep.pose(time, show.stage.layout, show.pony);
     if (stop) {
       this.landing = -1;
@@ -92,7 +106,8 @@ export class ChainReaction {
 
   private sound(show: Show, time: number) {
     if (time <= this.previous) return;
-    if (this.previous < 0.19 && time >= 0.19) show.cues.play('last-laugh');
+    if (this.cloud && this.previous < 0.19 && time >= 0.19)
+      show.cues.play('last-laugh');
     if (this.previous < TROUSERS.HAT && time >= TROUSERS.HAT)
       show.cues.play('smack', 0.77);
     if (this.previous < TROUSERS.FLICK && time >= TROUSERS.FLICK)

@@ -1,4 +1,4 @@
-import { defineCatalog } from '../../../packages/assets/src/index';
+import { FURY_CATALOG } from './media';
 import { type DeepReadonly, machine } from '../../../packages/core/src/index';
 import {
   createHost,
@@ -25,17 +25,7 @@ import { FuryScene } from './view/scene';
 /** DEV and e2e builds: the host's debug handle and checks are on. */
 export const FURY_DEBUG = import.meta.env.DEV || import.meta.env.MODE === 'e2e';
 
-/**
- * Fury's catalog: empty until its media moves onto @kiln/assets. The scene
- * loads its pictures and sounds itself (games/fury/src/view/context.ts#prepareFury).
- */
-export const FURY_CATALOG = defineCatalog({
-  images: {},
-  sounds: {},
-  fonts: {},
-  groups: {},
-  sizes: {},
-});
+export { FURY_CATALOG };
 
 /** Fury's screens: the title, a run, and the results of a death. */
 export type FuryScreen = 'title' | 'run' | 'results';

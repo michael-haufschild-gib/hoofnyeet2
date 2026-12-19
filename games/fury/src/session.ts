@@ -9,7 +9,7 @@ import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
 import { gibletsAt } from './content/ringside';
-import { bossTrack } from './sim/chart/music';
+import { FuryLoads } from './loads';
 import { realmAt } from './sim/content/realms';
 import { acceptsTap } from './sim/combat/kick';
 import { rampage } from './sim/combat/slay';
@@ -19,15 +19,12 @@ import { Arena } from './view/arena/arena';
 import { FrontRow } from './view/arena/stands/front-row';
 import { Harvest } from './view/farm/harvest';
 import { FeverWard } from './view/ward/clinic';
-import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
 import { CastView } from './view/cast';
 import { directCombat } from './view/director';
-import { prepareEncores } from './view/encores/company';
 import { Acts } from './view/gear/acts';
 import { Gizmos } from './view/gear/gizmos';
-import { LOOT_ART } from './view/gear/loot';
 import { Loadout } from './view/gear/loadout';
 import { Halftime } from './view/halftime/halftime';
 import { Gore } from './view/gore';
@@ -66,8 +63,7 @@ function dangerOf(s: FuryState) {
  */
 export class FurySession {
   private readonly stage: FuryStage;
-  private readonly art: FuryArt;
-  private readonly audio: FuryAudio;
+  private readonly loads: FuryLoads;
   private readonly cues: FuryCues;
   /** The page's render host: bakes the pony's coats, and keeps the gore's and the track's render targets. */
   private readonly painter: CoatPainter;
@@ -78,11 +74,6 @@ export class FurySession {
   private harvest: Harvest | null = null;
   private ward: FeverWard | null = null;
   private closed = false;
-  /** Loads the level has started that have not settled yet, for `assetsIdle`. */
-  private readonly pending = new Set<Promise<unknown>>();
-  /** The most recent background failure, retained for diagnostics until a new level. */
-  lastFailedLoad: unknown = null;
-
   /**
    * The views of the level `s` starts, on `host`'s renderer laid out on a
    * `width` × `height` CSS px canvas. The level's world, the common art,
@@ -101,12 +92,11 @@ export class FurySession {
     s: FuryState,
   ) {
     this.stage = new FuryStage(host, size, kit.art);
-    this.art = kit.art;
-    this.audio = kit.audio;
+    this.loads = new FuryLoads(kit.art, kit.audio);
     this.cues = kit.cues;
     this.painter = host;
     this.show = this.build(s, host);
-    this.specials = new SpecialShow(this.stage, this.art);
+    this.specials = new SpecialShow(this.stage, kit.art);
     this.stampede = new Stampede(this.show);
     this.wakes = new DriveWakes(this.stage.world);
     voiceAmbience(this.show);
@@ -125,7 +115,8 @@ export class FurySession {
   }
 
   private build(s: FuryState, host: StageHost): Show {
-    const { stage, art, cues } = this;
+    const { stage, cues } = this;
+    const { art, audio } = this.loads;
     const roll = random(s.seed + 77);
     const pads = new Pads(art, roll);
     const pony = new PonyView(art, this.painter, stage.world);
@@ -187,7 +178,7 @@ export class FurySession {
       ...theatre,
       front: new FrontRow(stage, art, arena.crowd, cues, cast),
       halftime: new Halftime(stage, art, cues),
-      music: this.audio.music,
+      music: audio.music,
       supers,
       stunts,
       tape,
@@ -207,36 +198,26 @@ export class FurySession {
     };
   }
 
-  /** Settles once every load the level has started has finished. */
-  async assetsIdle() {
-    while (this.pending.size > 0) await Promise.allSettled(this.pending);
+  /** Settles once the level's background work has completed. */
+  assetsIdle() {
+    return this.loads.idle();
   }
 
-  /** Background work is optional for this fight. Required pictures block the trip if missing. */
-  private track(work: Promise<unknown> | null) {
-    if (!work) return;
-    this.pending.add(work);
-    const settle = () => this.pending.delete(work);
-    void work.then(settle, (error: unknown) => {
-      settle();
-      if (!this.closed) this.lastFailedLoad = error;
-    });
-  }
-
-  /** The fading painting still borrows its old cast. Let them leave before we decode the next one. */
-  private nextTrip({ route, stop }: FuryState) {
-    this.art.keepTrip(route, stop);
-    this.track(this.art.prepareStop(route, stop + 1));
+  /** Start after the first draw. Held clocks may never get a second frame. */
+  stream(s: FuryState, first = true) {
+    const { art } = this.loads;
+    this.loads.track(this.specials.atomic.prepare(art));
+    this.loads.track(this.stage.prepareFinale(art));
+    this.loads.track(this.show.gore.prepare());
+    this.loads.fight(s);
+    if (first) this.loads.nextTrip(s);
   }
 
   private enterRealm(s: FuryState, instant: boolean) {
     const show = this.show;
-    this.lastFailedLoad = null;
-    this.track(show.gore.prepare());
-    this.track(this.art.load(BANNER_PILOT));
-    for (const path of LOOT_ART) this.track(this.art.load(path));
+    this.loads.enter(s);
+    if (!instant) this.stream(s, false);
     const { route, stop } = s;
-    if (instant) this.nextTrip(s);
     const realm = realmAt(route, stop);
     const venue = venueAt(route, stop);
     const rain = gibletsAt(stop);
@@ -251,10 +232,6 @@ export class FurySession {
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
     show.arena.doom.stop = stop;
-    const boss = bossTrack(stop);
-    this.audio.pin([realm.music, boss]);
-    this.track(this.audio.load([realm.music]));
-    this.track(this.audio.reserve(boss));
     show.gore.wipe();
     show.lens.clear();
     show.cast.clear();
@@ -270,22 +247,6 @@ export class FurySession {
     show.gore.gravity = s.muts.includes('moon') ? 0.32 : 1;
     show.pony.vanish(false);
     show.pony.cool = rain;
-  }
-
-  private anticipate(s: FuryState, ev: FuryEvent) {
-    if ((ev.type === 'phase' && ev.phase === 'pick') || ev.type === 'reroll')
-      this.track(this.art.prepareOutfit(s.perks.concat(s.offer)));
-    if (ev.type === 'special') this.track(prepareEncores(this.art, s));
-    if (ev.type === 'music' && ev.track === bossTrack(s.stop))
-      this.track(this.audio.reserve(realmAt(s.route, s.stop + 1).music));
-    if (ev.type !== 'phase') return;
-    if (ev.phase === 'wave' && s.wave === 0)
-      this.track(this.audio.load([bossTrack(s.stop)]));
-    if (ev.phase === 'travel') {
-      const next = realmAt(s.route, s.stop + 1).music;
-      this.audio.pin([bossTrack(s.stop), next]);
-      this.track(this.audio.load([next]));
-    }
   }
 
   /** Read a whole tick before dispatch. Both legs and SPECIAL can book the same frame. */
@@ -306,7 +267,7 @@ export class FurySession {
     }
     this.specials.cue(show, ev, s.step);
     show.pony.outfit.cue(s, ev);
-    this.anticipate(s, ev);
+    this.loads.anticipate(s, ev);
     if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
     directCombat(show, s, ev);
     directShow(show, s, ev);
@@ -376,7 +337,7 @@ export class FurySession {
       this.stage.world,
       show.arena.crowd,
     );
-    if (this.stage.frame(beat, show.arena.scroll)) this.nextTrip(s);
+    if (this.stage.frame(beat, show.arena.scroll)) this.loads.nextTrip(s);
     const mill = this.stage.scenery.live?.mill;
     if (mill) {
       this.harvest ??= new Harvest(show, mill);
@@ -388,6 +349,7 @@ export class FurySession {
   dispose() {
     if (this.closed) return;
     this.closed = true;
+    this.loads.dispose();
     this.harvest?.dispose();
     this.ward?.dispose();
     this.show.supers.clear();

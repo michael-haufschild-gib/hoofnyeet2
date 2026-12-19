@@ -141,9 +141,10 @@ export function tracksideCast(id: RealmId): ActorId[] {
   );
 }
 
-/** Loose pictures any world's props may use. */
-export function tracksideFiles(): string[] {
-  const files = Object.values(TRACKSIDE).flatMap((side) =>
+/** Loose props for one stop, or the complete set for the art inventory. */
+export function tracksideFiles(id?: RealmId): string[] {
+  const venues = id ? [TRACKSIDE[id]] : Object.values(TRACKSIDE);
+  const files = venues.flatMap((side) =>
     side.props.flatMap((prop) => ('file' in prop ? [prop.file] : [])),
   );
   return [...new Set(files)];

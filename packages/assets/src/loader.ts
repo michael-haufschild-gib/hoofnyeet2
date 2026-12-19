@@ -255,8 +255,14 @@ export class AssetLoader<
 
   /** Bytes held in memory: encoded bytes, and 4 per pixel of every open bitmap. */
   get cpuBytes(): number {
+    return this.cpuBytesOf('all');
+  }
+
+  /** Distinguish picture copies from retained tracks when both share the request pool. */
+  cpuBytesOf(kind: Wanted['kind'] | 'all'): number {
     let total = 0;
-    for (const { bytes, bitmap } of this.slots.values()) {
+    for (const { entry, bytes, bitmap } of this.slots.values()) {
+      if (kind !== 'all' && kind !== entry.kind) continue;
       total += bytes?.byteLength ?? 0;
       if (isOpen(bitmap)) total += 4 * bitmap.width * bitmap.height;
     }

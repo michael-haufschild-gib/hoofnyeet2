@@ -1,6 +1,6 @@
 import { TITLE_TRACK } from '../sim/chart/music';
 
-/** Effects and one-shot music cues loaded before the first wave. */
+/** Effects and one-shot music cues available to each company. */
 export const FURY_SOUNDS = [
   'kick',
   'splat',

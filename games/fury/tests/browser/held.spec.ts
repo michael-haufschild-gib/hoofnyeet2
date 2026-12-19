@@ -175,3 +175,72 @@ test('a fully equipped pony can read each perk and its machine rank while the le
   expect(current.perks).toEqual(run.perks);
   expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([]);
 });
+
+test('a stalled honey jar and missing feather leave the paused gear plates readable from launch and recover independently', async ({
+  page,
+}) => {
+  const run = createFury({
+    seed: 11,
+    perks: ['piano', 'coil', 'honey', 'feather'],
+  }).checkpoint;
+  run.stop = 4;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let deliver: () => void = () => {
+    throw new Error('No pending icon');
+  };
+  const wait = new Promise<void>((resolve) => {
+    deliver = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/arcade/gear/honey.webp',
+    async (route) => {
+      await wait;
+      await route.continue();
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/arcade/gear/feather.webp',
+    (route) => route.fulfill({ status: 404 }),
+  );
+  try {
+    await keepKicking(page, run);
+    await page.locator('.fury-pause').click();
+    const preview = page.locator('.fury-pockets');
+    await expect(preview.locator('[data-page="bridle"]')).toBeVisible();
+    await preview.click();
+    const gear = page.locator('.fury-inventory');
+    const feather = gear.locator('[data-page="bridle"]');
+    const honey = gear.locator('[data-page="saddlebag"][data-column="2"]');
+    await expect(feather.locator('img')).toHaveJSProperty('complete', true);
+    await expect(feather.locator('img')).toHaveJSProperty('naturalWidth', 0);
+    for (const icon of [feather, honey]) {
+      await expect(icon).toBeVisible();
+      await expect(icon.locator('img')).toBeHidden();
+      const plate = await icon.evaluate((node) => {
+        const style = getComputedStyle(node, '::before');
+        return {
+          sheet: style.backgroundImage,
+          visible: style.visibility,
+          width: parseFloat(style.width),
+        };
+      });
+      expect(plate.visible).toBe('visible');
+      expect(plate.width).toBeGreaterThan(20);
+      expect(plate.sheet).toContain(
+        icon === honey ? '/saddlebag.webp' : '/bridle.webp',
+      );
+    }
+    deliver();
+    await expect(honey.locator('img')).toBeVisible();
+    await expect(feather.locator('img')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await page.locator('.fury-paused .fury-play').click();
+    await runPlaying(page);
+    await seekTick(page, 200);
+    expect((await furyState(page)).phase).toBe('wave');
+    expect(errors).toEqual([]);
+  } finally {
+    deliver();
+  }
+});

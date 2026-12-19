@@ -32,13 +32,13 @@ const CAST: Record<EncoreId, new (decor: Container, art: FuryArt) => Encore> = {
 };
 
 /** A returning player might already be holding a move. New runs need no encore pages yet. */
-export function prepareEncores(art: FuryArt, s: FuryState) {
+export function prepareEncores(art: FuryArt, s: FuryState, reserve = 3) {
   const missing: Promise<Texture>[] = [];
-  for (let ahead = 0; ahead <= 3; ahead++) {
+  for (let ahead = 0; ahead <= reserve; ahead++) {
     const id = nextSpecial(s, ahead);
     if (!isEncore(id)) continue;
     const path = costumePath(id);
-    if (art.get(path) === Texture.EMPTY) missing.push(art.load(path));
+    if (!art.ready(path)) missing.push(art.load(path));
   }
   return missing.length > 0 ? Promise.all(missing) : null;
 }
@@ -122,12 +122,11 @@ export class Company {
   ) {
     this.warm(id);
     this.standing = this.actors[id];
-    if (this.standing) {
-      this.standing.view.visible = true;
-      const { span, ground, sky, board, zoom } = show.stage.layout;
-      const ceiling = (ground - Math.max(sky.bottom, board.bottom)) / zoom;
-      this.standing.pose(t, reach, span, left, right, ceiling);
-    }
+    if (!this.standing) return;
+    this.standing.view.visible = true;
+    const { span, ground, sky, board, zoom } = show.stage.layout;
+    const ceiling = (ground - Math.max(sky.bottom, board.bottom)) / zoom;
+    this.standing.pose(t, reach, span, left, right, ceiling);
     const beats = BEATS[id];
     let beat = beats[this.sounded];
     if (!beat || beat[0] > t) return;

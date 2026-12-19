@@ -1,14 +1,23 @@
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Sprite } from 'pixi.js';
 import { gadgetPeriod } from '../../sim/gear/gadgets';
 import type { PerkId } from '../../sim/types/perk-ids';
 import type { FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { fitWord, inkLabel } from '../controls/keycap';
-import { sameOutfit } from '../outfit/packing';
+import { outfitCell, sameOutfit } from '../../content/outfit';
 import type { Layout } from '../stage';
 
 function iconPath(id: PerkId) {
   return '/arcade/gear/' + id + '.webp';
+}
+
+function newest(perks: readonly PerkId[]) {
+  return new Set(perks.slice().reverse());
+}
+
+/** Even the widest scoreboard has 240 px for 26 px slots. Pause previews the first three. */
+export function openingIcons(perks: readonly PerkId[]) {
+  return [...newest(perks)].slice(0, 9).map(iconPath);
 }
 
 /**
@@ -18,6 +27,7 @@ function iconPath(id: PerkId) {
 export class Loadout {
   readonly view = new Container();
   private readonly icons = new Map<PerkId, Sprite>();
+  private readonly waiting = new Map<PerkId, string>();
   private readonly pops = new Map<PerkId, number>();
   private readonly art: FuryArt;
   private readonly extra = inkLabel('', 21);
@@ -47,11 +57,19 @@ export class Loadout {
   private icon(id: PerkId) {
     const known = this.icons.get(id);
     if (known) {
-      if (known.texture === Texture.EMPTY)
-        known.texture = this.art.get(iconPath(id));
+      const path = this.waiting.get(id);
+      if (path && this.art.ready(path)) {
+        known.texture = this.art.get(path);
+        this.waiting.delete(id);
+      }
       return known;
     }
-    const sprite = new Sprite(this.art.get(iconPath(id)));
+    const path = iconPath(id);
+    const ready = this.art.ready(path);
+    if (!ready) this.waiting.set(id, path);
+    const sprite = new Sprite(
+      ready ? this.art.get(path) : this.art.cutout(...outfitCell(id)),
+    );
     sprite.anchor.set(0.5);
     this.icons.set(id, sprite);
     this.view.addChild(sprite);
@@ -73,7 +91,7 @@ export class Loadout {
     if (sameOutfit(this.held, perks)) return;
     this.held = perks.slice();
     this.shown.length = 0;
-    const pieces = new Set(perks.slice().reverse());
+    const pieces = newest(perks);
     for (const id of this.pops.keys())
       if (!pieces.has(id)) this.pops.delete(id);
     this.shown.push(...pieces);

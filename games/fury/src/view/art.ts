@@ -1,10 +1,10 @@
+import { FURY_CATALOG } from '../media';
 import type { PerkId } from '../sim/types/perk-ids';
-import { outfitPages } from './outfit/packing';
+import { outfitPages } from '../content/outfit';
 import { recruitAt, withCrew } from '../sim/gear/crew';
 import { Rectangle, Texture } from 'pixi.js';
 import {
   AssetLoader,
-  defineCatalog,
   type LoadFailure,
   type MediaPath,
   webMedia,
@@ -15,7 +15,8 @@ import {
 } from '../../../../packages/render/src/index';
 import { PONY_FACES, type PonyFace } from '../rigs/pony';
 import { ENCORES, isEncore, type SpecialId } from '../sim/types/special';
-import { HATS } from '../sim/gear/rank';
+import { FALLOUT_SHEET, openingPictures, SHOE_SHEET } from './pictures';
+import type { FuryState } from '../sim/types/types';
 import type { BossActor } from '../sim/content/bosses';
 import type { RealmId } from '../sim/content/realms';
 import {
@@ -55,7 +56,6 @@ const COMMON = [
   'sprites/head',
   'sprites/tail',
   'sprites/straightLeg',
-  'sprites/surprisedHead',
   'sprites/offended-head',
   'sprites/ghost-head',
   'sprites/wing-left',
@@ -64,12 +64,11 @@ const COMMON = [
   ...GIBS,
   'carnage/droplet',
   'carnage/splat',
-  'carnage/nuclear-cloud',
   'carnage/camera',
 ] as const;
 
-/** Name of one always-loaded picture under /art. */
-export type CommonArt = (typeof COMMON)[number];
+/** Named pictures under /art, including the nuclear weapon's cloud. */
+export type CommonArt = (typeof COMMON)[number] | 'carnage/nuclear-cloud';
 
 const STUNTS = {
   quake: 0,
@@ -80,17 +79,7 @@ const STUNTS = {
   link: 5,
 } as const;
 
-/** What is left of the pony when a death takes it apart. */
-export const PONY_BITS = [
-  { name: 'skeletal-torso', width: 96, height: 58 },
-  { name: 'skeletal-hind-leg', width: 40, height: 76 },
-  { name: 'skeletal-front-leg-bent', width: 36, height: 74 },
-  { name: 'skeletal-front-leg-straight', width: 30, height: 76 },
-  { name: 'skeletal-hind-leg-flailing', width: 44, height: 70 },
-  { name: 'bentLeg', width: 34, height: 76 },
-  { name: 'eyeball-right', width: 22, height: 22 },
-  { name: 'eyeball-up', width: 22, height: 22 },
-] as const;
+export { PONY_BITS } from './pictures';
 
 const MUGS = [
   '/arcade/faces.webp',
@@ -100,50 +89,19 @@ const MUGS = [
 
 /** Pictures the supers and the scenery need whatever the world. */
 const EXTRAS = [
-  costumePath('tribunal'),
   costumePath('overstuffed'),
   costumePath('bonebroth'),
-  costumePath('objection'),
   costumePath('aftershock'),
   costumePath('shitstorm'),
   costumePath('bunker'),
-  '/arcade/cast/fallout.webp',
-  '/arcade/cast/curtain-call.webp',
-  '/arcade/cast/sacred-shoe.webp',
   costumePath('forelock'),
   '/arcade/stunts.webp',
-  '/arcade/encores.webp',
   '/art/sprites/helmet.webp',
-  '/arcade/lodger-0.webp',
-  '/arcade/lodger-1.webp',
-  '/arcade/lodger-2.webp',
-  '/arcade/lodger-3.webp',
-  '/arcade/gnashers.webp',
-  '/arcade/weather.webp',
-  '/art/sprites/bonepile.webp',
   '/art/sprites/hay.webp',
-  '/art/sprites/bean-propulsion-cloud.webp',
-  headlinerPath('baler'),
-  '/art/sprites/piano.webp',
-  '/art/sprites/ufo.webp',
-  '/art/sprites/jam.webp',
   '/art/sprites/cube.webp',
-  '/art/sprites/grave.webp',
-  '/arcade/bandwagon.webp',
-  '/arcade/kit-rally.webp',
-  '/arcade/kit-surgery.webp',
-  ...HATS.map((hat) => '/art/costumes/' + hat.id + '.webp'),
-  ...PONY_BITS.map((bit) => '/art/sprites/' + bit.name + '.webp'),
+  '/art/sprites/bentLeg.webp',
+  '/art/sprites/skeletal-hind-leg.webp',
 ];
-
-/** Fury's pictures are files no catalog lists yet: the loader fetches them by path. */
-const NO_ENTRIES = defineCatalog({
-  images: {},
-  sounds: {},
-  fonts: {},
-  groups: {},
-  sizes: {},
-});
 
 /** True for a public path, which is how Fury names every picture and sound. */
 function isMediaPath(path: string): path is MediaPath {
@@ -174,13 +132,17 @@ function unavailable(failure: LoadFailure | undefined) {
  * synchronously; anything not loaded yet draws as nothing rather than failing.
  */
 export class FuryArt {
-  private readonly files = new AssetLoader(NO_ENTRIES, webMedia());
+  private readonly files: AssetLoader;
   private readonly work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
   private readonly cells = new Map<string, Texture>();
   private render: RenderHost | null = null;
   private readonly commonOwner = { shared: true };
   private readonly claims = new Map<string, { shared: boolean }>();
+
+  constructor(files: AssetLoader = new AssetLoader(FURY_CATALOG, webMedia())) {
+    this.files = files;
+  }
 
   /** Start applying the host's copy policy before the first sprite binds a sheet. */
   attach(render: RenderHost) {
@@ -238,12 +200,16 @@ export class FuryArt {
   }
 
   /** Loads the pony, the gore and the faces. */
-  async prepareCommon() {
+  async prepareCommon(s?: FuryState) {
     const paths = COMMON.map((name) => '/art/' + name + '.webp');
-    const sheets = [...MUGS, FAN_SHEET, TOUR_RAILS, ...EXTRAS];
-    await Promise.all(
-      [...paths, ...sheets, ...tracksideFiles()].map((p) => this.load(p)),
-    );
+    const sheets = [
+      ...MUGS,
+      FAN_SHEET,
+      ...(s ? [] : [TOUR_RAILS, ...tracksideFiles()]),
+      ...EXTRAS,
+      ...openingPictures(s),
+    ];
+    await Promise.all([...paths, ...sheets].map((p) => this.load(p)));
   }
 
   /** The shop previews the options. An acquired piece stays with its owner across trips. */
@@ -261,6 +227,7 @@ export class FuryArt {
     route: readonly RealmId[],
     stop: number,
     perks?: readonly PerkId[],
+    group: 'opening' | 'all' = 'all',
   ) {
     // A machine the player has just bought can report for duty again
     // on arrival. The free promotion must be on board before the cut.
@@ -268,7 +235,7 @@ export class FuryArt {
     const recruit = recruitAt(stop);
     if (recruit) packed.push(recruit);
     const costume = this.prepareOutfit(packed);
-    const missing = [...stopArt(route, stop)].filter(
+    const missing = [...stopArt(route, stop, group)].filter(
       (path) => !this.loaded.has(path),
     );
     if (missing.length === 0) return costume;
@@ -304,12 +271,17 @@ export class FuryArt {
     await Promise.all(actors.map((actor) => this.load(actorPath(actor))));
   }
 
+  /** A cold frame needs its sheet before it can bind an actor's textures. */
+  ready(path: string) {
+    return this.loaded.has(path);
+  }
+
   /** A loaded picture by path, or an empty texture while it is on its way. */
   get(path: string) {
     return this.loaded.get(path) ?? Texture.EMPTY;
   }
 
-  /** One of the always-loaded pictures. */
+  /** A named picture under /art. */
   common(name: CommonArt) {
     return this.get('/art/' + name + '.webp');
   }
@@ -352,12 +324,12 @@ export class FuryArt {
 
   /** The mushroom cloud and its debris each cross most of the playfield. */
   fallout(index: number) {
-    return this.cell('/arcade/cast/fallout.webp', 472, 2, index);
+    return this.cell(FALLOUT_SHEET, 472, 2, index);
   }
 
   /** The articulated emblem revealed inside the torn sky. */
   seraph(index: number) {
-    return this.cell('/arcade/cast/sacred-shoe.webp', 288, 3, index);
+    return this.cell(SHOE_SHEET, 288, 3, index);
   }
 
   /** The two hand-lettered strikes bookending a bout. */

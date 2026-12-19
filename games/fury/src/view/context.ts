@@ -2,7 +2,9 @@ import { circuitLength } from '../sim/content/worlds';
 import { GADGETS, PERK_IDS } from '../sim/types/perk-ids';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
-import { AUDIO_IDS, FURY_SOUNDS } from '../audio/ids';
+import { AUDIO_IDS } from '../audio/ids';
+import { openingSounds } from '../audio/stream';
+import { openingIcons } from './gear/loadout';
 import { realmAt, standardRoute } from '../sim/content/realms';
 import type { FuryOptions } from '../sim/fresh';
 import { createFury } from '../sim/sim';
@@ -33,19 +35,28 @@ export interface FuryKit {
  * run's kit; the scene frees its pictures when the run ends.
  */
 export async function prepareFury(audio: FuryAudio, o: FuryOptions) {
-  const art = new FuryArt();
+  const art = new FuryArt(audio.files);
   const s = createFury(o);
   const realm = realmAt(s.route, s.stop);
   try {
     audio.pin([realm.music]);
-    await Promise.all([
-      art.prepareCommon(),
-      prepareEncores(art, s),
-      art.prepareStop(s.route, s.stop, s.perks),
-      audio.load([...FURY_SOUNDS, realm.music]),
+    const cues = audio.load(openingSounds(s));
+    const icons = openingIcons(s.perks);
+    // Warm the phone row first. A stalled icon must never take the last network
+    // slot from the arena. The fitted plate can cover it until the trophy pass.
+    const warm = (file: string) => art.load(file);
+    void Promise.allSettled(icons.slice(0, 4).map(warm));
+    const opening = Promise.all([
+      cues,
+      art.prepareCommon(s),
+      // A banked attack can expose its successor on the very first hit.
+      prepareEncores(art, s, 1),
+      art.prepareStop(s.route, s.stop, s.perks, 'opening'),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
     ]);
+    void Promise.allSettled(icons.slice(4).map(warm));
+    await opening;
   } catch (error) {
     // The caller owns no kit yet. Abort other decodes before they acquire a texture.
     art.dispose();
@@ -62,6 +73,7 @@ export async function preloadEverything(kit: FuryKit) {
     ...Array.from({ length: circuitLength(route) * 3 }, (_, stop) =>
       kit.art.prepareStop(route, stop),
     ),
+    kit.art.prepareCommon(),
     kit.art.prepareActors(['sun']),
     kit.art.prepareOutfit([...PERK_IDS, ...GADGETS]),
     ...ENCORES.map((id) => kit.art.load(costumePath(id))),

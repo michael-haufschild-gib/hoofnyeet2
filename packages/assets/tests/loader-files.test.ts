@@ -29,6 +29,29 @@ function bareLoader(): { loader: AssetLoader; media: FakeMedia } {
   return { loader: new AssetLoader(empty, media), media };
 }
 
+void test('AssetLoader counts a shared bitmap once and keeps retained track bytes separate after closing it', async () => {
+  const { loader } = bareLoader();
+  const owner = {};
+  const second = {};
+  await Promise.all([
+    loader.loadFile(HAY, 'image', { owner, signal: live() }),
+    loader.loadFile(HAY, 'image', { owner: second, signal: live() }),
+    loader.loadFile(COIN, 'audio', { owner, signal: live() }),
+  ]);
+  const retained = () => [
+    loader.cpuBytesOf('image'),
+    loader.cpuBytesOf('audio'),
+    loader.cpuBytes,
+  ];
+  assert.deepEqual(retained(), [328, 24, 352]);
+  loader.bitmap(HAY)?.close();
+  assert.deepEqual(retained(), [40, 24, 64]);
+  loader.release(owner);
+  assert.deepEqual(retained(), [40, 0, 40]);
+  loader.release(second);
+  assert.deepEqual(retained(), [0, 0, 0]);
+});
+
 void test('AssetLoader.loadFile of a picture no catalog lists fetches its path once, reports it loaded under its path, and keeps its bytes and an open bitmap read by that path', async () => {
   const { loader, media } = bareLoader();
   const report = await loader.loadFile(HAY, 'image', {

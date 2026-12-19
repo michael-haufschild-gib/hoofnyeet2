@@ -1,4 +1,6 @@
+import { statSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
+import type { AssetLoader } from '../../../../packages/assets/src/index';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import {
   expect,
@@ -95,9 +97,11 @@ function pictureBytes(page: Page) {
       caps: { imageCopies: number };
     };
     const art = Object(Reflect.get(Object(window.__kiln), 'art'));
-    const loader = Reflect.get(art, 'files') as { cpuBytes: number };
+    const loader: AssetLoader = Reflect.get(art, 'files');
     return {
-      bytes: loader.cpuBytes,
+      bytes: loader.cpuBytesOf('image'),
+      sounds: loader.cpuBytesOf('audio'),
+      total: loader.cpuBytes,
       charged: budget.used('imageCopies'),
       cap: budget.caps.imageCopies,
     };
@@ -116,6 +120,11 @@ test('on a phone the opening fight keeps picture copies within 32 MiB through a 
   expect(loaded.cap).toBe(32 * 1024 * 1024);
   expect(loaded.bytes).toBeLessThanOrEqual(loaded.cap);
   expect(loaded.charged).toBe(loaded.bytes);
+  expect(loaded.sounds).toBe(
+    statSync('public/audio/farm.mp3').size +
+      statSync('public/audio/boss-act1.mp3').size,
+  );
+  expect(loaded.total).toBe(loaded.charged + loaded.sounds);
   await replaceCanvas(page);
   expect(await pictureBytes(page)).toEqual(loaded);
 });

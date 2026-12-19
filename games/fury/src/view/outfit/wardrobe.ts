@@ -6,7 +6,7 @@ import type { FuryArt } from '../art';
 import { Farrier } from './boots';
 import { Bridle } from './bridle';
 import { Ordnance } from './ordnance';
-import { onFoot, sameOutfit } from './packing';
+import { onFoot, sameOutfit } from '../../content/outfit';
 import { Pannier } from './pannier';
 import { Pin, type Dressed } from './pins';
 

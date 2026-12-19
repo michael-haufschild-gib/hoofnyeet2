@@ -3,7 +3,7 @@ import { promotionCell } from '../../content/promotions';
 import { isGadget, type PerkId, perkLevel } from '../../sim/types/perk-ids';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
-import { FITTINGS, type Fitting } from './packing';
+import { FITTINGS, type Fitting } from '../../content/outfit';
 
 /** One real piece of equipment. Additional joints take the recoil of the main piece. */
 export class Pin {

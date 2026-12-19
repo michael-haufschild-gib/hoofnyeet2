@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GADGETS, PERK_IDS, type PerkId } from '../../src/sim/types/perk-ids';
-import { onFoot, outfitPages } from '../../src/view/outfit/packing';
+import { onFoot, outfitPages } from '../../src/content/outfit';
 import { ponyRing } from '../rigs/pony-ring';
 import type { PonyView } from '../../src/view/pony-view';
 

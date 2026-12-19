@@ -2,7 +2,7 @@ import { Container } from 'pixi.js';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
-import { onFoot, type Fitting } from './packing';
+import { onFoot, type Fitting } from '../../content/outfit';
 import type { Dressed, Pin } from './pins';
 
 function dangling(pin: Pin) {

@@ -1,6 +1,6 @@
+import { FURY_CATALOG } from '../media';
 import {
   AssetLoader,
-  defineCatalog,
   type LoadReport,
   webMedia,
 } from '../../../../packages/assets/src/index';
@@ -9,6 +9,7 @@ import type {
   EngineContext,
 } from '../../../../packages/audio/src/index';
 import type {
+  DeviceClass,
   FramePort,
   HapticsPort,
 } from '../../../../packages/core/src/index';
@@ -32,15 +33,6 @@ function ownerOf(id: AudioId): FuryGroup {
   return isTrack(id) ? `fury:track:${id}` : 'fury:effects';
 }
 
-/** Fury's sounds are files no catalog lists yet: the loader fetches them by path. */
-const NO_SOUNDS = defineCatalog({
-  images: {},
-  sounds: {},
-  fonts: {},
-  groups: {},
-  sizes: {},
-});
-
 /** Why a sound's file did not arrive, for failures. */
 function missing(report: LoadReport): string {
   const failure = report.failed[0];
@@ -60,7 +52,11 @@ export class FuryAudio {
   readonly menu: FuryMenuSound;
   private readonly engine: AudioEngine<EngineContext>;
   private readonly haptics: HapticsPort;
-  private readonly files = new AssetLoader(NO_SOUNDS, webMedia());
+  /** Shared with the arena so files compete for one set of six download slots. */
+  readonly files: AssetLoader = new AssetLoader(FURY_CATALOG, webMedia());
+  private readonly limit: number;
+  private decoding = 0;
+  private readonly waiting: (() => void)[] = [];
   private readonly retiring = new Set<AudioId>();
   private readonly loading = new Map<AudioId, Promise<void>>();
   private readonly failed = new Map<AudioId, string>();
@@ -73,8 +69,10 @@ export class FuryAudio {
     page: {
       readonly frames: Pick<FramePort, 'now'>;
       readonly haptics: HapticsPort;
+      readonly deviceClass?: DeviceClass;
     },
   ) {
+    this.limit = page.deviceClass === 'desktop' ? 4 : 2;
     this.engine = engine;
     this.haptics = page.haptics;
     this.music = new FuryMusic(engine, page.frames);
@@ -194,6 +192,40 @@ export class FuryAudio {
     return this.retiring.has(id) || (theme && !this.menu.wantsTheme);
   }
 
+  /** Downloads and decoder work have separate limits. A late song takes the next free slot. */
+  private waitTurn(id: AudioId) {
+    if (this.decoding < this.limit) {
+      this.decoding++;
+      return null;
+    }
+    return new Promise<void>((wake) => {
+      if (isTrack(id)) this.waiting.unshift(wake);
+      else this.waiting.push(wake);
+    });
+  }
+
+  private async unpack(
+    id: AudioId,
+    bytes: Uint8Array<ArrayBuffer>,
+    theme: boolean,
+  ) {
+    const turn = this.waitTurn(id);
+    if (turn) await turn;
+    try {
+      if (this.work.signal.aborted || this.retired(id, theme)) return null;
+      const decoded = await this.engine.sounds.decode(id, bytes, {
+        group: ownerOf(id),
+        use: isTrack(id) ? 'music' : 'effect',
+      });
+      if (this.retired(id, theme)) this.retiring.add(id);
+      return decoded;
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.decoding--;
+    }
+  }
+
   /** Keep compressed field and boss loops for Again. Effects stay decoded for the entire run. */
   private async decode(id: AudioId): Promise<string | null> {
     // A tooling preload may also ask for the theme without a title on screen.
@@ -204,12 +236,8 @@ export class FuryAudio {
     try {
       const bytes = await this.recording(id, owner);
       if (typeof bytes === 'string') return bytes;
-      if (this.retired(id, theme)) return null;
-      const decoded = await this.engine.sounds.decode(id, bytes, {
-        group: ownerOf(id),
-        use: isTrack(id) ? 'music' : 'effect',
-      });
-      if (this.retired(id, theme)) this.retiring.add(id);
+      const decoded = await this.unpack(id, bytes, theme);
+      if (!decoded) return null;
       if (!decoded.ok) return decoded.error;
       retain = !!loop && id !== TITLE_TRACK;
       return null;

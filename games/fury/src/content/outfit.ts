@@ -1,4 +1,4 @@
-import { isGadget, type PerkId } from '../../sim/types/perk-ids';
+import { isGadget, type PerkId } from '../sim/types/perk-ids';
 
 /** Three places to hang the kit and a fourth where it takes the force of the kick. */
 export type OutfitPage =
@@ -75,6 +75,11 @@ export type Fitting = keyof typeof FITTINGS;
 /** Shoes live on the bent and straight leg drawings. Everything else rides a joint. */
 export function onFoot(id: PerkId): id is Shod {
   return !(id in FITTINGS);
+}
+
+/** A fitted part doubles as the icon while its individual illustration is unavailable. */
+export function outfitCell(id: PerkId): readonly [OutfitPage, number] {
+  return onFoot(id) ? ['farrier', SHOES.indexOf(id)] : FITTINGS[id];
 }
 
 /** Purchase order picks the newest piece. Repeats select its promotion. @hot */

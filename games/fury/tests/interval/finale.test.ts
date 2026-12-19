@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { FakeRenderHost } from '../../../../packages/testkit/src/index';
+import { createFury } from '../../src/sim/sim';
+import { FALLOUT_SHEET, SHOE_SHEET } from '../../src/view/pictures';
+import { ChainReaction } from '../../src/view/specials/chain-reaction';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryStage, type StageHost } from '../../src/view/stage';
 import { shaderCanvas } from '../support/shader-canvas';
@@ -15,10 +18,10 @@ function screen(width: number, height: number) {
   };
 }
 
-async function house(t: TestContext) {
+async function build(t: TestContext, cold: boolean) {
   shaderCanvas(t);
   const art = theatre(t);
-  await art.prepareCommon();
+  await art.prepareCommon(cold ? createFury({ seed: 11 }) : undefined);
   const host = Object.assign(new FakeRenderHost(), {
     stage: new Litter().view,
     renderer: { background: {}, screen: null },
@@ -34,15 +37,20 @@ async function house(t: TestContext) {
     return found;
   };
   const paper = find('torn-sky');
-  const hero = find('winged horseshoe');
   t.after(() => {
-    stage.dispose();
+    if (!stage.fight.destroyed) stage.dispose();
     host.dispose();
     host.stage.destroy({ children: true });
     assert.equal(paper.destroyed, true);
-    assert.equal(hero.destroyed, true);
   });
-  return { stage, hero, paper, find };
+  return { stage, paper, find, art };
+}
+
+async function house(t: TestContext) {
+  const h = await build(t, false);
+  const hero = h.find('winged horseshoe');
+  t.after(() => assert.equal(hero.destroyed, true));
+  return { ...h, hero };
 }
 
 void test('camera punches and hard shakes never open the victory sky, while a final blow replaces the set until the hole closes', async (t) => {
@@ -134,4 +142,60 @@ void test('the verdict wings land on the lettering and keep both tips in view on
       assert.ok(bounds.maxX <= width, String(bounds.maxX));
     }
   }
+});
+
+void test('the cold arena stages its two large effects once in the approach and lands a synchronous knockout', async (t) => {
+  const { stage, art, find } = await build(t, true);
+  const atomic = new ChainReaction(stage, art);
+  assert.deepEqual(
+    [art.ready(SHOE_SHEET), art.ready(FALLOUT_SHEET)],
+    [false, false],
+  );
+  assert.equal(stage.fight.getChildByLabel('winged horseshoe', true), null);
+  assert.equal(stage.decor.getChildByLabel('ground zero', true), null);
+  const warm = () =>
+    Promise.all([stage.prepareFinale(art), atomic.prepare(art)]);
+  await Promise.all([warm(), warm()]);
+  assert.deepEqual([art.seraph(0).width, art.fallout(0).width], [288, 472]);
+  const hero = find('winged horseshoe');
+  assert.equal(stage.decor.getChildrenByLabel('ground zero', true).length, 1);
+  assert.equal(
+    stage.fight.getChildrenByLabel('winged horseshoe', true).length,
+    1,
+  );
+  assert.equal(hero.visible, false);
+  stage.closeUp(114, -86, 0);
+  stage.frame(0.45, 0);
+  assert.deepEqual([stage.scene.visible, hero.visible], [false, true]);
+  await warm();
+  assert.equal(find('winged horseshoe'), hero);
+});
+
+void test('a trophy arriving during the last blow cannot hide the arena halfway through the knockout', async (t) => {
+  const { stage, paper, art } = await build(t, true);
+  const arriving = stage.prepareFinale(art);
+  stage.closeUp(114, -86, 0);
+  await arriving;
+  stage.frame(0.45, 0);
+  assert.deepEqual(
+    [stage.scene.visible, paper.visible, stage.labels.alpha],
+    [true, false, 1],
+  );
+  assert.equal(stage.fight.getChildByLabel('winged horseshoe', true), null);
+});
+
+void test('an Again while both sheets download keeps the art without mounting it on the retired stage', async (t) => {
+  const { stage, art } = await build(t, true);
+  const atomic = new ChainReaction(stage, art);
+  const pending = Promise.all([stage.prepareFinale(art), atomic.prepare(art)]);
+  stage.dispose();
+  await pending;
+  assert.deepEqual(
+    [stage.fight.destroyed, stage.decor.destroyed],
+    [true, true],
+  );
+  assert.deepEqual(
+    [art.ready(SHOE_SHEET), art.ready(FALLOUT_SHEET)],
+    [true, true],
+  );
 });

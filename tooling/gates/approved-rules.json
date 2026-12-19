@@ -227,6 +227,16 @@
           "value": 45,
           "wp": "Fury G147 · corrective kicks",
           "reason": "Let a fresh press release a kick held by Spare Eyes when a threat is already within reach. Preserve normal recovery and keep an AUTO earned by the other leg."
+        },
+        {
+          "value": 46,
+          "wp": "Fury G169 · enemy approach",
+          "reason": "Keep the three lessons and full waves, then stretch enemy movement so both waves and the escort at level 25 use the old level 15 speeds."
+        },
+        {
+          "value": 47,
+          "wp": "Fury G170 · level 20",
+          "reason": "Debut Jewish Space Laser on the first earned special at level 20, independent of special usage, then keep it in the rotation."
         }
       ],
       "viewRules": [

@@ -1,3 +1,4 @@
+import { plasmaTerminal } from '../support/plasma';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { FISH_FLIGHT, OPEN_DOOR } from '../../src/sim/gear/freezer';
@@ -81,16 +82,6 @@ function wire(t: TestContext) {
   };
 }
 
-// Plasma extends by one radius at both ends for its corona.
-function terminal(ray: Gizmos['view'], end: Side) {
-  const r = (ray.scale.x - ray.scale.y) * 0.5;
-  const point = {
-    x: ray.x + end * r * Math.cos(ray.rotation),
-    y: ray.y + end * r * Math.sin(ray.rotation),
-  };
-  return ray.parent?.toGlobal(point);
-}
-
 void test('both Curly Coil arcs stay on the silver ball through recoil, rapid kicks, a flip and a camera change', (t) => {
   const { render, zap, pony, state, step, world } = wire(t);
   state.perks = [...PERK_IDS, ...GADGETS, ...GADGETS];
@@ -114,7 +105,7 @@ void test('both Curly Coil arcs stay on the silver ball through recoil, rapid ki
       y: 19.5 / 144 - 0.84,
     });
     for (const beam of rays) {
-      const pin = terminal(beam, -1);
+      const pin = plasmaTerminal(beam, -1);
       if (!pin) assert.fail('Detached beam');
       const miss = Math.hypot(pin.x - globe.x, pin.y - globe.y);
       assert.ok(
@@ -136,7 +127,7 @@ void test('on the bend of a narrow stage the two sparks and both far ends agree 
   const beams = render(0);
   assert.equal(beams.length, 2);
   for (const [i, ray] of beams.entries()) {
-    const tip = terminal(ray, 1);
+    const tip = plasmaTerminal(ray, 1);
     if (!tip) assert.fail('Detached spark');
     const at = effects.view.toLocal(tip);
     assert.ok(at.y < -108);
@@ -161,7 +152,7 @@ void test('the second coil terminal follows a live sheep on the sloped lane then
     const ray = render(0.012)[0];
     if (!ray) assert.fail('lost the arc');
     assert.equal(cast.target(ewe.uid, 1, effects.view, point), true);
-    const world = terminal(ray, 1);
+    const world = plasmaTerminal(ray, 1);
     if (!world) assert.fail('lost the spark');
     const tip = effects.view.toLocal(world);
     assert.ok(Math.hypot(point.x - tip.x, point.y - tip.y) < 0.01);
@@ -171,7 +162,7 @@ void test('the second coil terminal follows a live sheep on the sloped lane then
   cast.clear();
   const last = render(0.03)[0];
   if (!last) assert.fail('lost the afterglow');
-  const world = terminal(last, 1);
+  const world = plasmaTerminal(last, 1);
   if (!world) assert.fail('lost the afterglow terminal');
   const hit = effects.view.toLocal(world);
   assert.ok(Math.hypot(point.x - hit.x, point.y - hit.y) < 0.01);

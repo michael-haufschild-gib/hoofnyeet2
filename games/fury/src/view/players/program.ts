@@ -117,6 +117,8 @@ export const FARM_CLOUDS = '/arcade/scenery/clouds.webp';
 export const CAROUSEL_PARTS = '/arcade/scenery/carousel.webp';
 /** Telephones, cords and the clerk's private entrance. */
 export const MINISTRY_PARTS_PATH = '/arcade/scenery/ministry.webp';
+/** The separate pupil, claws and eye socket first used on Jurassic Pork. */
+export const EVIL_EYE = '/arcade/cast/evil-eye.webp';
 /** The same rubber duck that keeps a career afloat joins the water slide. */
 export const DUCK_FLOAT = '/arcade/gear/lifering.webp';
 
@@ -135,6 +137,7 @@ function scenery(paths: Set<string>, id: RealmId) {
 export function stopArt(route: readonly RealmId[], stop: number) {
   const realm = realmAt(route, stop);
   const paths = new Set<string>();
+  if (stop >= 8) paths.add(EVIL_EYE);
   for (const actor of realmCast(realm)) bring(paths, actor);
   const { resident } = venueAt(route, stop);
   if (resident) {

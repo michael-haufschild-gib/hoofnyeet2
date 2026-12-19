@@ -1,19 +1,18 @@
-import { Graphics, Sprite, type Texture } from 'pixi.js';
+import { EYE_LOCK, EYE_SWEEP, Eyelid } from './eyelid';
+import { Graphics, type Texture } from 'pixi.js';
 import { Plasma } from '../fx/plasma';
 import type { Side } from '../../sim/types/types';
 import { Weapon, type Theatre, type Victim } from './weapon';
 
-const SHEET = '/arcade/gnashers.webp';
-/** Seconds it stares before firing, then sweeps, then lingers. */
-const CHARGE = 0.38;
-const SWEEP = 0.62;
 const LIFE = 1.6;
 const NEAR = 130;
 const WAIST = -62;
 
 /** Evil eye: a very large eyeball draws a line through everyone's waist. */
 export class Laser extends Weapon {
-  private readonly eye: Sprite;
+  private readonly eye: Eyelid;
+  private readonly muzzle = { x: 0, y: 0 };
+  private readonly tip = { x: 0, y: WAIST };
   private readonly ray = new Plasma();
   private readonly scar = new Graphics();
   private firing = false;
@@ -25,22 +24,27 @@ export class Laser extends Weapon {
     this.far = this.span * 1.6;
     this.scar.blendMode = 'add';
     on.stage.floor.addChild(this.scar);
-    this.eye = new Sprite(on.art.frame(SHEET, 70, 260, 372, 248));
-    this.eye.anchor.set(0.5);
-    this.eye.position.set(side * 120, -Math.min(280, this.sky * 0.76));
-    this.view.addChild(this.ray.view, this.eye);
+    this.eye = new Eyelid(on.art, this.view, side);
+    this.view.addChild(this.ray.view);
+    this.scar.position.set(side * NEAR, 10);
+    this.scar
+      .rect(0, -6, 1, 12)
+      .fill({ color: 0xff7a1a, alpha: 0.5 })
+      .rect(0, -2, 1, 4)
+      .fill({ color: 0xfff2a8, alpha: 0.8 });
+    this.scar.visible = false;
     on.cues.play('laser-windup');
   }
 
   /** How far down the lane the beam has cut at a weapon age. */
   private cut(age: number) {
-    const k = Math.max(0, Math.min(1, (age - CHARGE) / SWEEP));
+    const k = Math.max(0, Math.min(1, (age - EYE_LOCK) / EYE_SWEEP));
     return NEAR + (this.far - NEAR) * k;
   }
 
   reach(x: number) {
     const k = (Math.abs(x) - NEAR) / (this.far - NEAR);
-    return CHARGE + Math.max(0, Math.min(1, k)) * SWEEP;
+    return EYE_LOCK + Math.max(0, Math.min(1, k)) * EYE_SWEEP;
   }
 
   /** Both halves outlive the beam. The source label identifies the sheet even for a framed actor. */
@@ -100,33 +104,25 @@ export class Laser extends Weapon {
   }
 
   step(dt: number) {
-    const open = Math.min(1, this.age / 0.18);
-    const leave = Math.max(0, (this.age - (LIFE - 0.25)) / 0.25);
-    const stare = Math.max(0, 1 - Math.abs(this.age - CHARGE) / CHARGE);
-    const wide = 330 * (1 + stare * 0.25) * (1 - leave);
-    this.eye.setSize(wide, wide * 0.667 * open);
-    this.eye.rotation = this.side * 0.2;
-    if (this.age >= CHARGE && !this.firing) this.fire();
-    const live = this.firing && this.age < CHARGE + SWEEP + 0.12;
-    const far = this.side * this.cut(this.age);
+    this.eye.focus(this.age, this.span, this.sky, this.muzzle);
+    if (this.age >= EYE_LOCK && !this.firing) this.fire();
+    const live = this.firing && this.age < EYE_LOCK + EYE_SWEEP + 0.12;
+    this.tip.x = this.side * this.cut(this.age);
     this.ray.draw(
-      { x: this.eye.x + this.side * 30, y: this.eye.y + 30 },
-      { x: far, y: WAIST },
-      live ? 120 : 0,
+      this.muzzle,
+      this.tip,
+      live ? 102 : 0,
       this.age,
       live ? 1 : 0,
       2,
       1,
     );
-    const glow = Math.max(0, 1 - (this.age - CHARGE) / (LIFE - CHARGE));
-    this.scar
-      .clear()
-      .moveTo(this.side * NEAR, 10)
-      .lineTo(far, 10)
-      .stroke({ color: 0xff7a1a, width: 12, alpha: 0.5 * glow })
-      .moveTo(this.side * NEAR, 10)
-      .lineTo(far, 10)
-      .stroke({ color: 0xfff2a8, width: 4, alpha: 0.8 * glow });
+    this.scar.visible = this.firing;
+    this.scar.scale.x = this.tip.x - this.scar.x;
+    this.scar.alpha = Math.max(
+      0,
+      1 - (this.age - EYE_LOCK) / (LIFE - EYE_LOCK),
+    );
     if (live) {
       this.on.stage.shake(dt * 2.6);
       this.on.ink.heat(0.5);

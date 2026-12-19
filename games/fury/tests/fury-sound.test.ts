@@ -84,13 +84,13 @@ function cueOf(name: string): FuryCue {
   throw new RangeError(`no named cue ${name}`);
 }
 
-void test('all 211 rules of FURY_CUES play an effect loaded before the first wave', () => {
+void test('all 219 rules of FURY_CUES play an effect loaded before the first wave', () => {
   assert.equal(FURY_CUES.named['kill-rupture'].sound, 'blood-bag');
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    211,
+    219,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),
@@ -174,6 +174,7 @@ void test('the bank chimes once, with each fired special playing its own recordi
   assert.equal(soundOf('fire', 'runaway'), 'locomotive');
   assert.equal(soundOf('fire', 'gavel'), 'courthouse');
   assert.equal(soundOf('fire', 'cluck'), 'fowl-rage');
+  assert.equal(soundOf('fire', 'orbital'), 'dish-dial');
   for (const id of ['assquake', 'dung-fu', 'meat-spin', 'saddle-up'] as const)
     assert.equal(FURY_SOUNDS.includes(id), true, id);
 });

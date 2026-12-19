@@ -27,6 +27,7 @@ const PAYOFF = {
   runaway: { chip: 5, cry: 'ALL ABOARD!' },
   gavel: { chip: 11, cry: 'GUILTY!' },
   cluck: { chip: 5, cry: 'SCRAMBLED!' },
+  orbital: { chip: 9, cry: 'FRIED!' },
 } as const;
 
 /** A fresh charge and a deliberate button press can land in either order on the same tick. */

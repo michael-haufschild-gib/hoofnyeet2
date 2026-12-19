@@ -1,4 +1,6 @@
+import { ease } from '../../../../../packages/core/src/index';
 import {
+  FORECAST,
   SPECIAL_COST,
   type SpecialAttack,
   type SpecialId,
@@ -27,6 +29,7 @@ export const SPECIAL_TICKS: Readonly<Record<SpecialId, number>> = {
   runaway: 120,
   gavel: 150,
   cluck: 132,
+  orbital: 192,
 };
 
 /** Impact fractions and outer blast radii of the bath duck's chilli bombs. */
@@ -76,6 +79,10 @@ const EDGE: Record<SpecialId, (t: number) => number> = {
   },
   gavel: (t) => stepped(t, 90, GAVEL),
   cluck: (t) => 97 + 165 * slide(t, 0, 0.48) - 141 * slide(t, 0.48, 0.91),
+  orbital: (t) =>
+    86 +
+    259 * ease.smoothstep(slide(t, FORECAST.fire, FORECAST.split)) -
+    250 * ease.smoothstep(slide(t, FORECAST.hatch, 1)),
 };
 
 /** Distance of the two leading edges from the pony at a fraction of the move. */

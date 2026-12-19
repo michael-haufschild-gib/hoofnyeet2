@@ -1,7 +1,10 @@
 /** Connected kicks needed to bank one two-lane attack. */
 export const SPECIAL_COST = 5;
 
-/** The acts in order of debut, also the order of their six cells on the special key. */
+/** Button, ignition, full extension and recall on the same clock as the special's cast. */
+export const FORECAST = { peck: 0.23, fire: 0.34, split: 0.53, hatch: 0.72 };
+
+/** The acts in order of debut, also the order on the special key. */
 export const ENCORES = [
   'trojan',
   'napalm',
@@ -9,6 +12,7 @@ export const ENCORES = [
   'runaway',
   'gavel',
   'cluck',
+  'orbital',
 ] as const;
 
 /** An act recruited after the opening rotation. */

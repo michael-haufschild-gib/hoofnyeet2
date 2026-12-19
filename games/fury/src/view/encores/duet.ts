@@ -15,16 +15,16 @@ interface Performer {
 }
 
 /** Two performers share the same strike radius but answer their own thumb. */
-export abstract class Encore {
+export abstract class Encore<Lane extends Performer = Performer> {
   readonly view: Container;
-  private readonly left: Performer;
-  private readonly right: Performer;
+  protected readonly left: Lane;
+  protected readonly right: Lane;
 
   protected constructor(
     decor: Container,
     art: FuryArt,
     label: string,
-    Lane: new (art: FuryArt, layer: Container, side: Side) => Performer,
+    Lane: new (art: FuryArt, layer: Container, side: Side) => Lane,
   ) {
     this.view = new Container({ label, visible: false });
     decor.addChild(this.view);
@@ -43,6 +43,7 @@ export abstract class Encore {
     span: number,
     leftTap: number,
     rightTap: number,
+    _ceiling = 252,
   ) {
     const depth = laneDepth(span, reach);
     const x = reach - depth;

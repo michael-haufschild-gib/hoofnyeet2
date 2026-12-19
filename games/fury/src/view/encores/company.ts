@@ -3,6 +3,7 @@ import type { FuryCue } from '../../audio/cues';
 import { nextSpecial } from '../../sim/combat/charge';
 import { GAVEL, NAPALM } from '../../sim/combat/special';
 import {
+  FORECAST,
   isEncore,
   type EncoreId,
   type SpecialId,
@@ -16,6 +17,7 @@ import { Motherclucker } from './cluck';
 import type { Encore } from './duet';
 import { Gavelanche } from './gavel';
 import { Bombers } from './napalm';
+import { WeatherReport } from './orbital';
 import { PainTrain } from './runaway';
 import { Trojans } from './trojan';
 
@@ -26,9 +28,10 @@ const CAST: Record<EncoreId, new (decor: Container, art: FuryArt) => Encore> = {
   runaway: PainTrain,
   gavel: Gavelanche,
   cluck: Motherclucker,
+  orbital: WeatherReport,
 };
 
-/** A returning player might already be holding a move. New runs need none of the six pages yet. */
+/** A returning player might already be holding a move. New runs need no encore pages yet. */
 export function prepareEncores(art: FuryArt, s: FuryState) {
   const missing: Promise<Texture>[] = [];
   for (let ahead = 0; ahead <= 3; ahead++) {
@@ -73,6 +76,12 @@ const BEATS: Record<EncoreId, readonly Beat[]> = {
     [0.56, 'smack', 0.29],
     [0.83, 'chipper-wet', 0.31],
   ],
+  orbital: [
+    [FORECAST.peck, 'peck-it', 0.12],
+    [FORECAST.fire, 'forecast', 0.25],
+    [FORECAST.split, 'world-cracks', 0.43],
+    [FORECAST.hatch, 'shellshock', 0.18],
+  ],
 };
 
 /** Costumes stay in the wings until their icon appears. Only one act performs at a time. */
@@ -115,7 +124,9 @@ export class Company {
     this.standing = this.actors[id];
     if (this.standing) {
       this.standing.view.visible = true;
-      this.standing.pose(t, reach, show.stage.layout.span, left, right);
+      const { span, ground, sky, board, zoom } = show.stage.layout;
+      const ceiling = (ground - Math.max(sky.bottom, board.bottom)) / zoom;
+      this.standing.pose(t, reach, span, left, right, ceiling);
     }
     const beats = BEATS[id];
     let beat = beats[this.sounded];

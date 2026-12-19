@@ -7,6 +7,7 @@ export const LOCAL_SHEETS = {
   springs: 192,
   sprung: 192,
   bellows: 192,
+  'cast/op-ed': 192,
 } as const;
 
 const RED = 0xc81e2e;
@@ -29,6 +30,33 @@ function local(
 
 /** Second- and third-tour walk-ons, travelling companions and detachable parts. */
 export const LOCAL_CAST = {
+  moderator: local('cast/op-ed', 0, 'a Reddit mod', 'walk', 112, RED),
+  podfather: local(
+    'cast/op-ed',
+    1,
+    'a 43-year-old alpha podcaster',
+    'walk',
+    106,
+    RED,
+  ),
+  downsizer: local(
+    'cast/op-ed',
+    2,
+    'the superintelligence that fired itself',
+    'drive',
+    108,
+    MIST,
+  ),
+  hoax: local(
+    'cast/op-ed',
+    3,
+    'the last bear on the last ice cube',
+    'walk',
+    118,
+    RED,
+  ),
+  duty: local('cast/op-ed', 4, 'a tariff on eggs', 'walk', 106, YOLK),
+  truther: local('cast/op-ed', 5, 'a tinfoil truther', 'walk', 106, YOLK),
   pallboar: local('bearers', 0, 'a pallboarer', 'drive', 114, RED),
   guardToast: local(
     'bearers',

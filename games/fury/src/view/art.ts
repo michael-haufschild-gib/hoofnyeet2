@@ -406,6 +406,7 @@ export class FuryArt {
 
   /** The move on the button, its flying ammunition or a piece of debris. */
   stunt(prop: SpecialId | 'clod' | 'corn' | 'link') {
+    if (prop === 'orbital') return this.cutout('orbital', 4);
     if (prop !== 'clod' && prop !== 'corn' && prop !== 'link' && isEncore(prop))
       return this.cell('/arcade/encores.webp', 160, 3, ENCORES.indexOf(prop));
     return this.cell('/arcade/stunts.webp', 160, 3, STUNTS[prop]);

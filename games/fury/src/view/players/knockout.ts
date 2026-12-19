@@ -11,6 +11,7 @@ import { chainTitle, lastWords, scolding } from '../../content/quips';
 import { toScreen, toUnit, type Show } from '../show';
 import { HEADROOM } from '../stage';
 import { prizeFlight } from './payoff';
+import { HECKLERS } from './soapbox';
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 const GOLD = 0xffe066;
 const RED = 0xff5a4a;
@@ -33,6 +34,8 @@ function exitFor(show: Show, ev: Knockout): Exit {
 
 /** The sound of a kill, by what died. */
 function killCue(show: Show, ev: Knockout): FuryCue {
+  const sound = HECKLERS[ev.actor]?.sound;
+  if (sound) return sound;
   if (ev.kind === 'tank') return 'kill-tank';
   if (ev.kind === 'shot') return 'kill-shot';
   return show.kills % 2 === 0 ? 'kill-splat' : 'kill-squish';
@@ -78,11 +81,13 @@ function supernova(show: Show, x: number, y: number) {
 
 /** Now and then somebody kicked off the stage gets a last word in. */
 function eulogise(show: Show, ev: Knockout, x: number, y: number) {
-  if (ev.cause !== 'kick' || ev.kind === 'boss' || show.roll() > 0.055) return;
+  if (ev.cause !== 'kick' || ev.kind === 'boss') return;
+  const reply = HECKLERS[ev.actor] && show.cast.soapbox.retort(ev.uid);
+  if (!reply && show.roll() > 0.055) return;
   const layout = show.stage.layout;
   const at = toScreen(layout, x, Math.min(y - 70, -HEADROOM - 40));
-  show.popups.show(lastWords(show.roll()), at.x, at.y, {
-    color: 0xe6dcea,
+  show.popups.show(reply ?? lastWords(show.roll()), at.x, at.y, {
+    color: reply ? 0xfff4ca : 0xe6dcea,
     size: 17,
     span: 1.5,
   });

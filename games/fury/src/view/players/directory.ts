@@ -2,6 +2,8 @@ import type { ActorId } from '../../sim/content/roster';
 
 /** Four neighboring cuts form one actor. Each row shares a page with its castmates. */
 export const CAST_PAGES = [
+  ['hottakes', 'moderator', 'podfather', 'downsizer'],
+  ['meltdown', 'hoax', 'duty', 'truther'],
   ['paddock', 'sheep', 'goose', 'flexPig'],
   ['wingnuts', 'eggatha', 'porkchop', 'fireGoose'],
   ['halves', 'hindMan', 'foreMan', 'palePig'],

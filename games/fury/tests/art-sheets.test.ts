@@ -279,6 +279,7 @@ void test('all moving props and prizes have four clear pixels around every joint
     'cast/runaway',
     'cast/gavel',
     'cast/cluck',
+    'cast/orbital',
   ]) {
     assert.deepEqual(await inspectCells(sheet, 144, 4, 3, 0.04), [576, 432]);
     assert.ok(
@@ -314,7 +315,7 @@ void test('the cast shares twelve padded body parts per page at less than 124 Ki
   }
 });
 
-void test('all 42 local performers and their loose props have six distinct cells per page with four clear pixels around them', async () => {
+void test('all 48 local performers and their loose props have six distinct cells per page with four clear pixels around them', async () => {
   const troupe = [
     'bearers',
     'carried',
@@ -323,6 +324,7 @@ void test('all 42 local performers and their loose props have six distinct cells
     'springs',
     'sprung',
     'bellows',
+    'cast/op-ed',
   ] as const;
   for (const page of troupe) {
     assert.deepEqual(await checkGrid(page), [576, 384]);

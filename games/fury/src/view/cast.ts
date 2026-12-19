@@ -12,6 +12,7 @@ import { fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
 import { CastMember } from './players/member';
 import { Player } from './players/player';
+import { Soapbox } from './players/soapbox';
 import { Tethers } from './players/tethers';
 import type { PonyView } from './pony-view';
 import { MountedMob } from './riders/mob';
@@ -27,6 +28,7 @@ const FIREPROOF: readonly Enemy['kind'][] = ['boss', 'vip', 'shot', 'pinata'];
 /** Sprites for everyone the simulation currently has in play. */
 export class CastView {
   readonly blows = new Blows();
+  readonly soapbox = new Soapbox();
   private impactTime = 0;
   private readonly members = new Map<number, CastMember>();
   private readonly seen = new Set<number>();
@@ -190,6 +192,7 @@ export class CastView {
     this.helmeted.clear();
     const burning = s.muts.includes('volatile');
     const guest = plusOneAt(s.route, s.stop)?.actor;
+    this.soapbox.begin();
     for (const e of s.enemies) {
       seen.add(e.uid);
       const member = this.pose(
@@ -200,6 +203,7 @@ export class CastView {
         e.kind === 'boss' && e.actor === guest,
       );
       this.dress(e, member, burning);
+      this.soapbox.approach(this.layer, s, e, member, time, span);
     }
     this.removeMissing();
     this.gangs.update(this.impactTime, span);
@@ -397,6 +401,7 @@ export class CastView {
     this.impactTime = 0;
     this.pending.clear();
     this.gangs.clear();
+    this.soapbox.clear();
     this.blows.clear();
     const everyone = [...this.members.keys()];
     for (const uid of everyone) this.drop(uid);

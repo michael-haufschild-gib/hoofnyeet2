@@ -134,6 +134,15 @@ export const FURY_SOUNDS = [
   'green-cloud',
   'fowl-rage',
   'omelette',
+  'peck-it',
+  'forecast',
+  'world-cracks',
+  'shellshock',
+  'ban-hammer',
+  'dead-air',
+  'pink-slip',
+  'thaw',
+  'dish-dial',
 ] as const;
 
 /**

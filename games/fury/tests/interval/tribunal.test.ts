@@ -9,16 +9,7 @@ import { Acts } from '../../src/view/gear/acts';
 import { seatJudges } from '../../src/view/gear/judges';
 import { lootFountain, junkShower } from '../../src/view/gear/loot';
 import type { Show } from '../../src/view/show';
-import { fitLayout } from '../../src/view/stage';
-
-function room(width: number, height: number) {
-  return fitLayout({
-    width,
-    height,
-    dpr: 2,
-    safe: { top: 0, bottom: 0, left: 0, right: 0 },
-  });
-}
+import { standsLayout } from '../controls/stand-fixture';
 
 function panel(t: TestContext, rank: Rank) {
   const layer = new Litter().view;
@@ -29,7 +20,7 @@ function panel(t: TestContext, rank: Rank) {
   const cell = bitmapTexture(new FakeBitmap(144, 144), 'court');
   t.mock.method(art, 'cutout', () => cell);
   const cues: string[] = [];
-  const stage = { layout: room(320, 568) };
+  const stage = { layout: standsLayout(320, 568) };
   const show = {
     art,
     extras,
@@ -74,7 +65,11 @@ void test('the wigged panel keeps every grade on its own raised paddles through 
       boards.map((b) => b.text.replace('\n', ' ')),
       expected,
     );
-    for (const layout of [room(320, 568), room(568, 320), room(1280, 720)]) {
+    for (const layout of [
+      standsLayout(320, 568),
+      standsLayout(568, 320),
+      standsLayout(1280, 720),
+    ]) {
       stage.layout = layout;
       extras.update(0);
       const places = boards.map(

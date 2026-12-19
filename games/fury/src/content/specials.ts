@@ -13,4 +13,8 @@ export const SPECIALS: Readonly<
   runaway: { name: 'PAIN TRAIN', cry: 'MIND THE GAPING WOUND' },
   gavel: { name: 'GAVELANCHE', cry: 'GUILTY. GUILTY. PULP.' },
   cluck: { name: 'MOTHERCLUCKER', cry: 'FREE RANGE. NO SURVIVORS.' },
+  orbital: {
+    name: 'JEWISH SPACE LASER',
+    cry: 'LEAH SAID NO. THE CHICKEN HIT IT.',
+  },
 };

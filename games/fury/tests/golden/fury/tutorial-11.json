@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 37,
+    "rules": 38,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 37,
-      "from": 36,
-      "reason": "Bank SPECIAL and AUTO after lethal backfires are committed on the last bosses. A surviving partner or a protected Sun remains a live target.",
-      "summary": {},
+      "rules": 38,
+      "from": 37,
+      "reason": "Reserve opening exchanges for the bosses, scale lane sweeps to shared duet health, and let the knockout land for 1.25 seconds before the judges.",
+      "summary": { "end": [3670, 3820] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 36,
+        "baselineRules": 37,
         "rows": 72,
         "outside": []
       }
@@ -26,7 +26,7 @@
     "score": 30380,
     "deaths": 0,
     "coins": 42,
-    "end": 3670,
+    "end": 3820,
     "levelSeconds": [26.583333333333332]
   },
   "inputs": [
@@ -44,9 +44,9 @@
     [2726, "L"],
     [2983, "R"],
     [3190, "R"],
-    [3455, { "pick": 0 }]
+    [3605, { "pick": 0 }]
   ],
-  "end": 3670,
+  "end": 3820,
   "checks": [
     [0, "801f60cf11815476", "7ce3bb87b323eb42"],
     [120, "eb1df9ad0616b60a", "741638a5c04d5548"],
@@ -77,7 +77,8 @@
     [3120, "4d59b7d623107bd0", "ad46beef99e70102"],
     [3240, "df01f5aeee37c290", "f1df4c2e5a17c16c"],
     [3360, "ba28bd80d387a504", "741638a5c04d5548"],
-    [3480, "8e688190a731b924", "85b5dcf20c813234"],
-    [3600, "077e2d243fcc133c", "741638a5c04d5548"]
+    [3480, "e5c15beaecb59b28", "741638a5c04d5548"],
+    [3600, "3e40af827ad52354", "741638a5c04d5548"],
+    [3720, "ecbca219ea0dca02", "c75636ff625aa676"]
   ]
 }

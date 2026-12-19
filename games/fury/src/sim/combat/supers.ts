@@ -1,4 +1,5 @@
 import { makingEntrance, wound } from './blast';
+import { plusOneAt } from '../content/realms';
 import { bystander, perkFired, slay } from './slay';
 import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
@@ -70,8 +71,12 @@ export function nuclearOpening(s: FuryState) {
 /** Until both barrels rise, the other boss takes ordinary blast splash. */
 function strikeBoss(s: FuryState, e: Enemy, aim: Side) {
   const splash = e.side !== aim && nuclearOpening(s) === 'aim';
-  const damage = splash ? 2 : 3 + Math.floor(s.stop / 2);
-  wound(s, e, damage, 'super', 'perfect');
+  // Dividing a duet's health mustn't turn every ordinary lane sweep into
+  // a kill. A Nuclear Option timed to both barrels still takes both.
+  const power = 3 + Math.floor(s.stop / 2);
+  const split = s.meter.sweep.side !== 0 && plusOneAt(s.route, s.stop);
+  const damage = split ? Math.min(power, Math.ceil(e.maxHp * 0.36)) : power;
+  wound(s, e, splash ? 2 : damage, 'super', 'perfect');
 }
 
 function castHay(s: FuryState, e: Enemy) {

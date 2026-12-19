@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 37,
+    "rules": 38,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 37,
-      "from": 36,
-      "reason": "Bank SPECIAL and AUTO after lethal backfires are committed on the last bosses. A surviving partner or a protected Sun remains a live target.",
+      "rules": 38,
+      "from": 37,
+      "reason": "Reserve opening exchanges for the bosses, scale lane sweeps to shared duet health, and let the knockout land for 1.25 seconds before the judges.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 36,
+        "baselineRules": 37,
         "rows": 72,
         "outside": []
       }

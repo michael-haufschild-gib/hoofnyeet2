@@ -25,7 +25,7 @@ function clear(stop: number, perks: PerkId[], seed = 1000) {
   resume.stop = stop;
   const s = createFury({ seed, resume });
   s.phase = 'clear';
-  for (let i = 0; i < 264; i++) stepOnce(s);
+  for (let i = 0; i < 414; i++) stepOnce(s);
   s.tally.coins = 40950;
   return s;
 }

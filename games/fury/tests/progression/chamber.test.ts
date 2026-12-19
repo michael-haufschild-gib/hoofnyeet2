@@ -72,7 +72,8 @@ void test('a tap buffered behind a locked leg outlives the boss and keeps Piano 
   assert.equal(s.pony.queued[1], null);
   assert.equal(s.meter.armed, true);
   assert.equal(s.tally.whiffs, 0);
-  playFury(s, (state) => state.phase === 'intro', 5);
+  playFury(s, (state) => state.phase === 'intro', 6);
+  assert.equal(s.step, 631);
   assert.equal(s.stop, 10);
   assert.equal(s.meter.weapon, 'piano');
   assert.equal(s.meter.meter, 1);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { entryTime } from '../../src/sim/chart/compose';
 import { PERCH, wound } from '../../src/sim/combat/blast';
 import { oppositionLeft, specialReady } from '../../src/sim/combat/charge';
 import { kickable } from '../../src/sim/combat/kick';
@@ -248,4 +249,53 @@ void test('a long uninterrupted clock and a fresh checkpoint announce the same t
     assert.ok(now.length >= 2);
     assert.deepEqual(later, now, 'level ' + (stop + 1));
   }
+});
+
+void test('the first headliner gets to wind up and its first projectile reaches the pony before support arrives', () => {
+  for (const stop of [1, 2, 3, 7, 8, 19, 25, 46, 55]) {
+    const { s, host } = bossBout(stop);
+    const entrance = Math.min(...s.chart.map(entryTime));
+    const opening = bossLaunch(s, host);
+    assert.ok(opening.at < entrance, host.actor + ' gets the opening shot');
+    let windup = false;
+    while (s.time < entrance) {
+      const events = stepOnce(s);
+      if (events.some((ev) => ev.type === 'windup' && ev.uid === host.uid)) {
+        windup = true;
+        break;
+      }
+    }
+    assert.equal(windup, true, host.actor + ' winds up alone');
+    assert.ok(entrance < s.since + 6, host.actor + ' has timely backup');
+  }
+});
+
+void test('a woodchipper sunk into a fresh overtime headliner leaves the boss fighting and its partner untouched', () => {
+  const { s, host } = bossBout(55);
+  const guest = s.enemies[1];
+  assert.equal(guest?.kind, 'boss');
+  const hp = host.hp;
+  s.meter.armed = true;
+  s.meter.meter = 1;
+  s.meter.weapon = 'chipper';
+  tapFury(s, host.side);
+  stepOnce(s);
+  assert.equal(host.intercepted?.damage, 6);
+  assert.equal(guest.intercepted, undefined);
+  const landing = host.next;
+  while (s.time < landing) stepOnce(s);
+  assert.equal(host.hp, hp - 6);
+  assert.equal(guest.hp, guest.maxHp);
+});
+
+void test('the final knockout gives the judges their full sitting after a second and a quarter of recoil', () => {
+  const { s, host } = bossBout(1);
+  bossLaunch(s, host);
+  wound(s, host, host.hp, 'kick', 'perfect');
+  stepOnce(s);
+  assert.equal(s.phase, 'clear');
+  const start = s.step;
+  for (let n = 0; n < 420 && s.phase === 'clear'; n++) stepOnce(s);
+  assert.equal(s.step - start, 414);
+  assert.equal(s.phase, 'pick');
 });

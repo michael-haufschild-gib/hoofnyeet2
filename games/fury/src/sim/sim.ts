@@ -40,11 +40,16 @@ import type { ActorId } from './content/roster';
 import { enlist } from './combat/scripts';
 import { perkFired, startRampage } from './combat/slay';
 import { pickSuper } from './combat/supers';
-import { SPAWN, STEP, STRIKE } from './tuning';
+import { KNOCKOUT_TIME, SPAWN, STEP, STRIKE } from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
 /** Seconds each scripted phase lasts. */
-const PHASE_TIME = { intro: 1.2, lull: 0.4, clear: 2.2, travel: 1.8 };
+const PHASE_TIME = {
+  intro: 1.2,
+  lull: 0.4,
+  clear: KNOCKOUT_TIME + 2.2,
+  travel: 1.8,
+};
 
 /**
  * Whether the current phase has lasted `seconds`, counted in whole steps: a
@@ -138,7 +143,7 @@ function bossHealth(s: FuryState) {
   return Math.max(3, Math.round(hp * s.mods.bossHp));
 }
 
-/** `open` keeps a solo headliner's entrance clear through its first telegraph. */
+/** The first escort gives the headliners room for their opening exchange. */
 export function composeEscort(s: FuryState, open?: number) {
   if (s.stop === 0) return;
   const realm = realmAt(s.route, s.stop);
@@ -204,12 +209,14 @@ function startBoss(s: FuryState) {
   const guest = plusOneAt(s.route, s.stop);
   const lead = guest ? Math.ceil(hp * SHARED.host) : hp;
   const boss = summon(s, { actor: host, side }, lead, 0);
+  let last = boss;
   if (guest) {
     const other: Side = side === 1 ? -1 : 1;
     const far = { actor: guest.actor, side: other };
-    summon(s, far, Math.ceil(hp * SHARED.guest), 1);
+    last = summon(s, far, Math.ceil(hp * SHARED.guest), 1);
   }
-  composeEscort(s, guest ? undefined : boss.next);
+  // Reserve the last volley, its counter and the first charge for the bosses.
+  composeEscort(s, last.next + (last.ammo + 3.25) * s.grid.beat);
   s.events.push({ type: 'wave', wave: s.wave, boss: true });
   enter(s, 'boss');
 }

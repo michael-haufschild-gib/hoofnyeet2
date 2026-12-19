@@ -266,6 +266,9 @@ void test('a burst round from the returning cuckoo still reserves its beat throu
 void test('a late grunt yields Brenda’s first on-beat counter during mercy and takes priority when it expires', () => {
   const { s, host } = bossBout(35);
   const egg = bossLaunch(s, host);
+  // The opening volley no longer comes with a mob. Pay for the mercy
+  // window with a real hit from the opposite lane.
+  marchingSheep(s, egg.at - 0.53, host.side === 1 ? -1 : 1);
   while (s.time + STEP < egg.at) stepOnce(s);
   assert.equal(s.step, 300);
   assert.equal(s.time < s.pony.invuln, true);

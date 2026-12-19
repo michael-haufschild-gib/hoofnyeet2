@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 37,
+    "rules": 38,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -58,13 +58,18 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 37,
-      "from": 36,
-      "reason": "Bank SPECIAL and AUTO after lethal backfires are committed on the last bosses. A surviving partner or a protected Sun remains a live target.",
-      "summary": {},
+      "rules": 38,
+      "from": 37,
+      "reason": "Reserve opening exchanges for the bosses, scale lane sweeps to shared duet health, and let the knockout land for 1.25 seconds before the judges.",
+      "summary": {
+        "coins": [4000, 3984],
+        "end": [3919, 3847],
+        "levelSeconds": [[28.658333333333335], [26.808333333333334]],
+        "score": [3234420, 3162170]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 36,
+        "baselineRules": 37,
         "rows": 72,
         "outside": []
       }
@@ -73,11 +78,11 @@
   "bot": { "name": "perfect", "until": 25 },
   "summary": {
     "stops": 1,
-    "score": 3234420,
+    "score": 3162170,
     "deaths": 0,
-    "coins": 4000,
-    "end": 3919,
-    "levelSeconds": [28.658333333333335]
+    "coins": 3984,
+    "end": 3847,
+    "levelSeconds": [26.808333333333334]
   },
   "inputs": [
     [324, "R"],
@@ -121,16 +126,14 @@
     [2514, "R"],
     [2618, "R"],
     [2918, "L"],
-    [2935, "R"],
-    [3090, "R"],
-    [3168, "R"],
-    [3205, "L"],
-    [3246, "L"],
-    [3305, "L"],
-    [3439, "L"],
-    [3704, { "pick": 0 }]
+    [2960, "R"],
+    [3088, "L"],
+    [3091, "R"],
+    [3127, "R"],
+    [3169, "L"],
+    [3632, { "pick": 0 }]
   ],
-  "end": 3919,
+  "end": 3847,
   "checks": [
     [0, "cef6327a867a4e88", "8f92d4f0cb0f6404"],
     [120, "b5c32e08087d0694", "741638a5c04d5548"],
@@ -155,15 +158,15 @@
     [2400, "a264d85ab62e6de8", "a05d35bb7ebebbb4"],
     [2520, "0db9e575e260ddda", "afa60558fb8f7ae4"],
     [2640, "f0641ce3a5e8096e", "00ce9d2f576b3630"],
-    [2760, "7f332b53aa3fc024", "e12608ee5c60cfa0"],
-    [2880, "ff0286ff6975bb8c", "b561568a1e07d914"],
-    [3000, "9913809258440860", "b600f412d057c8b4"],
-    [3120, "01b801228ed06f14", "e78dba97a544988e"],
-    [3240, "37a74b40eb11de2c", "d021fcb04269b05c"],
-    [3360, "2cc0f2c69a259440", "f9793e3f436ec7f0"],
-    [3480, "ae0601a618d1eef4", "09ccea784a699d04"],
-    [3600, "7f433936202c55d8", "741638a5c04d5548"],
-    [3720, "ae6211bfd6c83868", "e9200fb1e64f6f4e"],
-    [3840, "3f97d80bed99e0d4", "741638a5c04d5548"]
+    [2760, "57fa7fa6f945962c", "e12608ee5c60cfa0"],
+    [2880, "df9e95df813264fe", "f1ffd04a893694b4"],
+    [3000, "014ffc898c71eaaa", "afe0128ceaf1249c"],
+    [3120, "594cf4d0d5bb8ca4", "85fff0a87a51ff74"],
+    [3240, "bf964c6e76ef1c44", "a12579805e52af04"],
+    [3360, "51b7acece6ae7a1c", "741638a5c04d5548"],
+    [3480, "23246c66af19ad54", "741638a5c04d5548"],
+    [3600, "d44ccfca8f7d1978", "741638a5c04d5548"],
+    [3720, "37d82b03302f8ab6", "2625bb6f07fd98f6"],
+    [3840, "37d1adc78461aafa", "741638a5c04d5548"]
   ]
 }

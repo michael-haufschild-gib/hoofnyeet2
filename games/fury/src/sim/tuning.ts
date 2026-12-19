@@ -9,7 +9,10 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 37;
+export const RULES = 38;
+
+/** Fight-ending recoil and breakup before the judges take the stage. */
+export const KNOCKOUT_TIME = 1.25;
 /** A regular buck reaches this far at full extension. */
 export const REACH = 124;
 /** Outer edge of the zone that grades a kick as perfect. */

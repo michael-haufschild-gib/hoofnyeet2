@@ -212,6 +212,11 @@
           "value": 42,
           "wp": "Fury G112 · uninterrupted piggybank juggling",
           "reason": "Keep a bank in flight and playable when the boss enters. Preserve the hold on new enemies, paid catches and the last buffered kick."
+        },
+        {
+          "value": 43,
+          "wp": "Fury G113 · simultaneous taps",
+          "reason": "Judge the two legs against the same Spare Eyes recovery. Protect empty taps following a valid Dung Fu reservation in the same input tick without changing attack order or the charge receipt."
         }
       ],
       "viewRules": [

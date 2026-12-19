@@ -64,14 +64,15 @@ export class Keycap {
   }
 
   /** Redraw only for a new outline or new material. All motion is on the assembled face. */
-  lay(box: PadBox, tone: number, dt: number) {
+  lay(box: PadBox, tone: number, dt: number, preview = false) {
     const changed = this.last !== box || this.tone !== tone;
     if (changed) {
       this.last = box;
       this.tone = tone;
       this.shape(box, tone);
     }
-    this.top.y = this.depth * this.pressure;
+    // A pause can discard a preview before the tick ever loads the spring.
+    this.top.y = preview ? this.depth : this.depth * this.pressure;
     this.pressure = Math.max(0, this.pressure - dt * 9);
     return changed;
   }

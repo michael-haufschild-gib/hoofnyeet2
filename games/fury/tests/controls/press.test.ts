@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { random, Runner } from '../../../../packages/core/src/index';
+import { ManualClock } from '../../../../packages/testkit/src/index';
+import { furySim } from '../../src/sim/def';
+import { STEP } from '../../src/sim/tuning';
+import { Litter } from '../../src/view/arena/litter';
+import { FuryArt } from '../../src/view/art';
+import { CastView } from '../../src/view/cast';
+import { Pads } from '../../src/view/pads';
+import { fitLayout } from '../../src/view/stage';
+import { chargedWave, marchingSheep } from '../combat/entrants';
+import { letteringCanvas } from '../support/lettering';
+
+function keyboard(t: TestContext) {
+  letteringCanvas(t);
+  const art = new FuryArt();
+  const actors = new Litter().view;
+  const floor = new Litter().view;
+  const cast = new CastView(actors, floor, art);
+  const pads = new Pads(art, random(11));
+  t.after(() => {
+    pads.view.destroy({ children: true });
+    pads.marks.destroy();
+    cast.clear();
+    actors.destroy({ children: true });
+    floor.destroy({ children: true });
+    art.dispose();
+  });
+  const layout = fitLayout({
+    width: 320,
+    height: 568,
+    dpr: 2,
+    safe: { top: 0, right: 0, bottom: 0, left: 0 },
+  });
+  const s = chargedWave();
+  const clock = new ManualClock(1000);
+  const runner = new Runner(furySim, s, { clock, stall: 'play-on' });
+  const launches: number[] = [];
+  function draw(ms: number) {
+    clock.ms = ms;
+    const { stepped } = runner.frame((tick, events) => {
+      for (const e of events)
+        if (e.type === 'special' && e.stage === 'fire') launches.push(tick);
+    });
+    pads.update(s, layout, cast, stepped * STEP, runner.preview);
+    const { x, y } = layout.pads.S;
+    const face = pads.view.children
+      .find((key) => key.x === x && key.y === y)
+      ?.children.at(-1);
+    if (!face) throw new Error('Missing SPECIAL key');
+    return face.y;
+  }
+  return { s, runner, launches, draw };
+}
+
+void test('two SPECIAL presses in one chord bottom the key before tick one and spend only once', (t) => {
+  const { s, runner, launches, draw } = keyboard(t);
+  marchingSheep(s, 0, 1);
+  marchingSheep(s, 10, -1);
+  runner.input('L', 1001);
+  runner.input('S', 1002);
+  runner.input('S', 1003);
+  assert.equal(draw(1001), 0);
+  const down = draw(1004);
+  assert.ok(down > 0);
+  assert.equal(draw(1007), down);
+  assert.equal(s.step, 0);
+  assert.deepEqual(launches, []);
+  assert.equal(s.tally.lastSpecial, undefined);
+  assert.equal(draw(1010), down);
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 5, uses: 1 });
+  const up = draw(1019);
+  assert.ok(up > 0 && up < down);
+  for (let ms = 1025; ms <= 1150; ms += 5) draw(ms);
+  runner.input('S', 1151);
+  assert.equal(draw(1152), 0);
+  assert.deepEqual(runner.preview, ['S']);
+  assert.equal(draw(1161), 0);
+  assert.deepEqual(launches, [1]);
+});
+
+void test('a stored SPECIAL stays up without opposition, during a refund lock and while choosing perks', (t) => {
+  const { s, runner, draw } = keyboard(t);
+  runner.input('S', 1001);
+  assert.equal(draw(1002), 0);
+  marchingSheep(s, 1, -1);
+  s.meter.refund = 'banked';
+  assert.equal(draw(1003), 0);
+  delete s.meter.refund;
+  s.tally.hits = 4;
+  assert.equal(draw(1004), 0);
+  s.tally.hits = 5;
+  s.phase = 'pick';
+  assert.equal(draw(1005), 0);
+  assert.deepEqual(runner.preview, ['S']);
+});
+
+void test('pausing during the SPECIAL preview drops the press and releases the spring until a fresh tap', (t) => {
+  const { s, runner, launches, draw } = keyboard(t);
+  marchingSheep(s, 10, -1);
+  runner.input('S', 1001);
+  const down = draw(1003);
+  assert.ok(down > 0);
+  runner.pause('user');
+  runner.input('S', 1120);
+  assert.equal(draw(1450), 0);
+  runner.resume();
+  assert.equal(draw(1451), 0);
+  assert.equal(runner.dropped, 2);
+  assert.deepEqual(launches, []);
+  runner.input('S', 1452);
+  assert.equal(draw(1453), down);
+  assert.equal(draw(1460), down);
+  assert.deepEqual(launches, [1]);
+});

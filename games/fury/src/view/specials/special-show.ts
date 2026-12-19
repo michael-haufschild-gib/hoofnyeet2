@@ -108,6 +108,7 @@ export class SpecialShow {
   private readonly taps: Record<Side, number> = { [-1]: -1, 1: -1 };
   private readonly hits: Record<Side, number> = { [-1]: -1, 1: -1 };
   private start = -1;
+  private cued = false;
   private dragon: 'coiled' | 'out' | 'burst' = 'coiled';
 
   constructor(stage: FuryStage, art: FuryArt) {
@@ -122,6 +123,7 @@ export class SpecialShow {
 
   /** Two thumbs can land together between rendered frames. Keep the arc of each strike. */
   cue(show: Show, ev: FuryEvent, tick: number) {
+    this.cued = true;
     switch (ev.type) {
       case 'kick':
       case 'super':
@@ -148,7 +150,7 @@ export class SpecialShow {
   }
 
   /** After the last active frame only ballistic debris can remain. */
-  update(show: Show, s: FuryState, renderTime: number) {
+  update(show: Show, s: FuryState, renderTime: number, previewing: boolean) {
     const move = s.phase === 'dead' ? undefined : s.meter.special;
     const current = move?.startTick ?? -1;
     const fresh = this.start !== current;
@@ -176,6 +178,9 @@ export class SpecialShow {
       show.gore.spray(0, collision, 0xb60718, 5, 1.12, 0.57);
       show.cues.play('smack', 0.5);
     }
+    // Leave the input frame and the impact itself free of the next costume.
+    if (!this.cued && !previewing && !collision) this.cast.anticipate(s);
+    this.cued = false;
   }
 
   private perform(

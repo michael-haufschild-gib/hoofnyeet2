@@ -313,7 +313,7 @@ export class FurySession {
     show.halftime.pose(renderTime);
     if (this.ward?.frame(show.pony.view, s, renderTime))
       show.cues.play('proc-valve');
-    this.specials.update(show, s, renderTime);
+    this.specials.update(show, s, renderTime, taps.length > 0);
     for (const event of show.pony.heard) {
       const cue = ponyCue(event.name);
       if (cue !== null) show.cues.play(cue);
@@ -328,7 +328,7 @@ export class FurySession {
     show.gore.update(dt, layout);
     show.banner.update(s, layout, beat, this.specials.atomic.onStage);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
-    show.pads.update(s, layout, show.cast, dt);
+    show.pads.update(s, layout, show.cast, dt, taps);
     show.popups.update(dt, layout, show.banner.room(s), show.supers.swallowed);
     show.lens.update(dt, layout, s.phase === 'wave' || s.phase === 'boss');
     show.supers.update(dt, s);

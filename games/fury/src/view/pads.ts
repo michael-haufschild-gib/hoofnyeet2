@@ -1,4 +1,5 @@
 import { Container, Graphics, type Texture } from 'pixi.js';
+import type { Json } from '../../../../packages/core/src/index';
 import type { PadBox } from '../controls';
 import { laneDepth } from './players/runway';
 import { strikeBeat, weighKick } from '../sim/combat/kick';
@@ -269,7 +270,13 @@ export class Pads {
   }
 
   /** Settle the springs, update the special bank and read both approaches. */
-  update(s: FuryState, layout: Layout, cast: CastView, dt: number) {
+  update(
+    s: FuryState,
+    layout: Layout,
+    cast: CastView,
+    dt: number,
+    taps?: readonly Json[],
+  ) {
     this.view.visible = s.phase !== 'dead';
     this.marks.clear();
     if (!this.view.visible) return;
@@ -283,6 +290,6 @@ export class Pads {
       leg.update(s, layout, this.lane, dt);
     }
     this.stop = s.stop;
-    this.special.update(s, layout, dt);
+    this.special.update(s, layout, dt, taps?.includes('S'));
   }
 }

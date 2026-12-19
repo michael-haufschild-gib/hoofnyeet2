@@ -1,9 +1,14 @@
 import { type Container, Texture } from 'pixi.js';
 import type { FuryCue } from '../../audio/cues';
-import { nextSpecial } from '../../sim/combat/charge';
+import {
+  nextSpecial,
+  oppositionLeft,
+  specialCharge,
+} from '../../sim/combat/charge';
 import { GAVEL, NAPALM } from '../../sim/combat/special';
 import {
   FORECAST,
+  SPECIAL_COST,
   isEncore,
   type EncoreId,
   type SpecialId,
@@ -91,6 +96,8 @@ export class Company {
   private readonly art: FuryArt;
   private standing: Encore | undefined;
   private sounded = 0;
+  private preparedUses = -1;
+  private waiting: Encore | undefined;
 
   constructor(decor: Container, art: FuryArt) {
     this.decor = decor;
@@ -104,11 +111,41 @@ export class Company {
     this.sounded = 0;
   }
 
-  /** Build the actors as soon as this special is ready, away from the first strike. */
-  warm(id: SpecialId) {
-    if (!isEncore(id) || this.actors[id]) return;
+  /** Two fresh kicks and SPECIAL can all land on the next tick, even as another act ends. */
+  anticipate(s: FuryState) {
+    const uses = s.tally.lastSpecial?.uses ?? 0;
+    if (
+      this.preparedUses === uses ||
+      specialCharge(s) < SPECIAL_COST - 2 ||
+      !oppositionLeft(s)
+    )
+      return;
+    const id = nextSpecial(s);
+    if (isEncore(id) && !this.actors[id]) {
+      if (s.meter.special?.id === id) return;
+      this.waiting = this.warm(id);
+      if (!this.waiting) return;
+    }
+    this.preparedUses = uses;
+  }
+
+  /** A ready cue can beat the first draw. A slow page can miss both. */
+  warm(id: SpecialId): Encore | undefined {
+    if (!isEncore(id)) return;
+    const known = this.actors[id];
+    if (known) {
+      // Keep the depth of the original entrance if another prop arrived in the meantime.
+      if (known === this.waiting) {
+        if (this.decor.children.at(-1) !== known.view)
+          this.decor.addChild(known.view);
+        this.waiting = undefined;
+      }
+      return known;
+    }
     if (this.art.get(costumePath(id)) === Texture.EMPTY) return;
-    this.actors[id] = new CAST[id](this.decor, this.art);
+    const actor = new CAST[id](this.decor, this.art);
+    this.actors[id] = actor;
+    return actor;
   }
 
   /** A catch-up frame gets the latest accent, never a stack of identical gavel cracks. */
@@ -120,8 +157,7 @@ export class Company {
     left: number,
     right: number,
   ) {
-    this.warm(id);
-    this.standing = this.actors[id];
+    this.standing = this.warm(id);
     if (!this.standing) return;
     this.standing.view.visible = true;
     const { span, ground, sky, board, zoom } = show.stage.layout;

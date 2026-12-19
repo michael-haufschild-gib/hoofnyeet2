@@ -74,7 +74,7 @@ export class SpecialPad {
   }
 
   /** A spent move stays on the pad until its last hit lands. */
-  update(s: FuryState, layout: Layout, dt: number) {
+  update(s: FuryState, layout: Layout, dt: number, pending = false) {
     const current = s.meter.special;
     const move = current?.id ?? nextSpecial(s);
     const amount = specialCharge(s);
@@ -82,7 +82,12 @@ export class SpecialPad {
     // Another five hits can pay for a launch on the very tick the old move expires.
     if (current && this.firedAt !== current.startTick) this.cap.press();
     this.firedAt = current?.startTick;
-    const changed = this.cap.lay(layout.pads.S, COLORS[state], dt);
+    const changed = this.cap.lay(
+      layout.pads.S,
+      COLORS[state],
+      dt,
+      pending && state === 'ready',
+    );
     const side = this.earned(s, amount);
     if (
       changed ||

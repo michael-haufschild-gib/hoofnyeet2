@@ -115,6 +115,21 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await seekTick(page, 2);
   expect((await furyState(page)).stop).toBe(0);
   expect(await applied(page)).toEqual([]);
+  const retry = await furyState(page);
+  expect(retry.goTick).toBe(504);
+  await sample(page);
+  await sample(page, 0, 4, 5);
+  await seekTick(page, 503);
+  const waiting = await furyState(page);
+  expect(waiting.phase).toBe('intro');
+  expect(waiting.pony).toEqual(retry.pony);
+  expect(waiting.meter).toEqual(retry.meter);
+  await seekTick(page, 504);
+  expect((await furyState(page)).phase).toBe('wave');
+  await sample(page);
+  await sample(page, 5);
+  await seekTick(page, 506);
+  expect((await furyState(page)).pony.lastKick.side).toBe(1);
 });
 
 test('D-pad wraps to the bribe and the next perk claims one fresh controller press', async ({

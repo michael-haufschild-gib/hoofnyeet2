@@ -22,6 +22,8 @@ export interface FuryOptions {
   perks?: PerkId[];
   /** Restart from the top of a level instead of the first one. */
   resume?: Checkpoint | null;
+  /** Logged only for Again. Continue can start from the same checkpoint. */
+  retry?: 'death';
   /** The rap sheet so far, so nothing is awarded twice. */
   feats?: readonly string[];
 }

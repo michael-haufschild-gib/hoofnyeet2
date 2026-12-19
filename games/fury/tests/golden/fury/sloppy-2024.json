@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 59,
+    "rules": 60,
     "hz": 120,
     "options": { "seed": 2024 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 59,
-      "from": 58,
-      "reason": "Remove the combat timer from SPECIAL. Earn one quarter of each of five teeth per connected kick. Preserve the fill and next draw of every existing bank.",
+      "rules": 60,
+      "from": 59,
+      "reason": "After a death retry, reveal the world and count three full seconds before GO. Count those ticks toward the run while leaving the opening chart, perks and bank intact.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 58,
+        "baselineRules": 59,
         "rows": 72,
         "outside": []
       }

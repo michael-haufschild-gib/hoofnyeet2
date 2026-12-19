@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { pauseTip } from '../content/quips';
 import { venueAt } from '../sim/content/venues';
+import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
 import { perkLevel, type PerkId } from '../sim/types/perk-ids';
 import { usePromotionSheet } from './paper/pictures';
@@ -167,7 +168,7 @@ export function FuryPause({
             open={() => setHelp('gear')}
           />
           {/* Travel has banked the next level, but the live checkpoint still points back. */}
-          {state.phase !== 'travel' && (
+          {state.phase !== 'travel' && !retryWaiting(state) && (
             <MenuButton className="fury-button" onClick={onRestart}>
               <TitleGlyph name="restart" />
               Start this level over

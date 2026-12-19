@@ -439,11 +439,12 @@ export interface FuryState {
   seed: number;
   step: number;
   /**
-   * The step at which the current level's intro began: 0 for a run created at
-   * the top of a level, fresh or resumed. Draws keyed by steps count from it,
-   * so a resumed level and Again draw what the continuous run drew.
+   * Origin of level-relative draws. Again shifts it past the penalty so a
+   * resumed level and its retry draw what the continuous run drew.
    */
   levelStep: number;
+  /** First wave of a death retry, through the GO call. Never banked. */
+  goTick?: number;
   time: number;
   phase: Phase;
   /** Sim time at which the current phase began. */

@@ -98,6 +98,22 @@ void test('ghost and twin arrivals tied with the opposite lane keep their spawn 
   }
 });
 
+void test('an ordinary Continue and a death count-in preserve the same chart, lanes and level-relative opening tick', () => {
+  for (const [seed, stop] of [
+    [11, 0],
+    [48, 4],
+    [11, 24],
+    [1000, 36],
+    [1043, 27],
+  ] as const) {
+    const resume = { ...createFury({ seed }).checkpoint, stop, tries: 2 };
+    const again = createFury({ seed, resume, retry: 'death' });
+    const keep = createFury({ seed, resume });
+    assert.deepEqual(levelStart(again, false), levelStart(keep, false));
+    assert.equal(again.step - keep.step, 360);
+  }
+});
+
 /** A deep copy of plain JSON state. */
 const copy = <T>(from: T): T => JSON.parse(JSON.stringify(from));
 

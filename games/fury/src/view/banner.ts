@@ -1,5 +1,6 @@
 import { FORECAST } from '../sim/types/special';
 import { SPECIAL_TICKS } from '../sim/combat/special';
+import { retryNumber } from '../sim/retry';
 import { STEP } from '../sim/tuning';
 import { KNOCKOUT_CUES } from '../content/finish';
 import { type BitmapText, Container, Sprite, type Texture } from 'pixi.js';
@@ -9,7 +10,7 @@ import { isBank } from '../sim/content/roster';
 import type { Enemy, FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
-import { wrapHeadline, type Card } from './controls/headline';
+import { callRetry, wrapHeadline, type Card } from './controls/headline';
 import type { HitLabelRoom, Layout } from './stage';
 
 // An interception can clear a volley without costing its owner a tooth.
@@ -67,6 +68,7 @@ export class Banner {
   private readonly normal: BitmapText;
   private strike: Sprite | null = null;
   private ready: BitmapText | null = null;
+  private count: BitmapText | null = null;
   private title: BitmapText;
   private readonly sub: BitmapText;
   private readonly hint = new SideHint();
@@ -187,7 +189,10 @@ export class Banner {
   /** Drifting hit labels yield this space only while there is something to read. */
   get speaking() {
     return (
-      !!this.strike?.visible || this.title.visible || this.hint.view.visible
+      !!this.count?.visible ||
+      !!this.strike?.visible ||
+      this.title.visible ||
+      this.hint.view.visible
     );
   }
 
@@ -299,12 +304,28 @@ export class Banner {
     fitWord(sub, x, band.bottom + depth / 2, width, depth, density);
   }
 
-  private shouldStamp(live: boolean) {
-    return live && (!this.card?.billing || this.openingStrike);
+  private stampInk(live: boolean) {
+    if (!live || (this.card?.billing && !this.openingStrike)) return;
+    return this.card?.ink;
+  }
+
+  private countIn(s: FuryState, layout: Layout) {
+    const count = retryNumber(s);
+    if (count !== null && s.goTick !== undefined) {
+      if (count > 0) this.age = this.span;
+      this.hint.view.visible = this.title.visible = this.sub.visible = false;
+      const word = (this.count ??= this.view.addChild(ringLettering(72)));
+      const age = count + (s.step - s.goTick) * STEP;
+      callRetry(word, layout, count, age);
+      return true;
+    }
+    if (this.count) this.count.visible = false;
+    return false;
   }
 
   /** Fit the whole stroke, including the tilted corners at the top of the slam. */
   update(s: FuryState, layout: Layout, dt: number, stunt = false) {
+    if (this.countIn(s, layout)) return;
     const live = this.cue(s, layout.portrait, dt, stunt);
     if (this.strike) this.strike.visible = false;
     this.title.visible = live;
@@ -315,10 +336,11 @@ export class Banner {
       return this.broadcast(layout, s, this.card);
     const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing, this.wing);
-    if (this.card?.ink && this.shouldStamp(live)) {
+    const ink = this.stampInk(live);
+    if (ink) {
       this.title.visible = false;
       this.sub.visible = false;
-      this.stamped(layout, sky, this.card.ink);
+      this.stamped(layout, sky, ink);
       return;
     }
     const { density } = layout.board;

@@ -27,6 +27,7 @@ import {
 } from '../game';
 import { wireFuryPad } from '../input';
 import { FURY_SAVE, type FurySave } from '../save/save';
+import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
 import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
 import { FuryCrash, FuryLoadError } from './fury-crash';
@@ -190,8 +191,12 @@ function RunPage({ host, screen, onQuit }: RunProps) {
   const run = match?.run;
   const [ticket, setTicket] = useState(screen.ticket);
   const again = (state: FuryState) => {
+    if (!run || run.ui.get()?.state !== state || retryWaiting(state)) return;
+    if (run.status.get().kind === 'loading') return;
+    const options = optionsFor(state.seed, state.checkpoint, run.save.get());
+    if (state.phase === 'dead') options.retry = 'death';
     setTicket(loadingTicket(state.stop, 'again'));
-    run?.restart(optionsFor(state.seed, state.checkpoint, run.save.get()));
+    run.restart(options);
   };
   const quit = () => {
     run?.dispose();

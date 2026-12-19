@@ -1,4 +1,7 @@
 import type { BitmapText, Texture } from 'pixi.js';
+import { ease } from '../../../../../packages/core/src/index';
+import type { Layout } from '../stage';
+import { fitWord } from './keycap';
 import { splitCallout } from '../popups';
 
 /** One announcement: a headline, an optional line under it, and its colour. */
@@ -45,4 +48,25 @@ export function wrapHeadline(
   title.text = single ? card.title : splitCallout(card.title, width / 10);
   const columns = width / (wing ? 9 : 7);
   subtitle.text = low && !compact ? sub : splitCallout(sub, columns);
+}
+
+/** The count lands like a ringside placard, with a short slide and no pulse. */
+export function callRetry(
+  word: BitmapText,
+  layout: Layout,
+  count: number,
+  age: number,
+) {
+  const { sky, ui, board } = layout;
+  const width = sky.right - sky.left;
+  const room = sky.bottom - sky.top;
+  const x = (sky.left + sky.right) * 0.5;
+  const y = sky.top + room * 0.5;
+  const drop = 1 - ease.outCubic(age / 0.12);
+  const size = Math.min(122 * ui, room * 0.83);
+  word.visible = true;
+  word.text = count === 0 ? 'GO!' : String(count);
+  word.tint = count === 0 ? 0x91ffbb : 0xffdf63;
+  word.rotation = -0.045 * drop;
+  fitWord(word, x, y - drop * size * 0.05, width * 0.94, size, board.density);
 }

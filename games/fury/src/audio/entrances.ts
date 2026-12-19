@@ -1,3 +1,5 @@
+import type { AheadCue } from '../../../../packages/audio/src/index';
+import { STEP } from '../sim/tuning';
 import type { ActorId } from '../sim/content/roster';
 import type { PitchShape } from '../sim/types/lob';
 import type { FuryEvent } from '../sim/types/types';
@@ -52,6 +54,9 @@ export const BOSS_TOSS = fieldSound<Shot>(
 
 /** Short attacks with enough space for the next hoof and each boss's first real round. */
 export const OVERTURE_CUES = {
+  'hoof-three': sfx('gumboot', 0.68, 0.8, 2),
+  'hoof-two': sfx('gumboot', 0.68, 1, 2),
+  'hoof-one': sfx('gumboot', 0.68, 1.25, 2),
   'paper-kiss': sfx('paper-kiss', 0.84, 1.07, 2),
   'jaw-snap': sfx('jaw-snap', 0.88, 0.94, 2),
   'key-crash': sfx('key-crash', 0.81, 1.02, 2),
@@ -206,3 +211,16 @@ export const ENTRANCE_SOUNDS = {
     [0.703, 'gavel'],
   ],
 } as const;
+
+const AGAIN = ['hoof-three', 'hoof-two', 'hoof-one', 'last-bell'] as const;
+
+/** Put the stamps and bell on the host's audio clock, including across pauses. */
+export function cueGo(goTick: number, fromS: number, toS: number) {
+  const due: AheadCue<(typeof AGAIN)[number]>[] = [];
+  const hz = Math.round(1 / STEP);
+  for (const [i, cue] of AGAIN.entries()) {
+    const atS = (goTick - (AGAIN.length - 1 - i) * hz) / hz;
+    if (atS > fromS && atS <= toS) due.push({ cue, atS, key: `again:${cue}` });
+  }
+  return due;
+}

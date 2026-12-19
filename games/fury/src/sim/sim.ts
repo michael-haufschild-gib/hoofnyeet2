@@ -1,3 +1,9 @@
+import {
+  countInRetry,
+  retryWaiting,
+  retryNumber,
+  revealSeconds,
+} from './retry';
 import { bossAct } from './content/bosses';
 import { bossFightOver, PERCH, purge } from './combat/blast';
 import {
@@ -37,20 +43,11 @@ import {
 import { type ActorId, isBank } from './content/roster';
 import { enlist } from './combat/scripts';
 import { igniteRage, perkFired, startRampage } from './combat/slay';
-import {
-  BANK_FLIPS,
-  KNOCKOUT_TIME,
-  LESSON_STOPS,
-  SPAWN,
-  STEP,
-  STRIKE,
-} from './tuning';
+import { BANK_FLIPS, KNOCKOUT_TIME, SPAWN, STEP, STRIKE } from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
 /** Seconds each scripted phase lasts. */
 const PHASE_TIME = {
-  lesson: 1.2,
-  intro: 0.55,
   lull: 0.4,
   clear: KNOCKOUT_TIME + 2.2,
   travel: 1.8,
@@ -69,20 +66,27 @@ function phaseOver(s: FuryState, seconds: number) {
 const CUE = 0.3;
 
 /** Starts a track and moves the beat grid onto it. */
-function cueMusic(s: FuryState, track: TrackId, rate: number) {
-  s.grid = { beat: trackBeat(track, rate), zero: s.time + CUE };
+function cueMusic(s: FuryState, track: TrackId, rate: number, from = s.time) {
+  s.grid = { beat: trackBeat(track, rate), zero: from + CUE };
   s.events.push({ type: 'music', track, rate, zero: s.grid.zero });
 }
 
 function cueRealm(s: FuryState) {
   const realm = realmAt(s.route, s.stop);
   const hurry = s.muts.includes('hasty') ? 1.1 : 1;
-  cueMusic(s, realm.music, realm.rate * lapRate(s.stop) * hurry);
+  cueMusic(
+    s,
+    realm.music,
+    realm.rate * lapRate(s.stop) * hurry,
+    s.levelStep * STEP,
+  );
 }
 
 /** A fresh run, standing in the first world before its first wave. */
 export function createFury(options: FuryOptions): FuryState {
   const state = blankFury(options);
+  if (options.retry === 'death' && state.checkpoint.tries > 0)
+    countInRetry(state);
   cueRealm(state);
   return state;
 }
@@ -97,7 +101,7 @@ export function furyLevel(s: FuryState) {
 
 /** Hands a tap to the simulation, which judges it on its next step. */
 export function tapFury(s: FuryState, button: Side | 'S') {
-  if (acceptsTap(s.phase)) s.inbox.push(button);
+  if (!retryWaiting(s) && acceptsTap(s.phase)) s.inbox.push(button);
 }
 
 /** A catch tapped before the bell must not fire an AUTO at a newly arrived boss. */
@@ -334,8 +338,7 @@ function stepTravel(s: FuryState) {
 }
 
 function stepIntro(s: FuryState) {
-  const intro = s.stop < LESSON_STOPS ? PHASE_TIME.lesson : PHASE_TIME.intro;
-  if (phaseOver(s, intro)) startWave(s);
+  if (phaseOver(s, revealSeconds(s.stop))) startWave(s);
 }
 
 const idle = () => {};
@@ -378,6 +381,8 @@ export function stepFury(s: FuryState) {
   if (s.phase === 'dead') return;
   s.step += 1;
   s.time = s.step * STEP;
+  if (retryWaiting(s)) return;
+  if (s.goTick !== undefined && retryNumber(s) === null) delete s.goTick;
   spawnDue(s);
   for (const e of s.enemies) advanceEntrant(s, e);
   resolveCombat(s);

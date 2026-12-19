@@ -15,10 +15,13 @@ import {
 import { FURY_LETTERS } from './controls/print';
 import { FuryCues } from '../audio/player';
 import { FurySession } from '../session';
+import { retryWaiting } from '../sim/retry';
 import { venueAt } from '../sim/content/venues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { type FuryKit, liveFury } from './context';
 import { venuePainting } from './players/program';
+
+const NO_TAPS: readonly [] = [];
 
 /** What of Fury's GameTypes a presenter reads: the sim's state and events. */
 type Drawn = GameTypes & {
@@ -89,14 +92,15 @@ export class FuryScene implements Presenter<Drawn> {
     if (
       !f.paused &&
       live.phase === 'intro' &&
-      live.step - live.levelStep > this.stepped
+      live.step - Math.round(live.since * f.hz) > this.stepped
     ) {
       const sheet = this.kit.art.introPicture();
       if (sheet) this.render.uploads.stageBackdrop(sheet);
     }
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
-    this.kit.session?.update(live, f.renderTime, dt, f.preview);
+    const taps = retryWaiting(live) ? NO_TAPS : f.preview;
+    this.kit.session?.update(live, f.renderTime, dt, taps);
   }
 
   /** The middle of the bus ride leaves the perk choice and the new ground print separate. */

@@ -13,7 +13,7 @@ import type {
 } from '../sim/types/types';
 import { type BossActor, hasAct } from '../sim/content/bosses';
 import { fieldSound, sfx, type FurySfx, type EffectMix } from './sfx';
-import { BOSS_TOSS, ENTRANCE_SOUNDS, OVERTURE_CUES } from './entrances';
+import { BOSS_TOSS, ENTRANCE_SOUNDS, OVERTURE_CUES, cueGo } from './entrances';
 import { SIDESHOW_CUES } from './sideshow';
 
 /** Every big hit dips the music as deep and as long as the others. */
@@ -278,6 +278,7 @@ function arrivals(
   const due: AheadCue<FuryCue>[] = [];
   // The host keeps ticking the death scene after cancelling the last live plan.
   if (s.phase === 'dead') return due;
+  if (s.goTick !== undefined) due.push(...cueGo(s.goTick, fromS, toS));
   let lead = true;
   for (const e of s.enemies) {
     if (e.kind === 'boss') {

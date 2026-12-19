@@ -83,15 +83,20 @@ test('desktop help opens without navigating or starting a run and pause help lea
   const guide = page.getByRole('dialog', { name: 'Controls' });
   await help.press('Space');
   await expect(guide).toBeVisible();
+  const rule = 'PERFECT hits & combos fill RAGE. Then RAMPAGE!';
+  await expect(guide).toContainText(rule);
   await expect(guide.getByRole('button', { name: 'Play' })).toHaveCount(0);
   await guide.getByRole('button', { name: 'Back' }).click();
   await expect(help).toBeFocused();
   await page.getByRole('button', { name: 'Start kicking' }).click();
+  await expect(guide).toBeVisible();
+  await expect(guide).not.toContainText(rule);
   await guide.getByRole('button', { name: 'Play', exact: true }).click();
   await runPlaying(page);
   await page.getByRole('button', { name: 'Pause' }).click();
   await help.press('Enter');
   await expect(guide).toBeVisible();
+  await expect(guide).toContainText(rule);
   await page.keyboard.press('Escape');
   await expect(help).toBeFocused();
   expect(await page.evaluate(() => window.__kiln?.run.status.get().kind)).toBe(

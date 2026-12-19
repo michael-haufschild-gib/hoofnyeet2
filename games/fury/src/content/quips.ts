@@ -115,7 +115,7 @@ const TIPS = [
   'AUTO full? Kick toward some poor bastard. No extra button.',
   'The pause menu is the only safe place.',
   'The sun started it.',
-  'PERFECT kicks and tricks fill RAGE. Then trample the mob.',
+  'Miss a kick? Combo’s toast. RAGE stays put.',
   'Nobody has ever read the safety sign and lived.',
 ];
 

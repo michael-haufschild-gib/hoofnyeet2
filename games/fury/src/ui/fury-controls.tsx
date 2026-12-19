@@ -197,6 +197,13 @@ export function FuryControls(props: ControlsProps) {
           Land <b>{SPECIAL_COST} kicks</b>. Press <b>SPECIAL</b> when gold.
           <br />
           Full <b className="fury-auto">AUTO</b>? Kick toward an enemy to fire.
+          {!props.onPlay && (
+            <>
+              <br />
+              PERFECT hits &amp; combos fill <b className="fury-rage">RAGE</b>.
+              Then RAMPAGE!
+            </>
+          )}
         </span>
       </p>
     </Poster>

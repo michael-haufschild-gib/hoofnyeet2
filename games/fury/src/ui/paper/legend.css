@@ -39,12 +39,19 @@
   text-wrap: balance;
 }
 
-.fury-charge-tip .fury-auto {
+.fury-charge-tip .fury-auto,
+.fury-charge-tip .fury-rage {
   padding: 0 0.25em;
   border-radius: 0.23em;
   background: #ff981d;
   color: var(--ink);
   box-shadow: inset 0 -0.15em #df6719;
+}
+
+.fury-charge-tip .fury-rage {
+  color: #fff8dc;
+  background: #be1445;
+  box-shadow: inset 0 -0.15em #871138;
 }
 
 .fury-grin {

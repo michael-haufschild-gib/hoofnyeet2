@@ -17,6 +17,7 @@ const DEBUTS = [
   [44, 'runaway', 120],
   [65, 'gavel', 150],
   [89, 'cluck', 132],
+  [98, 'orbital', 192],
 ] as const;
 
 function booked(uses: number) {
@@ -32,8 +33,8 @@ function at(s: FuryState, d: number) {
   return e;
 }
 
-void test('a player who spends five kicks at a time adds six new specials without losing any of the first three', () => {
-  const order = Array.from({ length: 107 }, (_, i) => nextSpecial(booked(i)));
+void test('a player who spends five kicks at a time adds seven new specials without losing any of the first three', () => {
+  const order = Array.from({ length: 109 }, (_, i) => nextSpecial(booked(i)));
   assert.deepEqual(order.slice(0, 5), [
     'quake',
     'dung',
@@ -45,9 +46,11 @@ void test('a player who spends five kicks at a time adds six new specials withou
     assert.equal(order.indexOf(id), uses, id);
     assert.equal(SPECIAL_TICKS[id], duration, id);
   }
-  const full = order.slice(89, 98);
-  assert.equal(new Set(full).size, 9);
-  assert.deepEqual(order.slice(98), full);
+  const full = order.slice(89, 99);
+  assert.equal(new Set(full).size, 10);
+  assert.deepEqual(order.slice(99), full);
+  assert.equal(nextSpecial(booked(97), 1), 'orbital');
+  assert.equal(nextSpecial(booked(97), 2), 'cluck');
 });
 
 void test('each debut is refunded in an empty lane and one real swarm spends exactly one receipt across both sides', () => {

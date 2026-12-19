@@ -1,4 +1,4 @@
-import { SPECIAL_COST, type SpecialId } from '../types/special';
+import { OLD_BILL, SPECIAL_COST, type SpecialId } from '../types/special';
 import type { FuryState, Note } from '../types/types';
 import { bystander } from './slay';
 import { isSprung } from '../content/venues';
@@ -52,6 +52,7 @@ const FINALE: readonly SpecialId[] = [
   'copter',
   'runaway',
   'gavel',
+  'orbital',
 ];
 
 /** The move the pony has banked, or is working towards. */
@@ -64,7 +65,8 @@ export function nextSpecial(s: FuryState, ahead = 0) {
     uses -= span;
     rounds = Math.min(3, rounds + 1);
   }
-  return FINALE[uses % FINALE.length] ?? 'cluck';
+  const paid = (s.tally.previousBills ?? 0) * OLD_BILL;
+  return FINALE[(uses - paid) % FINALE.length] ?? 'cluck';
 }
 
 /** A full bank waits through the bus ride and the boss announcement. */

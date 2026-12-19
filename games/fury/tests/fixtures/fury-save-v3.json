@@ -1,0 +1,66 @@
+{
+  "version": 3,
+  "data": {
+    "best": 0,
+    "bestCombo": 0,
+    "bestWorlds": 0,
+    "coins": 0,
+    "runs": 0,
+    "kills": 0,
+    "tutorialDone": false,
+    "music": true,
+    "effects": true,
+    "daily": null,
+    "run": {
+      "seed": 1014,
+      "stop": 19,
+      "tries": 0,
+      "perks": [
+        "pinball",
+        "cupid",
+        "confetti",
+        "long",
+        "coil",
+        "wig",
+        "sheepish",
+        "discount",
+        "flush",
+        "fridge",
+        "fridge",
+        "carbon",
+        "cod",
+        "jury",
+        "dynamite",
+        "eyes",
+        "sheepish",
+        "honey",
+        "spikes",
+        "molar",
+        "fridge"
+      ],
+      "tally": {
+        "score": 1883200,
+        "combo": 0,
+        "bestCombo": 10,
+        "kills": 2126,
+        "perfects": 367,
+        "hits": 580,
+        "whiffs": 1638,
+        "coins": 2609,
+        "bosses": 29,
+        "spared": 0,
+        "monstered": 2,
+        "deaths": 2,
+        "hurts": 13,
+        "tricks": 3,
+        "style": 13,
+        "lastSpecial": {
+          "atHit": 574,
+          "uses": 99
+        },
+        "lastDetonationStop": 11
+      }
+    },
+    "feats": []
+  }
+}

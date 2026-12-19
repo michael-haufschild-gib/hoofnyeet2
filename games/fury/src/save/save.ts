@@ -1,5 +1,5 @@
 import type { SaveSchema } from '../../../../packages/core/src/index';
-import { SPECIAL_COST } from '../sim/types/special';
+import { CLUCK_AT, OLD_BILL, SPECIAL_COST } from '../sim/types/special';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
@@ -64,6 +64,10 @@ function dailyOf(source: object): FurySave['daily'] {
   return { day, score: count(value, 'score', 0) };
 }
 
+function completedBills(uses: number) {
+  return Math.max(0, Math.floor((uses - CLUCK_AT) / OLD_BILL));
+}
+
 function tallyOf(source: object): Tally {
   const tally: Tally = {
     score: count(source, 'score', 0),
@@ -86,8 +90,11 @@ function tallyOf(source: object): Tally {
   if (typeof receipt !== 'object' || !receipt) return tally;
   const atHit = count(receipt, 'atHit', 0);
   const uses = count(receipt, 'uses', 0);
-  if (uses > 0 && uses * SPECIAL_COST <= atHit && atHit <= tally.hits)
+  if (uses > 0 && uses * SPECIAL_COST <= atHit && atHit <= tally.hits) {
     tally.lastSpecial = { atHit, uses };
+    const bills = count(source, 'previousBills', 0);
+    if (bills > 0 && bills <= completedBills(uses)) tally.previousBills = bills;
+  }
   return tally;
 }
 
@@ -180,13 +187,24 @@ function fromVersionTwo(raw: unknown) {
   return save;
 }
 
+/** Keep the current bill intact, even with a partial charge. Its last act becomes the new move. */
+function fromVersionThree(raw: unknown) {
+  const save = decode(raw);
+  const tally = save.run?.tally;
+  if (tally) {
+    const bills = completedBills(tally.lastSpecial?.uses ?? 0);
+    if (bills) tally.previousBills = bills;
+  }
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 3,
+  version: 4,
   fresh: defaultFurySave,
   parse: decode,
-  migrate: { 1: fromVersionOne, 2: fromVersionTwo },
+  migrate: { 1: fromVersionOne, 2: fromVersionTwo, 3: fromVersionThree },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };
 

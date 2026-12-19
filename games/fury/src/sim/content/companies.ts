@@ -78,7 +78,16 @@ export const HOME_CASTS: readonly (RealmDef & { id: District })[] = [
   {
     id: 'office',
     cast: {
-      grunt: ['stamp', 'judgeEgg', 'officer', 'tailor', 'printer', 'alarmed'],
+      grunt: [
+        'stamp',
+        'judgeEgg',
+        'officer',
+        'tailor',
+        'printer',
+        'alarmed',
+        'moderator',
+        'downsizer',
+      ],
       runner: ['undertaker', 'tennisDoc'],
       tank: ['cabinet', 'copier'],
       flyer: ['honcho', 'airliner'],
@@ -94,7 +103,15 @@ export const HOME_CASTS: readonly (RealmDef & { id: District })[] = [
   {
     id: 'moon',
     cast: {
-      grunt: ['slug', 'pilot', 'saturn', 'milkBlob', 'wedge', 'cheddar'],
+      grunt: [
+        'slug',
+        'pilot',
+        'saturn',
+        'milkBlob',
+        'wedge',
+        'cheddar',
+        'truther',
+      ],
       runner: ['astroCow', 'mutation'],
       tank: ['moonique', 'brainJar'],
       flyer: ['vacant', 'beef'],
@@ -126,7 +143,7 @@ export const HOME_CASTS: readonly (RealmDef & { id: District })[] = [
   {
     id: 'reef',
     cast: {
-      grunt: ['siren', 'plunger', 'stopper', 'pearl', 'sudsy', 'soap'],
+      grunt: ['siren', 'plunger', 'stopper', 'pearl', 'sudsy', 'soap', 'hoax'],
       runner: ['walrus', 'prawn'],
       tank: ['whale', 'bathtub'],
       flyer: ['pelican', 'dentures'],
@@ -174,7 +191,15 @@ export const HOME_CASTS: readonly (RealmDef & { id: District })[] = [
   {
     id: 'opera',
     cast: {
-      grunt: ['bass', 'lungs', 'kidney', 'noodles', 'rose', 'vibrato'],
+      grunt: [
+        'bass',
+        'lungs',
+        'kidney',
+        'noodles',
+        'rose',
+        'vibrato',
+        'podfather',
+      ],
       runner: ['ballerina', 'banshee'],
       tank: ['tuba', 'grand'],
       flyer: ['chandelier', 'mask'],
@@ -206,7 +231,15 @@ export const HOME_CASTS: readonly (RealmDef & { id: District })[] = [
   {
     id: 'clock',
     cast: {
-      grunt: ['alarm', 'pendulum', 'guinea', 'dentist', 'poodle', 'hoover'],
+      grunt: [
+        'alarm',
+        'pendulum',
+        'guinea',
+        'dentist',
+        'poodle',
+        'hoover',
+        'duty',
+      ],
       runner: ['mutation', 'flatIron'],
       tank: ['nest', 'timeMachine', 'washer'],
       flyer: ['snooze', 'airliner'],
@@ -224,11 +257,36 @@ export const HOME_CASTS: readonly (RealmDef & { id: District })[] = [
 /** The twelve wakes book their own opening line. */
 export const WAKE_CASTS: Record<District, readonly ActorId[]> = {
   farm: ['casket', 'panicWool', 'sheep', 'foreMan', 'plucked', 'bones'],
-  candy: ['dentist', 'butter', 'ballerina', 'pudding', 'rose', 'toast'],
+  candy: [
+    'dentist',
+    'butter',
+    'ballerina',
+    'pudding',
+    'rose',
+    'toast',
+    'moderator',
+  ],
   carnival: ['skeleton', 'pieClown', 'topHat', 'hoover', 'aquaPenguin', 'bell'],
   office: ['germ', 'officer', 'stamp', 'screaming', 'alarmed', 'judgeEgg'],
-  moon: ['breakfastPan', 'pilot', 'milkBlob', 'slug', 'toast', 'saturn'],
-  afterlife: ['plunger', 'skeleton', 'sudsy', 'casket', 'aquaPenguin', 'soap'],
+  moon: [
+    'breakfastPan',
+    'pilot',
+    'milkBlob',
+    'slug',
+    'toast',
+    'saturn',
+    'truther',
+    'duty',
+  ],
+  afterlife: [
+    'plunger',
+    'skeleton',
+    'sudsy',
+    'casket',
+    'aquaPenguin',
+    'soap',
+    'downsizer',
+  ],
   reef: ['captain', 'stopper', 'plunger', 'cleanBones', 'pearl', 'soap'],
   feast: [
     'banquetFork',
@@ -238,8 +296,32 @@ export const WAKE_CASTS: Record<District, readonly ActorId[]> = {
     'bones',
     'sourTrio',
   ],
-  jurassic: ['plucked', 'hamlet', 'truffle', 'gravy', 'wiener', 'intestines'],
-  opera: ['lungs', 'vibrato', 'bass', 'rose', 'ballerina', 'panicWool'],
+  jurassic: [
+    'plucked',
+    'hamlet',
+    'truffle',
+    'gravy',
+    'wiener',
+    'intestines',
+    'hoax',
+  ],
+  opera: [
+    'lungs',
+    'vibrato',
+    'bass',
+    'rose',
+    'ballerina',
+    'panicWool',
+    'podfather',
+  ],
   gut: ['kidney', 'friar', 'germ', 'intestines', 'skeleton', 'lungs'],
-  clock: ['alarm', 'pendulum', 'dentist', 'horns', 'judgeEgg', 'casket'],
+  clock: [
+    'alarm',
+    'pendulum',
+    'dentist',
+    'horns',
+    'judgeEgg',
+    'casket',
+    'duty',
+  ],
 };

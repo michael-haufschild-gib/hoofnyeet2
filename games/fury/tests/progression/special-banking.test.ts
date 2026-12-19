@@ -17,9 +17,9 @@ function casts(events: FuryEvent[]) {
   );
 }
 
-void test('four seconds of pressing SPECIAL twelve times per second cannot replay any of the nine moves against empty air', () => {
+void test('four seconds of pressing SPECIAL twelve times per second cannot replay any of the ten moves against empty air', () => {
   const ids = new Set<string>();
-  for (const uses of [0, 1, 2, 5, 11, 26, 44, 65, 89]) {
+  for (const uses of [0, 1, 2, 5, 11, 26, 44, 65, 89, 98]) {
     const s = chargedWave(uses);
     const id = nextSpecial(s);
     ids.add(id);
@@ -40,7 +40,7 @@ void test('four seconds of pressing SPECIAL twelve times per second cannot repla
     assert.equal(specialCharge(s), 0);
     assert.equal(s.tally.hurts, 0);
   }
-  assert.equal(ids.size, 9);
+  assert.equal(ids.size, 10);
 });
 
 void test('a missed Meat Copter stays reserved while one covering second runs down and a late save pays once', () => {

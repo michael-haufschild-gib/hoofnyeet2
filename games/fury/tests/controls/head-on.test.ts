@@ -298,5 +298,5 @@ void test('every running or walking regular has detachable features on its live 
     rig.view.destroy();
   }
   assert.deepEqual(blank, []);
-  assert.equal(entrants.size, 160);
+  assert.equal(entrants.size, 166);
 });

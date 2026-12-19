@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 32,
+    "rules": 33,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -58,13 +58,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 32,
-      "from": 31,
-      "reason": "Keep every AUTO unlock, cadence and carried charge. Rotate the opening weapon after Evil Eye so Rubber Bones can still meet the Woodchipper late in the tour.",
+      "rules": 33,
+      "from": 32,
+      "reason": "Add the late orbital stunt to the paid rotation and cast the six campaign visitors in the touring crowds.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 31,
+        "baselineRules": 32,
         "rows": 72,
         "outside": []
       }

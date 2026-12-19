@@ -15,7 +15,7 @@ import { letteringCanvas } from './lettering';
 import { theatre } from './theatre';
 
 /** March a real attacker into a weapon, then follow its joints through the handoff. */
-export async function weaponStage(t: TestContext) {
+export async function weaponStage(t: TestContext, width = 390, height = 844) {
   letteringCanvas(t);
   const art = theatre(t);
   await Promise.all([
@@ -32,8 +32,8 @@ export async function weaponStage(t: TestContext) {
   const splash: number[] = [];
   const quiet = () => {};
   const layout = fitLayout({
-    width: 390,
-    height: 844,
+    width,
+    height,
     safe: { top: 0, bottom: 0, left: 0, right: 0 },
     dpr: 2,
   });
@@ -99,5 +99,17 @@ export async function weaponStage(t: TestContext) {
     floor.destroy({ children: true });
     decor.destroy({ children: true });
   });
-  return { show, feed, actors, cues, splash, tooth, tins: cast.tins, evidence };
+  return {
+    show,
+    feed,
+    actors,
+    cues,
+    splash,
+    tooth,
+    tins: cast.tins,
+    evidence,
+    cast,
+    art,
+    layout,
+  };
 }

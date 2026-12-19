@@ -3,6 +3,40 @@ import test from 'node:test';
 import { SWEEP_TIME } from '../../src/sim/combat/supers';
 import type { Evidence } from '../../src/view/arena/evidence';
 import { weaponStage } from '../support/weapon-stage';
+import { bossBout } from '../combat/late-cast';
+import { PERCH } from '../../src/sim/combat/blast';
+
+void test('a black hole on Jawbreaker’s wing leaves its entire pupil between Buttercup and the boss at 16 by 9', async (t) => {
+  const { show, actors, cast, art, layout } = await weaponStage(t, 1280, 720);
+  const { s, host } = bossBout(1);
+  await art.prepareStop(s.route, 1);
+  host.path = { type: 'hold', d: PERCH };
+  host.x = host.side * PERCH;
+  host.d = PERCH;
+  cast.update(s, s.time, 0, layout.span);
+  const centre = () => {
+    show.update(0.43);
+    const well = actors.children
+      .find((part) => part.zIndex === -1)
+      ?.children.at(-1);
+    if (!well) throw new Error('Missing gravity well');
+    return well.x * host.side;
+  };
+  show.fire('vortex', host.side);
+  // Jawbreaker's raised eyebrows extend 122 world units from the perch.
+  const pupil = Math.min(
+    73,
+    layout.span * 0.169,
+    (layout.ground / layout.zoom) * 0.18,
+  );
+  const x = centre();
+  assert.ok(
+    x > 0 && x + pupil <= PERCH - 122,
+    'whole pupil must clear the brow, centre at ' + x,
+  );
+  show.fire('vortex', host.side === 1 ? -1 : 1);
+  assert.equal(centre(), -layout.span * 0.55);
+});
 
 function mark(evidence: Evidence, at: number) {
   evidence.mark(at, 16);

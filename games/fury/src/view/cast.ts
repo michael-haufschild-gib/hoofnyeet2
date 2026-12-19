@@ -282,6 +282,15 @@ export class CastView {
     member.sprite.destroy();
   }
 
+  /** A perched headliner fills its wing up to the eyebrows, including during the hit hold. */
+  fillsWing(side: Side) {
+    for (const member of this.members.values()) {
+      if (member.x * side > 0 && member.player instanceof Headliner)
+        return true;
+    }
+    return false;
+  }
+
   /** Keep a first-tour flying prop attached to the posed headliner through a contact hold. */
   readonly headliner = (uid: number) => {
     const player = this.members.get(uid)?.player;

@@ -13,12 +13,14 @@ const AFTER = 0.32;
 export class Vortex extends Weapon {
   private readonly hole = new Singularity();
   private readonly claims;
+  private readonly boss;
   private readonly eaten: number[] = [];
   private burped = false;
 
   constructor(on: Theatre, side: Side) {
     super(on, side);
     this.claims = new Inquest(on);
+    this.boss = on.cast.fillsWing(side);
     this.view.addChild(this.claims.view, this.hole.view);
     on.arena.flyby.swallow(this.hole.view, side);
     this.hole.view.visible = false;
@@ -27,6 +29,8 @@ export class Vortex extends Weapon {
   }
 
   private get centre() {
+    // A low ceiling puts the usual orbit right behind the boss's eyes.
+    if (this.boss && !this.on.stage.layout.portrait) return this.side * 60;
     return this.side * Math.min(316, this.span * 0.55);
   }
 

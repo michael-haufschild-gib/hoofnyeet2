@@ -32,6 +32,7 @@ export class Incoming {
   readonly times: number[] = [];
   live = false;
   loaded = false;
+  lateShot = false;
   beyond: 'clear' | 'ordinary' | 'urgent' = 'clear';
 
   read(s: FuryState, side: Side, span: number, cast: CastView) {
@@ -45,6 +46,8 @@ export class Incoming {
     }
     this.live = !!target && target.kind !== 'vip';
     this.loaded = !!target && driveReady(s, target);
+    // An overdue shot can still hurt. Leave the timing ring to the next arrival.
+    this.lateShot = target?.kind === 'shot' && target.at < s.time;
     this.times.sort((a, b) => a - b);
   }
 
@@ -69,6 +72,14 @@ class LegPad {
   readonly stains: PadStains;
   private readonly rings = new StrikeRings();
   private readonly arrow = new Graphics();
+  private readonly alarm = new Graphics({ label: 'late shot' })
+    .poly([-1.03, -1.22, -0.56, -0.7, -0.63, -1.39])
+    .poly([-1.03, 1.22, -0.56, 0.73, -0.63, 1.39])
+    .fill(HOT)
+    .stroke({ color: INK, width: 0.12, join: 'round' })
+    .poly([-0.25, -0.55, 0.08, -0.55, 0.02, 0.12, -0.21, 0.12])
+    .circle(-0.1, 0.38, 0.15)
+    .fill(INK);
   private readonly word = inkLabel('', 64);
   private readonly side: Side;
 
@@ -77,7 +88,13 @@ class LegPad {
     this.cap = new Keycap(side);
     this.stains = new PadStains(blot, roll);
     this.word.text = side === -1 ? 'HOOF' : 'YEET';
-    this.cap.top.addChild(this.stains.view, this.rings, this.arrow, this.word);
+    this.cap.top.addChild(
+      this.stains.view,
+      this.rings,
+      this.arrow,
+      this.alarm,
+      this.word,
+    );
   }
 
   private resize(box: PadBox, density: number) {
@@ -103,6 +120,8 @@ class LegPad {
       .fill(0xffb63f);
     this.arrow.y = h * 0.49;
     this.arrow.scale.set(this.side * radius, radius);
+    this.alarm.y = this.arrow.y;
+    this.alarm.scale.copyFrom(this.arrow.scale);
   }
 
   update(s: FuryState, layout: Layout, lane: Incoming, dt: number) {
@@ -120,6 +139,8 @@ class LegPad {
       last.grade === 'whiff';
     this.arrow.x = box.w * (0.5 + side * 0.346) + side * this.cap.top.y * 0.64;
     this.arrow.tint = locked ? 0x9b778f : lane.loaded ? GOLD : 0xffffff;
+    this.alarm.x = this.arrow.x;
+    this.alarm.visible = lane.lateShot;
     this.rings.cue(
       lane.times,
       lane.live,

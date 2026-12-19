@@ -16,8 +16,9 @@ import { CastView } from '../../src/view/cast';
 import { Incoming, Pads } from '../../src/view/pads';
 import { fitLayout } from '../../src/view/stage';
 import { TapeView } from '../../src/view/tape';
-import { marchingSheep } from '../combat/entrants';
-import { playFury } from '../support/fury-bot';
+import { marchingSheep, playButtons } from '../combat/entrants';
+import { bossBout, bossLaunch } from '../combat/late-cast';
+import { playFury, stepOnce } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
 
 function stage(t: TestContext, art = new FuryArt()) {
@@ -164,7 +165,7 @@ function offstage(t: TestContext, s: FuryState) {
     if (!signs) throw new Error('Missing approach warnings');
     return { bounds: signs.getBounds(), layout };
   };
-  return { cast, draw, tape };
+  return { cast, draw, tape, pads };
 }
 
 void test('the urgent offscreen arrow retires as the combine enters the screen and still warns of a trailing runner', (t) => {
@@ -281,4 +282,75 @@ void test('the duo opens without a banner in landscape but a wounded guest gets 
   assert.equal(banner.introducing, false);
   assert.equal(banner.speaking, false);
   banner.view.destroy({ children: true });
+});
+
+void test('a cake past the beat warns the correct thumb for both a perfect return and a plain interception', (t) => {
+  const cast = stage(t);
+  for (const seed of [10, 11]) {
+    for (const delay of [0.18, 0.3]) {
+      const { s, host } = bossBout(1, seed);
+      const shot = bossLaunch(s, host);
+      while (s.time < shot.at - STEP) stepOnce(s);
+      assert.equal(pad(s, shot.side, cast).lateShot, false);
+      while (s.time < shot.at + delay) stepOnce(s);
+      assert.equal(pad(s, shot.side, cast).lateShot, true);
+      assert.equal(pad(s, shot.side === 1 ? -1 : 1, cast).lateShot, false);
+      const hp = host.hp;
+      const events = playButtons(s, shot.side === 1 ? 'R' : 'L');
+      const returned = events.some(
+        (e) => e.type === 'hit' && e.returned === shot.uid,
+      );
+      assert.equal(returned, delay === 0.18);
+      assert.equal(host.hp, hp - (returned ? 1 : 0));
+      assert.equal(s.enemies.includes(shot), false);
+      assert.equal(pad(s, shot.side, cast).lateShot, false);
+    }
+  }
+});
+
+void test('the first toast keeps its warning on the small key while the next toast owns the timing ring', (t) => {
+  const { s, host } = bossBout(17, 820);
+  const first = bossLaunch(s, host);
+  while (s.time < first.at + 0.18) stepOnce(s);
+  const { cast, draw, pads } = offstage(t, s);
+  const next = s.enemies.find((e) => e !== first && e.owner === host.uid);
+  if (!next) throw new Error('Missing second toast');
+  assert.equal(first.side, -1);
+  assert.equal(next.side, first.side);
+  const cue = pad(s, first.side, cast);
+  assert.equal(cue.lateShot, true);
+  assert.equal(cue.times[0], next.at - s.time);
+  for (const [width, height, inset, bottom] of [
+    [320, 480],
+    [320, 568],
+    [568, 320, 44, 21],
+  ] as const) {
+    const { layout } = draw(width, height, inset, bottom);
+    const alarm = pads.view.children[0]?.getChildByLabel('late shot', true);
+    if (!alarm) throw new Error('Missing shot warning');
+    assert.equal(alarm.visible, true);
+    const { minX, maxX, minY, maxY } = alarm.getBounds();
+    const { x, y, w, h } = layout.pads.L;
+    assert.ok(minX > x && maxX < x + w * 0.26);
+    assert.ok(minY > y && maxY < y + h);
+  }
+  playButtons(s, 'L');
+  draw(320, 568);
+  assert.equal(
+    pads.view.children[0]?.getChildByLabel('late shot', true)?.visible,
+    false,
+  );
+});
+
+void test('a missed cake drops the warning on contact even as its thrower closes in', (t) => {
+  const { s, host } = bossBout(1);
+  const cast = stage(t);
+  const shot = bossLaunch(s, host);
+  while (s.time < shot.at + 0.35) stepOnce(s);
+  assert.equal(pad(s, shot.side, cast).lateShot, true);
+  while (s.time < shot.at + 0.4) stepOnce(s);
+  assert.equal(s.tally.hurts, 1);
+  const cue = pad(s, shot.side, cast);
+  assert.equal(cue.live, true);
+  assert.equal(cue.lateShot, false);
 });

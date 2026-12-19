@@ -211,3 +211,66 @@ for (const interrupt of [true, false]) {
     expect((await furyState(page)).checkpoint.stop).toBe(12);
   });
 }
+
+test('one Retry recovers the same checkpoint when a failed boss recording arrives after a missing prize', async ({
+  page,
+  context,
+}) => {
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 3 };
+  await prepare(context, {
+    save: { tutorialDone: true, run },
+    boot: { seed: 11, hold: true },
+  });
+  let pictures = 0;
+  let tracks = 0;
+  let pending: () => void = () => {
+    throw new Error('No pending track request');
+  };
+  let release: () => void = () => {
+    throw new Error('No delayed track response');
+  };
+  const requested = new Promise<void>((resolve) => {
+    pending = resolve;
+  });
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === BANNER_PILOT,
+    async (route) => {
+      const attempt = ++pictures;
+      if (attempt > 3) return route.continue();
+      if (attempt === 3) await requested;
+      return route.fulfill({ status: 404 });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === '/audio/boss-act1.mp3',
+    async (route) => {
+      const attempt = ++tracks;
+      if (attempt > 3) return route.continue();
+      if (attempt === 3) {
+        pending();
+        await wait;
+      }
+      return route.fulfill({ status: 404 });
+    },
+  );
+  try {
+    await page.goto('/');
+    await page.getByRole('button', { name: /Keep kicking/ }).click();
+    await expect(page.getByRole('alert')).toContainText('cable');
+    expect([pictures, tracks]).toEqual([3, 3]);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => pictures).toBe(4);
+    await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  } finally {
+    pending();
+    release();
+  }
+  await runPlaying(page);
+  const state = await furyState(page);
+  expect(state.step).toBe(0);
+  expect(state.checkpoint).toEqual(run);
+  expect(tracks).toBe(4);
+});

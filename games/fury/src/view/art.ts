@@ -73,7 +73,7 @@ function pictureUrl(path: string) {
 export class FuryArt {
   readonly prints: FuryPrints;
   private readonly files: AssetLoader;
-  private readonly work = new AbortController();
+  private work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
   private readonly cells = new Map<string, Texture>();
   private track: RenderHost['trackPicture'] | undefined;
@@ -85,7 +85,7 @@ export class FuryArt {
     stage?: RenderHost['trackPicture'],
   ) {
     this.files = files;
-    this.prints = new FuryPrints(files, this.work.signal);
+    this.prints = new FuryPrints(files, () => this.work.signal);
     this.track = stage;
   }
 
@@ -177,13 +177,21 @@ export class FuryArt {
     );
   }
 
+  /** A failed crossing keeps registered art but lets Retry start fresh requests. */
+  cancelTrip() {
+    if (this.work.signal.aborted) return;
+    this.work.abort();
+    this.work = new AbortController();
+  }
+
   /** Bind the large incoming sky first. Hold each slot through registration
    * so instant cache hits cannot leave two batches of open bitmaps on phones. */
   private async crossing(sky: string, paths: string[]) {
+    const { signal } = this.work;
     await this.picture(sky, false);
     let next = 0;
     const worker = async () => {
-      while (next < paths.length && !this.work.signal.aborted) {
+      while (next < paths.length && !signal.aborted) {
         const path = paths[next++];
         if (path && path !== sky) await this.picture(path, false);
       }

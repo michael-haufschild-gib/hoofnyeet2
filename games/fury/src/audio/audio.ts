@@ -153,7 +153,11 @@ export class FuryAudio {
     this.pin(ids.filter(isTrack));
     const needed = new Set(ids);
     for (const id of FURY_SOUNDS) if (!needed.has(id)) this.retire(id);
+    // A fresh attempt may share the last reply of a previous, failed trip.
+    const shared = ids.filter((id) => this.loading.has(id));
     await this.load(ids);
+    const missed = shared.filter((id) => this.failed.has(id));
+    if (missed.length) await this.load(missed);
     // A browser with no Web Audio runs silently on the page clock.
     if (this.work.signal.aborted) return;
     for (const id of ids) {

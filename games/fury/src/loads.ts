@@ -40,13 +40,22 @@ export async function prepareFight(
 }
 
 /** The player has banked the choice. Include the incoming recruit, route and new weapon unlocks. */
-export function prepareTrip(art: FuryArt, audio: FuryAudio, s: FuryState) {
+export async function prepareTrip(
+  art: FuryArt,
+  audio: FuryAudio,
+  s: FuryState,
+) {
   const next = blankFury({
     seed: s.seed,
     route: s.route,
     resume: checkpointOf(s, 'next'),
   });
-  return prepareFight(art, audio, next, 'travel');
+  try {
+    await prepareFight(art, audio, next, 'travel');
+  } catch (error) {
+    art.cancelTrip();
+    throw error;
+  }
 }
 
 /** Only the next stop may load after control. Its failures belong to this session. */

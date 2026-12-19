@@ -15,12 +15,12 @@ function base64(bytes: Uint8Array & { toBase64?: () => string }) {
 /** The DOM cannot consume a Pixi texture. Give it local URLs backed by the same download. */
 export class FuryPrints {
   private readonly files: AssetLoader;
-  private readonly signal: AbortSignal;
+  private readonly active: () => AbortSignal;
   private readonly local = new Map<string, string>();
 
-  constructor(files: AssetLoader, signal: AbortSignal) {
+  constructor(files: AssetLoader, active: () => AbortSignal) {
     this.files = files;
-    this.signal = signal;
+    this.active = active;
   }
 
   /** The title uses public paths. During a run even an offline inventory uses only these local files. */
@@ -49,13 +49,14 @@ export class FuryPrints {
 
   private async portrait(path: string) {
     if (this.local.has(path) || !isMediaPath(path)) return;
+    const signal = this.active();
     const owner = {};
     try {
       const report = await this.files.loadFile(furyMediaPath(path), 'image', {
         owner,
-        signal: this.signal,
+        signal,
       });
-      if (this.signal.aborted) return;
+      if (signal.aborted) return;
       if (report.outcome !== 'loaded')
         throw new Error('Portrait unavailable. Try again.', {
           cause: report.failed[0],

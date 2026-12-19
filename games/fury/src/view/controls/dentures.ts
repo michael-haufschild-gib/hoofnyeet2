@@ -7,9 +7,10 @@ const FLIGHT = 0.25;
 const SCATTER = 0.31;
 const MID = (SPECIAL_COST - 1) / 2;
 
-/** A landed kick knocks a molar into the rack. The last one knocks the lot out. */
+/** A kick knocks a molar into the rack. Keep the full grin until the player fires. */
 export class Dentures extends Container {
   private readonly gums = new Graphics();
+  private readonly lip = new Graphics();
   private readonly teeth: Sprite[] = [];
   private seen = -1;
   private side: Side = 1;
@@ -25,42 +26,46 @@ export class Dentures extends Container {
       tooth.anchor.set(0.5);
       this.teeth.push(tooth);
     }
+    this.addChild(this.lip);
   }
 
   /** Never replay the hits from an earlier checkpoint or from a refunded move. */
   setCharge(
     amount: number | null,
-    side: Side,
+    side: Side | null,
     x: number,
     y: number,
     pitch: number,
   ) {
     const value = amount ?? -1;
-    const full = value === SPECIAL_COST;
+    const casting = amount === null;
     if (value !== this.seen) this.receive(value, side);
-    this.visible = value >= 0 && (!full || this.left > 0);
-    this.gums.visible = !full;
+    this.visible = !casting || this.left > 0;
+    this.gums.visible = !casting;
+    this.lip.visible = value === SPECIAL_COST;
     if (!this.visible) return;
     this.position.set(x, y);
     if (this.pitch !== pitch) {
       this.pitch = pitch;
       this.gums.scale.set(pitch);
+      this.lip.scale.set(pitch);
     }
     for (const [i, tooth] of this.teeth.entries()) {
       const k = i - MID;
-      tooth.tint = i < value ? 0xffffff : 0xa65bb6;
+      tooth.tint = casting || i < value ? 0xffffff : 0xa65bb6;
       tooth.position.set(k * pitch, -k * k * pitch * 0.025);
       tooth.rotation = -0.09 * k;
       tooth.setSize(pitch * 0.88, pitch * 1.09);
     }
   }
 
-  private receive(amount: number, side: Side) {
-    const earned = this.seen >= 0 && amount > this.seen;
-    const span = amount === SPECIAL_COST ? SCATTER : FLIGHT;
-    this.left = earned ? span : 0;
+  private receive(amount: number, side: Side | null) {
+    const earned = side !== null && this.seen >= 0 && amount > this.seen;
+    const spent = amount < 0 && this.seen === SPECIAL_COST;
+    this.left = earned ? FLIGHT : 0;
+    if (spent) this.left = SCATTER;
     this.seen = amount;
-    this.side = side;
+    if (side !== null) this.side = side;
   }
 
   private socketStrip() {
@@ -73,13 +78,27 @@ export class Dentures extends Container {
       .stroke({ color: 0x210e21, width: 0.12 })
       .roundRect(-w + 0.3, -0.69, 2 * w - 0.6, 0.18, 0.09)
       .fill(0x7d1746);
+    // Five loose teeth grow a lower jaw as soon as the bank is full.
+    this.lip
+      .moveTo(-2.59, -0.11)
+      .quadraticCurveTo(-2.1, 0.36, -1.46, 0.13)
+      .quadraticCurveTo(-1, 0.43, -0.51, 0.2)
+      .quadraticCurveTo(0, 0.46, 0.51, 0.2)
+      .quadraticCurveTo(1, 0.43, 1.46, 0.13)
+      .quadraticCurveTo(2.1, 0.36, 2.59, -0.11)
+      .bezierCurveTo(2.65, 1.24, -2.65, 1.24, -2.59, -0.11)
+      .fill(0xf53c55)
+      .stroke({ color: 0x210e21, width: 0.13, join: 'round' })
+      .moveTo(-1.68, 0.41)
+      .quadraticCurveTo(-1.24, 0.6, -0.62, 0.6)
+      .stroke({ color: 0xffb4aa, width: 0.15, cap: 'round' });
   }
 
   /** Recompute the arc from the live pad boxes so a phone can turn mid-kick. */
   advance(layout: Layout, dt: number) {
     if (!this.left) return;
     this.left = Math.max(0, this.left - dt);
-    if (this.seen === SPECIAL_COST) {
+    if (this.seen < 0) {
       this.scatter(layout);
       return;
     }

@@ -160,8 +160,13 @@ void test('a first play does not fetch costume pages and triple purchases share 
     [...outfitPages(['udder', 'salvage', 'teapot'])],
     ['saddlebag', 'tack'],
   );
+  assert.deepEqual(
+    [...outfitPages(['fridge', 'fridge', 'fridge'])],
+    ['sidecar', 'coldcase'],
+  );
   assert.deepEqual([...outfitPages(PERK_IDS)].sort(), [
     'bridle',
+    'coldcase',
     'farrier',
     'saddlebag',
     'sidecar',

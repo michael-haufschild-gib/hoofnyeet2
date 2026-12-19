@@ -50,9 +50,6 @@ export function shareRun(host: Host, run: Run<FuryTypes>, kit: FuryKit) {
   extendKiln((handle) => furyDebug(handle, run, kit, host.platform.frames));
 }
 
-/** Milliseconds the death plays out before the results card covers it. */
-const DEATH_HOLD = 1500;
-
 /** A live game and the missing pictures, if any, that must arrive before the next fight. */
 export interface FuryMatch {
   run: Run<FuryTypes>;
@@ -93,22 +90,25 @@ function useBanked(run: Run<FuryTypes>) {
   return banked;
 }
 
-/**
- * True once the death of `state` has played out for DEATH_HOLD on the
- * results screen; each Again starts a new state, so the next death waits
- * its own hold.
- */
+/** Start both timers together so a late rematch frame cannot delay the full report. */
 function useDeathHeld(
   screen: FuryTypes['screen'] | null,
   state: FuryState | null,
 ) {
-  const [heldFor, setHeldFor] = useState<FuryState | null>(null);
-  useEffect(() => {
-    if (screen !== 'results') return undefined;
-    const timer = setTimeout(() => setHeldFor(state), DEATH_HOLD);
-    return () => clearTimeout(timer);
+  const [shown, show] = useState<{
+    state: FuryState;
+    stage: 'again' | 'report';
+  } | null>(null);
+  useLayoutEffect(() => {
+    if (screen !== 'results' || !state) return undefined;
+    const again = setTimeout(() => show({ state, stage: 'again' }), 350);
+    const report = setTimeout(() => show({ state, stage: 'report' }), 1500);
+    return () => {
+      clearTimeout(again);
+      clearTimeout(report);
+    };
   }, [screen, state]);
-  return screen === 'results' && state !== null && heldFor === state;
+  return screen === 'results' && shown?.state === state ? shown.stage : null;
 }
 
 /** The perk screen of a run waiting at its pick. */
@@ -213,7 +213,7 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
   const screen = useSignal(run.screen);
   const ui = useGame(run, whole);
   const banked = useBanked(run);
-  const dead = useDeathHeld(screen, ui?.state ?? null);
+  const stage = useDeathHeld(screen, ui?.state ?? null);
   const crossing = useCrossing(props.match, ui, props.onQuit);
   failure(status);
   if (ui === null || status?.kind === 'loading') return FURY_LOADING;
@@ -232,9 +232,10 @@ function RunScreens(props: ArenaProps & { match: FuryMatch }) {
     );
   if (ui.phase === 'pick' && ui.offer.length > 0)
     return <Perks host={props.host} run={run} ui={ui} />;
-  if (dead)
+  if (stage)
     return (
       <FuryResults
+        stage={stage}
         state={state}
         save={banked.now}
         fresh={state.tally.score > banked.before.best}

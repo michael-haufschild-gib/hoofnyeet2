@@ -80,31 +80,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.7rem;
-  padding: 1rem;
-  background: rgb(18 10 18 / 82%);
   text-align: center;
-  animation: fury-veil-in 0.25s ease-out;
-}
-
-@keyframes fury-veil-in {
-  from {
-    opacity: 0;
-    transform: scale(1.04);
-  }
-}
-
-.fury-veil > h2 {
-  margin: 0;
-  font-size: clamp(2.2rem, 9vw, 4rem);
-  line-height: 1;
-  color: #ffe066;
-  text-shadow: 0 4px 0 #1c0a14;
-}
-
-.fury-veil > p {
-  margin: 0;
 }
 
 .fury-button {
@@ -171,59 +147,4 @@
 .fury-records dd {
   margin: 0;
   font-size: 1.4rem;
-}
-
-.fury-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.6rem;
-}
-
-.fury-toggles button {
-  min-height: 2.35rem;
-  padding: 0.35rem 0.8rem;
-  border: 2px solid rgb(255 247 236 / 55%);
-  border-radius: 999px;
-  background: rgb(28 10 20 / 75%);
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.fury-toggles button[aria-pressed='false'] {
-  border-color: #ff8594;
-  color: #ffabb5;
-}
-
-.fury-problem {
-  max-width: 24rem;
-  margin: 0;
-  color: #ffe066;
-  font-size: 0.9rem;
-  font-weight: 900;
-}
-
-@media (orientation: portrait) and (max-height: 700px) {
-  .fury-veil {
-    gap: 0.45rem;
-    padding: 0.6rem 0.8rem;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 520px) {
-  .fury-veil {
-    gap: 0.35rem;
-    padding: 0.5rem 0.8rem;
-  }
-
-  .fury-veil > h2 {
-    font-size: 1.9rem;
-  }
-
-  .fury-button {
-    padding: 0.4rem 1.2rem;
-  }
 }

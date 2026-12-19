@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { encodeSave } from '../../../../packages/core/src/index';
+import { defaultFurySave, FURY_SAVE } from '../../src/save/save';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
+import { createFury } from '../../src/sim/sim';
 import { recordFury, specialBot } from '../support/fury-bot';
 import {
   furyState,
@@ -130,4 +133,42 @@ test('five landed kicks light the bank and a wheel click spends it once on a rea
   expect(striking.tally.kills).toBeGreaterThan(earned.tally.kills);
   expect(specialCharge(striking)).toBe(0);
   expect((await applied(page)).slice(-2)).toEqual(['S', 'S']);
+});
+
+test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only its original guard', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, FRESH);
+  const run = createFury({ seed: 11 }).checkpoint;
+  run.tries = 1;
+  run.tally.hits = 15;
+  run.tally.lastSpecial = { uses: 2, atHit: 10 };
+  const save = { ...defaultFurySave(), ...FRESH.save, run };
+  await context.addInitScript(
+    ([key, text]) => localStorage.setItem(key, text),
+    [FURY_SAVE.key, encodeSave(FURY_SAVE, save)] as const,
+  );
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, 146);
+  await page.keyboard.press('w');
+  await seekTick(page, 148);
+  expect((await furyState(page)).meter.special).toMatchObject({
+    id: 'copter',
+    atHit: 15,
+    startTick: 147,
+  });
+  for (const tick of [170, 300, 304, 332, 360]) {
+    await seekTick(page, tick);
+    await page.keyboard.press('ArrowUp');
+    await page.mouse.click(80, 222, { button: 'middle' });
+  }
+  await seekTick(page, 364);
+  const guarded = await furyState(page);
+  expect('special' in guarded.meter).toBe(false);
+  expect(guarded.meter.guard).toEqual({ atHit: 15, untilTick: 423 });
+  expect(guarded.tally.lastSpecial).toEqual({ uses: 2, atHit: 10 });
+  expect(specialCharge(guarded)).toBe(0);
+  expect(await applied(page)).toEqual(Array(11).fill('S'));
 });

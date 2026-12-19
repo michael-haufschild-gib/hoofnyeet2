@@ -1,32 +1,30 @@
-import { Container, Sprite, type Texture } from 'pixi.js';
+import { Container, type Sprite, type PointData } from 'pixi.js';
+import type { CastView } from '../cast';
+import { LongArm } from './arms';
+import { Catering } from './catering';
+import { departure, Ewe, trajectory } from './broadside';
+import { type Discharge, Sight } from './sight';
 import { Plasma } from '../fx/plasma';
 import type { GadgetId } from '../../sim/types/perk-ids';
-import type { FuryEvent, FuryState, Missile } from '../../sim/types/types';
+import type { FuryState, Missile } from '../../sim/types/types';
 import type { Theatre } from '../supers/weapon';
 import type { PonyOutfit } from '../outfit/wardrobe';
 import { laneDepth, laneRise } from '../players/runway';
 import { Acts, pictureOf } from './acts';
 
-type Fired = Extract<FuryEvent, { type: 'gadget' }>;
-
 const CLOUD = '/art/sprites/bean-propulsion-cloud.webp';
-const GLOVE = '/art/sprites/glove.webp';
-const GOOSE = '/art/sprites/goose.webp';
-const FRIDGE = '/arcade/gear/fridge.webp';
 const WEATHER = '/arcade/weather.webp';
 const GAS = 0x9aa05a;
 
 interface Bolt {
   ray: Plasma;
   left: number;
-  x: number;
-  to: { x: number; y: number };
+  to: Sight;
 }
 
-function aim(bolt: Bolt, span: number) {
-  const depth = laneDepth(span, Math.abs(bolt.x));
-  bolt.to.x = bolt.x - Math.sign(bolt.x) * depth;
-  bolt.to.y = -64 - laneRise(depth);
+interface Puff {
+  cloud: Sprite;
+  from: PointData;
 }
 
 /**
@@ -38,138 +36,127 @@ export class Gizmos {
   readonly view = new Container();
   private readonly acts = new Acts(this.view);
   private readonly on: Theatre;
-  private readonly clouds = new Map<number, Sprite>();
+  private readonly clouds = new Map<number, Puff>();
+  private readonly cast: CastView;
+  private catering?: Catering;
+  private glove?: LongArm;
+  private goose?: LongArm;
+  private readonly flock: Ewe[] = [];
   private readonly rolling = new Set<number>();
   private dispersed = false;
   private readonly bolts: Bolt[] = [];
   private readonly outfit: PonyOutfit;
   private readonly from = { x: 0, y: 0 };
   private clock = 0;
-  private readonly stagers: Record<GadgetId, (ev: Fired) => void> = {
-    beans: (ev) => this.beans(ev),
-    sheepish: (ev) => this.sheep(ev),
-    cod: (ev) => this.glove(ev),
+  private readonly stagers: Record<
+    GadgetId,
+    (ev: Discharge, time: number) => void
+  > = {
+    beans: (ev) => this.blast(ev, 'beans'),
+    sheepish: (ev) => this.blast(ev, 'sheepish'),
+    cod: (ev) => {
+      this.glove ??= this.stretch('cod');
+      this.glove.fire(ev, this.on, this.cast);
+    },
     coil: (ev) => this.zap(ev),
-    honk: (ev) => this.goose(ev),
-    fridge: (ev) => this.fridge(ev),
+    honk: (ev) => {
+      this.goose ??= this.stretch('honk');
+      this.goose.fire(ev, this.on, this.cast);
+    },
+    fridge: (ev, time) => {
+      this.catering ??= new Catering(this.on, this.cast);
+      this.catering.stage(ev, time);
+    },
     frog: (ev) => this.frog(ev),
   };
 
-  constructor(on: Theatre, outfit: PonyOutfit) {
+  constructor(on: Theatre, outfit: PonyOutfit, cast: CastView) {
+    this.cast = cast;
     this.on = on;
     this.outfit = outfit;
     for (let index = 0; index < 2; index += 1) {
       const ray = new Plasma();
       ray.view.visible = false;
       this.view.addChild(ray.view);
-      this.bolts.push({ ray, left: 0, x: 0, to: { x: 0, y: 0 } });
+      this.bolts.push({ ray, left: 0, to: new Sight() });
     }
   }
 
-  private beans(ev: Fired) {
+  private stretch(id: 'cod' | 'honk') {
+    const arm = new LongArm(this.on, id);
+    this.view.addChild(arm.view);
+    return arm;
+  }
+
+  private blast(ev: Discharge, id: 'beans' | 'sheepish') {
     const { gore, cues, roll } = this.on;
-    gore.spray(-ev.side * 40, -45, GAS, 14, -ev.side);
-    cues.play('beans-squish', roll());
-    cues.play('beans-gas');
+    if (this.outfit.muzzle(id, this.view, this.from)) {
+      gore.spray(
+        this.from.x,
+        this.from.y,
+        id === 'beans' ? GAS : 0xffffff,
+        10,
+        ev.side,
+      );
+    }
+    if (id === 'beans') {
+      cues.play('beans-squish', roll());
+      cues.play('beans-gas');
+    } else {
+      cues.play('sheep-bleat', roll());
+      cues.play('sheep-pop');
+    }
   }
 
-  private sheep(ev: Fired) {
-    const { gore, art, cues, roll } = this.on;
-    const remains = {
-      texture: art.actor('sheep'),
-      x: ev.side * 60,
-      y: -62,
-      width: 80,
-      height: 68,
-      flip: ev.side,
-      blood: 0xc81e2e,
-    };
-    gore.corpse(remains, 'drive', ev.side, 1);
-    gore.spray(ev.side * 50, -60, 0xffffff, 8, ev.side);
-    cues.play('sheep-bleat', roll());
-    cues.play('sheep-pop');
-  }
-
-  private glove(ev: Fired) {
-    const { art, cues, gore } = this.on;
-    const glove = pictureOf(art.get(GLOVE), 74);
-    glove.scale.x *= ev.side;
-    const from = ev.side * 50;
-    this.acts.play(0.3, glove, (k) => {
-      glove.position.set(from + (ev.x - from) * Math.sin(k * Math.PI), -72);
-    });
-    gore.spray(ev.x, -70, 0xffffff, 6, ev.side);
-    cues.play('glove-boing');
-    cues.play('glove-punch');
-  }
-
-  private zap(ev: Fired) {
+  private zap(ev: Discharge) {
     const { cues, gore, roll } = this.on;
     const [a, b] = this.bolts;
     if (!a || !b) return;
     const bolt = a.left <= b.left ? a : b;
     bolt.left = 0.24;
-    bolt.x = ev.x;
-    aim(bolt, this.on.stage.layout.span);
+    bolt.to.mark(ev, this.cast, this.view, this.on.stage.layout.span);
     gore.spray(bolt.to.x, bolt.to.y, 0xbdf4ff, 10, 0);
     cues.play('zap', roll());
   }
 
-  private goose(ev: Fired) {
-    const { art, cues } = this.on;
-    const goose = pictureOf(art.get(GOOSE), 84);
-    goose.scale.x *= ev.side;
-    this.acts.play(0.45, goose, (k) => {
-      const lunge = Math.sin(Math.min(1, k * 1.4) * Math.PI);
-      goose.position.set(ev.side * 30 + (ev.x - ev.side * 30) * lunge, -50);
-      goose.rotation = ev.side * lunge * 0.5;
-    });
-    cues.play('goose');
-    cues.play('goose-honk');
-  }
-
-  /** Something falls from the top of the sky and lands after `delay`. */
-  private drop(texture: Texture, ev: Fired, size: number, landed: () => void) {
-    const sprite = pictureOf(texture, size);
-    const spin = (this.on.roll() - 0.5) * 7;
-    const pose = (k: number) => {
-      sprite.position.set(ev.x, -760 + k * k * (760 - size * 0.45));
-      sprite.rotation = spin * (1 - k);
-    };
-    this.acts.play(Math.max(0.05, ev.delay), sprite, pose, landed);
-  }
-
-  private fridge(ev: Fired) {
-    const { art, arena, cues } = this.on;
-    const texture = art.get(FRIDGE);
-    cues.play('fridge-fall');
-    this.drop(texture, ev, 120, () => {
-      arena.leave(texture, ev.x, 100, 100).rotation = 0.5;
-      cues.play('fridge-land');
-    });
-  }
-
-  private frog(ev: Fired) {
-    const { art, arena, gore, cues, roll } = this.on;
+  private frog(ev: Discharge) {
+    const { art, arena, gore, cues, roll, stage } = this.on;
     const texture = art.frame(WEATHER, 516, 242, 238, 236);
-    this.drop(texture, ev, 64, () => {
-      arena.leave(texture, ev.x, 44, 22);
-      gore.spray(ev.x, -20, 0x7ed321, 12, 0);
-      cues.play('frog', roll());
-    });
+    const sprite = pictureOf(texture, 64);
+    const spin = (roll() - 0.5) * 7;
+    this.acts.play(
+      Math.max(0.05, ev.delay),
+      sprite,
+      (k) => {
+        const back = laneDepth(stage.layout.span, Math.abs(ev.x));
+        sprite.position.set(
+          ev.x - ev.side * back,
+          -760 + k * k * (730 - laneRise(back)),
+        );
+        sprite.rotation = spin * (1 - k);
+      },
+      () => {
+        const back = laneDepth(stage.layout.span, Math.abs(ev.x));
+        const x = ev.x - ev.side * back;
+        arena.leave(texture, x, 44, 22).y -= laneRise(back);
+        gore.spray(x, -20 - laneRise(back), 0x7ed321, 12, 0);
+        cues.play('frog', roll());
+      },
+    );
   }
 
   /** Stages one firing of a machine. */
-  fire(ev: Fired) {
-    this.stagers[ev.id](ev);
+  fire(ev: Discharge, time: number) {
+    this.stagers[ev.id](ev, time);
   }
 
-  private puff(uid: number) {
+  private puff(missile: Missile) {
     const cloud = pictureOf(this.on.art.get(CLOUD), 120);
     cloud.alpha = 0.9;
     this.view.addChild(cloud);
-    this.clouds.set(uid, cloud);
-    return cloud;
+    const puff = { cloud, from: departure(this.outfit, this.view, missile) };
+    this.clouds.set(missile.uid, puff);
+    return puff;
   }
 
   /** Leaves a wisp behind a rolling cloud. */
@@ -185,9 +172,10 @@ export class Gizmos {
   }
 
   private rollGas(missile: Missile, dt: number) {
-    const cloud = this.clouds.get(missile.uid) ?? this.puff(missile.uid);
+    const { cloud, from } = this.clouds.get(missile.uid) ?? this.puff(missile);
     const bob = Math.sin(this.clock * 9 + missile.uid) * 6;
-    cloud.position.set(missile.side * missile.d, -56 + bob);
+    const k = trajectory(cloud, from, missile, this.on.stage.layout.span, bob);
+    cloud.scale.set((35 + 85 * k) / cloud.texture.orig.height);
     if (this.dispersed) return;
     this.rolling.add(missile.uid);
     cloud.rotation += dt * 2.6 * missile.side;
@@ -199,14 +187,23 @@ export class Gizmos {
     // then ignore the frozen missiles while the remaining smoke fades.
     if (this.dispersed && s.phase === 'dead') return;
     this.dispersed = s.phase === 'dead';
-    const live = this.rolling;
-    live.clear();
-    for (const missile of s.missiles) {
-      if (missile.kind !== 'gas') continue;
-      this.rollGas(missile, dt);
+    this.rolling.clear();
+    let index = 0;
+    for (const m of s.missiles) {
+      if (m.kind === 'gas') this.rollGas(m, dt);
+      if (m.cause !== 'gadget' || m.kind !== 'drive' || this.dispersed)
+        continue;
+      const ewe = (this.flock[index] ??= new Ewe(this.on.art, this.view));
+      ewe.launch(this.outfit, this.view, m, this.on.stage.layout.span);
+      index++;
     }
-    for (const [uid, cloud] of this.clouds) {
-      if (live.has(uid)) continue;
+    for (; index < this.flock.length; index++) this.flock[index]?.park();
+    this.fadeTrails();
+  }
+
+  private fadeTrails() {
+    for (const [uid, { cloud }] of this.clouds) {
+      if (this.rolling.has(uid)) continue;
       this.clouds.delete(uid);
       const base = cloud.scale.x;
       this.acts.play(0.35, cloud, (k) => {
@@ -221,16 +218,29 @@ export class Gizmos {
     this.clock += dt;
     this.acts.update(dt);
     this.rollClouds(s, dt);
+    this.catering?.update(s, dt);
+    if (s.phase === 'dead') {
+      this.goose?.clear();
+      this.glove?.clear();
+    } else {
+      this.goose?.update(this.outfit, this.cast, dt);
+      this.glove?.update(this.outfit, this.cast, dt);
+    }
+    this.arcBolts(s.phase === 'dead', dt);
+  }
+
+  private arcBolts(stop: boolean, dt: number) {
     let wired = false;
     for (const bolt of this.bolts) {
       if (bolt.left <= 0) continue;
-      bolt.left = s.phase === 'dead' ? 0 : Math.max(0, bolt.left - dt);
-      if (bolt.left > 0) wired ||= this.outfit.coilTip(this.view, this.from);
+      bolt.left = stop ? 0 : Math.max(0, bolt.left - dt);
+      if (bolt.left > 0)
+        wired ||= this.outfit.muzzle('coil', this.view, this.from);
       if (!wired || bolt.left <= 0) {
         bolt.ray.view.visible = false;
         continue;
       }
-      aim(bolt, this.on.stage.layout.span);
+      bolt.to.follow(this.cast, this.view);
       const power = Math.min(1, bolt.left / 0.085);
       bolt.ray.draw(this.from, bolt.to, 46, this.clock, power, 1, 1);
     }
@@ -239,7 +249,11 @@ export class Gizmos {
   /** Clears the air between levels. */
   clear() {
     this.acts.clear();
-    for (const cloud of this.clouds.values()) cloud.destroy();
+    this.catering?.clear();
+    this.goose?.clear();
+    this.glove?.clear();
+    for (const ewe of this.flock) ewe.park();
+    for (const { cloud } of this.clouds.values()) cloud.destroy();
     this.clouds.clear();
     this.rolling.clear();
     this.dispersed = false;

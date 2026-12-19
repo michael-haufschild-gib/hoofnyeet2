@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { perkDef } from '../sim/gear/perks';
 import { isGadget } from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
+import { PrizePicture } from './fury-demo';
 import { FuryNews } from './fury-feats';
 import './paper/wallet.css';
 import './paper/prizes.css';
@@ -101,6 +102,7 @@ function Bribe({
 /** The reward for a dead boss: take one perk or pay to see others. */
 export function FuryPerks(props: PerksProps) {
   const { offer, held, onPick, rank, news } = props;
+  const opening = rank?.level === 1 && props.rerolls === 0;
   const counter = useRef<HTMLElement>(null);
   useLayoutEffect(() => counter.current?.focus({ preventScroll: true }), []);
   return (
@@ -116,7 +118,11 @@ export function FuryPerks(props: PerksProps) {
           <h2>Loot the corpse</h2>
           <p>Pick one. Keep it for this run.</p>
         </header>
-        <div className="fury-perk-row" key={props.rerolls}>
+        <div
+          className="fury-perk-row"
+          key={props.rerolls}
+          data-opening={opening}
+        >
           {offer.map((perk, index) => {
             const tag = tagFor(perk, held[index] ?? 0);
             return (
@@ -127,12 +133,7 @@ export function FuryPerks(props: PerksProps) {
                 onClick={() => onPick(index)}
               >
                 <span className="fury-prize-art">
-                  <img
-                    src={'/arcade/gear/' + perk.id + '.webp'}
-                    alt=""
-                    width={96}
-                    height={96}
-                  />
+                  <PrizePicture perk={perk.id} opening={opening} />
                   {tag && <em>{tag}</em>}
                 </span>
                 <strong>{perk.name}</strong>

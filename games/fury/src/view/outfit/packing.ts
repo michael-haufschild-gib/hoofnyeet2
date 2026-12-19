@@ -6,6 +6,7 @@ export type OutfitPage =
   | 'farrier'
   | 'tack'
   | 'saddlebag'
+  | 'coldcase'
   | 'sidecar';
 
 const SHOES = [
@@ -81,6 +82,7 @@ export function outfitPages(perks: readonly PerkId[]) {
   for (const id of perks) {
     const page = onFoot(id) ? 'farrier' : FITTINGS[id][0];
     pages.add(page);
+    if (id === 'fridge') pages.add('coldcase');
     if (page === 'saddlebag') pages.add('tack');
   }
   return pages;

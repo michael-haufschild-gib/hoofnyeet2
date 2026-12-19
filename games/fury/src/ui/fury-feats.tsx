@@ -1,7 +1,12 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FEATS, featsNamed } from '../sim/gear/feats';
 import { bestGrade, gradeId, SOUVENIRS, souvenirsIn } from '../sim/gear/tour';
 import { REALMS, realmName, type RealmId } from '../sim/content/realms';
+import type { Venue } from '../sim/content/venues';
+import { TitleGlyph } from './fury-title-art';
 import './fury-tour.css';
+import './paper/ledger.css';
+import './paper/passport.css';
 import './paper/news.css';
 
 function Souvenir({ realm }: { realm: RealmId }) {
@@ -48,86 +53,176 @@ export function FuryNews({ news }: { news: readonly string[] }) {
   );
 }
 
-/** The best rank ever earned in a world, stamped on its passport page. */
-function Grade({
-  earned,
-  realm,
-}: {
+interface Shelf {
   earned: readonly string[];
-  realm: RealmId;
-}) {
-  const best = bestGrade(earned, realm);
-  if (!best) return null;
-  return <i className={'fury-grade fury-grade-' + best}>{best}</i>;
 }
 
-/** The passport: a view of every world, with its souvenir once it is won. */
-function Passport({ earned }: { earned: readonly string[] }) {
-  const won = souvenirsIn(earned);
+function Offences({ earned }: Shelf) {
   return (
-    <ul className="fury-passport">
-      {REALMS.map((realm) => (
-        <li
-          key={realm.id}
-          className={won.includes(realm.id) ? 'fury-stamped' : ''}
-        >
-          <img
-            src={'/arcade/cards/' + realm.id + '.webp'}
-            alt=""
-            width={420}
-            height={280}
-            loading="lazy"
-          />
-          {won.includes(realm.id) && <Souvenir realm={realm.id} />}
-          <Grade earned={earned} realm={realm.id} />
-          <b>{realmName(realm.id)}</b>
-        </li>
-      ))}
+    <ul className="fury-feats" aria-label="Offences">
+      {FEATS.map((feat) => {
+        const done = earned.includes(feat.id);
+        return (
+          <li key={feat.id} data-earned={done}>
+            <span className="fury-prior">
+              <i className={'fury-feat-icon fury-feat-' + feat.cell} />
+              <TitleGlyph name={done ? 'check' : 'lock'} />
+            </span>
+            <div>
+              <h3>{feat.name}</h3>
+              <p>{feat.blurb}</p>
+              <span className="fury-sr">
+                {done ? 'On record' : 'Not earned'}
+              </span>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-interface SheetProps {
-  earned: readonly string[];
-  onClose: () => void;
-}
-
-/** The whole rap sheet: what has been done, and what is still to do. */
-export function FuryFeats({ earned, onClose }: SheetProps) {
-  const done = FEATS.filter((feat) => earned.includes(feat.id)).length;
+/** The passport records each world's best grade independently of its souvenir. */
+function Passport({ earned }: Shelf) {
+  const won = souvenirsIn(earned);
   const aces = REALMS.filter((realm) =>
     earned.includes(gradeId(realm.id, 'S')),
   ).length;
   return (
-    <section className="fury-veil fury-sheet" aria-label="Rap sheet">
-      <h2>Rap sheet</h2>
-      <p>
-        {done} of {FEATS.length} offences on record &bull;{' '}
-        {souvenirsIn(earned).length} of {REALMS.length} souvenirs &bull; {aces}{' '}
-        of {REALMS.length} worlds at rank S
+    <>
+      <p className="fury-honours">
+        <b>
+          {aces} of {REALMS.length} worlds at rank S
+        </b>
+        Yeet a boss to steal a souvenir.
       </p>
-      <Passport earned={earned} />
-      <ul className="fury-feats">
-        {FEATS.map((feat) => (
-          <li
-            key={feat.id}
-            className={earned.includes(feat.id) ? 'fury-feat-done' : ''}
-          >
-            <i className={'fury-feat-icon fury-feat-' + feat.cell} />
-            <b>{feat.name}</b>
-            <span>{feat.blurb}</span>
-          </li>
-        ))}
+      <ul className="fury-passport" aria-label="Souvenirs">
+        {REALMS.map(({ id }) => {
+          const grade = bestGrade(earned, id);
+          const collected = won.includes(id);
+          return (
+            <li key={id} data-earned={collected}>
+              <div className="fury-stamp">
+                <img
+                  src={'/arcade/cards/' + id + '.webp'}
+                  alt=""
+                  width={420}
+                  height={280}
+                  loading="lazy"
+                />
+                {collected && <Souvenir realm={id} />}
+                {grade ? (
+                  <span className="fury-grade" data-grade={grade}>
+                    <span className="fury-sr">Best rank </span>
+                    {grade}
+                  </span>
+                ) : (
+                  <TitleGlyph name="lock" />
+                )}
+              </div>
+              <h3>{realmName(id)}</h3>
+              <span className="fury-sr">
+                {collected ? 'Souvenir collected' : 'No souvenir yet'}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <button type="button" className="fury-button" onClick={onClose}>
-        Back
-      </button>
-    </section>
+    </>
+  );
+}
+
+function Suspect({ done }: { done: number }) {
+  const record =
+    done === 0 ? 'innocent' : done === FEATS.length ? 'wanted' : 'repeat';
+  const charge = {
+    innocent: 'No priors. Yet.',
+    repeat: 'Armed and hoofed.',
+    wanted: 'Arrest on sight.',
+  };
+  return (
+    <div className="fury-suspect" data-record={record}>
+      <i aria-hidden="true" />
+      <div>
+        <h2>Rap sheet</h2>
+        <p>{charge[record]}</p>
+      </div>
+    </div>
+  );
+}
+
+interface SheetProps extends Shelf {
+  onClose: () => void;
+}
+
+/** Open the case file over the stopped projector. Escape and Back restore the original trigger. */
+export function FuryFeats({ earned, onClose }: SheetProps) {
+  const [page, setPage] = useState<'Offences' | 'Souvenirs'>('Souvenirs');
+  const sheet = useRef<HTMLDialogElement>(null);
+  const done = featsNamed(earned).length;
+  useLayoutEffect(() => {
+    const node = sheet.current;
+    node?.showModal();
+    return () => node?.close();
+  }, []);
+  useLayoutEffect(() => {
+    if (sheet.current) sheet.current.scrollTop = 0;
+  }, [page]);
+  return (
+    <dialog
+      className="fury-sheet"
+      ref={sheet}
+      aria-label="Rap sheet"
+      onCancel={onClose}
+    >
+      <header>
+        <div className="fury-docket">
+          <Suspect done={done} />
+          <button
+            type="button"
+            className="fury-button fury-play"
+            onClick={onClose}
+          >
+            Back
+          </button>
+          <fieldset aria-label="Records">
+            <button
+              type="button"
+              aria-pressed={page === 'Souvenirs'}
+              onClick={() => setPage('Souvenirs')}
+            >
+              Souvenirs{' '}
+              <b>
+                {souvenirsIn(earned).length}/{REALMS.length}
+              </b>
+            </button>
+            <button
+              type="button"
+              aria-pressed={page === 'Offences'}
+              onClick={() => setPage('Offences')}
+            >
+              Offences{' '}
+              <b>
+                {done}/{FEATS.length}
+              </b>
+            </button>
+          </fieldset>
+        </div>
+      </header>
+      <div className="fury-ledger" key={page}>
+        {page === 'Offences' ? (
+          <Offences earned={earned} />
+        ) : (
+          <Passport earned={earned} />
+        )}
+      </div>
+    </dialog>
   );
 }
 
 /** A postcard from wherever the run in progress has got to. */
-export function FuryPostcard({ realm }: { realm: RealmId }) {
+export function FuryPostcard({ venue }: { venue: Venue }) {
+  const realm = venue.id;
   return (
     <figure className="fury-postcard">
       <img
@@ -146,7 +241,7 @@ export function FuryPostcard({ realm }: { realm: RealmId }) {
       />
       <figcaption>
         Next stop
-        <b>{realmName(realm)}</b>
+        <b>{venue.title}</b>
       </figcaption>
     </figure>
   );

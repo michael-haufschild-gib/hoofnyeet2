@@ -10,6 +10,15 @@ import { onFoot, type Fitting } from './packing';
 import { Pannier } from './pannier';
 import { Pin, type Dressed } from './pins';
 
+// UV landmarks in each 144-pixel cell, before a pin's anchor, mirror or recoil.
+const TERMINALS = {
+  coil: [73.5, 19.5],
+  beans: [18, 71],
+  sheepish: [24, 56],
+  cod: [132, 58],
+  honk: [121, 36],
+} as const;
+
 function mount(drawn: Container, name: 'tail' | 'torso') {
   const parent = drawn.getChildByLabel(name);
   if (!parent) throw new RangeError('Missing pony joint ' + name);
@@ -86,13 +95,14 @@ export class PonyOutfit {
     return cap ? 19 - 30 * cap.view.scale.y : 0;
   }
 
-  /** The silver terminal in the sidecar cell, after this frame's turn and recoil. @hot */
-  coilTip(layer: Container, out: PointData) {
-    const plate = this.worn.coil?.part;
+  /** The discharge point on the live piece after this frame's turn and recoil. @hot */
+  muzzle(id: keyof typeof TERMINALS, layer: Container, out: PointData) {
+    const plate = id === 'beans' ? this.guns?.nozzle : this.worn[id]?.part;
     if (!plate) return false;
     const { width, height } = plate.texture.orig;
-    out.x = (73.5 / 144 - plate.anchor.x) * width;
-    out.y = (19.5 / 144 - plate.anchor.y) * height;
+    const point = TERMINALS[id];
+    out.x = (point[0] / 144 - plate.anchor.x) * width;
+    out.y = (point[1] / 144 - plate.anchor.y) * height;
     layer.toLocal(out, plate, out);
     return true;
   }

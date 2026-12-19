@@ -1,7 +1,7 @@
-import type { Container } from 'pixi.js';
+import type { Container, PointData } from 'pixi.js';
 import { shoveDone } from '../sim/combat/paths';
 import { plusOneAt } from '../sim/content/realms';
-import type { Enemy, FuryEvent, FuryState } from '../sim/types/types';
+import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { type HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
@@ -280,6 +280,17 @@ export class CastView {
   where(uid: number) {
     const member = this.members.get(uid);
     return member ? { x: member.x, y: member.y, h: member.def.h } : null;
+  }
+
+  /** Locate the same painted joint as a kick while the weapon tracks it. */
+  target(uid: number, side: Side, layer: Container, out: PointData) {
+    const member = this.members.get(uid);
+    if (!member) return false;
+    const local = member.flank(side);
+    out.x = local.x + member.sprite.pivot.x;
+    out.y = local.y + member.sprite.pivot.y;
+    layer.toLocal(out, member.sprite, out);
+    return true;
   }
 
   /** Bosses reach their mark long before the corresponding airborne path lands. @hot */

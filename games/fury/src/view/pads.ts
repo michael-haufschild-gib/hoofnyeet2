@@ -217,8 +217,10 @@ export class Pads {
 
   /** Settle the springs, update the special bank and read both approaches. */
   update(s: FuryState, layout: Layout, cast: CastView, dt: number) {
+    this.view.visible = s.phase !== 'dead';
     this.marks.clear();
     this.arrows.clear();
+    if (!this.view.visible) return;
     const reach = REACH * s.mods.reach * (rampage(s) ? 1.5 : 1);
     for (const side of [-1, 1] as const) {
       const leg = this.legs[side];

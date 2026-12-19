@@ -1,0 +1,323 @@
+.fury-demo {
+  --turn: 0s;
+  position: relative;
+  width: min(100%, 33vh, 14rem);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fury-demo svg {
+  width: 100%;
+}
+
+.fury-demo img {
+  position: absolute;
+  width: 34%;
+  height: auto;
+  top: 2%;
+  left: 3%;
+  transform: rotate(-9deg);
+}
+
+.fury-demo[data-act='rubber'] {
+  --turn: 0.59s;
+}
+
+.fury-demo[data-act='frog'] {
+  --turn: 1.21s;
+}
+
+.fury-demo[data-act='frog'] img {
+  top: 7%;
+  width: 40%;
+  left: 29%;
+  transform: rotate(7deg);
+  animation-name: fury-heavy-frog;
+}
+
+.fury-demo[data-act='frog'] img + img {
+  left: 66%;
+  top: 38%;
+  width: 24%;
+  transform: rotate(-17deg);
+  animation-name: fury-little-frog;
+}
+
+.fury-demo svg [class],
+.fury-demo img {
+  animation-duration: 3.85s;
+  animation-iteration-count: infinite;
+  animation-fill-mode: backwards;
+  animation-delay: var(--turn);
+  animation-timing-function: linear;
+}
+
+.fury-first-pin {
+  animation-name: fury-first-hit;
+  transform: rotate(-18deg);
+}
+
+.fury-last-pin {
+  animation-name: fury-follow;
+}
+
+.fury-bowler {
+  animation-name: fury-roll;
+  transform: rotate(-78deg);
+}
+
+@keyframes fury-roll {
+  0%,
+  6% {
+    transform: translateX(3px) rotate(-28deg);
+  }
+  11% {
+    transform: translateX(9px) rotate(-4deg);
+  }
+  29% {
+    transform: translateX(-178px) rotate(-445deg);
+  }
+  30% {
+    transform: translate(-178px, -116px);
+  }
+  31% {
+    transform: translate(68px, -116px);
+  }
+  32%,
+  47% {
+    transform: translateX(68px) rotate(46deg);
+  }
+  55% {
+    transform: translateX(-4px) rotate(-54deg);
+  }
+  61%,
+  100% {
+    transform: translateX(3px) rotate(-28deg);
+  }
+}
+
+@keyframes fury-first-hit {
+  0%,
+  14% {
+    transform: none;
+  }
+  17% {
+    transform: translate(17px, -4px) rotate(39deg);
+  }
+  24% {
+    transform: translate(32px, -45px) rotate(199deg);
+  }
+  29% {
+    transform: translate(32px, -49px) rotate(272deg);
+  }
+  38% {
+    transform: translate(4px, -1px) rotate(340deg);
+  }
+  43% {
+    transform: translate(-4px, -9px) rotate(368deg);
+  }
+  49%,
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fury-follow {
+  0%,
+  19% {
+    transform: none;
+  }
+  23% {
+    transform: translate(7px, -4px) rotate(68deg);
+  }
+  34% {
+    transform: translate(7px, -52px) rotate(231deg);
+  }
+  44% {
+    transform: translate(3px, -1px) rotate(344deg);
+  }
+  49% {
+    transform: translate(-3px, -12px) rotate(374deg);
+  }
+  55%,
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.fury-rebound-pin {
+  animation-name: fury-second-hit;
+}
+
+.fury-rebound {
+  animation-name: fury-twang;
+  transform: rotate(54deg);
+}
+
+@keyframes fury-twang {
+  0%,
+  5% {
+    transform: translate(-32px, -22px) rotate(-5deg);
+  }
+  14% {
+    transform: translate(3px, -10px) rotate(119deg);
+  }
+  17% {
+    transform: translate(9px, 4px) rotate(171deg) scaleY(0.63);
+  }
+  25% {
+    transform: translate(-8px, 31px) rotate(71deg);
+  }
+  35% {
+    transform: translate(-103px, 32px) rotate(-126deg);
+  }
+  44% {
+    transform: translate(-103px, 32px) rotate(-96deg);
+  }
+  53% {
+    transform: translate(-58px, -14px) rotate(-34deg);
+  }
+  60%,
+  100% {
+    transform: translate(-32px, -22px) rotate(-5deg);
+  }
+}
+
+@keyframes fury-second-hit {
+  0%,
+  23% {
+    transform: none;
+  }
+  30% {
+    transform: translate(-29px, -12px) rotate(-73deg);
+  }
+  36% {
+    transform: translate(-48px, -28px) rotate(-154deg);
+  }
+  43% {
+    transform: translate(-49px, -23px) rotate(-218deg);
+  }
+  55% {
+    transform: translate(-7px, -2px) rotate(-344deg);
+  }
+  61%,
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+.fury-flattened {
+  transform-origin: 0 19px;
+  transform: scale(1.3, 0.65);
+  animation-name: fury-pancake;
+}
+
+.fury-frog-burst {
+  animation-name: fury-jam;
+}
+
+@keyframes fury-heavy-frog {
+  0%,
+  6% {
+    transform: translateY(-8%) rotate(-8deg);
+  }
+  12% {
+    transform: translateY(1%) rotate(4deg);
+  }
+  16% {
+    transform: translateY(25%) rotate(1deg);
+  }
+  19% {
+    transform: translateY(37%) rotate(-7deg);
+  }
+  24% {
+    transform: translateY(14%) rotate(-4deg);
+  }
+  31% {
+    transform: translateY(37%) rotate(8deg);
+  }
+  39% {
+    transform: translateY(38%) rotate(-6deg);
+  }
+  47% {
+    transform: translateY(-9%) rotate(-19deg);
+  }
+  56%,
+  100% {
+    transform: translateY(-8%) rotate(-8deg);
+  }
+}
+
+@keyframes fury-little-frog {
+  0%,
+  11% {
+    transform: translate(-7%, -82%) rotate(20deg);
+  }
+  17% {
+    transform: translate(-9%, -54%) rotate(-6deg);
+  }
+  20% {
+    transform: translate(-9%, 12%) rotate(41deg);
+  }
+  25% {
+    transform: translate(16%, -34%) rotate(123deg);
+  }
+  34% {
+    transform: translate(13%, 59%) rotate(310deg);
+  }
+  40% {
+    transform: translate(-11%, 54%) rotate(370deg);
+  }
+  54%,
+  100% {
+    transform: translate(-7%, -82%) rotate(380deg);
+  }
+}
+
+@keyframes fury-pancake {
+  0%,
+  12% {
+    transform: none;
+  }
+  19%,
+  39% {
+    transform: scale(1.9, 0.23);
+  }
+  46% {
+    transform: scale(0.77, 1.03) rotate(-8deg);
+  }
+  49%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes fury-jam {
+  0%,
+  14%,
+  34%,
+  100% {
+    transform: scale(0);
+  }
+  19% {
+    transform: scale(1);
+  }
+  25% {
+    transform: translateY(4px) scale(0.87, 0.37);
+  }
+}
+
+@media (max-width: 649px), (max-height: 520px) {
+  .fury-perk-row[data-opening='true'] .fury-perk {
+    grid-template-columns: max(var(--portrait), min(26vw, 27vh, 9rem)) minmax(
+        0,
+        1fr
+      );
+  }
+
+  .fury-prize-art .fury-demo + em {
+    position: static;
+    transform: rotate(-2deg);
+    margin-bottom: 0.32em;
+  }
+}

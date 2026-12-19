@@ -1,70 +1,8 @@
-.fury-veil.fury-sheet {
-  justify-content: safe center;
-  overflow: hidden auto;
-  background:
-    linear-gradient(rgb(18 10 18 / 62%), rgb(18 10 18 / 92%)),
-    url('/art/countryside.webp') center / cover;
-}
-
-.fury-sheet > * {
-  flex: none;
-}
-
-.fury-sheet .fury-button {
-  position: sticky;
-  bottom: 0.4rem;
-}
-
-.fury-feats {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 0.5rem;
-  width: min(64rem, 100%);
-}
-
-.fury-feats li {
-  display: grid;
-  grid-template-columns: 2.6rem 1fr;
-  column-gap: 0.6rem;
-  align-items: center;
-  padding: 0.4rem 0.6rem;
-  border: 3px solid #1c0a14;
-  border-radius: 0.9rem;
-  background: rgb(255 247 236 / 12%);
-  text-align: left;
-  opacity: 0.55;
-}
-
-.fury-feats li.fury-feat-done {
-  background: #fff7ec;
-  color: #1c0a14;
-  opacity: 1;
-}
-
-.fury-feats b {
-  font-family: var(--display);
-  font-size: 1.05rem;
-  font-weight: 400;
-}
-
-.fury-feats span {
-  grid-column: 2;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
 .fury-feat-icon {
   grid-row: span 2;
   width: 2.6rem;
   height: 2.6rem;
   background: url('/arcade/arcade-icons.webp') no-repeat 0 0 / 300% 300%;
-}
-
-.fury-feats li:not(.fury-feat-done) .fury-feat-icon {
-  filter: grayscale(1) brightness(0.6);
 }
 
 .fury-feat-1 {
@@ -99,117 +37,15 @@
   background-position: 100% 100%;
 }
 
-.fury-passport {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 0.4rem;
-  width: min(64rem, 100%);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fury-passport li {
-  position: relative;
-  overflow: hidden;
-  border: 3px solid #1c0a14;
-  border-radius: 0.7rem;
-  background: #1c0a14;
-  line-height: 0;
-}
-
-.fury-passport li > img:first-child {
-  width: 100%;
-  height: auto;
-  filter: grayscale(1) brightness(0.45);
-}
-
-.fury-passport li.fury-stamped > img:first-child {
-  filter: none;
-}
-
-.fury-passport b {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 0.9rem 0.2rem 0.25rem;
-  background: linear-gradient(transparent, rgb(18 10 18 / 88%));
-  font-family: var(--display);
-  font-size: 0.72rem;
-  font-weight: 400;
-  line-height: 1.05;
-  opacity: 0.6;
-}
-
-.fury-passport li.fury-stamped b {
-  color: #ffe066;
-  opacity: 1;
-}
-
-.fury-passport .fury-souvenir {
-  position: absolute;
-  top: 4%;
-  right: 4%;
-  width: 34%;
-  height: auto;
-  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 45%));
-  transform: rotate(9deg);
-}
-
-.fury-grade {
-  position: absolute;
-  top: 5%;
-  left: 4%;
-  display: grid;
-  place-items: center;
-  width: 1.7rem;
-  height: 1.7rem;
-  border: 2px solid #1c0a14;
-  border-radius: 50%;
-  background: #b9a9b4;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 45%);
-  color: #1c0a14;
-  font-family: var(--display);
-  font-size: 1rem;
-  font-style: normal;
-  line-height: 1;
-  transform: rotate(-8deg);
-}
-
-.fury-grade-B {
-  background: #e0975a;
-}
-
-.fury-grade-A {
-  background: #f1eef5;
-}
-
-.fury-grade-S {
-  background: #ffd23f;
-  box-shadow:
-    0 2px 0 rgb(0 0 0 / 45%),
-    0 0 10px #ffd23f;
-}
-
-@media (orientation: portrait) {
-  .fury-passport {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
 .fury-postcard {
   position: absolute;
-  top: 50%;
-  right: max(1.5vw, calc(50% - 39rem));
-  width: min(17rem, 24vw);
   margin: 0;
-  padding: 0.45rem 0.45rem 0.3rem;
   border-radius: 0.3rem;
   background: #fff7ec;
   box-shadow: 0 8px 0 rgb(0 0 0 / 35%);
   color: #1c0a14;
   line-height: 0;
   pointer-events: none;
-  transform: translateY(-50%) rotate(5deg);
 }
 
 .fury-postcard-view {
@@ -243,20 +79,7 @@
   text-transform: none;
 }
 
-@media (orientation: portrait) {
-  .fury-postcard {
-    top: auto;
-    right: auto;
-    bottom: 1.2vh;
-    left: 0.6rem;
-    width: min(9.5rem, 38vw, 19vh);
-    transform: rotate(-4deg);
-  }
-}
-
-@media (orientation: portrait) and (max-height: 700px),
-  (orientation: landscape) and (max-height: 520px),
-  (orientation: landscape) and (max-width: 900px) {
+@media (max-height: 520px), (max-width: 900px) {
   .fury-postcard {
     display: none;
   }

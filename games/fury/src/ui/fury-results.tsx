@@ -1,4 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import { coatAt } from '../content/coats';
 import { venueAt } from '../sim/content/venues';
 import { actorDef } from '../sim/content/roster';
@@ -12,6 +17,7 @@ import './paper/coroner.css';
 import './paper/results.css';
 
 interface ResultsProps {
+  stage: 'again' | 'report';
   state: FuryState;
   save: FurySave;
   fresh: boolean;
@@ -69,12 +75,16 @@ function Hoofprint() {
   );
 }
 
+function culprit({ killer }: FuryState) {
+  return 'Killed by ' + (killer ? actorDef(killer).name : 'bad luck') + '.';
+}
+
 function Verdict({
   state,
   fresh,
   daily,
 }: Pick<ResultsProps, 'state' | 'fresh' | 'daily'>) {
-  const { tally, stop, killer } = state;
+  const { tally, stop } = state;
   const where = venueAt(state.route, stop).title;
   const fate = FATES[(tally.deaths + stop) % FATES.length];
   return (
@@ -94,7 +104,7 @@ function Verdict({
             {daily && 'Daily · '}Level {stop + 1} · {where}
           </p>
           <h2>{fresh ? 'New record!' : fate}</h2>
-          <p>Killed by {killer ? actorDef(killer).name : 'bad luck'}.</p>
+          <p>{culprit(state)}</p>
         </div>
       </div>
       <p className="fury-note">
@@ -127,8 +137,58 @@ function Findings({ state, save }: Pick<ResultsProps, 'state' | 'save'>) {
   );
 }
 
-/** Keep the two exits in reach even when the whole coroner's report needs to scroll. */
+type Contact = 'pointer' | 'space' | null;
+
+function guardKey(event: KeyboardEvent, down: RefObject<Contact>) {
+  if (event.key !== ' ' && event.key !== 'Enter') return;
+  if (event.type === 'keydown') {
+    if (event.repeat) event.preventDefault();
+    else if (event.key === ' ') down.current = 'space';
+    return;
+  }
+  if (event.key !== ' ') return;
+  if (down.current !== 'space') event.preventDefault();
+  down.current = null;
+}
+
+/** Ignore a held Enter, a Space that started on the arena and old pointer releases.
+ * Assistive technology can still send a click with no pointer sequence. */
+function Retry({ state, onAgain }: Pick<ResultsProps, 'state' | 'onAgain'>) {
+  const button = useRef<HTMLButtonElement>(null);
+  const down = useRef<Contact>(null);
+  const taken = useRef(false);
+  useLayoutEffect(() => button.current?.focus({ preventScroll: true }), []);
+  return (
+    <button
+      type="button"
+      className="fury-button fury-play"
+      ref={button}
+      onPointerDown={(event) => {
+        if (event.button === 0) down.current = 'pointer';
+      }}
+      onPointerCancel={() => {
+        down.current = null;
+      }}
+      onKeyDown={(event) => guardKey(event, down)}
+      onKeyUp={(event) => guardKey(event, down)}
+      onClick={(event) => {
+        if (taken.current || (event.detail > 0 && down.current !== 'pointer'))
+          return;
+        taken.current = true;
+        onAgain();
+      }}
+    >
+      <TitleGlyph name="play" />
+      <span>
+        Again<small>level {state.stop + 1}, perks and all</small>
+      </span>
+    </button>
+  );
+}
+
+/** Keep the same retry button under the thumb as the coroner arrives. */
 export function FuryResults({
+  stage,
   state,
   save,
   fresh,
@@ -136,33 +196,40 @@ export function FuryResults({
   onAgain,
   onTitle,
 }: ResultsProps) {
-  const again = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => again.current?.focus({ preventScroll: true }), []);
+  const report = stage === 'report';
   return (
-    <section className="fury-veil fury-results" aria-label="Results">
+    <section
+      className="fury-veil fury-results"
+      data-stage={stage}
+      aria-label={report ? 'Results' : 'Rematch'}
+    >
       <div className="fury-autopsy" data-record={fresh}>
-        <section className="fury-findings" aria-label="Coroner’s report">
-          <Hoofprint />
-          <div className="fury-report">
-            <Verdict state={state} fresh={fresh} daily={daily} />
-            <Findings state={state} save={save} />
-          </div>
-        </section>
+        {report ? (
+          <section className="fury-findings" aria-label="Coroner’s report">
+            <Hoofprint />
+            <div className="fury-report">
+              <Verdict state={state} fresh={fresh} daily={daily} />
+              <Findings state={state} save={save} />
+            </div>
+          </section>
+        ) : (
+          <p className="fury-culprit">
+            <TitleGlyph name="skull" />
+            {culprit(state)}
+          </p>
+        )}
         <div className="fury-repeat">
-          <button
-            type="button"
-            className="fury-button fury-play"
-            onClick={onAgain}
-            ref={again}
-          >
-            <TitleGlyph name="play" />
-            <span>
-              Again<small>level {state.stop + 1}, perks and all</small>
+          <Retry state={state} onAgain={onAgain} />
+          {report ? (
+            <button type="button" className="fury-button" onClick={onTitle}>
+              Title
+            </button>
+          ) : (
+            <span className="fury-stub">
+              <small>Score</small>
+              {state.tally.score.toLocaleString('en-US')}
             </span>
-          </button>
-          <button type="button" className="fury-button" onClick={onTitle}>
-            Title
-          </button>
+          )}
         </div>
       </div>
     </section>

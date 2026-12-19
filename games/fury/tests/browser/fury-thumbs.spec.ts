@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { rampage } from '../../src/sim/combat/slay';
 import { trickAfter } from '../../src/sim/gear/tricks';
 import { createFury } from '../../src/sim/sim';
-import { perfectBot, recordFury } from '../support/fury-bot';
+import { perfectBot, recordFury, type Recording } from '../support/fury-bot';
 import {
   furyState,
   runPlaying,
@@ -70,6 +70,13 @@ interface Painted {
   getBounds(): { left: number; right: number };
 }
 
+function tapsIn(recording: Recording) {
+  const taps: SeekTaps = [];
+  for (const [tick, action] of recording.inputs)
+    if (action === 'L' || action === 'R') taps.push([tick, action]);
+  return taps;
+}
+
 test('two clean kicks cue JACKHAMMER with an ink arrow over the same thumb without measuring a fallback font', async ({
   context,
   page,
@@ -81,9 +88,6 @@ test('two clean kicks cue JACKHAMMER with an ink arrow over the same thumb witho
     (s) => !rampage(s) && trickAfter(s.tape, -1) === 'jackhammer',
     3800,
   );
-  const taps: SeekTaps = [];
-  for (const [tick, action] of run.inputs)
-    if (action === 'L' || action === 'R') taps.push([tick, action]);
   await prepare(context, {
     save: { tutorialDone: true },
     boot: { hold: true, seed },
@@ -105,7 +109,7 @@ test('two clean kicks cue JACKHAMMER with an ink arrow over the same thumb witho
   });
   await page.goto('/');
   await startRun(page);
-  await seekTick(page, run.end, taps);
+  await seekTick(page, run.end, tapsIn(run));
   const result = await page.evaluate(() => {
     const hosts = Reflect.get(window, '__renderers') as {
       lastObjectRendered: Painted;
@@ -170,6 +174,8 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
+  const perks = [...run.perks, 'fridge', 'sheepish', 'frog'];
+  expect((await furyState(page)).perks).toEqual(perks);
   await seekTick(page, 4_500);
   const report = page.getByRole('region', { name: 'Results' });
   const findings = report.getByRole('region', { name: 'Coroner’s report' });
@@ -204,7 +210,7 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   await runPlaying(page);
   const retry = await furyState(page);
   expect(retry.stop).toBe(run.stop);
-  expect(retry.perks).toEqual(run.perks);
+  expect(retry.perks).toEqual(perks);
   expect(retry.tally.score).toBe(run.tally.score);
   await seekTick(page, 4_500);
   await title.tap();
@@ -227,16 +233,13 @@ test('a four choice ticket shows the wallet through a paid bribe, then banks the
     (s) => s.phase === 'pick',
     5000,
   );
-  const taps: SeekTaps = [];
-  for (const [tick, action] of recording.inputs)
-    if (action === 'L' || action === 'R') taps.push([tick, action]);
   await prepare(context, {
     save: { run, tutorialDone: true },
     boot: { hold: true },
   });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
-  await seekTick(page, recording.end, taps);
+  await seekTick(page, recording.end, tapsIn(recording));
   const prizes = page.getByRole('region', { name: 'Choose a perk' });
   const options = prizes.locator('button.fury-perk');
   const bribe = prizes.getByRole('button', { name: /Bribe the corpse/ });
@@ -262,4 +265,57 @@ test('a four choice ticket shows the wallet through a paid bribe, then banks the
   const travel = await furyState(page);
   expect(travel.phase).toBe('travel');
   expect(travel.perks).toEqual(['discount', changed.offer[3]]);
+});
+
+test('the first three Farm prizes play their own demos, stay readable with motion off and bank the chosen frog', async ({
+  page,
+  context,
+}) => {
+  const seed = 37108;
+  const play = recordFury(
+    { seed },
+    perfectBot,
+    (s) => s.phase === 'pick',
+    5000,
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await prepare(context, {
+    save: { tutorialDone: true },
+    boot: { hold: true, seed },
+  });
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(page, play.end, tapsIn(play));
+  const prizes = page.getByRole('region', { name: 'Choose a perk' });
+  const acts = prizes.locator('.fury-demo');
+  await expect(acts).toHaveCount(3);
+  await expect(prizes.locator('strong')).toHaveText([
+    'Bowling Shoes',
+    'Rubber Bones',
+    'Plague of Frogs',
+  ]);
+  const moving = () =>
+    acts.evaluateAll((reels) =>
+      reels
+        .filter((reel) =>
+          reel
+            .getAnimations({ subtree: true })
+            .some(
+              (action) => action.effect?.getTiming().iterations === Infinity,
+            ),
+        )
+        .map((reel) => reel.getAttribute('data-act')),
+    );
+  await expect.poll(moving).toEqual(['pinball', 'rubber', 'frog']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(moving).toEqual([]);
+  for (const size of windows) {
+    await page.setViewportSize(size);
+    for (const action of await prizes.getByRole('button').all())
+      await expect(action).toBeInViewport({ ratio: 1 });
+  }
+  await prizes.getByRole('button', { name: /Plague of Frogs/ }).tap();
+  const travel = await furyState(page);
+  expect(travel.phase).toBe('travel');
+  expect(travel.perks).toEqual(['frog']);
 });

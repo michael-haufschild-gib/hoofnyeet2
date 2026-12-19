@@ -49,6 +49,7 @@ export class SpecialPad {
   private readonly art: FuryArt;
   private move: SpecialId | null = null;
   private amount = -1;
+  private hits = -1;
   private state: State = 'charging';
   private lift = 0;
 
@@ -73,10 +74,7 @@ export class SpecialPad {
     const state = keyState(s, amount);
     if (state === 'firing' && this.state !== state) this.cap.press();
     const changed = this.cap.lay(layout.pads.S, COLORS[state], dt);
-    if (amount > this.amount && this.amount >= 0 && this.state === 'charging') {
-      this.lift = 1;
-      this.sway = s.pony.lastKick.side;
-    }
+    const side = this.earned(s, amount);
     if (
       changed ||
       move !== this.move ||
@@ -86,17 +84,33 @@ export class SpecialPad {
       this.move = move;
       this.amount = amount;
       this.state = state;
-      this.paint(layout, move, s.pony.lastKick.side);
+      this.paint(layout, move, side);
     }
     this.steps.advance(layout, dt);
     this.shake(dt);
+  }
+
+  /** A dry guard can return all five charges without a single kick. */
+  private earned(s: FuryState, amount: number) {
+    const before = this.hits;
+    this.hits = s.tally.hits;
+    if (
+      before < 0 ||
+      before >= this.hits ||
+      this.amount >= amount ||
+      this.state !== 'charging'
+    )
+      return null;
+    this.lift = 1;
+    this.sway = s.pony.lastKick.side;
+    return this.sway;
   }
 
   private shake(dt: number) {
     this.lift = Math.max(0, this.lift - dt * 3.3);
     const jolt = Math.sin(this.lift * Math.PI * 3) * this.lift * this.sway;
     this.icon.x = this.baseX + jolt * this.cap.faceHeight * 0.087;
-    this.icon.y = this.cap.faceHeight * (0.5 - Math.abs(jolt) * 0.12);
+    this.icon.y = this.flash.y - this.cap.faceHeight * Math.abs(jolt) * 0.12;
     this.icon.rotation = -0.12 + jolt * 0.49;
   }
 
@@ -117,52 +131,104 @@ export class SpecialPad {
     this.caption.visible = true;
   }
 
-  private paint(layout: Layout, id: SpecialId, side: Side) {
+  private paint(layout: Layout, id: SpecialId, side: Side | null) {
     const { w } = layout.pads.S;
     const h = this.cap.faceHeight;
     this.icon.texture = this.art.stunt(id);
     const icon = Math.min(w * 0.27, h * 0.92);
     const start = (w - Math.min(w * 0.91, icon + h * 2.78)) / 2;
     const width = w - start * 2 - icon;
-    this.icon.setSize(icon);
+    const digits = this.subtitle(id, width, h);
+    const tucked = this.tuck(width, digits);
+    this.icon.setSize(tucked ? Math.min(icon, h * 0.62) : icon);
     this.baseX = start + icon * 0.47;
-    this.flash.position.set(this.baseX, h * 0.5);
-    this.flash.scale.set(icon * 0.91);
+    this.flash.position.set(this.baseX, h * (tucked ? 0.36 : 0.5));
+    this.flash.scale.set(this.icon.width * 0.91);
     this.flash.tint = this.state === 'ready' ? 0xfff5b1 : 0x4c247e;
     const center = start + icon + width * 0.5;
     const density = layout.board.density;
-    const titled = this.state !== 'charging';
-    this.useCaption(titled);
     this.title.tint = this.state === 'ready' ? 0xfff5cb : 0xffffff;
     fitWord(this.title, center, h * 0.323, width * 0.96, h * 0.52, density);
+    this.lower(layout, side, center, width, digits, tucked);
+  }
+
+  private note(id: SpecialId, roomy: boolean) {
+    if (this.state === 'saved') return 'BANKED';
+    if (this.state !== 'charging') return SPECIALS[id].name + '!';
+    return this.amount + '/' + SPECIAL_COST + (roomy ? ' KICKS' : '');
+  }
+
+  private subtitle(id: SpecialId, width: number, h: number) {
+    const titled = this.state !== 'charging';
+    this.useCaption(titled);
     const roomy = width > h * 2.4 && h >= 55;
-    const digits = Math.min(roomy ? width * 0.44 : width * 0.32, h * 1.24);
+    this.caption.text = this.note(id, roomy);
+    this.caption.tint = titled ? 0xffffff : 0xffe387;
+    return titled
+      ? width * 0.57
+      : Math.min(roomy ? width * 0.44 : width * 0.32, h * 1.24);
+  }
+
+  /** Move the grin under the icon before a long name shrinks below 13px. */
+  private tuck(width: number, digits: number) {
+    if (this.state === 'charging') return false;
+    const copy = this.caption.bounds;
+    return width < 117 || digits * copy.height < 13 * copy.width;
+  }
+
+  private lower(
+    layout: Layout,
+    side: Side | null,
+    center: number,
+    width: number,
+    digits: number,
+    tucked: boolean,
+  ) {
+    const h = this.cap.faceHeight;
+    const offset = this.charge(layout, side, center, width, digits, tucked);
+    const mid = h * 0.704;
+    const full = tucked || this.state === 'firing';
+    const stretch = this.state === 'charging' ? 1 : 1.28;
+    fitWord(
+      this.caption,
+      full ? center : center - offset,
+      mid,
+      full ? width * 0.96 : digits,
+      h * 0.39,
+      layout.board.density,
+      stretch,
+    );
+    this.caption.scale.y *= Math.min(stretch, (h * 0.39) / this.caption.height);
+  }
+
+  /** Return the room to leave to the right of the caption. */
+  private charge(
+    layout: Layout,
+    side: Side | null,
+    center: number,
+    width: number,
+    digits: number,
+    tucked: boolean,
+  ) {
+    const h = this.cap.faceHeight;
     const gap = Math.max(h * 0.05, 3);
+    const space = tucked
+      ? Math.min(layout.pads.S.w * 0.25, h * 0.86)
+      : width * 0.94 - digits - gap;
     const pitch = Math.max(
       1,
-      Math.min(h * 0.232, (width * 0.94 - digits - gap) / (SPECIAL_COST + 0.4)),
+      Math.min(h * 0.232, space / (SPECIAL_COST + 0.4)),
     );
     const strip = pitch * (SPECIAL_COST + 0.4);
     const mid = h * 0.704;
     const amount = this.state === 'firing' ? null : this.amount;
-    this.steps.setCharge(amount, side, center + (digits + gap) / 2, mid, pitch);
-    if (titled) {
-      this.caption.text =
-        this.state === 'saved' ? 'BANKED' : SPECIALS[id].name + '!';
-      this.caption.tint = 0xffffff;
-      fitWord(this.caption, center, mid, width * 0.96, h * 0.385, density);
-      return;
-    }
-    this.caption.text =
-      this.amount + '/' + SPECIAL_COST + (roomy ? ' KICKS' : '');
-    this.caption.tint = 0xffe387;
-    fitWord(
-      this.caption,
-      center - (strip + gap) / 2,
-      mid,
-      digits,
-      h * 0.39,
-      density,
+    this.steps.setCharge(
+      amount,
+      side,
+      tucked ? this.baseX : center + (digits + gap) / 2,
+      tucked ? h * 0.79 : mid,
+      pitch,
     );
+    return (strip + gap) / 2;
   }
 }

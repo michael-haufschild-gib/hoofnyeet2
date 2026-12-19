@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
+import { CastView } from '../../src/view/cast';
+import { Litter } from '../../src/view/arena/litter';
 import { Gizmos } from '../../src/view/gear/gizmos';
 import type { Theatre } from '../../src/view/supers/weapon';
 import { shaderCanvas } from '../support/shader-canvas';
@@ -13,15 +15,22 @@ void test('a bean cloud and its last wisp disperse on death even though the proj
   let rolls = 0;
   const on = {
     art,
+    stage: { layout: { span: 290 } },
     roll: () => {
       rolls++;
       return 0;
     },
   } as unknown as Theatre;
-  const effects = new Gizmos(on, ponyRing(t).pony.outfit);
+  const layer = new Litter().view;
+  const effects = new Gizmos(
+    on,
+    ponyRing(t).pony.outfit,
+    new CastView(layer, layer, art),
+  );
   t.after(() => {
     effects.clear();
     effects.view.destroy({ children: true });
+    layer.destroy({ children: true });
     art.dispose();
   });
   const base = effects.view.children.length;

@@ -158,6 +158,7 @@ void test('the bank chimes once, with each fired special playing its own recordi
     const place = { cue: 'special', key: '1', whenS: 0 };
     const event = { type: 'special', stage, id } as const;
     const plan = planCue(rule, event, s, place, stream(10, 'cue:special', 1));
+    assert.equal(plan?.loop, undefined, id);
     return plan?.sound ?? null;
   };
   assert.equal(soundOf('ready', 'quake'), 'saddle-up');

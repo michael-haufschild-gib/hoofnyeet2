@@ -1,5 +1,6 @@
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from './outfit/packing';
+import { withCrew } from '../sim/gear/crew';
 import { Rectangle, Texture } from 'pixi.js';
 import {
   AssetLoader,
@@ -113,9 +114,6 @@ const EXTRAS = [
   '/art/sprites/piano.webp',
   '/art/sprites/ufo.webp',
   '/art/sprites/jam.webp',
-  '/art/sprites/glove.webp',
-  '/art/sprites/goose.webp',
-  '/arcade/gear/fridge.webp',
   '/art/sprites/cube.webp',
   '/art/sprites/grave.webp',
   '/arcade/bandwagon.webp',
@@ -273,7 +271,7 @@ export class FuryArt {
     stop: number,
     perks?: readonly PerkId[],
   ) {
-    const costume = perks ? this.prepareOutfit(perks) : null;
+    const costume = this.prepareOutfit(withCrew(perks ?? [], stop));
     const missing = [...stopArt(route, stop)].filter(
       (path) => !this.loaded.has(path),
     );

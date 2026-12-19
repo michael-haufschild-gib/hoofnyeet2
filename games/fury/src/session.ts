@@ -170,7 +170,7 @@ export class FurySession {
       roll,
     };
     const supers = new SuperShow(theatre);
-    const gizmos = new Gizmos(theatre, pony.outfit);
+    const gizmos = new Gizmos(theatre, pony.outfit, cast);
     const loadout = new Loadout(art);
     const extras = new Acts(stage.fx);
     stage.fx.addChild(gizmos.view);

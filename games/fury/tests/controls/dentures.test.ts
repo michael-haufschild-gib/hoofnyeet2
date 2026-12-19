@@ -48,7 +48,7 @@ void test('a landed kick brings a tooth from the pressed hoof to its own socket 
   assert.equal(first.x, -20);
 });
 
-void test('the fifth kick scatters the five teeth once and a refunded or banked special stays clear', (t) => {
+void test('the fifth kick bares five teeth until activation and a refund restores the full rack without replaying a flight', (t) => {
   const { rack, tooth } = bank(t);
   rack.setCharge(4, 1, 145, 32, 10);
   rack.advance(wide, 0.05);
@@ -56,17 +56,32 @@ void test('the fifth kick scatters the five teeth once and a refunded or banked 
   rack.setCharge(5, -1, 145, 32, 10);
   rack.advance(wide, 0.14);
   assert.equal(rack.visible, true);
-  assert.ok(tooth(0).x < -20 && tooth(4).x > 20);
-  assert.ok(tooth(2).y < 0);
+  assert.ok(tooth(4).x < 20);
   rack.advance(wide, 0.2);
-  assert.equal(rack.visible, false);
+  for (let i = 0; i < 5; i++) {
+    assert.equal(tooth(i).x, (i - 2) * 10);
+    assert.equal(tooth(i).tint, 0xffffff);
+  }
   rack.setCharge(5, -1, 172, 39, 14);
-  assert.equal(rack.visible, false);
+  assert.equal(rack.visible, true);
+  assert.equal(tooth(4).x, 28);
   rack.setCharge(null, -1, 172, 39, 14);
-  rack.setCharge(5, -1, 172, 39, 14);
+  rack.advance(tall, 0.14);
+  assert.ok(tooth(0).x < -28 && tooth(4).x > 28);
+  assert.ok(tooth(2).y < 0);
+  rack.advance(tall, 0.2);
   assert.equal(rack.visible, false);
+  rack.setCharge(5, null, 172, 39, 14);
+  rack.advance(tall, 0.14);
+  assert.equal(rack.visible, true);
+  assert.equal(tooth(4).x, 28);
+  assert.equal(tooth(4).tint, 0xffffff);
   rack.setCharge(0, -1, 172, 39, 14);
   assert.equal(rack.visible, true);
   assert.equal(tooth(4).x, 28);
   assert.notEqual(tooth(4).tint, 0xffffff);
+  rack.setCharge(5, null, 172, 39, 14);
+  rack.advance(tall, 0.04);
+  assert.equal(tooth(4).x, 28);
+  assert.equal(tooth(4).tint, 0xffffff);
 });

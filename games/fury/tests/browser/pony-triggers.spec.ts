@@ -143,17 +143,17 @@ test('PonyMoves on seed 11 left standing staggers for 0.8 s from the tick of eac
   const timeline = movesAlong({ seed: SEED }, standing, 1000);
   const hits = timeline.filter((at) => at.events.includes('hurt'));
   expect(hits.map((at) => [at.step, at.stance])).toEqual([
-    [564, 'breathe'],
-    [765, 'exhausted'],
-    [965, 'exhausted'],
+    [568, 'breathe'],
+    [768, 'exhausted'],
+    [969, 'exhausted'],
   ]);
   expect(spans(timeline, (at) => at.act === 'stagger')).toEqual([
-    [564, 660],
-    [765, 861],
-    [965, 965],
+    [568, 664],
+    [768, 864],
+    [969, 969],
   ]);
   expect(spans(timeline, (at) => at.stance === 'exhausted')).toEqual([
-    [765, 965],
+    [768, 969],
   ]);
 });
 
@@ -171,10 +171,13 @@ test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly t
   expect(
     callouts.map((at) => [at.step, timeline[at.step - 1]?.combo, at.combo]),
   ).toEqual([
-    [2815, 9, 10],
-    [7571, 24, 25],
+    [2826, 9, 10],
+    [6546, 24, 25],
   ]);
-  expect(spans(timeline, (at) => at.act === 'taunt')[0]).toEqual([2815, 2983]);
+  expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
+    [2826, 2994],
+    [6546, 6714],
+  ]);
 });
 
 test("PonyMoves on the perfect bot's seed 11 run rears in victory from the tick each level clears and gallops on exactly the ticks it travels to the next world", () => {
@@ -182,18 +185,18 @@ test("PonyMoves on the perfect bot's seed 11 run rears in victory from the tick 
   const clears = spans(timeline, (at) => at.phase === 'clear');
   expect(startsOf(timeline, 'victory')).toEqual(clears.map(([first]) => first));
   expect(spans(timeline, (at) => at.act === 'victory')).toEqual([
-    [3115, 3331],
-    [6414, 6630],
+    [3290, 3506],
+    [6934, 7150],
   ]);
   const gallop = spans(timeline, (at) => at.stance === 'gallop');
   expect(gallop).toEqual(spans(timeline, (at) => at.phase === 'travel'));
   expect(gallop).toEqual([
-    [3380, 3594],
-    [6679, 6893],
+    [3555, 3769],
+    [7199, 7413],
   ]);
 });
 
-test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, holding Boiling Point, stands in the rampage stance on exactly the ticks 3068 to 4147 its rampage lasts", () => {
+test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, holding Boiling Point, stands in the rampage stance for the nine seconds of rampage", () => {
   const tally = createFury({ seed: 1 }).tally;
   const resume: Checkpoint = {
     seed: 1,
@@ -205,7 +208,7 @@ test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, hold
   const timeline = movesAlong({ seed: 1, resume, feats: [] }, perfectBot, 4200);
   const stance = spans(timeline, (at) => at.stance === 'rampage');
   expect(stance).toEqual(spans(timeline, (at) => at.raging));
-  expect(stance).toEqual([[3068, 4147]]);
+  expect(stance).toEqual([[2445, 3524]]);
 });
 
 test("kickStrength on seed 11 tapped at tick 150 is 1 on that very step, and follows the swing the rig's live layer gives the tail from impact until the kick settles", () => {

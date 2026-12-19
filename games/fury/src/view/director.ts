@@ -1,3 +1,4 @@
+import { laneDepth, laneRise } from './players/runway';
 import { actorDef } from '../sim/content/roster';
 import { isSolarBoss } from '../sim/content/bosses';
 import type { FuryCue } from '../audio/cues';
@@ -249,18 +250,21 @@ function splinter(show: Show, spots: number[]) {
 }
 
 function onBlast(show: Show, ev: Of<'blast'>) {
-  splinter(show, show.arena.props.smash(ev.x, ev.r + 60, 0));
-  show.arena.crowd.cheer(ev.x);
-  show.arena.crowd.splash(ev.x, 0x35323d, 0.5);
-  show.gore.spray(ev.x, -ev.y, 0xffa53a, 26, 0);
-  show.gore.spray(ev.x, -ev.y, 0x35323d, 14, 0);
-  const at = toUnit(show.stage.layout, ev.x, -ev.y - 40);
+  const depth = laneDepth(show.stage.layout.span, Math.abs(ev.x));
+  const x = ev.x - Math.sign(ev.x) * depth;
+  const y = -ev.y - laneRise(depth);
+  splinter(show, show.arena.props.smash(x, ev.r + 60, 0));
+  show.arena.crowd.cheer(x);
+  show.arena.crowd.splash(x, 0x35323d, 0.5);
+  show.gore.spray(x, y, 0xffa53a, 26, 0);
+  show.gore.spray(x, y, 0x35323d, 14, 0);
+  const at = toUnit(show.stage.layout, x, y - 40);
   show.ink.shock(at.x, at.y, 1);
   show.ink.flash(0.25);
   show.stage.shake(0.6);
   show.stage.zoomPunch(0.05);
   show.cues.play('blast', show.roll());
-  popAt(show, 'BOOM', ev.x, -ev.y - 90, 0xffa53a, 34, 0.4);
+  popAt(show, 'BOOM', x, y - 90, 0xffa53a, 34, 0.4);
 }
 
 function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {

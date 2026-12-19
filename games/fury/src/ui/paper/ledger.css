@@ -1,0 +1,307 @@
+.fury-sheet {
+  --edge: max(0.68rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --sheet: #fff1cb;
+  --bound: 69rem;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background-color: var(--sheet);
+  background-image: radial-gradient(#e09d6929 1.2px, transparent 1.45px);
+  background-size: 7px 7px;
+  color: var(--ink);
+  text-align: left;
+  line-height: 1.16;
+}
+
+.fury-sheet::backdrop {
+  background: var(--ink);
+}
+
+.fury-sheet header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  color: var(--cream);
+  padding: max(0.79rem, env(safe-area-inset-top)) var(--edge) 0;
+  background:
+    linear-gradient(145deg, #431231e6, #3e1636cf),
+    url('/art/countryside.webp') center 64% / cover;
+  box-shadow: 0 0.24rem var(--ink);
+}
+
+.fury-docket {
+  display: grid;
+  grid-template-areas: 'poster index close';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(0.77rem, 1.95vw, 1.8rem);
+  max-width: var(--bound);
+  margin: auto;
+}
+
+.fury-suspect {
+  grid-area: poster;
+  display: flex;
+  align-items: center;
+  gap: 1.18em;
+  padding-bottom: 0.76rem;
+  font-size: clamp(0.84rem, min(1.52vw, 2.12vh), 1.03rem);
+}
+
+.fury-suspect i {
+  --x: 0%;
+  --y: 0%;
+  position: relative;
+  width: 4.78em;
+  aspect-ratio: 1;
+  flex: none;
+  background:
+    url('/arcade/mugshots.webp') var(--x) var(--y) / 300% 200%,
+    repeating-linear-gradient(#ffdb9d 0 0.64em, #bb6e49 0.64em 0.72em);
+  border: 0.25em solid #fff8e5;
+  box-shadow: 0 0.25em #23071e;
+  transform: rotate(-7deg);
+  transform-origin: 50% 0;
+  animation: fury-pin-up 0.39s ease-out;
+}
+
+.fury-suspect i::before {
+  content: '';
+  position: absolute;
+  inset: -0.49em 15% auto;
+  height: 0.72em;
+  transform: rotate(3deg);
+  background: #ffe8aada;
+}
+
+.fury-suspect[data-record='innocent'] i {
+  --x: 100%;
+  --y: 100%;
+}
+
+.fury-suspect[data-record='wanted'] i {
+  --x: 50%;
+  --y: 100%;
+}
+
+@keyframes fury-pin-up {
+  0% {
+    transform: rotate(18deg);
+  }
+  49% {
+    transform: rotate(-14deg);
+  }
+  82% {
+    transform: rotate(-2deg);
+  }
+}
+
+.fury-suspect h2 {
+  color: #ffdd65;
+  text-shadow: 0 0.072em var(--ink);
+  line-height: 0.98;
+  font-size: 2.54em;
+  transform: rotate(-2deg);
+  white-space: nowrap;
+}
+
+.fury-suspect p {
+  margin-top: 0.43em;
+  color: white;
+  font-weight: 1000;
+}
+
+.fury-docket .fury-button {
+  grid-area: close;
+  padding: 0.28em 0.75em 0.45em;
+  min-width: min(10rem, 14vw);
+  line-height: 1;
+  font-size: clamp(1.24rem, min(4vw, 3.7vh), 1.75rem);
+  border-radius: 0.72em;
+  margin-bottom: 0.75rem;
+}
+
+.fury-docket fieldset {
+  grid-area: index;
+  min-width: 0;
+  display: flex;
+  gap: 0.58rem;
+  align-self: end;
+  justify-content: center;
+}
+
+.fury-docket button[aria-pressed] {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.43em;
+  min-height: clamp(46px, 7.72vh, 70px);
+  padding: 0.6em 0.82em 0.39em;
+  color: #fff9e6;
+  font: 400 clamp(1.11rem, min(2.1vw, 3.35vh), 1.63rem)/1 var(--display);
+  white-space: nowrap;
+}
+
+.fury-docket button[aria-pressed]::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  z-index: -1;
+  background: #793b58;
+  border: 0.2rem solid var(--ink);
+  border-bottom-width: 0;
+  border-radius: 0.86em 0.86em 0 0;
+  box-shadow: inset 0 0.16em #b35a6b;
+  transform: skew(-6deg);
+}
+
+.fury-docket button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.fury-docket button[aria-pressed='true']::before {
+  background: var(--sheet);
+  bottom: -0.29rem;
+  box-shadow: inset 0 0.18em #fffcef;
+}
+
+.fury-docket button b {
+  line-height: 1;
+  font-size: 0.84em;
+  font-weight: 400;
+  color: #ffe074;
+  border-radius: 0.44em;
+  padding: 0.25em 0.4em;
+  background: #431331;
+}
+
+.fury-sheet button:focus-visible {
+  outline: 3px solid #ffdf57;
+  outline-offset: 2px;
+}
+
+.fury-docket button[aria-pressed='true']:focus-visible {
+  outline-color: #932249;
+  outline-offset: -5px;
+  border-radius: 0.84em;
+}
+
+.fury-ledger {
+  width: min(calc(100% - 2 * var(--edge)), var(--bound));
+  margin: auto;
+  padding: clamp(0.86rem, 2.6vh, 1.86rem) 0
+    max(1.7rem, env(safe-area-inset-bottom));
+  animation: fury-shelve 0.21s ease-out;
+}
+
+@keyframes fury-shelve {
+  from {
+    transform: translateY(0.57rem);
+  }
+}
+
+.fury-ledger h3 {
+  font: 400 1.22em/1.06 var(--display);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 839px) {
+  .fury-docket {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'poster close' 'index index';
+    gap: 0.62rem;
+  }
+
+  .fury-docket fieldset {
+    gap: 0.27rem;
+  }
+
+  .fury-docket button[aria-pressed] {
+    flex: 1;
+    padding-inline: 0.15em;
+    gap: 0.35em;
+    font-size: clamp(1rem, 5.44vw, 1.47rem);
+  }
+
+  .fury-suspect {
+    gap: 0.8em;
+    padding-bottom: 0;
+    font-size: clamp(0.76rem, 3.78vw, 0.96rem);
+  }
+
+  .fury-suspect i {
+    width: 4.2em;
+  }
+
+  .fury-docket .fury-button {
+    margin-bottom: 0;
+    min-width: 4.75rem;
+    padding-inline: 0.49em;
+  }
+}
+
+@media (max-height: 445px) {
+  .fury-sheet header {
+    padding-top: max(0.37rem, env(safe-area-inset-top));
+  }
+
+  .fury-suspect {
+    font-size: 0.73rem;
+  }
+
+  .fury-suspect p {
+    display: none;
+  }
+
+  .fury-docket button[aria-pressed] {
+    min-height: 44px;
+    font-size: clamp(1rem, 2.84vw, 1.2rem);
+  }
+}
+
+@media (min-width: 510px) and (max-height: 445px) {
+  .fury-docket {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'poster index close';
+    gap: 0.35rem;
+  }
+
+  .fury-suspect i {
+    display: none;
+  }
+
+  .fury-suspect {
+    padding-bottom: 0.35rem;
+  }
+
+  .fury-docket fieldset {
+    justify-content: center;
+  }
+
+  .fury-docket button[aria-pressed] {
+    flex: none;
+    min-width: min(21vw, 10rem);
+  }
+
+  .fury-docket .fury-play {
+    margin-bottom: 0.41rem;
+  }
+}
+
+@media (max-width: 306px) {
+  .fury-suspect h2 {
+    font-size: 2.18em;
+  }
+
+  .fury-suspect i {
+    width: 3.24em;
+  }
+}

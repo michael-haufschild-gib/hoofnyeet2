@@ -1,9 +1,16 @@
-import { test, type Page } from '@playwright/test';
+import { test, type Locator, type Page } from '@playwright/test';
 import { encodeSave, hashSeed } from '../../../../packages/core/src/index';
 import { defaultFurySave, FURY_SAVE } from '../../src/save/save';
 import { createFury } from '../../src/sim/sim';
 import type { Checkpoint } from '../../src/sim/types/types';
-import { expect, furyState, prepare, runPlaying } from './fury-fixtures';
+import {
+  expect,
+  furyState,
+  prepare,
+  runPlaying,
+  seekTick,
+  startRun,
+} from './fury-fixtures';
 
 const CHECKPOINT: Checkpoint = {
   seed: 48,
@@ -196,4 +203,92 @@ test('a failed launch closes decoded bitmaps including a picture that completes 
   expect(held.slice(0, 3)).toEqual([0, 0, 0]);
   expect(held[3]).toBeGreaterThan(0);
   await expect.poll(dimensions).toEqual([0, 0, 0, 0]);
+});
+
+function hitTarget(button: Locator) {
+  return button.evaluate((key) => {
+    const { x, y, width, height } = key.getBoundingClientRect();
+    return {
+      x: Math.round(x + width / 2),
+      y: Math.round(y + height / 2),
+      width: Math.round(width),
+      height: Math.round(height),
+    };
+  });
+}
+
+test('Again opens 350 ms into the death, ignores a held key and restarts from one new press before the report', async ({
+  page,
+  context,
+}) => {
+  const wide = { width: 1280, height: 720 };
+  await page.setViewportSize(wide);
+  await page.clock.install();
+  await prepare(context, {
+    save: { tutorialDone: true, run: CHECKPOINT },
+    boot: { hold: true },
+  });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, 4);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+  await page.keyboard.down('Enter');
+  await seekTick(page, 4500);
+  const again = page.getByRole('button', { name: /^Again/ });
+  const report = page.getByRole('region', { name: 'Coroner’s report' });
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  expect((await furyState(page)).phase).toBe('dead');
+  await page.clock.runFor(349);
+  await expect(again).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(again).toBeFocused();
+  const cause = page
+    .getByRole('region', { name: 'Rematch' })
+    .getByText(/Killed by /);
+  await expect(cause).toBeHidden();
+  const spot = await hitTarget(again);
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(report).toHaveCount(0);
+  expect((await furyState(page)).phase).toBe('dead');
+  await page.keyboard.press('Enter');
+  await runPlaying(page);
+  const retry = await furyState(page);
+  expect(retry.stop).toBe(CHECKPOINT.stop);
+  expect(retry.tally.score).toBe(CHECKPOINT.tally.score);
+  expect(retry.perks).toEqual(CHECKPOINT.perks);
+  await page.keyboard.down('Space');
+  await seekTick(page, 4500);
+  await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.clock.runFor(350);
+  await expect(again).toBeFocused();
+  await page.mouse.up();
+  await page.keyboard.up('Space');
+  expect((await furyState(page)).phase).toBe('dead');
+  expect(await hitTarget(again)).toEqual(spot);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(cause).toBeInViewport({ ratio: 1 });
+  await expect(again).toBeInViewport({ ratio: 1 });
+  const killer = await cause.textContent();
+  await page.setViewportSize(wide);
+  await expect(cause).toBeHidden();
+  await page.clock.runFor(1149);
+  await expect(report).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(report.getByText(/Killed by /)).toBeVisible();
+  expect(await report.getByText(/Killed by /).textContent()).toBe(killer);
+  await expect(again).toBeFocused();
+  expect(await hitTarget(again)).toEqual(spot);
+  expect(
+    await again.evaluate(
+      (button, point) =>
+        button.contains(document.elementFromPoint(point.x, point.y)),
+      spot,
+    ),
+  ).toBe(true);
+  await page.keyboard.press('Space');
+  await runPlaying(page);
+  expect((await furyState(page)).seed).toBe(CHECKPOINT.seed);
 });

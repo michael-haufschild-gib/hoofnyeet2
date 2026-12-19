@@ -50,7 +50,7 @@ function mount(tack: Container, weapons: Pin[], art: FuryArt) {
 export class Ordnance {
   private readonly worn: Dressed;
   private readonly rack = new Container({ label: 'broadside' });
-  private readonly nozzle: Sprite | undefined;
+  readonly nozzle: Sprite | undefined;
   private readonly fuel: Sprite | undefined;
   private readonly pilot: Sprite | undefined;
   private readonly riders: Pin[];

@@ -4,7 +4,8 @@ import type { Platform } from '../../../../packages/platform/src/index';
 import { FEATS } from '../sim/gear/feats';
 import { SPECIAL_COST } from '../sim/types/special';
 import type { FurySave } from '../save/save';
-import { realmAt, standardRoute } from '../sim/content/realms';
+import { standardRoute } from '../sim/content/realms';
+import { venueAt } from '../sim/content/venues';
 import { FuryControls } from './fury-controls';
 import { FuryFeats, FuryPostcard } from './fury-feats';
 import { FuryStats } from './fury-stats';
@@ -12,6 +13,7 @@ import { TitleHead, TitleGlyph } from './fury-title-art';
 import { TitleFilm } from './matinee/film';
 import './fury-title.css';
 import './fury-title-controls.css';
+import './paper/mixer.css';
 
 /** How a run starts: where the last one stopped, from scratch, or the daily. */
 export type FuryMode = 'continue' | 'fresh' | 'daily';
@@ -78,6 +80,7 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
             className="fury-button"
             onClick={() => onPlay('fresh')}
           >
+            <TitleGlyph name="restart" />
             New run
           </button>
         )}
@@ -86,7 +89,7 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
           className="fury-button fury-daily"
           onClick={() => onPlay('daily')}
         >
-          {!resume && <TitleGlyph name="skull" />}
+          <TitleGlyph name="skull" />
           <span>
             Daily massacre
             {daily !== null && (
@@ -136,7 +139,9 @@ function TitleFooter({
           onClick={() => onToggle('music')}
         >
           <TitleGlyph name="music" />
-          <span>Music {save.music ? 'on' : 'off'}</span>
+          <span>
+            Music <b>{save.music ? 'on' : 'off'}</b>
+          </span>
         </button>
         <button
           type="button"
@@ -145,13 +150,28 @@ function TitleFooter({
           onClick={() => onToggle('effects')}
         >
           <TitleGlyph name="sound" />
-          <span>Sound {save.effects ? 'on' : 'off'}</span>
+          <span>
+            Sound <b>{save.effects ? 'on' : 'off'}</b>
+          </span>
         </button>
-        <button type="button" onClick={() => show('sheet')}>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => show('sheet')}
+        >
           <TitleGlyph name="rap" />
-          Rap sheet {done}/{FEATS.length}
+          <span>
+            Rap sheet{' '}
+            <b>
+              {done}/{FEATS.length}
+            </b>
+          </span>
         </button>
-        <button type="button" onClick={() => show('controls')}>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => show('controls')}
+        >
           <TitleGlyph name="controls" />
           Controls
         </button>
@@ -198,12 +218,12 @@ export function FuryTitle({
   };
   return (
     <>
-      <section className="fury-title" hidden={sheet}>
+      <section className="fury-title">
         <div className="fury-screening">
           <TitleHead />
           <PlayButtons level={level} daily={daily} onPlay={start} />
           {run && level !== null && (
-            <FuryPostcard realm={realmAt(standardRoute(), run.stop).id} />
+            <FuryPostcard venue={venueAt(standardRoute(), run.stop)} />
           )}
           <TitleFilm
             frames={frames}

@@ -146,7 +146,7 @@ test('a fully equipped pony can read each perk and its machine rank while the le
   await expect(fridge).toContainText('Level 3 of ' + GADGET_LEVELS);
   await expect(fridge).toContainText('12 beats to recharge');
   await expect(fridge).toContainText(
-    'Drops a fridge on the thickest part of the queue.',
+    'Crushes the queue. Spits frozen fish at survivors.',
   );
   await expect(items.filter({ hasText: 'Long Legs' })).toContainText(
     'Kick from a quarter further away.',

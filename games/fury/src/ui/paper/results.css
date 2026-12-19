@@ -20,7 +20,36 @@
   overscroll-behavior: contain;
 }
 
+.fury-veil.fury-results[data-stage='again'] {
+  background: transparent;
+}
+
+.fury-culprit {
+  display: none;
+}
+
+@media (max-aspect-ratio: 20/23) and (min-height: 480px) {
+  .fury-culprit {
+    display: flex;
+    align-self: center;
+    align-items: center;
+    gap: 0.48em;
+    max-width: min(35rem, 100%);
+    color: #fff0cb;
+    font: 400 clamp(1rem, min(5.2vw, 3.15vh), 1.87rem)/1.1 var(--display);
+    text-wrap: balance;
+  }
+
+  .fury-culprit svg {
+    flex: none;
+    color: #ff5578;
+    transform: rotate(-12deg);
+  }
+}
+
 .fury-autopsy {
+  min-height: 100%;
+  justify-content: flex-end;
   display: flex;
   flex-direction: column;
   gap: clamp(0.8rem, 3.6vh, 2rem);
@@ -31,6 +60,7 @@
 }
 
 .fury-findings {
+  margin-block: auto;
   position: relative;
   border: clamp(3px, 0.53vw, 6px) solid var(--ink);
   border-radius: 1.4rem;
@@ -133,6 +163,28 @@
   width: min(35rem, 100%);
   align-self: center;
   flex: none;
+}
+
+.fury-stub {
+  align-self: center;
+  display: grid;
+  align-content: center;
+  min-height: 84%;
+  background: #ffecac;
+  border-radius: 0.36em;
+  border: 3px solid var(--ink);
+  transform: rotate(4deg);
+  box-shadow: 0 0.18em var(--ink);
+  font: 400 clamp(0.81rem, min(4vw, 2.92vh), 1.62rem)/1 var(--display);
+  overflow-wrap: anywhere;
+  padding-block: 0.25em;
+}
+
+.fury-stub small {
+  text-transform: uppercase;
+  color: #8a163c;
+  font-size: max(0.71rem, 0.72em);
+  letter-spacing: 0.1em;
 }
 
 .fury-repeat .fury-button {

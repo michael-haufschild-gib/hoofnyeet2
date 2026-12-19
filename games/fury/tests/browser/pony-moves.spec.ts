@@ -176,7 +176,7 @@ test('a pony left standing on seed 11 breathes in the intro, staggers just after
   ]);
   await shoot(page, info, 'breathe');
   const hit = await seekThrough(page, first + STAGGER_SHOT);
-  expect([hit.step, hit.tally.hurts, hit.pony.hearts]).toEqual([570, 1, 2]);
+  expect([hit.step, hit.tally.hurts, hit.pony.hearts]).toEqual([574, 1, 2]);
   await shoot(page, info, 'stagger');
   const spent = await seekThrough(page, second + 170);
   expect([
@@ -229,10 +229,10 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   const loot = recordFury(fresh, perfectBot, (s) => s.phase === 'pick').end;
   await open(page, context, SEED);
   const taunting = await replayBot(page, combo);
-  expect([taunting.step, taunting.tally.combo]).toEqual([2876, 10]);
+  expect([taunting.step, taunting.tally.combo]).toEqual([2886, 10]);
   await shoot(page, info, 'taunt');
   const cleared = await replayBot(page, clear);
-  expect([cleared.step, cleared.phase]).toEqual([3354, 'clear']);
+  expect([cleared.step, cleared.phase]).toEqual([3370, 'clear']);
   await shoot(page, info, 'victory');
   expect((await seekThrough(page, loot + 2, clear.taps)).phase).toBe('pick');
   const perks = page.getByRole('region', { name: 'Choose a perk' });

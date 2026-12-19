@@ -1,3 +1,5 @@
+import { billWave } from './controls/billing';
+import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
 import {
   bossAt,
@@ -7,13 +9,10 @@ import {
   realmAt,
   realmName,
   sunStop,
-  WAVES,
 } from '../sim/content/realms';
 import { pityFor } from '../sim/fresh';
-import { RIDERS_FROM } from '../sim/chart/riders';
 import { hatName } from '../sim/gear/rank';
 import { gibletsAt } from '../content/ringside';
-import { BOSS_ACTS } from '../sim/content/bosses';
 import { coinAmount } from '../sim/combat/slay';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { SUN_LAP, SUN_NOTICES } from './arena/doom';
@@ -151,14 +150,17 @@ const GADGET_CRY: Record<Of<'gadget'>['id'], string> = {
   frog: 'RIBBIT',
 };
 
-function onGadget(show: Show, ev: Of<'gadget'>) {
+function onGadget(show: Show, ev: Of<'gadget'>, time: number) {
   const near = ev.id === 'beans' || ev.id === 'sheepish';
-  const at = toScreen(show.stage.layout, near ? ev.side * 70 : ev.x, -165);
-  show.popups.show(GADGET_CRY[ev.id], at.x, at.y, {
+  const depth = laneDepth(show.stage.layout.span, Math.abs(ev.x));
+  const x = near ? ev.side * 70 : ev.x - ev.side * depth;
+  const at = toScreen(show.stage.layout, x, -165 - laneRise(depth));
+  const fish = ev.id === 'fridge' && ev.target !== undefined;
+  show.popups.show(fish ? 'FISH SLAP!' : GADGET_CRY[ev.id], at.x, at.y, {
     color: 0xb8e986,
     size: 22,
   });
-  show.gizmos.fire(ev);
+  show.gizmos.fire(ev, time);
   show.loadout.pop(ev.id);
 }
 
@@ -205,59 +207,6 @@ function obituary(s: FuryState) {
     };
   const name = bossAt(s.route, s.stop).name.toUpperCase();
   return { title: 'BOSS YEETED!', sub: name + ' IS PASTE' };
-}
-
-/** The line under a boss's name as it arrives. */
-function bossTip(s: FuryState) {
-  if (sunStop(s.route, s.stop)) return SUN_TIP;
-  const guest = plusOneAt(s.route, s.stop);
-  if (guest)
-    return 'AND ' + guest.name.toUpperCase() + ' IS BACK FROM THE PASTE';
-  const act = BOSS_ACTS[bossAt(s.route, s.stop).actor];
-  if (act.moves.includes('pair'))
-    return 'PERFECT • KICK ITS JUNK BACK IN ITS FACE';
-  return 'KICK THE SHOT • THEN KICK THE BASTARD';
-}
-
-const SUN_TIP = 'IT CAME DOWN HERE ITSELF \u2022 KICK ITS CHILDREN BACK AT IT';
-
-/** Stops whose first wave explains the tin hats: the first two with any. */
-const TIN_SCHOOL = [13, 14];
-
-const TIN_NOTICE = {
-  title: 'TIN HATS',
-  sub: 'KICK IT OR FIRE A BASTARD THROUGH IT',
-  color: 0xbfd8ff,
-  span: 2.6,
-};
-
-function onWave(show: Show, s: FuryState, ev: Of<'wave'>) {
-  if (!ev.boss) {
-    if (ev.wave === 0 && s.stop === RIDERS_FROM) {
-      show.banner.show({
-        title: 'PILE DRIVER',
-        sub: 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.',
-        color: GOLD,
-        span: 2.5,
-      });
-      return;
-    }
-    const title = 'WAVE ' + (ev.wave + 1) + '/' + WAVES;
-    const school = ev.wave === 0 && TIN_SCHOOL.includes(s.stop);
-    show.banner.show(school ? TIN_NOTICE : { title, span: 1.2, minor: true });
-    return;
-  }
-  const solar = sunStop(s.route, s.stop);
-  show.arena.doom.down = solar;
-  show.banner.show({
-    title: bossAt(s.route, s.stop).name.toUpperCase(),
-    sub: bossTip(s),
-    billing: plusOneAt(s.route, s.stop) ? 2 : 1,
-    color: RED,
-    span: 2.6,
-  });
-  show.cues.play('boss-warning');
-  show.cues.play('boss-honk');
 }
 
 function onArmed(show: Show, ev: Of<'armed'>) {
@@ -330,7 +279,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'phase':
       return onPhase(show, s, ev);
     case 'wave':
-      return onWave(show, s, ev);
+      return billWave(show, s, ev);
     case 'armed':
       return onArmed(show, ev);
     case 'special':
@@ -356,7 +305,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'rampage':
       return onRampage(show, ev);
     case 'gadget':
-      return onGadget(show, ev);
+      return onGadget(show, ev, s.time);
     case 'rank':
       return onRank(show, s, ev);
     default:

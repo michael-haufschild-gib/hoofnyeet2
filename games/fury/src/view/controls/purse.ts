@@ -6,7 +6,10 @@ import type { Layout } from '../stage';
 import { luckyCoin } from './fair';
 import { fitWord, inkLabel } from './keycap';
 
-type Receipt = Extract<FuryEvent, { type: 'coins' | 'kill' | 'scatter' }>;
+type Receipt = Extract<
+  FuryEvent,
+  { type: 'coins' | 'kill' | 'scatter' | 'rank' }
+>;
 const NUMBER = new Intl.NumberFormat('en-US');
 
 /** Pool both sides and the last volley into one visible payout on the two idle meters. */
@@ -32,7 +35,7 @@ export class FightPurse extends Container {
   add(ev: Receipt) {
     if (ev.type === 'kill' && ev.kind === 'boss') this.last = ev.actor;
     if (ev.type === 'coins') this.coins += ev.n;
-    else this.points += ev.points;
+    else this.points += ev.points ?? 0;
     this.layout = null;
   }
 

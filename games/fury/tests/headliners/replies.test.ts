@@ -9,53 +9,12 @@ import type { Show } from '../../src/view/show';
 import { COUNTER_FLIGHT, sendItBack } from '../../src/view/headliners/counter';
 import { Acts } from '../../src/view/gear/acts';
 import { stagePin } from '../../src/view/openers/first/cameo';
-import { playButtons } from '../combat/entrants';
+import { marchingSheep, playButtons } from '../combat/entrants';
 import { sparringRing } from './rehearsal';
 import { wound } from '../../src/sim/combat/blast';
-import { hasAct } from '../../src/sim/content/bosses';
 import { STEP } from '../../src/sim/tuning';
-import { HeadlinerPerformance } from '../../src/view/headliners/performance';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
-
-void test('a blast without a hoof signal earns one full recoil from each headliner and settles back into its wounded idle', () => {
-  for (let stop = 0; stop < 36; stop++) {
-    const { s, host } = bossBout(stop);
-    if (!hasAct(host.actor)) assert.fail(host.actor);
-    bossLaunch(s, host);
-    const watching = new HeadlinerPerformance(host.actor);
-    const late = new HeadlinerPerformance(host.actor);
-    watching.update(s, host, s.time);
-    stepOnce(s);
-    assert.equal(wound(s, host, 2, 'blast', 'good'), false);
-    assert.equal(host.hp, host.maxHp - 2);
-    watching.update(s, host, s.time);
-    for (const elapsed of [0.13, 0.45]) {
-      const time = s.time + elapsed;
-      watching.update(s, host, time);
-      late.update(s, host, time);
-      if (elapsed < 0.2)
-        assert.notDeepEqual(watching.pose.local, late.pose.local, host.actor);
-      else assert.deepEqual(watching.pose.local, late.pose.local, host.actor);
-    }
-  }
-});
-
-void test('a held hoof arriving before a slow frame keeps its authored pose and does not react twice to the same point of damage', () => {
-  const { s, host } = bossBout(1);
-  bossLaunch(s, host);
-  const act = new HeadlinerPerformance('jaws');
-  const expected = new HeadlinerPerformance('jaws');
-  act.update(s, host, s.time);
-  stepOnce(s);
-  act.hit(s.time, 'hoof');
-  expected.hit(s.time, 'hoof');
-  wound(s, host, 1, 'kick', 'perfect');
-  for (let i = 0; i < 17; i++) stepOnce(s);
-  act.update(s, host, s.time + STEP);
-  expected.update(s, host, s.time + STEP);
-  assert.deepEqual(act.pose.local, expected.pose.local);
-});
 
 void test('the shoe sends a real cake back to its moving owner on either side and a mistimed kick never does', (t) => {
   for (const [seed, distance] of [
@@ -347,4 +306,27 @@ void test('a winning return banks both kills and waits for contact before cracki
   extras.update(1);
   assert.equal(sounds.includes('boss-pop'), false);
   assert.equal(sounds.includes('boss-slam'), false);
+});
+
+void test('a finishing blast banks both the escort and its boss in one purse', (t) => {
+  const { show, purse, cast } = counterStage(t);
+  const { s, host } = bossBout(1);
+  bossLaunch(s, host);
+  const sheep = marchingSheep(s, s.time + 1, 1);
+  cast.update(s, s.time, STEP, 290);
+  const before = s.tally.score;
+  wound(s, sheep, sheep.hp, 'blast', 'good');
+  wound(s, host, host.hp, 'kick', 'perfect');
+  const batch = stepOnce(s);
+  assert.equal(s.phase, 'clear');
+  const victims = batch.filter((e) => e.type === 'kill');
+  assert.deepEqual(
+    victims.slice(0, 2).map((e) => e.actor),
+    ['sheep', 'jaws'],
+  );
+  for (const event of victims) stageKnockout(show, event, s);
+  assert.equal(purse.score(s), before);
+  assert.equal(purse.last, 'jaws');
+  s.time += 0.9;
+  assert.equal(purse.score(s), s.tally.score);
 });

@@ -117,10 +117,16 @@ const RANK_COLORS: Record<Of<'rank'>['grade'], number> = {
 function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
   const verdict = rankVerdict(s, ev.grade);
   const coins = coinAmount(s, ev.coins);
+  if (ev.points) show.hud.purse.add(ev);
+  const share = ev.points ? ' +' + ev.points / 1000 + 'K' : '';
   show.banner.queue(
     {
-      title: 'RANK ' + ev.grade,
-      sub: verdict.toUpperCase() + ' \u2022 ' + coins + ' FOR STYLE',
+      title: 'RANK ' + ev.grade + share,
+      sub:
+        verdict.toUpperCase() +
+        ' \u2022 ' +
+        coins +
+        (ev.points ? ' COINS' : ' FOR STYLE'),
       color: RANK_COLORS[ev.grade],
       span: ev.hat === null ? 1.38 : KNOCKOUT_CUES.hat - KNOCKOUT_CUES.rank,
     },

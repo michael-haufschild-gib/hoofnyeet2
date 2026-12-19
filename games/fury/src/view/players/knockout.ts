@@ -121,7 +121,6 @@ function finishBout(
 ) {
   const time = s.time;
   const first = show.stage.closeUp(x, y, s.stop);
-  show.hud.purse.add(ev);
   const blood = bloodFor(ev);
   const impact = () => {
     show.stage.shake(0.55);
@@ -157,8 +156,7 @@ function finishBout(
 
 /** The matching hit on the shooter follows the kill in this same tick. */
 function deflect(show: Show, ev: Knockout, s: FuryState) {
-  if (s.phase === 'clear') show.hud.purse.add(ev);
-  else {
+  if (s.phase !== 'clear') {
     show.popups.award(ev);
     show.cues.play(killCue(show, ev), show.roll());
   }
@@ -228,6 +226,8 @@ function dispatchBody(
 
 /** Resolve contact before any puppet transfers to a drive or flies offstage. */
 export function stageKnockout(show: Show, ev: Knockout, s: FuryState) {
+  // The full finishing volley shares one payout, even when an escort falls first.
+  if (s.phase === 'clear') show.hud.purse.add(ev);
   if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;
   if (ev.kind === 'pinata')
@@ -263,7 +263,6 @@ function bossKill(
 function sweepCorner(show: Show, ev: Knockout) {
   const remains = show.cast.take(ev.uid, true);
   if (remains) show.gore.corpse(remains, 'fling', ev.side, 1.32);
-  show.hud.purse.add(ev);
 }
 
 function ordinaryKill(
@@ -280,7 +279,7 @@ function ordinaryKill(
     show.cast.blows.held(ev.uid)
   )
     return deflect(show, ev, s);
-  announceKill(show, ev, x, y);
+  if (s.phase !== 'clear') announceKill(show, ev, x, y);
   // A super stages the catch when its weapon actually reaches this spot.
   if (
     ev.kind === 'shot' &&

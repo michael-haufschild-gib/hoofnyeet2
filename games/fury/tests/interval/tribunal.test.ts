@@ -3,16 +3,19 @@ import test, { type TestContext } from 'node:test';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import type { Rank } from '../../src/sim/types/types';
+import { gradeLevel } from '../../src/sim/gear/rank';
 import { createFury } from '../../src/sim/sim';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { Banner } from '../../src/view/banner';
+import { directCombat } from '../../src/view/director';
 import { FightPurse } from '../../src/view/controls/purse';
 import { Acts } from '../../src/view/gear/acts';
 import { seatJudges } from '../../src/view/gear/judges';
 import { lootFountain, junkShower } from '../../src/view/gear/loot';
 import type { Show } from '../../src/view/show';
 import { directShow } from '../../src/view/showrunner';
+import { letteringCanvas, posterLines } from '../support/lettering';
 import { standsLayout } from '../controls/stand-fixture';
 
 function panel(t: TestContext, rank: Rank, scheduled = false) {
@@ -251,4 +254,47 @@ void test('a perfect finish sends all 66 prizes behind the pony and keeps the fo
   );
   show.machinery.update(2.4);
   assert.equal(back.children.length, 0);
+});
+
+void test('the panel calls its max share on a 320px phone and the purse banks the points and doubled coins once', (t) => {
+  letteringCanvas(t);
+  const { show, stage } = panel(t, 'S');
+  const { purse } = show.hud;
+  const s = createFury({ seed: 11, perks: ['magnet'] });
+  s.stop = 59;
+  s.phase = 'clear';
+  s.tally.hits = 20;
+  s.tally.perfects = 20;
+  s.tally.tricks = 4;
+  s.tally.score = 64000;
+  s.tally.coins = 517;
+  gradeLevel(s);
+  for (const event of s.events) {
+    if (event.type === 'coins') directCombat(show, s, event);
+    if (event.type === 'rank') directShow(show, s, event);
+  }
+  assert.deepEqual([purse.score(s), purse.balance(s)], [64000, 517]);
+  s.time = 0.8;
+  purse.present(s, stage.layout);
+  assert.deepEqual(
+    posterLines(purse.children).map((c) => c.text),
+    ['K.O.  +260,000', '+346'],
+  );
+  s.time = 0.9;
+  assert.deepEqual([purse.score(s), purse.balance(s)], [324000, 863]);
+  for (const layout of [
+    stage.layout,
+    standsLayout(568, 320),
+    standsLayout(1280, 720),
+  ]) {
+    show.banner.update(s, layout, 0.1);
+    const lines = posterLines(show.banner.view.children);
+    assert.deepEqual(
+      lines.map((c) => c.text.replaceAll('\n', ' ')),
+      ['RANK S +260K', 'DISGUSTING. DO IT AGAIN. • 346 COINS'],
+    );
+    for (const line of lines) {
+      assert.ok(line.width <= layout.sky.right - layout.sky.left + 0.01);
+    }
+  }
 });

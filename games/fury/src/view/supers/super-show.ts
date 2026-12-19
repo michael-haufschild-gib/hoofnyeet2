@@ -1,4 +1,9 @@
-import type { Side, SuperId } from '../../sim/types/types';
+import type {
+  FuryEvent,
+  FuryState,
+  Side,
+  SuperId,
+} from '../../sim/types/types';
 import { flungActor, type Remains } from '../players/fall';
 import { Boot } from './boot';
 import { Chipper } from './chipper';
@@ -58,14 +63,16 @@ export class SuperShow {
    * Hands over an attacker the super killed. Returns false when no weapon is
    * on stage, so the caller stages the death itself.
    */
-  feed(remains: Remains) {
+  feed(remains: Remains, s: FuryState, uid: number, x: number) {
     const weapon = this.weapon;
     if (!weapon) return false;
     const sprite = flungActor(remains);
     sprite.zIndex = -2;
     this.on.stage.actors.addChild(sprite);
-    const at = Math.max(weapon.age + 0.06, weapon.reach(remains.x, this.fed));
+    const d = weapon instanceof Chipper ? x : remains.x;
+    const at = Math.max(weapon.age + 0.06, weapon.reach(d, this.fed));
     this.victims.push({
+      uid,
       sprite,
       player: remains.player,
       texture: remains.texture,
@@ -78,7 +85,7 @@ export class SuperShow {
       h: remains.height,
       blood: remains.blood,
       from: weapon.age,
-      at,
+      at: weapon instanceof Chipper ? weapon.meal(s, uid, at) : at,
       index: this.fed,
     });
     this.fed += 1;
@@ -98,18 +105,27 @@ export class SuperShow {
         continue;
       }
       weapon.finish(victim);
-      // A numbered return moves the real puppet to the weapon. Only the unclaimed bodies die here.
+      // Numbered returns and bales take the real puppet with them.
       if (victim.sprite.parent === this.on.stage.actors)
         victim.sprite.destroy({ children: true });
       this.victims.splice(i, 1);
     }
   }
 
+  /** A short drive may end and vanish before this display frame. */
+  crush(s: FuryState, ev: Extract<FuryEvent, { type: 'bowled' }>) {
+    return (
+      this.weapon instanceof Chipper &&
+      this.weapon.straw.crush(s.time, ev, this.on.stage.layout.span)
+    );
+  }
+
   /** Advances the weapon on stage and everyone waiting for it. */
-  update(dt: number) {
+  update(dt: number, s?: FuryState) {
     const weapon = this.weapon;
     if (!weapon) return;
     weapon.age += dt;
+    if (weapon instanceof Chipper) weapon.drive(s);
     this.settle(weapon);
     if (this.running) this.running = weapon.step(dt);
     if (this.running || this.victims.length > 0) return;

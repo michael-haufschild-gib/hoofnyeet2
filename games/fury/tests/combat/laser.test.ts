@@ -60,6 +60,7 @@ void test('the laser reuses both halves of a sheet actor until the run releases 
   );
   const sprite = fx.drop(actor, 140, 94, 96);
   const victim = {
+    uid: 1,
     sprite,
     player: undefined,
     texture: actor,

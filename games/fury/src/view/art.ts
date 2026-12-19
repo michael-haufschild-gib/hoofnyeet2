@@ -96,6 +96,7 @@ const MUGS = [
 const EXTRAS = [
   costumePath('tribunal'),
   costumePath('overstuffed'),
+  costumePath('bonebroth'),
   costumePath('objection'),
   costumePath('aftershock'),
   costumePath('shitstorm'),
@@ -114,7 +115,7 @@ const EXTRAS = [
   '/art/sprites/bonepile.webp',
   '/art/sprites/hay.webp',
   '/art/sprites/bean-propulsion-cloud.webp',
-  '/art/sprites/baler.webp',
+  headlinerPath('baler'),
   '/art/sprites/piano.webp',
   '/art/sprites/ufo.webp',
   '/art/sprites/jam.webp',

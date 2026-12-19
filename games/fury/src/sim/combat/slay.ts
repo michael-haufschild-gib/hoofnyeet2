@@ -14,7 +14,7 @@ export function bystander(e: Pick<Enemy, 'kind'>) {
 }
 
 /** Only the crowd rolls up in the wake. Bosses, ammunition and prizes keep their own exits. */
-export function wheelPassenger(e: Enemy) {
+export function wheelPassenger(e: Pick<Enemy, 'kind'>) {
   return !bystander(e) && e.kind !== 'boss' && e.kind !== 'shot';
 }
 

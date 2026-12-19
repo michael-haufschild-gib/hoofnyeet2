@@ -254,6 +254,7 @@ void test('all moving props and prizes have four clear pixels around every joint
     'cast/millworks',
     'cast/haywire',
     'cast/overstuffed',
+    'cast/bonebroth',
     'cast/halftime',
     'cast/tribunal',
     'cast/objection',

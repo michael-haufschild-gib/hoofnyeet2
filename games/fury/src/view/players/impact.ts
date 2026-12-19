@@ -8,20 +8,20 @@ import { safeToe } from './runway';
 
 type Kick = Extract<FuryEvent, { type: 'kick' }>;
 /** Physical contact with a cast member while its pose is still on stage. */
-export type Collision = Extract<
-  FuryEvent,
-  { type: 'hit' | 'hurt' | 'block' | 'bonk' | 'bowled' }
->;
+export type Collision =
+  | Extract<FuryEvent, { type: 'hit' | 'hurt' | 'block' | 'bonk' }>
+  | (Extract<FuryEvent, { type: 'bowled' }> & { bale?: true });
 type Place = { x: number; y: number };
 type Target = Pick<
   CastMember,
   'x' | 'y' | 'sprite' | 'shadow' | 'player' | 'cover'
 >;
-type Kind = 'shoe' | 'splash' | 'ram' | 'repel';
+type Kind = 'shoe' | 'splash' | 'ram' | 'repel' | 'pancake';
 
 const CONTACT_DEPTH: Record<Kind, number> = {
   shoe: CONTACT_LANE,
   splash: 5,
+  pancake: 3,
   ram: 6,
   repel: 6,
 };
@@ -75,7 +75,8 @@ class Blow {
     this.rotation = sprite.rotation;
     this.c = Math.cos(this.rotation);
     this.s = Math.sin(this.rotation);
-    this.upright = Math.abs(this.c) >= Math.abs(this.s);
+    this.upright =
+      Math.abs(this.c) >= Math.abs(this.s) !== (kind === 'pancake');
     this.flank = flank;
     this.bellows =
       ev.type === 'hit' &&
@@ -106,13 +107,13 @@ class Blow {
     const dx = x * c - y * s;
     const dy = x * s + y * c;
     const ram = this.kind === 'ram' || this.kind === 'repel';
-    const drive = side * pressure * this.radius;
+    const drive = this.kind === 'pancake' ? 0 : side * pressure * this.radius;
     member.x = ram ? side * (46 - 8 * t) - dx : this.origin.x + drive;
     if (this.kind === 'shoe')
       member.x -= side * Math.max(0, side * (member.x + dx) - edge);
     member.y = ram
       ? Math.min(-40, Math.max(-74, this.origin.y + dy)) - dy
-      : this.origin.y;
+      : this.origin.y + (this.kind === 'pancake' ? pressure * this.radius : 0);
     sprite.position.set(member.x, member.y);
     sprite.scale.set(this.size.x * kx, this.size.y * ky);
     sprite.zIndex = CONTACT_DEPTH[this.kind];
@@ -186,7 +187,7 @@ class Blow {
 }
 
 function compression(ev: Collision) {
-  if (ev.type === 'bowled') return 0.46;
+  if (ev.type === 'bowled') return ev.bale ? 0.75 : 0.46;
   return ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
 }
 
@@ -216,7 +217,7 @@ export class Blows {
   }
 
   private classify(ev: Collision, surviving: boolean): Kind {
-    if (ev.type === 'bowled') return 'splash';
+    if (ev.type === 'bowled') return ev.bale ? 'pancake' : 'splash';
     if (ev.type !== 'hit') return surviving ? 'repel' : 'ram';
     const aim = this.aim;
     if (!aim || !caughtByHoof(aim, ev)) return 'splash';

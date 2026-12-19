@@ -43,6 +43,7 @@ import { Rupture } from './view/shaders/rupture';
 import { toUnit, type Show } from './view/show';
 import { announceLevel, directShow } from './view/showrunner';
 import { SpecialShow } from './view/specials/special-show';
+import { Stampede } from './view/stampede/stampede';
 import { FuryStage, type StageHost } from './view/stage';
 import { Stunts } from './view/stunts';
 import { SuperShow } from './view/supers/super-show';
@@ -74,6 +75,7 @@ export class FurySession {
   private readonly show: Show;
   private readonly specials: SpecialShow;
   private readonly wakes: DriveWakes;
+  private readonly stampede: Stampede;
   private harvest: Harvest | null = null;
   private ward: FeverWard | null = null;
   private closed = false;
@@ -106,6 +108,7 @@ export class FurySession {
     this.painter = host;
     this.show = this.build(s, host);
     this.specials = new SpecialShow(this.stage, this.art);
+    this.stampede = new Stampede(this.show);
     this.wakes = new DriveWakes(this.stage.world);
     voiceAmbience(this.show);
     this.enterRealm(s, true);
@@ -252,6 +255,7 @@ export class FurySession {
     show.cast.clear();
     show.halftime.clear();
     this.wakes.clear();
+    this.stampede.clear();
     show.supers.clear();
     show.stunts.clear();
     show.gizmos.clear();
@@ -276,6 +280,7 @@ export class FurySession {
 
   /** Read a whole tick before dispatch. Both legs and SPECIAL can book the same frame. */
   handle(s: FuryState, events: readonly FuryEvent[]) {
+    if (events.length) this.stampede.read(this.show, s, events);
     this.show.halftime.read(s, events);
     this.show.front.read(s, events);
     if (events.length) this.harvest?.read(this.show, s, events);
@@ -328,6 +333,7 @@ export class FurySession {
     this.wakes.update(s, renderTime, layout.span);
     const turn = taps.length > 0 ? this.leanIntoPress(s, taps) : null;
     show.pony.update(s, s.time, dt, layout.zoom, turn);
+    this.stampede.pose(show, s, renderTime);
     show.halftime.pose(renderTime);
     if (this.ward?.frame(show.pony.view, s, renderTime))
       show.cues.play('proc-valve');
@@ -348,7 +354,7 @@ export class FurySession {
     show.pads.update(s, layout, show.cast, dt);
     show.popups.update(dt, layout, show.banner.speaking, show.supers.swallowed);
     show.lens.update(dt, layout, s.phase === 'wave' || s.phase === 'boss');
-    show.supers.update(dt);
+    show.supers.update(dt, s);
     show.rupture.update(dt);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));
     const painting = this.stage.scenery.live;

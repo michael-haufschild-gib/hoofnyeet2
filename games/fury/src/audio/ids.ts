@@ -124,6 +124,10 @@ export const FURY_SOUNDS = [
   'dairy-press',
   'bear-hug',
   'big-swallow',
+  'ribs-rise',
+  'crack-apart',
+  'hay-sneeze',
+  'tumbleweed',
   'fowl-rage',
   'omelette',
 ] as const;

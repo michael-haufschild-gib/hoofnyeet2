@@ -31,6 +31,7 @@ export interface Theatre {
  * the weapon visibly gets to them.
  */
 export interface Victim {
+  uid: number;
   sprite: Container;
   player: Player | undefined;
   texture: Texture;

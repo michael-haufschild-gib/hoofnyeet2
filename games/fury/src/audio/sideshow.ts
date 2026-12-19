@@ -2,6 +2,13 @@ import { sfx } from './sfx';
 
 /** Lock each pitch to one head. Overlapping moo tails make a chord. */
 export const SIDESHOW_CUES = {
+  'ribs-rise': sfx('ribs-rise', 0.8, 1, 2),
+  'crack-apart': sfx('crack-apart', 0.75, 1, 2),
+  'hay-sneeze': sfx('hay-sneeze', 0.85, [0.93, 1.12], 1, {
+    max: 1,
+    gapMs: 210,
+  }),
+  tumbleweed: sfx('tumbleweed', 0.72, [0.8, 1.12], 1, { max: 2, gapMs: 85 }),
   skedaddle: sfx('skedaddle', 0.85, 1.07, 2),
   carpet: sfx('carpet', 0.91, 1, 2),
   'moo-verse': sfx('high-note', 0.75, 0.8, 2),

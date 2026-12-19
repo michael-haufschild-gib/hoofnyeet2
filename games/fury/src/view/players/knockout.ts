@@ -1,7 +1,7 @@
 import { actorDef } from '../../sim/content/roster';
 import { isSolarBoss } from '../../sim/content/bosses';
 import type { FuryCue } from '../../audio/cues';
-import type { FuryEvent } from '../../sim/types/types';
+import type { FuryEvent, FuryState } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
 import { curtainCall } from '../headliners/exit';
 import type { Exit, Remains } from './fall';
@@ -126,7 +126,7 @@ function dispatchBody(
 }
 
 /** Resolve contact before any puppet transfers to the fence or flies offstage. */
-export function stageKnockout(show: Show, ev: Knockout, time: number) {
+export function stageKnockout(show: Show, ev: Knockout, s: FuryState) {
   if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;
   if (ev.kind === 'pinata')
@@ -141,13 +141,13 @@ export function stageKnockout(show: Show, ev: Knockout, time: number) {
     ev.cause === 'super' && ev.kind !== 'boss'
       ? show.cast.take(ev.uid, true)
       : null;
-  if (caught && show.supers.feed(caught)) return;
+  if (caught && show.supers.feed(caught, s, ev.uid, ev.x)) return;
   const mess = messFor(ev);
   const exit = exitFor(show, ev);
   show.gore.spray(x, y, blood, mess.drops, ev.side);
   show.gore.giblets(x, y, blood, mess.gibs, ev.side);
   show.gore.stain(x, 6 + show.roll() * 20, blood, mess.stain);
-  dispatchBody(show, ev, exit, caught, time);
+  dispatchBody(show, ev, exit, caught, s.time);
   wreckTrackside(show, ev, x, exit);
   show.arena.tag(x, 8 + show.roll() * 16);
   show.stage.shake(mess.shake + ev.chain * 0.06);

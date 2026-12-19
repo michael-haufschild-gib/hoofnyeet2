@@ -79,6 +79,15 @@ function praise(show: Show) {
   return show.arena.rain.active && show.roll() < 0.14 ? 'WHOA.' : 'PERFECT';
 }
 
+function onBowled(show: Show, s: FuryState, ev: Of<'bowled'>) {
+  show.cast.contact(
+    show.pony,
+    s,
+    show.supers.crush(s, ev) ? { ...ev, bale: true } : ev,
+  );
+  show.cues.play(driveNote(ev.chain));
+}
+
 function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   show.cast.contact(show.pony, s, ev);
   const perfect = ev.grade === 'perfect';
@@ -185,8 +194,7 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
     case 'hit':
       return onHit(show, s, ev);
     case 'bowled':
-      show.cast.contact(show.pony, s, ev);
-      return show.cues.play(driveNote(ev.chain));
+      return onBowled(show, s, ev);
     case 'shot':
       show.cast.fire(s, ev.owner, ev.uid);
       return show.cast.enter(s, ev.uid, show.stage.layout.span);
@@ -195,7 +203,7 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
       show.cast.contact(show.pony, s, ev);
       return onMisc(show, ev);
     case 'kill':
-      return stageKnockout(show, ev, s.time);
+      return stageKnockout(show, ev, s);
     case 'scatter':
       show.popups.award(ev);
       if (ev.clean && ev.count >= 3)

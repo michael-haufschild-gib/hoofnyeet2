@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { standardRoute } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
+import type { Side } from '../../src/sim/types/types';
 import { Evidence } from '../../src/view/arena/evidence';
 import { Flyby, BANNER_PILOT } from '../../src/view/arena/flyby';
 import { Litter } from '../../src/view/arena/litter';
@@ -25,6 +26,7 @@ export async function weaponStage(t: TestContext, width = 390, height = 844) {
     art.load(TIN_HAT),
   ]);
   const actors = new Litter().view;
+  const litter = new Litter();
   const floor = new Litter().view;
   const decor = new Litter().view;
   const cast = new CastView(actors, floor, art);
@@ -56,7 +58,13 @@ export async function weaponStage(t: TestContext, width = 390, height = 844) {
     art,
     cast,
     stage: { floor, decor, actors, layout, shake: quiet, zoomPunch: quiet },
-    ink: { shock: quiet, impact: quiet, heat: quiet, flash: quiet },
+    ink: {
+      shock: quiet,
+      impact: quiet,
+      heat: quiet,
+      flash: quiet,
+      lunge: quiet,
+    },
     rupture: { fire: quiet },
     cues: { play: (sound: string) => cues.push(sound) },
     roll: () => 0.23,
@@ -71,7 +79,7 @@ export async function weaponStage(t: TestContext, width = 390, height = 844) {
       evidence,
       scroll: 0,
       flyby,
-      leave: quiet,
+      leave: litter.drop.bind(litter),
       props: { smash: () => [] },
       crowd: {
         flatten: quiet,
@@ -80,17 +88,19 @@ export async function weaponStage(t: TestContext, width = 390, height = 844) {
     },
   } as unknown as Theatre);
   const s = createFury({ seed: 11 });
-  function feed() {
-    const e = marchingSheep(s, 0.74, 1);
+  function feed(at = 0.74, side: Side = 1) {
+    const e = marchingSheep(s, at, side);
     cast.update(s, s.time, 0, layout.span);
     const remains = cast.take(e.uid, true);
     s.enemies.length = 0;
     if (!remains?.player) throw new Error('Lost the sheep on handoff');
-    assert.equal(show.feed(remains), true);
+    assert.equal(show.feed(remains, s, e.uid, e.x), true);
     return remains.player;
   }
   t.after(() => {
     show.clear();
+    litter.clear();
+    litter.view.destroy();
     cast.clear();
     evidence.clear();
     evidence.view.destroy();

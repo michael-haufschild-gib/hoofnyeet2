@@ -39,6 +39,7 @@ export type PartSheet =
   | 'spares'
   | 'halftime'
   | 'overstuffed'
+  | 'bonebroth'
   | 'millworks'
   | 'haywire'
   | 'veneers'

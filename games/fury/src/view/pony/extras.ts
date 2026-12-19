@@ -4,6 +4,15 @@ import {
   type Pose,
   type Rig,
 } from '../../../../../packages/rig/src/index';
+import type { PonyKick } from '../../rigs/pony-layer';
+
+/** Seconds between the kicks of the dance flourish's jig. */
+const JIG = Math.PI / 19;
+
+/** The latest tap of the jig drives both the dance and the gear riding the feet. */
+export function jigKick(time: number): PonyKick {
+  return { at: time - (time % JIG), grade: 'good', y: 0 };
+}
 
 /** How far up the jetpack carries the pony at full lift, px, and how far it tips it nose up, rad. */
 const LIFT_HEIGHT = 46;

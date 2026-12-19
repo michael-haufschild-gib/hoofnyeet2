@@ -13,11 +13,7 @@ import { RigView } from '../../../../packages/rig-pixi/src/index';
 import { coatAt } from '../content/coats';
 import { PONY, PONY_BODY_Y, PONY_FRAMES } from '../rigs/pony';
 import { ponyGround } from '../rigs/pony-ground';
-import {
-  type PonyKick,
-  ponyPoseLayer,
-  type PonyPoseInput,
-} from '../rigs/pony-layer';
+import { ponyPoseLayer, type PonyPoseInput } from '../rigs/pony-layer';
 import { rampage } from '../sim/combat/slay';
 import type { FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
@@ -27,7 +23,7 @@ import { HatTower } from './gear/hats';
 import { PonyOutfit } from './outfit/wardrobe';
 import { Backfire } from './pony/backfire';
 import { type CoatPainter, PonyArt } from './pony/coats';
-import { extraTargets, kickStrength, poseExtras } from './pony/extras';
+import { extraTargets, jigKick, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
 import { PonyPortrait } from './pony/portrait';
 import { Somersault } from './pony/somersault';
@@ -47,8 +43,6 @@ const NO_EVENTS: readonly RigEvent[] = [];
 /** A flourish the pony performs on top of its usual pose. */
 export type Flourish = 'spin' | 'dance';
 
-/** Seconds between the kicks of the dance flourish's jig. */
-const JIG = Math.PI / 19;
 const DANCE_TURN = 1 / 3;
 /** How far above the body's middle the flies circle, px. */
 const FLIES_ABOVE = 27;
@@ -67,11 +61,6 @@ function ponyRig(): Rig {
     );
   compiled = made.value;
   return compiled;
-}
-
-/** The dance flourish's latest kick by `time`: one every JIG seconds. */
-function jigKick(time: number): PonyKick {
-  return { at: time - (time % JIG), grade: 'good', y: 0 };
 }
 
 /** How far through the grid's current beat `time` is, from 0 to 1. */
@@ -213,8 +202,15 @@ export class PonyView {
   }
 
   /** Plant a shoe at this point on the victim. Keep the original tick's time as it deforms. */
-  strike(side: Side, x: number, y: number, at: number, victim?: Container) {
-    this.marks[side].strike(x, y, at);
+  strike(
+    side: Side,
+    x: number,
+    y: number,
+    at: number,
+    victim?: Container,
+    plantedAt = at,
+  ) {
+    this.marks[side].strike(x, y, at, plantedAt);
     this.gag.spit.follow(side, x, y, at, victim);
   }
 
@@ -312,7 +308,8 @@ export class PonyView {
     const spin = whirl ? (1 - this.act.left / this.act.span) * Math.PI * 4 : 0;
     this.moves.sample(this.pose);
     this.gag.pose(s, this.pose, time);
-    this.layer(this.rig, this.pose, this.input(s, time, dancing));
+    const input = this.input(s, time, dancing);
+    this.layer(this.rig, this.pose, input);
     this.jump.pose(s, this.pose, this.facing);
     this.portrait.take.stage(s, this.pose, time);
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift });
@@ -337,6 +334,7 @@ export class PonyView {
     );
     this.back.setFromMatrix(this.matrix);
     this.front.setFromMatrix(this.matrix);
+    return input.kick?.at ?? s.pony.lastKick.at;
   }
 
   /** Read the incoming blow in the same axes as the neck and stagger tracks. */
@@ -350,7 +348,7 @@ export class PonyView {
     const rear = this.marks[face === 1 ? -1 : 1];
     const far = this.marks[face];
     // A held counter can land on the far side after the player has turned away.
-    const split = rear.at - far.at <= CONTACT_TIME + 1e-7;
+    const split = rear.plantedAt - far.plantedAt <= CONTACT_TIME + 1e-7;
     const a = this.feet[-1].apply(this.pose, time, rear, face, split);
     const b = this.feet[1].apply(this.pose, time, far, face, split);
     if (!a) this.gag.whip(this.pose, this.feet[-1]);
@@ -407,9 +405,8 @@ export class PonyView {
     this.repaint(s.stop);
     this.heat(s, dt);
     this.flight.update(time, dt, this.swagger, s.phase === 'travel');
-    this.place(s, time, dancing);
+    const kicked = this.place(s, time, dancing);
     this.ground();
-    const kicked = dancing ? jigKick(time).at : s.pony.lastKick.at;
     const kick = kickStrength(time, kicked);
     this.outfit.pose(s, this.pose, time, kick);
     this.hats.view.y = this.outfit.hatLift;

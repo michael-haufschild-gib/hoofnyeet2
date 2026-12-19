@@ -144,15 +144,17 @@ function flex(
 export class HoofMark {
   x = 0;
   y = 0;
-  at = -1;
+  private at = -1;
+  plantedAt = -1;
   locked = false;
 
   /** Resample the same impact as the victim deforms, without resetting the clock. */
-  strike(x: number, y: number, at: number) {
+  strike(x: number, y: number, at: number, plantedAt: number) {
     if (at < this.at) return;
     this.x = x;
     this.y = y;
     this.at = at;
+    this.plantedAt = plantedAt;
     this.locked = true;
   }
 
@@ -161,6 +163,7 @@ export class HoofMark {
     if (at <= this.at) return;
     this.locked = false;
     this.at = at;
+    this.plantedAt = at;
   }
 }
 
@@ -274,7 +277,7 @@ export class StrikingHoof {
   /** Locks the shoe to its victim for the impact, then releases it on a high arc. */
   apply(p: Pose, time: number, mark: HoofMark, face: Side, split: boolean) {
     this.readHip(p);
-    const age = time - mark.at;
+    const age = time - mark.plantedAt;
     this.x = mark.x * face;
     this.y = mark.y;
     const drive = 1 - ease.smoothstep((age - CONTACT_TIME) / RECOIL);

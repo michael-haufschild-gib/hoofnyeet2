@@ -107,8 +107,8 @@ class Blow {
   private readonly force: number;
   private readonly flight: number;
   readonly point = { x: 0, y: 0 };
-  private at: number;
-  private drawn = false;
+  private readonly at: number;
+  private plantedAt: number | undefined;
   private age = 0;
   after: (() => void) | null = null;
 
@@ -185,7 +185,7 @@ class Blow {
     point.y = member.y + dy;
     member.shadow.x = member.x;
     if (this.kind === 'shoe')
-      this.pony.strike(side, point.x, point.y, this.at, sprite);
+      this.pony.strike(side, point.x, point.y, this.at, sprite, this.plantedAt);
   }
 
   private restore() {
@@ -213,9 +213,9 @@ class Blow {
 
   /** A hitch can drain an entire hit between draws. Even that contact gets one frame. */
   advance(time: number, edge: number, span: number) {
-    if (!this.drawn && time - this.at > CONTACT_TIME) this.at = time;
-    this.drawn = true;
-    this.age = time - this.at;
+    // Delay the squash without changing which press owns the hind leg.
+    this.plantedAt ??= time - this.at > CONTACT_TIME ? time : this.at;
+    this.age = time - this.plantedAt;
     if (this.holding()) {
       this.squeeze(edge);
       return false;

@@ -242,6 +242,11 @@
           "value": 48,
           "wp": "Fury G206 · banked Rage",
           "reason": "Bank Rage from Perfect hits and combos until it earns Rampage. Keep it through missed kicks, lost combos, Wedding Crasher and level checkpoints."
+        },
+        {
+          "value": 49,
+          "wp": "Fury G214 · random specials",
+          "reason": "Draw one special at a time from the unlocked moves, excluding the last one. Keep level 20, first unlocks, and previously earned moves through travel, Again and old saves."
         }
       ],
       "viewRules": [

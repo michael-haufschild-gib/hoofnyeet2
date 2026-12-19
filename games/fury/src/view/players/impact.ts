@@ -2,7 +2,7 @@ import { ease } from '../../../../../packages/core/src/index';
 import type { CastMember } from './member';
 import { Player } from './player';
 import { isBank } from '../../sim/content/roster';
-import type { FuryEvent, Side } from '../../sim/types/types';
+import type { Enemy, FuryEvent, Side } from '../../sim/types/types';
 import type { PonyView } from '../pony-view';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
 import { COUNTER_FLIGHT } from '../headliners/counter';
@@ -238,8 +238,8 @@ class Blow {
     return this.age <= CONTACT_TIME + wait + 1e-7;
   }
 
-  /** Ease a survivor back into the moving pose, taking the short way round a flip. */
-  follow() {
+  /** A flip keeps its winding even if contact held it past the crest. */
+  follow(flip: boolean) {
     const { member } = this;
     const { sprite } = member;
     // The target kept moving through the hold. Pay back that distance
@@ -248,10 +248,10 @@ class Blow {
     const catchUp = Math.min(1, (t * (CONTACT_TIME + RECOVER)) / this.age);
     member.x = this.origin.x + (member.x - this.origin.x) * catchUp;
     member.y = this.origin.y + (member.y - this.origin.y) * catchUp;
-    const turn = sprite.rotation - this.rotation;
-    sprite.rotation =
-      this.rotation +
-      Math.atan2(Math.sin(turn), Math.cos(turn)) * ease.outCubic(t);
+    const start = flip ? Math.atan2(this.s, this.c) : this.rotation;
+    const turn = sprite.rotation - start;
+    const travel = flip ? turn : Math.atan2(Math.sin(turn), Math.cos(turn));
+    sprite.rotation = start + travel * ease.outCubic(t);
     sprite.position.set(member.x, member.y);
     member.shadow.x = member.x;
   }
@@ -346,8 +346,10 @@ export class Blows {
   }
 
   /** Bridge the hit to the moving mark on the far side. */
-  follow(uid: number) {
-    this.active.get(uid)?.follow();
+  follow(e: Enemy, member: CastMember, previous: number, time: number) {
+    const flip = e.path.type === 'arc' && e.kind !== 'boss';
+    this.active.get(e.uid)?.follow(flip);
+    if (flip) member.bridgeTurn(previous, time);
   }
 
   /** An attacker driven back out stays in view through the flinch. */

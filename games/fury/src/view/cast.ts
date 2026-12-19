@@ -258,12 +258,13 @@ export class CastView {
       return held;
     }
     const member = this.join(s, e, guest);
+    const previous = member.sprite.rotation;
     const struck = member.place(s, e, time, span, first);
     if (struck && Math.abs(member.x) < span && time - this.knocked > 0.18) {
       this.knocked = time;
       this.cues?.play('lid-knock');
     }
-    this.blows.follow(e.uid);
+    this.blows.follow(e, member, previous, time);
     if (e.riders) this.gangs.place(e, s.stop, member, time, span);
     return member;
   }

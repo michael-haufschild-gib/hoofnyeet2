@@ -91,6 +91,7 @@ export class CastMember {
   readonly cover?: FaceCover;
   private readonly disc: SunDisc | null;
   private readonly art: FuryArt;
+  private clippedAt = -1;
   private bank?: { approach: Enemy; step: number; span: number };
   private readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
   x = 0;
@@ -124,6 +125,25 @@ export class CastMember {
       load && player instanceof Player
         ? new Pitch(player, art, load, !!this.cover)
         : null;
+  }
+
+  /** More than half a turn between pictures would read as spinning backwards. */
+  bridgeTurn(previous: number, time: number) {
+    const { sprite } = this;
+    if (this.clippedAt === time) {
+      sprite.rotation = previous;
+      return;
+    }
+    // A bank can turn back just short of a full revolution. Count from
+    // that tilt and split a missed crest evenly on the way to upright.
+    const direction = Math.sign(sprite.rotation);
+    let from = direction * previous;
+    if (from < -Math.PI) from += Math.PI * 2;
+    const travel = Math.abs(sprite.rotation) - from;
+    if (travel < 0) sprite.rotation = from * direction;
+    if (travel <= Math.PI) return;
+    sprite.rotation = direction * (Math.PI + from * 0.5);
+    this.clippedAt = time;
   }
 
   private rememberBank(e: Enemy, step: number, span: number) {
@@ -312,8 +332,11 @@ export class CastMember {
   private foreground(e: Enemy, first: boolean) {
     // The tandem already has a lead. Allow room for a soloist's helmet
     // below the next physical impact.
-    if (e.kind !== 'boss' && e.kind !== 'tandem')
-      this.sprite.zIndex = first ? CONTACT_LANE - 1 : this.lane;
+    if (e.kind === 'boss' || e.kind === 'tandem') return;
+    // The next barrel can fire before the first shot lands. Keep it in
+    // front of the throwing hand and rear spray, behind Buttercup.
+    const fromBoss = e.path.type === 'lob' && e.path.height !== undefined;
+    this.sprite.zIndex = first ? CONTACT_LANE - 1 : fromBoss ? 6.5 : this.lane;
   }
 
   /** Play at render time. Report a lid strike even when its exact pose fell between draws. */

@@ -6,11 +6,14 @@ import { stepScripts } from '../../src/sim/combat/scripts';
 import { bossAct, type BossActor } from '../../src/sim/content/bosses';
 import { bossAt, plusOneAt, standardRoute } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
-import { STRIKE } from '../../src/sim/tuning';
+import { STEP, STRIKE } from '../../src/sim/tuning';
 import type { Side } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import { CastMember } from '../../src/view/players/member';
 import { marchingSheep } from '../combat/entrants';
+import { bossBout, bossLaunch } from '../combat/late-cast';
+import { stepOnce } from '../support/fury-bot';
+import { sparringRing } from './rehearsal';
 import { shaderCanvas } from '../support/shader-canvas';
 
 function roster() {
@@ -50,6 +53,7 @@ function shotAt(art: FuryArt, actor: BossActor, side: Side, span: number) {
   const round = new CastMember(art, s, shot, false);
   round.place(s, shot, s.time, span);
   const start = {
+    ahead: round.sprite.zIndex > body.zIndex,
     x: round.x,
     y: round.y,
     scale: Math.abs(round.sprite.scale.x),
@@ -80,6 +84,7 @@ void test('both sides of a narrow phone fit at least eighty units behind each he
           span,
         );
         const label = actor + ' at ' + span;
+        assert.equal(start.ahead, true, label + ' fired behind its thrower');
         assert.ok(span - perch >= 80, label + ' perched at ' + perch);
         assert.ok(
           Math.hypot(start.x - x, start.y - y) < 0.001,
@@ -104,4 +109,33 @@ void test('both sides of a narrow phone fit at least eighty units behind each he
       }
     }
   }
+});
+
+void test('Brenda releases the second egg in front of her hand while the first keeps the live lane', (t) => {
+  const span = 290;
+  const { cast, pony, lane } = sparringRing(t, span);
+  const { s, host } = bossBout(35);
+  const shot = bossLaunch(s, host);
+  cast.update(s, s.time, STEP, span);
+  const first = lane.getChildByLabel('dawnEgg');
+  const mom = cast.headliner(host.uid);
+  if (!first || !mom) throw new Error('Missing opening throw');
+  for (let i = 0; i < 80 && host.ammo > 0; i++) stepOnce(s);
+  const second = s.enemies.find(
+    (e) => e.kind === 'shot' && e.owner === host.uid && e.uid !== shot.uid,
+  );
+  if (!second) throw new Error('Missing second egg');
+  cast.fire(s, host.uid, second.uid);
+  cast.enter(s, second.uid, span);
+  cast.update(s, s.time, STEP, span);
+  pony.update(s, s.time, STEP, 1);
+  const next = lane
+    .getChildrenByLabel('dawnEgg')
+    .find((node) => node !== first);
+  if (!next) throw new Error('Missing second throw');
+  assert.equal(first.x, cast.where(shot.uid)?.x);
+  assert.equal(next.x, cast.where(second.uid)?.x);
+  assert.ok(next.zIndex > mom.zIndex);
+  assert.ok(next.zIndex < pony.view.zIndex);
+  assert.ok(first.zIndex > pony.view.zIndex);
 });

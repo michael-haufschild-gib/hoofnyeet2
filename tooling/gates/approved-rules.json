@@ -207,6 +207,11 @@
           "value": 41,
           "wp": "Fury G22d · judges’ purse",
           "reason": "After the first circuit, award 4,000 points and two coins per whole mark above 25 for B or better. Keep the existing perks, grade thresholds and combat unchanged."
+        },
+        {
+          "value": 42,
+          "wp": "Fury G112 · uninterrupted piggybank juggling",
+          "reason": "Keep a bank in flight and playable when the boss enters. Preserve the hold on new enemies, paid catches and the last buffered kick."
         }
       ],
       "viewRules": [

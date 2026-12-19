@@ -201,14 +201,14 @@ export class FuryAudio {
     }
   }
 
-  /** Fetch the next field on the perk screen without changing the current pins. */
-  async reserve(track: TrackId): Promise<void> {
+  /** Keep the next recording compressed on the perk screen without changing the current pins. */
+  async reserve(id: AudioId): Promise<void> {
     if (this.work.signal.aborted) return;
-    const owner = RECORDINGS.get(track);
+    const owner = RECORDINGS.get(id);
     if (!owner) return;
-    const recording = await this.recording(track, owner);
+    const recording = await this.recording(id, owner);
     if (typeof recording === 'string' && !this.work.signal.aborted)
-      this.failed.set(track, recording);
+      this.failed.set(id, recording);
   }
 
   /** Drop idle loops even with room left in the bank. A fading source holds its own buffer. */

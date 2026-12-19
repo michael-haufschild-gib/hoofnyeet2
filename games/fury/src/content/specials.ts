@@ -1,4 +1,14 @@
-import type { SpecialId } from '../sim/types/special';
+import { ORBITAL_STOP, type SpecialId } from '../sim/types/special';
+import type { FuryState } from '../sim/types/types';
+
+/** Level twenty can book the laser behind a carried move. Older saves can bring the laser itself earlier. */
+export function orbitalBooked(s: FuryState) {
+  return (
+    s.stop >= ORBITAL_STOP ||
+    s.tally.orbitalAt !== undefined ||
+    s.tally.drawnSpecial === 'orbital'
+  );
+}
 
 /** What's in the chamber, and the instant the move connects. */
 export const SPECIALS: Readonly<

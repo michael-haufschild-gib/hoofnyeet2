@@ -57,12 +57,13 @@ void test('the first tutorial previews both kicks then admits its whole soundtra
     'unminced',
     'court-flush',
     'fury-bell',
-    'shellshock',
+    'omelette',
   ] as const) {
     assert.equal(open.includes(id), false, id);
     assert.ok(fight.includes(id), id);
   }
   for (const id of [
+    'shellshock',
     'last-crack',
     'sunny-side',
     'money-shot',

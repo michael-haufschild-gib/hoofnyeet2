@@ -1,3 +1,4 @@
+import { orbitalBooked } from '../content/specials';
 import { nextSpecial } from '../sim/combat/charge';
 import { pickSuper, SUPERS } from '../sim/combat/supers';
 import { bossTrack } from '../sim/chart/music';
@@ -7,7 +8,7 @@ import type { ActorId } from '../sim/content/roster';
 import { venueAt } from '../sim/content/venues';
 import { withCrew } from '../sim/gear/crew';
 import type { PerkId } from '../sim/types/perk-ids';
-import type { SpecialId } from '../sim/types/special';
+import { SPECIAL_POOL, type SpecialId } from '../sim/types/special';
 import type { FuryState, SuperId } from '../sim/types/types';
 import { FURY_CUES, SPECIAL_RECORDING } from './cues';
 import { ENTRANCE_SOUNDS, tossSound } from './entrances';
@@ -77,6 +78,7 @@ const AUTO: Record<SuperId, Clips> = {
   laser: ['organ-windup', 'retina-zap', 'lovelight'],
 };
 
+const REGULAR = SPECIAL_POOL.filter((id) => id !== 'orbital');
 const SPECIAL: Record<SpecialId, Clips> = {
   quake: ['throne-crack'],
   dung: ['bowel-solo', 'stool-dragon', 'skedaddle', 'carpet', 'teethchomp'],
@@ -89,6 +91,12 @@ const SPECIAL: Record<SpecialId, Clips> = {
   cluck: ['omelette', 'wet-baler'],
   orbital: ['peck-it', 'forecast', 'world-cracks', 'shellshock'],
 };
+
+/** The firing cue and timed effects travel with the satellite sheet. */
+export const ORBITAL_RECORDINGS: Clips = [
+  SPECIAL_RECORDING.orbital,
+  ...SPECIAL.orbital,
+];
 
 /** The opening the title can preview. A banked move may fire on the first wave tick. */
 export function openingSounds(s: FuryState, stop = s.stop): AudioId[] {
@@ -212,6 +220,7 @@ export function levelSounds(s: FuryState): AudioId[] {
   const host = bossAt(route, stop);
   const guest = plusOneAt(route, stop);
   const weapons = SUPERS.slice(0, stop + 1).flatMap(({ id }) => AUTO[id]);
+  const moves = orbitalBooked(s) ? SPECIAL_POOL : REGULAR;
   return [
     ...new Set<AudioId>([
       realmAt(route, stop).music,
@@ -219,8 +228,8 @@ export function levelSounds(s: FuryState): AudioId[] {
       ...openingSounds(s),
       ...FIGHT,
       ...farm,
-      ...Object.values(SPECIAL_RECORDING),
-      ...Object.values(SPECIAL).flat(),
+      ...moves.map((id) => SPECIAL_RECORDING[id]),
+      ...moves.flatMap((id) => SPECIAL[id]),
       ...weapons,
       ...interval(stop),
       ...headliner(host.actor),

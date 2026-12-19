@@ -15,16 +15,25 @@ import {
 import { FuryAudio } from '../../src/audio/audio';
 import { SPECIAL_RECORDING } from '../../src/audio/cues';
 import { levelSounds } from '../../src/audio/stream';
-import { createFury } from '../../src/sim/sim';
-import { prepareTrip } from '../../src/loads';
+import { nextSpecial } from '../../src/sim/combat/charge';
+import { perkTray } from '../../src/sim/gear/loot';
+import { choosePerk, createFury } from '../../src/sim/sim';
+import { FuryLoads, prepareTrip } from '../../src/loads';
 import { realmArt } from '../../src/sim/content/realms';
 import { checkpointOf } from '../../src/sim/fresh';
 import { prepareFury } from '../../src/view/context';
 import { openingRoom, soundHall } from './sound-room';
 
 const FARM = { seed: 11, tutorial: true };
+const LASER = [
+  'dish-dial',
+  'peck-it',
+  'forecast',
+  'world-cracks',
+  'shellshock',
+] as const;
 
-void test('a muted level has both loops and every special before entry and reuses them through unmute and Again', async (t) => {
+void test('a muted level has both loops and every playable special before entry and reuses them through unmute and Again', async (t) => {
   const { audio, context, engine, held, requests } = await soundHall(t);
   audio.setMix({ music: false, effects: false });
   const leave = audio.menu.open(new FakeLifecycle());
@@ -35,7 +44,14 @@ void test('a muted level has both loops and every special before entry and reuse
   const decode = t.mock.method(context, 'decodeAudioData');
   await audio.prepareLevel(state);
   assert.deepEqual(held(...ids), ids);
-  const moves = Object.values(SPECIAL_RECORDING);
+  const moves = Object.values(SPECIAL_RECORDING).filter(
+    (id) => id !== SPECIAL_RECORDING.orbital,
+  );
+  assert.deepEqual(held(...LASER), []);
+  assert.equal(
+    LASER.some((id) => requests.includes('/audio/' + id + '.mp3')),
+    false,
+  );
   assert.deepEqual(held(...moves), moves);
   assert.deepEqual(
     held('farm', 'boss-act1', 'hay-bubble', 'lose', 'barn-burner', 'candy'),
@@ -55,6 +71,47 @@ void test('a muted level has both loops and every special before entry and reuse
   await audio.prepareLevel(createFury(FARM));
   assert.equal(requests.length, ids.length);
   assert.equal(decode.mock.callCount(), ids.length - 1);
+});
+
+void test('the level 19 shop reserves all five laser recordings and level 20 admits them behind a carried move through Again', async (t) => {
+  const { audio, held, requests } = await openingRoom(t, 128);
+  const resume = createFury(FARM).checkpoint;
+  resume.stop = 18;
+  resume.tally.hits = 2;
+  const options = { seed: FARM.seed, resume };
+  const state = createFury(options);
+  const { art } = await prepareFury(audio, options);
+  const loads = new FuryLoads(art, audio);
+  try {
+    assert.deepEqual(held(...LASER), []);
+    state.phase = 'pick';
+    state.offer = perkTray(state, 0);
+    loads.anticipate(state);
+    await loads.idle();
+    assert.deepEqual(held(...LASER), []);
+    for (const id of LASER)
+      assert.equal(audio.files.encoded(`/audio/${id}.mp3`)?.length, 192);
+    choosePerk(state, 0);
+    const next = createFury({
+      seed: FARM.seed,
+      resume: checkpointOf(state, 'next'),
+    });
+    assert.notEqual(nextSpecial(next), 'orbital');
+    assert.equal(nextSpecial(next, 1), 'orbital');
+    await prepareTrip(art, audio, state);
+    assert.deepEqual(held(...LASER), LASER);
+    const count = requests.length;
+    await audio.prepareLevel(next);
+    assert.equal(requests.length, count);
+    for (const id of LASER)
+      assert.equal(
+        requests.filter((path) => path === '/audio/' + id + '.mp3').length,
+        1,
+      );
+  } finally {
+    loads.dispose();
+    art.dispose();
+  }
 });
 
 void test('a title download in progress transfers to both simultaneous starts without a second request or decoder', async (t) => {
@@ -149,9 +206,12 @@ void test('a failed boss transfer blocks the level through all loader attempts a
   assert.equal(audio.failures.size, 0);
 });
 
-void test('a corrupt encore blocks even a muted level and Retry replaces its compressed recording', async (t) => {
+void test('a corrupt laser recording blocks muted level 20 and Retry replaces only that file', async (t) => {
   const { audio, requests, held } = await soundHall(t);
-  const state = createFury(FARM);
+  const state = createFury({
+    seed: FARM.seed,
+    resume: { ...createFury(FARM).checkpoint, stop: 19 },
+  });
   const path = '/audio/shellshock.mp3';
   audio.setMix({ music: false, effects: false });
   const request = globalThis.fetch;

@@ -254,7 +254,7 @@ void test('switching title routes and muting during a shared request still gives
 });
 
 void test('a carried version four laser before level 20 shares its preview sheet with Play', async (t) => {
-  const { audio, requests } = await openingRoom(t, 576);
+  const { audio, requests, held } = await openingRoom(t, 576);
   const laser = '/arcade/cast/skyhook.webp';
   const tally = { hits: 492, lastSpecial: { uses: 98, atHit: 490 } };
   const data = { run: { seed: 11, stop: 4, tally } };
@@ -271,6 +271,14 @@ void test('a carried version four laser before level 20 shares its preview sheet
   const { art } = await start;
   try {
     assert.equal(art.stunt('orbital').width, 144);
+    const clips = [
+      'dish-dial',
+      'peck-it',
+      'forecast',
+      'world-cracks',
+      'shellshock',
+    ] as const;
+    assert.deepEqual(held(...clips), clips);
     assert.equal(requests.filter((path) => path === laser).length, 1);
   } finally {
     art.dispose();

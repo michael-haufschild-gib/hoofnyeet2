@@ -5,6 +5,7 @@ import type { FuryArt } from '../art';
 import { laneDepth, laneRise } from '../players/runway';
 import type { FuryStage } from '../stage';
 import { BlackBeltTwin } from './dojo';
+import { Jimothy } from './jimothy';
 import { StoolDragon } from './dragon';
 import { stuntProp } from '../gear/acts';
 
@@ -13,6 +14,7 @@ class Dojo {
   readonly dragon: StoolDragon;
   private readonly twin = new Container({ label: 'takeoff' });
   private readonly fighter: BlackBeltTwin;
+  private readonly mount: Jimothy;
   private readonly rush: Sprite[] = [];
   private readonly disc: Sprite;
   private readonly shadow = new Graphics()
@@ -29,7 +31,9 @@ class Dojo {
       const dart = stuntProp(art, 'shitstorm', this.lane, 10, 72, 'mud');
       this.rush.push(dart);
     }
-    this.lane.addChild(this.dragon.view, this.twin);
+    this.mount = new Jimothy(art);
+    this.lane.addChild(this.dragon.view, this.mount.view, this.twin);
+    this.twin.scale.set(0.79);
     this.twin.addChild(this.fighter.view);
     this.disc = stuntProp(art, 'shitstorm', front, 11, 142, 'parry');
     this.disc.anchor.set(0.21, 0.5);
@@ -42,7 +46,11 @@ class Dojo {
     this.shadow.scale.x = 0.75 + 0.15 * Math.cos(t * 36);
     this.lane.y = -rise;
     const lift = Math.sin(Math.PI * ease.linear(t / 0.5));
-    this.twin.position.set(x - 17, -60 - 38 * lift);
+    this.mount.pose(t, x, snap);
+    this.twin.position.set(
+      x - 17 * this.twin.scale.x,
+      -99 - 22 * lift + 3 * Math.sin(44 * t),
+    );
     this.fighter.pose(t, snap);
     this.dragon.pose(t, x, snap);
     this.disc.visible = snap > 0;

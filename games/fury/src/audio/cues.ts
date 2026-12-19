@@ -18,6 +18,7 @@ import type {
 import { type BossActor, hasAct } from '../sim/content/bosses';
 import { sfx, type FurySfx, type EffectMix } from './sfx';
 import { ENTRANCE_SOUNDS, OVERTURE_CUES } from './entrances';
+import { SIDESHOW_CUES } from './sideshow';
 
 /** Every big hit dips the music as deep and as long as the others. */
 const BIG: Duck = 'big';
@@ -33,6 +34,7 @@ const RATTLE: EffectMix = { max: 1, gapMs: 42 };
 /** What the views sound: each cue a sound at its level, pitch and rank, and the buzz some carry. */
 const NAMED = {
   ...OVERTURE_CUES,
+  ...SIDESHOW_CUES,
   whiff: sfx('flap', 0.6, [1.18, 1.32], 1, { max: 2 }),
   'kick-good': sfx('kick', 0.7, [0.87, 0.97], 2, { hapticMs: 8, max: 2 }),
   'kick-perfect': sfx('kick', 1, [1.06, 1.18], 2, { hapticMs: 14, max: 2 }),

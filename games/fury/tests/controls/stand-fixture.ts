@@ -1,5 +1,7 @@
 import type { TestContext } from 'node:test';
+import type { FuryCue } from '../../src/audio/cues';
 import type { FuryAction } from '../../src/sim/def';
+import { CastView } from '../../src/view/cast';
 import { Crowd } from '../../src/view/arena/crowd';
 import { Litter } from '../../src/view/arena/litter';
 import { FrontRow } from '../../src/view/arena/stands/front-row';
@@ -32,7 +34,15 @@ export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
   const crowd = new Crowd(art);
   crowd.setRealm('farm');
   back.addChild(crowd.view);
-  const row = new FrontRow(stage, art, crowd);
+  const heard: FuryCue[] = [];
+  const cast = new CastView(fx, decor, art);
+  const row = new FrontRow(
+    stage,
+    art,
+    crowd,
+    { play: (id) => heard.push(id) },
+    cast,
+  );
   row.arrive(s, 'farm');
   const rotor = new Rotor(stage, art);
   const belt = new BlackBelt(stage, art);
@@ -62,10 +72,11 @@ export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
     while (s.step < tick) play();
   };
   t.after(() => {
+    cast.clear();
     back.destroy({ children: true });
     fx.destroy({ children: true });
     decor.destroy({ children: true });
   });
   marchingSheep(s, 10, -1);
-  return { row, s, play, board, out, until, stage, art };
+  return { row, s, play, board, out, until, stage, art, heard, cast };
 }

@@ -1,14 +1,18 @@
 import { Container, Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
+import type { FuryCues } from '../../../audio/player';
 import { specialCharge } from '../../../sim/combat/charge';
 import type { RealmId } from '../../../sim/content/realms';
 import { STEP } from '../../../sim/tuning';
 import { SPECIAL_COST, type SpecialAttack } from '../../../sim/types/special';
 import type { FuryEvent, FuryState, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
+import type { CastView } from '../../cast';
 import type { TicketHolder, Remains } from '../../players/fall';
 import { caughtByHoof } from '../../players/impact';
 import type { BlackBelt } from '../../specials/black-belt';
+import { Tread } from '../../specials/jimothy';
+import { MilkChoir } from '../../specials/milk-choir';
 import type { Rotor } from '../../specials/rotor';
 import type { FuryStage } from '../../stage';
 import type { Crowd } from '../crowd';
@@ -18,7 +22,7 @@ import { FlyingPost } from './flying-post';
 import { HeadOn } from './head-on';
 import { RailBreak, type FullHouse } from './rail-break';
 
-type Stage = Pick<FuryStage, 'layout' | 'back' | 'fx'>;
+type Stage = Pick<FuryStage, 'layout' | 'back' | 'fx' | 'decor'>;
 type Hit = Extract<FuryEvent, { type: 'hit' }>;
 
 // A protected miss can be graded GOOD but has no flesh on the end of the leg.
@@ -63,6 +67,8 @@ export class FrontRow {
   private readonly crowd: Crowd;
   private readonly act: RailBreak;
   private readonly twins: HeadOn;
+  private readonly tread: Tread;
+  private readonly choir: MilkChoir;
   private readonly pool: Picket[] = [];
   private readonly posts: Partial<Record<Side, FlyingPost>> = {};
   private row: Picket[] = [];
@@ -70,13 +76,21 @@ export class FrontRow {
   private rail = Texture.EMPTY;
   private bowAt = -9;
 
-  constructor(stage: Stage, art: FuryArt, crowd: Crowd) {
+  constructor(
+    stage: Stage,
+    art: FuryArt,
+    crowd: Crowd,
+    cues: Pick<FuryCues, 'play'>,
+    cast: Pick<CastView, 'target'>,
+  ) {
     this.stage = stage;
     this.art = art;
     this.crowd = crowd;
     stage.back.addChild(this.stand);
     this.act = new RailBreak(this.stand, stage.fx, art);
     this.twins = new HeadOn(stage.fx, art);
+    this.tread = new Tread(stage.decor, cues);
+    this.choir = new MilkChoir(stage, art, cues, cast);
   }
 
   private spare() {
@@ -90,6 +104,8 @@ export class FrontRow {
   /** Put the old cast away before their sheet can be let go. The new crowd brings the luggage. */
   arrive(s: FuryState, id: RealmId) {
     this.twins.clear();
+    this.tread.clear();
+    this.choir.clear();
     this.posts[-1]?.clear();
     this.posts[1]?.clear();
     this.act.clear();
@@ -127,6 +143,8 @@ export class FrontRow {
       return true;
     }
     return (
+      this.tread.take(uid, remains) ||
+      this.choir.take(uid, remains) ||
       this.posts[-1]?.take(uid, remains) ||
       this.posts[1]?.take(uid, remains) ||
       false
@@ -261,7 +279,11 @@ export class FrontRow {
     this.kicks(s, events, launch);
     if (launch && !this.held) this.reserve(launch);
     this.settle(s, events);
-    if (move?.id === 'dung') this.spit(events);
+    if (move?.id === 'bovine') this.choir.read(events, s, launch !== null);
+    if (move?.id === 'dung') {
+      this.spit(events);
+      this.tread.read(events, s.time, launch !== null);
+    }
   }
 
   /** The stand moves with the crowd. Loose bodies follow their special's blades or jaws. */
@@ -280,6 +302,8 @@ export class FrontRow {
       for (const p of this.held.row) p.pose(layout, time, 1, raised, scroll);
     }
     this.act.pose(time, layout.span, rotor, duel);
+    this.tread.pose(time, layout.span);
+    this.choir.pose(time, layout.span);
     this.posts[-1]?.pose(time, layout.span);
     this.posts[1]?.pose(time, layout.span);
     return collision;

@@ -1,11 +1,11 @@
 import { DETONATION_TICKS } from '../../sim/combat/detonation';
 import { STEP } from '../../sim/tuning';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { FuryStage } from '../stage';
 import { toUnit, type Show } from '../show';
 import { Fireball } from './fireball';
-import { LastLamb } from './survivor';
+import { LastLamb, TROUSERS } from './survivor';
 import { Warhead } from './warhead';
 
 type Detonation = Extract<FuryEvent, { type: 'detonation' }>;
@@ -33,24 +33,30 @@ export class ChainReaction {
   private readonly blast: Fireball;
   private readonly sheep: LastLamb;
   private landing = -1;
-  private laughed = false;
+  private previous = -1;
   constructor(stage: FuryStage, art: FuryArt) {
     this.charge = new Warhead(stage.floor, stage.actors, art);
     this.blast = new Fireball(stage.decor, art);
-    this.sheep = new LastLamb(stage.decor, art);
+    this.sheep = new LastLamb(stage.decor, stage.actors, art);
   }
 
   /** Keep both cues even when one frame processes takeoff and a fresh special. */
   cue(show: Show, ev: Detonation, tick: number) {
     if (ev.stage === 'launch') {
       this.landing = tick + DETONATION_TICKS;
-      this.laughed = false;
+      this.previous = -1;
+      this.sheep.reset();
       show.stage.shake(0.33);
       show.arena.crowd.rave(3);
       return;
     }
     this.landing = tick;
     erupt(show);
+  }
+
+  /** Count swings at their own tick, including a second lane on the same tick. */
+  kick(tick: number, side: Side) {
+    if (this.landing >= 0) this.sheep.punt((tick - this.landing) * STEP, side);
   }
 
   /** Keep the flight path and the cloud's grin clear until the last embers. */
@@ -76,14 +82,21 @@ export class ChainReaction {
       bodyY,
     );
     this.blast.pose(time, span, ground / zoom);
-    this.sheep.pose(time, span);
+    this.sheep.pose(time, show.stage.layout, show.pony);
     if (stop) {
       this.landing = -1;
       return;
     }
-    if (!this.laughed && time >= 0.19) {
-      this.laughed = true;
-      show.cues.play('last-laugh');
-    }
+    this.sound(show, time);
+  }
+
+  private sound(show: Show, time: number) {
+    if (time <= this.previous) return;
+    if (this.previous < 0.19 && time >= 0.19) show.cues.play('last-laugh');
+    if (this.previous < TROUSERS.HAT && time >= TROUSERS.HAT)
+      show.cues.play('smack', 0.77);
+    if (this.previous < TROUSERS.FLICK && time >= TROUSERS.FLICK)
+      show.cues.play('pony-snort');
+    this.previous = time;
   }
 }

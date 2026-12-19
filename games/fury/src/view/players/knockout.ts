@@ -99,6 +99,15 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
 }
 
+function pop(show: Show, ev: Knockout, time: number) {
+  if (
+    ev.cause === 'perk' &&
+    show.halftime.eject(time, ev.uid, ev.side, show.cast)
+  )
+    return;
+  show.cast.take(ev.uid);
+}
+
 function dispatchBody(
   show: Show,
   ev: Knockout,
@@ -108,12 +117,11 @@ function dispatchBody(
 ) {
   show.cast.blows.after(ev.uid, () => {
     if (ev.kind === 'boss') return curtainCall(show, ev, time);
-    const remains = caught ?? show.cast.take(ev.uid, exit !== 'pop');
-    if (remains && exit !== 'pop') {
-      if (show.front.carry(ev.uid, remains)) return;
-      const body = show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
-      show.front.follow(ev.uid, body);
-    }
+    if (exit === 'pop') return pop(show, ev, time);
+    const remains = caught ?? show.cast.take(ev.uid, true);
+    if (!remains || show.front.carry(ev.uid, remains)) return;
+    const body = show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
+    show.front.follow(ev.uid, body);
   });
 }
 

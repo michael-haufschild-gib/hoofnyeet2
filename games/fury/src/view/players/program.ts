@@ -38,6 +38,7 @@ export type PartSheet =
   | 'tongues'
   | 'spares'
   | 'halftime'
+  | 'overstuffed'
   | 'millworks'
   | 'haywire'
   | 'veneers'

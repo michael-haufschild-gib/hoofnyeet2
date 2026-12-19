@@ -5,6 +5,9 @@ import { Litter } from '../../src/view/arena/litter';
 import { Warhead } from '../../src/view/specials/warhead';
 import { Fireball } from '../../src/view/specials/fireball';
 import { LastLamb } from '../../src/view/specials/survivor';
+import { solveSocket } from '../../../../packages/rig/src/index';
+import { standsLayout } from '../controls/stand-fixture';
+import { ponyRing } from '../rigs/pony-ring';
 
 function isFace(
   node: Litter['view']['children'][number],
@@ -80,24 +83,136 @@ void test('the fire reaches the cap before the face billows and releases its buf
   assert.ok(buffers.every((buffer) => buffer.destroyed));
 });
 
-void test('the scorched survivor gives a thumbs up and leaves his underwear overhead', (t) => {
+function fallout(t: TestContext) {
   const { art, layer, part } = stage(t);
-  const survivor = new LastLamb(layer, art);
+  const ring = ponyRing(t);
+  const survivor = new LastLamb(layer, layer, art);
+  const tall = standsLayout(320, 568);
+  const wide = standsLayout(568, 320);
+  const pose = (age: number, layout = tall) =>
+    survivor.pose(age, layout, ring.pony);
+  return { ...ring, survivor, part, pose, wide };
+}
+
+void test('the scorched survivor gives a thumbs up and leaves his underwear overhead', (t) => {
+  const { part, pose } = fallout(t);
   const body = part('medium rare');
   const thumb = part('thumb up');
-  survivor.pose(0.235, 290);
+  pose(0.235);
   assert.equal(body.visible, false);
-  survivor.pose(0.32, 290);
+  pose(0.32);
   assert.equal(body.visible, true);
   const dipped = thumb.rotation;
-  survivor.pose(1.05, 290);
+  pose(1.05);
   assert.ok(body.y < -170);
   assert.ok(thumb.rotation > dipped + 1.6);
   const pants = part('scorched pants');
   assert.ok(pants.y < body.y - 40);
-  survivor.pose(1.67, 290);
+  pose(1.67);
   assert.equal(body.visible, false);
   assert.equal(pants.visible, true);
-  survivor.pose(1.9, 290);
+  pose(1.9);
   assert.equal(pants.visible, false);
+});
+
+void test('two kicks between frames lift the soot higher, leave the falling pants alone and earn a faceful on return', (t) => {
+  const { survivor, pose, part, wide } = fallout(t);
+  const body = part('medium rare');
+  const pants = part('scorched pants');
+  pose(1);
+  const idle = body.y;
+  const falling = [pants.x, pants.y, pants.rotation];
+  survivor.punt(0.8, -1);
+  pose(1);
+  const one = body.y;
+  assert.ok(one < idle - 40);
+  survivor.punt(0.8, 1);
+  pose(1);
+  assert.ok(body.y < one - 25);
+  assert.deepEqual([pants.x, pants.y, pants.rotation], falling);
+  pose(1, wide);
+  assert.ok(body.y < idle - 28);
+  const held = body.y;
+  pose(1, wide);
+  assert.equal(body.y, held);
+  pose(1.72);
+  assert.equal(body.visible, true);
+  const head = part('dazed').getGlobalTransform();
+  assert.ok(Math.hypot(head.tx - pants.x, head.ty - pants.y) < 3);
+  pose(1.88);
+  assert.ok(body.x > 290);
+  assert.ok(pants.x > 290);
+  pose(1.9);
+  assert.equal(body.visible, false);
+  assert.equal(pants.visible, false);
+  survivor.reset();
+  pose(1);
+  assert.equal(body.y, idle);
+  assert.deepEqual([pants.x, pants.y, pants.rotation], falling);
+});
+
+void test('the waistband grips the live hat socket through both turns, a phone rotation and a kicked head tilt', (t) => {
+  const { pose, part, pony, step, draw, wide } = fallout(t);
+  const pin = new Float64Array(6);
+  const pants = part('scorched pants');
+  const facings = new Set<number>();
+  for (let i = 0; i < 24; i++) {
+    if (i % 7 === 0) step(i % 2 ? 'R' : 'L');
+    else step();
+    draw();
+    pose(1.25 + i / 120, i < 12 ? undefined : wide);
+    solveSocket(pony.rig, pony.pose, 'hats', pin);
+    const facing = pony.view.scale.x;
+    facings.add(facing);
+    assert.equal(pants.visible, true);
+    assert.equal(pants.x, facing * (pin[4] ?? 0));
+    assert.equal(pants.y, pin[5]);
+    assert.ok(pants.zIndex > pony.view.zIndex);
+  }
+  assert.deepEqual(facings, new Set([-1, 1]));
+});
+
+void test('an extra kick puts the lamb beside the landscape AUTO board even on the way down', (t) => {
+  const { pose, part, survivor, wide } = fallout(t);
+  const face = part('dazed');
+  const pants = part('scorched pants');
+  const edge = (wide.board.weaponStart - wide.cx) / wide.zoom;
+  const air = (wide.ground - wide.board.bottom) / wide.zoom;
+  const blocked: number[] = [];
+  let above = 0;
+  for (let tick = 1; tick <= 225; tick++) {
+    const age = tick / 120;
+    if (tick % 60 === 0) survivor.punt(age, -1);
+    pose(age, wide);
+    if (!pants.visible) continue;
+    const chin = face.getGlobalTransform();
+    if (-chin.ty > air) {
+      above++;
+      if (chin.tx > edge) blocked.push(tick);
+    }
+    if (-pants.y > air && pants.x > edge) blocked.push(tick);
+  }
+  assert.ok(above > 15);
+  assert.deepEqual(blocked, []);
+});
+
+void test('the next takeoff clears a pair of airborne pants and ignores swings outside the flight', (t) => {
+  const { pose, part, survivor } = fallout(t);
+  const body = part('medium rare');
+  const pants = part('scorched pants');
+  pose(0.61);
+  const first = [body.y, pants.x, pants.y];
+  survivor.punt(1, 1);
+  pose(1.7);
+  assert.equal(body.visible, true);
+  survivor.reset();
+  assert.equal(pants.visible, false);
+  assert.equal(body.visible, false);
+  survivor.punt(-0.01, -1);
+  survivor.punt(0.17, 1);
+  pose(0.61);
+  assert.deepEqual([body.y, pants.x, pants.y], first);
+  survivor.punt(1.61, -1);
+  pose(1.7);
+  assert.equal(body.visible, false);
 });

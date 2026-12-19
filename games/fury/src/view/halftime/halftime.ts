@@ -1,6 +1,9 @@
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryCues } from '../../audio/player';
 import type { FuryArt } from '../art';
+import type { CastView } from '../cast';
+import type { PonyView } from '../pony-view';
+import { Punch } from './punch';
 import type { Player } from '../players/player';
 import type { FuryStage } from '../stage';
 import { shootsHoops } from './hogball';
@@ -31,7 +34,7 @@ function dance(line: KittenLine, s: FuryState, events: readonly FuryEvent[]) {
     line.finish(s.time, false);
 }
 
-/** Three cameos on the rail. None own a target or decide when a tap scores. */
+/** Rail guests and the emergency plush. No cameo decides when a tap scores. */
 export class Halftime {
   private readonly stage: Stage;
   private readonly art: FuryArt;
@@ -40,6 +43,7 @@ export class Halftime {
   private line: KittenLine | null = null;
   private birds: Birds | null = null;
   private rim: Rim | null = null;
+  private punch: Punch | null = null;
 
   constructor(stage: Stage, art: FuryArt, cues: Pick<FuryCues, 'play'>) {
     this.stage = stage;
@@ -100,9 +104,27 @@ export class Halftime {
     return true;
   }
 
+  /** A rescue can come in any world, including before the rail has its first booking. */
+  revive(time: number, pony: PonyView, fx: FuryStage['fx']) {
+    this.punch?.clear();
+    this.punch = new Punch(this.art, fx, pony, this.cues, time);
+  }
+
+  /** Transfer only the perk victims who were on screen for this exact rescue. */
+  eject(time: number, uid: number, side: Side, cast: CastView) {
+    return (
+      this.punch?.collect(time, this.stage.layout.span, uid, side, cast) ??
+      false
+    );
+  }
+
   /** Absolute time keeps delayed and simultaneous inputs on the same pose at any frame rate. */
   pose(time: number) {
     const layout = this.stage.layout;
+    if (this.punch && !this.punch.pose(time, layout.span)) {
+      this.punch.clear();
+      this.punch = null;
+    }
     if (this.line && !this.line.pose(layout, time)) {
       this.line.view.destroy({ children: true });
       this.line = null;
@@ -120,6 +142,8 @@ export class Halftime {
 
   /** A retry can't inherit a missed bank, broken tap pattern or waiting pair. */
   clear() {
+    this.punch?.clear();
+    this.punch = null;
     this.line?.view.destroy({ children: true });
     this.birds?.view.destroy({ children: true });
     this.rim?.view.destroy({ children: true });

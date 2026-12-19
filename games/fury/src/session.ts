@@ -181,7 +181,7 @@ export class FurySession {
     stage.screen.addChildAt(loadout.view, stage.screen.getChildIndex(hud.view));
     return {
       ...theatre,
-      front: new FrontRow(stage, art, arena.crowd),
+      front: new FrontRow(stage, art, arena.crowd, cues, cast),
       halftime: new Halftime(stage, art, cues),
       music: this.audio.music,
       supers,
@@ -317,10 +317,10 @@ export class FurySession {
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
     show.cast.update(s, renderTime, dt, layout.span);
-    show.halftime.pose(renderTime);
     this.wakes.update(s, renderTime, layout.span);
     const turn = taps.length > 0 ? this.leanIntoPress(s, taps) : null;
     show.pony.update(s, s.time, dt, layout.zoom, turn);
+    show.halftime.pose(renderTime);
     this.specials.update(show, s, renderTime);
     for (const event of show.pony.heard) {
       const cue = ponyCue(event.name);

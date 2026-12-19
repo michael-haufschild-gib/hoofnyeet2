@@ -1,0 +1,14 @@
+import { sfx } from './sfx';
+
+/** Lock each pitch to one head. Overlapping moo tails make a chord. */
+export const SIDESHOW_CUES = {
+  skedaddle: sfx('skedaddle', 0.85, 1.07, 2),
+  carpet: sfx('carpet', 0.91, 1, 2),
+  'moo-verse': sfx('high-note', 0.75, 0.8, 2),
+  'moo-third': sfx('high-note', 0.66, 1, 2),
+  'moo-fifth': sfx('high-note', 0.59, 1.2, 2),
+  'moo-octave': sfx('high-note', 0.55, 1.6, 2),
+  crimp: sfx('dairy-press', 0.89, 1.12, 2),
+  stuffing: sfx('bear-hug', 0.9, 0.97, 2),
+  gulp: sfx('big-swallow', 0.83, 0.86, 3),
+};

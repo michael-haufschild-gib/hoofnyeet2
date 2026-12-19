@@ -120,7 +120,10 @@ export class SpecialShow {
 
   /** Two thumbs can land together between rendered frames. Keep the arc of each strike. */
   cue(show: Show, ev: FuryEvent, tick: number) {
-    if (ev.type === 'kick' || ev.type === 'super') this.taps[ev.side] = tick;
+    if (ev.type === 'kick' || ev.type === 'super') {
+      if (this.taps[ev.side] !== tick) this.atomic.kick(tick, ev.side);
+      this.taps[ev.side] = tick;
+    }
     if (ev.type === 'detonation') this.atomic.cue(show, ev, tick);
     if (ev.type === 'special' && ev.stage === 'ready') this.cast.warm(ev.id);
     if (ev.type === 'bonk' && ev.guarded) this.guard.block(ev.side, tick);

@@ -241,7 +241,7 @@ function onSuper(show: Show, ev: Of<'super'>) {
   show.cues.play('super-nuke');
 }
 
-function onPerkTrick(show: Show, ev: FuryEvent) {
+function onPerkTrick(show: Show, ev: FuryEvent, time: number) {
   const layout = show.stage.layout;
   const above = toScreen(layout, 0, -200);
   if (ev.type === 'beans') {
@@ -262,6 +262,7 @@ function onPerkTrick(show: Show, ev: FuryEvent) {
       minor: true,
     });
   } else if (ev.type === 'revive') {
+    show.halftime.revive(time, show.pony, show.stage.fx);
     show.banner.show({
       title: 'CLEAR!',
       sub: 'DEFIBRILLATED',
@@ -308,6 +309,6 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'rank':
       return onRank(show, s, ev);
     default:
-      return onPerkTrick(show, ev);
+      return onPerkTrick(show, ev, s.time);
   }
 }

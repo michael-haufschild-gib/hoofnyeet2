@@ -149,7 +149,10 @@ void test('Dung Fu kicks both ways from the banked track and responds to each pa
   const depth = laneDepth(290, reach);
   assert.equal(left.y, -laneRise(depth));
   assert.equal(right.y, left.y);
-  assert.equal(part('takeoff').x, reach - depth - 17);
+  const rider = part('takeoff');
+  assert.equal(part('Jimothy').x, reach - depth);
+  assert.equal(rider.scale.x, 0.79);
+  assert.equal(rider.x, reach - depth - 17 * rider.scale.x);
   assert.equal(part('stool dragon').visible, false);
   const pivot = part('high kick').rotation;
   const grip = part('corn').rotation;

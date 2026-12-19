@@ -10,6 +10,7 @@ import {
   SPECIAL_TEETH,
   type SpecialId,
 } from '../../sim/types/special';
+import { STEP } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../stage';
@@ -28,7 +29,7 @@ type State = keyof typeof COLORS;
 
 function keyState(s: FuryState, amount: number): State {
   if (s.meter.special) return 'firing';
-  if (amount < SPECIAL_COST) return 'charging';
+  if (s.tally.cooldownTicks || amount < SPECIAL_COST) return 'charging';
   return specialReady(s) ? 'ready' : 'saved';
 }
 
@@ -61,6 +62,7 @@ export class SpecialPad {
   private first: SpecialId | undefined;
   private move: SpecialId | null = null;
   private amount = -1;
+  private seconds = 0;
   private hits = -1;
   private state: State = 'charging';
   private firedAt: number | undefined;
@@ -94,7 +96,7 @@ export class SpecialPad {
     const move = current?.id ?? this.preview(s);
     const amount = specialCharge(s);
     const state = keyState(s, amount);
-    // A new bank can pay for a launch on the very tick the old move expires.
+    const seconds = Math.ceil((s.tally.cooldownTicks ?? 0) * STEP);
     if (current && this.firedAt !== current.startTick) this.cap.press();
     this.firedAt = current?.startTick;
     const changed = this.cap.lay(
@@ -106,11 +108,13 @@ export class SpecialPad {
     const side = this.earned(s, amount);
     const repaint =
       changed ||
+      seconds !== this.seconds ||
       move !== this.move ||
       amount !== this.amount ||
       state !== this.state;
     if (repaint) {
       this.move = move;
+      this.seconds = seconds;
       this.amount = amount;
       this.state = state;
       this.paint(layout, move, side);
@@ -168,6 +172,7 @@ export class SpecialPad {
   private note(id: SpecialId, roomy: boolean) {
     if (this.state === 'saved') return 'BANKED';
     if (this.state !== 'charging') return SPECIALS[id].name + '!';
+    if (this.seconds) return '0:' + String(this.seconds).padStart(2, '0');
     return this.amount + '/' + SPECIAL_COST + (roomy ? ' KICKS' : '');
   }
 

@@ -8,6 +8,7 @@ import {
 import type { Enemy, FuryState } from '../types/types';
 import { wound } from './blast';
 import {
+  coolSpecial,
   nextSpecial,
   oppositionLeft,
   redeemSpecial,
@@ -212,6 +213,7 @@ export function specialRunning(move: SpecialAttack | undefined, tick: number) {
 /** Close both windows before judging taps so the first ordinary miss counts again. */
 export function expireSpecial(s: FuryState) {
   const power = s.meter;
+  coolSpecial(s);
   expireCover(s);
   // A press on this exact tick can still counter a hit about to land.
   if (power.refund && s.inbox.includes('S')) refundSpecial(s);

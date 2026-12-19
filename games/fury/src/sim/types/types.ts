@@ -394,6 +394,8 @@ export interface Tally {
   hits: number;
   /** Extra half teeth owed on a pre-ten-kick bank until its first payment. */
   carriedKicks?: number;
+  /** Combat ticks owed since the last paid hit, including a rescue by its guard. */
+  cooldownTicks?: number;
   /** Replaced on contact so every checkpoint keeps its own charge. */
   lastSpecial?: { readonly atHit: number; readonly uses: number };
   /** Selected on payment, using the move that just hit as the one to exclude. */

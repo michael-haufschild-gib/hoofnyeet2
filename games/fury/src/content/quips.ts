@@ -114,7 +114,7 @@ const TIPS = [
   'The crowd paid to be here. No refunds.',
   'Land ' +
     SPECIAL_COST +
-    ' kicks to charge SPECIAL. Miss the whole herd? Keep the charge.',
+    ' kicks. PERFECTs cut the SPECIAL timer. Miss the herd? Keep the charge.',
   'AUTO full? Kick toward some poor bastard. No extra button.',
   'The pause menu is the only safe place.',
   'The sun started it.',

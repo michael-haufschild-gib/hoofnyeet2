@@ -102,7 +102,7 @@ void test('a late costume prepares in silence behind the train and takes over on
     GAVEL - 1,
   );
   await art.load(costumePath('runaway'));
-  s.chart.push(marchingSheep(s, 10, -1));
+  s.chart.push(marchingSheep(s, 60, -1));
   s.enemies.pop();
   marchingSheep(s, 0, 1);
   play('S');
@@ -123,8 +123,13 @@ void test('a late costume prepares in silence behind the train and takes over on
   assert.equal(pair?.visible, false);
   assert.equal(train?.visible, true);
   while (s.step <= SPECIAL_TICKS.runaway) play('S');
+  assert.equal(s.tally.cooldownTicks, 3720);
+  assert.equal(pair?.visible, false);
+  assert.equal(train?.visible, false);
+  while (s.step < 3840) playButtons(s, 'S');
+  play('S');
   assert.equal(s.meter.special?.id, 'gavel');
-  assert.equal(s.meter.special?.startTick, 121);
+  assert.equal(s.meter.special?.startTick, 3841);
   assert.equal(train?.visible, false);
   assert.equal(judges(), pair);
   assert.equal(pair?.visible, true);

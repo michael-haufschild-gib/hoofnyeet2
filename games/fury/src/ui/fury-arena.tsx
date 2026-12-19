@@ -332,10 +332,11 @@ export function FuryArena(props: ArenaProps) {
     >
       <p id="fury-pads" className="fury-sr">
         Tap either side to kick. Hoof kicks left with A, F, left arrow or left
-        click. Land {SPECIAL_COST} kicks to charge Special. Tap Special or press
-        W, up arrow or click the mouse wheel to hit both sides. Yeet kicks right
-        with S, D, J, right arrow or right click. When AUTO fills, kick toward
-        an enemy to fire.
+        click. Land {SPECIAL_COST} kicks to charge Special. After use, PERFECT
+        kicks shorten the cooldown. Tap Special when gold or press W, up arrow
+        or click the mouse wheel to hit both sides. Yeet kicks right with S, D,
+        J, right arrow or right click. When AUTO fills, kick toward an enemy to
+        fire.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
       {match === null ||

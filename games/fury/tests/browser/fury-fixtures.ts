@@ -7,6 +7,7 @@ import {
   type Page,
   type Request,
 } from '@playwright/test';
+import { encodeSave } from '../../../../packages/core/src/index';
 import type { FuryTap } from '../../src/debug';
 import type { FuryBoot } from '../../src/ui/fury-arena';
 import {
@@ -314,6 +315,19 @@ export const FIFTH_LEVEL: Checkpoint = {
     drawnSpecial: 'quake',
   },
 };
+
+/** Continue from the current envelope so an earned receipt never passes through v1 migration. */
+export async function continueSaved(page: Page, save: FurySave, tick: number) {
+  await page
+    .context()
+    .addInitScript(([key, text]) => localStorage.setItem(key, text), [
+      FURY_SAVE.key,
+      encodeSave(FURY_SAVE, save),
+    ] as const);
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, tick);
+}
 
 /** The complete stored envelope, including its version. */
 export function storedFury(page: Page) {

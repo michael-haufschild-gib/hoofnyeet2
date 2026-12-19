@@ -1,6 +1,9 @@
 /** Connected kicks needed to bank one two-lane attack. */
 export const SPECIAL_COST = 10;
 
+/** At 120 ticks per second a paid attack rests for 33 combat seconds before PERFECT rebates. */
+export const SPECIAL_COOLDOWN_TICKS = 3960;
+
 /** A pair of landed kicks fills one of the five slots in the grin. */
 export const SPECIAL_TEETH = SPECIAL_COST / 2;
 

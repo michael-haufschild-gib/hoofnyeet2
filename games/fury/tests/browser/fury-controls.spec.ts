@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { encodeSave } from '../../../../packages/core/src/index';
-import { defaultFurySave, FURY_SAVE } from '../../src/save/save';
+import { defaultFurySave } from '../../src/save/save';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { createFury } from '../../src/sim/sim';
 import { recordFury, specialBot } from '../support/fury-bot';
 import {
+  continueSaved,
   furyState,
   prepare,
   seekTick,
@@ -147,13 +147,7 @@ test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only
   run.tally.drawnSpecial = 'copter';
   run.tally.lastSpecial = { uses: 2, atHit: 20 };
   const save = { ...defaultFurySave(), ...FRESH.save, run };
-  await context.addInitScript(
-    ([key, text]) => localStorage.setItem(key, text),
-    [FURY_SAVE.key, encodeSave(FURY_SAVE, save)] as const,
-  );
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
-  await seekTick(page, 146);
+  await continueSaved(page, save, 146);
   await page.keyboard.press('w');
   await seekTick(page, 148);
   expect((await furyState(page)).meter.special).toMatchObject({

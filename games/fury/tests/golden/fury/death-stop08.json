@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 56,
+    "rules": 57,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 56,
-      "from": 55,
-      "reason": "Charge SPECIAL in ten connected kicks. Each kick fills half a tooth. Retain saved charges and paid moves through the price change, including the original one-second guard and dry refunds.",
+      "rules": 57,
+      "from": 56,
+      "reason": "Keep the first ten kicks immediate. After a paid SPECIAL wait 33 active combat seconds, shaving 0.1 seconds per PERFECT. Keep ten earned kicks, freeze through intermissions, protect saved banks and give the twentieth level its premiere on the first fresh refill.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 55,
+        "baselineRules": 56,
         "rows": 72,
         "outside": []
       }

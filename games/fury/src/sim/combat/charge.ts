@@ -1,4 +1,5 @@
 import {
+  SPECIAL_COOLDOWN_TICKS,
   SPECIAL_DEBUT,
   SPECIAL_POOL,
   regularSpecials,
@@ -6,7 +7,8 @@ import {
   SPECIAL_COST,
   type SpecialId,
 } from '../types/special';
-import type { FuryState, Note } from '../types/types';
+import { STEP } from '../tuning';
+import type { FuryState, Grade, Note } from '../types/types';
 import { draws } from '../draws';
 import { bystander } from './slay';
 import { survivingBosses } from './blast';
@@ -82,14 +84,34 @@ export function nextSpecial(s: FuryState, ahead = 0): SpecialId {
 export function specialReady(s: FuryState) {
   return (
     !s.meter.special &&
+    !s.tally.cooldownTicks &&
     s.meter.refund !== 'banked' &&
     specialCharge(s) === SPECIAL_COST &&
     oppositionLeft(s)
   );
 }
 
+const PERFECT_REBATE = Math.round(0.1 / STEP);
+
+/** A paid attack rests only in live combat. Clear the lock before judging this tick's presses. */
+export function coolSpecial(s: FuryState, ticks = 1) {
+  const owed = s.tally.cooldownTicks;
+  if (!owed || (s.phase !== 'wave' && s.phase !== 'boss')) return;
+  if (owed > ticks) {
+    s.tally.cooldownTicks = owed - ticks;
+    return;
+  }
+  delete s.tally.cooldownTicks;
+  if (specialReady(s))
+    s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
+}
+
 /** A fresh connection can also call the bank back from the crowd after a complete miss. */
-export function creditSpecial(s: FuryState) {
+export function creditSpecial(s: FuryState, grade: Grade) {
+  if (s.tally.cooldownTicks) {
+    if (grade === 'perfect') coolSpecial(s, PERFECT_REBATE);
+    return;
+  }
   const returned = s.meter.refund === 'banked';
   if (s.meter.refund) delete s.meter.refund;
   if (!s.meter.special && (returned || freshKicks(s) === SPECIAL_COST))
@@ -106,6 +128,7 @@ export function redeemSpecial(s: FuryState, atHit: number) {
     delete s.tally.orbitalAt;
   }
   delete s.tally.carriedKicks;
+  s.tally.cooldownTicks = SPECIAL_COOLDOWN_TICKS;
   s.tally.lastSpecial = { atHit, uses: (last?.uses ?? 0) + 1 };
   return true;
 }

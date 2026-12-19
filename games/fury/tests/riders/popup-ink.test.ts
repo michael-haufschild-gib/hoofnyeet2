@@ -242,7 +242,7 @@ void test('the first fatality, all specials and ringside heckles use letters alr
   assert.equal(ink.bytes(), initial);
 });
 
-void test('mashing SPECIAL moves the spring once per charge even when Dung Fu starts on the last quake tick', async (t) => {
+void test('mashing SPECIAL moves the spring once per charge and waits for Dung Fu through the quake cooldown', async (t) => {
   letteringCanvas(t);
   const art = theatre(t);
   await art.prepareCommon();
@@ -254,7 +254,7 @@ void test('mashing SPECIAL moves the spring once per charge even when Dung Fu st
   const top = pad.view.children.at(-1);
   if (!top) throw new Error('Missing SPECIAL key');
   const s = chargedWave();
-  s.chart.push(marchingSheep(s, 10, -1));
+  s.chart.push(marchingSheep(s, 60, -1));
   s.enemies.pop();
   marchingSheep(s, 0, 1);
   pad.update(s, layout, 0);
@@ -274,6 +274,14 @@ void test('mashing SPECIAL moves the spring once per charge even when Dung Fu st
   }
   assert.equal(s.tally.hits, 20);
   assert.equal(s.meter.special?.id, 'quake');
+  assert.equal(
+    playButtons(s, 'S').find((e) => e.type === 'special'),
+    undefined,
+  );
+  pad.update(s, layout, STEP);
+  assert.equal(top.y, 0);
+  while (s.step < 3840) playButtons(s, 'S');
+  assert.equal(s.tally.cooldownTicks, 1);
   const launches = playButtons(s, 'S', 'S').filter(
     (e) => e.type === 'special' && e.stage === 'fire',
   );

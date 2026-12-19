@@ -22,8 +22,9 @@ void test('the complete tour visits all 24 stops with earned choices and charges
   assert.ok(tour.stops.at(-1).perks.length >= 23);
   assert.ok(tour.stops[23].clear < tour.end);
   const special = tour.replay.inputs.filter(([, press]) => press === 'S');
-  assert.equal(special.length, 92);
-  assert.equal(tour.stops.filter((row) => row.moves.length > 0).length, 24);
+  assert.equal(special.length, 27);
+  assert.equal(tour.stops.filter((row) => row.moves.length > 0).length, 23);
+  assert.deepEqual(tour.stops[2].moves, []);
   assert.equal(tour.stops.flatMap((row) => row.moves).length, special.length);
   assert.ok(tour.stops[19].moves.includes('orbital'));
 });

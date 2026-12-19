@@ -3,6 +3,7 @@ import {
   CLUCK_AT,
   OLD_BILL,
   ORBITAL_STOP,
+  SPECIAL_COOLDOWN_TICKS,
   SPECIAL_COST,
   SPECIAL_POOL,
   type SpecialId,
@@ -105,6 +106,9 @@ function tallyOf(source: object): Tally {
   const uses = count(receipt, 'uses', 0);
   if (uses > 0 && uses * OLD_KICKS <= atHit && atHit <= tally.hits) {
     tally.lastSpecial = { atHit, uses };
+    const cooldown = count(source, 'cooldownTicks', 0);
+    if (cooldown > 0 && cooldown <= SPECIAL_COOLDOWN_TICKS)
+      tally.cooldownTicks = cooldown;
   }
   return tally;
 }
@@ -134,7 +138,8 @@ function readOrbitals(tally: Tally, source: object, stop: number) {
   const available = Math.floor((uses - CLUCK_AT) / (OLD_BILL + 1));
   if (past > 0 && past <= available) tally.pastOrbitals = past;
   const slot = count(source, 'orbitalAt', -1);
-  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  const held =
+    !tally.cooldownTicks && tally.hits > (tally.lastSpecial?.atHit ?? 0);
   const carried = held && slot === uses && uses >= CLUCK_AT + OLD_BILL;
   const unlocked =
     stop >= ORBITAL_STOP && slot >= 0 && slot <= uses + (held ? 1 : 0);
@@ -345,10 +350,17 @@ function fromVersionNine(raw: unknown) {
   return save;
 }
 
+/** No older receipt owes time, even when the player just spent their last ten kicks. */
+function fromVersionTen(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.tally.cooldownTicks;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 10,
+  version: 11,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -361,6 +373,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     7: fromVersionSeven,
     8: fromVersionEight,
     9: fromVersionNine,
+    10: fromVersionTen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

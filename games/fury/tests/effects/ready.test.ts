@@ -315,3 +315,28 @@ void test('the satellite keeps one clear headline between the two boss plates th
   assert.equal(line(0.26), 'JEWISH SPACE LASER');
   assert.equal(line(0.4), 'I SAID SOFT-BOILED!');
 });
+
+void test('the SPECIAL button shows combat seconds until all ten kicks can be spent and clears the clock while firing', async (t) => {
+  const { art } = await weaponStage(t);
+  const pad = new SpecialPad(art);
+  t.after(() => pad.view.destroy({ children: true }));
+  const top = pad.view.children.at(-1);
+  if (!top) assert.fail('Missing SPECIAL key');
+  const s = chargedWave(1);
+  marchingSheep(s, 8, -1);
+  const layout = standsLayout(320, 568);
+  const subtitle = () => {
+    pad.update(s, layout, STEP);
+    return posterLines(top.children).at(-1)?.text;
+  };
+  s.tally.cooldownTicks = 1201;
+  assert.equal(subtitle(), '0:11');
+  s.tally.cooldownTicks = 1200;
+  assert.equal(subtitle(), '0:10');
+  s.tally.cooldownTicks = 1;
+  assert.equal(subtitle(), '0:01');
+  playButtons(s);
+  assert.equal(subtitle(), 'DUNG FU!');
+  playButtons(s, 'S');
+  assert.equal(subtitle(), 'DUNG FU!');
+});

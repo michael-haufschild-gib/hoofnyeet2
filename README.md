@@ -23,7 +23,7 @@ pnpm dev
 
 Click a drawn key to press it. On portrait phones, SPECIAL fills the bottom row under both kicks.
 
-- **SPECIAL** turns gold after ten kicks land. Each kick fills half a tooth. It draws from unlocked moves at random between debuts. No back-to-back repeats. A clean miss keeps the move banked. It lights back up when a target arrives or another kick lands. Buttercup is invincible during the move and for one second after.
+- **SPECIAL** first turns gold after ten kicks land. Each kick fills half a tooth. After a hit or a save, land another ten while the clock counts down. It runs for 33 seconds of combat and every PERFECT cuts a tenth of a second. It draws from unlocked moves at random between debuts. No back-to-back repeats. A clean miss keeps the move banked. It lights back up when a target arrives or another kick lands. Buttercup is invincible during the move and for one second after.
 - **RAGE** fills on PERFECT kicks, tricks and chain kills. A broken combo costs no Rage. A full bar starts Rampage automatically. Fill it on the winning blow and you get all nine seconds next round.
 - **AUTO** fires the weapon named in the orange bar on your next kick once full. Continue and Again keep your charge and any loaded weapon.
 - **Tin hats** learn to brace at level 25. If you swing at air, watch for WAIT beside that hoof. Smash the other side until the arrow comes back. When a boss is **1 KICK AWAY**, finish the bastard yourself.

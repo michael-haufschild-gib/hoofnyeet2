@@ -63,10 +63,11 @@ export function sturdiness(perks: readonly PerkId[], late = false) {
   return late ? Math.max(2, hits - 1) : hits;
 }
 
-/** Keep even a partly earned move. The first fresh charge at the twentieth stop is the laser. */
+/** An unfinished cooldown has not earned its draw yet. Keep every older player's bank. */
 export function bookOrbital(tally: Tally, stop: number) {
   if (stop < ORBITAL_STOP || tally.orbitalAt !== undefined) return;
-  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  const held =
+    !tally.cooldownTicks && tally.hits > (tally.lastSpecial?.atHit ?? 0);
   if (!held) delete tally.drawnSpecial;
   tally.orbitalAt = (tally.lastSpecial?.uses ?? 0) + (held ? 1 : 0);
 }

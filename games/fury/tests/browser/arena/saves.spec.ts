@@ -6,6 +6,7 @@ import {
   storedFury,
   FIFTH_LEVEL,
   continueFifth,
+  continueSaved,
   expect,
   furyState,
   prepare,
@@ -126,4 +127,50 @@ test('a full disk during a death keeps Again playable across a peer mute and the
       run: { stop: 4, tries: 4, tally: { carriedKicks: 4 } },
     },
   });
+});
+
+test('a fresh cooldown in a second tab overrides a full grin and remains frozen through Continue and pause', async ({
+  page,
+  context,
+}) => {
+  const run = {
+    ...FIFTH_LEVEL,
+    tally: {
+      ...FIFTH_LEVEL.tally,
+      hits: 20,
+      lastSpecial: { atHit: 10, uses: 1 },
+    },
+  };
+  const save = { ...defaultFurySave(), tutorialDone: true, run };
+  await prepare(context, { boot: { hold: true } });
+  await continueSaved(page, save, 180);
+  const original = await furyState(page);
+  expect(original.checkpoint).toEqual(run);
+  expect(original.tally.cooldownTicks ?? 0).toBe(0);
+  const peer = await context.newPage();
+  await peer.goto('/');
+  const cooled = { ...run, tally: { ...run.tally, cooldownTicks: 2641 } };
+  await peer.evaluate(([key, text]) => localStorage.setItem(key, text), [
+    FURY_SAVE.key,
+    encodeSave(FURY_SAVE, { ...save, run: cooled }),
+  ] as const);
+  await peer.close();
+  await expect(page.getByRole('alert')).toContainText(
+    'Your save changed elsewhere',
+  );
+  await page.getByRole('button', { name: 'Back to the title' }).click();
+  await startRun(page, 'Keep kicking');
+  const state = await furyState(page);
+  expect(state.checkpoint).toEqual(cooled);
+  expect(state.tally.cooldownTicks).toBe(2641);
+  await seekTick(page, 180);
+  const before = (await furyState(page)).tally.cooldownTicks;
+  expect(before).toBeLessThan(2641);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Back to the violence' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the violence' }).click();
+  await runPlaying(page);
+  expect((await furyState(page)).tally.cooldownTicks).toBe(before);
 });

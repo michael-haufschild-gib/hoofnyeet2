@@ -14,6 +14,7 @@ import type { FuryState } from '../sim/types/types';
 import { STEP } from '../sim/tuning';
 import { PONY_BITS } from './art';
 import { pictureOf } from './gear/acts';
+import { curtainSolo } from './pony/encore';
 import { STEP_TICKS } from './pony/moves';
 import {
   dressDead,
@@ -24,7 +25,6 @@ import {
 import type { Show } from './show';
 
 const RED = 0xc81e2e;
-const BANDWAGON = '/arcade/bandwagon.webp';
 /** The bones a dead pony can lose. */
 const LIMBS = [
   'head',
@@ -220,43 +220,6 @@ function giblets(show: Show, s: FuryState) {
   show.cues.play('death-boom');
 }
 
-/** It is over, so the fat lady sings, landing on the pony, which bursts. */
-function encore(show: Show, s: FuryState) {
-  const diva = pictureOf(show.art.frame(BANDWAGON, 4, 4, 368, 368), 320);
-  const size = diva.scale.x;
-  const doll = fallApart(show, s);
-  show.extras.play(1.6, diva, (k) => {
-    const drop = Math.min(1, k * 6);
-    const sing = k > 0.17 ? Math.sin(k * 70) * 0.04 : 0;
-    diva.position.set(doll?.at[0] ?? 0, -700 + drop * drop * 520);
-    diva.scale.set(size * (1 + sing), size * (1 - sing));
-  });
-  doll?.later(16, () => {
-    doll.push(0, 1800);
-    doll.cut('head', 250, 900);
-    doll.cut('frontLeg1', 700, 100);
-    doll.cut('backLeg2', 700, 100);
-    show.gore.giblets(doll.at[0], -40, RED, 8, 0);
-  });
-  for (let i = 0; i < 7; i += 1) {
-    const note = pictureOf(show.art.frame(BANDWAGON, 236, 378, 64, 60), 44);
-    const angle = (i / 7) * Math.PI * 2;
-    show.extras.play(1.5, note, (k) => {
-      const out = Math.max(0, k - 0.15) * 420;
-      note.position.set(
-        Math.cos(angle) * out,
-        -180 + Math.sin(angle) * out * 0.6,
-      );
-      note.rotation = Math.sin(k * 12 + i) * 0.4;
-      note.alpha = k < 0.15 ? 0 : Math.min(1, (1 - k) * 3);
-    });
-  }
-  show.gore.spray(0, -70, RED, 50, 0);
-  show.gore.stain(0, 12, RED, 2.2);
-  show.cues.play('encore-diva');
-  show.cues.play('encore-glass');
-}
-
 /** Compressed into a tidy cube of hay and regret. */
 function baled(show: Show) {
   const cube = pictureOf(show.art.get('/art/sprites/cube.webp'), 118);
@@ -354,7 +317,7 @@ const GAGS: readonly ((show: Show, s: FuryState) => void)[] = [
   buried,
   xrayed,
   reaped,
-  encore,
+  (show, s) => curtainSolo(show, fallApart(show, s)),
 ];
 
 /** Kills the pony on screen. Each death in a run gets the next gag. */

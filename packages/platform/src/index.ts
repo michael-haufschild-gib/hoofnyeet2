@@ -16,6 +16,8 @@
  *   carry the event's timeStamp. Repeats never press, keyboard shortcuts
  *   pass, holds end at blur and pointercancel, and touches at a side edge
  *   cannot swipe the page away.
+ * - InputChords and ActionChords: optional timestamped pairs for live input
+ *   and practice, with cancellation on lost contact and last-source lifts.
  * - openStore and SaveStore: a SaveSchema's save in memory over a KvPort,
  *   written coalesced (STORE_QUIET_MS) or committed immediately after a
  *   refresh. Pending writes flush when the page hides. Other tabs supply
@@ -25,6 +27,7 @@
  */
 
 export type { ActionMap, ActionZone, ZoneRect } from './actions.ts';
+export { InputChords, type ActionChords } from './chords.ts';
 export { classifyDevice, prefersReducedData } from './device.ts';
 export type { PlatformInput } from './input.ts';
 export { type Platform, webPlatform } from './platform.ts';

@@ -4,6 +4,7 @@
  */
 
 import type { Json, ViewportInfo } from '@kiln/core';
+import type { ActionChords } from './chords.ts';
 
 /** A rect in the container's CSS px: [x, y, width, height] from its top left corner. */
 export type ZoneRect = readonly [
@@ -24,6 +25,8 @@ export interface ActionZone<A> {
 
 /** How the player's input maps to actions `A`. */
 export interface ActionMap<A> {
+  /** Optional two-contact gestures. Ordinary actions still fire at their own timestamp. */
+  readonly chords?: ActionChords<A>;
   /**
    * Actions by KeyboardEvent.code ('KeyF', 'ArrowLeft', 'Space'): where the
    * key sits, whatever letter the layout prints on it.

@@ -303,12 +303,13 @@ export class LiveRun<
   }
 
   private apply(effect: HostEffect): void {
-    const runner = this.level?.runner;
     switch (effect.type) {
       case 'pause':
-        return runner?.pause(effect.reason);
+        return this.level?.runner.pause(effect.reason);
       case 'resume':
-        return runner?.resume();
+        // A release delivered to the pause screen cannot finish a chord in play.
+        if (this.def.input.chords) this.d.platform.input.bind(this.def.input);
+        return this.level?.resume(this.def.input.chords?.cancel);
       case 'audio':
         return this.audio(effect.to);
       case 'settle':

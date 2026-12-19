@@ -11,6 +11,7 @@ void test('@kiln/platform is the page package that owns window and depends on co
     entry,
     [
       'classifyDevice',
+      'InputChords',
       'openStore',
       'prefersReducedData',
       'STORE_QUIET_MS',

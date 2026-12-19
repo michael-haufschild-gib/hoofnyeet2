@@ -71,3 +71,31 @@ void test('the host releases its map at results, failure and disposal and binds 
     assert.deepEqual(platform.input.map, {});
   }
 });
+
+void test('a release, paired press and lost contact are logged and a pause cancels the held contact on the first resumed tick', async () => {
+  const { host, platform } = rig();
+  const input = {
+    keys: { KeyF: 'L' },
+    chords: {
+      gapMs: 60,
+      pairs: [['L', 'L', 'R']],
+      release: [['L', 'R']],
+      cancel: 'R',
+    },
+  } as const;
+  const run = host.start(game([], { input }), LEVEL);
+  await settled(run);
+  platform.press('L', 1002);
+  platform.press('R', 1005);
+  platform.frame(1017);
+  platform.input.pause();
+  platform.frame(2000);
+  run.resume();
+  platform.frame(2040);
+  assert.deepEqual(run.log().inputs, [
+    [1, 'L'],
+    [1, 'R'],
+    [3, 'R'],
+  ]);
+  run.dispose();
+});

@@ -118,6 +118,9 @@ function checking<A, O>(
 /** Every action `input` presses, so a platform action reads as the game's own. */
 export function actionsOf<A>(input: ActionMap<A>): readonly A[] {
   return [
+    ...(input.chords ? [input.chords.cancel] : []),
+    ...(input.chords?.pairs ?? []).map((entry) => entry[2]),
+    ...(input.chords?.release ?? []).map((entry) => entry[1]),
     ...Object.values(input.keys ?? {}),
     ...Object.values(input.mouse ?? {}),
     ...Object.values(input.pad ?? {}),
@@ -178,6 +181,11 @@ export class Level<S, A, E extends { readonly type: string }, O> {
         : replaying(sim, log, (tick, action) => recorder.input(tick, action));
     const writer = log === null ? recorder : checking(recorder, log);
     this.runner = new Runner(stepped, state, { clock, log: writer, stall });
+  }
+
+  /** A replay carries its own recorded releases, even when replayed in one sitting. */
+  resume(cancel?: A): void {
+    this.runner.resume(this.replay ? undefined : cancel);
   }
 
   /** Queues a live action, stamped `eventMs` or untimed (null); a replay ignores it. */

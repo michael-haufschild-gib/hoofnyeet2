@@ -120,7 +120,8 @@ function wireWindow(page: InputPage, input: WebInput, scope: Scope): void {
       ] as const,
   );
   const keyDown = (event: KeyboardEvent) => input.keyDown(event);
-  const keyUp = (event: KeyboardEvent) => input.keyUp(event.code);
+  const keyUp = (event: KeyboardEvent) =>
+    input.keyUp(event.code, event.timeStamp);
   const early = { capture: true, passive: true };
   for (const [kind, fn] of gestures) page.addEventListener(kind, fn, early);
   page.addEventListener('keydown', keyDown);
@@ -144,7 +145,12 @@ function wireContainer(
   const down = (event: PointerEvent) => input.pointerDown(event, box());
   const move = (event: PointerEvent) => input.pointerMove(event, box);
   const mouse = (event: MouseEvent) => input.mouseDefault(event, box);
-  const end = (event: PointerEvent) => input.pointerEnd(event.pointerId);
+  const end = (event: PointerEvent) =>
+    input.pointerEnd(
+      event.pointerId,
+      event.timeStamp,
+      event.type !== 'pointerup',
+    );
   const guard = (event: TouchEvent) => {
     if (isControl(event.target)) return;
     if (atSideEdge(event.changedTouches, page.innerWidth))
@@ -185,8 +191,11 @@ export function webInput(
   ports: InputPorts,
   scope: Scope,
 ): WebInput {
-  const press = (action: Json, eventMs: number) => input.press(action, eventMs);
-  const pad = webPad(page, ports.frames, press, scope, ports.lifecycle);
+  const press = (action: Json, ms: number, id: number) =>
+    input.press(action, ms, id);
+  const lift = (id: number, ms: number, cancelled: boolean) =>
+    input.lift(id, ms, cancelled);
+  const pad = webPad(page, ports.frames, press, scope, ports.lifecycle, lift);
   const input = new WebInput(ports.viewport, captureOf(container), pad);
   styleContainer(container, scope);
   wireWindow(page, input, scope);
@@ -194,7 +203,7 @@ export function webInput(
   scope.onDispose(
     ports.lifecycle.on((event) => {
       if (event === 'blur' || event === 'hidden' || event === 'pagehide')
-        input.clear();
+        input.clear(ports.frames.now());
     }),
   );
   scope.onDispose(() => input.clear());

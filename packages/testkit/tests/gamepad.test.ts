@@ -21,3 +21,32 @@ void test('a held gamepad button survives menu and run map changes without press
   cleanup();
   assert.deepEqual(events, [1, ['left', 15], ['right', 15], ['special', 23]]);
 });
+
+void test('sampling both face buttons sends their paired action and lifting both sends the last release to the game and screen', () => {
+  const { input } = new FakePlatform();
+  const heard: unknown[] = [];
+  input.bind({
+    pad: { 0: 'top', 1: 'bottom' },
+    chords: {
+      gapMs: 66,
+      pairs: [['top', 'bottom', 'pair']],
+      release: [['top', 'lift']],
+      cancel: 'cancel',
+    },
+  });
+  input.onAction((action, ms) => heard.push([action, ms]));
+  input.onPad((edges, held) => {
+    heard.push([edges, held]);
+    return false;
+  });
+  input.samplePad([0, 1], 14);
+  input.samplePad([0, 1], 18);
+  input.samplePad([], 26);
+  assert.deepEqual(heard, [
+    [3, 3],
+    ['top', 14],
+    ['pair', 14],
+    [0, 0],
+    ['lift', 26],
+  ]);
+});

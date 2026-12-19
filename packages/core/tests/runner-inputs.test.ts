@@ -301,3 +301,45 @@ void test('the log holds every applied action at the tick that applied it and no
   assert.equal(again.mismatch, null);
   assert.equal(stateHash(again.state), stateHash(state));
 });
+
+void test('a resume action cancels held input on the first tick after a long pause, even in a frame that steps twelve ticks', () => {
+  const { runner, clock, state, log } = setup();
+  clock.advance(0.1);
+  play(runner);
+  runner.pause('user');
+  clock.advance(8);
+  runner.resume('L');
+  runner.resume('R');
+  runner.input('R', clock.ms);
+  clock.advance(0.1);
+  play(runner);
+  assert.deepEqual(state.applied, [[13, 'L']]);
+  assert.deepEqual(log.log().inputs, [[13, 'L']]);
+  assert.equal(runner.dropped, 1);
+});
+
+void test('the runner keeps tied inputs on the eighth tick in order and a later stamp on the ninth from 5 to 120 Hz', () => {
+  for (const start of [1000, 5000, 50_000_000]) {
+    for (const hz of [5, 30, 60, 120]) {
+      const clock = new ManualClock(start);
+      const state = freshTally().state;
+      const runner = new Runner(tallySim, state, { clock });
+      const first = start + 100;
+      const edge = first + 8000 / tallySim.hz;
+      runner.input('L', first);
+      runner.input('R', edge);
+      runner.input({ pick: 1 }, edge);
+      runner.input({ pick: 2 }, first + 66.671);
+      for (let i = 1; i <= hz / 5; i++) {
+        clock.ms = start + (1000 * i) / hz;
+        play(runner);
+      }
+      assert.deepEqual(state.applied, [
+        [12, 'L'],
+        [20, 'R'],
+        [20, { pick: 1 }],
+        [21, { pick: 2 }],
+      ]);
+    }
+  }
+});

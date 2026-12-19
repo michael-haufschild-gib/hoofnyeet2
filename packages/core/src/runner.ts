@@ -197,12 +197,15 @@ export class Runner<S, A, E extends { readonly type: string }> {
    * Resumes from the instant the run froze: the clock is rebased to the
    * held time, the paused span is skipped, and inputs stamped before now
    * (the resuming gesture among them) are dropped when they arrive.
+   * An optional action clears any holds the sim still owns on its first
+   * resumed tick. This is recorded like every other applied command.
    */
-  resume(): void {
+  resume(cancel?: A): void {
     if (!this.paused) return;
     this.pauseReasons = NOT_PAUSED;
     this.skipCount = 0;
     this.rebase(this.lastNow);
+    if (cancel !== undefined) this.queue.onResume(cancel, this.ticks + 1);
   }
 
   /**

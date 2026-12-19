@@ -18,6 +18,7 @@ import {
   zoneAt,
 } from './actions.ts';
 import type { BindPad, PadScreen } from './pad.ts';
+import { InputChords } from './chords.ts';
 import { Listeners } from './listeners.ts';
 import { isControl, ownsKey, usesNativeArrow } from './targets.ts';
 
@@ -30,7 +31,7 @@ export interface PlatformInput extends InputPort<Json> {
   bind(map: ActionMap<Json>): void;
   /**
    * Watch the standard gamepad even between runs. The low 17 bits are
-   * newly pressed buttons by index across all pads. Return true to
+   * presses and holds by index across pads, including lifts. Return true to
    * consume this frame before gameplay. The latest screen owns the pad.
    */
   onPad(screen: PadScreen): () => void;
@@ -116,6 +117,7 @@ export class WebInput implements PlatformInput {
   private readonly capture: Capture;
   private readonly rebound: BindPad;
   private screen?: PadScreen;
+  private chords?: InputChords<Json>;
   private readonly keyStamps = new Map<Json, number>();
   private readonly padStamps = new Map<Json, number>();
 
@@ -128,6 +130,7 @@ export class WebInput implements PlatformInput {
 
   bind(map: ActionMap<Json>): void {
     this.bound = bindMap(map);
+    this.chords = map.chords && new InputChords(map.chords);
     this.keyStamps.clear();
     this.padStamps.clear();
     if (
@@ -163,12 +166,13 @@ export class WebInput implements PlatformInput {
   }
 
   /** Presses `action` at `eventMs` (a gamepad button, for one). */
-  press(action: Json, eventMs: number): void {
-    this.pressOnce(action, eventMs, this.padStamps, this.keyStamps);
+  press(action: Json, eventMs: number, id: number): void {
+    this.pressOnce(id, action, eventMs, this.padStamps, this.keyStamps);
   }
 
   /** Match controller mirrors only at an identical stamp, never debounce a real rapid kick. */
   private pressOnce(
+    id: string | number,
     action: Json,
     ms: number,
     source: Map<Json, number>,
@@ -181,7 +185,25 @@ export class WebInput implements PlatformInput {
       }
       source.set(action, ms);
     }
-    this.actions.emit(action, ms);
+    this.down(id, action, ms);
+  }
+
+  private down(id: string | number, action: Json, ms: number) {
+    this.actions.emit(
+      this.chords ? this.chords.press(id, action, ms) : action,
+      ms,
+    );
+  }
+
+  /** Lifts a physical source at its own stamp, even when another shares its action. */
+  lift(id: string | number, ms: number, cancelled = false): void {
+    const up = this.chords?.release(id, cancelled);
+    if (up !== undefined) this.actions.emit(up, ms);
+  }
+
+  private cancel(ms: number) {
+    const lost = this.chords?.clear();
+    if (lost !== undefined) this.actions.emit(lost, ms);
   }
 
   onPause(fn: () => void): () => void {
@@ -211,6 +233,7 @@ export class WebInput implements PlatformInput {
     if (pauses) this.pauses.emit();
     else
       this.pressOnce(
+        event.code,
         keys.get(event.code) ?? null,
         event.timeStamp,
         this.keyStamps,
@@ -222,9 +245,11 @@ export class WebInput implements PlatformInput {
    * A keyup: its key may press again. Cmd's keyup lets every key press
    * again, as macOS sends no keyup for a key released while Cmd was down.
    */
-  keyUp(code: string): void {
-    if (COMMAND_KEYS.has(code)) this.keys.clear();
-    else this.keys.delete(code);
+  keyUp(code: string, ms = 0): void {
+    if (COMMAND_KEYS.has(code)) {
+      this.keys.clear();
+      this.cancel(ms);
+    } else if (this.keys.delete(code)) this.lift(code, ms);
   }
 
   /** Fingers and pens hit zones. Only a primary mouse click can hit a drawn control. */
@@ -249,9 +274,12 @@ export class WebInput implements PlatformInput {
     const action = this.actionAt(event, box);
     if (action === undefined) return;
     const id = event.pointerId;
-    if (this.pointers.has(id) || this.capture.take(id))
-      this.pointers.set(id, event.buttons);
-    this.actions.emit(action, event.timeStamp);
+    const captured = this.pointers.has(id) || this.capture.take(id);
+    const mouse = event.pointerType === 'mouse';
+    if (captured) this.pointers.set(id, mouse ? event.buttons : 0);
+    const source = mouse ? -1 - event.button : id;
+    this.down(source, action, event.timeStamp);
+    if (!captured) this.lift(source, event.timeStamp, true);
   }
 
   /** With another button held, presses and releases arrive as moves. Only a new press needs layout. */
@@ -261,7 +289,9 @@ export class WebInput implements PlatformInput {
     if (bit === undefined) return;
     const held = this.pointers.get(event.pointerId);
     if (held !== undefined) this.pointers.set(event.pointerId, event.buttons);
-    if ((event.buttons & bit) === 0 || ((held ?? 0) & bit) !== 0) return;
+    if ((event.buttons & bit) === 0)
+      return this.lift(-1 - event.button, event.timeStamp);
+    if (((held ?? 0) & bit) !== 0) return;
     this.pointerDown(event, box());
   }
 
@@ -278,12 +308,18 @@ export class WebInput implements PlatformInput {
   }
 
   /** A pointer went up, was cancelled or lost its capture. */
-  pointerEnd(pointerId: number): void {
-    this.pointers.delete(pointerId);
+  pointerEnd(pointerId: number, ms = 0, cancelled = false): void {
+    const buttons = this.pointers.get(pointerId);
+    if (!this.pointers.delete(pointerId) || !this.chords) return;
+    if (!buttons) return this.lift(pointerId, ms, cancelled);
+    for (let i = 0; i < MOUSE_BITS.length; i++) {
+      if (buttons & (MOUSE_BITS[i] ?? 0)) this.lift(-1 - i, ms, cancelled);
+    }
   }
 
   /** Lets go of every key and pointer held, as when the window loses focus. */
-  clear(): void {
+  clear(ms = 0): void {
+    this.cancel(ms);
     this.keys.clear();
     this.keyStamps.clear();
     this.padStamps.clear();

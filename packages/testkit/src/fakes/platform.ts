@@ -1,10 +1,10 @@
 /**
  * FakePlatform: @kiln/platform's Platform made of the device port fakes of
  * ./ports.ts, for host and game tests in node: emit(), resize(), press()
- * and frame() drive it. It is shaped like Platform rather than importing
- * it, as testkit's project references core alone.
+ * and frame() drive it. The fake shares the game's physical chord rules.
  */
 
+import { InputChords, type ActionChords } from '../../../platform/src/index.ts';
 import type {
   CapsPort,
   DeviceClass,
@@ -34,6 +34,7 @@ export interface FakeActionZone {
 
 /** The action map a FakePlatform is bound to, shaped like @kiln/platform's ActionMap. */
 export interface FakeActionMap {
+  readonly chords?: ActionChords<Json>;
   readonly keys?: Readonly<Record<string, Json>>;
   readonly pause?: readonly string[];
   readonly mouse?: Readonly<Record<number, Json>>;
@@ -43,11 +44,12 @@ export interface FakeActionMap {
 
 /** The platform's input fake: FakeInput plus the map the code under test bound. */
 export class FakePlatformInput extends FakeInput<Json> {
-  private screen?: (pressed: number) => boolean;
+  private screen?: (pressed: number, held: number) => boolean;
   private held = 0;
+  private contacts?: InputChords<Json>;
 
   /** The latest page screen gets first refusal, including before and after a run. */
-  onPad(screen: (pressed: number) => boolean): () => void {
+  onPad(screen: (pressed: number, held: number) => boolean): () => void {
     this.screen = screen;
     return () => {
       if (this.screen === screen) this.screen = undefined;
@@ -59,14 +61,33 @@ export class FakePlatformInput extends FakeInput<Json> {
     let mask = 0;
     for (const button of down)
       if (button >= 0 && button < 17) mask |= 1 << button;
+    if (mask === this.held) return;
     const edges = mask & ~this.held;
+    const lifts = this.held & ~mask;
     this.held = mask;
-    if (!edges || this.screen?.(edges)) return;
+    const taken = this.screen?.(edges, mask) ?? false;
+    this.releasePad(lifts, atMs, taken);
+    if (!taken && edges) this.pressPad(edges, atMs);
+  }
+
+  private pressPad(edges: number, atMs: number) {
     const mapped = this.map?.pad;
     for (let button = 0; button < 17; button++) {
       const action = mapped?.[button];
       if (action !== undefined && (edges & (1 << button)) !== 0)
-        this.actions.emit(action, atMs);
+        this.actions.emit(
+          this.contacts ? this.contacts.press(button, action, atMs) : action,
+          atMs,
+        );
+    }
+  }
+
+  private releasePad(lifts: number, atMs: number, cancelled: boolean) {
+    if (!this.contacts) return;
+    for (let button = 0; button < 17; button++) {
+      if ((lifts & (1 << button)) === 0) continue;
+      const action = this.contacts.release(button, cancelled);
+      if (action !== undefined) this.actions.emit(action, atMs);
     }
   }
 
@@ -76,6 +97,7 @@ export class FakePlatformInput extends FakeInput<Json> {
   /** Records `map`; presses still come only from the test. */
   bind(map: FakeActionMap): void {
     this.map = map;
+    this.contacts = map.chords && new InputChords(map.chords);
   }
 }
 

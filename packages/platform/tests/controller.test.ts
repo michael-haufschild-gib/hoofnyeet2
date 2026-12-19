@@ -236,3 +236,46 @@ void test('mirrored keyboard and gamepad actions at one timestamp count once in 
     ['L', 41],
   ]);
 });
+
+void test('two held controller buttons send one ordered pair and lift before the next down in a single sample', (t) => {
+  const { input, frame, actions, unplug } = wiredPad(t, device(0, 0));
+  const holds: number[][] = [];
+  input.onPad((edges, held) => {
+    holds.push([edges, held]);
+    return false;
+  });
+  input.bind({
+    ...PLAY,
+    chords: {
+      gapMs: 56,
+      pairs: [
+        ['S', 'L', 'SL'],
+        ['R', 'S', 'RS'],
+        ['S', 'R', 'SR'],
+      ],
+      release: [['S', 'up']],
+      cancel: 'drop',
+    },
+  });
+  frame(16, device(0, 12, [0, 4]));
+  frame(32, device(0, 24, [0, 4]));
+  frame(48, device(0, 40, [5]));
+  frame(64, device(0, 52, []));
+  frame(80, device(0, 70, [0]));
+  unplug(device(0, 79, [0]));
+  assert.deepEqual(holds.slice(0, 4), [
+    [17, 17],
+    [32, 32],
+    [0, 0],
+    [1, 1],
+  ]);
+  assert.deepEqual(actions.slice(0, 5), [
+    ['S', 12],
+    ['SL', 12],
+    ['up', 40],
+    ['R', 40],
+    ['S', 70],
+  ]);
+  assert.equal(actions.length, 6);
+  assert.equal(Array.isArray(actions[5]) && actions[5][0], 'drop');
+});

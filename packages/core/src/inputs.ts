@@ -41,6 +41,14 @@ export class InputQueue<A> {
     this.count = i + 1;
   }
 
+  /** Resume commands belong to the first tick after the pause, regardless of frame length. */
+  onResume(action: A, tick: number): void {
+    const index = this.count;
+    this.push(action, null);
+    this.timed[index] = FIXED;
+    this.due[index] = tick;
+  }
+
   /**
    * Forgets every queued input; returns how many were still waiting, leaving
    * out those applied or dropped earlier in this frame (not yet compacted).
@@ -115,7 +123,12 @@ export class InputQueue<A> {
       this.due[i] = APPLIED;
       return 1;
     }
-    const due = Math.max(tick + 1, Math.ceil(t * hz));
+    // Converting an absolute millisecond stamp to clock seconds can leave an
+    // exact boundary a few floating-point steps above its tick.
+    const stampS = (this.eventMs[i] ?? 0) / 1000;
+    const roundoffS =
+      4 * Number.EPSILON * Math.max(1, Math.abs(stampS), Math.abs(t));
+    const due = Math.max(tick + 1, Math.ceil((t - roundoffS) * hz));
     this.due[i] = due;
     const action = this.actions[i];
     if (t <= now && due > now * hz && action !== undefined)

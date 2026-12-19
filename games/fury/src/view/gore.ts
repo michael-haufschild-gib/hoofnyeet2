@@ -13,6 +13,7 @@ import type {
 import { STEP } from '../sim/tuning';
 import type { Side } from '../sim/types/types';
 import { GIBS, type FuryArt } from './art';
+import { Offal } from './offal/burst';
 import {
   type Bit,
   flingBit,
@@ -54,6 +55,8 @@ export const TUMBLING = 'tumbling';
  * any load failure and tries again next level.
  */
 export class Gore {
+  /** Spacing between organ gags belongs to one attempt. */
+  offal = new Offal();
   private readonly bits: Bit[] = [];
   private readonly corpses: Corpse[] = [];
   private physics: physics.PhysicsLoader | null = null;
@@ -383,6 +386,7 @@ export class Gore {
 
   /** Scrubs the floor and clears the air, for a change of world, whose gravity the next physics world takes. */
   wipe() {
+    this.offal = new Offal();
     for (const bit of this.bits.splice(0)) bit.sprite.destroy();
     for (const corpse of this.corpses.splice(0)) corpse.sprite.destroy();
     this.tumble?.free();

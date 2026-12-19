@@ -11,6 +11,7 @@ import type { FuryEvent } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import type { Card } from '../../src/view/banner';
 import { directCombat } from '../../src/view/director';
+import { Offal } from '../../src/view/offal/burst';
 import { Blows } from '../../src/view/players/impact';
 import type { Show } from '../../src/view/show';
 import { announceLevel, directShow } from '../../src/view/showrunner';
@@ -45,7 +46,7 @@ function audience() {
     pads: { splash: quiet },
     pony: { burst: quiet },
     ink: { impact: quiet, flash: quiet },
-    gore: { spray: quiet, giblets: quiet, stain: quiet },
+    gore: { spray: quiet, giblets: quiet, stain: quiet, offal: new Offal() },
   } as unknown as Show;
   return { show, cards, cues };
 }

@@ -5,6 +5,7 @@ import type { FuryEvent, FuryState } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
 import { curtainCall } from '../headliners/exit';
 import { returnSupper } from '../banquet/serving';
+import type { OrganAct } from '../offal/burst';
 import type { Exit, Remains } from './fall';
 import { chainTitle, lastWords, scolding } from '../../content/quips';
 import { toScreen, toUnit, type Show } from '../show';
@@ -102,11 +103,28 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
 }
 
-function launchBody(show: Show, ev: Knockout, remains: Remains, exit: Exit) {
-  if (show.front.carry(ev.uid, remains)) return;
+function launchBody(
+  show: Show,
+  ev: Knockout,
+  remains: Remains,
+  exit: Exit,
+  spill: OrganAct | null,
+) {
+  if (show.front.carry(ev.uid, remains)) {
+    if (spill && ev.cause === 'special') show.cues.play(spill(remains).cue);
+    return;
+  }
   const round = remains.player;
   if (round?.recipient)
     return returnSupper(show, round.view, round.recipient, ev.side);
+  if (spill) {
+    const { cue, slug } = spill(remains);
+    round?.view.destroy({ children: true });
+    show.cues.play(cue);
+    if (slug)
+      show.front.follow(ev.uid, show.gore.corpse(slug, 'drive', ev.side, 1));
+    return;
+  }
   const body = show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
   if (ev.actor === 'skeleton' && exit === 'drive') {
     body.spin = ev.side * 0.73;
@@ -129,13 +147,16 @@ function dispatchBody(
   ev: Knockout,
   exit: Exit,
   caught: Remains | null,
-  time: number,
+  s: FuryState,
+  x: number,
 ) {
+  const time = s.time;
+  const spill = show.gore.offal.book(show, s, ev, x);
   show.cast.blows.after(ev.uid, () => {
     if (ev.kind === 'boss') return curtainCall(show, ev, time);
     if (exit === 'pop') return pop(show, ev, time);
     const remains = caught ?? show.cast.take(ev.uid, true);
-    if (remains) launchBody(show, ev, remains, exit);
+    if (remains) launchBody(show, ev, remains, exit, spill);
   });
 }
 
@@ -161,7 +182,7 @@ export function stageKnockout(show: Show, ev: Knockout, s: FuryState) {
   show.gore.spray(x, y, blood, mess.drops, ev.side);
   show.gore.giblets(x, y, blood, mess.gibs, ev.side);
   show.gore.stain(x, 6 + show.roll() * 20, blood, mess.stain);
-  dispatchBody(show, ev, exit, caught, s.time);
+  dispatchBody(show, ev, exit, caught, s, x);
   wreckTrackside(show, ev, x, exit);
   show.arena.tag(x, 8 + show.roll() * 16);
   show.stage.shake(mess.shake + ev.chain * 0.06);

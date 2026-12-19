@@ -54,7 +54,7 @@ const CHALLENGES: Record<BossActor, readonly [string, string]> = {
 const TIN_SCHOOL = [13, 14];
 
 const TIN_NOTICE = {
-  lesson: true,
+  lesson: 'KICK THE TIN HATS!',
   title: 'TIN HATS',
   sub: 'KICK IT OR FIRE A BASTARD THROUGH IT',
   color: 0xbfd8ff,
@@ -64,7 +64,7 @@ const TIN_NOTICE = {
 function announceWave(show: Show, s: FuryState, ev: Opening) {
   if (ev.wave === 0 && s.stop === RIDERS_FROM) {
     show.banner.show({
-      lesson: true,
+      lesson: 'KICK ON THE GOLD ARROW.',
       title: 'PILE DRIVER',
       sub: 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.',
       color: 0xffe066,
@@ -76,7 +76,10 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
   if (hire) {
     show.loadout.pop(hire);
     show.banner.show({
-      lesson: true,
+      lesson:
+        hire === 'fridge'
+          ? 'KICK TO AIM THE FRIDGE.'
+          : 'CLEAN KICKS AIM THE CREW.',
       title: perkName(hire, perkLevel(s.perks, hire)).toUpperCase(),
       sub:
         hire === 'fridge'

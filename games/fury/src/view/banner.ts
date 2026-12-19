@@ -42,9 +42,9 @@ export interface Card {
   /** Smaller cards do not interrupt a bigger one. */
   minor?: boolean;
   /** Announces a move that also has its own cast or choreography. */
-  move?: true;
-  /** New rules and hires get the first frame, even when Wedding Crasher fires. */
-  lesson?: boolean;
+  move?: 'special' | 'auto' | 'trick' | 'rampage';
+  /** Short instruction under a move that interrupts the lesson. */
+  lesson?: string;
   /** Same charge headline each time, a different move underneath. */
   ready?: true;
   /** Full-strength actors sharing the opening volley. */
@@ -109,6 +109,7 @@ export class Banner {
   private readonly sub: BitmapText;
   private readonly hint = new SideHint(line(34));
   private card: Card | null = null;
+  private reminder: { line: string; left: number } | null = null;
   private wing: Wing | null = null;
   private area: Layout['sky']['bout'] | null = null;
   private age = 0;
@@ -124,10 +125,27 @@ export class Banner {
     this.sub.visible = false;
   }
 
+  /** The move keeps its own bill, even if the lesson has not painted yet. */
+  private carryLesson(card: Card) {
+    const prior = this.reminder;
+    this.reminder = card.lesson ? { line: card.lesson, left: 1.2 } : null;
+    if (!prior || !card.move || !card.sub || this.age >= prior.left)
+      return card;
+    prior.left -= this.age;
+    this.reminder = prior;
+    return { ...card, sub: card.sub + '\n' + prior.line };
+  }
+
   /** Shows a card, replacing a minor one but never cutting off a major one. */
   show(card: Card) {
     const busy = this.age < this.span;
-    if (this.card?.lesson && this.age === 0 && !card.ink) return;
+    if (
+      this.card?.lesson &&
+      this.age === 0 &&
+      !card.ink &&
+      card.move !== 'special'
+    )
+      return;
     if (busy && this.card?.ink && !card.ink && this.age < 0.48) return;
     if (busy && card.minor && !this.card?.minor) return;
     const title = card.ready
@@ -137,7 +155,7 @@ export class Banner {
       this.title.visible = false;
       this.title = title;
     }
-    this.card = card;
+    this.card = this.carryLesson(card);
     this.area = null;
     this.wing = null;
     this.title.tint = card.color ?? 0xffffff;
@@ -204,7 +222,9 @@ export class Banner {
   }
 
   private get subtitleShare() {
-    return this.introducing && this.sub.text.includes('\n') ? 0.47 : 0.32;
+    return (this.introducing || this.reminder) && this.sub.text.includes('\n')
+      ? 0.47
+      : 0.32;
   }
 
   private get openingStrike() {

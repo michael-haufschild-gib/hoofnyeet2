@@ -78,6 +78,7 @@ function firingStage(t: TestContext, supers: Show['supers'], cues: string[]) {
   const show = {
     banner,
     supers,
+    loadout: { pop: quiet },
     pony: { burst: quiet },
     stage: { shake: quiet, zoomPunch: quiet },
     arena: { crowd: { rave: quiet }, props: { smash: () => [] } },
@@ -168,7 +169,82 @@ void test('Pain Train spends its charge mid-somersault and keeps the name on the
   assert.equal(banner.speaking, false);
   banner.update(s, short, 0);
   assert.equal(banner.speaking, false);
-  banner.show({ title: 'TIN HATS', lesson: true });
+  banner.show({ title: 'TIN HATS', lesson: 'KICK THE TIN HATS!' });
   banner.update(s, short, STEP, true);
   assert.equal(posterLines(banner.view.children)[0]?.text, 'TIN HATS');
+});
+
+function lesson(show: Show, level: number, delay: number) {
+  const seed = 820;
+  const resume = createFury({ seed }).checkpoint;
+  resume.stop = level - 1;
+  resume.tally.hits = 5;
+  if (level === 22) resume.tally.orbitalAt = 0;
+  const s = createFury({ seed, resume });
+  while (s.phase === 'intro') {
+    for (const ev of playButtons(s))
+      if (ev.type === 'wave') directShow(show, s, ev);
+  }
+  assert.equal(s.step, 66);
+  if (delay) show.banner.update(s, standsLayout(568, 320), delay * STEP);
+  while (s.step < 66 + delay) playButtons(s);
+  const paid = playButtons(s, 'S').find((ev) => ev.type === 'special');
+  if (!paid) assert.fail('Missing paid move');
+  directShow(show, s, paid);
+  return s;
+}
+
+void test('a special during a first lesson keeps its title and punchline above the instruction on short and tall stages', async (t) => {
+  const { show: supers, cues } = await weaponStage(t);
+  const quake = '6.9 ON THE SHITTER SCALE';
+  const laser = 'LEAH SAID NO. THE CHICKEN HIT IT.';
+  for (const [level, delay, name, cry, line] of [
+    [7, 0, 'ASSQUAKE', quake, 'KICK ON THE GOLD ARROW.'],
+    [7, 55, 'ASSQUAKE', quake, 'KICK ON THE GOLD ARROW.'],
+    [10, 29, 'ASSQUAKE', quake, 'KICK TO AIM THE FRIDGE.'],
+    [14, 52, 'ASSQUAKE', quake, 'KICK THE TIN HATS!'],
+    [16, 37, 'ASSQUAKE', quake, 'CLEAN KICKS AIM THE CREW.'],
+    [22, 24, 'JEWISH SPACE LASER', laser, 'CLEAN KICKS AIM THE CREW.'],
+  ] as const) {
+    const { banner, show } = firingStage(t, supers, cues);
+    const s = lesson(show, level, delay);
+    for (const layout of [
+      standsLayout(568, 320),
+      standsLayout(320, 568),
+      standsLayout(1024, 1366),
+    ]) {
+      banner.update(s, layout, 1 / 30);
+      const [title, sub] = posterLines(banner.view.children);
+      assert.equal(title?.text.replaceAll('\n', ' '), name);
+      assert.equal(sub?.text, cry + '\n' + line);
+      assert.ok(sub.height >= 22, level + ' / ' + sub.height);
+      assert.ok(sub.width <= layout.sky.right - layout.sky.left + 0.01);
+      assert.ok(sub.y + sub.height / 2 <= layout.sky.bottom + 0.01);
+      assert.equal(banner.view.children.length, 3);
+    }
+  }
+});
+
+void test('an automatic weapon after a special keeps the opening instruction once and leaves later moves unadorned', async (t) => {
+  const { show: supers, layout, cues } = await weaponStage(t);
+  for (const delay of [55, 160]) {
+    const { show, banner } = firingStage(t, supers, cues);
+    const s = lesson(show, 7, delay);
+    banner.update(s, layout, 48 * STEP);
+    while (s.step < 67 + delay + 47) playButtons(s);
+    marchingSheep(s, s.time + 1, 1);
+    s.meter.armed = true;
+    s.meter.meter = 1;
+    s.meter.weapon = 'chipper';
+    const auto = playButtons(s, 'R').find((ev) => ev.type === 'super');
+    if (!auto) assert.fail('Missing automatic volley');
+    directShow(show, s, auto);
+    banner.update(s, layout, STEP);
+    const [title, sub] = posterLines(banner.view.children);
+    assert.equal(title?.text, 'WOODCHIPPER');
+    assert.equal(
+      sub?.text.split('KICK ON THE GOLD ARROW.').length,
+      delay === 55 ? 2 : 1,
+    );
+  }
 });

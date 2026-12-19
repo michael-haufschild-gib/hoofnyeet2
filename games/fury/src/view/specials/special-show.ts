@@ -53,7 +53,7 @@ export function stageSpecial(
     return;
   }
   show.banner.show({
-    move: true,
+    move: 'special',
     title: card.name,
     sub: card.cry,
     color: GOLD,

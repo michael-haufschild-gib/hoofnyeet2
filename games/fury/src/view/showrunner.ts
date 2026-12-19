@@ -187,7 +187,7 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
     return;
   }
   show.banner.show({
-    move: true,
+    move: 'rampage',
     title: 'RAMPAGE!',
     sub: 'KICK TO TRAMPLE \u2022 BOSSES BITE BACK',
     color: 0xff4fd8,
@@ -250,7 +250,7 @@ function onSuper(show: Show, s: FuryState, ev: Of<'super'>) {
   if (!move || (s.step - move.startTick) * STEP >= 0.4) {
     const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
     show.banner.show({
-      move: true,
+      move: 'auto',
       title: weapon?.name ?? 'AUTO',
       sub: nuclearVerdict(s, ev) ?? weapon?.cry,
       color: 0xff8a2a,

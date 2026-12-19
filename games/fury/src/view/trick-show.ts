@@ -51,7 +51,7 @@ const STAGING: Record<TrickId, StageTrick> = {
 export function stageTrick(show: Show, ev: Trick, tick: number) {
   const trick = TRICKS[ev.id];
   show.banner.show({
-    move: true,
+    move: 'trick',
     title: trick.name,
     sub: trick.cry,
     color: 0x6cf0ff,

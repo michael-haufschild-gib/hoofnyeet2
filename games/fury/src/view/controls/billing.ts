@@ -1,5 +1,5 @@
 import { RIDERS_FROM } from '../../sim/chart/riders';
-import { BOSS_ACTS } from '../../sim/content/bosses';
+import type { BossActor } from '../../sim/content/bosses';
 import { bossAt, plusOneAt, sunStop, WAVES } from '../../sim/content/realms';
 import { recruitAt } from '../../sim/gear/crew';
 import { perkName } from '../../sim/gear/perks';
@@ -9,19 +9,46 @@ import type { Show } from '../show';
 
 type Opening = Extract<FuryEvent, { type: 'wave' }>;
 
-/** The line under a boss's name as it arrives. */
-function bossTip(s: FuryState) {
-  if (sunStop(s.route, s.stop)) return SUN_TIP;
-  const guest = plusOneAt(s.route, s.stop);
-  if (guest)
-    return 'AND ' + guest.name.toUpperCase() + ' IS BACK FROM THE PASTE';
-  const act = BOSS_ACTS[bossAt(s.route, s.stop).actor];
-  if (act.moves.includes('pair'))
-    return 'PERFECT • KICK ITS JUNK BACK IN ITS FACE';
-  return 'KICK THE SHOT • THEN KICK THE BASTARD';
-}
-
-const SUN_TIP = 'IT CAME DOWN HERE ITSELF \u2022 KICK ITS CHILDREN BACK AT IT';
+// Gauges carry the names. The centre belongs to the first prop in flight.
+const CHALLENGES: Record<BossActor, readonly [string, string]> = {
+  baler: ['SCRAMBLE!', 'KICK THE EGG BACK'],
+  jaws: ['OPEN WIDE!', 'KICK THE PIE BACK'],
+  piano: ['BOO! HISS!', 'RETURN THE TOMATO'],
+  officeGoose: ['FINAL WARNING', 'KICK THE STAMP BACK'],
+  mothership: ['DAIRY RAID!', 'PUNT THE CHEESE'],
+  reaper: ['CATCH, BITCH!', 'KICK THE FLOWERS BACK'],
+  lobster: ['PULL THE PLUG!', 'BOOT IT BACK'],
+  turkey: ['NO LEFTOVERS!', 'RETURN THE TOMATO'],
+  boar: ['DOUBLE TROUBLE', 'ONE FOR EACH HOOF'],
+  diva: ['DUET FROM HELL', 'RING BOTH BELLS'],
+  appendix: ['OPEN UP!', 'KICK THE TOOTH BACK'],
+  cuckoo: ['TIME’S UP!', 'KICK IT BACK'],
+  sun: ['SOLAR FLARE!', 'KICK ITS KIDS BACK'],
+  organCart: ['HEART ATTACK', 'SEND IT BACK'],
+  floss: ['HOLY SHIT!', 'SPIT THE TOOTH BACK'],
+  popcorn: ['EXTRA BUTTER?', 'PUNT THAT EYEBALL'],
+  frostbite: ['COLD FEET!', 'KICK THE TEETH BACK'],
+  blender: ['EYES UP!', 'RETURN THE YOLK'],
+  toasterBoss: ['BURNT OFFERING', 'BOOT THE TOAST BACK'],
+  shitbeard: ['PLUG THE LEAK!', 'KICK IT BACK'],
+  maitre: ['NEED A HAND?', 'RETURN THE ARM'],
+  widow: ['BACK FROM THE PIT', 'KICK THE FOSSIL BACK'],
+  dove: ['CRY ME A RIVER', 'ONE FOR EACH HOOF'],
+  rites: ['SEALED WITH PISS', 'RETURN TO SENDER'],
+  blueSun: ['IT HAD A BROTHER', 'KICK BOTH EGGS BACK'],
+  rent: ['RENT’S DUE!', 'PAY WITH BOTH HOOVES'],
+  sugar: ['SUCK IT!', 'KICK THE CANDY BACK'],
+  claw: ['YOU WIN!', 'RETURN THE PRIZE'],
+  postmaster: ['SPECIAL DELIVERY', 'RETURN TO SENDER'],
+  ray: ['HOT STUFF!', 'PUNT THAT YOLK'],
+  exorcyst: ['BEGONE!', 'KICK THE SOUL BACK'],
+  codfish: ['MOUTH LIKE A SEWER', 'KICK THE SOAP BACK'],
+  chef: ['FAMILY RECIPE', 'SEND IT BACK'],
+  granny: ['GRAN’S GOT BITE', 'RETURN HER TEETH'],
+  forceps: ['PUSH, BRENDA!', 'RING THAT BELL'],
+  sphincter: ['TURTLE HEAD!', 'BOOT IT BACK IN'],
+  brenda: ['MOTHERCLUCKER!', 'KICK HER KIDS BACK'],
+};
 
 /** Stops whose first wave explains the tin hats: the first two with any. */
 const TIN_SCHOOL = [13, 14];
@@ -65,15 +92,16 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
   show.banner.show(school ? TIN_NOTICE : { title, span: 1.2, minor: true });
 }
 
-/** The first bill introduces a new hire or rule. The second names the boss and its returning guest. */
+/** The first bill introduces a new hire or rule. The second foreshadows the opening volley. */
 export function billWave(show: Show, s: FuryState, ev: Opening) {
   if (!ev.boss) return announceWave(show, s, ev);
   show.stunts.liftChorus();
   const solar = sunStop(s.route, s.stop);
   show.arena.doom.down = solar;
+  const [title, sub] = CHALLENGES[bossAt(s.route, s.stop).actor];
   show.banner.show({
-    title: bossAt(s.route, s.stop).name.toUpperCase(),
-    sub: bossTip(s),
+    title,
+    sub,
     billing: plusOneAt(s.route, s.stop) ? 2 : 1,
     ink: show.art.handbill('challenge'),
     color: 0xff5a4a,

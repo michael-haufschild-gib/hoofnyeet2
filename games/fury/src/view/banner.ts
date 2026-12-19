@@ -1,7 +1,7 @@
 import { KNOCKOUT_CUES } from '../content/finish';
 import { Container, Sprite, Text, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
-import type { FuryState } from '../sim/types/types';
+import type { Enemy, FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import { DISPLAY_FONT, splitCallout } from './popups';
@@ -37,23 +37,33 @@ export interface Card {
   lesson?: boolean;
   /** Same charge headline each time, a different move underneath. */
   ready?: true;
-  /** Full-strength actors whose names appear on this opening card. */
+  /** Full-strength actors sharing the opening volley. */
   billing?: 1 | 2;
   /** Illustrated first and last words of a bout. */
   ink?: Texture;
 }
 
+// An interception can clear a volley without costing its owner a tooth.
+function hasRound(s: FuryState, boss: Enemy) {
+  if (boss.ammo > 0) return true;
+  for (const e of s.enemies)
+    if (e.kind === 'shot' && e.owner === boss.uid) return true;
+  return false;
+}
+
 function openingBeat(s: FuryState, expected: number, portrait: boolean) {
   let actors = 0;
-  let beat = 'title';
+  let loaded = false;
+  let crowded = !!s.meter.special;
   for (const e of s.enemies) {
     if (e.kind !== 'boss') continue;
     if (e.hp < e.maxHp) return 'fight';
     actors++;
-    if (!portrait && e.count === 0 && e.path.type === 'arc') beat = 'stunt';
+    loaded ||= hasRound(s, e);
+    crowded ||= e.count === 0 && e.path.type === 'arc';
   }
-  if (actors !== expected) return 'fight';
-  return beat;
+  if (actors !== expected || !loaded) return 'fight';
+  return !portrait && crowded ? 'stunt' : 'title';
 }
 
 function headlineArea(s: FuryState, layout: Layout, introducing: boolean) {

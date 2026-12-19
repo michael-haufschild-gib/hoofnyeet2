@@ -242,9 +242,9 @@ export class BossGauge extends Gauge {
   }
 
   private drawArmour(layout: Layout, age: number, boss: Enemy | undefined) {
-    // The last plate travels with the actor, even if both helmets land together.
+    // The last plate can catch at the perch. Leave kick timing to the pads.
     this.title.text =
-      boss?.hard && !isSolarBoss(boss.actor) ? 'KICK!' : this.billing;
+      boss?.hard && !isSolarBoss(boss.actor) ? '1 KICK AWAY' : this.billing;
     const { flank, statusY, right } = layout.board.bout;
     const x = this.left ? layout.board.left : right - flank;
     const ratio = this.hp / this.max;

@@ -206,14 +206,17 @@ class LegPad {
     const { w } = box;
     const h = this.cap.faceHeight;
     const x = w * (0.5 - this.side * 0.077);
-    for (const text of [this.wait, this.word]) {
-      fitWord(text, x, h * 0.485, w * 0.635, h * 0.73, density);
-      text.rotation = this.side * 0.042;
-    }
-    const size =
-      Math.min(h * 0.62, w * 0.2) / Math.max(this.hat.texture.height, 1);
+    fitWord(this.word, x, h * 0.485, w * 0.635, h * 0.73, density);
+    this.word.rotation = this.side * 0.042;
+    // A passing drive can cancel WAIT in one tick. Only the arrow slot changes.
+    const edge = w * (0.5 + this.side * 0.36);
+    const cap = Math.min(w * 0.18, Math.max(15, h * 0.4));
+    const size = cap / Math.max(this.hat.texture.height, 1);
     this.hat.scale.set(this.side * size, size);
-    this.hat.position.set(w * (0.5 + this.side * 0.355), h * 0.49);
+    const strip = w * 0.196;
+    fitWord(this.wait, edge, h * 0.73, Math.max(24, strip), h * 0.3, density);
+    this.wait.scale.x *= Math.min(1, strip / this.wait.width);
+    this.hat.position.set(edge, h * 0.69 - (this.wait.height + cap) * 0.5);
     this.rings.fit(this.side, w, h, Math.min(box.ui, h / 62), HOT);
     const radius = Math.min(h * 0.254, w * 0.088);
     this.arrow
@@ -253,7 +256,7 @@ class LegPad {
     this.arrow.tint = locked ? 0x9b778f : lane.loaded ? GOLD : 0xffffff;
     this.alarm.x = this.arrow.x;
     this.alarm.visible = lane.lateShot;
-    this.word.visible = this.arrow.visible = !lane.wait;
+    this.arrow.visible = !lane.wait;
     this.wait.visible = this.hat.visible = lane.wait;
     this.rings.cue(
       lane.times,
@@ -328,7 +331,7 @@ export class Pads {
     this.legs[side].cap.press();
   }
 
-  /** Flank the trick stamps in portrait. On a short stage only the key's outer rivet is free. */
+  /** Flank the trick stamps in portrait. On a short stage clear the helmet at the outer rim. */
   private warn(side: Side, layout: Layout, time: number) {
     const { view, ordinary, urgent } = this.flags[side];
     view.visible = this.lane.beyond !== 'clear';
@@ -344,7 +347,7 @@ export class Pads {
     const edge = (portrait ? 23 - 4 * sway : 20.5 - sway) * w;
     view.scale.set(side * w, h);
     view.x = side === -1 ? safe.left + edge : layout.width - safe.right - edge;
-    view.y = portrait ? ground + gap * 0.34 : pad.y + 19 * h;
+    view.y = portrait ? ground + gap * 0.34 : pad.y - 4 * h;
   }
 
   /** Settle the springs, update the special bank and read both approaches. */

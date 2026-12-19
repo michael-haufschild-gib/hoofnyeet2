@@ -116,6 +116,40 @@ function bankWings(
   };
 }
 
+type Strip = { left: number; right: number; top: number; bottom: number };
+
+/** Only the live broadcast moves the grades below, freeing both gutters for a narrow title. */
+function satelliteBands(
+  board: ReturnType<typeof fitScoreboard>,
+  ui: number,
+  cap: number,
+  bout: Strip,
+  ring: Strip,
+) {
+  const orbitBout = { ...ring, bottom: ring.top + cap };
+  const width = Math.min(
+    bout.right - bout.left,
+    Math.max(ring.right - ring.left, 125 * ui),
+  );
+  const center = (ring.left + ring.right) / 2;
+  const left = Math.max(
+    bout.left,
+    Math.min(bout.right - width, center - width / 2),
+  );
+  const orbitLive = { ...orbitBout, left, right: left + width };
+  // On a short screen the banks take the centre and the pilot takes the right.
+  const top = board.bout.statusY + 24 * ui;
+  const orbitBank = board.split
+    ? {
+        left: board.left,
+        right: board.left + 112 * ui,
+        top,
+        bottom: top + 14 * ui,
+      }
+    : orbitLive;
+  return { orbitBout, orbitLive, orbitBank };
+}
+
 /** The pony reaches 245 world units above the track in mid-Assquake. */
 const JUMP = 252;
 
@@ -184,14 +218,13 @@ export function fitSky(
   const bandTop = Math.max(start, ground - 495 * zoom);
   const cap = Math.min(24 * ui, 32 * zoom);
   const orbit = { left, right, top: bandTop, bottom: bandTop + cap };
-  const orbitBout = { ...ring, bottom: ring.top + cap };
   return {
     top,
     bottom,
     left,
     right,
     orbit,
-    orbitBout,
+    ...satelliteBands(board, ui, cap, bout, ring),
     bout,
     ring,
     wings: bankWings(board, ui, cx, zoom, ground),

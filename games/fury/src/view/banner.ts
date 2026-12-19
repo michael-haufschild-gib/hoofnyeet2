@@ -59,9 +59,10 @@ function openingBeat(s: FuryState, expected: number, portrait: boolean) {
 type Wing = keyof Layout['sky']['wings'];
 
 /** Use the empty nameplate, or the gap under the far plate at a double bill. */
-function bankBill(s: FuryState, billing: Card['billing']): Wing | null {
-  if (!billing || !s.enemies.some((e) => isBank(e.actor))) return null;
-  if (billing === 2) return 'duet';
+function bankBill(s: FuryState, card: Card | null): Wing | null {
+  if (!card?.billing && card?.move !== 'orbital') return null;
+  if (!s.enemies.some((e) => isBank(e.actor))) return null;
+  if (card.billing !== 1) return 'duet';
   const boss = s.enemies.find((e) => e.kind === 'boss');
   return boss?.side === 1 ? 'left' : 'right';
 }
@@ -177,7 +178,7 @@ export class Banner {
   /** On shallow stages the opening stunt crosses the title's entire lane. */
   private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
     if (stunt && this.yieldsToStunt) this.age = this.span;
-    if (this.age === 0) this.wing = bankBill(s, this.card?.billing);
+    if (this.age === 0) this.wing = bankBill(s, this.card);
     if (this.age < this.span && this.card?.billing) {
       const beat = openingBeat(s, this.card.billing, portrait);
       if (beat === 'stunt' && !this.openingStrike) {
@@ -286,9 +287,15 @@ export class Banner {
     this.area = area;
   }
 
+  private broadcastBand(s: FuryState, sky: Layout['sky']) {
+    if (s.phase !== 'boss') return sky.orbit;
+    if (this.room(s) !== 'orbital') return sky.orbitBout;
+    return this.wing ? sky.orbitBank : sky.orbitLive;
+  }
+
   /** One line changes at impact so the barrel can hang above even a full hat stack. */
-  private broadcast(layout: Layout, bout: boolean, card: Card) {
-    const band = bout ? layout.sky.orbitBout : layout.sky.orbit;
+  private broadcast(layout: Layout, s: FuryState, card: Card) {
+    const band = this.broadcastBand(s, layout.sky);
     const { density } = layout.board;
     const quip = this.age >= FORECAST.split * SPECIAL_TICKS.orbital * STEP;
     const { title, sub, reminder } = this;
@@ -301,7 +308,7 @@ export class Banner {
     title.alpha = ease.linear((this.span - this.age) / 0.115);
     fitWord(title, x, y, width, height, density);
     sub.visible = false;
-    if (!reminder || bout || this.age >= reminder.left) return;
+    if (!reminder || s.phase === 'boss' || this.age >= reminder.left) return;
     sub.text = reminder.line;
     sub.visible = true;
     sub.alpha = 1;
@@ -322,7 +329,7 @@ export class Banner {
     this.hint.view.visible = !live && s.tutorial && this.hint.teach(s);
     if (!live && !this.hint.view.visible) return;
     if (live && this.card?.move === 'orbital')
-      return this.broadcast(layout, s.phase === 'boss', this.card);
+      return this.broadcast(layout, s, this.card);
     const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing, this.wing);
     if (this.card?.ink && this.shouldStamp(live)) {

@@ -130,7 +130,7 @@ function legends(pads: Pads) {
     );
 }
 
-void test('the next tin hat calls WAIT on its own hoof, then restores the gold drive and its original word on a clean beat', async (t) => {
+void test('the next tin hat calls WAIT beside its own hoof and restores the gold drive on a clean beat', async (t) => {
   const { s, pads, draw, left } = await floor(t);
   s.stop = 27;
   const tin = marchingSheep(s, 0.65, -1);
@@ -142,14 +142,14 @@ void test('the next tin hat calls WAIT on its own hoof, then restores the gold d
     standsLayout(1280, 720),
   ]) {
     draw(layout);
-    assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+    assert.deepEqual(legends(pads), [['WAIT', 'HOOF'], ['YEET']]);
     const west = pads.view.children[0]?.children.at(-1);
     const hat = west?.getChildByLabel('tin warning');
     if (!hat || !west) throw new Error('Missing tin warning');
     assert.equal(hat.visible, true);
     const bounds = hat.getBounds();
-    const word = posterLines(west.children)[0]?.getBounds();
-    if (!word) throw new Error('Missing wait cue');
+    const word = posterLines(west.children)[1]?.getBounds();
+    if (!word) throw new Error('Missing hoof');
     assert.ok(bounds.maxX <= word.minX);
     assert.ok(bounds.minX >= layout.pads.L.x);
     assert.ok(bounds.height >= 15);
@@ -158,7 +158,7 @@ void test('the next tin hat calls WAIT on its own hoof, then restores the gold d
   placeEnemy(tin, s.time);
   s.pony.scuffedUntil = { [-1]: 0.57 };
   draw();
-  assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+  assert.deepEqual(legends(pads), [['WAIT', 'HOOF'], ['YEET']]);
   assert.deepEqual(paints(left)[1], [0xed2947, 0.32]);
   s.time += 0.03;
   placeEnemy(tin, s.time);
@@ -173,7 +173,7 @@ void test('the helmet cue yields to an earlier body, both guns, Rampage, a live 
   const tin = marchingSheep(s, 0.75, 1);
   tin.hard = true;
   const clean = [['HOOF'], ['YEET']];
-  const wait = [['HOOF'], ['WAIT']];
+  const wait = [['HOOF'], ['WAIT', 'YEET']];
   marchingSheep(s, 0.46, 1);
   draw();
   assert.deepEqual(legends(pads), clean);
@@ -231,7 +231,7 @@ void test('a charged drive hides the doomed helmet while a scuffed drive leaves 
   );
   for (let i = 0; i < 11; i++) {
     draw();
-    assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+    assert.deepEqual(legends(pads), [['WAIT', 'HOOF'], ['YEET']]);
     out.push(...playButtons(s));
   }
   assert.equal(
@@ -256,8 +256,83 @@ void test('a rolling AUTO clears just its own warning until its last pass', asyn
   playButtons(s, 'R');
   assert.equal(s.meter.sweep.side, 1);
   draw();
-  assert.deepEqual(legends(pads), [['WAIT'], ['YEET']]);
+  assert.deepEqual(legends(pads), [['WAIT', 'HOOF'], ['YEET']]);
   s.meter.sweep.until = s.time;
   draw();
-  assert.deepEqual(legends(pads), [['WAIT'], ['WAIT']]);
+  assert.deepEqual(legends(pads), [
+    ['WAIT', 'HOOF'],
+    ['WAIT', 'YEET'],
+  ]);
+});
+
+void test('a one-tick warning on both sides keeps HOOF and YEET in place through safe insets and phone turns', async (t) => {
+  const { s, pads, draw } = await floor(t);
+  s.stop = 29;
+  const pair = [marchingSheep(s, 0.75, -1), marchingSheep(s, 0.75, 1)];
+  for (const side of [-1, 1] as const) {
+    const runner = marchingSheep(s, 2.6, side);
+    runner.kind = 'runner';
+  }
+  const keys = pads.view.children.slice(0, 2).map((view) => {
+    const face = view.children.at(-1);
+    const hat = face?.getChildByLabel('tin warning');
+    if (!face || !hat) throw new Error('Missing cap');
+    return { face, hat };
+  });
+  for (const layout of [
+    standsLayout(320, 568),
+    fitLayout({
+      width: 320,
+      height: 480,
+      dpr: 2,
+      safe: { left: 0, right: 0, top: 0, bottom: 34 },
+    }),
+    fitLayout({
+      width: 568,
+      height: 320,
+      dpr: 2,
+      safe: { left: 44, right: 44, top: 0, bottom: 21 },
+    }),
+    standsLayout(1280, 720),
+  ]) {
+    draw(layout);
+    const verbs = keys.map(({ face }) =>
+      posterLines(face.children)[0]?.getBounds().rectangle.clone(),
+    );
+    for (const hat of pair) hat.hard = true;
+    draw(layout);
+    assert.deepEqual(legends(pads), [
+      ['WAIT', 'HOOF'],
+      ['WAIT', 'YEET'],
+    ]);
+    for (const [i, { face, hat }] of keys.entries()) {
+      const [wait, verb] = posterLines(face.children);
+      if (!wait || !verb) throw new Error('Missing kick or caution');
+      assert.deepEqual(verb.getBounds().rectangle, verbs[i]);
+      const b = wait.getBounds();
+      const cap = hat.getBounds();
+      const key = i === 0 ? layout.pads.L : layout.pads.R;
+      assert.equal(hat.visible, true);
+      assert.ok(cap.height >= 15);
+      const flags = pads.view.getChildByLabel('approach warnings');
+      if (!flags) throw new Error('Missing warnings');
+      assert.ok(flags.getBounds().maxY <= cap.minY);
+      assert.ok(b.height >= 10);
+      assert.ok(cap.maxY <= b.minY);
+      assert.ok(b.minX >= key.x && b.maxX <= key.x + key.w);
+      assert.ok(b.maxY <= key.y + key.h);
+      const v = verb.getBounds();
+      if (i === 0) assert.ok(Math.max(cap.maxX, b.maxX) < v.minX);
+      else assert.ok(Math.min(cap.minX, b.minX) > v.maxX);
+    }
+    for (const hat of pair) hat.hard = false;
+    draw(layout);
+    assert.deepEqual(legends(pads), [['HOOF'], ['YEET']]);
+    assert.deepEqual(
+      keys.map(
+        ({ face }) => posterLines(face.children)[0]?.getBounds().rectangle,
+      ),
+      verbs,
+    );
+  }
 });

@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import { KNOCKOUT_CUES } from '../../src/content/finish';
+import { SPECIALS } from '../../src/content/specials';
+import { SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { FuryArt } from '../../src/view/art';
+import { marchingSheep, playButtons } from '../combat/entrants';
 import type { ViewportInfo } from '../../../../packages/core/src/index';
 import { createFury, stepFury, tapFury } from '../../src/sim/sim';
 import { Banner } from '../../src/view/banner';
 import { bossBout } from '../combat/late-cast';
-import { letteringCanvas } from '../support/lettering';
+import { letteringCanvas, posterLines } from '../support/lettering';
 import { SafetySign } from '../../src/view/arena/sign';
 import { airObituary } from '../../src/view/director';
 import { splitCallout } from '../../src/view/popups';
@@ -244,5 +249,104 @@ void test('Hoofnado keeps its two-step punchline on one line between short phone
     const bounds = sub.getBounds();
     assert.ok(bounds.minX >= layout.sky.ring.left - 0.01);
     assert.ok(bounds.maxX <= layout.sky.ring.right + 0.01);
+  }
+});
+
+function satellite(t: TestContext, banks = 0) {
+  const { s } = bossBout(19);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  for (const actor of (['piggy', 'biggles', 'brunnhilde'] as const).slice(
+    0,
+    banks,
+  )) {
+    const pig = marchingSheep(s, s.time + 0.4, -1);
+    pig.actor = actor;
+    pig.kind = 'pinata';
+    pig.flips = 3;
+    pig.path = {
+      type: 'arc',
+      at: s.time - 0.4,
+      span: 0.8,
+      from: -92,
+      to: 92,
+      apex: 250,
+    };
+  }
+  s.tally.hits = 5;
+  playButtons(s, 'S');
+  assert.equal(s.meter.special?.id, 'orbital');
+  banner.show({
+    move: 'orbital',
+    title: SPECIALS.orbital.name,
+    sub: SPECIALS.orbital.cry,
+  });
+  const line = (layout: ReturnType<typeof fitLayout>, dt: number) => {
+    banner.update(s, layout, dt);
+    const [title] = posterLines(banner.view.children);
+    if (!title) assert.fail('Missing satellite call');
+    return title;
+  };
+  return { s, banner, line };
+}
+
+void test('the live laser uses vacant grade space between the bosses through a turn and gives both sides back on expiry', (t) => {
+  letteringCanvas(t);
+  const { s, banner, line } = satellite(t);
+  const short = fitLayout(viewport(568, 320, 44, 0, 21));
+  const plain = viewport(568, 320, 0, 0, 21);
+  const right = { ...plain, safe: { ...plain.safe, right: 44 } };
+  for (const [dt, word] of [
+    [0.25, SPECIALS.orbital.name],
+    [0.7, SPECIALS.orbital.cry],
+  ] as const) {
+    line(short, dt);
+    for (const layout of [
+      short,
+      fitLayout(right),
+      fitLayout(viewport(568, 320, 47, 0, 21)),
+      fitLayout(viewport(568, 320, 59, 0, 21)),
+    ]) {
+      const title = line(layout, 0);
+      assert.equal(title.text, word);
+      const b = title.getBounds();
+      const { board, ui } = layout;
+      assert.ok(b.height >= 10, word + ' ' + b.height);
+      assert.ok(b.minX > board.left + board.bout.flank);
+      assert.ok(b.maxX < board.bout.right - board.bout.flank);
+      assert.ok(b.minY > board.bout.gaugeY + 13 * ui);
+      assert.ok(b.maxY <= layout.sky.orbitBout.bottom + 0.01);
+      for (const x of [0, layout.width])
+        assert.ok(b.maxY < hitLabelArea(layout, x, banner.room(s)).payTop);
+    }
+  }
+  // The sim can retire the attack between two paints.
+  for (let tick = 0; tick < SPECIAL_TICKS.orbital; tick++) playButtons(s);
+  assert.equal(banner.room(s), 'wings');
+  const last = line(short, 0).getBounds();
+  assert.ok(last.minX >= short.sky.ring.left - 0.01);
+  assert.ok(last.maxX <= short.sky.ring.right + 0.01);
+});
+
+void test('two or three airborne banks leave the satellite beside their arcs and below the left plate through the split', (t) => {
+  letteringCanvas(t);
+  const art = new FuryArt();
+  t.after(() => art.dispose());
+  for (const count of [2, 3]) {
+    const { s, banner, line } = satellite(t, count);
+    const layout = fitLayout(viewport(568, 320, 44, 0, 21));
+    const { board, ui, cx, zoom } = layout;
+    for (const dt of [0.25, 0.7]) {
+      const b = line(layout, dt).getBounds();
+      assert.ok(b.height >= 10);
+      assert.ok(b.minX >= board.left - 0.01 && b.maxX < cx - 160 * zoom);
+      assert.ok(b.minY > board.bout.statusY + 22 * ui);
+      assert.ok(b.maxY < board.bottom);
+    }
+    s.phase = 'clear';
+    banner.show({ title: 'YEETED!', ink: art.handbill('verdict') });
+    banner.update(s, layout, KNOCKOUT_CUES.verdict + 0.2);
+    assert.equal(banner.view.getChildByLabel('yeeted')?.visible, true);
+    assert.equal(banner.room(s), 'hidden');
   }
 });

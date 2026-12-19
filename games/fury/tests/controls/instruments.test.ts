@@ -317,7 +317,7 @@ void test('the boss carries a readable damage strip through its entrance, a thre
   assert.equal(jaw.visible, false);
 });
 
-void test('each late boss shows KICK! over its own last plate through a phone turn and drops the call as soon as it falls', async (t) => {
+void test('both bosses keep a one-kick goal through a whiff and phone turn until a return drops only its owner', async (t) => {
   const { s, host } = bossBout(24);
   const guest = s.enemies[1];
   if (!guest) assert.fail('missing partner');
@@ -325,19 +325,29 @@ void test('each late boss shows KICK! over its own last plate through a phone tu
   const { read, hud } = await scoreboard(t, s);
   const [lead, second] = read().slice(2);
   wound(s, host, host.hp, 'blast', 'good');
-  assert.deepEqual(read().slice(2), ['KICK!', second]);
+  const early = playButtons(s, 'L').find((e) => e.type === 'kick');
+  assert.equal(early?.grade, 'whiff');
+  assert.deepEqual(read().slice(2), ['1 KICK AWAY', second]);
   wound(s, guest, guest.hp, 'blast', 'good');
-  assert.deepEqual(read(568, 320).slice(2), ['KICK!', 'KICK!']);
+  assert.deepEqual(read(568, 320).slice(2), ['1 KICK AWAY', '1 KICK AWAY']);
+  const room = standsLayout(568, 320).board.bout.flank;
   const bars = hud.view.children.filter((c) => c instanceof Gauge).slice(2);
   assert.equal(bars.length, 2);
   for (const [i, actor] of [host, guest].entries()) {
     const bar = bars[i];
     if (!bar) assert.fail('missing corner');
     assert.equal(Math.sign(bar.x - 284), actor.side);
+    assert.ok(bar.title.width * bar.scale.x <= room - 6);
     assert.ok(bar.title.height * bar.scale.y >= 18);
   }
-  wound(s, host, 1, 'kick', 'good');
-  assert.deepEqual(read().slice(2), [lead, 'KICK!']);
+  for (let i = 0; i < 60; i++) playButtons(s);
+  assert.equal(host.d, 250);
+  assert.deepEqual(read().slice(2), ['1 KICK AWAY', '1 KICK AWAY']);
+  const finish = playButtons(s, 'L').find(
+    (e) => e.type === 'kill' && e.uid === host.uid,
+  );
+  assert.equal(finish?.type === 'kill' && finish.cause, 'return');
+  assert.deepEqual(read().slice(2), [lead, '1 KICK AWAY']);
   wound(s, guest, 1, 'special', 'good');
   assert.deepEqual(read().slice(2), [lead, second]);
 });

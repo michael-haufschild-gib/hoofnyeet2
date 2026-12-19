@@ -1,6 +1,7 @@
 import { ease } from '../../../../../packages/core/src/index';
 import type { CastMember } from './member';
 import { Player } from './player';
+import { isBank } from '../../sim/content/roster';
 import type { FuryEvent, Side } from '../../sim/types/types';
 import type { PonyView } from '../pony-view';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
@@ -15,8 +16,9 @@ export type Collision =
 type Place = { x: number; y: number };
 type Target = Pick<
   CastMember,
-  'x' | 'y' | 'sprite' | 'shadow' | 'player' | 'cover'
+  'x' | 'y' | 'sprite' | 'shadow' | 'player' | 'cover' | 'actor'
 >;
+type Runaway = { player: Player; phase: number; x?: number; y?: number };
 type Kind = 'shoe' | 'splash' | 'ram' | 'repel' | 'pancake';
 
 const CONTACT_DEPTH: Record<Kind, number> = {
@@ -29,6 +31,61 @@ const CONTACT_DEPTH: Record<Kind, number> = {
 
 const RECOVER = 0.085;
 const BOUNCE = 0.17;
+const PIVOT = 0.225;
+
+function missedBank(member: Target, ev: Collision, kind: Kind) {
+  const { player } = member;
+  if (kind !== 'ram' || ev.type !== 'bonk' || !isBank(member.actor))
+    return null;
+  if (!(player instanceof Player)) return null;
+  return { player, phase: player.scramble() };
+}
+
+/** Spring off the rump, turn in midair and plant both feet for the dash. */
+function getaway(
+  member: Target,
+  bank: Runaway,
+  side: Side,
+  elapsed: number,
+  span: number,
+) {
+  const { actor, sprite, shadow } = member;
+  bank.x ??= member.x;
+  bank.y ??= member.y;
+  const scale = sprite.scale.y;
+  const t = ease.linear(elapsed / PIVOT);
+  const hop = 4 * t * (1 - t);
+  const turn = Math.cos(Math.PI * ease.smoothstep((t - 0.24) / 0.52));
+  const profile = 1 - Math.abs(turn);
+  const pilot = actor === 'biggles';
+  const plant = pilot
+    ? 0
+    : 1 - ease.smoothstep(Math.abs(elapsed - PIVOT) / 0.063);
+  const dash = Math.max(0, elapsed - PIVOT);
+  const stride = dash * (pilot ? 5.2 : 4.4);
+  const step = stride % 1;
+  // Finish the stride we caught at the snout. The skates, plait and wings
+  // then scramble at nearly twice the approach cadence.
+  const cycles = bank.phase < 0.5 ? 1 : 2;
+  bank.player.scramble(bank.phase * (1 - t) + cycles * t + stride);
+  // Biggles needs enough height to clear the next live target.
+  let lift = pilot ? 128 * ease.outQuad(elapsed / 0.28) : 48 * hop;
+  if (actor === 'brunnhilde') lift += 94 * step * (1 - step);
+  const high = scale * (1 + 0.12 * profile - 0.22 * plant);
+  const wide = scale * (1 - 0.5 * profile + 0.16 * plant);
+  // Travel in world units. A rotation of the phone can move the finish
+  // line but must never restart the leap or teleport the actor.
+  const run = 91 * t * (1.4 - 0.4 * t) + dash * (470 + 790 * dash);
+  member.x = bank.x + side * run;
+  member.y = bank.y + (shadow.y - high * 47 - bank.y) * t - lift;
+  sprite.position.set(member.x, member.y);
+  sprite.scale.set((turn < 0 ? -side : side) * wide, high);
+  sprite.rotation = side * (0.52 * hop * turn + 0.2 * plant);
+  sprite.zIndex = CONTACT_DEPTH.ram;
+  shadow.x = member.x;
+  shadow.scale.set((scale / 1.1) * (1 - lift / 385));
+  return side * member.x > span + 130 * scale;
+}
 
 /** One captured pose, including the point of flesh that was hit. */
 class Blow {
@@ -38,6 +95,7 @@ class Blow {
   private readonly pony: PonyView;
   private readonly flank: Place;
   private readonly bellows: Player | null;
+  private readonly bank: Runaway | null;
   private readonly origin: Place;
   private readonly radius: number;
   private readonly size: Place;
@@ -82,6 +140,7 @@ class Blow {
     this.upright =
       Math.abs(this.c) >= Math.abs(this.s) !== (kind === 'pancake');
     this.flank = flank;
+    this.bank = missedBank(member, ev, kind);
     this.bellows =
       ev.type === 'hit' &&
       ev.kind === 'bellows' &&
@@ -153,7 +212,7 @@ class Blow {
   }
 
   /** A hitch can drain an entire hit between draws. Even that contact gets one frame. */
-  advance(time: number, edge: number) {
+  advance(time: number, edge: number, span: number) {
     if (!this.drawn && time - this.at > CONTACT_TIME) this.at = time;
     this.drawn = true;
     this.age = time - this.at;
@@ -167,6 +226,8 @@ class Blow {
       return true;
     }
     const elapsed = this.age - CONTACT_TIME;
+    if (this.bank)
+      return getaway(this.member, this.bank, this.side, elapsed, span);
     if (this.kind === 'ram') return this.bounce(elapsed);
     return elapsed >= RECOVER;
   }
@@ -275,7 +336,7 @@ export class Blows {
   update(time: number, span: number) {
     this.edge = safeToe(span);
     for (const [uid, blow] of this.active) {
-      if (blow.advance(time, this.edge)) this.active.delete(uid);
+      if (blow.advance(time, this.edge, span)) this.active.delete(uid);
     }
   }
 

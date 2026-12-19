@@ -4,6 +4,7 @@ import { createFury } from '../../src/sim/sim';
 import { contactStage } from '../support/contacts';
 import { STEP, SWEET } from '../../src/sim/tuning';
 import type { ActorId } from '../../src/sim/content/roster';
+import type { Side } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import {
   alleyDepth,
@@ -56,6 +57,148 @@ void test('all three flying pigs go from smug to screaming to cracked and show l
       ['2', '3'],
     ]);
   }
+});
+
+void test('the escaping banks tuck away the coin and kick their skates, wings or braid into motion', (t) => {
+  for (const [actor, joint] of [
+    ['piggy', 'stilts'],
+    ['biggles', 'wing'],
+    ['brunnhilde', 'plait'],
+  ] as const) {
+    const { e, player, attachment, radians } = perform(t, actor);
+    e.flips = 5;
+    player.update(e, 68, 2.5);
+    const caught = radians(joint);
+    player.scramble();
+    assert.equal(radians(joint), caught);
+    assert.equal(attachment('bank'), '1');
+    assert.equal(attachment('change'), 'hidden');
+    player.scramble(0);
+    const planted = radians(joint);
+    player.scramble(0.3);
+    assert.ok(Math.abs(radians(joint) - planted) > 0.2);
+    if (actor === 'brunnhilde') assert.equal(attachment('note'), '5');
+    e.flips = 1;
+    player.update(e, 68, 3);
+    assert.equal(attachment('change'), '3');
+    player.scramble();
+    assert.equal(attachment('bank'), '2');
+    assert.equal(attachment('change'), 'hidden');
+  }
+});
+
+function miss(t: TestContext, actor: ActorId, side: Side, stop = 1) {
+  const { s, actors, cast, pony, draw, advance } = contactStage(t);
+  s.stop = stop;
+  const e = marchingSheep(s, 0, side);
+  e.actor = actor;
+  e.kind = 'pinata';
+  e.flips = 5;
+  draw(290);
+  const body = actors.getChildByLabel(actor);
+  if (!body) assert.fail('No prize at contact');
+  const scale = body.scale.y;
+  const coins = s.tally.coins;
+  let ev;
+  while (!ev && s.time < 1) {
+    draw(290);
+    ev = advance().find((event) => event.type === 'bonk');
+  }
+  if (!ev || ev.uid !== e.uid) assert.fail('No missed catch');
+  cast.contact(pony, s, ev);
+  assert.equal(s.enemies.includes(e), false);
+  assert.equal(s.tally.coins, coins);
+  const start = s.time;
+  function frame(tick: number, span = 290) {
+    s.time = start + tick * STEP;
+    draw(span);
+    return cast.where(e.uid);
+  }
+  return { body, scale, frame };
+}
+
+void test('missed banks squash, turn in midair and run out under the next kick on either side', (t) => {
+  for (const actor of ['piggy', 'brunnhilde', 'biggles'] as const) {
+    for (const side of [-1, 1] as const) {
+      const { body, scale, frame } = miss(t, actor, side);
+      frame(0);
+      assert.equal(body.scale.x, side * scale * 0.75);
+      assert.ok(body.scale.y > scale);
+      const y = body.y;
+      frame(14);
+      assert.ok(body.y < y - 28 && side * body.scale.x > 0);
+      frame(20);
+      assert.ok(Math.abs(body.scale.x) > scale * 0.4);
+      assert.ok(Math.abs(body.scale.x) < scale * 0.7);
+      frame(27);
+      assert.ok(side * body.scale.x < 0 && body.y < y - 15);
+      frame(33);
+      if (actor === 'biggles') {
+        assert.equal(body.scale.y, scale);
+        assert.ok(body.y < y - 110);
+      } else assert.ok(body.scale.y < scale * 0.9 && body.y > y);
+      frame(48);
+      if (actor === 'biggles') assert.ok(body.y < y - 120);
+      assert.ok(side * body.x > 190 && side * body.x < 290);
+      assert.ok(body.zIndex > 3 && body.zIndex < 13);
+      assert.equal(body.alpha, 1);
+      const here = frame(48, 750);
+      assert.deepEqual(frame(48), here);
+      assert.equal(here?.x, body.x);
+      assert.equal(here?.y, body.y);
+      frame(65);
+      assert.ok(side * body.x > 290);
+      assert.equal(body.alpha, 1);
+      assert.equal(frame(95), null);
+      assert.equal(body.destroyed, true);
+      assert.equal(frame(95, 750), null);
+    }
+  }
+});
+
+void test('a missed basketball keeps dribbling across a wide stage while unclaimed dentures still bounce away', (t) => {
+  const { frame, body } = miss(t, 'piggy', -1, 3);
+  frame(0, 750);
+  frame(90, 750);
+  assert.ok(body.x < -470 && body.scale.x > 0);
+  assert.equal(body.alpha, 1);
+  assert.equal(frame(155, 750), null);
+  const jaw = miss(t, 'braces', 1);
+  jaw.frame(0);
+  jaw.frame(18);
+  assert.ok(jaw.body.alpha > 0 && jaw.body.alpha < 1);
+  assert.equal(jaw.frame(27), null);
+});
+
+void test('a caught pig returns across the pony for a final paying kick and leaves on the shoe release', (t) => {
+  const { s, actors, cast, draw, advance } = contactStage(t);
+  const pig = marchingSheep(s, STEP, 1);
+  pig.actor = 'piggy';
+  pig.kind = 'pinata';
+  pig.flips = 1;
+  draw();
+  const body = actors.getChildByLabel(pig.actor);
+  if (!body) assert.fail('Missing pig');
+  t.after(() => body.destroy({ children: true }));
+  const first = advance('R').find((ev) => ev.type === 'flip');
+  assert.equal(first?.uid, pig.uid);
+  assert.equal(first?.coins, 3);
+  draw();
+  while (pig.path.type === 'arc' && s.time < 2) {
+    advance();
+    draw();
+  }
+  assert.equal(actors.getChildByLabel(pig.actor), body);
+  assert.ok(body.x < 0 && body.scale.x < 0);
+  const payout = advance('L').find((ev) => ev.type === 'kill');
+  assert.equal(payout?.uid, pig.uid);
+  assert.ok(s.tally.coins > 3);
+  draw();
+  assert.equal(cast.blows.held(pig.uid), true);
+  for (let tick = 0; tick < 7; tick++) advance();
+  draw();
+  assert.equal(cast.where(pig.uid), null);
+  assert.equal(body.parent, null);
 });
 
 void test('both wind-up jaws chatter while their key twists and a chicken pin flaps its wings in different directions', (t) => {

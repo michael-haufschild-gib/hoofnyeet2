@@ -5,12 +5,14 @@ import {
   IDENTITY_AFFINE,
   playClip,
   sample,
+  slotAt,
   solveWorld,
   solveSocket,
   type Track,
 } from '../../../../../packages/rig/src/index';
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
 import { isBank } from '../../sim/content/roster';
+import { BANK_FLIPS } from '../../sim/tuning';
 import { DRUMMER, LID_STRIKE } from '../../rigs/players/supper';
 import type { Enemy } from '../../sim/types/types';
 import type { HatSpot } from '../gear/tinhats';
@@ -73,7 +75,8 @@ export class Player {
     this.run.time = phase + e.uid * 0.371;
     this.near.time = ease.smoothstep((340 - d) / 265);
     if (this.reaction) {
-      if (isBank(e.actor)) this.reaction.time = (5 - e.flips) / 5;
+      if (isBank(e.actor))
+        this.reaction.time = (BANK_FLIPS - e.flips) / BANK_FLIPS;
       else if (e.kind === 'bellows')
         this.reaction.time = INHALE * ease.smoothstep((395 - d) / 245);
       else this.reaction.time = charge;
@@ -100,6 +103,15 @@ export class Player {
     this.run.time = phase;
     this.near.time = 1;
     this.solve();
+  }
+
+  /** A dropped bank panics on its current foot. A cracked one stays cracked. @hot */
+  scramble(phase = this.run.time) {
+    this.run.time = phase;
+    this.near.time = 1;
+    if (this.reaction) this.reaction.time = Math.max(0.2, this.reaction.time);
+    this.solve('scramble');
+    return phase % 1;
   }
 
   /** Count only forward crossings of the painted lid, independent of display frequency. */
@@ -131,9 +143,11 @@ export class Player {
     return true;
   }
 
-  private solve() {
+  private solve(exit?: 'scramble') {
     const { rig } = this.role;
     sample(rig, this.tracks, 0, this.pose);
+    // Only a catch pays. Keep the loose coin tucked away even on a chipped bank.
+    if (exit === 'scramble') this.pose.attachment[slotAt(rig, 'change')] = -1;
     solveWorld(rig, this.pose, IDENTITY_AFFINE);
     solveSocket(rig, this.pose, 'flank', this.socket);
     this.contact.x = this.socket[4] ?? 0;

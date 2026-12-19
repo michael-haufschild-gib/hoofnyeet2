@@ -1,4 +1,4 @@
-import { type Container, isMobile, type Sprite, type Texture } from 'pixi.js';
+import { Container, isMobile, type Sprite, type Texture } from 'pixi.js';
 import * as physics from '../../../../packages/physics/src/index';
 import type {
   GpuScope,
@@ -48,6 +48,8 @@ export const TUMBLING = 'tumbling';
 export class Gore {
   /** Spacing between organ gags belongs to one attempt. */
   offal = new Offal();
+  /** Behind the belly and its guard, ahead of a rebounding target. */
+  readonly backspray = new Container({ label: 'flight spray', zIndex: 6.25 });
   private readonly bits: Bit[] = [];
   private readonly spare: Bit[] = [];
   private readonly corpses: Corpse[] = [];
@@ -330,7 +332,7 @@ export class Gore {
   }
 
   /** Advances every particle and body by `dt` seconds, and the physics world a step for every STEP_TICKS sim ticks in them. */
-  update(dt: number, layout: Layout) {
+  update(dt: number, layout: Layout, jumpY?: number) {
     this.sky = layout.ground / layout.zoom;
     this.tumble?.advance(Math.round(dt / STEP));
     for (let i = this.bits.length - 1; i >= 0; i -= 1) {
@@ -343,6 +345,18 @@ export class Gore {
       this.spare.push(bit);
     }
     this.flyingBodies(dt, layout.span);
+    if (jumpY !== undefined) this.clearArc(jumpY);
+  }
+
+  /** Each drop passes behind the flip once. Let it finish the same arc on that side. */
+  private clearArc(y: number) {
+    // The turning eye can clear 92 units from the axis, plus 24 for a fat drop.
+    for (const { sprite, gib } of this.bits) {
+      if (gib || sprite.parent !== this.layer) continue;
+      const dy = sprite.y - y;
+      if (sprite.x * sprite.x + dy * dy < 128 * 128)
+        this.backspray.addChild(sprite);
+    }
   }
 
   private flyingBodies(dt: number, span: number) {

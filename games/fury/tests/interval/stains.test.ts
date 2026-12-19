@@ -244,3 +244,43 @@ void test('a landed spray leaves the stage, lends a tooth to the inquest and fre
   assert.equal(fresh.filter((p) => p.destroyed).length, 3);
   assert.equal(tooth.destroyed, false);
 });
+
+void test('a flip carries only nearby spray below the turning pony until those drops land or get reused', async (t) => {
+  const { gore, layer, counts } = await floor(t);
+  const actors = new Litter().view;
+  const pony = actors.addChild(new Litter().view);
+  pony.zIndex = 7;
+  actors.addChild(gore.backspray);
+  t.after(() => actors.destroy({ children: true }));
+  actors.sortChildren();
+  assert.equal(actors.children[0], gore.backspray);
+  gore.spray(90, -217, 0xffa53a, 2, 1);
+  gore.spray(253, -217, 0xffa53a, 1, 1);
+  gore.spray(0, -19, 0xffa53a, 1, 1);
+  gore.giblets(90, -217, 0xff0000, 1, 1);
+  const drops = layer.children.slice();
+  const before = counts();
+  gore.update(0, portrait, -216);
+  assert.deepEqual(
+    gore.backspray.children.map((c) => c.uid),
+    drops.slice(0, 2).map((c) => c.uid),
+  );
+  assert.deepEqual(
+    layer.children.map((c) => c.uid),
+    drops.slice(2).map((c) => c.uid),
+  );
+  for (const drop of gore.backspray.children) {
+    assert.deepEqual(
+      [drop.x, drop.y, drop.alpha, drop.visible],
+      [90, -217, 1, true],
+    );
+  }
+  gore.update(0, portrait);
+  assert.deepEqual(counts(), before);
+  assert.equal(gore.backspray.children.length, 2);
+  gore.spray(90, -217, 0xffa53a, 316, 1);
+  assert.equal(gore.backspray.children.length, 1);
+  assert.equal(layer.children.at(-1)?.uid, drops[0]?.uid);
+  gore.update(1, portrait);
+  assert.equal(gore.backspray.children.length, 0);
+});

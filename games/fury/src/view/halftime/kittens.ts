@@ -6,6 +6,8 @@ import type { FuryArt } from '../art';
 import { pictureOf, stuntProp } from '../gear/acts';
 import type { Layout } from '../stage';
 
+const RISE = 0.25;
+
 function paw(
   layer: Container,
   art: FuryArt,
@@ -130,7 +132,7 @@ class Kitten {
 
   pose(line: KittenLine, layout: Layout, time: number) {
     const age = time - line.start;
-    const spring = ease.outBack((age - 0.023 * Math.abs(this.seat)) / 0.25);
+    const spring = ease.outBack((age - 0.023 * Math.abs(this.seat)) / RISE);
     const wriggle = Math.sin(age * 11 + 0.6 * this.seat);
     const l = snap(time - line.left);
     const r = snap(time - line.right);
@@ -159,12 +161,12 @@ class Kitten {
     this.glove.rotation = -0.66 - 1.27 * l + 0.28 * wriggle;
     this.plant(this.left, l);
     this.plant(this.right, r);
-    if (line.act === 'punt') this.boot(done);
+    if (line.act === 'punt' && done >= 0) this.boot(done);
     if (line.act === 'trip') this.flop(done);
   }
 }
 
-/** A real Scissor opens the line. Riverdance wins and an invalidated tape trips all three. */
+/** A Scissor or a Riverdance carried across levels books the line. A broken tape trips all three. */
 export class KittenLine {
   readonly view = new Container();
   private readonly cats;
@@ -195,6 +197,9 @@ export class KittenLine {
     if (this.act !== 'dancing') return;
     this.act = win ? 'punt' : 'trip';
     this.end = win ? time : Math.max(this.start + 0.19, time);
+    // Only a carried Riverdance can win on entry. Let the boards rise
+    // before the volunteers meet the six paws.
+    if (win && time === this.start) this.end += RISE;
   }
 
   pose(layout: Layout, time: number) {

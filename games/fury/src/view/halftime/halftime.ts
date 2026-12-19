@@ -60,22 +60,21 @@ export class Halftime {
   }
 
   private book(s: FuryState, ev: FuryEvent) {
-    if (
-      ev.type === 'trick' &&
-      ev.id === 'scissor' &&
-      s.stop >= 3 &&
-      !this.booked
-    ) {
-      this.booked = true;
-      this.line = new KittenLine(this.art, s.time, ev.side);
-      this.stage.decor.addChild(this.line.view);
-      this.cues.play('kittens');
-    }
+    if (ev.type === 'trick' && s.stop >= 3 && !this.booked)
+      this.chorus(s.time, ev);
     if (ev.type === 'spawn' && !this.birds && s.stop % 2 === 0)
       this.court(s, ev.uid);
     if (ev.type === 'flip' && ev.coins !== undefined) this.raise(s, ev.uid);
     if (ev.type === 'kill' && this.rim?.uid === ev.uid) this.cues.play('huss');
     if (ev.type === 'bonk' && this.rim?.uid === ev.uid) this.rim.miss(s.time);
+  }
+
+  private chorus(time: number, ev: Extract<FuryEvent, { type: 'trick' }>) {
+    if (ev.id !== 'scissor' && ev.id !== 'riverdance') return;
+    this.booked = true;
+    this.line = new KittenLine(this.art, time, ev.side);
+    this.stage.decor.addChild(this.line.view);
+    this.cues.play('kittens');
   }
 
   private court(s: FuryState, uid: number) {

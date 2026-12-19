@@ -3,6 +3,8 @@ import test from 'node:test';
 import { bossBout } from '../combat/late-cast';
 import { Banner } from '../../src/view/banner';
 import { Wiper } from '../../src/view/gear/wiper';
+import { Lens } from '../../src/view/shaders/lens';
+import { shaderCanvas } from '../support/shader-canvas';
 import { fitLayout } from '../../src/view/stage';
 
 const safe = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -81,4 +83,80 @@ void test('a mushroom cloud dismisses minor kill banners but keeps the billing f
   banner.show({ title: 'THE BALER', billing: 1 });
   banner.update(s, wide, 0.05, true);
   assert.equal(banner.introducing, true);
+});
+
+function uniform(lens: Lens, key: string) {
+  const glass: unknown = lens.view.shader?.resources.glass;
+  if (!glass || typeof glass !== 'object' || !('uniforms' in glass))
+    assert.fail('No lens uniforms');
+  const values: unknown = Reflect.get(Object(glass.uniforms), key);
+  if (!(values instanceof Float32Array))
+    throw new Error('No lens vector ' + key);
+  return Array.from(values);
+}
+
+void test('the glass retains all four tints in the first visible frame and wipes them clear over a phone turn', (t) => {
+  shaderCanvas(t);
+  const lens = new Lens();
+  const buffers = [...lens.view.geometry.buffers];
+  const layout = fitLayout({ width: 390, height: 844, dpr: 2, safe });
+  const screen = { width: 390, height: 1435 / 1.7 };
+  let squeaks = 0;
+  lens.wiper.onSqueak = () => {
+    squeaks++;
+  };
+  try {
+    lens.update(0, layout, true, screen);
+    assert.equal(lens.view.visible, false);
+    for (const ink of [0xee3366, 0x443322, 0x11bb55, 0xf1cc22]) {
+      lens.splat(0.5, 0.25, 0.125, ink);
+    }
+    lens.update(0, layout, true, screen);
+    assert.equal(lens.view.visible, true);
+    assert.equal(lens.view.filters?.length ?? 0, 0);
+    assert.equal(lens.view.scale.y, screen.height);
+    assert.equal(lens.view.y, screen.height / 2);
+    assert.equal(squeaks, 1);
+    assert.deepEqual(uniform(lens, 'uS0'), [
+      Math.fround(195 / 844),
+      0.25,
+      0.125,
+      0,
+    ]);
+    assert.deepEqual(
+      ['uC0', 'uC1', 'uC2', 'uC3'].map((key) =>
+        uniform(lens, key).map((v) => Math.round(v * 255)),
+      ),
+      [
+        [238, 51, 102, 255],
+        [68, 51, 34, 255],
+        [17, 187, 85, 255],
+        [241, 204, 34, 255],
+      ],
+    );
+    const wide = fitLayout({ width: 844, height: 390, dpr: 2, safe });
+    lens.update(0.21, wide, true, { width: screen.height, height: 390 });
+    assert.equal(lens.view.scale.x, screen.height);
+    assert.equal(lens.view.y, 195);
+    assert.equal(lens.wiper.view.visible, true);
+    lens.update(0.1, wide, true, wide);
+    assert.equal(lens.view.visible, false);
+    assert.equal(lens.wiper.view.visible, true);
+    lens.splat(0.125, 0.75, 0.05, 0xfffefe);
+    lens.update(0, wide, false, wide);
+    assert.equal(lens.view.visible, true);
+    assert.equal(uniform(lens, 'uS0')[1], 0.75);
+    lens.clear();
+    assert.equal(lens.view.visible, false);
+    for (const key of ['uS0', 'uS1', 'uS2', 'uS3']) {
+      assert.deepEqual(uniform(lens, key), [0, 0, 0, 99]);
+    }
+  } finally {
+    lens.dispose();
+    lens.wiper.view.destroy({ children: true });
+  }
+  assert.deepEqual(
+    buffers.map((buffer) => buffer.destroyed),
+    [true, true, true],
+  );
 });

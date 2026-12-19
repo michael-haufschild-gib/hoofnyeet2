@@ -92,3 +92,55 @@ void test('a repeated PERFECT after the Scissor tips every kitten face first and
   assert.equal(row.destroyed, true);
   assert.equal(open(rail)?.children.length, 3);
 });
+
+void test('a carried Riverdance raises three kittens before they punt the fans and spends one booking', async (t) => {
+  const rail = await halftimeRail(t, 4);
+  rail.s.tape = [1, 1, -1, 1, -1, 1, -1, 1];
+  const trick = strike(rail, 'L').find((ev) => ev.type === 'trick');
+  assert.deepEqual(trick, { type: 'trick', id: 'riverdance', side: -1 });
+  assert.equal(rail.s.tally.tricks, 1);
+  const line = rail.stage.decor.getChildByLabel('three kittens');
+  if (!line) assert.fail('Missing Riverdance');
+  const fans = line.children.map((cat) => {
+    const fan = cat.getChildByLabel('crowd surfer');
+    if (!fan) assert.fail('Missing volunteer');
+    return fan;
+  });
+  assert.deepEqual(
+    line.children.map((cat) => cat.alpha),
+    [0, 0, 0],
+  );
+  const entry = line.children.map((cat) => cat.y);
+  rail.advance(22);
+  assert.deepEqual(
+    line.children.map((cat) => cat.alpha),
+    [1, 1, 1],
+  );
+  for (const [i, cat] of line.children.entries())
+    assert.ok((entry[i] ?? cat.y) - cat.y > 120);
+  assert.deepEqual(
+    fans.map((fan) => fan.visible),
+    [false, false, false],
+  );
+  rail.advance(22);
+  assert.deepEqual(
+    fans.map((fan) => fan.visible),
+    [true, true, true],
+  );
+  for (const fan of fans) assert.ok(fan.y < -90 && fan.y > -110);
+  rail.advance(16);
+  for (const fan of fans) assert.ok(fan.y < -260);
+  rail.advance(64);
+  assert.equal(line.destroyed, true);
+  assert.equal(open(rail), null);
+  assert.deepEqual(rail.sounds, ['kittens']);
+});
+
+void test('a carried eighth stamp before the fourth fight keeps the normal trick without booking the kittens', async (t) => {
+  const rail = await halftimeRail(t, 2);
+  rail.s.tape = [-1, 1, -1, 1, -1, 1, -1];
+  const trick = strike(rail, 'R').find((ev) => ev.type === 'trick');
+  assert.equal(trick?.id, 'riverdance');
+  assert.equal(rail.stage.decor.getChildByLabel('three kittens'), null);
+  assert.deepEqual(rail.sounds, []);
+});

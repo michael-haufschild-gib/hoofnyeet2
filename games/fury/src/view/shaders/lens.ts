@@ -1,18 +1,16 @@
-import { Container, Sprite, Texture } from 'pixi.js';
-import {
-  definePass,
-  type RenderHost,
-} from '../../../../../packages/render/src/index';
-import { uniformVec4 } from './uniforms';
+import { ArenaQuad, centredEffect } from '../fx/quad';
 import { Wiper } from '../gear/wiper';
 import type { Layout } from '../stage';
+import { uniformVec4 } from './uniforms';
 
 /** Splats that can be on the glass at once. */
 const SLOTS = 4;
 /** Seconds a splat stays before it has run off. */
 const LIFE = 2.2;
 
-const FRAGMENT = `
+const FRAGMENT = `#version 300 es
+  in vec2 vUV;
+  out vec4 finalColor;
   uniform vec4 uS0;
   uniform vec4 uS1;
   uniform vec4 uS2;
@@ -65,7 +63,7 @@ const FRAGMENT = `
   }
 
   void main() {
-    vec2 p = vec2(vUnit.x * uFrame.x, vUnit.y);
+    vec2 p = vec2(vUV.x * uFrame.x, vUV.y);
     float a0 = splat(p, uS0, 1.7);
     float a1 = splat(p, uS1, 4.1);
     float a2 = splat(p, uS2, 7.9);
@@ -85,51 +83,33 @@ const FRAGMENT = `
   }
 `;
 
-/** The splats on the glass, at every tier: they are the gore a hit throws at the player. */
-const LENS = definePass({
-  id: 'fury-lens',
-  essential: false,
-  glsl: FRAGMENT,
-  uniforms: {
-    uS0: uniformVec4(0, 0, 0, 99),
-    uS1: uniformVec4(0, 0, 0, 99),
-    uS2: uniformVec4(0, 0, 0, 99),
-    uS3: uniformVec4(0, 0, 0, 99),
-    uC0: uniformVec4(0.8, 0.1, 0.15, 1),
-    uC1: uniformVec4(0.8, 0.1, 0.15, 1),
-    uC2: uniformVec4(0.8, 0.1, 0.15, 1),
-    uC3: uniformVec4(0.8, 0.1, 0.15, 1),
-    uFrame: uniformVec4(1),
-  },
-  mode: () => 'full',
-});
-
-/**
- * Gore on the camera: procedural splats that hit the glass and run down it,
- * and the wiper that deals with them. The splats are drawn by a shader over a
- * full-screen sprite, so they cost one pass.
- */
-export class Lens {
-  readonly view = new Container();
+/** Gore on the camera, with the wipers immediately above the glass on every tier. */
+export class Lens extends ArenaQuad {
+  readonly view: ReturnType<typeof centredEffect>;
   readonly wiper = new Wiper();
-  private readonly glass = new Sprite(Texture.WHITE);
   private readonly splats: readonly Float32Array[];
   private readonly colors: readonly Float32Array[];
   private readonly frame: Float32Array;
   private next = 0;
 
-  /** The glass on `host`'s level scope. */
-  constructor(host: Pick<RenderHost, 'passes' | 'scope' | 'renderer'>) {
-    const pass = host.passes.use(LENS, host.scope('level'));
-    void pass.prepare?.(host.renderer);
-    const u = pass.uniforms;
-    this.splats = [u.uS0, u.uS1, u.uS2, u.uS3];
-    this.colors = [u.uC0, u.uC1, u.uC2, u.uC3];
-    this.frame = u.uFrame;
-    this.glass.filters = [pass.filter];
-    this.glass.alpha = 0.999;
-    this.glass.visible = false;
-    this.view.addChild(this.glass, this.wiper.view);
+  constructor() {
+    super();
+    const u = {
+      uS0: uniformVec4(0, 0, 0, 99),
+      uS1: uniformVec4(0, 0, 0, 99),
+      uS2: uniformVec4(0, 0, 0, 99),
+      uS3: uniformVec4(0, 0, 0, 99),
+      uC0: uniformVec4(0.8, 0.1, 0.15, 1),
+      uC1: uniformVec4(0.8, 0.1, 0.15, 1),
+      uC2: uniformVec4(0.8, 0.1, 0.15, 1),
+      uC3: uniformVec4(0.8, 0.1, 0.15, 1),
+      uFrame: uniformVec4(1),
+    };
+    this.view = centredEffect('fury-lens', FRAGMENT, { glass: u }, 'mediump');
+    this.splats = [u.uS0.value, u.uS1.value, u.uS2.value, u.uS3.value];
+    this.colors = [u.uC0.value, u.uC1.value, u.uC2.value, u.uC3.value];
+    this.frame = u.uFrame.value;
+    this.view.visible = false;
     this.wiper.onClear = () => {
       this.smear();
     };
@@ -164,31 +144,37 @@ export class Lens {
     tint[0] = ((color >> 16) & 255) / 255;
     tint[1] = ((color >> 8) & 255) / 255;
     tint[2] = (color & 255) / 255;
-    this.glass.visible = true;
+    this.view.visible = true;
   }
 
   /**
    * Ages every splat and resizes the overlay to the screen. `play` is the
    * height of the playfield, which is the part the wiper sweeps.
    */
-  update(dt: number, layout: Layout, fighting: boolean) {
+  update(
+    dt: number,
+    layout: Layout,
+    fighting: boolean,
+    screen: Pick<Layout, 'width' | 'height'>,
+  ) {
     const { width, height, play } = layout;
     this.wiper.update(dt, fighting ? this.mess() : null, width, play);
     this.frame[0] = width / Math.max(1, height);
-    if (!this.glass.visible) return;
-    this.glass.setSize(width, height);
+    if (!this.view.visible) return;
+    // Align UVs with device pixels even when a tier change rounds the back buffer.
+    this.cover(screen.width, screen.height);
     let live = false;
     for (const slot of this.splats) {
       slot[3] = (slot[3] ?? 99) + dt;
       if ((slot[3] ?? 99) < LIFE) live = true;
       else slot[2] = 0;
     }
-    this.glass.visible = live;
+    this.view.visible = live;
   }
 
   /** Cleans the glass at once. */
   clear() {
     for (const slot of this.splats) slot.set([0, 0, 0, 99]);
-    this.glass.visible = false;
+    this.view.visible = false;
   }
 }

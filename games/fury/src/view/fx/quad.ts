@@ -17,7 +17,8 @@ export function centredEffect(
     | 'accretion'
     | 'torn-sky'
     | 'combat-ink'
-    | 'sky-strip',
+    | 'sky-strip'
+    | 'fury-lens',
   fragment: string,
   resources: NonNullable<ShaderFromResources['resources']>,
   preferredFragmentPrecision: 'highp' | 'mediump' = 'highp',

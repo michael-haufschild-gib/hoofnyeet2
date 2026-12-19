@@ -130,14 +130,14 @@ export class FurySession {
     const banner = new Banner();
     const { labels } = stage;
     const popups = new Popups(labels);
-    const shadows = stage.floor;
     const gore = new Gore(stage.fx, stage.floor, art, this.painter, roll);
     stage.floor.addChild(pony.shadow, pads.marks);
-    const cast = new CastView(stage.actors, shadows, art, cues);
+    const cast = new CastView(stage.actors, stage.floor, art, cues);
     const arena = new Arena(stage, art, this.painter, roll);
-    const lens = new Lens(this.painter);
+    const lens = host.scope('level').own(new Lens());
     const ink = host.scope('level').own(new CombatInk());
-    // Session meshes join after the loader, so link the impact pass before its first blow.
+    // Session meshes join after the loader. Link both before the first blow.
+    lens.prepare(host.renderer);
     ink.prepare(host.renderer);
     stage.fight.addChild(ink.view);
     const rupture = host.scope('level').own(new Rupture());
@@ -158,8 +158,8 @@ export class FurySession {
       gore.stain(x, 6 + roll() * 20, RAIN_BLOOD, 0.45);
       gore.spray(x, -6, RAIN_BLOOD, 3, 0, 0.32);
     };
-    stage.actors.addChild(pony.view);
-    stage.screen.addChild(lens.view, pads.view);
+    stage.actors.addChild(pony.view, gore.backspray);
+    stage.screen.addChild(lens.view, lens.wiper.view, pads.view);
     stage.screen.addChild(tape.view, labels, hud.view, banner.view);
     const theatre = {
       cast,
@@ -325,12 +325,21 @@ export class FurySession {
     show.extras.update(beat);
     show.machinery.update(beat);
     show.loadout.update(s, layout, dt);
-    show.gore.update(dt, layout);
+    show.gore.update(
+      dt,
+      layout,
+      s.meter.detonationTick === undefined ? undefined : show.pony.bodyY,
+    );
     show.banner.update(s, layout, beat, this.specials.atomic.onStage);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
     show.pads.update(s, layout, show.cast, dt, taps);
     show.popups.update(dt, layout, show.banner.room(s), show.supers.swallowed);
-    show.lens.update(dt, layout, s.phase === 'wave' || s.phase === 'boss');
+    show.lens.update(
+      dt,
+      layout,
+      s.phase === 'wave' || s.phase === 'boss',
+      this.painter.renderer.screen,
+    );
     show.supers.update(dt, s);
     show.rupture.update(dt, layout);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));

@@ -41,6 +41,8 @@ export interface Card {
   span?: number;
   /** Smaller cards do not interrupt a bigger one. */
   minor?: boolean;
+  /** Announces a move that also has its own cast or choreography. */
+  move?: true;
   /** New rules and hires get the first frame, even when Wedding Crasher fires. */
   lesson?: boolean;
   /** Same charge headline each time, a different move underneath. */
@@ -159,9 +161,14 @@ export class Banner {
     if (late > 0 && late < dt) this.age = late;
   }
 
+  /** Keep the double somersault and the mushroom's grin clear of lettering. */
+  private get yieldsToStunt() {
+    return this.card?.minor || this.card?.move;
+  }
+
   /** On shallow stages the opening stunt crosses the title's entire lane. */
   private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
-    if (stunt && this.card?.minor) this.age = this.span;
+    if (stunt && this.yieldsToStunt) this.age = this.span;
     if (this.age === 0) this.wing = bankBill(s, this.card?.billing);
     if (this.age < this.span && this.card?.billing) {
       const beat = openingBeat(s, this.card.billing, portrait);

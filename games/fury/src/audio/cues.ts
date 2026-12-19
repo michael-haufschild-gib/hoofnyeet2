@@ -82,6 +82,7 @@ const NAMED = {
   }),
   'super-fanfare': sfx('fanfare', 0.9, 1.1, 3),
   'super-nuke': sfx('nuclear', 0.5, 1.4, 2),
+  'both-barrels': sfx('upgrade', 0.76, 1.45, 3),
   'jackhammer-gallop': sfx('gallop', 1, 1.6, 3),
   'jackhammer-wood': sfx('woodbreak', 0.8, 0.8, 2),
   'scissor-shave': sfx('shave', 1, 1.3, 3),

@@ -8,7 +8,7 @@ import {
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { oppositionLeft } from '../sim/combat/charge';
 import { landedRecently, rampage } from '../sim/combat/slay';
-import { superName } from '../sim/combat/supers';
+import { nuclearOpening, superName } from '../sim/combat/supers';
 import { RAMPAGE_TIME } from '../sim/tuning';
 import type { Enemy, FuryState, SuperId } from '../sim/types/types';
 import type { FuryArt } from './art';
@@ -22,7 +22,22 @@ import type { Layout } from './stage';
 const COMBO_TINTS = [0xffffff, 0xffe066, 0xffa53a, 0xff5a4a, 0xff4fd8];
 const INK = 0x201022;
 const POINTS = new Intl.NumberFormat('en-US');
-type Chamber = 'AUTO' | 'BANKED' | 'NEXT KICK';
+type Chamber = 'AUTO' | 'BANKED' | 'NEXT KICK' | 'aim' | 'both';
+
+function chamberOf(s: FuryState): Chamber {
+  const { armed, weapon } = s.meter;
+  if (!armed) return 'AUTO';
+  if (!oppositionLeft(s)) return 'BANKED';
+  if (weapon === 'nuke' && s.phase === 'boss')
+    return nuclearOpening(s) ?? 'NEXT KICK';
+  return 'NEXT KICK';
+}
+
+function cartridgeWord(chamber: Chamber, weapon: SuperId) {
+  if (chamber === 'aim') return 'NUKE · WAIT FOR 2';
+  if (chamber === 'both') return 'NUKE BOTH!';
+  return chamber + ' · ' + superName(weapon);
+}
 
 /**
  * Share one set of 44px glyph textures across the three counters. Keep
@@ -208,28 +223,34 @@ export class Hud {
     const start = left + (this.mug.visible ? 28 * layout.ui : 0);
     if (this.mug.visible) this.mug.update(fill, raging, dt);
     this.rage.show(layout, start, gaugeY, rageEnd - start, fill, 0xfa3473);
+    this.layWeapon(s, layout, weaponStart, gaugeY, beforePause - weaponStart);
+  }
+
+  private layWeapon(
+    s: FuryState,
+    layout: Layout,
+    x: number,
+    y: number,
+    width: number,
+  ) {
     this.nameAuto(s);
     this.auto.show(
       layout,
-      weaponStart,
-      gaugeY,
-      beforePause - weaponStart,
+      x,
+      y,
+      width,
       s.meter.armed ? 1 : s.meter.meter,
-      0xff981d,
+      this.chamber === 'both' ? 0x19af93 : 0xff981d,
     );
   }
 
   private nameAuto(s: FuryState) {
     const { armed, weapon } = s.meter;
-    const chamber = !armed
-      ? 'AUTO'
-      : oppositionLeft(s)
-        ? 'NEXT KICK'
-        : 'BANKED';
+    const chamber = chamberOf(s);
     if (this.weapon === weapon && this.chamber === chamber) return;
     this.weapon = weapon;
     this.chamber = chamber;
-    this.auto.title.text = chamber + ' · ' + superName(weapon);
+    this.auto.title.text = cartridgeWord(chamber, weapon);
     this.auto.title.tint = armed ? 0xfff2a8 : 0xffecdb;
   }
 
@@ -302,8 +323,9 @@ export class Hud {
     }
   }
 
-  /** A score and combo can grow indefinitely without crowding out the controls. */
+  /** Return true on the exact frame both bosses become targets for the armed nuke. */
   update(s: FuryState, layout: Layout, dt: number, introducing: boolean) {
+    const previous = this.chamber;
     const changed = this.shown.stop !== s.stop;
     if (changed) this.setLevel(s);
     if (changed || this.numbersLayout !== layout) this.layLevel(layout);
@@ -312,5 +334,6 @@ export class Hud {
     this.numbersLayout = layout;
     this.layMeters(s, layout, dt);
     this.layStatus(s, layout, dt, introducing);
+    return previous !== 'both' && this.chamber === 'both';
   }
 }

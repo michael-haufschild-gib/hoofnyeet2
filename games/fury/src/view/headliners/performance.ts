@@ -9,6 +9,7 @@ import {
   type Track,
 } from '../../../../../packages/rig/src/index';
 import { PERCH } from '../../sim/combat/blast';
+import { BARREL_LIFT, SWEEP_TIME } from '../../sim/combat/supers';
 import { sampleEnemy, type EnemyPlacement } from '../../sim/combat/paths';
 import { bossAct, type BossActor } from '../../sim/content/bosses';
 import { bossAmmo } from '../../sim/content/realms';
@@ -145,7 +146,7 @@ export class HeadlinerPerformance {
       e.ammo === 0
         ? 0
         : e.count === 0
-          ? slide((this.entrance - 0.7) / 0.17)
+          ? slide((this.entrance - BARREL_LIFT) / 0.17)
           : slide(wind * 3);
     const recovery = age >= 0 && age < settle;
     this.pitch.alpha = recovery ? 1 : this.loaded;
@@ -153,7 +154,7 @@ export class HeadlinerPerformance {
       ? RELEASE + ((1 - RELEASE) * age) / settle
       : RELEASE * wind;
     // Shorter throws need a shorter handoff or the ball outruns the hand.
-    return this.loaded > 0
+    return this.loaded > 0 || e.count === 0
       ? slide((eta - 0.02) / Math.min(0.15, span * 0.2))
       : 0;
   }
@@ -192,6 +193,16 @@ export class HeadlinerPerformance {
     this.socket('flank', this.contact);
   }
 
+  private flinch(s: FuryState, e: Enemy, time: number) {
+    const hit = e.intercepted;
+    const sweep = s.meter.sweep;
+    if (hit?.cause !== 'super' || hit.damage >= e.hp || sweep.side !== 0)
+      return;
+    // A splash caught offstage kicks the shoulder on the way into the frame.
+    const at = Math.max(sweep.until - SWEEP_TIME, e.born + s.grid.beat * 1.4);
+    if (time >= at && this.struck < at) this.hit(at, 'hoof');
+  }
+
   /** Resolves arm, face and payload in the same local axes before the shot takes over. @hot */
   update(s: FuryState, e: Enemy, time: number) {
     if (this.debut) {
@@ -209,8 +220,9 @@ export class HeadlinerPerformance {
     this.wear.alpha = unit((e.maxHp - e.hp) / Math.max(1, e.maxHp - 1));
     const carry = this.loading(e, time, s.grid.beat);
     this.charging(e, time);
+    this.flinch(s, e, time);
     this.solve(time);
-    if (this.loaded > 0) {
+    if (carry > 0) {
       const paired = e.ammo === 2 && this.rig.sockets.has('feed2');
       this.socket(paired ? 'feed2' : 'feed', this.grip);
     }

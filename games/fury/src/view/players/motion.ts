@@ -50,7 +50,7 @@ export function windingUp(e: Enemy, time: number) {
 }
 
 /** The colour of something that has been dead for one level. */
-const UNDEAD = 0x8fe07a;
+const UNDEAD = 0xb2ed9b;
 
 /** What colour an attacker is when nothing is making it blink. */
 function restTint(e: Enemy, member: { undead: boolean }) {
@@ -62,7 +62,7 @@ function restTint(e: Enemy, member: { undead: boolean }) {
 
 /** The run-up carries a steady colour so the pose is readable in motion. */
 export function tintFor(e: Enemy, member: { undead: boolean }, time: number) {
-  if (windingUp(e, time)) return member.undead ? 0xc0ffa8 : 0xffb79f;
+  if (windingUp(e, time)) return member.undead ? 0xe0ffbd : 0xffb79f;
   return restTint(e, member);
 }
 

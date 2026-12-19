@@ -4,17 +4,17 @@ import { startRampage } from '../../src/sim/combat/slay';
 import { Gauge } from '../../src/view/controls/gauge';
 import { Hud } from '../../src/view/hud';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { bossBout } from '../combat/late-cast';
 import { letteringCanvas } from '../support/lettering';
 import { theatre } from '../support/theatre';
 import { standsLayout } from './stand-fixture';
 
-async function scoreboard(t: TestContext) {
+async function scoreboard(t: TestContext, s = chargedWave()) {
   letteringCanvas(t);
   const art = theatre(t);
   await art.prepareCommon();
   const hud = new Hud(art);
   t.after(() => hud.view.destroy({ children: true }));
-  const s = chargedWave();
   const read = (width = 320, height = 568) => {
     hud.update(s, standsLayout(width, height), 1 / 60, false);
     return hud.view.children
@@ -22,8 +22,25 @@ async function scoreboard(t: TestContext) {
       .filter((c) => c.visible)
       .map((c) => c.title.text);
   };
-  return { s, read };
+  return { s, read, hud };
 }
+
+void test('an armed nuke shows when to wait and chimes once when the second barrel lifts, even through a phone turn', async (t) => {
+  const { s, host } = bossBout(55);
+  const { read, hud } = await scoreboard(t, s);
+  const arc = host.path;
+  if (arc.type !== 'arc') assert.fail('no arrival');
+  s.meter.armed = true;
+  s.meter.weapon = 'nuke';
+  assert.equal(read()[0], 'NUKE · WAIT FOR 2');
+  s.time = arc.at + arc.span * 0.71;
+  const short = standsLayout(568, 320);
+  assert.equal(hud.update(s, short, 1 / 30, true), true);
+  assert.equal(hud.update(s, short, 1 / 30, true), false);
+  assert.equal(read(390, 844)[0], 'NUKE BOTH!');
+  s.meter.weapon = 'chipper';
+  assert.equal(read()[0], 'NEXT KICK · WOODCHIPPER');
+});
 
 void test('a full AUTO meter at the end of a wave says BANKED until there is another attacker to hit', async (t) => {
   const { s, read } = await scoreboard(t);

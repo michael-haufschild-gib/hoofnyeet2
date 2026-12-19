@@ -283,7 +283,8 @@ export class CastMember {
     sprite.position.set(this.x, this.y);
     this.foreground(e, first);
     sprite.alpha = cloakAlpha(e, this.at.d);
-    sprite.tint = tintFor(e, this, time);
+    const cloth = player instanceof Headliner ? player.costume : sprite;
+    cloth.tint = tintFor(e, this, time);
     this.cover?.breathe(time + e.uid * 0.63, e.shove ? time - e.shove.at : 1);
     this.shadow.alpha = 0.3 * sprite.alpha;
     return beat >= 0 && drummer !== null && drummer.drumStroke > beat;

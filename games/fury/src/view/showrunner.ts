@@ -21,7 +21,7 @@ import { seatJudges } from './gear/judges';
 import { junkShower } from './gear/loot';
 import { stageMend, stageProc } from './gear/procs';
 import { rankVerdict, streakTitle } from '../content/quips';
-import { SUPERS } from '../sim/combat/supers';
+import { nuclearOpening, SUPERS } from '../sim/combat/supers';
 import { toScreen, type Show } from './show';
 import { stageTrick } from './trick-show';
 import { stageSpecial } from './specials/special-show';
@@ -228,11 +228,22 @@ function onArmed(show: Show, s: FuryState, ev: Of<'armed'>) {
   show.ink.flash(0.3);
 }
 
-function onSuper(show: Show, ev: Of<'super'>) {
+function nuclearVerdict(s: FuryState, ev: Of<'super'>) {
+  if (ev.weapon !== 'nuke') return;
+  const targets = nuclearOpening(s);
+  if (targets === 'both') return 'TWO BIRDS. ONE WAR CRIME.';
+  if (targets === 'aim')
+    return ev.side === -1
+      ? 'LEFT FRIED. RIGHT SINGED.'
+      : 'RIGHT FRIED. LEFT SINGED.';
+  return undefined;
+}
+
+function onSuper(show: Show, s: FuryState, ev: Of<'super'>) {
   const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
   show.banner.show({
     title: weapon?.name ?? 'AUTO',
-    sub: weapon?.cry,
+    sub: nuclearVerdict(s, ev) ?? weapon?.cry,
     color: 0xff8a2a,
     span: 1.5,
   });
@@ -293,7 +304,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'special':
       return stageSpecial(show, s, ev);
     case 'super':
-      return onSuper(show, ev);
+      return onSuper(show, s, ev);
     case 'music':
       return show.music.cue(ev.track, ev.rate, ev.zero);
     case 'combo':

@@ -16,19 +16,30 @@ const mount: FixtureMount = async (root) => {
       fn(stamp);
     });
   const { run } = await metronomeOnPage(root);
+  const wait = (frames: number) =>
+    new Promise<number>((resolve) => {
+      let left = frames;
+      const next = () => {
+        left -= 1;
+        if (left <= 0) resolve(stamps.length);
+        else native(next);
+      };
+      native(next);
+    });
   return {
     status: () => run.status.get(),
-    counted: () => ({ callbacks: stamps.length, frames: new Set(stamps).size }),
-    wait: (frames: number) =>
-      new Promise<number>((resolve) => {
-        let left = frames;
-        const next = () => {
-          left -= 1;
-          if (left <= 0) resolve(stamps.length);
-          else native(next);
-        };
-        native(next);
-      }),
+    // A round trip to Playwright between readings can cost whole display frames.
+    counted: async (frames: number) => {
+      const before = await wait(1);
+      const after = await wait(frames);
+      return {
+        before,
+        after,
+        callbacks: stamps.length,
+        frames: new Set(stamps).size,
+      };
+    },
+    wait,
     kiln: () => window.__kiln?.hash() ?? null,
   };
 };

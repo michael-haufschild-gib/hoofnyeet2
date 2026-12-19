@@ -14,11 +14,11 @@ test('the host runs one requestAnimationFrame callback per display frame, Pixi n
   await page.goto('/tooling/e2e/harness.html?fixture=host%2Fraf');
   await expect(page.locator('html')).toHaveAttribute('data-harness', 'ready');
   await expect.poll(() => raf(page, 'status')).toEqual({ kind: 'running' });
-  const before = Number(await raf(page, 'wait', 1));
-  const after = Number(await raf(page, 'wait', 30));
+  const { before, after, callbacks, frames } = Object(
+    await raf(page, 'counted', 30),
+  );
   expect(after - before).toBeGreaterThanOrEqual(29);
   expect(after - before).toBeLessThanOrEqual(31);
-  const { callbacks, frames } = Object(await raf(page, 'counted'));
   expect(callbacks).toBeGreaterThanOrEqual(after);
   expect(frames).toBe(callbacks);
   expect(await raf(page, 'kiln')).toMatch(/^[0-9a-f]{16}$/);

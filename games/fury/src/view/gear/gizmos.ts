@@ -2,6 +2,7 @@ import { Container, type Sprite, type PointData } from 'pixi.js';
 import type { CastView } from '../cast';
 import { LongArm } from './arms';
 import { Catering } from './catering';
+import { RainFrog } from './frogs';
 import { departure, Ewe, trajectory } from './broadside';
 import { type Discharge, Sight } from './sight';
 import { Plasma } from '../fx/plasma';
@@ -9,11 +10,9 @@ import type { GadgetId } from '../../sim/types/perk-ids';
 import type { FuryState, Missile } from '../../sim/types/types';
 import type { Theatre } from '../supers/weapon';
 import type { PonyOutfit } from '../outfit/wardrobe';
-import { laneDepth, laneRise } from '../players/runway';
 import { Acts, pictureOf } from './acts';
 
 const CLOUD = '/art/sprites/bean-propulsion-cloud.webp';
-const WEATHER = '/arcade/weather.webp';
 const GAS = 0x9aa05a;
 
 interface Bolt {
@@ -42,6 +41,7 @@ export class Gizmos {
   private glove?: LongArm;
   private goose?: LongArm;
   private readonly flock: Ewe[] = [];
+  private readonly rain: RainFrog[] = [];
   private readonly rolling = new Set<number>();
   private dispersed = false;
   private readonly bolts: Bolt[] = [];
@@ -68,7 +68,7 @@ export class Gizmos {
       this.catering ??= new Catering(this.on, this.cast);
       this.catering.stage(ev, time);
     },
-    frog: (ev) => this.frog(ev),
+    frog: (ev, time) => this.frog(ev, time),
   };
 
   constructor(on: Theatre, outfit: PonyOutfit, cast: CastView) {
@@ -119,30 +119,14 @@ export class Gizmos {
     gore.spray(bolt.to.x, bolt.to.y, 0xbdf4ff, 10, 0);
   }
 
-  private frog(ev: Discharge) {
-    const { art, arena, gore, cues, roll, stage } = this.on;
-    const texture = art.frame(WEATHER, 516, 242, 238, 236);
-    const sprite = pictureOf(texture, 64);
-    const spin = (roll() - 0.5) * 7;
-    this.acts.play(
-      Math.max(0.05, ev.delay),
-      sprite,
-      (k) => {
-        const back = laneDepth(stage.layout.span, Math.abs(ev.x));
-        sprite.position.set(
-          ev.x - ev.side * back,
-          -760 + k * k * (730 - laneRise(back)),
-        );
-        sprite.rotation = spin * (1 - k);
-      },
-      () => {
-        const back = laneDepth(stage.layout.span, Math.abs(ev.x));
-        const x = ev.x - ev.side * back;
-        arena.leave(texture, x, 44, 22).y -= laneRise(back);
-        gore.spray(x, -20 - laneRise(back), 0x7ed321, 12, 0);
-        cues.play('frog', roll());
-      },
-    );
+  private frog(ev: Discharge, time: number) {
+    let frog = this.rain.find((rider) => !rider.view.visible);
+    if (!frog) {
+      frog = new RainFrog(this.on.art);
+      this.view.addChild(frog.view);
+      this.rain.push(frog);
+    }
+    frog.drop(this.on, ev, time);
   }
 
   /** Show every target but give the volley one sound and one caption. */
@@ -224,6 +208,7 @@ export class Gizmos {
     this.acts.update(dt);
     this.rollClouds(s, dt);
     this.catering?.update(s, dt);
+    for (const frog of this.rain) frog.update(this.on, s);
     if (s.phase === 'dead') {
       this.goose?.clear();
       this.glove?.clear();
@@ -256,6 +241,7 @@ export class Gizmos {
     this.volleyAt = -1;
     this.acts.clear();
     this.catering?.clear();
+    for (const frog of this.rain) frog.view.visible = false;
     this.goose?.clear();
     this.glove?.clear();
     for (const ewe of this.flock) ewe.park();

@@ -31,7 +31,8 @@
  *   the applier starts scheduled voices early by.
  * - SoundBank, SoundHold, SoundUse, DecodeContext: decoded buffers held for
  *   every group that decodes them and metered once on the budget's 'audio'
- *   line, music least recently used past its cap.
+ *   line, music least recently used past its cap. Low-rate MP3s can keep
+ *   their recorded rate. Use each buffer's sampleRate for its frame counts.
  */
 
 export {

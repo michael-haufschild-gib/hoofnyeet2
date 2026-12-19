@@ -25,6 +25,7 @@ async function render(
 /** One beat-1 render as the fixture reports it. */
 interface Beat {
   decodedLength: number;
+  sampleRate: number;
   leadMs: number;
   latencyMs: number;
   musicOnsetMs: number;
@@ -50,6 +51,31 @@ interface Late {
  */
 const MUSIC_ONSET_MS = { farm: 27.77, coin: 1.21 } as const;
 
+test('a failed low-rate decode still plays the original coin on time through the device decoder', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(OfflineAudioContext.prototype, 'decodeAudioData', {
+      configurable: true,
+      value(this: OfflineAudioContext, data: ArrayBuffer) {
+        if (this.sampleRate !== 22_050)
+          return BaseAudioContext.prototype.decodeAudioData.call(this, data);
+        document.documentElement.dataset.refused = String(this.sampleRate);
+        structuredClone(data, { transfer: [data] });
+        return Promise.reject(new Error('Unsupported recording rate'));
+      },
+    });
+  });
+  await openOnsets(page);
+  const beat = (await render(page, 'beat', 'coin', 1)) as Beat;
+  await expect(page.locator('html')).toHaveAttribute('data-refused', '22050');
+  expect(beat.sampleRate).toBe(48_000);
+  expect(Math.abs(beat.errorMs)).toBeLessThanOrEqual(1);
+  expect(Math.abs(beat.musicOnsetMs - MUSIC_ONSET_MS.coin)).toBeLessThanOrEqual(
+    1,
+  );
+});
+
 test('planMusic on the engine decode puts the first beat of farm and coin within 1 ms of sim zero at rates 1 and 1.2, gapless or tag-blind', async ({
   page,
 }) => {
@@ -59,6 +85,7 @@ test('planMusic on the engine decode puts the first beat of farm and coin within
     for (const rate of [1, 1.2]) {
       const beat = (await render(page, 'beat', track, rate)) as Beat;
       seen[`${track}@${rate}`] = beat;
+      expect.soft(beat.sampleRate).toBe(track === 'coin' ? 22_050 : 48_000);
       expect.soft(Math.abs(beat.errorMs)).toBeLessThanOrEqual(1);
       expect
         .soft(Math.abs(beat.musicOnsetMs - MUSIC_ONSET_MS[track]))

@@ -56,14 +56,13 @@ const CLICK: MusicMeta<'click'> = {
   paddingSamples: 695,
 };
 
-/** The first time in `data` from `fromS` that reaches a tenth of the peak of the second after it. */
-function onsetS(data: Float32Array, fromS: number): number {
-  const from = Math.round(fromS * RATE);
+/** The first time in the recording reaching a tenth of the first second's peak. */
+function onsetS(data: Float32Array, sampleRate: number): number {
   let peak = 0;
-  for (let i = from; i < Math.min(data.length, from + RATE); i += 1)
+  for (let i = 0; i < Math.min(data.length, sampleRate); i += 1)
     peak = Math.max(peak, Math.abs(data[i] ?? 0));
-  for (let i = from; i < data.length; i += 1)
-    if (Math.abs(data[i] ?? 0) >= peak / 10) return i / RATE;
+  for (let i = 0; i < data.length; i += 1)
+    if (Math.abs(data[i] ?? 0) >= peak / 10) return i / sampleRate;
   return Number.NaN;
 }
 
@@ -205,7 +204,8 @@ const mount: FixtureMount = () => {
       if (!(buffer instanceof AudioBuffer))
         throw new Error('not an AudioBuffer');
       const leadS = musicLead(meta, buffer.duration);
-      const musicS = onsetS(buffer.getChannelData(0), 0) - leadS;
+      const musicS =
+        onsetS(buffer.getChannelData(0), buffer.sampleRate) - leadS;
       const { context, applier, latencyS } = await offline(1.7, (s) =>
         s === track ? buffer : null,
       );
@@ -224,11 +224,12 @@ const mount: FixtureMount = () => {
         out.getChannelData(0),
         0.2 * RATE,
         buffer.getChannelData(0),
-        leadS * RATE,
-        rate,
+        leadS * buffer.sampleRate,
+        (rate * buffer.sampleRate) / RATE,
       );
       return {
         decodedLength: buffer.length,
+        sampleRate: buffer.sampleRate,
         leadMs: leadS * 1000,
         latencyMs: latencyS * 1000,
         musicOnsetMs: musicS * 1000,

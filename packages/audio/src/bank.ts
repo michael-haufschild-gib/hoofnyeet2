@@ -63,6 +63,32 @@ function reasonOf(reason: unknown): string {
     : String(reason);
 }
 
+// ID3v2 stores its byte length in four seven-bit digits, excluding the header.
+function firstFrame(bytes: Uint8Array) {
+  if (bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return 0;
+  let size = 0;
+  for (let i = 6; i < 10; i++) {
+    const digit = bytes[i];
+    if (digit === undefined || digit > 127) return bytes.length;
+    size = size * 128 + digit;
+  }
+  return 10 + size;
+}
+
+const MPEG_RATES = [44_100, 48_000, 32_000];
+
+/** A hint for Layer III only. Unknown containers stay on the device decoder. */
+function mp3Rate(bytes: Uint8Array) {
+  const first = firstFrame(bytes);
+  const mpeg = bytes[first + 1] ?? 0;
+  const bits = bytes[first + 2] ?? 0xff;
+  if (bytes[first] !== 0xff || (mpeg & 0xe6) !== 0xe2 || bits >= 0xf0) return 0;
+  const version = (mpeg >> 3) & 3;
+  if (version < 2) return 0;
+  const rate = MPEG_RATES[(bits >> 2) & 3] ?? 0;
+  return version === 3 ? rate : rate / 2;
+}
+
 /** The decoded sounds of one context. */
 export class SoundBank<
   Sound extends string = string,
@@ -73,6 +99,7 @@ export class SoundBank<
   private readonly held = new Map<Sound, Held<Group>>();
   private readonly flights = new Map<Sound, Flight<Group>>();
   private readonly pinned = new Set<Sound>();
+  private readonly decoders = new Map<number, OfflineAudioContext>();
   /** A count that orders uses, for least recently used. */
   private clock = 0;
 
@@ -107,7 +134,7 @@ export class SoundBank<
     }
     if (this.context === null)
       return Promise.resolve(err(`${sound}: there is no audio context`));
-    const done = this.context.decodeAudioData(decodableCopy(bytes)).then(
+    const done = this.decodeFile(this.context, bytes).then(
       (buffer) => this.landed(sound, flight, buffer, hold),
       (reason: unknown) => this.failed(sound, flight, reason),
     );
@@ -117,6 +144,34 @@ export class SoundBank<
     };
     this.flights.set(sound, flight);
     return done;
+  }
+
+  /** Avoid doubling the resident samples. The playback device resamples only audible voices. */
+  private async decodeFile(
+    context: DecodeContext,
+    bytes: Uint8Array<ArrayBuffer>,
+  ) {
+    const rate = mp3Rate(bytes);
+    if (
+      !rate ||
+      typeof OfflineAudioContext !== 'function' ||
+      typeof BaseAudioContext !== 'function' ||
+      !(context instanceof BaseAudioContext) ||
+      context.sampleRate < 2 * rate
+    )
+      return context.decodeAudioData(decodableCopy(bytes));
+
+    try {
+      let decoder = this.decoders.get(rate);
+      if (!decoder) {
+        decoder = new OfflineAudioContext(1, 1, rate);
+        this.decoders.set(rate, decoder);
+      }
+      return await decoder.decodeAudioData(decodableCopy(bytes));
+    } catch {
+      // Some browsers accept the device rate only. The loader's original is still intact.
+      return context.decodeAudioData(decodableCopy(bytes));
+    }
   }
 
   /** The decoded buffer of `sound`, marked as used now; null when it is not decoded. */

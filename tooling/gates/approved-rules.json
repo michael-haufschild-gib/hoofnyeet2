@@ -177,6 +177,11 @@
           "value": 35,
           "wp": "Fury G56 · honest bribes",
           "reason": "Only offer perks that work in the next round. Each bribe reveals fresh choices and the corpse stops taking coins when all remaining prizes have been shown."
+        },
+        {
+          "value": 36,
+          "wp": "Fury G66 · armed on press",
+          "reason": "Prevent delayed kicks and Spare Eyes from spending an AUTO weapon armed after the press, and keep queued taps from crossing into a new wave or boss entrance."
         }
       ],
       "viewRules": [

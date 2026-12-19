@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { LEGACY_MAX_DT } from '../../../../packages/host/src/index';
+import { channelAt } from '../../../../packages/rig/src/index';
 import { modsFor } from '../../src/sim/gear/perks';
 import { STEP } from '../../src/sim/tuning';
 import { marchingSheep } from '../combat/entrants';
@@ -165,4 +167,126 @@ void test('a hitch spanning two clean hits on opposite sides plants both shoes o
     const foot = shoeTip(pony, victim.side);
     assert.ok(Math.hypot(foot.x - point.x, foot.y - point.y) < 0.01);
   }
+});
+
+void test('a finishing Riverdance turns every pair of steps and settles after 156 ticks even across irregular 12 to 30 Hz draws', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { pony, state, step } = ponyRing(t);
+    const other = side === 1 ? -1 : 1;
+    while (state.step < (side === -1 ? 35 : 75)) step();
+    state.phase = 'boss';
+    state.tape = [other, side, other, side, other, side, other];
+    const target = marchingSheep(state, state.time + STEP, side);
+    target.kind = 'boss';
+    target.actor = 'jaws';
+    target.hp = 4;
+    target.path = { type: 'lunge', d: 234, span: 0.72 };
+    const events = step(side === -1 ? 'L' : 'R');
+    const trick = events.find((ev) => ev.type === 'trick');
+    assert.equal(trick?.id, 'riverdance');
+    assert.equal(events.find((ev) => ev.type === 'phase')?.phase, 'clear');
+    const start = state.step;
+    pony.flourish('dance', 1.3, start);
+    const faces: [number, number][] = [];
+    for (const age of [
+      0, 10, 18, 26, 31, 38, 42, 52, 60, 70, 79, 84, 94, 102, 111, 119, 124,
+      134, 143, 149, 155, 159, 169, 179, 189, 199, 209, 219, 229, 239, 249,
+    ]) {
+      const ticks = start + age - state.step;
+      for (let i = 0; i < ticks; i++) step();
+      pony.update(state, state.time, Math.min(LEGACY_MAX_DT, ticks * STEP), 1);
+      const face = pony.view.scale.x;
+      if (face !== faces.at(-1)?.[1]) faces.push([age, face]);
+      if (age === 52) {
+        const held = pony.pose.world.slice();
+        pony.update(state, state.time, 0, 1);
+        assert.deepEqual(pony.pose.world, held);
+        assert.equal(pony.view.scale.x, side);
+      }
+    }
+    assert.deepEqual(faces, [
+      [0, other],
+      [42, side],
+      [84, other],
+      [124, side],
+      [159, other],
+    ]);
+  }
+});
+
+void test('a fresh uppercut during the jig turns immediately and pins a high heel through a missed draw and a counter tap', (t) => {
+  const { s, cast, draw, advance, pony } = contactStage(t);
+  marchingSheep(s, STEP, -1);
+  advance('L');
+  pony.flourish('dance', 1.3, s.step);
+  while (s.step < 52) advance();
+  const bird = marchingSheep(s, s.time + 0.16, -1);
+  bird.kind = 'flyer';
+  bird.path = { type: 'swoop' };
+  draw();
+  assert.equal(pony.view.scale.x, -1);
+  const before = structuredClone(s);
+  pony.update(s, s.time, 0, 1, -1);
+  assert.equal(pony.view.scale.x, 1);
+  assert.deepEqual(s, before);
+  assert.equal(advance('L').find((ev) => ev.type === 'hit')?.uid, bird.uid);
+  for (let i = 0; i < 9; i++) advance();
+  draw();
+  assert.equal(pony.view.scale.x, 1);
+  for (let i = 0; i <= 5; i++) {
+    if (i === 1) advance('R');
+    else if (i) advance();
+    draw();
+    assert.equal(pony.view.scale.x, i === 0 ? 1 : -1);
+    const foot = shoeTip(pony, -1);
+    const target = cast.blows.point(bird.uid);
+    assert.ok(target && target.y < -70);
+    assert.ok(Math.hypot(foot.x - target.x, foot.y - target.y) < 0.01);
+  }
+});
+
+void test('a Hoofnado crosses one full turn on tick 42 and releases both hind shoes by tick 84 on long frames', (t) => {
+  const spin = ponyRing(t);
+  const bare = ponyRing(t);
+  const joint = channelAt(spin.pony.rig, 'body', 'rotate');
+  spin.pony.flourish('spin', 0.7, spin.state.step);
+  for (const ticks of [8, 4, 10, 5, 6, 9, 8, 4, 10, 5, 6, 9]) {
+    for (const { pony, state, step } of [bare, spin]) {
+      for (let n = 0; n < ticks; n++) step();
+      pony.update(state, state.time, Math.min(LEGACY_MAX_DT, ticks * STEP), 1);
+    }
+    if (spin.state.step === 42) {
+      const delta =
+        (spin.pony.pose.local[joint] ?? 0) - (bare.pony.pose.local[joint] ?? 0);
+      assert.ok(Math.abs(delta - 2 * Math.PI) < 0.001);
+    }
+  }
+  assert.equal(spin.state.step, 84);
+  assert.deepEqual(spin.pony.pose.world, bare.pony.pose.world);
+});
+
+void test('a Napalm overlap ending three ticks before the next Riverdance pair waits for a full turn', (t) => {
+  const { pony, state, step, draw } = ponyRing(t);
+  state.tally.hits = 60;
+  state.tally.lastSpecial = { atHit: 55, uses: 11 };
+  step('S');
+  assert.equal(state.meter.special?.id, 'napalm');
+  while (state.step < 85) step();
+  state.tape = [1, -1, 1, -1, 1, -1, 1];
+  marchingSheep(state, state.time + STEP, -1);
+  const events = step('L');
+  assert.equal(
+    events.find((event) => event.type === 'trick')?.id,
+    'riverdance',
+  );
+  const start = state.step;
+  pony.flourish('dance', 1.3, start);
+  const faces = [];
+  for (const age of [76, 77, 79, 80, 119, 120, 155, 156]) {
+    while (state.step < start + age) step();
+    draw();
+    faces.push(pony.view.scale.x);
+    assert.equal(state.meter.special?.id, age === 76 ? 'napalm' : undefined);
+  }
+  assert.deepEqual(faces, [1, 1, 1, 1, 1, -1, -1, 1]);
 });

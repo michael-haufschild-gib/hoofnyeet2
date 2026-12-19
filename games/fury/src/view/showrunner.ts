@@ -328,7 +328,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'proc':
       return stageProc(show, ev.perk);
     case 'trick':
-      return stageTrick(show, ev);
+      return stageTrick(show, ev, s.step);
     case 'rampage':
       return onRampage(show, ev);
     case 'gadget':

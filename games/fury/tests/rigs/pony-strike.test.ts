@@ -29,7 +29,7 @@ void test('a HOOFNADO lets its planted shoe cross the face and puts the head bac
   const face = pony.view.getChildByLabel('head', true);
   if (!heel || !face) assert.fail('Missing pony joints');
   assert.ok(heel.zIndex < face.zIndex);
-  pony.flourish('spin', 0.7);
+  pony.flourish('spin', 0.7, state.step);
   for (let i = 0; i < 21; i++) {
     step();
     draw();
@@ -108,7 +108,7 @@ void test('both shoes follow separate moving contact points for six ticks at 30,
     const hits = step('L', 'R').filter((ev) => ev.type === 'hit');
     assert.equal(hits.length, 2);
     const at = state.time;
-    pony.flourish('spin', 0.28);
+    pony.flourish('spin', 0.28, state.step);
     let worst = 0;
     let tall = 0;
     let last = -1;

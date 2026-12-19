@@ -5,13 +5,34 @@ import {
   type Rig,
 } from '../../../../../packages/rig/src/index';
 import type { PonyKick } from '../../rigs/pony-layer';
+import { GUARD_TICKS } from '../../sim/combat/special';
+import { STEP } from '../../sim/tuning';
+import type { FuryState, Side } from '../../sim/types/types';
 
-/** Seconds between the kicks of the dance flourish's jig. */
-const JIG = Math.PI / 19;
+/** Six stamps a second, two per turn. */
+const STAMP_TICKS = Math.round(1 / (6 * STEP));
 
-/** The latest tap of the jig drives both the dance and the gear riding the feet. */
-export function jigKick(time: number): PonyKick {
-  return { at: time - (time % JIG), grade: 'good', y: 0 };
+/** Turn on pairs of steps from the earning kick. A new tap owns its whole recovery. */
+export function jigKick(
+  s: FuryState,
+  startTick: number,
+  press: Side | null,
+): (PonyKick & { facing: Side }) | null {
+  const { aim, queued, aimedAt, lastKick } = s.pony;
+  const { special, guard } = s.meter;
+  if (press !== null || special || queued[aim]) return null;
+  // A paid move can let go just before the next stamp. Never join a turn halfway through.
+  const ready = Math.max(
+    Math.round((Math.max(aimedAt, lastKick.at) + KICK_TIME) / STEP),
+    guard ? guard.untilTick - GUARD_TICKS : 0,
+  );
+  const stamp = Math.floor((s.step - startTick) / STAMP_TICKS);
+  const at = startTick + stamp * STAMP_TICKS;
+  if (at < ready) return null;
+  const pair = Math.floor(stamp / 2);
+  const turn = pair % 2 === 1 && startTick + pair * 2 * STAMP_TICKS >= ready;
+  const facing = turn ? aim : aim === 1 ? -1 : 1;
+  return { at: at * STEP, grade: 'good', y: 0, facing };
 }
 
 /** How far up the jetpack carries the pony at full lift, px, and how far it tips it nose up, rad. */

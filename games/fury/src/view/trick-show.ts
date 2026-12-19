@@ -9,7 +9,9 @@ function shockAt(show: Show, x: number, strength: number) {
   show.ink.shock(at.x, at.y, strength);
 }
 
-const STAGING: Record<TrickId, (show: Show, ev: Trick) => void> = {
+type StageTrick = (show: Show, ev: Trick, tick: number) => void;
+
+const STAGING: Record<TrickId, StageTrick> = {
   jackhammer: (show, ev) => {
     show.stunts.jackhammer(ev.side, show.stage.layout.span);
     for (const x of show.arena.props.smash(ev.side * 300, 320, ev.side))
@@ -25,17 +27,17 @@ const STAGING: Record<TrickId, (show: Show, ev: Trick) => void> = {
     show.cues.play('scissor-shave');
     show.cues.play('scissor-rip');
   },
-  nado: (show) => {
+  nado: (show, _ev, tick) => {
     show.stunts.nado();
-    show.pony.flourish('spin', 0.7);
+    show.pony.flourish('spin', 0.7, tick);
     show.arena.crowd.cheer(0);
     shockAt(show, 0, 1.1);
     show.cues.play('nado-wind');
     show.cues.play('nado-suck');
   },
-  riverdance: (show) => {
+  riverdance: (show, _ev, tick) => {
     show.stunts.riverdance(show.stage.layout.span);
-    show.pony.flourish('dance', 1.3);
+    show.pony.flourish('dance', 1.3, tick);
     show.ink.impact(0.12);
     show.ink.flash(0.7);
     show.arena.crowd.rave(6);
@@ -46,7 +48,7 @@ const STAGING: Record<TrickId, (show: Show, ev: Trick) => void> = {
 };
 
 /** Stages a finisher: its card, the camera and its own bit of theatre. */
-export function stageTrick(show: Show, ev: Trick) {
+export function stageTrick(show: Show, ev: Trick, tick: number) {
   const trick = TRICKS[ev.id];
   show.banner.show({
     move: true,
@@ -60,5 +62,5 @@ export function stageTrick(show: Show, ev: Trick) {
   show.ink.lunge(0.05);
   show.stage.zoomPunch(0.07);
   show.stage.shake(0.55);
-  STAGING[ev.id](show, ev);
+  STAGING[ev.id](show, ev, tick);
 }

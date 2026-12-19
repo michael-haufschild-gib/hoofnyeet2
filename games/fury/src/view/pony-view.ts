@@ -15,6 +15,7 @@ import { PONY, PONY_BODY_Y, PONY_FRAMES } from '../rigs/pony';
 import { ponyGround } from '../rigs/pony-ground';
 import { ponyPoseLayer, type PonyPoseInput } from '../rigs/pony-layer';
 import { rampage } from '../sim/combat/slay';
+import { STEP } from '../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { Flies } from './gear/flies';
@@ -43,7 +44,7 @@ const NO_EVENTS: readonly RigEvent[] = [];
 /** A flourish the pony performs on top of its usual pose. */
 export type Flourish = 'spin' | 'dance';
 
-const DANCE_TURN = 1 / 3;
+type Jig = ReturnType<typeof jigKick>;
 /** How far above the body's middle the flies circle, px. */
 const FLIES_ABOVE = 27;
 /** How much the burst's pop grows the pony for each unit of rampage swagger the rig's layer takes. */
@@ -124,11 +125,8 @@ export class PonyView {
   /** 0..1: how far the pony has eased into its rampage swagger. */
   private swagger = 0;
   private flare = 0;
-  private act: { kind: Flourish; left: number; span: number } = {
-    kind: 'spin',
-    left: 0,
-    span: 1,
-  };
+  private act: { kind: Flourish; startTick: number; span: number } | null =
+    null;
 
   /**
    * The pony in `art`'s pictures. Its coats are baked with `painter`, the
@@ -236,9 +234,9 @@ export class PonyView {
     this.flare = Math.max(this.flare, amount);
   }
 
-  /** Plays a flourish for `seconds`: a whirl, or a furious little jig. */
-  flourish(kind: Flourish, seconds: number) {
-    this.act = { kind, left: seconds, span: seconds };
+  /** A hitch may consume several frames of a flourish before its first draw. */
+  flourish(kind: Flourish, seconds: number, startTick: number) {
+    this.act = { kind, startTick, span: seconds };
   }
 
   /** Hides the pony once it has been turned into giblets. */
@@ -285,12 +283,12 @@ export class PonyView {
   }
 
   /** Only the dance needs a procedural kick. Every real punch has its own track. */
-  private input(s: FuryState, time: number, dancing: boolean): PonyPoseInput {
+  private input(s: FuryState, time: number, jig: Jig): PonyPoseInput {
     const pop = Math.max(0, Math.min(1, this.flare) - 0.5) * 0.24;
     const expressive = s.meter.special !== undefined;
     return {
       time,
-      kick: dancing ? jigKick(time) : null,
+      kick: jig,
       gather:
         !expressive && s.pony.queued[s.pony.aim]
           ? Math.min(1, 0.32 + (time - s.pony.aimedAt) * 10)
@@ -305,15 +303,14 @@ export class PonyView {
   }
 
   /** Samples, layers and solves this frame's pose, draws it, and moves what follows the body. */
-  private place(s: FuryState, time: number, dancing: boolean) {
-    const whirl =
-      this.act.kind === 'spin' &&
-      this.act.left > 0 &&
-      s.meter.detonationTick === undefined;
-    const spin = whirl ? (1 - this.act.left / this.act.span) * Math.PI * 4 : 0;
+  private place(s: FuryState, time: number, jig: Jig) {
+    const spin =
+      this.act?.kind === 'spin' && s.meter.detonationTick === undefined
+        ? (((s.step - this.act.startTick) * STEP) / this.act.span) * Math.PI * 4
+        : 0;
     this.moves.sample(this.pose);
     this.gag.pose(s, this.pose, time);
-    const input = this.input(s, time, dancing);
+    const input = this.input(s, time, jig);
     this.layer(this.rig, this.pose, input);
     this.jump.pose(s, this.pose, this.facing);
     this.portrait.take.stage(s, this.pose, time);
@@ -360,16 +357,10 @@ export class PonyView {
     this.view.zIndex = a || b ? CONTACT_LANE + 1 : 7;
   }
 
-  private turn(
-    s: FuryState,
-    time: number,
-    dancing: boolean,
-    press: Side | null,
-  ) {
+  private turn(s: FuryState, time: number, jig: Jig, press: Side | null) {
     if (s.phase === 'travel') this.facing = 1;
     else if (press !== null) this.facing = press === 1 ? -1 : 1;
-    else if (dancing) this.facing = Math.floor(time / DANCE_TURN) % 2 ? -1 : 1;
-    else this.facing = this.portrait.take.watch(s, time);
+    else this.facing = jig?.facing ?? this.portrait.take.watch(s, time);
     this.view.scale.x = this.facing;
   }
 
@@ -397,20 +388,16 @@ export class PonyView {
     press: Side | null = null,
   ) {
     if (this.gone) return;
-    this.act.left = Math.max(0, this.act.left - dt);
-    const dancing =
-      press === null &&
-      this.act.kind === 'dance' &&
-      this.act.left > 0 &&
-      s.meter.special === undefined &&
-      time - Math.max(s.pony.lastKick.at, s.pony.aimedAt) >= 0.3 &&
-      !s.pony.queued[s.pony.aim];
-    this.turn(s, time, dancing, press);
+    if (this.act && (s.step - this.act.startTick) * STEP >= this.act.span)
+      this.act = null;
+    const jig =
+      this.act?.kind === 'dance' ? jigKick(s, this.act.startTick, press) : null;
+    this.turn(s, time, jig, press);
     this.moves.update(s, this.hitAt, this.localHit());
     this.repaint(s.stop);
     this.heat(s, dt);
     this.flight.update(time, dt, this.swagger, s.phase === 'travel');
-    const kicked = this.place(s, time, dancing);
+    const kicked = this.place(s, time, jig);
     this.ground();
     const kick = kickStrength(time, kicked);
     this.outfit.pose(s, this.pose, time, kick);

@@ -58,8 +58,8 @@ void main(){
   float wave=smoothstep(0.,.46,age);
   float hit=smoothstep(.0,.08,age)*(1.-smoothstep(.45,.62,age));
   float rim=rho-(.79*wave-.025);
-  float energy=(1.-smoothstep(0.,.161,abs(rim)))*hit;
-  float bulge=(.274*energy+.033*hit)*sin(rim*21.-.69);
+  float energy=(1.-smoothstep(0.,.092,abs(rim)))*hit;
+  float bulge=.045*energy*sin(rim*21.-.69);
   float radius=.625*smoothstep(.085,.489,age)-.095;
   float opening=rho-radius+tear;
   float stripY=uv.y+.152-1.42*smoothstep(.785,1.283,age)+tear*.64+.034*dir.x;
@@ -77,7 +77,7 @@ void main(){
   float reseal=step(stripY,-opening);
   vec2 drag=mix(dir,vec2(.12,1.),reseal);
   vec2 jolt=vec2(.02,-.031)*sin((age-1.11)*17.)*smoothstep(1.11,1.23,age)*(1.-smoothstep(1.25,1.5,age));
-  vec2 displaced=uv + (dir*bulge + drag*(.057*roll)+jolt)/span;
+  vec2 displaced=uv + (dir*bulge + (drag*.04+jolt)*roll)/span;
   vec2 tr=vFilterSize.xy*vFilterSize.zw;
   vec2 sampleUV=displaced*tr;
   vec4 source=texture(uTexture,clamp(sampleUV,uInputClamp.xy,uInputClamp.zw));
@@ -90,14 +90,9 @@ void main(){
   vec3 paper=vec3(1.,.963,.714);
   vec3 fire=mix(vec3(1.,.313,.024),vec3(.313,1.,.726),uMint);
   vec3 soot=vec3(.18,.024,.117);
-  float t=smoothstep(.08,.43,rho);
-  vec3 col=source.rgb;
-  float trail=max(.0,1.-smoothstep(.09,.52,age));
-  float luminous=dot(col,vec3(.23,.63,.14));
-  vec3 negative=mix(soot,paper,1.-smoothstep(.36,.64,luminous));
-  col=mix(col,negative,smoothstep(.02,.145,age)*trail*(1.-.25*t));
-  col+=fire*(.53*energy);
-  col=mix(col,soot,.67*roll);
+  // Keep the original print intact outside the travelling tear.
+  vec3 col=source.rgb+fire*(.53*energy);
+  col=mix(col,soot,.44*roll);
   col=mix(col,mix(fire,paper,reseal),singe);
   col=mix(col,mix(paper,soot,reseal),seam);
   finalColor=vec4(clamp(col,0.,1.),1.);

@@ -3,7 +3,8 @@ import test from 'node:test';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { resolveTap } from '../../src/sim/combat/kick';
 import { placeEnemy } from '../../src/sim/combat/paths';
-import { gradeLevel } from '../../src/sim/gear/rank';
+import { modsFor } from '../../src/sim/gear/perks';
+import { gradeLevel, levelMarks } from '../../src/sim/gear/rank';
 import { KICK_LOCK, STEP } from '../../src/sim/tuning';
 import type { FuryState, Side } from '../../src/sim/types/types';
 import { marchingSheep } from '../combat/entrants';
@@ -98,9 +99,10 @@ void test('only a connected hoof checks a collision on its side and the exposed 
   }
 });
 
-void test('judges triple the style premium after the first circuit while a C still earns one coin', () => {
+void test('judges triple the grade premium and pay for whole marks after the first circuit while C keeps one coin', () => {
   for (const level of [12, 13, 60]) {
     const purse = [];
+    const points = [];
     for (const perfects of [0, 84, 94, 100]) {
       const s = stageWave(level);
       s.tally.hits = 100;
@@ -109,8 +111,70 @@ void test('judges triple the style premium after the first circuit while a C sti
       gradeLevel(s);
       const event = s.events.find((e) => e.type === 'rank');
       assert.equal(event?.coins, s.tally.coins);
+      assert.equal(event?.points ?? 0, s.tally.score);
+      points.push(s.tally.score);
       purse.push(s.tally.coins);
     }
-    assert.deepEqual(purse, level === 12 ? [1, 4, 8, 15] : [1, 10, 22, 43]);
+    assert.deepEqual(purse, level === 12 ? [1, 4, 8, 15] : [1, 48, 92, 157]);
+    assert.deepEqual(
+      points,
+      level === 12 ? [0, 0, 0, 0] : [0, 76000, 140000, 228000],
+    );
+  }
+});
+
+void test('a perfect return tour pays more than the same S with a fully insured whiff and the same combo', () => {
+  for (const miss of [false, true]) {
+    const s = stageWave(60);
+    s.mods = modsFor(['trifle', 'salvage', 'magnet', 'jury']);
+    s.step = 300;
+    s.time = s.step * STEP;
+    s.tally.hits = 20;
+    s.tally.perfects = 20;
+    s.tally.tricks = 4;
+    s.tally.combo = 60;
+    s.tally.score = 7200;
+    marchingSheep(s, 9, -1);
+    if (miss) resolveTap(s, 1);
+    assert.equal(s.tally.coins, miss ? 10 : 0);
+    assert.equal(s.tally.combo, 60);
+    gradeLevel(s);
+    assert.equal(s.rank, 'S');
+    assert.equal(s.tally.style, 3);
+    assert.equal(s.tally.score, miss ? 255200 : 267200);
+    assert.equal(s.tally.coins, miss ? 344 : 346);
+  }
+});
+
+void test('a wig buys one grade and pays only the marks above 25 even after many misses', () => {
+  for (const whiffs of [0, 2, 30]) {
+    const s = stageWave(13);
+    s.mods = modsFor(['wig']);
+    s.tally.whiffs = whiffs;
+    gradeLevel(s);
+    assert.equal(s.rank, 'B');
+    assert.equal(s.tally.style, 1);
+    assert.equal(s.tally.coins, whiffs ? 10 : 20);
+    assert.equal(s.tally.score, whiffs ? 0 : 20000);
+  }
+});
+
+void test('nineteen perfect kicks out of twenty keep the final whole mark and pass the exact B and A cutoffs', () => {
+  for (const [hurts, tricks, whiffs, marks, grade, points, coins] of [
+    [0, 0, 0, 62, 'A', 148000, 96],
+    [3, 1, 0, 38, 'B', 52000, 36],
+    [1, 4, 3, 58, 'A', 132000, 88],
+  ] as const) {
+    const s = stageWave(13);
+    s.tally.hits = 20;
+    s.tally.perfects = 19;
+    s.tally.hurts = hurts;
+    s.tally.tricks = tricks;
+    s.tally.whiffs = whiffs;
+    assert.equal(levelMarks(s), marks);
+    gradeLevel(s);
+    assert.equal(s.rank, grade);
+    assert.equal(s.tally.score, points);
+    assert.equal(s.tally.coins, coins);
   }
 });

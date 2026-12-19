@@ -296,7 +296,13 @@ export type FuryEvent =
       frogs?: number[];
     }
   | { type: 'trick'; id: TrickId; side: Side }
-  | { type: 'rank'; grade: Rank; coins: number; hat: number | null }
+  | {
+      type: 'rank';
+      grade: Rank;
+      coins: number;
+      points?: number;
+      hat: number | null;
+    }
   | { type: 'combo'; n: number }
   | { type: 'broken'; n: number }
   | { type: 'shot'; uid: number; owner: number }

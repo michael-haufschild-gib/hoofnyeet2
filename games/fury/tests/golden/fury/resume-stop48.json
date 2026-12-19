@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 40,
+    "rules": 41,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,13 +82,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 40,
-      "from": 39,
-      "reason": "Leave a solar boss alive for an exchange after one ordinary AUTO. Keep timed nukes and duets at full power.",
-      "summary": {},
+      "rules": 41,
+      "from": 40,
+      "reason": "After the first circuit, pay 4,000 points and two coins for each whole mark over 25 for grades B to S, keeping combat and perk effects intact.",
+      "summary": { "coins": [12035, 12295], "score": [10056040, 10316040] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 39,
+        "baselineRules": 40,
         "rows": 72,
         "outside": []
       }
@@ -97,9 +97,9 @@
   "bot": { "name": "perfect", "until": 49 },
   "summary": {
     "stops": 1,
-    "score": 10056040,
+    "score": 10316040,
     "deaths": 0,
-    "coins": 12035,
+    "coins": 12295,
     "end": 3933,
     "levelSeconds": [27.525]
   },
@@ -171,10 +171,10 @@
     [3000, "b57359ff1a5ad8ce", "d0810d5dbcc23e2c"],
     [3120, "94dfe17a9b658920", "4366cdcb379b022a"],
     [3240, "658bdc21a3680f68", "0e8b9c3ea0e39680"],
-    [3360, "8466f0a5b67e3da0", "d46b5824247dd35c"],
-    [3480, "781e5a6ce367bfbc", "d3004d6de47774ac"],
-    [3600, "4752d658700ab4dc", "741638a5c04d5548"],
-    [3720, "2fb364106006c24c", "1cbf11ed75abf684"],
-    [3840, "0c9cf78a476f5594", "741638a5c04d5548"]
+    [3360, "799295dea7ba5b88", "4dfb4bc47c0f2b7c"],
+    [3480, "9d8aba9fafee7292", "d3004d6de47774ac"],
+    [3600, "5f6974bbfe3fbba6", "741638a5c04d5548"],
+    [3720, "6891fa5f2e0956c2", "1cbf11ed75abf684"],
+    [3840, "5705c3a121ce74e2", "741638a5c04d5548"]
   ]
 }

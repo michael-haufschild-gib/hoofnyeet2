@@ -43,8 +43,12 @@ export function levelMarks(s: FuryState) {
   const from = s.checkpoint.tally;
   const now = s.tally;
   const kicks = Math.max(1, now.hits - from.hits);
-  const sharp = (now.perfects - from.perfects) / kicks;
-  const timing = Math.max(0, Math.min(40, (sharp - 0.75) * 160));
+  const perfects = now.perfects - from.perfects;
+  // Divide last so 19 of 20 pays exactly 32 marks at a grade boundary.
+  const timing = Math.max(
+    0,
+    Math.min(40, (160 * perfects - 120 * kicks) / kicks),
+  );
   const unhurt = UNHURT[now.hurts - from.hurts] ?? 0;
   const tricks = Math.min(20, (now.tricks - from.tricks) * 6);
   return timing + unhurt + tricks - (now.whiffs - from.whiffs) * 3;
@@ -68,19 +72,27 @@ function flattered(s: FuryState, grade: Rank): Rank {
 
 /** Grades the level as its boss dies, pays the bonus and hands out hats. */
 export function gradeLevel(s: FuryState) {
-  const grade = flattered(s, rankFor(levelMarks(s)));
+  const marks = levelMarks(s);
+  const grade = flattered(s, rankFor(marks));
   s.rank = grade;
   const before = hatsWorn(s.tally.style);
   s.tally.style += POINTS[grade];
   const hats = hatsWorn(s.tally.style);
   // On the return tour the panel triples the premium above a C.
   const base = BONUS[grade];
-  const coins = s.stop < circuitLength(s.route) ? base : 1 + (base - 1) * 3;
+  const late = s.stop >= circuitLength(s.route);
+  // A whiff costs three marks. Keeping them pays one coin more than Whiff Insurance.
+  const earned =
+    late && grade !== 'C' ? Math.max(0, Math.floor(marks) - 25) : 0;
+  const coins = late ? 1 + (base - 1) * 3 + 2 * earned : base;
+  const points = earned * 4000;
+  s.tally.score += points;
   payCoins(s, coins, 0, 120);
   s.events.push({
     type: 'rank',
     grade,
     coins,
+    ...(points ? { points } : {}),
     hat: hats > before ? hats - 1 : null,
   });
 }

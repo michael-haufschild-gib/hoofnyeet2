@@ -6,7 +6,7 @@ import { fenceSeats, standsLayout } from '../controls/stand-fixture';
 import { marchingSheep } from '../combat/entrants';
 
 void test('Dung Fu carries both actual attackers round the banked phone lane and peels them into a flat carpet', async (t) => {
-  const { row, s, art, play, stage, until, heard } = await fenceSeats(t, 10, 1);
+  const { row, s, art, play, stage, until, heard } = await fenceSeats(t, 20, 1);
   stage.layout = standsLayout(320, 640);
   await art.prepareStop(s.route, 0);
   const a = marchingSheep(s, 0, 1);
@@ -59,7 +59,7 @@ void test('Dung Fu carries both actual attackers round the banked phone lane and
 });
 
 void test('a new realm releases a mid-turn Dung Fu rig before the reused uid can take another seat', async (t) => {
-  const { row, s, art, play, until, heard } = await fenceSeats(t, 10, 1);
+  const { row, s, art, play, until, heard } = await fenceSeats(t, 20, 1);
   await art.prepareStop(s.route, 0);
   const e = marchingSheep(s, 0, 1);
   play('S');

@@ -79,13 +79,13 @@ void test('finishing a Hoofnado or Riverdance on a bank keeps the toss and kills
 
 void test('a lone piggybank keeps a special banked and leaves the coins to earn', () => {
   const { s, pig } = bank(1);
-  s.tally.hits = 10;
+  s.tally.hits = 20;
   assert.deepEqual(
     play(s, 'S').filter((e) => e.type === 'special'),
     [],
   );
   for (let t = 0; t < SPECIAL_TICKS.quake; t += 1) play(s);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(specialReady(s), false);
   assert.equal(s.enemies.includes(pig), true);
   assert.equal(s.tally.coins, 0);
@@ -95,8 +95,8 @@ void test('a lone piggybank keeps a special banked and leaves the coins to earn'
 void test('all three specials spend on a real threat beside a bank without touching the bank', () => {
   for (const uses of [0, 1, 2]) {
     const { s, pig } = bank();
-    s.tally.hits = 10 * (uses + 1);
-    if (uses) s.tally.lastSpecial = { uses, atHit: 10 * uses };
+    s.tally.hits = 20 * (uses + 1);
+    if (uses) s.tally.lastSpecial = { uses, atHit: 20 * uses };
     const enemy = marchingSheep(s, 0, 1);
     play(s, 'S');
     assert.deepEqual(s.meter.special?.caught, [enemy.uid]);

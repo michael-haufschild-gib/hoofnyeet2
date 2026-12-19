@@ -3,6 +3,7 @@ import {
   CLUCK_AT,
   OLD_BILL,
   ORBITAL_STOP,
+  regularSpecials,
   SPECIAL_POOL,
   type SpecialId,
 } from '../sim/types/special';
@@ -84,4 +85,26 @@ export function restoreUnprintedSpecial({ seed, stop, tally }: Checkpoint) {
     ordinary,
     seen && stop >= ORBITAL_STOP,
   );
+}
+
+/** A checkpoint can carry its draw, but never a locked act or an alternative to the debut. */
+export function restorePrintedSpecial(
+  tally: Tally,
+  source: object,
+  stop: number,
+) {
+  const raw: unknown = Reflect.get(source, 'drawnSpecial');
+  const id = SPECIAL_POOL.find((move) => move === raw);
+  if (!id || !tally.hits) return;
+  if (hasDraw(tally, stop, id)) tally.drawnSpecial = id;
+}
+
+function hasDraw(tally: Tally, stop: number, id: SpecialId) {
+  const paid = tally.lastSpecial?.uses ?? 0;
+  const debut = tally.orbitalAt;
+  const seen = debut !== undefined && paid > debut;
+  const receipts = paid - (tally.pastOrbitals ?? 0) - Number(seen);
+  return id === 'orbital'
+    ? paid === debut || (seen && stop >= ORBITAL_STOP)
+    : paid !== debut && SPECIAL_POOL.indexOf(id) < regularSpecials(receipts);
 }

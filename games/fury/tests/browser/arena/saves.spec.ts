@@ -1,6 +1,7 @@
 import { test } from '@playwright/test';
 import { decodeSave, encodeSave } from '../../../../../packages/core/src/index';
 import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
+import { specialCharge } from '../../../src/sim/combat/charge';
 import type { Checkpoint } from '../../../src/sim/types/types';
 import {
   storedFury,
@@ -109,7 +110,7 @@ test('a full disk during a death keeps Again playable across a peer mute and the
   await other.goto('/');
   const peer = decodeSave(FURY_SAVE, () => before);
   expect(peer.from).toBe('current');
-  expect(peer.value.run?.tally.carriedKicks).toBe(4);
+  expect(peer.value.run?.tally.carriedKicks).toBe(14);
   const muted = encodeSave(FURY_SAVE, { ...peer.value, music: false });
   await other.evaluate(([key, text]) => localStorage.setItem(key, text), [
     FURY_SAVE.key,
@@ -124,12 +125,12 @@ test('a full disk during a death keeps Again playable across a peer mute and the
   expect(JSON.parse((await storedFury(page)) ?? '{}')).toMatchObject({
     data: {
       music: false,
-      run: { stop: 4, tries: 4, tally: { carriedKicks: 4 } },
+      run: { stop: 4, tries: 4, tally: { carriedKicks: 14 } },
     },
   });
 });
 
-test('a fresh cooldown in a second tab overrides a full grin and remains frozen through Continue and pause', async ({
+test('a ten-kick v11 bank in another tab becomes a full grin on Continue and keeps its fill through pause', async ({
   page,
   context,
 }) => {
@@ -146,13 +147,13 @@ test('a fresh cooldown in a second tab overrides a full grin and remains frozen 
   await continueSaved(page, save, 180);
   const original = await furyState(page);
   expect(original.checkpoint).toEqual(run);
-  expect(original.tally.cooldownTicks ?? 0).toBe(0);
+  expect(specialCharge(original)).toBe(10);
   const peer = await context.newPage();
   await peer.goto('/');
-  const cooled = { ...run, tally: { ...run.tally, cooldownTicks: 2641 } };
+  const legacy = { ...run, tally: { ...run.tally, cooldownTicks: 2641 } };
   await peer.evaluate(([key, text]) => localStorage.setItem(key, text), [
     FURY_SAVE.key,
-    encodeSave(FURY_SAVE, { ...save, run: cooled }),
+    JSON.stringify({ version: 11, data: { ...save, run: legacy } }),
   ] as const);
   await peer.close();
   await expect(page.getByRole('alert')).toContainText(
@@ -161,16 +162,19 @@ test('a fresh cooldown in a second tab overrides a full grin and remains frozen 
   await page.getByRole('button', { name: 'Back to the title' }).click();
   await startRun(page, 'Keep kicking');
   const state = await furyState(page);
-  expect(state.checkpoint).toEqual(cooled);
-  expect(state.tally.cooldownTicks).toBe(2641);
+  expect(state.checkpoint).toEqual({
+    ...run,
+    tally: { ...run.tally, carriedKicks: 10 },
+  });
+  expect(state.tally).not.toHaveProperty('cooldownTicks');
+  expect(specialCharge(state)).toBe(20);
   await seekTick(page, 180);
-  const before = (await furyState(page)).tally.cooldownTicks;
-  expect(before).toBeLessThan(2641);
+  expect(specialCharge(await furyState(page))).toBe(20);
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(
     page.getByRole('button', { name: 'Back to the violence' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Back to the violence' }).click();
   await runPlaying(page);
-  expect((await furyState(page)).tally.cooldownTicks).toBe(before);
+  expect(specialCharge(await furyState(page))).toBe(20);
 });

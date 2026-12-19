@@ -19,7 +19,7 @@ for (const viewport of [
     const guide = page.getByRole('dialog', { name: 'Controls' });
     await expect(guide).toContainText('Tap either side');
     const tip = guide.locator('.fury-charge-tip');
-    await expect(tip).toContainText('Land 10 kicks. Press SPECIAL when gold.');
+    await expect(tip).toContainText('Land 20 kicks. Press SPECIAL when gold.');
     await expect(tip).toContainText('Full AUTO? Kick toward an enemy to fire.');
     await expect(tip).toBeInViewport({ ratio: 1 });
     await expect(guide.locator('kbd')).toHaveCount(0);
@@ -32,7 +32,7 @@ for (const viewport of [
   });
 }
 
-test('the guide fills five teeth in ten half steps, turns SPECIAL gold on the tenth and skips the wait with reduced motion', async ({
+test('the guide fills five teeth in twenty quarter steps, turns SPECIAL gold on the twentieth and skips the wait with reduced motion', async ({
   page,
   context,
 }) => {
@@ -49,9 +49,9 @@ test('the guide fills five teeth in ten half steps, turns SPECIAL gold on the te
     if (!pad || typeof full !== 'number')
       throw new Error('Missing SPECIAL charge');
     const actions = dialog.getAnimations({ subtree: true });
-    // One count for the poster, then ten kicks. Seek between the edges.
-    return Array.from({ length: 11 }, (_, hits) => {
-      const time = hits === 10 ? full : ((hits + 1.5) * full) / 11;
+    // One count for the poster, then twenty kicks. Seek between the edges.
+    return Array.from({ length: 21 }, (_, hits) => {
+      const time = ((hits + 1.5) * full) / 21;
       for (const action of actions) {
         action.pause();
         action.currentTime = time;
@@ -67,19 +67,14 @@ test('the guide fills five teeth in ten half steps, turns SPECIAL gold on the te
     });
   });
   const purple = 'rgb(121, 63, 198)';
-  expect(phases).toEqual([
-    [[0, 0, 0, 0, 0], purple],
-    [[50, 0, 0, 0, 0], purple],
-    [[100, 0, 0, 0, 0], purple],
-    [[100, 50, 0, 0, 0], purple],
-    [[100, 100, 0, 0, 0], purple],
-    [[100, 100, 50, 0, 0], purple],
-    [[100, 100, 100, 0, 0], purple],
-    [[100, 100, 100, 50, 0], purple],
-    [[100, 100, 100, 100, 0], purple],
-    [[100, 100, 100, 100, 50], purple],
-    [[100, 100, 100, 100, 100], 'rgb(255, 190, 30)'],
-  ]);
+  expect(phases).toEqual(
+    Array.from({ length: 21 }, (_, hits) => [
+      [0, 4, 8, 12, 16].map((start) =>
+        Math.min(100, Math.max(0, (hits - start) * 25)),
+      ),
+      hits === 20 ? 'rgb(255, 190, 30)' : purple,
+    ]),
+  );
   await guide.getByRole('button', { name: 'Back' }).tap();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await help.tap();

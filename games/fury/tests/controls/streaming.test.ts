@@ -81,8 +81,8 @@ void test('a resumed opening takes its own field, free crew, purchased gear and 
     perks: ['beans', 'vows', 'lifering', 'defib'],
   }).checkpoint;
   resume.stop = 21;
-  resume.tally.hits = 20;
-  resume.tally.lastSpecial = { atHit: 10, uses: 1 };
+  resume.tally.hits = 40;
+  resume.tally.lastSpecial = { atHit: 20, uses: 1 };
   const s = createFury({ seed: 11, resume });
   const open = openingSounds(s);
   assert.equal(open[0], 'carnival');
@@ -136,7 +136,7 @@ void test('the tour covers the active recordings except the superseded flip, inc
   const heard = new Set<string>();
   for (let stop = 0; stop < 120; stop++) {
     s.stop = stop;
-    s.tally.lastSpecial = { atHit: 10 * stop, uses: stop };
+    s.tally.lastSpecial = { atHit: 20 * stop, uses: stop };
     for (const id of levelSounds(s)) heard.add(id);
   }
   assert.deepEqual(

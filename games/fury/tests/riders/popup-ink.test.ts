@@ -192,7 +192,7 @@ void test('the SPECIAL key on level twenty replaces an empty starter draw and ho
   if (!icon || !('texture' in icon)) assert.fail('Missing starter');
   advanceFuryStop(s);
   s.phase = 'wave';
-  s.tally.hits = 10;
+  s.tally.hits = 20;
   marchingSheep(s, 0.8, 1);
   marchingSheep(s, 3, -1);
   pad.update(s, layout, STEP);
@@ -242,7 +242,7 @@ void test('the first fatality, all specials and ringside heckles use letters alr
   assert.equal(ink.bytes(), initial);
 });
 
-void test('mashing SPECIAL moves the spring once per charge and waits for Dung Fu through the quake cooldown', async (t) => {
+void test('mashing SPECIAL moves the spring once per charge and lights up again with the twentieth fresh kick', async (t) => {
   letteringCanvas(t);
   const art = theatre(t);
   await art.prepareCommon();
@@ -254,6 +254,7 @@ void test('mashing SPECIAL moves the spring once per charge and waits for Dung F
   const top = pad.view.children.at(-1);
   if (!top) throw new Error('Missing SPECIAL key');
   const s = chargedWave();
+  s.mods.furyGain = 0;
   s.chart.push(marchingSheep(s, 60, -1));
   s.enemies.pop();
   marchingSheep(s, 0, 1);
@@ -262,7 +263,7 @@ void test('mashing SPECIAL moves the spring once per charge and waits for Dung F
   pad.update(s, layout, 1 / 60);
   const pressed = top.y;
   assert.ok(pressed > 0);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 1 });
   for (let i = 1; i < SPECIAL_TICKS.quake; i++) {
     if (i % 15 === 0) {
       marchingSheep(s, s.time, 1);
@@ -272,7 +273,7 @@ void test('mashing SPECIAL moves the spring once per charge and waits for Dung F
     pad.update(s, layout, STEP);
     if (i >= 16) assert.equal(top.y, 0);
   }
-  assert.equal(s.tally.hits, 20);
+  assert.equal(s.tally.hits, 30);
   assert.equal(s.meter.special?.id, 'quake');
   assert.equal(
     playButtons(s, 'S').find((e) => e.type === 'special'),
@@ -280,8 +281,15 @@ void test('mashing SPECIAL moves the spring once per charge and waits for Dung F
   );
   pad.update(s, layout, STEP);
   assert.equal(top.y, 0);
-  while (s.step < 3840) playButtons(s, 'S');
-  assert.equal(s.tally.cooldownTicks, 1);
+  for (let i = 0; i < 5; i++) {
+    for (let t = 0; t < 15; t++) playButtons(s, 'S');
+    marchingSheep(s, s.time, 1);
+    marchingSheep(s, s.time, -1);
+    playButtons(s, 'L', 'R');
+    pad.update(s, layout, STEP);
+    assert.equal(top.y, 0);
+  }
+  assert.equal(s.tally.hits, 40);
   const launches = playButtons(s, 'S', 'S').filter(
     (e) => e.type === 'special' && e.stage === 'fire',
   );

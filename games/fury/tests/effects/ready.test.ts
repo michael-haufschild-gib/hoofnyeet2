@@ -45,15 +45,15 @@ void test('a ready headline waits for the first free card, then returns for ever
   assert.equal(children.length, 4);
 });
 
-void test('the first Farm charge points to the gold button on either phone layout and an experienced run keeps the move name', (t) => {
+void test('the first earned charge points to the gold button on either phone layout and an experienced run keeps the move name', (t) => {
   letteringCanvas(t);
   for (const tutorial of [true, false]) {
     const s = createFury({ seed: 11, tutorial });
-    const earned = playFury(s, specialReady, 26).find(
+    const earned = playFury(s, specialReady, 60).find(
       (ev) => ev.type === 'special' && ev.stage === 'ready',
     );
     if (earned?.type !== 'special') assert.fail('Missing charge');
-    assert.equal(s.tally.hits, 10);
+    assert.equal(s.tally.hits, 20);
     const banner = new Banner();
     t.after(() => banner.view.destroy({ children: true, context: true }));
     stageSpecial({ banner } as Show, s, earned);
@@ -63,7 +63,7 @@ void test('the first Farm charge points to the gold button on either phone layou
       assert.equal(headline?.text.replaceAll('\n', ' '), 'SPECIAL READY!');
       assert.equal(
         action?.text.replaceAll('\n', ' '),
-        layout.portrait
+        layout.portrait || s.phase !== 'boss'
           ? tutorial
             ? 'PRESS GOLD FOR BOTH SIDES'
             : 'MEAT COPTER · BOTH SIDES'
@@ -185,7 +185,7 @@ function lesson(show: Show, level: number, delay: number) {
   const seed = 820;
   const resume = createFury({ seed }).checkpoint;
   resume.stop = level - 1;
-  resume.tally.hits = 10;
+  resume.tally.hits = 20;
   if (level === 22) resume.tally.orbitalAt = 0;
   else resume.tally.drawnSpecial = 'quake';
   const s = createFury({ seed, resume });
@@ -291,7 +291,7 @@ void test('the satellite keeps one clear headline between the two boss plates th
   const { banner, show } = firingStage(t, supers, cues);
   const { s } = bossBout(34);
   s.tally.orbitalAt = 0;
-  s.tally.hits = 10;
+  s.tally.hits = 20;
   const paid = playButtons(s, 'S').find((ev) => ev.type === 'special');
   if (!paid) assert.fail('Missing paid move');
   directShow(show, s, paid);
@@ -316,7 +316,7 @@ void test('the satellite keeps one clear headline between the two boss plates th
   assert.equal(line(0.4), 'I SAID SOFT-BOILED!');
 });
 
-void test('the SPECIAL button shows combat seconds until all ten kicks can be spent and clears the clock while firing', async (t) => {
+void test('the SPECIAL button shows the kick count at each quarter then keeps the name visible while firing', async (t) => {
   const { art } = await weaponStage(t);
   const pad = new SpecialPad(art);
   t.after(() => pad.view.destroy({ children: true }));
@@ -329,13 +329,11 @@ void test('the SPECIAL button shows combat seconds until all ten kicks can be sp
     pad.update(s, layout, STEP);
     return posterLines(top.children).at(-1)?.text;
   };
-  s.tally.cooldownTicks = 1201;
-  assert.equal(subtitle(), '0:11');
-  s.tally.cooldownTicks = 1200;
-  assert.equal(subtitle(), '0:10');
-  s.tally.cooldownTicks = 1;
-  assert.equal(subtitle(), '0:01');
-  playButtons(s);
+  s.tally.hits -= 20;
+  for (let hits = 0; hits < 20; hits++) {
+    assert.equal(subtitle(), hits + '/20 KICKS');
+    s.tally.hits++;
+  }
   assert.equal(subtitle(), 'DUNG FU!');
   playButtons(s, 'S');
   assert.equal(subtitle(), 'DUNG FU!');

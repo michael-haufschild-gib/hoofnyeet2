@@ -3,15 +3,15 @@ import {
   CLUCK_AT,
   OLD_BILL,
   ORBITAL_STOP,
-  SPECIAL_COOLDOWN_TICKS,
   SPECIAL_COST,
-  SPECIAL_POOL,
-  type SpecialId,
-  regularSpecials,
 } from '../sim/types/special';
 import { SUPERS } from '../sim/types/auto';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
-import { printedSpecial, restoreUnprintedSpecial } from './printed';
+import {
+  printedSpecial,
+  restorePrintedSpecial,
+  restoreUnprintedSpecial,
+} from './printed';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
 /** Where the brawl keeps its progress, separate from the classic game's save. */
@@ -79,8 +79,9 @@ function completedBills(uses: number) {
   return Math.max(0, Math.floor((uses - CLUCK_AT) / OLD_BILL));
 }
 
-// Existing runs can have receipts from both prices, all at the original cost or more.
+// Old receipts remain valid after both price changes.
 const OLD_KICKS = 5;
+const HALF_TEETH = 10;
 
 function tallyOf(source: object): Tally {
   const tally: Tally = {
@@ -106,9 +107,6 @@ function tallyOf(source: object): Tally {
   const uses = count(receipt, 'uses', 0);
   if (uses > 0 && uses * OLD_KICKS <= atHit && atHit <= tally.hits) {
     tally.lastSpecial = { atHit, uses };
-    const cooldown = count(source, 'cooldownTicks', 0);
-    if (cooldown > 0 && cooldown <= SPECIAL_COOLDOWN_TICKS)
-      tally.cooldownTicks = cooldown;
   }
   return tally;
 }
@@ -138,30 +136,11 @@ function readOrbitals(tally: Tally, source: object, stop: number) {
   const available = Math.floor((uses - CLUCK_AT) / (OLD_BILL + 1));
   if (past > 0 && past <= available) tally.pastOrbitals = past;
   const slot = count(source, 'orbitalAt', -1);
-  const held =
-    !tally.cooldownTicks && tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
   const carried = held && slot === uses && uses >= CLUCK_AT + OLD_BILL;
   const unlocked =
     stop >= ORBITAL_STOP && slot >= 0 && slot <= uses + (held ? 1 : 0);
   if (carried || unlocked) tally.orbitalAt = slot;
-}
-
-/** A checkpoint can carry its draw, but never a locked act or an alternative to the debut. */
-function readDraw(tally: Tally, source: object, stop: number) {
-  const raw: unknown = Reflect.get(source, 'drawnSpecial');
-  const id = SPECIAL_POOL.find((move) => move === raw);
-  if (!id || !tally.hits) return;
-  if (hasDraw(tally, stop, id)) tally.drawnSpecial = id;
-}
-
-function hasDraw(tally: Tally, stop: number, id: SpecialId) {
-  const paid = tally.lastSpecial?.uses ?? 0;
-  const debut = tally.orbitalAt;
-  const seen = debut !== undefined && paid > debut;
-  const receipts = paid - (tally.pastOrbitals ?? 0) - Number(seen);
-  return id === 'orbital'
-    ? paid === debut || (seen && stop >= ORBITAL_STOP)
-    : paid !== debut && SPECIAL_POOL.indexOf(id) < regularSpecials(receipts);
 }
 
 function bankedRage(value: object, stop: number, tally: Tally) {
@@ -195,10 +174,10 @@ function runOf(source: object): Checkpoint | null {
   const totals = tallyOf(tally);
   const carried = count(tally, 'carriedKicks', 0);
   const unspent = totals.hits - (totals.lastSpecial?.atHit ?? 0);
-  if (carried > 0 && carried <= Math.min(OLD_KICKS, unspent))
+  if (carried > 0 && carried <= Math.min(SPECIAL_COST - OLD_KICKS, 3 * unspent))
     totals.carriedKicks = carried;
   readOrbitals(totals, tally, stop);
-  readDraw(totals, tally, stop);
+  restorePrintedSpecial(totals, tally, stop);
   const last: unknown = Reflect.get(tally, 'lastDetonationStop');
   if (
     typeof last === 'number' &&
@@ -344,26 +323,37 @@ function fromVersionNine(raw: unknown) {
   const tally = save.run?.tally;
   if (!tally) return save;
   const unspent = tally.hits - (tally.lastSpecial?.atHit ?? 0);
-  const credit = Math.min(unspent, SPECIAL_COST - unspent);
+  const credit = Math.min(unspent, HALF_TEETH - unspent);
   if (credit > 0) tally.carriedKicks = credit;
   else delete tally.carriedKicks;
   return save;
 }
 
-/** No older receipt owes time, even when the player just spent their last ten kicks. */
+/** Recover the move printed before checkpoints remembered their draw. */
 function fromVersionTen(raw: unknown) {
   const save = decode(raw);
-  if (save.run) {
-    delete save.run.tally.cooldownTicks;
-    restoreUnprintedSpecial(save.run);
-  }
+  if (save.run) restoreUnprintedSpecial(save.run);
+  return save;
+}
+
+/** Double old half teeth once, including any remaining whole-tooth credit from v9. */
+function fromVersionEleven(raw: unknown) {
+  const save = decode(raw);
+  const tally = save.run?.tally;
+  if (!tally) return save;
+  const kicks = tally.hits - (tally.lastSpecial?.atHit ?? 0);
+  const carried = tally.carriedKicks ?? 0;
+  const halves = kicks + (carried <= Math.min(OLD_KICKS, kicks) ? carried : 0);
+  const extra = Math.min(SPECIAL_COST, 2 * halves) - kicks;
+  if (extra > 0) tally.carriedKicks = extra;
+  else delete tally.carriedKicks;
   return save;
 }
 
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 11,
+  version: 12,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -377,6 +367,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     8: fromVersionEight,
     9: fromVersionNine,
     10: fromVersionTen,
+    11: fromVersionEleven,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

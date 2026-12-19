@@ -160,7 +160,7 @@ void test('Carnival puts a rabbit in the open for a return and its partner behin
   );
 });
 
-void test('the tenth Farm kick finishes the chase and the first Assquake catches the Combine egg', () => {
+void test('ten Farm kicks bank half a charge and the twentieth kick buys Meat Copter in the next world', () => {
   const s = createFury(first);
   playFury(s, (now) => now.tally.hits === 10, 22);
   assert.equal(s.phase, 'lull');
@@ -168,14 +168,19 @@ void test('the tenth Farm kick finishes the chase and the first Assquake catches
   playButtons(s, 'S');
   assert.equal(specialCharge(s), 10);
   assert.equal(s.tally.lastSpecial, undefined);
-  while (s.phase === 'lull') stepOnce(s);
+  playFury(s, specialReady, 60);
+  assert.equal(s.stop, 1);
+  assert.equal(s.tally.hits, 20);
   assert.equal(specialReady(s), true);
   const events = playButtons(s, 'S');
   for (let i = 0; i < 170; i++) events.push(...stepOnce(s));
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 1 });
   assert.deepEqual(
     events.filter((e) => e.type === 'kill').map((e) => [e.actor, e.cause]),
-    [['panicEgg', 'special']],
+    [
+      ['butter', 'special'],
+      ['sourTrio', 'drive'],
+    ],
   );
   assert.equal(s.tally.hurts, 0);
 });

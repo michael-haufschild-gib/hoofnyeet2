@@ -8,9 +8,9 @@ import { marchingSheep } from '../combat/entrants';
 import { fenceSeats } from './stand-fixture';
 
 void test('a full charge enters the next world without extra seats or loose planks in front of spectators', async (t) => {
-  const { stage, row, s, until, board, crowd } = await fenceSeats(t, 10);
+  const { stage, row, s, until, board, crowd } = await fenceSeats(t, 20);
   until(136);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(stage.back.getChildrenByLabel('picket', true).length, 0);
   assert.equal(board().length, 0);
   crowd.setRealm('office');
@@ -21,7 +21,7 @@ void test('a full charge enters the next world without extra seats or loose plan
 });
 
 void test('Assquake and a crowd wave leave both lengths of the fence planted and joined through every frame', async (t) => {
-  const { s, art, crowd, play } = await fenceSeats(t, 10);
+  const { s, art, crowd, play } = await fenceSeats(t, 20);
   marchingSheep(s, 0, -1);
   marchingSheep(s, 0, 1);
   play('S');
@@ -49,7 +49,7 @@ void test('Assquake and a crowd wave leave both lengths of the fence planted and
     assert.ok(Math.abs(a.y + a.width * Math.sin(a.skew.y) - b.y) < 0.01);
     assert.ok(Math.abs(b.y + 59) < 7);
   }
-  assert.equal(s.tally.lastSpecial?.atHit, 10);
+  assert.equal(s.tally.lastSpecial?.atHit, 20);
 });
 
 function falling(player: Player): Corpse {
@@ -114,7 +114,7 @@ void test('a second hit keeps the original sheep offstage and the new stop relea
 });
 
 void test('a forgiven GOOD tap after losing a heart carries no passenger without a strike', async (t) => {
-  const { s, play, board } = await fenceSeats(t, 9);
+  const { s, play, board } = await fenceSeats(t, 19);
   marchingSheep(s, s.time - 0.26, 1);
   play();
   assert.equal(s.tally.hurts, 1);
@@ -123,7 +123,7 @@ void test('a forgiven GOOD tap after losing a heart carries no passenger without
     cues.find((e) => e.type === 'kick'),
     { type: 'kick', side: 1, d: 0, y: 0, grade: 'good' },
   );
-  assert.equal(specialCharge(s), 9);
+  assert.equal(specialCharge(s), 19);
   assert.equal(board().length, 0);
 });
 
@@ -151,23 +151,23 @@ void test('a tank an egg and a live bank earn charge without spawning scenery', 
   assert.equal(board().length, 0);
 });
 
-void test('SPECIAL pressed between both hooves reserves the first ten and leaves the right kick for next time', async (t) => {
-  const { s, play, board, until } = await fenceSeats(t, 9);
+void test('SPECIAL pressed between both hooves reserves the first twenty and leaves the right kick for next time', async (t) => {
+  const { s, play, board, until } = await fenceSeats(t, 19);
   until(121);
   marchingSheep(s, s.time + 0.15, -1);
   marchingSheep(s, s.time + 0.15, 1);
   marchingSheep(s, s.time + 0.8, 1).hard = true;
   play('L', 'S', 'R');
-  assert.equal(s.meter.special?.atHit, 10);
+  assert.equal(s.meter.special?.atHit, 20);
   assert.equal(specialCharge(s), 1);
   until(321);
-  assert.equal(s.tally.lastSpecial?.atHit, 10);
+  assert.equal(s.tally.lastSpecial?.atHit, 20);
   assert.equal(specialCharge(s), 1);
   assert.equal(board().length, 0);
 });
 
 void test('one trailing save drops all five on the attacker and subsequent saves leave the fresh ticket alone', async (t) => {
-  const { s, play, board, out, until } = await fenceSeats(t, 10, 1);
+  const { s, play, board, out, until } = await fenceSeats(t, 20, 1);
   play('S');
   until(1 + SPECIAL_TICKS.dung);
   marchingSheep(s, s.time, -1);
@@ -188,7 +188,7 @@ void test('one trailing save drops all five on the attacker and subsequent saves
 });
 
 void test('a completely dry special comes back on the silent expiry tick with room kept for the new kick', async (t) => {
-  const { s, play, board, out, until } = await fenceSeats(t, 10);
+  const { s, play, board, out, until } = await fenceSeats(t, 20);
   play('S');
   until(1 + SPECIAL_TICKS.quake);
   marchingSheep(s, s.time, 1);
@@ -198,17 +198,17 @@ void test('a completely dry special comes back on the silent expiry tick with ro
   assert.equal(board().length, 0);
   assert.equal(specialCharge(s), 1);
   play();
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(board().length, 0);
   assert.equal(out().length, 0);
   assert.equal(s.tally.lastSpecial, undefined);
   until(tick + 55);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(board().length, 0);
 });
 
 void test('Meat Copter sends two bodies in opposite directions on two taps and sheds the other three at wind down', async (t) => {
-  const { s, play, board, out, until, stage } = await fenceSeats(t, 10, 2);
+  const { s, play, board, out, until, stage } = await fenceSeats(t, 20, 2);
   until(121);
   marchingSheep(s, s.time - 0.12, 1);
   play('S');
@@ -227,7 +227,7 @@ void test('Meat Copter sends two bodies in opposite directions on two taps and s
 });
 
 void test('Dung Fu carries five screaming riders back on a single returned shot and releases the shell', async (t) => {
-  const { s, play, out, board, until, stage, art } = await fenceSeats(t, 10, 1);
+  const { s, play, out, board, until, stage, art } = await fenceSeats(t, 20, 1);
   await art.prepareActors(['veiledEgg']);
   s.phase = 'boss';
   const boss = marchingSheep(s, 0.5, 1);

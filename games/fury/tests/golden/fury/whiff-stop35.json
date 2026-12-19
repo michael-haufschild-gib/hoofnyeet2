@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 58,
+    "rules": 59,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,13 +69,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 58,
-      "from": 57,
-      "reason": "Keep later moves arriving at the same levels after the thirty-second SPECIAL refill. Give new acts their debuts after 3, 5, 8, 12, 17 and 23 paid normal moves, preserve every older bank and leave level twenty's laser in place.",
+      "rules": 59,
+      "from": 58,
+      "reason": "Remove the combat timer from SPECIAL. Earn one quarter of each of five teeth per connected kick. Preserve the fill and next draw of every existing bank.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 57,
+        "baselineRules": 58,
         "rows": 72,
         "outside": []
       }

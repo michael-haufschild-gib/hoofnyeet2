@@ -96,7 +96,7 @@ void test('a pair of sheep kicked with the bank full tumble past the wings witho
     right,
     launch,
     s,
-  } = await stage(t, 10);
+  } = await stage(t, 20);
   arena.layout = standsLayout(320, 568);
   play('R', 'L');
   until(7);
@@ -113,7 +113,7 @@ void test('a pair of sheep kicked with the bank full tumble past the wings witho
   until(176);
   assert.equal(a.destroyed, true);
   assert.equal(b.destroyed, true);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
 });
 
 void test('a tank that stays standing cannot steal the flight of the next tick’s kill', async (t) => {
@@ -186,7 +186,7 @@ void test('spending the last two charges midair lets both bodies spin off beyond
     s,
     board,
     stage: arena,
-  } = await stage(t, 8);
+  } = await stage(t, 18);
   play('R', 'L');
   until(7);
   const a = launch(left),

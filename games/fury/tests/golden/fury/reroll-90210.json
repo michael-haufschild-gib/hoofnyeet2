@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 58,
+    "rules": 59,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 58,
-      "from": 57,
-      "reason": "Keep later moves arriving at the same levels after the thirty-second SPECIAL refill. Give new acts their debuts after 3, 5, 8, 12, 17 and 23 paid normal moves, preserve every older bank and leave level twenty's laser in place.",
+      "rules": 59,
+      "from": 58,
+      "reason": "Remove the combat timer from SPECIAL. Earn one quarter of each of five teeth per connected kick. Preserve the fill and next draw of every existing bank.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 57,
+        "baselineRules": 58,
         "rows": 72,
         "outside": []
       }
@@ -110,7 +110,7 @@
     [2400, "093508ff0c88607a", "5e470ca283806534"],
     [2520, "95635b57ace897ce", "703c082a619e4b7c"],
     [2640, "da9a37da7ab40c10", "8c230820a0cf2294"],
-    [2760, "302e1802f92ce7a0", "058e7e1dff0f2304"],
+    [2760, "302e1802f92ce7a0", "6ea6091a46e34a9c"],
     [2880, "762fad9d8a6f53ca", "c7470f02e5462c3c"],
     [3000, "ee6c05843b361fbc", "ad7b1593fb7bd4d8"],
     [3120, "9332b22ee9aa930c", "21fe1a8fe3033222"],
@@ -136,7 +136,7 @@
     [5520, "24ac24bf578bbd02", "b09b3c2c997f6c7c"],
     [5640, "07b32c888ffcb9a4", "f045ef1fd037f5a8"],
     [5760, "aaa5454f6682d39e", "741638a5c04d5548"],
-    [5880, "3e4c471f2709d17a", "10d206c0d2bd269c"],
+    [5880, "3e4c471f2709d17a", "e877709d21a74198"],
     [6000, "e437628d4fad6b1a", "6a73367ff8e560ac"],
     [6120, "389ea23e00ca893c", "569d5c59887e60c8"],
     [6240, "172b39d2684eb254", "039d4af88cfd518c"],

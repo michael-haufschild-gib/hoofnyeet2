@@ -44,7 +44,7 @@ void test('version one checkpoints keep their winnings and start with earned kic
   });
   const s = createFury({ seed: 11, resume: decoded.value.run });
   assert.equal(s.tally.hits, 173);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(nextSpecial(s), 'quake');
   const bare = decodeSave(FURY_SAVE, (key) =>
     key === FURY_SAVE_KEY ? JSON.stringify(data) : null,
@@ -52,7 +52,7 @@ void test('version one checkpoints keep their winnings and start with earned kic
   assert.equal(bare.from, 'legacy');
   assert.deepEqual(bare.value, decoded.value);
   const current = encodeSave(FURY_SAVE, decoded.value);
-  assert.equal(JSON.parse(current).version, 11);
+  assert.equal(JSON.parse(current).version, 12);
   assert.equal(decodeSave(FURY_SAVE, () => current).from, 'current');
 });
 
@@ -65,8 +65,8 @@ void test('a special carried into another level survives save, reload and Again 
   assert.equal(save.from, 'current');
   assert.deepEqual(save.value.run, start);
   const expected = specialCharge(state);
-  assert.equal(expected, 10);
-  assert.equal(start.tally.cooldownTicks, 1114);
+  assert.equal(expected, 2);
+  assert.deepEqual(start.tally.lastSpecial, { atHit: 23, uses: 1 });
   const move = nextSpecial(state);
   const resume = createFury({ seed: 777, resume: save.value.run });
   assert.equal(specialCharge(resume), expected);
@@ -79,7 +79,7 @@ void test('a special carried into another level survives save, reload and Again 
   assert.equal(again.state.checkpoint.tries, 1);
   const retry = createFury({ seed: 777, resume: again.state.checkpoint });
   assert.equal(specialCharge(retry), expected);
-  assert.equal(retry.tally.cooldownTicks, 1114);
+  assert.deepEqual(retry.tally.lastSpecial, start.tally.lastSpecial);
   assert.equal(nextSpecial(retry), move);
 });
 
@@ -121,7 +121,7 @@ void test('new careers draw all three starter moves and repeated paid attacks ne
       const id = nextSpecial(s);
       assert.equal(id, moves[i]);
       assert.notEqual(id, moves[i - 1]);
-      s.tally.hits += 10;
+      s.tally.hits += 20;
       assert.equal(redeemSpecial(s, s.tally.hits), true);
       assert.equal(redeemSpecial(s, s.tally.hits), false);
     }
@@ -141,7 +141,7 @@ void test('a version six bank retains Assquake through migration then follows th
   if (!resume) assert.fail('missing version six run');
   const s = createFury({ seed: resume.seed, resume });
   assert.equal(nextSpecial(s), 'quake');
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(s.meter.rage, 0.6794999999999998);
   const before = nextSpecial(s, 1);
   assert.equal(redeemSpecial(s, s.tally.hits), true);
@@ -176,7 +176,7 @@ void test('a forged draw cannot unlock late moves on the Farm or stand in for th
   assert.equal(nextSpecial(createFury({ seed: 11, resume })), 'orbital');
 });
 
-void test('a version nine bank keeps one full tooth through reload and spends its extra half only once', () => {
+void test('a version nine bank keeps one full tooth through reload and spends its extra quarters only once', () => {
   const text = readFileSync(
     new URL('../fixtures/fury-save-v9.json', import.meta.url),
     'utf8',
@@ -191,20 +191,20 @@ void test('a version nine bank keeps one full tooth through reload and spends it
   const s = createFury({ seed: resume.seed, resume });
   assert.equal(s.tally.hits, 12);
   assert.deepEqual(s.tally.lastSpecial, { atHit: 11, uses: 2 });
-  assert.equal(specialCharge(s), 2);
+  assert.equal(specialCharge(s), 4);
   assert.equal(nextSpecial(s), 'dung');
   s.phase = 'wave';
   marchingSheep(s, 6, 1);
-  s.tally.hits += 7;
+  s.tally.hits += 15;
   playButtons(s, 'S');
-  assert.equal(specialCharge(s), 9);
+  assert.equal(specialCharge(s), 19);
   assert.equal(s.meter.special, undefined);
   marchingSheep(s, s.time, -1);
   marchingSheep(s, s.time, 1);
   playButtons(s, 'L', 'S', 'R');
   marchingSheep(s, s.time, 1);
   playButtons(s);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 3 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 28, uses: 3 });
   assert.equal(specialCharge(s), 1);
   const again = checkpointOf(s);
   const banked = encodeSave(FURY_SAVE, { ...saved.value, run: again });
@@ -227,7 +227,7 @@ void test('a version nine charge preserves all five teeth without inventing hits
       const s = createFury({ seed: 1, resume: save.value.run });
       assert.equal(s.tally.hits, hits);
       assert.deepEqual(s.tally.lastSpecial, lastSpecial);
-      assert.equal(specialCharge(s), Math.min(10, kicks * 2));
+      assert.equal(specialCharge(s), Math.min(20, kicks * 4));
     }
   }
 });
@@ -247,7 +247,7 @@ void test('the last second of a migrated Dung Fu spends its five old kicks on a 
     const s = createFury({ seed: 11, resume: saved.run });
     s.phase = 'wave';
     marchingSheep(s, 10, -1);
-    assert.equal(specialCharge(s), 10);
+    assert.equal(specialCharge(s), 20);
     playButtons(s, 'S', 'S');
     assert.equal(specialCharge(s), 0);
     const end = SPECIAL_TICKS.dung + 1;
@@ -263,11 +263,11 @@ void test('the last second of a migrated Dung Fu spends its five old kicks on a 
       seed: 11,
       resume: decodeSave(FURY_SAVE, () => copy).value.run,
     });
-    assert.equal(specialCharge(again), block ? 0 : 10);
+    assert.equal(specialCharge(again), block ? 0 : 20);
     assert.deepEqual(
       again.tally.lastSpecial,
       block ? { atHit: 10, uses: 2 } : tally.lastSpecial,
     );
-    assert.equal(again.tally.carriedKicks, block ? undefined : 5);
+    assert.equal(again.tally.carriedKicks, block ? undefined : 15);
   }
 });

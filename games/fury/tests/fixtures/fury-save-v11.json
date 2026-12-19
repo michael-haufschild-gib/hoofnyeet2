@@ -1,0 +1,47 @@
+{
+  "version": 11,
+  "data": {
+    "best": 0,
+    "bestCombo": 0,
+    "bestWorlds": 0,
+    "coins": 0,
+    "runs": 0,
+    "kills": 0,
+    "tutorialDone": true,
+    "music": true,
+    "effects": true,
+    "daily": null,
+    "run": {
+      "seed": 777,
+      "stop": 2,
+      "tries": 0,
+      "rage": 0.45920000000000055,
+      "auto": 0.7510000000000002,
+      "perks": ["pinball", "feather"],
+      "tally": {
+        "score": 47210,
+        "combo": 0,
+        "bestCombo": 17,
+        "kills": 38,
+        "perfects": 29,
+        "hits": 29,
+        "whiffs": 1,
+        "coins": 115,
+        "bosses": 2,
+        "spared": 0,
+        "monstered": 0,
+        "deaths": 0,
+        "hurts": 0,
+        "tricks": 6,
+        "style": 6,
+        "drawnSpecial": "quake",
+        "cooldownTicks": 1114,
+        "lastSpecial": {
+          "atHit": 10,
+          "uses": 1
+        }
+      }
+    },
+    "feats": []
+  }
+}

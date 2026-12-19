@@ -213,7 +213,7 @@ void test('Assquake sits on tick 39 under alternating whiffs, its rear hoof stay
   const head = (rig.boneIndex.get('head') ?? 0) * POSE_STRIDE;
   let error = 0;
   let depth = -100;
-  s.tally.hits = 10;
+  s.tally.hits = 20;
   s.tally.drawnSpecial = 'quake';
   for (let tick = 0; tick <= SPECIAL_TICKS.quake; tick += 1) {
     if (tick === 0) step('S', 'R');
@@ -238,9 +238,9 @@ void test('Dung Fu lets a new tap buck the shoulders and neck without interrupti
   const strike = fight();
   const hold = fight();
   for (const act of [strike, hold]) {
-    act.s.tally.hits = 20;
+    act.s.tally.hits = 40;
     act.s.tally.drawnSpecial = 'dung';
-    act.s.tally.lastSpecial = { uses: 1, atHit: 10 };
+    act.s.tally.lastSpecial = { uses: 1, atHit: 20 };
     act.step('S');
     while (act.s.step < 48) act.step();
   }
@@ -268,9 +268,9 @@ void test('Dung Fu lets a new tap buck the shoulders and neck without interrupti
 void test('Dung Fu and Meat Copter change faces and strike with distinct limbs while their attacks are active', () => {
   function faces(uses: number, ticks: readonly number[]) {
     const { p, s, step, draw } = fight();
-    s.tally.hits = (uses + 1) * 10;
+    s.tally.hits = (uses + 1) * 20;
     s.tally.drawnSpecial = uses === 1 ? 'dung' : 'copter';
-    s.tally.lastSpecial = { uses, atHit: uses * 10 };
+    s.tally.lastSpecial = { uses, atHit: uses * 20 };
     step('S');
     const sequence = [];
     for (const tick of ticks) {

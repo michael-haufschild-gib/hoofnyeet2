@@ -32,7 +32,7 @@ void test('four seconds of pressing SPECIAL twelve times per second cannot repla
     assert.deepEqual(casts(ons), [id], id);
     assert.equal(s.tally.lastSpecial?.uses ?? 0, uses);
     assert.equal(s.meter.guard, undefined);
-    assert.equal(specialCharge(s), 10);
+    assert.equal(specialCharge(s), 20);
     assert.equal(specialReady(s), false);
     marchingSheep(s, s.time - 0.16, 1);
     assert.deepEqual(casts(playButtons(s, 'S', 'S')), [id]);
@@ -55,7 +55,7 @@ void test('a missed Meat Copter stays reserved while one covering second runs do
   assert.equal(launched, 1);
   assert.deepEqual(casts(save), []);
   assert.equal(save.find((e) => e.type === 'bonk')?.guarded, 'saved');
-  assert.deepEqual(s.tally.lastSpecial, { uses: 3, atHit: 30 });
+  assert.deepEqual(s.tally.lastSpecial, { uses: 3, atHit: 60 });
   assert.equal(specialCharge(s), 0);
   marchingSheep(s, s.time - 0.32, -1);
   playButtons(s, 'S');
@@ -64,9 +64,9 @@ void test('a missed Meat Copter stays reserved while one covering second runs do
 
 void test('mashing through the first approach on the farm cannot relaunch either returning fist at a distant sheep', () => {
   const s = furySim.create({ seed: 11 }, []);
-  s.tally.hits = 20;
+  s.tally.hits = 40;
   s.tally.drawnSpecial = 'dung';
-  s.tally.lastSpecial = { uses: 1, atHit: 10 };
+  s.tally.lastSpecial = { uses: 1, atHit: 20 };
   const fires: number[] = [];
   const ready: number[] = [];
   while (s.step < 410) {
@@ -79,9 +79,9 @@ void test('mashing through the first approach on the farm cannot relaunch either
   }
   assert.deepEqual(fires, [147]);
   assert.deepEqual(ready, []);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(specialReady(s), false);
-  assert.deepEqual(s.tally.lastSpecial, { uses: 1, atHit: 10 });
+  assert.deepEqual(s.tally.lastSpecial, { uses: 1, atHit: 20 });
 });
 
 void test('pressing SPECIAL on either side of a final kill in the same tick leaves it banked into the next wave', () => {
@@ -98,7 +98,7 @@ void test('pressing SPECIAL on either side of a final kill in the same tick leav
     assert.deepEqual(casts(round), []);
     assert.equal(s.meter.special, undefined);
     assert.equal(s.meter.guard, undefined);
-    assert.equal(specialCharge(s), 10);
+    assert.equal(specialCharge(s), 20);
     for (let i = 0; i < 48; i++) playButtons(s);
     assert.equal(s.phase, 'wave');
     assert.equal(specialReady(s), true);
@@ -107,10 +107,10 @@ void test('pressing SPECIAL on either side of a final kill in the same tick leav
 
 function returningFists(late: number) {
   const { s, host } = bossBout(3);
-  s.tally.hits = 20;
+  s.tally.hits = 40;
   s.tally.drawnSpecial = 'dung';
-  s.tally.lastSpecial = { atHit: 10, uses: 1 };
-  s.meter.guard = { atHit: 20, untilTick: s.step + 1 };
+  s.tally.lastSpecial = { atHit: 20, uses: 1 };
+  s.meter.guard = { atHit: 40, untilTick: s.step + 1 };
   host.v = 400;
   host.at = s.time - late;
   host.next = s.time + 1;
@@ -130,7 +130,7 @@ void test('a missed Dung Fu can be reclaimed on an incoming boss beat and counte
   assert.deepEqual(casts(playButtons(s, 'S', 'S')), ['dung']);
   assert.equal(s.tally.lastSpecial?.uses, 1);
   for (let i = 0; i < 10; i++) playButtons(s);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 2 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 40, uses: 2 });
   assert.equal(s.tally.hurts, 0);
 });
 
@@ -143,11 +143,11 @@ void test('a boss retreat on the first uncovered tick cannot advertise a free re
   );
   assert.equal(s.tally.hurts, 1);
   assert.equal(specialReady(s), false);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.deepEqual(casts(playButtons(s, 'S')), []);
   assert.deepEqual(casts(playButtons(timely, 'S')), ['dung']);
   assert.equal(timely.tally.hurts, 0);
-  assert.deepEqual(timely.tally.lastSpecial, { atHit: 20, uses: 2 });
+  assert.deepEqual(timely.tally.lastSpecial, { atHit: 40, uses: 2 });
 });
 
 void test('a refunded counter missed by a thumb stays banked through the retreat and comes back on the next lunge', () => {
@@ -158,7 +158,7 @@ void test('a refunded counter missed by a thumb stays banked through the retreat
   assert.equal(s.tally.hurts, 1);
   assert.equal(specialReady(s), false);
   assert.deepEqual(casts(playButtons(s, 'S', 'S')), []);
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   const host = s.enemies.find((e) => e.kind === 'boss');
   assert.ok(host?.path.type === 'hold');
   host.shove = null;
@@ -179,7 +179,7 @@ void test('a boss death cancels the urge to spend a saved special on a leftover 
   ] as const) {
     const { s, host } = bossBout(3);
     const extra = marchingSheep(s, s.time, 1);
-    s.tally.hits = 10;
+    s.tally.hits = 20;
     host.hp = 1;
     host.side = -1;
     host.next = s.time + 1;
@@ -188,7 +188,7 @@ void test('a boss death cancels the urge to spend a saved special on a leftover 
     host.path = { type: 'lunge', d: 250, span: 0.45 };
     const events = playButtons(s, ...actions);
     assert.equal(s.phase, 'clear');
-    assert.equal(specialCharge(s), 10);
+    assert.equal(specialCharge(s), 20);
     assert.deepEqual(casts(events), []);
     assert.deepEqual(
       events.flatMap((ev) =>
@@ -202,13 +202,13 @@ void test('a boss death cancels the urge to spend a saved special on a leftover 
 
 void test('a canceled special leaves the previous guard and the ordinary final kick intact in either button order', () => {
   const wave = chargedWave(1);
-  wave.meter.guard = { atHit: 10, untilTick: 50 };
+  wave.meter.guard = { atHit: 20, untilTick: 50 };
   marchingSheep(wave, 0, 1);
   const plain = structuredClone(wave);
   const kick = playButtons(plain, 'R');
   assert.equal(plain.phase, 'lull');
   assert.equal(plain.tally.kills, 1);
-  assert.deepEqual(plain.meter.guard, { atHit: 10, untilTick: 50 });
+  assert.deepEqual(plain.meter.guard, { atHit: 20, untilTick: 50 });
   for (const order of [
     ['R', 'S'],
     ['S', 'R'],

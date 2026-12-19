@@ -329,7 +329,7 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   pony.lastKick = { at: s.time, side, grade, y: first.y };
   s.events.push({ type: 'kick', side, grade, d: first.d, y: first.y });
   growCombo(s, grade);
-  creditSpecial(s, grade);
+  creditSpecial(s);
   // A cleave lands everywhere at once. Its own splash cannot steal a body
   // the same swing is about to launch.
   const blasts: KickBlasts = [];

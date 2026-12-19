@@ -98,7 +98,7 @@ void test('a GOOD on the first sheep spins the cloth one quarter turn and a late
 });
 
 void test('the busier launch takes the real rotor once and the other post still bowls its own sheep', async (t) => {
-  const { s, mill, step, stage, place, sounds, seek } = await farm(t, 10);
+  const { s, mill, step, stage, place, sounds, seek } = await farm(t, 20);
   const left = marchingSheep(s, 0, -1);
   const right = marchingSheep(s, 0, 1);
   marchingSheep(s, 0.63, 1);
@@ -137,7 +137,7 @@ void test('the busier launch takes the real rotor once and the other post still 
 });
 
 void test('a missed Assquake leaves the mill intact and both hands clean without spending a charge', async (t) => {
-  const { s, mill, step, place } = await farm(t, 10);
+  const { s, mill, step, place } = await farm(t, 20);
   step('S');
   for (let i = 0; i < 87; i++) step();
   assert.equal(mill.rotor.parent, mill.axle);
@@ -175,7 +175,7 @@ void test('ordinary kicks tear the mill down on the last kill and send the perch
 });
 
 void test('leaving the Farm in mid flight retires both borrowed props and every glass piece', async (t) => {
-  const { s, step, stage, place, harvest, mill } = await farm(t, 10);
+  const { s, step, stage, place, harvest, mill } = await farm(t, 20);
   marchingSheep(s, 0, 1);
   step('S');
   const glass = place('dental work');

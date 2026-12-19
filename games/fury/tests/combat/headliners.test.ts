@@ -52,7 +52,7 @@ void test('a player entering level 20 with a banked Gavelanche adds seven specia
     assert.equal(redeemSpecial(s, s.tally.hits), true);
     assert.equal(nextSpecial(s), forecast);
     assert.notEqual(forecast, move);
-    s.tally.hits += 10;
+    s.tally.hits += 20;
   }
   for (const [uses, id, duration] of DEBUTS) {
     assert.equal(order.indexOf(id), uses, id);
@@ -72,7 +72,7 @@ void test('each debut is refunded in an empty lane and one real swarm spends exa
     assert.equal(nextSpecial(s), id);
     assert.equal(specialCharge(s), 0);
     for (let i = 0; i < GUARD_TICKS; i++) playButtons(s);
-    assert.equal(specialCharge(s), 10);
+    assert.equal(specialCharge(s), 20);
     const right = at(s, 217);
     const left = at(s, 85);
     left.side = -1;
@@ -131,7 +131,7 @@ void test('automatic helpers, a partial bank and crossing into a new world leave
   s.stop = 16;
   s.tally.kills += 57;
   s.tally.hits += 1;
-  assert.equal(specialCharge(s), 9);
+  assert.equal(specialCharge(s), 19);
   assert.equal(nextSpecial(s), 'gavel');
   assert.equal(specialReach('runaway', 0.35), 172.75);
   assert.equal(specialReach('bovine', 0.47), 310);

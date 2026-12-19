@@ -75,7 +75,7 @@ void test('both legs can finish the charge and spend it together with one silent
   assert.equal(judges(), null);
   marchingSheep(s, 0, 1);
   play('R');
-  assert.equal(specialCharge(s), 8);
+  assert.equal(specialCharge(s), 18);
   assert.equal(judges(), null);
   draw(true);
   assert.equal(judges(), null);
@@ -102,34 +102,34 @@ void test('a late costume prepares in silence behind the train and takes over on
     GAVEL - 1,
   );
   await art.load(costumePath('runaway'));
+  // Let the twentieth kick land instead of firing AUTO at its target.
+  s.mods.furyGain = 0;
   s.chart.push(marchingSheep(s, 60, -1));
   s.enemies.pop();
   marchingSheep(s, 0, 1);
   play('S');
   const train = decor.getChildByLabel('runaway');
   assert.equal(train?.visible, true);
-  for (let i = 1; i <= 75; i++) {
-    if (i % 15 === 0) {
+  for (let i = 1; i <= 100; i++) {
+    if (i % 10 === 0) {
       marchingSheep(s, s.time, 1);
       marchingSheep(s, s.time, -1);
       play('R', 'L', 'S');
     } else play();
   }
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 20);
   assert.equal(judges(), null);
   await load();
   draw();
   const pair = judges();
   assert.equal(pair?.visible, false);
   assert.equal(train?.visible, true);
-  while (s.step <= SPECIAL_TICKS.runaway) play('S');
-  assert.equal(s.tally.cooldownTicks, 3720);
+  while (s.step < SPECIAL_TICKS.runaway) play('S');
   assert.equal(pair?.visible, false);
-  assert.equal(train?.visible, false);
-  while (s.step < 3840) playButtons(s, 'S');
+  assert.equal(train?.visible, true);
   play('S');
   assert.equal(s.meter.special?.id, 'gavel');
-  assert.equal(s.meter.special?.startTick, 3841);
+  assert.equal(s.meter.special?.startTick, SPECIAL_TICKS.runaway + 1);
   assert.equal(train?.visible, false);
   assert.equal(judges(), pair);
   assert.equal(pair?.visible, true);

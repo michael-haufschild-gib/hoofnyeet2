@@ -100,9 +100,9 @@ void test('each special takes its hats below the title and hands all ten back at
   const { state, height, next, step, draw } = dressed(t);
   let uses = 0;
   for (const id of ['quake', 'dung', 'copter'] as const) {
-    state.tally.hits = 10 * (uses + 1);
+    state.tally.hits = 20 * (uses + 1);
     state.tally.drawnSpecial = id;
-    state.tally.lastSpecial = { uses, atHit: 10 * uses };
+    state.tally.lastSpecial = { uses, atHit: 20 * uses };
     step('S');
     draw();
     assert.equal(state.meter.special?.id, id);
@@ -161,7 +161,7 @@ void test('a full hat tower bows beneath the winged shoe and springs back before
 void test('ten hats bend away from the orbital lens as it opens and rebound after recall', (t) => {
   const { state, pile, height, at, step, draw, next } = dressed(t);
   state.stop = 19;
-  state.tally.hits = 10;
+  state.tally.hits = 20;
   state.tally.orbitalAt = 0;
   step('S');
   draw();

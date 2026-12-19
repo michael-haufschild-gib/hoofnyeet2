@@ -146,7 +146,7 @@ void test('tin hats brace progressively from levels 25 to 29, then give the hoof
     [37, 42, false],
   ] as const) {
     const { s, tin } = missed(level, delay);
-    s.tally.hits = 9;
+    s.tally.hits = 19;
     s.meter.rage = 0.47;
     const out = playButtons(s, 'R');
     assert.equal(s.step, 1 + delay);
@@ -157,7 +157,7 @@ void test('tin hats brace progressively from levels 25 to 29, then give the hoof
     );
     assert.equal(s.tally.whiffs, 1);
     assert.equal(s.pony.locks[1], s.time + KICK_LOCK);
-    assert.equal(specialCharge(s), blocks ? 9 : 10);
+    assert.equal(specialCharge(s), blocks ? 19 : 20);
     assert.equal(
       out.some((e) => e.type === 'hit'),
       !blocks,
@@ -209,18 +209,18 @@ void test('only a marked fighter can deflect a rush and paid protection still co
   for (const mode of ['soft', 'special', 'rampage', 'guard', 'armed']) {
     const { s, tin } = missed(30, 39);
     if (mode === 'soft') tin.hard = false;
-    if (mode === 'special' || mode === 'guard') s.tally.hits = 10;
+    if (mode === 'special' || mode === 'guard') s.tally.hits = 20;
     if (mode === 'special')
       s.meter.special = {
         id: 'dung',
-        atHit: 10,
+        atHit: 20,
         startTick: s.step,
         caught: [],
       };
     if (mode === 'rampage') s.meter.until = s.time + 1;
     if (mode === 'armed') s.meter.armed = true;
     if (mode === 'guard')
-      s.meter.guard = { atHit: 10, untilTick: s.step + 120 };
+      s.meter.guard = { atHit: 20, untilTick: s.step + 120 };
     const out = playButtons(s, 'R');
     if (mode === 'guard') {
       assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
@@ -260,13 +260,13 @@ void test('a simultaneous SPECIAL still clears a braced wave target in either in
     ['R', 'S'],
   ] as const) {
     const { s: wave, tin } = missed(30, 39);
-    wave.tally.hits = 10;
+    wave.tally.hits = 20;
     wave.tally.drawnSpecial = 'quake';
     const out = playButtons(wave, ...keys);
     assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
     assert.equal(out.find((e) => e.type === 'kill')?.cause, 'special');
-    assert.equal(wave.tally.hits, 10);
-    assert.deepEqual(wave.tally.lastSpecial, { atHit: 10, uses: 1 });
+    assert.equal(wave.tally.hits, 20);
+    assert.deepEqual(wave.tally.lastSpecial, { atHit: 20, uses: 1 });
   }
 });
 

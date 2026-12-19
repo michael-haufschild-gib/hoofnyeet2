@@ -12,7 +12,7 @@ import {
 } from '../../src/view/players/fall';
 
 void test('a real sheep and two fresh victims travel together down the bent phone lane and retire without occupying the next bank', async (t) => {
-  const { s, art, stage, row, play } = await fenceSeats(t, 10);
+  const { s, art, stage, row, play } = await fenceSeats(t, 20);
   stage.layout = standsLayout(320, 760);
   await art.prepareStop(s.route, 0);
   const head = marchingSheep(s, 0, 1);
@@ -65,11 +65,11 @@ void test('a real sheep and two fresh victims travel together down the bent phon
   assert.equal(first?.destroyed, true);
   assert.equal(third?.destroyed, true);
   assert.equal(tip.visible, false);
-  assert.equal(s.tally.hits, 10);
+  assert.equal(s.tally.hits, 20);
 });
 
 void test('a fresh world releases the cast in flight on the right and retires the drive on the left even through a held frame', async (t) => {
-  const { s, art, stage, row, play } = await fenceSeats(t, 10);
+  const { s, art, stage, row, play } = await fenceSeats(t, 20);
   stage.layout = standsLayout(1300, 760);
   await art.prepareStop(s.route, 0);
   const e = marchingSheep(s, 0, 1);

@@ -106,7 +106,7 @@ void test('a special on a shallow stage leaves the first shot clear of the instr
   const layout = standsLayout(568, 320);
   banner.update(s, layout, 0.6);
   assert.equal(banner.speaking, true);
-  s.tally.hits = 10;
+  s.tally.hits = 20;
   s.tally.drawnSpecial = 'quake';
   playButtons(s, 'S');
   assert.equal(s.enemies.includes(shot), true);

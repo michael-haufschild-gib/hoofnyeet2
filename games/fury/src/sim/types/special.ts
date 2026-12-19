@@ -1,11 +1,11 @@
 /** Connected kicks needed to bank one two-lane attack. */
-export const SPECIAL_COST = 10;
+export const SPECIAL_COST = 20;
 
-/** At 120 ticks per second a paid attack rests for 33 combat seconds before PERFECT rebates. */
-export const SPECIAL_COOLDOWN_TICKS = 3960;
+/** Slots on the pad and in the controls poster. */
+export const SPECIAL_TEETH = 5;
 
-/** A pair of landed kicks fills one of the five slots in the grin. */
-export const SPECIAL_TEETH = SPECIAL_COST / 2;
+/** Four landed kicks complete one tooth. */
+export const KICKS_PER_TOOTH = SPECIAL_COST / SPECIAL_TEETH;
 
 /** Chicken debut on the original bills, needed to recover pre-draw saves. */
 export const CLUCK_AT = 89;

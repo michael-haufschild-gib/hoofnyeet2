@@ -224,8 +224,6 @@ export function FuryControls(props: ControlsProps) {
           {!props.onPlay && (
             <>
               <br />
-              PERFECTs cut the SPECIAL timer.
-              <br />
               PERFECT hits &amp; combos fill <b className="fury-rage">RAGE</b>.
               Then RAMPAGE!
             </>

@@ -176,6 +176,6 @@ test('level 20 has the whole laser cast and score cached before the first input 
   const s = await furyState(page);
   expect(s.stop).toBe(19);
   expect(s.meter.special?.id).toBe('orbital');
-  expect(s.tally.lastSpecial).toEqual({ atHit: 10, uses: 1 });
+  expect(s.tally.lastSpecial).toEqual({ atHit: 20, uses: 1 });
   expect(files.slice(at)).toEqual([]);
 });

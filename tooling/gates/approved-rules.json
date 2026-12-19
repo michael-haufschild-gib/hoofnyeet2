@@ -167,6 +167,11 @@
           "value": 33,
           "wp": "Fury G40 · campaign circus",
           "reason": "Add the late orbital stunt to the paid rotation and cast the six campaign visitors in the touring crowds."
+        },
+        {
+          "value": 34,
+          "wp": "Fury G48 · time a double backfire",
+          "reason": "Keep the Nuclear Option lethal on the chosen side. During a double entrance the opposite boss takes splash damage until both barrels rise, rewarding a timed double backfire."
         }
       ],
       "viewRules": [

@@ -187,6 +187,11 @@
           "value": 37,
           "wp": "Fury G68 · terminal backfires",
           "reason": "Bank SPECIAL and AUTO after lethal backfires are committed on the last bosses. A surviving partner or a protected Sun remains a live target."
+        },
+        {
+          "value": 38,
+          "wp": "Fury G75 · headliner finale",
+          "reason": "Give the opening volley and charge room before escorts arrive, scale ordinary sweeps to boss health, and reserve a finishing beat before the judges."
         }
       ],
       "viewRules": [

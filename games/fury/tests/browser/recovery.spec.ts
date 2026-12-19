@@ -1,6 +1,9 @@
 import { statSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
-import type { AssetLoader } from '../../../../packages/assets/src/index';
+import {
+  type AssetLoader,
+  LOAD_POLICY,
+} from '../../../../packages/assets/src/index';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import {
   expect,
@@ -131,4 +134,71 @@ test('on a phone the opening fight keeps picture copies within 32 MiB through a 
   expect(loaded.total).toBe(loaded.charged + loaded.sounds);
   await replaceCanvas(page);
   expect(await pictureBytes(page)).toEqual(loaded);
+});
+
+test('losing the phone canvas during the first six pictures keeps downloads bounded until the saved fight can open', async ({
+  context,
+  page,
+}) => {
+  const resume = { ...createFury({ seed: 11 }).checkpoint, stop: 48 };
+  const run = createFury({ seed: 11, resume }).checkpoint;
+  await prepare(context, {
+    boot: { hold: true, seed: 11 },
+    save: { tutorialDone: true, runs: 1, run },
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', {
+      value: { saveData: true },
+    });
+  });
+  await page.goto('/');
+  const play = page.getByRole('button', { name: 'Keep kicking' });
+  await play.waitFor();
+  const pictures: string[] = [];
+  let release = () => {};
+  const gate = new Promise<void>((go) => {
+    release = go;
+  });
+  await page.route(
+    (url) => /^\/(arcade|art)\/.+\.webp$/.test(url.pathname),
+    async (route) => {
+      pictures.push(new URL(route.request().url()).pathname);
+      await gate;
+      await route.continue();
+    },
+  );
+  try {
+    await play.click();
+    await expect.poll(() => pictures.length).toBe(LOAD_POLICY.parallel);
+    const canvas = page.locator('.fury-canvas canvas');
+    const lost = await canvas.evaluateHandle(async (node) => {
+      if (!(node instanceof HTMLCanvasElement))
+        throw new Error('Missing canvas');
+      const ext = node.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+      if (!ext) throw new Error('WEBGL_lose_context unavailable');
+      const notified = new Promise<void>((done) =>
+        node.addEventListener('webglcontextlost', () => done(), { once: true }),
+      );
+      ext.loseContext();
+      await notified;
+      return ext;
+    });
+    const received = pictures.map((file) =>
+      page.waitForResponse((reply) => new URL(reply.url()).pathname === file),
+    );
+    release();
+    const replies = await Promise.all(received);
+    await Promise.all(replies.map((reply) => reply.finished()));
+    expect(pictures).toHaveLength(LOAD_POLICY.parallel);
+    await lost.evaluate((ext) => ext.restoreContext());
+    await runPlaying(page);
+    expect((await furyState(page)).checkpoint).toEqual(run);
+    expect(pictures.length).toBeGreaterThan(100);
+    expect(new Set(pictures).size).toBe(pictures.length);
+    const loaded = await pictureBytes(page);
+    expect(loaded.charged).toBeLessThanOrEqual(loaded.cap);
+    expect(loaded.bytes).toBe(loaded.charged);
+  } finally {
+    release();
+  }
 });

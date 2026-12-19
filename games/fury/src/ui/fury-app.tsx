@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { signal } from '../../../../packages/core/src/index';
 import type { Host, Run } from '../../../../packages/host/src/index';
 import {
@@ -206,6 +212,12 @@ function FuryPage({ host }: { host: Host }) {
     host,
     screen.kind === 'title' ? current : null,
   );
+  // Retry needs a new host once both GPU recoveries have failed.
+  const broken = useSyncExternalStore(
+    (notify) => host.render.on('failed', notify),
+    () => host.render.state === 'failed',
+  );
+  if (broken) throw new Error('The renderer could not recover');
   if (!current || !playback) return <main className="fury" />;
   const { audio, save, problem } = current;
   const quit = () => setScreen(TITLE);

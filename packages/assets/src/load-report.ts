@@ -16,8 +16,8 @@ export interface LoadFailure<Id extends string = string> {
 
 /**
  * How a load went: 'loaded' (the owner holds every entry of the group),
- * 'failed' (some entries failed; the rest are held), 'aborted' (the signal
- * or release() stopped it first; entries that loaded before are held) or
+ * 'failed' (some entries failed; the rest are held), 'aborted' (stopped by
+ * a signal, release() or a lost consumer, earlier entries still held) or
  * 'unknown-group' (the catalog has no such group).
  */
 export type LoadOutcome = 'loaded' | 'failed' | 'aborted' | 'unknown-group';

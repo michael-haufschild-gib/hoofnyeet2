@@ -2,6 +2,7 @@ import { FURY_CATALOG, furyMediaPath } from '../media';
 import {
   AssetLoader,
   type LoadReport,
+  type MediaPort,
   webMedia,
 } from '../../../../packages/assets/src/index';
 import type {
@@ -56,7 +57,7 @@ export class FuryAudio {
   private readonly engine: AudioEngine<EngineContext>;
   private readonly haptics: HapticsPort;
   /** Shared with the arena so files compete for one set of six download slots. */
-  readonly files: AssetLoader = new AssetLoader(FURY_CATALOG, webMedia());
+  readonly files: AssetLoader;
   private readonly limit: number;
   private decoding = 0;
   private readonly waiting: (() => void)[] = [];
@@ -74,7 +75,9 @@ export class FuryAudio {
       readonly haptics: HapticsPort;
       readonly deviceClass?: DeviceClass;
     },
+    beforeBitmap?: MediaPort['beforeBitmap'],
   ) {
+    this.files = new AssetLoader(FURY_CATALOG, webMedia(beforeBitmap));
     this.limit = page.deviceClass === 'desktop' ? 4 : 2;
     this.engine = engine;
     this.haptics = page.haptics;

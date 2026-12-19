@@ -94,6 +94,9 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
         measure: (overlap) => measureGpu(budget, this.scopes, overlap),
       },
       o.budget,
+      cpuCopy === 'encoded'
+        ? () => (this.drawable() ? undefined : this.whenDrawable())
+        : undefined,
     );
     this.scopes = new ScopeTree(
       {
@@ -332,6 +335,8 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     await this.bank.restore(renderer, alive);
     if (alive()) await this.scopes.restore(renderer);
     if (!alive()) return;
+    measureGpu(this.o.budget, this.scopes);
+    this.bank.resumeOpenings(renderer);
     checkPatches(renderer);
     const unlinked = unlinkedDuring(renderer.gl, () =>
       renderer.render(this.stage),

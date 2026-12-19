@@ -165,6 +165,27 @@ async function decoded(
   return null;
 }
 
+type Phase = 'network' | 'decode' | 'waiting';
+
+/** A consumer which failed or shut down cannot use a fresh download either. */
+function failedAttempt(
+  error: unknown,
+  signal: AbortSignal,
+  attempts: number,
+  phase: Phase,
+  expired: boolean,
+): Fetched {
+  const reason = expired ? 'timeout' : phase;
+  if (signal.aborted || reason === 'waiting') return ABORTED;
+  return {
+    kind: 'failed',
+    reason,
+    status: 0,
+    attempts,
+    message: messageOf(error),
+  };
+}
+
 /** One attempt under the deadline. */
 async function attempt(
   media: MediaPort,
@@ -182,8 +203,19 @@ async function attempt(
     expired = true;
     work.abort();
   }, LOAD_POLICY.timeoutMs);
-  let phase: 'network' | 'decode' = 'network';
+  const beforeBitmap =
+    entry.kind === 'image' && plan.images === 'bitmap'
+      ? media.beforeBitmap
+      : undefined;
+  let phase: Phase = 'waiting';
   try {
+    // Reserve the loader slot but leave the network idle during an outage.
+    const ready = beforeBitmap?.();
+    if (ready) {
+      await unlessAborted(ready, work.signal, () => undefined);
+      work.signal.throwIfAborted();
+    }
+    phase = 'network';
     // A bad reservation gets the same two fresh attempts as bad network bytes.
     let bytes = attempts === 1 ? plan.bytes : null;
     if (!bytes) {
@@ -200,19 +232,19 @@ async function attempt(
       }
       bytes = new Uint8Array(await response.arrayBuffer());
     }
+    // The consumer can disappear during a download. Keep these bytes
+    // compressed. Recovery uses redecode(), directly on the decoder.
+    phase = 'waiting';
+    const waiting = beforeBitmap?.();
+    if (waiting) {
+      await unlessAborted(waiting, work.signal, () => undefined);
+      work.signal.throwIfAborted();
+    }
     phase = 'decode';
     const bitmap = await decoded(media, entry, bytes, work.signal, plan.images);
     return { kind: 'ok', bytes, bitmap };
   } catch (error) {
-    if (signal.aborted) return ABORTED;
-    const reason = expired ? 'timeout' : phase;
-    return {
-      kind: 'failed',
-      reason,
-      status: 0,
-      attempts,
-      message: messageOf(error),
-    };
+    return failedAttempt(error, signal, attempts, phase, expired);
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);

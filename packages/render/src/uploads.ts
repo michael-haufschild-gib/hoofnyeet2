@@ -24,6 +24,8 @@ export const UPLOAD_POLICY = Object.freeze({
 
 /** How a group's pictures reach the GPU. */
 export interface UploadQueue<G extends string> {
+  /** Hold fresh phone bitmaps during a context loss. Existing uploads restore first. */
+  readonly beforeBitmap?: () => Promise<void> | undefined;
   /**
    * Register a loose picture under a loader. Phones upload and close it as
    * it arrives. During a crossfade allow for two stages and their first draws.
@@ -95,6 +97,7 @@ export class Uploads<
   Id extends string,
   G extends string,
 > implements UploadQueue<G> {
+  readonly beforeBitmap: UploadQueue<G>['beforeBitmap'];
   private readonly bank: PictureBank<Id, G>;
   private readonly host: UploadHost;
   private readonly budget: MemoryBudget;
@@ -107,7 +110,9 @@ export class Uploads<
     bank: PictureBank<Id, G>,
     host: UploadHost,
     budget: MemoryBudget,
+    beforeBitmap?: UploadQueue<G>['beforeBitmap'],
   ) {
+    this.beforeBitmap = beforeBitmap;
     this.bank = bank;
     this.host = host;
     this.budget = budget;
@@ -120,9 +125,9 @@ export class Uploads<
     overlap,
   ) => {
     this.bank.trackPicture(texture, url, files);
-    if (!this.host.drawable()) return;
-    this.host.measure(overlap);
-    this.bank.prime(texture, this.host.renderer(), overlap);
+    const renderer = this.host.drawable() ? this.host.renderer() : null;
+    if (renderer) this.host.measure(overlap);
+    this.bank.prime(texture, renderer, overlap ?? 'opening');
   };
 
   get pendingBytes(): number {

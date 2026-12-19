@@ -158,7 +158,11 @@ export function startFury(
 
 /** The page's sound on `host`'s audio engine: one per page, for every run it plays. */
 export function furyAudio(host: Host): FuryAudio {
-  return new FuryAudio(host.audio, host.platform);
+  return new FuryAudio(
+    host.audio,
+    host.platform,
+    host.render.uploads.beforeBitmap,
+  );
 }
 
 /** The page's host for Fury in `container`, over `platform` (webPlatform of it). */

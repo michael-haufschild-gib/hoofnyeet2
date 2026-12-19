@@ -11,6 +11,8 @@ export interface MediaPort {
    * AbortError once `signal` aborts, the body read included.
    */
   fetch(url: string, signal: AbortSignal): Promise<Response>;
+  /** A fresh bitmap waits while its consumer is unavailable. Rejection cancels it. Restores bypass this wait. */
+  readonly beforeBitmap?: () => Promise<void> | undefined;
   /** Decodes a picture from its encoded bytes; rejects on bytes the page cannot decode. */
   decodeImage(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
   /**
@@ -33,8 +35,9 @@ export interface MediaPort {
  * colour conversion and premultiplication (as Pixi decodes), and FontFace
  * added to document.fonts.
  */
-export function webMedia(): MediaPort {
+export function webMedia(beforeBitmap?: MediaPort['beforeBitmap']): MediaPort {
   return {
+    beforeBitmap,
     fetch: (url, signal) => fetch(url, { signal }),
     decodeImage: (bytes) => createImageBitmap(new Blob([bytes])),
     addFont: async (family, weight, bytes, signal) => {

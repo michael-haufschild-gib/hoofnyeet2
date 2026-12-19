@@ -88,6 +88,8 @@ extensions.add({
 
 type Files = Pick<AssetLoader, 'bitmap' | 'encoded' | 'redecode'>;
 
+type Opening = 'opening' | 'crossfade';
+
 interface LoosePicture {
   readonly url: MediaPath;
   readonly files: Files;
@@ -95,6 +97,7 @@ interface LoosePicture {
   readonly source: FileImage;
   readonly pixels: number;
   readonly encoded: number;
+  pending?: Opening;
 }
 
 const FILES = 'render:files';
@@ -265,17 +268,29 @@ export class PictureBank<Id extends string, G extends string> {
   }
 
   /** Under the loader, close each phone decode before later files can pile up. */
-  prime(texture: Texture, renderer: WebGLRenderer, overlap?: 'crossfade') {
+  prime(texture: Texture, renderer: WebGLRenderer | null, mode: Opening) {
     const source = texture.source;
     if (!(source instanceof FileImage) || !source.uploaded) return;
     const file = this.loose.get(source);
     if (!file) return;
+    file.pending = renderer ? undefined : mode;
+    if (!renderer) return;
     const limit = this.budget.caps.gpu;
     const used = this.budget.used('gpu');
-    const bill = overlap
-      ? Math.max(this.gpu + CROSSFADE_RESERVE, used + DRAW_RESERVE)
-      : used;
+    const bill =
+      mode === 'crossfade'
+        ? Math.max(this.gpu + CROSSFADE_RESERVE, used + DRAW_RESERVE)
+        : used;
     if (bill + file.pixels <= limit) renderer.texture.initSource(source);
+  }
+
+  /** A preview or a decode already in flight can arrive even while owners restore. */
+  resumeOpenings(renderer: WebGLRenderer): void {
+    for (const file of this.loose.values()) {
+      if (!file.pending) continue;
+      if (renderer.gl.isContextLost()) return;
+      this.prime(file.texture, renderer, file.pending);
+    }
   }
 
   /** The stable texture of picture `id`; throws an [AGENT FIX] Error for an id that is no picture. */

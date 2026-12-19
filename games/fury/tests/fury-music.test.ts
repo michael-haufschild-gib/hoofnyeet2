@@ -5,13 +5,19 @@ import {
   createAudioClock,
   musicLead,
 } from '../../../packages/audio/src/index';
-import { createBudget, DEVICE_BUDGETS } from '../../../packages/core/src/index';
+import {
+  createBudget,
+  DEVICE_BUDGETS,
+  Runner,
+} from '../../../packages/core/src/index';
 import {
   FakeAudioContext,
   FakeFrames,
   FakeHaptics,
 } from '../../../packages/testkit/src/index';
 import { FuryAudio } from '../src/audio/audio';
+import { furySim } from '../src/sim/def';
+import type { FuryEvent } from '../src/sim/types/types';
 import { FURY_TRACKS } from '../src/audio/music';
 
 const FARM = FURY_TRACKS.farm;
@@ -174,4 +180,131 @@ void test('a 15 ms loading hold between songs leaves the next first beat on the 
   playFor(p, 1);
   assert.equal(p.context.started.length, 2);
   assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - downbeat) < 0.001);
+});
+
+async function lossReport(recording: number | null = DECODED.gapless) {
+  const p = await page(recording);
+  const { audio, host, frames } = p;
+  const { music } = audio;
+  const events: FuryEvent[] = [];
+  const s = furySim.create({ seed: 11 }, events);
+  const runner = new Runner(furySim, s, { clock: host, stall: 'play-on' });
+  audio.setMix({ music: true, effects: false });
+  music.restart();
+  for (const ev of events)
+    if (ev.type === 'music') music.cue(ev.track, ev.rate, ev.zero);
+  music.begin();
+  host.rebase(0);
+  const frame = (ms: number) => {
+    frames.frame(frames.ms + ms);
+    const { ctx, stall } = runner.frame((_tick, _events, _state, inFrame) => {
+      if (inFrame === 0) music.mark();
+    });
+    music.follow(Math.max(ctx.renderTime, ctx.tick / ctx.hz), s.phase);
+    return stall;
+  };
+  for (let i = 0; i < 600; i++) frame(1000 / 60);
+  assert.equal(s.phase, 'dead');
+  return { p, s, frame };
+}
+
+void test('music on the idle death report runs through three dropped display frames and two wraps without replaying any part of the song', async () => {
+  const { p, s, frame } = await lossReport();
+  const { context, host } = p;
+  const frozen = s.step;
+  const song = track(p).source;
+  assert.equal(context.started.length, 1);
+  for (const gap of [460, 700, 520]) {
+    for (let i = 0; i < 600; i++) frame(1000 / 30);
+    assert.equal(frame(gap), 'rebased');
+  }
+  assert.equal(s.step, frozen);
+  assert.deepEqual(
+    context.started.map((v) => [v.startAt, v.stopAt]),
+    [[song.startAt, null]],
+  );
+  p.engine.stop();
+  levelStart(p, 1);
+  assert.equal(context.started.length, 2);
+  assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+  host.dispose();
+  await p.engine.dispose();
+});
+
+void test('a missing output timestamp for one display frame leaves the idle report on the same recording', async () => {
+  const { p, frame } = await lossReport();
+  const { context, host } = p;
+  context.baseLatency = 0.032;
+  context.timestamps = 'zero';
+  frame(1000 / 60);
+  context.timestamps = 'live';
+  frame(1000 / 60);
+  assert.equal(context.started.length, 1);
+  assert.equal(track(p).source.stopAt, null);
+  host.dispose();
+  await p.engine.dispose();
+});
+
+void test('a late decode after the pony dies still joins the song once, then plays on through a skipped frame', async () => {
+  const { p, frame } = await lossReport(null);
+  assert.equal(p.context.started.length, 0);
+  assert.equal((await p.decode(DECODED.gapless)).ok, true);
+  frame(1000 / 60);
+  const join = track(p);
+  const expected = p.host.now() + p.host.latencyS - ZERO;
+  assert.ok(Math.abs(join.offset - expected) < 1 / furySim.hz);
+  assert.equal(frame(540), 'rebased');
+  assert.equal(p.context.started.length, 1);
+  assert.equal(join.source.stopAt, null);
+  p.host.dispose();
+  await p.engine.dispose();
+});
+
+async function missingStamp() {
+  const p = await page(DECODED.gapless);
+  levelStart(p, 1);
+  playFor(p, 1);
+  p.context.baseLatency = 0.032;
+  p.context.timestamps = 'zero';
+  return p;
+}
+
+async function checkUnbroken(p: Page) {
+  playFor(p, 0.5);
+  assert.equal(p.context.started.length, 1);
+  assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+  p.host.dispose();
+  await p.engine.dispose();
+}
+
+void test('a live fight keeps one loop when one missing timestamp would move its beat out and immediately back', async () => {
+  const p = await missingStamp();
+  playFor(p, 1 / 60);
+  assert.equal(track(p).source.stopAt, null);
+  p.context.timestamps = 'live';
+  await checkUnbroken(p);
+});
+
+void test('one slow first tick in combat cannot replace its track twice while the host stays on time', async () => {
+  const p = await page(DECODED.gapless);
+  levelStart(p, 1);
+  playFor(p, 1);
+  p.frames.frame();
+  const hostS = p.host.now();
+  p.frames.frame(p.frames.ms + 32);
+  p.audio.music.mark();
+  p.audio.music.follow(hostS);
+  assert.ok(Math.abs((p.audio.music.drift ?? 0) - 0.032) < 0.001);
+  await checkUnbroken(p);
+});
+
+void test('a persistent 32 ms music offset in combat corrects once by the second frame and stays on beat', async () => {
+  const p = await missingStamp();
+  playFor(p, 2 / 60);
+  assert.equal(p.context.started.length, 2);
+  assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+  playFor(p, 1);
+  assert.equal(p.context.started.length, 2);
+  p.host.dispose();
+  await p.engine.dispose();
 });

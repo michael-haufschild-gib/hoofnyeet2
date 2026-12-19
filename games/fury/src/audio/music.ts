@@ -8,6 +8,7 @@ import {
 } from '../../../../packages/audio/src/index';
 import type { FramePort } from '../../../../packages/core/src/index';
 import { TITLE_TRACK, type TrackId } from '../sim/chart/music';
+import type { Phase } from '../sim/types/types';
 
 /** What tooling/assets/mp3.mjs reads from every level and boss loop in public/audio: 30 s at 44.1 kHz. */
 const LOOP = {
@@ -42,6 +43,16 @@ export const FURY_TRACKS: Readonly<Record<TrackId, MusicMeta<TrackId>>> = {
 const CLOCK_SLACK_S = 0.02;
 /** Seconds the music may stand off the sim's beat before it is started again where it should be. */
 const MUSIC_SLACK_S = 0.015;
+
+// A late first tick or a missing output timestamp can move the estimate
+// out and straight back. Confirm small slips for one frame, once in the
+// same direction. Bigger jumps follow the host immediately, as on a skip.
+function offBeat(offset: number, previous: number) {
+  if (Math.abs(offset) <= MUSIC_SLACK_S) return false;
+  return (
+    Math.abs(offset) >= 0.05 || Math.sign(offset) * previous > MUSIC_SLACK_S
+  );
+}
 
 /** A track as the sim last cued it: beat 1 heard at sim time `zero`. */
 interface Cued {
@@ -82,7 +93,7 @@ export class FuryMusic {
   /**
    * Seconds the music was ahead of the run at the last running frame
    * (follow), before it was put back; null before the level's first, or
-   * with no track sounding.
+   * with no track sounding, or on the untimed death report.
    */
   get drift(): number | null {
     return this.seen;
@@ -125,11 +136,18 @@ export class FuryMusic {
     this.marked = this.clock.now();
   }
 
-  /** A running frame at host sim time `hostS`: puts the clock and the track back on it when they have parted from it. */
-  follow(hostS: number): void {
+  /** A live fight follows host time. Once the pony dies the surviving track has no more beats to meet. */
+  follow(hostS: number, phase?: Phase): void {
     if (this.phase === 'starting') return;
     const heard = this.marked ?? this.clock.now();
     this.marked = null;
+    // Runner ticks can skip or rebase under the report. Keep the loop free
+    // there, but still join a late decode or a freshly unlocked device once.
+    if (phase === 'dead' && this.planned !== null) {
+      this.seen = null;
+      return;
+    }
+    const previous = this.seen ?? 0;
     const ahead = heard - hostS;
     const planned = this.planned;
     this.seen =
@@ -139,7 +157,7 @@ export class FuryMusic {
     const slack = this.cued === null ? 0 : CLOCK_SLACK_S;
     if (Math.abs(ahead) > slack) this.clock.rebase(this.clock.now() - ahead);
     if (planned === null) this.start('music');
-    else if (Math.abs(this.clock.device(0) - planned) > MUSIC_SLACK_S)
+    else if (offBeat(this.clock.device(0) - planned, previous))
       this.start('reseek');
   }
 

@@ -77,9 +77,12 @@ export class FuryScene implements Presenter<Drawn> {
   }
 
   frame(s: DeepReadonly<FuryState>, f: FrameInfo): void {
-    // Render time stops with the sim's when the pony dies; the ticks go on, and so does the music.
+    // After a death only a late join still needs the advancing tick time.
     if (this.follows && !f.paused)
-      this.kit.audio.music.follow(Math.max(f.renderTime, f.tick / f.hz));
+      this.kit.audio.music.follow(
+        Math.max(f.renderTime, f.tick / f.hz),
+        s.phase,
+      );
     const live = liveFury(s);
     if (!f.paused && live.phase === 'travel') this.backdrop(live, f.hz);
     // The first intro frame has its own binds. Offer one spare sheet on later quiet frames.

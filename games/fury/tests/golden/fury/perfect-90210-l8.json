@@ -2,50 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 42,
+    "rules": 43,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 42,
-      "from": 41,
-      "reason": "Let each piggybank make a clean out-and-back. Keep the juggle, queued hoof and full payout through the bell and knockout without advancing escort spawns.",
-      "summary": {
-        "coins": [675, 669],
-        "end": [35128, 34065],
-        "levelSeconds": [
-          [
-            26.258333333333333, 29.375, 23.883333333333333, 31.558333333333334,
-            31.95, 35.35, 42.13333333333333, 30.225
-          ],
-          [
-            26.258333333333333, 22.783333333333335, 25.975, 22.875,
-            32.63333333333333, 37.825, 40.9, 32.625
-          ]
-        ],
-        "score": [1030140, 1048130]
-      },
+      "rules": 43,
+      "from": 42,
+      "reason": "Judge simultaneous taps against the same recovery and protect Dung Fu misses on the launch tick without spending a second charge.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 41,
+        "baselineRules": 42,
         "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 7,
-            "mean": 0.925,
-            "lo": 0.93,
-            "hi": 0.985
-          },
-          {
-            "skill": "masher",
-            "level": 8,
-            "mean": 0.895,
-            "lo": 0.905,
-            "hi": 0.97
-          }
-        ]
+        "outside": []
       }
     }
   },

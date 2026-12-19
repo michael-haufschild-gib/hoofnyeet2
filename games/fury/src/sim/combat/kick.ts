@@ -217,10 +217,10 @@ const SETTLE = 0.3;
  * Spare eyes: a tap thrown a moment early is held until its victim has walked
  * into reach. True when the tap was held instead of judged.
  */
-function bide(s: FuryState, side: Side) {
+function bide(s: FuryState, side: Side, previousKickAt: number) {
   const patience = s.mods.patience;
   if (patience <= 0 || rampage(s)) return false;
-  if (s.time - s.pony.lastKick.at < SETTLE) return false;
+  if (s.time - previousKickAt < SETTLE) return false;
   const reach = REACH * s.mods.reach;
   let soonest = patience + STEP;
   for (const e of s.enemies) {
@@ -353,10 +353,15 @@ function tapWhileLocked(s: FuryState, side: Side, free: boolean) {
 }
 
 /** Turn on the actual press, even when this leg needs another beat to fire. */
-export function resolveTap(s: FuryState, side: Side) {
+export function resolveTap(
+  s: FuryState,
+  side: Side,
+  previousKickAt = s.pony.lastKick.at,
+  covered = s.meter.special?.id === 'dung',
+) {
   s.pony.aim = side;
   s.pony.aimedAt = s.time;
-  swing(s, side);
+  swing(s, side, previousKickAt, covered);
 }
 
 function autoShot(s: FuryState, side: Side, waiting?: WaitingKick) {
@@ -372,9 +377,14 @@ function autoShot(s: FuryState, side: Side, waiting?: WaitingKick) {
 }
 
 /** A busy leg waits briefly. Spare Eyes can hold a tap for its victim only once. */
-function swing(s: FuryState, side: Side, waiting?: WaitingKick) {
+function swing(
+  s: FuryState,
+  side: Side,
+  previousKickAt: number,
+  free: boolean,
+  waiting?: WaitingKick,
+) {
   const pony = s.pony;
-  const free = waiting?.free ?? s.meter.special?.id === 'dung';
   if (s.time < pony.locks[side]) {
     tapWhileLocked(s, side, free);
     return;
@@ -385,7 +395,8 @@ function swing(s: FuryState, side: Side, waiting?: WaitingKick) {
   if (autoShot(s, side, waiting)) return;
   const first = nearest(s, side);
   if (first) connect(s, side, first);
-  else if (free || waiting?.bided || !bide(s, side)) whiff(s, side, free);
+  else if (free || waiting?.bided || !bide(s, side, previousKickAt))
+    whiff(s, side, free);
 }
 
 /** Both legs, in the order a waiting tap on each is released. */
@@ -398,6 +409,8 @@ export function releaseWaitingTaps(s: FuryState) {
     const queued = pony.queued[side];
     if (!queued || s.time < pony.locks[side]) continue;
     pony.queued[side] = null;
-    if (s.time <= queued.until) swing(s, side, queued);
+    if (s.time > queued.until) continue;
+    const free = queued.free ?? s.meter.special?.id === 'dung';
+    swing(s, side, pony.lastKick.at, free, queued);
   }
 }

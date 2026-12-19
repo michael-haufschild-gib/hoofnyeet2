@@ -204,3 +204,48 @@ void test('without a kick Dung Fu catches a charge inside its fists and bats an 
     assert.equal(s.meter.special?.caught.length, 1);
   }
 });
+
+void test('a paid Dung Fu press protects a following empty hoof on its very first tick and the next tap connects', () => {
+  for (const taps of [['R'], ['L', 'R'], ['R', 'L']] as const) {
+    const s = ready();
+    s.tally.combo = 11;
+    const cast = playButtons(s, 'S', ...taps, 'S');
+    assert.deepEqual(
+      cast.filter((ev) => ev.type === 'special'),
+      [{ type: 'special', stage: 'fire', id: 'dung' }],
+    );
+    assert.equal(s.tally.combo, 11);
+    assert.equal(s.tally.whiffs, 0);
+    assert.deepEqual(s.pony.locks, { '-1': 0, 1: 0 });
+    assert.equal(s.pony.aim, taps.at(-1) === 'L' ? -1 : 1);
+    assert.equal(cast.filter((e) => e.type === 'kick').length, taps.length);
+    until(s, 7);
+    const next = marchingSheep(s, s.time, 1);
+    const hit = playButtons(s, 'R').find((e) => e.type === 'hit');
+    assert.equal(hit?.uid, next.uid);
+    assert.equal(hit?.source, undefined);
+    assert.equal(s.tally.combo, 12);
+    assert.equal(s.pony.queued[1], null);
+    assert.deepEqual(s.tally.lastSpecial, { atHit: 10, uses: 2 });
+  }
+});
+
+void test('an earlier miss, a short charge and an Assquake still charge the normal miss on the launch tick', () => {
+  const late = ready();
+  playButtons(late, 'L', 'S', 'R');
+  assert.equal(late.meter.special?.id, 'dung');
+  assert.equal(late.tally.whiffs, 1);
+  assert.ok(late.pony.locks[-1] > late.time);
+  assert.equal(late.pony.locks[1], 0);
+  const short = ready();
+  short.tally.hits--;
+  playButtons(short, 'S', 'R');
+  assert.equal(short.meter.special, undefined);
+  assert.equal(short.tally.whiffs, 1);
+  assert.ok(short.pony.locks[1] > short.time);
+  const quake = ready(0);
+  playButtons(quake, 'S', 'R');
+  assert.equal(quake.meter.special?.id, 'quake');
+  assert.equal(quake.tally.whiffs, 1);
+  assert.ok(quake.pony.locks[1] > quake.time);
+});

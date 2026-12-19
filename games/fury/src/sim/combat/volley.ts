@@ -1,7 +1,7 @@
 import { stepGadgets } from '../gear/gadgets';
 import type { FuryState } from '../types/types';
 import { stepContacts } from './contact';
-import { specialReady } from './charge';
+import { nextSpecial, specialReady } from './charge';
 import {
   primeDetonation,
   launchDetonation,
@@ -30,9 +30,15 @@ function drainInbox(s: FuryState) {
   // Check the bank in input order, but let both hooves resolve the last
   // target before a provisional cast can alter a grade or strip a tin hat.
   let reserved: number | undefined;
+  let covered = s.meter.special?.id === 'dung';
+  // Spare Eyes judges both fresh presses against the same recovery.
+  const previousKickAt = s.pony.lastKick.at;
   for (const button of s.inbox) {
-    if (button !== 'S') resolveTap(s, button);
-    else if (reserved === undefined && specialReady(s)) reserved = s.tally.hits;
+    if (button !== 'S') resolveTap(s, button, previousKickAt, covered);
+    else if (reserved === undefined && specialReady(s)) {
+      reserved = s.tally.hits;
+      covered = nextSpecial(s) === 'dung';
+    }
   }
   s.inbox.length = 0;
   if (reserved !== undefined) fireSpecial(s, reserved);

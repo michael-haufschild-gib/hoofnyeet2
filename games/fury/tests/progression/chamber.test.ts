@@ -152,3 +152,40 @@ void test('the final bank gets a normal juggle without emptying the AUTO meter o
   assert.equal(s.meter.used, 0);
   assert.equal(s.meter.sweep.until, 0);
 });
+
+void test('simultaneous left and right kicks give Spare Eyes the same early catch in either order', () => {
+  for (const pair of [
+    ['L', 'R'],
+    ['R', 'L'],
+  ] as const) {
+    for (const side of [-1, 1] as const) {
+      const s = createFury({ seed: 11, perks: ['eyes'] });
+      s.phase = 'wave';
+      const early = marchingSheep(s, 0.32, side);
+      const due = marchingSheep(s, 0, side === 1 ? -1 : 1);
+      const now = playButtons(s, ...pair);
+      assert.equal(s.pony.aim, pair[1] === 'R' ? 1 : -1);
+      assert.equal(now.find((e) => e.type === 'hit')?.uid, due.uid);
+      assert.equal(s.pony.queued[side]?.bided, true);
+      assert.equal(s.tally.whiffs, 0);
+      while (s.step < 19) playButtons(s);
+      assert.equal(s.tally.hits, 1);
+      const later = playButtons(s);
+      assert.equal(later.find((e) => e.type === 'hit')?.uid, early.uid);
+      assert.equal(s.pony.queued[side], null);
+      assert.equal(s.tally.hits, 2);
+    }
+  }
+});
+
+void test('a previous tick still puts Spare Eyes into recovery when the other leg just connected', () => {
+  const s = createFury({ seed: 11, perks: ['eyes'] });
+  s.phase = 'wave';
+  marchingSheep(s, 0.32, -1);
+  marchingSheep(s, 0, 1);
+  playButtons(s, 'R');
+  playButtons(s, 'L');
+  assert.equal(s.pony.queued[-1], null);
+  assert.equal(s.tally.hits, 1);
+  assert.equal(s.tally.whiffs, 1);
+});

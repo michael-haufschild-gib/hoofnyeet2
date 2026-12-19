@@ -315,27 +315,6 @@ export function composeWave(
   return packed;
 }
 
-/** The first wave of a first run: four patient sheep, then two that bite. */
-export function composeTutorial(realm: RealmDef, grid: Grid, start: number) {
-  const sides: Side[] = [-1, 1, -1, 1, -1, 1];
-  return sides.map((side, index): Note => {
-    const actor = realm.cast.grunt[index % realm.cast.grunt.length] ?? 'sheep';
-    return {
-      at: start + index * 4 * grid.beat,
-      side,
-      kind: 'grunt',
-      actor,
-      v: 150,
-      hp: 1,
-      flips: 0,
-      ammo: 0,
-      cloak: false,
-      wait: index < 4,
-      size: 1,
-    };
-  });
-}
-
 /**
  * Slides a freshly composed chart forward by whole beats until every
  * attacker has time to walk in from SPAWN at its full speed, then hurries

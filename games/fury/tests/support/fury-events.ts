@@ -5,6 +5,7 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   spawn: true,
   kick: true,
   hit: true,
+  bowled: true,
   kill: true,
   scatter: true,
   stage: true,

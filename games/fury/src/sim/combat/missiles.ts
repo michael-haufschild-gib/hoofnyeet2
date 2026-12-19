@@ -49,6 +49,20 @@ function impact(s: FuryState, m: Missile, e: Enemy, cause: Cause) {
   return pressDamage(s, m, e) + (charged ? 1 : 0);
 }
 
+function collision(s: FuryState, m: Missile, e: Enemy, cause: Cause) {
+  if (cause !== 'drive' || m.actor === 'gutterBall') return;
+  const { uid, side, x, y } = e;
+  s.events.push({
+    type: 'bowled',
+    source: m.uid,
+    uid,
+    side,
+    x,
+    y,
+    chain: m.chain,
+  });
+}
+
 /** Knocks one attacker down with a line drive. A boss stops the body dead. */
 function bowl(s: FuryState, m: Missile, e: Enemy) {
   if (e.kind === 'boss') {
@@ -60,6 +74,7 @@ function bowl(s: FuryState, m: Missile, e: Enemy) {
   if (!damage) return;
   m.chain += 1;
   m.pierce -= 1;
+  collision(s, m, e, cause);
   if (e.kind === 'bomber') {
     slay(s, e, cause, 'perfect', m.chain);
     const crew = cause === 'gas' || cause === 'gadget';

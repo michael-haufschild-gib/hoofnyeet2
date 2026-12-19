@@ -2,12 +2,12 @@ import { bossAct } from './content/bosses';
 import { dmath } from '../../../../packages/core/src/index';
 import { PERCH, purge } from './combat/blast';
 import {
-  composeTutorial,
   composeWave,
   entryTime,
   scheduleChart,
   THROW_FROM,
 } from './chart/compose';
+import { firstFitting, openingChart } from './chart/opening';
 import { ringHeal } from './combat/contact';
 import { resolveCombat } from './combat/volley';
 import { castResidents } from './chart/residents';
@@ -101,8 +101,9 @@ function startWave(s: FuryState) {
   const start = nextBeat(s.grid, s.time);
   const level = furyLevel(s);
   s.pony.helmet = s.mods.helmet && !overtime(s.route, s.stop);
-  if (s.tutorial && level === 0) {
-    scheduleChart(s, composeTutorial(realm, s.grid, start));
+  const opening = openingChart(s, start);
+  if (opening) {
+    scheduleChart(s, opening);
   } else {
     const bonus = s.wave === 1 && s.stop % 2 === 1;
     const roll = draws(s.seed, 'fury:wave', level);
@@ -290,7 +291,7 @@ export function rerollPerks(s: FuryState) {
 function stepClear(s: FuryState) {
   if (!phaseOver(s, PHASE_TIME.clear)) return;
   s.rerolls = 0;
-  s.offer = perkOffer(s.perks, offerRoll(s), s.mods.choices);
+  s.offer = firstFitting(s) ?? perkOffer(s.perks, offerRoll(s), s.mods.choices);
   if (s.offer.length === 0) enter(s, 'travel');
   else enter(s, 'pick');
 }

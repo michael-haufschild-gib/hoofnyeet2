@@ -306,6 +306,7 @@ export type FuryEvent =
   | { type: 'bees'; uid: number; side: Side }
   | { type: 'piano'; side: Side }
   | { type: 'launch'; uid: number; kind: Missile['kind']; side: Side }
+  | (ImpactSite & { type: 'bowled'; source: number; chain: number })
   | { type: 'music'; track: TrackId | null; rate: number; zero: number }
   | { type: 'wave'; wave: number; boss: boolean }
   | { type: 'dead'; actor: ActorId };

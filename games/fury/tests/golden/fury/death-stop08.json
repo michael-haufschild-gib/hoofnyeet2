@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 27,
+    "rules": 28,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 27,
-      "from": 26,
-      "reason": "Turn the first ordinary kill on each side of a special into a drive that can hit two more targets. Keep one paid release and the same five connected kicks.",
+      "rules": 28,
+      "from": 27,
+      "reason": "Teach both legs and the five-hit bank in the first fight. Give the first perk choice a matching crowd to use it on and introduce armoured and throwing enemies in stages.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 26,
+        "baselineRules": 27,
         "rows": 72,
         "outside": []
       }
@@ -85,12 +85,12 @@
     [240, "f3844d5c67477dfc", "565dfe7d3bfc7e9c"],
     [360, "957edd816f381c36", "6dff3e60dec4ae74"],
     [480, "59fd8164d0ab9a9c", "e8ff199189e0e8ba"],
-    [600, "3ea9a227c4c52ca0", "24156db60548a828"],
-    [720, "07fb27ada18d1776", "67f15ebece2bc4c8"],
-    [840, "b55f00b6651ff418", "bc2cc62e637e4be8"],
-    [960, "7365d631c833f6fe", "48b59e4fc4bd406c"],
-    [1080, "f3243207d0a7fcde", "e4ec821052f1b884"],
-    [1200, "3f030b10256136e4", "48af4579d09da0e6"],
+    [600, "3ea9a227c4c52ca0", "dddc1a67244e87fa"],
+    [720, "07fb27ada18d1776", "1ae4f971be444a2c"],
+    [840, "b55f00b6651ff418", "193221143fe6e41c"],
+    [960, "7365d631c833f6fe", "a3462760f301d9e4"],
+    [1080, "f3243207d0a7fcde", "9035e544af98316c"],
+    [1200, "3f030b10256136e4", "e86148d3a08d2ff2"],
     [1320, "a562d26598f4281e", "d1dca209a35de324"],
     [1440, "7e861ec21ccdd710", "0425afac3876e81c"],
     [1560, "d3e9b3067897f47c", "4c35748f52bc903e"],

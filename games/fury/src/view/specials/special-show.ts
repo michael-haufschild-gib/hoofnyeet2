@@ -168,7 +168,8 @@ export class SpecialShow {
     this.guard.pose(s, tick, show.pony.bodyX, show.pony.bodyY, this.taps);
     this.aftermath.seek(tick, show.stage.layout.span, move, live);
     this.atomic.pose(show, s, tick);
-    if (move) this.perform(show, move, tick, fresh);
+    const act = move && this.perform(show, move, tick, fresh);
+    if (act && s.phase === 'clear') show.stage.finishSpecial(act);
     const collision = show.front.pose(
       Math.max(tick * STEP, show.cast.impactClock),
       this.rotor,
@@ -235,7 +236,7 @@ export class SpecialShow {
       show.gore.spray(0, -174, 0x97340f, 18, 0, 0.74);
       show.gore.spray(0, -174, 0xffce34, 8, 0, 0.54);
     }
-    this.duel.pose(
+    return this.duel.pose(
       t,
       reach,
       show.stage.layout.span,

@@ -104,9 +104,9 @@ export class Stunts {
     }
   }
 
-  /** Advances every set piece and removes the finished ones. */
-  update(dt: number) {
-    this.acts.update(dt);
+  /** Keep the first contact frame, then catch up to the judges if physics caps a long frame. */
+  update(dt: number, curtain = dt) {
+    this.acts.update(Math.max(dt, curtain));
   }
 
   /** Strikes the set between levels. */

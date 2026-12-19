@@ -8,7 +8,9 @@ import { Litter } from '../../src/view/arena/litter';
 import { costumePath } from '../../src/view/players/program';
 import type { Show } from '../../src/view/show';
 import { SpecialShow } from '../../src/view/specials/special-show';
+import type { FuryArt } from '../../src/view/art';
 import type { FuryStage } from '../../src/view/stage';
+import { knockoutStage } from './knockout';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { theatre } from '../support/theatre';
@@ -29,6 +31,15 @@ function bill(t: TestContext, uses = GAVEL) {
     layout: standsLayout(320, 568),
     shake() {},
   } as unknown as FuryStage;
+  t.after(() => {
+    for (const layer of Object.values(layers))
+      layer.destroy({ children: true, context: true });
+  });
+  return company(stage, art, uses);
+}
+
+function company(stage: FuryStage, art: FuryArt, uses: number) {
+  const { decor } = stage;
   const sounds: string[] = [];
   const show = {
     stage,
@@ -48,10 +59,6 @@ function bill(t: TestContext, uses = GAVEL) {
   };
   const judges = () => decor.getChildByLabel('gavelanche');
   const load = () => art.load(costumePath('gavel'));
-  t.after(() => {
-    for (const layer of Object.values(layers))
-      layer.destroy({ children: true, context: true });
-  });
   return { s, decor, judges, draw, play, sounds, load, art };
 }
 
@@ -158,4 +165,41 @@ void test('a late gavel plays one accent on arrival and a refund reuses its judg
   assert.equal(pair?.visible, true);
   for (let i = 0; i < 36; i++) play();
   assert.deepEqual(sounds, ['bench-slam', 'bench-slam', 'bench-slam']);
+});
+
+void test('late gavels finish on the sky and return behind newer props when a rail guest leaves', async (t) => {
+  const { stage, art } = await knockoutStage(t, false);
+  const { s, decor, draw, play, load, sounds } = company(stage, art, GAVEL);
+  const advance = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) playButtons(s);
+    draw();
+    stage.frame(ticks / 120, 0);
+  };
+  const before = decor.addChild(new Litter().view);
+  marchingSheep(s, 10, -1);
+  play('S');
+  assert.equal(s.meter.special?.id, 'gavel');
+  s.phase = 'clear';
+  stage.closeUp(114, -86, s.stop);
+  advance(20);
+  assert.equal(stage.scene.visible, false);
+  assert.equal(stage.world.getChildByLabel('gavelanche'), null);
+  await load();
+  advance(20);
+  const judges = stage.world.getChildByLabel('gavelanche');
+  if (!judges) throw new Error('Judges hidden behind the knockout');
+  assert.equal(
+    stage.world.getChildIndex(judges) + 1,
+    stage.world.getChildIndex(stage.actors),
+  );
+  const later = decor.addChild(new Litter().view);
+  before.destroy();
+  advance(0);
+  advance(52);
+  advance(37);
+  advance(21);
+  assert.deepEqual(sounds, ['bench-slam', 'bench-slam', 'bench-slam']);
+  assert.equal(judges.visible, false);
+  assert.equal(decor.getChildIndex(judges) + 1, decor.getChildIndex(later));
+  assert.equal(stage.world.getChildIndex(stage.actors), 0);
 });

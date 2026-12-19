@@ -1,3 +1,7 @@
+import { LEGACY_MAX_DT } from '../../../../packages/host/src/index';
+import { STEP } from '../../src/sim/tuning';
+import { Stunts } from '../../src/view/stunts';
+import { knockoutStage } from './knockout';
 import { curtainDelta } from '../../src/view/stage';
 import { Acts } from '../../src/view/gear/acts';
 import assert from 'node:assert/strict';
@@ -151,4 +155,38 @@ void test('a kill mid-frame at 15 fps bursts on the same frame as tick 60 and a 
   s.phase = 'travel';
   assert.equal(curtainDelta(s, age, 0.05), 0.05);
   purse.destroy({ children: true });
+});
+
+void test('a winning Riverdance at 12 and 15 Hz holds on pause and retires before the judges lift their scores', async (t) => {
+  const { stage, art } = await knockoutStage(t, false);
+  const stunts = new Stunts(art.common('sprites/straightLeg'));
+  stage.decor.addChild(stunts.view);
+  for (const ticks of [8, 10]) {
+    const { s, purse, after } = knockOutJaws();
+    stunts.riverdance(stage.layout.span);
+    const legs = stunts.view.children.slice();
+    const first = legs[0];
+    if (!first) throw new Error('No first stamp');
+    stage.closeUp(114, -86, s.stop);
+    stage.finishTrick(stunts.view);
+    const frame = (elapsed: number, stepped = elapsed) => {
+      after(elapsed);
+      const dt = Math.min(LEGACY_MAX_DT, stepped * STEP);
+      const beat = curtainDelta(s, stage.closingAge, dt);
+      stunts.update(dt, beat);
+      stage.frame(beat, 0);
+    };
+    // The boss fell on the last tick of this frame.
+    frame(0, ticks);
+    assert.equal(Math.round(first.y), -659);
+    for (let i = 0; i < 160; i += ticks) frame(ticks);
+    assert.equal(legs.filter((leg) => leg.y >= -310).length, 8);
+    assert.equal(Math.round(first.alpha * 100), 47);
+    const held = [first.y, first.alpha, stage.closingAge];
+    frame(0);
+    assert.deepEqual([first.y, first.alpha, stage.closingAge], held);
+    for (let i = 160; i < 180; i += ticks) frame(ticks);
+    assert.equal(legs.filter((leg) => leg.destroyed).length, 8);
+    purse.destroy({ children: true });
+  }
 });

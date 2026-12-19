@@ -1,53 +1,15 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { FakeRenderHost } from '../../../../packages/testkit/src/index';
 import { createFury } from '../../src/sim/sim';
 import { FALLOUT_SHEET, SHOE_SHEET } from '../../src/view/pictures';
 import { ChainReaction } from '../../src/view/specials/chain-reaction';
-import { Litter } from '../../src/view/arena/litter';
-import { FuryStage, type StageHost } from '../../src/view/stage';
-import { shaderCanvas } from '../support/shader-canvas';
-import { theatre } from '../support/theatre';
-
-function screen(width: number, height: number) {
-  return {
-    width,
-    height,
-    dpr: 2,
-    safe: { left: 0, top: 0, bottom: 0, right: 0 },
-  };
-}
-
-async function build(t: TestContext, cold: boolean) {
-  shaderCanvas(t);
-  const art = theatre(t);
-  await art.prepareCommon(cold ? createFury({ seed: 11 }) : undefined);
-  const host = Object.assign(new FakeRenderHost(), {
-    stage: new Litter().view,
-    renderer: { background: {}, screen: null },
-  });
-  const stage = new FuryStage(
-    host as unknown as StageHost,
-    screen(320, 568),
-    art,
-  );
-  const find = (name: string) => {
-    const found = stage.fight.getChildByLabel(name, true);
-    if (!found) throw new Error('No ' + name);
-    return found;
-  };
-  const paper = find('torn-sky');
-  t.after(() => {
-    if (!stage.fight.destroyed) stage.dispose();
-    host.dispose();
-    host.stage.destroy({ children: true });
-    assert.equal(paper.destroyed, true);
-  });
-  return { stage, paper, find, art };
-}
+import { Halftime } from '../../src/view/halftime/halftime';
+import { Stunts } from '../../src/view/stunts';
+import type { FuryStage } from '../../src/view/stage';
+import { knockoutScreen, knockoutStage } from './knockout';
 
 async function house(t: TestContext) {
-  const h = await build(t, false);
+  const h = await knockoutStage(t, false);
   const hero = h.find('winged horseshoe');
   t.after(() => assert.equal(hero.destroyed, true));
   return { ...h, hero };
@@ -95,6 +57,72 @@ void test('camera punches and hard shakes never open the victory sky, while a fi
   assert.equal(stage.labels.alpha, 1);
 });
 
+void test('the last Riverdance lands behind the losing boss on the torn sky and retires in its original time', async (t) => {
+  const { stage, art, hero } = await house(t);
+  const s = createFury({ seed: 742 });
+  s.stop = 8;
+  await art.prepareStop(s.route, s.stop);
+  const stunts = new Stunts(art.common('sprites/straightLeg'));
+  const half = new Halftime(stage, art, { play: () => {} });
+  stage.decor.addChild(stunts.view);
+  s.phase = 'boss';
+  s.tape = [-1, 1, -1, 1];
+  half.read(s, [{ type: 'trick', id: 'scissor', side: 1 }]);
+  half.pose(s.time);
+  const cats = stage.decor.getChildByLabel('three kittens');
+  if (!cats) throw new Error('Missing chorus');
+  s.time += 1;
+  s.phase = 'clear';
+  half.read(s, [{ type: 'trick', id: 'riverdance', side: 1 }]);
+  stunts.riverdance(stage.layout.span);
+  const legs = stunts.view.children.slice();
+  stage.closeUp(114, -86, s.stop);
+  stage.finishTrick(stunts.view, half.kittens);
+  const frame = (age: number, dt: number) => {
+    half.pose(s.time + age);
+    stunts.update(dt);
+    stage.frame(dt, 0);
+  };
+  frame(0.3, 0.3);
+  assert.deepEqual([stage.scene.visible, hero.visible], [false, true]);
+  assert.equal(legs.length, 8);
+  assert.deepEqual(
+    legs.map((leg) => leg.y >= -310),
+    [true, true, true, false, false, false, false, false],
+  );
+  const behind = stage.world.children.slice(
+    0,
+    stage.world.getChildIndex(stage.actors),
+  );
+  assert.deepEqual(
+    behind.map((leg) => legs.indexOf(leg)),
+    [0, 1, 2, 3, 4, 5, 6, 7, -1],
+  );
+  assert.equal(behind.at(-1) === cats, true);
+  assert.equal(
+    cats.getChildrenByLabel('crowd surfer', true).filter((f) => f.visible)
+      .length,
+    3,
+  );
+  stage.resize(knockoutScreen(568, 320));
+  frame(0.3, 0);
+  assert.equal(stage.world.children.at(-3) === cats, true);
+  assert.equal(
+    stage.world.getChildIndex(stage.fx) >
+      stage.world.getChildIndex(stage.actors),
+    true,
+  );
+  frame(0.75, 0.45);
+  assert.equal(cats.destroyed, true);
+  assert.equal(legs.filter((leg) => leg.y >= -310).length, 8);
+  frame(1.51, 0.76);
+  assert.equal(legs.filter((leg) => leg.destroyed).length, 8);
+  assert.equal(stage.world.getChildIndex(stage.actors), 0);
+  stunts.scissor();
+  assert.equal(stage.decor.children[0] === stunts.view, true);
+  assert.equal(stunts.view.children.length, 2);
+});
+
 void test('a level 20 double knockout has one four-winged face, eight teeth and a centred verdict through rotation', async (t) => {
   const { stage, hero, find, paper } = await house(t);
   assert.equal(stage.closeUp(-114, -83, 19), true);
@@ -109,7 +137,7 @@ void test('a level 20 double knockout has one four-winged face, eight teeth and 
   assert.equal(find('evil eye').visible, true);
   assert.equal(find('shit-eating grin').visible, true);
   assert.equal(find('crown').visible, true);
-  stage.resize(screen(568, 320));
+  stage.resize(knockoutScreen(568, 320));
   stage.frame(0, 0);
   assert.equal(hero.x, 284);
   assert.deepEqual([paper.width, paper.height], [568, 320]);
@@ -128,7 +156,7 @@ void test('the verdict wings land on the lettering and keep both tips in view on
     [568, 320, 44],
     [844, 390, 59],
   ] as const) {
-    const viewport = screen(width, height);
+    const viewport = knockoutScreen(width, height);
     viewport.safe.left = cutout;
     stage.resize(viewport);
     stage.frame(0, 0);
@@ -145,7 +173,7 @@ void test('the verdict wings land on the lettering and keep both tips in view on
 });
 
 void test('the cold arena stages its two large effects once in the approach and lands a synchronous knockout', async (t) => {
-  const { stage, art, find } = await build(t, true);
+  const { stage, art, find } = await knockoutStage(t, true);
   const atomic = new ChainReaction(stage, art);
   assert.deepEqual(
     [art.ready(SHOE_SHEET), art.ready(FALLOUT_SHEET)],
@@ -172,7 +200,7 @@ void test('the cold arena stages its two large effects once in the approach and 
 });
 
 void test('a trophy arriving during the last blow cannot hide the arena halfway through the knockout', async (t) => {
-  const { stage, paper, art } = await build(t, true);
+  const { stage, paper, art } = await knockoutStage(t, true);
   const arriving = stage.prepareFinale(art);
   stage.closeUp(114, -86, 0);
   await arriving;
@@ -185,7 +213,7 @@ void test('a trophy arriving during the last blow cannot hide the arena halfway 
 });
 
 void test('an Again while both sheets download keeps the art without mounting it on the retired stage', async (t) => {
-  const { stage, art } = await build(t, true);
+  const { stage, art } = await knockoutStage(t, true);
   const atomic = new ChainReaction(stage, art);
   const pending = Promise.all([stage.prepareFinale(art), atomic.prepare(art)]);
   stage.dispose();

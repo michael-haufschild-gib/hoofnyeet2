@@ -141,6 +141,7 @@ export class FuryStage {
   private closeAt = -2;
   private readonly paper: TornSky;
   private shoe: WingedShoe | null = null;
+  private solo?: { view: Container; place: Container };
   private subject = 0;
   private contactY = 0;
   private stop = 0;
@@ -187,6 +188,15 @@ export class FuryStage {
     this.mountShoe(art);
   }
 
+  /** Reserve the original depth even when a rail guest leaves during the knockout. */
+  finishSpecial(view: Container) {
+    if (this.solo || !this.shoe) return;
+    const place = new Container({ visible: false });
+    this.decor.addChildAt(place, this.decor.getChildIndex(view));
+    this.world.addChildAt(view, this.world.getChildIndex(this.actors));
+    this.solo = { view, place };
+  }
+
   /** Keeps the painted buttons in sync with hit testing after rotation and inset changes. */
   resize(view: ViewportInfo) {
     this.layout = fitLayout(view);
@@ -226,12 +236,27 @@ export class FuryStage {
     return first;
   }
 
+  /** The set disappears behind the paper. Only the acts in progress follow the fighters through. */
+  finishTrick(stunts: Container, kittens?: Container) {
+    if (!this.shoe) return;
+    let depth = this.world.getChildIndex(this.actors);
+    while (stunts.children.length)
+      this.world.addChildAt(stunts.removeChildAt(0), depth++);
+    if (kittens) this.world.addChildAt(kittens, depth);
+  }
+
   /** Seconds on the same clock as the departing actors, including any held contact. */
   get closingAge() {
     return this.clock - this.closeAt;
   }
 
   private finale(age: number) {
+    if (this.solo && !this.solo.view.visible) {
+      const { view, place } = this.solo;
+      this.decor.addChildAt(view, this.decor.getChildIndex(place));
+      place.destroy();
+      this.solo = undefined;
+    }
     if (!this.shoe) return;
     if (age >= 1.5 && !this.shoe.visible && !this.paper.view.visible) return;
     const { layout, world } = this;

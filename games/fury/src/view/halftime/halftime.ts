@@ -93,6 +93,11 @@ export class Halftime {
     this.stage.decor.addChild(this.rim.view);
   }
 
+  /** The dancing line retires on its own clock, including after a winning punt. */
+  get kittens() {
+    return this.line?.view;
+  }
+
   /** Called at physical release, after the normal shoe deformation and contact hold. */
   dunk(uid: number, toy: Player, pay: (x: number, y: number) => void) {
     if (this.rim?.uid !== uid) return false;

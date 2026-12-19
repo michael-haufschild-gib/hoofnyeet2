@@ -141,5 +141,6 @@ export class Rotor {
     this.blades.forEach((blade, i) =>
       blade.pose(angle + (TURN * i) / BLADE_COUNT, reach),
     );
+    return this.back;
   }
 }

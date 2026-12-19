@@ -118,5 +118,6 @@ export class BlackBelt {
     this.front.alpha = amount;
     this.left.pose(t, x, y, left);
     this.right.pose(t, x, y, right);
+    return this.back;
   }
 }

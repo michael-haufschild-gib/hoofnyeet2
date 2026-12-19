@@ -119,5 +119,6 @@ export class Fault {
     this.ring.scale.set(radius, radius * 0.088);
     this.ring.alpha = 0.9 - k * 0.85;
     this.rocks.forEach((rock, i) => toss(rock, i, t, reach));
+    return this.view;
   }
 }

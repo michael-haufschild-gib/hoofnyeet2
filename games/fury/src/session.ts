@@ -278,7 +278,10 @@ export class FurySession {
     directShow(show, s, ev);
     if (ev.type === 'reroll')
       this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
-    if (ev.type === 'phase' && ev.phase === 'intro') this.enterRealm(s, false);
+    if (ev.type !== 'phase') return;
+    if (ev.phase === 'intro') this.enterRealm(s, false);
+    if (ev.phase === 'clear')
+      this.stage.finishTrick(show.stunts.view, show.halftime.kittens);
   }
 
   /** Both keys can bottom out on the same frame. The newest one sets the turn. */
@@ -318,10 +321,10 @@ export class FurySession {
       const cue = ponyCue(event.name);
       if (cue !== null) show.cues.play(cue);
     }
-    show.stunts.update(dt);
+    const beat = curtainDelta(s, this.stage.closingAge, dt);
+    show.stunts.update(dt, beat);
     show.tape.update(s, layout, dt);
     show.gizmos.update(s, dt);
-    const beat = curtainDelta(s, this.stage.closingAge, dt);
     show.extras.update(beat);
     show.machinery.update(beat);
     show.loadout.update(s, layout, dt);

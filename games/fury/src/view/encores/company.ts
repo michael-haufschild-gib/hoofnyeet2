@@ -165,7 +165,7 @@ export class Company {
     this.standing.pose(t, reach, span, left, right, ceiling);
     const beats = BEATS[id];
     let beat = beats[this.sounded];
-    if (!beat || beat[0] > t) return;
+    if (!beat || beat[0] > t) return this.standing.view;
     this.sounded++;
     let later = beats[this.sounded];
     while (later && later[0] <= t) {
@@ -174,5 +174,6 @@ export class Company {
     }
     show.cues.play(beat[1]);
     show.stage.shake(beat[2]);
+    return this.standing.view;
   }
 }

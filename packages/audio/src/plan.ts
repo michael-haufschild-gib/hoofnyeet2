@@ -27,9 +27,9 @@ export interface VoicePlan<Sound extends string = string> {
   readonly cue: string;
   readonly key: string;
   /**
-   * The context time to start at. A time already past starts at
-   * currentTime: a one-shot from offsetS (a tap answered now), a looping
-   * voice further in by the time missed, so it stays on its beat.
+   * The target start in context time. A late one-shot plays from offsetS,
+   * a late loop seeks to its beat. A priority-0 effect filling the bus can
+   * wait one render block if it would be the first voice stolen.
    */
   readonly whenS: number;
   /** Seconds into the buffer to start from. */

@@ -18,7 +18,7 @@ type Clips = readonly FurySfx[];
 
 // The selected route's title preview starts with the first touch and impact.
 const CONTACT: Clips = [
-  'flap',
+  'plush-swing',
   'kick',
   'stamp',
   'jump',

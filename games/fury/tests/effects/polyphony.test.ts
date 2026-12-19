@@ -170,3 +170,32 @@ void test('a final special, piano and bounced shot leave the knockout clear and 
   s.phase = 'wave';
   assert.deepEqual(sound(), ['assquake', 'piano', 'boing']);
 });
+
+void test('two boss windups on the same tick give one warning while the next tick can sound again', async () => {
+  const page = new FakeFrames(1000);
+  const context = new FakeAudioContext({ page, autoplay: 'allowed' });
+  await context.settle();
+  const warning = new FakeAudioBuffer(1, 48000, 48000);
+  const mix = new Applier(
+    context,
+    new Mixer(context),
+    () => warning,
+    HOST_VOICES,
+  );
+  const s = createFury({ seed: 11 });
+  s.phase = 'boss';
+  const rule = FURY_CUES.on.windup;
+  if (!rule) throw new Error('missing windup cue');
+  const play = (uid: number) => {
+    const at = { cue: 'windup', key: String(uid), whenS: 0 };
+    const event = { type: 'windup' as const, uid, at: 1 };
+    const plan = planCue(rule, event, s, at, stream(11, 'windup', uid));
+    if (!plan) throw new Error('missing warning');
+    return mix.play(plan);
+  };
+  assert.deepEqual([play(1), play(2)], ['started', 'gap']);
+  assert.equal(context.started[0]?.stopAt, null);
+  page.frame(1000 + 1000 / 120);
+  assert.equal(play(3), 'started');
+  assert.equal(context.started.length, 2);
+});

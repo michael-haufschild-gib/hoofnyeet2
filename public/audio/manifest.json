@@ -4124,9 +4124,32 @@
       "bytes": 4640,
       "sha256": "9ed3c7ae687b2f36d9ba2fe8eab4638816f30f8c91a6d6f992461d437172b498",
       "verified": true
+    },
+    {
+      "id": "plush-swing",
+      "filename": "plush-swing.mp3",
+      "kind": "sfx",
+      "generator": "elevenlabs text-to-sound-effects convert",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "Quick soft leather swoosh. Single whiff as a massive plush pony leg cuts through the air fast. Round warm whoom. Begins immediately and tapers smoothly to complete silence in 180 milliseconds. Only smooth soft rushing air. No bright sounds, impacts, hits, whips, ticks, rattles, sudden transients or clicks. Single close dry arcade game sound, crisp and readable on tiny phone speakers. No music, room sound or reverb tail.",
+      "promptInfluence": 0.55,
+      "originalPath": "assets/audio/fury/plush-swing.mp3",
+      "originalDuration": 0.48,
+      "durationRequested": 0.5,
+      "normalization": "highpass=f=64,lowpass=f=9300,volume=-1.2dB",
+      "path": "public/audio/plush-swing.mp3",
+      "codec": "mp3",
+      "channels": 1,
+      "sampleRate": 22050,
+      "peakDBFS": -6,
+      "meanDBFS": -23.1,
+      "duration": 0.48,
+      "bytes": 4640,
+      "sha256": "3a7f8953d9495a9381445ec2da36c4708043de71d498c37a43d8ce13d701fc07",
+      "verified": true
     }
   ],
-  "totalBytes": 6106643,
+  "totalBytes": 6111283,
   "normalization": "EBU R128 measured static gain: music targets -20 LUFS, stings and SFX -17 LUFS, constrained by -3.5 dBTP headroom before MP3 encoding. Short transient effects may remain below the LUFS target. 4 ms onset and 8 ms tail fades prevent clicks. MP3 encoder padding is reflected in duration.",
   "verification": {
     "allDecoded": true,

@@ -37,7 +37,7 @@ export const FURY_SOUNDS = [
   'upgrade',
   'equip',
   'stamp',
-  'flap',
+  'plush-swing',
   'flip',
   'jump',
   'woodbreak',
@@ -164,6 +164,7 @@ export const FURY_SOUNDS = [
 export const AUDIO_IDS = [
   ...FURY_SOUNDS,
   'ui-click',
+  'flap',
   'eject',
   'main',
   'frog-tom',

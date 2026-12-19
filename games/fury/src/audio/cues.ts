@@ -31,7 +31,7 @@ const RATTLE: EffectMix = { max: 1, gapMs: 42 };
 const NAMED = {
   ...OVERTURE_CUES,
   ...SIDESHOW_CUES,
-  whiff: sfx('flap', 0.38, [1.18, 1.32], 0, RATTLE),
+  whiff: sfx('plush-swing', 0.27, [1.18, 1.32], 0, RATTLE),
   'kick-good': sfx('kick', 0.7, [0.87, 0.97], 3, { hapticMs: 8, max: 2 }),
   'kick-perfect': sfx('kick', 1, [1.06, 1.18], 3, { hapticMs: 14, max: 2 }),
   'kill-tank': sfx('metalcrash', 0.7, KILL_PITCH, 1, RATTLE),
@@ -196,7 +196,7 @@ const NAMED = {
     duck: BIG,
     hapticMs: [52, 34, 88],
   }),
-  'pony-pant': sfx('flap', 0.3, 0.7, 0),
+  'pony-pant': sfx('plush-swing', 0.22, 0.7, 0),
   'pony-stamp': sfx('stamp', 0.6, 1.1),
   'pony-snort': sfx('honk', 0.35, 0.55, 0),
   arrival: sfx('gumboot', 0.3, [0.95, 1.05], 0, { gapMs: 30 }),
@@ -354,7 +354,8 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
     block: fieldSound('rebound', 0.9, 0.8, 2),
     bonk: fieldSound('rebound', 0.4, 1.3, 0),
     shot: BOSS_TOSS,
-    windup: fieldSound('warning', 0.48, 1.2, 2, { max: 1 }),
+    // Two bosses can wind up on the same tick. Keep the next 120 Hz tick distinct.
+    windup: fieldSound('warning', 0.48, 1.2, 2, { max: 1, gapMs: 8 }),
     armed: fieldSound('ring', 0.52, 0.9, 2, { max: 1 }),
     detonation: fieldSound(
       (ev) => (ev.stage === 'launch' ? 'drop-whistle' : 'atomic-arse'),

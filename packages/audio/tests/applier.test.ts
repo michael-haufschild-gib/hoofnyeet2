@@ -242,3 +242,87 @@ void test('with a 10 ms chain latency a scheduled voice starts 10 ms before its 
   );
   assert.deepEqual([us(edge?.offset ?? 0), us(wind?.offset ?? 0)], [0, 10_000]);
 });
+
+void test('an immediate kick takes the last coin slot before its attack while the previous coin still fades', async () => {
+  const { page, context, applier, mixer } = await playing({
+    music: 1,
+    sfx: 3,
+    ui: 1,
+  });
+  mixer.latencyS = 416 / context.sampleRate;
+  const coin = (key: string) =>
+    voice(key, 0, { cue: 'coin', priority: 0, gapS: 0.042, max: 1 });
+  assert.equal(applier.play(coin('first')), 'started');
+  applier.play(voice('blast', 0, { cue: 'blast' }));
+  applier.ahead([voice('approaching', 0.7, { cue: 'step', priority: 0 })]);
+  page.frame(1550);
+  applier.play(coin('second'));
+  assert.equal(applier.play(voice('heel', 0, { priority: 3 })), 'started');
+  const [old, , step, lost, hit] = context.started;
+  assert.deepEqual(
+    [lost?.stopAt, lost?.outputs.length, hit?.startAt, step?.stopAt],
+    [0.55, 0, 0.55, null],
+  );
+  assert.equal(lost?.startAt, 0.55 + 128 / context.sampleRate);
+  assert.equal(old?.stopAt, 0.555 + mixer.latencyS);
+  assert.equal(gainOf(old).gain.events[1]?.time, 0.555);
+  assert.equal(applier.count('sfx'), 3);
+});
+
+void test('a last-slot effect that survives its quantum keeps its full attack and releases over five milliseconds', async () => {
+  const { page, context, applier } = await playing({ music: 1, sfx: 2, ui: 1 });
+  applier.play(voice('blast', 0, { cue: 'blast' }));
+  const coin = voice('coin', 0, {
+    cue: 'coin',
+    priority: 0,
+    gapS: 0.042,
+    gain: 0.5,
+  });
+  assert.equal(applier.play(coin), 'scheduled');
+  const effect = context.started[1];
+  assert.deepEqual(
+    [
+      effect?.startAt,
+      effect?.offset,
+      gainOf(effect).gain.value,
+      gainOf(effect).gain.events,
+    ],
+    [0.5 + 128 / context.sampleRate, 0, 0.5, []],
+  );
+  page.frame(1510);
+  applier.play(voice('heel', 0, { priority: 3 }));
+  assert.equal(effect?.stopAt, 0.515);
+  assert.deepEqual(gainOf(effect).gain.events.at(-1), {
+    type: 'linear',
+    value: 0,
+    time: 0.515,
+    timeConstant: 0,
+  });
+});
+
+void test('the single-voice latency probe starts at sample zero without a block of artificial delay', async () => {
+  const { applier, context, buffers } = await mixing({
+    music: 0,
+    sfx: 1,
+    ui: 0,
+  });
+  buffers.set('kick', new FakeAudioBuffer(1, 4800, 48_000));
+  assert.equal(applier.play(voice('probe', 0, { priority: 0 })), 'started');
+  assert.equal(context.started[0]?.startAt, 0);
+});
+
+void test('a crowded effect keeps its time if waiting would reverse a scheduled arrival or narrow its cue gap', async () => {
+  for (const [cue, when] of [
+    ['step', 0.501],
+    ['coin', 0.543],
+  ] as const) {
+    const { applier, context } = await playing({ music: 1, sfx: 2, ui: 1 });
+    applier.ahead([voice('due', when, { cue, priority: 0 })]);
+    const coin = voice('now', 0, { cue: 'coin', priority: 0, gapS: 0.042 });
+    assert.equal(applier.play(coin), 'started');
+    assert.deepEqual(
+      context.started.map((source) => source.startAt),
+      [when, 0.5],
+    );
+  }
+});

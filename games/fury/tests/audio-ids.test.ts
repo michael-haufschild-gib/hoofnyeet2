@@ -19,9 +19,9 @@ function delivered(): Delivered[] {
   return manifest.artifacts;
 }
 
-void test('AUDIO_IDS names exactly the 166 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
+void test('AUDIO_IDS names exactly the 167 recordings public/audio/manifest.json ships, each a file over 100 bytes', () => {
   const files = delivered();
-  assert.equal(files.length, 166);
+  assert.equal(files.length, 167);
   assert.deepEqual(
     [...new Set(files.map((file) => file.id))].sort(),
     [...AUDIO_IDS].sort(),
@@ -32,11 +32,12 @@ void test('AUDIO_IDS names exactly the 166 recordings public/audio/manifest.json
   assert.deepEqual(small, []);
 });
 
-void test('the old menu click, ejector, title and four instruments stay off the live soundtrack', () => {
+void test('the old menu click, wing flap, ejector, title and four instruments stay off the live soundtrack', () => {
   const eager = new Set<string>(FURY_SOUNDS);
   const cold = AUDIO_IDS.filter((id) => !(id in TRACKS) && !eager.has(id));
   assert.deepEqual(cold, [
     'ui-click',
+    'flap',
     'eject',
     'main',
     'frog-tom',
@@ -78,6 +79,9 @@ void test('hoof shifts and enemy approaches use a soft footfall and leave the bu
   for (const cue of ['arrival', 'pony-paw', 'pony-footfall'] as const)
     assert.equal(FURY_CUES.named[cue].sound, 'gumboot');
   const played = soundsOf();
+  assert.equal(FURY_CUES.named.whiff.sound, 'plush-swing');
+  assert.equal(FURY_CUES.named['pony-pant'].sound, 'plush-swing');
+  assert.equal(played.has('flap'), false);
   assert.equal(played.has('hay-bubble'), false);
   assert.equal(played.has('ui-click'), false);
 });

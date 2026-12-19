@@ -52,6 +52,8 @@ interface Voice {
 
 /** A stolen voice fades out over this long. */
 const STEAL_FADE_S = 0.005;
+/** The default Web Audio render block, in samples. */
+const QUANTUM_SAMPLES = 128;
 /** A reseek crossfades the music over this long. */
 const RESEEK_FADE_S = 0.02;
 /** A track change fades the old track with this time constant, and stops it this long after. */
@@ -201,9 +203,10 @@ export class Applier<Sound extends string = string> {
     const buffer = this.buffers(plan.sound);
     if (buffer === null) return 'missing';
     const now = this.context.currentTime;
-    const startS = Math.max(now, plan.whenS - this.mixer.latencyS);
-    if (this.gapped(plan, startS)) return 'gap';
-    if (!this.room(plan)) return 'capped';
+    const due = Math.max(now, plan.whenS - this.mixer.latencyS);
+    if (this.gapped(plan, due)) return 'gap';
+    const startS = this.startTime(plan, due, now);
+    if (startS === null) return 'capped';
     const source = this.source(plan, buffer);
     const offset = this.offset(plan, startS);
     const gain = this.voiceGain(plan, entry, startS, offset);
@@ -219,6 +222,25 @@ export class Applier<Sound extends string = string> {
     if (origin === 'music') this.track = voice;
     if (plan.duck !== undefined) this.mixer.duck(this.ducks());
     return startS > now ? 'scheduled' : 'started';
+  }
+
+  // A late ambient cue about to fill the bus can be the first one a kick
+  // steals in this very block. Leave it cancellable instead of playing
+  // only its first 5 ms. Never put it behind an existing steal target.
+  private lastSlot(plan: VoicePlan<Sound>, now: number): number {
+    if (plan.bus !== 'sfx' || plan.priority !== 0 || plan.loop !== undefined)
+      return now;
+    const next = now + QUANTUM_SAMPLES / this.context.sampleRate;
+    if (this.gapped(plan, next)) return now;
+    for (const voice of this.voices.values())
+      if (
+        voice.life === 'live' &&
+        voice.plan.bus === 'sfx' &&
+        voice.plan.priority === 0 &&
+        voice.startS <= next
+      )
+        return now;
+    return next;
   }
 
   private voiceGain(
@@ -277,16 +299,19 @@ export class Applier<Sound extends string = string> {
   /**
    * Makes room for the plan: past its cue's max it steals the cue's oldest
    * voice; on a full bus the oldest voice of the lowest priority below its
-   * own. False when the bus is full of voices it may not steal.
+   * own. A full bus with no legal steal has no start time.
    */
-  private room(plan: VoicePlan<Sound>): boolean {
+  private startTime(plan: VoicePlan<Sound>, due: number, now: number) {
     const max = plan.max;
     if (max !== undefined) {
       const same = this.oldest((voice) => voice.plan.cue === plan.cue);
       if (same !== null && same.count >= max) this.steal(same.voice);
     }
-    if (this.count(plan.bus) < this.caps[plan.bus]) return true;
-    return this.stealBelow(plan.bus, plan.priority);
+    const free = this.caps[plan.bus] - this.count(plan.bus);
+    if (free <= 0) return this.stealBelow(plan.bus, plan.priority) ? due : null;
+    return free === 1 && due === now && this.caps[plan.bus] > 1
+      ? this.lastSlot(plan, now)
+      : due;
   }
 
   /** Steals the oldest voice on `bus` of the lowest priority below `priority`; false when there is none. */

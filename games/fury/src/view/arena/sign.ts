@@ -65,6 +65,13 @@ export class SafetySign {
     this.view.addChild(this.post, board, title, under, this.count, this.best);
   }
 
+  /** Local regulations can replace the counter without moving the post. */
+  notice(local: Container | null) {
+    for (const tile of this.view.children)
+      if (tile !== this.post) tile.visible = !local;
+    if (local) this.view.addChild(local);
+  }
+
   /** Wipes the board for a new site. */
   reset() {
     this.record = 0;
@@ -90,6 +97,7 @@ export class SafetySign {
       (layout.ground - signTop) / signScale - 102,
     );
     this.view.rotation = Math.sin(time * 0.9) * 0.011;
+    if (!this.count.visible) return;
     const since = Math.max(0, Math.floor(time - this.last));
     if (since === this.shown) return;
     this.shown = since;

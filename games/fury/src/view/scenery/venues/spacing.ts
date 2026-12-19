@@ -12,7 +12,7 @@ const STEP = (COLS + 1) * 2;
 const FOLDS = 6;
 const THREADS = 8;
 const EYE: PierPiece = [441, 153, 126, 126, 63, 63];
-const PLACARD: PierPiece = [2, 315, 140, 90, 70, 45];
+const SOLE: PierPiece = [146, 290, 140, 140, 70, 70];
 
 // Record the exact triangle under each stitch. Sharing a joint with the
 // underlying painting keeps the straps put through both a curl and a kick.
@@ -68,12 +68,12 @@ function at(p: Float32Array, links: Float32Array, j: number, axis: number) {
 }
 
 class Spacing {
-  private readonly sign;
+  private readonly pieces;
   private readonly mask;
   private readonly view: Container;
   constructor(view: Container, sheet: Texture) {
     this.view = view;
-    this.sign = new PierMechanism(view, sheet, 'distance', [EYE, EYE, PLACARD]);
+    this.pieces = new PierMechanism(view, sheet, 'distance', [EYE, EYE, SOLE]);
     this.mask = pleat(view, sheet);
   }
 
@@ -101,14 +101,15 @@ class Spacing {
     this.eye(p, 1, glance + 0.23, opening, 32);
     const mirror =
       this.view.scale.x * (this.view.parent?.scale.x ?? 1) < 0 ? -1 : 1;
-    const shake = 0.047 * damage.sway - 0.037 * impact;
-    this.sign.pose(
+    // The sneeze hammers the freezer latch. The heel inside answers it.
+    const kick = sneeze - 0.16 * ventImpulse(t, 2.3, 2.52, 2.92);
+    this.pieces.pose(
       2,
-      651,
-      580 + 2 * impact,
-      -0.023 + shake,
-      mirror * 1.12,
-      0.86,
+      651 - 32 * kick,
+      515 - 21 * kick + 6 * arch,
+      0.41 * mirror + 0.1 * damage.sway - 0.63 * kick,
+      mirror * (0.76 + 0.31 * kick),
+      0.82 + 0.28 * kick - 0.088 * arch,
     );
   }
 
@@ -125,7 +126,7 @@ class Spacing {
     const y = at(p, links, 5 * i, 1);
     const c = (Math.cos(roll) * diameter) / 126;
     const s = (Math.sin(roll) * diameter) / 126;
-    this.sign.place(
+    this.pieces.place(
       i,
       x,
       y,

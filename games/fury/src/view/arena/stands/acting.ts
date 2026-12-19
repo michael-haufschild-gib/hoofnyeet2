@@ -1,10 +1,11 @@
-import { Container, Sprite, type Texture } from 'pixi.js';
+import { Container, Sprite, Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import { actorDef, type ActorId } from '../../../sim/content/roster';
 import type { FuryArt } from '../../art';
 import { stained } from '../litter';
 import { bringsSign } from '../placards';
 import type { FanId, Supporter } from '../supporters';
+import { TicketMask } from '../../ward/gallery';
 
 // Socket centre and separation as percentages of the untrimmed drawing.
 // The saucer's pilot and the goose are in profile, the doughnut is all mouth.
@@ -43,6 +44,7 @@ function arc(t: number) {
 export class Spectator {
   readonly picture: Texture;
   readonly sockets: Sockets | undefined;
+  readonly mask?: TicketMask;
   readonly sign: boolean;
   readonly reach: number;
   private readonly normal: number;
@@ -63,10 +65,11 @@ export class Spectator {
   stare = 0;
   gaze = 1;
 
-  constructor(art: FuryArt, cell: number, who: Supporter) {
+  constructor(art: FuryArt, cell: number, who: Supporter, covered = false) {
     this.cell = cell;
     this.picture = 'fan' in who ? art.fan(who.fan) : art.actor(who.actor);
     this.sockets = EYES['fan' in who ? who.fan : who.actor];
+    if (covered) this.mask = new TicketMask(art, who);
     this.normal =
       'fan' in who || who.actor === 'officeGoose'
         ? 1
@@ -164,10 +167,11 @@ export class Spectator {
   }
 }
 
-/** Eyeballs burst forwards, the second a little behind the first. Shared by the whole stand. */
-export class AudienceEyes {
+/** Flying eyes and masks use the same seat and both drop when its owner leaves. */
+export class AudienceFaces {
   readonly view = new Container<Sprite>();
   private readonly owners: Sprite[] = [];
+  private iris?: Texture;
   private used = 0;
 
   /** Reuses the same pair even when the camera pans to a different fan. */
@@ -179,7 +183,16 @@ export class AudienceEyes {
   end() {
     for (let i = this.used; i < this.view.children.length; i++) {
       const eye = this.view.children[i];
-      if (eye) eye.visible = false;
+      if (eye?.visible) eye.visible = false;
+    }
+  }
+
+  /** A backstage mask must not retain the previous venue's texture. */
+  clear() {
+    this.used = 0;
+    for (const part of this.view.children) {
+      part.visible = false;
+      part.texture = Texture.EMPTY;
     }
   }
 
@@ -191,7 +204,20 @@ export class AudienceEyes {
     }
   }
 
+  private take(body: Sprite, texture: Texture) {
+    this.owners[this.used] = body;
+    let feature = this.view.children[this.used++];
+    if (!feature) {
+      feature = this.view.addChild(new Sprite());
+      feature.anchor.set(0.5);
+    }
+    feature.visible = true;
+    feature.texture = texture;
+    return feature;
+  }
+
   private pop(
+    body: Sprite,
     art: FuryArt,
     x: number,
     y: number,
@@ -199,12 +225,9 @@ export class AudienceEyes {
     look: number,
     down: number,
   ) {
-    let eye = this.view.children[this.used++];
-    if (!eye) {
-      eye = this.view.addChild(new Sprite(art.common('sprites/eye')));
-      eye.anchor.set(0.5);
-    }
-    eye.visible = true;
+    const eye = this.take(body, (this.iris ??= art.common('sprites/eye')));
+    eye.label = 'crowd eye';
+    eye.tint = 0xffffff;
     eye.position.set(x, y + down * 10);
     eye.scale.set((look * size) / eye.texture.width, size / eye.texture.height);
     eye.rotation = look * (1.33 * down - 0.18);
@@ -218,6 +241,13 @@ export class AudienceEyes {
     edge: number,
     down: number,
   ) {
+    if (fan.mask)
+      fan.mask.hold(
+        this.take(body, fan.mask.texture),
+        body,
+        fan.shield,
+        fan.stare,
+      );
     if (!fan.sockets || fan.stare < 0.18) return;
     const [cx, cy, gap] = fan.sockets;
     const scale = fan.stare;
@@ -231,12 +261,11 @@ export class AudienceEyes {
     const radius = gap * 0.005 * body.width + (gap ? scale * 3 : 0);
     const size = body.height * scale * (gap ? 0.29 : 0.36);
     if (Math.abs(x) > edge + radius + size) return;
-    this.owners[this.used] = body;
-    this.pop(art, x - radius * cos, y - radius * sin, size, look, down);
+    this.pop(body, art, x - radius * cos, y - radius * sin, size, look, down);
     if (gap) {
-      this.owners[this.used] = body;
       const lag = ease.outQuad((scale - 0.18) * 3);
       this.pop(
+        body,
         art,
         x + radius * cos,
         y + radius * sin - 2,

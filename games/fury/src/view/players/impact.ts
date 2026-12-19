@@ -13,7 +13,10 @@ export type Collision = Extract<
   { type: 'hit' | 'hurt' | 'block' | 'bonk' | 'bowled' }
 >;
 type Place = { x: number; y: number };
-type Target = Pick<CastMember, 'x' | 'y' | 'sprite' | 'shadow' | 'player'>;
+type Target = Pick<
+  CastMember,
+  'x' | 'y' | 'sprite' | 'shadow' | 'player' | 'cover'
+>;
 type Kind = 'shoe' | 'splash' | 'ram' | 'repel';
 
 const CONTACT_DEPTH: Record<Kind, number> = {
@@ -92,6 +95,7 @@ class Blow {
     const { sprite } = member;
     const t = ease.smoothstep(this.age / CONTACT_TIME);
     this.bellows?.exhale(t);
+    member.cover?.fold(t);
     const pressure = this.force * (1 - t * 0.87);
     const narrow = 1 - pressure;
     const bulge = 1 + pressure * 0.53;
@@ -123,6 +127,7 @@ class Blow {
   private restore() {
     const sprite = this.member.sprite;
     this.bellows?.exhale(1);
+    this.member.cover?.fold(1);
     sprite.scale.copyFrom(this.size);
     sprite.zIndex = this.z;
   }

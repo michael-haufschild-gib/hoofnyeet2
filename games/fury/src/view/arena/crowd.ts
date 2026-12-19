@@ -5,7 +5,7 @@ import type { Side } from '../../sim/types/types';
 import { fenceRecoil } from './stands/seating';
 import type { FuryArt } from '../art';
 import { Placards } from './placards';
-import { AudienceEyes, seatVariation, Spectator } from './stands/acting';
+import { AudienceFaces, seatVariation, Spectator } from './stands/acting';
 import { TRACKSIDE } from './supporters';
 
 /** The crowd stands a row back, so it is drawn this much smaller. */
@@ -45,7 +45,7 @@ export class Crowd {
   private readonly stands = new Container();
   private readonly fence = new Container();
   private readonly air = new Container();
-  private readonly eyes = new AudienceEyes();
+  private readonly faces = new AudienceFaces();
   private readonly placards = new Placards();
   private readonly art: FuryArt;
   private realm: RealmId = 'farm';
@@ -67,7 +67,7 @@ export class Crowd {
     this.view.scale.set(DEPTH);
     this.view.addChild(
       this.stands,
-      this.eyes.view,
+      this.faces.view,
       this.placards.view,
       this.fence,
       this.air,
@@ -95,8 +95,7 @@ export class Crowd {
       flyer.sprite.visible = false;
       flyer.sprite.texture = Texture.EMPTY;
     }
-    this.eyes.begin();
-    this.eyes.end();
+    this.faces.clear();
     this.placards.setRealm(id);
     this.rail = this.art.rail(id);
     for (const sprite of this.rails) sprite.texture = this.rail;
@@ -107,7 +106,12 @@ export class Crowd {
     if (known) return known;
     const crowd = TRACKSIDE[this.realm].crowd;
     const who = crowd[Math.floor(seatVariation(cell) * crowd.length)];
-    const fan = new Spectator(this.art, cell, who ?? { fan: 'cowFan' });
+    const fan = new Spectator(
+      this.art,
+      cell,
+      who ?? { fan: 'cowFan' },
+      this.realm === 'morgue',
+    );
     this.fans.set(cell, fan);
     return fan;
   }
@@ -204,6 +208,17 @@ export class Crowd {
     flyer.vx = dir * (260 + seatVariation(cell + this.clock) * 500);
     flyer.vy = -(900 + seatVariation(cell * 3 + this.clock) * 600);
     flyer.spin = dir * (8 + seatVariation(cell * 7) * 10);
+    if (this.realm === 'morgue') {
+      const loop = this.take(this.art.cutout('spacing', 3));
+      loop.sprite.scale.set(0.26);
+      loop.sprite.position.set(sprite.x, sprite.y - 15);
+      loop.sprite.rotation = seat.rotation;
+      loop.sprite.tint = 0xffffff;
+      this.track(loop.sprite);
+      loop.vx = -flyer.vx * 0.18;
+      loop.vy = flyer.vy * 0.84;
+      loop.spin = -flyer.spin * 1.1;
+    }
     if (seat.tint === 0xffffff || seatVariation(cell + 8) < 0.48) return;
     const tooth = this.take(this.art.common('carnage/tooth'));
     tooth.sprite.scale.set(24 / tooth.sprite.texture.height);
@@ -227,7 +242,7 @@ export class Crowd {
     if (!seat.renderable) fan.pose(seat, this.clock, 0, 0, this.frenzy);
     this.launch(seat, cell, dir);
     seat.visible = false;
-    this.eyes.drop(seat);
+    this.faces.drop(seat);
     this.placards.drop(cell);
     fan.out = 4;
     this.fans.get(cell - 1)?.flinch(this.clock, -1, 0.74);
@@ -246,7 +261,7 @@ export class Crowd {
     if (!sprite.renderable) return;
     fan.pose(sprite, frame.time, frame.dt, frame.phase, this.frenzy);
     const down = this.unseat(sprite, fan, cell);
-    this.eyes.watch(this.art, fan, sprite, this.edge, down);
+    this.faces.watch(this.art, fan, sprite, this.edge, down);
     if (fan.out === 0 && fan.sign)
       this.placards.hold(cell, sprite, fan.shield, frame.dt);
   }
@@ -350,7 +365,7 @@ export class Crowd {
       this.seats.push(sprite);
       this.stands.addChild(sprite);
     }
-    this.eyes.begin();
+    this.faces.begin();
     this.placards.begin();
     for (let i = 0; i < this.seats.length; i++) {
       const sprite = this.seats[i];
@@ -359,7 +374,7 @@ export class Crowd {
       else sprite.visible = false;
     }
     this.placards.end();
-    this.eyes.end();
+    this.faces.end();
     for (const fan of this.fans.values())
       fan.out = Math.max(0, fan.out - frame.dt);
     this.layFence();

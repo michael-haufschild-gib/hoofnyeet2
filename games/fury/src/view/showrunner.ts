@@ -74,7 +74,8 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   const venue = venueAt(s.route, s.stop);
   show.banner.show({
     title: 'LEVEL ' + (s.stop + 1),
-    sub: venue.title.toUpperCase(),
+    sub:
+      venue.title.toUpperCase() + (venue.level === 16 ? ' • COVID WARD' : ''),
     span: 1.5,
   });
   announceSun(show, s.stop);

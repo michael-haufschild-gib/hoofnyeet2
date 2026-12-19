@@ -186,6 +186,7 @@ export class MountedMob {
         uid,
         seats.length,
         pile.member.lane,
+        !!pile.member.cover,
       );
       seats.push(rider);
       this.layer.addChild(rider.view);

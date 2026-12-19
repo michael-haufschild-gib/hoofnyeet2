@@ -5,7 +5,7 @@ import { PERCH } from '../../sim/combat/blast';
 import { type EnemyPlacement, sampleEnemy } from '../../sim/combat/paths';
 import { hasAct } from '../../sim/content/bosses';
 import { bossAmmo, realmAt } from '../../sim/content/realms';
-import { isSprung, partnerOf } from '../../sim/content/venues';
+import { isSprung, partnerOf, venueAt } from '../../sim/content/venues';
 import {
   actorDef,
   type ActorDef,
@@ -24,6 +24,7 @@ import { carryLob, Pitch, type Release } from './pitch';
 import { Player } from './player';
 import { PERFORMERS } from './roles';
 import { approachDepth, approachFloor, approachLane } from './runway';
+import { type FaceCover, wearMask } from '../ward/fittings';
 
 type Picture = Sprite | SunDisc['view'];
 
@@ -45,6 +46,14 @@ function picture(e: Enemy, art: FuryArt, stop: number) {
   return new Sprite(art.actor(actor));
 }
 
+function patient(s: FuryState, actor: ActorId, art: FuryArt, body: Container) {
+  if (venueAt(s.route, s.stop).level !== 16) return;
+  const who = shootsHoops(s.stop, actor) ? 'hogball' : actor;
+  if (who === 'frostbite') wearMask(art, body, 'goose');
+  if (who === 'popcorn') wearMask(art, body, 'smooch');
+  return wearMask(art, body, who);
+}
+
 /** One ticket owns one costume. Its centre is the pivot used for hits, shadows and exits. */
 export class CastMember {
   readonly sprite: Container;
@@ -56,6 +65,7 @@ export class CastMember {
   readonly def: ActorDef;
   readonly lane: number;
   readonly undead: boolean;
+  readonly cover?: FaceCover;
   private readonly disc: SunDisc | null;
   private readonly art: FuryArt;
   private readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
@@ -82,9 +92,12 @@ export class CastMember {
     this.lane = approachLane(s, e);
     this.sprite.label = e.actor;
     this.sprite.zIndex = e.kind === 'boss' ? 3 : this.lane;
+    this.cover = patient(s, this.actor, art, this.sprite);
     const load = loadFor(s, e);
     this.pitch =
-      load && player instanceof Player ? new Pitch(player, art, load) : null;
+      load && player instanceof Player
+        ? new Pitch(player, art, load, !!this.cover)
+        : null;
   }
 
   /** A point on painted flesh in the costume’s local axes, relative to its pivot. */
@@ -227,6 +240,7 @@ export class CastMember {
     sprite.position.set(this.x, this.y);
     sprite.alpha = cloakAlpha(e, this.at.d);
     sprite.tint = tintFor(e, this, time);
+    this.cover?.breathe(time + e.uid * 0.63, e.shove ? time - e.shove.at : 1);
     this.shadow.alpha = 0.3 * sprite.alpha;
   }
 }

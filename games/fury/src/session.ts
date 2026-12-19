@@ -19,6 +19,7 @@ import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
 import { FrontRow } from './view/arena/stands/front-row';
 import { Harvest } from './view/farm/harvest';
+import { FeverWard } from './view/ward/clinic';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
@@ -74,6 +75,7 @@ export class FurySession {
   private readonly specials: SpecialShow;
   private readonly wakes: DriveWakes;
   private harvest: Harvest | null = null;
+  private ward: FeverWard | null = null;
   private closed = false;
   /** Loads the level has started that have not settled yet, for `assetsIdle`. */
   private readonly pending = new Set<Promise<unknown>>();
@@ -234,6 +236,9 @@ export class FurySession {
     this.harvest?.dispose();
     this.harvest = null;
     show.arena.setRealm(realm.id, venue.level);
+    this.ward?.dispose();
+    this.ward =
+      venue.level === 16 ? new FeverWard(show.art, show.arena.sign) : null;
     show.front.arrive(s, realm.id);
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
@@ -280,7 +285,10 @@ export class FurySession {
   private direct(s: FuryState, ev: FuryEvent) {
     const show = this.show;
     // A free swing during recovery can grade GOOD even when it caught nothing.
-    if (ev.type === 'kick' && ev.d > 0) this.stage.scenery.live?.kick(ev.side);
+    if (ev.type === 'kick' && ev.d > 0) {
+      this.stage.scenery.live?.kick(ev.side);
+      this.ward?.measure(ev, s.time, this.stage.world);
+    }
     this.specials.cue(show, ev, s.step);
     show.pony.outfit.cue(s, ev);
     this.anticipate(s, ev);
@@ -321,6 +329,8 @@ export class FurySession {
     const turn = taps.length > 0 ? this.leanIntoPress(s, taps) : null;
     show.pony.update(s, s.time, dt, layout.zoom, turn);
     show.halftime.pose(renderTime);
+    if (this.ward?.frame(show.pony.view, s, renderTime))
+      show.cues.play('proc-valve');
     this.specials.update(show, s, renderTime);
     for (const event of show.pony.heard) {
       const cue = ponyCue(event.name);
@@ -363,6 +373,7 @@ export class FurySession {
     if (this.closed) return;
     this.closed = true;
     this.harvest?.dispose();
+    this.ward?.dispose();
     this.show.supers.clear();
     this.show.halftime.clear();
     this.show.gore.dispose();

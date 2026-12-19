@@ -62,6 +62,7 @@ export class Rider {
   private readonly body = new Sprite({ anchor: 0.5 });
   private readonly arm = new Sprite();
   private readonly head = new Sprite();
+  private mask?: Sprite;
   private readonly streak = new Sprite(Texture.WHITE);
   private scowl: Texture = Texture.EMPTY;
   private scream: Texture = Texture.EMPTY;
@@ -95,7 +96,14 @@ export class Rider {
     this.view.addChild(this.streak, this.body, this.arm, this.head);
   }
 
-  dress(art: FuryArt, page: Team, uid: number, seat: number, lane: number) {
+  dress(
+    art: FuryArt,
+    page: Team,
+    uid: number,
+    seat: number,
+    lane: number,
+    covered = false,
+  ) {
     const row = (uid + (SEATS[seat] ?? SEATS[0])[2]) % 3;
     const [x, y, angle] = GRIPS[page][row] ?? GRIPS[page][0];
     this.body.texture = art.cutout(page, 4 * row);
@@ -105,11 +113,34 @@ export class Rider {
     this.arm.anchor.set(x / 144, y / 144);
     this.grip = angle;
     this.head.anchor.set(page === 'probate' && row === 0 ? 0.42 : 0.55, 0.75);
+    if (covered) this.cover(art, page, row);
+    else if (this.mask) {
+      this.mask.destroy();
+      this.mask = undefined;
+    }
     this.phase = uid * 2.4 + seat * 2.1;
     this.seat = seat;
     this.streak.visible = false;
     // Even the top of the heap has to stay behind a fresh attacker.
     this.view.zIndex = -0.72 + lane * 0.012 - seat * 0.006;
+  }
+
+  private cover(art: FuryArt, page: Team, row: number) {
+    const mask = (this.mask ??= this.view.addChild(
+      new Sprite({ label: 'rider mask' }),
+    ));
+    mask.texture = art.cutout('spacing', row === 1 ? 6 : 1);
+    if (page === 'probate' && row === 2) mask.anchor.set(0.67, 0.43);
+    else if (page === 'bailiffs' && row === 1) mask.anchor.set(0.94, 0.81);
+    else mask.anchor.set(0.78, 0.58);
+    mask.setSize(45, 31);
+  }
+
+  /** The loops stay on a severed head through its independent spin. @hot */
+  private loop() {
+    if (!this.mask) return;
+    this.mask.position.copyFrom(this.head.position);
+    this.mask.rotation = this.head.rotation;
   }
 
   /** Elbows come up in sequence. The screaming faces follow when the hoof gets close. @hot */
@@ -144,6 +175,7 @@ export class Rider {
     head.texture = fear + shock > 0.31 ? this.scream : this.scowl;
     head.position.set(-4 + 3 * brace + 5 * shock, -10 + 2 * pull - 3 * fear);
     head.rotation = 0.17 * brace - 0.17 * s.windup + 0.36 * fear + 0.43 * shock;
+    this.loop();
   }
 
   /** Each seat has its own lane in the fan of flying bodies. */
@@ -238,6 +270,7 @@ export class Rider {
     view.rotation = this.turn + side * twist;
     this.trail(t, side * view.rotation);
     this.flail(t, twist, side * view.rotation);
+    this.loop();
     return true;
   }
 }

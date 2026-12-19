@@ -6,6 +6,7 @@ import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { Player } from './player';
+import { wearMask } from '../ward/fittings';
 
 /** A lob keeps the hand's offset. A rising prize keeps the seat's world position. */
 export interface Release {
@@ -23,10 +24,12 @@ export class Pitch {
   private readonly parent: Player;
   private readonly art: FuryArt;
   private readonly round: ActorId;
-  constructor(parent: Player, art: FuryArt, round: ActorId) {
+  private readonly covered: boolean;
+  constructor(parent: Player, art: FuryArt, round: ActorId, covered = false) {
     this.parent = parent;
     this.art = art;
     this.round = round;
+    this.covered = covered;
     parent.view.once('destroyed', () => this.held?.view.destroy());
   }
 
@@ -39,7 +42,10 @@ export class Pitch {
     part.view.position.copyFrom(actor.muzzle);
     part.view.scale.set(actor.facing === part.facing ? scale : -scale, scale);
     part.flail(time * 2.2);
-    if (!this.held) actor.view.addChild(part.view);
+    if (!this.held) {
+      if (this.covered) wearMask(this.art, part.view, this.round);
+      actor.view.addChild(part.view);
+    }
     this.held = part;
     return part;
   }

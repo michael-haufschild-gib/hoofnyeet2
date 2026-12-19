@@ -288,7 +288,7 @@ void test('the prize blinks at the top of the claw lift then hides both eyes beh
   assert.equal(area(claw, 64), 0);
 });
 
-void test('the mask lifts with the toenail and mirrored travel still reads the distance sign left to right', (t) => {
+void test('the mask lifts with the toenail and the right foot kicks out of the drawer even in mirrored travel', (t) => {
   const { act, pick } = fixture(t, 16);
   const face = pick('distance').geometry.positions;
   const mask = pick('pleats').geometry.positions;
@@ -303,6 +303,10 @@ void test('the mask lifts with the toenail and mirrored travel still reads the d
   assert.ok((mask[63] ?? 0) < seam - 8);
   assert.ok(area(face, 16) < -10000);
   assert.ok(Math.abs(centre(face, 16) - 651) < 0.01);
+  act.frame(2.17, 3, 0.699, 0);
+  assert.ok(centre(face, 16) < 629);
+  assert.ok(centre(face, 17) < 504);
+  assert.ok(area(face, 16) < -18500);
 });
 
 void test('passengers caught in the wreck keep their expression across the start of the next lap', (t) => {

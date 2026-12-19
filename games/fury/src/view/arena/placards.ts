@@ -20,7 +20,7 @@ const LOCALS: Record<RealmId, readonly [string, string]> = {
   hearse: ['PULL MY\nFINGER', 'WRONG\nURN'],
   chapel: ['I DO', "I DIDN'T"],
   pier: ['FREE\nRIDES', 'I PAID\nA LEG'],
-  morgue: ['3 FEET', '4 HOOVES'],
+  morgue: ['WASH ME', '4 HOOVES'],
   nebula: ['FRESH\nEGGS', 'FREE\nRANGE'],
   flume: ['NO\nDIVING', 'NO\nPULSE'],
   cistern: ['ABANDON\nSHIP', 'I SHAT\nMY SHIP'],

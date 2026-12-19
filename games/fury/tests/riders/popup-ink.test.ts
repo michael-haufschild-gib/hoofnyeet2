@@ -6,6 +6,7 @@ import { SPECIALS } from '../../src/content/specials';
 import { ringsideAt } from '../../src/content/ringside';
 import { SafetySign } from '../../src/view/arena/sign';
 import { Evidence } from '../../src/view/arena/evidence';
+import { Banner } from '../../src/view/banner';
 import { Hud } from '../../src/view/hud';
 import { SpecialPad } from '../../src/view/controls/special-pad';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
@@ -243,4 +244,48 @@ void test('mashing SPECIAL moves the spring once per charge even when Dung Fu st
   playButtons(s, 'S');
   pad.update(s, layout, 1 / 60);
   assert.ok(top.y > 0 && top.y < pressed);
+});
+
+void test('an orbital launch moves live whiff and bean labels clear of the button, the chicken and the pony', (t) => {
+  letteringCanvas(t);
+  const layer = new Litter().view;
+  const popups = new Popups(layer);
+  const banner = new Banner();
+  t.after(() => {
+    banner.view.destroy({ children: true, context: true });
+    layer.destroy({ children: true });
+  });
+  const mini = phone(320, 568, 2);
+  const s = chargedWave(0, 0);
+  marchingSheep(s, 1.7, 1);
+  popups.show('EMERGENCY BEANS', mini.cx, mini.ground - 200 * mini.zoom, {
+    size: 26,
+  });
+  popups.show('WHIFF!', mini.cx + 42, mini.ground - 115 * mini.zoom);
+  popups.update(0.12, mini, banner.room(s));
+  playButtons(s, 'S');
+  assert.equal(s.meter.special?.id, 'orbital');
+  banner.show({
+    title: SPECIALS.orbital.name,
+    sub: SPECIALS.orbital.cry,
+    move: 'special',
+  });
+  for (const layout of [mini, phone(568, 320, 2), phone(1024, 1366, 2)]) {
+    banner.update(s, layout, 1 / 30);
+    popups.update(1 / 30, layout, banner.room(s));
+    const lines = posterLines(layer.children);
+    assert.deepEqual(
+      lines.map((word) => word.text.replaceAll('\n', ' ')),
+      ['EMERGENCY BEANS', 'WHIFF!'],
+    );
+    const desk =
+      Math.max(layout.board.bottom, layout.sky.bottom) + 122 * layout.zoom;
+    for (const label of lines) {
+      const bounds = label.getBounds();
+      assert.ok(bounds.minY >= desk, layout.width + ' / ' + bounds.minY);
+      assert.ok(bounds.maxY < layout.pads.R.y);
+      assert.ok(bounds.minX >= layout.cx + layout.sky.gap - 0.01);
+      assert.ok(bounds.maxX <= layout.board.right + 0.01);
+    }
+  }
 });

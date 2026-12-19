@@ -325,7 +325,13 @@ function waveLabels(layout: Layout, x: number, speaking: boolean) {
 }
 
 /** Region left to impact lettering by the live bill and the fighters. */
-export type HitLabelRoom = 'wave' | 'below' | 'boss' | 'wings' | 'hidden';
+export type HitLabelRoom =
+  | 'wave'
+  | 'below'
+  | 'boss'
+  | 'wings'
+  | 'hidden'
+  | 'orbital';
 
 function boutLabels(layout: Layout, west: boolean, speaking: boolean) {
   const { board, ui, sky, cx } = layout;
@@ -343,10 +349,24 @@ function boutLabels(layout: Layout, west: boolean, speaking: boolean) {
   return { left, right, top, bottom };
 }
 
+// The satellite takes the roof. Leave its operator, the switch and the egg clear.
+function broadcastLabels(layout: Layout, west: boolean) {
+  const { ground, zoom, board, sky, cx, ui } = layout;
+  const gap = 140 * zoom;
+  const left = west ? board.left : cx + gap;
+  const right = west ? cx - gap : board.right;
+  const bottom = ground - 18 * zoom;
+  const desk = Math.max(board.bottom, sky.bottom) + 132 * zoom;
+  const top = Math.min(bottom - 40 * ui, Math.max(ground - 132 * zoom, desk));
+  const payHeight = Math.min(23 * ui, (bottom - top) * 0.35);
+  return { left, right, top, bottom, boss: false, payTop: top, payHeight };
+}
+
 /** Grade and takings share one wing. Neither may stray into the return flight. */
 export function hitLabelArea(layout: Layout, x: number, room: HitLabelRoom) {
   const { ui, cx, sky, board } = layout;
   const west = x < cx;
+  if (room === 'orbital') return broadcastLabels(layout, west);
   const boss = room === 'boss' || room === 'wings';
   const box = boss
     ? boutLabels(layout, west, room === 'wings')

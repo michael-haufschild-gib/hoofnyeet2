@@ -10,6 +10,7 @@ import type { Show } from '../../src/view/show';
 import { directShow } from '../../src/view/showrunner';
 import { stageSpecial } from '../../src/view/specials/special-show';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { bossBout } from '../combat/late-cast';
 import { standsLayout } from '../controls/stand-fixture';
 import { playFury } from '../support/fury-bot';
 import { letteringCanvas, posterLines } from '../support/lettering';
@@ -246,5 +247,43 @@ void test('an automatic weapon after a special keeps the opening instruction onc
       sub?.text.split('KICK ON THE GOLD ARROW.').length,
       delay === 55 ? 2 : 1,
     );
+  }
+});
+
+void test('the level 22 queue waits until the chicken has left the satellite before posting the Gibletrix', async (t) => {
+  const { show: supers, cues, layout } = await weaponStage(t, 320, 568);
+  const { banner, show } = firingStage(t, supers, cues);
+  const s = lesson(show, 22, 24);
+  banner.queue({ title: 'THE GIBLETRIX' });
+  while (s.step < 283) {
+    if (s.step === 269) banner.show({ title: 'DOUBLE YEET', minor: true });
+    banner.update(s, layout, 2 * STEP);
+    if (s.step >= 229) assert.equal(banner.speaking, false);
+    playButtons(s);
+    playButtons(s);
+  }
+  banner.update(s, layout, 2 * STEP);
+  assert.equal(s.meter.special, undefined);
+  assert.equal(posterLines(banner.view.children)[0]?.text, 'THE GIBLETRIX');
+});
+
+void test('a laser in the low rail between boss plates gives the entire punchline two lines clear of both wings', async (t) => {
+  const { show: supers, cues, layout } = await weaponStage(t, 568, 320);
+  const { banner, show } = firingStage(t, supers, cues);
+  const { s } = bossBout(34);
+  s.tally.orbitalAt = 0;
+  s.tally.hits = 5;
+  const paid = playButtons(s, 'S').find((ev) => ev.type === 'special');
+  if (!paid) assert.fail('Missing paid move');
+  directShow(show, s, paid);
+  banner.update(s, layout, 0.25);
+  const [name, joke] = posterLines(banner.view.children);
+  assert.equal(name?.text, 'JEWISH SPACE LASER');
+  assert.equal(joke?.text, 'LEAH SAID NO. THE\nCHICKEN HIT IT.');
+  assert.ok(joke.height >= 20);
+  const { ring } = layout.sky;
+  for (const label of [name, joke]) {
+    assert.ok(label.width <= ring.right - ring.left + 0.01);
+    assert.ok(label.y + label.height / 2 <= ring.bottom + 0.01);
   }
 });

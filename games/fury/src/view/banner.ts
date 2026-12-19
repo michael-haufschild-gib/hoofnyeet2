@@ -170,8 +170,13 @@ export class Banner {
   }
 
   /** Brings on the next card in line, which need not wait for a minor one. */
-  private advance(dt: number) {
+  private advance(s: FuryState, dt: number) {
     if (this.age < this.span && !this.card?.minor) return;
+    // Let the chicken leave before the next bill. A late combo call would be stale.
+    if (s.phase === 'wave' && s.meter.special?.id === 'orbital') {
+      this.age = this.span;
+      return;
+    }
     const next = this.pending.shift();
     if (!next) return;
     const late = this.age - this.span;
@@ -197,7 +202,7 @@ export class Banner {
       if (beat === 'fight') this.age = this.span;
     }
     this.age += dt;
-    this.advance(dt);
+    this.advance(s, dt);
     return this.age < this.span;
   }
 
@@ -213,6 +218,7 @@ export class Banner {
     if (this.introducing) return 'hidden';
     if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
     if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
+    if (s.meter.special?.id === 'orbital') return 'orbital';
     return this.speaking ? 'below' : 'wave';
   }
 
@@ -221,10 +227,10 @@ export class Banner {
     return this.age < this.span && this.card?.billing !== undefined;
   }
 
-  private get subtitleShare() {
-    return (this.introducing || this.reminder) && this.sub.text.includes('\n')
-      ? 0.47
-      : 0.32;
+  private subtitleShare(height: number) {
+    if (!this.sub.text.includes('\n')) return 0.32;
+    if (this.introducing || this.reminder) return 0.47;
+    return height < 60 && this.card?.move === 'special' ? 0.56 : 0.32;
   }
 
   private get openingStrike() {
@@ -280,15 +286,18 @@ export class Banner {
   private wrap(area: Layout['sky']['bout'], ui: number) {
     if (this.area === area || !this.card) return;
     const width = (area.right - area.left) / ui;
-    this.title.text = this.card.billing
-      ? this.card.title
-      : splitCallout(this.card.title, width / 10);
     const sub = this.card.sub ?? '';
-    // Two lines on the low rail would leave each glyph only a few pixels high.
-    this.sub.text =
-      area.bottom - area.top < 60 * ui && !this.introducing
-        ? sub
-        : splitCallout(sub, width / (this.wing ? 9 : 7));
+    const height = (area.bottom - area.top) / ui;
+    const low = height < 60 && !this.introducing;
+    // A long joke reads larger if the title gives it the second line of the low rail.
+    const compact =
+      low && this.card.move === 'special' && sub.length * height > 10 * width;
+    this.title.text =
+      this.card.billing || compact
+        ? this.card.title
+        : splitCallout(this.card.title, width / 10);
+    const columns = width / (this.wing ? 9 : 7);
+    this.sub.text = low && !compact ? sub : splitCallout(sub, columns);
     this.area = area;
   }
 
@@ -331,7 +340,7 @@ export class Banner {
     const headline = this.card?.minor ? 53 : 81;
     const rise = Math.max(0, 1 - this.age / 0.16);
     const squash = Math.max(0, 1 - Math.abs(this.age - 0.11) * 13);
-    const share = this.subtitleShare;
+    const share = this.subtitleShare(room / ui);
     const size = Math.min(
       headline * ui,
       room * (withSub ? 0.92 - share : 0.87),

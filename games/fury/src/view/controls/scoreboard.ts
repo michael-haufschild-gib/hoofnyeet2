@@ -126,12 +126,26 @@ export function fitSky(
     right: Math.min(right, cx + wingRoom),
     bottom,
   };
+  // During a bout the grades share a row with the card. On a short
+  // screen it is the row between the two plates, beside the pause key.
+  const inset = split ? board.bout.flank + 5 * ui : 0;
+  const outerLeft = board.left + inset;
+  const outerRight = board.bout.right - inset;
+  const reserveWing = Math.min(125 * ui, (outerRight - outerLeft) * 0.3);
+  const ring = {
+    ...bout,
+    outerLeft,
+    outerRight,
+    left: Math.max(bout.left, Math.min(cx, outerLeft + reserveWing)),
+    right: Math.min(bout.right, Math.max(cx, outerRight - reserveWing)),
+  };
   return {
     top,
     bottom,
     left,
     right,
     bout,
+    ring,
     opening: {
       ...bout,
       bottom: split ? Math.max(bottom, ground - 198 * zoom) : bottom,

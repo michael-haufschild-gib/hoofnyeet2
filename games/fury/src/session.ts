@@ -363,7 +363,7 @@ export class FurySession {
     show.banner.update(s, layout, beat, this.specials.atomic.onStage);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
     show.pads.update(s, layout, show.cast, dt);
-    show.popups.update(dt, layout, show.banner.speaking, show.supers.swallowed);
+    show.popups.update(dt, layout, show.banner.room(s), show.supers.swallowed);
     show.lens.update(dt, layout, s.phase === 'wave' || s.phase === 'boss');
     show.supers.update(dt, s);
     show.rupture.update(dt, layout);

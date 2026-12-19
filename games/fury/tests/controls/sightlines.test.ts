@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ViewportInfo } from '../../../../packages/core/src/index';
 import { createFury, stepFury, tapFury } from '../../src/sim/sim';
+import { Banner } from '../../src/view/banner';
+import { bossBout } from '../combat/late-cast';
+import { letteringCanvas } from '../support/lettering';
 import { SafetySign } from '../../src/view/arena/sign';
 import { airObituary } from '../../src/view/director';
 import { splitCallout } from '../../src/view/popups';
@@ -115,8 +118,8 @@ void test('hit labels stay in their own half and yield the entire headline on a 
   for (const v of ALL) {
     const layout = fitLayout(v);
     const { sky, board, cx, zoom } = layout;
-    const left = hitLabelArea(layout, -120, true);
-    const right = hitLabelArea(layout, cx, true);
+    const left = hitLabelArea(layout, -120, 'below');
+    const right = hitLabelArea(layout, cx, 'below');
     assert.ok(left.right <= cx - 110 * zoom);
     assert.ok(right.left >= cx + 110 * zoom);
     for (const box of [left, right]) {
@@ -143,8 +146,8 @@ void test('a score beside the jumping pony leaves the fatality count legible wit
     const east = board.left + 179 * sky.signScale;
     const north = sky.signTop - 4 * sky.signScale;
     const south = sky.signTop + 106 * sky.signScale;
-    for (const speaking of [false, true]) {
-      const label = hitLabelArea(layout, 0, speaking);
+    for (const room of ['wave', 'below'] as const) {
+      const label = hitLabelArea(layout, 0, room);
       assert.ok(
         label.left >= east || label.top >= south || label.bottom <= north,
         `score overlaps the record at ${v.width}×${v.height}`,
@@ -199,4 +202,46 @@ void test('a fresh safety board resets its record even if the last board also sh
   sign.report(1, 6);
   sign.update(6, 0, layout);
   assert.deepEqual(record(), ['SITE RECORD: 0']);
+});
+
+void test('a boss grade stays on its own side of a short phone even with only a right-hand notch', () => {
+  const screen = viewport(568, 320, 0, 0, 21);
+  const tilted = { ...screen, safe: { ...screen.safe, right: 59 } };
+  for (const view of [...ALL, tilted]) {
+    const layout = fitLayout(view);
+    const { cx, board, sky } = layout;
+    for (const room of ['boss', 'wings'] as const) {
+      const left = hitLabelArea(layout, 0, room);
+      const right = hitLabelArea(layout, view.width, room);
+      assert.ok(left.right < cx && right.left > cx);
+      for (const box of [left, right]) {
+        assert.ok(box.right - box.left > 40);
+        assert.ok(box.top >= sky.bout.top && box.bottom <= sky.bout.bottom);
+        assert.ok(box.payTop + box.payHeight < box.bottom);
+      }
+      if (board.split) {
+        assert.ok(left.left > board.left + board.bout.flank);
+        assert.ok(right.right < board.bout.right - board.bout.flank);
+      }
+    }
+  }
+});
+
+void test('Hoofnado keeps its two-step punchline on one line between short phone score columns', (t) => {
+  letteringCanvas(t);
+  const { s } = bossBout(21);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  banner.show({ title: 'HOOFNADO', sub: 'THE TWO-STEP OF DOOM' });
+  for (const screen of [viewport(568, 320), viewport(568, 320, 44, 0, 21)]) {
+    const layout = fitLayout(screen);
+    banner.update(s, layout, 0.13);
+    const sub = banner.view.children[1];
+    if (!sub || !('text' in sub)) assert.fail('missing gag');
+    assert.equal(sub.visible, true);
+    assert.equal(sub.text, 'THE TWO-STEP OF DOOM');
+    const bounds = sub.getBounds();
+    assert.ok(bounds.minX >= layout.sky.ring.left - 0.01);
+    assert.ok(bounds.maxX <= layout.sky.ring.right + 0.01);
+  }
 });

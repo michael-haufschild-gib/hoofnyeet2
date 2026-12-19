@@ -5,7 +5,7 @@ import type { FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import { DISPLAY_FONT, splitCallout } from './popups';
-import type { Layout } from './stage';
+import type { HitLabelRoom, Layout } from './stage';
 
 function line(size: number) {
   const text = new Text({
@@ -58,7 +58,7 @@ function headlineArea(s: FuryState, layout: Layout, introducing: boolean) {
   if (s.phase !== 'boss') return layout.sky;
   if (introducing && !s.meter.special && !layout.portrait)
     return layout.sky.opening;
-  return layout.sky.bout;
+  return introducing ? layout.sky.bout : layout.sky.ring;
 }
 
 /** The announcer: title cards that slam in over the middle of the playfield. */
@@ -140,6 +140,14 @@ export class Banner {
     );
   }
 
+  /** Leave the last marks in place for the stage fade, then yield to the verdict. */
+  room(s: FuryState): HitLabelRoom {
+    if (this.introducing) return 'hidden';
+    if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
+    if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
+    return this.speaking ? 'below' : 'wave';
+  }
+
   /** Opening names yield the floor at the first injury or interruption. */
   get introducing() {
     return this.age < this.span && this.card?.billing !== undefined;
@@ -201,7 +209,12 @@ export class Banner {
     this.title.text = this.card.billing
       ? this.card.title
       : splitCallout(this.card.title, width / 10);
-    this.sub.text = splitCallout(this.card.sub ?? '', width / 7);
+    const sub = this.card.sub ?? '';
+    // Two lines on the low rail would leave each glyph only a few pixels high.
+    this.sub.text =
+      area.bottom - area.top < 60 * ui && !this.introducing
+        ? sub
+        : splitCallout(sub, width / 7);
     this.area = area;
   }
 

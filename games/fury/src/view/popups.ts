@@ -1,6 +1,6 @@
 import { Container, Text, TextStyle } from 'pixi.js';
 import type { FuryEvent, Side } from '../sim/types/types';
-import { hitLabelArea, type Layout } from './stage';
+import { hitLabelArea, type HitLabelRoom, type Layout } from './stage';
 
 type Award = Extract<FuryEvent, { type: 'kill' | 'coins' | 'scatter' }>;
 
@@ -15,6 +15,7 @@ interface Credit {
   cool: number;
   life: number;
   peak: number;
+  tall: number;
   bottom: number;
 }
 
@@ -95,7 +96,7 @@ export class Popups {
     padding: 8,
   });
   private layout: Layout | null = null;
-  private speaking = false;
+  private room: HitLabelRoom = 'wave';
   private swallowed: Side | 0 = 0;
 
   constructor(layer: Container) {
@@ -125,6 +126,7 @@ export class Popups {
       cool: 0,
       life: 0,
       peak: 0,
+      tall: 0,
       bottom: 0,
     };
     this.credits.push(slot);
@@ -146,35 +148,21 @@ export class Popups {
     c.life = 0.82;
   }
 
-  /** On tall phones the winnings fit above the safety sign even when the cry goes underneath. */
   private fitCredit(c: Credit, layout: Layout) {
-    const { cx, sky, ui, board } = layout;
-    const box = hitLabelArea(layout, cx + c.side, this.speaking);
-    let top = box.top;
-    let height = Math.min(30 * ui, (box.bottom - top) * 0.45);
-    if (c.side < 0 && sky.stack) {
-      const high =
-        (this.speaking ? Math.max(board.bottom, sky.bottom) : board.bottom) +
-        3 * ui;
-      const room = sky.signTop - 5 * sky.signScale - high;
-      if (room >= 22 * ui) {
-        top = high;
-        height = Math.min(room, 30 * ui);
-      }
-    }
+    const { ui, board } = layout;
+    const box = hitLabelArea(layout, layout.cx + c.side, this.room);
+    const { payTop: top, payHeight: height } = box;
     const { text, coins } = c;
     text.scale.set(1);
     const width = box.right - box.left;
     const join = box.left + width * 0.59;
     const space = width * (coins ? 0.41 : 0.59) - 2 * ui;
-    c.peak = Math.min(
-      space / text.width,
-      height / text.height,
-      coins ? 0.48 : 0.59,
-    );
+    const max = Math.min(height / text.height, coins ? 0.48 : 0.59);
+    c.peak = Math.min(max, space / text.width);
+    c.tall = box.boss ? Math.min(max, c.peak * 1.3) : c.peak;
     const dx = ui + text.width * c.peak * 0.5;
     text.position.set(join + (coins ? dx : -dx), top + height * 0.5);
-    rasterLabel(text, c.peak, board.density);
+    rasterLabel(text, c.tall, board.density);
     c.bottom = top + height + ui;
   }
 
@@ -193,7 +181,8 @@ export class Popups {
       text.text = '+' + c.total + (c.coins ? ' \u25CF' : '');
       this.fitCredit(c, layout);
     } else if (refit) this.fitCredit(c, layout);
-    text.scale.set(c.peak * (0.89 + Math.max(0, c.life - 0.62) * 0.55));
+    const pop = 0.89 + Math.max(0, c.life - 0.62) * 0.55;
+    text.scale.set(c.peak * pop, c.tall * pop);
     text.alpha = inside(c.life * 4, 0, 1);
   }
 
@@ -243,10 +232,18 @@ export class Popups {
   }
 
   private space(layout: Layout, side: Side) {
-    const box = hitLabelArea(layout, layout.cx + side, this.speaking);
+    const box = hitLabelArea(layout, layout.cx + side, this.room);
     for (const c of this.credits)
       if (c.side === side && c.life > 0) box.top = Math.max(box.top, c.bottom);
     return box;
+  }
+
+  /** A ticket lasts longer than a grade. Keep the fresh hit at reading size. */
+  private trim(height: number, ui: number) {
+    const limit = Math.max(1, Math.floor(height / (18 * ui)));
+    if (this.lane.length <= limit) return;
+    this.lane.sort((a, b) => a.span - b.span || b.life - a.life);
+    for (const old of this.lane.splice(limit)) old.life = 0;
   }
 
   /** A second column on wide phones leaves room to read a ticket through a BOOM. */
@@ -255,9 +252,11 @@ export class Popups {
     lane.length = 0;
     for (const p of this.active)
       if (sameWing(layout, p.x, layout.cx + side)) lane.push(p);
+    if (!lane.length) return;
+    const box = this.space(layout, side);
+    if (box.boss) this.trim(box.bottom - box.top, layout.ui);
     const last = lane.at(-1);
     if (!last) return;
-    const box = this.space(layout, side);
     const across = box.right - box.left;
     const cols = lane.length > 2 && across >= 150 * layout.ui ? 2 : 1;
     const rows = Math.ceil(lane.length / cols);
@@ -336,21 +335,10 @@ export class Popups {
     return fresh;
   }
 
-  private settleCredits(
-    dt: number,
-    layout: Layout,
-    speaking: boolean,
-    swallowed: Side | 0,
-  ) {
-    const refit =
-      speaking !== this.speaking ||
-      layout !== this.layout ||
-      this.swallowed !== swallowed;
-    this.speaking = speaking;
-    this.swallowed = swallowed;
+  private settleCredits(dt: number, layout: Layout, refit: boolean) {
     let occupied = refit;
     for (const c of this.credits) {
-      if (c.side === swallowed) {
+      if (c.side === this.swallowed) {
         // One payout at the belch, even if the first kills are already a second old.
         c.text.visible = false;
         c.cool = 0;
@@ -373,14 +361,29 @@ export class Popups {
     p.text.alpha = Math.min(1, p.life / (p.span * 0.35));
   }
 
+  /** Reclaim the centre between hits so a fading card cannot yank a score sideways. */
+  private reserve(room: HitLabelRoom) {
+    if (room !== 'boss' || this.room !== 'wings') return room;
+    if (this.active.some((p) => p.base > 0)) return 'wings';
+    return this.credits.some((c) => c.text.visible) ? 'wings' : 'boss';
+  }
+
   /** Floats and fades every label, yielding the punchline on its first frame. */
   update(
     dt: number,
     layout: Layout,
-    speaking: boolean,
+    next: HitLabelRoom,
     swallowed: Side | 0 = 0,
   ) {
-    const occupied = this.settleCredits(dt, layout, speaking, swallowed);
+    const room = this.reserve(next);
+    this.layer.visible = room !== 'hidden';
+    const refit =
+      room !== this.room ||
+      layout !== this.layout ||
+      this.swallowed !== swallowed;
+    this.room = room;
+    this.swallowed = swallowed;
+    const occupied = this.settleCredits(dt, layout, refit);
     if (this.reflow(layout) || occupied) {
       this.lineUp(layout, -1);
       this.lineUp(layout, 1);

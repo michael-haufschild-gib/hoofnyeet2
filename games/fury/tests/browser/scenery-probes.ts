@@ -85,40 +85,67 @@ export async function framedPainting(
   return { data, width: info.width, height: info.height };
 }
 
-/**
- * How alike the sky of `shot` is to `painting`: their correlation over
- * the rows from a tenth of the screen down to the top of the lane, 1 for
- * the same picture under any brightness and contrast, near 0 for another.
- */
-export function skyLikeness(shot: Grey, painting: Grey) {
-  const sums = { n: 0, a: 0, b: 0, aa: 0, bb: 0, ab: 0 };
-  for (let y = Math.round(shot.height * 0.1); y < painting.height; y += 1)
-    for (let x = 0; x < painting.width; x += 1) {
-      const a = shot.data[y * shot.width + x] ?? 0;
-      const b = painting.data[y * painting.width + x] ?? 0;
-      sums.n += 1;
-      sums.a += a;
-      sums.b += b;
-      sums.aa += a * a;
-      sums.bb += b * b;
-      sums.ab += a * b;
+// A banner or moving prop can have more contrast than the whole painting.
+// Match patches independently so it can only spoil the area it covers.
+const PATCH = 32;
+
+function patchMatch(shot: Grey, painting: Grey, left: number, top: number) {
+  const right = Math.min(left + PATCH, painting.width);
+  const bottom = Math.min(top + PATCH, painting.height);
+  const n = bottom - top;
+  let a = 0;
+  let b = 0;
+  let aa = 0;
+  let bb = 0;
+  let ab = 0;
+  for (let y = top; y < bottom; y++) {
+    // Sum across each row to tolerate small horizontal shifts from camera shake.
+    let s = 0;
+    let p = 0;
+    for (let x = left; x < right; x++) {
+      s += shot.data[y * shot.width + x] ?? 0;
+      p += painting.data[y * painting.width + x] ?? 0;
     }
-  const [ma, mb] = [sums.a / sums.n, sums.b / sums.n];
-  const spread = (sums.aa / sums.n - ma * ma) * (sums.bb / sums.n - mb * mb);
-  return (sums.ab / sums.n - ma * mb) / Math.sqrt(spread);
+    a += s;
+    b += p;
+    aa += s * s;
+    bb += p * p;
+    ab += s * p;
+  }
+  const reference = n * bb - b * b;
+  if (reference === 0) return 0;
+  // Ordinary correlation gives a faint copy full credit during a fade.
+  // Keep the painting's contrast as the floor so half strength scores half.
+  const spread = reference * Math.max(reference, n * aa - a * a);
+  const match = (n * ab - a * b) / Math.sqrt(spread);
+  return match * (right - left) * n;
 }
 
-/** The world among `paintings` whose painting the sky of `shot` is most like. */
+/** Area-weighted match above the lane, from −1 for inverted to 1 for identical. */
+export function skyLikeness(shot: Grey, painting: Grey) {
+  if (shot.width !== painting.width || shot.height < painting.height) return 0;
+  let sum = 0;
+  for (let y = 0; y < painting.height; y += PATCH)
+    for (let x = 0; x < painting.width; x += PATCH)
+      sum += patchMatch(shot, painting, x, y);
+  return sum / (painting.width * painting.height);
+}
+
+/** Match the visible backdrop, rejecting a blank or ambiguous frame. */
 export function likeliest(shot: Grey, paintings: ReadonlyMap<RealmId, Grey>) {
-  let best: { realm: RealmId | null; likeness: number } = {
-    realm: null,
-    likeness: -1,
-  };
+  let winner: RealmId | null = null;
+  let best = 0;
+  let next = 0;
   for (const [realm, painting] of paintings) {
-    const likeness = skyLikeness(shot, painting);
-    if (likeness > best.likeness) best = { realm, likeness };
+    const score = skyLikeness(shot, painting);
+    if (score > best) {
+      next = best;
+      best = score;
+      winner = realm;
+    } else next = Math.max(next, score);
   }
-  return best.realm;
+  // Require a visible signal and a ten percent lead, even behind a busy crowd.
+  return best >= 0.05 && next <= best * 0.9 ? winner : null;
 }
 
 // A project compares every sky against the same reference set, one page at a time.

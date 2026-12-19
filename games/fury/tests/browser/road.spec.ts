@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FuryArt } from '../../src/view/art';
+import { BANNER_PILOT } from '../../src/view/arena/flyby';
 import { realmArt } from '../../src/sim/content/realms';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import { createFury } from '../../src/sim/sim';
@@ -19,7 +20,6 @@ import {
 test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 1 });
 
 const TROPHY = '/arcade/gear/sneeze.webp';
-const PELICAN = '/arcade/menagerie.webp';
 
 test('a missing trophy, banner pilot and physics module leave the current fight playable without page errors', async ({
   page,
@@ -35,7 +35,7 @@ test('a missing trophy, banner pilot and physics module leave the current fight 
   });
   await page.route(
     (url) =>
-      [PELICAN, TROPHY].includes(url.pathname) ||
+      [BANNER_PILOT, TROPHY].includes(url.pathname) ||
       url.pathname.endsWith('.wasm'),
     (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -48,7 +48,7 @@ test('a missing trophy, banner pilot and physics module leave the current fight 
   await callFury(page, 'assetsIdle');
   await seekTick(page, 300);
   expect((await furyState(page)).phase).toBe('wave');
-  expect([...missing].sort()).toEqual([TROPHY, PELICAN, 'physics']);
+  expect([...missing].sort()).toEqual([BANNER_PILOT, TROPHY, 'physics'].sort());
   expect(errors).toEqual([]);
 });
 

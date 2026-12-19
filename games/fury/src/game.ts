@@ -16,14 +16,9 @@ import { FURY_CUES } from './audio/cues';
 import { FURY_INPUT } from './input';
 import { bankFuryProgress, FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
-import type { FuryOptions } from './sim/fresh';
+import { checkpointOf, type FuryOptions } from './sim/fresh';
 import type { PerkId } from './sim/types/perk-ids';
-import type {
-  Checkpoint,
-  FuryEvent,
-  FuryState,
-  Phase,
-} from './sim/types/types';
+import type { FuryEvent, FuryState, Phase } from './sim/types/types';
 import { type FuryKit, liveFury } from './view/context';
 import { FuryScene } from './view/scene';
 
@@ -100,17 +95,6 @@ function furyCommand(c: FuryCommand): FuryAction {
   return c.type === 'pick' ? { pick: c.index } : 'X';
 }
 
-/** Where a run that has just cleared a level picks up again. */
-function nextLevel(state: FuryState): Checkpoint {
-  return {
-    seed: state.seed,
-    stop: state.stop + 1,
-    tries: 0,
-    perks: [...state.perks],
-    tally: { ...state.tally, combo: 0 },
-  };
-}
-
 /** What a death (`died`), or a cleared level, of a run `daily` or not (null) writes to the save. */
 function bankRun(
   save: FurySave,
@@ -128,7 +112,7 @@ function bankRun(
   const runs = save.runs + (died ? 1 : 0);
   const feats = [...new Set([...save.feats, ...state.feats])];
   if (daily) return { ...banked, runs, feats };
-  const run = died ? state.checkpoint : nextLevel(state);
+  const run = died ? state.checkpoint : checkpointOf(state, 'next');
   return { ...banked, runs, feats, run };
 }
 

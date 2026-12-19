@@ -2,7 +2,7 @@ import { planted } from '../combat/carry';
 import { bystander, rampage } from '../combat/slay';
 import { REACH } from '../tuning';
 import type { Enemy, FuryState, Side } from '../types/types';
-import type { GadgetId, PerkId } from '../types/perk-ids';
+import { canTakePerk, type GadgetId, type PerkId } from '../types/perk-ids';
 
 // The advance party gets another hand every six stops. Buying their gear
 // early keeps paying off: on arrival the hire is an upgrade instead.
@@ -17,6 +17,14 @@ const CREW: readonly [stop: number, perk: GadgetId][] = [
 /** Which machine reports for duty on the way into this stop, if any. */
 export function recruitAt(stop: number) {
   return CREW.find(([at]) => at === stop)?.[1];
+}
+
+/** Apply the free rank once, when crossing the stop boundary. */
+export function hireCrew(perks: PerkId[], stop: number) {
+  const hire = recruitAt(stop);
+  if (!hire || !canTakePerk(perks, hire)) return;
+  perks.push(hire);
+  return hire;
 }
 
 /** A saved checkpoint from an older tour has no crew yet. Keep its perk order intact. */

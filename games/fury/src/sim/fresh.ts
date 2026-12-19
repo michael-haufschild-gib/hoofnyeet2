@@ -1,5 +1,5 @@
 import { gadgetsFor } from './gear/gadgets';
-import { withCrew } from './gear/crew';
+import { hireCrew, withCrew } from './gear/crew';
 import { modsFor } from './gear/perks';
 import type { PerkId } from './types/perk-ids';
 import {
@@ -62,13 +62,19 @@ export function sturdiness(perks: readonly PerkId[], late = false) {
   return late ? Math.max(2, hits - 1) : hits;
 }
 
-/** The point a death in the current level sends the run back to. */
-export function checkpointOf(s: FuryState): Checkpoint {
+/** Retry the current stop or bank the next one before the travel animation. */
+export function checkpointOf(
+  s: FuryState,
+  leg: 'here' | 'next' = 'here',
+): Checkpoint {
+  const stop = leg === 'next' ? s.stop + 1 : s.stop;
+  const perks = [...s.perks];
+  if (leg === 'next') hireCrew(perks, stop);
   return {
     seed: s.seed,
-    stop: s.stop,
+    stop,
     tries: 0,
-    perks: [...s.perks],
+    perks,
     tally: { ...s.tally, combo: 0 },
   };
 }

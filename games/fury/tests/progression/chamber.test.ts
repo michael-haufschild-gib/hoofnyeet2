@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pickSuper, SUPERS } from '../../src/sim/combat/supers';
+import { autoInSight, pickSuper, SUPERS } from '../../src/sim/combat/supers';
 import { WAVES } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
@@ -78,7 +78,7 @@ void test('a tap buffered behind a locked leg outlives the boss and keeps Piano 
   assert.equal(s.meter.weapon, 'piano');
   assert.equal(s.meter.meter, 1);
   assert.equal(playButtons(s, 'L').find((e) => e.type === 'kick')?.side, -1);
-  playFury(s, (state) => state.phase === 'wave', 7);
+  playFury(s, (state) => state.phase === 'wave' && autoInSight(state, -1), 8);
   const fired = playButtons(s, 'L');
   assert.equal(fired.find((e) => e.type === 'super')?.weapon, 'piano');
   assert.equal(s.meter.armed, false);
@@ -127,6 +127,10 @@ void test('a queued tap from the lull keeps its turn without firing on a new wav
     assert.equal(s.phase, wave === WAVES ? 'boss' : 'wave');
     assert.equal(s.pony.aim, -1);
     assert.equal(s.pony.locks[-1], 49 * STEP);
+    if (wave !== WAVES) {
+      marchingSheep(s, s.time + 1, -1);
+      marchingSheep(s, s.time + 1, 1);
+    }
     const arrived = playButtons(s);
     assert.equal(
       arrived.some((event) => event.type === 'super'),

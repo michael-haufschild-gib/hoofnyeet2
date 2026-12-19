@@ -31,7 +31,7 @@ void test('stamped paired taps at 30, 60 or 120 Hz hit the same two flight cues 
   const { inputs, state } = recordFury(
     options,
     doubleThumbBot,
-    (s) => s.step === 480,
+    (s) => s.step === 660,
   );
   for (const fps of [30, 60, 120]) {
     const s = furySim.create(options, []);
@@ -40,7 +40,7 @@ void test('stamped paired taps at 30, 60 or 120 Hz hit the same two flight cues 
     const flight: [tick: number, stage: string][] = [];
     for (const [at, tap] of inputs)
       run.input(tap, ((at - 0.5) * 1000) / furySim.hz);
-    for (let frame = 1; frame <= 4 * fps; frame += 1) {
+    for (let frame = 1; frame <= Math.ceil(5.5 * fps); frame += 1) {
       clock.ms = (frame * 1000) / fps;
       run.frame((tick, events) => {
         for (const ev of events)
@@ -48,10 +48,10 @@ void test('stamped paired taps at 30, 60 or 120 Hz hit the same two flight cues 
       });
     }
     assert.deepEqual(flight, [
-      [331, 'launch'],
-      [441, 'land'],
+      [511, 'launch'],
+      [621, 'land'],
     ]);
-    assert.equal(s.step, 480);
+    assert.equal(s.step, 660);
     assert.equal(stateHash(s), stateHash(state));
   }
 });
@@ -60,7 +60,7 @@ void test('a death after takeoff lets Again fly on the same tick, winning banks 
   const died = recordFury(
     start(),
     (s, press) => {
-      if (s.step < 480) doubleThumbBot(s, press);
+      if (s.step < 660) doubleThumbBot(s, press);
     },
     (s) => s.phase === 'dead',
   ).state;
@@ -68,8 +68,8 @@ void test('a death after takeoff lets Again fly on the same tick, winning banks 
   assert.equal(died.checkpoint.tally.lastDetonationStop, undefined);
   assert.equal(died.checkpoint.tries, 1);
   const options = { seed: died.seed, resume: died.checkpoint };
-  const again = recordFury(options, doubleThumbBot, (s) => s.step === 331);
-  assert.equal(again.state.meter.detonationTick, 331);
+  const again = recordFury(options, doubleThumbBot, (s) => s.step === 511);
+  assert.equal(again.state.meter.detonationTick, 511);
   const won = recordFury(options, doubleThumbBot, (s) => s.stop === 12);
   assert.equal(won.state.stop, 12);
   const text = encodeSave(FURY_SAVE, {

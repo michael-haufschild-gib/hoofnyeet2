@@ -65,28 +65,30 @@ function openingAt(seed: number, stop: number, start: number) {
 }
 
 void test('ghost and twin arrivals tied with the opposite lane keep their spawn order on Again', () => {
-  const first = openingAt(1014, 36, 0);
-  assert.equal(first.startOfLevel.waveStep, 144);
-  assert.deepEqual(openingAt(1014, 36, 22440), first);
-  assert.deepEqual(openingAt(1014, 36, 151557), first);
-  assert.equal(first.entries[10], first.entries[11]);
-  assert.deepEqual(first.order.slice(10, 12), [
+  const first = openingAt(1000, 36, 0);
+  assert.equal(first.startOfLevel.waveStep, 66);
+  assert.deepEqual(openingAt(1000, 36, 22440), first);
+  assert.deepEqual(openingAt(1000, 36, 151557), first);
+  assert.equal(first.entries[55], first.entries[56]);
+  assert.deepEqual(first.order.slice(55, 57), [
     ['ghost', -1],
-    ['mascara', 1],
+    ['bones', 1],
   ]);
-  assert.equal(first.entries[32], first.entries[33]);
-  assert.deepEqual(first.order.slice(32, 34), [
-    ['ghost', 1],
-    ['foreMan', -1],
+  assert.equal(first.entries[69], first.entries[70]);
+  assert.deepEqual(first.order.slice(69, 71), [
+    ['ghost', -1],
+    ['foreMan', 1],
   ]);
   const twins = openingAt(1042, 27, 0);
   assert.deepEqual(openingAt(1042, 27, 7208), twins);
-  assert.equal(twins.entries[8], twins.entries[9]);
-  assert.deepEqual(twins.order.slice(8, 10), [
+  assert.equal(twins.entries[9], twins.entries[10]);
+  assert.deepEqual(twins.order.slice(9, 11), [
     ['springSuit', -1],
-    ['stamp', 1],
+    ['judgeEgg', 1],
   ]);
   for (const [seed, stop, clock] of [
+    [1014, 36, 22440],
+    [1014, 36, 151557],
     [1042, 20, 28672],
     [1049, 28, 82955],
     [1049, 21, 91036],

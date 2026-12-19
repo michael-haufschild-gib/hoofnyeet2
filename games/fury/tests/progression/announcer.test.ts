@@ -90,7 +90,7 @@ void test('Wedding Crasher leaves first-wave lessons and new hires readable on t
     announceLevel(show, s, true);
     const events: FuryEvent[] = [];
     while (s.phase === 'intro') furySim.step(s, [], events);
-    assert.equal(s.step, 144);
+    assert.equal(s.step, 66);
     banner.update(s, layout, s.time);
     for (const event of events) directShow(show, s, event);
     banner.update(s, layout, 1 / 60);

@@ -16,7 +16,7 @@ import { isResident, releaseAct } from './venue';
 import { noteKick } from '../gear/tricks';
 import { sendOrder } from '../gear/crew';
 import { strike, type KickBlasts } from './strike';
-import { unleash } from './supers';
+import { autoInSight, unleash } from './supers';
 import { echoKick } from './wheel';
 import {
   BUFFER,
@@ -316,9 +316,8 @@ function connect(s: FuryState, side: Side, first: Enemy) {
   pony.locks[side] = s.time + KICK_LOCK;
   pony.lastKick = { at: s.time, side, grade, y: first.y };
   s.events.push({ type: 'kick', side, grade, d: first.d, y: first.y });
-  growCombo(s);
+  growCombo(s, grade);
   creditSpecial(s);
-  if (grade === 'perfect') s.tally.perfects += 1;
   // A cleave lands everywhere at once. Its own splash cannot steal a body
   // the same swing is about to launch.
   const blasts: KickBlasts = [];
@@ -366,7 +365,7 @@ export function resolveTap(
 
 function autoShot(s: FuryState, side: Side, waiting?: WaitingKick) {
   if (!s.meter.armed) return false;
-  const fire = oppositionLeft(s);
+  const fire = oppositionLeft(s) && autoInSight(s, side);
   if (fire && waiting && waiting.weapon !== s.meter.weapon) return false;
   if (fire) unleash(s, side);
   // The gun takes the queue. The hoof can still catch a falling pig.

@@ -268,8 +268,8 @@ void test('a Bellows can lead a real volley on a spare beat but stays put when t
   }
 });
 
-void test('seed 9 reaches a real Toe Tag Alps volley and a kicked glove bursts its live round before the boss', () => {
-  const seed = 9;
+void test('seed 2 reaches a real Toe Tag Alps volley and a kicked glove bursts its live round before the boss', () => {
+  const seed = 2;
   const resume = { ...createFury({ seed }).checkpoint, stop: 15 };
   const s = createFury({ seed, resume });
   const out = playFury(s, (game) => game.phase === 'boss', 50);

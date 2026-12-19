@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { explode } from '../src/sim/combat/blast';
+import { autoInSight } from '../src/sim/combat/supers';
 import { rankFor } from '../src/sim/gear/rank';
 import { nextBribe } from '../src/sim/gear/loot';
 import { PERKS, perkOffer } from '../src/sim/gear/perks';
@@ -76,7 +77,8 @@ void test('a photocopied super arms itself a second time, not a third', () => {
   stepOnce(s);
   assert.equal(s.meter.armed, true);
   assert.equal(s.meter.copyAt, 0);
-  playFury(s, (state) => state.phase === 'wave', 2);
+  playFury(s, (state) => state.phase === 'wave' && autoInSight(state, 1), 2);
+  assert.equal(s.step, 159);
   tapFury(s, 1);
   stepOnce(s);
   assert.equal(s.meter.armed, false);
@@ -91,15 +93,17 @@ void test('a photocopied super arms itself a second time, not a third', () => {
 });
 
 void test('spare eyes hold an early kick until it can land', () => {
-  const eager = runWith(['eyes']);
+  const eager = runWith(['eyes'], 4);
   const victim = waitFor(eager, REACH + 40);
   const before = eager.tally.whiffs;
   tapFury(eager, victim.side);
-  for (let i = 0; i < 60; i += 1) stepFury(eager);
+  stepFury(eager);
+  assert.equal(eager.pony.queued[victim.side]?.bided, true);
+  for (let i = 1; i < 60; i += 1) stepFury(eager);
   assert.equal(eager.tally.whiffs, before);
   assert.equal(eager.tally.hits, 1);
 
-  const blind = runWith([]);
+  const blind = runWith([], 4);
   const other = waitFor(blind, REACH + 40);
   tapFury(blind, other.side);
   stepOnce(blind);

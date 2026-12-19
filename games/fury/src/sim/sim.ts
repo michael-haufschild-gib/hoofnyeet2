@@ -40,12 +40,20 @@ import { type ActorId, isBank } from './content/roster';
 import { enlist } from './combat/scripts';
 import { perkFired, startRampage } from './combat/slay';
 import { pickSuper } from './combat/supers';
-import { BANK_FLIPS, KNOCKOUT_TIME, SPAWN, STEP, STRIKE } from './tuning';
+import {
+  BANK_FLIPS,
+  KNOCKOUT_TIME,
+  LESSON_STOPS,
+  SPAWN,
+  STEP,
+  STRIKE,
+} from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
 /** Seconds each scripted phase lasts. */
 const PHASE_TIME = {
-  intro: 1.2,
+  lesson: 1.2,
+  intro: 0.55,
   lull: 0.4,
   clear: KNOCKOUT_TIME + 2.2,
   travel: 1.8,
@@ -346,7 +354,8 @@ function stepTravel(s: FuryState) {
 }
 
 function stepIntro(s: FuryState) {
-  if (phaseOver(s, PHASE_TIME.intro)) startWave(s);
+  const intro = s.stop < LESSON_STOPS ? PHASE_TIME.lesson : PHASE_TIME.intro;
+  if (phaseOver(s, intro)) startWave(s);
 }
 
 const idle = () => {};

@@ -29,9 +29,8 @@ function repel(s: FuryState, e: Enemy) {
 }
 
 /**
- * Seconds of not being hit that shake one hit off. The first levels are
- * forgiving; a few levels in, three hits in a level is the end. In overtime
- * nothing is ever shaken off.
+ * Base wait for one lost heart. After the lessons, each landed kick
+ * shortens that wait. Overtime disables both routes to recovery.
  */
 function mendTime(s: FuryState) {
   if (overtime(s.route, s.stop)) return NEVER;

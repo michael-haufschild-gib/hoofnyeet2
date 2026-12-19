@@ -87,3 +87,16 @@ export const PHRASES: readonly Phrase[] = [
 
 /** The bonus pattern: one piñata and nothing else for two bars. */
 export const BONUS: Phrase = phrase(0, '1Ap', 8);
+
+/** Run straight into a back-and-forth before the heavy acts and their longer walk-ins. */
+export const RUSHES: readonly Phrase[] = [
+  phrase(4, '0Ar .5B 1.5B 2A 3B 3.5A'),
+  phrase(4, '0Ar 1A 1.5B 2B 3Ar 3.5B'),
+  phrase(4, '0Af .5Br 1A 2B 2.5B 3A'),
+  phrase(4, '0A .5B 1.5A 2B 3Ar 3.5B'),
+  phrase(6, '0Ar .5Br 1B 1.5A 2Ar 2.5B 3A 3.5B'),
+  phrase(6, '0Ar 0Br .75A 1A 1.5B 2.5Ar 3A 3.5B'),
+  phrase(6, '0Af .5A 1B 1.5A 2B 2.5B 3Ar 3.5Br'),
+  phrase(6, '0Ar .5Br 1A 1.5Bb 2B 2.5Ar 3A 3.5B'),
+  phrase(7, '0Af 0Bf .5A 1A 1.5B 2Br 2.5B 3A'),
+];

@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 43,
+    "rules": 44,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 43,
-      "from": 42,
-      "reason": "Judge simultaneous taps against the same recovery and protect Dung Fu misses on the launch tick without spending a second charge.",
+      "rules": 44,
+      "from": 43,
+      "reason": "Bring the fight into view sooner after level three, extend both lanes before the boss, reserve AUTO for visible victims and reward landed kicks with faster recovery.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 42,
+        "baselineRules": 43,
         "rows": 72,
         "outside": []
       }

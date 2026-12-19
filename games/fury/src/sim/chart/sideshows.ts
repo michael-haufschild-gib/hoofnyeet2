@@ -1,7 +1,7 @@
 import { realmAt } from '../content/realms';
 import type { ActorId } from '../content/roster';
 import { draws } from '../draws';
-import { STEP } from '../tuning';
+import { LESSON_STOPS, STEP } from '../tuning';
 import type { FuryState, Note, Side } from '../types/types';
 
 type Challenge = 'kiss' | 'strike';
@@ -69,21 +69,26 @@ function prize(actor: ActorId, side: Side, at: number): Note {
   };
 }
 
+function thirdBank(s: FuryState) {
+  if (s.stop < 9) return false;
+  return s.stop === 9 || draws(s.seed, 'fury:sideshow', s.stop)() < 0.6;
+}
+
 function litter(s: FuryState, notes: Note[], first: Note) {
   first.v = Math.min(300, first.v);
-  if (s.stop < 5) return;
-  const triple =
-    s.stop >= 9 &&
-    (s.stop === 9 || draws(s.seed, 'fury:sideshow', s.stop)() < 0.6);
+  // A solo bank in the fourth stop gets traffic after the first return.
+  if (s.stop < LESSON_STOPS) return;
+  const triple = thirdBank(s);
   const { at, side } = first;
   const { beat } = s.grid;
   const far = other(side);
-  notes.push({
-    ...first,
-    actor: 'biggles',
-    side: triple ? far : side,
-    at: at + (triple ? 0.5 : 1) * beat,
-  });
+  if (s.stop >= 5)
+    notes.push({
+      ...first,
+      actor: 'biggles',
+      side: triple ? far : side,
+      at: at + (triple ? 0.5 : 1) * beat,
+    });
   if (triple)
     notes.push({ ...first, actor: 'brunnhilde', at: at + 1.5 * beat });
   const grunts = realmAt(s.route, s.stop).cast.grunt;

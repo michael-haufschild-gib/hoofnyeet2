@@ -1,7 +1,7 @@
 import { bossAmmo } from '../content/realms';
 import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
-import { RAMPAGE_TIME, REACH, STEP } from '../tuning';
+import { LESSON_STOPS, NEVER, RAMPAGE_TIME, REACH, STEP } from '../tuning';
 import type { PerkId } from '../types/perk-ids';
 import type { Cause, Enemy, EnemyKind, FuryState, Grade } from '../types/types';
 
@@ -256,9 +256,17 @@ export function breakCombo(s: FuryState) {
 
 const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 300, 400, 500];
 
-/** Counts one connected kick towards the streak. */
-export function growCombo(s: FuryState) {
-  s.pony.connectedTick = s.step;
+/** A connected kick counts once towards the streak and recovery, even in a cleave. */
+export function growCombo(s: FuryState, grade: Grade) {
+  const pony = s.pony;
+  pony.connectedTick = s.step;
+  if (grade === 'perfect') s.tally.perfects += 1;
+  if (
+    s.stop >= LESSON_STOPS &&
+    pony.hearts < pony.maxHearts &&
+    pony.mendAt !== NEVER
+  )
+    pony.mendAt -= s.grid.beat * (grade === 'perfect' ? 3 : 2);
   glaze(s);
   s.tally.combo += 1;
   s.tally.hits += 1;

@@ -1,7 +1,14 @@
 import { districtOf } from '../content/worlds';
 import { GUESTS, guestShare } from '../gear/tourists';
 import { approachOf, leadTime } from '../combat/paths';
-import { BONUS, PHRASES, type Hit, type Phrase, type Role } from './phrases';
+import {
+  BONUS,
+  PHRASES,
+  RUSHES,
+  type Hit,
+  type Phrase,
+  type Role,
+} from './phrases';
 import type { RealmDef } from '../content/companies';
 import type { ActorId } from '../content/roster';
 import { BANK_FLIPS, SPAWN, STRIKE } from '../tuning';
@@ -89,6 +96,16 @@ function addPacks(
   return out;
 }
 
+/** Keep fast tracks playing as long as slow ones, with space for a reply after the bank. */
+function waveBars(level: number, beat: number) {
+  if (level < 8) return 4;
+  if (level < 16) return level % 2 === 0 ? 5 : 6;
+  if (level < 24) return 6;
+  // Difficulty 40 starts the first Sun's longer solo, 44 starts the second circuit.
+  const span = level < 40 ? 11.6 : level < 44 ? 9.5 : 12.5;
+  return Math.max(6, Math.round(span / (4 * beat)));
+}
+
 /**
  * Difficulty of a level, where a level is one wave and rises forever. Slow
  * music leaves more room between beats, so it draws denser phrases.
@@ -99,7 +116,7 @@ export function challengeAt(level: number, beat: number): Challenge {
   return {
     tier: Math.min(8, (TIER_BY_LEVEL[level] ?? late) + (level > 1 ? slow : 0)),
     speed: Math.min(400, 170 + level * 7) * frenzy(level),
-    bars: 4 + Math.min(2, Math.floor(level / 12)),
+    bars: waveBars(level, beat),
   };
 }
 
@@ -201,6 +218,24 @@ function candidates(tier: number, rest: boolean, vipUsed: boolean) {
   );
 }
 
+function choices(
+  plan: Challenge,
+  bar: number,
+  bonus: number,
+  vipUsed: boolean,
+) {
+  // Only the full waves have room for an opening rush. Escorts are three bars.
+  const main = plan.bars >= 5 && plan.tier >= 4;
+  if (main && bar === 0) return RUSHES.filter((p) => p.tier <= plan.tier);
+  const last = bar === plan.bars - 1;
+  const rest = bar % 4 === 3 && !last && (!main || bonus < 0);
+  const pool = candidates(plan.tier, rest, vipUsed);
+  // A long phrase must not swallow the interval or spill into the boss entrance.
+  if (bar + 1 === bonus || (last && main))
+    return pool.filter((p) => p.beats === 4 && (!last || p.hits.length >= 4));
+  return pool;
+}
+
 interface Cursor {
   time: number;
   side: Side;
@@ -209,7 +244,9 @@ interface Cursor {
 
 function writePhrase(entry: Phrase, grid: Grid, cursor: Cursor, cast: Casting) {
   const jitter = 0.92 + cast.roll() * 0.16;
-  const paced = { ...cast, speed: cast.speed * jitter };
+  // One slow walker on beat one would postpone every runner behind it.
+  const speed = RUSHES.includes(entry) ? Math.max(332, cast.speed) : cast.speed;
+  const paced = { ...cast, speed: speed * jitter };
   for (const hit of entry.hits) {
     const side: Side =
       hit.lane === 0 ? cursor.side : cursor.side === 1 ? -1 : 1;
@@ -296,12 +333,10 @@ export function composeWave(
   let vipUsed = false;
   let bar = 0;
   while (bar < plan.bars) {
-    const rest = bar % 4 === 3 && bar !== plan.bars - 1;
-    const pool = candidates(plan.tier, rest, vipUsed);
-    // An eight-beat phrase one bar before the interval would play straight through it.
-    const ready =
-      bar + 1 === bonusBar ? pool.filter((p) => p.beats === 4) : pool;
-    const entry: Phrase = bar === bonusBar ? BONUS : pick(ready, roll);
+    const entry: Phrase =
+      bar === bonusBar
+        ? BONUS
+        : pick(choices(plan, bar, bonusBar, vipUsed), roll);
     vipUsed ||= entry.hits.some((hit) => hit.role === 'vip');
     writePhrase(entry, grid, cursor, cast);
     bar += Math.ceil(entry.beats / 4);

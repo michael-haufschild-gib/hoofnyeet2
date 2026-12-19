@@ -1,6 +1,7 @@
 import { makingEntrance, wound } from './blast';
 import { plusOneAt, sunStop } from '../content/realms';
 import { bystander, perkFired, slay } from './slay';
+import { LESSON_STOPS } from '../tuning';
 import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
 
@@ -107,15 +108,28 @@ function castHay(s: FuryState, e: Enemy) {
   s.events.push({ type: 'launch', kind: 'bale', side, uid: e.uid });
 }
 
-function caught(s: FuryState, e: Enemy) {
-  const side = s.meter.sweep.side;
+function inLane(e: Enemy, side: Side | 0) {
   return !bystander(e) && !e.crossed && (side === 0 || e.side === side);
+}
+
+/** A carried AUTO can wait for an actual face to enter its lane. */
+export function autoInSight(s: FuryState, aim: Side) {
+  if (s.stop < LESSON_STOPS || s.phase !== 'wave') return true;
+  const side = s.meter.weapon === 'nuke' ? 0 : aim;
+  return s.enemies.some((e) => inLane(e, side) && e.d <= BACK_ROW);
+}
+
+function caught(s: FuryState, e: Enemy, edge: number) {
+  if (!inLane(e, s.meter.sweep.side)) return false;
+  return s.stop < LESSON_STOPS || e.kind === 'boss' || e.d <= edge;
 }
 
 /** A sweep keeps chewing through arrivals. Bosses only take the opening hit. */
 function mow(s: FuryState, aim: Side | 0) {
   const sweep = s.meter.sweep;
-  const live = s.enemies.filter((e) => caught(s, e));
+  // Those on stage take the full blast. Let later arrivals walk into the effect.
+  const edge = aim ? BACK_ROW : BACK_ROW - 80;
+  const live = s.enemies.filter((e) => caught(s, e, edge));
   for (const e of live) {
     if (e.kind === 'boss') {
       if (aim) strikeBoss(s, e, aim);
@@ -125,9 +139,13 @@ function mow(s: FuryState, aim: Side | 0) {
     slay(s, e, 'super', 'perfect', Math.min(sweep.chain, 9));
     if (sweep.rubberHay) castHay(s, e);
   }
+  sweepMissiles(s, sweep.side);
+}
+
+function sweepMissiles(s: FuryState, side: Side | 0) {
+  if (s.missiles.length === 0) return;
   s.missiles = s.missiles.filter(
-    (m) =>
-      m.actor === 'gutterBall' || (sweep.side !== 0 && m.side !== sweep.side),
+    (m) => m.actor === 'gutterBall' || (side !== 0 && m.side !== side),
   );
 }
 

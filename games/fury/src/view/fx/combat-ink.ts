@@ -1,6 +1,10 @@
 import { ArenaQuad, centredEffect } from './quad';
 import type { Layout } from '../stage';
 
+const RING_END = 0.4;
+const LANE_FADE = 0.18;
+const RIM_TOP = 0.33;
+
 /**
  * Draw directly over the fight. The red rim is the one health indicator.
  * There is no scene texture and no clock here. Nothing moves a painted
@@ -18,10 +22,10 @@ const FRAGMENT = `
 
   // A double stroke of cream and vermilion expanding out of the contact.
   vec2 ring(vec4 shock, vec2 at) {
-    if (shock.w <= 0.0) return vec2(0.0);
+    if (shock.w <= 0.0 || shock.z >= ${RING_END}) return vec2(0.0);
     vec2 d = (at - shock.xy) * vec2(uLane.w, 1.0);
     float crest = length(d) - shock.z;
-    float strength = min(1.0, shock.w) * (1.0 - smoothstep(0.12, 0.4, shock.z));
+    float strength = min(1.0, shock.w) * (1.0 - smoothstep(0.12, ${RING_END}, shock.z));
     return (vec2(1.0) - smoothstep(vec2(0.0), vec2(0.007, 0.012),
             abs(crest + vec2(0.0, 0.012)))) * strength;
   }
@@ -39,7 +43,7 @@ const FRAGMENT = `
 
   void main() {
     vec2 at = vUV * vec2(1.0, uLane.z);
-    float lane = smoothstep(uLane.x - 0.18, uLane.x, at.y)
+    float lane = smoothstep(uLane.x - ${LANE_FADE}, uLane.x, at.y)
       * (1.0 - smoothstep(uLane.y, max(uLane.z, uLane.y + 0.001), at.y));
     float fury = uMood.x;
     float hurt = uMood.y;
@@ -55,7 +59,7 @@ const FRAGMENT = `
     float side = abs(vUV.x - 0.5) * 2.0;
     float rim = smoothstep(mix(0.89, 0.65, danger), 1.0, side);
     float red = danger * rim * (0.88 - 0.34 * lane);
-    red = smoothstep(0.33, 0.55, vUV.y)
+    red = smoothstep(${RIM_TOP}, 0.55, vUV.y)
       * min(0.9, red + hurt * 0.54 * smoothstep(0.55, 1.0, side));
     float burn = (0.17 * heat + 0.12 * fury) * smoothstep(0.24,0.6,edge);
     float gold = min(0.82, burn + 0.46 * strokes.y) * lane;
@@ -66,6 +70,18 @@ const FRAGMENT = `
 `;
 
 const vec = (value: Float32Array) => ({ value, type: 'vec4<f32>' as const });
+
+function advanceRing(slot: Float32Array, dt: number) {
+  const strength = slot[3] ?? 0;
+  if (strength <= 0) return 0;
+  slot[2] = (slot[2] ?? 0) + dt * 1.5;
+  slot[3] = Math.max(0, strength - dt * 1.7);
+  return slot[3];
+}
+
+function visibleRing(slot: Float32Array) {
+  return (slot[3] ?? 0) > 0 && (slot[2] ?? 0) < RING_END;
+}
 
 /** A moving panel of impact ink. It sits below scores and above the track. */
 export class CombatInk extends ArenaQuad {
@@ -83,14 +99,16 @@ export class CombatInk extends ArenaQuad {
       uLane: vec(this.lane),
     },
   });
-  private readonly shocks = [this.left, this.right];
-  private next = 0;
+  private next = this.left;
 
   /** Starts a ring at a point given 0..1 across the screen. */
   shock(x: number, y: number, strength: number) {
-    const slot = this.shocks[this.next];
-    this.next = (this.next + 1) % this.shocks.length;
-    slot?.set([x, y, 0, strength]);
+    const slot = this.next;
+    this.next = slot === this.left ? this.right : this.left;
+    slot[0] = x;
+    slot[1] = y;
+    slot[2] = 0;
+    slot[3] = strength;
   }
 
   /** Marks an actual hit red, independently of the standing vignette. */
@@ -118,35 +136,59 @@ export class CombatInk extends ArenaQuad {
     this.mood[3] = Math.max(this.mood[3] ?? 0, amount);
   }
 
-  private advance(dt: number) {
-    let strongest = 0;
-    for (const shock of this.shocks) {
-      shock[2] = (shock[2] ?? 0) + dt * 1.5;
-      shock[3] = Math.max(0, (shock[3] ?? 0) - dt * 1.7);
-      strongest = Math.max(strongest, shock[3]);
-    }
-    this.frame[0] = Math.max(0, (this.frame[0] ?? 0) - dt * 3.5);
-    this.frame[1] = Math.max(0, (this.frame[1] ?? 0) - dt);
-    this.frame[2] = Math.max(0, (this.frame[2] ?? 0) - dt * 0.5);
-    return Math.max(strongest, this.frame[0], this.frame[1], this.frame[2]);
+  private fit(layout: Layout) {
+    this.cover(layout.width, layout.play);
+    this.lane[3] = layout.width / layout.height;
+    this.lane[0] = layout.lane / layout.height;
+    this.lane[1] = (layout.ground + 26 * layout.zoom) / layout.height;
+    this.lane[2] = layout.play / layout.height;
+
+    // Both ramps are zero above this line. Trim the quad and its UVs together
+    // so a ring still originates at the screen position of the hit.
+    const clear = Math.min(
+      RIM_TOP * layout.play,
+      layout.lane - LANE_FADE * layout.height,
+    );
+    const top = Math.fround(
+      Math.max(0, Math.floor(clear)) / Math.max(1, layout.play),
+    );
+    const geometry = this.view.geometry;
+    if (geometry.uvs[1] === top) return;
+    geometry.positions[1] = geometry.positions[3] = top - 0.5;
+    geometry.uvs[1] = geometry.uvs[3] = top;
+    geometry.getBuffer('aPosition').update();
+    geometry.getBuffer('aUV').update();
   }
 
   /** A healthy, idle fighter draws directly into the scene, without a filter target. */
   update(dt: number, layout: Layout, fury: boolean, danger: number) {
-    const strike = this.advance(dt);
+    const shock = Math.max(
+      advanceRing(this.left, dt),
+      advanceRing(this.right, dt),
+    );
+    this.frame[0] = Math.max(0, (this.frame[0] ?? 0) - dt * 3.5);
+    this.frame[1] = Math.max(0, (this.frame[1] ?? 0) - dt);
+    this.frame[2] = Math.max(0, (this.frame[2] ?? 0) - dt * 0.5);
     const heat = this.mood[0] ?? 0;
     const rim = this.mood[2] ?? 0;
     this.mood[0] = heat + ((fury ? 1 : 0) - heat) * Math.min(1, dt * 6);
     this.mood[1] = Math.max(0, (this.mood[1] ?? 0) - dt * 3);
     this.mood[2] = rim + (danger - rim) * Math.min(1, dt * 3);
     this.mood[3] = Math.max(0, (this.mood[3] ?? 0) - dt * 1.4);
+    const wash = Math.max(
+      this.frame[0],
+      this.frame[1],
+      this.frame[2],
+      this.mood[0],
+      this.mood[1],
+      this.mood[2],
+      this.mood[3],
+    );
+    // A spent ring can still hold the panel open for the last sliver of
+    // impact time. The brush turns on below the panel's usual threshold.
     this.view.visible =
-      Math.max(strike, this.mood[0], this.mood[1], this.mood[2], this.mood[3]) >
-      0.001;
-    this.cover(layout.width, layout.play);
-    this.lane[3] = layout.width / layout.height;
-    this.lane[0] = layout.lane / layout.height;
-    this.lane[1] = (layout.ground + 26 * layout.zoom) / layout.height;
-    this.lane[2] = layout.play / layout.height;
+      Math.max(shock, wash) > 0.001 &&
+      (wash > 0 || visibleRing(this.left) || visibleRing(this.right));
+    this.fit(layout);
   }
 }

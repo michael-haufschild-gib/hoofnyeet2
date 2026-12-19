@@ -28,7 +28,8 @@ float noise(vec2 p) {
     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 float body(vec2 uv) {
-  return texture(uTexture, clamp(uv, uInputClamp.xy, uInputClamp.zw)).a;
+  // Neighbours can leave the search at different steps. The filter has one mip level.
+  return textureLod(uTexture, clamp(uv, uInputClamp.xy, uInputClamp.zw), 0.0).a;
 }
 
 vec3 rainbow(float hue) {
@@ -56,7 +57,8 @@ void main() {
   // A cold enamel edge follows the whole silhouette until ricochets end.
   vec3 enamel = mix(vec3(0.01, 0.53, 0.84), vec3(0.59, 1.0, 1.0), bevel);
   float shield = uReach.w * rim;
-  if (uReach.z == 0.0) {
+  // The shield covers all possible fire only where the sampled rim is solid.
+  if (uReach.z == 0.0 || shield == 1.0) {
     finalColor = base + vec4(enamel, 1.0) * (shield * (1.0 - base.a));
     return;
   }
@@ -64,12 +66,20 @@ void main() {
   float rage = uAura.z;
   float flare = min(1.0, uAura.w);
   float reach = uReach.x;
-  // Height above the silhouette: 0 on the hide, 1 where the tallest flame ends.
+  // The nearest hit sets the height. Even the tallest tongue reaches 0.95,
+  // where its coverage is already zero, so only steps 1 through 18 can burn.
   float h = 1.0;
-  for (int i = 20; i >= 1; i--) {
+  for (int i = 1; i <= 18; i++) {
     float k = float(i) / 20.0;
     float lean = sin(k * 5.0 + t * 7.0 + at.x * 0.04) * k * reach * 0.12;
-    if (body(vTextureCoord + vec2(lean, k * reach) * px) > 0.5) h = k;
+    if (body(vTextureCoord + vec2(lean, k * reach) * px) > 0.5) {
+      h = k;
+      break;
+    }
+  }
+  if (h == 1.0 && rim == 0.0) {
+    finalColor = base;
+    return;
   }
   // Each column burns to its own height, so the fire comes out in tongues.
   float x = at.x + sin(h * 6.0 + t * 9.0) * 5.0 * h;

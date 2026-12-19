@@ -18,11 +18,18 @@ function cooked(k: number) {
 /** The sun: it comes down in person and roasts one side to charcoal. */
 export class Sun extends Weapon {
   private readonly disc = new SunDisc();
-  private readonly glow = new Graphics();
+  private readonly glow = new Graphics({ alpha: 0 });
 
   constructor(on: Theatre, side: Side) {
     super(on, side);
     this.glow.blendMode = 'add';
+    // Batch the two fills so Pixi multiplies in the fade before rounding each alpha.
+    this.glow.context.batchMode = 'batch';
+    this.glow
+      .ellipse(side * 400, 6, 420, 26)
+      .fill({ color: 0xff7a1a, alpha: 0.4 })
+      .ellipse(side * 400, -160, 300, 240)
+      .fill({ color: 0xffd060, alpha: 0.12 });
     this.view.addChild(this.glow, this.disc.view);
     on.cues.play('sun-ignite');
     on.cues.play('sun-nuke');
@@ -70,12 +77,7 @@ export class Sun extends Weapon {
       -high - 700 * (1 - settle) - 900 * leave * leave,
     );
     this.disc.update(this.age);
-    this.glow
-      .clear()
-      .ellipse(this.side * 400, 6, 420, 26)
-      .fill({ color: 0xff7a1a, alpha: 0.4 * power })
-      .ellipse(this.side * 400, -160, 300, 240)
-      .fill({ color: 0xffd060, alpha: 0.12 * power });
+    this.glow.alpha = power;
     this.on.ink.heat(power);
     if (this.age >= 0.4 && this.age - dt < 0.4) this.on.stage.shake(0.48);
     return this.age < LIFE;

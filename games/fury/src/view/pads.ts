@@ -70,6 +70,84 @@ export class Incoming {
   }
 }
 
+/** The expanding stroke stays four units wide. Only its ellipse changes as a beat approaches. */
+class StrikeSpot {
+  private readonly plate = new Graphics();
+  private readonly ring = new Graphics();
+  private readonly side: Side;
+  private reach = 0;
+  private live = false;
+  private loaded = false;
+  private early = -1;
+
+  constructor(floor: Container<Graphics>, side: Side) {
+    this.side = side;
+    // Each ring can cross the centre. Preserve paint order in a single batch.
+    this.plate.context.batchMode = 'batch';
+    this.ring.context.batchMode = 'batch';
+    floor.addChild(this.plate, this.ring);
+  }
+
+  update(lane: Incoming, reach: number) {
+    if (
+      this.reach !== reach ||
+      this.live !== lane.live ||
+      this.loaded !== lane.loaded
+    ) {
+      this.reach = reach;
+      this.live = lane.live;
+      this.loaded = lane.loaded;
+      this.early = -1;
+      this.paint();
+    }
+    const next = lane.times[0];
+    this.ring.visible = next !== undefined;
+    if (next === undefined) return;
+    const early = Math.max(0, next);
+    if (this.early === early) return;
+    this.early = early;
+    const open = early * 150;
+    this.ring
+      .clear()
+      .ellipse(this.side * STRIKE, 10, 30 + open, 9 + open * 0.3)
+      .stroke({
+        color: this.live ? HOT : 0xffffff,
+        width: 4,
+        alpha: 0.9 - early * 0.7,
+      });
+  }
+
+  private paint() {
+    const { side, live, loaded, reach } = this;
+    const color = side === -1 ? HOOF : YEET;
+    const hot = loaded ? GOLD : live ? HOT : color;
+    this.plate
+      .clear()
+      .ellipse(side * (reach + 60) * 0.5, 10, (reach - 60) * 0.5, 12)
+      .fill({ color, alpha: live ? 0.22 : 0.1 })
+      .ellipse(side * STRIKE, 10, 30, 9)
+      .fill({ color: hot, alpha: live ? 0.7 : 0.32 })
+      .ellipse(side * STRIKE, 10, 30, 9)
+      .stroke({ color: 0xffffff, width: 3, alpha: live ? 0.86 : 0.4 });
+    if (loaded) {
+      const x = side * STRIKE;
+      this.plate
+        .poly([
+          x - side * 10,
+          1,
+          x + side * 9,
+          10,
+          x - side * 10,
+          19,
+          x - side * 5,
+          10,
+        ])
+        .fill(GOLD)
+        .stroke({ color: INK, width: 3, join: 'round' });
+    }
+  }
+}
+
 class LegPad {
   readonly cap: Keycap;
   readonly stains: PadStains;
@@ -179,7 +257,11 @@ function roadside(layer: Container) {
 /** The three arcade keys and the two lanes that cue each kick. */
 export class Pads {
   readonly view = new Container();
-  readonly marks = new Graphics();
+  readonly marks = new Container<Graphics>();
+  private readonly spots = {
+    [-1]: new StrikeSpot(this.marks, -1),
+    1: new StrikeSpot(this.marks, 1),
+  };
   private readonly arrows = new Container({ label: 'approach warnings' });
   private readonly flags = {
     [-1]: roadside(this.arrows),
@@ -215,44 +297,6 @@ export class Pads {
     this.legs[side].cap.press();
   }
 
-  private drawMark(side: Side, reach: number) {
-    const { live, times, loaded } = this.lane;
-    const color = side === -1 ? HOOF : YEET;
-    const hot = loaded ? GOLD : live ? HOT : color;
-    this.marks
-      .ellipse(side * (reach + 60) * 0.5, 10, (reach - 60) * 0.5, 12)
-      .fill({ color, alpha: live ? 0.22 : 0.1 })
-      .ellipse(side * STRIKE, 10, 30, 9)
-      .fill({ color: hot, alpha: live ? 0.7 : 0.32 })
-      .ellipse(side * STRIKE, 10, 30, 9)
-      .stroke({ color: 0xffffff, width: 3, alpha: live ? 0.86 : 0.4 });
-    if (loaded) {
-      const x = side * STRIKE;
-      this.marks
-        .poly([
-          x - side * 10,
-          1,
-          x + side * 9,
-          10,
-          x - side * 10,
-          19,
-          x - side * 5,
-          10,
-        ])
-        .fill(GOLD)
-        .stroke({ color: INK, width: 3, join: 'round' });
-    }
-    const next = times[0];
-    if (next === undefined) return;
-    const early = Math.max(0, next);
-    const open = early * 150;
-    this.marks.ellipse(side * STRIKE, 10, 30 + open, 9 + open * 0.3).stroke({
-      color: live ? HOT : 0xffffff,
-      width: 4,
-      alpha: 0.9 - early * 0.7,
-    });
-  }
-
   /** Flank the trick stamps in portrait. On a short stage only the key's outer rivet is free. */
   private warn(side: Side, layout: Layout, time: number) {
     const { view, ordinary, urgent } = this.flags[side];
@@ -281,14 +325,15 @@ export class Pads {
     taps?: readonly Json[],
   ) {
     this.view.visible = s.phase !== 'dead';
-    this.marks.clear();
+    this.marks.visible = this.view.visible;
     if (!this.view.visible) return;
     const reach = REACH * s.mods.reach * (rampage(s) ? 1.5 : 1);
+    const outer = reach - laneDepth(layout.span, reach);
     for (const side of [-1, 1] as const) {
       const leg = this.legs[side];
       if (this.stop !== s.stop) leg.stains.wash();
       this.lane.read(s, side, layout.span, cast);
-      this.drawMark(side, reach - laneDepth(layout.span, reach));
+      this.spots[side].update(this.lane, outer);
       this.warn(side, layout, s.time);
       leg.update(s, layout, this.lane, dt);
     }

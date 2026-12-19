@@ -148,7 +148,7 @@ function offstage(t: TestContext, s: FuryState) {
   const tape = new TapeView();
   t.after(() => {
     pads.view.destroy({ children: true });
-    pads.marks.destroy();
+    pads.marks.destroy({ children: true, context: true });
     tape.view.destroy({ children: true });
   });
   const draw = (width: number, height: number, inset = 0, bottom = 0) => {

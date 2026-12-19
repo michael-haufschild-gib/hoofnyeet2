@@ -5,6 +5,8 @@ import { FuryArt } from '../../src/view/art';
 import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
 import { Litter } from '../../src/view/arena/litter';
+import { CombatInk } from '../../src/view/fx/combat-ink';
+import { fitLayout } from '../../src/view/stage';
 import type { flameMesh } from '../../src/view/fx/flame-mesh';
 import { Plasma } from '../../src/view/fx/plasma';
 import { Torches } from '../../src/view/gear/torches';
@@ -101,4 +103,86 @@ void test('a sprung prize on the same ticket drops its live flame and helmet whi
   actors.destroy({ children: true });
   floor.destroy({ children: true });
   art.dispose();
+});
+
+function screen(width: number, height: number) {
+  return fitLayout({
+    width,
+    height,
+    dpr: 2,
+    safe: { top: 0, right: 0, bottom: 0, left: 0 },
+  });
+}
+
+function slots(ink: CombatInk) {
+  const group: unknown = ink.view.shader?.resources.ink;
+  if (!group || typeof group !== 'object' || !('uniforms' in group))
+    assert.fail('Missing strike uniforms');
+  const pair = group.uniforms;
+  if (
+    !pair ||
+    typeof pair !== 'object' ||
+    !('uLeft' in pair) ||
+    !('uRight' in pair)
+  )
+    assert.fail('Missing ring slots');
+  const { uLeft, uRight } = pair;
+  if (!(uLeft instanceof Float32Array) || !(uRight instanceof Float32Array))
+    assert.fail('Missing ring vectors');
+  return { uLeft, uRight };
+}
+
+void test('a third hit reuses the oldest ring and the last fading stroke retires the panel', (t) => {
+  shaderCanvas(t);
+  const ink = new CombatInk();
+  t.after(() => ink.dispose());
+  const layout = screen(390, 844);
+  const { uLeft, uRight } = slots(ink);
+  ink.shock(0.125, 0.25, 1.5);
+  ink.shock(0.75, 0.625, 1);
+  ink.update(1 / 60, layout, false, 0);
+  ink.shock(0.375, 0.5, 2);
+  assert.deepEqual([...uLeft], [0.375, 0.5, 0, 2]);
+  assert.equal(uRight[0], 0.75);
+  assert.equal(uRight[1], 0.625);
+  for (let i = 0; i < 15; i++) ink.update(1 / 60, layout, false, 0);
+  assert.equal(ink.view.visible, true);
+  ink.update(1 / 60, layout, false, 0);
+  assert.equal(ink.view.visible, false);
+  ink.impact(0.0005);
+  ink.update(0, layout, false, 0);
+  assert.equal(ink.view.visible, true);
+  ink.update(1 / 60, layout, false, 0);
+  assert.equal(ink.view.visible, false);
+  ink.update(1 / 60, layout, false, 0.5);
+  assert.equal(ink.view.visible, true);
+});
+
+void test('turning a phone crops only clear sky and keeps impact UVs on the full playfield', (t) => {
+  shaderCanvas(t);
+  const ink = new CombatInk();
+  t.after(() => ink.dispose());
+  const mesh = ink.view;
+  const { uvs, positions } = mesh.geometry;
+  let uploads = 0;
+  mesh.geometry.getBuffer('aUV').on('update', () => {
+    uploads++;
+  });
+  const portrait = screen(390, 844);
+  for (const layout of [portrait, screen(844, 390), portrait]) {
+    ink.update(1 / 60, layout, true, 1);
+    const clear = Math.min(
+      0.33 * layout.play,
+      layout.lane - 0.18 * layout.height,
+    );
+    const top = mesh.y + mesh.scale.y * (positions[1] ?? 0);
+    assert.ok(Math.abs(top - Math.floor(clear)) < 0.0001);
+    assert.equal(positions[1], positions[3]);
+    assert.equal(uvs[1], uvs[3]);
+    assert.ok(Math.abs((uvs[1] ?? 0) * layout.play - top) < 0.0001);
+    assert.equal(mesh.y + mesh.scale.y * (positions[5] ?? 0), layout.play);
+    assert.equal(uvs[5], 1);
+    ink.update(1 / 60, layout, true, 1);
+  }
+  assert.equal(uploads, 3);
 });

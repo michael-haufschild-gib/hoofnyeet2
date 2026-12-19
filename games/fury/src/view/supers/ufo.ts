@@ -20,7 +20,14 @@ interface Jar {
 /** Abduction: a saucer hoovers up one lane and returns it as preserves. */
 export class Ufo extends Weapon {
   private readonly saucer: Sprite;
-  private readonly beam = new Graphics();
+  private readonly beam = new Graphics({ visible: false })
+    .poly([-34, 0, 34, 0, 130, 1, -130, 1])
+    .fill({ color: 0x7dffb0, alpha: 0.32 })
+    .poly([-14, 0, 14, 0, 60, 1, -60, 1])
+    .fill({ color: 0xeafff2, alpha: 0.3 });
+  private readonly pool = new Graphics({ visible: false })
+    .ellipse(0, 12, 136, 20)
+    .fill({ color: 0x7dffb0, alpha: 0.45 });
   private readonly taken: number[] = [];
   private readonly jars: Jar[] = [];
   private dumped = false;
@@ -33,11 +40,12 @@ export class Ufo extends Weapon {
     this.far = Math.max(360, this.span * 1.25);
     this.hover = -Math.min(300, this.sky * 0.78);
     this.beam.blendMode = 'add';
+    this.pool.blendMode = 'add';
     this.saucer = new Sprite(on.art.actor('ufo'));
     this.saucer.anchor.set(0.5);
     this.saucer.setSize(250, 236);
     if (side === -1) this.saucer.scale.x *= -1;
-    this.view.addChild(this.beam, this.saucer);
+    this.view.addChild(this.beam, this.pool, this.saucer);
     on.cues.play('ufo');
   }
 
@@ -118,17 +126,15 @@ export class Ufo extends Weapon {
       this.hover - 500 * (1 - enter) + bob - leave * leave * 500,
     );
     this.saucer.rotation = Math.sin(this.age * 6) * 0.08;
-    const power = this.age < DUMP ? enter : 0;
-    const x = this.saucer.x;
-    const top = this.saucer.y + 70;
-    this.beam
-      .clear()
-      .poly([x - 34, top, x + 34, top, x + 130, 14, x - 130, 14])
-      .fill({ color: 0x7dffb0, alpha: 0.32 * power })
-      .poly([x - 14, top, x + 14, top, x + 60, 14, x - 60, 14])
-      .fill({ color: 0xeafff2, alpha: 0.3 * power })
-      .ellipse(x, 12, 136, 20)
-      .fill({ color: 0x7dffb0, alpha: 0.45 * power });
+    const lit = this.age < DUMP && enter > 0;
+    this.beam.visible = this.pool.visible = lit;
+    if (lit) {
+      // Stretch the cone from the bobbing hatch to the sill. The pool stays flat.
+      this.beam.position.set(this.saucer.x, this.saucer.y + 70);
+      this.beam.scale.y = 14 - this.beam.y;
+      this.pool.x = this.saucer.x;
+      this.beam.alpha = this.pool.alpha = enter;
+    }
     if (this.age >= DUMP && !this.dumped) this.dump();
     this.pour(dt);
     return this.age < LIFE || this.jars.length > 0;

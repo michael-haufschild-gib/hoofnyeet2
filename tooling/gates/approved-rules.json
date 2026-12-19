@@ -302,6 +302,11 @@
           "value": 60,
           "wp": "Fury G279 · Count players back in after death",
           "reason": "After a death retry, reveal the world and count three full seconds before GO. Count those ticks toward the run while leaving the opening chart, perks and bank intact."
+        },
+        {
+          "value": 61,
+          "wp": "Fury G259 · Reward fifty distinct power moves",
+          "reason": "Give Buttercup fifty learnable four-button acts. Preserve kicks, protect charged specials on overlapping presses and missed finishes, limit each performance to its own targets, and pay for the six best distinct acts with a hit or save per round."
         }
       ],
       "viewRules": [

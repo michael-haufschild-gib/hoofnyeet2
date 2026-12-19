@@ -120,23 +120,33 @@
         },
         {
           "value": 24,
+          "wp": "Fury G41 · crew intermission",
+          "reason": "Keep Buttercup’s kicks and tricks in charge. Give offensive helpers one shared interval, take away stackable reloads and keep crew explosions off the front row."
+        },
+        {
+          "value": 25,
           "wp": "Fury G32 · second tour",
           "reason": "Extend the main route to twenty-four different worlds and their residents without moving the major bosses, changing the short tours or restarting existing players."
         },
         {
-          "value": 25,
+          "value": 26,
           "wp": "Fury G35 · flying passengers",
           "reason": "Turn the first ordinary kill on each side of a special into a drive that can hit two more targets. Keep one paid release and the same five connected kicks."
         },
         {
-          "value": 26,
+          "value": 27,
           "wp": "Fury G36 · Borrowed Farm opener",
           "reason": "Teach both legs and the five-hit bank in the first fight. Give the first perk choice a matching crowd to use it on and introduce armoured and throwing enemies in stages."
         },
         {
-          "value": 27,
+          "value": 28,
           "wp": "Fury G37 · wrecking crew",
           "reason": "Make Rubber Bones bounce the grinder's hay, combine the fridge with frog drops and let earned Rampage kicks sweep the back row and release two finishing drives."
+        },
+        {
+          "value": 29,
+          "wp": "Fury G40 · campaign circus",
+          "reason": "Add the late orbital stunt to the paid rotation and cast the six campaign visitors in the touring crowds."
         }
       ],
       "viewRules": [

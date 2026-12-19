@@ -23,6 +23,33 @@ void test('the first legal Yeet reaches the compressed wiener on its input tick 
   assert.ok(sole.stretch <= 1.25);
 });
 
+void test('a HOOFNADO lets its planted shoe cross the face and puts the head back in front on release', (t) => {
+  const { pony, state, step, draw } = ponyRing(t);
+  const heel = pony.view.getChildByLabel('backLeg2', true);
+  const face = pony.view.getChildByLabel('head', true);
+  if (!heel || !face) assert.fail('Missing pony joints');
+  assert.ok(heel.zIndex < face.zIndex);
+  pony.flourish('spin', 0.7);
+  for (let i = 0; i < 21; i++) {
+    step();
+    draw();
+  }
+  marchingSheep(state, STEP, 1);
+  step('R');
+  pony.strike(1, 65, -49, state.time);
+  step();
+  step();
+  draw();
+  assert.ok(Math.hypot(face.x + 65, face.y + 49) < 60);
+  assert.ok(heel.zIndex > face.zIndex);
+  const tip = shoeTip(pony, 1);
+  assert.deepEqual([Math.round(tip.x), Math.round(tip.y)], [65, -49]);
+  for (let i = 0; i < 12; i++) step();
+  draw();
+  assert.ok(heel.zIndex < face.zIndex);
+  assert.deepEqual(Array.from(pony.pose.order), [0, 1, 2, 3, 4, 5, 6]);
+});
+
 void test('a close split keeps the trailing pair of shoes behind both contact points through the hit', (t) => {
   const { pony, state, step, draw } = ponyRing(t);
   marchingSheep(state, STEP, 1);

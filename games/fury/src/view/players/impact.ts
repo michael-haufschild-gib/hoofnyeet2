@@ -175,12 +175,16 @@ class Blow {
   follow() {
     const { member } = this;
     const { sprite } = member;
-    const k = ease.outCubic((this.age - CONTACT_TIME) / RECOVER);
-    member.x = this.origin.x + (member.x - this.origin.x) * k;
-    member.y = this.origin.y + (member.y - this.origin.y) * k;
+    // The target kept moving through the hold. Pay back that distance
+    // over the whole release instead of piling it onto the first frame.
+    const t = (this.age - CONTACT_TIME) / RECOVER;
+    const catchUp = Math.min(1, (t * (CONTACT_TIME + RECOVER)) / this.age);
+    member.x = this.origin.x + (member.x - this.origin.x) * catchUp;
+    member.y = this.origin.y + (member.y - this.origin.y) * catchUp;
     const turn = sprite.rotation - this.rotation;
     sprite.rotation =
-      this.rotation + Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+      this.rotation +
+      Math.atan2(Math.sin(turn), Math.cos(turn)) * ease.outCubic(t);
     sprite.position.set(member.x, member.y);
     member.shadow.x = member.x;
   }

@@ -225,10 +225,9 @@ export class StrikingHoof {
     w[i + 4] = root - this.side * Math.max(0, Math.min(52, past)) * drive;
   }
 
-  /** The far heel may pass over the nose in a high split. Keep the face above the torso. */
+  /** The far heel may pass over the nose in a high split. */
   private guard(p: Pose, drive: number, time: number) {
     if (drive === 0 && this.lean === 0) {
-      this.raised = false;
       this.last = time;
       return;
     }
@@ -245,17 +244,23 @@ export class StrikingHoof {
     this.last = time;
     w[head + 4] = x - this.lean * 28;
     w[head + 5] = y - this.lean * 8;
-    const dx = this.x - x;
-    const dy = this.y - y;
-    const reach = this.raised ? 72 : 66;
-    const up = drive > 0.42 && dx * dx + dy * dy < reach * reach;
-    if (up) {
-      for (let i = this.slot; i < this.head; i++) p.order[i] = i + 1;
-      p.order[this.head] = this.slot;
-      // Sampling restores the setup order every frame. Sort only on entry and exit.
-      p.orderChanged = !this.raised;
+  }
+
+  /** A somersault can swing the nose across even the near shoe. Either leg may already be up. */
+  private showContact(p: Pose, drive: number) {
+    if (drive <= 0.42) {
+      this.raised = false;
+      return;
     }
-    this.raised = up;
+    const dx = this.x - (p.world[this.skull + 4] ?? 0);
+    const dy = this.y - (p.world[this.skull + 5] ?? 0);
+    const reach = this.raised ? 72 : 66;
+    this.raised = dx * dx + dy * dy < reach * reach;
+    if (!this.raised) return;
+    const at = p.order.indexOf(this.slot);
+    p.order.copyWithin(at, at + 1);
+    p.order[this.head] = this.slot;
+    p.orderChanged = true;
   }
 
   /** Locks the shoe to its victim for the impact, then releases it on a high arc. */
@@ -267,6 +272,7 @@ export class StrikingHoof {
     const drive = 1 - ease.smoothstep((age - CONTACT_TIME) / RECOIL);
     const live =
       mark.locked && age >= 0 && drive > 0 && (this.side === -1 || split);
+    this.showContact(p, live ? drive : 0);
     if (this.side === 1) this.guard(p, live ? drive : 0, time);
     if (!live) {
       this.view.visible = false;

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { createFury } from '../../src/sim/sim';
-import { SWEET } from '../../src/sim/tuning';
+import { contactStage } from '../support/contacts';
+import { STEP, SWEET } from '../../src/sim/tuning';
 import type { ActorId } from '../../src/sim/content/roster';
 import { FuryArt } from '../../src/view/art';
 import {
@@ -94,4 +95,36 @@ void test('the farthest recorded Rampage strike stays in sight on a narrow phone
     assert.ok(560 - alleyDepth(span, 560) > Math.min(520, span + 48));
   }
   assert.equal(alleyDepth(750, 436), 0);
+});
+
+void test('a dodger thrown over Buttercup at full tempo covers the release in smooth 30 Hz steps', (t) => {
+  const { s, cast, draw, advance } = contactStage(t);
+  s.grid.beat = 60 / 160 / 1.2;
+  const toe = marchingSheep(s, STEP, -1);
+  toe.kind = 'dodger';
+  toe.actor = 'bigToe';
+  toe.flips = 1;
+  draw(290);
+  const flip = advance('L').find((e) => e.type === 'flip');
+  assert.equal(flip?.uid, toe.uid);
+  advance();
+  advance();
+  draw(290);
+  function frame() {
+    for (let tick = 0; tick < 4; tick++) advance();
+    draw(290);
+    const at = cast.where(toe.uid);
+    if (!at) assert.fail('Missing airborne dodger');
+    return at;
+  }
+  let from = frame();
+  assert.equal(cast.blows.held(toe.uid), true);
+  for (let i = 0; i < 5; i++) {
+    const to = frame();
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    assert.ok(distance < 141, 'Single-frame leap of ' + distance);
+    from = to;
+  }
+  assert.ok(from.x > 80 && from.y < -190);
+  assert.equal(cast.blows.busy(toe.uid), false);
 });

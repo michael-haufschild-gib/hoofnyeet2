@@ -5,7 +5,7 @@ import type { FuryEvent, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
 import { TIN_HAT } from '../../cast';
 import { pictureOf } from '../../gear/acts';
-import type { Corpse } from '../../players/fall';
+import type { TicketHolder } from '../../players/fall';
 import type { Player } from '../../players/player';
 import { CONTACT_TIME } from '../../pony/strike';
 import type { RailJoint } from './seating';
@@ -48,13 +48,13 @@ export class RailCatch {
   private readonly eye: Sprite;
   private readonly bandage: Sprite;
   private readonly art: FuryArt;
-  private corpse: Corpse | null = null;
+  private corpse: TicketHolder | null = null;
   private body: Container | null = null;
   private rig: Player | undefined;
   private uid = -1;
   private now = 0;
   private kind: Keepsake = 'tooth';
-  private readonly start = { x: 0, y: 0, angle: 0, size: 0 };
+  private readonly start = { x: 0, y: 0, angle: 0, size: 0, lift: 77 };
   private departed = 0;
   private last = 0;
   private notice = false;
@@ -76,6 +76,7 @@ export class RailCatch {
     this.start.y = -hit.y - 61;
     this.start.size = this.kind === 'coin' ? 24 : 36;
     this.start.angle = -hit.side * TURN;
+    this.start.lift = 77;
     this.departed = time + CONTACT_TIME;
     this.notice = true;
   }
@@ -100,19 +101,20 @@ export class RailCatch {
   }
 
   /** Hand over the very same rig. No second sheep while Rapier still owns the first. */
-  follow(uid: number, body: Corpse) {
+  follow(uid: number, body: TicketHolder) {
     if (uid !== this.uid) return;
     this.corpse = body;
     body.catch = (tail) => this.accept(tail);
   }
 
-  private accept(body: Corpse) {
+  private accept(body: TicketHolder) {
     this.unhook();
     const sprite = body.sprite;
     const scale =
       sprite instanceof Sprite ? Math.max(1, sprite.texture.height) : 100;
     this.start.x = sprite.x;
     this.start.y = sprite.y;
+    this.start.lift = body.catchArc ?? 77;
     this.start.angle = (sprite.rotation % TURN) + Math.sign(sprite.x) * TURN;
     this.start.size = Math.min(126, Math.abs(sprite.scale.y) * scale);
     this.body = sprite;
@@ -193,7 +195,10 @@ export class RailCatch {
     const size = joint.size * (this.body || this.kind === 'parcel' ? 1 : 0.86);
     const scale = (this.start.size * lag + size * k) / 100;
     this.view.visible = time >= this.departed;
-    this.view.position.set((x - joint.x) * lag, (y - joint.y) * lag - 77 * arc);
+    this.view.position.set(
+      (x - joint.x) * lag,
+      (y - joint.y) * lag - this.start.lift * arc,
+    );
     this.view.rotation =
       this.start.angle * lag +
       side * (0.37 * k + 0.9 * toss + 0.49 * squash - 0.11 * stir);

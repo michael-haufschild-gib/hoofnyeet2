@@ -9,13 +9,18 @@ import { Player } from './player';
 /** How a dead attacker leaves the stage. */
 export type Exit = 'fling' | 'drive' | 'lens' | 'pop';
 
-/** Flight state keeps the same rig until its last bounce or its exit. */
-export interface Corpse {
+/** A spectator can catch a physics tumble or a paired flight, never both. */
+export interface TicketHolder {
   sprite: Container;
-  /** A paying spectator can catch this same body, but only at the end of its flight. */
-  catch?: (body: Corpse) => void;
-  margin: number;
   player: Remains['player'];
+  /** Height above the line to the picket. A shallow catch continues a dive. */
+  readonly catchArc?: number;
+  catch?: (body: TicketHolder) => void;
+}
+
+/** Flight state keeps the same rig until its last bounce or its exit. */
+export interface Corpse extends TicketHolder {
+  margin: number;
   angle: number;
   /** Its exit, or 'tumble': flung once physics has loaded, as `flung` in the world. */
   exit: Exit | 'tumble';

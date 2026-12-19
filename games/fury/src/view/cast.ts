@@ -138,6 +138,11 @@ export class CastView {
       if (!this.blows.held(uid)) this.unstack(uid);
   }
 
+  /** The time of airborne reactions keeps advancing after the last blow kills the pony. */
+  get impactClock() {
+    return this.impactTime;
+  }
+
   /** Keep the actor on the strike line until the toe springs back. */
   contact(pony: PonyView, s: FuryState, ev: Collision) {
     const member = this.members.get(ev.uid);

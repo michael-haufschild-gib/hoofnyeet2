@@ -6,7 +6,7 @@ import { STEP } from '../../../sim/tuning';
 import { SPECIAL_COST, type SpecialAttack } from '../../../sim/types/special';
 import type { FuryEvent, FuryState, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
-import type { Corpse, Remains } from '../../players/fall';
+import type { TicketHolder, Remains } from '../../players/fall';
 import { caughtByHoof } from '../../players/impact';
 import type { BlackBelt } from '../../specials/black-belt';
 import type { Rotor } from '../../specials/rotor';
@@ -15,6 +15,7 @@ import type { Crowd } from '../crowd';
 import { TRACKSIDE } from '../supporters';
 import { Picket } from './picket';
 import { FlyingPost } from './flying-post';
+import { HeadOn } from './head-on';
 import { RailBreak, type FullHouse } from './rail-break';
 
 type Stage = Pick<FuryStage, 'layout' | 'back' | 'fx'>;
@@ -61,6 +62,7 @@ export class FrontRow {
   private readonly art: FuryArt;
   private readonly crowd: Crowd;
   private readonly act: RailBreak;
+  private readonly twins: HeadOn;
   private readonly pool: Picket[] = [];
   private readonly posts: Partial<Record<Side, FlyingPost>> = {};
   private row: Picket[] = [];
@@ -74,6 +76,7 @@ export class FrontRow {
     this.crowd = crowd;
     stage.back.addChild(this.stand);
     this.act = new RailBreak(this.stand, stage.fx, art);
+    this.twins = new HeadOn(stage.fx, art);
   }
 
   private spare() {
@@ -86,6 +89,7 @@ export class FrontRow {
 
   /** Put the old cast away before their sheet can be let go. The new crowd brings the luggage. */
   arrive(s: FuryState, id: RealmId) {
+    this.twins.clear();
     this.posts[-1]?.clear();
     this.posts[1]?.clear();
     this.act.clear();
@@ -111,12 +115,17 @@ export class FrontRow {
   }
 
   /** Only the primary target's ordinary flight can hand its rig over to a ticket. */
-  follow(uid: number, body: Corpse) {
+  follow(uid: number, body: TicketHolder) {
     for (const p of this.pool) if (p.view.visible) p.load.follow(uid, body);
   }
 
-  /** Only a fresh kill in a paid drive rides the flying post. */
+  /** A paired take-off and a paid drive each intercept only the actors they booked. */
   carry(uid: number, remains: Remains) {
+    const flyer = this.twins.take(uid, remains);
+    if (flyer) {
+      this.follow(uid, flyer);
+      return true;
+    }
     return (
       this.posts[-1]?.take(uid, remains) ||
       this.posts[1]?.take(uid, remains) ||
@@ -155,6 +164,8 @@ export class FrontRow {
 
   private earn(time: number, hit: Hit, events: readonly FuryEvent[]) {
     const side = hit.side;
+    const dead = fallen(events, hit.uid);
+    if (dead) this.twins.book(time, dead);
     const open = this.row.length < SPECIAL_COST;
     for (const p of this.row) if (p.side === side) p.jolt(time, open);
     if (!open) {
@@ -165,7 +176,7 @@ export class FrontRow {
     }
     const p = this.spare();
     p.seat(side, this.rail, time);
-    p.load.ticket(hit, fallen(events, hit.uid), time);
+    p.load.ticket(hit, dead, time);
     p.pose(this.stage.layout, time, 0, 0, 0);
     this.row.unshift(p);
     if (this.row.length === SPECIAL_COST) this.bowAt = time;
@@ -251,6 +262,7 @@ export class FrontRow {
   /** The stand moves with the crowd. Loose bodies follow their special's blades or jaws. */
   pose(time: number, scroll: number, rotor: Rotor, duel: BlackBelt) {
     const layout = this.stage.layout;
+    const collision = this.twins.pose(time, layout);
     const bow =
       this.row.length === SPECIAL_COST
         ? ease.outBack((time - this.bowAt) / 0.24)
@@ -265,5 +277,6 @@ export class FrontRow {
     this.act.pose(time, layout.span, rotor, duel);
     this.posts[-1]?.pose(time, layout.span);
     this.posts[1]?.pose(time, layout.span);
+    return collision;
   }
 }

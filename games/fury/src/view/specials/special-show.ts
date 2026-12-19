@@ -149,7 +149,17 @@ export class SpecialShow {
     this.atomic.pose(show, s, s.step + offset);
     const tick = s.step + offset;
     if (move) this.perform(show, move, tick, fresh);
-    show.front.pose(tick * STEP, show.arena.scroll, this.rotor, this.duel);
+    const collision = show.front.pose(
+      Math.max(tick * STEP, show.cast.impactClock),
+      show.arena.scroll,
+      this.rotor,
+      this.duel,
+    );
+    if (collision) {
+      show.gore.spray(0, collision, 0xb60718, 5, -1.12, 0.57);
+      show.gore.spray(0, collision, 0xb60718, 5, 1.12, 0.57);
+      show.cues.play('smack', 0.5);
+    }
   }
 
   private perform(

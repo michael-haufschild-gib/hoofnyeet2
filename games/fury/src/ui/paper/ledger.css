@@ -61,9 +61,10 @@
   width: 4.78em;
   aspect-ratio: 1;
   flex: none;
-  background:
-    url('/arcade/mugshots.webp') var(--x) var(--y) / 300% 200%,
-    repeating-linear-gradient(#ffdb9d 0 0.64em, #bb6e49 0.64em 0.72em);
+  background: repeating-linear-gradient(
+    #ffdb9d 0 0.64em,
+    #bb6e49 0.64em 0.72em
+  );
   border: 0.25em solid #fff8e5;
   box-shadow: 0 0.25em #23071e;
   transform: rotate(-7deg);
@@ -71,7 +72,17 @@
   animation: fury-pin-up 0.39s ease-out;
 }
 
+.fury-suspect i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/arcade/mugshots.webp') var(--x) var(--y) / 300% 200%
+    no-repeat;
+  transform-origin: 50% 81%;
+}
+
 .fury-suspect i::before {
+  z-index: 1;
   content: '';
   position: absolute;
   inset: -0.49em 15% auto;

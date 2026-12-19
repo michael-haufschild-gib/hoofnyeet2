@@ -8,6 +8,7 @@ import type { Venue } from '../sim/content/venues';
 import { TitleGlyph } from './fury-title-art';
 import './fury-tour.css';
 import './paper/ledger.css';
+import './cameos/mugshots.css';
 import './paper/passport.css';
 import './paper/news.css';
 

@@ -1,0 +1,77 @@
+@media (prefers-reduced-motion: no-preference) {
+  .fury-suspect i::after {
+    animation:
+      fury-fidget 5.2s ease-in-out infinite,
+      var(--reaction, fury-laugh) 5.2s steps(1, end) infinite;
+  }
+  .fury-suspect[data-record='innocent'] i {
+    --reaction: fury-pop;
+  }
+  .fury-suspect[data-record='wanted'] i {
+    --reaction: fury-rant;
+  }
+}
+
+@keyframes fury-fidget {
+  0%,
+  100% {
+    transform: rotate(1deg);
+  }
+  20% {
+    transform: rotate(-3deg);
+  }
+  31% {
+    transform: rotate(5deg);
+  }
+  37% {
+    transform: rotate(-6deg);
+  }
+  44% {
+    transform: rotate(1deg);
+  }
+  52% {
+    transform: rotate(-4deg);
+  }
+  61% {
+    transform: rotate(2deg);
+  }
+  79% {
+    transform: rotate(-1deg);
+  }
+}
+
+@keyframes fury-pop {
+  0%,
+  68%,
+  100% {
+    background-position: 100% 100%;
+  }
+  33% {
+    background-position: 0 100%;
+  }
+  51% {
+    background-position: 0 0;
+  }
+}
+
+@keyframes fury-rant {
+  0%,
+  52%,
+  100% {
+    background-position: 50% 100%;
+  }
+  32% {
+    background-position: 50% 0;
+  }
+}
+
+@keyframes fury-laugh {
+  0%,
+  54%,
+  100% {
+    background-position: 0 0;
+  }
+  32% {
+    background-position: 100% 0;
+  }
+}

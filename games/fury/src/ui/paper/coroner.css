@@ -1,4 +1,4 @@
-.fury-portrait {
+.fury-cutout[data-place='report'] {
   width: min(95%, 25vh, 14rem);
   height: auto;
   background: radial-gradient(ellipse closest-side, #ffbe42, transparent);
@@ -12,7 +12,7 @@
     transform: translateY(-95%) rotate(24deg);
   }
   60% {
-    transform: rotate(-7deg) scaleY(0.9);
+    transform: rotate(-7deg);
   }
   81% {
     transform: translateY(-6%) rotate(2deg);

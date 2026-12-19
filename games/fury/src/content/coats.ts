@@ -9,12 +9,17 @@ export function coatAt(stop: number): PonyId {
   return PONIES[turn]?.id ?? 'buttercup';
 }
 
-const LOSSES = ['doughnut', 'dizzy', 'cool'];
+const LOSSES = ['doughnut', 'dizzy', 'cool'] as const;
+
+/** A record gets the cup. Later deaths rotate through the three other gags. */
+export function resultPose(fresh: boolean, deaths: number) {
+  return fresh ? 'cup' : (LOSSES[deaths % LOSSES.length] ?? 'dizzy');
+}
 
 /** The record pose or one of the three bad endings for the current pony. */
 export function resultPicture(stop: number, fresh: boolean, deaths: number) {
   const coat = coatAt(stop);
   const prefix = coat === 'buttercup' ? '' : coat + '-';
-  const face = fresh ? 'cup' : (LOSSES[deaths % LOSSES.length] ?? 'dizzy');
+  const face = resultPose(fresh, deaths);
   return '/arcade/curtain-' + prefix + face + '.webp';
 }

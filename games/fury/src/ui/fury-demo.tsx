@@ -4,6 +4,7 @@ import { outfitCell } from '../content/outfit';
 import { promotionCell } from '../content/promotions';
 import { isGadget, type PerkId } from '../sim/types/perk-ids';
 import './paper/demo.css';
+import './cameos/trinkets.css';
 
 type Demonstration = 'pinball' | 'rubber' | 'frog';
 
@@ -166,6 +167,7 @@ export function PrizePicture({
       aria-hidden="true"
       className="fury-machine-icon"
       data-page={page}
+      data-prize={perk}
       data-column={cell % 4}
       data-row={Math.floor(cell / 4)}
     >

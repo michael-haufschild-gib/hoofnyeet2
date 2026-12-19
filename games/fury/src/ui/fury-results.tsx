@@ -1,13 +1,12 @@
 import { MenuButton } from './paper/button';
 import {
   useLayoutEffect,
-  useContext,
   useRef,
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import { resultPicture } from '../content/coats';
-import { PaperPicture } from './paper/pictures';
+import { CurtainPony } from './cameos/portrait';
+import './cameos/curtain.css';
 import { venueAt } from '../sim/content/venues';
 import { actorDef } from '../sim/content/roster';
 import type { FurySave } from '../save/save';
@@ -76,19 +75,17 @@ function Verdict({
   fresh,
   daily,
 }: Pick<ResultsProps, 'state' | 'fresh' | 'daily'>) {
-  const picture = useContext(PaperPicture);
   const { tally, stop } = state;
   const where = venueAt(state.route, stop).title;
   const fate = FATES[(tally.deaths + stop) % FATES.length];
   return (
     <div className="fury-verdict">
       <div className="fury-victim">
-        <img
-          className="fury-portrait"
-          src={picture(resultPicture(stop, fresh, tally.deaths))}
-          alt=""
-          width={512}
-          height={512}
+        <CurtainPony
+          stop={stop}
+          fresh={fresh}
+          deaths={tally.deaths}
+          place="report"
         />
         <div>
           <p className="fury-where">

@@ -257,7 +257,7 @@
     padding-right: 0;
   }
 
-  .fury-portrait {
+  .fury-cutout[data-place='report'] {
     width: min(47vw, 20vh, 12rem);
   }
 
@@ -299,7 +299,7 @@
     font-size: clamp(1.52rem, 7.94vw, 2.31rem);
   }
 
-  .fury-portrait {
+  .fury-cutout[data-place='report'] {
     width: 100%;
   }
 
@@ -322,7 +322,7 @@
     font-size: clamp(1.42rem, 7.52vh, 2.42rem);
   }
 
-  .fury-portrait {
+  .fury-cutout[data-place='report'] {
     width: min(19vh, 18vw);
   }
 
@@ -380,7 +380,7 @@
     padding-inline: 0.75rem;
   }
 
-  .fury-portrait {
+  .fury-cutout[data-place='report'] {
     grid-row: 2;
   }
 }

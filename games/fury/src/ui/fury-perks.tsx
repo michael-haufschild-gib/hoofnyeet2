@@ -14,6 +14,8 @@ import type { Rank } from '../sim/types/types';
 import { usePromotionSheet } from './paper/pictures';
 import { PrizePicture } from './fury-demo';
 import { FuryNews } from './fury-feats';
+import { CurtainPony } from './cameos/portrait';
+import './cameos/curtain.css';
 import './paper/wallet.css';
 import './paper/prizes.css';
 import './paper/tickets.css';
@@ -64,30 +66,33 @@ function Rosette({ rank }: Pick<PerksProps, 'rank'>) {
   if (!rank) return null;
   return (
     <p className="fury-rank" data-grade={rank.grade}>
-      <b>
-        <svg viewBox="0 0 104 118" aria-hidden="true">
-          <g stroke="var(--ink)" strokeWidth="5" strokeLinejoin="round">
+      <span className="fury-award">
+        <CurtainPony stop={rank.level - 1} fresh deaths={0} place="ribbon" />
+        <b>
+          <svg viewBox="0 0 104 118" aria-hidden="true">
+            <g stroke="var(--ink)" strokeWidth="5" strokeLinejoin="round">
+              <path
+                d="M29 71L13 112L36 103L46 116L56 75L65 115L79 102L95 108L82 63Z"
+                fill="#e5324f"
+              />
+              <path
+                d="M52 3L63 12L77 8L82 22L96 27L93 41L101 52L92 63L96 76L81 81L76 95L63 92L52 100L41 92L27 95L22 81L8 76L12 63L3 52L12 41L8 27L22 22L27 8L41 12Z"
+                fill="currentColor"
+              />
+              <circle cx="52" cy="51" r="34" fill="#ffedab" />
+            </g>
             <path
-              d="M29 71L13 112L36 103L46 116L56 75L65 115L79 102L95 108L82 63Z"
-              fill="#e5324f"
+              d="M25 51A27 27 0 0 1 52 24"
+              stroke="#fff9eb"
+              strokeWidth="5"
+              fill="none"
+              strokeLinecap="round"
             />
-            <path
-              d="M52 3L63 12L77 8L82 22L96 27L93 41L101 52L92 63L96 76L81 81L76 95L63 92L52 100L41 92L27 95L22 81L8 76L12 63L3 52L12 41L8 27L22 22L27 8L41 12Z"
-              fill="currentColor"
-            />
-            <circle cx="52" cy="51" r="34" fill="#ffedab" />
-          </g>
-          <path
-            d="M25 51A27 27 0 0 1 52 24"
-            stroke="#fff9eb"
-            strokeWidth="5"
-            fill="none"
-            strokeLinecap="round"
-          />
-        </svg>
-        <span className="fury-sr">Rank</span>
-        {rank.grade}
-      </b>
+          </svg>
+          <span className="fury-sr">Rank</span>
+          {rank.grade}
+        </b>
+      </span>
       <span>
         Level {rank.level} clear<small>{rank.verdict}</small>
       </span>

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 51,
+    "rules": 52,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 51,
-      "from": 50,
-      "reason": "On the third tour let tin hats brace against a rushed follow-up and bosses keep a last plate for hoofwork. Build the closing rush toward level 30, keep the bank interval and ease repeated attempts without speeding up opponents.",
+      "rules": 52,
+      "from": 51,
+      "reason": "Preserve the full post-hit allowance for both hooves when a nearby target dies to a helper. A later hit can still extend its own side without borrowing extra immunity.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 50,
+        "baselineRules": 51,
         "rows": 72,
         "outside": []
       }
@@ -94,9 +94,9 @@
     [1440, "9be4b01f8cebc620", "16da4e74dee489bc"],
     [1560, "e3f077d5d7e14e46", "5f4cac585ccc4ca4"],
     [1680, "60d013fbb5f9d9e2", "87ac81e05f85a33c"],
-    [1800, "01162bf61fd98ca0", "32f9b5a6c6cdcb04"],
-    [1920, "5886e477eb1aef74", "2527071d7d9e4ab4"],
-    [2040, "6c2539ff0570111e", "d70384ed049bfdea"],
+    [1800, "5ba0e06c40beabbc", "32f9b5a6c6cdcb04"],
+    [1920, "3046d57594009ed8", "2527071d7d9e4ab4"],
+    [2040, "0d334c0562b2d1b6", "d70384ed049bfdea"],
     [2160, "b02363349a2ee48c", "12de6967fc4fb14c"],
     [2280, "a696a21e05a2d77c", "df1078f7ed18b24e"]
   ]

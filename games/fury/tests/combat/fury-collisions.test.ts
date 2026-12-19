@@ -3,10 +3,10 @@ import test from 'node:test';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { resolveTap } from '../../src/sim/combat/kick';
 import { stepMissiles } from '../../src/sim/combat/missiles';
-import { marchingSheep } from './entrants';
+import { marchingSheep, playButtons } from './entrants';
 import { startRampage } from '../../src/sim/combat/slay';
 import { createFury } from '../../src/sim/sim';
-import { CONTACT, STRIKE } from '../../src/sim/tuning';
+import { CONTACT, INVULN, STRIKE } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
 
 /** Two arrivals close enough to touch or be hit in one step. */
@@ -32,6 +32,33 @@ void test('Spikes sets off the second bomber once without bouncing its corpse', 
   assert.equal(s.events.find((e) => e.type === 'kill')?.uid, second.uid);
   assert.equal(s.events.filter((e) => e.type === 'blast').length, 3);
   assert.equal(s.events.filter((e) => e.type === 'bonk').length, 0);
+});
+
+void test('Spikes leaves both feet forgiven after a hurt without borrowing any extra beats from Flush', () => {
+  const s = createFury({ seed: 5, perks: ['spikes', 'flush'] });
+  s.phase = 'wave';
+  const { second } = pair(s, -0.27);
+  marchingSheep(s, 6, -1);
+  const impact = playButtons(s);
+  assert.equal(s.tally.hurts, 1);
+  assert.equal(impact.find((e) => e.type === 'kill')?.uid, second.uid);
+  const help = s.time + INVULN;
+  assert.equal(s.pony.invuln, help + s.grid.beat * 3);
+  assert.deepEqual(s.pony.excused, { [-1]: help, 1: help });
+  while (s.step < 90) playButtons(s);
+  const swings = playButtons(s, 'R', 'L');
+  assert.deepEqual(
+    swings.filter((e) => e.type === 'kick').map((e) => e.grade),
+    ['good', 'good'],
+  );
+  assert.equal(s.tally.whiffs, 0);
+  while (s.time < help) playButtons(s);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'kick')?.grade,
+    'whiff',
+  );
+  assert.equal(s.tally.whiffs, 1);
+  assert.ok(s.time < s.pony.invuln);
 });
 
 void test('a tin hat surviving the Spikes blast still rebounds during mercy', () => {
@@ -99,4 +126,34 @@ void test('bowling into two bombs leaves a piercing drive its charge for the nex
     s.missiles.map((m) => [m.pierce, m.chain]),
     [[1, 2]],
   );
+});
+
+void test('an AUTO sweep extends a shorter excuse on its own side without forgiving the whole sweep', () => {
+  const s = createFury({ seed: 5 });
+  s.phase = 'wave';
+  marchingSheep(s, -0.27, 1);
+  marchingSheep(s, 6, -1);
+  playButtons(s);
+  const help = s.pony.invuln;
+  assert.equal(s.tally.hurts, 1);
+  while (s.step < 120) playButtons(s);
+  s.meter.armed = true;
+  s.meter.weapon = 'boot';
+  const target = marchingSheep(s, s.time + 0.08, 1);
+  const shot = playButtons(s, 'R');
+  assert.equal(shot.find((e) => e.type === 'kill')?.uid, target.uid);
+  assert.equal(s.pony.excused[-1], help);
+  while (s.step < 151) playButtons(s);
+  assert.ok(s.time > help);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'kick')?.grade,
+    'good',
+  );
+  while (s.step < 190) playButtons(s);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'kick')?.grade,
+    'whiff',
+  );
+  assert.ok(s.time < s.pony.invuln);
+  assert.equal(s.tally.whiffs, 1);
 });

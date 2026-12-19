@@ -60,7 +60,8 @@ const FORGIVE = 0.45;
  */
 export function excuse(s: FuryState, e: Enemy) {
   if (e.d > REACH + e.v * FORGIVE) return;
-  s.pony.excused[e.side] = s.time + FORGIVE;
+  // A helper can strike on the same tick as a hurt. Keep the longer allowance.
+  s.pony.excused[e.side] = Math.max(s.pony.excused[e.side], s.time + FORGIVE);
 }
 
 /** Tells the show a held perk has just done its thing. */

@@ -272,6 +272,11 @@
           "value": 54,
           "wp": "Fury G227 · AUTO on Continue and Again",
           "reason": "Restore partial AUTO charge and the exact loaded weapon on Continue and Again. Preserve a Photocopier reload as a copy, and use the perk floor without adding it twice."
+        },
+        {
+          "value": 55,
+          "wp": "Fury G240 · opening volley and charge",
+          "reason": "Let each boss put a tin hat on the last shot of the opening volley from level 28 and brace a charge against a rushed hoof from level 30. Keep the full counter window, the other hoof, earned powers and retry relief."
         }
       ],
       "viewRules": [

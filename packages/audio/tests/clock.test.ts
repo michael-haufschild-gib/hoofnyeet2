@@ -350,3 +350,22 @@ void test('calibrate refuses an offset that is not a finite number of seconds', 
   assert.throws(() => clock.calibrate(Number.NaN), /AGENT FIX/);
   assert.throws(() => clock.calibrate(Number.POSITIVE_INFINITY), /AGENT FIX/);
 });
+
+void test('a lost context returns to page time at the exact input stamp while the owner closing the device holds its clock', async () => {
+  const lost = await running({ outputLatency: 0.2 });
+  const closed = await running({ outputLatency: 0.2 });
+  for (const { page, clock } of [lost, closed]) play(page, clock, 1);
+  lost.page.frame(lost.page.ms + 40);
+  await lost.context.close();
+  await lost.context.settle();
+  await closed.device.close();
+  lost.page.frame(lost.page.ms + 500);
+  closed.page.frame(closed.page.ms + 500);
+  assert.equal(us(lost.clock.at(lost.page.ms - 500)), 1_040_000);
+  assert.equal(us(lost.clock.now()), 1_540_000);
+  assert.equal(lost.clock.source, 'wall');
+  assert.equal(lost.clock.latencyS, 0);
+  assert.equal(lost.clock.running, true);
+  assert.equal(closed.clock.running, false);
+  assert.equal(us(closed.clock.now()), 1_000_000);
+});

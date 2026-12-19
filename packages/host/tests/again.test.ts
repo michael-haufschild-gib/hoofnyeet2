@@ -87,3 +87,32 @@ void test('Again on the result screen after the platform interrupted the audio d
     120,
   ]);
 });
+
+void test('losing the context during play keeps stamped input and Again running silently without bypassing pause', async (t) => {
+  const { host, context, platform } = rig();
+  t.after(() => host.dispose());
+  const run = host.start(game([], { clock: 'audio' }), O);
+  await settled(run);
+  context.gesture(() => platform.input.gesture('pointerdown'));
+  await context.settle();
+  const zero = platform.frames.ms;
+  play(platform, 60, zero + 1000);
+  assert.equal(run.log().end, 120);
+  await context.close();
+  await context.settle();
+  const voices = context.started.length;
+  play(platform, 60, zero + 2000, [[zero + 1500, 'L']]);
+  assert.deepEqual([run.log().end, run.log().inputs], [240, [[180, 'L']]]);
+  run.pause();
+  play(platform, 60, zero + 3000);
+  assert.equal(run.log().end, 240);
+  run.resume();
+  play(platform, 60, zero + 5500);
+  assert.deepEqual(run.status.get(), { kind: 'ended' });
+  run.restart(O);
+  assert.deepEqual(await settled(run), { kind: 'running' });
+  play(platform, 60, zero + 6500);
+  assert.equal(run.log().end, 120);
+  assert.equal(host.audio.device.state, 'closed');
+  assert.equal(context.started.length, voices);
+});

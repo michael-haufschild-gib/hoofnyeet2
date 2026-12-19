@@ -1,7 +1,7 @@
 /**
  * The audio clock (design §3.6): sim time as the player hears it, read from
  * the device's output timestamps or its reported latency, on page time until
- * the device first runs. It is the ClockPort a Runner steps on.
+ * the device first runs or if the context is lost. It is the Runner's ClockPort.
  */
 
 import type { ClockPort, FramePort } from '@kiln/core';
@@ -11,7 +11,7 @@ import type { AudioDevice, DeviceContext } from './device.ts';
  * Where heard time comes from: 'timestamp' (getOutputTimestamp, carried on
  * by page time since it was taken), 'latency' (currentTime less the reported
  * latencies, when the timestamp is missing or fails a check) or 'wall' (page
- * time, before the device has ever run).
+ * time before unlock or after unexpected context loss).
  */
 export type ClockSource = 'timestamp' | 'latency' | 'wall';
 
@@ -57,7 +57,7 @@ type Reading = ClockSource | 'held';
 /** 'hold': the reading jumped back by more than STEP_S, and the clock waits for it. */
 type Correction = 'slew' | 'hold';
 
-/** Wall time serves only until the clock has read the device once. */
+/** An explicit shutdown holds a clock that has already followed the device. */
 type Phase = 'wall' | 'device';
 
 /** The AudioClock over one device and the page clock its timestamps share. */
@@ -160,13 +160,13 @@ class HeardClock<C extends DeviceContext> implements AudioClock {
     this.calibration = offsetS;
   }
 
-  /** 'held' while the device is paused or stopped after it ran; 'wall' before it ever ran. */
+  /** A permanently lost context can never resume. A live game can still play silently. */
   private mode(): 'held' | 'wall' | 'device' {
     const state = this.audio.state;
     if (state === 'running') return 'device';
-    if (this.phase === 'wall' && (state === 'locked' || state === 'closed'))
-      return 'wall';
-    return 'held';
+    if (state === 'closed' && !this.audio.closedByOwner) return 'wall';
+    if (state === 'suspended' || state === 'interrupted') return 'held';
+    return this.phase === 'wall' ? 'wall' : 'held';
   }
 
   /**
@@ -248,11 +248,11 @@ class HeardClock<C extends DeviceContext> implements AudioClock {
 /**
  * The clock over `audio`, reading 0 now. `page` is the page clock in ms
  * that input stamps and output timestamps share (the platform's FramePort).
- * It runs on page time while the device is 'locked' or has no context, holds
- * while the device is suspended, interrupted, or closed after running, and
- * reads the device while it runs. Corrections up to 50 ms slew at 20 ms per
- * second of page time; larger ones step: forward at once (the Runner sees a
- * gap), backward by holding until the reading catches up. A source switch,
+ * Page time serves before unlock, without Web Audio or after unexpected
+ * context loss. Suspension, interruption and explicit shutdown after playback
+ * hold the clock. Corrections up to 50 ms slew at 20 ms per second of page
+ * time. Larger ones step forward at once (the Runner sees a gap) or hold
+ * until the reading catches up after a backward step. A source switch,
  * a restart and rebase() move the origin instead, so sim time goes on
  * without a jump, and a correction under way, a calibration change among
  * them, goes on after it. It watches the device until dispose().

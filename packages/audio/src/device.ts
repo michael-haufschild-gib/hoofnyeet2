@@ -50,6 +50,8 @@ export interface DeviceContext extends EventTarget {
 export interface AudioDevice<C extends DeviceContext = AudioContext> {
   /** Where the device stands now. */
   readonly state: AudioState;
+  /** True when the owner requested shutdown. A context can close on its own while a run is live. */
+  readonly closedByOwner: boolean;
   /** The context everything plays on; null when there is none (state 'closed'). */
   readonly context: C | null;
   /**
@@ -137,6 +139,10 @@ class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
 
   get state(): AudioState {
     return this.current.get();
+  }
+
+  get closedByOwner(): boolean {
+    return this.want === 'close';
   }
 
   get failure(): string | null {

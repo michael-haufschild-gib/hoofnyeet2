@@ -198,3 +198,25 @@ void test('the device releases after the last kick is stolen, drains its chain a
   ]);
   assert.equal(busGain(fake(mixer.input('music'))).gain.value, 0);
 });
+
+void test('a menu wake during the limiter tail holds the master until retiring voices reach zero', async () => {
+  const { mixer, applier, buffers, page } = await mixing();
+  mixer.latencyS = 416 / 48000;
+  buffers.set('kick', new FakeAudioBuffer(1, 48000, 48000));
+  applier.play(voice('hit', 0));
+  const master = nextGain(fake(mixer.input('sfx')));
+  page.frame(1100);
+  mixer.fadeDevice(true);
+  page.frame(1108);
+  assert.equal(mixer.drained, false);
+  applier.stop('pause');
+  mixer.fadeDevice(false);
+  const end = 0.108 + 0.005;
+  assert.deepEqual(master.gain.events.slice(-3), [
+    { type: 'set', value: 0, time: 0.108, timeConstant: 0 },
+    { type: 'linear', value: 0, time: end, timeConstant: 0 },
+    { type: 'linear', value: 0.8, time: end + 0.005, timeConstant: 0 },
+  ]);
+  page.frame(1140);
+  assert.equal(mixer.drained, false);
+});

@@ -276,9 +276,11 @@ export class Mixer {
   }
 
   /** Slide from the current sample even if a second gesture reverses a fade. */
-  private glide(param: MixParam, level: number) {
-    anchorGain(param, this.context.currentTime);
-    const end = this.context.currentTime + RELEASE_S;
+  private glide(param: MixParam, level: number, holdS = 0) {
+    const now = this.context.currentTime;
+    const from = anchorGain(param, now);
+    if (holdS > 0) param.linearRampToValueAtTime(from, now + holdS);
+    const end = now + holdS + RELEASE_S;
     if (level === 0) return this.release(param, end);
     param.linearRampToValueAtTime(level, end);
     return null;
@@ -287,7 +289,14 @@ export class Mixer {
   /** Seconds until the final release leaves the limiter. The game clock can pause immediately. */
   fadeDevice(quiet: boolean): number {
     if (this.routed.size === 0) return 0;
-    this.quietAtS = this.glide(this.master.gain, quiet ? 0 : MASTER);
+    // A menu press can wake the device while old voices are still fading.
+    // Lifting the master during their release would briefly bring them back.
+    const waking = !quiet && this.quietAtS !== null && !this.drained;
+    this.quietAtS = this.glide(
+      this.master.gain,
+      quiet ? 0 : MASTER,
+      waking ? RELEASE_S : 0,
+    );
     return quiet ? RELEASE_S + this.latencyS : 0;
   }
 

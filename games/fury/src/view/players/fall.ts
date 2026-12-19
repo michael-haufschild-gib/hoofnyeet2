@@ -37,12 +37,10 @@ export function flingBit(
   return { sprite, vx: 0, vy: 0, spin: 0, life: 4, floor, gib: false, color };
 }
 
-/** A spectator can catch a physics tumble or a paired flight, never both. */
+/** An attack may reuse a launched actor after its exit. */
 export interface TicketHolder {
   sprite: Container;
   player: Remains['player'];
-  /** Height above the line to the picket. A shallow catch continues a dive. */
-  readonly catchArc?: number;
   catch?: (body: TicketHolder) => void;
 }
 

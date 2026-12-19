@@ -57,7 +57,6 @@ export class Livestock {
   private readonly rope;
   private readonly fleece;
   private readonly face;
-  private readonly post;
   private readonly cow;
   private readonly fan;
   private readonly legs;
@@ -78,7 +77,6 @@ export class Livestock {
       leg.x = (i - 1.5) * 11;
       return leg;
     });
-    this.post = this.view.addChild(pictureOf(art.rail('farm', 110), 38));
     this.cow = new Moo(art);
     this.fan = heckler(art);
     this.view.addChild(this.cow.view, this.fan);
@@ -114,14 +112,10 @@ export class Livestock {
 
   private snagMore(t: number, x: number, y: number, r: number, a: number) {
     const jolt = 1 - ease.outQuad((t - this.jolted) / 0.26);
-    this.post.visible = this.count >= 2;
     this.cow.view.visible = this.count >= 3;
     this.fan.visible = this.count >= 4;
     const dx = r * Math.sin(a);
     const dy = r * Math.cos(a);
-    this.post.position.set(x + dx, y - dy);
-    this.post.scale.set(0.59 + 0.11 * jolt);
-    this.post.rotation = a + 0.33 + 0.44 * jolt;
     if (!this.cow.view.visible) return;
     this.cow.view.position.set(x + dy, y + dx);
     this.cow.view.scale.set(0.77 + 0.11 * jolt);

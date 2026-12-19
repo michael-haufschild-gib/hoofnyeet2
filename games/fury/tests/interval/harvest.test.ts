@@ -109,7 +109,7 @@ void test('the busier launch takes the real rotor once and the other post still 
   assert.equal(mill.rotor.parent, place('runaway mill'));
   assert.equal(mill.hen.bird.parent, place('chicken cannon'));
   assert.equal(mill.hen.view.visible, false);
-  const poles = stage.fx.getChildrenByLabel('runaway plank', true);
+  const poles = stage.fx.getChildrenByLabel('drive contact', true);
   assert.deepEqual(
     poles.map((p) => p.visible),
     [false, true],

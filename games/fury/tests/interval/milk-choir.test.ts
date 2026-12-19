@@ -96,7 +96,7 @@ void test('the cow head tracks a survivor without claiming a later ordinary kill
   if (!body) throw new Error('surviving sheep lost');
   assert.equal(row.carry(e.uid, body), false);
   body.player?.view.destroy({ children: true });
-  row.arrive(s, 'farm');
+  row.arrive(s);
   assert.equal(head.destroyed, true);
   until(158);
   assert.deepEqual(heard, ['moo-verse']);

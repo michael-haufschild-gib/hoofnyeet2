@@ -30,14 +30,14 @@ void test('a real sheep and two fresh victims travel together down the bent phon
     return remains.player?.view;
   };
   for (let i = 0; i < 6; i++) events.push(...play());
-  const rail = stage.fx.getChildByLabel('runaway plank', true);
-  if (!rail) throw new Error('Physical plank never launched');
+  const tip = stage.fx.getChildByLabel('drive contact', true);
+  if (!tip) throw new Error('Missing drive contact');
   const first = put(head.uid);
   for (let i = 0; i < 7; i++) events.push(...play());
   const body = s.missiles.find((m) => m.uid === head.uid);
   if (!body) throw new Error('lost drive');
   assert.ok(
-    Math.abs(rail.x - body.d + laneDepth(stage.layout.span, body.d)) < 0.01,
+    Math.abs(tip.x - body.d + laneDepth(stage.layout.span, body.d)) < 0.01,
   );
   for (let i = 0; i < 12; i++) events.push(...play());
   assert.deepEqual(
@@ -52,18 +52,18 @@ void test('a real sheep and two fresh victims travel together down the bent phon
   const second = put(one.uid),
     third = put(two.uid);
   for (let i = 0; i < 8; i++) play();
-  assert.equal(first?.parent, rail.parent);
+  assert.equal(first?.parent, tip.parent);
   assert.equal(second?.parent, first?.parent);
   assert.equal(third?.parent, first?.parent);
   assert.notEqual(first?.rotation, second?.rotation);
   for (let i = 0; i < 87; i++) play();
   assert.equal(first?.destroyed, true);
   assert.equal(third?.destroyed, true);
-  assert.equal(rail.visible, false);
+  assert.equal(tip.visible, false);
   assert.equal(s.tally.hits, 5);
 });
 
-void test('a fresh world releases the cast in flight on the right and retires the post on the left even through a held frame', async (t) => {
+void test('a fresh world releases the cast in flight on the right and retires the drive on the left even through a held frame', async (t) => {
   const { s, art, stage, row, play } = await fenceSeats(t, 5);
   stage.layout = standsLayout(1300, 760);
   await art.prepareStop(s.route, 0);
@@ -84,14 +84,14 @@ void test('a fresh world releases the cast in flight on the right and retires th
   };
   assert.equal(row.carry(e.uid + 9, body), false);
   assert.equal(row.carry(e.uid, body), true);
-  const rails = stage.fx.getChildrenByLabel('runaway plank', true);
+  const tips = stage.fx.getChildrenByLabel('drive contact', true);
   assert.deepEqual(
-    rails.map((r) => r.visible),
+    tips.map((r) => r.visible),
     [true, true],
   );
-  row.arrive(s, 'candy');
+  row.arrive(s);
   assert.deepEqual(
-    rails.map((r) => r.visible),
+    tips.map((r) => r.visible),
     [false, false],
   );
   assert.equal(sprite.view.destroyed, true);

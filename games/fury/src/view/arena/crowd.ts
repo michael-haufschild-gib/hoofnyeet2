@@ -1,8 +1,6 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { RealmId } from '../../sim/content/realms';
-import type { Side } from '../../sim/types/types';
-import { fenceRecoil } from './stands/seating';
 import type { FuryArt } from '../art';
 import { Placards } from './placards';
 import { AudienceFaces, seatVariation, Spectator } from './stands/acting';
@@ -57,10 +55,7 @@ export class Crowd {
   private scroll = 0;
   private clock = 0;
   private edge = 0;
-  private fall = -9;
-  private strain = 0;
-  private bow = 0;
-  private readonly whipped: Record<Side, number> = { [-1]: -9, 1: -9 };
+  private quake = -9;
 
   constructor(art: FuryArt) {
     this.art = art;
@@ -80,11 +75,7 @@ export class Crowd {
     this.fans.clear();
     this.frenzy = 0;
     this.rattle = -9;
-    this.fall = -9;
-    this.strain = 0;
-    this.bow = 0;
-    this.whipped[-1] = -9;
-    this.whipped[1] = -9;
+    this.quake = -9;
     // A resize can leave seats outside the next frame's loop. The previous
     // world's actor sheet is only kept alive through the sky transition.
     for (const seat of this.seats) {
@@ -131,20 +122,9 @@ export class Crowd {
     this.frenzy = Math.max(this.frenzy, seconds);
   }
 
-  /** The fans pull back against the loaded fence just before it gives way. */
-  brace(amount: number) {
-    this.bow = amount;
-  }
-
-  /** Even an empty stand catches the crack of the hoof. */
-  whip(time: number, side: Side) {
-    this.whipped[side] = time;
-    this.cheer(166 * side);
-  }
-
-  /** Assquake takes the floor away. The audience catches on a moment later. */
-  uproot(time: number) {
-    this.fall = time;
+  /** Fans jump at the shockwave. The long fence stays planted under their feet. */
+  recoil(time: number) {
+    this.quake = time;
     this.ring(this.scroll);
   }
 
@@ -260,27 +240,26 @@ export class Crowd {
     sprite.renderable = Math.abs(sprite.x) <= this.edge + fan.reach;
     if (!sprite.renderable) return;
     fan.pose(sprite, frame.time, frame.dt, frame.phase, this.frenzy);
-    const down = this.unseat(sprite, fan, cell);
+    const down = this.startle(sprite, fan);
     this.faces.watch(this.art, fan, sprite, this.edge, down);
     if (fan.out === 0 && fan.sign)
       this.placards.hold(cell, sprite, fan.shield, frame.dt);
   }
 
-  private unseat(body: Sprite, fan: Spectator, cell: number) {
+  private startle(body: Sprite, fan: Spectator) {
+    const t = this.clock - this.quake - Math.abs(body.x) * 0.00022;
+    if (t <= 0 || t >= 0.59) return 0;
     const lean = Math.sign(body.x);
-    body.rotation += lean * this.strain * 0.38;
-    body.y += this.strain * 6;
-    const t = this.clock - this.fall;
-    if (t < 0 || t > 1.2) return 0;
-    const delay = Math.min(0.088, Math.abs(cell) * 0.019);
-    const dive = ease.inQuad((t - 0.31 - delay) / 0.24);
-    const drop = dive * (1 - ease.outBack((t - 0.78 - delay) / 0.3));
-    const look = ease.outQuad((t - delay) / 0.18) * (1 - dive);
-    fan.stare = Math.max(fan.stare, look);
+    const rise = ease.outQuad(t / 0.16) * (1 - ease.inQuad((t - 0.16) / 0.22));
+    const settle =
+      ease.outQuad((t - 0.38) / 0.06) *
+      (1 - ease.smoothstep((t - 0.44) / 0.15));
+    fan.stare = Math.max(fan.stare, rise);
     fan.gaze = -lean;
-    body.y += drop * 218 - look * 36;
-    body.rotation -= lean * (look * 0.46 + drop);
-    return look;
+    body.y -= rise * 34;
+    body.scale.y *= 1 + 0.11 * rise - 0.27 * settle;
+    body.rotation += lean * (rise * 0.27 - settle * 0.21);
+    return rise;
   }
 
   private ring(at: number) {
@@ -289,19 +268,10 @@ export class Crowd {
   }
 
   private bend(at: number, impulse: number) {
-    const bow = this.strain * 18 * Math.max(0, 1 - Math.abs(at) / RAIL);
-    return (
-      -59 + bow + impulse * Math.max(0, 1 - Math.abs(at - this.struck) / RAIL)
-    );
+    return -59 + impulse * Math.max(0, 1 - Math.abs(at - this.struck) / RAIL);
   }
 
   private layFence() {
-    const t = this.clock - this.fall;
-    this.fence.y =
-      -47 * ease.outQuad(t / 0.13) +
-      112 * ease.inQuad((t - 0.13) / 0.24) -
-      65 * ease.outBack((t - 0.77) / 0.28) +
-      this.strain * 5;
     const first = Math.floor((this.scroll - this.edge) / RAIL);
     const count = Math.floor((this.scroll + this.edge) / RAIL) - first + 1;
     while (this.rails.length < count) {
@@ -313,9 +283,6 @@ export class Crowd {
     const age = this.clock - this.rattle;
     const damp = Math.max(0, 1 - age * 2.5);
     const impulse = Math.sin(age * 38) * damp * damp * 6;
-    const split =
-      ease.outCubic(t / 0.25) * (1 - ease.outBack((t - 0.75) / 0.34));
-    // The loose ends part at the middle nail and crash beneath the audience.
     for (let i = 0; i < this.rails.length; i++) {
       const sprite = this.rails[i];
       if (!sprite) continue;
@@ -323,14 +290,8 @@ export class Crowd {
       if (!sprite.visible) continue;
       const x = (first + i) * RAIL;
       const y = this.bend(x, impulse);
-      const side = x < 0 ? -1 : 1;
-      const tip =
-        split * 0.39 - 0.19 * fenceRecoil(this.clock - this.whipped[side]);
-      sprite.position.set(
-        x - this.scroll + side * 127 * split,
-        y + Math.abs(x) * Math.sin(tip),
-      );
-      sprite.skew.y = (this.bend(x + RAIL, impulse) - y) / RAIL + side * tip;
+      sprite.position.set(x - this.scroll, y);
+      sprite.skew.y = (this.bend(x + RAIL, impulse) - y) / RAIL;
     }
   }
 
@@ -352,7 +313,6 @@ export class Crowd {
   /** Poses every visible fan for this frame. */
   update(frame: CrowdFrame) {
     this.clock = frame.time;
-    this.strain += (this.bow - this.strain) * Math.min(1, 15 * frame.dt);
     this.scroll = frame.scroll / DEPTH;
     this.edge = frame.edge / DEPTH;
     this.frenzy = Math.max(0, this.frenzy - frame.dt);

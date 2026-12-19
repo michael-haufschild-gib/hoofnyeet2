@@ -248,7 +248,7 @@ export class FurySession {
     this.ward?.dispose();
     this.ward =
       venue.level === 16 ? new FeverWard(show.art, show.arena.sign) : null;
-    show.front.arrive(s, realm.id);
+    show.front.arrive(s);
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
     show.arena.doom.stop = stop;
@@ -387,6 +387,7 @@ export class FurySession {
     this.ward?.dispose();
     this.show.supers.clear();
     this.show.halftime.clear();
+    this.show.front.clear();
     this.show.gore.dispose();
     this.show.arena.dispose();
     this.stage.dispose();

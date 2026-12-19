@@ -165,7 +165,6 @@ export class SpecialShow {
     if (move) this.perform(show, move, tick, fresh);
     const collision = show.front.pose(
       Math.max(tick * STEP, show.cast.impactClock),
-      show.arena.scroll,
       this.rotor,
       this.duel,
     );

@@ -77,7 +77,7 @@ void test('a new realm releases a mid-turn Dung Fu rig before the reused uid can
   };
   assert.equal(row.carry(e.uid, skin), true);
   until(43);
-  row.arrive(s, 'farm');
+  row.arrive(s);
   assert.equal(player.view.destroyed, true);
   assert.equal(row.carry(e.uid, skin), false);
   until(146);

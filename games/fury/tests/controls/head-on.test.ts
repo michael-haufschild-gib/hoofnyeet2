@@ -81,12 +81,9 @@ void test('a two-sided Scissor Kick sends the two original victims up together a
   assert.equal(east.getChildByLabel('head of sheep', true)?.visible, true);
   until(194);
   assert.equal(arena.fx.getChildByLabel('head-on', true), null);
-  assert.equal(west.label, 'wedged');
-  assert.equal(east.label, 'wedged');
-  assert.equal(
-    board().filter((b) => b.getChildByLabel('wedged', true)).length,
-    2,
-  );
+  assert.equal(west.label, 'returned');
+  assert.equal(east.label, 'returned');
+  assert.equal(board().length, 0);
   assert.equal(s.tally.hits, 2);
 });
 
@@ -153,7 +150,7 @@ void test('a Scissor blast that beats the second hoof leaves the original finish
   assert.equal(arena.fx.getChildByLabel('head-on', true), null);
 });
 
-void test('one free picket keeps the first body wearing the second head even after its donor has left', async (t) => {
+void test('the last charge keeps one swapped head for a later attack while both actors finish their flight', async (t) => {
   const {
     left,
     right,
@@ -169,16 +166,17 @@ void test('one free picket keeps the first body wearing the second head even aft
   const a = launch(left),
     b = launch(right);
   until(132);
-  assert.equal(a.label, 'wedged');
+  assert.equal(a.parent?.label, 'head-on');
   assert.equal(b.destroyed, false);
   until(175);
+  assert.equal(a.label, 'returned');
   assert.equal(b.destroyed, true);
   assert.equal(a.getChildByLabel('head of palePig', true)?.destroyed, false);
   assert.equal(specialCharge(s), 5);
   assert.equal(arena.fx.getChildByLabel('head-on', true), null);
 });
 
-void test('spending the last two tickets midair lets both bodies spin off and leaves no one on the next rail', async (t) => {
+void test('spending the last two charges midair lets both bodies spin off beyond the spectators', async (t) => {
   const {
     left,
     right,
@@ -202,7 +200,7 @@ void test('spending the last two tickets midair lets both bodies spin off and le
   assert.equal(a.destroyed, true);
   assert.equal(b.destroyed, true);
   assert.equal(
-    board().filter((p) => p.getChildByLabel('wedged', true)).length,
+    board().filter((p) => p.getChildByLabel('returned', true)).length,
     0,
   );
   assert.equal(arena.fx.getChildByLabel('head-on', true), null);
@@ -234,16 +232,16 @@ void test('the impact clock finishes the pair through death once and Again remov
   const strikes = [];
   for (let frame = 0; frame < 22; frame++) {
     cast.update(s, s.time, 0.082, arena.layout.span);
-    const y = row.pose(cast.impactClock, 0, rotor, belt);
+    const y = row.pose(cast.impactClock, rotor, belt);
     if (y) strikes.push(y);
   }
   assert.equal(s.time, frozen);
   assert.equal(strikes.length, 1);
   assert.ok((strikes[0] ?? 0) < -190);
   assert.equal(arena.fx.getChildByLabel('head-on', true), null);
-  assert.equal(a.label, 'wedged');
-  assert.equal(b.label, 'wedged');
-  row.arrive(s, 'farm');
+  assert.equal(a.label, 'returned');
+  assert.equal(b.label, 'returned');
+  row.arrive(s);
   assert.equal(a.destroyed, true);
   assert.equal(b.destroyed, true);
   assert.equal(arena.back.getChildByLabel('head of sheep', true), null);
@@ -268,7 +266,7 @@ void test('a world change during a head swap clears the guests and both detached
   until(65);
   const hats = arena.fx.getChildrenByLabel('head of sheep', true);
   assert.equal(hats.length, 2);
-  row.arrive(s, 'candy');
+  row.arrive(s);
   assert.equal(a.destroyed, true);
   assert.equal(b.destroyed, true);
   assert.equal(hats.filter((h) => h.destroyed).length, 2);

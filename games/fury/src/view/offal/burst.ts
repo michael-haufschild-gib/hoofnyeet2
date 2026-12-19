@@ -177,7 +177,7 @@ function projectile(p: Spillage, gag: Gag): Remains {
   };
 }
 
-/** The fence already carries a special's passenger. A drive from the hoof needs a replacement even if it struck again in the same tick. */
+/** The drive already carries a special's passenger. A drive from the hoof needs a replacement even if it struck again in the same tick. */
 function onRelease(
   show: OffalShow,
   ev: Kill,

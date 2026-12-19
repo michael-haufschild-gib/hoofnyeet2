@@ -8,11 +8,11 @@ import type { FuryArt } from '../../art';
 import { pictureOf } from '../../gear/acts';
 import type { BlackBelt } from '../../specials/black-belt';
 import type { Rotor } from '../../specials/rotor';
-import type { Picket } from './picket';
+import type { Rebound } from './rebound';
 
 /** The original five and the time on their receipt, shared through the guard. */
 export interface FullHouse {
-  row: Picket[];
+  row: Rebound[];
   atHit: number;
   id: SpecialId;
   started: number;
@@ -26,7 +26,7 @@ function showAt(layer: Container, part: Container) {
   if (part.parent !== layer) layer.addChild(part);
 }
 
-function throwAway(p: Picket, time: number, span: number) {
+function throwAway(p: Rebound, time: number, span: number) {
   const { side, x, y, at } = p.release;
   const k = ease.linear((time - at) / 0.37);
   p.view.alpha = 1 - ease.inQuad((k - 0.68) / 0.32);
@@ -34,44 +34,22 @@ function throwAway(p: Picket, time: number, span: number) {
     x + (side * (span + 36) - x) * k,
     y - 113 * arc(k) + 128 * k * k,
   );
-  p.load.fly(42 + 11 * arc(k), side * k * 9, time, side, 1 - k);
+  p.fly(42 + 11 * arc(k), side * k * 9, time, side, 1 - k);
 }
 
-function bury(p: Picket, t: number, i: number, side: Side) {
+function bury(p: Rebound, t: number, i: number, side: Side) {
   const k = ease.linear((t - i * 0.022) / 0.22);
   const tumble = ease.linear((t - i * 0.022 - 0.22) / 0.36);
   const l = ease.inQuad(k);
-  const x = p.joint.x * (1 - l) + side * (CONTACT + i * 4) * l;
-  const y = p.joint.y * (1 - l) - 74 * arc(k) - l * 36;
+  const x = p.from.x * (1 - l) + side * (CONTACT + i * 4) * l;
+  const y = p.from.y * (1 - l) - 74 * arc(k) - l * 36;
   p.view.position.set(
     x + side * tumble * (90 + i * 28),
     y - arc(tumble) * 68 + tumble * 44,
   );
   p.view.rotation = side * (k * 5 + tumble * 4);
   p.view.alpha = 1 - ease.inQuad(tumble);
-  p.load.fly(p.joint.size * (1 - 0.42 * tumble), 0.43 * k, t, side, arc(k));
-}
-
-function upheaval(
-  p: Picket,
-  age: number,
-  i: number,
-  span: number,
-  split: boolean,
-) {
-  const k = ease.linear((age - i * 0.018) / 0.69);
-  const { x, y, size } = p.joint;
-  const kick = ease.outCubic(k / 0.34);
-  const side = p.side;
-  const goal = (span - 37 - i * 27) * side;
-  const sweep = ease.inQuad(k);
-  p.view.position.set(
-    x * (1 - sweep) + goal * sweep - side * 24 * arc(k),
-    y - arc(k) * (94 + 15 * i) + 232 * sweep,
-  );
-  p.view.rotation = side * (k * (split ? 5.4 : 8.8) - 0.34 * kick);
-  p.view.alpha = 1 - ease.inQuad((k - 0.8) * 5);
-  p.load.fly(size, side * Math.sin(k * 17) * 0.27, age, side, kick);
+  p.fly(p.from.size * (1 - 0.42 * tumble), 0.43 * k, t, side, arc(k));
 }
 
 /** A pair of stripped-off legs tries to pedal the Meat Copter long after the body has gone. */
@@ -107,7 +85,7 @@ class Pedals {
 }
 
 /** Choreography begins on the first paid contact, never on a provisional button press. */
-export class RailBreak {
+export class Volley {
   private show: FullHouse | null = null;
   private start = 0;
   private caught: Side | null = null;
@@ -125,11 +103,10 @@ export class RailBreak {
     fx.addChild(this.near, this.pedals.view, this.shot);
   }
 
-  /** Give every rib and joint back to the stand, including the ones on a blade. */
+  /** Release every borrowed rig, including ones still on a blade. */
   clear() {
     if (!this.show) return;
     for (const p of this.show.row) {
-      showAt(this.far, p.view);
       p.clear();
     }
     this.show = null;
@@ -139,19 +116,17 @@ export class RailBreak {
   }
 
   /** A trailing save drives the pile into the oncoming side, whatever opened the ticket. */
-  spend(show: FullHouse, time: number, block: Side | null) {
+  spend(show: FullHouse, time: number, block: Side | null, span: number) {
     this.clear();
     this.show = show;
     this.start = time;
     this.caught = block;
     this.counter = null;
-    // Old occupants start behind the next threat. Bring only the airborne pass in front of the blade.
     this.near.parent?.addChild(this.pedals.view, this.near, this.shot);
+    let i = 0;
     for (const p of show.row) {
-      p.tear(show.id === 'quake' || block !== null);
-      p.hook.x = p.side * 132;
-      p.hook.y = -114;
-      if (show.id !== 'quake' || block) showAt(this.near, p.view);
+      p.launch(span, i++);
+      showAt(this.near, p.view);
     }
   }
 
@@ -173,7 +148,7 @@ export class RailBreak {
   }
 
   private rotor(
-    p: Picket,
+    p: Rebound,
     i: number,
     t: number,
     now: number,
@@ -190,12 +165,12 @@ export class RailBreak {
     const saddle = i === 4;
     p.hook.y -= saddle ? 23 : 9;
     const k = ease.smoothstep((now - this.start - i * 0.018) / 0.235);
-    const { x, y, size } = p.joint;
+    const { x, y, size } = p.from;
     p.view.position.set(
       x + (p.hook.x - x) * k,
       y + (p.hook.y - y) * k - 67 * arc(k),
     );
-    p.load.fly(
+    p.fly(
       size + ((saddle ? 43 : 54) - size) * k,
       p.side *
         (saddle ? 0.47 * Math.sin(18 * t) : k * 2.4 + 1.06 * Math.sin(16 * t)),
@@ -206,7 +181,7 @@ export class RailBreak {
   }
 
   private swallow(
-    p: Picket,
+    p: Rebound,
     i: number,
     t: number,
     now: number,
@@ -220,13 +195,13 @@ export class RailBreak {
     const side = this.counter ?? p.side;
     if (k < 1) duel.swallow(p.side, p.hook);
     else if (this.counter) duel.swallow(side, p.hook);
-    const { x, y, size } = p.joint;
+    const { x, y, size } = p.from;
     const mouth = p.hook;
     p.view.position.set(
       x + (mouth.x - x) * k,
       y + (mouth.y - y) * k - 49 * arc(k),
     );
-    p.load.fly(size * (1 - k), p.side * k * 4.5, now, p.side, 1 - k);
+    p.fly(size * (1 - k), p.side * k * 4.5, now, p.side, 1 - k);
     const out = Math.min(since - 0.48, (t - 0.87) * 0.95);
     if (out <= 0) return;
     if (p.release.at < 0) p.letGo(now, side);
@@ -235,7 +210,7 @@ export class RailBreak {
   }
 
   /** All five travel as a single round. Their faces stretch as the last one clears the jaw. */
-  private salvo(p: Picket, i: number, out: number, span: number, side: Side) {
+  private salvo(p: Rebound, i: number, out: number, span: number, side: Side) {
     const u = ease.linear(out / 0.38);
     if (i === 0) {
       const from = p.release;
@@ -254,7 +229,7 @@ export class RailBreak {
       this.shot.y + 9 * Math.sin(i * 1.9 - 18 * u),
     );
     p.view.alpha = 1 - ease.inQuad((u - 0.81) / 0.19);
-    p.load.fly(
+    p.fly(
       (29 + 4 * i) * grow,
       side * (0.17 + 0.25 * Math.sin(15 * u)),
       out,
@@ -266,8 +241,7 @@ export class RailBreak {
   private finished(id: SpecialId, age: number, t: number) {
     if (this.caught) return age > 0.68;
     if (id === 'copter') return t > 1.25 && age > 0.38;
-    if (id === 'dung') return t > 1.29 && age > 0.86;
-    return age > 0.77;
+    return t > 1.29 && age > 0.86;
   }
 
   /** Each leg keeps its own point on the real moving belt or jaw. */
@@ -282,8 +256,7 @@ export class RailBreak {
     for (const p of show.row) {
       if (this.caught) bury(p, age, i, this.caught);
       else if (show.id === 'copter') this.rotor(p, i, t, time, span, rotor);
-      else if (show.id === 'dung') this.swallow(p, i, t, time, span, duel);
-      else upheaval(p, age, i, span, show.id === 'quake');
+      else this.swallow(p, i, t, time, span, duel);
       i++;
     }
   }

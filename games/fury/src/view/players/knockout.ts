@@ -166,7 +166,7 @@ function dispatchBody(
   });
 }
 
-/** Resolve contact before any puppet transfers to the fence or flies offstage. */
+/** Resolve contact before any puppet transfers to a drive or flies offstage. */
 export function stageKnockout(show: Show, ev: Knockout, s: FuryState) {
   if (ev.kind === 'vip') scold(show, ev);
   show.kills += 1;

@@ -43,7 +43,7 @@ export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
     { play: (id) => heard.push(id) },
     cast,
   );
-  row.arrive(s, 'farm');
+  row.arrive(s);
   const rotor = new Rotor(stage, art);
   const belt = new BlackBelt(stage, art);
   const stand = back.getChildByLabel('front row');
@@ -65,18 +65,19 @@ export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
         belt.pose(age, reach, stage.layout.span, 0, 0);
       }
     }
-    row.pose(s.time, 0, rotor, belt);
+    row.pose(s.time, rotor, belt);
     return events;
   };
   const until = (tick: number) => {
     while (s.step < tick) play();
   };
   t.after(() => {
+    row.clear();
     cast.clear();
     back.destroy({ children: true });
     fx.destroy({ children: true });
     decor.destroy({ children: true });
   });
   marchingSheep(s, 10, -1);
-  return { row, s, play, board, out, until, stage, art, heard, cast };
+  return { row, s, play, board, out, until, stage, art, heard, cast, crowd };
 }

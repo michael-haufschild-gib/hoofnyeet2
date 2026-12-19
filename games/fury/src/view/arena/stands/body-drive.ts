@@ -1,4 +1,4 @@
-import { Container, Sprite, type Texture } from 'pixi.js';
+import { Container, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import { DRIVE_SPEED, DRIVE_SPAN, STEP } from '../../../sim/tuning';
 import type { FuryEvent, Side } from '../../../sim/types/types';
@@ -23,15 +23,12 @@ interface Passenger {
 
 const RUN = DRIVE_SPAN / DRIVE_SPEED;
 
-/** One broken post per side. The paint starts moving on the same tick as the drive,
- * then picks up each actual body as its contact pose lets go.
- */
-export class FlyingPost {
+/** Each struck body folds over the one leading its drive as its contact pose lets go. */
+export class BodyDrive {
   private readonly layer = new Container({ label: 'bowling party' });
-  private readonly tip = new Container({ label: 'runaway plank' });
+  private readonly tip = new Container({ label: 'drive contact' });
   private readonly bone: Sprite;
   private readonly snap: Sprite;
-  private readonly timber = new Sprite();
   private readonly passengers: Passenger[] = [];
   private id = -1;
   private side: Side = 1;
@@ -46,8 +43,7 @@ export class FlyingPost {
     this.bone.position.set(-13, 0);
     this.bone.rotation = 1.14;
     this.snap.x = -31;
-    this.timber.anchor.set(0.98, 0.5);
-    this.tip.addChild(this.timber, this.bone, this.snap);
+    this.tip.addChild(this.bone, this.snap);
     this.layer.addChild(this.tip);
     fx.addChild(this.layer);
     this.clear();
@@ -63,8 +59,8 @@ export class FlyingPost {
     this.id = -1;
   }
 
-  /** The victim is the leading edge of the missile. Its rail trails back toward the hoof. */
-  launch(rail: Texture, ev: Killed, time: number) {
+  /** The first victim leads the drive. */
+  launch(ev: Killed, time: number) {
     this.clear();
     this.id = ev.uid;
     this.side = ev.side;
@@ -73,13 +69,11 @@ export class FlyingPost {
     this.hit = time;
     this.left = RUN;
     this.passengers.push({ uid: ev.uid, at: time, carried: null });
-    this.timber.texture = rail;
-    this.timber.setSize(101, 24);
     this.layer.visible = true;
     this.tip.visible = true;
   }
 
-  /** The post buckles even when the second body is a surviving tank. */
+  /** The pile buckles even when the second body is a surviving tank. */
   fold(ev: Bowled, time: number, killed: boolean) {
     if (this.id !== ev.source) return;
     this.hit = time;
@@ -118,7 +112,7 @@ export class FlyingPost {
     const { skin, view, width, height } = body;
     const age = time - p.at;
     const k = ease.outQuad((age - 0.05) / 0.072);
-    const x = this.tip.x - this.side * (56 - i * 21);
+    const x = this.tip.x - this.side * (29 + i * 16);
     const y = this.tip.y + 6 - i * 14;
     const roll = lift * (i % 2 === 0 ? 10 : -16);
     const squash = 0.31 * punch + 0.13 * k;

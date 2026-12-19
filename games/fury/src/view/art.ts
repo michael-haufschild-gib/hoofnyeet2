@@ -379,10 +379,10 @@ export class FuryArt {
     return this.frame(FAN_SHEET, 8 + FANS.indexOf(id) * 168, 0, 128, 128);
   }
 
-  /** The repeating fence of a world or a single jointed section of that print. */
-  rail(id: RealmId, width = 1024) {
+  /** The continuous fence behind a world’s running lane. */
+  rail(id: RealmId) {
     const { page, y } = railStrip(id);
-    return this.frame(page, 0, y, width, 62);
+    return this.frame(page, 0, y, 1024, 62);
   }
 
   /** One of the pony's alternative heads. */

@@ -33,7 +33,6 @@ class Flyer implements TicketHolder {
     sx: number;
     sy: number;
   };
-  readonly catchArc = 8;
   private readonly size: number;
   private readonly stop: number;
   private done = false;
@@ -132,10 +131,10 @@ class Flyer implements TicketHolder {
     else this.bounce(age, span, y);
   }
 
-  /** A short catch and a long flight offstage can belong to the same pair. */
+  /** Finish the whole arc before a later attack can reuse either actor. */
   land(age: number) {
     if (this.done) return true;
-    if (age < SPAN || (!this.catch && age < SPAN + WINGS)) return false;
+    if (age < SPAN + WINGS) return false;
     this.done = true;
     if (this.catch) this.catch(this);
     else this.sprite.destroy();

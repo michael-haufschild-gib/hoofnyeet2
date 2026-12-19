@@ -1,5 +1,6 @@
 import { stepGadgets } from '../gear/gadgets';
 import type { FuryState } from '../types/types';
+import { bossFightOver } from './blast';
 import { stepContacts } from './contact';
 import { nextSpecial, specialReady } from './charge';
 import {
@@ -52,8 +53,25 @@ function settleRampage(s: FuryState) {
   splitWheel(s);
 }
 
+// The winning volley may still need the reach it unlocked. Once every
+// contact has settled, keep a brand new bar for the next playable wave.
+function bankKnockout(s: FuryState, from: number) {
+  s.meter.rage = 1;
+  s.meter.until = 0;
+  s.meter.stretch = 0;
+  delete s.meter.passenger;
+  // Retract only the unused opening cue from this volley.
+  for (let i = from; i < s.events.length; i++) {
+    const ev = s.events[i];
+    if (ev?.type !== 'rampage' || !ev.on) continue;
+    s.events.splice(i, 1);
+    break;
+  }
+}
+
 /** Close the input and collision windows together, before a defeated boss can dismiss the crowd. */
 export function resolveCombat(s: FuryState) {
+  const from = s.phase === 'boss' && !rampage(s) ? s.events.length : undefined;
   expireSpecial(s);
   drainInbox(s);
   stepSpecial(s);
@@ -67,4 +85,6 @@ export function resolveCombat(s: FuryState) {
   settleRampage(s);
   settleLaunch(s);
   refundSpecial(s);
+  if (from !== undefined && rampage(s) && bossFightOver(s))
+    bankKnockout(s, from);
 }

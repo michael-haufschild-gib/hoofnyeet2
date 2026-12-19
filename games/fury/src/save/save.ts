@@ -155,8 +155,10 @@ function hasDraw(tally: Tally, stop: number, id: SpecialId) {
     : paid !== debut && SPECIAL_POOL.indexOf(id) < regularSpecials(receipts);
 }
 
-function bankedRage(value: object) {
+function bankedRage(value: object, stop: number, tally: Tally) {
   const rage: unknown = Reflect.get(value, 'rage');
+  if (rage === 1 && stop > 0 && tally.bosses > 0 && tally.hits > 0)
+    return { rage };
   return typeof rage === 'number' && rage > 0 && rage < 1 ? { rage } : {};
 }
 
@@ -181,7 +183,7 @@ function runOf(source: object): Checkpoint | null {
     seed: count(value, 'seed', 1),
     stop,
     tries: count(value, 'tries', 0),
-    ...bankedRage(value),
+    ...bankedRage(value, stop, totals),
     perks: perksOf(Reflect.get(value, 'perks')),
     tally: totals,
   };
@@ -293,10 +295,17 @@ function fromVersionSix(raw: unknown) {
   return save;
 }
 
+/** Only partial bars could survive a checkpoint before a knockout could fill one. */
+function fromVersionSeven(raw: unknown) {
+  const save = decode(raw);
+  if (save.run?.rage === 1) delete save.run.rage;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 7,
+  version: 8,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -306,6 +315,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     4: fromVersionFour,
     5: fromVersionFive,
     6: fromVersionSix,
+    7: fromVersionSeven,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

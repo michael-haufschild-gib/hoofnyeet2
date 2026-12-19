@@ -9,7 +9,8 @@ import { FEATS } from '../../src/sim/gear/feats';
 import { gradeId, stampId } from '../../src/sim/gear/tour';
 import { createFury } from '../../src/sim/sim';
 import { type GadgetId, perkLevel } from '../../src/sim/types/perk-ids';
-import { stepOnce } from '../support/fury-bot';
+import { bankFuryRun } from '../../src/progress';
+import { standStill, stepOnce } from '../support/fury-bot';
 
 void test('Continue and Again retain exactly the crew upgrade earned by playing through each hiring stop', () => {
   const hires: [number, GadgetId][] = [
@@ -92,7 +93,7 @@ void test('a version five win without a Rage bank keeps its stop and score in ve
   const loaded = decodeSave(FURY_SAVE, () => old);
   assert.equal(loaded.from, 'migrated');
   const current = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(current).version, 7);
+  assert.equal(JSON.parse(current).version, 8);
   const resume = decodeSave(FURY_SAVE, () => current).value.run;
   assert.equal(resume?.stop, 1);
   assert.equal(resume?.tally.score, 28120);
@@ -114,7 +115,7 @@ void test('Continue and Again restore the exact Rage bank earned before the leve
   );
 });
 
-void test('invalid or full saved Rage never grants a free Rampage or loses the rest of a run', () => {
+void test('invalid or unearned saved Rage never grants a free Rampage or loses the rest of a run', () => {
   const s = createFury({ seed: 11 });
   for (const rage of [-1, 0, 1, 77, '0.45', null]) {
     const resume = parseFurySave(
@@ -124,4 +125,37 @@ void test('invalid or full saved Rage never grants a free Rampage or loses the r
     assert.equal(resume?.rage, undefined);
     assert.equal(createFury({ seed: 11, resume }).meter.rage, 0);
   }
+});
+
+void test('a version seven checkpoint retains its paid draw and partial Rage but cannot grant a full bar', () => {
+  const old = readFileSync(
+    new URL('../fixtures/fury-save-v7.json', import.meta.url),
+    'utf8',
+  );
+  const migrated = decodeSave(FURY_SAVE, () => old);
+  assert.equal(migrated.from, 'migrated');
+  const save = migrated.value;
+  const run = save.run;
+  if (!run) assert.fail('Missing version seven checkpoint');
+  assert.equal(run.tally.drawnSpecial, 'copter');
+  assert.equal(run.rage, 0.2256000000000001);
+  const bumped = encodeSave(FURY_SAVE, save);
+  assert.equal(JSON.parse(bumped).version, 8);
+  const loaded = decodeSave(FURY_SAVE, () => bumped);
+  assert.deepEqual(loaded.value, save);
+  run.rage = 1;
+  const invalid = JSON.stringify({ version: 7, data: save });
+  assert.equal(decodeSave(FURY_SAVE, () => invalid).value.run?.rage, undefined);
+  const current = encodeSave(FURY_SAVE, save);
+  const resume = decodeSave(FURY_SAVE, () => current).value.run;
+  assert.equal(resume?.rage, 1);
+  const fresh = createFury({ seed: run.seed, resume });
+  assert.deepEqual(fresh.checkpoint, run);
+  standStill(fresh);
+  assert.equal(fresh.phase, 'dead');
+  const retry = bankFuryRun(save, fresh, null, true);
+  assert.equal(retry.run?.tries, 1);
+  const again = createFury({ seed: run.seed, resume: retry.run });
+  assert.equal(again.meter.rage, 1);
+  assert.equal(again.meter.until, 0);
 });

@@ -119,8 +119,13 @@ export function stokeRage(s: FuryState, amount: number) {
   // Deposits survive every broken combo and level, so a full bar takes 2.5 times the work.
   const eager = 0.4 * (1 + 2 / (1 + s.stop));
   power.rage = Math.min(1, power.rage + amount * eager * s.mods.rageGain);
-  if (power.rage < 1) return;
-  power.rage = 0;
+  igniteRage(s);
+}
+
+/** A winning hit can leave a full gauge waiting for the next opening. */
+export function igniteRage(s: FuryState) {
+  if (s.meter.rage < 1 || rampage(s)) return;
+  s.meter.rage = 0;
   startRampage(s, RAMPAGE_TIME * s.mods.furyTime);
 }
 

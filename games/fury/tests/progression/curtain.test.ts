@@ -5,7 +5,9 @@ import { modsFor } from '../../src/sim/gear/perks';
 import { CONTACT, STEP } from '../../src/sim/tuning';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
-import { stepOnce } from '../support/fury-bot';
+import { startRampage } from '../../src/sim/combat/slay';
+import { createFury } from '../../src/sim/sim';
+import { standStill, stepOnce } from '../support/fury-bot';
 
 function lastBoss() {
   const { s, host } = bossBout(1);
@@ -148,4 +150,79 @@ void test('a lethal hit waiting in a loaded barrel still leaves Buttercup able t
   );
   assert.equal(s.phase, 'boss');
   assert.equal(s.pony.hearts, 3);
+});
+
+function lastReturn() {
+  const { s, host } = bossBout(1);
+  const shot = bossLaunch(s, host);
+  host.hp = 1;
+  for (let i = 0; i < 180 && shot.d > 98; i++) stepOnce(s);
+  const button = shot.side === 1 ? 'R' : 'L';
+  return { s, win: () => playButtons(s, button) };
+}
+
+void test('a knockout Perfect saves every Rampage second through a long pick without pausing recovery', () => {
+  const { s, win } = lastReturn();
+  s.meter.rage = 0.999;
+  s.pony.hearts -= 1;
+  s.pony.mendAt = s.time + 1;
+  const closing = win();
+  assert.equal(s.phase, 'clear');
+  assert.equal(closing.filter((e) => e.type === 'rampage').length, 0);
+  assert.equal(s.meter.rage, 1);
+  assert.equal(s.meter.until, 0);
+  const breakTime = standStill(s, s.time + 38);
+  assert.equal(s.phase, 'pick');
+  assert.equal(breakTime.filter((e) => e.type === 'heal').length, 1);
+  assert.equal(s.pony.hearts, s.pony.maxHearts);
+  assert.equal(s.meter.rage, 1);
+  playButtons(s, { pick: 0 });
+  assert.equal(s.phase, 'travel');
+  const opening = standStill(s, s.time + 3.1);
+  assert.deepEqual(
+    opening.filter((e) => e.type === 'rampage'),
+    [{ type: 'rampage', on: true }],
+  );
+  assert.equal(s.phase, 'wave');
+  assert.equal(s.checkpoint.rage, 1);
+  assert.equal(s.meter.rage, 0);
+  assert.equal(Math.round((s.meter.until - s.since) / STEP), 1080);
+});
+
+void test('a Rampage already running before the final hit finishes once without banking a second turn', () => {
+  const { s, win } = lastReturn();
+  startRampage(s, 9);
+  const until = s.meter.until;
+  win();
+  assert.equal(s.phase, 'clear');
+  assert.equal(s.meter.until, until);
+  assert.equal(s.meter.rage, 0);
+  const events = standStill(s, s.time + 12);
+  assert.deepEqual(
+    events.filter((e) => e.type === 'rampage'),
+    [{ type: 'rampage', on: false }],
+  );
+  assert.equal(s.meter.rage, 0);
+  assert.equal(s.meter.until, 0);
+});
+
+void test('Wedding Crasher leaves a full bank for a fresh Perfect after its free opening', () => {
+  const s = createFury({ seed: 11, perks: ['vows', 'disco', 'honey'] });
+  s.meter.rage = 1;
+  const opening = standStill(s, 1.2);
+  assert.equal(s.phase, 'wave');
+  assert.equal(s.meter.until - s.time, 6);
+  assert.equal(s.meter.rage, 1);
+  assert.deepEqual(
+    opening.filter((e) => e.type === 'rampage'),
+    [{ type: 'rampage', on: true }],
+  );
+  standStill(s, 7.25);
+  assert.equal(s.meter.until, 0);
+  assert.equal(s.meter.rage, 1);
+  marchingSheep(s, s.time + 0.035, 1);
+  playButtons(s, 'R');
+  assert.equal(s.meter.rage, 0);
+  assert.equal(s.meter.until - s.time, 13.5);
+  assert.equal(s.meter.stretch, 0);
 });

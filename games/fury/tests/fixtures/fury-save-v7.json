@@ -1,0 +1,45 @@
+{
+  "version": 7,
+  "data": {
+    "best": 20600,
+    "bestCombo": 12,
+    "bestWorlds": 1,
+    "coins": 42,
+    "runs": 0,
+    "kills": 17,
+    "tutorialDone": true,
+    "music": true,
+    "effects": true,
+    "daily": null,
+    "run": {
+      "seed": 19,
+      "stop": 1,
+      "tries": 0,
+      "rage": 0.2256000000000001,
+      "perks": ["pinball"],
+      "tally": {
+        "score": 20600,
+        "combo": 0,
+        "bestCombo": 12,
+        "kills": 17,
+        "perfects": 12,
+        "hits": 12,
+        "whiffs": 0,
+        "coins": 42,
+        "bosses": 1,
+        "spared": 0,
+        "monstered": 0,
+        "deaths": 0,
+        "hurts": 0,
+        "tricks": 3,
+        "style": 3,
+        "lastSpecial": {
+          "atHit": 10,
+          "uses": 2
+        },
+        "drawnSpecial": "copter"
+      }
+    },
+    "feats": ["stamp:farm", "grade:farm:S", "paste", "flawless"]
+  }
+}

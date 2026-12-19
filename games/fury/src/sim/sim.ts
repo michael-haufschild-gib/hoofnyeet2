@@ -36,7 +36,7 @@ import {
 } from './content/realms';
 import { type ActorId, isBank } from './content/roster';
 import { enlist } from './combat/scripts';
-import { perkFired, startRampage } from './combat/slay';
+import { igniteRage, perkFired, startRampage } from './combat/slay';
 import {
   BANK_FLIPS,
   KNOCKOUT_TIME,
@@ -144,7 +144,9 @@ function startWave(s: FuryState) {
   }
   s.events.push({ type: 'wave', wave: s.wave, boss: false });
   enter(s, 'wave');
-  if (s.wave > 0 || s.mods.crash <= 0) return;
+  if (s.wave > 0) return;
+  // Wedding Crasher leaves a knockout bar for the next scoring hit.
+  if (s.mods.crash <= 0) return igniteRage(s);
   startRampage(s, s.mods.crash);
   perkFired(s, 'vows');
 }

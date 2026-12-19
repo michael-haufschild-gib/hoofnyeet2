@@ -98,6 +98,15 @@ export function cut(
 
 /** A centred piece with a four pixel border on the atlas. */
 export function tile(sheet, id, cell) {
+  if (sheet.name === 'spacing' && id === 7) {
+    // A clear rim keeps the swivelling eyes apart from their neighbours.
+    const size = cell - 18;
+    return sharp('public/art/sprites/eyeball-up.webp')
+      .resize(size, size, { fit: 'contain', background: '#0000' })
+      .extend({ top: 5, left: 5, right: 5, bottom: 5, background: '#0000' })
+      .png()
+      .toBuffer();
+  }
   return cut(sheet, id)
     .resize({
       width: cell - 8,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { realmArt, standardRoute } from '../../src/sim/content/realms';
+import { venueAt } from '../../src/sim/content/venues';
 import { fitLayout } from '../../src/view/stage';
 import { Painting } from '../../src/view/scenery/painting';
 import { composePicture } from '../../src/view/scenery/composition';
@@ -21,7 +22,12 @@ const SCREENS = [
 async function hillside(t: TestContext) {
   const art = theatre(t, 1368, 912);
   await art.prepareStop(standardRoute(), 0);
-  const painting = new Painting(art.get(realmArt('farm')), art, 'farm', 0);
+  const painting = new Painting(
+    art.get(realmArt('farm')),
+    art,
+    venueAt(standardRoute(), 0),
+    0,
+  );
   t.after(() => painting.view.destroy({ children: true, context: true }));
   function part(name: string) {
     const prop = painting.view.getChildByLabel(name, true);

@@ -46,7 +46,25 @@ export function paintGrid(
     | 'keyboard'
     | 'velvet'
     | 'trumpet'
-    | 'eruption',
+    | 'eruption'
+    | 'wheel'
+    | 'claw'
+    | 'tideline'
+    | 'breeze'
+    | 'passenger'
+    | 'coach'
+    | 'molars'
+    | 'tag'
+    | 'chicken-house'
+    | 'cream'
+    | 'boats'
+    | 'mail'
+    | 'ribbon'
+    | 'mill'
+    | 'distance'
+    | 'pleats'
+    | 'headland'
+    | 'treat',
   across: number,
   down: number,
   count: number,

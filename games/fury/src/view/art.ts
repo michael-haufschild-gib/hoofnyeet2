@@ -25,7 +25,7 @@ import {
   sheetPath,
   actorPath,
   headlinerPath,
-  DUCK_FLOAT,
+  tinyScenery,
   stopArt,
 } from './players/program';
 import { actorDef, SHEETS, type ActorId } from '../sim/content/roster';
@@ -237,8 +237,7 @@ export class FuryArt {
     if (fetched.outcome !== 'loaded' || bitmap === null)
       throw unavailable(fetched.failed[0]);
     const texture = bitmapTexture(bitmap, path);
-    // The little duck travels from 90 to 12 pixels on the bends of the slide.
-    if (path === DUCK_FLOAT) {
+    if (tinyScenery(path)) {
       texture.source.autoGenerateMipmaps = true;
       texture.source.mipmapFilter = 'linear';
     }

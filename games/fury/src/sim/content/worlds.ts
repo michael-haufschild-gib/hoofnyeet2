@@ -83,7 +83,7 @@ const WORLDS: Record<WorldId, WorldDef> = {
   moon: {
     name: 'Cheese Moon',
     boss: 'The Udder Mothership',
-    art: '/art/cheese-moon.webp',
+    art: '/arcade/scenery/moon-plate.webp',
     ground: '#c5a04f',
   },
   afterlife: {
@@ -101,7 +101,7 @@ const WORLDS: Record<WorldId, WorldDef> = {
   feast: {
     name: 'Last Supper Club',
     boss: 'The Last Turkey',
-    art: '/arcade/feast.webp',
+    art: '/arcade/scenery/feast-plate.webp',
     ground: '#9b433c',
   },
   jurassic: {

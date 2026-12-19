@@ -52,6 +52,7 @@ export async function framedPainting(
   layout: Layout,
 ): Promise<Grey> {
   const realm = standardRoute().find((id) => realmArt(id) === path) ?? null;
+  const level = Number(path.match(/place-(\d+)\.webp$/)?.[1] ?? '0');
   const picture = sharp('public' + path);
   const { width, height } = await picture.metadata();
   const { span, top, pan } = composePicture(
@@ -59,16 +60,24 @@ export async function framedPainting(
     layout.width,
     layout.ground,
     layout.lane,
+    level,
   );
   const w = Math.round(span);
   const h = Math.round((height * span) / width);
+  const left = Math.round((w - layout.width) / 2 - pan);
+  const right = left + Math.round(layout.width);
   const { data, info } = await picture
     .resize(w, h, { fit: 'fill' })
     .extract({
-      left: Math.round((w - layout.width) / 2 - pan),
+      left: Math.max(0, left),
       top: Math.round(-top),
-      width: Math.round(layout.width),
+      width: Math.min(w, right) - Math.max(0, left),
       height: Math.round(layout.lane),
+    })
+    .extend({
+      left: Math.max(0, -left),
+      right: Math.max(0, right - w),
+      extendWith: 'mirror',
     })
     .greyscale()
     .raw()
@@ -112,11 +121,17 @@ export function likeliest(shot: Grey, paintings: ReadonlyMap<RealmId, Grey>) {
   return best.realm;
 }
 
+// A project compares every sky against the same reference set, one page at a time.
+let lastFrame: { key: string; set: ReadonlyMap<RealmId, Grey> } | undefined;
+
 /** Every world's painting framed on `layout`. */
 export async function allPaintings(layout: Layout) {
+  const key = [layout.width, layout.ground, layout.lane].join(':');
+  if (lastFrame?.key === key) return lastFrame.set;
   const framed = new Map<RealmId, Grey>();
   for (const realm of standardRoute())
     framed.set(realm, await framedPainting(realmArt(realm), layout));
+  lastFrame = { key, set: framed };
   return framed;
 }
 

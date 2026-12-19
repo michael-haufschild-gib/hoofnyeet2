@@ -12,8 +12,11 @@
  * WorldScenery holds each piece on that painting until its fade completes.
  */
 import type { FuryArt } from '../art';
+import { stageParts, venuePainting } from '../players/program';
+import type { Venue } from '../../sim/content/venues';
+import { Flock, type FlockKind } from '../scenery/flock';
 import { Painting } from '../scenery/painting';
-import { Color, Container, Graphics, Texture } from 'pixi.js';
+import { Color, Container, Texture } from 'pixi.js';
 import {
   definePass,
   type GpuScope,
@@ -22,9 +25,6 @@ import {
   type RenderHost,
 } from '../../../../../packages/render/src/index';
 import type { RealmId } from '../../sim/content/realms';
-
-/** What crosses a world's sky: a flock of birds, bats or fish, or a drift of dust, steam or bubbles. */
-type FlockKind = 'bird' | 'bat' | 'fish' | 'dust' | 'steam' | 'bubble';
 
 /**
  * One world's layers: the colour (0xRRGGBB) and strongest alpha of its
@@ -76,9 +76,6 @@ const FADE_S = 0.6;
 const BLEED = 48;
 /** Share of the lane's headroom the haze reaches above the top of the lane. */
 const HAZE_RISE = 0.35;
-/** Share of the way down to the track a flock flies at: below the score and the streak, well above the lane. */
-const FLOCK_HEIGHT = 0.37;
-
 /**
  * Fury's sky strip: fbm wisps in uTint at most uAlpha strong. uShape holds
  * the noise's x and y frequency a px and how fast it evolves a second; uBand
@@ -157,12 +154,6 @@ export interface SceneryFit {
   readonly zoom: number;
 }
 
-/** The track as the arena rolls it: the world it is dressed as, and how far it has rolled in world units. */
-export interface SceneryTrack {
-  readonly realm: RealmId;
-  readonly scroll: number;
-}
-
 /** A sky strip shaped by `look` in `color` at most `alpha` strong, one ParallaxBackdrop owned by `scope`. */
 function skyStrip(
   host: SceneryHost,
@@ -184,128 +175,6 @@ function skyStrip(
   });
 }
 
-/** Where each member of a flock flies, in px at zoom 1: the leader, then behind and beside it. */
-const FORMATION = [
-  [0, 0],
-  [-17, 7],
-  [-31, -4],
-  [-46, 9],
-] as const;
-
-/** Heights of a drift's motes about the flock's, in px at zoom 1; each drifts a share of the loop behind the one before. */
-const SCATTER = [-16, 24, -4, 38, -12, 12] as const;
-
-/**
- * How each kind crosses, at zoom 1: px a second, seconds it rests out of
- * sight between crossings, radians a second it flaps or rocks, and radians
- * it rocks by (0 flaps its wings). A kind that never rests is a drift: its
- * motes spread over the loop instead of flying in FORMATION.
- */
-const CROSSING = {
-  bird: [28, 9, 7, 0],
-  bat: [28, 9, 11, 0],
-  fish: [28, 9, 4, 0.1],
-  dust: [11, 0, 0.8, 1.4],
-  steam: [8, 0, 0.6, 0.3],
-  bubble: [7, 0, 1.3, 0.2],
-} as const;
-
-/** Seconds into its first crossing a flock starts. */
-const LEAD = 14;
-
-/** One member of a flock or a drift, small, at zoom 1, facing right. */
-function member(kind: FlockKind, color: number) {
-  if (kind === 'dust')
-    return new Graphics()
-      .poly([-7, -3, -2, -7, 5, -5, 7, 1, 3, 6, -4, 5])
-      .fill(color);
-  if (kind === 'steam')
-    return new Graphics()
-      .moveTo(0, 9)
-      .bezierCurveTo(-7, 4, 7, -3, 0, -9)
-      .stroke({ width: 4, color, alpha: 0.7, cap: 'round' });
-  if (kind === 'bubble')
-    return new Graphics().ellipse(0, 0, 7, 6).stroke({ width: 1.6, color });
-  if (kind === 'fish')
-    return new Graphics()
-      .ellipse(0, 0, 6, 2.2)
-      .fill(color)
-      .poly([-4, 0, -9, -3.4, -9, 3.4])
-      .fill(color);
-  if (kind === 'bat')
-    return new Graphics()
-      .poly([
-        -9, -4, -5, -1, -2, -2, 0, 1, 2, -2, 5, -1, 9, -4, 6, 1, 3, 0, 0, 3, -3,
-        0, -6, 1,
-      ])
-      .fill(color);
-  return new Graphics()
-    .moveTo(-7, -3)
-    .quadraticCurveTo(-3, -4, 0, 1)
-    .quadraticCurveTo(3, -4, 7, -3)
-    .stroke({ width: 1.6, color, cap: 'round', join: 'round' });
-}
-
-/**
- * A few birds, bats or fish crossing the sky left to right, then resting out
- * of sight before the next crossing, or dust, steam or bubbles drifting
- * across it without rest. Each enters and leaves past the screen's edges,
- * the track's roll included.
- */
-class Flock {
-  readonly view = new Container({ label: 'flock' });
-  private readonly kind: FlockKind;
-  /** Each member's [x, y] from its place in the loop, and the share of the loop it is behind the first. */
-  private readonly places: readonly (readonly [number, number, number])[];
-  private readonly members: Graphics[];
-  private width = 1;
-  private height = 0;
-  private zoom = 1;
-
-  constructor(kind: FlockKind, color: number) {
-    this.kind = kind;
-    this.places =
-      CROSSING[kind][1] > 0
-        ? FORMATION.map(([dx, dy]) => [dx, dy, 0] as const)
-        : SCATTER.map((dy, i) => [0, dy, i / SCATTER.length] as const);
-    this.members = this.places.map(() =>
-      this.view.addChild(member(kind, color)),
-    );
-  }
-
-  /** Flies across a `width` px screen, high in the sky above the track at `ground`. */
-  fit(width: number, ground: number, zoom: number) {
-    this.width = width;
-    this.height = ground * FLOCK_HEIGHT;
-    this.zoom = zoom;
-  }
-
-  /**
-   * Places the members `time` seconds into their world, the scenery moved
-   * `x` px; past the loop's end each wraps round to its start off screen.
-   * @hot
-   */
-  frame(x: number, time: number) {
-    const z = this.zoom;
-    const [speed, rest, rate, rock] = CROSSING[this.kind];
-    const margin = 70 * z;
-    const loop = this.width + margin * 2 + rest * speed * z;
-    for (let i = 0; i < this.members.length; i += 1) {
-      const one = this.members[i];
-      const at = this.places[i];
-      if (one === undefined || at === undefined) continue;
-      const run = (time + LEAD) * speed * z + at[2] * loop + x * DEPTH.flock;
-      const phase = time * rate + i * 1.3;
-      one.x = -margin + run - Math.floor(run / loop) * loop + at[0] * z;
-      // Room for a wing and the scenery's full sway on both sides.
-      one.visible = one.x >= -32 * z && one.x <= this.width + 32 * z;
-      one.y = this.height + (at[1] + Math.sin(time * 0.7 + i * 1.9) * 3) * z;
-      one.rotation = Math.sin(phase) * rock;
-      one.scale.set(z, rock > 0 ? z : z * (0.6 + 0.4 * Math.cos(phase)));
-    }
-  }
-}
-
 /** One world's layers, far to near: its painting, its clouds, its flock and its haze. */
 class WorldScenery {
   readonly view = new Container({ label: 'world-scenery' });
@@ -313,7 +182,7 @@ class WorldScenery {
   following = true;
   private readonly scope: GpuScope;
   private readonly quality: SceneryHost['quality'];
-  private readonly painting: Painting;
+  readonly painting: Painting;
   private readonly clouds: ParallaxBackdrop | null;
   private readonly haze: ParallaxBackdrop;
   private readonly flock: Flock;
@@ -321,19 +190,20 @@ class WorldScenery {
   private clock = 0;
   private x = 0;
 
-  /** `realm`'s layers over `picture`, in a child of `scenes` named for it. */
+  /** The venue's layers share a scope with its painting. */
   constructor(
     host: SceneryHost,
     scenes: GpuScope,
-    realm: RealmId,
+    venue: Venue,
     picture: Texture,
     art: FuryArt,
     fade: number,
   ) {
-    const [clouds, cloudAlpha, haze, hazeAlpha, kind, color] = SKY_INKS[realm];
-    this.scope = scenes.child(realm);
+    const [clouds, cloudAlpha, haze, hazeAlpha, kind, color] =
+      SKY_INKS[venue.id];
+    this.scope = scenes.child(venue.id);
     this.quality = host.quality;
-    this.painting = new Painting(picture, art, realm, fade);
+    this.painting = new Painting(picture, art, venue, fade);
     this.clouds = this.painting.wind
       ? null
       : skyStrip(host, this.scope, CLOUDS, clouds, cloudAlpha);
@@ -370,7 +240,7 @@ class WorldScenery {
     );
     this.clouds?.frame(this.x, this.clock);
     this.haze.frame(this.x, this.clock);
-    this.flock.frame(this.x, this.clock);
+    this.flock.frame(this.x * DEPTH.flock, this.clock);
   }
 
   /** Frees the strips and their passes, then the painting and the flock; the picture stays. */
@@ -392,7 +262,7 @@ export class Scenery {
   private readonly scope: GpuScope;
   private shown: WorldScenery | null = null;
   private leaving: WorldScenery | null = null;
-  private next: { picture: Texture; instant: boolean } | null = null;
+  private next: { venue: Venue; instant: boolean } | null = null;
   private size: SceneryFit = { width: 1, ground: 1, lane: 1, zoom: 1 };
   private fade = 1;
 
@@ -403,13 +273,14 @@ export class Scenery {
     this.scope = host.scope('level').child('scenery');
   }
 
-  /**
-   * Puts up the world painted in `picture` on the next frame (the track
-   * names the world by then), faded in over the one up now unless `instant`.
-   */
-  show(picture: Texture, instant: boolean) {
-    if (picture.source !== Texture.EMPTY.source)
-      this.next = { picture, instant };
+  /** A departing backdrop can finish its motion without catching the next fight's kicks. */
+  get live() {
+    return this.next ? undefined : this.shown?.painting;
+  }
+
+  /** The plate and its moving props enter together even on a slow connection. */
+  show(venue: Venue, instant: boolean) {
+    this.next = { venue, instant };
   }
 
   /** Fits every layer to the stage's new layout. */
@@ -421,29 +292,33 @@ export class Scenery {
   }
 
   /**
-   * Moves the scenery on by `dt` seconds of the frame's time for `track`,
+   * Moves the scenery on by `dt` seconds of the frame's time for `scroll`,
    * all of it `sway` px right for the camera's shake.
    */
-  frame(dt: number, track: SceneryTrack, sway: number) {
+  frame(dt: number, scroll: number, sway: number) {
     if (this.scope.disposed) return false;
-    this.admit(track.realm);
+    this.admit();
     this.view.x = sway;
-    const x = -track.scroll * this.size.zoom;
+    const x = -scroll * this.size.zoom;
     this.shown?.frame(x, dt);
     this.leaving?.frame(x, dt);
     return this.crossfade(dt);
   }
 
   /** Builds the world `show` asked for, the one up now leaving or gone. */
-  private admit(realm: RealmId) {
+  private admit() {
     const next = this.next;
     if (next === null) return;
+    const picture = this.art.get(venuePainting(next.venue));
+    if (picture.source === Texture.EMPTY.source) return;
+    const parts = stageParts(next.venue.level);
+    if (parts && this.art.get(parts).source === Texture.EMPTY.source) return;
     this.next = null;
     const world = new WorldScenery(
       this.host,
       this.scope,
-      realm,
-      next.picture,
+      next.venue,
+      picture,
       this.art,
       next.instant || !this.shown ? 0 : FADE_S,
     );

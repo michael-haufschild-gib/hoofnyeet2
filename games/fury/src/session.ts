@@ -1,5 +1,4 @@
 import { venueAt } from './sim/content/venues';
-import { venuePainting } from './view/players/program';
 import { Container } from 'pixi.js';
 import {
   type Json,
@@ -227,7 +226,7 @@ export class FurySession {
     const realm = realmAt(route, stop);
     const venue = venueAt(route, stop);
     const rain = gibletsAt(stop);
-    this.stage.setBackdrop(this.art.get(venuePainting(venue)), instant);
+    this.stage.scenery.show(venue, instant);
     show.arena.setRealm(realm.id, venue.level);
     show.arena.plague.active = s.muts.includes('plague');
     show.arena.rain.active = rain;
@@ -265,6 +264,8 @@ export class FurySession {
   /** Stages one event the sim raised, with `s` as it stands after the tick. */
   handle(s: FuryState, ev: FuryEvent) {
     const show = this.show;
+    // A free swing during recovery can grade GOOD even when it caught nothing.
+    if (ev.type === 'kick' && ev.d > 0) this.stage.scenery.live?.kick(ev.side);
     this.specials.cue(show, ev, s.step);
     show.pony.outfit.cue(s, ev);
     this.anticipate(s, ev);
@@ -342,7 +343,9 @@ export class FurySession {
     show.supers.update(dt);
     show.rupture.update(dt);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));
-    if (this.stage.frame(dt, show.arena)) this.art.keepTrip(s.route, s.stop);
+    this.stage.scenery.live?.react(s);
+    if (this.stage.frame(dt, show.arena.scroll))
+      this.art.keepTrip(s.route, s.stop);
   }
 
   /** Frees the views and their layers; the renderer, the art and the sounds stay. */

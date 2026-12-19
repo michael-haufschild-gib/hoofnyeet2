@@ -1,4 +1,5 @@
 import { CIRCUIT } from '../../sim/content/worlds';
+import { isMidwayLevel } from '../scenery/midway/pages';
 import type { RealmDef } from '../../sim/content/companies';
 import { PARTS, type CAST_PAGES } from './directory';
 import type { OutfitPage } from '../outfit/packing';
@@ -37,6 +38,7 @@ export type PartSheet =
   | 'tongues'
   | 'spares'
   | 'millworks'
+  | 'spacing'
   | 'workshop'
   | (typeof CAST_PAGES)[number][0];
 
@@ -123,7 +125,34 @@ export const EVIL_EYE = '/arcade/cast/evil-eye.webp';
 /** The same rubber duck that keeps a career afloat joins the water slide. */
 export const DUCK_FLOAT = '/arcade/gear/lifering.webp';
 
-function scenery(paths: Set<string>, id: RealmId) {
+const MACHINES: Partial<Record<number, string>> = {
+  5: '/arcade/scenery/moon-parts.webp',
+  8: '/arcade/scenery/feast-parts.webp',
+  15: '/arcade/scenery/coffin-wheel.webp',
+  16: costumePath('spacing'),
+  27: '/arcade/scenery/egg-claw.webp',
+};
+
+/** Moving parts in this painting, including borrowed actors on a different overtime bill. */
+export function stageParts(level: number) {
+  if (isMidwayLevel(level)) return '/arcade/scenery/place-' + level + '.webp';
+  if (level === 13) return actorPath('ghost');
+  if (level === 25) return actorPath('bareEgg');
+  if (level === 28) return actorPath('eggParcel');
+  return MACHINES[level];
+}
+
+const AT_HORIZON = new Set([DUCK_FLOAT, ...Object.values(MACHINES)]);
+
+/** Small foreground cuts are minified at the horizon. Keep the large paintings at one resolution. */
+export function tinyScenery(path: string) {
+  return path.startsWith('/arcade/scenery/place-') || AT_HORIZON.has(path);
+}
+
+function scenery(paths: Set<string>, { id, level }: Venue) {
+  const parts = stageParts(level);
+  if (parts) paths.add(parts);
+  if (level > CIRCUIT) return;
   if (id === 'clock') paths.add(TOWER_PARTS);
   if (id === 'office') paths.add(MINISTRY_PARTS_PATH);
   if (id === 'carnival') paths.add(CAROUSEL_PARTS);
@@ -156,7 +185,7 @@ export function stopArt(route: readonly RealmId[], stop: number) {
   }
   bringGuests(paths, stop);
   paths.add(venuePainting(venue));
-  scenery(paths, realm.id);
+  scenery(paths, venue);
   paths.add('/arcade/stomp-' + realm.id + '.webp');
   headliner(paths, bossAt(route, stop).actor);
   const guest = plusOneAt(route, stop);

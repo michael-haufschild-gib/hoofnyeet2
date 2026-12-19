@@ -1,4 +1,7 @@
 import type { RealmId } from '../../sim/content/realms';
+import { DINNER_FIT } from './dinner/dinner';
+import { MIDWAY_FIT, isMidwayLevel } from './midway/pages';
+import { frameReturnVenue } from './venues/venues';
 
 // Keep each mechanism's lowest moving part clear of the lane on shallow screens.
 function anchored(
@@ -14,13 +17,35 @@ function anchored(
     ((ground - lane) * 1.1) / (1 - ridge),
   );
   const span = height * 1.5;
-  const pan = -Math.min((span - 1.04 * width) * 0.5, (offset * span) / 1536);
+  const room = Math.max(0, (span - 1.04 * width) * 0.5);
+  const pan =
+    -Math.sign(offset) * Math.min(room, (Math.abs(offset) * span) / 1536);
   const top = lane - ridge * height;
   return { span, top, pan };
 }
 
 /** Frame the ridge and keep horizontal spill beyond the maximum 11 zoom px of shake. */
 export function composePicture(
+  scene: RealmId | null,
+  width: number,
+  ground: number,
+  lane: number,
+  level = 0,
+) {
+  if (isMidwayLevel(level)) {
+    const { x, ridge } = MIDWAY_FIT[level];
+    return anchored(width, ground, lane, ridge, x - 768);
+  }
+  const returning = frameReturnVenue(level, width, ground, lane);
+  if (returning) return returning;
+  if (scene === 'moon' || scene === 'feast') {
+    const { x, ridge } = DINNER_FIT[scene];
+    return anchored(width, ground, lane, ridge, x - 768);
+  }
+  return firstPicture(scene, width, ground, lane);
+}
+
+function firstPicture(
   scene: RealmId | null,
   width: number,
   ground: number,

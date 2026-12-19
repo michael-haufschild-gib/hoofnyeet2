@@ -280,6 +280,19 @@ function pour(
   for (const r of trails) at = stream(points, at, r, time, lane);
 }
 
+type Course = {
+  chutes: readonly Chute[];
+  light: readonly [number, number];
+  shade: readonly [number, number];
+};
+
+const FLUME: Course = {
+  chutes: SLIDES,
+  light: [1060, 496],
+  shade: [1052, 528],
+};
+const STOMACH: Course = { chutes: BILE, light: [172, 342], shade: [149, 362] };
+
 /** Traveling crests, each carrying a sliver of the painting's own foam. */
 export class WaterChutes {
   readonly mesh;
@@ -287,25 +300,20 @@ export class WaterChutes {
   private readonly trails: Ribbon[] = [];
   private readonly shadows: Ribbon[] = [];
 
-  constructor(art: PaintSource, realm: 'afterlife' | 'gut') {
-    const gut = realm === 'gut';
-    for (const [seconds, count, ...cuts] of gut ? BILE : SLIDES) {
+  constructor(art: PaintSource, realm: 'afterlife' | 'gut' | Course) {
+    const { chutes, light, shade } =
+      realm === 'afterlife' ? FLUME : realm === 'gut' ? STOMACH : realm;
+    for (const [seconds, count, ...cuts] of chutes) {
       const path = rails(cuts);
       release(this.trails, path, seconds, count, false);
       release(this.shadows, path, seconds, Math.ceil(count * 0.7), true);
     }
-    this.mesh = ribbons(
-      art,
-      this.trails.length,
-      gut ? 172 : 1060,
-      gut ? 342 : 496,
-      false,
-    );
+    this.mesh = ribbons(art, this.trails.length, light[0], light[1], false);
     this.spindrift = ribbons(
       art,
       this.shadows.length,
-      gut ? 149 : 1052,
-      gut ? 362 : 528,
+      shade[0],
+      shade[1],
       true,
     );
   }

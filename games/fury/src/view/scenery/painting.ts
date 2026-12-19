@@ -1,15 +1,23 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
-import { realmArt, type RealmId } from '../../sim/content/realms';
+import type { RealmId } from '../../sim/content/realms';
+import type { Venue } from '../../sim/content/venues';
+import { CIRCUIT } from '../../sim/content/worlds';
+import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import {
   CAROUSEL_PARTS,
   DUCK_FLOAT,
   MINISTRY_PARTS_PATH,
+  stageParts,
   TOWER_PARTS,
 } from '../players/program';
 import { CarnivalRide } from './carousel';
 import { composePicture } from './composition';
+import { DinnerMotion } from './dinner/dinner';
+import { MidwayMotion } from './midway/midway';
+import { isMidwayLevel } from './midway/pages';
+import { ReturnVenue, rollReturnVenue } from './venues/venues';
 import { MinistryOffice } from './office/ministry';
 import { FarmWinds } from './sky';
 import { ClockTower } from './tower';
@@ -17,7 +25,25 @@ import { Vents } from './vents/vents';
 import { Waterworks } from './water';
 import { Windmill } from './windmill';
 
-function dress(scene: RealmId | null, art: FuryArt, picture: Texture) {
+function props(level: number, art: FuryArt) {
+  if (level === 13) return art.actor('ghost');
+  if (level === 25) return art.actor('bareEgg');
+  if (level === 28) return art.actor('eggParcel');
+  const path = stageParts(level);
+  return path ? art.get(path) : undefined;
+}
+
+function dress({ level, id }: Venue, art: FuryArt, picture: Texture) {
+  const parts = props(level, art);
+  if (isMidwayLevel(level) && parts)
+    return new MidwayMotion(level, picture, parts);
+  if (level > CIRCUIT) return new ReturnVenue(level, picture, parts);
+  if ((id === 'moon' || id === 'feast') && parts)
+    return new DinnerMotion(id, picture, parts);
+  return home(id, art, picture);
+}
+
+function home(scene: RealmId, art: FuryArt, picture: Texture) {
   switch (scene) {
     case 'farm':
       return new Windmill(art);
@@ -47,7 +73,7 @@ class Landscape {
   private readonly details: ReturnType<typeof dress>;
   private cutoff = 1;
 
-  constructor(picture: Texture, art: FuryArt, scene: RealmId | null) {
+  constructor(picture: Texture, art: FuryArt, scene: Venue) {
     this.image = new Sprite(picture);
     this.image.anchor.set(0.5, 1);
     this.details = dress(scene, art, picture);
@@ -64,6 +90,15 @@ class Landscape {
     this.cutoff = (lane - top) / (height * unit);
     if (this.details instanceof Windmill)
       this.details.fit(width, height, visible, lane / unit);
+    if (this.details instanceof ReturnVenue)
+      this.details.headland?.fit(this.front, visible);
+    if (this.details instanceof DinnerMotion)
+      this.details.fitSky(top / (height * unit));
+  }
+
+  get responsive() {
+    const rig = this.details;
+    return rig && 'wreck' in rig ? rig : null;
   }
 
   /** Moving the whole assembly keeps the parts registered to the paint throughout a trip. @hot */
@@ -84,27 +119,35 @@ export class Painting {
   readonly wind: FarmWinds | null;
   private readonly main: Landscape;
   private readonly mirror: Landscape;
-  private readonly scene: RealmId | null;
+  private readonly scene: Venue;
   private readonly fade: number;
   private span = 1;
   private pan = 0;
   private centre = 0;
   private margin = 0;
+  private time = 0;
+  private wrecked = false;
 
-  constructor(picture: Texture, art: FuryArt, realm: RealmId, fade: number) {
-    this.scene = picture === art.get(realmArt(realm)) ? realm : null;
+  constructor(picture: Texture, art: FuryArt, venue: Venue, fade: number) {
+    this.scene = venue;
     this.fade = fade;
     this.main = new Landscape(picture, art, this.scene);
     this.mirror = new Landscape(picture, art, this.scene);
     this.view.addChild(this.main.image, this.mirror.image);
-    this.wind = this.scene === 'farm' ? new FarmWinds(art) : null;
+    this.wind = venue.level === 1 ? new FarmWinds(art) : null;
     if (this.wind) this.view.addChild(this.wind.view);
     this.view.addChild(this.main.front, this.mirror.front);
   }
 
   /** Sink the foot of each image into the track. Refitting leaves motion on its original timeline. */
   fit(width: number, ground: number, lane: number) {
-    const { span, top, pan } = composePicture(this.scene, width, ground, lane);
+    const { span, top, pan } = composePicture(
+      this.scene.id,
+      width,
+      ground,
+      lane,
+      this.scene.level,
+    );
     this.span = span;
     this.pan = pan;
     const scale = span / this.main.image.texture.width;
@@ -115,10 +158,26 @@ export class Painting {
     this.wind?.fit(width, span, top, lane);
   }
 
+  /** A leg that connects at both ends of the screen still moves the set only once. */
+  kick(side: Side) {
+    this.main.responsive?.kick(this.time, side);
+    this.mirror.responsive?.kick(this.time, side);
+  }
+
+  /** An empty move leaves the backdrop intact. A cover that saved the pony counts. */
+  react(s: FuryState) {
+    if (this.wrecked || !this.main.responsive) return;
+    if (!stageDamage(s)) return;
+    this.wrecked = true;
+    this.main.responsive.wreck(this.time);
+    this.mirror.responsive?.wreck(this.time);
+  }
+
   /** A whole period is two paintings so the joins match at both seams. @hot */
   place(shift: number, time: number, tier: Tier) {
     const period = this.span * 2;
-    const offset = shift + this.pan;
+    this.time = time;
+    const offset = rollReturnVenue(shift, this.pan, this.span, this.margin);
     const x = offset - Math.round(offset / period) * period;
     const other = x + (x > 0 ? -this.span : this.span);
     this.main.place(
@@ -137,4 +196,14 @@ export class Painting {
     );
     this.wind?.frame(time, shift);
   }
+}
+
+function stageDamage(s: FuryState) {
+  const then = s.checkpoint.tally;
+  if (s.tally.lastSpecial?.atHit !== then.lastSpecial?.atHit) return true;
+  if (s.tally.bosses > then.bosses) return true;
+  if (s.phase !== 'boss') return false;
+  for (const foe of s.enemies)
+    if (foe.kind === 'boss' && foe.hp < foe.maxHp) return true;
+  return false;
 }

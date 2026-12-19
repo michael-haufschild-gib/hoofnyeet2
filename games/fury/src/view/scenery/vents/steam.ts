@@ -159,9 +159,9 @@ export class VentSteam {
   private readonly art: PaintSource;
   private readonly columns: readonly Draft[];
 
-  constructor(art: PaintSource, realm: keyof typeof DRAFTS) {
+  constructor(art: PaintSource, realm: keyof typeof DRAFTS | readonly Draft[]) {
     this.art = art;
-    this.columns = DRAFTS[realm];
+    this.columns = typeof realm === 'string' ? DRAFTS[realm] : realm;
     this.mesh = paintGrid(
       art.picture,
       'steam',

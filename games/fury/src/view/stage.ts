@@ -1,9 +1,9 @@
 import type { ViewportInfo } from '../../../../packages/core/src/index';
 import { furyControls, type FuryPadLayout } from '../controls';
-import { Container, Graphics, type Texture } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FuryArt } from './art';
-import { Scenery, type SceneryTrack } from './arena/parallax';
+import { Scenery } from './arena/parallax';
 import { fitScoreboard, fitSky } from './controls/scoreboard';
 
 /** How the world maps onto the canvas, recomputed on every resize. */
@@ -100,7 +100,7 @@ export class FuryStage {
   /** The action under the buttons and lettering. */
   readonly scene = new Container();
   /** The world's painting and its parallax layers, behind everything else. */
-  private readonly scenery: Scenery;
+  readonly scenery: Scenery;
   private readonly shade = new Graphics();
   /** Screen-space effects between the painting and the world. */
   readonly air = new Container();
@@ -159,14 +159,6 @@ export class FuryStage {
       .fill(0x150c16);
   }
 
-  /**
-   * Swaps the painting behind the fight and its layers for the world the
-   * track is dressed as by the next frame, cross-fading from the old one.
-   */
-  setBackdrop(texture: Texture, instant = false) {
-    this.scenery.show(texture, instant);
-  }
-
   /** Adds camera shake; 1 is a death, 0.2 an ordinary kick. */
   shake(amount: number) {
     this.trauma = Math.min(1, this.trauma + amount);
@@ -177,8 +169,8 @@ export class FuryStage {
     this.punch = Math.min(0.12, this.punch + amount);
   }
 
-  /** Settles shake and zoom and places the world and the scenery for this frame, the track rolled as `track` says. */
-  frame(dt: number, track: SceneryTrack) {
+  /** Settles camera shake and zoom over the track's current scroll in world units. */
+  frame(dt: number, scroll: number) {
     this.clock += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     this.punch *= Math.exp(-dt * 9);
@@ -189,7 +181,7 @@ export class FuryStage {
     this.world.scale.set(zoom * (1 + this.punch));
     this.world.position.set(cx + dx, ground + dy);
     this.world.rotation = Math.sin(this.clock * 53) * power * ROLL;
-    return this.scenery.frame(dt, track, dx * 0.5);
+    return this.scenery.frame(dt, scroll, dx * 0.5);
   }
 
   /** Takes the layers off the renderer's root and frees them; the renderer stays. */

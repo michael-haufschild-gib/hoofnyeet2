@@ -6,7 +6,8 @@ import {
   type TextStyle,
 } from 'pixi.js';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
-import { rampage } from '../sim/combat/slay';
+import { oppositionLeft } from '../sim/combat/charge';
+import { landedRecently, rampage } from '../sim/combat/slay';
 import { superName } from '../sim/combat/supers';
 import { RAMPAGE_TIME } from '../sim/tuning';
 import type { Enemy, FuryState, SuperId } from '../sim/types/types';
@@ -21,6 +22,7 @@ import type { Layout } from './stage';
 const COMBO_TINTS = [0xffffff, 0xffe066, 0xffa53a, 0xff5a4a, 0xff4fd8];
 const INK = 0x201022;
 const POINTS = new Intl.NumberFormat('en-US');
+type Chamber = 'AUTO' | 'BANKED' | 'NEXT KICK';
 
 /**
  * Share one set of 44px glyph textures across the three counters. Keep
@@ -108,7 +110,7 @@ export class Hud {
   private readonly captions = new Captions();
   private shown = { score: -1, combo: -1, coins: -1, stop: -1 };
   private weapon: SuperId | null = null;
-  private armed = false;
+  private chamber: Chamber = 'AUTO';
   private rolling = 0;
   private bump = 0;
 
@@ -199,30 +201,35 @@ export class Hud {
     const raging = rampage(s);
     const span = RAMPAGE_TIME * s.mods.furyTime;
     const fill = raging ? (s.meter.until - s.time) / span : s.meter.rage;
-    this.rage.title.text = raging ? 'RAMPAGE!' : 'RAGE';
+    const cold = raging && !landedRecently(s) && oppositionLeft(s);
+    this.rage.title.text = cold ? 'KICK!' : raging ? 'RAMPAGE!' : 'RAGE';
     this.rage.title.tint = raging ? 0xfff2a8 : 0xffd0ec;
     this.mug.visible = rageEnd - left >= 99 * layout.ui;
     const start = left + (this.mug.visible ? 28 * layout.ui : 0);
     if (this.mug.visible) this.mug.update(fill, raging, dt);
     this.rage.show(layout, start, gaugeY, rageEnd - start, fill, 0xfa3473);
-    const { armed, weapon } = s.meter;
-    if (this.weapon !== weapon || this.armed !== armed)
-      this.nameAuto(weapon, armed);
+    this.nameAuto(s);
     this.auto.show(
       layout,
       weaponStart,
       gaugeY,
       beforePause - weaponStart,
-      armed ? 1 : s.meter.meter,
+      s.meter.armed ? 1 : s.meter.meter,
       0xff981d,
     );
   }
 
-  private nameAuto(weapon: SuperId, armed: boolean) {
+  private nameAuto(s: FuryState) {
+    const { armed, weapon } = s.meter;
+    const chamber = !armed
+      ? 'AUTO'
+      : oppositionLeft(s)
+        ? 'NEXT KICK'
+        : 'BANKED';
+    if (this.weapon === weapon && this.chamber === chamber) return;
     this.weapon = weapon;
-    this.armed = armed;
-    this.auto.title.text =
-      (armed ? 'NEXT KICK · ' : 'AUTO · ') + superName(weapon);
+    this.chamber = chamber;
+    this.auto.title.text = chamber + ' · ' + superName(weapon);
     this.auto.title.tint = armed ? 0xfff2a8 : 0xffecdb;
   }
 

@@ -13,6 +13,7 @@ import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
 import { gibletsAt } from '../content/ringside';
 import { coinAmount } from '../sim/combat/slay';
+import { oppositionLeft } from '../sim/combat/charge';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { SUN_LAP, SUN_NOTICES } from './arena/doom';
 import { stageDeath } from './deaths';
@@ -176,7 +177,7 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
   }
   show.banner.show({
     title: 'RAMPAGE!',
-    sub: 'MOBS ARE MINCE \u2022 BOSSES BITE BACK',
+    sub: 'KICK TO TRAMPLE \u2022 BOSSES BITE BACK',
     color: 0xff4fd8,
     span: 1.6,
   });
@@ -213,11 +214,13 @@ function obituary(s: FuryState) {
   return { title: 'BOSS YEETED!', sub: name + ' IS PASTE' };
 }
 
-function onArmed(show: Show, ev: Of<'armed'>) {
+function onArmed(show: Show, s: FuryState, ev: Of<'armed'>) {
   const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
   show.banner.show({
     title: (weapon?.name ?? 'AUTO') + ' READY',
-    sub: 'TAP A SIDE TO UNLEASH IT',
+    sub: oppositionLeft(s)
+      ? 'TAP A SIDE TO UNLEASH IT'
+      : 'SAVED FOR THE NEXT BASTARD',
     color: 0xff8a2a,
     span: 1.6,
     minor: true,
@@ -286,7 +289,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'wave':
       return billWave(show, s, ev);
     case 'armed':
-      return onArmed(show, ev);
+      return onArmed(show, s, ev);
     case 'special':
       return stageSpecial(show, s, ev);
     case 'super':

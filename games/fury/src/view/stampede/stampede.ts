@@ -1,5 +1,5 @@
 import { Container } from 'pixi.js';
-import { rampage, wheelPassenger } from '../../sim/combat/slay';
+import { landedRecently, rampage, wheelPassenger } from '../../sim/combat/slay';
 import type { FuryState, FuryEvent, Side } from '../../sim/types/types';
 import type { Show } from '../show';
 import { XrayMare } from './ossein';
@@ -52,7 +52,8 @@ export class Stampede {
     show.cues.play('ribs-rise');
   }
 
-  private direct(show: Ring, time: number, ev: FuryEvent) {
+  private direct(show: Ring, s: FuryState, ev: FuryEvent) {
+    const { time } = s;
     const { span } = show.stage.layout;
     switch (ev.type) {
       case 'kick':
@@ -68,7 +69,7 @@ export class Stampede {
         this.heels[ev.side].hit(time, ev.source, ev.x, ev.y, span);
         break;
       case 'kill':
-        if (this.exit < 0 && wheelPassenger(ev))
+        if (this.exit < 0 && wheelPassenger(ev) && landedRecently(s))
           this.wheel.feed(show.art, ev, time, span);
         break;
     }
@@ -78,7 +79,7 @@ export class Stampede {
   read(show: Ring, s: FuryState, events: readonly FuryEvent[]) {
     for (const ev of events) {
       if (ev.type === 'rampage') this.book(show, s.time, ev.on);
-      else if (this.rise >= 0) this.direct(show, s.time, ev);
+      else if (this.rise >= 0) this.direct(show, s, ev);
     }
   }
 
@@ -97,10 +98,8 @@ export class Stampede {
     this.view.visible = !quiet;
     if (!this.view.visible) return;
     const span = stage.layout.span;
-    const small =
-      s.meter.detonationTick !== undefined || s.meter.special !== undefined;
     this.shadow.pose(pony, time - this.rise, leaving);
-    this.mare.pose(pony, time, this.rise, leaving, small, span);
+    this.mare.pose(pony, time, this.rise, leaving, s, span);
     this.wheel.pose(s, time, span, leaving);
     this.heels[-1].pose(s, pony, time, span, leaving);
     this.heels[1].pose(s, pony, time, span, leaving);

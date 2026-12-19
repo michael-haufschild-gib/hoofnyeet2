@@ -1,6 +1,8 @@
 import { Container, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { POSE_STRIDE } from '../../../../../packages/rig/src/index';
+import { landedRecently } from '../../sim/combat/slay';
+import type { FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { PonyView } from '../pony-view';
 import { stuntProp } from '../gear/acts';
@@ -81,6 +83,7 @@ export class XrayMare {
   private readonly dock: number;
   private kickAt = -5;
   private crowd = 0;
+  private doze = 0;
   private direction = 1;
   private prior = 0;
 
@@ -138,13 +141,18 @@ export class XrayMare {
     const y = (w[head + 5] ?? 0) - (w[body + 5] ?? 0) - 8;
     face.position.set(
       x + 33 * (1 - rise),
-      y + 75 * (1 - rise) - 6 * snap - 103 * away,
+      y + 75 * (1 - rise) - 6 * snap - 103 * away + 21 * this.doze,
     );
     face.rotation =
-      angle(pony, head) - snap * 0.24 + (rise - 1) * 1.7 + away * 3;
+      angle(pony, head) -
+      snap * 0.24 +
+      (rise - 1) * 1.7 +
+      away * 3 +
+      0.36 * this.doze;
     face.scale.set(-1, 1);
     face.alpha = 1 - away;
-    this.jaw.rotation = -0.26 - 0.08 * Math.sin(age * 17) - 0.42 * snap;
+    this.jaw.rotation =
+      -(0.26 + 0.08 * Math.sin(age * 17)) * (1 - this.doze) - 0.42 * snap;
     const ax = 36 * rise;
     const ay = -11 * rise;
     neck.position.set(ax, ay);
@@ -172,7 +180,7 @@ export class XrayMare {
     time: number,
     start: number,
     leaving: number,
-    smaller: boolean,
+    state: FuryState,
     span: number,
   ) {
     const age = Math.max(0, time - start);
@@ -182,8 +190,13 @@ export class XrayMare {
     if (leaving === 0) this.direction = pony.view.scale.x < 0 ? -1 : 1;
     const elapsed = Math.max(0, time - this.prior);
     this.prior = time;
-    this.crowd +=
-      ((smaller ? 1 : 0) - this.crowd) * (1 - Math.exp(-14 * elapsed));
+    const settle = 1 - Math.exp(-14 * elapsed);
+    const smaller =
+      state.meter.detonationTick !== undefined ||
+      state.meter.special !== undefined;
+    this.crowd += ((smaller ? 1 : 0) - this.crowd) * settle;
+    const doze = leaving === 0 && !landedRecently(state) ? 1 : 0;
+    this.doze += (doze - this.doze) * settle;
     const scale =
       (1.62 + 0.06 * snap - this.crowd * 0.38) *
       (0.65 + 0.35 * rise) *

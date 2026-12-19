@@ -1,7 +1,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FuryCue } from '../../src/audio/cues';
-import { startRampage } from '../../src/sim/combat/slay';
+import { slay, startRampage } from '../../src/sim/combat/slay';
 import { Litter } from '../../src/view/arena/litter';
 import { laneDepth } from '../../src/view/players/runway';
 import { Stampede } from '../../src/view/stampede/stampede';
@@ -102,6 +102,30 @@ void test('the corpse wheel is bounded at six, gallops off on expiry and release
   assert.equal(riders.filter((p) => p.visible).length, 0);
   stampede.clear();
   assert.equal(part('second skeleton').visible, false);
+});
+
+void test('a crew kill from the sidelines leaves the wheel empty until a real kick wakes the second mare', async (t) => {
+  const { s, stage, part, until } = await muscle(t);
+  s.meter.until = 5;
+  until(48);
+  const riders = stage.decor.getChildrenByLabel('passenger', true);
+  const victim = marchingSheep(s, s.time + 0.4, -1);
+  slay(s, victim, 'gadget', 'good');
+  until(60);
+  assert.equal(s.meter.passenger, undefined);
+  assert.equal(riders.filter((p) => p.visible).length, 0);
+  const jaw = part('mandible');
+  assert.ok(Math.abs(jaw.rotation) < 0.1);
+  marchingSheep(s, s.time + 0.05, 1);
+  until(61, 'R');
+  until(99);
+  assert.equal(s.meter.passenger, 'sheep');
+  assert.equal(riders.filter((p) => p.visible).length, 1);
+  assert.ok(jaw.rotation < -0.16);
+  until(303);
+  until(335);
+  assert.ok(Math.abs(jaw.rotation) < 0.1);
+  assert.equal(riders.filter((p) => p.visible).length, 1);
 });
 
 void test('the shadow loses both feet at liftoff and gets the shoes back toe first on the wrong sides', async (t) => {

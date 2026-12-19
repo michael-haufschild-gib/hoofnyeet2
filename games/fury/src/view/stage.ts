@@ -155,7 +155,6 @@ export class FuryStage {
       this.scene.filterArea = host.renderer.screen;
     };
     attach();
-    this.detach = host.on('recreated', attach);
     this.scenery = new Scenery(host, art);
     this.actors.sortableChildren = true;
     this.set.addChild(this.back, this.terrain, this.floor, this.decor);
@@ -164,9 +163,10 @@ export class FuryStage {
     this.paper = host.scope('level').own(new TornSky());
     this.fight.addChild(this.paper.view, this.world, this.shade);
     if (art.ready(SHOE_SHEET)) this.mountShoe(art);
-    host.stage.addChild(this.scene, this.fight, this.screen);
     this.layout = fitLayout(view);
     this.place();
+    host.stage.addChild(this.scene, this.fight, this.screen);
+    this.detach = host.on('recreated', attach);
   }
 
   private mountShoe(art: FuryArt) {

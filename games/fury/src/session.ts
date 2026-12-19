@@ -94,6 +94,10 @@ export class FurySession {
     s: FuryState,
   ) {
     this.stage = new FuryStage(host, size, kit.art);
+    // Retry or Quit must also remove a stage that never reached the presenter.
+    const cancelCleanup = host
+      .scope('level')
+      .onDispose(() => this.stage.dispose());
     this.loads = new FuryLoads(kit.art, kit.audio);
     this.cues = kit.cues;
     this.painter = host;
@@ -105,6 +109,7 @@ export class FurySession {
     voiceAmbience(this.show);
     this.enterRealm(s, true);
     announceLevel(this.show, s, s.stop > 0);
+    cancelCleanup();
   }
 
   /** How the world maps onto the canvas now. */

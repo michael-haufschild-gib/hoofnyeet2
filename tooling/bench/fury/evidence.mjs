@@ -1,0 +1,88 @@
+import { isDeepStrictEqual } from 'node:util';
+
+function optionsOf({
+  seed,
+  tutorial = false,
+  route,
+  perks = [],
+  resume = null,
+  feats = [],
+}) {
+  return { seed, tutorial, route, perks, resume, feats };
+}
+
+// Only a fresh non-daily run rolls a random seed before the lab pins it.
+function selected(selection, scenario) {
+  if (!selection || !Number.isInteger(selection.seed)) return false;
+  const actual = optionsOf(selection);
+  const wanted = optionsOf(scenario.options);
+  if (!scenario.day && !wanted.resume) actual.seed = wanted.seed;
+  return isDeepStrictEqual(actual, wanted);
+}
+
+function sameLevel(level, wanted) {
+  if (!level || !Number.isFinite(level.at)) return false;
+  const { at: _at, ...state } = level;
+  return isDeepStrictEqual(state, wanted);
+}
+
+function retryCheck(data, scenario, notes) {
+  const { marks, levels } = data;
+  if (
+    !marks.death ||
+    !(marks.again >= marks.death) ||
+    !(marks.control1Presented >= marks.again)
+  )
+    notes.push('Missing retry presentation');
+  if (levels.length !== 2 || !sameLevel(levels[1], scenario.restart))
+    notes.push('Again failed to restore checkpoint');
+}
+
+function liveCheck(data, input, notes) {
+  const { marks } = data;
+  if (!marks.resume || !(marks.resumePresented >= marks.resume))
+    notes.push('Missing live resume');
+  if (
+    input.live.nextFrameMs.n !== 2 ||
+    input.live.eligible.length !== 2 ||
+    data.poses.length !== 2 ||
+    data.actions.some(([, action]) => action !== 'L')
+  )
+    notes.push('Missing live kick response');
+  if (!marks.hitPresented || !data.events.some((e) => e[1] === 'hit'))
+    notes.push('No live impact');
+}
+
+function retrySeen({ play, failed, retry, control0Presented }) {
+  return play <= failed && failed <= retry && retry <= control0Presented;
+}
+
+function cancelledFirst({ start, cancelled, play }) {
+  return start <= cancelled && cancelled <= play;
+}
+
+function checkRecovery({ marks, recovery }, notes) {
+  if (recovery?.kind === 'retry') {
+    if (!(recovery.blocked > 0 && retrySeen(marks)))
+      notes.push('Missing failure or out-of-order retry');
+  } else if (marks.failed !== undefined) notes.push('Launch failed');
+  if (!recovery) return;
+  if (!recovery.kept || !recovery.restored)
+    notes.push('Recovery changed the checkpoint');
+  if (recovery.kind === 'cancel' && !cancelledFirst(marks))
+    notes.push('Cancellation did not precede launch');
+}
+
+/** The title selection and initial state are independent evidence. A replay can replace a wrong selection. */
+export function verifyOpening(data, scenario, input, ticks, notes) {
+  checkRecovery(data, notes);
+  if (!selected(data.selection, scenario))
+    notes.push('Unexpected launch selection');
+  if (!sameLevel(data.levels[0], scenario.opening))
+    notes.push('Unexpected opening state');
+  if (scenario.restart) retryCheck(data, scenario, notes);
+  else if (data.levels.length !== 1) notes.push('Unexpected restart');
+  const through = scenario.restart && data.marks.end ? scenario.end : data.last;
+  if (!(through >= ticks)) notes.push('Incomplete scenario');
+  if (!scenario.replay) liveCheck(data, input, notes);
+}

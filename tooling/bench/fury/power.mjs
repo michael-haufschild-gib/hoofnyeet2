@@ -1,0 +1,242 @@
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { benchDirectory, writeBench } from './output.mjs';
+
+const CONDITIONS = [
+  'target',
+  'device',
+  'runtime',
+  'source',
+  'powerMode',
+  'log',
+  'network',
+  'startThermal',
+  'brightnessPercent',
+  'volumePercent',
+  'hz',
+];
+const HIDDEN = ['frames', 'audio', 'requests'];
+const MINUTES = 20;
+const HZ = 60;
+const percent = (key, value) => numeric(key, value, 0, 100);
+
+function numeric(field, value, low = 0, high = Number.MAX_SAFE_INTEGER) {
+  if (!Number.isFinite(value) || value < low || value > high)
+    throw new Error(field + ' is outside the measurement range');
+  return value;
+}
+
+function count(field, value) {
+  if (!Number.isSafeInteger(value))
+    throw new Error(field + ' must be an integer');
+  return numeric(field, value);
+}
+
+function name(key, value) {
+  if (typeof value !== 'string' || !value.trim())
+    throw new Error(key + ' must identify the recording');
+  return value.trim();
+}
+
+function controls(record) {
+  if (record?.version !== 1)
+    throw new Error('Expected a version 1 power capture');
+  if (record.profiling !== false)
+    throw new Error('Disable profiling before measuring energy');
+  if (record.hz !== HZ) throw new Error('Use hz 60 for the matched power test');
+  if (!['external-meter', 'energy-counter'].includes(record.source))
+    throw new Error('Set source to external-meter or energy-counter');
+  if (!['android', 'ios', 'web', 'desktop', 'roblox'].includes(record.target))
+    throw new Error('Unrecognized target');
+  name('build', record.build);
+  return Object.fromEntries(
+    CONDITIONS.map((key) => {
+      const value = record[key];
+      if (key === 'hz') return [key, HZ];
+      return [
+        key,
+        key.endsWith('Percent') ? percent(key, value) : name(key, value),
+      ];
+    }),
+  );
+}
+
+function minute(row, base) {
+  if (typeof row?.throttled !== 'boolean')
+    throw new Error('Report throttled for each minute');
+  return {
+    joulesAboveStatic: numeric('joules', row.joules) - base,
+    frames: count('frames', row.frames),
+    missed: count('missed', row.missed),
+    cpuPercent: percent('cpuPercent', row.cpuPercent),
+    gpuPercent: percent('gpuPercent', row.gpuPercent),
+    temperatureC: numeric('temperatureC', row.temperatureC, -273.15),
+    throttled: row.throttled,
+  };
+}
+
+function perMinute(label, record) {
+  const duration = numeric(label + '.seconds', record?.seconds, Number.EPSILON);
+  return (numeric(label + '.joules', record.joules) * 60) / duration;
+}
+
+const total = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0);
+function median(rows, key) {
+  return rows.map((row) => row[key]).sort((a, b) => a - b)[1];
+}
+
+function summarizeTrial(trial) {
+  const id = name('id', trial?.id);
+  if (!Array.isArray(trial.minutes) || trial.minutes.length !== MINUTES)
+    throw new Error(id + ' needs 20 complete minutes');
+  const base = perMinute('staticScreen', trial.staticScreen);
+  const title = perMinute('settledTitle', trial.settledTitle);
+  const minutes = trial.minutes.map((row) => minute(row, base));
+  const joulesPerMinute = total(minutes, 'joulesAboveStatic') / MINUTES;
+  if (joulesPerMinute <= 0)
+    throw new Error(id + ' gameplay does not exceed the static baseline');
+  numeric('hidden.seconds', trial.hidden?.seconds, Number.EPSILON);
+  for (const key of HIDDEN) count('hidden.' + key, trial.hidden[key]);
+  const frames = total(minutes, 'frames');
+  const missed = total(minutes, 'missed');
+  const expected = 60 * MINUTES * HZ;
+  // A missing minute and a double-counted minute can have a perfect mean.
+  const slots = 60 * HZ;
+  const unmatchedMinutes = minutes.flatMap(({ frames, missed }, i) =>
+    Math.abs(frames + missed - slots) < slots / 100 ? [] : [i + 1],
+  );
+  return {
+    id,
+    minutes,
+    hidden: trial.hidden,
+    staticJoulesPerMinute: base,
+    titleJoulesPerMinute: title - base,
+    joulesPerMinute,
+    fps: frames / (60 * MINUTES),
+    unmatchedMinutes,
+    cadence:
+      unmatchedMinutes.length === 0 &&
+      missed * 100 < frames + missed &&
+      frames > expected * 0.99,
+  };
+}
+
+function byMinute(index, trials) {
+  const rows = trials.map((trial) => trial.minutes[index]);
+  const result = { minute: index + 1 };
+  for (const key of [
+    'joulesAboveStatic',
+    'frames',
+    'missed',
+    'cpuPercent',
+    'gpuPercent',
+    'temperatureC',
+  ])
+    result[key] = median(rows, key);
+  return {
+    ...result,
+    throttledTrials: rows.filter((row) => row.throttled).length,
+  };
+}
+
+function summarizePower(input) {
+  if (!Array.isArray(input.trials) || input.trials.length !== 3)
+    throw new Error('Provide three trials per build');
+  const trials = input.trials.map(summarizeTrial);
+  if (new Set(trials.map((row) => row.id)).size !== 3)
+    throw new Error('Do not repeat a trial id');
+  return {
+    build: input.build.trim(),
+    trials,
+    belowStatic: trials
+      .filter((row) => row.titleJoulesPerMinute < 0)
+      .map((row) => row.id),
+    joulesPerMinute: median(trials, 'joulesPerMinute'),
+    titleJoulesPerMinute: median(trials, 'titleJoulesPerMinute'),
+    byMinute: Array.from({ length: MINUTES }, (_, i) => byMinute(i, trials)),
+  };
+}
+
+function matchedConditions(original, current) {
+  const conditions = controls(original);
+  const match = controls(current);
+  for (const key of CONDITIONS)
+    if (conditions[key] !== match[key])
+      throw new Error(
+        'Unmatched ' + key + ': capture the same conditions for both builds',
+      );
+  return conditions;
+}
+
+/** Analyze measurements from the same physical setup. Keep individual failures alongside the medians. */
+export function comparePower(original, current) {
+  const conditions = matchedConditions(original, current);
+  const baseline = summarizePower(original);
+  const candidate = summarizePower(current);
+  if (baseline.build === candidate.build)
+    throw new Error('Identify two distinct builds');
+  const reductionPercent =
+    (100 * (baseline.joulesPerMinute - candidate.joulesPerMinute)) /
+    baseline.joulesPerMinute;
+  const titlePercent =
+    (100 * candidate.titleJoulesPerMinute) / candidate.joulesPerMinute;
+  const failures = [];
+  if (reductionPercent < 20) failures.push('reduction');
+  if (titlePercent > 15) failures.push('title');
+  if (baseline.trials.some((t) => !t.cadence))
+    failures.push('baseline.cadence');
+  if (candidate.trials.some((t) => !t.cadence))
+    failures.push('candidate.cadence');
+  for (const key of HIDDEN)
+    if (candidate.trials.some((t) => t.hidden[key] > 0))
+      failures.push('hidden.' + key);
+  return {
+    conditions,
+    baseline,
+    candidate,
+    reductionPercent,
+    titlePercent,
+    failures,
+  };
+}
+
+function runPower(argv) {
+  const { values } = parseArgs({
+    args: argv.filter((arg) => arg !== '--'),
+    options: {
+      baseline: { type: 'string' },
+      candidate: { type: 'string' },
+      check: { type: 'boolean' },
+      help: { type: 'boolean' },
+    },
+  });
+  if (values.help) {
+    process.stdout.write(
+      'pnpm bench:power --baseline original.json --candidate candidate.json [--check]\nCapture format in tooling/bench/fury/README.md\n',
+    );
+    return;
+  }
+  const load = (key) =>
+    JSON.parse(readFileSync(name('--' + key, values[key]), 'utf8'));
+  const a = load('baseline');
+  const b = load('candidate');
+  const result = comparePower(a, b);
+  const dir = benchDirectory(result.conditions.target + '-power');
+  writeBench(dir, 'baseline', a);
+  writeBench(dir, 'candidate', b);
+  writeBench(dir, 'summary', result);
+  process.stdout.write(
+    'Power ' +
+      dir +
+      '\n' +
+      result.reductionPercent.toFixed(2) +
+      '% energy reduction · ' +
+      result.titlePercent.toFixed(2) +
+      '% title share · ' +
+      (result.failures.join(', ') || 'within energy limits') +
+      '\n',
+  );
+  if (values.check && result.failures.length) process.exitCode = 1;
+}
+
+if (import.meta.main) runPower(process.argv.slice(2));

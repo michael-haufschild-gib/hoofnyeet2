@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { launchSample } from '../fury/metrics.mjs';
+import { profileScenario } from '../fury/scenario.mjs';
+
+const LIVE = profileScenario('live');
+const RETRY = profileScenario('death-stop08');
+const DAILY = profileScenario('daily-2026-12-16');
+
+function row(stamp, tick) {
+  return [stamp, stamp + 1, 1, 0, 2, 0, 1, stamp + 5, tick, 0, 1, 0];
+}
+
+function recording(scenario) {
+  const { opening, restart, options, replay, impact, end } = scenario;
+  return {
+    actions: (replay?.inputs ?? []).map(([tick, key]) => [
+      tick,
+      key,
+      (tick * 1000) / 120,
+      0,
+    ]),
+    physical: [],
+    events: [[impact, 'hit', null, 4500]],
+    poses: [[12, 203, 1, 11 / 120, true]],
+    levels: structuredClone([
+      { at: 12, ...opening },
+      ...(restart ? [{ at: 20005, ...restart }] : []),
+    ]),
+    selection: structuredClone(options),
+    marks: {
+      title: 10,
+      start: 11,
+      play: 12,
+      control0Draw: 23,
+      control0Presented: 38,
+      hit: 4500,
+      hitPresented: 4521,
+      end: 20000,
+    },
+    last: end,
+    lost: 0,
+    failures: [],
+    visibility: 'visible',
+    rendered: 3,
+    rows: [
+      row(24, 0),
+      row(202, 12),
+      row(4502, 522),
+      row(4520, 523),
+      row(15072, 1804),
+    ],
+    starts: [],
+    due: [],
+    faults: [],
+    heard: [],
+    pressures: [],
+    resources: [],
+  };
+}
+
+function liveTrace() {
+  const data = recording(LIVE);
+  data.selection.seed = 167890;
+  data.selection.tutorial = true;
+  data.selection.resume = null;
+  data.selection.feats = [];
+  data.actions = [
+    [11, 'L', 199, 0],
+    [521, 'L', 4499, 0],
+  ];
+  data.physical = [
+    [11, 'L', 190, 198, false, 0],
+    [521, 'L', 4490, 4497, false, 0],
+  ];
+  data.due = [
+    [10, 'L', 11, 199, 0, 190],
+    [520, 'L', 521, 4499, 0, 4490],
+  ];
+  data.poses.push([522, 4503, 1, 521 / 120, true]);
+  data.events[0][0] = 521;
+  data.marks.resume = 16000;
+  data.marks.resumePresented = 16025;
+  return data;
+}
+
+function errors(data, scenario = LIVE) {
+  return launchSample(data, scenario, 60, scenario.end).errors;
+}
+
+void test('live proof matches two eligible left kicks and their separate presentations on a new seed', () => {
+  const data = liveTrace();
+  assert.deepEqual(errors(data), []);
+  const report = launchSample(data, LIVE, 60, LIVE.end);
+  assert.deepEqual(report.input.live.eligible, [11, 521]);
+  assert.equal(report.input.live.nextFrameMs.n, 2);
+});
+
+void test('live launch refuses an invisible second pose and a reused first kick', () => {
+  const data = liveTrace();
+  data.poses.pop();
+  assert.ok(errors(data).includes('Missing live kick response'));
+  data.poses.push([522, 4503, 1, 11 / 120, true]);
+  assert.ok(errors(data).includes('Missing live kick response'));
+  data.poses[1][3] = 521 / 120;
+  data.poses[1][4] = false;
+  assert.ok(errors(data).includes('Missing live kick response'));
+});
+
+void test('live launch requires the visible next frame for the second kick and a resumed arena', () => {
+  const data = liveTrace();
+  data.rows.splice(2);
+  data.rendered = 2;
+  delete data.marks.resumePresented;
+  assert.ok(errors(data).includes('Missing live kick response'));
+  assert.ok(errors(data).includes('Missing live resume'));
+});
+
+void test('live launch rejects a correctly wired right button when the driver pressed left twice', () => {
+  const data = liveTrace();
+  data.actions[1][1] = data.physical[1][1] = data.due[1][1] = 'R';
+  assert.ok(errors(data).includes('Missing live kick response'));
+});
+
+void test('a short run and a missing daily selection cannot pass behind the playback override', () => {
+  const data = recording(DAILY);
+  assert.deepEqual(errors(data, DAILY), []);
+  data.selection.seed++;
+  data.last = DAILY.end - 1;
+  assert.ok(errors(data, DAILY).includes('Unexpected launch selection'));
+  assert.ok(errors(data, DAILY).includes('Incomplete scenario'));
+});
+
+void test('a mismatched route and wrong gear fail even when playback injected the expected seed', () => {
+  const data = liveTrace();
+  data.selection.perks = ['fridge'];
+  assert.ok(errors(data).includes('Unexpected launch selection'));
+  delete data.selection.perks;
+  data.levels[0].route = [];
+  assert.ok(errors(data).includes('Unexpected opening state'));
+});
+
+void test('Again keeps the original checkpoint and records one death and one more try', () => {
+  const data = recording(RETRY);
+  Object.assign(data.marks, {
+    death: 20000,
+    again: 20004,
+    control1Presented: 20045,
+  });
+  data.last = 2;
+  const [start, retry] = data.levels;
+  assert.equal(start.stop, 8);
+  assert.equal(retry.checkpoint.tries, start.checkpoint.tries + 1);
+  assert.equal(
+    retry.checkpoint.tally.deaths,
+    start.checkpoint.tally.deaths + 1,
+  );
+  assert.deepEqual(errors(data, RETRY), []);
+  retry.checkpoint.tally.coins++;
+  assert.ok(errors(data, RETRY).includes('Again failed to restore checkpoint'));
+  retry.checkpoint.tally.coins--;
+  data.selection.resume.tally.coins++;
+  assert.ok(errors(data, RETRY).includes('Unexpected launch selection'));
+  delete data.marks.control1Presented;
+  assert.ok(errors(data, RETRY).includes('Missing retry presentation'));
+});
+
+void test('a cancelled New run must return its original checkpoint before Play', () => {
+  const route = profileScenario('resume-stop08');
+  const trace = recording(route);
+  const errors = () => launchSample(trace, route, 60, route.end).errors;
+  trace.recovery = { kind: 'cancel', kept: true, restored: true };
+  trace.marks.cancelled = 11.5;
+  assert.deepEqual(errors(), []);
+  trace.marks.cancelled = 19;
+  assert.deepEqual(errors(), ['Cancellation did not precede launch']);
+  trace.marks.cancelled = 11.5;
+  trace.recovery.kept = false;
+  assert.deepEqual(errors(), ['Recovery changed the checkpoint']);
+});
+
+void test('a missing torso must fail once before its retry reaches the original fight', () => {
+  const route = profileScenario('resume-stop08');
+  const trace = recording(route);
+  const errors = () => launchSample(trace, route, 60, route.end).errors;
+  trace.recovery = { kind: 'retry', blocked: 1, kept: true, restored: true };
+  trace.marks.failed = 14;
+  trace.marks.retry = 19;
+  assert.deepEqual(errors(), []);
+  trace.recovery.blocked = 0;
+  assert.deepEqual(errors(), ['Missing failure or out-of-order retry']);
+  trace.recovery.blocked = 1;
+  trace.marks.retry = 45;
+  assert.deepEqual(errors(), ['Missing failure or out-of-order retry']);
+  trace.marks.retry = 19;
+  trace.recovery.restored = false;
+  assert.deepEqual(errors(), ['Recovery changed the checkpoint']);
+  delete trace.recovery;
+  assert.deepEqual(errors(), ['Launch failed']);
+});

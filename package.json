@@ -29,6 +29,9 @@
     "gates:list": "node tooling/gates/gates.mjs list",
     "kiln": "node tooling/scaffold/package/kiln.mjs",
     "bench": "node tooling/bench/run.mjs",
+    "bench:launch": "node --import tsx tooling/bench/fury/run.mjs launch",
+    "bench:play": "node --import tsx tooling/bench/fury/run.mjs play",
+    "bench:power": "node tooling/bench/fury/power.mjs",
     "optimize:images": "node scripts/optimize-images.mjs",
     "format": "oxfmt",
     "prepare": "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git config core.hooksPath .githooks; fi"

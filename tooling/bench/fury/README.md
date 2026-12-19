@@ -1,0 +1,73 @@
+# Fury launch, play and power measurements
+
+Run commands from the repository root. Keep browser jobs sequential on a shared machine, including other worktrees, end-to-end tests and verification. The player runs on a temporary loopback server with a new Playwright browser context for every pair. It never reads or changes your browser's saves.
+
+## Compare two builds
+
+```sh
+pnpm bench:launch --scenario first,live --screen phone --cache pair --trace
+pnpm bench:launch --scenario resume-stop08,death-stop08 --screen desktop --cache cold
+pnpm bench:play --scenario double-thumb-stop11,resume-stop48 --screen side --trace
+pnpm bench:launch --scenario first --net slow --screen mini --cache cold --trace
+pnpm bench:launch --scenario resume-stop08 --recovery --trace
+pnpm bench:play --scenario tour --screen phone --trace
+```
+
+Use identical options and pinned builds on both sides. Capture at least 30 cold and 30 warm starts per path and reference device for a release comparison. For a repeatable browser trial, set the observed device and power mode and run, for example,
+
+```sh
+pnpm bench:launch --runs 30 --scenario first,live --device lab-mac --power-mode mains --engine chromium --net fast --hz 60 --check
+```
+
+- `first` starts the tutorial and replays a left kick at tick 515. `live` sends two separate presses through the browser, checks Buttercup's pose after each one and resumes from Pause. Touch profiles tap the left lane. Desktop uses the keyboard.
+- `tour` plays seed 11 from the tutorial to the last knockout and verdict on the 24-stop route. Buttercup takes the first perk on each tray and spends SPECIAL as enemies approach. Use `bench:play` for the full run. Each listed stop includes the opening tick, first wave, boss, clear, current gear and fired specials.
+- `--reference <prior folder>/scenarios.json` checks each requested scenario against an earlier run before building. It rejects differences in rules, opening state, save, timing landmarks and scripted inputs. Live trials compare the launch setup. Their physical press times remain observations.
+- `--recovery` runs two extra cold launches with `resume-stop08`. One backs out of New run before continuing. The other blocks the horse torso until the retry prompt. Both must retain the checkpoint, resume and land the recorded hit. See `recovery.json` and the two `recovery-*` results. These tabs run separately from the cache and cadence comparisons. Request interception disables browser caching.
+- The other scenarios take their names from the Fury golden recordings, including `daily-2026-12-16`, `special-777` and `reroll-90210`. The player restores an encoded save, records the title choice, then uses the recorded options and input ticks. `death-stop08` runs through Again and checks the retry checkpoint.
+- Launch defaults to a 10-second sample and both cache states. Play runs through the recording by default, cold. `--seconds` can bound the sample. The first scripted hit and the Again check take precedence. A short run may lack a complete ten-second window.
+- `--cache warm` primes a fresh context with a cold navigation. Each page gets a new audio graph and a reset save. A failed cold start prevents a warm measurement. The report counts that absence.
+- Screens are `mini` (320 × 568), `phone` (390 × 844), `side` (844 × 390), `tablet` (768 × 1024) and `desktop` (1280 × 720). Touch uses a 2× pixel ratio, desktop 1×. `--hz` supplies the expected cadence for analysis. It cannot change the display.
+- Chromium supports `--net fast` (20 Mbit/s, 60 ms), `--net slow` (5 Mbit/s, 150 ms) and `--cpu` slowdown. Both network profiles use a 2 Mbit/s uplink. macOS Chromium can request `--graphics metal`. Firefox and WebKit use the default graphics path and local network.
+
+## Read a run
+
+Each command prints a fresh directory under `output/bench-fury`. Keep the run directory with the revision under review. A dirty checkout needs its patch for reproduction.
+
+| File                            | What to compare                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `environment.json`              | Revision, dirty tree, host, browser, rules, command settings and simulated viewport                       |
+| `build.json`                    | Untouched shipping files and separately instrumented files, in bytes and gzip transfer sizes              |
+| `scenarios.json`                | Saves, input logs, first reachable target and reference impact and boss ticks                             |
+| `<scenario>-<run>-<cache>.json` | Milestones, input delivery, frame distributions, music clock, memory, resources and errors                |
+| `*.trace.json`                  | With `--trace`, raw resources, timing rows, actions, poses and mixer observations                         |
+| `summary.json`                  | Separate distributions by path and cache state with requested samples, failures, gaps and exceeded limits |
+
+The two temporary build trees are removed after the job. Only the instrumented build gets measurement hooks. `album` reports cumulative responses by milestone. Check `inFlight` before interpreting a small number. `body` counts completed uncached payloads. `transferSize` includes the browser's header estimate. `cachedBody` tracks reuse. `shippingBody` substitutes the matching release file's encoded size. Changed chunk hashes require a unique match by role. Ambiguous matches stay unknown. Decode, upload and first use have separate counts.
+
+Each result's `dependencies` table names the release file and its raw and compressed sizes. It records when each file was first requested, decoded, uploaded and read or played. A backdrop might have `1.pick` for its request and `2.intro` for its first draw request. A null stage means that event was unobserved. The per-file table counts distinct files. Use `entries` for requests, cache hits and actual network bytes.
+
+Times use milliseconds since navigation unless labeled as durations. A draw ends at submission and the next animation callback provides the presentation estimate. Each trace row gives callback time, work start, simulation, governor, scene, submission and remaining work durations, work end, sim tick, run index, quality tier and uninterrupted segment. Keep startup, active play, pause and retry boundaries separate. Use `physical`, `due`, `actions` and `poses` to follow a press from dispatch to a visible kick. Recorded actions check deterministic delivery. Only `live` exercises physical browser input timing.
+
+Audio onset combines scheduling, mixer and output latency estimates. Measuring acoustic delay or audible gaps needs a recording. Memory peaks reflect tracked game resources. Browser and driver allocations can add overhead. Compare work counts, bytes, pressures and equivalent frames alongside timings on a shared host. Headless results cannot qualify actual display, battery, thermal or touch performance.
+
+Launch errors and absent trials fail the command. `--check` also fails incomplete evidence and exceeded limits. Check individual samples even when a p95 passes. Missing and failed trials stay visible in their own group.
+
+## Compare energy on a device
+
+```sh
+pnpm bench:power --baseline old.json --candidate new.json --check
+```
+
+Supply two measured JSON files. Use distinct build IDs, identical device controls, the same input log, and three trials per build with unique IDs. Disable profiling. Use an external meter or the device energy counter. Capture a static screen and a settled title separately. Record 20 one-minute gameplay bins and a hidden interval for each trial.
+
+| Object                   | Required fields                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capture                  | `version` 1, `profiling` false, `hz` 60, `build`, `target`, `device`, `runtime`, `source`, `powerMode`, `log`, `network`, `startThermal`, `brightnessPercent`, `volumePercent`, `trials` |
+| Trial                    | `id`, `staticScreen`, `settledTitle`, `minutes`, `hidden`                                                                                                                                |
+| Static or title interval | `seconds`, `joules`                                                                                                                                                                      |
+| Minute                   | `joules`, `frames`, `missed`, `cpuPercent`, `gpuPercent`, `temperatureC`, boolean `throttled`                                                                                            |
+| Hidden interval          | `seconds`, `frames`, `audio`, `requests`                                                                                                                                                 |
+
+Targets are `web`, `desktop`, `ios`, `android` and `roblox`. Sources are `external-meter` and `energy-counter`. Hidden activity uses integer counts. Preserve the original meter recordings with the exported inputs.
+
+The comparison subtracts each trial's static joules per minute before taking the median across trials. The energy target is a reduction of at least 20%. Settled title should consume at most 15% of active energy above static. Check `belowStatic` for measurement noise. Both builds must sustain cadence with less than 1% missed frames. Each minute must account for 3,600 frame opportunities within 1%. Candidate hidden activity must be zero. The command saves both inputs and a per-minute summary alongside every individual failure.

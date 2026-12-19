@@ -59,6 +59,17 @@ async function withScaffoldRepo(check) {
         '/** An empty core for the scaffold fixture. */\nexport {};\n',
       );
       plant(dir, 'packages/testkit/src/index.ts', contractOnly());
+      // The benchmark is part of tooling. Its imports must resolve even with
+      // the empty core, which cannot build Fury or run its scenarios.
+      for (const file of [
+        'games/fury/src/save/save.ts',
+        'games/fury/src/sim/combat/kick.ts',
+        'games/fury/src/sim/def.ts',
+        'games/fury/tests/support/fury-bot.ts',
+      ]) {
+        assert.equal(existsSync(join(repoRoot, file)), true, file);
+        plant(dir, file, 'export {};\n');
+      }
     },
   );
   try {

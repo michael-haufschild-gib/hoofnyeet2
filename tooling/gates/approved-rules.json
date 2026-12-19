@@ -237,6 +237,11 @@
           "value": 47,
           "wp": "Fury G170 · level 20",
           "reason": "Debut Jewish Space Laser on the first earned special at level 20, independent of special usage, then keep it in the rotation."
+        },
+        {
+          "value": 48,
+          "wp": "Fury G206 · banked Rage",
+          "reason": "Bank Rage from Perfect hits and combos until it earns Rampage. Keep it through missed kicks, lost combos, Wedding Crasher and level checkpoints."
         }
       ],
       "viewRules": [

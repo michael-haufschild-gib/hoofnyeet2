@@ -1,9 +1,7 @@
 import type {
   AheadCue,
-  CueRule,
   CueTable,
   Duck,
-  Priority,
 } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { PonyCue } from '../rigs/pony-keys';
@@ -18,32 +16,8 @@ import type {
   FuryState,
 } from '../sim/types/types';
 import { type BossActor, hasAct } from '../sim/content/bosses';
-import type { FURY_SOUNDS } from './ids';
-import { ENTRANCE_SOUNDS } from './entrances';
-
-/** One effect the brawl can play. */
-export type FurySfx = (typeof FURY_SOUNDS)[number];
-
-/** A playback rate, or the range a cue draws one from. */
-type Rate = number | readonly [number, number];
-
-/** What a named cue may add to its sound, level, pitch and rank. */
-type Extra = Pick<
-  CueRule<FuryState, void, FurySfx>,
-  'duck' | 'hapticMs' | 'gapMs' | 'max'
->;
-
-/** A named cue: `sound` at `gain` on the effects bus, its pitch `rate` (or a range drawn from), ranked `priority`. */
-function sfx<Ev = void>(
-  sound: FurySfx,
-  gain: number,
-  rate: Rate = 1,
-  priority: Priority = 1,
-  extra: Extra = {},
-): CueRule<FuryState, Ev, FurySfx> {
-  const range = typeof rate === 'number' ? ([rate, rate] as const) : rate;
-  return { sound, gain, rate: range, priority, ...extra };
-}
+import { sfx, type FurySfx, type EffectMix } from './sfx';
+import { ENTRANCE_SOUNDS, OVERTURE_CUES } from './entrances';
 
 /** Every big hit dips the music as deep and as long as the others. */
 const BIG: Duck = 'big';
@@ -53,11 +27,12 @@ const KILL_PITCH = [0.85, 1.25] as const;
 
 // A pack landing together has one attack. Retrigger on the next impact,
 // fading only the oldest tail so a fresh kick still fits on the effects bus.
-const IMPACT: Extra = { max: 2, gapMs: 34 };
-const RATTLE: Extra = { max: 1, gapMs: 42 };
+const IMPACT: EffectMix = { max: 2, gapMs: 34 };
+const RATTLE: EffectMix = { max: 1, gapMs: 42 };
 
 /** What the views sound: each cue a sound at its level, pitch and rank, and the buzz some carry. */
 const NAMED = {
+  ...OVERTURE_CUES,
   whiff: sfx('flap', 0.6, [1.18, 1.32], 1, { max: 2 }),
   'kick-good': sfx('kick', 0.7, [0.87, 0.97], 2, { hapticMs: 8, max: 2 }),
   'kick-perfect': sfx('kick', 1, [1.06, 1.18], 2, { hapticMs: 14, max: 2 }),
@@ -241,7 +216,7 @@ export function ponyCue(name: string): FuryCue | null {
 }
 
 type CueSheet = readonly (readonly [at: number, cue: FuryCue])[];
-const SCORE: Partial<Record<BossActor, CueSheet>> = ENTRANCE_SOUNDS;
+const SCORE: Readonly<Record<BossActor, CueSheet>> = ENTRANCE_SOUNDS;
 
 /** Plan what the weapon does during its first three beats. An interrupted act stops sounding. */
 function scoreEntrance(
@@ -249,12 +224,14 @@ function scoreEntrance(
   e: DeepReadonly<Enemy>,
   from: number,
   to: number,
+  guest: boolean,
 ) {
   const path = e.path;
   if (path.type !== 'arc' || e.count !== 0 || !hasAct(e.actor)) return;
   const sheet = SCORE[e.actor];
-  if (!sheet) return;
   for (const [portion, cue] of sheet) {
+    // The opening arcs overlap. Keep the guest's windup and leave the impact to the host.
+    if (guest && portion >= 0.39) break;
     const atS = path.at + path.span * portion;
     if (atS > from && atS <= to)
       due.push({ cue, atS, key: `entrance:${e.uid}:${portion}` });
@@ -288,8 +265,12 @@ function arrivals(
   toS: number,
 ): readonly AheadCue<FuryCue>[] {
   const due: AheadCue<FuryCue>[] = [];
+  let lead = true;
   for (const e of s.enemies) {
-    if (e.kind === 'boss') scoreEntrance(due, e, fromS, toS);
+    if (e.kind === 'boss') {
+      scoreEntrance(due, e, fromS, toS, !lead);
+      lead = false;
+    }
     if (!ARRIVING.has(e.kind)) continue;
     const atS = strikeBeat(s, e);
     if (atS !== null && atS > fromS && atS <= toS)

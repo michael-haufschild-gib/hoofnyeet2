@@ -114,6 +114,8 @@ function mince(spray: Debris, art: FuryArt, bite: number, dir: number) {
 
 /** The mill catches a second sheep clinging to the first. Both feed the same live barrel. */
 export class Grinder {
+  readonly mill: Container;
+  private turns = 0;
   private readonly rollers: Rollers;
   private readonly lunch = new Container({ label: 'lunch' });
   private readonly first: Player;
@@ -123,6 +125,7 @@ export class Grinder {
   constructor(rig: Container, art: FuryArt) {
     const mill = rig.getChildByLabel('mill');
     if (!mill) throw new Error('Combine needs its rollers');
+    this.mill = mill;
     this.rollers = new Rollers(mill, art);
     mill.addChild(this.lunch);
     this.second = supper(this.lunch, art, 'seconds');
@@ -144,11 +147,18 @@ export class Grinder {
 
   /** The rollers keep turning through the fight. @hot */
   update(p: number, seconds: number) {
-    this.rollers.turn(seconds * 4.4, ease.smoothstep((p - 0.44) / 0.04));
+    this.turns = seconds * 4.4;
+    this.rollers.turn(this.turns, ease.smoothstep((p - 0.44) / 0.04));
     this.lunch.visible = p < 1;
     if (!this.lunch.visible) return;
     gulp(this.first, (p - 0.285) / 0.213, 0.9, 0);
     gulp(this.second, (p - 0.411) / 0.294, 0.83, 57);
     this.spray.update(p, -74, 0);
+  }
+
+  /** Reverse out of the exact last tooth pose, even on a kill before the first egg. @hot */
+  reverse(age: number) {
+    this.lunch.visible = false;
+    this.rollers.turn(this.turns - age * (2.5 + 9 * age), 1);
   }
 }

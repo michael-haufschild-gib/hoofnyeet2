@@ -5,7 +5,8 @@ import { pictureOf, stuntProp } from '../../gear/acts';
 /** Four loose sheep legs carry one link from the Combine into the Crematorium. */
 export class RunningLink {
   readonly view = new Container({ label: 'runaway sausage' });
-  private readonly hoof: Sprite[] = [];
+  readonly hoof: Sprite[] = [];
+  readonly casing = new Container({ label: 'casing' });
 
   constructor(art: FuryArt) {
     for (let i = 0; i < 4; i++) {
@@ -16,7 +17,8 @@ export class RunningLink {
     }
     const meat = pictureOf(art.stunt('link'), 109);
     meat.rotation = 0.74;
-    this.view.addChild(meat);
+    this.casing.addChild(meat);
+    this.view.addChild(this.casing);
   }
 
   /** The caller supplies carriage, squash and lift. A leap tucks all four feet back. @hot */

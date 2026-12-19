@@ -18,6 +18,44 @@ export const FROSTBITE: HeadlinerPlan = {
   feed: ['tag', -14, 62],
   flank: ['blade', -105, 1],
   period: 1.32,
+  entrance: [
+    {
+      kind: 'drawOrder',
+      keys: [
+        { t: 0, v: ['blade', 'foot', 'tag', 'monocle', 'ice', 'bite'] },
+        { t: 0.502, v: ['foot', 'tag', 'monocle', 'ice', 'blade', 'bite'] },
+        { t: 0.858, v: ['blade', 'foot', 'tag', 'monocle', 'ice', 'bite'] },
+      ],
+    },
+    hinge(
+      'blade',
+      [0, -0.05],
+      [0.325, 0.17, HEAVE],
+      [0.503, -0.08],
+      [0.632, 0.04],
+      [0.734, 0],
+    ),
+    across(
+      'blade',
+      [0, 0],
+      [0.324, 20, HEAVE],
+      [0.508, -23],
+      [0.684, 6],
+      [0.781, 0],
+    ),
+    heave('blade', [0, 0], [0.352, -10, HEAVE], [0.502, 3], [0.688, 0]),
+    hinge('foot', [0, -0.1], [0.31, 0.17], [0.542, -0.16], [0.735, 0]),
+    heave(
+      'monocle',
+      [0, 6],
+      [0.431, -17, HEAVE],
+      [0.537, 18],
+      [0.64, -8],
+      [0.749, 0],
+    ),
+    hinge('tag', [0, -0.6], [0.37, 0.4], [0.527, -0.46], [0.719, 0]),
+    hinge('ice', [0, 0.16], [0.412, -0.07], [0.525, 0.28], [0.694, 0]),
+  ],
   idle: [
     hinge('tag', [0, -0.2], [0.44, 0.17], [0.76, -0.26], [1, -0.2]),
     hinge(

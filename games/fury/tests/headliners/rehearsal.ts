@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import type { ActorId } from '../../src/sim/content/roster';
+import { PARTS } from '../../src/view/players/directory';
+import { costumePath, stopArt } from '../../src/view/players/program';
+import type { TestContext } from 'node:test';
+import { checkpointOf } from '../../src/sim/fresh';
+import {
+  bossAt,
+  WAVES,
+  standardRoute,
+  plusOneAt,
+} from '../../src/sim/content/realms';
+import { createFury } from '../../src/sim/sim';
+import { FuryArt } from '../../src/view/art';
+import { Headliner } from '../../src/view/headliners/headliner';
+import { CastMember } from '../../src/view/players/member';
+import { stepOnce } from '../support/fury-bot';
+import { shaderCanvas } from '../support/shader-canvas';
+
+/** Look up a moving bone, including the ones inside a captive's rig. */
+export function findPerformer(body: Headliner['view'], name: string) {
+  const part = body.getChildByLabel(name, true);
+  if (!part) throw new Error('Missing ' + name + ' on ' + body.label);
+  return part;
+}
+
+function booking(
+  t: TestContext,
+  art: FuryArt,
+  stop: number,
+  seed: number,
+  span: number,
+) {
+  const resume = { ...checkpointOf(createFury({ seed })), stop };
+  const s = createFury({ seed, resume });
+  s.phase = 'wave';
+  s.wave = WAVES - 1;
+  const actor = bossAt(s.route, stop).actor;
+  for (let i = 0; i < 150; i++) {
+    stepOnce(s);
+    if (s.enemies.some((a) => a.kind === 'boss' && a.actor === actor)) break;
+  }
+  const e = s.enemies.find((a) => a.kind === 'boss' && a.actor === actor);
+  if (!e || e.path.type !== 'arc')
+    throw new Error('Missing entrance for ' + actor);
+  const ticket = new CastMember(art, s, e, false);
+  const player = ticket.player;
+  if (!(player instanceof Headliner))
+    throw new Error('Missing puppet ' + actor);
+  const body = ticket.sprite,
+    arc = e.path;
+  const play = (p: number) => ticket.place(s, e, arc.at + arc.span * p, span);
+  t.after(() => {
+    if (!body.destroyed) player.dispose();
+    ticket.shadow.destroy({ context: true });
+  });
+  return { s, e, player, body, play, arc };
+}
+
+/** Place each real actor on its own release arc with the same art and canvas. */
+export function rehearseOpening(t: TestContext) {
+  shaderCanvas(t);
+  const art = new FuryArt();
+  t.after(() => art.dispose());
+  return (stop: number, seed: number, span: number) =>
+    booking(t, art, stop, seed, span);
+}
+
+type Billing = readonly [ActorId, number, string, ActorId, string, string];
+
+/** A victim's page must be in every pack where the attacker can perform, including encores. */
+export function packedVictims(
+  acts: readonly Billing[],
+  start: number,
+  limit: number,
+) {
+  const route = standardRoute();
+  const seen = new Set<ActorId>();
+  for (let stop = start; stop < limit; stop++) {
+    const packed = stopArt(route, stop);
+    for (const boss of [bossAt(route, stop), plusOneAt(route, stop)]) {
+      const row = acts.find(([name]) => name === boss?.actor);
+      if (!row) continue;
+      const part = PARTS.get(row[3]);
+      if (!part) throw new Error('Missing costume ' + row[3]);
+      assert.equal(
+        packed.has(costumePath(part.page)),
+        true,
+        row[0] + ' at stop ' + stop,
+      );
+      seen.add(row[0]);
+    }
+  }
+  return seen;
+}

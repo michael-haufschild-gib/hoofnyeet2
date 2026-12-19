@@ -1,9 +1,158 @@
-/** Each cue falls on a fraction of the opening clip, across all of the tour’s tempos. */
+import { sfx } from './sfx';
+
+/** Short attacks with enough space for the next hoof and each boss's first real round. */
+export const OVERTURE_CUES = {
+  'paper-kiss': sfx('paper-kiss', 0.84, 1.07, 2),
+  'jaw-snap': sfx('jaw-snap', 0.88, 0.94, 2),
+  'key-crash': sfx('key-crash', 0.81, 1.02, 2),
+  sickle: sfx('sickle', 0.89, 0.98, 2),
+  'udder-zap': sfx('udder-zap', 0.8, 1.06, 2),
+  'suck-it': sfx('suck-it', 0.72, 1.06, 2),
+  'bowl-brush': sfx('bowl-brush', 0.7, 1.09, 2),
+  'bell-hammer': sfx('bell-hammer', 0.91, 1.06, 2),
+  'pan-seared': sfx('pan-seared', 0.74, 0.96, 2),
+  unminced: sfx('unminced', 0.89, 1, 2),
+  'royal-flush': sfx('royal-flush', 0.85, 1.13, 2),
+  'gobble-shot': sfx('gobble-shot', 0.72, 1.08, 2),
+  'truffle-snort': sfx('truffle-snort', 0.8, 1.14, 2),
+  'bleat-diva': sfx('bleat-diva', 0.84, 1.2, 2),
+  'holy-shit': sfx('holy-shit', 0.7, 1.24, 2),
+  'bum-bells': sfx('bum-bells', 0.74, 1.04, 2),
+  'sunny-side': sfx('sunny-side', 0.82, 1.07, 2),
+  'last-crack': sfx('last-crack', 0.94, 1.2, 2),
+  'catch-link': sfx('splat', 0.84, 0.87, 2),
+  'leg-it': sfx('sausage-march', 0.84, 1.35, 2),
+  pucker: sfx('tissue-stretch', 0.63, 0.93, 2),
+  'pie-bomb': sfx('explosion', 0.73, 1.15, 2),
+  mincer: sfx('wringer', 0.7, 1.3, 2),
+  'sweet-tooth': sfx('tooth-plink', 0.8, 1.05, 2),
+  'crunch-bones': sfx('boneclatter', 0.76, 1.25, 2),
+  'order-up': sfx('teethchomp', 0.87, 1.04, 2),
+  broiler: sfx('gore-ignite', 0.76, 1.15, 2),
+  'organ-pump': sfx('organ-windup', 0.66, 1.15, 2),
+  receipt: sfx('receipt-rip', 0.8, 1.2, 2),
+};
+
+/** Each cue falls on a fraction of the three-beat entrance, across all tempos. */
 export const ENTRANCE_SOUNDS = {
   baler: [
     [0.095, 'chipper'],
     [0.23, 'sheep-bleat'],
     [0.454, 'chipper-squish'],
     [0.664, 'chipper-wet'],
+  ],
+  jaws: [
+    [0.34, 'pucker'],
+    [0.51, 'jaw-snap'],
+  ],
+  piano: [[0.542, 'key-crash']],
+  officeGoose: [
+    [0.28, 'receipt'],
+    [0.534, 'gavel'],
+  ],
+  mothership: [[0.327, 'udder-zap']],
+  reaper: [
+    [0.515, 'sickle'],
+    [0.705, 'proc-ghostly'],
+  ],
+  lobster: [
+    [0.346, 'royal-flush'],
+    [0.59, 'chipper-squish'],
+  ],
+  turkey: [
+    [0.259, 'gobble-shot'],
+    [0.493, 'suck-it'],
+  ],
+  boar: [
+    [0.32, 'truffle-snort'],
+    [0.589, 'crunch-bones'],
+  ],
+  diva: [
+    [0.3, 'bleat-diva'],
+    [0.563, 'reaped-shave'],
+  ],
+  appendix: [
+    [0.3, 'bowl-brush'],
+    [0.53, 'holy-shit'],
+  ],
+  cuckoo: [
+    [0.47, 'bell-hammer'],
+    [0.6, 'bell-hammer'],
+  ],
+  sun: [
+    [0.311, 'last-crack'],
+    [0.516, 'sunny-side'],
+  ],
+  organCart: [
+    [0.3, 'organ-pump'],
+    [0.504, 'chipper-wet'],
+  ],
+  floss: [
+    [0.3, 'reaped-shave'],
+    [0.48, 'sweet-tooth'],
+  ],
+  popcorn: [
+    [0.335, 'vortex-suck'],
+    [0.51, 'sun-bone'],
+  ],
+  frostbite: [
+    [0.29, 'goose-honk'],
+    [0.508, 'crunch-bones'],
+  ],
+  blender: [
+    [0.31, 'mincer'],
+    [0.535, 'zap'],
+  ],
+  toasterBoss: [
+    [0.426, 'bell-hammer'],
+    [0.6, 'pan-seared'],
+  ],
+  shitbeard: [
+    [0.32, 'proc-salvage'],
+    [0.504, 'pie-bomb'],
+  ],
+  maitre: [[0.49, 'order-up']],
+  widow: [[0.49, 'broiler']],
+  dove: [
+    [0.418, 'proc-flush'],
+    [0.56, 'proc-ghostly'],
+  ],
+  rites: [
+    [0.47, 'crunch-bones'],
+    [0.59, 'gavel'],
+  ],
+  blueSun: [
+    [0.5, 'last-crack'],
+    [0.585, 'encore-glass'],
+  ],
+  rent: [[0.502, 'sweet-tooth']],
+  sugar: [
+    [0.31, 'mincer'],
+    [0.512, 'sheep-bleat'],
+  ],
+  claw: [[0.536, 'chipper-land']],
+  postmaster: [
+    [0.31, 'receipt'],
+    [0.492, 'paper-kiss'],
+  ],
+  ray: [[0.514, 'laser-burn']],
+  exorcyst: [
+    [0.443, 'suck-it'],
+    [0.611, 'sweet-tooth'],
+  ],
+  codfish: [[0.509, 'chipper-wet']],
+  chef: [[0.49, 'pan-seared']],
+  granny: [[0.504, 'jaw-snap']],
+  forceps: [
+    [0.503, 'crunch-bones'],
+    [0.634, 'bum-bells'],
+  ],
+  sphincter: [
+    [0.335, 'pucker'],
+    [0.534, 'pie-bomb'],
+  ],
+  brenda: [
+    [0.515, 'chipper-squish'],
+    [0.703, 'gavel'],
   ],
 } as const;

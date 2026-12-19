@@ -2,16 +2,23 @@ import { ease } from '../../../../../packages/core/src/index';
 import { actorDef } from '../../sim/content/roster';
 import type { FuryEvent } from '../../sim/types/types';
 import type { Show } from '../show';
+import { regurgitate } from '../openers/reverse/serving';
 import type { Headliner } from './headliner';
 
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 const PARTING = 0.155;
 
-/** Send the nearest part through the glass. The others keep the angle at which the joint gave way. */
+function fragmentSide(ev: Knockout, x: number) {
+  if (ev.actor === 'baler' || Math.abs(x) <= 30) return ev.side;
+  return x < 0 ? -1 : 1;
+}
+
+/** Throw the nearest part through the glass unless a returning act needs the middle of the track. */
 function breakUp(show: Show, actor: Headliner, ev: Knockout) {
   const { x, y, pivot, scale } = actor.view;
   const parts = actor.parts();
   const blood = actorDef(ev.actor).blood;
+  const nearest = actor.chute ? -1 : parts.length - 1;
   let index = 0;
   for (const part of parts) {
     if (part.texture === show.stage.scenery.live?.racket?.kept) {
@@ -27,8 +34,8 @@ function breakUp(show: Show, actor: Headliner, ev: Knockout) {
       struck: true,
       blood,
     };
-    const exit = index === parts.length - 1 ? 'lens' : 'fling';
-    const side = part.x < -30 ? -1 : part.x > 30 ? 1 : ev.side;
+    const exit = index === nearest ? 'lens' : 'fling';
+    const side = fragmentSide(ev, part.x);
     show.gore.corpse(remains, exit, side, 0.54 + (index % 4) * 0.19);
     index++;
   }
@@ -50,6 +57,11 @@ export function curtainCall(show: Show, ev: Knockout, time: number) {
   const returned = ev.cause === 'return';
   const hit = ev.backfire ? 'backfire' : returned ? 'return' : 'hoof';
   actor.hit(time, hit);
+  const mill = actor.chute;
+  if (mill)
+    return regurgitate(show, actor, mill, ev.side, time, () =>
+      breakUp(show, actor, ev),
+    );
   const held = show.stage.scenery.live?.finish(
     ev.actor,
     view,

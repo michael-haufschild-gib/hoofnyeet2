@@ -14,6 +14,7 @@ import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
 import { Grinder } from '../openers/grinder';
+import { openingAct } from '../openers/playbill';
 import { SunDisc } from '../fx/sun';
 import { Player } from '../players/player';
 import { HeadlinerPerformance, type HeadlinerHit } from './performance';
@@ -134,7 +135,7 @@ export class Headliner {
   private readonly disc: SunDisc | null;
   private readonly child: SunDisc | null;
   private readonly gullet: Gullet | null;
-  private readonly grinder: Grinder | null;
+  private readonly opening;
   private readonly scale: number;
   private cold = 0;
 
@@ -150,8 +151,7 @@ export class Headliner {
     const scope = createScope('headliner');
     this.puppet = new RigView(rig, (frame) => cel(parts, frame), scope);
     this.puppet.skin(skin);
-    this.grinder =
-      actor === 'baler' ? new Grinder(this.puppet.view, art) : null;
+    this.opening = openingAct(actor, this.puppet.view, art);
     this.view.once('destroyed', () => scope.dispose());
     this.mother = actor === 'brenda';
     this.disc = isSolarBoss(actor) ? new SunDisc() : null;
@@ -190,6 +190,11 @@ export class Headliner {
   /** Progress of the first three beats. */
   get entrance() {
     return this.performance.entrance;
+  }
+
+  /** The Combine's feed slot follows both recoil and its mirrored pose. */
+  get chute() {
+    return this.opening instanceof Grinder ? this.opening.mill : null;
   }
 
   /** The loaded shot’s centre. */
@@ -232,7 +237,7 @@ export class Headliner {
     this.performance.update(s, e, time);
     this.cold = s.stop >= SUN_LAP ? 1 : 0;
     this.draw(time);
-    this.grinder?.update(this.entrance, time - e.born);
+    this.opening.update(this.entrance, time - e.born);
     const loaded = this.performance.loaded;
     this.shot.visible = loaded > 0;
     if (!this.shot.visible) return;
@@ -244,9 +249,10 @@ export class Headliner {
   }
 
   /** Carry a detached death pose through the hit before flinging its parts. */
-  finish(time: number) {
+  finish(time: number, age = 0) {
     this.performance.finish(time);
-    this.grinder?.update(1, time);
+    if (this.opening instanceof Grinder) this.opening.reverse(age);
+    else this.opening.update(1, time);
     this.shot.visible = false;
     this.draw(time);
   }

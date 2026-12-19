@@ -5,6 +5,7 @@
  */
 
 import {
+  anchorGain,
   type Ducking,
   type Mixer,
   type MixBuffer,
@@ -56,6 +57,8 @@ const RESEEK_FADE_S = 0.02;
 /** A track change fades the old track with this time constant, and stops it this long after. */
 const TRACK_FADE_TC = 0.08;
 const TRACK_STOP_S = 0.5;
+const TAIL_S = 6 * TRACK_FADE_TC;
+const TAIL_GAIN = Math.exp(-6);
 /** A voice's key stays held this long after its start, so a cue planned twice plays once. */
 const KEEP_S = 2;
 
@@ -66,6 +69,8 @@ export class Applier<Sound extends string = string> {
   private readonly buffers: (sound: Sound) => MixBuffer | null;
   private readonly caps: Readonly<Record<Bus, number>>;
   private readonly voices = new Map<string, Voice>();
+  // A menu can wake a paused graph after Again has already released a track's key.
+  private readonly releasing = new Map<Voice, number>();
   private track: Voice | null = null;
 
   /**
@@ -124,7 +129,11 @@ export class Applier<Sound extends string = string> {
   reseek(plan: VoicePlan<Sound>): VoiceOutcome {
     const current = this.track;
     if (current === null) return this.begin(plan, 'music', 'cut');
-    this.fade(current, this.context.currentTime, RESEEK_FADE_S);
+    if (current.startS > this.context.currentTime) {
+      this.drop(current.plan.key, current);
+      return this.begin(plan, 'music', 'cut');
+    }
+    this.fade(current, RESEEK_FADE_S);
     this.track = null;
     return this.begin(plan, 'music', 'fade');
   }
@@ -150,20 +159,24 @@ export class Applier<Sound extends string = string> {
   }
 
   /**
-   * Stops everything (Again, quitting): voices fade over 5 ms, the track as
-   * on a change, the music duck lets go; every key is forgotten.
+   * Forget every key and release the music duck. Pause gives the track
+   * the same short release as a hit. A graph already suspended at zero
+   * can retire even the tails before a menu wakes it.
    */
-  stop(): void {
-    const now = this.context.currentTime;
+  stop(mode: 'change' | 'pause' | 'silent' = 'change'): void {
     const ducked = this.ducks().length > 0;
-    for (const [key, voice] of this.voices) {
-      if (voice.startS > now) this.drop(key, voice);
-      else if (voice === this.track) this.fadeTrack(voice);
-      else if (voice.life === 'live') this.fade(voice, now, STEAL_FADE_S);
-    }
+    if (mode === 'silent') this.retireSilent();
+    else this.releaseAll(mode);
     this.voices.clear();
     this.track = null;
     if (ducked) this.mixer.duck([]);
+  }
+
+  /** A closed context will never reach the remaining sources' scheduled ends. */
+  disconnect(): void {
+    for (const voice of this.releasing.keys()) this.ended(voice, undefined);
+    for (const voice of this.voices.values()) this.ended(voice, undefined);
+    this.voices.clear();
   }
 
   /** Voices live on `bus`, sounding or scheduled. */
@@ -192,11 +205,8 @@ export class Applier<Sound extends string = string> {
     if (this.gapped(plan, startS)) return 'gap';
     if (!this.room(plan)) return 'capped';
     const source = this.source(plan, buffer);
-    const gain = this.context.createGain();
-    if (entry === 'fade') {
-      gain.gain.setValueAtTime(0, startS);
-      gain.gain.linearRampToValueAtTime(plan.gain, startS + RESEEK_FADE_S);
-    } else gain.gain.value = plan.gain;
+    const offset = this.offset(plan, startS);
+    const gain = this.voiceGain(plan, entry, startS, offset);
     source.connect(gain);
     gain.connect(this.mixer.input(plan.bus));
     const voice: Voice = { plan, origin, source, gain, startS, life: 'live' };
@@ -204,11 +214,29 @@ export class Applier<Sound extends string = string> {
     // while playing, and a whole decoded track can outlive the fade here.
     source.onended = () =>
       this.ended(voice, origin === 'music' ? plan.key : undefined);
-    source.start(startS, this.offset(plan, startS));
+    source.start(startS, offset);
     this.voices.set(plan.key, voice);
     if (origin === 'music') this.track = voice;
     if (plan.duck !== undefined) this.mixer.duck(this.ducks());
     return startS > now ? 'scheduled' : 'started';
+  }
+
+  private voiceGain(
+    plan: VoicePlan,
+    entry: Entry,
+    startS: number,
+    offset: number,
+  ) {
+    const gain = this.context.createGain();
+    // Resuming in the middle of a wave needs a splice. Leave fresh attacks intact.
+    const joins =
+      plan.bus === 'music' && plan.loop !== undefined && offset > plan.loop[0];
+    if (entry === 'fade' || joins) {
+      const ramp = entry === 'fade' ? RESEEK_FADE_S : STEAL_FADE_S;
+      gain.gain.setValueAtTime(0, startS);
+      gain.gain.linearRampToValueAtTime(plan.gain, startS + ramp);
+    } else gain.gain.value = plan.gain;
+    return gain;
   }
 
   private source(plan: VoicePlan<Sound>, buffer: MixBuffer): MixSource {
@@ -293,16 +321,16 @@ export class Applier<Sound extends string = string> {
   private steal(voice: Voice): void {
     const now = this.context.currentTime;
     if (voice.startS > now) this.drop(voice.plan.key, voice);
-    else this.fade(voice, now, STEAL_FADE_S);
+    else this.fade(voice, STEAL_FADE_S);
   }
 
-  /** Fades a voice out linearly from `now` over `overS` and stops it there. */
-  private fade(voice: Voice, now: number, overS: number): void {
+  /** A crowded stop can span render quanta. Give each release its own full interval. */
+  private fade(voice: Voice, overS: number): void {
     const param = voice.gain.gain;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(param.value, now);
-    param.linearRampToValueAtTime(0, now + overS);
-    voice.source.stop(now + overS);
+    anchorGain(param, this.context.currentTime);
+    const end = this.context.currentTime + overS;
+    voice.source.stop(this.mixer.release(param, end));
+    this.releasing.set(voice, end);
     voice.life = 'done';
   }
 
@@ -313,17 +341,26 @@ export class Applier<Sound extends string = string> {
       return;
     }
     const param = voice.gain.gain;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(param.value, now);
+    const level = anchorGain(param, now);
     param.setTargetAtTime(0, now, TRACK_FADE_TC);
-    voice.source.stop(now + TRACK_STOP_S);
+    // The exponential approaches silence but never reaches it. Finish the last 20 ms at zero.
+    param.setValueAtTime(level * TAIL_GAIN, now + TAIL_S);
+    voice.source.stop(this.mixer.release(param, now + TRACK_STOP_S));
+    this.releasing.set(voice, now + TRACK_STOP_S);
     voice.life = 'done';
     if (this.track === voice) this.track = null;
   }
 
   /** Stops a voice that has not started, disconnects it and forgets its key, taking back its duck alone. */
   private drop(key: string, voice: Voice): void {
-    voice.source.stop(this.context.currentTime);
+    // A render quantum may have passed since the caller selected this voice.
+    const now = this.context.currentTime;
+    if (voice.startS <= now) {
+      this.fade(voice, STEAL_FADE_S);
+      if (this.track === voice) this.track = null;
+      return;
+    }
+    voice.source.stop(now);
     this.ended(voice, key);
     if (voice.plan.duck !== undefined) this.mixer.duck(this.ducks());
   }
@@ -339,7 +376,37 @@ export class Applier<Sound extends string = string> {
     return ducks;
   }
 
+  private releaseAll(mode: 'change' | 'pause') {
+    const now = this.context.currentTime;
+    if (mode === 'pause') this.hushTracks(now);
+    for (const [key, voice] of this.voices) {
+      if (voice.life === 'done') continue;
+      if (voice.startS > now) this.drop(key, voice);
+      else if (voice === this.track && mode === 'change') this.fadeTrack(voice);
+      else this.fade(voice, STEAL_FADE_S);
+    }
+  }
+
+  private hushTracks(now: number) {
+    for (const [voice, end] of this.releasing)
+      if (voice.origin === 'music' && end > now + STEAL_FADE_S)
+        this.fade(voice, STEAL_FADE_S);
+  }
+
+  private retireSilent() {
+    const now = this.context.currentTime;
+    for (const voice of this.releasing.keys()) this.retire(voice, now);
+    for (const voice of this.voices.values())
+      if (voice.life === 'live') this.retire(voice, now);
+  }
+
+  private retire(voice: Voice, now: number): void {
+    voice.source.stop(now);
+    this.ended(voice, undefined);
+  }
+
   private ended(voice: Voice, forget: string | undefined): void {
+    this.releasing.delete(voice);
     voice.source.onended = null;
     if (this.track === voice) this.track = null;
     if (forget !== undefined && this.voices.get(forget) === voice)

@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type BudgetCaps, createBudget, err, ok } from '@kiln/core';
 import { AudioEngine } from '../src/index.ts';
-import { busOf, FakeAudioContext, Page, voice } from './support/rig.ts';
+import {
+  busOf,
+  FakeAudioContext,
+  FakeGainNode,
+  Page,
+  voice,
+} from './support/rig.ts';
 
 const CAPS: BudgetCaps = {
   gpu: 1_000_000,
@@ -40,7 +46,7 @@ void test('an engine plays nothing while its device is locked or suspended, and 
   await context.settle();
   page.frame(1200);
   assert.equal(audio.play(voice('a', 0.5)), 'scheduled');
-  void audio.device.suspend();
+  await audio.device.suspend();
   await context.settle();
   page.frame(2200);
   assert.deepEqual(
@@ -70,11 +76,19 @@ void test('dispose stops every voice, disconnects the graph and closes the devic
   context.gesture(() => audio.device.unlock('keydown'));
   await context.settle();
   audio.play(voice('a', 0));
-  await audio.dispose();
   const [source] = context.started;
+  const bus = busOf(source);
+  await audio.dispose();
   assert.deepEqual(
-    [audio.device.state, context.state, source?.stopAt, busOf(source).outputs],
-    ['closed', 'closed', 0.005, []],
+    [
+      audio.device.state,
+      context.state,
+      source?.stopAt,
+      bus.outputs,
+      source?.outputs,
+      source?.onended,
+    ],
+    ['closed', 'closed', 0.005, [], [], null],
   );
 });
 
@@ -114,4 +128,53 @@ void test('engine.latency measures the chain on an OfflineAudioContext, and reso
   await context.settle();
   audio.play(voice('a', 0.3));
   assert.equal(context.started[0]?.startAt, 0.3);
+});
+
+void test('pause holds the engine immediately but keeps the graph rendering until the master reaches zero', async (t) => {
+  const { page, context, audio } = await engine();
+  context.gesture(() => audio.device.unlock('keydown'));
+  await context.settle();
+  audio.play(voice('a', 0));
+  page.frame(1020);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const master = busOf(context.started[0]).outputs[0];
+  if (!(master instanceof FakeGainNode)) throw new Error('master missing');
+  const pause = audio.device.suspend();
+  assert.deepEqual(
+    [audio.device.state, context.state, context.suspendCalls],
+    ['suspended', 'running', 0],
+  );
+  assert.deepEqual(master.gain.events.at(-1), {
+    type: 'linear',
+    value: 0,
+    time: 0.025,
+    timeConstant: 0,
+  });
+  t.mock.timers.tick(40);
+  await pause;
+  assert.equal(context.state, 'suspended');
+  let wake = Promise.resolve();
+  context.gesture(() => {
+    wake = audio.device.resume();
+  });
+  await wake;
+  assert.equal(master.gain.value, 0.8);
+});
+
+void test('a menu wake after the master drains but before the suspend callback never lifts a silent kick', async (t) => {
+  const { audio, page, context } = await engine();
+  context.gesture(() => audio.device.unlock('pointerup'));
+  await context.settle();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  audio.play(voice('kick', 0));
+  page.frame(1010);
+  const paused = audio.device.suspend();
+  page.frame(1030);
+  audio.stop();
+  await audio.device.resume();
+  await paused;
+  assert.equal(context.suspendCalls, 0);
+  assert.equal(context.state, 'running');
+  assert.equal(context.live().length, 0);
+  assert.deepEqual(context.started[0]?.outputs, []);
 });

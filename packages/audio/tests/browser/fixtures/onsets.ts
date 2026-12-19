@@ -11,6 +11,7 @@ import {
   planMusic,
   SoundBank,
 } from '../../../src/index.ts';
+import { bladeReleases } from '../releases.ts';
 
 /** The context rate every render runs at. */
 const RATE = 48_000;
@@ -280,6 +281,7 @@ const mount: FixtureMount = () => {
         before: Math.abs(channel[end - 2] ?? 1),
         peak: Math.max(...spin.map(Math.abs)),
         rate: buffer.sampleRate,
+        cuts: await bladeReleases(buffer, await latency),
       };
     },
 

@@ -13,6 +13,9 @@ function firstFrame(bytes: Uint8Array) {
 }
 
 const RELEASE_S = 0.008;
+// Firefox may discard the compressor's final 6 ms when its last source ends.
+// Leave silent samples to carry the fade through even at double speed.
+const SILENCE_S = 0.014;
 const MPEG_RATES = [44_100, 48_000, 32_000];
 
 /** The recorded rate and the bounds of an MP3 decoded without gapless trimming. */
@@ -92,7 +95,10 @@ function lastSample(buffer: MixBuffer, format: RecordingFormat) {
 
 /** Fade a one-shot once at decode, before sharing it across voices and playback rates. */
 export function releaseTail(buffer: MixBuffer, format: RecordingFormat) {
-  const end = lastSample(buffer, format);
+  const limit = lastSample(buffer, format);
+  const end =
+    limit -
+    Math.min(Math.floor(limit / 4), Math.ceil(buffer.sampleRate * SILENCE_S));
   const length = Math.min(
     end,
     Math.max(2, Math.ceil(buffer.sampleRate * RELEASE_S)),

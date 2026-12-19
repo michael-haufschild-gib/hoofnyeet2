@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import type { GestureKind } from '@kiln/core';
 import {
   type AudioDevice,
   type AudioState,
+  createAudioClock,
   createAudioDevice,
   webAudioContext,
 } from '../src/index.ts';
@@ -248,4 +249,128 @@ void test('on() announces each new state once, and its returned function ends th
   stop();
   await device.suspend();
   assert.deepEqual(seen, ['running']);
+});
+
+/** A running mixer with a controlled release, before the hardware buffer. */
+async function fading(t: TestContext, baseLatency = 0.006, release = 0.008) {
+  const page = new Page(0);
+  const context = new FakeAudioContext({
+    page,
+    baseLatency,
+    refusal: 'reject',
+  });
+  const fades: boolean[] = [];
+  function fade(quiet: boolean) {
+    fades.push(quiet);
+    return release;
+  }
+  const device = createAudioDevice(() => context, fade);
+  context.gesture(() => device.unlock('keydown'));
+  await context.settle();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  function resume() {
+    let started = Promise.resolve();
+    context.gesture(() => {
+      started = device.resume();
+    });
+    return started;
+  }
+  const seen = watch(device);
+  function resumed() {
+    assert.equal(context.state, 'running');
+    assert.deepEqual(seen, ['suspended', 'running']);
+    assert.deepEqual(fades, [true, false]);
+  }
+  return { context, device, page, fades, resume, seen, resumed };
+}
+
+void test('pause freezes the clock at once, drains one release across pause and hide, then resumes in the key gesture', async (t) => {
+  const { context, device, page, fades, resume, resumed } = await fading(t);
+  const clock = createAudioClock(device, page);
+  const paused = device.suspend();
+  const hidden = device.suspend();
+  context.gesture(() => device.unlock('keydown'));
+  page.frame(13);
+  t.mock.timers.tick(13);
+  assert.equal(device.state, 'suspended');
+  assert.deepEqual([clock.running, clock.now()], [false, 0]);
+  assert.deepEqual([context.suspendCalls, context.resumeCalls], [0, 1]);
+  assert.deepEqual(fades, [true]);
+  page.frame(14);
+  t.mock.timers.tick(1);
+  await Promise.all([paused, hidden]);
+  await device.suspend();
+  assert.deepEqual([context.suspendCalls, context.state], [1, 'suspended']);
+  const wake = resume();
+  assert.deepEqual([context.resumeCalls, device.state], [2, 'suspended']);
+  await wake;
+  resumed();
+  assert.equal(clock.now(), 0);
+  clock.dispose();
+});
+
+void test('a same-turn menu wake cancels the pending suspend and repeated wakes restore output only once', async (t) => {
+  const { context, device, resume, resumed } = await fading(t);
+  const paused = device.suspend();
+  await Promise.all([paused, resume(), resume()]);
+  t.mock.timers.tick(1000);
+  assert.equal(context.suspendCalls, 0);
+  resumed();
+});
+
+void test('a hide overtaking a wake keeps the mixer quiet across a refused resume until the next gesture', async (t) => {
+  const { context, device, fades, resume, seen, resumed } = await fading(
+    t,
+    0.15,
+  );
+  const first = device.suspend();
+  const wake = resume();
+  const hidden = device.suspend();
+  await Promise.all([first, wake]);
+  t.mock.timers.tick(28);
+  await hidden;
+  await device.resume();
+  assert.deepEqual([seen, fades], [['suspended'], [true]]);
+  assert.equal(context.state, 'suspended');
+  context.gesture(() => device.unlock('pointerup'));
+  t.mock.timers.reset();
+  await context.settle();
+  assert.equal(context.suspendCalls, 1);
+  resumed();
+});
+
+void test('an activation just after the fade timer fires retries the refused resume even before the suspend is acknowledged', async (t) => {
+  const { context, device, resumed } = await fading(t, 0);
+  const paused = device.suspend();
+  t.mock.timers.tick(11);
+  assert.equal(context.suspendCalls, 1);
+  void device.resume();
+  context.gesture(() => device.unlock('touchend'));
+  await paused;
+  t.mock.timers.reset();
+  await context.settle();
+  resumed();
+});
+
+void test('closing during a pause drains its one release without reopening the mixer or suspending', async (t) => {
+  const { context, device, fades, seen } = await fading(t);
+  const paused = device.suspend();
+  const closing = device.close();
+  await Promise.resolve();
+  assert.deepEqual([device.state, context.state], ['closed', 'running']);
+  t.mock.timers.tick(14);
+  await Promise.all([closing, paused]);
+  assert.equal(context.state, 'closed');
+  t.mock.timers.tick(1000);
+  assert.deepEqual(seen, ['suspended', 'closed']);
+  assert.deepEqual([fades, context.suspendCalls], [[true], 0]);
+});
+
+void test('a mixer with no active release suspends the context immediately and has nothing to fade back in', async (t) => {
+  const { context, device, fades, resume } = await fading(t, 0.1, 0);
+  const paused = device.suspend();
+  assert.equal(context.suspendCalls, 1);
+  await paused;
+  await resume();
+  assert.deepEqual([context.state, fades], ['running', [true]]);
 });

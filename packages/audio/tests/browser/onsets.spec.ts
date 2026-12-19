@@ -145,11 +145,17 @@ test('a track joined late, by planMusic at the sim time heard or by the applier 
   });
 });
 
-test('Meat Copter lands its final hit and reaches silence before the decoder padding in every engine', async ({
+test('Meat Copter reaches silence naturally and keeps its full release on pause, mute, stop and voice stealing', async ({
   page,
 }) => {
   await openOnsets(page);
   const edge = (await render(page, 'blade')) as {
+    cuts: {
+      loud: number;
+      fastPeak: number;
+      errors: number[];
+      endings: number[];
+    };
     last: number;
     before: number;
     peak: number;
@@ -159,4 +165,9 @@ test('Meat Copter lands its final hit and reaches silence before the decoder pad
   expect(edge.peak).toBeGreaterThan(0.02);
   expect(edge.before).toBeLessThan(0.0001);
   expect(edge.last).toBeLessThan(0.00001);
+  expect(edge.cuts.loud).toBeGreaterThan(0.05);
+  expect(edge.cuts.fastPeak).toBeGreaterThan(0.05);
+  expect(edge.cuts.errors).toHaveLength(4);
+  expect(Math.max(...edge.cuts.errors)).toBeLessThan(0.003);
+  expect(Math.max(...edge.cuts.endings)).toBeLessThan(0.0001);
 });

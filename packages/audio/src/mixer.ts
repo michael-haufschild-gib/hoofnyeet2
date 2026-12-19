@@ -93,6 +93,8 @@ export const BUS_LEVELS: Readonly<Record<Bus, number>> = Object.freeze({
 });
 
 const MASTER = 0.8;
+/** Enough samples for a live wave to reach zero while the next kick starts immediately. */
+const RELEASE_S = 0.005;
 
 /** How deep each duck dips the music, how long it holds, and its release time constant. */
 const DUCKS: Readonly<
@@ -137,10 +139,12 @@ function limiterCurve(): Float32Array<ArrayBuffer> {
   return curve;
 }
 
-/** Sets `param` to `value` from `atS` on, dropping whatever was scheduled after. */
-function hold(param: MixParam, value: number, atS: number): void {
+/** Preserve the level a partial ramp reached before cancelling its destination. */
+export function anchorGain(param: MixParam, atS: number): number {
+  const value = param.value;
   param.cancelScheduledValues(atS);
   param.setValueAtTime(value, atS);
+  return value;
 }
 
 /** A ducking voice as the mixer reads it: its duck and the context time it starts sounding. */
@@ -224,6 +228,9 @@ export class Mixer {
   private readonly chain: readonly MixNode[];
   private readonly buses: Readonly<Record<Bus, MixGain>>;
   private readonly ducking: MixGain;
+  // A stopped voice can still be fading, even after the applier forgets it.
+  private readonly routed = new Set<Bus>();
+  private quietAtS: number | null = null;
 
   /** Builds the graph on `context` and connects it to the destination. */
   constructor(context: MixContext) {
@@ -252,13 +259,50 @@ export class Mixer {
 
   /** The node a voice on `bus` connects to. */
   input(bus: Bus): MixNode {
+    this.routed.add(bus);
     return this.buses[bus];
   }
 
-  /** Mutes `bus` or brings it back at once: its gain is exactly 0 while muted. */
+  /**
+   * Reach zero at endS and keep processing silence through the compressor's
+   * look-ahead. Firefox can discard the last block of even a perfect fade
+   * when the last input stops or its gain becomes a constant zero.
+   */
+  release(param: MixParam, endS: number): number {
+    param.linearRampToValueAtTime(0, endS);
+    const drained = endS + this.latencyS;
+    if (drained > endS) param.linearRampToValueAtTime(0, drained);
+    return drained;
+  }
+
+  /** Slide from the current sample even if a second gesture reverses a fade. */
+  private glide(param: MixParam, level: number) {
+    anchorGain(param, this.context.currentTime);
+    const end = this.context.currentTime + RELEASE_S;
+    if (level === 0) return this.release(param, end);
+    param.linearRampToValueAtTime(level, end);
+    return null;
+  }
+
+  /** Seconds until the final release leaves the limiter. The game clock can pause immediately. */
+  fadeDevice(quiet: boolean): number {
+    if (this.routed.size === 0) return 0;
+    this.quietAtS = this.glide(this.master.gain, quiet ? 0 : MASTER);
+    return quiet ? RELEASE_S + this.latencyS : 0;
+  }
+
+  /** A delayed suspend timer may leave a completely silent graph running. */
+  get drained(): boolean {
+    return this.quietAtS !== null && this.context.currentTime >= this.quietAtS;
+  }
+
+  /** A mute before playback is immediate. A live bus moves smoothly to or from zero. */
   mute(bus: Bus, to: Audibility): void {
     const level = to === 'muted' ? 0 : BUS_LEVELS[bus];
-    hold(this.buses[bus].gain, level, this.context.currentTime);
+    const gain = this.buses[bus].gain;
+    const now = this.context.currentTime;
+    if (now > 0 && this.routed.has(bus)) this.glide(gain, level);
+    else gain.setValueAtTime(level, now);
   }
 
   /**

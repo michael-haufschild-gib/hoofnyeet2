@@ -159,17 +159,22 @@ void test('a blocked click expires before a later gesture and closing the device
   leave();
 });
 
+async function playing(elapsedMs: number) {
+  const setup = await stage({ autoplay: 'allowed' });
+  setup.audio.setMix(BOTH);
+  setup.audio.music.cue('barn-burner', 1, 0);
+  setup.audio.music.begin();
+  setup.frames.ms += elapsedMs;
+  return setup;
+}
+
 void test('a paused menu click leaves the fight silent and the first resumed frame starts the loop on the held beat', async () => {
-  const { audio, context, device, menu, frames } = await stage({
-    autoplay: 'allowed',
-  });
-  audio.setMix(BOTH);
-  audio.music.cue('barn-burner', 1, 0);
-  audio.music.begin();
-  frames.ms += 12200;
+  const { audio, context, device, menu, frames } = await playing(12200);
   audio.music.follow(12.2);
+  const pressed = context.currentTime;
   const paused = device.suspend();
   context.gesture(() => menu.press());
+  assert.equal(context.started[0]?.stopAt, pressed + 0.005);
   await paused;
   await context.settle();
   frames.ms += 600;
@@ -307,4 +312,28 @@ void test('a late Flee has no Pause echo and a muted pair stays quiet after the 
   audio.setMix(BOTH);
   menu.sync();
   assert.equal(context.started.length, 1);
+});
+
+void test('after device suspension a menu button wakes only its pop and no retiring or held music returns', async () => {
+  const { audio, engine, context, device, menu, frames } = await playing(3000);
+  audio.music.hold();
+  audio.music.follow(3);
+  frames.ms += 10;
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [true, true],
+  );
+  await device.suspend();
+  frames.ms += 15000;
+  context.gesture(() => menu.press());
+  await context.settle();
+  assert.deepEqual(
+    context.live().map((s) => s.loop),
+    [false],
+  );
+  assert.deepEqual(
+    context.started.slice(0, 2).map((s) => s.outputs.length),
+    [0, 0],
+  );
+  assert.equal(engine.device.state, 'running');
 });

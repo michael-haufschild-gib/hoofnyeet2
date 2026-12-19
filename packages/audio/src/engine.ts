@@ -64,7 +64,10 @@ export class AudioEngine<
 
   /** The engine over the context `o.createContext` makes; without one every call is silent. */
   constructor(o: EngineOptions<C, Group>) {
-    this.device = createAudioDevice(() => o.createContext());
+    this.device = createAudioDevice(
+      () => o.createContext(),
+      (quiet) => this.playback?.mixer.fadeDevice(quiet) ?? 0,
+    );
     const context = this.device.context;
     this.sounds = new SoundBank<Sound, Group>(context, o.budget);
     if (context === null) {
@@ -119,19 +122,27 @@ export class AudioEngine<
 
   /** Stops every voice and the track (Again, quitting) and forgets every key. */
   stop(): void {
-    this.playback?.applier.stop();
+    const applier = this.playback?.applier;
+    if (this.device.state !== 'suspended') applier?.stop();
+    else if (
+      this.device.context?.state === 'suspended' ||
+      this.playback?.mixer.drained
+    )
+      applier?.stop('silent');
+    else applier?.stop('pause');
   }
 
-  /** Mutes a bus or brings it back, at once and absolutely; the music duck goes on apart. */
+  /** Mutes a bus or brings it back without interrupting the music duck. */
   mute(bus: Bus, to: Audibility): void {
     this.playback?.mixer.mute(bus, to);
   }
 
   /** Stops everything, disconnects the graph and closes the device. */
-  dispose(): Promise<void> {
+  async dispose(): Promise<void> {
     this.stop();
+    await this.device.close();
+    this.playback?.applier.disconnect();
     this.playback?.mixer.dispose();
-    return this.device.close();
   }
 
   /** The applier while the device runs. */

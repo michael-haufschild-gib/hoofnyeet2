@@ -71,7 +71,8 @@ export interface AudioDevice<C extends DeviceContext = AudioContext> {
   /**
    * Pauses the device: 'suspended' at once, then the context. A context's
    * calls take effect in call order, so a start still under way ends
-   * suspended too. Settles when the context has answered.
+   * suspended too. Settles when the context has answered or a wake
+   * cancels the pause while the mixer is fading.
    */
   suspend(): Promise<void>;
   /**
@@ -104,6 +105,13 @@ function messageOf(reason: unknown): string {
     : String(reason);
 }
 
+/** Seconds to fade the master and clear the mixer chain. Zero when idle. */
+type OutputFade = (quiet: boolean) => number;
+
+/** Allow a render quantum on a device reporting zero, without holding a live track for a long hardware buffer. */
+const MIN_DRAIN_S = 0.003;
+const MAX_DRAIN_S = 0.02;
+
 /** The AudioDevice over one context, or over none. */
 class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
   readonly context: C | null;
@@ -113,8 +121,13 @@ class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
   /** Suspends the context has not answered yet: until then a running context may still be on its way to 'suspended'. */
   private suspending = 0;
   private readonly current: SignalSource<AudioState>;
+  private readonly fade: OutputFade | undefined;
+  private releaseS = 0;
+  private pausing: Promise<void> | null = null;
+  private cancelDelay: (() => void) | null = null;
 
-  constructor(context: C | null, fault: string | null) {
+  constructor(context: C | null, fault: string | null, fade?: OutputFade) {
+    this.fade = fade;
     this.context = context;
     this.fault = fault;
     this.history = context?.state === 'running' ? 'ran' : 'fresh';
@@ -134,41 +147,93 @@ class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
     const context = this.context;
     if (context === null || this.want === 'pause' || this.want === 'close')
       return;
-    if (context.state === 'running' || context.state === 'closed') return;
+    // A suspend already on the control thread can still read 'running' here.
+    if (
+      context.state === 'closed' ||
+      (context.state === 'running' && this.suspending === 0)
+    )
+      return;
     void context.resume().then(this.sync, this.refused(gesture));
   };
 
   suspend(): Promise<void> {
     const context = this.open();
     if (context === null) return Promise.resolve();
+    if (this.pausing !== null) return this.pausing;
+    if (this.want === 'pause' && context.state === 'suspended')
+      return Promise.resolve();
     this.want = 'pause';
-    this.suspending += 1;
+    const pause = this.afterRelease(context);
     this.current.set(this.derive());
-    return context
-      .suspend()
-      .finally(this.answered)
-      .then(this.sync, this.refused('suspend'));
+    return pause;
   }
 
   resume(): Promise<void> {
     const context = this.open();
     if (context === null) return Promise.resolve();
     if (this.want === 'pause') this.want = 'resume';
+    this.cancelPause();
     return context.resume().then(this.sync, this.refused('resume'));
   }
 
   close(): Promise<void> {
     const context = this.context;
-    if (context === null || this.want === 'close') return Promise.resolve();
+    if (context === null) return Promise.resolve();
+    if (this.want === 'close') return this.pausing ?? Promise.resolve();
     this.want = 'close';
     context.removeEventListener('statechange', this.sync);
     this.current.set('closed');
     if (context.state === 'closed') return Promise.resolve();
-    return context.close().then(() => undefined, this.refused('close'));
+    // A closing device inherits a pending release. Cutting it short would pop.
+    if (this.cancelDelay && this.pausing) return this.pausing;
+    return this.afterRelease(context);
   }
 
   on(fn: (state: AudioState) => void): () => void {
     return this.current.subscribe(fn);
+  }
+
+  /** Keep rendering the release behind the held game clock. A menu wake can overtake it in the same gesture. */
+  private afterRelease(context: C): Promise<void> {
+    if (context.state !== 'running') return this.stopClock(context);
+    if (this.releaseS === 0) this.releaseS = this.fade?.(true) ?? 0;
+    if (this.releaseS <= 0) return this.stopClock(context);
+    const drain = Math.min(
+      MAX_DRAIN_S,
+      Math.max(MIN_DRAIN_S, context.baseLatency || 0),
+    );
+    const delayMs = Math.ceil((this.releaseS + drain) * 1000);
+    const pause = new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.cancelDelay = null;
+        resolve(this.stopClock(context));
+      }, delayMs);
+      this.cancelDelay = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    this.pausing = pause;
+    void pause.then(() => {
+      if (this.pausing === pause) this.pausing = null;
+    });
+    return pause;
+  }
+
+  private cancelPause(): void {
+    this.cancelDelay?.();
+    this.cancelDelay = null;
+    this.pausing = null;
+  }
+
+  private stopClock(context: C): Promise<void> {
+    if (this.want === 'close')
+      return context.close().then(() => undefined, this.refused('close'));
+    this.suspending += 1;
+    return context
+      .suspend()
+      .finally(this.answered)
+      .then(this.sync, this.refused('suspend'));
   }
 
   /** Reads the context's state into the device's, after every change and every answer. */
@@ -177,7 +242,11 @@ class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
       this.history = 'ran';
       this.fault = null;
       // A context running with no suspend in flight has done the game's resume, however it came to run (a gesture, WebKit ending an interruption).
-      if (this.want === 'resume' && this.suspending === 0) this.want = 'run';
+      if (this.want === 'resume' && this.suspending === 0) {
+        this.want = 'run';
+        if (this.releaseS > 0) this.fade?.(false);
+        this.releaseS = 0;
+      }
     }
     this.current.set(this.derive());
   };
@@ -226,10 +295,13 @@ export function webAudioContext(): AudioContext | null {
  * The device over the context `createContext` makes, called once, at once
  * (webAudioContext on the page, a FakeAudioContext in tests). It starts
  * 'running' when the context already runs (the page had a gesture before),
- * 'locked' otherwise, and 'closed' without a context.
+ * 'locked' otherwise, and 'closed' without a context. The mixer's optional
+ * fade(true) releases the output and returns seconds to drain its chain,
+ * zero when idle. A positive release gets one fade(false) when running again.
  */
 export function createAudioDevice<C extends DeviceContext>(
   createContext: () => C | null,
+  fade?: OutputFade,
 ): AudioDevice<C> {
   let context: C | null;
   try {
@@ -237,5 +309,5 @@ export function createAudioDevice<C extends DeviceContext>(
   } catch (error) {
     return new ContextDevice<C>(null, `createContext: ${messageOf(error)}`);
   }
-  return new ContextDevice(context, null);
+  return new ContextDevice(context, null, fade);
 }

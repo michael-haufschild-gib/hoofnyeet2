@@ -108,7 +108,7 @@ void test('a pause freezes the run and the track together: neither the host cloc
   levelStart(p, 1);
   playFor(p, 1);
   const before = [p.host.now(), p.context.currentTime];
-  void p.engine.device.suspend();
+  await p.engine.device.suspend();
   await p.context.settle();
   for (let k = 0; k < 120; k += 1) p.frames.frame();
   assert.deepEqual([p.host.now(), p.context.currentTime], before);

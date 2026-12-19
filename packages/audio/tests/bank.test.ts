@@ -225,18 +225,22 @@ void test('a hard ending fades to zero on both channels once per decode without 
   for (const [i, amplitude] of [0.5, -0.125].entries()) {
     const pcm = clip.getChannelData(i);
     assert.equal(pcm[0], amplitude);
-    assert.equal(pcm[990], amplitude);
+    assert.equal(pcm[976], amplitude);
+    assert.equal(
+      pcm.slice(-14).some((sample) => sample !== 0),
+      false,
+    );
     assert.equal(Math.abs(pcm[999] ?? 1), 0);
-    const before = Math.abs(pcm[995] ?? 0);
+    const before = Math.abs(pcm[981] ?? 0);
     assert.ok(before > 0 && before < Math.abs(amplitude));
-    const tail = pcm.slice(-10);
+    const tail = pcm.slice(-24);
     for (let n = 1; n < tail.length; n++)
       assert.ok(Math.abs(tail[n] ?? 0) <= Math.abs(tail[n - 1] ?? 0));
     await sounds.decode('meat-spin', bytes, {
       group: 'level-1',
       use: 'effect',
     });
-    assert.deepEqual(pcm.slice(-10), tail);
+    assert.deepEqual(pcm.slice(-24), tail);
   }
   context.decodeAudioData = async () => loop;
   await sounds.decode('farm', bytes, { group: 'run', use: 'music' });
@@ -261,14 +265,23 @@ void test('gapless and padded Meat Copter decodes fade at the same last blade be
         rate,
       );
       const pcm = clip.getChannelData(0);
-      pcm.fill(-0.171, end - Math.ceil(rate * 0.01), end);
+      pcm.fill(-0.171, end - Math.ceil(rate * 0.025), end);
       context.decodeAudioData = async () => clip;
       const result = await sounds.decode('meat-spin', encoded, {
         group: 'run',
         use: 'effect',
       });
       if (!result.ok) throw new Error(result.error);
-      assert.equal(pcm[end - Math.round(rate * 0.009)], Math.fround(-0.171));
+      assert.equal(pcm[end - Math.round(rate * 0.024)], Math.fround(-0.171));
+      const fading = Math.abs(pcm[end - Math.round(rate * 0.018)] ?? 0);
+      assert.ok(fading > 0.065 && fading < 0.104);
+      assert.equal(pcm[end - Math.round(rate * 0.009)], 0);
+      assert.equal(
+        pcm
+          .subarray(end - Math.floor(rate * 0.014))
+          .some((sample) => sample !== 0),
+        false,
+      );
       assert.ok(Math.abs(pcm[end - 1] ?? 1) < 0.00001);
       assert.ok(Math.abs(pcm[end - 2] ?? 1) < 0.0001);
       assert.equal(pcm[end] ?? 0, 0);

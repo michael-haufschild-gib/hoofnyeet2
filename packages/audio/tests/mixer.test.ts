@@ -96,7 +96,8 @@ void test('a muted bus is exactly 0 and a duck moves only the duck gain, so the 
   mixer.mute('music', 'audible');
   assert.deepEqual(bus.gain.events, [
     { type: 'set', value: 0, time: 0, timeConstant: 0 },
-    { type: 'set', value: 0.5, time: 0.15, timeConstant: 0 },
+    { type: 'set', value: 0, time: 0.15, timeConstant: 0 },
+    { type: 'linear', value: 0.5, time: 0.155, timeConstant: 0 },
   ]);
   assert.equal(duck.gain.events.length, 2);
   mixer.mute('sfx', 'muted');
@@ -159,4 +160,41 @@ void test('Mixer.dispose disconnects every node of the graph, buses and master c
   const master = nextGain(sfx);
   mixer.dispose();
   assert.deepEqual([sfx.outputs, master.outputs], [[], []]);
+});
+
+void test('muting mid-kick ramps only the effects bus from its live level to zero over 5 ms', async () => {
+  const { mixer, applier, buffers, page } = await mixing();
+  buffers.set('kick', new FakeAudioBuffer(1, 48000, 48000));
+  applier.play(voice('hit', 0));
+  page.frame(1100);
+  mixer.mute('sfx', 'muted');
+  const sfx = busGain(fake(mixer.input('sfx')));
+  assert.deepEqual(sfx.gain.events, [
+    { type: 'set', value: 0.65, time: 0.1, timeConstant: 0 },
+    { type: 'linear', value: 0, time: 0.1 + 0.005, timeConstant: 0 },
+  ]);
+  assert.deepEqual(nextGain(sfx).gain.events, []);
+});
+
+void test('the device releases after the last kick is stolen, drains its chain and wakes from silence without changing mute', async () => {
+  const { mixer, applier, buffers, page } = await mixing();
+  mixer.latencyS = 0.009;
+  assert.equal(mixer.fadeDevice(true), 0);
+  mixer.mute('music', 'muted');
+  buffers.set('kick', new FakeAudioBuffer(1, 48000, 48000));
+  applier.play(voice('hit', 0));
+  page.frame(1100);
+  applier.stop();
+  const master = nextGain(fake(mixer.input('sfx')));
+  assert.equal(mixer.fadeDevice(true), 0.005 + 0.009);
+  page.frame(1200);
+  assert.equal(mixer.fadeDevice(false), 0);
+  assert.deepEqual(master.gain.events, [
+    { type: 'set', value: 0.8, time: 0.1, timeConstant: 0 },
+    { type: 'linear', value: 0, time: 0.1 + 0.005, timeConstant: 0 },
+    { type: 'linear', value: 0, time: 0.1 + 0.005 + 0.009, timeConstant: 0 },
+    { type: 'set', value: 0, time: 0.2, timeConstant: 0 },
+    { type: 'linear', value: 0.8, time: 0.2 + 0.005, timeConstant: 0 },
+  ]);
+  assert.equal(busGain(fake(mixer.input('music'))).gain.value, 0);
 });

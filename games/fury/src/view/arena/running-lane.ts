@@ -115,8 +115,12 @@ const farm: Painter = (g, rng) => {
       45,
     ]).fill(i % 3 ? 0xf5ab48 : 0x9bd136);
   }
-  for (let x = 34; x < 992; x += 82 + rng() * 70)
-    turf(g, x, 52 + rng() * 11, rng(), rng());
+  for (let x = 37; x < 992; x += 58 + rng() * 62) {
+    const y = 63 + rng() * 10;
+    g.poly([x - 32, 57, x - 5, y, x + 24, 62, x + 30, 56]).fill(0x527e2f);
+    g.poly([x - 32, 54, x - 4, y - 4, x + 20, 56]).fill(0x84c83d);
+    turf(g, x, y - 3, rng(), rng());
+  }
 };
 
 const candy: Painter = (g, rng) => {
@@ -126,6 +130,15 @@ const candy: Painter = (g, rng) => {
   band(g, 44, 14, 0xcc8051);
   band(g, 54, 4, 0xffbe69);
   streaks(g, rng, 0x943263, 0xfffbc9);
+  for (let x = 54; x < 1024; x += 128) {
+    const y = 67 + rng() * 13;
+    g.moveTo(x - 21, 60)
+      .quadraticCurveTo(x - 12, 60, x - 9, y - 6)
+      .quadraticCurveTo(x - 1, y + 9, x + 6, y - 5)
+      .quadraticCurveTo(x + 8, 60, x + 23, 60)
+      .fill(0xa73b68);
+    g.ellipse(x - 4, y - 6, 2, 4).fill(0xff94a4);
+  }
   for (let i = 0; i < 16; i++) {
     const x = 32 + i * 64;
     const length = 10 + rng() * 12;
@@ -156,6 +169,11 @@ const carnival: Painter = (g) => {
   band(g, 37, 6, 0xffbb45);
   band(g, 37, 2, 0xffeb82);
   band(g, 58, 2, 0xec8c36);
+  for (let x = 64; x < 1024; x += 128) {
+    g.poly([x - 30, 60, x + 4, 84, x + 30, 60]).fill(0x522041);
+    g.poly([x - 26, 60, x + 4, 79, x + 25, 60]).fill(0xf04869);
+    g.poly([x - 11, 60, x + 4, 73, x + 10, 60]).fill(0xffce60);
+  }
   for (let x = 16; x < 1024; x += 32) {
     g.poly([x - 8, 24, x, 19, x + 8, 24, x, 29]).fill(0xe23a58);
     g.circle(x, 51, 5.4).fill(0xb9513d);
@@ -188,6 +206,12 @@ const office: Painter = (g) => {
     g.circle(x + 107, 53, 2).fill(0x25445d);
   }
   joinTiles(g, 128, 0x547780, 0xc1e2c9);
+  for (let x = 64; x < 1024; x += 128) {
+    g.poly([x - 30, 59, x - 20, 69, x + 27, 69, x + 34, 59]).fill(0x1e394c);
+    g.rect(x - 19, 60, 45, 5).fill(0x689790);
+    for (let i = -13; i <= 19; i += 8) g.rect(x + i, 60, 4, 6);
+    g.fill(0x2c4755);
+  }
 };
 
 const moon: Painter = (g, rng) => {
@@ -197,6 +221,12 @@ const moon: Painter = (g, rng) => {
   band(g, 51, 7, 0xb36035);
   band(g, 4, 2, 0xfff496);
   streaks(g, rng, 0xec7209, 0xfff7a2);
+  for (let x = 39; x < 1000; x += 64 + rng() * 68) {
+    const h = 7 + rng() * 19;
+    g.roundRect(x - 7, 49, 19, h + 9, 9).fill(0xb36035);
+    g.roundRect(x - 8, 45, 16, h + 9, 8).fill(0xf59332);
+    g.ellipse(x - 3, 46 + h, 3, 5).fill(0xffda5c);
+  }
   for (let i = 0; i < 30; i++) {
     const x = 20 + rng() * 984,
       y = 5 + rng() * 48,
@@ -216,6 +246,10 @@ const afterlife: Painter = (g) => {
   band(g, 48, 2, 0xbfecf7);
   joinTiles(g, 64, 0x4ba3ae, 0xeafdca);
   for (let x = 16; x < 1024; x += 128) {
+    g.poly([x - 8, 63, x + 3, 60, x + 62, 60, x + 77, 63, x + 33, 68]).fill(
+      0xb4ece1,
+    );
+    g.poly([x + 17, 70, x + 63, 66, x + 57, 70, x + 14, 72]).fill(0x91dfd8);
     g.star(x, 21, 4, 9, 2).fill(0xe7fff3);
     g.star(x + 11, 15, 4, 4, 1).fill(0xffffff);
     g.poly([x + 37, 22, x + 49, 16, x + 61, 22, x + 49, 28]).fill(0x69cfcf);

@@ -26,6 +26,11 @@ const reef: Painter = (g, rng) => {
     [37, 19, 0x279da5],
   );
   for (let x = 32; x < 1024; x += 64) {
+    g.moveTo(x - 29, 56)
+      .quadraticCurveTo(x - 9, 57, x + 7, 72)
+      .lineTo(x + 28, 56)
+      .fill(0x165565);
+    g.poly([x - 15, 56, x + 7, 65, x + 15, 56]).fill(0x279da5);
     g.moveTo(x - 30, 37)
       .quadraticCurveTo(x, 68, x + 30, 37)
       .fill(0x50d6c5)
@@ -57,6 +62,13 @@ const feast: Painter = (g) => {
     g.rect(x - 18, 3, 28, 35).fill({ color: 0xf88456, alpha: 0.54 });
     g.rect(x - 23, 39, 47, 17).fill(0xffe9b8);
     g.poly([x - 10, 47, x, 41, x + 10, 47, x, 54]).fill(0xdf6741);
+    g.moveTo(x - 32, 60)
+      .quadraticCurveTo(x, 87, x + 32, 60)
+      .fill(0x6c273b);
+    g.moveTo(x - 27, 60)
+      .quadraticCurveTo(x, 79, x + 27, 60)
+      .fill(0xda4851);
+    g.poly([x - 13, 60, x - 8, 68, x + 9, 68, x + 13, 60]).fill(0xffc251);
   }
   stripes(g, [13, 16, 0xffae68], [36, 4, 0xa83b3a]);
   for (let x = 32; x < 1024; x += 64) g.rect(x - 18, 13, 28, 16).fill(0xf4834d);
@@ -95,6 +107,10 @@ const jurassic: Painter = (g, rng) => {
     ]).fill(0x9eb437);
     g.ellipse(x - 4, y + 2, 5, 2).fill(0xdadf67);
     const h = 6 + rng() * 12;
+    g.poly([x - 27, 58, x - 11, 62, x - 5, 65 + h, x, 63, x + 21, 60]).fill(
+      0x545332,
+    );
+    g.poly([x - 13, 55, x - 5, 60 + h, x + 2, 56]).fill(0x82ac30);
     g.poly([
       x - 30,
       44,
@@ -151,6 +167,16 @@ const opera: Painter = (g) => {
   for (let x = 32; x < 1024; x += 128) {
     g.poly([x - 19, 18, x, 12, x + 19, 18, x, 24]).fill(0xff7961);
     g.circle(x, 18, 3).fill(0xffcc71);
+    const left = x - 32;
+    g.moveTo(left, 60)
+      .quadraticCurveTo(x + 32, 105, left + 128, 60)
+      .fill(0x381831);
+    g.moveTo(left + 6, 60)
+      .quadraticCurveTo(x + 32, 96, left + 122, 60)
+      .fill(0xc53052);
+    g.moveTo(left + 16, 61)
+      .quadraticCurveTo(x + 32, 86, left + 112, 61)
+      .stroke({ color: 0xfaa74a, width: 3 });
   }
 };
 
@@ -166,6 +192,8 @@ const gut: Painter = (g, rng) => {
   for (let i = 0; i < 26; i++) {
     const x = 28 + i * 38,
       drip = 7 + rng() * 15;
+    g.ellipse(x, 59, 20, 6 + drip * 0.45).fill(0x77244b);
+    g.ellipse(x, 57, 15, 5 + drip * 0.37).fill(0xc84468);
     g.ellipse(x, 36, 26, 7 + rng() * 7).fill(0x9c295c);
     g.roundRect(x - 7, 34, 18, drip + 3, 8).fill(0x852e54);
     g.roundRect(x - 8, 32, 16, drip + 3, 8).fill(0xbdde35);
@@ -191,6 +219,10 @@ const clock: Painter = (g) => {
     g.poly([x - 11, 40, x + 11, 40, x + 6, 51, x - 7, 51]).fill(0xcc7742);
     g.rect(x - 5, 41, 10, 7).fill(0xffc460);
     if (long) g.star(x + 16, 23, 4, 7, 2.5).fill(0xffdd9e);
+    else {
+      g.poly([x - 12, 61, x - 7, 72, x + 7, 72, x + 12, 61]).fill(0x3b275b);
+      g.rect(x - 5, 62, 10, 6).fill(0xbe6e42);
+    }
   }
 };
 
@@ -202,79 +234,4 @@ export const kitLanes: Record<TourWorld, Painter> = {
   opera,
   gut,
   clock,
-};
-
-// Keep the first row in view on crops that reveal only a sliver of the field.
-function scatter(
-  draw: (g: Graphics, x: number, y: number, rng: () => number) => void,
-): Painter {
-  return (g, rng) => {
-    for (let i = 0; i < 32; i++) {
-      const x = (i % 8) * 128 + 42 + rng() * 44;
-      const y = 86 + Math.floor(i / 8) * 75 + rng() * 17;
-      draw(g, x, y, rng);
-    }
-  };
-}
-
-/** Starfish, sauce, tar, sheet music, villi and stardust under their tracks. */
-export const kitVerges: Record<TourWorld, Painter> = {
-  reef: scatter((g, x, y, rng) => {
-    g.star(x, y + 3, 5, 16, 8, rng() * 1.8).fill(0x11777f);
-    g.star(x, y, 5, 14, 7, 0.33).fill(0xf88c73);
-    g.circle(x - 3, y - 2, 2)
-      .circle(x + 3, y - 2, 2)
-      .fill(0x994654);
-    g.circle(x + 21, y + 5, 4)
-      .circle(x + 26, y - 2, 2)
-      .fill(0x7eefd4);
-  }),
-  feast: scatter((g, x, y, rng) => {
-    g.ellipse(x, y + 2, 25, 11).fill(0x6c3238);
-    g.ellipse(x, y, 24, 10).fill(0xe29a65);
-    g.ellipse(x, y, 19, 6).fill(0xffddac);
-    const dx = x + rng() * 13;
-    g.ellipse(dx, y, 10, 5)
-      .circle(dx + 11, y + 4, 4)
-      .circle(dx + 17, y + 8, 2)
-      .fill(0xd33f4f);
-    g.ellipse(dx - 3, y - 2, 4, 1.5).fill(0xff8c7d);
-  }),
-  jurassic: scatter((g, x, y, rng) => {
-    const w = 14 + rng() * 15;
-    g.ellipse(x, y, w + 3, 12).fill(0xaeae50);
-    g.ellipse(x, y, w, 9).fill(0x493341);
-    g.circle(x + 4, y - 7, 7)
-      .circle(x - 10, y - 3, 5)
-      .fill(0x513a53);
-    g.circle(x + 2, y - 9, 2)
-      .circle(x - 11, y - 5, 1.5)
-      .fill(0xb2898c);
-  }),
-  opera: scatter((g, x, y, rng) => {
-    const z = y - 4 - rng() * 6;
-    g.moveTo(x, y + 5)
-      .lineTo(x, y - 11)
-      .lineTo(x + 15, z - 10)
-      .lineTo(x + 15, z + 6)
-      .stroke({ color: 0xb14c61, width: 4 });
-    g.ellipse(x - 4, y + 5, 7, 5)
-      .ellipse(x + 11, z + 6, 7, 5)
-      .fill(0xe6805c);
-    g.star(x + 23, y + 10, 4, 6, 2).fill(0xffbf69);
-  }),
-  gut: scatter((g, x, y, rng) => {
-    const h = 8 + rng() * 17;
-    g.ellipse(x, y + 6, 28, 10).fill(0x943058);
-    g.roundRect(x - 21, y, 42, 10, 5).fill(0xe56578);
-    g.roundRect(x - 10, y + 5 - h, 19, h, 9).fill(0xe56578);
-    g.ellipse(x - 3, y + 13 - h, 3, 5).fill(0xffb19b);
-    g.circle(x + 18, y - 5, 4).fill(0xacc732);
-  }),
-  clock: scatter((g, x, y, rng) => {
-    g.circle(x, y, 15).fill(0x59497f);
-    g.circle(x - 4, y - 3, 11).fill(0xe7ac78);
-    g.circle(x + 2, y - 6, 9).fill(0x59497f);
-    g.star(x + 20, y - 5, 4, 6 + rng() * 6, 3).fill(0xffdd8b);
-  }),
 };

@@ -91,17 +91,28 @@ function onBowled(show: Show, s: FuryState, ev: Of<'bowled'>) {
 function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   show.cast.contact(show.pony, s, ev);
   const perfect = ev.grade === 'perfect';
-  const top = show.cast.callout(ev.uid) ?? -ev.y - 120;
-  const move = ev.source === 'special' && s.meter.special;
   if (ev.kind === 'pinata') {
     show.stage.shake(perfect ? 0.16 : 0.1);
     return;
   }
-  if (move) popAt(show, specialHit(show, move, ev), ev.x, top, GOLD, 27, 0.15);
-  else if (perfect) popAt(show, praise(show), ev.x, top, GOLD, 30);
-  else popAt(show, 'GOOD', ev.x, top, 0xffffff, 20);
+  const x = labelHit(show, s, ev);
   show.stage.shake(perfect ? 0.2 : 0.1);
-  if (perfect) show.arena.crowd.cheer(ev.x);
+  if (perfect) show.arena.crowd.cheer(x);
+}
+
+/** Scatter the prop and print the verdict at the contact on the curved lane. */
+function labelHit(show: Show, s: FuryState, ev: Of<'hit'>) {
+  const top = show.cast.callout(ev.uid) ?? -ev.y - 120;
+  const move = ev.source === 'special' && s.meter.special;
+  const point = show.cast.blows.point(ev.uid);
+  const x = point?.x ?? ev.x;
+  if (move) {
+    const cry = specialHit(show, move, ev.side, x, point?.y ?? -ev.y - 56);
+    popAt(show, cry, x, top, GOLD, 27, 0.15);
+  } else if (ev.grade === 'perfect')
+    popAt(show, praise(show), x, top, GOLD, 30);
+  else popAt(show, 'GOOD', x, top, 0xffffff, 20);
+  return x;
 }
 
 function onBlast(show: Show, ev: Of<'blast'>) {

@@ -235,6 +235,12 @@ export class Blows {
     time: number,
     surviving: boolean,
   ) {
+    // A cleaved round can hit its owner in the same swing. Keep the one
+    // compression already pinned to the heel while the barrel kicks back.
+    if (ev.type === 'hit' && ev.returned !== undefined) {
+      const direct = this.active.get(ev.uid);
+      if (direct?.kind === 'shoe' && direct.holding()) return;
+    }
     const kind = this.classify(ev, surviving);
     this.active.set(
       ev.uid,

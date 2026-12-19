@@ -65,25 +65,22 @@ export function stageSpecial(
 export function specialHit(
   show: Show,
   attack: SpecialAttack,
-  ev: Extract<FuryEvent, { type: 'hit' }>,
+  side: Side,
+  x: number,
+  from: number,
 ) {
   const reward = PAYOFF[attack.id];
   const bit = pictureOf(fragment(show.art, attack.id), 33 + show.roll() * 16);
-  const from = -ev.y - 56;
   const distance = 84 + show.roll() * 146;
   const height = 96 + show.roll() * 90;
   const span = 0.53 + show.roll() * 0.26;
-  const fling = ev.side * distance;
+  const fling = side * distance;
   show.extras.play(span, bit, (k) => {
-    bit.position.set(
-      ev.x + fling * k,
-      from * (1 - k) - height * 4 * k * (1 - k),
-    );
-    bit.rotation = ev.side * k * 8;
+    bit.position.set(x + fling * k, from * (1 - k) - height * 4 * k * (1 - k));
+    bit.rotation = side * k * 8;
     bit.alpha = Math.min(1, (1 - k) * 6);
   });
-  if (attack.id === 'dung')
-    show.gore.spray(ev.x, from, 0x88421c, 11, ev.side, 0.65);
+  if (attack.id === 'dung') show.gore.spray(x, from, 0x88421c, 11, side, 0.65);
   return reward.cry;
 }
 
@@ -106,6 +103,7 @@ export class SpecialShow {
   private readonly duel: BlackBelt;
   private readonly rotor: Rotor;
   private readonly taps: Record<Side, number> = { [-1]: -1, 1: -1 };
+  private readonly hits: Record<Side, number> = { [-1]: -1, 1: -1 };
   private start = -1;
   private dragon: 'coiled' | 'out' | 'burst' = 'coiled';
 
@@ -121,17 +119,28 @@ export class SpecialShow {
 
   /** Two thumbs can land together between rendered frames. Keep the arc of each strike. */
   cue(show: Show, ev: FuryEvent, tick: number) {
-    if (ev.type === 'kick' || ev.type === 'super') {
-      if (this.taps[ev.side] !== tick) this.atomic.kick(tick, ev.side);
-      this.taps[ev.side] = tick;
+    switch (ev.type) {
+      case 'kick':
+      case 'super':
+        if (this.taps[ev.side] !== tick) this.atomic.kick(tick, ev.side);
+        this.taps[ev.side] = tick;
+        break;
+      case 'detonation':
+        this.atomic.cue(show, ev, tick);
+        break;
+      case 'hit':
+        if (ev.source === 'special') this.hits[ev.side] = tick;
+        break;
+      case 'special':
+        if (ev.stage === 'ready') this.cast.warm(ev.id);
+        break;
+      case 'bonk':
+        if (ev.guarded) this.guard.block(ev.side, tick);
     }
-    if (ev.type === 'detonation') this.atomic.cue(show, ev, tick);
-    if (ev.type === 'special' && ev.stage === 'ready') this.cast.warm(ev.id);
-    if (ev.type === 'bonk' && ev.guarded) this.guard.block(ev.side, tick);
   }
 
   private snap(side: Side, tick: number) {
-    const at = this.taps[side];
+    const at = Math.max(this.taps[side], this.hits[side]);
     return at < this.start ? 0 : Math.max(0, 1 - (tick - at) / 16);
   }
 

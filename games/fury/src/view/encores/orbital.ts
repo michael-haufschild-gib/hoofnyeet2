@@ -80,7 +80,7 @@ class Satellite {
     );
     lens.rotation = 0.12 * yaw + 0.083 * (left - right) + 0.23 * pressure;
     lens.scale.set(0.83 + 0.17 * enter, 0.83 + 0.17 * enter - 0.084 * pressure);
-    lens.alpha = ease.linear(t / 0.058) * (1 - exit);
+    lens.alpha = Math.max(left, right, ease.linear(t / 0.058)) * (1 - exit);
     this.hinges(t, pressure, left, right);
     this.coil.scale.set(
       load * (0.66 + 0.32 * fire),

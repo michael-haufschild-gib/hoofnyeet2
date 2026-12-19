@@ -72,7 +72,7 @@ export class Arena {
   ) {
     this.host = host;
     this.doom = new DoomSun(host.renderer);
-    this.ground = new Ground(host);
+    this.ground = new Ground(host, art);
     this.crowd = new Crowd(art);
     this.props = new Props(art, roll);
     this.plague = new Plague(art, roll);
@@ -139,7 +139,9 @@ export class Arena {
 
   /** Has forensics tag the spot where somebody died, if they are free. */
   tag(x: number, depth: number) {
-    if (Math.abs(x) > 44) this.evidence.mark(x + this.scroll, depth);
+    if (Math.abs(x) <= 44) return;
+    this.evidence.mark(x + this.scroll, depth);
+    this.ground.jolt(x);
   }
 
   /** Leaves a picture lying on the track at a world position. */
@@ -167,9 +169,9 @@ export class Arena {
     this.scroll += this.speed * dt;
     const half = layout.span + MARGIN;
     this.deliver();
-    this.ground.update(half, this.scroll);
     // A punch only zooms in. Budget for 22 units of shake plus rotation.
     const edge = layout.span + 64;
+    this.ground.update(edge, this.scroll, dt);
     this.crowd.update({ time, dt, half, edge, scroll: this.scroll, phase });
     this.props.update(time, dt, this.scroll, edge);
     this.litter.update(this.scroll, dt);

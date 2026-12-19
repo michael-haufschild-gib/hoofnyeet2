@@ -62,23 +62,43 @@ function crumb(g: Graphics, x: number, y: number, r: number) {
 
 const grain = { meadow, water, ice, crumb };
 
+/** The lip casts a close shadow and a ragged one further down its bank. */
+export function bank(
+  g: Graphics,
+  roll: () => number,
+  p: Pick<Paint, 'grain' | 'ink' | 'light'>,
+) {
+  const fleck = grain[p.grain];
+  g.rect(0, 57, 1024, 10).fill({ color: p.ink, alpha: 0.28 });
+  g.moveTo(0, 58).lineTo(0, 74);
+  for (let x = 0; x < 1024; x += 64) {
+    const y = 70 + roll() * 10;
+    g.lineTo(x + 12, y).lineTo(x + 25 + roll() * 10, y + roll() * 6);
+    g.lineTo(x + 52, y - 3);
+  }
+  g.lineTo(1024, 74).lineTo(1024, 58).fill({ color: p.ink, alpha: 0.19 });
+  function grainRow(top: number, depth: number, color: number) {
+    for (let i = 0; i < 12; i++) {
+      const x = 54 + (i + roll()) * 76;
+      fleck(g, x, top + roll() * depth, 6 + roll() * 9);
+    }
+    g.fill({ color, alpha: 0.18 });
+  }
+  grainRow(69, 8, p.ink);
+  grainRow(87, 55, p.light);
+  grainRow(87, 260, p.ink);
+  grainRow(87, 260, p.light);
+}
+
 /** Keep the y11 contact line clear. The front lip takes the heavier pattern. */
 export function lay(g: Graphics, roll: () => number, p: Paint) {
   g.rect(0, 0, 1024, 360).fill(p.field);
-  g.rect(0, 61, 1024, 6).fill({ color: p.ink, alpha: 0.22 });
+  bank(g, roll, p);
   g.rect(0, 0, 1024, 62).fill(p.ink);
   g.rect(0, 3, 1024, 34).fill(p.floor);
   g.rect(0, 3, 1024, 4).fill({ color: p.ink, alpha: 0.15 });
   g.rect(0, 35, 1024, 4).fill(p.light);
   g.rect(0, 42, 1024, 16).fill(p.edge);
-  const fleck = grain[p.grain];
-  for (let i = 0; i < 64; i++) {
-    const x = 55 + roll() * 914;
-    const y = 83 + roll() * 265;
-    fleck(g, x, y, 6 + roll() * 9);
-    if (i % 16 === 15)
-      g.fill({ color: i % 32 === 15 ? p.light : p.ink, alpha: 0.17 });
-  }
 }
 
 /** Thin scuffs or low reflections on the plane of the road. */
@@ -101,14 +121,18 @@ export function sheen(
 export function alongVerge(
   roll: () => number,
   draw: (x: number, y: number, i: number) => void,
+  seat?: { x: number; y: number },
 ) {
+  const perch = seat && seat.x < 0 ? 3 : 0;
   for (let row = 0; row < 3; row++) {
-    const cells = row === 1 ? 3 : 4;
+    const cells = 4 - row;
     const pitch = 1024 / cells;
     for (let i = 0; i < cells; i++) {
       const x = i * pitch + 55 + roll() * (pitch - 110);
       const y = 98 + row * 98 + roll() * 17;
-      draw(x, y, row * 4 + i);
+      const index = row * 4 + i;
+      if (seat && index === perch) draw((seat.x + 1024) % 1024, seat.y, index);
+      else draw(x, y, index);
     }
   }
 }

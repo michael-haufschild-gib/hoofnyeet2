@@ -6,9 +6,13 @@ import { specialReach } from '../../src/sim/combat/special';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { Company } from '../../src/view/encores/company';
+import { CastView } from '../../src/view/cast';
+import { directCombat } from '../../src/view/director';
+import { Acts } from '../../src/view/gear/acts';
 import { laneDepth, laneRise } from '../../src/view/players/runway';
 import type { Show } from '../../src/view/show';
 import { standsLayout } from '../controls/stand-fixture';
+import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 
 function broadcast(t: TestContext) {
   const layer = new Litter().view;
@@ -40,7 +44,7 @@ function broadcast(t: TestContext) {
     cell.destroy(true);
     art.dispose();
   });
-  return { stage, layer, cast, sounds, pose, joint };
+  return { stage, layer, cast, sounds, pose, joint, art };
 }
 
 type Point = { x: number; y: number };
@@ -49,6 +53,61 @@ function aligned(a: Point, b: Point) {
   assert.ok(Math.abs(a.x - b.x) < 0.001, a.x + ' vs ' + b.x);
   assert.ok(Math.abs(a.y - b.y) < 0.001, a.y + ' vs ' + b.y);
 }
+
+void test('an early contact heats only the tracking beam on the struck side before the big discharge', (t) => {
+  const { pose, joint, sounds } = broadcast(t);
+  pose(0.08, 1, 0);
+  const left = joint('left');
+  const right = joint('right');
+  assert.equal(joint('ray', left).visible, true);
+  assert.equal(joint('charge', left).visible, true);
+  assert.equal(joint('charge', right).visible, false);
+  assert.ok(joint('core', left).scale.y > 0.65);
+  assert.ok(joint('core', right).scale.y < 0.25);
+  assert.equal(joint('cross-shot').visible, false);
+  assert.deepEqual(sounds, []);
+});
+
+void test('a beam on a bent phone lane throws shrapnel and its cry from the flesh on screen', (t) => {
+  const { layer, art, stage } = broadcast(t);
+  const floor = new Litter().view;
+  const fx = new Litter().view;
+  const cast = new CastView(layer, floor, art);
+  const extras = new Acts(fx);
+  t.after(() => {
+    extras.clear();
+    cast.clear();
+    fx.destroy({ children: true });
+    floor.destroy({ children: true });
+  });
+  const s = chargedWave();
+  const e = marchingSheep(s, 3, 1);
+  e.path = { type: 'hold', d: 324 };
+  s.meter.special = { id: 'orbital', atHit: 5, caught: [], startTick: 0 };
+  const words: number[] = [];
+  const show = {
+    stage,
+    cast,
+    art,
+    extras,
+    roll: () => 0.5,
+    popups: { show: (_: string, x: number) => words.push(x) },
+  } as unknown as Show;
+  for (let i = 0; i < 124; i++) {
+    const hit = playButtons(s).find((ev) => ev.type === 'hit');
+    if (hit) {
+      assert.equal(hit.x, 324);
+      directCombat(show, s, hit);
+      break;
+    }
+    cast.update(s, s.time, 1 / 120, stage.layout.span);
+  }
+  const point = cast.blows.point(e.uid);
+  assert.ok(point && point.x < stage.layout.span && point.y < -40);
+  assert.deepEqual(words, [stage.layout.cx + stage.layout.zoom * point.x]);
+  assert.equal(fx.children[0]?.x, point.x);
+  assert.equal(fx.children[0]?.y, point.y);
+});
 
 void test('the foil hat presses the moving cap with its beak while Leah pulls her hand clear in horror', (t) => {
   const { pose, stage, joint } = broadcast(t);

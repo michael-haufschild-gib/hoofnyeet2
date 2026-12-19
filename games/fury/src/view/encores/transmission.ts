@@ -128,11 +128,14 @@ export class ScorchedEarth {
     const live = ease.outQuad((t - FORECAST.fire) / 0.044);
     const answer = ease.outQuad((t - FORECAST.split) / 0.039);
     const recoil = answer * (1 - ease.smoothstep((t - 0.59) / 0.16));
-    const burn = live * (1 - ease.smoothstep((t - 0.91) / 0.09));
+    // The sight already protects both heels. A close hit heats only
+    // that lane while the hen is still winding up for the big sweep.
+    const burn =
+      Math.max(0.73 * tap, live) * (1 - ease.smoothstep((t - 0.91) / 0.09));
     const snap = 0.64 * tap + recoil;
     const aim = ease.linear((t - FORECAST.peck) / 0.11);
     const width =
-      (0.077 * aim + live * (0.88 + 0.58 * snap)) *
+      (0.12 + 0.077 * aim + burn * (0.76 + 0.58 * snap)) *
       (1 - ease.smoothstep((t - 0.94) / 0.06));
     this.ray.aim(t, x, -34 - rise, width, 1);
     this.foot.position.set(x, -rise);

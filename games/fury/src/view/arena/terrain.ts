@@ -1,5 +1,6 @@
 import { Graphics } from 'pixi.js';
-import { kitVerges } from './tour-ground';
+import { kitVerges, looseParts } from './paving/verge';
+import { alongVerge, bank } from './paving/ink';
 import { tourPrints } from './paving/index';
 import { runningLane } from './running-lane';
 import { random } from '../../../../../packages/core/src/index';
@@ -10,46 +11,88 @@ import {
   type District,
 } from '../../sim/content/worlds';
 
-/** Ground, track and the speckle every world shares, drawn before its scenery. */
-function paintGround(g: Graphics, id: WorldId, rng: () => number) {
-  g.rect(0, 0, 1024, 360).fill(worldById(id).ground);
-  for (let i = 0; i < 165; i++) {
-    const x = 8 + rng() * 1008,
-      y = 63 + rng() * 290;
-    g.ellipse(x, y, 1 + rng() * 6, 1 + rng() * 2).fill({
-      color: i % 3 ? 0x263d36 : 0xffedb0,
-      alpha: 0.14,
-    });
+/** A chicken in the daisies or, if it's already gone, just its eggs. */
+function roost(g: Graphics, x: number, y: number, i: number) {
+  g.ellipse(x, y + 11, 38, 7).fill(0x518839);
+  g.ellipse(x, y + 7, 30, 7).fill(0x39582c);
+  if (i % 3 === 1 || i === 3) {
+    g.ellipse(x - 10, y + 2, 8, 10)
+      .ellipse(x + 7, y, 9, 12)
+      .fill(0xffedab);
+    g.ellipse(x - 12, y, 4, 6)
+      .ellipse(x + 5, y - 3, 5, 7)
+      .fill(0xfffce1);
+  } else {
+    const d = i % 2 ? 1 : -1;
+    g.ellipse(x, y, 19, 16).fill(0xb96d37);
+    g.ellipse(x, y - 2, 17, 15).fill(0xfff6cd);
+    g.circle(x - d * 6, y - 16, 5)
+      .circle(x + d, y - 19, 6)
+      .fill(0xd7433a);
+    g.circle(x - 5, y - 5, 2.7)
+      .circle(x + 6, y - 5, 2.7)
+      .fill(0x59283b);
+    g.poly([x - 4, y, x + 6, y - 1, x + 2 * d, y + 6]).fill(0xf6932e);
+  }
+  for (const side of [-1, 1]) {
+    const a = x + side * 14;
+    g.poly([
+      a - side * 12,
+      y + 14,
+      a - side * 3,
+      y + 5,
+      a + side * 4,
+      y + 9,
+      a + side * 14,
+      y - 6,
+      a + side * 11,
+      y + 8,
+      a + side * 24,
+      y + 3,
+      a + side * 15,
+      y + 14,
+    ]).fill(0x91ca36);
+    g.poly([
+      a + side * 8,
+      y + 9,
+      a + side * 14,
+      y - 6,
+      a + side * 11,
+      y + 6,
+    ]).fill(0xd8f165);
   }
 }
 
-/** Tufts of grass, every fourth one carrying a flower head. */
 function paintFarm(g: Graphics, rng: () => number) {
-  for (let i = 0; i < 80; i++) {
-    const x = 8 + rng() * 1008,
-      y = 69 + rng() * 270;
+  bank(g, rng, { grain: 'meadow', ink: 0x244b35, light: 0xf7f668 });
+  for (let i = 0; i < 22; i++) {
+    const x = 16 + rng() * 992,
+      y = 84 + rng() * (i < 7 ? 52 : 241);
     g.moveTo(x - 3, y)
       .quadraticCurveTo(x - 6, y - 10, x - 2, y - 14)
       .moveTo(x, y)
       .quadraticCurveTo(x + 3, y - 9, x + 6, y - 12)
-      .stroke({ color: 0x355b2d, width: 2, alpha: 0.45 });
-    if (i % 4 === 0) {
-      for (let k = 0; k < 5; k++)
-        g.circle(
-          x + Math.cos(k * 1.256) * 3,
-          y - 13 + Math.sin(k * 1.256) * 3,
-          2.6,
-        ).fill([0xffe371, 0xffada0, 0xfff7dd][i % 3]);
-      g.circle(x, y - 13, 1.8).fill(0xdb8d41);
-    }
+      .stroke({ color: 0x355b2d, width: 2, alpha: 0.55 });
+    if (i % 3 !== 0) continue;
+    for (let k = 0; k < 5; k++)
+      g.circle(
+        x + Math.cos(k * 1.256) * 4,
+        y - 13 + Math.sin(k * 1.256) * 4,
+        3.3,
+      );
+    g.fill(i % 2 ? 0xffada0 : 0xfff7dd)
+      .circle(x, y - 13, 2.3)
+      .fill(0xdb8d41);
   }
+  alongVerge(rng, (x, y, i) => roost(g, x, y, i), looseParts.farm);
 }
 
-/** A scalloped icing rim above the track and scattered sprinkles below it. */
+/** Foil twists caught in pools of syrup. */
 function paintCandy(g: Graphics, rng: () => number) {
-  for (let i = 0; i < 150; i++) {
-    const x = 8 + rng() * 1008,
-      y = 70 + rng() * 260;
+  bank(g, rng, { grain: 'crumb', ink: 0x7f294f, light: 0xffe3ac });
+  for (let i = 0; i < 32; i++) {
+    const x = 16 + rng() * 992,
+      y = 80 + rng() * 260;
     g.moveTo(x, y)
       .lineTo(x + 5 + rng() * 6, y - 4)
       .stroke({
@@ -57,92 +100,202 @@ function paintCandy(g: Graphics, rng: () => number) {
         width: 3,
       });
   }
+  alongVerge(
+    rng,
+    (x, y, i) => {
+      const mint = i % 2 ? 0x77ead7 : 0xffb956;
+      g.ellipse(x, y + 8, 35, 7)
+        .ellipse(x + 32, y + 13, 9, 3)
+        .fill(0x943d6b);
+      if (i === 3) {
+        g.ellipse(x, y + 5, 24, 7).fill(0xf18086);
+        g.ellipse(x, y + 3, 18, 5).fill(0xb24b71);
+        return;
+      }
+      for (const d of [-1, 1]) {
+        g.poly([
+          x + d * 12,
+          y,
+          x + d * 32,
+          y - 11,
+          x + d * 29,
+          y,
+          x + d * 33,
+          y + 9,
+        ]).fill(mint);
+        g.poly([x + d * 14, y + 1, x + d * 30, y - 3, x + d * 26, y + 3]).fill(
+          0xd2526f,
+        );
+      }
+      g.ellipse(x, y, 18, 14).fill(0x883560);
+      g.ellipse(x, y - 2, 17, 13).fill(mint);
+      g.poly([x - 9, y + 9, x - 1, y - 15, x + 8, y - 13, x, y + 11]).fill(
+        0xe9486d,
+      );
+      g.ellipse(x - 5, y - 8, 7, 3).fill(0xfff6ce);
+    },
+    looseParts.candy,
+  );
 }
 
-/** Boardwalk planking with bulb lights, over litter dropped on the fairground. */
+/** Torn admission stubs on worn boards. */
 function paintCarnival(g: Graphics, rng: () => number) {
-  for (let x = 0; x < 1024; x += 64) {
-    g.moveTo(x, 65)
-      .lineTo(x, 360)
-      .stroke({ color: 0x302c42, width: 2, alpha: 0.25 });
+  bank(g, rng, { grain: 'crumb', ink: 0x341c4e, light: 0xffc490 });
+  for (let x = 32; x < 1024; x += 64) {
+    g.rect(x, 62, 3, 298).fill(0x513e76);
+    g.rect(x + 3, 66, 2, 294).fill(0x9572ad);
+    g.circle(x + 11, 76, 2.6)
+      .circle(x - 8, 76, 2.6)
+      .fill(0x463458);
   }
-  g.moveTo(1024, 65)
-    .lineTo(1024, 360)
-    .stroke({ color: 0x302c42, width: 2, alpha: 0.25 });
-  for (let i = 0; i < 45; i++) {
-    const x = 10 + rng() * 1004,
-      y = 70 + rng() * 260;
-    g.poly([x, y, x + 8, y - 2, x + 10, y + 7, x + 2, y + 9]).fill({
-      color: [0xed9484, 0xe4c377, 0x909dcc][i % 3],
-      alpha: 0.55,
-    });
-  }
+  alongVerge(rng, (x, y, i) => {
+    g.poly([x - 29, y, x + 21, y - 12, x + 28, y + 12, x - 23, y + 20]).fill(
+      0x433059,
+    );
+    g.poly([
+      x - 31,
+      y - 5,
+      x + 20,
+      y - 16,
+      x + 18,
+      y - 8,
+      x + 27,
+      y + 7,
+      x - 25,
+      y + 16,
+    ]).fill(i % 2 ? 0xffbc54 : 0xf4827f);
+    g.star(x - 9, y, 5, 9, 4).fill(0xb34e54);
+    g.moveTo(x + 2, y - 9)
+      .lineTo(x + 6, y + 8)
+      .moveTo(x + 9, y - 7)
+      .lineTo(x + 12, y + 4)
+      .stroke({ color: 0x9c465a, width: 3 });
+  });
 }
 
-/** Carpet tile grid with discarded memos ruled like printed paper. */
+/** Coffee rings, dog-eared memos and red stamps on carpet tiles. */
 function paintOffice(g: Graphics, rng: () => number) {
-  for (let x = 0; x <= 1024; x += 128) {
-    g.moveTo(x, 63)
-      .lineTo(x, 360)
-      .stroke({ color: 0x233d3d, width: 2, alpha: 0.3 });
-  }
-  for (let y = 94; y < 360; y += 64)
-    g.moveTo(0, y)
-      .lineTo(1024, y)
-      .stroke({ color: 0x233d3d, width: 1, alpha: 0.2 });
-  for (let i = 0; i < 20; i++) {
-    const x = 8 + rng() * 950,
-      y = 74 + rng() * 270;
-    g.rect(x, y, 20, 26).fill(0xdad9b7);
-    for (let k = 0; k < 3; k++)
-      g.moveTo(x + 4, y + 7 + k * 4)
-        .lineTo(x + 15, y + 7 + k * 4)
-        .stroke({ color: 0x6c857d, width: 1 });
-  }
-}
-
-/** Lit crater rims. Each is drawn at both tile seams so the wrap has no join. */
-function paintMoon(g: Graphics, rng: () => number) {
-  for (let i = 0; i < 32; i++) {
-    const x = 22 + rng() * 980,
-      y = 75 + rng() * 260,
-      r = 8 + rng() * 20;
-    for (const offset of [-1024, 0, 1024]) {
-      if (x + offset + r + 2 < 0 || x + offset - r - 2 > 1024) continue;
-      g.ellipse(x + offset, y, r, r * 0.46)
-        .fill(0x978344)
-        .ellipse(x + offset, y - 2, r, r * 0.42)
-        .stroke({ color: 0xead786, width: 3 });
-    }
-  }
-}
-
-/** A cold grid with mist pools, likewise repeated across the tile seams. */
-function paintAfterlife(g: Graphics, rng: () => number) {
-  for (let x = 0; x <= 1024; x += 64)
-    g.moveTo(x, 64)
-      .lineTo(x, 360)
-      .stroke({ color: 0xa7c6b4, width: 1, alpha: 0.22 });
-  for (let y = 64; y < 360; y += 48)
-    g.moveTo(0, y)
-      .lineTo(1024, y)
-      .stroke({ color: 0xa7c6b4, width: 1, alpha: 0.22 });
-  for (let i = 0; i < 28; i++) {
-    const x = 12 + rng() * 1000,
-      y = 70 + rng() * 250,
-      rx = 18 + rng() * 22,
-      ry = 4 + rng() * 6;
-    for (const offset of [-1024, 0, 1024]) {
-      if (x + offset + rx < 0 || x + offset - rx > 1024) continue;
-      g.ellipse(x + offset, y, rx, ry).fill({
-        color: 0xa6e0d9,
-        alpha: 0.23,
+  bank(g, rng, { grain: 'ice', ink: 0x15454d, light: 0xc4ebe4 });
+  for (let x = 64; x < 1024; x += 128) g.rect(x, 63, 2, 297);
+  for (let y = 94; y < 360; y += 64) g.rect(0, y, 1024, 2);
+  g.fill({ color: 0x233d3d, alpha: 0.3 });
+  alongVerge(
+    rng,
+    (x, y, i) => {
+      const ring = x + (i % 2 ? -31 : 28);
+      g.ellipse(ring, y + 6, 20, 10).stroke({
+        color: 0x785640,
+        width: 3,
+        alpha: 0.55,
       });
-    }
-  }
+      g.circle(ring + 16, y + 14, 4).fill(0x886749);
+      g.poly([
+        x - 21,
+        y - 10,
+        x + 13,
+        y - 16,
+        x + 21,
+        y + 16,
+        x - 12,
+        y + 22,
+      ]).fill(0x426d68);
+      g.poly([
+        x - 24,
+        y - 14,
+        x + 11,
+        y - 20,
+        x + 17,
+        y + 11,
+        x - 16,
+        y + 18,
+      ]).fill(0xffe3aa);
+      g.poly([x + 4, y - 8, x + 11, y - 20, x + 13, y - 10]).fill(0xc59673);
+      for (let j = 0; j < 3; j++)
+        g.moveTo(x - 17 + j, y - 7 + j * 6).lineTo(x + 1 + j, y - 10 + j * 6);
+      g.stroke({ color: 0x6c857d, width: 2 });
+      g.star(x + 9, y + 6, 9, 9, 7).fill(0xbd3841);
+      g.circle(x + 9, y + 6, 4).fill(0xff9166);
+    },
+    looseParts.office,
+  );
 }
 
-/** The scenery pass that follows the shared ground pass, one entry per world. */
+/** The crust is thick enough for the mice to burrow under it. */
+function paintMoon(g: Graphics, rng: () => number) {
+  bank(g, rng, { grain: 'crumb', ink: 0x833628, light: 0xffec67 });
+  for (let i = 0; i < 14; i++) {
+    const x = 23 + rng() * 978,
+      y = 83 + rng() * 255,
+      r = 5 + rng() * 14;
+    g.ellipse(x, y + 2, r + 1, r * 0.46).fill(0xffdc71);
+    g.ellipse(x, y, r, r * 0.42).fill(0x965535);
+  }
+  alongVerge(rng, (x, y, i) => {
+    g.ellipse(x, y + 5, 40, 14).fill(0xffde6b);
+    g.ellipse(x, y + 1, 39, 14).fill(0xaf5531);
+    g.ellipse(x, y + 4, 36, 11).fill(0x743542);
+    if (i % 3 === 1) return;
+    if (i % 2) {
+      g.ellipse(x, y - 7, 28, 21).fill(0x493654);
+      g.ellipse(x, y - 8, 26, 19).fill(0x89d7db);
+      g.ellipse(x, y - 7, 23, 16).fill(0x416382);
+      g.ellipse(x - 9, y - 24, 7, 2).fill(0xf9ffde);
+    }
+    for (const d of [-14, 14]) {
+      g.circle(x + d, y - 9, 10).fill(0xe9c9d3);
+      g.circle(x + d, y - 9, 6).fill(0xd67278);
+    }
+    g.ellipse(x, y, 16, 14).fill(0xffedf0);
+    g.circle(x - 6, y - 3, 2.5)
+      .circle(x + 6, y - 3, 2.5)
+      .fill(0x4e2140);
+    g.ellipse(x, y + 5, 5, 4).fill(0xd04f68);
+  });
+}
+
+/** Spectral ducks afloat above the tiled floor. */
+function paintAfterlife(g: Graphics, rng: () => number) {
+  for (let x = 32; x < 1024; x += 64) g.rect(x, 64, 2, 296);
+  for (let y = 64; y < 360; y += 48) g.rect(0, y, 1024, 2);
+  g.fill({ color: 0xabeae3, alpha: 0.23 });
+  bank(g, rng, { grain: 'water', ink: 0x1a556c, light: 0xdffff7 });
+  alongVerge(rng, (x, y, i) => {
+    const d = i % 2 ? -1 : 1;
+    g.ellipse(x, y + 8, 42, 8).fill(0x3f8298);
+    g.ellipse(x, y + 6, 32, 7).fill(0x95dcd0);
+    g.ellipse(x, y + 5, 25, 5).fill(0x39788b);
+    if (i % 3 === 1 || i === 3) {
+      g.circle(x - 6, y - 8, 7)
+        .circle(x + 6, y - 14, 4)
+        .fill(0xb6f1da);
+      if (i === 3) {
+        g.ellipse(x + 12, y - 2, 14, 11).fill(0xffda69);
+        g.poly([
+          x + 9,
+          y - 10,
+          x + 4,
+          y - 24,
+          x + 13,
+          y - 19,
+          x + 22,
+          y - 25,
+          x + 16,
+          y - 10,
+        ]).fill(0xf08b3c);
+      }
+      return;
+    }
+    g.poly([x, y, x - d * 24, y - 11, x - d * 17, y + 3]).fill(0xffeca2);
+    g.ellipse(x, y, 18, 10)
+      .circle(x + d * 9, y - 10, 11)
+      .fill(0xffda69);
+    g.ellipse(x - d * 4, y - 1, 10, 6).fill(0xfff69b);
+    g.ellipse(x + d * 20, y - 7, 7, 3).fill(0xd86935);
+    g.circle(x + d * 10, y - 12, 2.5).fill(0x4d253b);
+    g.ellipse(x + d * 9, y - 25, 11, 3).stroke({ color: 0xdbffff, width: 2.5 });
+  });
+}
+
 const WORLD_SCENERY: Record<
   District,
   (g: Graphics, rng: () => number) => void
@@ -168,9 +321,8 @@ export function terrainGraphic(id: WorldId, level = 0) {
     print(g, random(7847 + level));
     return g;
   }
-  const rng = random(7847);
-  paintGround(g, id, rng);
-  WORLD_SCENERY[districtOf(id)](g, rng);
-  runningLane(g, id, rng);
+  g.rect(0, 0, 1024, 360).fill(worldById(id).ground);
+  WORLD_SCENERY[districtOf(id)](g, random(7847));
+  runningLane(g, id, random(1428));
   return g;
 }

@@ -1,62 +1,37 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { Litter } from '../../src/view/arena/litter';
+import test from 'node:test';
 import { shoeTip } from './shoe-tip';
-import { type FuryAction, furySim } from '../../src/sim/def';
-import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import type { FuryEvent } from '../../src/sim/types/types';
-import { FuryArt } from '../../src/view/art';
-import { CastView } from '../../src/view/cast';
-import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
-import { shaderCanvas } from '../support/shader-canvas';
+import { contactStage } from '../support/contacts';
 
-function stage(t: TestContext) {
-  shaderCanvas(t);
-  const art = new FuryArt();
-  const pony = new PonyView(art);
-  const floor = new Litter().view;
-  const actors = new Litter().view;
-  actors.sortableChildren = true;
-  actors.addChild(pony.view);
-  const cast = new CastView(actors, floor, art);
-  const s = createFury({ seed: 11 });
-  s.phase = 'wave';
-  marchingSheep(s, 10, -1);
-  let previous = 0;
-  function draw(span = 340) {
-    const dt = s.time - previous;
-    cast.update(s, s.time, dt, span);
-    pony.update(s, s.time, dt, 1);
-    previous = s.time;
-  }
-  function advance(...actions: FuryAction[]) {
-    const events: FuryEvent[] = [];
-    furySim.step(s, actions, events);
-    for (const ev of events) {
-      if (ev.type === 'kick') {
-        pony.kick(s, ev);
-        cast.blows.expect(ev);
-      }
-      if (ev.type === 'hurt' || ev.type === 'hit') cast.contact(pony, s, ev);
-      if (ev.type === 'scatter') cast.scatter(ev, s.time);
-      if (ev.type === 'kill') cast.blows.after(ev.uid, () => cast.take(ev.uid));
-    }
-    return events;
-  }
-  t.after(() => {
-    cast.clear();
-    actors.destroy({ children: true });
-    floor.destroy({ children: true });
-    pony.shadow.destroy({ context: true });
-    art.dispose();
-  });
-  return { s, cast, draw, advance, actors, pony };
-}
+void test('cleaving a flying tooth on a direct hit keeps the heel on Doctor Frostbite through a 30 Hz draw', (t) => {
+  const { s, cast, draw, advance, pony } = contactStage(t);
+  s.mods.cleave = true;
+  const boss = marchingSheep(s, STEP, 1);
+  boss.actor = 'frostbite';
+  boss.kind = 'boss';
+  boss.hp = 8;
+  boss.path = { type: 'lunge', d: 234, span: 0.72 };
+  const tooth = marchingSheep(s, STEP + 0.07, 1);
+  tooth.actor = 'toeTeeth';
+  tooth.kind = 'shot';
+  tooth.owner = boss.uid;
+  draw();
+  const contacts = advance('R').flatMap((e) =>
+    e.type === 'hit' && e.uid === boss.uid ? [e.returned] : [],
+  );
+  assert.deepEqual(contacts, [undefined, tooth.uid]);
+  for (let i = 0; i < 3; i++) advance();
+  draw();
+  const heel = shoeTip(pony, 1);
+  const hit = cast.blows.point(boss.uid);
+  assert.ok(hit && hit.x > 0);
+  assert.ok(Math.hypot(hit.x - heel.x, hit.y - heel.y) < 0.01);
+});
 
 void test('six riders follow the crushed sheep through the hold then leave its shoulder together even after a hitch', (t) => {
-  const { s, actors, cast, draw, advance } = stage(t);
+  const { s, actors, cast, draw, advance } = contactStage(t);
   s.stop = 52;
   const sheep = marchingSheep(s, STEP, 1);
   sheep.riders = 6;
@@ -88,7 +63,7 @@ void test('six riders follow the crushed sheep through the hold then leave its s
 });
 
 void test('a glancing hoof sends only four passengers flying and leaves the fifth moving with its leader', (t) => {
-  const { s, actors, cast, draw, advance } = stage(t);
+  const { s, actors, cast, draw, advance } = contactStage(t);
   s.stop = 42;
   const sheep = marchingSheep(s, STEP + 0.13, -1);
   sheep.hard = true;
@@ -111,7 +86,7 @@ void test('a glancing hoof sends only four passengers flying and leaves the fift
 });
 
 void test('an early Yeet drives the actual shoe into the running fleece and releases the same squashed actor after six ticks', (t) => {
-  const { s, cast, draw, advance, actors, pony } = stage(t);
+  const { s, cast, draw, advance, actors, pony } = contactStage(t);
   const sheep = marchingSheep(s, STEP + 0.16, 1);
   draw();
   const wool = actors.children.find((c) => c.label === 'sheep' && c.x > 0);
@@ -142,7 +117,7 @@ void test('an early Yeet drives the actual shoe into the running fleece and rele
 });
 
 void test('a kill three ticks before death releases the casket and lets the killer bounce as the field stands still', (t) => {
-  const { s, cast, draw, advance } = stage(t);
+  const { s, cast, draw, advance } = contactStage(t);
   const victim = marchingSheep(s, 60 * STEP, 1);
   victim.actor = 'casket';
   const killer = marchingSheep(s, 31 * STEP, -1);
@@ -173,7 +148,7 @@ void test('a kill three ticks before death releases the casket and lets the kill
 });
 
 void test('simultaneous kicks at opposite heights keep both shoes planted across a 30 Hz frame', (t) => {
-  const { s, cast, draw, advance, pony } = stage(t);
+  const { s, cast, draw, advance, pony } = contactStage(t);
   const left = marchingSheep(s, 0.16, -1),
     right = marchingSheep(s, 0.1, 1);
   left.kind = 'flyer';
@@ -195,7 +170,7 @@ void test('simultaneous kicks at opposite heights keep both shoes planted across
 });
 
 void test('the assailant that costs a heart stays against Buttercup for her flinch before it recoils', (t) => {
-  const { s, cast, draw, advance } = stage(t);
+  const { s, cast, draw, advance } = contactStage(t);
   const victim = marchingSheep(s, STEP, 1);
   draw();
   let hurt = 0;
@@ -225,7 +200,7 @@ void test('the assailant that costs a heart stays against Buttercup for her flin
 });
 
 void test('a spring that has paid out becomes the hat without restoring the destroyed face on the next frame', (t) => {
-  const { s, cast, draw, advance, actors } = stage(t);
+  const { s, cast, draw, advance, actors } = contactStage(t);
   const spring = marchingSheep(s, 0.15, 1);
   spring.kind = 'spring';
   spring.actor = 'graveMole';
@@ -248,7 +223,7 @@ void test('a spring that has paid out becomes the hat without restoring the dest
 });
 
 void test('a bouncing tank taken by a splash cannot hand its recoil to the ragdoll or access a destroyed pose', (t) => {
-  const { s, cast, draw, advance } = stage(t);
+  const { s, cast, draw, advance } = contactStage(t);
   const tank = marchingSheep(s, 0.15, 1);
   tank.maxHp = 3;
   tank.hp = 3;
@@ -271,7 +246,7 @@ void test('a bouncing tank taken by a splash cannot hand its recoil to the ragdo
 });
 void test('a portrait Rampage strike with Long Legs reaches the visible target before either hoof or attacker can pass the frame', (t) => {
   for (const side of [-1, 1] as const) {
-    const { s, cast, pony, draw, advance } = stage(t);
+    const { s, cast, pony, draw, advance } = contactStage(t);
     s.meter.until = 5;
     s.mods.reach = 1.25;
     const sheep = marchingSheep(s, STEP + (232 - 92) / 600, side);
@@ -295,7 +270,7 @@ void test('a portrait Rampage strike with Long Legs reaches the visible target b
 });
 
 void test('an early kick puts the trapped animal and shoe ahead of the next body on the bank, then settles behind it', (t) => {
-  const { s, actors, pony, draw, advance } = stage(t);
+  const { s, actors, pony, draw, advance } = contactStage(t);
   const back = marchingSheep(s, 1.14, 1);
   back.actor = 'pantsPig';
   const front = marchingSheep(s, STEP + 0.16, 1);
@@ -324,7 +299,7 @@ void test('an early kick puts the trapped animal and shoe ahead of the next body
 
 void test('an egg, stamp or goose sticks through an excused tap and lands on the first victim inside six ticks', (t) => {
   for (const guest of ['panicEgg', 'stamp', 'goose'] as const) {
-    const { pony, s, cast, advance, draw } = stage(t);
+    const { pony, s, cast, advance, draw } = contactStage(t);
     marchingSheep(s, -0.32, -1).actor = guest;
     draw();
     const hurt = advance().find((ev) => ev.type === 'hurt');

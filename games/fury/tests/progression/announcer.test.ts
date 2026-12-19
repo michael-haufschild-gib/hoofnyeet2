@@ -34,7 +34,7 @@ function audience() {
     kills: 0,
     banner: { show: record, queue: record },
     cues: { play: (id: string) => cues.push(id) },
-    extras: { play: quiet },
+    extras: { play: quiet, after: quiet },
     popups: { show: quiet, award: quiet },
     arena: {
       tag: quiet,

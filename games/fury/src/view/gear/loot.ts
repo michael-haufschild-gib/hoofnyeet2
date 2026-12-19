@@ -104,7 +104,6 @@ export function lootFountain(show: Show, x: number) {
     });
   }
   show.cues.play('loot-coin');
-  show.cues.play('loot-applause');
 }
 
 /** The crowd shows its appreciation by throwing whatever it has on it. */

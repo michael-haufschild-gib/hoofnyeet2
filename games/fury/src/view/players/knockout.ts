@@ -47,7 +47,6 @@ function killSound(show: Show, ev: Knockout) {
   const draw = show.roll();
   if (ev.kind === 'boss') {
     show.cues.play('boss-boom');
-    show.cues.play('boss-cheer');
     return;
   }
   show.cues.play(killCue(show, ev), draw);
@@ -105,8 +104,38 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   show.ink.shock(at.x, at.y, 1.4);
   show.ink.flash(0.6);
   show.stage.zoomPunch(0.12);
-  lootFountain(show, x);
   if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
+}
+
+/** The winning blow gets a clear frame before the prize money and the front row react. */
+function finishBout(
+  show: Show,
+  ev: Knockout,
+  time: number,
+  x: number,
+  y: number,
+) {
+  const first = show.stage.closeUp(x);
+  show.hud.purse.add(ev);
+  const blood = bloodFor(ev);
+  show.stage.shake(0.55);
+  show.gore.spray(x, y, blood, 11, ev.side);
+  if (first) show.cues.play('boss-crack');
+  show.cast.blows.after(ev.uid, () => {
+    curtainCall(show, ev, time, (bx, by) => {
+      const at = toUnit(show.stage.layout, bx, by);
+      show.ink.shock(at.x, at.y, 1.05);
+      show.gore.spray(bx, by, blood, 36, ev.side);
+      show.gore.giblets(bx, by, blood, 7, ev.side);
+      show.gore.stain(bx, 12, blood, 1.4);
+      show.arena.crowd.splash(bx, blood, 0.8);
+      if (isSolarBoss(ev.actor)) supernova(show, at.x, at.y);
+      if (!first) return;
+      show.stage.shake(0.73);
+      show.cues.play('boss-pop');
+      show.extras.after(0.16, () => lootFountain(show, bx));
+    });
+  });
 }
 
 function launchBody(
@@ -174,10 +203,30 @@ export function stageKnockout(show: Show, ev: Knockout, s: FuryState) {
     return show.cast.blows.after(ev.uid, () => prizeFlight(show, ev));
   show.pads.splash(ev.side);
   const spot = show.cast.blows.point(ev.uid) ?? show.cast.where(ev.uid);
-  const blood = bloodFor(ev);
   const x = spot?.x ?? ev.x;
   const y = spot?.y ?? -ev.y - 50;
+  if (ev.kind === 'boss' && s.phase === 'clear')
+    return finishBout(show, ev, s.time, x, y);
+  if (ev.cause === 'perk' && s.phase === 'clear') return sweepCorner(show, ev);
+  ordinaryKill(show, ev, s, x, y);
+}
+
+/** Once the bell goes, send the losing corner flying out of the way. */
+function sweepCorner(show: Show, ev: Knockout) {
+  const remains = show.cast.take(ev.uid, true);
+  if (remains) show.gore.corpse(remains, 'fling', ev.side, 1.32);
+  show.hud.purse.add(ev);
+}
+
+function ordinaryKill(
+  show: Show,
+  ev: Knockout,
+  s: FuryState,
+  x: number,
+  y: number,
+) {
   announceKill(show, ev, x, y);
+  const blood = bloodFor(ev);
   const caught =
     ev.cause === 'super' && ev.kind !== 'boss'
       ? show.cast.take(ev.uid, true)

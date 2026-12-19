@@ -108,6 +108,7 @@ const EXTRAS = [
   costumePath('shitstorm'),
   costumePath('bunker'),
   '/arcade/cast/fallout.webp',
+  '/arcade/cast/curtain-call.webp',
   costumePath('forelock'),
   '/arcade/stunts.webp',
   '/arcade/encores.webp',
@@ -351,6 +352,14 @@ export class FuryArt {
   /** The mushroom cloud and its debris each cross most of the playfield. */
   fallout(index: number) {
     return this.cell('/arcade/cast/fallout.webp', 472, 2, index);
+  }
+
+  /** The two hand-lettered strikes bookending a bout. */
+  handbill(strike: 'challenge' | 'verdict') {
+    const page = '/arcade/cast/curtain-call.webp';
+    return strike === 'challenge'
+      ? this.frame(page, 0, 255, 640, 190)
+      : this.frame(page, 0, 0, 640, 255);
   }
 
   /** Six large cells share their source with the live ammunition of the encore acts. */

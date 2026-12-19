@@ -1,4 +1,5 @@
-import { Container, Text } from 'pixi.js';
+import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import { ease } from '../../../../packages/core/src/index';
 import type { FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
@@ -35,6 +36,8 @@ export interface Card {
   ready?: true;
   /** Full-strength actors whose names appear on this opening card. */
   billing?: 1 | 2;
+  /** Illustrated first and last words of a bout. */
+  ink?: Texture;
 }
 
 function openingBeat(s: FuryState, expected: number, portrait: boolean) {
@@ -61,6 +64,7 @@ function headlineArea(s: FuryState, layout: Layout, introducing: boolean) {
 export class Banner {
   readonly view = new Container();
   private readonly normal = line(72);
+  private strike: Sprite | null = null;
   private ready: Text | null = null;
   private title = this.normal;
   private readonly sub = line(30);
@@ -80,6 +84,7 @@ export class Banner {
   /** Shows a card, replacing a minor one but never cutting off a major one. */
   show(card: Card) {
     const busy = this.age < this.span;
+    if (busy && this.card?.ink && !card.ink && this.age < 0.48) return;
     if (busy && card.minor && !this.card?.minor) return;
     const title = card.ready
       ? (this.ready ??= this.view.addChildAt(line(72), 1))
@@ -96,7 +101,8 @@ export class Banner {
   }
 
   /** Lines a card up to follow whatever is showing now. */
-  queue(card: Card) {
+  queue(card: Card, first = false) {
+    if (first) this.pending.length = 0;
     this.pending.push(card);
   }
 
@@ -112,7 +118,7 @@ export class Banner {
     if (stunt && this.card?.minor) this.age = this.span;
     if (this.age < this.span && this.card?.billing) {
       const beat = openingBeat(s, this.card.billing, portrait);
-      if (beat === 'stunt') {
+      if (beat === 'stunt' && !this.openingStrike) {
         this.span -= dt;
         return false;
       }
@@ -125,7 +131,9 @@ export class Banner {
 
   /** Drifting hit labels yield this space only while there is something to read. */
   get speaking() {
-    return this.title.visible || this.hint.view.visible;
+    return (
+      !!this.strike?.visible || this.title.visible || this.hint.view.visible
+    );
   }
 
   /** The opening names give way to the health bars at the first injury or interruption. */
@@ -135,6 +143,52 @@ export class Banner {
 
   private get subtitleShare() {
     return this.introducing && this.sub.text.includes('\n') ? 0.47 : 0.32;
+  }
+
+  private get openingStrike() {
+    return !!this.card?.ink && this.introducing && this.age < 0.48;
+  }
+
+  /** The challenge hits before the first leap. Leave the closing hit bare until recoil. */
+  private stamped(layout: Layout, sky: Layout['sky']['bout'], ink: Texture) {
+    const opening = this.openingStrike;
+    const age = this.age - (opening ? 0 : 0.52);
+    if (age < 0) return;
+    const mark = (this.strike ??= this.view.addChild(new Sprite(ink)));
+    mark.texture = ink;
+    mark.label = opening ? 'challenge' : 'yeeted';
+    mark.anchor.set(0.5);
+    mark.visible = true;
+    const width = sky.right - sky.left;
+    const room = sky.bottom - sky.top;
+    const sub = opening ? 0 : Math.min(42 * layout.ui, room * 0.29);
+    const size = Math.min((opening ? 92 : 122) * layout.ui, room - sub);
+    const scale = Math.min(size / ink.height, width / ink.width);
+    const arrive = 1 - ease.outCubic(age / 0.14);
+    const squash = Math.max(0, 1 - Math.abs(age - 0.095) * 12);
+    const until = opening ? 0.48 : this.span;
+    const fade = ease.smoothstep((until - this.age) / (opening ? 0.1 : 0.22));
+    const x = (sky.left + sky.right) / 2;
+    const y = sky.top + (room - sub) / 2;
+    mark.alpha = fade;
+    mark.position.set(x - 0.11 * width * arrive, y);
+    mark.rotation = -0.16 * arrive + squash * 0.033;
+    mark.scale.set(
+      scale * (0.94 - 0.46 * arrive + squash * 0.06),
+      scale * (0.97 - 0.23 * arrive - squash * 0.21),
+    );
+    if (!sub) return;
+    this.wrap(sky, layout.ui);
+    this.sub.visible = true;
+    this.sub.alpha = fade * ease.smoothstep((age - 0.1) / 0.14);
+    fitWord(
+      this.sub,
+      x,
+      y + (size + sub) * 0.5,
+      width,
+      sub,
+      layout.board.density,
+    );
   }
 
   private wrap(area: Layout['sky']['bout'], ui: number) {
@@ -150,12 +204,19 @@ export class Banner {
   /** Fit the whole stroke, including the tilted corners at the top of the slam. */
   update(s: FuryState, layout: Layout, dt: number, stunt = false) {
     const live = this.cue(s, layout.portrait, dt, stunt);
+    if (this.strike) this.strike.visible = false;
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
     this.hint.view.visible = !live && s.tutorial && this.hint.teach(s);
     if (!live && !this.hint.view.visible) return;
     const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing);
+    if (live && this.card?.ink && (!this.card.billing || this.openingStrike)) {
+      this.title.visible = false;
+      this.sub.visible = false;
+      this.stamped(layout, sky, this.card.ink);
+      return;
+    }
     const { density } = layout.board;
     const x = (sky.left + sky.right) / 2;
     const width = sky.right - sky.left;
@@ -166,6 +227,15 @@ export class Banner {
       return;
     }
     this.wrap(sky, ui);
+    this.typeset(layout, sky);
+  }
+
+  private typeset(layout: Layout, sky: Layout['sky']['bout']) {
+    const { ui } = layout;
+    const { density } = layout.board;
+    const x = (sky.left + sky.right) / 2;
+    const width = sky.right - sky.left;
+    const room = sky.bottom - sky.top;
     const withSub = this.sub.visible;
     const headline = this.card?.minor ? 53 : 81;
     const rise = Math.max(0, 1 - this.age / 0.16);

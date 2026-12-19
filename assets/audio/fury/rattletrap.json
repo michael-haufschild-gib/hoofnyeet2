@@ -1,0 +1,22 @@
+[
+  {
+    "id": "frog-tom",
+    "duration": 0.58,
+    "prompt": "One isolated low resonant leather floor tom hit with a deep frog-like doink and a sharp mallet attack, like a huge drum at a boxing weigh-in. No count-in, no second strike, decay under 220 ms. Single close dry arcade game sound, crisp and readable on tiny phone speakers. No music, room sound or reverb tail."
+  },
+  {
+    "id": "clack-block",
+    "duration": 0.52,
+    "prompt": "One bright dry click of a matched pair of wooden coconut horse hooves, hard chunky woodblock clave with a fat hollow attack and abrupt silence, one isolated drum hit under 130 ms. Single close dry arcade game sound, crisp and readable on tiny phone speakers. No music, room sound or reverb tail."
+  },
+  {
+    "id": "marrow",
+    "duration": 0.6,
+    "prompt": "A single tuned plucked marimba note, D5, played with a hard mallet on a hollow cartoon skeleton rib, round resonant woody bong, crisp attack and warm decay under 300 ms. Exactly one clean musical pitch. Single close dry arcade game sound, crisp and readable on tiny phone speakers. No music, room sound or reverb tail."
+  },
+  {
+    "id": "peanut-gallery",
+    "duration": 0.55,
+    "prompt": "A tight unsmoothed unison clap of eight farm hands with a short dry jingling tambourine, one emphatic isolated backbeat, hard attack and dead stop after 170 ms. Single close dry arcade game sound, crisp and readable on tiny phone speakers. No music, room sound or reverb tail."
+  }
+]

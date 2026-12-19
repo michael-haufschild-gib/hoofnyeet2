@@ -92,6 +92,7 @@ function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
     show.stage.shake(perfect ? 0.16 : 0.1);
     return;
   }
+  if (s.phase === 'clear') return;
   const x = labelHit(show, s, ev);
   show.stage.shake(perfect ? 0.2 : 0.1);
   if (perfect) show.arena.crowd.cheer(x);
@@ -150,7 +151,21 @@ function coinCue(n: number): FuryCue {
   return n < 9 ? 'coins-some' : 'coins-many';
 }
 
+function onScatter(show: Show, s: FuryState, ev: Of<'scatter'>) {
+  if (s.phase === 'clear') show.hud.purse.add(ev);
+  else {
+    show.popups.award(ev);
+    if (ev.clean && ev.count >= 3)
+      popAt(show, 'FLOCK OFF!', ev.x, -ev.y - 230, 0xff86db, 27);
+  }
+  show.cast.scatter(ev, s.time);
+}
+
 function onCoins(show: Show, s: FuryState, ev: Of<'coins'>) {
+  if (s.phase === 'clear') {
+    show.hud.purse.add(ev);
+    return;
+  }
   show.popups.award(ev);
   if (s.time - show.chimed < 0.07) return;
   show.chimed = s.time;
@@ -212,10 +227,7 @@ export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
     case 'kill':
       return stageKnockout(show, ev, s);
     case 'scatter':
-      show.popups.award(ev);
-      if (ev.clean && ev.count >= 3)
-        popAt(show, 'FLOCK OFF!', ev.x, -ev.y - 230, 0xff86db, 27);
-      return show.cast.scatter(ev, s.time);
+      return onScatter(show, s, ev);
     case 'blast':
       return onBlast(show, ev);
     case 'hurt':

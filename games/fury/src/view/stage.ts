@@ -1,4 +1,4 @@
-import type { ViewportInfo } from '../../../../packages/core/src/index';
+import { ease, type ViewportInfo } from '../../../../packages/core/src/index';
 import { furyControls, type FuryPadLayout } from '../controls';
 import { Container, Graphics } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
@@ -119,6 +119,8 @@ export class FuryStage {
   layout: Layout;
   private trauma = 0;
   private punch = 0;
+  private closeAt = -2;
+  private subject = 0;
   private clock = 0;
 
   /** Builds the layer tree under `host`'s root, laid out on a `width` × `height` CSS px canvas. */
@@ -166,17 +168,36 @@ export class FuryStage {
     this.punch = Math.min(0.12, this.punch + amount);
   }
 
+  /** Frame the finishing blow. Two simultaneous knockouts share the centre. */
+  closeUp(x: number) {
+    const first = this.clock - this.closeAt >= 0.2;
+    this.subject = first ? x : 0;
+    this.closeAt = this.clock;
+    this.punch = 0;
+    return first;
+  }
+
   /** Settles camera shake and zoom over the track's current scroll in world units. */
   frame(dt: number, scroll: number) {
     this.clock += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     this.punch *= Math.exp(-dt * 9);
-    const power = this.trauma * this.trauma * KICK_SHAKE * this.layout.zoom;
+    const age = this.clock - this.closeAt;
+    const lock = 1 - ease.smoothstep((age - 0.52) / 0.53);
+    const travel = ease.outCubic(age / 0.19) * lock;
+    const power =
+      this.trauma *
+      this.trauma *
+      KICK_SHAKE *
+      this.layout.zoom *
+      (1 - 0.67 * lock);
     const dx = Math.sin(this.clock * 71) * power;
     const dy = Math.cos(this.clock * 89) * power * 0.7;
-    const { cx, ground, zoom } = this.layout;
-    this.world.scale.set(zoom * (1 + this.punch));
-    this.world.position.set(cx + dx, ground + dy);
+    const { cx, ground, zoom, span } = this.layout;
+    const push = travel * (span < 360 ? 0.09 : 0.16);
+    const pan = Math.max(-span, Math.min(span, this.subject)) * push * zoom;
+    this.world.scale.set(zoom * (1 + this.punch + push));
+    this.world.position.set(cx + dx - pan, ground + dy + push * zoom * 76);
     this.world.rotation = Math.sin(this.clock * 53) * power * ROLL;
     this.set.scale.copyFrom(this.world.scale);
     this.set.position.copyFrom(this.world.position);

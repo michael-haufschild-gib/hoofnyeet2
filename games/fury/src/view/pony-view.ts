@@ -19,6 +19,7 @@ import {
   type PonyPoseInput,
 } from '../rigs/pony-layer';
 import { rampage } from '../sim/combat/slay';
+import { KNOCKOUT_TIME } from '../sim/tuning';
 import { hatsWorn } from '../sim/gear/rank';
 import type { FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
@@ -37,6 +38,7 @@ import {
   CONTACT_TIME,
   HoofMark,
   StrikingHoof,
+  winningDelay,
 } from './pony/strike';
 import { Aura } from './shaders/aura';
 
@@ -313,7 +315,7 @@ export class PonyView {
       this.pose,
       s.meter.special?.id === 'quake' && s.meter.detonationTick === undefined,
     );
-    this.plant(time);
+    this.plant(time - winningDelay(s));
     this.drawn.apply(this.pose);
     this.portrait.draw(s, this.pose, time, this.facing);
     this.gag.spit.draw(this.pose, time, this.facing);
@@ -411,7 +413,12 @@ export class PonyView {
     const kick = kickStrength(time, kicked);
     this.outfit.pose(s, this.pose, time, kick);
     this.hats.view.y = this.outfit.hatLift;
-    this.hats.wear(hatsWorn(s.tally.style));
+    // The judge awards the new hat. Its shadow mustn't pre-empt the blow.
+    const pending =
+      s.phase === 'clear' && s.time - s.since < KNOCKOUT_TIME + 0.8;
+    this.hats.wear(
+      hatsWorn(pending ? s.checkpoint.tally.style : s.tally.style),
+    );
     this.hats.update(s, time, dt, kick);
     const w = this.pose.world;
     const fliesAt = (w[this.body + 5] ?? 0) - FLIES_ABOVE;

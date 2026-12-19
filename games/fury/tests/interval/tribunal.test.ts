@@ -3,15 +3,19 @@ import test, { type TestContext } from 'node:test';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import type { Rank } from '../../src/sim/types/types';
+import { createFury } from '../../src/sim/sim';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
+import { Banner } from '../../src/view/banner';
+import { FightPurse } from '../../src/view/controls/purse';
 import { Acts } from '../../src/view/gear/acts';
 import { seatJudges } from '../../src/view/gear/judges';
 import { lootFountain, junkShower } from '../../src/view/gear/loot';
 import type { Show } from '../../src/view/show';
+import { directShow } from '../../src/view/showrunner';
 import { standsLayout } from '../controls/stand-fixture';
 
-function panel(t: TestContext, rank: Rank) {
+function panel(t: TestContext, rank: Rank, scheduled = false) {
   const layer = new Litter().view;
   const extras = new Acts(layer);
   const back = new Litter().view;
@@ -21,7 +25,12 @@ function panel(t: TestContext, rank: Rank) {
   t.mock.method(art, 'cutout', () => cell);
   const cues: string[] = [];
   const stage = { layout: standsLayout(320, 568) };
+  const banner = new Banner();
+  const purse = new FightPurse();
   const show = {
+    hud: { purse },
+    banner,
+    arena: { crowd: { rave: (n: number) => cues.push('rave ' + n) } },
     art,
     extras,
     stage,
@@ -35,6 +44,8 @@ function panel(t: TestContext, rank: Rank) {
     return found;
   };
   t.after(() => {
+    purse.destroy({ children: true });
+    banner.view.destroy({ children: true });
     machinery.clear();
     back.destroy({ children: true });
     extras.clear();
@@ -42,9 +53,47 @@ function panel(t: TestContext, rank: Rank) {
     cell.destroy(true);
     art.dispose();
   });
-  seatJudges(show, rank);
+  if (scheduled) {
+    const s = createFury({ seed: 11 });
+    s.phase = 'clear';
+    directShow(show, s, { type: 'rank', grade: rank, coins: 15, hat: null });
+    directShow(show, s, { type: 'phase', phase: 'clear' });
+  } else seatJudges(show, rank);
   return { layer, extras, cues, joint, stage, show, back };
 }
+
+void test('the winning blow owns the stage through recoil and breakup before the bell, crowd and judging panel answer', (t) => {
+  const { extras, layer, cues, back } = panel(t, 'S', true);
+  assert.equal(layer.children.length, 0);
+  extras.update(0.8);
+  extras.update(0);
+  assert.deepEqual(cues, []);
+  extras.update(0.1);
+  assert.deepEqual(cues, ['last-bell']);
+  extras.update(0.34);
+  assert.deepEqual(cues, ['last-bell', 'rave 3', 'boss-cheer']);
+  assert.equal(layer.children.length, 0);
+  assert.equal(back.children.length, 0);
+  extras.update(0.02);
+  assert.deepEqual(cues.slice(-2), ['judges', 'clear']);
+  assert.equal(layer.children[0]?.label, 'bench');
+  assert.equal(back.children.length, 26);
+  const hitched = panel(t, 'S', true);
+  hitched.extras.update(1.26);
+  assert.deepEqual(hitched.cues, cues);
+  extras.update(2.16);
+  assert.equal(layer.children.length, 0);
+});
+
+void test('resetting before the bell cancels the entire delayed victory and its sound', (t) => {
+  const { extras, cues, layer, back } = panel(t, 'S', true);
+  extras.update(0.53);
+  extras.clear();
+  extras.update(5);
+  assert.deepEqual(cues, []);
+  assert.equal(layer.children.length, 0);
+  assert.equal(back.children.length, 0);
+});
 
 void test('the wigged panel keeps every grade on its own raised paddles through a rotation', (t) => {
   for (const [rank, expected] of [

@@ -1,3 +1,4 @@
+import { KNOCKOUT_TIME } from '../sim/tuning';
 import { venueAt } from '../sim/content/venues';
 import type { FuryState } from '../sim/types/types';
 import { bodyCount, vigil } from '../content/quips';
@@ -44,7 +45,9 @@ function tally(show: Show, s: FuryState) {
  */
 function leave(show: Show, s: FuryState) {
   const { arena, stage } = show;
-  const done = s.phase === 'clear' || s.phase === 'pick';
+  const done =
+    s.phase === 'pick' ||
+    (s.phase === 'clear' && s.time - s.since >= KNOCKOUT_TIME);
   if (done && !arena.milepost.up) {
     const name = venueAt(s.route, s.stop).title;
     const was = s.tally.kills - s.checkpoint.tally.kills;

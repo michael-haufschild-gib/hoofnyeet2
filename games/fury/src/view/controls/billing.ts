@@ -71,9 +71,9 @@ export function billWave(show: Show, s: FuryState, ev: Opening) {
     title: bossAt(s.route, s.stop).name.toUpperCase(),
     sub: bossTip(s),
     billing: plusOneAt(s.route, s.stop) ? 2 : 1,
+    ink: show.art.handbill('challenge'),
     color: 0xff5a4a,
     span: 2.6,
   });
-  show.cues.play('boss-warning');
-  show.cues.play('boss-honk');
+  show.cues.play('boss-roll');
 }

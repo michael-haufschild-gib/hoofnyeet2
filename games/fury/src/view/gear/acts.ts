@@ -38,6 +38,8 @@ export function stuntProp(
 /** Short-lived pictures, each posed by how far through its life it is. */
 export class Acts {
   private readonly acts: Act[] = [];
+  private readonly cues: { at: number; play: () => void }[] = [];
+  private clock = 0;
   private readonly layer: Container;
 
   constructor(layer: Container) {
@@ -59,8 +61,28 @@ export class Acts {
     this.acts.push({ age: 0, span, view, pose, done });
   }
 
+  /** A stage cue shares the cast's clock. A pause freezes it and a reset cancels it. */
+  after(span: number, done: () => void) {
+    const at = this.clock + span;
+    const next = this.cues.findIndex((cue) => cue.at > at);
+    this.cues.splice(next < 0 ? this.cues.length : next, 0, { at, play: done });
+  }
+
   /** Advances every act and removes the finished ones. */
   update(dt: number) {
+    const end = this.clock + dt;
+    while (this.cues[0] && this.cues[0].at <= end) {
+      const cue = this.cues.shift();
+      if (!cue) break;
+      this.advance(cue.at);
+      cue.play();
+    }
+    this.advance(end);
+  }
+
+  private advance(time: number) {
+    const dt = time - this.clock;
+    this.clock = time;
     for (let index = this.acts.length - 1; index >= 0; index -= 1) {
       const act = this.acts[index];
       if (!act) continue;
@@ -77,6 +99,7 @@ export class Acts {
 
   /** Removes everything without finishing it. */
   clear() {
+    this.cues.length = 0;
     for (const act of this.acts) act.view.destroy();
     this.acts.length = 0;
   }

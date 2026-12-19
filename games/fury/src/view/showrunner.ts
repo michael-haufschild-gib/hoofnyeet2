@@ -2,13 +2,9 @@ import { venueAt } from '../sim/content/venues';
 import { billWave } from './controls/billing';
 import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
-import {
-  bossAt,
-  overtime,
-  pityCap,
-  plusOneAt,
-  sunStop,
-} from '../sim/content/realms';
+import { bossAt, overtime, pityCap, plusOneAt } from '../sim/content/realms';
+import { KNOCKOUT_TIME } from '../sim/tuning';
+import { epitaph } from './headliners/epitaph';
 import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
 import { gibletsAt } from '../content/ringside';
@@ -120,17 +116,25 @@ const RANK_COLORS: Record<Of<'rank'>['grade'], number> = {
 function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
   const verdict = rankVerdict(s, ev.grade);
   const coins = coinAmount(s, ev.coins);
-  show.banner.queue({
-    title: 'RANK ' + ev.grade,
-    sub: verdict.toUpperCase() + ' \u2022 +' + coins + ' \u25CF',
-    color: RANK_COLORS[ev.grade],
-    span: 1.4,
-  });
-  seatJudges(show, ev.grade);
-  if (ev.grade === 'S') {
+  show.banner.queue(
+    {
+      title: 'RANK ' + ev.grade,
+      sub: verdict.toUpperCase() + ' \u2022 +' + coins + ' \u25CF',
+      color: RANK_COLORS[ev.grade],
+      span: 1.38,
+    },
+    true,
+  );
+  show.extras.after(0.82, () => show.cues.play('last-bell'));
+  show.extras.after(0.94, () => {
     show.arena.crowd.rave(3);
-    junkShower(show);
-  }
+    show.cues.play('boss-cheer');
+  });
+  show.extras.after(KNOCKOUT_TIME, () => {
+    seatJudges(show, ev.grade);
+    if (ev.grade === 'S') junkShower(show);
+    show.cues.play('clear');
+  });
   if (ev.hat === null) return;
   show.banner.queue({
     title: 'NEW HAT!',
@@ -138,7 +142,7 @@ function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
     color: GOLD,
     span: 1.5,
   });
-  show.cues.play('new-hat');
+  show.extras.after(KNOCKOUT_TIME + 1.32, () => show.cues.play('new-hat'));
 }
 
 const GADGET_CRY: Record<Of<'gadget'>['id'], string> = {
@@ -194,24 +198,17 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
 function onPhase(show: Show, s: FuryState, ev: Of<'phase'>) {
   if (ev.phase === 'intro') announceLevel(show, s, false);
   else if (ev.phase === 'clear') {
-    const solar = sunStop(s.route, s.stop);
-    show.banner.show({ ...obituary(s), color: GOLD, span: solar ? 1.8 : 1.3 });
-    show.cues.play('clear');
+    show.banner.show({
+      title: 'YEETED!',
+      sub: epitaph(
+        show.hud.purse.last ?? bossAt(s.route, s.stop).actor,
+        !!plusOneAt(s.route, s.stop),
+      ),
+      ink: show.art.handbill('verdict'),
+      span: KNOCKOUT_TIME + 0.6,
+    });
   } else if (ev.phase === 'dead') stageDeath(show, s);
   else if (ev.phase === 'travel') show.cues.play('travel');
-}
-
-/** What the banner says about whoever has just been yeeted. */
-function obituary(s: FuryState) {
-  if (sunStop(s.route, s.stop))
-    return { title: 'YOU YEETED THE SUN', sub: 'IT HAD A FAMILY' };
-  if (plusOneAt(s.route, s.stop))
-    return {
-      title: 'BOTH BOSSES YEETED!',
-      sub: 'ONE FUNERAL \u2022 BRING A MOP',
-    };
-  const name = bossAt(s.route, s.stop).name.toUpperCase();
-  return { title: 'BOSS YEETED!', sub: name + ' IS PASTE' };
 }
 
 function onArmed(show: Show, s: FuryState, ev: Of<'armed'>) {
@@ -256,8 +253,6 @@ function onSuper(show: Show, s: FuryState, ev: Of<'super'>) {
   for (const x of show.arena.props.smash(ev.side * 600, 620, ev.side))
     show.gore.spray(x, -50, 0xc9a26a, 10, 0);
   show.cues.play('super-wood');
-  show.cues.play('super-fanfare');
-  show.cues.play('super-nuke');
 }
 
 function onPerkTrick(show: Show, ev: FuryEvent, time: number) {

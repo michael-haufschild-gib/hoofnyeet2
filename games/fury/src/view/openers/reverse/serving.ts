@@ -139,7 +139,8 @@ export function regurgitate(
       if (!body.destroyed) {
         const p = Math.min(1, age / PRESS);
         const kick = ease.outCubic(p);
-        body.position.set(x + side * 44 * kick, y - 124 * kick);
+        const room = 1 - ease.smoothstep((show.stage.layout.span - 300) / 90);
+        body.position.set(x + side * 44 * kick, y - (24 + 100 * room) * kick);
         actor.finish(time + p * PRESS, p * PRESS);
         serving.squeeze(mill, p);
         spray.update(p, -71, 5);

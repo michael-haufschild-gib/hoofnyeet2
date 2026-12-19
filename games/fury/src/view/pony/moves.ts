@@ -12,8 +12,8 @@ import {
 } from '../../../../../packages/rig/src/index';
 import { PONY_MOVES } from '../../rigs/pony-moves';
 import { rampage } from '../../sim/combat/slay';
-import { STEP } from '../../sim/tuning';
-import type { FuryState, Phase, Side } from '../../sim/types/types';
+import { KNOCKOUT_TIME, STEP } from '../../sim/tuning';
+import type { FuryState, Side } from '../../sim/types/types';
 import { PonyAttacks } from './attacks';
 
 /** The loop the pony stands in, by what the run is doing. */
@@ -193,7 +193,7 @@ export class PonyMoves {
   private readonly waiting: PonyAct[] = [];
   private step = -1;
   private combo = 0;
-  private phase: Phase | null = null;
+  private reared: boolean | null = null;
   private hitAt: number | null = null;
   private hitSide: Side = -1;
 
@@ -225,8 +225,10 @@ export class PonyMoves {
     this.catchUp(s.step);
     this.endAct(s);
     this.stand(s);
-    if (this.phase !== null) this.cue(s, hitAt);
-    this.phase = s.phase;
+    const rear =
+      s.phase === 'clear' && s.time - s.since >= KNOCKOUT_TIME * 0.56;
+    if (this.reared !== null) this.cue(s, hitAt, rear);
+    this.reared = rear;
     this.combo = s.tally.combo;
     this.hitAt = hitAt;
     this.attacks.update(s);
@@ -266,9 +268,10 @@ export class PonyMoves {
     if (track !== undefined && next === 'gallop') track.speed = gallopSpeed(s);
   }
 
-  private cue(s: FuryState, hitAt: number | null): void {
+  private cue(s: FuryState, hitAt: number | null, rear: boolean): void {
     if (hitAt !== null && hitAt !== this.hitAt) this.call('stagger');
-    if (s.phase === 'clear' && this.phase !== 'clear') this.call('victory');
+    // Keep the winning kick on the boss until it comes apart.
+    if (rear && !this.reared) this.call('victory');
     if (calledOut(this.combo, s.tally.combo)) this.call('taunt');
   }
 

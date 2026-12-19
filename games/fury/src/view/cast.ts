@@ -7,6 +7,7 @@ import type { FuryArt } from './art';
 import { shoveDone } from '../sim/combat/paths';
 import { type HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
+import { winningDelay } from './pony/strike';
 import { Headliner } from './headliners/headliner';
 import { fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
@@ -184,7 +185,9 @@ export class CastView {
   update(s: FuryState, time: number, dt: number, span: number) {
     // Death freezes the field. Impacts already in flight must still release their victims.
     this.impactTime =
-      s.phase === 'dead' ? Math.max(s.time, this.impactTime + dt) : s.time;
+      s.phase === 'dead'
+        ? Math.max(s.time, this.impactTime + dt)
+        : s.time - winningDelay(s);
     this.blows.update(this.impactTime, span);
     this.releaseRiders();
     const seen = this.seen;

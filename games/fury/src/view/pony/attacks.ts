@@ -11,6 +11,7 @@ import {
 import type { PonyFace } from '../../rigs/pony';
 import { PONY_KICKS } from '../../rigs/pony-kicks';
 import { SPECIAL_TICKS } from '../../sim/combat/special';
+import { winningDelay } from './strike';
 import { STEP } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import { CONTACT_TIME } from './strike';
@@ -186,13 +187,14 @@ export class PonyAttacks {
       special.time = elapsed * STEP;
       special.alpha = Math.min(1, (SPECIAL_TICKS[move.id] - elapsed) / 7);
     }
-    this.body.seek(s.step, move ? 0 : this.weight);
-    this.heels.seek(s.step, 1);
+    const beat = s.step - winningDelay(s) / STEP;
+    this.body.seek(beat, move ? 0 : this.weight);
+    this.heels.seek(beat, 1);
     this.recoil =
       move?.id === 'dung' && this.heels.tick >= move.startTick
         ? craneRecoil(s.step - this.heels.tick) * special.alpha
         : 0;
-    this.showFace = !move && s.step - this.body.tick < 39;
+    this.showFace = !move && beat - this.body.tick < 39;
   }
 
   /** Write all tracks together, leaving flinch and swagger to the live layer. */

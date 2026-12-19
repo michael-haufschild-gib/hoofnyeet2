@@ -8,8 +8,16 @@ import {
   slotAt,
 } from '../../../../../packages/rig/src/index';
 import { PONY_BENT_LENGTH } from '../../rigs/pony';
-import type { Side } from '../../sim/types/types';
+import type { FuryState, Side } from '../../sim/types/types';
 import { LEG_SIZE } from './pivots';
+
+/** Only the finishing contact stretches. The legs and the target share this clock. @hot */
+export function winningDelay(s: FuryState) {
+  if (s.phase !== 'clear') return 0;
+  const age = s.time - s.since;
+  const loaded = Math.min(0.13, age * (0.13 / 0.18));
+  return loaded * (1 - ease.smoothstep((age - 0.24) / 0.39));
+}
 
 /** Six ticks of loaded contact, then roughly nine to hand the leg back to its clip. */
 export const CONTACT_TIME = 0.05;

@@ -4,6 +4,7 @@ import type { FuryEvent } from '../../sim/types/types';
 import type { Show } from '../show';
 import { regurgitate } from '../openers/reverse/serving';
 import type { Headliner } from './headliner';
+import { brokenPose, lastBurst } from './finish';
 
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 function parting(ev: Knockout) {
@@ -17,7 +18,9 @@ function fragmentSide(ev: Knockout, x: number) {
 
 /** Throw the nearest part through the glass unless a returning act needs the middle of the track. */
 function breakUp(show: Show, actor: Headliner, ev: Knockout) {
-  const { x, y, pivot, scale } = actor.view;
+  const { x, y, pivot, scale, rotation } = actor.view;
+  const c = Math.cos(rotation);
+  const r = Math.sin(rotation);
   const parts = actor.parts();
   const blood = actorDef(ev.actor).blood;
   const nearest = actor.chute ? -1 : parts.length - 1;
@@ -27,10 +30,13 @@ function breakUp(show: Show, actor: Headliner, ev: Knockout) {
       index++;
       continue;
     }
+    const dx = (part.x - pivot.x) * scale.x;
+    const dy = (part.y - pivot.y) * scale.y;
     const remains = {
       ...part,
-      x: x + part.x * scale.x,
-      y: y + (part.y - pivot.y) * scale.y,
+      x: x + dx * c - dy * r,
+      y: y + dx * r + dy * c,
+      rotation: part.rotation + rotation,
       width: part.width * scale.x,
       height: part.height * scale.y,
       struck: true,
@@ -51,34 +57,66 @@ function displacement(k: number, seated: boolean, ev: Knockout) {
 }
 
 /** Keep the actor, including its live recoil track, through the last hit. */
-export function curtainCall(show: Show, ev: Knockout, time: number) {
+export function curtainCall(
+  show: Show,
+  ev: Knockout,
+  time: number,
+  shatter?: (x: number, y: number) => void,
+) {
   const actor = show.cast.depart(ev.uid);
-  if (!actor) return;
+  if (!actor) {
+    if (shatter) show.extras.after(0.575, () => shatter(ev.x, -ev.y - 85));
+    return;
+  }
   const { view } = actor;
-  const { x, y } = view;
+  if (shatter) lastBurst(show, view.x, view.y, ev.side);
   const returned = ev.cause === 'return';
   const hit = ev.backfire ? 'backfire' : returned ? 'return' : 'hoof';
   actor.hit(time, hit);
+  const burst = () => {
+    breakUp(show, actor, ev);
+    shatter?.(view.x, view.y);
+  };
   const mill = actor.chute;
-  if (mill)
-    return regurgitate(show, actor, mill, ev.side, time, () =>
-      breakUp(show, actor, ev),
-    );
+  if (mill) return regurgitate(show, actor, mill, ev.side, time, burst);
+  playExit(show, actor, ev, time, !!shatter, burst);
+}
+
+function playExit(
+  show: Show,
+  actor: Headliner,
+  ev: Knockout,
+  time: number,
+  last: boolean,
+  burst: () => void,
+) {
+  const { view } = actor;
+  const { x, y, rotation } = view;
+  const sx = view.scale.x;
+  const sy = view.scale.y;
   const held = show.stage.scenery.live?.finish(
     ev.actor,
     view,
     show.stage.world,
   );
-  const delay = held ?? parting(ev);
+  const delay = Math.max(held ?? parting(ev), last ? 0.575 : 0);
   const seated = held !== undefined && ev.actor === 'lobster';
+  const recoil = last && !seated && (held ?? 0) < 0.52;
   show.extras.play(
     delay,
     view,
     (k) => {
       view.x = x + ev.side * displacement(k, seated, ev);
+      if (recoil) {
+        view.scale.set(sx, sy);
+        view.rotation = rotation;
+        view.y = y;
+        const { ground, zoom } = show.stage.layout;
+        return brokenPose(actor, time, ev.side, k, ground / zoom);
+      }
       view.y = seated ? y : y - k * (72 - k * 43);
       actor.finish(time + k * delay);
     },
-    () => breakUp(show, actor, ev),
+    burst,
   );
 }

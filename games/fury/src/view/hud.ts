@@ -14,6 +14,7 @@ import { RAMPAGE_TIME } from '../sim/tuning';
 import type { Enemy, FuryState, SuperId } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { levelTicket, luckyCoin, RagePortrait } from './controls/fair';
+import { FightPurse } from './controls/purse';
 import { Gauge } from './controls/gauge';
 import { fitWord, inkLabel } from './controls/keycap';
 import { Captions } from './gear/captions';
@@ -111,6 +112,7 @@ class Figures extends Container<Text> {
  * the manual special. Only the bosses get a life meter.
  */
 export class Hud {
+  readonly purse = new FightPurse();
   readonly view = new Container();
   private readonly level = inkLabel('', 36);
   private readonly score = new Figures();
@@ -150,11 +152,11 @@ export class Hud {
       this.stamp,
     );
     this.view.addChild(this.auto, this.rage, this.host, this.guest);
-    this.view.addChild(this.mood, this.captions.view);
+    this.view.addChild(this.mood, this.captions.view, this.purse);
   }
 
   private layScore(s: FuryState, layout: Layout, dt: number) {
-    const target = s.tally.score;
+    const target = this.purse.score(s);
     this.rolling += (target - this.rolling) * Math.min(1, dt * 12);
     const value = Math.round(target - this.rolling < 5 ? target : this.rolling);
     const { ui, board } = layout;
@@ -164,9 +166,10 @@ export class Hud {
       this.score.write(POINTS.format(value), layout);
       this.score.fit(board.scoreX, y, board.scoreSpace, 31 * ui);
     }
-    if (s.tally.coins !== this.shown.coins || this.numbersLayout !== layout) {
-      this.shown.coins = s.tally.coins;
-      this.coins.write('\u25cf' + s.tally.coins, layout);
+    const coins = this.purse.balance(s);
+    if (coins !== this.shown.coins || this.numbersLayout !== layout) {
+      this.shown.coins = coins;
+      this.coins.write('\u25cf' + coins, layout);
       this.coins.fit(beforePause, y, head, 26 * ui, true);
       const scale = this.coins.scale.x;
       const mark = this.coins.children[0];
@@ -213,6 +216,8 @@ export class Hud {
   }
 
   private layMeters(s: FuryState, layout: Layout, dt: number) {
+    this.rage.visible = this.auto.visible = !this.purse.present(s, layout);
+    if (!this.auto.visible) return;
     const { board } = layout;
     const { left, gaugeY, rageEnd, weaponStart, beforePause } =
       s.phase === 'boss' ? board.bout : board;
@@ -310,9 +315,10 @@ export class Hud {
     const { right, flank, statusY } = layout.board;
     const bosses = s.phase === 'boss';
     this.layBosses(s, layout, bosses && !introducing);
-    this.captions.update(bosses ? null : s.stop, layout, dt);
+    const playing = bosses || s.phase === 'clear';
+    this.captions.update(playing ? null : s.stop, layout, dt);
     this.mood.visible =
-      !bosses && !!this.mood.text && !this.captions.view.visible;
+      !playing && !!this.mood.text && !this.captions.view.visible;
     if (this.mood.visible) {
       fitWord(
         this.mood,

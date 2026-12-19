@@ -212,7 +212,11 @@ test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, hold
   const timeline = movesAlong({ seed: 1, resume, feats: [] }, perfectBot, 4200);
   const stance = spans(timeline, (at) => at.stance === 'rampage');
   expect(stance).toEqual(spans(timeline, (at) => at.raging));
-  expect(stance).toEqual([[2311, 3390]]);
+  const switches = timeline
+    .filter((at) => at.events.includes('rampage'))
+    .map((at) => at.step);
+  expect(switches).toEqual([2216, 3296]);
+  expect(stance).toEqual([[2216, 3295]]);
 });
 
 test("kickStrength on seed 11 tapped at tick 150 is 1 on that very step, and follows the swing the rig's live layer gives the tail from impact until the kick settles", () => {

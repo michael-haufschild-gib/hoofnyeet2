@@ -67,7 +67,8 @@ function row(v: ViewportInfo, ui: number) {
 /** Both the input map and the renderer lay out controls with the same viewport and safe area. */
 export function furyControls(view: ViewportInfo): FuryPadLayout {
   const { width, height, safe } = view;
-  const portrait = height > width * 1.15;
+  // Keep exact 20:23 ties in one row, as in the touch guide.
+  const portrait = height * 20 > width * 23;
   const play = portrait ? Math.round(height * 0.7) : height;
   const ui = Math.min(1.7, Math.max(0.8, Math.min(width, play) / 420));
   const pads = portrait ? stacked(view, ui, play) : row(view, ui);

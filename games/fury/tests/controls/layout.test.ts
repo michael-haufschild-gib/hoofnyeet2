@@ -56,6 +56,18 @@ void test('portrait keeps the existing play area and gives the entire bottom row
   }
 });
 
+void test('the touch pads keep one row at exactly 20:23 and stack one pixel taller', () => {
+  for (const width of [320, 400, 480]) {
+    const height = (width * 23) / 20;
+    const { L, S, R } = furyControls(screen(width, height)).pads;
+    assert.equal(S.y, L.y);
+    assert.equal(S.y, R.y);
+    const taller = furyControls(screen(width, height + 1)).pads;
+    assert.ok(taller.S.y > taller.L.y + taller.L.h);
+    assert.equal(taller.S.w, taller.R.x + taller.R.w - taller.L.x);
+  }
+});
+
 void test('wide screens put Hoof and Yeet beside the safe edges and center Special between them', () => {
   for (const view of WIDE) {
     const {

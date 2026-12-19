@@ -236,7 +236,7 @@
   border-radius: 50%;
 }
 
-@media (max-aspect-ratio: 20/23) {
+@media (aspect-ratio < 20/23) {
   .fury-thumbs {
     grid-template-columns: 1fr 1fr;
   }

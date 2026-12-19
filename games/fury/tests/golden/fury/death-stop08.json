@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 45,
+    "rules": 46,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,61 +42,91 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 45,
-      "from": 44,
-      "reason": "Let a fresh press release a kick held by Spare Eyes when a threat is already within reach. Preserve normal recovery and keep an AUTO earned by the other leg.",
-      "summary": {},
+      "rules": 46,
+      "from": 45,
+      "reason": "Keep the three lessons and full waves, then stretch enemy movement so both waves and the escort at level 25 use the old level 15 speeds.",
+      "summary": { "coins": [537, 533], "score": [477670, 477650] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 44,
+        "baselineRules": 45,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 7,
+            "mean": 0.97,
+            "lo": 0.875,
+            "hi": 0.955
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.89,
+            "lo": 0.785,
+            "hi": 0.885
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.875,
+            "lo": 0.755,
+            "hi": 0.86
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.875,
+            "lo": 0.755,
+            "hi": 0.865
+          }
+        ]
       }
     }
   },
   "bot": { "name": "quitter", "tick": 1200, "until": null },
   "summary": {
     "stops": 0,
-    "score": 477670,
+    "score": 477650,
     "deaths": 1,
-    "coins": 537,
+    "coins": 533,
     "end": 2316,
     "levelSeconds": []
   },
   "inputs": [
-    [249, "L"],
-    [276, "R"],
+    [248, "L"],
+    [275, "R"],
     [409, "L"],
+    [515, "L"],
     [515, "R"],
-    [596, "L"],
-    [649, "R"],
-    [730, "L"],
-    [757, "R"],
-    [944, "L"],
-    [1077, "L"],
-    [1104, "R"]
+    [542, "R"],
+    [677, "L"],
+    [703, "R"],
+    [837, "L"],
+    [886, "R"],
+    [997, "L"],
+    [1103, "R"]
   ],
   "end": 2316,
   "checks": [
     [0, "6cd8489c15208cbc", "061634c8ff8c2d5c"],
-    [120, "c10331888802a6fc", "dcd1783927c3660a"],
-    [240, "3ae0e13e69640ad4", "cf5540a3435f4c1c"],
-    [360, "83fcb6d952f83b16", "3884a761729f2688"],
-    [480, "73cc769637aba830", "fa0507a1df50a1a2"],
-    [600, "d3aa36295614ee6a", "e71c91b27207ae3c"],
-    [720, "0fe88a71582c14c8", "1e61aee1065dd366"],
-    [840, "744f40a5d7ff9bb2", "c4e5648b1e6d987a"],
-    [960, "420c06c96da78866", "88bf3a5d234adb80"],
-    [1080, "90ade20fbe39832a", "9bddc2b304ef34ee"],
-    [1200, "b6da88f57e0d9750", "ff13214f4eac73b0"],
-    [1320, "3bad227af90880bc", "b2145c6b3138e15a"],
-    [1440, "90ce92f55e2a80fc", "868d172605625d58"],
-    [1560, "10886a52e5a47a40", "80c11d3be530093a"],
-    [1680, "3577b3f5ee8bc9e4", "068a862f2a9c19d8"],
-    [1800, "2b22a67c6dc6e87c", "32f9b5a6c6cdcb04"],
-    [1920, "fabb4237b1a51450", "0a0aa326d2766db4"],
-    [2040, "c6b499f9e0e7a30e", "51ca3e8c39c948dc"],
-    [2160, "332ae36be4dc2a20", "59660b7bebd9b2c8"],
-    [2280, "1c00fef2b9084f90", "1baa0aa416ded7dc"]
+    [120, "a7619dda3effb62c", "dcd1783927c3660a"],
+    [240, "e888fe1cb9db0b3c", "61dc3f737396aa54"],
+    [360, "ee9f18d4b56342cc", "945a9c38cc35499c"],
+    [480, "eece3dcb090a72ee", "6ec6f1609ae9d424"],
+    [600, "342e0eb0019141e4", "664c7ffb7f423c6a"],
+    [720, "dbd5f6299a7e9cde", "80041bc439e059bc"],
+    [840, "a1b4fbb06083bae4", "3c1a1069d8d22d0a"],
+    [960, "c26c4c46a5ea2f1c", "ed0ae2cd30a77d6e"],
+    [1080, "eab3d753e37c295e", "62172a06f7133460"],
+    [1200, "77cc86c9ed8ba2ac", "c9af8d078aee3290"],
+    [1320, "f25ed5195fbca83a", "a65d2a5893093dcc"],
+    [1440, "365b513b5c396a76", "16da4e74dee489bc"],
+    [1560, "ebf61614bacf6e3c", "5f4cac585ccc4ca4"],
+    [1680, "1c4d558665316284", "87ac81e05f85a33c"],
+    [1800, "3129fd14d98dc5cc", "32f9b5a6c6cdcb04"],
+    [1920, "5edf0ac7c7d82dae", "2527071d7d9e4ab4"],
+    [2040, "e37be26b0a8db084", "d70384ed049bfdea"],
+    [2160, "23ef03920ad17754", "12de6967fc4fb14c"],
+    [2280, "3e8b14f26722b710", "df1078f7ed18b24e"]
   ]
 }

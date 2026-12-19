@@ -49,11 +49,19 @@ export function tinHatShare(level: number) {
 }
 
 /**
- * Speed-up once the phrases can get no denser. It holds at a readable pace
- * for a whole lap, then creeps on, so that no run lasts forever.
+ * Only movement stretches. The last teaching escort scores 6, the first
+ * waves of levels 15 and 25 score 52 and 92. Keep all three speeds at the
+ * destination (two waves and the escort), then continue from that pace.
  */
+function approachLevel(level: number) {
+  const progress = Math.max(0, Math.min(1, (level - 6) / (92 - 6)));
+  return level - (92 - 52) * progress;
+}
+
+/** The third sun still marks the start of overtime. */
 function frenzy(level: number) {
-  const early = Math.min(FRENZY_CAP, 1 + Math.max(0, level - 24) * 0.014);
+  const extra = Math.max(0, approachLevel(level) - 24);
+  const early = Math.min(FRENZY_CAP, 1 + extra * 0.014);
   return early + Math.max(0, level - OVERTIME) * 0.005;
 }
 
@@ -115,7 +123,7 @@ export function challengeAt(level: number, beat: number): Challenge {
   const slow = (beat > 0.44 ? 1 : 0) + (beat > 0.5 ? 1 : 0);
   return {
     tier: Math.min(8, (TIER_BY_LEVEL[level] ?? late) + (level > 1 ? slow : 0)),
-    speed: Math.min(400, 170 + level * 7) * frenzy(level),
+    speed: Math.min(400, 170 + approachLevel(level) * 7) * frenzy(level),
     bars: waveBars(level, beat),
   };
 }

@@ -144,7 +144,7 @@ export class FurySession {
     const arena = new Arena(stage, art, this.painter, roll);
     const lens = new Lens(this.painter);
     const ink = host.scope('level').own(new CombatInk());
-    stage.scene.addChild(ink.view);
+    stage.fight.addChild(ink.view);
     const rupture = host.scope('level').own(new Rupture());
     stage.scene.filters = [rupture.filter];
     gore.onSmack = (x, y, blood) => {
@@ -360,7 +360,7 @@ export class FurySession {
     show.popups.update(dt, layout, show.banner.speaking, show.supers.swallowed);
     show.lens.update(dt, layout, s.phase === 'wave' || s.phase === 'boss');
     show.supers.update(dt, s);
-    show.rupture.update(dt);
+    show.rupture.update(dt, layout);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));
     const painting = this.stage.scenery.live;
     painting?.react(s);

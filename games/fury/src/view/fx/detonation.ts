@@ -37,7 +37,7 @@ vec3 nextDoor(vec2 p,float t, float edge) {
   vec2 delta=p-vec2(0.,uGuest.y);
   vec2 q=mat2(1.,uGuest.z,-uGuest.z,1.)*delta/uGuest.x+.5;
   vec4 visitor=texture(uVisitor,clamp(q,vec2(.003),vec2(.997)));
-  vec2 floorShadow=(p-vec2(.0,.271))*vec2(3.35,28.);
+  vec2 floorShadow=(delta-vec2(.0,.437*uGuest.x))*vec2(3.35,28.);
   wall*=1.-.4*(1.-smoothstep(.28,1.,length(floorShadow)));
   return wall*(1.-visitor.a)+visitor.rgb;
 }

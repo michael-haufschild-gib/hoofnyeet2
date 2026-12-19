@@ -97,13 +97,15 @@ export type StageHost = Pick<
  */
 export class FuryStage {
   private readonly detach: () => void;
-  /** The action under the buttons and lettering. */
-  readonly scene = new Container();
+  /** The detonation tears through the set, leaving the actors in front of the hole. */
+  readonly scene = new Container({ label: 'paper set' });
+  readonly fight = new Container({ label: 'ringside' });
   /** The world's painting and its parallax layers, behind everything else. */
   readonly scenery: Scenery;
   private readonly shade = new Graphics();
   /** Screen-space effects between the painting and the world. */
   readonly air = new Container();
+  private readonly set = new Container();
   readonly world = new Container();
   /** The crowd and its fence, behind the track. */
   readonly back = new Container();
@@ -130,16 +132,11 @@ export class FuryStage {
     this.detach = host.on('recreated', attach);
     this.scenery = new Scenery(host, art);
     this.actors.sortableChildren = true;
-    this.world.addChild(
-      this.back,
-      this.terrain,
-      this.floor,
-      this.decor,
-      this.actors,
-      this.fx,
-    );
-    this.scene.addChild(this.scenery.view, this.air, this.world, this.shade);
-    host.stage.addChild(this.scene, this.screen);
+    this.set.addChild(this.back, this.terrain, this.floor, this.decor);
+    this.world.addChild(this.actors, this.fx);
+    this.scene.addChild(this.scenery.view, this.air, this.set);
+    this.fight.addChild(this.world, this.shade);
+    host.stage.addChild(this.scene, this.fight, this.screen);
     this.layout = fitLayout(view);
     this.place();
   }
@@ -181,6 +178,9 @@ export class FuryStage {
     this.world.scale.set(zoom * (1 + this.punch));
     this.world.position.set(cx + dx, ground + dy);
     this.world.rotation = Math.sin(this.clock * 53) * power * ROLL;
+    this.set.scale.copyFrom(this.world.scale);
+    this.set.position.copyFrom(this.world.position);
+    this.set.rotation = this.world.rotation;
     return this.scenery.frame(dt, scroll, dx * 0.5);
   }
 
@@ -190,6 +190,7 @@ export class FuryStage {
     this.scenery.dispose();
     // With an options object Pixi only frees a Graphics context when explicitly asked.
     this.scene.destroy({ children: true, context: true });
+    this.fight.destroy({ children: true, context: true });
     this.screen.destroy({ children: true, context: true });
   }
 }

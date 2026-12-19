@@ -5,6 +5,7 @@ import {
 } from '../../../../../packages/render/src/index';
 import { FIRE_HASH } from '../fx/fire-noise';
 import { DETONATION } from '../fx/detonation';
+import type { Layout } from '../stage';
 
 /** Seconds from the first scorch to the screen being whole again. */
 const LIFE = 1.5;
@@ -72,8 +73,8 @@ export class Rupture {
     this.filter.enabled = true;
   }
 
-  /** Advances the tear; it mends and switches itself off. */
-  update(dt: number) {
+  /** Fit the lodger's eyes between the billing and Buttercup's head. @hot */
+  update(dt: number, layout: Layout) {
     if (!this.filter.enabled) return;
     this.age += dt;
     const age = this.age;
@@ -86,18 +87,15 @@ export class Rupture {
     const jump = ramp(0.265, 0.395, age) * (1 - ramp(0.395, 0.564, age));
     const settle =
       Math.sin((age - 0.39) * 23) * Math.exp(-Math.max(0, age - 0.39) * 7);
-    const controls = this.pass.uniforms;
-    controls.uBlast.set([
-      0.5 + (this.at.x - 0.5) * stay,
-      0.5 + (this.at.y - 0.5) * stay,
-      age,
-      0,
-    ]);
-    controls.uGuest.set([
-      0.495 + arrival * 0.125 + 0.091 * jump,
-      0.067 * (1 - arrival) - 0.041 * jump,
-      0.073 * settle,
-      0,
-    ]);
+    const { uBlast, uGuest } = this.pass.uniforms;
+    const short = Math.min(layout.width, layout.height);
+    const gap = (layout.sky.bout.bottom + layout.lane) * 0.5;
+    const eye = (gap - layout.height * 0.5) / short;
+    uBlast[0] = 0.5 + (this.at.x - 0.5) * stay;
+    uBlast[1] = 0.5 + (this.at.y - 0.5) * stay;
+    uBlast[2] = age;
+    uGuest[0] = 0.495 + arrival * 0.125 + 0.091 * jump;
+    uGuest[1] = eye + 0.171 + 0.067 * (1 - arrival) - 0.016 * jump;
+    uGuest[2] = 0.073 * settle;
   }
 }

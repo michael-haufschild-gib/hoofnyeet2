@@ -74,6 +74,71 @@ void test('a full AUTO meter at the end of a wave says BANKED until there is ano
   assert.deepEqual(read(568, 320), ['BANKED · WOODCHIPPER', 'RAGE']);
 });
 
+void test('an armed AUTO waits for an enemy to arrive, then names only the lane that can fire', async (t) => {
+  const { s, read } = await scoreboard(t);
+  s.stop = 5;
+  s.meter.armed = true;
+  s.meter.meter = 1;
+  s.meter.weapon = 'jaws';
+  marchingSheep(s, 2.15, 1);
+  assert.equal(read()[0], 'BANKED · DENTAL PLAN');
+  playButtons(s, 'R');
+  assert.equal(s.meter.armed, true);
+  while (s.step < 61) playButtons(s);
+  assert.equal(read(568, 320)[0], 'BANKED · DENTAL PLAN');
+  playButtons(s);
+  assert.equal(read()[0], 'KICK RIGHT · DENTAL PLAN');
+  assert.equal(read(568, 320)[0], 'RIGHT · DENTAL PLAN');
+  playButtons(s, 'L');
+  assert.equal(read(1280, 720)[0], 'KICK RIGHT · DENTAL PLAN');
+  assert.equal(s.tally.whiffs, 0);
+  const hit = playButtons(s, 'R');
+  assert.equal(hit.find((e) => e.type === 'super')?.weapon, 'jaws');
+  assert.equal(read()[0], 'AUTO · THE BOOT');
+});
+
+void test('a left target opens either kick for a nuke, while the Woodchipper needs a second lane', async (t) => {
+  const { s, read } = await scoreboard(t);
+  s.stop = 3;
+  s.meter.armed = true;
+  s.meter.meter = 1;
+  marchingSheep(s, 0.6, -1);
+  assert.equal(read()[0], 'KICK LEFT · WOODCHIPPER');
+  assert.equal(read(568, 320)[0], 'LEFT · WOODCHIPPER');
+  s.meter.weapon = 'nuke';
+  assert.equal(read()[0], 'NEXT KICK · NUCLEAR OPTION');
+  assert.equal(read(568, 320)[0], 'EITHER · NUCLEAR OPTION');
+  s.meter.weapon = 'chipper';
+  marchingSheep(s, 0.6, 1);
+  assert.equal(read(390, 844)[0], 'NEXT KICK · WOODCHIPPER');
+});
+
+void test('an AUTO lane stays legible on a short phone and another target on that side costs no repaint', async (t) => {
+  const { s, hud } = await scoreboard(t);
+  s.stop = 5;
+  s.meter.armed = true;
+  s.meter.meter = 1;
+  s.meter.weapon = 'jaws';
+  marchingSheep(s, 0.65, 1);
+  const short = standsLayout(568, 320);
+  hud.update(s, short, 1 / 30);
+  const gauge = hud.view.children.find((c) => c instanceof Gauge);
+  if (!gauge) assert.fail('Missing AUTO gauge');
+  const title = gauge.title;
+  assert.equal(title.text, 'RIGHT · DENTAL PLAN');
+  assert.ok(title.height * gauge.scale.y >= 15);
+  const room = short.board.beforePause - short.board.weaponStart;
+  assert.ok(title.width * gauge.scale.x <= room - 6);
+  const redraw = t.mock.method(title, 'onViewUpdate');
+  marchingSheep(s, 0.85, 1);
+  for (let i = 0; i < 12; i++) {
+    playButtons(s);
+    hud.update(s, short, 1 / 120);
+  }
+  assert.equal(redraw.mock.callCount(), 0);
+  assert.equal(title.tint, 0xfff2a8);
+});
+
 void test('a quiet Rampage asks for contact and restores the full title as soon as the kick lands', async (t) => {
   const { s, read } = await scoreboard(t);
   startRampage(s, 7);

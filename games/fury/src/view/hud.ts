@@ -3,7 +3,7 @@ import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { oppositionLeft } from '../sim/combat/charge';
 import { survivingBosses } from '../sim/combat/blast';
 import { landedRecently, rampage } from '../sim/combat/slay';
-import { nuclearOpening, superName } from '../sim/combat/supers';
+import { autoInSight, nuclearOpening, superName } from '../sim/combat/supers';
 import { RAMPAGE_TIME } from '../sim/tuning';
 import type { FuryState, SuperId } from '../sim/types/types';
 import type { FuryArt } from './art';
@@ -18,9 +18,28 @@ import type { Layout } from './stage';
 const COMBO_TINTS = [0xffffff, 0xffe066, 0xffa53a, 0xff5a4a, 0xff4fd8];
 const INK = 0x201022;
 const POINTS = new Intl.NumberFormat('en-US');
-type Chamber = 'AUTO' | 'BANKED' | 'NEXT KICK' | 'aim' | 'both';
+type Chamber =
+  | 'AUTO'
+  | 'BANKED'
+  | 'NEXT KICK'
+  | 'KICK LEFT'
+  | 'KICK RIGHT'
+  | 'LEFT'
+  | 'RIGHT'
+  | 'EITHER'
+  | 'aim'
+  | 'both';
 
-function chamberOf(s: FuryState): Chamber {
+function waveAim(s: FuryState, compact: boolean): Chamber {
+  const left = autoInSight(s, -1);
+  const right = autoInSight(s, 1);
+  if (left && right) return compact ? 'EITHER' : 'NEXT KICK';
+  if (left) return compact ? 'LEFT' : 'KICK LEFT';
+  if (right) return compact ? 'RIGHT' : 'KICK RIGHT';
+  return 'BANKED';
+}
+
+function chamberOf(s: FuryState, compact: boolean): Chamber {
   const { armed, weapon } = s.meter;
   if (!armed) return 'AUTO';
   if (weapon === 'nuke' && s.phase === 'boss') {
@@ -28,7 +47,8 @@ function chamberOf(s: FuryState): Chamber {
     if (targets === 2) return nuclearOpening(s) ?? 'both';
     return targets === 1 ? 'NEXT KICK' : 'BANKED';
   }
-  return oppositionLeft(s) ? 'NEXT KICK' : 'BANKED';
+  if (!oppositionLeft(s)) return 'BANKED';
+  return s.phase === 'wave' ? waveAim(s, compact) : 'NEXT KICK';
 }
 
 function cartridgeWord(chamber: Chamber, weapon: SuperId) {
@@ -193,7 +213,8 @@ export class Hud {
     y: number,
     width: number,
   ) {
-    this.nameAuto(s);
+    // Keep the weapon legible beside the cue on a short landscape screen.
+    this.nameAuto(s, width < 180 * layout.ui);
     this.auto.show(
       layout,
       x,
@@ -204,9 +225,9 @@ export class Hud {
     );
   }
 
-  private nameAuto(s: FuryState) {
+  private nameAuto(s: FuryState, compact: boolean) {
     const { armed, weapon } = s.meter;
-    const chamber = chamberOf(s);
+    const chamber = chamberOf(s, compact);
     if (this.weapon === weapon && this.chamber === chamber) return;
     this.weapon = weapon;
     this.chamber = chamber;

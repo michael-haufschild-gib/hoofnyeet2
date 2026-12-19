@@ -19,9 +19,7 @@ for (const viewport of [
     await expect(guide).toContainText('Tap either side');
     const tip = guide.locator('.fury-charge-tip');
     await expect(tip).toContainText('Land 5 kicks. Press SPECIAL when gold.');
-    await expect(tip).toContainText(
-      'Full AUTO fires on your next kick in a fight.',
-    );
+    await expect(tip).toContainText('Full AUTO? Kick toward an enemy to fire.');
     await expect(tip).toBeInViewport({ ratio: 1 });
     await expect(guide.locator('kbd')).toHaveCount(0);
     await guide.getByRole('button', { name: 'Back' }).tap();

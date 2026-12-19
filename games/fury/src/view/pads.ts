@@ -3,6 +3,8 @@ import type { Json } from '../../../../packages/core/src/index';
 import type { PadBox } from '../controls';
 import { laneDepth } from './players/runway';
 import { strikeBeat, weighKick } from '../sim/combat/kick';
+import { oppositionLeft } from '../sim/combat/charge';
+import { autoInSight } from '../sim/combat/supers';
 import { rampage } from '../sim/combat/slay';
 import { driveReady } from '../sim/combat/strike';
 import { REACH, STRIKE } from '../sim/tuning';
@@ -132,7 +134,8 @@ class LegPad {
     if (this.cap.lay(box, side === -1 ? HOOF : YEET, dt))
       this.resize(box, layout.board.density);
     this.stains.lay(box, this.cap.faceHeight, side, dt);
-    this.word.tint = s.meter.armed ? HOT : 0xffffff;
+    const armed = s.meter.armed && oppositionLeft(s) && autoInSight(s, side);
+    this.word.tint = armed ? HOT : 0xffffff;
     const last = s.pony.lastKick;
     const locked =
       s.time < s.pony.locks[side] &&

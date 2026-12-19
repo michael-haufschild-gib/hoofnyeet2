@@ -194,8 +194,7 @@ export function FuryControls(props: ControlsProps) {
         <span>
           Land <b>{SPECIAL_COST} kicks</b>. Press <b>SPECIAL</b> when gold.
           <br />
-          Full <b className="fury-auto">AUTO</b> fires on your next kick in a
-          fight.
+          Full <b className="fury-auto">AUTO</b>? Kick toward an enemy to fire.
         </span>
       </p>
     </Poster>

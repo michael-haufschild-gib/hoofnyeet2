@@ -112,7 +112,7 @@ const TIPS = [
   'The VIP is not your enemy. The VIP has a lawyer.',
   'The crowd paid to be here. No refunds.',
   'Land five kicks to charge SPECIAL. Miss the whole herd? Keep the charge.',
-  'Fill AUTO and your next kick fires the weapon. No extra button.',
+  'AUTO full? Kick toward some poor bastard. No extra button.',
   'The pause menu is the only safe place.',
   'The sun started it.',
   'PERFECT kicks and tricks fill RAGE. Then trample the mob.',

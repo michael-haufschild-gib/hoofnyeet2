@@ -49,9 +49,7 @@ test('a fresh desktop game teaches every move before play and consumes no presse
   ]);
   await expect(guide).toContainText('Arrow keys, A W S or mouse buttons.');
   await expect(guide).toContainText('Land 5 kicks. Press SPECIAL when gold.');
-  await expect(guide).toContainText(
-    'Full AUTO fires on your next kick in a fight.',
-  );
+  await expect(guide).toContainText('Full AUTO? Kick toward an enemy to fire.');
   for (const key of ['ArrowUp', 'a', 'w', 's']) await page.keyboard.press(key);
   await expect(guide).toBeVisible();
   await expect(page.getByRole('region', { name: 'Arena' })).toHaveCount(0);

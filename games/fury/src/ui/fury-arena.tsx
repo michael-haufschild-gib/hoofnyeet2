@@ -270,8 +270,8 @@ export function FuryArena(props: ArenaProps) {
         Tap either side to kick. Hoof kicks left with A, F, left arrow or left
         click. Land {SPECIAL_COST} kicks to charge Special. Tap Special or press
         W, up arrow or click the mouse wheel to hit both sides. Yeet kicks right
-        with S, D, J, right arrow or right click. Full AUTO fires on your next
-        kick in a fight.
+        with S, D, J, right arrow or right click. When AUTO fills, kick toward
+        an enemy to fire.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
       {match === null ? FURY_LOADING : <RunScreens {...props} match={match} />}

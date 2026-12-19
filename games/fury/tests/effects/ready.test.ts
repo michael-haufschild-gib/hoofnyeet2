@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { specialReady } from '../../src/sim/combat/charge';
+import type { FuryAction } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
+import { STEP } from '../../src/sim/tuning';
 import { Banner } from '../../src/view/banner';
 import type { Show } from '../../src/view/show';
+import { directShow } from '../../src/view/showrunner';
 import { stageSpecial } from '../../src/view/specials/special-show';
+import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { playFury } from '../support/fury-bot';
 import { letteringCanvas, posterLines } from '../support/lettering';
+import { weaponStage } from '../support/weapon-stage';
 
 void test('a ready headline waits for the first free card, then returns for every charged move', (t) => {
   const banner = new Banner();
@@ -62,5 +67,52 @@ void test('the first Farm charge points to the gold button on either phone layou
       assert.ok(action.width <= layout.sky.right - layout.sky.left + 0.01);
       assert.ok(action.y + action.height / 2 <= layout.sky.bottom);
     }
+  }
+});
+
+void test('the woodchipper kills immediately during Assquake and takes the headline only from tick 48', async (t) => {
+  const { show: supers, actors, layout, cues } = await weaponStage(t, 320, 568);
+  const quiet = () => {};
+  for (const delay of [0, 1, 47, 48]) {
+    const banner = new Banner();
+    t.after(() => banner.view.destroy({ children: true, context: true }));
+    const show = {
+      banner,
+      supers,
+      stage: { shake: quiet, zoomPunch: quiet },
+      arena: { crowd: { rave: quiet }, props: { smash: () => [] } },
+      ink: { impact: quiet, lunge: quiet },
+      pony: { burst: quiet },
+      cues: { play: (id: string) => cues.push(id) },
+    } as unknown as Show;
+    const s = chargedWave();
+    const target = marchingSheep(s, 1.7, 1);
+    marchingSheep(s, 2, -1);
+    s.meter.armed = true;
+    s.meter.meter = 1;
+    s.meter.weapon = 'chipper';
+    const title = () => posterLines(banner.view.children)[0]?.text;
+    const voices = cues.length;
+    function play(...input: FuryAction[]) {
+      for (const event of playButtons(s, ...input)) {
+        if (event.type === 'super' || event.type === 'special')
+          directShow(show, s, event);
+      }
+    }
+    if (delay === 0) play('S', 'R');
+    else {
+      play('S');
+      for (let i = 1; i < delay; i++) playButtons(s);
+      play('R');
+    }
+    // Both cues can arrive between paints. Priority belongs to the input ticks.
+    banner.update(s, layout, STEP);
+    assert.equal(s.meter.special?.startTick, 1);
+    assert.equal(s.enemies.includes(target), false);
+    assert.deepEqual(cues.slice(voices), ['chipper', 'super-wood']);
+    assert.equal(actors.children.at(-1)?.zIndex, 4);
+    assert.equal(title(), delay < 48 ? 'ASSQUAKE' : 'WOODCHIPPER');
+    banner.update(s, layout, 1.6);
+    assert.equal(banner.speaking, false);
   }
 });

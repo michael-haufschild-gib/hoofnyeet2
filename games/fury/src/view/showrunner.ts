@@ -4,7 +4,7 @@ import { billWave } from './controls/billing';
 import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
 import { bossAt, overtime, pityCap, plusOneAt } from '../sim/content/realms';
-import { KNOCKOUT_TIME } from '../sim/tuning';
+import { KNOCKOUT_TIME, STEP } from '../sim/tuning';
 import { epitaph } from './headliners/epitaph';
 import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
@@ -223,7 +223,7 @@ function onArmed(show: Show, s: FuryState, ev: Of<'armed'>) {
   show.banner.show({
     title: (weapon?.name ?? 'AUTO') + ' READY',
     sub: oppositionLeft(s)
-      ? 'TAP A SIDE TO UNLEASH IT'
+      ? 'KICK TOWARD AN ENEMY'
       : 'SAVED FOR THE NEXT BASTARD',
     color: 0xff8a2a,
     span: 1.6,
@@ -244,13 +244,17 @@ function nuclearVerdict(s: FuryState, ev: Of<'super'>) {
 }
 
 function onSuper(show: Show, s: FuryState, ev: Of<'super'>) {
-  const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
-  show.banner.show({
-    title: weapon?.name ?? 'AUTO',
-    sub: nuclearVerdict(s, ev) ?? weapon?.cry,
-    color: 0xff8a2a,
-    span: 1.5,
-  });
+  // The player's move gets the first word. The weapon and its sound still land on this tick.
+  const move = s.meter.special;
+  if (!move || (s.step - move.startTick) * STEP >= 0.4) {
+    const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
+    show.banner.show({
+      title: weapon?.name ?? 'AUTO',
+      sub: nuclearVerdict(s, ev) ?? weapon?.cry,
+      color: 0xff8a2a,
+      span: 1.5,
+    });
+  }
   show.supers.fire(ev.weapon, ev.side);
   show.ink.impact(0.06);
   show.ink.lunge(0.06);

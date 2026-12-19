@@ -51,7 +51,7 @@ function keyboard(t: TestContext) {
     if (!face) throw new Error('Missing SPECIAL key');
     return face.y;
   }
-  return { s, runner, launches, draw };
+  return { s, runner, launches, draw, pads };
 }
 
 void test('two SPECIAL presses in one chord bottom the key before tick one and spend only once', (t) => {
@@ -113,4 +113,29 @@ void test('pausing during the SPECIAL preview drops the press and releases the s
   assert.equal(draw(1453), down);
   assert.equal(draw(1460), down);
   assert.deepEqual(launches, [1]);
+});
+
+void test('a single visible target lights just its pad for Dental Plan and both for a nuke', (t) => {
+  const { s, draw, pads } = keyboard(t);
+  const colors = () =>
+    pads.view.children.slice(0, 2).map((pad) => {
+      const text = pad.children.at(-1)?.children.at(-1);
+      return text?.tint;
+    });
+  s.stop = 5;
+  s.meter.armed = true;
+  s.meter.meter = 1;
+  s.meter.weapon = 'jaws';
+  marchingSheep(s, 2.2, 1);
+  draw(1001);
+  assert.deepEqual(colors(), [0xffffff, 0xffffff]);
+  marchingSheep(s, 0.3, -1);
+  draw(1002);
+  assert.deepEqual(colors(), [0xfff3a0, 0xffffff]);
+  s.meter.weapon = 'nuke';
+  draw(1003);
+  assert.deepEqual(colors(), [0xfff3a0, 0xfff3a0]);
+  s.phase = 'lull';
+  draw(1004);
+  assert.deepEqual(colors(), [0xffffff, 0xffffff]);
 });

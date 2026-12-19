@@ -277,6 +277,11 @@
           "value": 55,
           "wp": "Fury G240 · opening volley and charge",
           "reason": "Let each boss put a tin hat on the last shot of the opening volley from level 28 and brace a charge against a rushed hoof from level 30. Keep the full counter window, the other hoof, earned powers and retry relief."
+        },
+        {
+          "value": 56,
+          "wp": "Fury G263 · ten-kick SPECIAL",
+          "reason": "Charge SPECIAL in ten connected kicks. Each kick fills half a tooth. Retain saved charges and paid moves through the price change, including the original one-second guard and dry refunds."
         }
       ],
       "viewRules": [

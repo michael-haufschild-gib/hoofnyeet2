@@ -172,6 +172,11 @@
           "value": 34,
           "wp": "Fury G48 · time a double backfire",
           "reason": "Keep the Nuclear Option lethal on the chosen side. During a double entrance the opposite boss takes splash damage until both barrels rise, rewarding a timed double backfire."
+        },
+        {
+          "value": 35,
+          "wp": "Fury G56 · honest bribes",
+          "reason": "Only offer perks that work in the next round. Each bribe reveals fresh choices and the corpse stops taking coins when all remaining prizes have been shown."
         }
       ],
       "viewRules": [

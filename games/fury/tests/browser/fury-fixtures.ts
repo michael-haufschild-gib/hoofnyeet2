@@ -307,7 +307,12 @@ export const FIFTH_LEVEL: Checkpoint = {
   stop: 4,
   tries: 2,
   perks: ['teapot', 'udder'],
-  tally: { ...createFury({ seed: 48 }).tally, hits: 6, score: 8211 },
+  tally: {
+    ...createFury({ seed: 48 }).tally,
+    hits: 6,
+    score: 8211,
+    drawnSpecial: 'quake',
+  },
 };
 
 /** The complete stored envelope, including its version. */

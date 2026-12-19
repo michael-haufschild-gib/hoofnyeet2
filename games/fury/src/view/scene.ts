@@ -11,8 +11,10 @@ import {
 import type { RenderHost } from '../../../../packages/render/src/index';
 import { FuryCues } from '../audio/player';
 import { FurySession } from '../session';
+import { venueAt } from '../sim/content/venues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { type FuryKit, liveFury } from './context';
+import { venuePainting } from './players/program';
 
 /** What of Fury's GameTypes a presenter reads: the sim's state and events. */
 type Drawn = GameTypes & {
@@ -72,12 +74,23 @@ export class FuryScene implements Presenter<Drawn> {
     // Render time stops with the sim's when the pony dies; the ticks go on, and so does the music.
     if (this.follows && !f.paused)
       this.kit.audio.music.follow(Math.max(f.renderTime, f.tick / f.hz));
+    const live = liveFury(s);
+    if (!f.paused && live.phase === 'travel') this.backdrop(live, f.hz);
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
-    const live = liveFury(s);
     this.kit.session?.update(live, f.renderTime, dt, f.preview);
     if (!f.paused && this.untilStream > 0 && --this.untilStream === 0)
       this.kit.session?.stream(live);
+  }
+
+  /** The middle of the bus ride leaves the perk choice and the new ground print separate. */
+  private backdrop(s: FuryState, hz: number) {
+    const age = Math.round((s.time - s.since) * hz);
+    const middle = Math.round(0.9 * hz);
+    if (age < middle || age - this.stepped >= middle) return;
+    const path = venuePainting(venueAt(s.route, s.stop + 1));
+    const { art } = this.kit;
+    if (art.ready(path)) this.render.uploads.stageBackdrop(art.get(path));
   }
 
   layout(l: Layout): void {

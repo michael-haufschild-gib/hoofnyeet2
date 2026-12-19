@@ -39,6 +39,8 @@ export class FakeUploads {
   /** Every group() call, in order, with its loader flag. */
   readonly calls: [group: string, loader: boolean][] = [];
   readonly pendingBytes = 0;
+  /** Backdrop offers, excluding withdrawals. */
+  offers = 0;
   private readonly groups = new Set<string>();
   private held: (() => void)[] = [];
 
@@ -47,6 +49,11 @@ export class FakeUploads {
     this.calls.push([group, o.loader]);
     if (this.hold) await new Promise<void>((go) => this.held.push(go));
     this.groups.add(group);
+  }
+
+  /** Count a transition offer without retaining its texture. */
+  stageBackdrop(texture: unknown): void {
+    if (texture !== null) this.offers += 1;
   }
 
   /** Forgets `group`. */

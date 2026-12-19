@@ -164,3 +164,41 @@ void test('desktop loose pictures bill one bitmap each and GPU bytes only from f
   assert.equal(bitmap.width, 0);
   host.dispose();
 });
+
+void test('a transition admits one loose phone backdrop only if both stages fit and reuses its upload after the fade', async () => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 14 * MB },
+  });
+  const { host, budget } = rig;
+  const sky = await filePicture(rig, '/next.webp', 1536, 1024);
+  const later = await filePicture(rig, '/later.webp', 1368, 912);
+  const level = host.scope('level');
+  level.target({ w: 1024, h: 768, label: 'track', redraw: () => undefined });
+  host.uploads.stageBackdrop(sky.texture);
+  host.render();
+  level.dispose();
+  host.render();
+  assert.equal(sky.bitmap.width, 1536);
+  const wide = await filePicture(rig, '/panorama.webp', 2048, 1024);
+  host.uploads.stageBackdrop(wide.texture);
+  host.render();
+  assert.equal(wide.bitmap.width, 2048);
+  wide.release();
+  const small = host.scope('level');
+  small.target({ w: 512, h: 768, label: 'road', redraw: () => undefined });
+  host.fit();
+  assert.equal(budget.used('gpu'), 1.5 * MB);
+  host.uploads.stageBackdrop(later.texture);
+  host.uploads.stageBackdrop(sky.texture);
+  host.render();
+  assert.deepEqual([sky.bitmap.width, later.bitmap.width], [0, 1368]);
+  const sprite = host.stage.addChild(new Sprite(sky.texture));
+  host.invalidate();
+  host.render();
+  assert.equal(budget.used('gpu'), 7.5 * MB);
+  sprite.destroy();
+  later.release();
+  sky.release();
+  host.dispose();
+});

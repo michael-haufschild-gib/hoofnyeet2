@@ -200,6 +200,18 @@ export class PictureBank<Id extends string, G extends string> {
     this.sent = 0;
   }
 
+  /** A crossfade briefly needs both stages. Keep one backdrop's worth of room for new targets. */
+  stageBackdrop(renderer: WebGLRenderer, texture: Texture, limit: number) {
+    if (this.sent !== 0 || texture.destroyed) return;
+    const source = texture.source;
+    if (!(source instanceof FileImage) || !source.uploaded) return;
+    const file = this.loose.get(source);
+    if (!file || file.pixels > limit) return;
+    const used = this.budget.used('gpu');
+    if (used + file.pixels + limit > this.budget.caps.gpu) return;
+    if (!renderer.gl.isContextLost()) renderer.texture.initSource(source);
+  }
+
   /** An immediate restart fits a permanent quality floor. Finish pending work under its loader first. */
   warm(renderer: WebGLRenderer, maxFile: number) {
     if (this.over()) this.advance(renderer, maxFile, this.budget.caps.gpu);

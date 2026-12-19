@@ -53,7 +53,6 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   private readonly tiers: Quality;
   private readonly unfollow: () => void;
   private readonly events = new Listeners();
-  private readonly metered = new Set<string>();
   private readonly unquiet: () => void;
   private gpu: Gpu;
   private view: View;
@@ -91,6 +90,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
         whenReady: () => this.whenDrawable(),
         renderer: () => this.gpu.renderer,
         changed: () => this.invalidate(),
+        measure: () => this.measure(),
       },
       o.budget,
     );
@@ -98,7 +98,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
       {
         texture: (id) => this.bank.texture(id),
         drawable: () => this.drawable(),
-        ended: (name) => this.unmeter(`render:${name}`),
+        ended: (name) => budget.release(`render:${name}`),
       },
       () => TexturePool.clear(true),
     );
@@ -192,10 +192,15 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.refit();
   }
 
-  fit(): BudgetPlan<string> {
+  private measure() {
+    const { budget } = this.o;
     for (const node of this.scopes.page.tree())
-      this.meter(`render:${node.name}`, node.ownBytes());
-    this.meter('render:pool', pooledBytes());
+      budget.hold(`render:${node.name}`, 'gpu', node.ownBytes());
+    budget.hold('render:pool', 'gpu', pooledBytes());
+  }
+
+  fit(): BudgetPlan<string> {
+    this.measure();
     const plan = this.o.budget.plan();
     for (const group of plan.evict)
       if (this.isGroup(group) && this.uploads.resident(group))
@@ -240,7 +245,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
       this.unfollow();
       this.passes.dispose();
       this.events.clear();
-      for (const key of this.metered) this.unmeter(key);
+      this.o.budget.release('render:pool');
       this.endFrame();
     }
   }
@@ -261,7 +266,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 
   /** Uploads what play may this frame and draws the stage if it changed, once the renderer draws. */
   private draw(): void {
-    if (!this.drawable()) return;
+    if (!this.drawable()) return this.uploads.stageBackdrop(null);
     const { renderer } = this.gpu;
     const spare = this.uploads.frame(renderer);
     if (this.dirty) {
@@ -269,7 +274,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
       this.dirty = false;
       renderer.render(this.stage);
     }
-    this.bank.trim(renderer, spare);
+    this.uploads.finish(renderer, spare);
   }
 
   /** Resolves at the end of the next render() (or at dispose). */
@@ -289,15 +294,6 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 
   private isGroup(name: string): name is G {
     return Object.hasOwn(this.o.catalog.groups, name);
-  }
-
-  private meter(key: string, bytes: number): void {
-    this.metered.add(key);
-    this.o.budget.hold(key, 'gpu', bytes);
-  }
-
-  private unmeter(key: string): void {
-    if (this.metered.delete(key)) this.o.budget.release(key);
   }
 
   /** The drawing buffer the view and tier ask for. */

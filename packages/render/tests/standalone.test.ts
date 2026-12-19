@@ -115,6 +115,7 @@ void test('on a phone drawing a loose picture uploads and closes it once, leaves
   const memory = () => [budget.used('imageCopies'), budget.used('gpu')];
   assert.deepEqual(memory(), [2 * FILE_BYTES + 16, 0]);
   const sprite = host.stage.addChild(new Sprite(first.texture));
+  host.uploads.stageBackdrop(next.texture);
   host.render();
   assert.deepEqual([first.bitmap.width, next.bitmap.width], [0, 1024]);
   assert.deepEqual(memory(), [FILE_BYTES + 16, FILE_BYTES]);
@@ -161,6 +162,7 @@ void test('under pressure idle file uploads share the four MiB allowance with lo
   const group = host.uploads.group('title', { loader: false });
   await flush();
   const widths = () => art.map(({ bitmap }) => bitmap.width);
+  host.uploads.stageBackdrop(art[0].texture);
   host.render();
   await group;
   assert.deepEqual(widths(), [1536, 0, 1024, 1024, 1024]);

@@ -13,6 +13,7 @@ import { actorDef } from '../../sim/content/roster';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
+import { stagePin } from '../openers/first/cameo';
 import { Grinder } from '../openers/grinder';
 import { openingAct } from '../openers/playbill';
 import { SunDisc } from '../fx/sun';
@@ -46,6 +47,48 @@ function offset(rig: Rig, name: string) {
 function gum(w: Float64Array, axis: number, down: number) {
   return (w[axis + 4] ?? 0) - 84 * (w[axis] ?? 0) + down * (w[axis + 2] ?? 0);
 }
+
+// Eyes, dentures and handheld props share atlas pages with the costume.
+// Keep them legible against the dead guest's green silhouette.
+const GUEST_COAT: Readonly<Record<BossActor, readonly string[]>> = {
+  baler: ['axle', 'jack', 'hopper', 'mill', 'wheel'],
+  jaws: ['tongue', 'lower', 'upper'],
+  piano: ['case', 'lid', 'hand'],
+  officeGoose: ['seat', 'farFoot', 'belly', 'web', 'wig'],
+  mothership: ['pump', 'pants', 'udder', 'saucer'],
+  reaper: ['flipper', 'cloak', 'buoy'],
+  lobster: ['porcelain', 'ermine', 'pincer', 'crown'],
+  turkey: ['neck', 'port', 'breast', 'hat', 'starboard'],
+  boar: ['far', 'tail', 'thigh', 'claw'],
+  diva: ['skirt', 'farArm', 'pearls', 'sleeve'],
+  appendix: ['lid', 'bowl', 'cape', 'mitre'],
+  cuckoo: ['far', 'clock', 'wing', 'bells'],
+  sun: ['slap', 'hat', 'fist'],
+  organCart: ['caster', 'tub', 'blinders', 'drive', 'crank'],
+  floss: ['cassock', 'mitre', 'reel'],
+  popcorn: ['far', 'tub', 'straw', 'brim', 'near'],
+  frostbite: ['blade', 'foot', 'ice'],
+  blender: ['jar', 'brass', 'lid', 'hose'],
+  toasterBoss: ['chair', 'halo', 'lever', 'hand'],
+  shitbeard: ['wig', 'china', 'match'],
+  maitre: ['heel', 'skate', 'tails', 'sleeve'],
+  widow: ['far', 'lid', 'veil', 'grill', 'mitt'],
+  dove: ['gown', 'wing', 'plumes'],
+  rites: ['tomb', 'coils', 'tail'],
+  blueSun: ['salute', 'veil', 'coffin', 'knuckles'],
+  rent: ['gown', 'lock'],
+  sugar: ['twirl', 'heel', 'spat', 'apple', 'pluck'],
+  claw: ['booth', 'pants', 'chute', 'grip'],
+  postmaster: ['uniform', 'pouch', 'stamp'],
+  ray: ['wrist', 'iron', 'elbow', 'shade'],
+  exorcyst: ['reach', 'bellows', 'clutch'],
+  codfish: ['fan', 'pinkie', 'ring', 'long', 'index', 'glove', 'thumb'],
+  chef: ['bib', 'toque'],
+  granny: ['frock', 'chin', 'purse'],
+  forceps: ['tails', 'alto', 'bass', 'shush', 'hush'],
+  sphincter: ['flex', 'shorts', 'sling'],
+  brenda: ['fan', 'brood', 'crown', 'fling'],
+};
 
 /** A dropped ticket, a finished exit and a full stage teardown all own the same props.
  * Pixi detaches children before emitting destroyed. Only its recursive pass may free them.
@@ -130,6 +173,7 @@ export class Headliner {
   private readonly performance: HeadlinerPerformance;
   private readonly fuse: BarrelFuse;
   private readonly puppet: RigView;
+  private readonly costume: readonly Container[];
   private readonly pictures: readonly Texture[];
   private readonly shot: Container;
   private readonly projectile: Player | null;
@@ -146,6 +190,7 @@ export class Headliner {
     parts: readonly Texture[],
     shot: Texture | Player,
     art: FuryArt,
+    undead = false,
   ) {
     this.performance = new HeadlinerPerformance(actor);
     this.fuse = new BarrelFuse(art);
@@ -154,6 +199,12 @@ export class Headliner {
     const scope = createScope('headliner');
     this.puppet = new RigView(rig, (frame) => cel(parts, frame), scope);
     this.puppet.skin(skin);
+    // Take the painted children now. Captives and flying bits ride the same joints.
+    this.costume = undead
+      ? GUEST_COAT[actor].flatMap(
+          (joint) => stagePin(this.puppet.view, joint).children,
+        )
+      : [this.puppet.view];
     this.opening = openingAct(actor, this.puppet.view, art);
     this.view.once('destroyed', () => scope.dispose());
     this.actor = actor;
@@ -212,9 +263,9 @@ export class Headliner {
     return this.performance.muzzle;
   }
 
-  /** The dead guest stains its costume, leaving the live payload and fuse in their own colours. */
-  get costume() {
-    return this.puppet.view;
+  /** Keep the windup on the same cloth as the resting colour through every pose. @hot */
+  tint(colour: number) {
+    for (const piece of this.costume) piece.tint = colour;
   }
 
   /** Drop the hand-held round exactly when its free counterpart takes over. */

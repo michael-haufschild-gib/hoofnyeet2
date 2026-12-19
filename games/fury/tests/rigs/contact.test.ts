@@ -329,3 +329,33 @@ void test('an egg, stamp or goose sticks through an excused tap and lands on the
     assert.equal(spit.visible, false);
   }
 });
+
+void test('a lethal sheep sends Buttercup away from its lane even when another sheep arrived first on the other side', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, pony, draw, advance } = contactStage(t);
+    s.enemies.length = 0;
+    const bystander = marchingSheep(s, 110 * STEP, side === 1 ? -1 : 1);
+    const killer = marchingSheep(s, STEP, side);
+    s.pony.hearts = 1;
+    s.pony.mendAt = 6;
+    draw();
+    let struck = false;
+    for (let tick = 1; tick <= 45; tick++) {
+      const blow = advance().find((e) => e.type === 'hurt');
+      if (blow) {
+        assert.equal(blow.uid, killer.uid);
+        pony.hurt(s, blow);
+        struck = true;
+        break;
+      }
+      draw();
+    }
+    assert.equal(struck, true);
+    assert.equal(s.phase, 'dead');
+    assert.equal(
+      s.enemies.find((actor) => actor.actor === s.killer)?.uid,
+      bystander.uid,
+    );
+    assert.deepEqual(pony.deathKnock(), [-side * 260, -460]);
+  }
+});

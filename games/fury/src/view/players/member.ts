@@ -42,11 +42,11 @@ function bossRound(actor: ActorId, art: FuryArt) {
   return PERFORMERS[ammo] ? new Player(ammo, art) : art.actor(ammo);
 }
 
-function picture(e: Enemy, art: FuryArt, s: FuryState) {
+function picture(e: Enemy, art: FuryArt, s: FuryState, undead: boolean) {
   const actor = e.actor;
   if (e.kind === 'boss' && hasAct(actor)) {
     const round = bossRound(actor, art);
-    return new Headliner(actor, art.headliner(actor), round, art);
+    return new Headliner(actor, art.headliner(actor), round, art, undead);
   }
   if (actor === 'skeleton') return new Player('drummer', art);
   if (
@@ -104,7 +104,7 @@ export class CastMember {
     this.def = actorDef(e.actor);
     this.undead = undead;
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
-    const player = held ?? this.disc?.view ?? picture(e, art, s);
+    const player = held ?? this.disc?.view ?? picture(e, art, s, undead);
     this.player = player;
     this.sprite = 'view' in player ? player.view : player;
     if (player instanceof Sprite) player.anchor.set(0.5);
@@ -294,8 +294,9 @@ export class CastMember {
     sprite.position.set(this.x, this.y);
     this.foreground(e, first);
     sprite.alpha = cloakAlpha(e, this.at.d);
-    const cloth = player instanceof Headliner ? player.costume : sprite;
-    cloth.tint = tintFor(e, this, time);
+    const tint = tintFor(e, this, time);
+    if (player instanceof Headliner) player.tint(tint);
+    else sprite.tint = tint;
     this.cover?.breathe(time + e.uid * 0.63, e.shove ? time - e.shove.at : 1);
     this.shadow.alpha = 0.3 * sprite.alpha;
     return beat >= 0 && drummer !== null && drummer.drumStroke > beat;

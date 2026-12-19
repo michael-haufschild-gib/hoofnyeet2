@@ -19,8 +19,6 @@ import {
   type PonyPoseInput,
 } from '../rigs/pony-layer';
 import { rampage } from '../sim/combat/slay';
-import { KNOCKOUT_TIME } from '../sim/tuning';
-import { hatsWorn } from '../sim/gear/rank';
 import type { FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { Flies } from './gear/flies';
@@ -227,6 +225,11 @@ export class PonyView {
     this.gag.spit.catch(s, ev);
   }
 
+  /** Launch away from the actual blow even when its flock fills both lanes. */
+  deathKnock(): readonly [number, number] {
+    return [-this.hitSide * 260, -460];
+  }
+
   /** Sets the aura off like a flashbulb: a trick, or a rampage starting. */
   burst(amount: number) {
     this.flare = Math.max(this.flare, amount);
@@ -410,12 +413,7 @@ export class PonyView {
     const kick = kickStrength(time, kicked);
     this.outfit.pose(s, this.pose, time, kick);
     this.hats.view.y = this.outfit.hatLift;
-    // The judge awards the new hat. Its shadow mustn't pre-empt the blow.
-    const pending =
-      s.phase === 'clear' && s.time - s.since < KNOCKOUT_TIME + 0.8;
-    this.hats.wear(
-      hatsWorn(pending ? s.checkpoint.tally.style : s.tally.style),
-    );
+    this.hats.wear(s);
     this.hats.update(s, time, dt, kick);
     const w = this.pose.world;
     const fliesAt = (w[this.body + 5] ?? 0) - FLIES_ABOVE;

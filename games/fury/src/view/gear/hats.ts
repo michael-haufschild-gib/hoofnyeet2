@@ -6,7 +6,8 @@ import {
 } from '../../../../../packages/render/src/index';
 import { DETONATION_TICKS } from '../../sim/combat/detonation';
 import type { FuryState, Side } from '../../sim/types/types';
-import { HATS, MAX_HATS } from '../../sim/gear/rank';
+import { KNOCKOUT_TIME } from '../../sim/tuning';
+import { HATS, hatsWorn, MAX_HATS } from '../../sim/gear/rank';
 import type { FuryArt } from '../art';
 
 /** World units: how wide a hat is and how far each sits above the last. */
@@ -115,8 +116,11 @@ export class HatTower {
     });
   }
 
-  /** Matches the pile to `count`. Hats earned mid-game fall from the sky. */
-  wear(count: number) {
+  /** The new hat only drops once the judges have awarded it. */
+  wear(s: FuryState) {
+    const pending =
+      s.phase === 'clear' && s.time - s.since < KNOCKOUT_TIME + 0.8;
+    const count = hatsWorn(pending ? s.checkpoint.tally.style : s.tally.style);
     if (this.started && count === this.worn.length) return;
     while (this.worn.length > count) this.worn.pop()?.sprite.destroy();
     while (this.worn.length < count) this.add(!this.started);

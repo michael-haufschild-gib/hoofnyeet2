@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { tapFury } from '../../src/sim/sim';
 import type { Side } from '../../src/sim/types/types';
 import { Headliner } from '../../src/view/headliners/headliner';
@@ -38,12 +38,12 @@ void test('the spinning detonator rides the live lifting joint and locks on the 
   }
 });
 
-void test('the visiting corpse keeps its green coat without tinting the live charge or brass fuse', (t) => {
+function ghost(t: TestContext) {
   shaderCanvas(t);
   const art = theatre(t);
   const { s } = bossBout(55);
   const e = s.enemies[1];
-  if (!e || e.path.type !== 'arc') assert.fail('no returning boss');
+  if (!e) assert.fail('no returning boss');
   const ticket = new CastMember(art, s, e, true);
   const actor = ticket.player;
   if (!(actor instanceof Headliner)) assert.fail('no guest rig');
@@ -51,14 +51,55 @@ void test('the visiting corpse keeps its green coat without tinting the live cha
     actor.dispose();
     ticket.shadow.destroy({ context: true });
   });
+  return { s, e, ticket, actor };
+}
+
+void test('the Hand of Cod returns in a green glove with clear eyes, live captives and a brass fuse', (t) => {
+  const { s, e, ticket, actor } = ghost(t);
+  if (e.path.type !== 'arc') assert.fail('no returning boss');
+  ticket.place(s, e, e.path.at + e.path.span * 0.41, 290);
+  const glove = findPerformer(actor.view, 'glove');
+  const face = findPerformer(actor.view, 'cod');
+  assert.equal(glove.getChildByLabel('0')?.getGlobalTint(), 0xb2ed9b);
+  assert.equal(face.getChildByLabel('2')?.getGlobalTint(), 0xffffff);
+  const pig = findPerformer(glove, 'flexPig');
+  assert.equal(pig.visible, true);
+  assert.equal(pig.getGlobalTint(), 0xffffff);
+  ticket.place(s, e, e.path.at + e.path.span * 0.65, 290);
+  const guppy = findPerformer(glove, 'guppy');
+  assert.equal(guppy.visible, true);
+  assert.equal(guppy.getGlobalTint(), 0xffffff);
   s.time = e.path.at + e.path.span * 0.9;
   s.meter.weapon = 'nuke';
   s.meter.armed = true;
   ticket.place(s, e, s.time, 290);
-  assert.equal(actor.costume.tint, 0xb2ed9b);
+  assert.equal(glove.getChildByLabel('0')?.getGlobalTint(), 0xb2ed9b);
   assert.equal(actor.view.tint, 0xffffff);
-  assert.equal(findPerformer(ticket.sprite, 'backfire fuse').visible, true);
-  assert.equal(findPerformer(ticket.sprite, 'loaded').visible, true);
+  for (const label of ['backfire fuse', 'loaded', 'last curl']) {
+    const item = findPerformer(ticket.sprite, label);
+    assert.equal(item.visible, true, label);
+    assert.equal(item.getGlobalTint(), 0xffffff, label);
+  }
+});
+
+void test('a returning guest warns through its coat and recovers its green as soon as the charge starts', (t) => {
+  const { s, e, ticket, actor } = ghost(t);
+  s.pony.invuln = 40;
+  for (let i = 0; i < 360 && e.path.type !== 'lunge'; i++) stepOnce(s);
+  if (e.path.type !== 'lunge') assert.fail('no guest charge');
+  const glove = findPerformer(actor.view, 'glove').getChildByLabel('0');
+  const eye = findPerformer(actor.view, 'cod').getChildByLabel('2');
+  const drive = e.at - e.path.span;
+  ticket.place(s, e, drive - 0.01, 290);
+  assert.equal(glove?.getGlobalTint(), 0xe0ffbd);
+  assert.equal(eye?.getGlobalTint(), 0xffffff);
+  ticket.place(s, e, drive + 0.01, 290);
+  assert.equal(glove?.getGlobalTint(), 0xb2ed9b);
+  for (let i = 0; i < 240 && e.path.type === 'lunge'; i++) stepOnce(s);
+  assert.equal(e.path.type, 'hold');
+  ticket.place(s, e, s.time, 290);
+  assert.equal(glove?.getGlobalTint(), 0xb2ed9b);
+  assert.equal(eye?.getGlobalTint(), 0xffffff);
 });
 
 function reverse(side: Side): Side {

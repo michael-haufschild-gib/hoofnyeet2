@@ -43,12 +43,14 @@ void test('a newly earned crown falls and lands without squashing the nine hats 
     art.dispose();
   });
   const s = createFury({ seed: 11 });
-  tower.wear(9);
+  s.tally.style = 27;
+  tower.wear(s);
   tower.update(s, 0.125, 0.125, 0);
   const brim = tower.view.children[8];
   if (!brim) throw new Error('Missing ninth hat');
   assert.deepEqual([brim.y, brim.width], [-120, 44]);
-  tower.wear(10);
+  s.tally.style = 30;
+  tower.wear(s);
   tower.update(s, 0.125, 0, 0);
   const crown = tower.view.children[9];
   if (!crown) throw new Error('Missing crown');

@@ -179,12 +179,10 @@ function fallApart(show: Show, s: FuryState): PonyRagdoll | null {
   const { view, look, scope } = dressDead(worn, rig, pose, skin);
   view.view.zIndex = placed.zIndex;
   placed.parent?.addChild(view.view);
-  const killer = s.enemies.find((e) => e.actor === s.killer);
-  const away = -Math.sign(killer?.x ?? 0) || (show.roll() < 0.5 ? -1 : 1);
   const [a, d] = [placed.scale.x, placed.scale.y];
   const root = { a, b: 0, c: 0, d, tx: placed.x, ty: placed.y };
   const dying = { rig, pose, root, body: ponyBody(), view, look, scope };
-  return world.ragdoll(dying, [away * 260, -460]);
+  return world.ragdoll(dying, show.pony.deathKnock());
 }
 
 /** The classic: the pony simply stops being in one piece. */

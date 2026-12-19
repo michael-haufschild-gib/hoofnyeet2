@@ -8,6 +8,7 @@ import {
 import type {
   AudioEngine,
   EngineContext,
+  MixBuffer,
 } from '../../../../packages/audio/src/index';
 import type {
   DeviceClass,
@@ -32,6 +33,37 @@ const LOOPS = AUDIO_IDS.filter(isTrack);
 const RECORDINGS = new Map<AudioId, object>(
   AUDIO_IDS.map((id) => [id, { id }]),
 );
+
+// These takes start partway through a wave. Other attacks, including kicks,
+// retain every sample. Repair once at decode so a crowded bus costs no more.
+const CUT_STARTS = new Set<AudioId>([
+  BUTTON_POP,
+  'smacker',
+  'cowchoir',
+  'truffle-snort',
+  'little-dribblers',
+  'gobble-shot',
+  'up-yours',
+  'royal-flush',
+  'fury-clincher',
+  'stool-dragon',
+]);
+
+function smoothCut(id: AudioId, buffer: MixBuffer) {
+  if (!CUT_STARTS.has(id)) return;
+  // The kiss has a much quieter first cycle. Its cut still sticks out at 9 samples.
+  const seconds = id === 'smacker' ? 0.000875 : 0.000375;
+  const end = Math.min(buffer.length, Math.ceil(buffer.sampleRate * seconds));
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const pcm = buffer.getChannelData(ch);
+    if (!pcm[0]) continue;
+    pcm[0] = 0;
+    for (let i = 1; i < end; i++) {
+      const t = i / end;
+      pcm[i] = (pcm[i] ?? 0) * t * t * (3 - 2 * t);
+    }
+  }
+}
 
 function ownerOf(id: AudioId): FuryGroup {
   return isTrack(id) ? `fury:track:${id}` : `fury:effect:${id}`;
@@ -268,6 +300,7 @@ export class FuryAudio {
         group: ownerOf(id),
         use: isTrack(id) ? 'music' : 'effect',
       });
+      if (decoded.ok) smoothCut(id, decoded.value);
       if (this.retired(id, theme)) this.retiring.add(id);
       return decoded;
     } finally {

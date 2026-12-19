@@ -1,12 +1,10 @@
-import { FURY_CATALOG } from '../media';
+import { FURY_CATALOG, furyMediaPath, isMediaPath } from '../media';
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from '../content/outfit';
-import { recruitAt, withCrew } from '../sim/gear/crew';
 import { Rectangle, Texture } from 'pixi.js';
 import {
   AssetLoader,
   type LoadFailure,
-  type MediaPath,
   webMedia,
 } from '../../../../packages/assets/src/index';
 import {
@@ -15,7 +13,14 @@ import {
 } from '../../../../packages/render/src/index';
 import { PONY_FACES, type PonyFace } from '../rigs/pony';
 import { ENCORES, isEncore, type SpecialId } from '../sim/types/special';
-import { FALLOUT_SHEET, openingPictures, SHOE_SHEET } from './pictures';
+import {
+  type CommonArt,
+  arrivalOutfit,
+  commonPictures,
+  FALLOUT_SHEET,
+  MUGS,
+  SHOE_SHEET,
+} from './pictures';
 import type { FuryState } from '../sim/types/types';
 import type { BossActor } from '../sim/content/bosses';
 import type { RealmId } from '../sim/content/realms';
@@ -29,46 +34,7 @@ import {
   stopArt,
 } from './players/program';
 import { actorDef, SHEETS, type ActorId } from '../sim/content/roster';
-import {
-  FANS,
-  FAN_SHEET,
-  TOUR_RAILS,
-  railStrip,
-  tracksideFiles,
-  type FanId,
-} from './arena/supporters';
-
-/** Organs thrown by a kick and dropped by the rain. */
-export const GIBS = [
-  'carnage/brain',
-  'carnage/heart',
-  'carnage/tooth',
-  'carnage/sausage',
-  'carnage/skin',
-  'sprites/bone',
-  'sprites/eye',
-  'sprites/teeth',
-] as const;
-
-/** Loose pictures every world needs: the pony, the gore and the props. */
-const COMMON = [
-  'sprites/torso',
-  'sprites/head',
-  'sprites/tail',
-  'sprites/straightLeg',
-  'sprites/offended-head',
-  'sprites/ghost-head',
-  'sprites/wing-left',
-  'sprites/jetpack',
-  'sprites/crown',
-  ...GIBS,
-  'carnage/droplet',
-  'carnage/splat',
-  'carnage/camera',
-] as const;
-
-/** Named pictures under /art, including the nuclear weapon's cloud. */
-export type CommonArt = (typeof COMMON)[number] | 'carnage/nuclear-cloud';
+import { FANS, FAN_SHEET, railStrip, type FanId } from './arena/supporters';
 
 const STUNTS = {
   quake: 0,
@@ -79,48 +45,8 @@ const STUNTS = {
   link: 5,
 } as const;
 
-export { PONY_BITS } from './pictures';
-
-const MUGS = [
-  '/arcade/faces.webp',
-  '/arcade/mugshots.webp',
-  '/arcade/reactions.webp',
-] as const;
-
-/** Pictures the supers and the scenery need whatever the world. */
-const EXTRAS = [
-  costumePath('overstuffed'),
-  costumePath('bonebroth'),
-  costumePath('aftershock'),
-  costumePath('shitstorm'),
-  costumePath('bunker'),
-  costumePath('forelock'),
-  '/arcade/stunts.webp',
-  '/art/sprites/helmet.webp',
-  '/art/sprites/hay.webp',
-  '/art/sprites/cube.webp',
-  '/art/sprites/bentLeg.webp',
-  '/art/sprites/skeletal-hind-leg.webp',
-];
-
-/** True for a public path, which is how Fury names every picture and sound. */
-function isMediaPath(path: string): path is MediaPath {
-  return path.startsWith('/');
-}
-
-declare const __HOOF_COURSE_MEDIA__: Readonly<Record<string, string>>;
-
-/**
- * `path` at this build's version. The build injects its version table as
- * __HOOF_COURSE_MEDIA__ (tooling/vite/media-version.ts), which the loader's
- * own versioning (@kiln/assets#mediaUrl) does not read; under the dev
- * server and in node nothing is injected and the path stays as it is.
- */
-export function furyMediaPath(path: MediaPath): MediaPath {
-  if (typeof __HOOF_COURSE_MEDIA__ === 'undefined') return path;
-  const versioned = __HOOF_COURSE_MEDIA__[path];
-  return versioned !== undefined && isMediaPath(versioned) ? versioned : path;
-}
+export { furyMediaPath } from '../media';
+export { type CommonArt, GIBS, PONY_BITS } from './pictures';
 
 /** The error a picture that did not load rejects with: worded for players, the failure kept as its cause. */
 function unavailable(failure: LoadFailure | undefined) {
@@ -201,15 +127,7 @@ export class FuryArt {
 
   /** Loads the pony, the gore and the faces. */
   async prepareCommon(s?: FuryState) {
-    const paths = COMMON.map((name) => '/art/' + name + '.webp');
-    const sheets = [
-      ...MUGS,
-      FAN_SHEET,
-      ...(s ? [] : [TOUR_RAILS, ...tracksideFiles()]),
-      ...EXTRAS,
-      ...openingPictures(s),
-    ];
-    await Promise.all([...paths, ...sheets].map((p) => this.load(p)));
+    await Promise.all(commonPictures(s).map((p) => this.load(p)));
   }
 
   /** The shop previews the options. An acquired piece stays with its owner across trips. */
@@ -229,12 +147,7 @@ export class FuryArt {
     perks?: readonly PerkId[],
     group: 'opening' | 'all' = 'all',
   ) {
-    // A machine the player has just bought can report for duty again
-    // on arrival. The free promotion must be on board before the cut.
-    const packed = withCrew(perks ?? [], stop - 1);
-    const recruit = recruitAt(stop);
-    if (recruit) packed.push(recruit);
-    const costume = this.prepareOutfit(packed);
+    const costume = this.prepareOutfit(arrivalOutfit(perks ?? [], stop));
     const missing = [...stopArt(route, stop, group)].filter(
       (path) => !this.loaded.has(path),
     );

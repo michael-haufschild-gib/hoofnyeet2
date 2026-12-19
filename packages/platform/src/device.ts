@@ -56,6 +56,17 @@ export function classifyDevice(caps: CapsPort): DeviceClass {
     : 'desktop';
 }
 
+/** A page asking to conserve data should skip speculative downloads. */
+export function prefersReducedData(page: CapsPage = window): boolean {
+  if (page.matchMedia('(prefers-reduced-data: reduce)').matches) return true;
+  const connection: unknown = Reflect.get(page.navigator, 'connection');
+  return (
+    typeof connection === 'object' &&
+    connection !== null &&
+    Reflect.get(connection, 'saveData') === true
+  );
+}
+
 /** The longest pulse, in ms, a pattern may ask for. */
 export const LONGEST_PULSE_MS = 5000;
 

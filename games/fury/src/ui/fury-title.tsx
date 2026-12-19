@@ -47,6 +47,7 @@ interface TitleProps {
   /** Why progress is not being kept, or an empty string. */
   problem: string;
   onPlay: (mode: FuryMode) => void;
+  onSelect: (mode: FuryMode) => void;
   playback: FuryPlayback;
   onToggle: (part: 'music' | 'effects', unlock: boolean) => void;
 }
@@ -57,13 +58,18 @@ interface PlayProps {
   onPlay: (mode: FuryMode) => void;
 }
 
+function selectedMode(level: number | null, menu: Menu = null) {
+  if (menu === 'daily' || menu === 'fresh') return menu;
+  return level === null ? 'fresh' : 'continue';
+}
+
 function PlayButtons({ level, daily, onPlay }: PlayProps) {
   const resume = level !== null;
   return (
     <div className="fury-start">
       <MenuButton
         className="fury-button fury-play"
-        onClick={() => onPlay(resume ? 'continue' : 'fresh')}
+        onClick={() => onPlay(selectedMode(level))}
       >
         <TitleGlyph name="play" />
         <span>
@@ -183,6 +189,7 @@ export function FuryTitle({
   problem,
   playback,
   onPlay,
+  onSelect,
   onToggle,
 }: TitleProps) {
   const { deviceClass: device, frames, caps } = platform;
@@ -190,6 +197,8 @@ export function FuryTitle({
   const daily = useDailyScore(save.daily);
   const { run } = save;
   const level = continueAt(run);
+  const selected = selectedMode(level, menu);
+  useEffect(() => onSelect(selected), [onSelect, selected]);
   const back = () => setMenu(null);
   const sheet = menu === 'sheet';
   const start = (mode: FuryMode) => {

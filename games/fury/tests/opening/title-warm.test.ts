@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { LOAD_POLICY } from '../../../../packages/assets/src/index';
+import { DEVICE_BUDGETS } from '../../../../packages/core/src/index';
+import { FakeLifecycle } from '../../../../packages/testkit/src/index';
+import { FuryLoads } from '../../src/loads';
+import { FuryPreview } from '../../src/preview';
+import { createFury } from '../../src/sim/sim';
+import { prepareFury } from '../../src/view/context';
+import { openingRoom } from './sound-room';
+
+const MIX = { music: true, effects: true };
+const FARM = { seed: 11, tutorial: true };
+const FIELD = '/audio/farm.mp3';
+const KICK = '/audio/kick.mp3';
+const SKY = '/arcade/borrowed-farm-sky.webp';
+const TORSO = '/art/sprites/torso.webp';
+
+function stalled(t: TestContext, paths?: readonly string[]) {
+  const signals = new Map<string, AbortSignal>();
+  let resume: () => void = () => {
+    throw new Error('Missing request gate');
+  };
+  const wait = new Promise<void>((release) => {
+    resume = release;
+  });
+  const request = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (!paths || paths.includes(url)) {
+      if (init.signal) signals.set(url, init.signal);
+      await wait;
+    }
+    return request(url, init);
+  });
+  return { signals, resume };
+}
+
+void test('a painted Farm title retains its theme and transfers every opening file to Play with one request and one decoder', async (t) => {
+  const { audio, requests, context, held } = await openingRoom(t, 128);
+  const leave = audio.menu.open(new FakeLifecycle());
+  await audio.titleReady;
+  assert.deepEqual(requests, [
+    '/audio/hay-bubble.mp3',
+    '/audio/barn-burner.mp3',
+  ]);
+  const preview = new FuryPreview(audio, 'mobile');
+  const unpack = t.mock.method(context, 'decodeAudioData');
+  preview.select(FARM, MIX);
+  await setImmediate();
+  assert.equal(unpack.mock.callCount(), 0);
+  assert.deepEqual(held('barn-burner', 'hay-bubble', 'farm', 'kick'), [
+    'barn-burner',
+    'hay-bubble',
+  ]);
+  assert.equal(audio.files.encoded(FIELD)?.length, 192);
+  assert.equal(audio.files.encoded(KICK)?.length, 192);
+  assert.equal(audio.files.bitmap(SKY)?.width, 128);
+  assert.equal(audio.files.encoded('/audio/boss-act1.mp3'), null);
+  const cold = requests.slice();
+  const run = prepareFury(audio, FARM);
+  const release = t.mock.method(audio.files, 'release');
+  preview.clear();
+  assert.equal(release.mock.callCount(), 1);
+  leave();
+  const { art } = await run;
+  try {
+    assert.equal(art.ready(SKY), true);
+    assert.deepEqual(held('barn-burner', 'farm', 'kick'), ['farm', 'kick']);
+    assert.deepEqual(requests, cold);
+    assert.equal(
+      unpack.mock.callCount(),
+      cold.filter((path) => path.endsWith('.mp3')).length - 2,
+    );
+    assert.equal(new Set(requests).size, requests.length);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('Play during two title transfers keeps them alive and immediately takes the other four slots', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const preview = new FuryPreview(audio, 'mobile');
+  const { signals, resume } = stalled(t);
+  preview.select(FARM, MIX);
+  await setImmediate();
+  assert.deepEqual([...signals.keys()], [FIELD, SKY]);
+  const run = prepareFury(audio, FARM);
+  preview.clear();
+  await setImmediate();
+  assert.equal(signals.size, 6);
+  assert.deepEqual(
+    [...signals.values()].map((signal) => signal.aborted),
+    Array(6).fill(false),
+  );
+  resume();
+  const { art } = await run;
+  try {
+    assert.equal(art.ready(SKY), true);
+    assert.equal(new Set(requests).size, requests.length);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('switching from Farm to Candy cancels only the old route and keeps a shared kick and torso until hide', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const preview = new FuryPreview(audio, 'mobile');
+  const { signals, resume } = stalled(t, [KICK, SKY]);
+  preview.select(FARM, MIX);
+  await setImmediate();
+  const torso = audio.files.bitmap(TORSO);
+  assert.equal(torso?.width, 128);
+  const checkpoint = { ...createFury(FARM).checkpoint, stop: 1 };
+  preview.select({ seed: FARM.seed, resume: checkpoint }, MIX);
+  await setImmediate();
+  assert.equal(signals.get(SKY)?.aborted, true);
+  assert.equal(signals.get(KICK)?.aborted, false);
+  assert.equal(audio.files.encoded(FIELD), null);
+  assert.equal(audio.files.encoded('/audio/candy.mp3')?.length, 192);
+  assert.equal(audio.files.bitmap('/art/candy-crematorium.webp')?.width, 128);
+  assert.equal(audio.files.bitmap(TORSO), torso);
+  assert.equal(requests.filter((path) => path === TORSO).length, 1);
+  preview.clear();
+  assert.equal(signals.get(KICK)?.aborted, true);
+  resume();
+  await setImmediate();
+  assert.equal(audio.files.cpuBytes, 0);
+  assert.equal(torso?.width, 0);
+});
+
+void test('a muted mobile title keeps only the click and leaves room for its in-flight bitmaps under the image budget', async (t) => {
+  const { audio, requests } = await openingRoom(t, 1024);
+  const muted = { music: false, effects: false };
+  audio.setMix(muted);
+  const leave = audio.menu.open(new FakeLifecycle());
+  await audio.titleReady;
+  const preview = new FuryPreview(audio, 'mobile');
+  preview.select(FARM, muted);
+  await setImmediate();
+  assert.deepEqual(
+    requests.filter((path) => path.endsWith('.mp3')),
+    ['/audio/hay-bubble.mp3'],
+  );
+  assert.ok(audio.files.cpuBytesOf('image') >= 16 * 1024 * 1024);
+  assert.equal(audio.files.encoded('/arcade/acts/baler.webp')?.length, 192);
+  assert.equal(audio.files.bitmap('/arcade/acts/baler.webp'), null);
+  assert.ok(audio.files.cpuBytes < DEVICE_BUDGETS.mobile.imageCopies);
+  preview.clear();
+  leave();
+  assert.equal(audio.files.cpuBytes, 0);
+});
+
+void test('a broken picture while browsing makes a fresh request on Play and leaves no failed claim behind', async (t) => {
+  const { audio } = await openingRoom(t, 128);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const request = globalThis.fetch;
+  let misses = 0;
+  t.mock.method(globalThis, 'fetch', (url: string) => {
+    if (url === TORSO && ++misses <= 3)
+      return Promise.resolve(new Response('', { status: 404 }));
+    return request(url);
+  });
+  const preview = new FuryPreview(audio, 'mobile');
+  preview.select(FARM, MIX);
+  await setImmediate();
+  for (const delay of LOAD_POLICY.backoffMs) {
+    t.mock.timers.tick(delay);
+    await setImmediate();
+  }
+  assert.equal(misses, 3);
+  assert.equal(audio.files.bitmap(TORSO), null);
+  const run = prepareFury(audio, FARM);
+  preview.clear();
+  const { art } = await run;
+  try {
+    assert.equal(misses, 4);
+    assert.equal(art.ready(TORSO), true);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('a muted title waits for the button bubble even without a theme', async (t) => {
+  const { audio, held } = await openingRoom(t, 128);
+  audio.setMix({ music: false, effects: false });
+  const { signals, resume } = stalled(t);
+  const leave = audio.menu.open(new FakeLifecycle());
+  const ready = audio.titleReady;
+  try {
+    assert.equal(
+      await Promise.race([ready.then(() => true), setImmediate(false)]),
+      false,
+    );
+    assert.deepEqual([...signals.keys()], ['/audio/hay-bubble.mp3']);
+    resume();
+    await ready;
+    assert.deepEqual(held('hay-bubble', 'barn-burner'), ['hay-bubble']);
+  } finally {
+    resume();
+    leave();
+  }
+});
+
+void test('an oversized pair of title images retires speculation and releases the bitmaps', async (t) => {
+  const { audio, requests } = await openingRoom(t, 2048);
+  const preview = new FuryPreview(audio, 'mobile');
+  preview.select(FARM, { music: false, effects: false });
+  await setImmediate();
+  assert.equal(audio.files.cpuBytes, 0);
+  assert.ok(requests.length <= 3);
+});
+
+void test('switching title routes and muting during a shared request still gives Play and Again one copy', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const preview = new FuryPreview(audio, 'mobile');
+  const { signals, resume } = stalled(t, [TORSO]);
+  const candy = {
+    seed: FARM.seed,
+    resume: { ...createFury(FARM).checkpoint, stop: 1 },
+  };
+  preview.select(candy, MIX);
+  await setImmediate();
+  const torso = signals.get(TORSO);
+  assert.equal(torso?.aborted, false);
+  preview.select(FARM, MIX);
+  preview.select(FARM, { music: true, effects: false });
+  preview.select(FARM, MIX);
+  const play = prepareFury(audio, FARM);
+  preview.clear();
+  preview.clear();
+  assert.equal(torso?.aborted, false);
+  resume();
+  const { art } = await play;
+  const state = createFury(FARM);
+  try {
+    const first = new FuryLoads(art, audio);
+    first.enter(state);
+    first.fight(state);
+    first.nextTrip(state);
+    first.dispose();
+    const again = new FuryLoads(art, audio);
+    again.enter(state);
+    again.fight(state);
+    again.nextTrip(state);
+    await again.idle();
+    const settled = requests.length;
+    assert.equal(again.lastFailedLoad, null);
+    assert.equal(requests.filter((path) => path === TORSO).length, 1);
+    const third = new FuryLoads(art, audio);
+    third.enter(state);
+    third.fight(state);
+    third.nextTrip(state);
+    await third.idle();
+    assert.equal(requests.length, settled);
+    assert.equal(art.ready(TORSO), true);
+    third.dispose();
+    again.dispose();
+  } finally {
+    art.dispose();
+  }
+  assert.equal(audio.files.cpuBytesOf('image'), 0);
+});

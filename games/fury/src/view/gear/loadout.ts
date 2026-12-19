@@ -7,18 +7,8 @@ import { fitWord, inkLabel } from '../controls/keycap';
 import { outfitCell, sameOutfit } from '../../content/outfit';
 import type { Layout } from '../stage';
 
-function iconPath(id: PerkId) {
-  return '/arcade/gear/' + id + '.webp';
-}
-
-function newest(perks: readonly PerkId[]) {
-  return new Set(perks.slice().reverse());
-}
-
-/** Even the widest scoreboard has 240 px for 26 px slots. Pause previews the first three. */
-export function openingIcons(perks: readonly PerkId[]) {
-  return [...newest(perks)].slice(0, 9).map(iconPath);
-}
+import { gearIcon, newestGear } from '../pictures';
+export { openingIcons } from '../pictures';
 
 /**
  * The run's perks as a strip of icons under the rage meter. A machine's icon
@@ -64,7 +54,7 @@ export class Loadout {
       }
       return known;
     }
-    const path = iconPath(id);
+    const path = gearIcon(id);
     const ready = this.art.ready(path);
     if (!ready) this.waiting.set(id, path);
     const sprite = new Sprite(
@@ -91,7 +81,7 @@ export class Loadout {
     if (sameOutfit(this.held, perks)) return;
     this.held = perks.slice();
     this.shown.length = 0;
-    const pieces = newest(perks);
+    const pieces = newestGear(perks);
     for (const id of this.pops.keys())
       if (!pieces.has(id)) this.pops.delete(id);
     this.shown.push(...pieces);

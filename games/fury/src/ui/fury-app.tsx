@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { hashSeed, signal } from '../../../../packages/core/src/index';
+import { signal } from '../../../../packages/core/src/index';
 import type { Host, Run } from '../../../../packages/host/src/index';
 import {
   openStore,
@@ -18,60 +18,27 @@ import {
   prepareFury,
 } from '../game';
 import { FURY_SAVE, type FurySave } from '../save/save';
-import type { FuryOptions } from '../sim/fresh';
-import type { Checkpoint, FuryState } from '../sim/types/types';
-import { FuryArena, type FuryMatch, readBoot, shareRun } from './fury-arena';
+import type { FuryState } from '../sim/types/types';
+import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
 import { FuryCrash, FuryLoadError } from './fury-crash';
 import { ButtonAudio } from './paper/button';
-import { FuryTitle, furyToday, type FuryMode } from './fury-title';
-
-/** How this page plays its runs: a DEV or e2e boot request, or as a player would. */
-const BOOT = readBoot();
+import { FuryTitle } from './fury-title';
+import {
+  FURY_BOOT,
+  type FuryPlan,
+  optionsFor,
+  useTitlePlan,
+} from './title-plan';
 
 /** useHost's create: Fury's host in the page's container, its frames held when the boot asks. */
 async function createPageHost(container: HTMLElement) {
   const page = webPlatform(container);
   const host = await createFuryHost(
     container,
-    BOOT.hold === true ? holdPlatform(page) : page,
+    FURY_BOOT.hold === true ? holdPlatform(page) : page,
   );
   if (host === 'unsupported') page.dispose();
   return host;
-}
-
-/** Where a run starts: its seed, its daily day (null for the endless run) and its level. */
-interface Plan {
-  seed: number;
-  daily: string | null;
-  /** The level to start from, or null for the first. */
-  resume: Checkpoint | null;
-  /** The checkpoint New may replace, even after a loading retry. */
-  replacing?: Checkpoint | null;
-}
-
-/** A daily run shares its seed with everyone playing that calendar day. */
-function planRun(mode: FuryMode, save: FurySave): Plan {
-  const day = furyToday();
-  if (mode === 'daily')
-    return { seed: hashSeed('fury-daily:' + day), daily: day, resume: null };
-  if (mode === 'continue' && save.run)
-    return { seed: save.run.seed, daily: null, resume: save.run };
-  const seed = hashSeed(day + ':' + save.runs + ':' + performance.now());
-  return { seed, daily: null, resume: null, replacing: save.run };
-}
-
-/** What a level of the run starts from, for a player with `save`. */
-function optionsFor(
-  seed: number,
-  resume: Checkpoint | null,
-  save: FurySave,
-): FuryOptions {
-  return {
-    seed: BOOT.seed ?? seed,
-    tutorial: !save.tutorialDone,
-    resume,
-    feats: save.feats,
-  };
 }
 
 /** Why the latest write kept no progress, or an empty string. */
@@ -143,10 +110,10 @@ function useTitleSave(host: Host, open: boolean) {
 /** A failed launch keeps its original plan, including the seed for a retry. */
 type Screen =
   | { readonly kind: 'title' }
-  | { readonly kind: 'failed'; readonly plan: Plan }
+  | { readonly kind: 'failed'; readonly plan: FuryPlan }
   | {
       readonly kind: 'run';
-      readonly plan: Plan;
+      readonly plan: FuryPlan;
       readonly match: FuryMatch | null;
     };
 
@@ -158,7 +125,7 @@ const TITLE: Screen = { kind: 'title' };
  */
 async function begin(
   host: Host,
-  plan: Plan,
+  plan: FuryPlan,
   save: FurySave,
   audio: FuryAudio,
   show: (screen: Screen) => void,
@@ -166,11 +133,13 @@ async function begin(
   const options = optionsFor(plan.seed, plan.resume, save);
   const clock =
     host.platform.frames instanceof HeldFrames ? 'performance' : 'audio';
-  show({ kind: 'run', plan, match: null });
   let kit: FuryKit | null = null;
   let run: Run<FuryTypes>;
   try {
-    kit = await prepareFury(audio, options);
+    // The run claims the opening before any title cleanup can cancel it.
+    const preparing = prepareFury(audio, options);
+    show({ kind: 'run', plan, match: null });
+    kit = await preparing;
     run = host.start(furyGame(kit, plan.daily, clock, plan.replacing), options);
   } catch {
     kit?.art.dispose();
@@ -221,11 +190,21 @@ function FuryPage({ host }: { host: Host }) {
   const [screen, setScreen] = useState<Screen>(TITLE);
   const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
   const playback = useSignal(current?.audio.menu.status ?? null);
+  const starting = useRef(false);
+  const { select, launch, release } = useTitlePlan(
+    host,
+    screen.kind === 'title' ? current : null,
+  );
   if (!current || !playback) return <main className="fury" />;
   const { audio, save, problem } = current;
   const quit = () => setScreen(TITLE);
-  const start = (plan: Plan) => {
-    void begin(host, plan, save, audio, setScreen);
+  const start = (plan: FuryPlan) => {
+    if (starting.current) return;
+    starting.current = true;
+    void begin(host, plan, save, audio, setScreen).finally(() => {
+      starting.current = false;
+    });
+    release();
   };
   return (
     <ButtonAudio value={audio.menu}>
@@ -240,7 +219,8 @@ function FuryPage({ host }: { host: Host }) {
             platform={host.platform}
             problem={problem}
             playback={playback}
-            onPlay={(mode) => start(planRun(mode, save))}
+            onSelect={select}
+            onPlay={(mode) => start(launch(mode, save))}
             onToggle={toggle}
           />
         )}

@@ -38,6 +38,14 @@ export type Wanted =
   | { readonly kind: 'image'; readonly url: string }
   | { readonly kind: 'audio'; readonly url: string };
 
+/** A picture can wait for an owner that will actually draw it. */
+export type ImageMode = 'bitmap' | 'encoded';
+
+interface AttemptPlan {
+  readonly images: ImageMode;
+  readonly bytes: Uint8Array<ArrayBuffer> | null;
+}
+
 /** How one entry's fetch ended. */
 export type Fetched =
   | {
@@ -141,8 +149,13 @@ async function decoded(
   entry: Wanted,
   bytes: Uint8Array<ArrayBuffer>,
   signal: AbortSignal,
+  images: ImageMode,
 ): Promise<ImageBitmap | null> {
-  if (entry.kind === 'audio') return null;
+  if (
+    entry.kind === 'audio' ||
+    (entry.kind === 'image' && images === 'encoded')
+  )
+    return null;
   if (entry.kind === 'image')
     return unlessAborted(media.decodeImage(bytes), signal, (late) =>
       late.close(),
@@ -158,6 +171,7 @@ async function attempt(
   entry: Wanted,
   signal: AbortSignal,
   attempts: number,
+  plan: AttemptPlan,
 ): Promise<Fetched> {
   if (signal.aborted) return ABORTED;
   const work = new AbortController();
@@ -170,20 +184,24 @@ async function attempt(
   }, LOAD_POLICY.timeoutMs);
   let phase: 'network' | 'decode' = 'network';
   try {
-    const response = await media.fetch(mediaUrl(entry.url), work.signal);
-    if (!response.ok) {
-      const message = `HTTP ${response.status}`;
-      return {
-        kind: 'failed',
-        reason: 'http',
-        status: response.status,
-        attempts,
-        message,
-      };
+    // A bad reservation gets the same two fresh attempts as bad network bytes.
+    let bytes = attempts === 1 ? plan.bytes : null;
+    if (!bytes) {
+      const response = await media.fetch(mediaUrl(entry.url), work.signal);
+      if (!response.ok) {
+        const message = `HTTP ${response.status}`;
+        return {
+          kind: 'failed',
+          reason: 'http',
+          status: response.status,
+          attempts,
+          message,
+        };
+      }
+      bytes = new Uint8Array(await response.arrayBuffer());
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
     phase = 'decode';
-    const bitmap = await decoded(media, entry, bytes, work.signal);
+    const bitmap = await decoded(media, entry, bytes, work.signal, plan.images);
     return { kind: 'ok', bytes, bitmap };
   } catch (error) {
     if (signal.aborted) return ABORTED;
@@ -228,6 +246,7 @@ export async function fetchEntry(
   gate: Gate,
   entry: Wanted,
   signal: AbortSignal,
+  plan: AttemptPlan,
 ): Promise<Fetched> {
   let last: Fetched = ABORTED;
   for (let n = 1; n <= LOAD_POLICY.retries + 1; n += 1) {
@@ -235,7 +254,7 @@ export async function fetchEntry(
     if (n > 1 && (await pause(wait, signal)) === 'aborted') return ABORTED;
     if ((await gate.enter(signal)) === 'aborted') return ABORTED;
     try {
-      last = await attempt(media, entry, signal, n);
+      last = await attempt(media, entry, signal, n, plan);
     } finally {
       gate.leave();
     }

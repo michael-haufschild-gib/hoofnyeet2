@@ -7,7 +7,7 @@
 
 import type { Catalog } from './catalog.ts';
 import {
-  type FailReason,
+  type ImageMode,
   type Fetched,
   fetchEntry,
   Gate,
@@ -15,29 +15,13 @@ import {
   type Wanted,
 } from './fetch-entry.ts';
 import type { MediaPort } from './media.ts';
+import {
+  type LoadReport,
+  type Settle,
+  outcomeOf,
+  report,
+} from './load-report.ts';
 import { mediaUrl } from './media-url.ts';
-
-/** One entry of a group that did not load, after every attempt. */
-export interface LoadFailure<Id extends string = string> {
-  readonly id: Id;
-  /** The URL requested: the entry's public path at its build version. */
-  readonly url: string;
-  readonly reason: FailReason;
-  /** The HTTP status of the last attempt; 0 when no response came. */
-  readonly status: number;
-  /** Attempts made: 1 + LOAD_POLICY.retries for a failure. */
-  readonly attempts: number;
-  /** The last attempt's error, for logs; not worded for players. */
-  readonly message: string;
-}
-
-/**
- * How a load went: 'loaded' (the owner holds every entry of the group),
- * 'failed' (some entries failed; the rest are held), 'aborted' (the signal
- * or release() stopped it first; entries that loaded before are held) or
- * 'unknown-group' (the catalog has no such group).
- */
-export type LoadOutcome = 'loaded' | 'failed' | 'aborted' | 'unknown-group';
 
 /**
  * A public file's path, such as `/art/sprites/hay.webp`: what
@@ -45,24 +29,12 @@ export type LoadOutcome = 'loaded' | 'failed' | 'aborted' | 'unknown-group';
  */
 export type MediaPath = `/${string}`;
 
-/** What one load() came to. It never rejects: failures are values here. */
-export interface LoadReport<
-  Id extends string = string,
-  Group extends string = string,
-> {
-  readonly group: Group;
-  readonly outcome: LoadOutcome;
-  /** The group's entries the owner holds now, in group order. */
-  readonly loaded: readonly Id[];
-  readonly failed: readonly LoadFailure<Id>[];
-  /** The group's entries the abort left unloaded, in group order. */
-  readonly aborted: readonly Id[];
-}
-
 /** Who a load is for and what may stop it. */
 export interface LoadOptions {
   /** The holder of what loads (a scope, a level); release(owner) frees it. */
   readonly owner: object;
+  /** Keep only encoded picture bytes for a later bitmap load. Defaults to 'bitmap'. */
+  readonly images?: ImageMode;
   /** Aborting it ends the load at once and cancels requests no other load waits for. */
   readonly signal: AbortSignal;
   /**
@@ -73,17 +45,12 @@ export interface LoadOptions {
   readonly progress?: (settled: number, of: number) => void;
 }
 
-/** How one entry ended for one load; report() puts the id on a failure. */
-type Settle =
-  | { readonly kind: 'held' }
-  | { readonly kind: 'failed'; readonly failure: Omit<LoadFailure, 'id'> }
-  | { readonly kind: 'aborted' };
-
 const HELD = Object.freeze({ kind: 'held' });
 const ABORTED = Object.freeze({ kind: 'aborted' });
 
 /** One load() while it runs. */
 interface Call {
+  readonly images: ImageMode;
   readonly owner: object;
   /** Aborted by the load's signal or by release(owner). */
   readonly cancel: AbortController;
@@ -222,11 +189,12 @@ export class AssetLoader<
     if (
       slot === undefined ||
       slot.entry.kind !== 'image' ||
+      slot.bitmap === null ||
       slot.bytes === null
     )
       return Promise.reject(
         new Error(
-          `[AGENT FIX]: redecode(${id}) needs the kept bytes of a loaded picture. Load a group that holds ${id} and keep its owner until the restore is done.`,
+          `[AGENT FIX]: redecode(${id}) needs the kept bytes of a loaded picture. Load the bitmap of ${id} and keep its owner until the restore is done.`,
         ),
       );
     if (isOpen(slot.bitmap)) return Promise.resolve(slot.bitmap);
@@ -282,7 +250,11 @@ export class AssetLoader<
         ids,
         ids.map(() => ABORTED),
       );
-    const call: Call = { owner: o.owner, cancel: new AbortController() };
+    const call: Call = {
+      owner: o.owner,
+      cancel: new AbortController(),
+      images: o.images ?? 'bitmap',
+    };
     const forward = () => call.cancel.abort();
     o.signal.addEventListener('abort', forward, { once: true });
     this.calls.add(call);
@@ -324,12 +296,18 @@ export class AssetLoader<
 
   /** How `slot` ends for `call`: held at once, or when the shared fetch settles. */
   private want(slot: Slot<Id | MediaPath>, call: Call): Promise<Settle> {
-    if (slot.state.kind === 'held') {
+    const promote =
+      slot.entry.kind === 'image' &&
+      slot.bitmap === null &&
+      call.images === 'bitmap';
+    if (slot.state.kind === 'held' && !promote) {
       slot.owners.add(call.owner);
       return Promise.resolve(HELD);
     }
     const flight =
-      slot.state.kind === 'loading' ? slot.state.flight : this.start(slot);
+      slot.state.kind === 'loading'
+        ? slot.state.flight
+        : this.start(slot, call.images);
     return new Promise((resolve) => {
       const signal = call.cancel.signal;
       const leave = () => {
@@ -351,13 +329,14 @@ export class AssetLoader<
   }
 
   /** Starts the shared fetch of `slot`. */
-  private start(slot: Slot<Id | MediaPath>): Flight {
+  private start(slot: Slot<Id | MediaPath>, images: ImageMode): Flight {
     const controller = new AbortController();
     const fetched = fetchEntry(
       this.media,
       this.gate,
       slot.entry,
       controller.signal,
+      { bytes: slot.bytes, images },
     );
     const flight: Flight = {
       controller,
@@ -375,8 +354,14 @@ export class AssetLoader<
    */
   private abandon(slot: Slot<Id | MediaPath>, flight: Flight): void {
     if (slot.state.kind === 'loading' && slot.state.flight === flight)
-      slot.state = EMPTY;
+      this.reset(slot);
     flight.controller.abort();
+  }
+
+  /** A reservation may still belong to a different owner if the bitmap load failed. */
+  private reset(slot: Slot<Id | MediaPath>) {
+    if (slot.owners.size) slot.state = HELD;
+    else this.free(slot);
   }
 
   /** Keeps a fetch's result for the loads still waiting, or drops it when none is. */
@@ -384,18 +369,14 @@ export class AssetLoader<
     slot: Slot<Id | MediaPath>,
     flight: Flight,
     result: Fetched,
-  ): Settle {
+  ): Settle | Promise<Settle> {
     const current =
       slot.state.kind === 'loading' && slot.state.flight === flight;
     if (result.kind === 'ok' && current && flight.waiters.size > 0) {
-      slot.bytes = slot.entry.kind === 'font' ? null : result.bytes;
-      slot.bitmap = result.bitmap;
-      slot.state = HELD;
-      for (const call of flight.waiters) slot.owners.add(call.owner);
-      return HELD;
+      return this.hold(slot, flight, result);
     }
     if (result.kind === 'ok') result.bitmap?.close();
-    if (current) slot.state = EMPTY;
+    if (current) this.reset(slot);
     if (result.kind !== 'failed') return ABORTED;
     const { reason, status, attempts, message } = result;
     const url = mediaUrl(slot.entry.url);
@@ -403,6 +384,31 @@ export class AssetLoader<
       kind: 'failed',
       failure: { url, reason, status, attempts, message },
     };
+  }
+
+  private hold(
+    slot: Slot<Id | MediaPath>,
+    flight: Flight,
+    result: Extract<Fetched, { kind: 'ok' }>,
+  ): Settle | Promise<Settle> {
+    // Play joined a reservation while it was still downloading.
+    if (slot.entry.kind === 'image' && !result.bitmap && needsBitmap(flight)) {
+      return fetchEntry(
+        this.media,
+        this.gate,
+        slot.entry,
+        flight.controller.signal,
+        {
+          bytes: result.bytes,
+          images: 'bitmap',
+        },
+      ).then((ready) => this.settle(slot, flight, ready));
+    }
+    slot.bytes = slot.entry.kind === 'font' ? null : result.bytes;
+    slot.bitmap = result.bitmap;
+    slot.state = HELD;
+    for (const call of flight.waiters) slot.owners.add(call.owner);
+    return HELD;
   }
 
   /** Decodes the kept bytes of a closed picture again. */
@@ -444,29 +450,7 @@ function notify(
   if (progress !== undefined) queueMicrotask(() => progress(settled, of));
 }
 
-/** 'aborted' when any entry was cut short, else 'failed' when any failed, else 'loaded'. */
-function outcomeOf(outcomes: readonly Settle[]): LoadOutcome {
-  if (outcomes.some((outcome) => outcome.kind === 'aborted')) return 'aborted';
-  if (outcomes.some((outcome) => outcome.kind === 'failed')) return 'failed';
-  return 'loaded';
-}
-
-/** The report of a load of `ids` that ended in `outcomes`, one per id. */
-function report<Id extends string, Group extends string>(
-  group: Group,
-  outcome: LoadOutcome,
-  ids: readonly Id[],
-  outcomes: readonly Settle[],
-): LoadReport<Id, Group> {
-  const kindOf = (index: number) => outcomes[index]?.kind;
-  return Object.freeze({
-    group,
-    outcome,
-    loaded: ids.filter((_, index) => kindOf(index) === 'held'),
-    failed: ids.flatMap((id, index) => {
-      const settle = outcomes[index];
-      return settle?.kind === 'failed' ? [{ id, ...settle.failure }] : [];
-    }),
-    aborted: ids.filter((_, index) => kindOf(index) === 'aborted'),
-  });
+function needsBitmap(flight: Flight) {
+  for (const call of flight.waiters) if (call.images === 'bitmap') return true;
+  return false;
 }

@@ -14,7 +14,9 @@
  *   an entry when its last owner releases it. It keeps encoded bytes so
  *   pictures can be decoded again after a lost context; decodableCopy hands
  *   decodeAudioData bytes it may detach. loadFile loads a picture or a sound
- *   no catalog lists by its public path (MediaPath) the same way.
+ *   no catalog lists by its public path (MediaPath) the same way. Set
+ *   LoadOptions.images to 'encoded' to reserve picture bytes. A later
+ *   ordinary load decodes those bytes under the same queue and deadline.
  * - MediaPort: the page under the loader (fetch, picture decode, font
  *   faces); webMedia() is the page's own.
  * - mediaUrl: a public path at this build's version (`?v=` and 12 hex
@@ -35,13 +37,7 @@ export {
 } from './catalog.ts';
 export { decodableCopy } from './copy.ts';
 export { type FailReason, LOAD_POLICY } from './fetch-entry.ts';
-export {
-  AssetLoader,
-  type LoadFailure,
-  type LoadOptions,
-  type LoadOutcome,
-  type LoadReport,
-  type MediaPath,
-} from './loader.ts';
+export { AssetLoader, type LoadOptions, type MediaPath } from './loader.ts';
+export type { LoadFailure, LoadOutcome, LoadReport } from './load-report.ts';
 export { type MediaPort, webMedia } from './media.ts';
 export { mediaUrl } from './media-url.ts';

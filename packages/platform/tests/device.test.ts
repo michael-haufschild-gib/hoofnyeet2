@@ -4,6 +4,7 @@ import type { CapsPort } from '@kiln/core';
 import {
   classifyDevice,
   LONGEST_PULSE_MS,
+  prefersReducedData,
   vibrationOf,
   webCaps,
   webHaptics,
@@ -63,6 +64,18 @@ void test('webCaps reads an unknown pointer, no touch, a hidden platform and no 
   });
   page.matching.add('(pointer: fine)');
   assert.equal(webCaps(page).pointer, 'fine');
+});
+
+void test('prefersReducedData accepts either the browser data saver or the reduced data media query, and defaults to full data', () => {
+  const page = new FakePage();
+  assert.equal(prefersReducedData(page), false);
+  const connection = { saveData: true };
+  Object.assign(page.navigator, { connection });
+  assert.equal(prefersReducedData(page), true);
+  connection.saveData = false;
+  assert.equal(prefersReducedData(page), false);
+  page.matching.add('(prefers-reduced-data: reduce)');
+  assert.equal(prefersReducedData(page), true);
 });
 
 void test('vibrationOf rounds pulse lengths and keeps them within 0 and LONGEST_PULSE_MS, so a stray -1 cannot buzz for hours', () => {

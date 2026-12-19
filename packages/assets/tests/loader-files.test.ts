@@ -173,3 +173,141 @@ void test('a catalog loader also loads files beside its groups, and refuses a fi
   loader.release(owner);
   assert.equal(loader.cpuBytes, 0);
 });
+
+void test('an encoded picture reserves only its bytes and two Play owners share one bounded decode without another fetch', async () => {
+  const { loader, media } = bareLoader();
+  const [title, run, next] = [{}, {}, {}];
+  const held = await loader.loadFile(HAY, 'image', {
+    owner: title,
+    signal: live(),
+    images: 'encoded',
+  });
+  assert.deepEqual(held.loaded, [HAY]);
+  assert.equal(loader.cpuBytesOf('image'), 40);
+  assert.equal(loader.bitmap(HAY), null);
+  assert.equal(media.bitmaps.length, 0);
+  media.holdDecodes();
+  const promoted = Promise.all(
+    [run, next].map((owner) =>
+      loader.loadFile(HAY, 'image', { owner, signal: live() }),
+    ),
+  );
+  loader.release(title);
+  await settle();
+  assert.equal(media.heldDecodes, 1);
+  media.finishDecodes();
+  assert.deepEqual(
+    (await promoted).map((r) => r.outcome),
+    ['loaded', 'loaded'],
+  );
+  assert.deepEqual(media.requests, [HAY]);
+  assert.equal(loader.bitmap(HAY)?.width, 12);
+  loader.release(run);
+  assert.equal(loader.cpuBytesOf('image'), 328);
+  loader.release(next);
+  assert.equal(loader.cpuBytes, 0);
+});
+
+void test('Play joins a pending encoded picture before the title leaves and gets the shared bitmap once', async () => {
+  const { loader, media } = bareLoader();
+  const title = {};
+  const run = {};
+  media.holdRequests();
+  const warm = loader.loadFile(HAY, 'image', {
+    owner: title,
+    signal: live(),
+    images: 'encoded',
+  });
+  await settle();
+  const play = loader.loadFile(HAY, 'image', { owner: run, signal: live() });
+  loader.release(title);
+  media.answerRequests();
+  assert.equal((await warm).outcome, 'aborted');
+  assert.equal((await play).outcome, 'loaded');
+  assert.deepEqual(media.requests, [HAY]);
+  assert.equal(media.bitmaps.length, 1);
+  assert.equal(loader.bitmap(HAY)?.height, 6);
+  loader.release(run);
+  assert.equal(loader.cpuBytes, 0);
+});
+
+void test('aborting a promoted decode restores the title reservation and closes only the retired bitmap', async () => {
+  const { loader, media } = bareLoader();
+  const title = {};
+  const next = {};
+  await loader.loadFile(HAY, 'image', {
+    owner: title,
+    signal: live(),
+    images: 'encoded',
+  });
+  media.holdDecodes();
+  const cancel = new AbortController();
+  const first = loader.loadFile(HAY, 'image', {
+    owner: {},
+    signal: cancel.signal,
+  });
+  await settle();
+  assert.equal(media.heldDecodes, 1);
+  cancel.abort();
+  assert.equal((await first).outcome, 'aborted');
+  assert.equal(loader.cpuBytesOf('image'), 40);
+  const again = loader.loadFile(HAY, 'image', { owner: next, signal: live() });
+  loader.release(title);
+  media.finishDecodes();
+  assert.equal((await again).outcome, 'loaded');
+  assert.deepEqual(media.requests, [HAY]);
+  assert.deepEqual(
+    media.bitmaps.map((bitmap) => bitmap.open),
+    [false, true],
+  );
+  loader.release(next);
+  assert.equal(loader.cpuBytes, 0);
+});
+
+void test('a corrupted encoded picture fetches fresh bytes at the first retry and never attaches the bad copy', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { loader, media } = bareLoader();
+  const title = {};
+  media.route(HAY, new Uint8Array(40), fakePicture(16, 8, 48));
+  await loader.loadFile(HAY, 'image', {
+    owner: title,
+    signal: live(),
+    images: 'encoded',
+  });
+  const play = loader.loadFile(HAY, 'image', { owner: {}, signal: live() });
+  loader.release(title);
+  await settle();
+  assert.equal(loader.bitmap(HAY), null);
+  assert.equal(media.requested(HAY), 1);
+  t.mock.timers.tick(500);
+  await settle();
+  assert.equal((await play).outcome, 'loaded');
+  assert.equal(loader.bitmap(HAY)?.width, 16);
+  assert.equal(media.requested(HAY), 2);
+  assert.equal(loader.encoded(HAY)?.length, 48);
+});
+
+void test('promoting a full crowd of reservations respects the same six places as ordinary downloads', async () => {
+  const media = servedMedia();
+  const loader = loaderOver(media);
+  const title = {};
+  const run = {};
+  await loader.load('crowd', {
+    owner: title,
+    signal: live(),
+    images: 'encoded',
+  });
+  assert.equal(media.bitmaps.length, 0);
+  assert.equal(loader.cpuBytesOf('image'), 80);
+  media.holdDecodes();
+  const crowd = loader.load('crowd', { owner: run, signal: live() });
+  loader.release(title);
+  await settle();
+  assert.equal(media.heldDecodes, 6);
+  media.finishDecodes();
+  assert.equal((await crowd).loaded.length, 10);
+  assert.equal(media.requests.length, 10);
+  assert.equal(media.bitmaps.length, 10);
+  loader.release(run);
+  assert.equal(loader.cpuBytes, 0);
+});

@@ -1,3 +1,5 @@
+import type { PerkId } from '../sim/types/perk-ids';
+import { recruitAt, withCrew } from '../sim/gear/crew';
 import { bossAt } from '../sim/content/realms';
 import { isSolarBoss } from '../sim/content/bosses';
 import { SUPERS } from '../sim/combat/supers';
@@ -5,7 +7,63 @@ import { nextSpecial } from '../sim/combat/charge';
 import { HATS, hatsWorn } from '../sim/gear/rank';
 import { isEncore } from '../sim/types/special';
 import type { FuryState, SuperId } from '../sim/types/types';
+import { FAN_SHEET, TOUR_RAILS, tracksideFiles } from './arena/supporters';
 import { actorPath, costumePath, headlinerPath } from './players/program';
+
+/** Organs thrown by a kick and dropped by the rain. */
+export const GIBS = [
+  'carnage/brain',
+  'carnage/heart',
+  'carnage/tooth',
+  'carnage/sausage',
+  'carnage/skin',
+  'sprites/bone',
+  'sprites/eye',
+  'sprites/teeth',
+] as const;
+
+/** Loose pictures every world needs: the pony, the gore and the props. */
+const COMMON = [
+  'sprites/torso',
+  'sprites/head',
+  'sprites/tail',
+  'sprites/straightLeg',
+  'sprites/offended-head',
+  'sprites/ghost-head',
+  'sprites/wing-left',
+  'sprites/jetpack',
+  'sprites/crown',
+  ...GIBS,
+  'carnage/droplet',
+  'carnage/splat',
+  'carnage/camera',
+] as const;
+
+/** Named pictures under /art, including the nuclear weapon's cloud. */
+export type CommonArt = (typeof COMMON)[number] | 'carnage/nuclear-cloud';
+
+/** Pages of the pony's expressions, in face index order. */
+export const MUGS = [
+  '/arcade/faces.webp',
+  '/arcade/mugshots.webp',
+  '/arcade/reactions.webp',
+] as const;
+
+/** Pictures the supers and the scenery need whatever the world. */
+const EXTRAS = [
+  costumePath('overstuffed'),
+  costumePath('bonebroth'),
+  costumePath('aftershock'),
+  costumePath('shitstorm'),
+  costumePath('bunker'),
+  costumePath('forelock'),
+  '/arcade/stunts.webp',
+  '/art/sprites/helmet.webp',
+  '/art/sprites/hay.webp',
+  '/art/sprites/cube.webp',
+  '/art/sprites/bentLeg.webp',
+  '/art/sprites/skeletal-hind-leg.webp',
+];
 
 /** Four frames used by the detonation's fireball. */
 export const FALLOUT_SHEET = '/arcade/cast/fallout.webp';
@@ -63,7 +121,7 @@ const APPROACH = [
 ];
 
 /** The pad, weather, equipped gear and hats visible on entry. Fixtures without a state request the complete library. */
-export function openingPictures(s?: FuryState) {
+function openingPictures(s?: FuryState) {
   if (!s)
     return [
       FALLOUT_SHEET,
@@ -89,6 +147,18 @@ export function openingPictures(s?: FuryState) {
   return files.concat(AUTO[s.meter.weapon] ?? []);
 }
 
+/** Shared by title speculation and run setup. Fixtures without a state include every rail. */
+export function commonPictures(s?: FuryState) {
+  return [
+    ...COMMON.map((name) => '/art/' + name + '.webp'),
+    ...MUGS,
+    FAN_SHEET,
+    ...(s ? [] : [TOUR_RAILS, ...tracksideFiles()]),
+    ...EXTRAS,
+    ...openingPictures(s),
+  ];
+}
+
 /** Stage remaining weapons and the next unlock. A verdict earns at most one additional hat. */
 export function fightPictures(s: FuryState) {
   const hat = HAT_FILES[hatsWorn(s.tally.style)];
@@ -99,4 +169,37 @@ export function fightPictures(s: FuryState) {
     files.push(...(AUTO.nuke ?? []));
   if (hat) files.push(hat);
   return files;
+}
+
+/** Include the free promotion if an incoming machine was already bought. */
+export function arrivalOutfit(perks: readonly PerkId[], stop: number) {
+  const packed = withCrew(perks, stop - 1);
+  const recruit = recruitAt(stop);
+  if (recruit) packed.push(recruit);
+  return packed;
+}
+
+/** The next visible act and the ones available immediately after a charge. */
+export function encorePictures(s: FuryState, reserve: number) {
+  const pages: string[] = [];
+  for (let ahead = 0; ahead <= reserve; ahead++) {
+    const id = nextSpecial(s, ahead);
+    if (isEncore(id)) pages.push(costumePath(id));
+  }
+  return pages;
+}
+
+/** The standalone illustration that can replace a fitted cutout. */
+export function gearIcon(id: PerkId) {
+  return '/arcade/gear/' + id + '.webp';
+}
+
+/** A duplicate purchase promotes its icon to the start of the row. */
+export function newestGear(perks: readonly PerkId[]) {
+  return new Set(perks.slice().reverse());
+}
+
+/** Even the widest scoreboard has 240 px for 26 px slots. Pause previews the first three. */
+export function openingIcons(perks: readonly PerkId[]) {
+  return [...newestGear(perks)].slice(0, 9).map(gearIcon);
 }

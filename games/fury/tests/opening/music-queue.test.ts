@@ -1,61 +1,21 @@
 import { setImmediate } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { AudioEngine } from '../../../../packages/audio/src/index';
+import test from 'node:test';
 import {
-  createBudget,
-  DEVICE_BUDGETS,
-  type DeviceClass,
-} from '../../../../packages/core/src/index';
-import {
-  FakeAudioContext,
-  FakeFrames,
-  FakeHaptics,
+  type FakeAudioContext,
   FakeLifecycle,
 } from '../../../../packages/testkit/src/index';
-import { FuryAudio } from '../../src/audio/audio';
+import { soundHall, openingRoom } from './sound-room';
 import type { AudioId } from '../../src/audio/ids';
 import { createFury } from '../../src/sim/sim';
 import { FuryLoads } from '../../src/loads';
 import { prepareFury } from '../../src/view/context';
 import { Loadout } from '../../src/view/gear/loadout';
-import { standsLayout } from './stand-fixture';
+import { standsLayout } from '../controls/stand-fixture';
 import { theatre } from '../support/theatre';
-import { letteringCanvas } from '../support/lettering';
-
-async function hall(
-  t: TestContext,
-  corruptFirst = false,
-  deviceClass: DeviceClass = 'mobile',
-) {
-  const requests: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (url: unknown) => {
-    requests.push(String(url));
-    return new Response(
-      new Uint8Array(corruptFirst && requests.length === 1 ? 0 : 192),
-    );
-  });
-  const frames = new FakeFrames(1000);
-  const context = new FakeAudioContext({ page: frames, autoplay: 'allowed' });
-  const engine = new AudioEngine({
-    createContext: () => context,
-    budget: createBudget(DEVICE_BUDGETS.mobile),
-    voices: { music: 2, sfx: 16, ui: 2 },
-  });
-  const audio = new FuryAudio(engine, {
-    frames,
-    haptics: new FakeHaptics(),
-    deviceClass,
-  });
-  await context.settle();
-  t.after(() => engine.dispose());
-  const held = (...ids: AudioId[]) =>
-    ids.filter((id) => engine.sounds.buffer(id) !== null);
-  return { requests, context, engine, audio, held };
-}
 
 void test('the next field downloads during the fight but waits for travel to replace the previous loop', async (t) => {
-  const { audio, held, requests } = await hall(t);
+  const { audio, held, requests } = await soundHall(t);
   const cast: AudioId[] = ['farm', 'boss-act1', 'candy', 'warning'];
   audio.pin(['farm', 'boss-act1']);
   await audio.load(['farm', 'boss-act1', 'warning']);
@@ -72,7 +32,7 @@ void test('the next field downloads during the fight but waits for travel to rep
 });
 
 void test('leaving during native decode retires that song and preserves the alert and the title return', async (t) => {
-  const { audio, held, context, requests } = await hall(t);
+  const { audio, held, context, requests } = await soundHall(t);
   audio.pin(['farm', 'boss-act1']);
   await audio.load(['farm', 'warning']);
   const original = context.decodeAudioData.bind(context);
@@ -96,7 +56,7 @@ void test('leaving during native decode retires that song and preserves the aler
 });
 
 void test('returning to a boss while its decode is still running reuses the one request and result', async (t) => {
-  const { audio, held, requests, context } = await hall(t);
+  const { audio, held, requests, context } = await soundHall(t);
   const original = context.decodeAudioData.bind(context);
   const returns: Promise<void>[] = [];
   context.decodeAudioData = (bytes) => {
@@ -114,7 +74,7 @@ void test('returning to a boss while its decode is still running reuses the one 
 });
 
 void test('a broken boss recording downloads again on retry without discarding a good field loop', async (t) => {
-  const { audio, held, requests } = await hall(t, true);
+  const { audio, held, requests } = await soundHall(t, true);
   await audio.reserve('boss-act1');
   await audio.reserve('farm');
   await audio.load(['boss-act1']);
@@ -129,7 +89,11 @@ const RUSH: AudioId[] = ['kick', 'coin', 'warning', 'ring', 'wind', 'lose'];
 
 for (const device of ['mobile', 'desktop'] as const) {
   void test(`two simultaneous sound loads on ${device} share a bounded decoder queue and reuse the same effects`, async (t) => {
-    const { audio, context, requests, held } = await hall(t, false, device);
+    const { audio, context, requests, held } = await soundHall(
+      t,
+      false,
+      device,
+    );
     const decode = context.decodeAudioData.bind(context);
     let active = 0;
     let peak = 0;
@@ -167,7 +131,7 @@ function holdDecoder(context: FakeAudioContext) {
 }
 
 void test('leaving while music waits for a decoder retires the song without discarding pending effects', async (t) => {
-  const { audio, context, held } = await hall(t);
+  const { audio, context, held } = await soundHall(t);
   const backlog = holdDecoder(context);
   audio.pin(['farm']);
   const work = audio.load([...RUSH, 'farm']);
@@ -181,7 +145,7 @@ void test('leaving while music waits for a decoder retires the song without disc
 });
 
 void test('closing the device with a decoder backlog cancels every waiting decode and releases every effect', async (t) => {
-  const { audio, context, held, engine } = await hall(t);
+  const { audio, context, held, engine } = await soundHall(t);
   const backlog = holdDecoder(context);
   const work = audio.load(RUSH);
   await setImmediate();
@@ -192,16 +156,6 @@ void test('closing the device with a decoder backlog cancels every waiting decod
   assert.deepEqual(held(...RUSH), []);
   assert.equal(audio.failures.size, 0);
 });
-
-function openingRoom(t: TestContext) {
-  theatre(t);
-  letteringCanvas(t);
-  Object.defineProperty(document, 'fonts', {
-    configurable: true,
-    value: { load: async () => [] },
-  });
-  return hall(t);
-}
 
 void test('a muted opening keeps the field and kicks, reserves the boss until wave one and reloads neither on Again', async (t) => {
   const { audio, requests, held } = await openingRoom(t);
@@ -259,7 +213,7 @@ void test('a muted opening keeps the field and kicks, reserves the boss until wa
 
 void test('a late background failure after quitting cannot replace a fresh level diagnostic', async (t) => {
   const art = theatre(t);
-  const { audio } = await hall(t);
+  const { audio } = await soundHall(t);
   const loads = new FuryLoads(art, audio);
   const broken = new Error('damaged sheet');
   loads.track(Promise.reject(broken));

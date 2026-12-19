@@ -20,11 +20,12 @@
  *   written coalesced (STORE_QUIET_MS) or committed immediately after a
  *   refresh. Pending writes flush when the page hides. Other tabs supply
  *   updates and newer saves are protected.
+ * - prefersReducedData: whether the browser asks to avoid extra transfers.
  * - classifyDevice: 'mobile' or 'desktop' from CapsPort, iPadOS included.
  */
 
 export type { ActionMap, ActionZone, ZoneRect } from './actions.ts';
-export { classifyDevice } from './device.ts';
+export { classifyDevice, prefersReducedData } from './device.ts';
 export type { PlatformInput } from './input.ts';
 export { type Platform, webPlatform } from './platform.ts';
 export { openStore, type SaveStore, STORE_QUIET_MS } from './store.ts';

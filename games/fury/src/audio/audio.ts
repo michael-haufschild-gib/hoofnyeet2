@@ -1,4 +1,4 @@
-import { FURY_CATALOG } from '../media';
+import { FURY_CATALOG, furyMediaPath } from '../media';
 import {
   AssetLoader,
   type LoadReport,
@@ -14,8 +14,7 @@ import type {
   HapticsPort,
 } from '../../../../packages/core/src/index';
 import { TITLE_TRACK, TRACKS, type TrackId } from '../sim/chart/music';
-import { furyMediaPath } from '../view/art';
-import { AUDIO_IDS, type AudioId } from './ids';
+import { AUDIO_IDS, type AudioId, BUTTON_POP } from './ids';
 import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
 
@@ -95,6 +94,26 @@ export class FuryAudio {
   /** Settles once the engine has measured its mixer's delay, which a track's first beat allows for. */
   get measured(): Promise<unknown> {
     return this.engine.latency;
+  }
+
+  /** Let the title music and the button click finish before speculative downloads compete for bandwidth. */
+  get titleReady() {
+    return Promise.all([
+      this.loading.get(TITLE_TRACK),
+      this.loading.get(BUTTON_POP),
+    ]);
+  }
+
+  /** A title needs only compressed bytes. A muted channel or resident sound needs no request. */
+  previewPath(id: AudioId, mix: FuryMix) {
+    if (
+      this.work.signal.aborted ||
+      this.loading.has(id) ||
+      this.engine.sounds.buffer(id)
+    )
+      return null;
+    if (!(isTrack(id) ? mix.music : mix.effects)) return null;
+    return furyMediaPath(`/audio/${id}.mp3`);
   }
 
   /** The sounds whose last load failed, and why; a later load tries them again. */

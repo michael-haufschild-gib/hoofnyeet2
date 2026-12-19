@@ -197,6 +197,11 @@
           "value": 39,
           "wp": "Fury G82 · victory kicks",
           "reason": "Keep the earned combo, rage and equipment ready when a kick or a buffered tap lands after the last boss has fallen."
+        },
+        {
+          "value": 40,
+          "wp": "Fury G90 · solar finales",
+          "reason": "Limit an ordinary AUTO sweep to 67% of a solar boss’s starting armour, rounded up. Keep Nuclear Option, duets, kicks and earned specials at full strength."
         }
       ],
       "viewRules": [

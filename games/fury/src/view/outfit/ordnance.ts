@@ -168,10 +168,11 @@ export class Ordnance {
   }
 
   /** Coil and spring glove attack on different axes. The goose pecks down as the fridge jumps up. @hot */
-  pose(time: number, kick: number) {
+  pose(time: number, kick: number, load: number) {
     this.jet(time, kick);
     this.barrel(time, kick);
-    this.rack.rotation = 0.065 * kick;
+    this.rack.rotation = 0.065 * kick - 0.084 * load;
+    this.rack.y = load * 3;
     for (let i = 0; i < this.riders.length; i++) {
       const pin = this.riders[i];
       if (!pin) continue;

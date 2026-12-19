@@ -242,7 +242,14 @@ export class PonyMoves {
    */
   sample(p: Pose): void {
     if (!TRAILS.has(p)) TRAILS.set(p, this.trail);
+    // A turn puts the other end of the pony under the same blow. Only the
+    // drawing changes sides, so the trail never sees a 32 px velocity spike.
+    const act = this.tracks[ACT_TRACK];
+    if (this.acting !== 'stagger' || !act) return this.attacks.sample(p);
+    const original = act.clip;
+    act.clip = this.hitSide === 1 ? 'headOn' : 'stagger';
     this.attacks.sample(p);
+    act.clip = original;
   }
 
   /** Advances the tracks tick by tick to `step`, keeping the last two physics steps among those ticks on the trail. */

@@ -77,6 +77,13 @@ export function onFoot(id: PerkId): id is Shod {
   return !(id in FITTINGS);
 }
 
+/** Purchase order picks the newest piece. Repeats select its promotion. @hot */
+export function sameOutfit(a: readonly PerkId[], b: readonly PerkId[]) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /** Pages needed by the current offer or checkpoint, including the girth the pouches hang from. */
 export function outfitPages(perks: readonly PerkId[]) {
   const pages = new Set<OutfitPage>();

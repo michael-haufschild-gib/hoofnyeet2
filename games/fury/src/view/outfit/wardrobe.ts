@@ -1,12 +1,12 @@
 import { Container, type PointData, type Sprite } from 'pixi.js';
 import type { Pose, Rig } from '../../../../../packages/rig/src/index';
 import type { PerkId } from '../../sim/types/perk-ids';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { Farrier } from './boots';
 import { Bridle } from './bridle';
 import { Ordnance } from './ordnance';
-import { onFoot, type Fitting } from './packing';
+import { onFoot, sameOutfit } from './packing';
 import { Pannier } from './pannier';
 import { Pin, type Dressed } from './pins';
 
@@ -46,6 +46,13 @@ function clear(layer: Container) {
   for (const child of layer.removeChildren()) child.destroy({ children: true });
 }
 
+/** Loose tack peaks after the body has moved, then swings back past the buckle. @hot */
+function swing(age: number) {
+  if (age < 0 || age >= 0.43) return 0;
+  const decay = 1 - age / 0.43;
+  return Math.sin(29 * age) * decay * decay;
+}
+
 /** Every worn piece lives in the same slot as the part of the horse supporting its weight. */
 export class PonyOutfit {
   private readonly art: FuryArt;
@@ -54,14 +61,15 @@ export class PonyOutfit {
   private readonly head = new Container({ label: 'headstall' });
   private readonly tail = new Container({ label: 'breeching' });
   private readonly torso = new Container({ label: 'harness' });
-  private held: readonly PerkId[] | null = null;
-  private count = 0;
+  private held: readonly PerkId[] = [];
   private readonly gear: Pin[] = [];
   private worn: Dressed = {};
   private farrier?: Farrier;
   private straps?: Pannier;
   private eyes?: Bridle;
   private guns?: Ordnance;
+  private joltAt = -1;
+  private side: Side = 1;
 
   constructor(rig: Rig, drawn: Container, art: FuryArt) {
     this.rig = rig;
@@ -77,9 +85,7 @@ export class PonyOutfit {
   }
 
   private dress(held: readonly PerkId[]) {
-    this.held = held;
-    this.count = held.length;
-    if (!this.count && !this.gear.length && !this.farrier) return;
+    this.held = held.slice();
     this.gear.length = 0;
     this.worn = {};
     clear(this.head);
@@ -132,76 +138,58 @@ export class PonyOutfit {
     return pin.part;
   }
 
+  private jolt(
+    time: number,
+    ev: Extract<FuryEvent, { type: 'block' | 'hurt' }>,
+  ) {
+    this.joltAt = time;
+    this.side = ev.side;
+    if (ev.type === 'block') this.worn.helmet?.fire(time);
+    else {
+      this.worn.tailwind?.fire(time);
+      this.worn.udder?.fire(time);
+    }
+  }
+
   /** A cue happens on the tick it was earned, even when the art draws at half rate. */
   cue(s: FuryState, ev: FuryEvent) {
     if (!this.gear.length) return;
     const time = s.time;
     switch (ev.type) {
-      case 'proc':
-        if (!onFoot(ev.perk)) this.worn[ev.perk]?.fire(time);
-        return;
       case 'gadget':
         this.worn[ev.id]?.fire(time);
         if (ev.frogs?.length) this.worn.frog?.fire(time);
         return;
       case 'beans':
       case 'bees':
-      case 'piano':
         this.worn[ev.type]?.fire(time);
         return;
-      case 'hurt':
-        this.worn.tailwind?.fire(time);
-        this.worn.udder?.fire(time);
+      case 'vip':
+        if (ev.outcome === 'spared') this.worn.cupid?.fire(time);
         return;
-      default:
-        this.notice(time, ev);
-    }
-  }
-
-  private notice(time: number, ev: FuryEvent) {
-    let focus: Fitting;
-    switch (ev.type) {
-      case 'revive':
-        focus = 'defib';
-        break;
-      case 'heal':
-        focus = 'cupid';
-        break;
-      case 'trick':
-        focus = 'confetti';
-        break;
       case 'block':
-        focus = 'helmet';
-        break;
-      case 'coins':
-        focus = 'magnet';
-        break;
-      case 'armed':
-        focus = 'pepper';
+      case 'hurt':
+        this.jolt(time, ev);
         break;
       case 'rampage':
-        focus = 'disco';
+        this.worn.disco?.fire(time);
         break;
-      case 'rank':
-        focus = 'jury';
-        break;
-      default:
-        return;
     }
-    this.worn[focus]?.fire(time);
+    this.straps?.cue(s, ev);
   }
 
   /** Carry the last level's kit across the cut, then fit the purchase as the new coat goes on. */
   pose(s: FuryState, p: Pose, time: number, kick: number) {
-    if (
-      s.phase !== 'travel' &&
-      (this.held !== s.perks || this.count !== s.perks.length)
-    )
+    if (s.phase !== 'travel' && !sameOutfit(this.held, s.perks))
       this.dress(s.perks);
     this.farrier?.update(s, p, time);
+    if (!this.gear.length) return;
     for (let i = 0; i < this.gear.length; i++) this.gear[i]?.sample(time);
-    this.eyes?.pose(s, time, kick);
-    this.straps?.pose(s, time, kick);
-    this.guns?.pose(time, kick);
+    const face = this.drawn.parent?.scale.x ?? 1;
+    const jolt = this.side * face * swing(time - this.joltAt);
+    const load = swing(time - s.pony.lastKick.at) - 0.8 * jolt;
+    this.eyes?.pose(s, time, kick, load);
+    this.straps?.pose(s, time, kick, load);
+    this.guns?.pose(time, kick, load);
   }
 }

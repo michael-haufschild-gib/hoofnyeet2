@@ -33,6 +33,7 @@ import { extraTargets, kickStrength, poseExtras } from './pony/extras';
 import { PonyMoves } from './pony/moves';
 import { PonyPortrait } from './pony/portrait';
 import { Somersault } from './pony/somersault';
+import { PonySpatter } from './pony/spatter';
 import {
   CONTACT_LANE,
   CONTACT_TIME,
@@ -51,8 +52,6 @@ export type Flourish = 'spin' | 'dance';
 /** Seconds between the kicks of the dance flourish's jig. */
 const JIG = Math.PI / 19;
 const DANCE_TURN = 1 / 3;
-/** How see-through the pony stands while hits bounce off it: steady, never blinking. */
-const MERCY_ALPHA = 0.7;
 /** How far above the body's middle the flies circle, px. */
 const FLIES_ABOVE = 27;
 /** How much the burst's pop grows the pony for each unit of rampage swagger the rig's layer takes. */
@@ -108,6 +107,7 @@ export class PonyView {
   readonly pose: Pose;
   private readonly drawn: RigView;
   private readonly portrait: PonyPortrait;
+  private readonly spatter: PonySpatter;
   private readonly moves: PonyMoves;
   private readonly jump: Somersault;
   private readonly gag: Backfire;
@@ -127,8 +127,6 @@ export class PonyView {
   private gone = false;
   /** True while the level calls for sunglasses whatever the pony is doing. */
   cool = false;
-  /** 0..1: how much of this level's blood the pony is wearing by now. */
-  soak = 0;
   private wet = 0;
   private readonly aura: Aura;
   private readonly hats: HatTower;
@@ -158,6 +156,7 @@ export class PonyView {
     this.pictures = new PonyArt(art, painter ?? null);
     this.drawn = new RigView(this.rig, this.pictures.frame, scope);
     this.portrait = new PonyPortrait(this.rig, this.drawn.view, this.pictures);
+    this.spatter = new PonySpatter(art);
     this.feet = {
       [-1]: new StrikingHoof(-1, this.rig, this.pose, this.drawn.view, scope),
       1: new StrikingHoof(1, this.rig, this.pose, this.drawn.view, scope),
@@ -264,6 +263,7 @@ export class PonyView {
     if (!this.pictures.wear(coat)) return;
     this.drawn.skin(composeSkin(this.rig, [coat]));
     this.portrait.dress(coat);
+    this.spatter.dress(this.drawn.view);
     this.outfit.button(this.portrait.fringe);
     this.feet[-1].dress();
     this.feet[1].dress();
@@ -274,7 +274,10 @@ export class PonyView {
     const raging = rampage(s) ? 1 : 0;
     this.swagger += (raging - this.swagger) * Math.min(1, dt * 5);
     this.flare = Math.max(0, this.flare - dt * 2.4);
-    this.wet += (this.soak - this.wet) * Math.min(1, dt * 1.5);
+    const kills = s.tally.kills - s.checkpoint.tally.kills;
+    const soak = Math.min(1, kills / 50);
+    if (kills <= 0) this.wet = 0;
+    else this.wet += (soak - this.wet) * Math.min(1, dt * 1.5);
   }
 
   /** Only the dance needs a procedural kick. Every real punch has its own track. */
@@ -304,19 +307,19 @@ export class PonyView {
       this.act.left > 0 &&
       s.meter.detonationTick === undefined;
     const spin = whirl ? (1 - this.act.left / this.act.span) * Math.PI * 4 : 0;
-    const stain = Math.min(1, this.wet) * 0.5;
     this.moves.sample(this.pose);
     this.gag.pose(s, this.pose, time);
     this.layer(this.rig, this.pose, this.input(s, time, dancing));
     this.jump.pose(s, this.pose, this.facing);
     this.portrait.take.stage(s, this.pose, time);
-    poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift, stain });
+    poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift });
     this.solve(
       this.pose,
       s.meter.special?.id === 'quake' && s.meter.detonationTick === undefined,
     );
     this.plant(time - winningDelay(s));
     this.drawn.apply(this.pose);
+    this.spatter.pose(this.wet, time - s.pony.lastKick.at);
     this.portrait.draw(s, this.pose, time, this.facing);
     this.gag.spit.draw(this.pose, time, this.facing);
     const w = this.pose.world;
@@ -364,20 +367,14 @@ export class PonyView {
     this.view.scale.x = this.facing;
   }
 
-  /** Feeds the aura: embers for banked rage, plasma for a rampage. */
+  /** A cool edge shows protection, including the brief cover against bosses during rampage. */
   private glow(s: FuryState, time: number, zoom: number) {
     const heat = Math.max(s.meter.rage, s.tape.length / 10);
-    this.aura.update(time, heat, this.swagger, this.flare, zoom);
+    const mercy = s.pony.invuln - time;
+    this.aura.update(time, heat, this.swagger, this.flare, zoom, mercy);
     if (this.aura.live === this.lit) return;
     this.lit = this.aura.live;
     this.view.filters = this.lit ? [this.aura.filter] : [];
-  }
-
-  /** While hits bounce off, outside a rampage, the pony stands see-through, easing there and back. */
-  private mercy(s: FuryState, time: number, dt: number) {
-    const shielded = time < s.pony.invuln && !rampage(s);
-    const target = shielded ? MERCY_ALPHA : 1;
-    this.view.alpha += (target - this.view.alpha) * Math.min(1, dt * 12);
   }
 
   /** The move events (PonyCue names) the last update's ticks raised, in order; none once the pony is gone. */
@@ -429,6 +426,5 @@ export class PonyView {
       fliesAt,
     );
     this.glow(s, time, zoom);
-    this.mercy(s, time, dt);
   }
 }

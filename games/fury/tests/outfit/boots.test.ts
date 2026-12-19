@@ -201,7 +201,7 @@ void test('a perfect hoof compresses jelly and springs, swings the whisk, then l
     }
   }
   assert.deepEqual(local(), before);
-  assert.ok(pony.view.alpha < 0.71);
+  assert.equal(pony.view.alpha, 1);
 });
 
 void test('dynamite burns down one step per kill and gets a fresh fuse on the blast', (t) => {

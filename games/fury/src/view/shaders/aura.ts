@@ -39,6 +39,27 @@ void main() {
   vec2 px = vSize.zw;
   vec2 at = vUnit * vSize.xy;
   vec4 base = texture(uTexture, vTextureCoord);
+  // Keep the painted eyes and the fine ink on the gear at their original values.
+  if (base.a >= 0.999) {
+    finalColor = base;
+    return;
+  }
+  float rim = 0.0;
+  float bevel = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.7854;
+    vec2 ray = vec2(cos(a), sin(a));
+    float hit = body(vTextureCoord + ray * uReach.y * px);
+    rim = max(rim, hit);
+    bevel = max(bevel, hit * max(0.0, dot(ray, vec2(0.5, 0.866))));
+  }
+  // A cold enamel edge follows the whole silhouette until ricochets end.
+  vec3 enamel = mix(vec3(0.01, 0.53, 0.84), vec3(0.59, 1.0, 1.0), bevel);
+  float shield = uReach.w * rim;
+  if (uReach.z == 0.0) {
+    finalColor = base + vec4(enamel, 1.0) * (shield * (1.0 - base.a));
+    return;
+  }
   float t = uAura.x;
   float rage = uAura.z;
   float flare = min(1.0, uAura.w);
@@ -63,33 +84,19 @@ void main() {
   vec3 plasma = rainbow(floor(core * 4.0) * 0.17 - t * 1.3);
   plasma = mix(plasma, vec3(1.0), smoothstep(0.72, 0.78, core));
   vec3 flame = mix(mix(ember, plasma, rage), vec3(1.0), flare);
-  // A hard rim all the way round, so it still reads against a busy crowd.
-  float rim = 0.0;
-  for (int i = 0; i < 8; i++) {
-    float a = float(i) * 0.7854;
-    rim = max(rim, body(vTextureCoord + vec2(cos(a), sin(a)) * uReach.y * px));
-  }
   rim *= 0.55 + 0.45 * rage + flare;
   vec3 edge = mix(vec3(1.0, 0.6, 0.1), rainbow(at.y * 0.012 - t * 1.6), rage);
   edge = mix(edge, vec3(1.0), flare);
-  float cover = max(fire * 0.96, min(1.0, rim)) * (1.0 - base.a) * uReach.z;
-  // On a rampage the pony itself runs hot, light crawling up its hide.
-  float band = 0.5 + 0.5 * sin(at.y * 0.07 - t * 11.0);
-  // Keep outlines legible through the flash. Scale luma thresholds and
-  // headroom by coverage so thin mane strands stay premultiplied.
-  float luma = dot(base.rgb, vec3(0.25, 0.625, 0.125));
-  float paint = smoothstep(0.04 * base.a, 0.54 * base.a + 0.0001, luma);
-  vec3 heat = vec3(0.49, 0.27, 0.05) * rage * band;
-  vec3 light = mix(heat, vec3(0.74), flare) * mix(0.08, 1.0, paint);
-  vec3 skin = base.rgb + (vec3(base.a) - base.rgb) * light;
-  finalColor = vec4(skin + mix(edge, flame, fire) * cover, base.a + cover);
+  float cover = max(fire * 0.96, min(1.0, rim)) * uReach.z;
+  vec3 edgeColor = mix(edge, flame, fire) * max(0.0, cover - shield) + enamel * shield;
+  finalColor = base + vec4(edgeColor, max(cover, shield)) * (1.0 - base.a);
 }
 `;
 
 /**
  * The fire, full at every tier and essential: it is how the player sees
- * banked rage and a rampage. uAura holds the time, heat, rage and flare;
- * uReach the flames' and the rim's reach in px and the cover.
+ * banked rage, a rampage and temporary protection. uAura holds the time,
+ * heat, rage and flare. uReach holds flame height, rim width and both coverages.
  */
 const AURA = definePass({
   id: 'fury-aura',
@@ -129,8 +136,8 @@ export class Aura {
   }
 
   /**
-   * Sets the fire for this frame. `heat`, `rage` and `flare` run 0..1 and
-   * `zoom` is screen pixels per world unit.
+   * Sets the fire for this frame. `mercy` is seconds of protection left,
+   * `zoom` is screen pixels per world unit. @hot
    */
   update(
     time: number,
@@ -138,14 +145,23 @@ export class Aura {
     rage: number,
     flare: number,
     zoom: number,
+    mercy: number,
   ) {
     const flash = Math.min(1, flare);
     const presence = Math.max(heat, rage, flash);
-    this.live = presence > 0.03;
-    const flames = zoom * (14 + 56 * heat + 44 * rage + 50 * flash);
+    const fire = presence > 0.03;
+    const shield = Math.max(0, Math.min(1, mercy / 0.12));
+    this.live = fire || shield > 0;
+    const flames = fire ? zoom * (14 + 56 * heat + 44 * rage + 50 * flash) : 0;
     const rim = zoom * (2 + 3 * heat + 3 * rage + 7 * flash);
-    this.state.set([time % 600, heat, rage, flare]);
-    this.reach.set([flames, rim, Math.min(1, presence * 5), 0]);
+    this.state[0] = time % 600;
+    this.state[1] = heat;
+    this.state[2] = rage;
+    this.state[3] = flare;
+    this.reach[0] = flames;
+    this.reach[1] = rim + (Math.max(2.5, zoom * 4.5) - rim) * shield;
+    this.reach[2] = fire ? Math.min(1, presence * 5) : 0;
+    this.reach[3] = shield;
     this.filter.padding = flames + 14;
   }
 }

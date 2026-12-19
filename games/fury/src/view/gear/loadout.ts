@@ -4,6 +4,7 @@ import type { PerkId } from '../../sim/types/perk-ids';
 import type { FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { fitWord, inkLabel } from '../controls/keycap';
+import { sameOutfit } from '../outfit/packing';
 import type { Layout } from '../stage';
 
 function iconPath(id: PerkId) {
@@ -21,7 +22,7 @@ export class Loadout {
   private readonly art: FuryArt;
   private readonly extra = inkLabel('', 21);
   private readonly shown: PerkId[] = [];
-  private held = 0;
+  private held: readonly PerkId[] = [];
   private limit = 0;
 
   constructor(art: FuryArt) {
@@ -67,13 +68,19 @@ export class Loadout {
     return 1 - 0.6 * Math.min(1, left / Math.max(0.01, span));
   }
 
+  /** The cue queue can keep running under the boss plate while the kit changes. */
+  private refresh(perks: readonly PerkId[]) {
+    if (sameOutfit(this.held, perks)) return;
+    this.held = perks.slice();
+    this.shown.length = 0;
+    const pieces = new Set(perks.slice().reverse());
+    for (const id of this.pops.keys())
+      if (!pieces.has(id)) this.pops.delete(id);
+    this.shown.push(...pieces);
+  }
+
   /** One row, newest additions first. A hidden perk jumps to the front on activation. */
-  private arrange(s: FuryState, layout: Layout) {
-    if (this.held !== s.perks.length) {
-      this.held = s.perks.length;
-      this.shown.length = 0;
-      this.shown.push(...new Set(s.perks.slice().reverse()));
-    }
+  private arrange(layout: Layout) {
     const { board, ui } = layout;
     const slots = Math.max(2, Math.floor(board.flank / (26 * ui)));
     this.limit = this.shown.length > slots ? slots - 1 : slots;
@@ -87,13 +94,14 @@ export class Loadout {
 
   /** Boss gauges take the same space. A jump still runs out while its icon is hidden. */
   update(s: FuryState, layout: Layout, dt: number) {
+    this.refresh(s.perks);
     this.view.visible = s.phase !== 'boss';
     for (const [id, amount] of this.pops) {
       if (amount <= dt * 4) this.pops.delete(id);
       else this.pops.set(id, amount - dt * 4);
     }
     if (!this.view.visible) return;
-    this.arrange(s, layout);
+    this.arrange(layout);
     const { ui, board } = layout;
     for (const sprite of this.icons.values()) sprite.visible = false;
     for (let index = 0; index < this.limit; index += 1) {

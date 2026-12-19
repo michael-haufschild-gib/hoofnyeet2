@@ -69,7 +69,4 @@ export function ambience(show: Show, s: FuryState) {
   sign.report(s.tally.kills, s.time);
   tally(show, s);
   leave(show, s);
-  const mess = (s.tally.kills - s.checkpoint.tally.kills) / 50;
-  const soak = Math.max(0, Math.min(1, mess));
-  show.pony.soak = soak;
 }

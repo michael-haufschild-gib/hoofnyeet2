@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPose } from '../../../../packages/rig/src/index';
+import { channelAt, createPose } from '../../../../packages/rig/src/index';
 import { kickable } from '../../src/sim/combat/kick';
 import { applyFury } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
@@ -165,4 +165,37 @@ void test('PonyMoves galloping a second of the first trip of a perfect seed 11 r
     [moves.stance, [...new Set(heard)], heard.length, moves.events.length],
     ['gallop', ['footfall'], 12, 0],
   );
+});
+
+void test('a one-tick turn during the stagger changes the drawn pose without adding a sideways launch or replaying the stumble', () => {
+  const rig = compiledPony();
+  const launch = (turned: boolean) => {
+    const s = createFury({ seed: 11 });
+    const moves = new PonyMoves(rig);
+    const pose = createPose(rig);
+    moves.update(s, null);
+    const heard: string[] = [];
+    const now = createPose(rig);
+    const prev = createPose(rig);
+    const root = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+    let turn: number[] = [];
+    for (let tick = 1; tick <= 120; tick++) {
+      stepOnce(s);
+      moves.update(s, STEP, turned && tick === 11 ? -1 : 1);
+      moves.sample(pose);
+      for (const cue of moves.events) heard.push(cue.name);
+      if (tick === 11) turn = [...pose.local];
+      if (tick === 12)
+        poseTrail(pose)?.launch(rig, pose, root, now, prev, [0, 0]);
+    }
+    return { turn, heard, now: [...now.world], prev: [...prev.world] };
+  };
+  const still = launch(false);
+  const turned = launch(true);
+  const x = channelAt(rig, 'body', 'x');
+  assert.ok((turned.turn[x] ?? 0) > 9);
+  assert.ok((still.turn[x] ?? 0) < -9);
+  assert.deepEqual(turned.heard, ['stumble']);
+  assert.deepEqual(turned.now, still.now);
+  assert.deepEqual(turned.prev, still.prev);
 });

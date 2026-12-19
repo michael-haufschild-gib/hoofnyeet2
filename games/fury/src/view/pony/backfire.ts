@@ -48,7 +48,7 @@ class Thruster {
   }
 }
 
-/** The two foreshortened haunches wear the actual torso skin, including its dapples and stains. */
+/** The two foreshortened haunches wear the actual torso skin, including its dapples. */
 class Rump {
   private readonly view = new Container({ label: 'about-face' });
   private readonly left = new Sprite({ anchor: 0.5, label: 'haunch' });

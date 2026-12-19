@@ -127,7 +127,7 @@ function flutter(age: number) {
   return Math.sin(age * 28) * k * k;
 }
 
-/** Posed inside the head slot so the extra pieces inherit turns, coat, gore and the same collision dodge. */
+/** Posed inside the head slot so the extra pieces inherit turns, coat and the same collision dodge. */
 export class PonyPortrait {
   readonly take: DoubleTake;
   private readonly slot: Container;

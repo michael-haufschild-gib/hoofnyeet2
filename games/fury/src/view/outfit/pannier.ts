@@ -1,7 +1,8 @@
 import { Container } from 'pixi.js';
-import type { FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
+import { onFoot, type Fitting } from './packing';
 import type { Dressed, Pin } from './pins';
 
 function dangling(pin: Pin) {
@@ -13,63 +14,56 @@ function dangling(pin: Pin) {
   );
 }
 
-/** Even the tiniest buckle stays pinned to a strap when the barrel stretches. */
-function fasten(
-  row: Container,
-  pieces: Pin[],
-  start: number,
-  count: number,
-  w: number,
-) {
-  const span = Math.min(24, w / count);
-  const size = count === 1 ? 36 : span * 1.09;
-  for (let index = 0; index < count; index++) {
-    const pin = pieces[index + start];
-    if (!pin) continue;
-    const x = (index - (count - 1) / 2) * span;
-    const y = 1 - x * x * 0.0023;
-    pin.fit(row, x, y, size, 0.5, 0.38);
-  }
+const CALLS: Partial<Record<FuryEvent['type'], Fitting>> = {
+  revive: 'defib',
+  piano: 'piano',
+  trick: 'confetti',
+  coins: 'magnet',
+  armed: 'pepper',
+  rank: 'jury',
+};
+
+// A piano can also cause an explosion, drop coins and arm AUTO on the same tick.
+const PRIORITY: Partial<Record<Fitting, number>> = {
+  magnet: 0,
+  aftershock: 0,
+  honey: 1,
+  teapot: 1,
+  valve: 1,
+  pepper: 1,
+  confetti: 2,
+  blackhole: 4,
+  defib: 4,
+};
+
+function takesClasp(next: Pin, worn: Pin, age: number) {
+  const rank = PRIORITY[next.id] ?? 3;
+  // Coins arrive on almost every kill. Give an echo its own turn between showers.
+  if (rank === 0) return age >= (next === worn ? 3 : 2);
+  if (age >= 0.49) return true;
+  return next !== worn && rank >= (PRIORITY[worn.id] ?? 3);
 }
 
-/** The spare part case hangs off the back of the saddle when the first belt fills. */
-function straps(view: Container, pieces: Pin[], art: FuryArt) {
-  const n = pieces.length;
-  if (n === 0) return;
-  const rows = Math.ceil(n / 4);
-  const w = Math.min(75, 35 + 10 * n);
-  const shoulder = stuntProp(art, 'tack', view, 9, 69, 'surcingle');
-  shoulder.setSize(39, 68);
-  shoulder.position.set(-10, 0);
+/** A compact case leaves the bend of the belly visible even after a long campaign. */
+function straps(view: Container, art: FuryArt) {
+  const shoulder = stuntProp(art, 'tack', view, 9, 51, 'surcingle');
+  shoulder.width = 23;
+  shoulder.position.set(-7, -3);
   shoulder.rotation = -0.12;
-  if (n > 3) {
-    const caseOf = stuntProp(art, 'tack', view, 8, 60, 'leather');
-    caseOf.setSize(65, 55);
-    caseOf.position.set(-9, -5);
-  }
-  const drop = rows > 3 ? 15 : 20;
-  let cursor = 0;
-  for (let tier = 0; tier < rows; tier++) {
-    const count = Math.ceil((n - cursor) / (rows - tier));
-    const row = view.addChild(new Container({ label: 'girth' }));
-    row.position.set(
-      -8 + (tier % 2) * 5,
-      -1 + drop * (tier - (rows - 1) * 0.5),
-    );
-    row.rotation = 0.075 - tier * 0.05;
-    const belt = stuntProp(art, 'tack', row, 7, 44, 'buckle');
-    belt.setSize(w + 16, rows === 1 ? 52 : 30);
-    belt.y = -3;
-    fasten(row, pieces, cursor, count, w);
-    cursor += count;
-  }
+  const bag = stuntProp(art, 'tack', view, 8, 31, 'leather');
+  bag.width = 37;
+  bag.position.set(-7, 1);
+  return view.addChild(new Container({ label: 'girth' }));
 }
 
-/** The old belts ride below the saddle, with loose kit and an inflatable life preserver. */
+/** Each passive has its own piece. The newest purchase rides outside until a perk takes effect. */
 export class Pannier {
-  private readonly cargo: Pin[];
   private readonly worn: Dressed;
   private readonly belt = new Container({ label: 'saddlebags' });
+  private badge?: Pin;
+  private shownAt = -3;
+  private spent = false;
+  private stretch = 0;
 
   constructor(
     w: Dressed,
@@ -79,62 +73,131 @@ export class Pannier {
     tail: Container,
   ) {
     this.worn = w;
-    if (w.lifering) w.lifering.fit(torso, -2, 9, 107).height = 64;
-    w.udder?.fit(torso, 1, 19, 39, 0.5, 0.08);
+    if (w.lifering) w.lifering.fit(torso, -2, 9, 53, 0.39, 0.53).height = 39;
+    w.udder?.fit(torso, 1, 19, 32, 0.5, -0.045);
     w.ghostly?.fit(tail, -10, w.tailwind ? 16 : -8, 36, 0.75, 0.48);
-    this.cargo = list.filter(dangling);
-    if (!this.cargo.length) return;
+    const cargo = list.filter(dangling);
+    const newest = cargo.at(-1);
+    if (!newest) return;
+    this.badge = newest;
     torso.addChild(this.belt);
-    straps(this.belt, this.cargo, art);
+    const row = straps(this.belt, art);
+    for (const pin of cargo) pin.fit(row, -10, 7, 26).visible = pin === newest;
   }
 
-  private bob(time: number, kick: number) {
+  private fire(pin: Pin | undefined, time: number) {
+    if (!pin) return;
+    const old = this.badge;
+    if (old && dangling(pin)) {
+      if (!takesClasp(pin, old, time - this.shownAt)) return;
+      if (old !== pin) {
+        old.part.visible = false;
+        pin.part.visible = true;
+        this.badge = pin;
+      }
+      this.shownAt = time;
+    }
+    pin.fire(time);
+  }
+
+  /** Only the first wound opens the pocket singularity. Honey runs out after four extensions. */
+  private gains(s: FuryState) {
+    if (s.pony.blackholeUsed && !this.spent)
+      this.fire(this.worn.blackhole, s.time);
+    if (s.meter.stretch > this.stretch) this.fire(this.worn.honey, s.time);
+    this.spent = s.pony.blackholeUsed;
+    this.stretch = s.meter.stretch;
+  }
+
+  /** Only blasts that scheduled another detonation deserve the charge. */
+  private echo(s: FuryState, x: number) {
+    if (!this.worn.aftershock) return;
+    for (const strike of s.strikes)
+      if (strike.echo && strike.side * strike.d === x)
+        return this.fire(this.worn.aftershock, s.time);
+  }
+
+  private moves(s: FuryState, ev: FuryEvent) {
+    switch (ev.type) {
+      case 'hurt':
+      case 'kick':
+        this.gains(s);
+        break;
+      case 'phase':
+        this.spent = s.pony.blackholeUsed;
+        this.stretch = s.meter.stretch;
+        if (ev.phase === 'pick' && s.offer.length > 3)
+          this.fire(this.worn.discount, s.time);
+        break;
+      case 'rampage':
+        this.stretch = s.meter.stretch;
+        // The wedding veil can start a wave already raging.
+        if (ev.on && s.time > s.since) this.fire(this.worn.teapot, s.time);
+        break;
+      case 'blast':
+        this.echo(s, ev.x);
+    }
+  }
+
+  /** Some passive perks modify an existing award without raising their own proc. */
+  cue(s: FuryState, ev: FuryEvent) {
+    if (ev.type === 'proc') {
+      if (!onFoot(ev.perk)) this.fire(this.worn[ev.perk], s.time);
+      return;
+    }
+    if (!this.badge) return;
+    const id = CALLS[ev.type];
+    if (id) this.fire(this.worn[id], s.time);
+    else this.moves(s, ev);
+  }
+
+  private bob(time: number, kick: number, swing: number) {
     const { ghostly, udder, lifering } = this.worn;
     if (ghostly) {
       const ghost = ghostly.view;
       ghost.rotation = 0.17 * Math.sin(time * 4.7) + 0.18 * kick;
       ghostly.part.y = Math.sin(time * 4) * 4 + ghostly.force * 13;
       ghostly.part.x = kick * -9 - ghostly.force * 21;
-      ghost.alpha = 0.84 + 0.16 * Math.cos(time * 4.3);
+      ghost.alpha = 0.84;
     }
     if (udder) {
-      udder.view.rotation = kick * 0.38 + Math.sin(time * 5) * 0.06;
-      udder.view.scale.y = 1 + udder.force * 0.47 - 0.13 * kick;
+      udder.view.rotation =
+        kick * 0.38 + Math.sin(time * 5) * 0.06 - swing * 0.55;
+      udder.view.scale.y = 1 + udder.force * 0.47 - 0.13 * kick + 0.23 * swing;
     }
     if (lifering) {
       lifering.view.rotation =
-        0.06 + Math.sin(time * 5.57) * 0.031 + lifering.force * 0.17;
+        0.06 +
+        Math.sin(time * 5.57) * 0.031 +
+        lifering.force * 0.17 +
+        swing * 0.19;
       lifering.view.scale.y = 1 - 0.24 * kick + lifering.force * 0.38;
     }
   }
 
   /** The pressure gauge tilts with the charge and the singularity runs backwards. */
-  private dials(s: FuryState, time: number) {
-    const { blackhole, valve, teapot, pepper } = this.worn;
-    if (blackhole)
-      blackhole.part.rotation =
-        time * (s.pony.hearts === s.pony.maxHearts ? -1.8 : -0.42);
-    if (valve) valve.part.rotation = (s.meter.rage - 0.71) * 0.93 + valve.force;
-    if (teapot)
-      teapot.part.rotation =
+  private dial(pin: Pin, s: FuryState, time: number) {
+    const { id, part, force } = pin;
+    if (id === 'blackhole')
+      part.rotation = -1.8 * time + (s.pony.blackholeUsed ? 1.38 * pin.age : 0);
+    if (id === 'valve') part.rotation = (s.meter.meter - 0.71) * 0.93 + force;
+    if (id === 'teapot')
+      part.rotation =
         -s.meter.rage * 0.36 + Math.sin(time * 15) * s.meter.rage * 0.058;
-    if (pepper) pepper.part.rotation = pepper.force * 0.45;
+    if (id === 'pepper') part.rotation = force * 0.45;
   }
 
-  /** Pitch from the shared buckle, then individual recoil from the leather loops. @hot */
-  pose(s: FuryState, time: number, kick: number) {
-    this.bob(time, kick);
-    this.dials(s, time);
-    this.belt.rotation = 0.049 * kick;
+  /** The charm follows the belt a moment after the hoof plants. @hot */
+  pose(s: FuryState, time: number, kick: number, swing: number) {
+    this.bob(time, kick, swing);
+    const pin = this.badge;
+    if (!pin) return;
+    this.dial(pin, s, time);
+    this.belt.rotation = 0.049 * kick - 0.14 * swing;
     const sway = 0.064 * Math.sin(time * 6.1);
-    for (let i = 0; i < this.cargo.length; i++) {
-      const pin = this.cargo[i];
-      if (!pin) continue;
-      const v = pin.view;
-      v.rotation =
-        -v.x * 0.01 + sway + (i % 2 ? 0.28 : 0.15) * kick + pin.force * 0.46;
-      v.scale.set(1 + pin.force * 0.63);
-      pin.part.y = -pin.force * 4;
-    }
+    pin.view.rotation =
+      0.1 + sway + 0.21 * kick + pin.force * 0.46 - 0.34 * swing;
+    pin.view.scale.set(1 + pin.force * 0.63);
+    pin.part.y = -pin.force * 4 + swing * 2;
   }
 }

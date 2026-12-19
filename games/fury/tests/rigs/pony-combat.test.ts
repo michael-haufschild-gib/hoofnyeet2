@@ -81,7 +81,7 @@ function fight() {
       cool: false,
       lastHeart: false,
     });
-    poseExtras(extras, p, { spin: 0, lift: 0, stain: 0 });
+    poseExtras(extras, p, { spin: 0, lift: 0 });
     ground(p, s.meter.special?.id === 'quake');
   };
   draw();

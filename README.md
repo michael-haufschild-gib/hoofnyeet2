@@ -1,6 +1,6 @@
 # Hoof & Yeet: Hind Legs of Fury
 
-A four-button rhythm brawler for the browser. Smash both lanes of livestock to bits. Die and try the same level again, perks intact. The world comes back first. After a three-second countdown, kick on **GO**.
+Buttercup kicks with her back legs. Tap HOOF to kick left and YEET to send the other side flying. Land enough hits and SPECIAL lights up. You start with three buttons. POWER joins the brawl at level 20.
 
 Coding agents: read `AGENTS.md` first.
 
@@ -22,11 +22,12 @@ pnpm dev
 | SPECIAL | ↑ or W       | Press the wheel | Bottom face    | Gold key   |
 | YEET    | →, S, D or J | Right button    | Right shoulder | Right half |
 
-Click any drawn key to press it. On portrait phones the two kicks sit above POWER and SPECIAL. In landscape and on desktop, HOOF and POWER sit on the left, SPECIAL and YEET on the right.
+On a portrait phone, SPECIAL spans the row below both kicks. Turn sideways or play on desktop and it sits between HOOF and YEET. From level 20, POWER takes the left half of that centre space. Click any pad to press it. To change keyboard bindings, press Escape and open **Controls**.
 
-- **POWER** lets you play [50 power moves](docs/fury-moves.md). Start with four steady taps of **HOOF → HOOF → POWER → SPECIAL**. No gold charge needed. Open **Moves** from the title screen or Pause to watch, slow down and practise the command. Pressing POWER and SPECIAL together never spends the gold charge.
-- **SPECIAL** turns gold as soon as 20 kicks land. Each connected kick fills one quarter of a tooth. Time and misses leave the charge alone. It draws from unlocked moves at random between debuts. No back-to-back repeats. A clean miss keeps the move banked. It lights back up when a target arrives or another kick lands. Buttercup is invincible during the move and for one second after.
+- **POWER** unlocks when you clear level 19. The first of [50 power moves](docs/fury-moves.md) takes four steady taps of **HOOF → HOOF → POWER → SPECIAL**. Another move unlocks every two to five levels. Open **Moves** on the title screen or in Pause to watch, slow down and practise. Each move rests for 14 seconds of combat. POWER moves work with an empty gold meter. Pressing POWER and SPECIAL together never spends the charge.
+- **SPECIAL** takes 5 kicks on the Farm. The [cost per charge](docs/fury-moves.md#when-the-grin-turns-gold) rises in steps to 50 kicks at level 200. The five gold teeth show how close you are. Time and misses leave the charge alone. It draws from unlocked moves at random between debuts. No back-to-back repeats. A clean miss keeps the move banked. It lights back up when a target arrives or another kick lands. Buttercup is invincible during the move and for one second after.
 - **RAGE** fills on PERFECT kicks, tricks and chain kills. A broken combo costs no Rage. A full bar starts Rampage automatically. Fill it on the winning blow and you get all nine seconds next round.
+- **Again** restarts the same level with your perks intact and RAGE and SPECIAL empty. Watch the world return, count down from three and kick on **GO**.
 - **AUTO** fires the weapon named in the orange bar on your next kick once full. Continue and Again keep your charge and any loaded weapon.
 - **Tin hats** learn to brace at level 25. If you swing at air, watch for WAIT beside that hoof. Smash the other side until the arrow comes back. When a boss is **1 KICK AWAY**, finish the bastard yourself.
 

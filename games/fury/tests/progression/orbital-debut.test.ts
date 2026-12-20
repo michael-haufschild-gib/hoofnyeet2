@@ -122,7 +122,7 @@ void test('upgrading a level 20 run saves the next stop and rejects a competing 
     if (!resume) assert.fail('Missing level 20');
     const s = createFury({ seed: resume.seed, resume });
     assert.equal(holdsFuryCheckpoint(resume, s.checkpoint), true);
-    assert.equal(bankFuryRun(save, s, null, false).run?.stop, 20);
+    assert.equal(bankFuryRun(save, s, false).run?.stop, 20);
     const other = { ...resume, tally: { ...resume.tally, orbitalAt: 0 } };
     assert.equal(holdsFuryCheckpoint(other, s.checkpoint), false);
   }

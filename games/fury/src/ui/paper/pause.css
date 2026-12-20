@@ -49,14 +49,14 @@
   text-wrap: balance;
 }
 
-.fury-intermission dl {
+.fury-break-stats {
   display: flex;
   gap: 0.66em;
   justify-content: center;
   text-shadow: 0 2px var(--ink);
 }
 
-.fury-intermission dl > div {
+.fury-break-stats > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -64,14 +64,14 @@
   gap: 0.2em 0.39em;
 }
 
-.fury-intermission dt {
+.fury-break-stats dt {
   text-transform: uppercase;
   font-size: 0.74em;
   font-weight: 1000;
   letter-spacing: 0.05em;
 }
 
-.fury-intermission dd {
+.fury-break-stats dd {
   color: #ffdf57;
   font: 400 1.38em/1 var(--display);
 }
@@ -276,13 +276,21 @@
     font-size: 0.85rem;
   }
 
-  .fury-intermission dl {
+  .fury-intermission .fury-splits {
+    grid-column: 1/-1;
+    grid-row: 4;
+  }
+  .fury-intermission .fury-splits + .fury-tip {
+    grid-row: 5;
+  }
+
+  .fury-break-stats {
     grid-area: 1/2;
     display: grid;
     gap: 0.27em;
   }
 
-  .fury-intermission dd {
+  .fury-break-stats dd {
     font-size: 1.17em;
   }
 

@@ -6,13 +6,21 @@ import { blankFury, checkpointOf, type FuryOptions } from '../sim/fresh';
 import { perkTray } from '../sim/gear/loot';
 import type { Checkpoint } from '../sim/types/types';
 
-/** Continue a save, pick a starting level or enter today's shared run. */
-export type FuryMode = 'continue' | 'fresh' | 'challenge' | 'stroke' | 'daily';
+/** The highest selectable start. The tour itself can carry on past this level. */
+export const FREE_PLAY_LIMIT = 200;
 
-/** Where a run starts: its seed, its daily day (null for the endless run) and its level. */
+/** Continue an existing career, open a new one, or start a session without banking. */
+export type FuryMode =
+  | 'continue'
+  | 'fresh'
+  | 'challenge'
+  | 'stroke'
+  | { readonly freeLevel: number };
+
+/** Shared by the title preview, the run and any rematches. */
 export interface FuryPlan {
   seed: number;
-  daily: string | null;
+  free: boolean;
   /** The level to start from, or null for the first. */
   resume: Checkpoint | null;
   /** The checkpoint New may replace, even after a loading retry. */
@@ -20,7 +28,13 @@ export interface FuryPlan {
 }
 
 /** New run levels are shown from one, but the tour counts stops from zero. */
-export function startStop(mode: FuryMode): 0 | 15 | 24 {
+export function startStop(mode: FuryMode) {
+  if (typeof mode === 'object') {
+    const level = mode.freeLevel;
+    if (!Number.isInteger(level) || level < 1 || level > FREE_PLAY_LIMIT)
+      throw new RangeError('Invalid Free Play level');
+    return level - 1;
+  }
   if (mode === 'challenge') return 15;
   return mode === 'stroke' ? 24 : 0;
 }
@@ -40,22 +54,24 @@ function openingKit(seed: number, stop: number) {
   return resume;
 }
 
-/** Every player faces the same opening on this calendar day. */
+/** Draw a legal opening once, before the loader claims its actors and costumes. */
 export function planRun(
   mode: FuryMode,
   save: FurySave,
-  day: string,
   fixedSeed?: number,
 ): FuryPlan {
-  if (mode === 'daily')
-    return { seed: hashSeed('fury-daily:' + day), daily: day, resume: null };
   if (mode === 'continue' && save.run)
-    return { seed: save.run.seed, daily: null, resume: save.run };
-  const seed =
-    fixedSeed ?? hashSeed(day + ':' + save.runs + ':' + performance.now());
+    return { seed: save.run.seed, free: false, resume: save.run };
   const stop = startStop(mode);
+  const seed =
+    fixedSeed ??
+    hashSeed(Date.now() + ':' + save.runs + ':' + performance.now());
   const resume = stop ? openingKit(seed, stop) : null;
-  return { seed, daily: null, resume, replacing: { stop, previous: save.run } };
+  if (typeof mode === 'object') {
+    if (resume) resume.clock = { runTicks: 0, levelTicks: 0, partial: false };
+    return { seed, free: true, resume };
+  }
+  return { seed, free: false, resume, replacing: { stop, previous: save.run } };
 }
 
 /** The same setup drives the preview, launch and any rematch. */
@@ -66,9 +82,8 @@ export function optionsFor(
 ): FuryOptions {
   return {
     seed: plan.resume?.seed ?? seed,
-    tutorial:
-      !plan.resume?.stop && !save.tutorialDone && (plan.daily ? 'hints' : true),
+    tutorial: !plan.free && !plan.resume?.stop && !save.tutorialDone,
     resume: plan.resume,
-    feats: save.feats,
+    feats: plan.free ? [] : save.feats,
   };
 }

@@ -56,11 +56,8 @@ function startWatch(restore, click) {
     return;
   restore(config);
   const monitor = globalThis.__furyBench;
-  const action = config.day
-    ? '.fury-start .fury-daily'
-    : '.fury-start .fury-play';
   const observe = new MutationObserver(() => {
-    const title = document.querySelector(action);
+    const title = document.querySelector(config.titleAction);
     if (title && !title.disabled) {
       monitor.mark('title');
       observe.disconnect();
@@ -124,11 +121,11 @@ async function retryPicture(page, recovery) {
   );
 }
 
-async function enterPlayer(page, { touch }, url, day, recovery) {
+async function enterPlayer(page, { touch }, url, params, recovery) {
   if (recovery?.kind === 'retry') await blockPicture(page, recovery);
   await page.goto(url, { waitUntil: 'commit' });
   if (recovery?.kind === 'cancel') await cancelFresh(page, recovery);
-  const outcome = await enter(page, touch, day);
+  const outcome = await enter(page, touch, params);
   if (!recovery) return outcome;
   if (outcome === 'failed' && recovery.kind === 'retry')
     await retryPicture(page, recovery);
@@ -150,13 +147,24 @@ async function chooseFirstTicket(page) {
     await page.getByRole('button', { name: 'From start' }).click();
 }
 
-async function enter(page, touch, day) {
-  await press(
-    page,
-    page.locator(day ? '.fury-start .fury-daily' : '.fury-start .fury-play'),
-    touch,
-  );
-  await chooseFirstTicket(page);
+async function chooseTicket(page, touch, { titleAction, freeLevel }) {
+  const title = page.locator(titleAction);
+  if (!freeLevel) {
+    await press(page, title, touch);
+    return chooseFirstTicket(page);
+  }
+  const free = { name: 'Free Play', exact: true };
+  await press(page, title.and(page.getByRole('button', free)), touch);
+  const launch = page.getByRole('dialog', free).getByRole('button', {
+    name: 'Play level ' + freeLevel,
+    exact: true,
+  });
+  if (touch) await launch.tap();
+  else await launch.click();
+}
+
+async function enter(page, touch, params) {
+  await chooseTicket(page, touch, params);
   const guide = await page.waitForFunction(() => {
     if (globalThis.__furyBench.marks.play) return 'playing';
     if (document.querySelector('.fury-controls[open]')) return 'guide';
@@ -256,12 +264,13 @@ export async function recordProfile(context, server, scenario, options) {
   page.on('pageerror', (error) => faults.push(error.message));
   const params = {
     ...scenario,
+    titleAction: scenario.freeLevel
+      ? '.fury-start .fury-free'
+      : '.fury-start .fury-play',
     frames: Math.max(3000, options.ticks * 2),
     capture: true,
   };
   try {
-    if (scenario.day)
-      await page.clock.setFixedTime(new Date(scenario.day + 'T12:00:00Z'));
     await network(page, options);
     await page.addInitScript({
       content:
@@ -275,7 +284,7 @@ export async function recordProfile(context, server, scenario, options) {
         ');',
     });
     if (
-      (await enterPlayer(page, options, server.url, scenario.day, recovery)) ===
+      (await enterPlayer(page, options, server.url, params, recovery)) ===
       'ready'
     )
       beforeResume = await play(page, scenario, options);

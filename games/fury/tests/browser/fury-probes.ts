@@ -232,3 +232,13 @@ export async function turnPhone(page: Page) {
   await expect.poll(() => layoutOf(page)).toMatchObject(size);
   return size;
 }
+
+/** Exercise page suspension and restoration without navigating away from a held run. */
+export function returnFromHistory(page: Page) {
+  return page.evaluate(() => {
+    for (const action of ['pagehide', 'pageshow'])
+      window.dispatchEvent(
+        new PageTransitionEvent(action, { persisted: true }),
+      );
+  });
+}

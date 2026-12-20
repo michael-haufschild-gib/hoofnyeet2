@@ -196,11 +196,11 @@ function track(id, how, outcome, device) {
   starts.at(-1).push(device.latencyS * 1000, device.source);
 }
 
-function options(selected) {
+function options(selected, free) {
   if (marks.play !== undefined && selection === null)
-    selection = structuredClone(selected);
-  if (config.day && config.options.seed !== selected.seed)
-    failures.push(['daily', selected.seed, now()]);
+    selection = structuredClone({ ...selected, free });
+  if (config.freeLevel && config.options.seed !== selected.seed)
+    failures.push(['free', selected.seed, now()]);
   if (
     selected.resume?.stop !== config.options.resume?.stop ||
     selected.resume?.seed !== config.options.resume?.seed
@@ -339,6 +339,7 @@ function collect() {
 }
 
 const probe = {
+  boot: config.freeLevel ? { seed: config.options.seed } : {},
   options,
   level,
   track,
@@ -366,10 +367,9 @@ const probe = {
   collect,
   marks,
   preview(mode, selected) {
-    if ((mode === 'daily') !== Boolean(config.day)) return selected;
-    if ((mode === 'continue') !== Boolean(config.options.resume))
-      return selected;
-    return options(selected);
+    const tour = config.options.resume ? 'continue' : 'fresh';
+    const target = config.freeLevel ?? tour;
+    return (mode.freeLevel ?? mode) === target ? options(selected) : selected;
   },
   firstLog: (log) => (fight < 0 ? (config.replay ?? log) : log),
   eligible(value, tick, when, stamp) {

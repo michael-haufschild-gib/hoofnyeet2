@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { decodeSave } from '../../../packages/core/src/index.ts';
+import { FURY_SAVE } from '../../../games/fury/src/save/save.ts';
+import { optionsFor, planRun } from '../../../games/fury/src/ui/selection.ts';
+import { collector } from './probe.mjs';
 import { launchSample } from '../fury/metrics.mjs';
-import { profileScenario } from '../fury/scenario.mjs';
+import { checkProfileReference, profileScenario } from '../fury/scenario.mjs';
 
 const LIVE = profileScenario('live');
 const RETRY = profileScenario('death-stop08');
-const DAILY = profileScenario('daily-2026-12-16');
+const FREE = profileScenario('daily-2026-12-16');
 
 function row(stamp, tick) {
   return [stamp, stamp + 1, 1, 0, 2, 0, 1, stamp + 5, tick, 0, 1, 0];
@@ -27,7 +31,10 @@ function recording(scenario) {
       { at: 12, ...opening },
       ...(restart ? [{ at: 20005, ...restart }] : []),
     ]),
-    selection: structuredClone(options),
+    selection: structuredClone({
+      ...options,
+      free: Boolean(scenario.freeLevel),
+    }),
     marks: {
       title: 10,
       start: 11,
@@ -155,13 +162,70 @@ void test('live launch rejects a correctly wired right button when the driver pr
   assert.ok(errors(data).includes('Missing live kick response'));
 });
 
-void test('a short run and a missing daily selection cannot pass behind the playback override', () => {
-  const data = recording(DAILY);
-  assert.deepEqual(errors(data, DAILY), []);
+void test('the Free Play replay pins only its opening seed and ignores previews of other levels and modes', () => {
+  const p = collector(FREE);
+  const shown = { seed: 89 };
+  assert.equal(p.preview('fresh', shown), shown);
+  assert.equal(p.preview({ freeLevel: 2 }, shown), shown);
+  assert.equal(p.boot.seed, FREE.options.seed);
+  const mode = { freeLevel: FREE.freeLevel };
+  const { value: save } = decodeSave(FURY_SAVE, (key) =>
+    key === FREE.key ? FREE.save : null,
+  );
+  const plan = planRun(mode, save, p.boot.seed);
+  const picked = optionsFor(plan, save, p.boot.seed);
+  assert.equal(plan.free, true);
+  assert.equal(plan.seed, FREE.options.seed);
+  assert.equal(picked.tutorial, false);
+  assert.equal(picked.resume, null);
+  assert.equal(p.preview(mode, picked), FREE.options);
+  assert.equal(p.collect().selection, null);
+  p.mark('play');
+  assert.equal(p.options(picked, plan.free), FREE.options);
+  assert.deepEqual(p.collect().selection, { ...picked, free: true });
+  assert.deepEqual(
+    errors({ ...recording(FREE), selection: p.collect().selection }, FREE),
+    [],
+  );
+  assert.deepEqual([...p.collect().failures], []);
+  const other = collector();
+  assert.equal(other.boot.seed, undefined);
+  assert.equal(other.preview({ freeLevel: 1 }, shown), shown);
+});
+
+void test('the historical recording enters Free Play at level one with its original seed and no tutorial', () => {
+  assert.equal(FREE.freeLevel, 1);
+  assert.equal(FREE.day, undefined);
+  assert.deepEqual(FREE.replay.header.options, { seed: 832021923 });
+  assert.equal(FREE.opening.stop, 0);
+  const data = recording(FREE);
+  data.selection.tutorial = false;
+  data.selection.resume = null;
+  assert.deepEqual(errors(data, FREE), []);
+  data.selection.tutorial = 'hints';
+  assert.ok(errors(data, FREE).includes('Unexpected launch selection'));
+  const prior = { ...FREE, freeLevel: undefined, day: '2026-12-16' };
+  assert.throws(() => checkProfileReference([FREE], [prior]), /freeLevel/);
+});
+
+void test('a fresh tour profile leaves shortcut and Free Play previews at their chosen stops', () => {
+  const p = collector(LIVE);
+  const selected = { seed: 17, resume: { seed: 17, stop: 15 } };
+  assert.equal(p.preview('challenge', selected), selected);
+  assert.equal(p.preview('stroke', selected), selected);
+  assert.equal(p.preview({ freeLevel: 16 }, selected), selected);
+  assert.deepEqual([...p.collect().failures], []);
+});
+
+void test('a wrong mode, wrong seed or short Free Play run cannot pass behind playback', () => {
+  const data = recording(FREE);
+  data.selection.free = false;
+  assert.ok(errors(data, FREE).includes('Unexpected launch selection'));
+  data.selection.free = true;
   data.selection.seed++;
-  data.last = DAILY.end - 1;
-  assert.ok(errors(data, DAILY).includes('Unexpected launch selection'));
-  assert.ok(errors(data, DAILY).includes('Incomplete scenario'));
+  data.last = FREE.end - 1;
+  assert.ok(errors(data, FREE).includes('Unexpected launch selection'));
+  assert.ok(errors(data, FREE).includes('Incomplete scenario'));
 });
 
 void test('a mismatched route and wrong gear fail even when playback injected the expected seed', () => {

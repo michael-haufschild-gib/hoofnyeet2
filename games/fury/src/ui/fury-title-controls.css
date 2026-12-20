@@ -89,7 +89,7 @@
   font-size: clamp(1.24rem, min(2.32vw, 3.9vh), 1.85rem);
 }
 
-.fury-start .fury-daily {
+.fury-start .fury-free {
   --rim: #189b9a;
   background: linear-gradient(171deg, #a9ffe9 33%, #47e1c9 34%);
   text-shadow: 0 1px 0 #ffffff82;
@@ -165,7 +165,7 @@
     font-size: clamp(1.55rem, 3.85vh, 2.2rem);
   }
 
-  .fury-start .fury-daily:only-child {
+  .fury-start .fury-free:only-child {
     font-size: clamp(1.24rem, 2.8vh, 1.55rem);
   }
 

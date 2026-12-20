@@ -1,5 +1,4 @@
 import { test, type Page } from '@playwright/test';
-import { hashSeed } from '../../../../../packages/core/src/index';
 import { defaultFurySave } from '../../../src/save/save';
 import { createFury } from '../../../src/sim/sim';
 import {
@@ -61,21 +60,34 @@ test('a returning title transfers the in-flight Moon loop to Continue once and l
   expect(opening.sort()).toEqual([PONY, MOON]);
 });
 
-test('a daily guide supersedes a saved Moon opening and carries the same pony into Farm', async ({
+test('the Free Play guide switches a saved Moon opening to Farm without fetching the pony twice', async ({
   page,
   context,
 }) => {
-  await page.clock.setFixedTime(new Date('2040-06-10T14:30:00Z'));
-  await prepare(context, { save: { tutorialDone: true, run: CHECKPOINT } });
+  await prepare(context, {
+    save: { tutorialDone: true, run: CHECKPOINT },
+    boot: { seed: 11 },
+  });
   const opening = launches(page);
   await page.goto('/');
   await expect.poll(() => opening.includes(PONY)).toBe(true);
   expect(opening).toEqual([MOON, PONY]);
-  await page.locator('.fury-start .fury-daily').click();
+  await page.getByRole('button', { name: 'Free Play', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Free Play', exact: true });
+  await picker
+    .getByRole('button', { name: 'Play level 1', exact: true })
+    .click();
+  const guide = page.getByRole('dialog', { name: 'Controls' });
+  await expect(guide).toBeVisible();
   await expect.poll(() => opening.includes(SKY)).toBe(true);
-  await page.getByRole('dialog').locator('.fury-play').click();
+  await guide.getByRole('button', { name: 'Play', exact: true }).click();
   await runPlaying(page);
-  expect((await furyState(page)).seed).toBe(hashSeed('fury-daily:2040-06-10'));
+  expect(await furyState(page)).toMatchObject({
+    seed: 11,
+    stop: 0,
+    tutorial: false,
+    perks: [],
+  });
   expect(opening.sort()).toEqual([SKY, PONY, FARM, MOON]);
 });
 
@@ -188,7 +200,6 @@ test('a long career keeps every title figure on one line above thumb controls on
   context,
 }) => {
   await prepare(context, { boot: { hold: true } });
-  await page.clock.setFixedTime(new Date('2040-06-10T14:30:00Z'));
   await page.setViewportSize({ width: 568, height: 320 });
   await openSavedTitle(page, {
     ...defaultFurySave(),
@@ -198,7 +209,6 @@ test('a long career keeps every title figure on one line above thumb controls on
     bestCombo: 1375,
     bestWorlds: 119,
     kills: 927542,
-    daily: { day: '2040-06-10', score: 438036 },
   });
   const records = page.locator('.fury-title .fury-records');
   await expect(records.locator('dd')).toHaveText([
@@ -238,5 +248,8 @@ test('a long career keeps every title figure on one line above thumb controls on
     await expect(page.getByRole('button', { name: 'Moves' })).toBeInViewport({
       ratio: 1,
     });
+    await expect(
+      page.getByRole('button', { name: 'Free Play', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
   }
 });

@@ -16,7 +16,7 @@ const old = readFileSync(
 void test('two losses and a third attempt bank every fight and Again countdown once before level two', () => {
   const first = createFury({ seed });
   standStill(first);
-  const one = bankFuryRun(defaultFurySave(), first, null, true);
+  const one = bankFuryRun(defaultFurySave(), first, true);
   const at = first.step;
   assert.deepEqual(one.run?.clock, {
     runTicks: at,
@@ -26,7 +26,7 @@ void test('two losses and a third attempt bank every fight and Again countdown o
   const again = createFury({ seed, resume: first.checkpoint, retry: 'death' });
   assert.deepEqual(again.checkpoint, one.run);
   standStill(again);
-  const two = bankFuryRun(one, again, null, true);
+  const two = bankFuryRun(one, again, true);
   const total = at + again.step;
   assert.equal(again.step, first.step + 360);
   assert.deepEqual(two.run?.clock, {
@@ -35,13 +35,13 @@ void test('two losses and a third attempt bank every fight and Again countdown o
     partial: false,
   });
   assert.equal(two.run?.tries, 2);
-  assert.equal(bankFuryRun(two, again, null, true), two);
+  assert.equal(bankFuryRun(two, again, true), two);
   const saved = decodeSave(FURY_SAVE, () => encodeSave(FURY_SAVE, two));
   const won = createFury({ seed, resume: saved.value.run, retry: 'death' });
   playFury(won, (s) => s.phase === 'clear');
   const clear = total + won.step;
   playFury(won, (s) => s.phase === 'travel');
-  const next = bankFuryRun(two, won, null, false);
+  const next = bankFuryRun(two, won, false);
   assert.deepEqual(next.run?.clock, {
     runTicks: clear,
     levelTicks: 0,
@@ -51,7 +51,7 @@ void test('two losses and a third attempt bank every fight and Again countdown o
   assert.deepEqual(won.checkpoint, next.run);
   const opened = won.step;
   standStill(won);
-  const lost = bankFuryRun(next, won, null, true);
+  const lost = bankFuryRun(next, won, true);
   const levelTicks = won.step - opened;
   assert.deepEqual(lost.run?.clock, {
     runTicks: clear + levelTicks,
@@ -73,7 +73,7 @@ void test('version seventeen restores the real score and marks all future totals
   playFury(s, (state) => state.phase === 'clear');
   const runTicks = s.step;
   playFury(s, (state) => state.phase === 'travel');
-  const won = bankFuryRun(migrated.value, s, null, false);
+  const won = bankFuryRun(migrated.value, s, false);
   const text = encodeSave(FURY_SAVE, won);
   assert.equal(JSON.parse(text).version, 20);
   const resumed = decodeSave(FURY_SAVE, () => text).value;
@@ -120,7 +120,7 @@ void test('forged, negative, fractional and impossible clock pairs disappear wit
 void test('a second tab with the same loot and a different elapsed total cannot be charged for this death', () => {
   const s = createFury({ seed });
   standStill(s);
-  const stored = bankFuryRun(defaultFurySave(), s, null, true);
+  const stored = bankFuryRun(defaultFurySave(), s, true);
   const again = createFury({ seed, resume: stored.run });
   const other = structuredClone(stored);
   if (!other.run?.clock) assert.fail('missing first clock');
@@ -132,5 +132,5 @@ void test('a second tab with the same loot and a different elapsed total cannot 
   assert.equal(holdsFuryCheckpoint(other.run, again.checkpoint), false);
   stepOnce(again);
   standStill(again);
-  assert.equal(bankFuryRun(other, again, null, true), other);
+  assert.equal(bankFuryRun(other, again, true), other);
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { returnFromHistory } from '../fury-probes';
 import { decodeSave } from '../../../../../packages/core/src/index';
 import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
 import { createFury } from '../../../src/sim/sim';
@@ -169,7 +170,7 @@ test('a prior hour of play and two lost attempts reach the four-choice ticket in
   await readings(page, level, total);
 });
 
-test('restarting an active Daily pays that attempt and its next split without moving the campaign', async ({
+test('Free Play counts a live restart and carries the first prize through hiding without banking either', async ({
   page,
   context,
 }) => {
@@ -180,21 +181,36 @@ test('restarting an active Daily pays that attempt and its next split without mo
     boot: { hold: true, seed },
   });
   await page.goto('/');
-  await startRun(page, 'Daily massacre');
+  await page.getByRole('button', { name: 'Free Play', exact: true }).click();
   const stored = await storedFury(page);
-  const before = decodeSave(FURY_SAVE, () => stored).value.run;
-  expect(before?.stop).toBe(6);
+  expect(decodeSave(FURY_SAVE, () => stored).value.run?.stop).toBe(6);
+  await startRun(page, 'Play level 1');
   await seekTick(page, 241);
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('button', { name: 'Start this level over' }).click();
   await runPlaying(page);
+  expect(await storedFury(page)).toBe(stored);
   const plan = recordFury({ seed }, perfectBot, (s) => s.phase === 'clear');
   await seekTick(page, plan.end + 690, tapsIn(plan));
   await readings(page, plan.end + 241, plan.end + 241);
+  await expect(page.locator('.fury-perks')).toBeFocused();
+  const prize = (await furyState(page)).offer[0];
   await page.keyboard.press('Enter');
   await runPlaying(page);
-  const text = await storedFury(page);
-  expect(decodeSave(FURY_SAVE, () => text).value.run).toEqual(before);
+  await seekTick(page, (await furyState(page)).step + 280);
+  expect(await furyState(page)).toMatchObject({ stop: 1, perks: [prize] });
+  expect(await storedFury(page)).toBe(stored);
+  await returnFromHistory(page);
+  await expect(
+    page.getByRole('button', { name: 'Back to the violence' }),
+  ).toBeFocused();
+  expect((await furyState(page)).checkpoint.perks).toEqual([prize]);
+  expect(await storedFury(page)).toBe(stored);
+  await page.getByRole('button', { name: 'Flee to the title' }).click();
+  await expect(
+    page.getByRole('button', { name: /Keep kicking.*level 7/ }),
+  ).toBeVisible();
+  expect(await storedFury(page)).toBe(stored);
 });
 
 test('reload during Again and a live restart keep every paid tick on a finished level', async ({

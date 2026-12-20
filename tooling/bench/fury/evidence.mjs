@@ -11,12 +11,13 @@ function optionsOf({
   return { seed, tutorial, route, perks, resume, feats };
 }
 
-// Only a fresh non-daily run rolls a random seed before the lab pins it.
+// Free Play receives its seed before the title opens. A fresh tour still rolls its own.
 function selected(selection, scenario) {
   if (!selection || !Number.isInteger(selection.seed)) return false;
+  if (selection.free !== Boolean(scenario.freeLevel)) return false;
   const actual = optionsOf(selection);
   const wanted = optionsOf(scenario.options);
-  if (!scenario.day && !wanted.resume) actual.seed = wanted.seed;
+  if (!selection.free && !wanted.resume) actual.seed = wanted.seed;
   return isDeepStrictEqual(actual, wanted);
 }
 

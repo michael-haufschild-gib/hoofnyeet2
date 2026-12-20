@@ -196,17 +196,13 @@ type Ports = {
   settle(save: FurySave, s: DeepReadonly<FuryState>, why: SettleWhy): FurySave;
 };
 
-/** Local endless runs alone may opt out of banking. The live game keeps all presenters and cues. */
+/** Local debug runs may opt out of banking. The live game keeps all presenters and cues. */
 export function localPowerGame<G extends Ports>(
   game: G,
   kit: object,
-  daily: string | null,
   hostname: string,
 ) {
-  if (
-    daily !== null ||
-    !/^(?:127\.0\.0\.1|\[::1\]|(?:[a-z0-9-]+\.)*localhost)$/u.test(hostname)
-  )
+  if (!/^(?:127\.0\.0\.1|\[::1\]|(?:[a-z0-9-]+\.)*localhost)$/u.test(hostname))
     return game;
   const power = new PowerSwitch();
   switches ??= new WeakMap();

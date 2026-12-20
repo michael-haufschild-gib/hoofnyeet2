@@ -335,3 +335,15 @@ void test('reduced motion seats both wheels on the first result frame and keeps 
   }
   assert.equal(r.cues.filter((cue) => cue === 'riverdance-applause').length, 1);
 });
+
+void test('a Free Play demolition keeps the stopwatch and salute without claiming a record', async (t) => {
+  const result = await demolitionRing(t, 15, 'free');
+  const { ring, round, strike, cues } = result;
+  assert.equal(word(ring.view, 'record'), 'FREE PLAY');
+  while (demolitionResult(round) === 'playing') strike();
+  advance(result, 24);
+  assert.equal(word(ring.view, 'record'), 'FREE PLAY');
+  assert.equal(word(ring.view, 'call'), 'TOTALLED!');
+  assert.equal(word(ring.view, 'elapsed'), (round.ticks / 120).toFixed(3));
+  assert.equal(cues.filter((cue) => cue === 'riverdance-applause').length, 1);
+});

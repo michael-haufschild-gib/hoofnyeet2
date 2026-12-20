@@ -1,5 +1,6 @@
+import { FreeGate } from './start/free';
 import { StartingGate } from './start/gate';
-import { startStop, type FuryMode } from './selection';
+import { FREE_PLAY_LIMIT, startStop, type FuryMode } from './selection';
 import { MenuButton } from './paper/button';
 import { blankFury } from '../sim/fresh';
 import { SUPERS } from '../sim/types/auto';
@@ -31,26 +32,9 @@ type Menu =
   | 'controls'
   | 'moves'
   | 'start'
+  | 'free'
   | Exclude<FuryMode, 'continue'>
   | null;
-
-/** Daily seeds and the score beside the button roll over together at midnight UTC. */
-export function furyToday() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function useDailyScore(daily: FurySave['daily']) {
-  const [today, setToday] = useState(furyToday);
-  useEffect(() => {
-    const midnight = Date.parse(today + 'T00:00:00Z') + 86_400_000;
-    const timer = setTimeout(
-      () => setToday(furyToday()),
-      midnight - Date.now() + 1,
-    );
-    return () => clearTimeout(timer);
-  }, [today]);
-  return daily?.day === today ? daily.score : null;
-}
 
 interface TitleProps {
   host: Host;
@@ -101,13 +85,13 @@ function ReturningBill({ run }: { run: NonNullable<FurySave['run']> }) {
 interface PlayProps {
   run: FurySave['run'];
   level: number | null;
-  daily: number | null;
+  onFree: () => void;
   onPlay: (mode: FuryMode) => void;
 }
 
 function selectedMode(level: number | null, menu: Menu = null) {
   if (
-    menu === 'daily' ||
+    (menu !== null && typeof menu === 'object') ||
     menu === 'fresh' ||
     menu === 'challenge' ||
     menu === 'stroke'
@@ -116,7 +100,7 @@ function selectedMode(level: number | null, menu: Menu = null) {
   return level === null ? 'fresh' : 'continue';
 }
 
-function PlayButtons({ run, level, daily, onPlay }: PlayProps) {
+function PlayButtons({ run, level, onFree, onPlay }: PlayProps) {
   const resume = level !== null;
   return (
     <div className="fury-start">
@@ -148,15 +132,14 @@ function PlayButtons({ run, level, daily, onPlay }: PlayProps) {
           </MenuButton>
         )}
         <MenuButton
-          className="fury-button fury-daily"
-          onClick={() => onPlay('daily')}
+          className="fury-button fury-free"
+          aria-label="Free Play"
+          aria-haspopup="dialog"
+          onClick={onFree}
         >
           <TitleGlyph name="skull" />
           <span>
-            Daily massacre
-            {daily !== null && (
-              <small>today&apos;s best {daily.toLocaleString('en-US')}</small>
-            )}
+            Free Play <small>Levels 1–{FREE_PLAY_LIMIT}</small>
           </span>
         </MenuButton>
       </div>
@@ -238,25 +221,43 @@ function StartGuide({
   menu,
   level,
   device,
-  back,
+  show,
+  choose,
   onPlay,
 }: Pick<TitleProps, 'onPlay'> & {
   menu: Menu;
   level: number | null;
   device: DeviceClass;
-  back: () => void;
+  show: (menu: Menu) => void;
+  choose: (mode: FuryMode) => void;
 }) {
-  if (!menu || menu === 'sheet' || menu === 'moves' || menu === 'start')
-    return null;
-  const help = menu === 'controls';
-  const replacing = !help && menu !== 'daily' && level !== null;
+  const [freeLevel, setFreeLevel] = useState(1);
+  if (!menu || menu === 'sheet' || menu === 'moves') return null;
+  const back = () => show(typeof menu === 'object' ? 'free' : null);
+  if (menu === 'start') return <StartingGate back={back} choose={choose} />;
+  if (menu === 'free')
+    return (
+      <FreeGate
+        initial={freeLevel}
+        desktop={device === 'desktop'}
+        back={back}
+        play={(number) => {
+          setFreeLevel(number);
+          choose({ freeLevel: number });
+        }}
+      />
+    );
+  if (menu === 'controls')
+    return (
+      <FuryControls stop={(level ?? 1) - 1} device={device} onBack={back} />
+    );
   return (
     <FuryControls
-      stop={help ? (level ?? 1) - 1 : startStop(menu)}
+      stop={startStop(menu)}
       device={device}
       onBack={back}
-      onPlay={menu === 'controls' ? undefined : () => onPlay(menu)}
-      replaces={replacing ? level : undefined}
+      onPlay={() => onPlay(menu)}
+      replaces={typeof menu === 'object' ? undefined : (level ?? undefined)}
     />
   );
 }
@@ -264,14 +265,11 @@ function StartGuide({
 function guideBeforePlay(
   mode: FuryMode,
   device: DeviceClass,
-  daily: number | null,
   level: number | null,
 ) {
   if (mode === 'continue') return null;
-  if (mode !== 'daily' && level !== null) return mode;
-  if (device !== 'desktop') return null;
-  if (mode === 'daily' && daily !== null) return null;
-  return mode;
+  if (typeof mode !== 'object' && level !== null) return mode;
+  return device === 'desktop' ? mode : null;
 }
 
 /** Level one still earns pity. An untouched legacy checkpoint has nothing to resume. */
@@ -293,7 +291,6 @@ export function FuryTitle({
 }: TitleProps) {
   const { deviceClass: device, frames, caps } = host.platform;
   const [menu, setMenu] = useState<Menu>(null);
-  const daily = useDailyScore(save.daily);
   const { run } = save;
   const earned = run ? powerCount(run.seed, run.stop) : 0;
   const level = continueAt(run);
@@ -302,7 +299,7 @@ export function FuryTitle({
   const back = () => setMenu(null);
   const sheet = menu === 'sheet';
   const choose = (mode: FuryMode) => {
-    const guide = guideBeforePlay(mode, device, daily, level);
+    const guide = guideBeforePlay(mode, device, level);
     if (guide) setMenu(guide);
     else onPlay(mode);
   };
@@ -314,7 +311,7 @@ export function FuryTitle({
           <PlayButtons
             run={run}
             level={level}
-            daily={daily}
+            onFree={() => setMenu('free')}
             onPlay={(mode) =>
               mode === 'fresh' ? setMenu('start') : choose(mode)
             }
@@ -341,12 +338,12 @@ export function FuryTitle({
             show={setMenu}
           />
         </footer>
-        {menu === 'start' && <StartingGate back={back} choose={choose} />}
         <StartGuide
           menu={menu}
           level={level}
           device={device}
-          back={back}
+          show={setMenu}
+          choose={choose}
           onPlay={onPlay}
         />
       </section>

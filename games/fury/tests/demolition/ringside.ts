@@ -4,6 +4,7 @@ import type { FuryCue } from '../../src/audio/cues';
 import { exposedSide } from '../../src/sim/demolition';
 import { furySim, type FuryAction } from '../../src/sim/def';
 import { STEP } from '../../src/sim/tuning';
+import type { ScrapRecord } from '../../src/view/demolition/board';
 import { ScrapStage } from '../../src/view/demolition/stage';
 import { fitLayout } from '../../src/view/stage';
 import { playButtons } from '../combat/entrants';
@@ -15,7 +16,7 @@ import { letteringCanvas } from '../support/lettering';
 export async function demolitionRing(
   t: TestContext,
   level = 15,
-  previous: number | null = null,
+  previous: ScrapRecord = null,
   motion: 'full' | 'reduced' = 'full',
 ) {
   letteringCanvas(t);

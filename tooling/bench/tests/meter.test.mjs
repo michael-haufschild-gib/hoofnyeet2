@@ -4,47 +4,9 @@ import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { shippedRoots } from '../../gates/roots.mjs';
 import { furyProfilePlugin } from '../fury/instrument.mjs';
-import { runInNewContext } from 'node:vm';
+import { collector } from './probe.mjs';
 import { profileFiles } from '../fury/files.mjs';
 import { launchSample } from '../fury/metrics.mjs';
-
-const script = readFileSync(
-  new URL('../fury/collector.mjs', import.meta.url),
-  'utf8',
-);
-
-function collector(config = {}) {
-  const context = {
-    __profilePlan: { frames: 100, options: { seed: 5 }, ...config },
-    performance: {
-      timeOrigin: 0,
-      now: () => 10,
-      setResourceTimingBufferSize() {},
-      getEntriesByType: () => [],
-    },
-    document: { querySelector: () => null, visibilityState: 'visible' },
-    requestAnimationFrame: (callback) => callback(),
-    innerWidth: 390,
-    innerHeight: 844,
-    devicePixelRatio: 2,
-    structuredClone,
-  };
-  runInNewContext(script, context);
-  const probe = context.__furyBench;
-  const state = {
-    phase: 'intro',
-    seed: 11,
-    stop: 0,
-    perks: [],
-    tally: { score: 0 },
-    route: ['farm'],
-    checkpoint: { tally: { score: 19 } },
-  };
-  probe.level(state);
-  state.route[0] = 'moon';
-  state.checkpoint.tally.score++;
-  return probe;
-}
 
 function measure(probe, rows) {
   const data = probe.collect();
@@ -238,10 +200,14 @@ void test('title preview never masks the first actual selection or its pre-injec
   p.options({ seed: 2 });
   p.mark('play');
   const selected = { seed: 3, perks: ['udder'] };
-  p.options(selected);
+  p.options(selected, false);
   selected.perks.length = 0;
   p.options({ seed: 4 });
-  assert.deepEqual(p.collect().selection, { seed: 3, perks: ['udder'] });
+  assert.deepEqual(p.collect().selection, {
+    seed: 3,
+    perks: ['udder'],
+    free: false,
+  });
 });
 
 void test('releasing a texture never queries another owner midway through its destruction', () => {
@@ -354,13 +320,22 @@ void test('the benchmark instruments the live pause and every required producer 
   const probe = furyProfilePlugin();
   const sources = shippedRoots(root).map((dir) => dir + '/**/*.{ts,tsx}');
   let run;
+  let title;
+  let launch;
   for (const file of globSync(sources, { cwd: root })) {
     const path = join(root, file);
     const output = probe.transform(readFileSync(path, 'utf8'), path);
     if (path.endsWith(join('packages', 'host', 'src', 'run.ts')))
       run = output?.code;
+    if (path.endsWith(join('ui', 'title-plan.ts'))) title = output?.code;
+    if (path.endsWith(join('ui', 'fury-app.tsx'))) launch = output?.code;
   }
   probe.buildEnd(null);
+  assert.match(title, /readBoot\(\).*__furyBench\.boot/);
+  assert.match(
+    launch,
+    /__furyBench\.options\(optionsFor\(plan, save, FURY_BOOT\.seed\),plan\.free\)/,
+  );
   assert.match(
     run,
     /__furyBench\.pause\(\);return this\.level\?\.runner\.pause\(effect\.reason\);/,

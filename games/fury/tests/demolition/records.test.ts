@@ -95,7 +95,7 @@ function crossing() {
     run: s.checkpoint,
   };
   playFury(s, (now) => now.phase === 'travel', 45);
-  const won = bankFuryRun(before, s, null, false);
+  const won = bankFuryRun(before, s, false);
   const travel = [];
   for (let t = 0; t < 216; t++) travel.push(...stepOnce(s));
   const round = s.demolition;
@@ -119,13 +119,13 @@ function finish(delay = 0) {
 
 void test('the final hoof adds one time without advancing level sixteen or paying an extra win, even on a tie', () => {
   const { s, won, round } = finish();
-  const first = bankFuryRun(won, s, null, false);
+  const first = bankFuryRun(won, s, false);
   const record = { target: round.target, lap: 0, rules: RULES, ticks: 1066 };
   assert.deepEqual(first, { ...afterBonus(won, 1066), demolition: [record] });
-  assert.equal(bankFuryRun(first, s, null, false), first);
-  assert.equal(bankFuryRun(first, finish(30).s, null, false), first);
+  assert.equal(bankFuryRun(first, s, false), first);
+  assert.equal(bankFuryRun(first, finish(30).s, false), first);
   const stale = { ...won, run: null };
-  assert.equal(bankFuryRun(stale, s, null, false), stale);
+  assert.equal(bankFuryRun(stale, s, false), stale);
   assert.deepEqual(
     decodeSave(FURY_SAVE, () => encodeSave(FURY_SAVE, first)).value,
     first,
@@ -135,7 +135,7 @@ void test('the final hoof adds one time without advancing level sixteen or payin
   assert.equal(resumed.phase, 'intro');
   assert.equal(resumed.demolition, undefined);
   standStill(resumed);
-  const lost = bankFuryRun(first, resumed, null, true);
+  const lost = bankFuryRun(first, resumed, true);
   assert.equal(lost.run?.tries, 1);
   assert.equal(lost.demolition, first.demolition);
   const again = createFury({ seed: s.seed, resume: lost.run, retry: 'death' });
@@ -144,14 +144,15 @@ void test('the final hoof adds one time without advancing level sixteen or payin
   assert.equal(again.demolition, undefined);
 });
 
-void test('an unfinished prop banks nothing and a timeout banks only the endless run time', () => {
+void test('an unfinished prop banks nothing and a timeout banks only the campaign time once', () => {
   const { s, won } = crossing();
   playButtons(s, 'L');
-  assert.equal(bankFuryRun(won, s, null, false), won);
+  assert.equal(bankFuryRun(won, s, false), won);
   for (let i = 1; i < 5400; i++) stepOnce(s);
   assert.equal(s.demolition?.ticks, 5400);
-  assert.deepEqual(bankFuryRun(won, s, null, false), afterBonus(won, 5400));
-  assert.equal(bankFuryRun(won, s, '2026-12-20', false), won);
+  const paid = bankFuryRun(won, s, false);
+  assert.deepEqual(paid, afterBonus(won, 5400));
+  assert.equal(bankFuryRun(paid, s, false), paid);
 });
 
 void test('a full disk keeps the faster finish after a peer advances the checkpoint and a later successful write', () => {
@@ -162,10 +163,7 @@ void test('a full disk keeps the faster finish after a peer advances the checkpo
   try {
     kv.writes = 'quota';
     assert.equal(
-      store.commit(
-        (save) => bankFuryRun(save, s, null, false),
-        recoverFurySave,
-      ),
+      store.commit((save) => bankFuryRun(save, s, false), recoverFurySave),
       'quota',
     );
     const held = store.read();
@@ -202,20 +200,17 @@ void test('a full disk keeps the faster finish after a peer advances the checkpo
   }
 });
 
-void test('Daily and endless compare only the matching prop, rebuild and rules, preserving Daily scores and the whole endless checkpoint', () => {
+void test('a faster wreck replaces only the matching prop, rebuild and rules and retains the legacy Daily score', () => {
   const { s, round, won } = finish();
   const daily = { day: '2026-12-20', score: 73000 };
   const prior = { target: round.target, lap: 0, rules: RULES - 1, ticks: 226 };
   const before = { ...won, daily, demolition: [prior] };
   assert.equal(demolitionBest(before, round), null);
-  const dailyTime = bankFuryRun(before, finish(60).s, daily.day, false);
-  assert.equal(demolitionBest(dailyTime, round), 1126);
-  assert.equal(demolitionBest(dailyTime, { target: 'trabant', lap: 1 }), null);
-  assert.equal(
-    demolitionBest(dailyTime, { target: 'challenger', lap: 0 }),
-    null,
-  );
-  const faster = bankFuryRun(dailyTime, s, null, false);
+  const slower = bankFuryRun(before, finish(60).s, false);
+  assert.equal(demolitionBest(slower, round), 1126);
+  assert.equal(demolitionBest(slower, { target: 'trabant', lap: 1 }), null);
+  assert.equal(demolitionBest(slower, { target: 'challenger', lap: 0 }), null);
+  const faster = bankFuryRun({ ...slower, run: won.run }, s, false);
   assert.deepEqual(faster, {
     ...afterBonus(before, 1066),
     demolition: [prior, { ...prior, ticks: 1066, rules: RULES }],
@@ -228,9 +223,14 @@ void test('Daily and endless compare only the matching prop, rebuild and rules, 
     { ...prior, ticks: 1066, rules: RULES },
   ]);
   assert.equal(demolitionBest(reloaded, round), 1066);
+  assert.deepEqual(reloaded.daily, daily);
   assert.equal(demolitionBest(faster, round), 1066);
-  assert.equal(demolitionBest(dailyTime, round), 1126);
-  assert.equal(bankFuryRun(faster, finish(30).s, daily.day, false), faster);
+  assert.equal(demolitionBest(slower, round), 1126);
+  const replay = bankFuryRun({ ...faster, run: won.run }, finish(30).s, false);
+  assert.deepEqual(replay, {
+    ...afterBonus(before, 1096),
+    demolition: faster.demolition,
+  });
 });
 
 void test('only the last strike asks the host to bank a time while travel and death keep their existing settlement', () => {
@@ -254,10 +254,7 @@ void test('a peer mute after a missed clear and a missed demolition preserves bo
       'quota',
     );
     assert.equal(
-      store.commit(
-        (save) => bankFuryRun(save, s, null, false),
-        recoverFurySave,
-      ),
+      store.commit((save) => bankFuryRun(save, s, false), recoverFurySave),
       'quota',
     );
     kv.external(key, encodeSave(FURY_SAVE, { ...before, music: false }));
@@ -269,10 +266,7 @@ void test('a peer mute after a missed clear and a missed demolition preserves bo
     assert.deepEqual(store.read(), expected);
     kv.writes = 'ok';
     assert.equal(
-      store.commit(
-        (save) => bankFuryRun(save, s, null, false),
-        recoverFurySave,
-      ),
+      store.commit((save) => bankFuryRun(save, s, false), recoverFurySave),
       'ok',
     );
     assert.deepEqual(decodeSave(FURY_SAVE, (k) => kv.get(k)).value, expected);
@@ -286,7 +280,7 @@ void test('a prop timeout and a Continue skip exactly the same intermission on a
   s.meter.rage = 0.999;
   playFury(s, (now) => now.phase === 'travel');
   const before = { ...FURY_SAVE.fresh(), run: s.checkpoint };
-  const paid = bankFuryRun(before, s, null, false);
+  const paid = bankFuryRun(before, s, false);
   const text = encodeSave(FURY_SAVE, paid);
   const saved = decodeSave(FURY_SAVE, () => text).value;
   const cold = createFury({ seed: s.seed, resume: saved.run });

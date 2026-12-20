@@ -1,3 +1,5 @@
+import { furyClock } from '../sim/clock';
+import { FurySplits } from './fury-stats';
 import { LOCAL_POWER } from '../local-power';
 import { PowerToggle } from './local/power';
 import { MenuButton } from './paper/button';
@@ -20,6 +22,7 @@ import './paper/pause.css';
 import './paper/gum.css';
 
 interface PauseProps {
+  free: boolean;
   host: Host;
   kit: Pick<FuryKit, 'art' | 'audio'>;
   state: FuryState;
@@ -65,14 +68,19 @@ function Gum() {
   );
 }
 
-function BreakTime({ state, tip }: { state: FuryState; tip?: string }) {
+function BreakTime({
+  state,
+  tip,
+  free,
+}: Pick<PauseProps, 'state' | 'free'> & { tip?: string }) {
   return (
     <div className="fury-intermission">
       <Gum />
       <p className="fury-stop">
-        Level {state.stop + 1} • {venueAt(state.route, state.stop).title}
+        {free && 'Free Play · '}Level {state.stop + 1} •{' '}
+        {venueAt(state.route, state.stop).title}
       </p>
-      <dl>
+      <dl className="fury-break-stats">
         <div>
           <dt>Score</dt>
           <dd>{state.tally.score.toLocaleString('en-US')}</dd>
@@ -82,6 +90,7 @@ function BreakTime({ state, tip }: { state: FuryState; tip?: string }) {
           <dd>{state.tally.coins.toLocaleString('en-US')}</dd>
         </div>
       </dl>
+      {free && <FurySplits clock={furyClock(state)} />}
       <p className="fury-tip">
         {tip ?? pauseTip(state.tally.kills, state.stop)}
       </p>
@@ -206,6 +215,7 @@ function PauseExits({
 /** The break is safe to read in. Only Resume and the two exits leave the paused tick. */
 export function FuryPause({
   state,
+  free,
   host,
   kit,
   onResume,
@@ -233,7 +243,7 @@ export function FuryPause({
       data-kiln-arrows=""
     >
       <div className="fury-timeout">
-        <BreakTime state={state} tip={cover?.tip} />
+        <BreakTime state={state} tip={cover?.tip} free={free} />
         <div className="fury-break">
           <MenuButton
             ref={resume}

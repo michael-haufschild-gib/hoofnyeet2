@@ -27,12 +27,7 @@ function crossing(ticks: number) {
     { code: other, ticks: COMMAND_REST_TICKS },
   ];
   live.tally.recent = [first, other, first];
-  const saved = bankFuryRun(
-    { ...defaultFurySave(), run: resume },
-    live,
-    null,
-    false,
-  );
+  const saved = bankFuryRun({ ...defaultFurySave(), run: resume }, live, false);
   const data = encodeSave(FURY_SAVE, saved);
   const loaded = decodeSave(FURY_SAVE, () => data).value;
   playFury(live, (s) => s.phase === 'intro');
@@ -98,7 +93,7 @@ void test('a death restores only entry rests and move history through Again and 
   live.tally.recent = [...(live.tally.recent ?? []), other];
   standStill(live);
   assert.equal(live.phase, 'dead');
-  const loss = bankFuryRun(loaded, live, null, true);
+  const loss = bankFuryRun(loaded, live, true);
   assert.equal(loss.run?.tries, 1);
   const save = encodeSave(FURY_SAVE, loss);
   const resumed = decodeSave(FURY_SAVE, () => save).value.run;

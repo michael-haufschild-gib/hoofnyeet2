@@ -92,13 +92,7 @@ void test('a first death on the Farm keeps its opening pair for Again until the 
   const earlier = start.checkpoint.tally;
   standStill(start);
   assert.equal(start.phase, 'dead');
-  const lost = bankFuryProgress(
-    defaultFurySave(),
-    start.tally,
-    earlier,
-    0,
-    null,
-  );
+  const lost = bankFuryProgress(defaultFurySave(), start.tally, earlier, 0);
   assert.equal(lost.tutorialDone, false);
   const retry = createFury({
     seed,
@@ -115,18 +109,13 @@ void test('a first death on the Farm keeps its opening pair for Again until the 
   );
   playFury(retry, (s) => s.stop === 1);
   assert.equal(retry.stop, 1);
-  const won = bankFuryProgress(
-    lost,
-    retry.tally,
-    start.checkpoint.tally,
-    1,
-    null,
-  );
+  const won = bankFuryProgress(lost, retry.tally, start.checkpoint.tally, 1);
   assert.equal(won.tutorialDone, true);
   assert.equal(
-    bankFuryProgress(won, start.tally, earlier, 0, '2026-12-18').tutorialDone,
+    bankFuryProgress(won, start.tally, earlier, 0).tutorialDone,
     true,
   );
+  assert.equal(won.daily, null);
 });
 
 void test('banking counts only what was earned since the checkpoint', () => {
@@ -137,9 +126,8 @@ void test('banking counts only what was earned since the checkpoint', () => {
     s.tally,
     s.checkpoint.tally,
     1,
-    null,
   );
-  const twice = bankFuryProgress(first, s.tally, s.tally, 1, null);
+  const twice = bankFuryProgress(first, s.tally, s.tally, 1);
   assert.equal(twice.kills, first.kills);
   assert.equal(twice.coins, first.coins);
   assert.equal(first.best, s.tally.score);

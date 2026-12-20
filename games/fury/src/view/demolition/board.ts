@@ -17,6 +17,9 @@ import { ringLettering } from '../controls/print';
 import type { Layout } from '../stage';
 import { PrizeWatch } from './watch';
 
+/** Null opens an empty leaderboard. Free Play never competes with saved times. */
+export type ScrapRecord = number | null | 'free';
+
 const LOTS: Record<DemolitionTarget, string> = {
   trabant: 'TRABANT 601 DE LUXE',
   challenger: 'CHALLENGER',
@@ -154,13 +157,14 @@ export class ScrapBoard {
 
   constructor(
     round: Readonly<Demolition>,
-    previous: number | null,
+    previous: ScrapRecord,
     art: FuryArt,
   ) {
     this.round = round;
     this.previous = previous;
     this.prize = new PrizeWatch(art);
-    this.lot = lettering('lot', LOTS[round.target], 38, PAPER);
+    const serial = round.lap ? ' #' + (round.lap + 1) : '';
+    this.lot = lettering('lot', LOTS[round.target] + serial, 38, PAPER);
     this.header.addChild(
       this.plate,
       this.bolts,
@@ -182,20 +186,18 @@ export class ScrapBoard {
   }
 
   private score(mode: ReturnType<typeof demolitionResult>) {
-    const { ticks, lap } = this.round;
+    const { ticks } = this.round;
     const best = this.previous;
-    const unranked = LOCAL_POWER && powerFor(this.round)?.unranked;
-    const faster =
-      !unranked && mode === 'wrecked' && (best === null || ticks < best);
+    if (best === 'free' || (LOCAL_POWER && powerFor(this.round)?.unranked)) {
+      this.call.text = callout(mode, false);
+      this.record.text = best === 'free' ? 'FREE PLAY' : 'UNSAVED';
+      return false;
+    }
+    const faster = mode === 'wrecked' && (best === null || ticks < best);
     const saved = faster ? ticks : best;
     this.call.text = callout(mode, faster);
     const empty = mode === 'timeout' ? 'NO RECORD' : 'SET A BEST';
-    this.record.text = unranked
-      ? 'UNSAVED'
-      : saved === null
-        ? empty
-        : 'BEST ' + watch(saved);
-    this.lot.text = LOTS[this.round.target] + (lap ? ' #' + (lap + 1) : '');
+    this.record.text = saved === null ? empty : 'BEST ' + watch(saved);
     return faster;
   }
 

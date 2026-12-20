@@ -140,7 +140,7 @@ void test('invalid or unearned saved Rage never grants a free Rampage or loses t
 function retryAfterLoss(save: FurySave, fresh: FuryState) {
   standStill(fresh);
   assert.equal(fresh.phase, 'dead');
-  const retry = bankFuryRun(save, fresh, null, true);
+  const retry = bankFuryRun(save, fresh, true);
   assert.equal(retry.run?.tries, 1);
   return createFury({ seed: fresh.seed, resume: retry.run });
 }
@@ -221,7 +221,7 @@ function crossWithAuto(
   while (s.phase === 'clear') stepOnce(s);
   s.offer = [pick];
   choosePerk(s, 0);
-  const banked = bankFuryRun(before, s, null, false);
+  const banked = bankFuryRun(before, s, false);
   const text = encodeSave(FURY_SAVE, banked);
   const save = decodeSave(FURY_SAVE, () => text).value;
   while (s.phase === 'travel') stepOnce(s);

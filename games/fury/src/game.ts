@@ -30,6 +30,8 @@ import {
 } from './progress';
 import { FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
+import type { Demolition } from './sim/types/demolition';
+import type { ScrapRecord } from './view/demolition/board';
 import type { FuryOptions } from './sim/fresh';
 import { powerAvailable } from './sim/types/footwork';
 import { awardWindow } from './sim/types/lessons';
@@ -106,26 +108,20 @@ function furyCommand(c: FuryCommand): FuryAction {
   return c.type === 'pick' ? { pick: c.index } : 'X';
 }
 
-/**
- * Banks a death, clear or demolition record of a run that is `daily` (its day) or
- * not (null). Leaving an unfinished fight keeps elapsed time without awarding loot.
- */
-function settleFury(
-  kit: FuryKit,
-  daily: string | null,
-  replacing?: FuryReplacement,
-) {
+/** Leaving an unfinished career fight keeps elapsed time without awarding loot. */
+function settleFury(kit: FuryKit, replacing?: FuryReplacement) {
   return (save: FurySave, s: DeepReadonly<FuryState>, why: SettleWhy) => {
+    const state = liveFury(s);
     if (why === 'quit' || why === 'hidden')
-      return bankFuryTime(save, liveFury(s), daily, replacing, kit.parked);
-    return bankFuryRun(
-      save,
-      liveFury(s),
-      daily,
-      why === 'death',
-      replacing,
-      kit.parked,
-    );
+      return bankFuryTime(save, state, replacing, kit.parked);
+    return bankFuryRun(save, state, why === 'death', replacing, kit.parked);
+  };
+}
+
+function recordsFor(kit: FuryKit, free: boolean, saved: () => FurySave) {
+  return (round: Readonly<Demolition>): ScrapRecord => {
+    if (LOCAL_POWER) powerFor(kit)?.watch(round);
+    return free ? 'free' : demolitionBest(saved(), round);
   };
 }
 
@@ -135,8 +131,8 @@ function furyCalm(s: DeepReadonly<FuryState>) {
 }
 
 /**
- * Starts a run on `host`, taking ownership of `kit` on success. Bank it
- * as the daily run of `daily` or as the endless run (null), on the audio
+ * Starts a run on `host`, taking ownership of `kit` on success. A Free Play
+ * session never opens the player's save. Both modes use the audio
  * clock or, while DEV and e2e hold the page's frames, the page's. A button
  * masher never pauses itself while its page shows: a hitch is skipped with
  * every press in it kept, and the window losing focus changes nothing.
@@ -145,7 +141,7 @@ export function startFury(
   host: Host,
   options: FuryOptions,
   kit: FuryKit,
-  daily: string | null,
+  free: boolean,
   clock: 'audio' | 'performance',
   replacing?: FuryReplacement,
 ) {
@@ -162,34 +158,37 @@ export function startFury(
     ),
     cues: FURY_CUES,
     save: FURY_SAVE,
-    banking: { afterFailure: recoverFurySave },
+    banking: free ? 'session' : { afterFailure: recoverFurySave },
     clock,
     stall: 'play-on',
     blur: 'play-on',
     flow: FURY_FLOW,
     scene: (ctx) => [
-      new FuryScene(ctx, kit, clock === 'audio', host.platform, (round) => {
-        if (LOCAL_POWER) powerFor(kit)?.watch(round);
-        return demolitionBest(run.save.get(), round);
-      }),
+      new FuryScene(
+        ctx,
+        kit,
+        clock === 'audio',
+        host.platform,
+        recordsFor(kit, free, () => run.save.get()),
+      ),
     ],
     ui: furyUi,
     command: furyCommand,
-    settle: settleFury(kit, daily, replacing),
+    settle: free ? (save) => save : settleFury(kit, replacing),
     calm: furyCalm,
     resume: () => null,
     outcome: furyOutcome,
   };
   const run = host.start(
     LOCAL_POWER
-      ? localPowerGame(game, kit, daily, globalThis.location?.hostname ?? '')
+      ? localPowerGame(game, kit, globalThis.location?.hostname ?? '')
       : game,
     options,
   );
   // start disposes the previous run. This one can end before its first scene
   // if the GPU is lost while the host warms its passes.
   const scope = host.render.scope('run');
-  scope.onDispose(watchFuryTime(run.save, kit));
+  if (!free) scope.onDispose(watchFuryTime(run.save, kit));
   scope.own(kit.art);
   scope.onDispose(() => kit.audio.pin([]));
   return run;

@@ -35,25 +35,40 @@ function clearFirst() {
   const first = createFury({ seed });
   playFury(first, (s) => s.phase === 'travel');
   assert.equal(first.phase, 'travel');
-  return bankFuryRun(defaultFurySave(), first, null, false);
+  return bankFuryRun(defaultFurySave(), first, false);
 }
 
 void test('a second tab clearing or losing level two leaves the first level three award intact', () => {
   const before = clearFirst();
   const run = createFury({ seed, resume: before.run });
   playFury(run, (s) => s.phase === 'travel');
-  const advanced = bankFuryRun(before, run, null, false);
+  const advanced = bankFuryRun(before, run, false);
   assert.equal(advanced.run?.stop, 2);
   assert.equal(advanced.run?.tally.coins, run.tally.coins);
-  assert.equal(bankFuryRun(advanced, run, null, false), advanced);
+  assert.equal(bankFuryRun(advanced, run, false), advanced);
   const late = createFury({ seed, resume: before.run });
   standStill(late);
   assert.equal(late.phase, 'dead');
-  assert.equal(bankFuryRun(advanced, late, null, true), advanced);
-  const daily = bankFuryRun(advanced, late, '2026-12-19', true);
-  assert.equal(daily.run, advanced.run);
-  assert.deepEqual(daily.daily, { day: '2026-12-19', score: late.tally.score });
-  assert.equal(daily.runs, 1);
+  assert.equal(bankFuryRun(advanced, late, true), advanced);
+  assert.equal(advanced.runs, 0);
+  assert.equal(advanced.daily, null);
+});
+
+void test('a campaign death after a version two migration preserves the historical Daily score through reload', () => {
+  const legacy = readFileSync(
+    new URL('../fixtures/fury-save-v2.json', import.meta.url),
+    'utf8',
+  );
+  const { value } = decodeSave(FURY_SAVE, () => legacy);
+  const run = createFury({ seed: 11, resume: value.run });
+  standStill(run);
+  assert.equal(run.phase, 'dead');
+  const loss = bankFuryRun(value, run, true);
+  const saved = decodeSave(FURY_SAVE, () => encodeSave(FURY_SAVE, loss)).value;
+  assert.deepEqual(saved.daily, { day: '2026-12-16', score: 42800 });
+  assert.equal(saved.runs, 4);
+  assert.equal(saved.run?.tries, 2);
+  assert.equal(saved.run?.stop, 8);
 });
 
 void test('different loot on the same level cannot replace a newer pick, while Continue and Again count each death once', () => {
@@ -66,23 +81,23 @@ void test('different loot on the same level cannot replace a newer pick, while C
   const late = structuredClone(state);
   choosePerk(state, 0);
   choosePerk(late, 1);
-  const advanced = bankFuryRun(before, state, null, false);
+  const advanced = bankFuryRun(before, state, false);
   assert.equal(advanced.run?.stop, 2);
   assert.notDeepEqual(state.perks, late.perks);
-  assert.equal(bankFuryRun(advanced, late, null, false), advanced);
+  assert.equal(bankFuryRun(advanced, late, false), advanced);
   standStill(late);
   assert.equal(late.stop, 2);
   assert.equal(late.phase, 'dead');
-  assert.equal(bankFuryRun(advanced, late, null, true), advanced);
+  assert.equal(bankFuryRun(advanced, late, true), advanced);
   const current = createFury({ seed, resume: advanced.run });
   standStill(current);
-  const death = bankFuryRun(advanced, current, null, true);
+  const death = bankFuryRun(advanced, current, true);
   assert.equal(death.run?.tries, 1);
   assert.equal(death.run?.tally.coins, advanced.run?.tally.coins);
-  assert.equal(bankFuryRun(death, current, null, true), death);
+  assert.equal(bankFuryRun(death, current, true), death);
   const again = createFury({ seed, resume: current.checkpoint });
   standStill(again);
-  const second = bankFuryRun(death, again, null, true);
+  const second = bankFuryRun(death, again, true);
   assert.equal(second.run?.tries, 2);
   assert.equal(second.runs, 2);
 });
@@ -92,14 +107,14 @@ void test('New can replace the chosen checkpoint on death even with the same see
   const fresh = createFury({ seed });
   standStill(fresh);
   const replacing = { stop: 0, previous: structuredClone(before.run) };
-  const death = bankFuryRun(before, fresh, null, true, replacing);
+  const death = bankFuryRun(before, fresh, true, replacing);
   assert.equal(death.run?.stop, 0);
   assert.equal(death.run?.tries, 1);
   assert.equal(
-    bankFuryRun(before, fresh, null, true, { stop: 0, previous: null }),
+    bankFuryRun(before, fresh, true, { stop: 0, previous: null }),
     before,
   );
-  assert.equal(bankFuryRun(death, fresh, null, true, replacing), death);
+  assert.equal(bankFuryRun(death, fresh, true, replacing), death);
 });
 
 void test('an older level ten save acquires the free fridge before its first loss is banked', () => {
@@ -108,7 +123,7 @@ void test('an older level ten save acquires the free fridge before its first los
   );
   const old = createFury({ seed, resume: save.run });
   standStill(old);
-  const loss = bankFuryRun(save, old, null, true);
+  const loss = bankFuryRun(save, old, true);
   assert.equal(loss.run?.tries, 1);
   assert.deepEqual(loss.run?.perks, ['fridge']);
 });
@@ -123,13 +138,13 @@ void test('the first death on a migrated level one with no previous tries keeps 
   const old = createFury({ seed, resume: value.run });
   assert.equal(holdsFuryCheckpoint(value.run, old.checkpoint), true);
   standStill(old);
-  const loss = bankFuryRun(value, old, null, true);
+  const loss = bankFuryRun(value, old, true);
   assert.equal(loss.run?.tries, 1);
   assert.equal(loss.run?.tally.coins, 28);
   assert.deepEqual(loss.run?.perks, ['rubber']);
 });
 
-void test('a full store keeps a retry across a peer mute and a Daily score, then banks the next clear once', () => {
+void test('a full store keeps a retry across a peer mute and a legacy Daily score, then banks the next clear once', () => {
   const base = clearFirst();
   const key = FURY_SAVE.key;
   const kv = new FakeKv({ [key]: encodeSave(FURY_SAVE, base) });
@@ -139,10 +154,7 @@ void test('a full store keeps a retry across a peer mute and a Daily score, then
   standStill(play);
   kv.writes = 'quota';
   assert.equal(
-    store.commit(
-      (save) => bankFuryRun(save, play, null, true),
-      recoverFurySave,
-    ),
+    store.commit((save) => bankFuryRun(save, play, true), recoverFurySave),
     'quota',
   );
   const retry = store.read();
@@ -170,15 +182,13 @@ void test('a full store keeps a retry across a peer mute and a Daily score, then
   const again = createFury({ seed, resume: retry.run });
   playFury(again, (s) => s.phase === 'travel');
   kv.writes = 'ok';
-  const next = bankFuryRun(combined, again, null, false);
+  const next = bankFuryRun(combined, again, false);
   assert.equal(
-    store.commit(
-      (save) => bankFuryRun(save, again, null, false),
-      recoverFurySave,
-    ),
+    store.commit((save) => bankFuryRun(save, again, false), recoverFurySave),
     'ok',
   );
   assert.equal(next.run?.stop, 2);
+  assert.deepEqual(next.daily, daily);
   assert.deepEqual(decodeSave(FURY_SAVE, (k) => kv.get(k)).value, next);
   store.close();
 });
@@ -190,10 +200,7 @@ void test('after a refused first death, a real checkpoint change wins over the i
   standStill(played);
   kv.writes = 'blocked';
   assert.equal(
-    store.commit(
-      (save) => bankFuryRun(save, played, null, true),
-      recoverFurySave,
-    ),
+    store.commit((save) => bankFuryRun(save, played, true), recoverFurySave),
     'blocked',
   );
   assert.equal(store.read().run?.tries, 1);
@@ -229,8 +236,8 @@ void test('a migrated fifth level keeps the original gold and Rage until a loss,
   standStill(s);
   assert.equal(s.phase, 'dead');
   const moved = { ...save, run: { ...entry, rage: 0.37 } };
-  assert.equal(bankFuryRun(moved, s, null, true), moved);
-  const loss = bankFuryRun(save, s, null, true);
+  assert.equal(bankFuryRun(moved, s, true), moved);
+  const loss = bankFuryRun(save, s, true);
   const saved = decodeSave(FURY_SAVE, () => encodeSave(FURY_SAVE, loss));
   assert.equal(saved.from, 'current');
   assert.equal(saved.value.run?.rage, undefined);
@@ -248,7 +255,7 @@ void test('a migrated fifth level keeps the original gold and Rage until a loss,
   assert.equal(fromTitle.goTick, 426);
   assert.equal(nextSpecial(again), nextSpecial(s));
   standStill(again);
-  const second = bankFuryRun(loss, again, null, true);
+  const second = bankFuryRun(loss, again, true);
   assert.equal(second.run?.tries, 2);
   assert.equal(second.run?.tally.forfeitedAt, 65);
 });

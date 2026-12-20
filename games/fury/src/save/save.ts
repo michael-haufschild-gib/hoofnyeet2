@@ -30,7 +30,7 @@ export interface FurySave {
   tutorialDone: boolean;
   music: boolean;
   effects: boolean;
-  /** Best score per calendar day of the daily run, newest last. */
+  /** Last Daily record, retained for compatibility with older saves. */
   daily: { day: string; score: number } | null;
   /** The level the endless run has reached, to carry on from. */
   run: Checkpoint | null;
@@ -398,9 +398,7 @@ export function bankFuryProgress(
   now: Tally,
   earlier: Tally,
   level: number,
-  day: string | null,
 ): FurySave {
-  const previous = save.daily?.day === day ? save.daily.score : 0;
   return {
     ...save,
     best: Math.max(save.best, now.score),
@@ -409,6 +407,5 @@ export function bankFuryProgress(
     coins: save.coins + Math.max(0, now.coins - earlier.coins),
     kills: save.kills + Math.max(0, now.kills - earlier.kills),
     tutorialDone: save.tutorialDone || level > 0,
-    daily: day ? { day, score: Math.max(previous, now.score) } : save.daily,
   };
 }

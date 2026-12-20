@@ -1,16 +1,29 @@
 import { test, type Locator, type Page } from '@playwright/test';
-import { hashSeed } from '../../../../packages/core/src/index';
-import { FURY_SAVE } from '../../src/save/save';
+import { defaultFurySave, FURY_SAVE } from '../../src/save/save';
+import { perfectBot, recordFury } from '../support/fury-bot';
 import {
   storedFury,
   FIFTH_LEVEL,
   continueFifth,
   expect,
   furyState,
+  openSavedTitle,
   prepare,
   runPlaying,
   seekTick,
+  tapsIn,
 } from './fury-fixtures';
+
+async function resumeOldRun(page: Page, before: string | null) {
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Flee to the title' }).click();
+  const resume = page.getByRole('button', { name: /Keep kicking.*level 5/ });
+  await expect(resume).toBeVisible();
+  expect(await storedFury(page)).toBe(before);
+  await resume.click();
+  await runPlaying(page);
+  expect((await furyState(page)).checkpoint).toEqual(FIFTH_LEVEL);
+}
 
 const TORSO = /\/art\/sprites\/torso\.webp(?:\?|$)/;
 
@@ -47,14 +60,7 @@ test('a missing first-wave picture keeps the old checkpoint through a new run, a
   await retry.click();
   await runPlaying(page);
   expect((await furyState(page)).stop).toBe(0);
-  await page.getByRole('button', { name: 'Pause' }).click();
-  await page.getByRole('button', { name: 'Flee to the title' }).click();
-  const resume = page.getByRole('button', { name: /Keep kicking.*level 5/ });
-  await expect(resume).toBeVisible();
-  expect(await storedFury(page)).toBe(before);
-  await resume.click();
-  await runPlaying(page);
-  expect((await furyState(page)).checkpoint).toMatchObject({ ...FIFTH_LEVEL });
+  await resumeOldRun(page, before);
   expect(errors).toEqual([]);
 });
 
@@ -79,40 +85,86 @@ test('a title opened with a save from a newer version warns the player and never
   expect(await storedFury(page)).toBe(newer);
 });
 
-test('a title with an older daily record hides the old score and offers the controls for the new day', async ({
-  page,
-  context,
-}) => {
-  await prepare(context, {
-    save: { daily: { day: '2000-01-01', score: 4532 }, tutorialDone: true },
-    boot: { hold: true },
-  });
-  await page.goto('/');
-  const daily = page.getByRole('button', { name: /Daily massacre/ });
-  await expect(daily).toHaveAccessibleName('Daily massacre');
-  await daily.click();
+async function playFree(page: Page, level = 1) {
+  const free = page.getByRole('button', { name: 'Free Play', exact: true });
+  await expect(free).toBeVisible();
+  const before = await storedFury(page);
+  await free.click();
+  const picker = page.getByRole('dialog', { name: 'Free Play', exact: true });
+  await expect(picker).toHaveJSProperty('open', true);
+  const field = picker.getByRole('spinbutton', { name: 'Level', exact: true });
+  await expect(field).toHaveValue('1');
+  if (level !== 1) await field.fill(String(level));
+  await picker
+    .getByRole('button', { name: `Play level ${level}`, exact: true })
+    .click();
   const guide = page.getByRole('dialog', { name: 'Controls' });
   await expect(guide).toBeVisible();
+  await expect(guide.locator('#fury-replace')).toHaveCount(0);
   await guide.getByRole('button', { name: 'Play', exact: true }).click();
-  await runPlaying(page);
-  expect((await furyState(page)).stop).toBe(0);
-});
+  return before;
+}
 
-test('another try at an already banked daily score goes straight to the same daily seed', async ({
+test('Free Play skips the first lesson and leaves scores and records untouched through death, Again and reload', async ({
   page,
   context,
 }) => {
-  await page.clock.setFixedTime(new Date('2040-06-10T14:30:00Z'));
-  await prepare(context, {
-    save: { daily: { day: '2040-06-10', score: 0 }, tutorialDone: true },
-    boot: { hold: true },
+  await prepare(context, { boot: { hold: true, seed: 11 } });
+  await openSavedTitle(page, { ...defaultFurySave(), kills: 3 });
+  const before = await playFree(page);
+  expect(JSON.parse(before ?? '{}')).toMatchObject({
+    data: { kills: 3, tutorialDone: false, best: 0, run: null },
   });
-  await page.goto('/');
-  await page.getByRole('button', { name: /Daily massacre.*best 0/ }).click();
-  await expect(page.getByRole('region', { name: 'Arena' })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Controls' })).toHaveCount(0);
   await runPlaying(page);
-  expect((await furyState(page)).seed).toBe(hashSeed('fury-daily:2040-06-10'));
+  const first = { seed: 11, stop: 0, tutorial: false, perks: [] };
+  expect(await furyState(page)).toMatchObject(first);
+  const opener = recordFury({ seed: 11 }, perfectBot, (s) => s.tally.score > 0);
+  await seekTick(page, 5000, tapsIn(opener));
+  const dead = await furyState(page);
+  expect(dead.phase).toBe('dead');
+  expect(dead.tally.score).toBeGreaterThan(0);
+  const report = page.getByRole('region', { name: 'Coroner’s report' });
+  await expect(report).toContainText('Free Play · Level 1');
+  await expect(report.getByText('Kills', { exact: true })).toBeVisible();
+  await expect(report.getByText('Best', { exact: true })).toHaveCount(0);
+  await expect(report).not.toContainText('New record!');
+  expect(await storedFury(page)).toBe(before);
+  await page.getByRole('button', { name: /^Again/ }).click();
+  await runPlaying(page);
+  expect(await furyState(page)).toMatchObject({
+    ...first,
+    checkpoint: { tries: 1 },
+  });
+  await seekTick(page, 240);
+  expect(await storedFury(page)).toBe(before);
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Start kicking' }),
+  ).toBeVisible();
+  expect(await storedFury(page)).toBe(before);
+});
+
+test('a failed Free Play launch retries the chosen level and returns to the untouched campaign', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, {
+    save: { tutorialDone: true, run: FIFTH_LEVEL },
+    boot: { hold: true, seed: 11 },
+  });
+  await page.route(TORSO, (route) => route.fulfill({ status: 404 }));
+  await page.goto('/');
+  const before = await playFree(page, 7);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeFocused();
+  expect(await storedFury(page)).toBe(before);
+  await page.unroute(TORSO);
+  await retry.click();
+  await runPlaying(page);
+  const state = await furyState(page);
+  expect(state).toMatchObject({ seed: 11, stop: 6, tutorial: false });
+  expect(state.perks).toHaveLength(6);
+  await resumeOldRun(page, before);
 });
 
 /** Hold one decoded picture until after launch fails. The other three reach the loader normally. */

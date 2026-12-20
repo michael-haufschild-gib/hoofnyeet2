@@ -40,7 +40,7 @@ void test('a timed v18 milestone keeps its exact score, build and time without g
 void test('resuming any part of a failed opening preserves the exact GO, first wave, machinery and next death', () => {
   const lost = createFury({ seed, perks: ['honk'] });
   standStill(lost);
-  const bank = bankFuryRun(defaultFurySave(), lost, null, true);
+  const bank = bankFuryRun(defaultFurySave(), lost, true);
   const full = createFury({ seed, resume: lost.checkpoint, retry: 'death' });
   for (let i = 0; i < 504; i++) stepOnce(full);
   assert.equal(full.phase, 'wave');
@@ -49,7 +49,7 @@ void test('resuming any part of a failed opening preserves the exact GO, first w
   for (const spent of [0, 1, 143, 144, 145, 240, 264, 360, 361, 424, 503]) {
     const a = reopen(bank);
     for (let i = 0; i < spent; i++) stepOnce(a);
-    const b = reopen(bankFuryTime(bank, a, null));
+    const b = reopen(bankFuryTime(bank, a));
     assert.equal(b.goTick, 504 - spent);
     assert.equal(retryNumber(b), retryNumber(a));
     for (let i = spent; i < 504; i++) stepOnce(b);
@@ -63,7 +63,7 @@ void test('resuming any part of a failed opening preserves the exact GO, first w
     standStill(b);
     assert.deepEqual(furyClock(b), furyClock(untilDeath));
   }
-  const paid = reopen(bankFuryTime(bank, full, null));
+  const paid = reopen(bankFuryTime(bank, full));
   assert.equal(paid.goTick, undefined);
   assert.equal(paid.checkpoint.tries, 1);
 });
@@ -78,16 +78,16 @@ void test('a later loss keeps the short reveal and remaining count through two s
   const lost = createFury({ seed, resume });
   standStill(lost);
   const before = { ...defaultFurySave(), run: resume };
-  const bank = bankFuryRun(before, lost, null, true);
+  const bank = bankFuryRun(before, lost, true);
   const first = reopen(bank);
   assert.equal(first.goTick, 426);
   for (let i = 0; i < 186; i++) stepOnce(first);
-  const midway = bankFuryTime(bank, first, null);
+  const midway = bankFuryTime(bank, first);
   const second = reopen(midway);
   assert.equal(second.goTick, 240);
   assert.equal(retryNumber(second), 2);
   for (let i = 0; i < 239; i++) stepOnce(second);
-  const last = reopen(bankFuryTime(midway, second, null));
+  const last = reopen(bankFuryTime(midway, second));
   assert.equal(last.goTick, 1);
   assert.equal(retryNumber(last), 1);
   stepOnce(last);
@@ -101,7 +101,7 @@ function trip() {
   const { s } = bossBout(14);
   const before = { ...defaultFurySave(), run: s.checkpoint };
   playFury(s, (n) => n.phase === 'travel');
-  return { s, save: bankFuryRun(before, s, null, false) };
+  return { s, save: bankFuryRun(before, s, false) };
 }
 
 void test('travel, a partial wreck and Start Over all still owe one prop and keep the bill for every played tick', () => {
@@ -110,7 +110,7 @@ void test('travel, a partial wreck and Start Over all still owe one prop and kee
   assert.equal(initial.phase, 'demolition');
   assert.equal(initial.demolition?.target, 'trabant');
   for (let i = 0; i < 60; i++) stepOnce(initial);
-  const parked = bankFuryTime(save, initial, null);
+  const parked = bankFuryTime(save, initial);
   const resumed = reopen(parked);
   const restarted = createFury({
     seed: initial.seed,
@@ -142,11 +142,11 @@ for (const result of ['wrecked', 'timeout'] as const) {
     playFury(s, (n) => n.phase === 'demolition');
     if (result === 'timeout') for (let i = 0; i < 5400; i++) stepOnce(s);
     else playFury(s, (n) => n.demolition?.damage === 144);
-    const paid = bankFuryRun(save, s, null, false);
+    const paid = bankFuryRun(save, s, false);
     assert.equal(paid.run?.pending, undefined);
     for (let i = 0; i <= 216; i++) {
       if (i === 0 || i === 215 || i === 216) {
-        const after = reopen(bankFuryTime(paid, s, null));
+        const after = reopen(bankFuryTime(paid, s));
         assert.equal(after.phase, 'intro');
         assert.deepEqual(furyClock(after), furyClock(s));
         assert.deepEqual(after.perks, s.perks);
@@ -160,7 +160,7 @@ for (const result of ['wrecked', 'timeout'] as const) {
 void test('invalid or ineligible opening debts never create an unbounded wait or a bogus prop', () => {
   const lost = createFury({ seed });
   standStill(lost);
-  const paid = bankFuryRun(defaultFurySave(), lost, null, true);
+  const paid = bankFuryRun(defaultFurySave(), lost, true);
   for (const value of [0, 505, 1.5, -1, 'demolition', '360', true, {}]) {
     const parsed = FURY_SAVE.parse({
       ...paid,

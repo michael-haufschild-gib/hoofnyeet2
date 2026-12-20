@@ -152,19 +152,23 @@ test('the desktop guide keeps all three starting controls and Play reachable in 
   }
 });
 
-test('the daily score changes at UTC midnight even while the player stays on the title', async ({
+test('Free Play replaces historical Daily results and returns focus without changing the campaign', async ({
   page,
   context,
 }) => {
-  await page.clock.install({ time: new Date('2040-06-10T23:59:00Z') });
   await prepare(context, {
     save: { daily: { day: '2040-06-10', score: 7935 } },
   });
   await page.goto('/');
-  const daily = page.getByRole('button', { name: /Daily massacre/ });
-  await expect(daily).toContainText("today's best 7,935");
-  await page.clock.fastForward(61_000);
-  await expect(daily).toHaveAccessibleName('Daily massacre');
+  const free = page.getByRole('button', { name: 'Free Play' });
+  await expect(free).toHaveText(/Free Play.*1–200/);
+  await expect(page.locator('.fury-start')).not.toContainText(/Daily|7,935/);
+  await free.press('Enter');
+  const field = page.getByRole('spinbutton', { name: 'Level' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('1');
+  await field.press('Escape');
+  await expect(free).toBeFocused();
 });
 
 test('a death before level two still offers the original seed and accumulated pity from the title', async ({
@@ -225,7 +229,7 @@ test('a returning player can reach every title action at narrow and short sizes 
       ratio: 1,
     });
     await expect(
-      page.getByRole('button', { name: /Daily massacre/ }),
+      page.getByRole('button', { name: 'Free Play' }),
     ).toBeInViewport({ ratio: 1 });
     for (const name of [
       'Controls',

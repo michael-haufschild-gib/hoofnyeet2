@@ -46,9 +46,9 @@ function page(text: string) {
     kit,
     snapshot: () => kv.get(key) ?? '',
     charge: (s: FuryState) =>
-      bank((v) => bankFuryTime(v, s, null, undefined, kit.parked)),
+      bank((v) => bankFuryTime(v, s, undefined, kit.parked)),
     died: (s: FuryState) =>
-      bank((v) => bankFuryRun(v, s, null, true, undefined, kit.parked)),
+      bank((v) => bankFuryRun(v, s, true, undefined, kit.parked)),
     close: () => {
       lifecycle.emit('pagehide');
       store.close();
@@ -61,7 +61,7 @@ function page(text: string) {
 function firstDeath() {
   const s = createFury({ seed });
   standStill(s);
-  const save = bankFuryRun(defaultFurySave(), s, null, true);
+  const save = bankFuryRun(defaultFurySave(), s, true);
   assert.equal(save.run?.tries, 1);
   return { text: encodeSave(FURY_SAVE, save), ticks: s.step };
 }
@@ -157,7 +157,7 @@ void test('a peer abandoning the same number of ticks to the same bank cannot ad
   const prior = p.save.get();
   const s = createFury({ seed, resume: prior.run });
   advance(s, 125);
-  const peer = bankFuryTime(prior, s, null);
+  const peer = bankFuryTime(prior, s);
   p.kv.external(key, encodeSave(FURY_SAVE, peer));
   assert.equal(p.kit.parked, undefined);
   assert.equal(

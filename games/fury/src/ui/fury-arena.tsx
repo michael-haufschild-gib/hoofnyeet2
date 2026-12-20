@@ -83,7 +83,7 @@ interface ArenaProps {
   /** The run on screen; null while its level loads. */
   match: FuryMatch | null;
   ticket: LoadingTicket;
-  daily: boolean;
+  free: boolean;
   /** From the results: the level that killed the pony, once more. */
   onAgain: (state: FuryState) => void;
   /** From the pause menu: the level being played, from its start. */
@@ -98,7 +98,7 @@ function whole(ui: FuryUi) {
 }
 
 /** The save before its latest banking, and now: a death's record is the score against the one before. */
-function useBanked(match: FuryMatch, daily: boolean, ui: FuryUi | null) {
+function useBanked(match: FuryMatch, free: boolean, ui: FuryUi | null) {
   const { run, kit } = match;
   const [banked, setBanked] = useState(() => ({
     before: run.save.get(),
@@ -114,8 +114,9 @@ function useBanked(match: FuryMatch, daily: boolean, ui: FuryUi | null) {
   const sandbox = LOCAL_POWER && powerFor(kit)?.unranked === true;
   return {
     now: banked.now,
-    conflict: useSaveConflict(match, daily, sandbox ? undefined : ui?.state),
-    fresh: !sandbox && (ui?.state.tally.score ?? 0) > banked.before.best,
+    conflict: useSaveConflict(match, free, sandbox ? undefined : ui?.state),
+    fresh:
+      !free && !sandbox && (ui?.state.tally.score ?? 0) > banked.before.best,
   };
 }
 
@@ -205,7 +206,7 @@ function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
 
 function useSaveConflict(
   { run, kit, replacing }: FuryMatch,
-  daily: boolean,
+  free: boolean,
   state: FuryState | undefined,
 ) {
   const saved = useSignal(run.save)?.run ?? null;
@@ -213,7 +214,7 @@ function useSaveConflict(
   const dead = state?.phase === 'dead';
   const trip = state?.phase === 'travel' ? state : null;
   return useMemo(() => {
-    if (daily || !start) return false;
+    if (free || !start) return false;
     // The loot was banked before the road opened.
     const expected = trip
       ? checkpointOf(trip, 'next')
@@ -221,7 +222,7 @@ function useSaveConflict(
         ? retryCheckpoint(start)
         : start;
     return !holdsFuryCheckpoint(saved, expected, replacing, false, kit.parked);
-  }, [daily, start, dead, trip, saved, replacing, kit]);
+  }, [free, start, dead, trip, saved, replacing, kit]);
 }
 
 function SaveMoved({
@@ -290,7 +291,7 @@ function RunScreens(
   const { status } = props;
   const screen = useSignal(run.screen);
   const ui = useGame(run, whole);
-  const banked = useBanked(props.match, props.daily, ui);
+  const banked = useBanked(props.match, props.free, ui);
   const { conflict } = banked;
   const active = conflict ? null : ui;
   const stage = useDeathHeld(screen, active?.state, kit.covered);
@@ -312,6 +313,7 @@ function RunScreens(
   if (status?.kind === 'paused')
     return (
       <FuryPause
+        free={props.free}
         host={props.host}
         kit={props.match.kit}
         state={state}
@@ -323,6 +325,7 @@ function RunScreens(
   if (ui.phase === 'pick' && ui.offer.length > 0)
     return (
       <OfferPerks
+        free={props.free}
         covered={kit.covered}
         award={ticket}
         host={props.host}
@@ -337,7 +340,7 @@ function RunScreens(
         state={state}
         save={banked.now}
         fresh={banked.fresh}
-        daily={props.daily}
+        free={props.free}
         onAgain={() => props.onAgain(state)}
         onTitle={props.onQuit}
       />

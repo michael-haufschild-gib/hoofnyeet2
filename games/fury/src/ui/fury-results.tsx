@@ -27,7 +27,7 @@ interface ResultsProps {
   state: FuryState;
   save: FurySave;
   fresh: boolean;
-  daily: boolean;
+  free: boolean;
   onAgain: () => void;
   onTitle: () => void;
 }
@@ -123,14 +123,14 @@ function deathNotice({ killer, route, stop }: FuryState) {
   return { by: actor.name, line: EPITAPHS[killer] ?? LAST_STEPS[actor.gait] };
 }
 
-function Verdict({ state, daily }: Pick<ResultsProps, 'state' | 'daily'>) {
+function Verdict({ state, free }: Pick<ResultsProps, 'state' | 'free'>) {
   const { tally, stop } = state;
   const where = venueAt(state.route, stop).title;
   const { by, line } = deathNotice(state);
   return (
     <div className="fury-verdict">
       <p className="fury-where">
-        {daily && 'Daily · '}Level {stop + 1} · {where}
+        {free && 'Free Play · '}Level {stop + 1} · {where}
       </p>
       <h2 id="fury-decision">YOU DIED</h2>
       <OpenCasket stop={stop} deaths={tally.deaths} />
@@ -150,7 +150,8 @@ function Findings({
   state,
   save,
   fresh,
-}: Pick<ResultsProps, 'state' | 'save' | 'fresh'>) {
+  free,
+}: Pick<ResultsProps, 'state' | 'save' | 'fresh' | 'free'>) {
   const tally = state.tally;
   const accuracy = Math.round((100 * tally.perfects) / Math.max(1, tally.hits));
   return (
@@ -162,14 +163,16 @@ function Findings({
       </p>
       <FuryStats
         stats={[
-          { label: 'Best', value: save.best },
+          free
+            ? { label: 'Kills', value: tally.kills }
+            : { label: 'Best', value: save.best },
           { label: 'Combo', value: tally.bestCombo },
           { label: 'Perfect', value: accuracy + '%' },
           { label: 'Style', value: '\u2605' + tally.style },
           { label: 'Deaths', value: tally.deaths },
         ]}
       />
-      <FuryNews news={state.news} />
+      {!free && <FuryNews news={state.news} />}
     </div>
   );
 }
@@ -229,7 +232,7 @@ export function FuryResults({
   state,
   save,
   fresh,
-  daily,
+  free,
   onAgain,
   onTitle,
 }: ResultsProps) {
@@ -244,8 +247,8 @@ export function FuryResults({
         {report ? (
           <section className="fury-findings" aria-label="Coroner’s report">
             <div className="fury-report">
-              <Verdict state={state} daily={daily} />
-              <Findings state={state} save={save} fresh={fresh} />
+              <Verdict state={state} free={free} />
+              <Findings state={state} save={save} fresh={fresh} free={free} />
             </div>
           </section>
         ) : (

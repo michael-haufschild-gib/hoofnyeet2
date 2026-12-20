@@ -163,7 +163,7 @@ async function begin(
     );
     show({ kind: 'run', plan, match: null, ticket });
     kit = { ...(await preparing), keyboard };
-    run = startFury(host, options, kit, plan.daily, clock, plan.replacing);
+    run = startFury(host, options, kit, plan.free, clock, plan.replacing);
   } catch {
     kit?.art.dispose();
     audio.pin([]);
@@ -214,7 +214,7 @@ function RunPage({ host, screen, onQuit }: RunProps) {
       host={host}
       match={match}
       ticket={ticket}
-      daily={plan.daily !== null}
+      free={plan.free}
       onAgain={again}
       onRestart={again}
       onQuit={quit}

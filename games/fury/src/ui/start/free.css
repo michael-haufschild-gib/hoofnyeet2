@@ -1,0 +1,176 @@
+.fury-free-ticket {
+  position: relative;
+  text-align: center;
+  padding: clamp(10px, 2vh, 18px) clamp(12px, 4vw, 24px) 6px;
+  background:
+    radial-gradient(#bc63381a 1px, transparent 1.2px) 0 0 / 5px 5px,
+    linear-gradient(158deg, #fff9e4 35%, #ffe5aa 35.5%);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow:
+    0 4px var(--ink),
+    inset 0 3px white,
+    inset 0 -5px #edac60;
+}
+.fury-free-ticket label {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  justify-content: center;
+  text-transform: uppercase;
+  font-weight: 1000;
+  font-size: 0.84rem;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  color: #873434;
+}
+.fury-free-ticket label::before,
+.fury-free-ticket label::after {
+  content: '';
+  width: 21%;
+  border-top: 2px solid #d98c51;
+  border-bottom: 1px solid #d98c51;
+  height: 3px;
+}
+.fury-free-dial {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  margin: 6px auto 8px;
+  max-width: 22rem;
+}
+.fury-free-dial button {
+  font:
+    1000 2rem/1 Nunito,
+    system-ui,
+    sans-serif;
+  width: clamp(46px, 14vw, 61px);
+  aspect-ratio: 1;
+  padding: 0 0 4px;
+  background: linear-gradient(160deg, #bcfff2 36%, #5de9cb 37%);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 30%;
+  box-shadow:
+    inset 0 -4px #1a9394,
+    0 3px var(--ink);
+  cursor: pointer;
+}
+.fury-free-dial button:active:enabled {
+  transform: translateY(3px);
+  box-shadow: inset 0 3px #1a9394;
+}
+.fury-free-dial input {
+  appearance: textfield;
+  border: 2px solid #bc693e;
+  border-radius: 10px;
+  width: 100%;
+  padding: 0;
+  min-width: 0;
+  text-align: center;
+  font: 400 clamp(3.15rem, min(15vw, 9.5vh), 5.5rem)/1.1 var(--display);
+  color: var(--ink);
+  background: #fff9e9;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fury-free-dial input::-webkit-inner-spin-button,
+.fury-free-dial input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.fury-free-ticket strong {
+  display: block;
+  font: 400 clamp(1.1rem, 5.2vw, 1.7rem)/1.15 var(--display);
+}
+.fury-free-ticket:has([aria-invalid='true']) strong {
+  color: #b21835;
+}
+.fury-free-ticket .fury-free-dial button:focus-visible,
+.fury-free-ticket input:focus-visible {
+  outline: 3px solid #086f71;
+  outline-offset: 2px;
+}
+.fury-free-track {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+  padding: 0 2px;
+  border-top: 2px dashed #bf723b;
+  font-weight: 1000;
+  font-size: 0.91rem;
+}
+.fury-free-track input {
+  accent-color: #ba1d43;
+  height: 44px;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+.fury-free-fine {
+  text-align: center;
+  color: var(--cream);
+  margin: 2px 0 0;
+  line-height: 1.15;
+  font-size: clamp(0.8rem, 3.2vw, 1rem);
+  font-weight: 900;
+}
+.fury-button.fury-free-go {
+  --shine: #ff6044;
+  --surface: #f02347;
+  --rim: #af1038;
+  flex-direction: row;
+  gap: 0.45em;
+  min-width: 0;
+  font-size: clamp(1.55rem, 7vw, 2.2rem);
+  padding: 0.25em 0 0.38em;
+  color: var(--cream);
+  text-shadow: 0 2px #991438;
+  line-height: 1;
+}
+.fury-free-go svg {
+  height: 0.8em;
+  color: #ffeb72;
+}
+.fury-free-go:disabled,
+.fury-free-dial :disabled {
+  filter: grayscale(0.9);
+  opacity: 0.62;
+  cursor: default;
+}
+@media (max-height: 420px) {
+  .fury-free-ticket {
+    padding-block: 5px 1px;
+  }
+  .fury-free-dial {
+    margin-block: 2px;
+  }
+  .fury-free-dial button {
+    width: 44px;
+  }
+  .fury-free-dial input {
+    font-size: 2.55rem;
+  }
+  .fury-free-ticket strong {
+    font-size: 1.18rem;
+  }
+  .fury-free-track {
+    margin-top: 3px;
+  }
+  .fury-free-fine {
+    font-size: 0.8rem;
+  }
+  .fury-button.fury-free-go {
+    font-size: 1.32rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fury-free-ticket {
+    animation: fury-ticket-drop 180ms cubic-bezier(0.16, 0.87, 0.54, 1.25)
+      backwards;
+  }
+}

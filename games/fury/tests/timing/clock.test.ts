@@ -50,7 +50,7 @@ void test('intro, waves, the boss and the fatal tick count while victory, perk d
   time(s, clear);
   playButtons(s, { pick: 0 });
   assert.equal(s.phase, 'travel');
-  const banked = bankFuryRun(defaultFurySave(), s, null, false);
+  const banked = bankFuryRun(defaultFurySave(), s, false);
   time(s, clear);
   playFury(s, (now) => now.stop === 1);
   time(s, clear, 0);
@@ -68,7 +68,7 @@ void test('intro, waves, the boss and the fatal tick count while victory, perk d
 
 void test('Again and Continue each include three seconds once and a paused count-in buys no clock ticks', () => {
   const lost = lose();
-  const banked = bankFuryRun(defaultFurySave(), lost, null, true);
+  const banked = bankFuryRun(defaultFurySave(), lost, true);
   const fromTitle = createFury({ seed, resume: banked.run });
   const again = createFury({ seed, resume: lost.checkpoint, retry: 'death' });
   time(again, lost.step);
@@ -98,7 +98,7 @@ void test('Again and Continue each include three seconds once and a paused count
 
 void test('Pause Start Over twice carries only time and the earned checkpoint through a recorded replay and death', () => {
   const first = lose();
-  const save = bankFuryRun(defaultFurySave(), first, null, true);
+  const save = bankFuryRun(defaultFurySave(), first, true);
   const s = createFury({ seed, resume: save.run });
   for (let i = 0; i < 604; i++) playButtons(s, 'R', 'L');
   const next = createFury({
@@ -130,17 +130,20 @@ void test('Pause Start Over twice carries only time and the earned checkpoint th
   assert.deepEqual(replayed.state, state);
   time(state, first.step + 724 + state.step);
   assert.equal(options.restarted.runTicks, first.step + 724);
-  const nextSave = bankFuryRun(save, state, null, true);
+  const nextSave = bankFuryRun(save, state, true);
   assert.equal(nextSave.run?.tries, 2);
   assert.deepEqual(nextSave.run?.clock, furyClock(state));
 });
 
-void test('Flee updates only a matching campaign clock and remaining GO while a new attempt, changed save and Daily never replace it', () => {
+void test('Flee on a matching retry keeps the remaining GO and historical Daily score through the next loss', () => {
   const first = lose();
-  const save = bankFuryRun(defaultFurySave(), first, null, true);
+  const daily = { day: '2026-12-20', score: 8210 };
+  const before = { ...defaultFurySave(), daily };
+  const save = bankFuryRun(before, first, true);
+  const replacing = { stop: 0, previous: before.run };
   const s = createFury({ seed, resume: save.run });
   for (let i = 0; i < 360; i++) playButtons(s, 'L', 'R');
-  const banked = bankFuryTime(save, s, null);
+  const banked = bankFuryTime(save, s, replacing);
   assert.deepEqual(banked, {
     ...save,
     run: {
@@ -155,25 +158,19 @@ void test('Flee updates only a matching campaign clock and remaining GO while a 
   });
   const next = createFury({ seed, resume: banked.run });
   time(next, first.step + 360);
-  assert.equal(bankFuryTime(banked, s, null), banked);
-  assert.equal(bankFuryTime(save, s, '2026-12-20'), save);
+  assert.equal(bankFuryTime(banked, s), banked);
   const replacement = createFury({ seed });
   stepOnce(replacement);
   assert.equal(
-    bankFuryTime(save, replacement, null, { stop: 0, previous: save.run }),
+    bankFuryTime(save, replacement, { stop: 0, previous: save.run }),
     save,
   );
-  const daily = bankFuryRun(save, first, '2026-12-20', true);
-  assert.equal(daily.run, save.run);
-  const dailyAgain = createFury({
-    seed,
-    resume: first.checkpoint,
-    retry: 'death',
-  });
-  standStill(dailyAgain);
-  time(dailyAgain, first.step + dailyAgain.step);
-  const second = bankFuryRun(daily, dailyAgain, '2026-12-20', true);
-  assert.equal(second.run, save.run);
+  standStill(next);
+  time(next, first.step + 360 + next.step);
+  const second = bankFuryRun(banked, next, true);
+  assert.equal(second.run?.tries, 2);
+  assert.deepEqual(second.run?.clock, furyClock(next));
+  assert.deepEqual(second.daily, daily);
   time(createFury({ seed }), 0);
 });
 

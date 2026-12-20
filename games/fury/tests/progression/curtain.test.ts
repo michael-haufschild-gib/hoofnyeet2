@@ -254,7 +254,7 @@ void test('Continue after ten clean kicks keeps the live Jackhammer on the next 
   playFury(live, (s) => s.phase === 'travel');
   assert.equal(live.tally.combo, 10);
   assert.deepEqual(live.tape, [-1, 1, 1]);
-  const saved = reload(bankFuryRun(defaultFurySave(), live, null, false));
+  const saved = reload(bankFuryRun(defaultFurySave(), live, false));
   playFury(live, (s) => s.phase === 'intro');
   const cold = createFury({ seed: 11, resume: saved.run });
   assert.equal(live.tally.combo, 10);
@@ -275,7 +275,7 @@ void test('Continue after ten clean kicks keeps the live Jackhammer on the next 
   }
   standStill(cold);
   assert.equal(cold.phase, 'dead');
-  const loss = reload(bankFuryRun(saved, cold, null, true));
+  const loss = reload(bankFuryRun(saved, cold, true));
   assert.equal(loss.run?.tries, 1);
   assert.equal(loss.run?.tally.combo, 0);
   assert.equal(loss.run?.tally.bestCombo, 10);
@@ -301,7 +301,7 @@ function travelWithHoney(wait: number, spent = 0) {
 
 function bankTravel(s: ReturnType<typeof travelWithHoney>) {
   return reload(
-    bankFuryRun({ ...defaultFurySave(), run: s.checkpoint }, s, null, false),
+    bankFuryRun({ ...defaultFurySave(), run: s.checkpoint }, s, false),
   );
 }
 
@@ -348,7 +348,7 @@ void test('death after a loaded Rampage strips its entire opening on immediate A
   assert.equal(run.meter.passenger, 'sheep');
   standStill(run);
   assert.equal(run.phase, 'dead');
-  const loss = reload(bankFuryRun(paid, run, null, true));
+  const loss = reload(bankFuryRun(paid, run, true));
   assert.equal(loss.run?.tries, 1);
   assert.equal(loss.run?.rampage, undefined);
   const again = createFury({
@@ -364,5 +364,5 @@ void test('death after a loaded Rampage strips its entire opening on immediate A
   assert.equal(again.meter.stretch, 0);
   assert.equal(again.meter.rage, 0);
   assert.equal(holdsFuryCheckpoint(loss.run, again.checkpoint), true);
-  assert.equal(bankFuryRun(loss, run, null, true), loss);
+  assert.equal(bankFuryRun(loss, run, true), loss);
 });

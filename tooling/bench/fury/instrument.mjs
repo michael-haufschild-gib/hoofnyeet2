@@ -13,7 +13,12 @@ const edits = [
     M +
       '.mark("play");\nconst options = ' +
       M +
-      '.options(optionsFor(plan, save, FURY_BOOT.seed));',
+      '.options(optionsFor(plan, save, FURY_BOOT.seed),plan.free);',
+  ],
+  [
+    GAME + 'ui/title-plan.ts',
+    'export const FURY_BOOT = readBoot();',
+    'export const FURY_BOOT = {...readBoot(),...' + M + '.boot};',
   ],
   [
     GAME + 'ui/title-plan.ts',

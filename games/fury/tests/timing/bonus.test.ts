@@ -13,7 +13,7 @@ function open() {
   const { s } = bossBout(14);
   const before = { ...defaultFurySave(), run: s.checkpoint };
   playFury(s, (now) => now.phase === 'travel');
-  const won = bankFuryRun(before, s, null, false);
+  const won = bankFuryRun(before, s, false);
   playFury(s, (now) => now.phase === 'demolition');
   const start = furyClock(s);
   assert.deepEqual(won.run?.clock, start);
@@ -27,7 +27,7 @@ void test('a live demolition adds elapsed ticks only to the run even if the play
   for (let tick = 0; tick < 123; tick++) stepOnce(s);
   const expected = { ...start, runTicks: start.runTicks + 123 };
   assert.deepEqual(furyClock(s), expected);
-  const saved = bankFuryTime(won, s, null);
+  const saved = bankFuryTime(won, s);
   assert.deepEqual(saved, { ...won, run: { ...won.run, clock: expected } });
   const restarted = createFury({
     seed: s.seed,
@@ -57,13 +57,13 @@ for (const finish of [true, false]) {
     if (!finish) assert.equal(ticks, DEMOLITION_LIMIT);
     assert.deepEqual(events.map(furyOutcome).filter(Boolean), ['level']);
     const expected = { ...start, runTicks: start.runTicks + ticks };
-    const paid = bankFuryRun(won, s, null, false);
+    const paid = bankFuryRun(won, s, false);
     if (!won.run) assert.fail('missing entry');
     const { pending, ...next } = won.run;
     assert.equal(pending, 'demolition');
     assert.deepEqual(paid.run, { ...next, clock: expected });
     assert.equal(paid.demolition?.[0]?.ticks, finish ? ticks : undefined);
-    assert.equal(bankFuryRun(paid, s, null, false), paid);
+    assert.equal(bankFuryRun(paid, s, false), paid);
     const text = encodeSave(FURY_SAVE, paid);
     const cold = createFury({
       seed: s.seed,
@@ -76,7 +76,7 @@ for (const finish of [true, false]) {
     const opened = s.step;
     standStill(s);
     assert.equal(s.phase, 'dead');
-    const lost = bankFuryRun(paid, s, null, true);
+    const lost = bankFuryRun(paid, s, true);
     const levelTicks = s.step - opened;
     assert.deepEqual(lost.run?.clock, {
       ...expected,

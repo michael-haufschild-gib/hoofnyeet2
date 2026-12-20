@@ -165,7 +165,7 @@ const CALENDAR = {
   clock: calendar('clock'),
 };
 
-/** Resolve the stop by the route's actual realm and lap, including a short daily route. */
+/** Resolve the stop by the route's actual realm and lap, including shorter routes in old replays. */
 export function venueAt(route: readonly WorldId[], stop: number): Venue {
   const id = route[stop % route.length] ?? 'farm';
   const home = districtOf(id);

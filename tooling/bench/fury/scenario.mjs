@@ -18,6 +18,7 @@ import {
 
 const TUTORIAL = { seed: 11, tutorial: true };
 const TRACE_INPUTS = [[515, 'L']];
+const FREE_REPLAY = 'daily-2026-12-16';
 const NAMED = new Set([
   'tutorial-11',
   'double-thumb-stop11',
@@ -32,7 +33,7 @@ const NAMED = new Set([
   'resume-stop35',
   'resume-stop36',
   'resume-stop48',
-  'daily-2026-12-16',
+  FREE_REPLAY,
   'reroll-90210',
   'sloppy-2024',
   'perfect-11-l4',
@@ -154,13 +155,12 @@ export function profileScenario(name) {
         tutorialDone: true,
         run,
       });
-  const day = name.startsWith('daily-') ? name.slice(6) : null;
   return {
     name,
     options,
     save,
     key: FURY_SAVE.key,
-    day,
+    freeLevel: name === FREE_REPLAY ? 1 : undefined,
     end,
     hz: furySim.hz,
     rules: furySim.rules,
@@ -178,7 +178,7 @@ function workload(scenario) {
   const {
     rules,
     hz,
-    day,
+    freeLevel,
     options,
     opening,
     restart,
@@ -192,7 +192,7 @@ function workload(scenario) {
   return {
     rules,
     hz,
-    day,
+    freeLevel,
     options,
     opening,
     restart,

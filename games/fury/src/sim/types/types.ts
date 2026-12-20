@@ -464,6 +464,6 @@ export interface FuryState {
   uid: number;
   /** Taps the controller has delivered but the simulation has not judged yet. */
   inbox: (Side | Exclude<FootAction, 'L' | 'R'>)[];
-  /** A first tour waits for kicks. Fresh Daily players see controls over the ordinary chart. */
+  /** A first tour waits for kicks. Old replays may show hints over the ordinary chart. */
   tutorial: boolean | 'hints';
 }

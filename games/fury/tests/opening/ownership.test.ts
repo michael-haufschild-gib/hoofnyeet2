@@ -6,6 +6,7 @@ import {
   createBudget,
   createScope,
   DEVICE_BUDGETS,
+  encodeSave,
 } from '../../../../packages/core/src/index';
 import { assembleHost } from '../../../../packages/host/src/index';
 import {
@@ -14,7 +15,7 @@ import {
 } from '../../../../packages/testkit/src/index';
 import { FURY_CATALOG, prepareFury, startFury } from '../../src/game';
 import { prepareFight } from '../../src/loads';
-import { defaultFurySave } from '../../src/save/save';
+import { defaultFurySave, FURY_SAVE } from '../../src/save/save';
 import { venueAt } from '../../src/sim/content/venues';
 import { createFury } from '../../src/sim/sim';
 import { GADGETS, PERK_IDS, type PerkId } from '../../src/sim/types/perk-ids';
@@ -29,7 +30,12 @@ for (const quit of ['immediately', 'after GPU failure']) {
     const { audio, engine, held } = await openingRoom(t, 128);
     const budget = createBudget(DEVICE_BUDGETS.mobile);
     const render = new FakeRenderHost({ budget });
+    const saved = defaultFurySave();
+    saved.daily = { day: '2026-12-20', score: 73000 };
+    saved.run = createFury({ seed: 77 }).checkpoint;
+    const text = encodeSave(FURY_SAVE, saved);
     const platform = new FakePlatform({ deviceClass: 'mobile' });
+    platform.kv.stored.set(FURY_SAVE.key, text);
     const host = assembleHost({
       platform,
       render,
@@ -40,16 +46,17 @@ for (const quit of ['immediately', 'after GPU failure']) {
       wallMs: () => 0,
     });
     t.after(() => host.dispose());
-    const options = { seed: 11, tutorial: true };
-    const prepare = () =>
-      prepareFury(audio, options, (_texture, url, files) => {
+    const options = optionsFor(planRun('fresh', saved, 11), saved);
+    const prepare = (launch: typeof options) =>
+      prepareFury(audio, launch, (_texture, url, files) => {
         files.bitmap(url)?.close();
       });
-    const kit = await prepare();
+    const kit = await prepare(options);
     const dispose = t.mock.method(kit.art, 'dispose');
     const release = t.mock.method(audio, 'pin');
     if (quit === 'after GPU failure') render.lose();
-    const run = startFury(host, options, kit, null, 'performance');
+    const run = startFury(host, options, kit, false, 'performance');
+    assert.deepEqual(run.save.get(), saved);
     if (quit === 'after GPU failure') {
       await setImmediate();
       assert.equal(run.status.get().kind, 'failed');
@@ -61,15 +68,20 @@ for (const quit of ['immediately', 'after GPU failure']) {
     render.restore();
     await setImmediate();
     assert.equal(dispose.mock.callCount(), 1);
-    assert.deepEqual(
-      release.mock.calls.map((call) => call.arguments),
-      [[[]]],
-    );
+    const pins = release.mock.calls.map((call) => call.arguments);
+    assert.deepEqual(pins, [[[]]]);
     assert.deepEqual(held('farm', 'boss-act1'), []);
     assert.equal(audio.files.cpuBytesOf('image'), 0);
-    const next = await prepare();
+    const plan = planRun({ freeLevel: 1 }, saved, 11);
+    const free = optionsFor(plan, saved);
+    const next = await prepare(free);
     assert.equal(next.art.ready('/art/sprites/torso.webp'), true);
-    startFury(host, options, next, null, 'performance').dispose();
+    const reads = t.mock.method(platform.kv, 'get');
+    const session = startFury(host, free, next, plan.free, 'performance');
+    assert.deepEqual(session.save.get(), defaultFurySave());
+    session.dispose();
+    assert.equal(reads.mock.callCount(), 0);
+    assert.equal(platform.kv.stored.get(FURY_SAVE.key), text);
     assert.equal(dispose.mock.callCount(), 1);
     assert.equal(audio.files.cpuBytesOf('image'), 0);
   });
@@ -295,7 +307,7 @@ void test('a full loadout keeps verdict props compressed until the last sky has 
 void test('a Stroke opening limits verdict decodes to three, rejects broken art and retries from the same seeded loadout', async (t) => {
   const { audio } = await openingRoom(t, 128);
   const save = defaultFurySave();
-  const plan = optionsFor(planRun('stroke', save, '2026-01-01', 7), save);
+  const plan = optionsFor(planRun('stroke', save, 7), save);
   const props = verdictPictures(createFury(plan).perks);
   const fetch = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', async (url: string) =>

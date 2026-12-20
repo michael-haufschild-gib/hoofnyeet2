@@ -16,6 +16,7 @@ import { rampage } from './sim/combat/slay';
 import type { FuryEvent, FuryState, Side } from './sim/types/types';
 import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
+import type { ScrapRecord } from './view/demolition/board';
 import { ScrapStage } from './view/demolition/stage';
 import { FrontRow } from './view/arena/stands/front-row';
 import { Harvest } from './view/farm/harvest';
@@ -213,7 +214,7 @@ export class FurySession {
   handle(
     s: FuryState,
     events: readonly FuryEvent[],
-    previousBest: number | null = null,
+    previousBest: ScrapRecord = null,
   ) {
     if (s.demolition) {
       const { art, pony, cues } = this.show;

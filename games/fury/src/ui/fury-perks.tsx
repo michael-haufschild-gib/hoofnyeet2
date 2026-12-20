@@ -303,11 +303,13 @@ export function FuryPerks(props: PerksProps) {
 /** The perk screen of a run waiting at its pick. */
 export function OfferPerks({
   award,
+  free,
   covered,
   host,
   run,
   ui,
 }: {
+  free: boolean;
   covered: FuryKit['covered'];
   host: Host;
   run: Run<FuryTypes>;
@@ -348,7 +350,7 @@ export function OfferPerks({
       nextStop={state.stop + 1}
       onPick={(index) => command({ type: 'pick', index })}
       rank={rank}
-      news={state.news}
+      news={free ? [] : state.news}
       coins={ui.coins}
       bribe={nextBribe(state)}
       rerolls={state.rerolls}

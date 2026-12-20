@@ -21,6 +21,7 @@ import { offerVerdict } from './gear/loot';
 import { BeltGravity } from './controls/gravity';
 import { FURY_LETTERS } from './controls/print';
 import { FuryCues } from '../audio/player';
+import type { ScrapRecord } from './demolition/board';
 import { FurySession } from '../session';
 import { retryWaiting } from '../sim/retry';
 import { venueAt } from '../sim/content/venues';
@@ -69,7 +70,7 @@ export class FuryScene implements Presenter<Drawn> {
     kit: FuryKit,
     follows: boolean,
     page: Pick<Platform, 'deviceClass' | 'caps'>,
-    best?: (round: Readonly<Demolition>) => number | null,
+    best?: (round: Readonly<Demolition>) => ScrapRecord,
   ) {
     this.render = ctx.render;
     this.kit = kit;

@@ -6,7 +6,7 @@ import { layingTracks } from './laying';
 import { hatcheryTracks } from './hatchery';
 import { motherTracks } from './mother';
 
-/** Venue.level stays tied to the painting even on daily routes and in overtime. */
+/** Venue.level stays tied to the painting even on short routes and in overtime. */
 export const tourPrints: Partial<Record<number, RoadPrint>> = {
   ...funeralTracks,
   ...processionTracks,

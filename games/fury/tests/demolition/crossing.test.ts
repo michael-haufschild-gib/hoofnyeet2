@@ -38,17 +38,16 @@ void test('each fifteenth boss win keeps both the chosen perk and the earned nex
       events.flatMap((e) => (e.type === 'phase' ? [e.phase] : [])),
       ['clear', 'pick'],
     );
-    const before = { ...defaultFurySave(), run: s.checkpoint };
-    const won = bankFuryRun(before, s, null, false);
+    const daily = { day: '2026-12-20', score: 73000 };
+    const before = { ...defaultFurySave(), daily, run: s.checkpoint };
+    const won = bankFuryRun(before, s, false);
     assert.equal(won.run?.stop, level);
     assert.equal(s.perks.length, original.length + 1);
     assert.deepEqual(s.perks.slice(0, original.length), original);
     const arrivals = level === 15 ? [...s.perks, 'sheepish'] : s.perks;
     assert.deepEqual(won.run.perks, arrivals);
-    assert.equal(bankFuryRun(won, s, null, false), won);
-    const daily = bankFuryRun(before, s, '2026-12-20', false);
-    assert.equal(daily.run, before.run);
-    assert.deepEqual(daily.daily, { day: '2026-12-20', score: s.tally.score });
+    assert.equal(bankFuryRun(won, s, false), won);
+    assert.deepEqual(won.daily, daily);
     const marks = [];
     for (let t = 0; t < 216; t++) {
       for (const e of stepOnce(s)) if (e.type === 'phase') marks.push(e.phase);
@@ -94,13 +93,13 @@ void test('the first death on level 16 awards one retry without a second bonus o
   const { s } = bossBout(14);
   const before = { ...defaultFurySave(), run: s.checkpoint };
   playFury(s, (now) => now.phase === 'travel', 45);
-  const banked = bankFuryRun(before, s, null, false);
+  const banked = bankFuryRun(before, s, false);
   const entry = playFury(
     s,
     (now) => !!now.demolition && demolitionResult(now.demolition) === 'wrecked',
     60,
   );
-  const smashed = bankFuryRun(banked, s, null, false);
+  const smashed = bankFuryRun(banked, s, false);
   assert.equal(smashed.demolition?.[0]?.ticks, 1066);
   playFury(s, (now) => now.phase === 'intro', 60);
   assert.equal(
@@ -109,7 +108,7 @@ void test('the first death on level 16 awards one retry without a second bonus o
   );
   const death = standStill(s, 120);
   assert.equal(death.filter((e) => e.type === 'dead').length, 1);
-  const lost = bankFuryRun(smashed, s, null, true);
+  const lost = bankFuryRun(smashed, s, true);
   assert.equal(lost.run?.stop, 15);
   assert.equal(lost.run?.tries, 1);
   assert.deepEqual(lost.run?.perks, banked.run?.perks);

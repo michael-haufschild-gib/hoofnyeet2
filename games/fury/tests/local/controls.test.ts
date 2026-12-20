@@ -23,7 +23,7 @@ import { specialCost } from '../../src/sim/types/special';
 import { practiceKey } from '../../src/ui/moves/rehearsal';
 import { lessonWave, marchingSheep } from '../combat/entrants';
 
-function setup(host = 'localhost', day: string | null = null) {
+function setup(host = 'localhost') {
   const kit = {};
   const keys = signal(FACTORY_KEYS);
   const state = lessonWave(20);
@@ -34,10 +34,10 @@ function setup(host = 'localhost', day: string | null = null) {
     input: furyRunInput(() => false, 'desktop', keys),
     settle: (save: FurySave, s: DeepReadonly<FuryState>, why: SettleWhy) => {
       assert.equal(s, state);
-      return bankFuryRun(save, state, day, why === 'death');
+      return bankFuryRun(save, state, why === 'death');
     },
   };
-  const game = localPowerGame(original, kit, day, host);
+  const game = localPowerGame(original, kit, host);
   return { kit, keys, original, game, state };
 }
 
@@ -47,7 +47,7 @@ function controls(kit: object) {
   return mode;
 }
 
-void test('only a loopback endless run gets a toggle and it starts disabled for each new run', () => {
+void test('only a loopback run gets a toggle and it starts disabled for each new run', () => {
   for (const remote of [
     '10.1.1.2',
     'localhost.example.net',
@@ -58,9 +58,6 @@ void test('only a loopback endless run gets a toggle and it starts disabled for 
     assert.equal(game, original);
     assert.equal(powerFor(kit), undefined);
   }
-  const daily = setup('localhost', '2026-12-20');
-  assert.equal(daily.game, daily.original);
-  assert.equal(powerFor(daily.kit), undefined);
   for (const hostname of [
     'localhost',
     '127.0.0.1',
@@ -76,6 +73,32 @@ void test('only a loopback endless run gets a toggle and it starts disabled for 
     const fresh = setup(hostname);
     assert.equal(controls(fresh.kit).mode.get(), 'off');
   }
+});
+
+void test('a local Free Play session keeps its unsaved settlement before and after opting into one-tap POWER', () => {
+  const { original, state } = setup();
+  const kit = {};
+  const free: typeof original = { ...original, settle: (save) => save };
+  const game = localPowerGame(free, kit, 'localhost');
+  const mode = controls(kit);
+  const saved = {
+    ...defaultFurySave(),
+    daily: { day: '2026-12-19', score: 3251 },
+  };
+  for (const expected of ['off', 'on', 'spent']) {
+    assert.equal(mode.mode.get(), expected);
+    assert.equal(
+      game.input.keys?.KeyE,
+      expected === 'on' ? '__furyOneTap' : 'P',
+    );
+    assert.equal(game.settle(saved, state, 'level'), saved);
+    assert.equal(game.settle(saved, state, 'death'), saved);
+    mode.toggle();
+  }
+  assert.deepEqual(saved, {
+    ...defaultFurySave(),
+    daily: { day: '2026-12-19', score: 3251 },
+  });
 });
 
 void test('the keyboard, on-screen POWER and gamepad share one down while Practice and the other controls stay normal', () => {

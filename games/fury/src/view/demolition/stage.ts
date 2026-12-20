@@ -11,7 +11,7 @@ import type { Rig } from '../../../../../packages/rig/src/index';
 import type { FuryArt } from '../art';
 import { venuePainting } from '../players/program';
 import type { FuryStage, Layout } from '../stage';
-import { ScrapBoard } from './board';
+import { ScrapBoard, type ScrapRecord } from './board';
 import { ScrapBuck } from './buck';
 import { ScrapFloor } from './floor';
 import { SALUTE_TICK, ScrapSalute } from './salute';
@@ -50,7 +50,7 @@ export class ScrapStage {
     pony: { readonly rig: Rig; readonly motion: CapsPort['motion'] },
     cues: Pick<FuryCues, 'play'>,
     s: FuryState,
-    previous: number | null,
+    previous: ScrapRecord,
   ) {
     const round = s.demolition;
     const parent = stage.screen.parent;

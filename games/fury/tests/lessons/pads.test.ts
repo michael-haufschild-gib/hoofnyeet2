@@ -174,7 +174,6 @@ void test('even the local POWER shortcut follows the live lesson lock on the key
       settle: (save) => save,
     },
     kit,
-    null,
     'localhost',
   );
   powerFor(kit)?.toggle();

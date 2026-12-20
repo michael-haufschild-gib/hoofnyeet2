@@ -95,17 +95,13 @@ function withTimes(save: FurySave, times: readonly DemolitionTime[]): FurySave {
 }
 
 // Settle the crossing in place. The paid checkpoint will receive the next death.
-function bankDemolition(
-  save: FurySave,
-  state: FuryState,
-  daily: string | null,
-) {
+function bankDemolition(save: FurySave, state: FuryState) {
   const round = state.demolition;
   if (!round) return save;
   const result = demolitionResult(round);
   if (result === 'playing') return save;
   let paid = save;
-  if (!daily && save.run) {
+  if (save.run) {
     const run = { ...save.run };
     copyFuryTime(run, state.checkpoint);
     paid = { ...save, run };
@@ -120,35 +116,28 @@ function clearedStops(state: FuryState, died: boolean) {
   return earnedStanding(state.checkpoint) ? state.stop : 0;
 }
 
-/**
- * Bank a death, clear or record against the checkpoint this run played. Daily runs
- * share lifetime stats but never replace the endless checkpoint.
- */
+/** Bank a death, clear or record only against the checkpoint this run played. */
 export function bankFuryRun(
   save: FurySave,
   state: FuryState,
-  daily: string | null,
   died: boolean,
   replacing?: FuryReplacement,
   parked?: Checkpoint,
 ): FurySave {
   if (
-    !daily &&
     !holdsFuryCheckpoint(save.run, entryReceipt(state), replacing, died, parked)
   )
     return save;
   if (state.phase === 'demolition')
-    return died ? save : bankDemolition(save, state, daily);
+    return died ? save : bankDemolition(save, state);
   const banked = bankFuryProgress(
     save,
     state.tally,
     state.checkpoint.tally,
     clearedStops(state, died),
-    daily,
   );
   const runs = save.runs + (died ? 1 : 0);
   const feats = [...new Set([...save.feats, ...state.feats])];
-  if (daily) return { ...banked, runs, feats };
   const run = died
     ? retryCheckpoint(state.checkpoint)
     : checkpointOf(state, 'next');
@@ -159,13 +148,11 @@ export function bankFuryRun(
 export function bankFuryTime(
   save: FurySave,
   state: FuryState,
-  daily: string | null,
   replacing?: FuryReplacement,
   parked?: Checkpoint,
 ) {
   const { run } = save;
-  if (daily || !run || state.phase === 'travel' || !('live' in state.watch))
-    return save;
+  if (!run || state.phase === 'travel' || !('live' in state.watch)) return save;
   if (replacing?.stop === state.stop && !state.checkpoint.tries) return save;
   if (!holdsFuryCheckpoint(run, state.checkpoint, undefined, false, parked))
     return save;
@@ -181,7 +168,7 @@ function latestDaily(a: FurySave['daily'], b: FurySave['daily']) {
   return a.day > b.day ? a : b;
 }
 
-/** Keep local earnings after a failed write if the other tab only changed settings or played Daily. */
+/** Merge local earnings with settings and legacy records while the checkpoint still matches. */
 export function recoverFurySave(
   before: FurySave,
   held: FurySave,

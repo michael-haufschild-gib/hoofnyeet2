@@ -119,15 +119,20 @@ test('a full disk during a death keeps Again playable across a peer mute and the
   await other.close();
   await again.click();
   await runPlaying(page);
-  expect((await furyState(page)).checkpoint.tries).toBe(3);
+  const retry = await furyState(page);
+  expect(retry.checkpoint.tries).toBe(3);
+  expect(specialCharge(retry)).toBe(0);
+  expect(retry.meter.rage).toBe(0);
   await seekTick(page, 4500);
   await expect(again).toBeVisible();
-  expect(JSON.parse((await storedFury(page)) ?? '{}')).toMatchObject({
-    data: {
-      music: false,
-      run: { stop: 4, tries: 4, tally: { carriedKicks: 14 } },
-    },
+  const current = await storedFury(page);
+  const saved = decodeSave(FURY_SAVE, () => current);
+  expect(saved.from).toBe('current');
+  expect(saved.value).toMatchObject({
+    music: false,
+    run: { stop: 4, tries: 4, tally: { deaths: 2, hits: 6, forfeitedAt: 6 } },
   });
+  expect(saved.value.run?.tally).not.toHaveProperty('carriedKicks');
 });
 
 test('a ten-kick v11 bank in another tab becomes a full grin on Continue and keeps its fill through pause', async ({

@@ -116,3 +116,33 @@ void test('losing the context during play keeps stamped input and Again running 
   assert.equal(host.audio.device.state, 'closed');
   assert.equal(context.started.length, voices);
 });
+
+void test('Start Over stores a paused attempt before its next load and a pagehide during that load cannot store it twice', async () => {
+  const r = rig();
+  const reasons: string[] = [];
+  const run = r.host.start(
+    game([], {
+      groups: () => [],
+      settle: (save, state, why) => {
+        reasons.push(why);
+        return { ...save, best: state.tick };
+      },
+    }),
+    O,
+  );
+  await settled(run);
+  play(r.platform, 60, r.platform.frames.ms + 1000);
+  const tick = run.log().end;
+  assert.equal(tick, 120);
+  run.pause();
+  assert.deepEqual(reasons, []);
+  run.restart(O);
+  assert.equal(run.status.get().kind, 'loading');
+  r.platform.emit('pagehide');
+  assert.deepEqual(reasons, ['quit']);
+  assert.equal(
+    r.platform.kv.stored.get('kiln:metronome:save'),
+    '{"version":2,"data":{"best":120,"plays":0}}',
+  );
+  r.host.dispose();
+});

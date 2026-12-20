@@ -196,7 +196,14 @@ function restart(s: HostState): HostStep {
     reasons: [],
     failure: null,
   };
-  return [again, [WAKE, { type: 'flow', event: 'again' }]];
+  // A manual restart abandons a live attempt. A death or failure already banked it.
+  const flow: HostEffect = { type: 'flow', event: 'again' };
+  return [
+    again,
+    s.phase === 'running'
+      ? [WAKE, { type: 'settle', why: 'quit' }, FLUSH, flow]
+      : [WAKE, flow],
+  ];
 }
 
 /** Commands of the run and its player. */

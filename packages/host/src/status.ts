@@ -65,7 +65,8 @@ export interface Run<G extends GameTypes> {
   /**
    * Again: the run starts over at `o` (the same level), devices and
    * presenters kept; call it in a gesture's handler, as audio resumes
-   * inside it. A replay refuses options other than its log's.
+   * inside it. An abandoned live attempt banks 'quit' before loading.
+   * A replay refuses options other than its log's.
    */
   restart(o: G['options']): void;
   /** The current level as an InputLog; throws before the first level. */

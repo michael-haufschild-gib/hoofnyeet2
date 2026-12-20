@@ -1,6 +1,7 @@
 import { bankedAttack } from '../specials/bank';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { Show } from '../show';
+import { powerStrokes } from '../scenery/strokes';
 import type { Windmill } from '../scenery/windmill';
 import { BlackCat } from './clap';
 import { Harrow } from './harrow';
@@ -40,6 +41,7 @@ function drive(s: FuryState, events: readonly FuryEvent[]) {
 /** The Farm's first wheel and first smile each belong to this visit. All timing comes from play. */
 export class Harvest {
   private readonly wheel;
+  private readonly cues;
   private readonly cat;
   private readonly smile;
   private readonly speed;
@@ -48,6 +50,7 @@ export class Harvest {
   constructor(show: Show, mill: Windmill) {
     const { art, stage } = show;
     this.wheel = new Harrow(art, mill);
+    this.cues = show.cues;
     this.cat = new BlackCat(art);
     this.smile = new HollywoodSmile(art);
     this.speed = new SpeedTrap(art, mill);
@@ -67,16 +70,19 @@ export class Harvest {
     show.cues.play('axle');
   }
 
-  private hoof(show: Show, time: number, ev: FuryEvent) {
+  /** The first snag starts at the actual victim. A third pulls the cow free. */
+  strike(side: Side, x: number, time: number) {
+    this.side = side;
+    if (this.wheel.turnBy(time, side, x)) this.cues.play('yanked');
+  }
+
+  private hoof(time: number, ev: FuryEvent) {
     if (ev.type === 'kill' && ev.cause === 'kick' && ev.actor === 'sheep')
       this.smile.show(time, ev.side, ev.x);
     if (ev.type !== 'kick') return;
     this.smile.hit(time);
     this.speed.fire(time);
-    if (ev.d <= 0) return;
-    this.side = ev.side;
-    if (this.wheel.turnBy(time, ev.side, ev.d * ev.side))
-      show.cues.play('yanked');
+    if (ev.d > 0) this.strike(ev.side, ev.d * ev.side, time);
   }
 
   /** The receipt comes after the kicks. Refunds keep the sails intact. */
@@ -88,7 +94,8 @@ export class Harvest {
         move.atHit === s.tally.lastSpecial?.atHit,
         busier(s, events),
       );
-    for (const ev of events) this.hoof(show, s.time, ev);
+    for (const ev of events) this.hoof(s.time, ev);
+    if (!this.wheel.released) powerStrokes(this, s.time, events);
     if (!this.wheel.released) this.letGo(show, s, events);
     if (s.wave === 1) this.speed.land(s.time);
   }

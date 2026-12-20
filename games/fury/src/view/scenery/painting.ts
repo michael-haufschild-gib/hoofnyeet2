@@ -4,10 +4,12 @@ import type { RidgeFrame } from './showground/ridge';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
 import { realmArt, type RealmId } from '../../sim/content/realms';
+import { specialCharge } from '../../sim/combat/charge';
+import { SPECIAL_COST } from '../../sim/types/special';
 import type { ActorId } from '../../sim/content/roster';
 import type { Venue } from '../../sim/content/venues';
 import { CIRCUIT } from '../../sim/content/worlds';
-import type { FuryState, Side } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../controls/layout';
 import { SunkenFlume } from '../flume/depth';
@@ -30,6 +32,7 @@ import { FarmWinds } from './sky';
 import { ClockTower } from './tower';
 import { Vents } from './vents/vents';
 import { Waterworks } from './water';
+import { powerStrokes } from './strokes';
 import { Windmill } from './windmill';
 
 function props(level: number, art: FuryArt) {
@@ -215,6 +218,23 @@ export class Painting {
     this.racket?.fit(width, ground, lane);
   }
 
+  /** Keep simultaneous legs separate from the strikes of an ongoing act. */
+  read(s: FuryState, events: readonly FuryEvent[]) {
+    if (!events.length || this.mill) return;
+    powerStrokes(this, s.time, events);
+    for (const ev of events) {
+      if (ev.type !== 'kick' || ev.d <= 0) continue;
+      if (!this.wrecked && holdsBank(s)) this.wreck();
+      this.kick(ev.side);
+    }
+  }
+
+  /** Even the first blow can advance the machine it breaks. */
+  strike(side: Side) {
+    if (!this.wrecked) this.wreck();
+    this.kick(side);
+  }
+
   /** A leg that connects at both ends of the screen still moves the set only once. */
   kick(side: Side) {
     this.works?.kick(this.time, side);
@@ -245,7 +265,11 @@ export class Painting {
     }
     if (s.phase === 'clear') this.tide?.lastWash(s.time - s.since);
     if (this.wrecked || !(this.racket || this.main.responsive)) return;
-    if (!stageDamage(s)) return;
+    if (stageDamage(s)) this.wreck();
+  }
+
+  private wreck() {
+    if (!(this.racket || this.main.responsive)) return;
     this.wrecked = true;
     this.racket?.wreck(this.time);
     this.main.responsive?.wreck(this.time);
@@ -305,7 +329,16 @@ export class Painting {
   }
 }
 
+// The first connection that fills or carries the bank in wave two can start the wreck.
+function holdsBank(s: FuryState) {
+  return (
+    s.phase === 'wave' && s.wave === 1 && specialCharge(s) === SPECIAL_COST
+  );
+}
+
 function stageDamage(s: FuryState) {
+  // Only redeemed performances enter this stop's bill, including a guard save.
+  if (s.meter.scored?.length) return true;
   const then = s.checkpoint.tally;
   if (s.tally.lastSpecial?.atHit !== then.lastSpecial?.atHit) return true;
   if (s.tally.bosses > then.bosses) return true;

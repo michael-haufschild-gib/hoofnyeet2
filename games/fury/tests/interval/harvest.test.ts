@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { commandShow } from '../../src/sim/types/command';
+import { fireSpecial } from '../../src/sim/combat/special';
 import type { FuryAction } from '../../src/sim/def';
 import { Litter } from '../../src/view/arena/litter';
 import { Flyby } from '../../src/view/arena/flyby';
@@ -187,4 +189,21 @@ void test('leaving the Farm in mid flight retires both borrowed props and every 
   assert.equal(hand.destroyed, true);
   assert.equal(stage.decor.getChildByLabel('runaway mill'), null);
   mill.view.destroy({ children: true, context: true });
+});
+
+void test('four victims of the same POWER stomp wind the farm once and leave the hen on the axle', async (t) => {
+  const { s, mill, step, sounds } = await farm(t);
+  fireSpecial(s, 0, { code: 'LLRR.LLR', side: -1 });
+  const impact = commandShow('LLRR.LLR').ticks - 1;
+  for (let tick = 1; tick < impact; tick++) step();
+  assert.equal(mill.driven, false);
+  const before = mill.rotor.rotation;
+  for (let i = 0; i < 4; i++) marchingSheep(s, s.time, -1).wait = true;
+  const hit = step();
+  assert.equal(hit.filter((e) => e.type === 'hit' && e.footwork).length, 4);
+  assert.equal(mill.driven, true);
+  for (let i = 0; i < 70; i++) step();
+  assert.ok(Math.abs(mill.rotor.rotation - before + Math.PI / 2) < 1e-5);
+  assert.equal(mill.rotor.parent, mill.axle);
+  assert.deepEqual(sounds, []);
 });

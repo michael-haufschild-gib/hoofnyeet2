@@ -244,16 +244,15 @@ export class FurySession {
     this.show.halftime.read(s, events);
     this.show.front.read(s, events);
     if (events.length) this.harvest?.read(this.show, s, events);
+    this.stage.scenery.live?.read(s, events);
     for (const ev of events) this.direct(s, ev, events);
   }
 
   private direct(s: FuryState, ev: FuryEvent, events: readonly FuryEvent[]) {
     const show = this.show;
     // A free swing during recovery can grade GOOD even when it caught nothing.
-    if (ev.type === 'kick' && ev.d > 0) {
-      this.stage.scenery.live?.kick(ev.side);
+    if (ev.type === 'kick' && ev.d > 0)
       this.ward?.measure(ev, s.time, this.stage.world);
-    }
     this.specials.cue(show, ev, s.step);
     show.pony.outfit.cue(s, ev);
     if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);

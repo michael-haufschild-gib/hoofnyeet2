@@ -17,10 +17,10 @@ import type { FuryEvent, FuryState } from '../sim/types/types';
 import { SUN_LAP, SUN_NOTICES } from './arena/doom';
 import { stageDeath } from './deaths';
 import { stealBench } from './tribunal/stolen';
-import { seatJudges } from './gear/judges';
+import { courtCall, seatJudges } from './gear/judges';
 import { junkShower } from './gear/loot';
 import { stageMend, stageProc } from './gear/procs';
-import { rankVerdict, streakTitle } from '../content/quips';
+import { streakTitle } from '../content/quips';
 import { nuclearOpening, SUPERS } from '../sim/combat/supers';
 import { toScreen, type Show } from './show';
 import { stageTrick } from './trick-show';
@@ -122,7 +122,7 @@ const RANK_COLORS: Record<Of<'rank'>['grade'], number> = {
 };
 
 function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
-  const verdict = rankVerdict(s, ev.grade);
+  const { verdict, rich } = courtCall(s, ev.grade);
   const coins = coinAmount(s, ev.coins);
   if (ev.points) show.hud.purse.add(ev);
   const share = ev.points ? ' +' + ev.points / 1000 + 'K' : '';
@@ -146,7 +146,7 @@ function onRank(show: Show, s: FuryState, ev: Of<'rank'>) {
     show.cues.play('boss-cheer');
   });
   show.extras.after(KNOCKOUT_TIME, () => {
-    seatJudges(show, ev.grade);
+    seatJudges(show, ev.grade, rich);
     if (ev.grade === 'S') junkShower(show);
   });
   if (ev.hat === null) return;

@@ -2,6 +2,7 @@ import { Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { Rank } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { luckyCoin } from '../controls/fair';
 import { stuntProp } from '../gear/acts';
 import { costumePath } from '../players/program';
 import { Magistrate, scoreCard } from './outfit';
@@ -122,6 +123,7 @@ class Throne {
 export class RoyalFlush {
   readonly view = new Container({ label: 'chamber' });
   private readonly grade: Rank;
+  private readonly spill: boolean;
   private readonly admiral: Magistrate;
   private readonly whiskers: Sprite;
   private readonly toilet: Throne;
@@ -130,8 +132,15 @@ export class RoyalFlush {
   private readonly brow = { x: 2, y: -53 };
   private readonly spot = { x: 0, y: 0 };
 
-  constructor(art: FuryArt, grade: Rank, third: string, word: string) {
+  constructor(
+    art: FuryArt,
+    grade: Rank,
+    third: string,
+    word: string,
+    dirty: boolean,
+  ) {
     this.grade = grade;
+    this.spill = grade === 'C' || grade === 'S' || dirty;
     this.admiral = new Magistrate(art, 'general', third);
     this.whiskers = stuntProp(
       art,
@@ -141,7 +150,7 @@ export class RoyalFlush {
       64,
       'whiskers',
     );
-    this.toilet = new Throne(art, word);
+    this.toilet = new Throne(art, dirty ? 'DIRTY\nMONEY' : word);
     this.view.addChild(this.toilet.view, this.admiral.view, this.pile);
     const page = costumePath('objection');
     // The flush is painted as a single swoosh. Follow its curve to leave the jet behind.
@@ -166,13 +175,16 @@ export class RoyalFlush {
       gem.position.set(2, -31);
       gem.scale.set(0.49);
       gem.rotation = -0.12;
+    } else if (dirty) {
+      const coin = this.pile.addChild(luckyCoin());
+      coin.label = 'dirty money';
+      coin.position.set(2, -33);
     }
   }
 
   /** The general's grin lasts right up to the moment of contact. @hot */
   pose(t: number) {
-    const spill = this.grade === 'C' || this.grade === 'S';
-    const soaked = spill && t >= LAND;
+    const soaked = this.spill && t >= LAND;
     const shock = soaked
       ? Math.sin(ease.linear((t - LAND) / 0.23) * Math.PI)
       : 0;
@@ -190,7 +202,7 @@ export class RoyalFlush {
     this.whiskers.position.set(-17, proud ? -22 : -20);
     this.whiskers.rotation =
       0.09 * Math.sin(32 * t) + 0.31 * grunt - 0.57 * shock;
-    this.pour(t, spill);
+    this.pour(t, this.spill);
   }
 
   /** Put the palm on the lever for its entire downward stroke. */

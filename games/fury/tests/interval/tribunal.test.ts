@@ -5,6 +5,7 @@ import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import type { Rank } from '../../src/sim/types/types';
 import { gradeLevel } from '../../src/sim/gear/rank';
 import { createFury } from '../../src/sim/sim';
+import { GADGETS, PERK_IDS } from '../../src/sim/types/perk-ids';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { Banner } from '../../src/view/banner';
@@ -18,7 +19,7 @@ import { directShow } from '../../src/view/showrunner';
 import { letteringCanvas, posterLines } from '../support/lettering';
 import { standsLayout } from '../controls/stand-fixture';
 
-function panel(t: TestContext, rank: Rank, scheduled = false) {
+function panel(t: TestContext, rank?: Rank, scheduled = false) {
   const layer = new Litter().view;
   const extras = new Acts(layer);
   const back = new Litter().view;
@@ -61,12 +62,12 @@ function panel(t: TestContext, rank: Rank, scheduled = false) {
     cell.destroy(true);
     art.dispose();
   });
-  if (scheduled) {
+  if (scheduled && rank) {
     const s = createFury({ seed: 11 });
     s.phase = 'clear';
     directShow(show, s, { type: 'rank', grade: rank, coins: 15, hat: null });
     directShow(show, s, { type: 'phase', phase: 'clear' });
-  } else seatJudges(show, rank);
+  } else if (rank) seatJudges(show, rank);
   return { layer, extras, cues, joint, stage, show, back };
 }
 
@@ -109,6 +110,43 @@ void test('resetting before the breakup cancels the entire delayed victory and i
   assert.deepEqual(cues, []);
   assert.equal(layer.children.length, 0);
   assert.equal(back.children.length, 0);
+});
+
+void test('a 100K finish pins dirty money to the Admiral without delaying the B verdict on a small phone', (t) => {
+  letteringCanvas(t);
+  const { show, stage, extras, joint, layer } = panel(t);
+  const perks = [...PERK_IDS, ...GADGETS, ...GADGETS];
+  const s = createFury({ seed: 11, perks });
+  s.stop = 84;
+  s.phase = 'clear';
+  s.checkpoint.tally.coins = 99980;
+  s.tally.coins = 99980;
+  s.tally.whiffs = 12;
+  gradeLevel(s);
+  for (const ev of s.events) if (ev.type === 'rank') directShow(show, s, ev);
+  for (const layout of [stage.layout, standsLayout(568, 320)]) {
+    show.banner.update(s, layout, 0.1);
+    const lines = posterLines(show.banner.view.children);
+    assert.deepEqual(
+      lines.map((line) => line.text.replaceAll('\n', ' ')),
+      ['RANK B', '100K COIN CLUB! • 20 FOR STYLE'],
+    );
+    for (const line of lines)
+      assert.ok(line.width <= layout.sky.right - layout.sky.left + 0.01);
+  }
+  extras.update(1.25 + 1.22);
+  const label = joint('toilet').getChildByLabel('score', true);
+  assert.equal(label && 'text' in label && label.text, 'DIRTY\nMONEY');
+  const coin = joint('dirty money');
+  const pile = joint('meringue');
+  assert.equal(coin.parent, pile);
+  const start = pile.x;
+  extras.update(0.38);
+  assert.equal(pile.visible, true);
+  assert.ok(pile.x < start - 25);
+  extras.update(0.57);
+  assert.equal(coin.destroyed, true);
+  assert.equal(layer.children.length, 0);
 });
 
 void test('the wigged panel keeps every grade on its own raised paddles through a rotation', (t) => {

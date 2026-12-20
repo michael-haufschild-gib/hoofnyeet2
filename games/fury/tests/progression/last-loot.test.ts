@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFury, choosePerk, rerollPerks } from '../../src/sim/sim';
 import { nextBribe } from '../../src/sim/gear/loot';
+import { gradeLevel } from '../../src/sim/gear/rank';
+import { directShow } from '../../src/view/showrunner';
 import {
   GADGETS,
   PERK_IDS,
   type PerkId,
   perkLevel,
 } from '../../src/sim/types/perk-ids';
+import { announcerStage } from '../support/announcer';
 import { stepOnce } from '../support/fury-bot';
 
 function remaining(...unclaimed: PerkId[]) {
@@ -29,6 +32,67 @@ function clear(stop: number, perks: PerkId[], seed = 1000) {
   s.tally.coins = 40950;
   return s;
 }
+
+function verdict(before: number, earned: number, left: PerkId[] = []) {
+  const seed = 11;
+  const resume = createFury({ seed, perks: remaining(...left) }).checkpoint;
+  resume.stop = 85;
+  resume.tally.coins = before;
+  resume.tally.hurts = 4;
+  resume.tally.recent = ['LLRR.LL'];
+  const s = createFury({ seed, resume });
+  s.phase = 'clear';
+  s.tally.coins += earned;
+  s.tally.whiffs += 30;
+  const call = () => {
+    const { show, cards } = announcerStage();
+    gradeLevel(s);
+    const rank = s.events.find((ev) => ev.type === 'rank');
+    assert.equal(rank?.grade, 'B');
+    directShow(show, s, rank);
+    assert.equal(cards.length, 1);
+    return cards[0]?.sub;
+  };
+  return { s, call };
+}
+
+void test('the sold-out shop salutes each new 10K balance including the final grade payment once', () => {
+  const club = '100K COIN CLUB! • 20 FOR STYLE';
+  const crossing = verdict(99980, 0, ['tailwind']);
+  assert.equal(crossing.call(), club);
+  assert.equal(crossing.s.tally.coins, 100000);
+  assert.equal(verdict(98000, 2200).call(), club);
+  assert.equal(verdict(108000, 2000).call(), '110K COIN CLUB! • 20 FOR STYLE');
+  const regular = 'NO BRUISES. NO ALIBI. • 20 FOR STYLE';
+  assert.equal(verdict(99979, 0).call(), regular);
+  assert.equal(verdict(100000, 300).call(), regular);
+  assert.equal(verdict(99980, 0, ['vows']).call(), regular);
+});
+
+void test('overtime judges rotate through this fight’s scoring moves using their book numbers', () => {
+  const paid = verdict(40000, 80);
+  paid.s.meter.scored = ['LLRR.RR', 'LRRL.LRL'];
+  assert.equal(paid.call(), 'POWER #09. GUILTY! • 20 FOR STYLE');
+  const next = verdict(40100, 80);
+  next.s.stop++;
+  next.s.meter.scored = ['LLRR.RR', 'LRRL.LRL'];
+  assert.equal(next.call(), 'POWER #02. BAN IT. • 20 FOR STYLE');
+});
+
+void test('a previous POWER receipt leaves the judges free to salute this fight’s tricks and perfects', () => {
+  const tricks = verdict(40000, 80);
+  tricks.s.tally.hurts++;
+  tricks.s.checkpoint.tally.tricks = 100;
+  tricks.s.tally.tricks = 103;
+  assert.equal(tricks.call(), '3 TRICKS. SHOW-OFF. • 20 FOR STYLE');
+  const kicks = verdict(40000, 80);
+  kicks.s.tally.hurts++;
+  kicks.s.checkpoint.tally.hits = 70;
+  kicks.s.checkpoint.tally.perfects = 60;
+  kicks.s.tally.hits = 90;
+  kicks.s.tally.perfects = 67;
+  assert.equal(kicks.call(), '7 PERFECT KICKS! • 20 FOR STYLE');
+});
 
 void test('a single remaining ticket costs no coins even across twelve bribes and still banks the last perk', () => {
   const s = clear(55, remaining('vows'));

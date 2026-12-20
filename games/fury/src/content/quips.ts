@@ -19,6 +19,22 @@ export function rankVerdict(s: FuryState, grade: Rank) {
     : 'Untouched. Judges on glue.';
 }
 
+const RULINGS = ['Guilty!', 'Ban it.', 'Encore!', 'Obscene.', 'No parole.'];
+
+/** A paid page from this fight, or the feat that got the jury's attention. */
+export function overtimeVerdict(s: FuryState, page: number) {
+  if (page > 0) {
+    const ruling = RULINGS[s.stop % RULINGS.length];
+    return 'Power #' + String(page).padStart(2, '0') + '. ' + ruling;
+  }
+  const from = s.checkpoint.tally;
+  if (s.tally.hurts === from.hurts) return 'No bruises. No alibi.';
+  const tricks = s.tally.tricks - from.tricks;
+  if (tricks > 1) return tricks + ' tricks. Show-off.';
+  const perfects = s.tally.perfects - from.perfects;
+  return perfects > 1 ? perfects + ' perfect kicks!' : undefined;
+}
+
 const STREAKS: readonly (readonly [number, string])[] = [
   [10, 'HOOFICIDE'],
   [25, 'YEET STREET'],

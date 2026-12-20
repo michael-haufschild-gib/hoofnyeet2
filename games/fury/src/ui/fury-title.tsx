@@ -1,5 +1,8 @@
 import { MenuButton } from './paper/button';
-import { useEffect, useState } from 'react';
+import { blankFury } from '../sim/fresh';
+import { SUPERS } from '../sim/types/auto';
+import { specialCharge } from '../sim/combat/charge';
+import { useEffect, useMemo, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import type { Host } from '../../../../packages/host/src/index';
 import type { FuryAudio } from '../audio/audio';
@@ -56,7 +59,42 @@ interface TitleProps {
   onToggle: (part: 'music' | 'effects', unlock: boolean) => void;
 }
 
+/** Both numbers follow the same checkpoint rules as Keep kicking, including Head Start. */
+function ReturningBill({ run }: { run: NonNullable<FurySave['run']> }) {
+  const s = useMemo(() => blankFury({ seed: run.seed, resume: run }), [run]);
+  const venue = venueAt(s.route, s.stop);
+  const count = s.tally.kills;
+  const charge = specialCharge(s);
+  const { armed, weapon, meter } = s.meter;
+  const auto = armed
+    ? SUPERS.find((item) => item.id === weapon)?.name
+    : Math.floor(meter * 100) + '%';
+  return (
+    <p className="fury-pitch">
+      <span className="fury-next-stop">
+        Next stop <b>{venue.title}</b>
+      </span>
+      <span className="fury-indictment">
+        {count ? (
+          <>
+            {count.toLocaleString('en-US')} {count === 1 ? 'count' : 'counts'}{' '}
+            of hoofslaughter
+          </>
+        ) : (
+          'No witnesses. Yet.'
+        )}
+      </span>
+      <br />
+      <b>SPECIAL</b>{' '}
+      {charge === SPECIAL_COST ? 'full' : charge + '/' + SPECIAL_COST}
+      {' · '}
+      <b>AUTO</b> {auto}
+    </p>
+  );
+}
+
 interface PlayProps {
+  run: FurySave['run'];
   level: number | null;
   daily: number | null;
   onPlay: (mode: FuryMode) => void;
@@ -67,7 +105,7 @@ function selectedMode(level: number | null, menu: Menu = null) {
   return level === null ? 'fresh' : 'continue';
 }
 
-function PlayButtons({ level, daily, onPlay }: PlayProps) {
+function PlayButtons({ run, level, daily, onPlay }: PlayProps) {
   const resume = level !== null;
   return (
     <div className="fury-start">
@@ -110,11 +148,15 @@ function PlayButtons({ level, daily, onPlay }: PlayProps) {
           </span>
         </MenuButton>
       </div>
-      <p className="fury-pitch">
-        <b>HOOF</b> left. <b>YEET</b> right. Kick on the beat.
-        <br />
-        Land {SPECIAL_COST} kicks to charge <b>SPECIAL</b>.
-      </p>
+      {resume && run ? (
+        <ReturningBill run={run} />
+      ) : (
+        <p className="fury-pitch">
+          <b>HOOF</b> left. <b>YEET</b> right. Kick on the beat.
+          <br />
+          Land {SPECIAL_COST} kicks to charge <b>SPECIAL</b>.
+        </p>
+      )}
     </div>
   );
 }
@@ -135,7 +177,7 @@ function TitleFooter({
         stats={[
           { label: 'Best', value: save.best },
           { label: 'Combo', value: save.bestCombo },
-          { label: 'Level', value: save.bestWorlds + 1 },
+          { label: 'Best level', value: save.bestWorlds + 1 },
           { label: 'Bodies', value: save.kills },
         ]}
       />
@@ -150,7 +192,11 @@ function TitleFooter({
           effects={playback.effects}
           onToggle={onToggle}
         />
-        <MenuButton aria-haspopup="dialog" onClick={() => show('sheet')}>
+        <MenuButton
+          className="fury-rap"
+          aria-haspopup="dialog"
+          onClick={() => show('sheet')}
+        >
           <TitleGlyph name="rap" />
           <span>
             Rap sheet{' '}
@@ -220,9 +266,12 @@ export function FuryTitle({
       <section className="fury-title">
         <div className="fury-screening">
           <TitleHead />
-          <PlayButtons level={level} daily={daily} onPlay={start} />
+          <PlayButtons run={run} level={level} daily={daily} onPlay={start} />
           {run && level !== null && (
-            <FuryPostcard venue={venueAt(standardRoute(), run.stop)} />
+            <FuryPostcard
+              key={run.stop}
+              venue={venueAt(standardRoute(), run.stop)}
+            />
           )}
           <TitleFilm
             frames={frames}

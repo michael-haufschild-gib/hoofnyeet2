@@ -221,10 +221,18 @@ export function FuryFeats({ earned, onClose }: SheetProps) {
 /** A postcard from wherever the run in progress has got to. */
 export function FuryPostcard({ venue }: { venue: Venue }) {
   const realm = venue.id;
+  const [landscape, painted] = useState(false);
+  const [cast, arrived] = useState(false);
   return (
-    <figure className="fury-postcard">
+    <figure
+      className="fury-postcard"
+      data-ready={landscape && cast ? true : undefined}
+    >
       <img
         className="fury-postcard-view"
+        loading="lazy"
+        fetchPriority="low"
+        onLoad={() => painted(true)}
         src={'/arcade/cards/' + realm + '.webp'}
         alt=""
         width={420}
@@ -232,6 +240,9 @@ export function FuryPostcard({ venue }: { venue: Venue }) {
       />
       <img
         className="fury-postcard-guests"
+        loading="lazy"
+        fetchPriority="low"
+        onLoad={() => arrived(true)}
         src={'/arcade/post/' + realm + '.webp'}
         alt=""
         width={672}

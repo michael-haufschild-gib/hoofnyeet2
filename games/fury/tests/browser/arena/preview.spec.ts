@@ -1,8 +1,10 @@
 import { test, type Page } from '@playwright/test';
 import { hashSeed } from '../../../../../packages/core/src/index';
+import { defaultFurySave } from '../../../src/save/save';
 import { createFury } from '../../../src/sim/sim';
 import {
   expect,
+  openSavedTitle,
   furyState,
   prepare,
   runPlaying,
@@ -94,4 +96,147 @@ test('a data-saving title waits for Play before requesting any Farm opening file
   expect(opening).toEqual([]);
   await startRun(page);
   expect(opening.sort()).toEqual([SKY, PONY, FARM]);
+});
+
+test('a portrait return names the booked venue, unspent kicks and real AUTO floor before rotating into the postcard', async ({
+  page,
+  context,
+}) => {
+  const run = {
+    ...createFury({ seed: 48, perks: ['rocket'] }).checkpoint,
+    stop: 4,
+    tally: {
+      ...CHECKPOINT.tally,
+      hits: 67,
+      kills: 46,
+      bosses: 4,
+      lastSpecial: { atHit: 60, uses: 3 },
+    },
+    auto: 0.25,
+  };
+  await page.setViewportSize({ width: 320, height: 568 });
+  await prepare(context, { boot: { hold: true } });
+  const pictures: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/arcade\/(cards|post)\/moon\.webp$/.test(path)) pictures.push(path);
+  });
+  await openSavedTitle(page, {
+    ...defaultFurySave(),
+    tutorialDone: true,
+    run,
+    bestWorlds: 23,
+  });
+  const pitch = page.locator('.fury-pitch');
+  await expect(pitch).toContainText('Cheese Moon');
+  await expect(pitch).toContainText('SPECIAL 7/20');
+  await expect(pitch).toContainText('AUTO 50%');
+  await expect(pitch).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Best level', { exact: true })).toBeVisible();
+  expect(pictures).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const poster = page.locator('.fury-postcard');
+  await expect(poster).toBeVisible();
+  await expect(poster).toContainText('Cheese Moon');
+  await expect(pitch).toContainText('46 counts of hoofslaughter');
+  expect(pictures.sort()).toEqual([
+    '/arcade/cards/moon.webp',
+    '/arcade/post/moon.webp',
+  ]);
+  await page.getByRole('button', { name: /Keep kicking.*level 5/ }).click();
+  await runPlaying(page);
+  expect((await furyState(page)).meter.meter).toBe(0.5);
+});
+
+test('a missing cast keeps the venue legible and both banks intact through a failed launch and retry', async ({
+  page,
+  context,
+}) => {
+  const run = {
+    ...CHECKPOINT,
+    auto: { weapon: 'sun' as const, copy: false },
+    tally: { ...CHECKPOINT.tally, hits: 37, kills: 32, bosses: 4 },
+  };
+  await prepare(context, { boot: { hold: true } });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const cast = '**/arcade/post/moon.webp*';
+  await page.route(cast, (route) => route.abort());
+  await openSavedTitle(page, { ...defaultFurySave(), tutorialDone: true, run });
+  const pitch = page.locator('.fury-pitch');
+  await expect(pitch).toContainText('SPECIAL full');
+  await expect(pitch).toContainText('AUTO THE SUN');
+  await expect(pitch.getByText('Cheese Moon', { exact: false })).toBeVisible();
+  await expect(page.locator('.fury-postcard')).not.toBeVisible();
+  await page.getByRole('button', { name: /Keep kicking.*level 5/ }).click();
+  // The cast is optional on the postcard, required for the brawl.
+  const tryAgain = page.getByRole('button', { name: 'Try again' });
+  await expect(tryAgain).toBeVisible();
+  await page.unroute(cast);
+  await tryAgain.click();
+  await runPlaying(page);
+  const state = await furyState(page);
+  expect(state.stop).toBe(4);
+  expect(state.tally.hits).toBe(37);
+  expect(state.meter).toMatchObject({
+    armed: true,
+    weapon: 'sun',
+  });
+});
+
+test('a long career keeps every title figure on one line above thumb controls on short screens', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, { boot: { hold: true } });
+  await page.clock.setFixedTime(new Date('2040-06-10T14:30:00Z'));
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openSavedTitle(page, {
+    ...defaultFurySave(),
+    tutorialDone: true,
+    run: CHECKPOINT,
+    best: 275321840,
+    bestCombo: 1375,
+    bestWorlds: 119,
+    kills: 927542,
+    daily: { day: '2040-06-10', score: 438036 },
+  });
+  const records = page.locator('.fury-title .fury-records');
+  await expect(records.locator('dd')).toHaveText([
+    '275,321,840',
+    '1,375',
+    '120',
+    '927,542',
+  ]);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [568, 320],
+    [520, 320],
+    [620, 354],
+    [667, 375],
+    [768, 395],
+    [320, 480],
+    [430, 435],
+    [901, 540],
+    [1024, 600],
+    [1280, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const overflow = await records.locator('dt,dd').evaluateAll((items) =>
+      items
+        .filter((item) => {
+          const line = parseFloat(getComputedStyle(item).lineHeight);
+          const parent = item.parentElement;
+          return (
+            item.clientHeight > line + 1 ||
+            item.scrollWidth > item.clientWidth + 1 ||
+            (parent && parent.scrollWidth > parent.clientWidth + 1)
+          );
+        })
+        .map((item) => item.textContent),
+    );
+    expect(overflow, width + '×' + height).toEqual([]);
+    await expect(page.getByRole('button', { name: 'Moves' })).toBeInViewport({
+      ratio: 1,
+    });
+  }
 });

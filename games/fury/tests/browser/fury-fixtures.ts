@@ -336,8 +336,8 @@ export const FIFTH_LEVEL: Checkpoint = {
   },
 };
 
-/** Continue from the current envelope so an earned receipt never passes through v1 migration. */
-export async function continueSaved(page: Page, save: FurySave, tick: number) {
+/** Visit the title with the current envelope, keeping earned receipts out of v1 migration. */
+export async function openSavedTitle(page: Page, save: FurySave) {
   await page
     .context()
     .addInitScript(([key, text]) => localStorage.setItem(key, text), [
@@ -345,6 +345,11 @@ export async function continueSaved(page: Page, save: FurySave, tick: number) {
       encodeSave(FURY_SAVE, save),
     ] as const);
   await page.goto('/');
+}
+
+/** Continue the saved checkpoint and hold the fight on its requested frame. */
+export async function continueSaved(page: Page, save: FurySave, tick: number) {
+  await openSavedTitle(page, save);
   await startRun(page, 'Keep kicking');
   await seekTick(page, tick);
 }

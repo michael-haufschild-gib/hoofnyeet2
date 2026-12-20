@@ -234,3 +234,21 @@
     display: none;
   }
 }
+
+.fury-postcard:not([data-ready]) {
+  visibility: hidden;
+}
+
+.fury-indictment {
+  display: none;
+}
+
+@media (min-width: 901px) and (min-height: 521px) and (orientation: landscape) {
+  .fury-screening:has(.fury-postcard[data-ready]) .fury-indictment {
+    display: inline;
+  }
+
+  .fury-screening:has(.fury-postcard[data-ready]) .fury-next-stop {
+    display: none;
+  }
+}

@@ -273,49 +273,52 @@ void test('a Bellows can lead a real volley on a spare beat but stays put when t
   }
 });
 
-void test('seed 2 reaches a real Toe Tag Alps volley and a kicked glove bursts its live round before the boss', () => {
-  const seed = 2;
-  const resume = { ...createFury({ seed }).checkpoint, stop: 15 };
-  const s = createFury({ seed, resume });
-  // Perfect finishes pull the glove into a trick before its owner shoots.
-  // Alternating at eight taps per second keeps the actual volley live.
-  const out: FuryEvent[] = [];
-  while (s.phase !== 'boss' && s.phase !== 'dead' && s.time < 50) {
-    out.push(...stepOnce(s));
-    if (s.step % 15 === 0) tapFury(s, s.step % 30 === 0 ? 1 : -1);
-  }
-  const pop = out.find((ev) => ev.type === 'stage' && ev.action === 'pop');
-  if (!pop || pop.type !== 'stage') assert.fail('no shot popped');
-  const volley = out.find((ev) => ev.type === 'shot' && ev.uid === pop.uid);
-  const glove = out.find((ev) => ev.type === 'kill' && ev.uid === pop.source);
-  const kill = out.find((ev) => ev.type === 'kill' && ev.uid === pop.uid);
-  if (
-    !volley ||
-    !glove ||
-    !kill ||
-    glove.type !== 'kill' ||
-    kill.type !== 'kill'
-  )
-    assert.fail('missing owner, glove or shot');
-  assert.ok(out.indexOf(volley) < out.indexOf(pop));
-  assert.equal(glove.actor, 'gloveYeti');
-  assert.equal(glove.cause, 'kick');
-  assert.equal(kill.kind, 'shot');
-  assert.equal(kill.cause, 'drive');
-  assert.equal(kill.chain, 2);
-  assert.equal(s.phase, 'boss');
+for (const [seed, finish] of [
+  [2, 'kick'],
+  [8, 'trick'],
+] as const)
+  void test(`seed ${seed} pops a live Alps round with the kicked glove and earns a faster ${finish} route to the boss`, () => {
+    const resume = { ...createFury({ seed }).checkpoint, stop: 15 };
+    const s = createFury({ seed, resume });
+    // Alternating at eight taps per second keeps the volley live. A perfect
+    // route reaches the boss sooner with either direct or trick finishes.
+    const out: FuryEvent[] = [];
+    while (s.phase !== 'boss' && s.phase !== 'dead' && s.time < 50) {
+      out.push(...stepOnce(s));
+      if (s.step % 15 === 0) tapFury(s, s.step % 30 === 0 ? 1 : -1);
+    }
+    const pop = out.find((ev) => ev.type === 'stage' && ev.action === 'pop');
+    if (!pop || pop.type !== 'stage') assert.fail('no shot popped');
+    const volley = out.find((ev) => ev.type === 'shot' && ev.uid === pop.uid);
+    const glove = out.find((ev) => ev.type === 'kill' && ev.uid === pop.source);
+    const kill = out.find((ev) => ev.type === 'kill' && ev.uid === pop.uid);
+    if (
+      !volley ||
+      !glove ||
+      !kill ||
+      glove.type !== 'kill' ||
+      kill.type !== 'kill'
+    )
+      assert.fail('missing owner, glove or shot');
+    assert.ok(out.indexOf(volley) < out.indexOf(pop));
+    assert.equal(glove.actor, 'gloveYeti');
+    assert.equal(glove.cause, 'kick');
+    assert.equal(kill.kind, 'shot');
+    assert.equal(kill.cause, 'drive');
+    assert.equal(kill.chain, 2);
+    assert.equal(s.phase, 'boss');
 
-  const fast = createFury({ seed, resume });
-  const quick = playFury(fast, (game) => game.phase === 'boss', 50);
-  assert.equal(fast.phase, 'boss');
-  assert.ok(fast.step < s.step);
-  assert.ok(
-    quick.some(
-      (e) =>
-        e.type === 'kill' && e.actor === 'gloveYeti' && e.cause === 'trick',
-    ),
-  );
-});
+    const fast = createFury({ seed, resume });
+    const quick = playFury(fast, (game) => game.phase === 'boss', 50);
+    assert.equal(fast.phase, 'boss');
+    assert.ok(fast.step < s.step);
+    assert.ok(
+      quick.some(
+        (e) =>
+          e.type === 'kill' && e.actor === 'gloveYeti' && e.cause === finish,
+      ),
+    );
+  });
 
 void test('a daily seeded visit and its checkpoint replay book the same painting and cast after leaving a gust stage', () => {
   const seed = hashSeed('fury-daily:2026-12-18');

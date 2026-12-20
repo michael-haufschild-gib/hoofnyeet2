@@ -88,6 +88,8 @@ export interface Enemy extends Note {
   x: number;
   y: number;
   d: number;
+  /** The start of the last step. A second impact can replace its path mid-step. */
+  previousD?: number;
   /** Slide from an earlier position after a knockback. */
   shove: { from: number; at: number } | null;
   /** Thrower: sim time of its next shot. Boss: of its next action. */

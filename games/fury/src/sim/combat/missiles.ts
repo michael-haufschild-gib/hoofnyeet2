@@ -120,12 +120,12 @@ function finish(s: FuryState, m: Missile) {
   });
 }
 
-/**
- * True when a body that flew from `from` to `to` this step met an attacker,
- * which was itself a step further out when the step began.
- */
+// A shove can run alongside a drive. A second hit needs a second crossing.
+// Only a fresh arrival still needs its approach speed for the entry step.
 function met(e: Enemy, from: number, to: number) {
-  return e.d > from - e.v * STEP && e.d <= to;
+  if (e.d > to) return false;
+  if (e.previousD === undefined) return e.d > from - e.v * STEP;
+  return e.previousD > from;
 }
 
 function crossed(s: FuryState, m: Missile) {

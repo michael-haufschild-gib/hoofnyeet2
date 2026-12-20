@@ -280,6 +280,7 @@ function land(e: Enemy, time: number, to: number) {
  * clock, a flip that has come down lands, a finished slide is forgotten.
  */
 export function placeEnemy(e: Enemy, time: number) {
+  if (time > e.born) e.previousD = e.d;
   if (e.wait && time > e.at && e.path.type === 'march') e.at = time;
   sampleEnemy(e, time, e);
   const path = e.path;

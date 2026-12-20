@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 68,
+    "rules": 69,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 68,
-      "from": 67,
-      "reason": "Keep practiced power moves in time with the title or current song and preserve earned gold through split chords.",
+      "rules": 69,
+      "from": 68,
+      "reason": "Pay a bowling hit only on a real crossing, including when a shove changes the target's path. Preserve a return hit when the target overtakes the drive.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 67,
+        "baselineRules": 68,
         "rows": 72,
         "outside": []
       }
@@ -80,25 +80,25 @@
   "end": 2503,
   "checks": [
     [0, "6cd8489c15208cbc", "061634c8ff8c2d5c"],
-    [120, "a7619dda3effb62c", "dcd1783927c3660a"],
-    [240, "e888fe1cb9db0b3c", "61dc3f737396aa54"],
-    [360, "7de94a2cd2300c5c", "945a9c38cc35499c"],
-    [480, "b442fca6291ef748", "6ec6f1609ae9d424"],
-    [600, "d519415b69c55f6c", "97c48557f442e542"],
-    [720, "c140f9827f5cca78", "dd406e7c93663c7c"],
-    [840, "ce54e6577a36e43c", "288133a3e183703a"],
-    [960, "f6dd2f1f97e158fe", "df1eb9b06ee8c204"],
-    [1080, "79beeb514880a1c8", "c4388ca2d867208c"],
-    [1200, "42544d1ebf7499f8", "dfba265b893bc934"],
-    [1320, "3f4a15a154ece498", "960e859b6c9d0868"],
-    [1440, "b00a8b8c2c89105c", "fea7765e172ff798"],
+    [120, "ae316d6b586e75ec", "dcd1783927c3660a"],
+    [240, "366152a600a9741c", "61dc3f737396aa54"],
+    [360, "f2e5e464716d14cc", "945a9c38cc35499c"],
+    [480, "0d5d3b70584ef804", "6ec6f1609ae9d424"],
+    [600, "539142c23dec1344", "97c48557f442e542"],
+    [720, "16595c43ccf163d6", "dd406e7c93663c7c"],
+    [840, "c52410a3327c7574", "288133a3e183703a"],
+    [960, "49c5a05d0e9ad504", "df1eb9b06ee8c204"],
+    [1080, "4ae7c3141e66eafc", "c4388ca2d867208c"],
+    [1200, "1259c4732a2ad7dc", "dfba265b893bc934"],
+    [1320, "d56e4d782eb3b944", "960e859b6c9d0868"],
+    [1440, "484873895a9db2ec", "fea7765e172ff798"],
     [1560, "738cabea069628a8", "35393f07cd44dbd6"],
-    [1680, "bd13244783dbebca", "c0e5a9f4def2d72c"],
-    [1800, "66cbee49decd4316", "62b1bed1ab91ca6e"],
-    [1920, "bd49b34642244388", "41ef638175886f2e"],
-    [2040, "8c477ca3a8d854ec", "8d9dab30c3d84284"],
-    [2160, "084a7bcf6f139894", "54e2f66da8a69776"],
-    [2280, "b5a62ec9f4572514", "55d81a90501f1794"],
-    [2400, "f1462703ed3972c6", "ea762c6ac845b008"]
+    [1680, "f1523bda16dab068", "c0e5a9f4def2d72c"],
+    [1800, "0807c56bc39a0ad0", "62b1bed1ab91ca6e"],
+    [1920, "bd2f074fd3b28ff6", "41ef638175886f2e"],
+    [2040, "e6c08634a09f48bc", "8d9dab30c3d84284"],
+    [2160, "6619d32cb285dc9c", "54e2f66da8a69776"],
+    [2280, "c0270aa5071293da", "55d81a90501f1794"],
+    [2400, "3c80d36c6870ed9c", "ea762c6ac845b008"]
   ]
 }

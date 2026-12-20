@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { definePass } from '../../render/src/index.ts';
 import { Rectangle, Texture, TextureSource } from 'pixi.js';
-import { bake } from '../src/index.ts';
+import { bake, type BakeHost } from '../src/index.ts';
 import { RecordingRenderer, TestGpuScope, TestPasses } from './support/gpu.ts';
 
 /** A recolour pass in the shape of Fury's pony palette: a coat and a mane colour. */
@@ -71,6 +71,24 @@ void test('bake draws again once per swap of the picture source, after a restore
     [2, [true, true], [true]],
   );
   assert.equal(host.renderer.drawn[0]?.texture?.source.label, 'resident');
+});
+
+void test('a baked sprite rebuilds discarded batch instructions on target restore and reuses the new batch on source swap', () => {
+  const src = picture();
+  const scope = new TestGpuScope();
+  const rebuilds: boolean[] = [];
+  const renderer: BakeHost['renderer'] = {
+    render({ container }) {
+      container.enableRenderGroup();
+      rebuilds.push(container.renderGroup.structureDidChange);
+      container.renderGroup.structureDidChange = false;
+    },
+  };
+  bake({ renderer, passes: new TestPasses() }, scope, src, PALETTE);
+  scope.restore();
+  src.source = new TextureSource({ width: 46, height: 30, label: 'resident' });
+  assert.deepEqual(rebuilds, [true, true, false]);
+  scope.dispose();
 });
 
 void test('a bake made while the renderer cannot draw waits for the restore to draw its target, then draws as any other', () => {

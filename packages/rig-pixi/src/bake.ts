@@ -4,11 +4,12 @@
  * filter every frame.
  */
 
-import type {
-  GpuScope,
-  PassHandle,
-  PassRegistry,
-  PassUniforms,
+import {
+  type GpuScope,
+  type PassHandle,
+  type PassRegistry,
+  type PassUniforms,
+  rebuildGroups,
 } from '@kiln/render';
 import {
   type ExtractUniformObject,
@@ -60,7 +61,11 @@ export function bake<U extends PassUniforms, P extends string>(
     w: src.width,
     h: src.height,
     label,
-    redraw: draw,
+    redraw: (target) => {
+      // Detached sprites miss the stage rebuild on renderer replacement.
+      rebuildGroups(sprite);
+      draw(target);
+    },
   });
   const follow = () => {
     if (src.source !== drawnFrom) draw(target);

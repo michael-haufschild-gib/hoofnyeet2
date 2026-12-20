@@ -4,7 +4,10 @@ import {
   type AssetLoader,
   LOAD_POLICY,
 } from '../../../../packages/assets/src/index';
-import type { RenderHost } from '../../../../packages/render/src/index';
+import type {
+  GpuScope,
+  RenderHost,
+} from '../../../../packages/render/src/index';
 import {
   expect,
   furyState,
@@ -13,7 +16,7 @@ import {
   seekTick,
   startRun,
 } from './fury-fixtures';
-import { turnPhone } from './fury-probes';
+import { sprayStrip, turnPhone } from './fury-probes';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
 
@@ -91,6 +94,57 @@ test('a fight restored onto a new canvas resumes in place and fills the screen a
   });
   expect((await furyState(page)).step).toBe(342);
   expect(errors).toEqual([]);
+});
+
+test('reusing the last blood spray on a replacement canvas paints the clean strip with the same sprites', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, {
+    save: { tutorialDone: true, runs: 3 },
+    boot: { hold: true, seed: 11 },
+  });
+  await page.goto('/');
+  await startRun(page);
+  const floor = await page.evaluateHandle(() => {
+    const devices = Object(Reflect.get(Object(window.__kiln?.run), 'd'));
+    const host: RenderHost = Reflect.get(devices, 'render');
+    type Spray = {
+      container: RenderHost['stage'];
+      target: ReturnType<GpuScope['target']>;
+      clear: boolean;
+    };
+    let paint: Spray | undefined;
+    host.renderer.runners.prerender.add({
+      prerender({ container, target, clear }: Spray) {
+        if (target?.source?.label === 'gore:stains' && !clear)
+          paint = { container, target, clear };
+      },
+    });
+    // Changing the number of visible stamps would mask a stale Pixi batch.
+    return () => {
+      const mark = paint?.container.children.find((child) => child.visible);
+      if (!paint || !mark) throw new Error('No blood reached the strip');
+      const { target } = paint;
+      const { renderer } = host;
+      const ink = () =>
+        renderer.extract
+          .pixels(target)
+          .pixels.some((v, i) => i % 4 === 3 && v > 0);
+      const washed = !ink();
+      mark.position.set(target.width / 2, target.height / 2);
+      renderer.render(paint);
+      return { washed, painted: ink() };
+    };
+  });
+  await sprayStrip(page);
+  const replaced = await replaceCanvas(page);
+  expect(await floor.evaluate((redraw) => redraw())).toEqual({
+    washed: true,
+    painted: true,
+  });
+  await floor.dispose();
+  await replaced.dispose();
 });
 
 /** What Fury's loader retains vs the bytes the host charges for pictures between frames. */

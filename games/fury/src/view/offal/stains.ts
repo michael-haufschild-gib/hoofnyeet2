@@ -1,5 +1,8 @@
 import { Container, type RenderTexture, Sprite, type Texture } from 'pixi.js';
-import type { GpuScope } from '../../../../../packages/render/src/index';
+import {
+  type GpuScope,
+  rebuildGroups,
+} from '../../../../../packages/render/src/index';
 import type { BakeHost } from '../../../../../packages/rig-pixi/src/index';
 
 /** Half the width of the stained ground strip, in world units. */
@@ -30,7 +33,11 @@ export class StainStrip {
       w: STRIP * 2 * DENSITY,
       h: 150 * DENSITY,
       label: 'gore:stains',
-      redraw: (target) => this.scrub(target),
+      redraw: (target) => {
+        // Same-size sprays reuse a detached batch outside the stage rebuild.
+        rebuildGroups(this.marks);
+        this.scrub(target);
+      },
     });
     this.view = new Sprite(this.target);
     this.view.position.set(-STRIP, -14);

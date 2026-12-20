@@ -26,6 +26,8 @@
  *   render side of its plan, and drops a quality tier when the GPU line
  *   stays over. Between large passes, reclaimLargeTargets releases excess
  *   idle render targets and reports how many bytes remain for reuse.
+ * - rebuildGroups: call from a target's redraw on detached sprite trees
+ *   that the stage does not reach when a renderer is replaced.
  * - Tiers: RenderHost.govern feeds @kiln/core#createGovernor; a tier costs
  *   resolution first (0.85×, 0.7×, then 1 CSS px), then passes (each
  *   pass's mode), then particles (TIER_PARTICLES, which each presenter
@@ -71,7 +73,7 @@ export {
 } from './labels.ts';
 export { type LayerOptions, type Layers } from './layers.ts';
 export { unitQuad, warmMesh } from './meshes.ts';
-export { reclaimLargeTargets } from './meter.ts';
+export { rebuildGroups, reclaimLargeTargets } from './meter.ts';
 export {
   FADE_SHARE,
   ParticleField,

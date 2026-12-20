@@ -159,12 +159,18 @@ void test('a full spray spills in order into bounded draws and releases every re
 });
 
 void test('restoration clears pending blood without undoing travel and a new realm scrubs and recentres the strip', async (t) => {
-  const { gore, restore, colors, counts } = await floor(t);
+  const { gore, restore, roots, colors, counts } = await floor(t);
   gore.slide(17);
   gore.stain(0, 12, 1, 1);
   gore.stains.flush();
   gore.stain(0, 12, 2, 1);
+  const marks = [...roots].find((root) => root.children.length > 0);
+  if (!marks) throw new Error('No stamp batch');
+  // The previous spray left a clean batch that the new renderer cannot use.
+  marks.enableRenderGroup();
+  marks.renderGroup.structureDidChange = false;
   restore();
+  assert.equal(marks.renderGroup.structureDidChange, true);
   gore.stains.flush();
   assert.equal(gore.stains.view.x, -917);
   assert.deepEqual(counts(), [2, 6, 1]);

@@ -11,8 +11,7 @@ import {
   startRun,
   watch,
 } from './fury-fixtures';
-import { perfectBot, recordFury } from '../support/fury-bot';
-import { noteRenderers } from './fury-probes';
+import { noteRenderers, sprayStrip } from './fury-probes';
 
 /**
  * Pixi's collector (GCSystem: 60 s idle, checked every 30 s on the host's
@@ -187,17 +186,10 @@ test('a kill leaves the same pixels as single stamps and frees both floor views 
   context,
 }) => {
   await context.addInitScript(observeStains);
-  const hit = recordFury({ seed: 11 }, perfectBot, (s) => s.tally.kills >= 3);
   await prepare(context, { save: RETURNING, boot: { hold: true, seed: 11 } });
   await page.goto('/');
   await startRun(page);
-  await seekTick(
-    page,
-    hit.end + 120,
-    hit.inputs.flatMap(([tick, action]) =>
-      action === 'L' || action === 'R' ? [[tick, action]] : [],
-    ),
-  );
+  await sprayStrip(page);
   const result = await page.evaluate(() => {
     const repaint = Reflect.get(window, '__repaint') as () => {
       marks: number;

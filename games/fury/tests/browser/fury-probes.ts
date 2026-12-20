@@ -3,7 +3,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Layout } from '../../src/view/stage';
-import { callFury, expect, furyState } from './fury-fixtures';
+import { perfectBot, recordFury } from '../support/fury-bot';
+import { callFury, expect, furyState, seekTick } from './fury-fixtures';
+
+/** Land three blows on seed 11 and let the last spray settle into the floor texture. */
+export async function sprayStrip(page: Page) {
+  const hit = recordFury({ seed: 11 }, perfectBot, (s) => s.tally.kills >= 3);
+  await seekTick(
+    page,
+    hit.end + 120,
+    hit.inputs.flatMap(([tick, action]) =>
+      action === 'L' || action === 'R' ? [[tick, action]] : [],
+    ),
+  );
+}
 
 /** Keeps each renderer on window.__renderers through Pixi's devtools hook. */
 export async function noteRenderers(context: BrowserContext) {

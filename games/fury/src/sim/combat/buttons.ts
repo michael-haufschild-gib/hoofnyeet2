@@ -1,11 +1,17 @@
 import {
   CHORD_TICKS,
+  FOOTWORK,
   intermediateSpecial,
   powerHolds,
   stampFootwork,
   type FootFigure,
 } from '../footwork';
-import type { FootPress, FootPad } from '../types/footwork';
+import {
+  powerAvailable,
+  powerCount,
+  type FootPress,
+  type FootPad,
+} from '../types/footwork';
 import type { SoloPress } from '../types/special';
 import type { FuryState, Side } from '../types/types';
 import { nextSpecial, oppositionLeft, specialReady } from './charge';
@@ -36,6 +42,9 @@ function reserve(
 ): SoloPress {
   const atHit = s.tally.hits;
   if (piece && !s.meter.special && oppositionLeft(s)) {
+    // A recognised but unearned score must never fall through to ordinary SPECIAL.
+    if (FOOTWORK.indexOf(piece) >= powerCount(s.seed, s.stop))
+      return { kind: 'miss', untilTick };
     const mark = { code: piece.code, side: piece.side };
     if (commandResting(s, mark)) return { kind: 'switch', untilTick, mark };
     return { kind: 'command', atHit, untilTick, mark };
@@ -67,14 +76,15 @@ function issue(s: FuryState, button: Button, edge: FootPress) {
     intermediateSpecial(s.footwork, powerHolds(s.footwork, s.step))
   )
     return;
+  claim(s, button === 'S' ? s.step : s.step + CHORD_TICKS, piece);
+}
+
+function claim(s: FuryState, untilTick: number, piece?: FootFigure) {
+  // A kick between two presses on the same tick may have earned the last tooth.
   const previous = s.meter.solo;
   if (previous && (previous.kind !== 'miss' || previous.untilTick !== s.step))
     return;
-  s.meter.solo = reserve(
-    s,
-    button === 'S' ? s.step : s.step + CHORD_TICKS,
-    piece,
-  );
+  s.meter.solo = reserve(s, untilTick, piece);
 }
 
 /** Only a real S down reserves the bank. A cancel or SP releases it without payment. */
@@ -86,6 +96,11 @@ export function takeButton(s: FuryState, button: Button) {
   }
   if (button === 'sUp') {
     if (s.meter.solo) s.meter.solo.untilTick = s.step;
+    return;
+  }
+  if (!powerAvailable(s.stop)) {
+    // No chord can claim SPECIAL on the original three-button layout.
+    if (button === 'sDown' || button === 'S') claim(s, s.step);
     return;
   }
   const tick = s.step;

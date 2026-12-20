@@ -8,7 +8,7 @@ import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { STEP, STRIKE } from '../../src/sim/tuning';
 import type { FootCode } from '../../src/sim/types/footwork';
 import type { FuryEvent, FuryState, Side } from '../../src/sim/types/types';
-import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
 
 function until(s: FuryState, tick: number) {
   while (s.step < tick && s.phase !== 'dead') playButtons(s);
@@ -21,7 +21,7 @@ function pads(key: string): FootPad {
 
 // Leave the last press to the test. Even S-first overlaps must not release a plain special.
 function prepare(code: FootCode, reverse = false, id: SpecialId = 'quake') {
-  const s = chargedWave();
+  const s = lessonWave(code === 'LLRR.LLR' ? 26 : 197);
   s.tally.drawnSpecial = id;
   s.grid.beat = 1 / 3;
   marchingSheep(s, 10, -1);
@@ -205,7 +205,7 @@ void test('the last guarded tick can pay once without inventing a damaging comma
   const saved = playButtons(s);
   assert.deepEqual(
     saved.filter((e) => e.type === 'footwork'),
-    [{ type: 'footwork', code: 'LLRR.LLR', side: -1, points: 1500 }],
+    [{ type: 'footwork', code: 'LLRR.LLR', side: -1, points: 39000 }],
   );
   assert.equal(saved.find((e) => e.type === 'bonk')?.guarded, 'saved');
   assert.equal(saved.filter((e) => e.type === 'hit').length, 0);

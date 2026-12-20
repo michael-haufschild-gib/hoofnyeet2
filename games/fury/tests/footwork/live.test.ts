@@ -13,15 +13,16 @@ import { commandShow } from '../../src/sim/types/command';
 import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { furySim } from '../../src/sim/def';
 import { checkpointOf } from '../../src/sim/fresh';
+import { leadToFinal } from '../lessons/player';
 import { STEP } from '../../src/sim/tuning';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
-import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
 
-const award = { type: 'footwork', code: 'LRRL.RR', side: -1, points: 1000 };
+const award = { type: 'footwork', code: 'LRRL.RR', side: -1, points: 46000 };
 const badge = { code: 'LRRL.RR', side: -1 };
 
 function stage() {
-  const s = chargedWave();
+  const s = lessonWave();
   s.grid.beat = 1 / 3;
   marchingSheep(s, 8, 1);
   return s;
@@ -150,7 +151,7 @@ void test('a command canceled by the last enemy falling to a detonation produces
 void test('a version nine carry credit survives a command until the ordinary special spends it once', () => {
   const text = JSON.stringify({
     version: 9,
-    data: { run: { stop: 4, tally: { hits: 4 } } },
+    data: { run: { stop: 45, tally: { hits: 4 } } },
   });
   const saved = decodeSave(FURY_SAVE, () => text);
   assert.equal(saved.from, 'migrated');
@@ -172,7 +173,7 @@ void test('a version nine carry credit survives a command until the ordinary spe
   assert.equal(specialReady(s), true);
   assert.equal(s.tally.hits, 8);
   marchingSheep(s, s.time, -1);
-  assert.deepEqual(paid(playButtons(s, 'S')), [{ ...award, points: 5000 }]);
+  assert.deepEqual(paid(playButtons(s, 'S')), [award]);
   assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(s.tally.carriedKicks, 12);
   assert.equal(specialCharge(s), SPECIAL_COST);
@@ -198,7 +199,7 @@ void test('a queued leg contributes only its physical press, while raw taps stil
 });
 
 void test('a command that starts in the last wave crosses the boss announcement with its original tempo', () => {
-  const s = chargedWave();
+  const s = lessonWave();
   s.wave = 1;
   s.grid.beat = 0.5;
   marchingSheep(s, 40 * STEP, 1);
@@ -262,15 +263,24 @@ void test('an extra kick before a terminal S rejects the mistaken phrase without
   assert.equal(specialReady(s), true);
 });
 
-function lateShow(stop = 30) {
-  const s = chargedWave();
+function lateShow(stop = 45) {
+  const s = lessonWave();
   s.stop = stop;
   s.grid.beat = 1 / 3;
   marchingSheep(s, 15, 1);
-  phrase(s);
-  marchingSheep(s, s.time, 1);
-  assert.equal(paid(playButtons(s, 'S'))[0]?.code, 'LRRL.RR');
-  const end = s.step + commandShow('LRRL.RR').ticks + 120;
+  const code = stop < 45 ? 'LLRR.LL' : 'LRRL.RR';
+  leadToFinal(s, code);
+  const start = s.step + 1;
+  const first = commandShow(code).strikes[0];
+  if (!first) assert.fail('Missing contact');
+  if (first.tick > 0) {
+    playButtons(s, 'S');
+    until(s, start + first.tick - 1);
+  }
+  marchingSheep(s, s.time, -1);
+  const hit = first.tick > 0 ? playButtons(s) : playButtons(s, 'S');
+  assert.equal(paid(hit)[0]?.code, code);
+  const end = start + commandShow(code).ticks + 120;
   return { s, end };
 }
 

@@ -1,4 +1,5 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
+import { draws } from '../draws';
 import { STEP } from '../tuning';
 
 /** Stable family identifiers for the printed command catalogue. */
@@ -50,9 +51,37 @@ export const RECENT_COMMANDS = 49;
 /** After the hundredth stop, a fan can take the extra blow from a heavy charge. */
 export const FAN_STOP = 100;
 
-/** Paid performances the current audience remembers. At least six of fifty are always fresh. */
-export function crowdSpan(stop: number) {
-  return Math.min(44, Math.max(0, Math.floor((stop - 38) * 0.6)));
+const POWER_STOP = 19;
+
+/** The first lesson arrives between the nineteenth and twentieth fights. */
+export function powerAvailable(stop: number) {
+  return stop >= POWER_STOP;
+}
+
+/** Number of consecutive entries earned in the printed book.
+ * Only the run seed sets the gaps. A reroll, death or different fight never moves a lesson.
+ */
+export function powerCount(seed: number, stop: number) {
+  if (!powerAvailable(stop)) return 0;
+  const total = FOOT_STARTS.length * FOOT_ENDS.length;
+  if (stop >= POWER_STOP + 5 * (total - 1)) return total;
+  const lessons = draws(seed, 'power-post');
+  let due = POWER_STOP;
+  let earned = 1;
+  while (earned < total) {
+    due += 2 + Math.floor(lessons() * 4);
+    if (due > stop) break;
+    earned++;
+  }
+  return earned;
+}
+
+/** A smaller touring book leaves at least one third of its acts fresh, up to six. */
+export function crowdSpan(stop: number, seed: number) {
+  if (stop < 40) return 0;
+  const count = powerCount(seed, stop);
+  const limit = count - Math.min(6, Math.ceil(count / 3));
+  return Math.min(limit, Math.floor((stop - 38) * 0.6));
 }
 
 /** Intervening receipts before end, excluding the move itself when it already paid. @hot */
@@ -69,6 +98,7 @@ export function encoreGap(
 /** How many paid repeats until this crowd stops shielding a full-strength pony. @hot */
 export function fanMail(
   s: DeepReadonly<{
+    seed: number;
     stop: number;
     pony: { hearts: number; maxHearts: number };
     tally: { recent?: FootCode[] };
@@ -78,7 +108,7 @@ export function fanMail(
   const recent = s.tally.recent;
   if (s.stop < FAN_STOP || hearts <= 2 || hearts < maxHearts || !recent)
     return 0;
-  const span = crowdSpan(s.stop);
+  const span = crowdSpan(s.stop, s.seed);
   for (let back = 1; back <= 3; back++) {
     const end = recent.length - back;
     if (end < 0) break;

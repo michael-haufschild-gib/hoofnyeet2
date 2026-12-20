@@ -9,7 +9,7 @@ import { ManualClock } from '../../../../packages/testkit/src/index';
 import { furySim, type FuryAction } from '../../src/sim/def';
 import type { FuryEvent } from '../../src/sim/types/types';
 import { STEP } from '../../src/sim/tuning';
-import { chargedWave, marchingSheep } from '../combat/entrants';
+import { lessonWave, marchingSheep } from '../combat/entrants';
 import { replayFury } from '../support/golden';
 
 const boot: [number, FuryAction][] = [
@@ -29,7 +29,10 @@ const boot: [number, FuryAction][] = [
 function perform(hz: number) {
   const clock = new ManualClock(1000);
   const incoming: FuryEvent[] = [];
-  const options = { seed: 11 };
+  const options = {
+    seed: 11,
+    resume: { ...furySim.create({ seed: 11 }, []).checkpoint, stop: 27 },
+  };
   const state = furySim.create(options, incoming);
   const log = new InputLogRecorder<FuryAction, typeof options>(
     furySim,
@@ -67,7 +70,7 @@ void test('a stamped Boot of Justice with an S-first overlap replays identically
 });
 
 void test('a cancel stamped on the first resumed tick prevents a paused gold S firing during a late frame', () => {
-  const state = chargedWave();
+  const state = lessonWave(20);
   marchingSheep(state, 3, -1);
   const clock = new ManualClock(1000);
   const runner = new Runner(furySim, state, { clock, stall: 'play-on' });

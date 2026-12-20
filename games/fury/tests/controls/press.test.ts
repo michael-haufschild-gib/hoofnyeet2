@@ -9,7 +9,7 @@ import { FuryArt } from '../../src/view/art';
 import { CastView } from '../../src/view/cast';
 import { Pads } from '../../src/view/pads';
 import { fitLayout } from '../../src/view/stage';
-import { chargedWave, marchingSheep } from '../combat/entrants';
+import { lessonWave, marchingSheep } from '../combat/entrants';
 import { letteringCanvas } from '../support/lettering';
 
 function keyboard(t: TestContext) {
@@ -33,7 +33,7 @@ function keyboard(t: TestContext) {
     dpr: 2,
     safe: { top: 0, right: 0, bottom: 0, left: 0 },
   });
-  const s = chargedWave();
+  const s = lessonWave(20);
   const clock = new ManualClock(1000);
   const runner = new Runner(furySim, s, { clock, stall: 'play-on' });
   const launches: number[] = [];

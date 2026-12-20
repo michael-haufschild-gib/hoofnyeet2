@@ -17,7 +17,8 @@ export const FURY_STOPS = [8, 11, 12, 24, 35, 36, 48];
 export const FURY_BOTS = {
   doubleThumb: () => doubleThumbBot,
   perfect: () => perfectBot,
-  special: footworkBot,
+  special: () => footworkBot('mercenary'),
+  boot: () => footworkBot('boot'),
   reroll: () => rerollBot,
   sloppy: (bot) => sloppyBot(bot.seed),
   whiff: (bot) => whiffBot(bot.seed),
@@ -53,6 +54,11 @@ export function furyRecipes(checkpointsFile) {
       name: 'special-777',
       bot: { name: 'special', until: 3 },
       options: { seed: 777 },
+    },
+    {
+      name: 'boot-stop48',
+      bot: { name: 'boot', until: 49 },
+      options: resume(48),
     },
     perfect('perfect-11-l4', { seed: 11 }, 4),
     ...[11, 2024, 90210].map((seed) =>

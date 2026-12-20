@@ -179,7 +179,7 @@ void test('Candy keeps rolling through an empty POWER launch then takes the firs
   const plug = painting.view.getChildByLabel('muffled bleat', true);
   if (!plug) throw new Error('Missing doughnut');
   const s = chargedWave();
-  s.stop = 1;
+  s.stop = 25;
   s.grid.beat = 1 / 3;
   marchingSheep(s, 8, 1);
   painting.fit(320, 348, 218);

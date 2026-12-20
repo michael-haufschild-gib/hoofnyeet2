@@ -208,9 +208,12 @@ void test('a display drawing every eighth tick lands the same drive, counterweig
   }
 });
 
-void test('the learned right command ends the fight 207 ticks sooner and keeps the feed pin attached through the last held hoof', (t) => {
+void test('a Combine exhibition at level 43 with the learned right command ends 204 ticks sooner and keeps the feed pin attached through the last held hoof', (t) => {
   const { floor, cast, s, host, advance } = machine(t);
   const ordinaryFight = machine(t);
+  // The apron only stars on opening night. Rehearse that drive under a late ticket.
+  s.stop = 42;
+  ordinaryFight.s.stop = s.stop;
   const start = s.step;
   for (const [tick, key] of [
     [110, 'R'],
@@ -223,7 +226,7 @@ void test('the learned right command ends the fight 207 ticks sooner and keeps t
     advance(1, key);
   }
   assert.equal(s.meter.special?.footwork?.code, 'LLRR.RR');
-  advance(576);
+  advance(492);
   assert.equal(s.phase, 'boss');
   const actor = cast.headliner(host.uid);
   if (!actor) throw new Error('Missing mill before finish');
@@ -231,7 +234,7 @@ void test('the learned right command ends the fight 207 ticks sooner and keeps t
   const pin = findPerformer(floor, 'feed pin');
   advance(1);
   assert.equal(s.phase, 'clear');
-  assert.equal(s.step - start, 755);
+  assert.equal(s.step - start, 671);
   assert.equal(s.enemies.includes(host), false);
   for (let tick = 0; tick < 5; tick++) {
     assert.equal(cast.blows.held(host.uid), true);
@@ -240,7 +243,7 @@ void test('the learned right command ends the fight 207 ticks sooner and keeps t
     assert.ok(Math.hypot(nip.x - hub.x, nip.y - hub.y) < 0.01);
     advance(1);
   }
-  ordinaryFight.advance(961);
+  ordinaryFight.advance(874);
   assert.equal(ordinaryFight.s.phase, 'boss');
   ordinaryFight.advance(1);
   assert.equal(ordinaryFight.s.phase, 'clear');

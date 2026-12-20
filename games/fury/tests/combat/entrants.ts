@@ -42,6 +42,13 @@ export function chargedWave(uses = 0, orbitalAt?: number) {
   return s;
 }
 
+/** Seed 11 gets the seventh score at 46 and the last at 197. */
+export function lessonWave(level = 46) {
+  const s = chargedWave();
+  s.stop = level - 1;
+  return s;
+}
+
 /** All the actions and cues from a single clock tick, in controller order. */
 export function playButtons(s: FuryState, ...input: FuryAction[]) {
   const events: FuryEvent[] = [];

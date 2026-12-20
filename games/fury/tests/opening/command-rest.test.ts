@@ -16,15 +16,23 @@ const first = 'LLRR.LL';
 const other = 'LRRL.RR';
 
 function crossing(ticks: number) {
-  const live = createFury({ seed });
+  const resume = { ...createFury({ seed }).checkpoint, stop: 43 };
+  const live = createFury({ seed, resume });
   playFury(live, (s) => s.phase === 'travel');
   assert.equal(live.phase, 'travel');
+  assert.ok(live.tally.hits >= 12);
+  live.tally.lastSpecial = { atHit: live.tally.hits - 12, uses: 1 };
   live.meter.resting = [
     { code: first, ticks },
     { code: other, ticks: COMMAND_REST_TICKS },
   ];
   live.tally.recent = [first, other, first];
-  const saved = bankFuryRun(defaultFurySave(), live, null, false);
+  const saved = bankFuryRun(
+    { ...defaultFurySave(), run: resume },
+    live,
+    null,
+    false,
+  );
   const data = encodeSave(FURY_SAVE, saved);
   const loaded = decodeSave(FURY_SAVE, () => data).value;
   playFury(live, (s) => s.phase === 'intro');

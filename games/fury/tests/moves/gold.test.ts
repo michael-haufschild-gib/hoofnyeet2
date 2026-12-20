@@ -6,7 +6,7 @@ import { stageSpecial } from '../../src/view/specials/special-show';
 import { SPECIAL_COST } from '../../src/sim/types/special';
 import { STEP } from '../../src/sim/tuning';
 import { SpecialPad } from '../../src/view/controls/special-pad';
-import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { letteringCanvas, posterLines } from '../support/lettering';
 import { theatre } from '../support/theatre';
@@ -20,7 +20,7 @@ async function bank(t: TestContext) {
   const top = pad.view.children.at(-1);
   if (!top) throw new Error('Missing gold key');
   const phone = standsLayout(320, 568);
-  const s = chargedWave();
+  const s = lessonWave(197);
   s.grid.beat = 1 / 3;
   marchingSheep(s, 30, 1);
   const read = (layout = phone) => {

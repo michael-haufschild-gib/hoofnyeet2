@@ -8,7 +8,7 @@ import { STEP } from '../../src/sim/tuning';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import type { FuryState, FuryEvent } from '../../src/sim/types/types';
 import {
-  chargedWave,
+  lessonWave,
   checkBankedTap,
   marchingSheep,
   playButtons,
@@ -16,7 +16,7 @@ import {
 } from '../combat/entrants';
 
 function setup(hits = SPECIAL_COST) {
-  const s = chargedWave();
+  const s = lessonWave(197);
   s.tally.hits = hits;
   s.grid.beat = 1 / 3;
   marchingSheep(s, 30, 1);

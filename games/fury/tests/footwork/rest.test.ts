@@ -10,7 +10,7 @@ import { SPECIAL_COST } from '../../src/sim/types/special';
 import type { FuryState } from '../../src/sim/types/types';
 import { STEP } from '../../src/sim/tuning';
 import {
-  chargedWave,
+  lessonWave,
   marchingSheep,
   playButtons,
   checkBankedTap,
@@ -20,7 +20,7 @@ function until(s: FuryState, tick: number) {
   while (s.step < tick && s.phase !== 'dead') playButtons(s);
 }
 function stage(hits = SPECIAL_COST) {
-  const s = chargedWave();
+  const s = lessonWave();
   s.tally.hits = hits;
   s.grid.beat = 1 / 3;
   marchingSheep(s, 30, 1);
@@ -52,13 +52,12 @@ function launch(s: FuryState) {
 void test('a learned move on zero, partial and gold banks pays without spending the orbital or changing the next ordinary draw', () => {
   for (const bank of [0, 7, SPECIAL_COST]) {
     const s = stage(bank);
-    s.stop = 19;
     s.tally.drawnSpecial = 'orbital';
     s.tally.orbitalAt = 0;
     const events = launch(s);
     assert.deepEqual(
       events.filter((e) => e.type === 'footwork'),
-      [{ type: 'footwork', code: 'LRRL.RR', side: -1, points: 20000 }],
+      [{ type: 'footwork', code: 'LRRL.RR', side: -1, points: 46000 }],
     );
     assert.equal(s.tally.lastSpecial, undefined);
     assert.equal(s.tally.orbitalAt, 0);

@@ -1,5 +1,10 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
-import { crowdSpan, FAN_STOP, fanMail } from '../../sim/types/footwork';
+import {
+  crowdSpan,
+  FAN_STOP,
+  fanMail,
+  powerCount,
+} from '../../sim/types/footwork';
 import { bonusCoverTicks } from '../../sim/combat/special';
 import { FOOTWORK, type FootCode } from '../../sim/footwork';
 import { STEP } from '../../sim/tuning';
@@ -48,11 +53,13 @@ function coverTip(s: Paused, next: number) {
 
 /** Keep the printed order. A return to the paused page can use the same numbers as Practice. */
 export function coverGuide(s: Paused) {
-  const span = crowdSpan(s.stop);
+  const span = crowdSpan(s.stop, s.seed);
   if (!span || s.phase === 'travel' || s.phase === 'demolition') return;
   const recent = s.tally.recent?.slice(-span) ?? [];
   const last = FOOTWORK.findIndex((move) => move.code === recent.at(-1));
-  const rows = FOOTWORK.map(({ code }) => notice(s, code, recent));
+  const rows = FOOTWORK.slice(0, powerCount(s.seed, s.stop)).map(({ code }) =>
+    notice(s, code, recent),
+  );
   let next = rows.findIndex((row, i) => i > last && row.kind === 'fresh');
   if (next < 0) next = rows.findIndex((row) => row.kind === 'fresh');
   const tip = coverTip(s, next);

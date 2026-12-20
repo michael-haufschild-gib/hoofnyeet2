@@ -102,7 +102,7 @@ void test('the paused book opens after the last paid act, skipping repeats and r
   s.meter.resting = [{ code: 'LLRR.RR', ticks: 601 }];
   s.stop = 39;
   assert.equal(coverGuide(s), undefined);
-  s.stop = 103;
+  s.stop = 196;
   const before = structuredClone(s);
   const guide = coverGuide(s) ?? assert.fail('Missing crowd tip');
   assert.equal(guide.at, 2);
@@ -123,7 +123,7 @@ void test('the paused book opens after the last paid act, skipping repeats and r
 void test('freshness uses the last paid entries including duplicates, and one remaining tick still rests', () => {
   const s = chargedWave();
   s.stop = 103;
-  const span = crowdSpan(s.stop);
+  const span = crowdSpan(s.stop, s.seed);
   s.tally.recent = ['LLRR.LL'];
   for (let i = 0; i < span; i++) s.tally.recent.push('LRXRR.RX');
   assert.equal(coverGuide(s)?.at, 0);

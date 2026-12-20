@@ -21,12 +21,12 @@ import { specialCharge } from '../../src/sim/combat/charge';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { SPECIAL_COST } from '../../src/sim/types/special';
 import { practiceKey } from '../../src/ui/moves/rehearsal';
-import { chargedWave, marchingSheep } from '../combat/entrants';
+import { lessonWave, marchingSheep } from '../combat/entrants';
 
 function setup(host = 'localhost', day: string | null = null) {
   const kit = {};
   const keys = signal(FACTORY_KEYS);
-  const state = chargedWave();
+  const state = lessonWave(20);
   marchingSheep(state, 40, -1);
   state.tally.score = 1250;
   const original = {

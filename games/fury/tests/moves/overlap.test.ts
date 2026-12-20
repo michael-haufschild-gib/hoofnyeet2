@@ -23,6 +23,7 @@ function ending(hz: number, gapMs: number, offsetMs = 0, epochMs = 0) {
   const keys = new InputChords(FURY_CHORDS);
   const clock = new ManualClock(epochMs);
   const state = furySim.create({ seed: 11 }, []);
+  state.stop = 19;
   const runner = new Runner(furySim, state, { clock, stall: 'play-on' });
   const beat = state.grid.beat;
   let trial: PracticeTurn = { mode: 'ready' };

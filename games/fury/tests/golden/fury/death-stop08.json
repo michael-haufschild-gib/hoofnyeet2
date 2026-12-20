@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 81,
+    "rules": 82,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 81,
-      "from": 80,
-      "reason": "From level 101 let helmets, bosses and boss shots hit a full pony for two. One fresh act among the last three brings a fan to take the extra damage. Keep the two-hit floor, one-second base guard and ordinary routes to victory.",
+      "rules": 82,
+      "from": 81,
+      "reason": "Unlock one POWER move at level 20 and one every two to five levels after that on a separate seeded stream. Keep early controls simple, reject locked performances without spending banked SPECIAL and let the crowd remember only a share of the earned book. Retain both the locked level-two mercenary attempt and an earned Boot with a live repeat at level 49.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 80,
+        "baselineRules": 81,
         "rows": 72,
         "outside": []
       }
@@ -82,23 +82,23 @@
     [0, "6cd8489c15208cbc", "061634c8ff8c2d5c"],
     [120, "ae316d6b586e75ec", "dcd1783927c3660a"],
     [240, "366152a600a9741c", "61dc3f737396aa54"],
-    [360, "f2e5e464716d14cc", "945a9c38cc35499c"],
-    [480, "0d5d3b70584ef804", "6ec6f1609ae9d424"],
-    [600, "539142c23dec1344", "97c48557f442e542"],
-    [720, "16595c43ccf163d6", "dd406e7c93663c7c"],
-    [840, "c52410a3327c7574", "288133a3e183703a"],
-    [960, "49c5a05d0e9ad504", "df1eb9b06ee8c204"],
-    [1080, "4ae7c3141e66eafc", "c4388ca2d867208c"],
-    [1200, "1259c4732a2ad7dc", "dfba265b893bc934"],
-    [1320, "d56e4d782eb3b944", "960e859b6c9d0868"],
-    [1440, "484873895a9db2ec", "fea7765e172ff798"],
-    [1560, "738cabea069628a8", "35393f07cd44dbd6"],
-    [1680, "f1523bda16dab068", "c0e5a9f4def2d72c"],
-    [1800, "0807c56bc39a0ad0", "62b1bed1ab91ca6e"],
-    [1920, "bd2f074fd3b28ff6", "41ef638175886f2e"],
-    [2040, "e6c08634a09f48bc", "8d9dab30c3d84284"],
-    [2160, "6619d32cb285dc9c", "54e2f66da8a69776"],
-    [2280, "c0270aa5071293da", "55d81a90501f1794"],
-    [2400, "3c80d36c6870ed9c", "ea762c6ac845b008"]
+    [360, "b1d005f1937dd3f8", "945a9c38cc35499c"],
+    [480, "0dbce8745a51ac0c", "6ec6f1609ae9d424"],
+    [600, "e3c807f35991f434", "97c48557f442e542"],
+    [720, "524e8d58f6ce657c", "dd406e7c93663c7c"],
+    [840, "fbf3283652b15610", "288133a3e183703a"],
+    [960, "987d24499819a5b6", "df1eb9b06ee8c204"],
+    [1080, "9f48cee054abac7c", "c4388ca2d867208c"],
+    [1200, "07c5cf1588be8350", "dfba265b893bc934"],
+    [1320, "db174cc62929fac4", "960e859b6c9d0868"],
+    [1440, "684e956f5cbb2b20", "fea7765e172ff798"],
+    [1560, "44f07c58a68929d4", "35393f07cd44dbd6"],
+    [1680, "5f20e558ef9bc3e4", "c0e5a9f4def2d72c"],
+    [1800, "e9c50f6d6c211c00", "62b1bed1ab91ca6e"],
+    [1920, "e7349ffd1da28646", "41ef638175886f2e"],
+    [2040, "fb94e6e2f01baae0", "8d9dab30c3d84284"],
+    [2160, "524f98ce6859cd8c", "54e2f66da8a69776"],
+    [2280, "98dbac3bf3af79fa", "55d81a90501f1794"],
+    [2400, "502e01eae046f52c", "ea762c6ac845b008"]
   ]
 }

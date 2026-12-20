@@ -235,7 +235,7 @@ function earnedCover(
   paid: boolean,
 ) {
   const base = Math.min(2, count) * GUARD_TICKS;
-  const span = crowdSpan(s.stop);
+  const span = crowdSpan(s.stop, s.seed);
   if (!span) return base;
   const recent = s.tally.recent;
   const end = (recent?.length ?? 0) - (paid ? 1 : 0);

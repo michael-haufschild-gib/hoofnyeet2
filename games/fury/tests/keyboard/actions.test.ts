@@ -9,7 +9,7 @@ import { PracticeFingers, practiceKey } from '../../src/ui/moves/rehearsal';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { SPECIAL_COST } from '../../src/sim/types/special';
 import {
-  chargedWave,
+  lessonWave,
   checkBankedTap,
   marchingSheep,
   playButtons,
@@ -64,7 +64,7 @@ function checkPair(held: FootPad, next: FootPad) {
     assert.equal(trial.down(code, key, stamp, 0.5), null);
   }
   if (held !== 'S' && next !== 'S') return pair;
-  const s = chargedWave();
+  const s = lessonWave(26);
   marchingSheep(s, 30, 1);
   playButtons(s, down);
   playButtons(s);
@@ -98,7 +98,7 @@ void test('a paused remap drops a pending SPECIAL and its old release and reads 
   const keys = signal(layout);
   const input = furyRunInput(() => true, 'desktop', keys);
   const before = input.keys;
-  const s = chargedWave();
+  const s = lessonWave(26);
   marchingSheep(s, 30, 1);
   const pressed = new InputChords<FuryAction>(FURY_CHORDS);
   playButtons(s, pressed.press('Space', action('Space'), 1000));

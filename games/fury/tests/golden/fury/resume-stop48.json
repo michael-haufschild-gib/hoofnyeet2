@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 81,
+    "rules": 82,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,13 +82,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 81,
-      "from": 80,
-      "reason": "From level 101 let helmets, bosses and boss shots hit a full pony for two. One fresh act among the last three brings a fan to take the extra damage. Keep the two-hit floor, one-second base guard and ordinary routes to victory.",
+      "rules": 82,
+      "from": 81,
+      "reason": "Unlock one POWER move at level 20 and one every two to five levels after that on a separate seeded stream. Keep early controls simple, reject locked performances without spending banked SPECIAL and let the crowd remember only a share of the earned book. Retain both the locked level-two mercenary attempt and an earned Boot with a live repeat at level 49.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 80,
+        "baselineRules": 81,
         "rows": 72,
         "outside": []
       }

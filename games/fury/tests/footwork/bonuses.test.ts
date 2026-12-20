@@ -3,7 +3,8 @@ import test from 'node:test';
 import { furySim } from '../../src/sim/def';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { commandShow } from '../../src/sim/types/command';
-import type { FootCode, FootPad } from '../../src/sim/types/footwork';
+import { leadToFinal, waitForSlot } from '../lessons/player';
+import type { FootCode } from '../../src/sim/types/footwork';
 import { contactDamage } from '../../src/sim/combat/contact';
 import {
   COMMAND_REST_TICKS,
@@ -27,45 +28,20 @@ function testStage(level = 30) {
   return s;
 }
 
-function pad(letter: string | undefined): FootPad {
-  if (letter === 'L' || letter === 'R' || letter === 'P' || letter === 'S')
-    return letter;
-  assert.fail('Missing physical key');
-}
-
-function wait(s: FuryState, tick: number) {
-  while (s.step < tick && s.phase !== 'dead') playButtons(s);
-}
-
-function enter(s: FuryState, code: FootCode) {
-  const figure = FOOTWORK.find((item) => item.code === code);
-  if (!figure) assert.fail('Missing test performance');
-  const from = s.step;
-  for (const cue of figure.notes) {
-    wait(s, from + 20 * cue.slot);
-    if (cue.key === 'S') return;
-    const held = pad(cue.key[0]);
-    const down = held === 'S' ? 'sDown' : held;
-    if (cue.key.length === 1) playButtons(s, down);
-    else playButtons(s, down, { key: pad(cue.key[1]), held });
-    if (cue.key === 'SP') playButtons(s, 'sUp');
-  }
-}
-
 function receipts(events: FuryEvent[]) {
   return events.filter((e) => e.type === 'footwork').map((e) => e.points);
 }
 
 function show(s: FuryState, code: FootCode) {
-  enter(s, code);
+  leadToFinal(s, code);
   marchingSheep(s, s.time - 0.3, -1);
   const result = playButtons(s, 'sDown', 'sUp');
-  wait(s, s.step + commandShow(code).ticks + GUARD_TICKS);
+  waitForSlot(s, s.step + commandShow(code).ticks + GUARD_TICKS);
   return receipts(result);
 }
 
 void test('the best six different paid moves score once per level and a harder seventh pays only its improvement', () => {
-  const s = testStage();
+  const s = testStage(197);
   const starters: FootCode[] = [
     'LLRR.LL',
     'LLRR.RR',
@@ -76,11 +52,11 @@ void test('the best six different paid moves score once per level and a harder s
   ];
   assert.deepEqual(
     starters.map((code) => show(s, code)),
-    [[30000], [30000], [30000], [30000], [45000], [45000]],
+    [[48000], [48000], [48000], [48000], [72000], [72000]],
   );
-  assert.deepEqual(show(s, 'LRXLL.RX'), [60000]);
+  assert.deepEqual(show(s, 'LRXLL.RX'), [96000]);
   assert.deepEqual(show(s, 'LLRR.LL'), [0]);
-  wait(s, s.step + COMMAND_REST_TICKS);
+  waitForSlot(s, s.step + COMMAND_REST_TICKS);
   assert.deepEqual(show(s, 'LRXLL.RX'), [0]);
   assert.equal(s.meter.scored?.length, 6);
   assert.deepEqual(s.tally.recent, [
@@ -93,11 +69,11 @@ void test('the best six different paid moves score once per level and a harder s
 });
 
 void test('an empty act and a blocked repeat do not add a score or use a paid spot', () => {
-  const s = testStage();
-  enter(s, 'LRRL.RR');
+  const s = testStage(46);
+  leadToFinal(s, 'LRRL.RR');
   playButtons(s, 'S');
-  wait(s, s.step + commandShow('LRRL.RR').ticks + GUARD_TICKS);
-  enter(s, 'LRRL.RR');
+  waitForSlot(s, s.step + commandShow('LRRL.RR').ticks + GUARD_TICKS);
+  leadToFinal(s, 'LRRL.RR');
   const repeat = playButtons(s, 'S');
   assert.equal(repeat.find((e) => e.type === 'switchTricks')?.code, 'LRRL.RR');
   assert.deepEqual(receipts(repeat), []);
@@ -109,9 +85,9 @@ void test('an empty act and a blocked repeat do not add a score or use a paid sp
 void test('a real guard save reaches the four-circuit cap while jury and insurance pay only their own rewards', () => {
   const s = testStage(100);
   s.mods = modsFor(['salvage', 'jury']);
-  enter(s, 'LLRR.LLR');
+  leadToFinal(s, 'LLRR.LLR');
   playButtons(s, 'S');
-  wait(s, s.step + commandShow('LLRR.LLR').ticks);
+  waitForSlot(s, s.step + commandShow('LLRR.LLR').ticks);
   const coins = s.tally.coins;
   assert.ok(coins >= 5);
   assert.equal(s.tally.score, 0);
@@ -128,8 +104,8 @@ void test('a real guard save reaches the four-circuit cap while jury and insuran
 });
 
 void test('a final boss hit pays once before the rank and banks exactly the tally on travel', () => {
-  const s = testStage(3);
-  enter(s, 'LRRL.RR');
+  const s = testStage(46);
+  leadToFinal(s, 'LRRL.RR');
   s.enemies.length = 0;
   s.phase = 'boss';
   const boss = marchingSheep(s, s.time, -1);
@@ -141,15 +117,15 @@ void test('a final boss hit pays once before the rank and banks exactly the tall
   const events = playButtons(s, 'S');
   const won = s.step;
   assert.equal(s.phase, 'clear');
-  assert.deepEqual(receipts(events), [3000]);
+  assert.deepEqual(receipts(events), [46000]);
   const kill = events.find((e) => e.type === 'kill');
   assert.equal(kill?.kind, 'boss');
-  assert.equal(s.tally.score, 3000 + (kill?.points ?? 0));
+  assert.equal(s.tally.score, 46000 + (kill?.points ?? 0));
   const score = s.tally.score;
-  wait(s, won + 420);
+  waitForSlot(s, won + 420);
   playButtons(s, { pick: 0 });
-  wait(s, won + 640);
-  assert.equal(s.stop, 3);
+  waitForSlot(s, won + 640);
+  assert.equal(s.stop, 46);
   assert.equal(s.checkpoint.tally.score, score);
   assert.equal(s.meter.scored, undefined);
   const resumed = furySim.create({ seed: s.seed, resume: s.checkpoint }, []);
@@ -164,12 +140,12 @@ void test('the late crowd grows from one to forty-four acts and a half-spaced re
   s.stop = 30;
   assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 120);
   s.tally.recent = ['LRXRR.RX'];
-  assert.equal(crowdSpan(39), 0);
-  assert.equal(crowdSpan(40), 1);
-  assert.equal(crowdSpan(99), 36);
-  assert.equal(crowdSpan(112), 44);
-  assert.equal(crowdSpan(500), 44);
-  s.stop = 112;
+  assert.equal(crowdSpan(39, s.seed), 0);
+  assert.equal(crowdSpan(40, s.seed), 1);
+  assert.equal(crowdSpan(99, s.seed), 18);
+  assert.equal(crowdSpan(112, s.seed), 22);
+  assert.equal(crowdSpan(500, s.seed), 44);
+  s.stop = 196;
   assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 0);
   assert.equal(bonusCoverTicks(s, 'LLRR.LLR'), 168);
   s.meter.scored = ['LRRL.RR'];
@@ -192,17 +168,17 @@ void test('a late first connection gets the promised guard through its last tick
   assert.equal(afterglowTicks(s), bonus);
   const until = s.meter.guard?.untilTick;
   if (until === undefined) assert.fail('Missing paid guard');
-  wait(s, until + bonus - 1);
+  waitForSlot(s, until + bonus - 1);
   assert.equal(afterglowTicks(s), bonus);
   playButtons(s);
   const expired = s.meter.guard;
   assert.equal(expired, undefined);
-  wait(s, s.step + COMMAND_REST_TICKS);
+  waitForSlot(s, s.step + COMMAND_REST_TICKS);
   assert.equal(bonusCoverTicks(s, code), 0);
-  enter(s, code);
+  leadToFinal(s, code);
   marchingSheep(s, s.time - 0.3, -1);
   assert.deepEqual(receipts(playButtons(s, 'sDown', 'sUp')), [0]);
-  wait(s, s.step + commandShow(code).ticks + GUARD_TICKS - 1);
+  waitForSlot(s, s.step + commandShow(code).ticks + GUARD_TICKS - 1);
   assert.equal(s.meter.guard?.untilTick, s.step + 1);
   assert.equal(afterglowTicks(s), 0);
   playButtons(s);
@@ -211,7 +187,7 @@ void test('a late first connection gets the promised guard through its last tick
 });
 
 void test('a fiftieth act retires only the oldest receipt without rewriting the entry checkpoint', () => {
-  const s = testStage(125);
+  const s = testStage(197);
   const entry = FOOTWORK.slice(0, 49).map((move) => move.code);
   s.tally.recent = entry;
   s.checkpoint.tally.recent = entry;
@@ -238,7 +214,7 @@ void test('helmet damage doubles after level one hundred until a fresh POWER ear
     tin.v = 450;
     tin.size = 1.4;
     tin.hard = hard;
-    wait(s, 61);
+    waitForSlot(s, 61);
     const hurt = playButtons(s).find((e) => e.type === 'hurt');
     assert.equal(hurt?.hearts, remaining);
     assert.equal(hurt?.uid, tin.uid);
@@ -249,14 +225,14 @@ void test('helmet damage doubles after level one hundred until a fresh POWER ear
 void test('an empty finisher leaves the fan seated and each paid repeat uses one of the three places', () => {
   const s = testStage(110);
   const code = 'LRRL.RR';
-  enter(s, code);
+  leadToFinal(s, code);
   playButtons(s, 'S');
-  wait(s, s.step + COMMAND_REST_TICKS);
+  waitForSlot(s, s.step + COMMAND_REST_TICKS);
   assert.equal(fanMail(s), 0);
   for (const left of [3, 2, 1, 0]) {
     show(s, code);
     assert.equal(fanMail(s), left);
-    wait(s, s.step + COMMAND_REST_TICKS);
+    waitForSlot(s, s.step + COMMAND_REST_TICKS);
     assert.equal(fanMail(s), left);
   }
   show(s, 'LLRR.LL');
@@ -264,7 +240,7 @@ void test('an empty finisher leaves the fan seated and each paid repeat uses one
 });
 
 void test('the current crowd remembers the previous 44 paid moves even at the back of the receipt roll', () => {
-  const s = testStage(125);
+  const s = testStage(197);
   const code = 'LLRR.LL';
   const others = FOOTWORK.filter((m) => m.code !== code).map((m) => m.code);
   for (const gap of [43, 44]) {

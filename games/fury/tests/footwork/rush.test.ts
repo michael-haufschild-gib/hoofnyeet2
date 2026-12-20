@@ -5,7 +5,7 @@ import { commandShow } from '../../src/sim/types/command';
 import { GUARD_TICKS } from '../../src/sim/combat/special';
 import { STEP } from '../../src/sim/tuning';
 import type { FuryState, Note, Side } from '../../src/sim/types/types';
-import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
 
 const beat = 1 / 3;
 
@@ -26,9 +26,8 @@ function note(at: number, side: Side = 1, v = 200): Note {
 }
 
 function stage(...chart: Note[]) {
-  const s = chargedWave();
+  const s = lessonWave();
   s.grid.beat = beat;
-  s.stop = 3;
   s.chart.push(...chart);
   return s;
 }
@@ -91,7 +90,7 @@ void test('a paid move lets the next enemy walk in while guarding, never moving 
   const events = release(s);
   assert.deepEqual(
     events.filter((e) => e.type === 'footwork'),
-    [{ type: 'footwork', code: 'LRRL.RR', side: -1, points: 4000 }],
+    [{ type: 'footwork', code: 'LRRL.RR', side: -1, points: 46000 }],
   );
   const end = s.step + commandShow('LRRL.RR').ticks + GUARD_TICKS;
   assert.deepEqual(

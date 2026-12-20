@@ -27,7 +27,7 @@ function golden(name: string) {
 }
 
 void test('every golden log replays to its recorded checks and summary at the current RULES', () => {
-  assert.equal(goldens.size, 22);
+  assert.equal(goldens.size, 23);
   for (const [name, log] of goldens)
     assert.deepEqual(checkFuryGolden(log), [], name);
 });
@@ -53,6 +53,22 @@ void test('together the goldens raise every one of the FuryEvent types at least 
   for (const log of goldens.values())
     for (const [, ev] of replayFury(log).events) seen.add(ev.type);
   assert.deepEqual([...seen].sort(), [...FURY_EVENT_TYPES].sort());
+});
+
+void test('the mercenary stays locked in level two while the late Boot fires once and the second command asks to switch', () => {
+  const performances = (name: string) =>
+    replayFury(golden(name)).events.flatMap(([, event]) => {
+      if (event.type === 'switchTricks') return ['switch ' + event.code];
+      if (event.type !== 'special' || event.stage !== 'fire') return [];
+      return [event.footwork?.code ?? event.id];
+    });
+  assert.deepEqual(performances('special-777'), ['dung', 'dung']);
+  assert.deepEqual(performances('boot-stop48'), [
+    'LLRR.LLR',
+    'switch LLRR.LLR',
+    'copter',
+    'orbital',
+  ]);
 });
 
 void test('the level fifteen replay takes out four Trabant panels with both hooves and clears the next fight', () => {

@@ -117,7 +117,9 @@ export interface Missile {
   rollAt?: number;
   side: Side;
   d: number;
-  /** Farthest distance it travels before leaving play. */
+  /** Where a hoof-launched drive starts to curve along the back of the lane. */
+  turn?: number;
+  /** Farthest travel along the drive, including the turn. */
   end: number;
   /** Attackers it may still knock down. */
   pierce: number;

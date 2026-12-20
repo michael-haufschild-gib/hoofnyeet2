@@ -29,6 +29,10 @@ function kickPierce(s: FuryState, e: Enemy, extra: number, big: boolean) {
   return s.mods.pierce + extra + (big ? followThrough(s.stop) : 0);
 }
 
+function turnsUpstage(s: FuryState, e: Enemy) {
+  return s.stop >= 40 && s.phase === 'wave' && e.actor !== 'gutterBall';
+}
+
 /** Both the hoof and a paid release send a real body down the occupied lane. */
 export function launchDrive(
   s: FuryState,
@@ -54,6 +58,7 @@ export function launchDrive(
     missile.end = e.d + DRIVE_SPAN * s.mods.driveSpan;
     const extra = load && blow === 'perfect' ? 1 : 0;
     missile.pierce = kickPierce(s, e, extra, big);
+    if (turnsUpstage(s, e)) missile.turn = 240;
   } else missile.specialAtHit = blow.atHit;
   s.missiles.push(missile);
   s.events.push({ type: 'launch', uid: e.uid, kind: 'drive', side: e.side });

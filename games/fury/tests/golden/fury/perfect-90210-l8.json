@@ -2,33 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 69,
+    "rules": 70,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 69,
-      "from": 68,
-      "reason": "Pay a bowling hit only on a real crossing, including when a shove changes the target's path. Preserve a return hit when the target overtakes the drive.",
-      "summary": {
-        "coins": [681, 686],
-        "end": [32326, 32490],
-        "levelSeconds": [
-          [
-            26.258333333333333, 22.783333333333335, 27.375, 24.241666666666667,
-            31.025, 30.916666666666668, 35.74166666666667, 29.041666666666668
-          ],
-          [
-            26.258333333333333, 22.783333333333335, 27.375, 24.241666666666667,
-            31.025, 34.625, 33.90833333333333, 28.533333333333335
-          ]
-        ],
-        "score": [983740, 1264870]
-      },
+      "rules": 70,
+      "from": 69,
+      "reason": "From level 41, curve a hoof drive along the visible back lane so its collision tip, flying body and rubber return can meet the cast on screen. Keep its lifetime, paid moves and boss lanes.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 68,
+        "baselineRules": 69,
         "rows": 72,
         "outside": []
       }

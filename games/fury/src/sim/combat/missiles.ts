@@ -128,8 +128,23 @@ function met(e: Enemy, from: number, to: number) {
   return e.previousD > from;
 }
 
+// The far edge of the track is still visible after camera shake on a short phone.
+const OUTFIELD = 372;
+
+/** The wake and the collision tip share the whole roll, including the rubber return. @hot */
+export function drivePosition(m: Missile, travel = m.d) {
+  const turn = m.turn;
+  if (!turn || travel <= turn) return travel;
+  if (m.end <= OUTFIELD) return Math.min(travel, m.end);
+  if (travel >= m.end) return OUTFIELD;
+  // Blend into the bend over the first fifth so the body doesn't jolt.
+  const t = (travel - turn) / (m.end - turn);
+  const bend = t < 0.2 ? 2.5 * t * t : t - 0.1;
+  return travel - ((m.end - OUTFIELD) * bend) / 0.9;
+}
+
 function crossed(s: FuryState, m: Missile) {
-  const from = m.d;
+  const from = drivePosition(m);
   m.d += SPEEDS[m.kind] * STEP;
   if (
     m.specialAtHit !== undefined ||
@@ -137,8 +152,9 @@ function crossed(s: FuryState, m: Missile) {
     m.cause === 'rampage'
   )
     m.d = Math.min(m.d, m.end);
+  const to = drivePosition(m);
   return s.enemies
-    .filter((e) => e.side === m.side && met(e, from, m.d) && bowlable(s, e, m))
+    .filter((e) => e.side === m.side && met(e, from, to) && bowlable(s, e, m))
     .sort((a, b) => a.d - b.d);
 }
 

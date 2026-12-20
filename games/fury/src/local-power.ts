@@ -80,8 +80,13 @@ function performing(s: Stage) {
 function queue(s: Stage, actions: readonly LocalAction[]) {
   const q = collect(s, actions);
   if (!q?.pending || actions.includes('cancel') || !oppositionLeft(s)) return;
-  if (performing(s)) return;
+  // Each fresh down can overlap an earlier POWER. A batch already waiting
+  // for the banked move still demonstrates one complete gag at a time.
+  const active = s.meter.special;
+  if (active && !active.footwork) return;
+  if (!actions.includes(PRESS) && performing(s)) return;
   const mark = pick(q);
+  if (s.meter.resting?.some((item) => item.code === mark.code)) return;
   s.meter.solo = {
     kind: 'command',
     mark,

@@ -1,7 +1,4 @@
-import {
-  ease,
-  type DeepReadonly,
-} from '../../../../../packages/core/src/index';
+import { ease } from '../../../../../packages/core/src/index';
 import {
   FORECAST,
   specialCost,
@@ -9,13 +6,7 @@ import {
   type SpecialId,
 } from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
-import {
-  commandRestTicks,
-  crowdSpan,
-  encoreGap,
-  type FootCode,
-  type FootMark,
-} from '../types/footwork';
+import { commandRestTicks, type FootMark } from '../types/footwork';
 import { commandShow } from '../types/command';
 import { performCommand, restCommands } from './perform';
 import { wound } from './blast';
@@ -28,7 +19,9 @@ import {
 import { kickable } from './kick';
 import { bystander } from './slay';
 import { kickShot, launchDrive } from './strike';
-import { CONTACT, HEAVY_FROM, REACH, STEP } from '../tuning';
+import { CONTACT, REACH } from '../tuning';
+import { afterglowTicks, GUARD_TICKS } from './cover';
+export { afterglowTicks, bonusCoverTicks, GUARD_TICKS } from './cover';
 
 /** Durations in simulation steps. All start hitting on the press. */
 export const SPECIAL_TICKS: Readonly<Record<SpecialId, number>> = {
@@ -75,8 +68,6 @@ function slide(t: number, start: number, end: number) {
 
 /** Radius of each rolling dung ball's catch, around its centre. */
 const BALL = 53;
-/** Fresh kicks bank toward the next move throughout this last second. */
-export const GUARD_TICKS = Math.round(1 / STEP);
 
 const EDGE: Record<SpecialId, (t: number) => number> = {
   quake: (t) => 115 + 160 * Math.min(1, t * 2),
@@ -107,13 +98,15 @@ export function fireSpecial(s: FuryState, atHit: number, footwork?: FootMark) {
   if (!oppositionLeft(s)) return;
   const id = nextSpecial(s);
   const mark = footwork ? { footwork } : {};
+  const current = s.meter.special;
+  if (current && !current.footwork) return;
+  if (current) (s.meter.backing ??= []).push(current);
   s.meter.special = {
     id,
     startTick: s.step,
     atHit,
     caught: [],
     ...mark,
-    ...(footwork && specialReady(s) ? { gold: true } : {}),
   };
   s.events.push({ type: 'special', stage: 'fire', id, ...mark });
 }
@@ -132,7 +125,7 @@ export function settleLaunch(s: FuryState) {
     register(s, move);
     return;
   }
-  delete s.meter.special;
+  releaseLead(s);
   for (let i = s.events.length - 1; i >= 0; i--) {
     const ev = s.events[i];
     if (ev?.type !== 'special' || ev.stage !== 'fire') continue;
@@ -148,6 +141,7 @@ function register(s: FuryState, move: SpecialAttack) {
     if (s.meter.guard?.footwork) delete s.meter.guard;
   } else {
     delete s.meter.guard;
+    delete s.meter.reserved;
     delete s.meter.refund;
   }
 }
@@ -179,7 +173,7 @@ function passenger(s: FuryState, attack: SpecialAttack, e: Enemy) {
 }
 
 function clobber(s: FuryState, attack: SpecialAttack, e: Enemy) {
-  redeemSpecial(s, attack.atHit);
+  redeemSpecial(s, attack);
   const { uid, side, x, y, kind } = e;
   const counter = kind === 'shot' && attack.id === 'dung';
   attack.caught.push(uid);
@@ -226,49 +220,24 @@ export function refundSpecial(s: FuryState) {
   if (specialReady(s)) s.events.push({ type: 'special', stage: 'ready', id });
 }
 
-// During a show its first receipt has already entered the list. The paused
-// book prices a new show, so its search starts one slot later.
-function earnedCover(
-  s: DeepReadonly<FuryState>,
-  code: FootCode,
-  count: number,
-  paid: boolean,
-) {
-  const base = Math.min(2, count) * GUARD_TICKS;
-  const span = crowdSpan(s.stop, s.seed);
-  if (!span) return base;
-  const recent = s.tally.recent;
-  const end = (recent?.length ?? 0) - (paid ? 1 : 0);
-  const gap = encoreGap(recent, code, end);
-  const rate = Math.min(1, gap / span);
-  // Award tenths of a second so the figure in Moves is exact.
-  const tenth = GUARD_TICKS / 10;
-  const bonus = (commandShow(code).tier - 1) * 4;
-  return tenth * Math.round(rate * rate * rate * (base / tenth + bonus));
-}
-
-/** Extra guard for the next connection with this move, before its first receipt. */
-export function bonusCoverTicks(s: DeepReadonly<FuryState>, code: FootCode) {
-  if (s.stop < HEAVY_FROM) return 0;
-  const bill = s.meter.scored;
-  const count =
-    !bill?.length || (bill.length === 1 && bill[0] === code) ? 1 : 2;
-  return earnedCover(s, code, count, false);
-}
-
-/** Paid acts earn a breather above the ordinary one-second guard. @hot */
-export function afterglowTicks(s: FuryState) {
-  const { guard, scored } = s.meter;
-  if (s.stop < HEAVY_FROM || !guard?.footwork || !guard.performed) return 0;
-  return earnedCover(s, guard.footwork.code, scored?.length ?? 0, true);
-}
-
 function expireCover(s: FuryState) {
-  const { guard } = s.meter;
-  if (!guard || s.step < guard.untilTick + afterglowTicks(s)) return;
-  delete s.meter.guard;
-  if (guard.footwork || s.tally.lastSpecial?.atHit === guard.atHit) return;
-  const fresh = s.tally.hits - guard.atHit;
+  const meter = s.meter;
+  if (meter.protectedUntil !== undefined && s.step >= meter.protectedUntil)
+    delete meter.protectedUntil;
+  const { guard, reserved } = meter;
+  if (reserved && s.step >= reserved.untilTick) {
+    delete meter.reserved;
+    releaseBank(s, reserved.atHit);
+  }
+  if (!guard || s.step < guard.untilTick) return;
+  if (!afterglowTicks(s)) delete meter.guard;
+  if (!guard.footwork && s.step === guard.untilTick)
+    releaseBank(s, guard.atHit);
+}
+
+function releaseBank(s: FuryState, atHit: number) {
+  if (s.tally.lastSpecial?.atHit === atHit) return;
+  const fresh = s.tally.hits - atHit;
   if (fresh === 0) s.meter.refund = 'banked';
   else if (fresh < specialCost(s.stop) && specialReady(s))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
@@ -287,6 +256,23 @@ export function specialRunning(move: SpecialAttack | undefined, tick: number) {
   return move !== undefined && tick < specialEndTick(move);
 }
 
+// A shorter page can play all the way through during a long wind-up.
+function releaseLead(s: FuryState) {
+  const power = s.meter;
+  const live = power.backing?.pop();
+  if (live) power.special = live;
+  else delete power.special;
+  if (!power.backing?.length) delete power.backing;
+}
+
+function retireBacking(s: FuryState) {
+  const list = s.meter.backing;
+  if (!list) return;
+  for (let i = list.length - 1; i >= 0; i--)
+    if (!specialRunning(list[i], s.step)) list.splice(i, 1);
+  if (!list.length) delete s.meter.backing;
+}
+
 /** Close both windows before judging taps so the first ordinary miss counts again. */
 export function expireSpecial(s: FuryState) {
   const power = s.meter;
@@ -295,24 +281,46 @@ export function expireSpecial(s: FuryState) {
   // A press on this exact tick can still counter a hit about to land.
   if (power.refund && (s.inbox.includes('S') || s.inbox.includes('sDown')))
     refundSpecial(s);
+  retireBacking(s);
   const move = power.special;
   if (!move || specialRunning(move, s.step)) return;
-  power.guard = {
-    untilTick: s.step + GUARD_TICKS,
-    atHit: move.atHit,
-    ...(move.performed ? { performed: move.performed } : {}),
-    ...(move.footwork ? { footwork: move.footwork } : {}),
-  };
-  delete power.special;
-  if (!move.gold && specialReady(s))
+  releaseLead(s);
+  guardAfter(s, move);
+}
+
+function guardAfter(s: FuryState, move: SpecialAttack) {
+  const power = s.meter;
+  const untilTick = s.step + GUARD_TICKS;
+  if (
+    power.special &&
+    !move.footwork &&
+    s.tally.lastSpecial?.atHit !== move.atHit
+  )
+    power.reserved = { atHit: move.atHit, untilTick };
+  if (!power.special)
+    power.guard = {
+      untilTick,
+      atHit: move.atHit,
+      ...(move.performed ? { performed: move.performed } : {}),
+      ...(move.footwork ? { footwork: move.footwork } : {}),
+    };
+  if (!move.footwork && specialReady(s))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
 /** One hit per ticket across the full sweep, including the way back. */
 export function stepSpecial(s: FuryState) {
+  // Oldest strikes get first choice. A later strike only sees surviving targets.
+  if (s.meter.backing)
+    for (const act of s.meter.backing)
+      if (act.footwork) performCommand(s, act, act.footwork);
   const attack = s.meter.special;
   if (!attack) return;
   if (attack.footwork) return performCommand(s, attack, attack.footwork);
+  sweep(s, attack);
+}
+
+function sweep(s: FuryState, attack: SpecialAttack) {
   const t = (s.step - attack.startTick) / SPECIAL_TICKS[attack.id];
   const reach = specialReach(attack.id, t);
   // A returned round can remove its owner too. A repeated ticket is protected by caught.

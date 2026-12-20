@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 100,
+    "rules": 101,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,18 +82,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 100,
-      "from": 99,
-      "reason": "G456–457, G461, G464 · Use 350 ms per press on the same 50 POWER moves. Temper enemy speed growth past 20 by 10 percent. Keep late armour on retries after 100 and extend reuse at 146–200.",
-      "summary": {
-        "coins": [13371, 13351],
-        "end": [5149, 4785],
-        "levelSeconds": [[37.65833333333333], [34.625]],
-        "score": [10647200, 10553060]
-      },
+      "rules": 101,
+      "from": 100,
+      "reason": "Accept the next kick and POWER phrase throughout a POWER move. Keep overlapping moves on their own strike schedules, receipts and recovery times. Preserve the longest earned protection without stacking time or spending the ordinary SPECIAL by mistake.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 99,
+        "baselineRules": 100,
         "rows": 72,
         "outside": []
       }
@@ -181,10 +176,10 @@
     [0, "1280dbfeb6e11bf0", "c87b4242494f6fdc"],
     [120, "172a2a0011e58bec", "979ac08e132df034"],
     [240, "64bdc1dd42033a02", "be0765c67d063504"],
-    [360, "65eec98089978084", "e8696eeed213ad74"],
-    [480, "f6bbd3ee3c2acf5c", "63b45c01c4db0132"],
-    [600, "f247bf1f0edb7352", "a7028f5566a79a54"],
-    [720, "f1efeaf38b611516", "ded6c0b802760944"],
+    [360, "9814065feb4689aa", "e8696eeed213ad74"],
+    [480, "bf949ddd58bdc09a", "63b45c01c4db0132"],
+    [600, "355b77d06261d4bc", "a7028f5566a79a54"],
+    [720, "f652b6f8ff2f0af4", "ded6c0b802760944"],
     [840, "96c83af08e739b44", "93de610cec1abedc"],
     [960, "0845c3362bcefc60", "ba27ca700542a0a4"],
     [1080, "f70a450b51a2a3c8", "83e63e5650373e20"],

@@ -177,7 +177,7 @@ void test('a command during a missed ordinary guard preserves its pending refund
   assert.equal(s.tally.lastSpecial?.uses, 1);
 });
 
-void test('the end of a command chimes only if the ordinary bank became ready during the act', () => {
+void test('the last earning kick during a command offers SPECIAL immediately and the curtain never chimes twice', () => {
   for (const missing of [0, 1]) {
     const s = stage(specialCost(45) - missing);
     launch(s);
@@ -185,27 +185,38 @@ void test('the end of a command chimes only if the ordinary bank became ready du
     until(s, start + 40);
     marchingSheep(s, s.time, -1);
     const kick = playButtons(s, 'L');
-    assert.equal(kick.filter((e) => e.type === 'special').length, 0);
+    assert.equal(
+      kick.filter((e) => e.type === 'special' && e.stage === 'ready').length,
+      missing,
+    );
+    assert.equal(specialReady(s), true);
     until(s, start + commandShow('LRRL.RR').ticks - 1);
     const cues = playButtons(s).filter(
       (e) => e.type === 'special' && e.stage === 'ready',
     );
-    assert.equal(cues.length, missing);
+    assert.equal(cues.length, 0);
     assert.equal(specialReady(s), true);
   }
 });
 
-void test('a whole rejected phrase during a show leaves the next fresh SPECIAL available without queuing an attack', () => {
+void test('a complete phrase during a show launches immediately and leaves the bank intact for a fresh SPECIAL', () => {
   const s = stage();
   launch(s);
   const end = s.step + commandShow('LRRL.RR').ticks;
   until(s, end - 83);
   phrase(s, true);
-  assert.deepEqual(
-    settledTap(s).filter((e) => e.type === 'special'),
-    [],
-  );
-  until(s, end + 20);
+  const fired = settledTap(s).filter((e) => e.type === 'special');
+  assert.deepEqual(fired, [
+    {
+      type: 'special',
+      id: 'quake',
+      stage: 'fire',
+      footwork: { code: 'LLRR.LL', side: -1 },
+    },
+  ]);
+  assert.ok(s.step < end);
+  assert.equal(specialCharge(s), specialCost(s.stop));
+  until(s, s.step + commandShow('LLRR.LL').ticks);
   assert.equal(specialReady(s), true);
   marchingSheep(s, s.time, -1);
   const fresh = settledTap(s);

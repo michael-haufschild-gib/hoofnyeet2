@@ -92,12 +92,7 @@ function readPress(
   if (!edge)
     return { key, index, latest, kind: now > latest ? 'late' : 'next' };
   if (edge.tick > latest) return { key, index, latest, kind: 'late' };
-  if (
-    edge.tick < last ||
-    edge.duringShow ||
-    !key.includes(edge.key) ||
-    edge.held !== held
-  )
+  if (edge.tick < last || !key.includes(edge.key) || edge.held !== held)
     return { key, index, latest, kind: 'wrong' };
   return edge;
 }

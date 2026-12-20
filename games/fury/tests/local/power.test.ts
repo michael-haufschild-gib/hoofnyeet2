@@ -82,7 +82,27 @@ void test('one debug POWER down starts the actual score and pays each contact on
   }
 });
 
-void test('rapid POWER downs wait through the in-flight move and its release, drawing all fifty once per deck', () => {
+void test('fresh debug POWER downs start consecutive performances on their input ticks', () => {
+  const s = fight();
+  const codes = [];
+  for (let i = 0; i < 3; i++) {
+    const events = play(s, press);
+    assert.equal(
+      events.filter((e) => e.type === 'special' && e.stage === 'fire').length,
+      1,
+    );
+    assert.equal(s.meter.special?.startTick, i + 1);
+    codes.push(launch(s).code);
+  }
+  assert.equal(new Set(codes).size, 3);
+  assert.deepEqual(
+    s.meter.backing?.map((m) => m.footwork?.code),
+    codes.slice(0, 2),
+  );
+  assert.equal(s.tally.lastSpecial, undefined);
+});
+
+void test('a debug batch during an ordinary SPECIAL waits to show each of the fifty acts once per deck', () => {
   const s = fight();
   playButtons(s, 'S');
   const ordinary = s.meter.special;

@@ -172,6 +172,9 @@ export function advanceFuryStop(s: FuryState) {
   s.pony.hearts = s.pony.maxHearts;
   s.meter.used = 0;
   delete s.meter.scored;
+  // A late boss finish can outlast the fastest trip through the perk screen.
+  delete s.meter.guard;
+  delete s.meter.protectedUntil;
   s.muts = mutatorsAt(s.seed, s.stop);
   if (!s.meter.armed) {
     s.meter.weapon = pickSuper(s.stop, 0);

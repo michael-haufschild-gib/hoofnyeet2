@@ -26,7 +26,20 @@ const boot: [number, FuryAction][] = [
   [356, 'sUp'],
 ];
 
-function perform(hz: number) {
+const chain: [number, FuryAction][] = [
+  ...boot,
+  [360, 'R'],
+  [381, 'R'],
+  [399, 'P'],
+  [421, 'sDown'],
+  [422, 'sUp'],
+  [435, 'L'],
+  [456, 'L'],
+  [474, 'P'],
+  [491, 'sDown'],
+  [493, 'sUp'],
+];
+function perform(hz: number, inputs = boot) {
   const clock = new ManualClock(1000);
   const incoming: FuryEvent[] = [];
   const options = {
@@ -42,7 +55,7 @@ function perform(hz: number) {
   );
   const runner = new Runner(furySim, state, { clock, stall: 'play-on', log });
   const frame = 120 / hz;
-  for (const [tick, action] of boot)
+  for (const [tick, action] of inputs)
     runner.input(action, clock.ms + (tick - 0.25) * STEP * 1000);
   clock.advance(0.25 * STEP);
   for (let t = frame; t <= 600; t += frame) {
@@ -50,7 +63,7 @@ function perform(hz: number) {
     runner.frame(() => {});
   }
   const tape = log.log();
-  assert.deepEqual(tape.inputs, boot);
+  assert.deepEqual(tape.inputs, inputs);
   assert.equal(runner.dropped, 0);
   const run = replayFury(tape);
   assert.equal(run.mismatch, null);
@@ -58,7 +71,17 @@ function perform(hz: number) {
   const launches = run.events.flatMap(([tick, e]) =>
     e.type === 'special' && e.stage === 'fire' ? [[tick, e.footwork]] : [],
   );
-  assert.deepEqual(launches, [[359, { code: 'LLRR.LLR', side: -1 }]]);
+  const first = [359, { code: 'LLRR.LLR', side: -1 }];
+  assert.deepEqual(
+    launches,
+    inputs === boot
+      ? [first]
+      : [
+          first,
+          [425, { code: 'LLRR.RR', side: 1 }],
+          [495, { code: 'LLRR.LL', side: -1 }],
+        ],
+  );
   assert.equal(state.tally.lastSpecial, undefined);
   return tape;
 }
@@ -67,6 +90,12 @@ void test('a stamped Boot of Justice with a released S-first pair replays identi
   const reference = perform(120);
   assert.deepEqual(perform(30), reference);
   assert.deepEqual(perform(60), reference);
+});
+
+void test('three overlapping commands keep their input ticks and complete replay at 15, 30, 60 and 120 Hz', () => {
+  const reference = perform(120, chain);
+  for (const hz of [15, 30, 60])
+    assert.deepEqual(perform(hz, chain), reference);
 });
 
 void test('a cancel stamped on the first resumed tick prevents a paused gold S firing during a late frame', () => {

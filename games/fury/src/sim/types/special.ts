@@ -68,8 +68,6 @@ export interface SpecialAttack {
   readonly footwork?: FootMark;
   /** A signature already struck or saved a heart, independently of the ordinary charge. */
   performed?: true;
-  /** Do not replay the ready chime for a bank already gold at the opening. */
-  readonly gold?: true;
   /** Redeem on contact, counting fresh kicks from the instant the button was pressed. */
   readonly atHit: number;
   readonly caught: number[];
@@ -91,7 +89,14 @@ export interface SpecialBank {
   resting?: CommandRest[];
   /** Only this stop's six highest-paying performances contribute to the bonus. */
   scored?: FootCode[];
+  /** Most recent live move, also responsible for turning incoming hits aside. */
   special?: SpecialAttack;
+  /** Earlier POWER moves finish in launch order, at most one per page on cooldown. */
+  backing?: SpecialAttack[];
+  /** The latest earned expiry wins. Overlapping commands never add durations together. */
+  protectedUntil?: number;
+  /** A missed ordinary sweep may end before the POWER already in flight. */
+  reserved?: { readonly atHit: number; readonly untilTick: number };
   solo?: SoloPress;
   /** A final second of cover carries the original receipt even after an empty swing. */
   guard?: Pick<SpecialAttack, 'atHit' | 'footwork' | 'performed'> & {

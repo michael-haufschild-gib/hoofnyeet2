@@ -36,8 +36,6 @@ export type FootAction = FootPad | FootOverlap | 'sDown' | 'sUp' | 'cancel';
 export interface FootPress {
   readonly key: FootPad;
   readonly held?: FootPad;
-  /** An attempt during another show protects the bank but cannot start a new score. */
-  readonly duringShow?: true;
   readonly tick: number;
 }
 

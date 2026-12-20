@@ -88,7 +88,7 @@ export function kickable(
 function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
   const stance = dungStance(s);
   if (stance && !bystander(e)) {
-    redeemSpecial(s, stance.atHit);
+    redeemSpecial(s, stance);
     return 'perfect';
   }
   if (rage) return 'perfect';

@@ -17,7 +17,7 @@ import { bankFuryRun } from '../../src/progress';
 import { FACTORY_KEYS } from '../../src/save/keyboard';
 import { defaultFurySave, type FurySave } from '../../src/save/save';
 import { furySim } from '../../src/sim/def';
-import { specialCharge } from '../../src/sim/combat/charge';
+import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { specialCost } from '../../src/sim/types/special';
 import { practiceKey } from '../../src/ui/moves/rehearsal';
@@ -168,10 +168,10 @@ function overlap(first: 'KeyW' | 'KeyS', split: boolean, guard: boolean) {
   for (let i = 0; i < (guard ? 122 : 3); i++) play();
   assert.equal(state.tally.lastSpecial, undefined);
   assert.equal(specialCharge(state), specialCost(state.stop));
-  return state.meter.special?.gold;
+  return state.meter.special?.footwork !== undefined && specialReady(state);
 }
 
-void test('POWER plus SPECIAL in either order retains gold at launch and while waiting for an earlier act to exit', () => {
+void test('POWER plus SPECIAL in either order starts the debug act with the gold bank still ready', () => {
   for (const split of [true, false])
     for (const guard of [true, false])
       for (const key of ['KeyW', 'KeyS'] as const)

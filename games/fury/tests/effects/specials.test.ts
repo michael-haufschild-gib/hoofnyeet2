@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { redeemSpecial } from '../../src/sim/combat/charge';
 import { specialReach, SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { furySim } from '../../src/sim/def';
 import type { SpecialAttack } from '../../src/sim/types/special';
@@ -84,13 +85,14 @@ void test('a paid second move holds both wings wide after the first second and f
   s.stop = 30;
   const guard = part('arse guard');
   const plates = part('guard plates');
-  s.meter.scored = ['LLRR.LL', 'LLRR.RR'];
+  s.meter.scored = ['LLRR.LL'];
   s.meter.guard = {
     atHit: 20,
     untilTick: s.step + 120,
-    performed: true,
     footwork: { code: 'LLRR.RR', side: 1 },
   };
+  assert.equal(redeemSpecial(s, s.meter.guard), true);
+  assert.equal(s.meter.protectedUntil, s.step + 360);
   const taps = { [-1]: -1, 1: -1 };
   function width(age: number) {
     shell.pose(s, s.step + age, 9, -60, taps);

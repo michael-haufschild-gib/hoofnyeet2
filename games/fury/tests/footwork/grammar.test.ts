@@ -162,15 +162,13 @@ void test('a queued hold never adds a down, a repeated S cannot earn twice and c
   assert.equal(stampFootwork(tape, { ...last, tick: 61 }), undefined);
 });
 
-void test('a down during an active show cannot contribute to any of the fifty commands', () => {
+void test('each of the fifty phrases can follow a fresh finish without a mandatory gap', () => {
+  const prefix = firstFingering(starter.code);
+  const at = prefix.at(-1)?.tick ?? 0;
   for (const piece of FOOTWORK) {
-    const row = firstFingering(piece.code);
-    for (let i = 0; i < row.length; i++) {
-      const mixed = row.map(
-        (p, j): FootPress => (j === i ? { ...p, duringShow: true } : p),
-      );
-      assert.equal(judgeFootwork(piece, mixed).kind, 'wrong', piece.code);
-      assert.equal(stampPhrase(mixed), undefined, piece.code);
+    for (const line of fingerings(piece)) {
+      const next = line.map((p) => ({ ...p, tick: at + p.tick }));
+      assert.equal(stampPhrase([...prefix, ...next]), piece, piece.code);
     }
   }
 });

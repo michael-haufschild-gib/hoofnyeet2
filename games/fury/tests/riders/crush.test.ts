@@ -147,7 +147,8 @@ void test('a post-century shot and its charging boss gain teeth together and a f
     caught: [],
     footwork: { code: 'LLRR.LL', side: 1 },
   };
-  assert.equal(redeemSpecial(s, 20), true);
+  assert.equal(redeemSpecial(s, s.meter.special), true);
+  assert.equal(s.tally.lastSpecial, undefined);
   delete s.meter.special;
   assert.deepEqual(s.tally.recent, ['LLRR.LL']);
   assert.equal(marks().length, 0);

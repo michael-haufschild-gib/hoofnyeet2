@@ -158,7 +158,7 @@ void test('a resumed overtime card waits for the command punchline and its exit 
   assert.equal(banner.speaking, false);
   const special = s.meter.special;
   if (!special) assert.fail('Missing command');
-  redeemSpecial(s, special.atHit);
+  redeemSpecial(s, special);
   s.step = specialEndTick(special);
   expireSpecial(s);
   assert.equal(s.meter.guard?.footwork?.code, footwork.code);

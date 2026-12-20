@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { wound } from '../../src/sim/combat/blast';
-import { specialCharge } from '../../src/sim/combat/charge';
+import { redeemSpecial, specialCharge } from '../../src/sim/combat/charge';
 import type { FuryState } from '../../src/sim/types/types';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
@@ -193,13 +193,14 @@ void test('a paid act bounces a boss shot during the extra breath without a coun
   const egg = bossLaunch(s, host);
   waitUntil(s, 363);
   const hp = host.hp;
-  s.meter.scored = ['LLRR.RR'];
   s.meter.guard = {
     atHit: 0,
     footwork: { code: 'LLRR.RR', side: 1 },
-    performed: true,
     untilTick: s.step + 1,
   };
+  assert.equal(redeemSpecial(s, s.meter.guard), true);
+  assert.equal(s.meter.protectedUntil, s.step + 121);
+  assert.equal(s.events.pop()?.type, 'footwork');
   const events = playButtons(s);
   assert.deepEqual(
     events.filter((e) => e.type === 'bonk'),

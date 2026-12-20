@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { furyControls } from '../../src/controls';
 import { venueAt } from '../../src/sim/content/venues';
 import { Painting } from '../../src/view/scenery/painting';
+import { specialReady } from '../../src/sim/combat/charge';
 import { specialCost } from '../../src/sim/types/special';
 import { STEP } from '../../src/sim/tuning';
 import { BeltGravity } from '../../src/view/controls/gravity';
@@ -343,7 +344,7 @@ void test('L L POWER SPECIAL across two phone turns fires once with a full bank 
     (ev) => ev.type === 'special' && ev.stage === 'fire',
   );
   assert.equal(fires.length, 1);
-  assert.equal(s.meter.special?.gold, true);
+  assert.equal(specialReady(s), true);
   assert.deepEqual(s.meter.special?.footwork, { code: 'LLRR.LL', side: -1 });
   for (let i = 0; i < 90; i++) {
     pose(STEP);

@@ -12,7 +12,7 @@ import { redeemSpecial } from './charge';
 import { kickable } from './kick';
 import { bystander } from './slay';
 
-/** The shortest show is longer than its guard, so only one entry can expire per tick. */
+/** At most one command launches per tick, so distinct rests expire in launch order. */
 export function restCommands(s: FuryState) {
   const list = s.meter.resting;
   if (!list || (s.phase !== 'wave' && s.phase !== 'boss')) return;
@@ -58,7 +58,7 @@ function contact(
   footwork: CommandHit,
 ) {
   const { uid, side, x, y, kind } = e;
-  redeemSpecial(s, move.atHit);
+  redeemSpecial(s, move);
   move.caught.push(uid);
   s.events.push({
     type: 'hit',

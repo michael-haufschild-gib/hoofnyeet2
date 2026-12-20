@@ -41,7 +41,8 @@ function reserve(
   piece?: FootFigure,
 ): SoloPress {
   const atHit = s.tally.hits;
-  if (piece && !s.meter.special && oppositionLeft(s)) {
+  const current = s.meter.special;
+  if (piece && (!current || current.footwork) && oppositionLeft(s)) {
     // A recognised but unearned score must never fall through to ordinary SPECIAL.
     if (FOOTWORK.indexOf(piece) >= powerCount(s.seed, s.stop))
       return { kind: 'miss', untilTick };
@@ -108,13 +109,7 @@ export function takeButton(s: FuryState, button: Button) {
   const key = pad(button);
   const edge: FootPress =
     typeof button === 'object' ? { ...button, tick } : { key, tick };
-  // A split SP needs its setup across the last tick, but a running act
-  // cannot contribute even one tap to a new command.
-  issue(
-    s,
-    button,
-    s.meter.special?.footwork ? { ...edge, duringShow: true } : edge,
-  );
+  issue(s, button, edge);
 }
 
 /** An unresolved overlap can never grant a free perfect kick. */
@@ -127,9 +122,23 @@ export function soloDung(s: FuryState) {
   );
 }
 
+// A thumb can start the next command during the finishing S's 33 ms pairing window.
+function keepOpener(s: FuryState) {
+  const tape = s.footwork;
+  if (!tape) return;
+  for (let i = tape.length - 1; i >= 0; i--) {
+    const edge = tape[i];
+    if (edge?.key !== 'S' || edge.held) continue;
+    tape.splice(0, i + 1);
+    break;
+  }
+  if (!tape.length) delete s.footwork;
+}
+
 function retirePhrase(s: FuryState, press: SoloPress) {
   // A separate P on the release tick still protects the next S.
   if (press.kind === 'miss' && s.footwork?.at(-1)?.key === 'P') return;
+  if (press.kind === 'command' || press.kind === 'switch') return keepOpener(s);
   // A simultaneous hoof can begin the next phrase if the last target disappears.
   const fresh = s.footwork?.filter(
     (e) => e.tick === s.step && (e.key === 'L' || e.key === 'R'),

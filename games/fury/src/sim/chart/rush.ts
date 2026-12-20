@@ -49,10 +49,13 @@ function allowance(s: FuryState, from: number) {
 // A new entrant can start walking under cover. Its contact must leave a
 // reaction after the last pose and guard, or the end of post-hit mercy.
 function warning(s: FuryState) {
-  const { special, guard } = s.meter;
-  const end = special
+  const { special, guard, backing } = s.meter;
+  let end = special
     ? specialEndTick(special) + GUARD_TICKS
     : (guard?.untilTick ?? 0);
+  if (backing)
+    for (const move of backing)
+      end = Math.max(end, specialEndTick(move) + GUARD_TICKS);
   const covered = Math.max(s.pony.invuln, end * STEP);
   return Math.max(s.time + 0.9, covered + 0.28);
 }

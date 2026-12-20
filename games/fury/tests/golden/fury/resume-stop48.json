@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 100,
+    "rules": 101,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,18 +82,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 100,
-      "from": 99,
-      "reason": "G456–457, G461, G464 · Use 350 ms per press on the same 50 POWER moves. Temper enemy speed growth past 20 by 10 percent. Keep late armour on retries after 100 and extend reuse at 146–200.",
-      "summary": {
-        "coins": [13731, 13695],
-        "end": [4897, 4683],
-        "levelSeconds": [[35.55833333333333], [33.775]],
-        "score": [10679270, 10641820]
-      },
+      "rules": 101,
+      "from": 100,
+      "reason": "Accept the next kick and POWER phrase throughout a POWER move. Keep overlapping moves on their own strike schedules, receipts and recovery times. Preserve the longest earned protection without stacking time or spending the ordinary SPECIAL by mistake.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 99,
+        "baselineRules": 100,
         "rows": 72,
         "outside": []
       }

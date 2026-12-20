@@ -187,7 +187,7 @@ void test('a second distinct S after the earning hoof in one tick remains legal 
   }
 });
 
-void test('a POWER press during another act cannot start a phrase or spend ordinary gold on the first tick after the act', () => {
+void test('a lone POWER during another act protects ordinary gold on the first tick after the act', () => {
   const s = commandArena();
   left(s);
   playButtons(s, 'S');

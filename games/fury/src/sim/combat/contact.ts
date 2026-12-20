@@ -225,7 +225,7 @@ function turnAside(s: FuryState, e: Enemy) {
     bounce(s, e);
     return true;
   }
-  const guarded = redeemSpecial(s, cover.atHit) ? 'saved' : 'covered';
+  const guarded = redeemSpecial(s, cover) ? 'saved' : 'covered';
   s.events.push({ type: 'bonk', uid: e.uid, side: e.side, guarded });
   if (!cover.footwork || !counterGuard(s, e)) repel(s, e);
   return true;

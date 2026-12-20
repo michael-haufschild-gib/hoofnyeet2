@@ -5,10 +5,13 @@ import {
   ORBITAL_STOP,
   specialCost,
   type SpecialId,
+  type SpecialAttack,
+  type SpecialBank,
 } from '../types/special';
 import type { FuryState, Note } from '../types/types';
 import { draws } from '../draws';
 import { bystander } from './slay';
+import { earnCover } from './cover';
 import { survivingBosses } from './blast';
 import { isSprung } from '../content/venues';
 import { CIRCUIT } from '../content/worlds';
@@ -17,10 +20,12 @@ import { unspentKicks } from '../types/career';
 import { RECENT_COMMANDS, type FootCode } from '../types/footwork';
 
 function freshKicks(s: FuryState) {
-  const { special, guard } = s.meter;
-  const reserved = special?.footwork ? guard : (special ?? guard);
+  const { special, guard, reserved } = s.meter;
   const tally = s.tally;
-  if (reserved && !reserved.footwork) return tally.hits - reserved.atHit;
+  if (special && !special.footwork) return tally.hits - special.atHit;
+  if (reserved) return tally.hits - reserved.atHit;
+  if (guard && !guard.footwork && s.step < guard.untilTick)
+    return tally.hits - guard.atHit;
   return unspentKicks(tally) + (tally.carriedKicks ?? 0);
 }
 
@@ -81,10 +86,16 @@ export function nextSpecial(s: FuryState, ahead = 0): SpecialId {
   return id;
 }
 
+// A POWER performance has no claim on an independently earned SPECIAL.
+function bankFree(s: FuryState) {
+  const move = s.meter.special;
+  return !move || !!move.footwork;
+}
+
 /** A full bank waits through the bus ride and the boss announcement. */
 export function specialReady(s: FuryState) {
   return (
-    !s.meter.special &&
+    bankFree(s) &&
     s.meter.refund !== 'banked' &&
     specialCharge(s) === specialCost(s.stop) &&
     oppositionLeft(s)
@@ -95,7 +106,7 @@ export function specialReady(s: FuryState) {
 export function creditSpecial(s: FuryState) {
   const returned = s.meter.refund === 'banked';
   if (s.meter.refund) delete s.meter.refund;
-  if (!s.meter.special && (returned || freshKicks(s) === specialCost(s.stop)))
+  if (bankFree(s) && (returned || freshKicks(s) === specialCost(s.stop)))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
@@ -117,10 +128,14 @@ function performanceValue(bill: FootCode[], code: FootCode) {
 }
 
 /** A single receipt covers the entire move, including a hit saved by its trailing guard. */
-export function redeemSpecial(s: FuryState, atHit: number) {
-  const source = s.meter.special ?? s.meter.guard;
-  if (source?.atHit === atHit && source.footwork) {
+export function redeemSpecial(
+  s: FuryState,
+  source: number | SpecialAttack | NonNullable<SpecialBank['guard']>,
+) {
+  if (typeof source === 'number') return spendBank(s, source);
+  if (source.footwork) {
     if (source.performed) return false;
+    earnCover(s, source, source.footwork.code);
     source.performed = true;
     // Entry checkpoints share the old array. Only a successful act changes the bill.
     const recent = s.tally.recent?.slice(1 - RECENT_COMMANDS) ?? [];
@@ -133,7 +148,7 @@ export function redeemSpecial(s: FuryState, atHit: number) {
     s.events.push({ type: 'footwork', ...source.footwork, points });
     return true;
   }
-  return spendBank(s, atHit);
+  return spendBank(s, source.atHit);
 }
 
 function spendBank(s: FuryState, atHit: number) {

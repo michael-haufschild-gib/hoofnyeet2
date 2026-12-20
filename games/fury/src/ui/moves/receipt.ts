@@ -83,6 +83,7 @@ export function moveReceipt(
   labels: KeyLayout | 'touch',
   intro?: string,
   strip: Strip = moveStrip(figure),
+  stageBeat?: number,
 ) {
   if (round.mode === 'ready') {
     if (intro) return intro;
@@ -91,6 +92,6 @@ export function moveReceipt(
       return 'Follow your keys. Tap stacked pairs together.';
   }
   if (labels === 'touch' && round.mode === 'play' && round.call.kind !== 'next')
-    return touchMiss(strip, round) ?? practicePrompt(figure, round);
-  return practicePrompt(figure, round);
+    return touchMiss(strip, round) ?? practicePrompt(figure, round, stageBeat);
+  return practicePrompt(figure, round, stageBeat);
 }

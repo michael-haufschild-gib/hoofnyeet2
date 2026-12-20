@@ -143,20 +143,17 @@ function ownsPad(root: HTMLElement) {
 }
 
 /** Native focus follows button order, even when a perk disappears or a bribe closes. */
-function choose(scope: HTMLElement, pressed: number) {
+export function steerFuryMenu(scope: HTMLElement, direction: -1 | 0 | 1) {
   const visible = [
     ...scope.querySelectorAll<HTMLButtonElement>('button:enabled'),
   ].filter((button) => button.getClientRects().length > 0);
   if (!visible.length) return;
   const active = scope.ownerDocument.activeElement;
   const index = visible.findIndex((button) => button === active);
-  if (pressed & (PREVIOUS | NEXT)) {
-    const forward = (pressed & NEXT) !== 0;
-    const from = index < 0 && !forward ? 0 : index;
-    visible[
-      (from + (forward ? 1 : -1) + visible.length) % visible.length
-    ]?.focus();
-  } else if (pressed & CONFIRM) {
+  if (direction) {
+    const from = index < 0 && direction < 0 ? 0 : index;
+    visible[(from + direction + visible.length) % visible.length]?.focus();
+  } else {
     // The award precedes the cards. An unsteered A still takes the first prize.
     const first = visible.find((button) =>
       button.classList.contains('fury-perk'),
@@ -206,6 +203,11 @@ function drill(dialog: HTMLDialogElement, pressed: number, held: number) {
   return true;
 }
 
+function padStep(pressed: number) {
+  if (pressed & NEXT) return 1;
+  return pressed & PREVIOUS ? -1 : 0;
+}
+
 function menu(
   scope: HTMLElement,
   pressed: number,
@@ -225,7 +227,8 @@ function menu(
     return;
   }
   if (dialog && drill(dialog, pressed, held)) return;
-  if (pressed & (CONFIRM | PREVIOUS | NEXT)) choose(dialog ?? scope, pressed);
+  if (pressed & (CONFIRM | PREVIOUS | NEXT))
+    steerFuryMenu(dialog ?? scope, padStep(pressed));
 }
 
 // An attack held into a verdict must never open the lesson. First ask for it with the D-pad.

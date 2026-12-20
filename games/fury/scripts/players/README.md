@@ -19,7 +19,7 @@ The **setlist** is an optional speedrunner strategy. Other cohorts keep their us
 
 ### Play by feel
 
-`--sight=feel` is the default. The player hears the tempo, sees the big shows, estimates rests and checks for gold occasionally between phrases. No arrival rings. Try `--delay-ms=110` or `--miss-cue=0.3` to test delayed reactions and missed glances. Use `--tempo=live` to follow the song or `--tempo=title` to keep the familiar 160 BPM spacing.
+`--sight=feel` is the default. The player hears the tempo, sees the big shows, estimates rests and checks for gold occasionally between phrases. No arrival rings. Try `--delay-ms=110` or `--miss-cue=0.3` to test delayed reactions and missed glances. Use `--tempo=live` for two boxes per beat, `--tempo=ride` to switch to three boxes over two beats above 172 BPM, or `--tempo=title` to keep the familiar 160 BPM spacing. Each phrase follows the tempo heard on the first press.
 
 For controls, `--sight=ideal` gives exact READY and move rests. `--sight=rings` also targets visible arrivals. Speedrunners in those two controls default to consulting Pause. Use `--from-memory` to remove the suggestion or `--guide` to include it in feel trials. The two menu taps and 1.4–3.7 seconds of reading per lookup are assumptions. Compare both conditions to separate that rest from time spent playing.
 

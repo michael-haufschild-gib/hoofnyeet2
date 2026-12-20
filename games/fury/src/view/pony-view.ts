@@ -123,7 +123,7 @@ export class PonyView {
   private gone = false;
   /** True while the level calls for sunglasses whatever the pony is doing. */
   cool = false;
-  /** The retry keeps its ordinary idle under reduced motion. */
+  /** Reduced motion keeps the ordinary idle through the count and music. */
   motion: CapsPort['motion'] = 'full';
   private wet = 0;
   private readonly hats: HatTower;
@@ -331,6 +331,7 @@ export class PonyView {
     this.jump.pose(s, this.pose, this.facing);
     this.extras.countIn(this.pose, s, this.motion);
     this.portrait.take.stage(s, this.pose, time);
+    this.portrait.keepTime(s, this.pose, this.moves, this.motion, !!this.act);
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift });
     this.moves.attacks.command.grip(this.pose, this.facing);
     this.solve(this.pose, this.duck(s, this.pose) || this.seated(s));

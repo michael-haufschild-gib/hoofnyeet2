@@ -1,4 +1,8 @@
-import { TITLE_TRACK, trackBeat } from '../../src/sim/chart/music.ts';
+import {
+  TITLE_TRACK,
+  trackBeat,
+  rollingBeat,
+} from '../../src/sim/chart/music.ts';
 import { FOOTWORK } from '../../src/sim/footwork.ts';
 import { MOBILE_HZ } from './people.mjs';
 import { thumbOf } from './thumbs.mjs';
@@ -54,9 +58,14 @@ function afterRest(person, score, i) {
   return person.pinch && i > 0 && score[i].slot > score[i - 1].slot + 1;
 }
 
+function tempoFor(choice, beat) {
+  if (choice === 'title') return trackBeat(TITLE_TRACK, 1);
+  return choice === 'ride' ? rollingBeat(beat) : beat;
+}
+
 /** Schedule a human attempt at the printed score. Only the game can recognise it. */
 export function mobilePhrase(index, at, beat, person, roll, load, mistake) {
-  const tempo = person.tempo === 'title' ? trackBeat(TITLE_TRACK, 1) : beat;
+  const tempo = tempoFor(person.tempo, beat);
   const figure = FOOTWORK[index];
   const half = tempo * MOBILE_HZ * 0.5 * (1 + 0.009 * scatter(roll));
   const notes = [];

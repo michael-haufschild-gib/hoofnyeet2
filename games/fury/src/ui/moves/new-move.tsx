@@ -6,6 +6,7 @@ import { TITLE_TRACK, trackBeat } from '../../sim/chart/music';
 import type { FootFigure } from '../../sim/footwork';
 import { COMMAND_REST_TICKS } from '../../sim/types/footwork';
 import { STEP } from '../../sim/tuning';
+import { arrowMenu } from '../keyboard/prizes';
 import { MenuButton } from '../paper/button';
 import { FuryMoves } from './book';
 import { CountStrip } from './pads';
@@ -64,6 +65,7 @@ function LessonPage({
       className="fury-lesson"
       aria-labelledby="fury-new-move"
       data-kiln-arrows=""
+      onKeyDown={arrowMenu}
       onCancel={(event) => {
         event.preventDefault();
         back();

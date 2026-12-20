@@ -4,6 +4,8 @@
 
 **Open the blue ticket** after the judges have their say. Pick **Details** to see the trick, its targets and the exact buttons. You can rehearse before picking a perk, even on a trip with no shop. Back returns you to the same instant. In a hurry? Leave the ticket alone. The next round starts on time and the move is yours.
 
+**Stay on the keyboard.** On the perk screen, use the arrows or Tab to reach the ticket, perks and bribe. Enter confirms. Escape leaves Practice or Details. Enter on a fresh tray takes the first perk. Pick any numbered card with **1–4**. Bind a number to a kick and the matching shortcut disappears.
+
 **Try Contempt of Hoof first.** Enter **Practice** from the ticket and tap **Watch**. Follow the demo with four evenly spaced taps of **HOOF → HOOF → POWER → SPECIAL**. The court serves a summons by nailing it to a sheep. Once you earn **Bench Press**, start with two YEETs instead. Find both under **Moves** on the title screen or in Pause.
 
 **On a phone, read the names on the buttons.** The ticket, Moves and Practice all use red HOOF, teal YEET, blue POWER and gold SPECIAL. Read across each row. Tap the two names in a stacked box together. Give both thumbs a break on a dash.
@@ -21,8 +23,11 @@ Until level 20, SPECIAL has the whole bottom row on a vertical phone and the cen
 
 The letters in each sequence stand for **button names**. On a keyboard the physical S key kicks right. Use W to finish. The mouse kicks left and right with its two buttons. Wheel click spends SPECIAL. Use E for POWER or click the blue pad.
 
-- Start whenever you like. Each space advances half a beat. At 120 BPM that's four boxes a second. A dash leaves a box empty.
-- **Keep the beat you learned.** Practice starts at 160 BPM, whether you enter from the ticket, the title screen or Pause. Take that rhythm into any fight, even when the boss changes the music. For the current fight’s pace, choose **Pause → Moves → Song**. Tap **Song** again for 160 BPM. **Watch** and your taps follow the displayed count. **Slow** halves either tempo. Switch it off before your final run.
+- **Start anywhere.** Tap once per box. A dash takes a whole box of silence. Stacked buttons share a box.
+- **One rhythm for the whole tour.** Practice starts at 160 BPM, about 188 ms per box. Take it into any fight, even with the sound off. A boss changing the music halfway through your move can't shift the finish.
+- **Play along.** Choose **Pause → Moves → Song** for two boxes per beat. At 120 BPM that's four boxes a second. Tap **Song** again to return to 160.
+- **Fast song?** Above 172 BPM, **Song** leads to **3 in 2**, then **Title**. Count **ONE two three, ONE two three**. The three boxes share two beats equally. For a visual cue, put **ONE** on Buttercup’s nod between tricks. The gold numbers mark each new group. At 209 BPM you get 192 ms per box instead of 144.
+- **Watch** follows the displayed count. **Slow** gives you twice as long in rehearsal. Turn it off before your last practice run. A win tells you if a box needs to move earlier or later for the fight.
 - **H+Y**, **Y+P** and **S+P** are the only pairs. Press together, holding the first until the second lands. Either order works within eight simulation ticks, about 67 ms. Release both before the next box.
 - **S+P** protects the gold charge. A single S can only appear at the end of a command. If the rhythm falls apart after POWER, the game protects that attempt for up to 1.4 seconds after the last POWER. Plain alternating kicks leave SPECIAL available.
 - Live kicks still hit while you play the phrase. You can perform with an empty gold bank. Attacks give cover through the move and for one second after it. Give each joke 14 seconds of combat before you use it again. Switch moves in the meantime.

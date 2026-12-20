@@ -1,14 +1,18 @@
 import { Container, Sprite } from 'pixi.js';
-import { ease } from '../../../../../packages/core/src/index';
+import { type CapsPort, ease } from '../../../../../packages/core/src/index';
 import {
+  channelAt,
   type Pose,
   POSE_STRIDE,
   type Rig,
 } from '../../../../../packages/rig/src/index';
 import type { PonyCoat } from '../../rigs/pony';
-import type { FuryState, Side } from '../../sim/types/types';
+import { PONY_KICKS } from '../../rigs/pony-kicks';
+import { beatsPerNod } from '../../sim/chart/music';
 import { bystander } from '../../sim/combat/slay';
+import type { FuryState, Side } from '../../sim/types/types';
 import type { PonyArt } from './coats';
+import type { PonyMoves } from './moves';
 import { DoubleTake } from './takes';
 
 const EYE = { x: 7.7, y: -4.6 };
@@ -129,6 +133,19 @@ function flutter(age: number) {
   return Math.sin(age * 28) * k * k;
 }
 
+/** The face, neck and hair belong to the featured act until it lets go. @hot */
+function listening(s: FuryState, moves: PonyMoves) {
+  if (s.phase !== 'wave' && s.phase !== 'lull' && s.phase !== 'boss')
+    return false;
+  return (
+    moves.stance === 'breathe' &&
+    !moves.act &&
+    !moves.attacks.command.active &&
+    !s.meter.special &&
+    s.meter.detonationTick === undefined
+  );
+}
+
 /** Posed inside the head slot so the extra pieces inherit turns, coat and the same collision dodge. */
 export class PonyPortrait {
   readonly take: DoubleTake;
@@ -151,12 +168,20 @@ export class PonyPortrait {
   private readonly pictures: PonyArt;
   private readonly head: number;
   private readonly body: number;
+  private readonly drop: number;
+  private readonly nod: number;
+  private readonly rest: number;
+  private follow = 0;
+  private held = 0;
 
   constructor(rig: Rig, drawn: Container, pictures: PonyArt) {
     const slot = drawn.getChildByLabel('head');
     if (!slot) throw new RangeError('Buttercup needs a head');
     this.slot = slot;
     this.take = new DoubleTake(rig);
+    this.drop = channelAt(rig, 'head', 'y');
+    this.nod = channelAt(rig, 'head', 'rotate');
+    this.rest = rig.setup[this.drop] ?? 0;
     this.pictures = pictures;
     this.head = (rig.boneIndex.get('head') ?? 0) * POSE_STRIDE;
     this.body = (rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
@@ -189,18 +214,65 @@ export class PonyPortrait {
     this.whiskers.setSize(46, 41);
   }
 
+  /** Plant the chin on the heard beat. The ear, forelock and mane follow a tenth of a cycle late. @hot */
+  keepTime(
+    s: FuryState,
+    p: Pose,
+    moves: PonyMoves,
+    motion: CapsPort['motion'],
+    flourish: boolean,
+  ) {
+    this.follow = 0;
+    // The rehearsal rig uses a blank grid with no heard downbeat.
+    if (motion !== 'full' || flourish || s.grid.zero === 0) return;
+    if (this.take.bit || this.take.face === 'spiral' || !listening(s, moves)) {
+      this.held = s.time;
+      return;
+    }
+    const { beat, zero } = s.grid;
+    // A release eases the weight back in without restarting the phrase.
+    const go = s.phase === 'wave' && s.wave === 0 ? s.since : zero;
+    const weight = ease.smoothstep(
+      (s.time - Math.max(go, zero, this.held)) / 0.12,
+    );
+    const turn = ((s.time - zero) * (2 * Math.PI)) / (beat * beatsPerNod(beat));
+    const dip = Math.cos(turn);
+    const swing = Math.sin(turn);
+    this.follow = (0.8 * dip + 0.6 * swing) * weight;
+    // Let the mane carry time on its own through a run of kicks.
+    const kick = Math.max(s.pony.lastKick.at, s.pony.aimedAt);
+    const rest = s.time - kick - PONY_KICKS.flyingHoof.duration;
+    const neck = weight * ease.smoothstep(rest / 0.12);
+    // The idle scrape has a dip of its own. Blend the two instead of
+    // adding them, or the chin can rise on a downbeat.
+    const y = p.local[this.drop] ?? this.rest;
+    const angle = p.local[this.nod] ?? 0;
+    p.local[this.drop] = y + (4.6 * dip - 0.86 * (y - this.rest)) * neck;
+    p.local[this.nod] =
+      angle + (0.055 * dip + 0.016 * swing - 0.84 * angle) * neck;
+  }
+
   private hair(s: FuryState, time: number) {
     const face = this.take.face;
     const flow = flutter(time - s.pony.lastKick.at);
     const slip = s.phase === 'travel' ? 0.42 : 0;
     const singed = face === 'singed';
     this.mane.visible = !singed;
-    this.mane.rotation = 0.16 + slip + 0.13 * Math.sin(time * 5) + flow * 0.86;
+    this.mane.rotation =
+      0.16 +
+      slip +
+      0.13 * Math.sin(time * 5) +
+      flow * 0.86 -
+      0.11 * this.follow;
     this.ear.visible = face === 'head' || face === 'smirk';
     this.ear.rotation =
-      (face === 'head' ? 0.08 : -0.21) + 0.11 * flick(time) - flow * 0.06;
+      (face === 'head' ? 0.08 : -0.21) +
+      0.11 * flick(time) -
+      flow * 0.06 -
+      0.23 * this.follow;
     this.lock.visible = face === 'head' || face === 'smirk';
-    this.lock.rotation = 0.27 + Math.sin(time * 5.7) * 0.1 - flow * 0.62;
+    this.lock.rotation =
+      0.27 + Math.sin(time * 5.7) * 0.1 - flow * 0.62 + 0.14 * this.follow;
   }
 
   private mouth(time: number) {

@@ -46,7 +46,7 @@ function help() {
     '  --from-memory  Skip the Pause hint and its two taps and reading delay.',
     'Sensitivity overrides',
     '  --rate TAPS_PER_SECOND  --fatigue FRACTION  --same-ms 166  --move-ms 240',
-    '  --knows FRACTION_OR_COUNT  --tempo live|title  --slip PROBABILITY  --press-error PROBABILITY',
+    '  --knows FRACTION_OR_COUNT  --tempo live|ride|title  --slip PROBABILITY  --press-error PROBABILITY',
     '  --knows 1 means every earned move. Whole values above 1 cap the learned list.',
     '  Slip applies to whole plans and timed opportunities. Press error applies per POWER down.',
   ].join('\n');

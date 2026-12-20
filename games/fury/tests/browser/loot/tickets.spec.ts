@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { createFury } from '../../../src/sim/sim';
-import {
-  GADGETS,
-  PERK_IDS,
-  type PerkId,
-} from '../../../src/sim/types/perk-ids';
-import type { Checkpoint } from '../../../src/sim/types/types';
+import { fourTickets, lastBribe, prizeBooth } from './booth';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
   furyState,
@@ -18,24 +13,6 @@ import {
 } from '../fury-fixtures';
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-
-async function prizeBooth(page: Page, run: Checkpoint) {
-  const recording = recordFury(
-    { seed: run.seed, resume: run },
-    perfectBot,
-    (s) => s.phase === 'pick',
-    5000,
-  );
-  await prepare(page.context(), {
-    save: { run, tutorialDone: true },
-    boot: { hold: true },
-  });
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
-  await seekTick(page, recording.end, tapsIn(recording));
-  const prizes = page.getByRole('region', { name: 'Choose a perk' });
-  return { prizes, coins: recording.state.tally.coins };
-}
 
 async function checkTickets(page: Page) {
   const prizes = page.getByRole('region', { name: 'Choose a perk' });
@@ -50,11 +27,7 @@ async function checkTickets(page: Page) {
 test('a four choice ticket shows the wallet through a paid bribe, then banks the tapped machine or perk', async ({
   page,
 }) => {
-  const seed = 11;
-  const run = createFury({ seed, perks: ['discount'] }).checkpoint;
-  run.stop = 1;
-  run.tally.coins = 57;
-  const { prizes, coins } = await prizeBooth(page, run);
+  const { prizes, coins } = await prizeBooth(page, fourTickets());
   const options = prizes.locator('button.fury-perk');
   const bribe = prizes.getByRole('button', { name: /Bribe the corpse/ });
   await expect(options).toHaveCount(4);
@@ -110,14 +83,7 @@ test('two thumbs on one tray pay for one bribe and cannot pick a card that has n
 test('the last bribe advertises one new prize and the corpse cannot charge a second time', async ({
   page,
 }) => {
-  const left: PerkId[] = ['honk', 'wig', 'beater', 'aftershock', 'vows'];
-  const perks = PERK_IDS.filter((id) => !left.includes(id));
-  const run = createFury({
-    seed: 11,
-    perks: [...perks, ...GADGETS, ...GADGETS],
-  }).checkpoint;
-  run.stop = 55;
-  const { prizes, coins } = await prizeBooth(page, run);
+  const { prizes, coins } = await prizeBooth(page, lastBribe());
   const bribe = prizes.getByRole('button', { name: /Bribe the corpse/ });
   await expect(bribe).toContainText('1 fresh pick');
   const cards = prizes.locator('button.fury-perk');

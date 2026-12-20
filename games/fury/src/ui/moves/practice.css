@@ -52,6 +52,11 @@
   padding: 0.15rem 0;
   font: 400 clamp(0.77rem, 2.88vw, 0.92rem)/1 var(--display);
 }
+.fury-steps[data-count='Three'] li:nth-child(3n + 1) small {
+  background: #ffcd35;
+  color: var(--ink);
+  border-radius: 0.16rem;
+}
 .fury-steps b {
   display: grid;
   height: clamp(2.04rem, 7.52vw, 3rem);

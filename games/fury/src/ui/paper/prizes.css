@@ -147,7 +147,41 @@
 }
 
 .fury-prizes button:focus-visible {
-  outline-color: #fff96e;
+  outline: 3px solid #fff96e;
+  outline-offset: 3px;
+}
+
+.fury-prize-art kbd {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 0.44em;
+  top: 0.46em;
+  width: 1.6em;
+  height: 1.64em;
+  font:
+    1000 clamp(0.8rem, 1.75vh, 1rem)/1 Nunito,
+    system-ui,
+    sans-serif;
+  border: 2px solid var(--ink);
+  box-shadow:
+    0 2px var(--ink),
+    inset 0 -3px #ebb359;
+  border-radius: 0.39em;
+  background: var(--cream);
+}
+
+.fury-tray-hint {
+  color: #ffe063;
+  margin-inline-start: 0.65em;
+  white-space: nowrap;
+}
+
+@media (max-width: 649px), (max-height: 459px) {
+  .fury-tray-hint,
+  .fury-prize-art kbd {
+    display: none;
+  }
 }
 
 @media (max-width: 649px) {

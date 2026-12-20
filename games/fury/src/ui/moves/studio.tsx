@@ -198,13 +198,16 @@ function Take({ host, room, trial, lesson, back, again, replay }: TakeProps) {
         <Buttons trial={trial} />
       )}
       <p className="fury-score-key">
-        {lesson.source && lesson.source + ' · '}
-        {guide
+        {lesson.source === 'Three'
+          ? '3 in 2 · '
+          : lesson.source && lesson.source + ' · '}
+        {guide || lesson.source === 'Three'
           ? Math.round(lesson.beat * 500) + ' ms/box'
           : Math.round(60 / lesson.beat) + ' BPM'}{' '}
         {!lesson.source && '· Move above '}· Your taps below
       </p>
       <CountStrip
+        tempo={lesson}
         figure={lesson.figure}
         round={trial.round}
         intro={guide?.cue}

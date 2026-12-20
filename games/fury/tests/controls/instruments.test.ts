@@ -24,8 +24,7 @@ async function scoreboard(t: TestContext, s = chargedWave()) {
   const read = (width = 320, height = 568) => {
     hud.update(s, standsLayout(width, height), 1 / 60);
     return hud.view.children
-      .filter((c) => c instanceof Gauge)
-      .filter((c) => c.visible)
+      .filter((c): c is Gauge => c instanceof Gauge && c.visible)
       .map((c) => c.title.text);
   };
   return { s, read, hud };
@@ -289,6 +288,15 @@ void test('every live boss name on a 320px phone keeps the gauge height and leav
       );
     }
   }
+});
+
+void test('the fourth boss trades its name for double kicks on repeat through a phone turn', async (t) => {
+  const { s, host } = bossBout(3);
+  const { read } = await scoreboard(t, s);
+  assert.equal(read()[2], 'HR GOOSE');
+  bossLaunch(s, host);
+  host.count = 20;
+  assert.equal(read(568, 320)[2], 'KICKS ×2');
 });
 
 void test('the boss carries a readable damage strip through its entrance, a three-point wound and the last empty socket', async (t) => {

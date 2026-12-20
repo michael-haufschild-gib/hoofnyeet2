@@ -153,6 +153,8 @@ export function useRehearsal(
     up,
     slow: lesson.slow,
     source: lesson.source,
+    fast: lesson.fast,
+    next: lesson.next,
     song: () => {
       reset();
       lesson.changeSource();
@@ -175,6 +177,10 @@ export function useRehearsal(
   };
 }
 
+function countLabel(next: MoveLesson['next']) {
+  return next === 'Three' ? '3 in 2' : next;
+}
+
 /** The example shows the rhythm, never the payoff. A real press can take over immediately. */
 export function PracticeTools({
   trial,
@@ -192,8 +198,11 @@ export function PracticeTools({
         Slow
       </MenuButton>
       {trial.source && (
-        <MenuButton aria-pressed={trial.source === 'Song'} onClick={trial.song}>
-          Song
+        <MenuButton
+          aria-pressed={trial.fast ? undefined : trial.source === 'Song'}
+          onClick={trial.song}
+        >
+          {trial.fast ? countLabel(trial.next) : 'Song'}
         </MenuButton>
       )}
       {children}

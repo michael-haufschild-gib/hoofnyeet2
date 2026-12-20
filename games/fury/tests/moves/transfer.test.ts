@@ -23,7 +23,12 @@ import { practiceTempo } from '../../src/ui/moves/rotation';
 const title = trackBeat(TITLE_TRACK, 1);
 const anySong = 'Nailed it! Same rhythm, any song.';
 
-function rehearsal(index: number, stamps: readonly number[], pace = title) {
+function rehearsal(
+  index: number,
+  stamps: readonly number[],
+  pace = title,
+  stageBeat?: number,
+) {
   const figure = FOOTWORK[index];
   if (!figure) assert.fail('Missing routine');
   const hands = new PracticeFingers();
@@ -44,7 +49,7 @@ function rehearsal(index: number, stamps: readonly number[], pace = title) {
   const won = finishPractice(turn);
   assert.equal(earnedSide(figure, won), figure.side);
   const saved = structuredClone(inputs);
-  const slip = practicePrompt(figure, won);
+  const slip = practicePrompt(figure, won, stageBeat);
   assert.deepEqual(inputs, saved);
   return { slip, inputs, figure };
 }
@@ -120,5 +125,49 @@ void test('pausing at 219.648 BPM defaults to the transferable title take and of
   assert.deepEqual(
     passes.map((turn) => 'slot' in turn && turn.slot),
     [1, 2, 0, 1],
+  );
+});
+
+void test('fast song rehearsal rotates to three even boxes per two beats and back to the transferable title count', () => {
+  for (const bpm of [172.2, 174, 182.7, 198, 208.8, 219.648]) {
+    const song = 60 / bpm;
+    assert.equal(practiceTempo(song, 'Title', false).next, 'Song');
+    const second = practiceTempo(song, 'Song', false);
+    assert.equal(second.next, 'Three');
+    const third = practiceTempo(song, second.next, false);
+    assert.equal(third.fast, true);
+    assert.equal(third.next, 'Title');
+    assert.equal(third.displayBeat, song);
+    const slow = practiceTempo(song, 'Three', true);
+    assert.equal(slow.beat, third.beat * 2);
+    assert.equal(slow.displayBeat, song * 2);
+    assert.ok(Math.abs((3 * third.beat) / 2 - 2 * song) < 1e-8);
+    for (const [index] of FOOTWORK.entries()) {
+      const take = rehearsal(index, [], third.beat);
+      assert.equal(
+        onStage(take.inputs, bpm),
+        take.figure,
+        [index, bpm].join('/'),
+      );
+    }
+  }
+  const slower = practiceTempo(60 / 172, 'Song', false);
+  assert.equal(slower.fast, false);
+  assert.equal(slower.next, 'Title');
+});
+
+void test('a three-count rehearsal checks the real paused clock before promising that a win will travel', () => {
+  const song = 60 / 174;
+  const fast = practiceTempo(song, 'Three', false);
+  const winner = rehearsal(1, [0, 28, 56, 84], fast.beat, song);
+  assert.equal(winner.slip, 'Nailed it! Three boxes per two beats.');
+  assert.equal(onStage(winner.inputs, 174), winner.figure);
+  const late = rehearsal(1, [0, 28, 64, 84], fast.beat, song);
+  assert.equal(onStage(late.inputs, 174), undefined);
+  assert.equal(late.slip, 'Nailed it! Tap box 3 earlier for this song.');
+  const slow = practiceTempo(song, 'Three', true);
+  assert.equal(
+    rehearsal(0, [], slow.beat).slip,
+    'Nailed it! Your move, both feet and all.',
   );
 });

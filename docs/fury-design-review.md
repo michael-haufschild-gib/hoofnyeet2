@@ -4,7 +4,9 @@
 
 **A speedrunner should be able to ride the blur.** Learn a few phrases, know the tempo by feel, and choose when to kick through the fireworks or rest. A first-time masher should still get a spectacular result from ordinary kicks. Keep the mess. Give the player a clear start, contact and payoff for the thing they caused.
 
-Rules 83 puts POWER behind level 20 and prices SPECIAL in earned hits. The [move book](fury-moves.md) explains two-thumb performance. The [playtest guide](fury-playtesting.md) replaces perfect target selection with four simulated styles. Across 12 runs each through level 45, rehearsed players lost 16 times and casual mashers lost 795. One casual run stalled after level 13. Prioritise early recovery and comfortable phrase timing before raising pressure anywhere else. Check late runs on fresh hands and seeds, then compare with people.
+**Keep two ways into the rhythm.** [Practice](fury-moves.md) starts at 160 BPM. During a fast fight you can also count three evenly spaced boxes across two beats. In [twelve matched simulations](fury-playtesting.md#count-by-feel--rules-85) that saved about 26 presses per level between levels 41 and 120 versus chasing every half beat. Both steadier counts got all twelve pilots past 200 with retries. Neither produced a deathless run. Ask real players whether they notice the head nod and can get back into a phrase after a miss, including with sound muted.
+
+**Watch the second wall.** All twelve casual mashers reached 30 after early recovery and a double-kick opportunity against repeating bosses. Only two cleared 45 in ten attempts per level. Check how many use their first POWER ticket and whether a phrase gives them a real break. Keep the overloaded stage and the instant kicks.
 
 ## Earlier review · December 19 · rules 55
 

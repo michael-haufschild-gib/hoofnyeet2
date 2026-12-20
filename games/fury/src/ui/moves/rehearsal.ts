@@ -258,6 +258,7 @@ function timingTip(
   figure: FootFigure,
   tape: readonly FootPress[],
   first: FootPress,
+  ending: string,
 ) {
   // The last lead-in decides which song the longer phrases follow.
   const lead = figure.notes.at(-2)?.slot;
@@ -277,27 +278,40 @@ function timingTip(
     drift = gap;
   }
   const when = drift < 0 ? ' later' : ' earlier';
-  return 'Nailed it! Tap box ' + box + when + ' for more songs.';
+  return 'Nailed it! Tap box ' + box + when + ending;
 }
 
-function victorySlip(figure: FootFigure, tape: readonly FootPress[]) {
+function victorySlip(
+  figure: FootFigure,
+  tape: readonly FootPress[],
+  stageBeat?: number,
+) {
   const first = tape[0];
   const last = tape.at(-1);
-  if (!first || !last || first.beat !== trackBeat(TITLE_TRACK, 1))
+  const local = stageBeat !== undefined;
+  if (!first || !last || (!local && first.beat !== trackBeat(TITLE_TRACK, 1)))
     return 'Nailed it! Your move, both feet and all.';
   // Only the first stamp sets tempo. Replay the release on a private tape.
   const lead = tape.slice(0, -1);
-  for (const beat of tourBeats()) {
+  const ending = local ? ' for this song.' : ' for more songs.';
+  const songs = local ? [stageBeat] : tourBeats();
+  for (const beat of songs) {
     lead[0] = { ...first, beat };
     if (stampFootwork(lead, last)?.code !== figure.code)
-      return timingTip(figure, tape, first);
+      return timingTip(figure, tape, first, ending);
     lead.pop();
   }
-  return 'Nailed it! Same rhythm, any song.';
+  return local
+    ? 'Nailed it! Three boxes per two beats.'
+    : 'Nailed it! Same rhythm, any song.';
 }
 
 /** Use the visible box count for corrections, including the second half of a chord. */
-export function practicePrompt(figure: FootFigure, round: PracticeTurn) {
+export function practicePrompt(
+  figure: FootFigure,
+  round: PracticeTurn,
+  stageBeat?: number,
+) {
   if (round.mode === 'ready')
     return 'Follow the arrows. Tap stacked pairs together.';
   if (round.mode === 'watch') {
@@ -307,7 +321,8 @@ export function practicePrompt(figure: FootFigure, round: PracticeTurn) {
       : 'Your turn. Start on box 1.';
   }
   if (round.mode === 'solo') return 'Release SPECIAL.';
-  if (round.call.kind === 'complete') return victorySlip(figure, round.tape);
+  if (round.call.kind === 'complete')
+    return victorySlip(figure, round.tape, stageBeat);
   const strip = moveStrip(figure);
   const index = strip.findIndex((box) => round.call.index < box.end);
   const box = strip[index];

@@ -23,6 +23,21 @@ const trained = {
   slip: 0,
 };
 
+void test('a runner can count three even boxes on two fast beats, keep song tempo through 172 or keep the title pulse', () => {
+  const times = (tempo, bpm) => {
+    const person = mobilePerson({ ...trained, hz: 60, tempo });
+    return mobilePhrase(0, 0, 60 / bpm, person, () => 0.5, 0).notes.map(
+      (n) => n.at,
+    );
+  };
+  assert.deepEqual(times('ride', 180), [0, 26, 54, 80]);
+  assert.deepEqual(times('live', 180), [0, 20, 40, 60]);
+  assert.deepEqual(times('title', 180), [0, 22, 46, 68]);
+  assert.deepEqual(times('ride', 172), [0, 20, 42, 62]);
+  assert.deepEqual(times('ride', 120), [0, 30, 60, 90]);
+  assert.throws(() => mobilePerson({ ...trained, tempo: 'perfect' }), /tempo/);
+});
+
 function hear(s, pilot, tick, fired) {
   const events = [];
   furySim.step(s, pilot.sample(s, tick), events);

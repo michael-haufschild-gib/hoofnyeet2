@@ -3,6 +3,8 @@ import { useCommand } from '../../../../packages/react/src/index';
 import { FURY_DEBUG, type FuryTypes, type FuryUi } from '../game';
 import { HeldFrames } from '../debug';
 import { rankVerdict } from '../content/quips';
+import { useTouchLabels } from './keyboard/context';
+import { usePrizeKeys } from './keyboard/prizes';
 import { MenuButton } from './paper/button';
 import {
   type ReactNode,
@@ -178,6 +180,7 @@ function RewardHeader({
   hire: string | undefined;
 }) {
   const { rank } = props;
+  const touch = useTouchLabels();
   return (
     <header>
       <Rosette rank={rank} />
@@ -191,6 +194,12 @@ function RewardHeader({
           'Pick a perk. Keep it for this run.'
         ) : (
           'Pick one. Keep it for this run.'
+        )}
+        {!touch && (
+          <span className="fury-tray-hint fury-key-only">
+            {' '}
+            ← → Select · Enter Confirm
+          </span>
         )}
       </p>
     </header>
@@ -217,10 +226,12 @@ export function FuryPerks(props: PerksProps) {
   const sheet = usePromotionSheet(arrival.some(isGadget));
   const opening = rank?.level === 1 && props.rerolls === 0;
   const choose = useTrayChoice(props);
+  const { keyDown, shortcut } = usePrizeKeys();
   const counter = useTrayFocus(bribeClosed(props.bribe, props.coins));
   return (
     <section
       ref={counter}
+      onKeyDownCapture={keyDown}
       tabIndex={-1}
       data-kiln-arrows=""
       className="fury-veil fury-perks"
@@ -232,13 +243,16 @@ export function FuryPerks(props: PerksProps) {
         <RewardHeader props={props} hire={free} />
         <div className="fury-perk-row" data-opening={opening}>
           {offer.map((perk, index) => {
-            const level = perkLevel(arrival, perk.id);
-            const machine = isGadget(perk.id);
+            const { id } = perk;
+            const level = perkLevel(arrival, id);
+            const machine = isGadget(id);
             const upgrade = machine && level > 0;
+            const key = shortcut(index);
             return (
               <MenuButton
                 key={perk.id}
                 className="fury-perk"
+                aria-keyshortcuts={key}
                 data-upgrade={upgrade || undefined}
                 onClick={(event) => choose(event, index)}
               >
@@ -248,11 +262,16 @@ export function FuryPerks(props: PerksProps) {
                     opening={opening}
                     level={level + 1}
                   />
+                  {key && (
+                    <kbd className="fury-key-only" aria-hidden="true">
+                      {key}
+                    </kbd>
+                  )}
                   {machine && <em>{upgrade ? 'Upgrade' : 'Crew'}</em>}
                 </span>
                 <strong>{perkName(perk.id, level + 1)}</strong>
-                {level > 0 && isGadget(perk.id) ? (
-                  <Benefits id={perk.id} held={level} />
+                {upgrade ? (
+                  <Benefits id={id} held={level} />
                 ) : (
                   <span>{perk.blurb}</span>
                 )}

@@ -65,6 +65,48 @@ node --import tsx games/fury/scripts/players/run.mjs \
   --orientation=portrait --out=/tmp/fury-careers.json
 ```
 
+### First-tour recovery · rules 84
+
+With the same hands and courses, early recovery from kicking and double damage against a repeating boss on levels 4–12 got all twelve supercasual pilots through level 30. On the first three levels the boss plays as before. Watch for **KICKS ×2** over the boss after its whole routine repeats.
+
+| Style | First wins / levels entered | Losses | Cleared 45 |
+| --- | ---: | ---: | ---: |
+| Supercasual | 289/467 | 511 | 2/12 |
+| Regular | 362/538 | 399 | 10/12 |
+| Enthusiast | 457/528 | 194 | 8/12 |
+| Speedrunner | 530/540 | 15 | 12/12 |
+
+Getting further before the first wall changes the equipment and physical fatigue brought into later encounters. The opener improved. The drop from five supercasual finishers to two needs a larger trial around levels 30–45. The simulation cannot tell us who would have enjoyed retrying.
+
+### Count by feel · rules 85
+
+Leave the music on or off. The first button starts the phrase anywhere. A switch to the boss recording cannot move the finish. At more than 172 BPM, three equally spaced boxes across two beats allow more time for a thumb to travel between pads. At 208.8 BPM each box grows from 144 to 192 ms. That still takes practice.
+
+**Matched runs.** Three modeled speedrunners, two phone cadences, two course seeds. Same finger travel, route, 5% phrase slip setting, missed glances and fatigue in each comparison. No reaction to individual attackers. Every pilot cleared levels 41–120 under each condition. Each row below covers those same 960 clears, charging failed attempts to the level that caused them.
+
+| Count | Downs per clear | Combat seconds per clear | Recognised phrases | Deaths | Combat time in hand rests ≥1 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Two boxes per song beat | 136.4 | 35.76 | 9,064/12,856 | 135 | 34.7% |
+| Three per two beats above 172 BPM | 110.3 | 33.01 | 9,112/9,669 | 8 | 36.6% |
+| Fixed title rhythm at 160 BPM | 112.8 | 33.08 | 9,309/9,842 | 12 | 37.1% |
+
+Across all twelve pairs the slower count on fast music cost fewer presses than following every half beat. The average saving was about 26 downs per level, or 19%. The two steadier approaches finished within 0.1 seconds of each other on average. Keep the title count available to someone who plays muted or wants one rhythm the entire time.
+
+Across the full tour, 12/12 runners reached and beat level 200 on either steadier count. They died 70 times with the adaptive count and 58 with the title rhythm. Two runners got through on strict half beats. The other ten hit the trial limit between levels 123 and 170. **Nobody cleared 200 without dying.** The same three hands appear in every row, so these are controlled comparisons of execution and recovery. Real completion rates remain unknown.
+
+```sh
+for tempo in live ride title
+do
+  node --import tsx games/fury/scripts/players/run.mjs \
+    --cohort=speedrunner --participant=6 --participants=3 \
+    --seeds=9973,27521 --hz=30,60 --levels=200 --tries=10 \
+    --tempo="$tempo" --pinch --orientation=portrait --from-memory \
+    --out="/tmp/hoof-music-$tempo.json"
+done
+```
+
+The music clock uses the track’s stored original tempo, entry point and current speed. An offline check compared the onset patterns in five frequency bands of all ten tracks to that grid. Estimated tempos agreed within 0.1 BPM. Some of the strongest accents fall between beats. The game follows the shared grid, so a loud cymbal or a quiet section cannot change the count. No microphone or audio analysis runs on the phone.
+
 ## Ask people after the fight
 
 Start uncoached. Let people stop when they want. Ask what they came for before introducing a strategy. A short, satisfied visit is a valid outcome. Keep attempts with breaks, failures and abandoned routes in the notes.

@@ -2,6 +2,7 @@ import { CanvasTextMetrics, Container, Graphics } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { Enemy, FuryState } from '../../sim/types/types';
 import { isSolarBoss, type BossActor } from '../../sim/content/bosses';
+import { windedBoss } from '../../sim/combat/blast';
 import type { Layout } from '../stage';
 import { fitWord, inkLabel } from './keycap';
 
@@ -238,13 +239,23 @@ export class BossGauge extends Gauge {
     const age = this.hurt(s.time, boss?.hp ?? 0);
     this.visible = !!boss || age < 0.53;
     if (!this.visible) return;
-    this.drawArmour(layout, age, boss);
+    this.drawArmour(layout, age, boss, s);
   }
 
-  private drawArmour(layout: Layout, age: number, boss: Enemy | undefined) {
+  private drawArmour(
+    layout: Layout,
+    age: number,
+    boss: Enemy | undefined,
+    s: FuryState,
+  ) {
+    const winded = !!boss && windedBoss(s, boss);
     // The last plate can catch at the perch. Leave kick timing to the pads.
     this.title.text =
-      boss?.hard && !isSolarBoss(boss.actor) ? '1 KICK AWAY' : this.billing;
+      boss?.hard && !isSolarBoss(boss.actor)
+        ? '1 KICK AWAY'
+        : winded
+          ? 'KICKS ×2'
+          : this.billing;
     const { flank, statusY, right } = layout.board.bout;
     const x = this.left ? layout.board.left : right - flank;
     const ratio = this.hp / this.max;
@@ -260,7 +271,7 @@ export class BossGauge extends Gauge {
     this.loss.visible = age < 0.43;
     this.loss.scale.x =
       ratio + (this.from - ratio) * (1 - ease.smoothstep((age - 0.12) / 0.31));
-    this.title.tint = ratio <= 0.5 ? 0xffe185 : 0xfff5e6;
+    this.title.tint = winded || ratio <= 0.5 ? 0xffe185 : 0xfff5e6;
     this.plates(flank / layout.ui);
   }
 

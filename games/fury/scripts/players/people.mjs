@@ -143,8 +143,8 @@ function validatePerson(person) {
   const { tempo, knows, rate, participant, orientation } = person;
   if (orientation !== 'portrait' && orientation !== 'landscape')
     throw new Error('Choose portrait or landscape');
-  if (tempo !== 'live' && tempo !== 'title')
-    throw new Error('Choose live or title tempo');
+  if (!['live', 'title', 'ride'].includes(tempo))
+    throw new Error('Choose live, title or ride tempo');
   if (!Number.isInteger(participant) || participant < 0)
     throw new Error('Invalid participant');
   if (!Number.isFinite(rate) || rate <= 0)

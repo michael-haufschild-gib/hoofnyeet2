@@ -1,6 +1,11 @@
 import { FOOTWORK_BILL } from '../../content/footwork';
 import { FOOTWORK, type FootCode, type FootFigure } from '../../sim/footwork';
-import { TITLE_TRACK, trackBeat } from '../../sim/chart/music';
+import {
+  TITLE_TRACK,
+  trackBeat,
+  beatsPerNod,
+  rollingBeat,
+} from '../../sim/chart/music';
 import { moveTargets } from './rehearsal';
 
 const ACTS: readonly [FootCode, string][] = [
@@ -37,17 +42,33 @@ export function practiceStep(figure: FootFigure, earned: number) {
   };
 }
 
+/** Counts a player can choose without changing the running song. */
+export type PracticeCount = 'Title' | 'Song' | 'Three';
+
+function after(source: PracticeCount, fast: boolean): PracticeCount {
+  if (source === 'Title') return 'Song';
+  if (source === 'Song' && fast) return 'Three';
+  return 'Title';
+}
+
 /** The shared count for Watch, the score and the player's own take. */
 export function practiceTempo(
   beat: number,
-  source: 'Title' | 'Song',
+  source: PracticeCount,
   slow: boolean,
 ) {
   const title = trackBeat(TITLE_TRACK, 1);
-  const chosen = source === 'Song' ? beat : title;
+  const fast = beatsPerNod(beat) === 2;
+  const selected = !fast && source === 'Three' ? 'Song' : source;
+  const song = selected === 'Title' ? title : beat;
+  const chosen = selected === 'Three' ? rollingBeat(song) : song;
   return {
     beat: slow ? chosen * 2 : chosen,
-    source: title === beat ? undefined : source,
+    displayBeat: slow ? song * 2 : song,
+    stageBeat: selected === 'Three' && !slow ? song : undefined,
+    source: title === beat ? undefined : selected,
+    next: after(selected, fast),
+    fast,
     slow,
   };
 }

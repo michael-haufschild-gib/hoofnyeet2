@@ -31,6 +31,15 @@ async function bank(page: Page, stop = 27) {
   return s.grid.beat / (2 * STEP);
 }
 
+async function heldCopter(
+  page: Page,
+  s: Awaited<ReturnType<typeof furyState>>,
+) {
+  expect(specialCharge(s)).toBe(15);
+  expect(s.tally.drawnSpecial).toBe('copter');
+  expect(await applied(page)).toEqual(['L', 'L', 'P', 'sDown', 'sUp']);
+}
+
 test('a four-tap title rehearsal in level twenty still lands on the first sampled frame with gold saved', async ({
   page,
   context,
@@ -53,9 +62,34 @@ test('a four-tap title rehearsal in level twenty still lands on the first sample
   await seekTick(page, 221);
   const s = await furyState(page);
   expect(s.meter.special?.footwork?.code).toBe('LLRR.LL');
-  expect(specialCharge(s)).toBe(15);
-  expect(s.tally.drawnSpecial).toBe('copter');
-  expect(await applied(page)).toEqual(['L', 'L', 'P', 'sDown', 'sUp']);
+  await heldCopter(page, s);
+});
+
+test('level 25 takes a three-in-two HOOF phrase under two thumbs off the downbeat and keeps the gold copter', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await prepare(context, {
+    save: { tutorialDone: true },
+    boot: { hold: true, seed },
+  });
+  const half = await bank(page, 24);
+  expect(60 / (2 * STEP * half)).toBeCloseTo(174.24);
+  const layout = await layoutOf(page);
+  if (!layout) throw new Error('Missing thumb layout');
+  for (const [index, key] of (['L', 'L', 'P', 'S'] as const).entries()) {
+    const pad = layout.pads[key];
+    await seekTick(page, 154 + 4 * Math.round((index * half) / 3));
+    await page.touchscreen.tap(pad.x + pad.w / 2, pad.y + pad.h / 2);
+  }
+  await seekTick(page, 241);
+  const s = await furyState(page);
+  expect(s.meter.special).toMatchObject({
+    startTick: 239,
+    footwork: { code: 'LLRR.LL', side: -1 },
+  });
+  await heldCopter(page, s);
 });
 
 for (const first of ['KeyW', 'KeyE']) {

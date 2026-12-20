@@ -97,15 +97,15 @@ export function PracticePads({ trial }: { trial: Trial }) {
 const PAD_CAPS = { L: 'LB', P: 'LT', S: 'A / ✕', R: 'RB' };
 
 /** The beat and input legend use the same controls as the boxes and practice floor. */
-export function MoveTiming({ beat, source }: MoveLesson) {
+export function MoveTiming({ beat, displayBeat, source }: MoveLesson) {
   const layout = useKeyLayout();
   const touch = useTouchLabels();
   return (
     <div className="fury-move-timing">
       <p>
         <b>
-          {source && source + ' · '}
-          {Math.round(60 / beat)} BPM
+          {source === 'Three' ? '3 in 2 · ' : source && source + ' · '}
+          {Math.round(60 / displayBeat)} BPM
         </b>{' '}
         · {Math.round(beat * 500)} ms/box.
       </p>
@@ -152,7 +152,9 @@ export function CountStrip({
   figure,
   round,
   intro,
+  tempo,
 }: {
+  tempo?: Pick<MoveLesson, 'source' | 'stageBeat'>;
   intro: string | undefined;
   figure: FootFigure;
   round: PracticeTurn;
@@ -168,6 +170,7 @@ export function CountStrip({
       <ol
         className="fury-steps"
         aria-label="Move sequence"
+        data-count={tempo?.source}
         data-thumbs={touch ? Math.ceil(strip.length / 2) : undefined}
       >
         {strip.map(({ key, first: start, end }, slot) => {
@@ -204,7 +207,7 @@ export function CountStrip({
         data-result={result}
         aria-live={active ? 'off' : 'polite'}
       >
-        {moveReceipt(figure, round, labels, intro, strip)}
+        {moveReceipt(figure, round, labels, intro, strip, tempo?.stageBeat)}
       </p>
     </>
   );

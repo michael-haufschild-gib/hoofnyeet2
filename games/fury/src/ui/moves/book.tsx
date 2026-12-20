@@ -14,7 +14,7 @@ import { CountStrip, MoveTiming } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { PracticeFloor } from './studio';
 import type { coverGuide } from './cover';
-import { practiceStep, practiceTempo } from './rotation';
+import { practiceStep, practiceTempo, type PracticeCount } from './rotation';
 import './book.css';
 import './practice.css';
 import './studio.css';
@@ -136,8 +136,10 @@ function Headline({
   );
 }
 
-function stageTempo({ slow, source }: MoveLesson) {
+function stageTempo({ slow, source, fast }: MoveLesson) {
   if (slow) return 'Half speed for practice only.';
+  if (source === 'Three') return 'Three boxes per two beats.';
+  if (fast && source === 'Song') return 'Try 3 in 2 for more room.';
   if (source === 'Song') return 'Turn Song off for 160 BPM.';
   return source
     ? 'Tap Song for this fight’s beat.'
@@ -246,6 +248,7 @@ function BookCard(props: CardProps) {
             />
             <MoveTiming {...lesson} />
             <CountStrip
+              tempo={lesson}
               figure={lesson.figure}
               round={trial.round}
               intro={lesson.guide?.invite}
@@ -269,11 +272,12 @@ function BookCard(props: CardProps) {
 
 function useTempo(beat: number) {
   const [slow, setSlow] = useState(false);
-  const [source, setSource] = useState<'Title' | 'Song'>('Title');
+  const [source, setSource] = useState<PracticeCount>('Title');
+  const tempo = practiceTempo(beat, source, slow);
   return {
-    ...practiceTempo(beat, source, slow),
+    ...tempo,
     changeSpeed: () => setSlow(!slow),
-    changeSource: () => setSource(source === 'Title' ? 'Song' : 'Title'),
+    changeSource: () => setSource(tempo.next),
   };
 }
 

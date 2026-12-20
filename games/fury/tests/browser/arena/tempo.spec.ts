@@ -13,8 +13,8 @@ function button(root: Locator, name: string) {
   return root.getByRole('button', { name, exact: true });
 }
 
-async function toggleWithPad(page: Page, dialog: Locator) {
-  const song = button(dialog, 'Song');
+async function toggleWithPad(page: Page, dialog: Locator, name = 'Song') {
+  const song = button(dialog, name);
   await sampleFramePad(page, 14);
   await expect(song).toBeFocused();
   await sampleFramePad(page);
@@ -22,9 +22,9 @@ async function toggleWithPad(page: Page, dialog: Locator) {
   await sampleFramePad(page);
 }
 
-async function fits(floor: Locator) {
+async function fits(floor: Locator, next = 'Song') {
   const tools = floor.locator('.fury-move-tools button');
-  await expect(tools).toHaveText(['Watch', 'Slow', 'Song', 'Reset']);
+  await expect(tools).toHaveText(['Watch', 'Slow', next, 'Reset']);
   for (const tool of await tools.all()) {
     await expect(tool).toBeInViewport({ ratio: 1 });
     const box = await tool.boundingBox();
@@ -73,7 +73,7 @@ async function guacamolar(floor: Locator, beat: number) {
   await expect(floor.locator('[data-result="complete"]')).toBeVisible();
 }
 
-test('paused Practice on a fast clock takes both counts, keeps both thumbs reachable and leaves the fight untouched', async ({
+test('paused Practice on a fast clock takes three counts, keeps both thumbs reachable and leaves the fight untouched', async ({
   page,
   context,
 }) => {
@@ -101,7 +101,16 @@ test('paused Practice on a fast clock takes both counts, keeps both thumbs reach
   const count = floor.locator('.fury-score-key');
   await expect(count).toContainText('Song · 273 ms/box');
   await expect(button(floor, 'Reset')).toBeFocused();
-  await toggleWithPad(page, floor);
+  await toggleWithPad(page, floor, '3 in 2');
+  await expect(count).toContainText('3 in 2 · 364 ms/box');
+  await expect(floor.locator('.fury-steps')).toHaveAttribute(
+    'data-count',
+    'Three',
+  );
+  await fits(floor, 'Title');
+  await expect(button(floor, 'Title')).toBeFocused();
+  await sampleFramePad(page, 0);
+  await sampleFramePad(page);
   await expect(count).toContainText('Title · 375 ms/box');
   for (const size of [
     { width: 320, height: 568 },
@@ -125,7 +134,21 @@ test('paused Practice on a fast clock takes both counts, keeps both thumbs reach
   await guacamolar(floor, before.grid.beat);
   await button(floor, 'Back').click();
   await expect(book).toContainText('Song · 220 BPM');
-  await expect(button(book, 'Song')).toHaveAttribute('aria-pressed', 'true');
+  await expect(book).toContainText('Try 3 in 2 for more room.');
+  await button(book, '3 in 2').click();
+  await expect(book).toContainText('Three boxes per two beats.');
+  await expect(book).toContainText('3 in 2 · 220 BPM · 182 ms/box');
+  await button(book, 'Practice').click();
+  await expect(count).toContainText('3 in 2 · 182 ms/box');
+  await expect(
+    floor.locator('.fury-drums .fury-key-only').first(),
+  ).toBeVisible();
+  await expect(button(floor, 'Title')).toBeInViewport({ ratio: 1 });
+  await guacamolar(floor, (before.grid.beat * 4) / 3);
+  await expect(floor).toContainText('Three boxes per two beats.');
+  await button(floor, 'Back').click();
+  await button(book, 'Title').click();
+  await expect(book).toContainText('Title · 160 BPM');
   await button(book, 'Back').click();
   expect(await furyState(page)).toEqual(before);
   expect(await storedFury(page)).toEqual(saved);

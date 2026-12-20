@@ -2,33 +2,64 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 83,
+    "rules": 84,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 83,
-      "from": 82,
-      "reason": "Charge one SPECIAL in 5 landed kicks, then 10, 15, 20, 25, 30, 40 and 50 at levels 10, 20, 30, 40, 50, 100 and 200. Keep a loaded move at price changes and on Continue, carry actual partial kicks, and still clear on death.",
-      "summary": {},
+      "rules": 84,
+      "from": 83,
+      "reason": "Let kicks earn faster recovery through level 30 and allow a full thumb reach on the first rehearsed POWER. On the first tour only, double hoof hits and returned shots once a boss starts repeating its full act.",
+      "summary": {
+        "coins": [261, 253],
+        "end": [15452, 15368],
+        "levelSeconds": [
+          [27.416666666666668, 28.841666666666665, 25.333333333333332, 26.175],
+          [27.416666666666668, 28.841666666666665, 25.333333333333332, 25.475]
+        ],
+        "score": [206710, 205560]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 82,
+        "baselineRules": 83,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 1,
+            "lo": 0.955,
+            "hi": 0.995
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 1,
+            "lo": 0.945,
+            "hi": 0.99
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 1,
+            "lo": 0.945,
+            "hi": 0.99
+          },
+          { "skill": "masher", "level": 12, "mean": 1, "lo": 0.945, "hi": 0.99 }
+        ]
       }
     }
   },
   "bot": { "name": "perfect", "until": 4 },
   "summary": {
     "stops": 4,
-    "score": 206710,
+    "score": 205560,
     "deaths": 0,
-    "coins": 261,
-    "end": 15452,
+    "coins": 253,
+    "end": 15368,
     "levelSeconds": [
-      27.416666666666668, 28.841666666666665, 25.333333333333332, 26.175
+      27.416666666666668, 28.841666666666665, 25.333333333333332, 25.475
     ]
   },
   "inputs": [
@@ -116,10 +147,9 @@
     [14478, "L"],
     [14650, "R"],
     [14738, "L"],
-    [14822, "L"],
-    [15237, { "pick": 0 }]
+    [15153, { "pick": 0 }]
   ],
-  "end": 15452,
+  "end": 15368,
   "checks": [
     [0, "ea7f810a49ad46e4", "7ce3bb87b323eb42"],
     [120, "eeaba84c40dd071c", "741638a5c04d5548"],
@@ -244,11 +274,11 @@
     [14400, "ed2cc6611eb3749e", "2f0b743840a01d44"],
     [14520, "13c2e8544aea4ebc", "d7061c46fc87c59c"],
     [14640, "e7813d169d1350a4", "124bea97db71f930"],
-    [14760, "0227cb3ed6989a88", "0d3ea4231a909cb2"],
-    [14880, "ed16d01c2dc214bc", "7d652d48e6dce154"],
-    [15000, "9d970c169908b0ec", "741638a5c04d5548"],
-    [15120, "bcf64a16577a3d04", "741638a5c04d5548"],
-    [15240, "0cb3a5357bee799a", "b8080e98374a6184"],
-    [15360, "4dac9905bbe8442e", "741638a5c04d5548"]
+    [14760, "ca6b4c2b5e5ed964", "801c7a0016fdaf4c"],
+    [14880, "ef6a5ce778b741e8", "741638a5c04d5548"],
+    [15000, "98fb563bdedf21f0", "741638a5c04d5548"],
+    [15120, "41b87305aa9486d4", "741638a5c04d5548"],
+    [15240, "164e24f2ff7ebaf8", "b07ff52f4ab623b4"],
+    [15360, "6e363a98faba4214", "741638a5c04d5548"]
   ]
 }

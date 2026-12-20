@@ -29,7 +29,7 @@ void test('the complete tour visits all 24 stops with earned choices and charges
   assert.equal(special.length, 95);
   assert.deepEqual(
     tour.stops.map((row) => row.moves.length),
-    [3, 2, 3, 4, 6, 7, 6, 6, 5, 4, 3, 4, 3, 5, 3, 5, 3, 5, 4, 2, 2, 3, 3, 4],
+    [3, 2, 3, 4, 4, 7, 6, 7, 6, 4, 2, 5, 3, 5, 3, 5, 3, 4, 3, 3, 2, 5, 2, 4],
   );
   assert.deepEqual(
     [...new Set(tour.stops.flatMap((row) => row.moves))],

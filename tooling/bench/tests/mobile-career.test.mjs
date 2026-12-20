@@ -156,7 +156,7 @@ void test('Two physical thumbs reconstruct every logged input across an early lo
   const result = runMobileCareer({
     ...mobile,
     cohort: 'supercasual',
-    rate: 3,
+    rate: 2.5,
     levels: 1,
     tries: 5,
     onEdge: (e) => edges.push(e),
@@ -203,7 +203,7 @@ void test('Every mobile cohort enters the actual first wave and a retry limit re
       cohort,
       levels: 1,
       tries: 1,
-      rate: cohort === 'supercasual' ? 3 : undefined,
+      rate: cohort === 'supercasual' ? 2.5 : undefined,
     }),
   );
   const field = mobileField(runs);

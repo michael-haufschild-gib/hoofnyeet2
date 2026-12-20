@@ -115,8 +115,8 @@ void test('a stored nuke waits for a real target on either side and preserves th
   assert.equal(bank.flips, 5);
 });
 
-void test('one landed hoof earns two recovery beats or three for perfect timing, even through a whole pack', () => {
-  function recovery(level: number, ticks: number, count: number, time = 8) {
+void test('a landed hoof earns two or three recovery beats plus a practice bonus until heavy blows begin', () => {
+  function recovery(level: number, ticks: number, count: number, time = 22) {
     const s = stageWave(level);
     s.grid.beat = 0.5;
     s.pony.hearts--;
@@ -126,11 +126,23 @@ void test('one landed hoof earns two recovery beats or three for perfect timing,
     venueTick(s, 'R');
     return s.pony.mendAt;
   }
-  assert.equal(recovery(3, 1, 1), 8);
-  assert.equal(recovery(4, 1, 0), 8);
-  assert.equal(recovery(4, 18, 1), 7);
-  assert.equal(recovery(4, 1, 1), 6.5);
-  assert.equal(recovery(4, 1, 4), 6.5);
+  assert.equal(recovery(1, 1, 1), 8.625);
+  assert.equal(recovery(2, 1, 1), 9.25);
+  assert.equal(recovery(3, 1, 1), 9.875);
+  assert.equal(recovery(4, 1, 0), 22);
+  assert.equal(recovery(4, 18, 1), 11);
+  assert.equal(recovery(4, 1, 1), 10.5);
+  assert.equal(recovery(4, 1, 4), 10.5);
+  assert.equal(recovery(17, 1, 1), 18.625);
+  assert.equal(recovery(18, 1, 1), 19.25);
+  assert.equal(recovery(19, 1, 1), 19.25);
+  assert.equal(recovery(20, 1, 1), 19.25);
+  assert.equal(recovery(25, 1, 1), 19.25);
+  assert.equal(recovery(26, 1, 1), 18.625);
+  assert.equal(recovery(28, 1, 4), 17.375);
+  assert.equal(recovery(29, 1, 1), 18);
+  assert.equal(recovery(30, 18, 1), 19.75);
+  assert.equal(recovery(31, 18, 1), 21);
   assert.equal(recovery(39, 1, 4, NEVER), NEVER);
 });
 
@@ -140,7 +152,7 @@ function bruised(level: number, tries: number, deaths = tries) {
   s.checkpoint.tally.deaths = deaths;
   s.grid.beat = 0.5;
   s.pony.hearts--;
-  s.pony.mendAt = 8;
+  s.pony.mendAt = 22;
   return s;
 }
 
@@ -151,16 +163,16 @@ void test('early retries earn a quarter beat of recovery per pair of real deaths
     venueTick(s, 'R');
     return s.pony.mendAt;
   }
-  assert.equal(good(3, 6), 8);
-  assert.equal(good(4, 0, 18), 7);
-  assert.equal(good(4, 1, 18), 7);
-  assert.equal(good(4, 6, 1), 7);
-  assert.equal(good(4, 2), 6.875);
-  assert.equal(good(4, 3), 6.875);
-  assert.equal(good(9, 4), 6.75);
-  assert.equal(good(12, 6), 6.625);
-  assert.equal(good(12, 30), 6.625);
-  assert.equal(good(13, 6), 7);
+  assert.equal(good(3, 6), 10);
+  assert.equal(good(4, 0, 18), 11);
+  assert.equal(good(4, 1, 18), 11);
+  assert.equal(good(4, 6, 1), 11);
+  assert.equal(good(4, 2), 10.875);
+  assert.equal(good(4, 3), 10.875);
+  assert.equal(good(9, 4), 13.875);
+  assert.equal(good(12, 6), 15.625);
+  assert.equal(good(12, 30), 15.625);
+  assert.equal(good(13, 6), 16.625);
 });
 
 void test('a perfect retry cleave earns one recovery bonus across the whole pack', () => {
@@ -168,7 +180,7 @@ void test('a perfect retry cleave earns one recovery bonus across the whole pack
   startRampage(s, 1);
   for (let i = 0; i < 4; i++) marchingSheep(s, STEP, 1);
   venueTick(s, 'R');
-  assert.equal(s.pony.mendAt, 6.125);
+  assert.equal(s.pony.mendAt, 15.125);
 });
 
 void test('a retry can finish mending on contact while waiting or missing leaves the wound open', () => {
@@ -183,4 +195,21 @@ void test('a retry can finish mending on contact while waiting or missing leaves
   assert.equal(wound(), 1);
   assert.equal(wound('L'), 1);
   assert.equal(wound('R'), 0);
+});
+
+void test('the first lesson lets a wounded player earn back one heart by connecting, never by whiffing or idling', () => {
+  function firstLesson(input?: 'L' | 'R') {
+    const s = bruised(1, 0);
+    s.pony.mendAt = 6;
+    marchingSheep(s, STEP, 1);
+    const hits = input ? venueTick(s, input) : venueTick(s);
+    return [
+      s.pony.maxHearts - s.pony.hearts,
+      s.tally.hits,
+      hits.filter((e) => e.type === 'heal').length,
+    ];
+  }
+  assert.deepEqual(firstLesson(), [1, 0, 0]);
+  assert.deepEqual(firstLesson('L'), [1, 0, 0]);
+  assert.deepEqual(firstLesson('R'), [0, 1, 1]);
 });

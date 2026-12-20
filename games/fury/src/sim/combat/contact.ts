@@ -45,8 +45,8 @@ function repel(s: FuryState, e: Enemy) {
 }
 
 /**
- * Base wait for one lost heart. After the lessons, each landed kick
- * shortens that wait. Overtime disables both routes to recovery.
+ * A landed kick shortens the wait for a lost heart.
+ * Overtime disables both routes to recovery.
  */
 function mendTime(s: FuryState) {
   if (overtime(s.route, s.stop)) return NEVER;

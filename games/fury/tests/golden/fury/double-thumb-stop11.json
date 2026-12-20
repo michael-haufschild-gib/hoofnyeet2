@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 83,
+    "rules": 84,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,26 +45,54 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 83,
-      "from": 82,
-      "reason": "Charge one SPECIAL in 5 landed kicks, then 10, 15, 20, 25, 30, 40 and 50 at levels 10, 20, 30, 40, 50, 100 and 200. Keep a loaded move at price changes and on Continue, carry actual partial kicks, and still clear on death.",
-      "summary": {},
+      "rules": 84,
+      "from": 83,
+      "reason": "Let kicks earn faster recovery through level 30 and allow a full thumb reach on the first rehearsed POWER. On the first tour only, double hoof hits and returned shots once a boss starts repeating its full act.",
+      "summary": {
+        "coins": [1276, 1263],
+        "end": [4927, 4711],
+        "levelSeconds": [[35.80833333333333], [34.00833333333333]],
+        "score": [857370, 859080]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 82,
+        "baselineRules": 83,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 1,
+            "lo": 0.955,
+            "hi": 0.995
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 1,
+            "lo": 0.945,
+            "hi": 0.99
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 1,
+            "lo": 0.945,
+            "hi": 0.99
+          },
+          { "skill": "masher", "level": 12, "mean": 1, "lo": 0.945, "hi": 0.99 }
+        ]
       }
     }
   },
   "bot": { "name": "doubleThumb", "until": 12 },
   "summary": {
     "stops": 1,
-    "score": 857370,
+    "score": 859080,
     "deaths": 0,
-    "coins": 1276,
-    "end": 4927,
-    "levelSeconds": [35.80833333333333]
+    "coins": 1263,
+    "end": 4711,
+    "levelSeconds": [34.00833333333333]
   },
   "inputs": [
     [91, "L"],
@@ -331,23 +359,9 @@
     [4051, "R"],
     [4081, "L"],
     [4081, "R"],
-    [4111, "L"],
-    [4111, "R"],
-    [4141, "L"],
-    [4141, "R"],
-    [4171, "L"],
-    [4171, "R"],
-    [4201, "L"],
-    [4201, "R"],
-    [4231, "L"],
-    [4231, "R"],
-    [4261, "L"],
-    [4261, "R"],
-    [4291, "L"],
-    [4291, "R"],
-    [4712, { "pick": 0 }]
+    [4496, { "pick": 0 }]
   ],
-  "end": 4927,
+  "end": 4711,
   "checks": [
     [0, "6732a70d2e1c5340", "13452ee0edcb81cc"],
     [120, "cc6938290cd2ffd6", "f96ec121db2089ea"],
@@ -381,15 +395,13 @@
     [3480, "dc1ec354e541324c", "02d68feefc2448f4"],
     [3600, "6adfcdf4414c98fc", "b8e97d0ae93de230"],
     [3720, "fb26c9a5332ed4aa", "8bba99210304183c"],
-    [3840, "cadf3dcd9d1ecb7e", "ad66c514b758017c"],
-    [3960, "8b51c8c17c697f2a", "d8b3edcf8075a7ec"],
-    [4080, "ff85786732789b60", "7e9320533f8b5ea8"],
-    [4200, "ad3e18fdba76e8c6", "46d1a4219ae2e8fc"],
-    [4320, "6b537651838e227a", "92063b80ec6fc494"],
-    [4440, "b6ae2dbd034105fe", "741638a5c04d5548"],
-    [4560, "8621bf25657cf9d2", "741638a5c04d5548"],
-    [4680, "58515355f724f9a6", "741638a5c04d5548"],
-    [4800, "e1a102f511504a1e", "44b7f37828364244"],
-    [4920, "f38839ffaa9d5e0a", "741638a5c04d5548"]
+    [3840, "4e5fcf06c5f260d4", "ad66c514b758017c"],
+    [3960, "bc0cee96197c8480", "d8b3edcf8075a7ec"],
+    [4080, "e593e9253f779354", "7e9320533f8b5ea8"],
+    [4200, "269fdc533900f84a", "5f455727aef33066"],
+    [4320, "dca65d7fb5928b46", "741638a5c04d5548"],
+    [4440, "f11dd443284c711a", "741638a5c04d5548"],
+    [4560, "e5d1516adf0f98e0", "2ab5b32f736ea724"],
+    [4680, "236086b6d7cfa460", "741638a5c04d5548"]
   ]
 }

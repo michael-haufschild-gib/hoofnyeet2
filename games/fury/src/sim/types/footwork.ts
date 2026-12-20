@@ -51,7 +51,8 @@ export const RECENT_COMMANDS = 49;
 /** After the hundredth stop, a fan can take the extra blow from a heavy charge. */
 export const FAN_STOP = 100;
 
-const POWER_STOP = 19;
+/** First stop with a move in the book. */
+export const POWER_STOP = 19;
 
 /** The first lesson arrives between the nineteenth and twentieth fights. */
 export function powerAvailable(stop: number) {

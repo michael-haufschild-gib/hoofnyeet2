@@ -1,11 +1,12 @@
 import { bossAmmo } from '../content/realms';
 import { CIRCUIT } from '../content/worlds';
 import { pityFor } from '../types/career';
+import { POWER_STOP } from '../types/footwork';
 import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
 import {
   beforeDeadline,
-  LESSON_STOPS,
+  HEAVY_FROM,
   NEVER,
   RAMPAGE_TIME,
   REACH,
@@ -297,6 +298,14 @@ function weddingGift(s: FuryState) {
   perkFired(s, 'vows');
 }
 
+// Once recovery slows in the third circuit, landing a kick buys back
+// part of the longer wait. This help ends when heavy blows begin.
+function practiceCredit(stop: number) {
+  const thirdTour = Math.max(0, stop - 2 * CIRCUIT);
+  const lessons = Math.min(2 + thirdTour, 2 * (HEAVY_FROM - stop));
+  return 0.625 * Math.max(0, POWER_STOP - stop, lessons);
+}
+
 /** A connected kick counts once towards the streak and recovery, even in a cleave. */
 export function growCombo(s: FuryState, grade: Grade) {
   const pony = s.pony;
@@ -305,15 +314,11 @@ export function growCombo(s: FuryState, grade: Grade) {
     s.tally.perfects += 1;
     weddingGift(s);
   }
-  if (
-    s.stop >= LESSON_STOPS &&
-    pony.hearts < pony.maxHearts &&
-    pony.mendAt !== NEVER
-  ) {
+  if (pony.hearts < pony.maxHearts && pony.mendAt !== NEVER) {
     const { tries, tally } = s.checkpoint;
     const pity = s.stop < CIRCUIT ? pityFor(Math.min(tries, tally.deaths)) : 0;
     const beats = grade === 'perfect' ? 3 : 2;
-    pony.mendAt -= s.grid.beat * (beats + pity * 0.25);
+    pony.mendAt -= s.grid.beat * (beats + pity * 0.25) + practiceCredit(s.stop);
   }
   glaze(s);
   igniteRage(s);

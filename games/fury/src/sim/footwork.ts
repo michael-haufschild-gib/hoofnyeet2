@@ -200,8 +200,10 @@ export function judgeFootwork(
   throw new Error('Missing S in footwork');
 }
 
-// A four-tap starter can occur by chance. Require the whole title rhythm
-// within one 30 Hz frame, even where both songs share part of a window.
+// Keep both kicks and the finish within one 30 Hz frame of the title rhythm.
+// On faster songs the same thumb can need six frames to repeat L and eight to reach P.
+const STARTER_REACH_TICKS = 56;
+
 function starterRhythm(
   tape: readonly FootPress[],
   from: number,
@@ -210,7 +212,11 @@ function starterRhythm(
   for (let i = 1; i <= 3; i++) {
     const edge = tape[from + i];
     const ideal = first.tick + Math.round(i * TITLE_SLOT);
-    if (!edge || Math.abs(edge.tick - ideal) > 4) return false;
+    if (!edge || edge.tick < ideal - 4) return false;
+    const reach =
+      first.key === 'L' && edge.key === 'P' && first.beat < TITLE_BEAT;
+    if (edge.tick > (reach ? first.tick + STARTER_REACH_TICKS : ideal + 4))
+      return false;
   }
   return true;
 }

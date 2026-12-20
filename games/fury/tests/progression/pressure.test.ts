@@ -324,11 +324,14 @@ void test('a stolen target excuses one stray swing on tour three and preserves e
 });
 
 void test('one lost heart takes longer to mend on tour three while hoofwork and Tailwind still cut the wait', () => {
-  for (const [level, seconds] of [
-    [24, 22],
-    [25, 22],
-    [30, 52],
-    [36, 58],
+  for (const [level, seconds, bonus] of [
+    [24, 22, 1.25],
+    [25, 22, 1.25],
+    [27, 34, 2.5],
+    [28, 40, 3.125],
+    [30, 52, 1.25],
+    [31, 58, 0],
+    [36, 58, 0],
   ] as const) {
     const s = stageWave(level);
     s.mods.mend = 0.5;
@@ -343,6 +346,9 @@ void test('one lost heart takes longer to mend on tour three while hoofwork and 
     marchingSheep(s, s.time + STEP, -1);
     const foot = playButtons(s, 'L');
     assert.equal(foot.find((e) => e.type === 'kick')?.grade, 'perfect');
-    assert.equal(s.pony.mendAt, hurt + seconds * 0.5 - 3 * s.grid.beat);
+    assert.equal(
+      s.pony.mendAt,
+      hurt + seconds * 0.5 - (3 * s.grid.beat + bonus),
+    );
   }
 });

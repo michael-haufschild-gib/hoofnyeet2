@@ -123,7 +123,7 @@ void test('replaying the seed 11 four-level log ends where the perfect bot ends 
   const direct = createFury({ seed: 11 });
   playFury(direct, (s) => s.stop === 4);
   const replayed = replayFury(golden('perfect-11-l4')).state;
-  assert.equal(replayed.step, 15452);
+  assert.equal(replayed.step, 15368);
   assert.equal(stateHash(replayed), stateHash(direct));
 });
 

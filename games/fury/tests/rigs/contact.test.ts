@@ -124,7 +124,7 @@ void test('a kill three ticks before death releases the casket and lets the kill
   const other = marchingSheep(s, 117 * STEP, -1);
   for (let tick = 1; tick < 60; tick++) advance();
   s.pony.hearts = 1;
-  s.pony.mendAt = s.time + 6;
+  s.pony.mendAt = s.time + 20;
   draw();
   const kick = advance('R');
   assert.equal(kick.find((ev) => ev.type === 'kill')?.uid, victim.uid);

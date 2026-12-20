@@ -165,7 +165,7 @@ void test('a knockout Perfect saves every Rampage second through a long pick wit
   const { s, win } = lastReturn();
   s.meter.rage = 0.999;
   s.pony.hearts -= 1;
-  s.pony.mendAt = s.time + 1;
+  s.pony.mendAt = s.time + 20;
   const closing = win();
   assert.equal(s.phase, 'clear');
   assert.equal(closing.filter((e) => e.type === 'rampage').length, 0);

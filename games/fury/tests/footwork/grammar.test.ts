@@ -341,3 +341,25 @@ void test('a transferred starter keeps one frame of tolerance per tap even at th
   assert.equal(starter(23, 45, 73, 120), undefined);
   assert.equal(starter(23, 45, 68, 128), 'LLRR.LL');
 });
+
+void test('the first title rhythm keeps a 30 Hz thumb reach on fast songs and still requires both kicks and the final solo S on time', () => {
+  const call = (
+    repeat: number,
+    power: number,
+    end: number,
+    key: 'L' | 'R' = 'L',
+  ) =>
+    score(60 / 219.648, [
+      [0, key],
+      [repeat, key],
+      [power, 'P'],
+      [end, 'S'],
+    ]);
+  assert.equal(call(24, 56, 68), 'LLRR.LL');
+  assert.equal(call(24, 56, 64), 'LLRR.LL');
+  assert.equal(call(24, 56, 72), 'LLRR.LL');
+  assert.equal(call(28, 56, 68), undefined);
+  assert.equal(call(24, 57, 68), undefined);
+  assert.equal(call(24, 56, 73), undefined);
+  assert.equal(call(24, 56, 68, 'R'), undefined);
+});

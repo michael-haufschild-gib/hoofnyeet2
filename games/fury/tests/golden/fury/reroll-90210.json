@@ -2,21 +2,44 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 83,
+    "rules": 84,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 83,
-      "from": 82,
-      "reason": "Charge one SPECIAL in 5 landed kicks, then 10, 15, 20, 25, 30, 40 and 50 at levels 10, 20, 30, 40, 50, 100 and 200. Keep a loaded move at price changes and on Continue, carry actual partial kicks, and still clear on death.",
+      "rules": 84,
+      "from": 83,
+      "reason": "Let kicks earn faster recovery through level 30 and allow a full thumb reach on the first rehearsed POWER. On the first tour only, double hoof hits and returned shots once a boss starts repeating its full act.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 82,
+        "baselineRules": 83,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 9,
+            "mean": 1,
+            "lo": 0.955,
+            "hi": 0.995
+          },
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 1,
+            "lo": 0.945,
+            "hi": 0.99
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 1,
+            "lo": 0.945,
+            "hi": 0.99
+          },
+          { "skill": "masher", "level": 12, "mean": 1, "lo": 0.945, "hi": 0.99 }
+        ]
       }
     }
   },

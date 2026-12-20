@@ -1,8 +1,8 @@
 import { hitsPanel } from '../chart/rampart';
 import { circuitLength } from '../content/worlds';
-import { isSolarBoss } from '../content/bosses';
+import { bossAct, hasAct, isSolarBoss } from '../content/bosses';
 import { isBank } from '../content/roster';
-import { BANK_FLIPS } from '../tuning';
+import { BANK_FLIPS, LESSON_STOPS } from '../tuning';
 import { visiblePrey } from '../gear/crew';
 import { knockBack, nextBeat, retreat } from './paths';
 import { bystander, excuse, slay } from './slay';
@@ -99,6 +99,23 @@ function crackShell(s: FuryState, e: Enemy, amount: number, cause: Cause) {
   return true;
 }
 
+/** After the first lap the cast learns to pace itself. Before that,
+ * repeating a full routine leaves a boss open to double hoof damage. @hot */
+export function windedBoss(s: FuryState, e: Enemy) {
+  return (
+    e.kind === 'boss' &&
+    s.stop >= LESSON_STOPS &&
+    s.stop < circuitLength(s.route) &&
+    hasAct(e.actor) &&
+    e.count > 1 + bossAct(e.actor).moves.length
+  );
+}
+
+function impactDamage(s: FuryState, e: Enemy, amount: number, cause: Cause) {
+  const contact = cause === 'kick' || cause === 'rampage' || cause === 'return';
+  return contact && windedBoss(s, e) ? amount * 2 : amount;
+}
+
 /**
  * Takes hit points off an attacker. Returns true when that killed it, so the
  * caller can decide what its body does next. A tin hat ignores it entirely.
@@ -119,7 +136,7 @@ export function wound(
     return false;
   }
   if (crackShell(s, e, amount, cause)) return false;
-  e.hp -= amount;
+  e.hp -= impactDamage(s, e, amount, cause);
   if (e.hp > 0) {
     if (cause !== 'kick') excuse(s, e);
     rebuff(s, e);

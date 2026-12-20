@@ -94,7 +94,7 @@ void test('Black Hole and Defib clear hostiles without eating a launched bowling
     const { s } = game;
     if (perk === 'defib') {
       s.pony.hearts = 1;
-      s.pony.mendAt = 10;
+      s.pony.mendAt = 20;
     }
     bite(s);
     const foe = marchingSheep(s, 1.3, -1);

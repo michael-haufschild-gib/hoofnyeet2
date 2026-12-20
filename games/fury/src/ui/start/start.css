@@ -1,0 +1,183 @@
+.fury-start-gate {
+  --trim: max(6px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(32rem, calc(100% - 2 * var(--edge)));
+  max-width: none;
+  max-height: calc(100% - 2 * var(--trim));
+  padding: 5px 5px 10px;
+  background: transparent;
+  border: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  color: var(--ink);
+}
+.fury-start-gate::backdrop {
+  background: radial-gradient(ellipse, #320621ad, #180c26e8);
+}
+.fury-bookie {
+  position: relative;
+  display: grid;
+  gap: clamp(10px, 2.2vh, 16px);
+  padding: 0 clamp(12px, 3.7vw, 22px) clamp(20px, 4vh, 28px);
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  background:
+    repeating-linear-gradient(135deg, #ffcf6707 0 8px, transparent 8px 16px),
+    linear-gradient(#711938, #391731);
+  box-shadow:
+    0 6px var(--ink),
+    inset 0 0 0 3px #ffb348,
+    inset 0 0 0 7px #43112f;
+}
+.fury-bookie h2 {
+  position: relative;
+  margin: 0;
+  justify-self: center;
+  padding-top: 0.4em;
+  line-height: 1.13;
+  font-size: clamp(1.45rem, min(7.5vw, 6.8vh), 2.75rem);
+  color: var(--cream);
+  text-shadow:
+    0 0.08em #b92c40,
+    0 0.15em var(--ink);
+  transform: rotate(-2deg);
+}
+.fury-bookie .fury-back {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: #ffdb79;
+  font:
+    900 2rem/1 Nunito,
+    sans-serif;
+  cursor: pointer;
+}
+.fury-admit {
+  --stock: #63e4c7;
+  --print: #176b65;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: 13px;
+  border: 3px solid var(--ink);
+  text-align: left;
+  color: var(--ink);
+  font-family: Nunito, system-ui, sans-serif;
+  padding: 0;
+  background:
+    radial-gradient(#bc63381a 1px, transparent 1.2px) 0 0 / 5px 5px,
+    linear-gradient(157deg, #fff8e6 36%, #ffedc2 37%);
+  box-shadow:
+    0 4px var(--ink),
+    inset 0 -5px #e8ad69,
+    inset 0 3px #fff;
+  cursor: pointer;
+  transition: transform 95ms ease-out;
+}
+.fury-admit[data-start='challenge'] {
+  --stock: #ffd048;
+  --print: #a34912;
+}
+.fury-admit[data-start='stroke'] {
+  --stock: #ff6756;
+  --print: #aa1938;
+}
+.fury-start-stub {
+  display: grid;
+  align-content: center;
+  flex: 0 0 clamp(52px, 14vw, 80px);
+  padding: 6px 0 8px;
+  border-radius: 10px 0 0 10px;
+  border-right: 2px dashed #44182b80;
+  background:
+    linear-gradient(157deg, #fff3 0 35%, transparent 36%), var(--stock);
+  box-shadow:
+    inset 0 3px #fffa,
+    inset 0 -5px var(--print);
+  font-size: clamp(0.66rem, 2.5vw, 0.8rem);
+  font-weight: 1000;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.fury-start-stub strong {
+  font: 400 clamp(1.95rem, min(8vw, 6vh), 3rem)/1 var(--display);
+  text-shadow: 0 2px #fff7;
+  transform: rotate(-5deg);
+}
+.fury-ticket-copy {
+  flex: 1;
+  align-self: center;
+  padding: clamp(0.85rem, 2.6vh, 1.55rem) 2px clamp(1rem, 3vh, 1.8rem)
+    clamp(8px, 3.4vw, 18px);
+}
+.fury-ticket-copy b {
+  display: block;
+  font: 400 clamp(1.2rem, min(5.9vw, 5vh), 2rem)/1.1 var(--display);
+}
+.fury-ticket-copy small {
+  display: block;
+  margin-top: 0.22em;
+  font-size: clamp(0.75rem, min(3.4vw, 2.3vh), 0.97rem);
+  font-weight: 850;
+  line-height: 1.18;
+  color: #6e3431;
+}
+.fury-admit svg {
+  width: clamp(16px, 5vw, 25px);
+  align-self: center;
+  margin-right: 3%;
+  color: var(--print);
+}
+.fury .fury-start-gate button:focus-visible {
+  outline: 3px solid #fff291;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .fury-admit:hover {
+    transform: rotate(-0.65deg) translateX(3px);
+  }
+}
+.fury-admit:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px var(--ink),
+    inset 0 -3px #e8ad69;
+}
+@media (max-height: 400px) {
+  .fury-bookie {
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+  .fury-start-stub {
+    padding-block: 4px 7px;
+  }
+  .fury-ticket-copy {
+    padding-block: 7px 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fury-admit {
+    animation: fury-ticket-drop 180ms cubic-bezier(0.16, 0.87, 0.54, 1.25)
+      backwards;
+  }
+  .fury-admit[data-start='challenge'] {
+    animation-delay: 40ms;
+  }
+  .fury-admit[data-start='stroke'] {
+    animation-delay: 80ms;
+  }
+}
+@keyframes fury-ticket-drop {
+  from {
+    transform: translateX(-9px) rotate(-2deg);
+  }
+}

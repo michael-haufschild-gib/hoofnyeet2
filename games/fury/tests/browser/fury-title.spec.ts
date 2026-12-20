@@ -25,6 +25,12 @@ test('a fresh desktop game teaches every move before play and consumes no presse
   );
   await start.focus();
   await page.keyboard.down('Enter');
+  const first = page.getByRole('button', { name: 'From start', exact: true });
+  await expect(first).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(first).toBeFocused();
+  await page.keyboard.down('Enter');
   const guide = page.getByRole('dialog', { name: 'Controls' });
   const play = guide.getByRole('button', { name: 'Play', exact: true });
   await expect(play).toBeFocused();
@@ -63,6 +69,7 @@ test('a fresh desktop game teaches every move before play and consumes no presse
   await page.keyboard.press('Escape');
   await expect(start).toBeFocused();
   await start.click();
+  await first.click();
   await expect(play).toBeFocused();
   await page.keyboard.press('Space');
   await runPlaying(page);
@@ -93,6 +100,7 @@ test('desktop help opens without navigating or starting a run and pause help lea
   await guide.getByRole('button', { name: 'Back' }).click();
   await expect(help).toBeFocused();
   await page.getByRole('button', { name: 'Start kicking' }).click();
+  await page.getByRole('button', { name: 'From start', exact: true }).click();
   await expect(guide).toBeVisible();
   await expect(guide).not.toContainText(rule);
   await guide.getByRole('button', { name: 'Play', exact: true }).click();
@@ -120,6 +128,7 @@ test('the desktop guide keeps all three starting controls and Play reachable in 
   await prepare(context, {});
   await page.goto('/');
   await page.getByRole('button', { name: 'Start kicking' }).click();
+  await page.getByRole('button', { name: 'From start', exact: true }).click();
   const guide = page.getByRole('dialog', { name: 'Controls' });
   const play = guide.getByRole('button', { name: 'Play', exact: true });
   for (const viewport of [

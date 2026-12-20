@@ -115,15 +115,16 @@ test('title controls, keyboard Play and the paused guide each click once and the
   await listen(page, { save: { tutorialDone: true }, boot: { seed: 11 } });
   await activate(page);
   await button(page, 'Start kicking').click();
+  await button(page, 'From start').click();
   await button(page, 'Play').press('Enter');
   await runPlaying(page);
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 4, loops: [30], devices: 1, unrecorded: 0 });
+    .toEqual({ pops: 5, loops: [30], devices: 1, unrecorded: 0 });
   await button(page, 'Pause').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 5, loops: [], devices: 1, unrecorded: 0 });
+    .toEqual({ pops: 6, loops: [], devices: 1, unrecorded: 0 });
   const frozen = (await furyState(page)).step;
   await button(page, 'Controls').click();
   await button(page, 'Back').click();
@@ -131,12 +132,12 @@ test('title controls, keyboard Play and the paused guide each click once and the
   await button(page, 'Back to the violence').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 8, loops: [30], devices: 1, unrecorded: 0 });
+    .toEqual({ pops: 9, loops: [30], devices: 1, unrecorded: 0 });
   await button(page, 'Pause').click();
   await button(page, 'Flee to the title').click();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 10, loops: [42], devices: 1, unrecorded: 0 });
+    .toEqual({ pops: 11, loops: [42], devices: 1, unrecorded: 0 });
 });
 
 test('a saved sound mute suppresses button pops until enabled and a music mute returns to the title off', async ({
@@ -161,7 +162,7 @@ test('a saved sound mute suppresses button pops until enabled and a music mute r
   await expect(button(page, 'Music off')).toBeVisible();
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 6, loops: [], devices: 1, unrecorded: 0 });
+    .toEqual({ pops: 7, loops: [], devices: 1, unrecorded: 0 });
 });
 
 test('a missing theme reports unavailable and a new game can still load its own loop', async ({
@@ -181,7 +182,7 @@ test('a missing theme reports unavailable and a new game can still load its own 
     .toBeGreaterThanOrEqual(90);
   await expect
     .poll(() => heard(page))
-    .toEqual({ pops: 4, loops: [30], devices: 1, unrecorded: 0 });
+    .toEqual({ pops: 5, loops: [30], devices: 1, unrecorded: 0 });
 });
 
 const touch = test.extend({
@@ -214,20 +215,21 @@ touch(
   async ({ page }) => {
     await listen(page, { save: { tutorialDone: true } });
     await button(page, 'Start kicking').tap();
+    await button(page, 'From start').tap();
     await runPlaying(page);
     await seekTick(page, 205);
     await expect
       .poll(() => heard(page))
-      .toEqual({ pops: 1, loops: [30], devices: 1, unrecorded: 0 });
+      .toEqual({ pops: 2, loops: [30], devices: 1, unrecorded: 0 });
     await page.touchscreen.tap(55, 715);
     await page.touchscreen.tap(340, 715);
     await page.touchscreen.tap(195, 799);
     await seekTick(page, 209);
-    expect((await heard(page)).pops).toBe(1);
+    expect((await heard(page)).pops).toBe(2);
     await button(page, 'Pause').tap();
     await button(page, 'Flee to the title').tap();
     await expect
       .poll(() => heard(page))
-      .toEqual({ pops: 3, loops: [42], devices: 1, unrecorded: 0 });
+      .toEqual({ pops: 4, loops: [42], devices: 1, unrecorded: 0 });
   },
 );

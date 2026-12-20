@@ -11,6 +11,12 @@ import { RULES } from './sim/tuning';
 import type { Demolition } from './sim/types/demolition';
 import type { Checkpoint, FuryEvent, FuryState } from './sim/types/types';
 
+/** A New run may replace only the tour selected at launch, only at its starting stop. */
+export type FuryReplacement = {
+  readonly stop: number;
+  readonly previous: Checkpoint | null;
+};
+
 /**
  * Only a local clock update reuses the previous tally. A peer save always
  * decodes a fresh one, even if both attempts lasted exactly the same time.
@@ -34,16 +40,15 @@ export function watchFuryTime(
 export function holdsFuryCheckpoint(
   saved: Checkpoint | null,
   from: Checkpoint,
-  replacing?: Checkpoint | null,
+  replacing?: FuryReplacement,
   died = false,
   parked?: Checkpoint,
 ) {
-  // New alone may replace the checkpoint shown at the title on its first result.
   const loss = died ? 1 : 0;
-  const first = from.stop === 0 && from.tries === loss;
-  if (first && replacing !== undefined)
-    return stateHash(saved) === stateHash(replacing);
-  if (!saved) return first;
+  const first = from.tries === loss;
+  if (first && replacing?.stop === from.stop)
+    return stateHash(saved) === stateHash(replacing.previous);
+  if (!saved) return first && from.stop === 0;
   // Loading restores crew and books the first fresh laser. A death advanced both counters.
   const expected = {
     ...saved,
@@ -110,6 +115,14 @@ function bankDemolition(
   return withTimes(paid, [{ target, lap, ticks, rules: RULES }]);
 }
 
+// Again and Continue retain the late start's empty boss tally until the
+// player earns the first clear. Only then can this tour set a level record.
+function clearedStops(state: FuryState, died: boolean) {
+  if (!died) return state.stop + 1;
+  const { clock, tally } = state.checkpoint;
+  return clock?.partial && !tally.bosses ? 0 : state.stop;
+}
+
 /**
  * Bank a death, clear or record against the checkpoint this run played. Daily runs
  * share lifetime stats but never replace the endless checkpoint.
@@ -119,7 +132,7 @@ export function bankFuryRun(
   state: FuryState,
   daily: string | null,
   died: boolean,
-  replacing?: Checkpoint | null,
+  replacing?: FuryReplacement,
   parked?: Checkpoint,
 ): FurySave {
   if (
@@ -133,7 +146,7 @@ export function bankFuryRun(
     save,
     state.tally,
     state.checkpoint.tally,
-    state.stop + (died ? 0 : 1),
+    clearedStops(state, died),
     daily,
   );
   const runs = save.runs + (died ? 1 : 0);
@@ -150,14 +163,13 @@ export function bankFuryTime(
   save: FurySave,
   state: FuryState,
   daily: string | null,
-  replacing?: Checkpoint | null,
+  replacing?: FuryReplacement,
   parked?: Checkpoint,
 ) {
   const { run } = save;
   if (daily || !run || state.phase === 'travel' || !('live' in state.watch))
     return save;
-  if (replacing !== undefined && !state.stop && !state.checkpoint.tries)
-    return save;
+  if (replacing?.stop === state.stop && !state.checkpoint.tries) return save;
   if (!holdsFuryCheckpoint(run, state.checkpoint, undefined, false, parked))
     return save;
   const paid = parkFuryTime(run, state);

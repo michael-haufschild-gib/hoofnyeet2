@@ -24,6 +24,7 @@ import {
   bankFuryTime,
   demolitionBest,
   furyOutcome,
+  type FuryReplacement,
   recoverFurySave,
   watchFuryTime,
 } from './progress';
@@ -112,7 +113,7 @@ function furyCommand(c: FuryCommand): FuryAction {
 function settleFury(
   kit: FuryKit,
   daily: string | null,
-  replacing?: FurySave['run'],
+  replacing?: FuryReplacement,
 ) {
   return (save: FurySave, s: DeepReadonly<FuryState>, why: SettleWhy) => {
     if (why === 'quit' || why === 'hidden')
@@ -146,7 +147,7 @@ export function startFury(
   kit: FuryKit,
   daily: string | null,
   clock: 'audio' | 'performance',
-  replacing?: FurySave['run'],
+  replacing?: FuryReplacement,
 ) {
   const game: GameDef<FuryTypes, RenderHost> = {
     id: furySim.id,

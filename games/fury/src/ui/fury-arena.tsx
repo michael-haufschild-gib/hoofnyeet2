@@ -31,7 +31,8 @@ import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { holdsFuryCheckpoint } from '../progress';
 import { retryCheckpoint } from '../sim/types/career';
 import { checkpointOf } from '../sim/fresh';
-import type { Checkpoint, FuryState } from '../sim/types/types';
+import type { FuryPlan } from './selection';
+import type { FuryState } from '../sim/types/types';
 import { FuryPause } from './fury-pause';
 import { FuryLoadError } from './fury-crash';
 import {
@@ -71,7 +72,7 @@ export function shareRun(host: Host, run: Run<FuryTypes>, kit: FuryKit) {
 /** A live game and the load that holds its next fight at the checkpoint. */
 export interface FuryMatch {
   run: Run<FuryTypes>;
-  replacing?: Checkpoint | null;
+  replacing?: FuryPlan['replacing'];
   picture: FuryPrints['get'];
   kit: Pick<FuryKit, 'art' | 'audio' | 'covered' | 'parked'>;
   onward: (state: FuryState, mark: () => void) => Promise<unknown>;

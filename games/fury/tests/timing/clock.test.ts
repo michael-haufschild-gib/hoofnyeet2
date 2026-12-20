@@ -159,7 +159,10 @@ void test('Flee updates only a matching campaign clock and remaining GO while a 
   assert.equal(bankFuryTime(save, s, '2026-12-20'), save);
   const replacement = createFury({ seed });
   stepOnce(replacement);
-  assert.equal(bankFuryTime(save, replacement, null, save.run), save);
+  assert.equal(
+    bankFuryTime(save, replacement, null, { stop: 0, previous: save.run }),
+    save,
+  );
   const daily = bankFuryRun(save, first, '2026-12-20', true);
   assert.equal(daily.run, save.run);
   const dailyAgain = createFury({

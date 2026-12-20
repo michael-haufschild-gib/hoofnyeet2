@@ -36,6 +36,7 @@ test('a missing first-wave picture keeps the old checkpoint through a new run, a
 
   const missing = page.waitForResponse(TORSO);
   await fresh.click();
+  await page.getByRole('button', { name: 'From start', exact: true }).click();
   await page.keyboard.press('Enter');
   expect((await missing).status()).toBe(404);
   expect(await storedFury(page)).toBe(before);
@@ -142,6 +143,7 @@ test('a failed launch closes decoded bitmaps including a picture that completes 
   await prepare(context, { boot: { hold: true } });
   await page.goto('/');
   await page.getByRole('button', { name: 'Start kicking' }).click();
+  await page.getByRole('button', { name: 'From start', exact: true }).click();
   const play = page.getByRole('button', { name: 'Play', exact: true });
   await expect(play).toBeVisible();
   await watchPictures(page);

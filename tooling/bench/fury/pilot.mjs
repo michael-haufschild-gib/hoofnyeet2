@@ -101,6 +101,7 @@ async function kept(page, label) {
 
 async function cancelFresh(page, recovery) {
   await page.getByRole('button', { name: 'New run' }).click();
+  await page.getByRole('button', { name: 'From start' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();
   await page.locator('.fury-controls').waitFor({ state: 'detached' });
   recovery.kept = await kept(page, 'cancelled');
@@ -136,12 +137,26 @@ async function enterPlayer(page, { touch }, url, day, recovery) {
   return 'ready';
 }
 
+async function chooseFirstTicket(page) {
+  const opening = await page.waitForFunction(() =>
+    document.querySelector('.fury-start-gate[open]')
+      ? 'gate'
+      : globalThis.__furyBench.marks.play ||
+          document.querySelector('.fury-controls[open]')
+        ? 'direct'
+        : null,
+  );
+  if ((await opening.jsonValue()) === 'gate')
+    await page.getByRole('button', { name: 'From start' }).click();
+}
+
 async function enter(page, touch, day) {
   await press(
     page,
     page.locator(day ? '.fury-start .fury-daily' : '.fury-start .fury-play'),
     touch,
   );
+  await chooseFirstTicket(page);
   const guide = await page.waitForFunction(() => {
     if (globalThis.__furyBench.marks.play) return 'playing';
     if (document.querySelector('.fury-controls[open]')) return 'guide';

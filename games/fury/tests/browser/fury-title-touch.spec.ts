@@ -25,6 +25,7 @@ for (const viewport of [
     await expect(guide.locator('kbd, [aria-keyshortcuts]')).toHaveCount(0);
     await guide.getByRole('button', { name: 'Back' }).tap();
     await page.getByRole('button', { name: 'Start kicking' }).tap();
+    await page.getByRole('button', { name: 'From start', exact: true }).tap();
     await expect(page.getByRole('region', { name: 'Arena' })).toBeVisible();
     await expect(guide).toHaveCount(0);
     await runPlaying(page);
@@ -121,6 +122,7 @@ for (const [level, cost] of [
     if (level === 200) {
       await guide.getByRole('button', { name: 'Back' }).tap();
       await page.getByRole('button', { name: 'New run' }).tap();
+      await page.getByRole('button', { name: 'From start', exact: true }).tap();
       await expect(guide).toContainText(
         'Land 5 kicks. Press SPECIAL when gold.',
       );
@@ -147,6 +149,7 @@ test('touch New run mirrors the live pad rows through a turn and leaves the warn
   const guide = page.getByRole('dialog', { name: 'Controls' });
   const play = guide.getByRole('button', { name: 'Play', exact: true });
   await fresh.tap();
+  await page.getByRole('button', { name: 'From start', exact: true }).tap();
   const warning = 'Your first clear or death replaces the level 5 save.';
   await expect(play).toHaveAccessibleDescription(warning);
   for (const viewport of [
@@ -188,6 +191,7 @@ test('touch New run mirrors the live pad rows through a turn and leaves the warn
     page.getByRole('button', { name: /Keep kicking.*level 5/ }),
   ).toBeVisible();
   await fresh.tap();
+  await page.getByRole('button', { name: 'From start', exact: true }).tap();
   await play.tap();
   await runPlaying(page);
   expect((await furyState(page)).stop).toBe(0);

@@ -1,3 +1,5 @@
+import { StartingGate } from './start/gate';
+import { startStop, type FuryMode } from './selection';
 import { MenuButton } from './paper/button';
 import { blankFury } from '../sim/fresh';
 import { SUPERS } from '../sim/types/auto';
@@ -24,10 +26,13 @@ import './fury-title.css';
 import './fury-title-controls.css';
 import './paper/mixer.css';
 
-/** How a run starts: where the last one stopped, from scratch, or the daily. */
-export type FuryMode = 'continue' | 'fresh' | 'daily';
-
-type Menu = 'sheet' | 'controls' | 'moves' | 'fresh' | 'daily' | null;
+type Menu =
+  | 'sheet'
+  | 'controls'
+  | 'moves'
+  | 'start'
+  | Exclude<FuryMode, 'continue'>
+  | null;
 
 /** Daily seeds and the score beside the button roll over together at midnight UTC. */
 export function furyToday() {
@@ -101,7 +106,13 @@ interface PlayProps {
 }
 
 function selectedMode(level: number | null, menu: Menu = null) {
-  if (menu === 'daily' || menu === 'fresh') return menu;
+  if (
+    menu === 'daily' ||
+    menu === 'fresh' ||
+    menu === 'challenge' ||
+    menu === 'stroke'
+  )
+    return menu;
   return level === null ? 'fresh' : 'continue';
 }
 
@@ -111,6 +122,7 @@ function PlayButtons({ run, level, daily, onPlay }: PlayProps) {
     <div className="fury-start">
       <MenuButton
         className="fury-button fury-play"
+        aria-haspopup={resume ? undefined : 'dialog'}
         onClick={() => onPlay(selectedMode(level))}
       >
         <TitleGlyph name="play" />
@@ -234,14 +246,17 @@ function StartGuide({
   device: DeviceClass;
   back: () => void;
 }) {
-  if (!menu || menu === 'sheet' || menu === 'moves') return null;
+  if (!menu || menu === 'sheet' || menu === 'moves' || menu === 'start')
+    return null;
+  const help = menu === 'controls';
+  const replacing = !help && menu !== 'daily' && level !== null;
   return (
     <FuryControls
-      stop={menu === 'controls' && level !== null ? level - 1 : 0}
+      stop={help ? (level ?? 1) - 1 : startStop(menu)}
       device={device}
       onBack={back}
       onPlay={menu === 'controls' ? undefined : () => onPlay(menu)}
-      replaces={menu === 'fresh' && level !== null ? level : undefined}
+      replaces={replacing ? level : undefined}
     />
   );
 }
@@ -252,8 +267,9 @@ function guideBeforePlay(
   daily: number | null,
   level: number | null,
 ) {
-  if (mode === 'fresh' && level !== null) return mode;
-  if (device !== 'desktop' || mode === 'continue') return null;
+  if (mode === 'continue') return null;
+  if (mode !== 'daily' && level !== null) return mode;
+  if (device !== 'desktop') return null;
   if (mode === 'daily' && daily !== null) return null;
   return mode;
 }
@@ -285,7 +301,7 @@ export function FuryTitle({
   useEffect(() => onSelect(selected), [onSelect, selected]);
   const back = () => setMenu(null);
   const sheet = menu === 'sheet';
-  const start = (mode: FuryMode) => {
+  const choose = (mode: FuryMode) => {
     const guide = guideBeforePlay(mode, device, daily, level);
     if (guide) setMenu(guide);
     else onPlay(mode);
@@ -295,7 +311,14 @@ export function FuryTitle({
       <section className="fury-title">
         <div className="fury-screening">
           <TitleHead />
-          <PlayButtons run={run} level={level} daily={daily} onPlay={start} />
+          <PlayButtons
+            run={run}
+            level={level}
+            daily={daily}
+            onPlay={(mode) =>
+              mode === 'fresh' ? setMenu('start') : choose(mode)
+            }
+          />
           {run && level !== null && (
             <FuryPostcard
               key={run.stop}
@@ -318,6 +341,7 @@ export function FuryTitle({
             show={setMenu}
           />
         </footer>
+        {menu === 'start' && <StartingGate back={back} choose={choose} />}
         <StartGuide
           menu={menu}
           level={level}

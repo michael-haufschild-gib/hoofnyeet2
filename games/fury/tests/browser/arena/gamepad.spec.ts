@@ -36,6 +36,10 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await expect(start).toBeFocused();
   await expect(start).toHaveCSS('outline-style', 'solid');
   await sample(page, 0);
+  const first = page.getByRole('button', { name: 'From start', exact: true });
+  await expect(first).toBeFocused();
+  await sample(page);
+  await sample(page, 0);
   const guide = page.getByRole('dialog', { name: 'Controls' });
   const play = guide.getByRole('button', { name: 'Play', exact: true });
   await expect(play).toBeFocused();

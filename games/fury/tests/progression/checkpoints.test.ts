@@ -91,17 +91,15 @@ void test('New can replace the chosen checkpoint on death even with the same see
   const before = clearFirst();
   const fresh = createFury({ seed });
   standStill(fresh);
-  const death = bankFuryRun(
-    before,
-    fresh,
-    null,
-    true,
-    structuredClone(before.run),
-  );
+  const replacing = { stop: 0, previous: structuredClone(before.run) };
+  const death = bankFuryRun(before, fresh, null, true, replacing);
   assert.equal(death.run?.stop, 0);
   assert.equal(death.run?.tries, 1);
-  assert.equal(bankFuryRun(before, fresh, null, true, null), before);
-  assert.equal(bankFuryRun(death, fresh, null, true, before.run), death);
+  assert.equal(
+    bankFuryRun(before, fresh, null, true, { stop: 0, previous: null }),
+    before,
+  );
+  assert.equal(bankFuryRun(death, fresh, null, true, replacing), death);
 });
 
 void test('an older level ten save acquires the free fridge before its first loss is banked', () => {

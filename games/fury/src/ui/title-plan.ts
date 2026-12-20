@@ -5,9 +5,9 @@ import type { FuryAudio } from '../audio/audio';
 import { FuryPreview } from '../preview';
 import type { FurySave } from '../save/save';
 import type { FuryOptions } from '../sim/fresh';
-import { optionsFor, planRun, type FuryPlan } from './selection';
+import { optionsFor, planRun, type FuryPlan, type FuryMode } from './selection';
 import { readBoot } from './fury-arena';
-import { furyToday, type FuryMode } from './fury-title';
+import { furyToday } from './fury-title';
 
 /** How this page plays its runs: a DEV or e2e boot request, or as a player would. */
 export const FURY_BOOT = readBoot();
@@ -60,9 +60,9 @@ function watchTitle(
 function launchPlan(held: Selected | null, mode: FuryMode, save: FurySave) {
   const day = furyToday();
   if (held?.mode !== mode || held.save !== save)
-    return planRun(mode, save, day);
+    return planRun(mode, save, day, FURY_BOOT.seed);
   if (mode === 'daily' && held.plan.daily !== day)
-    return planRun(mode, save, day);
+    return planRun(mode, save, day, FURY_BOOT.seed);
   return held.plan;
 }
 
@@ -78,7 +78,7 @@ export function useTitlePlan(
     (mode: FuryMode) => {
       if (!title) return;
       const { save } = title;
-      const plan = planRun(mode, save, furyToday());
+      const plan = planRun(mode, save, furyToday(), FURY_BOOT.seed);
       const options = optionsFor(plan, save, FURY_BOOT.seed);
       selected.current = { mode, plan, save, options };
       preview.current?.select(options, save);

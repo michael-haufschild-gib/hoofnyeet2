@@ -492,6 +492,11 @@
           "value": 98,
           "wp": "Fury G449 · Require a win before credit for a shortcut's borrowed kit",
           "reason": "Shortcut starts now owe their first level clear before borrowed perks and a skipped level can earn achievements. Death, Again and Continue keep earned feats and never bank the free ones."
+        },
+        {
+          "value": 99,
+          "wp": "Fury G458 · Count in each demolition and let the result land",
+          "reason": "Give every bonus target a three-count before GO. Only kicks from GO count and only active demolition time enters the run. Keep the winning time or timeout on stage before entering the next level."
         }
       ],
       "viewRules": [

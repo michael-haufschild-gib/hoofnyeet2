@@ -35,10 +35,13 @@ import { previewPad } from './view/controls/power-pad';
 import { beatPhase, PonyView } from './view/pony-view';
 import { Popups } from './view/popups';
 import { DriveWakes } from './view/riders/wakes';
-import { CombatInk } from './view/fx/combat-ink';
-import { Lens } from './view/shaders/lens';
-import { Rupture } from './view/shaders/rupture';
-import { dangerOf, resetLineup, wireSpatter, type Show } from './view/show';
+import {
+  dangerOf,
+  prepareEffects,
+  resetLineup,
+  wireSpatter,
+  type Show,
+} from './view/show';
 import { announceLevel, directShow } from './view/showrunner';
 import { LiveFootwork } from './view/footwork/live';
 import { SpecialShow } from './view/specials/special-show';
@@ -136,14 +139,7 @@ export class FurySession {
     stage.floor.addChild(pony.shadow, pads.marks);
     const cast = new CastView(stage.actors, stage.floor, art, cues);
     const arena = new Arena(stage, art, this.painter, roll);
-    const lens = host.scope('level').own(new Lens());
-    const ink = host.scope('level').own(new CombatInk());
-    // Session meshes join after the loader. Link both before the first blow.
-    lens.prepare(host.renderer);
-    ink.prepare(host.renderer);
-    stage.fight.addChild(ink.view);
-    const rupture = host.scope('level').own(new Rupture());
-    stage.scene.filters = [rupture.filter];
+    const { lens, ink, rupture } = prepareEffects(stage, host);
     stage.actors.addChild(pony.view, gore.backspray, gore.heelSpray);
     screen.addChild(lens.view, lens.wiper.view, overhead, pads.view);
     screen.addChild(tape.view, labels, hud.view, banner.view);

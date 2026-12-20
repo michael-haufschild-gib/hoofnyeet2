@@ -18,16 +18,33 @@ import type { Hud } from './hud';
 import type { Pads } from './pads';
 import type { PonyView } from './pony-view';
 import type { Popups } from './popups';
-import type { CombatInk } from './fx/combat-ink';
-import type { Lens } from './shaders/lens';
-import type { Rupture } from './shaders/rupture';
+import { CombatInk } from './fx/combat-ink';
+import { DISTANT_BACKDROP } from './shaders/backdrop';
+import { Lens } from './shaders/lens';
+import { Rupture } from './shaders/rupture';
 import { toUnit } from './controls/layout';
-import type { FuryStage } from './stage';
+import type { FuryStage, StageHost } from './stage';
 import type { Stunts } from './stunts';
 import type { SuperShow } from './supers/super-show';
 import type { TapeView } from './tape';
 
 export { toScreen, toUnit } from './controls/layout';
+
+/** Link the level's screen effects after construction and before the first blow. */
+export function prepareEffects(stage: FuryStage, host: StageHost) {
+  const scope = host.scope('level');
+  const depth = host.passes.use(DISTANT_BACKDROP, scope);
+  void depth.prepare?.(host.renderer);
+  stage.focusBackground(depth.filter);
+  const lens = scope.own(new Lens());
+  const ink = scope.own(new CombatInk());
+  lens.prepare(host.renderer);
+  ink.prepare(host.renderer);
+  stage.fight.addChild(ink.view);
+  const rupture = scope.own(new Rupture());
+  stage.scene.filters = [rupture.filter];
+  return { lens, ink, rupture };
+}
 
 /** Everything the director can reach to turn an event into a spectacle. */
 export interface Show {

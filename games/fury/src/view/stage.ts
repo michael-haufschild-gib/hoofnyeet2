@@ -7,7 +7,7 @@ import {
   type ViewportInfo,
 } from '../../../../packages/core/src/index';
 import { furyControls } from '../controls';
-import { Container, Graphics } from 'pixi.js';
+import { Container, type Filter, Graphics, Rectangle } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FuryArt } from './art';
 import { TornSky } from './fx/torn-sky';
@@ -127,6 +127,8 @@ export class FuryStage {
   readonly world = new Container();
   /** The crowd and its fence, behind the track. */
   readonly back = new Container();
+  private readonly distance = new Container({ label: 'distant scenery' });
+  private readonly field = new Rectangle();
   readonly terrain = new Container();
   readonly floor = new Container();
   /** Trackside clutter, behind the fighters. */
@@ -169,9 +171,10 @@ export class FuryStage {
     attach();
     this.scenery = new Scenery(host, art);
     this.actors.sortableChildren = true;
-    this.set.addChild(this.back, this.terrain, this.floor, this.decor);
+    this.set.addChild(this.terrain, this.floor, this.decor);
+    this.distance.addChild(this.scenery.view, this.air, this.back);
     this.world.addChild(this.actors, this.fx);
-    this.scene.addChild(this.scenery.view, this.air, this.set);
+    this.scene.addChild(this.distance, this.set);
     this.paper = host.scope('level').own(new TornSky());
     this.fight.addChild(this.paper.view, this.world, this.shade);
     if (art.ready(SHOE_SHEET)) this.mountShoe(art);
@@ -219,10 +222,18 @@ export class FuryStage {
   private place() {
     this.scenery.resize(this.layout);
     const { width, height, play } = this.layout;
+    this.field.width = width;
+    this.field.height = play;
     this.shade
       .clear()
       .rect(0, play, width, Math.max(0, height - play))
       .fill(0x150c16);
+  }
+
+  /** Keep the crowd one plane behind the racing surface and every live actor. */
+  focusBackground(filter: Filter) {
+    this.distance.filters = filter;
+    this.distance.filterArea = this.field;
   }
 
   /** A strike, its victims and the resulting debris share a single recoil. */
@@ -340,6 +351,7 @@ export class FuryStage {
     this.world.rotation =
       power > 0 ? Math.sin(recoil * Math.PI * 2) * power * ROLL : 0;
     turnBelt(this.layout, this.world, this.scenery.view, this.air);
+    this.followCamera(this.back);
     this.followCamera(this.set);
     if (this.overhead.children.length) this.followCamera(this.overhead);
     this.finale(age);

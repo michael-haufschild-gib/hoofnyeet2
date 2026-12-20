@@ -1,3 +1,5 @@
+import { unownedPass } from '../../../../packages/render/src/index';
+import { DISTANT_BACKDROP } from '../../src/view/shaders/backdrop';
 import { LEGACY_MAX_DT } from '../../../../packages/host/src/index';
 import { STEP } from '../../src/sim/tuning';
 import { Stunts } from '../../src/view/stunts';
@@ -292,4 +294,49 @@ void test('the knockout payout unfolds between the score and perk row at every t
     }
   }
   assert.equal(purse.alpha, 1);
+});
+
+void test('the crowd and scenery share one depth pass through rotation and recoil while the ground and fighters stay crisp', async (t) => {
+  const { stage } = await knockoutStage(t, false);
+  const depth = unownedPass(DISTANT_BACKDROP);
+  t.after(() => depth.dispose());
+  stage.focusBackground(depth.filter);
+  const far = stage.back.parent;
+  if (!far) assert.fail('Crowd lost its parent');
+  assert.equal(far.filters?.length, 1);
+  assert.equal(far.filters?.[0], depth.filter);
+  assert.equal(stage.scenery.view.parent, far);
+  assert.equal(stage.air.parent, far);
+  for (const sharp of [
+    stage.terrain,
+    stage.floor,
+    stage.decor,
+    stage.actors,
+    stage.fx,
+    stage.screen,
+  ]) {
+    assert.equal(sharp.parent === far, false);
+  }
+  assert.equal(far.alpha, 1);
+  assert.equal(stage.back.alpha, 1);
+  const bounds = far.filterArea;
+  if (!bounds) assert.fail('Missing backdrop bounds');
+  for (const [w, h] of [
+    [320, 568],
+    [844, 390],
+    [1280, 720],
+    [390, 844],
+  ] as const) {
+    stage.resize(knockoutScreen(w, h));
+    stage.shake(1);
+    stage.frame(1 / 60, 0);
+    assert.equal(far.filterArea, bounds);
+    assert.equal(bounds.width, w);
+    assert.equal(bounds.height, stage.layout.play);
+    assert.equal(stage.back.x, stage.world.x);
+    assert.equal(stage.back.y, stage.world.y);
+    assert.equal(stage.back.rotation, stage.world.rotation);
+    assert.equal(stage.back.scale.x, stage.world.scale.x);
+    assert.equal(far.filters?.[0], depth.filter);
+  }
 });

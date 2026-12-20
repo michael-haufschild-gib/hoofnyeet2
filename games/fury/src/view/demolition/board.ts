@@ -6,7 +6,7 @@ import {
   DEMOLITION_LIMIT,
   demolitionResult,
   demolitionSeam,
-  exposedSide,
+  demolitionDouble,
 } from '../../sim/demolition';
 import { STEP } from '../../sim/tuning';
 import type { Demolition, DemolitionTarget } from '../../sim/types/demolition';
@@ -238,19 +238,19 @@ export class ScrapBoard {
     this.legend(density);
     this.elapsed.text = watch(this.round.ticks);
     this.progress();
-    const side = this.mode === 'playing' ? exposedSide(this.round) : 0;
+    const playing = this.mode === 'playing';
     this.pedals[-1].draw(
       this.pads.L,
       dt,
       density,
-      side === -1,
+      playing && demolitionDouble(this.round, -1),
       preview.includes('L'),
     );
     this.pedals[1].draw(
       this.pads.R,
       dt,
       density,
-      side === 1,
+      playing && demolitionDouble(this.round, 1),
       preview.includes('R'),
     );
   }

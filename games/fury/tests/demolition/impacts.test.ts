@@ -63,21 +63,26 @@ void test('the first left and right kicks dent one Trabant in logged order witho
   assert.deepEqual(protectedState(), before);
 });
 
+// Negative runs are HOOF, positive runs YEET. Predictions independent of exposedSide.
 const ROUTES = [
-  'LLLLRRRRLLLLRRRR',
-  'RRRRLLLLLRRRLLLLLRRR',
-  'LLLRRRRRRLLLLLRRRRLLLRRR',
-  'RRRRRRLLLLLRRLLLLLLLRRRRRLLR',
-  'LLLLRRRRLLLLRRRRLLLLRRRRLLLLRRRR',
-  'LLRRRRLLRRLLLLRRRRLLLLRRRRRRLLLL',
-  'RRLLRRLLLLLLRRRRRRLLRRLLRRRRLLLL',
-  'LLRRLLLLRRRRLLRRRRLLRRRRLLRRLLLL',
+  [-18, 18, -18, 18],
+  [15, -19, 9, -19, 14],
+  [-10, 20, -15, 15, -10, 10],
+  [16, -16, 5, -21, 16, -5, 5],
+  [-11, 11, -11, 11, -11, 11, -11, 11],
+  [-6, 11, -5, 6, -11, 11, -11, 16, -11],
+  [6, -5, 6, -16, 17, -5, 6, -5, 11, -11],
+  [-6, 5, -11, 11, -6, 11, -5, 11, -6, 5, -11],
 ];
+
+function letters(runs: number[]) {
+  return runs.map((n) => (n < 0 ? 'L' : 'R').repeat(Math.abs(n))).join('');
+}
 
 function route(level: number, pattern: string) {
   const s = crossing(level);
   const strikes = [];
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < 176; i++) {
     if (i > 0) for (let t = 1; t < 15; t++) stepOnce(s);
     const action = pattern[i % pattern.length] === 'L' ? 'L' : 'R';
     const kick = playButtons(s, action).find((e) => e.type === 'kick');
@@ -89,9 +94,10 @@ function route(level: number, pattern: string) {
 }
 
 void test('each new weak point route takes one more change of side and beats equal-rate blind play at eight presses per second', () => {
-  for (const [index, pattern] of ROUTES.entries()) {
+  for (const [index, runs] of ROUTES.entries()) {
     const level = 15 * (index + 1);
-    const seam = Math.min(16, 8 + index * 2);
+    const pattern = letters(runs);
+    const seam = Math.min(44, 36 + index * 2);
     const taps = seam * 2;
     const { s, strikes } = route(level, pattern);
     assert.equal(strikes.length, taps, pattern);
@@ -115,8 +121,8 @@ void test('each new weak point route takes one more change of side and beats equ
     for (const mash of ['LR', 'RL', 'L', 'R']) {
       const blind = route(level, mash);
       assert.equal(blind.s.demolition?.damage, 4 * seam);
-      assert.ok(blind.strikes.length >= taps + 3, pattern + ' vs ' + mash);
-      assert.ok((blind.s.demolition?.ticks ?? 0) >= (taps + 2) * 15 + 1);
+      assert.ok(blind.strikes.length >= taps + 12, pattern + ' vs ' + mash);
+      assert.ok((blind.s.demolition?.ticks ?? 0) >= (taps + 11) * 15 + 1);
     }
   }
 });
@@ -125,14 +131,14 @@ void test('a simultaneous last hit stops the time once and displays the same res
   const s = crossing();
   const round = s.demolition;
   if (!round) throw new Error('no bonus');
-  round.damage = 30;
+  round.damage = 142;
   round.ticks = 300;
   s.step += 300;
   s.time = s.step * STEP;
   const damage = playButtons(s, 'R', 'L', 'R', 'S');
   assert.deepEqual(
     damage.flatMap((e) => (e.type === 'kick' ? [e.demolition] : [])),
-    [{ damage: 32, reaction: 'finish' }],
+    [{ damage: 144, reaction: 'finish' }],
   );
   for (let t = 1; t < 216; t++)
     assert.deepEqual(playButtons(s, 'S', 'L', 'R'), []);
@@ -155,22 +161,22 @@ void test('a simultaneous last hit stops the time once and displays the same res
 
 void test('an idle bonus ends without a fabricated hit or death while a real contact on the final tick still wins', () => {
   const s = crossing();
-  for (let t = 0; t < 1799; t++) stepOnce(s);
-  assert.equal(s.demolition?.ticks, 1799);
+  for (let t = 0; t < 5399; t++) stepOnce(s);
+  assert.equal(s.demolition?.ticks, 5399);
   const last = structuredClone(s);
   if (!last.demolition) throw new Error('no bonus');
-  last.demolition.damage = 30;
+  last.demolition.damage = 142;
   assert.deepEqual(
     playButtons(last, 'R').flatMap((e) =>
       e.type === 'kick' ? [e.demolition] : [],
     ),
-    [{ damage: 32, reaction: 'finish' }],
+    [{ damage: 144, reaction: 'finish' }],
   );
-  assert.equal(last.demolition.ticks, 1800);
+  assert.equal(last.demolition.ticks, 5400);
   assert.equal(demolitionResult(last.demolition), 'wrecked');
   assert.deepEqual(stepOnce(s), []);
   assert.deepEqual(playButtons(s, 'L'), []);
-  assert.equal(s.demolition?.ticks, 1800);
+  assert.equal(s.demolition?.ticks, 5400);
   assert.equal(s.demolition?.damage, 0);
   assert.equal(demolitionResult(s.demolition), 'timeout');
   for (let t = 1; t < 216; t++) stepOnce(s);
@@ -195,7 +201,7 @@ void test('a rebased mash can book only one waiting hoof per side and never carr
   assert.equal(s.demolition?.damage, 6);
   const round = s.demolition;
   if (!round) throw new Error('no bonus');
-  round.damage = 31;
+  round.damage = 143;
   assert.deepEqual(playButtons(s, 'R', 'L'), []);
   for (let t = 2; t < 9; t++) assert.deepEqual(stepOnce(s), []);
   assert.deepEqual(
@@ -215,7 +221,7 @@ void test('a long bonus leaves exactly the same active Rampage and machine delay
   s.meter.rage = 0;
   const crew = s.gadgets.map((g) => Math.round((g.next - s.time) / STEP));
   s.pony.beansAt = s.time + 1;
-  for (let t = 0; t < 2016; t++) stepOnce(s);
+  for (let t = 0; t < 5616; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
   assert.equal(Math.round((s.meter.until - s.time) / STEP), 420);
   assert.deepEqual(
@@ -239,9 +245,9 @@ void test('a rematch with the Trabant at level 135 flips the first exposed part 
     playButtons(s, 'R').flatMap((e) => (e.type === 'kick' ? [e.grade] : [])),
     ['perfect'],
   );
-  const repeat = route(135, 'RRRRRRRRLLLLLLLLRRRRRRRRLLLLLLLL');
-  assert.equal(repeat.strikes.length, 32);
-  assert.equal(repeat.s.demolition?.damage, 64);
+  const repeat = route(135, letters([22, -22, 22, -22]));
+  assert.equal(repeat.strikes.length, 88);
+  assert.equal(repeat.s.demolition?.damage, 176);
 });
 
 void test('travel enters directly into the next fight on both sides of every milestone and does not start a bonus at zero', () => {
@@ -287,7 +293,7 @@ void test('an overlapping pair strikes once per hoof and inert POWER or SPECIAL 
 });
 
 void test('level sixteen releases the fridge on its actual opening tick after a clean scrap or timeout', () => {
-  for (const route of ['LLLLRRRRLLLLRRRR', '']) {
+  for (const route of [letters([-18, 18, -18, 18]), '']) {
     const s = createFury({ seed: 11, perks: ['fridge'] });
     s.stop = 14;
     s.step = 106188;
@@ -296,7 +302,7 @@ void test('level sixteen releases the fridge on its actual opening tick after a 
     s.since = s.time - 1.8;
     stepOnce(s);
     assert.equal(s.demolition?.target, 'trabant');
-    const delay = route ? 442 : 2016;
+    const delay = route ? 1282 : 5616;
     for (let t = 0; t < delay; t++) {
       const key = route[t / 15];
       if (key === 'R' || key === 'L') playButtons(s, key);

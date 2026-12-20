@@ -20,19 +20,19 @@ export function demolitionAt(stop: number): Demolition | null {
 
 // The first four stops teach one extra beat per section. Later props change the route.
 const SEAM: Record<DemolitionTarget, number> = {
-  trabant: 8,
-  challenger: 10,
-  orphanage: 12,
-  box: 14,
-  binder: 16,
-  moon: 16,
-  planet: 16,
-  cabinet: 16,
+  trabant: 36,
+  challenger: 38,
+  orphanage: 40,
+  box: 42,
+  binder: 44,
+  moon: 44,
+  planet: 44,
+  cabinet: 44,
 };
 
 /** Structural damage between two consecutive part failures. */
 export function demolitionSeam(round: Readonly<Demolition>) {
-  return round.lap > 0 ? 16 : SEAM[round.target];
+  return round.lap > 0 ? 44 : SEAM[round.target];
 }
 
 /** Each prop sheds three pieces before the final collapse. */
@@ -56,20 +56,57 @@ const ROUTES: Record<DemolitionTarget, Route> = {
   cabinet: ['LRLL', 'RRLR', 'RLRR', 'LRLL'],
 };
 
-/** The exposed end of the current joint. Both hooves can damage it. */
-export function exposedSide(round: Readonly<Demolition>): Side {
-  const seam = demolitionSeam(round);
-  const piece = Math.floor(round.damage / seam);
+function panel(round: Readonly<Demolition>, piece: number) {
   // First rematch mirrors the prop. Later rebuilds borrow joints from the rest of the tour.
   const start = DEMOLITION_TARGETS.indexOf(round.target);
   const shift = Math.max(0, round.lap - 1) * (piece + 1);
   const donor = DEMOLITION_TARGETS[(start + shift) % DEMOLITION_TARGETS.length];
   const route = ROUTES[donor ?? round.target];
-  const pattern = route[piece] ?? route[3];
+  return route[piece] ?? route[3];
+}
+
+/** The lit pad strikes the weak point. The other pad still dents the shell. */
+export function exposedSide(round: Readonly<Demolition>): Side {
+  const seam = demolitionSeam(round);
+  const pattern = panel(round, Math.floor(round.damage / seam));
   const joint = Math.floor((round.damage % seam) / 2);
   const slot = Math.floor((8 * joint) / seam);
   const left = pattern[slot] === 'L';
   return left !== (round.lap % 2 === 1) ? -1 : 1;
+}
+
+/** Flight time measured in playable ticks. The fastest pair needs at least 81 ticks per panel. */
+export const DEMOLITION_FLIGHT = Math.round(0.45 / STEP);
+const LANDING = Math.round(0.15 / STEP);
+
+/** The side Buttercup lands on. Three panel failures change sides, the finale keeps her there. */
+export function demolitionSide(round: Readonly<Demolition>): Side {
+  const broken = Math.min(3, Math.floor(round.damage / demolitionSeam(round)));
+  const left = panel(round, 0)[0] === 'L';
+  return left !== ((round.lap + broken) % 2 === 1) ? -1 : 1;
+}
+
+/** A grounded pony returns one. The last flight can land during the result hold. */
+export function demolitionFlight(
+  round: Readonly<Demolition>,
+  ticks = round.ticks,
+) {
+  if (round.jumpedAt === undefined) return 1;
+  return Math.max(0, Math.min(1, (ticks - round.jumpedAt) / DEMOLITION_FLIGHT));
+}
+
+/** Both keys pay double through landing. A drawn pad predicts the next tick. */
+export function demolitionDouble(
+  round: Readonly<Demolition>,
+  side: Side,
+  atTick = round.ticks + 1,
+) {
+  if (
+    round.jumpedAt !== undefined &&
+    atTick - round.jumpedAt < DEMOLITION_FLIGHT + LANDING
+  )
+    return true;
+  return side === exposedSide(round);
 }
 
 function reaction(round: Demolition, before: number) {
@@ -82,13 +119,15 @@ function reaction(round: Demolition, before: number) {
 }
 
 function impact(s: FuryState, round: Demolition, side: Side) {
-  const grade = side === exposedSide(round) ? 'perfect' : 'good';
+  const grade = demolitionDouble(round, side, round.ticks) ? 'perfect' : 'good';
   const before = round.damage;
   const damage = Math.min(
     demolitionDamage(round),
     before + (grade === 'perfect' ? 2 : 1),
   );
   round.damage = damage;
+  const effect = reaction(round, before);
+  if (effect === 'break') round.jumpedAt = round.ticks;
   s.pony.queued[side] = null;
   s.pony.locks[side] = s.time + KICK_LOCK;
   s.pony.lastKick = { at: s.time, side, grade, y: 0 };
@@ -98,12 +137,12 @@ function impact(s: FuryState, round: Demolition, side: Side) {
     grade,
     d: STRIKE,
     y: 0,
-    demolition: { damage, reaction: reaction(round, before) },
+    demolition: { damage, reaction: effect },
   });
 }
 
 /** The next fight still starts if the player leaves the pads alone. */
-export const DEMOLITION_LIMIT = Math.round(15 / STEP);
+export const DEMOLITION_LIMIT = Math.round(45 / STEP);
 
 const DISPLAY_TICKS = Math.round(1.8 / STEP);
 

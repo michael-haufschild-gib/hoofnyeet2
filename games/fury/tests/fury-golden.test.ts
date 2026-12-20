@@ -85,10 +85,10 @@ void test('the level fifteen replay takes out four Trabant panels with both hoov
       : [],
   );
   assert.deepEqual(seams, [
-    [-1, 8, 'break'],
-    [1, 16, 'break'],
-    [-1, 24, 'break'],
-    [1, 32, 'finish'],
+    [-1, 36, 'break'],
+    [1, 72, 'break'],
+    [-1, 108, 'break'],
+    [1, 144, 'finish'],
   ]);
   assert.equal(state.stop, 16);
   assert.equal(state.demolition, undefined);

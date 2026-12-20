@@ -21,10 +21,10 @@ function word(view: ScrapStage['view'], label: string) {
 
 void test('the rising bonus stopwatch freezes on the finish, shows the new best and applauds once across a held frame', async (t) => {
   const { ring, round, strike, frame, step, root, cues, s, stage } =
-    await demolitionRing(t, 15, 350);
+    await demolitionRing(t, 15, 2400);
   const view = ring.view;
   assert.equal(word(view, 'elapsed'), '0.000');
-  assert.equal(word(view, 'record'), 'BEST 2.917');
+  assert.equal(word(view, 'record'), 'BEST 20.000');
   assert.equal(word(view, 'lot'), 'TRABANT 601 DE LUXE');
   assert.equal(stage.screen.visible, false);
   assert.equal(find(view, 'Buttercup left').visible, true);
@@ -32,21 +32,33 @@ void test('the rising bonus stopwatch freezes on the finish, shows the new best 
   for (let i = 0; i < 4; i++) strike();
   frame();
   assert.equal(word(view, 'elapsed'), '0.383');
+  assert.equal(find(view, 'HOOF double').visible, true);
+  assert.equal(find(view, 'YEET double').visible, false);
+  while (round.jumpedAt === undefined && round.ticks < DEMOLITION_LIMIT)
+    strike();
+  frame();
+  assert.equal(find(view, 'HOOF double').visible, true);
+  assert.equal(find(view, 'YEET double').visible, true);
+  for (let i = 0; i < 70; i++) step();
+  frame();
+  assert.equal(find(view, 'HOOF double').visible, true);
+  step();
+  frame();
   assert.equal(find(view, 'HOOF double').visible, false);
   assert.equal(find(view, 'YEET double').visible, true);
   while (demolitionResult(round) === 'playing') strike();
   frame();
-  assert.equal(word(view, 'elapsed'), '1.883');
-  assert.equal(word(view, 'record'), 'BEST 1.883');
+  assert.equal(word(view, 'elapsed'), '9.383');
+  assert.equal(word(view, 'record'), 'BEST 9.383');
   assert.equal(word(view, 'call'), 'NEW BEST!');
   const still = [...cues];
   for (let i = 0; i < 12; i++) frame();
   assert.deepEqual(cues, still);
   for (let tick = 0; tick < 215; tick++) step('L', 'R');
   frame();
-  assert.equal(word(view, 'elapsed'), '1.883');
+  assert.equal(word(view, 'elapsed'), '9.383');
   assert.equal(cues.filter((cue) => cue === 'riverdance-applause').length, 1);
-  assert.equal(cues.filter((cue) => cue === 'kick-perfect').length, 16);
+  assert.equal(cues.filter((cue) => cue === 'kick-perfect').length, 72);
   const booked = levelSounds(s);
   for (const cue of cues) {
     const clip = FURY_CUES.named[cue].sound;
@@ -66,7 +78,7 @@ void test('an untouched bonus reports time up without congratulating a record or
   const { ring, step, frame, cues } = await demolitionRing(t, 45, 457);
   for (let i = 0; i < DEMOLITION_LIMIT + 200; i++) step();
   frame();
-  assert.equal(word(ring.view, 'elapsed'), '15.000');
+  assert.equal(word(ring.view, 'elapsed'), '45.000');
   assert.equal(word(ring.view, 'record'), 'BEST 3.808');
   assert.equal(word(ring.view, 'call'), 'TIME UP!');
   assert.equal(cues.includes('riverdance-applause'), false);

@@ -99,19 +99,19 @@ function finish(delay = 0) {
   const { s } = entered;
   const kicks = [];
   for (let t = 0; t < delay; t++) stepOnce(s);
-  for (const leg of 'LLLLRRRRLLLLRRRR') {
-    if (kicks.length) for (let i = 1; i < 15; i++) stepOnce(s);
-    kicks.push(...playButtons(s, leg === 'L' ? 'L' : 'R'));
+  for (let i = 0; i < 72; i++) {
+    if (kicks.length) for (let t = 1; t < 15; t++) stepOnce(s);
+    kicks.push(...playButtons(s, Math.floor(i / 18) % 2 === 0 ? 'L' : 'R'));
   }
-  assert.equal(entered.round.ticks, delay + 226);
-  assert.equal(entered.round.damage, 32);
+  assert.equal(entered.round.ticks, delay + 1066);
+  assert.equal(entered.round.damage, 144);
   return { ...entered, kicks };
 }
 
 void test('the final hoof adds one time without advancing level sixteen or paying an extra win, even on a tie', () => {
   const { s, won, round } = finish();
   const first = bankFuryRun(won, s, null, false);
-  const record = { target: round.target, lap: 0, rules: RULES, ticks: 226 };
+  const record = { target: round.target, lap: 0, rules: RULES, ticks: 1066 };
   assert.deepEqual(first, { ...won, demolition: [record] });
   assert.equal(bankFuryRun(first, s, null, false), first);
   assert.equal(bankFuryRun(first, finish(30).s, null, false), first);
@@ -139,8 +139,8 @@ void test('an unfinished or timed out prop makes no change to either Daily or en
   const { s, won } = crossing();
   playButtons(s, 'L');
   assert.equal(bankFuryRun(won, s, null, false), won);
-  for (let i = 1; i < 1800; i++) stepOnce(s);
-  assert.equal(s.demolition?.ticks, 1800);
+  for (let i = 1; i < 5400; i++) stepOnce(s);
+  assert.equal(s.demolition?.ticks, 5400);
   assert.equal(bankFuryRun(won, s, null, false), won);
   assert.equal(bankFuryRun(won, s, '2026-12-20', false), won);
 });
@@ -160,14 +160,14 @@ void test('a full disk keeps the faster finish after a peer advances the checkpo
       'quota',
     );
     const held = store.read();
-    const time = { target: round.target, lap: 0, rules: RULES, ticks: 226 };
+    const time = { target: round.target, lap: 0, rules: RULES, ticks: 1066 };
     assert.deepEqual(held, { ...won, demolition: [time] });
     assert.deepEqual(decodeSave(FURY_SAVE, (k) => kv.get(k)).value, won);
     const peer = {
       ...decodeSave(FURY_SAVE, () => old).value,
       music: false,
       demolition: [
-        { ...time, ticks: 316 },
+        { ...time, ticks: 1156 },
         { ...time, lap: 1, ticks: 671 },
       ],
     };
@@ -177,7 +177,7 @@ void test('a full disk keeps the faster finish after a peer advances the checkpo
       demolition: [time, { ...time, lap: 1, ticks: 671 }],
     };
     assert.deepEqual(store.read(), combined);
-    const other = { ...peer, demolition: [{ ...time, ticks: 210 }] };
+    const other = { ...peer, demolition: [{ ...time, ticks: 1050 }] };
     assert.equal(recoverFurySave(won, held, other), other);
     kv.writes = 'ok';
     assert.equal(
@@ -196,11 +196,11 @@ void test('a full disk keeps the faster finish after a peer advances the checkpo
 void test('Daily and endless compare only the matching prop, rebuild and rules, preserving Daily scores and the whole endless checkpoint', () => {
   const { s, round, won } = finish();
   const daily = { day: '2026-12-20', score: 73000 };
-  const prior = { target: round.target, lap: 0, rules: RULES - 1, ticks: 200 };
+  const prior = { target: round.target, lap: 0, rules: RULES - 1, ticks: 226 };
   const before = { ...won, daily, demolition: [prior] };
   assert.equal(demolitionBest(before, round), null);
   const dailyTime = bankFuryRun(before, finish(60).s, daily.day, false);
-  assert.equal(demolitionBest(dailyTime, round), 286);
+  assert.equal(demolitionBest(dailyTime, round), 1126);
   assert.equal(demolitionBest(dailyTime, { target: 'trabant', lap: 1 }), null);
   assert.equal(
     demolitionBest(dailyTime, { target: 'challenger', lap: 0 }),
@@ -209,17 +209,25 @@ void test('Daily and endless compare only the matching prop, rebuild and rules, 
   const faster = bankFuryRun(dailyTime, s, null, false);
   assert.deepEqual(faster, {
     ...before,
-    demolition: [prior, { ...prior, ticks: 226, rules: RULES }],
+    demolition: [prior, { ...prior, ticks: 1066, rules: RULES }],
   });
-  assert.equal(demolitionBest(faster, round), 226);
-  assert.equal(demolitionBest(dailyTime, round), 286);
+  const reloaded = decodeSave(FURY_SAVE, () =>
+    encodeSave(FURY_SAVE, faster),
+  ).value;
+  assert.deepEqual(reloaded.demolition, [
+    prior,
+    { ...prior, ticks: 1066, rules: RULES },
+  ]);
+  assert.equal(demolitionBest(reloaded, round), 1066);
+  assert.equal(demolitionBest(faster, round), 1066);
+  assert.equal(demolitionBest(dailyTime, round), 1126);
   assert.equal(bankFuryRun(faster, finish(30).s, daily.day, false), faster);
 });
 
 void test('only the last strike asks the host to bank a time while travel and death keep their existing settlement', () => {
   const { s, kicks, travel } = finish();
   assert.deepEqual(travel.map(furyOutcome).filter(Boolean), ['level']);
-  assert.equal(kicks.length, 16);
+  assert.equal(kicks.length, 72);
   assert.deepEqual(kicks.slice(0, -1).map(furyOutcome).filter(Boolean), []);
   assert.deepEqual(kicks.slice(-1).map(furyOutcome), ['level']);
   assert.deepEqual(standStill(s).map(furyOutcome).filter(Boolean), ['death']);
@@ -247,7 +255,7 @@ void test('a peer mute after a missed clear and a missed demolition preserves bo
     const expected = {
       ...won,
       music: false,
-      demolition: [{ target: round.target, lap: 0, rules: RULES, ticks: 226 }],
+      demolition: [{ target: round.target, lap: 0, rules: RULES, ticks: 1066 }],
     };
     assert.deepEqual(store.read(), expected);
     kv.writes = 'ok';
@@ -275,7 +283,7 @@ void test('a prop timeout and a Continue skip exactly the same intermission on a
   const cold = createFury({ seed: s.seed, resume: saved.run });
   for (let t = 0; t < 216; t++) stepOnce(s);
   assert.equal(s.phase, 'demolition');
-  for (let t = 0; t < 2016; t++) stepOnce(s);
+  for (let t = 0; t < 5616; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
   assert.equal(Math.round((s.meter.until - s.time) / STEP), 812);
   assert.equal(cold.meter.until, 812 * STEP);

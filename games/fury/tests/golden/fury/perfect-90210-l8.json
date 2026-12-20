@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 88,
+    "rules": 89,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 88,
-      "from": 87,
-      "reason": "Preserve a live combo, unfinished trick and the remaining Rampage through the same earned crossing on Continue. Keep death, forfeit and old-save starts empty.",
+      "rules": 89,
+      "from": 88,
+      "reason": "Let one Buttercup cross over the wreck automatically. Reward matching the landing side, count either button through the vault, give each demolition enough panels and extend the clock to 45 seconds.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 87,
+        "baselineRules": 88,
         "rows": 72,
         "outside": []
       }

@@ -9,6 +9,7 @@ import {
   runPlaying,
   seekTick,
   storedFury,
+  type SeekTaps,
 } from '../fury-fixtures';
 import { mediaRequests, turnPhone, unversioned } from '../fury-probes';
 
@@ -26,6 +27,30 @@ async function openYard(page: Page) {
 async function persisted(page: Page) {
   const data = await storedFury(page);
   return decodeSave(FURY_SAVE, () => data).value;
+}
+
+async function turnOnPause(page: Page) {
+  await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+  await turnPhone(page);
+  await page.keyboard.press('ArrowUp');
+  await page.getByRole('button', { name: 'Back to the violence' }).tap();
+  await runPlaying(page);
+}
+
+async function panel(page: Page, start: number, index: number) {
+  const before = start + index * 270;
+  const key = index % 2 ? 'R' : 'L';
+  await seekTick(page, before);
+  // The ordinary POWER area and inner half of the right key both kick.
+  if (index === 0) await page.touchscreen.tap(78, 786);
+  else if (key === 'R') await page.touchscreen.tap(530, 350);
+  else await page.keyboard.press('ArrowLeft');
+  await seekTick(page, before + 1);
+  expect((await furyState(page)).demolition?.damage).toBe(index * 36 + 2);
+  const taps: SeekTaps = [];
+  for (let i = 1; i < 18; i++) taps.push([before + i * 15 + 1, key]);
+  await seekTick(page, before + 256, taps);
+  expect((await furyState(page)).demolition?.damage).toBe((index + 1) * 36);
 }
 
 test('the first wreck plays offline across a pause and phone turn, saves one best and hands a live level sixteen back', async ({
@@ -50,37 +75,28 @@ test('the first wreck plays offline across a pause and phone turn, saves one bes
   });
   const checkpoint = (await persisted(page)).run;
   expect(checkpoint?.stop).toBe(15);
-  // The ordinary POWER position and the inner half of the right key must both be kicking here.
-  await page.touchscreen.tap(78, 786);
-  await seekTick(page, start + 1);
-  expect((await furyState(page)).demolition?.damage).toBe(2);
-  await page.getByRole('button', { name: 'Pause', exact: true }).tap();
-  await turnPhone(page);
-  await page.keyboard.press('ArrowUp');
-  await page.getByRole('button', { name: 'Back to the violence' }).tap();
-  await runPlaying(page);
-  expect((await furyState(page)).demolition?.ticks).toBe(1);
-  for (let i = 1; i < 16; i++) {
-    const before = start + 15 * i;
-    await seekTick(page, before);
-    if (Math.floor(i / 4) % 2 === 0) await page.keyboard.press('ArrowLeft');
-    else await page.touchscreen.tap(530, 350);
-    await seekTick(page, before + 1);
-    expect((await furyState(page)).demolition?.damage).toBe(2 * (i + 1));
-  }
-  const receipt = [{ target: 'trabant', lap: 0, rules: RULES, ticks: 226 }];
+  await panel(page, start, 0);
+  await seekTick(page, start + 268);
+  await turnOnPause(page);
+  expect((await furyState(page)).demolition).toMatchObject({
+    damage: 36,
+    ticks: 268,
+    jumpedAt: 256,
+  });
+  for (let i = 1; i < 4; i++) await panel(page, start, i);
+  const receipt = [{ target: 'trabant', lap: 0, rules: RULES, ticks: 1066 }];
   await expect
     .poll(async () => (await persisted(page)).demolition)
     .toEqual(receipt);
-  await seekTick(page, start + 441, [
-    [start + 240, 'R'],
-    [start + 241, 'S'],
+  await seekTick(page, start + 1281, [
+    [start + 1080, 'R'],
+    [start + 1081, 'S'],
   ]);
   const last = await furyState(page);
-  expect(last.demolition).toMatchObject({ ticks: 226, damage: 32 });
+  expect(last.demolition).toMatchObject({ ticks: 1066, damage: 144 });
   expect(last.meter).toEqual(first.meter);
   expect(last.tally).toEqual(first.tally);
-  await seekTick(page, start + 442);
+  await seekTick(page, start + 1282);
   const next = await furyState(page);
   expect([next.stop, next.phase, next.demolition]).toEqual([
     15,
@@ -90,4 +106,37 @@ test('the first wreck plays offline across a pause and phone turn, saves one bes
   expect((await persisted(page)).run).toEqual(checkpoint);
   expect((await persisted(page)).demolition).toEqual(receipt);
   expect([...after]).toEqual([]);
+});
+
+test('a turn before the 45-second bell leaves idle play scoreless through the level sixteen handoff', async ({
+  page,
+}) => {
+  const start = await openYard(page);
+  await seekTick(page, start + 5399);
+  const won = await persisted(page);
+  await turnOnPause(page);
+  expect((await furyState(page)).demolition).toMatchObject({
+    ticks: 5399,
+    damage: 0,
+  });
+  await seekTick(page, start + 5400);
+  expect((await furyState(page)).demolition).toMatchObject({
+    ticks: 5400,
+    damage: 0,
+  });
+  await page.touchscreen.tap(530, 350);
+  await seekTick(page, start + 5615);
+  const hold = await furyState(page);
+  expect(hold.phase).toBe('demolition');
+  expect(hold.demolition).toMatchObject({ ticks: 5400, damage: 0 });
+  await seekTick(page, start + 5616);
+  const next = await furyState(page);
+  expect([next.stop, next.phase, next.demolition]).toEqual([
+    15,
+    'intro',
+    undefined,
+  ]);
+  const saved = await persisted(page);
+  expect(saved.demolition).toEqual(won.demolition);
+  expect(saved.run).toEqual(won.run);
 });

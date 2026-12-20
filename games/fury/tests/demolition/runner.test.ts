@@ -81,7 +81,7 @@ void test('the bot plays one timed act after level 75 and the recorded run repla
   const blows = recorded.events.flatMap(([tick, e]) =>
     e.type === 'kick' && e.demolition ? [[tick, e.demolition.reaction]] : [],
   );
-  assert.equal(blows.length, 32);
+  assert.equal(blows.length, 88);
   assert.equal(blows.at(-1)?.[1], 'finish');
   assert.equal(stateHash(recorded.state), stateHash(state));
   const played = replay(furySim, {
@@ -122,7 +122,7 @@ void test('the music-only demolition previews bar five through timeout then fade
     gain.gain.events.map((e) => e.value),
     [0, 0.56],
   );
-  for (let i = 0; i < 2016; i++) {
+  for (let i = 0; i < 5616; i++) {
     frames.frame(frames.ms + 1000 * STEP);
     for (const ev of playButtons(s))
       if (ev.type === 'music') audio.music.cue(ev.track, ev.rate, ev.zero);

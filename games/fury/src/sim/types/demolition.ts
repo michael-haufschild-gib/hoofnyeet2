@@ -19,6 +19,8 @@ export interface Demolition {
   readonly lap: number;
   ticks: number;
   damage: number;
+  /** A broken panel sends Buttercup over the prop. Measured from the first playable tick. */
+  jumpedAt?: number;
 }
 
 /** The shoe's position and any damage it actually dealt to a shared prop. */

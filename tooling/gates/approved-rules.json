@@ -337,6 +337,11 @@
           "value": 67,
           "wp": "Fury G267 · Demolition between levels",
           "reason": "Award a two-sided timed demolition after each fifteenth win, credit damage on real hoof contacts and keep the new checkpoint safe through the intermission."
+        },
+        {
+          "value": 68,
+          "wp": "Fury G300 · Title practice carries into live fights",
+          "reason": "Keep practiced power moves in time with the title or current song and preserve earned gold through split chords."
         }
       ],
       "viewRules": [

@@ -2,6 +2,7 @@ import { Container, type Texture } from 'pixi.js';
 import type { FootCode } from '../../../sim/types/footwork';
 import type { Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
+import type { ContactGrid } from '../contact';
 import { EndAct, FinaleFrame } from './stage';
 import { FinaleCast } from './guests';
 /** Reusable playable-box projection, score and cast for the final two families of commands. */
@@ -53,7 +54,12 @@ export abstract class FinaleStage {
   }
 
   /** No local clock. The payoff lands on the score even when a display frame skips the backswing. @hot */
-  draw(ageSeconds: number, width: number, height: number): boolean {
+  draw(
+    ageSeconds: number,
+    width: number,
+    height: number,
+    grid?: ContactGrid,
+  ): boolean {
     const act = this.active;
     if (!act) return false;
     const f = this.frame;
@@ -73,7 +79,7 @@ export abstract class FinaleStage {
     this.view.scale.set(-this.side * unit, unit);
     act.view.alpha = 1 - Math.max(0, ageSeconds - f.last - 0.67) / 0.23;
     if (changed) act.pose(f);
-    this.cast.perform(f, this.side, unit, act);
+    this.cast.perform(f, this.side, unit, act, grid);
     return true;
   }
 

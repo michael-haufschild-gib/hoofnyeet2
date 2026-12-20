@@ -2,6 +2,7 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { TapeFrame } from './projection';
 import type { FuryArt } from '../../art';
+import { FootworkContact, type ContactGrid } from '../contact';
 
 const SAW_HEIGHTS = [-107, 39, 89];
 
@@ -106,6 +107,7 @@ export class MovieExtra {
   private readonly top?: Offcut;
   private readonly bottom?: Offcut;
   private readonly wool: Texture;
+  private readonly point = new FootworkContact();
   private size = 0;
   private x = 0;
   private y = 0;
@@ -139,10 +141,17 @@ export class MovieExtra {
 
   /** Strike coordinates are already projected by the stage. */
   hit(x: number, y: number, size: number, texture: Texture | undefined) {
-    this.x = x;
-    this.y = y;
-    this.size = Math.max(1, size);
+    this.point.set(x, y, Math.max(1, size));
     this.texture = texture ?? Texture.EMPTY;
+  }
+
+  /** Aim the prop at the same group of extras on either side of a turn. */
+  project(width: number, height: number, grid?: ContactGrid) {
+    this.point.project(width, height, grid);
+    this.x = this.point.x;
+    this.y = this.point.y;
+    this.size = this.point.tall;
+    return this.point;
   }
 
   private practice(p: TapeFrame, shot: TapeFrame['a'], rank: number) {

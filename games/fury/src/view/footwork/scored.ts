@@ -5,6 +5,7 @@ import { commandShow, type CommandStrike } from '../../sim/types/command';
 import type { FootCode, FOOT_STARTS } from '../../sim/types/footwork';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { FootworkContact, type ContactGrid } from './contact';
 
 /** An untrimmed cell or airborne guest, sized to the same local stage. */
 export function stuntPicture(
@@ -32,8 +33,7 @@ export class ScoredGuest {
   private tick = 0;
   private lane = 0;
   private direction = 1;
-  private x = 0;
-  private y = 0;
+  private readonly point = new FootworkContact();
   private height = 0;
   private startX = 0;
   private startY = 0;
@@ -98,9 +98,7 @@ export class ScoredGuest {
   seat(x: number, y: number, height: number, texture: Texture | undefined) {
     if (this.contact) return false;
     this.contact = true;
-    this.x = x;
-    this.y = y;
-    this.height = height;
+    this.point.set(x, y, height);
     this.face.texture = texture ?? Texture.EMPTY;
     return true;
   }
@@ -136,14 +134,15 @@ export class ScoredGuest {
     height: number,
     unit: number,
     mirror: number,
+    grid?: ContactGrid,
   ) {
     if (!this.contact) return;
     this.age = tick - this.tick;
     if (this.rehearsal) this.approach(width, height, unit);
-    else if (this.size === 0) {
-      this.startX = ((this.x - width / 2) * mirror) / unit;
-      this.startY = (this.y - height * 0.42) / unit;
-      this.size = this.height / unit;
+    else if (this.point.project(width, height, grid)) {
+      this.startX = ((this.point.x - width / 2) * mirror) / unit;
+      this.startY = (this.point.y - height * 0.42) / unit;
+      this.size = this.point.tall / unit;
     }
     const progress = ease.linear(this.age / 22);
     this.impact.visible = this.age >= 0 && progress < 1;
@@ -298,7 +297,7 @@ export abstract class ScoredShow<T extends ScoredSet> {
   }
 
   /** Seekable across dropped frames, including a portrait-to-landscape turn during the punchline. */
-  draw(ageSeconds: number, width: number, height: number) {
+  draw(ageSeconds: number, width: number, height: number, grid?: ContactGrid) {
     // The epsilon keeps an exact tick sampled in seconds on its own side of a contact.
     const tick = ageSeconds / STEP + 1e-7;
     const tail = tick - this.last;
@@ -315,7 +314,8 @@ export abstract class ScoredShow<T extends ScoredSet> {
     stage.position.set(width / 2, height * 0.42);
     stage.scale.set(this.mirror * unit, unit);
     stage.alpha = 1 - ease.inQuad((tail - 78) / 26);
-    for (const who of cast) who.mark(tick, width, height, unit, this.mirror);
+    for (const who of cast)
+      who.mark(tick, width, height, unit, this.mirror, grid);
     this.pose(this.code, tick);
     return true;
   }

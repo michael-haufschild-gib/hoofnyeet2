@@ -3,6 +3,7 @@ import { FOOTWORK } from '../../sim/footwork';
 import type { FootCode, FOOT_STARTS } from '../../sim/types/footwork';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import type { ContactGrid } from './contact';
 import { CourtShow } from './court/show';
 import { TableShow } from './table/show';
 import { ClinicShow } from './clinic/show';
@@ -67,10 +68,16 @@ export class FootworkShow {
   }
 
   /** Local show time includes its comic release after the last damaging beat. */
-  draw(ageSeconds: number, width: number, height: number, press = 0): boolean {
+  draw(
+    ageSeconds: number,
+    width: number,
+    height: number,
+    press = 0,
+    grid?: ContactGrid,
+  ): boolean {
     if (!this.performance || !this.view.visible) return false;
     if (this.performance instanceof CourtShow) this.performance.press = press;
-    this.view.visible = this.performance.draw(ageSeconds, width, height);
+    this.view.visible = this.performance.draw(ageSeconds, width, height, grid);
     return this.view.visible;
   }
 

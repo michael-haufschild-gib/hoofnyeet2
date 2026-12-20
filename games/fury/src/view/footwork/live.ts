@@ -56,6 +56,7 @@ export class LiveFootwork {
   private release?: ReturnType<typeof startFootworkSound>;
   private start = 0;
   private move?: FootMark;
+  private painted: Layout;
   private grid?: Pick<
     Layout,
     'width' | 'play' | 'cx' | 'ground' | 'zoom' | 'roof'
@@ -63,6 +64,7 @@ export class LiveFootwork {
 
   constructor(stage: FuryStage, art: FuryArt, audio: FuryAudio) {
     this.stage = stage;
+    this.painted = stage.layout;
     this.audio = audio;
     this.show = new FootworkShow(art);
     stage.screen.addChildAt(
@@ -96,8 +98,20 @@ export class LiveFootwork {
     const victim = fallen(events, ev.uid);
     const height = member?.h ?? (victim ? actorDef(victim.actor).h : 72);
     const root = member ?? { x: ev.x, y: -ev.y - height / 2 };
-    const at = this.show.view.toLocal(root, world);
     const face = victim ? cast.portrait(s, victim) : undefined;
+    // A resize replaces the layout before the next stage.frame moves the
+    // world. Its old transform would register a new strike on the old floor.
+    if (this.painted !== layout) {
+      const frame = this.camera();
+      return this.show.hit(
+        frame.cx + root.x * frame.zoom,
+        frame.ground + root.y * frame.zoom,
+        height * frame.zoom,
+        face,
+        ticket.strike,
+      );
+    }
+    const at = this.show.view.toLocal(root, world);
     this.show.hit(
       at.x,
       at.y,
@@ -119,8 +133,8 @@ export class LiveFootwork {
       this.release?.resume((s.step - this.start) * STEP);
   }
 
-  // A stunt records absolute pixels at its first collision. Keep that local
-  // grid, and move its origin with the hooves if the viewport changes.
+  // A ceiling flip moves the whole set. On the floor the set fills the
+  // resized screen and individual impacts follow the fighting grid.
   private camera() {
     const { layout } = this.stage;
     const { view } = this.show;
@@ -143,16 +157,17 @@ export class LiveFootwork {
 
   /** The comic release outlasts the final hit. The animation uses the same ticks as damage. */
   pose(s: FuryState, renderTime: number) {
+    this.painted = this.stage.layout;
     if (!this.move) return;
     if (s.phase === 'dead' || s.phase === 'pick' || s.phase === 'travel')
       return this.stop();
-    const { width, play } = this.camera();
+    const grid = this.camera();
     const age = (s.step - this.start) * STEP + Math.max(0, renderTime - s.time);
     const press =
       s.phase === 'clear' && this.stage.pressCorner
         ? ease.smoothstep((renderTime - s.since) / 0.2)
         : 0;
-    if (!this.show.draw(age, width, play, press)) this.stop();
+    if (!this.show.draw(age, grid.width, grid.play, press, grid)) this.stop();
   }
 
   /** The check button lands opposite the opening kick. */

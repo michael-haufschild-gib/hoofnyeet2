@@ -1,6 +1,7 @@
 import { Container, Graphics, MeshSimple, Sprite, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
+import { FootworkContact, type ContactGrid } from './contact';
 import { stuntProp } from '../gear/acts';
 
 // Uneven seams, joined edge-for-edge until the shock gives each piece its own velocity.
@@ -103,10 +104,7 @@ export class CoalBody extends Container {
   private readonly delay;
   private readonly tilt;
   private readonly spare;
-  private anchorX = 0;
-  private anchorY = 0;
-  private tall = 0;
-  private measured = false;
+  private readonly point = new FootworkContact();
   private open = -1;
   private fall = -1;
 
@@ -132,10 +130,7 @@ export class CoalBody extends Container {
 
   /** Only the picture is borrowed. Never reparent a living or surviving actor. */
   place(x: number, y: number, tall: number, image: Texture | undefined) {
-    this.anchorX = x;
-    this.anchorY = y;
-    this.tall = tall;
-    this.measured = false;
+    this.point.set(x, y, tall);
     const texture = image && image.width > 1 ? image : Texture.EMPTY;
     this.skin.visible = texture !== Texture.EMPTY;
     this.rim.texture = this.skin.texture = texture;
@@ -148,24 +143,11 @@ export class CoalBody extends Container {
     this.rim.texture = this.skin.texture = this.spare;
   }
 
-  /** Normalize the actual contact once against its first camera, then follow device rotation. @hot */
-  contact(width: number, height: number, age: number) {
-    if (!this.measured) {
-      this.anchorX /= width;
-      this.anchorY /= height;
-      this.tall /= Math.min(width, height);
-      this.measured = true;
-    }
-    this.perform(
-      this.anchorX * width,
-      this.anchorY * height,
-      Math.min(
-        this.tall * Math.min(width, height),
-        1.16 * height * (1 - this.anchorY),
-      ),
-      age,
-      height,
-    );
+  /** Keep the guest above the playfield edge as the phone turns. @hot */
+  contact(width: number, height: number, age: number, grid?: ContactGrid) {
+    this.point.project(width, height, grid);
+    const { x, y, tall } = this.point;
+    this.perform(x, y, Math.min(tall, 1.16 * (height - y)), age, height);
   }
 
   /** A held pose reuses the vertex buffer until a new seam actually opens. @hot */

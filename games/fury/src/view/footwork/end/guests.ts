@@ -4,6 +4,7 @@ import { STEP } from '../../../sim/tuning';
 import type { FootCode } from '../../../sim/types/footwork';
 import type { Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
+import { FootworkContact, type ContactGrid } from '../contact';
 import type { EndAct, FinaleFrame } from './stage';
 
 /** The cup peels upward on the second stroke. Its rim and its passengers share one centre. @hot */
@@ -24,7 +25,7 @@ class Guest extends Sprite {
   private at = 0;
   private lane = 0;
   private place = 0;
-  private registered = false;
+  private readonly point = new FootworkContact();
 
   private readonly spark: Texture;
 
@@ -45,21 +46,19 @@ class Guest extends Sprite {
   ) {
     this.texture = texture && texture.width > 1 ? texture : this.spark;
     this.at = tick * STEP;
-    this.anchorX = x;
-    this.anchorY = y;
-    this.tall = tall;
-    this.registered = false;
+    this.point.set(x, y, tall);
     this.lane = lane;
     this.place = place;
   }
 
   /** A player can turn the phone between impact and landing. @hot */
-  project(f: FinaleFrame, side: Side, unit: number) {
-    if (this.registered) return;
-    this.anchorX = (this.anchorX / (f.w * unit) - 0.5) * -side;
-    this.anchorY /= f.h * unit;
-    this.tall /= unit;
-    this.registered = true;
+  project(f: FinaleFrame, side: Side, unit: number, grid?: ContactGrid) {
+    const width = f.w * unit;
+    const height = f.h * unit;
+    if (!this.point.project(width, height, grid)) return;
+    this.anchorX = (this.point.x / width - 0.5) * -side;
+    this.anchorY = this.point.y / height;
+    this.tall = this.point.tall / unit;
   }
 
   /** The sheep enter in opposing files; the innermost ones are hit first. @hot */
@@ -237,12 +236,18 @@ export class FinaleCast {
   }
 
   /** @hot */
-  perform(f: FinaleFrame, side: Side, unit: number, role: EndAct) {
+  perform(
+    f: FinaleFrame,
+    side: Side,
+    unit: number,
+    role: EndAct,
+    grid?: ContactGrid,
+  ) {
     for (let i = 0; i < this.count; i++) {
       const guest = this.seats[i];
       if (!guest) continue;
       if (this.practice) guest.rehearsal(f);
-      else guest.project(f, side, unit);
+      else guest.project(f, side, unit, grid);
       guest.act(this.code, f, this.practice, role);
     }
   }

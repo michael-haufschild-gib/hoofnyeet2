@@ -2,6 +2,7 @@ import { Container, type Texture } from 'pixi.js';
 import type { FootCode } from '../../sim/types/footwork';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import type { ContactGrid } from './contact';
 import { GunnerShow } from './gunner';
 import { ExplodingBarrels } from './videotape/barrels';
 import { DirectorsCut } from './videotape/cut';
@@ -51,10 +52,10 @@ export class VhsShow {
   }
 
   /** Both players project the same stage in CSS pixels. */
-  draw(age: number, width: number, height: number) {
+  draw(age: number, width: number, height: number, grid?: ContactGrid) {
     this.view.visible = this.gunner.view.visible
-      ? this.gunner.draw(age, width, height)
-      : this.films.draw(age, width, height);
+      ? this.gunner.draw(age, width, height, grid)
+      : this.films.draw(age, width, height, grid);
     return this.view.visible;
   }
 

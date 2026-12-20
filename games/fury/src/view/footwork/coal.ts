@@ -4,6 +4,7 @@ import { STEP } from '../../sim/tuning';
 import { commandShow } from '../../sim/types/command';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import type { ContactGrid } from './contact';
 import { stuntProp } from '../gear/acts';
 import { CoalBody } from './coal-fracture';
 import { BarbecueBoar } from './coal-pig';
@@ -219,7 +220,12 @@ export class CoalShow {
   }
 
   /** The cover can end before the glowing remains fall. The caller owns all elapsed time. @hot */
-  draw(age: number, width: number, height: number): boolean {
+  draw(
+    age: number,
+    width: number,
+    height: number,
+    grid?: ContactGrid,
+  ): boolean {
     if (!this.view.visible) return false;
     if (age >= CURTAIN) {
       this.stop();
@@ -236,7 +242,7 @@ export class CoalShow {
     if (this.practice) this.rehearsal(t, width, height, unit);
     else if (t >= 0)
       for (let i = 0; i < this.count; i++)
-        this.seats[i]?.contact(width, height, t);
+        this.seats[i]?.contact(width, height, t, grid);
     return true;
   }
 

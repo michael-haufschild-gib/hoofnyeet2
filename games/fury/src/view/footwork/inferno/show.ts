@@ -2,6 +2,7 @@ import type { Texture } from 'pixi.js';
 import type { FootCode } from '../../../sim/types/footwork';
 import type { Side } from '../../../sim/types/types';
 import { CoalShow } from '../coal';
+import type { ContactGrid } from '../contact';
 import { FinaleStage } from '../end/theatre';
 import { DevilledEggs } from './eggs';
 import { HotSeat } from './seat';
@@ -55,9 +56,15 @@ export class InfernoShow extends FinaleStage {
   }
 
   /** @hot */
-  override draw(ageSeconds: number, width: number, height: number) {
-    if (!this.coals?.view.visible) return super.draw(ageSeconds, width, height);
-    const live = this.coals.draw(ageSeconds, width, height);
+  override draw(
+    ageSeconds: number,
+    width: number,
+    height: number,
+    grid?: ContactGrid,
+  ) {
+    if (!this.coals?.view.visible)
+      return super.draw(ageSeconds, width, height, grid);
+    const live = this.coals.draw(ageSeconds, width, height, grid);
     this.view.visible = live && width > 0 && height > 0;
     return live;
   }

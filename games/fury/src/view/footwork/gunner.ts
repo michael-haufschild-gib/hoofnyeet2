@@ -3,6 +3,7 @@ import { ease } from '../../../../../packages/core/src/index';
 import { STEP } from '../../sim/tuning';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import type { ContactGrid } from './contact';
 import { GUNNER_SCORE, SlingPose } from './bandolier/blocking';
 import { AmmoSling } from './bandolier/belt';
 import { BeltRider } from './bandolier/rider';
@@ -118,10 +119,15 @@ export class GunnerShow {
     this.wake.alpha = Math.max(p.flight, ease.outCubic(p.release * 4));
   }
 
-  private animate(width: number, height: number, resized: boolean) {
+  private animate(
+    width: number,
+    height: number,
+    resized: boolean,
+    grid?: ContactGrid,
+  ) {
     const p = this.pose;
     for (const shot of this.rounds) {
-      if (!shot.prepare(p, width, resized)) continue;
+      if (!shot.prepare(p, width, height, resized, grid)) continue;
       this.sample.set(shot.fire, this.side, width, height);
       this.rider.pose(this.sample, shot.target.x, shot.target.y);
       shot.port.copyFrom(this.rider.eject);
@@ -140,7 +146,12 @@ export class GunnerShow {
   }
 
   /** Age arrives in seconds. A late first frame and a held pose produce the same trajectory. */
-  draw(age: number, width: number, height: number): boolean {
+  draw(
+    age: number,
+    width: number,
+    height: number,
+    grid?: ContactGrid,
+  ): boolean {
     if (!this.view.visible) return false;
     const tick = age / STEP + 1e-7;
     if (tick >= EXIT) {
@@ -152,7 +163,7 @@ export class GunnerShow {
     const resized = width !== this.clip.scale.x || height !== this.clip.scale.y;
     this.clip.scale.set(width, height);
     this.pose.set(tick, this.side, width, height);
-    this.animate(width, height, resized);
+    this.animate(width, height, resized, grid);
     return true;
   }
 

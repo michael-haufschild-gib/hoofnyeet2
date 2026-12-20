@@ -173,6 +173,28 @@ void test('a final unpictured live contact is preserved when frames skip straigh
   assert.equal(seen('spent casing').length, 0);
 });
 
+void test('turning the phone on the sixth shot moves the tracer, impact and borrowed face with the victim', async (t) => {
+  const { show, draw, seen, art } = await matinee(t);
+  show.start(-1);
+  show.hit(340, 387, 54, art.actor('sheep'), 5);
+  draw(192);
+  const [echo] = seen('contact echo');
+  const [line] = seen('bullet tracer');
+  const [mark] = seen('bullet impact');
+  if (!mark || !line || !echo) assert.fail('Missing sixth shot');
+  const ratio = 323 / 470 / (390 / 580);
+  const x = 829 / 2 + (340 - 195) * ratio;
+  const y = 323 * 0.76 + (387 - 531 * 0.83) * ratio;
+  draw(192, 829, 323);
+  assert.ok(Math.hypot(mark.x - x, mark.y - y) < 0.001, String(mark.y));
+  const tip = line.toGlobal({ x: 1, y: 0 });
+  assert.ok(Math.hypot(tip.x - x, tip.y - y) < 0.001);
+  assert.deepEqual([echo.x, echo.y], [mark.x, mark.y]);
+  assert.ok(Math.abs(echo.height - 54 * ratio) < 0.001);
+  draw(192);
+  assert.deepEqual([mark.x, mark.y, echo.height], [340, 387, 54]);
+});
+
 void test('the six tracers follow the bore through the full recoil and clear the moving eye at both rehearsal sizes', async (t) => {
   const { state, pony } = ponyRing(t);
   const { show, draw, seen, find } = await matinee(t);

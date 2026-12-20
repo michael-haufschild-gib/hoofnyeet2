@@ -2,6 +2,7 @@ import { Container, Graphics, Point, Sprite, Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { CommandStrike } from '../../../sim/types/command';
 import type { FuryArt } from '../../art';
+import { FootworkContact, type ContactGrid } from '../contact';
 import type { SlingPose } from './blocking';
 
 function spit() {
@@ -87,7 +88,7 @@ function drops() {
 export class GunnerRound {
   readonly fire: number;
   readonly port = new Point();
-  readonly target = new Point();
+  readonly target = new FootworkContact();
   private readonly beat: CommandStrike;
   private readonly rank: number;
   private readonly flash = spit();
@@ -97,7 +98,6 @@ export class GunnerRound {
   private readonly sheep: Sprite;
   private readonly victim = new Sprite();
   private readonly shell = brass();
-  private hitSize = 0;
   private direction = 1;
   private drill = false;
   private sampled = false;
@@ -130,7 +130,7 @@ export class GunnerRound {
   /** Drop references to stop-specific pictures between turns. */
   reset(practice: boolean) {
     this.drill = practice;
-    this.hitSize = 0;
+    this.target.set(0, 0, 0);
     this.sampled = false;
     this.victim.texture = Texture.EMPTY;
     this.sheep.visible = this.shell.visible = this.victim.visible = false;
@@ -143,8 +143,7 @@ export class GunnerRound {
 
   /** A live strike can arrive before the next interpolated pose. */
   hit(x: number, y: number, tall: number, texture: Texture | undefined) {
-    this.target.set(x, y);
-    this.hitSize = Math.max(1, tall);
+    this.target.set(x, y, Math.max(1, tall));
     this.victim.texture = texture ?? Texture.EMPTY;
     this.sampled = false;
   }
@@ -155,16 +154,22 @@ export class GunnerRound {
     const rest = this.rank === 1 ? 111 : 49;
     const peak = (this.rank === 1 ? 211 : 159) + (this.beat.side > 0 ? 48 : 0);
     const row = this.drill ? rest + (peak - rest) * hop : peak;
-    this.target.set(
-      width * (0.5 + this.direction * lane),
-      p.ground - p.unit * row,
-    );
+    this.target.x = width * (0.5 + this.direction * lane);
+    this.target.y = p.ground - p.unit * row;
   }
 
   /** Sample each case at the actual ejection tick, including when the first frame missed it. */
-  prepare(p: SlingPose, width: number, resized: boolean) {
+  prepare(
+    p: SlingPose,
+    width: number,
+    height: number,
+    resized: boolean,
+    grid?: ContactGrid,
+  ) {
     this.direction = -this.beat.side * p.side;
-    if (!this.hitSize) this.lane(p, width);
+    if (!this.target.tall) this.lane(p, width);
+    else if (this.target.project(width, height, grid) && grid)
+      this.sampled = false;
     if (resized) this.sampled = false;
     const age = p.tick - this.fire;
     if (age < 0 || age >= 60 || this.sampled) return false;
@@ -227,7 +232,7 @@ export class GunnerRound {
   }
 
   private contact(p: SlingPose, age: number) {
-    const caught = (this.drill || this.hitSize > 0) && age >= 0;
+    const caught = (this.drill || this.target.tall > 0) && age >= 0;
     const { impact, spray, victim, target, direction } = this;
     impact.visible = caught && age < 14;
     spray.visible = caught && age < 32;
@@ -235,7 +240,7 @@ export class GunnerRound {
     if (!spray.visible) return;
     const size = this.drill
       ? p.unit
-      : Math.min(1.48 * p.unit, Math.max(0.65 * p.unit, this.hitSize / 88));
+      : Math.min(1.48 * p.unit, Math.max(0.65 * p.unit, target.tall / 88));
     const travel = ease.outCubic(age / 33);
     impact.position.copyFrom(target);
     impact.rotation = direction * (0.24 * this.rank + age * 0.035);
@@ -250,7 +255,7 @@ export class GunnerRound {
     spray.alpha = 1 - ease.smoothstep((age - 14) / 18);
     if (!victim.visible) return;
     victim.position.copyFrom(target);
-    const zoom = this.hitSize / Math.max(1, victim.texture.height);
+    const zoom = target.tall / Math.max(1, victim.texture.height);
     victim.scale.set(-direction * zoom, zoom);
     victim.alpha = 0.56 * (1 - ease.smoothstep(age / 10));
   }

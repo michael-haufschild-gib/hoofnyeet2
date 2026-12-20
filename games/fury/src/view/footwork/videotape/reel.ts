@@ -3,6 +3,7 @@ import { STEP } from '../../../sim/tuning';
 import type { FootCode } from '../../../sim/types/footwork';
 import type { Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
+import type { ContactGrid } from '../contact';
 import { TapeFrame } from './projection';
 import { MovieExtra } from './rushes';
 
@@ -57,12 +58,22 @@ export class StuntReel {
     if (!take || take.hits >= take.capacity) return;
     this.extras[take.first + take.hits]?.hit(x, y, tall, texture);
     take.hits++;
-    take.sumX += x;
-    take.sumY += y;
+  }
+
+  private contacts(width: number, height: number, grid?: ContactGrid) {
+    for (const take of this.frame.takes) {
+      take.sumX = take.sumY = 0;
+      for (let i = 0; i < take.hits; i++) {
+        const point = this.extras[take.first + i]?.project(width, height, grid);
+        if (!point) continue;
+        take.sumX += point.x;
+        take.sumY += point.y;
+      }
+    }
   }
 
   /** Project directly from elapsed time. Replaying, skipping and resizing never advance a second clock. */
-  draw(age: number, width: number, height: number) {
+  draw(age: number, width: number, height: number, grid?: ContactGrid) {
     if (!this.active) return false;
     const tick = age / STEP + 1e-7;
     if (tick >= this.frame.exit) {
@@ -72,6 +83,7 @@ export class StuntReel {
     this.stage.visible = width > 0 && height > 0;
     if (!this.stage.visible) return true;
     this.clip.scale.set(width, height);
+    if (!this.frame.practice) this.contacts(width, height, grid);
     this.frame.sample(tick, width, height);
     for (const take of this.frame.takes) {
       for (let i = 0; i < take.capacity; i++)

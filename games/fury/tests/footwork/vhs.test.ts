@@ -5,6 +5,105 @@ import { theatre } from '../support/theatre';
 import { STEP } from '../../src/sim/tuning';
 import { commandShow } from '../../src/sim/types/command';
 import { VhsShow } from '../../src/view/footwork/vhs';
+import { FOOTWORK } from '../../src/sim/footwork';
+import type { FootMark } from '../../src/sim/types/footwork';
+import { knockoutScreen } from '../interval/knockout';
+import { liveCommand } from '../moves/fixture';
+
+function impact(mark: FootMark, x: number, strike = 0) {
+  return {
+    type: 'hit',
+    uid: 42,
+    x,
+    y: 8,
+    side: x < 0 ? -1 : 1,
+    kind: 'grunt',
+    grade: 'good',
+    source: 'special',
+    footwork: { ...mark, strike, order: 0 },
+  } as const;
+}
+
+void test('each live POWER keeps the first point of impact on the fighter through a turn, inversion and return', async (t) => {
+  const at = { x: -112, y: -66, h: 93 };
+  const { stage, step, part } = await liveCommand(t, at);
+  const phone = knockoutScreen(390, 844);
+  const wide = knockoutScreen(829, 323);
+  wide.safe.bottom = 21;
+  const missed: string[] = [];
+  function check(mark: FootMark) {
+    const { code, side } = mark;
+    const first = commandShow(code).strikes[0];
+    if (!first) assert.fail(code);
+    at.x = (first.side || -1) * -side * 112;
+    stage.resize(phone);
+    if (side === 1) stage.layout.roof = 98;
+    stage.frame(0, 0);
+    step(0, { type: 'special', stage: 'fire', id: 'orbital', footwork: mark });
+    step(first.tick, impact(mark, at.x));
+    const [contact] = part('Power moves')
+      .getChildrenByLabel(
+        /^(contact 1|film contact|bullet impact|launched guest|scorched guest)$/,
+        true,
+      )
+      .filter((prop) => prop.visible);
+    if (!contact) assert.fail('No contact ' + code);
+    const error = () => {
+      const p = contact.getGlobalPosition();
+      const actor = stage.world.toGlobal(at);
+      return Math.hypot(p.x - actor.x, p.y - actor.y);
+    };
+    assert.ok(error() < 0.01, code);
+    for (const [viewport, roof] of [
+      [wide, 0],
+      [wide, 78],
+      [phone, 0],
+    ] as const) {
+      stage.resize(viewport);
+      stage.layout.roof = roof;
+      stage.frame(0, 0);
+      step(first.tick);
+      if (!contact.visible || error() >= 0.01)
+        missed.push(code + '/' + side + '/' + roof);
+    }
+  }
+  for (const { code } of FOOTWORK) {
+    check({ code, side: -1 });
+    check({ code, side: 1 });
+  }
+  assert.equal(FOOTWORK.length, 50);
+  assert.deepEqual(missed, []);
+});
+
+void test('a second shot between resize and camera paint starts on the new floor and survives the next turn', async (t) => {
+  const at = { x: -137, y: -45, h: 74 };
+  const { step, stage, part } = await liveCommand(t, at);
+  const mark = { code: 'LLXRR.RX', side: -1 } as const;
+  stage.frame(0, 0);
+  step(0, { type: 'special', stage: 'fire', id: 'orbital', footwork: mark });
+  step(54, impact(mark, at.x));
+  stage.resize(knockoutScreen(829, 323));
+  at.x = -305;
+  step(70, impact(mark, at.x, 1));
+  stage.frame(0, 0);
+  const [second] = part('gunner')
+    .getChildrenByLabel('bullet impact', true)
+    .filter((mark) => mark.visible);
+  if (!second) assert.fail('No second shot');
+  const check = () => {
+    const target = stage.world.toGlobal(at);
+    const hit = second.getGlobalPosition();
+    assert.ok(
+      Math.hypot(target.x - hit.x, target.y - hit.y) < 0.01,
+      String(hit.y),
+    );
+  };
+  check();
+  stage.resize(knockoutScreen(844, 390));
+  stage.frame(0, 0);
+  step(70);
+  check();
+});
 
 async function matinee(t: TestContext) {
   const art = theatre(t, 1152, 864);
@@ -113,6 +212,32 @@ void test('the lawyer hits both sides by the knot of his tie after the dummy ser
     const knot = find('tie knot');
     assert.ok(Math.hypot(knot.x - lawyer.x, knot.y - lawyer.y) < 0.01);
   }
+});
+
+void test('a rotated group keeps the lawyer and both impacts centred on the live pair', async (t) => {
+  const { show, draw, find, seen } = await matinee(t);
+  show.start('LLXRR.LL', -1);
+  show.hit(93, 380, 73, undefined, 0);
+  show.hit(57, 350, 92, undefined, 0);
+  draw(78);
+  draw(78, 829, 323);
+  const lawyer = find('lawyer');
+  const marks = seen('film contact');
+  assert.equal(marks.length, 2);
+  assert.ok(
+    Math.abs(lawyer.x - (829 / 2 - 120 * (323 / 470 / (390 / 580)))) < 0.01,
+  );
+  assert.ok(
+    Math.abs(lawyer.x - marks.reduce((sum, m) => sum + m.x, 0) / 2) < 0.01,
+  );
+  draw(78);
+  assert.deepEqual(
+    marks.map((m) => [m.x, m.y]),
+    [
+      [93, 380],
+      [57, 350],
+    ],
+  );
 });
 
 void test('three drum detonations end with the seller in flight and a shower of banknotes', async (t) => {

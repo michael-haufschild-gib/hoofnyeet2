@@ -437,6 +437,11 @@
           "value": 87,
           "wp": "Fury G389 · consistent impact and tie breaks",
           "reason": "Use the same arrival and impact boundaries at every clock origin so a bonus, loading gap or longer run cannot change a kick, guard, juggle or grade."
+        },
+        {
+          "value": 88,
+          "wp": "Fury G395 · consistent Continue",
+          "reason": "Preserve a live combo, unfinished trick and the remaining Rampage through the same earned crossing on Continue. Keep death, forfeit and old-save starts empty."
         }
       ],
       "viewRules": [

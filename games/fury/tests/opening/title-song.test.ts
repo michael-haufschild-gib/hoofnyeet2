@@ -236,6 +236,43 @@ void test('a quick title restore releases the hidden phrase before one visible h
   assert.equal(context.started.length, 2);
 });
 
+for (const state of ['interrupted', 'suspended'] as const) {
+  void test(`a title hidden after the browser reports ${state} returns with one fresh hook`, async (t) => {
+    const title = await playingTitle(t, 'wait');
+    const { audio, context, life, frames, unlock } = title;
+    audio.setMix({ music: true, effects: false });
+    frames.ms += 1200;
+    context.interrupt(state);
+    await context.settle();
+    const frozen = context.currentTime;
+    life.emit('hidden');
+    frames.ms += 30000;
+    life.emit('visible');
+    unlock('touchend');
+    await expectOneTheme(title);
+    assert.equal(context.started.length, 2);
+    assert.equal(context.started[0]?.stopAt, frozen);
+    assert.deepEqual(context.started[0]?.outputs, []);
+    assert.equal(context.started[1]?.offset, 0);
+  });
+}
+
+void test('a title hidden as rendering resumes before statechange gets its full short release', async (t) => {
+  const title = await playingTitle(t, 'wait');
+  const { context, life, frames } = title;
+  frames.ms += 1200;
+  context.interrupt();
+  await context.settle();
+  context.endInterruption();
+  const quiet = context.currentTime + 256 / context.sampleRate + 0.005;
+  life.emit('hidden');
+  frames.ms += 100;
+  life.emit('visible');
+  await expectOneTheme(title);
+  assert.equal(context.started[0]?.stopAt, quiet);
+  assert.equal(context.started.length, 2);
+});
+
 async function bubble(t: TestContext) {
   const room = await soundHall(t);
   const { engine, context, frames, audio } = room;

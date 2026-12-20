@@ -180,11 +180,12 @@ export class AudioEngine<
   }
 
   private stopMode() {
-    if (this.device.state !== 'suspended') return 'change';
-    return this.device.context?.state === 'suspended' ||
-      this.playback?.mixer.drained
-      ? 'silent'
-      : 'pause';
+    // A platform interruption can freeze or restart rendering before statechange.
+    const renderer = this.device.context?.state;
+    if (renderer === 'suspended' || renderer === 'interrupted') return 'silent';
+    const state = this.device.state;
+    if (state !== 'suspended' && state !== 'interrupted') return 'change';
+    return this.playback?.mixer.drained ? 'silent' : 'pause';
   }
 
   /** Mutes a bus or brings it back without interrupting the music duck. */

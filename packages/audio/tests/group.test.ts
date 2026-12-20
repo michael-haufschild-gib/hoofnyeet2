@@ -173,3 +173,22 @@ void test('a cancelled group cannot replay an expired attack, a stolen note or a
     [null, 1.4],
   );
 });
+
+void test('a group released before an interruption notice drops its stale attack and leaves the unbroken music alone', async (t) => {
+  const { engine, context, page } = await stage(t);
+  engine.music(voice('farm', 0, { bus: 'music', loop: [0, 1] }));
+  const release = engine.playGroup([voice('chop', 0), voice('tail', 0.5)]);
+  page.frame(1040);
+  context.interrupt();
+  assert.equal(context.state, 'interrupted');
+  release();
+  await context.settle();
+  const [farm, chop, tail] = context.started;
+  assert.deepEqual([chop?.outputs.length, tail?.outputs.length], [0, 0]);
+  assert.deepEqual([chop?.stopAt, tail?.stopAt], [0.04, 0.04]);
+  context.endInterruption();
+  await context.settle();
+  assert.equal(context.live().length, 1);
+  assert.equal(farm?.stopAt, null);
+  assert.equal(farm?.outputs.length, 1);
+});

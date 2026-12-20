@@ -402,6 +402,11 @@
           "value": 80,
           "wp": "Fury G362 · price heavy hits by the visible load",
           "reason": "Let a loaded helmet do the same damage whether Buttercup parries it or lets it through. Keep the two-hit minimum, late thresholds and earned POWER protection."
+        },
+        {
+          "value": 81,
+          "wp": "Fury G363 · let late crowds repay a wide POWER repertoire",
+          "reason": "From level 101 let helmets, bosses and boss shots hit a full pony for two. One fresh act among the last three brings a fan to take the extra damage. Keep the two-hit floor, one-second base guard and ordinary routes to victory."
         }
       ],
       "viewRules": [

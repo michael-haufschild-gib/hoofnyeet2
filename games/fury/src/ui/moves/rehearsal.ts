@@ -4,9 +4,17 @@ import { FACTORY_KEYS, type KeyLayout } from '../../save/keyboard';
 import {
   CHORD_TICKS,
   judgeFootwork,
+  stampFootwork,
   type FootFigure,
   type FootPress,
 } from '../../sim/footwork';
+import {
+  bossTrack,
+  lapRate,
+  TITLE_TRACK,
+  trackBeat,
+} from '../../sim/chart/music';
+import { HOME_CASTS } from '../../sim/content/companies';
 import { commandShow } from '../../sim/types/command';
 import { STEP } from '../../sim/tuning';
 
@@ -43,9 +51,19 @@ export const MOVE_CALLS = {
   '-': { name: 'Rest', pads: [] },
 } as const;
 
-/** Both clocks share the page epoch. The sim and a practice receipt round to the same tick. */
+const HZ = Math.round(1 / STEP);
+
+/** A draw can only close a chord once the Runner would have finished its last tick. */
 export function practiceTick(ms: number) {
-  return Math.round(ms / (STEP * 1000));
+  return Math.floor((ms / 1000) * HZ);
+}
+
+// InputQueue assigns a down to the next tick, with room for conversion
+// noise at an exact boundary even on a long-lived page.
+function pressTick(ms: number) {
+  const stamp = ms / 1000;
+  const roundoff = 4 * Number.EPSILON * Math.max(1, Math.abs(stamp));
+  return Math.ceil((stamp - roundoff) * HZ);
 }
 
 /** Physical overlaps use the platform's real pairing rules. Every take is isolated from the battle. */
@@ -58,7 +76,7 @@ export class PracticeFingers {
     if (this.held.has(contact)) return null;
     this.held.add(contact);
     const action = this.tracker.press(contact, key === 'S' ? 'sDown' : key, ms);
-    const tick = practiceTick(ms);
+    const tick = pressTick(ms);
     if (typeof action === 'object' && 'held' in action)
       return { key: action.key, held: action.held, tick, beat };
     return { key, tick, beat };
@@ -132,7 +150,11 @@ export function practicePress(
 ): PracticeTurn {
   if (previous.mode === 'play' && previous.call.kind !== 'next')
     return previous;
-  if (previous.mode === 'solo' && expired(previous, edge.tick - 1))
+  // A late POWER can share the final tick without sharing the physical chord.
+  if (
+    previous.mode === 'solo' &&
+    expired(previous, edge.held === 'S' ? edge.tick - 1 : edge.tick)
+  )
     return finishPractice(previous);
   const tape = 'tape' in previous ? [...previous.tape, edge] : [edge];
   const call = judgeFootwork(figure, tape, edge.tick);
@@ -209,7 +231,69 @@ function correction(
   const played = tape[call.index];
   if (call.kind === 'wrong' && played)
     return wrongButton(round, box, number, played);
+  if (call.kind === 'late' && box.first !== call.index)
+    return part + ' too late. Tap both together.';
   return part + (call.kind === 'early' ? ' too early.' : ' too late.');
+}
+
+// A title win can be legal at 160 BPM and miss a song's transfer window.
+// Include Espresso and each boss tempo until lap speed stops increasing.
+function tourBeats() {
+  const songs = new Set<number>();
+  let previous = 0;
+  for (let stop = 0; lapRate(stop) > previous; stop += HOME_CASTS.length) {
+    const lap = lapRate(stop);
+    for (const [index, realm] of HOME_CASTS.entries()) {
+      const rate = realm.rate * lap;
+      songs.add(trackBeat(realm.music, rate));
+      songs.add(trackBeat(realm.music, rate * 1.1));
+      songs.add(trackBeat(bossTrack(stop + index), lap));
+    }
+    previous = lap;
+  }
+  return songs;
+}
+
+function timingTip(
+  figure: FootFigure,
+  tape: readonly FootPress[],
+  first: FootPress,
+) {
+  // The last lead-in decides which song the longer phrases follow.
+  const lead = figure.notes.at(-2)?.slot;
+  let box = 1;
+  let drift = 0;
+  let index = 0;
+  for (const { slot, key } of figure.notes) {
+    const press = tape[index];
+    index += key.length;
+    if (!press) continue;
+    const step = slot * (first.beat / (2 * STEP));
+    const gap =
+      press.tick - first.tick - (figure.beginner ? Math.round(step) : step);
+    if (figure.beginner ? Math.abs(gap) < Math.abs(drift) : slot !== lead)
+      continue;
+    box = slot + 1;
+    drift = gap;
+  }
+  const when = drift < 0 ? ' later' : ' earlier';
+  return 'Nailed it! Tap box ' + box + when + ' for more songs.';
+}
+
+function victorySlip(figure: FootFigure, tape: readonly FootPress[]) {
+  const first = tape[0];
+  const last = tape.at(-1);
+  if (!first || !last || first.beat !== trackBeat(TITLE_TRACK, 1))
+    return 'Nailed it! Your move, both feet and all.';
+  // Only the first stamp sets tempo. Replay the release on a private tape.
+  const lead = tape.slice(0, -1);
+  for (const beat of tourBeats()) {
+    lead[0] = { ...first, beat };
+    if (stampFootwork(lead, last)?.code !== figure.code)
+      return timingTip(figure, tape, first);
+    lead.pop();
+  }
+  return 'Nailed it! Same rhythm, any song.';
 }
 
 /** Use the visible box count for corrections, including the second half of a chord. */
@@ -223,8 +307,7 @@ export function practicePrompt(figure: FootFigure, round: PracticeTurn) {
       : 'Your turn. Start on box 1.';
   }
   if (round.mode === 'solo') return 'Release SPECIAL.';
-  if (round.call.kind === 'complete')
-    return 'Nailed it! Your move, both feet and all.';
+  if (round.call.kind === 'complete') return victorySlip(figure, round.tape);
   const strip = moveStrip(figure);
   const index = strip.findIndex((box) => round.call.index < box.end);
   const box = strip[index];

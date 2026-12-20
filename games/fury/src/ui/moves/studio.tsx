@@ -26,6 +26,7 @@ interface RoomProps {
   art: FuryKit['art'] | null;
   pictures: PracticePictures | undefined;
   lesson: MoveLesson;
+  select: (to?: number) => void;
   onBack: () => void;
 }
 
@@ -152,12 +153,18 @@ function Reprise({
   );
 }
 
-function Revisit({ again, replay }: { again: () => void; replay: () => void }) {
+interface RevisitProps {
+  guide: MoveLesson['guide'];
+  again: (to?: number) => void;
+  replay: () => void;
+}
+
+function Revisit({ guide, again, replay }: RevisitProps) {
   const first = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => first.current?.focus(), []);
   return (
     <div className="fury-revisit">
-      <MenuButton ref={first} onClick={again}>
+      <MenuButton ref={first} onClick={() => again()}>
         Practice again
       </MenuButton>
       <MenuButton
@@ -168,6 +175,12 @@ function Revisit({ again, replay }: { again: () => void; replay: () => void }) {
       >
         Replay
       </MenuButton>
+      {guide && (
+        <MenuButton className="fury-next-act" onClick={() => again(guide.next)}>
+          {guide.label}
+          <small>{guide.name}</small>
+        </MenuButton>
+      )}
     </div>
   );
 }
@@ -205,12 +218,13 @@ interface TakeProps {
   trial: Trial;
   lesson: MoveLesson;
   back: () => void;
-  again: () => void;
+  again: RevisitProps['again'];
   replay: () => void;
 }
 
 function Take({ host, room, trial, lesson, back, again, replay }: TakeProps) {
   useLayoutEffect(() => room.rehearse(), [room]);
+  const { guide } = lesson;
   const won = earnedSide(lesson.figure, trial.round) !== null;
   return (
     <div className="fury-practice-take">
@@ -218,7 +232,15 @@ function Take({ host, room, trial, lesson, back, again, replay }: TakeProps) {
         <MenuButton className="fury-back" onClick={back}>
           Back
         </MenuButton>
-        <h2>{FOOTWORK_BILL[lesson.figure.code].name}</h2>
+        <h2>
+          {FOOTWORK_BILL[lesson.figure.code].name}
+          {guide && (
+            <span className="fury-act-reach" aria-hidden="true">
+              {guide.targets.label}
+            </span>
+          )}
+        </h2>
+        {guide && <span className="fury-sr">{guide.targets.spoken}</span>}
       </header>
       <FloorWindow room={room} host={host} />
       {won ? (
@@ -229,11 +251,18 @@ function Take({ host, room, trial, lesson, back, again, replay }: TakeProps) {
         <Buttons trial={trial} />
       )}
       <p className="fury-score-key">
-        {Math.round(60 / lesson.beat)} BPM · Move above · Your taps below
+        {guide
+          ? Math.round(lesson.beat * 500) + ' ms/box'
+          : Math.round(60 / lesson.beat) + ' BPM'}{' '}
+        · Move above · Your taps below
       </p>
-      <CountStrip figure={lesson.figure} round={trial.round} />
+      <CountStrip
+        figure={lesson.figure}
+        round={trial.round}
+        intro={guide?.cue}
+      />
       {won ? (
-        <Revisit again={again} replay={replay} />
+        <Revisit guide={guide} again={again} replay={replay} />
       ) : (
         <PracticePads trial={trial} />
       )}
@@ -309,9 +338,10 @@ export function PracticeFloor(props: RoomProps) {
           lesson={lesson}
           back={onBack}
           trial={trial}
-          again={() => {
+          again={(to) => {
             trial.reset();
             end(false);
+            props.select(to);
           }}
           replay={() => end(false)}
         />

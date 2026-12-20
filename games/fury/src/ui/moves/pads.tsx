@@ -94,7 +94,13 @@ function mark(round: PracticeTurn, first: number, end: number) {
   return kind === 'next' ? 'next' : 'miss';
 }
 
-function prompt(figure: FootFigure, round: PracticeTurn, custom: boolean) {
+function prompt(
+  figure: FootFigure,
+  round: PracticeTurn,
+  custom: boolean,
+  intro?: string,
+) {
+  if (round.mode === 'ready' && intro) return intro;
   if (round.mode === 'ready' && custom)
     return 'Follow your keys. Tap stacked pairs together.';
   return practicePrompt(figure, round);
@@ -104,7 +110,9 @@ function prompt(figure: FootFigure, round: PracticeTurn, custom: boolean) {
 export function CountStrip({
   figure,
   round,
+  intro,
 }: {
+  intro: string | undefined;
   figure: FootFigure;
   round: PracticeTurn;
 }) {
@@ -149,7 +157,7 @@ export function CountStrip({
         data-result={result}
         aria-live={active ? 'off' : 'polite'}
       >
-        {prompt(figure, round, layout !== FACTORY_KEYS)}
+        {prompt(figure, round, layout !== FACTORY_KEYS, intro)}
       </p>
     </>
   );

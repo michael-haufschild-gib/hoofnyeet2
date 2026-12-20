@@ -11,6 +11,7 @@ import {
 import type { Platform } from '../../../../../packages/platform/src/index';
 import type { FootFigure, FootPress } from '../../sim/footwork';
 import type { PracticeRoom } from '../../practice';
+import type { practiceStep } from './rotation';
 import { MenuButton } from '../paper/button';
 import { keyboardActions } from '../../input';
 import { useKeyLayout } from '../keyboard/context';
@@ -31,6 +32,7 @@ const ready: PracticeTurn = { mode: 'ready' };
 /** The selected routine and practice speed survive the trip from page to ring and back. */
 export interface MoveLesson {
   figure: FootFigure;
+  guide: ReturnType<typeof practiceStep>;
   beat: number;
   slow: boolean;
   changeSpeed: () => void;

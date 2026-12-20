@@ -1,0 +1,31 @@
+import { FOOTWORK_BILL } from '../../content/footwork';
+import { FOOTWORK, type FootCode, type FootFigure } from '../../sim/footwork';
+import { moveTargets } from './rehearsal';
+
+const ACTS: readonly [FootCode, string][] = [
+  ['LLRR.LL', 'HOOF twice. POWER, then SPECIAL.'],
+  ['LLRR.RR', 'YEET twice. The bench hits left.'],
+  ['LRRL.RR', 'Rest on 5. POWER on 6.'],
+  ['LLRR.LRL', 'Box 6 · HOOF + YEET together.'],
+  ['LLRR.LLR', 'POWER + SPECIAL. Lift both. SPECIAL.'],
+  ['LRRL.LRL', 'Pair on 4. Rest on 5.'],
+];
+
+/** Act numbers mark a place in the loop. Players can join from any page without a record of prior wins. */
+export function practiceStep(figure: FootFigure) {
+  const index = ACTS.findIndex(([code]) => code === figure.code);
+  const act = ACTS[index];
+  if (!act) return null;
+  const next = ACTS[(index + 1) % ACTS.length];
+  const at = FOOTWORK.findIndex(({ code }) => code === next?.[0]);
+  if (!next || at < 0) throw new Error('Next act missing from the book');
+  const place = 'Act ' + (index + 1) + '/' + ACTS.length + ' · ';
+  return {
+    invite: place + 'Nail one in Practice. Try the next.',
+    cue: place + act[1],
+    targets: moveTargets(figure),
+    next: at,
+    label: 'Next ' + String(at + 1).padStart(2, '0'),
+    name: FOOTWORK_BILL[next[0]].name,
+  };
+}

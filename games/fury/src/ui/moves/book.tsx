@@ -17,6 +17,7 @@ import { useKeyLayout } from '../keyboard/context';
 import { CountStrip } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { PracticeFloor } from './studio';
+import { practiceStep } from './rotation';
 import './book.css';
 import './practice.css';
 import './studio.css';
@@ -213,7 +214,11 @@ function BookCard({ host, lesson, at, onBack, practise, select }: CardProps) {
           <>
             <Headline figure={lesson.figure} change={(by) => choose(at + by)} />
             <Timing beat={lesson.beat} />
-            <CountStrip figure={lesson.figure} round={trial.round} />
+            <CountStrip
+              figure={lesson.figure}
+              round={trial.round}
+              intro={lesson.guide?.invite}
+            />
             <PracticeTools trial={trial} />
             <div className="fury-move-invite">
               <p>
@@ -242,6 +247,7 @@ export function FuryMoves({ host, art, audio, onBack, beat }: BookProps) {
   if (!figure) throw new Error('Move missing from the book');
   const lesson = {
     figure,
+    guide: practiceStep(figure),
     beat: slow ? beat * 2 : beat,
     slow,
     changeSpeed: () => setSlow(!slow),
@@ -253,6 +259,7 @@ export function FuryMoves({ host, art, audio, onBack, beat }: BookProps) {
         audio={audio}
         art={art}
         pictures={pictures}
+        select={(to = at) => select(to)}
         lesson={lesson}
         onBack={() => enter(false)}
       />

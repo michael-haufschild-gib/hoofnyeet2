@@ -172,8 +172,8 @@ test('a paused rehearsal borrows the single canvas, takes mouse and keyboard dow
   expect(await applied(page)).toEqual(['cancel']);
 });
 
-async function playTake(floor: Locator) {
-  const piece = FOOTWORK[2];
+async function playTake(floor: Locator, at = 2) {
+  const piece = FOOTWORK[at];
   if (!piece) throw new Error('Missing two-thumb trick');
   const keys = { L: 'KeyA', R: 'KeyS', P: 'KeyE', S: 'KeyW' };
   const stamps = piece.notes.map((note) => ({
@@ -232,5 +232,49 @@ test('an exact two-thumb phrase earns one full act, Replay and a fresh practice 
   await button(floor, 'Practice again').click();
   await expect(floor.locator('[data-result="ready"]')).toBeVisible();
   await expect(button(floor, 'Replay')).toHaveCount(0);
+  expect(await storedFury(page)).toEqual(save);
+});
+
+test('the six-act practice loop advances one real win at a time on either thumb layout and keeps the selected page on exit', async ({
+  page,
+}) => {
+  const entry = await titleBook(page);
+  const save = await storedFury(page);
+  await entry.click();
+  const book = page.getByRole('dialog', { name: 'Moves' });
+  await expect(book).toContainText('Act 1/6');
+  await button(book, 'Practice').click();
+  const floor = page.getByRole('dialog', { name: 'Practice' });
+  const next = floor.getByRole('button', { name: /^Next / });
+  await button(floor, 'YEET').click();
+  await expect(next).toHaveCount(0);
+  await button(floor, 'Retry').press('Enter');
+  const order = [1, 2, 7, 4, 3, 9];
+  for (const [index, number] of order.entries()) {
+    await page.setViewportSize(
+      index % 2 ? { width: 568, height: 320 } : { width: 320, height: 568 },
+    );
+    await expect(button(floor, 'Reset')).toBeFocused();
+    await expect(floor.locator('[data-result="ready"]')).toContainText(
+      'Act ' + (index + 1) + '/6',
+    );
+    await expect(floor.locator('.fury-score-key')).toContainText('188 ms/box');
+    await expect(next).toHaveCount(0);
+    await fits(floor, ['HOOF', 'POWER', 'SPECIAL', 'YEET']);
+    await playTake(floor, number - 1);
+    await button(floor, 'Skip').click();
+    await fits(floor, ['Back', 'Practice again', 'Replay']);
+    const destination = order[index + 1] ?? 1;
+    const figure = FOOTWORK[destination - 1];
+    if (!figure) throw new Error('Missing step');
+    await expect(next).toContainText(FOOTWORK_BILL[figure.code].name);
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+    await expect(page.locator('canvas')).toHaveCount(1);
+  }
+  await expect(floor.locator('[data-result="ready"]')).toContainText('Act 1/6');
+  await button(floor, 'Back').click();
+  await expect(button(book, 'Practice')).toBeFocused();
+  await expect(book).toContainText('01/50');
   expect(await storedFury(page)).toEqual(save);
 });

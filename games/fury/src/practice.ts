@@ -96,6 +96,7 @@ export class PracticeRoom {
   private readonly book?: PracticePictures;
   private readonly detach?: () => void;
   private readonly scene = new PracticeStage();
+  private readonly pads = new Map<() => void, number>();
   private sequence = 0;
   private playing: Playback | null = null;
   private bounds: PracticeWindow | null = null;
@@ -131,6 +132,11 @@ export class PracticeRoom {
     if (this.title)
       this.detach = this.scope.onDispose(() => this.art.dispose());
     this.scope.onDispose(() => this.close());
+    this.scope.onDispose(
+      audio.effectsEnabled.subscribe((enabled) => {
+        if (!enabled) this.releasePads();
+      }),
+    );
   }
 
   /** No network from a paused field. An interrupted title never attaches a half-built set. */
@@ -240,11 +246,16 @@ export class PracticeRoom {
 
   /** Stop this performance, leaving every run voice and the title loop with their original owners. */
   stop() {
+    this.releasePads();
     if (this.playing) {
       this.playing.stop();
       this.scene.show?.stop();
     }
     this.playing = null;
+    this.sleep();
+  }
+
+  private sleep() {
     this.stopFrame?.();
     this.stopFrame = undefined;
   }
@@ -262,7 +273,7 @@ export class PracticeRoom {
       // A quiet rehearsal needs only twenty poses per second. Live kicks always get the next frame.
       if (resting && this.standing && ms - this.last < 49.9) return;
       this.draw(ms);
-      if (resting && !this.standing) this.stop();
+      if (resting && !this.standing) this.sleep();
     });
   }
 
@@ -282,7 +293,26 @@ export class PracticeRoom {
       },
       stream(1, 'practice', n),
     );
-    if (plan) engine.play(plan);
+    if (
+      !plan ||
+      !this.audio.effectsEnabled.get() ||
+      engine.device.state !== 'running'
+    )
+      return;
+    const clip = engine.sounds.buffer(plan.sound);
+    if (!clip) return;
+    // A long drill needs handles only for recordings still within their natural duration.
+    for (const [stop, end] of this.pads)
+      if (end <= plan.whenS) this.pads.delete(stop);
+    this.pads.set(
+      engine.playGroup([plan]),
+      plan.whenS + clip.duration / plan.rate,
+    );
+  }
+
+  private releasePads() {
+    for (const stop of this.pads.keys()) stop();
+    this.pads.clear();
   }
 
   private draw(ms: number, poster?: FootMark) {

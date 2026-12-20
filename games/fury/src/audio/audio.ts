@@ -11,10 +11,12 @@ import type {
   MixBuffer,
   Priority,
 } from '../../../../packages/audio/src/index';
-import type {
-  DeviceClass,
-  FramePort,
-  HapticsPort,
+import {
+  signal,
+  type DeviceClass,
+  type FramePort,
+  type HapticsPort,
+  type Signal,
 } from '../../../../packages/core/src/index';
 import { TITLE_TRACK, TRACKS, type TrackId } from '../sim/chart/music';
 import type { FuryState } from '../sim/types/types';
@@ -99,7 +101,7 @@ export class FuryAudio {
   private readonly loading = new Map<AudioId, Promise<void>>();
   private readonly failed = new Map<AudioId, string>();
   private readonly work = new AbortController();
-  private effects = true;
+  private readonly effects = signal(true);
   private performance = 0;
 
   /** Sound on `engine`, timed by the page clock `frames` the host's run clock reads, buzzing through `haptics`. */
@@ -163,9 +165,14 @@ export class FuryAudio {
     return this.failed;
   }
 
+  /** A rehearsal can release its own pads on a local or cross-tab mute. */
+  get effectsEnabled(): Signal<boolean> {
+    return this.effects;
+  }
+
   /** Mutes or restores the music and the effects (the phone's buzz goes with them). */
   setMix(mix: FuryMix): void {
-    this.effects = mix.effects;
+    this.effects.set(mix.effects);
     const effects = mix.effects ? 'audible' : 'muted';
     this.music.setAudible(mix.music);
     this.engine.mute('sfx', effects);
@@ -175,7 +182,7 @@ export class FuryAudio {
 
   /** Buzzes the phone for `pattern` ms (on, off, on…) while effects are on. */
   buzz(pattern: number | readonly number[]): void {
-    if (this.effects) this.haptics.pulse(pattern);
+    if (this.effects.get()) this.haptics.pulse(pattern);
   }
 
   /** Keep a rehearsal or live performance on a single device timestamp, without waking the title. */
@@ -189,7 +196,8 @@ export class FuryAudio {
     }[],
   ) {
     const engine = this.engine;
-    if (!this.effects || this.work.signal.aborted) return engine.playGroup([]);
+    if (!this.effects.get() || this.work.signal.aborted)
+      return engine.playGroup([]);
     const zero = engine.device.context?.currentTime ?? 0;
     const run = ++this.performance;
     return engine.playGroup(

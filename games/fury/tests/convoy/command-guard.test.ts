@@ -186,3 +186,30 @@ void test('the first uncovered boss projectile after command guard expires hits 
     false,
   );
 });
+
+void test('a paid act bounces a boss shot during the extra breath without a counter or another receipt', () => {
+  const { s, host } = bossBout(35);
+  const egg = bossLaunch(s, host);
+  waitUntil(s, 363);
+  const hp = host.hp;
+  s.meter.scored = ['LLRR.RR'];
+  s.meter.guard = {
+    atHit: 0,
+    footwork: { code: 'LLRR.RR', side: 1 },
+    performed: true,
+    untilTick: s.step + 1,
+  };
+  const events = playButtons(s);
+  assert.deepEqual(
+    events.filter((e) => e.type === 'bonk'),
+    [{ type: 'bonk', uid: egg.uid, side: egg.side }],
+  );
+  assert.equal(
+    events.some(
+      (e) => e.type === 'footwork' || e.type === 'hit' || e.type === 'kill',
+    ),
+    false,
+  );
+  assert.equal(host.hp, hp);
+  assert.equal(s.tally.hurts, 0);
+});

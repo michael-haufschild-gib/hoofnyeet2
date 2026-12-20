@@ -205,6 +205,11 @@ function counterGuard(s: FuryState, e: Enemy) {
 function turnAside(s: FuryState, e: Enemy) {
   const cover = s.meter.special ?? s.meter.guard;
   if (!cover) return false;
+  // The extra breath protects tired thumbs without another attack or receipt.
+  if ('untilTick' in cover && s.step >= cover.untilTick) {
+    bounce(s, e);
+    return true;
+  }
   const guarded = redeemSpecial(s, cover.atHit) ? 'saved' : 'covered';
   s.events.push({ type: 'bonk', uid: e.uid, side: e.side, guarded });
   if (!cover.footwork || !counterGuard(s, e)) repel(s, e);

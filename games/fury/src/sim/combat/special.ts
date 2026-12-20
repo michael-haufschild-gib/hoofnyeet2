@@ -19,7 +19,7 @@ import {
 import { kickable } from './kick';
 import { bystander } from './slay';
 import { kickShot, launchDrive } from './strike';
-import { CONTACT, REACH, STEP } from '../tuning';
+import { CONTACT, HEAVY_FROM, REACH, STEP } from '../tuning';
 
 /** Durations in simulation steps. All start hitting on the press. */
 export const SPECIAL_TICKS: Readonly<Record<SpecialId, number>> = {
@@ -217,9 +217,16 @@ export function refundSpecial(s: FuryState) {
   if (specialReady(s)) s.events.push({ type: 'special', stage: 'ready', id });
 }
 
+/** After thirty stops, a paid act earns a breather. Two different receipts double it. @hot */
+export function afterglowTicks(s: FuryState) {
+  const { guard, scored } = s.meter;
+  if (s.stop < HEAVY_FROM || !guard?.footwork || !guard.performed) return 0;
+  return Math.min(2, scored?.length ?? 0) * GUARD_TICKS;
+}
+
 function expireCover(s: FuryState) {
   const { guard } = s.meter;
-  if (!guard || s.step < guard.untilTick) return;
+  if (!guard || s.step < guard.untilTick + afterglowTicks(s)) return;
   delete s.meter.guard;
   if (guard.footwork || s.tally.lastSpecial?.atHit === guard.atHit) return;
   const fresh = s.tally.hits - guard.atHit;

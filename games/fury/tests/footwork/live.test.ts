@@ -261,3 +261,99 @@ void test('an extra kick before a terminal S rejects the mistaken phrase without
   assert.deepEqual(s.footwork, [{ tick: s.step, key: 'L', beat: 1 / 3 }]);
   assert.equal(specialReady(s), true);
 });
+
+function lateShow(stop = 30) {
+  const s = chargedWave();
+  s.stop = stop;
+  s.grid.beat = 1 / 3;
+  marchingSheep(s, 15, 1);
+  phrase(s);
+  marchingSheep(s, s.time, 1);
+  assert.equal(paid(playButtons(s, 'S'))[0]?.code, 'LRRL.RR');
+  const end = s.step + commandShow('LRRL.RR').ticks + 120;
+  return { s, end };
+}
+
+void test('a paid command earns a second of harmless cover from level 31 and the first uncovered step can hurt', () => {
+  for (const stop of [29, 30]) {
+    const { s, end } = lateShow(stop);
+    const firstOpen = end + (stop === 30 ? 120 : 0);
+    until(s, firstOpen - 2);
+    marchingSheep(s, s.time - 0.26, 1);
+    const last = playButtons(s);
+    assert.equal(
+      last.find((e) => e.type === 'bonk')?.guarded,
+      stop === 30 ? undefined : 'covered',
+    );
+    assert.deepEqual(paid(last), []);
+    assert.equal(s.tally.hurts, 0);
+    assert.equal(s.meter.guard?.untilTick, end);
+    marchingSheep(s, s.time - 0.26, -1);
+    playButtons(s);
+    assert.equal(s.tally.hurts, 1);
+    assert.equal(s.meter.guard, undefined);
+    assert.equal(specialCharge(s), SPECIAL_COST);
+  }
+});
+
+void test('a second command queued in the breather replaces the guard and earns two extra seconds without stacking', () => {
+  const { s, end } = lateShow();
+  for (const [i, key] of (['L', 'L', 'P', 'sDown'] as const).entries()) {
+    until(s, end + i * 20);
+    playButtons(s, key);
+  }
+  assert.equal(s.meter.solo?.kind, 'command');
+  assert.equal(s.meter.guard?.untilTick, end);
+  until(s, end + 67);
+  marchingSheep(s, s.time - 0.26, 1);
+  const launched = playButtons(s, 'sUp');
+  assert.deepEqual(
+    paid(launched).map((e) => e.code),
+    ['LLRR.LL'],
+  );
+  assert.deepEqual(s.meter.scored, ['LRRL.RR', 'LLRR.LL']);
+  assert.equal(s.meter.guard, undefined);
+  const open = s.step + commandShow('LLRR.LL').ticks + 120 + 240;
+  until(s, open - 2);
+  marchingSheep(s, s.time - 0.26, 1);
+  assert.deepEqual(paid(playButtons(s)), []);
+  assert.equal(s.tally.hurts, 0);
+  marchingSheep(s, s.time - 0.26, 1);
+  playButtons(s);
+  assert.equal(s.tally.hurts, 1);
+  assert.equal(s.tally.lastSpecial, undefined);
+  assert.equal(specialCharge(s), SPECIAL_COST);
+});
+
+void test('a resting repeat cannot refresh cover or spend the ordinary bank', () => {
+  const { s, end } = lateShow();
+  until(s, end - 40);
+  phrase(s);
+  const repeat = playButtons(s, 'S');
+  assert.equal(repeat.find((e) => e.type === 'switchTricks')?.code, 'LRRL.RR');
+  assert.deepEqual(paid(repeat), []);
+  assert.equal(s.meter.guard?.untilTick, end);
+  until(s, end + 120);
+  assert.equal(s.meter.guard, undefined);
+  assert.equal(specialCharge(s), SPECIAL_COST);
+});
+
+void test('a regular special played during the breather keeps exactly its own second of cover', () => {
+  const { s, end } = lateShow();
+  until(s, end + 1);
+  marchingSheep(s, s.time, 1);
+  playButtons(s, 'S');
+  assert.equal(s.meter.special?.id, 'quake');
+  assert.equal(s.meter.guard, undefined);
+  const open = s.step + SPECIAL_TICKS.quake + 120;
+  until(s, open - 2);
+  marchingSheep(s, s.time - 0.26, 1);
+  assert.equal(
+    playButtons(s).find((e) => e.type === 'bonk')?.guarded,
+    'covered',
+  );
+  marchingSheep(s, s.time - 0.26, 1);
+  playButtons(s);
+  assert.equal(s.tally.hurts, 1);
+  assert.equal(s.tally.lastSpecial?.uses, 1);
+});

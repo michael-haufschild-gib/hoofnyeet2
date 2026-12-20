@@ -72,8 +72,8 @@ interface Cued {
 export class FuryMusic {
   private readonly engine: AudioEngine<EngineContext>;
   private readonly clock: AudioClock;
-  /** 'starting' from a level's tick 0 until its views are built (begin): a cue then waits for the new time. */
-  private phase: 'starting' | 'playing' = 'playing';
+  /** Tick zero supplies the cue. A live scene can still stall on its first render. */
+  private phase: 'starting' | 'drawing' | 'playing' = 'playing';
   private cued: Cued | null = null;
   /** The context time of sim zero the sounding track was planned on; null while none sounds. */
   private planned: number | null = null;
@@ -113,11 +113,11 @@ export class FuryMusic {
     this.seen = null;
   }
 
-  /** Tick 0's views are built: sim time starts now, as the host's does, and the track the tick cued starts on it. */
-  begin(): void {
-    this.phase = 'playing';
+  /** Zero with the host. Held frames have no follow call to schedule the track. */
+  begin(launch: 'live' | 'immediate' = 'immediate'): void {
+    this.phase = launch === 'live' ? 'drawing' : 'playing';
     this.clock.rebase(0);
-    this.start('music');
+    if (this.phase === 'playing') this.start('music');
   }
 
   /** Plays `track` at `rate` so its first beat is heard at sim time `zero`, fading out the one before; null fades to silence. */
@@ -136,11 +136,20 @@ export class FuryMusic {
     this.marked = this.clock.now();
   }
 
+  private reading() {
+    const mark = this.marked;
+    this.marked = null;
+    if (this.phase === 'playing') return mark ?? this.clock.now();
+    // A cold first draw can outlast beat one. On the next frame the host
+    // has rebased for any skipped time, so there is only one downbeat.
+    if (this.phase === 'drawing' && mark !== null) this.phase = 'playing';
+    return null;
+  }
+
   /** A live fight follows host time. Once the pony dies the surviving track has no more beats to meet. */
   follow(hostS: number, phase?: Phase): void {
-    if (this.phase === 'starting') return;
-    const heard = this.marked ?? this.clock.now();
-    this.marked = null;
+    const heard = this.reading();
+    if (heard === null) return;
     // Runner ticks can skip or rebase under the report. Keep the loop free
     // there, but still join a late decode or a freshly unlocked device once.
     if (phase === 'dead' && this.planned !== null) {

@@ -182,7 +182,10 @@ void test('a 15 ms loading hold between songs leaves the next first beat on the 
   assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - downbeat) < 0.001);
 });
 
-async function lossReport(recording: number | null = DECODED.gapless) {
+async function openingRun(
+  recording: number | null,
+  launch: 'live' | 'immediate',
+) {
   const p = await page(recording);
   const { audio, host, frames } = p;
   const { music } = audio;
@@ -193,7 +196,7 @@ async function lossReport(recording: number | null = DECODED.gapless) {
   music.restart();
   for (const ev of events)
     if (ev.type === 'music') music.cue(ev.track, ev.rate, ev.zero);
-  music.begin();
+  music.begin(launch);
   host.rebase(0);
   const frame = (ms: number) => {
     frames.frame(frames.ms + ms);
@@ -203,6 +206,11 @@ async function lossReport(recording: number | null = DECODED.gapless) {
     music.follow(Math.max(ctx.renderTime, ctx.tick / ctx.hz), s.phase);
     return stall;
   };
+  return { p, s, frame };
+}
+
+async function lossReport(recording: number | null = DECODED.gapless) {
+  const { p, s, frame } = await openingRun(recording, 'immediate');
   for (let i = 0; i < 600; i++) frame(1000 / 60);
   assert.equal(s.phase, 'dead');
   return { p, s, frame };
@@ -305,6 +313,35 @@ void test('a persistent 32 ms music offset in combat corrects once by the second
   assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
   playFor(p, 1);
   assert.equal(p.context.started.length, 2);
+  p.host.dispose();
+  await p.engine.dispose();
+});
+
+for (const gap of [16, 260, 530])
+  void test(`a live opening whose first draw takes ${gap} ms starts only one track on the host downbeat`, async () => {
+    const { p, s, frame } = await openingRun(DECODED.gapless, 'live');
+    const { context, host } = p;
+    frame(12);
+    assert.equal(s.step, 1);
+    assert.equal(frame(gap), gap > 250 ? 'rebased' : 'none');
+    assert.equal(context.started.length, 1);
+    assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+    assert.equal(track(p).source.stopAt, null);
+    for (let i = 0; i < 35; i++) frame(1000 / 60);
+    assert.equal(context.started.length, 1);
+    host.dispose();
+    await p.engine.dispose();
+  });
+
+void test('a zero-step refresh before the first rendered tick cannot start a throwaway downbeat', async () => {
+  const { p, s, frame } = await openingRun(DECODED.blind, 'live');
+  frame(4);
+  assert.equal(s.step, 0);
+  frame(8);
+  assert.equal(s.step, 1);
+  assert.equal(frame(300), 'rebased');
+  assert.equal(p.context.started.length, 1);
+  assert.ok(Math.abs(beatOne(p, 1, DECODED.blind) - ZERO) < 0.001);
   p.host.dispose();
   await p.engine.dispose();
 });

@@ -75,8 +75,7 @@ export class FuryScene implements Presenter<Drawn> {
       if (t.inFrame === 0) music.mark();
     }
     this.kit.session?.handle(live, events);
-    // The host zeroes its clock as soon as tick 0 is staged: the music's goes with it, the track tick 0 cued with them.
-    if (t.tick === 0) music.begin();
+    if (t.tick === 0) music.begin(this.follows ? 'live' : 'immediate');
   }
 
   frame(s: DeepReadonly<FuryState>, f: FrameInfo): void {

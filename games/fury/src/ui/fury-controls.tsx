@@ -1,6 +1,9 @@
 import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
+import { KeyboardSettings } from './keyboard/settings';
+import { useKeyLayout } from './keyboard/context';
+import { FACTORY_KEYS, type KeyLayout } from '../save/keyboard';
 import { useLayoutEffect, useContext, useRef, type ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
@@ -16,13 +19,13 @@ import './fury-controls.css';
 import './fury-madness.css';
 import './paper/gear.css';
 import './paper/legend.css';
+import './keyboard/settings.css';
 
 const MOVES = [
   {
     name: 'HOOF',
     action: 'Kick left',
-    arrow: '←',
-    key: 'A',
+    key: 'L',
     pad: 'LB / L1',
     position: 'Left shoulder',
     mouse: 'Left click',
@@ -30,8 +33,7 @@ const MOVES = [
   {
     name: 'POWER',
     action: 'Link moves',
-    arrow: '↓',
-    key: 'E',
+    key: 'P',
     pad: 'LT / L2',
     position: 'Left trigger',
     mouse: 'Click blue',
@@ -39,8 +41,7 @@ const MOVES = [
   {
     name: 'SPECIAL',
     action: 'Both sides',
-    arrow: '↑',
-    key: 'W',
+    key: 'S',
     pad: 'A / ✕',
     position: 'Bottom face',
     mouse: 'Wheel click',
@@ -48,18 +49,25 @@ const MOVES = [
   {
     name: 'YEET',
     action: 'Kick right',
-    arrow: '→',
-    key: 'S',
+    key: 'R',
     pad: 'RB / R1',
     position: 'Right shoulder',
     mouse: 'Right click',
   },
-];
+] as const;
+
+function posterCaps(layout: KeyLayout, key: keyof KeyLayout) {
+  const row = layout[key];
+  if (layout !== FACTORY_KEYS) return row;
+  // The familiar guide leads with an arrow. All spare aliases appear in Settings.
+  return [...row.slice(-1), ...row.slice(0, key === 'R' ? 2 : 1)];
+}
 
 function MoveLegend({ desktop }: { desktop: boolean }) {
+  const layout = useKeyLayout();
   return (
     <ul className={desktop ? 'fury-bindings' : 'fury-bindings fury-thumbs'}>
-      {MOVES.map(({ name, action, arrow, key, mouse, pad, position }) => (
+      {MOVES.map(({ name, action, key, mouse, pad, position }) => (
         <li key={name} data-move={name}>
           <h3>{name}</h3>
           <p>{action}</p>
@@ -67,10 +75,15 @@ function MoveLegend({ desktop }: { desktop: boolean }) {
             <>
               <span className="fury-pad-only fury-pad-key">{pad}</span>
               <span className="fury-pad-only">{position}</span>
-              <div className="fury-keys">
-                <kbd>{arrow}</kbd>
-                <kbd>{key}</kbd>
-                {name === 'YEET' && <kbd>D</kbd>}
+              <div
+                className="fury-keys"
+                data-custom={layout === FACTORY_KEYS ? undefined : ''}
+              >
+                {posterCaps(layout, key).map(({ code, label }) => (
+                  <kbd key={code} data-wide={label.length > 1 ? '' : undefined}>
+                    {label}
+                  </kbd>
+                ))}
               </div>
               <p className="fury-click">
                 <i aria-hidden="true" />
@@ -110,6 +123,25 @@ function DesktopHint() {
   );
 }
 
+function PosterHeading({ title }: Pick<PosterProps, 'title'>) {
+  const picture = useContext(PaperPicture);
+  const bone = (
+    <img
+      src={picture('/art/sprites/bone.webp')}
+      width={96}
+      height={60}
+      alt=""
+    />
+  );
+  return (
+    <h2>
+      {bone}
+      {title}
+      {bone}
+    </h2>
+  );
+}
+
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
 function Poster({
   title,
@@ -119,30 +151,13 @@ function Poster({
   replaces,
   children,
 }: PosterProps) {
-  const picture = useContext(PaperPicture);
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current;
     node?.showModal();
     return () => node?.close();
   }, []);
-  const heading = (
-    <h2>
-      <img
-        src={picture('/art/sprites/bone.webp')}
-        width={96}
-        height={60}
-        alt=""
-      />
-      {title}
-      <img
-        src={picture('/art/sprites/bone.webp')}
-        width={96}
-        height={60}
-        alt=""
-      />
-    </h2>
-  );
+  const heading = <PosterHeading title={title} />;
   const action = (
     <MenuButton
       className="fury-button fury-play"
@@ -177,7 +192,14 @@ function Poster({
             Your first clear or death replaces the level {replaces} save.
           </p>
         )}
-        {title !== 'Gear' && action}
+        {title === 'Controls' && device === 'desktop' ? (
+          <div className="fury-key-actions">
+            {action}
+            <KeyboardSettings />
+          </div>
+        ) : (
+          title !== 'Gear' && action
+        )}
         {onPlay && (
           <MenuButton
             className="fury-back"
@@ -197,13 +219,16 @@ function Poster({
 export function FuryControls(props: ControlsProps) {
   const picture = useContext(PaperPicture);
   const desktop = props.device === 'desktop';
+  const layout = useKeyLayout();
   return (
     <Poster title="Controls" {...props}>
       <p className="fury-method">
         {desktop ? (
           <>
             <span className="fury-key-only">
-              Arrow keys, A W S or mouse buttons. E for POWER.
+              {layout === FACTORY_KEYS
+                ? 'Arrow keys, A W S or mouse buttons. E for POWER.'
+                : 'Use any key shown or the mouse.'}
             </span>
             <span className="fury-pad-only">
               D-pad to move. Right face to go back. Start to pause.

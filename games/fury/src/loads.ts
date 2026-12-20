@@ -1,3 +1,5 @@
+import type { PhysicsLoader } from '../../../packages/physics/src/index';
+import type { FuryKeyboard } from './keyboard';
 import type { FuryAudio } from './audio/audio';
 import { ORBITAL_RECORDINGS } from './audio/stream';
 import { orbitalBooked } from './content/specials';
@@ -16,6 +18,14 @@ import {
   offerPictures,
 } from './view/pictures';
 import { costumePath } from './view/players/program';
+
+/** A level borrows these resources from the page that prepared the fight. */
+export interface FurySupplies {
+  readonly art: FuryArt;
+  readonly audio: FuryAudio;
+  readonly physics: PhysicsLoader;
+  readonly keyboard?: FuryKeyboard;
+}
 
 // Rerolls expose every basic plate. Only an equipped fridge needs the falling fish.
 const CARDS = PERK_IDS.filter((id) => id !== 'fridge');

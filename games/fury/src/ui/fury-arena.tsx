@@ -1,3 +1,4 @@
+import { spokenCap, useKeyLayout } from './keyboard/context';
 import { PaperPicture, paperSheets } from './paper/pictures';
 import type { FuryPrints } from '../prints';
 import { MenuButton } from './paper/button';
@@ -331,6 +332,7 @@ function RunScreens(
 export function FuryArena(props: ArenaProps) {
   const { match } = props;
   const status = useSignal(match?.run.status ?? null);
+  const keys = useKeyLayout(true);
   return (
     <section
       className="fury-arena"
@@ -339,12 +341,14 @@ export function FuryArena(props: ArenaProps) {
       aria-describedby="fury-pads"
     >
       <p id="fury-pads" className="fury-sr">
-        Tap either side to kick. Hoof kicks left with A, F, left arrow or left
-        click. Land {SPECIAL_COST} kicks to charge Special. Tap Special or press
-        W, up arrow or click the mouse wheel to hit both sides. Yeet kicks right
-        with S, D, J, right arrow or right click. When AUTO fills, kick toward
-        an enemy to fire. Tap Power, press E, down arrow or click the blue
-        button to link moves. Power with Special keeps your charge.
+        Tap either side to kick. Hoof kicks left with{' '}
+        {keys.L.map(spokenCap).join(', ')} or left click. Land {SPECIAL_COST}{' '}
+        kicks to charge Special. Tap Special or press
+        {keys.S.map(spokenCap).join(', ')} or click the mouse wheel to hit both
+        sides. Yeet kicks right with {keys.R.map(spokenCap).join(', ')} or right
+        click. When AUTO fills, kick toward an enemy to fire. Tap Power, press{' '}
+        {keys.P.map(spokenCap).join(', ')} or click the blue button to link
+        moves. Power with Special keeps your charge.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
       {match === null ||

@@ -1,5 +1,7 @@
 import type {
   DeviceClass,
+  Signal,
+  SignalSource,
   ViewportInfo,
 } from '../../../packages/core/src/index';
 import type {
@@ -14,6 +16,7 @@ import type { FuryAction } from './sim/def';
 import type { FootPad } from './sim/types/footwork';
 import { CHORD_TICKS } from './sim/footwork';
 import { STEP } from './sim/tuning';
+import { FACTORY_KEYS, KEY_ROWS, type KeyLayout } from './save/keyboard';
 
 /** Two distinct overlapping downs count only when one thumb can reach each button. */
 export const FURY_CHORDS: ActionChords<FuryAction> = {
@@ -49,6 +52,14 @@ function pad(action: FuryButton, device: DeviceClass): ActionZone<FuryAction> {
   };
 }
 
+/** Play and rehearsal both resolve physical codes before interpreting holds and chords. */
+export function keyboardActions(layout: KeyLayout) {
+  const keys: Record<string, FuryAction> = {};
+  for (const pad of KEY_ROWS)
+    for (const key of layout[pad]) keys[key.code] = pad === 'S' ? 'sDown' : pad;
+  return keys;
+}
+
 /**
  * Anywhere in the fight, left and right clicks kick their own sides and the
  * wheel button spends the special. Primary clicks also press drawn controls.
@@ -57,19 +68,7 @@ function pad(action: FuryButton, device: DeviceClass): ActionZone<FuryAction> {
  */
 export const FURY_INPUT: ActionMap<FuryAction> = {
   chords: FURY_CHORDS,
-  keys: {
-    KeyA: 'L',
-    KeyF: 'L',
-    ArrowLeft: 'L',
-    KeyD: 'R',
-    KeyJ: 'R',
-    KeyS: 'R',
-    ArrowRight: 'R',
-    KeyW: 'sDown',
-    ArrowUp: 'sDown',
-    KeyE: 'P',
-    ArrowDown: 'P',
-  },
+  keys: keyboardActions(FACTORY_KEYS),
   pad: { 0: 'sDown', 4: 'L', 5: 'R', 6: 'P' },
   mouse: { 0: 'L', 1: 'sDown', 2: 'R' },
   zones: zones('mobile'),
@@ -93,6 +92,7 @@ function zones(device: DeviceClass): ActionZone<FuryAction>[] {
 export function furyRunInput(
   demolishing: () => boolean,
   device: DeviceClass = 'mobile',
+  keyboard?: Signal<KeyLayout>,
 ): ActionMap<FuryAction> {
   const boot = (action: 'L' | 'R'): ActionZone<FuryAction> => ({
     action,
@@ -105,6 +105,10 @@ export function furyRunInput(
   });
   return {
     ...FURY_INPUT,
+    // The host binds again on Resume, cancelling any physical overlap from before Pause.
+    get keys() {
+      return keyboard ? keyboardActions(keyboard.get()) : FURY_INPUT.keys;
+    },
     zones: [boot('L'), boot('R'), ...zones(device)],
   };
 }
@@ -203,9 +207,17 @@ function menu(
   if (pressed & (CONFIRM | PREVIOUS | NEXT)) choose(dialog ?? scope, pressed);
 }
 
-function routePad(root: HTMLElement, pressed: number, held: number) {
+function routePad(
+  root: HTMLElement,
+  pressed: number,
+  held: number,
+  pad?: SignalSource<boolean>,
+) {
   if (!root.isConnected || !ownsPad(root)) return true;
-  if (pressed && root.dataset.kilnPad === undefined) root.dataset.kilnPad = '';
+  if (pressed && root.dataset.kilnPad === undefined) {
+    root.dataset.kilnPad = '';
+    pad?.set(true);
+  }
   const dialogs = root.querySelectorAll<HTMLDialogElement>('dialog[open]');
   const top = dialogs[dialogs.length - 1];
   const pause = top
@@ -222,15 +234,22 @@ function routePad(root: HTMLElement, pressed: number, held: number) {
  * Only a live arena has a Pause button. Other screens, including the
  * delay before Again appears, consume all presses before they reach play.
  */
-export function wireFuryPad(input: PlatformInput, root: HTMLElement | null) {
+export function wireFuryPad(
+  input: PlatformInput,
+  root: HTMLElement | null,
+  pad?: SignalSource<boolean>,
+) {
   if (!root) return undefined;
   const clear = () => {
     delete root.dataset.kilnPad;
+    pad?.set(false);
   };
   const offGesture = input.onGesture((kind) => {
     if (kind === 'keydown' || kind === 'pointerdown') clear();
   });
-  const offPad = input.onPad((pressed, held) => routePad(root, pressed, held));
+  const offPad = input.onPad((pressed, held) =>
+    routePad(root, pressed, held, pad),
+  );
   return () => {
     offPad();
     offGesture();

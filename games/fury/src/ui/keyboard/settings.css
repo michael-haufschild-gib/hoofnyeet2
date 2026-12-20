@@ -1,0 +1,186 @@
+.fury-key-actions,
+.fury-key-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.fury-key-switch,
+.fury-key-nav button,
+.fury-key-rows button {
+  min-height: 44px;
+  border: 3px solid var(--ink);
+  border-radius: 0.72rem;
+  padding: 0.3rem 0.8rem 0.43rem;
+  color: var(--ink);
+  background: linear-gradient(166deg, white 25%, var(--paper) 26%);
+  box-shadow:
+    inset 0 -4px #e3ac71,
+    0 2px var(--ink);
+  font:
+    1000 clamp(0.88rem, 2.5vw, 1.04rem)/1.1 Nunito,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.fury-key-nav button:last-child {
+  background: #3ed4c1;
+  box-shadow:
+    inset 0 -4px #129e90,
+    0 2px var(--ink);
+}
+
+.fury-key-nav button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fury-keyboard {
+  width: 36rem;
+}
+
+.fury-keyboard .fury-poster h2 {
+  font-size: clamp(1.62rem, 7.7vw, 3.05rem);
+  margin-inline: 2.6rem;
+}
+
+.fury-keyboard output {
+  min-height: 2.4em;
+  display: grid;
+  align-items: center;
+  font-weight: 1000;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.fury-key-rows {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  background: var(--ink);
+  box-shadow: 0 3px var(--ink);
+}
+
+.fury-key-rows fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(3px, 1vw, 0.5rem);
+  padding: clamp(0.4rem, 1.35vh, 0.68rem) 0.46rem;
+  background:
+    linear-gradient(163deg, #ffffff33 36%, transparent 36%), var(--row, #ffbe1e);
+}
+
+.fury-key-rows [data-move='HOOF'] {
+  --row: #ff6673;
+}
+
+.fury-key-rows [data-move='POWER'] {
+  --row: #84bbff;
+}
+
+.fury-key-rows [data-move='YEET'] {
+  --row: #3ed4c1;
+}
+
+.fury-key-rows strong {
+  font: 400 clamp(1.13rem, 5vw, 2rem)/1 var(--display);
+  text-align: left;
+  padding-left: 0.16em;
+  color: white;
+  -webkit-text-stroke: 0.14em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 0.07em 0 var(--ink);
+}
+
+.fury-key-rows button {
+  font-size: clamp(0.9rem, 4vw, 1.24rem);
+  padding-inline: 0;
+}
+
+.fury-key-rows button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+  box-shadow: inset 0 -3px #590f5b;
+}
+
+.fury-key-switch:active,
+.fury-key-rows button:active,
+.fury-key-nav button:enabled:active {
+  transform: translateY(2px);
+}
+
+.fury-keys[data-custom] {
+  width: 97%;
+  gap: min(0.3rem, 2%);
+}
+
+.fury-keys[data-custom] kbd {
+  min-width: 0;
+  font-family: Nunito, system-ui, sans-serif;
+  font-size: clamp(0.84rem, min(3vw, 5vh), 1.35rem);
+  font-weight: 1000;
+}
+
+.fury-keys[data-custom] kbd[data-wide] {
+  flex-grow: 0.45;
+  font-size: clamp(0.67rem, 1.8vw, 0.92rem);
+}
+
+@media (max-width: 475px) {
+  .fury-key-rows fieldset {
+    padding-inline: 3px;
+    grid-template-columns: minmax(0, 1.8fr) repeat(4, minmax(0, 1fr));
+  }
+
+  .fury-key-rows button,
+  .fury-key-nav button {
+    font-size: clamp(0.65rem, 3vw, 0.86rem);
+    border-width: 2px;
+  }
+
+  .fury-key-nav {
+    gap: 0.26rem;
+  }
+
+  .fury-key-nav button {
+    padding-inline: 0.44rem;
+  }
+}
+
+@media (max-width: 510px) {
+  .fury-poster .fury-key-actions .fury-play {
+    min-width: min(14rem, 44vw);
+    padding-inline: 0.45rem;
+  }
+  .fury-key-switch {
+    max-width: 36vw;
+    padding-inline: 0.2rem;
+  }
+}
+@media (max-height: 370px) and (min-width: 481px) {
+  .fury-keyboard .fury-poster h2 {
+    font-size: 1.5rem;
+  }
+  .fury-key-rows fieldset {
+    padding-block: 0.22rem;
+  }
+  .fury-key-rows button,
+  .fury-key-nav button {
+    min-height: 32px;
+    padding-block: 0.18rem 0.26rem;
+  }
+  .fury-keyboard output {
+    font-size: 0.84rem;
+    min-height: 1.3em;
+  }
+}

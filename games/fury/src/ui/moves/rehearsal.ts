@@ -1,5 +1,6 @@
 import { InputChords } from '../../../../../packages/platform/src/index';
 import { FURY_CHORDS, FURY_INPUT } from '../../input';
+import { FACTORY_KEYS, type KeyLayout } from '../../save/keyboard';
 import {
   CHORD_TICKS,
   judgeFootwork,
@@ -83,9 +84,9 @@ function button(action: unknown) {
     : null;
 }
 
-/** The combat map binds the physical S key to a right kick, never the sim's S. */
-export function practiceKey(code: string) {
-  return button(FURY_INPUT.keys?.[code]);
+/** Practice and combat read the same physical codes and solo SPECIAL edges. */
+export function practiceKey(code: string, keys = FURY_INPUT.keys) {
+  return button(keys?.[code]);
 }
 
 /** Primary follows the drawn button. Wheel and secondary keep their ordinary physical assignments. */
@@ -238,8 +239,20 @@ export function earnedSide(figure: FootFigure, round: PracticeTurn) {
     : null;
 }
 
+/** Arrows are literal defaults. A customized chart follows the first key in each row. */
+export function actionSymbol(pad: Key, layout: KeyLayout) {
+  const first = layout[pad][0];
+  if (!first || layout === FACTORY_KEYS) return MOVE_CALLS[pad].arrow;
+  return first.code === 'Space' ? '␣' : first.label;
+}
+
 /** What fingers actually did, preserving the order in which a pair landed. */
-export function pressedSigns(round: PracticeTurn, first: number, end: number) {
+export function pressedSigns(
+  round: PracticeTurn,
+  first: number,
+  end: number,
+  layout = FACTORY_KEYS,
+) {
   if (!('tape' in round)) return '';
   if (
     end === first + 1 &&
@@ -250,7 +263,7 @@ export function pressedSigns(round: PracticeTurn, first: number, end: number) {
   let printed = '';
   for (let i = first; i < end; i++) {
     const press = round.tape[i];
-    if (press) printed += MOVE_CALLS[press.key].arrow;
+    if (press) printed += actionSymbol(press.key, layout);
   }
   return printed;
 }

@@ -26,6 +26,8 @@ import {
   startFury,
 } from '../game';
 import { wireFuryPad } from '../input';
+import { FuryKeyboard } from '../keyboard';
+import { KeyboardPage } from './keyboard/context';
 import { FURY_SAVE, type FurySave } from '../save/save';
 import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
@@ -139,6 +141,7 @@ const TITLE: Screen = { kind: 'title' };
  */
 async function begin(
   host: Host,
+  keyboard: FuryKeyboard,
   plan: FuryPlan,
   save: FurySave,
   audio: FuryAudio,
@@ -162,7 +165,7 @@ async function begin(
       host.render.scope('page'),
     );
     show({ kind: 'run', plan, match: null, ticket });
-    kit = await preparing;
+    kit = { ...(await preparing), keyboard };
     run = startFury(host, options, kit, plan.daily, clock, plan.replacing);
   } catch {
     kit?.art.dispose();
@@ -223,10 +226,13 @@ function FuryPage({ host }: { host: Host }) {
   const [screen, setScreen] = useState<Screen>(TITLE);
   const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
   const playback = useSignal(current?.audio.menu.status ?? null);
+  const [keyboard] = useState(() => new FuryKeyboard());
+  useLayoutEffect(() => keyboard.open(host.platform), [host, keyboard]);
   const starting = useRef(false);
   const bindPad = useCallback(
-    (root: HTMLElement | null) => wireFuryPad(host.platform.input, root),
-    [host],
+    (root: HTMLElement | null) =>
+      wireFuryPad(host.platform.input, root, keyboard.pad),
+    [host, keyboard],
   );
   const { select, launch, release } = useTitlePlan(
     host,
@@ -244,12 +250,12 @@ function FuryPage({ host }: { host: Host }) {
   const start = (plan: FuryPlan) => {
     if (starting.current) return;
     starting.current = true;
-    void begin(host, plan, save, audio, setScreen).finally(() => {
+    void begin(host, keyboard, plan, save, audio, setScreen).finally(() => {
       starting.current = false;
     });
     release();
   };
-  return (
+  const content = (
     <ButtonAudio value={audio.menu}>
       <main className="fury" ref={bindPad}>
         {screen.kind === 'run' ? (
@@ -270,6 +276,11 @@ function FuryPage({ host }: { host: Host }) {
         )}
       </main>
     </ButtonAudio>
+  );
+  return (
+    <KeyboardPage value={{ keyboard, lifecycle: host.platform.lifecycle }}>
+      {content}
+    </KeyboardPage>
   );
 }
 

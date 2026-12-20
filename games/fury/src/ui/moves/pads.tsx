@@ -1,8 +1,11 @@
 import type { PointerEvent } from 'react';
+import { FACTORY_KEYS } from '../../save/keyboard';
+import { useKeyLayout } from '../keyboard/context';
 import type { FootFigure, FootPress } from '../../sim/footwork';
 import type { useRehearsal } from './rehearse';
 import {
   MOVE_CALLS,
+  actionSymbol,
   moveStrip,
   practiceMouse,
   practicePrompt,
@@ -14,10 +17,10 @@ type Key = FootPress['key'];
 type Trial = ReturnType<typeof useRehearsal>;
 
 const LABELS = {
-  L: { pad: 'LB / L1', keys: 'A · F · ←', mouse: 'Left click' },
-  P: { pad: 'LT / L2', keys: 'E · ↓', mouse: 'Click POWER' },
-  S: { pad: 'A / ✕', keys: 'W · ↑', mouse: 'Wheel click' },
-  R: { pad: 'RB / R1', keys: 'S · D · J · →', mouse: 'Right click' },
+  L: { pad: 'LB / L1', mouse: 'Left click' },
+  P: { pad: 'LT / L2', mouse: 'Click POWER' },
+  S: { pad: 'A / ✕', mouse: 'Wheel click' },
+  R: { pad: 'RB / R1', mouse: 'Right click' },
 };
 
 function pointer(
@@ -32,7 +35,8 @@ function pointer(
 }
 
 function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
-  const { name, arrow } = MOVE_CALLS[button];
+  const { name } = MOVE_CALLS[button];
+  const layout = useKeyLayout();
   return (
     <button
       type="button"
@@ -59,11 +63,11 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
       }}
     >
       <span>
-        {arrow} {name}
+        {actionSymbol(button, layout)} {name}
       </span>
       <small className="fury-pad-only">{LABELS[button].pad}</small>
       <small className="fury-key-only">
-        {LABELS[button].keys}
+        {layout[button].map((k) => k.label).join(' · ')}
         <span> · {LABELS[button].mouse}</span>
       </small>
     </button>
@@ -90,6 +94,12 @@ function mark(round: PracticeTurn, first: number, end: number) {
   return kind === 'next' ? 'next' : 'miss';
 }
 
+function prompt(figure: FootFigure, round: PracticeTurn, custom: boolean) {
+  if (round.mode === 'ready' && custom)
+    return 'Follow your keys. Tap stacked pairs together.';
+  return practicePrompt(figure, round);
+}
+
 /** A playhead crosses the spaces, distinct from the examiner's next expected button. */
 export function CountStrip({
   figure,
@@ -99,13 +109,14 @@ export function CountStrip({
   round: PracticeTurn;
 }) {
   const strip = moveStrip(figure);
+  const layout = useKeyLayout();
   const result = round.mode === 'play' ? round.call.kind : round.mode;
   const active = result === 'watch' || result === 'next';
   return (
     <>
       <ol className="fury-steps" aria-label="Move sequence">
         {strip.map(({ key, first: start, end }, slot) => {
-          const actual = pressedSigns(round, start, end);
+          const actual = pressedSigns(round, start, end, layout);
           return (
             <li
               key={slot}
@@ -123,7 +134,7 @@ export function CountStrip({
                   ? '–'
                   : MOVE_CALLS[key].pads.map((pad) => (
                       <span key={pad} data-kick={pad}>
-                        {MOVE_CALLS[pad].arrow}
+                        {actionSymbol(pad, layout)}
                       </span>
                     ))}
               </b>
@@ -138,7 +149,7 @@ export function CountStrip({
         data-result={result}
         aria-live={active ? 'off' : 'polite'}
       >
-        {practicePrompt(figure, round)}
+        {prompt(figure, round, layout !== FACTORY_KEYS)}
       </p>
     </>
   );

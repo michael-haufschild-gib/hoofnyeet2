@@ -208,6 +208,7 @@ export class FuryScene implements Presenter<Drawn> {
       cues: this.cues,
       motion: this.motion,
       device: this.device,
+      keyboard: this.kit.keyboard,
     };
     this.kit.session = new FurySession(this.render, this.size, kit, s);
   }

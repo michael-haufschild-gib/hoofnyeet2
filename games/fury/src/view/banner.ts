@@ -6,6 +6,7 @@ import { STEP } from '../sim/tuning';
 import { KNOCKOUT_CUES } from '../content/finish';
 import { type BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
+import type { FuryKeyboard } from '../keyboard';
 import type { FarmDeed } from './headliners/deed';
 import { ringLettering } from './controls/print';
 import type { FuryState } from '../sim/types/types';
@@ -36,6 +37,7 @@ export class Banner {
   private readonly normal: BitmapText;
   private strike: Sprite | null = null;
   deed: FarmDeed | undefined;
+  keyboard?: FuryKeyboard;
   private ready: BitmapText | null = null;
   private count: BitmapText | null = null;
   private title: BitmapText;
@@ -317,7 +319,8 @@ export class Banner {
     if (this.strike) this.strike.visible = false;
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
-    this.hint.view.visible = !live && s.tutorial && this.hint.teach(s);
+    this.hint.view.visible =
+      !live && s.tutorial && this.hint.teach(s, this.keyboard?.legend);
     if (!live && !this.hint.view.visible) return;
     if (live && this.card?.move === 'orbital')
       return this.broadcast(layout, s, this.card);

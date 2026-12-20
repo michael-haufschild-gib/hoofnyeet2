@@ -131,6 +131,7 @@ export function startFury(
     input: furyRunInput(
       () => run.ui.get()?.phase === 'demolition',
       host.platform.deviceClass,
+      kit.keyboard?.layout,
     ),
     cues: FURY_CUES,
     save: FURY_SAVE,

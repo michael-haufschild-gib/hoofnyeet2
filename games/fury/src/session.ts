@@ -6,11 +6,10 @@ import {
   random,
   type ViewportInfo,
 } from '../../../packages/core/src/index';
-import type { PhysicsLoader } from '../../../packages/physics/src/index';
 import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
-import { FuryLoads } from './loads';
+import { FuryLoads, type FurySupplies } from './loads';
 import { realmAt } from './sim/content/realms';
 import { acceptsTap } from './sim/combat/kick';
 import { rampage } from './sim/combat/slay';
@@ -81,10 +80,9 @@ export class FurySession {
   constructor(
     host: StageHost & CoatPainter,
     size: ViewportInfo,
-    kit: Pick<FuryLoads, 'art' | 'audio'> & {
+    kit: FurySupplies & {
       readonly device?: DeviceClass;
       readonly motion?: CapsPort['motion'];
-      readonly physics: PhysicsLoader;
       readonly cues: FuryCues;
     },
     s: FuryState,
@@ -98,6 +96,7 @@ export class FurySession {
     this.cues = kit.cues;
     this.painter = host;
     this.show = this.build(s, host);
+    this.show.banner.keyboard = kit.keyboard;
     this.show.pony.motion = kit.motion ?? 'full';
     this.show.gore.prepare(kit.physics);
     this.specials = new SpecialShow(this.stage, kit.art);

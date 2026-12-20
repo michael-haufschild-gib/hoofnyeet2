@@ -1,0 +1,86 @@
+import {
+  signal,
+  type SignalSource,
+  type KvWrite,
+} from '../../../packages/core/src/index';
+import {
+  openStore,
+  type Platform,
+  type SaveStore,
+} from '../../../packages/platform/src/index';
+import type { FootPad } from './sim/types/footwork';
+import {
+  FACTORY_KEYS,
+  KEY_ROWS,
+  KEYBOARD_SAVE,
+  sameKeyboard,
+  type BoundKey,
+  type KeyLayout,
+} from './save/keyboard';
+
+/** A specific position in the list of keys accepted for one action. */
+export interface KeySlot {
+  readonly pad: FootPad;
+  readonly index: number;
+}
+
+function findSlot(layout: KeyLayout, code: string) {
+  for (const pad of KEY_ROWS) {
+    const index = layout[pad].findIndex((key) => key.code === code);
+    if (index >= 0) return { pad, index };
+  }
+  return undefined;
+}
+
+function replace(layout: KeyLayout, slot: KeySlot, next: BoundKey): KeyLayout {
+  const row = layout[slot.pad].map((key, i) => (i === slot.index ? next : key));
+  return { ...layout, [slot.pad]: row };
+}
+
+/** Preview the whole exchange so declining it cannot orphan an action or change its label. */
+export function keyChange(layout: KeyLayout, slot: KeySlot, next: BoundKey) {
+  const previous = layout[slot.pad][slot.index];
+  if (!previous) throw new RangeError('No key in this slot');
+  const occupied =
+    previous.code === next.code ? undefined : findSlot(layout, next.code);
+  const keys = replace(layout, slot, next);
+  return {
+    keys: occupied ? replace(keys, occupied, previous) : keys,
+    occupied,
+  };
+}
+
+/** A page owns one keyboard. A write in a different tab cannot retarget a held key here. */
+export class FuryKeyboard {
+  readonly layout: SignalSource<KeyLayout> = signal(FACTORY_KEYS);
+  readonly pad: SignalSource<boolean> = signal(false);
+  private store?: SaveStore<KeyLayout>;
+
+  /** Keep controller prompts independent of the desktop player's physical layout. */
+  get legend() {
+    return this.pad.get() ? FACTORY_KEYS : this.layout.get();
+  }
+
+  /** Load local controls independently of the campaign or its current owner. */
+  open({
+    deviceClass,
+    kv,
+    lifecycle,
+  }: Pick<Platform, 'deviceClass' | 'kv' | 'lifecycle'>) {
+    if (deviceClass !== 'desktop') return undefined;
+    const store = openStore(KEYBOARD_SAVE, kv, lifecycle);
+    this.store = store;
+    this.layout.set(store.read());
+    return () => {
+      store.close();
+      if (this.store === store) this.store = undefined;
+    };
+  }
+
+  /** Even with storage disabled the new bindings last through this page's runs and retries. */
+  save(keys: KeyLayout): KvWrite {
+    const status = this.store?.commit(() => keys) ?? 'blocked';
+    this.layout.set(sameKeyboard(keys, FACTORY_KEYS) ? FACTORY_KEYS : keys);
+    return status;
+  }
+}

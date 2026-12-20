@@ -164,21 +164,10 @@ void test('the physical keyboard map keeps W for SPECIAL, E for POWER and S for 
     'KeyX',
     'Space',
   ];
-  assert.deepEqual(codes.map(practiceKey), [
-    'L',
-    'L',
-    'L',
-    'P',
-    'P',
-    'S',
-    'S',
-    'R',
-    'R',
-    'R',
-    'R',
-    null,
-    null,
-  ]);
+  assert.deepEqual(
+    codes.map((code) => practiceKey(code)),
+    ['L', 'L', 'L', 'P', 'P', 'S', 'S', 'R', 'R', 'R', 'R', null, null],
+  );
 });
 
 void test('primary mouse follows the four drawn pads while wheel and secondary keep their fighter mappings', () => {

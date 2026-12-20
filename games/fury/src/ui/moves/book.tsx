@@ -11,7 +11,9 @@ import { FOOT_ENDS } from '../../sim/types/footwork';
 import { COMMAND_REST_TICKS } from '../../sim/combat/perform';
 import type { FuryKit } from '../../game';
 import { MenuButton } from '../paper/button';
-import { moveTargets } from './rehearsal';
+import { moveTargets, MOVE_CALLS, actionSymbol } from './rehearsal';
+import { FACTORY_KEYS, KEY_ROWS } from '../../save/keyboard';
+import { useKeyLayout } from '../keyboard/context';
 import { CountStrip } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { PracticeFloor } from './studio';
@@ -111,33 +113,32 @@ function stageTempo({ slow, beat }: MoveLesson) {
     : 'Use this song or the title beat.';
 }
 
+const PAD_CAPS = { L: 'LB', P: 'LT', S: 'A / ✕', R: 'RB' };
+
 function Timing({ beat }: { beat: number }) {
+  const layout = useKeyLayout();
   return (
     <div className="fury-move-timing">
       <p>
         <b>{Math.round(60 / beat)} BPM</b> · {Math.round(beat * 500)} ms/box.
       </p>
       <p>
-        <b>–</b> Rest. Tap stacked arrows together within{' '}
-        {Math.round(CHORD_TICKS * STEP * 1000)} ms.
+        <b>–</b> Rest. Tap stacked {layout === FACTORY_KEYS ? 'arrows' : 'keys'}{' '}
+        together within {Math.round(CHORD_TICKS * STEP * 1000)} ms.
       </p>
       <p className="fury-move-map">
-        <span>
-          ← HOOF <kbd className="fury-key-only">A</kbd>
-          <kbd className="fury-pad-only">LB</kbd>
-        </span>
-        <span>
-          ↓ POWER <kbd className="fury-key-only">E</kbd>
-          <kbd className="fury-pad-only">LT</kbd>
-        </span>
-        <span>
-          ↑ SPECIAL <kbd className="fury-key-only">W</kbd>
-          <kbd className="fury-pad-only">A / ✕</kbd>
-        </span>
-        <span>
-          → YEET <kbd className="fury-key-only">S</kbd>
-          <kbd className="fury-pad-only">RB</kbd>
-        </span>
+        {KEY_ROWS.map((pad) => {
+          const icon = actionSymbol(pad, layout);
+          const label = layout[pad][0]?.label;
+          return (
+            <span key={pad}>
+              {icon !== label ? icon + ' ' : ''}
+              {MOVE_CALLS[pad].name}{' '}
+              <kbd className="fury-key-only">{label}</kbd>
+              <kbd className="fury-pad-only">{PAD_CAPS[pad]}</kbd>
+            </span>
+          );
+        })}
       </p>
     </div>
   );

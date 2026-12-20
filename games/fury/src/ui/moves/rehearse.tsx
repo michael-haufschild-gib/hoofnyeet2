@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -11,6 +12,8 @@ import type { Platform } from '../../../../../packages/platform/src/index';
 import type { FootFigure, FootPress } from '../../sim/footwork';
 import type { PracticeRoom } from '../../practice';
 import { MenuButton } from '../paper/button';
+import { keyboardActions } from '../../input';
+import { useKeyLayout } from '../keyboard/context';
 import {
   PracticeFingers,
   practiceTick,
@@ -35,7 +38,11 @@ export interface MoveLesson {
 
 type Down = (contact: string | number, key: Key, ms: number) => void;
 
-function keyboard(event: KeyboardEvent, down: Down) {
+function keyboard(
+  event: KeyboardEvent,
+  down: Down,
+  keys: ReturnType<typeof keyboardActions>,
+) {
   if (
     event.metaKey ||
     event.ctrlKey ||
@@ -43,7 +50,7 @@ function keyboard(event: KeyboardEvent, down: Down) {
     event.nativeEvent.isComposing
   )
     return;
-  const key = practiceKey(event.code);
+  const key = practiceKey(event.code, keys);
   if (!key) return;
   event.preventDefault();
   if (!event.repeat) down(event.code, key, event.timeStamp);
@@ -129,6 +136,8 @@ export function useRehearsal(
   useCount(frames, lesson, round, latest, change);
   const held = useKeys(lifecycle, latest, change);
   const down = useScore(room, lesson, latest, change, held);
+  const layout = useKeyLayout(true);
+  const keys = useMemo(() => keyboardActions(layout), [layout]);
   const reset = () => {
     held.clear();
     change(ready);
@@ -152,7 +161,7 @@ export function useRehearsal(
           ? ready
           : { mode: 'watch', start: practiceTick(frames.now()), slot: 0 },
       ),
-    onKeyDown: (event: KeyboardEvent) => keyboard(event, down),
+    onKeyDown: (event: KeyboardEvent) => keyboard(event, down, keys),
     onKeyUp: (event: KeyboardEvent) => {
       if (event.key === 'Meta') reset();
       else up(event.code);

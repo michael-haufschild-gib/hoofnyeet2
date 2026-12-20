@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { rampage } from '../../sim/combat/slay';
 import { SPECIAL_COST } from '../../sim/types/special';
 import { STRIKE } from '../../sim/tuning';
+import { FACTORY_KEYS, type KeyLayout } from '../../save/keyboard';
 import type { FuryState, Side } from '../../sim/types/types';
 import { fitWord } from './keycap';
 import { DISPLAY_FONT } from '../popups';
@@ -34,6 +35,21 @@ function waiting(s: FuryState) {
   return side;
 }
 
+function cap(keys: KeyLayout, pad: 'L' | 'R' | 'S') {
+  const first = keys[pad][0];
+  return first?.code === 'Space' ? 'SPACE' : (first?.label ?? '');
+}
+
+function tip(keys: KeyLayout, pad: 'L' | 'R' | 'S') {
+  return keys === FACTORY_KEYS ? '' : ' · ' + cap(keys, pad);
+}
+
+function choice(keys: KeyLayout) {
+  return keys === FACTORY_KEYS
+    ? 'EITHER SIDE'
+    : cap(keys, 'L') + ' OR ' + cap(keys, 'R');
+}
+
 /** Keep each cue and its arrow together. Measuring an arrow glyph on a cold
  * fallback face can block the next kick for several frames. */
 export class SideHint {
@@ -54,15 +70,15 @@ export class SideHint {
   }
 
   /** Offer either hoof together, then point to the survivor the player left behind. */
-  teach(s: FuryState) {
+  teach(s: FuryState, keys = FACTORY_KEYS) {
     if (s.stop || s.wave || s.phase !== 'wave' || s.meter.armed || rampage(s))
       return false;
     const target = waiting(s);
-    if (target === 'both') return this.set('EITHER SIDE\nOR BOTH!', null);
-    if (target)
-      return this.set(target === -1 ? 'KICK LEFT' : 'KICK RIGHT', target);
+    if (target === 'both') return this.set(choice(keys) + '\nOR BOTH!', null);
+    if (target === -1) return this.set('KICK LEFT' + tip(keys, 'L'), -1);
+    if (target === 1) return this.set('KICK RIGHT' + tip(keys, 'R'), 1);
     if (s.tally.hits === 2)
-      return this.set(SPECIAL_COST + ' HITS = SPECIAL', null);
+      return this.set(SPECIAL_COST + ' HITS = SPECIAL' + tip(keys, 'S'), null);
     return false;
   }
 

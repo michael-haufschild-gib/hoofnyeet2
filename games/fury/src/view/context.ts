@@ -3,11 +3,8 @@ import { GADGETS, PERK_IDS } from '../sim/types/perk-ids';
 import type { DeepReadonly, Scope } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { AUDIO_IDS } from '../audio/ids';
-import {
-  loadPhysics,
-  type PhysicsLoader,
-} from '../../../../packages/physics/src/index';
-import { prepareFight } from '../loads';
+import { loadPhysics } from '../../../../packages/physics/src/index';
+import { prepareFight, type FurySupplies } from '../loads';
 import { standardRoute } from '../sim/content/realms';
 import { blankFury, type FuryOptions } from '../sim/fresh';
 import type { FuryState } from '../sim/types/types';
@@ -23,10 +20,7 @@ import type { FurySession } from '../session';
  * pictures, the page's sound, and the level on screen, which the scene
  * fills in for the debug handle.
  */
-export interface FuryKit {
-  readonly art: FuryArt;
-  readonly audio: FuryAudio;
-  readonly physics: PhysicsLoader;
+export interface FuryKit extends FurySupplies {
   /** The views of the level on screen; null until the host starts one. */
   session: FurySession | null;
 }

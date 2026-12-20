@@ -397,6 +397,11 @@
           "value": 79,
           "wp": "Fury G360 · reward rotating the full move book",
           "reason": "Pay extra post-show cover for a wider repertoire in overtime. Keep the one-second guard and all attacks for repeats and remember only performances that land or save a hit."
+        },
+        {
+          "value": 80,
+          "wp": "Fury G362 · price heavy hits by the visible load",
+          "reason": "Let a loaded helmet do the same damage whether Buttercup parries it or lets it through. Keep the two-hit minimum, late thresholds and earned POWER protection."
         }
       ],
       "viewRules": [

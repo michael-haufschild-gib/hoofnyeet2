@@ -422,6 +422,11 @@
           "value": 84,
           "wp": "Fury G381 · recovery, thumb travel and tiring first-tour bosses",
           "reason": "Let kicks earn faster recovery through level 30 and allow a full thumb reach on the first rehearsed POWER. On the first tour only, double hoof hits and returned shots once a boss starts repeating its full act."
+        },
+        {
+          "value": 85,
+          "wp": "Fury G399 · carry the beat into fast POWER phrases",
+          "reason": "Let players count three boxes across two beats above 172 BPM. Follow the first press across boss cues and protect earned SPECIAL on a split pair without delaying ordinary kicks."
         }
       ],
       "viewRules": [

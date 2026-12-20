@@ -1,6 +1,6 @@
 import { Container, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
-import { GUARD_TICKS } from '../../sim/combat/special';
+import { afterglowTicks, GUARD_TICKS } from '../../sim/combat/special';
 import { STEP } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
@@ -85,7 +85,7 @@ export class SpecialGuard {
     (side === 1 ? this.right : this.left).at = tick;
   }
 
-  /** The move owns the entrance. Only the last second can fold the protection away. @hot */
+  /** The wings fold over the entire earned window, including a late reprieve. @hot */
   pose(
     s: FuryState,
     tick: number,
@@ -99,8 +99,10 @@ export class SpecialGuard {
       s.phase !== 'dead' && (special !== undefined || guard !== undefined);
     this.plates.visible = shell.visible;
     if (!shell.visible) return;
+    const extra = afterglowTicks(s);
     const close = guard
-      ? 1 - ease.linear((guard.untilTick - tick) / GUARD_TICKS)
+      ? 1 -
+        ease.linear((guard.untilTick + extra - tick) / (GUARD_TICKS + extra))
       : 0;
     const arrive = special ? ease.outBack((tick - special.startTick) / 13) : 1;
     const scale = (0.63 + 0.37 * arrive) * (1 - 0.6 * ease.inQuad(close));

@@ -79,6 +79,35 @@ void test('the gold wings cover the whole strike and its last 120 steps before f
   assert.deepEqual(bad, []);
 });
 
+void test('a paid second move holds both wings wide after the first second and folds on the last protected step', (t) => {
+  const { shell, s, part } = chargedGuard(t);
+  s.stop = 30;
+  const guard = part('arse guard');
+  const plates = part('guard plates');
+  s.meter.scored = ['LLRR.LL', 'LLRR.RR'];
+  s.meter.guard = {
+    atHit: 20,
+    untilTick: s.step + 120,
+    performed: true,
+    footwork: { code: 'LLRR.RR', side: 1 },
+  };
+  const taps = { [-1]: -1, 1: -1 };
+  function width(age: number) {
+    shell.pose(s, s.step + age, 9, -60, taps);
+    assert.equal(guard.visible, true);
+    assert.equal(plates.scale.x, guard.scale.x);
+    return guard.scale.x;
+  }
+  assert.equal(width(0), 1);
+  assert.ok(width(120) > 0.9);
+  assert.ok(width(240) > 0.7);
+  assert.ok(width(359) < 0.42);
+  delete s.meter.guard;
+  shell.pose(s, s.step + 360, 9, -60, taps);
+  assert.equal(plates.visible, false);
+  assert.equal(guard.visible, false);
+});
+
 void test('a fresh kick tucks only its own guard through contact, then both guards recover independently', (t) => {
   const { shell, s, part } = chargedGuard(t);
   furySim.step(s, ['S'], []);

@@ -1,10 +1,12 @@
 import { Container, Graphics, Matrix, type Texture } from 'pixi.js';
-import { createScope } from '../../../../packages/core/src/index';
+import {
+  type CapsPort,
+  createScope,
+} from '../../../../packages/core/src/index';
 import {
   compileRig,
   composeSkin,
   createPose,
-  type Pose,
   POSE_STRIDE,
   type Rig,
   type RigEvent,
@@ -96,21 +98,21 @@ export class PonyView {
   /** The pony rig, shared and read-only. */
   readonly rig = ponyRig();
   /** This frame's solved pose in the pony's own axes. */
-  readonly pose: Pose;
+  readonly pose = createPose(this.rig);
   private readonly drawn: RigView;
   private readonly portrait: PonyPortrait;
   private readonly spatter: PonySpatter;
-  private readonly moves: PonyMoves;
-  private readonly jump: Somersault;
+  private readonly moves = new PonyMoves(this.rig);
+  private readonly jump = new Somersault(this.rig);
   private readonly duck = duckBelowPress(this.rig);
   private readonly gag: Backfire;
   readonly outfit: PonyOutfit;
   private readonly feet: Record<Side, StrikingHoof>;
   private readonly marks = { [-1]: new HoofMark(), 1: new HoofMark() };
   private facing: Side = 1;
-  private readonly layer: ReturnType<typeof ponyPoseLayer>;
-  private readonly solve: ReturnType<typeof ponyGround>;
-  private readonly extras: ReturnType<typeof extraTargets>;
+  private readonly layer = ponyPoseLayer(this.rig);
+  private readonly solve = ponyGround(this.rig);
+  private readonly extras = extraTargets(this.rig);
   private readonly body: number;
   private readonly back = new Container({ label: 'pony:back' });
   private readonly front = new Container({ label: 'pony:front' });
@@ -120,6 +122,8 @@ export class PonyView {
   private gone = false;
   /** True while the level calls for sunglasses whatever the pony is doing. */
   cool = false;
+  /** The retry keeps its ordinary idle under reduced motion. */
+  motion: CapsPort['motion'] = 'full';
   private wet = 0;
   private readonly hats: HatTower;
   private readonly flight: Flight;
@@ -137,7 +141,6 @@ export class PonyView {
    * art as drawn.
    */
   constructor(art: FuryArt, painter?: CoatPainter, stage?: FuryStage) {
-    this.pose = createPose(this.rig);
     const scope = createScope('pony');
     this.view = new Aura(painter ?? null, scope);
     this.pictures = new PonyArt(art, painter ?? null);
@@ -150,13 +153,8 @@ export class PonyView {
     };
     this.outfit = new PonyOutfit(this.rig, this.drawn.view, art);
     this.view.once('destroyed', () => scope.dispose());
-    this.moves = new PonyMoves(this.rig);
-    this.jump = new Somersault(this.rig);
     const drawn = this.drawn.view;
     this.gag = new Backfire(this.rig, drawn, art, stage?.world ?? drawn);
-    this.layer = ponyPoseLayer(this.rig);
-    this.solve = ponyGround(this.rig);
-    this.extras = extraTargets(this.rig);
     this.body = (this.rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
     this.hats = new HatTower(art, stage);
     this.flight = new Flight(art);
@@ -336,6 +334,7 @@ export class PonyView {
     const input = this.input(s, time, jig);
     this.layer(this.rig, this.pose, input);
     this.jump.pose(s, this.pose, this.facing);
+    this.extras.countIn(this.pose, s, this.motion);
     this.portrait.take.stage(s, this.pose, time);
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift });
     this.moves.attacks.command.grip(this.pose, this.facing);

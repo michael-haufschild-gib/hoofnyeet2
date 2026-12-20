@@ -36,6 +36,7 @@ import { venueAt } from '../sim/content/venues';
 import {
   actorCrops,
   pictureSheet,
+  queueEntrants,
   retireSheetCells,
   sheetFrame,
 } from './players/rows';
@@ -48,7 +49,6 @@ import {
   scrapSheet,
   actorPath,
   headlinerPath,
-  leavingPictures,
   stopArt,
   venuePainting,
 } from './players/program';
@@ -82,6 +82,7 @@ export class FuryArt {
   private readonly loaded = new Map<string, Texture>();
   private readonly crops?: WeakMap<Texture, Frame>;
   private readonly cells = new Map<string, Texture>();
+  private entrance = 0;
   private readonly waiting = new Set<string>();
   private track: RenderHost['trackPicture'] | undefined;
   private readonly commonOwner = { shared: true };
@@ -113,8 +114,17 @@ export class FuryArt {
     this.track = render.trackPicture.bind(render);
   }
 
+  /** Stop when the renderer declines an offer. The intro can retry that sheet. */
+  ridePicture(previous: string) {
+    if (this.files.bitmap(pictureUrl(previous))) return null;
+    for (const path of this.waiting)
+      if (this.files.bitmap(pictureUrl(path))) return this.get(path);
+    return null;
+  }
+
   /** A sheet that could not fit beside the outgoing cast. The first draw can already have bound it. */
-  introPicture() {
+  introPicture(time?: number) {
+    if (time !== undefined && time >= this.entrance) return null;
     for (const path of this.waiting) {
       this.waiting.delete(path);
       if (this.files.bitmap(pictureUrl(path)))
@@ -240,18 +250,21 @@ export class FuryArt {
     return Promise.all([costume, ...missing.map(load)]);
   }
 
+  /** Once the old set is gone, retry only the performers due on stage first. */
+  settleTrip(s: FuryState) {
+    this.keepTrip(s.route, s.stop);
+    if (this.crops) this.entrance = queueEntrants(this.waiting, s);
+  }
+
   /** Destination stop. Keep only staged props on departure, then the old sky through the fade. */
   keepTrip(
     route: readonly RealmId[],
     stop: number,
     phase: TripStage = 'settled',
   ) {
+    this.entrance = 0;
+    if (typeof phase === 'object') this.waiting.clear();
     const keep = tripPictures(route, stop, phase);
-    const neighbor =
-      phase === 'settled'
-        ? stopArt(route, stop + 1)
-        : leavingPictures(route, stop - 1);
-    for (const path of neighbor) keep.add(path);
     retireSheetCells(this.cells, this.claims, keep);
     for (const [path, claim] of this.claims) {
       if (claim.shared || keep.has(path)) continue;
@@ -319,12 +332,8 @@ export class FuryArt {
     const art = actorDef(actor).art;
     if ('file' in art) return this.get(art.file);
     const columns = art.sheet === 'bank' ? 2 : 3;
-    return this.cell(
-      sheetPath(art.sheet),
-      SHEETS[art.sheet],
-      columns,
-      art.cell + offset,
-    );
+    const path = sheetPath(art.sheet);
+    return this.cell(path, SHEETS[art.sheet], columns, art.cell + offset);
   }
 
   /** The close-up smile needs larger cells than the four-column costume sheets. */

@@ -2,6 +2,8 @@ import { Rectangle, type Texture } from 'pixi.js';
 import type { Frame } from '../../../../../packages/assets/src/index';
 import { bitmapTexture } from '../../../../../packages/render/src/index';
 import { fitStuntCells } from '../footwork/pictures';
+import { entryTime } from '../../sim/chart/compose';
+import type { FuryState } from '../../sim/types/types';
 import { venueAt } from '../../sim/content/venues';
 import type { RealmId } from '../../sim/content/realms';
 import {
@@ -12,6 +14,7 @@ import {
 } from '../../sim/content/roster';
 import { PARTS } from './directory';
 import {
+  actorPath,
   costumePath,
   sheetPath,
   stopArt,
@@ -131,4 +134,21 @@ export function retireSheetCells(
       texture.destroy(false);
     }
   }
+}
+
+/** The dissolve can hold both paintings through the intro. Use the actual
+ * first second of arrivals for spare draws before the lead walks on. */
+export function queueEntrants(waiting: Set<string>, s: FuryState) {
+  if (s.phase !== 'wave') return 0;
+  waiting.clear();
+  const lead = s.chart[0];
+  if (!lead || s.wave || s.enemies.length) return 0;
+  const entrance = entryTime(lead);
+  for (const note of s.chart) {
+    if (entryTime(note) > entrance + 1) break;
+    const parts = PARTS.get(note.actor);
+    if (parts) waiting.add(costumePath(parts.page));
+    waiting.add(actorPath(note.actor));
+  }
+  return entrance;
 }

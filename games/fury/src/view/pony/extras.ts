@@ -1,6 +1,12 @@
-import { dmath } from '../../../../../packages/core/src/index';
 import {
+  type CapsPort,
+  dmath,
+  ease,
+} from '../../../../../packages/core/src/index';
+import {
+  attachmentAt,
   channelAt,
+  slotAt,
   type Pose,
   type Rig,
 } from '../../../../../packages/rig/src/index';
@@ -61,6 +67,8 @@ export interface ExtraTargets {
   readonly tailX: number;
   readonly tailY: number;
   readonly tailTurn: number;
+  /** Paw on the retry's three stamps, measured back from GO. */
+  readonly countIn: ReturnType<typeof retryStamps>;
 }
 
 /** The pony rig's body channels the extras write. */
@@ -71,6 +79,43 @@ export function extraTargets(r: Rig): ExtraTargets {
     tailX: channelAt(r, 'tail', 'x'),
     tailY: channelAt(r, 'tail', 'y'),
     tailTurn: channelAt(r, 'tail', 'rotate'),
+    countIn: retryStamps(r),
+  };
+}
+
+function foreleg(r: Rig, p: Pose, leg: number, lift: number, weight: number) {
+  const from = p.local[leg] ?? 0;
+  const to = (r.setup[leg] ?? 0) - lift;
+  p.local[leg] = from + weight * (to - from);
+}
+
+// The three gumboot cues already sound on the numbers. Borrow the front
+// legs from the idle scrape and let the bridle settle after each stamp.
+function retryStamps(r: Rig) {
+  const near = channelAt(r, 'frontLeg2', 'rotate');
+  const far = channelAt(r, 'frontLeg1', 'rotate');
+  const chin = channelAt(r, 'head', 'y');
+  const knee = slotAt(r, 'frontLeg2');
+  const straight = attachmentAt(r, 'straightLeg');
+  return (p: Pose, s: FuryState, motion: CapsPort['motion']) => {
+    if (s.goTick === undefined || motion === 'reduced') return;
+    const left = (s.goTick - s.step) * STEP;
+    // Hand back the ordinary knee a full kick before GO.
+    const weight =
+      ease.smoothstep((3.5 - left) / 0.14) *
+      ease.smoothstep((left - KICK_TIME) / 0.17);
+    if (weight <= 0) return;
+    const count = Math.max(1, Math.min(3, Math.round(left)));
+    const lead = left - count;
+    const lift =
+      ease.smoothstep((0.44 - lead) / 0.24) * ease.outQuad(lead / 0.18);
+    const turn = (0.82 + 0.045 * (3 - count)) * lift;
+    const drop =
+      ease.smoothstep(-lead / 0.065) * ease.smoothstep((lead + 0.25) / 0.185);
+    foreleg(r, p, near, count === 2 ? 0 : turn, weight);
+    foreleg(r, p, far, count === 2 ? turn : 0, weight);
+    p.attachment[knee] = straight;
+    p.local[chin] = (p.local[chin] ?? 0) + 4 * drop - 3 * lift;
   };
 }
 

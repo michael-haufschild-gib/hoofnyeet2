@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AssetLoader } from '../../../../packages/assets/src/index';
-import { FakeMedia, fakePicture } from '../../../../packages/testkit/src/index';
+import {
+  FakeMedia,
+  fakePicture,
+  FakeRenderHost,
+} from '../../../../packages/testkit/src/index';
 import { FURY_CATALOG } from '../../src/media';
 import { standardRoute } from '../../src/sim/content/realms';
+import { furySim } from '../../src/sim/def';
 import { FuryArt } from '../../src/view/art';
 import { outfitPages } from '../../src/content/outfit';
 import { arrivalOutfit } from '../../src/view/pictures';
@@ -105,4 +110,94 @@ void test('a costume row outside the mounted cast cannot sample an unrelated nei
   assert.throws(() => art.cutout('parade', 0), /parade.webp/);
   assert.throws(() => art.actor('springChicken'), /springs.webp/);
   art.dispose();
+});
+
+function fresh(stop: number) {
+  const { checkpoint } = furySim.create({ seed: 11 }, []);
+  const resume = { ...checkpoint, stop };
+  const s = furySim.create({ seed: 11, resume }, []);
+  for (let i = 0; i < 76; i++) furySim.step(s, [], []);
+  assert.equal(s.phase, 'wave');
+  assert.equal(s.enemies.length, 0);
+  return s;
+}
+
+function stageTrip() {
+  const media = new FakeMedia();
+  const files = new AssetLoader(FURY_CATALOG, media);
+  const host = new FakeRenderHost();
+  const art = new FuryArt(files, host.uploads.stageOpening);
+  art.attach({ trackPicture() {}, uploads: host.uploads });
+  return { media, files, host, art };
+}
+
+const CREW = '/arcade/crew.webp';
+const DAVY = '/arcade/cast/davy.webp';
+const LADS = '/arcade/cast/lads.webp';
+const MACHINES = '/arcade/workshop.webp';
+const HATS = '/arcade/haberdashery.webp';
+const LATER = '/arcade/cast/suds.webp';
+const BOSS = '/arcade/acts/shitbeard.webp';
+
+for (const [stop, needed] of [
+  [60, [CREW]],
+  [90, [LADS, MACHINES, DAVY, HATS]],
+] as const) {
+  void test(`level ${stop + 1} retries only unbound opening actors after the outgoing painting retires`, async () => {
+    const s = fresh(stop);
+    const { media, files, host, art } = stageTrip();
+    const bound =
+      stop === 60 ? '/arcade/cast/wingnuts.webp' : '/arcade/cast/pant.webp';
+    const decoded = [BOSS, LATER, bound, ...[...needed].reverse()] as const;
+    try {
+      for (const path of decoded) {
+        media.route(path, fakePicture(576, 432));
+        await art.load(path);
+      }
+      files.bitmap(bound)?.close();
+      for (let i = 0; i < decoded.length; i++) art.introPicture();
+      assert.equal(art.introPicture(), null);
+      art.settleTrip(s);
+      const ready = needed.map(() => art.introPicture(s.time)?.source.label);
+      assert.deepEqual(ready, needed);
+      assert.equal(art.introPicture(s.time), null);
+      art.settleTrip(s);
+      while (!s.enemies.length && s.step < 160) furySim.step(s, [], []);
+      assert.ok(s.enemies.length > 0);
+      assert.equal(art.introPicture(s.time), null);
+      assert.equal(media.requests.length, decoded.length);
+    } finally {
+      art.dispose();
+      host.dispose();
+    }
+    assert.equal(files.cpuBytes, 0);
+  });
+}
+
+void test('a quiet ride gives the sky priority and lets the intro retry declined sheets without another decode', async () => {
+  const { media, files, host, art } = stageTrip();
+  const sky = '/arcade/places/place-13.webp';
+  media.route(sky, fakePicture(1368, 912));
+  media.route(CREW, fakePicture(768, 512));
+  media.route(DAVY, fakePicture(576, 432));
+  try {
+    await art.load(sky);
+    await art.load(CREW);
+    await art.load(DAVY);
+    assert.equal(art.ridePicture(sky), null);
+    files.bitmap(sky)?.close();
+    assert.equal(art.ridePicture(sky), art.get(CREW));
+    assert.equal(art.ridePicture(CREW), null);
+    files.bitmap(CREW)?.close();
+    assert.equal(art.ridePicture(CREW), art.get(DAVY));
+    assert.equal(art.ridePicture(DAVY), null);
+    assert.equal(art.introPicture(), art.get(DAVY));
+    assert.equal(art.introPicture(), null);
+    assert.equal(media.requests.length, 3);
+    assert.equal(media.bitmaps.length, 3);
+  } finally {
+    art.dispose();
+    host.dispose();
+  }
+  assert.equal(files.cpuBytes, 0);
 });

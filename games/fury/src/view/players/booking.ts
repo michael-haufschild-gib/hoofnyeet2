@@ -2,7 +2,7 @@ import { Texture, type Container } from 'pixi.js';
 import { LOAD_POLICY } from '../../../../../packages/assets/src/index';
 import { realmAt, type RealmId } from '../../sim/content/realms';
 import { railStrip, tracksideCast, tracksideFiles } from '../arena/supporters';
-import { actorPath, stopArt } from './program';
+import { actorPath, leavingPictures, stopArt } from './program';
 
 /** The road carries the previous audience until the new destination comes into view. */
 export type TripStage = 'crossfade' | 'settled' | { departing: Container };
@@ -63,5 +63,10 @@ export function tripPictures(
     for (const actor of tracksideCast(id)) keep.add(actorPath(actor));
     onStage(stage.departing, keep);
   }
+  const neighbor =
+    stage === 'settled'
+      ? stopArt(route, stop + 1)
+      : leavingPictures(route, stop - 1);
+  for (const path of neighbor) keep.add(path);
   return keep;
 }

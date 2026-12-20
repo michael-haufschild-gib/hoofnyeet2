@@ -1,11 +1,11 @@
 import { venueAt } from './sim/content/venues';
 import {
+  type CapsPort,
   type Json,
   random,
   type ViewportInfo,
 } from '../../../packages/core/src/index';
 import type { PhysicsLoader } from '../../../packages/physics/src/index';
-import type { FuryAudio } from './audio/audio';
 import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
@@ -20,7 +20,6 @@ import { ScrapStage } from './view/demolition/stage';
 import { FrontRow } from './view/arena/stands/front-row';
 import { Harvest } from './view/farm/harvest';
 import { FeverWard } from './view/ward/clinic';
-import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
 import { MeatPress } from './view/headliners/press';
 import { CastView } from './view/cast';
@@ -81,9 +80,8 @@ export class FurySession {
   constructor(
     host: StageHost & CoatPainter,
     size: ViewportInfo,
-    kit: {
-      readonly art: FuryArt;
-      readonly audio: FuryAudio;
+    kit: Pick<FuryLoads, 'art' | 'audio'> & {
+      readonly motion?: CapsPort['motion'];
       readonly physics: PhysicsLoader;
       readonly cues: FuryCues;
     },
@@ -98,6 +96,7 @@ export class FurySession {
     this.cues = kit.cues;
     this.painter = host;
     this.show = this.build(s, host);
+    this.show.pony.motion = kit.motion ?? 'full';
     this.show.gore.prepare(kit.physics);
     this.specials = new SpecialShow(this.stage, kit.art);
     this.footwork = new LiveFootwork(this.stage, kit.art, kit.audio);
@@ -357,8 +356,7 @@ export class FurySession {
       this.stage.world,
       show.arena.crowd,
     );
-    if (this.stage.frame(beat, show.arena.scroll))
-      show.art.keepTrip(s.route, s.stop);
+    if (this.stage.frame(beat, show.arena.scroll)) show.art.settleTrip(s);
     const mill = this.stage.scenery.live?.mill;
     if (mill) {
       this.harvest ??= new Harvest(show, mill);

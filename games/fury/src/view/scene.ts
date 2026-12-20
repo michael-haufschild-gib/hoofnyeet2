@@ -51,10 +51,13 @@ export class FuryScene implements Presenter<Drawn> {
   private readonly kit: FuryKit;
   private readonly cues: FuryCues;
   private readonly follows: boolean;
+  private readonly motion: CapsPort['motion'];
   private readonly best;
   private readonly gravity: BeltGravity;
   private size: Layout;
   private stepped = 0;
+  private responding = false;
+  private boarded: string | undefined;
 
   /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
   constructor(
@@ -68,6 +71,7 @@ export class FuryScene implements Presenter<Drawn> {
     this.kit = kit;
     this.cues = new FuryCues(ctx.cues, kit.audio);
     this.follows = follows;
+    this.motion = motion;
     this.best = best;
     this.gravity = new BeltGravity(motion);
     this.size = ctx.layout.get();
@@ -88,6 +92,7 @@ export class FuryScene implements Presenter<Drawn> {
     if (t.tick === 0) this.begin(live);
     else {
       this.stepped += 1;
+      this.responding ||= events.length > 0;
       if (t.inFrame === 0) music.mark();
     }
     const round = live.demolition;
@@ -106,7 +111,8 @@ export class FuryScene implements Presenter<Drawn> {
         s.phase,
       );
     const live = liveFury(s);
-    if (!f.paused) this.stagePictures(live, f.hz);
+    if (!f.paused) this.stagePictures(live, f);
+    this.responding = false;
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
     const taps = retryWaiting(live) ? NO_TAPS : f.preview;
@@ -117,7 +123,8 @@ export class FuryScene implements Presenter<Drawn> {
   }
 
   /** Each transition gets at most one spare sheet. The opening pose already has its own binds. */
-  private stagePictures(s: FuryState, hz: number) {
+  private stagePictures(s: FuryState, { hz, preview }: FrameInfo) {
+    if (s.phase === 'wave') return this.arrival(s, preview.length);
     if (s.phase === 'travel') return this.backdrop(s, hz);
     if (s.phase !== 'clear' && s.phase !== 'intro') return;
     const age = s.step - Math.round(s.since * hz);
@@ -129,19 +136,45 @@ export class FuryScene implements Presenter<Drawn> {
         this.stepped,
         hz,
       );
-    if (age <= this.stepped) return;
+    if (age <= this.stepped || !this.stepped) return;
     const sheet = this.kit.art.introPicture();
     if (sheet) this.render.uploads.stageBackdrop(sheet);
   }
 
-  /** The middle of the bus ride leaves the perk choice and the new ground print separate. */
+  /** After the dissolve, leave a tap’s preview and judged frame free, even for a silent POWER tap. */
+  private arrival(s: FuryState, preview: number) {
+    if (
+      s.wave ||
+      s.enemies.length ||
+      !this.stepped ||
+      this.responding ||
+      preview
+    )
+      return;
+    const tap = s.footwork?.at(-1)?.tick ?? -1;
+    if (tap > s.step - this.stepped) return;
+    const sheet = this.kit.art.introPicture(s.time);
+    if (sheet) this.render.uploads.stageBackdrop(sheet, 'prop');
+  }
+
+  /** Give the sky the middle of the ride. Offer one small page
+   * per slot before controls open, skipping any slot a stall crossed. */
   private backdrop(s: FuryState, hz: number) {
-    const age = Math.round((s.time - s.since) * hz);
     const middle = Math.round(0.9 * hz);
-    if (age < middle || age - this.stepped >= middle) return;
-    const path = venuePainting(venueAt(s.route, s.stop + 1));
+    const age = Math.round((s.time - s.since) * hz) - middle;
+    const stride = Math.round(hz / 15);
+    if (age < 0 || age > hz * 0.75 || age % stride >= this.stepped) return;
     const { art } = this.kit;
-    if (art.ready(path)) this.render.uploads.stageBackdrop(art.get(path));
+    if (age < this.stepped) {
+      const path = venuePainting(venueAt(s.route, s.stop + 1));
+      this.boarded = art.ready(path) ? path : undefined;
+      if (this.boarded) this.render.uploads.stageBackdrop(art.get(path));
+      return;
+    }
+    if (!this.boarded) return;
+    const sheet = art.ridePicture(this.boarded);
+    this.boarded = sheet?.source.label;
+    if (sheet) this.render.uploads.stageBackdrop(sheet);
   }
 
   layout(l: Layout): void {
@@ -164,7 +197,7 @@ export class FuryScene implements Presenter<Drawn> {
     this.stepped = 0;
     this.kit.audio.music.restart();
     const { art, audio, physics } = this.kit;
-    const kit = { art, audio, physics, cues: this.cues };
+    const kit = { art, audio, physics, cues: this.cues, motion: this.motion };
     this.kit.session = new FurySession(this.render, this.size, kit, s);
   }
 }

@@ -1,20 +1,22 @@
 import type { TestContext } from 'node:test';
 import { type FuryAction, furySim } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
-import type { FuryEvent } from '../../src/sim/types/types';
+import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
 import { shaderCanvas } from '../support/shader-canvas';
 
-/** A wave at seed 11, advancing the real input tracks independently of each draw. */
-export function ponyRing(t: TestContext) {
+/** A supplied opening or a wave at seed 11, advancing the real input tracks independently of each draw. */
+export function ponyRing(t: TestContext, opening?: FuryState) {
   shaderCanvas(t);
   const art = new FuryArt();
   const pony = new PonyView(art);
-  const state = createFury({ seed: 11 });
-  state.phase = 'wave';
-  marchingSheep(state, 10, -1);
+  const state = opening ?? createFury({ seed: 11 });
+  if (!opening) {
+    state.phase = 'wave';
+    marchingSheep(state, 10, -1);
+  }
   let previous = 0;
   const step = (...actions: FuryAction[]) => {
     const events: FuryEvent[] = [];

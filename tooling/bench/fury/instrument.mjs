@@ -136,7 +136,7 @@ const edits = [
     M + '.charge(slot);$&',
   ],
   [
-    PACKAGES + 'assets/src/loader.ts',
+    PACKAGES + 'assets/src/fetch-entry.ts',
     'slot.bitmap = bitmap;',
     M + '.bitmap(bitmap,1);$&',
   ],
@@ -147,8 +147,8 @@ const edits = [
     3,
   ],
   [
-    PACKAGES + 'assets/src/loader.ts',
-    'const bitmap = await this.media.decodeImage(bytes);',
+    PACKAGES + 'assets/src/fetch-entry.ts',
+    'const bitmap = await media.decodeImage(bytes, slot.entry.crop ?? undefined);',
     'const decoding=performance.now();$&' +
       M +
       '.decoded(slot.entry.url,decoding);',
@@ -180,7 +180,7 @@ const edits = [
   ],
   [
     PACKAGES + 'host/src/run.ts',
-    'return runner?.pause(effect.reason);',
+    'return this.level?.runner.pause(effect.reason);',
     M + '.pause();$&',
   ],
   [

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { shippedRoots } from '../../gates/roots.mjs';
+import { furyProfilePlugin } from '../fury/instrument.mjs';
 import { runInNewContext } from 'node:vm';
 import { profileFiles } from '../fury/files.mjs';
 import { launchSample } from '../fury/metrics.mjs';
@@ -285,4 +288,22 @@ void test('a preview of New run retains its own assets when the recorded path is
   assert.equal(p.preview('continue', { ...plan }), plan);
   assert.deepEqual([...p.collect().failures], []);
   assert.equal(p.collect().selection, null);
+});
+
+void test('the benchmark instruments the live pause and every required producer in the shipped sources', () => {
+  const root = join(import.meta.dirname, '..', '..', '..');
+  const probe = furyProfilePlugin();
+  const sources = shippedRoots(root).map((dir) => dir + '/**/*.{ts,tsx}');
+  let run;
+  for (const file of globSync(sources, { cwd: root })) {
+    const path = join(root, file);
+    const output = probe.transform(readFileSync(path, 'utf8'), path);
+    if (path.endsWith(join('packages', 'host', 'src', 'run.ts')))
+      run = output?.code;
+  }
+  probe.buildEnd(null);
+  assert.match(
+    run,
+    /__furyBench\.pause\(\);return this\.level\?\.runner\.pause\(effect\.reason\);/,
+  );
 });

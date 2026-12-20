@@ -127,14 +127,27 @@ test('touch New run mirrors the live pad rows through a turn and leaves the warn
       safe: { top: 0, bottom: 0, left: 0, right: 0 },
     });
     const rows = await guide.evaluate((dialog) => {
-      const tops = Array.from(
-        dialog.querySelectorAll('li'),
-        (item) => item.offsetTop,
+      const pads = Array.from(dialog.querySelectorAll('li'), (item) => ({
+        name: item.dataset.move,
+        x: item.offsetLeft,
+        y: item.offsetTop,
+      }));
+      const tops = [...new Set(pads.map((pad) => pad.y))].sort((a, b) => a - b);
+      return tops.map((top) =>
+        pads
+          .filter((pad) => pad.y === top)
+          .sort((a, b) => a.x - b.x)
+          .map((pad) => pad.name),
       );
-      const first = Math.min(...tops);
-      return tops.map((top) => (top > first ? 2 : 1));
     });
-    expect(rows).toEqual([1, portrait ? 2 : 1, 1]);
+    expect(rows).toEqual(
+      portrait
+        ? [
+            ['HOOF', 'YEET'],
+            ['POWER', 'SPECIAL'],
+          ]
+        : [['HOOF', 'POWER', 'SPECIAL', 'YEET']],
+    );
   }
   await guide.getByRole('button', { name: 'Back' }).tap();
   await expect(

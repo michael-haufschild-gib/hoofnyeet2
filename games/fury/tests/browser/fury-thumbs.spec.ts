@@ -77,44 +77,48 @@ test('each thumb reaches its lower pad and the lane taps still kick after a turn
   ]);
 });
 
-test('a level 25 two-thumb mash earns nine seconds of Rampage despite more misses than Perfect kicks', async ({
-  context,
-  page,
-}) => {
-  const seed = 11;
-  const start = { ...createFury({ seed }).checkpoint, stop: 23 };
-  const { checkpoint: resume } = recordFury(
-    { seed, resume: start },
-    doubleThumbBot,
-    (s) => s.stop === 24,
-  ).state;
-  expect(resume.stop).toBe(24);
-  expect(resume.rage).toBeGreaterThan(0);
-  const run = recordFury(
-    { seed, resume },
-    doubleThumbBot,
-    (s) => rampage(s) || s.phase === 'clear',
-  );
-  await prepare(context, { boot: { hold: true, seed } });
-  const data = { ...defaultFurySave(), tutorialDone: true, run: resume };
-  await context.addInitScript(
-    ([key, value]) => localStorage.setItem(key, value),
-    [FURY_SAVE.key, encodeSave(FURY_SAVE, data)] as const,
-  );
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
-  await seekTick(page, run.end, tapsIn(run));
-  const s = await furyState(page);
-  expect(s.stop).toBe(24);
-  expect(s.phase).toBe('wave');
-  expect(s.checkpoint.rage).toBe(resume.rage);
-  expect(s.tally.whiffs - resume.tally.whiffs).toBeGreaterThan(
-    s.tally.perfects - resume.tally.perfects,
-  );
-  expect(s.tally.tricks).toBeGreaterThan(resume.tally.tricks);
-  expect(s.meter.until - s.time).toBeCloseTo(9, 5);
-  expect(s.meter.rage).toBe(0);
-});
+for (const [seed, tricks] of [
+  [11, 0],
+  [12, 1],
+] as const) {
+  test(`a level 25 two-thumb mash on seed ${seed} earns nine seconds of Rampage despite more misses than Perfect kicks`, async ({
+    context,
+    page,
+  }) => {
+    const start = { ...createFury({ seed }).checkpoint, stop: 23 };
+    const { checkpoint: resume } = recordFury(
+      { seed, resume: start },
+      doubleThumbBot,
+      (s) => s.stop === 24,
+    ).state;
+    expect(resume.stop).toBe(24);
+    expect(resume.rage).toBeGreaterThan(0);
+    const run = recordFury(
+      { seed, resume },
+      doubleThumbBot,
+      (s) => rampage(s) || s.phase === 'clear',
+    );
+    await prepare(context, { boot: { hold: true, seed } });
+    const data = { ...defaultFurySave(), tutorialDone: true, run: resume };
+    await context.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [FURY_SAVE.key, encodeSave(FURY_SAVE, data)] as const,
+    );
+    await page.goto('/');
+    await startRun(page, 'Keep kicking');
+    await seekTick(page, run.end, tapsIn(run));
+    const s = await furyState(page);
+    expect(s.stop).toBe(24);
+    expect(s.phase).toBe('wave');
+    expect(s.checkpoint.rage).toBe(resume.rage);
+    expect(s.tally.whiffs - resume.tally.whiffs).toBeGreaterThan(
+      s.tally.perfects - resume.tally.perfects,
+    );
+    expect(s.tally.tricks - resume.tally.tricks).toBe(tricks);
+    expect(s.meter.until - s.time).toBeCloseTo(9, 5);
+    expect(s.meter.rage).toBe(0);
+  });
+}
 
 interface Painted {
   text?: string;

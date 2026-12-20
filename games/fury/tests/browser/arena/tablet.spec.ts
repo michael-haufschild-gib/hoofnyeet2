@@ -23,7 +23,7 @@ test.use({
   deviceScaleFactor: 2,
 });
 
-test('level 64 releases the Carnival cast before the two skies blend and finishes the fade offline', async ({
+test('level 64 releases the unused Carnival cast on departure, keeps its wheel through the blend and settles offline', async ({
   page,
   context,
 }) => {
@@ -57,10 +57,11 @@ test('level 64 releases the Carnival cast before the two skies blend and finishe
   await context.setOffline(true);
   await seekTick(page, run.end + 110);
   const travel = await scenery();
+  expect((await furyState(page)).phase).toBe('travel');
   expect(travel).toMatchObject({
     sky: true,
     wheel: true,
-    cast: true,
+    cast: false,
     destination: true,
   });
   await seekTick(page, run.end + 240);

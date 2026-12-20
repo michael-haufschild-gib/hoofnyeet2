@@ -298,10 +298,12 @@ void test('keepStamps carries a stamp at the same rules over to the re-recording
   assert.equal(fresh.get('b')?.header.update, undefined);
 });
 
-void test("loadRunner loads Fury's 20 recipes including a double-thumb run from disk and refuses a game without one", async () => {
+void test("loadRunner loads Fury's 22 recipes including dual thumbs, demolition and siege from disk and refuses a game without one", async () => {
   const runner = await loadRunner(ROOT, 'fury');
   assert.equal(runner.game, 'fury');
-  assert.equal(runner.names().length, 20);
+  assert.equal(runner.names().length, 22);
+  assert.equal(runner.names().includes('demolition-stop12'), true);
+  assert.equal(runner.names().includes('siege-stop36'), true);
   assert.equal(runner.names().includes('double-thumb-stop11'), true);
   assert.deepEqual([...readGoldens(runner).keys()], [...runner.names()].sort());
   await assert.rejects(

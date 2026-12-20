@@ -19,6 +19,8 @@ test('the flat next door burns into view behind Buttercup and both loaded bosses
   const seed = 13;
   const run = createFury({ seed }).checkpoint;
   run.stop = 19;
+  // The crowd catches the bot while it saves the nuke. Earn the revive before the pair arrives.
+  run.perks.push('defib');
   const fight = recordFury(
     { seed, resume: run },
     (s, press) => {
@@ -28,6 +30,7 @@ test('the flat next door burns into view behind Buttercup and both loaded bosses
     },
     (s) => s.phase === 'boss',
   );
+  expect(fight.state.phase).toBe('boss');
   expect(fight.state.meter).toMatchObject({ armed: true, weapon: 'nuke' });
   const taps = tapsIn(fight);
   taps.push([fight.end + 24, 'L']);
@@ -40,6 +43,7 @@ test('the flat next door burns into view behind Buttercup and both loaded bosses
   await seekTick(page, fight.end + 96, taps);
   const s = await furyState(page);
   const bosses = s.enemies.filter((e) => e.kind === 'boss');
+  expect(bosses.map((e) => e.actor)).toEqual(['maitre', 'shitbeard']);
   expect(bosses.map((e) => e.intercepted?.damage)).toEqual([2, 12]);
   const bill = ['pony', ...bosses.map((e) => e.actor)];
   const layers = await page.evaluate((cast) => {

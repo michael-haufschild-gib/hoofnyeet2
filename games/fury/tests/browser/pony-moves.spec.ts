@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Page, test, type TestInfo } from '@playwright/test';
+import { defaultFurySave } from '../../src/save/save';
 import { coatAt } from '../../src/content/coats';
 import type { FuryOptions } from '../../src/sim/fresh';
 import { createFury, stepFury } from '../../src/sim/sim';
@@ -16,6 +17,7 @@ import { compiledPony } from '../rigs/compiled-pony';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import {
   callFury,
+  continueSaved,
   expect,
   furyState,
   prepare,
@@ -43,17 +45,6 @@ test.use({ viewport: { width: 800, height: 450 } });
 const RETURNING = { tutorialDone: true, runs: 3 };
 /** A saved run's totals before it has done anything: a fresh run's. */
 const FRESH_TALLY = createFury({ seed: SEED }).tally;
-/**
- * This level seven save has no banked Rage. Boiling Point lets the
- * perfect bot fill a whole bar without leaving the fight.
- */
-const RAGING: Checkpoint = {
-  seed: 1,
-  stop: 6,
-  tries: 0,
-  perks: ['teapot'],
-  tally: FRESH_TALLY,
-};
 /** Ticks after a hit the stagger is photographed at: shoved forward, before the attacker it bounced flies across it. */
 const STAGGER_SHOT = 6;
 
@@ -278,10 +269,27 @@ test('the perfect bot playing a saved seed 1 run at its seventh world stands squ
   page,
   context,
 }, info) => {
-  const options = { seed: RAGING.seed, resume: RAGING, feats: [] };
+  const seed = 1;
+  // Boiling Point now needs some banked Rage. Carry exactly what the previous fight paid.
+  const resume = createFury({ seed }).checkpoint;
+  resume.stop = 5;
+  resume.perks.push('teapot');
+  const saved = recordFury({ seed, resume }, perfectBot, (s) => s.stop === 6)
+    .state.checkpoint;
+  expect(saved.stop).toBe(6);
+  expect(saved.rage).toBeGreaterThan(0);
+  const options = { seed, resume: saved, feats: [] };
   const raging = botRun(options, (s) => s.time < s.meter.until, 60);
-  await open(page, context, RAGING.seed, 'Keep kicking', RAGING);
+  await prepare(context, { boot: { seed, hold: true } });
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), ...RETURNING, run: saved },
+    1,
+  );
+  expect((await furyState(page)).checkpoint).toEqual(saved);
   const s = await replayBot(page, raging);
+  expect(s.checkpoint.rage).toBe(saved.rage);
+  expect(s.meter.until - s.time).toBeCloseTo(8.5, 1);
   expect([s.stop, s.time < s.meter.until, stanceFor(s)]).toEqual([
     6,
     true,

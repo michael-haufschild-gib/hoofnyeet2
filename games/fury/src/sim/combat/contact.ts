@@ -1,3 +1,4 @@
+import { closeFuryClock } from '../clock';
 import { bossFightOver, explode, PERCH, purge, wound } from './blast';
 import { redeemSpecial } from './charge';
 import { awardFeats } from '../gear/feats';
@@ -87,6 +88,7 @@ function die(s: FuryState, e: Enemy) {
   s.tally.deaths += 1;
   s.checkpoint.tally.deaths += 1;
   s.checkpoint.tries += 1;
+  closeFuryClock(s);
   awardFeats(s, false);
   s.phase = 'dead';
   s.since = s.time;

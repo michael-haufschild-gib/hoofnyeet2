@@ -34,6 +34,7 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   broken: true,
   shot: true,
   windup: true,
+  'demolition-timeout': true,
   phase: true,
   perk: true,
   reroll: true,

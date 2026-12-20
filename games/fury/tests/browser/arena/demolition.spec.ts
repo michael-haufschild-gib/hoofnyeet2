@@ -1,5 +1,6 @@
 import { test, type Page } from '@playwright/test';
 import { decodeSave } from '../../../../../packages/core/src/index';
+import type { Checkpoint } from '../../../src/sim/types/types';
 import { FURY_SAVE } from '../../../src/save/save';
 import { RULES, STEP } from '../../../src/sim/tuning';
 import {
@@ -27,6 +28,16 @@ async function openYard(page: Page) {
 async function persisted(page: Page) {
   const data = await storedFury(page);
   return decodeSave(FURY_SAVE, () => data).value;
+}
+
+function addYardTime(before: Checkpoint | null, ticks: number) {
+  if (!before?.clock)
+    throw new Error('Expected a measured split before demolition');
+  expect(before.clock.levelTicks).toBe(0);
+  return {
+    ...before,
+    clock: { ...before.clock, runTicks: before.clock.runTicks + ticks },
+  };
 }
 
 async function turnOnPause(page: Page) {
@@ -103,7 +114,7 @@ test('the first wreck plays offline across a pause and phone turn, saves one bes
     'intro',
     undefined,
   ]);
-  expect((await persisted(page)).run).toEqual(checkpoint);
+  expect((await persisted(page)).run).toEqual(addYardTime(checkpoint, 1066));
   expect((await persisted(page)).demolition).toEqual(receipt);
   expect([...after]).toEqual([]);
 });
@@ -138,5 +149,5 @@ test('a turn before the 45-second bell leaves idle play scoreless through the le
   ]);
   const saved = await persisted(page);
   expect(saved.demolition).toEqual(won.demolition);
-  expect(saved.run).toEqual(won.run);
+  expect(saved.run).toEqual(addYardTime(won.run, 5400));
 });

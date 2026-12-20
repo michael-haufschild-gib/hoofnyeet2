@@ -11,7 +11,7 @@ import type { LocalKind, StageAction, StageWind } from './stage';
 import type { SpecialBank, SpecialCue } from './special';
 import type { FootPress, FootAction, Side } from './footwork';
 import type { CommandHit } from './command';
-import type { Checkpoint, Rank, Tally } from './career';
+import type { Checkpoint, FuryClock, Rank, Tally } from './career';
 import type { RealmId } from '../content/realms';
 
 export type { Side } from './footwork';
@@ -307,6 +307,7 @@ export type FuryEvent =
   | { type: 'broken'; n: number }
   | { type: 'shot'; uid: number; owner: number }
   | { type: 'windup'; uid: number; at: number }
+  | { type: 'demolition-timeout' }
   | { type: 'phase'; phase: Phase }
   | { type: 'perk'; perk: PerkId }
   /** The player asked for another draw of perks; `paid` is false when the run could not afford it. */
@@ -403,6 +404,8 @@ export interface FuryState {
    * resumed level and its retry draw what the continuous run drew.
    */
   levelStep: number;
+  /** A settled prop or death has already handed the final time to the checkpoint. */
+  watch: { live: FuryClock } | { prior: FuryClock | null };
   /** First wave of a death retry, through the GO call. Never banked. */
   goTick?: number;
   time: number;

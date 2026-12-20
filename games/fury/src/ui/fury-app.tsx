@@ -29,6 +29,7 @@ import { wireFuryPad } from '../input';
 import { FuryKeyboard } from '../keyboard';
 import { KeyboardPage } from './keyboard/context';
 import { FURY_SAVE, type FurySave } from '../save/save';
+import { furyClock } from '../sim/clock';
 import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
 import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
@@ -201,6 +202,7 @@ function RunPage({ host, screen, onQuit }: RunProps) {
     if (run.status.get().kind === 'loading') return;
     const options = optionsFor(state.seed, state.checkpoint, run.save.get());
     if (state.phase === 'dead') options.retry = 'death';
+    else options.restarted = furyClock(state);
     setTicket(loadingTicket(state.stop, 'again'));
     run.restart(options);
   };

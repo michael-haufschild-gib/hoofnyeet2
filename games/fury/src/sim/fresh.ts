@@ -1,3 +1,5 @@
+import { furyClock, openingClock } from './clock';
+import type { FuryClock } from './types/career';
 import { gadgetsFor } from './gear/gadgets';
 import { hireCrew, withCrew } from './gear/crew';
 import { modsFor } from './gear/perks';
@@ -31,6 +33,8 @@ export interface FuryOptions {
   resume?: Checkpoint | null;
   /** Logged only for Again. Continue can start from the same checkpoint. */
   retry?: 'death';
+  /** Start Over keeps active time, without a death or a countdown. */
+  restarted?: FuryClock;
   /** The rap sheet so far, so nothing is awarded twice. */
   feats?: readonly string[];
 }
@@ -130,6 +134,7 @@ export function checkpointOf(
     seed: s.seed,
     stop,
     tries: 0,
+    clock: { ...furyClock(s), levelTicks: 0 },
     ...rageBank(s.meter.rage),
     ...arrival(s),
     ...autoBank(s),
@@ -169,6 +174,7 @@ export function advanceFuryStop(s: FuryState) {
     s.meter.meter = Math.max(s.meter.meter, s.mods.headStart);
   }
   s.checkpoint = checkpointOf(s);
+  s.watch = openingClock(s.checkpoint);
   s.levelStep = s.step;
 }
 
@@ -199,6 +205,7 @@ function openingPower(
 
 function openingBank(from: Checkpoint | null) {
   return {
+    ...(from?.clock ? { clock: { ...from.clock } } : {}),
     ...rageBank(from?.rage),
     ...(from?.tape ? { tape: from.tape.slice() } : {}),
     ...(from?.rampage ? { rampage: { ...from.rampage } } : {}),
@@ -223,6 +230,7 @@ export function blankFury(options: FuryOptions): FuryState {
     seed: options.seed,
     step: 0,
     levelStep: 0,
+    watch: openingClock(from, options.restarted),
     time: 0,
     phase: 'intro',
     since: 0,

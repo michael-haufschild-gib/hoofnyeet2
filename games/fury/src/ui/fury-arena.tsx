@@ -65,7 +65,7 @@ export interface FuryMatch {
   run: Run<FuryTypes>;
   replacing?: Checkpoint | null;
   picture: FuryPrints['get'];
-  kit: Pick<FuryKit, 'art' | 'audio' | 'report'>;
+  kit: Pick<FuryKit, 'art' | 'audio' | 'report' | 'parked'>;
   onward: (state: FuryState, mark: () => void) => Promise<unknown>;
 }
 
@@ -195,7 +195,7 @@ function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
 }
 
 function useSaveConflict(
-  { run, replacing }: FuryMatch,
+  { run, kit, replacing }: FuryMatch,
   daily: boolean,
   state: FuryState | undefined,
 ) {
@@ -211,8 +211,8 @@ function useSaveConflict(
       : dead
         ? retryCheckpoint(start)
         : start;
-    return !holdsFuryCheckpoint(saved, expected, replacing);
-  }, [daily, start, dead, trip, saved, replacing]);
+    return !holdsFuryCheckpoint(saved, expected, replacing, false, kit.parked);
+  }, [daily, start, dead, trip, saved, replacing, kit]);
 }
 
 function SaveMoved({

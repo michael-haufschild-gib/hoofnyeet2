@@ -4,6 +4,7 @@ import test from 'node:test';
 import { CHECK_EVERY, stateHash } from '../../../packages/core/src/index';
 import { checkGolden, divergence } from '../../../packages/testkit/src/index';
 import { furySim } from '../src/sim/def';
+import { furyClock } from '../src/sim/clock';
 import { createFury } from '../src/sim/sim';
 import { FURY_EVENT_TYPES } from './support/fury-events';
 import type { FuryState } from '../src/sim/types/types';
@@ -27,7 +28,7 @@ function golden(name: string) {
 }
 
 void test('every golden log replays to its recorded checks and summary at the current RULES', () => {
-  assert.equal(goldens.size, 23);
+  assert.equal(goldens.size, 24);
   for (const [name, log] of goldens)
     assert.deepEqual(checkFuryGolden(log), [], name);
 });
@@ -92,6 +93,20 @@ void test('the level fifteen replay takes out four Trabant panels with both hoov
   ]);
   assert.equal(state.stop, 16);
   assert.equal(state.demolition, undefined);
+});
+
+void test('sitting out the Trabant adds only its extra live ticks to the run through the following fight', () => {
+  const fast = replayFury(golden('demolition-stop12'));
+  const slow = replayFury(golden('timeout-stop12'));
+  const bell = slow.events.filter(([, e]) => e.type === 'demolition-timeout');
+  assert.equal(bell.length, 1);
+  assert.equal(slow.state.stop, 16);
+  const a = furyClock(fast.state);
+  const b = furyClock(slow.state);
+  assert.equal(b.levelTicks, a.levelTicks);
+  assert.equal(b.runTicks - a.runTicks, 5400 - 1066);
+  assert.equal(slow.state.step - fast.state.step, 5400 - 1066);
+  assert.deepEqual(slow.state.tally, fast.state.tally);
 });
 
 void test('the overtime tour earns both jaw catches and resolves a live wall before reaching level forty-one', () => {

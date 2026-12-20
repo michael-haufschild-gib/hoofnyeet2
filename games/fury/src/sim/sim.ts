@@ -15,7 +15,8 @@ import { resolveCombat } from './combat/volley';
 import { castResidents } from './chart/residents';
 import { seatRiders } from './chart/riders';
 import { sideshow } from './chart/sideshows';
-import { demolitionAt, stepDemolition } from './demolition';
+import { demolitionAt, demolitionResult, stepDemolition } from './demolition';
+import { closeFuryClock, openingClock, tickFuryClock } from './clock';
 import { draws } from './draws';
 import { advanceFuryStop, blankFury, type FuryOptions } from './fresh';
 import { awardFeats } from './gear/feats';
@@ -310,8 +311,16 @@ function openFight(s: FuryState) {
 }
 
 function stepBonus(s: FuryState) {
-  if (s.demolition && !stepDemolition(s, s.demolition)) return;
+  const round = s.demolition;
+  if (round && !stepDemolition(s, round)) {
+    if (!('live' in s.watch)) return;
+    const result = demolitionResult(round);
+    if (result !== 'playing') closeFuryClock(s);
+    if (result === 'timeout') s.events.push({ type: 'demolition-timeout' });
+    return;
+  }
   delete s.demolition;
+  s.watch = openingClock(s.checkpoint);
   s.levelStep = s.step;
   openFight(s);
 }
@@ -370,6 +379,7 @@ export function choosePerk(s: FuryState, index: number) {
  */
 export function stepFury(s: FuryState) {
   if (s.phase === 'dead') return;
+  tickFuryClock(s);
   s.step += 1;
   s.time = s.step * STEP;
   if (retryWaiting(s)) return;

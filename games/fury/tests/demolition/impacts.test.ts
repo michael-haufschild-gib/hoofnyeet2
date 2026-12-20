@@ -174,7 +174,7 @@ void test('an idle bonus ends without a fabricated hit or death while a real con
   );
   assert.equal(last.demolition.ticks, 5400);
   assert.equal(demolitionResult(last.demolition), 'wrecked');
-  assert.deepEqual(stepOnce(s), []);
+  assert.deepEqual(stepOnce(s), [{ type: 'demolition-timeout' }]);
   assert.deepEqual(playButtons(s, 'L'), []);
   assert.equal(s.demolition?.ticks, 5400);
   assert.equal(s.demolition?.damage, 0);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { demolitionResult } from '../../src/sim/demolition';
 import { bankFuryRun } from '../../src/progress';
 import { defaultFurySave, parseFurySave } from '../../src/save/save';
 import { applyFury } from '../../src/sim/def';
@@ -89,14 +90,21 @@ void test('the first death on level 16 awards one retry without a second bonus o
   const before = { ...defaultFurySave(), run: s.checkpoint };
   playFury(s, (now) => now.phase === 'travel', 45);
   const banked = bankFuryRun(before, s, null, false);
-  const entry = playFury(s, (now) => now.phase === 'intro', 60);
+  const entry = playFury(
+    s,
+    (now) => !!now.demolition && demolitionResult(now.demolition) === 'wrecked',
+    60,
+  );
+  const smashed = bankFuryRun(banked, s, null, false);
+  assert.equal(smashed.demolition?.[0]?.ticks, 1066);
+  playFury(s, (now) => now.phase === 'intro', 60);
   assert.equal(
     entry.filter((e) => e.type === 'phase' && e.phase === 'demolition').length,
     1,
   );
   const death = standStill(s, 120);
   assert.equal(death.filter((e) => e.type === 'dead').length, 1);
-  const lost = bankFuryRun(banked, s, null, true);
+  const lost = bankFuryRun(smashed, s, null, true);
   assert.equal(lost.run?.stop, 15);
   assert.equal(lost.run?.tries, 1);
   assert.deepEqual(lost.run?.perks, banked.run?.perks);

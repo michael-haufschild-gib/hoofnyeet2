@@ -15,7 +15,7 @@ void test('a genuine version sixteen win migrates with its original price, parti
   assert.equal(loaded.version, 16);
   assert.deepEqual(loaded.value, old.data);
   const copy = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(copy).version, 17);
+  assert.equal(JSON.parse(copy).version, 18);
   assert.deepEqual(decodeSave(FURY_SAVE, () => copy).value, old.data);
   old.data.run.tally.combo = 12;
   old.data.run.tape = [-1, 1, 1];

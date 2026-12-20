@@ -1,3 +1,4 @@
+import { readFuryClock } from './clock';
 import { readFuryArrival } from './arrival';
 import { readCommandRests } from './commands';
 import { readDemolitionTimes, type DemolitionTime } from './demolition';
@@ -133,6 +134,7 @@ function runOf(source: object): Checkpoint | null {
     perks,
     tally: totals,
   };
+  readFuryClock(run, value);
   readFuryArrival(run, value, tally);
   return run;
 }
@@ -330,10 +332,17 @@ function fromVersionSixteen(raw: unknown) {
   return save;
 }
 
+/** Version seventeen never measured the elapsed part of a tour. */
+function fromVersionSeventeen(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.clock;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 17,
+  version: 18,
   fresh: defaultFurySave,
   parse(raw) {
     const save = decode(raw);
@@ -357,6 +366,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     14: fromVersionFourteen,
     15: fromVersionFifteen,
     16: fromVersionSixteen,
+    17: fromVersionSeventeen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

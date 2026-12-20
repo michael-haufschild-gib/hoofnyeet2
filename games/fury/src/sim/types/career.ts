@@ -44,12 +44,22 @@ export interface Tally {
 /** The grade a finished level earns. */
 export type Rank = 'S' | 'A' | 'B' | 'C';
 
+/** Total scored time and the part spent on this level, in whole simulation ticks. */
+export interface FuryClock {
+  runTicks: number;
+  levelTicks: number;
+  /** An older campaign accrued an unknown amount before the first timed checkpoint. */
+  partial: boolean;
+}
+
 /** The start of the current level is the recovery point after a death. */
 export interface Checkpoint {
   seed: number;
   stop: number;
   /** Deaths on this level so far. Enough of them earn some pity. */
   tries: number;
+  /** Paid time survives forfeited loot, retries and Continue. */
+  clock?: FuryClock;
   /** Earned fraction of the next Rampage at the start of the level. */
   rage?: number;
   /** Unfinished trick at a winning crossing. */

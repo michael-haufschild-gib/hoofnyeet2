@@ -17,6 +17,9 @@ export const FURY_STOPS = [8, 11, 12, 24, 35, 36, 48];
 export const FURY_BOTS = {
   doubleThumb: () => doubleThumbBot,
   perfect: () => perfectBot,
+  handsOffBonus: () => (state, act) => {
+    if (!state.demolition) perfectBot(state, act);
+  },
   special: () => footworkBot('mercenary'),
   boot: () => footworkBot('boot'),
   reroll: () => rerollBot,
@@ -92,6 +95,11 @@ export function furyRecipes(checkpointsFile) {
     perfect('daily-2026-12-16', { seed: hashSeed('fury-daily:2026-12-16') }, 2),
     perfect('tutorial-11', { seed: 11, tutorial: true }, 1),
     perfect('demolition-stop12', resume(12), 16),
+    {
+      name: 'timeout-stop12',
+      bot: { name: 'handsOffBonus', until: 16 },
+      options: resume(12),
+    },
     perfect('siege-stop36', resume(36), 40),
     ...FURY_STOPS.map((stop) =>
       perfect(

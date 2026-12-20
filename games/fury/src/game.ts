@@ -21,9 +21,11 @@ import { FURY_CUES } from './audio/cues';
 import { furyRunInput } from './input';
 import {
   bankFuryRun,
+  bankFuryTime,
   demolitionBest,
   furyOutcome,
   recoverFurySave,
+  watchFuryTime,
 } from './progress';
 import { FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
@@ -105,13 +107,25 @@ function furyCommand(c: FuryCommand): FuryAction {
 
 /**
  * Banks a death, clear or demolition record of a run that is `daily` (its day) or
- * not (null). Pausing, hiding and quitting bank nothing, as before the host.
+ * not (null). Leaving an unfinished fight keeps elapsed time without awarding loot.
  */
-function settleFury(daily: string | null, replacing?: FurySave['run']) {
-  return (save: FurySave, s: DeepReadonly<FuryState>, why: SettleWhy) =>
-    why === 'level' || why === 'death'
-      ? bankFuryRun(save, liveFury(s), daily, why === 'death', replacing)
-      : save;
+function settleFury(
+  kit: FuryKit,
+  daily: string | null,
+  replacing?: FurySave['run'],
+) {
+  return (save: FurySave, s: DeepReadonly<FuryState>, why: SettleWhy) => {
+    if (why === 'quit' || why === 'hidden')
+      return bankFuryTime(save, liveFury(s), daily, replacing, kit.parked);
+    return bankFuryRun(
+      save,
+      liveFury(s),
+      daily,
+      why === 'death',
+      replacing,
+      kit.parked,
+    );
+  };
 }
 
 /** True between fights, where a change of quality goes unseen. */
@@ -160,7 +174,7 @@ export function startFury(
     ],
     ui: furyUi,
     command: furyCommand,
-    settle: settleFury(daily, replacing),
+    settle: settleFury(kit, daily, replacing),
     calm: furyCalm,
     resume: () => null,
     outcome: furyOutcome,
@@ -174,6 +188,7 @@ export function startFury(
   // start disposes the previous run. This one can end before its first scene
   // if the GPU is lost while the host warms its passes.
   const scope = host.render.scope('run');
+  scope.onDispose(watchFuryTime(run.save, kit));
   scope.own(kit.art);
   scope.onDispose(() => kit.audio.pin([]));
   return run;

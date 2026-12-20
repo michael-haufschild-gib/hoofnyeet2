@@ -13,7 +13,7 @@ import { loadPhysics } from '../../../../packages/physics/src/index';
 import { prepareFight, type FurySupplies } from '../loads';
 import { standardRoute } from '../sim/content/realms';
 import { blankFury, type FuryOptions } from '../sim/fresh';
-import type { FuryState } from '../sim/types/types';
+import type { Checkpoint, FuryState } from '../sim/types/types';
 import { ENCORES } from '../sim/types/special';
 import { verdictPictures } from './gear/loot';
 import { FuryArt } from './art';
@@ -31,6 +31,8 @@ export interface FuryKit extends FurySupplies {
   session: FurySession | null;
   /** Only the mounted, opaque report covers the arena. Again can still show the death gag. */
   readonly report: SignalSource<FuryState | null>;
+  /** The clock-only update this page can keep playing from. */
+  parked?: Checkpoint;
 }
 
 // A stylesheet face that failed stays broken after reconnecting. Register a fresh face for this page.

@@ -10,7 +10,7 @@ import {
   furyOutcome,
   recoverFurySave,
 } from '../../src/progress';
-import { FURY_SAVE } from '../../src/save/save';
+import { FURY_SAVE, type FurySave } from '../../src/save/save';
 import { createFury } from '../../src/sim/sim';
 import { RULES, STEP } from '../../src/sim/tuning';
 import { playButtons } from '../combat/entrants';
@@ -35,7 +35,7 @@ void test('a version twelve crossing retains the complete checkpoint, score and 
     resume,
   );
   const next = encodeSave(FURY_SAVE, saved.value);
-  assert.equal(JSON.parse(next).version, 17);
+  assert.equal(JSON.parse(next).version, 18);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, saved.value);
   const prior = JSON.stringify({
     version: 12,
@@ -79,6 +79,13 @@ void test('a load discards invalid times, keeps the fastest duplicate and separa
   assert.equal(FURY_SAVE.parse({ demolition: [] }).demolition, undefined);
 });
 
+function afterBonus(save: FurySave, ticks: number) {
+  const { run } = save;
+  if (!run?.clock) assert.fail('missing paid crossing');
+  const clock = { ...run.clock, runTicks: run.clock.runTicks + ticks };
+  return { ...save, run: { ...run, clock } };
+}
+
 function crossing() {
   const { s } = bossBout(14);
   const before = {
@@ -112,7 +119,7 @@ void test('the final hoof adds one time without advancing level sixteen or payin
   const { s, won, round } = finish();
   const first = bankFuryRun(won, s, null, false);
   const record = { target: round.target, lap: 0, rules: RULES, ticks: 1066 };
-  assert.deepEqual(first, { ...won, demolition: [record] });
+  assert.deepEqual(first, { ...afterBonus(won, 1066), demolition: [record] });
   assert.equal(bankFuryRun(first, s, null, false), first);
   assert.equal(bankFuryRun(first, finish(30).s, null, false), first);
   const stale = { ...won, run: null };
@@ -135,13 +142,13 @@ void test('the final hoof adds one time without advancing level sixteen or payin
   assert.equal(again.demolition, undefined);
 });
 
-void test('an unfinished or timed out prop makes no change to either Daily or endless progress', () => {
+void test('an unfinished prop banks nothing and a timeout banks only the endless run time', () => {
   const { s, won } = crossing();
   playButtons(s, 'L');
   assert.equal(bankFuryRun(won, s, null, false), won);
   for (let i = 1; i < 5400; i++) stepOnce(s);
   assert.equal(s.demolition?.ticks, 5400);
-  assert.equal(bankFuryRun(won, s, null, false), won);
+  assert.deepEqual(bankFuryRun(won, s, null, false), afterBonus(won, 5400));
   assert.equal(bankFuryRun(won, s, '2026-12-20', false), won);
 });
 
@@ -161,7 +168,7 @@ void test('a full disk keeps the faster finish after a peer advances the checkpo
     );
     const held = store.read();
     const time = { target: round.target, lap: 0, rules: RULES, ticks: 1066 };
-    assert.deepEqual(held, { ...won, demolition: [time] });
+    assert.deepEqual(held, { ...afterBonus(won, 1066), demolition: [time] });
     assert.deepEqual(decodeSave(FURY_SAVE, (k) => kv.get(k)).value, won);
     const peer = {
       ...decodeSave(FURY_SAVE, () => old).value,
@@ -208,7 +215,7 @@ void test('Daily and endless compare only the matching prop, rebuild and rules, 
   );
   const faster = bankFuryRun(dailyTime, s, null, false);
   assert.deepEqual(faster, {
-    ...before,
+    ...afterBonus(before, 1066),
     demolition: [prior, { ...prior, ticks: 1066, rules: RULES }],
   });
   const reloaded = decodeSave(FURY_SAVE, () =>
@@ -253,7 +260,7 @@ void test('a peer mute after a missed clear and a missed demolition preserves bo
     );
     kv.external(key, encodeSave(FURY_SAVE, { ...before, music: false }));
     const expected = {
-      ...won,
+      ...afterBonus(won, 1066),
       music: false,
       demolition: [{ target: round.target, lap: 0, rules: RULES, ticks: 1066 }],
     };
@@ -290,5 +297,6 @@ void test('a prop timeout and a Continue skip exactly the same intermission on a
   assert.equal(cold.meter.stretch, 4);
   assert.equal(cold.tally.combo, 13);
   assert.deepEqual(cold.tape, [1]);
-  assert.deepEqual(cold.checkpoint, s.checkpoint);
+  assert.deepEqual(cold.checkpoint, saved.run);
+  assert.deepEqual(s.checkpoint, afterBonus(saved, 5400).run);
 });

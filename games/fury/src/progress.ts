@@ -1,7 +1,8 @@
-import { stateHash } from '../../../packages/core/src/index';
+import { type Signal, stateHash } from '../../../packages/core/src/index';
 import type { Outcome } from '../../../packages/host/src/index';
 import { mergeDemolitionTimes, type DemolitionTime } from './save/demolition';
 import { bankFuryProgress, type FurySave } from './save/save';
+import { entryReceipt, furyClock } from './sim/clock';
 import { demolitionResult } from './sim/demolition';
 import { bookOrbital, checkpointOf } from './sim/fresh';
 import { withCrew } from './sim/gear/crew';
@@ -9,6 +10,22 @@ import { retryCheckpoint } from './sim/types/career';
 import { RULES } from './sim/tuning';
 import type { Demolition } from './sim/types/demolition';
 import type { Checkpoint, FuryEvent, FuryState } from './sim/types/types';
+
+/**
+ * Only a local clock update reuses the previous tally. A peer save always
+ * decodes a fresh one, even if both attempts lasted exactly the same time.
+ */
+export function watchFuryTime(
+  save: Signal<FurySave>,
+  owner: { parked?: Checkpoint },
+) {
+  let previous = save.get().run;
+  return save.subscribe(({ run }) => {
+    if (run && previous !== run && run.tally === previous?.tally)
+      owner.parked = run;
+    previous = run;
+  });
+}
 
 /**
  * A second tab may take different loot at the same stop and seed. Compare
@@ -19,6 +36,7 @@ export function holdsFuryCheckpoint(
   from: Checkpoint,
   replacing?: Checkpoint | null,
   died = false,
+  parked?: Checkpoint,
 ) {
   // New alone may replace the checkpoint shown at the title on its first result.
   const loss = died ? 1 : 0;
@@ -33,12 +51,17 @@ export function holdsFuryCheckpoint(
     tries: saved.tries + loss,
     tally: { ...saved.tally, deaths: saved.tally.deaths + loss },
   };
+  if (parked && stateHash(saved) === stateHash(parked)) {
+    if (from.clock) expected.clock = from.clock;
+    else delete expected.clock;
+  }
   bookOrbital(expected.tally, saved.stop);
   return stateHash(expected) === stateHash(from);
 }
 
 /** Both a picked perk and a finished prop bank immediately. Only a death ends the run. */
 export function furyOutcome(ev: FuryEvent): Outcome | null {
+  if (ev.type === 'demolition-timeout') return 'level';
   if (ev.type === 'kick' && ev.demolition?.reaction === 'finish')
     return 'level';
   if (ev.type !== 'phase') return null;
@@ -68,6 +91,25 @@ function withTimes(save: FurySave, times: readonly DemolitionTime[]): FurySave {
     : { ...save, demolition };
 }
 
+// Only the time changes here. The live checkpoint will receive the next death.
+function bankDemolition(
+  save: FurySave,
+  state: FuryState,
+  daily: string | null,
+) {
+  const round = state.demolition;
+  if (!round) return save;
+  const result = demolitionResult(round);
+  if (result === 'playing') return save;
+  const paid =
+    daily || !save.run
+      ? save
+      : { ...save, run: { ...save.run, clock: furyClock(state) } };
+  if (result === 'timeout') return paid;
+  const { target, lap, ticks } = round;
+  return withTimes(paid, [{ target, lap, ticks, rules: RULES }]);
+}
+
 /**
  * Bank a death, clear or record against the checkpoint this run played. Daily runs
  * share lifetime stats but never replace the endless checkpoint.
@@ -78,18 +120,15 @@ export function bankFuryRun(
   daily: string | null,
   died: boolean,
   replacing?: Checkpoint | null,
+  parked?: Checkpoint,
 ): FurySave {
   if (
     !daily &&
-    !holdsFuryCheckpoint(save.run, state.checkpoint, replacing, died)
+    !holdsFuryCheckpoint(save.run, entryReceipt(state), replacing, died, parked)
   )
     return save;
-  if (state.phase === 'demolition') {
-    const round = state.demolition;
-    if (died || !round || demolitionResult(round) !== 'wrecked') return save;
-    const { target, lap, ticks } = round;
-    return withTimes(save, [{ target, lap, ticks, rules: RULES }]);
-  }
+  if (state.phase === 'demolition')
+    return died ? save : bankDemolition(save, state, daily);
   const banked = bankFuryProgress(
     save,
     state.tally,
@@ -104,6 +143,26 @@ export function bankFuryRun(
     ? retryCheckpoint(state.checkpoint)
     : checkpointOf(state, 'next');
   return { ...banked, runs, feats, run };
+}
+
+/** Flee retains the spent ticks alone. New must earn a result before replacing an older run. */
+export function bankFuryTime(
+  save: FurySave,
+  state: FuryState,
+  daily: string | null,
+  replacing?: Checkpoint | null,
+  parked?: Checkpoint,
+) {
+  const { run } = save;
+  if (daily || !run || state.phase === 'travel' || !('live' in state.watch))
+    return save;
+  if (replacing !== undefined && !state.stop && !state.checkpoint.tries)
+    return save;
+  if (!holdsFuryCheckpoint(run, state.checkpoint, undefined, false, parked))
+    return save;
+  const clock = furyClock(state);
+  if (clock.runTicks <= (run.clock?.runTicks ?? 0)) return save;
+  return { ...save, run: { ...run, clock } };
 }
 
 function latestDaily(a: FurySave['daily'], b: FurySave['daily']) {

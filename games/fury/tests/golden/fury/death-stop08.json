@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 61,
+    "rules": 62,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,25 +42,31 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 61,
-      "from": 60,
-      "reason": "Give Buttercup fifty learnable four-button acts. Preserve kicks, protect charged specials on overlapping presses and missed finishes, limit each performance to its own targets, and pay for the six best distinct acts with a hit or save per round.",
-      "summary": {},
+      "rules": 62,
+      "from": 61,
+      "reason": "Bring the next group forward on earned clean finishes and paid power moves. Keep every live opponent, juggle and telegraph, and preserve a safe gap on both sides. Leave the first three lessons unchanged.",
+      "summary": {
+        "coins": [533, 539],
+        "end": [2316, 2503],
+        "score": [477650, 484940]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 60,
+        "baselineRules": 61,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 }
+        ]
       }
     }
   },
   "bot": { "name": "quitter", "tick": 1200, "until": null },
   "summary": {
     "stops": 0,
-    "score": 477650,
+    "score": 484940,
     "deaths": 1,
-    "coins": 533,
-    "end": 2316,
+    "coins": 539,
+    "end": 2503,
     "levelSeconds": []
   },
   "inputs": [
@@ -72,32 +78,33 @@
     [542, "R"],
     [677, "L"],
     [703, "R"],
-    [837, "L"],
-    [886, "R"],
-    [997, "L"],
-    [1103, "R"]
+    [833, "R"],
+    [849, "L"],
+    [969, "L"],
+    [1117, "L"]
   ],
-  "end": 2316,
+  "end": 2503,
   "checks": [
     [0, "6cd8489c15208cbc", "061634c8ff8c2d5c"],
     [120, "a7619dda3effb62c", "dcd1783927c3660a"],
     [240, "e888fe1cb9db0b3c", "61dc3f737396aa54"],
     [360, "7de94a2cd2300c5c", "945a9c38cc35499c"],
-    [480, "04df021abcf2e4fc", "6ec6f1609ae9d424"],
-    [600, "d79720d48a92c81c", "664c7ffb7f423c6a"],
-    [720, "309b1491084d2778", "80041bc439e059bc"],
-    [840, "4c4e557d054168ce", "3c1a1069d8d22d0a"],
-    [960, "630feff126316674", "ed0ae2cd30a77d6e"],
-    [1080, "4434ac52c69b22e0", "62172a06f7133460"],
-    [1200, "e1ce240f72a65e44", "c9af8d078aee3290"],
-    [1320, "1ae880db1c4b515e", "a65d2a5893093dcc"],
-    [1440, "6e34e4604b3c5af4", "16da4e74dee489bc"],
-    [1560, "9ae4af7ab3d744e0", "5f4cac585ccc4ca4"],
-    [1680, "e4bd445c5fe3167c", "87ac81e05f85a33c"],
-    [1800, "142d361b7e529306", "32f9b5a6c6cdcb04"],
-    [1920, "842d1a9aec4167c0", "2527071d7d9e4ab4"],
-    [2040, "92ebd2823649d43c", "d70384ed049bfdea"],
-    [2160, "2c5f8caf4560efca", "12de6967fc4fb14c"],
-    [2280, "4370fec557b40e3a", "df1078f7ed18b24e"]
+    [480, "b442fca6291ef748", "6ec6f1609ae9d424"],
+    [600, "d519415b69c55f6c", "97c48557f442e542"],
+    [720, "c140f9827f5cca78", "dd406e7c93663c7c"],
+    [840, "ce54e6577a36e43c", "288133a3e183703a"],
+    [960, "f6dd2f1f97e158fe", "df1eb9b06ee8c204"],
+    [1080, "79beeb514880a1c8", "c4388ca2d867208c"],
+    [1200, "42544d1ebf7499f8", "dfba265b893bc934"],
+    [1320, "3f4a15a154ece498", "960e859b6c9d0868"],
+    [1440, "b00a8b8c2c89105c", "fea7765e172ff798"],
+    [1560, "738cabea069628a8", "35393f07cd44dbd6"],
+    [1680, "bd13244783dbebca", "c0e5a9f4def2d72c"],
+    [1800, "66cbee49decd4316", "62b1bed1ab91ca6e"],
+    [1920, "bd49b34642244388", "41ef638175886f2e"],
+    [2040, "8c477ca3a8d854ec", "8d9dab30c3d84284"],
+    [2160, "084a7bcf6f139894", "54e2f66da8a69776"],
+    [2280, "b5a62ec9f4572514", "55d81a90501f1794"],
+    [2400, "f1462703ed3972c6", "ea762c6ac845b008"]
   ]
 }

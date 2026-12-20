@@ -228,13 +228,17 @@ function expireCover(s: FuryState) {
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 
-/** The stance still covers a tap resolved on this tick. */
-export function specialRunning(move: SpecialAttack | undefined, tick: number) {
-  if (!move) return false;
+/** First tick after the last active pose, before the trailing guard. */
+export function specialEndTick(move: SpecialAttack) {
   const ticks = move.footwork
     ? commandShow(move.footwork.code).ticks
     : SPECIAL_TICKS[move.id];
-  return tick - move.startTick < ticks;
+  return move.startTick + ticks;
+}
+
+/** The stance still covers a tap resolved on this tick. */
+export function specialRunning(move: SpecialAttack | undefined, tick: number) {
+  return move !== undefined && tick < specialEndTick(move);
 }
 
 /** Close both windows before judging taps so the first ordinary miss counts again. */

@@ -2,29 +2,23 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 61,
+    "rules": 62,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 61,
-      "from": 60,
-      "reason": "Give Buttercup fifty learnable four-button acts. Preserve kicks, protect charged specials on overlapping presses and missed finishes, limit each performance to its own targets, and pay for the six best distinct acts with a hit or save per round.",
-      "summary": {
-        "coins": [186, 174],
-        "end": [10546, 10428],
-        "levelSeconds": [
-          [24.916666666666668, 21.658333333333335, 25.558333333333334],
-          [24.916666666666668, 20.583333333333332, 25.65]
-        ],
-        "score": [127690, 114640]
-      },
+      "rules": 62,
+      "from": 61,
+      "reason": "Bring the next group forward on earned clean finishes and paid power moves. Keep every live opponent, juggle and telegraph, and preserve a safe gap on both sides. Leave the first three lessons unchanged.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 60,
+        "baselineRules": 61,
         "rows": 72,
-        "outside": []
+        "outside": [
+          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 }
+        ]
       }
     }
   },

@@ -13,6 +13,7 @@ import {
   THROW_FROM,
 } from './chart/compose';
 import { openingChart } from './chart/opening';
+import { rushWave } from './chart/rush';
 import { ringHeal } from './combat/contact';
 import { resolveCombat } from './combat/volley';
 import { castResidents } from './chart/residents';
@@ -43,7 +44,14 @@ import {
 import { type ActorId, isBank } from './content/roster';
 import { enlist } from './combat/scripts';
 import { igniteRage, perkFired, startRampage } from './combat/slay';
-import { BANK_FLIPS, KNOCKOUT_TIME, SPAWN, STEP, STRIKE } from './tuning';
+import {
+  BANK_FLIPS,
+  KNOCKOUT_TIME,
+  LESSON_STOPS,
+  SPAWN,
+  STEP,
+  STRIKE,
+} from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
 /** Seconds each scripted phase lasts. */
@@ -175,7 +183,11 @@ export function composeEscort(s: FuryState, open?: number) {
   const start = nextBeat(s.grid, Math.max(s.time + rest, last + beat * 2));
   const tierCap = Math.min(4, Math.floor((s.stop - 1) / 2));
   const shape = { tierCap, bars: 3 };
-  const roll = draws(s.seed, 'fury:escort', s.stop, s.step - s.levelStep);
+  // An earlier wave clear must not reroll the boss's opening cast.
+  const elapsed =
+    s.phase === 'boss' ? Math.round((s.time - s.since) / STEP) : 0;
+  const tick = s.stop < LESSON_STOPS ? s.step - s.levelStep : elapsed;
+  const roll = draws(s.seed, 'fury:escort', s.stop, tick);
   const notes = composeWave(realm, furyLevel(s), roll, s.grid, start, shape);
   scheduleChart(s, notes, open);
 }
@@ -383,9 +395,11 @@ export function stepFury(s: FuryState) {
   s.time = s.step * STEP;
   if (retryWaiting(s)) return;
   if (s.goTick !== undefined && retryNumber(s) === null) delete s.goTick;
+  const from = s.events.length;
   spawnDue(s);
   for (const e of s.enemies) advanceEntrant(s, e);
   resolveCombat(s);
+  if (s.events.length > from) rushWave(s, from);
   PHASES[s.phase](s);
   retirePresses(s);
 }

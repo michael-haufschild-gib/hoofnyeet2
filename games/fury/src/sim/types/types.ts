@@ -453,6 +453,8 @@ export interface FuryState {
   wave: number;
   grid: Grid;
   chart: Note[];
+  /** Earned quarter beats available to close safe gaps in the current wave. */
+  rushQuarters?: number;
   enemies: Enemy[];
   missiles: Missile[];
   wind?: Partial<Record<Side, StageWind>>;

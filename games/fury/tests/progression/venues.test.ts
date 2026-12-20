@@ -11,10 +11,15 @@ import {
 } from '../../src/sim/content/realms';
 import { actorDef, type ActorId } from '../../src/sim/content/roster';
 import { isSprung, partnerOf, venueAt } from '../../src/sim/content/venues';
-import { composeEscort, createFury, stepFury } from '../../src/sim/sim';
+import {
+  composeEscort,
+  createFury,
+  stepFury,
+  tapFury,
+} from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import type { FuryState, Note } from '../../src/sim/types/types';
-import { playFury } from '../support/fury-bot';
+import type { FuryState, FuryEvent, Note } from '../../src/sim/types/types';
+import { playFury, stepOnce } from '../support/fury-bot';
 
 const ROUTE = standardRoute();
 const LOCALS = ['bearer', 'tandem', 'spring', 'bellows'];
@@ -272,7 +277,13 @@ void test('seed 2 reaches a real Toe Tag Alps volley and a kicked glove bursts i
   const seed = 2;
   const resume = { ...createFury({ seed }).checkpoint, stop: 15 };
   const s = createFury({ seed, resume });
-  const out = playFury(s, (game) => game.phase === 'boss', 50);
+  // Perfect finishes pull the glove into a trick before its owner shoots.
+  // Alternating at eight taps per second keeps the actual volley live.
+  const out: FuryEvent[] = [];
+  while (s.phase !== 'boss' && s.phase !== 'dead' && s.time < 50) {
+    out.push(...stepOnce(s));
+    if (s.step % 15 === 0) tapFury(s, s.step % 30 === 0 ? 1 : -1);
+  }
   const pop = out.find((ev) => ev.type === 'stage' && ev.action === 'pop');
   if (!pop || pop.type !== 'stage') assert.fail('no shot popped');
   const volley = out.find((ev) => ev.type === 'shot' && ev.uid === pop.uid);
@@ -288,10 +299,22 @@ void test('seed 2 reaches a real Toe Tag Alps volley and a kicked glove bursts i
     assert.fail('missing owner, glove or shot');
   assert.ok(out.indexOf(volley) < out.indexOf(pop));
   assert.equal(glove.actor, 'gloveYeti');
+  assert.equal(glove.cause, 'kick');
   assert.equal(kill.kind, 'shot');
   assert.equal(kill.cause, 'drive');
   assert.equal(kill.chain, 2);
   assert.equal(s.phase, 'boss');
+
+  const fast = createFury({ seed, resume });
+  const quick = playFury(fast, (game) => game.phase === 'boss', 50);
+  assert.equal(fast.phase, 'boss');
+  assert.ok(fast.step < s.step);
+  assert.ok(
+    quick.some(
+      (e) =>
+        e.type === 'kill' && e.actor === 'gloveYeti' && e.cause === 'trick',
+    ),
+  );
 });
 
 void test('a daily seeded visit and its checkpoint replay book the same painting and cast after leaving a gust stage', () => {

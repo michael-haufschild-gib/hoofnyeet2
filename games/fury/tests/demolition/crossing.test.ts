@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { bankFuryRun } from '../../src/progress';
+import { defaultFurySave, parseFurySave } from '../../src/save/save';
+import { applyFury } from '../../src/sim/def';
+import { createFury } from '../../src/sim/sim';
+import { bossBout } from '../combat/late-cast';
+import { GADGETS, PERK_IDS } from '../../src/sim/types/perk-ids';
+import {
+  doubleThumbBot,
+  playFury,
+  standStill,
+  stepOnce,
+} from '../support/fury-bot';
+
+const TOUR = [
+  'trabant',
+  'challenger',
+  'orphanage',
+  'box',
+  'binder',
+  'moon',
+  'planet',
+  'cabinet',
+];
+
+void test('each fifteenth boss win keeps both the chosen perk and the earned next checkpoint before a demolition starts', () => {
+  for (const [index, target] of TOUR.entries()) {
+    const level = 15 * (index + 1);
+    const { s } = bossBout(level - 1);
+    const cast = s.enemies.map((e) => e.actor);
+    const events = playFury(s, (now) => now.phase === 'travel', 45);
+    assert.equal(s.phase, 'travel', target);
+    assert.equal(s.tally.bosses, cast.length);
+    assert.deepEqual(
+      events.flatMap((e) => (e.type === 'phase' ? [e.phase] : [])),
+      ['clear', 'pick'],
+    );
+    const before = { ...defaultFurySave(), run: s.checkpoint };
+    const won = bankFuryRun(before, s, null, false);
+    assert.equal(won.run?.stop, level);
+    assert.equal(bankFuryRun(won, s, null, false), won);
+    const daily = bankFuryRun(before, s, '2026-12-20', false);
+    assert.equal(daily.run, before.run);
+    assert.deepEqual(daily.daily, { day: '2026-12-20', score: s.tally.score });
+    const marks = [];
+    for (let t = 0; t < 216; t++) {
+      for (const e of stepOnce(s)) if (e.type === 'phase') marks.push(e.phase);
+    }
+    assert.deepEqual(marks, ['travel', 'demolition']);
+    assert.equal(s.demolition?.target, target);
+    assert.equal(s.demolition?.lap, 0);
+    assert.equal(s.stop, level);
+    assert.deepEqual(s.checkpoint, won.run);
+    const resume = parseFurySave(JSON.stringify(won)).run;
+    const next = createFury({ seed: s.seed, resume });
+    assert.equal(next.phase, 'intro');
+    assert.equal(next.stop, level);
+    assert.deepEqual(next.perks, s.perks);
+    assert.equal(next.demolition, undefined);
+  }
+});
+
+void test('an exhausted perk deck goes straight to the bonus and two-thumb autoplay completes the cabinet before level 121', () => {
+  const perks = [...PERK_IDS, ...GADGETS, ...GADGETS];
+  const s = createFury({ seed: 11, perks });
+  s.phase = 'clear';
+  s.stop = 119;
+  const phases = [];
+  const finishes = [];
+  for (let i = 0; i < 1600; i++) {
+    for (const event of stepOnce(s)) {
+      if (event.type === 'phase') phases.push(event.phase);
+      if (event.type === 'kick' && event.demolition?.reaction === 'finish')
+        finishes.push(event.demolition.damage);
+    }
+    if (phases.at(-1) === 'intro') break;
+    doubleThumbBot(s, (a) => applyFury(s, a));
+  }
+  assert.deepEqual(phases, ['travel', 'demolition', 'intro']);
+  assert.deepEqual(finishes, [64]);
+  assert.equal(s.stop, 120);
+  assert.equal(s.tally.deaths, 0);
+  assert.deepEqual(s.perks, perks);
+});
+
+void test('the first death on level 16 awards one retry without a second bonus or duplicate loot', () => {
+  const { s } = bossBout(14);
+  const before = { ...defaultFurySave(), run: s.checkpoint };
+  playFury(s, (now) => now.phase === 'travel', 45);
+  const banked = bankFuryRun(before, s, null, false);
+  const entry = playFury(s, (now) => now.phase === 'intro', 60);
+  assert.equal(
+    entry.filter((e) => e.type === 'phase' && e.phase === 'demolition').length,
+    1,
+  );
+  const death = standStill(s, 120);
+  assert.equal(death.filter((e) => e.type === 'dead').length, 1);
+  const lost = bankFuryRun(banked, s, null, true);
+  assert.equal(lost.run?.stop, 15);
+  assert.equal(lost.run?.tries, 1);
+  assert.deepEqual(lost.run?.perks, banked.run?.perks);
+  assert.equal(lost.run?.tally.score, banked.run?.tally.score);
+  const again = createFury({ seed: s.seed, resume: s.checkpoint });
+  assert.equal(again.stop, 15);
+  assert.equal(again.phase, 'intro');
+  assert.equal(again.demolition, undefined);
+  assert.deepEqual(again.checkpoint, lost.run);
+});

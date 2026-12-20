@@ -1,6 +1,7 @@
 import type { Rampart } from './rampart';
+import type { Demolition, KickSite } from './demolition';
 import type { SuperId } from './auto';
-import type { Lob } from './lob';
+import type { Lob, ThrowArc } from './lob';
 import type { TrackId } from '../chart/music';
 import type { ActorId } from '../content/roster';
 import type { MutatorId } from '../gear/mutators';
@@ -42,16 +43,7 @@ export type Path =
   | Lob
   | { type: 'hold'; d: number }
   | { type: 'lunge'; d: number; span: number }
-  | {
-      type: 'arc';
-      at: number;
-      from: number;
-      /** Altitude of a toss intercepted before it landed. */
-      fromY?: number;
-      to: number;
-      span: number;
-      apex: number;
-    };
+  | ThrowArc;
 
 /** One scheduled arrival. `at` is the sim time it stands on the strike point. */
 export interface Note {
@@ -224,7 +216,7 @@ type ImpactSite = Pick<Enemy, 'uid' | 'side' | 'x' | 'y'>;
 /** Something that happened this step, for the renderer, audio and HUD. */
 export type FuryEvent =
   | { type: 'spawn'; uid: number }
-  | { type: 'kick'; side: Side; grade: Grade | 'whiff'; d: number; y: number }
+  | ({ type: 'kick'; side: Side; grade: Grade | 'whiff' } & KickSite)
   | (ImpactSite & {
       type: 'hit';
       source?: 'special';
@@ -329,6 +321,7 @@ export type Phase =
   | 'clear'
   | 'pick'
   | 'travel'
+  | 'demolition'
   | 'dead';
 
 /** Musical grid the wave composer aligns arrivals to. */
@@ -403,6 +396,7 @@ export interface FuryState {
   goTick?: number;
   time: number;
   phase: Phase;
+  demolition?: Demolition;
   /** Sim time at which the current phase began. */
   since: number;
   route: RealmId[];

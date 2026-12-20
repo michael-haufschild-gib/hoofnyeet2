@@ -1,4 +1,5 @@
 import { random } from '../../../../packages/core/src/index';
+import { demolitionResult, exposedSide } from '../../src/sim/demolition';
 import { applyFury, type FuryAction } from '../../src/sim/def';
 import type { FuryOptions } from '../../src/sim/fresh';
 import { specialReady } from '../../src/sim/combat/charge';
@@ -31,6 +32,12 @@ export type FuryBot = (s: FuryState, act: (action: FuryAction) => void) => void;
 
 /** Kicks everything as it reaches the sweet zone, takes the first perk offered. */
 export const perfectBot: FuryBot = (s, act) => {
+  const round = s.demolition;
+  if (round) {
+    if (round.ticks % 15 === 0 && demolitionResult(round) === 'playing')
+      act(TAP[exposedSide(round)]);
+    return;
+  }
   if (s.phase === 'pick') act({ pick: 0 });
   for (const side of SIDES)
     if (s.enemies.some((e) => ripe(s, e, side))) act(TAP[side]);
@@ -92,7 +99,9 @@ export function footworkBot(): FuryBot {
 /** Mashes both thumbs together four times a second without watching the lane. */
 export const doubleThumbBot: FuryBot = (s, act) => {
   if (s.phase === 'pick') act({ pick: 0 });
-  if (s.phase !== 'wave' && s.phase !== 'boss') return;
+  const round = s.demolition;
+  const bonus = round && demolitionResult(round) === 'playing';
+  if (s.phase !== 'wave' && s.phase !== 'boss' && !bonus) return;
   if ((s.step - s.levelStep) % 30 !== 0) return;
   act('L');
   act('R');

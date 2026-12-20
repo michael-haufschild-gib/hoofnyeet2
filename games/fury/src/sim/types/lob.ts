@@ -16,3 +16,15 @@ export interface Lob {
   skip?: boolean;
   flight?: PitchShape;
 }
+
+/** A toss or headliner entrance defined by its takeoff and landing. */
+export interface ThrowArc {
+  type: 'arc';
+  at: number;
+  from: number;
+  /** Altitude of a toss intercepted before it landed. */
+  fromY?: number;
+  to: number;
+  span: number;
+  apex: number;
+}

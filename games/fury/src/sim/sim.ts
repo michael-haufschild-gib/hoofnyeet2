@@ -15,6 +15,7 @@ import { resolveCombat } from './combat/volley';
 import { castResidents } from './chart/residents';
 import { seatRiders } from './chart/riders';
 import { sideshow } from './chart/sideshows';
+import { demolitionAt, stepDemolition } from './demolition';
 import { draws } from './draws';
 import { advanceFuryStop, blankFury, type FuryOptions } from './fresh';
 import { awardFeats } from './gear/feats';
@@ -315,11 +316,27 @@ function stepClear(s: FuryState) {
   else enter(s, 'pick');
 }
 
+function openFight(s: FuryState) {
+  cueRealm(s);
+  enter(s, 'intro');
+}
+
+function stepBonus(s: FuryState) {
+  if (s.demolition && !stepDemolition(s, s.demolition)) return;
+  delete s.demolition;
+  s.levelStep = s.step;
+  openFight(s);
+}
+
 function stepTravel(s: FuryState) {
   if (!phaseOver(s, PHASE_TIME.travel)) return;
   advanceFuryStop(s);
-  cueRealm(s);
-  enter(s, 'intro');
+  const round = demolitionAt(s.stop);
+  if (round) {
+    s.demolition = round;
+    return enter(s, 'demolition');
+  }
+  openFight(s);
 }
 
 function stepIntro(s: FuryState) {
@@ -336,6 +353,7 @@ const PHASES: Record<Phase, (s: FuryState) => void> = {
   clear: stepClear,
   pick: idle,
   travel: stepTravel,
+  demolition: stepBonus,
   dead: idle,
 };
 
@@ -368,11 +386,13 @@ export function stepFury(s: FuryState) {
   s.time = s.step * STEP;
   if (retryWaiting(s)) return;
   if (s.goTick !== undefined && retryNumber(s) === null) delete s.goTick;
-  const from = s.events.length;
-  spawnDue(s);
-  for (const e of s.enemies) advanceEntrant(s, e);
-  resolveCombat(s);
-  if (s.events.length > from) rushWave(s, from);
+  if (s.phase !== 'demolition') {
+    const from = s.events.length;
+    spawnDue(s);
+    for (const e of s.enemies) advanceEntrant(s, e);
+    resolveCombat(s);
+    if (s.events.length > from) rushWave(s, from);
+  }
   PHASES[s.phase](s);
   retirePresses(s);
 }

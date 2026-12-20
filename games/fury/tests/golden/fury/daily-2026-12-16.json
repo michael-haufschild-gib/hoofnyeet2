@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 66,
+    "rules": 67,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 66,
-      "from": 65,
-      "reason": "Keep empty opening kicks out of the grade until an opponent can first be hit. Preserve actual misses, attacks and earned hits.",
+      "rules": 67,
+      "from": 66,
+      "reason": "Award a two-sided timed demolition after each fifteenth win, credit damage on real hoof contacts and keep the new checkpoint safe through the intermission.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 65,
+        "baselineRules": 66,
         "rows": 72,
         "outside": []
       }

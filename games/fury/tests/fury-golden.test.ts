@@ -27,7 +27,7 @@ function golden(name: string) {
 }
 
 void test('every golden log replays to its recorded checks and summary at the current RULES', () => {
-  assert.equal(goldens.size, 21);
+  assert.equal(goldens.size, 22);
   for (const [name, log] of goldens)
     assert.deepEqual(checkFuryGolden(log), [], name);
 });
@@ -53,6 +53,23 @@ void test('together the goldens raise every one of the FuryEvent types at least 
   for (const log of goldens.values())
     for (const [, ev] of replayFury(log).events) seen.add(ev.type);
   assert.deepEqual([...seen].sort(), [...FURY_EVENT_TYPES].sort());
+});
+
+void test('the level fifteen replay takes out four Trabant panels with both hooves and clears the next fight', () => {
+  const { events, state } = replayFury(golden('demolition-stop12'));
+  const seams = events.flatMap(([, ev]) =>
+    ev.type === 'kick' && ev.demolition && ev.demolition.reaction !== 'dent'
+      ? [[ev.side, ev.demolition.damage, ev.demolition.reaction]]
+      : [],
+  );
+  assert.deepEqual(seams, [
+    [-1, 8, 'break'],
+    [1, 16, 'break'],
+    [-1, 24, 'break'],
+    [1, 32, 'finish'],
+  ]);
+  assert.equal(state.stop, 16);
+  assert.equal(state.demolition, undefined);
 });
 
 void test('the overtime tour earns both jaw catches and resolves a live wall before reaching level forty-one', () => {

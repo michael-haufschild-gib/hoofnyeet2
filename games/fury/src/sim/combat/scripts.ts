@@ -1,8 +1,8 @@
 import { circuitLength } from '../content/worlds';
 import { openingHelmet } from './carry';
 import { PERCH, wound } from './blast';
-import { orderChart, THROW_FROM } from '../chart/compose';
-import { flipOver, lungeSpan, nextBeat, placeEnemy } from './paths';
+import { entryTime, orderChart, THROW_FROM } from '../chart/compose';
+import { approachOf, flipOver, lungeSpan, nextBeat, placeEnemy } from './paths';
 import { bossAmmo, realmAt } from '../content/realms';
 import { bossAct } from '../content/bosses';
 import { STRIKE } from '../tuning';
@@ -28,6 +28,25 @@ export function enlist(
   s.enemies.push(enemy);
   s.events.push({ type: 'spawn', uid: enemy.uid });
   return enemy;
+}
+
+/** Release due notes at the edge of the field, preserving their scheduled strike time. */
+export function spawnDue(s: FuryState) {
+  let note = s.chart[0];
+  while (note && entryTime(note) <= s.time) {
+    s.chart.shift();
+    const stop = note.kind === 'thrower' ? THROW_FROM : STRIKE;
+    enlist(s, {
+      ...note,
+      at: note.at + (stop - STRIKE) / note.v,
+      path: { type: approachOf(note.kind) },
+      next: 0,
+      owner: 0,
+      crossed: false,
+      count: 0,
+    });
+    note = s.chart[0];
+  }
 }
 
 function loadedBarrel(e: Enemy) {

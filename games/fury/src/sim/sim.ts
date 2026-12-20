@@ -6,12 +6,7 @@ import {
 } from './retry';
 import { bossAct } from './content/bosses';
 import { bossFightOver, PERCH, purge } from './combat/blast';
-import {
-  composeWave,
-  entryTime,
-  scheduleChart,
-  THROW_FROM,
-} from './chart/compose';
+import { composeWave, scheduleChart } from './chart/compose';
 import { openingChart } from './chart/opening';
 import { rushWave } from './chart/rush';
 import { ringHeal } from './combat/contact';
@@ -26,7 +21,7 @@ import { installGadget } from './gear/gadgets';
 import { gradeLevel } from './gear/rank';
 import { twistChart } from './gear/twist';
 import { acceptsTap } from './combat/kick';
-import { approachOf, nextBeat } from './combat/paths';
+import { nextBeat } from './combat/paths';
 import { advanceEntrant } from './combat/venue';
 import { isSprung } from './content/venues';
 import { bossTrack, lapRate, trackBeat, type TrackId } from './chart/music';
@@ -42,16 +37,9 @@ import {
   WAVES,
 } from './content/realms';
 import { type ActorId, isBank } from './content/roster';
-import { enlist } from './combat/scripts';
+import { enlist, spawnDue } from './combat/scripts';
 import { igniteRage, perkFired, startRampage } from './combat/slay';
-import {
-  BANK_FLIPS,
-  KNOCKOUT_TIME,
-  LESSON_STOPS,
-  SPAWN,
-  STEP,
-  STRIKE,
-} from './tuning';
+import { BANK_FLIPS, KNOCKOUT_TIME, LESSON_STOPS, SPAWN, STEP } from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
 /** Seconds each scripted phase lasts. */
@@ -251,24 +239,6 @@ function startBoss(s: FuryState) {
   composeEscort(s, last.next + (last.ammo + 3.25) * s.grid.beat);
   s.events.push({ type: 'wave', wave: s.wave, boss: true });
   enter(s, 'boss');
-}
-
-function spawnDue(s: FuryState) {
-  let note = s.chart[0];
-  while (note && entryTime(note) <= s.time) {
-    s.chart.shift();
-    const stop = note.kind === 'thrower' ? THROW_FROM : STRIKE;
-    enlist(s, {
-      ...note,
-      at: note.at + (stop - STRIKE) / note.v,
-      path: { type: approachOf(note.kind) },
-      next: 0,
-      owner: 0,
-      crossed: false,
-      count: 0,
-    });
-    note = s.chart[0];
-  }
 }
 
 function fieldClear(s: FuryState) {

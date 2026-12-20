@@ -76,8 +76,8 @@ void test('a full rage gauge starts a rampage that lasts, and cannot be topped u
   stokeRage(s, 1);
   assert.equal(rampage(s), true);
   assert.equal(s.meter.rage, 0);
-  assert.ok(s.meter.until - s.time >= RAMPAGE_TIME - 0.01);
-  assert.ok(RAMPAGE_TIME >= 8, 'a rampage is more than a few seconds');
+  assert.equal(RAMPAGE_TIME, 8);
+  assert.equal(s.meter.until - s.time, 8);
   stokeRage(s, 0.9);
   assert.equal(s.meter.rage, 0);
 });

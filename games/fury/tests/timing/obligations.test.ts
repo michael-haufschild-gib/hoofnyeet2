@@ -34,7 +34,7 @@ void test('a timed v18 milestone keeps its exact score, build and time without g
     levelTicks: 0,
     partial: false,
   });
-  assert.equal(JSON.parse(encodeSave(FURY_SAVE, loaded.value)).version, 19);
+  assert.equal(JSON.parse(encodeSave(FURY_SAVE, loaded.value)).version, 20);
 });
 
 void test('resuming any part of a failed opening preserves the exact GO, first wave, machinery and next death', () => {

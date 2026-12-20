@@ -118,7 +118,7 @@ test('a returning player kicks, pauses, kicks with sound again, dies, reads the 
   }));
   expect(JSON.parse(stored.old ?? '{}').runs).toBe(3);
   expect(JSON.parse(stored.now ?? '{}')).toMatchObject({
-    version: 19,
+    version: 20,
     data: { runs: 4, tutorialDone: true },
   });
 

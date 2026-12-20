@@ -106,7 +106,6 @@ void test('the first post-lesson intro counts every miss toward the grade', () =
 });
 
 void test('travel, Continue and Again judge the same first tomato and preserve a banked AUTO through the first graded level', () => {
-  // With this draw the last counter banks the Sun for the next opening.
   const seed = 26;
   const { state: live } = recordFury(
     { seed },
@@ -114,7 +113,9 @@ void test('travel, Continue and Again judge the same first tomato and preserve a
     (s) => s.stop === 2,
   );
   assert.deepEqual(live.perks, ['pinball', 'defib']);
-  const resume = live.checkpoint;
+  // With a half bar going in, the last counter earns the Sun on the killing blow.
+  live.meter.meter = 0.5;
+  const resume = { ...live.checkpoint, auto: 0.5 };
   const fresh = furySim.create({ seed, resume }, []);
   const again = furySim.create(
     { seed, resume: { ...resume, tries: 1 }, retry: 'death' },

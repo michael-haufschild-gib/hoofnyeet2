@@ -103,7 +103,7 @@ void test('a version five win without a Rage bank keeps its stop and score in ve
   const loaded = decodeSave(FURY_SAVE, () => old);
   assert.equal(loaded.from, 'migrated');
   const current = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(current).version, 19);
+  assert.equal(JSON.parse(current).version, 20);
   const resume = decodeSave(FURY_SAVE, () => current).value.run;
   assert.equal(resume?.stop, 1);
   assert.equal(resume?.tally.score, 28120);
@@ -158,7 +158,7 @@ void test('a version seven checkpoint retains its paid draw and partial Rage but
   assert.equal(run.tally.drawnSpecial, 'copter');
   assert.equal(run.rage, 0.2256000000000001);
   const bumped = encodeSave(FURY_SAVE, save);
-  assert.equal(JSON.parse(bumped).version, 19);
+  assert.equal(JSON.parse(bumped).version, 20);
   const loaded = decodeSave(FURY_SAVE, () => bumped);
   assert.deepEqual(loaded.value, save);
   run.rage = 1;
@@ -193,7 +193,7 @@ void test('a version eight knockout keeps its Rage, next move and Head Start wit
   assert.equal(opening.meter.armed, false);
   assert.deepEqual(opening.checkpoint, run);
   const next = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(next).version, 19);
+  assert.equal(JSON.parse(next).version, 20);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, loaded.value);
   run.auto = { weapon: 'chipper', copy: false };
   const invalid = JSON.stringify({ version: 8, data: loaded.value });

@@ -138,7 +138,7 @@ for (const [seed, tricks] of [
   [11, 0],
   [12, 1],
 ] as const) {
-  test(`a level 25 two-thumb mash on seed ${seed} earns nine seconds of Rampage despite more misses than Perfect kicks`, async ({
+  test(`a level 25 two-thumb mash on seed ${seed} earns eight seconds of Rampage despite more misses than Perfect kicks`, async ({
     context,
     page,
   }) => {
@@ -172,7 +172,7 @@ for (const [seed, tricks] of [
       s.tally.perfects - resume.tally.perfects,
     );
     expect(s.tally.tricks - resume.tally.tricks).toBe(tricks);
-    expect(s.meter.until - s.time).toBeCloseTo(9, 5);
+    expect(s.meter.until - s.time).toBeCloseTo(8, 5);
     expect(s.meter.rage).toBe(0);
   });
 }

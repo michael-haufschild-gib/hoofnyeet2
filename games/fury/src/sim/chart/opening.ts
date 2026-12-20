@@ -72,7 +72,8 @@ const DOWNPOUR: readonly Beat[] = [
 const TANKS: readonly Beat[] = [
   [11, -1, 'donut', 'tank'],
   [16, 1, 'pickle'],
-  [18, 1, 'donut', 'tank'],
+  // Leave the last doughnut a separate kick after the pickle knocks back the line.
+  [19, 1, 'donut', 'tank'],
 ];
 
 // First rabbit offers its own tomato as ammunition. The next stops just

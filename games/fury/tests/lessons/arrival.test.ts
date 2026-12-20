@@ -15,7 +15,7 @@ void test('a genuine version sixteen win migrates with its original price, parti
   assert.equal(loaded.version, 16);
   assert.deepEqual(loaded.value, old.data);
   const copy = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(copy).version, 19);
+  assert.equal(JSON.parse(copy).version, 20);
   assert.deepEqual(decodeSave(FURY_SAVE, () => copy).value, old.data);
   old.data.run.tally.combo = 12;
   old.data.run.tape = [-1, 1, 1];
@@ -53,9 +53,9 @@ function checkedArrival(meter: unknown, extra: object = {}) {
 }
 
 void test('a saved Rampage must have a clean crossing, valid rider and time left after the judges and trip', () => {
-  const valid = { ticks: 449, stretch: 0, passenger: 'sheep' };
+  const valid = { ticks: 329, stretch: 0, passenger: 'sheep' };
   assert.deepEqual(checkedArrival(valid)?.rampage, valid);
-  for (const ticks of [0, -1, 0.5, 450, 9000, '200', null])
+  for (const ticks of [0, -1, 0.5, 330, 9000, '200', null])
     assert.equal(checkedArrival({ ...valid, ticks })?.rampage, undefined);
   for (const passenger of [
     '__proto__',
@@ -76,7 +76,7 @@ void test('a saved Rampage must have a clean crossing, valid rider and time left
     assert.equal(checkedArrival(valid, extra)?.rampage, undefined);
   assert.equal(checkedArrival({ ...valid, stretch: 1 })?.rampage, undefined);
   const perks = ['disco', 'honey'];
-  const long = { ticks: 1469, stretch: 4 };
+  const long = { ticks: 1289, stretch: 4 };
   assert.deepEqual(checkedArrival(long, { perks })?.rampage, long);
   for (const stretch of [-1, 1, 3, 4.5, 5])
     assert.equal(
@@ -84,7 +84,7 @@ void test('a saved Rampage must have a clean crossing, valid rider and time left
       undefined,
     );
   assert.equal(
-    checkedArrival({ ...long, ticks: 1470 }, { perks })?.rampage,
+    checkedArrival({ ...long, ticks: 1290 }, { perks })?.rampage,
     undefined,
   );
 });
@@ -109,5 +109,49 @@ void test('corrupt combo or tape entries cannot buy an opening trick or pass a p
     const run = checkedArrival(null, extra);
     assert.equal(run?.tally.combo, 0);
     assert.equal(run?.tape, undefined);
+  }
+});
+
+void test('a v19 nine-second crossing keeps its passenger and Honey but fits the new maximum', () => {
+  const text = readFileSync(
+    new URL('../fixtures/fury-save-v19.json', import.meta.url),
+    'utf8',
+  );
+  const old = JSON.parse(text);
+  const loaded = decodeSave(FURY_SAVE, () => text);
+  assert.equal(loaded.from, 'migrated');
+  const run = loaded.value.run;
+  assert.deepEqual(run?.rampage, {
+    ticks: 449,
+    stretch: 1,
+    passenger: 'sheep',
+  });
+  assert.deepEqual(run?.tally, old.data.run.tally);
+  assert.deepEqual(run?.clock, old.data.run.clock);
+  const saved = encodeSave(FURY_SAVE, loaded.value);
+  assert.equal(JSON.parse(saved).version, 20);
+  assert.deepEqual(decodeSave(FURY_SAVE, () => saved).value, loaded.value);
+});
+
+void test('old crossings retain shorter runs and reject time beyond their original cap', () => {
+  const old = JSON.parse(
+    readFileSync(
+      new URL('../fixtures/fury-save-v19.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  for (const [version, ticks, perks, remaining] of [
+    [17, 173, ['honey'], 173],
+    [18, 569, ['honey'], 449],
+    [19, 570, ['honey'], undefined],
+    [19, 1109, ['honey', 'disco'], 929],
+    [19, 1110, ['honey', 'disco'], undefined],
+    [19, 20, ['disco'], undefined],
+    [20, 569, ['honey'], undefined],
+  ] as const) {
+    const run = { ...old.data.run, perks, rampage: { ticks, stretch: 1 } };
+    const saved = JSON.stringify({ version, data: { ...old.data, run } });
+    const loaded = decodeSave(FURY_SAVE, () => saved);
+    assert.equal(loaded.value.run?.rampage?.ticks, remaining);
   }
 });

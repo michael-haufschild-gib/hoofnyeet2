@@ -116,7 +116,7 @@ function bankedAuto(value: object, stop: number, perks: readonly PerkId[]) {
   return weapon ? { auto: { weapon: weapon.id, copy } } : {};
 }
 
-function runOf(source: object): Checkpoint | null {
+function runOf(source: object, oldRampage: boolean): Checkpoint | null {
   const value: unknown = Reflect.get(source, 'run');
   if (typeof value !== 'object' || value === null) return null;
   const tally: unknown = Reflect.get(value, 'tally');
@@ -135,7 +135,7 @@ function runOf(source: object): Checkpoint | null {
     tally: totals,
   };
   readFuryClock(run, value);
-  readFuryArrival(run, value, tally);
+  readFuryArrival(run, value, tally, oldRampage);
   return run;
 }
 
@@ -149,7 +149,11 @@ export function parseFurySave(text: string | null): FurySave {
   } catch {
     return base;
   }
-  if (typeof parsed !== 'object' || parsed === null) return base;
+  return restore(parsed, false);
+}
+
+function restore(parsed: unknown, oldRampage: boolean): FurySave {
+  if (typeof parsed !== 'object' || parsed === null) return defaultFurySave();
   return {
     best: savedCount(parsed, 'best', 0),
     bestCombo: savedCount(parsed, 'bestCombo', 0),
@@ -161,7 +165,7 @@ export function parseFurySave(text: string | null): FurySave {
     music: flag(parsed, 'music', true),
     effects: flag(parsed, 'effects', true),
     daily: dailyOf(parsed),
-    run: runOf(parsed),
+    run: runOf(parsed, oldRampage),
     feats: featsOf(parsed),
     ...readDemolitionTimes(parsed),
   };
@@ -334,22 +338,27 @@ function fromVersionSixteen(raw: unknown) {
 
 /** Version seventeen never measured the elapsed part of a tour. */
 function fromVersionSeventeen(raw: unknown) {
-  const save = decode(raw);
+  const save = fromVersionNineteen(raw);
   if (save.run) delete save.run.clock;
   return save;
 }
 
 /** Version eighteen recorded time but cannot prove an opening is still due. */
 function fromVersionEighteen(raw: unknown) {
-  const save = decode(raw);
+  const save = fromVersionNineteen(raw);
   if (save.run) delete save.run.pending;
   return save;
+}
+
+/** Only older envelopes may use the previous Rampage budget. */
+function fromVersionNineteen(raw: unknown) {
+  return restore(raw, true);
 }
 
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 19,
+  version: 20,
   fresh: defaultFurySave,
   parse(raw) {
     const save = decode(raw);
@@ -375,6 +384,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     16: fromVersionSixteen,
     17: fromVersionSeventeen,
     18: fromVersionEighteen,
+    19: fromVersionNineteen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

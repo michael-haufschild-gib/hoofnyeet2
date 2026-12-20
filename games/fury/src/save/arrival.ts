@@ -18,15 +18,19 @@ function unfinished(value: unknown, run: Checkpoint): Side[] | undefined {
   return tape;
 }
 
-function readRampage(value: unknown, run: Checkpoint) {
+// Versions 17–19 could bank up to one extra second, or 1.5 with Disco.
+function readRampage(value: unknown, run: Checkpoint, legacy: boolean) {
   if (!value || typeof value !== 'object' || run.rage) return;
   const ticks: unknown = Reflect.get(value, 'ticks');
   const stretch: unknown = Reflect.get(value, 'stretch');
   if (!counter(stretch) || stretch > run.tally.hits || !counter(ticks)) return;
-  if (!ticks || ticks > longestOpening(run.perks, stretch)) return;
+  const cap = longestOpening(run.perks, stretch);
+  const allowed = legacy ? longestOpening(run.perks, stretch, 9) : cap;
+  if (!ticks || ticks > allowed) return;
+  const saved = { ticks: Math.min(ticks, cap), stretch };
   const passenger: unknown = Reflect.get(value, 'passenger');
-  if (passenger === undefined) return { ticks, stretch };
-  if (isRampagePassenger(passenger)) return { ticks, stretch, passenger };
+  if (passenger === undefined) return saved;
+  if (isRampagePassenger(passenger)) return { ...saved, passenger };
   return;
 }
 
@@ -35,6 +39,7 @@ export function readFuryArrival(
   run: Checkpoint,
   source: object,
   tally: object,
+  legacy: boolean,
 ) {
   const { hits, bosses, bestCombo } = run.tally;
   if (!run.stop || !bosses || !hits || Reflect.get(source, 'tries') !== 0)
@@ -45,6 +50,6 @@ export function readFuryArrival(
     const tape = unfinished(Reflect.get(source, 'tape'), run);
     if (tape) run.tape = tape;
   }
-  const rampage = readRampage(Reflect.get(source, 'rampage'), run);
+  const rampage = readRampage(Reflect.get(source, 'rampage'), run, legacy);
   if (rampage) run.rampage = rampage;
 }

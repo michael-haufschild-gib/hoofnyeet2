@@ -26,9 +26,13 @@ export function isRampagePassenger(id: unknown): id is ActorId {
 }
 
 /** A start on the winning tick banks a gauge instead, so at least one fight tick was spent. */
-export function longestOpening(perks: readonly PerkId[], stretch: number) {
+export function longestOpening(
+  perks: readonly PerkId[],
+  stretch: number,
+  base = RAMPAGE_TIME,
+) {
   if (stretch > (perks.includes('honey') ? GLAZE_CAP : 0)) return 0;
-  const duration = RAMPAGE_TIME * (perks.includes('disco') ? DISCO_FACTOR : 1);
+  const duration = base * (perks.includes('disco') ? DISCO_FACTOR : 1);
   return (
     Math.round(
       (duration + stretch - PHASE_TIME.clear - PHASE_TIME.travel) / STEP,

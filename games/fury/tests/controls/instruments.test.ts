@@ -219,7 +219,7 @@ void test('an AUTO lane stays legible on a short phone and another target on tha
   assert.equal(title.tint, 0xfff2a8);
 });
 
-void test('a full Rage bank asks for contact before starting the nine-second show', async (t) => {
+void test('a full Rage bank asks for contact before starting the eight-second show', async (t) => {
   const { s, read } = await scoreboard(t);
   s.meter.rage = 1;
   marchingSheep(s, 0.02, 1);

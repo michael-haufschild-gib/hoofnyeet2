@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 94,
+    "rules": 95,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -58,13 +58,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 94,
-      "from": 93,
-      "reason": "Every new POWER press gets 200 ms from the preceding press, with 33 ms between paired downs even across a release. Remove mandatory rests and song timing. Preserve button order and protect SPECIAL.",
+      "rules": 95,
+      "from": 94,
+      "reason": "Eight seconds of base Rampage. Keep Disco Fever and Honey modifiers, the early wave, saved carry and empty retries. Space out the last Candy tank to maintain level length.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 93,
+        "baselineRules": 94,
         "rows": 72,
         "outside": []
       }

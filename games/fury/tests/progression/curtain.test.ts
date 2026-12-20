@@ -198,7 +198,7 @@ void test('a knockout Perfect saves every Rampage second through a long pick wit
     [{ type: 'rampage', on: true }],
   );
   assert.equal(s.meter.rage, 0);
-  assert.equal(Math.round((s.meter.until - s.time) / STEP), 1080);
+  assert.equal(Math.round((s.meter.until - s.time) / STEP), 960);
 });
 
 void test('a running Rampage with three seconds left expires once during the verdict without banking a second turn', () => {
@@ -237,7 +237,7 @@ void test('a full bank with Wedding Crasher ignores a whiff and starts one unext
   marchingSheep(s, s.time + 0.035, 1);
   playButtons(s, 'R');
   assert.equal(s.meter.rage, 0);
-  assert.equal(s.meter.until - s.time, 13.5);
+  assert.equal(s.meter.until - s.time, 12);
   assert.equal(s.meter.stretch, 0);
 });
 
@@ -288,7 +288,7 @@ function travelWithHoney(wait: number, spent = 0) {
   const shot = bossLaunch(s, host);
   host.hp = 1;
   for (let i = 0; i < 180 && shot.d > 98; i++) stepOnce(s);
-  startRampage(s, 9 - spent * STEP);
+  startRampage(s, 8 - spent * STEP);
   marchingSheep(s, s.time + 0.035, shot.side);
   playButtons(s, shot.side === 1 ? 'R' : 'L');
   assert.equal(s.phase, 'clear');
@@ -307,14 +307,14 @@ function bankTravel(s: ReturnType<typeof travelWithHoney>) {
 
 void test('a running Rampage spends only verdict and road ticks between fights with no second cue or free Honey', () => {
   for (const [wait, spent, ticks] of [
-    [0, 0, 569],
-    [568, 0, 569],
-    [569, 0, 569],
-    [1440, 0, 569],
-    [2400, 0, 569],
-    [1440, 568, 1],
-    [1440, 569, 0],
-    [1440, 570, 0],
+    [0, 0, 449],
+    [448, 0, 449],
+    [449, 0, 449],
+    [1440, 0, 449],
+    [2400, 0, 449],
+    [1440, 448, 1],
+    [1440, 449, 0],
+    [1440, 450, 0],
   ] as const) {
     const live = travelWithHoney(wait, spent);
     const saved = bankTravel(live);

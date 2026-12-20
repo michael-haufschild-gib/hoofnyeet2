@@ -35,7 +35,7 @@ void test('a version twelve crossing retains the complete checkpoint, score and 
     resume,
   );
   const next = encodeSave(FURY_SAVE, saved.value);
-  assert.equal(JSON.parse(next).version, 19);
+  assert.equal(JSON.parse(next).version, 20);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, saved.value);
   const prior = JSON.stringify({
     version: 12,
@@ -294,8 +294,8 @@ void test('a prop timeout and a Continue skip exactly the same intermission on a
   assert.equal(s.phase, 'demolition');
   for (let t = 0; t < 5616; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
-  assert.equal(Math.round((s.meter.until - s.time) / STEP), 812);
-  assert.equal(cold.meter.until, 812 * STEP);
+  assert.equal(Math.round((s.meter.until - s.time) / STEP), 632);
+  assert.equal(cold.meter.until, 632 * STEP);
   assert.equal(cold.meter.stretch, 4);
   assert.equal(cold.tally.combo, 13);
   assert.deepEqual(cold.tape, [1]);

@@ -75,7 +75,7 @@ void test('version seventeen restores the real score and marks all future totals
   playFury(s, (state) => state.phase === 'travel');
   const won = bankFuryRun(migrated.value, s, null, false);
   const text = encodeSave(FURY_SAVE, won);
-  assert.equal(JSON.parse(text).version, 19);
+  assert.equal(JSON.parse(text).version, 20);
   const resumed = decodeSave(FURY_SAVE, () => text).value;
   assert.deepEqual(resumed.run?.clock, {
     runTicks,

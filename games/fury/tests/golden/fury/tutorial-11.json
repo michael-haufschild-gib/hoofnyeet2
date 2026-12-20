@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 94,
+    "rules": 95,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 94,
-      "from": 93,
-      "reason": "Every new POWER press gets 200 ms from the preceding press, with 33 ms between paired downs even across a release. Remove mandatory rests and song timing. Preserve button order and protect SPECIAL.",
-      "summary": {},
+      "rules": 95,
+      "from": 94,
+      "reason": "Eight seconds of base Rampage. Keep Disco Fever and Honey modifiers, the early wave, saved carry and empty retries. Space out the last Candy tank to maintain level length.",
+      "summary": { "score": [34780, 33980] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 93,
+        "baselineRules": 94,
         "rows": 72,
         "outside": []
       }
@@ -23,7 +23,7 @@
   "bot": { "name": "perfect", "until": 1 },
   "summary": {
     "stops": 1,
-    "score": 34780,
+    "score": 33980,
     "deaths": 0,
     "coins": 46,
     "end": 3613,
@@ -73,18 +73,18 @@
     [1800, "a5ffa9dbb66739d0", "831ef80cf2c8df5c"],
     [1920, "0717dfbab091f51c", "880f72e351e9e266"],
     [2040, "3e90b329ec2a6c82", "741638a5c04d5548"],
-    [2160, "24daf38cf79a821c", "b5719bd624ca0b6c"],
-    [2280, "5002e3a62b7ba840", "4a3d88476308f5b6"],
-    [2400, "1c99d5019b5d6532", "4a0b1b80e3f83994"],
-    [2520, "89303aaef3730aa4", "48808282ac2ae714"],
-    [2640, "df314178a8fd9234", "f18fc621015278e4"],
-    [2760, "9990fbe0e2c6a7a4", "db1d83881d377804"],
-    [2880, "f9de4cd57f533242", "c32f89f1dbd94e86"],
-    [3000, "c11d742bfc3e7f06", "0bbe14d9b23f56c6"],
-    [3120, "c04bd4dd71723fba", "741638a5c04d5548"],
-    [3240, "485665bc23c7807c", "5fb4fcd47a486aac"],
-    [3360, "255622922c4c8608", "741638a5c04d5548"],
-    [3480, "649ae3e8b068a6fc", "879d56225ea81b7c"],
-    [3600, "209c8f8842236e5c", "741638a5c04d5548"]
+    [2160, "eb8da2f7fbd176ea", "b5719bd624ca0b6c"],
+    [2280, "4dad5fbdefdde29e", "4a3d88476308f5b6"],
+    [2400, "1012f20e652d218c", "4a0b1b80e3f83994"],
+    [2520, "e1dbb843c63de3e2", "48808282ac2ae714"],
+    [2640, "fe1a23b1ae27040c", "f18fc621015278e4"],
+    [2760, "b1c40a592d3d6422", "db1d83881d377804"],
+    [2880, "8d66111a7255cbb0", "c32f89f1dbd94e86"],
+    [3000, "0383ef9f16496536", "e0d189437a1965fc"],
+    [3120, "73e425cbdf50d8a6", "a8fe9eaa427417c8"],
+    [3240, "46ae37fd155651fe", "741638a5c04d5548"],
+    [3360, "d2ebe7876461e59a", "741638a5c04d5548"],
+    [3480, "7abc23212ed4042e", "879d56225ea81b7c"],
+    [3600, "6dd81bfdb0ec1a6e", "741638a5c04d5548"]
   ]
 }

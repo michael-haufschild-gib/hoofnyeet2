@@ -24,6 +24,34 @@ function openLane(stop: number) {
   return s;
 }
 
+void test('an earned Rampage expires once on the 960th tick at levels 2 and 100', () => {
+  for (const stop of [1, 99]) {
+    const s = openLane(stop);
+    const start = s.step;
+    assert.equal(rampage(s), true);
+    assert.equal(Math.round((s.meter.until - s.time) / STEP), 960);
+    for (let i = 1; i < 960; i++) {
+      const events = i % 30 === 0 ? playButtons(s, 'L', 'R') : stepOnce(s);
+      assert.equal(
+        events.some((e) => e.type === 'rampage'),
+        false,
+      );
+    }
+    assert.equal(s.step, start + 959);
+    assert.equal(rampage(s), true);
+    assert.deepEqual(
+      stepOnce(s).filter((e) => e.type === 'rampage'),
+      [{ type: 'rampage', on: false }],
+    );
+    assert.equal(rampage(s), false);
+    assert.equal(s.meter.until, 0);
+    assert.equal(
+      stepOnce(s).some((e) => e.type === 'rampage'),
+      false,
+    );
+  }
+});
+
 function company(s: FuryState) {
   return s.enemies.filter((e) => e.parade);
 }
@@ -79,7 +107,7 @@ void test('the rush tapers as the regular cast grows, stops by level eight and l
     assert.ok(peak <= 5);
     assert.equal(s.tally.hurts, 0);
   }
-  assert.deepEqual(counts, [31, 34, 34, 23, 24, 17, 18, 0, 0]);
+  assert.deepEqual(counts, [28, 30, 29, 20, 21, 15, 16, 0, 0]);
 });
 
 void test('a VIP or a juggling pig reserves its lane and the opposite side still joins the rush', () => {

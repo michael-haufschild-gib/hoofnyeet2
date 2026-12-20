@@ -160,7 +160,7 @@ test('PonyMoves on seed 11 left standing staggers for 0.8 s from the tick of eac
 /** The second tap whiffs as the doughnut recoils. The rebuilt combo reaches 25 at the carnival. */
 let perfectRun: readonly MovesAt[] | null = null;
 function perfectTimeline() {
-  perfectRun ??= movesAlong({ seed: SEED }, perfectBot, 10850);
+  perfectRun ??= movesAlong({ seed: SEED }, perfectBot, 11350);
   return perfectRun;
 }
 
@@ -172,13 +172,13 @@ test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly t
     callouts.map((at) => [at.step, timeline[at.step - 1]?.combo, at.combo]),
   ).toEqual([
     [2701, 9, 11],
-    [6335, 9, 10],
-    [8808, 24, 25],
+    [6380, 9, 10],
+    [8936, 24, 25],
   ]);
   expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
     [2701, 2869],
-    [6335, 6503],
-    [8808, 8976],
+    [6380, 6548],
+    [8936, 9104],
   ]);
 });
 
@@ -190,17 +190,19 @@ test("PonyMoves on the perfect bot's seed 11 run rears in victory when each boss
   );
   expect(spans(timeline, (at) => at.act === 'victory')).toEqual([
     [3350, 3566],
-    [7441, 7657],
+    [7315, 7531],
+    [10762, 10978],
   ]);
   const gallop = spans(timeline, (at) => at.stance === 'gallop');
   expect(gallop).toEqual(spans(timeline, (at) => at.phase === 'travel'));
   expect(gallop).toEqual([
     [3705, 3919],
-    [7796, 8010],
+    [7670, 7884],
+    [11117, 11331],
   ]);
 });
 
-test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, with half a bar and Boiling Point, stands in the rampage stance for the nine seconds of rampage", () => {
+test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, with half a bar and Boiling Point, stands in the rampage stance for all eight seconds of Rampage", () => {
   const tally = createFury({ seed: 1 }).tally;
   const resume: Checkpoint = {
     seed: 1,
@@ -217,7 +219,7 @@ test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, with
     .filter((at) => at.events.includes('rampage'))
     .map((at) => at.step);
   const ignition = 1201;
-  const expiry = ignition + 9 * 120;
+  const expiry = ignition + 8 * 120;
   expect(switches).toEqual([ignition, expiry]);
   expect(stance).toEqual([[ignition, expiry - 1]]);
 });

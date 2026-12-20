@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 94,
+    "rules": 95,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 94,
-      "from": 93,
-      "reason": "Every new POWER press gets 200 ms from the preceding press, with 33 ms between paired downs even across a release. Remove mandatory rests and song timing. Preserve button order and protect SPECIAL.",
+      "rules": 95,
+      "from": 94,
+      "reason": "Eight seconds of base Rampage. Keep Disco Fever and Honey modifiers, the early wave, saved carry and empty retries. Space out the last Candy tank to maintain level length.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 93,
+        "baselineRules": 94,
         "rows": 72,
         "outside": []
       }
@@ -159,16 +159,16 @@
     [2520, "719e6411aee4d684", "ce4de47119d8a2dc"],
     [2640, "60a62bb17263a758", "f086d1245082ae9c"],
     [2760, "bd6f5738c4b168e4", "68bd5ab8250a4724"],
-    [2880, "e43c33c6f090547c", "15c584dec7ba1e3c"],
-    [3000, "c4296178eeda45d4", "bd106b5276960200"],
-    [3120, "6bb8bb39bddbf9c6", "fe331e7cb1ed6c7c"],
-    [3240, "998182c9eddf62c0", "ca07e2c376e249d2"],
-    [3360, "cfe032bd700c6f92", "61e27a702376b3cc"],
-    [3480, "05a1f20a650410c4", "0892b8784b518dac"],
-    [3600, "a5e56aa3b61c024c", "8effae6b47b7348e"],
-    [3720, "09aa64698b54c88c", "741638a5c04d5548"],
-    [3840, "335fdcb3ae6a2444", "741638a5c04d5548"],
-    [3960, "409db5a4bbc6b8bc", "a4a0d0ee584f0fc4"],
+    [2880, "763a80796505bf02", "15c584dec7ba1e3c"],
+    [3000, "28eaa61792a53d2c", "bd106b5276960200"],
+    [3120, "87461dd2cbecfe18", "fe331e7cb1ed6c7c"],
+    [3240, "d3eb53f0eb7b83ac", "ca07e2c376e249d2"],
+    [3360, "8ca77746cbfc469c", "61e27a702376b3cc"],
+    [3480, "49975e3f5c1500cc", "0892b8784b518dac"],
+    [3600, "3fdaf48cf0f8127c", "8effae6b47b7348e"],
+    [3720, "1af9fd3a3d5f2db8", "741638a5c04d5548"],
+    [3840, "bf19dd0a4003d220", "f892b4eb700df290"],
+    [3960, "409db5a4bbc6b8bc", "741638a5c04d5548"],
     [4080, "82ec9ff84b20709c", "f52e88be3ac029c8"],
     [4200, "bbab72d33026aa14", "741638a5c04d5548"]
   ]

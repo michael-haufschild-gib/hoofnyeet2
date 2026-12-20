@@ -317,10 +317,13 @@ void test('a jackhammer can arm and fire a copied super in flight without either
 });
 
 void test('a ball launched at touchdown still reaches every pin and pays the strike jackpot', () => {
-  const { s } = lineup();
+  // Stage the pilot explicitly, beyond the seven automatic welcome waves.
+  const { s } = lineup(RUN, stageWave(8));
   s.meter.until = 3;
   tick(s, 'R', 'L');
   until(s, 229);
+  const pilot = marchingSheep(s, s.time + 0.03, 1);
+  pilot.actor = 'pilot';
   const ball = marchingSheep(s, s.time, 1);
   ball.kind = 'pinata';
   ball.actor = 'gutterBall';
@@ -336,6 +339,7 @@ void test('a ball launched at touchdown still reaches every pin and pays the str
     s.missiles.map((m) => m.actor),
     ['pilot', 'gutterBall'],
   );
+  assert.equal(s.missiles[0]?.uid, pilot.uid);
   assert.equal(s.missiles[1]?.uid, ball.uid);
   const bonus = until(s, 260).filter((e) => e.type === 'jackpot');
   assert.deepEqual(

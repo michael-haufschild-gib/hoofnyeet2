@@ -1,0 +1,49 @@
+{
+  "version": 19,
+  "data": {
+    "best": 17800,
+    "bestCombo": 1,
+    "bestWorlds": 2,
+    "coins": 33,
+    "runs": 0,
+    "kills": 4,
+    "tutorialDone": true,
+    "music": true,
+    "effects": true,
+    "daily": null,
+    "run": {
+      "seed": 11,
+      "stop": 2,
+      "tries": 0,
+      "clock": {
+        "runTicks": 332,
+        "levelTicks": 0,
+        "partial": true
+      },
+      "rampage": {
+        "ticks": 569,
+        "stretch": 1,
+        "passenger": "sheep"
+      },
+      "perks": ["honey", "spikes"],
+      "tally": {
+        "score": 17800,
+        "combo": 1,
+        "bestCombo": 1,
+        "kills": 4,
+        "perfects": 1,
+        "hits": 1,
+        "whiffs": 0,
+        "coins": 33,
+        "bosses": 1,
+        "spared": 0,
+        "monstered": 0,
+        "deaths": 0,
+        "hurts": 0,
+        "tricks": 0,
+        "style": 2
+      }
+    },
+    "feats": ["stamp:candy", "grade:candy:A", "paste"]
+  }
+}

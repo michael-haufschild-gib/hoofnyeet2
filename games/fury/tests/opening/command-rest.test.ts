@@ -138,7 +138,7 @@ void test('a version fourteen loss migrates once with its forfeited kick intact 
   assert.deepEqual(migrated.value, old.data);
   assert.equal(migrated.value.run?.tally.forfeitedAt, 998);
   const current = encodeSave(FURY_SAVE, migrated.value);
-  assert.equal(JSON.parse(current).version, 19);
+  assert.equal(JSON.parse(current).version, 20);
   assert.equal(decodeSave(FURY_SAVE, () => current).from, 'current');
   old.data.run.resting = [{ code: first, ticks: 44 }];
   old.data.run.tally.recent = [first, other];

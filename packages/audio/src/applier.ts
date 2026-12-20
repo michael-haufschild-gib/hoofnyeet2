@@ -134,12 +134,19 @@ export class Applier<Sound extends string = string> {
   /** A quick unmute must not expose an old loop under the next attack. */
   hushTracks(silent = false): void {
     if (silent) return this.retireSilent('music');
+    this.finishFadingTracks();
+    if (this.track !== null) this.withdraw(this.track.plan.key, this.track);
+  }
+
+  /** Shorten only outgoing music. Return the last instant its gain reaches zero. */
+  finishFadingTracks(): number {
     const quiet =
       this.context.currentTime + this.mixer.releaseLeadS + STEAL_FADE_S;
+    let last = 0;
     for (const [voice, end] of this.releasing)
-      if (voice.origin === 'music' && end > quiet)
-        this.fade(voice, STEAL_FADE_S);
-    if (this.track !== null) this.withdraw(this.track.plan.key, this.track);
+      if (voice.origin === 'music')
+        last = Math.max(last, end > quiet ? this.fade(voice) : end);
+    return last;
   }
 
   /**
@@ -372,9 +379,10 @@ export class Applier<Sound extends string = string> {
   }
 
   /** A crowded stop can span render quanta. Give each release its own full interval. */
-  private fade(voice: Voice, overS: number): void {
+  private fade(voice: Voice, overS = STEAL_FADE_S): number {
     const end = this.mixer.holdGain(voice.gain.gain) + overS;
     this.releaseAt(voice, end);
+    return end;
   }
 
   private releaseAt(voice: Voice, end: number): void {
@@ -395,7 +403,7 @@ export class Applier<Sound extends string = string> {
     // A render quantum may have passed since the caller selected this voice.
     const now = this.context.currentTime;
     if (!silent && voice.startS <= now) {
-      this.fade(voice, STEAL_FADE_S);
+      this.fade(voice);
       if (this.track === voice) this.track = null;
       return;
     }
@@ -428,7 +436,7 @@ export class Applier<Sound extends string = string> {
       if (voice.life === 'done') continue;
       if (voice.startS > now) this.withdraw(key, voice);
       else if (voice === this.track && mode === 'change') this.fadeTrack(voice);
-      else this.fade(voice, STEAL_FADE_S);
+      else this.fade(voice);
     }
   }
 
@@ -436,12 +444,9 @@ export class Applier<Sound extends string = string> {
     const now = this.context.currentTime;
     for (const voice of this.releasing.keys())
       if (scope === 'all' || voice.origin === scope) this.retire(voice, now);
-    if (scope === 'music') {
-      if (this.track) this.retire(this.track, now);
-      return;
-    }
     for (const voice of this.voices.values())
-      if (voice.life === 'live') this.retire(voice, now);
+      if (voice.life === 'live' && (scope === 'all' || voice === this.track))
+        this.retire(voice, now);
   }
 
   private retire(voice: Voice, now: number): void {

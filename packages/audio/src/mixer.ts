@@ -363,12 +363,19 @@ export class Mixer {
     return this.quietAtS !== null && this.context.currentTime >= this.quietAtS;
   }
 
-  /** A mute before playback is immediate. A live bus moves smoothly to or from zero. */
-  mute(bus: Bus, to: Audibility): void {
+  /** The requested state, even while its gain is moving. */
+  isMuted(bus: Bus): boolean {
+    return this.muted.has(bus);
+  }
+
+  /** A mute before playback is immediate. A live bus may wait for an old tail before rising. */
+  mute(bus: Bus, to: Audibility, quietAtS = 0): void {
     const level = to === 'muted' ? 0 : BUS_LEVELS[bus];
     const gain = this.buses[bus].gain;
     const now = this.context.currentTime;
-    if (now > 0 && this.routed.has(bus)) this.glide(gain, level);
+    const wait = level ? Math.max(0, quietAtS - now - this.releaseLeadS) : 0;
+    if ((now > 0 || wait > 0) && this.routed.has(bus))
+      this.glide(gain, level, wait);
     else gain.setValueAtTime(level, now);
     if (to === 'muted') this.muted.add(bus);
     else this.muted.delete(bus);

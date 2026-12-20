@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type MusicMeta, planMusic } from '../src/index.ts';
-import { FakeAudioBuffer, gainOf, mixing, us, voice } from './support/rig.ts';
+import {
+  busOf,
+  FakeAudioBuffer,
+  gainOf,
+  mixing,
+  playingTrackRig,
+  us,
+  voice,
+} from './support/rig.ts';
 
 /** A 2 s track at 1 kHz behind a 100-sample encoder delay (629 with the decoder's), decoded tag-blind: its lead is 0.1 s. */
 const tune: MusicMeta<'tune'> = {
@@ -207,6 +215,106 @@ void test('a music mute drains the current track and its outgoing loop without t
   page.frame(1610);
   assert.equal(context.finish(), 2);
   assert.deepEqual([applier.count('music'), applier.count('sfx')], [0, 1]);
+});
+
+void test('a brief music mute during a handoff releases the outgoing fade and keeps the new song and live attacks', async () => {
+  const { page, context, audio } = await playingTrackRig();
+  const next = voice('next', 0, { bus: 'music', loop: [0, 0.1] });
+  assert.equal(audio.music(next), 'started');
+  const [old, current] = context.started;
+  const gain = gainOf(old).gain;
+  page.frame(1040);
+  // The fake records automation. Supply the level reached 20 ms into the old curve.
+  const level = Math.exp(-0.02 / 0.08);
+  gain.value = level;
+  audio.mute('music', 'audible');
+  audio.mute('sfx', 'muted');
+  assert.equal(old?.stopAt, 0.52);
+  audio.mute('sfx', 'audible');
+  audio.mute('music', 'muted');
+  const start = 0.04 + 256 / context.sampleRate;
+  const end = start + 0.005;
+  page.frame(1040 + (4864 * 1000) / context.sampleRate);
+  audio.mute('music', 'audible');
+  assert.equal(audio.play(voice('hit', 0)), 'started');
+  assert.equal(audio.music(next), 'kept');
+  assert.equal(old?.stopAt, end);
+  assert.deepEqual(
+    gain.events.slice(-2).map((event) => [event.time, event.value]),
+    [
+      [start, level],
+      [end, 0],
+    ],
+  );
+  assert.equal(context.finish(), 1);
+  const hit = context.started[2];
+  assert.deepEqual(context.live(), [current, hit]);
+  assert.equal(hit?.startAt, context.currentTime);
+  assert.deepEqual(gainOf(hit).gain.events, []);
+  await audio.dispose();
+});
+
+for (const change of ['replacement', 'stop', 'reseek'] as const) {
+  void test(`a ${change} while muted keeps the retired song at zero when the music bus opens again`, async () => {
+    const { page, context, audio } = await playingTrackRig();
+    const [old] = context.started;
+    const bus = busOf(old).gain;
+    audio.mute('music', 'muted');
+    page.frame(1120);
+    const next = voice('fresh', 0.3, { bus: 'music', loop: [0, 0.1] });
+    if (change === 'stop') audio.stop();
+    else if (change === 'replacement') audio.music(next);
+    else audio.reseek({ ...next, whenS: context.currentTime });
+    page.frame(1122);
+    audio.mute('music', 'audible');
+    const up = bus.events.at(-2);
+    assert.equal(up?.value, 0);
+    const quiet = 0.122 + 256 / context.sampleRate + 0.005;
+    assert.equal(old?.stopAt, quiet);
+    assert.equal(up?.time, quiet);
+    assert.equal(bus.events.at(-1)?.value, 0.5);
+    assert.equal(gainOf(old).gain.events.at(-1)?.value, 0);
+    page.frame(1123);
+    audio.mute('music', 'audible');
+    assert.equal(bus.events.at(-2)?.time, quiet);
+    page.frame(1150);
+    assert.equal(context.finish(), 1);
+    assert.equal(context.started.length, change === 'stop' ? 1 : 2);
+    if (change !== 'stop') {
+      const active = context.started[1];
+      assert.equal(active?.startAt, change === 'replacement' ? 0.3 : 0.12);
+      assert.equal(active?.stopAt, null);
+    }
+    await audio.dispose();
+  });
+}
+
+void test('a fast mute reversal drains both old tracks without extending the first or silencing a replay of its key', async () => {
+  const { page, context, audio } = await playingTrackRig();
+  const song = voice('m', 0, { bus: 'music', loop: [0, 0.1] });
+  audio.music({ ...song, key: 'middle' });
+  page.frame(1490);
+  audio.music(song);
+  page.frame(1518);
+  audio.mute('music', 'muted');
+  page.frame(1520);
+  audio.mute('music', 'audible');
+  assert.equal(audio.play(voice('hoof', 0)), 'started');
+  assert.equal(audio.play(voice('button', 0, { bus: 'ui' })), 'started');
+  const quiet = 0.518 + 256 / context.sampleRate + 0.005;
+  assert.deepEqual(
+    context.started.map((source) => source.stopAt),
+    [0.52, quiet, null, null, null],
+  );
+  for (const hit of context.started.slice(-2)) {
+    assert.equal(hit.startAt, 0.52);
+    assert.deepEqual(gainOf(hit).gain.events, []);
+    assert.deepEqual(busOf(hit).gain.events, []);
+  }
+  page.frame(1540);
+  assert.equal(context.finish(), 2);
+  assert.equal(audio.music(song), 'kept');
+  await audio.dispose();
 });
 
 void test('a menu interrupt during a track change releases both loops without extending a nearly finished fade', async () => {

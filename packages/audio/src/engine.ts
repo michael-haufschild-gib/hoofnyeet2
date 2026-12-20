@@ -201,7 +201,12 @@ export class AudioEngine<
 
   /** Mutes a bus or brings it back without interrupting the music duck. */
   mute(bus: Bus, to: Audibility): void {
-    this.playback?.mixer.mute(bus, to);
+    if (!this.playback) return;
+    const { mixer, applier } = this.playback;
+    if (mixer.isMuted(bus) === (to === 'muted')) return;
+    // A second handoff may have happened while music was inaudible.
+    const quiet = bus === 'music' ? applier.finishFadingTracks() : 0;
+    mixer.mute(bus, to, quiet);
   }
 
   /** Stops everything, disconnects the graph and closes the device. */

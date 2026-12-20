@@ -48,11 +48,12 @@ export function bossBout(
   seed = 11,
   clock = 0,
   perks: PerkId[] = [],
+  tries = 0,
 ) {
   const resume = {
     seed,
     stop,
-    tries: 0,
+    tries,
     perks,
     tally: createFury({ seed }).tally,
   };

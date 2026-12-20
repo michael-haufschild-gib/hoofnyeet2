@@ -26,10 +26,10 @@ void test('the complete tour visits all 24 stops with earned choices and charges
     tour.stops.findIndex((row) => row.perks.includes('vows')),
     12,
   );
-  assert.equal(special.length, 99);
+  assert.equal(special.length, 100);
   assert.deepEqual(
     tour.stops.map((row) => row.moves.length),
-    [3, 4, 3, 5, 4, 6, 5, 6, 6, 4, 2, 5, 3, 6, 3, 5, 3, 5, 4, 3, 2, 4, 2, 6],
+    [3, 4, 3, 5, 4, 6, 5, 6, 6, 4, 2, 5, 3, 6, 4, 5, 4, 5, 4, 3, 3, 3, 3, 4],
   );
   assert.deepEqual(
     [...new Set(tour.stops.flatMap((row) => row.moves))],

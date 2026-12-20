@@ -93,6 +93,29 @@ export function bossAt(route: readonly RealmId[], stop: number) {
   return headliner(route, stop, sunStop(route, stop));
 }
 
+const SHARE = { solo: 1, host: 0.55, guest: 0.45 };
+
+/** Billing determines armour and whether to stagger the opening shot. */
+export type BossRole = keyof typeof SHARE;
+
+/** Each partner keeps its own rounded share, including the Auditor discount. */
+export function bossArmour(
+  route: readonly RealmId[],
+  stop: number,
+  discount: number,
+  role: BossRole,
+) {
+  const finale = sunStop(route, stop) ? 6 : 0;
+  const base = Math.min(12, 6 + stop) + Math.floor(stop / CIRCUIT) * 4 + finale;
+  const bill = Math.max(3, Math.round(base * discount));
+  const hp = Math.ceil(bill * SHARE[role]);
+  // The opening tour already doubles base health. Add three more copies
+  // over the remaining levels to 100, without restarting at a new venue.
+  const span = 100 - CIRCUIT;
+  const climbed = Math.min(span, Math.max(0, stop + 1 - CIRCUIT));
+  return hp + Math.round((3 * hp * climbed) / span);
+}
+
 /** A returning guest brings its own ammunition, wherever it fights. */
 export function bossAmmo(actor: ActorId): ActorId {
   if (actor === 'sun') return actor;

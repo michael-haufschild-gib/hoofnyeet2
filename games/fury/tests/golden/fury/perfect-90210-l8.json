@@ -2,34 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 95,
+    "rules": 96,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 95,
-      "from": 94,
-      "reason": "Eight seconds of base Rampage. Keep Disco Fever and Honey modifiers, the early wave, saved carry and empty retries. Space out the last Candy tank to maintain level length.",
-      "summary": {
-        "coins": [702, 699],
-        "end": [31955, 31072],
-        "levelSeconds": [
-          [
-            26.258333333333333, 22.783333333333335, 26.225, 25.841666666666665,
-            26.708333333333332, 32.80833333333333, 32.775, 30.891666666666666
-          ],
-          [
-            26.258333333333333, 23.158333333333335, 26.008333333333333,
-            25.816666666666666, 27.191666666666666, 31.3, 27.516666666666666,
-            29.683333333333334
-          ]
-        ],
-        "score": [1008430, 1275650]
-      },
+      "rules": 96,
+      "from": 95,
+      "reason": "Keep the opening boss tour intact. Scale each headliner’s own armour after the duet split and Auditor discount, increasing to four times base health at level 100 and retaining that multiplier thereafter.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 94,
+        "baselineRules": 95,
         "rows": 72,
         "outside": []
       }

@@ -59,8 +59,8 @@ export function nuclearOpening(s: FuryState) {
   return lifting ? 'both' : 'aim';
 }
 
-// Late sweeps grow faster than boss armour. Leave room for a return
-// against a fresh headliner, but let a well-timed nuke keep its full bite.
+// Keep a return open against fresh headliners. A timed nuke gets its
+// full bite even when both bosses have outgrown a one-shot finish.
 function sweepDamage(s: FuryState, e: Enemy) {
   const power = 3 + Math.floor(s.stop / 2);
   if (s.meter.sweep.side === 0) return power;

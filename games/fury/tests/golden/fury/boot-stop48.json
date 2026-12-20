@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 95,
+    "rules": 96,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,13 +82,18 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 95,
-      "from": 94,
-      "reason": "Eight seconds of base Rampage. Keep Disco Fever and Honey modifiers, the early wave, saved carry and empty retries. Space out the last Candy tank to maintain level length.",
-      "summary": {},
+      "rules": 96,
+      "from": 95,
+      "reason": "Keep the opening boss tour intact. Scale each headliner’s own armour after the duet split and Auditor discount, increasing to four times base health at level 100 and retaining that multiplier thereafter.",
+      "summary": {
+        "coins": [13321, 13371],
+        "end": [4670, 5149],
+        "levelSeconds": [[33.666666666666664], [37.65833333333333]],
+        "score": [10618140, 10647200]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 94,
+        "baselineRules": 95,
         "rows": 72,
         "outside": []
       }
@@ -97,11 +102,11 @@
   "bot": { "name": "boot", "until": 49 },
   "summary": {
     "stops": 1,
-    "score": 10618140,
+    "score": 10647200,
     "deaths": 0,
-    "coins": 13321,
-    "end": 4670,
-    "levelSeconds": [33.666666666666664]
+    "coins": 13371,
+    "end": 5149,
+    "levelSeconds": [37.65833333333333]
   },
   "inputs": [
     [151, "L"],
@@ -165,11 +170,20 @@
     [3591, "L"],
     [3754, "R"],
     [3771, "L"],
-    [3950, "R"],
-    [4040, "L"],
-    [4455, { "pick": 0 }]
+    [3912, "R"],
+    [3914, "L"],
+    [3986, "R"],
+    [4019, "R"],
+    [4021, "L"],
+    [4236, "L"],
+    [4271, "L"],
+    [4305, "R"],
+    [4379, "L"],
+    [4486, "L"],
+    [4519, "R"],
+    [4934, { "pick": 0 }]
   ],
-  "end": 4670,
+  "end": 5149,
   "checks": [
     [0, "1280dbfeb6e11bf0", "c87b4242494f6fdc"],
     [120, "efc71286b5e7ef54", "979ac08e132df034"],
@@ -197,18 +211,22 @@
     [2760, "de37d1765e77c168", "fc85e95e00017ac0"],
     [2880, "249ecd38f1908ec4", "7e130cf3fae8efa4"],
     [3000, "ce87efce2b4edf98", "5d6b0797ea922d26"],
-    [3120, "17b4487a8b2f0160", "190536742b83384c"],
-    [3240, "1add4ea415eff3dc", "16a27ae4acf78acc"],
-    [3360, "1433d20ffc76096c", "bc1abc9b394a7ed0"],
-    [3480, "89a3c0066e0f7738", "6afa87943cbd223c"],
-    [3600, "2faebab6301e020c", "8cecebd0bc7f68fc"],
-    [3720, "9ff12990723859a4", "c340dc2d25b5e37c"],
-    [3840, "4269c6be6bb7e7c0", "6018c34182e3818a"],
-    [3960, "47007ac89f33f81c", "3a8677138fd5e874"],
-    [4080, "0a772914f32e35fc", "71a69f8539fa5050"],
-    [4200, "345f52ab6f9ead8a", "741638a5c04d5548"],
-    [4320, "6f182e65257d370e", "741638a5c04d5548"],
-    [4440, "f20d546f32ed7d1e", "741638a5c04d5548"],
-    [4560, "6141c3eb5befa5dc", "e90fc214d378bb0c"]
+    [3120, "1b4b5f02c89d1538", "190536742b83384c"],
+    [3240, "a0f42c08ffb86cac", "16a27ae4acf78acc"],
+    [3360, "eded96cb989fefae", "bc1abc9b394a7ed0"],
+    [3480, "f3f5248c4a20273c", "6afa87943cbd223c"],
+    [3600, "bec8b4dcc2fa997c", "8cecebd0bc7f68fc"],
+    [3720, "bc3f61fbbc2ed47a", "7f1c701ba8b25720"],
+    [3840, "8b2cd4572bf73c20", "05e3cddd2ad8bdde"],
+    [3960, "9ddabc9532186702", "b763705fa6130442"],
+    [4080, "6f315e0bce1014cc", "e4d88f97780a490c"],
+    [4200, "e09b694386f16986", "91c99d092106568a"],
+    [4320, "5f9e7ee06b7534fc", "836ba2b7b1ad545c"],
+    [4440, "47d3375d0cac6018", "67947e6bf253ba4c"],
+    [4560, "bc26d92b4e6d333c", "23a4115c3f17f33c"],
+    [4680, "8cc2aeedc7d76b70", "741638a5c04d5548"],
+    [4800, "b9d44813598d11d8", "741638a5c04d5548"],
+    [4920, "e4c6bd4b3975ab88", "741638a5c04d5548"],
+    [5040, "dc31f36447f29b4c", "7472dc4041978f94"]
   ]
 }

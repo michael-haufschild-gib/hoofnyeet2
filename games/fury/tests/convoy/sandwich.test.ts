@@ -188,7 +188,8 @@ void test('a pig between knocks cashes out once and the original clear ends afte
 
 void test('a lethal opening super preserves its backfire and the surviving boss plays its own routine', () => {
   for (const level of FEATURES) {
-    const s = opening(level);
+    const { s } = bossBout(level - 1, 11, 0, ['auditor']);
+    s.pony.invuln = s.time + 15;
     const first = s.enemies[0];
     if (!first) assert.fail('missing first barrel');
     s.meter.armed = true;

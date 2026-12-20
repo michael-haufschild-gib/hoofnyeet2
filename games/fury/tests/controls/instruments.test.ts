@@ -60,7 +60,7 @@ void test('an armed nuke shows when to wait and chimes once when the second barr
 });
 
 void test('the two-boss nuke call stays legible through the first pitch and clears on a lethal shot', async (t) => {
-  const { s, host } = bossBout(46, 1028);
+  const { s, host } = bossBout(46, 1028, 0, ['auditor']);
   const { read, hud } = await scoreboard(t, s);
   s.meter.armed = true;
   s.meter.weapon = 'nuke';
@@ -96,9 +96,9 @@ void test('a solo arrival names the open AUTO shot and keeps both hooves free to
 
   const right = playButtons(s, 'R');
   assert.equal(right.find((e) => e.type === 'super')?.side, 1);
-  assert.equal(host.intercepted?.damage, 23);
+  assert.equal(host.intercepted?.damage, 32);
   bossLaunch(s, host);
-  assert.equal(host.hp, 11);
+  assert.equal(host.hp, 58);
   assert.equal(read()[0], 'AUTO · EVIL EYE');
 });
 

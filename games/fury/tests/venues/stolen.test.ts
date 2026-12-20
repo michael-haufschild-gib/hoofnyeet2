@@ -11,6 +11,7 @@ import { perfectBot } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
 
 const WIGS = ['white wig', 'lilac wig', 'amber wig'];
+const LAST_HIT = 2271;
 const COMMAND = new Map<number, FuryAction>([
   [1248, 'R'],
   [1268, 'R'],
@@ -54,25 +55,25 @@ function courtroom(t: TestContext, level = 24, seed = 11) {
   return { ...rig, host, start, events, step, through };
 }
 
-void test('the last Blue Bastard volley steals a scoreless bench while two real rounds are still live', (t) => {
+void test('the Blue Bastard steals a scoreless bench once and keeps it through the last pair of live rounds', (t) => {
   const { lane, cast, show, host, sounds, cards, s, through, events, draw } =
     courtroom(t);
-  through(1932, 'alternate');
+  through(1241);
   assert.equal(lane.getChildByLabel('stolen bench'), null);
-  through(1973, 'alternate');
+  through(1242);
+  assert.equal(cards.at(-1)?.title, 'OBJECTION!');
+  assert.equal(s.enemies.filter((e) => e.owner === host.uid).length, 1);
   const desk = findPerformer(lane, 'stolen rostrum');
   const from = Math.abs(desk.x);
-  through(1990, 'alternate');
+  through(1259);
   assert.ok(Math.abs(desk.x) < from - 10);
   assert.equal(cards.filter((c) => c.title === 'OBJECTION!').length, 1);
   assert.equal(s.phase, 'boss');
-  assert.equal(host.hp, 10);
-  assert.equal(s.enemies.filter((e) => e.owner === host.uid).length, 2);
+  assert.equal(host.hp, 9);
   const bench = findPerformer(lane, 'stolen bench');
   assert.equal(bench.parent, lane);
   assert.equal(bench.getChildrenByLabel('score', true).length, 0);
   assert.equal(lane.getChildByLabel('bench'), null);
-  assert.equal(cards.at(-1)?.title, 'OBJECTION!');
   assert.equal(sounds.includes('clear'), false);
   assert.equal(
     events.some((e) => e.type === 'rank' || e.type === 'music'),
@@ -88,10 +89,15 @@ void test('the last Blue Bastard volley steals a scoreless bench while two real 
     findPerformer(bench, name),
   );
   const turns = faces.map((v) => findPerformer(v, 'neck').rotation);
-  through(2014, 'alternate');
+  through(1283);
   assert.notEqual(swivel.rotation, before);
   for (const [i, face] of faces.entries())
     assert.notEqual(findPerformer(face, 'neck').rotation, turns[i]);
+  through(1961);
+  assert.equal(s.enemies.filter((e) => e.owner === host.uid).length, 2);
+  assert.equal(host.hp, 3);
+  assert.equal(lane.getChildByLabel('stolen bench'), bench);
+  assert.equal(cards.filter((c) => c.title === 'OBJECTION!').length, 1);
   assert.equal(bench.zIndex < boss.zIndex, true);
   for (const [w, h] of [
     [320, 568],
@@ -117,7 +123,7 @@ void test('the last Blue Bastard volley steals a scoreless bench while two real 
 void test('the released hands finish threads all three moving wigs before the one bell and ordinary verdict', (t) => {
   const r = courtroom(t);
   const { lane, s, through, sounds, events, host, cast, checks, cards } = r;
-  through(1483);
+  through(LAST_HIT);
   assert.equal(s.phase, 'clear');
   const bench = findPerformer(lane, 'stolen bench');
   const boss = cast.headliner(host.uid);
@@ -208,11 +214,11 @@ function confirmWin(
 }
 
 void test('blind alternation clears the last volley once and further mashing cannot restart an attack', (t) => {
-  const events = confirmWin(t, 'alternate', 2151);
+  const events = confirmWin(t, 'alternate', 2772);
   assert.equal(events.filter((e) => e.type === 'rank').length, 1);
 });
 void test('a late LLRR.RR keeps the original lethal contact and pays only once on a cleared floor', (t) => {
-  const events = confirmWin(t, 'command', 1483);
+  const events = confirmWin(t, 'command', LAST_HIT);
   assert.equal(
     events.filter(
       (e) =>
@@ -226,7 +232,7 @@ void test('a late LLRR.RR keeps the original lethal contact and pays only once o
 
 void test('a paused and rotated appeal drops each wig onto the next judge before the seated judges return', (t) => {
   const r = courtroom(t);
-  r.through(1483);
+  r.through(LAST_HIT);
   for (let i = 0; i < 42; i++) r.step([]);
   const { lane, show } = r;
   const centre = findPerformer(lane, 'solar-disc');
@@ -264,7 +270,7 @@ void test('a paused and rotated appeal drops each wig onto the next judge before
 
 void test('cancelling the airborne appeal clears the detached bench and cancels its single breakup', (t) => {
   const r = courtroom(t);
-  r.through(1483);
+  r.through(LAST_HIT);
   for (let i = 0; i < 32; i++) r.step([]);
   const { lane, show, sounds } = r;
   const desk = findPerformer(lane, 'stolen rostrum');

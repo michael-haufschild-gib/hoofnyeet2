@@ -106,10 +106,14 @@ function reverse(side: Side): Side {
   return side === 1 ? -1 : 1;
 }
 
-void test('a direct blast lights the held shot through recoil while splash only smokes until release', (t) => {
+void test('a lethal blast lights the held shot and both splash and a surviving direct hit only smoke', (t) => {
   const cast = rehearseOpening(t);
-  for (const direct of [false, true]) {
-    const { s, e, player, body, arc } = cast(55, 11, 360);
+  for (const [stop, direct, lethal] of [
+    [19, true, true],
+    [55, true, false],
+    [55, false, false],
+  ] as const) {
+    const { s, e, player, body, arc } = cast(stop, 11, 360);
     const group = findPerformer(body, 'backfire fuse');
     s.meter.weapon = 'nuke';
     s.meter.armed = true;
@@ -117,9 +121,9 @@ void test('a direct blast lights the held shot through recoil while splash only 
     for (let i = 0; i < arc.span * 120; i++) stepOnce(s);
     player.update(s, e, s.time);
     assert.equal(group.visible, true);
-    assert.equal(findPerformer(group, 'wick').visible, direct);
-    assert.equal(findPerformer(group, 'sizzle').visible, !direct);
-    if (direct) player.finish(s.time);
+    assert.equal(findPerformer(group, 'wick').visible, lethal);
+    assert.equal(findPerformer(group, 'sizzle').visible, !lethal);
+    if (lethal) player.finish(s.time);
     else player.fire(s.time);
     assert.equal(group.visible, false);
   }

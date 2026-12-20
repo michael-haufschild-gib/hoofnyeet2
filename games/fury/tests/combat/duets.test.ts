@@ -34,9 +34,9 @@ function pressAuto(s: FuryState, side: Side, weapon: SuperId = 'nuke') {
   );
 }
 
-void test('a Nuclear Option on the first beat of two arrivals detonates the chosen ammunition and singes the other boss once', () => {
+void test('a Nuclear Option on two audited arrivals detonates the chosen ammunition and singes the other boss once', () => {
   for (const side of [-1, 1] as const) {
-    const { s } = bossBout(55);
+    const { s } = bossBout(55, 11, 0, ['auditor']);
     const struck = s.enemies.find((e) => e.side === side);
     const other = s.enemies.find((e) => e.side !== side);
     if (!struck || !other) assert.fail('missing second barrel');
@@ -63,7 +63,7 @@ void test('a Nuclear Option on the first beat of two arrivals detonates the chos
 
 void test('a special pressed after lethal hits on both barrels stays banked even before the first backfire plays', () => {
   for (const stop of [19, 46, 55]) {
-    const { s, host } = bossBout(stop);
+    const { s, host } = bossBout(stop, 11, 0, stop === 19 ? [] : ['auditor']);
     if (host.path.type !== 'arc') assert.fail('opening leap');
     const ready = host.path.at + host.path.span * 0.72;
     while (s.time < ready) stepOnce(s);
@@ -107,8 +107,8 @@ void test('a singed partner or a Sun that will survive its own blast keeps a rea
   assert.equal(specialReady(unprotected.s), false);
 });
 
-void test('waiting for both loads earns both backfires with one kick and a solo entrance always takes full damage', () => {
-  const { s, host } = bossBout(55);
+void test('waiting for both audited loads earns two backfires with one kick and a solo entrance takes full damage', () => {
+  const { s, host } = bossBout(55, 11, 0, ['auditor']);
   if (host.path.type !== 'arc') assert.fail('opening leap');
   const reveal = host.path.at + host.path.span * 0.7;
   while (s.time + STEP < reveal) stepOnce(s);
@@ -285,11 +285,11 @@ void test('a woodchipper sunk into a fresh overtime headliner leaves the boss fi
   s.meter.weapon = 'chipper';
   tapFury(s, host.side);
   stepOnce(s);
-  assert.equal(host.intercepted?.damage, 6);
+  assert.equal(host.intercepted?.damage, 15);
   assert.equal(guest.intercepted, undefined);
   const landing = host.next;
   while (s.time < landing) stepOnce(s);
-  assert.equal(host.hp, hp - 6);
+  assert.equal(host.hp, hp - 15);
   assert.equal(guest.hp, guest.maxHp);
 });
 
@@ -299,11 +299,11 @@ void test('a lane sweep leaves armour for a return on late Suns both in the air 
     [11, 8],
     [12, 4],
     [23, 14],
-    [35, 18],
-    [47, 21],
-    [59, 23],
-    [71, 26],
-    [95, 31],
+    [35, 20],
+    [47, 26],
+    [59, 32],
+    [71, 38],
+    [95, 50],
   ] as const) {
     const opener = bossBout(stop);
     pressAuto(opener.s, opener.host.side, 'chipper');
@@ -315,12 +315,12 @@ void test('a lane sweep leaves armour for a return on late Suns both in the air 
   }
 });
 
-void test('an audited Brenda has seven points left after an ordinary sweep but a nuclear hit retains its full power', () => {
+void test('an audited Brenda survives a full-strength sweep and a nuclear hit still deals thirty-two', () => {
   const { s, host } = bossBout(59, 11, 0, ['auditor']);
-  assert.equal(host.maxHp, 23);
+  assert.equal(host.maxHp, 61);
   bossLaunch(s, host);
   pressAuto(s, host.side, 'laser');
-  assert.equal(host.hp, 7);
+  assert.equal(host.hp, 29);
   const bomb = bossBout(59, 11, 0, ['auditor']);
   pressAuto(bomb.s, bomb.host.side);
   assert.equal(bomb.host.intercepted?.damage, 32);
@@ -338,7 +338,7 @@ void test('the final knockout gives the judges their full sitting after a second
   assert.equal(s.phase, 'pick');
 });
 
-void test('a third-tour boss shrugs off the last tooth of a woodchipper but a fully loaded nuke still wins', () => {
+void test('a third-tour boss keeps one plate against a chipper and a nuke can finish a damaged shell', () => {
   for (const stop of [22, 24]) {
     const { s, host } = bossBout(stop);
     bossLaunch(s, host);
@@ -354,5 +354,8 @@ void test('a third-tour boss shrugs off the last tooth of a woodchipper but a fu
   const { s, host } = bossBout(24);
   bossLaunch(s, host);
   pressAuto(s, host.side);
-  assert.equal(s.enemies.includes(host), false);
+  assert.equal(s.enemies.includes(host), true);
+  assert.equal(host.hp, 1);
+  assert.equal(host.hard, undefined);
+  assert.equal(wound(s, host, 1, 'kick', 'good'), true);
 });

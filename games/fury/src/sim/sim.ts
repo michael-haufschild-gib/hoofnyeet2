@@ -33,11 +33,12 @@ import { nextBribe, perkTray } from './gear/loot';
 import { modsFor } from './gear/perks';
 import { isGadget } from './types/perk-ids';
 import {
+  type BossRole,
+  bossArmour,
   bossAt,
   overtime,
   plusOneAt,
   realmAt,
-  sunStop,
   WAVES,
 } from './content/realms';
 import { type ActorId, isBank } from './content/roster';
@@ -145,14 +146,6 @@ function startWave(s: FuryState) {
   enter(s, 'wave');
 }
 
-/** Health a boss turns up with; the taxman may have been at it first. */
-function bossHealth(s: FuryState) {
-  const finale = sunStop(s.route, s.stop) ? 6 : 0;
-  const hp = Math.min(12, 6 + s.stop) + Math.floor(s.stop / 12) * 4 + finale;
-  if (s.mods.bossHp < 1) perkFired(s, 'auditor');
-  return Math.max(3, Math.round(hp * s.mods.bossHp));
-}
-
 /** The first escort gives the headliners room for their opening exchange. */
 export function composeEscort(s: FuryState, open?: number) {
   if (s.stop === 0) return;
@@ -174,15 +167,11 @@ export function composeEscort(s: FuryState, open?: number) {
   scheduleChart(s, notes, open);
 }
 
-/** Share of a boss's health each of two bosses turns up with. */
-const SHARED = { host: 0.55, guest: 0.45 };
-
 /** A loaded boss drops onto its perch. Stagger the guest's opening shot. */
 function summon(
   s: FuryState,
   cast: { actor: ActorId; side: Side },
-  hp: number,
-  delay: number,
+  role: BossRole,
 ) {
   const side = cast.side;
   const boss = enlist(s, {
@@ -191,7 +180,7 @@ function summon(
     kind: 'boss',
     actor: cast.actor,
     v: 0,
-    hp,
+    hp: bossArmour(s.route, s.stop, s.mods.bossHp, role),
     flips: 0,
     ammo: bossAct(cast.actor).second ? 2 : 1,
     cloak: false,
@@ -211,23 +200,23 @@ function summon(
     span: s.grid.beat * 3,
     apex: 200,
   };
-  boss.next = s.time + boss.path.span + 0.16 + delay * s.grid.beat;
+  const delay = role === 'guest' ? s.grid.beat : 0;
+  boss.next = s.time + boss.path.span + 0.16 + delay;
   return boss;
 }
 
 /** The boss arrives, and from the ninth level so does the one before it. */
 function startBoss(s: FuryState) {
   const side: Side = draws(s.seed, 'fury:boss-side', s.stop)() < 0.5 ? -1 : 1;
-  const hp = bossHealth(s);
+  if (s.mods.bossHp < 1) perkFired(s, 'auditor');
   const host = bossAt(s.route, s.stop).actor;
   const guest = plusOneAt(s.route, s.stop);
-  const lead = guest ? Math.ceil(hp * SHARED.host) : hp;
-  const boss = summon(s, { actor: host, side }, lead, 0);
+  const boss = summon(s, { actor: host, side }, guest ? 'host' : 'solo');
   let last = boss;
   if (guest) {
     const other: Side = side === 1 ? -1 : 1;
     const far = { actor: guest.actor, side: other };
-    last = summon(s, far, Math.ceil(hp * SHARED.guest), 1);
+    last = summon(s, far, 'guest');
   }
   // Reserve the last volley, its counter and the first charge for the bosses.
   composeEscort(s, last.next + (last.ammo + 3.25) * s.grid.beat);

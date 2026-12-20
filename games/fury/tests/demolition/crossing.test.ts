@@ -28,7 +28,8 @@ const TOUR = [
 void test('each fifteenth boss win keeps both the chosen perk and the earned next checkpoint before a demolition starts', () => {
   for (const [index, target] of TOUR.entries()) {
     const level = 15 * (index + 1);
-    const { s } = bossBout(level - 1);
+    const { s } = bossBout(level - 1, 11, 0, ['auditor']);
+    const original = [...s.perks];
     const cast = s.enemies.map((e) => e.actor);
     const events = playFury(s, (now) => now.phase === 'travel', 45);
     assert.equal(s.phase, 'travel', target);
@@ -40,6 +41,10 @@ void test('each fifteenth boss win keeps both the chosen perk and the earned nex
     const before = { ...defaultFurySave(), run: s.checkpoint };
     const won = bankFuryRun(before, s, null, false);
     assert.equal(won.run?.stop, level);
+    assert.equal(s.perks.length, original.length + 1);
+    assert.deepEqual(s.perks.slice(0, original.length), original);
+    const arrivals = level === 15 ? [...s.perks, 'sheepish'] : s.perks;
+    assert.deepEqual(won.run.perks, arrivals);
     assert.equal(bankFuryRun(won, s, null, false), won);
     const daily = bankFuryRun(before, s, '2026-12-20', false);
     assert.equal(daily.run, before.run);

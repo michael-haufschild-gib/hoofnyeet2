@@ -1,0 +1,155 @@
+import { ease } from '../../../../../../packages/core/src/index';
+import { stuntPicture } from '../scored';
+import type { Docket } from './docket';
+
+function verdict(d: Docket, t: number, x: number, floor: number) {
+  const age = t - 179;
+  const splat = ease.outQuad(age / 6);
+  const exit = ease.inQuad((age - 18) / 30);
+  for (let i = 0; i < 4; i++) {
+    const offset = i - 1.5;
+    d.defendants[i]?.carry(
+      x + offset * (53 + 44 * exit),
+      floor - 19 + offset * offset * 4 + 180 * exit,
+      (68 - 56 * splat) * (1 - exit),
+      0.06 * offset,
+      5,
+      0,
+      1 + 6.3 * splat,
+    );
+  }
+  d.spray.burst(age, x, floor - 6, 1.13, 76);
+  const crack = d.crack;
+  crack.visible = age >= 0;
+  crack.position.set(x, floor);
+  crack.scale.set(
+    (0.55 + 0.45 * splat) * (1 - ease.inQuad((age - 46) / 27)),
+    0.78,
+  );
+}
+
+function evidence(d: Docket, t: number, peel: number, wide: number) {
+  const { x, y, rotation } = d.sole;
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  for (let i = 0; i < 2; i++) {
+    const part = d.organs[i];
+    if (!part) continue;
+    const sign = i === 0 ? -1 : 1;
+    const tug =
+      25 *
+      Math.sin((t - 213) * 0.138 + sign * 0.5) *
+      (1 - ease.inQuad((t - 216) / 56));
+    const dx = sign * wide * 0.233;
+    const dy = (19 + tug) * peel;
+    const bounce = 1 + 0.08 * Math.sin(t * 0.24);
+    stuntPicture(
+      part,
+      x + dx * cos - dy * sin,
+      y + dy * cos + dx * sin,
+      112 * peel * bounce,
+      rotation + sign * 0.16 + tug * 0.009,
+      sign / bounce,
+    );
+  }
+}
+
+function tread(d: Docket, t: number, x: number, y: number, hang: number) {
+  const peel = ease.inOutSine((t - 204) / 28);
+  const roll =
+    ease.inOutSine((t - 71) / 28) - ease.inOutSine((t - 128) / 22) + peel;
+  const twist = Math.sin((t - 90) * 0.044) * 0.19 - 0.12;
+  const face = 285 + 68 * hang + 20 * Math.sin(t * 0.09);
+  const wide = 257 + (face * 1.05 - 257) * roll;
+  const tall = face * roll;
+  const center = x + 26 * peel;
+  const up = y - 92 * hang * roll + 6 * peel;
+  // The bottom rotates into view around its long axis, so its width survives an edge-on pose.
+  stuntPicture(
+    d.sole,
+    center,
+    up,
+    tall < 0.01 ? 0 : tall,
+    twist * roll,
+    wide / Math.max(tall, 0.01),
+  );
+  evidence(d, t, peel, wide);
+  stomp(d, t, center, up, roll);
+}
+
+function loadSock(d: Docket, t: number, wobble: number, upper: number) {
+  const boot = d.boot;
+  const turn = boot.rotation;
+  const enter = ease.outCubic(t / 48);
+  const insert = ease.inCubic((t - 14) / 29);
+  const tuck = ease.linear((t - 35) / 10);
+  const lift = -75 * (1 - insert) + 120 * (1 - tuck) * enter;
+  const ankleX = -46 * boot.scale.x;
+  const ankleY = -95 * boot.scale.y;
+  const x = boot.x + ankleX * Math.cos(turn) - ankleY * Math.sin(turn);
+  const y = boot.y + ankleY * Math.cos(turn) + ankleX * Math.sin(turn);
+  const angle = 0.24 + 0.19 * wobble + turn;
+  const tall = 138 * enter * upper;
+  const across = 138 * enter * (0.83 + 0.17 * upper);
+  // Lock the painted toe to the opening in the leather as the shaft folds away.
+  const dx = -0.1 * across;
+  const dy = 0.32 * tall;
+  stuntPicture(
+    d.sock,
+    x - dx * Math.cos(angle) + dy * Math.sin(angle),
+    y + lift - dy * Math.cos(angle) - dx * Math.sin(angle),
+    tall,
+    angle,
+    -across / Math.max(0.01, tall),
+  );
+}
+
+function stomp(d: Docket, t: number, x: number, y: number, roll: number) {
+  const upper = 1 - roll;
+  if (upper < 0.001) {
+    d.sock.visible = d.boot.visible = false;
+    return;
+  }
+  const insert = ease.inCubic((t - 14) / 29);
+  const crush = ease.outCubic((t - 179) / 5) - ease.outBack((t - 184) / 22);
+  const wobble =
+    Math.sin((t - 44) * 0.27) * (1 - ease.linear((t - 44) / 38)) * insert;
+  const lift = 1 - ease.smoothstep((t - 154) / 25);
+  const turn =
+    (-0.15 * lift + 0.16 * wobble + 0.16 * crush) * upper +
+    d.sole.rotation * roll;
+  const scale = 1 - 0.23 * crush;
+  const height = 242 * scale * upper;
+  const soleY = height * (114 / 288);
+  stuntPicture(
+    d.boot,
+    x + soleY * Math.sin(turn),
+    y - soleY * Math.cos(turn),
+    height,
+    turn,
+    (-1.09 * (1 + 0.42 * crush) * (1 - 0.18 * roll)) / upper,
+  );
+  loadSock(d, t, wobble, upper);
+}
+
+/** Wind-up, load the leg, show the tread, drop the heel and peel the evidence off the floor. */
+export function bootOfJustice(d: Docket, t: number) {
+  const approach = ease.outCubic(t / 48);
+  const hang = ease.inOutSine((t - 51) / 52) - ease.inOutSine((t - 123) / 31);
+  const load = ease.inOutSine((t - 45) / 91);
+  const land = ease.inCubic((t - 146) / 33);
+  const peel = ease.outBack((t - 201) / 41);
+  const leave = ease.inQuad((t - 253) / 31);
+  const x = -135 + 110 * hang + 65 * peel - 37 * (1 - approach);
+  const floor = 167 + d.drop;
+  const lift = 46 * load + 131 - d.drop * 0.16;
+  const rise = -279 * (1 - approach);
+  const y =
+    floor -
+    lift * (1 - land) +
+    rise -
+    (220 + d.drop * 0.75) * peel -
+    311 * leave;
+  tread(d, t, x, y, hang);
+  verdict(d, t, x, floor);
+}

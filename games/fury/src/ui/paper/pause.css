@@ -149,6 +149,12 @@
   flex: 1;
 }
 
+.fury-guides .fury-move-link {
+  --surface: #ff8bae;
+  --rim: #d94b7d;
+  --shine: #ffc9d8;
+}
+
 .fury-guides .fury-rules {
   --surface: #ffc64b;
   --rim: #ed7c2e;
@@ -313,5 +319,21 @@
 
   .fury-break .fury-play {
     font-size: 1.26rem;
+  }
+}
+
+.fury-guides:has(.fury-rules) {
+  gap: min(var(--gutter), 1vw);
+}
+
+.fury-guides:has(.fury-rules) .fury-button {
+  flex: auto;
+  white-space: nowrap;
+  font-size: clamp(0.8rem, 2.5vw, 1.2rem);
+}
+
+@media (max-width: 850px) {
+  .fury-guides:has(.fury-rules) svg {
+    display: none;
   }
 }

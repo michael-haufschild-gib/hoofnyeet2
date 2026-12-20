@@ -11,6 +11,9 @@ import { prepareFight } from '../../src/loads';
 import { FuryPreview } from '../../src/preview';
 import { FURY_SAVE } from '../../src/save/save';
 import { createFury } from '../../src/sim/sim';
+import { FuryArt } from '../../src/view/art';
+import { PRACTICE_PICTURES } from '../../src/view/footwork/drill';
+import { prepareStuntPictures } from '../../src/view/footwork/pictures';
 import { prepareFury } from '../../src/view/context';
 import { openingRoom } from './sound-room';
 
@@ -280,6 +283,38 @@ void test('a carried version four laser before level 20 shares its preview sheet
     ] as const;
     assert.deepEqual(held(...clips), clips);
     assert.equal(requests.filter((path) => path === laser).length, 1);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('a mobile rehearsal closes shared title bitmaps but Play can rebuild every picture without downloading those shared bytes twice', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const preview = new FuryPreview(audio, 'mobile');
+  preview.select(FARM, MIX);
+  await setImmediate();
+  assert.deepEqual(
+    requests.filter((p) => p.includes('/stunt-') || p.endsWith('/gunner.webp')),
+    [],
+  );
+  assert.equal(audio.files.bitmap(TORSO)?.width, 128);
+  const rehearsal = new FuryArt(audio.files, (_, url, files) =>
+    files.bitmap(url)?.close(),
+  );
+  await prepareStuntPictures(PRACTICE_PICTURES, (p) => rehearsal.load(p));
+  rehearsal.dispose();
+  assert.equal(audio.files.encoded(TORSO)?.length, 192);
+  assert.equal(audio.files.bitmap(TORSO), null);
+  const run = prepareFury(audio, FARM);
+  preview.clear();
+  const { art } = await run;
+  try {
+    assert.equal(art.get(TORSO).width, 128);
+    assert.deepEqual(
+      PRACTICE_PICTURES.filter((p) => !art.ready(p)),
+      [],
+    );
+    assert.equal(requests.filter((p) => p === TORSO).length, 1);
   } finally {
     art.dispose();
   }

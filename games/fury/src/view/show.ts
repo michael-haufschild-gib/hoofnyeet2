@@ -1,3 +1,4 @@
+import type { FuryState } from '../sim/types/types';
 import type { FuryMusic } from '../audio/music';
 import type { FuryCues } from '../audio/player';
 import type { Arena } from './arena/arena';
@@ -71,4 +72,42 @@ export function toUnit(layout: Layout, x: number, y: number) {
 /** Converts a world position into screen pixels. */
 export function toScreen(layout: Layout, x: number, y: number) {
   return { x: layout.cx + x * layout.zoom, y: layout.ground + y * layout.zoom };
+}
+
+/** What comes out of an organ when it meets the track. */
+const RAIN_BLOOD = 0xc81e2e;
+
+/** Tie arena collisions to the same seeded stream as lens splatter. */
+export function wireSpatter({
+  stage,
+  roll,
+  lens,
+  gore,
+  cues,
+  arena,
+}: Pick<Show, 'stage' | 'roll' | 'lens' | 'gore' | 'cues' | 'arena'>) {
+  gore.onSmack = (x, y, blood) => {
+    const at = toUnit(stage.layout, x, y);
+    const fit = Math.min(1, (stage.layout.width / stage.layout.height) * 1.3);
+    const out = (at.x < 0.5 ? -1 : 1) * (0.16 + roll() * 0.2);
+    // A body arriving near the rim still needs room for the outward spray.
+    const launch = Math.max(0.38, Math.min(0.62, at.x));
+    const sx = Math.max(0.06, Math.min(0.94, launch + out));
+    const size = (0.075 + roll() * 0.05) * fit;
+    const lane = stage.layout.lane / stage.layout.height;
+    const room = Math.max(0.04, lane - size * 1.2 - 0.1);
+    lens.splat(sx, 0.1 + roll() * room, size, blood);
+    cues.play('smack', roll());
+    stage.shake(0.25);
+  };
+  arena.onSplat = (x) => {
+    gore.stain(x, 6 + roll() * 20, RAIN_BLOOD, 0.45);
+    gore.spray(x, -6, RAIN_BLOOD, 3, 0, 0.32);
+  };
+}
+
+/** 0 when unhurt, 1 when the next hit kills. */
+export function dangerOf(s: FuryState) {
+  const { hearts, maxHearts } = s.pony;
+  return Math.min(1, (maxHearts - hearts) / Math.max(1, maxHearts - 1));
 }

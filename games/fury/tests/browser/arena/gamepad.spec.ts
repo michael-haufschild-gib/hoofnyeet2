@@ -74,6 +74,7 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await expect(play).toBeFocused();
   await expect(guide.locator('.fury-pad-key')).toHaveText([
     'LB / L1',
+    'LT / L2',
     'A / ✕',
     'RB / R1',
   ]);
@@ -88,7 +89,7 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await seekTick(page, 2);
   expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([
     [1, 'L'],
-    [1, 'R'],
+    [1, { key: 'R', held: 'L' }],
   ]);
   await sample(page);
   await sample(page, 9, 0, 4);
@@ -102,7 +103,12 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await expect(pause).toBeVisible();
   await sample(page, 0);
   await seekTick(page, 4);
-  expect(await applied(page)).toEqual(['L', 'R', 'S']);
+  expect(await applied(page)).toEqual([
+    'L',
+    { key: 'R', held: 'L' },
+    'cancel',
+    'sDown',
+  ]);
   await seekTick(page, 4500);
   const again = page.getByRole('button', { name: /^Again/ });
   await expect(again).toBeFocused();
@@ -214,4 +220,48 @@ test('a controller mutes locked music deliberately and keeps its focus hints thr
   await expect(music).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(pad).toHaveCount(0);
+});
+
+test('a controller enters the rehearsal, retries with a trigger and leaves both menus without firing into a held run', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, { boot: { hold: true } });
+  await controller(page);
+  await page.goto('/');
+  const moves = page.getByRole('button', { name: 'Moves', exact: true });
+  await moves.focus();
+  await sample(page, 0);
+  const book = page.getByRole('dialog', { name: 'Moves' });
+  await expect(book.getByRole('button', { name: 'Practice' })).toBeFocused();
+  await sample(page);
+  await sample(page, 0);
+  const floor = page.getByRole('dialog', { name: 'Practice' });
+  const reset = floor.getByRole('button', { name: 'Reset' });
+  await expect(reset).toBeFocused();
+  await expect(floor.locator('.fury-drums .fury-pad-only')).toHaveText([
+    'LB / L1',
+    'LT / L2',
+    'A / ✕',
+    'RB / R1',
+  ]);
+  await expect(
+    floor.locator('.fury-drums .fury-key-only').first(),
+  ).toBeHidden();
+  await sample(page);
+  await sample(page, 6);
+  await expect(floor.locator('[data-result="wrong"]')).toContainText('POWER');
+  const retry = floor.getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeFocused();
+  await sample(page, 0);
+  await expect(reset).toBeFocused();
+  await sample(page);
+  await sample(page, 4);
+  await expect(floor.locator('.fury-steps i').first()).toHaveText('←');
+  await sample(page, 4, 1);
+  await expect(book.getByRole('button', { name: 'Practice' })).toBeFocused();
+  await sample(page, 4);
+  await sample(page, 4, 1);
+  await expect(moves).toBeFocused();
+  await expect(page.locator('canvas')).toHaveCount(0);
 });

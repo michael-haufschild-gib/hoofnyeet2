@@ -44,7 +44,7 @@ export async function soundHall(
   t.after(() => engine.dispose());
   const held = (...ids: AudioId[]) =>
     ids.filter((id) => engine.sounds.buffer(id) !== null);
-  return { requests, context, engine, audio, held };
+  return { requests, context, engine, audio, held, frames };
 }
 
 /** The same audio with the browser's image and display font APIs available to the real opening loader. */

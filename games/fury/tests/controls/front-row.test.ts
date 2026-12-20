@@ -5,6 +5,7 @@ import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
 import type { Corpse } from '../../src/view/players/fall';
 import { Player } from '../../src/view/players/player';
 import { marchingSheep } from '../combat/entrants';
+import { letteringCanvas } from '../support/lettering';
 import { fenceSeats } from './stand-fixture';
 
 void test('a full charge enters the next world without extra seats or loose planks in front of spectators', async (t) => {
@@ -21,6 +22,7 @@ void test('a full charge enters the next world without extra seats or loose plan
 });
 
 void test('Assquake and a crowd wave leave both lengths of the fence planted and joined through every frame', async (t) => {
+  letteringCanvas(t);
   const { s, art, crowd, play } = await fenceSeats(t, 20);
   marchingSheep(s, 0, -1);
   marchingSheep(s, 0, 1);

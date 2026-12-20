@@ -18,7 +18,7 @@ import { applied, noteRenderers, turnPhone } from './fury-probes';
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-test('either thumb hits the full width special and the lane taps still kick after a turn', async ({
+test('each thumb reaches its lower pad and the lane taps still kick after a turn', async ({
   context,
   page,
   browserName,
@@ -56,14 +56,25 @@ test('either thumb hits the full width special and the lane taps still kick afte
     await page.touchscreen.tap(310, 652);
   }
   await seekTick(page, 4);
-  expect(await applied(page)).toEqual(['S', 'S', 'L', 'R', 'L', 'R']);
+  const tapped = await applied(page);
+  expect(tapped.slice(0, 6)).toEqual(['P', 'sDown', 'sUp', 'L', 'R', 'L']);
+  if (browserName === 'chromium')
+    expect(tapped.slice(6)).toEqual([{ key: 'R', held: 'L' }]);
+  else expect(tapped.slice(6)).toEqual(['R']);
   await turnPhone(page);
   await seekTick(page, 6);
-  await page.touchscreen.tap(422, 346);
+  await page.touchscreen.tap(248, 346);
+  await page.touchscreen.tap(609, 346);
   await page.touchscreen.tap(770, 346);
   await page.touchscreen.tap(80, 346);
   await seekTick(page, 8);
-  expect((await applied(page)).slice(6)).toEqual(['S', 'R', 'L']);
+  expect((await applied(page)).slice(7)).toEqual([
+    'P',
+    'sDown',
+    'sUp',
+    'R',
+    'L',
+  ]);
 });
 
 test('a level 25 two-thumb mash earns nine seconds of Rampage despite more misses than Perfect kicks', async ({

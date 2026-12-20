@@ -1,3 +1,4 @@
+import { bankedAttack } from '../../specials/bank';
 import { Container } from 'pixi.js';
 import type { FuryCues } from '../../../audio/player';
 import { specialCharge } from '../../../sim/combat/charge';
@@ -237,12 +238,16 @@ export class FrontRow {
     }
   }
 
+  private coveredBy(s: FuryState) {
+    const cover = s.meter.special ?? s.meter.guard;
+    return cover?.footwork ? undefined : cover?.atHit;
+  }
+
   /** The fire event comes after both legs. The receipt fixes which side of the press each kick was on. */
   read(s: FuryState, events: readonly FuryEvent[]) {
-    const move = s.meter.special;
+    const move = bankedAttack(s);
     const launch = move?.startTick === s.step ? move : null;
-    const cover = move ?? s.meter.guard;
-    if (this.held && (launch || this.held.atHit !== cover?.atHit))
+    if (this.held && (launch || this.held.atHit !== this.coveredBy(s)))
       this.recover(this.held);
     if (!events.length) return;
     this.kicks(s, events, launch);

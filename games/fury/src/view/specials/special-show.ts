@@ -1,3 +1,5 @@
+import { bankedAttack } from './bank';
+import { FOOTWORK_BILL } from '../../content/footwork';
 import { SPECIALS } from '../../content/specials';
 import { specialReady } from '../../sim/combat/charge';
 import { SPECIAL_TICKS, specialReach } from '../../sim/combat/special';
@@ -57,6 +59,18 @@ export function stageSpecial(
 ) {
   const card = SPECIALS[event.id];
   if (event.stage === 'ready') return announceCharge(show, s, card.name);
+  if (event.footwork) {
+    const act = FOOTWORK_BILL[event.footwork.code];
+    show.banner.show({
+      move: 'special',
+      title: act.name.toUpperCase(),
+      sub: act.payoff.toUpperCase(),
+      color: 0x84faff,
+      span: 1.36,
+    });
+    show.arena.crowd.rave(4);
+    return;
+  }
   show.banner.show({
     move: event.id === 'orbital' ? 'orbital' : 'special',
     title: card.name,
@@ -139,7 +153,7 @@ export class SpecialShow {
         this.atomic.cue(show, ev, tick);
         break;
       case 'hit':
-        if (ev.source === 'special') this.hits[ev.side] = tick;
+        if (ev.source === 'special' && !ev.footwork) this.hits[ev.side] = tick;
         break;
       case 'special':
         if (ev.stage === 'ready') this.cast.warm(ev.id);
@@ -159,7 +173,7 @@ export class SpecialShow {
 
   /** After the last active frame only ballistic debris can remain. */
   update(show: Show, s: FuryState, renderTime: number, previewing: boolean) {
-    const move = s.phase === 'dead' ? undefined : s.meter.special;
+    const move = s.phase === 'dead' ? undefined : bankedAttack(s);
     const current = move?.startTick ?? -1;
     const fresh = this.start !== current;
     if (fresh) {

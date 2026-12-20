@@ -64,6 +64,7 @@ export interface FuryMatch {
   run: Run<FuryTypes>;
   replacing?: Checkpoint | null;
   picture: FuryPrints['get'];
+  kit: Pick<FuryKit, 'art' | 'audio'>;
   onward: (state: FuryState, mark: () => void) => Promise<unknown>;
 }
 
@@ -286,7 +287,8 @@ function RunScreens(
   if (status?.kind === 'paused')
     return (
       <FuryPause
-        device={props.host.platform.deviceClass}
+        host={props.host}
+        kit={props.match.kit}
         state={state}
         onResume={() => run.resume()}
         onRestart={() => props.onRestart(state)}
@@ -335,7 +337,8 @@ export function FuryArena(props: ArenaProps) {
         click. Land {SPECIAL_COST} kicks to charge Special. Tap Special or press
         W, up arrow or click the mouse wheel to hit both sides. Yeet kicks right
         with S, D, J, right arrow or right click. When AUTO fills, kick toward
-        an enemy to fire.
+        an enemy to fire. Tap Power, press E, down arrow or click the blue
+        button to link moves. Power with Special keeps your charge.
       </p>
       <GameViewport host={props.host} className="fury-canvas" />
       {match === null ||

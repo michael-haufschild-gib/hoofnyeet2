@@ -28,6 +28,15 @@ const MOVES = [
     mouse: 'Left click',
   },
   {
+    name: 'POWER',
+    action: 'Link moves',
+    arrow: '↓',
+    key: 'E',
+    pad: 'LT / L2',
+    position: 'Left trigger',
+    mouse: 'Click blue',
+  },
+  {
     name: 'SPECIAL',
     action: 'Both sides',
     arrow: '↑',
@@ -194,7 +203,7 @@ export function FuryControls(props: ControlsProps) {
         {desktop ? (
           <>
             <span className="fury-key-only">
-              Arrow keys, A W S or mouse buttons.
+              Arrow keys, A W S or mouse buttons. E for POWER.
             </span>
             <span className="fury-pad-only">
               D-pad to move. Right face to go back. Start to pause.

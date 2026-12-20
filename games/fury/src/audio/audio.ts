@@ -9,6 +9,7 @@ import type {
   AudioEngine,
   EngineContext,
   MixBuffer,
+  Priority,
 } from '../../../../packages/audio/src/index';
 import type {
   DeviceClass,
@@ -21,6 +22,7 @@ import { AUDIO_IDS, type AudioId, BUTTON_POP, FURY_SOUNDS } from './ids';
 import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
 import { levelSounds } from './stream';
+import type { FurySfx } from './sfx';
 
 /** A new cast can release its predecessor's recordings without dropping shared cues. */
 type FuryGroup = `fury:effect:${AudioId}` | `fury:track:${TrackId}`;
@@ -98,6 +100,7 @@ export class FuryAudio {
   private readonly failed = new Map<AudioId, string>();
   private readonly work = new AbortController();
   private effects = true;
+  private performance = 0;
 
   /** Sound on `engine`, timed by the page clock `frames` the host's run clock reads, buzzing through `haptics`. */
   constructor(
@@ -173,6 +176,35 @@ export class FuryAudio {
   /** Buzzes the phone for `pattern` ms (on, off, on…) while effects are on. */
   buzz(pattern: number | readonly number[]): void {
     if (this.effects) this.haptics.pulse(pattern);
+  }
+
+  /** Keep a rehearsal or live performance on a single device timestamp, without waking the title. */
+  playEffects(
+    notes: readonly {
+      sound: FurySfx;
+      delay: number;
+      rate: number;
+      gain: number;
+      priority: Priority;
+    }[],
+  ): () => void {
+    const engine = this.engine;
+    if (!this.effects || this.work.signal.aborted) return engine.playGroup([]);
+    const zero = engine.device.context?.currentTime ?? 0;
+    const run = ++this.performance;
+    return engine.playGroup(
+      notes.map(({ delay, sound, rate, gain, priority }, index) => ({
+        sound,
+        rate,
+        gain,
+        priority,
+        key: 'act:' + run + ':' + index,
+        cue: 'act',
+        bus: 'sfx',
+        offsetS: 0,
+        whenS: zero + delay,
+      })),
+    );
   }
 
   /** Fetches and decodes the sounds not decoded or on their way yet; settles once all have, a failure kept in failures. */

@@ -56,6 +56,7 @@ test('a seek during pause rejects before the next tap and resumes on its exact t
   await runPlaying(page);
   expect(await attempt(page)).toBe('stepped');
   expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([
+    [5, 'cancel'],
     [5, 'R'],
   ]);
 });
@@ -105,7 +106,9 @@ test('a paused level 25 lists its nine active rules through rotation and returns
   await runPlaying(page);
   expect((await furyState(page)).step).toBe(250);
   await seekTick(page, 252);
-  expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([]);
+  expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([
+    [251, 'cancel'],
+  ]);
 });
 
 test('a seek after release rejects before injecting taps into the running game', async ({

@@ -48,6 +48,7 @@ export class Keycap {
   private last: PadBox | null = null;
   private tone = 0;
   private pressure = 0;
+  private struck = false;
   private depth = 0;
   private height = 0;
   private readonly side: Side | 0;
@@ -60,7 +61,7 @@ export class Keycap {
 
   /** A new press bottoms the spring at once. */
   press() {
-    this.pressure = 1;
+    this.struck = true;
   }
 
   /** Redraw only for a new outline or new material. All motion is on the assembled face. */
@@ -72,8 +73,9 @@ export class Keycap {
       this.shape(box, tone);
     }
     // A pause can discard a preview before the tick ever loads the spring.
+    this.pressure = this.struck ? 1 : Math.max(0, this.pressure - dt * 9);
+    this.struck = false;
     this.top.y = preview ? this.depth : this.depth * this.pressure;
-    this.pressure = Math.max(0, this.pressure - dt * 9);
     return changed;
   }
 

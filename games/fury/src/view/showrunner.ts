@@ -247,7 +247,7 @@ function nuclearVerdict(s: FuryState, ev: Of<'super'>) {
 function onSuper(show: Show, s: FuryState, ev: Of<'super'>) {
   // The player's move gets the first word. The weapon and its sound still land on this tick.
   const move = s.meter.special;
-  if (!move || (s.step - move.startTick) * STEP >= 0.4) {
+  if (!move || (!move.footwork && (s.step - move.startTick) * STEP >= 0.4)) {
     const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
     show.banner.show({
       move: 'auto',
@@ -311,6 +311,23 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
       return onArmed(show, s, ev);
     case 'special':
       return stageSpecial(show, s, ev);
+    case 'switchTricks':
+      return show.banner.show({
+        title: 'SWITCH TRICKS!',
+        sub: 'GIVE THAT ONE A REST',
+        color: 0x84faff,
+        span: 1,
+        minor: true,
+      });
+    case 'footwork':
+      if (ev.points) {
+        const { cx, play } = show.stage.layout;
+        show.popups.show('+' + ev.points, cx, play * 0.36, {
+          color: 0x84faff,
+          size: 37,
+        });
+      }
+      return;
     case 'super':
       return onSuper(show, s, ev);
     case 'music':

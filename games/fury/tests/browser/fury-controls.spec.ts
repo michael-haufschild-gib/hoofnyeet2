@@ -42,10 +42,18 @@ test('keyboard reversals outrun both recovering legs and ignore the repeat from 
   const held = await furyState(page);
   expect(held.pony.lastKick.side).toBe(1);
   expect(held.pony.aim).toBe(-1);
-  expect(await applied(page)).toEqual(['R', 'L', 'R', 'L']);
+  const taps = await applied(page);
+  const second = taps[1];
+  if (typeof second === 'object')
+    expect(second).toEqual({ key: 'L', held: 'R' });
+  expect(
+    taps.map((a) =>
+      typeof a === 'object' && a !== null && 'key' in a ? a.key : a,
+    ),
+  ).toEqual(['R', 'L', 'R', 'L']);
 });
 
-test('arrows, A W S, legacy aliases and simultaneous mouse buttons log all three actions in order', async ({
+test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all four controls in order', async ({
   page,
   context,
 }) => {
@@ -54,9 +62,11 @@ test('arrows, A W S, legacy aliases and simultaneous mouse buttons log all three
   await startRun(page);
   for (const key of [
     'ArrowLeft',
+    'ArrowDown',
     'ArrowUp',
     'ArrowRight',
     'a',
+    'e',
     'w',
     's',
     'f',
@@ -68,10 +78,14 @@ test('arrows, A W S, legacy aliases and simultaneous mouse buttons log all three
   await seekTick(page, 2);
   expect(await applied(page)).toEqual([
     'L',
-    'S',
+    'P',
+    'sDown',
+    'sUp',
     'R',
     'L',
-    'S',
+    'P',
+    'sDown',
+    'sUp',
     'R',
     'L',
     'R',
@@ -88,7 +102,13 @@ test('arrows, A W S, legacy aliases and simultaneous mouse buttons log all three
   await page.mouse.wheel(0, 80);
   await page.mouse.click(80, 222, { button: 'right' });
   await seekTick(page, 4);
-  expect((await applied(page)).slice(9)).toEqual(['L', 'R', 'S', 'R']);
+  expect((await applied(page)).slice(13)).toEqual([
+    'L',
+    { key: 'R', held: 'L' },
+    'sDown',
+    'sUp',
+    'R',
+  ]);
   expect(specialCharge(await furyState(page))).toBe(0);
 });
 
@@ -139,7 +159,12 @@ test('twenty landed kicks light the bank and a wheel click spends it once on a r
   expect(striking.tally.lastSpecial).toEqual({ uses: 1, atHit: 20 });
   expect(striking.tally.kills).toBeGreaterThan(earned.tally.kills);
   expect(specialCharge(striking)).toBe(0);
-  expect((await applied(page)).slice(-2)).toEqual(['S', 'S']);
+  expect((await applied(page)).slice(-4)).toEqual([
+    'sDown',
+    'sUp',
+    'sDown',
+    'sUp',
+  ]);
 });
 
 test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only its original guard', async ({
@@ -172,7 +197,7 @@ test('W, Up and repeated wheel clicks during one dry Meat Copter spin leave only
   expect(guarded.meter.guard).toEqual({ atHit: 60, untilTick: 423 });
   expect(guarded.tally.lastSpecial).toEqual({ uses: 2, atHit: 40 });
   expect(specialCharge(guarded)).toBe(0);
-  expect(await applied(page)).toEqual(Array(11).fill('S'));
+  expect(await applied(page)).toEqual(Array(11).fill(['sDown', 'sUp']).flat());
 });
 
 test('one held Enter opens Pause and a fresh press resumes from the same tick', async ({
@@ -196,5 +221,5 @@ test('one held Enter opens Pause and a fresh press resumes from the same tick', 
   await expect(pause).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await seekTick(page, 252);
-  expect(await applied(page)).toEqual(['L']);
+  expect(await applied(page)).toEqual(['cancel', 'L']);
 });

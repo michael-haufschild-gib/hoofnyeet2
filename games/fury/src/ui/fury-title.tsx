@@ -1,7 +1,10 @@
 import { MenuButton } from './paper/button';
 import { useEffect, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
-import type { Platform } from '../../../../packages/platform/src/index';
+import type { Host } from '../../../../packages/host/src/index';
+import type { FuryAudio } from '../audio/audio';
+import { trackBeat, TITLE_TRACK } from '../sim/chart/music';
+import { FuryMoves } from './moves/book';
 import { FEATS } from '../sim/gear/feats';
 import { SPECIAL_COST } from '../sim/types/special';
 import type { FurySave } from '../save/save';
@@ -21,7 +24,7 @@ import './paper/mixer.css';
 /** How a run starts: where the last one stopped, from scratch, or the daily. */
 export type FuryMode = 'continue' | 'fresh' | 'daily';
 
-type Menu = 'sheet' | 'controls' | 'fresh' | 'daily' | null;
+type Menu = 'sheet' | 'controls' | 'moves' | 'fresh' | 'daily' | null;
 
 /** Daily seeds and the score beside the button roll over together at midnight UTC. */
 export function furyToday() {
@@ -42,7 +45,8 @@ function useDailyScore(daily: FurySave['daily']) {
 }
 
 interface TitleProps {
-  platform: Pick<Platform, 'frames' | 'caps' | 'deviceClass'>;
+  host: Host;
+  audio: FuryAudio;
   save: FurySave;
   /** Why progress is not being kept, or an empty string. */
   problem: string;
@@ -122,7 +126,7 @@ function TitleFooter({
   onToggle,
   show,
 }: Pick<TitleProps, 'save' | 'problem' | 'onToggle' | 'playback'> & {
-  show: (menu: 'sheet' | 'controls') => void;
+  show: (menu: 'sheet' | 'controls' | 'moves') => void;
 }) {
   const done = FEATS.filter((feat) => save.feats.includes(feat.id)).length;
   return (
@@ -159,6 +163,10 @@ function TitleFooter({
           <TitleGlyph name="controls" />
           Controls
         </MenuButton>
+        <MenuButton aria-haspopup="dialog" onClick={() => show('moves')}>
+          <TitleGlyph name="next" />
+          Moves
+        </MenuButton>
       </div>
     </>
   );
@@ -185,14 +193,15 @@ function continueAt(run: FurySave['run']) {
 /** The front door: start, carry on, or read up on the damage. */
 export function FuryTitle({
   save,
-  platform,
+  host,
+  audio,
   problem,
   playback,
   onPlay,
   onSelect,
   onToggle,
 }: TitleProps) {
-  const { deviceClass: device, frames, caps } = platform;
+  const { deviceClass: device, frames, caps } = host.platform;
   const [menu, setMenu] = useState<Menu>(null);
   const daily = useDailyScore(save.daily);
   const { run } = save;
@@ -230,7 +239,7 @@ export function FuryTitle({
             show={setMenu}
           />
         </footer>
-        {menu && menu !== 'sheet' && (
+        {menu && menu !== 'sheet' && menu !== 'moves' && (
           <FuryControls
             device={device}
             onBack={back}
@@ -239,6 +248,15 @@ export function FuryTitle({
           />
         )}
       </section>
+      {menu === 'moves' && (
+        <FuryMoves
+          host={host}
+          audio={audio}
+          art={null}
+          beat={trackBeat(TITLE_TRACK, 1)}
+          onBack={back}
+        />
+      )}
       {sheet && <FuryFeats earned={save.feats} onClose={back} />}
     </>
   );

@@ -1,6 +1,8 @@
 import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { DeviceClass } from '../../../../packages/core/src/index';
+import type { Host } from '../../../../packages/host/src/index';
+import type { FuryKit } from '../game';
+import { FuryMoves } from './moves/book';
 import { pauseTip } from '../content/quips';
 import { venueAt } from '../sim/content/venues';
 import { retryWaiting } from '../sim/retry';
@@ -14,7 +16,8 @@ import './paper/pause.css';
 import './paper/gum.css';
 
 interface PauseProps {
-  device: DeviceClass;
+  host: Host;
+  kit: Pick<FuryKit, 'art' | 'audio'>;
   state: FuryState;
   onResume: () => void;
   onRestart: () => void;
@@ -107,20 +110,72 @@ function Pockets({
   );
 }
 
+type Guide = 'controls' | 'moves' | 'madness';
+
+function GuideButtons({
+  count,
+  show,
+}: {
+  count: number;
+  show: (guide: Guide, button: HTMLButtonElement) => void;
+}) {
+  return (
+    <div className="fury-guides">
+      <MenuButton
+        className="fury-button"
+        aria-haspopup="dialog"
+        onClick={(event) => show('controls', event.currentTarget)}
+      >
+        <TitleGlyph name="controls" />
+        Controls
+      </MenuButton>
+      <MenuButton
+        className="fury-button fury-move-link"
+        aria-haspopup="dialog"
+        onClick={(event) => show('moves', event.currentTarget)}
+      >
+        <TitleGlyph name="next" />
+        Moves
+      </MenuButton>
+      {count > 0 && (
+        <MenuButton
+          className="fury-button fury-rules"
+          aria-haspopup="dialog"
+          onClick={(event) => show('madness', event.currentTarget)}
+        >
+          <TitleGlyph name="skull" />
+          Madness ×{count}
+        </MenuButton>
+      )}
+    </div>
+  );
+}
+
 /** The break is safe to read in. Only Resume and the two exits leave the paused tick. */
 export function FuryPause({
   state,
-  device,
+  host,
+  kit,
   onResume,
   onRestart,
   onQuit,
 }: PauseProps) {
-  const [help, setHelp] = useState<'controls' | 'madness' | 'gear' | null>(
-    null,
-  );
+  const device = host.platform.deviceClass;
+  const [help, setHelp] = useState<Guide | 'gear' | null>(null);
   const back = () => setHelp(null);
   const resume = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const guide = (next: Guide, button: HTMLButtonElement) => {
+    opener.current = button;
+    setHelp(next);
+  };
   useLayoutEffect(() => resume.current?.focus(), []);
+  // Practice replaces the book's dialog. Native focus return only remembers the last one.
+  useLayoutEffect(() => {
+    if (help !== null) return;
+    opener.current?.focus({ preventScroll: true });
+    opener.current = null;
+  }, [help]);
   const items = [...new Set([...state.perks].reverse())];
   const sheet = usePromotionSheet(state.gadgets.some((g) => g.level > 1));
   return (
@@ -142,26 +197,7 @@ export function FuryPause({
             <TitleGlyph name="play" />
             Back to the violence
           </MenuButton>
-          <div className="fury-guides">
-            <MenuButton
-              className="fury-button"
-              aria-haspopup="dialog"
-              onClick={() => setHelp('controls')}
-            >
-              <TitleGlyph name="controls" />
-              Controls
-            </MenuButton>
-            {state.muts.length > 0 && (
-              <MenuButton
-                className="fury-button fury-rules"
-                aria-haspopup="dialog"
-                onClick={() => setHelp('madness')}
-              >
-                <TitleGlyph name="skull" />
-                Madness ×{state.muts.length}
-              </MenuButton>
-            )}
-          </div>
+          <GuideButtons count={state.muts.length} show={guide} />
           <Pockets
             items={items}
             held={state.perks}
@@ -181,6 +217,15 @@ export function FuryPause({
         </div>
       </div>
       {help === 'controls' && <FuryControls device={device} onBack={back} />}
+      {help === 'moves' && (
+        <FuryMoves
+          host={host}
+          audio={kit.audio}
+          art={kit.art}
+          beat={state.grid.beat}
+          onBack={back}
+        />
+      )}
       {help === 'madness' && (
         <FuryMadness state={state} device={device} onBack={back} />
       )}

@@ -1,7 +1,8 @@
 import type { Insets, ViewportInfo } from '../../../packages/core/src/index';
+import type { FootPad } from './sim/types/footwork';
 
-/** The three live inputs. The reroll and shop choices belong to the perk screen. */
-export type FuryButton = 'L' | 'S' | 'R';
+/** The four live inputs. The reroll and shop choices belong to the perk screen. */
+export type FuryButton = FootPad;
 
 /** A visible button and its hit rectangle, in CSS pixels. */
 export interface PadBox {
@@ -12,7 +13,7 @@ export interface PadBox {
   readonly ui: number;
 }
 
-/** The playable part of the canvas and the three controls around it. */
+/** The playable part of the canvas and the four controls around it. */
 export interface FuryPadLayout {
   readonly safe: Insets;
   readonly portrait: boolean;
@@ -21,7 +22,7 @@ export interface FuryPadLayout {
   readonly pads: Readonly<Record<FuryButton, PadBox>>;
 }
 
-/** All three pads fit in the same bottom 30% that used to hold two. */
+/** Each thumb moves straight down to its partner without giving up any of the arena. */
 function stacked(v: ViewportInfo, ui: number, play: number) {
   const panel = v.height - play - v.safe.bottom;
   const gap = Math.max(
@@ -41,26 +42,30 @@ function stacked(v: ViewportInfo, ui: number, play: number) {
   return {
     L: { x: left, y, w: half, h, ui },
     R: { x: left + half + gap, y, w: half, h, ui },
-    S: { x: left, y: y + h + gap, w, h: special, ui },
+    P: { x: left, y: y + h + gap, w: half, h: special, ui },
+    S: { x: left + half + gap, y: y + h + gap, w: half, h: special, ui },
   };
 }
 
-/** The outside buttons stay by the thumbs. Leave room below the hooves for the trick tape. */
+/** Keep each pair within a thumb's reach. Spare width belongs between the pairs. */
 function row(v: ViewportInfo, ui: number) {
   const { width, height, safe } = v;
   const gap = Math.round(9 * ui);
   const left = safe.left + gap;
   const right = width - safe.right - gap;
   const span = right - left;
-  const w = Math.max(1, Math.min(206 * ui, Math.floor((span - gap * 2) * 0.3)));
-  const center = Math.max(1, Math.min(span - w * 2 - gap * 2, 244 * ui));
+  const w = Math.max(
+    1,
+    Math.min(Math.round(160 * ui), Math.floor((span - gap * 3) / 4)),
+  );
   const room = height - Math.round(height * 0.76) - safe.bottom - gap;
   const h = Math.round(Math.max(44, Math.min(86 * ui, room - 19 * ui)));
   const y = height - h - safe.bottom - gap;
   return {
     L: { x: left, y, w, h, ui },
     R: { x: right - w, y, w, h, ui },
-    S: { x: left + (span - center) / 2, y, w: center, h, ui },
+    P: { x: left + w + gap, y, w, h, ui },
+    S: { x: right - w * 2 - gap, y, w, h, ui },
   };
 }
 

@@ -1,3 +1,4 @@
+import { bankedAttack } from '../specials/bank';
 import { type Container, Texture } from 'pixi.js';
 import type { FuryCue } from '../../audio/cues';
 import {
@@ -121,7 +122,7 @@ export class Company {
       return;
     const id = nextSpecial(s);
     if (isEncore(id) && !this.actors[id]) {
-      if (s.meter.special?.id === id) return;
+      if (bankedAttack(s)?.id === id) return;
       this.waiting = this.warm(id);
       if (!this.waiting) return;
     }

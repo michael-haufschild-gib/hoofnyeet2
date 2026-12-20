@@ -1,0 +1,141 @@
+import { Container, Graphics, Texture } from 'pixi.js';
+import { ease } from '../../../../../../packages/core/src/index';
+import { endMesh, type FinaleFrame } from './stage';
+
+const COUNT = 18;
+const TOP = 0.148;
+const TRAVEL = 0.563;
+
+/** A metal slider, its painted slit and the incoming bodies all follow the same opening. @hot */
+export function zipTravel(f: FinaleFrame) {
+  return (
+    ease.smoothstep((f.age - 0.246) / 1.34) *
+    (1 - ease.inOutCubic((f.age - f.first - 0.099) / 0.409))
+  );
+}
+
+/** The inside lining and the curved gut strings both reuse a single strip of triangles. */
+export class TheatreStrip {
+  private readonly strip;
+  constructor(parent: Container, label: string, count: number, tint: number) {
+    const indices = new Uint32Array(6 * count);
+    for (let i = 0; i < count; i++) {
+      const a = i * 2;
+      indices.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], i * 6);
+    }
+    this.strip = parent.addChild(
+      endMesh(Texture.WHITE, label, new Float32Array(4 * (count + 1)), indices),
+    );
+    this.strip.tint = tint;
+  }
+
+  /** @hot */
+  edge(i: number, x: number, y: number, far: number, top: number) {
+    const p = this.strip.geometry.positions;
+    p[4 * i] = x;
+    p[4 * i + 1] = y;
+    p[4 * i + 2] = far;
+    p[4 * i + 3] = top;
+  }
+
+  /** @hot */
+  finish() {
+    this.strip.geometry.getBuffer('aPosition').update();
+  }
+}
+
+function tongue(parent: Container) {
+  const brass = parent.addChild(new Graphics());
+  brass.label = 'zip tooth';
+  brass.context.batchMode = 'batch';
+  brass
+    .poly([-13, -6, 3, -6, 4, -3, 12, -4, 13, 4, 4, 3, 2, 6, -13, 6])
+    .fill(0xe2993f)
+    .stroke({ width: 2.4, color: 0x5d281f, join: 'round' });
+  brass.poly([-12, -5, 1, -5, 3, -2, 10, -3, 11, 0, -10, 0]).fill(0xffe99d);
+  brass.rect(-10, 2, 11, 3).fill(0xa34d28);
+  return brass;
+}
+
+class Lacing {
+  private readonly rail;
+  private readonly piping;
+  private readonly teeth;
+  private readonly side;
+  private prevX = 0;
+  private prevY = 0;
+  constructor(layer: Container, side: number) {
+    this.side = side;
+    this.rail = new TheatreStrip(layer, 'denim facing', COUNT, 0x462244);
+    this.piping = new TheatreStrip(layer, 'salmon piping', COUNT, 0xec6174);
+    this.teeth = Array.from({ length: COUNT }, () => tongue(layer));
+  }
+
+  /** The outside edges lengthen as the slider bends the rails apart. @hot */
+  join(row: number, centre: number, open: number, y: number) {
+    const s = this.side;
+    const x = centre + s * (open + 7);
+    this.rail.edge(row, x - 6 * s, y, x + 15 * s, y);
+    this.piping.edge(row, x + 9 * s, y, x + 12 * s, y);
+    const tooth = this.teeth[row - 1];
+    if (tooth) {
+      const dx = x - this.prevX;
+      const dy = y - this.prevY;
+      const fraction = 0.5 + 0.18 * s;
+      tooth.position.set(
+        this.prevX + dx * fraction,
+        this.prevY + dy * fraction,
+      );
+      tooth.scale.set(-s, Math.min(1.56, Math.hypot(dx, dy) / 23));
+      tooth.rotation = -Math.atan2(dx, dy);
+    }
+    this.prevX = x;
+    this.prevY = y;
+  }
+
+  /** @hot */
+  finish() {
+    this.rail.finish();
+    this.piping.finish();
+  }
+}
+
+/** A split in the set itself, with two continuously interlocking rows of teeth. */
+export class RealitySeam {
+  readonly view = new Container({ label: 'torn universe' });
+  private readonly lining;
+  private readonly left;
+  private readonly right;
+  x = 0;
+  y = 0;
+
+  constructor() {
+    this.lining = new TheatreStrip(
+      this.view,
+      'inside reality',
+      COUNT,
+      0xb33655,
+    );
+    this.left = new Lacing(this.view, -1);
+    this.right = new Lacing(this.view, 1);
+  }
+
+  /** The slot is closed both above its start and below the slider. @hot */
+  open(f: FinaleFrame, z: number, wobble: number) {
+    const reach = Math.min(0.391 * f.w, 0.481 * f.h);
+    this.x = wobble * (1 - 0.6 * z);
+    this.y = f.h * (TOP + TRAVEL * z);
+    for (let row = 0; row <= COUNT; row++) {
+      const u = row / COUNT;
+      const y = (TOP + TRAVEL * u) * f.h;
+      const w = reach * Math.sqrt(Math.max(0, 4 * u * (z - u)));
+      const x = wobble * (1 - 0.6 * u);
+      this.lining.edge(row, x - w, y, x + w, y);
+      this.left.join(row, x, w, y);
+      this.right.join(row, x, w, y);
+    }
+    this.lining.finish();
+    this.left.finish();
+    this.right.finish();
+  }
+}

@@ -1,0 +1,257 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { Host } from '../../../../../packages/host/src/index';
+import { PracticePictures } from '../../practice';
+import type { FuryAudio } from '../../audio/audio';
+import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../content/footwork';
+import { FOOTWORK, CHORD_TICKS, type FootFigure } from '../../sim/footwork';
+import { STEP } from '../../sim/tuning';
+import { commandShow } from '../../sim/types/command';
+import { FOOT_ENDS } from '../../sim/types/footwork';
+import { COMMAND_REST_TICKS } from '../../sim/combat/perform';
+import type { FuryKit } from '../../game';
+import { MenuButton } from '../paper/button';
+import { CountStrip } from './pads';
+import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
+import { PracticeFloor } from './studio';
+import './book.css';
+import './practice.css';
+import './studio.css';
+
+interface BookProps {
+  host: Host;
+  audio: FuryAudio;
+  art: FuryKit['art'] | null;
+  beat: number;
+  onBack: () => void;
+}
+
+function numberAt(index: number) {
+  return String(index + 1).padStart(2, '0');
+}
+
+function Contents({
+  at,
+  select,
+}: {
+  at: number;
+  select: (move: number) => void;
+}) {
+  const current = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => current.current?.focus(), []);
+  return (
+    <ol className="fury-move-index" aria-label="All moves">
+      {FOOTWORK.map((figure, index) => {
+        const { name, payoff } = FOOTWORK_BILL[figure.code];
+        return (
+          <li key={figure.code}>
+            {index % FOOT_ENDS.length === 0 && (
+              <h3>
+                {FOOTWORK_FAMILIES[figure.opening]}
+                <span>
+                  {numberAt(index)}–{numberAt(index + FOOT_ENDS.length - 1)}
+                </span>
+              </h3>
+            )}
+            <MenuButton
+              ref={index === at ? current : undefined}
+              aria-current={index === at ? 'true' : undefined}
+              onClick={() => select(index)}
+            >
+              <b>{numberAt(index)}</b>
+              <span>{name}</span>
+              <small>{payoff}</small>
+            </MenuButton>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Headline({
+  figure,
+  change,
+}: {
+  figure: FootFigure;
+  change: (by: number) => void;
+}) {
+  const { name, payoff } = FOOTWORK_BILL[figure.code];
+  const { tier, limit } = commandShow(figure.code);
+  return (
+    <div className="fury-move-heading">
+      <MenuButton aria-label="Previous move" onClick={() => change(-1)}>
+        ‹
+      </MenuButton>
+      <div>
+        <h3>{name}</h3>
+        <p>{payoff}</p>
+        <small>
+          {figure.beginner ? 'Beginner' : 'Tier ' + tier} · {figure.count} taps
+          ·{' '}
+          {limit === 'all' ? 'Clear the crowd' : 'Up to ' + limit + ' targets'}
+        </small>
+      </div>
+      <MenuButton aria-label="Next move" onClick={() => change(1)}>
+        ›
+      </MenuButton>
+    </div>
+  );
+}
+
+function Timing({ beat }: { beat: number }) {
+  return (
+    <div className="fury-move-timing">
+      <p>
+        <b>{Math.round(60 / beat)} BPM</b> · {Math.round(beat * 500)} ms per
+        box.
+      </p>
+      <p>
+        <b>–</b> Rest. Tap stacked arrows together within{' '}
+        {Math.round(CHORD_TICKS * STEP * 1000)} ms.
+      </p>
+      <p className="fury-move-map">
+        <span>
+          ← HOOF <kbd className="fury-key-only">A</kbd>
+          <kbd className="fury-pad-only">LB</kbd>
+        </span>
+        <span>
+          ↓ POWER <kbd className="fury-key-only">E</kbd>
+          <kbd className="fury-pad-only">LT</kbd>
+        </span>
+        <span>
+          ↑ SPECIAL <kbd className="fury-key-only">W</kbd>
+          <kbd className="fury-pad-only">A / ✕</kbd>
+        </span>
+        <span>
+          → YEET <kbd className="fury-key-only">S</kbd>
+          <kbd className="fury-pad-only">RB</kbd>
+        </span>
+      </p>
+    </div>
+  );
+}
+
+interface CardProps {
+  host: Host;
+  lesson: MoveLesson;
+  at: number;
+  onBack: () => void;
+  practise: () => void;
+  select: (to: number) => void;
+}
+
+function BookCard({ host, lesson, at, onBack, practise, select }: CardProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const play = useRef<HTMLButtonElement>(null);
+  const [browse, open] = useState(false);
+  const trial = useRehearsal(host.platform, lesson, null);
+  const back = browse ? () => open(false) : onBack;
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  }, []);
+  useLayoutEffect(() => {
+    if (!browse) play.current?.focus({ preventScroll: true });
+  }, [browse]);
+  const choose = (index: number) => {
+    trial.reset();
+    select((index + FOOTWORK.length) % FOOTWORK.length);
+    open(false);
+  };
+  return (
+    <dialog
+      className="fury-moves"
+      aria-label="Moves"
+      ref={dialog}
+      data-kiln-arrows=""
+      onCancel={(event) => {
+        event.preventDefault();
+        back();
+      }}
+    >
+      <div className={browse ? 'fury-move-list' : 'fury-move-page'}>
+        <header>
+          <MenuButton className="fury-back" onClick={back}>
+            Back
+          </MenuButton>
+          <h2>
+            Moves{' '}
+            <small>
+              {numberAt(at)}/{FOOTWORK.length}
+            </small>
+          </h2>
+          {browse ? (
+            <small>10 families</small>
+          ) : (
+            <MenuButton
+              onClick={() => {
+                trial.reset();
+                open(true);
+              }}
+            >
+              All {FOOTWORK.length}
+            </MenuButton>
+          )}
+        </header>
+        {browse ? (
+          <Contents at={at} select={choose} />
+        ) : (
+          <>
+            <Headline figure={lesson.figure} change={(by) => choose(at + by)} />
+            <Timing beat={lesson.beat} />
+            <CountStrip figure={lesson.figure} round={trial.round} />
+            <PracticeTools trial={trial} />
+            <div className="fury-move-invite">
+              <p>
+                No charge. Each move rests{' '}
+                {Math.round(COMMAND_REST_TICKS * STEP)} seconds in fights.
+              </p>
+              <MenuButton ref={play} onClick={practise}>
+                Practice
+              </MenuButton>
+            </div>
+          </>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+/** The book and the ring keep one chosen routine, with no campaign progress to spend or bank. */
+export function FuryMoves({ host, art, audio, onBack, beat }: BookProps) {
+  const [at, select] = useState(0);
+  const [practice, enter] = useState(false);
+  const [pictures] = useState(() => (art ? undefined : new PracticePictures()));
+  useLayoutEffect(() => pictures?.watch(host), [pictures, host]);
+  const [slow, setSlow] = useState(false);
+  const figure = FOOTWORK[at];
+  if (!figure) throw new Error('Move missing from the book');
+  const lesson = {
+    figure,
+    beat: slow ? beat * 2 : beat,
+    slow,
+    changeSpeed: () => setSlow(!slow),
+  };
+  if (practice)
+    return (
+      <PracticeFloor
+        host={host}
+        audio={audio}
+        art={art}
+        pictures={pictures}
+        lesson={lesson}
+        onBack={() => enter(false)}
+      />
+    );
+  return (
+    <BookCard
+      host={host}
+      at={at}
+      select={select}
+      onBack={onBack}
+      lesson={lesson}
+      practise={() => enter(true)}
+    />
+  );
+}

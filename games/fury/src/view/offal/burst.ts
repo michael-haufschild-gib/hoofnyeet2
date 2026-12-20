@@ -1,3 +1,4 @@
+import { bankedAttack } from '../specials/bank';
 import {
   nextRandom,
   stream,
@@ -53,7 +54,7 @@ const PAUSE = Math.ceil(1.45 / STEP);
 
 function powered(s: FuryState, ev: Kill) {
   if (ev.cause === 'rampage') return true;
-  if (ev.cause === 'special') return s.meter.special !== undefined;
+  if (ev.cause === 'special') return bankedAttack(s) !== undefined;
   if (ev.cause !== 'kick') return false;
   const { damage, cleave, teeth } = s.mods;
   return (
@@ -251,7 +252,7 @@ export class Offal {
     if (!canSpill(s, ev)) return null;
     if (this.tried === s.step || Math.abs(x) >= show.stage.layout.span - 12)
       return null;
-    const move = ev.cause === 'special' ? s.meter.special : undefined;
+    const move = ev.cause === 'special' ? bankedAttack(s) : undefined;
     if (!this.slot(s, move)) return null;
     const rng = stream(
       s.seed,

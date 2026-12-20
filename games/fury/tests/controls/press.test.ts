@@ -139,3 +139,28 @@ void test('a single visible target lights just its pad for Dental Plan and both 
   draw(1004);
   assert.deepEqual(colors(), [0xffffff, 0xffffff]);
 });
+
+void test('a physical S then POWER depresses both springs through the overlap without launching a stored weapon', (t) => {
+  const { runner, s, draw, pads, launches } = keyboard(t);
+  marchingSheep(s, 75, 1);
+  runner.input('sDown', 1002);
+  const down = draw(1004);
+  assert.ok(down > 0);
+  assert.equal(draw(1010), down);
+  runner.input({ key: 'P', held: 'S' }, 1013);
+  draw(1015);
+  const button = pads.view.children
+    .find((key) => key.label === 'power key')
+    ?.children.at(-1);
+  if (!button) assert.fail('Missing POWER key');
+  assert.ok(button.y > 0);
+  draw(1027);
+  assert.ok(button.y > 0);
+  runner.input('sUp', 1029);
+  draw(1160);
+  assert.equal(button.y, 0);
+  assert.equal(s.tally.hits, 20);
+  assert.equal(s.meter.special, undefined);
+  assert.equal(s.tally.lastSpecial, undefined);
+  assert.deepEqual(launches, []);
+});

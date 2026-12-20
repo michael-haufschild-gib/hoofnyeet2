@@ -1,11 +1,16 @@
 import { FuryPrints } from '../prints';
+import {
+  GUNNER_SHEET,
+  STUNT_SHEETS,
+  prepareStuntPictures,
+  fitStuntCells,
+} from './footwork/pictures';
 import { FURY_CATALOG, furyMediaPath, isMediaPath } from '../media';
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from '../content/outfit';
 import { Rectangle, Texture } from 'pixi.js';
 import {
   AssetLoader,
-  LOAD_POLICY,
   type LoadFailure,
   webMedia,
 } from '../../../../packages/assets/src/index';
@@ -18,6 +23,7 @@ import { PONY_FACES, type PonyFace } from '../rigs/pony';
 import { ENCORES, isEncore, type SpecialId } from '../sim/types/special';
 import {
   type CommonArt,
+  STUNT_CELLS,
   arrivalOutfit,
   commonPictures,
   FALLOUT_SHEET,
@@ -27,6 +33,7 @@ import {
 import type { FuryState } from '../sim/types/types';
 import type { BossActor } from '../sim/content/bosses';
 import { venueAt } from '../sim/content/venues';
+import { bookSheets, tripPictures, type TripStage } from './players/booking';
 import type { RealmId } from '../sim/content/realms';
 import {
   costumePath,
@@ -41,15 +48,6 @@ import {
 } from './players/program';
 import { actorDef, SHEETS, type ActorId } from '../sim/content/roster';
 import { FANS, FAN_SHEET, railStrip, type FanId } from './arena/supporters';
-
-const STUNTS = {
-  quake: 0,
-  dung: 1,
-  copter: 2,
-  clod: 3,
-  corn: 4,
-  link: 5,
-} as const;
 
 export { furyMediaPath } from '../media';
 export { type CommonArt, GIBS, PONY_BITS } from './pictures';
@@ -143,6 +141,7 @@ export class FuryArt {
     const fetched = await this.files.loadFile(url, 'image', {
       owner: claim,
       signal,
+      images: 'open',
     });
     if (signal.aborted || this.claims.get(path) !== claim) return Texture.EMPTY;
     const ready = this.loaded.get(path);
@@ -154,6 +153,7 @@ export class FuryArt {
       throw unavailable(fetched.failed[0]);
     }
     const texture = bitmapTexture(bitmap, path);
+    fitStuntCells(path, texture);
     if (tinyScenery(path)) {
       texture.source.autoGenerateMipmaps = true;
       texture.source.mipmapFilter = 'linear';
@@ -163,9 +163,9 @@ export class FuryArt {
     return texture;
   }
 
-  /** Loads the pony, the gore and the faces. */
-  async prepareCommon(s?: FuryState) {
-    await Promise.all(commonPictures(s).map((p) => this.load(p)));
+  /** Loads the pony, faces and all fifty performances under the same gate. */
+  prepareCommon(s?: FuryState) {
+    return prepareStuntPictures(commonPictures(s), (path) => this.load(path));
   }
 
   /** The shop previews the options. An acquired piece stays with its owner across trips. */
@@ -206,21 +206,6 @@ export class FuryArt {
     this.work = new AbortController();
   }
 
-  /** Bind the large incoming sky first. Hold each slot through registration
-   * so instant cache hits cannot leave two batches of open bitmaps on phones. */
-  private async crossing(sky: string, paths: string[]) {
-    const { signal } = this.work;
-    await this.picture(sky, false);
-    let next = 0;
-    const worker = async () => {
-      while (next < paths.length && !signal.aborted) {
-        const path = paths[next++];
-        if (path && path !== sky) await this.picture(path, false);
-      }
-    };
-    await Promise.all(Array.from({ length: LOAD_POLICY.parallel }, worker));
-  }
-
   /** An empty opening game never needs the outfit pages. */
   prepareStop(
     route: readonly RealmId[],
@@ -236,7 +221,10 @@ export class FuryArt {
     if (group === 'travel')
       return Promise.all([
         costume,
-        this.crossing(venuePainting(venueAt(route, stop)), missing),
+        bookSheets(missing, (path) => this.picture(path, false), {
+          sky: venuePainting(venueAt(route, stop)),
+          signal: this.work.signal,
+        }),
       ]);
     return Promise.all([
       costume,
@@ -244,18 +232,32 @@ export class FuryArt {
     ]);
   }
 
-  /** Only the outgoing scenery survives the change of cast. After the fade, keep any reservations ahead. */
+  /** Destination stop. Keep only staged props on departure, then the old sky through the fade. */
   keepTrip(
     route: readonly RealmId[],
     stop: number,
-    phase: 'crossfade' | 'settled' = 'settled',
+    phase: TripStage = 'settled',
   ) {
-    const keep = stopArt(route, stop);
+    const keep = tripPictures(route, stop, phase);
     const neighbor =
-      phase === 'crossfade'
-        ? leavingPictures(route, stop - 1)
-        : stopArt(route, stop + 1);
+      phase === 'settled'
+        ? stopArt(route, stop + 1)
+        : leavingPictures(route, stop - 1);
     for (const path of neighbor) keep.add(path);
+    this.retireCells(keep);
+    for (const [path, claim] of this.claims) {
+      if (claim.shared || keep.has(path)) continue;
+      // A compressed offer can be finishing its run claim at the same time.
+      if (typeof phase === 'object' && !this.loaded.has(path)) continue;
+      this.claims.delete(path);
+      this.loaded.get(path)?.destroy(true);
+      this.loaded.delete(path);
+      this.waiting.delete(path);
+      this.files.release(claim);
+    }
+  }
+
+  private retireCells(keep: ReadonlySet<string>) {
     for (const [key, texture] of this.cells) {
       const path = texture.source.label;
       const claim = this.claims.get(path);
@@ -263,14 +265,6 @@ export class FuryArt {
         this.cells.delete(key);
         texture.destroy(false);
       }
-    }
-    for (const [path, claim] of this.claims) {
-      if (claim.shared || keep.has(path)) continue;
-      this.claims.delete(path);
-      this.loaded.get(path)?.destroy(true);
-      this.loaded.delete(path);
-      this.waiting.delete(path);
-      this.files.release(claim);
     }
   }
 
@@ -309,6 +303,16 @@ export class FuryArt {
     const texture = new Texture({ source: sheet.source, frame });
     this.cells.set(key, texture);
     return texture;
+  }
+
+  /** Untrimmed cell coordinates are also the joints of the stunt rigs. */
+  stuntProp(family: keyof typeof STUNT_SHEETS, index: number) {
+    return this.cell(STUNT_SHEETS[family], 288, 4, index);
+  }
+
+  /** The extra cast member in the last VHS premiere has a sheet of his own. */
+  gunner(index: number) {
+    return this.cell(GUNNER_SHEET, 288, 4, index);
   }
 
   /** The picture of a castable character. */
@@ -392,7 +396,7 @@ export class FuryArt {
     if (prop === 'orbital') return this.cutout('orbital', 8);
     if (prop !== 'clod' && prop !== 'corn' && prop !== 'link' && isEncore(prop))
       return this.cell('/arcade/encores.webp', 160, 3, ENCORES.indexOf(prop));
-    return this.cell('/arcade/stunts.webp', 160, 3, STUNTS[prop]);
+    return this.cell('/arcade/stunts.webp', 160, 3, STUNT_CELLS[prop]);
   }
 
   /** Releases every picture this run loaded, once its renderer is gone. */

@@ -66,6 +66,16 @@ const EXTRAS = [
   '/art/sprites/skeletal-hind-leg.webp',
 ];
 
+/** Fixed cell order of the ordinary stunts and their projectiles. */
+export const STUNT_CELLS = {
+  quake: 0,
+  dung: 1,
+  copter: 2,
+  clod: 3,
+  corn: 4,
+  link: 5,
+} as const;
+
 /** Four frames used by the detonation's fireball. */
 export const FALLOUT_SHEET = '/arcade/cast/fallout.webp';
 /** The six frames of the trophy above the finishing blow. */

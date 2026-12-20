@@ -90,7 +90,7 @@
 
 .fury-bindings {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
   overflow: hidden;
@@ -125,6 +125,12 @@
   --wheel: var(--ink);
 }
 
+.fury-bindings [data-move='POWER'] {
+  --pad: #84bbff;
+  --left: #2862df;
+  --wheel: var(--ink);
+}
+
 .fury-bindings [data-move='YEET'] {
   --pad: #3ed4c1;
   --right: #00aa99;
@@ -133,7 +139,7 @@
 
 .fury-bindings h3 {
   margin: 0;
-  font: 400 clamp(1.1rem, 5.1vw, 2.75rem) / 1.12 var(--display);
+  font: 400 clamp(1.1rem, 4.6vw, 2.25rem) / 1.12 var(--display);
   letter-spacing: 0.02em;
   color: #fff;
   -webkit-text-stroke: 0.14em var(--ink);
@@ -264,17 +270,24 @@
 }
 
 @media (aspect-ratio < 20/23) {
-  .fury-thumbs {
+  .fury-bindings {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .fury-bindings [data-move='YEET'] {
+    grid-area: 1 / 2;
   }
 
   .fury-thumbs h3 {
     font-size: min(8vw, 2rem);
   }
 
-  .fury-thumbs [data-move='SPECIAL'] {
-    grid-row: 2;
-    grid-column: span 2;
+  .fury-bindings li {
+    padding: 0.35rem 0 0.55rem;
+  }
+
+  .fury-keys {
+    padding: 0.2rem 0 0.35rem;
   }
 }
 
@@ -289,7 +302,6 @@
   }
 
   .fury-click {
-    flex-direction: column;
     font-size: 0.74rem;
   }
 

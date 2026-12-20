@@ -1,3 +1,4 @@
+import { bankedAttack } from '../specials/bank';
 import { Container, Graphics, Point, type PointData } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { SPECIAL_TICKS, specialReach } from '../../sim/combat/special';
@@ -21,7 +22,7 @@ class Interception extends Container {
 }
 
 function origin(show: Show, s: FuryState, ev: Kill, shot: PointData) {
-  const move = s.meter.special;
+  const move = bankedAttack(s);
   if (ev.cause === 'special' && move?.id === 'copter') {
     const t = (s.step - move.startTick) / SPECIAL_TICKS.copter;
     const tip = cuttingBlade(t, specialReach('copter', t), ev.side);

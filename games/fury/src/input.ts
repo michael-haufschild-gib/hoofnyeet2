@@ -1,5 +1,6 @@
 import type { ViewportInfo } from '../../../packages/core/src/index';
 import type {
+  ActionChords,
   ActionMap,
   ActionZone,
   PlatformInput,
@@ -7,6 +8,24 @@ import type {
 } from '../../../packages/platform/src/index';
 import { furyControls, type FuryButton } from './controls';
 import type { FuryAction } from './sim/def';
+import type { FootPad } from './sim/types/footwork';
+import { CHORD_TICKS } from './sim/footwork';
+import { STEP } from './sim/tuning';
+
+/** Two distinct overlapping downs count only when one thumb can reach each button. */
+export const FURY_CHORDS: ActionChords<FuryAction> = {
+  gapMs: STEP * CHORD_TICKS * 1000,
+  pairs: [
+    ['L', 'R', { key: 'R', held: 'L' }],
+    ['R', 'L', { key: 'L', held: 'R' }],
+    ['P', 'R', { key: 'R', held: 'P' }],
+    ['R', 'P', { key: 'P', held: 'R' }],
+    ['P', 'sDown', { key: 'S', held: 'P' }],
+    ['sDown', 'P', { key: 'P', held: 'S' }],
+  ],
+  release: [['sDown', 'sUp']],
+  cancel: 'cancel',
+};
 
 /** The left (0) or right (1) half of the screen, whichever way it is turned. */
 function half(side: 0 | 1) {
@@ -16,9 +35,9 @@ function half(side: 0 | 1) {
   };
 }
 
-function pad(action: FuryButton): ActionZone<FuryButton> {
+function pad(action: FuryButton): ActionZone<FuryAction> {
   return {
-    action,
+    action: action === 'S' ? 'sDown' : action,
     mousePrimary: true,
     rect(view) {
       const { x, y, w, h } = furyControls(view).pads[action];
@@ -30,10 +49,11 @@ function pad(action: FuryButton): ActionZone<FuryButton> {
 /**
  * Anywhere in the fight, left and right clicks kick their own sides and the
  * wheel button spends the special. Primary clicks also press drawn controls.
- * Shoulder buttons kick independently and the bottom face button fires SPECIAL.
+ * Shoulders kick, left trigger is POWER, bottom face is SPECIAL.
  * Fingers and pens can use the whole half-screen behind each kick button.
  */
 export const FURY_INPUT: ActionMap<FuryAction> = {
+  chords: FURY_CHORDS,
   keys: {
     KeyA: 'L',
     KeyF: 'L',
@@ -42,13 +62,16 @@ export const FURY_INPUT: ActionMap<FuryAction> = {
     KeyJ: 'R',
     KeyS: 'R',
     ArrowRight: 'R',
-    KeyW: 'S',
-    ArrowUp: 'S',
+    KeyW: 'sDown',
+    ArrowUp: 'sDown',
+    KeyE: 'P',
+    ArrowDown: 'P',
   },
-  pad: { 0: 'S', 4: 'L', 5: 'R' },
-  mouse: { 0: 'L', 1: 'S', 2: 'R' },
+  pad: { 0: 'sDown', 4: 'L', 5: 'R', 6: 'P' },
+  mouse: { 0: 'L', 1: 'sDown', 2: 'R' },
   zones: [
     pad('S'),
+    pad('P'),
     pad('L'),
     pad('R'),
     { action: 'L', rect: half(0) },
@@ -87,7 +110,53 @@ function choose(scope: HTMLElement, pressed: number) {
   } else if (pressed & CONFIRM) visible[Math.max(index, 0)]?.click();
 }
 
-function menu(scope: HTMLElement, pressed: number, dialog?: HTMLDialogElement) {
+type PadStroke = (key: FootPad, phase: 'down' | 'up') => void;
+const drills = new WeakMap<HTMLDialogElement, PadStroke>();
+const bindings = Object.entries(FURY_INPUT.pad ?? {}).flatMap(
+  ([index, action]) => {
+    const key = action === 'sDown' ? 'S' : action;
+    if (key !== 'L' && key !== 'R' && key !== 'P' && key !== 'S') return [];
+    return [{ mask: 1 << Number(index), key }];
+  },
+);
+const playMask = bindings.reduce((mask, button) => mask | button.mask, 0);
+
+/** Only the top rehearsal takes gameplay edges. The page continues polling a single controller map. */
+export function bindPracticePad(dialog: HTMLDialogElement, send: PadStroke) {
+  drills.set(dialog, send);
+  return () => {
+    if (drills.get(dialog) === send) drills.delete(dialog);
+  };
+}
+
+function stroke(send: PadStroke, bits: number, phase: 'down' | 'up') {
+  for (const { key, mask } of bindings) if (bits & mask) send(key, phase);
+}
+
+function drill(dialog: HTMLDialogElement, pressed: number, held: number) {
+  const send = drills.get(dialog);
+  if (!send) return false;
+  stroke(send, ~held, 'up');
+  const tapped = pressed & playMask;
+  if (!tapped) return false;
+  const action = (tapped & ~CONFIRM) !== 0;
+  if (dialog.querySelector('button.fury-retry-move')) return action;
+  const special = dialog.querySelector<HTMLButtonElement>(
+    'button[data-kick="S"]',
+  );
+  if (!special || (!action && dialog.ownerDocument.activeElement !== special))
+    return false;
+  special.focus({ preventScroll: true });
+  stroke(send, tapped, 'down');
+  return true;
+}
+
+function menu(
+  scope: HTMLElement,
+  pressed: number,
+  held: number,
+  dialog?: HTMLDialogElement,
+) {
   if (pressed & START) {
     if (dialog?.classList.contains('fury-paused'))
       dialog.querySelector<HTMLButtonElement>('button.fury-play')?.click();
@@ -100,18 +169,19 @@ function menu(scope: HTMLElement, pressed: number, dialog?: HTMLDialogElement) {
     back?.click();
     return;
   }
+  if (dialog && drill(dialog, pressed, held)) return;
   if (pressed & (CONFIRM | PREVIOUS | NEXT)) choose(dialog ?? scope, pressed);
 }
 
-function routePad(root: HTMLElement, pressed: number) {
+function routePad(root: HTMLElement, pressed: number, held: number) {
   if (!root.isConnected || !ownsPad(root)) return true;
-  if (root.dataset.kilnPad === undefined) root.dataset.kilnPad = '';
+  if (pressed && root.dataset.kilnPad === undefined) root.dataset.kilnPad = '';
   const dialogs = root.querySelectorAll<HTMLDialogElement>('dialog[open]');
   const top = dialogs[dialogs.length - 1];
   const pause = top
     ? null
     : root.querySelector<HTMLButtonElement>('button.fury-pause');
-  if (!pause) menu(root, pressed, top);
+  if (!pause) menu(root, pressed, held, top);
   else if (pressed & START) pause.click();
   else return false;
   return true;
@@ -130,7 +200,7 @@ export function wireFuryPad(input: PlatformInput, root: HTMLElement | null) {
   const offGesture = input.onGesture((kind) => {
     if (kind === 'keydown' || kind === 'pointerdown') clear();
   });
-  const offPad = input.onPad((pressed) => routePad(root, pressed));
+  const offPad = input.onPad((pressed, held) => routePad(root, pressed, held));
   return () => {
     offPad();
     offGesture();

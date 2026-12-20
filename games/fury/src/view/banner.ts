@@ -1,3 +1,4 @@
+import { bankedAttack } from './specials/bank';
 import { FORECAST } from '../sim/types/special';
 import { SPECIAL_TICKS } from '../sim/combat/special';
 import { retryNumber } from '../sim/retry';
@@ -144,7 +145,7 @@ export class Banner {
   private advance(s: FuryState, dt: number) {
     if (this.age < this.span && !this.card?.minor) return;
     // Let the chicken leave before the next bill. A late combo call would be stale.
-    if (s.phase === 'wave' && s.meter.special?.id === 'orbital') {
+    if (s.phase === 'wave' && bankedAttack(s)?.id === 'orbital') {
       this.age = this.span;
       return;
     }
@@ -200,7 +201,7 @@ export class Banner {
   room(s: FuryState): HitLabelRoom {
     if (this.introducing) return 'hidden';
     if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
-    if (s.meter.special?.id === 'orbital') return 'orbital';
+    if (bankedAttack(s)?.id === 'orbital') return 'orbital';
     if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
     return this.speaking ? 'below' : 'wave';
   }

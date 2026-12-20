@@ -89,6 +89,7 @@ function onBowled(show: Show, s: FuryState, ev: Of<'bowled'>) {
 function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   // The blade cuts straight through a fresh round. A bounce here would play the hit twice.
   if (
+    !ev.footwork &&
     ev.kind === 'shot' &&
     ev.source === 'special' &&
     ev.grade === 'good' &&
@@ -97,7 +98,7 @@ function onHit(show: Show, s: FuryState, ev: Of<'hit'>) {
     return;
   show.cast.contact(show.pony, s, ev);
   // The projectile has its own contact burst. One grade belongs on the shoe.
-  if (ev.returned !== undefined) return;
+  if (ev.returned !== undefined || ev.footwork) return;
   const perfect = ev.grade === 'perfect';
   if (ev.kind === 'pinata') {
     show.stage.shake(perfect ? 0.16 : 0.1);

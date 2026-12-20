@@ -1,0 +1,63 @@
+import { Texture, type Container } from 'pixi.js';
+import { LOAD_POLICY } from '../../../../../packages/assets/src/index';
+import { realmAt, type RealmId } from '../../sim/content/realms';
+import { railStrip, tracksideCast, tracksideFiles } from '../arena/supporters';
+import { actorPath, stopArt } from './program';
+
+/** The road carries the previous audience until the new destination comes into view. */
+export type TripStage = 'crossfade' | 'settled' | { departing: Container };
+
+type Crossing = {
+  sky: string;
+  signal: AbortSignal;
+};
+
+/** Hold each slot through registration. A crossing gives its first slot to the incoming sky.
+ * Oversize stunt sheets take at most three slots alongside the rest of the opening. */
+export async function bookSheets(
+  paths: readonly string[],
+  load: (path: string) => Promise<unknown>,
+  crossing?: Crossing,
+) {
+  const sky = crossing?.sky;
+  if (sky) await load(sky);
+  let next = 0;
+  const worker = async () => {
+    while (next < paths.length && !crossing?.signal.aborted) {
+      const path = paths[next++];
+      if (path && path !== sky) await load(path);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: crossing ? LOAD_POLICY.parallel : 3 }, worker),
+  );
+}
+
+// Hidden sprites can return on resize, and a borrowed cell keeps its whole page alive.
+function onStage(view: Container, keep: Set<string>) {
+  if (
+    'texture' in view &&
+    view.texture instanceof Texture &&
+    !view.texture.destroyed
+  )
+    keep.add(view.texture.source.label);
+  for (const child of view.children) onStage(child, keep);
+}
+
+/** Only the spectators can still walk on during the ride. Already staged props
+ * and bodies can finish their animation without keeping the full cast. */
+export function tripPictures(
+  route: readonly RealmId[],
+  stop: number,
+  stage: TripStage,
+) {
+  const keep = stopArt(route, stop);
+  if (typeof stage === 'object') {
+    const id = realmAt(route, stop - 1).id;
+    keep.add(railStrip(id).page);
+    for (const path of tracksideFiles(id)) keep.add(path);
+    for (const actor of tracksideCast(id)) keep.add(actorPath(actor));
+    onStage(stage.departing, keep);
+  }
+  return keep;
+}

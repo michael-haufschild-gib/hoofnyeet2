@@ -1,3 +1,4 @@
+import { bankedAttack } from '../specials/bank';
 import { Container, Matrix, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import {
@@ -192,7 +193,7 @@ export class HatTower {
 
 /** The blast folds the crown down behind the ears until the satellite is on its way out. @hot */
 function underLaser(s: FuryState) {
-  const special = s.meter.special;
+  const special = bankedAttack(s);
   if (special?.id !== 'orbital') return 0;
   const dt = s.step - special.startTick;
   return (

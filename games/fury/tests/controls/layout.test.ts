@@ -38,10 +38,10 @@ const WIDE = [
   screen(2560, 1080),
 ];
 
-void test('portrait keeps the existing play area and gives the entire bottom row to Special', () => {
+void test('portrait keeps the existing play area and pairs Power and Special below the kicks with the same thumb centres', () => {
   for (const view of PHONES) {
     const {
-      pads: { L, S, R },
+      pads: { L, P, S, R },
       play,
       portrait,
     } = furyControls(view);
@@ -49,8 +49,12 @@ void test('portrait keeps the existing play area and gives the entire bottom row
     assert.equal(play, Math.round(0.7 * view.height));
     assert.ok(L.y >= play);
     assert.equal(L.y, R.y);
-    assert.equal(L.x, S.x);
-    assert.equal(S.w, R.x + R.w - L.x);
+    assert.equal(L.x, P.x);
+    assert.equal(R.x, S.x);
+    assert.equal(P.w, L.w);
+    assert.equal(S.w, R.w);
+    assert.equal(P.y, S.y);
+    assert.ok(P.x + P.w < S.x);
     assert.ok(S.y > L.y + L.h);
     assert.ok(L.h >= S.h);
   }
@@ -64,14 +68,15 @@ void test('the touch pads keep one row at exactly 20:23 and stack one pixel tall
     assert.equal(S.y, R.y);
     const taller = furyControls(screen(width, height + 1)).pads;
     assert.ok(taller.S.y > taller.L.y + taller.L.h);
-    assert.equal(taller.S.w, taller.R.x + taller.R.w - taller.L.x);
+    assert.equal(taller.S.w, taller.R.w);
+    assert.equal(taller.P.x, taller.L.x);
   }
 });
 
-void test('wide screens put Hoof and Yeet beside the safe edges and center Special between them', () => {
+void test('wide screens put Hoof and Yeet beside the safe edges with Power and Special beside their own thumb', () => {
   for (const view of WIDE) {
     const {
-      pads: { L, S, R },
+      pads: { L, P, S, R },
       play,
       portrait,
     } = furyControls(view);
@@ -79,11 +84,16 @@ void test('wide screens put Hoof and Yeet beside the safe edges and center Speci
     assert.equal(play, view.height);
     assert.equal(L.y, S.y);
     assert.equal(L.y, R.y);
-    assert.ok(L.x + L.w < S.x);
+    assert.ok(L.x + L.w < P.x);
+    assert.ok(P.x + P.w < S.x);
+    assert.equal(P.y, L.y);
+    assert.equal(P.w, S.w);
+    assert.ok(P.x - L.x - L.w < 17);
+    assert.ok(R.x - S.x - S.w < 17);
     assert.ok(S.x + S.w < R.x);
     assert.ok(L.x - view.safe.left <= 16);
     assert.ok(Math.abs(view.width - R.x - R.w - L.x) < 0.01);
-    assert.ok(Math.abs(S.x + S.w / 2 - view.width / 2) < 0.01);
+    assert.ok(Math.abs(S.x + S.w + P.x - view.width) < 0.01);
   }
 });
 
@@ -91,9 +101,11 @@ void test('every drawn pad keeps a 44 px thumb target outside phone insets at an
   for (const view of PHONES.concat(WIDE)) {
     const controls = furyControls(view);
     assert.deepEqual(controls, furyControls({ ...view, dpr: 1 }));
-    for (const action of ['L', 'R', 'S'] as const) {
+    for (const action of ['L', 'R', 'P', 'S'] as const) {
       const { x, y, w, h } = controls.pads[action];
-      const zone = FURY_INPUT.zones?.find((z) => z.action === action);
+      const zone = FURY_INPUT.zones?.find(
+        (z) => z.action === (action === 'S' ? 'sDown' : action),
+      );
       assert.equal(zone?.mousePrimary, true);
       assert.deepEqual(zone?.rect(view), [x, y, w, h]);
       assert.ok(x >= view.safe.left && y >= view.safe.top);

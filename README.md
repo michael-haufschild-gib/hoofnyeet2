@@ -1,6 +1,6 @@
 # Hoof & Yeet: Hind Legs of Fury
 
-A three-button rhythm brawler for the browser. Smash both lanes of livestock to bits. Die and go again from the same level, perks intact.
+A four-button rhythm brawler for the browser. Smash both lanes of livestock to bits. Die and try the same level again, perks intact. The world comes back first. After a three-second countdown, kick on **GO**.
 
 Coding agents: read `AGENTS.md` first.
 
@@ -15,14 +15,16 @@ pnpm dev
 
 `pnpm dev` serves through [Portless](https://github.com/vercel-labs/portless). Run `pnpm exec portless get hoofnyeet2` to see the URL again. Progress stays in this browser on this origin.
 
-| Action  | Keyboard     | Mouse           | Touch      |
-| ------- | ------------ | --------------- | ---------- |
-| HOOF    | ←, A or F    | Left button     | Left half  |
-| SPECIAL | ↑ or W       | Press the wheel | Gold key   |
-| YEET    | →, S, D or J | Right button    | Right half |
+| Action  | Keyboard     | Mouse           | Controller     | Touch      |
+| ------- | ------------ | --------------- | -------------- | ---------- |
+| HOOF    | ←, A or F    | Left button     | Left shoulder  | Left half  |
+| POWER   | ↓ or E       | Click POWER     | Left trigger   | Blue key   |
+| SPECIAL | ↑ or W       | Press the wheel | Bottom face    | Gold key   |
+| YEET    | →, S, D or J | Right button    | Right shoulder | Right half |
 
-Click a drawn key to press it. On portrait phones, SPECIAL fills the bottom row under both kicks.
+Click any drawn key to press it. On portrait phones the two kicks sit above POWER and SPECIAL. In landscape and on desktop, HOOF and POWER sit on the left, SPECIAL and YEET on the right.
 
+- **POWER** lets you play [50 power moves](docs/fury-moves.md). Start with four steady taps of **HOOF → HOOF → POWER → SPECIAL**. No gold charge needed. Open **Moves** from the title screen or Pause to watch, slow down and practise the command. Pressing POWER and SPECIAL together never spends the gold charge.
 - **SPECIAL** turns gold as soon as 20 kicks land. Each connected kick fills one quarter of a tooth. Time and misses leave the charge alone. It draws from unlocked moves at random between debuts. No back-to-back repeats. A clean miss keeps the move banked. It lights back up when a target arrives or another kick lands. Buttercup is invincible during the move and for one second after.
 - **RAGE** fills on PERFECT kicks, tricks and chain kills. A broken combo costs no Rage. A full bar starts Rampage automatically. Fill it on the winning blow and you get all nine seconds next round.
 - **AUTO** fires the weapon named in the orange bar on your next kick once full. Continue and Again keep your charge and any loaded weapon.

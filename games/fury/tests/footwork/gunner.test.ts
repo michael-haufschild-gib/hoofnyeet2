@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import { STEP } from '../../src/sim/tuning';
+import { commandShow } from '../../src/sim/types/command';
+import { GunnerShow } from '../../src/view/footwork/gunner';
+import { actorPath } from '../../src/view/players/program';
+import { theatre } from '../support/theatre';
+
+const score = commandShow('LLXRR.RX');
+async function matinee(t: TestContext) {
+  const art = theatre(t, 1152, 864);
+  await art.load('/arcade/cast/gunner.webp');
+  await art.load(actorPath('sheep'));
+  const show = new GunnerShow(art);
+  t.after(() => show.dispose());
+  const draw = (tick: number, w = 390, h = 531) => show.draw(tick * STEP, w, h);
+  const find = (label: string) => {
+    const part = show.view.getChildByLabel(label, true);
+    if (!part) assert.fail('missing ' + label);
+    return part;
+  };
+  const seen = (label: string) =>
+    show.view.getChildrenByLabel(label, true).filter((x) => x.visible);
+  return { show, draw, find, seen, art };
+}
+
+void test('six rehearsed shots recoil on the actual strike ticks and the last three fire upside down', async (t) => {
+  const { show, draw, find, seen } = await matinee(t);
+  show.start(-1, true);
+  assert.deepEqual(
+    score.strikes.map((z) => z.tick),
+    [54, 70, 86, 159, 175, 191],
+  );
+  for (const [i, blow] of score.strikes.entries()) {
+    draw(blow.tick - 1);
+    assert.equal(seen('muzzle flash').length, 0);
+    const gun = find('machine gun');
+    const hand = gun.x;
+    draw(blow.tick);
+    assert.equal(seen('muzzle flash').length, 1);
+    const [impact] = seen('bullet impact');
+    if (!impact) assert.fail('no practice impact');
+    assert.equal(impact.x < 195, i < 3);
+    assert.equal(Math.cos(find('belt rider').rotation) < 0, i >= 3);
+    draw(blow.tick + 2);
+    assert.ok(gun.x < hand - 8);
+  }
+  assert.equal(draw(254), false);
+  assert.equal(show.view.visible, false);
+});
+
+void test('a single late live contact leaves the other five lanes empty and strikes the exact supplied point', async (t) => {
+  const { show, draw, seen, art } = await matinee(t);
+  show.start(1);
+  draw(86);
+  assert.equal(seen('practice sheep').length, 0);
+  assert.equal(seen('bullet impact').length, 0);
+  show.hit(45, 309, 76, art.actor('sheep'), 4);
+  draw(175);
+  const marks = seen('bullet impact');
+  assert.deepEqual(
+    marks.map((p) => [p.x, p.y]),
+    [[45, 309]],
+  );
+  draw(191);
+  assert.equal(seen('bullet impact').length, 0);
+  show.start(-1);
+  draw(175);
+  assert.equal(seen('bullet impact').length, 0);
+});
+
+void test('the moving barrel sends each hit from its own muzzle to the exact practice victim above Buttercup', async (t) => {
+  const { show, draw, seen, find } = await matinee(t);
+  const width = 848,
+    height = 436;
+  show.start(1, true);
+  for (const blow of score.strikes) {
+    draw(blow.tick, width, height);
+    const gun = find('machine gun');
+    const [line] = seen('bullet tracer');
+    const [flash] = seen('muzzle flash');
+    const [impact] = seen('bullet impact');
+    if (!line || !flash || !impact) assert.fail('missing practice trajectory');
+    const exit = show.view.toLocal({ x: 205, y: 0 }, gun);
+    const point = show.view.toLocal({ x: 1, y: 0 }, line);
+    assert.ok(Math.hypot(exit.x - flash.x, exit.y - flash.y) < 0.001);
+    assert.ok(Math.hypot(exit.x - line.x, exit.y - line.y) < 0.001);
+    assert.ok(Math.hypot(impact.x - point.x, impact.y - point.y) < 0.001);
+    const eye = width * 0.5 + (47 * height) / 470;
+    const y =
+      exit.y + ((eye - exit.x) * (point.y - exit.y)) / (point.x - exit.x);
+    assert.ok(y < height * 0.76 - (127 * height) / 470);
+    const bore = show.view.toLocal(impact.position, show.view);
+    const aligned = gun.toLocal(bore, show.view);
+    assert.ok(Math.abs(aligned.y) < 0.01);
+  }
+});
+
+void test('the hock catches exactly as the feed goes taut and the chain repeats after skipped frames or a resize', async (t) => {
+  const { show, draw, seen, find } = await matinee(t);
+  const held = () =>
+    [...seen('spent casing'), ...seen('sling cartridge')].map((s) => [
+      s.x,
+      s.y,
+      s.rotation,
+    ]);
+  show.start(-1, true);
+  draw(120);
+  const hook = find('hoof clasp');
+  assert.equal(hook.x, 195 + (34 * 390) / 580);
+  assert.equal(hook.y, 531 * 0.83 - (47 * 390) / 580);
+  for (const strike of [159, 175, 191]) {
+    draw(strike);
+    assert.equal(hook.x, 195 + (34 * 390) / 580);
+    assert.equal(hook.y, 531 * 0.83 - (47 * 390) / 580);
+  }
+  const before = held();
+  draw(191, 1024, 488);
+  draw(191);
+  assert.deepEqual(held(), before);
+  show.start(-1, true);
+  draw(191);
+  assert.deepEqual(held(), before);
+  draw(218);
+  assert.ok(hook.x < 120);
+});
+
+void test('a braced boot stays planted throughout three recoils before the rider is lifted', async (t) => {
+  const { show, draw, seen } = await matinee(t);
+  show.start(1, true);
+  for (const tick of [43, 54, 56, 70, 86, 97]) {
+    draw(tick, 760, 488);
+    const boot = seen('combat boot')[1];
+    if (!boot) assert.fail('missing near foot');
+    const print = show.view.toLocal({ x: 83, y: 225 }, boot);
+    assert.ok(Math.abs(print.y - 488 * 0.76) < 6);
+  }
+});
+
+void test('two hands stay at the trigger and foregrip during the entire airborne turnover', async (t) => {
+  const { show, draw, seen, find } = await matinee(t);
+  show.start(-1, true);
+  for (const tick of [37, 54, 98, 115, 126, 138, 153, 159, 175, 191, 207]) {
+    draw(tick, 848, 436);
+    const gun = find('machine gun');
+    const [guard, trigger] = seen('gun hand');
+    if (!trigger || !guard) assert.fail('missing glove');
+    const grasp = gun.toLocal({ x: 180, y: 0 }, guard);
+    const fire = gun.toLocal({ x: 180, y: 0 }, trigger);
+    assert.ok(Math.hypot(grasp.x - 141, grasp.y - 42) < 0.001);
+    assert.ok(Math.hypot(fire.x - 10, fire.y - 26) < 0.001);
+    assert.equal(seen('action face').length, 1);
+  }
+});
+
+void test('a final unpictured live contact is preserved when frames skip straight to inversion', async (t) => {
+  const { show, draw, seen } = await matinee(t);
+  show.start(-1);
+  show.hit(340, 387, 54, undefined, 5);
+  draw(190);
+  assert.equal(seen('bullet impact').length, 0);
+  draw(192);
+  assert.deepEqual(
+    seen('bullet impact').map((s) => [s.x, s.y]),
+    [[340, 387]],
+  );
+  assert.equal(seen('spent casing').length, 3);
+  assert.equal(seen('contact echo').length, 0);
+  show.start(1, true);
+  draw(44);
+  assert.equal(seen('practice sheep').length, 3);
+  assert.equal(seen('spent casing').length, 0);
+});

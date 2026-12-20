@@ -15,6 +15,7 @@ import { PONY, PONY_BODY_Y, PONY_FRAMES } from '../rigs/pony';
 import { ponyGround } from '../rigs/pony-ground';
 import { ponyPoseLayer, type PonyPoseInput } from '../rigs/pony-layer';
 import { rampage } from '../sim/combat/slay';
+import type { FootMark } from '../sim/types/footwork';
 import { STEP } from '../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
@@ -177,6 +178,11 @@ export class PonyView {
     return this.pose.world[this.body + 5] ?? PONY_BODY_Y;
   }
 
+  /** Give the stage its rehearsal clock. A null mark hands the pony back to the bags. */
+  perform(mark: FootMark | null, age: number) {
+    this.moves.attacks.command.perform(mark, age);
+  }
+
   /** Preserve contact in the opposite lane. Return true on the first buck of a twerk. */
   kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
     this.marks[ev.side].interrupt(s.time);
@@ -295,7 +301,7 @@ export class PonyView {
   /** Only the dance needs a procedural kick. Every real punch has its own track. */
   private input(s: FuryState, time: number, jig: Jig): PonyPoseInput {
     const pop = Math.max(0, Math.min(1, this.flare) - 0.5) * 0.24;
-    const expressive = s.meter.special !== undefined;
+    const expressive = !!s.meter.special || this.moves.attacks.command.active;
     return {
       time,
       kick: jig,
@@ -325,9 +331,10 @@ export class PonyView {
     this.jump.pose(s, this.pose, this.facing);
     this.portrait.take.stage(s, this.pose, time);
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift });
+    this.moves.attacks.command.grip(this.pose, this.facing);
     this.solve(
       this.pose,
-      s.meter.special?.id === 'quake' && s.meter.detonationTick === undefined,
+      this.moves.attacks.seated && s.meter.detonationTick === undefined,
     );
     this.plant(time - winningDelay(s));
     this.drawn.apply(this.pose);
@@ -368,8 +375,9 @@ export class PonyView {
   }
 
   private turn(s: FuryState, time: number, jig: Jig, press: Side | null) {
+    const lead = this.moves.attacks.command.lead(s, press);
     if (s.phase === 'travel') this.facing = 1;
-    else if (press !== null) this.facing = press === 1 ? -1 : 1;
+    else if (lead !== null) this.facing = lead === 1 ? -1 : 1;
     else this.facing = jig?.facing ?? this.portrait.take.watch(s, time);
     this.view.scale.x = this.facing;
   }

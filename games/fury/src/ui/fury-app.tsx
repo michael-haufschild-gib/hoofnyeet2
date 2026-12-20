@@ -174,6 +174,7 @@ async function begin(
     run,
     replacing: plan.replacing,
     picture: art.prints.get,
+    kit,
     onward: (state, mark) => prepareTrip(art, audio, state, mark),
   };
   show({ kind: 'run', plan, match, ticket });
@@ -256,7 +257,8 @@ function FuryPage({ host }: { host: Host }) {
         ) : (
           <FuryTitle
             save={save}
-            platform={host.platform}
+            host={host}
+            audio={audio}
             problem={problem}
             playback={playback}
             onSelect={select}

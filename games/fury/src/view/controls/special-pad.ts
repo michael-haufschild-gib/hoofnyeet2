@@ -12,6 +12,7 @@ import {
 } from '../../sim/types/special';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { bankedAttack } from '../specials/bank';
 import type { Layout } from '../stage';
 import { ringLettering } from './print';
 import { Dentures } from './dentures';
@@ -27,7 +28,7 @@ const COLORS = {
 type State = keyof typeof COLORS;
 
 function keyState(s: FuryState, amount: number): State {
-  if (s.meter.special) return 'firing';
+  if (bankedAttack(s)) return 'firing';
   if (amount < SPECIAL_COST) return 'charging';
   return specialReady(s) ? 'ready' : 'saved';
 }
@@ -90,7 +91,7 @@ export class SpecialPad {
 
   /** A spent move stays on the pad until its last hit lands. */
   update(s: FuryState, layout: Layout, dt: number, pending = false) {
-    const current = s.meter.special;
+    const current = bankedAttack(s);
     const move = current?.id ?? this.preview(s);
     const amount = specialCharge(s);
     const state = keyState(s, amount);
@@ -173,7 +174,7 @@ export class SpecialPad {
 
   private subtitle(id: SpecialId, width: number, h: number) {
     const titled = this.state !== 'charging';
-    const roomy = width > h * 2.4 && h >= 55;
+    const roomy = width >= 78;
     this.caption.text = this.note(id, roomy);
     this.caption.tint = titled ? 0xffffff : 0xffe387;
     return titled
@@ -183,7 +184,7 @@ export class SpecialPad {
 
   /** Move the grin under the icon before a long name shrinks below 13px. */
   private tuck(width: number, digits: number) {
-    if (this.state === 'charging') return false;
+    if (this.state === 'charging') return width >= 78 && width < 143;
     const copy = this.caption.bounds;
     return width < 117 || digits * copy.height < 13 * copy.width;
   }
@@ -196,18 +197,16 @@ export class SpecialPad {
     digits: number,
     tucked: boolean,
   ) {
-    const offset = this.charge(layout, side, center, width, digits, tucked);
+    const gap = this.charge(layout, side, center, width, digits, tucked);
     const full = width * 0.96;
+    const offset = tucked ? width * 0.045 : gap;
+    const slot = tucked ? full - 2 * offset : digits;
     this.opening = null;
-    if (!tucked && this.state === 'firing') {
-      this.opening = { center, offset, digits, full };
+    if (this.state === 'firing') {
+      this.opening = { center, offset, digits: slot, full };
       return;
     }
-    this.print(
-      layout,
-      tucked ? center : center - offset,
-      tucked ? full : digits,
-    );
+    this.print(layout, center - offset, slot);
   }
 
   /** Let the stencil grow into the space left by the departing molars. */

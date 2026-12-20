@@ -1,0 +1,291 @@
+import { planCue } from '../../../packages/audio/src/index';
+import { stream, type Scope } from '../../../packages/core/src/index';
+import type { Host } from '../../../packages/host/src/index';
+import type { RenderHost } from '../../../packages/render/src/index';
+import type { FuryAudio } from './audio/audio';
+import { FURY_CUES } from './audio/cues';
+import { FOOTWORK_SOUNDS, startFootworkSound } from './audio/footwork';
+import type { AudioId } from './audio/ids';
+import type { FootCode, FootPress, FootMark } from './sim/types/footwork';
+import type { Side } from './sim/types/types';
+import { FuryArt } from './view/art';
+import { PRACTICE_PICTURES, type PracticeRig } from './view/footwork/drill';
+import { prepareStuntPictures } from './view/footwork/pictures';
+import { PracticeStage, type PracticeWindow } from './view/footwork/room';
+
+/** The normal impact, swing and paid cues, even when the mixer is muted. */
+export const PRACTICE_SOUNDS: readonly AudioId[] = [
+  ...new Set<AudioId>(['kick', 'plush-swing', ...FOOTWORK_SOUNDS]),
+];
+
+type Page = Pick<Host, 'platform' | 'render' | 'audio'>;
+type Playback = {
+  mark: FootMark;
+  started: number;
+  stop: () => void;
+  done: () => void;
+};
+
+function drawable(render: Host['render']): render is RenderHost {
+  return 'stage' in render && 'trackPicture' in render;
+}
+
+/** Only the open Moves book can retain a completed title set between drills. */
+export class PracticePictures {
+  private page?: Page;
+  private spare?: FuryArt;
+
+  /** No picture claims until the first successful return from the practice floor. */
+  watch(page: Page) {
+    this.page = page;
+    const scope = page.render.scope('page').child('moves');
+    const clear = () => this.take()?.dispose();
+    scope.onDispose(() => {
+      this.page = undefined;
+      clear();
+    });
+    scope.onDispose(page.render.on('lost', clear));
+    scope.onDispose(
+      page.platform.lifecycle.on((event) => {
+        if (event === 'hidden' || event === 'pagehide') clear();
+      }),
+    );
+    return () => scope.dispose();
+  }
+
+  /** A running room owns the set outright, including during context recovery. */
+  take() {
+    const art = this.spare;
+    this.spare = undefined;
+    return art;
+  }
+
+  /** Refuse a late return if the book or the page has already closed. */
+  keep(art: FuryArt) {
+    if (
+      this.spare ||
+      this.page?.render.state !== 'ready' ||
+      this.page.platform.lifecycle.visibility !== 'visible'
+    )
+      return false;
+    this.spare = art;
+    return true;
+  }
+}
+
+/** The one page canvas, temporarily dressed for rehearsal. A paused fight keeps all its own assets. */
+export class PracticeRoom {
+  private readonly scope: Scope;
+  private readonly host: Page;
+  private readonly render: RenderHost;
+  private readonly audio: FuryAudio;
+  private readonly art: FuryArt;
+  private readonly title: boolean;
+  private readonly book?: PracticePictures;
+  private readonly detach?: () => void;
+  private readonly scene = new PracticeStage();
+  private sequence = 0;
+  private playing: Playback | null = null;
+  private bounds: PracticeWindow | null = null;
+  private last = 0;
+  private rest = 0;
+  private standing = false;
+  private foreground = true;
+  private stopFrame?: () => void;
+
+  constructor(
+    host: Page,
+    audio: FuryAudio,
+    borrow: FuryArt | null,
+    book?: PracticePictures,
+  ) {
+    const { render } = host;
+    if (!drawable(render)) throw new Error('Practice canvas unavailable');
+    this.host = host;
+    this.render = render;
+    this.audio = audio;
+    this.title = borrow === null;
+    this.scope = render.scope(this.title ? 'page' : 'level').child('practice');
+    this.book = this.title ? book : undefined;
+    this.art =
+      borrow ??
+      this.book?.take() ??
+      new FuryArt(
+        audio.files,
+        host.platform.deviceClass === 'mobile'
+          ? render.uploads.stageOpening
+          : render.trackPicture.bind(render),
+      );
+    if (this.title)
+      this.detach = this.scope.onDispose(() => this.art.dispose());
+    this.scope.onDispose(() => this.close());
+  }
+
+  /** No network from a paused field. An interrupted title never attaches a half-built set. */
+  async open() {
+    const { scope, render, art, host } = this;
+    if (this.title)
+      await Promise.all([
+        this.audio.load(PRACTICE_SOUNDS),
+        prepareStuntPictures(PRACTICE_PICTURES, (path) => art.load(path)),
+      ]);
+    if (scope.disposed) return false;
+    if (!PRACTICE_PICTURES.every((path) => art.ready(path)))
+      throw new Error('Practice pictures unavailable');
+    if (
+      host.audio.device.state !== 'closed' &&
+      !PRACTICE_SOUNDS.every((id) => host.audio.sounds.buffer(id))
+    )
+      throw new Error('Practice sound unavailable');
+    this.scene.mount(art, render);
+    this.last = host.platform.frames.now();
+    scope.onDispose(
+      host.platform.lifecycle.on((event) => {
+        this.foreground =
+          event !== 'blur' && event !== 'hidden' && event !== 'pagehide';
+        if (this.foreground) this.wake();
+        else this.interrupt();
+      }),
+    );
+    scope.onDispose(render.on('lost', () => this.interrupt()));
+    return true;
+  }
+
+  /** Measure the opening between the actual DOM controls after layout or rotation. */
+  place(bounds: PracticeWindow) {
+    if (this.scope.disposed) return;
+    const size = this.host.platform.viewport.get();
+    if (this.title) this.render.resize(size);
+    this.bounds = bounds;
+    this.scene.resize(size.width, size.height);
+    this.draw(this.host.platform.frames.now());
+  }
+
+  /** Keep Buttercup in motion while a player reads the score between takes. */
+  rehearse() {
+    if (this.scope.disposed || this.host.platform.caps.motion === 'reduced')
+      return undefined;
+    this.standing = true;
+    this.wake();
+    return () => {
+      this.standing = false;
+      if (!this.playing) this.stop();
+    };
+  }
+
+  private wake() {
+    if (
+      this.standing &&
+      this.foreground &&
+      this.host.platform.lifecycle.visibility === 'visible' &&
+      this.render.state === 'ready'
+    )
+      this.animate();
+  }
+
+  /** Fire a real, already-loaded recording and the corresponding independent leg. */
+  press(key: FootPress['key']) {
+    if (this.scope.disposed || this.playing || !this.scene.rig) return;
+    const ms = this.host.platform.frames.now();
+    const kick = key === 'L' || key === 'R';
+    this.sound(this.scene.rig, !kick, ms);
+    if (!kick) return;
+    this.scene.rig.hit(key === 'L' ? -1 : 1, ms / 1000);
+    this.rest = ms + 1150;
+    this.animate();
+  }
+
+  /** Called only for a confirmed receipt or its Replay. The same act gets the whole opening. */
+  perform(code: FootCode, side: Side, done: () => void) {
+    if (!this.scene.show || !this.scene.rig || this.scope.disposed) return;
+    this.stop();
+    const started = this.host.platform.frames.now();
+    const mark = { code, side };
+    this.scene.show.start(mark.code, mark.side, true);
+    this.playing = {
+      mark,
+      started,
+      done,
+      stop: startFootworkSound(this.audio, code, side),
+    };
+    this.draw(started);
+    this.animate();
+  }
+
+  /** Stop this performance, leaving every run voice and the title loop with their original owners. */
+  stop() {
+    if (this.playing) {
+      this.playing.stop();
+      this.scene.show?.stop();
+    }
+    this.playing = null;
+    this.stopFrame?.();
+    this.stopFrame = undefined;
+  }
+
+  private interrupt() {
+    const ended = this.playing?.done;
+    this.stop();
+    ended?.();
+  }
+
+  private animate() {
+    this.stopFrame ??= this.host.platform.frames.onFrame((ms) => {
+      if (this.scope.disposed) return;
+      const resting = !this.playing && ms >= this.rest;
+      // A quiet rehearsal needs only twenty poses per second. Live kicks always get the next frame.
+      if (resting && this.standing && ms - this.last < 49.9) return;
+      this.draw(ms);
+      if (resting && !this.standing) this.stop();
+    });
+  }
+
+  /** Plan the original recorded hit through the same cue table and mixer limits. */
+  private sound(rig: PracticeRig, special: boolean, time: number) {
+    const engine = this.host.audio;
+    const cue = special ? 'whiff' : 'kick-good';
+    const n = ++this.sequence;
+    const plan = planCue(
+      FURY_CUES.named[cue],
+      undefined,
+      rig.state,
+      {
+        cue,
+        key: 'practice:' + time + ':' + n,
+        whenS: engine.device.context?.currentTime ?? 0,
+      },
+      stream(1, 'practice', n),
+    );
+    if (plan) engine.play(plan);
+  }
+
+  private draw(ms: number) {
+    const { bounds, scene, playing, render } = this;
+    if (!bounds || render.state !== 'ready') return;
+    const age = playing ? Math.max(0, (ms - playing.started) / 1000) : 0;
+    const dt = Math.max(0, Math.min(0.05, (ms - this.last) / 1000));
+    if (!scene.draw(bounds, ms / 1000, dt, playing?.mark ?? null, age)) {
+      this.interrupt();
+      return;
+    }
+    this.last = ms;
+    render.invalidate();
+    // A paused pump runs first and skips clean frames. Present this pose on the same turn.
+    render.render();
+  }
+
+  private close() {
+    this.stop();
+    this.scene.dispose();
+    if (this.render.state === 'ready') this.render.invalidate();
+  }
+
+  /** Also released by the enclosing host lifetime on a failed opening or an interrupted run. */
+  dispose() {
+    const ready = !this.scope.disposed && this.scene.show !== undefined;
+    if (ready && this.book?.keep(this.art)) this.detach?.();
+    this.scope.dispose();
+    if (ready && !this.title && this.render.state === 'ready')
+      this.render.render();
+  }
+}

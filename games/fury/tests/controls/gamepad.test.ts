@@ -5,7 +5,8 @@ import {
   FakePlatform,
   ManualClock,
 } from '../../../../packages/testkit/src/index';
-import { FURY_INPUT, wireFuryPad } from '../../src/input';
+import { PracticeFingers } from '../../src/ui/moves/rehearsal';
+import { bindPracticePad, FURY_INPUT, wireFuryPad } from '../../src/input';
 import { type FuryAction, furySim } from '../../src/sim/def';
 
 void test('both shoulders stamp independent kicks on one Fury tick and holding south stamps a single SPECIAL', () => {
@@ -21,7 +22,16 @@ void test('both shoulders stamp independent kicks on one Fury tick and holding s
   });
   input.bind(FURY_INPUT);
   input.onAction((action, ms) => {
-    if (action === 'L' || action === 'R' || action === 'S')
+    const known = FURY_INPUT.chords?.pairs.find(
+      (pair) => pair[2] === action,
+    )?.[2];
+    if (known) runner.input(known, ms);
+    else if (
+      action === 'L' ||
+      action === 'R' ||
+      action === 'sDown' ||
+      action === 'sUp'
+    )
       runner.input(action, ms);
   });
   input.samplePad([4, 5], 6);
@@ -33,8 +43,9 @@ void test('both shoulders stamp independent kicks on one Fury tick and holding s
   runner.frame(() => {});
   assert.deepEqual(applied, [
     [1, 'L'],
-    [1, 'R'],
-    [2, 'S'],
+    [1, { key: 'R', held: 'L' }],
+    [2, 'sDown'],
+    [3, 'sUp'],
     [4, 'R'],
   ]);
 });
@@ -100,7 +111,11 @@ class Panel {
   }
   querySelector(query: string) {
     return (
-      this.buttons.find((button) => 'button.' + button.kind === query) ?? null
+      this.buttons.find(
+        (button) =>
+          'button.' + button.kind === query ||
+          'button[data-kick="' + button.kind + '"]' === query,
+      ) ?? null
     );
   }
   querySelectorAll(query: string) {
@@ -155,7 +170,7 @@ void test('a held title confirmation opens one guide, East backs out safely and 
   input.samplePad([], 150);
   input.samplePad([0], 160);
   assert.deepEqual(page.clicks, ['Play', 'Again']);
-  assert.deepEqual(events, ['L', 'R', 'S']);
+  assert.deepEqual(events, ['L', { key: 'R', held: 'L' }, 'sDown']);
 });
 
 void test('Start takes the entire chord, waits through nested help and resumes even when Quit has focus', () => {
@@ -243,4 +258,72 @@ void test('two pages sharing one document answer only on the focused page and re
   assert.deepEqual(first.clicks, ['First']);
   assert.deepEqual(second.clicks, ['Second']);
   assert.equal(second.dataset.kilnPad, undefined);
+});
+
+void test('the rehearsal controller sees both thumb pairs and solo releases without holding a press through Back or Retry', () => {
+  const { input } = new FakePlatform();
+  const main = new Panel();
+  main.add(main.button('Pause', 'fury-pause'));
+  const floor = new Panel(main.ownerDocument, 'fury-studio');
+  const special = floor.button('SPECIAL', 'S');
+  const watch = floor.button('Watch');
+  const retry = floor.button('Retry', 'fury-retry-move');
+  floor.add(floor.button('Back', 'fury-back'), watch, special);
+  const hands = new PracticeFingers();
+  const kicked: unknown[] = [];
+  const actual: string[] = [];
+  input.bind(FURY_INPUT);
+  input.onAction((action) => kicked.push(action));
+  main.mount(input);
+  main.dialogs.push(floor);
+  const off = bindPracticePad(
+    floor as unknown as HTMLDialogElement,
+    (key, phase) => {
+      const contact = 'pad' + key;
+      if (phase === 'down') {
+        const note = hands.down(contact, key, 100, 1 / 3);
+        if (note) actual.push((note.held ?? '') + note.key);
+      } else if (hands.up(contact)) actual.push('lift');
+    },
+  );
+  watch.focus();
+  input.samplePad([0], 5);
+  input.samplePad([], 10);
+  input.samplePad([4, 5], 15);
+  assert.equal(main.ownerDocument.activeElement, special);
+  input.samplePad([], 20);
+  input.samplePad([6], 25);
+  input.samplePad([6, 5], 30);
+  input.samplePad([], 35);
+  input.samplePad([0, 6], 40);
+  input.samplePad([], 45);
+  input.samplePad([0], 50);
+  input.samplePad([], 55);
+  assert.deepEqual(actual, [
+    'L',
+    'LR',
+    'P',
+    'PR',
+    'S',
+    'SP',
+    'lift',
+    'S',
+    'lift',
+  ]);
+  floor.add(retry);
+  retry.focus();
+  input.samplePad([5, 0], 60);
+  input.samplePad([], 65);
+  input.samplePad([0], 70);
+  input.samplePad([1, 6], 75);
+  off();
+  main.dialogs.pop();
+  main.ownerDocument.activeElement = null;
+  input.samplePad([6], 80);
+  assert.deepEqual(floor.clicks, ['Watch', 'Retry', 'Back']);
+  assert.deepEqual(kicked, []);
+  assert.equal(actual.length, 9);
+  input.samplePad([], 85);
+  input.samplePad([6], 90);
+  assert.deepEqual(kicked, ['P']);
 });

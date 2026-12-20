@@ -1,0 +1,165 @@
+import { Container, Graphics } from 'pixi.js';
+import { ease } from '../../../../../../packages/core/src/index';
+import type { FuryArt } from '../../art';
+import { filmProp, type TapeFrame } from './projection';
+
+const TURN = 2 * Math.PI;
+const GRAB = 157;
+
+function tooth() {
+  return new Graphics()
+    .poly([-5, 1, -5, -5, -1, -8, 5, -2, 5, 1])
+    .fill(0x271a2c)
+    .poly([-3, -1, -3, -5, -1, -6, 3, -1])
+    .fill(0xfce1ad);
+}
+
+function sparks() {
+  const g = new Graphics({ label: 'grip sparks' });
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.34;
+    const dx = Math.cos(a),
+      dy = Math.sin(a);
+    const r = 28 + 16 * (i % 5);
+    g.poly([
+      dx * 11,
+      dy * 11,
+      dx * r * 0.44 - dy * 5,
+      dy * r * 0.44 + dx * 5,
+      dx * r,
+      dy * r,
+      dx * r * 0.44 + dy * 4,
+      dy * r * 0.44 - dx * 4,
+    ])
+      .fill(i % 3 === 0 ? 0xffc820 : 0xc41037)
+      .circle(dx * (r + 6), dy * (r + 6), 3 + (i % 5))
+      .fill(0xf32648);
+  }
+  return g;
+}
+
+function scythe() {
+  return new Graphics({ label: 'saw wake' })
+    .moveTo(-224, 19)
+    .quadraticCurveTo(-239, 159, -74, 184)
+    .quadraticCurveTo(-192, 145, -201, 18)
+    .fill(0x901137)
+    .moveTo(-221, 28)
+    .quadraticCurveTo(-223, 144, -111, 172)
+    .quadraticCurveTo(-206, 135, -211, 24)
+    .fill(0xff4043)
+    .moveTo(-196, 20)
+    .quadraticCurveTo(-181, 114, -81, 131)
+    .quadraticCurveTo(-181, 93, -173, 17)
+    .fill(0xffbd26)
+    .moveTo(203, -4)
+    .quadraticCurveTo(222, -154, 64, -202)
+    .quadraticCurveTo(202, -135, 183, -16)
+    .fill(0xeb1b61)
+    .moveTo(213, -48)
+    .quadraticCurveTo(224, -153, 114, -204)
+    .quadraticCurveTo(214, -162, 209, -61)
+    .fill(0xffb748);
+}
+
+/** Three cuts before the last sheep grabs the blade. The motor and the sheep become opposite weights. */
+export class FinalGirl {
+  readonly view = new Container({ label: 'Final Girl', visible: false });
+  private readonly blade;
+  private readonly motor;
+  private readonly ewe;
+  private readonly chain;
+  private readonly spray = sparks();
+  private readonly wake = scythe();
+
+  constructor(art: FuryArt) {
+    this.view.addChild(this.wake);
+    this.blade = filmProp(art, this.view, 11, 'saw teeth', 197, 184);
+    this.blade.rotation = -0.054;
+    this.blade.scale.set(0.797);
+    this.chain = Array.from({ length: 18 }, () => this.view.addChild(tooth()));
+    this.motor = filmProp(art, this.view, 10, 'saw motor', 192, 212);
+    this.motor.scale.set(0.53);
+    this.ewe = filmProp(art, this.view, 9, 'prom ewe', 262, 73);
+    this.ewe.scale.set(-0.76, 0.76);
+    this.view.addChild(this.spray);
+  }
+
+  private whirr(t: number, grip: number) {
+    const vibration = Math.sin(t * 0.73);
+    this.motor.position.set(
+      -132 + 2 * vibration,
+      -32 + 1.4 * Math.cos(t * 0.91),
+    );
+    this.motor.rotation = 0.028 * vibration;
+    for (let i = 0; i < this.chain.length; i++) {
+      const bit = this.chain[i];
+      if (!bit) continue;
+      const up = i < 9;
+      const k = (t * 2.9 + 16 * (i % 9)) % 144;
+      bit.position.set(up ? k - 102 : 42 - k, up ? -64 : 1);
+      bit.rotation = up ? 0 : Math.PI;
+    }
+    this.spray.visible = grip >= 0;
+    this.spray.rotation = grip * 0.038;
+    this.spray.alpha = 1 - ease.smoothstep((grip - 68) / 38);
+  }
+
+  private catchBlade(p: TapeFrame) {
+    const grip = p.tick - GRAB;
+    const reach = ease.inQuad(-grip / 29);
+    const yank = ease.smoothstep((grip - 8) / 14);
+    const slip = ease.smoothstep((p.tick - p.d.tick) / 23);
+    const tremor = Math.sin(0.28 * grip) * 0.084;
+    this.ewe.visible = grip >= -29;
+    this.ewe.position.set((reach * p.w * 0.76) / p.u, reach * 115);
+    this.ewe.rotation =
+      0.58 * reach + 0.14 - 0.68 * yank + 0.73 * slip + tremor;
+    this.whirr(p.tick, grip);
+  }
+
+  private chase(p: TapeFrame) {
+    const { u, tick: t, side, a, b, c, w } = p;
+    const entry = 1 - ease.outQuad(t / a.tick);
+    const first = ease.linear((t - a.tick) / (b.tick - a.tick));
+    const second = ease.linear((t - b.tick) / (c.tick - b.tick));
+    const drag = ease.smoothstep((t - c.tick) / 33);
+    const x =
+      a.x + (b.x - a.x) * first + (c.x - b.x) * second + (p.cx - c.x) * drag;
+    const y =
+      a.y +
+      (b.y - a.y) * first +
+      (c.y - b.y) * second +
+      (p.ground - 204 * u - c.y) * drag;
+    const arc = 4 * (first * (1 - first) + second * (1 - second));
+    this.view.position.set(
+      x - side * w * 0.99 * entry,
+      y - u * (158 * arc + 117 * entry),
+    );
+    const aim = 0.77 + (Math.PI - 1.54) * first + (Math.PI + 1.54) * second;
+    this.view.rotation = side * (aim - 0.77 * drag - entry * TURN);
+    this.wake.visible = false;
+  }
+
+  private whiplash(p: TapeFrame) {
+    const { side, tick: t, u, d } = p;
+    const spin = ease.inQuad((t - GRAB - 4) / (d.tick - GRAB - 4));
+    const leave = ease.inQuad((t - d.tick - 4) / 52);
+    const arc = 4 * spin * (1 - spin);
+    this.view.position.set(
+      p.cx + side * p.w * 0.76 * leave,
+      p.ground - u * (204 - 63 * spin + 19 * arc) - p.h * 0.68 * leave,
+    );
+    this.view.rotation = side * (TURN + spin * (TURN + 0.27) + 6.24 * leave);
+    this.wake.visible = spin > 0;
+    this.wake.alpha = ease.smoothstep(spin * 3) * (1 - leave);
+  }
+
+  /** The blade socket stays at the hoof even on a jump straight to the double-lane payoff. */
+  draw(p: TapeFrame) {
+    this.view.scale.set(p.u * p.side, p.u);
+    if (p.tick < GRAB) this.chase(p);
+    else this.whiplash(p);
+    this.catchBlade(p);
+  }
+}

@@ -13,6 +13,8 @@ import { REACH, STEP, STRIKE } from '../sim/tuning';
 import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { TIN_HAT, type CastView } from './cast';
+import { roadside } from './controls/pennant';
+import { PowerPad, previewPad } from './controls/power-pad';
 import { fitWord, Keycap, inkLabel } from './controls/keycap';
 import { ringLettering } from './controls/print';
 import { StrikeRings } from './controls/shoe';
@@ -274,29 +276,7 @@ class LegPad {
   }
 }
 
-/** A folded race flag. The sprinter gets an inked alarm even without colour. */
-function pennant(urgent: boolean) {
-  const flag = new Graphics()
-    .poly([-15, -13, -4, -12, 16, 0, -3, 12, -15, 13, -12, 0])
-    .fill(urgent ? 0xff6247 : 0xffdf57)
-    .stroke({ color: INK, width: 3.5, join: 'round' })
-    .poly([-12, -10, -4, -9, 7, -2, -4, -6, -11, -6])
-    .fill(0xfff7cd)
-    .poly([-11, 6, -3, 6, 10, 1, -4, 10, -12, 10])
-    .fill(urgent ? 0xd82042 : 0xff902e);
-  if (urgent)
-    flag.poly([-7, -8, -1, -8, -2, 2, -6, 2]).circle(-4, 6, 2.5).fill(INK);
-  return flag;
-}
-
-function roadside(layer: Container) {
-  const view = layer.addChild(new Container({ visible: false }));
-  const ordinary = view.addChild(pennant(false));
-  const urgent = view.addChild(pennant(true));
-  return { view, ordinary, urgent };
-}
-
-/** The three arcade keys and the two lanes that cue each kick. */
+/** The four arcade keys and the two lanes that cue each kick. */
 export class Pads {
   readonly view = new Container();
   readonly marks = new Container<Graphics>();
@@ -310,6 +290,7 @@ export class Pads {
     1: roadside(this.arrows),
   };
   private readonly legs: Record<Side, LegPad>;
+  private readonly power = new PowerPad();
   private readonly special: SpecialPad;
   private readonly lane = new Incoming();
   private stop = -1;
@@ -324,6 +305,7 @@ export class Pads {
       this.legs[-1].cap.view,
       this.legs[1].cap.view,
       this.special.view,
+      this.power.view,
       this.arrows,
     );
   }
@@ -357,6 +339,12 @@ export class Pads {
     view.y = portrait ? ground + gap * 0.34 : pad.y - 4 * h;
   }
 
+  private pending(taps: readonly Json[] | undefined, key: 'P' | 'S') {
+    if (!taps) return false;
+    for (const tap of taps) if (previewPad(tap) === key) return true;
+    return false;
+  }
+
   /** Settle the springs, update the special bank and read both approaches. */
   update(
     s: FuryState,
@@ -379,6 +367,8 @@ export class Pads {
       leg.update(s, layout, this.lane, dt);
     }
     this.stop = s.stop;
-    this.special.update(s, layout, dt, taps?.includes('S'));
+    const pendingSpecial = !!s.meter.solo || this.pending(taps, 'S');
+    this.power.update(s, layout, dt, this.pending(taps, 'P'));
+    this.special.update(s, layout, dt, pendingSpecial);
   }
 }

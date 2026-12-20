@@ -1,3 +1,4 @@
+import { bankedAttack } from '../specials/bank';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { Show } from '../show';
 import type { Windmill } from '../scenery/windmill';
@@ -80,7 +81,7 @@ export class Harvest {
 
   /** The receipt comes after the kicks. Refunds keep the sails intact. */
   read(show: Show, s: FuryState, events: readonly FuryEvent[]) {
-    const move = s.meter.special;
+    const move = bankedAttack(s);
     if (move?.id === 'quake')
       this.cat.rise(
         move.startTick,

@@ -14,6 +14,7 @@ import { SPECIAL_TICKS } from '../../sim/combat/special';
 import { winningDelay } from './strike';
 import { STEP } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
+import { PonyCommand } from './choreography';
 import { CONTACT_TIME } from './strike';
 
 type Kick = Extract<FuryEvent, { type: 'kick' | 'super' }>;
@@ -134,6 +135,7 @@ function perfectFace(run: number): PonyFace {
  * instant kick never turns into a teleport velocity on a death ragdoll.
  */
 export class PonyAttacks {
+  readonly command: PonyCommand;
   private readonly rig: Rig;
   private readonly tracks: Track[];
   private readonly body: Swing;
@@ -151,6 +153,7 @@ export class PonyAttacks {
 
   constructor(rig: Rig, moves: readonly Track[]) {
     this.rig = rig;
+    this.command = new PonyCommand(rig);
     this.tracks = moves.slice();
     this.body = new Swing(this.tracks);
     this.special = playClip(this.tracks, this.tracks.length, null);
@@ -179,7 +182,9 @@ export class PonyAttacks {
 
   /** The special owns the centre, with both legs free to answer new taps. */
   update(s: FuryState) {
-    const move = s.meter.special;
+    this.command.read(s, this.heels.tick);
+    const paid = s.meter.special;
+    const move = paid?.footwork ? undefined : paid;
     const special = this.special;
     special.clip = move?.id ?? null;
     if (move) {
@@ -188,18 +193,24 @@ export class PonyAttacks {
       special.alpha = Math.min(1, (SPECIAL_TICKS[move.id] - elapsed) / 7);
     }
     const beat = s.step - winningDelay(s) / STEP;
-    this.body.seek(beat, move ? 0 : this.weight);
+    this.body.seek(beat, paid ? 0 : this.weight);
     this.heels.seek(beat, 1);
     this.recoil =
       move?.id === 'dung' && this.heels.tick >= move.startTick
         ? craneRecoil(s.step - this.heels.tick) * special.alpha
         : 0;
-    this.showFace = !move && beat - this.body.tick < 39;
+    this.showFace = !paid && beat - this.body.tick < 39;
+  }
+
+  /** Only a regular Assquake lands in a seated pose. */
+  get seated() {
+    return this.special.clip === 'quake';
   }
 
   /** Write all tracks together, leaving flinch and swagger to the live layer. */
   sample(p: Pose) {
     sample(this.rig, this.tracks, 0, p);
+    if (this.command.active) return this.command.sample(p);
     if (this.recoil) {
       p.local[this.buck] = (p.local[this.buck] ?? 0) + 0.19 * this.recoil;
       p.local[this.duck] = (p.local[this.duck] ?? 0) - 0.31 * this.recoil;

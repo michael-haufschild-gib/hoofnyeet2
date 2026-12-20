@@ -308,6 +308,20 @@
   }
 }
 
+@media (max-width: 380px), (orientation: landscape) and (max-width: 620px) {
+  .fury-toggles {
+    gap: 0.16rem;
+  }
+
+  .fury-toggles button {
+    padding-inline: 0.16em;
+  }
+
+  .fury-toggles button:not(.fury-mixer) b {
+    font-size: 0.88em;
+  }
+}
+
 @media (max-width: 305px),
   (orientation: landscape) and (min-width: 520px) and (max-width: 560px) {
   .fury-title .fury-records dd {

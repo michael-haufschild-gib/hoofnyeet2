@@ -119,6 +119,18 @@ const TABLE: readonly GovernorRow[] = [
   ],
   [
     {
+      name: 'a switch to steady 45 Hz cancels a pending promotion',
+      tier: 1,
+      phases: [
+        { until: 12_000, every: SMOOTH_60 },
+        { until: 30_000, every: [22.25] },
+      ],
+      calm: (ms) => ms > 15_000,
+    },
+    { changes: [], hz: 45, pending: 'none' },
+  ],
+  [
+    {
       name: 'jank then smooth',
       tier: 0,
       phases: [

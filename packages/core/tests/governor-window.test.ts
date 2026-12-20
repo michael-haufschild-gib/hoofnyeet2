@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGovernor } from '../src/index.ts';
-import { type GovernorRow, tableOutcomes } from './support/governor-play.ts';
+import {
+  type GovernorRow,
+  playGovernor,
+  tableOutcomes,
+} from './support/governor-play.ts';
 
 /** 120 Hz frames, one in twelve 12 ms: slow against 1.3 × 8.33 ms; 100 ms a cycle. */
 const JANK_120 = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 12];
@@ -266,7 +270,43 @@ void test('the window table: each window is held to its display rate, from its 2
   assert.deepEqual(...tableOutcomes(TABLE));
 });
 
-void test('the target rate is the window median snapped to the nearest of 30, 60, 90, 120 and 144 Hz', () => {
+void test('a steady half-rate 90 Hz display holds the mobile tier on either side of the 22.25 ms bin boundary', () => {
+  for (const every of [[1000 / 45], [22.24], [22.26], [22.2, 22.3, 22.2]]) {
+    const { hz, changes, pending } = playGovernor({
+      name: 'half rate',
+      tier: 1,
+      phases: [{ until: 30_000, every }],
+    });
+    assert.deepEqual([hz, changes, pending], [45, [], 'none'], String(every));
+  }
+});
+
+void test('smooth 60 and 90 Hz earn quality while alternating or missed refreshes still cost quality', () => {
+  const frame = 1000 / 90;
+  const outcome = (every: number[]) => {
+    const { hz, changes } = playGovernor({
+      name: 'display intervals',
+      tier: 1,
+      phases: [{ until: 14_000, every }],
+    });
+    return [hz, changes.map(([, tier]) => tier)];
+  };
+  assert.deepEqual(outcome([1000 / 60]), [60, [0]]);
+  assert.deepEqual(outcome([frame]), [90, [0]]);
+  assert.deepEqual(outcome([frame, 2 * frame]), [90, [2, 3]]);
+  // Both windows span exactly 2 s. Four missed slots leave p95 in
+  // the steady bins. A fifth makes the 86th interval late.
+  assert.deepEqual(outcome([...repeat([22], 86), ...repeat([27], 4)]), [
+    45,
+    [],
+  ]);
+  assert.deepEqual(outcome([...repeat([22], 85), ...repeat([26], 5)]), [
+    60,
+    [2, 3],
+  ]);
+});
+
+void test('outside the steady half-rate window the median snaps to the nearest of 30, 60, 90, 120 and 144 Hz', () => {
   const rates = [40, 33, 25, 16, 13, 11, 8, 7, 5].map((every) => {
     const governor = createGovernor();
     for (let ms = 0; ms <= 2000 + every; ms += every) governor.frame(ms, true);

@@ -19,10 +19,10 @@ export interface Governor {
   /** The tier the render host should draw at now. */
   readonly tier: Tier;
   /**
-   * The display rate frames are judged against, in Hz (30, 60, 90, 120 or
-   * 144), from the latest window: its median frame interval, snapped, or its
-   * 25th-percentile interval when most frames came late. 0 until the first
-   * window closes.
+   * The latest window's display rate in Hz (30, 45, 60, 90, 120 or 144).
+   * Only a steady half-rate window reads 45. Otherwise snap the median
+   * frame interval, or the 25th percentile when most frames came late.
+   * 0 until the first window closes.
    */
   readonly hz: number;
   /** The change waiting for its moment, or 'none'. */
@@ -83,6 +83,10 @@ const GAP_MS = 250;
 /** Histogram bins per ms of frame interval. */
 const BINS_PER_MS = 4;
 const BINS = GAP_MS * BINS_PER_MS + 1;
+// A 90 Hz display presenting every other refresh straddles the 22.25 ms
+// bin boundary. Its two bin centres would snap to 60 and 30 respectively.
+const HALF_RATE = 45;
+const HALF_RATE_BIN = Math.floor((1000 * BINS_PER_MS) / HALF_RATE);
 /** A time long before any frame: no change or load has happened yet. */
 const LONG_AGO = -Number.MAX_VALUE;
 
@@ -183,6 +187,16 @@ class FrameGovernor implements Governor {
 
   /** Judges the window ending at `ms` against the snapped display rate, then opens the next. */
   private close(ms: number): void {
+    const steady =
+      (this.bins[HALF_RATE_BIN] ?? 0) + (this.bins[HALF_RATE_BIN + 1] ?? 0);
+    if (steady * 100 >= 95 * this.samples) {
+      // A reduced cadence gives no evidence of spare rendering capacity.
+      this.hz = HALF_RATE;
+      this.restart(ms);
+      this.forget();
+      if (this.pending === 'up') this.pending = 'none';
+      return;
+    }
     this.hz = snap(1000 / this.period());
     const target = 1000 / this.hz;
     const p95 = this.percentile(95);
@@ -234,8 +248,10 @@ class FrameGovernor implements Governor {
 
 /**
  * A governor starting at `tier` (default 0; a host that suspects a crash
- * loop starts at 3). It judges frames in 2 s windows of rAF intervals: the
- * window's median interval, snapped to 30, 60, 90, 120 or 144 Hz, is the
+ * loop starts at 3). It judges frames in 2 s windows of rAF intervals. If
+ * at least 95% are in [22, 22.5) ms the window reads 45 Hz, breaks both
+ * streaks and cancels a pending promotion. Otherwise the window's median
+ * interval, snapped to 30, 60, 90, 120 or 144 Hz, is the
  * target, or its 25th-percentile interval when the median is at least 1.5×
  * that (most frames late, so late frames cannot halve the target; past three
  * quarters late a window reads as a slower display). A window whose p95

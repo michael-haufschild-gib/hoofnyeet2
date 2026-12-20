@@ -4,11 +4,10 @@ import {
   FOOTWORK_FAMILIES,
 } from '../../../src/content/footwork';
 import { createFury } from '../../../src/sim/sim';
-import { defaultFurySave } from '../../../src/save/save';
 import { FOOTWORK } from '../../../src/sim/footwork';
 import { TITLE_TRACK, trackBeat } from '../../../src/sim/chart/music';
 import {
-  continueSaved,
+  pauseForMoves,
   expect,
   furyState,
   prepare,
@@ -83,6 +82,7 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   await expect(button(book, 'Practice')).toBeFocused();
   await expect(book).toContainText('Beginner');
   await expect(book).toContainText('Take this beat into any fight.');
+  await expect(button(book, 'Song')).toHaveCount(0);
   await expect(book).toContainText('No SPECIAL charge needed.');
   await button(book, 'All 50').click();
   const list = book.getByRole('list', { name: 'All moves' });
@@ -142,22 +142,15 @@ test('a paused rehearsal borrows the single canvas, takes mouse and keyboard dow
 }) => {
   const run = { ...createFury({ seed: 11 }).checkpoint, stop: 19 };
   await prepare(page.context(), { boot: { hold: true, seed: 11 } });
-  await continueSaved(
-    page,
-    { ...defaultFurySave(), run, tutorialDone: true },
-    24,
-  );
-  await page.getByRole('button', { name: 'Pause' }).click();
+  const { before, save } = await pauseForMoves(page, run);
   const entry = page.getByRole('button', { name: 'Moves', exact: true });
   await expect(entry).toBeVisible();
-  const before = await furyState(page);
-  const save = await storedFury(page);
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   await entry.press('Space');
   const book = page.getByRole('dialog', { name: 'Moves' });
-  await expect(book).toContainText(Math.round(60 / before.grid.beat) + ' BPM');
-  await expect(book).toContainText('Use this song or the title beat.');
+  await expect(book).toContainText('Title · 160 BPM');
+  await expect(book).toContainText('Tap Song for this fight’s beat.');
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
   const hoof = button(floor, 'HOOF');
@@ -300,14 +293,7 @@ test('late pause opens the next fresh move and preserves selected focus, rehears
   run.tally.recent = FOOTWORK.slice(0, 26).map(({ code }) => code);
   run.resting = [{ code: 'LRLLX.LL', ticks: 610 }];
   await prepare(context, { boot: { hold: true } });
-  await continueSaved(
-    page,
-    { ...defaultFurySave(), run, tutorialDone: true },
-    24,
-  );
-  await page.getByRole('button', { name: 'Pause' }).click();
-  const before = await furyState(page);
-  const save = await storedFury(page);
+  const { before, save } = await pauseForMoves(page, run);
   const tip = page.getByText(
     'Fan eats half a heavy hit. Try Fresh #27 within 3 moves.',
   );

@@ -8,6 +8,7 @@ import {
 } from '../../src/sim/footwork';
 import { STEP } from '../../src/sim/tuning';
 import {
+  advancePractice,
   earnedSide,
   finishPractice,
   MOVE_CALLS,
@@ -17,6 +18,7 @@ import {
   practicePrompt,
   type PracticeTurn,
 } from '../../src/ui/moves/rehearsal';
+import { practiceTempo } from '../../src/ui/moves/rotation';
 
 const title = trackBeat(TITLE_TRACK, 1);
 const anySong = 'Nailed it! Same rhythm, any song.';
@@ -91,4 +93,32 @@ void test('all fifty title wins on a 30 Hz display earn the tour receipt while s
       rehearsal(0, [], pace).slip,
       'Nailed it! Your move, both feet and all.',
     );
+});
+
+void test('pausing at 219.648 BPM defaults to the transferable title take and offers the song and both slow counts', () => {
+  const song = trackBeat('candy', 1.04 * 1.2 * 1.1);
+  const titleTake = practiceTempo(song, 'Title', false);
+  assert.equal(titleTake.beat, title);
+  assert.equal(titleTake.source, 'Title');
+  const take = rehearsal(8, [0, 24, 48, 68, 72, 112, 136, 160], titleTake.beat);
+  assert.equal(take.slip, anySong);
+  assert.equal(onStage(take.inputs, 219.648), take.figure);
+  const songTake = practiceTempo(song, 'Song', false);
+  assert.equal(songTake.beat, song);
+  assert.equal(songTake.source, 'Song');
+  const quicker = rehearsal(8, [], songTake.beat);
+  assert.equal(onStage(quicker.inputs, 219.648), take.figure);
+  assert.equal(practiceTempo(title, 'Title', false).source, undefined);
+  const watch = { mode: 'watch', start: 0, slot: 0 } as const;
+  const slowTitle = practiceTempo(song, 'Title', true);
+  const slowSong = practiceTempo(song, 'Song', true);
+  assert.equal(slowTitle.beat, title * 2);
+  assert.equal(slowSong.beat, song * 2);
+  const passes = [titleTake, songTake, slowTitle, slowSong].map(({ beat }) =>
+    advancePractice(take.figure, watch, 40, beat),
+  );
+  assert.deepEqual(
+    passes.map((turn) => 'slot' in turn && turn.slot),
+    [1, 2, 0, 1],
+  );
 });

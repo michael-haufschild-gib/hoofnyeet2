@@ -354,6 +354,17 @@ export async function continueSaved(page: Page, save: FurySave, tick: number) {
   await seekTick(page, tick);
 }
 
+/** Freeze the continued fight just inside the opening, with both receipts for a Practice return. */
+export async function pauseForMoves(page: Page, run: Checkpoint) {
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    24,
+  );
+  await page.getByRole('button', { name: 'Pause' }).click();
+  return { before: await furyState(page), save: await storedFury(page) };
+}
+
 /** The complete stored envelope, including its version. */
 export function storedFury(page: Page) {
   return page.evaluate((key) => localStorage.getItem(key), FURY_SAVE.key);

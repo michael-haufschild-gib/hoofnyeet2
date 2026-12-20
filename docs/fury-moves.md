@@ -20,12 +20,14 @@ Until level 20, SPECIAL has the whole bottom row on a vertical phone and the cen
 The letters in each sequence stand for **button names**. On a keyboard the physical S key kicks right. Use W to finish. The mouse kicks left and right with its two buttons. Wheel click spends SPECIAL. Use E for POWER or click the blue pad.
 
 - Start whenever you like. Each space advances half a beat. At 120 BPM that's four boxes a second. A dash leaves a box empty.
-- **Keep the beat you learned.** Watch on the title screen plays at 160 BPM. You can take that rhythm into every fight, even when the boss changes the music. To practice at the speed of your current song, open **Pause → Moves**. The first tap sets the tempo for the whole move. **Slow** halves rehearsal speed. Switch it off before your final practice run.
+- **Keep the beat you learned.** Practice starts at 160 BPM, whether you enter from the ticket, the title screen or Pause. Take that rhythm into any fight, even when the boss changes the music. For the current fight’s pace, choose **Pause → Moves → Song**. Tap **Song** again for 160 BPM. **Watch** and your taps follow the displayed count. **Slow** halves either tempo. Switch it off before your final run.
 - **H+Y**, **Y+P** and **S+P** are the only pairs. Press together, holding the first until the second lands. Either order works within eight simulation ticks, about 67 ms. Release both before the next box.
 - **S+P** protects the gold charge. A single S can only appear at the end of a command. If the rhythm falls apart after POWER, the game protects that attempt for up to 1.4 seconds after the last POWER. Plain alternating kicks leave SPECIAL available. Each of the five teeth fills in quarters, one quarter per qualifying kick. Twenty fill it, with no timer.
 - Live kicks still hit while you play the phrase. You can perform with an empty gold bank. Attacks give cover through the move and for one second after it. Give each joke 14 seconds of combat before you use it again. Switch moves in the meantime.
 - A command earns points when it hits an enemy or saves Buttercup from a hit. The six best different paid moves count in each round. From level four, a clean finish or paid performance can close safe gaps in the next wave. A fast route can save about five seconds. The immediate payoff is getting to put both thumbs down while the joke lands.
 - **At the boss**, try a different move whenever your thumbs need a break. For a faster time, keep kicking during the act. Buttercup can still send a shot back or catch a second attacker while the joke plays.
+
+**On a phone, bring both thumbs to the pair.** Try **Holy Guacamolar** with **YEET · HOOF · POWER**. Let your left thumb get back to HOOF before pressing **HOOF + YEET** together. Lift both thumbs, skip a box, then tap **POWER · HOOF · SPECIAL**. If the pair keeps splitting, switch to a Fresh move and come back to it.
 
 **Boot of Justice** takes eight boxes. On a keyboard try **A · A · E · S · E · S · W+E · W**. Let go of W+E before the last W. The sole comes down on the left and can flatten four at once. Two kidneys go home with the shoe.
 

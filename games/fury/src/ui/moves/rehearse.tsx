@@ -11,7 +11,7 @@ import {
 import type { Platform } from '../../../../../packages/platform/src/index';
 import type { FootFigure, FootPress } from '../../sim/footwork';
 import type { PracticeRoom } from '../../practice';
-import type { practiceStep } from './rotation';
+import type { practiceStep, practiceTempo } from './rotation';
 import { MenuButton } from '../paper/button';
 import { keyboardActions } from '../../input';
 import { useKeyLayout } from '../keyboard/context';
@@ -30,12 +30,11 @@ type Key = FootPress['key'];
 const ready: PracticeTurn = { mode: 'ready' };
 
 /** The selected routine and practice speed survive the trip from page to ring and back. */
-export interface MoveLesson {
+export interface MoveLesson extends ReturnType<typeof practiceTempo> {
   figure: FootFigure;
   guide: ReturnType<typeof practiceStep>;
-  beat: number;
-  slow: boolean;
   changeSpeed: () => void;
+  changeSource: () => void;
 }
 
 type Down = (contact: string | number, key: Key, ms: number) => void;
@@ -153,6 +152,11 @@ export function useRehearsal(
     reset,
     up,
     slow: lesson.slow,
+    source: lesson.source,
+    song: () => {
+      reset();
+      lesson.changeSource();
+    },
     speed: () => {
       reset();
       lesson.changeSpeed();
@@ -187,6 +191,11 @@ export function PracticeTools({
       <MenuButton aria-pressed={trial.slow} onClick={trial.speed}>
         Slow
       </MenuButton>
+      {trial.source && (
+        <MenuButton aria-pressed={trial.source === 'Song'} onClick={trial.song}>
+          Song
+        </MenuButton>
+      )}
       {children}
     </div>
   );

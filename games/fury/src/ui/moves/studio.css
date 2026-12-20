@@ -85,9 +85,6 @@
     sans-serif;
   letter-spacing: normal;
 }
-.fury-practice-take .fury-move-tools {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .fury-practice-take .fury-move-tools button {
   padding-inline: 0.08em;
 }

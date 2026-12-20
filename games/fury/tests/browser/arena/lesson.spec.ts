@@ -56,6 +56,10 @@ test('the first ticket rehearses the earned move on the arena canvas with the pe
   await expect(
     detail.getByRole('button', { name: 'Replay Contempt of Hoof' }),
   ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect(detail.getByRole('button', { name: 'Practice' })).toBeInViewport(
+    { ratio: 1 },
+  );
   await page.keyboard.press('Escape');
   await runPlaying(page);
   await expect(ticket).toBeFocused();
@@ -131,6 +135,10 @@ test('a sold-out shop still teaches page fifty after the knockout and clears the
   await expect(sheet).toContainText('Tap pairs together. Leave dashes empty.');
   await expect(sheet.getByRole('button', { name: 'Practice' })).toBeInViewport({
     ratio: 0.98,
+  });
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect(sheet.getByRole('button', { name: 'Practice' })).toBeInViewport({
+    ratio: 1,
   });
   await page.keyboard.press('Escape');
   await runPlaying(page);

@@ -1,5 +1,6 @@
 import { FOOTWORK_BILL } from '../../content/footwork';
 import { FOOTWORK, type FootCode, type FootFigure } from '../../sim/footwork';
+import { TITLE_TRACK, trackBeat } from '../../sim/chart/music';
 import { moveTargets } from './rehearsal';
 
 const ACTS: readonly [FootCode, string][] = [
@@ -33,5 +34,20 @@ export function practiceStep(figure: FootFigure, earned: number) {
     next: at,
     label: 'Next ' + String(at + 1).padStart(2, '0'),
     name: FOOTWORK_BILL[next[0]].name,
+  };
+}
+
+/** The shared count for Watch, the score and the player's own take. */
+export function practiceTempo(
+  beat: number,
+  source: 'Title' | 'Song',
+  slow: boolean,
+) {
+  const title = trackBeat(TITLE_TRACK, 1);
+  const chosen = source === 'Song' ? beat : title;
+  return {
+    beat: slow ? chosen * 2 : chosen,
+    source: title === beat ? undefined : source,
+    slow,
   };
 }

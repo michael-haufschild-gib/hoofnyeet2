@@ -1,3 +1,4 @@
+import { beltSwing } from '../footwork/bandolier/blocking';
 import { bankedAttack } from './bank';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import { SPECIALS } from '../../content/specials';
@@ -51,6 +52,26 @@ function announceCharge(show: Show, s: FuryState, name: string) {
   });
 }
 
+/** When the cast fills one wing, print the receipt over the targets in the other. */
+export function stageCommandAward(
+  show: Show,
+  s: FuryState,
+  ev: Extract<FuryEvent, { type: 'footwork' }>,
+) {
+  if (!ev.points) return;
+  const { cx, play } = show.stage.layout;
+  let x = cx;
+  const move = s.meter.special;
+  if (ev.code === 'LLXRR.RX' && move) {
+    const turn = beltSwing(s.step - move.startTick);
+    x += ev.side * cx * (turn < 0.5 ? 0.56 : -0.56);
+  }
+  show.popups.show('+' + ev.points, x, play * 0.36, {
+    color: 0x84faff,
+    size: 37,
+  });
+}
+
 /** A fresh charge and a deliberate button press can land in either order on the same tick. */
 export function stageSpecial(
   show: Show,
@@ -62,7 +83,7 @@ export function stageSpecial(
   if (event.footwork) {
     const act = FOOTWORK_BILL[event.footwork.code];
     show.banner.show({
-      move: 'special',
+      move: 'command',
       title: act.name.toUpperCase(),
       sub: act.payoff.toUpperCase(),
       color: 0x84faff,

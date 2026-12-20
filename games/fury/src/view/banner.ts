@@ -13,6 +13,8 @@ import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import {
   callRetry,
+  specialBilling,
+  liftPunchline,
   wrapHeadline,
   openingBeat,
   type Card,
@@ -90,7 +92,7 @@ export class Banner {
     if (card.ink) return false;
     const prior = this.card;
     if (prior?.lesson && this.age === 0)
-      return card.move !== 'special' && card.move !== 'orbital';
+      return !specialBilling(card) && card.move !== 'orbital';
     if (!prior || this.age >= this.span) return false;
     return (
       prior.move === 'orbital' ||
@@ -199,7 +201,7 @@ export class Banner {
     if (this.card?.ready && height < 60) return 0.49;
     if (!this.sub.text.includes('\n')) return 0.32;
     if (this.introducing || this.reminder) return 0.47;
-    return height < 60 && this.card?.move === 'special' ? 0.56 : 0.32;
+    return height < 60 && specialBilling(this.card) ? 0.56 : 0.32;
   }
 
   private get openingStrike() {
@@ -375,5 +377,7 @@ export class Banner {
     const y = this.title.y + (block + subtitle) * 0.5;
     fitWord(this.sub, x, y, width, subtitle, density);
     this.sub.alpha = alpha;
+    if (this.card?.move === 'command')
+      liftPunchline(this.title, this.sub, this.age, layout, sky);
   }
 }

@@ -5,6 +5,11 @@ import type { Side } from '../../../sim/types/types';
 /** Phase and displacement stay on the same 120 Hz score as the command in the lane. */
 export const GUNNER_SCORE = commandShow('LLXRR.RX').strikes;
 
+/** The volley changes wings halfway through the swing. */
+export function beltSwing(tick: number) {
+  return ease.smoothstep((tick - 98) / 55);
+}
+
 /** All positions resolve afresh at the requested tick, including frames that crossed a shot. */
 export class SlingPose {
   side: Side = 1;
@@ -65,7 +70,7 @@ export class SlingPose {
     this.hoofX = width * 0.5 - side * 34 * pony;
     this.hoofY = this.ground - 47 * pony;
     this.entry = ease.outCubic(tick / 37);
-    this.swing = ease.smoothstep((tick - 98) / 55);
+    this.swing = beltSwing(tick);
     this.flight = 4 * this.swing * (1 - this.swing);
     this.release = ease.linear((tick - 200) / 54);
     const air = ease.outQuad(this.release);

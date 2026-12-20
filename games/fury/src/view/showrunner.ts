@@ -21,7 +21,7 @@ import { rankVerdict, streakTitle } from '../content/quips';
 import { nuclearOpening, SUPERS } from '../sim/combat/supers';
 import { toScreen, type Show } from './show';
 import { stageTrick } from './trick-show';
-import { stageSpecial } from './specials/special-show';
+import { stageCommandAward, stageSpecial } from './specials/special-show';
 
 type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
 
@@ -320,14 +320,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
         minor: true,
       });
     case 'footwork':
-      if (ev.points) {
-        const { cx, play } = show.stage.layout;
-        show.popups.show('+' + ev.points, cx, play * 0.36, {
-          color: 0x84faff,
-          size: 37,
-        });
-      }
-      return;
+      return stageCommandAward(show, s, ev);
     case 'super':
       return onSuper(show, s, ev);
     case 'music':

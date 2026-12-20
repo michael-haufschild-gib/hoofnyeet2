@@ -15,7 +15,7 @@ export interface Card {
   /** Smaller cards yield to the bill. Streaks also yield to the performance after the title fades. */
   minor?: boolean | 'streak';
   /** Announces a move that also has its own cast or choreography. */
-  move?: 'special' | 'orbital' | 'auto' | 'trick' | 'rampage';
+  move?: 'special' | 'command' | 'orbital' | 'auto' | 'trick' | 'rampage';
   /** Short instruction under a move that interrupts the lesson. */
   lesson?: string;
   /** Short instruction in the narrow lane between two boss plates. */
@@ -24,6 +24,34 @@ export interface Card {
   billing?: 1 | 2;
   /** Illustrated first and last words of a bout. */
   ink?: Texture;
+}
+
+/** A named attack may interrupt the lesson while carrying its instruction. */
+export function specialBilling(card: Card | null) {
+  return card?.move === 'special' || card?.move === 'command';
+}
+
+/** POWER keeps the move name. Leave the punchline in the top rail as the performer rises. */
+export function liftPunchline(
+  title: BitmapText,
+  sub: BitmapText,
+  age: number,
+  layout: Layout,
+  sky: Layout['sky']['bout'],
+) {
+  const lift = ease.smoothstep((age - 0.43) / 0.26);
+  if (lift <= 0) return;
+  const { board } = layout;
+  const rail = board.split ? board.top : board.bottom;
+  const top = sky === layout.sky ? rail : sky.top;
+  title.alpha *= 1 - lift;
+  title.y -=
+    Math.min(
+      title.height * 0.4,
+      Math.max(0, title.y - top - title.height / 2),
+    ) * lift;
+  const finish = top + sub.height / 2 + 3 * layout.ui;
+  sub.y += (finish - sub.y) * ease.smoothstep((age - 0.54) / 0.25);
 }
 
 function headlineCopy(card: Card, width: number, height: number) {
@@ -44,7 +72,7 @@ export function wrapHeadline(
   const sub = headlineCopy(card, width, height);
   // A long joke reads larger if the title gives it the second line of the low rail.
   const compact =
-    low && card.move === 'special' && sub.length * height > 10 * width;
+    low && specialBilling(card) && sub.length * height > 10 * width;
   const single = card.billing || compact || (low && card.ready);
   title.text = single ? card.title : splitCallout(card.title, width / 10);
   const columns = width / (wing ? 9 : 7);

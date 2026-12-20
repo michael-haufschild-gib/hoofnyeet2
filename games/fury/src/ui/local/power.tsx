@@ -1,5 +1,5 @@
 import { useSignal } from '../../../../../packages/react/src/index';
-import { powerFor } from '../../local/power';
+import { powerFor } from '../../local-power';
 import { TitleGlyph } from '../fury-title-art';
 import { MenuButton } from '../paper/button';
 

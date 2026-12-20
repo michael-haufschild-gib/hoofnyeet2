@@ -1,4 +1,4 @@
-import { LOCAL_POWER, powerFor } from '../local/power';
+import { LOCAL_POWER, powerFor } from '../local-power';
 import { PowerBadge } from './local/power';
 import { spokenCap, useKeyLayout } from './keyboard/context';
 import { PaperPicture, paperSheets } from './paper/pictures';

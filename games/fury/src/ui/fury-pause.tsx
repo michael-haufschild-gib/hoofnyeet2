@@ -1,4 +1,4 @@
-import { LOCAL_POWER } from '../local/power';
+import { LOCAL_POWER } from '../local-power';
 import { PowerToggle } from './local/power';
 import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';

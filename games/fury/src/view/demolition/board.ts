@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
-import { LOCAL_POWER, powerFor } from '../../local/power';
+import { LOCAL_POWER, powerFor } from '../../local-power';
 import { demolitionPads, type PadBox } from '../../controls';
 import {
   DEMOLITION_LIMIT,

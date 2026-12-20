@@ -12,7 +12,7 @@ import {
   type LocalAction,
   powerFor,
   stepLocalPower,
-} from '../../src/local/power';
+} from '../../src/local-power';
 import { bankFuryRun } from '../../src/progress';
 import { FACTORY_KEYS } from '../../src/save/keyboard';
 import { defaultFurySave, type FurySave } from '../../src/save/save';

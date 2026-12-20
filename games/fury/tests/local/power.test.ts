@@ -10,7 +10,7 @@ import { commandShow } from '../../src/sim/types/command';
 import { SPECIAL_COST } from '../../src/sim/types/special';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
-import { type LocalAction, stepLocalPower } from '../../src/local/power';
+import { type LocalAction, stepLocalPower } from '../../src/local-power';
 
 const press = '__furyOneTap';
 

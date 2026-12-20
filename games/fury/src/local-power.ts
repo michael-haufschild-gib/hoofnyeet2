@@ -4,22 +4,22 @@ import {
   random,
   signal,
   stream,
-} from '../../../../packages/core/src/index';
-import type { SettleWhy } from '../../../../packages/host/src/index';
+} from '../../../packages/core/src/index';
+import type { SettleWhy } from '../../../packages/host/src/index';
 import type {
   ActionMap,
   ActionZone,
-} from '../../../../packages/platform/src/index';
-import type { FurySave } from '../save/save';
-import { FURY_CHORDS } from '../input';
-import { oppositionLeft } from '../sim/combat/charge';
-import { COMMAND_REST_TICKS } from '../sim/combat/perform';
-import { STEP } from '../sim/tuning';
-import { commandShow } from '../sim/types/command';
-import { furySim, type FuryAction } from '../sim/def';
-import { FOOTWORK } from '../sim/footwork';
-import { retryWaiting } from '../sim/retry';
-import type { FuryEvent, FuryState } from '../sim/types/types';
+} from '../../../packages/platform/src/index';
+import type { FurySave } from './save/save';
+import { FURY_CHORDS } from './input';
+import { oppositionLeft } from './sim/combat/charge';
+import { COMMAND_REST_TICKS } from './sim/combat/perform';
+import { STEP } from './sim/tuning';
+import { commandShow } from './sim/types/command';
+import { furySim, type FuryAction } from './sim/def';
+import { FOOTWORK } from './sim/footwork';
+import { retryWaiting } from './sim/retry';
+import type { FuryEvent, FuryState } from './sim/types/types';
 
 /** E2E, test servers, production builds and hosted previews cannot offer this shortcut. */
 export const LOCAL_POWER =

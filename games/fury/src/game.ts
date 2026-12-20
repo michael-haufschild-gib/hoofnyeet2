@@ -3,7 +3,7 @@ import {
   localPowerGame,
   type LocalAction,
   powerFor,
-} from './local/power';
+} from './local-power';
 import { FURY_CATALOG } from './media';
 import { type DeepReadonly, machine } from '../../../packages/core/src/index';
 import {

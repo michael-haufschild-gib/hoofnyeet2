@@ -4,7 +4,7 @@ import { startFootworkSound } from '../../audio/footwork';
 import { actorDef } from '../../sim/content/roster';
 import { STEP } from '../../sim/tuning';
 import type { FootMark } from '../../sim/types/footwork';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { CastView } from '../cast';
 import { hangBackdrop } from '../controls/gravity';
@@ -127,6 +127,12 @@ export class LiveFootwork {
         ? ease.smoothstep((renderTime - s.since) / 0.2)
         : 0;
     if (!this.show.draw(age, width, play, press)) this.stop();
+  }
+
+  /** The check button lands opposite the opening kick. */
+  get switchWing(): Side | 0 {
+    if (this.move?.code !== 'LLXLL.RX') return 0;
+    return this.move.side === -1 ? 1 : -1;
   }
 
   /** True through the last visual beat, even for releases longer than the guard. */

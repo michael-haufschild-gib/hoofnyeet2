@@ -1,4 +1,5 @@
 import { BitmapText, type Container, TextStyle } from 'pixi.js';
+import { fitReplies, type HitReply } from './controls/answers';
 import { FURY_LETTERS } from './controls/print';
 import type { FuryEvent, Side } from '../sim/types/types';
 import {
@@ -30,14 +31,12 @@ class Credit {
   }
 }
 
-interface Popup {
+interface Popup extends HitReply {
   text: BitmapText;
   label: string;
   /** Point of impact, independent of the other words sharing this side. */
   x: number;
   y: number;
-  life: number;
-  span: number;
   vy: number;
   size: number;
   /** Fitted scale, zero until the first frame lays the text out. */
@@ -49,6 +48,8 @@ interface Popup {
 
 /** How one floating label looks. */
 export interface PopupStyle {
+  /** A direct response to the player, ahead of helper cries in a single seat. */
+  grade?: boolean;
   color?: number;
   size?: number;
   /** Seconds on screen. */
@@ -84,6 +85,7 @@ function inside(n: number, min: number, max: number) {
 /** Short labels that pop out of a hit and drift upwards, in screen pixels. */
 export class Popups {
   private readonly layer: Container;
+  private readonly wing: (() => Side | 0) | undefined;
   private readonly active: Popup[] = [];
   private readonly credits: Credit[] = [];
   private readonly lane: Popup[] = [];
@@ -93,7 +95,8 @@ export class Popups {
   private room: HitLabelRoom = 'wave';
   private swallowed: Side | 0 = 0;
 
-  constructor(layer: Container) {
+  constructor(layer: Container, wing?: () => Side | 0) {
+    this.wing = wing;
     this.layer = layer;
     this.style = new TextStyle({
       fontFamily: FURY_LETTERS.name,
@@ -190,6 +193,8 @@ export class Popups {
       p.x = x;
       p.y = y;
       p.base = 0;
+      p.reserved = false;
+      p.row = undefined;
       return true;
     }
     return false;
@@ -228,14 +233,6 @@ export class Popups {
     return box;
   }
 
-  /** A ticket lasts longer than a grade. Keep the fresh hit at reading size. */
-  private trim(height: number, ui: number) {
-    const limit = Math.max(1, Math.floor(height / (18 * ui)));
-    if (this.lane.length <= limit) return;
-    this.lane.sort((a, b) => a.span - b.span || b.life - a.life);
-    for (const old of this.lane.splice(limit)) old.life = 0;
-  }
-
   /** A second column on wide phones leaves room to read a ticket through a BOOM. */
   private lineUp(layout: Layout, side: Side) {
     const { lane } = this;
@@ -244,7 +241,9 @@ export class Popups {
       if (sameWing(layout, p.x, layout.cx + side)) lane.push(p);
     if (!lane.length) return;
     const box = this.space(layout, side);
-    if (box.boss) this.trim(box.bottom - box.top, layout.ui);
+    const fixed = this.wing?.() === side;
+    const row = fitReplies(lane, layout, box, side, fixed);
+    if (row) return this.stack(layout, 1, row, box);
     const last = lane.at(-1);
     if (!last) return;
     const across = box.right - box.left;
@@ -271,7 +270,8 @@ export class Popups {
       const alone = i + 1 === lane.length && i % cols === 0;
       const width = alone ? across : across / cols;
       const x = box.left + (i % cols) * width;
-      const y = box.top + Math.floor(i / cols) * high;
+      const row = p.row ?? Math.floor(i / cols);
+      const y = box.top + row * high;
       this.place(p, x, y, width - 1, Math.max(1, high - 1));
     }
   }
@@ -287,6 +287,7 @@ export class Popups {
     this.layer.addChild(text);
     const span = style.span ?? 0.75;
     this.active.push({
+      grade: style.grade ?? false,
       text,
       label,
       x,
@@ -320,6 +321,7 @@ export class Popups {
         p.x = layout.cx + (p.x - prev.cx) * scale;
         p.y = layout.ground + (p.y - prev.ground) * scale;
         p.base = 0;
+        p.row = undefined;
       }
     }
     return fresh;

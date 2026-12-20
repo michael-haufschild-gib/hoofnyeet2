@@ -1,7 +1,7 @@
 import type { BitmapText, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { isBank } from '../../sim/content/roster';
-import type { Enemy, FuryState } from '../../sim/types/types';
+import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import type { Layout } from '../stage';
 import { fitWord } from './keycap';
 import { splitCallout } from '../popups';
@@ -11,6 +11,8 @@ export interface Card {
   title: string;
   sub?: string;
   color?: number;
+  /** Printed between the two payouts for its whole lifetime. */
+  inset?: boolean;
   /** Seconds on screen. */
   span?: number;
   /** Smaller cards yield to the bill. Streaks also yield to the performance after the title fades. */
@@ -32,6 +34,13 @@ export interface Card {
   billing?: 1 | 2;
   /** Illustrated first and last words of a bout. */
   ink?: Texture;
+}
+
+/** An AUTO call may outlast the button it shared the stage with. */
+export function insetCall(card: Card, wing?: Side | 0) {
+  if (wing && (card.minor === true || card.move === 'auto'))
+    return { ...card, inset: true };
+  return card;
 }
 
 /** A named attack may interrupt the lesson while carrying its instruction. */
@@ -191,8 +200,9 @@ export function headlineArea(
   layout: Layout,
   introducing: boolean,
   wing: keyof Layout['sky']['wings'] | null,
+  card: Card | null,
 ) {
-  if (s.phase !== 'boss') return layout.sky;
+  if (s.phase !== 'boss') return card?.inset ? layout.sky.inner : layout.sky;
   if (introducing && wing) return layout.sky.wings[wing];
   if (introducing && !s.meter.special && !layout.portrait)
     return layout.sky.opening;

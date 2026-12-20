@@ -132,7 +132,7 @@ export class FurySession {
     stage.decor.addChild(stunts.view);
     const banner = new Banner();
     const { labels, screen, overhead } = stage;
-    const popups = new Popups(labels);
+    const popups = new Popups(labels, () => this.footwork.switchWing);
     const gore = new Gore(stage.fx, stage.floor, art, this.painter, roll);
     stage.floor.addChild(pony.shadow, pads.marks);
     const cast = new CastView(stage.actors, stage.floor, art, cues);

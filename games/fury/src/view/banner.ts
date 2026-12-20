@@ -16,6 +16,7 @@ import { fitWord } from './controls/keycap';
 import {
   bankBill,
   headlineArea,
+  insetCall,
   callRetry,
   nextCall,
   WARNING_AT,
@@ -97,7 +98,7 @@ export class Banner {
       this.title.visible = false;
       this.title = title;
     }
-    this.card = this.carryLesson(card);
+    this.card = insetCall(this.carryLesson(card), this.performance?.switchWing);
     this.area = null;
     this.wing = null;
     this.title.tint = card.color ?? 0xffffff;
@@ -189,7 +190,7 @@ export class Banner {
     if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
     if (bankedAttack(s)?.id === 'orbital') return 'orbital';
     if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
-    return this.speaking ? 'below' : quiet;
+    return this.speaking && !this.card?.inset ? 'below' : quiet;
   }
 
   /** Opening names yield the floor at the first injury or interruption. */
@@ -324,7 +325,7 @@ export class Banner {
     if (live && this.card?.move === 'orbital')
       return this.broadcast(layout, s, this.card);
     const { ui } = layout;
-    const sky = headlineArea(s, layout, this.introducing, this.wing);
+    const sky = headlineArea(s, layout, this.introducing, this.wing, this.card);
     if (ink) {
       this.title.visible = false;
       this.sub.visible = false;

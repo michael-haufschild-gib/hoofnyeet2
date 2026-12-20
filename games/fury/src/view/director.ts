@@ -1,6 +1,7 @@
 import { stageKnockout, stageSplinters } from './players/knockout';
 import { laneDepth, laneRise } from './players/runway';
 import { sunStop } from '../sim/content/realms';
+import type { PopupStyle } from './popups';
 import type { FuryCue } from '../audio/cues';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { ouch } from '../content/quips';
@@ -14,6 +15,10 @@ type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
 
 const GOLD = 0xffe066;
 const RED = 0xff5a4a;
+const INPUT = { grade: true };
+const AIR = { hush: 0.75 };
+const SPECIAL = { hush: 0.15 };
+const BOOM = { hush: 0.4 };
 
 function popAt(
   show: Show,
@@ -22,12 +27,12 @@ function popAt(
   y: number,
   color: number,
   size = 26,
-  hush = 0,
+  reply?: Pick<PopupStyle, 'grade' | 'hush'>,
 ) {
   const layout = show.stage.layout;
   const at = toScreen(layout, x, Math.min(y, -HEADROOM));
   const fit = Math.min(1, Math.max(0.72, layout.zoom / 0.85));
-  show.popups.show(text, at.x, at.y, { color, size: size * fit, hush });
+  show.popups.show(text, at.x, at.y, { color, size: size * fit, ...reply });
 }
 
 /** The crowd follows the escalating feud between Buttercup and thin air. */
@@ -54,7 +59,7 @@ export function airObituary(s: FuryState) {
 function onWhiff(show: Show, s: FuryState, ev: Of<'kick'>) {
   show.cues.play('whiff');
   const call = airObituary(s);
-  if (call) popAt(show, call, ev.side * 176, -165, 0xffd599, 23, 0.75);
+  if (call) popAt(show, call, ev.side * 176, -165, 0xffd599, 23, AIR);
 }
 
 // A helper can excuse the same empty swing. Only a clang on this hoof gets the tin note.
@@ -134,11 +139,20 @@ function labelHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   const x = point?.x ?? ev.x;
   if (move) {
     const cry = specialHit(show, move, ev.side, x, point?.y ?? -ev.y - 56);
-    popAt(show, cry, x, top, GOLD, 27, 0.15);
+    popAt(show, cry, x, top, GOLD, 27, SPECIAL);
   } else if (ev.kind === 'shot' && ev.grade === 'perfect')
-    popAt(show, praise(show), ev.side * 62, Math.min(top, -269), GOLD, 27);
-  else if (ev.grade === 'perfect') popAt(show, praise(show), x, top, GOLD, 30);
-  else popAt(show, 'GOOD', x, top, 0xffffff, 20);
+    popAt(
+      show,
+      praise(show),
+      ev.side * 62,
+      Math.min(top, -269),
+      GOLD,
+      27,
+      INPUT,
+    );
+  else if (ev.grade === 'perfect')
+    popAt(show, praise(show), x, top, GOLD, 30, INPUT);
+  else popAt(show, 'GOOD', x, top, 0xffffff, 20, INPUT);
   return x;
 }
 
@@ -157,7 +171,7 @@ function onBlast(show: Show, ev: Of<'blast'>) {
   show.stage.shake(0.6);
   show.stage.zoomPunch(0.05);
   show.cues.play('blast', show.roll());
-  popAt(show, 'BOOM', x, y - 90, 0xffa53a, 34, 0.4);
+  popAt(show, 'BOOM', x, y - 90, 0xffa53a, 34, BOOM);
 }
 
 function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
@@ -229,7 +243,15 @@ function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
   if (!ev.shell) {
     const where = show.cast.where(ev.uid);
     if (!where) return;
-    popAt(show, 'CLANG!', where.x, where.y - where.h * 0.75, 0xbfd8ff, 24);
+    popAt(
+      show,
+      'CLANG!',
+      where.x,
+      where.y - where.h * 0.75,
+      0xbfd8ff,
+      24,
+      INPUT,
+    );
   }
   show.clanged = s.time;
   if (!ev.side) show.cues.play('clang');

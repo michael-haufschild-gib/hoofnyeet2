@@ -217,6 +217,9 @@ export function fitSky(
   };
   const bandTop = Math.max(start, ground - 495 * zoom);
   const cap = Math.min(24 * ui, 32 * zoom);
+  const inner = bottom > board.bottom ? gap - 3 * ui : cx;
+  const west = Math.max(left, cx - inner);
+  const east = Math.min(right, cx + inner);
   const orbit = { left, right, top: bandTop, bottom: bandTop + cap };
   return {
     top,
@@ -224,6 +227,7 @@ export function fitSky(
     left,
     right,
     orbit,
+    inner: { top, bottom, left: west, right: east },
     ...satelliteBands(board, ui, cap, bout, ring),
     bout,
     ring,

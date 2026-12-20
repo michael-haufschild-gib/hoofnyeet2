@@ -18,10 +18,14 @@ void test('only a load that can cost two hearts in overtime brings its iron teet
     s.pony.hearts = hearts;
     s.pony.maxHearts = max;
     draw();
-    return actors
-      .getChildrenByLabel('crush tread')
-      .filter((g) => g.visible)
-      .map((g) => Math.sign(g.x));
+    const lanes = (label: string) =>
+      actors
+        .getChildrenByLabel(label)
+        .filter((g) => g.visible)
+        .map((g) => Math.sign(g.x));
+    const teeth = lanes('crush tread');
+    assert.deepEqual(lanes('tin horns'), teeth);
+    return teeth;
   }
   assert.deepEqual(marked(45), []);
   assert.deepEqual(marked(84), []);
@@ -37,6 +41,8 @@ void test('only a load that can cost two hearts in overtime brings its iron teet
   assert.deepEqual(marked(101), []);
   b.riders = 4;
   assert.deepEqual(marked(97), []);
+  delete s.tally.recent;
+  assert.deepEqual(marked(101), [1]);
 });
 
 void test('a six-rider tread follows the bend through a phone turn then leaves with the real two-heart hit', (t) => {
@@ -49,12 +55,17 @@ void test('a six-rider tread follows the bend through a phone turn then leaves w
   draw(290);
   const tread = actors.getChildByLabel('crush tread');
   if (!tread) assert.fail('Missing loaded approach');
+  const horns = actors.getChildByLabel('tin horns');
+  if (!horns) assert.fail('Missing helmet warning');
   const start = tread.x;
   for (const width of [290, 417, 290]) {
     draw(width);
     const actor = cast.where(e.uid);
     if (!actor) assert.fail('Missing actor');
     assert.equal(tread.x, actor.x);
+    assert.equal(actors.getChildByLabel('tin horns'), horns);
+    assert.equal(horns.visible, true);
+    assert.ok(horns.getBounds().bottom < actor.y);
     assert.ok(tread.y > actor.y);
     assert.ok(tread.getBounds().bottom <= 0);
     assert.equal(actors.getChildByLabel('crush tread'), tread);
@@ -66,9 +77,11 @@ void test('a six-rider tread follows the bend through a phone turn then leaves w
   }
   assert.equal(hurt?.hearts, 1);
   assert.equal(tread.visible, false);
+  assert.equal(horns.visible, false);
   assert.ok(start - tread.x > 90);
   cast.clear();
   assert.equal(tread.destroyed, true);
+  assert.equal(horns.destroyed, true);
 });
 
 void test('two crushing stacks keep their shoes beneath the tin through a real clang and a three-tap cue', async (t) => {
@@ -141,4 +154,53 @@ void test('a post-century shot and its charging boss gain teeth together and a f
   assert.equal(s.pony.hearts, 3);
   s.tally.recent = ['LLRR.LL', 'LLRR.LL', 'LLRR.LL', 'LLRR.LL'];
   assert.equal(marks().length, 3);
+});
+
+void test('a six-rider helmet carries two hot horns through the clang while its five-rider twin shows the same tap count', async (t) => {
+  const { s, draw, to, b, stamps } = await pairedStacks(t, 96, 6);
+  b.riders = 5;
+  playButtons(s, 'L', 'R');
+  to(36);
+  assert.deepEqual(draw(), [
+    ['×3', 'HOOF'],
+    ['×3', 'YEET'],
+  ]);
+  const [pair] = stamps('tin horns');
+  const hat = stamps('tin helmet').find((h) => h.x < 0);
+  if (!hat || !pair) assert.fail('Missing loaded left helmet');
+  const pinned = () => {
+    assert.equal(stamps('tin horns').length, 1);
+    assert.equal(stamps('tin horns')[0], pair);
+    assert.deepEqual(
+      [pair.x, pair.y, pair.rotation],
+      [hat.x, hat.y, hat.rotation],
+    );
+    assert.ok(pair.zIndex > hat.zIndex);
+    assert.ok(pair.scale.x < 0);
+  };
+  pinned();
+  if (!('containsPoint' in pair) || typeof pair.containsPoint !== 'function')
+    assert.fail('Missing helmet ink');
+  for (const side of [-1, 1]) {
+    assert.equal(pair.containsPoint({ x: 88 * side, y: -77 }), true);
+    assert.equal(pair.containsPoint({ x: 47 * side, y: -77 }), false);
+  }
+  assert.equal(pair.containsPoint({ x: 0, y: -66 }), false);
+  assert.equal(stamps('tin rivets').length, 2);
+  assert.equal(playButtons(s, 'L').find((e) => e.type === 'clang')?.side, -1);
+  assert.deepEqual(draw(568, 320), [
+    ['×2', 'HOOF'],
+    ['×3', 'YEET'],
+  ]);
+  pinned();
+  assert.equal(stamps('tin split').length, 1);
+  s.stop = 96;
+  draw();
+  assert.deepEqual(
+    stamps('tin horns').map((g) => Math.sign(g.scale.x)),
+    [-1, 1],
+  );
+  b.riders = 4;
+  draw();
+  pinned();
 });

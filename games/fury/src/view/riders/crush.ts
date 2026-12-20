@@ -84,12 +84,13 @@ export class CrushTreads {
     return layer.addChild(shoe);
   }
 
+  /** Return the same damage decision for the helmet, even if the wearer hides its shoes. */
   press(layer: Container, s: FuryState, e: Enemy, m: CastMember, span: number) {
-    if (!this.active || !approaching(e, m)) return;
-    if (Math.abs(m.x) > span + 108) return;
+    if (!this.active || !approaching(e, m)) return false;
+    if (Math.abs(m.x) > span + 108) return false;
     // Scan the paid moves only once, and only if a threat reaches the camera.
     this.mail ??= fanMail(s);
-    if (contactDamage(s, e, this.mail) !== 2) return;
+    if (contactDamage(s, e, this.mail) !== 2) return false;
     const scale = shoeScale(e, m);
     const shoe = this.shoes[this.count++] ?? this.stamp(layer);
     // Tip on the leading tooth. Both dig in as the load hits the flat.
@@ -101,6 +102,7 @@ export class CrushTreads {
     shoe.rotation = -e.side * pitch;
     shoe.zIndex = m.sprite.zIndex - 0.05;
     shoe.alpha = m.sprite.alpha;
+    return true;
   }
 
   finish() {

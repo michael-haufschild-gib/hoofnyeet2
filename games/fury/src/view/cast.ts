@@ -228,7 +228,6 @@ export class CastView {
       const member = this.pose(s, e, time, span, first);
       if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
       this.dress(s, e, member, span);
-      this.treads.press(layer, s, e, member, span);
       if (first) this.soapbox.approach(layer, s, e, member, time, span);
     }
     this.removeMissing();
@@ -267,11 +266,12 @@ export class CastView {
 
   private dress(s: FuryState, e: Enemy, m: CastMember, span: number) {
     const { cap, tins, helmeted } = this;
+    const crush = this.treads.press(this.layer, s, e, m, span);
     if (e.hard) {
       helmeted.add(e.uid);
       m.seat(e, this.layer, cap);
       tins.hold(e.uid, cap, e.shove ? shoveDone(e.shove, this.impactTime) : 1);
-      tins.mark(s, e);
+      tins.mark(s, e, crush);
     }
     const boss = m.player;
     if (!(boss instanceof Headliner)) return;

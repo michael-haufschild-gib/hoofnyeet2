@@ -60,8 +60,9 @@ function scatter(uid: number, salt: number) {
  * even if the wearer survives the impact.
  */
 export class TinHats {
-  private readonly rivets = new HatPrint(false);
-  private readonly splits = new HatPrint(true);
+  private readonly rivets = new HatPrint('tin rivets');
+  private readonly splits = new HatPrint('tin split');
+  private readonly horns = new HatPrint('tin horns');
   private readonly worn = new Map<number, Sprite>();
   private readonly loose: Loose[] = [];
   private readonly layer: Container;
@@ -113,9 +114,10 @@ export class TinHats {
   }
 
   /** A machine can clang harmlessly. Only a real brace receipt leaves a crack. */
-  mark(s: FuryState, e: Enemy) {
+  mark(s: FuryState, e: Enemy, crush: boolean) {
     const hat = this.worn.get(e.uid);
     if (!hat) return;
+    if (crush) this.horns.pin(this.layer, hat);
     if (e.dent) {
       const open =
         e.rung !== undefined && e.rung === s.pony.scuffedUntil?.[e.side];
@@ -160,6 +162,7 @@ export class TinHats {
     }
     this.rivets.finish();
     this.splits.finish();
+    this.horns.finish();
     this.tumble(dt);
   }
 
@@ -179,17 +182,62 @@ export class TinHats {
     for (const piece of this.loose) piece.hat.destroy();
     this.rivets.clear();
     this.splits.clear();
+    this.horns.clear();
     this.worn.clear();
     this.loose.length = 0;
   }
 }
 
+type Stamp = 'tin rivets' | 'tin split' | 'tin horns';
+
+// Repeat the pair of hot teeth above a crowded floor. Keep the centre of
+// the crown clear for the brass or its split, even at full width.
+function horns(g: Graphics) {
+  for (const side of [-1, 1]) {
+    g.poly([
+      60 * side,
+      -51,
+      68 * side,
+      -109,
+      92 * side,
+      -102,
+      135 * side,
+      -165,
+      134 * side,
+      -105,
+      116 * side,
+      -65,
+      89 * side,
+      -46,
+    ])
+      .fill(0xff372a)
+      .stroke({ color: 0x270e22, width: 14, join: 'round' })
+      .poly([
+        71 * side,
+        -64,
+        78 * side,
+        -93,
+        97 * side,
+        -85,
+        123 * side,
+        -126,
+        111 * side,
+        -84,
+        90 * side,
+        -65,
+      ])
+      .fill(0xfff6a3);
+  }
+  return g;
+}
+
 /** A brass brace spans the metal between the ears. Its split reaches through the bill. */
-function capInk(crack: boolean) {
+function capInk(stamp: Stamp) {
   const g = new Graphics();
   g.context.batchMode = 'batch';
   const ink = 0x210e21;
-  if (crack)
+  if (stamp === 'tin horns') return horns(g);
+  if (stamp === 'tin split')
     return g
       .poly([-4, -106, -19, -72, 8, -69, -12, -34, 8, -12], false)
       .stroke({ color: ink, width: 27, join: 'round' })
@@ -210,18 +258,18 @@ function capInk(crack: boolean) {
 class HatPrint {
   private readonly copies: Graphics[] = [];
   private count = 0;
-  private readonly split: boolean;
+  private readonly stamp: Stamp;
 
-  constructor(split: boolean) {
-    this.split = split;
+  constructor(stamp: Stamp) {
+    this.stamp = stamp;
   }
 
   private add(layer: Container) {
     const source = this.copies[0];
     const mark = source
       ? new Graphics({ context: source.context })
-      : capInk(this.split);
-    mark.label = this.split ? 'tin split' : 'tin rivets';
+      : capInk(this.stamp);
+    mark.label = this.stamp;
     this.copies.push(mark);
     return layer.addChild(mark);
   }

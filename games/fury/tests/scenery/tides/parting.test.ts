@@ -4,6 +4,7 @@ import { standardRoute } from '../../../src/sim/content/realms';
 import { venueAt } from '../../../src/sim/content/venues';
 import { stageParts, venuePainting } from '../../../src/view/players/program';
 import { Painting } from '../../../src/view/scenery/painting';
+import { fitLayout } from '../../../src/view/stage';
 import type { paintGrid } from '../../../src/view/scenery/paint-grid';
 import { hangPainting } from '../workshop';
 import { bossBout } from '../../combat/late-cast';
@@ -232,3 +233,68 @@ void test('after the knockout paper leaves the wash the two eggs slap palms, the
   at(4.67);
   assert.ok(left.getBounds().minY > lane * 0.8);
 });
+
+for (const [grade, delay] of [
+  ['A', 0],
+  ['S', 90],
+] as const)
+  void test(`the Egg Wash pair meet below rank ${grade} after the last prize shower and spring apart before travel`, async (t) => {
+    const { scene } = await wash(t, venueAt(ROUTE, 30), 0);
+    const { s } = bossBout(30);
+    s.phase = 'clear';
+    s.since = s.time;
+    s.rank = grade;
+    const eggs = scene.view.getChildrenByLabel('diving egg', true);
+    assert.equal(eggs.length, 2);
+    const palms = eggs.map((egg) => egg.getChildrenByLabel('hand')[1]);
+    const faces = eggs.map((egg) => egg.getChildByLabel('dive goggles'));
+    for (const [width, height] of SCREENS) {
+      const layout = fitLayout(
+        {
+          width,
+          height,
+          dpr: 2,
+          safe: { left: 0, right: 0, top: 0, bottom: 0 },
+        },
+        width >= 1200 ? 'desktop' : 'mobile',
+      );
+      scene.fit(width, layout.ground, layout.lane);
+      const { board, sky, lane, cx } = layout;
+      for (let tick = 231; tick <= 273; tick++) {
+        const at = tick + delay;
+        const where = width + '×' + height + ' at ' + at;
+        s.time = s.since + at / 120;
+        scene.react(s, layout);
+        scene.place(0, 32 + at / 120, 3);
+        for (const part of [...palms, ...faces]) {
+          if (!part) throw new Error('Missing hand or face at ' + where);
+          const b = part.getBounds();
+          assert.ok(b.minY >= Math.max(board.bottom, sky.bottom), where);
+          assert.ok(b.maxY <= lane, where);
+          assert.ok(b.minX >= cx + sky.gap && b.maxX <= board.right, where);
+        }
+        const [a, b] = palms.map((p) => p?.getBounds());
+        if (!a || !b) throw new Error('Missing palms at ' + where);
+        if (tick <= 258) {
+          assert.ok(
+            Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) >= 8,
+            where,
+          );
+          assert.ok(
+            Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) >= 15,
+            where,
+          );
+        }
+        if (tick === 273) assert.ok(b.minX - a.maxX > 7, where);
+      }
+      s.time = s.since + 3.44;
+      scene.react(s, layout);
+      scene.place(0, 35.44, 3);
+      for (const egg of eggs)
+        assert.ok(
+          egg.getBounds().minY > lane ||
+            egg.getBounds().maxX < 0 ||
+            egg.getBounds().minX > width,
+        );
+    }
+  });

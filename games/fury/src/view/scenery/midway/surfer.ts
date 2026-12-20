@@ -27,7 +27,14 @@ function mask() {
 }
 
 /** One closing gesture shared by both arms of the sea and both riders. */
-export type WashClap = Readonly<{ age: number; slap: number; close: number }>;
+export type WashClap = Readonly<{
+  age: number;
+  slap: number;
+  close: number;
+  size: number;
+  offset: number;
+  mid: number;
+}>;
 
 /** Two swimmers take turns rolling over their own breaker. A kick throws the nearer hands up. */
 export class WashSurfer {
@@ -76,9 +83,17 @@ export class WashSurfer {
     const { age, close } = clap;
     const squash = midwayArc(age - 0.64, 0.237);
     const pop = midwayArc(age - 0.913, 0.51);
-    const tall = size * (1 + 0.251 * close);
-    const cx = this.width * 0.5 - (0.57 - 0.066 * squash + 0.63 * pop) * tall;
-    const cy = y - height * (0.168 - 0.047 * squash + 0.161 * pop);
+    const framed = clap.size > 0;
+    const tall = framed
+      ? size + (clap.size - size) * close
+      : size * (1 + 0.251 * close);
+    // The two riders have mirrored parents. Both need the same screen-space offset.
+    const middle = this.width * 0.5 - (framed ? this.side * clap.offset : 0);
+    const cx =
+      middle - (0.57 - 0.066 * squash + (framed ? 0.18 : 0.63) * pop) * tall;
+    const cy = framed
+      ? clap.mid + tall * (0.12 * squash - 0.04 * pop)
+      : y - height * (0.168 - 0.047 * squash + 0.161 * pop);
     this.egg.position.set(
       this.egg.x + (cx - this.egg.x) * close,
       this.egg.y + (cy - this.egg.y) * close,

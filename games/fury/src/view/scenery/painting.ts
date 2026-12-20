@@ -263,7 +263,7 @@ export class Painting {
       if (a instanceof MidwayMotion) a.beltAge = beltAge;
       if (b instanceof MidwayMotion) b.beltAge = beltAge;
     }
-    if (s.phase === 'clear') this.tide?.lastWash(s.time - s.since);
+    if (s.phase === 'clear') this.tide?.lastWash(s, layout);
     if (this.wrecked || !(this.racket || this.main.responsive)) return;
     if (stageDamage(s)) this.wreck();
   }

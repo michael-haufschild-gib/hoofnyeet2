@@ -1,6 +1,8 @@
 import { Container, type Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import { KNOCKOUT_TIME } from '../../../sim/tuning';
+import type { FuryState } from '../../../sim/types/types';
+import type { Layout } from '../../controls/layout';
 import { WashBreaker } from './breaker';
 import type { MidwaySheet } from './pages';
 import type { MidwayWreck } from './wreck';
@@ -12,7 +14,14 @@ export class PartedWash {
   private readonly port;
   private readonly starboard;
   private readonly wreck;
-  private readonly clap = { age: 0, slap: 0, close: 0 };
+  private readonly clap = {
+    age: 0,
+    slap: 0,
+    close: 0,
+    size: 0,
+    offset: 0,
+    mid: 0,
+  };
   private drained = 0;
 
   constructor(picture: Texture, sheet: MidwaySheet, wreck: MidwayWreck) {
@@ -42,12 +51,28 @@ export class PartedWash {
   }
 
   /** Keep the performers on the low beach for the pick and the departure. */
-  lastWash(age: number) {
+  lastWash(s: FuryState, layout?: Layout) {
     const clap = this.clap;
-    clap.age = Math.max(0, age - KNOCKOUT_TIME);
+    // An S throws prizes and a crown past both faces. Slap as the crown lands on the judge.
+    const shower = s.rank === 'S';
+    const age = s.time - s.since - KNOCKOUT_TIME;
+    clap.age = Math.max(0, age - (shower ? 0.75 : 0));
     clap.slap = ease.smoothstep((clap.age - 0.12) / 0.548);
-    this.drained = ease.smoothstep((clap.age - 1.028) / 0.8);
+    this.drained = ease.smoothstep((clap.age - 1.028) / (shower ? 0.39 : 0.8));
     clap.close = clap.slap * (1 - this.drained);
+    clap.size = 0;
+    if (!layout || !clap.close) return;
+    // Rank owns the sky and Buttercup owns the middle. Both palms meet in the right wing.
+    const { sky, board, cx, lane } = layout;
+    const top = Math.max(sky.bottom, board.bottom);
+    const size = Math.min(
+      0.4 * (board.right - cx - sky.gap),
+      0.65 * (lane - top),
+    );
+    if (size <= 0) return;
+    clap.size = size;
+    clap.offset = sky.gap + 1.25 * size;
+    clap.mid = (top + lane) * 0.5;
   }
 
   /** The drum reverses under load even on a perfect run without a special. Damage can set it off sooner. @hot */

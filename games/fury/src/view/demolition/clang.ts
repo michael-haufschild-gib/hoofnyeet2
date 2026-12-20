@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type PointData } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { Side } from '../../sim/types/types';
 
@@ -40,12 +40,10 @@ export class ScrapClang {
     splinter(CREAM, -0.9, 0.435),
     splinter(GOLD, 0.9, 0.435),
   ];
-  private readonly side;
   private start = -100;
   private size = 1;
 
   constructor(side: Side) {
-    this.side = side;
     this.view = new Container({
       label: side === -1 ? 'hoof sparks' : 'yeet sparks',
     });
@@ -59,11 +57,11 @@ export class ScrapClang {
     this.size = (hard ? 1 : 0.72) * (split ? 1.22 : 1);
   }
 
-  pose(tick: number, edge: number, height: number) {
+  pose(tick: number, site: PointData) {
     const age = tick - this.start;
     this.view.visible = age >= 0 && age < 21;
     if (!this.view.visible) return;
-    this.view.position.set(this.side * edge, -height);
+    this.view.position.copyFrom(site);
     const spread = ease.outQuad(age / 19);
     this.bite.scale.set(this.size * (0.68 + 0.43 * ease.outQuad(age / 6)));
     this.bite.alpha = ease.smoothstep((13 - age) / 9);

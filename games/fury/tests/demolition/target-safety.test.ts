@@ -5,6 +5,7 @@ import {
   DEMOLITION_LIMIT,
   demolitionResult,
   demolitionSeam,
+  demolitionSide,
 } from '../../src/sim/demolition';
 import { scrapRing } from './target-ring';
 
@@ -77,7 +78,7 @@ void test('paired kicks keep every target and its rebuild clear of the header an
     let high = 0;
     let wide = 0;
     let low = 0;
-    while (s.step - round.ticks < 215 && s.step < 800) {
+    while (s.step - round.ticks < 215 && s.step <= DEMOLITION_LIMIT) {
       if (s.step % 9 === 0) step(-1, 1);
       else step();
       const bounds = target.view.getBounds();
@@ -95,21 +96,25 @@ void test('paired kicks keep every target and its rebuild clear of the header an
 void test('even a paired kick leaves two short sparks tied to the moving contact points while the panels bend', async (t) => {
   const art = theatre(t, 864, 576);
   for (let level = 15; level <= 120; level += 15) {
-    const { s, step, target } = await scrapRing(t, level, art);
+    const { s, step, target, round } = await scrapRing(t, level, art);
     const left = target.view.getChildByLabel('hoof sparks', true);
     const right = target.view.getChildByLabel('yeet sparks', true);
     if (!left || !right) assert.fail('Missing impact pair');
     assert.deepEqual([left.visible, right.visible], [false, false]);
     step(-1, 1);
+    const side = demolitionSide(round);
     const reach = target.contact;
-    assert.deepEqual([left.x, right.x], [-reach, reach]);
-    assert.equal(left.y, -target.height);
-    assert.equal(right.y, left.y);
+    const split = round.target === 'challenger' ? 7 : 12;
+    const contact = side * reach;
+    assert.deepEqual([left.x, right.x], [contact, contact]);
+    assert.equal(left.y, -target.vault.belt - split * side);
+    assert.equal(right.y, -target.vault.belt + split * side);
     assert.deepEqual([left.visible, right.visible], [true, true]);
     const first = left.getBounds().width;
     for (let i = 0; i < 6; i++) step();
-    assert.notEqual(target.contact, reach);
-    assert.deepEqual([left.x, right.x], [-target.contact, target.contact]);
+    const pressedX = side * target.contact;
+    assert.notEqual(pressedX, contact);
+    assert.deepEqual([left.x, right.x], [pressedX, pressedX]);
     assert.ok(left.getBounds().width > first);
     const pressed = left.getBounds().width;
     target.pose(s.step);

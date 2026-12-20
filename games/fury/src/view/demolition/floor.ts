@@ -99,13 +99,21 @@ export class ScrapFloor {
     this.view.addChild(sky, this.left, this.right, this.deck, this.seal);
   }
 
-  fit(layout: Layout, roof: number, room: Container) {
+  fit(layout: Layout, roof: number, room: Container, lift: number) {
     const { safe, width, height, play, pads } = layout;
     const span = width - safe.left - safe.right;
     const cx = safe.left + span / 2;
-    const space = pads.L.y - roof;
-    const scale = Math.max(0.01, Math.min((span - 16) / 635, space / 353));
-    const ground = roof + 300 * scale + Math.max(0, space - 353 * scale) * 0.62;
+    const portrait = height > width;
+    const bottom = portrait
+      ? Math.min(pads.L.y, play) - 26 * layout.ui
+      : pads.L.y;
+    const space = bottom - roof;
+    // Keep the stage still from the first blow through the highest jump.
+    const clearance = Math.max(300, lift + 144);
+    const depth = clearance + (portrait ? 42 : 53);
+    const scale = Math.max(0.01, Math.min((span - 16) / 635, space / depth));
+    const ground =
+      roof + clearance * scale + Math.max(0, space - depth * scale) * 0.62;
     room.position.set(cx, ground);
     room.scale.set(scale);
     this.sky.position.set(width / 2, ground / 2);

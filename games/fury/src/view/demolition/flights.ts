@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type PointData } from 'pixi.js';
 import {
   ease,
   nextRandom,
@@ -23,13 +23,21 @@ export class ScrapArc {
   private floor = 0;
   private impact = 0;
   private bounce = 0;
+  private flat = false;
   private readonly piece;
 
   constructor(piece: Container) {
     this.piece = piece;
   }
 
-  launch(time: number, vx: number, lift: number, spin: number, radius: number) {
+  launch(
+    time: number,
+    vx: number,
+    lift: number,
+    spin: number,
+    radius: number,
+    rest?: number,
+  ) {
     const piece = this.piece;
     this.at = time;
     this.floor = -radius;
@@ -47,6 +55,14 @@ export class ScrapArc {
     );
     this.impact = (this.lift + speed) / GRAVITY;
     this.bounce = speed * 0.38;
+    this.flat = rest !== undefined;
+    if (rest !== undefined && this.impact > 0) {
+      // Finish the nearest half-turn at first contact, with a painted edge down.
+      const turns = Math.round(
+        (this.angle + spin * this.impact - rest) / Math.PI,
+      );
+      this.spin = (rest + turns * Math.PI - this.angle) / this.impact;
+    }
   }
 
   /** Evaluate at absolute age so skipped frames and pauses cannot integrate extra gravity. */
@@ -66,7 +82,11 @@ export class ScrapArc {
     this.piece.x = x - Math.sign(x) * fold * 1.49;
     this.piece.y =
       this.y + first * (GRAVITY * first * 0.5 - this.lift) - rebound;
-    this.piece.rotation = this.angle + this.spin * travel;
+    // A flat plate rocks on the rebound. Round parts reverse their roll at a rail.
+    const roll =
+      fold === 0 || this.vx === 0 ? travel : (this.piece.x - this.x) / this.vx;
+    this.piece.rotation =
+      this.angle + this.spin * (this.flat ? first + rebound * 0.0007 : roll);
   }
 }
 
@@ -172,17 +192,10 @@ export class ScrapShower {
   readonly view = new Container({ label: 'spray' });
   private readonly pool: Fragment[] = [];
   private readonly paper: boolean;
-  private readonly height;
   private cursor = 0;
   private readonly seed;
 
-  constructor(
-    cell: ScrapCell,
-    target: DemolitionTarget,
-    lap: number,
-    height: number,
-  ) {
-    this.height = height;
+  constructor(cell: ScrapCell, target: DemolitionTarget, lap: number) {
     this.paper = target === 'binder';
     const coin = target === 'cabinet';
     this.seed = stream(lap, 'view:scrap:' + target);
@@ -200,10 +213,11 @@ export class ScrapShower {
     return hard ? 2 : 1;
   }
 
-  private blast(time: number, x: number, finish: boolean, i: number) {
+  private blast(time: number, site: PointData, finish: boolean, i: number) {
     const part = this.pool[this.cursor++ % this.pool.length];
     if (!part) return;
     const draw = nextRandom(this.seed);
+    const { x, y } = site;
     const from = finish ? (draw - 0.5) * 90 : x;
     const side: Side = x > 0 ? 1 : -1;
     const scatter = i % 2 ? 1 : -1;
@@ -214,19 +228,13 @@ export class ScrapShower {
     const bay = (Math.floor(i / 2) + nextRandom(this.seed)) / 14;
     const spray = finish ? scatter * (60 + bay * 166) : 210 * out;
     const speed = this.paper ? spray - from : range * out;
-    part.launch(
-      time + delay,
-      from,
-      this.paper ? -123 : -this.height,
-      speed,
-      draw,
-    );
+    part.launch(time + delay, from, this.paper ? -123 : y, speed, draw);
   }
 
-  hit(time: number, x: number, step: number, hard: boolean) {
+  hit(time: number, site: PointData, step: number, hard: boolean) {
     if (this.paper && !step) return;
     const count = this.amount(step, hard);
-    for (let i = 0; i < count; i++) this.blast(time, x, step === 4, i);
+    for (let i = 0; i < count; i++) this.blast(time, site, step === 4, i);
   }
 
   pose(time: number) {

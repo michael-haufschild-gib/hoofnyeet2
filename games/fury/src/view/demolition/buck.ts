@@ -6,9 +6,11 @@ import {
   composeSkin,
   createPose,
   slotAt,
+  type Pose,
   type Rig,
 } from '../../../../../packages/rig/src/index';
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
+import { PONY_BODY_Y } from '../../rigs/pony';
 import { ponyGround } from '../../rigs/pony-ground';
 import { ponyPoseLayer } from '../../rigs/pony-layer';
 import { demolitionResult } from '../../sim/demolition';
@@ -19,24 +21,51 @@ import { PonyArt } from '../pony/coats';
 import { PonyMoves } from '../pony/moves';
 import { PonyPortrait } from '../pony/portrait';
 import { HoofMark, StrikingHoof } from '../pony/strike';
+import type { ScrapVault } from './vault';
 
 type Strike = Extract<FuryEvent, { type: 'kick' }>;
 
-function joints(rig: Rig, side: Side) {
+function knee(rig: Rig, name: string, across: number, fold: number) {
+  return {
+    x: channelAt(rig, name, 'x'),
+    angle: channelAt(rig, name, 'rotate'),
+    slot: slotAt(rig, name),
+    across,
+    fold,
+  };
+}
+
+function joints(rig: Rig) {
   return {
     look: channelAt(rig, 'head', 'scaleX'),
     neck: channelAt(rig, 'head', 'x'),
     chin: channelAt(rig, 'head', 'y'),
     nod: channelAt(rig, 'head', 'rotate'),
+    shift: channelAt(rig, 'body', 'x'),
+    tail: channelAt(rig, 'tail', 'x'),
+    whip: channelAt(rig, 'tail', 'rotate'),
     pitch: channelAt(rig, 'body', 'rotate'),
     rear: channelAt(rig, 'body', 'y'),
     face: slotAt(rig, 'head'),
-    wink: attachmentAt(rig, side === 1 ? 'face:wink' : 'face:grin'),
+    wink: attachmentAt(rig, 'face:wink'),
+    flying: attachmentAt(rig, 'face:roar'),
+    bent: attachmentAt(rig, 'bentLeg'),
+    legs: [
+      knee(rig, 'backLeg1', -11, 0.7),
+      knee(rig, 'backLeg2', 13, 1.12),
+      knee(rig, 'frontLeg1', 12, -0.96),
+      knee(rig, 'frontLeg2', -15, -0.6),
+    ],
     lost: attachmentAt(rig, 'face:aghast'),
   };
 }
 
-/** Each double has her own hind hoof, kick track and over-the-shoulder glance. */
+function steer(pose: Pose, channel: number, value: number, weight: number) {
+  const origin = pose.local[channel] ?? 0;
+  pose.local[channel] = origin + (value - origin) * weight;
+}
+
+/** A single athlete. Both controls drive rear shoes, even on the roof. */
 export class ScrapBuck {
   readonly view;
   readonly pose;
@@ -45,21 +74,31 @@ export class ScrapBuck {
     .ellipse(0, 0, 67, 9)
     .fill({ color: 0x260c1c, alpha: 0.44 });
   private readonly scope = createScope('demolition pony');
-  private readonly side;
   private readonly rigView;
   private readonly portrait;
   private readonly moves;
   private readonly stance;
   private readonly ground;
+  private readonly input = {
+    time: 0,
+    kick: null,
+    gather: 0,
+    hitAt: null,
+    rampage: false,
+    swagger: 0,
+    cool: false,
+    lastHeart: false,
+  };
   private readonly joints;
-  private readonly foot;
-  private readonly point = new HoofMark();
-  private at = -1;
+  private readonly near;
+  private readonly far;
+  private readonly points = { [-1]: new HoofMark(), 1: new HoofMark() };
+  private readonly at = { [-1]: -1, 1: -1 };
+  private lead: Side = -1;
 
-  constructor(art: FuryArt, rig: Rig, side: Side, edge: number) {
+  constructor(art: FuryArt, rig: Rig) {
     this.rig = rig;
-    this.side = side;
-    this.joints = joints(rig, side);
+    this.joints = joints(rig);
     const images = new PonyArt(art, null);
     this.pose = createPose(rig);
     this.moves = new PonyMoves(rig);
@@ -68,29 +107,26 @@ export class ScrapBuck {
     this.rigView = new RigView(rig, images.frame, this.scope);
     this.rigView.skin(composeSkin(rig, ['buttercup']));
     this.view = this.rigView.view;
-    this.view.label = side === -1 ? 'Buttercup left' : 'Buttercup right';
-    this.view.scale.x = side;
-    this.view.x = this.shadow.x = side * (edge + 91);
+    this.view.label = 'Buttercup';
     this.portrait = new PonyPortrait(rig, this.view, images);
     this.portrait.dress('buttercup');
-    this.foot = new StrikingHoof(-1, rig, this.pose, this.view, this.scope);
-    this.foot.dress();
+    this.near = new StrikingHoof(-1, rig, this.pose, this.view, this.scope);
+    this.far = new StrikingHoof(-1, rig, this.pose, this.view, this.scope, 1);
+    this.near.dress();
+    this.far.dress();
   }
 
   kick(s: FuryState, ev: Strike) {
-    if (ev.side !== this.side) return;
-    this.at = s.time;
-    // The other thumb can own the latest aim on the same tick. Each double bucks alone.
-    const local =
-      s.pony.aim === ev.side ? s : { ...s, pony: { ...s.pony, aim: ev.side } };
-    this.moves.attacks.kick(local, ev);
+    this.lead = ev.side;
+    this.at[ev.side] = s.time;
+    this.moves.attacks.kick(s, ev);
   }
 
   private glance(s: FuryState) {
     const time = s.time;
     const { local, attachment } = this.pose;
     const j = this.joints;
-    const swing = Math.sin(5.2 * time + this.side);
+    const swing = Math.sin(5.2 * time);
     local[j.look] = -(local[j.look] ?? 1);
     local[j.neck] = (local[j.neck] ?? 47) - 16;
     local[j.chin] = (local[j.chin] ?? -27) - 11;
@@ -110,7 +146,7 @@ export class ScrapBuck {
   private cheer(age: number) {
     const { local, attachment } = this.pose;
     const j = this.joints;
-    const beat = age - (this.side === 1 ? 0.31 : 0.16);
+    const beat = age - 0.16;
     if (beat <= 0) return;
     const leap = ease.linear(beat / 0.59);
     const rear = 4 * leap * (1 - leap);
@@ -120,35 +156,63 @@ export class ScrapBuck {
     attachment[j.face] = j.wink;
   }
 
-  /** The shoe follows the failing panel while the actual strike owns contact. */
-  draw(s: FuryState, edge: number, height: number) {
+  // Fold into a front-on silhouette at the apex. The shoulders and hips
+  // turn under the face so the bridle never teleports across the torso.
+  private bound(v: ScrapVault) {
+    const p = this.pose;
+    const j = this.joints;
+    const { rise, turn, crouch } = v;
+    const air = ease.smoothstep(rise / 0.62);
+    const profile = 1 - turn;
+    steer(p, j.shift, 0, air);
+    steer(p, j.rear, PONY_BODY_Y, air);
+    p.local[j.rear] =
+      (p.local[j.rear] ?? PONY_BODY_Y) - rise * v.lift + crouch * 8;
+    steer(p, j.pitch, 0.38 * profile, air);
+    steer(p, j.neck, 32 * profile, air);
+    steer(p, j.chin, -40, air);
+    steer(p, j.nod, -0.63 * profile, air);
+    steer(p, j.tail, -59 * profile, air);
+    steer(p, j.whip, 1.02 * profile, air);
+    if (air > 0.45) p.attachment[j.face] = j.flying;
+    for (const leg of j.legs) {
+      const hip = (p.local[leg.x] ?? 0) * profile + leg.across * turn * v.side;
+      steer(p, leg.x, hip, air);
+      const curl = leg.fold * profile + turn * v.side * leg.across * -0.055;
+      steer(p, leg.angle, Math.PI / 2 + curl, air);
+      if (air > 0.45 || crouch > 0.5) p.attachment[leg.slot] = j.bent;
+    }
+  }
+
+  private plant(t: number, v: ScrapVault, key: Side, foot: StrikingHoof) {
+    const shoe = v.shoes[key];
+    const mark = this.points[key];
+    const at = this.at[key];
+    if (at >= 0) mark.strike(shoe.x - v.x, shoe.y, at, at);
+    // Bend the knee out of the way of the other heel under a roof stomp.
+    const bow = -key * v.side * 13 * v.rise;
+    foot.apply(this.pose, t, mark, v.side, true, bow);
+  }
+
+  /** The planted shoe stays with its panel while the rider crosses and lands. */
+  draw(s: FuryState, v: ScrapVault) {
     const t = s.time;
-    const gather = s.pony.queued[this.side] ? 0.65 : 0;
+    this.view.x = this.shadow.x = v.x;
+    this.shadow.alpha = 1 - v.rise * 0.76;
+    this.view.scale.x = v.side;
+    this.input.time = t;
+    this.input.gather = s.pony.queued[-1] || s.pony.queued[1] ? 0.65 : 0;
     this.moves.update(s, null);
     this.moves.sample(this.pose);
-    this.stance(this.rig, this.pose, {
-      time: t + this.side * 0.18,
-      kick: null,
-      gather,
-      hitAt: null,
-      rampage: false,
-      swagger: 0,
-      cool: false,
-      lastHeart: false,
-    });
+    this.stance(this.rig, this.pose, this.input);
     this.glance(s);
+    if (v.rise || v.crouch) this.bound(v);
     this.portrait.take.stage(s, this.pose, t);
     this.ground(this.pose, false);
-    if (this.at >= 0)
-      this.point.strike(
-        this.side * edge - this.view.x,
-        -height,
-        this.at,
-        this.at,
-      );
-    this.foot.apply(this.pose, t, this.point, this.side, false);
+    this.plant(t, v, this.lead, this.near);
+    this.plant(t, v, this.lead === 1 ? -1 : 1, this.far);
     this.rigView.apply(this.pose);
-    this.portrait.draw(s, this.pose, t, this.side);
+    this.portrait.draw(s, this.pose, t, v.side);
   }
 
   dispose() {

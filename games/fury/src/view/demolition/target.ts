@@ -1,7 +1,7 @@
 import { Container } from 'pixi.js';
 import { demolitionSeam } from '../../sim/demolition';
 import { STEP } from '../../sim/tuning';
-import type { Demolition, DemolitionTarget } from '../../sim/types/demolition';
+import type { Demolition } from '../../sim/types/demolition';
 import type { FuryEvent } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { ScrapClang } from './clang';
@@ -10,29 +10,13 @@ import { LooseFittings } from './fittings';
 import { ScrapShower } from './flights';
 import { BreakingShell, type ScrapCell } from './panels';
 import { LastLaugh } from './payoff';
+import { ScrapVault } from './vault';
 
-// The shuttle nose and round props curve away below their widest point.
-// Plant each shoe inside the painted rim, including the bent panel art.
-const CONTACT: Record<
-  DemolitionTarget,
-  readonly [inset: number, height: number]
-> = {
-  trabant: [8, 64],
-  challenger: [9, 94],
-  orphanage: [14, 78],
-  box: [19, 58],
-  binder: [11, 72],
-  moon: [14, 104],
-  planet: [18, 105],
-  cabinet: [8, 70],
-};
-
-/** A single demolition target at floor centre. The arena supplies both kickers and the clock. */
+/** A single demolition target at floor centre. The same shoe marks feed the rig, the splinters and the sparks. */
 export class ScrapTarget {
   readonly view = new Container({ label: 'scrap target' });
   private readonly seam;
-  private readonly inset;
-  readonly height;
+  readonly vault;
   private readonly body;
   private readonly fittings;
   private readonly spray;
@@ -53,10 +37,10 @@ export class ScrapTarget {
     ] as const;
     const cell: ScrapCell = (index) => sheet[index];
     this.seam = demolitionSeam(round);
-    [this.inset, this.height] = CONTACT[target];
     this.body = new BreakingShell(target, cell);
+    this.vault = new ScrapVault(round, this.body.reach);
     this.fittings = new LooseFittings(target, cell, lap, this.body);
-    this.spray = new ScrapShower(cell, target, lap, this.height);
+    this.spray = new ScrapShower(cell, target, lap);
     this.seats = target === 'orphanage' ? new ToyRescue(cell, lap) : null;
     this.payoff =
       target === 'orphanage' ? null : new LastLaugh(target, cell, lap);
@@ -80,7 +64,10 @@ export class ScrapTarget {
 
   /** Shoetip position shared with the chip emitter, in floor units from centre. */
   get contact() {
-    return this.edge - this.inset;
+    // A door gives at the floor. The higher the belt, the farther
+    // its painted edge swings inward under the toe.
+    const kickback = Math.abs(this.body.jolt) * (6 + this.vault.belt * 0.08);
+    return this.edge - this.vault.inset - kickback;
   }
 
   /** Take kicks in event order. The state's damage already includes both hooves. */
@@ -91,15 +78,18 @@ export class ScrapTarget {
     const hard = ev.grade === 'perfect';
     const bend = dent.damage / this.seam;
     const step = dent.reaction === 'dent' ? 0 : Math.floor(bend);
-    this.body.hit(time, ev.side, hard, bend);
+    this.vault.pose(tick);
+    const side = this.vault.side;
+    this.body.hit(time, side, hard, bend);
     this.body.pose(time);
-    this.spray.hit(time, ev.side * this.contact, step, hard);
+    const strike = this.vault.strike(ev.side, this.contact);
+    this.spray.hit(time, strike, step, hard);
     const spark = ev.side === -1 ? this.left : this.right;
     spark.hit(tick, hard, step > 0);
     if (!step) return;
-    this.fittings.release(step, time, ev.side, this.body);
+    this.fittings.release(step, time, side, this.body);
     this.seats?.release(step, time);
-    if (dent.reaction === 'finish') this.payoff?.release(time, ev.side);
+    if (dent.reaction === 'finish') this.payoff?.release(time, side);
   }
 
   /** Absolute ticks since the crossing, including the time after the stopwatch stops. */
@@ -109,8 +99,12 @@ export class ScrapTarget {
     this.fittings.pose(time, this.body);
     this.seats?.pose(time, this.body);
     this.spray.pose(time);
-    this.left.pose(elapsedTicks, this.contact, this.height);
-    this.right.pose(elapsedTicks, this.contact, this.height);
+    this.vault.pose(elapsedTicks);
+    const shoes = this.vault.shoes;
+    shoes[-1].hold(this.contact);
+    shoes[1].hold(this.contact);
+    this.left.pose(elapsedTicks, shoes[-1]);
+    this.right.pose(elapsedTicks, shoes[1]);
     this.payoff?.pose(time);
   }
 

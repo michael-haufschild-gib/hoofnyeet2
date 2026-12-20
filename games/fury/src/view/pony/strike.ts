@@ -188,8 +188,16 @@ export class StrikingHoof {
   private lean = 0;
   private last = 0;
 
-  constructor(side: Side, rig: Rig, p: Pose, drawn: Container, scope: Scope) {
-    const name = side === 1 ? 'backLeg1' : 'backLeg2';
+  // In a demolition both hind shoes drive rearward into the same panel.
+  constructor(
+    side: Side,
+    rig: Rig,
+    p: Pose,
+    drawn: Container,
+    scope: Scope,
+    leg: Side = side,
+  ) {
+    const name = leg === 1 ? 'backLeg1' : 'backLeg2';
     const slot = slotAt(rig, name);
     const bone = rig.slotBone[slot] ?? 0;
     const limb = drawn.getChildByLabel(name);
@@ -275,7 +283,14 @@ export class StrikingHoof {
   }
 
   /** Locks the shoe to its victim for the impact, then releases it on a high arc. */
-  apply(p: Pose, time: number, mark: HoofMark, face: Side, split: boolean) {
+  apply(
+    p: Pose,
+    time: number,
+    mark: HoofMark,
+    face: Side,
+    split: boolean,
+    bend = 0,
+  ) {
     this.readHip(p);
     const age = time - mark.plantedAt;
     this.x = mark.x * face;
@@ -292,7 +307,15 @@ export class StrikingHoof {
     if (!split || this.side === 1) this.brace(p, drive);
     const gap = this.aim(p, drive, age);
     this.view.visible = gap > 0.01;
-    if (this.view.visible) flex(this.view, gap, this.side, age, drive);
+    if (this.view.visible)
+      flex(
+        this.view,
+        gap,
+        this.side,
+        age,
+        drive,
+        bend * ease.smoothstep(gap / 60),
+      );
     return true;
   }
 

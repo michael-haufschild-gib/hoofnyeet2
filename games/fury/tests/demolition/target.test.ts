@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demolitionDamage, demolitionSeam } from '../../src/sim/demolition';
+import {
+  demolitionDamage,
+  demolitionSeam,
+  demolitionSide,
+  DEMOLITION_FLIGHT,
+  DEMOLITION_LIMIT,
+} from '../../src/sim/demolition';
 import { theatre } from '../support/theatre';
 import { scrapRing } from './target-ring';
 
-void test('one hard left on the Trabant folds the near panel before the opposite rear kick throws it back', async (t) => {
-  const { target, step } = await scrapRing(t, 15);
+void test('both buttons dent the near panel and the first jump reverses the recoil', async (t) => {
+  const { target, step, round, strike } = await scrapRing(t, 15);
   const chassis = target.view.getChildByLabel('chassis', true);
   if (!chassis) assert.fail('No shared chassis');
   assert.equal(target.edge, 116);
@@ -18,6 +24,11 @@ void test('one hard left on the Trabant folds the near panel before the opposite
   for (let i = 0; i < 7; i++) step();
   assert.ok(target.edge > 115);
   step(1);
+  assert.ok(chassis.x > 2);
+  while (round.jumpedAt === undefined && round.ticks < DEMOLITION_LIMIT)
+    strike();
+  for (let i = 0; i < DEMOLITION_FLIGHT; i++) step();
+  step(-1);
   assert.ok(chassis.x < -2);
 });
 
@@ -69,9 +80,9 @@ for (const [i, label] of finale.entries()) {
 
 void test('each opening chip fan starts inside the painted panel on the kicking hoof, including the high nose and globe', async (t) => {
   const art = theatre(t, 864, 576);
-  const bands = [64, 94, 78, 58, 72, 104, 105, 70];
+  const bands = [64, 97, 78, 58, 72, 104, 105, 70];
   for (const [i, height] of bands.entries()) {
-    const { target, step } = await scrapRing(t, 15 * (i + 1), art);
+    const { target, step, round } = await scrapRing(t, 15 * (i + 1), art);
     step(-1);
     const bits = target.view
       .getChildByLabel('spray', true)
@@ -83,8 +94,9 @@ void test('each opening chip fan starts inside the painted panel on the kicking 
     }
     assert.ok(bits.length > 0);
     for (const bit of bits) {
-      assert.equal(bit.x, -target.contact);
-      assert.equal(bit.y, -height);
+      const side = demolitionSide(round);
+      assert.equal(bit.x, side * target.contact);
+      assert.equal(bit.y, -height - (i === 1 ? 7 : 12) * side);
     }
   }
 });

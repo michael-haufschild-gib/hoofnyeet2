@@ -165,15 +165,23 @@ export class PonyAttacks {
 
   /** Start the correct leg on the tap's actual tick, even between draws. */
   kick(s: FuryState, ev: Kick) {
+    // Both keys drive into one prop in demolition. Only a broken
+    // panel should throw the weight off the front feet there.
+    const prop = s.phase === 'demolition';
     const both =
-      ev.side !== s.pony.aim ||
-      (ev.side !== this.lastSide && s.step - this.heels.tick <= SPLIT_TICKS);
+      !prop &&
+      (ev.side !== s.pony.aim ||
+        (ev.side !== this.lastSide && s.step - this.heels.tick <= SPLIT_TICKS));
     this.lastSide = ev.side;
     const high = ev.type === 'kick' && ev.y >= AIR;
     const rapid = s.step - this.body.tick < 17;
     this.weight = rapid && !both ? 0.72 : 1;
     this.heels.start(both ? 'scissors' : legStrike(ev, high), s.step, false);
-    this.body.start(weightShift(ev, high, both, s.tally.combo), s.step, !both);
+    this.body.start(
+      weightShift(ev, high, both, prop ? 0 : s.tally.combo),
+      s.step,
+      !both,
+    );
     if (s.step - this.faceAt < FACE_HOLD && !both) return;
     const face = expression(s, ev, both);
     this.face = attachmentAt(this.rig, 'face:' + face);

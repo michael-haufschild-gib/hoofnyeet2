@@ -27,8 +27,7 @@ void test('the rising bonus stopwatch freezes on the finish, shows the new best 
   assert.equal(word(view, 'record'), 'BEST 20.000');
   assert.equal(word(view, 'lot'), 'TRABANT 601 DE LUXE');
   assert.equal(stage.screen.visible, false);
-  assert.equal(find(view, 'Buttercup left').visible, true);
-  assert.equal(find(view, 'Buttercup right').visible, true);
+  assert.equal(find(view, 'Buttercup').visible, true);
   for (let i = 0; i < 4; i++) strike();
   frame();
   assert.equal(word(view, 'elapsed'), '0.383');

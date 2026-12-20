@@ -1,12 +1,8 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container } from 'pixi.js';
 import type { FuryCue } from '../../audio/cues';
 import type { FuryCues } from '../../audio/player';
 import { venueAt } from '../../sim/content/venues';
-import {
-  demolitionDamage,
-  demolitionResult,
-  exposedSide,
-} from '../../sim/demolition';
+import { demolitionDamage, demolitionResult } from '../../sim/demolition';
 import { STEP } from '../../sim/tuning';
 import type { DemolitionTarget } from '../../sim/types/demolition';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
@@ -30,21 +26,13 @@ const BREAK: Record<DemolitionTarget, FuryCue> = {
   cabinet: 'coins-few',
 };
 
-function arrow() {
-  return new Graphics({ label: 'weak side' })
-    .poly([0, 0, 24, -22, 24, -10, 37, -10, 37, 10, 24, 10, 24, 22])
-    .fill(0xffda28)
-    .stroke({ color: 0x2a1635, width: 5, join: 'round' });
-}
-
 /** A brief playfield between two venues. Its children share the trip's art and the hero's rig. */
 export class ScrapStage {
   readonly view = new Container({ label: 'demolition' });
   private readonly room = new Container({ label: 'workshop' });
-  private readonly mark = arrow();
   private readonly floor;
   private readonly target;
-  private readonly bucks;
+  private readonly buck;
   private readonly board;
   private readonly cues;
   private readonly round;
@@ -69,17 +57,8 @@ export class ScrapStage {
     this.floor = new ScrapFloor(art.get(backdrop));
     this.target = new ScrapTarget(art, round);
     this.board = new ScrapBoard(round, previous);
-    const left = new ScrapBuck(art, rig, -1, this.target.edge);
-    const right = new ScrapBuck(art, rig, 1, this.target.edge);
-    this.bucks = { [-1]: left, 1: right };
-    this.room.addChild(
-      left.shadow,
-      right.shadow,
-      this.target.view,
-      left.view,
-      right.view,
-      this.mark,
-    );
+    this.buck = new ScrapBuck(art, rig);
+    this.room.addChild(this.buck.shadow, this.target.view, this.buck.view);
     this.view.addChild(this.floor.view, this.room, this.board.view);
     this.layers = [stage.scene, stage.fight, stage.screen].map((layer) => ({
       layer,
@@ -96,7 +75,7 @@ export class ScrapStage {
     for (const ev of events) {
       if (ev.type !== 'kick' || !ev.demolition) continue;
       this.target.hit(elapsed, ev);
-      this.bucks[ev.side].kick(s, ev);
+      this.buck.kick(s, ev);
       this.board.press(ev.side);
       this.cues.play(
         ev.grade === 'perfect' ? 'kick-perfect' : 'kick-good',
@@ -120,19 +99,17 @@ export class ScrapStage {
   draw(s: FuryState, layout: Layout, dt: number, taps: readonly unknown[]) {
     if (this.last !== layout) {
       this.last = layout;
-      this.floor.fit(layout, this.board.fit(layout), this.room);
+      this.floor.fit(
+        layout,
+        this.board.fit(layout),
+        this.room,
+        this.target.vault.lift,
+      );
     }
     const elapsed = s.step - s.levelStep;
     this.floor.draw(elapsed * STEP, layout, this.round);
     this.target.pose(elapsed);
-    const edge = this.target.edge;
-    const { contact, height } = this.target;
-    this.bucks[-1].draw(s, contact, height);
-    this.bucks[1].draw(s, contact, height);
-    this.mark.visible = demolitionResult(this.round) === 'playing';
-    const side = exposedSide(this.round);
-    this.mark.scale.x = side;
-    this.mark.position.set(side * (edge + 8), -132);
+    this.buck.draw(s, this.target.vault);
     this.board.draw(layout, dt, taps);
   }
 
@@ -140,8 +117,7 @@ export class ScrapStage {
   dispose() {
     if (this.view.destroyed) return;
     for (const item of this.layers) item.layer.visible = item.visible;
-    this.bucks[-1].dispose();
-    this.bucks[1].dispose();
+    this.buck.dispose();
     this.target.dispose();
     this.view.destroy({ children: true, context: true });
   }

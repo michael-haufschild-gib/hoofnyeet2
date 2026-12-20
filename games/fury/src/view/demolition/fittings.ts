@@ -89,6 +89,14 @@ function binderRing() {
   return ring;
 }
 
+// Measured centre to tread. The square cutouts include transparent corners.
+function contactRadius(type: Hardware, size: number) {
+  if (type === 'ring') return 22;
+  if (type === 'flag') return 0.37 * size;
+  if (type === 'wing') return 0.401 * size;
+  return 0.484 * size;
+}
+
 class Fitting {
   readonly view;
   private readonly flight;
@@ -108,9 +116,23 @@ class Fitting {
     this.place(time, body);
     this.view.visible = true;
     const out = Math.abs(x) < 10 ? -side : Math.sign(x);
+    const radius = contactRadius(type, size);
+    if (type === 'wheel') {
+      // Clear the bonnet before the apex and roll on the tread after landing.
+      const vx = 264 * out;
+      return this.flight.launch(time, vx, 476, vx / radius, radius);
+    }
     const push = out === side ? 117 : 167;
-    const lift = type === 'wheel' ? 476 : 349;
-    this.flight.launch(time, out * push, lift, out * 8, size * 0.4);
+    const upright = type === 'door' || type === 'wing' || type === 'flap';
+    const face = upright ? 0 : Math.PI / 2;
+    this.flight.launch(
+      time,
+      out * push,
+      349,
+      out * 8,
+      radius,
+      type === 'ring' ? undefined : face,
+    );
   }
 
   private place(time: number, body: BreakingShell) {
@@ -131,14 +153,11 @@ class Fitting {
 
   private land(time: number) {
     this.flight.pose(time);
-    const [kind, , , , size] = this.part;
+    const size = this.part[4];
     const angle = this.view.rotation;
-    const round = kind === 'wheel' || kind === 'ring';
-    const extent = round
-      ? 1
-      : Math.abs(Math.sin(angle)) + Math.abs(Math.cos(angle));
-    const radius = kind === 'ring' ? 22 : 0.46 * size * extent;
-    this.view.y = Math.min(this.view.y, -radius);
+    const extent = Math.abs(Math.sin(angle)) + Math.abs(Math.cos(angle));
+    // Keep even a tumbling corner inside the lip of the apron.
+    this.view.y = Math.min(this.view.y, 11 - size * extent * 0.5);
   }
 
   pose(time: number, body: BreakingShell) {

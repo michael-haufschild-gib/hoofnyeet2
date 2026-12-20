@@ -2,36 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 73,
+    "rules": 74,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 73,
-      "from": 72,
-      "reason": "Forfeit Rage and unspent SPECIAL on a real loss, preserving the earned draw, loaded AUTO, equipment, prior receipts and level across Again or returning from the title.",
+      "rules": 74,
+      "from": 73,
+      "reason": "Charge two hearts for full-health blows from level 31 until overtime. Share late Ghost and Flush recovery and leave the far side of a directional AUTO open after launch.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 72,
+        "baselineRules": 73,
         "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.925,
-            "lo": 0.935,
-            "hi": 0.985
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.92,
-            "lo": 0.93,
-            "hi": 0.985
-          }
-        ]
+        "outside": []
       }
     }
   },

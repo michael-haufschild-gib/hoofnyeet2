@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 73,
+    "rules": 74,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,30 +82,15 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 73,
-      "from": 72,
-      "reason": "Forfeit Rage and unspent SPECIAL on a real loss, preserving the earned draw, loaded AUTO, equipment, prior receipts and level across Again or returning from the title.",
+      "rules": 74,
+      "from": 73,
+      "reason": "Charge two hearts for full-health blows from level 31 until overtime. Share late Ghost and Flush recovery and leave the far side of a directional AUTO open after launch.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 72,
+        "baselineRules": 73,
         "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 0.925,
-            "lo": 0.935,
-            "hi": 0.985
-          },
-          {
-            "skill": "masher",
-            "level": 12,
-            "mean": 0.92,
-            "lo": 0.93,
-            "hi": 0.985
-          }
-        ]
+        "outside": []
       }
     }
   },
@@ -185,32 +170,32 @@
     [720, "44527b6d914f73fc", "af491fc4d0e9bbfc"],
     [840, "f8c625f04a29093c", "347da90f829f7400"],
     [960, "cb519bdba4246ec6", "974da353ab2e93e0"],
-    [1080, "0f231a9daa822a70", "4354baf1b381520c"],
-    [1200, "971e72c972268d4e", "7889db1f0ba5c4a4"],
-    [1320, "8b6147f230ebfb30", "f65e42ee6930b7ec"],
-    [1440, "86468bede9440eb2", "6040515a48af9b70"],
-    [1560, "687027678c003df4", "87a11a7b6c0864da"],
-    [1680, "682b11c0da383754", "1eb11b045365f53c"],
-    [1800, "f82654dddabf5bca", "1b944c6396020eb0"],
-    [1920, "e550fb9a6e3dff20", "f0d37a709b6d9724"],
-    [2040, "0117468769c890f2", "7070a458d968d0e4"],
-    [2160, "af73aec47862f22c", "9d6852503e685f1c"],
-    [2280, "4fe5f71fcd313a26", "a7cea97efd0ca2f8"],
-    [2400, "56c05759180fa42e", "876d12f3edd403c6"],
-    [2520, "7911e1b44440d0ac", "f49da41b0bdd423a"],
-    [2640, "bbde61e98aaf2752", "77c0ee1659710a88"],
-    [2760, "4492d404fcb1b5cc", "d41d21bf7c5aaede"],
-    [2880, "e9696dc673bbca88", "1e0c54efba623d90"],
-    [3000, "cca6f88d30db2fb0", "b26aecff71ed46c4"],
-    [3120, "27412b9ae14f0cc8", "084297ada5d3db92"],
-    [3240, "2fd500573fd591be", "c59b5cec519d19dc"],
-    [3360, "0e4e333348ef5b02", "d2bb172d8a3401b2"],
-    [3480, "f83a7bec385c583c", "2bd7fd1adc9ddf44"],
-    [3600, "b21c241b1a9aef56", "d32e083a42a032b4"],
-    [3720, "212cc8d70925c3ec", "d7fc129687cd59d4"],
-    [3840, "0fb7dfe3221367c8", "741638a5c04d5548"],
-    [3960, "1afa31d389fcff88", "741638a5c04d5548"],
-    [4080, "952dab00ed7b13dc", "a400f710621e01b4"],
-    [4200, "ce26ebd39fef02da", "741638a5c04d5548"]
+    [1080, "66d996b871482e24", "4354baf1b381520c"],
+    [1200, "2eb553043f3be9ec", "7889db1f0ba5c4a4"],
+    [1320, "2fc1f92d31f2f8dc", "f65e42ee6930b7ec"],
+    [1440, "b4d116d23103e978", "6040515a48af9b70"],
+    [1560, "4c7d98922ae082d4", "87a11a7b6c0864da"],
+    [1680, "6cab6d073b69a870", "1eb11b045365f53c"],
+    [1800, "81291d56792e5c34", "1b944c6396020eb0"],
+    [1920, "ce242c1d5ebd95a4", "f0d37a709b6d9724"],
+    [2040, "b15fece036e1458c", "7070a458d968d0e4"],
+    [2160, "300504948ee2c68c", "9d6852503e685f1c"],
+    [2280, "3fb8ccf9aa371350", "a7cea97efd0ca2f8"],
+    [2400, "2e23c95b04f0ec7c", "876d12f3edd403c6"],
+    [2520, "bd2264fc45eab47c", "f49da41b0bdd423a"],
+    [2640, "a2e2a633a7440c4a", "77c0ee1659710a88"],
+    [2760, "6e20892ee5658a54", "d41d21bf7c5aaede"],
+    [2880, "7d74a10845d7174c", "1e0c54efba623d90"],
+    [3000, "403388277ff7d918", "b26aecff71ed46c4"],
+    [3120, "d2e4c28046a18dcc", "084297ada5d3db92"],
+    [3240, "5432b351d5ad1f06", "c59b5cec519d19dc"],
+    [3360, "4e2de8ff2d8fdcea", "d2bb172d8a3401b2"],
+    [3480, "2b9392a859194db4", "2bd7fd1adc9ddf44"],
+    [3600, "e2b6932779d32b86", "d32e083a42a032b4"],
+    [3720, "6c117db3da664cec", "d7fc129687cd59d4"],
+    [3840, "6109ea2f8e05a850", "741638a5c04d5548"],
+    [3960, "51924f2f8953b680", "741638a5c04d5548"],
+    [4080, "e0624a645c54ee1c", "a400f710621e01b4"],
+    [4200, "d56895c7555a5bb2", "741638a5c04d5548"]
   ]
 }

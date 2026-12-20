@@ -2,7 +2,7 @@ import { SUPERS } from '../types/auto';
 import { makingEntrance, wound } from './blast';
 import { plusOneAt, sunStop } from '../content/realms';
 import { bystander, perkFired, slay } from './slay';
-import { LESSON_STOPS, STEP } from '../tuning';
+import { HEAVY_FROM, LESSON_STOPS, STEP } from '../tuning';
 import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
 
@@ -160,7 +160,13 @@ export function unleash(s: FuryState, side: Side) {
   };
   if (weapon === 'chipper' && s.mods.rubber) power.sweep.rubberHay = true;
   const pony = s.pony;
-  pony.invuln = Math.max(pony.invuln, power.sweep.until);
+  // Late in the tour, a one-sided sweep covers the launch. The player
+  // can keep kicking on the other side while the rollers do their work.
+  const cover =
+    s.stop >= HEAVY_FROM && weapon !== 'nuke'
+      ? (s.step + Math.round(0.6 / STEP)) * STEP
+      : power.sweep.until;
+  pony.invuln = Math.max(pony.invuln, cover);
   pony.lastKick = { at: s.time, side, grade: 'perfect', y: 0 };
   s.events.push({ type: 'super', weapon, side });
   mow(s, side);

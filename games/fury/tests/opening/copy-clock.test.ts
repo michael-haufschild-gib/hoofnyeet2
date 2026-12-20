@@ -37,6 +37,21 @@ void test('a copied piano arms at tick 174 and fires on the next press on the Co
   }
 });
 
+void test('level 97 piano cover protects the opposite lane until tick 72 on Continue, Again and carried clocks', () => {
+  for (const start of [1462, 1462 + 360, 1462 + 10640]) {
+    const s = launch(start);
+    while (s.step < start + 70) playButtons(s);
+    const early = marchingSheep(s, s.time - 0.4, 1);
+    assert.equal(playButtons(s).find((e) => e.type === 'bonk')?.uid, early.uid);
+    assert.equal(s.tally.hurts, 0);
+    const late = marchingSheep(s, s.time - 0.4, 1);
+    assert.equal(playButtons(s).find((e) => e.type === 'hurt')?.uid, late.uid);
+    assert.equal(s.pony.excused[1], s.pony.invuln);
+    assert.equal(s.step, start + 72);
+    assert.equal(s.meter.sweep.until, (start + 156) * STEP);
+  }
+});
+
 void test('the last sweeping piano tick clears a sheep and the next arrival survives on each clock', () => {
   for (const start of [1462, 1462 + 360, 1462 + 10640]) {
     const s = launch(start);
@@ -45,7 +60,7 @@ void test('the last sweeping piano tick clears a sheep and the next arrival surv
     assert.equal(playButtons(s).find((e) => e.type === 'kill')?.uid, early.uid);
     const late = marchingSheep(s, s.time + 0.3, -1);
     playButtons(s);
-    assert.equal(s.pony.invuln, s.time);
+    assert.equal(s.pony.invuln, (start + 72) * STEP);
     assert.equal(s.meter.sweep.until, s.time);
     assert.equal(s.enemies.includes(late), true);
   }

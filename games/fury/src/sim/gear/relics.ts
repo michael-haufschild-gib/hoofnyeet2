@@ -80,8 +80,7 @@ export const RELICS = [
   {
     id: 'ghostly',
     name: 'Vengeful Ghost',
-    blurb:
-      'Stay untouchable twice as long after a hit. Touching you then is fatal.',
+    blurb: 'Longer immunity after a hit. Ordinary bastards die on contact.',
     apply: (m: Mods) => {
       m.ghost = true;
     },

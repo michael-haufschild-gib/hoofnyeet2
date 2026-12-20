@@ -20,6 +20,7 @@ import {
   beforeDeadline,
   BLAST,
   CONTACT,
+  HEAVY_FROM,
   INVULN,
   NEVER,
   SPAWN,
@@ -27,6 +28,9 @@ import {
   STRIKE,
 } from '../tuning';
 import type { Enemy, FuryState } from '../types/types';
+
+// From level 20 the queue backs off during mercy, not after it.
+const SHARED_MERCY = 19;
 
 function remove(s: FuryState, e: Enemy) {
   const index = s.enemies.indexOf(e);
@@ -107,7 +111,8 @@ function flushQueue(s: FuryState) {
   for (const e of s.enemies) {
     if (e.kind !== 'vip') shoveQueueMember(e, s.time, pause);
   }
-  s.pony.invuln += pause;
+  if (s.stop < SHARED_MERCY) s.pony.invuln += pause;
+  else s.pony.invuln = Math.max(s.pony.invuln, s.time + pause);
   perkFired(s, 'flush');
 }
 
@@ -126,14 +131,26 @@ function payBack(s: FuryState, e: Enemy) {
   if (s.mods.flush) flushQueue(s);
 }
 
+function contactDamage(s: FuryState) {
+  // Overtime already takes away a heart. A revive and a wounded pony
+  // always get the full value of the hearts they have left.
+  if (s.stop < HEAVY_FROM || overtime(s.route, s.stop)) return 1;
+  const { hearts, maxHearts } = s.pony;
+  return hearts === maxHearts && hearts > 2 ? 2 : 1;
+}
+
+function hitCover(s: FuryState) {
+  if (!s.mods.ghost) return INVULN;
+  return s.stop < SHARED_MERCY ? INVULN * 2 : 1.6;
+}
+
 function hurt(s: FuryState, e: Enemy) {
   const pony = s.pony;
-  pony.hearts -= 1;
+  pony.hearts -= contactDamage(s);
   s.tally.hurts += 1;
   pony.mendAt = s.time + mendTime(s);
   const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));
-  const mercy = INVULN * (s.mods.ghost ? 2 : 1);
-  pony.invuln = s.time + mercy + pity * s.grid.beat * 0.75;
+  pony.invuln = s.time + hitCover(s) + pity * s.grid.beat * 0.75;
   pony.excused = { [-1]: pony.invuln, 1: pony.invuln };
   breakCombo(s);
   s.events.push({

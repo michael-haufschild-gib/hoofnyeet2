@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { stepContacts } from '../../src/sim/combat/contact';
+import { stepSuper, unleash } from '../../src/sim/combat/supers';
+import type { PerkId } from '../../src/sim/types/perk-ids';
 import { kickable } from '../../src/sim/combat/kick';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { BOSS_ACTS } from '../../src/sim/content/bosses';
@@ -156,6 +159,95 @@ void test('a buck earns Perfect within 17 units of the beat and Good immediately
     const hit = venueTick(s, 'R').find((event) => event.type === 'hit');
     assert.equal(hit?.grade, grade);
     assert.ok(hit && Math.abs(hit.x - (distance - late * 0.75)) < 1e-6);
+  }
+});
+
+function impactCourse(level: number, perks: PerkId[] = [], tries = 0) {
+  const seed = 1000;
+  const start = createFury({ seed, perks });
+  const resume = { ...start.checkpoint, stop: level - 1, tries };
+  const s = createFury({ seed, resume });
+  s.phase = 'wave';
+  s.grid.beat = 0.5;
+  return s;
+}
+
+function oneBite(s: FuryState) {
+  marchingSheep(s, s.time - 0.4, -1);
+  stepContacts(s);
+}
+
+void test('full-health hits from level 31 to overtime take two hearts and spare the extra heart and earned retries', () => {
+  for (const [level, gear, tries, remaining] of [
+    [30, false, 0, [2, 1, 0]],
+    [31, false, 0, [1, 0]],
+    [34, true, 0, [2, 1, 0]],
+    [34, false, 2, [2, 1, 0]],
+    [36, false, 0, [1, 0]],
+    [37, false, 0, [1, 0]],
+    [37, true, 0, [2, 1, 0]],
+    [49, false, 6, [1, 0]],
+  ] as const) {
+    const s = impactCourse(level, gear ? ['udder'] : [], tries);
+    for (const hearts of remaining) {
+      oneBite(s);
+      assert.equal(s.pony.hearts, hearts, 'level ' + level);
+      assert.equal(s.phase, hearts === 0 ? 'dead' : 'wave');
+      s.time = s.pony.invuln;
+    }
+    assert.equal(s.tally.hurts, remaining.length);
+  }
+});
+
+void test('the Defibrillator brings back two real hits after the first heavy contact and a lethal follow-up', () => {
+  const s = impactCourse(34, ['defib']);
+  for (const hearts of [1, 2, 1, 0]) {
+    oneBite(s);
+    assert.equal(s.pony.hearts, hearts);
+    s.time = s.pony.invuln;
+  }
+  assert.equal(s.phase, 'dead');
+  assert.equal(s.tally.hurts, 4);
+  assert.equal(s.events.filter((e) => e.type === 'revive').length, 1);
+});
+
+void test('from level 20 the Flush shares its retreat with the Ghost while preserving revenge and retry cover', () => {
+  for (const [level, tries, seconds] of [
+    [19, 0, 3.9],
+    [20, 0, 1.6],
+    [34, 2, 1.975],
+    [49, 6, 1.6],
+  ] as const) {
+    const s = impactCourse(level, ['flush', 'ghostly'], tries);
+    oneBite(s);
+    assert.equal(s.pony.invuln, seconds);
+    s.time += 0.5;
+    oneBite(s);
+    assert.equal(s.tally.hurts, 1);
+    assert.equal(s.tally.kills, 1);
+  }
+});
+
+void test('a late directional AUTO keeps clearing its lane for 1.3 seconds but the opposite side opens after 0.6', () => {
+  for (const [level, weapon, cover] of [
+    [30, 'chipper', 1.3],
+    [31, 'chipper', 0.6],
+    [34, 'nuke', 1.3],
+  ] as const) {
+    const s = impactCourse(level);
+    s.meter.armed = true;
+    s.meter.weapon = weapon;
+    unleash(s, 1);
+    assert.equal(s.meter.sweep.until, 1.3);
+    assert.equal(s.pony.invuln, cover);
+    s.step = 72;
+    s.time = s.step * STEP;
+    marchingSheep(s, s.time - 0.4, 1);
+    marchingSheep(s, s.time - 0.4, -1);
+    stepSuper(s);
+    stepContacts(s);
+    assert.equal(s.tally.kills, weapon === 'nuke' ? 2 : 1);
+    assert.equal(s.tally.hurts, cover === 0.6 ? 1 : 0);
   }
 });
 

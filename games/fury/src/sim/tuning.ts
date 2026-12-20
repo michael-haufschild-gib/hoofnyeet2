@@ -9,10 +9,13 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 73;
+export const RULES = 74;
 
 /** The opening three stops teach the lanes, a perk and a return shot. */
 export const LESSON_STOPS = 3;
+
+/** After level 30 the opening blow bites harder and AUTO leaves a flank to defend. */
+export const HEAVY_FROM = 30;
 
 /** Paid crossings before the next kick cracks a piggybank. */
 export const BANK_FLIPS = 5;

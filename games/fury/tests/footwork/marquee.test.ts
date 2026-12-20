@@ -6,7 +6,17 @@ import { Banner } from '../../src/view/banner';
 import type { Show } from '../../src/view/show';
 import { directShow } from '../../src/view/showrunner';
 import { stageSpecial } from '../../src/view/specials/special-show';
-import { chargedWave } from '../combat/entrants';
+import { redeemSpecial } from '../../src/sim/combat/charge';
+import { directCombat } from '../../src/view/director';
+import {
+  expireSpecial,
+  fireSpecial,
+  GUARD_TICKS,
+  specialEndTick,
+} from '../../src/sim/combat/special';
+import { STEP } from '../../src/sim/tuning';
+import { announcerStage } from '../support/announcer';
+import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { letteringCanvas, posterLines } from '../support/lettering';
 
@@ -122,4 +132,71 @@ void test('the gunner collects the points on the target side of either volley wh
     calls,
     [-1, -1, 1, 1, 1, 1, -1, -1].map((side) => ['+62500', side]),
   );
+});
+
+void test('a resumed overtime card waits for the command punchline and its exit before filling the sky', (t) => {
+  letteringCanvas(t);
+  const s = chargedWave();
+  s.stop = 160;
+  const layout = standsLayout(320, 568);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  const { show } = announcerStage();
+  show.banner = banner;
+  const footwork = { code: 'LRXRR.RX', side: 1 } as const;
+  marchingSheep(s, 13, 1);
+  fireSpecial(s, 20, footwork);
+  const fired = s.events.find(
+    (e) => e.type === 'special' && e.stage === 'fire',
+  );
+  if (fired?.type !== 'special') assert.fail('Missing Factory Reset');
+  banner.queue({ title: 'OVERTIME', span: 1.5 });
+  stageSpecial(show, s, fired);
+  banner.update(s, layout, 0.2);
+  assert.equal(posterLines(banner.view.children)[0]?.text, 'FACTORY RESET');
+  banner.update(s, layout, 1.2);
+  assert.equal(banner.speaking, false);
+  const special = s.meter.special;
+  if (!special) assert.fail('Missing command');
+  redeemSpecial(s, special.atHit);
+  s.step = specialEndTick(special);
+  expireSpecial(s);
+  assert.equal(s.meter.guard?.footwork?.code, footwork.code);
+  banner.update(s, layout, 0.63);
+  assert.equal(banner.speaking, false);
+  s.step += GUARD_TICKS;
+  expireSpecial(s);
+  assert.equal(s.meter.guard?.performed, true);
+  banner.update(s, layout, STEP);
+  assert.equal(posterLines(banner.view.children)[0]?.text, 'OVERTIME');
+  assert.equal(banner.speaking, true);
+});
+
+void test('a volunteer taking the extra point replaces the stale bill while an ordinary wound keeps it', (t) => {
+  letteringCanvas(t);
+  const layout = standsLayout(568, 320);
+  for (const saved of [false, true]) {
+    const { show, cues } = announcerStage();
+    const banner = (show.banner = new Banner());
+    t.after(() => banner.view.destroy({ children: true }));
+    const s = chargedWave();
+    s.stop = 104;
+    s.tally.recent = saved ? ['LLRR.LL'] : [];
+    const e = marchingSheep(s, 0.25, -1);
+    e.hard = true;
+    e.size = 1.4;
+    e.v = 450;
+    banner.show({ title: 'MADNESS ×9' });
+    while (s.step < 61) playButtons(s);
+    const hurt = playButtons(s).find((ev) => ev.type === 'hurt');
+    if (!hurt) assert.fail('Missing contact');
+    directCombat(show, s, hurt);
+    banner.update(s, layout, 0.24);
+    const lines = posterLines(banner.view.children).map((line) =>
+      line.text.replaceAll('\n', ' '),
+    );
+    assert.equal(lines[0], saved ? 'FAN SAVE!' : 'MADNESS ×9');
+    if (saved) assert.equal(lines[1], 'HALF THE HIT. WELL DONE.');
+    assert.deepEqual(cues, ['hurt', 'hurt-bleat']);
+  }
 });

@@ -171,6 +171,14 @@ function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
   show.gore.onSmack(-ev.side * 60, -120, 0xc81e2e);
   show.cues.play('hurt');
   show.cues.play('hurt-bleat');
+  if (ev.fan)
+    return show.banner.show({
+      title: 'FAN SAVE!',
+      sub: 'HALF THE HIT. WELL DONE.',
+      color: GOLD,
+      span: 1.05,
+      move: 'trick',
+    });
   popAt(show, ouch(show.roll()), 0, -190, RED, 30);
 }
 

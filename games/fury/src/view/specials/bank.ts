@@ -16,3 +16,12 @@ export function powerLink(s: FuryState) {
     return powerHolds(s.footwork, press.untilTick - CHORD_TICKS);
   return press.kind !== 'gold';
 }
+
+/** Delay incidental headlines during a wave. Extra cover outlasts the cast's final pose. */
+export function castInSky(s: FuryState) {
+  if (s.phase !== 'wave') return null;
+  const { special, guard } = s.meter;
+  if (special?.footwork) return 'command';
+  if (special?.id === 'orbital') return 'orbital';
+  return guard?.footwork && s.step < guard.untilTick ? 'command' : null;
+}

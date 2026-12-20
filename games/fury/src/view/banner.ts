@@ -1,4 +1,4 @@
-import { bankedAttack, powerLink } from './specials/bank';
+import { bankedAttack, castInSky, powerLink } from './specials/bank';
 import { FORECAST } from '../sim/types/special';
 import { SPECIAL_TICKS } from '../sim/combat/special';
 import { retryNumber } from '../sim/retry';
@@ -131,11 +131,9 @@ export class Banner {
     if (this.age < this.span && !this.card?.minor) return;
     const act = s.meter.special ?? s.meter.guard;
     if (this.card?.minor === 'streak' && act?.footwork) this.age = this.span;
-    // Let the chicken leave before the next bill. A late combo call would be stale.
-    if (s.phase === 'wave' && bankedAttack(s)?.id === 'orbital') {
-      this.age = this.span;
-      return;
-    }
+    const held = castInSky(s);
+    if (held === 'orbital') this.age = this.span;
+    if (held) return;
     const next = this.nextIn(s.phase);
     if (!next) return;
     const late = this.age - this.span;

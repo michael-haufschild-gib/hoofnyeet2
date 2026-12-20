@@ -34,14 +34,28 @@ export function announcerStage() {
     },
     cast: {
       blows: new Blows(),
+      contact: quiet,
+      portrait: quiet,
       where: () => null,
       take: () => null,
       atMuzzle: () => false,
     },
     pads: { splash: quiet },
-    pony: { burst: quiet, flourish: quiet },
-    ink: { impact: quiet, flash: quiet, lunge: quiet, shock: quiet },
-    gore: { spray: quiet, giblets: quiet, stain: quiet, offal: new Offal() },
+    pony: { hurt: quiet, burst: quiet, flourish: quiet },
+    ink: {
+      wound: quiet,
+      impact: quiet,
+      flash: quiet,
+      lunge: quiet,
+      shock: quiet,
+    },
+    gore: {
+      onSmack: quiet,
+      spray: quiet,
+      giblets: quiet,
+      stain: quiet,
+      offal: new Offal(),
+    },
   } as unknown as Show;
   return { show, cards, cues };
 }

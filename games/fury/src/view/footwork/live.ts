@@ -3,7 +3,7 @@ import type { FuryAudio } from '../../audio/audio';
 import { startFootworkSound } from '../../audio/footwork';
 import { actorDef } from '../../sim/content/roster';
 import { STEP } from '../../sim/tuning';
-import type { FootMark } from '../../sim/types/footwork';
+import type { FootCode, FootMark } from '../../sim/types/footwork';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { CastView } from '../cast';
@@ -14,6 +14,32 @@ import { FootworkShow } from './performance';
 type Cast = Pick<CastView, 'where' | 'portrait'>;
 type Hit = Extract<FuryEvent, { type: 'hit' }>;
 type Death = Extract<FuryEvent, { type: 'kill' }>;
+
+// The empty corner at the end of the gag, relative to the first hoof.
+// Acts that keep both corners busy or the whole rail clear keep the wide bill.
+const FREE_CORNER: Partial<Record<FootCode, 'same' | 'opposite'>> = {
+  'LLRR.LLR': 'opposite', // rising tread
+  'LRRL.LL': 'same', // sausage
+  'LRRL.RR': 'opposite', // skillet
+  'LRRL.RX': 'same', // pressed duck
+  'LLRLR.LL': 'same', // pliers
+  'LLRLR.LLR': 'same', // escaping cow
+  'LLRLR.LRL': 'opposite', // bowling pins
+  'LLRLR.RX': 'same', // surgeon
+  'LRLRL.LL': 'same', // pipe organ
+  'LRLRL.RR': 'opposite', // soloist
+  'LLRRX.RR': 'opposite', // balloon
+  'LRLLX.LL': 'opposite', // inverted sheep
+  'LLXLL.RR': 'same', // contract
+  'LLXLL.LRL': 'same', // mum
+  'LLXRR.RX': 'opposite', // swinging gunner
+  'LRXLL.LLR': 'same', // turning chef
+  'LRXLL.LRL': 'opposite', // buffet lid
+  'LRXLL.RX': 'same', // flying rib
+  'LRXRR.LLR': 'opposite', // dinosaur
+  'LRXRR.LRL': 'same', // beak
+  'LRXRR.RX': 'same', // eye in the zipper
+};
 
 function fallen(events: readonly FuryEvent[], uid: number): Death | undefined {
   for (const ev of events)
@@ -133,6 +159,16 @@ export class LiveFootwork {
   get switchWing(): Side | 0 {
     if (this.move?.code !== 'LLXLL.RX') return 0;
     return this.move.side === -1 ? 1 : -1;
+  }
+
+  /** Room for a second announcement. The switch leaves the middle free. */
+  get callSlot() {
+    if (!this.move) return;
+    if (this.switchWing) return 'inner';
+    const corner = FREE_CORNER[this.move.code];
+    if (!corner) return;
+    const side = corner === 'same' ? this.move.side : -this.move.side;
+    return side < 0 ? 'west' : 'east';
   }
 
   /** True through the last visual beat, even for releases longer than the guard. */

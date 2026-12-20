@@ -243,7 +243,7 @@ function onArmed(show: Show, s: FuryState, ev: Of<'armed'>) {
       : 'SAVED FOR THE NEXT BASTARD',
     color: 0xff8a2a,
     span: 1.6,
-    minor: true,
+    minor: 'armed',
   });
   show.ink.flash(0.3);
 }

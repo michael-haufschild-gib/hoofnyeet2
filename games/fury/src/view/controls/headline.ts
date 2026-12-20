@@ -1,7 +1,7 @@
 import type { BitmapText, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { isBank } from '../../sim/content/roster';
-import type { Enemy, FuryState, Side } from '../../sim/types/types';
+import type { Enemy, FuryState } from '../../sim/types/types';
 import type { Layout } from '../stage';
 import { fitWord } from './keycap';
 import { splitCallout } from '../popups';
@@ -11,12 +11,12 @@ export interface Card {
   title: string;
   sub?: string;
   color?: number;
-  /** Printed between the two payouts for its whole lifetime. */
-  inset?: boolean;
+  /** Keep the spot taken on entry, even if the performer leaves before the ink fades. */
+  inset?: 'inner' | 'west' | 'east';
   /** Seconds on screen. */
   span?: number;
   /** Smaller cards yield to the bill. Streaks also yield to the performance after the title fades. */
-  minor?: boolean | 'streak';
+  minor?: boolean | 'streak' | 'armed';
   /** Announces a move that also has its own cast or choreography. */
   move?:
     | 'special'
@@ -36,10 +36,11 @@ export interface Card {
   ink?: Texture;
 }
 
-/** An AUTO call may outlast the button it shared the stage with. */
-export function insetCall(card: Card, wing?: Side | 0) {
-  if (wing && (card.minor === true || card.move === 'auto'))
-    return { ...card, inset: true };
+/** Keep secondary calls off the performer. Warnings and verdicts still get the full stage. */
+export function insetCall(card: Card, inset?: Card['inset']) {
+  const auto = card.move === 'auto' || card.minor === 'armed';
+  if (inset && (auto || (inset === 'inner' && card.minor === true)))
+    return { ...card, inset };
   return card;
 }
 
@@ -122,6 +123,18 @@ function headlineCopy(card: Card, width: number, height: number) {
   return card.sub ?? '';
 }
 
+// A long joke reads larger if the title gives it the second line of the low rail.
+// Five pixels per character keeps a trick's chant at roughly ten pixels tall.
+function longPunchline(
+  card: Card,
+  length: number,
+  width: number,
+  height: number,
+) {
+  if (card.move === 'trick') return length * 5 > width;
+  return specialBilling(card) && length * height > 10 * width;
+}
+
 /** Fit between two boss plates when the first full bank arrives during a fight. */
 export function wrapHeadline(
   title: BitmapText,
@@ -136,13 +149,13 @@ export function wrapHeadline(
   const height = (area.bottom - area.top) / ui;
   const low = height < 60 && card.billing === undefined;
   const sub = headlineCopy(card, width, height);
-  // A long joke reads larger if the title gives it the second line of the low rail.
-  // Five pixels per character keeps a trick's chant at roughly ten pixels tall.
+  if (area.singleLine) {
+    title.text = card.title;
+    subtitle.text = sub;
+    return;
+  }
   const compact =
-    low &&
-    (card.move === 'trick'
-      ? sub.length * 5 > pixels
-      : specialBilling(card) && sub.length * height > 10 * width);
+    low && longPunchline(card, sub.length, pixels, area.bottom - area.top);
   const single = card.billing || compact || (low && card.ready);
   title.text = single ? card.title : splitCallout(card.title, width / 10);
   const columns = width / (wing ? 9 : 7);
@@ -202,7 +215,11 @@ export function headlineArea(
   wing: keyof Layout['sky']['wings'] | null,
   card: Card | null,
 ) {
-  if (s.phase !== 'boss') return card?.inset ? layout.sky.inner : layout.sky;
+  if (s.phase !== 'boss') {
+    const slot = card?.inset;
+    if (!slot || (layout.board.split && slot !== 'inner')) return layout.sky;
+    return layout.sky[slot];
+  }
   if (introducing && wing) return layout.sky.wings[wing];
   if (introducing && !s.meter.special && !layout.portrait)
     return layout.sky.opening;

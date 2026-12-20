@@ -98,7 +98,7 @@ export class Banner {
       this.title.visible = false;
       this.title = title;
     }
-    this.card = insetCall(this.carryLesson(card), this.performance?.switchWing);
+    this.card = insetCall(this.carryLesson(card), this.performance?.callSlot);
     this.area = null;
     this.wing = null;
     this.title.tint = card.color ?? 0xffffff;
@@ -190,7 +190,7 @@ export class Banner {
     if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
     if (bankedAttack(s)?.id === 'orbital') return 'orbital';
     if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
-    return this.speaking && !this.card?.inset ? 'below' : quiet;
+    return this.speaking && this.card?.inset !== 'inner' ? 'below' : quiet;
   }
 
   /** Opening names yield the floor at the first injury or interruption. */
@@ -199,6 +199,7 @@ export class Banner {
   }
 
   private subtitleShare(height: number) {
+    if (this.area?.singleLine && height < 45) return 0.43;
     if (this.card?.ready && height < 60) return 0.49;
     if (!this.sub.text.includes('\n')) return 0.32;
     if (this.introducing || this.reminder) return 0.47;

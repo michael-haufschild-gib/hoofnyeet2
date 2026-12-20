@@ -116,7 +116,13 @@ function bankWings(
   };
 }
 
-type Strip = { left: number; right: number; top: number; bottom: number };
+type Strip = {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  singleLine?: boolean;
+};
 
 /** Only the live broadcast moves the grades below, freeing both gutters for a narrow title. */
 function satelliteBands(
@@ -148,6 +154,21 @@ function satelliteBands(
       }
     : orbitLive;
   return { orbitBout, orbitLive, orbitBank };
+}
+
+function callSlots(strip: Strip, cx: number, inset: number, zoom: number) {
+  const { top, bottom, left, right } = strip;
+  const west = Math.max(left, cx - inset);
+  const east = Math.min(right, cx + inset);
+  // A shallow phone needs a long single line. Taller stages can break
+  // the words to leave the full reach of the flipping chef or flying halo.
+  const singleLine = bottom - top < 68;
+  const shoulder = (singleLine ? 50 : 106) * zoom;
+  return {
+    inner: { top, bottom, left: west, right: east },
+    west: { top, bottom, left, right: cx - shoulder, singleLine },
+    east: { top, bottom, left: cx + shoulder, right, singleLine },
+  };
 }
 
 /** The pony reaches 245 world units above the track in mid-Assquake. */
@@ -193,7 +214,7 @@ export function fitSky(
   const right = (split ? board.weaponStart : board.right) - 5 * ui;
   // Between unscaled bosses only the pony's lane stays clear all the way up.
   const wingRoom = cx >= 370 * zoom ? gap : cx;
-  const bout = {
+  const bout: Strip = {
     top: Math.max(
       top,
       split ? board.numbersY + 17 * ui : board.statusY + 24 * ui,
@@ -218,16 +239,12 @@ export function fitSky(
   const bandTop = Math.max(start, ground - 495 * zoom);
   const cap = Math.min(24 * ui, 32 * zoom);
   const inner = bottom > board.bottom ? gap - 3 * ui : cx;
-  const west = Math.max(left, cx - inner);
-  const east = Math.min(right, cx + inner);
+  const strip = { top, bottom, left, right };
   const orbit = { left, right, top: bandTop, bottom: bandTop + cap };
   return {
-    top,
-    bottom,
-    left,
-    right,
+    ...strip,
     orbit,
-    inner: { top, bottom, left: west, right: east },
+    ...callSlots(strip, cx, inner, zoom),
     ...satelliteBands(board, ui, cap, bout, ring),
     bout,
     ring,

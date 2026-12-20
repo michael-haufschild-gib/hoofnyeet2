@@ -5,7 +5,10 @@ import { decodeSave, encodeSave } from '../../../../packages/core/src/index';
 import { bankFuryRun, holdsFuryCheckpoint } from '../../src/progress';
 import { defaultFurySave, FURY_SAVE, parseFurySave } from '../../src/save/save';
 import { specialCharge, nextSpecial } from '../../src/sim/combat/charge';
-import { COMMAND_REST_TICKS } from '../../src/sim/types/footwork';
+import {
+  COMMAND_REST_TICKS,
+  commandRestTicks,
+} from '../../src/sim/types/footwork';
 import { createFury } from '../../src/sim/sim';
 import type { FuryState } from '../../src/sim/types/types';
 import { playButtons } from '../combat/entrants';
@@ -186,4 +189,31 @@ void test('saved command rests reject duplicate moves, unsafe or unordered ticks
   assert.deepEqual(parsed([{ code: first, ticks: 1 }], [])?.resting, [
     { code: first, ticks: 1 },
   ]);
+});
+
+void test('a move rests for one additional second per six levels after 140 and the save keeps only legal durations', () => {
+  for (const [level, seconds] of [
+    [20, 14],
+    [129, 14],
+    [145, 14],
+    [146, 15],
+    [151, 15],
+    [152, 16],
+    [199, 23],
+    [200, 24],
+    [350, 24],
+  ] as const) {
+    const stop = level - 1;
+    const max = seconds * 120;
+    assert.equal(commandRestTicks(stop), max);
+    const save = (ticks: number) =>
+      parseFurySave(
+        JSON.stringify({
+          run: { seed, stop, tally: {}, resting: [{ code: first, ticks }] },
+        }),
+      ).run;
+    assert.deepEqual(save(max)?.resting, [{ code: first, ticks: max }]);
+    assert.equal(save(max + 1)?.resting, undefined);
+    assert.equal(save(COMMAND_REST_TICKS)?.resting?.[0]?.ticks, 1680);
+  }
 });

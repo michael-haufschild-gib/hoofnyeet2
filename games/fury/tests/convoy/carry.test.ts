@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { tinGuard } from '../../src/sim/combat/carry';
 import { resolveTap } from '../../src/sim/combat/kick';
 import { stepMissiles } from '../../src/sim/combat/missiles';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { modsFor } from '../../src/sim/gear/perks';
 import { STEP } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
-import { marchingSheep } from '../combat/entrants';
+import { marchingSheep, playButtons } from '../combat/entrants';
 import { stageWave } from '../combat/venue-run';
 
 function advance(s: FuryState, ticks: number) {
@@ -128,4 +129,21 @@ void test('Whiff Insurance pays the first accident in full but rapid whiffs cann
     s.events.filter((ev) => ev.type === 'proc' && ev.perk === 'salvage').length,
     2,
   );
+});
+
+void test('after level 100 a helmet that arrived after the miss still gives a retry quicker recovery', () => {
+  for (const tries of [0, 1, 4]) {
+    const s = stageWave(129);
+    s.checkpoint.tries = tries;
+    marchingSheep(s, 1, -1);
+    playButtons(s, 'R');
+    playButtons(s);
+    const tin = marchingSheep(s, 0.32, 1);
+    tin.hard = true;
+    const delay = 42 - tries * 6;
+    while (s.step < delay) playButtons(s);
+    assert.equal(tinGuard(s, tin), 'braced');
+    playButtons(s);
+    assert.equal(tinGuard(s, tin), 'open');
+  }
 });

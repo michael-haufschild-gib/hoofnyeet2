@@ -55,7 +55,7 @@ function player(options) {
   return { plans, play, pilot };
 }
 
-void test('a right-leading 240 ms reach tries the next book entry after two unreachable HOOF to POWER switches without changing the fixed comparison', () => {
+void test('a right-leading player who splits a pair twice switches to the next page while the fixed comparison stays put', () => {
   const taps = [];
   const fixed = player({
     adapt: false,
@@ -77,7 +77,7 @@ void test('a right-leading 240 ms reach tries the next book entry after two unre
 });
 
 void test('a missed sole lesson leaves ordinary play intact and waits for a later level to try it again', () => {
-  const p = player({ slip: 1 });
+  const p = player({ slip: 1, moveMs: 375 });
   p.play(20, 500);
   assert.deepEqual(p.plans, [1, 1]);
   assert.deepEqual(p.play(20, 70, 20), ['gold']);

@@ -65,7 +65,7 @@ function hit(pad, slot, received) {
   return { pad, slot, received, holdMs: 60 };
 }
 
-void test('blind input distinguishes both sides of the 33 and 200 ms limits even inside one tick', () => {
+void test('blind input distinguishes both sides of the 33 and 350 ms limits even inside one tick', () => {
   const pair = (at) => blindActions([hit('P', 0, 100), hit('S', 1, at)]);
   assert.deepEqual(pair(133)[16], {
     downs: 1,
@@ -73,8 +73,8 @@ void test('blind input distinguishes both sides of the 33 and 200 ms limits even
   });
   assert.deepEqual(pair(133.1)[16], { downs: 1, actions: ['sDown'] });
   const solo = (at) => blindActions([hit('R', 1, 101), hit('P', 0, at)]);
-  assert.deepEqual(solo(301)[37], { downs: 1, actions: ['P'] });
-  assert.deepEqual(solo(301.01)[37], { downs: 1, actions: ['cancel', 'P'] });
+  assert.deepEqual(solo(451)[55], { downs: 1, actions: ['P'] });
+  assert.deepEqual(solo(451.01)[55], { downs: 1, actions: ['cancel', 'P'] });
   assert.deepEqual(pair(133)[24], { downs: 0, actions: ['sUp'] });
 });
 

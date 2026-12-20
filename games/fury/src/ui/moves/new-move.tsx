@@ -3,7 +3,7 @@ import type { Host } from '../../../../../packages/host/src/index';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import type { FuryKit } from '../../game';
 import { PRESS_MS, CHORD_MS, type FootFigure } from '../../sim/footwork';
-import { COMMAND_REST_TICKS } from '../../sim/types/footwork';
+import { commandRestTicks } from '../../sim/types/footwork';
 import { STEP } from '../../sim/tuning';
 import { arrowMenu } from '../keyboard/prizes';
 import { MenuButton } from '../paper/button';
@@ -18,6 +18,7 @@ interface LessonProps {
   host: Host;
   kit: Pick<FuryKit, 'art' | 'audio'>;
   page: number;
+  stop: number;
   figure: FootFigure;
   back: () => void;
 }
@@ -97,7 +98,7 @@ function LessonPage({
           </p>
           <p className="fury-rest-note">
             Keeps your SPECIAL · Reuse after{' '}
-            {Math.round(STEP * COMMAND_REST_TICKS)}s
+            {Math.round(STEP * commandRestTicks(lesson.stop))}s
           </p>
         </section>
         <footer>
@@ -123,6 +124,7 @@ export function NewMove(props: LessonProps) {
         audio={props.kit.audio}
         art={props.kit.art}
         earned={props.page}
+        stop={props.stop}
         rehearsalAt={props.page - 1}
         onBack={() => setMode('back')}
       />

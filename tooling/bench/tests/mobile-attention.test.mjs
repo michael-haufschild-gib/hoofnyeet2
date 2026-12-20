@@ -79,12 +79,13 @@ void test('a player remembers their own last show without receiving a hidden coo
       false,
     );
   const code = FOOTWORK[1].code;
-  sight.remember(code, 10);
+  sight.remember(code, 10, 23);
   assert.deepEqual(frame(100).resting, [code]);
   assert.deepEqual(frame(2000).resting, []);
-  sight.remember(code, 2002);
+  sight.remember(code, 2002, 199);
+  assert.deepEqual(frame(4000).resting, [code]);
   sight.reset();
-  assert.deepEqual(frame(2004).resting, []);
+  assert.deepEqual(frame(4004).resting, []);
 });
 void test('a smash player only changes demolition sides after noticing the new panel', () => {
   const person = mobilePerson(runner);

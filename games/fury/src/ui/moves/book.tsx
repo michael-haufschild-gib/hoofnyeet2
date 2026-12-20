@@ -6,7 +6,7 @@ import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../content/footwork';
 import { FOOTWORK, type FootFigure } from '../../sim/footwork';
 import { STEP } from '../../sim/tuning';
 import { commandShow } from '../../sim/types/command';
-import { COMMAND_REST_TICKS, FOOT_ENDS } from '../../sim/types/footwork';
+import { commandRestTicks, FOOT_ENDS } from '../../sim/types/footwork';
 import type { FuryKit } from '../../game';
 import { MenuButton } from '../paper/button';
 import { moveTargets } from './rehearsal';
@@ -24,6 +24,7 @@ interface GuideProps {
 }
 
 interface BookProps extends GuideProps {
+  stop: number;
   earned: number;
   rehearsalAt?: number;
   host: Host;
@@ -136,6 +137,7 @@ function Headline({
 }
 
 interface CardProps extends GuideProps {
+  stop: number;
   earned: number;
   host: Host;
   lesson: MoveLesson;
@@ -245,7 +247,7 @@ function BookCard(props: CardProps) {
             <div className="fury-move-invite">
               <p>
                 <strong>Keeps your SPECIAL.</strong> Reuse after{' '}
-                {Math.round(COMMAND_REST_TICKS * STEP)}s.
+                {Math.round(commandRestTicks(props.stop) * STEP)}s.
               </p>
               <MenuButton ref={play} onClick={practise}>
                 Practice
@@ -262,6 +264,7 @@ function BookCard(props: CardProps) {
 export function FuryMoves({
   host,
   rehearsalAt,
+  stop,
   earned,
   art,
   audio,
@@ -293,6 +296,7 @@ export function FuryMoves({
     );
   return (
     <BookCard
+      stop={stop}
       earned={earned}
       cover={cover}
       host={host}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tinGuard } from '../src/sim/combat/carry';
+import { braceHits, tinGuard } from '../src/sim/combat/carry';
 import { explode } from '../src/sim/combat/blast';
 import { composeWave } from '../src/sim/chart/compose';
 import { draws } from '../src/sim/draws';
@@ -334,5 +334,21 @@ void test('a first retry shortens the brace and a second still leaves a ringing 
       tries > 0,
     );
     assert.equal(s.pony.locks[1], s.time + KICK_LOCK);
+  }
+});
+
+void test('on Again after level 100 a helmet still reacts to a missed kick and takes a full three taps', () => {
+  for (const level of [100, 101, 129, 200]) {
+    for (const attempt of [1, 4, 8]) {
+      const { s, tin } = missed(level, 48);
+      s.checkpoint.tries = attempt;
+      assert.equal(tinGuard(s, tin), level === 100 ? 'open' : 'braced');
+      assert.equal(braceHits(s, tin), level === 100 && attempt >= 4 ? 2 : 3);
+      const ring = playButtons(s, 'R');
+      assert.equal(
+        ring.some((e) => e.type === 'clang' && e.uid === tin.uid),
+        level > 100,
+      );
+    }
   }
 });

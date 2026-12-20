@@ -98,7 +98,14 @@ export function useNewMove({ host, run, kit, status, ui }: DropProps) {
   };
   return {
     card: visible ? (
-      <NewMove host={host} kit={kit} page={page} figure={figure} back={back} />
+      <NewMove
+        stop={stop + 1}
+        host={host}
+        kit={kit}
+        page={page}
+        figure={figure}
+        back={back}
+      />
     ) : null,
     ticket: (
       <Ticket

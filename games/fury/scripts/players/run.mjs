@@ -48,7 +48,7 @@ function help() {
     '  --rate TAPS_PER_SECOND  --fatigue FRACTION  --same-ms 166  --move-ms 240',
     '  --knows FRACTION_OR_COUNT  --slip PROBABILITY  --press-error PROBABILITY',
     '  --tempo live|ride|title  Legacy report labels. POWER uses the player’s own pace.',
-    '  The 240 ms reach exceeds the 200 ms limit for adjacent same-thumb pad changes.',
+    '  A 240 ms reach leaves 110 ms for variation between adjacent same-thumb pads.',
     '  --knows 1 means every earned move. Whole values above 1 cap the learned list.',
     '  Slip applies to whole plans and timed opportunities. Press error applies per POWER down.',
   ].join('\n');

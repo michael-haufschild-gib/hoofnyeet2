@@ -347,8 +347,9 @@ export function FuryTitle({
           onPlay={onPlay}
         />
       </section>
-      {menu === 'moves' && earned > 0 && (
+      {menu === 'moves' && run && earned > 0 && (
         <FuryMoves
+          stop={run.stop}
           earned={earned}
           host={host}
           audio={audio}

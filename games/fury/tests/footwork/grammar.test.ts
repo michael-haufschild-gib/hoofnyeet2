@@ -22,7 +22,7 @@ const boot = footFigure('LLRR.LLR');
 const sample = firstFingering('LRRL.RR');
 
 void test('the rolling press and short pair windows match the advertised controls', () => {
-  assert.deepEqual([PRESS_MS, CHORD_MS, CHORD_TICKS], [200, 33, 4]);
+  assert.deepEqual([PRESS_MS, CHORD_MS, CHORD_TICKS], [350, 33, 4]);
 });
 
 void test('each of fifty recipes and 298 chord-order variants includes no smaller recipe regardless of input spacing', () => {
@@ -109,11 +109,11 @@ void test('every paired word requires a paired second down in either order withi
   }
 });
 
-void test('the same consecutive keys can finish together or twenty-four ticks apart, never twenty-five', () => {
+void test('the same consecutive keys can finish together or 42 ticks apart, never 43', () => {
   const prior = sample.at(-2);
   const end = sample.at(-1);
   if (!end || !prior) assert.fail('Missing S');
-  for (const gap of [0, 1, 24, 25]) {
+  for (const gap of [0, 1, 24, 25, 42, 43]) {
     const row: FootPress[] = [
       ...sample.slice(0, -1),
       { ...end, tick: prior.tick + gap },
@@ -121,9 +121,9 @@ void test('the same consecutive keys can finish together or twenty-four ticks ap
     const piece = footFigure('LRRL.RR');
     assert.equal(
       judgeFootwork(piece, row).kind,
-      gap === 25 ? 'late' : 'complete',
+      gap === 43 ? 'late' : 'complete',
     );
-    assert.equal(stampPhrase(row), gap === 25 ? undefined : piece);
+    assert.equal(stampPhrase(row), gap === 43 ? undefined : piece);
   }
 });
 
@@ -150,8 +150,8 @@ void test('a queued hold never adds a down, a repeated S cannot earn twice and c
   const last = first.at(-1);
   if (!last) assert.fail('Missing S');
   for (const edge of first.slice(0, 2)) stampFootwork(tape, edge);
-  assert.equal(judgeFootwork(starter, tape, 44).kind, 'next');
-  assert.equal(judgeFootwork(starter, tape, 45).kind, 'late');
+  assert.equal(judgeFootwork(starter, tape, 62).kind, 'next');
+  assert.equal(judgeFootwork(starter, tape, 63).kind, 'late');
   tape.length = 0;
   for (const edge of first.slice(2))
     assert.equal(stampFootwork(tape, edge), undefined);

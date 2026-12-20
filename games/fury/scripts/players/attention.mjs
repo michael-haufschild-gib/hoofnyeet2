@@ -1,4 +1,4 @@
-import { COMMAND_REST_TICKS } from '../../src/sim/types/footwork.ts';
+import { commandRestTicks } from '../../src/sim/types/footwork.ts';
 import { MOBILE_HZ } from './people.mjs';
 
 // A glance is an opportunity to notice a large HUD change. These intervals
@@ -31,11 +31,11 @@ export class MobileAttention {
     this.change = 0;
   }
 
-  remember(code, tick) {
+  remember(code, tick, stop) {
     // A runner can count through a cooldown by feel and still be wrong.
     this.recent.set(
       code,
-      tick + COMMAND_REST_TICKS * (0.9 + this.roll() * 0.2),
+      tick + commandRestTicks(stop) * (0.9 + this.roll() * 0.2),
     );
   }
 

@@ -73,15 +73,15 @@ function matchLive(figure: FootFigure, inputs: FootPress[]) {
   return count;
 }
 
-void test('practice and combat accept all fifty routines up to 200 ms per press in both thumb orders', () => {
+void test('practice and combat accept all fifty routines up to 350 ms per press in both thumb orders', () => {
   let accepted = 0;
   for (const figure of FOOTWORK) {
-    for (const gapMs of [50, 100, 150, 200]) {
+    for (const gapMs of [50, 100, 150, 200, 250, 300, 350]) {
       accepted += matchLive(figure, edges(figure, gapMs));
       accepted += matchLive(figure, edges(figure, gapMs, true));
     }
   }
-  assert.equal(accepted, 400);
+  assert.equal(accepted, 700);
 });
 
 void test('the book names both beginners first and preserves the fifty distinct payoffs grouped in sets of five', () => {
@@ -191,8 +191,8 @@ void test('a held mistake and its later cancellation cannot steal either half of
   assert.equal(hands.down(1, 'S', 54)?.held, undefined);
 });
 
-void test('each tap resets 200 ms and a late tap inside the same simulation tick still misses', () => {
-  for (const gap of [200, 200.01]) {
+void test('each tap resets 350 ms and a late tap inside the same simulation tick still misses', () => {
+  for (const gap of [350, 350.01]) {
     const hands = new PracticeFingers();
     const tap = (key: FootPress['key'], ms: number) => {
       const hit = hands.down(key, key, ms) ?? assert.fail('Repeated contact');
@@ -200,13 +200,13 @@ void test('each tap resets 200 ms and a late tap inside the same simulation tick
       return hit;
     };
     const one = practicePress(first, idle, tap('L', 1));
-    const two = practicePress(first, one, tap('L', 201));
-    const three = practicePress(first, two, tap('P', 201 + gap));
+    const two = practicePress(first, one, tap('L', 351));
+    const three = practicePress(first, two, tap('P', 351 + gap));
     assert.equal(
       'call' in three && three.call.kind,
-      gap === 200 ? 'next' : 'late',
+      gap === 350 ? 'next' : 'late',
     );
-    assert.equal('call' in three && three.call.index, gap === 200 ? 3 : 2);
+    assert.equal('call' in three && three.call.index, gap === 350 ? 3 : 2);
   }
 });
 
@@ -332,7 +332,7 @@ void test('each practice move survives a first touch between 30 Hz frames withou
     for (let phase = 0; phase < 8; phase++) {
       const taps = edges(
         figure,
-        200,
+        350,
         phase % 2 === 0,
         2000 + (phase * 1000) / 240,
       );

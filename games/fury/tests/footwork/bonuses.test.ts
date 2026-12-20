@@ -8,7 +8,7 @@ import { leadToFinal, waitForSlot } from '../lessons/player';
 import type { FootCode } from '../../src/sim/types/footwork';
 import { contactDamage } from '../../src/sim/combat/contact';
 import {
-  COMMAND_REST_TICKS,
+  commandRestTicks,
   crowdSpan,
   fanMail,
 } from '../../src/sim/types/footwork';
@@ -57,7 +57,7 @@ void test('the best six different paid moves score once per level and a harder s
   );
   assert.deepEqual(show(s, 'LRXLL.RX'), [96000]);
   assert.deepEqual(show(s, 'LLRR.LL'), [0]);
-  waitForSlot(s, s.step + COMMAND_REST_TICKS);
+  waitForSlot(s, s.step + commandRestTicks(s.stop));
   assert.deepEqual(show(s, 'LRXLL.RX'), [0]);
   assert.equal(s.meter.scored?.length, 6);
   assert.deepEqual(s.tally.recent, [
@@ -174,7 +174,7 @@ void test('a late first connection gets the promised guard through its last tick
   playButtons(s);
   const expired = s.meter.guard;
   assert.equal(expired, undefined);
-  waitForSlot(s, s.step + COMMAND_REST_TICKS);
+  waitForSlot(s, s.step + commandRestTicks(s.stop));
   assert.equal(bonusCoverTicks(s, code), 0);
   leadToFinal(s, code);
   marchingSheep(s, s.time - 0.3, -1);
@@ -228,12 +228,12 @@ void test('an empty finisher leaves the fan seated and each paid repeat uses one
   const code = 'LRRL.RR';
   leadToFinal(s, code);
   playButtons(s, 'S');
-  waitForSlot(s, s.step + COMMAND_REST_TICKS);
+  waitForSlot(s, s.step + commandRestTicks(s.stop));
   assert.equal(fanMail(s), 0);
   for (const left of [3, 2, 1, 0]) {
     show(s, code);
     assert.equal(fanMail(s), left);
-    waitForSlot(s, s.step + COMMAND_REST_TICKS);
+    waitForSlot(s, s.step + commandRestTicks(s.stop));
     assert.equal(fanMail(s), left);
   }
   show(s, 'LLRR.LL');

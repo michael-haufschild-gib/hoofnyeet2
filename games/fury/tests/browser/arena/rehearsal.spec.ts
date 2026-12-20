@@ -92,7 +92,7 @@ test('a mistaken held thumb cannot steal the first pair of a fresh attempt', asy
   page,
 }) => {
   const floor = await rehearsal(page, true);
-  await expect(floor.locator('.fury-score-key')).toContainText('200 ms');
+  await expect(floor.locator('.fury-score-key')).toContainText('350 ms');
   await expect(floor.locator('.fury-score-key')).toContainText('33 ms');
   await floor.locator('.fury-drums').evaluate((pads) => {
     const start = performance.now();

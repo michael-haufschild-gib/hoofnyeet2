@@ -99,7 +99,7 @@ void test('an irregular Boot crosses a song change in either pair order and keep
 });
 
 void test('splitting either order of the Boot pair protects the final SPECIAL without earning the command', () => {
-  for (const gap of [5, 12, 24]) {
+  for (const gap of [5, 12, 24, 42]) {
     for (const first of ['P', 'S']) {
       const s = boot();
       pressAt(s, 122, first === 'P' ? 'P' : 'sDown');
@@ -118,17 +118,17 @@ void test('splitting either order of the Boot pair protects the final SPECIAL wi
 void test('a stale POWER followed by a new ordinary SPECIAL neither shadows the tap nor upgrades it to a Boot', () => {
   const s = boot();
   pressAt(s, 122, 'P', { key: 'S', held: 'P' }, 'sUp');
-  advanceQuietly(s, 146);
+  advanceQuietly(s, 164);
   marchingSheep(s, s.time, -1);
   assert.deepEqual(specialFires(settledTap(s)), [
     { type: 'special', id: 'quake', stage: 'fire' },
   ]);
-  assert.equal(s.meter.special?.startTick, 151);
+  assert.equal(s.meter.special?.startTick, 169);
   assert.equal(s.tally.lastSpecial?.uses, 1);
 });
 
 void test('a split kick pair in Cattle Scan keeps both SPECIAL presses from spending gold', () => {
-  for (const gap of [5, 24]) {
+  for (const gap of [5, 24, 42]) {
     const s = commandArena();
     pressAt(s, 1, 'L');
     pressAt(s, 25, 'P');

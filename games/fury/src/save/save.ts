@@ -129,7 +129,7 @@ function runOf(source: object, oldRampage: boolean): Checkpoint | null {
     stop,
     tries: savedCount(value, 'tries', 0),
     ...bankedRage(value, stop, totals),
-    ...readCommandRests(value),
+    ...readCommandRests(value, stop),
     ...(totals.bosses > 0 ? bankedAuto(value, stop, perks) : {}),
     perks,
     tally: totals,

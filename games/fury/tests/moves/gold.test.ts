@@ -49,13 +49,13 @@ void test('a stray POWER protects gold through a held SPECIAL, then the first fr
 void test('POWER points to the next playable tick at the exact end of its grace and the fire hint expires on the sim clock', async (t) => {
   const { s, read, until } = await bank(t);
   playButtons(s, 'P');
-  until(24);
+  until(42);
   assert.equal(read(), 'POWER LINK');
   playButtons(s);
   assert.equal(read(), 'TAP TO FIRE');
   const short = standsLayout(568, 320);
   assert.equal(read(short), 'TAP TO FIRE');
-  until(120);
+  until(138);
   assert.equal(read(), 'TAP TO FIRE');
   playButtons(s);
   assert.equal(read(), 'ASSQUAKE!');
@@ -66,9 +66,9 @@ void test('POWER points to the next playable tick at the exact end of its grace 
 void test('the last protected down cannot expose the bank while the four ticks for a pair are still open', async (t) => {
   const { s, read, until } = await bank(t);
   playButtons(s, 'P');
-  until(24);
+  until(42);
   playButtons(s, 'sDown');
-  until(28);
+  until(46);
   assert.equal(read(), 'POWER LINK');
   playButtons(s);
   assert.equal(read(), 'TAP TO FIRE');

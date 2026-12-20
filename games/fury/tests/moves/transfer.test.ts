@@ -74,18 +74,18 @@ void test('all 298 physical orders transfer directly from irregular practice to 
   assert.equal(orders, 298);
 });
 
-void test('the same 200 ms deadline follows every down even on a long-lived page', () => {
+void test('the same 350 ms deadline follows every down even on a long-lived page', () => {
   const figure = footFigure('LLRR.RR');
   for (const epoch of [1000, 50_000_000]) {
     const fingers = new PracticeFingers();
     let turn: PracticeTurn = { mode: 'ready' };
     for (const [i, key] of (['R', 'R', 'P'] as const).entries()) {
-      const edge = fingers.down(i, key, epoch + i * 200);
+      const edge = fingers.down(i, key, epoch + i * 350);
       if (!edge) assert.fail('Missing action');
       fingers.up(i);
       turn = practicePress(figure, turn, edge);
-      const last = advancePractice(figure, turn, edge.tick + 24);
-      const late = advancePractice(figure, turn, edge.tick + 25);
+      const last = advancePractice(figure, turn, edge.tick + 42);
+      const late = advancePractice(figure, turn, edge.tick + 43);
       assert.equal(last.mode === 'play' && last.call.kind, 'next');
       assert.equal(late.mode === 'play' && late.call.kind, 'late');
       assert.equal(earnedSide(figure, late), null);

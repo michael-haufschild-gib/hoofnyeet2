@@ -23,11 +23,11 @@ Until level 20, SPECIAL has the whole bottom row on a vertical phone and the cen
 
 The letters in each sequence stand for **button names**. On a keyboard the physical S key kicks right. Use W to finish. The mouse kicks left and right with its two buttons. Wheel click spends SPECIAL. Use E for POWER or click the blue pad.
 
-- **Start whenever you like.** Press the buttons in order. You have **200 ms after each press** to hit the next one. A quick tap buys the same full window as a slower one. Leave a longer gap and the attempt ends. Music can help you find a flow. Sound off works exactly the same.
+- **Start whenever you like.** Press the buttons in order. You have **350 ms after each press** to hit the next one. A quick tap buys the same full window as a slower one. Leave a longer gap and the attempt ends. Music can help you find a flow. Sound off works exactly the same.
 - **H+Y**, **Y+P** and **S+P** mean two buttons together. Either thumb can go first. The second button must go down within **33 ms**, even if the first has already lifted.
 - **Finish with SPECIAL alone.** A paired SPECIAL + POWER never spends the gold charge. If you miss the sequence, wait for **TAP TO FIRE** before spending the bank.
 - **Watch** shows the order. Try it whenever you like. Once you miss or nail it, press the opening button again to start fresh. That press already counts, even while Buttercup is still showing off.
-- Live kicks still hit while you play the phrase. You can perform with an empty gold bank. Attacks give cover through the move and for one second after it. Give each joke 14 seconds of combat before you use it again. Switch moves in the meantime.
+- Live kicks still hit while you play the phrase. You can perform with an empty gold bank. Attacks give cover through the move and for one second after it. Give each move 14 seconds of combat before using it again. From level 146, add one second every six levels, up to 24 seconds at level 200. Switch moves in the meantime. Pause and open **Moves** to check which ones are ready.
 - A command earns points when it hits an enemy or saves Buttercup from a hit. The six best different paid moves count in each round. From level four, a clean finish or paid performance can close safe gaps in the next wave. A fast route can save about five seconds. The immediate payoff is getting to put both thumbs down while the joke lands.
 - **At the boss**, try a different move whenever your thumbs need a break. For a faster time, keep kicking during the act. Buttercup can still send a shot back or catch a second attacker while the joke plays.
 
@@ -163,7 +163,7 @@ Carry a full grin into the next level and it stays ready, even when the price go
 | 31–40 | 8–10 | 10–13 | 2–4 |
 | 41–50 | 8–10 | 10–14 | 2–5 |
 
-**Factory Reset** packs fourteen presses into nine boxes. Five are pairs. Its middle stretch runs **YEET + POWER → HOOF + YEET → SPECIAL + POWER**. Get both thumbs off the buttons between pairs. The second press of each pair gives you a fresh 200 ms for the next box.
+**Factory Reset** packs fourteen presses into nine boxes. Five are pairs. Its middle stretch runs **YEET + POWER → HOOF + YEET → SPECIAL + POWER**. Get both thumbs off the buttons between pairs. The second press of each pair gives you a fresh 350 ms for the next box.
 
 ### What other games ask of your thumbs
 

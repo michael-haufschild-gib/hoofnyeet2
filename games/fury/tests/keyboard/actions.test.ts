@@ -40,7 +40,7 @@ void test('a keyboard chosen before launch replaces the fight keys while retaini
   assert.equal(map.pad, FURY_INPUT.pad);
   assert.equal(map.mouse, FURY_INPUT.mouse);
   assert.equal(map.chords?.pairs, FURY_CHORDS.pairs);
-  assert.equal(map.chords?.sequenceMs, 200);
+  assert.equal(map.chords?.sequenceMs, 350);
   assert.equal(map.chords?.gapMs, 33);
   assert.equal(practiceKey('KeyQ', map.keys), 'L');
   assert.equal(practiceKey('KeyA', map.keys), null);
@@ -141,9 +141,10 @@ void test('a three-button opening and demolition skip POWER combinations without
   hands.release(4);
   assert.deepEqual(hands.press(5, 'sDown', 1055), { key: 'S', held: 'P' });
   assert.equal(hands.release(5), 'sUp');
-  assert.equal(hands.interruption(1256), 'cancel');
+  assert.equal(hands.interruption(1405), undefined);
+  assert.equal(hands.interruption(1406), 'cancel');
   bonus = true;
-  assert.equal(hands.interruption(1256), undefined);
-  assert.equal(hands.press(1, 'R', 1260), 'R');
-  assert.equal(hands.press(2, 'L', 1261), 'L');
+  assert.equal(hands.interruption(1406), undefined);
+  assert.equal(hands.press(1, 'R', 1410), 'R');
+  assert.equal(hands.press(2, 'L', 1411), 'L');
 });

@@ -62,10 +62,10 @@ function ending(
   };
 
   const at = epochMs + 2200 + offsetMs;
-  press('L', at - 560);
-  lift('L', at - 495);
-  press('L', at - 560 + openingMs);
-  lift('L', at - 305);
+  press('L', at - 710);
+  lift('L', at - 645);
+  press('L', at - 710 + openingMs);
+  lift('L', at - 710 + openingMs + 55);
   press('P', at - 185);
   lift('P', at - 120);
   press('S', at);
@@ -114,14 +114,14 @@ void test('a POWER down past 33 ms leaves the earned solo SPECIAL intact even in
   }
 });
 
-void test('the physical 200 ms deadline breaks a roll even when both stamps quantize to a 24 tick gap', () => {
-  assert.equal(FURY_CHORDS.sequenceMs, 200);
+void test('the physical 350 ms deadline breaks a roll even when both stamps quantize to a 42 tick gap', () => {
+  assert.equal(FURY_CHORDS.sequenceMs, 350);
   for (const hz of [30, 60, 120]) {
     for (const epochMs of [0, 50_000_000]) {
       const take = (openingMs: number) =>
         ending(hz, { openingMs, epochMs, offsetMs: 3 });
-      assert.deepEqual(take(200), { live: -1, practice: -1 });
-      assert.deepEqual(take(200.01), { live: null, practice: null });
+      assert.deepEqual(take(350), { live: -1, practice: -1 });
+      assert.deepEqual(take(350.01), { live: null, practice: null });
     }
   }
 });

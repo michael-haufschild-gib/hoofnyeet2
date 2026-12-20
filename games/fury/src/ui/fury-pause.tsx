@@ -272,6 +272,7 @@ export function FuryPause({
       )}
       {help === 'moves' && earned > 0 && (
         <FuryMoves
+          stop={state.stop}
           earned={earned}
           cover={cover}
           host={host}

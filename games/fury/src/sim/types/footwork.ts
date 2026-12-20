@@ -44,8 +44,14 @@ export interface FootPress {
 /** Stable move identity independent of execution side and menu order. */
 export type FootCode = `${Setup}.${Ending}`;
 
-/** Fixed combat ticks before the same command can perform again. */
+/** Base time until the same command can perform again. */
 export const COMMAND_REST_TICKS = Math.round(14 / STEP);
+
+/** Add one second every six levels in the last stretch, up to 24 seconds at 200. */
+export function commandRestTicks(stop: number) {
+  const extra = Math.min(10, Math.max(0, Math.floor((stop + 1 - 140) / 6)));
+  return COMMAND_REST_TICKS + extra * Math.round(1 / STEP);
+}
 
 /** Prior performances retained in order, including repeats. */
 export const RECENT_COMMANDS = 49;

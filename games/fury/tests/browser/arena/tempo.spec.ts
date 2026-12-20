@@ -85,7 +85,7 @@ test('paused Practice accepts uneven taps at any soundtrack speed, keeps both th
   await page.getByRole('button', { name: 'Moves', exact: true }).click();
   const book = page.getByRole('dialog', { name: 'Moves' });
   await expect(book).toContainText('Holy Guacamolar');
-  await expect(book).toContainText('Each tap gives you 200 ms for the next.');
+  await expect(book).toContainText('Each tap gives you 350 ms for the next.');
   await expect(book).toContainText('Tap both within 33 ms, either order.');
   await expect(book).not.toContainText(/beat|BPM|rhythm/i);
   await expect(button(book, 'Practice')).toBeFocused();
@@ -96,7 +96,7 @@ test('paused Practice accepts uneven taps at any soundtrack speed, keeps both th
   await sampleFramePad(page);
   const floor = page.getByRole('dialog', { name: 'Practice' });
   const count = floor.locator('.fury-score-key');
-  await expect(count).toContainText('200 ms to next tap');
+  await expect(count).toContainText('350 ms to next tap');
   await expect(button(floor, 'Reset')).toBeFocused();
   await sampleFramePad(page, 14);
   await expect(button(floor, 'Watch')).toBeFocused();

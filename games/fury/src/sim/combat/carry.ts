@@ -6,6 +6,7 @@ import {
   type EnemyPlacement,
 } from './paths';
 import { bystander, rampage } from './slay';
+import { FAN_STOP } from '../types/footwork';
 import { RIDERS_FROM } from '../chart/riders';
 import { overtime } from '../content/realms';
 import { HEAVY_FROM, KICK_LOCK, STEP, STRIKE, SWEET } from '../tuning';
@@ -43,9 +44,10 @@ function tinRecoveryTicks(s: FuryState) {
 /** Seconds before the strike that a fighter enters the timing ring. */
 export const STRIKE_CUE = 0.9;
 
-// A stack that fills the lane keeps the same tell on a retry. Early hats
-// forgive the previous miss, and even a six-decker still loses to a clean kick.
-function packed(s: FuryState, e: Enemy) {
+// On the final tour every guard remembers a missed kick. Again still shortens
+// recovery and gives the player more room to deliver the answering blow.
+function keepsGuard(s: FuryState, e: Enemy) {
+  if (s.stop >= FAN_STOP) return true;
   if (s.stop < 60 || !e.hard) return false;
   const riders = s.stop < 72 ? 6 : s.stop < 96 ? 5 : 4;
   return (e.riders ?? 0) >= riders;
@@ -56,13 +58,14 @@ export function braceHits(s: FuryState, e: Enemy) {
   if (s.stop < HEAVY_FROM || !e.hard || e.dent) return 2;
   if (e.kind === 'boss' || e.kind === 'shot' || e.path.type === 'lob') return 2;
   if (s.stop < 38 && !e.riders && e.maxHp === 1) return 2;
-  if (!s.checkpoint.tries || packed(s, e)) return 3;
+  if (!s.checkpoint.tries || keepsGuard(s, e)) return 3;
   return s.stop >= 60 && s.checkpoint.tries < 4 ? 3 : 2;
 }
 
 // A launched projectile only meets ordinary recovery.
 function sawMiss(s: FuryState, e: Enemy) {
-  if (e.kind === 'shot' || (s.checkpoint.tries && !packed(s, e))) return false;
+  if (e.kind === 'shot' || (s.checkpoint.tries && !keepsGuard(s, e)))
+    return false;
   const until = s.pony.scuffedUntil?.[e.side];
   const lead = e.path.type === 'lunge' ? e.path.span : STRIKE_CUE;
   // Keep the exact opening tick through clock roundoff.

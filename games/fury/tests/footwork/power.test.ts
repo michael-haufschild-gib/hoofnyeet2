@@ -145,18 +145,18 @@ void test('a matched solo S fires only after confirmation while an SP at its fin
 });
 
 void test('a failed POWER finish protects gold through the last possible gap and expires one tick later', () => {
-  for (const gap of [24, 25]) {
+  for (const gap of [24, 42, 43]) {
     const s = commandArena();
     playButtons(s, 'R');
     playButtons(s, 'L');
     playButtons(s, 'P');
     advanceQuietly(s, s.step + gap - 1);
     const events = settledTap(s);
-    if (gap === 24) {
+    if (gap <= 42) {
       assert.deepEqual(specialFires(events), []);
       assert.equal(specialReady(s), true);
     }
-    assert.deepEqual(specialFires(gap === 24 ? settledTap(s) : events), [
+    assert.deepEqual(specialFires(gap <= 42 ? settledTap(s) : events), [
       { type: 'special', stage: 'fire', id: 'quake' },
     ]);
   }
@@ -236,7 +236,7 @@ void test('a split SP in the boot keeps its final S from spending gold without g
 });
 
 void test('a failed roll stays protected past the former global timeout until a gap breaks it', () => {
-  for (const gap of [24, 25]) {
+  for (const gap of [24, 42, 43]) {
     const s = commandArena();
     playButtons(s, 'P');
     for (let i = 0; i < 9; i++) {
@@ -244,9 +244,9 @@ void test('a failed roll stays protected past the former global timeout until a 
       playButtons(s, 'R');
     }
     advanceQuietly(s, s.step + gap - 1);
-    assert.equal(specialFires(settledTap(s)).length, gap === 24 ? 0 : 1);
-    assert.equal(specialReady(s), gap === 24);
-    if (gap === 24) assert.equal(specialFires(settledTap(s))[0]?.id, 'quake');
+    assert.equal(specialFires(settledTap(s)).length, gap <= 42 ? 0 : 1);
+    assert.equal(specialReady(s), gap <= 42);
+    if (gap <= 42) assert.equal(specialFires(settledTap(s))[0]?.id, 'quake');
   }
 });
 

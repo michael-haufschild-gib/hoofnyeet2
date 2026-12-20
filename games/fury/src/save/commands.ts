@@ -1,5 +1,5 @@
 import {
-  COMMAND_REST_TICKS,
+  commandRestTicks,
   FOOT_SCORES,
   RECENT_COMMANDS,
   type CommandRest,
@@ -26,7 +26,7 @@ export function readRecentCommands(tally: object) {
   return recent.length ? recent.reverse() : undefined;
 }
 
-function commandRest(value: unknown) {
+function commandRest(value: unknown, limit: number) {
   if (!value || typeof value !== 'object') return;
   const code: unknown = Reflect.get(value, 'code');
   const ticks: unknown = Reflect.get(value, 'ticks');
@@ -35,19 +35,20 @@ function commandRest(value: unknown) {
     typeof ticks === 'number' &&
     Number.isSafeInteger(ticks) &&
     ticks > 0 &&
-    ticks <= COMMAND_REST_TICKS
+    ticks <= limit
   )
     return { code, ticks };
   return undefined;
 }
 
 /** Combat expires one move at a time, in launch order. Reject ties and duplicates. */
-export function readCommandRests(run: object) {
+export function readCommandRests(run: object, stop: number) {
   const value: unknown = Reflect.get(run, 'resting');
   if (!Array.isArray(value) || !value.length) return {};
+  const limit = commandRestTicks(stop);
   const resting: CommandRest[] = [];
   for (const item of value) {
-    const move = commandRest(item);
+    const move = commandRest(item, limit);
     if (!move || move.ticks <= (resting.at(-1)?.ticks ?? 0)) return {};
     if (resting.some((prior) => prior.code === move.code)) return {};
     resting.push(move);

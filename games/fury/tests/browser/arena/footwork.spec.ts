@@ -43,20 +43,20 @@ async function heldCopter(
   expect(await applied(page)).toEqual(['L', 'L', 'P', 'sDown', 'sUp']);
 }
 
-test('a level 20 phrase accepts a full 200 ms between presses and keeps the saved gold', async ({
+test('a level 20 phrase accepts a full 350 ms between presses and keeps the saved gold', async ({
   page,
 }) => {
   await bank(page, 19);
   for (const [tick, key] of [
     [154, 'a'],
     [174, 'a'],
-    [198, 'e'],
-    [218, 'w'],
+    [216, 'e'],
+    [236, 'w'],
   ] as const) {
     await seekTick(page, tick);
     await page.keyboard.press(key);
   }
-  await seekTick(page, 223);
+  await seekTick(page, 241);
   const s = await furyState(page);
   expect(s.meter.special?.footwork?.code).toBe('LLRR.LL');
   await heldCopter(page, s);

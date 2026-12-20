@@ -156,7 +156,11 @@ void test('a pinched 30 Hz pair lets the left thumb lead YEET and SPECIAL lead P
   }
   hands.advance(32);
   assert.equal(hands.press('P', 'phrase'), true);
-  assert.deepEqual(hands.actions, ['cancel', 'P']);
+  assert.deepEqual(hands.actions, ['P']);
+  hands.advance(48);
+  hands.advance(76);
+  assert.equal(hands.press('L', 'phrase'), true);
+  assert.deepEqual(hands.actions, ['cancel', 'L']);
   assert.equal(person.setlist, true);
 });
 

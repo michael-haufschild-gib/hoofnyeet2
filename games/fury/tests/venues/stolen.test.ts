@@ -11,7 +11,7 @@ import { perfectBot } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
 
 const WIGS = ['white wig', 'lilac wig', 'amber wig'];
-const LAST_HIT = 2271;
+const LAST_HIT = 1951;
 const COMMAND = new Map<number, FuryAction>([
   [1248, 'R'],
   [1268, 'R'],
@@ -93,7 +93,7 @@ void test('the Blue Bastard steals a scoreless bench once and keeps it through t
   assert.notEqual(swivel.rotation, before);
   for (const [i, face] of faces.entries())
     assert.notEqual(findPerformer(face, 'neck').rotation, turns[i]);
-  through(1961);
+  through(1882);
   assert.equal(s.enemies.filter((e) => e.owner === host.uid).length, 2);
   assert.equal(host.hp, 3);
   assert.equal(lane.getChildByLabel('stolen bench'), bench);
@@ -214,7 +214,7 @@ function confirmWin(
 }
 
 void test('blind alternation clears the last volley once and further mashing cannot restart an attack', (t) => {
-  const events = confirmWin(t, 'alternate', 2772);
+  const events = confirmWin(t, 'alternate', 3096);
   assert.equal(events.filter((e) => e.type === 'rank').length, 1);
 });
 void test('a late LLRR.RR keeps the original lethal contact and pays only once on a cleared floor', (t) => {
@@ -233,7 +233,7 @@ void test('a late LLRR.RR keeps the original lethal contact and pays only once o
 void test('a paused and rotated appeal drops each wig onto the next judge before the seated judges return', (t) => {
   const r = courtroom(t);
   r.through(LAST_HIT);
-  for (let i = 0; i < 42; i++) r.step([]);
+  for (let i = 0; i < 48; i++) r.step([]);
   const { lane, show } = r;
   const centre = findPerformer(lane, 'solar-disc');
   const crown = findPerformer(lane, 'lilac wig');
@@ -246,7 +246,7 @@ void test('a paused and rotated appeal drops each wig onto the next judge before
   const pin = lane.toLocal({ x: 0, y: 0 }, crown);
   const disc = lane.toLocal({ x: 0, y: 0 }, centre);
   assert.ok(Math.hypot(pin.x - disc.x, pin.y - disc.y) < 8);
-  for (let i = 42; i < 97; i++) r.step([]);
+  for (let i = 48; i < 97; i++) r.step([]);
   assert.equal(lane.getChildByLabel('bench'), null);
   const desk = findPerformer(lane, 'stolen rostrum');
   for (const [head, wig] of [

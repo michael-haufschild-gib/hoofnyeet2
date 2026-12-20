@@ -54,8 +54,6 @@ function visit(orientation) {
     tries: 8,
     hz: 60,
     slip: 0,
-    // The 240 ms thumb cannot move from HOOF to POWER in 200 ms.
-    // Keep that reach and let the player return to kicks after two misses.
     adapt: true,
     orientation,
     onEdge(edge) {
@@ -69,8 +67,8 @@ function visit(orientation) {
   });
   assert.equal(career.through, 20);
   assert.equal(career.person.moveMs, 240);
-  assert.equal(career.totals.correct, 0);
-  assert.equal(career.totals.diversions, 1);
+  assert.equal(career.totals.correct, 2);
+  assert.equal(career.totals.diversions, 0);
   return { first, seen, car, pads };
 }
 

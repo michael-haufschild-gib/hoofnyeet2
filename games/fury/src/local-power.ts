@@ -13,7 +13,7 @@ import type {
 import type { FurySave } from './save/save';
 import { FURY_CHORDS } from './input';
 import { oppositionLeft } from './sim/combat/charge';
-import { COMMAND_REST_TICKS } from './sim/types/footwork';
+import { commandRestTicks } from './sim/types/footwork';
 import { STEP } from './sim/tuning';
 import { commandShow } from './sim/types/command';
 import { furySim, type FuryAction } from './sim/def';
@@ -74,7 +74,7 @@ function performing(s: Stage) {
   const last = s.meter.resting?.at(-1);
   if (last?.code !== 'LRXLL.RX') return false;
   const curtain = commandShow(last.code).ticks - 1 + Math.round(1.75 / STEP);
-  return COMMAND_REST_TICKS - last.ticks < curtain;
+  return commandRestTicks(s.stop) - last.ticks < curtain;
 }
 
 function queue(s: Stage, actions: readonly LocalAction[]) {

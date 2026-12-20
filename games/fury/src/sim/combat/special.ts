@@ -10,7 +10,7 @@ import {
 } from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
 import {
-  COMMAND_REST_TICKS,
+  commandRestTicks,
   crowdSpan,
   encoreGap,
   type FootCode,
@@ -144,7 +144,7 @@ export function settleLaunch(s: FuryState) {
 function register(s: FuryState, move: SpecialAttack) {
   if (move.footwork) {
     const list = (s.meter.resting ??= []);
-    list.push({ code: move.footwork.code, ticks: COMMAND_REST_TICKS });
+    list.push({ code: move.footwork.code, ticks: commandRestTicks(s.stop) });
     if (s.meter.guard?.footwork) delete s.meter.guard;
   } else {
     delete s.meter.guard;

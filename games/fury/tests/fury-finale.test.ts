@@ -30,7 +30,7 @@ import { ACTORS } from '../src/sim/content/roster';
 import { defaultFurySave, parseFurySave } from '../src/save/save';
 import { draws } from '../src/sim/draws';
 import { pityFor, sturdiness } from '../src/sim/fresh';
-import { createFury, furyLevel, stepFury } from '../src/sim/sim';
+import { createFury, stepFury } from '../src/sim/sim';
 import { NEVER } from '../src/sim/tuning';
 import type { FuryState } from '../src/sim/types/types';
 import { playFury } from './support/fury-bot';
@@ -275,45 +275,6 @@ void test('a tin hat shrugs off a blast and a machine, but a rampage and a kick 
   assert.equal(grunt.hp, grunt.maxHp);
   assert.equal(wound(s, grunt, 9, 'kick', 'perfect'), true);
   assert.equal(s.enemies.includes(grunt), false);
-});
-
-void test('level 25 matches the old level 15 for both waves and the boss escort after three unchanged lessons', () => {
-  const s = runAt(0);
-  const pace = (stop: number, wave: number) => {
-    s.stop = stop;
-    s.wave = wave;
-    return challengeAt(furyLevel(s), 0.5).speed;
-  };
-  for (let wave = 0; wave <= 2; wave++) {
-    assert.equal(pace(2, wave), 170 + (4 + wave) * 7);
-    const old = 400 * (1 + (52 + wave - 24) * 0.014);
-    assert.equal(pace(24, wave), old);
-    assert.ok(pace(14, wave) < old);
-    for (let stop = 3; stop <= 25; stop++)
-      assert.ok(pace(stop, wave) > pace(stop - 1, wave));
-  }
-});
-
-void test('level 25 applies the old level 15 ceilings to each role without slowing the score', () => {
-  const grid = { beat: 0.5, zero: 0 };
-  const realm = realmAt(standardRoute(), 24);
-  const notes = (level: number) =>
-    composeWave(realm, level, () => 0.5, grid, 0);
-  const chart = notes(92);
-  assert.deepEqual(challengeAt(92, 0.5), { tier: 8, bars: 6, speed: 556.8 });
-  const runner = chart.find((note) => note.kind === 'runner');
-  const grunt = chart.find((note) => note.kind === 'grunt');
-  if (!runner || !grunt) assert.fail('Missing runner or grunt');
-  assert.equal(runner.v, 450 * 1.392);
-  assert.equal(grunt.v, 360 * 1.392);
-});
-
-void test('attackers hold at twice their marching pace for the third sun', () => {
-  const beat = 0.5;
-  assert.ok(challengeAt(60, beat).speed < challengeAt(96, beat).speed);
-  assert.ok(challengeAt(100, beat).speed < challengeAt(136, beat).speed);
-  assert.equal(challengeAt(136, beat).speed, 800);
-  assert.equal(challengeAt(140, beat).speed, 800);
 });
 
 void test('after the third sun nothing heals, pity runs short, a hit is docked and the pace creeps on', () => {

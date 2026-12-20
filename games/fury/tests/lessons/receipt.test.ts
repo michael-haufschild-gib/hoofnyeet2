@@ -94,7 +94,7 @@ void test('a late change from HOOF to POWER gets a lift cue without changing the
     [51, 'P', true],
     [54, 'R'],
     [71, 'L'],
-    [96, 'P'],
+    [114, 'P'],
   ]);
   assert.equal(late.text, 'Box 6 late. Lift HOOF for POWER.');
   assert.equal(late.side, null);

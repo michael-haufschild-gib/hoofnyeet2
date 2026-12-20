@@ -107,6 +107,25 @@ done
 
 The music clock uses the track’s stored original tempo, entry point and current speed. An offline check compared the onset patterns in five frequency bands of all ten tracks to that grid. Estimated tempos agreed within 0.1 BPM. Some of the strongest accents fall between beats. The game follows the shared grid, so a loud cymbal or a quiet section cannot change the count. No microphone or audio analysis runs on the phone.
 
+### Blind play at levels 129 and 200 · rules 100
+
+Can a player survive without spotting a single opponent? We recorded each input sequence before loading a fight. Each row pairs the same 16 hands with the same 24 Free Play seeds on both rule sets. Reproduce the [blind test](../games/fury/scripts/players/README.md#play-without-reading-the-fight) with `--people=16 --courses=24 --attempts=3 --sample=nightwatch`.
+
+| Level | Hands and learned moves | First try, rules 99 | First try, rules 100 | Within three tries, rules 100 |
+| ----: | --- | ---: | ---: | ---: |
+| 129 | Frantic alternation | 0 | 1 | 1 |
+| 129 | Two thumbs, 2 moves | 73 | 84 | 168 |
+| 129 | Two thumbs, 8 moves, tired | 17 | 215 | 335 |
+| 129 | Two thumbs, 8 moves, strict travel | 28 | 284 | 371 |
+| 200 | Frantic alternation | 1 | 1 | 4 |
+| 200 | Two thumbs, 8 moves, strict travel | 1 | 63 | 210 |
+| 200 | Fast keyboard, 8 moves | 292 | 87 | 196 |
+| 200 | Fast keyboard, 20 moves | 267 | 309 | 382 |
+
+Each cell counts clears out of 384. The strict two-thumb hands needed at least 240 ms to change pads on the same thumb. They averaged 5.97 presses per second at level 129 under rules 100. Each new input now has 350 ms, with a 33 ms limit inside a pair. Beyond level 20 the increase in enemy speed is 10% smaller. Past level 100 repeated deaths no longer strip the final guard. Late in the tour a used move takes longer to recover. These results measure all those changes together.
+
+A recording can stick to an eight-move rotation without getting lost. Test that part with people. In particular, check whether a player who has drilled the first few pages can recover from a missed chord and find their next opening without looking down.
+
 ## Ask people after the fight
 
 Start uncoached. Let people stop when they want. Ask what they came for before introducing a strategy. A short, satisfied visit is a valid outcome. Keep attempts with breaks, failures and abandoned routes in the notes.

@@ -61,9 +61,8 @@ export function tinHatShare(level: number) {
 }
 
 /**
- * Only movement stretches. The last teaching escort scores 6, the first
- * waves of levels 15 and 25 score 52 and 92. Keep all three speeds at the
- * destination (two waves and the escort), then continue from that pace.
+ * Only movement stretches. The first three stages lead into the original
+ * ten-stage delay. The late speed curve is applied after this conversion.
  */
 function approachLevel(level: number) {
   const progress = Math.max(0, Math.min(1, (level - 6) / (THIRD_TOUR - 6)));
@@ -71,10 +70,19 @@ function approachLevel(level: number) {
 }
 
 /** The third sun still marks the start of overtime. */
-function frenzy(level: number) {
+function fullFrenzy(level: number) {
   const extra = Math.max(0, approachLevel(level) - 24);
   const early = Math.min(FRENZY_CAP, 1 + extra * 0.014);
   return early + Math.max(0, level - OVERTIME) * 0.005;
+}
+
+// The first wave of stage 20 scores 72. All three of its waves keep their
+// old pace. From stage 21 only nine tenths of the extra speed carries over.
+const STAGE_TWENTY = 72;
+const BASE_PACE = fullFrenzy(STAGE_TWENTY);
+function frenzy(level: number) {
+  const pace = fullFrenzy(level);
+  return level < STAGE_TWENTY + 4 ? pace : BASE_PACE + (pace - BASE_PACE) * 0.9;
 }
 
 /**

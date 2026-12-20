@@ -9,14 +9,14 @@ node --import tsx games/fury/scripts/players/run.mjs \
   --setlist --guide --out=/tmp/tour.json --trace=/tmp/tour.jsonl
 ```
 
-The example assumes a practiced 200 ms reach between pads. The default is 240 ms. With the default grip, the left thumb cannot reach POWER from HOOF within the new 200 ms window. That rules out the first move at level 20 and any other sequence with a required adjacent same-thumb switch. The pilot still tries what it knows. With `--adapt`, two complete misses send it to a different learned move or back to ordinary kicks. A faster grip is an explicit modeling assumption.
+The default thumb takes 240 ms to change pads. The example tests a faster 200 ms reach. Both can finish a HOOF to POWER switch within the 350 ms allowance. Fatigue, a hesitant press or a split pair can still break the move. With `--adapt`, two complete misses send the pilot to a different learned move or back to ordinary kicks.
 
 The **setlist** is an optional speedrunner strategy. Other cohorts keep their usual habits. To compare it with the same hands holding each pair together and changing after two misses, replace `--setlist` with `--adapt --together`.
 
 - Know the printed moves in order. With `--guide`, check Pause → Moves at each door. Try the selected page once if you know it and it is ready. Resume counting from the page you tried. Stay on the next page when you travel. On Again, start from the page you brought into that level.
 - Without a usable suggestion, from level 41 reserve **Bench Press** (#02) for your first POWER attempt. Tap **YEET · YEET · POWER · SPECIAL**. Skip it when unearned, unpracticed or still resting. Resume the numbered rotation, skipping resting moves and #02 for the rest of that level.
 - After a complete attempt that misses, move ahead one page. This takes precedence over `--adapt`. Regular gold still takes priority whenever available.
-- Bring both thumbs to each printed pair and lift before the next box. Consecutive boxes have no required rests. Start the next box within 200 ms of the last down.
+- Bring both thumbs to each printed pair and lift before the next box. Consecutive boxes have no required rests. Start the next box within 350 ms of the last down.
 - The pilot plans each gap from burst rate, current effort and placement noise, then rounds to a phone frame. A late thumb shifts the next planned press. Real fingers must lift and meet their repeat and travel limits. Extra delays can break the move. A slip can hit the opposite leg or add another reaction before SPECIAL.
 
 ### Play by feel
@@ -29,7 +29,7 @@ For controls, `--sight=ideal` gives exact READY and move rests. `--sight=rings` 
 
 Use `--pinch` for a rehearsed setlist. On a pair, let the left thumb lead YEET and SPECIAL lead POWER. The model aims to keep the first pad down for roughly 80 ms. A quick lift is also legal. Both downs must be within 33 ms. At 30 Hz the pilot samples only once every 33⅓ ms, so a modeled pair must land in the same frame. Real touch events can arrive between draws.
 
-The live input tracker handles the pilot's downs and lifts. Once POWER unlocks, a solo SPECIAL waits four simulation ticks for a possible pair even if the finger has lifted. A gap over 200 ms records a cancellation before the new press. The gap after a pair starts at its second down.
+The live input tracker handles the pilot's downs and lifts. Once POWER unlocks, a solo SPECIAL waits four simulation ticks for a possible pair even if the finger has lifted. A gap over 350 ms records a cancellation before the new press. The gap after a pair starts at its second down.
 
 ## Reading the results
 
@@ -56,7 +56,7 @@ node --import tsx games/fury/scripts/players/blind-report.mjs \
 - `mash` and `frantic` alternate sides, occasionally double up and try SPECIAL every 16 kicks. The other profiles try a fixed rotation from memory with kicks between phrases. Use `--moves=2,6,12,17,5,19,8,11` to choose the numbered pages yourself. A locked page on any seed invalidates that comparison.
 - `thumbs` and `keys` use the same eight pages and nominal pace. One thumb covers HOOF and POWER, the other covers YEET and SPECIAL. The keyboard has one finger per key. `strict` requires 166 ms to repeat and at least 240 ms to switch pads on one thumb. `quick` aims for 180 ms switches. `tired` slows down and makes more mistakes. `two` knows only pages 02 and 19.
 - The advanced groups use eight (`sprint`), eleven (`expert`), seventeen (`touring`, `touringKeys`, `touringFast`) or twenty (`pro`, `peak50`) pages. Distinct presses are at least 83 ms apart for standard play, 65 ms for bursts and 50 ms only for the fastest bursts. A two-button chord uses two fingers and two downs. The real input code decides whether they landed within 33 ms.
-- Both the 200 ms gap and the 33 ms pair tolerance use continuous event timestamps. No input snaps to a beat, frame or legal window. Finger travel, lifting, slips, latency variation and accumulated effort can break a phrase. This test uses the simulation without rendering. A separate test runs the same stamped recording through the real Runner at 30, 60 and 120 Hz.
+- Both the 350 ms gap and the 33 ms pair tolerance use continuous event timestamps. No input snaps to a beat, frame or legal window. Finger travel, lifting, slips, latency variation and accumulated effort can break a phrase. This test uses the simulation without rendering. A separate test runs the same stamped recording through the real Runner at 30, 60 and 120 Hz.
 
 Each JSON line describes one group and level. The game supplies a legal Free Play kit for each seed. `first` counts first clears and `eventually` counts clears within the attempt limit, including first clears. A retry uses the game's checkpoint, countdown and penalties. `unfinished` counts attempts that reached the observation limit. Timing, press rate and move counts are medians across first attempts. Fields starting with `winning` include first-try winners only.
 

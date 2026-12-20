@@ -212,7 +212,7 @@ function remember(p, event) {
     else p.stats.wrong++;
     p.cursor = FOOTWORK.findIndex((x) => x.code === event.footwork.code) + 1;
     p.rotation?.seen(p.cursor - 1);
-    p.sight?.remember(event.footwork.code, p.hands.now);
+    p.sight?.remember(event.footwork.code, p.hands.now, p.stop);
   }
   p.waiting = null;
 }

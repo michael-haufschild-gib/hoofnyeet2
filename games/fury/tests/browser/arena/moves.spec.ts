@@ -69,7 +69,7 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   const book = page.getByRole('dialog', { name: 'Moves' });
   await expect(button(book, 'Practice')).toBeFocused();
   await expect(book).toContainText('Beginner');
-  await expect(book).toContainText('Each tap gives you 200 ms for the next.');
+  await expect(book).toContainText('Each tap gives you 350 ms for the next.');
   await expect(button(book, 'Song')).toHaveCount(0);
   await expect(book).toContainText('Keeps your SPECIAL.');
   await button(book, 'All 50').click();
@@ -136,7 +136,7 @@ test('a paused rehearsal borrows the single canvas, takes mouse and keyboard dow
   page.on('request', (request) => requests.push(request.url()));
   await entry.press('Space');
   const book = page.getByRole('dialog', { name: 'Moves' });
-  await expect(book).toContainText('Each tap gives you 200 ms for the next.');
+  await expect(book).toContainText('Each tap gives you 350 ms for the next.');
   await expect(book).toContainText('Tap both within 33 ms, either order.');
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
@@ -253,7 +253,7 @@ test('the six-act practice loop advances one real win at a time on either thumb 
       'Act ' + (index + 1) + '/6',
     );
     await expect(floor.locator('.fury-score-key')).toContainText(
-      '200 ms to next tap',
+      '350 ms to next tap',
     );
     await expect(next).toHaveCount(0);
     await fits(floor, ['HOOF', 'POWER', 'SPECIAL', 'YEET']);

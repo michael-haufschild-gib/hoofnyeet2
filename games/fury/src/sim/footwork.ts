@@ -26,7 +26,7 @@ export interface FootFigure {
 }
 
 /** Maximum time from each press to the next, on every device. */
-export const PRESS_MS = 200;
+export const PRESS_MS = 350;
 /** Either thumb may land first and may already have lifted. */
 export const CHORD_MS = 33;
 /** The device checks milliseconds before the Runner rounds each edge to a tick. */

@@ -14,19 +14,19 @@ import {
 } from './fingering';
 import { advanceQuietly, commandArena, playButtons } from '../combat/entrants';
 
-void test('a one-tick delay on the second hoof cancels the live command even when every later tap lands on the song', () => {
-  for (const gap of [24, 25]) {
+void test('one tick past the 350 ms opening gap cancels the command even with legal later taps', () => {
+  for (const gap of [42, 43]) {
     const s = commandArena();
     playButtons(s, 'L');
     advanceQuietly(s, gap);
     playButtons(s, 'L');
-    advanceQuietly(s, 40);
-    playButtons(s, 'P');
     advanceQuietly(s, 60);
+    playButtons(s, 'P');
+    advanceQuietly(s, 80);
     playButtons(s, 'S');
     assert.equal(
       s.meter.special?.footwork?.code,
-      gap === 24 ? 'LLRR.LL' : undefined,
+      gap === 42 ? 'LLRR.LL' : undefined,
     );
     assert.equal(s.tally.lastSpecial, undefined);
   }
@@ -35,7 +35,7 @@ void test('a one-tick delay on the second hoof cancels the live command even whe
 function atLimits(row: FootPress[]) {
   let tick = 10_000;
   return row.map((press) => {
-    tick += press.held ? 4 : 24;
+    tick += press.held ? 4 : 42;
     return { ...press, tick };
   });
 }
@@ -78,7 +78,7 @@ void test('the second down of a pair starts a full new window for the next butto
   const end = tape.pop() ?? assert.fail('Missing finish');
   const pair = tape.at(-1) ?? assert.fail('Missing partner');
   assert.equal(pair.tick - (tape.at(-2)?.tick ?? 0), 4);
-  assert.equal(end.tick - pair.tick, 24);
+  assert.equal(end.tick - pair.tick, 42);
   const next = judgeFootwork(piece, tape, end.tick);
   assert.equal(next.kind, 'next');
   assert.equal(next.key, 'S');
@@ -93,9 +93,9 @@ void test('the first down after a timeout belongs to the new phrase even when th
     const first = row[0] ?? assert.fail('Missing opener');
     const tape: FootPress[] = [{ ...first, tick: 1 }];
     for (const p of row.slice(0, -1)) {
-      const edge = { ...p, tick: 26 + p.tick };
+      const edge = { ...p, tick: 44 + p.tick };
       assert.equal(stampFootwork(tape, edge), undefined);
     }
-    assert.equal(stampFootwork(tape, { key: 'S', tick: 90 })?.code, code);
+    assert.equal(stampFootwork(tape, { key: 'S', tick: 108 })?.code, code);
   }
 });

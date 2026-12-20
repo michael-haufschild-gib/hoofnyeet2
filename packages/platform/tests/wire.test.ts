@@ -189,3 +189,71 @@ void test('a touch starting within 20 px of either side edge of the window has i
   });
   assert.deepEqual(prevented, [true, true, false]);
 });
+
+void test('the two wheel directions tap once at the event stamp, ignore momentum and relinquish the page on unbind', () => {
+  const { input, page, seen, container, scope } = wired();
+  const wheel = (deltaY: number, timeStamp: number, extra = {}) => {
+    const event = withFields(new Event('wheel', { cancelable: true }), {
+      clientX: LEFT,
+      clientY: BOX.top + 10,
+      timeStamp,
+      deltaY,
+      deltaX: 0,
+      deltaMode: 0,
+      ...extra,
+    });
+    container.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(wheel(60, 2), false);
+  input.bind({ mouse: { wheel: 'power' } });
+  assert.equal(wheel(-6, 100), true);
+  assert.equal(wheel(-3, 116), true);
+  assert.equal(wheel(-1, 133), true);
+  assert.equal(wheel(8, 150), true);
+  assert.equal(wheel(1, 170, { deltaMode: 1 }), true);
+  assert.equal(wheel(5, 200, { deltaX: 15 }), false);
+  assert.equal(wheel(5, 201, { ctrlKey: true }), false);
+  assert.equal(wheel(5, 202, { metaKey: true }), false);
+  assert.equal(wheel(5, 203, { clientX: BOX.left - 1 }), false);
+  page.fire('blur');
+  assert.equal(wheel(20, 205), true);
+  assert.equal(wheel(20, 330), true);
+  assert.equal(wheel(0, 350), false);
+  input.bind({ mouse: { wheel: 'power' }, enabled: () => false });
+  assert.equal(wheel(100, 400), false);
+  input.bind({});
+  assert.equal(wheel(90, 420), false);
+  input.bind({ mouse: { wheel: 'power' } });
+  scope.dispose();
+  assert.equal(wheel(90, 500), false);
+  assert.deepEqual(
+    seen,
+    [100, 150, 170, 205, 330].map((at) => '"power" at ' + at),
+  );
+});
+
+void test('mapped side buttons keep the back and forward clicks in the arena until the menu opens', () => {
+  const { container, input, scope } = wired();
+  input.bind({ mouse: { 3: 'left', 4: 'right' } });
+  for (const button of [3, 4]) {
+    for (const type of ['mousedown', 'mouseup', 'auxclick']) {
+      const event = withFields(new Event(type, { cancelable: true }), {
+        button,
+        clientX: LEFT,
+        clientY: BOX.top + 10,
+      });
+      container.dispatchEvent(event);
+      assert.equal(event.defaultPrevented, true);
+    }
+  }
+  input.bind({});
+  const page = withFields(new Event('auxclick', { cancelable: true }), {
+    button: 3,
+    clientX: LEFT,
+    clientY: BOX.top + 10,
+  });
+  container.dispatchEvent(page);
+  assert.equal(page.defaultPrevented, false);
+  scope.dispose();
+});

@@ -114,10 +114,76 @@ void test('mouse mappings leave controls and captured chords outside the contain
   assert.deepEqual(capture.calls, ['take 1', 'release 1']);
 });
 
-void test('bindMap rejects mouse button numbers outside the standard layout', () => {
-  assert.throws(() => bindMap({ mouse: { 5: 'back' } }), /maps mouse button 5/);
+void test('bindMap allows extra buttons within the buttons mask and rejects invalid indices', () => {
+  assert.throws(
+    () => bindMap({ mouse: { 16: 'back' } }),
+    /maps mouse button 16/,
+  );
   assert.throws(
     () => bindMap({ mouse: { 1.5: 'middle' } }),
     /maps mouse button 1\.5/,
   );
+});
+
+void test('a scrolled chord consumes one held click and an extra mouse button releases its actual source', () => {
+  const { input, seen } = boundInput({
+    mouse: { 1: 'special', wheel: 'power', 5: 'special' },
+    chords: {
+      gapMs: 33,
+      roll: true,
+      pairs: [
+        ['special', 'power', 'pair'],
+        ['power', 'special', 'reverse'],
+      ],
+      release: [['special', 'up']],
+      cancel: 'stop',
+    },
+  });
+  const roll = (timeStamp: number) =>
+    input.wheel(
+      {
+        ...mouse(0, 0, timeStamp),
+        deltaX: 0,
+        deltaY: 120,
+        deltaMode: 0,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        defaultPrevented: false,
+        preventDefault: () => {},
+      },
+      () => BOX,
+    );
+  input.pointerDown(mouse(1, 4, 30), BOX);
+  roll(63);
+  input.pointerEnd(1, 70);
+  roll(180);
+  input.pointerDown(mouse(5, 32, 203), BOX);
+  input.pointerEnd(1, 207);
+  assert.deepEqual(seen, [
+    '"special" at 30',
+    '"pair" at 63',
+    '"up" at 70',
+    '"power" at 180',
+    '"reverse" at 203',
+    '"up" at 207',
+  ]);
+});
+
+void test('removing a primary binding leaves explicit drawn controls clickable and touch-only zones off the mouse', () => {
+  const { input, seen } = boundInput({
+    mouse: { 3: 'extra' },
+    zones: [
+      { action: 'drawn', mousePrimary: true, rect: () => [20, 20, 40, 40] },
+      { action: 'touch', mousePrimary: false, rect: () => [0, 0, 400, 300] },
+    ],
+  });
+  input.pointerDown(mouse(0, 1, 1), BOX);
+  input.pointerDown(
+    { ...mouse(0, 1, 2), clientX: BOX.left + 30, clientY: BOX.top + 30 },
+    BOX,
+  );
+  input.pointerEnd(1);
+  input.pointerDown(press(2, 300, 150, 3), BOX);
+  assert.deepEqual(seen, ['"drawn" at 2', '"touch" at 3']);
 });

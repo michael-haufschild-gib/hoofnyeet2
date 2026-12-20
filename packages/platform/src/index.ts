@@ -11,11 +11,12 @@
  * - PlatformInput, ActionMap, ActionZone, ZoneRect: gestures delivered
  *   synchronously inside their DOM handler before any action, so audio can
  *   unlock. Keys by KeyboardEvent.code, pause keys, gamepad buttons, mouse
- *   buttons by MouseEvent.button and zones for individual pointers. Drawn
+ *   buttons by MouseEvent.button, wheel taps and individual pointers. Drawn
  *   controls can take primary clicks ahead of the mouse binding. Actions
  *   carry the event's timeStamp. Repeats never press, keyboard shortcuts
  *   pass, holds end at blur and pointercancel, and touches at a side edge
  *   cannot swipe the page away.
+ * - WheelStrokes: shared scroll taps for gameplay and rehearsal.
  * - InputChords and ActionChords: optional timestamped pairs for live input
  *   and practice, with cancellation on lost contact and last-source lifts.
  * - openStore and SaveStore: a SaveSchema's save in memory over a KvPort,
@@ -29,6 +30,7 @@
 export type { ActionMap, ActionZone, ZoneRect } from './actions.ts';
 export { InputChords, type ActionChords } from './chords.ts';
 export { classifyDevice, prefersReducedData } from './device.ts';
+export { WheelStrokes } from './wheel.ts';
 export type { PlatformInput } from './input.ts';
 export { type Platform, webPlatform } from './platform.ts';
 export { openStore, type SaveStore, STORE_QUIET_MS } from './store.ts';

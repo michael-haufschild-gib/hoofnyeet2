@@ -19,6 +19,7 @@ import {
 } from './actions.ts';
 import type { BindPad, PadScreen } from './pad.ts';
 import { InputChords } from './chords.ts';
+import { WheelStrokes } from './wheel.ts';
 import { Listeners } from './listeners.ts';
 import { isControl, ownsKey, usesNativeArrow } from './targets.ts';
 
@@ -87,7 +88,15 @@ function passesKey(event: KeyDown): boolean {
 const UNBOUND = bindMap({});
 
 /** The buttons bit for each MouseEvent.button. Middle and secondary swap places. */
-const MOUSE_BITS = [1, 4, 2, 8, 16];
+const MOUSE_BITS = Array.from({ length: 16 }, (_, i) =>
+  i === 1 ? 4 : i === 2 ? 2 : 1 << i,
+);
+
+type WheelPress = Pick<
+  WheelEvent,
+  'clientX' | 'clientY' | 'target' | 'preventDefault'
+> &
+  Parameters<WheelStrokes['read']>[0];
 
 /** Pointer capture can deliver a second button press from outside the game. */
 function inside(viewport: ViewportInfo, x: number, y: number): boolean {
@@ -103,6 +112,7 @@ export class WebInput implements PlatformInput {
   /** True once any gesture reached the page: the browser counts the page as activated. */
   activated = false;
   private bound: BoundMap = UNBOUND;
+  private readonly scroll = new WheelStrokes();
   private readonly keys = new Set<string>();
   /** Captured pointer ids and the buttons last held on each. */
   private readonly pointers = new Map<number, number>();
@@ -130,6 +140,7 @@ export class WebInput implements PlatformInput {
 
   bind(map: ActionMap<Json>): void {
     this.bound = bindMap(map);
+    this.scroll.clear();
     this.chords = map.chords && new InputChords(map.chords);
     this.keyStamps.clear();
     this.padStamps.clear();
@@ -294,11 +305,31 @@ export class WebInput implements PlatformInput {
     this.pointerDown(event, box());
   }
 
-  /** A bound secondary click owns its menu, a middle click its autoscroll and paste. */
-  mouseDefault(event: MouseEvent, box: () => ContainerBox): void {
-    const button = event.type === 'contextmenu' ? 2 : 1;
-    if (event.button !== button || this.bound.mouse[button] === undefined)
+  /** Wheel contacts have no up event. Release them at the same timestamp for rolls in either order. */
+  wheel(event: WheelPress, box: () => ContainerBox): void {
+    const { wheel } = this.bound.mouse;
+    if (
+      wheel === undefined ||
+      this.bound.enabled?.(wheel) === false ||
+      isControl(event.target)
+    )
       return;
+    const { left, top } = box();
+    if (!inside(this.viewport.get(), event.clientX - left, event.clientY - top))
+      return;
+    const stroke = this.scroll.read(event);
+    if (stroke === 'pass') return;
+    event.preventDefault();
+    if (stroke === 'tail') return;
+    this.pressOnce('wheel', wheel, event.timeStamp);
+    this.lift('wheel', event.timeStamp);
+  }
+
+  /** Bound buttons own their context menu, autoscroll, paste or page navigation on the field. */
+  mouseDefault(event: MouseEvent, box: () => ContainerBox): void {
+    const { button } = event;
+    if (button < 1 || this.bound.mouse[button] === undefined) return;
+    if (event.type === 'contextmenu' && button !== 2) return;
     if ('pointerType' in event && event.pointerType !== 'mouse') return;
     if (isControl(event.target)) return;
     const { left, top } = box();
@@ -318,6 +349,7 @@ export class WebInput implements PlatformInput {
 
   /** Lets go of every key and pointer held, as when the window loses focus. */
   clear(ms = 0): void {
+    this.scroll.clear();
     this.cancel(ms);
     this.keys.clear();
     this.keyStamps.clear();

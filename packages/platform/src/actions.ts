@@ -17,8 +17,8 @@ export type ZoneRect = readonly [
 /** A region for fingers, pens and eligible primary mouse clicks. */
 export interface ActionZone<A> {
   readonly action: A;
-  /** A drawn control whose primary click takes precedence over mouse[0]. */
-  readonly mousePrimary?: true;
+  /** True for a drawn control ahead of mouse[0], false for touch and pen only. */
+  readonly mousePrimary?: boolean;
   /** Where the zone is for a viewport; the view draws the pad from the same rect. */
   rect(viewport: ViewportInfo): ZoneRect;
 }
@@ -38,9 +38,10 @@ export interface ActionMap<A> {
   readonly pause?: readonly string[];
   /**
    * Actions by MouseEvent.button (0 primary, 1 middle, 2 secondary, 3 back,
-   * 4 forward). Without a primary binding every zone accepts primary clicks.
+   * 4 forward, up to 15 for extra buttons), plus wheel for a vertical turn.
+   * An absent primary binding lets clicks through to all eligible zones.
    */
-  readonly mouse?: Readonly<Record<number, A>>;
+  readonly mouse?: Readonly<Record<number, A> & { wheel?: A }>;
   /** Actions by button index of the standard gamepad layout (0 is the bottom face button). */
   readonly pad?: Readonly<Record<number, A>>;
   /** Where zones overlap, the first eligible zone takes the press. */
@@ -52,7 +53,7 @@ export interface BoundMap {
   readonly enabled?: ActionMap<Json>['enabled'];
   readonly keys: ReadonlyMap<string, Json>;
   readonly pause: ReadonlySet<string>;
-  readonly mouse: Readonly<Record<number, Json>>;
+  readonly mouse: NonNullable<ActionMap<Json>['mouse']>;
   /** Zones eligible for a primary click, in hit-test order. */
   readonly primaryZones: readonly ActionZone<Json>[];
   /** [button index, action] pairs. */
@@ -91,8 +92,8 @@ function mapProblems(map: ActionMap<Json>): string[] {
       .filter((code) => keys.includes(code))
       .map((code) => `maps ${code} both to an action and to pause`),
     ...Object.keys(map.mouse ?? {})
-      .filter((button) => !/^[0-4]$/.test(button))
-      .map((button) => `maps mouse button ${button}, outside 0 through 4`),
+      .filter((button) => !/^(wheel|[0-9]|1[0-5])$/.test(button))
+      .map((button) => `maps mouse button ${button}, outside 0 through 15`),
     ...Object.keys(map.pad ?? {})
       .filter((button) => !/^(0|[1-9][0-9]{0,2})$/.test(button))
       .map((button) => `maps gamepad button ${button}, not an index from 0`),
@@ -119,7 +120,7 @@ export function bindMap(map: ActionMap<Json>): BoundMap {
     mouse,
     primaryZones:
       mouse[0] === undefined
-        ? zones
+        ? zones.filter((zone) => zone.mousePrimary !== false)
         : zones.filter((zone) => zone.mousePrimary),
     pad: Object.entries(map.pad ?? {}).map(
       ([button, action]) => [Number(button), action] as const,

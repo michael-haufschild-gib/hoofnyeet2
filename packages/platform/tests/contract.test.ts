@@ -16,6 +16,7 @@ void test('@kiln/platform is the page package that owns window and depends on co
       'prefersReducedData',
       'STORE_QUIET_MS',
       'webPlatform',
+      'WheelStrokes',
     ],
   );
   assert.deepEqual(problems, []);

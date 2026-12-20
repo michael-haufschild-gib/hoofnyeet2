@@ -2,33 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 92,
+    "rules": 93,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 92,
-      "from": 91,
-      "reason": "Call in small waves of local opponents from both edges during Rampage in levels 1 through 7. Leave room for the juggle and the first boss shot, never delay a wave, and bank a full bar on the final exchange for the next landed kick.",
-      "summary": {
-        "coins": [254, 265],
-        "end": [15964, 15695],
-        "levelSeconds": [
-          [
-            27.416666666666668, 28.841666666666665, 24.633333333333333,
-            31.141666666666666
-          ],
-          [
-            27.416666666666668, 28.841666666666665, 24.841666666666665,
-            28.691666666666666
-          ]
-        ],
-        "score": [248130, 330570]
-      },
+      "rules": 93,
+      "from": 92,
+      "reason": "Hold the active Rampage clock while the player reads or rerolls a perk offer. Preserve the cost of the verdict and the trip. Reading a card must never change the next fight.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 91,
+        "baselineRules": 92,
         "rows": 72,
         "outside": []
       }

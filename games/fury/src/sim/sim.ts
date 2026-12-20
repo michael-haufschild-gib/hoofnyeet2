@@ -42,7 +42,7 @@ import {
 } from './content/realms';
 import { type ActorId, isBank } from './content/roster';
 import { enlist, spawnDue } from './combat/scripts';
-import { perkFired } from './combat/slay';
+import { perkFired, rampage } from './combat/slay';
 import { BANK_FLIPS, PHASE_TIME, LESSON_STOPS, SPAWN, STEP } from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
 
@@ -373,15 +373,22 @@ export function choosePerk(s: FuryState, index: number) {
   enter(s, 'travel');
 }
 
+function advanceTime(s: FuryState) {
+  // The choice already starts travel. Hold the deadline in whole ticks only while browsing.
+  if (s.phase === 'pick' && rampage(s))
+    s.meter.until = (Math.round(s.meter.until / STEP) + 1) * STEP;
+  tickFuryClock(s);
+  s.step += 1;
+  s.time = s.step * STEP;
+}
+
 /**
  * Advances the run by one fixed step. Events for the step are appended to
  * `s.events`; the caller drains them. A dead run no longer advances.
  */
 export function stepFury(s: FuryState) {
   if (s.phase === 'dead') return;
-  tickFuryClock(s);
-  s.step += 1;
-  s.time = s.step * STEP;
+  advanceTime(s);
   if (retryWaiting(s)) return;
   if (s.goTick !== undefined && retryNumber(s) === null) delete s.goTick;
   if (s.phase !== 'demolition') {

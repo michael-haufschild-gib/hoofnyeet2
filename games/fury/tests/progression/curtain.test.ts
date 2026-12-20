@@ -201,9 +201,9 @@ void test('a knockout Perfect saves every Rampage second through a long pick wit
   assert.equal(Math.round((s.meter.until - s.time) / STEP), 1080);
 });
 
-void test('a Rampage already running before the final hit finishes once without banking a second turn', () => {
+void test('a running Rampage with three seconds left expires once during the verdict without banking a second turn', () => {
   const { s, win } = lastReturn();
-  startRampage(s, 9);
+  startRampage(s, 3);
   const until = s.meter.until;
   win();
   assert.equal(s.phase, 'clear');
@@ -283,12 +283,12 @@ void test('Continue after ten clean kicks keeps the live Jackhammer on the next 
   assert.equal(loss.run?.rage, undefined);
 });
 
-function travelWithHoney(wait: number) {
+function travelWithHoney(wait: number, spent = 0) {
   const { s, host } = bossBout(1, 11, 162291, ['honey']);
   const shot = bossLaunch(s, host);
   host.hp = 1;
   for (let i = 0; i < 180 && shot.d > 98; i++) stepOnce(s);
-  startRampage(s, 9);
+  startRampage(s, 9 - spent * STEP);
   marchingSheep(s, s.time + 0.035, shot.side);
   playButtons(s, shot.side === 1 ? 'R' : 'L');
   assert.equal(s.phase, 'clear');
@@ -299,18 +299,25 @@ function travelWithHoney(wait: number) {
   return s;
 }
 
-void test('a running Rampage spends the shop and travel ticks once and has no second opening cue or free Honey', () => {
-  for (const wait of [0, 568, 569, 2400]) {
-    const live = travelWithHoney(wait);
-    const saved = reload(
-      bankFuryRun(
-        { ...defaultFurySave(), run: live.checkpoint },
-        live,
-        null,
-        false,
-      ),
-    );
-    const ticks = Math.max(0, 569 - wait);
+function bankTravel(s: ReturnType<typeof travelWithHoney>) {
+  return reload(
+    bankFuryRun({ ...defaultFurySave(), run: s.checkpoint }, s, null, false),
+  );
+}
+
+void test('a running Rampage spends only verdict and road ticks between fights with no second cue or free Honey', () => {
+  for (const [wait, spent, ticks] of [
+    [0, 0, 569],
+    [568, 0, 569],
+    [569, 0, 569],
+    [1440, 0, 569],
+    [2400, 0, 569],
+    [1440, 568, 1],
+    [1440, 569, 0],
+    [1440, 570, 0],
+  ] as const) {
+    const live = travelWithHoney(wait, spent);
+    const saved = bankTravel(live);
     assert.equal(saved.run?.rampage?.ticks ?? 0, ticks);
     for (let i = 1; i < 216; i++) {
       if (i === 215) assert.deepEqual(checkpointOf(live, 'next'), saved.run);
@@ -336,10 +343,7 @@ void test('a running Rampage spends the shop and travel ticks once and has no se
 });
 
 void test('death after a loaded Rampage strips its entire opening on immediate Again and later Continue', () => {
-  const s = travelWithHoney(0);
-  const paid = reload(
-    bankFuryRun({ ...defaultFurySave(), run: s.checkpoint }, s, null, false),
-  );
+  const paid = bankTravel(travelWithHoney(0));
   const run = createFury({ seed: 11, resume: paid.run });
   assert.equal(run.meter.passenger, 'sheep');
   standStill(run);

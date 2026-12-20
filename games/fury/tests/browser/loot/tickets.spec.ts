@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { createFury } from '../../../src/sim/sim';
 import { mountStandardPad, sampleFramePad } from '../arena/controller';
-import { fourTickets, lastBribe, prizeBooth } from './booth';
+import { fourTickets, lastBribe, prizeBooth, shopWithRampage } from './booth';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
   furyState,
@@ -338,3 +338,9 @@ for (const mk of [2, 3]) {
     expect(guards[0]?.level).toBe(mk);
   });
 }
+
+test('reading, rerolling in portrait and choosing in landscape preserve the earned Rampage across travel', async ({
+  page,
+}) => {
+  expect(await shopWithRampage(page, 'touch')).toBe(499 - 216);
+});

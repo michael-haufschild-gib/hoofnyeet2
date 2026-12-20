@@ -3,7 +3,7 @@ import { decodeSave } from '../../../../../packages/core/src/index';
 import { FURY_SAVE } from '../../../src/save/save';
 import { furyState, runPlaying, seekTick, storedFury } from '../fury-fixtures';
 import { applied } from '../fury-probes';
-import { fourTickets, prizeBooth } from './booth';
+import { fourTickets, prizeBooth, shopWithRampage } from './booth';
 
 test('a failed trip banks the paid choice once through held Enter, hidden Retry and Resume', async ({
   page,
@@ -80,4 +80,10 @@ test('a failed trip banks the paid choice once through held Enter, hidden Retry 
   expect(arrived.perks).toEqual(paid?.perks);
   expect(arrived.tally.coins).toBe(coins - 10);
   expect((await applied(page)).slice(log.length)).toEqual(['cancel']);
+});
+
+test('reading the tray and buying a keyboard reroll keep every earned Rampage tick until travel', async ({
+  page,
+}) => {
+  expect(await shopWithRampage(page, 'keyboard')).toBe(499 - 216);
 });

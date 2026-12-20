@@ -159,7 +159,7 @@ test('a level 34 death points both thumbs to a ready move while the two starters
   const book = page.getByRole('dialog', { name: 'Moves' });
   await expect(book.getByRole('heading', { level: 2 })).toContainText('03/6');
   await expect(book.locator('[data-cover="ready"]')).toHaveText('Ready');
-  await expect(book).toContainText('14s rest in battle.');
+  await expect(book).toContainText('Reuse after 14s.');
   await book.getByRole('button', { name: 'All 6' }).tap();
   const rows = book.getByRole('list').getByRole('button');
   await expect(rows.nth(0)).toContainText('Rest 5s in battle');

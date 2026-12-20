@@ -115,6 +115,7 @@ export function furyRunInput(
   });
   return {
     ...FURY_INPUT,
+    chords: { ...FURY_CHORDS, active: () => power() && !demolishing() },
     // The host binds again on Resume, cancelling any physical overlap from before Pause.
     get keys() {
       return keyboard ? keyboardActions(keyboard.get()) : FURY_INPUT.keys;

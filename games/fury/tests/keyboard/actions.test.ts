@@ -39,7 +39,9 @@ void test('a keyboard chosen before launch replaces the fight keys while retaini
   });
   assert.equal(map.pad, FURY_INPUT.pad);
   assert.equal(map.mouse, FURY_INPUT.mouse);
-  assert.equal(map.chords, FURY_CHORDS);
+  assert.equal(map.chords?.pairs, FURY_CHORDS.pairs);
+  assert.equal(map.chords?.sequenceMs, 200);
+  assert.equal(map.chords?.gapMs, 33);
   assert.equal(practiceKey('KeyQ', map.keys), 'L');
   assert.equal(practiceKey('KeyA', map.keys), null);
   assert.equal(practiceKey('Space', map.keys), 'S');
@@ -113,4 +115,35 @@ void test('a paused remap drops a pending SPECIAL and its old release and reads 
   assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(s.meter.solo, undefined);
   checkBankedTap(s);
+});
+
+void test('a three-button opening and demolition skip POWER combinations without swallowing either kick or the SPECIAL lift', () => {
+  let unlocked = false;
+  let bonus = false;
+  const layout = furyRunInput(
+    () => bonus,
+    'desktop',
+    custom,
+    () => unlocked,
+  );
+  const hands = new InputChords(
+    layout.chords ?? assert.fail('missing chord rules'),
+  );
+  assert.equal(hands.press(1, 'L', 0), 'L');
+  assert.equal(hands.release(1), undefined);
+  assert.equal(hands.press(2, 'R', 25), 'R');
+  assert.equal(hands.release(2), undefined);
+  assert.equal(hands.interruption(1000), undefined);
+  assert.equal(hands.press(3, 'sDown', 1000), 'sDown');
+  assert.equal(hands.release(3), 'sUp');
+  unlocked = true;
+  assert.equal(hands.press(4, 'P', 1022), 'P');
+  hands.release(4);
+  assert.deepEqual(hands.press(5, 'sDown', 1055), { key: 'S', held: 'P' });
+  assert.equal(hands.release(5), 'sUp');
+  assert.equal(hands.interruption(1256), 'cancel');
+  bonus = true;
+  assert.equal(hands.interruption(1256), undefined);
+  assert.equal(hands.press(1, 'R', 1260), 'R');
+  assert.equal(hands.press(2, 'L', 1261), 'L');
 });

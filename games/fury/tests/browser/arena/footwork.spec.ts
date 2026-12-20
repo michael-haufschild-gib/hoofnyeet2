@@ -2,7 +2,6 @@ import { test, expect, type Page } from '@playwright/test';
 import { defaultFurySave } from '../../../src/save/save';
 import { specialCharge, specialReady } from '../../../src/sim/combat/charge';
 import { createFury } from '../../../src/sim/sim';
-import { STEP } from '../../../src/sim/tuning';
 import {
   continueSaved,
   furyState,
@@ -10,7 +9,7 @@ import {
   runPlaying,
   seekTick,
 } from '../fury-fixtures';
-import { applied, layoutOf, turnPhone } from '../fury-probes';
+import { applied, layoutOf, stampHeldInputs, turnPhone } from '../fury-probes';
 
 const seed = 11;
 test.use({ hasTouch: true });
@@ -32,23 +31,7 @@ async function bank(page: Page, stop = 27) {
   );
   const s = await furyState(page);
   expect(specialReady(s)).toBe(true);
-  // The page clock keeps running while seekTick holds the simulation. Give native
-  // downs the same time as the held frame so browser scheduling can't make a chord.
-  await page.evaluate((step) => {
-    function stamp(event: Event) {
-      const s: unknown = window.__kiln?.state();
-      const tick = Number(Reflect.get(Object(s), 'step'));
-      Object.defineProperty(event, 'timeStamp', { value: tick * step * 1000 });
-    }
-    for (const type of [
-      'keydown',
-      'keyup',
-      'pointerdown',
-      'pointermove',
-      'pointerup',
-    ])
-      window.addEventListener(type, stamp, true);
-  }, STEP);
+  await stampHeldInputs(page);
 }
 
 async function heldCopter(

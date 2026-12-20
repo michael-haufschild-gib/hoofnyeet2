@@ -12,7 +12,7 @@ import {
   startRun,
   type SeekTaps,
 } from './fury-fixtures';
-import { applied } from './fury-probes';
+import { applied, stampHeldInputs } from './fury-probes';
 
 const FRESH = {
   save: { tutorialDone: true, runs: 3 },
@@ -43,15 +43,7 @@ test('keyboard reversals outrun both recovering legs and ignore the repeat from 
   const held = await furyState(page);
   expect(held.pony.lastKick.side).toBe(1);
   expect(held.pony.aim).toBe(-1);
-  const taps = await applied(page);
-  const second = taps[1];
-  if (typeof second === 'object')
-    expect(second).toEqual({ key: 'L', held: 'R' });
-  expect(
-    taps.map((a) =>
-      typeof a === 'object' && a !== null && 'key' in a ? a.key : a,
-    ),
-  ).toEqual(['R', 'L', 'R', 'L']);
+  expect(await applied(page)).toEqual(['R', 'L', 'R', 'L']);
 });
 
 test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all four controls in order', async ({
@@ -61,6 +53,8 @@ test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all fou
   await prepareDoubles(context);
   await page.goto('/');
   await startRun(page, 'Keep kicking');
+  await stampHeldInputs(page);
+  let tick = 0;
   for (const key of [
     'ArrowLeft',
     'ArrowDown',
@@ -75,8 +69,9 @@ test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all fou
     'd',
   ]) {
     await page.keyboard.press(key);
+    tick += 8;
+    await seekTick(page, tick);
   }
-  await seekTick(page, 2);
   expect(await applied(page)).toEqual([
     'L',
     'P',
@@ -102,7 +97,7 @@ test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all fou
   await page.mouse.move(80, 222);
   await page.mouse.wheel(0, 80);
   await page.mouse.click(80, 222, { button: 'right' });
-  await seekTick(page, 4);
+  await seekTick(page, tick + 2);
   expect((await applied(page)).slice(13)).toEqual([
     'L',
     { key: 'R', held: 'L' },

@@ -17,7 +17,12 @@ import {
   tapsIn,
   thumbViewports,
 } from './fury-fixtures';
-import { applied, noteRenderers, turnPhone } from './fury-probes';
+import {
+  applied,
+  noteRenderers,
+  stampHeldInputs,
+  turnPhone,
+} from './fury-probes';
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -29,11 +34,19 @@ test('each thumb reaches its lower pad and the lane taps still kick after a turn
   await prepareDoubles(context);
   await page.goto('/');
   await startRun(page, 'Keep kicking');
+  await stampHeldInputs(page);
   await seekTick(page, 2);
-  await page.touchscreen.tap(16, 747);
-  await page.touchscreen.tap(378, 820);
-  await page.touchscreen.tap(45, 478);
-  await page.touchscreen.tap(345, 478);
+  for (const [i, [x, y]] of (
+    [
+      [16, 747],
+      [378, 820],
+      [45, 478],
+      [345, 478],
+    ] as const
+  ).entries()) {
+    await page.touchscreen.tap(x, y);
+    await seekTick(page, 10 + i * 8);
+  }
   if (browserName === 'chromium') {
     const cdp = await context.newCDPSession(page);
     const left = { x: 80, y: 652, id: 1 };
@@ -53,21 +66,21 @@ test('each thumb reaches its lower pad and the lane taps still kick after a turn
     await cdp.detach();
   } else {
     await page.touchscreen.tap(80, 652);
+    await seekTick(page, 42);
     await page.touchscreen.tap(310, 652);
   }
-  await seekTick(page, 4);
+  await seekTick(page, 50);
   const tapped = await applied(page);
   expect(tapped.slice(0, 6)).toEqual(['P', 'sDown', 'sUp', 'L', 'R', 'L']);
   if (browserName === 'chromium')
     expect(tapped.slice(6)).toEqual([{ key: 'R', held: 'L' }]);
   else expect(tapped.slice(6)).toEqual(['R']);
   await turnPhone(page);
-  await seekTick(page, 6);
-  await page.touchscreen.tap(248, 346);
-  await page.touchscreen.tap(609, 346);
-  await page.touchscreen.tap(770, 346);
-  await page.touchscreen.tap(80, 346);
-  await seekTick(page, 8);
+  await seekTick(page, 52);
+  for (const [i, x] of [248, 609, 770, 80].entries()) {
+    await page.touchscreen.tap(x, 346);
+    await seekTick(page, 60 + i * 8);
+  }
   expect((await applied(page)).slice(7)).toEqual([
     'P',
     'sDown',

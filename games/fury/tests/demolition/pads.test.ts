@@ -33,7 +33,8 @@ const screens = [
 void test('the bound map widens both demolition kicks over their partner keys and restores every control after the result', () => {
   let play = false;
   const input = furyRunInput(() => play);
-  assert.equal(input.chords, FURY_INPUT.chords);
+  assert.equal(input.chords?.pairs, FURY_INPUT.chords?.pairs);
+  assert.equal(input.chords?.release, FURY_INPUT.chords?.release);
   assert.equal(input.keys, FURY_INPUT.keys);
   assert.equal(input.pad, FURY_INPUT.pad);
   assert.equal(input.mouse, FURY_INPUT.mouse);

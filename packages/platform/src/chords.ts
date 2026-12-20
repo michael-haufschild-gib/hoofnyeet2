@@ -3,6 +3,8 @@ type Contact = string | number;
 /** Physical pairs use the actions declared in the map, in either authored order. */
 export interface ActionChords<A> {
   readonly gapMs: number;
+  /** While inactive the same controls emit plain presses and their usual releases. */
+  readonly active?: () => boolean;
   /** Accept a quick lift between downs. Consume the two presses together. */
   readonly roll?: true;
   /** Cancel a stale sequence before a fresh press, using the original event stamps. */
@@ -37,7 +39,8 @@ export class InputChords<A> {
     if (
       span === undefined ||
       this.last === undefined ||
-      inside(atMs, this.at, span)
+      inside(atMs, this.at, span) ||
+      this.chords.active?.() === false
     )
       return;
     return this.chords.cancel;
@@ -46,8 +49,9 @@ export class InputChords<A> {
   /** Record a down at its input timestamp, without waiting to see whether another will follow. */
   press(id: Contact, action: A, atMs: number): A {
     const other = this.partner;
-    const pair = this.canPair(id, atMs);
-    this.last = id;
+    const active = this.chords.active?.() !== false;
+    const pair = active && this.canPair(id, atMs);
+    this.last = active ? id : undefined;
     this.at = atMs;
     this.partner = action;
     this.held.set(id, action);

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
+import { STEP } from '../../src/sim/tuning';
 import type { Layout } from '../../src/view/stage';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import { callFury, expect, furyState, seekTick } from './fury-fixtures';
@@ -82,6 +83,25 @@ export function unversioned(urls: Iterable<string>) {
     const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
     return query !== 'v=' + hash.slice(0, 12);
   });
+}
+
+/** In a held run, give native contacts the same deterministic clock as seekTick. */
+export async function stampHeldInputs(page: Page) {
+  await page.evaluate((step) => {
+    function stamp(event: Event) {
+      const s: unknown = window.__kiln?.state();
+      const tick = Number(Reflect.get(Object(s), 'step'));
+      Object.defineProperty(event, 'timeStamp', { value: tick * step * 1000 });
+    }
+    for (const type of [
+      'keydown',
+      'keyup',
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+    ])
+      window.addEventListener(type, stamp, true);
+  }, STEP);
 }
 
 /** The actions the level on screen has applied, in order. */

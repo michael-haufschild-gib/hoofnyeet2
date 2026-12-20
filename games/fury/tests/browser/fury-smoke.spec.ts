@@ -15,6 +15,7 @@ import {
 } from './fury-fixtures';
 import {
   applied,
+  stampHeldInputs,
   canvases,
   freezePressing,
   layoutOf,
@@ -318,14 +319,14 @@ test('turning the viewport from landscape to portrait lays the playfield and the
   await prepareDoubles(context);
   await page.goto('/');
   await startRun(page, 'Keep kicking');
+  await stampHeldInputs(page);
   await seekTick(page, 2);
   const wide = await layoutOf(page);
   expect(wide).toMatchObject({ width: 844, height: 390, portrait: false });
-  await page.mouse.click(88, 347);
-  await page.mouse.click(243, 347);
-  await page.mouse.click(602, 347);
-  await page.mouse.click(755, 347);
-  await seekTick(page, 4);
+  for (const [i, x] of [88, 243, 602, 755].entries()) {
+    await page.mouse.click(x, 347);
+    await seekTick(page, 10 + i * 8);
+  }
   expect(await applied(page)).toEqual(['L', 'P', 'sDown', 'sUp', 'R']);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
@@ -335,16 +336,22 @@ test('turning the viewport from landscape to portrait lays the playfield and the
       height: 844,
       portrait: true,
     });
-  await seekTick(page, 6);
+  await seekTick(page, 36);
   const tall = await layoutOf(page);
   expect(tall?.play).toBe(591);
   const canvas = await page.locator('.fury-canvas canvas').boundingBox();
   expect(canvas).toMatchObject({ width: 390, height: 844 });
-  await page.mouse.click(300, 660);
-  await page.mouse.click(90, 660);
-  await page.mouse.click(90, 800);
-  await page.mouse.click(300, 800);
-  await seekTick(page, 8);
+  for (const [i, [x, y]] of (
+    [
+      [300, 660],
+      [90, 660],
+      [90, 800],
+      [300, 800],
+    ] as const
+  ).entries()) {
+    await page.mouse.click(x, y);
+    await seekTick(page, 44 + i * 8);
+  }
   expect(await applied(page)).toEqual([
     'L',
     'P',

@@ -1,32 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ScrapStage } from '../../src/view/demolition/stage';
 import { FURY_CUES } from '../../src/audio/cues';
 import { levelSounds } from '../../src/audio/stream';
-import { DEMOLITION_LIMIT, demolitionResult } from '../../src/sim/demolition';
+import {
+  DEMOLITION_LIMIT,
+  DEMOLITION_DISPLAY,
+  demolitionResult,
+} from '../../src/sim/demolition';
 import { isPaintedSprite } from '../support/theatre';
-import { demolitionRing } from './ringside';
-
-function find(view: ScrapStage['view'], label: string) {
-  const obj = view.getChildByLabel(label, true);
-  if (!obj) assert.fail('Missing ' + label);
-  return obj;
-}
-function word(view: ScrapStage['view'], label: string) {
-  const text = find(view, label);
-  if (!('text' in text) || typeof text.text !== 'string')
-    assert.fail('Expected lettering');
-  assert.equal(Reflect.get(text, 'renderPipeId'), 'bitmapText');
-  return text.text;
-}
-
-const phoneAndDesktop = [
-  [320, 480, 34, 0, 0],
-  [390, 844, 34, 47, 0],
-  [568, 320, 21, 0, 44],
-  [844, 390, 21, 0, 47],
-  [1280, 720, 0, 0, 0],
-] as const;
+import {
+  readYardText as word,
+  yardElement as find,
+  finishYard as finish,
+  advanceYard as advance,
+  SCRAP_LAYOUTS as phoneAndDesktop,
+  demolitionRing,
+} from './ringside';
 
 void test('the rising bonus stopwatch freezes on the finish, shows the new best and applauds once across a held frame', async (t) => {
   const { ring, round, strike, frame, step, root, cues, s, stage } =
@@ -62,7 +51,7 @@ void test('the rising bonus stopwatch freezes on the finish, shows the new best 
   const still = [...cues];
   for (let i = 0; i < 12; i++) frame();
   assert.deepEqual(cues, still);
-  for (let tick = 0; tick < 215; tick++) step('L', 'R');
+  for (let tick = 0; tick < DEMOLITION_DISPLAY - 1; tick++) step('L', 'R');
   frame();
   assert.equal(word(view, 'elapsed'), '9.383');
   assert.equal(cues.filter((cue) => cue === 'riverdance-applause').length, 1);
@@ -93,7 +82,9 @@ void test('an untouched bonus reports time up without congratulating a record or
 });
 
 void test('on compact and inset screens, the painting, contact band, time and pause opening fit above the controls', async (t) => {
-  const { ring, resize, frame, strike, round } = await demolitionRing(t, 75);
+  const r = await demolitionRing(t, 75);
+  const { ring, resize, strike, round } = r;
+  advance(r, 62);
   const header = find(ring.view, 'demolition board');
   const lot = find(ring.view, 'lot');
   const arena = find(ring.view, 'workshop');
@@ -102,23 +93,30 @@ void test('on compact and inset screens, the painting, contact band, time and pa
   for (const after of [false, true]) {
     if (after) {
       while (demolitionResult(round) === 'playing') strike();
-      frame();
+      advance(r, 240);
     }
     for (const [w, h, bottom, top, side] of phoneAndDesktop) {
       const layout = resize(w, h, bottom, top, side);
-      const rect = header.getBounds();
+      const marker = after ? find(ring.view, 'prize plate') : header;
+      assert.equal(marker.visible, true);
+      const rect = marker.getBounds();
       const room = arena.getBounds();
       if (!after) {
         const word = find(hoof, 'boot').getBounds();
         const bonus = find(hoof, 'HOOF double').getBounds();
         assert.ok(bonus.maxY + 1 < word.minY || word.maxX + 1 < bonus.minX);
       }
-      assert.ok(rect.maxX < layout.board.beforePause + 3);
+      assert.ok(
+        rect.maxX < layout.board.beforePause + 3 ||
+          rect.minY > layout.board.top + 44,
+      );
+      assert.ok(rect.minX >= side && rect.maxX <= w - side);
       assert.ok(rect.minY >= layout.safe.top);
       assert.ok(rect.maxY < room.minY);
       assert.ok(room.maxY < layout.pads.L.y);
       assert.ok(room.minX >= side && room.maxX <= w - side);
-      assert.ok(lot.getBounds().height >= 11);
+      const name = after ? find(ring.view, 'strip lettering') : lot;
+      assert.ok(name.getBounds().height >= 11);
       assert.ok(hoof.getBounds().maxY <= h - bottom);
       assert.ok(yeet.getBounds().maxY <= h - bottom);
     }
@@ -155,22 +153,12 @@ void test('an untouched Trabant still looks mint at timeout and its empty clock 
   assert.equal(word(ring.view, 'yard call'), 'MINT CONDITION');
 });
 
-type Ring = Awaited<ReturnType<typeof demolitionRing>>;
-
-function finish(r: Ring) {
-  while (demolitionResult(r.round) === 'playing') r.strike();
-  r.frame();
-}
-
-function advance(r: Ring, ticks: number) {
-  for (let i = 0; i < ticks; i++) r.step();
-  r.frame();
-}
-
 void test('the last kick hands the one exact watch to the winner, above the dead keys and clear of the flying engine on rotation', async (t) => {
   const r = await demolitionRing(t);
   const view = r.ring.view;
   const clock = find(view, 'elapsed');
+  r.step('L');
+  r.frame();
   const initial = clock.getBounds().height;
   assert.equal(clock.parent, find(view, 'demolition board'));
   finish(r);
@@ -183,7 +171,7 @@ void test('the last kick hands the one exact watch to the winner, above the dead
   const watch = find(view, 'prize watch');
   assert.equal(word(watch, 'time caption'), 'TIME');
   assert.equal(find(watch, 'best crown').visible, true);
-  for (const offset of [0, 29, 19, 67, 100]) {
+  for (const offset of [0, 29, 19, 67, 100, 204, DEMOLITION_DISPLAY - 420]) {
     advance(r, offset);
     for (const [w, h, bottom, top, side] of phoneAndDesktop) {
       r.resize(w, h, bottom, top, side);
@@ -333,6 +321,8 @@ void test('reduced motion seats both wheels on the first result frame and keeps 
     );
     assert.equal(word(watch, 'elapsed'), '8.883');
   }
+  assert.equal(r.cues.filter((cue) => cue === 'boss-cheer').length, 1);
+  advance(r, 29);
   assert.equal(r.cues.filter((cue) => cue === 'riverdance-applause').length, 1);
 });
 
@@ -345,5 +335,5 @@ void test('a Free Play demolition keeps the stopwatch and salute without claimin
   assert.equal(word(ring.view, 'record'), 'FREE PLAY');
   assert.equal(word(ring.view, 'call'), 'TOTALLED!');
   assert.equal(word(ring.view, 'elapsed'), (round.ticks / 120).toFixed(3));
-  assert.equal(cues.filter((cue) => cue === 'riverdance-applause').length, 1);
+  assert.equal(cues.filter((cue) => cue === 'boss-cheer').length, 1);
 });

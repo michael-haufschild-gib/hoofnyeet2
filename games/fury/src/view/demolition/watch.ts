@@ -99,7 +99,7 @@ export class PrizeWatch {
   private readonly right;
   private readonly plate = new Graphics();
   private readonly title = ringLettering(40);
-  private readonly crown;
+  readonly crown;
   private edge = 0;
 
   constructor(art: FuryArt) {

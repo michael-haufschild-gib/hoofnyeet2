@@ -1,7 +1,12 @@
+import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { Litter } from '../../src/view/arena/litter';
 import type { FuryCue } from '../../src/audio/cues';
-import { exposedSide } from '../../src/sim/demolition';
+import {
+  DEMOLITION_GO,
+  exposedSide,
+  demolitionResult,
+} from '../../src/sim/demolition';
 import { furySim, type FuryAction } from '../../src/sim/def';
 import { STEP } from '../../src/sim/tuning';
 import type { ScrapRecord } from '../../src/view/demolition/board';
@@ -18,6 +23,7 @@ export async function demolitionRing(
   level = 15,
   previous: ScrapRecord = null,
   motion: 'full' | 'reduced' = 'full',
+  open: 'ready' | 'entry' = 'ready',
 ) {
   letteringCanvas(t);
   const art = theatre(t);
@@ -84,6 +90,45 @@ export async function demolitionRing(
     step(exposedSide(round) === -1 ? 'L' : 'R');
   };
   ring.read(s, []);
+  if (open === 'ready') for (let i = 1; i < DEMOLITION_GO; i++) step();
   frame();
   return { ring, stage, root, cues, s, round, frame, step, strike, resize };
+}
+
+/** Look up a required scene element by its production label. */
+export function yardElement(view: ScrapStage['view'], label: string) {
+  const obj = view.getChildByLabel(label, true);
+  if (!obj) assert.fail('Missing ' + label);
+  return obj;
+}
+/** Read rendered bitmap lettering, including glyphs outside the DOM. */
+export function readYardText(view: ScrapStage['view'], label: string) {
+  const text = yardElement(view, label);
+  if (!('text' in text) || typeof text.text !== 'string')
+    assert.fail('Expected lettering');
+  assert.equal(Reflect.get(text, 'renderPipeId'), 'bitmapText');
+  return text.text;
+}
+
+/** Phone safe areas and desktop dimensions used for rotation checks. */
+export const SCRAP_LAYOUTS = [
+  [320, 480, 34, 0, 0],
+  [390, 844, 34, 47, 0],
+  [568, 320, 21, 0, 44],
+  [844, 390, 21, 0, 47],
+  [1280, 720, 0, 0, 0],
+] as const;
+
+type Ring = Awaited<ReturnType<typeof demolitionRing>>;
+
+/** Land exposed-side kicks until the prop breaks. */
+export function finishYard(r: Ring) {
+  while (demolitionResult(r.round) === 'playing') r.strike();
+  r.frame();
+}
+
+/** Run the real crossing, drawing only the final frame. */
+export function advanceYard(r: Ring, ticks: number) {
+  for (let i = 0; i < ticks; i++) r.step();
+  r.frame();
 }

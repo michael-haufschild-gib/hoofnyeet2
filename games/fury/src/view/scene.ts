@@ -114,7 +114,7 @@ export class FuryScene implements Presenter<Drawn> {
   private read(live: FuryState, events: readonly FuryEvent[]) {
     if (!events.length && this.covered(live, 'dead')) return;
     const round = live.demolition;
-    const entering = round?.ticks === 0;
+    const entering = round && live.step === live.levelStep;
     if (entering) this.kit.audio.music.demolition(live);
     const previous = entering ? (this.best?.(round) ?? null) : null;
     this.kit.session?.handle(live, events, previous);

@@ -2,12 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { returnFromHistory } from '../fury-probes';
 import { decodeSave } from '../../../../../packages/core/src/index';
 import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
+import { furyClock } from '../../../src/sim/clock';
 import { createFury } from '../../../src/sim/sim';
-import { KNOCKOUT_TIME, STEP } from '../../../src/sim/tuning';
+import type { Checkpoint } from '../../../src/sim/types/types';
+import { KNOCKOUT_TIME, PHASE_TIME, STEP } from '../../../src/sim/tuning';
 import { finishTime } from '../../../src/ui/fury-stats';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
   continueSaved,
+  FIFTH_LEVEL,
   furyState,
   prepare,
   runPlaying,
@@ -16,6 +19,7 @@ import {
   storedFury,
   tapsIn,
   thumbViewports,
+  type SeekTaps,
 } from '../fury-fixtures';
 
 const seed = 11;
@@ -170,20 +174,24 @@ test('a prior hour of play and two lost attempts reach the four-choice ticket in
   await readings(page, level, total);
 });
 
-test('Free Play counts a live restart and carries the first prize through hiding without banking either', async ({
-  page,
-  context,
-}) => {
-  const run = createFury({ seed }).checkpoint;
-  run.stop = 6;
-  await prepare(context, {
+async function openFreeTicket(page: Page, run: Checkpoint) {
+  await prepare(page.context(), {
     save: { tutorialDone: true, run },
     boot: { hold: true, seed },
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Free Play', exact: true }).click();
   const stored = await storedFury(page);
-  expect(decodeSave(FURY_SAVE, () => stored).value.run?.stop).toBe(6);
+  expect(decodeSave(FURY_SAVE, () => stored).value.run?.stop).toBe(run.stop);
+  return stored;
+}
+
+test('Free Play counts a live restart and carries the first prize through hiding without banking either', async ({
+  page,
+}) => {
+  const run = createFury({ seed }).checkpoint;
+  run.stop = 6;
+  const stored = await openFreeTicket(page, run);
   await startRun(page, 'Play level 1');
   await seekTick(page, 241);
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -210,6 +218,71 @@ test('Free Play counts a live restart and carries the first prize through hiding
   await expect(
     page.getByRole('button', { name: /Keep kicking.*level 7/ }),
   ).toBeVisible();
+  expect(await storedFury(page)).toBe(stored);
+});
+
+test('Free Play from level fifteen bills the run for the wreck alone and opens sixteen without saving the prize or record', async ({
+  page,
+}) => {
+  const stored = await openFreeTicket(page, FIFTH_LEVEL);
+  const ticket = page.getByRole('dialog', { name: 'Free Play' });
+  await ticket.getByRole('spinbutton', { name: 'Level' }).fill('15');
+  await startRun(page, 'Play level 15');
+  const opening = await furyState(page);
+  expect(opening).toMatchObject({ seed, stop: 14, step: 0 });
+  const plan = recordFury(
+    { seed, resume: opening.checkpoint },
+    perfectBot,
+    (s) => s.phase === 'clear',
+  );
+  await seekTick(page, plan.end + 690, tapsIn(plan));
+  await readings(page, plan.end, plan.end);
+  const prize = (await furyState(page)).offer[0];
+  await page.locator('button.fury-perk').first().click();
+  await runPlaying(page);
+  const travel = await furyState(page);
+  expect(travel.phase).toBe('travel');
+  const entry = Math.round((travel.since + PHASE_TIME.travel) / STEP);
+  const go = entry + 426;
+  await seekTick(page, go - 1);
+  const ready = await furyState(page);
+  expect(ready).toMatchObject({
+    stop: 15,
+    phase: 'demolition',
+    demolition: { target: 'trabant', ticks: 0, damage: 0 },
+  });
+  expect(ready.perks).toContain(prize);
+  expect(furyClock(ready)).toEqual({
+    levelTicks: 0,
+    runTicks: plan.end,
+    partial: false,
+  });
+  expect(await storedFury(page)).toBe(stored);
+  const taps: SeekTaps = [];
+  for (let i = 0; i < 72; i++)
+    taps.push([go + i * 15, Math.floor(i / 18) % 2 === 0 ? 'L' : 'R']);
+  const finish = go + 1065;
+  await seekTick(page, finish, taps);
+  const result = await furyState(page);
+  expect(result.demolition).toMatchObject({ ticks: 1066, damage: 144 });
+  const paid = { levelTicks: 0, runTicks: plan.end + 1066, partial: false };
+  expect(furyClock(result)).toEqual(paid);
+  expect(await storedFury(page)).toBe(stored);
+  const handoff = finish + 540;
+  await seekTick(page, handoff - 1);
+  expect((await furyState(page)).phase).toBe('demolition');
+  await seekTick(page, handoff);
+  const next = await furyState(page);
+  expect(next).toMatchObject({ stop: 15, phase: 'intro', levelStep: handoff });
+  expect(next.checkpoint.clock).toEqual(paid);
+  await seekTick(page, handoff + 66);
+  const playing = await furyState(page);
+  expect(playing.phase).toBe('wave');
+  expect(furyClock(playing)).toEqual({
+    levelTicks: 66,
+    runTicks: paid.runTicks + 66,
+    partial: false,
+  });
   expect(await storedFury(page)).toBe(stored);
 });
 

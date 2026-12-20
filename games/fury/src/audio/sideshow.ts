@@ -15,6 +15,14 @@ export const CONTACT_SOUNDS: Record<StageAction, FurySfx> = {
 
 /** Lock each pitch to one head. Overlapping moo tails make a chord. */
 export const SIDESHOW_CUES = {
+  'scrap-wah': {
+    sound: 'lose',
+    bus: 'music',
+    gain: 0.85,
+    rate: [0.84, 0.84],
+    priority: 3,
+    max: 1,
+  },
   'lid-knock': sfx('lid-knock', 0.73, [0.9, 1.07], 1, { max: 1, gapMs: 280 }),
   'bone-kebab': sfx('bone-kebab', 0.85, 1, 1, { max: 1, gapMs: 120 }),
   'green-cloud': sfx('green-cloud', 0.9, [0.96, 1.05], 2),
@@ -37,4 +45,4 @@ export const SIDESHOW_CUES = {
   crimp: sfx('dairy-press', 0.89, 1.12, 2),
   stuffing: sfx('bear-hug', 0.9, 0.97, 2),
   gulp: sfx('big-swallow', 0.83, 0.86, 3),
-};
+} as const;

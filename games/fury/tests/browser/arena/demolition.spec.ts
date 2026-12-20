@@ -2,7 +2,12 @@ import { test, type Page } from '@playwright/test';
 import { decodeSave } from '../../../../../packages/core/src/index';
 import type { Checkpoint } from '../../../src/sim/types/types';
 import { FURY_SAVE } from '../../../src/save/save';
-import { RULES, STEP } from '../../../src/sim/tuning';
+import {
+  DEMOLITION_DISPLAY,
+  DEMOLITION_GO,
+  DEMOLITION_LIMIT,
+} from '../../../src/sim/demolition';
+import { PHASE_TIME, RULES, STEP } from '../../../src/sim/tuning';
 import {
   expect,
   furyState,
@@ -17,13 +22,46 @@ import { mediaRequests, turnPhone, unversioned } from '../fury-probes';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
+const BEFORE_GO = DEMOLITION_GO - 1;
+const MASH = 'Mash HOOF and YEET as fast as possible!';
+
+function announcement(page: Page, text: string) {
+  return expect(
+    page.getByRole('region', { name: 'Arena' }),
+  ).toHaveAccessibleDescription(text);
+}
+
 async function openYard(page: Page) {
   await continueToTray(page, 14);
   await page.locator('button.fury-perk').first().tap();
   await runPlaying(page);
   const travel = await furyState(page);
   expect(travel.phase).toBe('travel');
-  return Math.round((travel.since + 1.8) / STEP);
+  return Math.round((travel.since + PHASE_TIME.travel) / STEP);
+}
+
+async function countdown(page: Page, entry: number) {
+  let line = MASH;
+  for (const [at, count] of [
+    [66, 3],
+    [186, 2],
+    [306, 1],
+  ] as const) {
+    await seekTick(page, entry + at - 1);
+    await announcement(page, line);
+    await seekTick(page, entry + at);
+    line = MASH + ' ' + count;
+    await announcement(page, line);
+    await expect(page.locator('#fury-pads [aria-live="polite"]')).toHaveText(
+      String(count),
+    );
+  }
+  await seekTick(page, entry + BEFORE_GO);
+  await announcement(page, line);
+  expect((await furyState(page)).demolition).toMatchObject({
+    ticks: 0,
+    damage: 0,
+  });
 }
 
 async function persisted(page: Page) {
@@ -60,7 +98,11 @@ async function panel(page: Page, start: number, index: number) {
   else if (key === 'R') await page.touchscreen.tap(530, 350);
   else await page.keyboard.press('ArrowLeft');
   await seekTick(page, before + 1);
-  expect((await furyState(page)).demolition?.damage).toBe(index * 36 + 2);
+  expect((await furyState(page)).demolition).toMatchObject({
+    ticks: index * 270 + 1,
+    damage: index * 36 + 2,
+  });
+  if (index === 0) await announcement(page, MASH + ' GO!');
   const taps: SeekTaps = [];
   for (let i = 1; i < 18; i++) taps.push([before + i * 15 + 1, key]);
   await seekTick(page, before + 256, taps);
@@ -72,23 +114,27 @@ test('the first wreck plays offline across a pause and phone turn, saves one bes
   context,
 }) => {
   const media = mediaRequests(page);
-  const start = await openYard(page);
+  const entry = await openYard(page);
+  const start = entry + BEFORE_GO;
   const plates = [...media].filter((url) => url.includes('/scrap-'));
   expect(plates).toHaveLength(1);
   expect(plates[0]).toContain('/scrap-trabant.webp');
   expect(unversioned(plates)).toEqual([]);
   const after = mediaRequests(page);
   await context.setOffline(true);
-  await seekTick(page, start);
+  await seekTick(page, entry);
   const first = await furyState(page);
+  expect(first.levelStep).toBe(entry);
   expect(first.demolition).toEqual({
     target: 'trabant',
     lap: 0,
     ticks: 0,
     damage: 0,
   });
+  await announcement(page, MASH);
   const checkpoint = (await persisted(page)).run;
   expect(checkpoint?.stop).toBe(15);
+  await countdown(page, entry);
   await panel(page, start, 0);
   await seekTick(page, start + 268);
   await turnOnPause(page);
@@ -98,19 +144,24 @@ test('the first wreck plays offline across a pause and phone turn, saves one bes
     jumpedAt: 256,
   });
   for (let i = 1; i < 4; i++) await panel(page, start, i);
+  const result = 'You wrecked it! 8.883 seconds.';
+  await announcement(page, result);
   const receipt = [{ target: 'trabant', lap: 0, rules: RULES, ticks: 1066 }];
   await expect
     .poll(async () => (await persisted(page)).demolition)
     .toEqual(receipt);
-  await seekTick(page, start + 1281, [
+  const handoff = start + 1066 + DEMOLITION_DISPLAY;
+  await seekTick(page, handoff - 1, [
     [start + 1080, 'R'],
     [start + 1081, 'S'],
+    [handoff - 1, 'L'],
   ]);
+  await announcement(page, result);
   const last = await furyState(page);
   expect(last.demolition).toMatchObject({ ticks: 1066, damage: 144 });
   expect(last.meter).toEqual(first.meter);
   expect(last.tally).toEqual(first.tally);
-  await seekTick(page, start + 1282);
+  await seekTick(page, handoff);
   const next = await furyState(page);
   expect([next.stop, next.phase, next.demolition]).toEqual([
     15,
@@ -119,31 +170,59 @@ test('the first wreck plays offline across a pause and phone turn, saves one bes
   ]);
   expect((await persisted(page)).run).toEqual(addYardTime(checkpoint, 1066));
   expect((await persisted(page)).demolition).toEqual(receipt);
+  await expect(page.locator('#fury-pads')).toContainText(
+    'When AUTO fills, kick toward an enemy to fire.',
+  );
   expect([...after]).toEqual([]);
 });
 
-test('a turn before the 45-second bell leaves idle play scoreless through the level sixteen handoff', async ({
+test('a kick held across GO and a turn before the 45-second bell leave the yard scoreless through the handoff', async ({
   page,
 }) => {
-  const start = await openYard(page);
-  await seekTick(page, start + 5399);
+  const start = (await openYard(page)) + BEFORE_GO;
+  await seekTick(page, start - 1);
+  await page.keyboard.down('ArrowLeft');
+  await seekTick(page, start);
+  expect(await page.evaluate(() => window.__kiln?.log().inputs.at(-1))).toEqual(
+    [start, 'L'],
+  );
+  expect((await furyState(page)).demolition).toMatchObject({
+    ticks: 0,
+    damage: 0,
+  });
+  await seekTick(page, start + 1);
+  await page.keyboard.down('ArrowLeft');
+  await seekTick(page, start + 60);
+  await announcement(page, MASH + ' GO!');
+  await page.keyboard.up('ArrowLeft');
+  expect((await furyState(page)).demolition).toMatchObject({
+    ticks: 60,
+    damage: 0,
+  });
+  await seekTick(page, start + 61);
+  await announcement(page, MASH);
+  const bell = start + DEMOLITION_LIMIT;
+  await seekTick(page, bell - 1);
   const won = await persisted(page);
   await turnOnPause(page);
   expect((await furyState(page)).demolition).toMatchObject({
     ticks: 5399,
     damage: 0,
   });
-  await seekTick(page, start + 5400);
+  await seekTick(page, bell);
+  await announcement(page, 'Time up! 45.000 seconds.');
   expect((await furyState(page)).demolition).toMatchObject({
     ticks: 5400,
     damage: 0,
   });
   await page.touchscreen.tap(530, 350);
-  await seekTick(page, start + 5615);
+  const handoff = bell + DEMOLITION_DISPLAY;
+  await seekTick(page, handoff - 1);
+  await announcement(page, 'Time up! 45.000 seconds.');
   const hold = await furyState(page);
   expect(hold.phase).toBe('demolition');
   expect(hold.demolition).toMatchObject({ ticks: 5400, damage: 0 });
-  await seekTick(page, start + 5616);
+  await seekTick(page, handoff);
   const next = await furyState(page);
   expect([next.stop, next.phase, next.demolition]).toEqual([
     15,
@@ -158,7 +237,7 @@ test('a turn before the 45-second bell leaves idle play scoreless through the le
 test('a cold bonus and a paused restart retain the prize, count prior effort and owe one prop until the bell', async ({
   page,
 }) => {
-  const start = await openYard(page);
+  const start = (await openYard(page)) + BEFORE_GO;
   await seekTick(page, start + 60, [[start + 1, 'L']]);
   const won = (await persisted(page)).run;
   expect(won?.pending).toBe('demolition');
@@ -177,14 +256,26 @@ test('a cold bonus and a paused restart retain the prize, count prior effort and
   expect(cold.checkpoint.clock?.runTicks).toBe(
     (won?.clock?.runTicks ?? 0) + 60,
   );
-  await seekTick(page, 30, [[1, 'L']]);
+  await seekTick(page, BEFORE_GO, [
+    [1, 'L'],
+    [BEFORE_GO, 'R'],
+  ]);
+  await announcement(page, MASH + ' 1');
+  expect((await furyState(page)).demolition).toEqual(cold.demolition);
+  await seekTick(page, BEFORE_GO + 30, [[DEMOLITION_GO, 'L']]);
   expect((await furyState(page)).demolition?.damage).toBe(2);
   await page.getByRole('button', { name: 'Pause', exact: true }).tap();
   await page.getByRole('button', { name: 'Start this level over' }).tap();
   await runPlaying(page);
   await seekTick(page, 1, [[1, 'L']]);
-  expect((await furyState(page)).demolition?.damage).toBe(2);
-  await seekTick(page, 5400);
+  await announcement(page, MASH);
+  expect((await furyState(page)).demolition).toEqual(cold.demolition);
+  await seekTick(page, DEMOLITION_GO, [[DEMOLITION_GO, 'L']]);
+  expect((await furyState(page)).demolition).toMatchObject({
+    ticks: 1,
+    damage: 2,
+  });
+  await seekTick(page, BEFORE_GO + DEMOLITION_LIMIT);
   const paid = addYardTime(won, 60 + 30 + 5400);
   await expect.poll(async () => (await persisted(page)).run).toEqual(paid);
   await page.reload();

@@ -1,8 +1,13 @@
 import { Container } from 'pixi.js';
+import { soundDemolition } from '../../audio/demolition';
 import type { FuryCue } from '../../audio/cues';
 import type { FuryCues } from '../../audio/player';
 import { venueAt } from '../../sim/content/venues';
-import { demolitionDamage, demolitionResult } from '../../sim/demolition';
+import {
+  demolitionDamage,
+  demolitionResult,
+  workshopTick,
+} from '../../sim/demolition';
 import { STEP } from '../../sim/tuning';
 import type { DemolitionTarget } from '../../sim/types/demolition';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
@@ -14,7 +19,9 @@ import type { FuryStage, Layout } from '../stage';
 import { ScrapBoard, type ScrapRecord } from './board';
 import { ScrapBuck } from './buck';
 import { ScrapFloor } from './floor';
-import { SALUTE_TICK, ScrapSalute } from './salute';
+import { ScrapFireworks } from './fireworks';
+import { ScrapMarquee } from './marquee';
+import { ScrapSalute } from './salute';
 import { ScrapTarget } from './target';
 import { SCRAP_CATCH_TICK } from './watch';
 
@@ -33,6 +40,8 @@ const BREAK: Record<DemolitionTarget, FuryCue> = {
 export class ScrapStage {
   readonly view = new Container({ label: 'demolition' });
   private readonly room = new Container({ label: 'workshop' });
+  private readonly fireworks = new ScrapFireworks();
+  private readonly marquee = new ScrapMarquee();
   private readonly floor;
   private readonly salute;
   private readonly target;
@@ -70,7 +79,9 @@ export class ScrapStage {
       this.floor.view,
       this.salute.view,
       this.room,
+      this.fireworks.view,
       this.board.view,
+      this.marquee.view,
     );
     this.layers = [stage.scene, stage.fight, stage.screen].map((layer) => ({
       layer,
@@ -78,15 +89,15 @@ export class ScrapStage {
     }));
     for (const item of this.layers) item.layer.visible = false;
     parent.addChild(this.view);
-    this.cues.play('boss-roll');
   }
 
   /** Each hit sounds on its simulation tick, even when two feet land before one frame. */
   read(s: FuryState, events: readonly FuryEvent[]) {
     const elapsed = s.step - s.levelStep;
+    const workshop = workshopTick(elapsed);
     for (const ev of events) {
       if (ev.type !== 'kick' || !ev.demolition) continue;
-      this.target.hit(elapsed, ev);
+      this.target.hit(workshop, ev);
       this.buck.kick(s, ev);
       this.board.press(ev.side);
       this.cues.play(
@@ -95,16 +106,13 @@ export class ScrapStage {
       );
       if (ev.demolition.reaction === 'break')
         this.cues.play(BREAK[this.round.target]);
-      if (ev.demolition.reaction === 'finish') this.cues.play('boss-crack');
     }
-    this.result(elapsed - this.round.ticks);
-  }
-
-  private result(age: number) {
-    const result = demolitionResult(this.round);
-    if (result === 'wrecked' && age === SALUTE_TICK)
-      this.cues.play('riverdance-applause');
-    if (result === 'timeout' && age === 0) this.cues.play('last-bell');
+    soundDemolition(
+      this.cues,
+      elapsed,
+      workshop - this.round.ticks,
+      demolitionResult(this.round),
+    );
   }
 
   /** Advance the acting through the result hold after the recorded clock has stopped. */
@@ -114,19 +122,36 @@ export class ScrapStage {
       const roof = this.board.fit(layout);
       this.floor.fit(layout, roof, this.room, this.target.vault.lift);
       this.salute.fit(layout, roof, this.room);
+      this.marquee.fit(layout, this.room, roof, this.target.vault.lift);
     }
     const elapsed = s.step - s.levelStep;
-    // The watch can catch its parts in place without a pair of full-screen flyovers.
-    const age =
-      this.motion === 'reduced'
-        ? SCRAP_CATCH_TICK + 42
-        : elapsed - this.round.ticks;
+    const workshop = workshopTick(elapsed);
+    const age = workshop - this.round.ticks;
+    const reduced = this.motion === 'reduced';
+    const pose = reduced ? SCRAP_CATCH_TICK + 42 : age;
+    const result = demolitionResult(this.round);
     this.floor.draw(elapsed * STEP, layout, this.round);
-    this.target.pose(elapsed);
+    this.target.pose(workshop);
     this.buck.draw(s, this.target.vault);
-    this.board.draw(layout, dt, taps, this.floor.watchTop, age);
-    if (demolitionResult(this.round) === 'wrecked')
-      this.salute.draw(age, this.board.prize);
+    this.board.draw(layout, dt, taps, this.floor.watchTop, pose);
+    if (result === 'wrecked') {
+      this.salute.draw(pose, this.board.prize);
+      this.fireworks.draw(
+        layout,
+        this.room,
+        age,
+        reduced,
+        this.marquee.ribbonBottom,
+      );
+    }
+    this.marquee.draw(
+      elapsed,
+      reduced,
+      result,
+      age,
+      this.board.stamp,
+      this.floor.displacedCaption ?? this.board.name,
+    );
   }
 
   /** Restore the ordinary controls before the arriving arena can free the outgoing atlas. */

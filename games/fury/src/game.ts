@@ -30,6 +30,7 @@ import {
 } from './progress';
 import { FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
+import { demolitionCall } from './sim/demolition';
 import type { Demolition } from './sim/types/demolition';
 import type { ScrapRecord } from './view/demolition/board';
 import type { FuryOptions } from './sim/fresh';
@@ -60,7 +61,7 @@ const FURY_FLOW = machine<FuryScreen, FlowEvent>('title', {
 /**
  * What the screens show of a run. `state` is the live sim state, read as
  * the screens render; a new snapshot comes only when the phase, the end-of-level verdict,
- * the perks on offer or the coins change.
+ * the demolition call, the perks on offer or the coins change.
  */
 export interface FuryUi {
   readonly state: FuryState;
@@ -68,6 +69,7 @@ export interface FuryUi {
   readonly offer: readonly PerkId[];
   readonly coins: number;
   readonly verdict: boolean;
+  readonly yard: ReturnType<typeof demolitionCall>;
 }
 
 /** What the perk screen sends: take the offered perk at `index`, or pay for another draw. */
@@ -91,16 +93,18 @@ export interface FuryTypes extends GameTypes {
 function furyUi(s: DeepReadonly<FuryState>, prev: FuryUi | null): FuryUi {
   const state = liveFury(s);
   const verdict = awardWindow(state);
+  const yard = demolitionCall(state);
   if (
     prev?.state === state &&
     prev.phase === state.phase &&
     prev.verdict === verdict &&
+    prev.yard === yard &&
     prev.offer === state.offer &&
     prev.coins === state.tally.coins
   )
     return prev;
   const { phase, offer } = state;
-  return { state, phase, offer, coins: state.tally.coins, verdict };
+  return { state, phase, offer, coins: state.tally.coins, verdict, yard };
 }
 
 /** The action a perk-screen command becomes. */

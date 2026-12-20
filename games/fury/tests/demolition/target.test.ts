@@ -46,7 +46,7 @@ const finale = [
 for (const [i, label] of finale.entries()) {
   const level = (i + 1) * 15;
   void test(`a real level ${level} wreck loses its panels in order and keeps the ${label} on stage until the exit`, async (t) => {
-    const { round, target, strike, s, cells } = await scrapRing(t, level);
+    const { round, target, strike, elapsed, cells } = await scrapRing(t, level);
     const parts = target.view.getChildrenByLabel('left panel', true);
     assert.equal(parts.length, 2);
     const layer = () => parts.map((part) => part.parent?.visible);
@@ -62,7 +62,7 @@ for (const [i, label] of finale.entries()) {
     const payoff = target.view.getChildrenByLabel(label, true);
     const samples: number[][] = [];
     for (const tick of [32, 96, 152, 210]) {
-      target.pose(s.step + tick);
+      target.pose(elapsed() + tick);
       const visible = payoff.filter((piece) => piece.visible);
       assert.ok(visible.length > 0, label);
       samples.push(visible.flatMap((part) => [part.x, part.y, part.rotation]));

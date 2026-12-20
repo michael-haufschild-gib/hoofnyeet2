@@ -181,6 +181,15 @@ export class ScrapBoard {
     );
   }
 
+  /** One result stamp, with a record only if this crossing can bank one. */
+  get stamp() {
+    return this.prize.crown.visible ? this.call.text : this.record.text;
+  }
+
+  get name() {
+    return this.lot.text;
+  }
+
   press(side: Side) {
     this.pedals[side].key.press();
   }
@@ -274,6 +283,7 @@ export class ScrapBoard {
     if (!this.pads || this.last !== layout) return;
     const { density } = layout.board;
     this.legend(layout, top);
+    this.header.visible = this.round.ticks > 0 && this.mode === 'playing';
     this.progress();
     if (this.mode !== 'playing') {
       this.prize.pose(age, this.mode === 'wrecked');
@@ -284,14 +294,14 @@ export class ScrapBoard {
       this.pads.L,
       dt,
       density,
-      demolitionDouble(this.round, -1),
+      this.round.ticks > 0 && demolitionDouble(this.round, -1),
       preview.includes('L'),
     );
     this.pedals[1].draw(
       this.pads.R,
       dt,
       density,
-      demolitionDouble(this.round, 1),
+      this.round.ticks > 0 && demolitionDouble(this.round, 1),
       preview.includes('R'),
     );
   }

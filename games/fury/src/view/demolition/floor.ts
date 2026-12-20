@@ -159,8 +159,14 @@ export class ScrapFloor {
     );
   }
 
+  /** Short screens project the joke on the prize ribbon instead of under the wreck. */
+  get displacedCaption() {
+    return this.seal.visible ? null : this.seal.text;
+  }
+
   draw(t: number, layout: Layout, round: Readonly<Demolition>) {
     this.call(layout, round);
+    this.seal.renderable = round.ticks > 0;
     const pan =
       this.angle * (1 - Math.cos(Math.PI * ease.linear(t / 0.4))) * 0.5;
     this.left.rotation = -pan;

@@ -5,12 +5,12 @@ import { theatre } from '../support/theatre';
 import { scrapRing } from './target-ring';
 
 void test('the front wheel clears the bonnet at its peak, bounces on the deck and rolls back from the rail', async (t) => {
-  const { target, round, strike, s } = await scrapRing(t, 15);
+  const { target, round, strike, elapsed } = await scrapRing(t, 15);
   while (round.damage < demolitionSeam(round)) strike();
   const wheel = target.view.getChildByLabel('wheel', true);
   if (!wheel) assert.fail('no front wheel');
   assert.ok(wheel.x > -80 && wheel.x < -39);
-  const at = s.step;
+  const at = elapsed();
   target.pose(at + 36);
   assert.ok(wheel.x < -128 && wheel.y < -96, 'apex ' + wheel.x + ',' + wheel.y);
   target.pose(at + 72);
@@ -47,7 +47,7 @@ void test('loose fittings settle on their painted edges in both tours even after
   ] as const;
   for (const [level, name, radius] of labels) {
     for (const offset of [0, 120]) {
-      const { round, target, s, strike } = await scrapRing(
+      const { round, target, elapsed, strike } = await scrapRing(
         t,
         level + offset,
         art,
@@ -55,7 +55,7 @@ void test('loose fittings settle on their painted edges in both tours even after
       while (round.damage < 3 * demolitionSeam(round)) strike();
       const part = target.view.getChildByLabel(name, true);
       if (!part) assert.fail(name);
-      target.pose(s.step + 246);
+      target.pose(elapsed() + 246);
       assert.equal(part.visible, true);
       assert.ok(Math.abs(part.y + radius) < 1, name + ' height ' + part.y);
       assert.ok(

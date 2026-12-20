@@ -13,7 +13,7 @@ import { RigView } from '../../../../../packages/rig-pixi/src/index';
 import { PONY_BODY_Y } from '../../rigs/pony';
 import { ponyGround } from '../../rigs/pony-ground';
 import { ponyPoseLayer } from '../../rigs/pony-layer';
-import { demolitionResult } from '../../sim/demolition';
+import { demolitionResult, workshopTick } from '../../sim/demolition';
 import { STEP } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
@@ -140,7 +140,7 @@ export class ScrapBuck {
       local[j.chin] = (local[j.chin] ?? 0) + 7;
       return;
     }
-    this.cheer((s.step - s.levelStep - round.ticks) * STEP);
+    this.cheer((workshopTick(s.step - s.levelStep) - round.ticks) * STEP);
   }
 
   private cheer(age: number) {

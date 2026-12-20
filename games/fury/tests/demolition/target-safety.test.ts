@@ -10,7 +10,7 @@ import {
 import { scrapRing } from './target-ring';
 
 void test('all eight toy residents take their own parachute before the foundation falls', async (t) => {
-  const { round, strike, target, s, step } = await scrapRing(t, 45);
+  const { round, strike, target, elapsed, step } = await scrapRing(t, 45);
   const chutes = target.view.getChildrenByLabel('parachute', true);
   const count = () => chutes.filter((c) => c.visible).length;
   assert.equal(chutes.length, 8);
@@ -22,7 +22,7 @@ void test('all eight toy residents take their own parachute before the foundatio
     assert.equal(demolitionResult(round), 'playing');
   }
   while (demolitionResult(round) === 'playing') strike();
-  target.pose(s.step + 100);
+  target.pose(elapsed() + 100);
   for (const canopy of chutes) {
     assert.equal(canopy.visible, true);
     if (!canopy.parent) assert.fail('Detached parachute');
@@ -32,12 +32,12 @@ void test('all eight toy residents take their own parachute before the foundatio
 });
 
 void test('the binder reuses twenty-eight redacted pages and scatters them across both lanes', async (t) => {
-  const { s, target, round, strike, cells } = await scrapRing(t, 75);
+  const { elapsed, target, round, strike, cells } = await scrapRing(t, 75);
   const pages = target.view.getChildrenByLabel('redacted sheet', true);
   assert.equal(pages.length, 28);
   assert.equal(pages.filter((p) => p.visible).length, 0);
   while (demolitionResult(round) === 'playing') strike();
-  target.pose(s.step + 135);
+  target.pose(elapsed() + 135);
   const spread = pages.map((p) => p.x);
   assert.ok(Math.min(...spread) < -160);
   assert.ok(Math.max(...spread) > 160);
@@ -48,7 +48,7 @@ void test('the binder reuses twenty-eight redacted pages and scatters them acros
     if (!isPaintedSprite(page)) assert.fail('Expected an atlas sprite');
     assert.ok(cells.slice(3).includes(page.texture));
   }
-  target.pose(s.step + 135);
+  target.pose(elapsed() + 135);
   assert.deepEqual(
     pages.map((p) => p.x),
     spread,
@@ -74,12 +74,12 @@ void test('a full timeout leaves the box whole and disposal frees only the local
 void test('paired kicks keep every target and its rebuild clear of the header and planted at floor height', async (t) => {
   const art = theatre(t, 864, 576);
   for (let level = 15; level <= 240; level += 15) {
-    const { s, step, round, target } = await scrapRing(t, level, art);
+    const { elapsed, step, round, target } = await scrapRing(t, level, art);
     let high = 0;
     let wide = 0;
     let low = 0;
-    while (s.step - round.ticks < 215 && s.step <= DEMOLITION_LIMIT) {
-      if (s.step % 9 === 0) step(-1, 1);
+    while (elapsed() - round.ticks < 215 && elapsed() <= DEMOLITION_LIMIT) {
+      if (elapsed() % 9 === 0) step(-1, 1);
       else step();
       const bounds = target.view.getBounds();
       high = Math.min(high, bounds.minY);
@@ -96,7 +96,7 @@ void test('paired kicks keep every target and its rebuild clear of the header an
 void test('even a paired kick leaves two short sparks tied to the moving contact points while the panels bend', async (t) => {
   const art = theatre(t, 864, 576);
   for (let level = 15; level <= 120; level += 15) {
-    const { s, step, target, round } = await scrapRing(t, level, art);
+    const { elapsed, step, target, round } = await scrapRing(t, level, art);
     const left = target.view.getChildByLabel('hoof sparks', true);
     const right = target.view.getChildByLabel('yeet sparks', true);
     if (!left || !right) assert.fail('Missing impact pair');
@@ -117,7 +117,7 @@ void test('even a paired kick leaves two short sparks tied to the moving contact
     assert.deepEqual([left.x, right.x], [pressedX, pressedX]);
     assert.ok(left.getBounds().width > first);
     const pressed = left.getBounds().width;
-    target.pose(s.step);
+    target.pose(elapsed());
     assert.equal(left.getBounds().width, pressed);
     for (let i = 0; i < 20; i++) step();
     assert.deepEqual([left.visible, right.visible], [false, false]);
@@ -125,9 +125,9 @@ void test('even a paired kick leaves two short sparks tied to the moving contact
 });
 
 void test('the redacted sheets clear both ends of the binder while Buttercup is still rearing', async (t) => {
-  const { s, target, round, strike } = await scrapRing(t, 75);
+  const { elapsed, target, round, strike } = await scrapRing(t, 75);
   while (demolitionResult(round) === 'playing') strike();
-  target.pose(s.step + 56);
+  target.pose(elapsed() + 56);
   const pages = target.view.getChildrenByLabel('redacted sheet', true);
   for (const side of [-1, 1]) {
     const visible = pages.filter(

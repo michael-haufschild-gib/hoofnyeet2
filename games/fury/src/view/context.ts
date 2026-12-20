@@ -29,8 +29,8 @@ import type { FurySession } from '../session';
 export interface FuryKit extends FurySupplies {
   /** The views of the level on screen; null until the host starts one. */
   session: FurySession | null;
-  /** Only the mounted, opaque report covers the arena. Again can still show the death gag. */
-  readonly report: SignalSource<FuryState | null>;
+  /** State behind a mounted opaque report or prize tray. Again still shows the death gag. */
+  readonly covered: SignalSource<FuryState | null>;
   /** The clock-only update this page can keep playing from. */
   parked?: Checkpoint;
 }
@@ -113,7 +113,7 @@ export async function prepareFury(
       audio,
       physics,
       session: null,
-      report: signal<FuryState | null>(null),
+      covered: signal<FuryState | null>(null),
     };
   } finally {
     opening.dispose();

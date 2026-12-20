@@ -27,7 +27,7 @@ async function tally(t: TestContext) {
   const render = Object.assign(new FakeRenderHost(), { trackPicture() {} });
   let elapsed = 0;
   const kit = {
-    report: signal<FuryState | null>(null),
+    covered: signal<FuryState | null>(null),
     audio,
     art,
     session: {
@@ -111,7 +111,7 @@ void test('a mounted death report retires the hidden cast while a late song join
   kit.audio.music.begin('live');
   for (let i = 1; i <= 90; i++) draw(i);
   assert.deepEqual(count(), [180, 90]);
-  kit.report.set(s);
+  kit.covered.set(s);
   await engine.sounds.decode('farm', new Uint8Array(30 * 48000), {
     group: 'field',
     use: 'music',
@@ -153,4 +153,23 @@ void test('a paused fight holds one presentation and refreshes on layout, contex
   scene.frame(s, held);
   scene.frame(s, held);
   assert.deepEqual(count(), [0, 7]);
+});
+
+void test('the perk tray covers only its own live pick and keeps advancing the cast through to travel', async (t) => {
+  const { kit, s, scene, f, draw, count, encore } = await tally(t);
+  s.phase = 'pick';
+  assert.equal(draw(1), undefined);
+  kit.covered.set(s);
+  for (let i = 2; i <= 91; i++) assert.equal(draw(i), 'covered');
+  assert.deepEqual(count(), [182, 91]);
+  assert.equal(encore(), 0);
+  const other = createFury({ seed: 11 });
+  other.phase = 'pick';
+  assert.equal(scene.frame(other, f), undefined);
+  kit.covered.set(null);
+  assert.equal(draw(92), undefined);
+  kit.covered.set(s);
+  s.phase = 'travel';
+  assert.equal(draw(93), undefined);
+  assert.deepEqual(count(), [186, 94]);
 });

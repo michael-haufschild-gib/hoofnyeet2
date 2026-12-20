@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import type { RenderHost } from '../../../../../packages/render/src/index';
 import { decodeSave } from '../../../../../packages/core/src/index';
 import { STEP } from '../../../src/sim/tuning';
 import { furyClock } from '../../../src/sim/clock';
@@ -67,6 +68,23 @@ export async function prizeBooth(page: Page, run: Checkpoint) {
   };
 }
 
+/** Count stage draws alone. Pixi may still paint independent targets while hidden. */
+function watchArena(page: Page) {
+  return page.evaluateHandle(() => {
+    const devices = Object(Reflect.get(Object(window.__kiln?.run), 'd'));
+    const host: RenderHost = Reflect.get(devices, 'render');
+    let draws = 0;
+    const counter = {
+      prerender({ container }: { container: unknown }) {
+        if (container === host.stage) draws++;
+      },
+    };
+    const before = host.renderer.runners.prerender;
+    before.add(counter);
+    return { count: () => draws, stop: () => before.remove(counter) };
+  });
+}
+
 /** Remaining Rampage on the saved road after reading, buying another draw and taking its first offer. */
 export async function shopWithRampage(
   page: Page,
@@ -79,10 +97,13 @@ export async function shopWithRampage(
   const opened = await furyState(page);
   const remaining = Math.round(opened.meter.until / STEP) - opened.step;
   expect(remaining).toBe(499);
+  const stage = await watchArena(page);
   await callFury(page, 'release');
   await expect
     .poll(async () => (await furyState(page)).step)
     .toBeGreaterThan(opened.step + 60);
+  const draws = () => stage.evaluate((listener) => listener.count());
+  expect(await draws()).toBe(0);
   if (method === 'touch') {
     await page.setViewportSize({ width: 320, height: 568 });
     await bribe.tap();
@@ -104,6 +125,11 @@ export async function shopWithRampage(
     await page.keyboard.press('Enter');
   }
   await expect(cards).toHaveCount(0);
+  await expect.poll(draws).toBeGreaterThan(0);
+  await stage.evaluate((listener) => {
+    listener.stop();
+  });
+  await stage.dispose();
   const raw = await storedFury(page);
   const next = decodeSave(FURY_SAVE, () => raw).value.run;
   expect(next?.stop).toBe(7);

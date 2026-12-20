@@ -184,3 +184,43 @@ void test('a rotation after the game drew keeps that surface until the next pres
   assert.equal(run.log().end, tick);
   run.dispose();
 });
+
+void test('a covered stage ticks without buying higher resolution and repaints once when revealed on pause', async (t) => {
+  const { host, render, platform } = rig();
+  t.after(() => host.dispose());
+  let hidden = false;
+  const run = host.start(
+    game([], {
+      calm: () => true,
+      outcome: () => null,
+      scene: () => [
+        {
+          name: 'world',
+          frame: () => (hidden ? 'covered' : undefined),
+          dispose() {},
+        },
+      ],
+    }),
+    OPTIONS,
+  );
+  await settled(run);
+  for (let n = 0; n < 400; n++) platform.frame(platform.frames.ms + 50);
+  assert.equal(render.quality.get(), 3);
+  hidden = true;
+  const start = render.draws;
+  const tick = run.log().end;
+  play(platform, 90, platform.frames.ms + 30000);
+  assert.deepEqual(
+    [render.draws, run.log().end - tick, render.quality.get()],
+    [start, 3600, 3],
+  );
+  run.pause();
+  hidden = false;
+  platform.frame();
+  assert.equal(render.draws, start + 1);
+  play(platform, 90, platform.frames.ms + 16000);
+  assert.deepEqual(
+    [render.draws, run.log().end - tick, render.quality.get()],
+    [start + 1, 3600, 3],
+  );
+});

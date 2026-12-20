@@ -1,6 +1,6 @@
 import type { Host, Run } from '../../../../packages/host/src/index';
 import { useCommand } from '../../../../packages/react/src/index';
-import { FURY_DEBUG, type FuryTypes, type FuryUi } from '../game';
+import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { HeldFrames } from '../debug';
 import { furyClock } from '../sim/clock';
 import type { FuryClock } from '../sim/types/career';
@@ -297,10 +297,12 @@ export function FuryPerks(props: PerksProps) {
 /** The perk screen of a run waiting at its pick. */
 export function OfferPerks({
   award,
+  covered,
   host,
   run,
   ui,
 }: {
+  covered: FuryKit['covered'];
   host: Host;
   run: Run<FuryTypes>;
   ui: FuryUi;
@@ -313,6 +315,10 @@ export function OfferPerks({
     if (FURY_DEBUG && frames instanceof HeldFrames) frames.settleChoice();
   }
   const { state, offer } = ui;
+  useLayoutEffect(() => {
+    covered.set(state);
+    return () => covered.set(null);
+  }, [covered, state]);
   const rank = state.rank && {
     level: state.stop + 1,
     grade: state.rank,

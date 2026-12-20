@@ -92,18 +92,25 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     const s = level.view;
     const paused = level.runner.paused;
     const before = this.hashFor(level);
-    // Changing resolution clears the canvas. Both the presenters and the
-    // final draw must use the new surface before the browser can display it.
-    const tier = render.govern(ms, def.calm(s));
+    const wasCovered = scene.covered;
+    const tier = this.displayTier(ms, level);
     scene.frame(s, result.ctx, tier, paused, level.runner.preview);
     ui.set(def.ui(s, ui.get()));
     if (before !== null && before !== this.hashFor(level, true))
       throw new Error(
         `[AGENT FIX]: a presenter's frame or GameDef.ui changed the sim state at tick ${result.ctx.tick}; they read the state the host hands them, never write it.`,
       );
-    if (!scene.covered && (!paused || result.stepped > 0)) render.invalidate();
+    if (!scene.covered && (wasCovered || !paused || result.stepped > 0))
+      render.invalidate();
     render.render();
     return result.stepped;
+  }
+
+  /** Judge intervals only while drawing. A new resolution has to precede both the presenter and this frame's paint. */
+  private displayTier(ms: number, level: RunLevel<G>) {
+    const { scene, render, def } = this.parts;
+    if (level.runner.paused || scene.covered) return render.quality.get();
+    return render.govern(ms, def.calm(level.view));
   }
 
   /** After each tick the Runner steps: presenter ticks, cues, outcomes. */

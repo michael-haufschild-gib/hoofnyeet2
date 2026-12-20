@@ -73,7 +73,7 @@ export interface FuryMatch {
   run: Run<FuryTypes>;
   replacing?: Checkpoint | null;
   picture: FuryPrints['get'];
-  kit: Pick<FuryKit, 'art' | 'audio' | 'report' | 'parked'>;
+  kit: Pick<FuryKit, 'art' | 'audio' | 'covered' | 'parked'>;
   onward: (state: FuryState, mark: () => void) => Promise<unknown>;
 }
 
@@ -122,7 +122,7 @@ function useBanked(match: FuryMatch, daily: boolean, ui: FuryUi | null) {
 function useDeathHeld(
   screen: FuryTypes['screen'] | null,
   state: FuryState | undefined,
-  covered: FuryKit['report'],
+  covered: FuryKit['covered'],
 ) {
   const [shown, show] = useState<{
     state: FuryState;
@@ -292,7 +292,7 @@ function RunScreens(
   const banked = useBanked(props.match, props.daily, ui);
   const { conflict } = banked;
   const active = conflict ? null : ui;
-  const stage = useDeathHeld(screen, active?.state, kit.report);
+  const stage = useDeathHeld(screen, active?.state, kit.covered);
   const crossing = useCrossing(props.match, active, props.onQuit);
   const { card, ticket } = useNewMove({
     host: props.host,
@@ -320,7 +320,15 @@ function RunScreens(
       />
     );
   if (ui.phase === 'pick' && ui.offer.length > 0)
-    return <OfferPerks award={ticket} host={props.host} run={run} ui={ui} />;
+    return (
+      <OfferPerks
+        covered={kit.covered}
+        award={ticket}
+        host={props.host}
+        run={run}
+        ui={ui}
+      />
+    );
   if (stage)
     return (
       <FuryResults

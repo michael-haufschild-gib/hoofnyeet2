@@ -1,17 +1,17 @@
-.fury-moves [data-kick='L'] {
+:is(.fury-moves, .fury-lesson) [data-kick='L'] {
   --paint: #ed2947;
   --letter: white;
 }
 
-.fury-moves [data-kick='R'] {
+:is(.fury-moves, .fury-lesson) [data-kick='R'] {
   --paint: #08b8a9;
 }
 
-.fury-moves [data-kick='S'] {
+:is(.fury-moves, .fury-lesson) [data-kick='S'] {
   --paint: #ffbe1e;
 }
 
-.fury-moves [data-kick='P'] {
+:is(.fury-moves, .fury-lesson) [data-kick='P'] {
   --paint: #3261e6;
   --letter: white;
 }

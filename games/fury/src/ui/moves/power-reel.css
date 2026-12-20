@@ -1,0 +1,75 @@
+.fury-power-reel {
+  position: relative;
+  place-self: center;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.85rem;
+}
+
+/* Paint the clipped card around the opening without a second canvas or GPU mask. */
+.fury-power-reel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 0 110vmax var(--reel-paper, #fff1cd);
+}
+
+.fury-reel-door,
+.fury-power-reel .fury-reel-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background: #2d1028;
+  color: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: inherit;
+  box-shadow: inset 0 -3px #1d052e80;
+}
+
+.fury-power-reel .fury-reel-screen {
+  place-items: end;
+  padding: 0.27rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fury-reel-screen span {
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+  padding: 0.24em 0.53em;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  background: #ffda5b;
+  color: var(--ink);
+  font:
+    1000 0.8rem/1 Nunito,
+    sans-serif;
+  box-shadow: 0 2px var(--ink);
+}
+.fury-reel-screen span::before {
+  content: '';
+  width: 0.67em;
+  height: 0.74em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.fury-reel-screen span[data-playing]::before {
+  clip-path: none;
+  height: 0.67em;
+}
+.fury-reel-screen:active span {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.fury-power-reel .fury-reel-screen:focus-visible {
+  outline: 3px solid #7f2cbe;
+  outline-offset: 2px;
+}

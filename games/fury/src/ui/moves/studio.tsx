@@ -3,81 +3,28 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type RefObject,
 } from 'react';
 import type { Host } from '../../../../../packages/host/src/index';
 import { GameViewport } from '../../../../../packages/react/src/index';
-import type { FuryAudio } from '../../audio/audio';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import { bindPracticePad } from '../../input';
 import type { FootCode } from '../../sim/types/footwork';
 import type { Side } from '../../sim/types/types';
-import type { FuryKit } from '../../game';
-import { PracticeRoom, type PracticePictures } from '../../practice';
+import type { PracticeRoom } from '../../practice';
 import { MenuButton } from '../paper/button';
 import { CountStrip, PracticePads } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { earnedSide } from './rehearsal';
+import { usePracticeRoom, type PracticeVenue } from './use-practice-room';
 
-interface RoomProps {
-  host: Host;
-  audio: FuryAudio;
-  art: FuryKit['art'] | null;
-  pictures: PracticePictures | undefined;
+interface RoomProps extends PracticeVenue {
   lesson: MoveLesson;
   select: (to?: number) => void;
   onBack: () => void;
 }
 
 type Trial = ReturnType<typeof useRehearsal>;
-
-function useRenderer(host: Host) {
-  const subscribe = useCallback(
-    (notify: () => void) => {
-      const events = ['lost', 'restored', 'recreated', 'failed'] as const;
-      const leave = events.map((event) => host.render.on(event, notify));
-      return () => {
-        for (const stop of leave) stop();
-      };
-    },
-    [host],
-  );
-  return useSyncExternalStore(subscribe, () => host.render.state);
-}
-
-function useRoom({ host, audio, art, pictures }: RoomProps) {
-  const [room, setRoom] = useState<PracticeRoom | 'loading' | 'failed'>(
-    'loading',
-  );
-  const [attempt, again] = useState(0);
-  useLayoutEffect(() => {
-    const owner = new PracticeRoom(host, audio, art, pictures);
-    let left = false;
-    void owner.open().then(
-      (ready) => {
-        if (!left && ready) setRoom(owner);
-      },
-      () => {
-        owner.dispose();
-        if (!left) setRoom('failed');
-      },
-    );
-    return () => {
-      left = true;
-      owner.dispose();
-    };
-  }, [host, audio, art, pictures, attempt]);
-  const state = useRenderer(host);
-  return {
-    room:
-      state === 'ready' ? room : state === 'lost' ? 'loading' : 'unavailable',
-    retry: () => {
-      setRoom('loading');
-      again(attempt + 1);
-    },
-  };
-}
 
 function FloorWindow({ room, host }: { room: PracticeRoom; host: Host }) {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -291,7 +238,7 @@ function usePad(
 /** Practice alone can earn a show here. A title drill borrows the otherwise unmounted canvas. */
 export function PracticeFloor(props: RoomProps) {
   const { host, art, lesson, onBack } = props;
-  const { room, retry } = useRoom(props);
+  const { room, retry } = usePracticeRoom(props);
   const session = typeof room === 'string' ? null : room;
   const trial = useRehearsal(host.platform, lesson, session);
   const side = earnedSide(lesson.figure, trial.round);

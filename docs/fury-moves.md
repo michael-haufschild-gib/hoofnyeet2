@@ -2,7 +2,9 @@
 
 **Clear level 19 to get POWER.** Your first move lands at level 20. Another page opens every two to five levels until all 50 are yours, usually around level 192. The spacing comes from your run’s seed. Again, reloading and rerolling loot all keep the same schedule.
 
-**Try this first.** Open **Moves** on the title screen or in Pause. Pick **Contempt of Hoof**, enter **Practice** and tap **Watch**. Follow the demo with four evenly spaced taps of **HOOF → HOOF → POWER → SPECIAL**. The court serves a summons by nailing it to a sheep. Try **Bench Press** with two YEETs instead. Then take both to a fight.
+**Open the blue ticket** after the judges have their say. Pick **Details** to see the trick, its targets and the exact buttons. You can rehearse before picking a perk, even on a trip with no shop. Back returns you to the same instant. In a hurry? Leave the ticket alone. The next round starts on time and the move is yours.
+
+**Try Contempt of Hoof first.** Enter **Practice** from the ticket and tap **Watch**. Follow the demo with four evenly spaced taps of **HOOF → HOOF → POWER → SPECIAL**. The court serves a summons by nailing it to a sheep. Once you earn **Bench Press**, start with two YEETs instead. Find both under **Moves** on the title screen or in Pause.
 
 ## Play by feel
 

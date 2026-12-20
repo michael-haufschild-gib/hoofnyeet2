@@ -22,6 +22,9 @@ export function MenuButton({
         else onKeyDown?.(event);
       }}
       onClick={(event) => {
+        // WebKit leaves a clicked opener unfocused. Give the native dialog a return target.
+        if (props['aria-haspopup'] === 'dialog')
+          event.currentTarget.focus({ preventScroll: true });
         onClick?.(event);
         if (!event.defaultPrevented) sound?.press();
       }}

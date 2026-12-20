@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { defaultFurySave } from '../../../src/save/save';
 import { specialReady } from '../../../src/sim/combat/charge';
 import { createFury } from '../../../src/sim/sim';
@@ -15,48 +15,11 @@ import {
 } from '../fury-fixtures';
 import { applied } from '../fury-probes';
 
-declare global {
-  interface Window {
-    furyTestPad: { down: number[]; reads: number };
-  }
-}
-
-/** A neutral standard controller at boot. Browser frames keep polling while the test holds the sim. */
-async function controller(page: Page) {
-  await page.addInitScript(() => {
-    window.furyTestPad = { down: [], reads: 0 };
-    Object.defineProperty(navigator, 'getGamepads', {
-      value: () => {
-        const pad = window.furyTestPad;
-        pad.reads++;
-        return [
-          {
-            mapping: 'standard',
-            index: 0,
-            connected: true,
-            timestamp: 0,
-            buttons: Array.from({ length: 17 }, (_, button) => ({
-              pressed: pad.down.includes(button),
-            })),
-          },
-        ];
-      },
-    });
-  });
-}
-
-/** Wait for the real platform to consume a sample before changing the held buttons. */
-async function sample(page: Page, ...down: number[]) {
-  const previous = await page.evaluate((buttons) => {
-    window.furyTestPad.down = buttons;
-    return window.furyTestPad.reads;
-  }, down);
-  await page.waitForFunction(
-    (reads) => window.furyTestPad.reads > reads,
-    previous,
-  );
-}
-
+import {
+  mountStandardPad as controller,
+  sampleFramePad as sample,
+  keepKickingWithPad,
+} from './controller';
 test('a controller alone starts on the title, kicks both ways, pauses, resumes and retries with no held presses leaking', async ({
   page,
   context,
@@ -158,14 +121,7 @@ test('D-pad wraps to the bribe and the next perk claims one fresh controller pre
     save: { run, tutorialDone: true },
     boot: { hold: true },
   });
-  await controller(page);
-  await page.goto('/');
-  await expect(
-    page.getByRole('button', { name: /Keep kicking/ }),
-  ).toBeVisible();
-  await sample(page, 0);
-  await runPlaying(page);
-  await sample(page);
+  await keepKickingWithPad(page);
   await seekTick(page, recording.end, tapsIn(recording));
   const loot = page.getByRole('region', { name: 'Choose a perk' });
   const bribe = loot.getByRole('button', { name: /Bribe the corpse/ });

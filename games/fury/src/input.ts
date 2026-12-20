@@ -156,7 +156,13 @@ function choose(scope: HTMLElement, pressed: number) {
     visible[
       (from + (forward ? 1 : -1) + visible.length) % visible.length
     ]?.focus();
-  } else if (pressed & CONFIRM) visible[Math.max(index, 0)]?.click();
+  } else if (pressed & CONFIRM) {
+    // The award precedes the cards. An unsteered A still takes the first prize.
+    const first = visible.find((button) =>
+      button.classList.contains('fury-perk'),
+    );
+    (visible[index] ?? first ?? visible[0])?.click();
+  }
 }
 
 type PadStroke = (key: FootPad, phase: 'down' | 'up') => void;
@@ -222,6 +228,16 @@ function menu(
   if (pressed & (CONFIRM | PREVIOUS | NEXT)) choose(dialog ?? scope, pressed);
 }
 
+// An attack held into a verdict must never open the lesson. First ask for it with the D-pad.
+function pickLesson(root: HTMLElement, pressed: number) {
+  if (!(pressed & (PREVIOUS | NEXT | CONFIRM))) return false;
+  const note = root.querySelector<HTMLButtonElement>('button.fury-unlock');
+  if (!note) return false;
+  if (pressed & (PREVIOUS | NEXT)) note.focus();
+  else if (note === root.ownerDocument.activeElement) note.click();
+  return true;
+}
+
 function routePad(
   root: HTMLElement,
   pressed: number,
@@ -240,7 +256,7 @@ function routePad(
     : root.querySelector<HTMLButtonElement>('button.fury-pause');
   if (!pause) menu(root, pressed, held, top);
   else if (pressed & START) pause.click();
-  else return false;
+  else if (!pickLesson(root, pressed)) return false;
   return true;
 }
 

@@ -6,6 +6,8 @@ import type { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
 import { FOOTWORK_SOUNDS, startFootworkSound } from './audio/footwork';
 import type { AudioId } from './audio/ids';
+import { STEP } from './sim/tuning';
+import { commandShow } from './sim/types/command';
 import type { FootCode, FootPress, FootMark } from './sim/types/footwork';
 import type { Side } from './sim/types/types';
 import { FuryArt } from './view/art';
@@ -151,14 +153,21 @@ export class PracticeRoom {
     return true;
   }
 
-  /** Measure the opening between the actual DOM controls after layout or rotation. */
-  place(bounds: PracticeWindow) {
+  /** Fit the opening after layout or rotation. A medal can hold the last strike without a clock. */
+  place(bounds: PracticeWindow, poster?: FootMark) {
     if (this.scope.disposed) return;
     const size = this.host.platform.viewport.get();
     if (this.title) this.render.resize(size);
     this.bounds = bounds;
     this.scene.resize(size.width, size.height);
-    this.draw(this.host.platform.frames.now());
+    if (!this.playing) {
+      if (poster) this.scene.show?.start(poster.code, poster.side, true);
+      else this.scene.show?.stop();
+    }
+    this.draw(
+      this.host.platform.frames.now(),
+      this.playing ? undefined : poster,
+    );
   }
 
   /** Keep Buttercup in motion while a player reads the score between takes. */
@@ -259,12 +268,20 @@ export class PracticeRoom {
     if (plan) engine.play(plan);
   }
 
-  private draw(ms: number) {
+  private draw(ms: number, poster?: FootMark) {
     const { bounds, scene, playing, render } = this;
     if (!bounds || render.state !== 'ready') return;
-    const age = playing ? Math.max(0, (ms - playing.started) / 1000) : 0;
-    const dt = Math.max(0, Math.min(0.05, (ms - this.last) / 1000));
-    if (!scene.draw(bounds, ms / 1000, dt, playing?.mark ?? null, age)) {
+    const age = playing
+      ? Math.max(0, (ms - playing.started) / 1000)
+      : poster
+        ? (commandShow(poster.code).ticks - 1) * STEP
+        : 0;
+    // Reflow a still at the same instant on both the stage and Buttercup's rig.
+    const time = poster ? age : ms / 1000;
+    const dt = poster
+      ? 0
+      : Math.max(0, Math.min(0.05, (ms - this.last) / 1000));
+    if (!scene.draw(bounds, time, dt, playing?.mark ?? poster ?? null, age)) {
       this.interrupt();
       return;
     }

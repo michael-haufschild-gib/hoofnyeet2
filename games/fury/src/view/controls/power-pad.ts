@@ -13,6 +13,16 @@ export function previewPad(tap: Json) {
   return tap && typeof tap === 'object' && 'key' in tap ? tap.key : tap;
 }
 
+/** The pressed look starts as soon as a physical button is queued. */
+export function previewingPad(
+  taps: readonly Json[] | undefined,
+  key: 'P' | 'S',
+) {
+  if (!taps) return false;
+  for (const tap of taps) if (previewPad(tap) === key) return true;
+  return false;
+}
+
 /** A sprung POWER key. The stamped name stays on the blue button, leaving the gold bank visible. */
 export class PowerPad {
   private readonly cap = new Keycap();

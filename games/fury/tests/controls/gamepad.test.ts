@@ -89,6 +89,7 @@ class Panel {
     const button = {
       name,
       kind,
+      classList: { contains: (token: string) => kind === token },
       disabled: false,
       getClientRects: () => (visible ? [1] : []),
       focus: () => {
@@ -127,6 +128,23 @@ class Panel {
     return wireFuryPad(input, this as unknown as HTMLElement);
   }
 }
+
+void test('an optional award leaves unsteered A on the first perk and the D-pad can still ask for details', () => {
+  const { input } = new FakePlatform();
+  const page = new Panel();
+  const ticket = page.button('Details', 'fury-unlock');
+  page.add(
+    ticket,
+    page.button('Boots', 'fury-perk'),
+    page.button('Glitter', 'fury-perk'),
+  );
+  page.mount(input);
+  input.samplePad([0], 1);
+  input.samplePad([15], 2);
+  assert.equal(page.ownerDocument.activeElement, ticket);
+  input.samplePad([0], 3);
+  assert.deepEqual(page.clicks, ['Boots', 'Details']);
+});
 
 void test('a held title confirmation opens one guide, East backs out safely and Again never starts with a SPECIAL', () => {
   const { input } = new FakePlatform();

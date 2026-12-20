@@ -7,6 +7,7 @@ import { specialRunning } from '../sim/combat/special';
 import { LEGS, strikeBeat, weighKick } from '../sim/combat/kick';
 import { oppositionLeft } from '../sim/combat/charge';
 import { autoInSight } from '../sim/combat/supers';
+import { awardWindow, awardAfter } from '../sim/types/lessons';
 import { rampage } from '../sim/combat/slay';
 import { driveReady } from '../sim/combat/strike';
 import { REACH, STEP, STRIKE } from '../sim/tuning';
@@ -14,7 +15,7 @@ import type { Enemy, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { TIN_HAT, type CastView } from './cast';
 import { roadside } from './controls/pennant';
-import { PowerPad, previewPad } from './controls/power-pad';
+import { PowerPad, previewingPad } from './controls/power-pad';
 import { fitWord, Keycap, inkLabel } from './controls/keycap';
 import { ringLettering } from './controls/print';
 import { StrikeRings } from './controls/shoe';
@@ -302,6 +303,7 @@ export class Pads {
   private readonly special: SpecialPad;
   private readonly lane = new Incoming();
   private stop = -1;
+  private award = 0;
 
   constructor(art: FuryArt, roll: () => number) {
     this.legs = {
@@ -346,12 +348,6 @@ export class Pads {
     view.y = portrait ? ground + gap * 0.34 : pad.y - 4 * h;
   }
 
-  private pending(taps: readonly Json[] | undefined, key: 'P' | 'S') {
-    if (!taps) return false;
-    for (const tap of taps) if (previewPad(tap) === key) return true;
-    return false;
-  }
-
   /** Settle the springs, update the special bank and read both approaches. */
   update(
     s: FuryState,
@@ -360,7 +356,8 @@ export class Pads {
     dt: number,
     taps?: readonly Json[],
   ) {
-    this.view.visible = s.phase !== 'dead';
+    if (s.stop !== this.stop) this.award = awardAfter(s);
+    this.view.visible = s.phase !== 'dead' && !(this.award && awardWindow(s));
     this.marks.visible = this.view.visible;
     if (!this.view.visible) return;
     const reach = REACH * s.mods.reach * (rampage(s) ? 1.5 : 1);
@@ -374,9 +371,9 @@ export class Pads {
       leg.update(s, layout, this.lane, dt);
     }
     this.stop = s.stop;
-    const pendingSpecial = !!s.meter.solo || this.pending(taps, 'S');
+    const pendingSpecial = !!s.meter.solo || previewingPad(taps, 'S');
     if (layout.pads.P.w) this.power ??= new PowerPad(this.view, this.arrows);
-    this.power?.update(s, layout, dt, this.pending(taps, 'P'));
+    this.power?.update(s, layout, dt, previewingPad(taps, 'P'));
     this.special.update(s, layout, dt, pendingSpecial);
   }
 }

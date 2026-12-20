@@ -1,3 +1,4 @@
+import { useNewMove } from './moves/unlock';
 import { LOCAL_POWER, powerFor } from '../local-power';
 import { PowerBadge } from './local/power';
 import { PadDescription } from './keyboard/description';
@@ -15,18 +16,14 @@ import {
 } from '../../../../packages/host/src/index';
 import {
   GameViewport,
-  useCommand,
   useGame,
   useSignal,
 } from '../../../../packages/react/src/index';
-import { rankVerdict } from '../content/quips';
-import { furyDebug, HeldFrames } from '../debug';
+import { furyDebug } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { holdsFuryCheckpoint } from '../progress';
 import { retryCheckpoint } from '../sim/types/career';
 import { checkpointOf } from '../sim/fresh';
-import { perkDef } from '../sim/gear/perks';
-import { nextBribe } from '../sim/gear/loot';
 import type { Checkpoint, FuryState } from '../sim/types/types';
 import { FuryPause } from './fury-pause';
 import { FuryLoadError } from './fury-crash';
@@ -35,7 +32,7 @@ import {
   type LoadingTicket,
   loadingTicket,
 } from './paper/loading';
-import { FuryPerks } from './fury-perks';
+import { OfferPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
 import { TitleGlyph } from './fury-title-art';
 
@@ -140,44 +137,6 @@ function useDeathHeld(
     return () => covered.set(null);
   }, [covered, state, stage]);
   return stage;
-}
-
-/** The perk screen of a run waiting at its pick. */
-function Perks({
-  host,
-  run,
-  ui,
-}: {
-  host: Host;
-  run: Run<FuryTypes>;
-  ui: FuryUi;
-}) {
-  const send = useCommand(run);
-  function command(choice: FuryTypes['command']) {
-    send(choice);
-    const { frames } = host.platform;
-    if (FURY_DEBUG && frames instanceof HeldFrames) frames.settleChoice();
-  }
-  const { state, offer } = ui;
-  const rank = state.rank && {
-    level: state.stop + 1,
-    grade: state.rank,
-    verdict: rankVerdict(state, state.rank),
-  };
-  return (
-    <FuryPerks
-      offer={offer.map(perkDef)}
-      held={state.perks}
-      nextStop={state.stop + 1}
-      onPick={(index) => command({ type: 'pick', index })}
-      rank={rank}
-      news={state.news}
-      coins={ui.coins}
-      bribe={nextBribe(state)}
-      rerolls={state.rerolls}
-      onReroll={() => command({ type: 'reroll' })}
-    />
-  );
 }
 
 /** A failed run goes to the nearest error boundary (FuryCrash). */
@@ -316,10 +275,18 @@ function RunScreens(
   const active = conflict ? null : ui;
   const stage = useDeathHeld(screen, active?.state, kit.report);
   const crossing = useCrossing(props.match, active, props.onQuit);
+  const { card, ticket } = useNewMove({
+    host: props.host,
+    run,
+    kit,
+    status,
+    ui: active,
+  });
   failure(status);
   if (ui === null) return null;
   if (conflict) return <SaveMoved run={run} onQuit={props.onQuit} />;
   if (crossing) return crossing;
+  if (card) return card;
   const { state } = ui;
   // A page can come back paused at the loot screen, where no picks can land until Resume.
   if (status?.kind === 'paused')
@@ -334,7 +301,7 @@ function RunScreens(
       />
     );
   if (ui.phase === 'pick' && ui.offer.length > 0)
-    return <Perks host={props.host} run={run} ui={ui} />;
+    return <OfferPerks award={ticket} host={props.host} run={run} ui={ui} />;
   if (stage)
     return (
       <FuryResults
@@ -348,7 +315,12 @@ function RunScreens(
       />
     );
   if (ui.phase === 'dead') return null;
-  return <PauseKey match={props.match} state={state} />;
+  return (
+    <>
+      <PauseKey match={props.match} state={state} />
+      {ticket}
+    </>
+  );
 }
 
 /** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */

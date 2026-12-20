@@ -1,0 +1,260 @@
+.fury-lesson {
+  --rim: max(0.55rem, env(safe-area-inset-right), env(safe-area-inset-left));
+  --cap: max(0.65rem, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  width: min(calc(100vw - 2 * var(--rim)), 26rem);
+  max-width: none;
+  max-height: none;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+}
+.fury-lesson::backdrop {
+  background: transparent;
+}
+.fury-drill {
+  --reel-paper: #fff1cd;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'heading' 'picture' 'sales' 'notes' 'buttons';
+  justify-items: stretch;
+  align-items: center;
+  gap: clamp(0.34rem, 1.23vh, 0.96rem);
+  padding: clamp(0.6rem, 2.1vh, 1.4rem);
+  max-height: calc(100dvh - 2 * var(--cap));
+  overflow: hidden auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  border: 4px solid var(--ink);
+  border-radius: 1.47rem;
+  box-shadow:
+    0 5px 0 var(--ink),
+    0 0 0 110vmax #210c2a;
+  text-align: center;
+}
+
+.fury-drill header {
+  grid-area: heading;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  background:
+    repeating-linear-gradient(
+      -47deg,
+      #0234ae44 0 0.34em,
+      transparent 0.34em 1em
+    ),
+    linear-gradient(#6086ff, #154ac3);
+  border: 3px solid var(--ink);
+  border-radius: 1rem 1rem 0.4rem 0.4rem;
+  padding: 0.3em 0.48em;
+  color: white;
+  text-shadow: 0 0.09em 0 var(--ink);
+  text-align: left;
+  font-size: clamp(1rem, 4vw, 1.4rem);
+}
+
+.fury-drill .fury-shoe-seal {
+  flex: 0 0 auto;
+  width: 2.7em;
+  font-size: 1.11em;
+  transform: rotate(-9deg);
+}
+
+.fury-drill header p,
+.fury-drill h2 {
+  font: 400 1.48em/1 var(--display);
+  -webkit-text-stroke: 0.13em var(--ink);
+  paint-order: stroke fill;
+}
+
+.fury-drill header p {
+  color: #ffeb54;
+  font-size: 0.83em;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.19em;
+}
+
+.fury-drill .fury-power-reel {
+  grid-area: picture;
+}
+.fury-sales {
+  grid-area: sales;
+  text-wrap: balance;
+  font-size: clamp(0.88rem, 3.3vw, 1.09rem);
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.fury-sales strong {
+  display: inline-block;
+  font: 400 1.25em/1 var(--display);
+  margin-bottom: 0.26em;
+  color: #aa1341;
+}
+
+.fury-phrase {
+  grid-area: notes;
+  font-size: clamp(0.86rem, 3.26vw, 1.05rem);
+  font-weight: 900;
+  line-height: 1.18;
+}
+.fury-drill .fury-steps {
+  justify-content: center;
+  gap: clamp(1px, 0.58vw, 6px);
+  padding: 0 0 0.33rem;
+}
+.fury-drill .fury-steps li {
+  max-width: 4.3em;
+}
+.fury-drill .fury-receipt {
+  font: inherit;
+  line-height: inherit;
+  min-height: 0;
+  padding: 0.31em 0.19em;
+}
+
+.fury-bank-note {
+  margin-top: 0.51em;
+  font-weight: 1000;
+  color: #193a86;
+}
+
+.fury-rest-note {
+  margin-top: 0.16em;
+  font-size: 0.9em;
+}
+
+.fury-drill footer {
+  grid-area: buttons;
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  gap: 0.48rem;
+}
+
+.fury-drill footer button {
+  display: grid;
+  place-items: center;
+  font: 400 clamp(1.24rem, 5.4vw, 1.64rem)/1 var(--display);
+  min-height: 46px;
+  padding: 0.24em 0.28em 0.4em;
+  color: var(--ink);
+  cursor: pointer;
+  background: linear-gradient(#fff, #ffe0bb);
+  border: 3px solid var(--ink);
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 -0.22em #ac415940,
+    0 2px var(--ink);
+  touch-action: manipulation;
+}
+.fury-drill footer .fury-learn {
+  background: linear-gradient(#fff287, #ffc62f 75%);
+}
+.fury-drill footer button:active {
+  transform: translateY(2px);
+}
+.fury-lesson button:focus-visible {
+  outline: 3px solid #2c69ff;
+  outline-offset: 1px;
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 520px) {
+  .fury-lesson {
+    width: min(calc(100vw - 2 * var(--rim)), 49.5rem);
+  }
+  .fury-drill {
+    grid-template-areas: 'heading heading' 'picture notes' 'sales buttons';
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: clamp(0.7rem, 2.3vw, 1.4rem);
+    row-gap: clamp(0.56rem, 2.5vh, 1.4rem);
+  }
+  .fury-drill header {
+    min-height: 3.65em;
+  }
+  .fury-sales {
+    font-size: clamp(0.87rem, 1.95vw, 1.02rem);
+  }
+  .fury-phrase {
+    font-size: clamp(0.92rem, 2vw, 1.04rem);
+  }
+  .fury-drill .fury-steps {
+    gap: 2px;
+  }
+  .fury-drill .fury-steps b {
+    height: clamp(2.25rem, 5.8vw, 3rem);
+    font-size: clamp(0.92rem, 2.32vw, 1.41rem);
+  }
+  .fury-drill .fury-steps small {
+    font-size: 0.83rem;
+  }
+}
+@media (max-height: 600px) {
+  .fury-drill {
+    gap: 0.42rem;
+    padding: 0.54rem;
+  }
+  .fury-drill header {
+    font-size: 1rem;
+    min-height: 0;
+    padding: 0.2em 0.4em;
+  }
+  .fury-drill .fury-steps b {
+    height: 2.1rem;
+    font-size: 1rem;
+  }
+  .fury-phrase,
+  .fury-sales {
+    font-size: 0.86rem;
+  }
+  .fury-drill footer button {
+    font-size: 1.31rem;
+  }
+}
+@media (max-height: 388px) and (min-width: 520px) {
+  .fury-drill {
+    gap: 0.34rem 0.52rem;
+    padding: 0.42rem 0.62rem 0.58rem;
+  }
+  .fury-drill header {
+    font-size: 0.94rem;
+  }
+  .fury-drill .fury-shoe-seal {
+    width: 2.4em;
+  }
+  .fury-drill .fury-power-reel {
+    width: min(100%, calc((100dvh - 9.9rem) * 1.7777));
+  }
+  .fury-sales {
+    font-size: 0.79rem;
+  }
+  .fury-sales strong {
+    font-size: 1.15em;
+    margin-bottom: 0.1em;
+  }
+  .fury-bank-note {
+    margin-top: 0.32em;
+  }
+  .fury-drill .fury-steps b {
+    height: 1.95rem;
+  }
+  .fury-drill .fury-steps li {
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-height: 510px) and (max-width: 519px) {
+  .fury-drill {
+    gap: 0.28rem;
+  }
+  .fury-drill .fury-power-reel {
+    width: min(100%, max(11rem, calc((100dvh - 22rem) * 1.7777)));
+  }
+  .fury-bank-note {
+    margin-top: 0.25em;
+  }
+}

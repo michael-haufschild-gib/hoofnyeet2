@@ -1,7 +1,17 @@
+import type { Host, Run } from '../../../../packages/host/src/index';
+import { useCommand } from '../../../../packages/react/src/index';
+import { FURY_DEBUG, type FuryTypes, type FuryUi } from '../game';
+import { HeldFrames } from '../debug';
+import { rankVerdict } from '../content/quips';
 import { MenuButton } from './paper/button';
-import { type MouseEvent, useLayoutEffect, useRef } from 'react';
-import { type perkDef, perkName } from '../sim/gear/perks';
-import type { nextBribe } from '../sim/gear/loot';
+import {
+  type ReactNode,
+  type MouseEvent,
+  useLayoutEffect,
+  useRef,
+} from 'react';
+import { perkDef, perkName } from '../sim/gear/perks';
+import { nextBribe } from '../sim/gear/loot';
 import { gadgetPeriod } from '../sim/gear/gadgets';
 import { hireCrew } from '../sim/gear/crew';
 import {
@@ -21,6 +31,7 @@ import './paper/prizes.css';
 import './paper/tickets.css';
 
 interface PerksProps {
+  award?: ReactNode;
   offer: ReturnType<typeof perkDef>[];
   held: readonly PerkId[];
   nextStop: number;
@@ -159,20 +170,54 @@ function useTrayChoice({ onPick, onReroll, rerolls }: PerksProps) {
   };
 }
 
+function RewardHeader({
+  props,
+  arrival,
+}: {
+  props: PerksProps;
+  arrival: PerkId[];
+}) {
+  const { rank } = props;
+  const hire = hireCrew(arrival, props.nextStop);
+  return (
+    <header>
+      <Rosette rank={rank} />
+      {props.award ?? <h2>Loot the corpse</h2>}
+      <p id="fury-pick">
+        {hire ? (
+          <>
+            Pick any perk. <b>{perkName(hire, perkLevel(arrival, hire))}</b>{' '}
+            rides free.
+          </>
+        ) : props.award ? (
+          'Pick a perk. Keep it for this run.'
+        ) : (
+          'Pick one. Keep it for this run.'
+        )}
+      </p>
+    </header>
+  );
+}
+
+function useTrayFocus(closed: boolean) {
+  const counter = useRef<HTMLElement>(null);
+  // When the last bribe disables the focused button, Tab should start at the new cards.
+  useLayoutEffect(() => {
+    const tray = counter.current;
+    if (tray?.querySelector('.fury-unlock:focus')) return;
+    tray?.focus({ preventScroll: true });
+  }, [closed]);
+  return counter;
+}
+
 /** The reward for a dead boss: take one perk or pay to see others. */
 export function FuryPerks(props: PerksProps) {
   const { offer, held, rank, news } = props;
   const arrival = [...held];
-  const hire = hireCrew(arrival, props.nextStop);
   const sheet = usePromotionSheet(arrival.some(isGadget));
   const opening = rank?.level === 1 && props.rerolls === 0;
-  const counter = useRef<HTMLElement>(null);
   const choose = useTrayChoice(props);
-  // When the last bribe disables the focused button, Tab should start at the new cards.
-  const closed = bribeClosed(props.bribe, props.coins);
-  useLayoutEffect(() => {
-    counter.current?.focus({ preventScroll: true });
-  }, [closed]);
+  const counter = useTrayFocus(bribeClosed(props.bribe, props.coins));
   return (
     <section
       ref={counter}
@@ -184,20 +229,7 @@ export function FuryPerks(props: PerksProps) {
       aria-describedby="fury-pick"
     >
       <div className="fury-prizes">
-        <header>
-          <Rosette rank={rank} />
-          <h2>Loot the corpse</h2>
-          <p id="fury-pick">
-            {hire ? (
-              <>
-                Pick any perk. <b>{perkName(hire, perkLevel(arrival, hire))}</b>{' '}
-                rides free.
-              </>
-            ) : (
-              'Pick one. Keep it for this run.'
-            )}
-          </p>
-        </header>
+        <RewardHeader props={props} arrival={arrival} />
         <div className="fury-perk-row" data-opening={opening}>
           {offer.map((perk, index) => {
             const level = perkLevel(arrival, perk.id);
@@ -237,5 +269,46 @@ export function FuryPerks(props: PerksProps) {
         <FuryNews news={news} />
       </div>
     </section>
+  );
+}
+
+/** The perk screen of a run waiting at its pick. */
+export function OfferPerks({
+  award,
+  host,
+  run,
+  ui,
+}: {
+  host: Host;
+  run: Run<FuryTypes>;
+  ui: FuryUi;
+  award?: ReactNode;
+}) {
+  const send = useCommand(run);
+  function command(choice: FuryTypes['command']) {
+    send(choice);
+    const { frames } = host.platform;
+    if (FURY_DEBUG && frames instanceof HeldFrames) frames.settleChoice();
+  }
+  const { state, offer } = ui;
+  const rank = state.rank && {
+    level: state.stop + 1,
+    grade: state.rank,
+    verdict: rankVerdict(state, state.rank),
+  };
+  return (
+    <FuryPerks
+      award={award}
+      offer={offer.map(perkDef)}
+      held={state.perks}
+      nextStop={state.stop + 1}
+      onPick={(index) => command({ type: 'pick', index })}
+      rank={rank}
+      news={state.news}
+      coins={ui.coins}
+      bribe={nextBribe(state)}
+      rerolls={state.rerolls}
+      onReroll={() => command({ type: 'reroll' })}
+    />
   );
 }

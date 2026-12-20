@@ -28,6 +28,7 @@ interface GuideProps {
 
 interface BookProps extends GuideProps {
   earned: number;
+  rehearsalAt?: number;
   host: Host;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
@@ -302,6 +303,7 @@ function BookCard(props: CardProps) {
 /** The book and the ring keep one chosen routine, with no campaign progress to spend or bank. */
 export function FuryMoves({
   host,
+  rehearsalAt,
   earned,
   art,
   audio,
@@ -309,8 +311,8 @@ export function FuryMoves({
   beat,
   cover,
 }: BookProps) {
-  const [at, select] = useState(cover?.at ?? 0);
-  const [practice, enter] = useState(false);
+  const [at, select] = useState(rehearsalAt ?? cover?.at ?? 0);
+  const [practice, enter] = useState(rehearsalAt !== undefined);
   const [pictures] = useState(() => (art ? undefined : new PracticePictures()));
   useLayoutEffect(() => pictures?.watch(host), [pictures, host]);
   const [slow, setSlow] = useState(false);
@@ -332,7 +334,7 @@ export function FuryMoves({
         pictures={pictures}
         select={(to = at) => select(to)}
         lesson={lesson}
-        onBack={() => enter(false)}
+        onBack={rehearsalAt === undefined ? () => enter(false) : onBack}
       />
     );
   return (

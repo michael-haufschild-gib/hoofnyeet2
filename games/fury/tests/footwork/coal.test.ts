@@ -166,3 +166,30 @@ void test('a shallow practice crop keeps the chef and his fiery halo inside the 
     assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 152, node.label);
   }
 });
+
+void test('a surviving boss singes at the real impact without leaving a coal carcass, then the same seat can crumble', async (t) => {
+  const { art, show, draw, find, burning } = await barbecue(t);
+  const portrait = art.cutout('napalm', 4);
+  show.start(1);
+  show.hit(88, 229, 105, undefined);
+  show.hit(257, 223, 63, portrait);
+  draw(IGNITE);
+  const [glance, corpse] = burning();
+  if (!glance || !corpse) assert.fail('Expected both real impacts');
+  assert.equal(find('cracked coal', glance).visible, false);
+  assert.equal(find('inferno', glance).visible, true);
+  assert.equal(find('cracked coal', corpse).visible, true);
+  draw(IGNITE + 0.12);
+  assert.deepEqual([glance.x, glance.y], [88, 229]);
+  assert.equal(find('magma seams', glance).visible, true);
+  draw(IGNITE + 0.32);
+  assert.equal(glance.visible, false);
+  assert.equal(corpse.visible, true);
+  show.start(-1);
+  show.hit(88, 229, 105, portrait);
+  draw(IGNITE + 0.68);
+  assert.equal(burning()[0], glance);
+  assert.equal(find('cracked coal', glance).visible, true);
+  assert.equal(find('magma seams', glance).visible, true);
+  assert.equal(find('inferno', glance).visible, false);
+});

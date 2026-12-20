@@ -26,21 +26,24 @@ class Guest extends Sprite {
   private place = 0;
   private registered = false;
 
-  constructor(sheep: Texture) {
+  private readonly spark: Texture;
+
+  constructor(sheep: Texture, spark: Texture) {
     super({ texture: sheep, label: 'launched guest', visible: false });
     this.anchor.set(0.5);
+    this.spark = spark;
   }
 
   enrol(
     x: number,
     y: number,
     tall: number,
-    texture: Texture,
+    texture: Texture | undefined,
     tick: number,
     lane: number,
     place: number,
   ) {
-    this.texture = texture;
+    this.texture = texture && texture.width > 1 ? texture : this.spark;
     this.at = tick * STEP;
     this.anchorX = x;
     this.anchorY = y;
@@ -128,9 +131,23 @@ class Guest extends Sprite {
     this.rotation = dir * (meteor ? 8.6 : -6.8) * u;
   }
 
+  /** A survivor still recoils on stage. Leave one short glint at contact. @hot */
+  private glance(f: FinaleFrame, age: number) {
+    this.visible = age >= 0 && age < 0.18;
+    if (!this.visible) return;
+    const u = age / 0.18;
+    const size = Math.max(36, Math.min(74, this.tall * 0.48));
+    const scale = size / Math.max(1, this.texture.height);
+    this.position.set(this.anchorX * f.w, this.anchorY * f.h);
+    this.scale.set(scale * (0.61 + 0.78 * ease.outQuad(u)), scale * (1.24 - u));
+    this.rotation = Math.sign(this.anchorX) * (0.32 - 0.65 * u);
+    this.alpha = 1 - ease.inQuad(u);
+  }
+
   /** Each captured portrait begins at its actual centre, including on the first mirrored frame. @hot */
   act(code: FootCode, f: FinaleFrame, practice: boolean, role: EndAct) {
     const t = f.age - this.at;
+    if (this.texture === this.spark) return this.glance(f, t);
     const zip = code === 'LRXRR.RX';
     const duration = zip
       ? 0.305 + 0.025 * (this.place % 5)
@@ -165,8 +182,9 @@ export class FinaleCast {
 
   constructor(art: FuryArt) {
     this.sheep = art.actor('sheep');
+    const spark = art.cutout('bunker', 3);
     this.seats = Array.from({ length: 16 }, () =>
-      this.view.addChild(new Guest(this.sheep)),
+      this.view.addChild(new Guest(this.sheep, spark)),
     );
   }
 
@@ -205,8 +223,7 @@ export class FinaleCast {
     if (this.practice) this.clear();
     const seat = this.seats[this.count];
     if (!seat) return;
-    const picture = texture && texture.width > 1 ? texture : this.sheep;
-    seat.enrol(x, y, tall, picture, tick, 0, this.count + strike);
+    seat.enrol(x, y, tall, texture, tick, 0, this.count + strike);
     this.count++;
   }
 

@@ -6,7 +6,7 @@ import type { FootCode } from '../../src/sim/types/footwork';
 import { EndShow } from '../../src/view/footwork/end/show';
 import { actorPath } from '../../src/view/players/program';
 import type { paintGrid } from '../../src/view/scenery/paint-grid';
-import { theatre } from '../support/theatre';
+import { isPaintedSprite, theatre } from '../support/theatre';
 
 const STUNTS = [
   'LRXRR.LL',
@@ -21,6 +21,7 @@ async function rig(t: TestContext) {
   await Promise.all(
     [
       '/arcade/cast/stunt-end.webp',
+      '/arcade/cast/bunker.webp',
       actorPath('sheep'),
       '/art/carnage/brain.webp',
       '/art/carnage/heart.webp',
@@ -194,4 +195,40 @@ void test('stopping Factory Reset releases live portraits and reuses the hidden 
   assert.equal(draw(0.55), true);
   assert.equal(find('inside reality'), seam);
   assert.equal(bodies().length, 0);
+});
+
+void test('Factory Reset leaves a surviving boss at the strike while a real casualty winds into the seam', async (t) => {
+  const { art, show, draw, bodies } = await rig(t);
+  const hit = when('LRXRR.RX', 0);
+  const portrait = art.common('sprites/eye');
+  const face = (i: number) => {
+    const part = bodies()[i];
+    if (!isPaintedSprite(part)) assert.fail('Missing contact');
+    return part;
+  };
+  for (const side of [-1, 1] as const) {
+    show.start('LRXRR.RX', side);
+    show.hit(112, 217, 131, undefined, 0);
+    show.hit(261, 249, 47, portrait, 0);
+    draw(hit - STEP);
+    assert.equal(bodies().length, 0);
+    draw(hit);
+    const glint = face(0);
+    assert.equal(glint.texture, art.cutout('bunker', 3));
+    assert.equal(face(1).texture, portrait);
+    const at = glint.getGlobalPosition();
+    assert.ok(Math.hypot(at.x - 112, at.y - 217) < 0.001);
+    draw(hit + 0.12);
+    assert.deepEqual(glint.getGlobalPosition(), at);
+    assert.ok(face(1).getGlobalPosition().x < 244);
+    show.draw(hit + 0.12, 640, 682);
+    const twice = glint.getGlobalPosition();
+    assert.ok(Math.hypot(twice.x - 224, twice.y - 434) < 0.001);
+    draw(hit + 0.22);
+    assert.equal(glint.visible, false);
+    assert.equal(face(0).texture, portrait);
+    show.start('LRXRR.RX', side, true);
+    draw(hit);
+    assert.equal(face(0).texture, art.actor('sheep'));
+  }
 });

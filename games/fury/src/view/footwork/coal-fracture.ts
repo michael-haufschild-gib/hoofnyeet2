@@ -1,4 +1,4 @@
-import { Container, Graphics, MeshSimple, Sprite, type Texture } from 'pixi.js';
+import { Container, Graphics, MeshSimple, Sprite, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
@@ -136,7 +136,8 @@ export class CoalBody extends Container {
     this.anchorY = y;
     this.tall = tall;
     this.measured = false;
-    const texture = image && image.width > 1 ? image : this.spare;
+    const texture = image && image.width > 1 ? image : Texture.EMPTY;
+    this.skin.visible = texture !== Texture.EMPTY;
     this.rim.texture = this.skin.texture = texture;
     this.rim.setSize(108, 108);
   }
@@ -178,8 +179,27 @@ export class CoalBody extends Container {
     this.skin.geometry.getBuffer('aPosition').update();
   }
 
+  /** A glancing flame licks the strike, leaving the live fighter to recoil. @hot */
+  private singe(x: number, y: number, tall: number, age: number) {
+    this.visible = age >= 0 && age < 0.24;
+    if (!this.visible) return;
+    const u = age / 0.24;
+    this.position.set(x, y);
+    this.scale.set(Math.min(0.64, tall / 143));
+    this.rotation = 0;
+    this.alpha = 1 - ease.inQuad(u);
+    this.rim.visible = false;
+    this.flame.visible = this.cracks.visible = true;
+    this.flame.scale.x = this.tilt * (0.75 + 0.26 * u);
+    this.flame.height = 91 + 64 * ease.outQuad(u);
+    this.flame.rotation = this.tilt * (0.28 * u - 0.12);
+    this.flame.alpha = this.cracks.alpha = 1;
+    this.cracks.scale.set(0.71 + 0.56 * u);
+  }
+
   /** The recoil settles long before the crumble. A hitch can land directly on either pose. @hot */
   perform(x: number, y: number, tall: number, age: number, height: number) {
+    if (!this.skin.visible) return this.singe(x, y, tall, age);
     const fall = age - this.delay;
     const u = ease.linear(age / 0.42);
     const hop = 4 * u * (1 - u);

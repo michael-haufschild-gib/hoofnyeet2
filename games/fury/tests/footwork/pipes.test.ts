@@ -14,7 +14,10 @@ const MENU = [
 ] as const;
 
 function washroom(t: TestContext) {
-  return impactStage(t, PipesShow, ['/arcade/cast/stunt-pipes.webp']);
+  return impactStage(t, PipesShow, [
+    '/arcade/cast/stunt-pipes.webp',
+    '/arcade/cast/bunker.webp',
+  ]);
 }
 
 void test('each porcelain strike carries its live portrait from the projected impact on either opening', async (t) => {
@@ -216,4 +219,19 @@ void test('the septic grin opens at the middle while the outside lip stays pinne
     [jaw.x, jaw.y, jaw.rotation, p[5]],
     [lipX, lipY, tilt, outline],
   );
+});
+
+void test('the bidet strips one fallen escort and leaves both surviving bosses in the fight', async (t) => {
+  const { show, draw, bodies, art } = await washroom(t);
+  const code = 'LRLLX.LLR';
+  show.start(code, 1);
+  show.hit(216, 217, 93, undefined, 0);
+  draw(strikeMoment(code, 0) + 0.164);
+  assert.equal(bodies('rinsed guest').length, 0);
+  show.hit(79, 198, 127, undefined, 1);
+  draw(strikeMoment(code, 1) + 0.164);
+  assert.equal(bodies('rinsed guest').length, 0);
+  show.hit(101, 237, 54, art.actor('sheep'), 2);
+  draw(strikeMoment(code, 2) + 0.164);
+  assert.equal(bodies('rinsed guest').length, 1);
 });

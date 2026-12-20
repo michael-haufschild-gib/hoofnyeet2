@@ -4,6 +4,7 @@ import { STEP } from '../../sim/tuning';
 import type { Demolition } from '../../sim/types/demolition';
 import type { FuryEvent } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { ShuttleBay } from './cargo';
 import { ScrapClang } from './clang';
 import { ToyRescue } from './evacuation';
 import { LooseFittings } from './fittings';
@@ -25,7 +26,11 @@ export class ScrapTarget {
   private readonly seats;
   private readonly payoff;
 
-  constructor(art: Pick<FuryArt, 'scrap'>, round: Readonly<Demolition>) {
+  constructor(
+    art: Pick<FuryArt, 'scrap'>,
+    round: Readonly<Demolition>,
+    reduced = false,
+  ) {
     const { target, lap } = round;
     const sheet = [
       art.scrap(target, 0),
@@ -42,8 +47,12 @@ export class ScrapTarget {
     this.fittings = new LooseFittings(target, cell, lap, this.body);
     this.spray = new ScrapShower(cell, target, lap);
     this.seats = target === 'orphanage' ? new ToyRescue(cell, lap) : null;
+    const bay =
+      target === 'challenger'
+        ? new ShuttleBay(cell, this.body, round, reduced)
+        : null;
     this.payoff =
-      target === 'orphanage' ? null : new LastLaugh(target, cell, lap);
+      target === 'orphanage' ? null : new LastLaugh(target, cell, lap, bay);
     this.view.addChild(
       this.body.shadow,
       this.body.view,

@@ -3,6 +3,7 @@ import { ease } from '../../../../../packages/core/src/index';
 import type { DemolitionTarget } from '../../sim/types/demolition';
 import type { Side } from '../../sim/types/types';
 import { pictureOf } from '../gear/acts';
+import type { ShuttleBay } from './cargo';
 import { scrapJoint, type ScrapCell } from './panels';
 
 type Star = Exclude<DemolitionTarget, 'orphanage'>;
@@ -135,10 +136,12 @@ export class LastLaugh {
   private at = -1;
   private side: Side = 1;
   private readonly lap;
+  private readonly bay;
 
-  constructor(id: Star, cell: ScrapCell, lap: number) {
+  constructor(id: Star, cell: ScrapCell, lap: number, bay: ShuttleBay | null) {
     this.id = id;
     this.lap = lap;
+    this.bay = bay;
     this.actor.label = FINALE[id][0];
     this.joints = jointFigure(this.actor, id, cell);
     this.rainbow = id === 'box' ? pictureOf(cell(5), 94) : null;
@@ -146,18 +149,23 @@ export class LastLaugh {
       this.rainbow.label = 'battered rainbow';
       this.view.addChild(this.rainbow);
     }
-    this.actor.visible = false;
-    this.view.addChild(this.actor);
+    this.actor.visible = bay !== null;
+    (bay?.seat ?? this.view).addChild(this.actor);
   }
 
   release(time: number, side: Side) {
     this.at = time;
     this.side = side;
+    if (this.bay) {
+      this.bay.view.visible = false;
+      this.view.addChild(this.actor);
+    }
   }
 
   pose(time: number) {
     const age = time - this.at;
     this.view.visible = this.at >= 0;
+    if (!this.view.visible && this.bay) this.flap(this.bay.pose(time));
     if (!this.view.visible) return;
     const actor = this.actor;
     actor.visible = true;
@@ -183,6 +191,12 @@ export class LastLaugh {
     }
   }
 
+  private flap(effort: number) {
+    if (!this.joints) return;
+    this.joints[0].rotation = 0.21 * effort;
+    this.joints[1].rotation = -0.25 * effort;
+  }
+
   private animate(t: number, drift: number) {
     if (!this.joints) return;
     const [left, right] = this.joints;
@@ -201,9 +215,7 @@ export class LastLaugh {
       actor.y += 29 * ease.outQuad(t / 0.6) - Math.abs(stride) * 7;
     } else {
       const space = this.id === 'moon';
-      const flap = Math.sin((space ? 19 : 26) * t);
-      left.rotation = 0.21 * flap;
-      right.rotation = -0.25 * flap;
+      this.flap(Math.sin((space ? 19 : 26) * t));
       actor.y = -121 - 67 * ease.outCubic(t / 0.48) + 11 * drift;
       actor.x = -this.side * 101 * ease.outQuad(t / 1.75);
       actor.rotation = space ? t * 2.48 : 0.14 * drift;

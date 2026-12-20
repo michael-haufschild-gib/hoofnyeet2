@@ -70,7 +70,7 @@ export class ScrapStage {
     this.cues = cues;
     const backdrop = venuePainting(venueAt(s.route, s.stop - 1));
     this.floor = new ScrapFloor(art.get(backdrop));
-    this.target = new ScrapTarget(art, round);
+    this.target = new ScrapTarget(art, round, this.motion === 'reduced');
     this.board = new ScrapBoard(round, previous, art);
     this.salute = new ScrapSalute(art, round.target);
     this.buck = new ScrapBuck(art, pony.rig);

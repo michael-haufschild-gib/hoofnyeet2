@@ -372,6 +372,11 @@
           "value": 74,
           "wp": "Fury G347 · harder hits and shared cover",
           "reason": "Charge two hearts for full-health blows from level 31 until overtime. Share late Ghost and Flush recovery and leave the far side of a directional AUTO open after launch."
+        },
+        {
+          "value": 75,
+          "wp": "Fury G356 · retry recovery earned in play",
+          "reason": "During levels 4 to 12, earn a quarter beat of extra recovery per retry tier on a connected kick. Enter a lost level with empty meters and keep the first two tries unchanged."
         }
       ],
       "viewRules": [

@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 82,
+    "rules": 83,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 82,
-      "from": 81,
-      "reason": "Unlock one POWER move at level 20 and one every two to five levels after that on a separate seeded stream. Keep early controls simple, reject locked performances without spending banked SPECIAL and let the crowd remember only a share of the earned book. Retain both the locked level-two mercenary attempt and an earned Boot with a live repeat at level 49.",
+      "rules": 83,
+      "from": 82,
+      "reason": "Charge one SPECIAL in 5 landed kicks, then 10, 15, 20, 25, 30, 40 and 50 at levels 10, 20, 30, 40, 50, 100 and 200. Keep a loaded move at price changes and on Continue, carry actual partial kicks, and still clear on death.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 81,
+        "baselineRules": 82,
         "rows": 72,
         "outside": []
       }
@@ -59,7 +59,7 @@
     [960, "8fc080146c6ffcfc", "42f0a9590aa13a58"],
     [1080, "11c38a237026fa52", "46987eaca71d89dc"],
     [1200, "ea587e79d2743668", "e6d197b246359884"],
-    [1320, "19c59620b714285c", "bb69ff625cf7c790"],
+    [1320, "19c59620b714285c", "c1a920c4e9ede98c"],
     [1440, "088df4aa41244860", "9d89485f26a51e4c"],
     [1560, "1f89a95a8c837fe0", "027bdee3205c67d0"],
     [1680, "ba2d2a29983f8288", "03435257bd5ac36c"],

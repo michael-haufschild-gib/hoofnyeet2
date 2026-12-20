@@ -19,7 +19,7 @@ import { defaultFurySave, type FurySave } from '../../src/save/save';
 import { furySim } from '../../src/sim/def';
 import { specialCharge } from '../../src/sim/combat/charge';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { practiceKey } from '../../src/ui/moves/rehearsal';
 import { lessonWave, marchingSheep } from '../combat/entrants';
 
@@ -144,7 +144,7 @@ function overlap(first: 'KeyW' | 'KeyE', split: boolean, guard: boolean) {
   }
   for (let i = 0; i < (guard ? 122 : 3); i++) play();
   assert.equal(state.tally.lastSpecial, undefined);
-  assert.equal(specialCharge(state), SPECIAL_COST);
+  assert.equal(specialCharge(state), specialCost(state.stop));
   return state.meter.special?.gold;
 }
 

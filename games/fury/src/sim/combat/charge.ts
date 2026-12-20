@@ -3,7 +3,7 @@ import {
   SPECIAL_POOL,
   regularSpecials,
   ORBITAL_STOP,
-  SPECIAL_COST,
+  specialCost,
   type SpecialId,
 } from '../types/special';
 import type { FuryState, Note } from '../types/types';
@@ -26,7 +26,7 @@ function freshKicks(s: FuryState) {
 
 /** The last second of cover can still spend the original charge. New kicks count separately. */
 export function specialCharge(s: FuryState) {
-  return Math.min(SPECIAL_COST, freshKicks(s));
+  return Math.min(specialCost(s.stop), freshKicks(s));
 }
 
 function hostile(e: Note) {
@@ -86,7 +86,7 @@ export function specialReady(s: FuryState) {
   return (
     !s.meter.special &&
     s.meter.refund !== 'banked' &&
-    specialCharge(s) === SPECIAL_COST &&
+    specialCharge(s) === specialCost(s.stop) &&
     oppositionLeft(s)
   );
 }
@@ -95,7 +95,7 @@ export function specialReady(s: FuryState) {
 export function creditSpecial(s: FuryState) {
   const returned = s.meter.refund === 'banked';
   if (s.meter.refund) delete s.meter.refund;
-  if (!s.meter.special && (returned || freshKicks(s) === SPECIAL_COST))
+  if (!s.meter.special && (returned || freshKicks(s) === specialCost(s.stop)))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 

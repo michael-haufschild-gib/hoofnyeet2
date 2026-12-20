@@ -7,7 +7,7 @@ import { kickable } from '../../src/sim/combat/kick';
 import { bossAmmo, bossAt, plusOneAt } from '../../src/sim/content/realms';
 import { tapFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import type {
   Enemy,
   FuryState,
@@ -67,7 +67,7 @@ void test('a special pressed after lethal hits on both barrels stays banked even
     if (host.path.type !== 'arc') assert.fail('opening leap');
     const ready = host.path.at + host.path.span * 0.72;
     while (s.time < ready) stepOnce(s);
-    s.tally.hits = SPECIAL_COST;
+    s.tally.hits = specialCost(s.stop);
     pressAuto(s, host.side);
     assert.equal(s.phase, 'boss');
     assert.equal(s.enemies.filter((e) => e.kind === 'boss').length, 2);
@@ -82,21 +82,21 @@ void test('a special pressed after lethal hits on both barrels stays banked even
     assert.equal(s.tally.lastSpecial, undefined);
     for (let i = 0; i < 145; i++) stepOnce(s);
     assert.equal(s.phase, 'clear');
-    assert.equal(s.tally.hits, SPECIAL_COST);
+    assert.equal(s.tally.hits, specialCost(s.stop));
   }
 });
 
 void test('a singed partner or a Sun that will survive its own blast keeps a real special available', () => {
   const duet = bossBout(55);
-  duet.s.tally.hits = SPECIAL_COST;
+  duet.s.tally.hits = specialCost(duet.s.stop);
   pressAuto(duet.s, duet.host.side);
   assert.equal(specialReady(duet.s), true);
   const solo = bossBout(23);
-  solo.s.tally.hits = SPECIAL_COST;
+  solo.s.tally.hits = specialCost(solo.s.stop);
   wound(solo.s, solo.host, solo.host.hp, 'super', 'perfect');
   assert.equal(specialReady(solo.s), true);
   const unprotected = bossBout(23);
-  unprotected.s.tally.hits = SPECIAL_COST;
+  unprotected.s.tally.hits = specialCost(unprotected.s.stop);
   wound(
     unprotected.s,
     unprotected.host,

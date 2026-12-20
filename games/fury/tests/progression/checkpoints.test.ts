@@ -223,11 +223,11 @@ void test('a migrated fifth level keeps the original gold and Rage until a loss,
   const seed = entry.seed;
   const s = createFury({ seed, resume: entry });
   assert.equal(s.meter.rage, 0.9643999999999993);
-  assert.equal(specialCharge(s), 20);
+  assert.equal(specialCharge(s), 5);
   assert.equal(s.tally.score, 230270);
   const restarted = createFury({ seed, resume: s.checkpoint });
   assert.deepEqual(restarted.checkpoint, entry);
-  assert.equal(specialCharge(restarted), 20);
+  assert.equal(specialCharge(restarted), 5);
   standStill(s);
   assert.equal(s.phase, 'dead');
   const moved = { ...save, run: { ...entry, rage: 0.37 } };
@@ -255,7 +255,7 @@ void test('a migrated fifth level keeps the original gold and Rage until a loss,
   assert.equal(second.run?.tally.forfeitedAt, 65);
 });
 
-void test('after a death the next twenty new connections survive travel and pay once without counting an old kick', () => {
+void test('after a death the next five new connections survive travel and pay once without counting an old kick', () => {
   const { entry } = fifthV13();
   const seed = entry.seed;
   const resume = {
@@ -275,7 +275,7 @@ void test('after a death the next twenty new connections survive travel and pay 
   assert.deepEqual(retried.tally.lastSpecial, resume.tally.lastSpecial);
   assert.equal(retried.meter.armed, true);
   assert.equal(retried.meter.weapon, 'chipper');
-  retried.tally.hits += 13;
+  retried.tally.hits += 3;
   retried.meter.rage = 0.4;
   const run = checkpointOf(retried, 'next');
   const save = encodeSave(FURY_SAVE, { ...defaultFurySave(), run });
@@ -283,17 +283,17 @@ void test('after a death the next twenty new connections survive travel and pay 
   assert.deepEqual(carry, run);
   const next = createFury({ seed, resume: carry });
   assert.equal(next.meter.rage, 0.4);
-  assert.equal(specialCharge(next), 13);
-  next.tally.hits += 6;
-  assert.equal(specialCharge(next), 19);
+  assert.equal(specialCharge(next), 3);
   next.tally.hits += 1;
-  assert.equal(specialCharge(next), 20);
+  assert.equal(specialCharge(next), 4);
+  next.tally.hits += 1;
+  assert.equal(specialCharge(next), 5);
   assert.equal(redeemSpecial(next, next.tally.hits), true);
   assert.equal(redeemSpecial(next, next.tally.hits), false);
-  assert.deepEqual(next.tally.lastSpecial, { uses: 5, atHit: 85 });
+  assert.deepEqual(next.tally.lastSpecial, { uses: 5, atHit: 70 });
   assert.equal(next.tally.forfeitedAt, undefined);
   assert.equal(specialCharge(next), 0);
-  assert.equal(specialCharge(retried), 13);
+  assert.equal(specialCharge(retried), 3);
 });
 
 void test('a failed crossing to the laser never wastes its debut on a forfeited bank', () => {
@@ -342,7 +342,7 @@ void test('forged or obsolete forfeitures never conceal the charge after a paid 
       lastSpecial: { uses: 1, atHit: 10 },
     };
     const resume = parseFurySave(
-      JSON.stringify({ run: { tally, stop: 4 } }),
+      JSON.stringify({ run: { tally, stop: 10 } }),
     ).run;
     const s = createFury({ seed: 11, resume });
     assert.equal(s.tally.forfeitedAt, undefined);

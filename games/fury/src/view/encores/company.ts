@@ -9,7 +9,7 @@ import {
 import { GAVEL, NAPALM } from '../../sim/combat/special';
 import {
   FORECAST,
-  SPECIAL_COST,
+  specialCost,
   isEncore,
   type EncoreId,
   type SpecialAttack,
@@ -116,7 +116,7 @@ export class Company {
     const uses = s.tally.lastSpecial?.uses ?? 0;
     if (
       this.preparedUses === uses ||
-      specialCharge(s) < SPECIAL_COST - 2 ||
+      specialCharge(s) < specialCost(s.stop) - 2 ||
       !oppositionLeft(s)
     )
       return;

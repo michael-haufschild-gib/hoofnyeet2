@@ -4,7 +4,7 @@ import { scuff } from '../../src/sim/combat/carry';
 import { kickable } from '../../src/sim/combat/kick';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { STEP, STRIKE } from '../../src/sim/tuning';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import type { Enemy, FuryState, Side } from '../../src/sim/types/types';
 import { marchingSheep } from './entrants';
 import { venueTick, stageWave, venueEvents } from './venue-run';
@@ -285,15 +285,18 @@ void test('a real PERFECT return in the same cleave beats Bellows and never doub
 
 void test('a charged move killing the whole cast grants no launches, cords, extra change or gusts', () => {
   const s = stageWave(16);
-  s.tally.hits = SPECIAL_COST;
+  s.tally.hits = specialCost(s.stop);
   mints(s, 110);
   local(s, 92, 'bellows', 'gloveYeti');
   local(s, 100, 'bearer', 'pallboar');
   local(s, 103, 'spring', 'graveMole');
   const out = venueTick(s, 'S');
   assert.equal(s.tally.kills, 5);
-  assert.equal(s.tally.hits, SPECIAL_COST);
-  assert.deepEqual(s.tally.lastSpecial, { atHit: SPECIAL_COST, uses: 1 });
+  assert.equal(s.tally.hits, specialCost(s.stop));
+  assert.deepEqual(s.tally.lastSpecial, {
+    atHit: specialCost(s.stop),
+    uses: 1,
+  });
   assert.deepEqual(
     out.filter((ev) => ev.type === 'kill').map((ev) => ev.cause),
     Array.from({ length: 5 }, () => 'special'),

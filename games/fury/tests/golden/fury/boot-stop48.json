@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 82,
+    "rules": 83,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,20 +82,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 82,
-      "from": 81,
-      "reason": "Unlock one POWER move at level 20 and one every two to five levels after that on a separate seeded stream. Keep early controls simple, reject locked performances without spending banked SPECIAL and let the crowd remember only a share of the earned book. Retain both the locked level-two mercenary attempt and an earned Boot with a live repeat at level 49.",
-      "summary": {
-        "coins": [null, 13159],
-        "deaths": [null, 0],
-        "end": [null, 4328],
-        "levelSeconds": [null, [30.816666666666666]],
-        "score": [null, 10538890],
-        "stops": [null, 1]
-      },
+      "rules": 83,
+      "from": 82,
+      "reason": "Charge one SPECIAL in 5 landed kicks, then 10, 15, 20, 25, 30, 40 and 50 at levels 10, 20, 30, 40, 50, 100 and 200. Keep a loaded move at price changes and on Continue, carry actual partial kicks, and still clear on death.",
+      "summary": { "score": [10538890, 10539420] },
       "balance": {
         "seeds": 200,
-        "baselineRules": 81,
+        "baselineRules": 82,
         "rows": 72,
         "outside": []
       }
@@ -104,7 +97,7 @@
   "bot": { "name": "boot", "until": 49 },
   "summary": {
     "stops": 1,
-    "score": 10538890,
+    "score": 10539420,
     "deaths": 0,
     "coins": 13159,
     "end": 4328,
@@ -161,13 +154,13 @@
     [2801, "L"],
     [2867, "R"],
     [3019, "L"],
-    [3133, "S"],
-    [3338, "L"],
-    [3374, "R"],
+    [3290, "L"],
+    [3329, "R"],
     [3481, "L"],
     [3483, "R"],
     [3591, "R"],
     [3660, "R"],
+    [3661, "S"],
     [3662, "L"],
     [3698, "L"],
     [4113, { "pick": 0 }]
@@ -200,16 +193,16 @@
     [2760, "13f4da19f27a308c", "bd1150bf93022946"],
     [2880, "60f836ba27bbd950", "466025e2b3c2db1c"],
     [3000, "7ce90261ebe3ca5a", "82873546470701fc"],
-    [3120, "7f207f2cc9bb3adc", "275876c66854ca18"],
-    [3240, "f310ab9b0a905354", "f7981312209849fc"],
-    [3360, "652768e011e4200c", "eeaa2f83beb30cda"],
-    [3480, "9883a2e50aedfa52", "39e1b099cc150e98"],
-    [3600, "fdaa8fef31d1b272", "18aadb940ca8ab7c"],
-    [3720, "60ecd0ed3a584a36", "13065052bc799598"],
-    [3840, "ffb0a50811e648b4", "e90fa9b6c3134958"],
-    [3960, "2bcc49dc1406f3fc", "741638a5c04d5548"],
-    [4080, "26d609c9bea7edf2", "741638a5c04d5548"],
-    [4200, "38c4897cd3870a7c", "c9b4aa7fde718bf4"],
-    [4320, "2e6cc206cbb8d974", "741638a5c04d5548"]
+    [3120, "7f207f2cc9bb3adc", "797d51e709f52088"],
+    [3240, "625671b9ac85f2cc", "552a7abddc9d276e"],
+    [3360, "83af2a116dbbac30", "0c294b70f783cf7c"],
+    [3480, "e328d9ad2bc9660c", "ac8c5d6c9fe7ad1c"],
+    [3600, "bb0e1e00e38bbe5c", "4f69e2e9e7c841f2"],
+    [3720, "2d68503d44c433c4", "8c9858785a56641c"],
+    [3840, "c521f0da8eb9619c", "e90fa9b6c3134958"],
+    [3960, "b1b3d50ade4c0f48", "741638a5c04d5548"],
+    [4080, "389f595f4fdcaaea", "741638a5c04d5548"],
+    [4200, "57d867ceda6cf3f8", "c9b4aa7fde718bf4"],
+    [4320, "9ae5754271d739d8", "741638a5c04d5548"]
   ]
 }

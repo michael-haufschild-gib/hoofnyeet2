@@ -1,7 +1,7 @@
 import type { SuperId } from './auto';
 import type { CommandRest, FootCode } from './footwork';
 import type { PerkId } from './perk-ids';
-import { ORBITAL_STOP, type SpecialId } from './special';
+import { ORBITAL_STOP, specialCost, type SpecialId } from './special';
 
 /** Run totals shown on the results card. */
 export interface Tally {
@@ -13,7 +13,7 @@ export interface Tally {
   kills: number;
   perfects: number;
   hits: number;
-  /** One-time credit for teeth earned before the twenty-kick price. */
+  /** One-use credit for old save teeth or an earned bank at a lower price. */
   carriedKicks?: number;
   /** Last real kick in a bank lost on death, until the next paid SPECIAL. */
   forfeitedAt?: number;
@@ -70,6 +70,15 @@ export function pityFor(tries: number, cap = 3) {
 /** Earned since the last payment or loss, without counting a migration credit. */
 export function unspentKicks(tally: Tally) {
   return tally.hits - (tally.forfeitedAt ?? tally.lastSpecial?.atHit ?? 0);
+}
+
+/** The price may rise on the bus. A ready move stays ready without inflating the hit tally. */
+export function protectSpecial(tally: Tally, previous: number, stop: number) {
+  const price = specialCost(stop);
+  if (price <= previous) return;
+  const unpaid = unspentKicks(tally);
+  const bank = unpaid + (tally.carriedKicks ?? 0);
+  if (bank >= previous && bank < price) tally.carriedKicks = price - unpaid;
 }
 
 /** Keep the entry receipt intact until the save conflict check has seen it. */

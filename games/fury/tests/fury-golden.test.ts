@@ -62,7 +62,14 @@ void test('the mercenary stays locked in level two while the late Boot fires onc
       if (event.type !== 'special' || event.stage !== 'fire') return [];
       return [event.footwork?.code ?? event.id];
     });
-  assert.deepEqual(performances('special-777'), ['dung', 'dung']);
+  assert.deepEqual(performances('special-777'), [
+    'dung',
+    'quake',
+    'copter',
+    'trojan',
+    'quake',
+    'napalm',
+  ]);
   assert.deepEqual(performances('boot-stop48'), [
     'LLRR.LLR',
     'switch LLRR.LLR',

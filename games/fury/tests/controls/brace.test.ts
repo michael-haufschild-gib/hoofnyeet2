@@ -109,6 +109,7 @@ void test('WAIT clears for a fresh helmet on the first press that will reach its
 void test('the two-tap cue returns before a tap loses Dung Fu coverage against a helmet', async (t) => {
   const { s, clangTarget } = await lane(t, chargedWave(1));
   s.stop = 29;
+  s.tally.hits = 25;
   const tin = marchingSheep(s, 1.04, 1);
   tin.hard = true;
   tin.hp = tin.maxHp = 3;

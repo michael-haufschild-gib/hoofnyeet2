@@ -1,6 +1,6 @@
 /** Announcer copy. Nothing here affects play. */
 
-import { SPECIAL_COST } from '../sim/types/special';
+import { specialCost } from '../sim/types/special';
 import type { Cause, FuryState, Rank } from '../sim/types/types';
 
 const VERDICTS: Record<Rank, string> = {
@@ -114,8 +114,9 @@ const TIPS = [
   'They cannot hurt you if they are paste.',
   'The VIP is not your enemy. The VIP has a lawyer.',
   'The crowd paid to be here. No refunds.',
-  'Land ' +
-    SPECIAL_COST +
+  (stop: number) =>
+    'Land ' +
+    specialCost(stop) +
     ' kicks to charge SPECIAL. Miss the whole herd? Keep the charge.',
   'AUTO full? Kick toward some poor bastard. No extra button.',
   'The pause menu is the only safe place.',
@@ -125,8 +126,9 @@ const TIPS = [
 ];
 
 /** Advice for the pause menu, some of it useful. */
-export function pauseTip(n: number) {
-  return TIPS[Math.abs(Math.floor(n)) % TIPS.length] ?? '';
+export function pauseTip(n: number, stop = 0) {
+  const tip = TIPS[Math.abs(Math.floor(n)) % TIPS.length];
+  return typeof tip === 'function' ? tip(stop) : (tip ?? '');
 }
 
 function opener(s: FuryState) {
@@ -163,7 +165,7 @@ export function coronersNote(s: FuryState) {
     return 'A boss is the same job, only bigger: kick what reaches the glowing spot.';
   if (perfects * 2 < kicks)
     return 'Kick a touch later. A PERFECT kick bowls bastards into their mates.';
-  return pauseTip(s.tally.deaths + s.stop);
+  return pauseTip(s.tally.deaths + s.stop, s.stop);
 }
 
 /** What somebody gets out before they leave the stage. */

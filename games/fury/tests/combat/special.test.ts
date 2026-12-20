@@ -15,6 +15,7 @@ import { marchingSheep } from './entrants';
 function fight(hits = 20) {
   const s = createFury({ seed: 1 });
   s.phase = 'wave';
+  s.stop = 29;
   s.tally.hits = hits;
   s.tally.drawnSpecial = 'quake';
   marchingSheep(s, 6, -1);
@@ -32,7 +33,7 @@ function advance(s: FuryState, count: number) {
   for (let i = 0; i < count; i += 1) play(s);
 }
 
-void test('a twentieth connected kick earns Assquake once, a whiff and a subsequent hit leave it banked', () => {
+void test('a twentieth connected kick at level thirty earns Assquake once, a whiff and a subsequent hit leave it banked', () => {
   const s = fight(19);
   assert.deepEqual(
     play(s, 'S', 'R').map((e) => e.type),

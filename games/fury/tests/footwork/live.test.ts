@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { decodeSave } from '../../../../packages/core/src/index';
 import { FURY_SAVE } from '../../src/save/save';
 import {
@@ -62,7 +62,7 @@ void test('a command pays once across two targets and repeated presses without s
   assert.equal(s.tally.kills, 2);
   assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(nextSpecial(s), forecast);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   assert.deepEqual(s.meter.special?.footwork, badge);
   assert.equal(s.footwork, undefined);
 });
@@ -75,13 +75,13 @@ void test('a command reserved before a same-tick right hoof keeps the gold charg
   const events = playButtons(s, 'S', 'R', 'S');
   assert.deepEqual(paid(events), [award]);
   assert.equal(s.tally.lastSpecial, undefined);
-  assert.equal(s.tally.hits, SPECIAL_COST + 1);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(s.tally.hits, specialCost(s.stop) + 1);
+  assert.equal(specialCharge(s), specialCost(s.stop));
 });
 
 void test('a command and the last earning kick on one tick leave the freshly earned ordinary S intact', () => {
   const s = stage();
-  s.tally.hits = SPECIAL_COST - 1;
+  s.tally.hits = specialCost(s.stop) - 1;
   phrase(s);
   marchingSheep(s, s.time, -1);
   marchingSheep(s, s.time, 1);
@@ -91,7 +91,7 @@ void test('a command and the last earning kick on one tick leave the freshly ear
     [{ type: 'special', stage: 'fire', id: 'quake', footwork: badge }],
   );
   assert.deepEqual(paid(events), [award]);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   assert.equal(s.tally.lastSpecial, undefined);
 });
 
@@ -108,7 +108,7 @@ void test('a dry guard clears the phrase without upgrading the next ordinary rel
   );
   until(s, end);
   assert.equal(s.tally.lastSpecial, undefined);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   marchingSheep(s, s.time, -1);
   const replay = playButtons(s, 'S');
   assert.deepEqual(
@@ -145,7 +145,7 @@ void test('a command canceled by the last enemy falling to a detonation produces
     [],
   );
   assert.equal(s.meter.special, undefined);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
 });
 
 void test('a version nine carry credit survives a command until the ordinary special spends it once', () => {
@@ -161,26 +161,27 @@ void test('a version nine carry credit survives a command until the ordinary spe
   s.tally.drawnSpecial = 'quake';
   assert.equal(specialCharge(s), 16);
   marchingSheep(s, 6, 1);
-  marchingSheep(s, 0, -1);
-  playButtons(s, 'L');
-  until(s, 20);
-  marchingSheep(s, s.time, 1);
-  playButtons(s, 'R');
-  until(s, 40);
+  for (let i = 0; i < 7; i++) {
+    const right = i % 2 === 0;
+    marchingSheep(s, s.time + 0.14, right ? 1 : -1);
+    playButtons(s, right ? 'R' : 'L');
+    until(s, s.step + 19);
+  }
+  assert.equal(specialCharge(s), 23);
   marchingSheep(s, s.time, -1);
   marchingSheep(s, s.time + 20 * STEP, 1);
   phrase(s);
   assert.equal(specialReady(s), true);
-  assert.equal(s.tally.hits, 8);
+  assert.equal(s.tally.hits, 13);
   marchingSheep(s, s.time, -1);
   assert.deepEqual(paid(playButtons(s, 'S')), [award]);
   assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(s.tally.carriedKicks, 12);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   until(s, s.step + commandShow('LRRL.RR').ticks);
   marchingSheep(s, s.time, -1);
   playButtons(s, 'S');
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 8, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 13, uses: 1 });
   assert.equal(s.tally.carriedKicks, undefined);
   assert.equal(specialCharge(s), 0);
 });
@@ -216,7 +217,7 @@ void test('a command ending during the previous orbital cannot trigger silently 
   s.tally.drawnSpecial = 'orbital';
   marchingSheep(s, s.time, -1);
   playButtons(s, 'S');
-  s.tally.hits += SPECIAL_COST;
+  s.tally.hits += specialCost(s.stop);
   phrase(s);
   assert.equal(s.meter.special?.id, 'orbital');
   assert.deepEqual(
@@ -302,7 +303,7 @@ void test('a paid command earns a second of harmless cover from level 31 and the
     playButtons(s);
     assert.equal(s.tally.hurts, 1);
     assert.equal(s.meter.guard, undefined);
-    assert.equal(specialCharge(s), SPECIAL_COST);
+    assert.equal(specialCharge(s), specialCost(s.stop));
   }
 });
 
@@ -332,7 +333,7 @@ void test('a second command queued in the breather replaces the guard and earns 
   playButtons(s);
   assert.equal(s.tally.hurts, 1);
   assert.equal(s.tally.lastSpecial, undefined);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
 });
 
 void test('a resting repeat cannot refresh cover or spend the ordinary bank', () => {
@@ -345,7 +346,7 @@ void test('a resting repeat cannot refresh cover or spend the ordinary bank', ()
   assert.equal(s.meter.guard?.untilTick, end);
   until(s, end + 120);
   assert.equal(s.meter.guard, undefined);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
 });
 
 void test('a regular special played during the breather keeps exactly its own second of cover', () => {

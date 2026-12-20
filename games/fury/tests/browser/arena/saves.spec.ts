@@ -110,7 +110,8 @@ test('a full disk during a death keeps Again playable across a peer mute and the
   await other.goto('/');
   const peer = decodeSave(FURY_SAVE, () => before);
   expect(peer.from).toBe('current');
-  expect(peer.value.run?.tally.carriedKicks).toBe(14);
+  expect(peer.value.run?.tally.hits).toBe(6);
+  expect(peer.value.run?.tally).not.toHaveProperty('carriedKicks');
   const muted = encodeSave(FURY_SAVE, { ...peer.value, music: false });
   await other.evaluate(([key, text]) => localStorage.setItem(key, text), [
     FURY_SAVE.key,
@@ -139,10 +140,13 @@ test('a ten-kick v11 bank in another tab becomes a full grin on Continue and kee
   page,
   context,
 }) => {
-  const run = {
+  const run: Checkpoint = {
     ...FIFTH_LEVEL,
+    stop: 30,
+    perks: [...FIFTH_LEVEL.perks, 'fridge', 'sheepish', 'frog', 'coil'],
     tally: {
       ...FIFTH_LEVEL.tally,
+      orbitalAt: 2,
       hits: 20,
       lastSpecial: { atHit: 10, uses: 1 },
     },

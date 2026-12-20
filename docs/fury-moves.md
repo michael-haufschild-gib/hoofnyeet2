@@ -24,7 +24,7 @@ The letters in each sequence stand for **button names**. On a keyboard the physi
 - Start whenever you like. Each space advances half a beat. At 120 BPM that's four boxes a second. A dash leaves a box empty.
 - **Keep the beat you learned.** Practice starts at 160 BPM, whether you enter from the ticket, the title screen or Pause. Take that rhythm into any fight, even when the boss changes the music. For the current fight’s pace, choose **Pause → Moves → Song**. Tap **Song** again for 160 BPM. **Watch** and your taps follow the displayed count. **Slow** halves either tempo. Switch it off before your final run.
 - **H+Y**, **Y+P** and **S+P** are the only pairs. Press together, holding the first until the second lands. Either order works within eight simulation ticks, about 67 ms. Release both before the next box.
-- **S+P** protects the gold charge. A single S can only appear at the end of a command. If the rhythm falls apart after POWER, the game protects that attempt for up to 1.4 seconds after the last POWER. Plain alternating kicks leave SPECIAL available. Each of the five teeth fills in quarters, one quarter per qualifying kick. Twenty fill it, with no timer.
+- **S+P** protects the gold charge. A single S can only appear at the end of a command. If the rhythm falls apart after POWER, the game protects that attempt for up to 1.4 seconds after the last POWER. Plain alternating kicks leave SPECIAL available.
 - Live kicks still hit while you play the phrase. You can perform with an empty gold bank. Attacks give cover through the move and for one second after it. Give each joke 14 seconds of combat before you use it again. Switch moves in the meantime.
 - A command earns points when it hits an enemy or saves Buttercup from a hit. The six best different paid moves count in each round. From level four, a clean finish or paid performance can close safe gaps in the next wave. A fast route can save about five seconds. The immediate payoff is getting to put both thumbs down while the joke lands.
 - **At the boss**, try a different move whenever your thumbs need a break. For a faster time, keep kicking during the act. Buttercup can still send a shot back or catch a second attacker while the joke plays.
@@ -32,6 +32,17 @@ The letters in each sequence stand for **button names**. On a keyboard the physi
 **On a phone, bring both thumbs to the pair.** Try **Holy Guacamolar** with **YEET · HOOF · POWER**. Let your left thumb get back to HOOF before pressing **HOOF + YEET** together. Lift both thumbs, skip a box, then tap **POWER · HOOF · SPECIAL**. If the pair keeps splitting, switch to a Fresh move and come back to it.
 
 **Boot of Justice** takes eight boxes. On a keyboard try **A · A · E · S · E · S · W+E · W**. Let go of W+E before the last W. The sole comes down on the left and can flatten four at once. Two kidneys go home with the shoe.
+
+## When the grin turns gold
+
+**Land five kicks on the Farm.** Tap SPECIAL when all five teeth turn gold. Let Buttercup work while your thumbs take a break. There’s no timer. Later levels ask for more hits per tooth.
+
+| Level | 1–9 | 10–19 | 20–29 | 30–39 | 40–49 | 50–99 | 100–199 | 200+ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Kicks to fill one tooth | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 |
+| Kicks to earn SPECIAL | 5 | 10 | 15 | 20 | 25 | 30 | 40 | 50 |
+
+Carry a full grin into the next level and it stays ready, even when the price goes up. Carry four hits into level 10 and you’ll need six more. Dying empties SPECIAL and rage. POWER sequences still work with an empty grin.
 
 ## All 50 moves
 

@@ -9,6 +9,7 @@ import {
   furyState,
   runPlaying,
   prepare,
+  prepareDoubles,
   seekTick,
   startRun,
   tapsIn,
@@ -23,12 +24,9 @@ test('each thumb reaches its lower pad and the lane taps still kick after a turn
   page,
   browserName,
 }) => {
-  await prepare(context, {
-    save: { tutorialDone: true },
-    boot: { hold: true, seed: 11 },
-  });
+  await prepareDoubles(context);
   await page.goto('/');
-  await startRun(page);
+  await startRun(page, 'Keep kicking');
   await seekTick(page, 2);
   await page.touchscreen.tap(16, 747);
   await page.touchscreen.tap(378, 820);

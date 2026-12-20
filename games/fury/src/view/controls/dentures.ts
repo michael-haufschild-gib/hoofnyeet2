@@ -1,10 +1,6 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
-import {
-  KICKS_PER_TOOTH,
-  SPECIAL_COST,
-  SPECIAL_TEETH,
-} from '../../sim/types/special';
+import { SPECIAL_TEETH } from '../../sim/types/special';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../stage';
@@ -14,13 +10,15 @@ const SCATTER = 0.31;
 const MID = (SPECIAL_TEETH - 1) / 2;
 const EMPTY = 0xa65bb6;
 
-/** Each connected kick earns another quarter molar. Keep the full grin until the player fires. */
+/** Partial teeth count each landed kick. Keep the full grin until the player fires. */
 export class Dentures extends Container {
   private readonly gums = new Graphics();
   private readonly lip = new Graphics();
   private readonly teeth: Sprite[] = [];
   private readonly shade = new Sprite();
   private readonly crops: Texture[] = [];
+  private readonly art: FuryArt;
+  private cost = 0;
   private seen = -1;
   private side: Side = 1;
   private pitch = 0;
@@ -28,6 +26,7 @@ export class Dentures extends Container {
 
   constructor(art: FuryArt) {
     super();
+    this.art = art;
     const texture = art.common('carnage/tooth');
     this.socketStrip();
     this.addChild(this.gums);
@@ -36,11 +35,26 @@ export class Dentures extends Container {
       tooth.anchor.set(0.5);
       this.teeth.push(tooth);
     }
+    this.shade.label = 'unfilled teeth';
+    this.shade.tint = EMPTY;
+    this.addChild(this.shade, this.lip);
+  }
+
+  private get parts() {
+    return this.cost / SPECIAL_TEETH;
+  }
+
+  private reprice(cost: number) {
+    this.cost = cost;
+    this.seen = -1;
+    this.left = 0;
+    this.crops.length = 0;
+    const texture = this.art.common('carnage/tooth');
     // One cropped overlay follows the active socket, even in flight. No masks or extra passes.
-    for (let part = 1; part < KICKS_PER_TOOTH; part++) {
-      const x = (part * texture.width) / KICKS_PER_TOOTH;
+    for (let part = 1; part < this.parts; part++) {
+      const x = (part * texture.width) / this.parts;
       this.crops.push(
-        art.frame(
+        this.art.frame(
           '/art/carnage/tooth.webp',
           x,
           0,
@@ -49,9 +63,6 @@ export class Dentures extends Container {
         ),
       );
     }
-    this.shade.label = 'unfilled quarters';
-    this.shade.tint = EMPTY;
-    this.addChild(this.shade, this.lip);
   }
 
   /** Never replay the hits from an earlier checkpoint or from a refunded move. */
@@ -61,14 +72,16 @@ export class Dentures extends Container {
     x: number,
     y: number,
     pitch: number,
+    cost: number,
   ) {
+    if (this.cost !== cost) this.reprice(cost);
     const value = amount ?? -1;
     const casting = amount === null;
     if (value !== this.seen) this.receive(value, side);
     this.visible = !casting || this.left > 0;
-    this.shade.visible = value % KICKS_PER_TOOTH > 0;
+    this.shade.visible = value % this.parts > 0;
     this.gums.visible = !casting;
-    this.lip.visible = value === SPECIAL_COST;
+    this.lip.visible = value === this.cost;
     if (!this.visible) return;
     this.position.set(x, y);
     if (this.pitch !== pitch) {
@@ -78,7 +91,7 @@ export class Dentures extends Container {
     }
     for (const [i, tooth] of this.teeth.entries()) {
       const k = i - MID;
-      tooth.tint = casting || i * KICKS_PER_TOOTH < value ? 0xffffff : EMPTY;
+      tooth.tint = casting || i * this.parts < value ? 0xffffff : EMPTY;
       tooth.position.set(k * pitch, -k * k * pitch * 0.025);
       tooth.rotation = -0.09 * k;
       tooth.setSize(pitch * 0.88, pitch * 1.09);
@@ -88,7 +101,7 @@ export class Dentures extends Container {
 
   private alignShade() {
     if (!this.shade.visible) return;
-    const tooth = this.teeth[Math.floor(this.seen / KICKS_PER_TOOTH)];
+    const tooth = this.teeth[Math.floor(this.seen / this.parts)];
     if (!tooth) return;
     this.shade.position.copyFrom(tooth.position);
     this.shade.rotation = tooth.rotation;
@@ -97,18 +110,15 @@ export class Dentures extends Container {
 
   private receive(amount: number, side: Side | null) {
     const earned = side !== null && this.seen >= 0 && amount > this.seen;
-    const spent = amount < 0 && this.seen === SPECIAL_COST;
+    const spent = amount < 0 && this.seen === this.cost;
     this.left = earned ? FLIGHT : 0;
     if (spent) this.left = SCATTER;
-    const part = amount % KICKS_PER_TOOTH;
+    const part = amount % this.parts;
     const crop = this.crops[part - 1];
     if (crop) {
       this.shade.texture = crop;
       // Keep the full tooth's pivot so the unfilled edge follows its spin.
-      this.shade.anchor.set(
-        (KICKS_PER_TOOTH / 2 - part) / (KICKS_PER_TOOTH - part),
-        0.5,
-      );
+      this.shade.anchor.set((this.parts / 2 - part) / (this.parts - part), 0.5);
     }
     this.seen = amount;
     if (side !== null) this.side = side;
@@ -148,7 +158,7 @@ export class Dentures extends Container {
       this.scatter(layout);
       return;
     }
-    const socket = Math.floor((this.seen - 1) / KICKS_PER_TOOTH);
+    const socket = Math.floor((this.seen - 1) / this.parts);
     const tooth = this.teeth[socket];
     if (!tooth) return;
     const { L, S, R } = layout.pads;

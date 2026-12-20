@@ -32,11 +32,11 @@ void test('a version two death keeps winnings and receipts, with no nuclear cool
     data: { ...original.data, run: { ...run, tries: 0 } },
   });
   const resume = decodeSave(FURY_SAVE, () => arrived).value.run;
-  assert.equal(resume?.tally.carriedKicks, 9);
-  assert.equal(specialCharge(createFury({ seed: 11, resume })), 12);
+  assert.equal(resume?.tally.carriedKicks, undefined);
+  assert.equal(specialCharge(createFury({ seed: 11, resume })), 3);
   assert.equal(nextSpecial(s), 'dung');
   assert.equal(s.tally.lastDetonationStop, undefined);
-  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 15);
+  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 16);
 });
 
 void test('a valid nuclear receipt survives saving and Again but cannot be smuggled through an older schema', () => {

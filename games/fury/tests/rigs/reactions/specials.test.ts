@@ -6,7 +6,7 @@ import { STEP } from '../../../src/sim/tuning';
 import {
   CLUCK_AT,
   SPECIAL_POOL,
-  SPECIAL_COST,
+  specialCost,
   type SpecialId,
 } from '../../../src/sim/types/special';
 import { marchingSheep } from '../../combat/entrants';
@@ -32,8 +32,8 @@ function closing(t: TestContext, moveId: SpecialId) {
   state.stop = 20;
   state.tally.orbitalAt = CLUCK_AT - 1;
   state.tally.drawnSpecial = moveId;
-  state.tally.hits = (uses + 1) * SPECIAL_COST;
-  state.tally.lastSpecial = { uses, atHit: uses * SPECIAL_COST };
+  state.tally.hits = (uses + 1) * specialCost(state.stop);
+  state.tally.lastSpecial = { uses, atHit: uses * specialCost(state.stop) };
   step('S');
   const move = state.meter.special;
   if (!move) assert.fail('Missing special');

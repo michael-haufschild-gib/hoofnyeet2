@@ -5,6 +5,7 @@ import {
   furyState,
   picturesLoaded,
   prepare,
+  prepareDoubles,
   readInventory,
   runPlaying,
   seekTick,
@@ -115,7 +116,7 @@ test('a returning player kicks, pauses, kicks with sound again, dies, reads the 
   }));
   expect(JSON.parse(stored.old ?? '{}').runs).toBe(3);
   expect(JSON.parse(stored.now ?? '{}')).toMatchObject({
-    version: 15,
+    version: 16,
     data: { runs: 4, tutorialDone: true },
   });
 
@@ -313,9 +314,9 @@ test('turning the viewport from landscape to portrait lays the playfield and the
   context,
 }) => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await prepare(context, { save: RETURNING, boot: { hold: true } });
+  await prepareDoubles(context);
   await page.goto('/');
-  await startRun(page);
+  await startRun(page, 'Keep kicking');
   await seekTick(page, 2);
   const wide = await layoutOf(page);
   expect(wide).toMatchObject({ width: 844, height: 390, portrait: false });

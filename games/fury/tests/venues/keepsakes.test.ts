@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { applyFury } from '../../src/sim/def';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { STEP } from '../../src/sim/tuning';
 import type { ActorId } from '../../src/sim/content/roster';
 import { CastView } from '../../src/view/cast';
@@ -177,7 +177,7 @@ void test('Dung Fu carries the smoking lamb through a live factory return with a
   const { play, until, stage, art, round, out } = await refinery(
     t,
     1,
-    SPECIAL_COST,
+    specialCost(25),
     0.5,
   );
   play('S');
@@ -193,7 +193,7 @@ void test('Dung Fu carries the smoking lamb through a live factory return with a
 
 void test('a smoking lamb earned on the last charged kick rides the Meat Copter as a lamb', async (t) => {
   const { s, play, until, stage, art, round } = await refinery(t, 2, 0, 0.08);
-  s.tally.hits = 3 * SPECIAL_COST - 1;
+  s.tally.hits = (s.tally.lastSpecial?.atHit ?? 0) + specialCost(s.stop) - 1;
   assert.ok(play('R').some((e) => e.type === 'kill' && e.uid === round.uid));
   marchingSheep(s, 0.04, -1);
   play('S');

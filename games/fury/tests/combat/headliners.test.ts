@@ -1,3 +1,4 @@
+import { specialCost } from '../../src/sim/types/special';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -72,7 +73,7 @@ void test('each debut is refunded in an empty lane and one real swarm spends exa
     assert.equal(nextSpecial(s), id);
     assert.equal(specialCharge(s), 0);
     for (let i = 0; i < GUARD_TICKS; i++) playButtons(s);
-    assert.equal(specialCharge(s), 20);
+    assert.equal(specialCharge(s), specialCost(s.stop));
     const right = at(s, 217);
     const left = at(s, 85);
     left.side = -1;
@@ -131,7 +132,7 @@ void test('automatic helpers, a partial bank and crossing into a new world leave
   s.stop = 16;
   s.tally.kills += 57;
   s.tally.hits += 1;
-  assert.equal(specialCharge(s), 19);
+  assert.equal(specialCharge(s), 4);
   assert.equal(nextSpecial(s), 'gavel');
   assert.equal(specialReach('runaway', 0.35), 172.75);
   assert.equal(specialReach('bovine', 0.47), 310);

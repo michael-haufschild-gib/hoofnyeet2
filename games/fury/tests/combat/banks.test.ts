@@ -79,13 +79,13 @@ void test('finishing a Hoofnado or Riverdance on a bank keeps the toss and kills
 
 void test('a lone piggybank keeps a special banked and leaves the coins to earn', () => {
   const { s, pig } = bank(1);
-  s.tally.hits = 20;
+  s.tally.hits = 5;
   assert.deepEqual(
     play(s, 'S').filter((e) => e.type === 'special'),
     [],
   );
   for (let t = 0; t < SPECIAL_TICKS.quake; t += 1) play(s);
-  assert.equal(specialCharge(s), 20);
+  assert.equal(specialCharge(s), 5);
   assert.equal(specialReady(s), false);
   assert.equal(s.enemies.includes(pig), true);
   assert.equal(s.tally.coins, 0);

@@ -254,6 +254,8 @@ void test('mashing SPECIAL moves the spring once per charge and lights up again 
   const top = pad.view.children.at(-1);
   if (!top) throw new Error('Missing SPECIAL key');
   const s = chargedWave();
+  s.stop = 29;
+  s.tally.hits = 20;
   s.mods.furyGain = 0;
   s.chart.push(marchingSheep(s, 60, -1));
   s.enemies.pop();

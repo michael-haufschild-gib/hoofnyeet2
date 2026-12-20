@@ -4,7 +4,7 @@ import {
 } from '../../../../../packages/core/src/index';
 import {
   FORECAST,
-  SPECIAL_COST,
+  specialCost,
   type SpecialAttack,
   type SpecialId,
 } from '../types/special';
@@ -270,7 +270,7 @@ function expireCover(s: FuryState) {
   if (guard.footwork || s.tally.lastSpecial?.atHit === guard.atHit) return;
   const fresh = s.tally.hits - guard.atHit;
   if (fresh === 0) s.meter.refund = 'banked';
-  else if (fresh < SPECIAL_COST && specialReady(s))
+  else if (fresh < specialCost(s.stop) && specialReady(s))
     s.events.push({ type: 'special', stage: 'ready', id: nextSpecial(s) });
 }
 

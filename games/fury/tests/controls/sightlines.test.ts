@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { specialCost } from '../../src/sim/types/special';
 import test, { type TestContext } from 'node:test';
 import { KNOCKOUT_CUES } from '../../src/content/finish';
 import { SPECIALS } from '../../src/content/specials';
@@ -178,7 +179,7 @@ void test('twelve real misses get two heckles and Assquake takes precedence over
     [1, 'WHIFF!'],
     [12, 'EAT SHIT, AIR!'],
   ]);
-  s.tally.hits = 20;
+  s.tally.hits = specialCost(s.stop);
   s.tally.drawnSpecial = 'quake';
   while (s.phase === 'intro') stepFury(s);
   assert.equal(airObituary(s), 'EAT SHIT, AIR!');
@@ -273,7 +274,7 @@ function satellite(t: TestContext, banks = 0) {
       apex: 250,
     };
   }
-  s.tally.hits = 20;
+  s.tally.hits = specialCost(s.stop);
   playButtons(s, 'S');
   assert.equal(s.meter.special?.id, 'orbital');
   banner.show({

@@ -6,7 +6,7 @@ import {
   specialReady,
 } from '../../src/sim/combat/charge';
 import { commandShow } from '../../src/sim/types/command';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import type { FuryState } from '../../src/sim/types/types';
 import { STEP } from '../../src/sim/tuning';
 import {
@@ -19,7 +19,7 @@ import {
 function until(s: FuryState, tick: number) {
   while (s.step < tick && s.phase !== 'dead') playButtons(s);
 }
-function stage(hits = SPECIAL_COST) {
+function stage(hits = specialCost(45)) {
   const s = lessonWave();
   s.tally.hits = hits;
   s.grid.beat = 1 / 3;
@@ -50,7 +50,7 @@ function launch(s: FuryState) {
 }
 
 void test('a learned move on zero, partial and gold banks pays without spending the orbital or changing the next ordinary draw', () => {
-  for (const bank of [0, 7, SPECIAL_COST]) {
+  for (const bank of [0, 7, specialCost(45)]) {
     const s = stage(bank);
     s.tally.drawnSpecial = 'orbital';
     s.tally.orbitalAt = 0;
@@ -64,7 +64,7 @@ void test('a learned move on zero, partial and gold banks pays without spending 
     assert.equal(nextSpecial(s), 'orbital');
     assert.equal(specialCharge(s), bank);
     until(s, s.step + commandShow('LRRL.RR').ticks);
-    assert.equal(specialReady(s), bank === SPECIAL_COST);
+    assert.equal(specialReady(s), bank === specialCost(s.stop));
   }
 });
 
@@ -90,7 +90,7 @@ void test('an exact repeat preserves gold through duplicate S inputs and only th
 });
 
 void test('a real kick completing the ordinary charge on a cooling command still earns the ready chime', () => {
-  const s = stage(SPECIAL_COST - 1);
+  const s = stage(specialCost(45) - 1);
   launch(s);
   until(s, s.step + commandShow('LRRL.RR').ticks);
   phrase(s);
@@ -165,7 +165,7 @@ void test('a command during a missed ordinary guard preserves its pending refund
   assert.equal(specialCharge(s), 0);
   until(s, 210);
   assert.equal(s.meter.refund, 'banked');
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   until(s, 460);
   marchingSheep(s, s.time, -1);
   const hit = playButtons(s, 'S');
@@ -178,7 +178,7 @@ void test('a command during a missed ordinary guard preserves its pending refund
 
 void test('the end of a command chimes only if the ordinary bank became ready during the act', () => {
   for (const missing of [0, 1]) {
-    const s = stage(SPECIAL_COST - missing);
+    const s = stage(specialCost(45) - missing);
     launch(s);
     const start = s.step;
     until(s, start + 40);

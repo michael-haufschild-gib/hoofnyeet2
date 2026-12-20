@@ -152,7 +152,8 @@ void test('hats arriving after a miss brace progressively from levels 25 to 29 t
     const tin = marchingSheep(s, 0.32, 1);
     tin.hard = true;
     while (s.step < delay) playButtons(s);
-    s.tally.hits = 19;
+    const price = level < 30 ? 15 : 20;
+    s.tally.hits = price - 1;
     s.meter.rage = 0.47;
     const out = playButtons(s, 'R');
     assert.equal(s.step, 1 + delay);
@@ -163,7 +164,7 @@ void test('hats arriving after a miss brace progressively from levels 25 to 29 t
     );
     assert.equal(s.tally.whiffs, 1);
     assert.equal(s.pony.locks[1], s.time + KICK_LOCK);
-    assert.equal(specialCharge(s), blocks ? 19 : 20);
+    assert.equal(specialCharge(s), blocks ? price - 1 : price);
     assert.equal(
       out.some((e) => e.type === 'hit'),
       !blocks,

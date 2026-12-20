@@ -1,17 +1,12 @@
 import { readCommandRests } from './commands';
 import { readDemolitionTimes, type DemolitionTime } from './demolition';
 import type { SaveSchema } from '../../../../packages/core/src/index';
-import {
-  CLUCK_AT,
-  OLD_BILL,
-  ORBITAL_STOP,
-  SPECIAL_COST,
-} from '../sim/types/special';
+import { CLUCK_AT, OLD_BILL, ORBITAL_STOP } from '../sim/types/special';
 import { SUPERS } from '../sim/types/auto';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import { printedSpecial, restoreUnprintedSpecial } from './printed';
-import { readFuryTally, savedCount, OLD_KICKS } from './tally';
-import { retryCheckpoint } from '../sim/types/career';
+import { readFuryTally, savedCount, OLD_KICKS, FLAT_SPECIAL } from './tally';
+import { protectSpecial, retryCheckpoint } from '../sim/types/career';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
 /** Where the brawl keeps its progress, separate from the classic game's save. */
@@ -283,7 +278,7 @@ function fromVersionEleven(raw: unknown) {
   const kicks = tally.hits - (tally.lastSpecial?.atHit ?? 0);
   const carried = tally.carriedKicks ?? 0;
   const halves = kicks + (carried <= Math.min(OLD_KICKS, kicks) ? carried : 0);
-  const extra = Math.min(SPECIAL_COST, 2 * halves) - kicks;
+  const extra = Math.min(FLAT_SPECIAL, 2 * halves) - kicks;
   if (extra > 0) tally.carriedKicks = extra;
   else delete tally.carriedKicks;
   return save;
@@ -313,10 +308,18 @@ function fromVersionFourteen(raw: unknown) {
   return save;
 }
 
+/** Keep a paid-up v15 bank at the new price without inventing hits on a partial charge. */
+function fromVersionFifteen(raw: unknown) {
+  const save = decode(raw);
+  const run = save.run;
+  if (run) protectSpecial(run.tally, FLAT_SPECIAL, run.stop);
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 15,
+  version: 16,
   fresh: defaultFurySave,
   parse(raw) {
     const save = decode(raw);
@@ -338,6 +341,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     12: fromVersionTwelve,
     13: fromVersionThirteen,
     14: fromVersionFourteen,
+    15: fromVersionFifteen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

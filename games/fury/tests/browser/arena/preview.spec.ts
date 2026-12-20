@@ -107,7 +107,7 @@ test('a portrait return names the booked venue, unspent kicks and real AUTO floo
     stop: 4,
     tally: {
       ...CHECKPOINT.tally,
-      hits: 67,
+      hits: 63,
       kills: 46,
       bosses: 4,
       lastSpecial: { atHit: 60, uses: 3 },
@@ -129,7 +129,7 @@ test('a portrait return names the booked venue, unspent kicks and real AUTO floo
   });
   const pitch = page.locator('.fury-pitch');
   await expect(pitch).toContainText('Cheese Moon');
-  await expect(pitch).toContainText('SPECIAL 7/20');
+  await expect(pitch).toContainText('SPECIAL 3/5');
   await expect(pitch).toContainText('AUTO 50%');
   await expect(pitch).toBeInViewport({ ratio: 1 });
   await expect(page.getByText('Best level', { exact: true })).toBeVisible();
@@ -193,7 +193,7 @@ test('a long career keeps every title figure on one line above thumb controls on
   await openSavedTitle(page, {
     ...defaultFurySave(),
     tutorialDone: true,
-    run: CHECKPOINT,
+    run: { ...CHECKPOINT, stop: 119 },
     best: 275321840,
     bestCombo: 1375,
     bestWorlds: 119,

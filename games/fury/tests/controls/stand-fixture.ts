@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { random } from '../../../../packages/core/src/index';
 import { createFury } from '../../src/sim/sim';
+import { SpecialPad } from '../../src/view/controls/special-pad';
 import { Pads } from '../../src/view/pads';
 import { posterLines } from '../support/lettering';
 import { weaponStage } from '../support/weapon-stage';
 import type { TestContext } from 'node:test';
 import type { FuryCue } from '../../src/audio/cues';
-import { SPECIAL_COST } from '../../src/sim/types/special';
 import type { FuryAction } from '../../src/sim/def';
 import { CastView } from '../../src/view/cast';
 import { Crowd } from '../../src/view/arena/crowd';
@@ -31,7 +31,7 @@ export function standsLayout(width: number, height: number) {
 /** Seat real passengers on both rails by playing the relevant controller tick. */
 export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
   const s = chargedWave(uses);
-  s.tally.hits = uses * SPECIAL_COST + hits;
+  s.tally.hits = (s.tally.lastSpecial?.atHit ?? 0) + hits;
   const art = theatre(t);
   await art.prepareCommon();
   const back = new Litter().view;
@@ -132,4 +132,19 @@ export async function pairedStacks(t: TestContext, level = 31, riders = 4) {
     return actors.getChildrenByLabel(name).filter((item) => item.visible);
   }
   return { a, b, draw, to, s, cast, stamps };
+}
+
+/** A live SPECIAL key with the same textured teeth and captions as the arena. */
+export async function loadedSpecialPad(
+  t: TestContext,
+  width: number,
+  height: number,
+) {
+  const art = theatre(t, width, height);
+  await art.prepareCommon();
+  const pad = new SpecialPad(art);
+  t.after(() => pad.view.destroy({ children: true }));
+  const top = pad.view.children.at(-1);
+  if (!top) throw new Error('Missing gold key');
+  return { pad, top };
 }

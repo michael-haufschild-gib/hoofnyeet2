@@ -11,8 +11,13 @@ import {
 } from './content/realms';
 import { mutatorsAt } from './gear/mutators';
 import { pickSuper } from './combat/supers';
-import { pityFor, retryCheckpoint, unspentKicks } from './types/career';
-import { ORBITAL_STOP } from './types/special';
+import {
+  pityFor,
+  protectSpecial,
+  retryCheckpoint,
+  unspentKicks,
+} from './types/career';
+import { ORBITAL_STOP, specialCost } from './types/special';
 import { HEARTS, STEP } from './tuning';
 import type { Checkpoint, FuryState, Power, Tally } from './types/types';
 
@@ -103,6 +108,7 @@ export function checkpointOf(
   const perks = [...s.perks];
   if (leg === 'next') hireCrew(perks, stop);
   const tally = entryTally(stop, s.tally);
+  if (leg === 'next') protectSpecial(tally, specialCost(s.stop), stop);
   return {
     seed: s.seed,
     stop,
@@ -117,6 +123,7 @@ export function checkpointOf(
 
 /** Install the next stop's crew, reserve its first new special and bank the starting conditions. */
 export function advanceFuryStop(s: FuryState) {
+  protectSpecial(s.tally, specialCost(s.stop), s.stop + 1);
   s.stop += 1;
   bookOrbital(s.tally, s.stop);
   hireCrew(s.perks, s.stop);

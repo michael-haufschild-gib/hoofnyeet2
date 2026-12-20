@@ -7,7 +7,7 @@ import { furySim } from '../../src/sim/def';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { STEP } from '../../src/sim/tuning';
 import { commandShow } from '../../src/sim/types/command';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { type LocalAction, stepLocalPower } from '../../src/local-power';
@@ -33,7 +33,7 @@ function launch(s: FuryState) {
 }
 
 void test('one debug POWER down starts the actual score and pays each contact once without spending gold', () => {
-  for (const hits of [0, SPECIAL_COST]) {
+  for (const hits of [0, specialCost(0)]) {
     const s = fight();
     s.tally.hits = hits;
     for (const side of [-1, 1] as const)
@@ -190,5 +190,5 @@ void test('a complete SP tap on the first resumed tick queues the requested act 
     launch(s).side,
     FOOTWORK.find((f) => f.code === launch(s).code)?.side,
   );
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
 });

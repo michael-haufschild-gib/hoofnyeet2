@@ -5,7 +5,7 @@ import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
 import { realmArt, type RealmId } from '../../sim/content/realms';
 import { specialCharge } from '../../sim/combat/charge';
-import { SPECIAL_COST } from '../../sim/types/special';
+import { specialCost } from '../../sim/types/special';
 import type { ActorId } from '../../sim/content/roster';
 import type { Venue } from '../../sim/content/venues';
 import { CIRCUIT } from '../../sim/content/worlds';
@@ -332,7 +332,9 @@ export class Painting {
 // The first connection that fills or carries the bank in wave two can start the wreck.
 function holdsBank(s: FuryState) {
   return (
-    s.phase === 'wave' && s.wave === 1 && specialCharge(s) === SPECIAL_COST
+    s.phase === 'wave' &&
+    s.wave === 1 &&
+    specialCharge(s) === specialCost(s.stop)
   );
 }
 

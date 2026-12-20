@@ -34,9 +34,9 @@ void test('the opening lesson names both primary bindings, follows the remaining
   );
   playButtons(s, 'L');
   assert.equal(cue.teach(s, keys.get()), true);
-  assert.equal(text.text, '20 HITS = SPECIAL · SPACE');
+  assert.equal(text.text, '5 HITS = SPECIAL · SPACE');
   assert.equal(cue.teach(s, FACTORY_KEYS), true);
-  assert.equal(text.text, '20 HITS = SPECIAL');
+  assert.equal(text.text, '5 HITS = SPECIAL');
   s.wave = 1;
   assert.equal(cue.teach(s, keys.get()), false);
 });

@@ -4,7 +4,7 @@ import { tinGuard } from '../../src/sim/combat/carry';
 import { deflects } from '../../src/sim/combat/blast';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { KICK_LOCK, NEVER, STEP } from '../../src/sim/tuning';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
 import { stageWave } from '../combat/venue-run';
@@ -22,7 +22,7 @@ void test('a real clang opens one overtime hat and the queued reply earns the tw
   const { s, tin } = missed(0.25);
   const next = marchingSheep(s, 0.52, 1);
   next.hard = true;
-  s.tally.hits = SPECIAL_COST - 1;
+  s.tally.hits = specialCost(s.stop) - 1;
   assert.equal(deflects(s, tin, 'drive'), true);
   assert.equal(tinGuard(s, tin), 'braced');
   const out = playButtons(s, 'R');
@@ -30,7 +30,7 @@ void test('a real clang opens one overtime hat and the queued reply earns the tw
   assert.equal(tinGuard(s, tin), 'open');
   assert.equal(tinGuard(s, next), 'braced');
   assert.equal(tin.at, s.time + KICK_LOCK);
-  assert.equal(specialCharge(s), SPECIAL_COST - 1);
+  assert.equal(specialCharge(s), specialCost(s.stop) - 1);
   const release = s.step + Math.ceil(KICK_LOCK / STEP);
   playButtons(s, 'R');
   assert.equal(s.pony.queued[1]?.bided, false);

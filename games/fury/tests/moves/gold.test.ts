@@ -3,22 +3,15 @@ import test, { type TestContext } from 'node:test';
 import { Banner } from '../../src/view/banner';
 import type { Show } from '../../src/view/show';
 import { stageSpecial } from '../../src/view/specials/special-show';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { STEP } from '../../src/sim/tuning';
-import { SpecialPad } from '../../src/view/controls/special-pad';
 import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
-import { standsLayout } from '../controls/stand-fixture';
+import { standsLayout, loadedSpecialPad } from '../controls/stand-fixture';
 import { letteringCanvas, posterLines } from '../support/lettering';
-import { theatre } from '../support/theatre';
 
 async function bank(t: TestContext) {
   const { drawn } = letteringCanvas(t);
-  const art = theatre(t);
-  await art.prepareCommon();
-  const pad = new SpecialPad(art);
-  t.after(() => pad.view.destroy({ children: true }));
-  const top = pad.view.children.at(-1);
-  if (!top) throw new Error('Missing gold key');
+  const { pad, top } = await loadedSpecialPad(t, 2048, 2048);
   const phone = standsLayout(320, 568);
   const s = lessonWave(197);
   s.grid.beat = 1 / 3;
@@ -142,10 +135,10 @@ void test('the first gold lesson yields to POWER without resurfacing over the ne
 
 void test('the twentieth kick under a held ordinary SPECIAL never claims a POWER link', async (t) => {
   const { s, read } = await bank(t);
-  s.tally.hits = SPECIAL_COST - 1;
+  s.tally.hits = specialCost(s.stop) - 1;
   marchingSheep(s, STEP, -1);
   playButtons(s, 'sDown', 'L');
-  assert.equal(s.tally.hits, SPECIAL_COST);
+  assert.equal(s.tally.hits, specialCost(s.stop));
   assert.equal(read(), 'ASSQUAKE!');
   playButtons(s, 'sUp');
   assert.equal(read(), 'ASSQUAKE!');
@@ -156,7 +149,7 @@ void test('a protected Meat Copter keeps the teeth and icon in place while the s
   const { s, read, top } = await bank(t);
   const layout = standsLayout(390, 844);
   s.tally.drawnSpecial = 'copter';
-  const teeth = top.getChildByLabel('unfilled quarters', true)?.parent;
+  const teeth = top.getChildByLabel('unfilled teeth', true)?.parent;
   if (!teeth) throw new Error('Missing charge teeth');
   const icon = top.children.find((child) => 'texture' in child);
   if (!icon) throw new Error('Missing attack icon');

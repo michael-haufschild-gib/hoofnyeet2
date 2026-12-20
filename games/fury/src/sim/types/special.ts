@@ -1,13 +1,14 @@
 import type { CommandRest, FootCode, FootMark } from './footwork';
 
-/** Connected kicks needed to bank one two-lane attack. */
-export const SPECIAL_COST = 20;
-
 /** Slots on the pad and in the controls poster. */
 export const SPECIAL_TEETH = 5;
 
-/** Four landed kicks complete one tooth. */
-export const KICKS_PER_TOOTH = SPECIAL_COST / SPECIAL_TEETH;
+/** Zero-based tour stops. One more kick per tooth each decade until level 50. */
+export function specialCost(stop: number) {
+  if (stop >= 199) return 50;
+  if (stop >= 99) return 40;
+  return 5 * Math.min(6, 1 + Math.floor((stop + 1) / 10));
+}
 
 /** Chicken debut on the original bills, needed to recover pre-draw saves. */
 export const CLUCK_AT = 89;

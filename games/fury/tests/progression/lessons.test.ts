@@ -46,11 +46,11 @@ void test('a fresh Farm offers one patient sheep to each hoof and accepts either
   }
 });
 
-void test('five direct kicks half-charge Assquake before two staggered files reach the first rider', () => {
+void test('five direct kicks charge Assquake before two staggered files reach the first rider', () => {
   const s = createFury(first);
   const chart = arrive(s);
   const events = playFury(s, (now) => now.tally.hits === 5, 12);
-  assert.equal(specialReady(s), false);
+  assert.equal(specialReady(s), true);
   assert.equal(specialCharge(s), 5);
   assert.equal(s.tally.hits, 5);
   assert.deepEqual(
@@ -160,15 +160,15 @@ void test('Carnival puts a rabbit in the open for a return and its partner behin
   );
 });
 
-void test('ten Farm kicks bank half a charge and the twentieth kick buys Meat Copter in the next world', () => {
+void test('a full Farm bank waits through the lull and buys Meat Copter in the next world', () => {
   const s = createFury(first);
   playFury(s, (now) => now.tally.hits === 10, 22);
   assert.equal(s.phase, 'lull');
   assert.equal(specialReady(s), false);
   playButtons(s, 'S');
-  assert.equal(specialCharge(s), 10);
+  assert.equal(specialCharge(s), 5);
   assert.equal(s.tally.lastSpecial, undefined);
-  playFury(s, specialReady, 60);
+  playFury(s, (now) => now.tally.hits === 20, 60);
   assert.equal(s.stop, 1);
   assert.equal(s.tally.hits, 20);
   assert.equal(specialReady(s), true);

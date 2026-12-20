@@ -33,7 +33,7 @@ void test('a rewritten v3 level 20 bank keeps Assquake until a death, then earns
   assert.equal(again.state.checkpoint.tries, 1);
   const retry = createFury({ seed: 1014, resume: again.state.checkpoint });
   assert.deepEqual(first.tally.lastSpecial, { uses: 99, atHit: 574 });
-  assert.equal(specialCharge(first), 20);
+  assert.equal(specialCharge(first), 15);
   assert.equal(nextSpecial(first), 'quake');
   assert.equal(nextSpecial(first, 1), 'orbital');
   assert.notEqual(nextSpecial(first, 2), 'orbital');
@@ -77,7 +77,7 @@ void test('v3 saves keep full and partial banks at every slot of ten nine-move r
       const text = JSON.stringify({ version: 3, data });
       const save = decodeSave(FURY_SAVE, () => text);
       const s = createFury({ seed: 1014, resume: save.value.run });
-      assert.equal(specialCharge(s), charge * 4);
+      assert.equal(specialCharge(s), Math.min(15, charge * 4));
       const old = offset % 9;
       assert.equal(nextSpecial(s), order[old]);
       assert.equal(nextSpecial(s, 1), 'orbital');
@@ -98,7 +98,7 @@ void test('a future bill count cannot skip a current player’s next paid move',
   const save = decodeSave(FURY_SAVE, () => text);
   const s = createFury({ seed: 1014, resume: save.value.run });
   assert.equal(s.tally.pastOrbitals, 1);
-  assert.equal(specialCharge(s), 20);
+  assert.equal(specialCharge(s), 15);
   assert.equal(nextSpecial(s), 'cluck');
 });
 
@@ -123,7 +123,7 @@ void test('an unprinted v9 or v10 bank keeps its earned move before the level tw
         const s = createFury({ seed: 11, resume });
         assert.equal(
           specialCharge(s),
-          version === 9 ? Math.min(20, kicks * 4) : kicks * 2,
+          Math.min(15, version === 9 ? kicks * 4 : kicks * 2),
         );
         assert.equal(nextSpecial(s), id);
         assert.equal(nextSpecial(s, 1), 'orbital');

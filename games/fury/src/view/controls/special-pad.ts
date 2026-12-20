@@ -7,7 +7,7 @@ import {
   specialReady,
 } from '../../sim/combat/charge';
 import {
-  SPECIAL_COST,
+  specialCost,
   SPECIAL_TEETH,
   type SpecialId,
 } from '../../sim/types/special';
@@ -28,9 +28,9 @@ const COLORS = {
 
 type State = keyof typeof COLORS;
 
-function keyState(s: FuryState, amount: number): State {
+function keyState(s: FuryState, amount: number, cost: number): State {
   if (bankedAttack(s)) return 'firing';
-  if (amount < SPECIAL_COST) return 'charging';
+  if (amount < cost) return 'charging';
   return specialReady(s) ? 'ready' : 'saved';
 }
 
@@ -63,6 +63,7 @@ export class SpecialPad {
   private first: SpecialId | undefined;
   private move: SpecialId | null = null;
   private amount = -1;
+  private cost = 0;
   private hits = -1;
   private state: State = 'charging';
   private hint: 'POWER LINK' | 'TAP TO FIRE' | undefined;
@@ -97,7 +98,8 @@ export class SpecialPad {
     const current = bankedAttack(s);
     const move = current?.id ?? this.preview(s);
     const amount = specialCharge(s);
-    const state = keyState(s, amount);
+    const cost = specialCost(s.stop);
+    const state = keyState(s, amount, cost);
     const hint = this.direction(s, state);
     // A new bank can pay for a launch on the very tick the old move expires.
     if (current && this.firedAt !== current.startTick) this.cap.press();
@@ -108,16 +110,18 @@ export class SpecialPad {
       dt,
       pending && state === 'ready',
     );
-    const side = this.earned(s, amount);
+    const side = this.earned(s, amount, cost);
     const repaint =
       changed ||
       move !== this.move ||
       amount !== this.amount ||
+      cost !== this.cost ||
       hint !== this.hint ||
       state !== this.state;
     if (repaint) {
       this.move = move;
       this.amount = amount;
+      this.cost = cost;
       this.state = state;
       this.hint = hint;
       this.paint(layout, move, side);
@@ -137,10 +141,11 @@ export class SpecialPad {
   }
 
   /** A dry guard can restore the entire bank without a single kick. */
-  private earned(s: FuryState, amount: number) {
+  private earned(s: FuryState, amount: number, cost: number) {
     const before = this.hits;
     this.hits = s.tally.hits;
     if (
+      cost !== this.cost ||
       before < 0 ||
       before >= this.hits ||
       this.amount >= amount ||
@@ -186,7 +191,7 @@ export class SpecialPad {
   private note(id: SpecialId, roomy: boolean) {
     if (this.state === 'saved') return 'BANKED';
     if (this.state !== 'charging') return SPECIALS[id].name + '!';
-    return this.amount + '/' + SPECIAL_COST + (roomy ? ' KICKS' : '');
+    return this.amount + '/' + this.cost + (roomy ? ' KICKS' : '');
   }
 
   private subtitle(id: SpecialId, width: number, h: number) {
@@ -195,14 +200,13 @@ export class SpecialPad {
     this.caption.text = this.note(id, roomy);
     this.caption.tint =
       this.hint === 'POWER LINK' ? 0x84faff : titled ? 0xffffff : 0xffe387;
-    return titled
-      ? width * 0.57
-      : Math.min(roomy ? width * 0.44 : width * 0.32, h * 1.24);
+    return titled ? width * 0.57 : Math.min(width * 0.44, h * 1.24);
   }
 
   /** Move the grin under the icon before a long name shrinks below 13px. */
   private tuck(width: number, digits: number) {
-    if (this.state === 'charging') return width >= 78 && width < 143;
+    // Reserve room for 49/50 without moving the teeth when 9 rolls to 10.
+    if (this.state === 'charging') return width < 152;
     const copy = this.caption.bounds;
     return width < 117 || digits * copy.height < 13 * copy.width;
   }
@@ -282,6 +286,7 @@ export class SpecialPad {
       tucked ? this.baseX : center + (digits + gap) / 2,
       tucked ? h * 0.79 : mid,
       pitch,
+      this.cost,
     );
     return (strip + gap) / 2;
   }

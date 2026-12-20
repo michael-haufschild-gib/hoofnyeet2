@@ -5,11 +5,14 @@ import {
   CLUCK_AT,
   OLD_BILL,
   ORBITAL_STOP,
-  SPECIAL_COST,
+  specialCost,
 } from '../sim/types/special';
 import { restorePrintedSpecial } from './printed';
 
-/** Old receipts remain valid after both price changes. */
+/** Price through v15, also the cap on v11's doubled half teeth. */
+export const FLAT_SPECIAL = 20;
+
+/** Price before v10 and the floor on any valid payment. */
 export const OLD_KICKS = 5;
 
 /** Read a nonnegative counter from an untrusted save. */
@@ -62,7 +65,7 @@ function readOrbitals(tally: Tally, source: object, stop: number) {
   if (carried || unlocked) tally.orbitalAt = slot;
 }
 
-function readCredit(tally: Tally, source: object) {
+function readCredit(tally: Tally, source: object, stop: number) {
   const lost: unknown = Reflect.get(source, 'forfeitedAt');
   if (
     typeof lost === 'number' &&
@@ -72,12 +75,19 @@ function readCredit(tally: Tally, source: object) {
     lost <= tally.hits
   ) {
     tally.forfeitedAt = lost;
-    return;
   }
   const carried = savedCount(source, 'carriedKicks', 0);
   const unspent = unspentKicks(tally);
-  if (carried > 0 && carried <= Math.min(SPECIAL_COST - OLD_KICKS, 3 * unspent))
-    tally.carriedKicks = carried;
+  if (!carried) return;
+  const legacy =
+    !tally.forfeitedAt &&
+    carried <= Math.min(FLAT_SPECIAL - OLD_KICKS, 3 * unspent);
+  const cost = specialCost(stop);
+  // Even an old bank must leave at least five real hits for its next receipt.
+  const limit = cost - OLD_KICKS;
+  const full = carried <= limit && unspent + carried >= cost;
+  if (limit > 0 && (legacy || full))
+    tally.carriedKicks = Math.min(carried, limit);
 }
 
 /** Recover the live bank only after validating every receipt it depends on. */
@@ -85,7 +95,7 @@ export function readFuryTally(tally: object, stop: number) {
   const totals = tallyOf(tally);
   const recent = readRecentCommands(tally);
   if (recent) totals.recent = recent;
-  readCredit(totals, tally);
+  readCredit(totals, tally, stop);
   readOrbitals(totals, tally, stop);
   restorePrintedSpecial(totals, tally, stop);
   const last: unknown = Reflect.get(tally, 'lastDetonationStop');

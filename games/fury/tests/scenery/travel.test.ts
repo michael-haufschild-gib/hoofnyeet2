@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { specialCharge } from '../../src/sim/combat/charge';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { commandShow } from '../../src/sim/types/command';
 import { fireSpecial } from '../../src/sim/combat/special';
 import { standardRoute } from '../../src/sim/content/realms';
@@ -215,15 +215,15 @@ void test('only the first connected kick with a full bank in wave two opens the 
   painting.place(0, 1, 3);
   assert.equal(choir.visible, false);
   s.wave = 1;
-  s.tally.hits = SPECIAL_COST - 2;
+  s.tally.hits = specialCost(s.stop) - 2;
   marchingSheep(s, s.time, 1);
   painting.read(s, playButtons(s, 'R'));
   painting.place(0, 2, 3);
   assert.equal(choir.visible, false);
   for (let i = 0; i < 40; i++) playButtons(s);
-  assert.equal(specialCharge(s), SPECIAL_COST - 1);
+  assert.equal(specialCharge(s), specialCost(s.stop) - 1);
   s.tally.carriedKicks = 1;
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   const empty = playButtons(s, 'L');
   assert.equal(empty.find((e) => e.type === 'kick')?.d, 0);
   painting.read(s, empty);

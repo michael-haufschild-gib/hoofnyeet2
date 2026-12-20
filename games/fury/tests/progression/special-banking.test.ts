@@ -1,3 +1,4 @@
+import { specialCost } from '../../src/sim/types/special';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -32,7 +33,7 @@ void test('four seconds of pressing SPECIAL twelve times per second cannot repla
     assert.deepEqual(casts(ons), [id], id);
     assert.equal(s.tally.lastSpecial?.uses ?? 0, uses);
     assert.equal(s.meter.guard, undefined);
-    assert.equal(specialCharge(s), 20);
+    assert.equal(specialCharge(s), specialCost(s.stop));
     assert.equal(specialReady(s), false);
     marchingSheep(s, s.time - 0.16, 1);
     assert.deepEqual(casts(playButtons(s, 'S', 'S')), [id]);
@@ -55,7 +56,7 @@ void test('a missed Meat Copter stays reserved while one covering second runs do
   assert.equal(launched, 1);
   assert.deepEqual(casts(save), []);
   assert.equal(save.find((e) => e.type === 'bonk')?.guarded, 'saved');
-  assert.deepEqual(s.tally.lastSpecial, { uses: 3, atHit: 60 });
+  assert.deepEqual(s.tally.lastSpecial, { uses: 3, atHit: 15 });
   assert.equal(specialCharge(s), 0);
   marchingSheep(s, s.time - 0.32, -1);
   playButtons(s, 'S');
@@ -79,7 +80,7 @@ void test('mashing through the first approach on the farm cannot relaunch either
   }
   assert.deepEqual(fires, [147]);
   assert.deepEqual(ready, []);
-  assert.equal(specialCharge(s), 20);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   assert.equal(specialReady(s), false);
   assert.deepEqual(s.tally.lastSpecial, { uses: 1, atHit: 20 });
 });
@@ -98,7 +99,7 @@ void test('pressing SPECIAL on either side of a final kill in the same tick leav
     assert.deepEqual(casts(round), []);
     assert.equal(s.meter.special, undefined);
     assert.equal(s.meter.guard, undefined);
-    assert.equal(specialCharge(s), 20);
+    assert.equal(specialCharge(s), specialCost(s.stop));
     for (let i = 0; i < 48; i++) playButtons(s);
     assert.equal(s.phase, 'wave');
     assert.equal(specialReady(s), true);
@@ -143,7 +144,7 @@ void test('a boss retreat on the first uncovered tick cannot advertise a free re
   );
   assert.equal(s.tally.hurts, 1);
   assert.equal(specialReady(s), false);
-  assert.equal(specialCharge(s), 20);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   assert.deepEqual(casts(playButtons(s, 'S')), []);
   assert.deepEqual(casts(playButtons(timely, 'S')), ['dung']);
   assert.equal(timely.tally.hurts, 0);
@@ -158,7 +159,7 @@ void test('a refunded counter missed by a thumb stays banked through the retreat
   assert.equal(s.tally.hurts, 1);
   assert.equal(specialReady(s), false);
   assert.deepEqual(casts(playButtons(s, 'S', 'S')), []);
-  assert.equal(specialCharge(s), 20);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   const host = s.enemies.find((e) => e.kind === 'boss');
   assert.ok(host?.path.type === 'hold');
   host.shove = null;
@@ -188,7 +189,7 @@ void test('a boss death cancels the urge to spend a saved special on a leftover 
     host.path = { type: 'lunge', d: 250, span: 0.45 };
     const events = playButtons(s, ...actions);
     assert.equal(s.phase, 'clear');
-    assert.equal(specialCharge(s), 20);
+    assert.equal(specialCharge(s), specialCost(s.stop));
     assert.deepEqual(casts(events), []);
     assert.deepEqual(
       events.flatMap((ev) =>
@@ -202,13 +203,13 @@ void test('a boss death cancels the urge to spend a saved special on a leftover 
 
 void test('a canceled special leaves the previous guard and the ordinary final kick intact in either button order', () => {
   const wave = chargedWave(1);
-  wave.meter.guard = { atHit: 20, untilTick: 50 };
+  wave.meter.guard = { atHit: 5, untilTick: 50 };
   marchingSheep(wave, 0, 1);
   const plain = structuredClone(wave);
   const kick = playButtons(plain, 'R');
   assert.equal(plain.phase, 'lull');
   assert.equal(plain.tally.kills, 1);
-  assert.deepEqual(plain.meter.guard, { atHit: 20, untilTick: 50 });
+  assert.deepEqual(plain.meter.guard, { atHit: 5, untilTick: 50 });
   for (const order of [
     ['R', 'S'],
     ['S', 'R'],
@@ -260,6 +261,7 @@ void test('a live chart can cover an empty gap but an exhausted wave or a passin
 void test('a HOOFNADO finishing a tin hat pays all four riders even if SPECIAL arrives one tap earlier', () => {
   const s = chargedWave();
   s.stop = 56;
+  s.tally.hits = specialCost(s.stop);
   s.tape = [-1, -1, 1];
   s.mods.sloppy = true;
   s.mods.reach = 1.5;

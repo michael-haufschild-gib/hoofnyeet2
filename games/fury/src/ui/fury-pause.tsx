@@ -82,7 +82,9 @@ function BreakTime({ state, tip }: { state: FuryState; tip?: string }) {
           <dd>{state.tally.coins.toLocaleString('en-US')}</dd>
         </div>
       </dl>
-      <p className="fury-tip">{tip ?? pauseTip(state.tally.kills)}</p>
+      <p className="fury-tip">
+        {tip ?? pauseTip(state.tally.kills, state.stop)}
+      </p>
     </div>
   );
 }
@@ -256,7 +258,7 @@ export function FuryPause({
         </div>
       </div>
       {help === 'controls' && (
-        <FuryControls power={earned > 0} device={device} onBack={back} />
+        <FuryControls stop={state.stop} device={device} onBack={back} />
       )}
       {help === 'moves' && earned > 0 && (
         <FuryMoves

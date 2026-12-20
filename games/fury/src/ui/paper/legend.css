@@ -1,7 +1,7 @@
 [data-poster='Controls'] {
-  /* The first quarter lands as the poster finishes unfolding. */
-  --bite: 80ms;
-  --tooth: calc(4 * var(--bite));
+  /* Let five full teeth land separately and keep ten smaller steps visible. */
+  --bite: clamp(80ms, calc(320ms / var(--tooth-kicks)), 200ms);
+  --tooth: calc(var(--tooth-kicks) * var(--bite));
   --loaded: calc(var(--bite) + 5 * var(--tooth));
 }
 
@@ -75,7 +75,7 @@
   mask-size: 200% 100%;
   mask-position: 0% 0%;
   animation:
-    fury-fill var(--tooth) steps(4) var(--delay) both,
+    fury-fill var(--tooth) steps(var(--tooth-kicks)) var(--delay) both,
     fury-chatter 180ms ease-out calc(var(--delay) + var(--tooth));
 }
 

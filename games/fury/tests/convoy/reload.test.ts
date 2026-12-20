@@ -14,13 +14,17 @@ import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 
 function costAfterPayment(extra = 0) {
   const s = chargedWave(1);
-  s.tally.hits -= 20 - extra;
+  s.stop = 29;
+  s.tally.lastSpecial = { atHit: 20, uses: 1 };
+  s.tally.hits = 20 + extra;
   marchingSheep(s, 60, -1);
   return s;
 }
 
 void test('a paid quake leaves nineteen fresh kicks unspent even after a long wait and the next kick pays on that same tick', () => {
   const s = chargedWave();
+  s.stop = 29;
+  s.tally.hits = 20;
   marchingSheep(s, 60, -1);
   marchingSheep(s, 0, 1);
   playButtons(s, 'S');
@@ -73,7 +77,7 @@ void test('a fresh full bank can fire again on the first free tick with no delay
   marchingSheep(s, 60, -1);
   marchingSheep(s, 0, 1);
   playButtons(s, 'S');
-  s.tally.hits += 20;
+  s.tally.hits += 5;
   for (let i = 0; i < 300 && s.meter.special; i++) playButtons(s);
   assert.equal(specialReady(s), true);
   assert.equal(
@@ -90,16 +94,16 @@ void test('a dry Dung Fu spends exactly once if the guard rescues Buttercup and 
     marchingSheep(s, 60, -1);
     playButtons(s, 'S');
     for (let i = 0; i < 300 && s.meter.special; i++) playButtons(s);
-    assert.equal(s.meter.guard?.atHit, 40);
+    assert.equal(s.meter.guard?.atHit, 10);
     if (saved) marchingSheep(s, s.time - 0.26, 1);
     for (let i = 0; i < 120; i++) playButtons(s);
-    assert.equal(specialCharge(s), saved ? 0 : 20);
+    assert.equal(specialCharge(s), saved ? 0 : 5);
     assert.equal(s.tally.lastSpecial?.uses, saved ? 2 : 1);
   }
 });
 
-void test('a level twenty checkpoint keeps even one quarter and books the laser for the first unclaimed bank', () => {
-  for (const kicks of [0, 1, 19, 20]) {
+void test('a level twenty checkpoint keeps even one kick and books the laser for the first unclaimed bank', () => {
+  for (const kicks of [0, 1, 9, 10, 19, 20]) {
     const s = costAfterPayment(kicks);
     s.stop = 18;
     const run = checkpointOf(s, 'next');
@@ -108,16 +112,16 @@ void test('a level twenty checkpoint keeps even one quarter and books the laser 
     assert.equal(copy.from, 'current');
     assert.deepEqual(copy.value.run, run);
     const resumed = createFury({ seed: 11, resume: copy.value.run });
-    assert.equal(specialCharge(resumed), kicks);
+    assert.equal(specialCharge(resumed), kicks >= 10 ? 15 : kicks);
     assert.equal(nextSpecial(resumed), kicks ? 'dung' : 'orbital');
     assert.equal(nextSpecial(resumed, Number(kicks > 0)), 'orbital');
   }
 });
 
-void test('a nine-hit v10 copter and a full time-locked v11 quake keep their fill, draw and real kick count', () => {
+void test('a nine-hit v10 copter and a full time-locked v11 quake stay ready with the original draw and actual unspent kicks', () => {
   for (const [version, fill, id] of [
-    [10, 18, 'copter'],
-    [11, 20, 'quake'],
+    [10, 9, 'copter'],
+    [11, 19, 'quake'],
   ] as const) {
     const text = readFileSync(
       new URL('../fixtures/fury-save-v' + version + '.json', import.meta.url),
@@ -129,11 +133,13 @@ void test('a nine-hit v10 copter and a full time-locked v11 quake keep their fil
     s.phase = 'wave';
     marchingSheep(s, 20, 1);
     assert.equal(s.tally.hits, 29);
-    assert.equal(specialCharge(s), fill);
-    assert.equal(specialReady(s), fill === 20);
+    assert.equal(specialCharge(s), 5);
+    assert.equal(specialReady(s), true);
+    assert.equal(s.tally.hits - (s.tally.lastSpecial?.atHit ?? 0), fill);
+    assert.equal(s.tally.carriedKicks, undefined);
     assert.equal(nextSpecial(s), id);
     const current = encodeSave(FURY_SAVE, copy.value);
-    assert.equal(JSON.parse(current).version, 15);
+    assert.equal(JSON.parse(current).version, 16);
     assert.equal(current.includes('cooldownTicks'), false);
     assert.deepEqual(decodeSave(FURY_SAVE, () => current).value, copy.value);
   }
@@ -151,7 +157,7 @@ void test('old half teeth and prior migration credits convert once for partial, 
       };
       const text = JSON.stringify({
         version,
-        data: { run: { stop: 4, tally } },
+        data: { run: { stop: 29, tally } },
       });
       const save = decodeSave(FURY_SAVE, () => text).value;
       const current = encodeSave(FURY_SAVE, save);

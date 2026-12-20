@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { furyControls } from '../../src/controls';
 import { venueAt } from '../../src/sim/content/venues';
 import { Painting } from '../../src/view/scenery/painting';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { STEP } from '../../src/sim/tuning';
 import { BeltGravity } from '../../src/view/controls/gravity';
 import { CastView } from '../../src/view/cast';
@@ -317,7 +317,7 @@ void test('the reversed Yolk Belt keeps the painted station and the beak above t
 
 void test('L L POWER SPECIAL across two phone turns fires once with a full bank and keeps the helmet on the reversed head', async (t) => {
   const { s, pony, resize, pose } = await ceilingCast(t);
-  s.tally.hits = SPECIAL_COST;
+  s.tally.hits = specialCost(s.stop);
   resize(turn(320, 568));
   const hat = pony.view.getChildByLabel('helmet', true);
   const stack = pony.view.getChildByLabel('hats', true);

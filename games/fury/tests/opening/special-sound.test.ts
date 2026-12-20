@@ -26,7 +26,12 @@ import { costumePath } from '../../src/view/players/program';
 import type { Show } from '../../src/view/show';
 import { standsLayout } from '../controls/stand-fixture';
 import { theatre } from '../support/theatre';
-import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import {
+  SPECIAL_STEPS,
+  chargedWave,
+  marchingSheep,
+  playButtons,
+} from '../combat/entrants';
 import { furySoundPage } from '../support/sound-page';
 
 const manifest: { artifacts: { id: string; duration: number }[] } = JSON.parse(
@@ -269,28 +274,39 @@ void test('the bathtub duck plays all three drops, releases its explosion at kno
   );
 });
 
-void test('the twentieth fresh kick calls out a ready SPECIAL only if Buttercup survives the opposing contact', () => {
-  const rule = FURY_CUES.on.special;
-  if (!rule) assert.fail('Missing special rule');
-  for (const lethal of [false, true]) {
-    const s = chargedWave();
-    s.tally.forfeitedAt = s.tally.hits;
-    s.tally.hits += 19;
-    s.pony.hearts = 1;
-    marchingSheep(s, STEP, -1);
-    if (lethal) marchingSheep(s, -0.38, 1);
-    marchingSheep(s, 3, 1);
-    const events = playButtons(s, 'L');
-    assert.equal(s.phase, lethal ? 'dead' : 'wave');
-    const ready = events.find(
-      (e) => e.type === 'special' && e.stage === 'ready',
-    );
-    if (!ready || ready.type !== 'special' || ready.stage !== 'ready')
-      assert.fail('Missing twentieth kick');
-    const at = { cue: 'special', key: 'special:1', whenS: s.time };
-    assert.equal(
-      planCue(rule, ready, s, at, stream(s.seed, 'cue:special', s.step))?.sound,
-      lethal ? undefined : 'saddle-up',
-    );
-  }
-});
+for (const [level, cost] of SPECIAL_STEPS) {
+  void test(`level ${level} calls out SPECIAL once on kick ${cost} only if Buttercup survives the opposing contact`, () => {
+    const rule = FURY_CUES.on.special;
+    if (!rule) assert.fail('Missing special rule');
+    for (const [hits, lethal] of [
+      [cost - 1, false],
+      [cost, false],
+      [cost, true],
+      [cost + 1, false],
+    ] as const) {
+      const s = chargedWave();
+      s.stop = level - 1;
+      s.tally.forfeitedAt = s.tally.hits;
+      s.tally.hits += hits - 1;
+      s.pony.hearts = 1;
+      marchingSheep(s, STEP, -1);
+      if (lethal) marchingSheep(s, -0.38, 1);
+      marchingSheep(s, 3, 1);
+      const events = playButtons(s, 'L');
+      assert.equal(s.phase, lethal ? 'dead' : 'wave');
+      const ready = events.filter(
+        (e) => e.type === 'special' && e.stage === 'ready',
+      );
+      assert.equal(ready.length, hits === cost ? 1 : 0);
+      if (hits !== cost) continue;
+      const event = ready[0];
+      if (event?.type !== 'special') assert.fail('Missing SPECIAL cue');
+      const at = { cue: 'special', key: 'special:1', whenS: s.time };
+      assert.equal(
+        planCue(rule, event, s, at, stream(s.seed, 'cue:special', s.step))
+          ?.sound,
+        lethal ? undefined : 'saddle-up',
+      );
+    }
+  });
+}

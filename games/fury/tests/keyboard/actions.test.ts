@@ -7,7 +7,7 @@ import type { FuryAction } from '../../src/sim/def';
 import type { FootPad } from '../../src/sim/types/footwork';
 import { PracticeFingers, practiceKey } from '../../src/ui/moves/rehearsal';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import {
   lessonWave,
   checkBankedTap,
@@ -78,7 +78,7 @@ function checkPair(held: FootPad, next: FootPad) {
   assert.equal(s.meter.solo, undefined);
   assert.equal(s.meter.special, undefined);
   assert.equal(s.tally.lastSpecial, undefined);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   assert.equal(specialReady(s), true);
   return pair;
 }

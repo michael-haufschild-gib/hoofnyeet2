@@ -3,7 +3,7 @@ import test from 'node:test';
 import { FOOTWORK, type FootPad } from '../../src/sim/footwork';
 import { commandShow } from '../../src/sim/types/command';
 import { GUARD_TICKS, specialRunning } from '../../src/sim/combat/special';
-import { SPECIAL_COST, type SpecialId } from '../../src/sim/types/special';
+import { specialCost, type SpecialId } from '../../src/sim/types/special';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { STEP, STRIKE } from '../../src/sim/tuning';
 import type { FootCode } from '../../src/sim/types/footwork';
@@ -172,7 +172,7 @@ void test('a commanded Dung Fu draw gives real taps ordinary grades without a se
   assert.equal(hit.find((e) => e.type === 'kick')?.grade, 'good');
   assert.equal(hit.find((e) => e.type === 'hit')?.uid, first.uid);
   assert.equal(s.tally.lastSpecial, undefined);
-  assert.equal(s.tally.hits, SPECIAL_COST + 1);
+  assert.equal(s.tally.hits, specialCost(s.stop) + 1);
   assert.equal(s.pony.aim, 1);
 });
 
@@ -186,7 +186,7 @@ void test('an empty command uses its entire cover, keeps the draw and never requ
   assert.equal(s.tally.lastSpecial, undefined);
   playButtons(s);
   assert.equal(s.meter.refund, undefined);
-  assert.equal(specialCharge(s), SPECIAL_COST);
+  assert.equal(specialCharge(s), specialCost(s.stop));
   assert.equal(specialReady(s), true);
   marchingSheep(s, s.time + STEP, -1);
   const next = playButtons(s, 'S');

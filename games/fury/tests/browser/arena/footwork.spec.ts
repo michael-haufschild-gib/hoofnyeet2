@@ -19,7 +19,7 @@ async function bank(page: Page, stop = 27) {
   const run = createFury({ seed }).checkpoint;
   run.tries = 1;
   run.stop = stop;
-  run.tally.hits = 20;
+  run.tally.hits = 15;
   run.tally.drawnSpecial = 'copter';
   await continueSaved(
     page,
@@ -53,7 +53,7 @@ test('a four-tap title rehearsal in level twenty still lands on the first sample
   await seekTick(page, 221);
   const s = await furyState(page);
   expect(s.meter.special?.footwork?.code).toBe('LLRR.LL');
-  expect(specialCharge(s)).toBe(20);
+  expect(specialCharge(s)).toBe(15);
   expect(s.tally.drawnSpecial).toBe('copter');
   expect(await applied(page)).toEqual(['L', 'L', 'P', 'sDown', 'sUp']);
 });
@@ -102,7 +102,7 @@ for (const first of ['KeyW', 'KeyE']) {
       startTick: start,
       footwork: { code: 'LLRR.LLR', side: -1 },
     });
-    expect(live.tally.hits).toBe(20);
+    expect(live.tally.hits).toBe(15);
     expect([
       live.tally.drawnSpecial,
       live.tally.lastSpecial?.uses ?? 0,
@@ -129,7 +129,7 @@ for (const first of ['KeyW', 'KeyE']) {
       ended.meter.special?.id ?? 'quiet',
       ended.meter.guard?.footwork?.code,
     ]).toEqual(['quiet', 'LLRR.LLR']);
-    expect(specialCharge(ended)).toBe(20);
+    expect(specialCharge(ended)).toBe(15);
     expect([
       ended.tally.drawnSpecial,
       ended.tally.lastSpecial?.uses ?? 0,
@@ -159,7 +159,7 @@ test('a held SPECIAL released on Pause is cancelled on resume and a new tap stil
     held.meter.solo?.kind ?? 'free',
     held.meter.special?.id ?? 'idle',
     specialCharge(held),
-  ]).toEqual(['free', 'idle', 20]);
+  ]).toEqual(['free', 'idle', 15]);
   expect(specialReady(held)).toBe(true);
   await page.keyboard.press('w');
   await seekTick(page, 168);
@@ -201,7 +201,7 @@ test('seeking a saved pair and a solo SPECIAL through the page recovers the exac
   ]);
   const s = await furyState(page);
   expect(s.meter.special?.footwork).toEqual({ code: 'LLRR.LLR', side: -1 });
-  expect(specialCharge(s)).toBe(20);
+  expect(specialCharge(s)).toBe(15);
   expect([s.tally.lastSpecial?.uses ?? 0, s.tally.drawnSpecial]).toEqual([
     0,
     'copter',
@@ -276,5 +276,5 @@ test('two overlapping pads keep the full bank in portrait and the reverse order 
     s.tally.lastSpecial?.uses ?? 0,
     s.tally.drawnSpecial,
   ]).toEqual([undefined, 0, 'copter']);
-  expect(specialCharge(s)).toBe(20);
+  expect(specialCharge(s)).toBe(15);
 });

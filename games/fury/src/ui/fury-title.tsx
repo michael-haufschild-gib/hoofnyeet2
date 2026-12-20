@@ -10,7 +10,7 @@ import { trackBeat, TITLE_TRACK } from '../sim/chart/music';
 import { powerCount } from '../sim/types/footwork';
 import { FuryMoves } from './moves/book';
 import { FEATS } from '../sim/gear/feats';
-import { SPECIAL_COST } from '../sim/types/special';
+import { specialCost } from '../sim/types/special';
 import type { FurySave } from '../save/save';
 import { standardRoute } from '../sim/content/realms';
 import { venueAt } from '../sim/content/venues';
@@ -66,6 +66,7 @@ function ReturningBill({ run }: { run: NonNullable<FurySave['run']> }) {
   const venue = venueAt(s.route, s.stop);
   const count = s.tally.kills;
   const charge = specialCharge(s);
+  const cost = specialCost(s.stop);
   const { armed, weapon, meter } = s.meter;
   const auto = armed
     ? SUPERS.find((item) => item.id === weapon)?.name
@@ -86,8 +87,7 @@ function ReturningBill({ run }: { run: NonNullable<FurySave['run']> }) {
         )}
       </span>
       <br />
-      <b>SPECIAL</b>{' '}
-      {charge === SPECIAL_COST ? 'full' : charge + '/' + SPECIAL_COST}
+      <b>SPECIAL</b> {charge === cost ? 'full' : charge + '/' + cost}
       {' · '}
       <b>AUTO</b> {auto}
     </p>
@@ -155,7 +155,7 @@ function PlayButtons({ run, level, daily, onPlay }: PlayProps) {
         <p className="fury-pitch">
           <b>HOOF</b> left. <b>YEET</b> right. Kick on the beat.
           <br />
-          Land {SPECIAL_COST} kicks to charge <b>SPECIAL</b>.
+          Land {specialCost(0)} kicks to charge <b>SPECIAL</b>.
         </p>
       )}
     </div>
@@ -226,21 +226,19 @@ function TitleFooter({
 function StartGuide({
   menu,
   level,
-  earned,
   device,
   back,
   onPlay,
 }: Pick<TitleProps, 'onPlay'> & {
   menu: Menu;
   level: number | null;
-  earned: number;
   device: DeviceClass;
   back: () => void;
 }) {
   if (!menu || menu === 'sheet' || menu === 'moves') return null;
   return (
     <FuryControls
-      power={menu === 'controls' && earned > 0}
+      stop={menu === 'controls' && level !== null ? level - 1 : 0}
       device={device}
       onBack={back}
       onPlay={menu === 'controls' ? undefined : () => onPlay(menu)}
@@ -324,7 +322,6 @@ export function FuryTitle({
         <StartGuide
           menu={menu}
           level={level}
-          earned={earned}
           device={device}
           back={back}
           onPlay={onPlay}

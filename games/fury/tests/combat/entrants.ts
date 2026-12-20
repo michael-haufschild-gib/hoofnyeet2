@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { specialReady, nextSpecial } from '../../src/sim/combat/charge';
 import { furySim, type FuryAction } from '../../src/sim/def';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { enlist } from '../../src/sim/combat/scripts';
 import type { FuryEvent, FuryState, Side } from '../../src/sim/types/types';
 
@@ -37,8 +37,9 @@ export function chargedWave(uses = 0, orbitalAt?: number) {
     s.stop = 19;
     s.tally.orbitalAt = orbitalAt;
   }
-  s.tally.hits = (uses + 1) * SPECIAL_COST;
-  if (uses) s.tally.lastSpecial = { atHit: uses * SPECIAL_COST, uses };
+  const price = specialCost(s.stop);
+  s.tally.hits = (uses + 1) * price;
+  if (uses) s.tally.lastSpecial = { atHit: uses * price, uses };
   return s;
 }
 
@@ -46,6 +47,7 @@ export function chargedWave(uses = 0, orbitalAt?: number) {
 export function lessonWave(level = 46) {
   const s = chargedWave();
   s.stop = level - 1;
+  s.tally.hits = specialCost(s.stop);
   return s;
 }
 
@@ -73,3 +75,15 @@ export function checkBankedTap(s: FuryState) {
     [{ type: 'special', stage: 'fire', id: expected }],
   );
 }
+
+/** Player-facing level and required landed kicks, independent of the sim price calculation. */
+export const SPECIAL_STEPS = [
+  [1, 5],
+  [10, 10],
+  [20, 15],
+  [30, 20],
+  [40, 25],
+  [50, 30],
+  [100, 40],
+  [200, 50],
+] as const;

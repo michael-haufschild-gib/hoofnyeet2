@@ -4,7 +4,8 @@ import { PrizePicture } from './fury-demo';
 import { KeyboardSettings } from './keyboard/settings';
 import { useKeyLayout } from './keyboard/context';
 import { FACTORY_KEYS, type KeyLayout } from '../save/keyboard';
-import { useLayoutEffect, useContext, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useContext, useRef } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
 import { mutatorDef, type MutatorId } from '../sim/gear/mutators';
@@ -13,7 +14,8 @@ import { retiredPerk } from '../sim/gear/loot';
 import { overtime } from '../sim/content/realms';
 import { CREW_INTERVAL, gadgetPeriod } from '../sim/gear/gadgets';
 import { GADGET_LEVELS, type PerkId } from '../sim/types/perk-ids';
-import { SPECIAL_COST, SPECIAL_TEETH } from '../sim/types/special';
+import { powerAvailable } from '../sim/types/footwork';
+import { specialCost, SPECIAL_TEETH } from '../sim/types/special';
 import type { FuryState } from '../sim/types/types';
 import './fury-controls.css';
 import './fury-madness.css';
@@ -111,7 +113,6 @@ interface HelpProps {
 }
 
 interface ControlsProps extends HelpProps {
-  power?: boolean;
   /** Only a new run waits here. Help from the title or pause menu goes straight back. */
   onPlay?: () => void;
   /** The endless level a new run would eventually replace. */
@@ -121,27 +122,23 @@ interface ControlsProps extends HelpProps {
 interface PosterProps extends ControlsProps {
   title: 'Controls' | 'Madness' | 'Gear';
   children: ReactNode;
+  power?: boolean;
+  style?: CSSProperties;
 }
 
-function DesktopHint() {
-  return (
-    <small aria-hidden="true">
-      <span className="fury-key-only">Enter / Space</span>
-      <span className="fury-pad-only">Bottom face button</span>
-    </small>
-  );
-}
+const KEYS = { mobile: null, desktop: { play: 'Enter Space', back: 'Escape' } };
+
+const desktopHint = (
+  <small aria-hidden="true">
+    <span className="fury-key-only">Enter / Space</span>
+    <span className="fury-pad-only">Bottom face button</span>
+  </small>
+);
 
 function PosterHeading({ title }: Pick<PosterProps, 'title'>) {
   const picture = useContext(PaperPicture);
-  const bone = (
-    <img
-      src={picture('/art/sprites/bone.webp')}
-      width={96}
-      height={60}
-      alt=""
-    />
-  );
+  const src = picture('/art/sprites/bone.webp');
+  const bone = <img src={src} width={96} height={60} alt="" />;
   return (
     <h2>
       {bone}
@@ -155,12 +152,14 @@ function PosterHeading({ title }: Pick<PosterProps, 'title'>) {
 function Poster({
   title,
   power = false,
+  style,
   device,
   onBack,
   onPlay,
   replaces,
   children,
 }: PosterProps) {
+  const keys = KEYS[device];
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -173,16 +172,17 @@ function Poster({
       className="fury-button fury-play"
       onClick={onPlay ?? onBack}
       aria-describedby={replaces !== undefined ? 'fury-replace' : undefined}
-      aria-keyshortcuts="Enter Space"
+      aria-keyshortcuts={keys?.play}
     >
       {onPlay ? 'Play' : 'Back'}
-      {title !== 'Gear' && device === 'desktop' && <DesktopHint />}
+      {title !== 'Gear' && keys && desktopHint}
     </MenuButton>
   );
   return (
     <dialog
       className="fury-controls"
       data-poster={title}
+      style={style}
       aria-label={title}
       ref={dialog}
       onCancel={onBack}
@@ -215,7 +215,7 @@ function Poster({
             className="fury-back"
             onClick={onBack}
             aria-label="Back"
-            aria-keyshortcuts="Escape"
+            aria-keyshortcuts={keys?.back}
           >
             ×
           </MenuButton>
@@ -226,13 +226,17 @@ function Poster({
 }
 
 /** The pad legend before a fresh run, or on demand from the title and Pause. */
-export function FuryControls(props: ControlsProps) {
+export function FuryControls(props: ControlsProps & { stop: number }) {
   const picture = useContext(PaperPicture);
   const desktop = props.device === 'desktop';
-  const power = props.power ?? false;
+  const power = powerAvailable(props.stop);
+  const cost = specialCost(props.stop);
+  const price: CSSProperties & { '--tooth-kicks': number } = {
+    '--tooth-kicks': cost / SPECIAL_TEETH,
+  };
   const layout = useKeyLayout();
   return (
-    <Poster title="Controls" {...props}>
+    <Poster title="Controls" power={power} style={price} {...props}>
       <p className="fury-method">
         {desktop ? (
           <>
@@ -264,7 +268,7 @@ export function FuryControls(props: ControlsProps) {
           ))}
         </span>
         <span>
-          Land <b>{SPECIAL_COST} kicks</b>. Press <b>SPECIAL</b> when gold.
+          Land <b>{cost} kicks</b>. Press <b>SPECIAL</b> when gold.
           <br />
           Full <b className="fury-auto">AUTO</b>? Kick toward an enemy to fire.
           {!props.onPlay && (

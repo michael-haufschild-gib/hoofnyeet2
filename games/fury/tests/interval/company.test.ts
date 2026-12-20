@@ -75,7 +75,7 @@ void test('both legs can finish the charge and spend it together with one silent
   assert.equal(judges(), null);
   marchingSheep(s, 0, 1);
   play('R');
-  assert.equal(specialCharge(s), 18);
+  assert.equal(specialCharge(s), 3);
   assert.equal(judges(), null);
   draw(true);
   assert.equal(judges(), null);
@@ -102,7 +102,7 @@ void test('a late costume prepares in silence behind the train and takes over on
     GAVEL - 1,
   );
   await art.load(costumePath('runaway'));
-  // Let the twentieth kick land instead of firing AUTO at its target.
+  // Let the last kick land instead of firing AUTO at its target.
   s.mods.furyGain = 0;
   s.chart.push(marchingSheep(s, 60, -1));
   s.enemies.pop();
@@ -117,7 +117,7 @@ void test('a late costume prepares in silence behind the train and takes over on
       play('R', 'L', 'S');
     } else play();
   }
-  assert.equal(specialCharge(s), 20);
+  assert.equal(specialCharge(s), 5);
   assert.equal(judges(), null);
   await load();
   draw();
@@ -216,6 +216,7 @@ void test('late gavels finish on the sky and return behind newer props when a ra
 void test('a whiff bends the satellite wing but only a caught attacker lights a lane before the forecast fires', async (t) => {
   const { s, decor, play, art, sounds } = bill(t);
   s.stop = 19;
+  s.tally.hits = (s.tally.lastSpecial?.atHit ?? 0) + 15;
   s.tally.orbitalAt = GAVEL;
   await art.load(costumePath('orbital'));
   const close = marchingSheep(s, 0.08, -1);
@@ -270,6 +271,7 @@ void test('the laser crew clears the dirty windscreen without losing the moving 
   const { stage, art } = await knockoutStage(t, false);
   const { s, decor, play, draw } = company(stage, art, GAVEL);
   s.stop = 19;
+  s.tally.hits = (s.tally.lastSpecial?.atHit ?? 0) + 15;
   s.tally.orbitalAt = GAVEL;
   await art.load(costumePath('orbital'));
   marchingSheep(s, 10, -1);

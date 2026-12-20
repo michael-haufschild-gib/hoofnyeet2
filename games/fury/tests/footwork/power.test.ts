@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SPECIAL_COST } from '../../src/sim/types/special';
+import { specialCost } from '../../src/sim/types/special';
 import { CHORD_TICKS } from '../../src/sim/footwork';
 import type { FuryAction } from '../../src/sim/def';
 import { bossTrack, lapRate, trackBeat } from '../../src/sim/chart/music';
@@ -15,7 +15,7 @@ import {
   kickingSides,
 } from '../combat/entrants';
 
-function setup(hits = SPECIAL_COST) {
+function setup(hits = specialCost(196)) {
   const s = lessonWave(197);
   s.tally.hits = hits;
   s.grid.beat = 1 / 3;
@@ -83,10 +83,10 @@ void test('a solo charged S resolves on release or eight steps after down and ca
 
 void test('a canceled, unearned or chord-bound S cannot borrow charge, protection or a future wave', () => {
   for (const stop of ['cancel', 'sUp', 'overlap']) {
-    const s = setup(stop === 'sUp' ? SPECIAL_COST - 1 : SPECIAL_COST);
+    const s = setup(stop === 'sUp' ? specialCost(196) - 1 : specialCost(196));
     marchingSheep(s, s.time - 0.27, -1);
     assert.deepEqual(acts(playButtons(s, 'sDown')), []);
-    s.tally.hits = SPECIAL_COST;
+    s.tally.hits = specialCost(s.stop);
     const events =
       stop === 'overlap'
         ? playButtons(s, { key: 'P', held: 'S' })
@@ -94,7 +94,7 @@ void test('a canceled, unearned or chord-bound S cannot borrow charge, protectio
     assert.deepEqual(acts(events), []);
     wait(s, 22);
     assert.equal(s.tally.hurts, 1);
-    assert.equal(specialCharge(s), SPECIAL_COST);
+    assert.equal(specialCharge(s), specialCost(s.stop));
   }
   const s = setup();
   playButtons(s, 'sDown');
@@ -111,7 +111,7 @@ void test('a keyboard or thumb kick never waits behind S and P or S never count 
   marchingSheep(s, STEP, -1);
   const events = playButtons(s, 'sDown', 'L', { key: 'R', held: 'L' });
   assert.deepEqual(kickingSides(events), [-1, 1]);
-  assert.equal(s.tally.hits, SPECIAL_COST + 1);
+  assert.equal(s.tally.hits, specialCost(s.stop) + 1);
   assert.deepEqual(
     s.pony.flurry?.map((t) => t.side),
     [-1, 1],
@@ -119,7 +119,7 @@ void test('a keyboard or thumb kick never waits behind S and P or S never count 
   assert.deepEqual(acts(playButtons(s, 'sUp')), [
     { type: 'special', stage: 'fire', id: 'quake' },
   ]);
-  assert.equal(s.meter.special?.atHit, SPECIAL_COST);
+  assert.equal(s.meter.special?.atHit, specialCost(s.stop));
   playButtons(s, 'P', { key: 'S', held: 'P' });
   assert.deepEqual(
     s.pony.flurry?.map((t) => t.side),
@@ -143,7 +143,7 @@ void test('a matched solo S fires only after confirmation while an SP at its fin
       acts(events).length,
       end === 'sUp' || end === 'timeout' ? 1 : 0,
     );
-    assert.equal(specialCharge(s), SPECIAL_COST);
+    assert.equal(specialCharge(s), specialCost(s.stop));
     assert.equal(s.tally.lastSpecial, undefined);
   }
 });
@@ -173,13 +173,13 @@ void test('a failed command with no POWER input cannot shadow a normal S during 
 
 void test('a second distinct S after the earning hoof in one tick remains legal but a held S cannot spend the new credit', () => {
   for (const again of [false, true]) {
-    const s = setup(SPECIAL_COST - 1);
+    const s = setup(specialCost(196) - 1);
     marchingSheep(s, STEP, -1);
     const result = again
       ? playButtons(s, 'sDown', 'sUp', 'L', 'sDown', 'sUp')
       : playButtons(s, 'sDown', 'L', 'sUp');
     assert.equal(acts(result).length, again ? 1 : 0);
-    assert.equal(s.tally.hits, SPECIAL_COST);
+    assert.equal(s.tally.hits, specialCost(s.stop));
   }
 });
 
@@ -348,7 +348,7 @@ void test('a practiced boot at title speed works over the late boss song in eith
     pressAt(s, 164, 'sDown');
     pressAt(s, 172, 'sUp');
     assert.equal(s.meter.special?.footwork?.code, 'LLRR.LLR');
-    assert.equal(specialCharge(s), SPECIAL_COST);
+    assert.equal(specialCharge(s), specialCost(s.stop));
     assert.equal(s.tally.lastSpecial, undefined);
   }
 });
@@ -363,7 +363,7 @@ void test('a title speed boot with two separate touches instead of a chord saves
     pressAt(s, 172, 'sUp');
     assert.equal(s.meter.special, undefined);
 
-    assert.equal(specialCharge(s), SPECIAL_COST);
+    assert.equal(specialCharge(s), specialCost(s.stop));
     checkBankedTap(s);
   }
 });

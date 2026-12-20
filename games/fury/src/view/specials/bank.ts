@@ -11,7 +11,7 @@ export function bankedAttack(s: FuryState) {
 export function powerLink(s: FuryState) {
   const press = s.meter.solo;
   if (!press) return powerHolds(s.footwork, s.step + 1, true);
-  // An ordinary down before the twentieth kick can also be a miss.
+  // An ordinary down before the last required kick can also be a miss.
   if (press.kind === 'miss')
     return powerHolds(s.footwork, press.untilTick - CHORD_TICKS);
   return press.kind !== 'gold';

@@ -3,13 +3,12 @@ import test from 'node:test';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { powerCount } from '../../src/sim/types/footwork';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
-import { SPECIAL_COST } from '../../src/sim/types/special';
-import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { specialCost } from '../../src/sim/types/special';
+import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
 import { leadToFinal } from './player';
 
 function stageAt(level: number) {
-  const s = chargedWave();
-  s.stop = level - 1;
+  const s = lessonWave(level);
   s.grid.beat = 1 / 3;
   marchingSheep(s, s.time + 400, 1);
   return s;
@@ -44,7 +43,7 @@ void test('level twenty debuts Contempt of Hoof while a flawless Bench Press kee
         enabled ? 1 : 0,
       );
       assert.equal(s.meter.special?.footwork?.code, enabled ? code : undefined);
-      assert.equal(specialCharge(s), SPECIAL_COST);
+      assert.equal(specialCharge(s), specialCost(s.stop));
       assert.equal(s.meter.resting?.[0]?.code, enabled ? code : undefined);
       if (!enabled) {
         assert.equal(specialReady(s), true);
@@ -96,7 +95,7 @@ void test('all fifty commands work on their own night and keep a ready SPECIAL o
         when === level ? code : undefined,
         code + ' / ' + when,
       );
-      assert.equal(specialCharge(s), SPECIAL_COST);
+      assert.equal(specialCharge(s), specialCost(s.stop));
       assert.equal(s.tally.lastSpecial, undefined);
       assert.equal(
         s.meter.resting?.[0]?.code,

@@ -23,10 +23,10 @@ void test('level 20 gives both first-time and regular users the laser on the fir
     const before = arrive(18, uses, 0);
     for (let i = 0; i < 20; i++)
       assert.notEqual(nextSpecial(before, i), 'orbital');
-    for (const charge of [0, 1, 5, 9, 10, 19, 20]) {
+    for (const charge of [0, 1, 5, 9, 10, 14, 15, 19, 20]) {
       const start = arrive(19, uses, charge);
       const slot = charge > 0 ? 1 : 0;
-      assert.equal(specialCharge(start), charge);
+      assert.equal(specialCharge(start), Math.min(15, charge));
       if (slot) assert.equal(nextSpecial(start), nextSpecial(before));
       assert.equal(nextSpecial(start, slot), 'orbital');
       const draws = Array.from({ length: 100 }, (_, i) =>
@@ -39,13 +39,16 @@ void test('level 20 gives both first-time and regular users the laser on the fir
   }
 });
 
-void test('a level 20 laser waits for twenty hits, spends once and leaves the next move unchanged across a save', () => {
+void test('a level 20 laser waits for fifteen hits, spends once and leaves the next move unchanged across a save', () => {
   const s = arrive(19, 0, 0);
   s.phase = 'wave';
   marchingSheep(s, 10, 1);
   playButtons(s, 'S');
   assert.equal(s.meter.special, undefined);
-  s.tally.hits = 20;
+  s.tally.hits = 14;
+  playButtons(s, 'S');
+  assert.equal(s.meter.special, undefined);
+  s.tally.hits = 15;
   marchingSheep(s, 0.9, 1);
   const forecast = Array.from({ length: 30 }, (_, i) => nextSpecial(s, i + 1));
   const events = playButtons(s, 'S', 'S', 'S');
@@ -56,7 +59,7 @@ void test('a level 20 laser waits for twenty hits, spends once and leaves the ne
     ),
     ['orbital'],
   );
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 15, uses: 1 });
   const save = encodeSave(FURY_SAVE, {
     ...defaultFurySave(),
     run: checkpointOf(s, 'next'),
@@ -84,7 +87,7 @@ void test('a player waiting for level 21 can still use the laser earned on level
   const loaded = decodeSave(FURY_SAVE, () => save);
   const next = createFury({ seed: 11, resume: loaded.value.run });
   assert.equal(nextSpecial(next), 'orbital');
-  assert.equal(specialCharge(next), 20);
+  assert.equal(specialCharge(next), 15);
   assert.equal(nextSpecial(next, 1), nextSpecial(s, 1));
   assert.notEqual(nextSpecial(next, 1), 'orbital');
 });
@@ -105,7 +108,7 @@ void test('a v4 player with eleven paid lasers keeps the exact bank and gets the
   assert.equal(nextSpecial(next), 'bovine');
   assert.equal(nextSpecial(next, 1), 'orbital');
   assert.notEqual(nextSpecial(next, 2), 'orbital');
-  assert.equal(specialCharge(next), 20);
+  assert.equal(specialCharge(next), 15);
 });
 
 void test('upgrading a level 20 run saves the next stop and rejects a competing choice of laser slot', () => {
@@ -147,9 +150,9 @@ void test('an early v4 laser already on the pad plays once, then waits until lev
     );
     assert.equal(expected.includes('orbital'), false);
     assert.equal(new Set(expected).size, 9);
-    assert.equal(specialCharge(s), charge * 4);
+    assert.equal(specialCharge(s), Math.min(10, charge * 4));
     s.phase = 'wave';
-    s.tally.hits += 20 - charge * 4;
+    s.tally.hits += 10 - Math.min(10, charge * 4);
     marchingSheep(s, 0.9, 1);
     playButtons(s, 'S');
     for (let i = 0; i < 320; i++) playButtons(s);

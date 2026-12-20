@@ -4,7 +4,7 @@ import { stateHash } from '../../../../packages/core/src/index';
 import type { FuryCue } from '../../src/audio/cues';
 import { levelSounds } from '../../src/audio/stream';
 import { startRampage } from '../../src/sim/combat/slay';
-import { SPECIAL_COST, type SpecialId } from '../../src/sim/types/special';
+import { specialCost, type SpecialId } from '../../src/sim/types/special';
 import type { FuryState } from '../../src/sim/types/types';
 import { Litter } from '../../src/view/arena/litter';
 import { Banner } from '../../src/view/banner';
@@ -58,7 +58,7 @@ async function cavalry(t: TestContext, seats = 6, move: SpecialId = 'quake') {
       if (visible) paint();
     }
   };
-  s.tally.hits = SPECIAL_COST;
+  s.tally.hits = specialCost(s.stop);
   s.tally.drawnSpecial = move;
   startRampage(s, 6);
   for (let i = 0; i < seats; i++) marchingSheep(s, 0.02, 1);
@@ -70,8 +70,8 @@ async function cavalry(t: TestContext, seats = 6, move: SpecialId = 'quake') {
 void test('a paid quake lifts the six actual wheel passengers while both hooves keep scoring at ten presses a second', async (t) => {
   const { s, through, stage, riders, paint, sound } = await cavalry(t);
   through(108);
-  assert.equal(s.meter.guard?.atHit, 21);
-  assert.equal(s.tally.lastSpecial?.atHit, 21);
+  assert.equal(s.meter.guard?.atHit, 6);
+  assert.equal(s.tally.lastSpecial?.atHit, 6);
   through(135);
   const before = riders.map((v) => ({ x: v.x, y: v.y }));
   assert.equal(riders.filter((v) => v.visible && v.y < -HEADROOM).length, 6);
@@ -107,7 +107,7 @@ void test('a paid quake lifts the six actual wheel passengers while both hooves 
   }
   assert.deepEqual(sound(), []);
   through(169);
-  assert.equal(s.tally.hits, 27);
+  assert.equal(s.tally.hits, 12);
   assert.deepEqual(sound(), [[169, 'rib-snap']]);
   through(186);
   assert.ok(riders.every((v) => Math.abs(v.x) > 185));
@@ -214,7 +214,7 @@ void test('three seated victims leave the wheel intact until a fourth real passe
   through(108);
   assert.equal(riders.filter((v) => v.visible).length, 3);
   through(109);
-  assert.equal(s.tally.hits, 22);
+  assert.equal(s.tally.hits, 7);
   assert.equal(
     riders.flatMap((v) => v.getChildrenByLabel('hanging drop')).length,
     0,
@@ -237,7 +237,7 @@ void test('a compact landscape with no room above the strike line keeps the regu
 void test('the spinning copter leaves its cast in charge through the last paid guard kick', async (t) => {
   const { through, sound, riders, s } = await cavalry(t, 6, 'copter');
   through(270);
-  assert.equal(s.meter.guard?.atHit, 21);
+  assert.equal(s.meter.guard?.atHit, 6);
   assert.equal(
     riders.flatMap((v) => v.getChildrenByLabel('hanging drop')).length,
     0,
@@ -314,7 +314,7 @@ const cuts: [string, (s: FuryState) => void][] = [
     (s) => {
       s.meter.special = {
         id: 'quake',
-        atHit: 22,
+        atHit: s.tally.hits,
         startTick: s.step,
         caught: [],
         footwork: { code: 'LLRR.RR', side: 1 },

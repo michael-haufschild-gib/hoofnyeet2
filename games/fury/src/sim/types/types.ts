@@ -6,12 +6,14 @@ import type { MutatorId } from '../gear/mutators';
 import type { Mods } from '../gear/mods';
 import type { GadgetId, PerkId } from './perk-ids';
 import type { LocalKind, StageAction, StageWind } from './stage';
-import type { SpecialBank, SpecialCue, SpecialId } from './special';
+import type { SpecialBank, SpecialCue } from './special';
 import type { FootPress, FootAction } from './footwork';
 import type { CommandHit } from './command';
+import type { Checkpoint, Rank, Tally } from './career';
 import type { RealmId } from '../content/realms';
 
 export type { SuperId } from './auto';
+export type { Checkpoint, Rank, Tally } from './career';
 
 /** -1 is the left of the pony (the HOOF pad), 1 the right (the YEET pad). */
 export type Side = -1 | 1;
@@ -380,56 +382,6 @@ export interface Pony {
   /** The first tick that can pay the next insurance claim on either side. */
   claimTick?: number;
   blackholeUsed: boolean;
-}
-
-/** Totals a run accumulates; shown on the results card. */
-export interface Tally {
-  score: number;
-  combo: number;
-  bestCombo: number;
-  kills: number;
-  perfects: number;
-  hits: number;
-  /** One-time credit for teeth earned before the twenty-kick price. */
-  carriedKicks?: number;
-  /** Replaced on contact so every checkpoint keeps its own charge. */
-  lastSpecial?: { readonly atHit: number; readonly uses: number };
-  /** Selected on payment, using the move that just hit as the one to exclude. */
-  drawnSpecial?: SpecialId;
-  /** Paid slot reserved on entering level 20. Travelling with a full bank does not move it. */
-  orbitalAt?: number;
-  /** Lasers from the v4 rotation never count towards the nine regular moves. */
-  pastOrbitals?: number;
-  /** The cooldown carries through checkpoints, never a failed attempt. */
-  lastDetonationStop?: number;
-  whiffs: number;
-  coins: number;
-  bosses: number;
-  spared: number;
-  monstered: number;
-  deaths: number;
-  /** Hits the pony has taken. */
-  hurts: number;
-  tricks: number;
-  /** Rank points: three for every S, two for an A, one for a B. */
-  style: number;
-}
-
-/** The grade a finished level earns. */
-export type Rank = 'S' | 'A' | 'B' | 'C';
-
-/** Where a run restarts after a death: the start of its current level. */
-export interface Checkpoint {
-  seed: number;
-  stop: number;
-  /** Deaths on this level so far. Enough of them earn some pity. */
-  tries: number;
-  /** Earned fraction of the next Rampage at the start of the level. */
-  rage?: number;
-  /** A partial AUTO charge or the loaded weapon, including its last free reload. */
-  auto?: number | { readonly weapon: SuperId; readonly copy: boolean };
-  perks: PerkId[];
-  tally: Tally;
 }
 
 /** The whole simulation. Advance it with stepFury in games/fury/src/sim/sim.ts. */

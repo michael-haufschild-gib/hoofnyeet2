@@ -1,0 +1,53 @@
+import type { SuperId } from './auto';
+import type { PerkId } from './perk-ids';
+import type { SpecialId } from './special';
+
+/** Run totals shown on the results card. */
+export interface Tally {
+  score: number;
+  combo: number;
+  bestCombo: number;
+  kills: number;
+  perfects: number;
+  hits: number;
+  /** One-time credit for teeth earned before the twenty-kick price. */
+  carriedKicks?: number;
+  /** Replaced on contact so every checkpoint keeps its own charge. */
+  lastSpecial?: { readonly atHit: number; readonly uses: number };
+  /** Selected on payment, using the move that just hit as the one to exclude. */
+  drawnSpecial?: SpecialId;
+  /** Paid slot reserved on entering level 20. Travelling with a full bank does not move it. */
+  orbitalAt?: number;
+  /** Lasers from the v4 rotation never count towards the nine regular moves. */
+  pastOrbitals?: number;
+  /** The cooldown carries through checkpoints, never a failed attempt. */
+  lastDetonationStop?: number;
+  whiffs: number;
+  coins: number;
+  bosses: number;
+  spared: number;
+  monstered: number;
+  deaths: number;
+  /** Hits the pony has taken. */
+  hurts: number;
+  tricks: number;
+  /** Three rank points for every S, two for an A, one for a B. */
+  style: number;
+}
+
+/** The grade a finished level earns. */
+export type Rank = 'S' | 'A' | 'B' | 'C';
+
+/** The start of the current level is the recovery point after a death. */
+export interface Checkpoint {
+  seed: number;
+  stop: number;
+  /** Deaths on this level so far. Enough of them earn some pity. */
+  tries: number;
+  /** Earned fraction of the next Rampage at the start of the level. */
+  rage?: number;
+  /** A partial AUTO charge or the loaded weapon, including its last free reload. */
+  auto?: number | { readonly weapon: SuperId; readonly copy: boolean };
+  perks: PerkId[];
+  tally: Tally;
+}

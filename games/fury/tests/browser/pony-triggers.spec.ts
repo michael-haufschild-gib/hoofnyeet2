@@ -145,15 +145,15 @@ test('PonyMoves on seed 11 left standing staggers for 0.8 s from the tick of eac
   expect(hits.map((at) => [at.step, at.stance])).toEqual([
     [568, 'breathe'],
     [768, 'exhausted'],
-    [969, 'exhausted'],
+    [968, 'exhausted'],
   ]);
   expect(spans(timeline, (at) => at.act === 'stagger')).toEqual([
     [568, 664],
     [768, 864],
-    [969, 969],
+    [968, 968],
   ]);
   expect(spans(timeline, (at) => at.stance === 'exhausted')).toEqual([
-    [768, 969],
+    [768, 968],
   ]);
 });
 

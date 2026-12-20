@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { TRICKS } from '../../src/sim/gear/tricks';
 import { Banner } from '../../src/view/banner';
 import type { Show } from '../../src/view/show';
 import { directShow } from '../../src/view/showrunner';
@@ -89,4 +90,35 @@ void test('a full command landing on the very first squeeze leads with the joke 
   assert.deepEqual(read(0.51), ['BENCH PRESS', 'FEEL THE BURN']);
   read(0.25);
   assert.deepEqual(read(0.16), ['MEAT PRESS!', 'KICK BOTH SIDES']);
+});
+
+void test('a trick during a double bill leaves every word in the short boss rail large enough to read', (t) => {
+  const { banner, s } = boards(t);
+  const layout = standsLayout(568, 320);
+  const { ring } = layout.sky;
+  const wide = standsLayout(1280, 720);
+  for (const id of ['nado', 'jackhammer', 'scissor', 'riverdance'] as const) {
+    const { name, cry } = TRICKS[id];
+    banner.show({
+      title: name,
+      sub: cry,
+      move: 'trick',
+      minor: id !== 'riverdance',
+    });
+    for (const dt of [1 / 120, 0.1, 0.11]) {
+      banner.update(s, layout, dt);
+      const [title, sub] = posterLines(banner.view.children);
+      if (!title || !sub) assert.fail(name);
+      assert.equal(title.text.replaceAll('\n', ' '), name);
+      assert.equal(sub.text.replaceAll('\n', ' '), cry);
+      const top = title.getBounds();
+      const bottom = sub.getBounds();
+      assert.ok(top.top >= ring.top && bottom.bottom <= ring.bottom, name);
+      assert.ok(top.bottom <= bottom.top, name);
+      assert.ok(top.height >= 12, name);
+      assert.ok(bottom.height / sub.text.split('\n').length >= 10, cry);
+    }
+    banner.update(s, wide, 0);
+    assert.equal(posterLines(banner.view.children)[1]?.text, cry);
+  }
 });

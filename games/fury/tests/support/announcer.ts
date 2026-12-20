@@ -27,6 +27,7 @@ export function announcerStage() {
     arena: {
       doom: { down: false },
       tag: quiet,
+      knockLater: quiet,
       radar: { clock: quiet },
       props: { smash: () => [] },
       crowd: { splash: quiet, rave: quiet, cheer: quiet },

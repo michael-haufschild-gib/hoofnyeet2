@@ -99,7 +99,7 @@ function eulogise(show: Show, ev: Knockout, x: number, y: number) {
 function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   eulogise(show, ev, x, y);
   show.popups.award(ev);
-  const callout = chainTitle(ev.chain);
+  const callout = chainTitle(ev.chain, ev.cause);
   if (callout)
     show.banner.show({
       title: callout,

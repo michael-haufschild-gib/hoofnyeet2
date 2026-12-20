@@ -201,7 +201,8 @@ export class Banner {
     if (this.card?.ready && height < 60) return 0.49;
     if (!this.sub.text.includes('\n')) return 0.32;
     if (this.introducing || this.reminder) return 0.47;
-    return height < 60 && specialBilling(this.card) ? 0.56 : 0.32;
+    const move = specialBilling(this.card) || this.card?.move === 'trick';
+    return height < 60 && move ? 0.56 : 0.32;
   }
 
   private get openingStrike() {
@@ -257,9 +258,7 @@ export class Banner {
   private wrap(area: Layout['sky']['bout'], ui: number) {
     if (this.area === area || !this.card) return;
     this.area = area;
-    const width = (area.right - area.left) / ui;
-    const height = (area.bottom - area.top) / ui;
-    wrapHeadline(this.title, this.sub, this.card, width, height, !!this.wing);
+    wrapHeadline(this.title, this.sub, this.card, area, ui, !!this.wing);
   }
 
   private broadcastBand(s: FuryState, sky: Layout['sky']) {

@@ -1,7 +1,7 @@
 /** Announcer copy. Nothing here affects play. */
 
 import { SPECIAL_COST } from '../sim/types/special';
-import type { FuryState, Rank } from '../sim/types/types';
+import type { Cause, FuryState, Rank } from '../sim/types/types';
 
 const VERDICTS: Record<Rank, string> = {
   S: 'Disgusting. Do it again.',
@@ -31,6 +31,8 @@ const STREAKS: readonly (readonly [number, string])[] = [
   [400, 'NEIGH-PALM'],
   [500, 'PLEASE GO OUTSIDE'],
 ];
+
+const COLLATERAL: readonly Cause[] = ['blast', 'gas', 'gadget', 'perk'];
 
 const CHAINS = [
   '',
@@ -171,9 +173,10 @@ export function streakTitle(n: number) {
   return STREAKS.find(([count]) => count === n)?.[1] ?? n + ' COMBO';
 }
 
-/** The callout for a line drive that took `chain` victims. */
-export function chainTitle(chain: number) {
-  return CHAINS[Math.min(chain, CHAINS.length - 1)] ?? '';
+/** Collateral pays its chain bonus, but gets its punchline at the impact. */
+export function chainTitle(chain: number, cause: Cause) {
+  const title = CHAINS[Math.min(chain, CHAINS.length - 1)];
+  return title && !COLLATERAL.includes(cause) ? title : '';
 }
 
 function fill(template: string, name: string) {

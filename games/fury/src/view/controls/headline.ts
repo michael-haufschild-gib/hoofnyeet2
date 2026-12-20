@@ -61,7 +61,10 @@ function holdsOpening(card: Card, prior: Card, age: number) {
   if (prior.lesson && card.move === 'rampage' && age < LESSON_TIME) return true;
   if (prior.lesson && age === 0)
     return !specialBilling(card) && card.move !== 'orbital';
-  return prior.move === 'orbital' || (!!prior.ink && age < 0.48);
+  // A trick can rack up a triple before its name has painted even once.
+  const hold =
+    !!prior.ink || (prior.move === 'trick' && card.minor === 'streak');
+  return prior.move === 'orbital' || (hold && age < 0.48);
 }
 
 /**
@@ -115,15 +118,22 @@ export function wrapHeadline(
   title: BitmapText,
   subtitle: BitmapText,
   card: Card,
-  width: number,
-  height: number,
+  area: Layout['sky']['bout'],
+  ui: number,
   wing: boolean,
 ) {
+  const pixels = area.right - area.left;
+  const width = pixels / ui;
+  const height = (area.bottom - area.top) / ui;
   const low = height < 60 && card.billing === undefined;
   const sub = headlineCopy(card, width, height);
   // A long joke reads larger if the title gives it the second line of the low rail.
+  // Five pixels per character keeps a trick's chant at roughly ten pixels tall.
   const compact =
-    low && specialBilling(card) && sub.length * height > 10 * width;
+    low &&
+    (card.move === 'trick'
+      ? sub.length * 5 > pixels
+      : specialBilling(card) && sub.length * height > 10 * width);
   const single = card.billing || compact || (low && card.ready);
   title.text = single ? card.title : splitCallout(card.title, width / 10);
   const columns = width / (wing ? 9 : 7);

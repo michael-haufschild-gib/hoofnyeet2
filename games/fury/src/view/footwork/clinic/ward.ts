@@ -104,6 +104,7 @@ export class Clinic extends ScoredSet {
     this.kidneys = Array.from({ length: 6 }, (_, i) =>
       this.prop(3, 'kidney ' + (i + 1)),
     );
+    this.bedpan = this.prop(8, 'bedpan');
     this.patients = [
       this.guest(),
       this.guest(),
@@ -118,7 +119,6 @@ export class Clinic extends ScoredSet {
       this.prop(7, 'twins'),
       this.prop(7, 'triplets'),
     ] as const;
-    this.bedpan = this.prop(8, 'bedpan');
     this.gold = layer.addChild(winner());
     this.sparks = this.copies(
       new Graphics()

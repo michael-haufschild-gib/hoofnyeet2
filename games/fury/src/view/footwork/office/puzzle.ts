@@ -1,8 +1,10 @@
 import { ease } from '../../../../../../packages/core/src/index';
+import { ventImpulse } from '../../scenery/vents/marks';
 import { stuntPicture } from '../scored';
 import type { Office } from './desk';
 
 const PATH = [2, 1, 0, 3, 6, 7, 8, 5, 4] as const;
+const CORNER = { x: -30, y: -29 };
 const LAP = (236 - 103) / 8;
 
 function column(index: number) {
@@ -31,9 +33,11 @@ function tiles(set: Office, tick: number, x: number, y: number) {
     panel.rotation = (1 - reveal) * 0.34 + scatter * (1 + index * 0.6);
     panel.scale.set(reveal * (1 - 0.13 * dip), 1 - 0.13 * dip);
     pass.visible = at >= 0;
-    pass.position.set(mx - 30, my - 29);
+    if (!pass.visible) continue;
+    panel.updateLocalTransform();
+    panel.localTransform.apply(CORNER, pass.position);
     pass.rotation = panel.rotation;
-    pass.scale.set(0.61 + 0.39 * ease.outBack(at / 10));
+    pass.scale.set(panel.scale.y * (0.61 + 0.39 * ease.outBack(at / 10)));
   }
 }
 
@@ -44,14 +48,25 @@ function point(set: Office, tick: number, x: number, y: number) {
     b = PATH[index + 1] ?? 4;
   const t = ease.inOutQuad(current - index);
   const reach = ease.outCubic((tick - 46) / 57);
-  const push = ease.inQuad((tick - 236) / 37);
+  const press = ease.inOutQuad((tick - 236) / 28);
+  const fling = ease.inQuad((tick - 272) / 31);
   const hop = Math.sin(Math.PI * (current - index));
-  const tx =
+  let tx =
     x +
     105 * (column(a) + (column(b) - column(a)) * t) +
-    set.edge * (1 - reach + push);
-  const ty = y + 102 * (row(a) + (row(b) - row(a)) * t) - 22 * hop - 297 * push;
-  const angle = -0.36 + 0.21 * hop + 1.8 * push;
+    set.edge * (1 - reach);
+  let ty = y + 102 * (row(a) + (row(b) - row(a)) * t) - 22 * hop;
+  if (press > 0) {
+    const edge = set.correct.x - (80 / 288) * set.correct.width;
+    const crown = set.correct.y - (97 / 288) * set.correct.height;
+    tx += (edge - tx) * press + set.edge * fling;
+    ty +=
+      (crown - ty) * press -
+      268 * press * (1 - press) -
+      110 * ease.outCubic((tick - 272) / 33) -
+      187 * fling;
+  }
+  const angle = -0.36 + 0.21 * hop - 2.72 * press + 3 * fling;
   const size = 158 + 34 * hop;
   const dx = (size * 109) / 288,
     dy = (size * 111) / 288;
@@ -99,12 +114,16 @@ export function captchaBeef(set: Office, tick: number) {
   );
   witnesses(set, tick, x, y);
   tiles(set, tick, x, y);
-  point(set, tick, x, y);
+  // The plinth stays put as the finger loads the spring.
+  const squash = 17 * ventImpulse(tick, 264, 272, 278);
+  const height = 201 - 2 * squash;
   stuntPicture(
     set.correct,
     197,
-    1 - (1 - stamp) * 378 + 352 * exit,
-    201 * stamp,
+    54 - (1 - stamp) * 431 + squash + 352 * exit,
+    height * stamp,
     0.19 * (1 - stamp) + 0.37 * exit,
+    (201 + squash) / height,
   );
+  point(set, tick, x, y);
 }

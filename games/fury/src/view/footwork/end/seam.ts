@@ -123,11 +123,16 @@ export class RealitySeam {
   /** The slot is closed both above its start and below the slider. @hot */
   open(f: FinaleFrame, z: number, wobble: number) {
     const reach = Math.min(0.391 * f.w, 0.481 * f.h);
+    // On a tall stage the cloth bunches above the tab, keeping the clasp
+    // below the scoreboard. The rip still opens to its full size at contact.
+    const fold = 106 * ease.smoothstep((f.h - 500) / 70) * (1 - z);
+    const top = TOP * f.h + fold;
+    const travel = TRAVEL * f.h - fold;
     this.x = wobble * (1 - 0.6 * z);
-    this.y = f.h * (TOP + TRAVEL * z);
+    this.y = top + travel * z;
     for (let row = 0; row <= COUNT; row++) {
       const u = row / COUNT;
-      const y = (TOP + TRAVEL * u) * f.h;
+      const y = top + travel * u;
       const w = reach * Math.sqrt(Math.max(0, 4 * u * (z - u)));
       const x = wobble * (1 - 0.6 * u);
       this.lining.edge(row, x - w, y, x + w, y);

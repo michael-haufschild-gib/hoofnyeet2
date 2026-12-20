@@ -193,3 +193,35 @@ void test('a surviving boss singes at the real impact without leaving a coal car
   assert.equal(find('magma seams', glance).visible, true);
   assert.equal(find('inferno', glance).visible, false);
 });
+
+void test('the barbecue rib lifts out of the falling shorts and clears the scoreboard through its second wing stroke', async (t) => {
+  const { show, find } = await barbecue(t);
+  const shorts = find('insurance');
+  const rib = find('flying spare rib');
+  const halo = find('halo');
+  for (const side of [-1, 1] as const) {
+    show.start(side);
+    for (const [width, height] of [
+      [320, 336],
+      [320, 398],
+      [568, 320],
+    ] as const) {
+      show.draw(IGNITE + 0.89, width, height);
+      assert.equal(rib.visible, true);
+      const origin = shorts.getGlobalPosition();
+      const here = rib.getGlobalPosition();
+      assert.ok(Math.hypot(origin.x - here.x, origin.y - here.y) < 0.001);
+      for (const delay of [1.25, 1.32, 1.47]) {
+        show.draw(IGNITE + delay, width, height);
+        const crown = halo.getGlobalPosition();
+        assert.ok(crown.y > (width > height ? 65 : 89));
+        assert.ok(origin.y - rib.getGlobalPosition().y > 15);
+        assert.ok(shorts.getGlobalPosition().y > origin.y + 65);
+        assert.ok(
+          halo.getGlobalPosition().y <
+            find('scream').getGlobalPosition().y - 33,
+        );
+      }
+    }
+  }
+});

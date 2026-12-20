@@ -156,9 +156,14 @@ export class ScoredGuest {
     this.impact.alpha = 1 - ease.inQuad(progress);
   }
 
+  /** Survivors still took a scheduled hit even though their portrait stays on the battlefield. */
+  get struck() {
+    return this.contact && this.age >= 0;
+  }
+
   /** A prop can have a face of its own in an empty lane, never on top of an actual guest. */
   get occupied() {
-    return this.contact && this.face.texture !== Texture.EMPTY && this.age >= 0;
+    return this.struck && this.face.texture !== Texture.EMPTY;
   }
 
   /** Arc straight from the scored contact onto the moving prop. */

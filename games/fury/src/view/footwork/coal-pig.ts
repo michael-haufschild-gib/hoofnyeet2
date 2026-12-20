@@ -1,4 +1,4 @@
-import { Container } from 'pixi.js';
+import { Container, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
@@ -24,18 +24,19 @@ class Angel {
     this.halo = stuntProp(art, 'rotisserie', this.view, 11, 99, 'halo');
   }
 
-  /** The roast leaves first. Its halo catches up on the second wing stroke. @hot */
-  fly(age: number) {
+  /** The roast escapes the falling shorts. Its halo catches up on the second wing stroke. @hot */
+  fly(age: number, shorts: Sprite) {
     const u = age - 0.89;
     this.view.visible = u >= 0;
     if (!this.view.visible) return;
     const flap = Math.sin(20 * u);
+    const lift = ease.outCubic(u / 0.255);
     this.view.position.set(
-      -17 * Math.sin(6 * u),
-      18 - 54 * ease.outCubic(u / 0.49) - 5 * flap,
+      shorts.x * (1 - lift) - 17 * Math.sin(6 * u),
+      shorts.y * (1 - lift) + 27 * lift - 5 * flap,
     );
     this.view.scale.set(0.16 + 0.84 * ease.outBack(u / 0.23));
-    this.view.rotation = 0.09 * flap;
+    this.view.rotation = shorts.rotation * (1 - lift) + 0.09 * flap;
     this.view.alpha = 1 - ease.smoothstep((u - 0.61) / 0.24);
     this.face.position.set(-30, -14 - 6 * flap);
     this.face.rotation = -0.12 + 0.13 * flap;
@@ -203,8 +204,11 @@ export class BarbecueBoar {
       this.thumb.visible =
       this.shorts.visible =
         age >= 0;
-    this.angel.fly(age);
-    if (age >= 0) return this.smoulder(age);
+    if (age >= 0) {
+      this.smoulder(age);
+      return this.angel.fly(age, this.shorts);
+    }
+    this.angel.view.visible = false;
     this.cook.view.position.set(
       57 * (1 - arrive) + 14 * spit,
       -138 * (1 - arrive) + 7 * Math.sin(13 * p),

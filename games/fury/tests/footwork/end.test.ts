@@ -3,6 +3,7 @@ import { test, type TestContext } from 'node:test';
 import { STEP } from '../../src/sim/tuning';
 import { commandShow } from '../../src/sim/types/command';
 import type { FootCode } from '../../src/sim/types/footwork';
+import { fitLayout } from '../../src/view/stage';
 import { EndShow } from '../../src/view/footwork/end/show';
 import { actorPath } from '../../src/view/players/program';
 import type { paintGrid } from '../../src/view/scenery/paint-grid';
@@ -230,5 +231,45 @@ void test('Factory Reset leaves a surviving boss at the strike while a real casu
     show.start('LRXRR.RX', side, true);
     draw(hit);
     assert.equal(face(0).texture, art.actor('sheep'));
+  }
+});
+
+void test('Factory Reset holds its last eye in the tab below the board and looks after the departing glove on both sides', async (t) => {
+  const { show, find } = await rig(t);
+  const wipe = when('LRXRR.RX', 0);
+  for (const side of [-1, 1] as const) {
+    show.start('LRXRR.RX', side);
+    const eye = find('last witness');
+    const pull = find('reset slider');
+    for (const [width, height] of [
+      [320, 480],
+      [320, 568],
+      [390, 844],
+      [568, 320],
+    ] as const) {
+      const { play, board, portrait, lane } = fitLayout({
+        width,
+        height,
+        dpr: 2,
+        safe: { left: 0, right: 0, top: 0, bottom: 0 },
+      });
+      show.draw(wipe, width, play);
+      assert.ok(
+        Math.abs(pull.toGlobal({ x: 0, y: 0 }).y - play * 0.711) < 0.001,
+      );
+      show.draw(wipe + 0.39, width, play);
+      assert.equal(eye.visible, false);
+      show.draw(wipe + 0.5, width, play);
+      const caught = eye.rotation;
+      for (const delay of [0.5, 0.6, 0.7]) {
+        show.draw(wipe + delay, width, play);
+        const pin = pull.toLocal({ x: 0, y: 0 }, eye);
+        assert.ok(Math.hypot(pin.x, pin.y - 155) < 0.001);
+        if (portrait) assert.ok(pull.getBounds().minY > board.bottom);
+        assert.ok(eye.getBounds().height >= 26);
+        assert.ok(eye.getBounds().maxY < lane);
+      }
+      assert.ok(caught > 1.3 && eye.rotation < 0);
+    }
   }
 });

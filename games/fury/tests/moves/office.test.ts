@@ -178,3 +178,48 @@ void test('mum changes hands behind the server without collapsing her silhouette
     assert.ok(prop(show, 'mum').width > 162);
   }
 });
+
+void test('all nine CAPTCHA marks stay in their own corners through the press and the spinning breakaway', async (t) => {
+  const { show } = await office(t);
+  for (const side of [-1, 1] as const) {
+    show.start('LLXLL.RX', side);
+    for (const tick of [236, 241, 271, 301, 315]) {
+      show.draw(tick * STEP, 320, 398);
+      const stamped = visible(show, 'check', 9);
+      assert.equal(stamped.length, 9);
+      for (const [i, stamp] of stamped.entries()) {
+        const tile = prop(show, 'tile ' + (i + 1));
+        const corner = tile.toLocal({ x: 0, y: 0 }, stamp);
+        assert.ok(
+          Math.hypot(corner.x + 30, corner.y + 29) < 0.001,
+          stamp.label + ' at ' + tick,
+        );
+      }
+    }
+  }
+});
+
+void test('the CAPTCHA cursor punches the confirmation dome and springs clear as the tiles fly', async (t) => {
+  const { show } = await office(t);
+  for (const side of [-1, 1] as const) {
+    show.start('LLXLL.RX', side);
+    const hand = prop(show, 'cursor');
+    const bell = prop(show, 'correct');
+    const fingertip = () => hand.toGlobal({ x: -109, y: -111 });
+    const base = () => bell.toGlobal({ x: 0, y: 144 }).y;
+    show.draw(264 * STEP, 320, 398);
+    const top = fingertip().y;
+    const foot = base();
+    for (const tick of [264, 268, 272]) {
+      show.draw(tick * STEP, 320, 398);
+      const crown = bell.toGlobal({ x: -80, y: -97 });
+      const tip = fingertip();
+      assert.ok(Math.hypot(crown.x - tip.x, crown.y - tip.y) < 1);
+      assert.ok(Math.abs(base() - foot) < 0.01);
+    }
+    assert.ok(fingertip().y > top + 12);
+    show.draw(279 * STEP, 320, 398);
+    assert.ok(fingertip().y < top - 25);
+    assert.ok(prop(show, 'tile 3').rotation > 0);
+  }
+});

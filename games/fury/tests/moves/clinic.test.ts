@@ -150,6 +150,69 @@ void test('Bedpan Alley knocks all ten upright bone pins from their spots before
   assert.equal(part(show, 'bedpan').visible, true);
 });
 
+void test('Bedpan Alley keeps a miss out of the medals after Practice and awards a real survivor contact without conjuring a body', async (t) => {
+  const { show } = await clinic(t);
+  show.start('LLRLR.LRL', -1, true);
+  show.draw(234 * STEP, 320, 398);
+  assert.equal(part(show, 'gold').visible, true);
+
+  show.start('LLRLR.LRL', -1);
+  show.draw(234 * STEP, 320, 398);
+  assert.equal(part(show, 'gold').visible, false);
+  assert.equal(part(show, 'bedpan').visible, true);
+  assert.equal(Math.abs(part(show, 'pin 1').rotation), 0);
+  assert.equal(part(show, 'chip 1').visible, false);
+
+  show.start('LLRLR.LRL', 1);
+  show.hit(211, 289, 74, undefined, 0);
+  show.draw(51 * STEP, 320, 398);
+  assert.equal(part(show, 'contact 1').visible, true);
+  assert.equal(part(show, 'guest 1').visible, false);
+  assert.equal(part(show, 'gold').visible, false);
+  show.draw(234 * STEP, 320, 398);
+  assert.equal(part(show, 'gold').visible, true);
+  assert.notEqual(part(show, 'pin 1').rotation, 0);
+});
+
+void test('Bedpan Alley scoops the first three opponents in front of the bowl at both banks without covering their impact stars', async (t) => {
+  const { show, art } = await clinic(t);
+  const pan = part(show, 'bedpan');
+  const stage = pan.parent;
+  if (!stage) throw new Error('Missing bowling lane');
+  const body = art.actor('sheep');
+  show.start('LLRLR.LRL', -1);
+  for (const [i, x] of [114, 207, 273].entries()) {
+    const first = i === 0;
+    show.hit(x, 291, 44, body, first ? 0 : 1);
+    show.draw((first ? 51 : 101) * STEP, 320, 398);
+    for (const name of ['contact ', 'guest ']) {
+      const node = part(show, name + (i + 1));
+      assert.equal(node.visible, true);
+      assert.ok(stage.getChildIndex(node) > stage.getChildIndex(pan));
+      const at = node.getGlobalPosition();
+      assert.ok(Math.abs(at.x - x) < 0.01 && Math.abs(at.y - 291) < 0.01);
+    }
+  }
+});
+
+void test('Bedpan Alley keeps all three scooped patients in frame on the run to the pins in both orientations', async (t) => {
+  const { show } = await clinic(t);
+  for (const [width, height, side] of [
+    [320, 398, -1],
+    [844, 390, 1],
+  ] as const) {
+    show.start('LLRLR.LRL', side, true);
+    for (let tick = 123; tick < 191; tick += 4) {
+      show.draw(tick * STEP, width, height);
+      for (let i = 1; i <= 3; i++) {
+        const bounds = part(show, 'guest ' + i).getBounds();
+        assert.ok(bounds.minX >= 0 && bounds.maxX <= width);
+        assert.ok(bounds.minY >= 0 && bounds.maxY <= height);
+      }
+    }
+  }
+});
+
 void test('the surgeon stays in his saddle through a jump and breaks both rails, with room above the hat after rotation', async (t) => {
   const { show } = await clinic(t);
   show.start('LLRLR.RX', 1, true);

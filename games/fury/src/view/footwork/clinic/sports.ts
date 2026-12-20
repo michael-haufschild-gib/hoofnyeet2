@@ -30,44 +30,50 @@ function bonePins(set: Clinic, tick: number, entry: number) {
 }
 
 function ricochets(set: Clinic, tick: number, x: number, y: number) {
-  const bounce = ease.inQuad((tick - 101) / 51);
+  const bounce = ease.inOutSine((tick - 101) / 51);
+  const hop = 52 * Math.sin(Math.PI * bounce);
   const shock = ease.outQuad((tick - 191) / 55);
   set.patients[0].carry(
-    x + 317 * bounce,
-    y - 38 - 134 * bounce,
+    x - 46 + 136 * bounce + 87 * shock,
+    y - 66 - 36 * bounce - hop - 28 * shock,
     68,
     -5 * bounce,
     17,
     78,
   );
   set.patients[1].carry(
-    x + 35,
-    y - 38 - 144 * shock,
+    x + 42,
+    y - 49 - 85 * shock,
     65,
     -0.32 + 6 * shock,
     22,
     64,
   );
   set.patients[2].carry(
-    x - 27,
-    y - 42 - 194 * shock,
+    x - 28,
+    y - 58 - 94 * shock,
     62,
     0.26 - 5 * shock,
     19,
     80,
   );
   set.patients[3].carry(
-    x - 83 - 132 * shock,
+    x - 83 - 110 * shock,
     y - 112 * shock,
     72,
     -1 - 4 * shock,
   );
   set.patients[4].carry(
-    x + 84 + 102 * shock,
-    y - 28 + 80 * shock,
+    x + 84 + 126 * shock,
+    y - 28 + 108 * shock,
     76,
     0.75 + 5 * shock,
   );
+}
+
+function hasBowled(set: Clinic) {
+  for (const patient of set.patients) if (patient.struck) return true;
+  return false;
 }
 
 /** Cross two gutters with the pan, scatter exactly ten bone pins and bring on the gold. */
@@ -78,11 +84,13 @@ export function bedpanAlley(set: Clinic, tick: number) {
   const runway = set.drop / 228;
   set.lane.scale.y = 1 + runway;
   set.lane.position.set(0, entry + 101 * runway);
-  bonePins(set, tick, entry);
+  const strike = hasBowled(set);
+  bonePins(set, strike ? tick : 0, entry);
   const bowl = ease.inOutQuad(tick / 51);
   const returnTrip = ease.inOutSine((tick - 51) / 50);
   const fire = ease.inQuad((tick - 101) / 90);
   const win = ease.outBack((tick - 191) / 41);
+  const skid = strike ? 0 : ease.outQuad((tick - 191) / 58);
   const exit = ease.inQuad((tick - 249) / 45);
   const bank = Math.sin(Math.PI * returnTrip);
   const x =
@@ -91,24 +99,27 @@ export function bedpanAlley(set: Clinic, tick: number) {
     217 * returnTrip -
     267 * fire +
     81 * win +
+    94 * skid +
     set.edge * exit;
   const y =
     110 -
     45 * bank -
     139 * fire +
     26 * win +
+    116 * skid +
     set.drop * (1 - fire) +
     316 * exit;
-  const spin = 0.16 * bowl - 1.08 * bank - 0.72 * fire + 0.62 * win;
-  const size = 172 + 57 * returnTrip - 137 * fire + 235 * win;
+  const spin =
+    0.16 * bowl - 1.08 * bank - 0.72 * fire + 0.62 * win + 4.8 * skid;
+  const size = 172 + 57 * returnTrip - 137 * fire + (strike ? 235 : 110) * win;
   ricochets(set, tick, x, y);
   stuntPicture(set.bedpan, x, y, size, spin);
   const award = ease.outBack((tick - 202) / 28);
-  set.gold.visible = award > 0;
+  set.gold.visible = strike && award > 0;
   set.gold.position.set(x + 104, y + 56);
   set.gold.rotation = 0.43 * award - 0.12;
   set.gold.scale.set(award);
-  scatter(set, tick - 191, -103, -56, 0xffd233);
+  scatter(set, strike ? tick - 191 : -1, -103, -56, 0xffd233);
 }
 
 function boots(

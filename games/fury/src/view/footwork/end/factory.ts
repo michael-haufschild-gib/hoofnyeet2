@@ -90,9 +90,10 @@ class Pull {
     this.hand.alpha = reach * (1 - release);
     this.held.visible = t >= 0.398;
     this.held.position.set(px, py);
-    this.held.rotation = -1.2 + Math.sin((t - 0.41) * 20);
+    // First stare into the hole. Then follow the fingers that let go.
+    this.held.rotation = 1.91 - 2.25 * ease.outBack((t - 0.515) / 0.17);
     this.held.scale.set(
-      (37 * ease.outBack((t - 0.398) / 0.091)) /
+      (51 * ease.outBack((t - 0.398) / 0.091)) /
         Math.max(1, this.held.texture.height),
     );
   }

@@ -342,6 +342,11 @@
           "value": 68,
           "wp": "Fury G300 · Title practice carries into live fights",
           "reason": "Keep practiced power moves in time with the title or current song and preserve earned gold through split chords."
+        },
+        {
+          "value": 69,
+          "wp": "Fury G324 · One impact per line drive crossing",
+          "reason": "Pay a bowling hit only on a real crossing, including when a shove changes the target's path. Preserve a return hit when the target overtakes the drive."
         }
       ],
       "viewRules": [

@@ -20,7 +20,10 @@ import {
 import { SOAPBOX } from '../../../src/rigs/soapbox/company';
 
 function visitor(plan: PlayerPlan) {
-  const result = compileRig(playerRig(plan), new Set(['0', '1', '2', '3']));
+  const result = compileRig(
+    playerRig(plan),
+    new Set(['0', '1', '2', '3', '4', '5']),
+  );
   if (!result.ok) assert.fail(JSON.stringify(result.error));
   const rig = result.value;
   const pose = createPose(rig);
@@ -28,13 +31,18 @@ function visitor(plan: PlayerPlan) {
   const cycle = playClip(tracks, 0, 'run', { loop: true });
   const close = playClip(tracks, 1, 'near');
   close.additive = true;
+  const toss = plan.reaction ? playClip(tracks, 2, 'reaction') : null;
+  if (toss) toss.additive = true;
   const pin = new Float64Array(6);
+  const crown = new Float64Array(6);
   function at(run: number, near: number) {
     cycle.time = run;
     close.time = near;
+    if (toss) toss.time = near;
     sample(rig, tracks, 0, pose);
     solveWorld(rig, pose, IDENTITY_AFFINE);
     solveSocket(rig, pose, 'flank', pin);
+    if (plan.crown) solveSocket(rig, pose, 'crown', crown);
   }
   function value(bone: string, channel: BoneChannel) {
     return pose.local[channelAt(rig, bone, channel)] ?? 0;
@@ -51,7 +59,7 @@ function visitor(plan: PlayerPlan) {
     );
     return { x: tx + a * x + c * y, y: ty + b * x + d * y };
   }
-  return { at, value, on, point, pose, pin, rig };
+  return { at, value, on, point, pose, pin, crown, rig };
 }
 
 void test('all six visitors close their loops cleanly and keep the strike on the leading side through a 30 Hz charge', () => {
@@ -110,6 +118,44 @@ void test('the moderator dips his brim then dents it with the hammer on the firs
   assert.ok(point('banhammer', -9, -23).x - tap.x > 17);
 });
 
+void test('the moderator interrupts with a raised finger clear of the brim and drops it on the hammer blow', () => {
+  const { at, point, value } = visitor(SOAPBOX.moderator);
+  at(0.2, 0);
+  const lap = point('correction', 0, -27);
+  const low = point('felt', 0, -25);
+  at(0.2, 0.57);
+  const up = point('correction', 0, -27);
+  assert.ok(up.y < lap.y - 24);
+  assert.ok(point('felt', 0, -25).y < low.y - 15);
+  assert.ok(up.x < point('fedora', -30, -15).x - 4);
+  at(0.42, 1);
+  assert.ok(point('correction', 0, -27).y > up.y + 25);
+  assert.equal(value('felt', 'scaleY'), 0.5);
+});
+
+void test('three matching beards face in, trade the mic across both shoulders and duck in succession', () => {
+  const { at, point, value, pose, rig } = visitor(SOAPBOX.podfather);
+  at(0.33, 0);
+  const heads = ['guest', 'shout', 'host'];
+  const beards = heads.map((name) => pose.attachment[slotAt(rig, name)]);
+  assert.equal(new Set(beards).size, 1);
+  assert.ok(value('guest', 'scaleX') < 0 && value('host', 'scaleX') > 0);
+  const guest = point('guest');
+  const host = point('host');
+  assert.ok(guest.x < point('shout').x - 23);
+  assert.ok(host.x > point('shout').x + 23);
+  at(0.33, 0.29);
+  assert.ok(point('guest').y > guest.y + 4);
+  assert.ok(point('host').y < host.y);
+  at(0.33, 0.53);
+  assert.ok(point('mic').x > point('shout').x + 8);
+  assert.ok(point('host').y > host.y + 4);
+  for (let frame = 0; frame <= 18; frame++) {
+    at(frame / 11, frame / 18);
+    assert.ok(point('host').x - point('guest').x > 44);
+  }
+});
+
 void test('the podcaster loses his microphone over his cap and catches the stand at the bottom of one turn', () => {
   const { at, value, point } = visitor(SOAPBOX.podfather);
   at(0.3, 0.2);
@@ -120,6 +166,25 @@ void test('the podcaster loses his microphone over his cap and catches the stand
   at(0.3, 0.9);
   assert.ok(Math.abs(point('mic').y - hand.y) < 12);
   assert.ok(value('mic', 'rotate') - angle > 5.5);
+});
+
+void test('the claw evicts the clerk and the scanner takes the same seat before kicking range', () => {
+  const { at, value, point } = visitor(SOAPBOX.downsizer);
+  at(0.25, 0);
+  const seat = point('operator');
+  assert.ok(seat.y < -18 && Math.abs(seat.x) < 10);
+  assert.ok(point('scanner', 0, -21).y > seat.y + 24);
+  for (let frame = 0; frame <= 18; frame++) {
+    at(frame / 14, frame / 18);
+    const worker = point('operator');
+    const grip = point('shredder', -10, -32);
+    assert.ok(Math.hypot(worker.x - grip.x, worker.y - grip.y) < 2);
+  }
+  at(0.25, 0.69);
+  const lens = point('scanner', 0, -21);
+  assert.ok(Math.hypot(lens.x - seat.x, lens.y - seat.y) < 16);
+  assert.ok(point('operator').x > lens.x + 36);
+  assert.ok(value('operator', 'rotate') + value('shredder', 'rotate') > 2.2);
 });
 
 void test('the robot feeds a pink slip through the suit then tears it loose into the air', () => {
@@ -135,6 +200,23 @@ void test('the robot feeds a pink slip through the suit then tears it loose into
   assert.ok(point('notice').y < start.y - 15);
   at(0.98, 0);
   assert.equal(on('notice'), false);
+});
+
+void test('the helmet always has a head under it while the claw swaps the clerk for the scanner', () => {
+  const { at, point, crown } = visitor(SOAPBOX.downsizer);
+  for (let cycle = 0; cycle < 15; cycle++) {
+    for (let i = 0; i <= 120; i++) {
+      at(cycle / 15, i / 120);
+      const [, , , , x = 0, y = 0] = crown;
+      const clerk = point('operator', -10, -22);
+      const scanner = point('scanner', 0, -33);
+      const gap = Math.min(
+        Math.hypot(clerk.x - x, clerk.y - y),
+        Math.hypot(scanner.x - x, scanner.y - y),
+      );
+      assert.ok(gap <= 24, 'crown ' + gap + ' units from nearest head at ' + i);
+    }
+  }
 });
 
 void test('a polar bear cooks his ice from under his own arse and drops onto the last sliver', () => {

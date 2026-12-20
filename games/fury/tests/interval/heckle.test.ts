@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { Litter } from '../../src/view/arena/litter';
+import { FAN_SHEET } from '../../src/view/arena/supporters';
 import { FuryArt } from '../../src/view/art';
 import { CastView } from '../../src/view/cast';
 import { stagePin } from '../../src/view/openers/first/cameo';
+import { wardrobe } from '../../src/view/players/pages';
+import { costumePath } from '../../src/view/players/program';
 import { chargedWave, marchingSheep } from '../combat/entrants';
 import { letteringCanvas } from '../support/lettering';
+import { theatre } from '../support/theatre';
 
 function debate(t: TestContext) {
   letteringCanvas(t);
@@ -30,6 +34,27 @@ function debate(t: TestContext) {
   return { s, cast, lane, draw };
 }
 
+void test('visitor cutouts reuse the shared front row and the moderator’s own felt on every booking', async (t) => {
+  const art = theatre(t, 1024, 512);
+  const fans = await art.load(FAN_SHEET);
+  const page = await art.load(costumePath('hottakes'));
+  const parts = wardrobe(art, 'moderator');
+  assert.equal(parts[4]?.source, fans.source);
+  assert.equal(parts[5]?.source, page.source);
+  assert.deepEqual(
+    parts
+      .slice(4)
+      .map(({ frame }) => [frame.x, frame.y, frame.width, frame.height]),
+    [
+      [98, 3, 36, 60],
+      [184, 0, 72, 36],
+    ],
+  );
+  assert.equal(wardrobe(art, 'moderator')[5], parts[5]);
+  assert.equal(wardrobe(art, 'downsizer')[4], art.fan('clerkFan'));
+  assert.equal(wardrobe(art, 'podfather').length, 4);
+});
+
 void test('the podcaster at the front of the pack stays ahead of all three singers and takes his helmet with him', (t) => {
   const { s, lane, cast, draw } = debate(t);
   s.uid = 14;
@@ -50,6 +75,49 @@ void test('the podcaster at the front of the pack stays ahead of all three singe
     assert.ok(lane.children.some((c) => c.zIndex === alpha.zIndex + 0.5));
     assert.equal(cast.soapbox.retort(front.uid), 'MUM, PICK ME UP.');
   }
+});
+
+void test('reduced motion keeps the mic in hand through the panel argument on both lanes', (t) => {
+  const { s, lane, cast, draw } = debate(t);
+  cast.motion = 'reduced';
+  for (const side of [-1, 1] as const) {
+    const speaker = marchingSheep(s, 1, side);
+    speaker.actor = 'podfather';
+    speaker.v = 414;
+  }
+  for (let step = 12; step <= 30; step++) {
+    draw(step / 30);
+    const panels = lane.children.filter((child) => child.label === 'podfather');
+    assert.equal(panels.length, 2);
+    for (const panel of panels) {
+      const hand = stagePin(panel, 'arms');
+      const mic = stagePin(panel, 'mic');
+      assert.ok(Math.abs(mic.y - hand.y) < 15);
+      assert.equal(stagePin(panel, 'host').visible, true);
+      assert.equal(stagePin(panel, 'guest').visible, true);
+    }
+  }
+});
+
+void test('reduced motion still swaps the clerk and scanner without flipping the clerk or throwing loose paper', (t) => {
+  const { s, lane, cast, draw } = debate(t);
+  cast.motion = 'reduced';
+  const worker = marchingSheep(s, 1, 1);
+  worker.actor = 'downsizer';
+  worker.v = 414;
+  draw(0.37);
+  const clerk = stagePin(lane, 'operator');
+  const scanner = stagePin(lane, 'scanner');
+  const seat = { x: clerk.x, y: clerk.y };
+  assert.ok(clerk.y < scanner.y - 26);
+  for (let i = 12; i <= 30; i++) {
+    draw(i / 30);
+    const top = clerk.toGlobal({ x: 0, y: -25 });
+    assert.ok(top.y < clerk.toGlobal({ x: 0, y: 0 }).y - 18);
+    assert.equal(stagePin(lane, 'notice').visible, false);
+  }
+  assert.ok(clerk.x > seat.x + 35);
+  assert.ok(scanner.y < seat.y + 19);
 });
 
 void test('a faster late arrival gets the lane and the speech bubble before a slower speaker already on stage', (t) => {
@@ -75,7 +143,7 @@ void test('two simultaneous hecklers share one balloon and only the speaker gets
   const mouth = stagePin(lane, 'heckle');
   assert.equal(mouth.visible, true);
   assert.ok(mouth.x > -200 && mouth.x < -80);
-  assert.equal(cast.soapbox.retort(left.uid), 'M’TEETH!');
+  assert.equal(cast.soapbox.retort(left.uid), 'THREAD LOCKED.');
   assert.equal(cast.soapbox.retort(right.uid), undefined);
   s.enemies.splice(0, 1);
   draw(0.43);
@@ -87,7 +155,7 @@ void test('two simultaneous hecklers share one balloon and only the speaker gets
   draw(4.36);
   assert.equal(stagePin(lane, 'heckle'), mouth);
   assert.equal(mouth.visible, true);
-  assert.equal(cast.soapbox.retort(next.uid), 'THREAD LOCKED.');
+  assert.equal(cast.soapbox.retort(next.uid), 'M’TEETH!');
   assert.ok(mouth.x > 50 && mouth.x < 210);
   cast.clear();
   assert.equal(mouth.destroyed, true);

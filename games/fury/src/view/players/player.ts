@@ -1,5 +1,9 @@
 import { Container, type Texture } from 'pixi.js';
-import { createScope, ease } from '../../../../../packages/core/src/index';
+import {
+  type CapsPort,
+  createScope,
+  ease,
+} from '../../../../../packages/core/src/index';
 import {
   createPose,
   IDENTITY_AFFINE,
@@ -14,6 +18,7 @@ import { RigView } from '../../../../../packages/rig-pixi/src/index';
 import { isBank } from '../../sim/content/roster';
 import { BANK_FLIPS } from '../../sim/tuning';
 import { DRUMMER, LID_STRIKE } from '../../rigs/players/supper';
+import { HOTTAKES } from '../../rigs/soapbox/hottakes';
 import type { Enemy } from '../../sim/types/types';
 import type { HatSpot } from '../gear/tinhats';
 import type { FuryArt } from '../art';
@@ -67,6 +72,17 @@ export class Player {
     this.puppet.skin(skin);
     this.view.addChild(this.puppet.view);
     this.view.once('destroyed', () => scope.dispose());
+  }
+
+  /** On entry with reduced motion, leave the mic in hand, the clerk upright and the paperwork in the printer. */
+  setMotion(motion: CapsPort['motion']) {
+    if (motion !== 'reduced') return;
+    const { plan } = this.role;
+    if (plan === HOTTAKES.moderator) this.near.alpha = 0.45;
+    else if (plan === HOTTAKES.podfather || plan === HOTTAKES.downsizer) {
+      if (this.reaction) this.reaction.alpha = 0;
+    } else return;
+    this.run.alpha = 0.42;
   }
 
   /** Feet turn over with actual ground speed. Windsocks still flutter at a standstill. @hot */
@@ -148,7 +164,12 @@ export class Player {
   }
 
   private solve(exit?: 'scramble') {
-    const { rig } = this.role;
+    const { rig, plan } = this.role;
+    if (
+      this.reaction &&
+      (plan === HOTTAKES.podfather || plan === HOTTAKES.downsizer)
+    )
+      this.reaction.time = this.near.time;
     sample(rig, this.tracks, 0, this.pose);
     // Only a catch pays. Keep the loose coin tucked away even on a chipped bank.
     if (exit === 'scramble') this.pose.attachment[slotAt(rig, 'change')] = -1;

@@ -84,6 +84,7 @@ export class CastView {
     const undead =
       e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor;
     const member = new CastMember(this.art, s, e, undead, rider ?? held);
+    if (member.player instanceof Player) member.player.setMotion(this.motion);
     if (rider) member.release = { x: rider.view.x, y: rider.view.y };
     this.layer.addChild(member.sprite);
     this.shadows.addChild(member.shadow);

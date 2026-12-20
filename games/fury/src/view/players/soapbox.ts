@@ -17,8 +17,8 @@ type Guest = {
 export const HECKLERS: Readonly<Partial<Record<ActorId, Guest>>> = {
   moderator: {
     sound: 'ban-hammer',
-    first: ['M’LADY', 'M’TEETH!'],
-    second: ['AKSHUALLY…', 'THREAD LOCKED.'],
+    first: ['AKSHUALLY…', 'THREAD LOCKED.'],
+    second: ['M’LADY', 'M’TEETH!'],
   },
   podfather: {
     sound: 'dead-air',
@@ -81,7 +81,9 @@ class Balloon {
     const scale = fit * (0.65 + 0.35 * ease.outQuad(age / 0.085));
     const hat = e.hard ? 23 : 0;
     const x = Math.min(span - 95 * fit, Math.abs(member.x) - 59 * scale);
-    const y = member.y - member.def.h * e.size * 0.53 - hat - 38 * scale;
+    const headroom =
+      e.actor === 'podfather' || e.actor === 'moderator' ? 0.86 : 0.53;
+    const y = member.y - member.def.h * e.size * headroom - hat - 38 * scale;
     this.view.visible = true;
     this.view.position.set(side * x, y);
     this.view.rotation = side * 0.046;

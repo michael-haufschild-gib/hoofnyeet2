@@ -1,20 +1,23 @@
-import { across, heave, hinge, reveal } from '../joints';
+import { across, heave, hinge } from '../joints';
+import { LAYOFF } from './layoff';
 import { stretch } from '../matinee/shape';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, tread } from '../players/steps';
 import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
 
-// The hat shares the head cut. Its pivot is the last roll of chin, so he bows
-// from the neck. With near held at one in flight the mallet just reaches the felt.
+// The brim is painted on the face. Telescope the felt behind it and let
+// the hammer drive the whole ridiculous crown back under the hatband.
 const moderator: PlayerPlan = {
   id: 'moderator',
   facing: -1,
-  cycle: { stride: 121 },
+  cycle: { period: 0.35 },
   contact: ['belly', -28, 6],
-  crown: ['fedora', 0, -33],
+  crown: ['felt', 0, -25],
   joints: [
     ['belly', 'root', 0, 4, 3, 72, 3],
-    ['fedora', 'belly', 1, -12, -19, 53, 4, [176, 202]],
+    ['fedora', 'belly', 1, -12, -19, 69, 4, [176, 202]],
+    ['felt', 'fedora', 5, -6, -30, 34, 3, [144, 288]],
+    ['correction', 'belly', 4, -30, 9, -26, 5, [113, 272], 1.33],
     ['banhammer', 'belly', 3, 29, 8, 55, 2, [193, 212], 1.37],
     ['highTop', 'root', 2, 16, 19, 34, 1, [166, 44]],
     ['trainer', 'root', 2, -10, 19, 34, 0, [166, 44], 0, FAR_LIMB],
@@ -96,6 +99,36 @@ const moderator: PlayerPlan = {
       [1, 0.06],
     ),
     heave('fedora', [0, 0], [0.26, -3], [0.78, 3], [0.88, 3], [1, 0]),
+    stretch(
+      'felt',
+      'scaleY',
+      [0, 0.5],
+      [0.21, 0.51],
+      [0.42, 1.6],
+      [0.63, 1.31],
+      [0.83, 1.42],
+      [1, 0.5],
+    ),
+    // One unsolicited point of order. The foam hand folds into his lap as the mallet falls.
+    across('correction', [0, 0], [0.2, -3], [0.4, -9], [0.77, -10], [1, 1]),
+    heave('correction', [0, 0], [0.18, 3], [0.4, -5], [0.73, -3], [1, 0]),
+    hinge(
+      'correction',
+      [0, 0],
+      [0.21, 0.26],
+      [0.42, -1.56],
+      [0.58, -1.69],
+      [0.8, -1.82],
+      [1, 0.17],
+    ),
+    stretch(
+      'correction',
+      'scaleY',
+      [0, 1.23],
+      [0.46, 1.68],
+      [0.87, 1.59],
+      [1, 1.2],
+    ),
     across('banhammer', [0, 0], [0.4, 3], [0.72, 0], [0.9, -3], [1, -11]),
     heave(
       'banhammer',
@@ -121,13 +154,15 @@ const moderator: PlayerPlan = {
 const podfather: PlayerPlan = {
   id: 'podfather',
   facing: -1,
-  cycle: { stride: 129 },
+  cycle: { period: 0.37 },
   contact: ['arms', -36, -12],
   crown: ['shout', -5, -34],
   joints: [
     ['arms', 'root', 0, 9, 4, 72, 3, [202, 146]],
-    ['shout', 'arms', 1, -7, -22, 55, 4, [166, 182]],
-    ['mic', 'arms', 2, -36, 5, -33, 5, [168, 244], -0.28],
+    ['shout', 'arms', 1, -8, -36, 52, 4, [166, 182]],
+    ['guest', 'arms', 1, -39, -16, -46, 5, [163, 188], -0.13],
+    ['host', 'arms', 1, 22, -16, 46, 5, [163, 188], 0.1],
+    ['mic', 'arms', 2, -41, 5, -36, 6, [168, 244], -1.23],
     ['stomp', 'root', 3, 15, 14, 39, 1, [183, 42]],
     ['stump', 'root', 3, 3, 14, 39, 0, [183, 42], 0, FAR_LIMB],
   ],
@@ -160,6 +195,15 @@ const podfather: PlayerPlan = {
       [1, -0.08],
     ),
     across('shout', [0, -2], [0.24, 2], [0.49, -1], [0.82, 2], [1, -2]),
+    hinge(
+      'guest',
+      [0, -0.06],
+      [0.23, 0.18],
+      [0.48, -0.11],
+      [0.8, 0.08],
+      [1, -0.06],
+    ),
+    hinge('host', [0, 0.17], [0.21, -0.08], [0.57, 0.16], [0.85, 0], [1, 0.17]),
     stretch(
       'shout',
       'scaleY',
@@ -208,142 +252,57 @@ const podfather: PlayerPlan = {
       [0.92, 5],
       [1, -3],
     ),
-    // The mouth launches the mic. Its handle comes down into the same hand.
-    across('mic', [0, 0], [0.23, 0], [0.58, 12], [0.87, -2], [1, 0]),
+    // The guest ducks first, the host recoils, all three talk over the catch.
+    heave(
+      'guest',
+      [0, 0],
+      [0.19, -5],
+      [0.3, 9],
+      [0.53, -2],
+      [0.79, -4],
+      [1, 1],
+    ),
+    hinge(
+      'guest',
+      [0, 0],
+      [0.16, 0.38],
+      [0.3, -0.48],
+      [0.56, 0.17],
+      [0.85, 0.35],
+      [1, -0.16],
+    ),
+    heave('host', [0, 0], [0.3, -5], [0.54, 7], [0.72, -4], [1, -1]),
+    hinge(
+      'host',
+      [0, 0],
+      [0.35, -0.34],
+      [0.55, 0.59],
+      [0.72, -0.16],
+      [1, 0.24],
+    ),
+  ],
+  reaction: [
+    // The mic flies across all three mouths and lands back in the outstretched hand.
+    across('mic', [0, 0], [0.21, 0], [0.51, 53], [0.81, 0], [1, 0]),
     heave(
       'mic',
       [0, 0],
       [0.21, 3, SNAP],
-      [0.57, -76, HEAVE],
-      [0.89, 5],
+      [0.45, -84, HEAVE],
+      [0.8, 4],
       [1, -2],
     ),
     hinge(
       'mic',
       [0, 0],
-      [0.24, -0.14],
-      [0.4, 1.25, 'linear'],
-      [0.7, 4.95],
-      [0.91, 6.48],
+      [0.17, -0.14],
+      [0.32, 1.25, 'linear'],
+      [0.62, 4.95],
+      [0.82, 6.48],
       [1, Math.PI * 2],
     ),
   ],
 };
 
-const downsizer: PlayerPlan = {
-  id: 'downsizer',
-  facing: -1,
-  cycle: { period: 0.64 },
-  contact: ['suit', -27, -1],
-  crown: ['scanner', 4, -44],
-  joints: [
-    ['suit', 'root', 0, 1, 15, 69, 2, [144, 159]],
-    ['scanner', 'suit', 1, -2, -26, 55, 1, [142, 250]],
-    ['shredder', 'suit', 2, 21, -17, 46, 3, [158, 258], 0.9],
-    ['grip', 'suit', 2, -20, -11, -39, 0, [158, 258], -0.52, FAR_LIMB],
-    ['feed', 'suit', 3, -13, 1, 36, 4, [170, 25]],
-    ['notice', 'suit', [null, 3], -13, 1, 36, 5, [170, 25]],
-  ],
-  run: [
-    heave(
-      'suit',
-      [0, 1],
-      [0.25, -4],
-      [0.41, -2],
-      [0.55, -7],
-      [0.84, 2],
-      [1, 1],
-    ),
-    hinge(
-      'suit',
-      [0, 0.05],
-      [0.33, -0.08],
-      [0.48, 0.1],
-      [0.8, 0.01],
-      [1, 0.05],
-    ),
-    heave(
-      'scanner',
-      [0, -1],
-      [0.26, 6],
-      [0.42, 1],
-      [0.57, -4],
-      [0.81, 1],
-      [1, -1],
-    ),
-    hinge(
-      'scanner',
-      [0, -0.13],
-      [0.25, 0.11],
-      [0.49, -0.12],
-      [0.7, 0.07],
-      [1, -0.13],
-    ),
-    hinge(
-      'shredder',
-      [0, -0.2],
-      [0.33, 0.74],
-      [0.62, 0.07],
-      [0.8, -0.46],
-      [1, -0.2],
-    ),
-    hinge('grip', [0, -0.3], [0.36, 0.24], [0.58, -0.56], [1, -0.3]),
-    stretch(
-      'feed',
-      'scaleY',
-      [0, 0.12],
-      [0.19, 0.41],
-      [0.24, 0.39],
-      [0.47, 1, SNAP],
-      [0.55, 0.08],
-      [1, 0.12],
-    ),
-    hinge(
-      'feed',
-      [0, -0.1],
-      [0.24, 0.23],
-      [0.45, -0.09],
-      [0.76, 0.15],
-      [1, -0.1],
-    ),
-    reveal('notice', [0, null], [0.44, 3], [0.95, null]),
-    across(
-      'notice',
-      [0, 0],
-      [0.44, 0],
-      [0.57, -5, 'linear'],
-      [0.9, 56],
-      [0.95, 60],
-      [1, 0],
-    ),
-    heave(
-      'notice',
-      [0, 0],
-      [0.44, 0],
-      [0.55, 8, SNAP],
-      [0.85, -33],
-      [0.95, -29],
-      [1, 0],
-    ),
-    hinge(
-      'notice',
-      [0, -0.09],
-      [0.44, -0.09, 'linear'],
-      [0.95, 4.65],
-      [1, -0.09],
-    ),
-    stretch('notice', 'scaleX', [0, 1], [0.71, 1], [0.95, 0.2], [1, 1]),
-    stretch('notice', 'scaleY', [0, 1], [0.76, 1], [0.95, 0.2], [1, 1]),
-  ],
-  near: [
-    hinge('suit', [0, 0], [0.31, 0.07], [0.69, -0.19], [1, 0.03]),
-    across('scanner', [0, 0], [0.34, 5], [0.82, -7], [1, -4]),
-    hinge('scanner', [0, 0], [0.41, 0.28], [0.75, -0.18], [1, -0.27]),
-    hinge('grip', [0, 0], [0.49, 0.41], [0.8, -0.52], [1, 0.17]),
-    hinge('shredder', [0, 0], [0.3, 0.24], [0.67, -0.73], [1, 0.46]),
-    hinge('feed', [0, 0], [0.48, 0.12], [0.74, 0.54], [1, 0.16]),
-  ],
-};
-
 /** The banhammer, the hot mic and the new head of HR. */
-export const HOTTAKES = { moderator, podfather, downsizer };
+export const HOTTAKES = { moderator, podfather, downsizer: LAYOFF };

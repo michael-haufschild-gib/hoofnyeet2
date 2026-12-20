@@ -106,7 +106,12 @@ void test('the paused book opens after the last paid act, skipping repeats and r
   s.tally.recent = ['LLRR.LL', 'LRXRR.RX'];
   s.meter.resting = [{ code: 'LLRR.RR', ticks: 601 }];
   s.stop = 39;
-  assert.equal(coverGuide(s), undefined);
+  const beforeRotation = coverGuide(s);
+  assert.equal(
+    beforeRotation?.rows.some((row) => row.kind === 'fresh'),
+    false,
+  );
+  assert.equal(beforeRotation?.rows[1]?.label, 'Rest 6s in battle');
   s.stop = 196;
   const before = structuredClone(s);
   const guide = coverGuide(s) ?? assert.fail('Missing crowd tip');

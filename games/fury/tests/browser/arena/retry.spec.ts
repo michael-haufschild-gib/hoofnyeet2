@@ -127,3 +127,52 @@ test('the retry report points to the same Fresh page by touch and keyboard befor
     expect((await furyState(page)).step).toBe(tick);
   }
 });
+
+test('a level 34 death points both thumbs to a ready move while the two starters wait through the countdown', async ({
+  page,
+  context,
+}) => {
+  const run = createFury({ seed: 90317 }).checkpoint;
+  run.stop = 33;
+  run.resting = [
+    { code: 'LLRR.LL', ticks: 520 },
+    { code: 'LLRR.RR', ticks: 1240 },
+  ];
+  await prepare(context, { boot: { hold: true } });
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    24,
+  );
+  await seekTick(page, 1200);
+  const report = page.getByRole('region', { name: 'Coroner’s report' });
+  await expect(report).toContainText('Pause → Moves shows who’s up.');
+  await page.getByRole('button', { name: /^Again/ }).tap();
+  await runPlaying(page);
+  await seekTick(page, 306);
+  await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+  const pause = page.getByRole('dialog', { name: 'Paused' });
+  await expect(pause).toContainText(
+    '#03 is ready. Rest counts down in battle.',
+  );
+  await pause.getByRole('button', { name: 'Moves', exact: true }).tap();
+  const book = page.getByRole('dialog', { name: 'Moves' });
+  await expect(book.getByRole('heading', { level: 2 })).toContainText('03/6');
+  await expect(book.locator('[data-cover="ready"]')).toHaveText('Ready');
+  await expect(book).toContainText('14s rest in battle.');
+  await book.getByRole('button', { name: 'All 6' }).tap();
+  const rows = book.getByRole('list').getByRole('button');
+  await expect(rows.nth(0)).toContainText('Rest 5s in battle');
+  await expect(rows.nth(1)).toContainText('Rest 11s in battle');
+  await expect(rows.nth(2)).toBeFocused();
+  await expect(book.locator('[data-cover="fresh"]')).toHaveCount(0);
+  await turnPhone(page);
+  await rows.nth(1).tap();
+  await expect(book.locator('[data-cover="rest"]')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(book.locator('[data-cover="rest"]')).toHaveText(
+    'Rest 11s in battle',
+  );
+  expect((await furyState(page)).step).toBe(306);
+});

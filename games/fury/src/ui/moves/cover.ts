@@ -24,7 +24,7 @@ function coverSeconds(s: Paused, code: FootCode) {
 function notice(
   s: Paused,
   code: FootCode,
-  recent: readonly FootCode[],
+  recent?: readonly FootCode[],
 ): Notice {
   const rest = s.meter.resting?.find((item) => item.code === code);
   if (rest)
@@ -32,11 +32,30 @@ function notice(
       kind: 'rest',
       label: 'Rest ' + Math.ceil(rest.ticks * STEP) + 's in battle',
     };
+  if (!recent) return { kind: 'ready', label: 'Ready' };
   const seconds = coverSeconds(s, code);
   const cover = seconds ? '+' + seconds + 's cover' : 'usual cover';
   return recent.includes(code)
     ? { kind: 'ready', label: 'Ready · ' + cover }
     : { kind: 'fresh', label: 'Fresh · ' + cover };
+}
+
+// The first entry in the rest queue expires next, even across Again.
+function earlyBook(s: Paused) {
+  const first = s.meter.resting?.[0];
+  if (!first) return;
+  const book = FOOTWORK.slice(0, powerCount(s.seed, s.stop));
+  const rows = book.map(({ code }) => notice(s, code));
+  const ready = rows.findIndex((row) => row.kind === 'ready');
+  const at =
+    ready >= 0 ? ready : book.findIndex((move) => move.code === first.code);
+  if (at < 0) return;
+  const page = '#' + String(at + 1).padStart(2, '0');
+  const tip =
+    ready >= 0
+      ? page + ' is ready. Rest counts down in battle.'
+      : page + ' returns in ' + Math.ceil(first.ticks * STEP) + 's of battle.';
+  return { at, tip, rows };
 }
 
 function freshName(at: number) {
@@ -58,18 +77,40 @@ function coverTip(s: Paused, next: number) {
   return 'Fan eats half a heavy hit. Try ' + fresh + when;
 }
 
-/** Keep the printed order. A return to the paused page can use the same numbers as Practice. */
-export function coverGuide(s: Paused) {
+function openerTip(s: Paused, next: number) {
+  const level = 'Level ' + (s.stop + 1) + ' · ';
+  const code = FOOTWORK[next]?.code;
+  if (!code) return level + 'Rotate POWER moves for longer cover.';
+  return (
+    level +
+    'Open with ' +
+    freshName(next) +
+    ' for +' +
+    coverSeconds(s, code) +
+    's cover.'
+  );
+}
+
+/** Price the next fight between stops. The ticket owns new pages until arrival. */
+export function coverGuide(state: Paused) {
+  if (state.phase === 'demolition') return;
+  const between =
+    state.phase === 'clear' ||
+    state.phase === 'pick' ||
+    state.phase === 'travel';
+  const s = between
+    ? { ...state, stop: state.stop + 1, meter: { ...state.meter, scored: [] } }
+    : state;
   const span = crowdSpan(s.stop, s.seed);
-  if (!span || s.phase === 'travel' || s.phase === 'demolition') return;
+  if (!span) return earlyBook(state);
   const recent = s.tally.recent?.slice(-span) ?? [];
   const last = FOOTWORK.findIndex((move) => move.code === recent.at(-1));
-  const rows = FOOTWORK.slice(0, powerCount(s.seed, s.stop)).map(({ code }) =>
-    notice(s, code, recent),
+  const rows = FOOTWORK.slice(0, powerCount(state.seed, state.stop)).map(
+    ({ code }) => notice(s, code, recent),
   );
   let next = rows.findIndex((row, i) => i > last && row.kind === 'fresh');
   if (next < 0) next = rows.findIndex((row) => row.kind === 'fresh');
-  const tip = coverTip(s, next);
+  const tip = between ? openerTip(s, next) : coverTip(s, next);
   if (next < 0) next = rows.findIndex((row) => row.kind === 'ready');
   return { rows, at: Math.max(0, next), tip };
 }

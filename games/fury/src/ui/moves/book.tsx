@@ -257,7 +257,7 @@ function BookCard(props: CardProps) {
             <div className="fury-move-invite">
               <p>
                 <strong>{stageTempo(lesson)}</strong> No SPECIAL charge needed.
-                Repeat after {Math.round(COMMAND_REST_TICKS * STEP)}s.
+                {Math.round(COMMAND_REST_TICKS * STEP)}s rest in battle.
               </p>
               <MenuButton ref={play} onClick={practise}>
                 Practice

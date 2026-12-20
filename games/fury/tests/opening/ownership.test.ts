@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import {
   createBudget,
@@ -12,6 +12,10 @@ import {
   FakeRenderHost,
 } from '../../../../packages/testkit/src/index';
 import { FURY_CATALOG, prepareFury, startFury } from '../../src/game';
+import { createFury } from '../../src/sim/sim';
+import { GADGETS, PERK_IDS, type PerkId } from '../../src/sim/types/perk-ids';
+import { offerVerdict } from '../../src/view/gear/loot';
+import { FALLOUT_SHEET, SHOE_SHEET } from '../../src/view/pictures';
 import { openingRoom } from './sound-room';
 
 for (const quit of ['immediately', 'after GPU failure']) {
@@ -98,4 +102,131 @@ void test('closing the page during launch cancels an unfinished icon and release
   assert.ok(cached > 65536);
   assert.deepEqual(cancelled, [true]);
   assert.deepEqual([remaining, outcome], [0, 'AbortError']);
+});
+
+async function reservedPictures(t: TestContext, perks: PerkId[]) {
+  const { audio } = await openingRoom(t, 128);
+  const held = new Set<string>();
+  const o = { seed: 11 };
+  const resume = {
+    ...createFury(o).checkpoint,
+    stop: 89,
+    perks,
+  };
+  const { art } = await prepareFury(
+    audio,
+    { ...o, resume },
+    (picture, _url, _files, mode) => {
+      if (mode === 'standby') held.add(picture.source.label);
+    },
+  );
+  return { art, held };
+}
+
+void test('a full loadout reserves only verdict props and passive icons outside every possible HUD slot', async (t) => {
+  const { art, held } = await reservedPictures(t, [...PERK_IDS]);
+  try {
+    for (const path of held) assert.equal(art.ready(path), true, path);
+    const live = new Set([
+      ...GADGETS,
+      'flush',
+      'ghostly',
+      'lifering',
+      'spikes',
+      'valve',
+      'salvage',
+      'vows',
+      'carbon',
+      'auditor',
+      'wig',
+      ...PERK_IDS.slice(-9),
+    ]);
+    for (const id of PERK_IDS)
+      assert.equal(held.has('/arcade/gear/' + id + '.webp'), !live.has(id), id);
+    assert.equal(held.size, 40 + PERK_IDS.length - live.size);
+    for (const path of [
+      '/arcade/cards/butter.webp',
+      '/arcade/gear/tram.webp',
+      '/art/sprites/wing-right.webp',
+      SHOE_SHEET,
+      '/arcade/understudies.webp',
+      '/arcade/arcade-icons.webp',
+      '/arcade/kit-rally.webp',
+      '/arcade/cast/tribunal.webp',
+      '/arcade/cast/objection.webp',
+    ])
+      assert.equal(held.has(path), true, path);
+    for (const path of ['/arcade/kit-surgery.webp', FALLOUT_SHEET])
+      assert.equal(held.has(path), false, path);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('a fresh Farm run offers every fetched picture for upload immediately', async (t) => {
+  const { audio } = await openingRoom(t, 128);
+  const standby: string[] = [];
+  const { art } = await prepareFury(
+    audio,
+    { seed: 11 },
+    (picture, _url, _files, mode) => {
+      if (mode === 'standby') standby.push(picture.source.label);
+    },
+  );
+  try {
+    assert.ok(art.ready('/arcade/cards/butter.webp'));
+    assert.deepEqual(standby, []);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('a passive icon stays ready for the first HUD row even behind duplicate machines on an old checkpoint', async (t) => {
+  const { art, held } = await reservedPictures(t, [
+    'long',
+    ...GADGETS,
+    ...GADGETS,
+  ]);
+  try {
+    assert.equal(held.has('/arcade/gear/long.webp'), false);
+    assert.equal(held.has('/arcade/gear/lucky.webp'), true);
+    assert.equal(held.has('/arcade/gear/carbon.webp'), false);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('the verdict offers one cached sheet per spare frame, never repeats a held frame and skips missed slots', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const { art } = await prepareFury(audio, { seed: 11 });
+  try {
+    const count = requests.length;
+    const offers: string[] = [];
+    const uploads = {
+      stageBackdrop(texture: ReturnType<typeof art.get> | null, kind?: string) {
+        if (texture) offers.push(kind + texture.source.label);
+      },
+    };
+    for (const steps of [1, 2, 4]) {
+      offers.length = 0;
+      for (let tick = 0; tick <= 150; tick += steps) {
+        offerVerdict(art, uploads, tick, steps, 120);
+        offerVerdict(art, uploads, tick, 0, 120);
+      }
+      assert.deepEqual(offers, [
+        'prop' + SHOE_SHEET,
+        'prop/arcade/understudies.webp',
+        'handoff/arcade/arcade-icons.webp',
+        'prop/arcade/kit-rally.webp',
+        'prop/arcade/cast/tribunal.webp',
+        'prop/arcade/cast/objection.webp',
+      ]);
+    }
+    offers.length = 0;
+    offerVerdict(art, uploads, 74, 74, 120);
+    assert.deepEqual(offers, ['handoff/arcade/cast/tribunal.webp']);
+    assert.equal(requests.length, count);
+  } finally {
+    art.dispose();
+  }
 });

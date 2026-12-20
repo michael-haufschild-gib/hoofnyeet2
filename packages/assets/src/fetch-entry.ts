@@ -4,7 +4,7 @@
  * way it can end is a Fetched value.
  */
 
-import type { CatalogEntry } from './catalog.ts';
+import type { CatalogEntry, Frame } from './catalog.ts';
 import type { MediaPort } from './media.ts';
 import { mediaUrl } from './media-url.ts';
 
@@ -33,10 +33,57 @@ export type FailReason = 'http' | 'network' | 'timeout' | 'decode';
  * What one request is for: a catalog entry, or a picture or a sound known by
  * its public path alone (AssetLoader.loadFile).
  */
-export type Wanted =
+export type Wanted = (
   | CatalogEntry
   | { readonly kind: 'image'; readonly url: string }
-  | { readonly kind: 'audio'; readonly url: string };
+  | { readonly kind: 'audio'; readonly url: string }
+) & { crop?: Frame | null };
+
+/** A file can share one decoded rectangle or a previously requested full page.
+ * Encoded reservations leave this choice to the first real decoder. */
+export function chooseCrop(entry: Wanted, crop?: Frame) {
+  if ('bytes' in entry) return;
+  const live = entry.crop;
+  if (live === undefined) entry.crop = crop ? Object.freeze({ ...crop }) : null;
+  else if (
+    live &&
+    (live.x !== crop?.x ||
+      live.y !== crop.y ||
+      live.w !== crop.w ||
+      live.h !== crop.h)
+  )
+    throw new Error(
+      `[AGENT FIX]: incompatible crops for ${entry.url}. Share one rectangle until release.`,
+    );
+}
+
+/** The bytes and pixels kept across GPU uploads and render context loss. */
+export type HeldBytes<K extends string> = {
+  readonly id: K;
+  readonly entry: Wanted;
+  bytes: Uint8Array<ArrayBuffer> | null;
+  bitmap: ImageBitmap | null;
+  redecoding: Promise<ImageBitmap> | null;
+};
+
+/** Decodes the kept bytes of a closed picture again. */
+export async function restoreBitmap(
+  media: MediaPort,
+  slot: HeldBytes<string>,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<ImageBitmap> {
+  try {
+    const bitmap = await media.decodeImage(bytes, slot.entry.crop ?? undefined);
+    if (slot.bytes === bytes) {
+      slot.bitmap = bitmap;
+      return bitmap;
+    }
+    bitmap.close();
+    throw new Error(`${slot.id} was released while it was decoded again`);
+  } finally {
+    if (slot.bytes === bytes) slot.redecoding = null;
+  }
+}
 
 /** A picture can wait for an owner that will actually draw it. */
 export type ImageMode = 'bitmap' | 'encoded';
@@ -157,8 +204,10 @@ async function decoded(
   )
     return null;
   if (entry.kind === 'image')
-    return unlessAborted(media.decodeImage(bytes), signal, (late) =>
-      late.close(),
+    return unlessAborted(
+      media.decodeImage(bytes, entry.crop ?? undefined),
+      signal,
+      (late) => late.close(),
     );
   const face = media.addFont(entry.family, entry.weight, bytes, signal);
   await unlessAborted(face, signal, () => undefined);

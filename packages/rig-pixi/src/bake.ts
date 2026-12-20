@@ -13,6 +13,7 @@ import {
 } from '@kiln/render';
 import {
   type ExtractUniformObject,
+  Rectangle,
   type RenderOptions,
   type RenderTexture,
   Sprite,
@@ -37,8 +38,12 @@ export interface BakeHost {
  * restore or recreate, and again whenever src's source swaps (a
  * GpuScope.texture shows the placeholder until its group is resident, and
  * again once evicted), so it holds src's current pixels at the mode the
- * pass had when it was drawn. The
- * pass's use, the target and the sprite drawing it end with the scope.
+ * pass had when it was drawn. The pass's use, the target and the sprite
+ * drawing it end with the scope.
+ *
+ * For pointwise passes only, `scratch` reserves at least that much filter
+ * area. Parts of a skin can then reuse one temporary texture. The output
+ * stays at the picture's original size.
  */
 export function bake<U extends PassUniforms, P extends string>(
   host: BakeHost,
@@ -46,12 +51,22 @@ export function bake<U extends PassUniforms, P extends string>(
   src: Texture,
   pass: PassHandle<U, P>,
   uniforms: Partial<ExtractUniformObject<U>> = {},
+  scratch?: Pick<Texture, 'width' | 'height'>,
 ): Texture {
   const use = host.passes.use(pass, scope);
   Object.assign(use.uniforms, uniforms);
   const label = `bake:${pass.id}:${src.label ?? 'texture'}`;
   const sprite = new Sprite({ texture: src, label });
   sprite.filters = [use.filter];
+  if (scratch !== undefined) {
+    use.filter.clipToViewport = false;
+    sprite.filterArea = new Rectangle(
+      0,
+      0,
+      Math.max(src.width, scratch.width),
+      Math.max(src.height, scratch.height),
+    );
+  }
   let drawnFrom: TextureSource | null = null;
   const draw = (target: RenderTexture) => {
     drawnFrom = src.source;

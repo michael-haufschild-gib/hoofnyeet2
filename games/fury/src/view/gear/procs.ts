@@ -6,7 +6,9 @@ import { pictureOf } from './acts';
 const KIT_SURGERY = '/arcade/kit-surgery.webp';
 
 /** What a perk shouts, and the noise it makes, when it does its thing. */
-const CRIES: Partial<Record<PerkId, readonly [string, FuryCue]>> = {
+export const PERK_CRIES: Readonly<
+  Partial<Record<PerkId, readonly [string, FuryCue]>>
+> = {
   flush: ['FLUSHED', 'proc-flush'],
   ghostly: ['BOO', 'proc-ghostly'],
   lifering: ['QUACK', 'proc-lifering'],
@@ -24,7 +26,7 @@ export function stageProc(show: Show, perk: PerkId) {
   const busy = show.loadout.popping(perk);
   show.loadout.pop(perk);
   if (busy) return;
-  const cry = CRIES[perk];
+  const cry = PERK_CRIES[perk];
   if (!cry) return;
   const [text, cue] = cry;
   const at = toScreen(show.stage.layout, 0, -160);

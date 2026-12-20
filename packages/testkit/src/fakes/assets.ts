@@ -6,6 +6,8 @@
  * every URL requested is listed in order.
  */
 
+import type { Frame } from '../../../assets/src/index.ts';
+
 /**
  * How FakeMedia answers one request: bytes (status 200), an HTTP status
  * with an empty body, 'offline' (no response: fetch rejects with a
@@ -200,12 +202,18 @@ export class FakeMedia {
     return new Response(reply.slice(), { status: 200 });
   }
 
-  async decodeImage(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
+  async decodeImage(
+    bytes: Uint8Array<ArrayBuffer>,
+    crop?: Frame,
+  ): Promise<ImageBitmap> {
     await this.decodeDoor.pass();
     if (bytes.length < 8 || !startsWith(bytes, PICTURE_MAGIC))
       throw new Error('The source image cannot be decoded.');
     const view = new DataView(bytes.buffer, bytes.byteOffset);
-    const bitmap = new FakeBitmap(view.getUint16(4), view.getUint16(6));
+    const bitmap = new FakeBitmap(
+      crop?.w ?? view.getUint16(4),
+      crop?.h ?? view.getUint16(6),
+    );
     this.bitmaps.push(bitmap);
     return bitmap;
   }

@@ -1,4 +1,11 @@
 import type { Texture } from 'pixi.js';
+import type { UploadQueue } from '../../../../../packages/render/src/index';
+import { KNOCKOUT_CUES } from '../../content/finish';
+import { isGadget, type PerkId } from '../../sim/types/perk-ids';
+import type { FuryArt } from '../art';
+import { gearIcon, openingIcons, SHOE_SHEET } from '../pictures';
+import { costumePath } from '../players/program';
+import { PERK_CRIES } from './procs';
 import { SOUVENIR_ART } from '../../sim/gear/tour';
 import { PERKS } from '../../sim/gear/perks';
 import type { Show } from '../show';
@@ -13,10 +20,13 @@ const SHELF = [...PERKS.map((perk) => perk.id), ...ATTIC].map(
 );
 
 /** Sheets of small junk: cell size, columns and how many cells are worth throwing. */
-const SHEETS = [
+const JUNK = [
   { path: '/arcade/understudies.webp', size: 48, columns: 12, cells: 120 },
   { path: '/arcade/arcade-icons.webp', size: 160, columns: 3, cells: 9 },
   { path: '/arcade/kit-rally.webp', size: 192, columns: 3, cells: 6 },
+] as const;
+const SHEETS = [
+  ...JUNK,
   { path: '/arcade/kit-surgery.webp', size: 256, columns: 3, cells: 6 },
 ] as const;
 
@@ -26,6 +36,45 @@ const LOOSE = [
   '/art/sprites/wing-right.webp',
   ...SOUVENIR_ART,
 ];
+
+// The trophy enters first. The fountain, then the two judges, follow.
+// The surgery sheet also mends wounds in combat and must already be bound.
+const VERDICT = [
+  SHOE_SHEET,
+  ...JUNK.map((sheet) => sheet.path),
+  costumePath('tribunal'),
+  costumePath('objection'),
+];
+
+/** Only a machine or a proc can jump ahead of the nine newest distinct icons in combat. */
+export function verdictPictures(perks: readonly PerkId[]) {
+  const hidden = new Set([...VERDICT, ...SHELF.slice(-ATTIC.length), ...LOOSE]);
+  const front = new Set(openingIcons(perks));
+  for (const { id } of PERKS) {
+    const path = gearIcon(id);
+    if (!isGadget(id) && !PERK_CRIES[id] && !front.has(path)) hidden.add(path);
+  }
+  return hidden;
+}
+
+/** The final hit opens six spare frames before the prize shower. Skip missed offers after a stall. */
+export function offerVerdict(
+  art: FuryArt,
+  uploads: Pick<UploadQueue<string>, 'stageBackdrop'>,
+  age: number,
+  stepped: number,
+  hz: number,
+) {
+  const stride = Math.round((KNOCKOUT_CUES.coin * hz) / VERDICT.length);
+  if (age % stride >= stepped) return;
+  // The last buck can still borrow a screen-height aura after the kill.
+  // Retire it once the kick settles, before the prize shower.
+  const release = 2 * stride;
+  const handoff = age >= release && age - stepped < release;
+  const path = VERDICT[Math.floor(age / stride)];
+  if (path && art.ready(path))
+    uploads.stageBackdrop(art.get(path), handoff ? 'handoff' : 'prop');
+}
 
 /** Pictures to fetch ahead of the first dead boss. */
 export const LOOT_ART = [...SHELF, ...SHEETS.map((s) => s.path), ...LOOSE];

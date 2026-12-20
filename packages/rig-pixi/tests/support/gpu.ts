@@ -21,6 +21,7 @@ import type {
 } from '../../../render/src/index.ts';
 import {
   Filter,
+  type Rectangle,
   RenderTexture,
   type RenderOptions,
   Sprite,
@@ -131,6 +132,7 @@ export interface Drawn {
   readonly texture: Texture | null;
   readonly filters: readonly Filter[];
   readonly target: unknown;
+  readonly area: Rectangle | undefined;
   readonly clear: unknown;
   readonly uniforms: Record<string, unknown>;
 }
@@ -148,6 +150,7 @@ export class RecordingRenderer {
       texture: container instanceof Sprite ? container.texture : null,
       filters: list,
       target: options.target,
+      area: container.filterArea?.clone(),
       clear: options.clear,
       uniforms:
         group instanceof UniformGroup ? structuredClone(group.uniforms) : {},

@@ -15,6 +15,7 @@ import {
   LabelFont,
   type RenderHost,
 } from '../../../../packages/render/src/index';
+import { offerVerdict } from './gear/loot';
 import { BeltGravity } from './controls/gravity';
 import { FURY_LETTERS } from './controls/print';
 import { FuryCues } from '../audio/player';
@@ -105,16 +106,7 @@ export class FuryScene implements Presenter<Drawn> {
         s.phase,
       );
     const live = liveFury(s);
-    if (!f.paused && live.phase === 'travel') this.backdrop(live, f.hz);
-    // The first intro frame has its own binds. Offer one spare sheet on later quiet frames.
-    if (
-      !f.paused &&
-      live.phase === 'intro' &&
-      live.step - Math.round(live.since * f.hz) > this.stepped
-    ) {
-      const sheet = this.kit.art.introPicture();
-      if (sheet) this.render.uploads.stageBackdrop(sheet);
-    }
+    if (!f.paused) this.stagePictures(live, f.hz);
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
     const taps = retryWaiting(live) ? NO_TAPS : f.preview;
@@ -122,6 +114,24 @@ export class FuryScene implements Presenter<Drawn> {
     if (!session) return;
     this.gravity.place(session.layout, live);
     session.update(live, f.renderTime, dt, taps);
+  }
+
+  /** Each transition gets at most one spare sheet. The opening pose already has its own binds. */
+  private stagePictures(s: FuryState, hz: number) {
+    if (s.phase === 'travel') return this.backdrop(s, hz);
+    if (s.phase !== 'clear' && s.phase !== 'intro') return;
+    const age = s.step - Math.round(s.since * hz);
+    if (s.phase === 'clear')
+      return offerVerdict(
+        this.kit.art,
+        this.render.uploads,
+        age,
+        this.stepped,
+        hz,
+      );
+    if (age <= this.stepped) return;
+    const sheet = this.kit.art.introPicture();
+    if (sheet) this.render.uploads.stageBackdrop(sheet);
   }
 
   /** The middle of the bus ride leaves the perk choice and the new ground print separate. */

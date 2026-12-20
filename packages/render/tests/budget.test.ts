@@ -4,7 +4,14 @@ import { Sprite, TexturePool } from 'pixi.js';
 import { DEVICE_BUDGETS } from '../../core/src/index.ts';
 import { reclaimLargeTargets } from '../src/index.ts';
 import { pooledBytes, resolutionAt } from '../src/meter.ts';
-import { filePicture, mockTimers, openHost, outage } from './support/host.ts';
+import {
+  filePicture,
+  mockTimers,
+  openHost,
+  openPhoneHost,
+  outage,
+  type Rig,
+} from './support/host.ts';
 
 const MB = 1024 * 1024;
 const FACES = 576 * 384 * 4;
@@ -255,4 +262,97 @@ void test('a between-frame trim keeps the small pool, releases the full idle lim
   );
   TexturePool.returnTexture(active);
   assert.equal(active.destroyed, true);
+});
+
+function standbyCard(rig: Rig) {
+  const { host } = rig;
+  const reserve: typeof host.trackPicture = (texture, url, files) =>
+    host.uploads.stageOpening(texture, url, files, 'standby');
+  return filePicture(rig, '/card.webp', 160, 160, reserve);
+}
+
+void test('warm gives the first stage its full target allowance before uploading standby images on a phone', async (t) => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 34 * MB },
+  });
+  const { host, budget } = rig;
+  const card = await standbyCard(rig);
+  const stage = await filePicture(
+    rig,
+    '/stage.webp',
+    1024,
+    512,
+    host.uploads.stageOpening,
+  );
+  await host.warm();
+  assert.deepEqual(
+    [card.bitmap.width, stage.bitmap.width, budget.used('gpu')],
+    [160, 0, 2 * MB],
+  );
+  mockTimers(t);
+  await outage(t, rig);
+  assert.equal(card.media.bitmaps.length, 1);
+  assert.equal(card.bitmap.width, 160);
+  const sprite = host.stage.addChild(new Sprite(card.texture));
+  host.invalidate();
+  host.render();
+  assert.deepEqual(
+    [card.bitmap.width, budget.used('gpu')],
+    [0, 2 * MB + 160 * 160 * 4],
+  );
+  await outage(t, rig);
+  assert.equal(card.media.bitmaps.length, 2);
+  sprite.destroy();
+  card.release();
+  stage.release();
+  assert.deepEqual([budget.used('gpu'), budget.used('imageCopies')], [0, 0]);
+  host.dispose();
+});
+
+void test('warm binds a standby image under the loader when the opening has room to spare', async () => {
+  const rig = await openHost({ cpuCopy: 'encoded' });
+  const { host, budget } = rig;
+  const card = await standbyCard(rig);
+  assert.equal(card.bitmap.width, 160);
+  await host.warm();
+  assert.deepEqual([card.bitmap.width, budget.used('gpu')], [0, 160 * 160 * 4]);
+  card.release();
+  host.dispose();
+});
+
+void test('phone travel retires an idle full-screen pass under pressure and retains the hot buckets and screen size', async (t) => {
+  const rig = await openPhoneHost(t);
+  const { host, budget } = rig;
+  const view = { width: 320, height: 568, resolution: 2 };
+  host.resize({ ...view, dpr: 3 });
+  const effect = TexturePool.getOptimalTexture(view);
+  const hot = { width: 512, height: 1024 };
+  const a = TexturePool.getOptimalTexture(hot);
+  const b = TexturePool.getOptimalTexture(hot);
+  for (const texture of [a, b, effect]) TexturePool.returnTexture(texture);
+  const warm = 4 * MB;
+  assert.equal(pooledBytes(), warm + 640 * 1136 * 4);
+  const stage: typeof host.trackPicture = (picture, url, files) =>
+    host.uploads.stageOpening(picture, url, files, 'crossfade');
+  const sheep = await filePicture(rig, '/test.webp', 512, 512, stage);
+  assert.equal(effect.destroyed, false);
+  budget.hold('overlap', 'imageCopies', 24 * MB);
+  const sky = await filePicture(rig, '/trip.webp', 512, 512, stage);
+  assert.deepEqual(
+    [effect.destroyed, pooledBytes(), budget.used('gpu')],
+    [true, warm, 6 * MB],
+  );
+  const again = TexturePool.getOptimalTexture(hot);
+  assert.equal(again === b, true);
+  const next = TexturePool.getOptimalTexture(view);
+  assert.deepEqual(
+    [next.source.pixelWidth, next.source.pixelHeight],
+    [640, 1136],
+  );
+  TexturePool.returnTexture(next);
+  TexturePool.returnTexture(again);
+  sky.release();
+  sheep.release();
+  budget.release('overlap');
 });

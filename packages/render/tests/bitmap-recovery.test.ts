@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEVICE_BUDGETS } from '../../core/src/index.ts';
 import { AssetLoader } from '../../assets/src/index.ts';
 import { FakeMedia, fakePicture } from '../../testkit/src/index.ts';
 import { catalog } from './support/gl.ts';
@@ -11,18 +10,15 @@ import {
   flush,
   mockTimers,
   openHost,
+  openPhoneHost,
   outage,
 } from './support/host.ts';
 
 const MB = 1024 * 1024;
 
 void test('a lost phone holds fresh decodes while it restores uploaded files and stages bitmaps from the title', async (t) => {
-  const rig = await openHost({
-    cpuCopy: 'encoded',
-    caps: DEVICE_BUDGETS.mobile,
-  });
+  const rig = await openPhoneHost(t);
   const { host, budget } = rig;
-  t.after(() => host.dispose());
   const old = '/art/old.webp';
   const next = '/art/next.webp';
   const media = Object.assign(new FakeMedia(), {

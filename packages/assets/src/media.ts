@@ -3,6 +3,8 @@
  * loader is the only code that fetches media, through this port.
  */
 
+import type { Frame } from './catalog.ts';
+
 /** What the loader asks of the page. webMedia() is the page's own; @kiln/testkit fakes it in node. */
 export interface MediaPort {
   /**
@@ -14,7 +16,10 @@ export interface MediaPort {
   /** A fresh bitmap waits while its consumer is unavailable. Rejection cancels it. Restores bypass this wait. */
   readonly beforeBitmap?: () => Promise<void> | undefined;
   /** Decodes a picture from its encoded bytes; rejects on bytes the page cannot decode. */
-  decodeImage(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
+  decodeImage(
+    bytes: Uint8Array<ArrayBuffer>,
+    crop?: Frame,
+  ): Promise<ImageBitmap>;
   /**
    * Registers a font face from its encoded bytes; once this resolves, text
    * set in `family` at `weight` uses it. Rejects on bytes that are not a
@@ -39,7 +44,12 @@ export function webMedia(beforeBitmap?: MediaPort['beforeBitmap']): MediaPort {
   return {
     beforeBitmap,
     fetch: (url, signal) => fetch(url, { signal }),
-    decodeImage: (bytes) => createImageBitmap(new Blob([bytes])),
+    decodeImage: (bytes, crop) => {
+      const blob = new Blob([bytes]);
+      return crop
+        ? createImageBitmap(blob, crop.x, crop.y, crop.w, crop.h)
+        : createImageBitmap(blob);
+    },
     addFont: async (family, weight, bytes, signal) => {
       const face = new FontFace(family, bytes, { weight });
       await face.load();

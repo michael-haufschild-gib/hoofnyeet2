@@ -5,22 +5,8 @@
 
 import type { MemoryBudget } from '@kiln/core';
 import type { Texture, WebGLRenderer } from 'pixi.js';
+import { releaseIdleScreen, UPLOAD_POLICY } from './meter.ts';
 import type { PictureBank } from './pictures.ts';
-
-const MB = 1024 * 1024;
-
-/** How much uploads in one frame (MB = 2^20 bytes). */
-export const UPLOAD_POLICY = Object.freeze({
-  /**
-   * Bytes uploaded per frame in play. A catalog picture bigger than this
-   * uploads only under a loader.
-   */
-  frameBytes: 4 * MB,
-  /** Between levels, a single loose backdrop up to 1536 × 1024 can use a quiet frame. */
-  backdropBytes: 6 * MB,
-  /** A tablet's idle texture pool may otherwise displace a full batch of new pictures. */
-  reclaimPoolBytes: 10 * MB,
-});
 
 /** How a group's pictures reach the GPU. */
 export interface UploadQueue<G extends string> {
@@ -29,11 +15,12 @@ export interface UploadQueue<G extends string> {
   /**
    * Register a loose picture under a loader. Phones upload and close it as
    * it arrives. During a crossfade allow for two stages and their first draws.
+   * A standby image is decoded now. warm() uploads it if there is room.
    */
   readonly stageOpening: (
     ...args: [
       ...Parameters<PictureBank<string, string>['trackPicture']>,
-      overlap?: 'crossfade',
+      mode?: 'crossfade' | 'standby',
     ]
   ) => void;
   /**
@@ -49,9 +36,10 @@ export interface UploadQueue<G extends string> {
   /**
    * Offer one tracked phone picture for this transition frame, outside
    * combat. Only the last offer counts. Pass null to withdraw. Busy or tight
-   * frames leave it for the first draw, and no offers carry over.
+   * frames leave it for the first draw, and no offers carry over. Small
+   * props use half a frame. Only the handoff retires screen-sized passes.
    */
-  stageBackdrop(texture: Texture | null): void;
+  stageBackdrop(texture: Texture | null, kind?: 'handoff' | 'prop'): void;
   /**
    * Shows the placeholder again for every picture of `group` that no other
    * resident group holds, frees their GPU textures, and meters 0 on the
@@ -74,7 +62,7 @@ export interface UploadHost {
   /** A texture changed: the stage needs drawing. */
   changed(): void;
   /** Refresh live targets and pools before admission without evicting groups or changing tier. */
-  measure(overlap?: 'crossfade'): void;
+  measure(overlap?: WebGLRenderer): void;
 }
 
 /** A decoded picture waiting for a frame. */
@@ -103,6 +91,7 @@ export class Uploads<
   private readonly budget: MemoryBudget;
   private queue: Job<Id>[] = [];
   private backdrop: Texture | null = null;
+  private backdropBytes = UPLOAD_POLICY.backdropBytes;
   private readonly groups = new Set<G>();
   private readonly loading = new Map<G, Promise<void>>();
 
@@ -122,12 +111,14 @@ export class Uploads<
     texture,
     url,
     files,
-    overlap,
+    mode,
   ) => {
     this.bank.trackPicture(texture, url, files);
-    const renderer = this.host.drawable() ? this.host.renderer() : null;
-    if (renderer) this.host.measure(overlap);
-    this.bank.prime(texture, renderer, overlap ?? 'opening');
+    const renderer =
+      mode !== 'standby' && this.host.drawable() ? this.host.renderer() : null;
+    if (renderer)
+      this.host.measure(mode === 'crossfade' ? renderer : undefined);
+    this.bank.prime(texture, renderer, mode ?? 'opening');
   };
 
   get pendingBytes(): number {
@@ -161,7 +152,12 @@ export class Uploads<
     return this.groups.has(group);
   }
 
-  stageBackdrop(texture: Texture | null) {
+  stageBackdrop(texture: Texture | null, kind?: 'handoff' | 'prop') {
+    if (kind === 'handoff' && this.beforeBitmap && this.host.drawable())
+      releaseIdleScreen(this.host.renderer());
+    this.backdropBytes = kind
+      ? UPLOAD_POLICY.frameBytes / 2
+      : UPLOAD_POLICY.backdropBytes;
     this.backdrop = texture;
   }
 
@@ -171,7 +167,7 @@ export class Uploads<
     this.backdrop = null;
     if (backdrop && spare === UPLOAD_POLICY.frameBytes) {
       this.host.measure();
-      this.bank.stageBackdrop(renderer, backdrop, UPLOAD_POLICY.backdropBytes);
+      this.bank.stageBackdrop(renderer, backdrop, this.backdropBytes);
     }
     this.bank.trim(renderer, spare);
   }

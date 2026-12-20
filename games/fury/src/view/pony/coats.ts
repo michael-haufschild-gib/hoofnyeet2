@@ -20,6 +20,10 @@ export type CoatPainter = Pick<RenderHost, 'renderer' | 'passes' | 'scope'>;
 const COAT_FRAME = /^coats\/([a-z]+)\/(.+)$/;
 const FACE_FRAME = /^faces\/(.+)$/;
 
+// Wide coat parts share one square. Legs and faces keep the smaller
+// targets the hats and other effects reuse.
+const BODY_SCRATCH = { width: 512, height: 512 };
+
 function isCoat(name: string | undefined): name is PonyCoat {
   return PONY_COATS.some((coat) => coat === name);
 }
@@ -94,7 +98,14 @@ export class PonyArt {
     const known = this.baked.get(key);
     if (known !== undefined) return known;
     const scope = (this.scope ??= painter.scope('level').child('coat'));
-    const made = bake(painter, scope, art, PONY_PALETTE, coatColours(coat));
+    const made = bake(
+      painter,
+      scope,
+      art,
+      PONY_PALETTE,
+      coatColours(coat),
+      art.width > BODY_SCRATCH.width / 2 ? BODY_SCRATCH : undefined,
+    );
     this.baked.set(key, made);
     return made;
   }

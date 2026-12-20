@@ -18,6 +18,7 @@ import {
   Texture,
   type WebGLRenderer,
 } from 'pixi.js';
+import { openingBill, UPLOAD_POLICY } from './meter.ts';
 
 /**
  * The CPU copy kept for restoring a lost context: 'bitmap' (desktop) keeps
@@ -63,15 +64,8 @@ class FileImage extends ImageSource {
 
 const FIRST_UPLOAD: GLTextureUploader = {
   id: 'kiln-file',
-  upload(source, texture, gl, version, target, allocate) {
-    glUploadImageResource.upload(
-      source,
-      texture,
-      gl,
-      version,
-      target,
-      allocate,
-    );
+  upload(source, gpu, gl, version, target, allocate) {
+    glUploadImageResource.upload(source, gpu, gl, version, target, allocate);
     if (source instanceof FileImage) source.uploaded?.();
   },
 };
@@ -86,7 +80,7 @@ extensions.add({
 
 type Files = Pick<AssetLoader, 'bitmap' | 'encoded' | 'redecode'>;
 
-type Opening = 'opening' | 'crossfade';
+type Opening = 'opening' | 'crossfade' | 'standby';
 
 interface LoosePicture {
   readonly url: MediaPath;
@@ -104,10 +98,6 @@ const FILES = 'render:files';
 // a time on spare ones. A larger source must travel alone.
 const MIB = 1024 * 1024;
 const FILE_BATCH = MIB;
-// Two live stages can add four 4 MiB targets and two backdrop-sized first
-// binds. Even with those targets reported, preserve room for fresh draws.
-const CROSSFADE_RESERVE = 28 * MIB;
-const DRAW_RESERVE = 8 * MIB;
 
 /** Every picture of a catalog, by id, and metered loose files. */
 export class PictureBank<Id extends string, G extends string> {
@@ -216,8 +206,14 @@ export class PictureBank<Id extends string, G extends string> {
   }
 
   /** An immediate restart fits a permanent quality floor. Finish pending work under its loader first. */
-  warm(renderer: WebGLRenderer, maxFile: number) {
-    if (this.over()) this.advance(renderer, maxFile, this.budget.caps.gpu);
+  warm(renderer: WebGLRenderer) {
+    // Let the complete cast take priority regardless of which download
+    // finished first. Leave room for targets the new scene has yet to build.
+    for (const file of this.loose.values())
+      if (file.pending === 'standby')
+        this.prime(file.texture, renderer, 'standby');
+    if (this.over())
+      this.advance(renderer, UPLOAD_POLICY.frameBytes, this.budget.caps.gpu);
     this.sent = 0;
   }
 
@@ -270,21 +266,20 @@ export class PictureBank<Id extends string, G extends string> {
     if (!(source instanceof FileImage) || !source.uploaded) return;
     const file = this.loose.get(source);
     if (!file) return;
-    file.pending = renderer ? undefined : mode;
-    if (!renderer) return;
+    if (!renderer) {
+      file.pending = mode;
+      return;
+    }
+    file.pending = undefined;
     const limit = this.budget.caps.gpu;
-    const used = this.budget.used('gpu');
-    const bill =
-      mode === 'crossfade'
-        ? Math.max(this.gpu + CROSSFADE_RESERVE, used + DRAW_RESERVE)
-        : used;
+    const bill = openingBill(this.budget, this.gpu, mode);
     if (bill + file.pixels <= limit) renderer.texture.initSource(source);
   }
 
   /** A preview or a decode already in flight can arrive even while owners restore. */
   resumeOpenings(renderer: WebGLRenderer): void {
     for (const file of this.loose.values()) {
-      if (!file.pending) continue;
+      if (!file.pending || file.pending === 'standby') continue;
       if (renderer.gl.isContextLost()) return;
       this.prime(file.texture, renderer, file.pending);
     }

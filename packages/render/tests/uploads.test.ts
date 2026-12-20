@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Sprite, Texture } from 'pixi.js';
+import { Sprite, Texture, TexturePool } from 'pixi.js';
 import { DEVICE_BUDGETS } from '../../core/src/index.ts';
 import { UPLOAD_POLICY } from '../src/index.ts';
 import {
@@ -258,4 +258,70 @@ void test('a phone crossfade stages the incoming sky and leaves room for two sta
   for (const file of [sky, actor, late]) file.release();
   assert.deepEqual([budget.used('gpu'), budget.used('imageCopies')], [0, 0]);
   host.dispose();
+});
+
+void test('pressed phone copies borrow only one extra upload during travel and restore once from the same file', async (t) => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 40 * MB },
+  });
+  const { budget, host } = rig;
+  t.after(() => host.dispose());
+  const stage: typeof host.trackPicture = (picture, url, files) =>
+    host.uploads.stageOpening(picture, url, files, 'crossfade');
+  budget.hold('overlap', 'imageCopies', 23 * MB);
+  budget.hold('outgoing', 'gpu', 34 * MB);
+  const sky = await filePicture(rig, '/trip.webp', 1024, 512, stage);
+  const sheep = await filePicture(rig, '/sheep.webp', 1024, 512, stage);
+  assert.deepEqual(
+    [sky.bitmap.width, sheep.bitmap.width, budget.used('gpu')],
+    [0, 1024, 36 * MB],
+  );
+  mockTimers(t);
+  await outage(t, rig);
+  assert.deepEqual(
+    [rig.events, sky.media.bitmaps.length, sheep.media.bitmaps.length],
+    [['lost', 'restored'], 2, 1],
+  );
+  sky.release();
+  sheep.release();
+  budget.release('outgoing');
+  budget.release('overlap');
+  assert.deepEqual([budget.used('gpu'), budget.used('imageCopies')], [0, 0]);
+});
+
+void test('a transition handoff retires a screen-width target once and preserves hot textures and spare draw space', async (t) => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 7 * MB },
+  });
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  host.resize({ width: 430, height: 932, dpr: 3 });
+  const prop = await filePicture(rig, '/shoe.webp', 1024, 512);
+  const judge = await filePicture(rig, '/wig.webp', 512, 512);
+  const hot = TexturePool.getOptimalTexture({ width: 512, height: 512 });
+  const fit = { width: 260, height: 280, resolution: 2 };
+  const wide = TexturePool.getOptimalTexture(fit);
+  assert.equal(wide.source.pixelWidth, 860);
+  TexturePool.returnTexture(wide);
+  TexturePool.returnTexture(hot);
+  host.uploads.stageBackdrop(prop.texture, 'prop');
+  host.render();
+  const buck = TexturePool.getOptimalTexture(fit);
+  assert.equal(buck, wide);
+  TexturePool.returnTexture(buck);
+  host.uploads.stageBackdrop(prop.texture, 'handoff');
+  host.render();
+  assert.deepEqual(
+    [hot.destroyed, wide.destroyed, prop.bitmap.width, budget.used('gpu')],
+    [false, true, 0, 3 * MB],
+  );
+  const next = TexturePool.getOptimalTexture(fit);
+  TexturePool.returnTexture(next);
+  host.uploads.stageBackdrop(judge.texture, 'prop');
+  host.render();
+  assert.deepEqual([next.destroyed, judge.bitmap.width], [false, 512]);
+  prop.release();
+  judge.release();
 });

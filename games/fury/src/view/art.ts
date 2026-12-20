@@ -3,19 +3,18 @@ import {
   GUNNER_SHEET,
   STUNT_SHEETS,
   prepareStuntPictures,
-  fitStuntCells,
 } from './footwork/pictures';
 import { FURY_CATALOG, furyMediaPath, isMediaPath } from '../media';
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from '../content/outfit';
-import { Rectangle, Texture } from 'pixi.js';
+import { Texture } from 'pixi.js';
 import {
   AssetLoader,
   type LoadFailure,
+  type Frame,
   webMedia,
 } from '../../../../packages/assets/src/index';
 import {
-  bitmapTexture,
   UPLOAD_POLICY,
   type RenderHost,
 } from '../../../../packages/render/src/index';
@@ -34,6 +33,12 @@ import type { DemolitionTarget } from '../sim/types/demolition';
 import type { FuryState } from '../sim/types/types';
 import type { BossActor } from '../sim/content/bosses';
 import { venueAt } from '../sim/content/venues';
+import {
+  actorCrops,
+  pictureSheet,
+  retireSheetCells,
+  sheetFrame,
+} from './players/rows';
 import { bookSheets, tripPictures, type TripStage } from './players/booking';
 import type { RealmId } from '../sim/content/realms';
 import {
@@ -44,7 +49,6 @@ import {
   actorPath,
   headlinerPath,
   leavingPictures,
-  tinyScenery,
   stopArt,
   venuePainting,
 } from './players/program';
@@ -76,6 +80,7 @@ export class FuryArt {
   private readonly files: AssetLoader;
   private work = new AbortController();
   private readonly loaded = new Map<string, Texture>();
+  private readonly crops?: WeakMap<Texture, Frame>;
   private readonly cells = new Map<string, Texture>();
   private readonly waiting = new Set<string>();
   private track: RenderHost['trackPicture'] | undefined;
@@ -89,6 +94,7 @@ export class FuryArt {
     this.files = files;
     this.prints = new FuryPrints(files, () => this.work.signal);
     this.track = stage;
+    if (stage) this.crops = new WeakMap();
   }
 
   /** End opening transfers. Held tools may instead arrive with sheets still unregistered. */
@@ -133,7 +139,7 @@ export class FuryArt {
     return claim;
   }
 
-  private async picture(path: string, shared: boolean) {
+  private async picture(path: string, shared: boolean, crop?: Frame) {
     if (this.work.signal.aborted) return Texture.EMPTY;
     const claim = this.claim(path, shared);
     const known = this.loaded.get(path);
@@ -144,6 +150,7 @@ export class FuryArt {
       owner: claim,
       signal,
       images: 'open',
+      crop,
     });
     if (signal.aborted || this.claims.get(path) !== claim) return Texture.EMPTY;
     const ready = this.loaded.get(path);
@@ -154,12 +161,9 @@ export class FuryArt {
       if (claim !== this.commonOwner) this.files.release(claim);
       throw unavailable(fetched.failed[0]);
     }
-    const texture = bitmapTexture(bitmap, path);
-    fitStuntCells(path, texture);
-    if (tinyScenery(path)) {
-      texture.source.autoGenerateMipmaps = true;
-      texture.source.mipmapFilter = 'linear';
-    }
+    const texture = pictureSheet(bitmap, path);
+    const actual = this.files.crop(url);
+    if (actual) this.crops?.set(texture, actual);
     this.loaded.set(path, texture);
     this.track?.(texture, url, this.files);
     return texture;
@@ -210,30 +214,30 @@ export class FuryArt {
     this.work = new AbortController();
   }
 
-  /** An empty opening game never needs the outfit pages. */
+  /** A live booking names its group. Library tools can collect all stops concurrently. */
   prepareStop(
     route: readonly RealmId[],
     stop: number,
     perks?: readonly PerkId[],
-    group: 'opening' | 'all' | 'travel' = 'all',
+    group?: 'opening' | 'all' | 'travel',
   ) {
     const costume = this.prepareOutfit(arrivalOutfit(perks ?? [], stop));
-    const missing = [...stopArt(route, stop, group)].filter(
+    const actors = group && this.crops && new Set<ActorId>();
+    const missing = [...stopArt(route, stop, group, actors)].filter(
       (path) => !this.loaded.has(path),
     );
     if (missing.length === 0) return costume;
+    const crops = actors && actorCrops(route, stop, actors);
+    const load = (path: string) => this.picture(path, false, crops?.get(path));
     if (group === 'travel')
       return Promise.all([
         costume,
-        bookSheets(missing, (path) => this.picture(path, false), {
+        bookSheets(missing, load, {
           sky: venuePainting(venueAt(route, stop)),
           signal: this.work.signal,
         }),
       ]);
-    return Promise.all([
-      costume,
-      ...missing.map((path) => this.picture(path, false)),
-    ]);
+    return Promise.all([costume, ...missing.map(load)]);
   }
 
   /** Destination stop. Keep only staged props on departure, then the old sky through the fade. */
@@ -248,7 +252,7 @@ export class FuryArt {
         ? stopArt(route, stop + 1)
         : leavingPictures(route, stop - 1);
     for (const path of neighbor) keep.add(path);
-    this.retireCells(keep);
+    retireSheetCells(this.cells, this.claims, keep);
     for (const [path, claim] of this.claims) {
       if (claim.shared || keep.has(path)) continue;
       // A compressed offer can be finishing its run claim at the same time.
@@ -258,17 +262,6 @@ export class FuryArt {
       this.loaded.delete(path);
       this.waiting.delete(path);
       this.files.release(claim);
-    }
-  }
-
-  private retireCells(keep: ReadonlySet<string>) {
-    for (const [key, texture] of this.cells) {
-      const path = texture.source.label;
-      const claim = this.claims.get(path);
-      if (claim && !claim.shared && !keep.has(path)) {
-        this.cells.delete(key);
-        texture.destroy(false);
-      }
     }
   }
 
@@ -298,7 +291,9 @@ export class FuryArt {
     if (known) return known;
     const sheet = this.loaded.get(path);
     if (!sheet) return Texture.EMPTY;
-    const frame = new Rectangle(
+    const frame = sheetFrame(
+      path,
+      this.crops?.get(sheet),
       (index % columns) * size,
       Math.floor(index / columns) * size,
       size,
@@ -376,7 +371,7 @@ export class FuryArt {
     if (!sheet) return Texture.EMPTY;
     const texture = new Texture({
       source: sheet.source,
-      frame: new Rectangle(x, y, w, h),
+      frame: sheetFrame(path, this.crops?.get(sheet), x, y, w, h),
     });
     this.cells.set(key, texture);
     return texture;

@@ -5,10 +5,13 @@
  * releases it.
  */
 
-import type { Catalog } from './catalog.ts';
+import type { Catalog, Frame } from './catalog.ts';
 import {
   type ImageMode,
   type Fetched,
+  chooseCrop,
+  type HeldBytes,
+  restoreBitmap,
   fetchEntry,
   Gate,
   LOAD_POLICY,
@@ -73,14 +76,9 @@ type SlotState =
   | { readonly kind: 'held' };
 
 /** One catalog entry or file, by its id or path, and what is loaded of it. */
-interface Slot<K extends string> {
-  readonly id: K;
-  readonly entry: Wanted;
+interface Slot<K extends string> extends HeldBytes<K> {
   readonly owners: Set<object>;
   state: SlotState;
-  bytes: Uint8Array<ArrayBuffer> | null;
-  bitmap: ImageBitmap | null;
-  redecoding: Promise<ImageBitmap> | null;
 }
 
 const EMPTY = Object.freeze({ kind: 'empty' });
@@ -155,12 +153,13 @@ export class AssetLoader<
    * however many loads want it, under LOAD_POLICY, never rejecting. The url
    * is its id and its group: bitmap, encoded, redecode and release read it
    * as they read a catalog entry. Throws an [AGENT FIX] Error when `url` is
-   * already the id of an entry of another kind or url.
+   * already the id of an entry of another kind or url. A crop accepts a
+   * shared full page. Incompatible crops throw until the file is released.
    */
   loadFile(
     url: MediaPath,
     kind: 'image' | 'audio',
-    o: LoadOptions,
+    o: LoadOptions & { readonly crop?: Frame },
   ): Promise<LoadReport<MediaPath, MediaPath>> {
     const known = this.slots.get(url);
     const entry: Wanted =
@@ -170,7 +169,15 @@ export class AssetLoader<
       throw new Error(
         `[AGENT FIX]: loadFile(${url}, '${kind}') names the ${known.entry.kind} entry ${url} of ${known.entry.url}; load that entry as it was declared, or give the file its own path.`,
       );
+    if (kind === 'image' && o.images !== 'encoded' && !o.signal.aborted)
+      chooseCrop(known?.entry ?? entry, o.crop);
     return this.loadIds(url, [url], o);
+  }
+
+  /** Actual rectangle of a loaded file, retained through restore. Undefined for the full page. */
+  crop(id: MediaPath): Frame | undefined {
+    const slot = this.slots.get(id);
+    return slot?.bitmap ? (slot.entry.crop ?? undefined) : undefined;
   }
 
   /** The decoded picture `id`, or null when it is not held or its bitmap was closed (see redecode). */
@@ -208,7 +215,7 @@ export class AssetLoader<
         ),
       );
     if (isOpen(slot.bitmap)) return Promise.resolve(slot.bitmap);
-    slot.redecoding ??= this.decodeAgain(slot, slot.bytes);
+    slot.redecoding ??= restoreBitmap(this.media, slot, slot.bytes);
     return slot.redecoding;
   }
 
@@ -367,6 +374,7 @@ export class AssetLoader<
 
   /** A reservation may still belong to a different owner if the bitmap load failed. */
   private reset(slot: Slot<Id | MediaPath>) {
+    if (!slot.bitmap && slot.entry.crop !== undefined) delete slot.entry.crop;
     if (slot.owners.size) slot.state = HELD;
     else this.free(slot);
   }
@@ -413,27 +421,10 @@ export class AssetLoader<
     }
     slot.bytes = slot.entry.kind === 'font' ? null : result.bytes;
     slot.bitmap = result.bitmap;
+    if (!slot.bitmap && slot.entry.crop !== undefined) delete slot.entry.crop;
     slot.state = HELD;
     for (const call of flight.waiters) slot.owners.add(call.owner);
     return HELD;
-  }
-
-  /** Decodes the kept bytes of a closed picture again. */
-  private async decodeAgain(
-    slot: Slot<Id | MediaPath>,
-    bytes: Uint8Array<ArrayBuffer>,
-  ): Promise<ImageBitmap> {
-    try {
-      const bitmap = await this.media.decodeImage(bytes);
-      if (slot.bytes === bytes) {
-        slot.bitmap = bitmap;
-        return bitmap;
-      }
-      bitmap.close();
-      throw new Error(`${slot.id} was released while it was decoded again`);
-    } finally {
-      slot.redecoding = null;
-    }
   }
 
   /** Drops everything held of `slot`. */
@@ -441,6 +432,8 @@ export class AssetLoader<
     slot.bitmap?.close();
     slot.bitmap = null;
     slot.bytes = null;
+    slot.redecoding = null;
+    if (slot.entry.crop !== undefined) delete slot.entry.crop;
     slot.state = EMPTY;
   }
 }

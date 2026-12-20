@@ -21,6 +21,8 @@
  * - UploadQueue and UPLOAD_POLICY: a group's pictures reach the GPU from the
  *   loader's bitmaps, at most 4 MB a frame in play, all at once under a
  *   loader; the CpuCopy ('bitmap' or 'encoded') is what restores them.
+ *   stageOpening can keep a prop on standby until warm has reserved
+ *   space for the opening cast. stageBackdrop accepts one offer per frame.
  * - Budgets: RenderHost.fit meters every scope, picture group and Pixi's
  *   texture pool on the page's @kiln/core#MemoryBudget, evicts the
  *   render side of its plan, and drops a quality tier when the GPU line
@@ -73,7 +75,7 @@ export {
 } from './labels.ts';
 export { type LayerOptions, type Layers } from './layers.ts';
 export { unitQuad, warmMesh } from './meshes.ts';
-export { rebuildGroups, reclaimLargeTargets } from './meter.ts';
+export { rebuildGroups, reclaimLargeTargets, UPLOAD_POLICY } from './meter.ts';
 export {
   FADE_SHARE,
   ParticleField,
@@ -108,4 +110,4 @@ export {
   type TargetSpec,
 } from './scope.ts';
 export { MESH_VERTEX, PASS_GLSL, PASS_VERTEX } from './shader-kit.ts';
-export { UPLOAD_POLICY, type UploadQueue } from './uploads.ts';
+export type { UploadQueue } from './uploads.ts';

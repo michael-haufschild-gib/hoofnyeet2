@@ -45,7 +45,7 @@ export async function prepareFight(
   const sets = [
     audio.prepareLevel(s),
     art.prepareCommon(s),
-    art.prints.prepare(s.stop),
+    art.prints.prepare(s.stop, when),
     art.prepareStop(s.route, s.stop, undefined, when),
     Promise.all([
       art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),

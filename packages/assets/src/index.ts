@@ -18,7 +18,9 @@
  *   LoadOptions.images to 'encoded' to reserve picture bytes. A later
  *   ordinary load decodes those bytes under the same queue and deadline.
  *   Set it to 'open' when another renderer closed an uploaded bitmap and
- *   a new texture needs its pixels again.
+ *   a new texture needs its pixels again. A loose file can ask for a crop
+ *   of the original picture when first decoded. AssetLoader.crop reports
+ *   the rectangle all its owners share through upload and recovery.
  * - MediaPort: the page under the loader (fetch, picture decode, font
  *   faces); webMedia() is the page's own.
  * - mediaUrl: a public path at this build's version (`?v=` and 12 hex

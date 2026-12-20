@@ -45,6 +45,8 @@ void test('bake draws the picture once through the pass into a cleared target of
   assert.equal(drawn?.target, baked);
   assert.equal(drawn?.clear, true);
   assert.equal(drawn?.filters.length, 1);
+  assert.equal(drawn?.area, undefined);
+  assert.equal(drawn?.filters[0]?.clipToViewport, true);
   assert.deepEqual(drawn?.uniforms, {
     uCoat: [0.2, 0.4, 0.6],
     uMane: [0, 0, 0],
@@ -125,4 +127,31 @@ void test('a bake ends with its scope: live() lists its pass, target and sprite 
     ],
     [[], true, false, 0, 1],
   );
+});
+
+void test('bake shares a palette scratch size without resizing the picture on draw, source swap or restore', () => {
+  const { host, scope } = opened();
+  const src = picture();
+  const baked = bake(host, scope, src, PALETTE, {}, { width: 64, height: 75 });
+  src.source = new TextureSource({ width: 46, height: 30, label: 'resident' });
+  scope.restore();
+  assert.equal(host.renderer.drawn.length, 3);
+  for (const draw of host.renderer.drawn) {
+    assert.equal(draw.target, baked);
+    assert.deepEqual(draw.area, new Rectangle(0, 0, 64, 75));
+    assert.equal(draw.filters[0]?.clipToViewport, false);
+  }
+  assert.deepEqual(
+    [baked.width, baked.height, scope.bytes()],
+    [46, 30, 46 * 30 * 4],
+  );
+  scope.dispose();
+  assert.equal(baked.destroyed, true);
+});
+
+void test('bake grows either scratch axis that would crop a larger source', () => {
+  const { host, scope } = opened();
+  bake(host, scope, picture(), PALETTE, {}, { width: 36, height: 50 });
+  assert.deepEqual(host.renderer.drawn[0]?.area, new Rectangle(0, 0, 46, 50));
+  scope.dispose();
 });

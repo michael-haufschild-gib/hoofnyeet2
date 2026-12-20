@@ -5,10 +5,56 @@
  */
 
 import type { MemoryBudget, Tier } from '@kiln/core';
-import { type Container, RenderGroup, Texture, TexturePool } from 'pixi.js';
+import {
+  type Container,
+  isPow2,
+  RenderGroup,
+  Texture,
+  TexturePool,
+  type WebGLRenderer,
+} from 'pixi.js';
 import { poolBuckets } from './pixi-patches.ts';
 import type { ScopeTree } from './scope.ts';
-import { UPLOAD_POLICY } from './uploads.ts';
+
+const MB = 1024 * 1024;
+
+/** How much uploads in one frame (MB = 2^20 bytes). */
+export const UPLOAD_POLICY = Object.freeze({
+  /**
+   * Bytes uploaded per frame in play. A catalog picture bigger than this
+   * uploads only under a loader.
+   */
+  frameBytes: 4 * MB,
+  /** Between levels, a single loose backdrop up to 1536 × 1024 can use a quiet frame. */
+  backdropBytes: 6 * MB,
+  /** A tablet's idle texture pool may otherwise displace a full batch of new pictures. */
+  reclaimPoolBytes: 10 * MB,
+});
+
+// Two live stages can add four 4 MiB targets and two backdrop-sized first
+// binds. Even with those targets reported, preserve room for fresh draws.
+const CROSSFADE_RESERVE = 28 * MB;
+const DRAW_RESERVE = 2 * UPLOAD_POLICY.frameBytes;
+
+/** The next two upload batches may overflow the phone's restore budget. */
+function crowdedCopies(budget: MemoryBudget): boolean {
+  return budget.used('imageCopies') + DRAW_RESERVE > budget.caps.imageCopies;
+}
+
+/** Count existing targets first. Only a live crossing can spend spare target room to close decodes. */
+export function openingBill(
+  budget: MemoryBudget,
+  files: number,
+  mode: 'opening' | 'crossfade' | 'standby',
+): number {
+  const used = budget.used('gpu');
+  if (mode === 'opening') return used;
+  if (mode === 'crossfade' && crowdedCopies(budget))
+    return used + UPLOAD_POLICY.frameBytes;
+  // Optional props must also leave one full batch for the last hit.
+  const props = mode === 'standby' ? UPLOAD_POLICY.frameBytes : 0;
+  return Math.max(files + CROSSFADE_RESERVE + props, used + DRAW_RESERVE);
+}
 
 /** One tier cheaper; tier 3 is the cheapest. */
 export const TIER_DOWN = {
@@ -61,12 +107,30 @@ export function reclaimLargeTargets(): number {
 export function measureGpu<Id extends string>(
   budget: MemoryBudget,
   scopes: ScopeTree<Id>,
-  overlap?: 'crossfade',
+  overlap?: WebGLRenderer,
 ): void {
   for (const node of scopes.page.tree())
     budget.hold(`render:${node.name}`, 'gpu', node.ownBytes());
+  if (overlap && crowdedCopies(budget)) releaseIdleScreen(overlap);
   const idle = overlap ? reclaimLargeTargets() : pooledBytes();
   budget.hold('render:pool', 'gpu', idle);
+}
+
+/** At a stage boundary, release screen-fitted targets without losing hot power-of-two buckets. */
+export function releaseIdleScreen(renderer: WebGLRenderer): void {
+  const { width, height } = renderer.canvas;
+  for (const textures of poolBuckets()) {
+    if (!Array.isArray(textures)) continue;
+    const sample = textures[0];
+    if (!(sample instanceof Texture)) continue;
+    const { pixelWidth, pixelHeight } = sample.source;
+    const wide = pixelWidth === width && !isPow2(width);
+    const tall = pixelHeight === height && !isPow2(height);
+    if (!wide && !tall) continue;
+    TexturePool.removeScreen(renderer.uid);
+    TexturePool.setScreenSize(renderer.uid, width, height, renderer.resolution);
+    return;
+  }
 }
 
 /** GPU bytes of the textures in one pool list. */

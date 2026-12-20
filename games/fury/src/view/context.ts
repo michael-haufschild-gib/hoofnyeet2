@@ -12,6 +12,7 @@ import { standardRoute } from '../sim/content/realms';
 import { blankFury, type FuryOptions } from '../sim/fresh';
 import type { FuryState } from '../sim/types/types';
 import { ENCORES } from '../sim/types/special';
+import { verdictPictures } from './gear/loot';
 import { FuryArt } from './art';
 import { costumePath } from './players/program';
 import type { RenderHost } from '../../../../packages/render/src/index';
@@ -54,11 +55,24 @@ async function nunito(
 export async function prepareFury(
   audio: FuryAudio,
   o: FuryOptions,
-  stage?: RenderHost['trackPicture'],
+  stage?: RenderHost['uploads']['stageOpening'],
   ready?: () => void,
   page?: Scope,
 ): Promise<FuryKit> {
-  const art = new FuryArt(audio.files, stage);
+  const s = blankFury(o);
+  const reserve = o.resume && verdictPictures(s.perks);
+  const art = new FuryArt(
+    audio.files,
+    stage && reserve
+      ? (texture, url, files) =>
+          stage(
+            texture,
+            url,
+            files,
+            reserve.has(texture.source.label) ? 'standby' : undefined,
+          )
+      : stage,
+  );
   const lettering = new AbortController();
   // Until a run takes over, a failed renderer or an unmount can end the
   // page while a response is still outstanding.
@@ -71,7 +85,7 @@ export async function prepareFury(
   try {
     const [physics] = await Promise.all([
       loadPhysics(),
-      prepareFight(art, audio, blankFury(o), 'all', ready),
+      prepareFight(art, audio, s, 'all', ready),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
       nunito(audio, '400', lettering.signal),

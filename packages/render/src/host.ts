@@ -30,7 +30,7 @@ import {
 } from './restore.ts';
 import { type GpuScope, type ScopeLevel, ScopeTree } from './scope.ts';
 import { Quality } from './tiers.ts';
-import { UPLOAD_POLICY, Uploads } from './uploads.ts';
+import { Uploads } from './uploads.ts';
 
 /** A size in CSS px and a pixel ratio. */
 type View = Pick<ViewportInfo, 'width' | 'height' | 'dpr'>;
@@ -173,7 +173,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 
   async warm(): Promise<void> {
     await this.whenDrawable();
-    this.bank.warm(this.gpu.renderer, UPLOAD_POLICY.frameBytes);
+    this.bank.warm(this.gpu.renderer);
     await this.scopes.prepare(this.gpu.renderer);
   }
 

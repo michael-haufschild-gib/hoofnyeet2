@@ -35,7 +35,7 @@ export class FuryPrints {
   };
 
   /** Every death can show a new expression. Only the currently playable coat is needed. */
-  async prepare(stop: number) {
+  async prepare(stop: number, when: 'all' | 'travel') {
     const portraits = [
       resultPicture(stop, true, 0),
       ...[0, 1, 2].map((deaths) => resultPicture(stop, false, deaths)),
@@ -44,18 +44,32 @@ export class FuryPrints {
       if (path.startsWith('/arcade/curtain-') && !portraits.includes(path))
         this.local.delete(path);
     }
-    await Promise.all(portraits.map((path) => this.portrait(path)));
+    if (when === 'all') {
+      await Promise.all(portraits.map((path) => this.portrait(path)));
+      return;
+    }
+    // Two live sets can leave little space. Fetch together but let each
+    // validation release its full-size bitmap before opening the next.
+    let previous = Promise.resolve();
+    for (const path of portraits) previous = this.portrait(path, previous);
+    await previous;
   }
 
-  private async portrait(path: string) {
-    if (this.local.has(path) || !isMediaPath(path)) return;
+  private async portrait(path: string, previous?: Promise<void>) {
+    if (this.local.has(path) || !isMediaPath(path)) return previous;
     const signal = this.active();
     const owner = {};
     try {
-      const report = await this.files.loadFile(furyMediaPath(path), 'image', {
+      const url = furyMediaPath(path);
+      const request = this.files.loadFile(url, 'image', {
         owner,
         signal,
+        images: previous ? 'encoded' : 'open',
       });
+      if (previous) await previous;
+      let report = await request;
+      if (previous && !signal.aborted && report.outcome === 'loaded')
+        report = await this.files.loadFile(url, 'image', { owner, signal });
       if (signal.aborted) return;
       if (report.outcome !== 'loaded')
         throw new Error('Portrait unavailable. Try again.', {

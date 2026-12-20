@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { LOAD_POLICY } from '../../../../packages/assets/src/index';
+import { FuryPrints } from '../../src/prints';
+import { FURY_CATALOG } from '../../src/media';
+import { FakeMedia, fakePicture } from '../../../../packages/testkit/src/index';
+import {
+  AssetLoader,
+  LOAD_POLICY,
+} from '../../../../packages/assets/src/index';
 import { resultPicture } from '../../src/content/coats';
 import { prepareTrip } from '../../src/loads';
 import { venueAt } from '../../src/sim/content/venues';
@@ -100,3 +106,56 @@ for (const [stop, first, delayed] of trips) {
     }
   });
 }
+
+function cardRun() {
+  const media = new FakeMedia();
+  const active = new AbortController();
+  const files = new AssetLoader(FURY_CATALOG, media);
+  const prints = new FuryPrints(files, () => active.signal);
+  for (const stop of [0, 3]) {
+    media.route(resultPicture(stop, true, 0), fakePicture(512, 512));
+    for (let k = 0; k < 3; k++)
+      media.route(resultPicture(stop, false, k), fakePicture(512, 512));
+  }
+  return { media, active, files, prints };
+}
+
+void test('a new coat downloads four verdicts together but validates one 512-square picture at a time', async () => {
+  const { media, prints, files } = cardRun();
+  await prints.prepare(0, 'all');
+  media.holdDecodes();
+  const load = prints.prepare(3, 'travel');
+  await setImmediate();
+  assert.equal(media.requests.length, 8);
+  const simultaneous = media.heldDecodes;
+  media.finishDecodes();
+  await load;
+  assert.equal(simultaneous, 1);
+  assert.equal(media.bitmaps.length, 8);
+  assert.equal(files.cpuBytesOf('image'), 0);
+  await prints.prepare(3, 'travel');
+  assert.equal(media.requests.length, 8);
+  assert.match(
+    prints.get(resultPicture(3, false, 2)),
+    /^data:image\/webp;base64,/,
+  );
+  prints.dispose();
+});
+void test('a trip cancelled during portrait validation releases the active bitmap and all later reservations', async () => {
+  const { media, active, prints, files } = cardRun();
+  await prints.prepare(0, 'all');
+  media.holdDecodes();
+  const load = prints.prepare(3, 'travel');
+  await setImmediate();
+  active.abort();
+  media.finishDecodes();
+  await load;
+  await setImmediate();
+  assert.equal(files.cpuBytesOf('image'), 0);
+  assert.equal(media.bitmaps.filter((b) => b.open).length, 0);
+  assert.throws(
+    () => prints.get(resultPicture(3, false, 2)),
+    /No cached Fury picture/,
+  );
+  prints.dispose();
+});

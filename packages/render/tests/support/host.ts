@@ -175,3 +175,13 @@ export async function filePicture(
     },
   };
 }
+
+/** Encoded restore copies under the full mobile budget, scoped to the test. */
+export async function openPhoneHost(t: TestContext): Promise<Rig> {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: DEVICE_BUDGETS.mobile,
+  });
+  t.after(() => rig.host.dispose());
+  return rig;
+}

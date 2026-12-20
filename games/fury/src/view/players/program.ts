@@ -116,17 +116,27 @@ function needsPortrait(actor: ActorId, stop: number, level: number) {
   return stop >= 3 || level > CIRCUIT || !VIPS.includes(actor);
 }
 
-function bring(paths: Set<string>, actor: ActorId, portrait = true) {
+function bring(
+  paths: Set<string>,
+  actor: ActorId,
+  portrait = true,
+  actors?: Set<ActorId>,
+) {
+  actors?.add(actor);
   if (portrait) paths.add(actorPath(actor));
   const row = PARTS.get(actor);
   if (row) paths.add(costumePath(row.page));
 }
 
-function headliner(paths: Set<string>, actor: BossActor) {
+function headliner(
+  paths: Set<string>,
+  actor: BossActor,
+  actors?: Set<ActorId>,
+) {
   // The host's kit need not include its guest. Supers still swallow the portrait.
-  bring(paths, actor);
+  bring(paths, actor, true, actors);
   paths.add(headlinerPath(actor));
-  bring(paths, bossAmmo(actor));
+  bring(paths, bossAmmo(actor), true, actors);
 }
 
 function bringGuests(paths: Set<string>, stop: number) {
@@ -235,6 +245,7 @@ export function stopArt(
   route: readonly RealmId[],
   stop: number,
   group: 'opening' | 'all' | 'travel' = 'all',
+  actors?: Set<ActorId>,
 ) {
   const realm = realmAt(route, stop);
   const venue = venueAt(route, stop);
@@ -244,21 +255,21 @@ export function stopArt(
   if (round) paths.add(scrapSheet(round.target));
   if (stop >= 8) paths.add(EVIL_EYE);
   for (const actor of realmCast(realm, stop, group === 'opening'))
-    bring(paths, actor, needsPortrait(actor, stop, venue.level));
+    bring(paths, actor, needsPortrait(actor, stop, venue.level), actors);
   for (const file of tracksideFiles(realm.id)) paths.add(file);
   paths.add(railStrip(realm.id).page);
   const { resident } = venue;
   if (resident) {
     paths.add(costumePath('workshop'));
-    bring(paths, resident.actor);
-    if (resident.partner) bring(paths, resident.partner);
+    bring(paths, resident.actor, true, actors);
+    if (resident.partner) bring(paths, resident.partner, true, actors);
   }
   bringGuests(paths, stop);
   paths.add(venuePainting(venue));
   scenery(paths, venue);
   if (stop >= 4) paths.add('/arcade/stomp-' + realm.id + '.webp');
-  headliner(paths, bossAt(route, stop).actor);
+  headliner(paths, bossAt(route, stop).actor, actors);
   const guest = plusOneAt(route, stop);
-  if (guest) headliner(paths, guest.actor);
+  if (guest) headliner(paths, guest.actor, actors);
   return paths;
 }

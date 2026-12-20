@@ -16,7 +16,8 @@
  * - bake: a picture drawn once through a @kiln/render pass into a render
  *   target its GpuScope owns and redraws after a restore and whenever the
  *   picture swaps in; BakeHost is the part of the render host it draws
- *   with. Fury bakes its pony palette this way.
+ *   with. Pointwise passes can share a scratch size across small pieces.
+ *   Fury bakes its pony palette this way.
  *
  * One frame: sample and solve the pose with @kiln/rig (solveWorld last),
  * then RigView.apply(pose).

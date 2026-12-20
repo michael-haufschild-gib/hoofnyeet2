@@ -23,10 +23,10 @@ export class PracticeStage {
   /** Only cover the arena once every actor is ready to appear. */
   mount(art: FuryArt, render: RenderHost) {
     this.rig = new PracticeRig(art);
-    this.root.addChild(this.set.view, this.rig.view);
     this.show = new FootworkShow(art);
     this.show.view.visible = false;
-    this.root.addChild(this.show.view);
+    // The same depth as combat keeps every demonstration's moving hooves readable.
+    this.root.addChild(this.set.view, this.show.view, this.rig.view);
     for (const view of render.stage.children) {
       if (!view.renderable) continue;
       this.covered.push(view);

@@ -7,7 +7,7 @@ import type { FootCode, FootMark } from '../../sim/types/footwork';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { CastView } from '../cast';
-import { hangBackdrop } from '../controls/gravity';
+import { CONTACT_LANE } from '../pony/strike';
 import type { FuryStage, Layout } from '../stage';
 import { FootworkShow } from './performance';
 
@@ -41,46 +41,82 @@ const FREE_CORNER: Partial<Record<FootCode, 'same' | 'opposite'>> = {
   'LRXRR.RX': 'same', // eye in the zipper
 };
 
-function fallen(events: readonly FuryEvent[], uid: number): Death | undefined {
-  for (const ev of events)
-    if (ev.type === 'kill' && ev.uid === uid && ev.cause === 'special')
-      return ev;
+// On one tick several blows can land on the same tank. Only the blow
+// immediately responsible for the kill takes its cutout off the field.
+function fallen(
+  events: readonly FuryEvent[],
+  from: number,
+  uid: number,
+): Death | undefined {
+  for (let i = from; i < events.length; i++) {
+    const ev = events[i];
+    if (ev?.type === 'hit' && ev.uid === uid) return;
+    if (ev?.type === 'kill' && ev.uid === uid)
+      return ev.cause === 'special' ? ev : undefined;
+  }
   return undefined;
 }
 
-/** The live cast supplies real victims before combat detaches them. The camera moves behind the act. */
+type Grid = Pick<Layout, 'width' | 'play' | 'zoom' | 'cx' | 'ground' | 'roof'>;
+interface Take {
+  readonly show: FootworkShow;
+  readonly release: ReturnType<typeof startFootworkSound>;
+  readonly mark: FootMark;
+  readonly start: number;
+  grid?: Grid;
+  impact?: number;
+}
+
+// The props share the fight camera with their victims. Undo only the authored
+// layout here. Pan, shake, roll, screen inversion and close-ups all stay live.
+function place(take: Take, layout: Layout, ponyDepth: number, tick: number) {
+  const frame = take.grid;
+  const grid = frame && (layout.roof || frame.roof) ? frame : layout;
+  const { view } = take.show;
+  const unit = 1 / grid.zoom;
+  view.scale.set(unit);
+  view.position.set(-grid.cx * unit, -grid.ground * unit);
+  const front = take.impact !== undefined && tick - take.impact < 14;
+  view.zIndex = Math.min(ponyDepth, CONTACT_LANE) - (front ? 0.25 : 0.5);
+  return grid;
+}
+
+/** One independently timed stage performance per live command, sharing the fight camera. */
 export class LiveFootwork {
   private readonly stage: FuryStage;
   private readonly audio: FuryAudio;
-  private readonly show: FootworkShow;
-  private release?: ReturnType<typeof startFootworkSound>;
-  private start = 0;
-  private move?: FootMark;
-  private painted: Layout;
-  private grid?: Pick<
-    Layout,
-    'width' | 'play' | 'cx' | 'ground' | 'zoom' | 'roof'
-  >;
+  private readonly art: FuryArt;
+  private readonly live: Take[] = [];
+  private readonly spare: FootworkShow[] = [];
 
   constructor(stage: FuryStage, art: FuryArt, audio: FuryAudio) {
     this.stage = stage;
-    this.painted = stage.layout;
+    this.art = art;
     this.audio = audio;
-    this.show = new FootworkShow(art);
-    stage.screen.addChildAt(
-      this.show.view,
-      stage.screen.getChildIndex(stage.overhead) + 1,
-    );
   }
 
-  private open(mark: FootMark | undefined, tick: number) {
-    this.stop();
-    if (!mark) return;
-    this.move = mark;
-    this.start = tick;
-    this.camera();
-    this.show.start(mark.code, mark.side);
-    this.release = startFootworkSound(this.audio, mark.code, mark.side);
+  private borrow(code: FootCode) {
+    const show = this.spare.at(-1)?.matches(code)
+      ? this.spare.pop()
+      : this.spare.shift();
+    return show ?? new FootworkShow(this.art);
+  }
+
+  private open(mark: FootMark, tick: number) {
+    const show = this.borrow(mark.code);
+    show.start(mark.code, mark.side);
+    this.stage.actors.addChild(show.view);
+    this.live.push({
+      show,
+      mark,
+      start: tick,
+      release: startFootworkSound(this.audio, mark.code, mark.side),
+    });
+  }
+
+  private performer(code: FootCode) {
+    for (const take of this.live) if (take.mark.code === code) return take;
+    return undefined;
   }
 
   private strike(
@@ -88,122 +124,115 @@ export class LiveFootwork {
     s: FuryState,
     ev: Hit,
     events: readonly FuryEvent[],
+    from: number,
   ) {
     const ticket = ev.footwork;
-    if (!ticket || this.move?.code !== ticket.code) return;
-    const { world, layout } = this.stage;
-    const { width, play, cx, ground, zoom, roof } = layout;
-    this.grid ??= { width, play, cx, ground, zoom, roof };
+    if (!ticket) return;
+    const take = this.performer(ticket.code);
+    if (!take) return;
+    const { width, play, cx, ground, zoom, roof } = this.stage.layout;
+    take.grid ??= { width, play, cx, ground, zoom, roof };
+    take.impact = s.step;
+    const grid = roof || take.grid.roof ? take.grid : this.stage.layout;
     const member = cast.where(ev.uid);
-    const victim = fallen(events, ev.uid);
+    const victim = fallen(events, from, ev.uid);
     const height = member?.h ?? (victim ? actorDef(victim.actor).h : 72);
-    const root = member ?? { x: ev.x, y: -ev.y - height / 2 };
-    const face = victim ? cast.portrait(s, victim) : undefined;
-    // A resize replaces the layout before the next stage.frame moves the
-    // world. Its old transform would register a new strike on the old floor.
-    if (this.painted !== layout) {
-      const frame = this.camera();
-      return this.show.hit(
-        frame.cx + root.x * frame.zoom,
-        frame.ground + root.y * frame.zoom,
-        height * frame.zoom,
-        face,
-        ticket.strike,
-      );
-    }
-    const at = this.show.view.toLocal(root, world);
-    this.show.hit(
-      at.x,
-      at.y,
-      height * Math.abs(world.scale.y / this.show.view.scale.y),
-      face,
+    const x = member?.x ?? ev.x;
+    const y = member?.y ?? -ev.y - height / 2;
+    take.show.hit(
+      grid.cx + x * grid.zoom,
+      grid.ground + y * grid.zoom,
+      height * grid.zoom,
+      victim ? cast.portrait(s, victim) : undefined,
       ticket.strike,
     );
   }
 
-  /** Resolve a scored attack against the actors on this tick, including a whole field at once. */
-  read(cast: Cast, s: FuryState, events: readonly FuryEvent[]) {
-    for (const ev of events) {
-      if (ev.type === 'special' && ev.stage === 'fire')
-        this.open(ev.footwork, s.step);
-      if (ev.type === 'hit' && ev.footwork) this.strike(cast, s, ev, events);
-    }
-    // A paused menu can wake the device. Only an advancing fight can reclaim its strikes.
+  // Only advancing fights can reclaim future cues after the device wakes.
+  private resume(s: FuryState) {
     if (s.phase === 'wave' || s.phase === 'lull' || s.phase === 'boss')
-      this.release?.resume((s.step - this.start) * STEP);
+      for (const take of this.live)
+        take.release.resume((s.step - take.start) * STEP);
   }
 
-  // A ceiling flip moves the whole set. On the floor the set fills the
-  // resized screen and individual impacts follow the fighting grid.
-  private camera() {
-    const { layout } = this.stage;
-    const { view } = this.show;
-    const grid = this.grid;
-    if (!grid || (!layout.roof && !grid.roof)) {
-      view.scale.x = 1;
-      view.x = 0;
-      hangBackdrop(view, layout);
-      return layout;
+  /** Read contacts before normal combat removes fallen actors. */
+  read(cast: Cast, s: FuryState, events: readonly FuryEvent[]) {
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      if (ev?.type === 'special' && ev.stage === 'fire' && ev.footwork)
+        this.open(ev.footwork, s.step);
+      if (ev?.type === 'hit' && ev.footwork)
+        this.strike(cast, s, ev, events, i + 1);
     }
-    const scale = layout.zoom / grid.zoom;
-    const down = layout.roof ? -scale : scale;
-    view.scale.set(scale, down);
-    view.position.set(
-      layout.cx - grid.cx * scale,
-      (layout.roof || layout.ground) - grid.ground * down,
-    );
-    return grid;
+    this.resume(s);
   }
 
-  /** The comic release outlasts the final hit. The animation uses the same ticks as damage. */
-  pose(s: FuryState, renderTime: number) {
-    this.painted = this.stage.layout;
-    if (!this.move) return;
+  /** A fresh contact passes in front of other props, always behind the working hooves. */
+  pose(s: FuryState, renderTime: number, ponyDepth = CONTACT_LANE) {
+    if (!this.live.length) return;
     if (s.phase === 'dead' || s.phase === 'pick' || s.phase === 'travel')
       return this.stop();
-    const grid = this.camera();
-    const age = (s.step - this.start) * STEP + Math.max(0, renderTime - s.time);
-    const press =
-      s.phase === 'clear' && this.stage.pressCorner
-        ? ease.smoothstep((renderTime - s.since) / 0.2)
-        : 0;
-    if (!this.show.draw(age, grid.width, grid.play, press, grid)) this.stop();
+    const press = this.closeUp(s, renderTime);
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const take = this.live[i];
+      if (!take) continue;
+      const age =
+        (s.step - take.start) * STEP + Math.max(0, renderTime - s.time);
+      const grid = place(take, this.stage.layout, ponyDepth, s.step);
+      if (!take.show.draw(age, grid.width, grid.play, press, grid))
+        this.retire(i);
+    }
+  }
+
+  private closeUp(s: FuryState, renderTime: number) {
+    return s.phase === 'clear' && this.stage.pressCorner
+      ? ease.smoothstep((renderTime - s.since) / 0.2)
+      : 0;
   }
 
   /** The check button lands opposite the opening kick. */
   get switchWing(): Side | 0 {
-    if (this.move?.code !== 'LLXLL.RX') return 0;
-    return this.move.side === -1 ? 1 : -1;
+    for (const take of this.live)
+      if (take.mark.code === 'LLXLL.RX') return take.mark.side === -1 ? 1 : -1;
+    return 0;
   }
 
-  /** Room for a second announcement. The switch leaves the middle free. */
+  /** No more notices in the air during a chain. */
   get callSlot() {
-    if (!this.move) return;
+    const mark = this.live[0]?.mark;
+    if (!mark || this.live.length > 1) return;
     if (this.switchWing) return 'inner';
-    const corner = FREE_CORNER[this.move.code];
+    const corner = FREE_CORNER[mark.code];
     if (!corner) return;
-    const side = corner === 'same' ? this.move.side : -this.move.side;
+    const side = corner === 'same' ? mark.side : -mark.side;
     return side < 0 ? 'west' : 'east';
   }
 
   /** True through the last visual beat, even for releases longer than the guard. */
   get onStage() {
-    return !!this.move;
+    return this.live.length > 0;
   }
 
-  /** Give borrowed faces back before the next set releases them. */
+  private retire(index: number) {
+    const take = this.live[index];
+    if (!take) return;
+    this.live.splice(index, 1);
+    take.release();
+    take.show.stop();
+    // Keep two warm sets for alternating families without retaining the entire book.
+    if (this.spare.length === 2) this.spare.shift()?.dispose();
+    this.spare.push(take.show);
+  }
+
+  /** Give all borrowed faces back before releasing the level atlas. */
   stop() {
-    if (!this.move) return;
-    this.release?.();
-    this.release = undefined;
-    this.move = undefined;
-    this.grid = undefined;
-    this.show.stop();
+    while (this.live.length) this.retire(this.live.length - 1);
   }
 
-  /** The host still owns the loaded textures and the audio device. */
+  /** The host still owns the loaded textures and audio device. */
   dispose() {
     this.stop();
-    this.show.dispose();
+    for (const show of this.spare) show.dispose();
+    this.spare.length = 0;
   }
 }

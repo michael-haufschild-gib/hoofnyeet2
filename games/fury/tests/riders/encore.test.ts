@@ -21,6 +21,8 @@ async function act(t: TestContext) {
   banner.performance = show;
   stage.screen.addChild(banner.view);
   const begin = (code: FootCode, mirror = false) => {
+    show.stop();
+    stage.frame(0, 0);
     const figure = FOOTWORK.find((f) => f.code === code);
     if (!figure) throw new Error('No such act');
     const { side } = figure;

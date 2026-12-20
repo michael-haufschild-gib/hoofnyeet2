@@ -282,3 +282,75 @@ test('two overlapping pads keep the full bank in portrait and the reverse order 
   ]).toEqual([undefined, 0, 'copter']);
   expect(specialCharge(s)).toBe(15);
 });
+
+for (const control of ['keyboard', 'thumbs'] as const) {
+  test(`a ${control} chain starts on each finish, turns under the first prop and keeps both moves across Pause`, async ({
+    page,
+  }) => {
+    if (control === 'thumbs')
+      await page.setViewportSize({ width: 320, height: 568 });
+    await bank(page);
+    const layout = await layoutOf(page);
+    if (!layout) throw new Error('No pads');
+    const keys = { L: 'a', R: 'd', S: 'w', P: 's' };
+    const tap = async (tick: number, key: keyof typeof keys) => {
+      await seekTick(page, tick);
+      const pad = layout.pads[key];
+      if (control === 'keyboard') await page.keyboard.press(keys[key]);
+      else await page.touchscreen.tap(pad.x + pad.w / 2, pad.y + pad.h / 2);
+    };
+    for (const [tick, key] of [
+      [153, 'L'],
+      [174, 'L'],
+      [203, 'P'],
+      [218, 'S'],
+      [232, 'R'],
+      [253, 'R'],
+      [267, 'P'],
+      [296, 'S'],
+    ] as const)
+      await tap(tick, key);
+    await seekTick(page, 301);
+    const both = await furyState(page);
+    expect(both.meter.backing).toMatchObject([
+      { startTick: 223, footwork: { code: 'LLRR.LL' } },
+    ]);
+    expect(both.meter.special).toMatchObject({
+      startTick: 301,
+      footwork: { code: 'LLRR.RR' },
+    });
+    expect(both.pony.aim).toBe(1);
+    await tap(309, 'L');
+    await seekTick(page, 310);
+    expect((await furyState(page)).pony.aim).toBe(-1);
+
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    const held = await furyState(page);
+    expect([
+      held.step,
+      held.meter.special?.startTick,
+      held.meter.backing?.[0]?.startTick,
+    ]).toEqual([310, 301, 223]);
+    await page.getByRole('button', { name: 'Back to the violence' }).click();
+    await runPlaying(page);
+    await seekTick(page, 390);
+    expect((await furyState(page)).meter.backing?.[0]?.startTick).toBe(223);
+    await seekTick(page, 391);
+    const solo = await furyState(page);
+    expect([solo.meter.backing, solo.meter.special?.startTick]).toEqual([
+      undefined,
+      301,
+    ]);
+    await seekTick(page, 473);
+    const tail = await furyState(page);
+    expect([tail.meter.special, tail.meter.guard?.footwork?.code]).toEqual([
+      undefined,
+      'LLRR.RR',
+    ]);
+    expect([specialCharge(tail), tail.tally.lastSpecial]).toEqual([
+      15,
+      undefined,
+    ]);
+    expect(tail.tally.hurts).toBe(0);
+  });
+}

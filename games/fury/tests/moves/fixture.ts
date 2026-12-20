@@ -54,10 +54,11 @@ export async function liveCommand(
   const cast = new CastView(stage.actors, stage.floor, art);
   cast.where = (uid) => (uid === 42 ? at : null);
   t.after(() => cast.clear());
+  stage.frame(0, 0);
   const show = new LiveFootwork(stage, art, audio);
   t.after(() => show.dispose());
   const part = (name: string) => {
-    const found = stage.screen.getChildByLabel(name, true);
+    const found = stage.actors.getChildByLabel(name, true);
     if (!found) throw new Error('Missing ' + name);
     return found;
   };
@@ -69,3 +70,37 @@ export async function liveCommand(
   };
   return { s, stage, context, part, step, show, art, frames, engine, audio };
 }
+
+const first = { code: 'LLRR.LLR', side: -1 } as const;
+const boot = {
+  type: 'special',
+  stage: 'fire',
+  id: 'orbital',
+  footwork: first,
+} as const;
+const victim = {
+  uid: 42,
+  x: -200,
+  y: 8,
+  side: -1,
+  kind: 'grunt',
+  grade: 'good',
+} as const;
+const hit = {
+  ...victim,
+  type: 'hit',
+  source: 'special',
+  footwork: { ...first, strike: 0, order: 0 },
+} as const;
+const dead = {
+  ...victim,
+  type: 'kill',
+  cause: 'special',
+  actor: 'sheep',
+  chain: 1,
+  points: 40,
+} as const;
+const at = { x: -155, y: -56, h: 76 };
+
+/** Events for one boot strike and its victim at the last painted position. */
+export const bootContact = { first, boot, hit, dead, at };

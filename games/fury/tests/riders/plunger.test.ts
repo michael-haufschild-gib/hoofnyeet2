@@ -39,7 +39,9 @@ async function challenge(t: TestContext) {
     view.safe.left = view.safe.right = notch;
     view.safe.top = top;
     view.safe.bottom = bottom;
+    show.stop();
     stage.resize(view);
+    stage.frame(0, 0);
     step(294, {
       type: 'special',
       stage: 'fire',
@@ -148,6 +150,10 @@ void test('a late ticket and the next act leave the live grade and its opposite 
   assert.equal(grade.visible, true);
   assert.equal(grade.x, x);
   assert.ok(grade.y <= y);
+  const late = words().find((c) => c.text === 'A NEW RECORD');
+  if (!late) assert.fail('Missing late record');
+  assert.ok(late.getBounds().minX > stage.layout.cx);
+  step(637);
   popup.update(2, stage.layout, 'wave');
   assert.equal(words().length, 0);
   popup.show('PERFECT', 455, 168, { grade: true });

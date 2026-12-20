@@ -236,6 +236,13 @@ void test('the earned show takes the opposite lead without inventing a second ki
     platform.frame(80);
     assert.equal(pony.scale.x, -1);
     assert.equal(performance.visible, true);
+    const stageParent = performance.parent;
+    const rig = stage.getChildByLabel('practice', true);
+    if (!stageParent || !rig) throw new Error('No fighting floor');
+    assert.equal(rig.parent, stageParent);
+    assert.ok(
+      stageParent.getChildIndex(performance) < stageParent.getChildIndex(rig),
+    );
     room.stop();
     room.place(box);
     assert.equal(performance.visible, false);

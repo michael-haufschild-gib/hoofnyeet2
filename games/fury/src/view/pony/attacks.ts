@@ -188,7 +188,7 @@ export class PonyAttacks {
     this.faceAt = s.step;
   }
 
-  /** The special owns the centre, with both legs free to answer new taps. */
+  /** A new hoof takes the whole weight shift while a POWER prop finishes independently. */
   update(s: FuryState) {
     this.command.read(s, this.heels.tick);
     const paid = s.meter.special;
@@ -201,7 +201,7 @@ export class PonyAttacks {
       special.alpha = Math.min(1, (SPECIAL_TICKS[move.id] - elapsed) / 7);
     }
     const beat = s.step - winningDelay(s) / STEP;
-    this.body.seek(beat, paid ? 0 : this.weight);
+    this.body.seek(beat, move ? 0 : this.weight);
     this.heels.seek(beat, 1);
     this.recoil =
       move?.id === 'dung' && this.heels.tick >= move.startTick

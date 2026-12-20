@@ -315,7 +315,7 @@ export class FurySession {
     if (this.ward?.frame(show.pony.view, s, renderTime))
       show.cues.play('proc-valve');
     this.specials.update(show, s, renderTime, taps.length > 0);
-    this.footwork.pose(s, renderTime);
+    this.footwork.pose(s, renderTime, show.pony.view.zIndex);
     show.cues.pony(s, show.pony.heard);
     const beat = curtainDelta(s, this.stage.closingAge, dt);
     show.stunts.update(dt, beat, s);

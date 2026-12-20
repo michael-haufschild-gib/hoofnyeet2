@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { liveCommand } from './fixture';
-import { BUTTON_POP } from '../../src/audio/ids';
+import { bootContact, liveCommand } from './fixture';
 import { STEP } from '../../src/sim/tuning';
 import {
   expireSpecial,
@@ -17,36 +16,7 @@ import { marchingSheep } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
 import { knockoutScreen } from '../interval/knockout';
 
-const first = { code: 'LLRR.LLR', side: -1 } as const;
-const boot = {
-  type: 'special',
-  stage: 'fire',
-  id: 'orbital',
-  footwork: first,
-} as const;
-const victim = {
-  uid: 42,
-  x: -200,
-  y: 8,
-  side: -1,
-  kind: 'grunt',
-  grade: 'good',
-} as const;
-const hit = {
-  ...victim,
-  type: 'hit',
-  source: 'special',
-  footwork: { ...first, strike: 0, order: 0 },
-} as const;
-const dead = {
-  ...victim,
-  type: 'kill',
-  cause: 'special',
-  actor: 'sheep',
-  chain: 1,
-  points: 40,
-} as const;
-const at = { x: -155, y: -56, h: 76 };
+const { first, boot, hit, dead, at } = bootContact;
 
 void test('the barbecue keeps queued headlines off its last rib after protection ends and frees the sky at exit', async (t) => {
   letteringCanvas(t);
@@ -79,10 +49,8 @@ void test('the barbecue keeps queued headlines off its last rib after protection
 void test('a live Boot of Justice samples the lit attacker once and keeps its kidney gag past the last hit', async (t) => {
   const { stage, part, step, context } = await liveCommand(t, at);
   step(200, boot);
-  assert.equal(
-    stage.screen.getChildIndex(part('Power moves')),
-    stage.screen.getChildIndex(stage.overhead) + 1,
-  );
+  assert.equal(part('Power moves').parent, stage.actors);
+  assert.ok(part('Power moves').zIndex < 14);
   assert.deepEqual(
     context.started.map((n) => n.startAt),
     [0, 62 * STEP, 179 * STEP, 197 * STEP],
@@ -126,16 +94,18 @@ void test('live commands never borrow a surviving boss or set off the waiting la
   assert.equal(bankedAttack(s)?.id, 'orbital');
 });
 
-void test('an ordinary SPECIAL supersedes a live performance before its next strike', async (t) => {
+void test('a fresh ordinary SPECIAL leaves the next earned POWER strike and its recorded cue intact', async (t) => {
   const { step, context, part, show, stage } = await liveCommand(t, at);
   step(500, boot);
   step(506, { type: 'special', stage: 'ready', id: 'copter' });
   assert.equal(part('Power moves').visible, true);
   step(520, { type: 'special', stage: 'fire', id: 'copter' });
-  assert.equal(part('Power moves').visible, false);
-  assert.equal(context.started.at(-1)?.stopAt, 0);
+  assert.equal(part('Power moves').visible, true);
+  assert.equal(context.started.at(-1)?.stopAt, null);
+  step(679, hit, dead);
+  assert.equal(part('defendant 1').visible, true);
   show.dispose();
-  assert.equal(stage.screen.getChildByLabel('Power moves'), null);
+  assert.equal(stage.actors.getChildByLabel('Power moves'), null);
 });
 
 void test('a command crossing the Yolk Belt flip catches an inverted attacker at full height and carries the body up with the set', async (t) => {
@@ -238,125 +208,4 @@ void test('a confirmed command kill borrows the factory planet or lamb and keeps
       show.stop();
     }
   }
-});
-
-void test('pausing for a click or a long break restores the boot impact only when the fight advances', async (t) => {
-  const { engine, audio, context, frames, part, step, s, show } =
-    await liveCommand(t, at);
-  await audio.load([BUTTON_POP]);
-  const clincher = engine.sounds.buffer('fury-clincher');
-  const blood = engine.sounds.buffer('blood-bag');
-  const pop = engine.sounds.buffer(BUTTON_POP);
-  for (const [start, holdMs] of [
-    [100, 25],
-    [700, 6500],
-  ] as const) {
-    step(start, boot);
-    frames.ms += 750;
-    step(start + 90);
-    const paused = engine.device.suspend();
-    audio.menu.press();
-    await paused;
-    await context.settle();
-    assert.equal(engine.device.state, 'running');
-    assert.equal(context.started.at(-1)?.buffer, pop);
-    const before = context.started.length;
-    frames.ms += holdMs;
-    show.pose(s, s.time);
-    assert.equal(context.started.length, before);
-    audio.menu.press();
-    await context.settle();
-    frames.ms += STEP * 1000;
-    const now = context.currentTime;
-    step(start + 91);
-    step(start + 92);
-    const wakes = context.started.slice(before);
-    assert.equal(wakes[0]?.buffer, pop);
-    assert.equal(wakes[1]?.buffer, clincher);
-    assert.equal(wakes[2]?.buffer, blood);
-    assert.deepEqual(
-      wakes.slice(1).map((n) => Math.round(((n.startAt ?? -1) - now) / STEP)),
-      [88, 106],
-    );
-    frames.ms += 88 * STEP * 1000;
-    step(start + 179, hit, dead);
-    assert.equal(part('defendant 1').visible, true);
-    assert.equal(context.started.length, before + 3);
-    step(start + 300);
-  }
-});
-
-void test('a pause and cancellation on the tick before a queued hit keep it once and leave the final bell clear', async (t) => {
-  const { engine, context, frames, part, step, s, audio } = await liveCommand(
-    t,
-    at,
-  );
-  s.phase = 'boss';
-  step(100, boot);
-  frames.ms += 178 * STEP * 1000;
-  step(278);
-  const pause = engine.device.suspend();
-  assert.equal(engine.cancel(), 2);
-  audio.music.hold();
-  await engine.device.resume();
-  await pause;
-  await context.settle();
-  frames.ms += 500;
-  step(279, hit, dead);
-  assert.equal(part('defendant 1').visible, true);
-  assert.deepEqual(
-    context.started
-      .slice(4)
-      .map((n) => Math.round(((n.startAt ?? -1) - context.currentTime) / STEP)),
-    [0, 18],
-  );
-  assert.equal(
-    context.started[4]?.buffer,
-    engine.sounds.buffer('fury-clincher'),
-  );
-  s.phase = 'clear';
-  audio.music.hold();
-  step(280);
-  audio.music.cue(null, 1, s.time);
-  step(281);
-  assert.equal(context.started.length, 6);
-  assert.equal(context.started[5]?.stopAt, context.currentTime);
-});
-
-void test('a display stall spanning the boot hit rebooks only the pending exit after a play-on rebase', async (t) => {
-  const { engine, context, frames, step } = await liveCommand(t, at);
-  step(100, boot);
-  frames.ms += 150 * STEP * 1000;
-  step(250);
-  frames.ms += 300;
-  assert.equal(engine.cancel(), 1);
-  frames.ms += STEP * 1000;
-  const now = context.currentTime;
-  step(251);
-  step(279, hit, dead);
-  assert.equal(context.started.length, 5);
-  assert.equal(context.started[2]?.stopAt, null);
-  assert.equal(context.started[4]?.buffer, engine.sounds.buffer('blood-bag'));
-  assert.equal(
-    Math.round(((context.started[4]?.startAt ?? 0) - now) / STEP),
-    46,
-  );
-});
-
-void test('an interrupted performance leaves no queued exit behind after death, supersession or skip', async (t) => {
-  const { engine, context, step, show, s } = await liveCommand(t, at);
-  step(100, boot);
-  engine.stop();
-  step(101, { type: 'special', stage: 'fire', id: 'copter' });
-  step(150);
-  step(200, boot);
-  engine.cancel();
-  s.phase = 'dead';
-  step(201);
-  s.phase = 'wave';
-  step(300, boot);
-  engine.stop();
-  show.dispose();
-  step(301);
-  assert.equal(context.started.length, 12);
 });

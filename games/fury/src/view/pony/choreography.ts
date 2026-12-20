@@ -222,7 +222,8 @@ export class PonyCommand {
       const delay = DELAY[i] ?? 0;
       const k = ease.smoothstep((t - delay) / (1 - delay));
       const offset = (1 - k) * (a.channels[i] ?? 0) + k * (b.channels[i] ?? 0);
-      const open = i >= 8 ? this.free : 1;
+      // Keep the expression and tail. The player owns the hips, shoulder and all four legs.
+      const open = i >= 3 && i <= 5 ? 1 : this.free;
       joint(p, at, (this.rig.setup[at] ?? 0) + offset, weight * open);
       i++;
     }
@@ -231,7 +232,7 @@ export class PonyCommand {
   /** Raise the shoulder until a bent foreleg reaches the clasp at the prop's real stage registration. */
   grip(p: Pose, face: Side) {
     if (!this.mark || this.mark.side === face) return;
-    const amount = gripAt(this.mark.code, this.tick);
+    const amount = gripAt(this.mark.code, this.tick) * this.free;
     if (amount <= 0) return;
     const [shift, up, tip, , , , , arm] = this.axes;
     const angle = Math.max(
@@ -249,7 +250,7 @@ export class PonyCommand {
     joint(p, up, shoulder - (36 * s + 5 * c) * scale, amount);
     joint(p, arm, roll - angle, amount);
     if (amount > 0.5) p.attachment[this.hand] = this.folded;
-    this.plant(p, shoulder / scale, angle, amount * this.free);
+    this.plant(p, shoulder / scale, angle, amount);
   }
 
   /** Keep a loaded heel planted under the rope. A live strike always gets its painted arc back. */

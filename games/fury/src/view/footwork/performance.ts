@@ -42,6 +42,11 @@ export class FootworkShow {
     this.art = art;
   }
 
+  /** True when this set can be used again without rebuilding its props. */
+  matches(code: FootCode) {
+    return this.family === code.slice(0, code.indexOf('.'));
+  }
+
   /** An incoming performance owns every seat from its first hit, even on a dropped frame. */
   start(code: FootCode, side: Side, practice = false) {
     const figure = FOOTWORK.find((move) => move.code === code);

@@ -26,12 +26,13 @@ function impact(mark: FootMark, x: number, strike = 0) {
 
 void test('each live POWER keeps the first point of impact on the fighter through a turn, inversion and return', async (t) => {
   const at = { x: -112, y: -66, h: 93 };
-  const { stage, step, part } = await liveCommand(t, at);
+  const { stage, step, part, show } = await liveCommand(t, at);
   const phone = knockoutScreen(390, 844);
   const wide = knockoutScreen(829, 323);
   wide.safe.bottom = 21;
   const missed: string[] = [];
   function check(mark: FootMark) {
+    show.stop();
     const { code, side } = mark;
     const first = commandShow(code).strikes[0];
     if (!first) assert.fail(code);

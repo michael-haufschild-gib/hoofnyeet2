@@ -171,3 +171,50 @@ void test('a delayed draw in covered recovery matches the drill and relinquishes
   assert.equal(live.pony.view.scale.x, -1);
   assert.ok(Math.abs(live.pony.bodyX) < 2);
 });
+
+function attack(ring: ReturnType<typeof ponyRing>, tick: number, side: -1 | 1) {
+  const { pony, state } = ring;
+  const impact = tick * STEP;
+  state.step = tick;
+  state.time = impact;
+  state.pony.aim = side;
+  state.pony.aimedAt = impact;
+  state.pony.lastKick = { at: impact, side, y: 50, grade: 'good' };
+  pony.kick(state, { type: 'kick', side, d: 103, y: 50, grade: 'good' });
+  pony.strike(side, side * 103, -50, impact);
+  pony.update(state, impact, 0, 1, side);
+  const sole = shoeTip(pony, side);
+  assert.deepEqual([Math.round(sole.x), Math.round(sole.y)], [side * 103, -50]);
+  state.step += 7;
+  state.time = state.step * STEP;
+  pony.update(state, state.time, 7 * STEP, 1);
+  assert.equal(pony.view.scale.x, -side);
+  return (['x', 'y', 'rotate'] as const).map(
+    (channel) => pony.pose.local[channelAt(pony.rig, 'body', channel)],
+  );
+}
+
+void test('every moving POWER gives a new kick its normal weight shift and turn while the original prop is landing', (t) => {
+  const live = ponyRing(t);
+  const free = ponyRing(t);
+  let tick = 0;
+  for (const family of FOOT_STARTS)
+    for (const end of FOOT_ENDS) {
+      const code = `${family}.${end}` as const;
+      const last = commandShow(code).ticks - 1;
+      for (const side of [-1, 1] as const) {
+        tick += 400;
+        live.state.meter.special = {
+          footwork: { code, side: side === -1 ? 1 : -1 },
+          id: 'quake',
+          atHit: 0,
+          startTick: tick,
+          caught: [],
+        };
+        const contact = tick + last - 7;
+        const expected = attack(free, contact, side);
+        const drawn = attack(live, contact, side);
+        assert.deepEqual(drawn, expected, code + ' turn ' + side);
+      }
+    }
+});

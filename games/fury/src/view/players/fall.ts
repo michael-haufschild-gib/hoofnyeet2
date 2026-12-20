@@ -1,13 +1,14 @@
 import { type Container, type PointData, Sprite, type Texture } from 'pixi.js';
 import { CLIMATE, climateRole } from '../../content/climate';
 import { venueAt } from '../../sim/content/venues';
-import type { FuryState } from '../../sim/types/types';
+import type { Enemy, FuryState, Missile } from '../../sim/types/types';
 import { shootsHoops } from '../halftime/hogball';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
 import type { Flung } from '../pony/tumble';
 import type { CastMember } from './member';
+import { approachDepth, approachFloor } from './runway';
 import { Player } from './player';
 
 /** How a dead attacker leaves the stage. */
@@ -113,6 +114,8 @@ export interface Corpse extends TicketHolder {
   /** Its exit, or 'tumble': flung once physics has loaded, as `flung` in the world. */
   exit: Exit | 'tumble';
   flung: Flung | null;
+  drive?: Missile;
+  spentAt?: number;
   vx: number;
   vy: number;
   spin: number;
@@ -220,4 +223,20 @@ export function flyToGlass(
   sprite.y += (-sky * 0.7 - sprite.y) * Math.min(1, dt * 16);
   sprite.rotation += corpse.spin * dt * 0.5;
   return k >= 1;
+}
+
+/** The old draw may still be behind the wings when the incoming fighter meets the drive. */
+export function alignBowl(
+  member: CastMember,
+  hit: Pick<Enemy, 'x' | 'y' | 'side'>,
+  span: number,
+) {
+  const { lane, at, shadow } = member;
+  const d = Math.abs(hit.x);
+  const depth = approachDepth(member, span, d);
+  const floor = approachFloor(member, lane, depth, d, span);
+  member.x = hit.x - hit.side * depth;
+  member.y += at.y - hit.y + floor - shadow.y;
+  shadow.y = floor;
+  at.y = hit.y;
 }

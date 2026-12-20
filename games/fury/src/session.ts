@@ -103,7 +103,7 @@ export class FurySession {
     this.specials = new SpecialShow(this.stage, kit.art);
     this.footwork = new LiveFootwork(this.stage, kit.art, kit.audio);
     this.stampede = new Stampede(this.show);
-    this.wakes = new DriveWakes(this.stage.world);
+    this.wakes = new DriveWakes(this.stage.world, kit.art);
     voiceAmbience(this.show);
     this.enterRealm(s, true);
     announceLevel(this.show, s, s.stop > 0);

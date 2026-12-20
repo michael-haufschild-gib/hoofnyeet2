@@ -1,4 +1,5 @@
 import { ease } from '../../../../../packages/core/src/index';
+import { drivePosition } from '../../sim/combat/missiles';
 import { DRIVE_SPAN, DRIVE_SPEED, STRIKE } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Missile } from '../../sim/types/types';
 import { pictureOf } from '../gear/acts';
@@ -171,7 +172,7 @@ function fling(show: Show, s: FuryState, ev: Contact) {
       spent = k + arc.time / duration;
     }
     if (missile) {
-      last = missile.d;
+      last = drivePosition(missile);
       spent = Math.max(spent, k);
     }
     const coast = Math.max(0, k - spent) * duration;

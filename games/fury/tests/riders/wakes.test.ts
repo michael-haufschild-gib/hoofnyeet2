@@ -1,20 +1,26 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { resolveTap } from '../../src/sim/combat/kick';
-import { stepMissiles } from '../../src/sim/combat/missiles';
+import { drivePosition, stepMissiles } from '../../src/sim/combat/missiles';
+import { placeEnemy } from '../../src/sim/combat/paths';
 import { DRIVE_SPEED, STEP } from '../../src/sim/tuning';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { TIN_HAT } from '../../src/view/cast';
 import { TinHats } from '../../src/view/gear/tinhats';
 import { laneDepth, laneRise } from '../../src/view/players/runway';
+import { departingDrive, flyOutfield } from '../../src/view/riders/outfield';
 import { DriveWakes } from '../../src/view/riders/wakes';
 import { marchingSheep } from '../combat/entrants';
 import { stageWave } from '../combat/venue-run';
+import { sparringRing } from '../headliners/rehearsal';
+import { rollingStrike, fixedThrower } from './lane';
 
 function ring(t: TestContext) {
   const layer = new Litter().view;
-  const wakes = new DriveWakes(layer);
+  const art = new FuryArt();
+  const wakes = new DriveWakes(layer, art);
+  t.after(() => art.dispose());
   t.after(() => {
     wakes.clear();
     assert.equal(layer.children.length, 0);
@@ -104,4 +110,139 @@ void test('a shot fired back down the lane carries a wake until death but an une
   s.phase = 'dead';
   wakes.update(s, s.time, 390);
   assert.equal(iron.visible, false);
+});
+
+void test('a bent wake reaches the last visible thrower while the old straight trajectory would be past it', (t) => {
+  const { layer: lane, wakes } = ring(t);
+  for (const side of [-1, 1] as const) {
+    const { s, drive } = rollingStrike(75, side);
+    const last = fixedThrower(s, side, 372);
+    for (let n = 0; n < 36; n++) stepMissiles(s);
+    assert.equal(drive.d, 541);
+    assert.equal(
+      s.events.some((e) => e.type === 'bowled'),
+      false,
+    );
+    for (const span of [290, 417, 510]) {
+      wakes.update(s, s.time + 1 / DRIVE_SPEED, span);
+      const iron = lane.getChildAt(0);
+      const d = laneDepth(span, 372);
+      assert.ok(Math.abs(iron.x - side * (372 - d)) < 1e-5);
+      assert.ok(Math.abs(iron.y + 46 + laneRise(d)) < 1e-5);
+      assert.equal(iron.scale.x, side);
+      assert.ok(iron.alpha > 0.35);
+      assert.ok(iron.x * side < span);
+    }
+    stepMissiles(s);
+    assert.equal(s.events.find((e) => e.type === 'bowled')?.uid, last);
+    wakes.update(s, s.time, 290);
+    assert.equal(lane.getChildAt(0).visible, false);
+  }
+});
+
+void test('a left return meets its target inside the wing after an eight-tick draw gap', (t) => {
+  const span = 290;
+  const { s } = rollingStrike(95, 1);
+  s.mods.rubber = true;
+  for (let n = 0; n < 37 + 28; n++) stepMissiles(s);
+  const m = s.missiles[0];
+  if (!m || !m.bounced) throw new Error('No left return');
+  const { cast, pony } = sparringRing(t, span);
+  const e = marchingSheep(s, 0, -1);
+  e.v = (462.89 - 371.74) / (8 * STEP);
+  e.at = (462.89 - 92) / e.v;
+  placeEnemy(e, s.time);
+  cast.update(s, s.time, 0, span);
+  const old = cast.where(e.uid);
+  assert.ok(old && old.x < -span);
+  for (let i = 0; i < 8; i++) {
+    s.time = ++s.step * STEP;
+    placeEnemy(e, s.time);
+    stepMissiles(s);
+  }
+  const event = s.events.find(
+    (hit) => hit.type === 'bowled' && hit.uid === e.uid,
+  );
+  if (event?.type !== 'bowled')
+    throw new Error('No contact at the end of the bank');
+  cast.contact(pony, s, event);
+  const posed = cast.where(e.uid);
+  if (!posed) throw new Error('Lost the struck fighter');
+  const x = event.x + laneDepth(span, Math.abs(event.x));
+  assert.ok(Math.abs(x - posed.x) < 32);
+  assert.ok(posed.x > -span + 32);
+});
+void test('the kicked rig follows each side through a bent lane and tumbles away only after it leaves play', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, drive } = rollingStrike(75, side);
+    const victim = s.events.find((e) => e.type === 'kill');
+    if (victim?.type !== 'kill') throw new Error('Missing drive ticket');
+    assert.equal(departingDrive(s, victim), drive);
+    const sprite = new Litter().view;
+    sprite.x = 92 * side;
+    sprite.scale.set(-side * 0.75, 1);
+    t.after(() => sprite.destroy());
+    const actor = { age: 0, sprite, spin: 12 * side, base: 1 };
+    for (let tick = 1; tick <= 37; tick++) {
+      stepMissiles(s);
+      if (tick <= 6) continue;
+      actor.age += STEP;
+      assert.equal(flyOutfield(actor, drive, STEP, 290), false);
+      if (tick <= 12) continue;
+      const d = drivePosition(drive);
+      const z = laneDepth(290, d);
+      assert.ok(Math.abs(sprite.x - side * (d - z)) < 1e-5);
+      assert.ok(Math.abs(sprite.y + 46 + laneRise(z)) < 1e-5);
+      assert.equal(sprite.alpha, 1);
+      assert.ok(Math.abs(sprite.scale.x / sprite.scale.y + side * 0.75) < 1e-5);
+    }
+    const y = sprite.y;
+    actor.age += 0.06;
+    assert.equal(flyOutfield(actor, drive, 0.06, 290), false);
+    assert.ok(sprite.y < y - 40);
+    assert.ok(sprite.alpha > 0.5 && sprite.alpha < 1);
+    actor.age += 0.08;
+    assert.equal(flyOutfield(actor, drive, 0.08, 290), true);
+    assert.equal(sprite.alpha, 0);
+  }
+});
+
+void test('an unplanted Rubber Bones return carries a tumbling bone and leaves both gold shoes in front', (t) => {
+  const { layer, wakes } = ring(t);
+  const s = stageWave(50);
+  s.mods.rubber = true;
+  s.meter.until = 9;
+  const source = marchingSheep(s, 0.28, 1);
+  resolveTap(s, 1);
+  wakes.update(s, s.time, 290);
+  assert.equal(layer.children.length, 0);
+  for (let i = 0; i < 32; i++) stepMissiles(s);
+  const back = s.missiles.find((m) => m.uid === source.uid);
+  if (!back) throw new Error('No rubber rebound');
+  assert.equal(back.bounced, true);
+  assert.equal(back.big, false);
+  wakes.update(s, s.time, 290);
+  const marked = layer.getChildAt(0);
+  const bone = marked.getChildByLabel('Rubber Bones');
+  if (!bone) throw new Error('Missing returned bone');
+  assert.equal(bone.visible, true);
+  assert.equal(
+    marked.x,
+    -drivePosition(back) + laneDepth(290, drivePosition(back)),
+  );
+  assert.equal(marked.children.filter((c) => c.visible).length, 1);
+  const rotation = bone.rotation;
+  stepMissiles(s);
+  wakes.update(s, s.time, 290);
+  assert.notEqual(bone.rotation, rotation);
+  const g = rollingStrike(50, -1);
+  const h = rollingStrike(50, -1);
+  s.missiles.unshift(g.drive, h.drive);
+  wakes.update(s, s.time, 290);
+  assert.equal(layer.children.length, 2);
+  assert.equal(bone.visible, false);
+  assert.equal(marked.children.filter((c) => c.visible).length, 3);
+  s.phase = 'dead';
+  wakes.update(s, s.time, 290);
+  assert.equal(marked.visible, false);
 });

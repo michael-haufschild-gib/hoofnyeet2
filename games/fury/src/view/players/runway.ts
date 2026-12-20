@@ -1,6 +1,6 @@
 import { ease } from '../../../../../packages/core/src/index';
 import { tinGuard, type KickPreview } from '../../sim/combat/carry';
-import { chargedDrive } from '../../sim/combat/missiles';
+import { chargedDrive, drivePosition } from '../../sim/combat/missiles';
 import { strikeBeat, weighKick } from '../../sim/combat/kick';
 import { venueAt } from '../../sim/content/venues';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
@@ -37,7 +37,7 @@ export function approachesLane(e: Enemy, side: Side) {
 
 function driveAhead(s: FuryState, next: Enemy) {
   for (const m of s.missiles) {
-    if (m.side !== next.side || m.d > next.d) continue;
+    if (m.side !== next.side || drivePosition(m) > next.d) continue;
     if (chargedDrive(m) && m.actor !== 'gutterBall') return true;
   }
   return false;
@@ -97,7 +97,7 @@ export function approachLane(s: FuryState, e: Enemy) {
 
 /** Separate faces around the bend, then put both feet back on the flat for contact. @hot */
 export function approachFloor(
-  e: Enemy,
+  e: Pick<Enemy, 'kind'>,
   lane: number,
   depth: number,
   d: number,
@@ -111,7 +111,11 @@ export function approachFloor(
 }
 
 /** The bowling run and the headliner's fixed platform have their own sightlines. @hot */
-export function approachDepth(e: Enemy, span: number, d: number) {
+export function approachDepth(
+  e: Pick<Enemy, 'kind' | 'actor'>,
+  span: number,
+  d: number,
+) {
   if (e.kind === 'boss' || e.kind === 'shot') return 0;
   if (e.actor === 'gutterBall' || e.actor === 'pulletPin')
     return alleyDepth(span, d);

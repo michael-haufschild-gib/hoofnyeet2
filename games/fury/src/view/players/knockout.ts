@@ -2,7 +2,7 @@ import { KNOCKOUT_CUES } from '../../content/finish';
 import { actorDef } from '../../sim/content/roster';
 import { isSolarBoss } from '../../sim/content/bosses';
 import type { FuryCue } from '../../audio/cues';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Missile } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
 import { pressLane, PRESS_Y } from '../headliners/press';
 import { pressTicket } from '../headliners/epitaph';
@@ -16,6 +16,7 @@ import { toScreen, toUnit, type Show } from '../show';
 import { HEADROOM } from '../stage';
 import { burstPitch } from './intercept';
 import { prizeFlight } from './payoff';
+import { departingDrive } from '../riders/outfield';
 import { HECKLERS } from './soapbox';
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 const GOLD = 0xffe066;
@@ -189,12 +190,31 @@ function throwBack(show: Show, ev: Knockout) {
   sendItBack(show, body, recipient, ev.side);
 }
 
+/** Preserve the ticket, scramble and camera gags on a direct hit. */
+function flingBody(
+  show: Show,
+  ev: Knockout,
+  remains: Remains,
+  exit: Exit,
+  drive?: Missile,
+) {
+  const flight = drive && exit === 'fling' ? 'drive' : exit;
+  const body = show.gore.corpse(remains, flight, ev.side, messFor(ev).power);
+  if (drive && flight === 'drive') body.drive = drive;
+  if (ev.actor === 'skeleton' && exit === 'drive') {
+    body.spin = ev.side * 0.73;
+    show.cues.play('bone-kebab');
+  }
+  show.front.follow(ev.uid, body);
+}
+
 function launchBody(
   show: Show,
   ev: Knockout,
   remains: Remains,
   exit: Exit,
   spill: OrganAct | null,
+  drive?: Missile,
 ) {
   if (show.front.carry(ev.uid, remains)) {
     if (spill && ev.cause === 'special') show.cues.play(spill(remains).cue);
@@ -210,12 +230,7 @@ function launchBody(
   }
   const rocket = show.cast.dive?.eject(ev, remains, exit);
   if (rocket) return show.front.follow(ev.uid, rocket);
-  const body = show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
-  if (ev.actor === 'skeleton' && exit === 'drive') {
-    body.spin = ev.side * 0.73;
-    show.cues.play('bone-kebab');
-  }
-  show.front.follow(ev.uid, body);
+  flingBody(show, ev, remains, exit, drive);
 }
 
 function pop(show: Show, ev: Knockout, time: number) {
@@ -237,10 +252,11 @@ function dispatchBody(
 ) {
   const time = s.time;
   const spill = show.gore.offal.book(show, s, ev, x);
+  const drive = departingDrive(s, ev);
   show.cast.blows.after(ev.uid, () => {
     if (exit === 'pop') return pop(show, ev, time);
     const remains = caught ?? show.cast.take(ev.uid, true);
-    if (remains) launchBody(show, ev, remains, exit, spill);
+    if (remains) launchBody(show, ev, remains, exit, spill, drive);
   });
 }
 

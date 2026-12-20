@@ -12,7 +12,7 @@ import { Torches } from './gear/torches';
 import { CONTACT_TIME, winningDelay } from './pony/strike';
 import { COUNTER_FLIGHT } from './headliners/counter';
 import { Headliner, armouredRound } from './headliners/headliner';
-import { borrowedFace, fallen, type Remains } from './players/fall';
+import { alignBowl, borrowedFace, fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
 import { CastMember } from './players/member';
 import { Player } from './players/player';
@@ -181,6 +181,8 @@ export class CastView {
     if (member.player instanceof Headliner && ev.type === 'hit')
       this.recoil(member.player, s.time, ev.returned);
     if (ev.type === 'hit' && ev.kind === 'pinata') member.catchBank(s);
+    if (ev.type === 'bowled' && s.stop >= 40 && !ev.bale)
+      alignBowl(member, ev, this.blows.span);
     const returned = ev.type === 'hit' && ev.returned !== undefined;
     const flank = member.flank(ev.side, returned);
     const survivor =

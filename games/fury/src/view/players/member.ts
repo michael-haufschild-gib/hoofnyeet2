@@ -100,13 +100,14 @@ export class CastMember {
   readonly shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
   readonly def: ActorDef;
   readonly lane: number;
+  readonly kind: Enemy['kind'];
   readonly undead: boolean;
   readonly cover?: FaceCover;
   private readonly disc: SunDisc | null;
   private readonly art: FuryArt;
   private clippedAt = -1;
   private bank?: { approach: Enemy; step: number; span: number };
-  private readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
+  readonly at: EnemyPlacement = { x: 0, y: 0, d: 0, side: 1 };
   x = 0;
   y = 0;
 
@@ -119,6 +120,7 @@ export class CastMember {
   ) {
     this.art = art;
     this.actor = e.actor;
+    this.kind = e.kind;
     if (e.kind === 'shot')
       this.lob = { owner: e.owner, through: Math.round(e.born / STEP) + 12 };
     this.def = actorDef(e.actor);

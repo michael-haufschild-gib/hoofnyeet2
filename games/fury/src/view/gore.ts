@@ -29,6 +29,7 @@ import type { Flung } from './pony/tumble';
 import { CONTACT_LANE } from './pony/strike';
 import { GoreWorld } from './pony/ragdoll';
 import { particleInSight, type Layout } from './stage';
+import { flyOutfield } from './riders/outfield';
 import { blanch } from './shaders/blanch';
 
 const GRAVITY = 2300;
@@ -323,6 +324,11 @@ export class Gore {
       corpse.player?.tumble(corpse.age, corpse.exit === 'drive');
     if (corpse.flung !== null) return this.stepTumble(corpse, corpse.flung, dt);
     if (corpse.exit === 'lens') return this.stepLens(corpse, dt, span);
+    if (corpse.drive) {
+      const landed = flyOutfield(corpse, corpse.drive, dt, span);
+      this.trail(corpse, corpse.vx, dt);
+      return landed;
+    }
     const pull = corpse.exit === 'drive' ? 500 : GRAVITY * 0.8;
     corpse.vy += pull * this.gravity * dt;
     sprite.x += corpse.vx * dt;

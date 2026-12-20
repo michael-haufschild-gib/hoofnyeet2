@@ -1,7 +1,8 @@
-import { Container, Graphics } from 'pixi.js';
-import { chargedDrive } from '../../sim/combat/missiles';
+import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { chargedDrive, drivePosition } from '../../sim/combat/missiles';
 import { DRIVE_SPEED, STEP } from '../../sim/tuning';
 import type { FuryState, Missile } from '../../sim/types/types';
+import type { FuryArt } from '../art';
 import { laneDepth, laneRise } from '../players/runway';
 
 const INK = 0x32102a;
@@ -49,14 +50,19 @@ class Wake {
     .poly([-10, 20, -72, 25, -39, 17])
     .fill(0xffffff);
   private readonly shoe = horseshoe();
+  private readonly bone: Sprite;
 
-  constructor(layer: Container) {
-    this.view.addChild(this.plume, this.core, this.shoe);
+  constructor(layer: Container, bone: Texture) {
+    this.bone = new Sprite(bone);
+    this.bone.label = 'Rubber Bones';
+    this.bone.anchor.set(0.5);
+    this.view.addChild(this.plume, this.core, this.shoe, this.bone);
     layer.addChild(this.view);
   }
 
   /** Shorten the tail at the heel. A returned round runs cold, a direct drive red hot. @hot */
-  put(m: Missile, d: number, span: number) {
+  put(m: Missile, travel: number, span: number) {
+    const d = drivePosition(m, travel);
     const depth = laneDepth(span, d);
     const x = d - depth;
     this.view.visible = x < span + 165;
@@ -64,7 +70,29 @@ class Wake {
     this.view.scale.set(m.side, 1);
     const through = Math.max(0, x - 74);
     const emerged = Math.min(1, through / 74);
-    const length = Math.min(1, through / 139);
+    const fading = Math.min(1, (m.end - travel) / 63);
+    this.view.alpha = m.turn ? 0.55 + 0.45 * fading : fading;
+    this.bone.visible = !m.big;
+    this.plume.visible = this.core.visible = this.shoe.visible = m.big;
+    if (!m.big) {
+      this.bone.rotation = travel * 0.024;
+      this.bone.scale.set(
+        (46 * emerged) / Math.max(1, this.bone.texture.width),
+      );
+      return;
+    }
+    let length = Math.min(1, through / 139);
+    let pitch = 0;
+    if (m.turn && depth) {
+      const tail = d - 139;
+      const level = laneDepth(span, tail);
+      const dx = x - tail + level;
+      const lift = laneRise(depth - level);
+      pitch = -Math.atan2(lift, dx);
+      length *= Math.sqrt(dx * dx + lift * lift) / 139;
+    }
+    this.plume.rotation = pitch;
+    this.core.rotation = pitch;
     const curl = Math.sin(d * 0.052);
     const cold = m.cause === 'return';
     this.plume.tint = cold ? 0x31d5ff : 0xff3758;
@@ -72,9 +100,12 @@ class Wake {
     this.plume.scale.set(length * (0.88 + 0.12 * curl), emerged);
     this.core.scale.set(length, emerged * (1 - 0.19 * curl));
     this.shoe.scale.set(emerged);
-    this.shoe.rotation = 0.35 * curl;
-    this.view.alpha = Math.min(1, (m.end - d) / 63);
+    this.shoe.rotation = pitch + 0.35 * curl;
   }
+}
+
+function showsWake(m: Missile, charged: boolean) {
+  return charged ? chargedDrive(m) : !m.big && m.turn && m.bounced;
 }
 
 /** Up to two legible wakes in each lane. Keep the latest shot closest to the kicking foot. */
@@ -82,19 +113,25 @@ export class DriveWakes {
   private readonly pool: Wake[] = [];
   private readonly counts = { [-1]: 0, 1: 0 };
   private readonly layer: Container;
+  private readonly bone: Texture;
 
-  constructor(layer: Container) {
+  constructor(layer: Container, art: FuryArt) {
     this.layer = layer;
+    this.bone = art.common('sprites/bone');
   }
 
-  private draw(s: FuryState, dt: number, span: number) {
-    this.counts[-1] = this.counts[1] = 0;
-    let slot = 0;
+  private draw(
+    s: FuryState,
+    dt: number,
+    span: number,
+    charged: boolean,
+    slot: number,
+  ) {
     for (let i = s.missiles.length - 1; i >= 0; i--) {
       const m = s.missiles[i];
-      if (!m || !chargedDrive(m)) continue;
+      if (!m || !showsWake(m, charged)) continue;
       if (this.counts[m.side] >= 2) continue;
-      const wake = (this.pool[slot] ??= new Wake(this.layer));
+      const wake = (this.pool[slot] ??= new Wake(this.layer, this.bone));
       const d = Math.min(m.end, m.d + dt * DRIVE_SPEED);
       wake.put(m, d, span);
       this.counts[m.side]++;
@@ -106,7 +143,13 @@ export class DriveWakes {
   /** Follow the physical drive through a bounce. Frozen missiles at death leave no marks. */
   update(s: FuryState, time: number, span: number) {
     const dt = Math.min(STEP, Math.max(0, time - s.time));
-    const used = s.phase === 'dead' ? 0 : this.draw(s, dt, span);
+    this.counts[-1] = this.counts[1] = 0;
+    let used = 0;
+    if (s.phase !== 'dead') {
+      used = this.draw(s, dt, span, true, used);
+      // A bare return must never hide the shoe that can break a helmet.
+      if (s.stop >= 40 && used < 4) used = this.draw(s, dt, span, false, used);
+    }
     for (let i = used; i < this.pool.length; i++) {
       const wake = this.pool[i];
       if (wake) wake.view.visible = false;

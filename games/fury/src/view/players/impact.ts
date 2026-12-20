@@ -293,7 +293,7 @@ export function caughtByHoof(
 /** All the active impacts, including two legs connecting between draws. */
 export class Blows {
   private aim: Kick | null = null;
-  private edge = safeToe(290);
+  span = 290;
   private readonly active = new Map<number, Blow>();
 
   /** The matching hit follows in this same batch, sometimes behind a cleave. */
@@ -330,7 +330,7 @@ export class Blows {
     const kind = this.classify(ev, surviving);
     this.active.set(
       ev.uid,
-      new Blow(member, flank, h, pony, ev, time, kind, this.edge),
+      new Blow(member, flank, h, pony, ev, time, kind, safeToe(this.span)),
     );
   }
 
@@ -348,9 +348,10 @@ export class Blows {
 
   /** Resolve both sides independently before the pony poses. */
   update(time: number, span: number) {
-    this.edge = safeToe(span);
+    this.span = span;
+    const edge = safeToe(span);
     for (const [uid, blow] of this.active) {
-      if (blow.advance(time, this.edge, span)) this.active.delete(uid);
+      if (blow.advance(time, edge, span)) this.active.delete(uid);
     }
   }
 

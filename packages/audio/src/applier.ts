@@ -131,11 +131,20 @@ export class Applier<Sound extends string = string> {
    */
   music(plan: VoicePlan<Sound> | null): VoiceOutcome | 'stopped' {
     const current = this.track;
-    if (current !== null && plan !== null && current.plan.key === plan.key)
-      return 'kept';
+    if (current !== null && current.plan.key === plan?.key) return 'kept';
     if (current !== null) this.fadeTrack(current);
     if (plan === null) return 'stopped';
     return this.begin(plan, 'music', 'cut');
+  }
+
+  /** A quick unmute must not expose an old loop under the next attack. */
+  hushTracks(): void {
+    const quiet =
+      this.context.currentTime + this.mixer.releaseLeadS + STEAL_FADE_S;
+    for (const [voice, end] of this.releasing)
+      if (voice.origin === 'music' && end > quiet)
+        this.fade(voice, STEAL_FADE_S);
+    if (this.track !== null) this.withdraw(this.track.plan.key, this.track);
   }
 
   /**
@@ -423,20 +432,13 @@ export class Applier<Sound extends string = string> {
 
   private releaseAll(mode: 'change' | 'pause') {
     const now = this.context.currentTime;
-    if (mode === 'pause') this.hushTracks(now);
+    if (mode === 'pause') this.hushTracks();
     for (const [key, voice] of this.voices) {
       if (voice.life === 'done') continue;
       if (voice.startS > now) this.withdraw(key, voice);
       else if (voice === this.track && mode === 'change') this.fadeTrack(voice);
       else this.fade(voice, STEAL_FADE_S);
     }
-  }
-
-  private hushTracks(now: number) {
-    const quiet = now + this.mixer.releaseLeadS + STEAL_FADE_S;
-    for (const [voice, end] of this.releasing)
-      if (voice.origin === 'music' && end > quiet)
-        this.fade(voice, STEAL_FADE_S);
   }
 
   private retireSilent() {

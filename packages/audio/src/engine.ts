@@ -158,6 +158,11 @@ export class AudioEngine<
     return applier === null ? 'silent' : applier.music(plan);
   }
 
+  /** Release all music with the short fade while effects and the device keep running. */
+  hushTracks(): void {
+    this.live()?.hushTracks();
+  }
+
   /** Starts the track again on a new plan after a clock rebase or source switch, crossfading over 20 ms. */
   reseek(plan: VoicePlan<Sound>): EngineOutcome {
     const applier = this.live();

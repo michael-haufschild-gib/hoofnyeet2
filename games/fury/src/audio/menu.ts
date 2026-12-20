@@ -77,6 +77,7 @@ export class FuryMenuSound {
       if (event === 'hidden' || event === 'pagehide') {
         this.pressesMs.length = 0;
         this.stayOnTitle();
+        this.engine.hushTracks();
         this.engine.stop();
       } else if (event === 'visible' || event === 'restored') this.wake();
     });
@@ -101,7 +102,7 @@ export class FuryMenuSound {
     if (!effects) this.pressesMs.length = 0;
     if (!this.title) return;
     if (changed) {
-      if (!music) this.silence();
+      if (!music) this.silence('mute');
       this.prepareTheme();
     }
     this.sync();
@@ -181,9 +182,10 @@ export class FuryMenuSound {
     this.sync();
   }
 
-  private silence() {
-    if (this.engine.device.state === 'running') this.engine.music(null);
-    else this.engine.stop();
+  private silence(reason: 'change' | 'mute' = 'change') {
+    if (this.engine.device.state !== 'running') this.engine.stop();
+    else if (reason === 'mute') this.engine.hushTracks();
+    else this.engine.music(null);
   }
 
   private prepareTheme() {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type MusicMeta, planMusic } from '../src/index.ts';
-import { FakeAudioBuffer, gainOf, mixing, us } from './support/rig.ts';
+import { FakeAudioBuffer, gainOf, mixing, us, voice } from './support/rig.ts';
 
 /** A 2 s track at 1 kHz behind a 100-sample encoder delay (629 with the decoder's), decoded tag-blind: its lead is 0.1 s. */
 const tune: MusicMeta<'tune'> = {
@@ -177,6 +177,36 @@ void test('a source ending before its next music cue lets that same cue restart 
   assert.equal(context.finish(), 1);
   assert.equal(applier.music(first), 'started');
   assert.equal(context.started.length, 2);
+});
+
+void test('a music mute drains the current track and its outgoing loop without touching a pending kick', async () => {
+  const { mixer, page, context, applier, plan } = await band();
+  mixer.latencyS = 416 / context.sampleRate;
+  applier.music(plan(tune, -0.5, -0.5));
+  page.frame(1550);
+  applier.music(plan(other, -0.45, -0.45));
+  page.frame(1580);
+  applier.play(voice('kick', 0.9, { sound: 'tune' }));
+  applier.hushTracks();
+  page.frame(1582);
+  applier.hushTracks();
+  assert.deepEqual(
+    context.started.map((s) => s.stopAt),
+    [0.585 + mixer.latencyS, 0.585 + mixer.latencyS, null],
+  );
+  for (const song of context.started.slice(0, 2))
+    assert.deepEqual(
+      gainOf(song)
+        .gain.events.slice(-2)
+        .map((e) => [e.type, us(e.time), e.value]),
+      [
+        ['linear', 585_000, 0],
+        ['linear', 593_667, 0],
+      ],
+    );
+  page.frame(1610);
+  assert.equal(context.finish(), 2);
+  assert.deepEqual([applier.count('music'), applier.count('sfx')], [0, 1]);
 });
 
 void test('a menu interrupt during a track change releases both loops without extending a nearly finished fade', async () => {

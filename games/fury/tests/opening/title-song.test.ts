@@ -123,16 +123,22 @@ void test('a first Controls gesture starts the blocked theme exactly once withou
   assert.equal(frames.listening, 0);
 });
 
-void test('a gesture off the buttons unlocks one title track and preserves the button recording', async (t) => {
-  const { context, unlock, audio, leave, requests, frames } = await locked(
-    t,
-    'reject',
-  );
+async function playingTitle(t: TestContext, refusal: 'reject' | 'wait') {
+  const title = await locked(t, refusal);
+  const { context, unlock, frames, audio } = title;
   unlock('keydown');
   await context.settle();
   frames.frame();
   await audio.titleReady;
   await context.settle();
+  return title;
+}
+
+void test('a gesture off the buttons unlocks one title track and preserves the button recording', async (t) => {
+  const { context, audio, leave, requests, frames } = await playingTitle(
+    t,
+    'reject',
+  );
   assert.deepEqual(requests, [POP, TITLE]);
   assert.deepEqual(audio.menu.status.get(), { music: 'on', effects: 'on' });
   audio.menu.press();
@@ -178,4 +184,53 @@ void test('hiding a title between pointer and click leaves its tune for the next
   life.emit('visible');
   await context.settle();
   await expectOneTheme(title);
+});
+
+void test('a quick title mute releases the old hook before one fresh start and keeps the button sounds', async (t) => {
+  const { context, audio, leave, requests, frames } = await playingTitle(
+    t,
+    'wait',
+  );
+  frames.ms += 32_000;
+  const quiet = context.currentTime + 256 / context.sampleRate + 0.005;
+  audio.setMix({ music: false, effects: true });
+  audio.menu.press();
+  frames.ms += (4864 * 1000) / context.sampleRate;
+  audio.setMix({ music: true, effects: true });
+  audio.menu.press();
+  assert.deepEqual(
+    context.live().map((voice) => voice.loop),
+    [true, false],
+  );
+  assert.equal(context.finish(), 2);
+  audio.menu.sync();
+  assert.deepEqual(requests, [POP, TITLE]);
+  assert.deepEqual(
+    context.started.map((voice) => [voice.loop, voice.stopAt]),
+    [
+      [true, quiet],
+      [false, null],
+      [true, null],
+      [false, null],
+    ],
+  );
+  assert.equal(context.started[2]?.offset, 0);
+  leave();
+  assert.equal(context.started[2]?.stopAt, context.currentTime + 0.5);
+});
+
+void test('a quick title restore releases the hidden phrase before one visible hook', async (t) => {
+  const title = await playingTitle(t, 'wait');
+  const { context, life, frames } = title;
+  frames.ms += 1200;
+  const quiet = context.currentTime + 256 / context.sampleRate + 0.005;
+  life.emit('hidden');
+  frames.ms += 1;
+  life.emit('pagehide');
+  frames.ms += 100;
+  life.emit('restored');
+  life.emit('visible');
+  await expectOneTheme(title);
+  assert.equal(context.started[0]?.stopAt, quiet);
+  assert.equal(context.started.length, 2);
 });

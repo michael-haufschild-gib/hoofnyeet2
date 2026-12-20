@@ -1,9 +1,20 @@
 import { Graphics } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import type { BossActor } from '../../sim/content/bosses';
 import type { Side } from '../../sim/types/types';
-import type { Layout } from '../stage';
-import type { Show } from '../show';
+import type { FuryStage, Layout } from '../stage';
+import type { Acts } from '../gear/acts';
 import type { Headliner } from './headliner';
+
+const MASKED: readonly BossActor[] = ['postmaster', 'claw', 'ray', 'shitbeard'];
+
+/** Don't leave the letter, trousers or porcelain over a face for a whole
+ * duel. The jaws can also catch a late return midway through that gag. */
+export function exitReaction(actor: Headliner, age: number, closing: number) {
+  if (!MASKED.includes(actor.actor)) return Math.min(0.22, age);
+  const reveal = 0.315;
+  return Math.min(reveal, Math.max(age, reveal * closing));
+}
 
 /** A single inward crush, long hanging recoil and the pressure release before breakup. */
 export function brokenPose(
@@ -28,7 +39,9 @@ export function brokenPose(
   // Let the face clear the ceiling only after the full recoil reads.
   if (layout.roof) view.y += (23 - view.y) * ease.smoothstep((k - 0.55) / 0.45);
   // The rig hits its pained face quickly, then stays loaded almost to the pop.
-  actor.finish(time + 0.09 * ease.outCubic(k / 0.17) + 0.13 * k);
+  const age = 0.09 * ease.outCubic(k / 0.17) + 0.13 * k;
+  const closing = ease.smoothstep((k - 0.25) / 0.52);
+  actor.finish(time + exitReaction(actor, age, closing));
 }
 
 function shard(
@@ -49,7 +62,12 @@ function shard(
 }
 
 /** A local splash of ink follows the actual actor, behind both the hoof and the face. */
-export function lastBurst(show: Show, x: number, y: number, side: Side) {
+export function lastBurst(
+  show: { stage: FuryStage; machinery: Acts },
+  x: number,
+  y: number,
+  side: Side,
+) {
   const streaks = new Graphics({ label: 'last straw' });
   for (let i = 0; i < 15; i++) {
     const angle = ((i + 0.2) * 2 * Math.PI) / 15;

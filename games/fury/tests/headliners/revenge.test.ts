@@ -180,3 +180,28 @@ void test('a perched Frostbite cuts inward on a missed frame and takes the nails
   assert.equal(clipping.destroyed, true);
   assert.deepEqual(pieces, []);
 });
+
+void test('the winning Postmaster wears the proposal then gets a last look at the pony before breakup', (t) => {
+  const { body, tick, pieces, resize } = exit(t, 99, true);
+  const cap = findPerformer(body, 'cap');
+  const letter = findPerformer(body, 'letter');
+  const face = () => letter.toLocal({ x: -42, y: -29 }, cap);
+  tick(0.42);
+  assert.equal(letter.visible, true);
+  assert.ok(Math.abs(face().y) < 40);
+  resize(568, 320);
+  tick(0.42);
+  assert.ok(face().y < -45);
+  assert.equal(letter.visible, true);
+  assert.equal(body.destroyed, false);
+  tick(0.17);
+  assert.equal(body.destroyed, true);
+  assert.deepEqual(pieces, [
+    'fling',
+    'fling',
+    'fling',
+    'fling',
+    'lens',
+    'done',
+  ]);
+});

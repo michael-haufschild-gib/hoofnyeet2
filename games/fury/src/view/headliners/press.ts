@@ -1,6 +1,7 @@
 import { Graphics, type Container } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { KNOCKOUT_CUES } from '../../content/finish';
+import { exitReaction } from './finish';
 import { pressTicket } from './epitaph';
 import { STEP } from '../../sim/tuning';
 import type { Enemy, FuryEvent, FuryState, Side } from '../../sim/types/types';
@@ -102,8 +103,21 @@ function flank(actor: Headliner, out: Point) {
   out.y = view.y + sn * dx + c * dy;
 }
 
+// Hinge around the struck limb. The admiral rises a full head taller after the flush.
+const CORNER: Partial<Record<Headliner['actor'], number>> = {
+  claw: 0.62,
+  postmaster: 0.65,
+  ray: 0.72,
+  shitbeard: 0.89,
+  maitre: 0.62,
+};
+
 // Keep the beak clear of the parasol on phones and the top crop on wide stages.
-function brace(span: number, closing: number, lift: number) {
+function brace(actor: Headliner, span: number, closing: number, lift: number) {
+  if (actor.actor !== 'cuckoo') {
+    if (span < 360) return 0;
+    return (CORNER[actor.actor] ?? 0) * lift;
+  }
   if (span < 360) return 0.29 * lift;
   // Tip through the first half of contact. An early tilt carries the beak off the edge.
   const settle = (CONTACT + BREAK) / 2;
@@ -133,9 +147,9 @@ function recoil(
   const x = (origin.x + (rail - origin.x) * load) * (1 - u * u);
   const base = origin.y + (-104 - origin.y) * load;
   const y = base + (PRESS_Y - base) * lift - 48 * u * (1 - u);
-  actor.finish(body.tick * STEP + Math.min(0.22, age), age);
+  actor.finish(body.tick * STEP + exitReaction(actor, age, lift), age);
   actor.view.zIndex = actor.actor === 'cuckoo' && span < 360 ? 3.1 : 3;
-  const tip = actor.actor === 'cuckoo' ? brace(span, closing, lift) : 0;
+  const tip = brace(actor, span, closing, lift);
   actor.view.rotation =
     ev.side * (0.09 * load - 0.27 * lift - 0.04 * crush + tip);
   flank(actor, at);

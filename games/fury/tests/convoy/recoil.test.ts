@@ -65,7 +65,15 @@ void test('overdue level 30 and level 100 stacks take every reply through the la
         else playButtons(s);
       }
       const out = tap < 9 ? playButtons(s) : playButtons(s, 'R');
-      assert.equal(out.find((e) => e.type === 'hit')?.uid, tin.uid);
+      const reply = out.find((e) => e.type === 'hit' || e.type === 'clang');
+      assert.equal(reply?.type, level === 30 ? 'hit' : 'clang');
+      assert.equal(reply?.uid, tin.uid);
+      if (level === 100) {
+        playButtons(s, 'R');
+        while (s.step < at + 8) playButtons(s);
+        const last = playButtons(s);
+        assert.equal(last.find((e) => e.type === 'hit')?.uid, tin.uid);
+      }
       assert.equal(s.pony.queued[1], null);
       assert.equal(s.tally.hurts, 0);
     }
@@ -92,7 +100,13 @@ void test('a second helmet cannot steal the first reply while the same hoof reco
   assert.equal(s.tally.hurts, 0);
   while (s.step < 98) playButtons(s);
   const reply = playButtons(s);
-  assert.equal(reply.find((e) => e.type === 'hit')?.uid, second.uid);
+  assert.equal(reply.find((e) => e.type === 'clang')?.uid, second.uid);
+  assert.equal(s.pony.queued[1], null);
+  playButtons(s, 'R');
+  while (s.step < 107) playButtons(s);
+  const last = playButtons(s);
+  assert.equal(last.find((e) => e.type === 'hit')?.uid, second.uid);
+  assert.equal(last.find((e) => e.type === 'bowled')?.uid, first.uid);
   assert.equal(s.pony.queued[1], null);
   assert.equal(s.tally.hurts, 0);
 });

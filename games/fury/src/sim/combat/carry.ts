@@ -1,8 +1,13 @@
-import { knockBack, reachesDuringLock, type EnemyPlacement } from './paths';
+import {
+  catchBrim,
+  knockBack,
+  reachesDuringLock,
+  type EnemyPlacement,
+} from './paths';
 import { bystander, rampage } from './slay';
 import { RIDERS_FROM } from '../chart/riders';
 import { overtime } from '../content/realms';
-import { KICK_LOCK, STEP, STRIKE, SWEET } from '../tuning';
+import { HEAVY_FROM, KICK_LOCK, STEP, STRIKE, SWEET } from '../tuning';
 import type { Enemy, FuryState, Side } from '../types/types';
 
 /** Stop where tin hats start watching the last miss on their own side. */
@@ -37,10 +42,26 @@ function tinRecoveryTicks(s: FuryState) {
 /** Seconds before the strike that a fighter enters the timing ring. */
 export const STRIKE_CUE = 0.9;
 
-// A fighter remembers a miss during its approach. A launched projectile
-// only meets the ordinary recovery, as does any helmet on Again.
+// A stack that fills the lane keeps the same tell on a retry. Early hats
+// forgive the previous miss, and even a six-decker still loses to a clean kick.
+function packed(s: FuryState, e: Enemy) {
+  if (s.stop < 60 || !e.hard) return false;
+  const riders = s.stop < 72 ? 6 : s.stop < 96 ? 5 : 4;
+  return (e.riders ?? 0) >= riders;
+}
+
+/** Number of taps to clear a braced helmet, including the final kick. @hot */
+export function braceHits(s: FuryState, e: Enemy) {
+  if (s.stop < HEAVY_FROM || !e.hard || e.dent) return 2;
+  if (e.kind === 'boss' || e.kind === 'shot' || e.path.type === 'lob') return 2;
+  if (s.stop < 38 && !e.riders && e.maxHp === 1) return 2;
+  if (!s.checkpoint.tries || packed(s, e)) return 3;
+  return s.stop >= 60 && s.checkpoint.tries < 4 ? 3 : 2;
+}
+
+// A launched projectile only meets ordinary recovery.
 function sawMiss(s: FuryState, e: Enemy) {
-  if (s.checkpoint.tries || e.kind === 'shot') return false;
+  if (e.kind === 'shot' || (s.checkpoint.tries && !packed(s, e))) return false;
   const until = s.pony.scuffedUntil?.[e.side];
   const lead = e.path.type === 'lunge' ? e.path.span : STRIKE_CUE;
   // Keep the exact opening tick through clock roundoff.
@@ -76,7 +97,7 @@ export function scuff(s: FuryState, side: Side) {
   tired[side] = s.time + SCUFF;
 }
 
-/** One real clang opens only its target for the rest of this scuff. */
+/** A dent stays on the same ticket. Only the last clang opens it to this hoof. */
 export function ringTin(s: FuryState, e: Enemy) {
   const until = s.pony.scuffedUntil?.[e.side];
   if (until === undefined) return;
@@ -90,8 +111,15 @@ export function ringTin(s: FuryState, e: Enemy) {
     )
       easeContact(s, other);
   }
+  if (braceHits(s, e) === 3) {
+    e.dent = true;
+    giveGround(s, e);
+    return;
+  }
   e.rung = until;
-  giveGround(s, e);
+  if (!e.dent) return giveGround(s, e);
+  const reply = s.stop < 48 ? 22 : s.stop < 72 ? 19 : 17;
+  catchBrim(e, s.time, reply);
 }
 
 function giveGround(s: FuryState, e: Enemy) {

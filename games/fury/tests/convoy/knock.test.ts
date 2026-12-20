@@ -3,7 +3,7 @@ import test from 'node:test';
 import { tinGuard } from '../../src/sim/combat/carry';
 import { deflects } from '../../src/sim/combat/blast';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
-import { KICK_LOCK, STEP } from '../../src/sim/tuning';
+import { KICK_LOCK, NEVER, STEP } from '../../src/sim/tuning';
 import { SPECIAL_COST } from '../../src/sim/types/special';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
@@ -203,4 +203,144 @@ void test('an overtime helmet braces at the first tick of the ring and ignores a
       assert.equal(s.tally.hits, lead === 108 ? 0 : 1);
     }
   }
+});
+
+function tower(
+  level: number,
+  riders: number,
+  tries = 0,
+  offset = 0,
+  side: 1 | -1 = 1,
+) {
+  const s = stageWave(level);
+  s.step = offset;
+  s.time = offset * STEP;
+  s.checkpoint.tries = tries;
+  const tin = marchingSheep(s, s.time + 0.25, side);
+  tin.v = 450;
+  tin.size = 1.4;
+  tin.hard = true;
+  if (riders) tin.riders = riders;
+  const hit = side === 1 ? 'R' : 'L';
+  const play = (tick: number, press = true) => {
+    while (s.step < offset + tick - 1) playButtons(s);
+    return press ? playButtons(s, hit) : playButtons(s);
+  };
+  return { s, tin, play };
+}
+
+void test('the third tap only appears on a marked approach, after the first thirty levels, and peels away after one clang', () => {
+  for (const [level, riders, tries, taps] of [
+    [30, 4, 0, 2],
+    [31, 4, 0, 3],
+    [31, 0, 0, 2],
+    [31, 4, 1, 2],
+    [39, 0, 0, 3],
+    [61, 5, 4, 2],
+    [61, 6, 4, 3],
+    [73, 5, 4, 3],
+    [97, 4, 5, 3],
+  ] as const) {
+    const { s, tin, play } = tower(level, riders, tries);
+    play(11);
+    const clash = play(28);
+    assert.equal(clash.find((e) => e.type === 'clang')?.uid, tin.uid);
+    assert.equal(tin.dent, taps === 3 ? true : undefined);
+    assert.equal(tinGuard(s, tin), taps === 3 ? 'braced' : 'open');
+    assert.equal(s.tally.hits, 0);
+    assert.equal(s.tally.whiffs, 1);
+  }
+});
+
+void test('a sixth rider at level sixty one remembers the early miss on Again while five allow an ordinary counter', () => {
+  const plain = tower(61, 5, 4);
+  const tall = tower(61, 6, 4);
+  plain.play(1);
+  tall.play(1);
+  assert.equal(
+    plain.play(28).find((e) => e.type === 'hit')?.uid,
+    plain.tin.uid,
+  );
+  assert.equal(
+    tall.play(28).find((e) => e.type === 'clang')?.uid,
+    tall.tin.uid,
+  );
+  assert.equal(tall.tin.dent, true);
+  assert.equal(tinGuard(tall.s, tall.tin), 'braced');
+});
+
+void test('a dented hat gives either hoof its last kick on the same frame as the collision across translated clocks', () => {
+  for (const [level, ticks] of [
+    [31, 22],
+    [49, 19],
+    [73, 17],
+    [104, 17],
+  ] as const) {
+    for (const offset of [0, 7599, 885303])
+      for (const answer of [true, false]) {
+        const { s, tin, play } = tower(level, 6, 0, offset, offset ? 1 : -1);
+        play(1);
+        play(28);
+        assert.equal(play(56).find((e) => e.type === 'clang')?.uid, tin.uid);
+        assert.equal(tinGuard(s, tin), 'open');
+        assert.equal(s.tally.hits, 0);
+        play(55 + ticks, false);
+        assert.equal(s.tally.hurts, 0);
+        const events = play(56 + ticks, answer);
+        const touch = events.find((e) => e.type === 'hit' || e.type === 'hurt');
+        assert.equal(touch?.type, answer ? 'hit' : 'hurt');
+        assert.equal(touch?.uid, tin.uid);
+        assert.equal(s.tally.hurts, answer ? 0 : 1);
+      }
+  }
+});
+
+void test('a clean opening, a buffered triple and a rampage all clear a reinforced guard without a forced POWER command', () => {
+  const clean = tower(104, 6);
+  const first = clean.play(30);
+  assert.equal(first.find((e) => e.type === 'hit')?.uid, clean.tin.uid);
+  assert.equal(clean.tin.dent, undefined);
+  const { s, tin, play } = tower(104, 6);
+  play(1);
+  play(28);
+  play(29);
+  assert.equal(play(37, false).find((e) => e.type === 'clang')?.uid, tin.uid);
+  play(38);
+  assert.equal(play(46, false).find((e) => e.type === 'hit')?.uid, tin.uid);
+  assert.equal(s.tally.hurts, 0);
+  const angry = tower(104, 6);
+  angry.play(1);
+  angry.s.meter.until = angry.s.time + 1;
+  assert.equal(
+    angry.play(28).find((e) => e.type === 'hit')?.uid,
+    angry.tin.uid,
+  );
+  assert.equal(angry.s.tally.hurts, 0);
+});
+
+void test('only a dented heavy load crushes a full late pony and even six riders cannot kill an unwounded pony in one hit', () => {
+  for (const [level, riders, hearts, max, remaining] of [
+    [84, 6, 3, 3, 2],
+    [85, 5, 3, 3, 2],
+    [85, 6, 3, 3, 1],
+    [97, 5, 3, 3, 1],
+    [97, 4, 3, 3, 2],
+    [101, 6, 2, 3, 1],
+    [101, 6, 2, 2, 1],
+  ] as const) {
+    const { s, play } = tower(level, riders);
+    play(1);
+    play(28);
+    play(56);
+    s.pony.hearts = hearts;
+    s.pony.maxHearts = max;
+    s.pony.mendAt = NEVER;
+    assert.equal(
+      play(73, false).find((e) => e.type === 'hurt')?.hearts,
+      remaining,
+    );
+    assert.equal(s.tally.hurts, 1);
+  }
+  const plain = tower(101, 6);
+  assert.equal(plain.play(62, false).find((e) => e.type === 'hurt')?.hearts, 2);
 });

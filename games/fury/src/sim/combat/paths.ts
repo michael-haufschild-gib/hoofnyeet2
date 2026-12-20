@@ -202,8 +202,8 @@ function pathHeight(e: Enemy, tau: number, d: number) {
 }
 
 /** Share of a knockback slide done at `time`; 1 once it is over. */
-export function shoveDone(shove: { at: number }, time: number) {
-  return clamp01((time - shove.at) / SHOVE_TIME);
+export function shoveDone(shove: { at: number; span?: number }, time: number) {
+  return clamp01((time - shove.at) / (shove.span ?? SHOVE_TIME));
 }
 
 /** The rise and fall of a parabola take time proportional to the square
@@ -329,6 +329,16 @@ export function shoveQueueMember(e: Enemy, time: number, pause: number) {
 export function knockBack(e: Enemy, time: number, at: number) {
   e.shove = { from: e.d, at: time };
   e.at = at;
+}
+
+/** The cracked brim buckles long enough for one reply, without giving a later hit a longer shove. */
+export function catchBrim(e: Enemy, time: number, ticks: number) {
+  // End midway between samples so translating a fight along the clock
+  // cannot move the last possible kick. Never bring a later contact forward.
+  const span = (ticks - 0.5) * STEP;
+  if (!reachesDuringLock(e, time + span)) return;
+  e.at = Math.max(e.at, time + span - (STRIKE - CONTACT) / CREEP);
+  e.shove = { from: e.d, at: time, span };
 }
 
 /** Relative progress on the airborne leg of a catch. */

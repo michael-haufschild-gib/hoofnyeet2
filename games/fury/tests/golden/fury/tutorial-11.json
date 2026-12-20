@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 77,
+    "rules": 78,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 77,
-      "from": 76,
-      "reason": "Bank the remaining combat ticks for each recent POWER command on entry. Continue and Again must honor the same opening cooldowns as a live crossing, with the failed attempt rolled back.",
+      "rules": 78,
+      "from": 77,
+      "reason": "Let a missed swing dent reinforced helmets before opening them. Keep the last response playable on both lanes and bring the heaviest mounted charge through retries without a forced POWER check or faster enemies.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 76,
+        "baselineRules": 77,
         "rows": 72,
         "outside": []
       }

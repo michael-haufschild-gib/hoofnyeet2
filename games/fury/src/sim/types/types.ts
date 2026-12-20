@@ -91,7 +91,7 @@ export interface Enemy extends Note {
   /** The start of the last step. A second impact can replace its path mid-step. */
   previousD?: number;
   /** Slide from an earlier position after a knockback. */
-  shove: { from: number; at: number } | null;
+  shove: { from: number; at: number; span?: number } | null;
   /** Thrower: sim time of its next shot. Boss: of its next action. */
   next: number;
   /** Shot: uid of the thrower to return to. */
@@ -105,6 +105,8 @@ export interface Enemy extends Note {
   intercepted?: { damage: number; cause: Cause; grade: Grade; chain: number };
   /** The scuff this helmet has already deflected, keyed by its original expiry. */
   rung?: number;
+  /** The first blow has peeled the reinforced brim. */
+  dent?: true;
   /** Last tick to catch the first set of airborne teeth with its mate. */
   kissBy?: number;
 }

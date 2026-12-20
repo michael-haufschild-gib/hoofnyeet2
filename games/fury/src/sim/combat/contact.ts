@@ -131,12 +131,18 @@ function payBack(s: FuryState, e: Enemy) {
   if (s.mods.flush) flushQueue(s);
 }
 
-function contactDamage(s: FuryState) {
-  // Overtime already takes away a heart. A revive and a wounded pony
-  // always get the full value of the hearts they have left.
-  if (s.stop < HEAVY_FROM || overtime(s.route, s.stop)) return 1;
+// The heaviest stacks can cash in the weight behind a dented helmet.
+// A clean approach, boss, unmarked hat or single body still costs one.
+function crushes(s: FuryState, e: Enemy) {
+  if (s.stop < 84 || !e.dent) return false;
+  return (e.riders ?? 0) >= (s.stop < 96 ? 6 : 5);
+}
+
+function contactDamage(s: FuryState, e: Enemy) {
   const { hearts, maxHearts } = s.pony;
-  return hearts === maxHearts && hearts > 2 ? 2 : 1;
+  if (s.stop < HEAVY_FROM || hearts < maxHearts || hearts <= 2) return 1;
+  if (!overtime(s.route, s.stop) || crushes(s, e)) return 2;
+  return 1;
 }
 
 function hitCover(s: FuryState) {
@@ -146,7 +152,7 @@ function hitCover(s: FuryState) {
 
 function hurt(s: FuryState, e: Enemy) {
   const pony = s.pony;
-  pony.hearts -= contactDamage(s);
+  pony.hearts -= contactDamage(s, e);
   s.tally.hurts += 1;
   pony.mendAt = s.time + mendTime(s);
   const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));

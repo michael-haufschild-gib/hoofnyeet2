@@ -105,7 +105,7 @@ for (const hz of [10, 12])
     const start = s.step;
     const hear = await microphone(t, s);
     const ticks: number[] = [];
-    let i = 0;
+    let i = 1;
     while (s.step < 900 && s.phase === 'boss') {
       const events =
         (s.step - start) % (120 / hz) === 0

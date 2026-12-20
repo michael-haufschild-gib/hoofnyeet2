@@ -268,3 +268,29 @@ void test('the bathtub duck plays all three drops, releases its explosion at kno
     [true, false],
   );
 });
+
+void test('the twentieth fresh kick calls out a ready SPECIAL only if Buttercup survives the opposing contact', () => {
+  const rule = FURY_CUES.on.special;
+  if (!rule) assert.fail('Missing special rule');
+  for (const lethal of [false, true]) {
+    const s = chargedWave();
+    s.tally.forfeitedAt = s.tally.hits;
+    s.tally.hits += 19;
+    s.pony.hearts = 1;
+    marchingSheep(s, STEP, -1);
+    if (lethal) marchingSheep(s, -0.38, 1);
+    marchingSheep(s, 3, 1);
+    const events = playButtons(s, 'L');
+    assert.equal(s.phase, lethal ? 'dead' : 'wave');
+    const ready = events.find(
+      (e) => e.type === 'special' && e.stage === 'ready',
+    );
+    if (!ready || ready.type !== 'special' || ready.stage !== 'ready')
+      assert.fail('Missing twentieth kick');
+    const at = { cue: 'special', key: 'special:1', whenS: s.time };
+    assert.equal(
+      planCue(rule, ready, s, at, stream(s.seed, 'cue:special', s.step))?.sound,
+      lethal ? undefined : 'saddle-up',
+    );
+  }
+});

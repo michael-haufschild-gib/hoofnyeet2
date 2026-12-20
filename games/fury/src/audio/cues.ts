@@ -370,7 +370,7 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
       (ev, s) => {
         if (ev.stage === 'fire')
           return ev.footwork ? null : SPECIAL_RECORDING[ev.id];
-        return s.meter.special ? null : 'saddle-up';
+        return s.phase === 'dead' || s.meter.special ? null : 'saddle-up';
       },
       0.85,
       1,

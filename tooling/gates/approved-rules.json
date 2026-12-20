@@ -367,6 +367,11 @@
           "value": 73,
           "wp": "Fury G345 · Forfeit banked Rage and unspent SPECIAL on death without faking a purchase",
           "reason": "Forfeit Rage and unspent SPECIAL on a real loss, preserving the earned draw, loaded AUTO, equipment, prior receipts and level across Again or returning from the title."
+        },
+        {
+          "value": 74,
+          "wp": "Fury G347 · harder hits and shared cover",
+          "reason": "Charge two hearts for full-health blows from level 31 until overtime. Share late Ghost and Flush recovery and leave the far side of a directional AUTO open after launch."
         }
       ],
       "viewRules": [

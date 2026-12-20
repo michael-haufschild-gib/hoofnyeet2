@@ -47,14 +47,14 @@ export class Laser extends Weapon {
     return EYE_LOCK + Math.max(0, Math.min(1, k)) * EYE_SWEEP;
   }
 
-  /** Both halves outlive the beam. The source label identifies the sheet even for a framed actor. */
+  /** The victim already has a local frame, even on a cropped page. */
   private half(texture: Texture, top: boolean) {
-    const { x, y, width, height } = texture.frame;
+    const { width, height } = texture.frame;
     const cut = Math.round(height / 2);
     return this.on.art.frame(
-      texture.source.label,
-      x,
-      top ? y : y + cut,
+      texture,
+      0,
+      top ? 0 : cut,
       width,
       top ? cut : height - cut,
     );

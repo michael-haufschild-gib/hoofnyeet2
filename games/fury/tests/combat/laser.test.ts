@@ -1,11 +1,24 @@
+import { AssetLoader } from '../../../../packages/assets/src/index';
+import { FakeMedia, fakePicture } from '../../../../packages/testkit/src/index';
+import { FURY_CATALOG, isMediaPath } from '../../src/media';
+import { createFury } from '../../src/sim/sim';
+import { standStill } from '../support/fury-bot';
+import { outfitPages } from '../../src/content/outfit';
+import { arrivalOutfit } from '../../src/view/pictures';
+import { actorDef, SHEETS } from '../../src/sim/content/roster';
 import { theatre } from '../support/theatre';
 import { plasmaTerminal } from '../support/plasma';
-import { EVIL_EYE, stopArt } from '../../src/view/players/program';
+import {
+  actorPath,
+  costumePath,
+  EVIL_EYE,
+  stopArt,
+} from '../../src/view/players/program';
 import { standardRoute } from '../../src/sim/content/realms';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Litter } from '../../src/view/arena/litter';
-import type { FuryArt } from '../../src/view/art';
+import { FuryArt } from '../../src/view/art';
 import { Laser } from '../../src/view/supers/laser';
 import type { Theatre } from '../../src/view/supers/weapon';
 import { shaderCanvas } from '../support/shader-canvas';
@@ -18,12 +31,7 @@ function bounds(picture: Picture | undefined) {
   return [x, y, width, height];
 }
 
-void test('the laser reuses both halves of a sheet actor until the run releases the picture', async (t) => {
-  shaderCanvas(t);
-  const art = theatre(t, 768, 512);
-  const path = '/arcade/odd.webp';
-  await Promise.all([art.load(path), art.load(EVIL_EYE)]);
-  const actor = art.frame(path, 375, 32, 192, 191);
+function fire(art: FuryArt, actor: Picture) {
   const floor = new Litter();
   const fx = new Litter();
   const upper: Picture[] = [];
@@ -79,6 +87,18 @@ void test('the laser reuses both halves of a sheet actor until the run releases 
   beam.finish(victim);
   beam.finish(victim);
   beam.dispose();
+  fx.view.destroy({ children: true });
+  floor.view.destroy({ children: true });
+  return { upper, lower };
+}
+
+void test('the laser reuses both halves of a sheet actor until the run releases the picture', async (t) => {
+  shaderCanvas(t);
+  const art = theatre(t, 768, 512);
+  const path = '/arcade/odd.webp';
+  await Promise.all([art.load(path), art.load(EVIL_EYE)]);
+  const actor = art.frame(path, 375, 32, 192, 191);
+  const { upper, lower } = fire(art, actor);
   assert.deepEqual(bounds(upper[0]), [375, 32, 192, 96]);
   assert.deepEqual(bounds(lower[0]), [375, 128, 192, 95]);
   assert.deepEqual([new Set(upper).size, new Set(lower).size], [1, 1]);
@@ -87,14 +107,66 @@ void test('the laser reuses both halves of a sheet actor until the run releases 
     parts.map((p) => p.destroyed),
     [false, false, false, false],
   );
-  fx.view.destroy({ children: true });
-  floor.view.destroy({ children: true });
   art.dispose();
   assert.deepEqual(
     parts.map((p) => p.destroyed),
     [true, true, true, true],
   );
 });
+
+for (const [level, actors] of [
+  [30, ['quack', 'heartPilot', 'pantaloons', 'poultrygeist', 'looseHalo']],
+  [34, ['grand', 'midwife', 'looseWig']],
+  [48, ['duty', 'horns']],
+] as const) {
+  void test(`a level ${level} retry slices each cropped portrait at its own waist without another download`, async (t) => {
+    shaderCanvas(t);
+    const seed = 11;
+    const resume = { ...createFury({ seed }).checkpoint, stop: level - 1 };
+    const state = createFury({ seed, resume });
+    const { route, stop } = state;
+    const media = new FakeMedia();
+    for (const page of outfitPages(arrivalOutfit([], stop)))
+      media.route(costumePath(page), fakePicture(576, 432));
+    for (const path of stopArt(route, stop))
+      media.route(path, fakePicture(864, 576));
+    const files = new AssetLoader(FURY_CATALOG, media);
+    const art = new FuryArt(files, (_, url) => files.bitmap(url)?.close());
+    t.after(() => art.dispose());
+    await art.prepareStop(route, stop, undefined, 'all');
+    const count = media.requests.length;
+    standStill(state);
+    assert.equal(state.phase, 'dead');
+    const retry = createFury({
+      seed,
+      resume: state.checkpoint,
+      retry: 'death',
+    });
+    assert.equal(retry.checkpoint.tries, 1);
+    art.keepTrip(retry.route, retry.stop);
+    for (const actor of actors) {
+      const face = art.actor(actor);
+      const path = actorPath(actor);
+      const def = actorDef(actor).art;
+      if (!('sheet' in def)) assert.fail(actor);
+      const size = SHEETS[def.sheet];
+      const x = (def.cell % 3) * size;
+      const y = Math.floor(def.cell / 3) * size;
+      assert.ok(isMediaPath(path) && files.crop(path), actor);
+      const { upper, lower } = fire(art, face);
+      const half = size / 2;
+      const left = Number(x > 0);
+      const top = Number(y > 0);
+      assert.deepEqual(bounds(upper[0]), [left, top, size, half], actor);
+      assert.deepEqual(bounds(lower[0]), [left, top + half, size, half], actor);
+      assert.equal(upper[0], art.frame(path, x, y, size, half));
+      assert.equal(lower[0], art.frame(path, x, y + half, size, half));
+      assert.equal(lower[0]?.source, face.source);
+    }
+    assert.equal(media.requests.length, count);
+    assert.equal(media.bitmaps.length, count);
+  });
+}
 
 void test('a moving Evil Eye keeps both beam ends on the pupil and waist through recoil and a phone turn', async (t) => {
   shaderCanvas(t);

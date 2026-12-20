@@ -304,14 +304,9 @@ export class FuryArt {
     if (known) return known;
     const sheet = this.loaded.get(path);
     if (!sheet) return Texture.EMPTY;
-    const frame = sheetFrame(
-      path,
-      this.crops?.get(sheet),
-      (index % columns) * size,
-      Math.floor(index / columns) * size,
-      size,
-      size,
-    );
+    const x = (index % columns) * size;
+    const y = Math.floor(index / columns) * size;
+    const frame = sheetFrame(path, this.crops?.get(sheet), x, y, size, size);
     const texture = new Texture({ source: sheet.source, frame });
     this.cells.set(key, texture);
     return texture;
@@ -371,17 +366,22 @@ export class FuryArt {
     return [0, 1, 2, 3, 4, 5].map((i) => this.cell(path, 288, 3, i));
   }
 
-  /** A rectangle cut out of a loaded picture. */
-  frame(path: string, x: number, y: number, w: number, h: number) {
+  /** Cut relative to a full page or an actor. Both share the original page cache,
+   * even when only the actor and its one-pixel gutter were uploaded. */
+  frame(page: string | Texture, x: number, y: number, w: number, h: number) {
+    const path = typeof page === 'string' ? page : page.source.label;
+    const sheet = this.loaded.get(path);
+    if (!sheet) return Texture.EMPTY;
+    const crop = this.crops?.get(sheet);
+    if (typeof page !== 'string') {
+      x += page.frame.x + (crop?.x ?? 0);
+      y += page.frame.y + (crop?.y ?? 0);
+    }
     const key = [path, x, y, w, h].join(',');
     const known = this.cells.get(key);
     if (known) return known;
-    const sheet = this.loaded.get(path);
-    if (!sheet) return Texture.EMPTY;
-    const texture = new Texture({
-      source: sheet.source,
-      frame: sheetFrame(path, this.crops?.get(sheet), x, y, w, h),
-    });
+    const frame = sheetFrame(path, crop, x, y, w, h);
+    const texture = new Texture({ source: sheet.source, frame });
     this.cells.set(key, texture);
     return texture;
   }

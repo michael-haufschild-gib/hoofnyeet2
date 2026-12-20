@@ -34,12 +34,12 @@ void test('a live demolition adds elapsed ticks only to the run even if the play
     resume: s.checkpoint,
     restarted: furyClock(s),
   });
-  assert.equal(restarted.phase, 'intro');
+  assert.equal(restarted.phase, 'demolition');
   assert.deepEqual(furyClock(restarted), expected);
   stepOnce(restarted);
   assert.deepEqual(furyClock(restarted), {
     ...expected,
-    levelTicks: 1,
+    levelTicks: 0,
     runTicks: expected.runTicks + 1,
   });
 });
@@ -58,7 +58,10 @@ for (const finish of [true, false]) {
     assert.deepEqual(events.map(furyOutcome).filter(Boolean), ['level']);
     const expected = { ...start, runTicks: start.runTicks + ticks };
     const paid = bankFuryRun(won, s, null, false);
-    assert.deepEqual(paid.run, { ...won.run, clock: expected });
+    if (!won.run) assert.fail('missing entry');
+    const { pending, ...next } = won.run;
+    assert.equal(pending, 'demolition');
+    assert.deepEqual(paid.run, { ...next, clock: expected });
     assert.equal(paid.demolition?.[0]?.ticks, finish ? ticks : undefined);
     assert.equal(bankFuryRun(paid, s, null, false), paid);
     const text = encodeSave(FURY_SAVE, paid);

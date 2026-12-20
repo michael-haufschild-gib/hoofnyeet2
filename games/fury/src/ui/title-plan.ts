@@ -1,52 +1,16 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { hashSeed } from '../../../../packages/core/src/index';
 import type { Host } from '../../../../packages/host/src/index';
 import { prefersReducedData } from '../../../../packages/platform/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { FuryPreview } from '../preview';
 import type { FurySave } from '../save/save';
 import type { FuryOptions } from '../sim/fresh';
-import type { Checkpoint } from '../sim/types/types';
+import { optionsFor, planRun, type FuryPlan } from './selection';
 import { readBoot } from './fury-arena';
 import { furyToday, type FuryMode } from './fury-title';
 
 /** How this page plays its runs: a DEV or e2e boot request, or as a player would. */
 export const FURY_BOOT = readBoot();
-
-/** Where a run starts: its seed, its daily day (null for the endless run) and its level. */
-export interface FuryPlan {
-  seed: number;
-  daily: string | null;
-  /** The level to start from, or null for the first. */
-  resume: Checkpoint | null;
-  /** The checkpoint New may replace, even after a loading retry. */
-  replacing?: Checkpoint | null;
-}
-
-/** A daily run shares its seed with everyone playing that calendar day. */
-function planRun(mode: FuryMode, save: FurySave): FuryPlan {
-  const day = furyToday();
-  if (mode === 'daily')
-    return { seed: hashSeed('fury-daily:' + day), daily: day, resume: null };
-  if (mode === 'continue' && save.run)
-    return { seed: save.run.seed, daily: null, resume: save.run };
-  const seed = hashSeed(day + ':' + save.runs + ':' + performance.now());
-  return { seed, daily: null, resume: null, replacing: save.run };
-}
-
-/** What a level of the run starts from, for a player with `save`. */
-export function optionsFor(
-  seed: number,
-  resume: Checkpoint | null,
-  save: FurySave,
-): FuryOptions {
-  return {
-    seed: FURY_BOOT.seed ?? seed,
-    tutorial: !save.tutorialDone,
-    resume,
-    feats: save.feats,
-  };
-}
 
 interface Selected {
   mode: FuryMode;
@@ -94,9 +58,11 @@ function watchTitle(
 
 /** A fast tap, a different button or a midnight rollover may supersede the preview. */
 function launchPlan(held: Selected | null, mode: FuryMode, save: FurySave) {
-  if (held?.mode !== mode || held.save !== save) return planRun(mode, save);
-  if (mode === 'daily' && held.plan.daily !== furyToday())
-    return planRun(mode, save);
+  const day = furyToday();
+  if (held?.mode !== mode || held.save !== save)
+    return planRun(mode, save, day);
+  if (mode === 'daily' && held.plan.daily !== day)
+    return planRun(mode, save, day);
   return held.plan;
 }
 
@@ -112,8 +78,8 @@ export function useTitlePlan(
     (mode: FuryMode) => {
       if (!title) return;
       const { save } = title;
-      const plan = planRun(mode, save);
-      const options = optionsFor(plan.seed, plan.resume, save);
+      const plan = planRun(mode, save, furyToday());
+      const options = optionsFor(plan, save, FURY_BOOT.seed);
       selected.current = { mode, plan, save, options };
       preview.current?.select(options, save);
     },

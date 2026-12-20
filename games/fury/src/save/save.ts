@@ -339,10 +339,17 @@ function fromVersionSeventeen(raw: unknown) {
   return save;
 }
 
+/** Version eighteen recorded time but cannot prove an opening is still due. */
+function fromVersionEighteen(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.pending;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 18,
+  version: 19,
   fresh: defaultFurySave,
   parse(raw) {
     const save = decode(raw);
@@ -367,6 +374,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     15: fromVersionFifteen,
     16: fromVersionSixteen,
     17: fromVersionSeventeen,
+    18: fromVersionEighteen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

@@ -3,19 +3,29 @@ import { BUFFER, KICK_LOCK, STEP, STRIKE } from './tuning';
 import type { FuryState, Side } from './types/types';
 import {
   DEMOLITION_TARGETS,
+  demolitionStop,
   type Demolition,
   type DemolitionTarget,
 } from './types/demolition';
 
 /** The completed level is the zero-based stop of the upcoming fight. */
 export function demolitionAt(stop: number): Demolition | null {
-  if (stop <= 0 || stop % 15 !== 0) return null;
+  if (!demolitionStop(stop)) return null;
   const index = stop / 15 - 1;
   const size = DEMOLITION_TARGETS.length;
   const target = DEMOLITION_TARGETS[index % size];
   return target
     ? { target, lap: Math.floor(index / size), ticks: 0, damage: 0 }
     : null;
+}
+
+/** A crossing and its interrupted checkpoint open the same unpaid target. */
+export function beginDemolition(s: FuryState) {
+  if (s.checkpoint.pending !== 'demolition') return false;
+  const round = demolitionAt(s.stop);
+  if (!round) return false;
+  s.demolition = round;
+  return true;
 }
 
 // The first four stops teach one extra beat per section. Later props change the route.

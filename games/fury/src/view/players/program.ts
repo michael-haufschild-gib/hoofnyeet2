@@ -250,9 +250,12 @@ export function stopArt(
   const realm = realmAt(route, stop);
   const venue = venueAt(route, stop);
   const paths = new Set<string>();
-  // The next checkpoint is already earned. Continue and Again never replay the bonus.
+  // An interrupted crossing also needs the departing sky on a cold load.
   const round = group === 'travel' ? demolitionAt(stop) : null;
-  if (round) paths.add(scrapSheet(round.target));
+  if (round) {
+    paths.add(scrapSheet(round.target));
+    paths.add(venuePainting(venueAt(route, stop - 1)));
+  }
   if (stop >= 8) paths.add(EVIL_EYE);
   for (const actor of realmCast(realm, stop, group === 'opening'))
     bring(paths, actor, needsPortrait(actor, stop, venue.level), actors);

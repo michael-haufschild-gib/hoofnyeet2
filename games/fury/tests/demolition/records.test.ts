@@ -35,7 +35,7 @@ void test('a version twelve crossing retains the complete checkpoint, score and 
     resume,
   );
   const next = encodeSave(FURY_SAVE, saved.value);
-  assert.equal(JSON.parse(next).version, 18);
+  assert.equal(JSON.parse(next).version, 19);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, saved.value);
   const prior = JSON.stringify({
     version: 12,
@@ -83,7 +83,9 @@ function afterBonus(save: FurySave, ticks: number) {
   const { run } = save;
   if (!run?.clock) assert.fail('missing paid crossing');
   const clock = { ...run.clock, runTicks: run.clock.runTicks + ticks };
-  return { ...save, run: { ...run, clock } };
+  const { pending, ...next } = run;
+  assert.equal(pending, 'demolition');
+  return { ...save, run: { ...next, clock } };
 }
 
 function crossing() {

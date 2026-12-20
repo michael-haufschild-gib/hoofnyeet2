@@ -106,7 +106,7 @@ export class FurySession {
     this.wakes = new DriveWakes(this.stage.world, kit.art);
     voiceAmbience(this.show);
     this.enterRealm(s, true);
-    announceLevel(this.show, s, s.stop > 0);
+    if (!s.demolition) announceLevel(this.show, s, s.stop > 0);
     cancelCleanup();
   }
 

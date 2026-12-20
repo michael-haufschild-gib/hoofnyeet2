@@ -1,3 +1,4 @@
+import { LESSON_STOPS, STEP } from '../tuning';
 import type { RunningRampage } from './arrival';
 import type { SuperId } from './auto';
 import type { CommandRest, FootCode, Side } from './footwork';
@@ -52,6 +53,16 @@ export interface FuryClock {
   partial: boolean;
 }
 
+/** Seconds of scenery before control or the first countdown number. */
+export function revealSeconds(stop: number) {
+  return stop < LESSON_STOPS ? 1.2 : 0.55;
+}
+
+/** Ticks from a fresh retry through GO. An interrupted retry can owe fewer. */
+export function retryTicks(stop: number) {
+  return Math.round((3 + revealSeconds(stop)) / STEP);
+}
+
 /** The start of the current level is the recovery point after a death. */
 export interface Checkpoint {
   seed: number;
@@ -60,6 +71,8 @@ export interface Checkpoint {
   tries: number;
   /** Paid time survives forfeited loot, retries and Continue. */
   clock?: FuryClock;
+  /** Unplayed ticks through GO, or the prop still due before this stop. */
+  pending?: number | 'demolition';
   /** Earned fraction of the next Rampage at the start of the level. */
   rage?: number;
   /** Unfinished trick at a winning crossing. */

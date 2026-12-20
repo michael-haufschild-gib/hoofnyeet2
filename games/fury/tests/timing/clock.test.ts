@@ -66,14 +66,14 @@ void test('intro, waves, the boss and the fatal tick count while victory, perk d
   assert.equal(s.step, entry + lost);
 });
 
-void test('Again includes three seconds once, Continue counts its own reveal and a paused count-in buys no clock ticks', () => {
+void test('Again and Continue each include three seconds once and a paused count-in buys no clock ticks', () => {
   const lost = lose();
   const banked = bankFuryRun(defaultFurySave(), lost, null, true);
   const fromTitle = createFury({ seed, resume: banked.run });
   const again = createFury({ seed, resume: lost.checkpoint, retry: 'death' });
   time(again, lost.step);
   assert.equal(again.goTick, 504);
-  assert.equal(fromTitle.goTick, undefined);
+  assert.equal(fromTitle.goTick, 504);
   const clock = new ManualClock(1000);
   const runner = new Runner(furySim, again, { clock, stall: 'play-on' });
   for (let i = 0; i < 10; i++) {
@@ -91,7 +91,7 @@ void test('Again includes three seconds once, Continue counts its own reveal and
   time(again, lost.step + 150);
   standStill(again);
   standStill(fromTitle);
-  assert.equal(again.step, fromTitle.step + 360);
+  assert.equal(again.step, fromTitle.step);
   time(again, lost.step + again.step);
   time(fromTitle, lost.step + fromTitle.step);
 });
@@ -100,13 +100,13 @@ void test('Pause Start Over twice carries only time and the earned checkpoint th
   const first = lose();
   const save = bankFuryRun(defaultFurySave(), first, null, true);
   const s = createFury({ seed, resume: save.run });
-  for (let i = 0; i < 304; i++) playButtons(s, 'R', 'L');
+  for (let i = 0; i < 604; i++) playButtons(s, 'R', 'L');
   const next = createFury({
     seed,
     resume: s.checkpoint,
     restarted: furyClock(s),
   });
-  time(next, first.step + 304);
+  time(next, first.step + 604);
   assert.equal(next.goTick, undefined);
   assert.equal(next.checkpoint.tries, 1);
   assert.deepEqual(next.checkpoint, save.run);
@@ -128,14 +128,14 @@ void test('Pause Start Over twice carries only time and the earned checkpoint th
   const replayed = replay(furySim, recorder.log());
   assert.equal(replayed.mismatch, null);
   assert.deepEqual(replayed.state, state);
-  time(state, first.step + 424 + state.step);
-  assert.equal(options.restarted.runTicks, first.step + 424);
+  time(state, first.step + 724 + state.step);
+  assert.equal(options.restarted.runTicks, first.step + 724);
   const nextSave = bankFuryRun(save, state, null, true);
   assert.equal(nextSave.run?.tries, 2);
   assert.deepEqual(nextSave.run?.clock, furyClock(state));
 });
 
-void test('Flee updates only a matching campaign clock while a new attempt, changed save and Daily never replace it', () => {
+void test('Flee updates only a matching campaign clock and remaining GO while a new attempt, changed save and Daily never replace it', () => {
   const first = lose();
   const save = bankFuryRun(defaultFurySave(), first, null, true);
   const s = createFury({ seed, resume: save.run });
@@ -145,6 +145,7 @@ void test('Flee updates only a matching campaign clock while a new attempt, chan
     ...save,
     run: {
       ...save.run,
+      pending: 144,
       clock: {
         runTicks: first.step + 360,
         levelTicks: first.step + 360,

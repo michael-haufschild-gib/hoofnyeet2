@@ -83,7 +83,7 @@ void test('closing on a death, on Pause Start Over or during Again banks only th
   first.close();
   const second = page(paused);
   const next = createFury({ seed, resume: second.save.get().run });
-  assert.equal(next.goTick, undefined);
+  assert.equal(next.goTick, 264);
   assert.equal(furyClock(next).levelTicks, ticks + 240);
   advance(next, 317);
   second.charge(next);
@@ -95,6 +95,7 @@ void test('closing on a death, on Pause Start Over or during Again banks only th
     levelTicks: ticks + 557,
     partial: false,
   });
+  assert.equal(opened.goTick, undefined);
   assert.equal(opened.checkpoint.tries, 1);
   assert.equal(opened.checkpoint.tally.deaths, 1);
   third.close();

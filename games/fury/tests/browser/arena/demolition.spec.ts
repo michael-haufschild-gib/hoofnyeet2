@@ -10,6 +10,7 @@ import {
   runPlaying,
   seekTick,
   storedFury,
+  startRun,
   type SeekTaps,
 } from '../fury-fixtures';
 import { mediaRequests, turnPhone, unversioned } from '../fury-probes';
@@ -34,8 +35,10 @@ function addYardTime(before: Checkpoint | null, ticks: number) {
   if (!before?.clock)
     throw new Error('Expected a measured split before demolition');
   expect(before.clock.levelTicks).toBe(0);
+  const { pending, ...next } = before;
+  expect(pending).toBe('demolition');
   return {
-    ...before,
+    ...next,
     clock: { ...before.clock, runTicks: before.clock.runTicks + ticks },
   };
 }
@@ -150,4 +153,43 @@ test('a turn before the 45-second bell leaves idle play scoreless through the le
   const saved = await persisted(page);
   expect(saved.demolition).toEqual(won.demolition);
   expect(saved.run).toEqual(addYardTime(won.run, 5400));
+});
+
+test('a cold bonus and a paused restart retain the prize, count prior effort and owe one prop until the bell', async ({
+  page,
+}) => {
+  const start = await openYard(page);
+  await seekTick(page, start + 60, [[start + 1, 'L']]);
+  const won = (await persisted(page)).run;
+  expect(won?.pending).toBe('demolition');
+  expect((await furyState(page)).demolition?.damage).toBe(2);
+  await page.reload();
+  await startRun(page, 'Keep kicking');
+  const cold = await furyState(page);
+  expect(cold.phase).toBe('demolition');
+  expect(cold.demolition).toEqual({
+    target: 'trabant',
+    ticks: 0,
+    lap: 0,
+    damage: 0,
+  });
+  expect(cold.checkpoint.perks).toEqual(won?.perks);
+  expect(cold.checkpoint.clock?.runTicks).toBe(
+    (won?.clock?.runTicks ?? 0) + 60,
+  );
+  await seekTick(page, 30, [[1, 'L']]);
+  expect((await furyState(page)).demolition?.damage).toBe(2);
+  await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+  await page.getByRole('button', { name: 'Start this level over' }).tap();
+  await runPlaying(page);
+  await seekTick(page, 1, [[1, 'L']]);
+  expect((await furyState(page)).demolition?.damage).toBe(2);
+  await seekTick(page, 5400);
+  const paid = addYardTime(won, 60 + 30 + 5400);
+  await expect.poll(async () => (await persisted(page)).run).toEqual(paid);
+  await page.reload();
+  await startRun(page, 'Keep kicking');
+  const after = await furyState(page);
+  expect(after.phase).toBe('intro');
+  expect(after.checkpoint).toEqual(paid);
 });

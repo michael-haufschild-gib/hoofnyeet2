@@ -26,3 +26,20 @@ void test('the first two sheep share the prompt until one hoof lands and the sur
   s.wave = 1;
   assert.equal(cue.teach(s), false);
 });
+
+void test('the fresh Daily teaches both button names without making an attacker wait', (t) => {
+  const text = inkLabel('', 34);
+  const cue = new SideHint(text);
+  t.after(() => cue.view.destroy({ children: true }));
+  const s = createFury({ seed: 11, tutorial: 'hints' });
+  while (s.step < 720 && s.phase !== 'wave') playButtons(s);
+  assert.equal(
+    s.chart.some((n) => n.wait),
+    false,
+  );
+  assert.equal(cue.teach(s), true);
+  assert.equal(text.text, 'HOOF LEFT\nYEET RIGHT');
+  s.tally.hits = 2;
+  assert.equal(cue.teach(s), true);
+  assert.equal(text.text, '5 HITS = SPECIAL');
+});

@@ -229,11 +229,13 @@ export class FuryArt {
     route: readonly RealmId[],
     stop: number,
     perks?: readonly PerkId[],
-    group?: 'opening' | 'all' | 'travel',
+    group?: 'opening' | 'all' | 'travel' | 'demolition',
   ) {
     const costume = this.prepareOutfit(arrivalOutfit(perks ?? [], stop));
     const actors = group && this.crops && new Set<ActorId>();
-    const missing = [...stopArt(route, stop, group, actors)].filter(
+    // A cold prop needs the crossing cast but must claim the title's files synchronously.
+    const cast = group === 'demolition' ? 'travel' : group;
+    const missing = [...stopArt(route, stop, cast, actors)].filter(
       (path) => !this.loaded.has(path),
     );
     if (missing.length === 0) return costume;

@@ -9,18 +9,18 @@ const edits = [
   ['app/main.tsx', 'const element =', M + '.mark("app");\n$&'],
   [
     GAME + 'ui/fury-app.tsx',
-    'const options = optionsFor(plan.seed, plan.resume, save);',
+    'const options = optionsFor(plan, save, FURY_BOOT.seed);',
     M +
       '.mark("play");\nconst options = ' +
       M +
-      '.options(optionsFor(plan.seed, plan.resume, save));',
+      '.options(optionsFor(plan, save, FURY_BOOT.seed));',
   ],
   [
     GAME + 'ui/title-plan.ts',
-    'const options = optionsFor(plan.seed, plan.resume, save);',
+    'const options = optionsFor(plan, save, FURY_BOOT.seed);',
     'const options = ' +
       M +
-      '.preview(mode,optionsFor(plan.seed, plan.resume, save));',
+      '.preview(mode,optionsFor(plan, save, FURY_BOOT.seed));',
   ],
   [
     PACKAGES + 'host/src/level.ts',

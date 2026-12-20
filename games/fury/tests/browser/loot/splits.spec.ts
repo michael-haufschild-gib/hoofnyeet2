@@ -206,6 +206,8 @@ test('reload during Again and a live restart keep every paid tick on a finished 
   await startRun(page, 'Keep kicking');
   const leg = first.step + 240;
   const resumed = await furyState(page);
+  expect(resumed.goTick).toBe(264);
+  expect(resumed.checkpoint.pending).toBe(264);
   expect(resumed.checkpoint.clock).toEqual({
     runTicks: leg,
     levelTicks: leg,
@@ -222,6 +224,7 @@ test('reload during Again and a live restart keep every paid tick on a finished 
   await startRun(page, 'Keep kicking');
   const prior = leg + 292 + 211;
   const { checkpoint } = await furyState(page);
+  expect(checkpoint).not.toHaveProperty('pending');
   expect(checkpoint.clock).toEqual({
     runTicks: prior,
     levelTicks: prior,

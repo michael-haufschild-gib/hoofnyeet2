@@ -99,15 +99,15 @@ function crackShell(s: FuryState, e: Enemy, amount: number, cause: Cause) {
   return true;
 }
 
-/** After the first lap the cast learns to pace itself. Before that,
- * repeating a full routine leaves a boss open to double hoof damage. @hot */
+/** A first-tour encore doubles hoof damage. After a retry countdown the last
+ * move already counts, so the rematch can end on a counter. @hot */
 export function windedBoss(s: FuryState, e: Enemy) {
   return (
     e.kind === 'boss' &&
     s.stop >= LESSON_STOPS &&
     s.stop < circuitLength(s.route) &&
     hasAct(e.actor) &&
-    e.count > 1 + bossAct(e.actor).moves.length
+    e.count > bossAct(e.actor).moves.length + (s.checkpoint.tries ? 0 : 1)
   );
 }
 

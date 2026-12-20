@@ -55,10 +55,10 @@ void test('each fifteenth boss win keeps both the chosen perk and the earned nex
     assert.deepEqual(s.checkpoint, won.run);
     const resume = parseFurySave(JSON.stringify(won)).run;
     const next = createFury({ seed: s.seed, resume });
-    assert.equal(next.phase, 'intro');
+    assert.equal(next.phase, 'demolition');
     assert.equal(next.stop, level);
     assert.deepEqual(next.perks, s.perks);
-    assert.equal(next.demolition, undefined);
+    assert.deepEqual(next.demolition, s.demolition);
   }
 });
 

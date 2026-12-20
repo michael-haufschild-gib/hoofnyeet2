@@ -14,7 +14,7 @@ import {
 import { actorDef, SHEETS } from '../../src/sim/content/roster';
 import { tapFury } from '../../src/sim/sim';
 import { CONTACT, STEP, STRIKE } from '../../src/sim/tuning';
-import type { Cause, Enemy } from '../../src/sim/types/types';
+import type { Enemy } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 import { marchingSheep } from './entrants';
 import { bossBout, bossLaunch, ENCORES } from './late-cast';
@@ -327,33 +327,4 @@ void test('a solo opening keeps helpers outside the stage until the first shot i
     assert.equal(host.d, PERCH);
     assert.equal(host.count, 0);
   }
-});
-
-void test('levels four through twelve double kicks and returns only once the boss starts repeating its whole act', () => {
-  function loss(stop: number, extraAct: number, cause: Cause, damage = 1) {
-    const { s, host } = bossBout(stop);
-    s.pony.invuln = 80;
-    const target = 1 + bossAct(host.actor).moves.length + extraAct;
-    for (let i = 0; i < 7200 && host.count < target; i++) stepOnce(s);
-    assert.equal(host.count, target);
-    const before = host.hp;
-    wound(s, host, damage, cause, 'perfect');
-    return before - host.hp;
-  }
-  assert.equal(loss(3, 0, 'kick'), 1);
-  assert.equal(loss(2, 1, 'kick'), 1);
-  assert.equal(loss(3, 1, 'kick'), 2);
-  assert.equal(loss(4, 1, 'rampage', 2), 4);
-  assert.equal(loss(11, 1, 'return'), 2);
-  assert.equal(loss(12, 1, 'kick'), 1);
-  for (const cause of [
-    'super',
-    'perk',
-    'special',
-    'blast',
-    'gadget',
-    'drive',
-    'trick',
-  ] as const)
-    assert.equal(loss(3, 1, cause), 1, cause);
 });

@@ -73,6 +73,11 @@ export class SideHint {
   teach(s: FuryState, keys = FACTORY_KEYS) {
     if (s.stop || s.wave || s.phase !== 'wave' || s.meter.armed || rampage(s))
       return false;
+    if (s.tutorial === 'hints' && s.tally.hits < 2)
+      return this.set(
+        'HOOF LEFT' + tip(keys, 'L') + '\nYEET RIGHT' + tip(keys, 'R'),
+        null,
+      );
     const target = waiting(s);
     if (target === 'both') return this.set(choice(keys) + '\nOR BOTH!', null);
     if (target === -1) return this.set('KICK LEFT' + tip(keys, 'L'), -1);

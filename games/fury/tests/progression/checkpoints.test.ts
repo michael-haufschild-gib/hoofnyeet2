@@ -247,7 +247,7 @@ void test('a migrated fifth level keeps the original gold and Rage until a loss,
   assert.equal(fromTitle.tally.hits, 65);
   assert.deepEqual(fromTitle.perks, entry.perks);
   assert.equal(again.goTick, 426);
-  assert.equal(fromTitle.goTick, undefined);
+  assert.equal(fromTitle.goTick, 426);
   assert.equal(nextSpecial(again), nextSpecial(s));
   standStill(again);
   const second = bankFuryRun(loss, again, null, true);

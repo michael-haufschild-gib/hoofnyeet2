@@ -1,9 +1,5 @@
-import {
-  countInRetry,
-  retryWaiting,
-  retryNumber,
-  revealSeconds,
-} from './retry';
+import { countInRetry, retryWaiting, retryNumber } from './retry';
+import { revealSeconds } from './types/career';
 import { raiseRampart } from './chart/rampart';
 import { bossAct } from './content/bosses';
 import { bossFightOver, PERCH, purge } from './combat/blast';
@@ -15,7 +11,11 @@ import { resolveCombat } from './combat/volley';
 import { castResidents } from './chart/residents';
 import { seatRiders } from './chart/riders';
 import { sideshow } from './chart/sideshows';
-import { demolitionAt, demolitionResult, stepDemolition } from './demolition';
+import {
+  beginDemolition,
+  demolitionResult,
+  stepDemolition,
+} from './demolition';
 import { closeFuryClock, openingClock, tickFuryClock } from './clock';
 import { draws } from './draws';
 import { advanceFuryStop, blankFury, type FuryOptions } from './fresh';
@@ -77,9 +77,11 @@ function cueRealm(s: FuryState) {
 /** A fresh run, standing in the first world before its first wave. */
 export function createFury(options: FuryOptions): FuryState {
   const state = blankFury(options);
-  if (options.retry === 'death' && state.checkpoint.tries > 0)
-    countInRetry(state);
-  cueRealm(state);
+  if (beginDemolition(state)) enter(state, 'demolition');
+  else {
+    countInRetry(state, options.retry === 'death', options.restarted?.runTicks);
+    cueRealm(state);
+  }
   return state;
 }
 
@@ -328,11 +330,7 @@ function stepBonus(s: FuryState) {
 function stepTravel(s: FuryState) {
   if (!phaseOver(s, PHASE_TIME.travel)) return;
   advanceFuryStop(s);
-  const round = demolitionAt(s.stop);
-  if (round) {
-    s.demolition = round;
-    return enter(s, 'demolition');
-  }
+  if (beginDemolition(s)) return enter(s, 'demolition');
   openFight(s);
 }
 

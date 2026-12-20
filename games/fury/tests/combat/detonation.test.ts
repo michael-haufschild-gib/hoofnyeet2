@@ -152,6 +152,16 @@ void test('a fourth body outside 250, everyone on one side or a bonus anywhere k
   }
 });
 
+void test('the fresh Daily hint keeps the same six-press crowd burst as a returning player', () => {
+  for (const tutorial of [false, 'hints'] as const) {
+    const stage = stageWave(1);
+    stage.tutorial = tutorial;
+    const { s } = lineup(RUN, stage);
+    assert.deepEqual(stages(tick(s, 'R')), ['launch']);
+    assert.equal(s.meter.detonationTick, 120);
+  }
+});
+
 void test('an armed or newly earned weapon, copy, sweep or manual special retains priority over a burst', () => {
   const changes: ((s: FuryState) => void)[] = [
     (s) => {

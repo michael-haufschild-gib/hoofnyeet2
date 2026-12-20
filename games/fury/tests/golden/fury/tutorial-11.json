@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 90,
+    "rules": 91,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 90,
-      "from": 89,
-      "reason": "Count level and run time in simulation ticks. Keep failed attempts and retry countdowns, include bonus play in the total and exclude menus, loading and celebrations.",
+      "rules": 91,
+      "from": 90,
+      "reason": "Keep the unplayed part of a retry countdown and the unpaid demolition on Continue. Give new and returning Daily players the same opening while retaining the hints. After a paid retry countdown, the first tour double kick opens on the last action of the first routine to keep return visits in pace.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 89,
+        "baselineRules": 90,
         "rows": 72,
         "outside": []
       }

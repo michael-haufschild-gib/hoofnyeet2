@@ -2,7 +2,7 @@ import { type Signal, stateHash } from '../../../packages/core/src/index';
 import type { Outcome } from '../../../packages/host/src/index';
 import { mergeDemolitionTimes, type DemolitionTime } from './save/demolition';
 import { bankFuryProgress, type FurySave } from './save/save';
-import { entryReceipt, furyClock } from './sim/clock';
+import { copyFuryTime, entryReceipt, parkFuryTime } from './sim/clock';
 import { demolitionResult } from './sim/demolition';
 import { bookOrbital, checkpointOf } from './sim/fresh';
 import { withCrew } from './sim/gear/crew';
@@ -51,10 +51,8 @@ export function holdsFuryCheckpoint(
     tries: saved.tries + loss,
     tally: { ...saved.tally, deaths: saved.tally.deaths + loss },
   };
-  if (parked && stateHash(saved) === stateHash(parked)) {
-    if (from.clock) expected.clock = from.clock;
-    else delete expected.clock;
-  }
+  if (parked && stateHash(saved) === stateHash(parked))
+    copyFuryTime(expected, from);
   bookOrbital(expected.tally, saved.stop);
   return stateHash(expected) === stateHash(from);
 }
@@ -91,7 +89,7 @@ function withTimes(save: FurySave, times: readonly DemolitionTime[]): FurySave {
     : { ...save, demolition };
 }
 
-// Only the time changes here. The live checkpoint will receive the next death.
+// Settle the crossing in place. The paid checkpoint will receive the next death.
 function bankDemolition(
   save: FurySave,
   state: FuryState,
@@ -101,10 +99,12 @@ function bankDemolition(
   if (!round) return save;
   const result = demolitionResult(round);
   if (result === 'playing') return save;
-  const paid =
-    daily || !save.run
-      ? save
-      : { ...save, run: { ...save.run, clock: furyClock(state) } };
+  let paid = save;
+  if (!daily && save.run) {
+    const run = { ...save.run };
+    copyFuryTime(run, state.checkpoint);
+    paid = { ...save, run };
+  }
   if (result === 'timeout') return paid;
   const { target, lap, ticks } = round;
   return withTimes(paid, [{ target, lap, ticks, rules: RULES }]);
@@ -145,7 +145,7 @@ export function bankFuryRun(
   return { ...banked, runs, feats, run };
 }
 
-/** Flee retains the spent ticks alone. New must earn a result before replacing an older run. */
+/** Flee retains the spent ticks and any unplayed opening. New must earn a result before replacing an older run. */
 export function bankFuryTime(
   save: FurySave,
   state: FuryState,
@@ -160,9 +160,9 @@ export function bankFuryTime(
     return save;
   if (!holdsFuryCheckpoint(run, state.checkpoint, undefined, false, parked))
     return save;
-  const clock = furyClock(state);
-  if (clock.runTicks <= (run.clock?.runTicks ?? 0)) return save;
-  return { ...save, run: { ...run, clock } };
+  const paid = parkFuryTime(run, state);
+  if (paid.clock.runTicks <= (run.clock?.runTicks ?? 0)) return save;
+  return { ...save, run: paid };
 }
 
 function latestDaily(a: FurySave['daily'], b: FurySave['daily']) {

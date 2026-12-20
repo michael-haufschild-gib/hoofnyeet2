@@ -56,7 +56,7 @@ void test('stamped paired taps at 30, 60 or 120 Hz hit the same two flight cues 
   }
 });
 
-void test('a death after takeoff lets Again fly on the same tick, winning banks that cooldown through reload', () => {
+void test('a loss lets Continue fly on the same fight tick after the count and a win banks that cooldown through reload', () => {
   const died = recordFury(
     start(),
     (s, press) => {
@@ -68,8 +68,9 @@ void test('a death after takeoff lets Again fly on the same tick, winning banks 
   assert.equal(died.checkpoint.tally.lastDetonationStop, undefined);
   assert.equal(died.checkpoint.tries, 1);
   const options = { seed: died.seed, resume: died.checkpoint };
-  const again = recordFury(options, doubleThumbBot, (s) => s.step === 511);
-  assert.equal(again.state.meter.detonationTick, 511);
+  const again = recordFury(options, doubleThumbBot, (s) => s.step === 871);
+  assert.equal(again.state.levelStep, 360);
+  assert.equal(again.state.meter.detonationTick, 871);
   const won = recordFury(options, doubleThumbBot, (s) => s.stop === 12);
   assert.equal(won.state.stop, 12);
   const text = encodeSave(FURY_SAVE, {

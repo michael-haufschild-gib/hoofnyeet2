@@ -96,7 +96,7 @@ void test('Buttercup keeps breathing on every number and holds her pose while a 
     assert.notDeepEqual(samples[i], samples[i - 1]);
 });
 
-void test('three pitched hoof stamps lead the bell at GO and Continue schedules no retry sounds', () => {
+void test('three pitched hoof stamps lead the bell at GO and an older Continue has no count to play', () => {
   const s = retryLevel();
   const next = createFury({ seed: s.seed, resume: s.checkpoint });
   const due = FURY_CUES.ahead?.(s, 0, 4) ?? [];
@@ -115,6 +115,20 @@ void test('three pitched hoof stamps lead the bell at GO and Continue schedules 
   );
   assert.deepEqual(FURY_CUES.ahead?.(s, 1.55, 2.55), [due[2]]);
   assert.deepEqual(FURY_CUES.ahead?.(next, 0, 4), []);
+  const resumed = createFury({
+    seed: s.seed,
+    resume: { ...s.checkpoint, pending: 141 },
+  });
+  assert.deepEqual(
+    FURY_CUES.ahead?.(resumed, 0, 4)?.map(({ cue, atS }) => [
+      cue,
+      Math.round(atS / STEP),
+    ]),
+    [
+      ['hoof-one', 21],
+      ['last-bell', 141],
+    ],
+  );
   const sounds = levelSounds(s);
   assert.deepEqual(
     rules.filter(

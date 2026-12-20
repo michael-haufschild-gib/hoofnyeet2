@@ -19,6 +19,7 @@ import {
   retryCheckpoint,
   unspentKicks,
 } from './types/career';
+import { demolitionStop } from './types/demolition';
 import { ORBITAL_STOP, specialCost } from './types/special';
 import { HEARTS, STEP, PHASE_TIME } from './tuning';
 import type { Checkpoint, FuryState, Power, Tally } from './types/types';
@@ -27,13 +28,13 @@ import type { Checkpoint, FuryState, Power, Tally } from './types/types';
 export interface FuryOptions {
   seed: number;
   route?: RealmId[];
-  tutorial?: boolean;
+  tutorial?: FuryState['tutorial'];
   perks?: PerkId[];
   /** Restart from the top of a level instead of the first one. */
   resume?: Checkpoint | null;
-  /** Logged only for Again. Continue can start from the same checkpoint. */
+  /** Again also supplies a full count for older logs without an opening receipt. */
   retry?: 'death';
-  /** Start Over keeps active time, without a death or a countdown. */
+  /** Start Over keeps active time and adds no new countdown. */
   restarted?: FuryClock;
   /** The rap sheet so far, so nothing is awarded twice. */
   feats?: readonly string[];
@@ -135,6 +136,9 @@ export function checkpointOf(
     stop,
     tries: 0,
     clock: { ...furyClock(s), levelTicks: 0 },
+    ...(s.phase === 'travel' && demolitionStop(stop)
+      ? { pending: 'demolition' }
+      : {}),
     ...rageBank(s.meter.rage),
     ...arrival(s),
     ...autoBank(s),
@@ -206,6 +210,7 @@ function openingPower(
 function openingBank(from: Checkpoint | null) {
   return {
     ...(from?.clock ? { clock: { ...from.clock } } : {}),
+    ...(from?.pending ? { pending: from.pending } : {}),
     ...rageBank(from?.rage),
     ...(from?.tape ? { tape: from.tape.slice() } : {}),
     ...(from?.rampage ? { rampage: { ...from.rampage } } : {}),

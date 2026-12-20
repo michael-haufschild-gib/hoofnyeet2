@@ -74,7 +74,7 @@ export function primeDetonation(s: FuryState) {
   if (s.phase !== 'wave') return false;
   if (s.pony.flurry) expire(s);
   if (s.inbox.length === 0) return false;
-  if (s.tutorial && s.stop === 0 && s.wave === 0) return false;
+  if (s.tutorial === true && s.stop === 0 && s.wave === 0) return false;
   const last = s.tally.lastDetonationStop;
   if (last !== undefined && s.stop - last < COOLDOWN_STOPS) return false;
   return rapid(s) && clearToLaunch(s) && surrounded(s);

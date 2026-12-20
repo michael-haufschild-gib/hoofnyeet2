@@ -37,12 +37,8 @@ import { FuryCrash, FuryLoadError } from './fury-crash';
 import { ButtonAudio } from './paper/button';
 import { loadingTicket, type LoadingTicket } from './paper/loading';
 import { FuryTitle } from './fury-title';
-import {
-  FURY_BOOT,
-  type FuryPlan,
-  optionsFor,
-  useTitlePlan,
-} from './title-plan';
+import { FURY_BOOT, useTitlePlan } from './title-plan';
+import { optionsFor, type FuryPlan } from './selection';
 
 /** useHost's create: Fury's host in the page's container, its frames held when the boot asks. */
 async function createPageHost(container: HTMLElement) {
@@ -148,7 +144,7 @@ async function begin(
   audio: FuryAudio,
   show: (screen: Screen) => void,
 ) {
-  const options = optionsFor(plan.seed, plan.resume, save);
+  const options = optionsFor(plan, save, FURY_BOOT.seed);
   const clock =
     host.platform.frames instanceof HeldFrames ? 'performance' : 'audio';
   const ticket = loadingTicket(plan.resume?.stop ?? 0, 'launch');
@@ -200,7 +196,10 @@ function RunPage({ host, screen, onQuit }: RunProps) {
   const again = (state: FuryState) => {
     if (!run || run.ui.get()?.state !== state || retryWaiting(state)) return;
     if (run.status.get().kind === 'loading') return;
-    const options = optionsFor(state.seed, state.checkpoint, run.save.get());
+    const options = optionsFor(
+      { ...plan, seed: state.seed, resume: state.checkpoint },
+      run.save.get(),
+    );
     if (state.phase === 'dead') options.retry = 'death';
     else options.restarted = furyClock(state);
     setTicket(loadingTicket(state.stop, 'again'));

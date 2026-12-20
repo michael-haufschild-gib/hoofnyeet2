@@ -405,8 +405,8 @@ export interface FuryState {
    */
   levelStep: number;
   /** A settled prop or death has already handed the final time to the checkpoint. */
-  watch: { live: FuryClock } | { prior: FuryClock | null };
-  /** First wave of a death retry, through the GO call. Never banked. */
+  watch: { live: FuryClock } | { prior: Pick<Checkpoint, 'clock' | 'pending'> };
+  /** Local first wave tick through the GO call. A checkpoint banks only the part still due. */
   goTick?: number;
   time: number;
   phase: Phase;
@@ -462,6 +462,6 @@ export interface FuryState {
   uid: number;
   /** Taps the controller has delivered but the simulation has not judged yet. */
   inbox: (Side | Exclude<FootAction, 'L' | 'R'>)[];
-  /** First run ever: the opening wave waits for the player. */
-  tutorial: boolean;
+  /** A first tour waits for kicks. Fresh Daily players see controls over the ordinary chart. */
+  tutorial: boolean | 'hints';
 }

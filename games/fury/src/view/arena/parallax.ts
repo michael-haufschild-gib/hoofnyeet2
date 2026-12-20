@@ -206,12 +206,12 @@ export class Scenery {
    */
   frame(dt: number, scroll: number, sway: number) {
     if (this.scope.disposed) return false;
-    this.admit();
+    const arrived = this.admit();
     this.view.x = sway;
     const x = -scroll * this.size.zoom;
     this.shown?.frame(x, dt, sway);
     this.leaving?.frame(x, dt, sway);
-    return this.crossfade(dt);
+    return arrived || this.crossfade(dt);
   }
 
   private ready(level: number) {
@@ -225,10 +225,10 @@ export class Scenery {
   /** Builds the world `show` asked for, the one up now leaving or gone. */
   private admit() {
     const next = this.next;
-    if (next === null) return;
+    if (next === null) return false;
     const picture = this.art.get(venuePainting(next.venue));
-    if (picture.source === Texture.EMPTY.source) return;
-    if (!this.ready(next.venue.level)) return;
+    if (picture.source === Texture.EMPTY.source) return false;
+    if (!this.ready(next.venue.level)) return false;
     this.next = null;
     const world = new WorldScenery(
       this.host,
@@ -247,6 +247,8 @@ export class Scenery {
     this.fade = this.leaving ? 0 : 1;
     world.view.alpha = this.fade;
     this.view.addChild(world.view);
+    // An opening demolition used the old sky but there was no outgoing world to fade.
+    return !next.instant && !this.leaving;
   }
 
   private crossfade(dt: number) {

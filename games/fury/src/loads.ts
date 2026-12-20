@@ -52,13 +52,17 @@ export async function prepareFight(
   when: 'all' | 'travel' = 'all',
   ready?: () => void,
 ) {
+  const cast =
+    when === 'all' && s.checkpoint.pending === 'demolition'
+      ? 'demolition'
+      : when;
   const prizes = orbitalBooked(s) ? PRIZES : EARLY_PRIZES;
   // One rivet per playable set. Compressed previews and failed requests don't count.
   const sets = [
     audio.prepareLevel(s),
     art.prepareCommon(s),
     art.prints.prepare(s.stop, when),
-    art.prepareStop(s.route, s.stop, undefined, when),
+    art.prepareStop(s.route, s.stop, undefined, cast),
     Promise.all([
       art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),
       ...prizes.map((path) => art.load(path)),

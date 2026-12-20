@@ -95,7 +95,7 @@ function sweets(s: FuryState) {
 
 function opening(s: FuryState) {
   if (s.route.length !== REALMS.length) return null;
-  if (s.stop === 0 && s.tutorial && s.route[0] === 'farm')
+  if (s.stop === 0 && s.tutorial === true && s.route[0] === 'farm')
     return s.wave === 0 ? FARM : CHASE;
   if (s.wave !== 0) return null;
   if (s.stop === 1 && s.route[1] === 'candy') return [...sweets(s), ...TANKS];

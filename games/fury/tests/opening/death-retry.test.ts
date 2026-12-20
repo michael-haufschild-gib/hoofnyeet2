@@ -27,6 +27,12 @@ function death(stop: number, perks: PerkId[] = ['honk']) {
   return { seed, resume: s.checkpoint };
 }
 
+function withoutCount(lost: ReturnType<typeof death>) {
+  const resume = { ...lost.resume };
+  delete resume.pending;
+  return { ...lost, resume };
+}
+
 const mash: FuryAction[] = [
   'L',
   'R',
@@ -53,7 +59,8 @@ for (const [stop, reveal] of [
     const lost = death(stop);
     const out: FuryEvent[] = [];
     const s = furySim.create({ ...lost, retry: 'death' }, out);
-    const ordinary = createFury(lost);
+    const ordinary = createFury(withoutCount(lost));
+    assert.equal(createFury(lost).goTick, reveal + 360);
     assert.deepEqual(s.checkpoint, {
       ...lost.resume,
       tally: { ...lost.resume.tally, forfeitedAt: 20 },
@@ -128,7 +135,7 @@ function twoStops(options: FuryOptions) {
 
 void test('replaying Again adds three seconds to the failed level alone and preserves score, coins and deaths', () => {
   const lost = death(0, []);
-  const keep = twoStops(lost);
+  const keep = twoStops(withoutCount(lost));
   const again = twoStops({ ...lost, retry: 'death' });
   assert.deepEqual(again, {
     ...keep,
@@ -167,7 +174,7 @@ void test('pausing on two freezes the retry clock and a second death buys exactl
   const checkpoint = { seed: s.seed, resume: s.checkpoint };
   const again = createFury({ ...checkpoint, retry: 'death' });
   assert.equal(again.goTick, 426);
-  assert.equal(createFury(checkpoint).goTick, undefined);
+  assert.equal(createFury(checkpoint).goTick, 426);
 });
 
 void test('a physical SPECIAL held across GO and then released leaves the bank for the next fresh press', () => {

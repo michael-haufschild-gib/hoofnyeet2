@@ -17,6 +17,34 @@ const SKY = 1672 * 941 * 4;
 const STAND = 1024 * 512 * 4;
 const FACES = 576 * 384 * 4;
 
+void test('phone transition offers and spare uploads keep space for every mip even when the base image fits', async (t) => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 2 * MB + 260, imageCopies: 304 },
+  });
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  const prop = await filePicture(rig, '/horizon.webp', 13, 5);
+  prop.texture.source.autoGenerateMipmaps = true;
+  host.uploads.stageBackdrop(prop.texture, 'prop');
+  host.render();
+  assert.equal(prop.bitmap.width, 13);
+  budget.hold('targets', 'gpu', 2 * MB);
+  const waiting = await filePicture(rig, '/queue.webp', 9, 8);
+  host.render();
+  await host.warm();
+  assert.equal(prop.bitmap.width, 13);
+  budget.release('targets');
+  host.render();
+  assert.equal(prop.bitmap.width, 0);
+  assert.equal(budget.used('gpu'), 324);
+  assert.equal(budget.used('imageCopies'), 304);
+  assert.equal(waiting.bitmap.width, 9);
+  waiting.release();
+  prop.release();
+  assert.equal(budget.used('gpu'), 0);
+});
+
 void test('under a loader a group uploads every picture at once, each into the one stable texture its id had from the start, and meters gpu and bitmap copies', async () => {
   const { host, gl, budget } = await openHost();
   const faces = host.scope('level').texture('faces');

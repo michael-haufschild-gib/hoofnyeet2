@@ -11,12 +11,31 @@ import {
   RenderGroup,
   Texture,
   TexturePool,
+  type TextureSource,
   type WebGLRenderer,
 } from 'pixi.js';
 import { poolBuckets } from './pixi-patches.ts';
 import type { ScopeTree } from './scope.ts';
 
 const MB = 1024 * 1024;
+
+/** RGBA bytes on WebGL2, including the levels generated after the base image upload. */
+export function pictureGpuBytes(source: TextureSource) {
+  let w = source.pixelWidth;
+  let h = source.pixelHeight;
+  let pixels = w * h;
+  if (!source.autoGenerateMipmaps) return pixels * 4;
+  // Pixi caps the chain at the logical size. GL halves physical texels and
+  // clamps a short axis to one until the longest axis reaches its last level.
+  let longest = Math.min(Math.max(source.width, source.height), Math.max(w, h));
+  while (longest >= 2) {
+    w = Math.max(1, w >> 1);
+    h = Math.max(1, h >> 1);
+    pixels += w * h;
+    longest *= 0.5;
+  }
+  return pixels * 4;
+}
 
 /** How much uploads in one frame (MB = 2^20 bytes). */
 export const UPLOAD_POLICY = Object.freeze({

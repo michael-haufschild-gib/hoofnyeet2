@@ -104,6 +104,66 @@ void test('bitmapTexture shows its bitmap at its size, collectable by Pixi, and 
 
 const FILE_BYTES = 1024 * 512 * 4;
 
+void test('a phone reserves the full scenery mip chain and evicts an idle group only when a required draw binds it', async (t) => {
+  const cap = 576 * 384 * 4 + 464 * 412 * 4;
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: cap },
+  });
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  await host.uploads.group('title', { loader: true });
+  budget.use(['title'], 1);
+  budget.use([], 2);
+  const file = await filePicture(
+    rig,
+    '/place.webp',
+    464,
+    412,
+    (texture, url, files) => {
+      texture.source.autoGenerateMipmaps = true;
+      host.uploads.stageOpening(texture, url, files);
+    },
+  );
+  assert.equal(file.bitmap.width, 464);
+  const sprite = host.stage.addChild(new Sprite(file.texture));
+  host.render();
+  assert.equal(file.texture.source.mipLevelCount, 9);
+  assert.equal(budget.used('gpu'), cap + 254572);
+  assert.deepEqual(host.fit().evict, ['title']);
+  assert.equal(host.uploads.resident('title'), false);
+  assert.equal(host.quality.get(), 0);
+  mockTimers(t);
+  await outage(t, rig);
+  assert.equal(budget.used('gpu'), 1019244);
+  assert.equal(budget.used('imageCopies'), 8);
+  assert.deepEqual(file.media.requests, ['/place.webp']);
+  assert.equal(file.media.bitmaps.length, 2);
+  sprite.destroy();
+  file.release();
+  assert.equal(budget.used('gpu'), 0);
+});
+
+void test('desktop bills odd mip dimensions down to a single texel without inflating the bitmap copy', async (t) => {
+  const rig = await openHost();
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  const file = await filePicture(rig, '/rivets.webp', 13, 5);
+  file.texture.source.autoGenerateMipmaps = true;
+  const sprite = host.stage.addChild(new Sprite(file.texture));
+  host.render();
+  const bytes = () => [budget.used('gpu'), budget.used('imageCopies')];
+  assert.deepEqual(bytes(), [4 * (65 + 12 + 3 + 1), 260]);
+  file.texture.source.unload();
+  assert.deepEqual(bytes(), [0, 260]);
+  host.invalidate();
+  host.render();
+  assert.deepEqual(bytes(), [324, 260]);
+  sprite.destroy();
+  file.release();
+  assert.deepEqual(bytes(), [0, 0]);
+});
+
 void test('on a phone drawing a loose picture uploads and closes it once, leaves an unused one alone and restores it before the owners', async (t) => {
   const rig = await openHost({
     cpuCopy: 'encoded',

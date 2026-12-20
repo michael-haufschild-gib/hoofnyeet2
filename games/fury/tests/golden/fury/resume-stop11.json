@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 62,
+    "rules": 63,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,21 +45,15 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 62,
-      "from": 61,
-      "reason": "Bring the next group forward on earned clean finishes and paid power moves. Keep every live opponent, juggle and telegraph, and preserve a safe gap on both sides. Leave the first three lessons unchanged.",
-      "summary": {
-        "end": [4786, 4504],
-        "levelSeconds": [[34.63333333333333], [32.28333333333333]],
-        "score": [928500, 929610]
-      },
+      "rules": 63,
+      "from": 62,
+      "reason": "Give each braced helmet one clang per approach after a missed kick from level 25. Keep the answering lane open through recovery, with the shove set by the load and speed of the stack. Again restores the longer reply.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 61,
+        "baselineRules": 62,
         "rows": 72,
-        "outside": [
-          { "skill": "masher", "level": 6, "mean": 0.995, "lo": 1, "hi": 1 }
-        ]
+        "outside": []
       }
     }
   },

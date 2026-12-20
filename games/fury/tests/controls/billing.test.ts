@@ -273,7 +273,7 @@ void test('the first wave of the third tour teaches the matching helmet and leav
   assert.deepEqual(
     cards.slice(1).map((card) => [card.title, card.sub]),
     [
-      ['TIN HATS!', 'WAIT FOR THE ARROW.'],
+      ['TIN HATS!', '×2? KICK TWICE!'],
       ['WAVE 2/2', undefined],
     ],
   );
@@ -326,10 +326,7 @@ void test('the first braced helmet lesson yields to a flip once its instruction 
   }
   const layout = standsLayout(1280, 720);
   banner.update(s, layout, 1.6);
-  assert.equal(
-    posterLines(banner.view.children)[1]?.text,
-    'WAIT FOR THE ARROW.',
-  );
+  assert.equal(posterLines(banner.view.children)[1]?.text, '×2? KICK TWICE!');
   banner.update(s, layout, STEP, true);
   assert.equal(banner.speaking, false);
   banner.update(s, layout, STEP);

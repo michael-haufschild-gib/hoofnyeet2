@@ -71,9 +71,9 @@ const LESSONS: Readonly<Partial<Record<number, Card>>> = {
   13: TIN_NOTICE,
   14: TIN_NOTICE,
   [TIN_GUARD_FROM]: {
-    lesson: 'WAIT FOR THE ARROW.',
+    lesson: '×2? KICK TWICE!',
     title: 'TIN HATS!',
-    sub: 'WAIT FOR THE ARROW.',
+    sub: '×2? KICK TWICE!',
     color: TIN_NOTICE.color,
     span: 2.6,
   },

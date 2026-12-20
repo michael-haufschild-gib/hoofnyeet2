@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite } from 'pixi.js';
 import type { Json } from '../../../../packages/core/src/index';
 import type { PadBox } from '../controls';
 import { approachesLane, laneDepth, waitForTin } from './players/runway';
-import type { KickPreview } from '../sim/combat/carry';
+import { STRIKE_CUE, type KickPreview } from '../sim/combat/carry';
 import { specialRunning } from '../sim/combat/special';
 import { LEGS, strikeBeat, weighKick } from '../sim/combat/kick';
 import { oppositionLeft } from '../sim/combat/charge';
@@ -27,8 +27,6 @@ const YEET = 0x08b8a9;
 const HOT = 0xfff3a0;
 const GOLD = 0xffc51d;
 const INK = 0x210e21;
-/** Seconds before a strike that its timing ring starts growing. */
-const CUE = 0.9;
 const earlier = (a: number, b: number) => a - b;
 
 /** One read of a lane drives the ground ring, thumb cue and off-screen alert together. */
@@ -48,6 +46,7 @@ export class Incoming {
   loaded = false;
   lateShot = false;
   wait = false;
+  double = false;
   beyond: 'clear' | 'ordinary' | 'urgent' = 'clear';
 
   read(s: FuryState, side: Side, span: number, cast: CastView) {
@@ -57,7 +56,7 @@ export class Incoming {
     this.press.special = specialRunning(s.meter.special, s.step + 1);
     let target: Enemy | undefined;
     let incoming: Enemy | undefined;
-    let first = CUE;
+    let first = STRIKE_CUE;
     this.beyond = 'clear';
     for (const e of s.enemies) {
       if (!approachesLane(e, side)) continue;
@@ -69,9 +68,15 @@ export class Incoming {
       }
     }
     this.times.sort(earlier);
-    this.wait = waitForTin(s, this.press, target, incoming);
+    this.aim(s, target, incoming);
+  }
+
+  private aim(s: FuryState, target?: Enemy, incoming?: Enemy) {
+    const hat = waitForTin(s, this.press, target, incoming);
+    this.double = hat && !!target;
+    this.wait = hat && !this.double;
     this.live = !this.wait && !!target && target.kind !== 'vip';
-    this.loaded = this.live && !!target && driveReady(s, target, this.press);
+    this.loaded = !hat && !!target && driveReady(s, target, this.press);
     // The late alert punctuates the arrow. The helmet occupies that slot during WAIT.
     this.lateShot = this.live && target?.kind === 'shot' && target.at < s.time;
   }
@@ -83,7 +88,7 @@ export class Incoming {
     const at = strikeBeat(s, e);
     if (at === null) return;
     const due = at - s.time;
-    if (due > CUE || due < -0.12) return;
+    if (due > STRIKE_CUE || due < -0.12) return;
     this.times.push(due);
     return due;
   }
@@ -197,7 +202,6 @@ class LegPad {
     this.hat = new Sprite(art.get(TIN_HAT));
     this.hat.label = 'tin warning';
     this.hat.anchor.set(0.5);
-    this.wait.text = 'WAIT';
     this.wait.tint = 0xbfeaff;
     this.word.text = side === -1 ? 'HOOF' : 'YEET';
     this.cap.top.addChild(
@@ -223,6 +227,7 @@ class LegPad {
     const size = cap / Math.max(this.hat.texture.height, 1);
     this.hat.scale.set(this.side * size, size);
     const strip = w * 0.196;
+    this.wait.text = 'WAIT';
     fitWord(this.wait, edge, h * 0.73, Math.max(24, strip), h * 0.3, density);
     this.wait.scale.x *= Math.min(1, strip / this.wait.width);
     this.hat.position.set(edge, h * 0.69 - (this.wait.height + cap) * 0.5);
@@ -256,23 +261,25 @@ class LegPad {
     this.stains.lay(box, this.cap.faceHeight, side, dt);
     const armed = s.meter.armed && oppositionLeft(s) && autoInSight(s, side);
     this.word.tint = armed ? HOT : 0xffffff;
+    this.guide(s, lane, box.w);
+    const unit = Math.min(box.ui, this.cap.faceHeight / 62);
+    this.rings.cue(lane.times, lane.live, STRIKE_CUE, unit);
+  }
+
+  private guide(s: FuryState, lane: Incoming, width: number) {
+    const side = this.side;
     const last = s.pony.lastKick;
     const locked =
       s.time < s.pony.locks[side] &&
       last.side === side &&
       last.grade === 'whiff';
-    this.arrow.x = box.w * (0.5 + side * 0.346) + side * this.cap.top.y * 0.64;
+    this.arrow.x = width * (0.5 + side * 0.346) + side * this.cap.top.y * 0.64;
     this.arrow.tint = lane.loaded ? GOLD : locked ? 0x9b778f : 0xffffff;
     this.alarm.x = this.arrow.x;
     this.alarm.visible = lane.lateShot;
-    this.arrow.visible = !lane.wait;
-    this.wait.visible = this.hat.visible = lane.wait;
-    this.rings.cue(
-      lane.times,
-      lane.live,
-      CUE,
-      Math.min(box.ui, this.cap.faceHeight / 62),
-    );
+    this.arrow.visible = !lane.wait && !lane.double;
+    this.wait.visible = this.hat.visible = !this.arrow.visible;
+    if (this.wait.visible) this.wait.text = lane.double ? '×2' : 'WAIT';
   }
 }
 

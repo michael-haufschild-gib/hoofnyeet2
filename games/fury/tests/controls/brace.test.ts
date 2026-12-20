@@ -21,8 +21,10 @@ async function lane(t: TestContext, s = createFury({ seed: 11 })) {
   }
   function clangTarget() {
     assert.deepEqual(read(1), [true, false]);
+    assert.equal(cue.double, false);
     playButtons(s);
-    assert.deepEqual(read(1), [false, true]);
+    assert.deepEqual(read(1), [true, false]);
+    assert.equal(cue.double, true);
     const out = playButtons(s, 'R');
     return out.find((e) => e.type === 'clang')?.uid;
   }
@@ -34,19 +36,23 @@ async function lane(t: TestContext, s = createFury({ seed: 11 })) {
   return { s, read, cue, clangTarget, checkHit };
 }
 
-void test('the helmet lifts WAIT one tick before the first clean press on the recovering hoof', async (t) => {
-  const { s, read, checkHit } = await lane(t);
+void test('an unwitnessed miss needs two taps until the first clean press on the recovering hoof', async (t) => {
+  const { s, read, cue, checkHit } = await lane(t);
   s.stop = 28;
+  marchingSheep(s, 1, 1);
+  playButtons(s, 'L');
+  playButtons(s);
   const tin = marchingSheep(s, 0.32, -1);
   tin.hard = true;
-  playButtons(s, 'L');
   while (s.step < 53) playButtons(s);
-  assert.deepEqual(read(-1), [false, true]);
+  assert.deepEqual(read(-1), [true, false]);
+  assert.equal(cue.double, true);
   playButtons(s);
   checkHit(tin.uid);
+  assert.equal(cue.double, false);
 });
 
-void test('the last tick of mercy shows WAIT before a nearer helmet reclaims the hoof from its escort', async (t) => {
+void test('the last tick of mercy calls for two taps before a nearer helmet reclaims the hoof from its escort', async (t) => {
   const { s, clangTarget } = await lane(t);
   s.stop = 32;
   const tin = marchingSheep(s, 0.32, 1);
@@ -58,7 +64,7 @@ void test('the last tick of mercy shows WAIT before a nearer helmet reclaims the
   assert.equal(clangTarget(), tin.uid);
 });
 
-void test('a late guard lifts on the first playable tick of the armoured shot beside a charging boss', async (t) => {
+void test('a tin egg shows two taps then gives the late arrow to the returning hoof beside the charging boss', async (t) => {
   const { s, host } = bossBout(29);
   const { read, cue } = await lane(t, s);
   while (s.step < 255) playButtons(s);
@@ -66,6 +72,9 @@ void test('a late guard lifts on the first playable tick of the armoured shot be
   while (s.step < 302) playButtons(s);
   const egg = s.enemies.find((e) => e.owner === host.uid);
   if (!egg) assert.fail('Missing opening egg');
+  assert.deepEqual(read(-1), [true, false]);
+  assert.equal(cue.double, true);
+  assert.equal(cue.lateShot, false);
   assert.equal(
     playButtons(s, 'L').find((e) => e.type === 'clang')?.uid,
     egg.uid,
@@ -75,10 +84,8 @@ void test('a late guard lifts on the first playable tick of the armoured shot be
   while (s.step < 355) playButtons(s);
   assert.equal(kickable(s, egg, -1), true);
   assert.equal(kickable(s, host, -1), true);
-  assert.deepEqual(read(-1), [false, true]);
-  assert.equal(cue.lateShot, false);
-  playButtons(s);
   assert.deepEqual(read(-1), [true, false]);
+  assert.equal(cue.double, false);
   assert.equal(cue.lateShot, true);
   const out = playButtons(s, 'L');
   assert.equal(out.find((e) => e.type === 'hit')?.uid, egg.uid);
@@ -97,7 +104,7 @@ void test('WAIT clears for a fresh helmet on the first press that will reach its
   checkHit(tin.uid);
 });
 
-void test('WAIT returns before a tap loses Dung Fu coverage against a helmet', async (t) => {
+void test('the two-tap cue returns before a tap loses Dung Fu coverage against a helmet', async (t) => {
   const { s, clangTarget } = await lane(t, chargedWave(1));
   s.stop = 29;
   const tin = marchingSheep(s, 1.04, 1);

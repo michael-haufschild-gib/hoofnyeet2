@@ -133,6 +133,7 @@ function legends(pads: Pads) {
 void test('the next tin hat calls WAIT beside its own hoof and restores the gold drive on a clean beat', async (t) => {
   const { s, pads, draw, left } = await floor(t);
   s.stop = 27;
+  s.time = 0.26;
   const tin = marchingSheep(s, 0.65, -1);
   tin.hard = true;
   const clean = [['HOOF'], ['YEET']];
@@ -158,8 +159,8 @@ void test('the next tin hat calls WAIT beside its own hoof and restores the gold
   placeEnemy(tin, s.time);
   s.pony.scuffedUntil = { [-1]: 0.57 };
   draw();
-  assert.deepEqual(legends(pads), [['WAIT', 'HOOF'], ['YEET']]);
-  assert.deepEqual(paints(left)[1], [0xed2947, 0.32]);
+  assert.deepEqual(legends(pads), [['×2', 'HOOF'], ['YEET']]);
+  assert.deepEqual(paints(left)[1], [0xfff3a0, 0.7]);
   s.time += 0.03;
   placeEnemy(tin, s.time);
   draw();
@@ -335,4 +336,24 @@ void test('a one-tick warning on both sides keeps HOOF and YEET in place through
       verbs,
     );
   }
+});
+
+void test('an overtime helmet turns WAIT into a two-tap cue and yields the slot to the arrow after one clang', async (t) => {
+  const { s, pads, draw, left } = await floor(t);
+  s.stop = 36;
+  const tin = marchingSheep(s, 0.42, -1);
+  tin.hard = true;
+  playButtons(s, 'L');
+  draw();
+  assert.deepEqual(legends(pads), [['WAIT', 'HOOF'], ['YEET']]);
+  while (s.step < 48) playButtons(s);
+  for (const width of [320, 568, 1280]) {
+    draw(standsLayout(width, width === 320 ? 568 : 320));
+    assert.deepEqual(legends(pads), [['×2', 'HOOF'], ['YEET']]);
+    assert.deepEqual(paints(left)[1], [0xfff3a0, 0.7]);
+  }
+  const out = playButtons(s, 'L');
+  assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
+  draw();
+  assert.deepEqual(legends(pads), [['HOOF'], ['YEET']]);
 });

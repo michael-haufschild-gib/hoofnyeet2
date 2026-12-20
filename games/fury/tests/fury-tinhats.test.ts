@@ -127,7 +127,7 @@ function missed(level: number, ticks: number) {
   return { s, tin };
 }
 
-void test('tin hats brace progressively from levels 25 to 29, then give the hoof a shorter recovery in overtime', () => {
+void test('hats arriving after a miss brace progressively from levels 25 to 29 then give the hoof a shorter recovery in overtime', () => {
   for (const [level, delay, blocks] of [
     [24, 38, false],
     [25, 38, true],
@@ -145,7 +145,13 @@ void test('tin hats brace progressively from levels 25 to 29, then give the hoof
     [37, 41, true],
     [37, 42, false],
   ] as const) {
-    const { s, tin } = missed(level, delay);
+    const s = stageWave(level);
+    marchingSheep(s, 1, -1);
+    playButtons(s, 'R');
+    playButtons(s);
+    const tin = marchingSheep(s, 0.32, 1);
+    tin.hard = true;
+    while (s.step < delay) playButtons(s);
     s.tally.hits = 19;
     s.meter.rage = 0.47;
     const out = playButtons(s, 'R');
@@ -170,7 +176,7 @@ void test('tin hats brace progressively from levels 25 to 29, then give the hoof
   }
 });
 
-void test('a tin deflection leaves the other hoof free and a queued tap rings again without stretching either lock', () => {
+void test('a tin deflection leaves the other hoof free and a queued tap lands without stretching either lock', () => {
   const { s, tin } = missed(30, 27);
   const free = marchingSheep(s, s.time + STEP, -1);
   free.hard = true;
@@ -190,18 +196,14 @@ void test('a tin deflection leaves the other hoof free and a queued tap rings ag
   assert.equal(s.pony.queued[1]?.bided, false);
   while (s.step < next - 1) playButtons(s);
   const buffered = playButtons(s);
-  assert.deepEqual(
-    buffered.filter((e) => e.type === 'clang'),
-    [{ type: 'clang', uid: tin.uid, side: 1 }],
+  assert.equal(buffered.find((e) => e.type === 'kill')?.uid, tin.uid);
+  assert.equal(
+    buffered.some((e) => e.type === 'clang'),
+    false,
   );
   assert.equal(s.pony.queued[1], null);
   assert.equal(s.pony.locks[1], s.time + KICK_LOCK);
-  while (s.step < 52) playButtons(s);
-  assert.equal(
-    playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
-    tin.uid,
-  );
-  assert.equal(s.tally.hits, 1);
+  assert.equal(s.tally.hits, 2);
   assert.equal(s.tally.whiffs, 1);
 });
 
@@ -224,7 +226,12 @@ void test('only a marked fighter can deflect a rush and paid protection still co
     const out = playButtons(s, 'R');
     if (mode === 'guard') {
       assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
-      while (s.step < 74) out.push(...playButtons(s));
+      while (s.step < 77) out.push(...playButtons(s));
+      assert.equal(
+        out.some((e) => e.type === 'bonk'),
+        false,
+      );
+      out.push(...playButtons(s));
       assert.equal(out.find((e) => e.type === 'bonk')?.guarded, 'saved');
     } else {
       assert.equal(
@@ -251,7 +258,7 @@ void test('a boss escort deflects the rushed hoof while its headliner still acce
   );
   host.hard = true;
   assert.equal(tinGuard(s, host), null);
-  assert.equal(tinGuard(s, escort), 'braced');
+  assert.equal(tinGuard(s, escort), 'open');
 });
 
 void test('a simultaneous SPECIAL still clears a braced wave target in either input order', () => {
@@ -291,27 +298,24 @@ void test('during mercy a braced helmet on the beat leaves the first free kick t
   }
 });
 
-void test('only overtime lets a clanging leg shake off the original scuff without starting another one', () => {
-  for (const level of [36, 37]) {
-    const { s, tin } = missed(level, 27);
+void test('a witnessed miss arms a helmet once from level 25 and the next kick sends it flying', () => {
+  for (const level of [25, 30, 36, 37]) {
+    const { s, tin } = missed(level, 55);
     const until = s.pony.scuffedUntil?.[1];
+    const ring = playButtons(s, 'R');
+    assert.equal(ring.find((e) => e.type === 'clang')?.uid, tin.uid);
+    assert.equal(s.pony.scuffedUntil?.[1], until);
+    assert.equal(tinGuard(s, tin), 'open');
+    while (s.step < 66) playButtons(s);
     assert.equal(
-      playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
+      playButtons(s, 'R').find((e) => e.type === 'kill')?.uid,
       tin.uid,
     );
-    assert.equal(
-      s.pony.scuffedUntil?.[1],
-      level === 36 ? s.time + 0.32 : until,
-    );
-    while (s.step < 42) playButtons(s);
-    const retry = playButtons(s, 'R');
-    if (level === 36)
-      assert.equal(retry.find((e) => e.type === 'clang')?.uid, tin.uid);
-    else assert.equal(retry.find((e) => e.type === 'kill')?.uid, tin.uid);
+    assert.equal(s.tally.hurts, 0);
   }
 });
 
-void test('a first retry shortens the brace and the second lets a ringing hoof recover without a second wait', () => {
+void test('a first retry shortens the brace and a second still leaves a ringing hoof ready to reply', () => {
   for (const tries of [0, 1, 2]) {
     const { s, tin } = missed(30, 27);
     s.checkpoint.tries = tries;

@@ -68,19 +68,19 @@ function charge(miss: number) {
   return { s, host };
 }
 
-void test('a level 30 charge keeps its full counter window and punishes a rushed hoof on contact', () => {
-  for (const miss of [402, 403]) {
+void test('a level 30 charge remembers the first miss it sees and buys a reply before contact', () => {
+  for (const miss of [401, 402, 403]) {
     const { s, host } = charge(miss);
     const hp = host.hp;
     const out = playButtons(s, 'L');
     const glance = out.find((e) => e.type === 'clang');
-    assert.equal(glance?.uid, miss === 403 ? host.uid : undefined);
-    assert.equal(hp - host.hp, miss === 403 ? 0 : 2);
+    assert.equal(glance?.uid, miss >= 402 ? host.uid : undefined);
+    assert.equal(hp - host.hp, miss >= 402 ? 0 : 2);
     assert.equal(s.tally.hurts, 0);
-    while (s.step < 487) playButtons(s);
+    while (s.step < 496) playButtons(s);
     assert.equal(s.tally.hurts, 0);
     const hit = playButtons(s).find((e) => e.type === 'hurt');
-    assert.equal(hit?.uid, miss === 403 ? host.uid : undefined);
+    assert.equal(hit?.uid, miss >= 402 ? host.uid : undefined);
   }
 });
 

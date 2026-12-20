@@ -1,8 +1,8 @@
-import type { EnemyPlacement } from './paths';
-import { rampage } from './slay';
+import { knockBack, reachesDuringLock, type EnemyPlacement } from './paths';
+import { bystander, rampage } from './slay';
 import { RIDERS_FROM } from '../chart/riders';
 import { overtime } from '../content/realms';
-import { STEP, STRIKE, SWEET } from '../tuning';
+import { KICK_LOCK, STEP, STRIKE, SWEET } from '../tuning';
 import type { Enemy, FuryState, Side } from '../types/types';
 
 /** Stop where tin hats start watching the last miss on their own side. */
@@ -19,7 +19,9 @@ export function openingHelmet(stop: number, boss: Enemy) {
 }
 
 // The boss can lower its head on a charge without gaining a last armour plate.
-function canBrace(stop: number, e: Enemy) {
+function canBrace(s: FuryState, e: Enemy) {
+  if (s.phase !== 'wave' && s.phase !== 'boss') return false;
+  const stop = s.stop;
   if (e.kind === 'boss') return stop >= 29 && e.path.type === 'lunge';
   return stop >= TIN_GUARD_FROM && e.hard;
 }
@@ -32,6 +34,20 @@ function tinRecoveryTicks(s: FuryState) {
   return span - Math.min(4, s.checkpoint.tries) * 6;
 }
 
+/** Seconds before the strike that a fighter enters the timing ring. */
+export const STRIKE_CUE = 0.9;
+
+// A fighter remembers a miss during its approach. A launched projectile
+// only meets the ordinary recovery, as does any helmet on Again.
+function sawMiss(s: FuryState, e: Enemy) {
+  if (s.checkpoint.tries || e.kind === 'shot') return false;
+  const until = s.pony.scuffedUntil?.[e.side];
+  const lead = e.path.type === 'lunge' ? e.path.span : STRIKE_CUE;
+  // Keep the exact opening tick through clock roundoff.
+  const first = Math.max(e.born, e.at - lead);
+  return until !== undefined && until >= first + SCUFF - 1e-7;
+}
+
 /** One contact clock and one reusable position for both hoof pads. */
 export interface KickPreview extends EnemyPlacement {
   at: number;
@@ -42,12 +58,12 @@ export interface KickPreview extends EnemyPlacement {
 
 /** Tin hats brace after a miss. The same hoof can still kick an unarmoured target. */
 export function tinGuard(s: FuryState, e: Enemy, press?: KickPreview) {
-  if (!canBrace(s.stop, e)) return null;
-  if (s.phase !== 'wave' && s.phase !== 'boss') return null;
+  if (!canBrace(s, e)) return null;
   const at = press?.at ?? s.time;
   if ((press?.special ?? s.meter.special) || rampage(s, at)) return null;
   const until = s.pony.scuffedUntil?.[e.side];
-  if (until === undefined) return 'open';
+  if (until === undefined || e.rung === until) return 'open';
+  if (sawMiss(s, e)) return 'braced';
   // Recover on the same tick even after a long campaign clock has accumulated roundoff.
   const age = Math.round((at - (until - SCUFF)) / STEP);
   return age < tinRecoveryTicks(s) ? 'braced' : 'open';
@@ -58,6 +74,56 @@ export function scuff(s: FuryState, side: Side) {
   if (s.stop < RIDERS_FROM) return;
   const tired = (s.pony.scuffedUntil ??= {});
   tired[side] = s.time + SCUFF;
+}
+
+/** One real clang opens only its target for the rest of this scuff. */
+export function ringTin(s: FuryState, e: Enemy) {
+  const until = s.pony.scuffedUntil?.[e.side];
+  if (until === undefined) return;
+  // The clang can expose a second body while the answering hoof is still locked.
+  for (const other of s.enemies) {
+    if (
+      other !== e &&
+      other.side === e.side &&
+      !bystander(other) &&
+      reachesDuringLock(other, s.pony.locks[e.side])
+    )
+      easeContact(s, other);
+  }
+  e.rung = until;
+  giveGround(s, e);
+}
+
+function giveGround(s: FuryState, e: Enemy) {
+  if (e.path.type === 'lob' || e.path.type === 'lunge' || s.checkpoint.tries)
+    return easeContact(s, e);
+  // The first helmets build resistance over four stops. When healing ends,
+  // overtime starts with a full shove and the faster ranks build it back.
+  const early = !overtime(s.route, s.stop);
+  if (!early && s.stop <= 42) return easeContact(s, e);
+  const start = early ? 200 : 600;
+  const mass = e.size + (e.riders ?? 0) * 0.05 + (e.hp - 1) * 0.25;
+  const push = Math.max(0, Math.min(1, (e.v * mass - start) / (1.5 * start)));
+  const rise = early ? (s.stop - TIN_GUARD_FROM + 4) / 7 : (s.stop - 42) / 24;
+  const weight = Math.min(rise, 1);
+  // Even the heaviest stack leaves 25 ticks including ordinary buffering.
+  const limit =
+    s.time + (1 - weight) * KICK_LOCK + weight * (0.05 - 0.11 * push);
+  if (e.at < limit) knockBack(e, s.time, limit);
+}
+
+// Keep landed shots flat. Rewinding the arc would fake a second hop.
+function easeContact(s: FuryState, e: Enemy) {
+  const limit = e.path.type === 'lob' ? s.time : s.pony.locks[e.side];
+  if (e.at < limit) knockBack(e, s.time, limit);
+}
+
+/** A body can steal the very last playable tick of a charge or a shot. */
+export function checkRush(s: FuryState, side: Side) {
+  for (const e of s.enemies) {
+    if (e.side !== side) continue;
+    if (e.path.type === 'lunge' || e.path.type === 'lob') easeContact(s, e);
+  }
 }
 
 /** A learned command leaves the next draw and its Dung Fu bonuses untouched. */

@@ -1,5 +1,5 @@
 import type { Lob } from '../types/lob';
-import { REACH, SPAWN, STEP, STRIKE } from '../tuning';
+import { CONTACT, REACH, SPAWN, STEP, STRIKE } from '../tuning';
 import type { Enemy, EnemyKind, Grid, Path, Side } from '../types/types';
 
 /** Seconds a runner spends sprinting before it arrives. */
@@ -177,6 +177,14 @@ function pathDistance(e: Enemy, tau: number) {
   if (tau < 0 && e.kind !== 'vip') return overrun(e.v, 0.6, tau);
   if (path.type === 'lob' && path.flight) return lobDistance(path, e.v, tau);
   return STRIKE + e.v * tau;
+}
+
+/** Project the last part of an approach through a hoof's recovery, leaving airborne actors alone. */
+export function reachesDuringLock(e: Enemy, until: number) {
+  if (e.path.type === 'arc' || e.path.type === 'hold' || e.at >= until)
+    return false;
+  if (e.shove && shoveDone(e.shove, until) < 1) return false;
+  return pathDistance(e, beatIn(e, until)) <= CONTACT;
 }
 
 /** The ground falls away under a booked marcher without moving its arrival. */

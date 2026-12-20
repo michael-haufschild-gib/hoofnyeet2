@@ -108,6 +108,8 @@ export interface Enemy extends Note {
   count: number;
   /** A hit intercepted on the way in, cashed on stage with the opening shot. */
   intercepted?: { damage: number; cause: Cause; grade: Grade; chain: number };
+  /** The scuff this helmet has already deflected, keyed by its original expiry. */
+  rung?: number;
   /** Last tick to catch the first set of airborne teeth with its mate. */
   kissBy?: number;
 }

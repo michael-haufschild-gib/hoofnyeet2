@@ -3,6 +3,8 @@ import { bossFightOver, explode } from './blast';
 import { creditSpecial, oppositionLeft, redeemSpecial } from './charge';
 import {
   dungStance,
+  checkRush,
+  ringTin,
   scuff,
   sendWake,
   tinGuard,
@@ -20,7 +22,6 @@ import {
   slay,
 } from './slay';
 import { isResident, releaseAct } from './venue';
-import { overtime } from '../content/realms';
 import { noteKick } from '../gear/tricks';
 import { sendOrder } from '../gear/crew';
 import { strike, type KickBlasts } from './strike';
@@ -282,19 +283,6 @@ const BREATHER = 0.2;
 /** Seconds between attackers that a kick has pushed back together. */
 const STAGGER = 0.05;
 
-/** A body can steal the very last playable tick of a charge or a shot.
- * Check the late arrival at the strike line without rewinding its tell. */
-function checkRush(s: FuryState, side: Side) {
-  for (const e of s.enemies) {
-    if (e.side !== side) continue;
-    const path = e.path.type;
-    if (path !== 'lunge' && path !== 'lob') continue;
-    // Keep landed shots flat. Rewinding the arc would fake a second hop.
-    const limit = path === 'lunge' ? s.pony.locks[side] : s.time;
-    if (e.at < limit) knockBack(e, s.time, limit);
-  }
-}
-
 /**
  * Nobody is asked to tap faster than a thumb can: whoever was due on the
  * heels of a kicked attacker flinches back far enough to be kicked in turn.
@@ -314,7 +302,7 @@ function makeRoom(s: FuryState, side: Side) {
 
 // Show a kick at helmet height without claiming a hit or an extra whiff.
 function glance(s: FuryState, e: Enemy) {
-  if (s.checkpoint.tries < 2 && !overtime(s.route, s.stop)) scuff(s, e.side);
+  ringTin(s, e);
   kickAir(s, e.side, 'good', e.y);
   s.events.push({ type: 'clang', uid: e.uid, side: e.side });
 }

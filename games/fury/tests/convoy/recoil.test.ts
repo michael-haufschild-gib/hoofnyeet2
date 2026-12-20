@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { STEP } from '../../src/sim/tuning';
+import { marchingSheep, playButtons } from '../combat/entrants';
+import { stageWave } from '../combat/venue-run';
+
+function clang(level: number, speed: number, riders = 0, tries = 0, shift = 0) {
+  const s = stageWave(level);
+  s.checkpoint.tries = tries;
+  s.step = shift;
+  s.time = shift * STEP;
+  const tin = marchingSheep(s, s.time + 0.18, 1);
+  tin.v = speed;
+  tin.hard = true;
+  if (riders) tin.riders = riders;
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'kick')?.grade,
+    'whiff',
+  );
+  while (s.step < shift + 29) playButtons(s);
+  const hit = playButtons(s, 'R');
+  assert.equal(hit.find((e) => e.type === 'clang')?.uid, tin.uid);
+  return { s, tin };
+}
+
+void test('fast helmets give less ground before and during overtime and Again restores the full shove', () => {
+  for (const [level, speed, riders, tries, ticks] of [
+    [25, 600, 0, 0, 32],
+    [26, 600, 0, 0, 30],
+    [27, 600, 0, 0, 28],
+    [28, 600, 0, 0, 25],
+    [30, 350, 0, 0, 32],
+    [30, 350, 5, 0, 28],
+    [35, 600, 5, 0, 25],
+    [36, 600, 5, 1, 41],
+    [37, 600, 5, 0, 41],
+    [43, 1400, 6, 0, 41],
+    [50, 1400, 6, 0, 36],
+    [60, 1400, 6, 0, 30],
+    [67, 1400, 6, 0, 25],
+    [100, 950, 0, 0, 33],
+    [100, 1100, 0, 0, 31],
+    [100, 1100, 6, 0, 26],
+    [100, 1400, 6, 0, 25],
+    [100, 1400, 6, 1, 41],
+    [100, 1400, 6, 2, 41],
+  ] as const) {
+    const { s, tin } = clang(level, speed, riders, tries);
+    const last = s.step + ticks;
+    while (s.step < last - 1) playButtons(s);
+    assert.equal(s.tally.hurts, 0);
+    assert.equal(playButtons(s).find((e) => e.type === 'hurt')?.uid, tin.uid);
+    assert.equal(s.tally.hurts, 1);
+  }
+});
+
+void test('overdue level 30 and level 100 stacks take every reply through the last tick of their shove', () => {
+  for (const level of [30, 100]) {
+    for (let tap = 1; tap <= 25; tap++) {
+      const { s, tin } = clang(level, 1400, 6, 0, 7001);
+      const start = s.step;
+      const at = start + Math.max(9, tap);
+      while (s.step < at - 1) {
+        if (s.step + 1 === start + tap) playButtons(s, 'R');
+        else playButtons(s);
+      }
+      const out = tap < 9 ? playButtons(s) : playButtons(s, 'R');
+      assert.equal(out.find((e) => e.type === 'hit')?.uid, tin.uid);
+      assert.equal(s.pony.queued[1], null);
+      assert.equal(s.tally.hurts, 0);
+    }
+  }
+});
+
+void test('a second helmet cannot steal the first reply while the same hoof recovers', () => {
+  const s = stageWave(70);
+  const first = marchingSheep(s, 30 * STEP, 1);
+  const second = marchingSheep(s, 58 * STEP, 1);
+  first.hard = second.hard = true;
+  playButtons(s, 'R');
+  while (s.step < 59) playButtons(s);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
+    first.uid,
+  );
+  while (s.step < 89) playButtons(s);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
+    second.uid,
+  );
+  playButtons(s, 'R');
+  assert.equal(s.tally.hurts, 0);
+  while (s.step < 98) playButtons(s);
+  const reply = playButtons(s);
+  assert.equal(reply.find((e) => e.type === 'hit')?.uid, second.uid);
+  assert.equal(s.pony.queued[1], null);
+  assert.equal(s.tally.hurts, 0);
+});
+
+void test('a glance pushes only the follower due before this hoof unlocks and the queued tap still lands', () => {
+  const s = stageWave(79);
+  const first = marchingSheep(s, 58 * STEP, 1);
+  const due = marchingSheep(s, 59 * STEP, 1);
+  const next = marchingSheep(s, 67 * STEP, 1);
+  first.hard = true;
+  playButtons(s, 'R');
+  while (s.step < 89) playButtons(s);
+  const at = next.at;
+  const out = playButtons(s, 'R');
+  assert.equal(out.find((e) => e.type === 'clang')?.uid, first.uid);
+  assert.equal(due.at, s.pony.locks[1]);
+  assert.equal(next.at, at);
+  playButtons(s, 'R');
+  while (s.step < 98) playButtons(s);
+  const reply = playButtons(s);
+  assert.equal(reply.find((e) => e.type === 'hit')?.uid, next.uid);
+  assert.equal(s.tally.hurts, 0);
+});

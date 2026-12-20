@@ -158,10 +158,7 @@ export class FuryMenuSound {
   sync() {
     if (this.engine.device.state === 'closed') this.cancelPendingTheme();
     if (this.title?.visibility === 'visible') {
-      if (
-        this.pendingTheme === 'unlock' &&
-        this.engine.device.state === 'running'
-      ) {
+      if (this.pendingTheme === 'unlock' && this.rendering) {
         this.pendingTheme = null;
         this.preload(TITLE_TRACK);
       }
@@ -188,8 +185,14 @@ export class FuryMenuSound {
     this.sync();
   }
 
+  // The renderer can freeze before the browser delivers its statechange.
+  private get rendering() {
+    const { device } = this.engine;
+    return device.state === 'running' && device.context?.state === 'running';
+  }
+
   private silence(reason: 'change' | 'mute' = 'change') {
-    if (this.engine.device.state !== 'running') this.engine.stop();
+    if (!this.rendering) this.engine.stop();
     else if (reason === 'mute') this.engine.hushTracks();
     else this.engine.music(null);
   }
@@ -229,7 +232,7 @@ export class FuryMenuSound {
     if (id === TITLE_TRACK && this.pendingTheme) return 'tap';
     const ready = sounds.buffer(id) !== null;
     if (!ready && !this.loading.has(id)) return 'unavailable';
-    if (device.state !== 'running') return 'tap';
+    if (!this.rendering) return 'tap';
     return ready ? 'on' : 'loading';
   }
 
@@ -252,7 +255,7 @@ export class FuryMenuSound {
   private playClick() {
     if (this.pressesMs.length === 0) return;
     const { device, sounds } = this.engine;
-    if (device.state !== 'running' || !sounds.buffer(BUTTON_POP)) return;
+    if (!this.rendering || !sounds.buffer(BUTTON_POP)) return;
     const now = this.frames.now();
     let whenS = device.context?.currentTime ?? 0;
     for (const stamp of this.pressesMs) {

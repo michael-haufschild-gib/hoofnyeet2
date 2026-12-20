@@ -57,3 +57,21 @@ export function openingRoom(t: TestContext, side = 2048) {
   });
   return soundHall(t);
 }
+
+/** A full-length button recording that can still be playing when the next toggle arrives. */
+export async function buttonRoom(t: TestContext) {
+  const room = await soundHall(t);
+  const { engine, context, frames, audio } = room;
+  // At 1.125× the 480 ms recording can outlast two short toggles.
+  await engine.sounds.decode(
+    'hay-bubble',
+    new Uint8Array(0.48 * context.sampleRate),
+    {
+      group: 'fury:effect:hay-bubble',
+      use: 'effect',
+    },
+  );
+  frames.ms += 1000;
+  audio.setMix({ music: false, effects: true });
+  return room;
+}

@@ -16,7 +16,7 @@ import {
 import { FuryAudio } from '../../src/audio/audio';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
-import { soundHall } from './sound-room';
+import { buttonRoom } from './sound-room';
 
 const TITLE = '/audio/barn-burner.mp3';
 const POP = '/audio/hay-bubble.mp3';
@@ -237,6 +237,33 @@ void test('a quick title restore releases the hidden phrase before one visible h
 });
 
 for (const state of ['interrupted', 'suspended'] as const) {
+  for (const action of ['play', 'mute'] as const) {
+    void test(`a title ${action} before the ${state} event retires the frozen song and wakes only its button`, async (t) => {
+      const { context, audio, frames, leave, unlock, engine } =
+        await playingTitle(t, 'wait');
+      frames.ms += 1200;
+      const hook = context.started[0];
+      context.interrupt(state);
+      const frozen = context.currentTime;
+      assert.equal(engine.device.state, 'running');
+      if (action === 'mute') audio.setMix({ music: false, effects: true });
+      audio.menu.press();
+      if (action === 'play') leave();
+      assert.equal(hook?.stopAt, frozen);
+      assert.deepEqual(hook?.outputs, []);
+      assert.equal(context.started.length, 1);
+      await context.settle();
+      frames.ms += 35;
+      unlock('touchend');
+      await context.settle();
+      assert.deepEqual(
+        context.live().map((voice) => voice.loop),
+        [false],
+      );
+      if (action === 'mute') leave();
+    });
+  }
+
   void test(`a title hidden after the browser reports ${state} returns with one fresh hook`, async (t) => {
     const title = await playingTitle(t, 'wait');
     const { audio, context, life, frames, unlock } = title;
@@ -257,6 +284,23 @@ for (const state of ['interrupted', 'suspended'] as const) {
   });
 }
 
+void test('Play during a long interruption leaves both the old song and the expired press silent on wake', async (t) => {
+  const { context, audio, frames, leave, unlock } = await playingTitle(
+    t,
+    'wait',
+  );
+  frames.ms += 1200;
+  context.interrupt();
+  audio.menu.press();
+  leave();
+  await context.settle();
+  frames.ms += 181;
+  unlock('touchend');
+  await context.settle();
+  assert.equal(context.started.length, 1);
+  assert.deepEqual(context.live(), []);
+});
+
 void test('a title hidden as rendering resumes before statechange gets its full short release', async (t) => {
   const title = await playingTitle(t, 'wait');
   const { context, life, frames } = title;
@@ -273,25 +317,8 @@ void test('a title hidden as rendering resumes before statechange gets its full 
   assert.equal(context.started.length, 2);
 });
 
-async function bubble(t: TestContext) {
-  const room = await soundHall(t);
-  const { engine, context, frames, audio } = room;
-  // At 1.125× the 480 ms recording can outlast two short toggles.
-  await engine.sounds.decode(
-    'hay-bubble',
-    new Uint8Array(0.48 * context.sampleRate),
-    {
-      group: 'fury:effect:hay-bubble',
-      use: 'effect',
-    },
-  );
-  frames.ms += 1000;
-  audio.setMix({ music: false, effects: true });
-  return room;
-}
-
 void test('a short Sound mute releases the previous button before unmute gives one new answer', async (t) => {
-  const { context, frames, audio } = await bubble(t);
+  const { context, frames, audio } = await buttonRoom(t);
   const leave = audio.menu.open(new FakeLifecycle());
   audio.menu.press();
   frames.ms += (4864 * 1000) / context.sampleRate;
@@ -313,7 +340,7 @@ void test('a short Sound mute releases the previous button before unmute gives o
 });
 
 void test('a Sound mute during two waking buttons fades the first and cancels the second before it starts', async (t) => {
-  const { context, engine, frames, audio } = await bubble(t);
+  const { context, engine, frames, audio } = await buttonRoom(t);
   const held = engine.device.suspend();
   context.gesture(() => audio.menu.press());
   frames.ms += 37;

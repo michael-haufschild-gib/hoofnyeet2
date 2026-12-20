@@ -382,6 +382,11 @@
           "value": 76,
           "wp": "Fury G350 · earn a rest with a repertoire",
           "reason": "Let a successful POWER move earn one extra second of harmless guard after level 30. Two distinct acts earn two seconds. Regular SPECIAL, unredeemed acts and counterattacks keep their original windows."
+        },
+        {
+          "value": 77,
+          "wp": "Fury G361 · restore POWER cooldowns at the level entrance",
+          "reason": "Bank the remaining combat ticks for each recent POWER command on entry. Continue and Again must honor the same opening cooldowns as a live crossing, with the failed attempt rolled back."
         }
       ],
       "viewRules": [

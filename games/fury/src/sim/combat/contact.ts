@@ -28,6 +28,7 @@ import {
   STRIKE,
 } from '../tuning';
 import type { Enemy, FuryState } from '../types/types';
+import { FAN_STOP, fanMail } from '../types/footwork';
 
 // From level 20 the queue backs off during mercy, not after it.
 const SHARED_MERCY = 19;
@@ -134,13 +135,17 @@ function payBack(s: FuryState, e: Enemy) {
 // The load is visible before the first tap. A failed parry can delay
 // the blow but must never cost more than taking the same charge head-on.
 function crushes(s: FuryState, e: Enemy) {
+  if (s.stop >= FAN_STOP)
+    return e.hard || e.kind === 'boss' || e.kind === 'shot';
   if (s.stop < 84 || !e.hard) return false;
   return (e.riders ?? 0) >= (s.stop < 96 ? 6 : 5);
 }
 
-function contactDamage(s: FuryState, e: Enemy) {
+/** Health taken if the attack lands now. A packed scene can share one crowd read. */
+export function contactDamage(s: FuryState, e: Enemy, mail = fanMail(s)) {
   const { hearts, maxHearts } = s.pony;
-  if (s.stop < HEAVY_FROM || hearts < maxHearts || hearts <= 2) return 1;
+  if (s.stop < HEAVY_FROM || hearts < maxHearts || hearts <= 2 || mail > 0)
+    return 1;
   if (!overtime(s.route, s.stop) || crushes(s, e)) return 2;
   return 1;
 }
@@ -152,7 +157,8 @@ function hitCover(s: FuryState) {
 
 function hurt(s: FuryState, e: Enemy) {
   const pony = s.pony;
-  pony.hearts -= contactDamage(s, e);
+  const mail = fanMail(s);
+  pony.hearts -= contactDamage(s, e, mail);
   s.tally.hurts += 1;
   pony.mendAt = s.time + mendTime(s);
   const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));
@@ -161,6 +167,7 @@ function hurt(s: FuryState, e: Enemy) {
   breakCombo(s);
   s.events.push({
     type: 'hurt',
+    ...(mail && crushes(s, e) ? { fan: true } : {}),
     uid: e.uid,
     actor: e.actor,
     hearts: pony.hearts,

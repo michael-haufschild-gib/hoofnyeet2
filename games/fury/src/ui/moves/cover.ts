@@ -1,5 +1,6 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
-import { bonusCoverTicks, crowdSpan } from '../../sim/combat/special';
+import { crowdSpan } from '../../sim/types/footwork';
+import { bonusCoverTicks } from '../../sim/combat/special';
 import { FOOTWORK, type FootCode } from '../../sim/footwork';
 import { STEP } from '../../sim/tuning';
 import type { FuryState } from '../../sim/types/types';

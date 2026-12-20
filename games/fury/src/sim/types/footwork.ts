@@ -1,3 +1,4 @@
+import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import { STEP } from '../tuning';
 
 /** Stable family identifiers for the printed command catalogue. */
@@ -45,6 +46,47 @@ export const COMMAND_REST_TICKS = Math.round(14 / STEP);
 
 /** Prior performances retained in order, including repeats. */
 export const RECENT_COMMANDS = 49;
+
+/** After the hundredth stop, a fan can take the extra blow from a heavy charge. */
+export const FAN_STOP = 100;
+
+/** Paid performances the current audience remembers. At least six of fifty are always fresh. */
+export function crowdSpan(stop: number) {
+  return Math.min(44, Math.max(0, Math.floor((stop - 38) * 0.6)));
+}
+
+/** Intervening receipts before end, excluding the move itself when it already paid. @hot */
+export function encoreGap(
+  recent: readonly FootCode[] | undefined,
+  code: FootCode,
+  end: number,
+) {
+  if (!recent || end <= 0) return RECENT_COMMANDS;
+  const previous = recent.lastIndexOf(code, end - 1);
+  return previous < 0 ? RECENT_COMMANDS : end - previous - 1;
+}
+
+/** How many paid repeats until this crowd stops shielding a full-strength pony. @hot */
+export function fanMail(
+  s: DeepReadonly<{
+    stop: number;
+    pony: { hearts: number; maxHearts: number };
+    tally: { recent?: FootCode[] };
+  }>,
+): number {
+  const { hearts, maxHearts } = s.pony;
+  const recent = s.tally.recent;
+  if (s.stop < FAN_STOP || hearts <= 2 || hearts < maxHearts || !recent)
+    return 0;
+  const span = crowdSpan(s.stop);
+  for (let back = 1; back <= 3; back++) {
+    const end = recent.length - back;
+    if (end < 0) break;
+    const code = recent[end];
+    if (code && encoreGap(recent, code, end) >= span) return 4 - back;
+  }
+  return 0;
+}
 
 /** Remaining active combat ticks for one move, shared by both chord orders. */
 export interface CommandRest {

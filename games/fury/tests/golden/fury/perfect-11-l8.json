@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 80,
+    "rules": 81,
     "hz": 120,
     "options": { "seed": 11 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 80,
-      "from": 79,
-      "reason": "Let a loaded helmet do the same damage whether Buttercup parries it or lets it through. Keep the two-hit minimum, late thresholds and earned POWER protection.",
+      "rules": 81,
+      "from": 80,
+      "reason": "From level 101 let helmets, bosses and boss shots hit a full pony for two. One fresh act among the last three brings a fan to take the extra damage. Keep the two-hit floor, one-second base guard and ordinary routes to victory.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 79,
+        "baselineRules": 80,
         "rows": 72,
         "outside": []
       }

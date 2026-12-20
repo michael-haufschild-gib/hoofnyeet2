@@ -16,7 +16,8 @@ import {
   type PracticeTurn,
 } from '../../src/ui/moves/rehearsal';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
-import { afterglowTicks, crowdSpan } from '../../src/sim/combat/special';
+import { crowdSpan } from '../../src/sim/types/footwork';
+import { afterglowTicks } from '../../src/sim/combat/special';
 import { STEP } from '../../src/sim/tuning';
 import { coverGuide } from '../../src/ui/moves/cover';
 import { practiceStep } from '../../src/ui/moves/rotation';

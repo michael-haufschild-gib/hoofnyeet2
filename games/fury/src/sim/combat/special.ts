@@ -11,6 +11,8 @@ import {
 import type { Enemy, FuryState } from '../types/types';
 import {
   COMMAND_REST_TICKS,
+  crowdSpan,
+  encoreGap,
   type FootCode,
   type FootMark,
 } from '../types/footwork';
@@ -224,11 +226,6 @@ export function refundSpecial(s: FuryState) {
   if (specialReady(s)) s.events.push({ type: 'special', stage: 'ready', id });
 }
 
-/** Paid acts between two performances for the full encore. The last six slots always stay fresh. */
-export function crowdSpan(stop: number) {
-  return Math.min(44, Math.max(0, Math.floor((stop - 38) * 0.6)));
-}
-
 // During a show its first receipt has already entered the list. The paused
 // book prices a new show, so its search starts one slot later.
 function earnedCover(
@@ -242,8 +239,7 @@ function earnedCover(
   if (!span) return base;
   const recent = s.tally.recent;
   const end = (recent?.length ?? 0) - (paid ? 1 : 0);
-  const i = recent && end > 0 ? recent.lastIndexOf(code, end - 1) : -1;
-  const gap = i < 0 ? span : end - i - 1;
+  const gap = encoreGap(recent, code, end);
   const rate = Math.min(1, gap / span);
   // Award tenths of a second so the figure in Moves is exact.
   const tenth = GUARD_TICKS / 10;

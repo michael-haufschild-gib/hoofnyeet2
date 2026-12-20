@@ -260,7 +260,14 @@ export type FuryEvent =
     })
   | { type: 'flip'; uid: number; side: Side; coins?: number }
   | { type: 'blast'; x: number; y: number; r: number }
-  | { type: 'hurt'; uid: number; actor: ActorId; hearts: number; side: Side }
+  | {
+      type: 'hurt';
+      uid: number;
+      actor: ActorId;
+      hearts: number;
+      side: Side;
+      fan?: true;
+    }
   | { type: 'block'; uid: number; side: Side }
   | { type: 'bonk'; uid: number; side: Side; guarded?: 'saved' | 'covered' }
   | { type: 'clang'; uid: number; shell?: true; side?: Side }

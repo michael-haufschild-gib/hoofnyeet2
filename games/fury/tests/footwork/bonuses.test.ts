@@ -4,11 +4,15 @@ import { furySim } from '../../src/sim/def';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { commandShow } from '../../src/sim/types/command';
 import type { FootCode, FootPad } from '../../src/sim/types/footwork';
-import { COMMAND_REST_TICKS } from '../../src/sim/types/footwork';
+import { contactDamage } from '../../src/sim/combat/contact';
+import {
+  COMMAND_REST_TICKS,
+  crowdSpan,
+  fanMail,
+} from '../../src/sim/types/footwork';
 import {
   afterglowTicks,
   bonusCoverTicks,
-  crowdSpan,
   GUARD_TICKS,
 } from '../../src/sim/combat/special';
 import { modsFor } from '../../src/sim/gear/perks';
@@ -217,4 +221,73 @@ void test('a fiftieth act retires only the oldest receipt without rewriting the 
     s.checkpoint.tally.recent,
     FOOTWORK.slice(0, 49).map((m) => m.code),
   );
+});
+
+void test('helmet damage doubles after level one hundred until a fresh POWER earns a fan for three paid moves', () => {
+  for (const [level, repeats, hard, remaining, saved] of [
+    [100, 1, true, 2, false],
+    [101, 0, true, 1, false],
+    [101, 1, true, 2, true],
+    [101, 3, true, 2, true],
+    [101, 4, true, 1, false],
+    [101, 1, false, 2, false],
+  ] as const) {
+    const s = testStage(level);
+    s.tally.recent = Array.from({ length: repeats }, () => 'LLRR.LL' as const);
+    const tin = marchingSheep(s, 0.25, 1);
+    tin.v = 450;
+    tin.size = 1.4;
+    tin.hard = hard;
+    wait(s, 61);
+    const hurt = playButtons(s).find((e) => e.type === 'hurt');
+    assert.equal(hurt?.hearts, remaining);
+    assert.equal(hurt?.uid, tin.uid);
+    assert.equal(hurt?.fan === true, saved);
+  }
+});
+
+void test('an empty finisher leaves the fan seated and each paid repeat uses one of the three places', () => {
+  const s = testStage(110);
+  const code = 'LRRL.RR';
+  enter(s, code);
+  playButtons(s, 'S');
+  wait(s, s.step + COMMAND_REST_TICKS);
+  assert.equal(fanMail(s), 0);
+  for (const left of [3, 2, 1, 0]) {
+    show(s, code);
+    assert.equal(fanMail(s), left);
+    wait(s, s.step + COMMAND_REST_TICKS);
+    assert.equal(fanMail(s), left);
+  }
+  show(s, 'LLRR.LL');
+  assert.equal(fanMail(s), 3);
+});
+
+void test('the current crowd remembers the previous 44 paid moves even at the back of the receipt roll', () => {
+  const s = testStage(125);
+  const code = 'LLRR.LL';
+  const others = FOOTWORK.filter((m) => m.code !== code).map((m) => m.code);
+  for (const gap of [43, 44]) {
+    s.tally.recent = [code, ...others.slice(0, gap), code, code, code];
+    assert.equal(fanMail(s), gap === 44 ? 1 : 0);
+  }
+  s.stop = 99;
+  assert.equal(fanMail(s), 0);
+});
+
+void test('the fan catches the extra punch from a boss or shot and leaves the wound and two-hit floors intact', () => {
+  const s = testStage(101);
+  const e = marchingSheep(s, 3, -1);
+  s.tally.recent = ['LLRR.RR'];
+  for (const kind of ['shot', 'boss'] as const) {
+    e.kind = kind;
+    assert.equal(contactDamage(s, e, 0), 2);
+    assert.equal(contactDamage(s, e), 1);
+  }
+  s.pony.hearts = 2;
+  assert.equal(fanMail(s), 0);
+  assert.equal(contactDamage(s, e), 1);
+  s.pony.maxHearts = 2;
+  assert.equal(fanMail(s), 0);
+  assert.equal(contactDamage(s, e, 0), 1);
 });

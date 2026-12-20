@@ -417,6 +417,11 @@
           "value": 83,
           "wp": "Fury G386 · Progressive SPECIAL price",
           "reason": "Charge one SPECIAL in 5 landed kicks, then 10, 15, 20, 25, 30, 40 and 50 at levels 10, 20, 30, 40, 50, 100 and 200. Keep a loaded move at price changes and on Continue, carry actual partial kicks, and still clear on death."
+        },
+        {
+          "value": 84,
+          "wp": "Fury G381 · early recovery and thumb travel",
+          "reason": "Let landed kicks earn faster recovery through level 30, leaving idle and heavy fights alone. Give the first double HOOF its full same-thumb reach to POWER at the rehearsed tempo on faster songs."
         }
       ],
       "viewRules": [

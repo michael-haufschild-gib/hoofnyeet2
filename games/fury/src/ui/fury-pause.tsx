@@ -1,3 +1,5 @@
+import { LOCAL_POWER } from '../local/power';
+import { PowerToggle } from './local/power';
 import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Host } from '../../../../packages/host/src/index';
@@ -198,6 +200,7 @@ export function FuryPause({
             Back to the violence
           </MenuButton>
           <GuideButtons count={state.muts.length} show={guide} />
+          {LOCAL_POWER && <PowerToggle kit={kit} />}
           <Pockets
             items={items}
             held={state.perks}

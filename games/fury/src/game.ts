@@ -1,3 +1,9 @@
+import {
+  LOCAL_POWER,
+  localPowerGame,
+  type LocalAction,
+  powerFor,
+} from './local/power';
 import { FURY_CATALOG } from './media';
 import { type DeepReadonly, machine } from '../../../packages/core/src/index';
 import {
@@ -64,7 +70,7 @@ export type FuryCommand =
 /** Fury's GameTypes. */
 export interface FuryTypes extends GameTypes {
   readonly state: FuryState;
-  readonly action: FuryAction;
+  readonly action: LocalAction;
   readonly event: FuryEvent;
   readonly options: FuryOptions;
   readonly save: FurySave;
@@ -141,9 +147,10 @@ export function startFury(
     blur: 'play-on',
     flow: FURY_FLOW,
     scene: (ctx) => [
-      new FuryScene(ctx, kit, clock === 'audio', host.platform, (round) =>
-        demolitionBest(run.save.get(), round),
-      ),
+      new FuryScene(ctx, kit, clock === 'audio', host.platform, (round) => {
+        if (LOCAL_POWER) powerFor(kit)?.watch(round);
+        return demolitionBest(run.save.get(), round);
+      }),
     ],
     ui: furyUi,
     command: furyCommand,
@@ -152,7 +159,12 @@ export function startFury(
     resume: () => null,
     outcome: furyOutcome,
   };
-  const run = host.start(game, options);
+  const run = host.start(
+    LOCAL_POWER
+      ? localPowerGame(game, kit, daily, globalThis.location?.hostname ?? '')
+      : game,
+    options,
+  );
   // start disposes the previous run. This one can end before its first scene
   // if the GPU is lost while the host warms its passes.
   const scope = host.render.scope('run');

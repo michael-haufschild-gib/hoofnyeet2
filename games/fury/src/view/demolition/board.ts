@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import { LOCAL_POWER, powerFor } from '../../local/power';
 import { demolitionPads, type PadBox } from '../../controls';
 import {
   DEMOLITION_LIMIT,
@@ -177,6 +178,10 @@ export class ScrapBoard {
     this.call.text = callout(mode, faster);
     const empty = mode === 'timeout' ? 'NO RECORD' : 'SET A BEST';
     this.record.text = saved === null ? empty : 'BEST ' + watch(saved);
+    if (LOCAL_POWER && powerFor(this.round)?.unranked) {
+      this.call.text = callout(mode, false);
+      this.record.text = 'UNSAVED';
+    }
     this.lot.text = LOTS[this.round.target] + (lap ? ' #' + (lap + 1) : '');
     const w = this.width,
       h = this.height;

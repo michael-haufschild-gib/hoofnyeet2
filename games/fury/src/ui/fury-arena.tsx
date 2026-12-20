@@ -1,3 +1,5 @@
+import { LOCAL_POWER, powerFor } from '../local/power';
+import { PowerBadge } from './local/power';
 import { spokenCap, useKeyLayout } from './keyboard/context';
 import { PaperPicture, paperSheets } from './paper/pictures';
 import type { FuryPrints } from '../prints';
@@ -90,7 +92,8 @@ function whole(ui: FuryUi) {
 }
 
 /** The save before its latest banking, and now: a death's record is the score against the one before. */
-function useBanked(run: Run<FuryTypes>) {
+function useBanked(match: FuryMatch, daily: boolean, ui: FuryUi | null) {
+  const { run, kit } = match;
   const [banked, setBanked] = useState(() => ({
     before: run.save.get(),
     now: run.save.get(),
@@ -102,7 +105,12 @@ function useBanked(run: Run<FuryTypes>) {
       ),
     [run],
   );
-  return banked;
+  const sandbox = LOCAL_POWER && powerFor(kit)?.unranked === true;
+  return {
+    now: banked.now,
+    conflict: useSaveConflict(match, daily, sandbox ? undefined : ui?.state),
+    fresh: !sandbox && (ui?.state.tally.score ?? 0) > banked.before.best,
+  };
 }
 
 /** Start both timers together so a late rematch frame cannot delay the full report. */
@@ -276,12 +284,12 @@ function SaveMoved({
 function RunScreens(
   props: ArenaProps & { match: FuryMatch; status: RunStatus | null },
 ) {
-  const { run } = props.match;
+  const { run, kit } = props.match;
   const { status } = props;
   const screen = useSignal(run.screen);
   const ui = useGame(run, whole);
-  const banked = useBanked(run);
-  const conflict = useSaveConflict(props.match, props.daily, ui?.state);
+  const banked = useBanked(props.match, props.daily, ui);
+  const { conflict } = banked;
   const active = conflict ? null : ui;
   const stage = useDeathHeld(screen, active?.state);
   const crossing = useCrossing(props.match, active, props.onQuit);
@@ -310,7 +318,7 @@ function RunScreens(
         stage={stage}
         state={state}
         save={banked.now}
-        fresh={state.tally.score > banked.before.best}
+        fresh={banked.fresh}
         daily={props.daily}
         onAgain={() => props.onAgain(state)}
         onTitle={props.onQuit}
@@ -323,7 +331,7 @@ function RunScreens(
       onClick={() => run.pause()}
       aria-label="Pause"
     >
-      <TitleGlyph name="pause" />
+      {LOCAL_POWER ? <PowerBadge kit={kit} /> : <TitleGlyph name="pause" />}
     </MenuButton>
   );
 }

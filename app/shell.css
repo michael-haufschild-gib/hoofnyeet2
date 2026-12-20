@@ -156,3 +156,76 @@ canvas {
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep this screen independent of the title stylesheet and pictures. */
+.boot-trouble {
+  display: grid;
+  justify-items: center;
+  align-items: safe center;
+  height: 100%;
+  overflow: auto;
+  padding: max(1.2rem, env(safe-area-inset-top))
+    max(1.2rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom))
+    max(1.2rem, env(safe-area-inset-left));
+  text-align: center;
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    #aff7fe 0%,
+    #31c2f5 61%,
+    #1f9fe4
+  );
+}
+.boot-trouble div {
+  width: min(26rem, 100%);
+  padding: clamp(1rem, 5vmin, 2rem);
+  border: 4px solid;
+  border-radius: 24px;
+  background: #fff3cc;
+  box-shadow:
+    inset 0 -7px #ffc869,
+    0 7px #300d32;
+}
+.boot-trouble h1 {
+  font: 400 clamp(1.9rem, 8vmin, 3rem)/0.96 var(--display);
+  text-wrap: balance;
+}
+.boot-trouble p {
+  margin: 0.9rem auto 1.2rem;
+  max-width: 25ch;
+  font:
+    700 1rem/1.32 system-ui,
+    sans-serif;
+  text-wrap: balance;
+}
+.boot-trouble :is(button, a) {
+  display: inline-grid;
+  place-items: center;
+  min-height: 3.3rem;
+  width: min(100%, 13rem);
+  font: 400 1.45rem/1 var(--display);
+  background: #ffe252;
+  border-radius: 17px;
+  border: 3px solid;
+  box-shadow:
+    inset 0 -5px #ffa82e,
+    0 4px #300d32;
+}
+.boot-trouble :is(button, a):active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 -4px #ffa82e,
+    0 1px #300d32;
+}
+
+/* If the entry script itself is missing, the link works without JS. */
+@media (prefers-reduced-motion: no-preference) {
+  .boot-start {
+    animation: wait-for-shell 0s 4s backwards;
+  }
+}
+@keyframes wait-for-shell {
+  from {
+    visibility: hidden;
+  }
+}

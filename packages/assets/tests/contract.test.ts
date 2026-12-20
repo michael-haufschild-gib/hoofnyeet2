@@ -15,6 +15,7 @@ void test('@kiln/assets may lean on core alone, as a page package that sees DOM 
       'decodableCopy',
       'defineCatalog',
       'mediaUrl',
+      'refreshModulePreloads',
       'webMedia',
     ],
   );

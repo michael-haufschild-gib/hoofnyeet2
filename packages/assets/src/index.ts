@@ -23,6 +23,7 @@
  *   the rectangle all its owners share through upload and recovery.
  * - MediaPort: the page under the loader (fetch, picture decode, font
  *   faces); webMedia() is the page's own.
+ * - refreshModulePreloads: recover missing build files on manual reload.
  * - mediaUrl: a public path at this build's version (`?v=` and 12 hex
  *   digits of the file's SHA-256), unchanged outside a build.
  */
@@ -45,3 +46,4 @@ export { AssetLoader, type LoadOptions, type MediaPath } from './loader.ts';
 export type { LoadFailure, LoadOutcome, LoadReport } from './load-report.ts';
 export { type MediaPort, webMedia } from './media.ts';
 export { mediaUrl } from './media-url.ts';
+export { refreshModulePreloads } from './preloads.ts';

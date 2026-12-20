@@ -5,7 +5,26 @@ import { versionMedia } from './tooling/vite/media-version';
 import { wasmAsset } from './tooling/vite/wasm-asset';
 
 export default defineConfig({
-  plugins: [wasmAsset(), versionMedia(), react()],
+  plugins: [
+    wasmAsset(),
+    versionMedia(),
+    react(),
+    {
+      name: 'kiln:reloadable-shell',
+      apply: 'build',
+      // WebKit reuses failed modulepreloads across a manual reload. These
+      // static imports run with the entry anyway. Module tags keep parallel
+      // downloads and let a script-free restart request the lost files again.
+      transformIndexHtml: {
+        order: 'post',
+        handler: (html) =>
+          html.replace(
+            /<link rel="modulepreload" crossorigin href="([^"]+\.js)">/g,
+            '<script type="module" crossorigin src="$1"></script>',
+          ),
+      },
+    },
+  ],
   build: {
     rolldownOptions: {
       output: {

@@ -1,4 +1,8 @@
-import type { Insets, ViewportInfo } from '../../../packages/core/src/index';
+import type {
+  DeviceClass,
+  Insets,
+  ViewportInfo,
+} from '../../../packages/core/src/index';
 import type { FootPad } from './sim/types/footwork';
 
 /** The four live inputs. The reroll and shop choices belong to the perk screen. */
@@ -22,8 +26,12 @@ export interface FuryPadLayout {
   readonly pads: Readonly<Record<FuryButton, PadBox>>;
 }
 
+function scaled(length: number, scale: number) {
+  return scale === 1 ? length : Math.round(length * scale);
+}
+
 /** Each thumb moves straight down to its partner without giving up any of the arena. */
-function stacked(v: ViewportInfo, ui: number, play: number) {
+function stacked(v: ViewportInfo, ui: number, play: number, scale: number) {
   const panel = v.height - play - v.safe.bottom;
   const gap = Math.max(
     2,
@@ -31,52 +39,66 @@ function stacked(v: ViewportInfo, ui: number, play: number) {
   );
   const left = v.safe.left + gap;
   const w = Math.max(2, v.width - left - v.safe.right - gap);
-  const half = (w - gap) / 2;
+  const half = scaled((w - gap) / 2, scale);
+  const right = left + w - half;
   const available = Math.max(2, panel - 3 * gap);
-  const special = Math.min(
+  const lower = Math.min(
     available / 2,
     Math.max(44, Math.round(available * 0.44)),
   );
-  const h = available - special;
-  const y = play + gap;
+  const h = scaled(available - lower, scale);
+  const special = scaled(lower, scale);
+  const y = v.height - v.safe.bottom - 2 * gap - special - h;
+  const size = ui * scale;
   return {
-    L: { x: left, y, w: half, h, ui },
-    R: { x: left + half + gap, y, w: half, h, ui },
-    P: { x: left, y: y + h + gap, w: half, h: special, ui },
-    S: { x: left + half + gap, y: y + h + gap, w: half, h: special, ui },
+    L: { x: left, y, w: half, h, ui: size },
+    R: { x: right, y, w: half, h, ui: size },
+    P: { x: left, y: y + h + gap, w: half, h: special, ui: size },
+    S: { x: right, y: y + h + gap, w: half, h: special, ui: size },
   };
 }
 
 /** Keep each pair within a thumb's reach. Spare width belongs between the pairs. */
-function row(v: ViewportInfo, ui: number) {
+function row(v: ViewportInfo, ui: number, scale: number) {
   const { width, height, safe } = v;
   const gap = Math.round(9 * ui);
   const left = safe.left + gap;
   const right = width - safe.right - gap;
   const span = right - left;
-  const w = Math.max(
-    1,
-    Math.min(Math.round(160 * ui), Math.floor((span - gap * 3) / 4)),
+  const w = scaled(
+    Math.max(
+      1,
+      Math.min(Math.round(160 * ui), Math.floor((span - gap * 3) / 4)),
+    ),
+    scale,
   );
   const room = height - Math.round(height * 0.76) - safe.bottom - gap;
-  const h = Math.round(Math.max(44, Math.min(86 * ui, room - 19 * ui)));
+  const h = scaled(
+    Math.round(Math.max(44, Math.min(86 * ui, room - 19 * ui))),
+    scale,
+  );
+  const size = ui * scale;
   const y = height - h - safe.bottom - gap;
   return {
-    L: { x: left, y, w, h, ui },
-    R: { x: right - w, y, w, h, ui },
-    P: { x: left + w + gap, y, w, h, ui },
-    S: { x: right - w * 2 - gap, y, w, h, ui },
+    L: { x: left, y, w, h, ui: size },
+    R: { x: right - w, y, w, h, ui: size },
+    P: { x: left + w + gap, y, w, h, ui: size },
+    S: { x: right - w * 2 - gap, y, w, h, ui: size },
   };
 }
 
 /** Both the input map and the renderer lay out controls with the same viewport and safe area. */
-export function furyControls(view: ViewportInfo): FuryPadLayout {
+export function furyControls(
+  view: ViewportInfo,
+  device: DeviceClass = 'mobile',
+): FuryPadLayout {
   const { width, height, safe } = view;
   // Keep exact 20:23 ties in one row, as in the touch guide.
   const portrait = height * 20 > width * 23;
   const play = portrait ? Math.round(height * 0.7) : height;
   const ui = Math.min(1.7, Math.max(0.8, Math.min(width, play) / 420));
-  const pads = portrait ? stacked(view, ui, play) : row(view, ui);
+  const scale = device === 'desktop' ? 0.9 : 1;
+  const pads = portrait ? stacked(view, ui, play, scale) : row(view, ui, scale);
   return { safe, portrait, play, ui, pads };
 }
 

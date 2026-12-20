@@ -1,4 +1,7 @@
-import type { ViewportInfo } from '../../../packages/core/src/index';
+import type {
+  DeviceClass,
+  ViewportInfo,
+} from '../../../packages/core/src/index';
 import type {
   ActionChords,
   ActionMap,
@@ -35,12 +38,12 @@ function half(side: 0 | 1) {
   };
 }
 
-function pad(action: FuryButton): ActionZone<FuryAction> {
+function pad(action: FuryButton, device: DeviceClass): ActionZone<FuryAction> {
   return {
     action: action === 'S' ? 'sDown' : action,
     mousePrimary: true,
     rect(view) {
-      const { x, y, w, h } = furyControls(view).pads[action];
+      const { x, y, w, h } = furyControls(view, device).pads[action];
       return [x, y, w, h];
     },
   };
@@ -69,15 +72,19 @@ export const FURY_INPUT: ActionMap<FuryAction> = {
   },
   pad: { 0: 'sDown', 4: 'L', 5: 'R', 6: 'P' },
   mouse: { 0: 'L', 1: 'sDown', 2: 'R' },
-  zones: [
-    pad('S'),
-    pad('P'),
-    pad('L'),
-    pad('R'),
+  zones: zones('mobile'),
+};
+
+function zones(device: DeviceClass): ActionZone<FuryAction>[] {
+  return [
+    pad('S', device),
+    pad('P', device),
+    pad('L', device),
+    pad('R', device),
     { action: 'L', rect: half(0) },
     { action: 'R', rect: half(1) },
-  ],
-};
+  ];
+}
 
 /**
  * The platform binds zones once and reads their rectangles on contact. Giving the
@@ -85,19 +92,20 @@ export const FURY_INPUT: ActionMap<FuryAction> = {
  */
 export function furyRunInput(
   demolishing: () => boolean,
+  device: DeviceClass = 'mobile',
 ): ActionMap<FuryAction> {
   const boot = (action: 'L' | 'R'): ActionZone<FuryAction> => ({
     action,
     mousePrimary: true,
     rect(view) {
       if (!demolishing()) return [0, 0, 0, 0];
-      const { x, y, w, h } = demolitionPads(furyControls(view))[action];
+      const { x, y, w, h } = demolitionPads(furyControls(view, device))[action];
       return [x, y, w, h];
     },
   });
   return {
     ...FURY_INPUT,
-    zones: [boot('L'), boot('R'), ...(FURY_INPUT.zones ?? [])],
+    zones: [boot('L'), boot('R'), ...zones(device)],
   };
 }
 

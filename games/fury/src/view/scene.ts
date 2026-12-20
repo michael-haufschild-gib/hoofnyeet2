@@ -1,5 +1,6 @@
 import type {
   CapsPort,
+  DeviceClass,
   DeepReadonly,
 } from '../../../../packages/core/src/index';
 import {
@@ -15,6 +16,7 @@ import {
   LabelFont,
   type RenderHost,
 } from '../../../../packages/render/src/index';
+import type { Platform } from '../../../../packages/platform/src/index';
 import { offerVerdict } from './gear/loot';
 import { BeltGravity } from './controls/gravity';
 import { FURY_LETTERS } from './controls/print';
@@ -51,6 +53,7 @@ export class FuryScene implements Presenter<Drawn> {
   private readonly kit: FuryKit;
   private readonly cues: FuryCues;
   private readonly follows: boolean;
+  private readonly device: DeviceClass;
   private readonly motion: CapsPort['motion'];
   private readonly best;
   private readonly gravity: BeltGravity;
@@ -64,16 +67,17 @@ export class FuryScene implements Presenter<Drawn> {
     ctx: ViewContext<RenderHost>,
     kit: FuryKit,
     follows: boolean,
-    motion: CapsPort['motion'],
+    page: Pick<Platform, 'deviceClass' | 'caps'>,
     best?: (round: Readonly<Demolition>) => number | null,
   ) {
     this.render = ctx.render;
     this.kit = kit;
     this.cues = new FuryCues(ctx.cues, kit.audio);
     this.follows = follows;
-    this.motion = motion;
+    this.device = page.deviceClass;
+    this.motion = page.caps.motion;
     this.best = best;
-    this.gravity = new BeltGravity(motion);
+    this.gravity = new BeltGravity(this.motion);
     this.size = ctx.layout.get();
     // Again rebuilds the labels at the same glyph resolution. Keep their
     // pages until the host disposes this presenter and then its run.
@@ -197,7 +201,14 @@ export class FuryScene implements Presenter<Drawn> {
     this.stepped = 0;
     this.kit.audio.music.restart();
     const { art, audio, physics } = this.kit;
-    const kit = { art, audio, physics, cues: this.cues, motion: this.motion };
+    const kit = {
+      art,
+      audio,
+      physics,
+      cues: this.cues,
+      motion: this.motion,
+      device: this.device,
+    };
     this.kit.session = new FurySession(this.render, this.size, kit, s);
   }
 }

@@ -1,6 +1,10 @@
 import { STEP } from '../sim/tuning';
 import type { FuryState, Side } from '../sim/types/types';
-import { ease, type ViewportInfo } from '../../../../packages/core/src/index';
+import {
+  ease,
+  type DeviceClass,
+  type ViewportInfo,
+} from '../../../../packages/core/src/index';
 import { furyControls } from '../controls';
 import { Container, Graphics } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
@@ -51,9 +55,12 @@ export function particleInSight(
 }
 
 /** Fits the playfield: a strip across a landscape screen, the top of a tall one. */
-export function fitLayout(view: ViewportInfo): Layout {
+export function fitLayout(
+  view: ViewportInfo,
+  device: DeviceClass = 'mobile',
+): Layout {
   const { width, height } = view;
-  const controls = furyControls(view);
+  const controls = furyControls(view, device);
   const { play, portrait } = controls;
   const zoom = fightZoom(width, portrait, play);
   const ground = Math.round(
@@ -103,6 +110,7 @@ export type StageHost = Pick<
  * pony at its origin and up as negative y; `screen` is in pixels.
  */
 export class FuryStage {
+  private readonly device: DeviceClass;
   private readonly detach: () => void;
   /** The detonation tears through the set, leaving the actors in front of the hole. */
   readonly scene = new Container({ label: 'paper set' });
@@ -141,7 +149,13 @@ export class FuryStage {
   private clock = 0;
 
   /** Builds the layer tree under `host`'s root, laid out on a `width` × `height` CSS px canvas. */
-  constructor(host: StageHost, view: ViewportInfo, art: FuryArt) {
+  constructor(
+    host: StageHost,
+    view: ViewportInfo,
+    art: FuryArt,
+    device: DeviceClass = 'mobile',
+  ) {
+    this.device = device;
     // The stage survives a canvas replacement. The screen rectangle belongs to the renderer.
     const attach = () => {
       host.renderer.background.color = BACKGROUND;
@@ -156,7 +170,7 @@ export class FuryStage {
     this.paper = host.scope('level').own(new TornSky());
     this.fight.addChild(this.paper.view, this.world, this.shade);
     if (art.ready(SHOE_SHEET)) this.mountShoe(art);
-    this.layout = fitLayout(view);
+    this.layout = fitLayout(view, this.device);
     this.place();
     host.stage.addChild(this.scene, this.fight, this.screen);
     this.detach = host.on('recreated', attach);
@@ -178,7 +192,7 @@ export class FuryStage {
 
   /** Keeps the painted buttons in sync with hit testing after rotation and inset changes. */
   resize(view: ViewportInfo) {
-    this.layout = fitLayout(view);
+    this.layout = fitLayout(view, this.device);
     this.place();
   }
 

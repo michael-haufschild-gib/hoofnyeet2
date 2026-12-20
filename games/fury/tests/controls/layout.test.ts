@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ViewportInfo } from '../../../../packages/core/src/index';
-import { furyControls } from '../../src/controls';
-import { FURY_INPUT } from '../../src/input';
+import { furyControls, demolitionPads } from '../../src/controls';
+import { fitLayout } from '../../src/view/stage';
+import { FURY_INPUT, furyRunInput } from '../../src/input';
 import { fitScoreboard } from '../../src/view/controls/scoreboard';
 
 function screen(
@@ -129,4 +130,56 @@ void test('the scoreboard keeps weapon charge separate from rage, pause and worl
     );
     assert.ok(board.bottom <= controls.play * 0.35);
   }
+});
+
+void test('desktop pads lose ten percent on both axes with matching live and breaker targets, even on narrow windows', () => {
+  let yard = false;
+  const input = furyRunInput(() => yard, 'desktop');
+  for (const view of [
+    screen(1280, 720),
+    screen(1600, 900),
+    screen(800, 600),
+    screen(530, 940),
+    screen(844, 390),
+  ]) {
+    const old = furyControls(view, 'mobile');
+    const stage = fitLayout(view, 'desktop');
+    const { pads } = stage;
+    assert.equal(stage.play, old.play);
+    assert.equal(stage.ui, old.ui);
+    yard = false;
+    for (const key of ['L', 'P', 'S', 'R'] as const) {
+      const { x, y, w, h, ui } = pads[key];
+      assert.equal(w, Math.round(old.pads[key].w * 0.9));
+      assert.equal(h, Math.round(old.pads[key].h * 0.9));
+      assert.equal(ui, old.pads[key].ui * 0.9);
+      const zone = input.zones?.find(
+        (z) =>
+          z.action === (key === 'S' ? 'sDown' : key) && z.rect(view)[2] > 0,
+      );
+      assert.deepEqual(zone?.rect(view), [x, y, w, h]);
+    }
+    assert.equal(pads.L.x, old.pads.L.x);
+    assert.equal(pads.R.x + pads.R.w, old.pads.R.x + old.pads.R.w);
+    assert.equal(pads.S.y + pads.S.h, old.pads.S.y + old.pads.S.h);
+    yard = true;
+    const smash = demolitionPads(stage);
+    for (const k of ['L', 'R'] as const) {
+      const { x, y, w, h } = smash[k];
+      assert.deepEqual(input.zones?.find((z) => z.action === k)?.rect(view), [
+        x,
+        y,
+        w,
+        h,
+      ]);
+    }
+  }
+});
+
+void test('a touch tablet uses the original full size buttons at desktop widths', () => {
+  const { L, R, P, S } = fitLayout(screen(1280, 720), 'mobile').pads;
+  assert.deepEqual(
+    [L.x, L.y, L.w, L.h, P.x, S.x, R.x],
+    [15, 579, 272, 126, 302, 706, 993],
+  );
 });

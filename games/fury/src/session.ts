@@ -1,6 +1,7 @@
 import { venueAt } from './sim/content/venues';
 import {
   type CapsPort,
+  type DeviceClass,
   type Json,
   random,
   type ViewportInfo,
@@ -81,13 +82,14 @@ export class FurySession {
     host: StageHost & CoatPainter,
     size: ViewportInfo,
     kit: Pick<FuryLoads, 'art' | 'audio'> & {
+      readonly device?: DeviceClass;
       readonly motion?: CapsPort['motion'];
       readonly physics: PhysicsLoader;
       readonly cues: FuryCues;
     },
     s: FuryState,
   ) {
-    this.stage = new FuryStage(host, size, kit.art);
+    this.stage = new FuryStage(host, size, kit.art, kit.device);
     // Retry or Quit must also remove a stage that never reached the presenter.
     const cancelCleanup = host
       .scope('level')

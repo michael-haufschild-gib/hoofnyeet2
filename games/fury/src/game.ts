@@ -128,7 +128,10 @@ export function startFury(
     sim: furySim,
     catalog: FURY_CATALOG,
     groups: () => [],
-    input: furyRunInput(() => run.ui.get()?.phase === 'demolition'),
+    input: furyRunInput(
+      () => run.ui.get()?.phase === 'demolition',
+      host.platform.deviceClass,
+    ),
     cues: FURY_CUES,
     save: FURY_SAVE,
     banking: { afterFailure: recoverFurySave },
@@ -137,12 +140,8 @@ export function startFury(
     blur: 'play-on',
     flow: FURY_FLOW,
     scene: (ctx) => [
-      new FuryScene(
-        ctx,
-        kit,
-        clock === 'audio',
-        host.platform.caps.motion,
-        (round) => demolitionBest(run.save.get(), round),
+      new FuryScene(ctx, kit, clock === 'audio', host.platform, (round) =>
+        demolitionBest(run.save.get(), round),
       ),
     ],
     ui: furyUi,

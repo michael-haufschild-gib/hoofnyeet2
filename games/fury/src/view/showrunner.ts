@@ -12,6 +12,7 @@ import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
 import { gibletsAt, overtimeStory } from '../content/ringside';
 import { coinAmount } from '../sim/combat/slay';
+import { survivingBosses } from '../sim/combat/blast';
 import { oppositionLeft } from '../sim/combat/charge';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { SUN_LAP, SUN_NOTICES } from './arena/doom';
@@ -252,6 +253,10 @@ function nuclearVerdict(s: FuryState, ev: Of<'super'>) {
   if (ev.weapon !== 'nuke') return;
   const targets = nuclearOpening(s);
   if (targets === 'both') return 'TWO BIRDS. ONE WAR CRIME.';
+  if (targets === 'aim' && survivingBosses(s) === 2)
+    return ev.side === -1
+      ? 'LEFT NUKED. STILL PISSED.'
+      : 'RIGHT NUKED. STILL PISSED.';
   if (targets === 'aim')
     return ev.side === -1
       ? 'LEFT FRIED. RIGHT SINGED.'

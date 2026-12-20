@@ -96,6 +96,27 @@ function firingStage(t: TestContext, supers: Show['supers'], cues: string[]) {
   return { banner, show };
 }
 
+void test('an early nuke calls out the surviving boss and reserves the fried verdict for a lethal hit', async (t) => {
+  const { show: supers, layout, cues } = await weaponStage(t, 320, 568);
+  for (const [stop, key, verdict] of [
+    [19, 'L', 'LEFT FRIED. RIGHT SINGED.'],
+    [55, 'L', 'LEFT NUKED. STILL PISSED.'],
+    [55, 'R', 'RIGHT NUKED. STILL PISSED.'],
+  ] as const) {
+    const { banner, show } = firingStage(t, supers, cues);
+    const { s } = bossBout(stop);
+    s.meter.weapon = 'nuke';
+    s.meter.armed = true;
+    const shot = playButtons(s, key).find((ev) => ev.type === 'super');
+    if (!shot) assert.fail('no nuke');
+    directShow(show, s, shot);
+    banner.update(s, layout, 1 / 60);
+    const subtitle = posterLines(banner.view.children)[1];
+    assert.equal(subtitle?.text.replaceAll('\n', ' '), verdict);
+    assert.ok(subtitle.width <= layout.sky.right - layout.sky.left + 0.01);
+  }
+});
+
 void test('the woodchipper kills immediately during Assquake and takes the headline only from tick 48', async (t) => {
   const { show: supers, actors, layout, cues } = await weaponStage(t, 320, 568);
   for (const delay of [0, 1, 47, 48]) {

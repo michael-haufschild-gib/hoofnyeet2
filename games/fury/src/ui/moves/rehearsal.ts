@@ -224,16 +224,16 @@ function wrongButton(
   const prefix = 'Box ' + number + ' · ';
   const name = MOVE_CALLS[call.key].name;
   if (played.key === 'S' && tape[call.index + 1]?.held === 'S')
-    return prefix + 'End on SPECIAL alone. Leave POWER up.';
+    return prefix + 'Finish on SPECIAL alone.';
   if (played.held && played.key === call.key)
     return (
       prefix + 'Separate ' + MOVE_CALLS[played.held].name + ' and ' + name + '.'
     );
   if (played.key === call.key && box.first !== call.index)
     return prefix + 'Press ' + MOVE_CALLS[box.key].name + ' together.';
-  return (
-    prefix + name + ' needed. You pressed ' + MOVE_CALLS[played.key].name + '.'
-  );
+  if (number === 1)
+    return prefix + 'You pressed ' + MOVE_CALLS[played.key].name + '.';
+  return prefix + 'Use ' + name + '.';
 }
 
 function correction(
@@ -250,7 +250,7 @@ function correction(
   if (call.kind === 'wrong' && played)
     return wrongButton(round, box, number, played);
   if (call.kind === 'late' && box.first !== call.index)
-    return part + ' too late. Tap both together.';
+    return 'Box ' + number + ' too late. Tap both together.';
   return part + ' too late.';
 }
 
@@ -264,7 +264,7 @@ export function practicePrompt(figure: FootFigure, round: PracticeTurn) {
       ? 'Box ' + (round.slot + 1) + ' · ' + MOVE_CALLS[box.key].name
       : 'Your turn. Start on box 1.';
   }
-  if (round.mode === 'solo') return 'Release SPECIAL.';
+  if (round.mode === 'solo') return 'SPECIAL';
   if (round.call.kind === 'complete') return 'Nailed it!';
   const strip = moveStrip(figure);
   const index = strip.findIndex((box) => round.call.index < box.end);

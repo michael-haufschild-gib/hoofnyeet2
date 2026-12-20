@@ -1,5 +1,4 @@
 import type { PointerEvent } from 'react';
-import { FOOTWORK_BILL } from '../../content/footwork';
 import { KEY_ROWS, mouseLabel } from '../../save/keyboard';
 import { useKeyLayout, useTouchLabels } from '../keyboard/context';
 import {
@@ -8,7 +7,7 @@ import {
   type FootFigure,
   type FootPress,
 } from '../../sim/footwork';
-import { moveReceipt } from './receipt';
+import { drillAdvice, moveReceipt, type drillCue } from './receipt';
 import type { useRehearsal } from './rehearse';
 import {
   MOVE_CALLS,
@@ -20,6 +19,7 @@ import {
 
 type Key = FootPress['key'];
 type Trial = ReturnType<typeof useRehearsal>;
+type Cue = ReturnType<typeof drillCue>;
 
 const LABELS = { L: 'LB / L1', P: 'LT / L2', S: 'A / ✕', R: 'RB / R1' };
 
@@ -34,7 +34,15 @@ function pointer(
   trial.down(event.pointerId, button, event.timeStamp);
 }
 
-function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
+function PracticePad({
+  button,
+  trial,
+  cue,
+}: {
+  button: Key;
+  trial: Trial;
+  cue: Cue;
+}) {
   const { name } = MOVE_CALLS[button];
   const layout = useKeyLayout();
   const touch = useTouchLabels();
@@ -42,6 +50,7 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
     <button
       type="button"
       data-kick={button}
+      data-cue={cue.key.includes(button) || undefined}
       aria-label={name}
       onKeyDown={(event) => {
         if (event.repeat) event.preventDefault();
@@ -57,13 +66,13 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
         trial.up('activate');
       }}
     >
-      <span>{touch ? name : actionSymbol(button, layout) + ' ' + name}</span>
+      <span>{name}</span>
       {!touch && (
         <>
           <small className="fury-pad-only">{LABELS[button]}</small>
           <small className="fury-key-only">
-            {layout[button].map((k) => k.label).join(' · ')}
-            <span> · {mouseLabel(layout.mouse[button])}</span>
+            <span>{layout[button].map((k) => k.label).join(' · ')}</span>
+            <span>{mouseLabel(layout.mouse[button])}</span>
           </small>
         </>
       )}
@@ -72,13 +81,12 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
 }
 
 /** The left thumb takes HOOF and POWER, the right thumb takes SPECIAL and YEET. */
-export function PracticePads({ trial }: { trial: Trial }) {
+export function PracticePads({ trial, cue }: { trial: Trial; cue: Cue }) {
   return (
     <fieldset className="fury-drums" aria-label="Practice pads">
-      <PracticePad button="L" trial={trial} />
-      <PracticePad button="P" trial={trial} />
-      <PracticePad button="S" trial={trial} />
-      <PracticePad button="R" trial={trial} />
+      {KEY_ROWS.map((button) => (
+        <PracticePad key={button} button={button} trial={trial} cue={cue} />
+      ))}
     </fieldset>
   );
 }
@@ -125,34 +133,57 @@ function mark(round: PracticeTurn, first: number, end: number) {
   return kind === 'next' ? 'next' : 'miss';
 }
 
-function pairMark(actual: string, touch: boolean) {
-  const paired = touch ? actual.includes('\n') : actual.length > 1;
-  return paired ? '' : undefined;
+function Direction({
+  round,
+  text,
+  cue,
+}: {
+  round: PracticeTurn;
+  text: string;
+  cue: Cue | undefined;
+}) {
+  const result = round.mode === 'play' ? round.call.kind : round.mode;
+  const silent = result === 'watch' || result === 'next' || result === 'solo';
+  return (
+    <p
+      className="fury-receipt"
+      data-result={result}
+      aria-live={silent ? 'off' : 'polite'}
+      aria-atomic="true"
+    >
+      {cue && <strong>{cue.prompt}</strong>}
+      <span>{text}</span>
+    </p>
+  );
 }
 
-/** Highlight the current box and print each physical press under its target. */
+/** The score stays on its chosen page. The lit box and the playable pads share one instruction. */
 export function CountStrip({
   figure,
   round,
   intro,
+  cue,
 }: {
-  intro: string | undefined;
+  intro?: string | undefined;
   figure: FootFigure;
   round: PracticeTurn;
+  cue?: Cue;
 }) {
   const strip = moveStrip(figure);
   const layout = useKeyLayout();
   const touch = useTouchLabels();
   const labels = touch ? 'touch' : layout;
-  const result = round.mode === 'play' ? round.call.kind : round.mode;
-  const active = result === 'watch' || result === 'next';
-  const receipt = moveReceipt(figure, round, labels, intro, strip);
+  const active = round.mode === 'watch' ? round.slot : cue?.slot;
+  const signs = cue ? 'touch' : labels;
+  const receipt = cue
+    ? drillAdvice(figure, round, labels)
+    : moveReceipt(figure, round, labels, intro, strip);
   return (
     <>
       <ol
         className="fury-steps"
         aria-label="Move sequence"
-        data-thumbs={touch ? Math.ceil(strip.length / 2) : undefined}
+        data-thumbs={touch || cue ? Math.ceil(strip.length / 2) : undefined}
       >
         {strip.map(({ key, first: start, end }, slot) => {
           const actual = pressedSigns(round, start, end, labels);
@@ -161,35 +192,27 @@ export function CountStrip({
               key={slot}
               data-kick={key}
               data-mark={mark(round, start, end)}
-              aria-current={
-                active && round.mode !== 'ready' && round.slot === slot
-                  ? 'step'
-                  : undefined
-              }
+              aria-current={active === slot ? 'step' : undefined}
             >
               <small>{slot + 1}</small>
               <b aria-hidden="true">
                 {MOVE_CALLS[key].pads.map((pad) => (
                   <span key={pad} data-kick={pad}>
-                    {actionSymbol(pad, labels)}
+                    {actionSymbol(pad, signs)}
                   </span>
                 ))}
               </b>
               <span className="fury-sr">{MOVE_CALLS[key].name}</span>
-              <i data-pair={pairMark(actual, touch)}>{actual}</i>
+              {actual && (
+                <span className="fury-sr">
+                  Pressed <i>{actual}</i>
+                </span>
+              )}
             </li>
           );
         })}
       </ol>
-      <p
-        className="fury-receipt"
-        data-result={result}
-        aria-live={active ? 'off' : 'polite'}
-      >
-        {result === 'complete'
-          ? receipt + ' ' + FOOTWORK_BILL[figure.code].payoff
-          : receipt}
-      </p>
+      <Direction round={round} text={receipt} cue={cue} />
     </>
   );
 }

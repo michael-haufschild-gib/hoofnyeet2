@@ -5,14 +5,11 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import type { Platform } from '../../../../../packages/platform/src/index';
 import type { FootFigure, FootPress } from '../../sim/footwork';
 import type { PracticeRoom } from '../../practice';
-import type { practiceStep } from './rotation';
-import { MenuButton } from '../paper/button';
 import { keyboardActions } from '../../input';
 import { useKeyLayout } from '../keyboard/context';
 import {
@@ -26,12 +23,6 @@ import {
 
 type Key = FootPress['key'];
 const ready: PracticeTurn = { mode: 'ready' };
-
-/** The selected routine survives the trip from page to ring and back. */
-export interface MoveLesson {
-  figure: FootFigure;
-  guide: ReturnType<typeof practiceStep>;
-}
 
 type Down = (contact: string | number, key: Key, ms: number) => void;
 
@@ -66,12 +57,11 @@ function inProgress(round: PracticeTurn) {
 
 function useCount(
   frames: Platform['frames'],
-  lesson: MoveLesson,
+  figure: FootFigure,
   round: PracticeTurn,
   latest: Latest,
   change: Change,
 ) {
-  const { figure } = lesson;
   const running = inProgress(round);
   useEffect(() => {
     if (!running) return undefined;
@@ -110,12 +100,11 @@ function soundPress(room: PracticeRoom, key: Key, take: PracticeTurn) {
 
 function useScore(
   room: PracticeRoom | null,
-  lesson: MoveLesson,
+  figure: FootFigure,
   latest: Latest,
   change: Change,
   held: PracticeFingers,
 ): Down {
-  const { figure } = lesson;
   return (contact, key, ms) => {
     if (!room) return;
     const edge = held.down(contact, key, ms);
@@ -136,7 +125,7 @@ function useScore(
 /** Page time advances independently of a paused host. A controller may deliver both shoulders before React paints. */
 export function useRehearsal(
   { frames, lifecycle }: Pick<Platform, 'frames' | 'lifecycle'>,
-  lesson: MoveLesson,
+  figure: FootFigure,
   room: PracticeRoom | null,
 ) {
   const [round, set] = useState<PracticeTurn>(ready);
@@ -146,9 +135,9 @@ export function useRehearsal(
     latest.current = next;
     set(next);
   }, []);
-  useCount(frames, lesson, round, latest, change);
+  useCount(frames, figure, round, latest, change);
   const held = useKeys(lifecycle, latest, change);
-  const down = useScore(room, lesson, latest, change, held);
+  const down = useScore(room, figure, latest, change, held);
   const layout = useKeyLayout(true);
   const keys = useMemo(() => keyboardActions(layout), [layout]);
   const reset = () => {
@@ -175,22 +164,4 @@ export function useRehearsal(
       else held.up(event.code);
     },
   };
-}
-
-/** A real press can take over the demonstration immediately. */
-export function PracticeTools({
-  trial,
-  children,
-}: {
-  trial: ReturnType<typeof useRehearsal>;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="fury-move-tools">
-      <MenuButton className="fury-watch" onClick={trial.demonstrate}>
-        {trial.round.mode === 'watch' ? 'Stop' : 'Watch'}
-      </MenuButton>
-      {children}
-    </div>
-  );
 }

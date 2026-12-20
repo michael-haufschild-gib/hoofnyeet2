@@ -7,7 +7,6 @@ import {
   continueSaved,
   furyState,
   prepare,
-  prepareDoubles,
   runPlaying,
   seekTick,
   storedFury,
@@ -201,11 +200,15 @@ test('a controller mutes locked music deliberately and keeps its focus hints thr
   await expect(pad).toHaveCount(0);
 });
 
-test('a controller enters the rehearsal, retries with a trigger and leaves both menus without firing into a held run', async ({
+test('a controller earns two acts without focus changes and exits with B while a shoulder stays held', async ({
   page,
   context,
 }) => {
-  await prepareDoubles(context);
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 23 };
+  await prepare(context, {
+    save: { run, tutorialDone: true },
+    boot: { seed: 11 },
+  });
   await controller(page);
   await page.goto('/');
   const moves = page.getByRole('button', { name: 'Moves', exact: true });
@@ -216,8 +219,8 @@ test('a controller enters the rehearsal, retries with a trigger and leaves both 
   await sample(page);
   await sample(page, 0);
   const floor = page.getByRole('dialog', { name: 'Practice' });
-  const reset = floor.getByRole('button', { name: 'Reset' });
-  await expect(reset).toBeFocused();
+  const title = floor.getByRole('heading');
+  await expect(title).toBeFocused();
   await expect(floor.locator('.fury-drums .fury-pad-only')).toHaveText([
     'LB / L1',
     'LT / L2',
@@ -230,13 +233,33 @@ test('a controller enters the rehearsal, retries with a trigger and leaves both 
   await sample(page);
   await sample(page, 6);
   await expect(floor.locator('[data-result="wrong"]')).toContainText('POWER');
-  const retry = floor.getByRole('button', { name: 'Retry' });
-  await expect(retry).toBeFocused();
+  await expect(title).toBeFocused();
   await sample(page, 0);
-  await expect(reset).toBeFocused();
+  await expect(floor.locator('[data-result="wrong"]')).toContainText('POWER');
   await sample(page);
+  for (let i = 0; i < 2; i++) {
+    await sample(page, 4);
+    await sample(page, 4);
+    await expect(floor.locator('.fury-steps i')).toHaveText(['←']);
+    await sample(page);
+    await sample(page, 4);
+    await sample(page);
+    await sample(page, 6);
+    // Leave a clear gap between the trigger and the solo SPECIAL.
+    for (let frame = 0; frame < 4; frame++) await sample(page);
+    await sample(page, 0);
+    await expect(floor.locator('[data-result="complete"]')).toContainText(
+      'Nailed it!',
+    );
+    await expect(floor.locator('.fury-practice-window')).toHaveAttribute(
+      'data-playing',
+      'true',
+    );
+    await expect(title).toBeFocused();
+    await sample(page);
+  }
   await sample(page, 4);
-  await expect(floor.locator('.fury-steps i').first()).toHaveText('←');
+  await expect(floor.locator('.fury-steps i')).toHaveText(['←']);
   await sample(page, 4, 1);
   await expect(book.getByRole('button', { name: 'Practice' })).toBeFocused();
   await sample(page, 4);

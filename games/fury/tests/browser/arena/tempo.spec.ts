@@ -14,8 +14,8 @@ function button(root: Locator, name: string) {
 }
 
 async function fits(floor: Locator) {
-  const tools = floor.locator('.fury-move-tools button');
-  await expect(tools).toHaveText(['Watch', 'Reset']);
+  const tools = floor.getByRole('button');
+  await expect(tools).toHaveCount(5);
   for (const tool of await tools.all()) {
     await expect(tool).toBeInViewport({ ratio: 1 });
     const box = await tool.boundingBox();
@@ -67,7 +67,10 @@ async function guacamolar(floor: Locator, gap: number) {
       }
     }
   }, gap);
-  await button(floor, 'Skip').click();
+  await expect(floor.locator('.fury-practice-window')).toHaveAttribute(
+    'data-playing',
+    'true',
+  );
   await expect(floor.locator('[data-result="complete"]')).toBeVisible();
 }
 
@@ -95,17 +98,17 @@ test('paused Practice accepts uneven taps at any soundtrack speed, keeps both th
   await sampleFramePad(page, 0);
   await sampleFramePad(page);
   const floor = page.getByRole('dialog', { name: 'Practice' });
-  const count = floor.locator('.fury-score-key');
-  await expect(count).toContainText('350 ms to next tap');
-  await expect(button(floor, 'Reset')).toBeFocused();
+  const cue = floor.locator('.fury-receipt');
+  await expect(cue).toContainText('350 ms to next tap');
+  const title = floor.getByRole('heading');
+  await expect(title).toBeFocused();
   await sampleFramePad(page, 14);
-  await expect(button(floor, 'Watch')).toBeFocused();
   await sampleFramePad(page);
+  await expect(title).toBeFocused();
   await sampleFramePad(page, 0);
   await sampleFramePad(page);
-  await expect(button(floor, 'Stop')).toBeFocused();
-  await sampleFramePad(page, 0);
-  await sampleFramePad(page);
+  await expect(cue).toContainText('You pressed SPECIAL');
+  await expect(title).toBeFocused();
   for (const size of [
     { width: 320, height: 480 },
     { width: 320, height: 568 },
@@ -114,12 +117,13 @@ test('paused Practice accepts uneven taps at any soundtrack speed, keeps both th
     await page.setViewportSize(size);
     await fits(floor);
   }
-  await button(floor, 'Watch').click();
   await guacamolar(floor, 33);
   await expect(floor).toContainText('Nailed it!');
-  await button(floor, 'Practice again').click();
-  await button(floor, 'HOOF').click();
-  await expect(button(floor, 'Retry')).toBeVisible();
+  await button(floor, 'YEET').click();
+  await expect(cue).toHaveAttribute('data-result', 'next');
+  await button(floor, 'SPECIAL').click();
+  await expect(cue).toHaveAttribute('data-result', 'wrong');
+  await expect(cue).toContainText('Use HOOF.');
   await guacamolar(floor, 10);
   await expect(floor).toContainText('Nailed it!');
   await button(floor, 'Back').click();

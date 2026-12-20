@@ -278,15 +278,15 @@ void test('two pages sharing one document answer only on the focused page and re
   assert.equal(second.dataset.kilnPad, undefined);
 });
 
-void test('the rehearsal controller sees both thumb pairs and solo releases without holding a press through Back or Retry', () => {
+void test('the rehearsal controller takes A as SPECIAL on every rep and B as Back without moving focus or leaking a held trigger', () => {
   const { input } = new FakePlatform();
   const main = new Panel();
   main.add(main.button('Pause', 'fury-pause'));
   const floor = new Panel(main.ownerDocument, 'fury-studio');
   const special = floor.button('SPECIAL', 'S');
-  const watch = floor.button('Watch');
-  const retry = floor.button('Retry', 'fury-retry-move');
-  floor.add(floor.button('Back', 'fury-back'), watch, special);
+  const back = floor.button('Back', 'fury-back');
+  const hoof = floor.button('HOOF', 'L');
+  floor.add(back, hoof, special);
   const hands = new PracticeFingers();
   const kicked: unknown[] = [];
   const actual: string[] = [];
@@ -304,11 +304,11 @@ void test('the rehearsal controller sees both thumb pairs and solo releases with
       } else if (hands.up(contact)) actual.push('lift');
     },
   );
-  watch.focus();
+  back.focus();
   input.samplePad([0], 5);
   input.samplePad([], 10);
   input.samplePad([4, 5], 15);
-  assert.equal(main.ownerDocument.activeElement, special);
+  assert.equal(main.ownerDocument.activeElement, back);
   input.samplePad([], 20);
   input.samplePad([6], 25);
   input.samplePad([6, 5], 30);
@@ -318,6 +318,8 @@ void test('the rehearsal controller sees both thumb pairs and solo releases with
   input.samplePad([0], 50);
   input.samplePad([], 55);
   assert.deepEqual(actual, [
+    'S',
+    'lift',
     'L',
     'LR',
     'P',
@@ -328,22 +330,22 @@ void test('the rehearsal controller sees both thumb pairs and solo releases with
     'S',
     'lift',
   ]);
-  floor.add(retry);
-  retry.focus();
+  hoof.focus();
   input.samplePad([5], 60);
   input.samplePad([], 65);
-  assert.deepEqual(actual.slice(9), ['R']);
-  assert.equal(main.ownerDocument.activeElement, special);
-  retry.focus();
+  assert.deepEqual(actual.slice(11), ['R']);
+  assert.equal(main.ownerDocument.activeElement, hoof);
   input.samplePad([0], 70);
+  assert.deepEqual(actual.slice(12), ['S']);
+  assert.equal(main.ownerDocument.activeElement, hoof);
   input.samplePad([1, 6], 75);
   off();
   main.dialogs.pop();
   main.ownerDocument.activeElement = null;
   input.samplePad([6], 80);
-  assert.deepEqual(floor.clicks, ['Watch', 'Retry', 'Back']);
+  assert.deepEqual(floor.clicks, ['Back']);
   assert.deepEqual(kicked, []);
-  assert.equal(actual.length, 10);
+  assert.equal(actual.length, 13);
   input.samplePad([], 85);
   input.samplePad([6], 90);
   assert.deepEqual(kicked, ['P']);

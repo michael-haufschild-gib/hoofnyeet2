@@ -82,6 +82,16 @@ test('the desktop guide previews a swap, cancels capture, saves two keys and rel
   await expect(book.locator('.fury-steps b')).toHaveText(['Q', 'Q', '␣', 'W']);
   await button(page, 'Practice').click();
   await expect(button(page, 'HOOF')).toBeVisible();
+  await expect(page.locator('.fury-drums .fury-key-only span')).toHaveText([
+    'Q · ←',
+    'Left click',
+    'Space · ↓',
+    'Scroll ↕',
+    'W · ↑',
+    'Middle click',
+    'D · →',
+    'Right click',
+  ]);
   await page.keyboard.press('a');
   await page.keyboard.press('q');
   await expect(page.locator('.fury-studio .fury-steps i').first()).toHaveText(
@@ -241,4 +251,112 @@ test('mouse controls support side buttons, confirm collisions and apply independ
   await scroll(page, 90);
   await seekTick(page, 30);
   expect(await applied(page)).toEqual(['P', 'sDown', 'sUp']);
+});
+
+// Give fast native downs a playable gap. A new take never predates the previous animation.
+async function stampDrill(page: Page) {
+  await page.locator('.fury-studio').evaluate((dialog) => {
+    let when = performance.now();
+    const stamp = (event: Event) => {
+      when = Math.max(
+        performance.now(),
+        when + (event.type === 'wheel' ? 140 : 85),
+      );
+      Object.defineProperty(event, 'timeStamp', { value: when });
+    };
+    for (const type of ['keydown', 'mousedown', 'wheel'])
+      dialog.addEventListener(type, stamp, true);
+  });
+}
+
+test('keys, arrows and the mouse repeat one real drill including both scroll directions and a wheel click', async ({
+  page,
+  context,
+}) => {
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 19 };
+  await prepare(context, {
+    boot: { seed: 11 },
+    save: { tutorialDone: true, run },
+  });
+  await page.goto('/');
+  await button(page, 'Moves').click();
+  await button(page, 'Practice').click();
+  const ring = page.locator('.fury-studio');
+  const title = ring.getByRole('heading');
+  await expect(title).toBeFocused();
+  await stampDrill(page);
+  const won = ring.locator('[data-result="complete"]');
+  const stage = ring.locator('.fury-practice-window');
+  const box = await stage.boundingBox();
+  if (!box) throw new Error('Missing drill stage');
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  for (const keys of [
+    ['a', 'a', 's', 'w'],
+    ['ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowUp'],
+  ]) {
+    for (const key of keys) await page.keyboard.press(key);
+    await expect(won).toContainText('Nailed it!');
+    await expect(stage).toHaveAttribute('data-playing', 'true');
+  }
+  for (const delta of [100, -100]) {
+    await page.mouse.click(x, y);
+    await page.mouse.click(x, y);
+    await expect(button(page, 'POWER')).toHaveAttribute('data-cue', 'true');
+    await scroll(page, delta);
+    await expect(button(page, 'SPECIAL')).toHaveAttribute('data-cue', 'true');
+    await page.mouse.click(x, y, { button: 'middle' });
+    await expect(won).toContainText('Nailed it!');
+    await expect(title).toBeFocused();
+  }
+});
+
+test('a paid opener drilled on pause transfers to the first live level 20 command without spending the saved copter', async ({
+  page,
+}) => {
+  await heldBank(page, 15);
+  const before = await furyState(page);
+  await button(page, 'Pause').click();
+  await button(page, 'Moves').click();
+  await button(page, 'Practice').click();
+  await expect(button(page, 'HOOF')).toHaveAttribute('data-cue', 'true');
+  await stampDrill(page);
+  const presses = [
+    [154, 'a'],
+    [174, 'a'],
+    [216, 's'],
+    [236, 'w'],
+  ] as const;
+  for (const [, key] of presses) await page.keyboard.press(key);
+  // No frames in a held fixture. A non-opener closes the preceding solo.
+  await page.keyboard.press('d');
+  await expect(
+    page.locator('.fury-studio [data-result="complete"]'),
+  ).toContainText('Nailed it!');
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Practice')).toBeFocused();
+  await page.keyboard.press('Escape');
+  expect(await furyState(page)).toEqual(before);
+  await button(page, 'Back to the violence').click();
+  await runPlaying(page);
+  await stampHeldInputs(page);
+  for (const [tick, key] of presses) {
+    await seekTick(page, tick);
+    await page.keyboard.press(key);
+  }
+  await seekTick(page, 241);
+  const after = await furyState(page);
+  expect(after.meter.special?.footwork).toMatchObject({
+    code: 'LLRR.LL',
+    side: -1,
+  });
+  expect(after.tally.drawnSpecial).toBe('copter');
+  expect(await applied(page)).toEqual([
+    'cancel',
+    'L',
+    'L',
+    'P',
+    'sDown',
+    'sUp',
+  ]);
 });

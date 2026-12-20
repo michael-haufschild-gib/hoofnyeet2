@@ -71,11 +71,6 @@
   cursor: pointer;
 }
 
-.fury-moves button[aria-pressed='true'],
-.fury-moves .fury-retry-move {
-  background: #ffb526;
-}
-
 .fury[data-kiln-pad] .fury-moves button:focus,
 .fury-moves button:focus-visible {
   outline: 3px solid #bd1851;

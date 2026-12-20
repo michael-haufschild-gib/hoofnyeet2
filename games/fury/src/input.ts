@@ -207,16 +207,8 @@ function drill(dialog: HTMLDialogElement, pressed: number, held: number) {
   const send = drills.get(dialog);
   if (!send) return false;
   stroke(send, ~held, 'up');
-  const tapped = pressed & playMask;
-  if (!tapped) return false;
-  const action = (tapped & ~CONFIRM) !== 0;
-  const special = dialog.querySelector<HTMLButtonElement>(
-    'button[data-kick="S"]',
-  );
-  if (!special || (!action && dialog.ownerDocument.activeElement !== special))
-    return false;
-  special.focus({ preventScroll: true });
-  stroke(send, tapped, 'down');
+  // In the ring A always means SPECIAL. B has already handled Back.
+  stroke(send, pressed & playMask, 'down');
   return true;
 }
 

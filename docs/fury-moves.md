@@ -6,7 +6,7 @@
 
 **Stay on the keyboard.** On the perk screen, use the arrows or Tab to reach the ticket, perks and bribe. Enter confirms. Escape leaves Practice or Details. Enter on a fresh tray takes the first perk. Pick any numbered card with **1–4**. Bind a number to a kick and the matching shortcut disappears.
 
-**Try Contempt of Hoof first.** Enter **Practice** from the ticket and tap **Watch**. Try **HOOF → HOOF → POWER → SPECIAL**. The court serves a summons by nailing it to a sheep. Once you earn **Bench Press**, start with two YEETs instead. Find both under **Moves** on the title screen or in Pause.
+**Try Contempt of Hoof first.** Open **Practice** from the ticket. Follow the gold outline and tap **HOOF → HOOF → POWER → SPECIAL**. The court serves a summons by nailing it to a sheep. Once you earn **Bench Press**, start with two YEETs instead. Find both under **Moves** on the title screen or in Pause.
 
 **On a phone, read the names on the buttons.** The ticket, Moves and Practice all use red HOOF, teal YEET, blue POWER and gold SPECIAL. Read across each row. Tap the two names in a stacked box together.
 
@@ -26,8 +26,9 @@ The letters in the move list stand for **button names**. The physical **S** key 
 - **Start whenever you like.** Press the buttons in order. You have **350 ms after each press** to hit the next one. A quick tap buys the same full window as a slower one. Leave a longer gap and the attempt ends. Music can help you find a flow. Sound off works exactly the same.
 - **H+Y**, **Y+P** and **S+P** mean two buttons together. Either thumb can go first. The second button must go down within **33 ms**, even if the first has already lifted.
 - **Finish with SPECIAL alone.** A paired SPECIAL + POWER never spends the gold charge. If you miss the sequence, wait for **TAP TO FIRE** before spending the bank.
-- **Watch** shows the order. Try it whenever you like. Once you miss or nail it, press the opening button again to start fresh. That press already counts, even while Buttercup is still showing off.
+- **Watch** in **Moves** shows the order. **Practice** keeps the same move ready. After a miss or a win, tap the first button or pair to start again. That first tap counts even while Buttercup is still showing off. Use **Back** or **Escape** to leave.
 - Live kicks still hit while you play the phrase. You can perform with an empty gold bank. Attacks give cover through the move and for one second after it. Give each move 14 seconds of combat before using it again. From level 146, add one second every six levels, up to 24 seconds at level 200. Switch moves in the meantime. Pause and open **Moves** to check which ones are ready.
+- **Chain two different moves.** Start the next sequence the instant you finish the first. Turn, kick or finish another move while the first one lands. The longer protection wins. A separate SPECIAL tap can still spend a full bank.
 - A command earns points when it hits an enemy or saves Buttercup from a hit. The six best different paid moves count in each round. From level four, a clean finish or paid performance can close safe gaps in the next wave. A fast route can save about five seconds. The immediate payoff is getting to put both thumbs down while the joke lands.
 - **At the boss**, try a different move whenever your thumbs need a break. For a faster time, keep kicking during the act. Buttercup can still send a shot back or catch a second attacker while the joke plays.
 

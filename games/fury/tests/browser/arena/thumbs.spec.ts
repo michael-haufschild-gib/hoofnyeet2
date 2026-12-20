@@ -7,7 +7,7 @@ function pad(sheet: Locator, name: string) {
   return sheet.getByRole('button', { name, exact: true });
 }
 
-async function phoneScore(sheet: Locator) {
+async function phoneScore(sheet: Locator, ready: string) {
   await expect(sheet.locator('.fury-steps li b')).toHaveText([
     'POWER',
     'YEET',
@@ -21,9 +21,7 @@ async function phoneScore(sheet: Locator) {
   ]);
   await expect(sheet).not.toContainText(/arrows|mouse|Left click|↑|↓|→|←/);
   await expect(sheet.locator('kbd:visible')).toHaveCount(0);
-  await expect(sheet.locator('.fury-receipt')).toHaveText(
-    'One box at a time. Tap pairs together.',
-  );
+  await expect(sheet.locator('.fury-receipt')).toContainText(ready);
 }
 
 async function fits(screen: Locator) {
@@ -43,7 +41,7 @@ async function fits(screen: Locator) {
         const nodes = [
           root,
           ...root.querySelectorAll(
-            '.fury-steps b span, .fury-steps i, .fury-receipt',
+            '.fury-steps b span, .fury-drums button, .fury-receipt, .fury-practice-take h2',
           ),
         ];
         return nodes
@@ -74,6 +72,7 @@ test('a touch player reads the same button names on the first unlock ticket and 
   await expect(floor.locator('.fury-steps li b')).toHaveText(words);
   await pad(floor, 'HOOF').tap();
   await expect(floor.locator('.fury-steps i').first()).toHaveText('HOOF');
+  await expect(floor.locator('[aria-current="step"] small')).toHaveText('2');
 });
 
 test('Factory Reset keeps named thumb pairs and tap feedback legible through rotation', async ({
@@ -83,7 +82,7 @@ test('Factory Reset keeps named thumb pairs and tap feedback legible through rot
   const book = page.getByRole('dialog', { name: 'Moves' });
   await pad(book, 'All 50').tap();
   await book.getByRole('button', { name: /Factory Reset/ }).tap();
-  await phoneScore(book);
+  await phoneScore(book, 'One box at a time. Tap pairs together.');
   await fits(book);
   await pad(book, 'Practice').tap();
   const floor = page.getByRole('dialog', { name: 'Practice' });
@@ -93,7 +92,11 @@ test('Factory Reset keeps named thumb pairs and tap feedback legible through rot
     'SPECIAL',
     'YEET',
   ]);
-  await phoneScore(floor);
+  await phoneScore(floor, 'Tap POWER');
+  await expect(floor.locator('.fury-receipt')).toContainText(
+    '350 ms to next tap · Pairs within 33 ms',
+  );
+  await expect(pad(floor, 'POWER')).toHaveAttribute('data-cue', 'true');
   await fits(floor);
   await pad(floor, 'YEET').tap();
   await expect(floor.locator('.fury-steps i').first()).toHaveText('YEET');

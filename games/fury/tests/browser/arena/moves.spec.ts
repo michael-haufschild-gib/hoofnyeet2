@@ -102,9 +102,12 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   const floor = page.getByRole('dialog', { name: 'Practice' });
   await expect(button(floor, 'HOOF')).toBeVisible();
   await expect(page.locator('canvas')).toHaveCount(1);
+  await expect(floor.getByRole('button')).toHaveCount(5);
+  await expect(floor.getByRole('heading')).toBeFocused();
+  await expect(button(floor, 'POWER')).toHaveAttribute('data-cue', 'true');
   for (const size of thumbViewports) {
     await page.setViewportSize(size);
-    await fits(floor, ['HOOF', 'POWER', 'SPECIAL', 'YEET', 'Reset']);
+    await fits(floor, ['HOOF', 'POWER', 'SPECIAL', 'YEET', 'Back']);
     await twoThumbs(floor);
   }
   await page.keyboard.press('d');
@@ -114,6 +117,7 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   await expect(miss).toContainText('You pressed YEET');
   await button(floor, 'POWER').click();
   await expect(floor.locator('.fury-steps i').first()).toHaveText('↓');
+  await expect(button(floor, 'YEET')).toHaveAttribute('data-cue', 'true');
   await page.keyboard.press('Escape');
   await expect(button(book, 'Practice')).toBeFocused();
   await expect(book.getByRole('heading', { level: 2 })).toContainText('50/50');
@@ -143,12 +147,15 @@ test('a paused rehearsal borrows the single canvas, takes mouse and keyboard dow
   const hoof = button(floor, 'HOOF');
   await hoof.click({ button: 'right' });
   await expect(floor.locator('[data-result="wrong"]')).toContainText('YEET');
-  await button(floor, 'Retry').click();
+  await hoof.click();
   await hoof.click({ button: 'middle' });
-  await expect(floor.locator('[data-result="wrong"]')).toContainText('SPECIAL');
-  await button(floor, 'Retry').click();
+  await expect(floor.locator('[data-result="wrong"]')).toContainText(
+    'Box 2 · Use HOOF.',
+  );
+  await expect(floor.locator('[data-mark="miss"] i')).toHaveText('↑');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowUp');
+  await expect(floor.locator('.fury-steps i')).toHaveText(['←', '↑']);
   await expect(page.locator('canvas')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(button(book, 'Practice')).toBeFocused();
@@ -194,7 +201,17 @@ async function playTake(floor: Locator, at = 2) {
   }, stamps);
 }
 
-test('an uneven two-thumb sequence earns one full act, Replay and a fresh practice without spending a save', async ({
+function footprint(floor: Locator) {
+  return floor
+    .locator(
+      '.fury-practice-window, .fury-receipt, .fury-steps, .fury-drums button',
+    )
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().toJSON()),
+    );
+}
+
+test('an uneven two-thumb sequence earns two shows in the same opening without changing pads, focus or save', async ({
   page,
 }) => {
   const entry = await titleBook(page);
@@ -206,72 +223,75 @@ test('an uneven two-thumb sequence earns one full act, Replay and a fresh practi
   await button(book, 'Next move').click();
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
-  await expect(button(floor, 'Reset')).toBeFocused();
-  await button(floor, 'Watch').click();
-  await expect(button(floor, 'Replay')).toHaveCount(0);
-  await playTake(floor);
-  await expect(button(floor, 'Skip')).toBeFocused();
-  await expect(
-    floor.getByRole('group', { name: 'Practice pads' }),
-  ).toBeVisible();
-  const opening = await floor.locator('.fury-practice-window').boundingBox();
-  const rail = await button(floor, 'Skip').boundingBox();
-  if (!opening || !rail) throw new Error('Show missing');
-  expect(opening.y + opening.height).toBeLessThanOrEqual(rail.y);
-  await button(floor, 'Skip').click();
-  await expect(floor.locator('[data-result="complete"]')).toBeVisible();
-  await button(floor, 'Replay').click();
-  await expect(button(floor, 'Skip')).toBeFocused();
+  const title = floor.getByRole('heading');
+  await expect(title).toBeFocused();
+  const start = await footprint(floor);
+  const stage = floor.locator('.fury-practice-window');
+  for (let take = 0; take < 2; take++) {
+    await playTake(floor);
+    await expect(stage).toHaveAttribute('data-playing', 'true');
+    await expect(floor.locator('[data-result="complete"]')).toContainText(
+      'Nailed it!',
+    );
+    await expect(floor.locator('[data-mark="done"]')).toHaveCount(8);
+    await expect(floor.getByRole('button')).toHaveCount(5);
+    await expect(title).toBeFocused();
+    expect(await footprint(floor)).toEqual(start);
+    if (take === 0) {
+      await page.keyboard.press('a');
+      await expect(floor.locator('[aria-current="step"] small')).toHaveText(
+        '2',
+      );
+      await expect(stage).not.toHaveAttribute('data-playing', 'true');
+      await page.keyboard.press('d');
+      await expect(floor.locator('[data-result="wrong"]')).toContainText(
+        'Box 2',
+      );
+      expect(await footprint(floor)).toEqual(start);
+    }
+  }
   await page.keyboard.press('Escape');
-  await button(floor, 'Practice again').click();
-  await expect(floor.locator('[data-result="ready"]')).toBeVisible();
-  await expect(button(floor, 'Replay')).toHaveCount(0);
+  await expect(button(book, 'Practice')).toBeFocused();
+  await expect(book).toContainText('03/50');
   expect(await storedFury(page)).toEqual(save);
 });
 
-test('the six-act practice loop advances one real win at a time on either thumb layout and keeps the selected page on exit', async ({
+test('six contrasting moves stay selected after earning them and return directly to their own page on either thumb layout', async ({
   page,
 }) => {
   const entry = await titleBook(page);
   const save = await storedFury(page);
   await entry.click();
   const book = page.getByRole('dialog', { name: 'Moves' });
-  await expect(book).toContainText('Act 1/6');
-  await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
-  const next = floor.getByRole('button', { name: /^Next / });
-  await button(floor, 'YEET').click();
-  await expect(next).toHaveCount(0);
-  await button(floor, 'Retry').press('Enter');
-  const order = [1, 2, 7, 4, 3, 9];
-  for (const [index, number] of order.entries()) {
+  for (const [index, number] of [1, 2, 7, 4, 3, 9].entries()) {
     await page.setViewportSize(
-      index % 2 ? { width: 568, height: 320 } : { width: 320, height: 568 },
+      index % 2 ? { width: 568, height: 320 } : { width: 320, height: 480 },
     );
-    await expect(button(floor, 'Reset')).toBeFocused();
+    await button(book, 'All 50').click();
+    await book
+      .getByRole('list', { name: 'All moves' })
+      .getByRole('button')
+      .nth(number - 1)
+      .click();
+    await button(book, 'Practice').click();
+    const title = floor.getByRole('heading');
+    const figure = FOOTWORK[number - 1];
+    if (!figure) throw new Error('Missing step');
+    await expect(title).toBeFocused();
     await expect(floor.locator('[data-result="ready"]')).toContainText(
-      'Act ' + (index + 1) + '/6',
-    );
-    await expect(floor.locator('.fury-score-key')).toContainText(
       '350 ms to next tap',
     );
-    await expect(next).toHaveCount(0);
-    await fits(floor, ['HOOF', 'POWER', 'SPECIAL', 'YEET']);
+    await fits(floor, ['Back', 'HOOF', 'POWER', 'SPECIAL', 'YEET']);
     await playTake(floor, number - 1);
-    await button(floor, 'Skip').click();
-    await fits(floor, ['Back', 'Practice again', 'Replay']);
-    const destination = order[index + 1] ?? 1;
-    const figure = FOOTWORK[destination - 1];
-    if (!figure) throw new Error('Missing step');
-    await expect(next).toContainText(FOOTWORK_BILL[figure.code].name);
-    await expect(next).toBeInViewport({ ratio: 1 });
-    await next.click();
+    await expect(floor.locator('[data-result="complete"]')).toBeVisible();
+    await expect(title).toHaveText(FOOTWORK_BILL[figure.code].name);
+    await expect(floor.getByRole('button')).toHaveCount(5);
     await expect(page.locator('canvas')).toHaveCount(1);
+    await button(floor, 'Back').click();
+    await expect(button(book, 'Practice')).toBeFocused();
+    await expect(book).toContainText('0' + number + '/50');
   }
-  await expect(floor.locator('[data-result="ready"]')).toContainText('Act 1/6');
-  await button(floor, 'Back').click();
-  await expect(button(book, 'Practice')).toBeFocused();
-  await expect(book).toContainText('01/50');
   expect(await storedFury(page)).toEqual(save);
 });
 
@@ -322,7 +342,7 @@ test('late pause opens the next fresh move and preserves selected focus, rehears
   await expect(book).toContainText('Rest 6s in battle');
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
-  await expect(button(floor, 'Reset')).toBeFocused();
+  await expect(floor.getByRole('heading')).toBeFocused();
   await button(floor, 'Back').click();
   await expect(button(book, 'Practice')).toBeFocused();
   await expect(book).toContainText('26/50');

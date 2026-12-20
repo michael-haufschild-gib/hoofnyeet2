@@ -19,7 +19,7 @@ import { afterglowTicks } from '../../src/sim/combat/special';
 import { STEP } from '../../src/sim/tuning';
 import { furySim } from '../../src/sim/def';
 import { coverGuide, freshRetryTip } from '../../src/ui/moves/cover';
-import { practiceStep } from '../../src/ui/moves/rotation';
+import { BOOK_HINTS, drillCue } from '../../src/ui/moves/receipt';
 
 function take(figure: FootFigure, delay = 33, step = 130) {
   const hands = new PracticeFingers();
@@ -40,14 +40,11 @@ function take(figure: FootFigure, delay = 33, step = 130) {
   return advancePractice(figure, turn, practiceTick(ms + 50));
 }
 
-void test('the practice set loops from the two doubles through a rest, a pair, lift and repeat and a pair before a rest', () => {
-  let at = 0;
+void test('all six book hints describe the same sequence before and after a successful drill', () => {
   const taught: string[] = [];
   for (const number of [1, 2, 7, 4, 3, 9]) {
-    const figure = FOOTWORK[at] ?? assert.fail('Missing move');
-    const step =
-      practiceStep(figure, FOOTWORK.length) ?? assert.fail('Missing lesson');
-    assert.equal(at + 1, number);
+    const figure = FOOTWORK[number - 1] ?? assert.fail('Missing move');
+    assert.equal(typeof BOOK_HINTS[figure.code], 'string');
     taught.push(
       moveStrip(figure)
         .map(({ key }) => key)
@@ -57,9 +54,8 @@ void test('the practice set loops from the two doubles through a rest, a pair, l
     assert.equal(earnedSide(figure, quick), figure.side);
     assert.equal(practicePrompt(figure, quick), 'Nailed it!');
     assert.equal(earnedSide(figure, take(figure, 0, 200)), figure.side);
-    at = step.next;
+    assert.equal(drillCue(figure, quick).key, figure.notes[0]?.key);
   }
-  assert.equal(at, 0);
   assert.deepEqual(taught, [
     'L L P S',
     'R R P S',
@@ -68,10 +64,7 @@ void test('the practice set loops from the two doubles through a rest, a pair, l
     'L L P R P R SP S',
     'R L P LR P L S',
   ]);
-  assert.equal(
-    FOOTWORK.filter((move) => practiceStep(move, FOOTWORK.length)).length,
-    6,
-  );
+  assert.equal(FOOTWORK.filter((move) => BOOK_HINTS[move.code]).length, 6);
 });
 
 void test('the short path describes both left attacks and the fifth button even if opened from All 50', () => {
@@ -82,9 +75,8 @@ void test('the short path describes both left attacks and the fifth button even 
     ['Up to 3 left', 'Up to 3 left'],
   );
   const egg = FOOTWORK[6] ?? assert.fail('Missing Eggsecution');
-  const guide = practiceStep(egg, FOOTWORK.length);
-  assert.match(guide?.cue ?? '', /POWER on 5.*YEET/);
-  assert.equal(guide?.name, 'Hung Jury');
+  assert.equal(BOOK_HINTS[egg.code], 'POWER on 5. YEET, then SPECIAL.');
+  assert.equal(drillCue(egg, take(egg)).key, 'L');
 });
 
 void test('a pair 100 ms apart keeps the missing partner on the slip until the next take', () => {
@@ -122,7 +114,7 @@ void test('the paused book opens after the last paid act, skipping repeats and r
   );
   assert.equal(guide.rows[49]?.label, 'Ready · usual cover');
   const first = FOOTWORK[0] ?? assert.fail('Missing starter');
-  assert.equal(practiceStep(first, FOOTWORK.length)?.next, 1);
+  assert.equal(drillCue(first, take(first)).key, 'L');
   assert.deepEqual(s, before);
 });
 

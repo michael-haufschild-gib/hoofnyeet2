@@ -70,42 +70,6 @@
   background: var(--paint);
   color: var(--letter, var(--ink));
 }
-.fury-steps i {
-  display: none;
-}
-.fury-studio .fury-steps i {
-  display: grid;
-  place-items: center;
-  font:
-    900 clamp(0.8rem, 3.38vw, 1rem)/1 system-ui,
-    sans-serif;
-  height: 1.34rem;
-}
-.fury-studio .fury-steps i[data-pair] {
-  font-size: clamp(0.65rem, 2.71vw, 1rem);
-}
-@media (max-width: 400px) {
-  .fury-studio .fury-steps i[data-pair] {
-    word-break: break-all;
-    line-height: 1;
-    width: 1em;
-    justify-self: center;
-  }
-}
-.fury-studio [data-mark='done'] i {
-  color: #69f2d6;
-}
-.fury-studio [data-mark='miss'] i {
-  color: #ff9ba0;
-}
-.fury-studio .fury-steps [aria-current]::after {
-  background: #ffcd35;
-}
-.fury-steps [data-mark='next'] {
-  outline: 2px solid var(--cream);
-  z-index: 1;
-}
-
 .fury-steps [aria-current]::after {
   content: '';
   position: absolute;
@@ -113,12 +77,6 @@
   height: 5px;
   background: var(--ink);
   border-radius: 5px;
-}
-
-.fury-steps [data-mark='miss'] {
-  color: white;
-  background: #a8193c;
-  border-color: #e11d4b;
 }
 
 .fury-receipt {
@@ -136,14 +94,6 @@
   min-height: 2.88em;
 }
 
-.fury-receipt[data-result='complete'] {
-  background: #0c6658;
-}
-
-.fury-receipt:is([data-result='wrong'], [data-result='late']) {
-  background: #a8193c;
-}
-
 .fury-drums {
   grid-area: pads;
   min-width: 0;
@@ -153,7 +103,7 @@
   gap: clamp(0.38rem, 1vw, 0.72rem);
   grid-template-columns: repeat(2, minmax(0, 1fr)) clamp(
       0.45rem,
-      8vw,
+      6vw,
       4rem
     ) repeat(2, minmax(0, 1fr));
   grid-template-areas: 'hoof power . special yeet';
@@ -175,38 +125,48 @@
 .fury-drums button {
   display: grid;
   align-content: center;
-  gap: 0.15em;
-  min-height: clamp(4.35rem, 11vh, 6rem);
-  background:
-    linear-gradient(170deg, #ffffff16 32%, transparent 33%), var(--paint);
+  gap: 0.14em;
+  padding: 0 0.12em 0.14em;
   color: var(--letter, var(--ink));
-  font-size: clamp(1.08rem, 3.24vw, 1.55rem);
-  padding-inline: 0.12em;
+  font-size: clamp(1.17rem, min(4.7vw, 4.5vh), 1.82rem);
+  background:
+    linear-gradient(171deg, #ffffff21 36%, transparent 37%), var(--paint);
+  box-shadow:
+    inset 0 -0.2em #42052b3d,
+    inset 0 2px #ffffff60;
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
-
+.fury-drums button[data-cue] {
+  border-color: #fff5b8;
+  outline: 2px solid #ffb720;
+}
+.fury-drums button:active {
+  transform: none;
+  box-shadow: inset 0 0.18em #42052b3d;
+}
 .fury-drums small {
   font:
-    1000 clamp(0.75rem, 2.8vw, 0.85rem)/1.08 Nunito,
+    1000 clamp(0.75rem, 1.3vw, 0.94rem)/1.1 Nunito,
     system-ui,
     sans-serif;
 }
-
-@media (pointer: coarse), (max-width: 680px), (max-height: 485px) {
+.fury-drums .fury-key-only span + span::before {
+  content: ' · ';
+}
+@media (max-width: 720px) {
   .fury-drums small span {
-    display: none;
+    display: block;
+  }
+  .fury-drums .fury-key-only span + span::before {
+    content: none;
   }
 }
-
 @media (orientation: portrait) {
   .fury-drums {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: 'hoof yeet' 'power special';
-  }
-  .fury-drums button {
-    min-height: clamp(3.63rem, 9vh, 5.63rem);
   }
 }
 
@@ -222,17 +182,9 @@
     height: 1.86rem;
     font-size: 0.9rem;
   }
-  .fury-studio .fury-steps i {
-    font-size: 0.9rem;
-    height: 1.05rem;
-  }
   .fury-receipt {
     font-size: 0.85rem;
     min-height: 1.76em;
-  }
-  .fury-drums button {
-    min-height: 3.28rem;
-    font-size: clamp(0.98rem, 3.18vw, 1.16rem);
   }
 }
 
@@ -252,15 +204,6 @@
 }
 .fury-steps[data-thumbs] b [data-kick='S'] {
   font-size: min(clamp(0.56rem, 22cqi, 1.1rem), var(--pair-limit, 1.1rem));
-}
-.fury-studio .fury-steps[data-thumbs] i {
-  width: 100%;
-  white-space: pre;
-  word-break: normal;
-  font: 400 clamp(0.56rem, 18cqi, 0.96rem)/1 var(--display);
-}
-.fury-studio .fury-steps[data-thumbs] i[data-pair] {
-  font-size: min(18cqi, 0.65rem);
 }
 .fury-steps[data-thumbs='4'] {
   --line: 4;
@@ -295,37 +238,10 @@
     font-size: 0.7rem;
     gap: 0;
   }
-  :is(.fury-practice-take:has([data-thumbs]), .fury-performance)
-    .fury-drums
-    button {
-    min-height: 2.95rem;
-  }
-  .fury-studio .fury-steps[data-thumbs] i {
-    height: 1.18rem;
-  }
-  .fury-studio .fury-steps[data-thumbs] i[data-pair] {
-    font-size: min(20cqi, 0.58rem);
-  }
-  .fury-practice-take:has([data-thumbs]) .fury-receipt {
-    min-height: 2.45em;
-    padding-block: 0.13em;
-  }
-  .fury-practice-take:has([data-thumbs]) {
-    gap: 0.22rem;
-    --ring-height: 3.5rem;
-  }
   .fury-drill:has([data-thumbs]) {
     grid-template-rows: auto minmax(4rem, 1fr) auto auto auto;
   }
   .fury-drill:has([data-thumbs]) .fury-shoe-seal {
     width: 2.2em;
-  }
-}
-@media (max-height: 485px) and (min-width: 470px) {
-  .fury-studio .fury-steps[data-thumbs] i {
-    height: 1.2rem;
-  }
-  .fury-studio .fury-steps[data-thumbs] i[data-pair] {
-    font-size: min(18cqi, 0.6rem);
   }
 }

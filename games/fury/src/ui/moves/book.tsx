@@ -11,10 +11,10 @@ import type { FuryKit } from '../../game';
 import { MenuButton } from '../paper/button';
 import { moveTargets } from './rehearsal';
 import { CountStrip, MoveTiming } from './pads';
-import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
+import { useRehearsal } from './rehearse';
 import { PracticeFloor } from './studio';
 import type { coverGuide } from './cover';
-import { practiceStep } from './rotation';
+import { BOOK_HINTS } from './receipt';
 import './book.css';
 import './practice.css';
 import './studio.css';
@@ -140,7 +140,7 @@ interface CardProps extends GuideProps {
   stop: number;
   earned: number;
   host: Host;
-  lesson: MoveLesson;
+  figure: FootFigure;
   at: number;
   onBack: () => void;
   practise: () => void;
@@ -185,11 +185,11 @@ function BookHeading({
 }
 
 function BookCard(props: CardProps) {
-  const { host, cover, lesson, at, onBack, practise, select, earned } = props;
+  const { host, cover, figure, at, onBack, practise, select, earned } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const play = useRef<HTMLButtonElement>(null);
   const [browse, open] = useState(false);
-  const trial = useRehearsal(host.platform, lesson, null);
+  const trial = useRehearsal(host.platform, figure, null);
   const back = browse ? () => open(false) : onBack;
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -234,16 +234,20 @@ function BookCard(props: CardProps) {
             <Headline
               cover={cover}
               at={at}
-              figure={lesson.figure}
+              figure={figure}
               change={earned > 1 ? (by) => choose(at + by) : undefined}
             />
             <MoveTiming />
             <CountStrip
-              figure={lesson.figure}
+              figure={figure}
               round={trial.round}
-              intro={lesson.guide?.invite}
+              intro={BOOK_HINTS[figure.code]}
             />
-            <PracticeTools trial={trial} />
+            <div className="fury-move-tools">
+              <MenuButton className="fury-watch" onClick={trial.demonstrate}>
+                {trial.round.mode === 'watch' ? 'Stop' : 'Watch'}
+              </MenuButton>
+            </div>
             <div className="fury-move-invite">
               <p>
                 <strong>Keeps your SPECIAL.</strong> Reuse after{' '}
@@ -277,10 +281,6 @@ export function FuryMoves({
   useLayoutEffect(() => pictures?.watch(host), [pictures, host]);
   const figure = at < earned ? FOOTWORK[at] : undefined;
   if (!figure) throw new Error('Move missing from the book');
-  const lesson = {
-    figure,
-    guide: practiceStep(figure, earned),
-  };
   if (practice)
     return (
       <PracticeFloor
@@ -289,8 +289,7 @@ export function FuryMoves({
         audio={audio}
         art={art}
         pictures={pictures}
-        select={(to = at) => select(to)}
-        lesson={lesson}
+        figure={figure}
         onBack={rehearsalAt === undefined ? () => enter(false) : onBack}
       />
     );
@@ -303,7 +302,7 @@ export function FuryMoves({
       at={at}
       select={select}
       onBack={onBack}
-      lesson={lesson}
+      figure={figure}
       practise={() => enter(true)}
     />
   );

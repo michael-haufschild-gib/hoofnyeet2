@@ -57,9 +57,11 @@ test('an earned lesson opens from the tray by arrow, rehearses by keyboard and r
   await expect(detail.getByRole('button', { name: 'Practice' })).toBeFocused();
   await page.keyboard.press('Enter');
   const studio = page.locator('dialog.fury-studio');
-  await expect(studio.getByRole('button', { name: 'Reset' })).toBeFocused();
+  await expect(studio.getByRole('heading')).toBeFocused();
   await page.keyboard.press('KeyS');
-  await expect(studio.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await expect(studio.locator('[data-result="wrong"]')).toContainText(
+    'You pressed POWER.',
+  );
   await page.keyboard.press('Escape');
   await expect(detail.getByRole('button', { name: 'Practice' })).toBeFocused();
   await page.keyboard.press('Escape');

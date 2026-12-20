@@ -3,7 +3,12 @@ import test from 'node:test';
 import { FACTORY_KEYS } from '../../src/save/keyboard';
 import { FOOTWORK, type FootPad } from '../../src/sim/footwork';
 import { STEP } from '../../src/sim/tuning';
-import { moveReceipt } from '../../src/ui/moves/receipt';
+import {
+  BOOK_HINTS,
+  drillAdvice,
+  drillCue,
+  moveReceipt,
+} from '../../src/ui/moves/receipt';
 import {
   earnedSide,
   advancePractice,
@@ -12,7 +17,6 @@ import {
   practicePrompt,
   type PracticeTurn,
 } from '../../src/ui/moves/rehearsal';
-import { practiceStep } from '../../src/ui/moves/rotation';
 
 const idle = { mode: 'ready' } as const;
 function move(n: number) {
@@ -104,14 +108,16 @@ void test('a late change from HOOF to POWER gets a lift cue without changing the
   );
 });
 
-void test('the six authored acts, award, Watch and wrong-button verdict keep their existing words', () => {
+void test('the six book hints, award and Watch stay outside the drill and the wrong-button verdict names the actual tap', () => {
   for (const n of [1, 2, 7, 4, 3, 9]) {
     const figure = move(n);
-    const guide = practiceStep(figure, 50) ?? assert.fail('Missing cue');
-    assert.equal(moveReceipt(figure, idle, 'touch', guide.cue), guide.cue);
+    const guide = BOOK_HINTS[figure.code] ?? assert.fail('Missing cue');
+    assert.equal(moveReceipt(figure, idle, 'touch', guide), guide);
     assert.equal(
-      moveReceipt(figure, idle, 'touch', guide.invite),
-      guide.invite,
+      drillAdvice(figure, idle, 'touch'),
+      n === 1 || n === 2 || n === 7
+        ? '350 ms to next tap'
+        : '350 ms to next tap · Pairs within 33 ms',
     );
   }
   const move50 = move(50);
@@ -121,10 +127,9 @@ void test('the six authored acts, award, Watch and wrong-button verdict keep the
     moveReceipt(move50, demo, 'touch'),
     practicePrompt(move50, demo),
   );
-  assert.equal(
-    attempt(50, [[0, 'R']]).text,
-    'Box 1 · POWER needed. You pressed YEET.',
-  );
+  const fail = attempt(50, [[0, 'R']]);
+  assert.equal(fail.text, 'Box 1 · You pressed YEET.');
+  assert.equal(drillCue(move50, fail.round).prompt, 'Start with POWER');
 });
 
 void test('a split pair three frames apart asks for simultaneous taps even if the first pad has lifted', () => {

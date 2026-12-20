@@ -63,26 +63,29 @@ function record(s: FuryState, edge: FootPress) {
     edge.held &&
     previous?.key === edge.held &&
     edge.tick - previous.tick <= CHORD_TICKS;
-  if (joined && edge.key === 'P' && edge.held === 'S') delete s.meter.solo;
+  // Only the immediately preceding SPECIAL can still become half of a pair.
+  const pending = s.meter.solo;
+  if (pending && !pending.sealed) {
+    if (joined && edge.key === 'P' && edge.held === 'S') delete s.meter.solo;
+    else pending.sealed = true;
+  }
   return stampFootwork(tape, edge);
 }
 
 function issue(s: FuryState, button: Button, edge: FootPress) {
   const piece = record(s, edge);
   if (edge.key !== 'S' || edge.held === 'P') return;
-  if (
-    !piece &&
-    s.footwork &&
-    intermediateSpecial(s.footwork, powerHolds(s.footwork, s.step))
-  )
-    return;
+  if (!piece && s.footwork && intermediateSpecial(s.footwork)) return;
   claim(s, button === 'S' ? s.step : s.step + CHORD_TICKS, piece);
 }
 
 function claim(s: FuryState, untilTick: number, piece?: FootFigure) {
   // A kick between two presses on the same tick may have earned the last tooth.
   const previous = s.meter.solo;
-  if (previous && (previous.kind !== 'miss' || previous.untilTick !== s.step))
+  if (
+    previous &&
+    (previous.kind !== 'miss' || previous.untilTick !== untilTick)
+  )
     return;
   s.meter.solo = reserve(s, untilTick, piece);
 }
@@ -94,22 +97,17 @@ export function takeButton(s: FuryState, button: Button) {
     delete s.footwork;
     return;
   }
-  if (button === 'sUp') {
-    if (s.meter.solo) s.meter.solo.untilTick = s.step;
-    return;
-  }
+  // A quick lift cannot rule out a second down in the 33 ms pairing window.
+  if (button === 'sUp') return;
   if (!powerAvailable(s.stop)) {
     // No chord can claim SPECIAL on the original three-button layout.
     if (button === 'sDown' || button === 'S') claim(s, s.step);
     return;
   }
   const tick = s.step;
-  const beat = s.grid.beat;
   const key = pad(button);
   const edge: FootPress =
-    typeof button === 'object'
-      ? { ...button, tick, beat }
-      : { key, tick, beat };
+    typeof button === 'object' ? { ...button, tick } : { key, tick };
   // A split SP needs its setup across the last tick, but a running act
   // cannot contribute even one tap to a new command.
   issue(

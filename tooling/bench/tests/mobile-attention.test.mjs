@@ -120,8 +120,14 @@ void test('an exact ring player is an explicit separate comparison with the same
   assert.throws(() => mobilePerson({ ...runner, sight: 'hidden' }), /sight/);
 });
 
-void test('a runner whose move draws a SWITCH keeps kicking instead of retrying it on every beat', () => {
-  const pilot = createMobilePilot({ ...runner, seed: 11, slip: 0, knows: 2 });
+void test('a runner with a 200 ms reach keeps kicking after both starter moves draw a SWITCH', () => {
+  const pilot = createMobilePilot({
+    ...runner,
+    seed: 11,
+    slip: 0,
+    knows: 2,
+    moveMs: 200,
+  });
   const s = lessonWave(41);
   marchingSheep(s, 20, 1);
   s.meter.resting = FOOTWORK.slice(0, 2).map((x) => ({

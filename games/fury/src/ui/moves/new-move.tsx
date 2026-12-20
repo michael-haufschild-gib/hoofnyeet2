@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Host } from '../../../../../packages/host/src/index';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import type { FuryKit } from '../../game';
-import { TITLE_TRACK, trackBeat } from '../../sim/chart/music';
-import type { FootFigure } from '../../sim/footwork';
+import { PRESS_MS, CHORD_MS, type FootFigure } from '../../sim/footwork';
 import { COMMAND_REST_TICKS } from '../../sim/types/footwork';
 import { STEP } from '../../sim/tuning';
 import { arrowMenu } from '../keyboard/prizes';
@@ -28,13 +27,9 @@ function explanation(figure: FootFigure) {
     return figure.side === -1
       ? 'HOOF twice. POWER, then SPECIAL.'
       : 'YEET twice. POWER, then SPECIAL.';
-  const rest = figure.notes.some((n, i) => n.slot !== i);
-  const paired = figure.notes.some((n) => n.key.length > 1);
-  if (paired && rest) return 'Tap pairs together. Leave dashes empty.';
-  if (paired)
-    return 'Tap stacked buttons together. Lift both before the next tap.';
-  if (rest) return 'Leave each dash empty. Keep the rhythm.';
-  return 'One button per box. Keep the rhythm.';
+  if (figure.notes.some((n) => n.key.length > 1))
+    return 'Stacked pair? Both within ' + CHORD_MS + ' ms.';
+  return 'One button per box. Finish on SPECIAL.';
 }
 
 function LessonPage({
@@ -98,10 +93,10 @@ function LessonPage({
             intro={explanation(figure)}
           />
           <p className="fury-bank-note">
-            Use Practice speed, even on fast songs.
+            Each next press within {PRESS_MS} ms.
           </p>
           <p className="fury-rest-note">
-            Keeps your SPECIAL · Move rests{' '}
+            Keeps your SPECIAL · Reuse after{' '}
             {Math.round(STEP * COMMAND_REST_TICKS)}s
           </p>
         </section>
@@ -118,7 +113,7 @@ function LessonPage({
   );
 }
 
-/** The same half-beat used by title Practice transfers into every fight. */
+/** Open the new move directly in Practice and return to its award. */
 export function NewMove(props: LessonProps) {
   const [mode, setMode] = useState<'fresh' | 'practice' | 'back'>('fresh');
   if (mode === 'practice')
@@ -129,7 +124,6 @@ export function NewMove(props: LessonProps) {
         art={props.kit.art}
         earned={props.page}
         rehearsalAt={props.page - 1}
-        beat={trackBeat(TITLE_TRACK, 1)}
         onBack={() => setMode('back')}
       />
     );

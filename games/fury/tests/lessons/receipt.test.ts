@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FACTORY_KEYS } from '../../src/save/keyboard';
-import { TITLE_TRACK, trackBeat } from '../../src/sim/chart/music';
 import { FOOTWORK, type FootPad } from '../../src/sim/footwork';
 import { STEP } from '../../src/sim/tuning';
 import { moveReceipt } from '../../src/ui/moves/receipt';
 import {
   earnedSide,
-  finishPractice,
+  advancePractice,
   PracticeFingers,
   practicePress,
   practicePrompt,
@@ -16,7 +15,6 @@ import {
 import { practiceStep } from '../../src/ui/moves/rotation';
 
 const idle = { mode: 'ready' } as const;
-const title = trackBeat(TITLE_TRACK, 1);
 function move(n: number) {
   return FOOTWORK[n - 1] ?? assert.fail('Missing printed score');
 }
@@ -29,13 +27,14 @@ function attempt(n: number, taps: readonly Tap[]) {
   let round: PracticeTurn = idle;
   let held: FootPad | undefined;
   for (const [tick, key, hold] of taps) {
-    const stamp = fingers.down(key, key, tick * STEP * 1000, title);
+    const stamp = fingers.down(key, key, tick * STEP * 1000);
     if (!stamp) assert.fail('Held pad');
     round = practicePress(figure, round, stamp);
     if (held) fingers.up(held);
     held = hold ? key : undefined;
-    if (!hold && fingers.up(key)) round = finishPractice(round);
+    if (!hold) fingers.up(key);
   }
+  round = advancePractice(figure, round, (taps.at(-1)?.[0] ?? 0) + 4);
   return {
     round,
     text: moveReceipt(figure, round, 'touch'),
@@ -43,42 +42,48 @@ function attempt(n: number, taps: readonly Tap[]) {
   };
 }
 
-void test('a phone previews the first rest between named taps or pairs in each longer score', () => {
-  const preview = (n: number) => moveReceipt(move(n), idle, 'touch');
-  assert.equal(preview(5), 'POWER on 3. Lift for 4. Pair on 5.');
-  assert.equal(preview(14), 'POWER on 2. Lift for 3. YEET on 4.');
-  assert.equal(preview(30), 'Pair on 1. Lift for 2. YEET on 3.');
-  assert.equal(preview(45), 'Pair on 3. Lift for 4. Pair on 5.');
-  assert.equal(preview(50), 'Pair on 3. Lift for 4. Pair on 5.');
+void test('a phone introduces all fifty recipes as ordered boxes without demanding pauses', () => {
+  for (let n = 1; n <= 50; n++)
+    assert.equal(
+      moveReceipt(move(n), idle, 'touch'),
+      'One box at a time. Tap pairs together.',
+    );
 });
 
 const opening: Tap[] = [
   [0, 'L'],
   [24, 'L'],
-  [56, 'P'],
+  [37, 'P'],
+];
+const finish: Tap[] = [
+  [71, 'L'],
+  [93, 'P'],
+  [101, 'S'],
 ];
 
-void test('a thumb landing one frame early after a late POWER names the empty box and its following pair', () => {
-  const rushed = attempt(5, [...opening, [84, 'P']]);
-  assert.equal(rushed.text, 'Box 5 early. Rest on 4, then tap both.');
-  assert.equal(rushed.side, null);
-  const fixed = attempt(5, [
-    ...opening,
-    [88, 'P', true],
-    [92, 'R'],
-    [120, 'L'],
-    [152, 'P'],
-    [160, 'S'],
-  ]);
-  assert.equal(fixed.side, move(5).side);
-  assert.match(fixed.text, /Nailed it/);
+void test('both orders of a quickly released thumb pair count on the fourth box without waiting', () => {
+  for (const [first, second] of [
+    ['P', 'R'],
+    ['R', 'P'],
+  ] as const) {
+    for (const hold of [true, false]) {
+      const fixed = attempt(5, [
+        ...opening,
+        [51, first, hold],
+        [54, second],
+        ...finish,
+      ]);
+      assert.equal(fixed.side, move(5).side);
+      assert.equal(fixed.text, 'Nailed it!');
+    }
+  }
 });
 
-void test('lifting the first pad before the second names which finger to hold in either order', () => {
-  const left = attempt(5, [...opening, [88, 'P'], [92, 'R']]);
-  const right = attempt(5, [...opening, [88, 'R'], [92, 'P']]);
-  assert.equal(left.text, 'Box 5 · Hold POWER until YEET lands.');
-  assert.equal(right.text, 'Box 5 · Hold YEET until POWER lands.');
+void test('a split pair past 33 ms names the limit even when both downs land within four simulation ticks', () => {
+  const left = attempt(5, [...opening, [51, 'P'], [55, 'R']]);
+  const right = attempt(5, [...opening, [51, 'R'], [55, 'P']]);
+  assert.equal(left.text, 'Box 4 · Press both within 33 ms.');
+  assert.equal(right.text, left.text);
   assert.equal(left.side, null);
   assert.equal(right.side, null);
 });
@@ -86,16 +91,16 @@ void test('lifting the first pad before the second names which finger to hold in
 void test('a late change from HOOF to POWER gets a lift cue without changing the keyboard verdict', () => {
   const late = attempt(5, [
     ...opening,
-    [92, 'P', true],
-    [96, 'R'],
-    [124, 'L'],
-    [156, 'P'],
+    [51, 'P', true],
+    [54, 'R'],
+    [71, 'L'],
+    [96, 'P'],
   ]);
-  assert.equal(late.text, 'Box 7 late. Lift HOOF for POWER.');
+  assert.equal(late.text, 'Box 6 late. Lift HOOF for POWER.');
   assert.equal(late.side, null);
   assert.equal(
     moveReceipt(move(5), late.round, FACTORY_KEYS),
-    'Box 7 · POWER too late.',
+    'Box 6 · POWER too late.',
   );
 });
 
@@ -123,6 +128,6 @@ void test('the six authored acts, award, Watch and wrong-button verdict keep the
 });
 
 void test('a split pair three frames apart asks for simultaneous taps even if the first pad has lifted', () => {
-  const slow = attempt(5, [...opening, [88, 'P'], [100, 'R']]);
-  assert.match(slow.text, /together/);
+  const slow = attempt(5, [...opening, [51, 'P'], [63, 'R']]);
+  assert.equal(slow.text, 'Box 4 · Press both within 33 ms.');
 });

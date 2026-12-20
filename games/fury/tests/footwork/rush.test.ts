@@ -38,7 +38,7 @@ function until(s: FuryState, tick: number) {
 
 function release(s: FuryState, hit = true) {
   for (const [i, key] of (['L', 'R', 'R', 'L', 'P', 'R'] as const).entries()) {
-    until(s, 20 * (i < 4 ? i : i + 1));
+    until(s, Math.round((i * 140) / 6));
     playButtons(s, key);
   }
   until(s, 140);

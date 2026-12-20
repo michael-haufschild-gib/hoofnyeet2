@@ -13,17 +13,17 @@ import { lessonWave, marchingSheep } from '../combat/entrants';
 import { replayFury } from '../support/golden';
 
 const boot: [number, FuryAction][] = [
-  [180, 'L'],
-  [205, 'L'],
-  [230, 'P'],
-  [255, 'R'],
-  [280, 'P'],
-  [305, 'R'],
-  [330, 'sDown'],
-  [338, { key: 'P', held: 'S' }],
-  [340, 'sUp'],
+  [200, 'L'],
+  [223, 'L'],
+  [247, 'P'],
+  [270, 'R'],
+  [294, 'P'],
+  [317, 'R'],
+  [338, 'sDown'],
+  [339, 'sUp'],
+  [342, { key: 'P', held: 'S' }],
   [355, 'sDown'],
-  [359, 'sUp'],
+  [356, 'sUp'],
 ];
 
 function perform(hz: number) {
@@ -63,7 +63,7 @@ function perform(hz: number) {
   return tape;
 }
 
-void test('a stamped Boot of Justice with an S-first overlap replays identically at 30, 60 and 120 Hz', () => {
+void test('a stamped Boot of Justice with a released S-first pair replays identically at 30, 60 and 120 Hz', () => {
   const reference = perform(120);
   assert.deepEqual(perform(30), reference);
   assert.deepEqual(perform(60), reference);
@@ -75,7 +75,7 @@ void test('a cancel stamped on the first resumed tick prevents a paused gold S f
   const clock = new ManualClock(1000);
   const runner = new Runner(furySim, state, { clock, stall: 'play-on' });
   runner.input('sDown', clock.ms + 1);
-  clock.advance(8.25 * STEP);
+  clock.advance(4.25 * STEP);
   runner.frame(() => {});
   assert.equal(state.meter.solo?.kind, 'gold');
   runner.pause('user');

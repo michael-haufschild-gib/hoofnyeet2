@@ -35,7 +35,7 @@ function prepare(code: FootCode, reverse = false, id: SpecialId = 'quake') {
     const held = pads(letters[0] ?? '');
     playButtons(s, held === 'S' ? 'sDown' : held);
     if (!letters[1]) continue;
-    until(s, cue.slot * 20 + 5);
+    until(s, cue.slot * 20 + 4);
     playButtons(s, { key: pads(letters[1]), held });
     if (cue.key === 'SP') playButtons(s, 'sUp');
   }

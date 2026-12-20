@@ -1,6 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { createFury } from '../../../src/sim/sim';
-import { continueToTray, prepare } from '../fury-fixtures';
+import { continueToTray, titleBook } from '../fury-fixtures';
 
 test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
 
@@ -13,21 +12,17 @@ async function phoneScore(sheet: Locator) {
     'POWER',
     'YEET',
     'POWERYEET',
-    '–',
     'HOOFYEET',
-    '–',
     'POWERSPECIAL',
-    '–',
     'POWER',
     'HOOFYEET',
-    '–',
     'POWERSPECIAL',
     'SPECIAL',
   ]);
   await expect(sheet).not.toContainText(/arrows|mouse|Left click|↑|↓|→|←/);
   await expect(sheet.locator('kbd:visible')).toHaveCount(0);
   await expect(sheet.locator('.fury-receipt')).toHaveText(
-    'Pair on 3. Lift for 4. Pair on 5.',
+    'One box at a time. Tap pairs together.',
   );
 }
 
@@ -81,17 +76,10 @@ test('a touch player reads the same button names on the first unlock ticket and 
   await expect(floor.locator('.fury-steps i').first()).toHaveText('HOOF');
 });
 
-test('Factory Reset keeps named thumb pairs, rests and tap feedback legible through rotation', async ({
+test('Factory Reset keeps named thumb pairs and tap feedback legible through rotation', async ({
   page,
-  context,
 }) => {
-  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 196 };
-  await prepare(context, {
-    save: { run, tutorialDone: true },
-    boot: { hold: true },
-  });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Moves', exact: true }).tap();
+  await (await titleBook(page)).tap();
   const book = page.getByRole('dialog', { name: 'Moves' });
   await pad(book, 'All 50').tap();
   await book.getByRole('button', { name: /Factory Reset/ }).tap();

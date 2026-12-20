@@ -267,7 +267,6 @@ export function FuryPause({
           host={host}
           audio={kit.audio}
           art={kit.art}
-          beat={state.grid.beat}
           onBack={back}
         />
       )}

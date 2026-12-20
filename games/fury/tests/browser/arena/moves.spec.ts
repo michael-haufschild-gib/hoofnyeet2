@@ -1,11 +1,10 @@
-import { test, type Locator, type Page } from '@playwright/test';
+import { test, type Locator } from '@playwright/test';
 import {
   FOOTWORK_BILL,
   FOOTWORK_FAMILIES,
 } from '../../../src/content/footwork';
 import { createFury } from '../../../src/sim/sim';
 import { FOOTWORK } from '../../../src/sim/footwork';
-import { TITLE_TRACK, trackBeat } from '../../../src/sim/chart/music';
 import {
   pauseForMoves,
   expect,
@@ -15,6 +14,7 @@ import {
   seekTick,
   storedFury,
   thumbViewports,
+  titleBook,
 } from '../fury-fixtures';
 import { applied } from '../fury-probes';
 
@@ -61,18 +61,6 @@ async function twoThumbs(floor: Locator) {
   }
 }
 
-async function titleBook(page: Page) {
-  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 196 };
-  await prepare(page.context(), {
-    save: { run, tutorialDone: true },
-    boot: { hold: true },
-  });
-  await page.goto('/');
-  const entry = page.getByRole('button', { name: 'Moves', exact: true });
-  await expect(entry).toBeVisible();
-  return entry;
-}
-
 test('the title book groups all fifty payoffs without mounting the ring, then offers four reachable pads on either orientation', async ({
   page,
 }) => {
@@ -81,9 +69,9 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   const book = page.getByRole('dialog', { name: 'Moves' });
   await expect(button(book, 'Practice')).toBeFocused();
   await expect(book).toContainText('Beginner');
-  await expect(book).toContainText('Take this beat into any fight.');
+  await expect(book).toContainText('Each tap gives you 200 ms for the next.');
   await expect(button(book, 'Song')).toHaveCount(0);
-  await expect(book).toContainText('No SPECIAL charge needed.');
+  await expect(book).toContainText('Keeps your SPECIAL.');
   await button(book, 'All 50').click();
   const list = book.getByRole('list', { name: 'All moves' });
   const rows = list.getByRole('button');
@@ -102,13 +90,13 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   await expect(book.locator('li[data-kick="SP"] b span').first()).toBeVisible();
   for (const size of thumbViewports) {
     await page.setViewportSize(size);
-    await fits(book, ['Back', 'All 50', 'Watch', 'Slow', 'Practice']);
+    await fits(book, ['Back', 'All 50', 'Watch', 'Practice']);
   }
   await button(book, 'Watch').click();
   await expect(book.locator('[data-result="watch"]')).toBeVisible();
-  await button(book, 'Slow').click();
-  await expect(book).toContainText('80 BPM');
-  await expect(book).toContainText('Half speed for practice only.');
+  await button(book, 'Stop').click();
+  await expect(book.locator('[data-result="ready"]')).toBeVisible();
+  await expect(book).not.toContainText(/BPM|beat|rhythm/);
   await expect(page.locator('canvas')).toHaveCount(0);
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
@@ -122,10 +110,9 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   await page.keyboard.press('s');
   const miss = floor.locator('[data-result="wrong"]');
   await expect(miss).toContainText('You pressed YEET');
-  await button(floor, 'POWER').click();
+  await button(floor, 'SPECIAL').click();
   await expect(miss).toContainText('You pressed YEET');
-  await button(floor, 'Retry').click();
-  await page.keyboard.press('e');
+  await button(floor, 'POWER').click();
   await expect(floor.locator('.fury-steps i').first()).toHaveText('↓');
   await page.keyboard.press('Escape');
   await expect(button(book, 'Practice')).toBeFocused();
@@ -149,8 +136,8 @@ test('a paused rehearsal borrows the single canvas, takes mouse and keyboard dow
   page.on('request', (request) => requests.push(request.url()));
   await entry.press('Space');
   const book = page.getByRole('dialog', { name: 'Moves' });
-  await expect(book).toContainText('Title · 160 BPM');
-  await expect(book).toContainText('Tap Song for this fight’s beat.');
+  await expect(book).toContainText('Each tap gives you 200 ms for the next.');
+  await expect(book).toContainText('Tap both within 33 ms, either order.');
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
   const hoof = button(floor, 'HOOF');
@@ -181,13 +168,16 @@ async function playTake(floor: Locator, at = 2) {
   if (!piece) throw new Error('Missing two-thumb trick');
   const keys = { L: 'KeyA', R: 'KeyS', P: 'KeyE', S: 'KeyW' };
   const stamps = piece.notes.map((note) => ({
-    at: note.slot * trackBeat(TITLE_TRACK, 1) * 500,
+    at: note.slot * 149 + (note.slot % 2) * 36,
     codes: Object.entries(keys)
       .filter(([key]) => note.key.includes(key))
       .map(([, code]) => code),
   }));
+  // The held fixture draws no frames. A second standalone S confirms the
+  // last solo without doubling as the first button of the next attempt.
+  stamps.push({ at: (stamps.at(-1)?.at ?? 0) + 65, codes: ['KeyW'] });
   await floor.evaluate((dialog, notes) => {
-    const start = performance.now();
+    const start = performance.now() - 2000;
     for (const note of notes) {
       for (const type of ['keydown', 'keyup']) {
         for (const code of note.codes) {
@@ -204,7 +194,7 @@ async function playTake(floor: Locator, at = 2) {
   }, stamps);
 }
 
-test('an exact two-thumb phrase earns one full act, Replay and a fresh practice without spending a save', async ({
+test('an uneven two-thumb sequence earns one full act, Replay and a fresh practice without spending a save', async ({
   page,
 }) => {
   const entry = await titleBook(page);
@@ -221,9 +211,9 @@ test('an exact two-thumb phrase earns one full act, Replay and a fresh practice 
   await expect(button(floor, 'Replay')).toHaveCount(0);
   await playTake(floor);
   await expect(button(floor, 'Skip')).toBeFocused();
-  await expect(floor.getByRole('group', { name: 'Practice pads' })).toHaveCount(
-    0,
-  );
+  await expect(
+    floor.getByRole('group', { name: 'Practice pads' }),
+  ).toBeVisible();
   const opening = await floor.locator('.fury-practice-window').boundingBox();
   const rail = await button(floor, 'Skip').boundingBox();
   if (!opening || !rail) throw new Error('Show missing');
@@ -262,7 +252,9 @@ test('the six-act practice loop advances one real win at a time on either thumb 
     await expect(floor.locator('[data-result="ready"]')).toContainText(
       'Act ' + (index + 1) + '/6',
     );
-    await expect(floor.locator('.fury-score-key')).toContainText('188 ms/box');
+    await expect(floor.locator('.fury-score-key')).toContainText(
+      '200 ms to next tap',
+    );
     await expect(next).toHaveCount(0);
     await fits(floor, ['HOOF', 'POWER', 'SPECIAL', 'YEET']);
     await playTake(floor, number - 1);
@@ -309,7 +301,7 @@ test('late pause opens the next fresh move and preserves selected focus, rehears
   await expect(book.locator('[data-cover="fresh"]')).toContainText('Fresh');
   for (const size of thumbViewports) {
     await page.setViewportSize(size);
-    await fits(book, ['Back', 'All 50', 'Watch', 'Slow', 'Practice']);
+    await fits(book, ['Back', 'All 50', 'Watch', 'Practice']);
     await button(book, 'All 50').click();
     const rows = book
       .getByRole('list', { name: 'All moves' })
@@ -320,7 +312,7 @@ test('late pause opens the next fresh move and preserves selected focus, rehears
     await expect(rows.nth(25)).toContainText('Rest 6s in battle');
     await expect(rows.nth(24)).toContainText('Ready');
     await rows.nth(47).click();
-    await fits(book, ['Back', 'All 50', 'Watch', 'Slow', 'Practice']);
+    await fits(book, ['Back', 'All 50', 'Watch', 'Practice']);
     await button(book, 'All 50').click();
     await expect(rows.nth(47)).toBeFocused();
     await rows.nth(26).click();

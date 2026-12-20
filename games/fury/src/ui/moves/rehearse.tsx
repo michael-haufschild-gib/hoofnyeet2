@@ -11,7 +11,7 @@ import {
 import type { Platform } from '../../../../../packages/platform/src/index';
 import type { FootFigure, FootPress } from '../../sim/footwork';
 import type { PracticeRoom } from '../../practice';
-import type { practiceStep, practiceTempo } from './rotation';
+import type { practiceStep } from './rotation';
 import { MenuButton } from '../paper/button';
 import { keyboardActions } from '../../input';
 import { useKeyLayout } from '../keyboard/context';
@@ -19,8 +19,6 @@ import {
   PracticeFingers,
   practiceTick,
   advancePractice,
-  finishPractice,
-  earnedSide,
   practiceKey,
   practicePress,
   type PracticeTurn,
@@ -29,12 +27,10 @@ import {
 type Key = FootPress['key'];
 const ready: PracticeTurn = { mode: 'ready' };
 
-/** The selected routine and practice speed survive the trip from page to ring and back. */
-export interface MoveLesson extends ReturnType<typeof practiceTempo> {
+/** The selected routine survives the trip from page to ring and back. */
+export interface MoveLesson {
   figure: FootFigure;
   guide: ReturnType<typeof practiceStep>;
-  changeSpeed: () => void;
-  changeSource: () => void;
 }
 
 type Down = (contact: string | number, key: Key, ms: number) => void;
@@ -60,6 +56,14 @@ function keyboard(
 type Change = (next: PracticeTurn) => void;
 type Latest = RefObject<PracticeTurn>;
 
+function inProgress(round: PracticeTurn) {
+  return (
+    round.mode === 'solo' ||
+    round.mode === 'watch' ||
+    (round.mode === 'play' && round.call.kind === 'next')
+  );
+}
+
 function useCount(
   frames: Platform['frames'],
   lesson: MoveLesson,
@@ -67,17 +71,14 @@ function useCount(
   latest: Latest,
   change: Change,
 ) {
-  const { beat, figure } = lesson;
-  const running =
-    round.mode === 'solo' ||
-    round.mode === 'watch' ||
-    (round.mode === 'play' && round.call.kind === 'next');
+  const { figure } = lesson;
+  const running = inProgress(round);
   useEffect(() => {
     if (!running) return undefined;
     return frames.onFrame((ms) =>
-      change(advancePractice(figure, latest.current, practiceTick(ms), beat)),
+      change(advancePractice(figure, latest.current, practiceTick(ms))),
     );
-  }, [beat, figure, frames, running, change, latest]);
+  }, [figure, frames, running, change, latest]);
 }
 
 function useKeys(
@@ -102,6 +103,11 @@ function useKeys(
   return held;
 }
 
+// A solo SPECIAL is still provisional. Only the earned act plays its sound.
+function soundPress(room: PracticeRoom, key: Key, take: PracticeTurn) {
+  if (take.mode === 'play' && take.call.kind !== 'complete') room.press(key);
+}
+
 function useScore(
   room: PracticeRoom | null,
   lesson: MoveLesson,
@@ -109,14 +115,20 @@ function useScore(
   change: Change,
   held: PracticeFingers,
 ): Down {
-  const { figure, beat } = lesson;
+  const { figure } = lesson;
   return (contact, key, ms) => {
     if (!room) return;
-    const edge = held.down(contact, key, ms, beat);
+    const edge = held.down(contact, key, ms);
     if (!edge) return;
     const take = practicePress(figure, latest.current, edge);
     if (take === latest.current) return;
-    if (take.mode !== 'solo' && !earnedSide(figure, take)) room.press(key);
+    if (
+      take.mode === 'play' &&
+      take.call.kind === 'next' &&
+      take.tape.length === 1
+    )
+      held.restart(contact, key, ms);
+    soundPress(room, key, take);
     change(take);
   };
 }
@@ -143,25 +155,13 @@ export function useRehearsal(
     held.clear();
     change(ready);
   };
-  const up = (contact: string | number) => {
-    if (held.up(contact)) change(finishPractice(latest.current));
-  };
   return {
     round,
     down,
     reset,
-    up,
-    slow: lesson.slow,
-    source: lesson.source,
-    fast: lesson.fast,
-    next: lesson.next,
-    song: () => {
-      reset();
-      lesson.changeSource();
-    },
-    speed: () => {
-      reset();
-      lesson.changeSpeed();
+    up: (contact: string | number) => held.up(contact),
+    cancel: (contact: string | number) => {
+      if (held.cancel(contact) && inProgress(latest.current)) change(ready);
     },
     demonstrate: () =>
       change(
@@ -172,16 +172,12 @@ export function useRehearsal(
     onKeyDown: (event: KeyboardEvent) => keyboard(event, down, keys),
     onKeyUp: (event: KeyboardEvent) => {
       if (event.key === 'Meta') reset();
-      else up(event.code);
+      else held.up(event.code);
     },
   };
 }
 
-function countLabel(next: MoveLesson['next']) {
-  return next === 'Three' ? '3 in 2' : next;
-}
-
-/** The example shows the rhythm, never the payoff. A real press can take over immediately. */
+/** A real press can take over the demonstration immediately. */
 export function PracticeTools({
   trial,
   children,
@@ -194,17 +190,6 @@ export function PracticeTools({
       <MenuButton className="fury-watch" onClick={trial.demonstrate}>
         {trial.round.mode === 'watch' ? 'Stop' : 'Watch'}
       </MenuButton>
-      <MenuButton aria-pressed={trial.slow} onClick={trial.speed}>
-        Slow
-      </MenuButton>
-      {trial.source && (
-        <MenuButton
-          aria-pressed={trial.fast ? undefined : trial.source === 'Song'}
-          onClick={trial.song}
-        >
-          {trial.fast ? countLabel(trial.next) : 'Song'}
-        </MenuButton>
-      )}
       {children}
     </div>
   );

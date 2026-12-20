@@ -140,10 +140,10 @@ test('a held SPECIAL can be rebound on Pause and released after Resume without s
   expect(await applied(page)).toEqual(['sDown', 'cancel']);
   expect(specialReady(await furyState(page))).toBe(true);
   await page.keyboard.press('h');
-  await seekTick(page, 168);
+  await seekTick(page, 170);
   expect((await furyState(page)).meter.special).toMatchObject({
     id: 'copter',
-    startTick: 166,
+    startTick: 170,
   });
   expect(await applied(page)).toEqual(['sDown', 'cancel', 'sDown', 'sUp']);
 });

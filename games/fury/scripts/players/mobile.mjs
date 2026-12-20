@@ -77,7 +77,7 @@ function resetEntry(p, s) {
   }
   p.stop = s.stop;
   p.action = mobileStream(p.id, 'motion', s.stop, s.tries);
-  p.beat = mobileStream(p.id, 'score', s.stop, s.tries);
+  p.score = mobileStream(p.id, 'score', s.stop, s.tries);
   p.mistake = mobileStream(p.id, 'errors', s.stop, s.tries);
 }
 
@@ -93,7 +93,7 @@ function beginPhrase(p, s, tick) {
     tick,
     s.beat,
     p.person,
-    p.beat,
+    p.score,
     p.hands.load(),
     p.mistake,
   );
@@ -109,28 +109,19 @@ function beginPhrase(p, s, tick) {
   return true;
 }
 
-function noteDue(p, note, tick) {
-  if (note.at > tick) return false;
-  const a = p.plan;
-  if (!p.person.setlist || a.notes[a.cursor - 1]?.pair) return true;
-  // Count the rest from the box we played, even if that thumb arrived late.
-  if (note.space && tick < a.onset + note.space) return false;
-  // A late P held into the final S can turn two distinct slots into an accidental pair.
-  return p.hands.free();
-}
-
 function playNote(p, tick) {
   const a = p.plan;
   const note = a.notes[a.cursor];
-  if (!noteDue(p, note, tick)) return false;
-  // Delay a stacked beat until both thumbs can play it. Keep the original
-  // human stagger and the next box on its existing count.
-  const partner = p.together && note.pair ? a.notes[a.cursor + 1] : null;
-  if (partner && !p.hands.available(partner.pad)) return false;
-  if (!p.hands.press(note.pad, 'phrase', partner && p.person.pinch))
+  if (note.at > tick) return false;
+  const paired = a.notes[a.cursor - 1]?.pair;
+  if (p.person.setlist && !paired && !p.hands.free()) return false;
+  const next = a.notes[a.cursor + 1];
+  const together = p.together && note.pair;
+  if (together && !p.hands.available(next.pad)) return false;
+  if (!p.hands.press(note.pad, 'phrase', together && p.person.pinch))
     return false;
-  if (!a.notes[a.cursor - 1]?.pair) a.onset = tick;
-  if (partner) partner.at += tick - note.at;
+  // A late thumb moves the next planned press with it. Never cram overdue downs into one frame.
+  if (next) next.at += tick - note.at;
   if (note.error) p.stats.errant++;
   a.cursor++;
   return true;

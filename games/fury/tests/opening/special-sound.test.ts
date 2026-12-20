@@ -28,6 +28,7 @@ import { standsLayout } from '../controls/stand-fixture';
 import { theatre } from '../support/theatre';
 import {
   SPECIAL_STEPS,
+  releaseSpecial,
   chargedWave,
   marchingSheep,
   playButtons,
@@ -84,7 +85,7 @@ function play(p: Desk, id: SpecialId) {
   // Inside the shortest first-tick reach, so each take is paid even if paused immediately.
   marchingSheep(s, -0.1, -1);
   marchingSheep(s, 9, 1);
-  const events = playButtons(s, 'sDown', 'sUp');
+  const events = releaseSpecial(s);
   const i = events.findIndex(
     (ev) => ev.type === 'special' && ev.stage === 'fire',
   );

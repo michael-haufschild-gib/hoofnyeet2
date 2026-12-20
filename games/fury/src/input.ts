@@ -14,13 +14,14 @@ import type {
 import { demolitionPads, furyControls, type FuryButton } from './controls';
 import type { FuryAction } from './sim/def';
 import type { FootPad } from './sim/types/footwork';
-import { CHORD_TICKS } from './sim/footwork';
-import { STEP } from './sim/tuning';
+import { CHORD_MS, PRESS_MS } from './sim/footwork';
 import { FACTORY_KEYS, KEY_ROWS, type KeyLayout } from './save/keyboard';
 
-/** Two distinct overlapping downs count only when one thumb can reach each button. */
+/** A quick lift inside a two-thumb pair is legal. Input time decides both limits. */
 export const FURY_CHORDS: ActionChords<FuryAction> = {
-  gapMs: STEP * CHORD_TICKS * 1000,
+  gapMs: CHORD_MS,
+  roll: true,
+  sequenceMs: PRESS_MS,
   pairs: [
     ['L', 'R', { key: 'R', held: 'L' }],
     ['R', 'L', { key: 'L', held: 'R' }],
@@ -192,7 +193,6 @@ function drill(dialog: HTMLDialogElement, pressed: number, held: number) {
   const tapped = pressed & playMask;
   if (!tapped) return false;
   const action = (tapped & ~CONFIRM) !== 0;
-  if (dialog.querySelector('button.fury-retry-move')) return action;
   const special = dialog.querySelector<HTMLButtonElement>(
     'button[data-kick="S"]',
   );

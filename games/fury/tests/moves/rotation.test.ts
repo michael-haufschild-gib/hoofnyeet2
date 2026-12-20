@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TITLE_TRACK, trackBeat } from '../../src/sim/chart/music';
 import { FOOTWORK, type FootFigure } from '../../src/sim/footwork';
 import {
   advancePractice,
   earnedSide,
-  finishPractice,
   MOVE_CALLS,
   moveStrip,
   moveTargets,
@@ -23,22 +21,23 @@ import { furySim } from '../../src/sim/def';
 import { coverGuide, freshRetryTip } from '../../src/ui/moves/cover';
 import { practiceStep } from '../../src/ui/moves/rotation';
 
-function take(figure: FootFigure, delay = 1, slow = false) {
+function take(figure: FootFigure, delay = 33, step = 130) {
   const hands = new PracticeFingers();
-  const beat = trackBeat(TITLE_TRACK, 1) * (slow ? 2 : 1);
   let turn: PracticeTurn = { mode: 'ready' };
+  let ms = 0;
   for (const { key, slot } of figure.notes) {
     const pads = [...MOVE_CALLS[key].pads].reverse();
-    const frame = Math.round(slot * beat * 15);
     for (const [part, pad] of pads.entries()) {
-      const ms = (frame + part * delay) * (1000 / 30);
-      turn = advancePractice(figure, turn, practiceTick(ms), beat);
-      const edge = hands.down(pad, pad, ms, beat) ?? assert.fail('Held pad');
+      ms = slot * step + part * delay;
+      turn = advancePractice(figure, turn, practiceTick(ms));
+      if (turn.mode === 'play' && turn.call.kind === 'late') return turn;
+      const edge = hands.down(pad, pad, ms) ?? assert.fail('Held pad');
       turn = practicePress(figure, turn, edge);
+      hands.up(pad);
+      if (turn.mode === 'play' && turn.call.kind !== 'next') return turn;
     }
-    for (const pad of pads) if (hands.up(pad)) turn = finishPractice(turn);
   }
-  return turn;
+  return advancePractice(figure, turn, practiceTick(ms + 50));
 }
 
 void test('the practice set loops from the two doubles through a rest, a pair, lift and repeat and a pair before a rest', () => {
@@ -56,21 +55,18 @@ void test('the practice set loops from the two doubles through a rest, a pair, l
     );
     const quick = take(figure);
     assert.equal(earnedSide(figure, quick), figure.side);
-    assert.equal(
-      practicePrompt(figure, quick),
-      'Nailed it! Same rhythm, any song.',
-    );
-    assert.equal(earnedSide(figure, take(figure, 1, true)), figure.side);
+    assert.equal(practicePrompt(figure, quick), 'Nailed it!');
+    assert.equal(earnedSide(figure, take(figure, 0, 200)), figure.side);
     at = step.next;
   }
   assert.equal(at, 0);
   assert.deepEqual(taught, [
     'L L P S',
     'R R P S',
-    'L R R L - P R S',
-    'L L P R - LR P S',
+    'L R R L P R S',
+    'L L P R LR P S',
     'L L P R P R SP S',
-    'R L P LR - P L S',
+    'R L P LR P L S',
   ]);
   assert.equal(
     FOOTWORK.filter((move) => practiceStep(move, FOOTWORK.length)).length,
@@ -78,7 +74,7 @@ void test('the practice set loops from the two doubles through a rest, a pair, l
   );
 });
 
-void test('the short path describes both left attacks and the rest on box five even if opened from All 50', () => {
+void test('the short path describes both left attacks and the fifth button even if opened from All 50', () => {
   const [first, second] = FOOTWORK;
   if (!first || !second) assert.fail('Missing starters');
   assert.deepEqual(
@@ -87,14 +83,14 @@ void test('the short path describes both left attacks and the rest on box five e
   );
   const egg = FOOTWORK[6] ?? assert.fail('Missing Eggsecution');
   const guide = practiceStep(egg, FOOTWORK.length);
-  assert.match(guide?.cue ?? '', /Rest on 5.*POWER on 6/);
+  assert.match(guide?.cue ?? '', /POWER on 5.*YEET/);
   assert.equal(guide?.name, 'Hung Jury');
 });
 
-void test('a 30 Hz pair separated by three draws keeps the missing partner on the slip until the next take', () => {
+void test('a pair 100 ms apart keeps the missing partner on the slip until the next take', () => {
   for (const number of [4, 3, 9]) {
     const figure = FOOTWORK[number - 1] ?? assert.fail('Missing move');
-    const miss = take(figure, 3);
+    const miss = take(figure, 100);
     assert.equal(earnedSide(figure, miss), null);
     assert.match(practicePrompt(figure, miss), /too late.*together/);
     assert.equal(earnedSide(figure, take(figure)), figure.side);

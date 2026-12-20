@@ -106,23 +106,15 @@
   font-weight: 900;
   line-height: 1.1;
 }
-.fury-gag-tally {
-  grid-area: tools;
-  align-self: center;
-  font-size: clamp(1rem, 3.8vw, 1.32rem);
-  font-weight: 900;
-  line-height: 1.12;
-  text-wrap: balance;
-}
 .fury-revisit {
-  grid-area: pads;
+  grid-area: tools;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.58rem;
 }
 .fury-revisit button {
-  min-height: 3.45rem;
-  font-size: clamp(1.06rem, 4.35vw, 1.5rem);
+  min-height: 45px;
+  font-size: clamp(1rem, 3.85vw, 1.26rem);
 }
 .fury-revisit button:first-child {
   background: #ffbe1e;
@@ -133,7 +125,7 @@
 }
 .fury-revisit:has(.fury-next-act) button {
   padding-inline: 0.14em;
-  font-size: clamp(1rem, 3.85vw, 1.42rem);
+  overflow-wrap: anywhere;
 }
 .fury-revisit .fury-next-act {
   background: #5bdfd4;
@@ -145,8 +137,13 @@
 }
 
 .fury-performance {
-  grid-template-areas: 'window' 'rail';
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: 'window' 'rail' 'pads';
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: clamp(0.36rem, 1.41vh, 0.82rem);
+}
+.fury-performance :is(.fury-drums, footer) {
+  width: min(100%, 58rem - 2 * var(--sides));
+  justify-self: center;
 }
 .fury-performance footer {
   grid-area: rail;
@@ -159,6 +156,12 @@
 .fury-performance h2 {
   font-size: clamp(1.25rem, 4.5vw, 1.8rem);
   text-align: left;
+}
+
+@media (max-height: 545px) {
+  .fury-practice-take:has(.fury-revisit) {
+    --ring-height: 1.5rem;
+  }
 }
 
 @media (min-width: 390px) and (max-height: 485px) {
@@ -183,8 +186,11 @@
     font-size: 0.88rem;
     border-width: 2px;
   }
-  .fury-gag-tally {
-    font-size: 0.85rem;
+  .fury-revisit button {
+    font-size: 0.87rem;
+  }
+  .fury-performance {
+    gap: 0.2rem;
   }
   .fury-score-key {
     font-size: 0.78rem;

@@ -69,7 +69,7 @@ void test('a sold-out verdict quotes the next fight’s Fresh opener through tra
     [207, 'sDown'],
     [210, { key: 'P', held: 'S' }],
     [214, 'sUp'],
-    [230, 'sDown'],
+    [233, 'sDown'],
     [237, 'sUp'],
   ] as const) {
     waitForSlot(s, start + tick - 1);

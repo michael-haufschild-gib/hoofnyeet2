@@ -10,7 +10,6 @@ import {
   PracticeFingers,
   advancePractice,
   earnedSide,
-  finishPractice,
   practicePress,
   practiceTick,
   type PracticeTurn,
@@ -18,72 +17,111 @@ import {
 
 const figure = FOOTWORK[0] ?? assert.fail('Missing starter');
 
-function ending(hz: number, gapMs: number, offsetMs = 0, epochMs = 0) {
+interface Timing {
+  readonly gapMs?: number;
+  readonly releaseFirst?: boolean;
+  readonly offsetMs?: number;
+  readonly epochMs?: number;
+  readonly openingMs?: number;
+}
+
+function ending(
+  hz: number,
+  { gapMs, releaseFirst, offsetMs = 0, epochMs = 0, openingMs = 190 }: Timing,
+) {
   const hands = new PracticeFingers();
   const keys = new InputChords(FURY_CHORDS);
   const clock = new ManualClock(epochMs);
   const state = furySim.create({ seed: 11 }, []);
   state.stop = 19;
   const runner = new Runner(furySim, state, { clock, stall: 'play-on' });
-  const beat = state.grid.beat;
   let trial: PracticeTurn = { mode: 'ready' };
-  // Both rates paint at 2263 ms, just before the final possible overlap.
+  // Each cadence paints at 2229⅔ ms, before the last possible partner.
   let next = epochMs + 29 + 2 / 3;
   const drawUntil = (ms: number) => {
     while (next < ms) {
       clock.ms = next;
       runner.frame(() => {});
-      trial = advancePractice(figure, trial, practiceTick(next), beat);
+      trial = advancePractice(figure, trial, practiceTick(next));
       next += 1000 / hz;
     }
   };
   const press = (key: FootPad, ms: number) => {
     drawUntil(ms);
+    const interruption = keys.interruption(ms);
+    if (interruption) runner.input(interruption, ms);
     runner.input(keys.press(key, key === 'S' ? 'sDown' : key, ms), ms);
-    const edge = hands.down(key, key, ms, beat) ?? assert.fail('Held key');
+    const edge = hands.down(key, key, ms) ?? assert.fail('Held key');
     trial = practicePress(figure, trial, edge);
   };
   const lift = (key: FootPad, ms: number) => {
     drawUntil(ms);
     const release = keys.release(key);
     if (release) runner.input(release, ms);
-    if (hands.up(key)) trial = finishPractice(trial);
+    hands.up(key);
   };
 
   const at = epochMs + 2200 + offsetMs;
   press('L', at - 560);
   lift('L', at - 495);
-  press('L', at - 370);
+  press('L', at - 560 + openingMs);
   lift('L', at - 305);
   press('P', at - 185);
   lift('P', at - 120);
   press('S', at);
-  press('P', at + gapMs);
-  lift('S', at + 92);
-  lift('P', at + 100);
+  if (releaseFirst) lift('S', at + 1);
+  if (gapMs !== undefined) press('P', at + gapMs);
+  if (!releaseFirst) lift('S', at + 92);
+  if (gapMs !== undefined) lift('P', at + 100);
   drawUntil(at + 166);
   const live = state.meter.special?.footwork?.side ?? null;
   return { live, practice: earnedSide(figure, trial) };
 }
 
-void test('a draw just before POWER lands cannot retire the held SPECIAL early in practice at 30 or 60 Hz', () => {
-  for (const hz of [30, 60]) {
+void test('POWER within 33 ms cancels a provisional finish even with a draw and SPECIAL release between the two downs', () => {
+  assert.equal(FURY_CHORDS.gapMs, 33);
+  for (const hz of [30, 60, 120]) {
     for (const epoch of [0, 50_000_000]) {
-      for (const gap of [65, FURY_CHORDS.gapMs]) {
-        assert.deepEqual(ending(hz, gap, 0, epoch), {
-          live: null,
-          practice: null,
-        });
-        assert.deepEqual(ending(hz, gap, 3, epoch), {
-          live: null,
-          practice: null,
-        });
+      for (const release of [false, true]) {
+        for (const offset of [0, 3])
+          assert.deepEqual(
+            ending(hz, {
+              gapMs: 33,
+              releaseFirst: release,
+              offsetMs: offset,
+              epochMs: epoch,
+            }),
+            {
+              live: null,
+              practice: null,
+            },
+          );
       }
     }
   }
 });
 
-void test('POWER landing after the physical gap leaves a solo SPECIAL earned on the same or the next step', () => {
-  for (const offset of [0, 3, 5])
-    assert.deepEqual(ending(30, 66.671, offset), { live: -1, practice: -1 });
+void test('a POWER down past 33 ms leaves the earned solo SPECIAL intact even inside the fourth simulation tick', () => {
+  for (const offset of [0, 0.15, 3, 5]) {
+    for (const release of [true, false])
+      assert.deepEqual(
+        ending(30, { gapMs: 33.01, releaseFirst: release, offsetMs: offset }),
+        {
+          live: -1,
+          practice: -1,
+        },
+      );
+  }
+});
+
+void test('the physical 200 ms deadline breaks a roll even when both stamps quantize to a 24 tick gap', () => {
+  assert.equal(FURY_CHORDS.sequenceMs, 200);
+  for (const hz of [30, 60, 120]) {
+    for (const epochMs of [0, 50_000_000]) {
+      const take = (openingMs: number) =>
+        ending(hz, { openingMs, epochMs, offsetMs: 3 });
+      assert.deepEqual(take(200), { live: -1, practice: -1 });
+      assert.deepEqual(take(200.01), { live: null, practice: null });
+    }
+  }
 });

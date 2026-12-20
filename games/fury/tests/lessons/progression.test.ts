@@ -4,7 +4,12 @@ import { FOOTWORK } from '../../src/sim/footwork';
 import { powerCount } from '../../src/sim/types/footwork';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { specialCost } from '../../src/sim/types/special';
-import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
+import {
+  releaseSpecial,
+  lessonWave,
+  marchingSheep,
+  playButtons,
+} from '../combat/entrants';
 import { leadToFinal } from './player';
 
 function stageAt(level: number) {
@@ -37,7 +42,7 @@ void test('level twenty debuts Contempt of Hoof while a flawless Bench Press kee
       const s = stageAt(level);
       leadToFinal(s, code);
       const enabled = code === 'LLRR.LL' || level === 24;
-      const events = playButtons(s, 'sDown', 'sUp');
+      const events = releaseSpecial(s);
       assert.equal(
         events.filter((e) => e.type === 'special' && e.stage === 'fire').length,
         enabled ? 1 : 0,
@@ -89,7 +94,7 @@ void test('all fifty commands work on their own night and keep a ready SPECIAL o
       if (when < 20) continue;
       const s = stageAt(when);
       leadToFinal(s, code);
-      playButtons(s, 'sDown', 'sUp');
+      releaseSpecial(s);
       assert.equal(
         s.meter.special?.footwork?.code,
         when === level ? code : undefined,

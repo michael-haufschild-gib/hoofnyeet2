@@ -299,7 +299,7 @@ void test('the rehearsal controller sees both thumb pairs and solo releases with
     (key, phase) => {
       const contact = 'pad' + key;
       if (phase === 'down') {
-        const note = hands.down(contact, key, 100, 1 / 3);
+        const note = hands.down(contact, key, 100);
         if (note) actual.push((note.held ?? '') + note.key);
       } else if (hands.up(contact)) actual.push('lift');
     },
@@ -330,8 +330,11 @@ void test('the rehearsal controller sees both thumb pairs and solo releases with
   ]);
   floor.add(retry);
   retry.focus();
-  input.samplePad([5, 0], 60);
+  input.samplePad([5], 60);
   input.samplePad([], 65);
+  assert.deepEqual(actual.slice(9), ['R']);
+  assert.equal(main.ownerDocument.activeElement, special);
+  retry.focus();
   input.samplePad([0], 70);
   input.samplePad([1, 6], 75);
   off();
@@ -340,7 +343,7 @@ void test('the rehearsal controller sees both thumb pairs and solo releases with
   input.samplePad([6], 80);
   assert.deepEqual(floor.clicks, ['Watch', 'Retry', 'Back']);
   assert.deepEqual(kicked, []);
-  assert.equal(actual.length, 9);
+  assert.equal(actual.length, 10);
   input.samplePad([], 85);
   input.samplePad([6], 90);
   assert.deepEqual(kicked, ['P']);

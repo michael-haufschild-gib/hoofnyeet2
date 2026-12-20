@@ -390,3 +390,16 @@ export async function continueFifth(page: Page) {
   await page.goto('/');
   await startRun(page, 'Keep kicking');
 }
+
+/** The Moves entrance with every page unlocked on a fresh title. */
+export async function titleBook(page: Page) {
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 196 };
+  await prepare(page.context(), {
+    save: { run, tutorialDone: true },
+    boot: { hold: true },
+  });
+  await page.goto('/');
+  const entry = page.getByRole('button', { name: 'Moves', exact: true });
+  await expect(entry).toBeVisible();
+  return entry;
+}

@@ -1,14 +1,15 @@
 import type { PointerEvent } from 'react';
-import { FACTORY_KEYS, KEY_ROWS } from '../../save/keyboard';
+import { FOOTWORK_BILL } from '../../content/footwork';
+import { KEY_ROWS } from '../../save/keyboard';
 import { useKeyLayout, useTouchLabels } from '../keyboard/context';
-import { STEP } from '../../sim/tuning';
 import {
-  CHORD_TICKS,
+  CHORD_MS,
+  PRESS_MS,
   type FootFigure,
   type FootPress,
 } from '../../sim/footwork';
 import { moveReceipt } from './receipt';
-import type { useRehearsal, MoveLesson } from './rehearse';
+import type { useRehearsal } from './rehearse';
 import {
   MOVE_CALLS,
   actionSymbol,
@@ -39,6 +40,12 @@ function pointer(
   trial.down(event.pointerId, button, event.timeStamp);
 }
 
+function cancel(event: PointerEvent<HTMLButtonElement>, trial: Trial) {
+  if (event.pointerType !== 'mouse') return trial.cancel(event.pointerId);
+  // Mouse buttons share one pointer but own separate physical contacts.
+  for (const button of [0, 1, 2]) trial.cancel('mouse' + button);
+}
+
 function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
   const { name } = MOVE_CALLS[button];
   const layout = useKeyLayout();
@@ -53,7 +60,7 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
       }}
       onPointerDown={(event) => pointer(event, button, trial)}
       onPointerUp={(event) => trial.up(event.pointerId)}
-      onPointerCancel={trial.reset}
+      onPointerCancel={(event) => cancel(event, trial)}
       onMouseDown={(event) => {
         const key = practiceMouse(button, event.button);
         if (!key) return;
@@ -96,23 +103,17 @@ export function PracticePads({ trial }: { trial: Trial }) {
 
 const PAD_CAPS = { L: 'LB', P: 'LT', S: 'A / ✕', R: 'RB' };
 
-/** The beat and input legend use the same controls as the boxes and practice floor. */
-export function MoveTiming({ beat, displayBeat, source }: MoveLesson) {
+/** The same input window applies to the book, the practice floor and the live match. */
+export function MoveTiming() {
   const layout = useKeyLayout();
   const touch = useTouchLabels();
   return (
     <div className="fury-move-timing">
       <p>
-        <b>
-          {source === 'Three' ? '3 in 2 · ' : source && source + ' · '}
-          {Math.round(60 / displayBeat)} BPM
-        </b>{' '}
-        · {Math.round(beat * 500)} ms/box.
+        Each tap gives you <b>{PRESS_MS} ms</b> for the next.
       </p>
       <p>
-        <b>–</b> Rest. Tap stacked{' '}
-        {touch ? 'buttons' : layout === FACTORY_KEYS ? 'arrows' : 'keys'}{' '}
-        together within {Math.round(CHORD_TICKS * STEP * 1000)} ms.
+        Stacked pair? Tap both within <b>{CHORD_MS} ms</b>, either order.
       </p>
       {!touch && (
         <p className="fury-move-map">
@@ -147,14 +148,12 @@ function pairMark(actual: string, touch: boolean) {
   return paired ? '' : undefined;
 }
 
-/** A playhead crosses the spaces, distinct from the examiner's next expected button. */
+/** Highlight the current box and print each physical press under its target. */
 export function CountStrip({
   figure,
   round,
   intro,
-  tempo,
 }: {
-  tempo?: Pick<MoveLesson, 'source' | 'stageBeat'>;
   intro: string | undefined;
   figure: FootFigure;
   round: PracticeTurn;
@@ -165,12 +164,12 @@ export function CountStrip({
   const labels = touch ? 'touch' : layout;
   const result = round.mode === 'play' ? round.call.kind : round.mode;
   const active = result === 'watch' || result === 'next';
+  const receipt = moveReceipt(figure, round, labels, intro, strip);
   return (
     <>
       <ol
         className="fury-steps"
         aria-label="Move sequence"
-        data-count={tempo?.source}
         data-thumbs={touch ? Math.ceil(strip.length / 2) : undefined}
       >
         {strip.map(({ key, first: start, end }, slot) => {
@@ -188,13 +187,11 @@ export function CountStrip({
             >
               <small>{slot + 1}</small>
               <b aria-hidden="true">
-                {key === '-'
-                  ? '–'
-                  : MOVE_CALLS[key].pads.map((pad) => (
-                      <span key={pad} data-kick={pad}>
-                        {actionSymbol(pad, labels)}
-                      </span>
-                    ))}
+                {MOVE_CALLS[key].pads.map((pad) => (
+                  <span key={pad} data-kick={pad}>
+                    {actionSymbol(pad, labels)}
+                  </span>
+                ))}
               </b>
               <span className="fury-sr">{MOVE_CALLS[key].name}</span>
               <i data-pair={pairMark(actual, touch)}>{actual}</i>
@@ -207,7 +204,9 @@ export function CountStrip({
         data-result={result}
         aria-live={active ? 'off' : 'polite'}
       >
-        {moveReceipt(figure, round, labels, intro, strip, tempo?.stageBeat)}
+        {result === 'complete'
+          ? receipt + ' ' + FOOTWORK_BILL[figure.code].payoff
+          : receipt}
       </p>
     </>
   );

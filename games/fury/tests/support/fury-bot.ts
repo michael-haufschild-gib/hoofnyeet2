@@ -50,44 +50,43 @@ export const specialBot: FuryBot = (s, act) => {
   perfectBot(s, act);
 };
 
-// Independent of the matcher. Both overlapping orders and lifted thumbs reach the log.
+// Test the physical downs and lifts at fixed offsets independent of the soundtrack.
 const MERCENARY = [
-  [1, 'L'],
-  [2, 'R'],
-  [3, 'R'],
-  [3.2, { key: 'P', held: 'R' }],
-  [5, 'P'],
-  [6, 'L'],
-  [6.2, { key: 'R', held: 'L' }],
-  [8, 'L'],
-  [9, 'P'],
-  [9.2, { key: 'R', held: 'P' }],
-  [11, 'sDown'],
-  [11.2, { key: 'P', held: 'S' }],
-  [11.5, 'sUp'],
-  [12, 'sDown'],
-  [12.2, 'sUp'],
+  [18, 'L'],
+  [36, 'R'],
+  [56, 'R'],
+  [59, { key: 'P', held: 'R' }],
+  [78, 'P'],
+  [95, 'L'],
+  [97, { key: 'R', held: 'L' }],
+  [117, 'L'],
+  [134, 'P'],
+  [137, { key: 'R', held: 'P' }],
+  [151, 'sDown'],
+  [153, { key: 'P', held: 'S' }],
+  [157, 'sUp'],
+  [174, 'sDown'],
+  [176, 'sUp'],
 ] as const;
 
 const BOOT = [
-  [1, 'L'],
-  [2, 'L'],
-  [3, 'P'],
-  [4, 'R'],
-  [5, 'P'],
-  [6, 'R'],
-  [7, 'sDown'],
-  [7.2, { key: 'P', held: 'S' }],
-  [7.5, 'sUp'],
-  [8, 'sDown'],
-  [8.2, 'sUp'],
+  [18, 'L'],
+  [39, 'L'],
+  [60, 'P'],
+  [73, 'R'],
+  [91, 'P'],
+  [108, 'R'],
+  [125, 'sDown'],
+  [127, { key: 'P', held: 'S' }],
+  [131, 'sUp'],
+  [141, 'sDown'],
+  [143, 'sUp'],
 ] as const;
 
 /** Play the same phrase twice. A locked early entry and a late repeat must both leave the bank alone. */
 export function footworkBot(move: 'mercenary' | 'boot'): FuryBot {
   const line = move === 'boot' ? BOOT : MERCENARY;
   let start: number | undefined;
-  let half = 0;
   let next = 0;
   let repeated = false;
   return (s, act) => {
@@ -103,10 +102,9 @@ export function footworkBot(move: 'mercenary' | 'boot'): FuryBot {
       if (s.stop === 0 || s.phase !== 'wave' || !s.enemies.length)
         return perfectBot(s, act);
       start = s.step;
-      half = s.grid.beat / (2 * STEP);
     }
-    const [slot, key] = press;
-    if (s.step - start < Math.round(slot * half)) return;
+    const [offset, key] = press;
+    if (s.step - start < offset) return;
     act(key);
     next++;
   };

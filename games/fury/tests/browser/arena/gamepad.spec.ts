@@ -267,9 +267,14 @@ test('reconnecting a controller with SPECIAL held cancels the first charge and w
   await sample(page);
   await sample(page, 0);
   await sample(page);
-  await seekTick(page, 162);
+  await seekTick(page, 164);
+  expect((await furyState(page)).meter.solo).toMatchObject({
+    kind: 'gold',
+    untilTick: 165,
+  });
+  await seekTick(page, 165);
   expect((await furyState(page)).meter.special).toMatchObject({
-    startTick: 161,
+    startTick: 165,
     id: 'copter',
   });
   expect((await applied(page)).slice(-2)).toEqual(['sDown', 'sUp']);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { settledTap } from '../rhythm/fingering';
 import { specialCost } from '../../src/sim/types/special';
 import { CHORD_TICKS } from '../../src/sim/footwork';
 import { STEP } from '../../src/sim/tuning';
@@ -14,6 +15,12 @@ import {
   kickingSides,
 } from '../combat/entrants';
 
+function assertNextTapSpendsBank(s: FuryState) {
+  assert.equal(specialReady(s), true);
+  assert.equal(s.meter.resting, undefined);
+  assert.equal(specialFires(settledTap(s))[0]?.id, 'quake');
+}
+
 function left(s: FuryState) {
   const base = s.step;
   playButtons(s, 'L');
@@ -24,9 +31,9 @@ function left(s: FuryState) {
   advanceQuietly(s, base + 60);
 }
 
-void test('SP at either order preserves all gold including the last legal overlap tick outside a recipe', () => {
+void test('SP at either order preserves all gold including the last legal pair tick outside a recipe', () => {
   for (const order of ['SP', 'PS'])
-    for (const gap of [0, 1, 5, 8]) {
+    for (const gap of [0, 1, 3, 4]) {
       const s = commandArena();
       const first = order === 'SP' ? 'sDown' : 'P';
       const last =
@@ -45,13 +52,13 @@ void test('SP at either order preserves all gold including the last legal overla
     }
 });
 
-void test('a solo charged S resolves on release or eight steps after down and can answer a lethal arrival on its original tick', () => {
-  for (const release of [0, 1, 5, 8, 100]) {
+void test('a charged S waits four ticks even after release and can answer a lethal arrival on its original tick', () => {
+  for (const release of [0, 1, 3, 4, 100]) {
     const s = commandArena();
     s.pony.hearts = 1;
     s.pony.mendAt = 100;
     marchingSheep(s, s.time - 0.27, -1);
-    const fire = release ? 1 + Math.min(8, release) : 1;
+    const fire = 5;
     for (let step = 1; step <= fire; step++) {
       const input = step === 1 ? (['sDown'] as const) : ([] as const);
       const events =
@@ -103,7 +110,9 @@ void test('a keyboard or thumb kick never waits behind S and P or S never count 
     s.pony.flurry?.map((t) => t.side),
     [-1, 1],
   );
-  assert.deepEqual(specialFires(playButtons(s, 'sUp')), [
+  assert.deepEqual(specialFires(playButtons(s, 'sUp')), []);
+  advanceQuietly(s, 4);
+  assert.deepEqual(specialFires(playButtons(s)), [
     { type: 'special', stage: 'fire', id: 'quake' },
   ]);
   assert.equal(s.meter.special?.atHit, specialCost(s.stop));
@@ -135,16 +144,22 @@ void test('a matched solo S fires only after confirmation while an SP at its fin
   }
 });
 
-void test('a mistimed POWER phrase consumes only the failed finish and the next lone special still fires', () => {
-  const s = commandArena();
-  left(s);
-  advanceQuietly(s, s.step + 30);
-  assert.deepEqual(specialFires(playButtons(s, 'sDown', 'sUp')), []);
-  assert.equal(specialReady(s), true);
-  const events = playButtons(s, 'sDown', 'sUp');
-  assert.deepEqual(specialFires(events), [
-    { type: 'special', stage: 'fire', id: 'quake' },
-  ]);
+void test('a failed POWER finish protects gold through the last possible gap and expires one tick later', () => {
+  for (const gap of [24, 25]) {
+    const s = commandArena();
+    playButtons(s, 'R');
+    playButtons(s, 'L');
+    playButtons(s, 'P');
+    advanceQuietly(s, s.step + gap - 1);
+    const events = settledTap(s);
+    if (gap === 24) {
+      assert.deepEqual(specialFires(events), []);
+      assert.equal(specialReady(s), true);
+    }
+    assert.deepEqual(specialFires(gap === 24 ? settledTap(s) : events), [
+      { type: 'special', stage: 'fire', id: 'quake' },
+    ]);
+  }
 });
 
 void test('a failed command with no POWER input cannot shadow a normal S during rapid kicks', () => {
@@ -153,7 +168,7 @@ void test('a failed command with no POWER input cannot shadow a normal S during 
     playButtons(s, key);
     advanceQuietly(s, s.step + 18);
   }
-  assert.deepEqual(specialFires(playButtons(s, 'sDown', 'sUp')), [
+  assert.deepEqual(specialFires(settledTap(s)), [
     { type: 'special', stage: 'fire', id: 'quake' },
   ]);
 });
@@ -165,7 +180,9 @@ void test('a second distinct S after the earning hoof in one tick remains legal 
     const result = again
       ? playButtons(s, 'sDown', 'sUp', 'L', 'sDown', 'sUp')
       : playButtons(s, 'sDown', 'L', 'sUp');
-    assert.equal(specialFires(result).length, again ? 1 : 0);
+    assert.deepEqual(specialFires(result), []);
+    advanceQuietly(s, 4);
+    assert.equal(specialFires(playButtons(s)).length, again ? 1 : 0);
     assert.equal(s.tally.hits, specialCost(s.stop));
   }
 });
@@ -177,7 +194,7 @@ void test('a POWER press during another act cannot start a phrase or spend ordin
   const start = s.step;
   advanceQuietly(s, start + 166);
   playButtons(s, 'P');
-  const events = playButtons(s, 'sDown', 'sUp');
+  const events = settledTap(s);
   assert.equal(specialReady(s), true);
   assert.deepEqual(specialFires(events), []);
   assert.equal(s.footwork, undefined);
@@ -186,13 +203,12 @@ void test('a POWER press during another act cannot start a phrase or spend ordin
 void test('a split SP in the boot keeps its final S from spending gold without granting a move or rescuing a hit', () => {
   for (const order of ['PS', 'SP']) {
     const s = commandArena();
-    s.grid.beat = 60 / 206;
     for (const [tick, key] of [
       [1, 'L'],
       [13, 'L'],
       [33, 'P'],
-      [61, 'R'],
-      [65, 'P'],
+      [53, 'R'],
+      [73, 'P'],
     ] as const) {
       advanceQuietly(s, tick - 1);
       playButtons(s, key);
@@ -215,46 +231,22 @@ void test('a split SP in the boot keeps its final S from spending gold without g
     assert.equal(s.tally.hurts, 1);
     advanceQuietly(s, 124);
     assert.deepEqual(specialFires(playButtons(s, 'sUp')), []);
-    assert.equal(specialReady(s), true);
-    assert.equal(s.meter.resting, undefined);
-    assert.equal(specialFires(playButtons(s, 'sDown', 'sUp'))[0]?.id, 'quake');
+    assertNextTapSpendsBank(s);
   }
 });
 
-void test('a slow S first phrase after the earlier POWER expired protects the broken pair and expires after its own slot', () => {
-  for (const delay of [0, 240, 241]) {
+void test('a failed roll stays protected past the former global timeout until a gap breaks it', () => {
+  for (const gap of [24, 25]) {
     const s = commandArena();
-    s.grid.beat = 60 / 108;
-    for (const [tick, key] of [
-      [1, 'L'],
-      [34, 'P'],
-      [68, 'R'],
-    ] as const) {
-      advanceQuietly(s, tick - 1);
-      playButtons(s, key);
-    }
-    advanceQuietly(s, 100);
-    playButtons(s, 'R', { key: 'L', held: 'R' });
-    advanceQuietly(s, 167);
-    playButtons(s, 'L');
-    advanceQuietly(s, 200);
-    playButtons(s, 'R');
-    if (delay === 241) {
-      advanceQuietly(s, 233);
-      playButtons(s, 'P');
-    }
-    advanceQuietly(s, 233 + delay);
-    const early = playButtons(s, 'sDown', 'sUp');
-    if (delay) {
-      assert.equal(specialFires(early)[0]?.id, 'quake');
-      continue;
-    }
-    assert.deepEqual(specialFires(early), []);
-    advanceQuietly(s, 244);
     playButtons(s, 'P');
-    advanceQuietly(s, 300);
-    assert.deepEqual(specialFires(playButtons(s, 'sDown', 'sUp')), []);
-    assert.equal(specialReady(s), true);
+    for (let i = 0; i < 9; i++) {
+      advanceQuietly(s, s.step + 23);
+      playButtons(s, 'R');
+    }
+    advanceQuietly(s, s.step + gap - 1);
+    assert.equal(specialFires(settledTap(s)).length, gap === 24 ? 0 : 1);
+    assert.equal(specialReady(s), gap === 24);
+    if (gap === 24) assert.equal(specialFires(settledTap(s))[0]?.id, 'quake');
   }
 });
 
@@ -264,27 +256,26 @@ void test('two split SP words in the same finale protect the charge through only
     [1, 'P'],
     [21, 'R'],
     [41, 'R', { key: 'P', held: 'R' }],
-    [81, 'L', { key: 'R', held: 'L' }],
-    [121, 'sDown'],
-    [129, 'sUp'],
-    [133, 'P'],
-    [161, 'P'],
-    [181, 'L', { key: 'R', held: 'L' }],
-    [221, 'P'],
-    [233, 'sDown'],
-    [241, 'sUp'],
-    [245, 'sDown', 'sUp'],
+    [61, 'L', { key: 'R', held: 'L' }],
+    [81, 'sDown'],
+    [82, 'sUp'],
+    [91, 'P'],
+    [111, 'P'],
+    [131, 'L', { key: 'R', held: 'L' }],
+    [151, 'P'],
+    [161, 'sDown'],
+    [162, 'sUp'],
   ] as const;
   for (const [tick, ...actions] of inputs) {
     advanceQuietly(s, tick - 1);
     assert.deepEqual(specialFires(playButtons(s, ...actions)), []);
   }
-  assert.equal(specialReady(s), true);
-  assert.equal(s.meter.resting, undefined);
-  assert.equal(specialFires(playButtons(s, 'sDown', 'sUp'))[0]?.id, 'quake');
+  advanceQuietly(s, 180);
+  assert.deepEqual(specialFires(settledTap(s)), []);
+  assertNextTapSpendsBank(s);
 });
 
-void test('a mistimed complete pattern resembling a shorter opening still releases a fresh ordinary S on the next tap', () => {
+void test('a rapid command with an extra key protects the failed finish and releases the next ordinary tap', () => {
   const s = commandArena();
   playButtons(s, 'L');
   advanceQuietly(s, 20);
@@ -296,8 +287,8 @@ void test('a mistimed complete pattern resembling a shorter opening still releas
   advanceQuietly(s, 80);
   playButtons(s, 'R', { key: 'L', held: 'R' });
   advanceQuietly(s, 100);
-  playButtons(s, 'P');
+  playButtons(s, 'R', 'P');
   advanceQuietly(s, 120);
-  assert.deepEqual(specialFires(playButtons(s, 'sDown', 'sUp')), []);
-  assert.equal(specialFires(playButtons(s, 'sDown', 'sUp'))[0]?.id, 'quake');
+  assert.deepEqual(specialFires(settledTap(s)), []);
+  assert.equal(specialFires(settledTap(s))[0]?.id, 'quake');
 });

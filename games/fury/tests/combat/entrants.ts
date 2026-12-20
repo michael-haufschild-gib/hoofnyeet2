@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { CHORD_TICKS } from '../../src/sim/footwork';
 import { specialReady, nextSpecial } from '../../src/sim/combat/charge';
 import { furySim, type FuryAction } from '../../src/sim/def';
 import { specialCost } from '../../src/sim/types/special';
@@ -63,13 +64,27 @@ export function kickingSides(events: readonly FuryEvent[]) {
   return events.filter((e) => e.type === 'kick').map((e) => e.side);
 }
 
+/** Tap and lift SPECIAL. On four pads the last possible partner gets priority. */
+export function releaseSpecial(s: FuryState) {
+  let events = playButtons(s, 'sDown', 'sUp');
+  for (let step = 0; step < CHORD_TICKS && s.meter.solo; step++) {
+    assert.equal(
+      events.some((e) => e.type === 'special' && e.stage === 'fire'),
+      false,
+    );
+    events = playButtons(s);
+  }
+  assert.equal(s.meter.solo, undefined);
+  return events;
+}
+
 /** A ruined command leaves one full bank for the very next deliberate tap. */
 export function checkBankedTap(s: FuryState) {
   assert.equal(specialReady(s), true);
   assert.equal(s.meter.solo, undefined);
   assert.equal(s.tally.lastSpecial, undefined);
   const expected = nextSpecial(s);
-  const fresh = playButtons(s, 'sDown', 'sUp');
+  const fresh = releaseSpecial(s);
   assert.deepEqual(
     fresh.filter((e) => e.type === 'special'),
     [{ type: 'special', stage: 'fire', id: expected }],

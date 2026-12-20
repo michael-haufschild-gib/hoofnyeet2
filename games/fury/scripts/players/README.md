@@ -5,29 +5,31 @@ See the [playtest guide](../../../../docs/fury-playtesting.md) for research, coh
 ```sh
 node --import tsx games/fury/scripts/players/run.mjs \
   --cohort=speedrunner --participant=2 --seeds=11 --hz=60 \
-  --levels=200 --tries=30 --tempo=title --same-ms=166 --move-ms=240 \
+  --levels=200 --tries=30 --same-ms=166 --move-ms=200 \
   --setlist --guide --out=/tmp/tour.json --trace=/tmp/tour.jsonl
 ```
+
+The example assumes a practiced 200 ms reach between pads. The default is 240 ms. With the default grip, the left thumb cannot reach POWER from HOOF within the new 200 ms window. That rules out the first move at level 20 and any other sequence with a required adjacent same-thumb switch. The pilot still tries what it knows. With `--adapt`, two complete misses send it to a different learned move or back to ordinary kicks. A faster grip is an explicit modeling assumption.
 
 The **setlist** is an optional speedrunner strategy. Other cohorts keep their usual habits. To compare it with the same hands holding each pair together and changing after two misses, replace `--setlist` with `--adapt --together`.
 
 - Know the printed moves in order. With `--guide`, check Pause → Moves at each door. Try the selected page once if you know it and it is ready. Resume counting from the page you tried. Stay on the next page when you travel. On Again, start from the page you brought into that level.
 - Without a usable suggestion, from level 41 reserve **Bench Press** (#02) for your first POWER attempt. Tap **YEET · YEET · POWER · SPECIAL**. Skip it when unearned, unpracticed or still resting. Resume the numbered rotation, skipping resting moves and #02 for the rest of that level.
 - After a complete attempt that misses, move ahead one page. This takes precedence over `--adapt`. Regular gold still takes priority whenever available.
-- Bring both thumbs to a printed pair and release before the next box. A held POWER can turn a solo SPECIAL into a pair. In a dense left-thumb passage after a rest, start the group a little early and land SPECIAL on the count. The pilot looks for HOOF–POWER–HOOF or POWER–HOOF–POWER in the next four printed cues. It borrows 50 ms, rounded to the phone frame, until the next gap or finish.
-- The player still has to land each press and spend each cover window in real combat. Timing noise, slips, finger travel, the selected tempo and the phone frame all apply. A burst-rate setting controls ordinary kicks. A printed pair costs two downs.
+- Bring both thumbs to each printed pair and lift before the next box. Consecutive boxes have no required rests. Start the next box within 200 ms of the last down.
+- The pilot plans each gap from burst rate, current effort and placement noise, then rounds to a phone frame. A late thumb shifts the next planned press. Real fingers must lift and meet their repeat and travel limits. Extra delays can break the move. A slip can hit the opposite leg or add another reaction before SPECIAL.
 
 ### Play by feel
 
-`--sight=feel` is the default. The player hears the tempo, sees the big shows, estimates rests and checks for gold occasionally between phrases. No arrival rings. Try `--delay-ms=110` or `--miss-cue=0.3` to test delayed reactions and missed glances. Use `--tempo=live` for two boxes per beat, `--tempo=ride` to switch to three boxes over two beats above 172 BPM, or `--tempo=title` to keep the familiar 160 BPM spacing. Each phrase follows the tempo heard on the first press.
+`--sight=feel` is the default. The player sees the big shows, estimates recoveries and checks for gold occasionally between phrases. No arrival rings. Try `--delay-ms=110` or `--miss-cue=0.3` to model delayed reactions and missed glances. Music can help a human find a rhythm. The game checks only the ordered presses and their rolling deadlines. Existing commands can still pass `--tempo=live`, `--tempo=ride` or `--tempo=title`. These labels remain in reports and have no effect on planned inputs.
 
 For controls, `--sight=ideal` gives exact READY and move rests. `--sight=rings` also targets visible arrivals. Speedrunners in those two controls default to consulting Pause. Use `--from-memory` to remove the suggestion or `--guide` to include it in feel trials. A lookup counts two taps for Pause and Resume. Explicit `--guide` with `--setlist` or `--pinch` counts four taps for Pause, Moves, Back and Resume. Each lookup assumes 1.4–3.7 seconds of reading. Compare both conditions to separate that rest from time spent playing.
 
 ### Close the pair
 
-Use `--pinch` for a rehearsed setlist. On a pair, let the left thumb lead YEET and SPECIAL lead POWER. Keep both pads down together for a moment. Lift before the next box. After a dash, leave at least a box and a half between touches, even if the last one ran late.
+Use `--pinch` for a rehearsed setlist. On a pair, let the left thumb lead YEET and SPECIAL lead POWER. The model aims to keep the first pad down for roughly 80 ms. A quick lift is also legal. Both downs must be within 33 ms. At 30 Hz the pilot samples only once every 33⅓ ms, so a modeled pair must land in the same frame. Real touch events can arrive between draws.
 
-The model aims to hold the first pad for at least 80 ms. It counts each rest from the last box played, with the same placement noise. It rounds the early entry and intended landing together, so the 50 ms head start can fall either side of a phone frame. It preserves both physical speed limits and the chance of playing a wrong note.
+The live input tracker handles the pilot's downs and lifts. Once POWER unlocks, a solo SPECIAL waits four simulation ticks for a possible pair even if the finger has lifted. A gap over 200 ms records a cancellation before the new press. The gap after a pair starts at its second down.
 
 ## Reading the results
 

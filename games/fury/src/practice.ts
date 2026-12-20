@@ -217,7 +217,8 @@ export class PracticeRoom {
 
   /** Fire a real, already-loaded recording and the corresponding independent leg. */
   press(key: FootPress['key']) {
-    if (this.scope.disposed || this.playing || !this.scene.rig) return;
+    if (this.scope.disposed || !this.scene.rig) return;
+    if (this.playing) this.stop();
     const ms = this.host.platform.frames.now();
     const kick = key === 'L' || key === 'R';
     this.sound(this.scene.rig, !kick, ms);
@@ -242,6 +243,10 @@ export class PracticeRoom {
     };
     this.draw(started);
     this.animate();
+    // A new opener can already be sounding by the time its predecessor unmounts.
+    return () => {
+      if (this.playing?.mark === mark) this.stop();
+    };
   }
 
   /** Stop this performance, leaving every run voice and the title loop with their original owners. */

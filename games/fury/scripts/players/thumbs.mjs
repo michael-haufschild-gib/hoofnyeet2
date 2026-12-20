@@ -109,13 +109,10 @@ export class MobileThumbs {
     // Leave the first pad down for roughly 80 ms so the other thumb can land.
     const overlap = pinch ? person.snap(MOBILE_HZ * 0.08) : 0;
     f.up = now + Math.max(person.frame, hold, overlap);
-    this.actions.push(
-      this.chords.press(
-        i,
-        pad === 'S' ? 'sDown' : pad,
-        (now * 1000) / MOBILE_HZ,
-      ),
-    );
+    const ms = (now * 1000) / MOBILE_HZ;
+    const cancel = this.chords.interruption(ms);
+    if (cancel !== undefined) this.actions.push(cancel);
+    this.actions.push(this.chords.press(i, pad === 'S' ? 'sDown' : pad, ms));
     this.trace(i, true);
     return true;
   }

@@ -138,8 +138,9 @@ test('a sold-out shop still teaches page fifty after the knockout and clears the
   await expect(board.locator('dd')).toHaveText([reading, reading]);
   await ticket.click();
   const sheet = page.getByRole('dialog', { name: 'Factory Reset' });
-  await expect(sheet.getByRole('listitem')).toHaveCount(13);
-  await expect(sheet).toContainText('Tap pairs together. Leave dashes empty.');
+  await expect(sheet.getByRole('listitem')).toHaveCount(9);
+  await expect(sheet).toContainText('Both within 33 ms.');
+  await expect(sheet).toContainText('Each next press within 200 ms.');
   await expect(sheet.getByRole('button', { name: 'Practice' })).toBeInViewport({
     ratio: 0.98,
   });

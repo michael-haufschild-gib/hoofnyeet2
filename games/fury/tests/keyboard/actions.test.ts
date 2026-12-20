@@ -58,10 +58,10 @@ function checkPair(held: FootPad, next: FootPad) {
   ] as const) {
     const key = practiceKey(code, map.keys);
     if (!key) throw new Error('Unbound practice key');
-    const edge = trial.down(code, key, stamp, 0.5);
+    const edge = trial.down(code, key, stamp);
     assert.equal(edge?.key, key);
     assert.equal(edge?.held, code === right ? held : undefined);
-    assert.equal(trial.down(code, key, stamp, 0.5), null);
+    assert.equal(trial.down(code, key, stamp), null);
   }
   if (held !== 'S' && next !== 'S') return pair;
   const s = lessonWave(26);

@@ -322,9 +322,8 @@ void test('L L POWER SPECIAL across two phone turns fires once with a full bank 
   const hat = pony.view.getChildByLabel('helmet', true);
   const stack = pony.view.getChildByLabel('hats', true);
   if (!hat || !stack) assert.fail('Missing earned kit');
-  const half = s.grid.beat / (STEP * 2);
   const issue = (slot: number, key: 'P' | 'L' | 'sDown') => {
-    while (s.step < start + Math.round(slot * half)) {
+    while (s.step < start + slot * 19) {
       stepOnce(s);
       pose(STEP);
     }
@@ -338,7 +337,9 @@ void test('L L POWER SPECIAL across two phone turns fires once with a full bank 
   resize(turn(568, 320, true));
   assert.equal(issue(3, 'sDown'), 0);
   const layout = resize(turn(480, 300, true));
-  const fires = playButtons(s, 'sUp').filter(
+  const pending = playButtons(s, 'sUp');
+  for (let tick = 0; tick < 3; tick++) pending.push(...playButtons(s));
+  const fires = pending.filter(
     (ev) => ev.type === 'special' && ev.stage === 'fire',
   );
   assert.equal(fires.length, 1);

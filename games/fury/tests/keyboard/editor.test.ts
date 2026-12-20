@@ -94,12 +94,11 @@ void test('a rebound arrow and Space appear on the matching move and its ordered
   const figure = FOOTWORK.find((f) => f.notes[0]?.key === 'RP');
   if (!figure) throw new Error('Missing opening POWER chord');
   let round: PracticeTurn = { mode: 'ready' };
-  round = practicePress(figure, round, { key: 'R', tick: 10, beat: 0.5 });
+  round = practicePress(figure, round, { key: 'R', tick: 10 });
   round = practicePress(figure, round, {
     key: 'P',
     held: 'R',
     tick: 11,
-    beat: 0.5,
   });
   assert.equal(pressedSigns(round, 0, 2, keys), 'S→');
   assert.equal(pressedSigns(round, 0, 2), '→↓');

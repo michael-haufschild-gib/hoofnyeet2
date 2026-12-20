@@ -38,13 +38,12 @@ function paid(events: FuryEvent[]) {
 
 function phrase(s: FuryState) {
   const start = s.step;
-  const half = Math.round(s.grid.beat / (2 * STEP));
   const line = ['L', 'R', 'R', 'L', 'P', 'R'] as const;
   for (const [i, key] of line.entries()) {
-    until(s, start + (i < 4 ? i : i + 1) * half);
+    until(s, start + i * 20);
     playButtons(s, key);
   }
-  until(s, start + 7 * half);
+  until(s, start + line.length * 20);
 }
 
 void test('a command pays once across two targets and repeated presses without spending the normal draw', () => {
@@ -194,12 +193,12 @@ void test('a queued leg contributes only its physical press, while raw taps stil
   until(s, 5);
   const events = playButtons(s);
   assert.equal(events.filter((e) => e.type === 'kick').length, 1);
-  assert.deepEqual(s.footwork, [{ key: 'L', tick: 1, beat: 1 / 3 }]);
+  assert.deepEqual(s.footwork, [{ key: 'L', tick: 1 }]);
   const again = furySim.create({ seed: s.seed, resume: checkpointOf(s) }, []);
   assert.equal(again.footwork, undefined);
 });
 
-void test('a command that starts in the last wave crosses the boss announcement with its original tempo', () => {
+void test('a command that starts in the last wave crosses the boss announcement despite a different song tempo', () => {
   const s = lessonWave();
   s.wave = 1;
   s.grid.beat = 0.5;
@@ -260,7 +259,7 @@ void test('an extra kick before a terminal S rejects the mistaken phrase without
     [],
   );
   assert.deepEqual(paid(events), []);
-  assert.deepEqual(s.footwork, [{ tick: s.step, key: 'L', beat: 1 / 3 }]);
+  assert.deepEqual(s.footwork, [{ tick: s.step, key: 'L' }]);
   assert.equal(specialReady(s), true);
 });
 
@@ -315,7 +314,7 @@ void test('a second command queued in the breather replaces the guard and earns 
   }
   assert.equal(s.meter.solo?.kind, 'command');
   assert.equal(s.meter.guard?.untilTick, end);
-  until(s, end + 67);
+  until(s, end + 64);
   marchingSheep(s, s.time - 0.26, 1);
   const launched = playButtons(s, 'sUp');
   assert.deepEqual(

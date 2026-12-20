@@ -15,7 +15,7 @@ export function waitForSlot(s: FuryState, tick: number) {
   while (s.step < tick && s.phase !== 'dead') playButtons(s);
 }
 
-/** Perform a printed command at a third of a second per beat up to its final SPECIAL. */
+/** Perform a printed command at twenty ticks per input up to its final SPECIAL. */
 export function leadToFinal(s: FuryState, code: FootCode) {
   const figure = FOOTWORK.find((item) => item.code === code);
   if (!figure) assert.fail('Missing test performance');

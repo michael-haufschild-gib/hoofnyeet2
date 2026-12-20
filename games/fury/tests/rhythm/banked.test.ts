@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { specialCost } from '../../src/sim/types/special';
 import type { FuryAction } from '../../src/sim/def';
-import { bossTrack, lapRate, trackBeat } from '../../src/sim/chart/music';
+import { settledTap } from './fingering';
 import { specialCharge } from '../../src/sim/combat/charge';
 import type { FuryState } from '../../src/sim/types/types';
 import {
@@ -10,137 +10,137 @@ import {
   advanceQuietly,
   specialFires,
   checkBankedTap,
+  marchingSheep,
   playButtons,
 } from '../combat/entrants';
 
 function pressAt(s: FuryState, tick: number, ...actions: FuryAction[]) {
   advanceQuietly(s, tick - 1);
+  assert.equal(s.step + 1, tick);
   return playButtons(s, ...actions);
 }
 
-function boot() {
+function solo(learned: boolean) {
   const s = commandArena();
-  s.grid.beat = trackBeat(bossTrack(80), lapRate(80));
-  // The title recording's half beats fall 22.5 ticks apart. A 30 Hz
-  // touch screen reports the first available frame after each.
-  pressAt(s, 4, 'L');
-  pressAt(s, 28, 'L');
-  pressAt(s, 52, 'P');
-  pressAt(s, 72, 'R');
-  pressAt(s, 96, 'P');
-  pressAt(s, 120, 'R');
+  if (learned) {
+    pressAt(s, 1, 'L');
+    pressAt(s, 15, 'L');
+    pressAt(s, 39, 'P');
+  }
+  advanceQuietly(s, 59);
+  marchingSheep(s, s.time, -1);
   return s;
 }
 
-void test('a practiced boot at title speed works over the late boss song in either chord order and leaves gold intact', () => {
+void test('a second SPECIAL cannot retime or cancel the first solo claim even if it pairs with POWER', () => {
+  for (const learned of [true, false]) {
+    for (const gap of [0, 1, 3, 4]) {
+      for (const paired of [true, false]) {
+        const s = solo(learned);
+        const second: FuryAction[] = ['sDown', 'sUp'];
+        if (paired) second.push({ key: 'P', held: 'S' });
+        const first = pressAt(s, 60, 'sDown', 'sUp', ...(gap ? [] : second));
+        assert.deepEqual(specialFires(first), []);
+        for (let tick = 61; tick <= 64; tick++) {
+          const events =
+            tick === 60 + gap ? playButtons(s, ...second) : playButtons(s);
+          assert.equal(specialFires(events).length, tick === 64 ? 1 : 0);
+        }
+        assert.equal(s.meter.special?.startTick, 64);
+        assert.equal(
+          s.meter.special?.footwork?.code,
+          learned ? 'LLRR.LL' : undefined,
+        );
+        assert.equal(s.tally.lastSpecial?.uses, learned ? undefined : 1);
+        advanceQuietly(s, 72);
+        assert.equal(s.meter.solo, undefined);
+      }
+    }
+  }
+});
+
+function boot() {
+  const s = commandArena();
+  pressAt(s, 4, 'L');
+  pressAt(s, 28, 'L');
+  pressAt(s, 34, 'P');
+  pressAt(s, 57, 'R');
+  pressAt(s, 74, 'P');
+  pressAt(s, 98, 'R');
+  return s;
+}
+
+void test('an irregular Boot crosses a song change in either pair order and keeps the ordinary draw', () => {
   for (const from of ['P', 'S']) {
     const s = boot();
+    s.grid.beat = 60 / 219.648;
     if (from === 'P') {
-      pressAt(s, 140, 'P');
-      pressAt(s, 144, { key: 'S', held: 'P' });
+      pressAt(s, 122, 'P');
+      pressAt(s, 126, { key: 'S', held: 'P' }, 'sUp');
     } else {
-      pressAt(s, 140, 'sDown');
-      pressAt(s, 144, { key: 'P', held: 'S' });
+      pressAt(s, 122, 'sDown', 'sUp');
+      pressAt(s, 126, { key: 'P', held: 'S' });
     }
-    pressAt(s, 152, 'sUp');
-    pressAt(s, 164, 'sDown');
-    pressAt(s, 172, 'sUp');
-    assert.equal(s.meter.special?.footwork?.code, 'LLRR.LLR');
+    s.grid.beat = 60 / 108;
+    advanceQuietly(s, 149);
+    const fire = specialFires(settledTap(s));
+    assert.deepEqual(fire, [
+      {
+        type: 'special',
+        id: 'quake',
+        stage: 'fire',
+        footwork: { code: 'LLRR.LLR', side: -1 },
+      },
+    ]);
+    assert.equal(s.meter.special?.startTick, 154);
     assert.equal(specialCharge(s), specialCost(s.stop));
     assert.equal(s.tally.lastSpecial, undefined);
   }
 });
 
-void test('a title speed boot with two separate touches instead of a chord saves the bank for the very next tap', () => {
-  for (const gap of [8, 12]) {
-    const s = boot();
-    pressAt(s, 140, 'P');
-    pressAt(s, 140 + gap, 'sDown');
-    pressAt(s, 148 + gap, 'sUp');
-    pressAt(s, 164, 'sDown');
-    pressAt(s, 172, 'sUp');
-    assert.equal(s.meter.special, undefined);
-
-    assert.equal(specialCharge(s), specialCost(s.stop));
-    checkBankedTap(s);
+void test('splitting either order of the Boot pair protects the final SPECIAL without earning the command', () => {
+  for (const gap of [5, 12, 24]) {
+    for (const first of ['P', 'S']) {
+      const s = boot();
+      pressAt(s, 122, first === 'P' ? 'P' : 'sDown');
+      if (first === 'S') pressAt(s, 123, 'sUp');
+      if (first === 'P') pressAt(s, 122 + gap, 'sDown', 'sUp');
+      else pressAt(s, 122 + gap, 'P');
+      advanceQuietly(s, 145 + gap);
+      assert.deepEqual(specialFires(settledTap(s)), []);
+      assert.equal(s.meter.resting, undefined);
+      assert.equal(specialCharge(s), specialCost(s.stop));
+      checkBankedTap(s);
+    }
   }
 });
 
-void test('splitting POWER and SPECIAL in a three-count after the long approach leaves gold for the next solo press', () => {
-  for (const gap of [8, 10, 16]) {
+void test('a stale POWER followed by a new ordinary SPECIAL neither shadows the tap nor upgrades it to a Boot', () => {
+  const s = boot();
+  pressAt(s, 122, 'P', { key: 'S', held: 'P' }, 'sUp');
+  advanceQuietly(s, 146);
+  marchingSheep(s, s.time, -1);
+  assert.deepEqual(specialFires(settledTap(s)), [
+    { type: 'special', id: 'quake', stage: 'fire' },
+  ]);
+  assert.equal(s.meter.special?.startTick, 151);
+  assert.equal(s.tally.lastSpecial?.uses, 1);
+});
+
+void test('a split kick pair in Cattle Scan keeps both SPECIAL presses from spending gold', () => {
+  for (const gap of [5, 24]) {
     const s = commandArena();
-    s.grid.beat = 60 / 174;
     pressAt(s, 1, 'L');
-    pressAt(s, 29, 'P');
-    pressAt(s, 56, 'R');
-    pressAt(s, 84, 'R');
-    pressAt(s, 88, { key: 'L', held: 'R' });
-    pressAt(s, 139, 'L');
-    pressAt(s, 167, 'R');
-    pressAt(s, 194, 'P');
-    pressAt(s, 194 + gap, 'sDown');
-    pressAt(s, 200 + gap, 'sUp');
-    pressAt(s, 249, 'sDown');
-    assert.deepEqual(specialFires(pressAt(s, 255, 'sUp')), []);
-    assert.equal(specialCharge(s), specialCost(s.stop));
+    pressAt(s, 25, 'P');
+    pressAt(s, 49, 'R');
+    pressAt(s, 73, 'R');
+    pressAt(s, 73 + gap, 'L');
+    pressAt(s, 97 + gap, 'L');
+    pressAt(s, 121 + gap, 'R');
+    pressAt(s, 145 + gap, 'sDown', 'sUp');
+    pressAt(s, 149 + gap, { key: 'P', held: 'S' });
+    advanceQuietly(s, 172 + gap);
+    assert.deepEqual(specialFires(settledTap(s)), []);
     checkBankedTap(s);
   }
-});
-
-void test('a rushed right tap before the split three-count Boot leaves the last SPECIAL unspent', () => {
-  const s = commandArena();
-  s.grid.beat = 60 / 174;
-  pressAt(s, 1, 'L');
-  pressAt(s, 29, 'L');
-  pressAt(s, 56, 'P');
-  pressAt(s, 84, 'R');
-  pressAt(s, 111, 'P');
-  pressAt(s, 124, 'R');
-  pressAt(s, 173, 'P');
-  pressAt(s, 183, 'sDown');
-  pressAt(s, 189, 'sUp');
-  pressAt(s, 194, 'sDown');
-  assert.deepEqual(specialFires(pressAt(s, 200, 'sUp')), []);
-  checkBankedTap(s);
-});
-
-void test('two separate kicks in place of a required chord leave gold available after the normal POWER grace', () => {
-  const s = commandArena();
-  s.grid.beat = 60 / 174;
-  pressAt(s, 1, 'L');
-  pressAt(s, 28, 'P');
-  pressAt(s, 56, 'R');
-  pressAt(s, 84, 'R');
-  pressAt(s, 96, 'L');
-  pressAt(s, 140, 'L');
-  assert.deepEqual(specialFires(pressAt(s, 167, 'R')), []);
-  advanceQuietly(s, 199);
-  checkBankedTap(s);
-});
-
-void test('the first broken pair of Factory Reset keeps its second broken pair from spending gold on a fast boss', () => {
-  const s = commandArena();
-  s.grid.beat = 60 / 174;
-  const taps = [
-    [1, 'P'],
-    [29, 'R'],
-    [56, 'R'],
-    [60, { key: 'P', held: 'R' }],
-    [111, 'L'],
-    [115, { key: 'R', held: 'L' }],
-    [167, 'P'],
-    [177, 'sDown'],
-    [183, 'sUp'],
-    [222, 'P'],
-    [249, 'L'],
-    [253, { key: 'R', held: 'L' }],
-    [304, 'P'],
-    [314, 'sDown'],
-    [320, 'sUp'],
-    [332, 'sDown'],
-    [338, 'sUp'],
-  ] as const;
-  for (const [tick, tap] of taps)
-    assert.deepEqual(specialFires(pressAt(s, tick, tap)), []);
-  checkBankedTap(s);
 });

@@ -16,6 +16,10 @@ const seed = 11;
 test.use({ hasTouch: true });
 
 async function bank(page: Page, stop = 27) {
+  await prepare(page.context(), {
+    save: { tutorialDone: true },
+    boot: { hold: true, seed },
+  });
   const run = createFury({ seed }).checkpoint;
   run.tries = 1;
   run.stop = stop;
@@ -28,7 +32,23 @@ async function bank(page: Page, stop = 27) {
   );
   const s = await furyState(page);
   expect(specialReady(s)).toBe(true);
-  return s.grid.beat / (2 * STEP);
+  // The page clock keeps running while seekTick holds the simulation. Give native
+  // downs the same time as the held frame so browser scheduling can't make a chord.
+  await page.evaluate((step) => {
+    function stamp(event: Event) {
+      const s: unknown = window.__kiln?.state();
+      const tick = Number(Reflect.get(Object(s), 'step'));
+      Object.defineProperty(event, 'timeStamp', { value: tick * step * 1000 });
+    }
+    for (const type of [
+      'keydown',
+      'keyup',
+      'pointerdown',
+      'pointermove',
+      'pointerup',
+    ])
+      window.addEventListener(type, stamp, true);
+  }, STEP);
 }
 
 async function heldCopter(
@@ -40,16 +60,10 @@ async function heldCopter(
   expect(await applied(page)).toEqual(['L', 'L', 'P', 'sDown', 'sUp']);
 }
 
-test('a four-tap title rehearsal in level twenty still lands on the first sampled frame with gold saved', async ({
+test('a level 20 phrase accepts a full 200 ms between presses and keeps the saved gold', async ({
   page,
-  context,
 }) => {
-  await prepare(context, {
-    save: { tutorialDone: true },
-    boot: { hold: true, seed },
-  });
-  const half = await bank(page, 19);
-  expect(Math.round(half)).toBe(20);
+  await bank(page, 19);
   for (const [tick, key] of [
     [154, 'a'],
     [174, 'a'],
@@ -59,34 +73,33 @@ test('a four-tap title rehearsal in level twenty still lands on the first sample
     await seekTick(page, tick);
     await page.keyboard.press(key);
   }
-  await seekTick(page, 221);
+  await seekTick(page, 223);
   const s = await furyState(page);
   expect(s.meter.special?.footwork?.code).toBe('LLRR.LL');
   await heldCopter(page, s);
 });
 
-test('level 25 takes a three-in-two HOOF phrase under two thumbs off the downbeat and keeps the gold copter', async ({
+test('level 25 accepts uneven two-thumb gaps and keeps the gold copter', async ({
   page,
-  context,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await prepare(context, {
-    save: { tutorialDone: true },
-    boot: { hold: true, seed },
-  });
-  const half = await bank(page, 24);
-  expect(60 / (2 * STEP * half)).toBeCloseTo(174.24);
+  await bank(page, 24);
   const layout = await layoutOf(page);
   if (!layout) throw new Error('Missing thumb layout');
-  for (const [index, key] of (['L', 'L', 'P', 'S'] as const).entries()) {
+  for (const [tick, key] of [
+    [154, 'L'],
+    [170, 'L'],
+    [194, 'P'],
+    [206, 'S'],
+  ] as const) {
     const pad = layout.pads[key];
-    await seekTick(page, 154 + 4 * Math.round((index * half) / 3));
+    await seekTick(page, tick);
     await page.touchscreen.tap(pad.x + pad.w / 2, pad.y + pad.h / 2);
   }
-  await seekTick(page, 241);
+  await seekTick(page, 211);
   const s = await furyState(page);
   expect(s.meter.special).toMatchObject({
-    startTick: 239,
+    startTick: 211,
     footwork: { code: 'LLRR.LL', side: -1 },
   });
   await heldCopter(page, s);
@@ -95,52 +108,31 @@ test('level 25 takes a three-in-two HOOF phrase under two thumbs off the downbea
 for (const first of ['KeyW', 'KeyE']) {
   test(`the Boot of Justice lands from ${first} first without spending the charged Meat Copter`, async ({
     page,
-    context,
   }) => {
-    await prepare(context, {
-      save: { tutorialDone: true },
-      boot: { hold: true, seed },
-    });
-    const half = await bank(page);
-    for (const [slot, key] of [
-      'a',
-      'a',
-      'e',
-      's',
-      'e',
-      's',
-      'pair',
-      'w',
-    ].entries()) {
-      await seekTick(page, 150 + Math.round(slot * half));
+    await bank(page);
+    for (const [tick, key] of [
+      [150, 'a'],
+      [161, 'a'],
+      [180, 'e'],
+      [194, 's'],
+      [211, 'e'],
+      [224, 's'],
+      [246, 'pair'],
+      [263, 'w'],
+    ] as const) {
+      await seekTick(page, tick);
       if (key !== 'pair') await page.keyboard.press(key);
-      else
-        await page.evaluate((down) => {
-          const other = down === 'KeyE' ? 'KeyW' : 'KeyE';
-          for (const type of ['keydown', 'keyup']) {
-            for (const code of [down, other])
-              window.dispatchEvent(
-                new KeyboardEvent(type, {
-                  code,
-                  key: code.slice(-1).toLowerCase(),
-                  cancelable: true,
-                }),
-              );
-          }
-        }, first);
+      else {
+        const other = first === 'KeyE' ? 'KeyW' : 'KeyE';
+        await page.keyboard.down(first);
+        await page.keyboard.down(other);
+        await page.keyboard.up(first);
+        await page.keyboard.up(other);
+      }
     }
-    const start = 151 + Math.round(7 * half);
+    const start = 268;
     await seekTick(page, start + 1);
     const live = await furyState(page);
-    expect(live.meter.special).toMatchObject({
-      startTick: start,
-      footwork: { code: 'LLRR.LLR', side: -1 },
-    });
-    expect(live.tally.hits).toBe(15);
-    expect([
-      live.tally.drawnSpecial,
-      live.tally.lastSpecial?.uses ?? 0,
-    ]).toEqual(['copter', 0]);
     const chord =
       first === 'KeyE'
         ? ['P', { key: 'S', held: 'P' }]
@@ -157,6 +149,16 @@ for (const first of ['KeyW', 'KeyE']) {
       'sDown',
       'sUp',
     ]);
+    expect(live.meter.special).toMatchObject({
+      startTick: start,
+      footwork: { code: 'LLRR.LLR', side: -1 },
+    });
+    expect(live.tally.hits).toBe(15);
+    expect([
+      live.tally.drawnSpecial,
+      live.tally.lastSpecial?.uses ?? 0,
+    ]).toEqual(['copter', 0]);
+
     await seekTick(page, start + 185);
     const ended = await furyState(page);
     expect([
@@ -173,12 +175,7 @@ for (const first of ['KeyW', 'KeyE']) {
 
 test('a held SPECIAL released on Pause is cancelled on resume and a new tap still spends the bank', async ({
   page,
-  context,
 }) => {
-  await prepare(context, {
-    save: { tutorialDone: true },
-    boot: { hold: true, seed },
-  });
   await bank(page);
   await page.keyboard.down('w');
   await seekTick(page, 148);
@@ -196,25 +193,20 @@ test('a held SPECIAL released on Pause is cancelled on resume and a new tap stil
   ]).toEqual(['free', 'idle', 15]);
   expect(specialReady(held)).toBe(true);
   await page.keyboard.press('w');
-  await seekTick(page, 168);
+  await seekTick(page, 170);
   expect((await furyState(page)).meter.special).toMatchObject({
-    startTick: 166,
+    startTick: 170,
     id: 'copter',
   });
   expect(await applied(page)).toEqual(['sDown', 'cancel', 'sDown', 'sUp']);
 });
 
 test('seeking a saved pair and a solo SPECIAL through the page recovers the exact Boot instead of losing a thumb', async ({
-  context,
   page,
 }) => {
-  await prepare(context, {
-    save: { tutorialDone: true },
-    boot: { hold: true, seed },
-  });
-  const half = await bank(page);
-  const at = (slot: number) => 150 + Math.round(slot * half);
-  await seekTick(page, at(7) + 1, [
+  await bank(page);
+  const at = (slot: number) => 150 + 17 * slot;
+  await seekTick(page, at(7) + 4, [
     [at(0), 'L'],
     [at(1), 'L'],
     [at(2), 'P'],
@@ -280,14 +272,9 @@ async function overlap(page: Page, touch: boolean, reverse: boolean) {
 
 test('two overlapping pads keep the full bank in portrait and the reverse order stays safe after rotating', async ({
   page,
-  context,
   browserName,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await prepare(context, {
-    save: { tutorialDone: true },
-    boot: { hold: true, seed },
-  });
   await bank(page);
   await overlap(page, browserName === 'chromium', false);
   await seekTick(page, 159);

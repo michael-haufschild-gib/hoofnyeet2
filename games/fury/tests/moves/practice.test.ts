@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  CHORD_MS,
   CHORD_TICKS,
   FOOTWORK,
   judgeFootwork,
@@ -8,17 +9,10 @@ import {
   type FootPress,
   type FootFigure,
 } from '../../src/sim/footwork';
-import {
-  TITLE_TRACK,
-  bossTrack,
-  lapRate,
-  trackBeat,
-} from '../../src/sim/chart/music';
-import { HOME_CASTS } from '../../src/sim/content/companies';
-import { STEP } from '../../src/sim/tuning';
 import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../src/content/footwork';
+import { PracticeRoom } from '../../src/practice';
+import { practiceFixture } from './fixture';
 import {
-  finishPractice,
   advancePractice,
   earnedSide,
   MOVE_CALLS,
@@ -34,33 +28,25 @@ import {
 
 const first = FOOTWORK[0];
 if (!first) throw new Error('Missing opening figure');
-const beat = 60 / 144;
 const idle: PracticeTurn = { mode: 'ready' };
 
 function edges(
   figure: FootFigure,
-  tempo: number,
+  gapMs = 150,
   swapped = false,
-  phase?: number,
+  originMs = 2000,
 ) {
   const hands = new PracticeFingers();
   const result: FootPress[] = [];
   for (const [slot, cell] of moveStrip(figure).entries()) {
     const keys = [...MOVE_CALLS[cell.key].pads];
     if (swapped) keys.reverse();
-    const tap = (slot * tempo) / (2 * STEP);
-    const tick =
-      240 +
-      (phase === undefined
-        ? Math.round(tap)
-        : 4 * Math.ceil((phase + tap) / 4));
     for (const [offset, key] of keys.entries()) {
-      const pressed = tick + offset * (phase === undefined ? 1 : 4);
-      const edge = hands.down(key, key, pressed * STEP * 1000, tempo);
+      const edge = hands.down(key, key, originMs + slot * gapMs + offset * 10);
       if (!edge) throw new Error('Repeat during chord');
       result.push(edge);
+      hands.up(key);
     }
-    for (const key of keys) hands.up(key);
   }
   return result;
 }
@@ -79,7 +65,7 @@ function matchLive(figure: FootFigure, inputs: FootPress[]) {
       assert.equal(play.call.kind, 'complete');
       assert.equal(live, figure);
       assert.equal(earnedSide(figure, play), null);
-      play = finishPractice(play);
+      play = advancePractice(figure, play, edge.tick + CHORD_TICKS + 1);
       assert.equal(earnedSide(figure, play), figure.side);
       count++;
     }
@@ -87,12 +73,12 @@ function matchLive(figure: FootFigure, inputs: FootPress[]) {
   return count;
 }
 
-void test('practice and combat accept the same fifty routines at full and half speed in both thumb orders', () => {
+void test('practice and combat accept all fifty routines up to 200 ms per press in both thumb orders', () => {
   let accepted = 0;
   for (const figure of FOOTWORK) {
-    for (const tempo of [60 / 108, 60 / 160, 60 / (174 * 1.2), 2 * beat]) {
-      accepted += matchLive(figure, edges(figure, tempo));
-      accepted += matchLive(figure, edges(figure, tempo, true));
+    for (const gapMs of [50, 100, 150, 200]) {
+      accepted += matchLive(figure, edges(figure, gapMs));
+      accepted += matchLive(figure, edges(figure, gapMs, true));
     }
   }
   assert.equal(accepted, 400);
@@ -180,18 +166,48 @@ void test('primary mouse follows the four drawn pads while wheel and secondary k
   assert.equal(practiceMouse('P', 0), 'P');
 });
 
-void test('only overlapping fresh contacts mark the second physical press and losing focus frees every key', () => {
+void test('a second fresh press within 33 ms pairs after release and losing focus frees every key', () => {
   const hands = new PracticeFingers();
-  assert.equal(hands.down(4, 'P', 0, beat)?.held, undefined);
-  assert.equal(hands.down(4, 'P', 1, beat), null);
-  assert.equal(hands.down(5, 'S', 2, beat)?.held, 'P');
+  assert.equal(hands.down(4, 'P', 0)?.held, undefined);
+  assert.equal(hands.down(4, 'P', 1), null);
   hands.up(4);
+  assert.equal(hands.down(5, 'S', 33)?.held, 'P');
   hands.up(5);
-  assert.equal(hands.down(5, 'S', 3, beat)?.held, undefined);
-  hands.up(5);
-  assert.equal(hands.down(4, 'P', 4, beat)?.held, undefined);
+  assert.equal(hands.down(4, 'P', 66.01)?.held, undefined);
   hands.clear();
-  assert.equal(hands.down(4, 'P', 5, beat)?.held, undefined);
+  assert.equal(hands.down(4, 'P', 70)?.held, undefined);
+});
+
+void test('a held mistake and its later cancellation cannot steal either half of a fresh pair', () => {
+  const hands = new PracticeFingers();
+  hands.down(1, 'L', 10);
+  assert.equal(hands.down(2, 'R', 20)?.held, 'L');
+  hands.restart(2, 'R', 20);
+  assert.equal(hands.down(1, 'L', 21), null);
+  assert.equal(hands.cancel(1), false);
+  hands.up(2);
+  assert.equal(hands.down(3, 'P', 20 + CHORD_MS)?.held, 'R');
+  assert.equal(hands.cancel(3), true);
+  assert.equal(hands.down(1, 'S', 54)?.held, undefined);
+});
+
+void test('each tap resets 200 ms and a late tap inside the same simulation tick still misses', () => {
+  for (const gap of [200, 200.01]) {
+    const hands = new PracticeFingers();
+    const tap = (key: FootPress['key'], ms: number) => {
+      const hit = hands.down(key, key, ms) ?? assert.fail('Repeated contact');
+      hands.up(key);
+      return hit;
+    };
+    const one = practicePress(first, idle, tap('L', 1));
+    const two = practicePress(first, one, tap('L', 201));
+    const three = practicePress(first, two, tap('P', 201 + gap));
+    assert.equal(
+      'call' in three && three.call.kind,
+      gap === 200 ? 'next' : 'late',
+    );
+    assert.equal('call' in three && three.call.index, gap === 200 ? 3 : 2);
+  }
 });
 
 function chordTrial(key: 'LR' | 'RP' | 'SP') {
@@ -200,7 +216,7 @@ function chordTrial(key: 'LR' | 'RP' | 'SP') {
   const strip = moveStrip(fig);
   const box = strip.find((cell) => cell.key === key);
   if (!box) throw new Error('Missing box');
-  const keys = edges(fig, beat);
+  const keys = edges(fig);
   const last = keys[box.first + 1];
   const start = keys[box.first];
   if (!last || !start) throw new Error('Missing contact');
@@ -210,7 +226,7 @@ function chordTrial(key: 'LR' | 'RP' | 'SP') {
   return { fig, box, waiting, last, start };
 }
 
-void test('both actual taps appear in the same box, a released finger fails, and the missed partner stays on screen', () => {
+void test('both actual taps appear in the same box and a missed partner stays on screen', () => {
   for (const pair of ['LR', 'RP', 'SP'] as const) {
     const { fig, box, waiting, last, start } = chordTrial(pair);
     const before = MOVE_CALLS[start.key].arrow;
@@ -220,18 +236,12 @@ void test('both actual taps appear in the same box, a released finger fails, and
       practicePrompt(fig, waiting),
       new RegExp(MOVE_CALLS[last.key].name),
     );
-    const expiry = advancePractice(
-      fig,
-      waiting,
-      start.tick + CHORD_TICKS + 1,
-      beat,
-    );
+    const expiry = advancePractice(fig, waiting, start.tick + CHORD_TICKS + 1);
     assert.match(practicePrompt(fig, expiry), /late/i);
     assert.equal(practicePress(fig, expiry, last), expiry);
     const miss = practicePress(fig, waiting, {
       key: last.key,
       tick: last.tick,
-      beat,
     });
     assert.match(practicePrompt(fig, miss), /together|overlap/i);
     assert.equal(earnedSide(fig, miss), null);
@@ -245,81 +255,108 @@ void test('a demo never earns an act and stops as soon as a physical press takes
   assert.equal(earnedSide(first, demo), null);
   assert.match(practicePrompt(first, demo), /Box 1/);
   assert.equal(
-    practicePress(first, demo, { key: 'L', tick: 245, beat }).mode,
+    practicePress(first, demo, { key: 'L', tick: 245 }).mode,
     'play',
   );
-  assert.deepEqual(advancePractice(first, demo, 2400, beat), idle);
+  assert.deepEqual(advancePractice(first, demo, 2400), idle);
 });
 
-void test('a wrong opening names the actual button and keeps that first mistake through a trailing press', () => {
-  const wrong = practicePress(first, idle, { key: 'S', tick: 0, beat });
+void test('a wrong opening stays through another miss and a fresh HOOF counts as the first tap', () => {
+  const wrong = practicePress(first, idle, { key: 'S', tick: 0 });
   assert.match(practicePrompt(first, wrong), /Box 1.*SPECIAL/);
   assert.equal(pressedSigns(wrong, 0, 1), '↑');
   assert.equal(earnedSide(first, wrong), null);
-  assert.equal(
-    practicePress(first, wrong, { key: 'L', tick: 19, beat }),
-    wrong,
+  assert.equal(practicePress(first, wrong, { key: 'R', tick: 15 }), wrong);
+  const edge: FootPress = { key: 'L', tick: 19 };
+  const fresh = practicePress(first, idle, edge);
+  assert.deepEqual(practicePress(first, wrong, edge), fresh);
+  const later = { ...edge, tick: 1024 };
+  assert.deepEqual(
+    practicePress(first, fresh, later),
+    practicePress(first, idle, later),
   );
 });
 
-void test('a final SPECIAL waits for release or the overlap deadline and an overlapping POWER prevents the performance', () => {
-  const tape = edges(first, beat);
+void test('all fifty moves restart straight from a win in either thumb order without carrying over the final SPECIAL', () => {
+  for (const figure of FOOTWORK) {
+    let round: PracticeTurn = idle;
+    let start = 2000;
+    for (const swapped of [false, true, false]) {
+      const stamps = edges(figure, 150, swapped, start);
+      const last = stamps.at(-1);
+      if (!last) throw new Error('Missing SPECIAL');
+      for (const edge of stamps) round = practicePress(figure, round, edge);
+      round = advancePractice(figure, round, last.tick + CHORD_TICKS + 1);
+      assert.equal(earnedSide(figure, round), figure.side);
+      assert.equal('tape' in round && round.tape.length, figure.count);
+      assert.equal('tape' in round && round.tape[0]?.tick, stamps[0]?.tick);
+      assert.equal(
+        practicePress(figure, round, { key: 'S', tick: last.tick + 10 }),
+        round,
+      );
+      start += 2000;
+    }
+  }
+});
+
+void test('a final SPECIAL waits for its partner even after release and a paired POWER prevents the performance', () => {
+  const tape = edges(first);
   const last = tape.at(-1);
   if (!last) throw new Error('Missing final SPECIAL');
   let trial: PracticeTurn = idle;
   for (const edge of tape) trial = practicePress(first, trial, edge);
   assert.equal(earnedSide(first, trial), null);
-  assert.equal(earnedSide(first, finishPractice(trial)), first.side);
-  const early = advancePractice(
-    first,
-    trial,
-    last.tick + CHORD_TICKS - 1,
-    beat,
-  );
+  const early = advancePractice(first, trial, last.tick + CHORD_TICKS - 1);
   assert.equal(earnedSide(first, early), null);
   const rejected = practicePress(first, early, {
     key: 'P',
     held: 'S',
     tick: last.tick + CHORD_TICKS,
-    beat,
   });
   assert.equal(earnedSide(first, rejected), null);
   assert.match(practicePrompt(first, rejected), /SPECIAL alone/);
   assert.equal(pressedSigns(rejected, 3, 4), '↑↓');
-  const won = advancePractice(first, trial, last.tick + CHORD_TICKS, beat);
+  const won = advancePractice(first, trial, last.tick + CHORD_TICKS);
   assert.equal(earnedSide(first, won), first.side);
+  for (const gap of [1, CHORD_TICKS + 1]) {
+    const edge: FootPress = { key: 'L', tick: last.tick + gap };
+    assert.deepEqual(
+      practicePress(first, trial, edge),
+      practicePress(first, idle, edge),
+    );
+  }
 });
 
-function enterAtTempo(inputs: FootPress[], song: number) {
-  const tape: FootPress[] = [];
-  let result;
-  for (const press of inputs)
-    result = stampFootwork(tape, { ...press, beat: song });
-  return result?.code;
-}
-
-void test('each title figure survives the first touch straddling a 30 Hz frame across the tour', () => {
-  const title = trackBeat(TITLE_TRACK, 1);
-  const songs = new Set<number>();
-  for (const stop of [0, 12, 24, 36, 48]) {
-    const lap = lapRate(stop);
-    for (const { music, rate } of HOME_CASTS) {
-      songs.add(trackBeat(music, rate * lap));
-      songs.add(trackBeat(music, rate * lap * 1.1));
-    }
-    for (const act of [0, 4, 8])
-      songs.add(trackBeat(bossTrack(stop + act), lap));
-  }
+void test('each practice move survives a first touch between 30 Hz frames without intermediate paints', () => {
   for (const figure of FOOTWORK) {
-    for (let phase = 0; phase < 4; phase += 0.5) {
-      const taps = edges(figure, title, phase % 1 === 0, phase);
+    for (let phase = 0; phase < 8; phase++) {
+      const taps = edges(
+        figure,
+        200,
+        phase % 2 === 0,
+        2000 + (phase * 1000) / 240,
+      );
       assert.equal(matchLive(figure, taps), 1);
-      for (const song of songs)
-        assert.equal(
-          enterAtTempo(taps, song),
-          figure.code,
-          JSON.stringify({ song, phase }),
-        );
     }
   }
+});
+
+void test('a new HOOF interrupts the show and keeps its own kick alive through the previous act cleanup', async (t) => {
+  const { host, audio, platform, render, requests } = await practiceFixture(t);
+  const room = new PracticeRoom(host, audio, null);
+  await room.open(1);
+  room.place({ x: 0, y: 0, width: 320, height: 230 });
+  const files = requests.length;
+  const clean = room.perform(first.code, first.side, () =>
+    assert.fail('old show finished'),
+  );
+  room.press('L');
+  clean?.();
+  const drawn = render.draws;
+  assert.equal(platform.frames.listening, 1);
+  platform.frame(32);
+  assert.equal(render.draws, drawn + 1);
+  assert.equal(requests.length, files);
+  room.dispose();
+  assert.equal(platform.frames.listening, 0);
 });

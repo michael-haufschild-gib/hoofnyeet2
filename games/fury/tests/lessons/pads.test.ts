@@ -145,14 +145,17 @@ void test('holding the locked trigger never steals a gold SPECIAL and a fresh tr
   page.input.samplePad([0, 6], 18);
   page.input.samplePad([], 24);
   page.input.samplePad([6], 28);
-  page.input.samplePad([0, 6], 35);
+  page.input.samplePad([], 34);
+  page.input.samplePad([6], 70);
+  page.input.samplePad([0, 6], 103);
   assert.deepEqual(heard, [
     ['sDown', 10],
     ['sUp', 13],
     ['sDown', 18],
     ['sUp', 24],
-    ['P', 28],
-    [{ key: 'S', held: 'P' }, 35],
+    [{ key: 'P', held: 'S' }, 28],
+    ['P', 70],
+    [{ key: 'S', held: 'P' }, 103],
   ]);
 });
 

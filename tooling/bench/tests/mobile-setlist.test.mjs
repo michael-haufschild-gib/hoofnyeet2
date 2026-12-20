@@ -3,6 +3,7 @@ import test from 'node:test';
 import { runMobileCareer } from '../../../games/fury/scripts/players/career.mjs';
 import { createMobilePilot } from '../../../games/fury/scripts/players/mobile.mjs';
 import { mobilePerson } from '../../../games/fury/scripts/players/people.mjs';
+import { MobileThumbs } from '../../../games/fury/scripts/players/thumbs.mjs';
 import { mobilePhrase } from '../../../games/fury/scripts/players/phrases.mjs';
 import { furySim } from '../../../games/fury/src/sim/def.ts';
 import { FOOTWORK } from '../../../games/fury/src/sim/footwork.ts';
@@ -24,18 +25,23 @@ const trained = {
   slip: 0,
 };
 
-void test('a runner can count three even boxes on two fast beats, keep song tempo through 172 or keep the title pulse', () => {
-  const times = (tempo, bpm) => {
-    const person = mobilePerson({ ...trained, hz: 60, tempo });
-    return mobilePhrase(0, 0, 60 / bpm, person, () => 0.5, 0).notes.map(
+void test('familiar tempo options preserve a runner’s own cadence across songs while effort slows the hands', () => {
+  const times = (tempo, bpm, load, roll = () => 0.5) => {
+    const person = mobilePerson({ ...trained, tempo, rate: 7.5, fatigue: 0.2 });
+    return mobilePhrase(0, 0, 60 / bpm, person, roll, load).notes.map(
       (n) => n.at,
     );
   };
-  assert.deepEqual(times('ride', 180), [0, 26, 54, 80]);
-  assert.deepEqual(times('live', 180), [0, 20, 40, 60]);
-  assert.deepEqual(times('title', 180), [0, 22, 46, 68]);
-  assert.deepEqual(times('ride', 172), [0, 20, 42, 62]);
-  assert.deepEqual(times('ride', 120), [0, 30, 60, 90]);
+  for (const tempo of ['live', 'title', 'ride'])
+    for (const bpm of [108, 160, 172, 180, 219.648]) {
+      assert.deepEqual(times(tempo, bpm, 0), [0, 16, 32, 48]);
+      assert.deepEqual(times(tempo, bpm, 1), [0, 20, 40, 60]);
+    }
+  const draw = [0.5, 0.9, 0.1].flatMap((n) => [n, n, n]);
+  assert.deepEqual(
+    times('live', 180, 0, () => draw.shift() ?? 0.5),
+    [0, 18, 32, 48],
+  );
   assert.throws(() => mobilePerson({ ...trained, tempo: 'perfect' }), /tempo/);
 });
 
@@ -94,28 +100,25 @@ void test('a missed setlist advances one page while Again restores the opening b
   assert.deepEqual(play(42, 2).plans, [2, 3]);
 });
 
-void test('the fifth score borrows fifty milliseconds from the rest without shifting the first or last stroke', () => {
-  const plain = mobilePerson({ ...trained, setlist: false });
-  const practiced = mobilePerson(trained);
-  const score = (person) =>
+void test('a rehearsed fifth score has seven consecutive boxes and the pair retains its own second down', () => {
+  const score = (setlist) =>
     mobilePhrase(
       4,
       0,
       0.45,
-      person,
+      mobilePerson({ ...trained, rate: 7.5, setlist }),
       () => 0.5,
       0,
-      () => 0.5,
     ).notes;
-  const a = score(plain);
-  const b = score(practiced);
+  const plain = score(false);
+  assert.deepEqual(score(true), plain);
   assert.deepEqual(
-    a.map((n) => n.pad),
-    b.map((n) => n.pad),
+    plain.map((n) => n.at),
+    [0, 16, 32, 48, 48, 64, 80, 96],
   );
   assert.deepEqual(
-    a.map((n, i) => n.at - b[i].at),
-    [0, 0, 0, 6, 6, 6, 6, 0],
+    plain.map((n) => n.pair),
+    [false, false, false, true, false, false, false, false],
   );
 });
 
@@ -143,18 +146,36 @@ void test('a pinched 30 Hz pair lets the left thumb lead YEET and SPECIAL lead P
   assert.equal(pads(4), 'LLPRLRPS');
   assert.equal(pads(5), 'LLPPRLPS');
   assert.equal(pads(3), 'LLPRPRSPS');
-  assert.equal(score(5)[3].space, 32);
-  assert.equal(score(5)[4].space, undefined);
+  assert.equal(score(5)[3].at, score(5)[4].at);
+  const hands = new MobileThumbs(person, () => 0.5);
+  hands.advance(0);
+  assert.equal(hands.press('L', 'phrase'), true);
+  for (let tick = 4; tick < 32; tick += 4) {
+    hands.advance(tick);
+    assert.equal(hands.press('P', 'phrase'), false);
+  }
+  hands.advance(32);
+  assert.equal(hands.press('P', 'phrase'), true);
+  assert.deepEqual(hands.actions, ['cancel', 'P']);
   assert.equal(person.setlist, true);
 });
 
-void test('the fifth score leaves a gap after a late POWER at 30 Hz and lands both halves of the pair', () => {
+void test('the fifth score at 30 Hz honors the 200 ms thumb switch and lands the pair in the same frame', () => {
   const edges = [];
-  const play = rehearsal({ hz: 30, pinch: true, onEdge: (e) => edges.push(e) });
+  const play = rehearsal({
+    hz: 30,
+    moveMs: 200,
+    pinch: true,
+    onEdge: (e) => edges.push(e),
+  });
   const take = play(46, 2, [1, 2, 3, 4]);
   assert.deepEqual(take, { plans: [5, 6], fired: ['LLRR.RX'] });
   const taps = edges.filter((e) => e.down && e.context === 'phrase');
-  assert.ok(taps[3].tick - taps[2].tick >= 32);
+  assert.equal(taps[2].tick - taps[1].tick, 24);
+  assert.ok(taps[3].tick - taps[2].tick >= 20);
+  assert.equal(taps[4].tick, taps[3].tick);
+  assert.equal(taps[5].tick - taps[3].tick, 24);
+  assert.equal(taps[6].tick - taps[5].tick, 24);
   assert.equal(taps[3].pad, 'P');
   assert.equal(taps[4].pad, 'R');
   const lift = edges.find(

@@ -14,7 +14,7 @@ import { CountStrip, MoveTiming } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { PracticeFloor } from './studio';
 import type { coverGuide } from './cover';
-import { practiceStep, practiceTempo, type PracticeCount } from './rotation';
+import { practiceStep } from './rotation';
 import './book.css';
 import './practice.css';
 import './studio.css';
@@ -29,7 +29,6 @@ interface BookProps extends GuideProps {
   host: Host;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
-  beat: number;
   onBack: () => void;
 }
 
@@ -136,16 +135,6 @@ function Headline({
   );
 }
 
-function stageTempo({ slow, source, fast }: MoveLesson) {
-  if (slow) return 'Half speed for practice only.';
-  if (source === 'Three') return 'Three boxes per two beats.';
-  if (fast && source === 'Song') return 'Try 3 in 2 for more room.';
-  if (source === 'Song') return 'Turn Song off for 160 BPM.';
-  return source
-    ? 'Tap Song for this fight’s beat.'
-    : 'Take this beat into any fight.';
-}
-
 interface CardProps extends GuideProps {
   earned: number;
   host: Host;
@@ -246,9 +235,8 @@ function BookCard(props: CardProps) {
               figure={lesson.figure}
               change={earned > 1 ? (by) => choose(at + by) : undefined}
             />
-            <MoveTiming {...lesson} />
+            <MoveTiming />
             <CountStrip
-              tempo={lesson}
               figure={lesson.figure}
               round={trial.round}
               intro={lesson.guide?.invite}
@@ -256,8 +244,8 @@ function BookCard(props: CardProps) {
             <PracticeTools trial={trial} />
             <div className="fury-move-invite">
               <p>
-                <strong>{stageTempo(lesson)}</strong> No SPECIAL charge needed.
-                {Math.round(COMMAND_REST_TICKS * STEP)}s rest in battle.
+                <strong>Keeps your SPECIAL.</strong> Reuse after{' '}
+                {Math.round(COMMAND_REST_TICKS * STEP)}s.
               </p>
               <MenuButton ref={play} onClick={practise}>
                 Practice
@@ -270,17 +258,6 @@ function BookCard(props: CardProps) {
   );
 }
 
-function useTempo(beat: number) {
-  const [slow, setSlow] = useState(false);
-  const [source, setSource] = useState<PracticeCount>('Title');
-  const tempo = practiceTempo(beat, source, slow);
-  return {
-    ...tempo,
-    changeSpeed: () => setSlow(!slow),
-    changeSource: () => setSource(tempo.next),
-  };
-}
-
 /** The book and the ring keep one chosen routine, with no campaign progress to spend or bank. */
 export function FuryMoves({
   host,
@@ -289,20 +266,17 @@ export function FuryMoves({
   art,
   audio,
   onBack,
-  beat,
   cover,
 }: BookProps) {
   const [at, select] = useState(rehearsalAt ?? cover?.at ?? 0);
   const [practice, enter] = useState(rehearsalAt !== undefined);
   const [pictures] = useState(() => (art ? undefined : new PracticePictures()));
   useLayoutEffect(() => pictures?.watch(host), [pictures, host]);
-  const tempo = useTempo(beat);
   const figure = at < earned ? FOOTWORK[at] : undefined;
   if (!figure) throw new Error('Move missing from the book');
   const lesson = {
     figure,
     guide: practiceStep(figure, earned),
-    ...tempo,
   };
   if (practice)
     return (

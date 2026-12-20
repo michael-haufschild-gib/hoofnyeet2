@@ -9,13 +9,13 @@ import type { Host } from '../../../../../packages/host/src/index';
 import { GameViewport } from '../../../../../packages/react/src/index';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import { bindPracticePad } from '../../input';
-import type { FootCode } from '../../sim/types/footwork';
+import { CHORD_MS, PRESS_MS } from '../../sim/footwork';
 import type { Side } from '../../sim/types/types';
 import type { PracticeRoom } from '../../practice';
 import { MenuButton } from '../paper/button';
 import { CountStrip, PracticePads } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
-import { earnedSide } from './rehearsal';
+import { earnedSide, MOVE_CALLS } from './rehearsal';
 import { usePracticeRoom, type PracticeVenue } from './use-practice-room';
 
 interface RoomProps extends PracticeVenue {
@@ -68,35 +68,49 @@ function Doors({
   );
 }
 
+function startAgain(lesson: MoveLesson) {
+  const first = lesson.figure.notes[0];
+  return first ? 'Start again with ' + MOVE_CALLS[first.key].name : '';
+}
+
+function practiceHint(lesson: MoveLesson) {
+  const pairs = lesson.figure.notes.some((box) => box.key.length === 2);
+  const detail = pairs ? 'Pairs within ' + CHORD_MS + ' ms' : 'Your taps below';
+  return PRESS_MS + ' ms to next tap · ' + detail;
+}
+
 function Reprise({
   room,
   host,
-  code,
+  lesson,
   side,
   done,
 }: {
   room: PracticeRoom;
   host: Host;
-  code: FootCode;
+  lesson: MoveLesson;
   side: Side;
   done: () => void;
 }) {
   const close = useRef<HTMLButtonElement>(null);
+  const { code } = lesson.figure;
   useLayoutEffect(() => {
     close.current?.focus({ preventScroll: true });
-    room.perform(code, side, done);
-    return () => room.stop();
+    return room.perform(code, side, done);
   }, [room, code, side, done]);
   return (
-    <div className="fury-performance">
+    <>
       <FloorWindow room={room} host={host} />
       <footer>
-        <h2>{FOOTWORK_BILL[code].name}</h2>
+        <h2>
+          {FOOTWORK_BILL[code].name}
+          <span className="fury-act-reach">{startAgain(lesson)}</span>
+        </h2>
         <MenuButton className="fury-back" ref={close} onClick={done}>
           Skip
         </MenuButton>
       </footer>
-    </div>
+    </>
   );
 }
 
@@ -134,7 +148,15 @@ function Revisit({ guide, again, replay }: RevisitProps) {
 
 function Buttons({ trial }: { trial: Trial }) {
   const reset = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => reset.current?.focus({ preventScroll: true }), []);
+  useLayoutEffect(() => {
+    const node = reset.current;
+    if (
+      !node
+        ?.closest('.fury-practice-take')
+        ?.querySelector('.fury-drums button:focus')
+    )
+      node?.focus({ preventScroll: true });
+  }, []);
   const done = trial.round.mode === 'play' && trial.round.call.kind !== 'next';
   useLayoutEffect(() => {
     const node = reset.current;
@@ -173,8 +195,9 @@ function Take({ host, room, trial, lesson, back, again, replay }: TakeProps) {
   useLayoutEffect(() => room.rehearse(), [room]);
   const { guide } = lesson;
   const won = earnedSide(lesson.figure, trial.round) !== null;
+  const done = trial.round.mode === 'play' && trial.round.call.kind !== 'next';
   return (
-    <div className="fury-practice-take">
+    <>
       <header>
         <MenuButton className="fury-back" onClick={back}>
           Back
@@ -189,35 +212,21 @@ function Take({ host, room, trial, lesson, back, again, replay }: TakeProps) {
         </h2>
         {guide && <span className="fury-sr">{guide.targets.spoken}</span>}
       </header>
-      <FloorWindow room={room} host={host} />
+      <FloorWindow key={won ? 'won' : 'take'} room={room} host={host} />
       {won ? (
-        <div className="fury-gag-tally">
-          {FOOTWORK_BILL[lesson.figure.code].payoff}
-        </div>
+        <Revisit guide={guide} again={again} replay={replay} />
       ) : (
         <Buttons trial={trial} />
       )}
       <p className="fury-score-key">
-        {lesson.source === 'Three'
-          ? '3 in 2 · '
-          : lesson.source && lesson.source + ' · '}
-        {guide || lesson.source === 'Three'
-          ? Math.round(lesson.beat * 500) + ' ms/box'
-          : Math.round(60 / lesson.beat) + ' BPM'}{' '}
-        {!lesson.source && '· Move above '}· Your taps below
+        {done ? startAgain(lesson) : practiceHint(lesson)}
       </p>
       <CountStrip
-        tempo={lesson}
         figure={lesson.figure}
         round={trial.round}
         intro={guide?.cue}
       />
-      {won ? (
-        <Revisit guide={guide} again={again} replay={replay} />
-      ) : (
-        <PracticePads trial={trial} />
-      )}
-    </div>
+    </>
   );
 }
 
@@ -246,12 +255,13 @@ export function PracticeFloor(props: RoomProps) {
   const session = typeof room === 'string' ? null : room;
   const trial = useRehearsal(host.platform, lesson, session);
   const side = earnedSide(lesson.figure, trial.round);
-  const [finished, end] = useState(false);
-  const done = useCallback(() => end(true), []);
-  const playing = side !== null && !finished;
+  const [finished, end] = useState<Trial['round'] | null>(null);
+  const { round } = trial;
+  const done = useCallback(() => end(round), [round]);
+  const playing = side !== null && finished !== round;
   const back = playing ? done : onBack;
   const dialog = useRef<HTMLDialogElement>(null);
-  usePad(dialog, host, trial, session !== null && side === null);
+  usePad(dialog, host, trial, session !== null);
   useLayoutEffect(() => {
     const node = dialog.current;
     node?.showModal();
@@ -267,35 +277,38 @@ export function PracticeFloor(props: RoomProps) {
         event.preventDefault();
         back();
       }}
-      onKeyDown={session && side === null ? trial.onKeyDown : undefined}
+      onKeyDown={session ? trial.onKeyDown : undefined}
       onKeyUp={trial.onKeyUp}
     >
       {art === null && <GameViewport host={host} className="fury-canvas" />}
       {typeof room === 'string' ? (
         <Doors status={room} retry={retry} back={back} />
-      ) : playing ? (
-        <Reprise
-          room={room}
-          host={host}
-          code={lesson.figure.code}
-          side={side}
-          done={done}
-        />
       ) : (
-        <Take
-          key={side}
-          host={host}
-          room={room}
-          lesson={lesson}
-          back={onBack}
-          trial={trial}
-          again={(to) => {
-            trial.reset();
-            end(false);
-            props.select(to);
-          }}
-          replay={() => end(false)}
-        />
+        <div className={playing ? 'fury-performance' : 'fury-practice-take'}>
+          {playing ? (
+            <Reprise
+              room={room}
+              host={host}
+              lesson={lesson}
+              side={side}
+              done={done}
+            />
+          ) : (
+            <Take
+              host={host}
+              room={room}
+              lesson={lesson}
+              back={onBack}
+              trial={trial}
+              again={(to) => {
+                trial.reset();
+                props.select(to);
+              }}
+              replay={() => end(null)}
+            />
+          )}
+          <PracticePads trial={trial} />
+        </div>
       )}
     </dialog>
   );

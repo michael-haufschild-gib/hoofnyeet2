@@ -8,6 +8,7 @@ import {
 import { commandShow } from '../../src/sim/types/command';
 import { specialCost } from '../../src/sim/types/special';
 import type { FuryState } from '../../src/sim/types/types';
+import { settledTap } from '../rhythm/fingering';
 import { STEP } from '../../src/sim/tuning';
 import {
   lessonWave,
@@ -38,7 +39,7 @@ function phrase(s: FuryState, other = false) {
     return;
   }
   for (const [i, key] of (['L', 'R', 'R', 'L', 'P', 'R'] as const).entries()) {
-    until(s, base + (i < 4 ? i : i + 1) * 20);
+    until(s, base + Math.round((i * 140) / 6));
     playButtons(s, key);
   }
   until(s, base + 140);
@@ -201,13 +202,13 @@ void test('a whole rejected phrase during a show leaves the next fresh SPECIAL a
   until(s, end - 83);
   phrase(s, true);
   assert.deepEqual(
-    playButtons(s, 'sDown', 'sUp').filter((e) => e.type === 'special'),
+    settledTap(s).filter((e) => e.type === 'special'),
     [],
   );
   until(s, end + 20);
   assert.equal(specialReady(s), true);
   marchingSheep(s, s.time, -1);
-  const fresh = playButtons(s, 'sDown', 'sUp');
+  const fresh = settledTap(s);
   assert.deepEqual(
     fresh.filter((e) => e.type === 'special'),
     [{ type: 'special', stage: 'fire', id: 'quake' }],
@@ -216,7 +217,7 @@ void test('a whole rejected phrase during a show leaves the next fresh SPECIAL a
 });
 
 function checkProtectedFinish(s: FuryState) {
-  const finish = playButtons(s, 'sDown', 'sUp');
+  const finish = settledTap(s);
   assert.deepEqual(
     finish.filter((e) => e.type === 'special' || e.type === 'switchTricks'),
     [],
@@ -225,22 +226,22 @@ function checkProtectedFinish(s: FuryState) {
 }
 
 void test('both SP orders finishing inside a show or across its last tick protect the terminal S only', () => {
-  for (const start of [-11, -4])
+  for (const start of [-7, -2])
     for (const powerFirst of [false, true]) {
       const s = stage();
       launch(s);
       const end = s.step + commandShow('LRRL.RR').ticks;
       until(s, end + start - 1);
       playButtons(s, powerFirst ? 'P' : 'sDown');
-      until(s, end + start + 7);
+      until(s, end + start + 3);
       playButtons(
         s,
         powerFirst ? { key: 'S', held: 'P' } : { key: 'P', held: 'S' },
       );
       playButtons(s, 'sUp');
-      until(s, end + 19);
+      until(s, end + 17);
       checkProtectedFinish(s);
-      assert.equal(s.meter.special?.startTick, end + 21);
+      assert.equal(s.meter.special?.startTick, end + 27);
     }
 });
 
@@ -251,7 +252,7 @@ void test('an S first overlap on a cooling repeat cancels the switch request wit
   phrase(s);
   playButtons(s, 'sDown');
   assert.equal(s.meter.solo?.kind, 'switch');
-  until(s, s.step + 7);
+  until(s, s.step + 3);
   const events = playButtons(s, { key: 'P', held: 'S' }, 'sUp');
   assert.deepEqual(
     events.filter((e) => e.type === 'special' || e.type === 'switchTricks'),
@@ -274,9 +275,9 @@ void test('a split POWER then SPECIAL on either side of the show ending protects
       playButtons(s, key);
     }
     until(s, split - 1);
-    playButtons(s, 'sDown', 'sUp');
+    settledTap(s);
     until(s, split + 9);
     checkProtectedFinish(s);
-    assert.equal(s.meter.special?.startTick, split + 11);
+    assert.equal(s.meter.special?.startTick, split + 19);
   }
 });

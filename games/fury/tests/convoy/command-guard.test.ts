@@ -19,7 +19,8 @@ function playRight(first: number) {
   if (!guest) assert.fail('Missing duet');
   const egg = bossLaunch(s, host);
   const hp = [host.hp, guest.hp];
-  let tick = first;
+  // Place the final S four ticks before contact so the same two shells are in flight.
+  let tick = first + 4;
   for (const key of ['R', 'R', 'P', 'sDown'] as const) {
     waitUntil(s, tick - 1);
     playButtons(s, key);

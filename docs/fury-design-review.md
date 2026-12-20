@@ -2,9 +2,9 @@
 
 ## December 20 · playing by feel
 
-**A speedrunner should be able to ride the blur.** Learn a few phrases, know the tempo by feel, and choose when to kick through the fireworks or rest. A first-time masher should still get a spectacular result from ordinary kicks. Keep the mess. Give the player a clear start, contact and payoff for the thing they caused.
+**A speedrunner should be able to ride the blur.** Learn a few phrases, learn how long each buys you, and choose when to kick through the fireworks or rest. A first-time masher should still get a spectacular result from ordinary kicks. Keep the mess. Give the player a clear start, contact and payoff for the thing they caused.
 
-**Keep two ways into the rhythm.** [Practice](fury-moves.md) starts at 160 BPM. During a fast fight you can also count three evenly spaced boxes across two beats. In [twelve matched simulations](fury-playtesting.md#count-by-feel--rules-85) that saved about 26 presses per level between levels 41 and 120 versus chasing every half beat. Both steadier counts got all twelve pilots past 200 with retries. Neither produced a deathless run. Ask real players whether they notice the head nod and can get back into a phrase after a miss, including with sound muted.
+**Let the music carry the chaos.** Buttercup can nod along and incoming crowds can follow the track. Players enter a [POWER move](fury-moves.md) whenever they want. Each press gives 200 ms for the next, with 33 ms between the buttons of a pair. Earlier simulations with fixed musical counts describe the retired rules.
 
 **Watch the second wall.** All twelve casual mashers reached 30 after early recovery and a double-kick opportunity against repeating bosses. Only two cleared 45 in ten attempts per level. Check how many use their first POWER ticket and whether a phrase gives them a real break. Keep the overloaded stage and the instant kicks.
 

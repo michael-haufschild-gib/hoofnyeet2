@@ -52,11 +52,6 @@
   padding: 0.15rem 0;
   font: 400 clamp(0.77rem, 2.88vw, 0.92rem)/1 var(--display);
 }
-.fury-steps[data-count='Three'] li:nth-child(3n + 1) small {
-  background: #ffcd35;
-  color: var(--ink);
-  border-radius: 0.16rem;
-}
 .fury-steps b {
   display: grid;
   height: clamp(2.04rem, 7.52vw, 3rem);
@@ -74,12 +69,6 @@
   border-radius: 0.12em;
   background: var(--paint);
   color: var(--letter, var(--ink));
-}
-.fury-steps [data-kick='-'] b {
-  display: grid;
-  place-items: center;
-  border: 1px dashed var(--cream);
-  color: var(--cream);
 }
 .fury-steps i {
   display: none;
@@ -151,11 +140,7 @@
   background: #0c6658;
 }
 
-.fury-receipt:is(
-  [data-result='wrong'],
-  [data-result='early'],
-  [data-result='late']
-) {
+.fury-receipt:is([data-result='wrong'], [data-result='late']) {
   background: #a8193c;
 }
 
@@ -283,12 +268,6 @@
 .fury-steps[data-thumbs='5'] {
   --line: 5;
 }
-.fury-steps[data-thumbs='6'] {
-  --line: 6;
-}
-.fury-steps[data-thumbs='7'] {
-  --line: 7;
-}
 
 @media (max-width: 469px), (orientation: portrait) {
   .fury-steps[data-thumbs]:not([data-thumbs='2']) {
@@ -316,7 +295,9 @@
     font-size: 0.7rem;
     gap: 0;
   }
-  .fury-practice-take:has([data-thumbs]) .fury-drums button {
+  :is(.fury-practice-take:has([data-thumbs]), .fury-performance)
+    .fury-drums
+    button {
     min-height: 2.95rem;
   }
   .fury-studio .fury-steps[data-thumbs] i {

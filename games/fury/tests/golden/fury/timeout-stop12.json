@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 93,
+    "rules": 94,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,13 +46,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 93,
-      "from": 92,
-      "reason": "Hold the active Rampage clock while the player reads or rerolls a perk offer. Preserve the cost of the verdict and the trip. Reading a card must never change the next fight.",
+      "rules": 94,
+      "from": 93,
+      "reason": "Every new POWER press gets 200 ms from the preceding press, with 33 ms between paired downs even across a release. Remove mandatory rests and song timing. Preserve button order and protect SPECIAL.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 92,
+        "baselineRules": 93,
         "rows": 72,
         "outside": []
       }

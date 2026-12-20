@@ -91,6 +91,16 @@ void test('A live SP uses two downs, a released S, and no immediate same-thumb r
   assert.equal(hands.available('L'), false);
   for (let tick = 29; tick <= 36; tick++) hands.advance(tick);
   assert.equal(hands.available('L'), true);
+  const split = new MobileThumbs(
+    mobilePerson(mobile),
+    mobileStream('physical'),
+  );
+  split.advance(4);
+  assert.equal(split.press('S', 'phrase'), true);
+  split.advance(8);
+  assert.equal(split.press('P', 'phrase'), true);
+  // One full 30 Hz frame exceeds the 33 ms pairing window.
+  assert.deepEqual(split.actions, ['P']);
 });
 
 void test('A movement limit applies to switching pads and a rest reduces accumulated effort', () => {
@@ -118,8 +128,12 @@ void test('A movement limit applies to switching pads and a rest reduces accumul
 });
 
 function stamp(hand, edge, physical) {
-  if (!edge.down) return physical.release(hand, edge.cancel);
-  return physical.press(hand, edge.pad === 'S' ? 'sDown' : edge.pad, edge.ms);
+  if (!edge.down) return [physical.release(hand, edge.cancel)];
+  const action = edge.pad === 'S' ? 'sDown' : edge.pad;
+  return [
+    physical.interruption(edge.ms),
+    physical.press(hand, action, edge.ms),
+  ];
 }
 
 function checkHand(held, prior, edge) {
@@ -137,14 +151,18 @@ function reassemble(edges) {
   const log = new Map();
   const prior = new Map();
   const held = new Set();
+  let attempt;
   for (const edge of edges) {
+    if (attempt !== edge.attempt) physical.clear();
+    attempt = edge.attempt;
     const { tick, hand, cancel } = edge;
     checkHand(held, prior, edge);
-    const action = stamp(hand, edge, physical);
-    if (cancel || action === undefined) continue;
-    const list = log.get(tick) ?? [];
-    list.push(action);
-    log.set(tick, list);
+    for (const action of stamp(hand, edge, physical)) {
+      if (cancel || action === undefined) continue;
+      const list = log.get(tick) ?? [];
+      list.push(action);
+      log.set(tick, list);
+    }
   }
   assert.equal(held.size, 0);
   return log;

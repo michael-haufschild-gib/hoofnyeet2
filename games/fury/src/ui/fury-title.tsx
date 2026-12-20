@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import type { Host } from '../../../../packages/host/src/index';
 import type { FuryAudio } from '../audio/audio';
-import { trackBeat, TITLE_TRACK } from '../sim/chart/music';
 import { powerCount } from '../sim/types/footwork';
 import { FuryMoves } from './moves/book';
 import { FEATS } from '../sim/gear/feats';
@@ -153,7 +152,7 @@ function PlayButtons({ run, level, daily, onPlay }: PlayProps) {
         <ReturningBill run={run} />
       ) : (
         <p className="fury-pitch">
-          <b>HOOF</b> left. <b>YEET</b> right. Kick on the beat.
+          <b>HOOF</b> left. <b>YEET</b> right. Kick anything that gets close.
           <br />
           Land {specialCost(0)} kicks to charge <b>SPECIAL</b>.
         </p>
@@ -333,7 +332,6 @@ export function FuryTitle({
           host={host}
           audio={audio}
           art={null}
-          beat={trackBeat(TITLE_TRACK, 1)}
           onBack={back}
         />
       )}

@@ -78,7 +78,7 @@ export interface SpecialAttack {
 }
 
 /** A physical S owns only the opportunity that was available on its down edge. */
-export type SoloPress = { untilTick: number } & (
+export type SoloPress = { untilTick: number; sealed?: true } & (
   | { kind: 'gold'; atHit: number }
   | { kind: 'command'; atHit: number; mark: FootMark }
   | { kind: 'switch'; mark: FootMark }

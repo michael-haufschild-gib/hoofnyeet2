@@ -3,6 +3,7 @@ import test from 'node:test';
 import { furySim } from '../../src/sim/def';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { commandShow } from '../../src/sim/types/command';
+import { settledTap } from '../rhythm/fingering';
 import { leadToFinal, waitForSlot } from '../lessons/player';
 import type { FootCode } from '../../src/sim/types/footwork';
 import { contactDamage } from '../../src/sim/combat/contact';
@@ -35,7 +36,7 @@ function receipts(events: FuryEvent[]) {
 function show(s: FuryState, code: FootCode) {
   leadToFinal(s, code);
   marchingSheep(s, s.time - 0.3, -1);
-  const result = playButtons(s, 'sDown', 'sUp');
+  const result = settledTap(s);
   waitForSlot(s, s.step + commandShow(code).ticks + GUARD_TICKS);
   return receipts(result);
 }
@@ -177,7 +178,7 @@ void test('a late first connection gets the promised guard through its last tick
   assert.equal(bonusCoverTicks(s, code), 0);
   leadToFinal(s, code);
   marchingSheep(s, s.time - 0.3, -1);
-  assert.deepEqual(receipts(playButtons(s, 'sDown', 'sUp')), [0]);
+  assert.deepEqual(receipts(settledTap(s)), [0]);
   waitForSlot(s, s.step + commandShow(code).ticks + GUARD_TICKS - 1);
   assert.equal(s.meter.guard?.untilTick, s.step + 1);
   assert.equal(afterglowTicks(s), 0);

@@ -6,6 +6,7 @@ import { stageSpecial } from '../../src/view/specials/special-show';
 import { specialCost } from '../../src/sim/types/special';
 import { STEP } from '../../src/sim/tuning';
 import { lessonWave, marchingSheep, playButtons } from '../combat/entrants';
+import { settledTap } from '../rhythm/fingering';
 import { standsLayout, loadedSpecialPad } from '../controls/stand-fixture';
 import { letteringCanvas, posterLines } from '../support/lettering';
 
@@ -29,15 +30,17 @@ async function bank(t: TestContext) {
 }
 
 void test('a stray POWER protects gold through a held SPECIAL, then the first fresh tap fires the saved move', async (t) => {
-  const { s, read, drawn } = await bank(t);
+  const { s, read, drawn, until } = await bank(t);
   playButtons(s, 'P');
   assert.equal(read(), 'POWER LINK');
   playButtons(s, 'sDown');
   assert.equal(read(), 'POWER LINK');
   playButtons(s, 'sUp');
+  assert.equal(read(), 'POWER LINK');
+  until(6);
   assert.equal(read(), 'TAP TO FIRE');
   assert.equal(s.tally.lastSpecial, undefined);
-  playButtons(s, 'sDown', 'sUp');
+  settledTap(s);
   assert.equal(read(), 'ASSQUAKE!');
   assert.equal(s.meter.special?.id, 'quake');
   assert.deepEqual(drawn, []);
@@ -46,54 +49,49 @@ void test('a stray POWER protects gold through a held SPECIAL, then the first fr
 void test('POWER points to the next playable tick at the exact end of its grace and the fire hint expires on the sim clock', async (t) => {
   const { s, read, until } = await bank(t);
   playButtons(s, 'P');
-  until(168);
+  until(24);
   assert.equal(read(), 'POWER LINK');
   playButtons(s);
   assert.equal(read(), 'TAP TO FIRE');
   const short = standsLayout(568, 320);
   assert.equal(read(short), 'TAP TO FIRE');
-  until(264);
+  until(120);
   assert.equal(read(), 'TAP TO FIRE');
   playButtons(s);
   assert.equal(read(), 'ASSQUAKE!');
-  playButtons(s, 'sDown', 'sUp');
+  settledTap(s);
   assert.equal(s.meter.special?.id, 'quake');
 });
 
-void test('the last protected down cannot expose the bank while the eight ticks for a chord are still open', async (t) => {
+void test('the last protected down cannot expose the bank while the four ticks for a pair are still open', async (t) => {
   const { s, read, until } = await bank(t);
   playButtons(s, 'P');
-  until(168);
+  until(24);
   playButtons(s, 'sDown');
-  until(176);
+  until(28);
   assert.equal(read(), 'POWER LINK');
   playButtons(s);
   assert.equal(read(), 'TAP TO FIRE');
-  playButtons(s, 'sUp', 'sDown', 'sUp');
+  playButtons(s, 'sUp');
+  settledTap(s);
   assert.equal(s.meter.special?.id, 'quake');
 });
 
-void test('the slow split chord in Cattle Scan protects gold even after the earlier POWER has aged out', async (t) => {
+void test('POWER LINK tracks fresh downs through a long failed phrase then offers the saved gold', async (t) => {
   const { s, read, until } = await bank(t);
-  s.grid.beat = 60 / 108;
-  playButtons(s, 'L');
-  until(33);
   playButtons(s, 'P');
-  until(67);
-  playButtons(s, 'R');
-  until(100);
-  playButtons(s, 'R', { key: 'L', held: 'R' });
-  until(167);
-  playButtons(s, 'L');
-  until(200);
-  playButtons(s, 'R');
-  until(233);
+  for (let i = 1; i <= 9; i++) {
+    until(i * 24);
+    assert.equal(read(), 'POWER LINK');
+    playButtons(s, 'R');
+  }
+  until(240);
   assert.equal(read(), 'POWER LINK');
-  until(265);
-  assert.equal(read(), 'POWER LINK');
-  playButtons(s, 'sDown', 'sUp');
-  assert.equal(s.meter.special, undefined);
+  settledTap(s);
+  assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(read(), 'TAP TO FIRE');
+  settledTap(s);
+  assert.equal(s.meter.special?.id, 'quake');
 });
 
 void test('a full rolling score yields to a real gold press when it would drop the first POWER', async (t) => {
@@ -103,7 +101,7 @@ void test('a full rolling score yields to a real gold press when it would drop t
   assert.equal(read(), 'POWER LINK');
   playButtons(s, 'R');
   assert.equal(read(), 'TAP TO FIRE');
-  playButtons(s, 'sDown', 'sUp');
+  settledTap(s);
   assert.equal(s.meter.special?.id, 'quake');
 });
 
@@ -127,20 +125,21 @@ void test('the first gold lesson yields to POWER without resurfacing over the ne
   banner.update(s, layout, STEP);
   assert.equal(read(), 'POWER LINK');
   assert.equal(banner.speaking, false);
-  playButtons(s, 'sDown', 'sUp');
+  settledTap(s);
   banner.update(s, layout, STEP);
   assert.equal(read(), 'TAP TO FIRE');
   assert.equal(banner.speaking, false);
 });
 
-void test('the twentieth kick under a held ordinary SPECIAL never claims a POWER link', async (t) => {
-  const { s, read } = await bank(t);
+void test('the final earning kick under a held ordinary SPECIAL never claims a POWER link', async (t) => {
+  const { s, read, until } = await bank(t);
   s.tally.hits = specialCost(s.stop) - 1;
   marchingSheep(s, STEP, -1);
   playButtons(s, 'sDown', 'L');
   assert.equal(s.tally.hits, specialCost(s.stop));
   assert.equal(read(), 'ASSQUAKE!');
   playButtons(s, 'sUp');
+  until(5);
   assert.equal(read(), 'ASSQUAKE!');
   assert.equal(s.meter.special, undefined);
 });
@@ -166,7 +165,7 @@ void test('a protected Meat Copter keeps the teeth and icon in place while the s
   playButtons(s, 'P');
   assert.equal(read(layout), 'POWER LINK');
   assert.deepEqual(place(), resting);
-  playButtons(s, 'sDown', 'sUp');
+  settledTap(s);
   assert.equal(read(layout), 'TAP TO FIRE');
   assert.deepEqual(place(), resting);
 });

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import type { FuryState } from '../../src/sim/types/types';
+import { playButtons } from '../combat/entrants';
 import {
   FOOTWORK,
   stampFootwork,
@@ -17,13 +19,13 @@ function button(key: string | undefined): FootPad {
   if (key === 'L' || key === 'R' || key === 'P' || key === 'S') return key;
   assert.fail('Unsupported physical button');
 }
-/** Every held-button order, at one slot per twenty ticks. */
+/** Every physical pair order, twenty ticks between boxes and four within a pair. */
 export function fingerings(piece: FootFigure) {
   let rows: FootPress[][] = [[]];
   for (const { key, slot } of piece.notes) {
     const first = button(key[0]);
     const tick = slot * 20;
-    const a = { key: first, tick, beat: 1 / 3 };
+    const a = { key: first, tick };
     if (key.length === 1) {
       for (const line of rows) line.push(a);
       continue;
@@ -31,8 +33,8 @@ export function fingerings(piece: FootFigure) {
     const last = button(key[1]);
     const b = { ...a, key: last };
     rows = rows.flatMap((line) => [
-      [...line, a, { ...b, held: first, tick: tick + 5 }],
-      [...line, b, { ...a, held: last, tick: tick + 5 }],
+      [...line, a, { ...b, held: first, tick: tick + 4 }],
+      [...line, b, { ...a, held: last, tick: tick + 4 }],
     ]);
   }
   return rows;
@@ -49,4 +51,20 @@ export function stampPhrase(line: FootPress[]) {
   let move;
   for (const edge of line) move = stampFootwork(tape, edge);
   return move;
+}
+
+/** Even a fingertip tap stays provisional through the four-tick pair window. */
+export function settledTap(s: FuryState) {
+  for (let i = 0; i < 4; i++) {
+    const events = i ? playButtons(s) : playButtons(s, 'sDown', 'sUp');
+    assert.deepEqual(
+      events.filter(
+        (e) =>
+          e.type === 'switchTricks' ||
+          (e.type === 'special' && e.stage === 'fire'),
+      ),
+      [],
+    );
+  }
+  return playButtons(s);
 }

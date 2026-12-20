@@ -55,10 +55,22 @@ function player(options) {
   return { plans, play, pilot };
 }
 
-void test('a right-leading 240 ms reach tries the next book entry after two split pairs without changing the fixed comparison', () => {
-  const fixed = player({ adapt: false });
+void test('a right-leading 240 ms reach tries the next book entry after two unreachable HOOF to POWER switches without changing the fixed comparison', () => {
+  const taps = [];
+  const fixed = player({
+    adapt: false,
+    onEdge: (edge) => {
+      if (edge.down && edge.context === 'phrase') taps.push(edge);
+    },
+  });
   const skilled = player({});
-  fixed.play(58, 600);
+  assert.deepEqual(fixed.play(58, 600), []);
+  assert.deepEqual(
+    taps.slice(0, 3).map((edge) => edge.pad),
+    ['R', 'L', 'P'],
+  );
+  assert.ok(taps[2].tick - taps[1].tick >= 29);
+  assert.ok(taps[4].tick - taps[2].tick >= 29);
   skilled.play(58, 600);
   assert.deepEqual(fixed.plans.slice(0, 3), [9, 9, 9]);
   assert.deepEqual(skilled.plans.slice(0, 3), [9, 9, 10]);
@@ -75,13 +87,14 @@ void test('a missed sole lesson leaves ordinary play intact and waits for a late
   assert.equal(p.plans[2], 1);
 });
 
-void test('a right-leading player waits for both thumbs at the printed pair and lands the ninth move without any extra input', () => {
+void test('a right-leading player with a 200 ms reach waits for both thumbs at the printed pair and lands the ninth move without any extra input', () => {
   for (const hz of [60, 120]) {
     const taps = [];
     const p = player({
       hz,
       adapt: false,
       together: true,
+      moveMs: 200,
       onEdge: (edge) => {
         if (edge.down) taps.push(edge);
       },
@@ -91,8 +104,10 @@ void test('a right-leading player waits for both thumbs at the printed pair and 
       taps.map((edge) => edge.pad),
       ['R', 'L', 'P', 'R', 'L', 'P', 'L', 'S'],
     );
-    assert.ok(taps[4].tick - taps[3].tick <= 4);
-    assert.ok(taps[4].tick - taps[2].tick >= 29);
+    assert.ok(taps[4].ms - taps[3].ms <= 33);
+    assert.equal(taps[2].tick - taps[1].tick, 24);
+    assert.equal(taps[5].tick - taps[4].tick, 24);
+    assert.equal(taps[6].tick - taps[5].tick, 24);
   }
 });
 

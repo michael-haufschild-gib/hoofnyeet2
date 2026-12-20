@@ -3,6 +3,8 @@ import test from 'node:test';
 import {
   FOOTWORK,
   CHORD_TICKS,
+  CHORD_MS,
+  PRESS_MS,
   judgeFootwork,
   stampFootwork,
   type FootPress,
@@ -19,7 +21,11 @@ const starter = footFigure('LLRR.LL');
 const boot = footFigure('LLRR.LLR');
 const sample = firstFingering('LRRL.RR');
 
-void test('each of fifty recipes and 298 chord-order variants includes no smaller recipe even if the player forgets all timing', () => {
+void test('the rolling press and short pair windows match the advertised controls', () => {
+  assert.deepEqual([PRESS_MS, CHORD_MS, CHORD_TICKS], [200, 33, 4]);
+});
+
+void test('each of fifty recipes and 298 chord-order variants includes no smaller recipe regardless of input spacing', () => {
   const seen: string[] = [];
   assert.equal(FOOTWORK.length, 50);
   for (const piece of FOOTWORK) {
@@ -47,9 +53,13 @@ void test('each of fifty recipes and 298 chord-order variants includes no smalle
   );
 });
 
-void test('two starter phrases use four single taps and every other move has at least seven physical downs and a rest or double strike', () => {
+void test('every move uses consecutive printed boxes with only two four-down starters', () => {
   for (const piece of FOOTWORK) {
     const row = piece.notes.map((n) => n.key);
+    assert.deepEqual(
+      piece.notes.map((n) => n.slot),
+      row.map((_, index) => index),
+    );
     assert.deepEqual(
       row.filter((k) => k === 'S'),
       ['S'],
@@ -63,9 +73,6 @@ void test('two starter phrases use four single taps and every other move has at 
       continue;
     }
     assert.ok(piece.count >= 7 && piece.count <= 14);
-    assert.ok(
-      row.some((k) => k.length > 1) || piece.notes.some((n, i) => n.slot > i),
-    );
   }
   assert.deepEqual(
     boot.notes.map((n) => n.key),
@@ -73,63 +80,55 @@ void test('two starter phrases use four single taps and every other move has at 
   );
 });
 
-void test('every paired word requires both overlapping fingers in either order within eight ticks and marks the absent partner for practice', () => {
+void test('every paired word requires a paired second down in either order within four ticks and marks the absent partner for practice', () => {
   for (const row of fingerings(boot)) {
     const first = row[6],
       last = row[7];
     if (!first || !last) assert.fail('Missing chord');
     const partial = row.slice(0, 7);
-    const missing = judgeFootwork(boot, partial, first.tick + 8);
+    const missing = judgeFootwork(boot, partial, first.tick + 4);
     assert.equal(missing.kind, 'next');
     assert.equal(missing.index, 7);
     assert.equal(missing.key, last.key);
-    assert.equal(missing.latest, first.tick + 8);
-    assert.equal(judgeFootwork(boot, partial, first.tick + 9).kind, 'late');
-    const unheld = { key: last.key, tick: last.tick, beat: last.beat };
+    assert.equal(missing.latest, first.tick + 4);
+    assert.equal(judgeFootwork(boot, partial, first.tick + 5).kind, 'late');
+    const unheld = { key: last.key, tick: last.tick };
     assert.equal(stampPhrase([...partial, unheld, ...row.slice(8)]), undefined);
-    for (const gap of [0, 1, CHORD_TICKS, 9]) {
+    for (const gap of [0, 1, CHORD_TICKS, 5]) {
       const line: FootPress[] = [
         ...partial,
         { ...last, tick: first.tick + gap },
         ...row.slice(8),
       ];
-      assert.equal(stampPhrase(line), gap === 9 ? undefined : boot);
+      assert.equal(stampPhrase(line), gap === 5 ? undefined : boot);
       assert.equal(
         judgeFootwork(boot, line).kind,
-        gap === 9 ? 'late' : 'complete',
+        gap === 5 ? 'late' : 'complete',
       );
     }
   }
 });
 
-void test('practice and live agree on the earliest and latest solo finish and reject either neighbouring tick', () => {
+void test('the same consecutive keys can finish together or twenty-four ticks apart, never twenty-five', () => {
+  const prior = sample.at(-2);
   const end = sample.at(-1);
-  if (!end) assert.fail('Missing S');
-  for (const [tick, kind] of [
-    [123, 'early'],
-    [124, 'complete'],
-    [156, 'complete'],
-    [157, 'late'],
-  ] as const) {
-    const row: FootPress[] = [...sample.slice(0, -1), { ...end, tick }];
-    assert.equal(judgeFootwork(footFigure('LRRL.RR'), row).kind, kind);
+  if (!end || !prior) assert.fail('Missing S');
+  for (const gap of [0, 1, 24, 25]) {
+    const row: FootPress[] = [
+      ...sample.slice(0, -1),
+      { ...end, tick: prior.tick + gap },
+    ];
+    const piece = footFigure('LRRL.RR');
     assert.equal(
-      stampPhrase(row)?.code,
-      kind === 'complete' ? 'LRRL.RR' : undefined,
+      judgeFootwork(piece, row).kind,
+      gap === 25 ? 'late' : 'complete',
     );
+    assert.equal(stampPhrase(row), gap === 25 ? undefined : piece);
   }
 });
 
-void test('a rest must last beyond the ordinary half beat and an extra press, wrong key or duplicate cannot fill it', () => {
+void test('a wrong or duplicated button spoils the phrase and the next clean attempt still works', () => {
   const piece = footFigure('LRRL.RR');
-  const changed = (tick: number) =>
-    sample.map((p, i) => (i === 4 ? { ...p, tick } : p));
-  assert.equal(judgeFootwork(piece, changed(84)).kind, 'early');
-  assert.equal(judgeFootwork(piece, changed(85)).kind, 'complete');
-  assert.equal(
-    stampPhrase(sample.map((p, i) => ({ ...p, tick: i * 20 }))),
-    undefined,
-  );
   const wrong = sample.map(
     (p, i): FootPress => (i === 4 ? { ...p, key: 'R' } : p),
   );
@@ -151,29 +150,27 @@ void test('a queued hold never adds a down, a repeated S cannot earn twice and c
   const last = first.at(-1);
   if (!last) assert.fail('Missing S');
   for (const edge of first.slice(0, 2)) stampFootwork(tape, edge);
-  assert.equal(judgeFootwork(starter, tape, 60).kind, 'next');
-  assert.equal(judgeFootwork(starter, tape, 61).kind, 'late');
+  assert.equal(judgeFootwork(starter, tape, 44).kind, 'next');
+  assert.equal(judgeFootwork(starter, tape, 45).kind, 'late');
   tape.length = 0;
   for (const edge of first.slice(2))
     assert.equal(stampFootwork(tape, edge), undefined);
+  tape.length = 0;
   for (const edge of first.slice(0, -1)) stampFootwork(tape, edge);
   assert.equal(stampFootwork(tape, last), starter);
   assert.equal(stampFootwork(tape, last), undefined);
   assert.equal(stampFootwork(tape, { ...last, tick: 61 }), undefined);
 });
 
-void test('all command rows retain their opening tempo across song changes on 30 and 60 Hz screens', () => {
-  for (const rate of [30, 60]) {
-    const frame = 120 / rate;
-    for (const piece of FOOTWORK) {
-      for (const row of fingerings(piece)) {
-        const line = row.map((p, i) => ({
-          ...p,
-          tick: Math.ceil((p.tick + 7 + (i % 3)) / frame) * frame,
-          beat: i ? 0.48 : p.beat,
-        }));
-        assert.equal(stampPhrase(line), piece, piece.code);
-      }
+void test('a down during an active show cannot contribute to any of the fifty commands', () => {
+  for (const piece of FOOTWORK) {
+    const row = firstFingering(piece.code);
+    for (let i = 0; i < row.length; i++) {
+      const mixed = row.map(
+        (p, j): FootPress => (j === i ? { ...p, duringShow: true } : p),
+      );
+      assert.equal(judgeFootwork(piece, mixed).kind, 'wrong', piece.code);
+      assert.equal(stampPhrase(mixed), undefined, piece.code);
     }
   }
 });
@@ -181,7 +178,7 @@ void test('all command rows retain their opening tempo across song changes on 30
 void test('a noisy alternating opening cannot synthesize a chord, a third button, or an easier claim inside a longer attempt', () => {
   for (const piece of FOOTWORK) {
     const row = firstFingering(piece.code);
-    const head: FootPress = { key: 'R', tick: -8, beat: 1 / 3 };
+    const head: FootPress = { key: 'R', tick: 0 };
     assert.equal(stampPhrase([head, ...row]), piece);
     const end = row.at(-1);
     if (!end) assert.fail('Missing finale');
@@ -192,7 +189,7 @@ void test('a noisy alternating opening cannot synthesize a chord, a third button
       );
     for (const [i, p] of row.entries()) {
       if (!p.held) continue;
-      const unheld = { key: p.key, tick: p.tick, beat: p.beat };
+      const unheld = { key: p.key, tick: p.tick };
       assert.equal(
         stampPhrase([...row.slice(0, i), unheld, ...row.slice(i + 1)]),
         undefined,

@@ -168,9 +168,9 @@ void test('a fresh POWER gets a volunteer only on payment, keeps the gold and le
   until(40);
   play('P');
   until(60);
-  const launch = play('sDown', 'sUp').find(
-    (e) => e.type === 'special' && e.stage === 'fire',
-  );
+  play('sDown', 'sUp');
+  until(64);
+  const launch = play().find((e) => e.type === 'special' && e.stage === 'fire');
   assert.equal(launch?.type, 'special');
   assert.equal(stage.stage.decor.getChildByLabel('fan mail', true), null);
   const first = marchingSheep(s, s.time - 0.29, -1);

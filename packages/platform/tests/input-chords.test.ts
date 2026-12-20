@@ -103,3 +103,26 @@ void test('a locked key cannot pair with the other hand and needs a fresh down a
     '"up" at 145',
   ]);
 });
+
+void test('a 200 ms sequence gap is inclusive and an extra fraction expires before the next real press even within one simulation tick', () => {
+  const { input, seen } = boundInput({
+    ...COMBO,
+    chords: { ...COMBO.chords, roll: true, gapMs: 33, sequenceMs: 200 },
+  });
+  input.keyDown(keyDown('KeyF', { timeStamp: 100.2 }).event);
+  input.keyUp('KeyF', 102);
+  input.pointerDown(press(1, 300, 120, 133.2), BOX);
+  input.pointerEnd(1, 134, false);
+  input.keyDown(keyDown('KeyF', { timeStamp: 333.2 }).event);
+  input.keyUp('KeyF', 335);
+  input.pointerDown(press(2, 300, 120, 533.21), BOX);
+  assert.deepEqual(seen, [
+    '"L" at 100.2',
+    '"up" at 102',
+    '"LR" at 133.2',
+    '"L" at 333.2',
+    '"up" at 335',
+    '"drop" at 533.21',
+    '"R" at 533.21',
+  ]);
+});

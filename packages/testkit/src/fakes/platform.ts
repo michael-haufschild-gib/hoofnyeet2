@@ -88,11 +88,14 @@ export class FakePlatformInput extends FakeInput<Json> {
         action !== undefined &&
         (edges & (1 << button)) !== 0 &&
         this.map?.enabled?.(action) !== false
-      )
+      ) {
+        const interruption = this.contacts?.interruption(atMs);
+        if (interruption !== undefined) this.actions.emit(interruption, atMs);
         this.actions.emit(
           this.contacts ? this.contacts.press(button, action, atMs) : action,
           atMs,
         );
+      }
     }
   }
 

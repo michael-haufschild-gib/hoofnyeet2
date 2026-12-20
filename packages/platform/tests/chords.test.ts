@@ -73,3 +73,35 @@ void test('two frame stamps exactly eight steps apart form a held pair while a r
     }
   }
 });
+
+void test('a rolled pair allows a lift and a reused pointer through exactly 33 milliseconds and never crosses a cancellation', () => {
+  for (const first of [0, 12.51, 8000000.2]) {
+    for (const gap of [0, 33, 33.001]) {
+      const hand = new InputChords({
+        ...shape,
+        gapMs: 33,
+        roll: true,
+        sequenceMs: 200,
+      });
+      hand.press(1, 'red', first);
+      assert.equal(hand.release(1), 'lift');
+      assert.equal(
+        hand.press(1, 'blue', first + gap),
+        gap > 33 ? 'blue' : 'red-blue',
+      );
+      assert.equal(hand.release(1, true), 'abandon');
+      assert.equal(hand.press(2, 'red', first + gap + 1), 'red');
+      hand.release(2);
+      assert.equal(hand.clear(), 'abandon');
+      assert.equal(hand.press(3, 'blue', first + gap + 3), 'blue');
+    }
+  }
+});
+
+void test('a complete pair consumes both presses even when a third button follows within the roll window', () => {
+  const hand = new InputChords({ ...shape, gapMs: 33, roll: true });
+  hand.press(1, 'red', 1);
+  assert.equal(hand.press(2, 'blue', 10), 'red-blue');
+  hand.release(1);
+  assert.equal(hand.press(3, 'green', 20), 'green');
+});

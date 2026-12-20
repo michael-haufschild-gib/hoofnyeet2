@@ -186,6 +186,8 @@ export class WebInput implements PlatformInput {
       }
       source.set(action, ms);
     }
+    const interruption = this.chords?.interruption(ms);
+    if (interruption !== undefined) this.actions.emit(interruption, ms);
     this.actions.emit(
       this.chords ? this.chords.press(id, action, ms) : action,
       ms,

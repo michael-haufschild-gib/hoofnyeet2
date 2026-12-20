@@ -75,3 +75,31 @@ void test('locked pad and keyboard actions keep their gesture and hold without p
     ['trigger', 22],
   ]);
 });
+
+void test('two controller taps within a rolled pair span both lifts and preserve the next press after an expired sequence', () => {
+  const { input } = new FakePlatform();
+  const heard: unknown[] = [];
+  input.bind({
+    pad: { 0: 'top', 1: 'bottom' },
+    chords: {
+      gapMs: 33,
+      roll: true,
+      sequenceMs: 200,
+      pairs: [['top', 'bottom', 'pair']],
+      release: [],
+      cancel: 'break',
+    },
+  });
+  input.onAction((action, ms) => heard.push([action, ms]));
+  input.samplePad([0], 10);
+  input.samplePad([], 30);
+  input.samplePad([1], 43);
+  input.samplePad([], 45);
+  input.samplePad([0], 243.5);
+  assert.deepEqual(heard, [
+    ['top', 10],
+    ['pair', 43],
+    ['break', 243.5],
+    ['top', 243.5],
+  ]);
+});

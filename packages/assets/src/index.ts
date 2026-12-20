@@ -21,6 +21,8 @@
  *   a new texture needs its pixels again. A loose file can ask for a crop
  *   of the original picture when first decoded. AssetLoader.crop reports
  *   the rectangle all its owners share through upload and recovery.
+ *   LoadOptions.priority orders waiting work by its most urgent live
+ *   owner. Active work keeps its slot and retries rejoin the queue.
  * - MediaPort: the page under the loader (fetch, picture decode, font
  *   faces); webMedia() is the page's own.
  * - refreshModulePreloads: recover missing build files on manual reload.
@@ -41,7 +43,11 @@ export {
   type StoredEntry,
 } from './catalog.ts';
 export { decodableCopy } from './copy.ts';
-export { type FailReason, LOAD_POLICY } from './fetch-entry.ts';
+export {
+  type FailReason,
+  type LoadPriority,
+  LOAD_POLICY,
+} from './fetch-entry.ts';
 export { AssetLoader, type LoadOptions, type MediaPath } from './loader.ts';
 export type { LoadFailure, LoadOutcome, LoadReport } from './load-report.ts';
 export { type MediaPort, webMedia } from './media.ts';

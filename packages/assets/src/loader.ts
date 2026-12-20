@@ -8,6 +8,7 @@
 import type { Catalog, Frame } from './catalog.ts';
 import {
   type ImageMode,
+  type LoadPriority,
   type Fetched,
   chooseCrop,
   type HeldBytes,
@@ -38,6 +39,8 @@ type RequestedImage = ImageMode | 'open';
 export interface LoadOptions {
   /** The holder of what loads (a scope, a level); release(owner) frees it. */
   readonly owner: object;
+  /** A higher priority takes the next slot ahead of queued work. Defaults to 'normal'. */
+  readonly priority?: LoadPriority;
   /** 'encoded' reserves bytes. Default 'bitmap' accepts a previously uploaded image.
    * Use 'open' to create a new texture after another display closed its bitmap. */
   readonly images?: RequestedImage;
@@ -56,6 +59,7 @@ const ABORTED = Object.freeze({ kind: 'aborted' });
 
 /** One load() while it runs. */
 interface Call {
+  readonly priority: LoadPriority;
   readonly images: RequestedImage;
   readonly owner: object;
   /** Aborted by the load's signal or by release(owner). */
@@ -271,6 +275,7 @@ export class AssetLoader<
       owner: o.owner,
       cancel: new AbortController(),
       images: o.images ?? 'bitmap',
+      priority: o.priority ?? 'normal',
     };
     const forward = () => call.cancel.abort();
     o.signal.addEventListener('abort', forward, { once: true });
@@ -317,22 +322,19 @@ export class AssetLoader<
       slot.owners.add(call.owner);
       return Promise.resolve(HELD);
     }
-    const flight =
-      slot.state.kind === 'loading'
-        ? slot.state.flight
-        : this.start(slot, call.images);
+    const flight = this.join(slot, call);
     return new Promise((resolve) => {
       const signal = call.cancel.signal;
       const leave = () => {
         flight.waiters.delete(call);
         if (flight.waiters.size === 0) this.abandon(slot, flight);
+        else this.gate.refresh(flight.controller.signal, flight.waiters);
         resolve(ABORTED);
       };
       if (signal.aborted) {
         leave();
         return;
       }
-      flight.waiters.add(call);
       signal.addEventListener('abort', leave, { once: true });
       void flight.done.then((outcome) => {
         signal.removeEventListener('abort', leave);
@@ -341,20 +343,29 @@ export class AssetLoader<
     });
   }
 
+  private join(slot: Slot<Id | MediaPath>, call: Call) {
+    if (slot.state.kind !== 'loading') return this.start(slot, call);
+    const { flight } = slot.state;
+    flight.waiters.add(call);
+    this.gate.refresh(flight.controller.signal, flight.waiters);
+    return flight;
+  }
+
   /** Starts the shared fetch of `slot`. */
-  private start(slot: Slot<Id | MediaPath>, use: RequestedImage): Flight {
-    const images = use === 'encoded' ? 'encoded' : 'bitmap';
+  private start(slot: Slot<Id | MediaPath>, call: Call): Flight {
+    const waiters = new Set([call]);
+    const images = call.images === 'encoded' ? 'encoded' : 'bitmap';
     const controller = new AbortController();
     const fetched = fetchEntry(
       this.media,
       this.gate,
       slot.entry,
       controller.signal,
-      { bytes: slot.bytes, images },
+      { bytes: slot.bytes, images, waiters },
     );
     const flight: Flight = {
       controller,
-      waiters: new Set(),
+      waiters,
       done: fetched.then((result) => this.settle(slot, flight, result)),
     };
     slot.state = { kind: 'loading', flight };
@@ -415,6 +426,7 @@ export class AssetLoader<
         flight.controller.signal,
         {
           bytes: result.bytes,
+          waiters: flight.waiters,
           images: 'bitmap',
         },
       ).then((ready) => this.settle(slot, flight, ready));

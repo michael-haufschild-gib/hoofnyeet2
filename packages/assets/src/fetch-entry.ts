@@ -88,7 +88,13 @@ export async function restoreBitmap(
 /** A picture can wait for an owner that will actually draw it. */
 export type ImageMode = 'bitmap' | 'encoded';
 
+/** Priority among waiting requests. A transfer already underway keeps its place. */
+export type LoadPriority = 'urgent' | 'normal' | 'prefetch';
+
+type Demand = ReadonlySet<{ readonly priority: LoadPriority }>;
+
 interface AttemptPlan {
+  readonly waiters: Demand;
   readonly images: ImageMode;
   readonly bytes: Uint8Array<ArrayBuffer> | null;
 }
@@ -111,49 +117,81 @@ export type Fetched =
 
 const ABORTED: Fetched = Object.freeze({ kind: 'aborted' });
 
-/** A place in the line of parallel requests. */
-interface Waiter {
-  readonly start: () => void;
+const ORDER = ['urgent', 'normal', 'prefetch'] as const;
+
+/** The last urgent caller can leave before a shared transfer starts. */
+function priorityOf(waiters: Demand) {
+  let wanted: LoadPriority = 'prefetch';
+  for (const { priority } of waiters) {
+    if (priority === 'urgent') return priority;
+    if (priority === 'normal') wanted = priority;
+  }
+  return wanted;
 }
 
-/** At most `limit` holders at once; the rest wait their turn in order. */
+type Line = Map<AbortSignal, () => void>;
+
+/** At most `limit` active requests, first come first served within each priority. */
 export class Gate {
   private readonly limit: number;
   private active = 0;
-  private readonly line: Waiter[] = [];
+  private readonly lines: Record<LoadPriority, Line> = {
+    urgent: new Map(),
+    normal: new Map(),
+    prefetch: new Map(),
+  };
 
   constructor(limit: number) {
     this.limit = limit;
   }
 
+  /** A shared request takes the priority of its most urgent remaining caller. */
+  refresh(signal: AbortSignal, waiters: Demand) {
+    const target = this.lines[priorityOf(waiters)];
+    if (target.has(signal)) return;
+    for (const priority of ORDER) {
+      const line = this.lines[priority];
+      const start = line.get(signal);
+      if (!start) continue;
+      line.delete(signal);
+      target.set(signal, start);
+      return;
+    }
+  }
+
   /** Resolves 'entered' once a place is free, or 'aborted' if `signal` aborts first. */
-  enter(signal: AbortSignal): Promise<'entered' | 'aborted'> {
+  enter(signal: AbortSignal, waiters: Demand): Promise<'entered' | 'aborted'> {
     if (signal.aborted) return Promise.resolve('aborted');
     if (this.active < this.limit) {
-      this.active += 1;
+      this.active++;
       return Promise.resolve('entered');
     }
     return new Promise((resolve) => {
-      const waiter: Waiter = {
-        start: () => {
-          signal.removeEventListener('abort', drop);
-          this.active += 1;
-          resolve('entered');
-        },
-      };
       const drop = () => {
-        this.line.splice(this.line.indexOf(waiter), 1);
+        for (const priority of ORDER) this.lines[priority].delete(signal);
         resolve('aborted');
       };
       signal.addEventListener('abort', drop, { once: true });
-      this.line.push(waiter);
+      this.lines[priorityOf(waiters)].set(signal, () => {
+        signal.removeEventListener('abort', drop);
+        this.active++;
+        resolve('entered');
+      });
     });
   }
 
-  /** Frees a place, letting the next in line in. */
+  /** Frees a place for the oldest request in the first nonempty line. */
   leave(): void {
-    this.active -= 1;
-    this.line.shift()?.start();
+    this.active--;
+    for (const priority of ORDER) {
+      const line = this.lines[priority];
+      const first = line.entries().next();
+      if (first.done) continue;
+      const [signal, start] = first.value;
+      line.delete(signal);
+      start();
+      return;
+    }
   }
 }
 
@@ -333,7 +371,7 @@ export async function fetchEntry(
   for (let n = 1; n <= LOAD_POLICY.retries + 1; n += 1) {
     const wait = LOAD_POLICY.backoffMs[n - 2] ?? 0;
     if (n > 1 && (await pause(wait, signal)) === 'aborted') return ABORTED;
-    if ((await gate.enter(signal)) === 'aborted') return ABORTED;
+    if ((await gate.enter(signal, plan.waiters)) === 'aborted') return ABORTED;
     try {
       last = await attempt(media, entry, signal, n, plan);
     } finally {

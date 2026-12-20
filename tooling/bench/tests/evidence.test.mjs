@@ -68,6 +68,7 @@ function liveTrace() {
   data.actions = [
     [11, 'L', 199, 0],
     [521, 'L', 4499, 0],
+    [1498, 'cancel', 16015, 0],
   ];
   data.physical = [
     [11, 'L', 190, 198, false, 0],
@@ -79,6 +80,7 @@ function liveTrace() {
   ];
   data.poses.push([522, 4503, 1, 521 / 120, true]);
   data.events[0][0] = 521;
+  data.beforeResume = 1497;
   data.marks.resume = 16000;
   data.marks.resumePresented = 16025;
   return data;
@@ -94,6 +96,37 @@ void test('live proof matches two eligible left kicks and their separate present
   const report = launchSample(data, LIVE, 60, LIVE.end);
   assert.deepEqual(report.input.live.eligible, [11, 521]);
   assert.equal(report.input.live.nextFrameMs.n, 2);
+});
+
+void test('live Pause logs its own first resumed tick without counting it as a third tap', () => {
+  const data = liveTrace();
+  const report = launchSample(data, LIVE, 60, LIVE.end);
+  assert.deepEqual(
+    [
+      report.input.expected,
+      report.input.applied,
+      report.input.resumeCancelTick,
+    ],
+    [2, 2, 1498],
+  );
+  assert.deepEqual(report.errors, []);
+  data.actions[2][0]++;
+  assert.ok(errors(data).includes('Missing or misplaced live input reset'));
+  data.actions[2][0]--;
+  data.actions[2][2] = 15998;
+  assert.ok(errors(data).includes('Missing or misplaced live input reset'));
+  data.actions.pop();
+  assert.ok(errors(data).includes('Missing or misplaced live input reset'));
+});
+
+void test('live Pause rejects duplicate resets and stray commands after the two physical taps', () => {
+  const data = liveTrace();
+  data.actions.push([1499, 'cancel', 16018, 0]);
+  assert.ok(errors(data).includes('Wrong number of applied presses'));
+  data.actions.splice(2, 1);
+  data.actions[2] = [1498, 'sDown', 16015, 0];
+  assert.ok(errors(data).includes('Missing or misplaced live input reset'));
+  assert.ok(errors(data).includes('Wrong number of applied presses'));
 });
 
 void test('live launch refuses an invisible second pose and a reused first kick', () => {

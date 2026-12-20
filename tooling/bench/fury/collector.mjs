@@ -31,10 +31,11 @@ let previousLost = 0;
 let last = 0;
 let lastPose;
 let posed = 0;
+let gestures = 0;
 const poses = [];
 function pose(world, facing, kickAt) {
   if (fight !== 0 || poses.length > 80) return;
-  const current = actions.length;
+  const current = gestures;
   if (!current) {
     lastPose ??= world.slice();
     lastPose.set(world);
@@ -151,7 +152,11 @@ function impact(e, t) {
 function action(s, batch) {
   if (!batch.length) return;
   const at = now();
-  for (const press of batch) actions.push([s.step + 1, press, at, fight]);
+  for (const press of batch) {
+    actions.push([s.step + 1, press, at, fight]);
+    // The runner clears held chords on resume. No finger or leg moved.
+    if (config.replay || press !== 'cancel') gestures++;
+  }
 }
 
 function input(value, ms, replay) {

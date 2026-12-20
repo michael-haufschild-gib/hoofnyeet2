@@ -290,6 +290,18 @@ void test('a preview of New run retains its own assets when the recorded path is
   assert.equal(p.collect().selection, null);
 });
 
+void test('a live cancellation stays in the trace without manufacturing another kick pose', () => {
+  const p = collector();
+  p.pose(new Float32Array([1]), 1, 0);
+  p.action({ step: 10 }, ['L']);
+  p.pose(new Float32Array([3]), 1, 11 / 120);
+  p.action({ step: 403 }, ['cancel']);
+  p.pose(new Float32Array([4]), 1, 11 / 120);
+  const data = p.collect();
+  assert.equal(data.poses.length, 1);
+  assert.deepEqual(Array.from(data.actions[1]), [404, 'cancel', 10, 0]);
+});
+
 void test('the benchmark instruments the live pause and every required producer in the shipped sources', () => {
   const root = join(import.meta.dirname, '..', '..', '..');
   const probe = furyProfilePlugin();

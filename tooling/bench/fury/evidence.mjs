@@ -42,11 +42,13 @@ function liveCheck(data, input, notes) {
   const { marks } = data;
   if (!marks.resume || !(marks.resumePresented >= marks.resume))
     notes.push('Missing live resume');
+  if (input.resumeCancelTick === null || data.actions.length !== 3)
+    notes.push('Missing or misplaced live input reset');
   if (
     input.live.nextFrameMs.n !== 2 ||
     input.live.eligible.length !== 2 ||
     data.poses.length !== 2 ||
-    data.actions.some(([, action]) => action !== 'L')
+    data.actions.slice(0, 2).some(([, action]) => action !== 'L')
   )
     notes.push('Missing live kick response');
   if (!marks.hitPresented || !data.events.some((e) => e[1] === 'hit'))

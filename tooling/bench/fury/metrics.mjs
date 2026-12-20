@@ -129,15 +129,28 @@ function differences(expected, applied) {
   return mismatches;
 }
 
+function resumeReset(data, applied) {
+  const [tick, command, at] = applied[2] ?? [];
+  if (
+    command !== 'cancel' ||
+    tick !== data.beforeResume + 1 ||
+    !(at >= data.marks.resume)
+  )
+    return null;
+  return tick;
+}
+
 function actionCheck(data, scenario) {
   const sequence = scenario.replay?.inputs ?? [];
   const through = data.marks.again ? scenario.end : data.last;
   const expected = sequence.filter(([tick]) => tick <= through);
   const applied = data.actions.filter((a) => a[3] === 0);
   const mismatches = scenario.replay ? differences(expected, applied) : [];
+  const resumeCancelTick = scenario.replay ? null : resumeReset(data, applied);
   return {
     expected: scenario.replay ? expected.length : data.physical.length,
-    applied: applied.length,
+    applied: applied.length - Number(resumeCancelTick !== null),
+    resumeCancelTick,
     dropped: data.lost,
     wrong: mismatches,
     first: applied[0]?.slice(0, 2) ?? null,

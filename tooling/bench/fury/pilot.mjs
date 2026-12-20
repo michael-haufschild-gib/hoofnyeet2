@@ -194,16 +194,23 @@ async function play(page, scenario, options) {
   );
   if (scenario.replay) return;
   await page.locator('.fury-pause').click();
-  await page.getByRole('button', { name: 'Back to the violence' }).click();
-  await page.waitForFunction(
-    () => globalThis.__furyBench.marks.resumePresented,
-  );
+  const resume = page.getByRole('button', { name: 'Back to the violence' });
+  await resume.waitFor();
+  const paused = await page.evaluate(() => globalThis.__furyBench.tickNo);
+  await resume.click();
+  // A high-refresh display can present a resumed pose before the next sim tick.
+  await page.waitForFunction((tick) => {
+    const { marks, tickNo } = globalThis.__furyBench;
+    return marks.resumePresented && tickNo > tick;
+  }, paused);
+  return paused;
 }
 
 /** Measure one navigation in the supplied browser cache. Each run gets a fresh page and its own audio graph. */
 export async function recordProfile(context, server, scenario, options) {
   const page = await context.newPage();
   const faults = [];
+  let beforeResume;
   const recovery = options.interruption
     ? { kind: options.interruption, blocked: 0 }
     : undefined;
@@ -233,7 +240,7 @@ export async function recordProfile(context, server, scenario, options) {
       (await enterPlayer(page, options, server.url, scenario.day, recovery)) ===
       'ready'
     )
-      await play(page, scenario, options);
+      beforeResume = await play(page, scenario, options);
   } catch (error) {
     faults.push(String(error).slice(0, 700));
   }
@@ -242,6 +249,7 @@ export async function recordProfile(context, server, scenario, options) {
     if (!data) throw new Error('Missing benchmark collector');
     return {
       ...data,
+      beforeResume,
       recovery,
       faults,
       agent: await page.evaluate(() => navigator.userAgent),

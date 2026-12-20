@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 78,
+    "rules": 79,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -82,13 +82,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 78,
-      "from": 77,
-      "reason": "Let a missed swing dent reinforced helmets before opening them. Keep the last response playable on both lanes and bring the heaviest mounted charge through retries without a forced POWER check or faster enemies.",
+      "rules": 79,
+      "from": 78,
+      "reason": "Pay extra post-show cover for a wider repertoire in overtime. Keep the one-second guard and all attacks for repeats and remember only performances that land or save a hit.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 77,
+        "baselineRules": 78,
         "rows": 72,
         "outside": []
       }

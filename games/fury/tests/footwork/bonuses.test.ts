@@ -5,7 +5,12 @@ import { FOOTWORK } from '../../src/sim/footwork';
 import { commandShow } from '../../src/sim/types/command';
 import type { FootCode, FootPad } from '../../src/sim/types/footwork';
 import { COMMAND_REST_TICKS } from '../../src/sim/types/footwork';
-import { GUARD_TICKS } from '../../src/sim/combat/special';
+import {
+  afterglowTicks,
+  bonusCoverTicks,
+  crowdSpan,
+  GUARD_TICKS,
+} from '../../src/sim/combat/special';
 import { modsFor } from '../../src/sim/gear/perks';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
@@ -74,6 +79,12 @@ void test('the best six different paid moves score once per level and a harder s
   wait(s, s.step + COMMAND_REST_TICKS);
   assert.deepEqual(show(s, 'LRXLL.RX'), [0]);
   assert.equal(s.meter.scored?.length, 6);
+  assert.deepEqual(s.tally.recent, [
+    ...starters,
+    'LRXLL.RX',
+    'LLRR.LL',
+    'LRXLL.RX',
+  ]);
   assert.equal(s.meter.scored?.includes('LLRR.LL'), false);
 });
 
@@ -88,6 +99,7 @@ void test('an empty act and a blocked repeat do not add a score or use a paid sp
   assert.deepEqual(receipts(repeat), []);
   assert.equal(s.tally.score, 0);
   assert.equal(s.meter.scored, undefined);
+  assert.equal(s.tally.recent, undefined);
 });
 
 void test('a real guard save reaches the four-circuit cap while jury and insurance pay only their own rewards', () => {
@@ -106,6 +118,7 @@ void test('a real guard save reaches the four-circuit cap while jury and insuran
   marchingSheep(s, s.time - 0.3, -1);
   assert.deepEqual(receipts(playButtons(s)), []);
   assert.equal(s.tally.score, 72000);
+  assert.deepEqual(s.tally.recent, ['LLRR.LLR']);
   assert.equal(s.tally.coins, coins);
   assert.equal(s.tally.lastSpecial, undefined);
 });
@@ -137,5 +150,71 @@ void test('a final boss hit pays once before the rank and banks exactly the tall
   assert.equal(s.meter.scored, undefined);
   const resumed = furySim.create({ seed: s.seed, resume: s.checkpoint }, []);
   assert.equal(resumed.tally.score, score);
+  assert.deepEqual(resumed.tally.recent, ['LRRL.RR']);
   assert.equal(resumed.meter.scored, undefined);
+});
+
+void test('the late crowd grows from one to forty-four acts and a half-spaced repeat earns one eighth of the extra cover rounded to tenths', () => {
+  const s = testStage();
+  assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 0);
+  s.stop = 30;
+  assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 120);
+  s.tally.recent = ['LRXRR.RX'];
+  assert.equal(crowdSpan(39), 0);
+  assert.equal(crowdSpan(40), 1);
+  assert.equal(crowdSpan(99), 36);
+  assert.equal(crowdSpan(112), 44);
+  assert.equal(crowdSpan(500), 44);
+  s.stop = 112;
+  assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 0);
+  assert.equal(bonusCoverTicks(s, 'LLRR.LLR'), 168);
+  s.meter.scored = ['LRRL.RR'];
+  assert.equal(bonusCoverTicks(s, 'LRRL.RR'), 120);
+  assert.equal(bonusCoverTicks(s, 'LLRR.LL'), 240);
+  assert.equal(bonusCoverTicks(s, 'LRXLL.RX'), 432);
+  s.tally.recent.push(...Array<FootCode>(22).fill('LLRR.RR'));
+  assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 60);
+  s.tally.recent.push(...Array<FootCode>(22).fill('LLRR.LL'));
+  assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 432);
+});
+
+void test('a late first connection gets the promised guard through its last tick with no free repeat on a returned hit', () => {
+  const s = testStage(114);
+  const code = 'LRRL.RR';
+  const bonus = bonusCoverTicks(s, code);
+  assert.equal(bonus, 120);
+  assert.deepEqual(show(s, code), [48000]);
+  assert.deepEqual(s.tally.recent, [code]);
+  assert.equal(afterglowTicks(s), bonus);
+  const until = s.meter.guard?.untilTick;
+  if (until === undefined) assert.fail('Missing paid guard');
+  wait(s, until + bonus - 1);
+  assert.equal(afterglowTicks(s), bonus);
+  playButtons(s);
+  const expired = s.meter.guard;
+  assert.equal(expired, undefined);
+  wait(s, s.step + COMMAND_REST_TICKS);
+  assert.equal(bonusCoverTicks(s, code), 0);
+  enter(s, code);
+  marchingSheep(s, s.time - 0.3, -1);
+  assert.deepEqual(receipts(playButtons(s, 'sDown', 'sUp')), [0]);
+  wait(s, s.step + commandShow(code).ticks + GUARD_TICKS - 1);
+  assert.equal(s.meter.guard?.untilTick, s.step + 1);
+  assert.equal(afterglowTicks(s), 0);
+  playButtons(s);
+  assert.equal(s.meter.guard, undefined);
+  assert.deepEqual(s.tally.recent, [code, code]);
+});
+
+void test('a fiftieth act retires only the oldest receipt without rewriting the entry checkpoint', () => {
+  const s = testStage(125);
+  const entry = FOOTWORK.slice(0, 49).map((move) => move.code);
+  s.tally.recent = entry;
+  s.checkpoint.tally.recent = entry;
+  show(s, 'LRRL.RR');
+  assert.deepEqual(s.tally.recent, [...entry.slice(1), 'LRRL.RR']);
+  assert.deepEqual(
+    s.checkpoint.tally.recent,
+    FOOTWORK.slice(0, 49).map((m) => m.code),
+  );
 });

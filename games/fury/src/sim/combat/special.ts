@@ -1,4 +1,7 @@
-import { ease } from '../../../../../packages/core/src/index';
+import {
+  ease,
+  type DeepReadonly,
+} from '../../../../../packages/core/src/index';
 import {
   FORECAST,
   SPECIAL_COST,
@@ -6,7 +9,11 @@ import {
   type SpecialId,
 } from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
-import { COMMAND_REST_TICKS, type FootMark } from '../types/footwork';
+import {
+  COMMAND_REST_TICKS,
+  type FootCode,
+  type FootMark,
+} from '../types/footwork';
 import { commandShow } from '../types/command';
 import { performCommand, restCommands } from './perform';
 import { wound } from './blast';
@@ -217,11 +224,47 @@ export function refundSpecial(s: FuryState) {
   if (specialReady(s)) s.events.push({ type: 'special', stage: 'ready', id });
 }
 
-/** After thirty stops, a paid act earns a breather. Two different receipts double it. @hot */
+/** Paid acts between two performances for the full encore. The last six slots always stay fresh. */
+export function crowdSpan(stop: number) {
+  return Math.min(44, Math.max(0, Math.floor((stop - 38) * 0.6)));
+}
+
+// During a show its first receipt has already entered the list. The paused
+// book prices a new show, so its search starts one slot later.
+function earnedCover(
+  s: DeepReadonly<FuryState>,
+  code: FootCode,
+  count: number,
+  paid: boolean,
+) {
+  const base = Math.min(2, count) * GUARD_TICKS;
+  const span = crowdSpan(s.stop);
+  if (!span) return base;
+  const recent = s.tally.recent;
+  const end = (recent?.length ?? 0) - (paid ? 1 : 0);
+  const i = recent && end > 0 ? recent.lastIndexOf(code, end - 1) : -1;
+  const gap = i < 0 ? span : end - i - 1;
+  const rate = Math.min(1, gap / span);
+  // Award tenths of a second so the figure in Moves is exact.
+  const tenth = GUARD_TICKS / 10;
+  const bonus = (commandShow(code).tier - 1) * 4;
+  return tenth * Math.round(rate * rate * rate * (base / tenth + bonus));
+}
+
+/** Extra guard for the next connection with this move, before its first receipt. */
+export function bonusCoverTicks(s: DeepReadonly<FuryState>, code: FootCode) {
+  if (s.stop < HEAVY_FROM) return 0;
+  const bill = s.meter.scored;
+  const count =
+    !bill?.length || (bill.length === 1 && bill[0] === code) ? 1 : 2;
+  return earnedCover(s, code, count, false);
+}
+
+/** Paid acts earn a breather above the ordinary one-second guard. @hot */
 export function afterglowTicks(s: FuryState) {
   const { guard, scored } = s.meter;
   if (s.stop < HEAVY_FROM || !guard?.footwork || !guard.performed) return 0;
-  return Math.min(2, scored?.length ?? 0) * GUARD_TICKS;
+  return earnedCover(s, guard.footwork.code, scored?.length ?? 0, true);
 }
 
 function expireCover(s: FuryState) {

@@ -14,7 +14,7 @@ import { isSprung } from '../content/venues';
 import { CIRCUIT } from '../content/worlds';
 import { commandShow } from '../types/command';
 import { unspentKicks } from '../types/career';
-import type { FootCode } from '../types/footwork';
+import { RECENT_COMMANDS, type FootCode } from '../types/footwork';
 
 function freshKicks(s: FuryState) {
   const { special, guard } = s.meter;
@@ -122,6 +122,10 @@ export function redeemSpecial(s: FuryState, atHit: number) {
   if (source?.atHit === atHit && source.footwork) {
     if (source.performed) return false;
     source.performed = true;
+    // Entry checkpoints share the old array. Only a successful act changes the bill.
+    const recent = s.tally.recent?.slice(1 - RECENT_COMMANDS) ?? [];
+    recent.push(source.footwork.code);
+    s.tally.recent = recent;
     const bill = (s.meter.scored ??= []);
     const stake = 500 * Math.min(s.stop + 1, 4 * CIRCUIT);
     const points = stake * performanceValue(bill, source.footwork.code);

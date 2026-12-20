@@ -72,6 +72,7 @@ export class Applier<Sound extends string = string> {
   private readonly buffers: (sound: Sound) => MixBuffer | null;
   private readonly caps: Readonly<Record<Bus, number>>;
   private readonly voices = new Map<string, Voice>();
+  private readonly withdrawn = new WeakSet<VoicePlan>();
   // A menu can wake a paused graph after Again has already released a track's key.
   private readonly releasing = new Map<Voice, number>();
   private track: Voice | null = null;
@@ -103,6 +104,11 @@ export class Applier<Sound extends string = string> {
     const voice = this.voices.get(plan.key);
     if (voice?.plan !== plan || voice.origin !== 'event') return;
     if (voice.life === 'live') this.drop(plan.key, voice, silent);
+  }
+
+  /** Only a bulk cancellation can return a pending voice to its original group. */
+  takeCancelled(plan: VoicePlan): boolean {
+    return this.withdrawn.delete(plan);
   }
 
   /**
@@ -156,15 +162,12 @@ export class Applier<Sound extends string = string> {
   cancel(): number {
     const now = this.context.currentTime;
     let stopped = 0;
-    for (const [key, voice] of this.voices)
-      if (
-        voice.origin !== 'music' &&
-        voice.life === 'live' &&
-        voice.startS > now
-      ) {
-        this.drop(key, voice);
-        stopped += 1;
-      }
+    for (const [key, voice] of this.voices) {
+      const { origin, life, startS } = voice;
+      if (origin === 'music' || life === 'done' || startS <= now) continue;
+      this.withdraw(key, voice);
+      stopped += 1;
+    }
     return stopped;
   }
 
@@ -353,9 +356,7 @@ export class Applier<Sound extends string = string> {
   }
 
   /** The oldest live voice passing `test` and how many do. */
-  private oldest(
-    test: (voice: Voice) => boolean,
-  ): { voice: Voice; count: number } | null {
+  private oldest(test: (voice: Voice) => boolean) {
     let found: Voice | null = null;
     let count = 0;
     for (const voice of this.voices.values()) {
@@ -377,10 +378,7 @@ export class Applier<Sound extends string = string> {
 
   private fadeTrack(voice: Voice): void {
     const now = this.context.currentTime;
-    if (voice.startS > now) {
-      this.drop(voice.plan.key, voice);
-      return;
-    }
+    if (voice.startS > now) return this.drop(voice.plan.key, voice);
     const param = voice.gain.gain;
     const level = anchorGain(param, now);
     param.setTargetAtTime(0, now, TRACK_FADE_TC);
@@ -417,12 +415,18 @@ export class Applier<Sound extends string = string> {
     return ducks;
   }
 
+  private withdraw(key: string, voice: Voice) {
+    this.drop(key, voice);
+    // A source that started during cancellation faded out and still holds its key.
+    if (!this.voices.has(key)) this.withdrawn.add(voice.plan);
+  }
+
   private releaseAll(mode: 'change' | 'pause') {
     const now = this.context.currentTime;
     if (mode === 'pause') this.hushTracks(now);
     for (const [key, voice] of this.voices) {
       if (voice.life === 'done') continue;
-      if (voice.startS > now) this.drop(key, voice);
+      if (voice.startS > now) this.withdraw(key, voice);
       else if (voice === this.track && mode === 'change') this.fadeTrack(voice);
       else this.fade(voice, STEAL_FADE_S);
     }
@@ -443,6 +447,7 @@ export class Applier<Sound extends string = string> {
   }
 
   private retire(voice: Voice, now: number): void {
+    if (voice.startS > now) this.withdrawn.add(voice.plan);
     voice.source.stop(now);
     this.ended(voice, undefined);
   }

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planCue } from '../../../../packages/audio/src/index';
+import {
+  createAudioClock,
+  planCue,
+} from '../../../../packages/audio/src/index';
 import { stream } from '../../../../packages/core/src/index';
+import { FakeFrames } from '../../../../packages/testkit/src/index';
 import { scoreDesk } from './score-fixture';
 import { FURY_CUES } from '../../src/audio/cues';
 import { FURY_TRACKS } from '../../src/audio/music';
@@ -58,6 +62,92 @@ void test('the first gesture after a locked count-in joins the current bar witho
   assert.equal(track?.loop, true);
   assert.ok(track && Math.abs(track.offset - 5) < 0.1);
   await engine.dispose();
+});
+
+void test('a music-only pause with a stale first output timestamp makes one correction on the resumed beat', async () => {
+  const render = new FakeFrames(1000);
+  const { audio, engine, frames, music, context } = await scoreDesk('farm', {
+    render,
+  });
+  const host = createAudioClock(engine.device, frames);
+  context.timestamps = 'zero';
+  context.baseLatency = 256 / 48_000;
+  context.outputLatency = 0.032;
+  audio.setMix({ music: true, effects: false });
+  music.restart();
+  music.cue('farm', 1, 0.3);
+  music.begin();
+  host.rebase(0);
+  frames.frame(3000);
+  render.frame(3000);
+  const held = host.now();
+  music.follow(held);
+  const pause = engine.device.suspend();
+  audio.menu.press();
+  render.frame(render.ms + 32);
+  await pause;
+  frames.frame(frames.ms + 32 + 1466.6);
+  // Model Chrome's first resume estimate with an output stamp one
+  // 26.7 ms release behind page time and a stationary render head.
+  render.frame(frames.ms - 26.667);
+  context.timestamps = 'live';
+  await engine.device.resume();
+  host.rebase(held);
+  const wake = frames.ms;
+  const head = render.ms;
+  frames.frame(wake + 15.5);
+  music.mark();
+  music.follow(host.now());
+  assert.ok(Math.abs((music.drift ?? 0) - 0.063762) < 0.001);
+  const lead = host.device(host.now()) - context.currentTime;
+  assert.ok(Math.abs(lead - 0.009857) < 0.001);
+  const firstStop = context.started[0]?.stopAt;
+  context.timestamps = 'zero';
+  for (const elapsed of [32, 48, 64]) {
+    frames.frame(wake + elapsed + 1);
+    render.frame(head + elapsed);
+    music.follow(host.now());
+  }
+  assert.equal(context.started.length, 2);
+  assert.equal(firstStop, null);
+  const corrected = context.started[1];
+  if (!corrected || corrected.startAt === null)
+    throw new Error('No corrected track');
+  assert.ok(
+    Math.abs(corrected.startAt - corrected.offset - host.device(0.3)) < 0.001,
+  );
+  host.dispose();
+  await engine.dispose();
+});
+
+void test('host skips before and after the Afterlife downbeat correct immediately at zero and high output latency', async () => {
+  for (const outputLatency of [0, 0.18]) {
+    const { music, context, frames, engine } = await scoreDesk('afterlife', {
+      outputLatency,
+    });
+    const host = createAudioClock(engine.device, frames);
+    music.restart();
+    music.cue('afterlife', 1.25, 3.3);
+    music.begin();
+    host.rebase(0);
+    for (const [time, expected] of [
+      [0, 2],
+      [4, 3],
+    ] as const) {
+      frames.frame(frames.ms + 500 + time * 1000);
+      host.rebase(time);
+      music.follow(host.now());
+      assert.equal(context.started.length, expected);
+      const voice = context.started.at(-1);
+      if (!voice || voice.startAt === null)
+        throw new Error('No corrected track');
+      assert.equal(voice.loopStart, 5);
+      const beat = voice.startAt - (voice.offset - 5) / 1.25;
+      assert.ok(Math.abs(beat - host.device(3.3)) < 0.001);
+    }
+    host.dispose();
+    await engine.dispose();
+  }
 });
 
 void test('the winning blow cuts a previous nuke and leaves its freeze to the hoof, breakup, loot and bell', async () => {

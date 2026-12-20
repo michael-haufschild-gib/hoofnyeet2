@@ -16,17 +16,18 @@ import type { TrackId } from '../../src/sim/chart/music';
 /** Decoder, device latency and autoplay options for the music fixture. */
 export interface ScorePlayback {
   outputLatency?: number;
+  render?: FakeFrames;
   autoplay?: 'allowed' | 'gesture';
 }
 
 /** Decode the round and its victory sting on the same mobile engine and budget as the fight. */
 export async function scoreDesk(
   track: TrackId,
-  { outputLatency = 0.04, autoplay = 'allowed' }: ScorePlayback = {},
+  { outputLatency = 0.04, autoplay = 'allowed', render }: ScorePlayback = {},
 ) {
   const frames = new FakeFrames(1000);
   const context = new FakeAudioContext({
-    page: frames,
+    page: render ?? frames,
     autoplay,
     outputLatency,
   });

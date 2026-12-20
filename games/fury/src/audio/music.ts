@@ -45,16 +45,6 @@ const CLOCK_SLACK_S = 0.02;
 /** Seconds the music may stand off the sim's beat before it is started again where it should be. */
 const MUSIC_SLACK_S = 0.015;
 
-// A late first tick or a missing output timestamp can move the estimate
-// out and straight back. Confirm small slips for one frame, once in the
-// same direction. Bigger jumps follow the host immediately, as on a skip.
-function offBeat(offset: number, previous: number) {
-  if (Math.abs(offset) <= MUSIC_SLACK_S) return false;
-  return (
-    Math.abs(offset) >= 0.05 || Math.sign(offset) * previous > MUSIC_SLACK_S
-  );
-}
-
 /** A track as the sim last cued it: beat 1 heard at sim time `zero`. */
 interface Cued {
   readonly track: TrackId;
@@ -175,8 +165,7 @@ export class FuryMusic {
     const slack = this.cued === null ? 0 : CLOCK_SLACK_S;
     if (Math.abs(ahead) > slack) this.clock.rebase(this.clock.now() - ahead);
     if (planned === null) this.start('music');
-    else if (offBeat(this.clock.device(0) - planned, previous))
-      this.start('reseek');
+    else if (this.offBeat(planned, previous)) this.start('reseek');
   }
 
   /** Fade the fight for a menu or winning blow. A surviving loop resumes on the next running frame. */
@@ -189,6 +178,21 @@ export class FuryMusic {
   /** Stops watching the device. */
   dispose(): void {
     this.clock.dispose();
+  }
+
+  private offBeat(planned: number, previous: number) {
+    const offset = this.clock.device(0) - planned;
+    if (Math.abs(offset) <= MUSIC_SLACK_S) return false;
+    if (Math.sign(offset) * previous > MUSIC_SLACK_S) return true;
+    if (Math.abs(offset) < 0.05) return false;
+    // Correct large skips immediately, including a count-in still to come.
+    // A wake can project heard time past the render head. Confirm that
+    // estimate on the next frame before crossfading a playing loop twice.
+    const now = this.clock.now();
+    if (this.cued !== null && now <= this.cued.zero) return true;
+    return (
+      this.clock.device(now) <= (this.engine.device.context?.currentTime ?? 0)
+    );
   }
 
   /** Plans the cued track on the clock, if it is decoded and the device runs; `how` 'reseek' crossfades from where it was. */

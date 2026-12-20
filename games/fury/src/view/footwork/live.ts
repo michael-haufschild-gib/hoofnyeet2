@@ -27,7 +27,7 @@ export class LiveFootwork {
   private readonly stage: FuryStage;
   private readonly audio: FuryAudio;
   private readonly show: FootworkShow;
-  private release?: () => void;
+  private release?: ReturnType<typeof startFootworkSound>;
   private start = 0;
   private move?: FootMark;
   private grid?: Pick<
@@ -88,6 +88,9 @@ export class LiveFootwork {
         this.open(ev.footwork, s.step);
       if (ev.type === 'hit' && ev.footwork) this.strike(cast, s, ev, events);
     }
+    // A paused menu can wake the device. Only an advancing fight can reclaim its strikes.
+    if (s.phase === 'wave' || s.phase === 'lull' || s.phase === 'boss')
+      this.release?.resume((s.step - this.start) * STEP);
   }
 
   // A stunt records absolute pixels at its first collision. Keep that local

@@ -34,6 +34,12 @@ export interface EngineOptions<C extends EngineContext, Group extends string> {
   readonly voices: Readonly<Record<Bus, number>>;
 }
 
+/** The original position survives a canceled plan and its replacement. */
+interface GroupNote<Sound extends string> {
+  plan: VoicePlan<Sound>;
+  readonly delayS: number;
+}
+
 /** The parts that need a context. */
 interface Playback<Sound extends string> {
   readonly mixer: Mixer;
@@ -101,21 +107,44 @@ export class AudioEngine<
   /**
    * Schedule a group of event cues on the ordinary buses. Release affects only
    * accepted plans from this call, even if the same inputs run again after stop.
+   * On a continuing timeline, resume(elapsedS) restores only withdrawn notes
+   * still due at or after that position relative to zeroS.
    */
-  playGroup(plans: readonly VoicePlan<Sound>[]): () => void {
+  playGroup(
+    plans: readonly VoicePlan<Sound>[],
+    zeroS = this.device.context?.currentTime ?? 0,
+  ) {
     const applier = this.live();
-    const owned: VoicePlan<Sound>[] = [];
+    const owned: GroupNote<Sound>[] = [];
     if (applier)
       for (const item of plans) {
         const plan = { ...item };
         const result = applier.play(plan);
-        if (result === 'started' || result === 'scheduled') owned.push(plan);
+        if (result === 'started' || result === 'scheduled')
+          owned.push({ plan, delayS: plan.whenS - zeroS });
       }
-    return () => {
+    const release = () => {
       const silent = this.stopMode() === 'silent';
-      for (const plan of owned) applier?.release(plan, silent);
+      for (const note of owned) applier?.release(note.plan, silent);
       owned.length = 0;
     };
+    release.resume = (elapsedS: number) => this.resumeGroup(owned, elapsedS);
+    return release;
+  }
+
+  private resumeGroup(owned: readonly GroupNote<Sound>[], elapsedS: number) {
+    const applier = this.live();
+    const context = this.device.context;
+    if (!applier || !context) return;
+    let now: number | undefined;
+    for (const note of owned) {
+      if (!applier.takeCancelled(note.plan)) continue;
+      const wait = note.delayS - elapsedS;
+      if (Math.round(wait * context.sampleRate) < 0) continue;
+      now ??= context.currentTime;
+      note.plan = { ...note.plan, whenS: now + wait };
+      applier.play(note.plan);
+    }
   }
 
   /** Plays this tick's ahead cues, once per key, and stops those that vanished before they start (Applier.ahead). */

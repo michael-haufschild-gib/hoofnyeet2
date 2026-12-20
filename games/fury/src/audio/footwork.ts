@@ -52,7 +52,7 @@ export function startFootworkSound(
   audio: FuryAudio,
   code: FootCode,
   side: Side,
-): () => void {
+) {
   const { strikes } = commandShow(code);
   let index = 0;
   const notes = [];

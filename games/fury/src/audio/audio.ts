@@ -187,7 +187,7 @@ export class FuryAudio {
       gain: number;
       priority: Priority;
     }[],
-  ): () => void {
+  ) {
     const engine = this.engine;
     if (!this.effects || this.work.signal.aborted) return engine.playGroup([]);
     const zero = engine.device.context?.currentTime ?? 0;
@@ -204,6 +204,7 @@ export class FuryAudio {
         offsetS: 0,
         whenS: zero + delay,
       })),
+      zero,
     );
   }
 

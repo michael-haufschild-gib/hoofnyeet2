@@ -238,7 +238,7 @@ export class FurySession {
       this.demolition = null;
     }
     if (s.duel) this.show.press.open(this.show, s);
-    if (events.length) this.footwork.read(this.show.cast, s, events);
+    this.footwork.read(this.show.cast, s, events);
     this.stampede.read(this.show, s, events);
     this.show.halftime.read(s, events);
     this.show.front.read(s, events);

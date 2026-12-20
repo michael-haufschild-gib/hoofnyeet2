@@ -111,3 +111,65 @@ void test('releasing a cancelled group cannot cut the event that subsequently cl
     [0, null],
   );
 });
+
+void test('a cancelled group rejoins exactly its remaining notes across a rebase and a fully suspended stop', async (t) => {
+  const { engine, context, page } = await stage(t);
+  page.frame(1250);
+  const group = engine.playGroup([
+    voice('now', 0.25),
+    voice('tap', 0.35),
+    voice('hit', 0.5),
+    voice('exit', 0.75),
+  ]);
+  page.frame(1351);
+  assert.equal(engine.cancel(), 2);
+  page.frame(1600);
+  group.resume(0.125);
+  group.resume(0.14);
+  assert.deepEqual(
+    context.started.slice(4).map((s) => s.startAt),
+    [0.725, 0.975],
+  );
+  page.frame(1730);
+  await engine.device.suspend();
+  await context.settle();
+  engine.stop();
+  group.resume(0.26);
+  assert.equal(context.started.length, 6);
+  page.frame(7880);
+  await engine.device.resume();
+  await context.settle();
+  group.resume(0.375);
+  const exit = context.started[6];
+  assert.equal(exit?.startAt, context.currentTime + 0.125);
+  group();
+  engine.cancel();
+  group.resume(0.4);
+  assert.equal(context.started.length, 7);
+  assert.equal(exit?.stopAt, context.currentTime);
+});
+
+void test('a cancelled group cannot replay an expired attack, a stolen note or another performance’s key', async (t) => {
+  const { engine, context, page } = await stage(t);
+  const group = engine.playGroup([
+    voice('expired', 0.1),
+    voice('stolen', 0.2, { cue: 'bell' }),
+    voice('claimed', 0.3),
+    voice('own', 0.5),
+  ]);
+  engine.play(voice('other', 0, { cue: 'bell', max: 1 }));
+  assert.equal(engine.cancel(), 3);
+  page.frame(2400);
+  assert.equal(engine.play(voice('claimed', 2)), 'scheduled');
+  group.resume(0.15);
+  group.resume(0.17);
+  assert.deepEqual(
+    context.started.slice(5).map((s) => s.startAt),
+    [2, 1.75],
+  );
+  group();
+  assert.deepEqual(
+    context.started.slice(5).map((s) => s.stopAt),
+    [null, 1.4],
+  );
+});

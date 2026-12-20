@@ -234,13 +234,17 @@ void test('Factory Reset leaves a surviving boss at the strike while a real casu
   }
 });
 
+function openZipper(stage: Awaited<ReturnType<typeof rig>>, side: -1 | 1) {
+  stage.show.start('LRXRR.RX', side);
+  return { eye: stage.find('last witness'), pull: stage.find('reset slider') };
+}
+
 void test('Factory Reset holds its last eye in the tab below the board and looks after the departing glove on both sides', async (t) => {
-  const { show, find } = await rig(t);
+  const stage = await rig(t);
+  const { show } = stage;
   const wipe = when('LRXRR.RX', 0);
   for (const side of [-1, 1] as const) {
-    show.start('LRXRR.RX', side);
-    const eye = find('last witness');
-    const pull = find('reset slider');
+    const { eye, pull } = openZipper(stage, side);
     for (const [width, height] of [
       [320, 480],
       [320, 568],
@@ -257,7 +261,7 @@ void test('Factory Reset holds its last eye in the tab below the board and looks
       assert.ok(
         Math.abs(pull.toGlobal({ x: 0, y: 0 }).y - play * 0.711) < 0.001,
       );
-      show.draw(wipe + 0.39, width, play);
+      show.draw(wipe + 0.05, width, play);
       assert.equal(eye.visible, false);
       show.draw(wipe + 0.5, width, play);
       const caught = eye.rotation;
@@ -270,6 +274,31 @@ void test('Factory Reset holds its last eye in the tab below the board and looks
         assert.ok(eye.getBounds().maxY < lane);
       }
       assert.ok(caught > 1.3 && eye.rotation < 0);
+    }
+  }
+});
+
+void test('the escaping eye flies out of the knot into the moving pull tab before a second POWER can fire', async (t) => {
+  const stage = await rig(t);
+  const { draw } = stage;
+  const wipe = when('LRXRR.RX', 0);
+  for (const side of [-1, 1] as const) {
+    const { eye, pull: slider } = openZipper(stage, side);
+    draw(wipe + 13 * STEP);
+    assert.equal(eye.visible, true);
+    const aim = eye.getGlobalPosition();
+    const start = slider.toGlobal({ x: 0, y: 155 });
+    assert.ok(Math.abs(aim.x - start.x) > 20);
+    assert.ok(aim.y < start.y - 18);
+    let previous = start.y;
+    for (const tick of [27, 34, 45, 52]) {
+      draw(wipe + tick * STEP);
+      const pin = slider.toGlobal({ x: 0, y: 155 });
+      const held = eye.getGlobalPosition();
+      assert.ok(held.y < previous);
+      assert.ok(Math.hypot(held.x - pin.x, held.y - pin.y) < 0.001);
+      assert.ok(eye.getBounds().height >= 26);
+      previous = held.y;
     }
   }
 });

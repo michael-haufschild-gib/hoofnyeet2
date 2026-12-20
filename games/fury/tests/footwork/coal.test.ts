@@ -225,3 +225,50 @@ void test('the barbecue rib lifts out of the falling shorts and clears the score
     }
   }
 });
+
+void test('one pair of wings bursts from the shorts before a linked POWER can replace the cook, then carries the rib', async (t) => {
+  const { show, find, draw } = await barbecue(t);
+  const shorts = find('insurance');
+  const rib = find('flying spare rib');
+  const feathers = show.view.getChildrenByLabel('rib wing', true);
+  assert.equal(feathers.length, 2);
+  for (const side of [-1, 1] as const) {
+    show.start(side);
+    draw(IGNITE);
+    for (const wing of feathers)
+      assert.equal(wing.visible && wing.parent?.visible, false);
+    draw(IGNITE + 27 * STEP);
+    const opening = feathers.map((wing) => wing.rotation);
+    for (const tick of [27, 34, 45, 52, 107, 129, 145]) {
+      draw(IGNITE + tick * STEP);
+      const flying = tick >= 107;
+      assert.equal(rib.visible, flying);
+      for (const [i, wing] of feathers.entries()) {
+        assert.equal(wing.visible && wing.parent?.visible, true);
+        const owner = flying ? rib : shorts;
+        const hook = wing.getGlobalPosition();
+        const pin = owner.getGlobalPosition();
+        assert.equal(Math.sign(hook.x - pin.x), i ? side : -side);
+        assert.ok(Math.hypot(hook.x - pin.x, hook.y - pin.y) < 34);
+        assert.ok(wing.getBounds().width > 42);
+        if (tick === 45) assert.notEqual(wing.rotation, opening[i]);
+      }
+    }
+  }
+});
+
+void test('the spare rib clears a portrait Scissor Kick on its last wingbeat and keeps flying off a wide stage', async (t) => {
+  const { show, find } = await barbecue(t);
+  for (const side of [-1, 1] as const) {
+    show.start(side);
+    show.draw(IGNITE + 145 * STEP, 320, 398);
+    const face = find('scream');
+    assert.ok(face.getBounds().minX > 20 && face.getBounds().maxX < 300);
+    show.draw(IGNITE + 169 * STEP, 320, 398);
+    const bounds = find('flying spare rib').getBounds();
+    assert.ok(side === -1 ? bounds.minX > 320 : bounds.maxX < 0);
+    show.draw(IGNITE + 180 * STEP, 2048, 576);
+    const wing = find('rib wing').getBounds();
+    assert.ok(side === -1 ? wing.minX > 2048 : wing.maxX < 0);
+  }
+});

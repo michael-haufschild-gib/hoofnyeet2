@@ -7,13 +7,21 @@ import { CoalBody } from './coal-fracture';
 
 class Angel {
   readonly view = new Container({ label: 'flying spare rib' });
+  readonly plumage = new Container();
   private readonly wings;
   private readonly halo;
   private readonly face;
 
   constructor(art: FuryArt) {
     this.wings = [-1, 1].map((side) => {
-      const wing = stuntProp(art, 'rotisserie', this.view, 10, 101, 'rib wing');
+      const wing = stuntProp(
+        art,
+        'rotisserie',
+        this.plumage,
+        10,
+        101,
+        'rib wing',
+      );
       wing.anchor.set(0.17, 0.72);
       wing.scale.x *= side;
       wing.position.set(42 * side, -6);
@@ -24,20 +32,33 @@ class Angel {
     this.halo = stuntProp(art, 'rotisserie', this.view, 11, 99, 'halo');
   }
 
-  /** The roast escapes the falling shorts. Its halo catches up on the second wing stroke. @hot */
+  /** First the shorts try to fly. Only the rib can carry the wings away. @hot */
   fly(age: number, shorts: Sprite) {
     const u = age - 0.89;
     this.view.visible = u >= 0;
-    if (!this.view.visible) return;
+    this.plumage.visible = age > 0.058;
     const flap = Math.sin(20 * u);
     const lift = ease.outCubic(u / 0.255);
+    // A wide stage needs the same acceleration even after portrait would clear.
+    const leave = Math.max(0, (u - 0.205) / 0.28);
     this.view.position.set(
-      shorts.x * (1 - lift) - 17 * Math.sin(6 * u),
-      shorts.y * (1 - lift) + 27 * lift - 5 * flap,
+      shorts.x * (1 - lift) -
+        17 * lift * Math.sin(6 * u) -
+        560 * leave * leave * leave,
+      shorts.y * (1 - lift) + (27 - 5 * flap) * lift,
     );
-    this.view.scale.set(0.16 + 0.84 * ease.outBack(u / 0.23));
-    this.view.rotation = shorts.rotation * (1 - lift) + 0.09 * flap;
+    this.view.rotation = shorts.rotation * (1 - lift) + 0.09 * flap * lift;
     this.view.alpha = 1 - ease.smoothstep((u - 0.61) / 0.24);
+    this.plumage.position.copyFrom(this.view.position);
+    this.plumage.rotation = this.view.rotation;
+    this.plumage.alpha = this.view.alpha;
+    this.plumage.scale.set(
+      (1.19 - 0.19 * lift) * ease.outBack((age - 0.058) / 0.15),
+    );
+    for (const wing of this.wings)
+      wing.rotation = Math.sign(wing.scale.x) * (0.36 + 0.68 * flap);
+    if (!this.view.visible) return;
+    this.view.scale.set(0.16 + 0.84 * ease.outBack(u / 0.23));
     this.face.position.set(-30, -14 - 6 * flap);
     this.face.rotation = -0.12 + 0.13 * flap;
     this.halo.position.set(
@@ -45,8 +66,6 @@ class Angel {
       -89 + 44 * (1 - ease.outBack((u - 0.08) / 0.32)) - 4 * flap,
     );
     this.halo.rotation = 0.15 - 0.21 * flap;
-    for (const wing of this.wings)
-      wing.rotation = Math.sign(wing.scale.x) * (0.36 + 0.68 * flap);
   }
 }
 
@@ -163,11 +182,11 @@ export class BarbecueBoar {
   constructor(art: FuryArt) {
     this.cook = new Cook(art);
     this.lump = new CoalBody(art, 0, 'cook');
-    this.view.addChild(this.cook.view, this.lump);
+    this.angel = new Angel(art);
+    this.view.addChild(this.cook.view, this.lump, this.angel.plumage);
     this.thumb = stuntProp(art, 'bunker', this.view, 8, 90, 'still good');
     this.face = stuntProp(art, 'bunker', this.view, 7, 132, 'surprised coal');
     this.shorts = stuntProp(art, 'bunker', this.view, 9, 110, 'insurance');
-    this.angel = new Angel(art);
     this.view.addChild(this.angel.view);
   }
 
@@ -208,7 +227,7 @@ export class BarbecueBoar {
       this.smoulder(age);
       return this.angel.fly(age, this.shorts);
     }
-    this.angel.view.visible = false;
+    this.angel.view.visible = this.angel.plumage.visible = false;
     this.cook.view.position.set(
       57 * (1 - arrive) + 14 * spit,
       -138 * (1 - arrive) + 7 * Math.sin(13 * p),

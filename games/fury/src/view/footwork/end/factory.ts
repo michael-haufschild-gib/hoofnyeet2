@@ -71,8 +71,8 @@ class Pull {
     this.held.label = 'last witness';
   }
 
-  /** The last eye winds up caught in the pull tab when the hand lets go. @hot */
-  grab(f: FinaleFrame, seam: RealitySeam, shake: number) {
+  /** The seam spits out an eye. The rising glove pins it to the tab. @hot */
+  grab(f: FinaleFrame, seam: RealitySeam, shake: number, knot: Container) {
     const t = f.age - f.last;
     const angle = -0.014 * shake;
     const reach = ease.outCubic(f.age / 0.202);
@@ -88,12 +88,18 @@ class Pull {
     );
     this.hand.rotation = 1.14 + angle - 0.24 * release;
     this.hand.alpha = reach * (1 - release);
-    this.held.visible = t >= 0.398;
-    this.held.position.set(px, py);
+    this.held.visible = t > 0.056;
+    if (!this.held.visible) return;
+    const hook = ease.smoothstep((t - 0.056) / 0.155);
+    this.held.position.set(
+      knot.x + (px - knot.x + 260 * (1 - hook)) * hook,
+      knot.y + (py - knot.y) * hook,
+    );
     // First stare into the hole. Then follow the fingers that let go.
-    this.held.rotation = 1.91 - 2.25 * ease.outBack((t - 0.515) / 0.17);
+    this.held.rotation =
+      1.91 - 3.4 * (1 - hook) - 2.25 * ease.outBack((t - 0.515) / 0.17);
     this.held.scale.set(
-      (51 * ease.outBack((t - 0.398) / 0.091)) /
+      (51 * ease.outBack((t - 0.056) / 0.108)) /
         Math.max(1, this.held.texture.height),
     );
   }
@@ -172,7 +178,6 @@ export class FactoryReset extends EndAct {
     const wobble = (5 + 15 * shake) * Math.sin(8 * age + 4 * stretch);
     this.seam.open(f, zip, wobble);
     this.seam.view.alpha = this.threads.alpha = enter;
-    this.hand.grab(f, this.seam, wobble);
     const x = wobble * 1.83;
     const y = h * (0.199 + 0.23 * zip) + 24 * shake * Math.sin(18 * age);
     const ball =
@@ -180,6 +185,7 @@ export class FactoryReset extends EndAct {
       (1 - ease.inCubic((t + 0.029) / 0.396));
     this.entrails.visible = ball > 0;
     this.entrails.position.set(x, y);
+    this.hand.grab(f, this.seam, wobble, this.entrails);
     this.entrails.scale.set(ball * 0.812);
     this.entrails.rotation =
       -0.179 +

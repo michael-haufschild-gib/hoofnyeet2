@@ -121,9 +121,13 @@ function grade(
   return edge;
 }
 
+function otherPad(key: Cue, pressed: FootPad) {
+  return key.charAt(key[0] === pressed ? 1 : 0);
+}
+
 function partner(key: Cue, edge: FootPress): Aim {
   return {
-    key: word(key.replace(edge.key, '')),
+    key: word(otherPad(key, edge.key)),
     ideal: edge.tick,
     earliest: edge.tick,
     latest: edge.tick + CHORD_TICKS,
@@ -279,23 +283,23 @@ function playedSetup(
   pair: (typeof PAIRS)[number],
   tape: readonly FootPress[],
   end: number,
+  tick = tape[end]?.tick,
 ) {
   let j = end;
   for (let i = pair.before.length - 1; i >= 0; i--) {
     const key = pair.before[i]?.key;
     const down = tape[--j];
     if (!down || !key?.includes(down.key)) return false;
-    if (key.length === 2 && tape[--j]?.key !== key.replace(down.key, ''))
+    if (key.length === 2 && tape[--j]?.key !== otherPad(key, down.key))
       return false;
   }
   const first = tape[j];
-  const last = tape[end];
-  if (!first || !last) return false;
+  if (!first || tick === undefined) return false;
   const ideal = first.tick + Math.round((pair.slot * first.beat) / (2 * STEP));
   const title = first.tick + Math.round((pair.slot * TITLE_BEAT) / (2 * STEP));
   return (
-    Math.abs(last.tick - ideal) <= SPAN_TICKS + CHORD_TICKS ||
-    Math.abs(last.tick - title) <= SPAN_TICKS + CHORD_TICKS
+    Math.abs(tick - ideal) <= SPAN_TICKS + CHORD_TICKS ||
+    Math.abs(tick - title) <= SPAN_TICKS + CHORD_TICKS
   );
 }
 
@@ -317,4 +321,32 @@ export function intermediateSpecial(
       return true;
   }
   return false;
+}
+
+// Even the longest stretch from POWER to the finish fits inside two slow beats plus grace.
+const INTENT_TICKS = Math.round(1.4 / STEP);
+
+// A slow SP can keep the setup after its first POWER falls out of the grace period.
+function pendingPair(tape: readonly FootPress[], tick: number) {
+  for (const pair of PAIRS)
+    if (playedSetup(pair, tape, tape.length, tick)) return true;
+  return false;
+}
+
+/** The stamped edge already checked SP. A preview must also account for the oldest tap rolling off. */
+export function powerHolds(
+  tape: readonly FootPress[] | undefined,
+  tick: number,
+  preview = false,
+) {
+  if (!tape) return false;
+  const first = preview && tape.length === LONGEST ? 1 : 0;
+  let attempted = false;
+  for (let i = first; i < tape.length; i++) {
+    const edge = tape[i];
+    if (edge?.key !== 'P') continue;
+    if (tick - edge.tick <= INTENT_TICKS) return true;
+    attempted = true;
+  }
+  return preview && attempted && pendingPair(tape, tick);
 }

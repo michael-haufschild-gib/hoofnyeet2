@@ -6,6 +6,7 @@ import {
   type FootFigure,
   type FootPress,
 } from '../../sim/footwork';
+import { commandShow } from '../../sim/types/command';
 import { STEP } from '../../sim/tuning';
 
 type Key = FootPress['key'];
@@ -252,4 +253,36 @@ export function pressedSigns(round: PracticeTurn, first: number, end: number) {
     if (press) printed += MOVE_CALLS[press.key].arrow;
   }
   return printed;
+}
+
+function hitLane(side: -1 | 0 | 1, figure: FootFigure) {
+  if (side === 0) return 'either';
+  return side === figure.side ? 'left' : 'right';
+}
+
+/** Summarise reach separately from the input arrows. Read the actual strike order aloud. */
+export function moveTargets(figure: FootFigure) {
+  const { limit, strikes } = commandShow(figure.code);
+  const targets = { left: 0, right: 0, either: 0 };
+  const words: string[] = [];
+  for (const { side, count } of strikes) {
+    if (count === 'all')
+      return {
+        label: 'All in reach · BOTH',
+        spoken: 'All reachable targets on both sides',
+      };
+    const lane = hitLane(side, figure);
+    targets[lane] += count;
+    words.push(count + ' ' + (lane === 'either' ? 'from either side' : lane));
+  }
+  const sides = Object.entries(targets).filter(([, count]) => count > 0);
+  const totals = sides.map(([lane, count]) => count + ' ' + lane);
+  const cap = 'Up to ' + limit + ' targets';
+  return {
+    label: 'Up to ' + totals.join(' · '),
+    spoken:
+      sides.length === 1 && !targets.either
+        ? cap + (targets.left ? ' on the left' : ' on the right')
+        : cap + '. ' + words.join(', ') + '.',
+  };
 }

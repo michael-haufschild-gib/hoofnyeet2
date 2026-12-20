@@ -234,12 +234,19 @@
     sans-serif;
 }
 .fury-move-heading small {
-  display: block;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.1em 0.65em;
   margin-top: 0.16em;
   font-size: clamp(0.72rem, 2.8vw, 0.9rem);
   font-weight: 900;
   line-height: 1.12;
   color: #7b2936;
+}
+.fury-move-heading strong {
+  white-space: nowrap;
+  color: var(--ink);
 }
 .fury-move-map {
   display: flex;

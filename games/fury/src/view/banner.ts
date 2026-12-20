@@ -1,4 +1,4 @@
-import { bankedAttack } from './specials/bank';
+import { bankedAttack, powerLink } from './specials/bank';
 import { FORECAST } from '../sim/types/special';
 import { SPECIAL_TICKS } from '../sim/combat/special';
 import { retryNumber } from '../sim/retry';
@@ -141,17 +141,15 @@ export class Banner {
 
   /** Only a live instruction gets the sky during the flips and the mushroom's grin. */
   private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
-    if (stunt) {
-      // An announcement can wait. A move that has already landed cannot.
-      if (this.card?.minor || this.card?.move) this.age = this.span;
-      if (s.phase === 'wave') {
-        if (!this.card?.lesson) return false;
-        this.span = Math.min(this.span, LESSON_TIME);
-        this.age += dt;
-        return this.age < this.span;
-      }
-    }
-    return this.roll(s, portrait, dt);
+    if (this.card?.ready && powerLink(s)) this.age = this.span;
+    if (!stunt) return this.roll(s, portrait, dt);
+    // An announcement can wait. A move that has already landed cannot.
+    if (this.card?.minor || this.card?.move) this.age = this.span;
+    if (s.phase !== 'wave') return this.roll(s, portrait, dt);
+    if (!this.card?.lesson) return false;
+    this.span = Math.min(this.span, LESSON_TIME);
+    this.age += dt;
+    return this.age < this.span;
   }
 
   /** On shallow stages the opening stunt crosses the title's entire lane. */

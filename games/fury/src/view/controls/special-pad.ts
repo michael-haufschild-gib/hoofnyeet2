@@ -1,4 +1,5 @@
 import { Graphics, Sprite } from 'pixi.js';
+import { STEP } from '../../sim/tuning';
 import { SPECIALS } from '../../content/specials';
 import {
   nextSpecial,
@@ -12,7 +13,7 @@ import {
 } from '../../sim/types/special';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
-import { bankedAttack } from '../specials/bank';
+import { bankedAttack, powerLink } from '../specials/bank';
 import type { Layout } from '../stage';
 import { ringLettering } from './print';
 import { Dentures } from './dentures';
@@ -64,6 +65,8 @@ export class SpecialPad {
   private amount = -1;
   private hits = -1;
   private state: State = 'charging';
+  private hint: 'POWER LINK' | 'TAP TO FIRE' | undefined;
+  private freshUntil = 0;
   private firedAt: number | undefined;
   private lift = 0;
 
@@ -95,6 +98,7 @@ export class SpecialPad {
     const move = current?.id ?? this.preview(s);
     const amount = specialCharge(s);
     const state = keyState(s, amount);
+    const hint = this.direction(s, state);
     // A new bank can pay for a launch on the very tick the old move expires.
     if (current && this.firedAt !== current.startTick) this.cap.press();
     this.firedAt = current?.startTick;
@@ -109,16 +113,27 @@ export class SpecialPad {
       changed ||
       move !== this.move ||
       amount !== this.amount ||
+      hint !== this.hint ||
       state !== this.state;
     if (repaint) {
       this.move = move;
       this.amount = amount;
       this.state = state;
+      this.hint = hint;
       this.paint(layout, move, side);
     }
     this.steps.advance(layout, dt);
     if (this.opening) this.spread(layout);
     if (repaint || this.lift) this.shake(dt);
+  }
+
+  private direction(s: FuryState, state: State) {
+    if (state !== 'ready') return;
+    if (powerLink(s)) return 'POWER LINK';
+    if (this.hint === 'POWER LINK')
+      this.freshUntil = s.step + Math.round(0.8 / STEP);
+    if (this.hint && s.step < this.freshUntil) return 'TAP TO FIRE';
+    return;
   }
 
   /** A dry guard can restore the entire bank without a single kick. */
@@ -153,7 +168,9 @@ export class SpecialPad {
     const start = (w - Math.min(w * 0.91, icon + h * 2.78)) / 2;
     const width = w - start * 2 - icon;
     const digits = this.subtitle(id, width, h);
+    // Settle the teeth against the move name so a hint never moves the grin or icon.
     const tucked = this.tuck(width, digits);
+    if (this.hint) this.caption.text = this.hint;
     this.icon.setSize(tucked ? Math.min(icon, h * 0.62) : icon);
     this.baseX = start + icon * 0.47;
     this.flash.position.set(this.baseX, h * (tucked ? 0.36 : 0.5));
@@ -176,7 +193,8 @@ export class SpecialPad {
     const titled = this.state !== 'charging';
     const roomy = width >= 78;
     this.caption.text = this.note(id, roomy);
-    this.caption.tint = titled ? 0xffffff : 0xffe387;
+    this.caption.tint =
+      this.hint === 'POWER LINK' ? 0x84faff : titled ? 0xffffff : 0xffe387;
     return titled
       ? width * 0.57
       : Math.min(roomy ? width * 0.44 : width * 0.32, h * 1.24);

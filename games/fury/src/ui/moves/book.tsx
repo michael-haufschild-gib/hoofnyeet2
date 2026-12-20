@@ -11,6 +11,7 @@ import { FOOT_ENDS } from '../../sim/types/footwork';
 import { COMMAND_REST_TICKS } from '../../sim/combat/perform';
 import type { FuryKit } from '../../game';
 import { MenuButton } from '../paper/button';
+import { moveTargets } from './rehearsal';
 import { CountStrip } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { PracticeFloor } from './studio';
@@ -77,7 +78,8 @@ function Headline({
   change: (by: number) => void;
 }) {
   const { name, payoff } = FOOTWORK_BILL[figure.code];
-  const { tier, limit } = commandShow(figure.code);
+  const { tier } = commandShow(figure.code);
+  const targets = moveTargets(figure);
   return (
     <div className="fury-move-heading">
       <MenuButton aria-label="Previous move" onClick={() => change(-1)}>
@@ -87,9 +89,12 @@ function Headline({
         <h3>{name}</h3>
         <p>{payoff}</p>
         <small>
-          {figure.beginner ? 'Beginner' : 'Tier ' + tier} · {figure.count} taps
-          ·{' '}
-          {limit === 'all' ? 'Clear the crowd' : 'Up to ' + limit + ' targets'}
+          <span>
+            {figure.beginner ? 'Beginner' : 'Tier ' + tier} · {figure.count}{' '}
+            taps
+          </span>
+          <strong aria-hidden="true">{targets.label}</strong>
+          <span className="fury-sr">{targets.spoken}</span>
         </small>
       </div>
       <MenuButton aria-label="Next move" onClick={() => change(1)}>

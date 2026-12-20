@@ -1,10 +1,10 @@
 import {
   CHORD_TICKS,
   intermediateSpecial,
+  powerHolds,
   stampFootwork,
   type FootFigure,
 } from '../footwork';
-import { STEP } from '../tuning';
 import type { FootPress, FootPad } from '../types/footwork';
 import type { SoloPress } from '../types/special';
 import type { FuryState, Side } from '../types/types';
@@ -13,9 +13,6 @@ import { commandResting } from './perform';
 import { fireSpecial } from './special';
 
 type Button = FuryState['inbox'][number];
-
-// Even the longest stretch from POWER to the finish fits inside two slow beats plus grace.
-const INTENT_TICKS = Math.round(1.4 / STEP);
 
 /** Both physical legs still kick on the stamped tick, including either half of LR or RP. */
 export function pressedLeg(button: Button): Side | undefined {
@@ -32,13 +29,6 @@ function pad(button: Exclude<Button, 'sUp' | 'cancel'>): FootPad {
   return button === 'P' ? 'P' : 'S';
 }
 
-function protectedFinish(s: FuryState) {
-  if (!s.footwork) return false;
-  for (const p of s.footwork)
-    if (p.key === 'P' && s.step - p.tick <= INTENT_TICKS) return true;
-  return false;
-}
-
 function reserve(
   s: FuryState,
   untilTick: number,
@@ -50,7 +40,7 @@ function reserve(
     if (commandResting(s, mark)) return { kind: 'switch', untilTick, mark };
     return { kind: 'command', atHit, untilTick, mark };
   }
-  if (!protectedFinish(s) && specialReady(s))
+  if (!powerHolds(s.footwork, s.step) && specialReady(s))
     return { kind: 'gold', atHit, untilTick };
   return { kind: 'miss', untilTick };
 }
@@ -74,7 +64,7 @@ function issue(s: FuryState, button: Button, edge: FootPress) {
   if (
     !piece &&
     s.footwork &&
-    intermediateSpecial(s.footwork, protectedFinish(s))
+    intermediateSpecial(s.footwork, powerHolds(s.footwork, s.step))
   )
     return;
   const previous = s.meter.solo;

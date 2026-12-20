@@ -227,12 +227,11 @@ export class Headliner {
     this.child = actor === 'sun' ? new SunDisc() : null;
     this.gullet = actor === 'jaws' ? new Gullet(rig) : null;
     this.projectile = shot instanceof Player ? shot : null;
-    const prop =
+    this.shot =
       shot instanceof Player
         ? shot.view
         : (this.child?.view ?? new Sprite(shot));
-    if (prop instanceof Sprite) prop.anchor.set(0.5);
-    this.shot = prop;
+    if (this.shot instanceof Sprite) this.shot.anchor.set(0.5);
     this.shot.visible = false;
     this.shot.label = 'loaded';
     const height =
@@ -243,9 +242,8 @@ export class Headliner {
 
   private wardrobe(actor: BossActor, undead: boolean) {
     if (!undead) return [this.climate ?? this.puppet.view];
-    return GUEST_COAT[actor].flatMap(
-      (joint) => stagePin(this.puppet.view, joint).children,
-    );
+    const rig = this.puppet.view;
+    return GUEST_COAT[actor].flatMap((joint) => stagePin(rig, joint).children);
   }
 
   /** Effects below the puppet, ammo above it. RigView owns the painted slots. */
@@ -369,6 +367,7 @@ export class Headliner {
     this.cold = s.stop >= SUN_LAP ? 1 : 0;
     this.draw(time);
     this.opening.update(this.entrance, time - e.born);
+    this.performance.claim?.pin(this.puppet.view, time);
     this.fuse.update(s, e, this.performance, time);
     const loaded = this.performance.loaded;
     this.shot.visible = loaded > 0;
@@ -389,6 +388,7 @@ export class Headliner {
     if (!(this.opening instanceof Grinder)) this.opening.update(1, time);
     this.shot.visible = false;
     this.draw(time);
+    this.performance.claim?.pin(this.puppet.view, time);
     this.grinder?.reverse(age);
   }
 

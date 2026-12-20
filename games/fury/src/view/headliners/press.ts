@@ -2,6 +2,7 @@ import { Graphics, type Container } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { KNOCKOUT_CUES } from '../../content/finish';
 import { exitReaction } from './finish';
+import { PressLock } from './scissors';
 import { pressTicket } from './epitaph';
 import { STEP } from '../../sim/tuning';
 import type { Enemy, FuryEvent, FuryState, Side } from '../../sim/types/types';
@@ -9,7 +10,7 @@ import { CONTACT_TIME, winningDelay } from '../pony/strike';
 import { COUNTER_FLIGHT } from './counter';
 import type { FuryCues } from '../../audio/player';
 import type { Banner } from '../banner';
-import type { FuryStage } from '../stage';
+import type { FuryStage, Layout } from '../stage';
 import type { CastView } from '../cast';
 import type { Headliner } from './headliner';
 
@@ -93,8 +94,8 @@ interface Catch {
 }
 
 // The contact joint is mirrored by the rig. The outer pivot and turn are still live.
-function flank(actor: Headliner, out: Point) {
-  const { contact, view } = actor;
+function project(actor: Headliner, out: Point, contact = actor.contact) {
+  const { view } = actor;
   const dx = (contact.x - view.pivot.x) * view.scale.x;
   const dy = (contact.y - view.pivot.y) * view.scale.y;
   const c = Math.cos(view.rotation);
@@ -124,14 +125,40 @@ function brace(actor: Headliner, span: number, closing: number, lift: number) {
   return 1.28 * ease.smoothstep((closing - 8) / (settle - 8));
 }
 
+// The hoof or returning round has to arrive before the first shoulder buckles.
+function cinch(
+  body: Catch | undefined,
+  tick: number,
+  close: number | undefined,
+) {
+  if (!body?.actor || body.ev.duel?.stage !== 'rail') return 0;
+  const flight = body.ev.cause === 'return' ? COUNTER_FLIGHT : 0;
+  const land = body.tick + (CONTACT_TIME + flight) / STEP;
+  const age = (close ?? tick) - land;
+  const thrust = 1.1 * ease.outQuad((age - 2) / 10);
+  const settle = 0.1 * ease.smoothstep((age - 12) / 10);
+  const letGo = close === undefined ? 0 : ease.smoothstep((tick - close) / 14);
+  return (thrust - settle) * (1 - letGo);
+}
+
+// The chef recoils behind his spoon, the cuckoo can climb behind the scoreboard.
+function seat(actor: Headliner, at: Point, layout: Layout, grip: number) {
+  actor.aim(at);
+  project(actor, at, at);
+  const top = (layout.board.bottom - layout.ground) / layout.zoom + 14;
+  const face = Math.min(-163, Math.max(top, at.y));
+  actor.view.y += (face - at.y) * Math.min(1, grip);
+}
+
 function recoil(
   body: Catch,
   tick: number,
   close: number | undefined,
-  span: number,
+  layout: Layout,
   delay = 0,
 ) {
   const { actor, ev, origin, at } = body;
+  const { span } = layout;
   if (!actor) return;
   const flight = ev.cause === 'return' ? COUNTER_FLIGHT : 0;
   const age = Math.max(
@@ -146,15 +173,22 @@ function recoil(
   const rail = ev.side * Math.min(170, span * 0.46);
   const x = (origin.x + (rail - origin.x) * load) * (1 - u * u);
   const base = origin.y + (-104 - origin.y) * load;
+  const grip = cinch(body, tick, close);
   const y = base + (PRESS_Y - base) * lift - 48 * u * (1 - u);
-  actor.finish(body.tick * STEP + exitReaction(actor, age, lift), age);
+  const snap =
+    ev.duel?.stage === 'rail' && close !== body.tick ? age * 1.75 : age;
+  // Catch the spoon under his beak until the press lets the spring go.
+  const pose =
+    actor.actor === 'chef' ? Math.min(snap, 0.22 - 0.08 * grip) : snap;
+  actor.finish(body.tick * STEP + exitReaction(actor, pose, lift), age);
   actor.view.zIndex = actor.actor === 'cuckoo' && span < 360 ? 3.1 : 3;
   const tip = brace(actor, span, closing, lift);
   actor.view.rotation =
-    ev.side * (0.09 * load - 0.27 * lift - 0.04 * crush + tip);
-  flank(actor, at);
+    ev.side * (0.09 * load - 0.27 * lift - 0.04 * crush + tip - 0.4 * grip);
+  project(actor, at);
   actor.view.x += x - at.x;
   actor.view.y += y - at.y;
+  if (grip > 0) seat(actor, at, layout, grip);
 }
 
 function transfer(show: PressStage, body: Catch) {
@@ -164,7 +198,7 @@ function transfer(show: PressStage, body: Catch) {
   body.actor = actor;
   body.impact?.();
   if (!actor) return;
-  flank(actor, body.origin);
+  project(actor, body.origin);
   actor.hit(body.tick * STEP, ev.cause === 'return' ? 'return' : 'hoof');
   show.stage.actors.addChild(actor.view);
 }
@@ -183,11 +217,12 @@ function ride(
   view: Container,
   open: number,
   pull: number,
+  grip = 0,
 ) {
   jaw.visible = true;
   const pad = Math.min(span - 44, Math.abs(view.x) + 77 * view.scale.x);
   const x = pad + 18 * pull;
-  const y = Math.min(-106, view.y + 23 * view.scale.y);
+  const y = Math.min(-106, view.y + 23 * view.scale.y + 43 * grip);
   jaw.position.set(
     side * (x + (span + 45 - x) * open),
     y + 22 * open - 11 * pull,
@@ -201,6 +236,7 @@ export class MeatPress {
   private broken?: Record<Side, Point>;
   private readonly caught: Catch[] = [];
   private jaws?: Record<Side, Graphics>;
+  private lock?: PressLock;
 
   /** The paid opening volley owns its full entrance, including either early backfire. */
   open(show: PressStage, s: FuryState) {
@@ -235,19 +271,22 @@ export class MeatPress {
     show.cast.blows.after(ev.uid, () => transfer(show, body));
   }
 
+  private release(jaw: Graphics, side: Side, span: number, tick: number) {
+    const from = this.broken?.[side];
+    if (!from || this.close === undefined) return false;
+    const out = ease.outQuad((tick - this.close - BREAK) / RELEASE);
+    jaw.position.set(
+      from.x + (side * (span + 45) - from.x) * out,
+      from.y + 21 * out,
+    );
+    return true;
+  }
+
   private follow(show: PressStage, s: FuryState, side: Side, tick: number) {
     if (!this.jaws || this.opened === undefined) return;
     const jaw = this.jaws[side];
     const { span } = show.stage.layout;
-    const from = this.broken?.[side];
-    if (from && this.close !== undefined) {
-      const out = ease.outQuad((tick - this.close - BREAK) / RELEASE);
-      jaw.position.set(
-        from.x + (side * (span + 45) - from.x) * out,
-        from.y + 21 * out,
-      );
-      return;
-    }
+    if (this.release(jaw, side, span, tick)) return;
     const held = this.caught.find((body) => body.ev.side === side);
     const live = s.enemies.find((e) => e.kind === 'boss' && e.side === side);
     const uid = held?.ev.uid ?? live?.uid;
@@ -255,7 +294,11 @@ export class MeatPress {
     const view = held?.actor?.view ?? show.cast.headliner(uid);
     if (!view) return;
     const open = 1 - ease.outCubic((tick - this.opened) / 20);
-    ride(jaw, side, span, view, open, drawback(live, tick * STEP));
+    const grip = cinch(held, tick, this.close);
+    ride(jaw, side, span, view, open, drawback(live, tick * STEP), grip);
+    if (held?.ev.duel?.stage !== 'rail') return;
+    if (grip > 0) this.lock ??= show.stage.actors.addChild(new PressLock());
+    this.lock?.close(jaw, side, span, grip);
   }
 
   /** The host can batch many ticks before either leg gets its first drawn contact. */
@@ -273,7 +316,7 @@ export class MeatPress {
     const end =
       this.close === undefined ? tick : Math.min(this.close + BREAK, tick);
     for (const body of this.caught)
-      recoil(body, end, this.close, show.stage.layout.span, winningDelay(s));
+      recoil(body, end, this.close, show.stage.layout, winningDelay(s));
     this.follow(show, s, -1, tick);
     this.follow(show, s, 1, tick);
   }
@@ -286,10 +329,11 @@ export class MeatPress {
     const hit = this.close + BREAK;
     for (const body of this.caught) {
       transfer(show, body);
-      recoil(body, hit, this.close, span);
+      recoil(body, hit, this.close, show.stage.layout);
       const { actor, ev } = body;
       if (actor) ride(jaws[ev.side], ev.side, span, actor.view, 0, 0);
     }
+    if (this.lock) this.lock.visible = false;
     this.broken = {
       [-1]: jaws[-1].position.clone(),
       1: jaws[1].position.clone(),
@@ -304,6 +348,8 @@ export class MeatPress {
       body.actor = null;
     }
     this.caught.length = 0;
+    this.lock?.destroy({ children: true, context: true });
+    this.lock = undefined;
     if (this.jaws)
       for (const jaw of Object.values(this.jaws))
         if (!jaw.destroyed) jaw.destroy({ context: true });

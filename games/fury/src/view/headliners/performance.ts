@@ -17,6 +17,7 @@ import { actorDef } from '../../sim/content/roster';
 import { STRIKE } from '../../sim/tuning';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { headlinerAct } from './acts';
+import { FarmClaim } from './claim';
 
 const RELEASE = 0.65;
 const DASH = 0.32;
@@ -42,6 +43,7 @@ export type HeadlinerHit = 'hoof' | 'return' | 'backfire' | 'blast';
  */
 export class HeadlinerPerformance {
   readonly rig: Rig;
+  readonly claim?: FarmClaim;
   readonly skin: Skin;
   private readonly front: Side;
   private readonly period: number;
@@ -86,6 +88,7 @@ export class HeadlinerPerformance {
     this.front = front;
     this.period = period;
     this.pose = createPose(rig);
+    if (actor === 'brenda') this.claim = new FarmClaim(rig);
     this.wear.additive = true;
     this.pitch.additive = true;
     this.rush.additive = true;
@@ -105,6 +108,7 @@ export class HeadlinerPerformance {
 
   /** Plays the reaction over whichever part of the action took the blow. */
   hit(time: number, kind: HeadlinerHit) {
+    if (kind === 'return') this.claim?.counter(time);
     this.struck = time;
     this.signalled = true;
     this.recoil.alpha = kind === 'hoof' ? 0.74 : 1;
@@ -197,6 +201,7 @@ export class HeadlinerPerformance {
     this.recoil.time = unit((time - this.struck) / 0.39);
     if (this.recoil.time >= 1) this.recoil.alpha = 0;
     sample(this.rig, this.tracks, 0, this.pose);
+    this.claim?.tuck(this.pose, this.entrance, time);
     solveWorld(this.rig, this.pose, this.matrix);
     this.socket('flank', this.contact);
   }

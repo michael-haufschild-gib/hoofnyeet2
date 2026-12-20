@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 97,
+    "rules": 98,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,24 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 97,
-      "from": 96,
-      "reason": "Break the endless charge in featured boss duels. After the original double-barrel exchange, both bosses reload every third charge and alternate the lead. A lone survivor resumes its own attacks while the press keeps the defeated partner in its lane.",
-      "summary": {
-        "coins": [12027, 11875],
-        "end": [19216, 19260],
-        "levelSeconds": [
-          [
-            31.716666666666665, 36.30833333333333, 35.391666666666666,
-            35.71666666666667
-          ],
-          [32.958333333333336, 36.30833333333333, 34.55, 35.68333333333333]
-        ],
-        "score": [12820890, 12681700]
-      },
+      "rules": 98,
+      "from": 97,
+      "reason": "Shortcut starts now owe their first level clear before borrowed perks and a skipped level can earn achievements. Death, Again and Continue keep earned feats and never bank the free ones.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 96,
+        "baselineRules": 97,
         "rows": 72,
         "outside": []
       }

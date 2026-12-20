@@ -6,7 +6,7 @@ import { copyFuryTime, entryReceipt, parkFuryTime } from './sim/clock';
 import { demolitionResult } from './sim/demolition';
 import { bookOrbital, checkpointOf } from './sim/fresh';
 import { withCrew } from './sim/gear/crew';
-import { retryCheckpoint } from './sim/types/career';
+import { earnedStanding, retryCheckpoint } from './sim/types/career';
 import { RULES } from './sim/tuning';
 import type { Demolition } from './sim/types/demolition';
 import type { Checkpoint, FuryEvent, FuryState } from './sim/types/types';
@@ -115,12 +115,9 @@ function bankDemolition(
   return withTimes(paid, [{ target, lap, ticks, rules: RULES }]);
 }
 
-// Again and Continue retain the late start's empty boss tally until the
-// player earns the first clear. Only then can this tour set a level record.
 function clearedStops(state: FuryState, died: boolean) {
   if (!died) return state.stop + 1;
-  const { clock, tally } = state.checkpoint;
-  return clock?.partial && !tally.bosses ? 0 : state.stop;
+  return earnedStanding(state.checkpoint) ? state.stop : 0;
 }
 
 /**

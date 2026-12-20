@@ -16,6 +16,7 @@ import { powerCount } from '../../src/sim/types/footwork';
 import type { FuryState } from '../../src/sim/types/types';
 import { optionsFor, planRun } from '../../src/ui/selection';
 import { marchingSheep } from '../combat/entrants';
+import { stepOnce } from '../support/fury-bot';
 
 const day = '2026-12-20';
 
@@ -150,6 +151,7 @@ void test('Stroke replaces only the chosen tour on first death and banks no skip
   assert.equal(second.run?.tries, 2);
   assert.equal(second.bestWorlds, 0);
   assert.equal(second.runs, 2);
+  assert.deepEqual(second.feats, []);
   lastHit(resumed);
   assert.equal(bankFuryRun(second, resumed, null, true), second);
   assert.deepEqual(bankFuryRun(restored, resumed, null, true), second);
@@ -190,4 +192,67 @@ void test('A new Challenge holds even an identical save until a clear and cannot
     bankFuryRun(won, advanced, null, true, plan.replacing).run?.tries,
     1,
   );
+});
+
+const borrowed = ['hoarder', 'machinist', 'seconds'];
+const shortcuts = [
+  ['challenge', 1],
+  ['stroke', 0],
+] as const;
+
+function borrowedStart([mode, seed]: (typeof shortcuts)[number]) {
+  const base = defaultFurySave();
+  const plan = planRun(mode, base, day, seed);
+  return { base, plan, run: createFury(optionsFor(plan, base)) };
+}
+
+void test('Challenge and Stroke deaths bank earned combos but no achievements for borrowed kit through reloads', () => {
+  for (const start of shortcuts) {
+    const { base, plan, run } = borrowedStart(start);
+    run.tally.bestCombo = 50;
+    lastHit(run);
+    assert.deepEqual(run.news, ['fifty']);
+    const saved = bankFuryRun(base, run, null, true, plan.replacing);
+    assert.deepEqual(saved.feats, ['fifty']);
+    const reloaded = parseFurySave(JSON.stringify(saved));
+    const next = planRun('continue', reloaded, day);
+    const resumed = createFury(optionsFor(next, reloaded));
+    lastHit(resumed);
+    const bank = bankFuryRun(reloaded, resumed, null, true);
+    assert.deepEqual(bank.feats, ['fifty']);
+    assert.equal(bank.bestWorlds, 0);
+  }
+});
+
+void test('a shortcut first clear counts held perks and world milestones on both the card and the save', () => {
+  for (const start of shortcuts) {
+    const { base, plan, run } = borrowedStart(start);
+    run.phase = 'boss';
+    run.tally.bosses = 2;
+    stepOnce(run);
+    assert.equal(run.phase, 'clear');
+    assert.deepEqual(
+      run.news.filter((id) => borrowed.includes(id)),
+      borrowed,
+    );
+    const bank = bankFuryRun(base, run, null, false, plan.replacing);
+    assert.deepEqual(
+      bank.feats.filter((id) => borrowed.includes(id)),
+      borrowed,
+    );
+    assert.equal(bank.bestWorlds, run.stop + 1);
+  }
+});
+
+void test('a single shortcut boss kill earns Paste Maker and keeps earlier medals without claiming the double bill', () => {
+  const base = { ...defaultFurySave(), feats: ['hoarder'] };
+  const plan = planRun('stroke', base, day, 0);
+  const run = createFury(optionsFor(plan, base));
+  run.tally.bosses = 1;
+  lastHit(run);
+  assert.deepEqual(run.news, ['paste']);
+  const bank = bankFuryRun(base, run, null, true, plan.replacing);
+  assert.deepEqual(bank.feats, ['hoarder', 'paste']);
+  assert.equal(bank.bestWorlds, 0);
+  assert.equal(bank.run?.tally.bosses, 0);
 });

@@ -49,7 +49,7 @@ export type Rank = 'S' | 'A' | 'B' | 'C';
 export interface FuryClock {
   runTicks: number;
   levelTicks: number;
-  /** An older campaign accrued an unknown amount before the first timed checkpoint. */
+  /** Earlier stops were skipped or played before this campaign had a clock. */
   partial: boolean;
 }
 
@@ -85,6 +85,11 @@ export interface Checkpoint {
   auto?: number | { readonly weapon: SuperId; readonly copy: boolean };
   perks: PerkId[];
   tally: Tally;
+}
+
+/** A late start keeps its borrowed gear but owes a clear before it earns records for that gear or stop. */
+export function earnedStanding(entry: Checkpoint) {
+  return !entry.clock?.partial || entry.tally.bosses > 0;
 }
 
 /**

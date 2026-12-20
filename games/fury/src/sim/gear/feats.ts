@@ -1,4 +1,5 @@
 import { CIRCUIT } from '../content/worlds';
+import { earnedStanding } from '../types/career';
 import { isGadget } from '../types/perk-ids';
 import {
   overtime,
@@ -26,6 +27,12 @@ function feat<Id extends string>(
   done: Deed,
 ) {
   return { id, cell, name, blurb, done };
+}
+
+// Judge the entry, not the live kill count. Beating half a double bill
+// before dying earns Paste Maker but doesn't complete the shortcut.
+function afterClear(test: (s: FuryState) => boolean): Deed {
+  return (s, cleared) => (cleared || earnedStanding(s.checkpoint)) && test(s);
 }
 
 function machines(s: FuryState) {
@@ -120,14 +127,14 @@ export const FEATS = [
     4,
     'Hoarder',
     'Hold twelve perks.',
-    (s) => s.perks.length >= 12,
+    afterClear((s) => s.perks.length >= 12),
   ),
   feat(
     'machinist',
     6,
     'Fully Automated',
     'Carry five different machines.',
-    (s) => machines(s) >= 5,
+    afterClear((s) => machines(s) >= 5),
   ),
   feat(
     'charity',
@@ -164,7 +171,13 @@ export const FEATS = [
     'Yeet the sun.',
     (s, cleared) => cleared && sunStop(s.route, s.stop),
   ),
-  feat('seconds', 4, 'Second Helping', 'Reach level 13.', (s) => s.stop >= 12),
+  feat(
+    'seconds',
+    4,
+    'Second Helping',
+    'Reach level 13.',
+    afterClear((s) => s.stop >= 12),
+  ),
   feat('overtime', 6, 'Unpaid Overtime', 'Outlive three suns.', (s) =>
     overtime(s.route, s.stop),
   ),

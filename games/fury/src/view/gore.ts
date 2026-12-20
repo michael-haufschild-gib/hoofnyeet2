@@ -100,11 +100,9 @@ export class Gore {
     floor.addChild(this.stains.view);
   }
 
-  /** Contact warming belongs to the stage. The physics module already belongs to the page. */
+  /** Share the already loaded engine across worlds and retries. */
   prepare(loader: physics.PhysicsLoader) {
     this.physics = loader;
-    const cancel = loader.warmContacts();
-    if (cancel) this.scope.onDispose(cancel);
   }
 
   /** The physics world once Rapier has loaded, made for this world's gravity at first use. */

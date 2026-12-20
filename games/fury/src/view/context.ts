@@ -1,6 +1,10 @@
 import { circuitLength } from '../sim/content/worlds';
 import { GADGETS, PERK_IDS } from '../sim/types/perk-ids';
-import type { DeepReadonly, Scope } from '../../../../packages/core/src/index';
+import {
+  createScope,
+  type DeepReadonly,
+  type Scope,
+} from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { AUDIO_IDS } from '../audio/ids';
 import { loadPhysics } from '../../../../packages/physics/src/index';
@@ -45,6 +49,17 @@ async function nunito(
   }
 }
 
+// A module worker can fetch its own import graph. Give it only the time
+// left in the opening and keep the loaded engine even if there was none.
+async function warmPhysics(opening: Scope) {
+  const physics = await loadPhysics();
+  if (!opening.disposed) {
+    const cancel = physics.warmContacts();
+    if (cancel) opening.onDispose(cancel);
+  }
+  return physics;
+}
+
 /** Hold the first beat until the fight, text and ragdoll code are local. A retry keeps the same plan. */
 export async function prepareFury(
   audio: FuryAudio,
@@ -70,15 +85,14 @@ export async function prepareFury(
   const lettering = new AbortController();
   // Until a run takes over, a failed renderer or an unmount can end the
   // page while a response is still outstanding.
-  const cancel = () => {
-    if (lettering.signal.aborted) return;
+  const opening = page?.child('opening') ?? createScope('opening');
+  const keepArt = opening.onDispose(() => {
     lettering.abort();
     art.dispose();
-  };
-  const leave = page?.onDispose(cancel);
+  });
   try {
     const [physics] = await Promise.all([
-      loadPhysics(),
+      warmPhysics(opening),
       prepareFight(art, audio, s, 'all', ready),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
@@ -87,12 +101,10 @@ export async function prepareFury(
       nunito(audio, '900', lettering.signal),
     ]);
     lettering.signal.throwIfAborted();
+    keepArt();
     return { art, audio, physics, session: null };
-  } catch (error) {
-    cancel();
-    throw error;
   } finally {
-    leave?.();
+    opening.dispose();
   }
 }
 

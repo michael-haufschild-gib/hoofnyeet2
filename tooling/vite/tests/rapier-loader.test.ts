@@ -241,3 +241,22 @@ void test('an idle callback marked as timed out starts no worker or additional c
   assert.deepEqual(probe.started, []);
   assert.deepEqual(probe.cancelled, []);
 });
+
+void test('a failed opening before dispatch leaves one compiled module for Retry without fetching it again', async (t) => {
+  const probe = recordContactWorker(t);
+  const { warm, result, download } = await engine(t);
+  const cancel = warm();
+  assert.equal(warm(), null);
+  cancel?.();
+  const retry = warm();
+  cancel?.();
+  assert.equal(warm(), null);
+  probe.dispatch();
+  retry?.();
+  assert.deepEqual(probe.cancelled, [1]);
+  assert.deepEqual(probe.started, [import.meta.url]);
+  assert.equal(probe.messages[0], result.module);
+  assert.equal(warm(), null);
+  assert.equal(probe.stopped(), 1);
+  assert.equal(download.mock.callCount(), 1);
+});

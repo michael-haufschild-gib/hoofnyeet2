@@ -97,7 +97,11 @@ function whenIdle(url: string, module: WebAssembly.Module) {
     if (turns > 0) ticket = requestIdleCallback(dispatch, { timeout: left });
   }
   return () => {
-    if (ticket !== undefined) cancelIdleCallback(ticket);
+    if (ticket !== undefined) {
+      cancelIdleCallback(ticket);
+      // Retry may use the same engine. No worker has claimed this module yet.
+      compiled ??= module;
+    }
     ticket = undefined;
     stop?.();
   };

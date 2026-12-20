@@ -118,6 +118,7 @@ void test('saved channel choices survive activation, a browser interruption and 
     [false],
   );
   frames.ms += 1000;
+  assert.equal(context.finish(), 1);
   audio.setMix({ music: true, effects: false });
   await context.settle();
   menu.press();

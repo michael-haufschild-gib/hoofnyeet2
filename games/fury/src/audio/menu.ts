@@ -54,6 +54,7 @@ export class FuryMenuSound {
   private cancelFrame: (() => void) | null = null;
   private serial = 0;
   private readonly pressesMs: number[] = [];
+  private readonly pops: (() => void)[] = [];
 
   /** The page's preferences, clock and decoded bank survive a trip to the arena. */
   constructor(
@@ -99,7 +100,12 @@ export class FuryMenuSound {
   setMix({ music, effects }: FuryMix) {
     const changed = this.mix.music !== music;
     this.mix = { music, effects };
-    if (!effects) this.pressesMs.length = 0;
+    if (!effects) {
+      this.pressesMs.length = 0;
+      // A quick unmute must not bring back the second bounce of a previous click.
+      for (const release of this.pops) release();
+      this.pops.length = 0;
+    }
     if (!this.title) return;
     if (changed) {
       if (!music) this.silence('mute');
@@ -259,17 +265,20 @@ export class FuryMenuSound {
 
   private pop(whenS: number) {
     this.serial++;
-    this.engine.play({
-      cue: 'button',
-      key: 'button:' + this.serial,
-      bus: 'ui',
-      sound: BUTTON_POP,
-      whenS,
-      offsetS: 0,
-      gain: 0.59,
-      rate: 1.125,
-      priority: 3,
-      max: BUTTON_VOICES,
-    });
+    if (this.pops.length === BUTTON_VOICES) this.pops.shift()?.();
+    const release = this.engine.playGroup([
+      {
+        cue: 'button',
+        key: 'button:' + this.serial,
+        bus: 'ui',
+        sound: BUTTON_POP,
+        whenS,
+        offsetS: 0,
+        gain: 0.59,
+        rate: 1.125,
+        priority: 3,
+      },
+    ]);
+    this.pops.push(release);
   }
 }

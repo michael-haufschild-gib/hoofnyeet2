@@ -16,6 +16,7 @@ import {
 import { FuryAudio } from '../../src/audio/audio';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
+import { soundHall } from './sound-room';
 
 const TITLE = '/audio/barn-burner.mp3';
 const POP = '/audio/hay-bubble.mp3';
@@ -233,4 +234,64 @@ void test('a quick title restore releases the hidden phrase before one visible h
   await expectOneTheme(title);
   assert.equal(context.started[0]?.stopAt, quiet);
   assert.equal(context.started.length, 2);
+});
+
+async function bubble(t: TestContext) {
+  const room = await soundHall(t);
+  const { engine, context, frames, audio } = room;
+  // At 1.125× the 480 ms recording can outlast two short toggles.
+  await engine.sounds.decode(
+    'hay-bubble',
+    new Uint8Array(0.48 * context.sampleRate),
+    {
+      group: 'fury:effect:hay-bubble',
+      use: 'effect',
+    },
+  );
+  frames.ms += 1000;
+  audio.setMix({ music: false, effects: true });
+  return room;
+}
+
+void test('a short Sound mute releases the previous button before unmute gives one new answer', async (t) => {
+  const { context, frames, audio } = await bubble(t);
+  const leave = audio.menu.open(new FakeLifecycle());
+  audio.menu.press();
+  frames.ms += (4864 * 1000) / context.sampleRate;
+  const quiet = context.currentTime + 256 / context.sampleRate + 0.005;
+  audio.setMix({ music: false, effects: false });
+  audio.menu.press();
+  frames.ms += (4864 * 1000) / context.sampleRate;
+  audio.setMix({ music: false, effects: true });
+  audio.menu.press();
+  assert.deepEqual(
+    context.started.map((voice) => voice.stopAt),
+    [quiet, null],
+  );
+  assert.deepEqual(
+    context.live().map((voice) => voice.startAt),
+    [context.currentTime],
+  );
+  leave();
+});
+
+void test('a Sound mute during two waking buttons fades the first and cancels the second before it starts', async (t) => {
+  const { context, engine, frames, audio } = await bubble(t);
+  const held = engine.device.suspend();
+  context.gesture(() => audio.menu.press());
+  frames.ms += 37;
+  context.gesture(() => audio.menu.press());
+  await held;
+  await context.settle();
+  frames.ms += 8;
+  const mute = context.currentTime;
+  audio.setMix({ music: false, effects: false });
+  frames.ms += 56;
+  audio.setMix({ music: false, effects: true });
+  audio.menu.sync();
+  assert.deepEqual(
+    context.started.map((voice) => voice.stopAt),
+    [mute + 256 / context.sampleRate + 0.005, mute],
+  );
+  assert.equal(context.live().length, 0);
 });

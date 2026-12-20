@@ -111,6 +111,51 @@ void test('both sides of a narrow phone fit at least eighty units behind each he
   }
 });
 
+void test('a fast second throw travels less than half a round per 30 Hz frame and meets its live shot on time', (t) => {
+  for (const [stop, span, firstTick, lastTick] of [
+    [69, 290, 172, 207],
+    [45, 418, 177, 213],
+    [50, 290, 176, 212],
+    [59, 418, 172, 207],
+  ] as const) {
+    const { cast } = sparringRing(t, span);
+    const { s, host } = bossBout(stop, 11);
+    cast.update(s, s.time, STEP, span);
+    const held = cast.headliner(host.uid)?.getChildByLabel('loaded');
+    if (!held) assert.fail('Missing barrel on ' + host.actor);
+    const first = bossLaunch(s, host);
+    assert.equal(s.step, firstTick);
+    cast.fire(s, host.uid, first.uid);
+    const path: { x: number; y: number }[] = [];
+    while (s.step < lastTick) {
+      cast.update(s, s.time, STEP, span);
+      if (held.visible) path.push(held.toGlobal({ x: 0, y: 0 }));
+      stepOnce(s);
+    }
+    const second = s.enemies.find(
+      (e) => e.owner === host.uid && e.uid !== first.uid,
+    );
+    if (!second) assert.fail('Missing second shot from ' + host.actor);
+    assert.equal(second.born, lastTick * STEP);
+    const radius = held.getBounds().height / 2;
+    cast.fire(s, host.uid, second.uid);
+    cast.enter(s, second.uid, span);
+    const live = cast.where(second.uid);
+    const last = path.at(-1);
+    if (!live || !last) assert.fail('Missing release on ' + host.actor);
+    assert.equal(held.visible, false);
+    assert.ok(Math.hypot(live.x - last.x, live.y - last.y) < 0.001);
+    // Every sampling phase can catch a different four-tick slice of the throw.
+    assert.ok(path.length >= 12);
+    for (const [i, point] of path.entries()) {
+      const next = path[i + 4];
+      if (!next) break;
+      const jump = Math.hypot(next.x - point.x, next.y - point.y);
+      assert.ok(jump < radius, host.actor + ' moved ' + jump + ' in one frame');
+    }
+  }
+});
+
 void test('Brenda releases the second egg in front of her hand while the first keeps the live lane', (t) => {
   const span = 290;
   const { cast, pony, lane } = sparringRing(t, span);

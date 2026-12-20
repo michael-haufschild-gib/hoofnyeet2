@@ -49,6 +49,7 @@ export class HeadlinerPerformance {
   private readonly period: number;
   private readonly height: number;
   private readonly inset: number;
+  private readonly doubleBarrel: boolean;
   readonly shotHeight: number;
   readonly shotFace;
   readonly pose;
@@ -78,11 +79,12 @@ export class HeadlinerPerformance {
   constructor(actor: BossActor) {
     const { rig, skin, front, period } = headlinerAct(actor);
     const ammo = actorDef(bossAmmo(actor));
-    const { height, inset } = bossAct(actor).muzzle;
+    const { muzzle, second } = bossAct(actor);
     this.shotFace = ammo.face;
     this.shotHeight = ammo.h * (actor === 'sun' ? 0.3 : 1);
-    this.height = height + this.shotHeight * 0.47;
-    this.inset = inset;
+    this.height = muzzle.height + this.shotHeight * 0.47;
+    this.inset = muzzle.inset;
+    this.doubleBarrel = second !== undefined;
     this.rig = rig;
     this.skin = skin;
     this.front = front;
@@ -138,6 +140,13 @@ export class HeadlinerPerformance {
     m.ty = (cos - 1) * 125;
   }
 
+  // A second barrel can cross the entire face in one phone frame.
+  // Start that pass earlier while keeping the final release pose fixed.
+  private handoffTime(span: number, beat: number) {
+    if (this.doubleBarrel && span < beat) return Math.min(0.11, span * 0.7);
+    return Math.min(0.15, span * 0.2);
+  }
+
   private loading(e: Enemy, time: number, beat: number) {
     const age = time - this.fired;
     const eta = e.next - time;
@@ -160,10 +169,8 @@ export class HeadlinerPerformance {
     this.pitch.time = recovery
       ? RELEASE + ((1 - RELEASE) * age) / settle
       : RELEASE * wind;
-    // Shorter throws need a shorter handoff or the ball outruns the hand.
-    return this.loaded > 0 || e.count === 0
-      ? slide((eta - 0.02) / Math.min(0.15, span * 0.2))
-      : 0;
+    if (!this.loaded && e.count !== 0) return 0;
+    return slide((eta - 0.02) / this.handoffTime(span, beat));
   }
 
   private charging(e: Enemy, time: number) {

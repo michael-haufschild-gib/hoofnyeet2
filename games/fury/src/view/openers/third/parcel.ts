@@ -105,8 +105,8 @@ export function postageDue(rig: Container, art: FuryArt) {
     0.34,
     52,
     117,
-    -432,
-    448,
+    -760,
+    550,
     -8,
   );
   spray.toss(

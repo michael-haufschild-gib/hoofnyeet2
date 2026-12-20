@@ -149,6 +149,37 @@ void test('the key turns inside the egg’s mouth and the bishop peels the halo 
   }
 });
 
+void test('the Postmaster stamps the courier and sends its loose wing above the cap on either side of level 100', (t) => {
+  const mount = rehearseOpening(t);
+  for (const [seed, span] of [
+    [11, 290],
+    [12, 418],
+  ] as const) {
+    const { body, play, e } = mount(99, seed, span);
+    const cap = findPerformer(body, 'cap');
+    const wing = findPerformer(body, 'flight cancelled');
+    const stamp = findPerformer(body, 'registered wing');
+    play(0.506);
+    assert.equal(stamp.visible, true);
+    assert.equal(wing.visible, false);
+    play(0.510001);
+    const uniform = findPerformer(body, 'uniform');
+    assert.ok(distance(uniform, -128, 59, wing, 0, 0) < 0.01);
+    for (const p of [0.68, 0.72, 0.76]) {
+      play(p);
+      assert.equal(wing.visible, true);
+      const top = cap.toLocal({ x: 0, y: 0 }, wing);
+      assert.ok(top.y < -55, 'wing still behind the stamp at ' + top.y);
+      const point = wing.toGlobal({ x: 0, y: 0 });
+      assert.ok(point.x * e.side > 110 && point.x * e.side < span - 26);
+      assert.ok(point.y > -325);
+    }
+    play(0.86);
+    assert.equal(wing.visible, false);
+    assert.equal(stamp.visible, true);
+  }
+});
+
 void test('the forceps catch the moving ribs and Brenda’s peck throws the living seal onto the farm deed', (t) => {
   const mount = rehearseOpening(t);
   for (const seed of [11, 3]) {

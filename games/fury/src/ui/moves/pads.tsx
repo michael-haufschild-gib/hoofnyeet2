@@ -1,5 +1,5 @@
 import type { PointerEvent } from 'react';
-import { FACTORY_KEYS, KEY_ROWS, type KeyLayout } from '../../save/keyboard';
+import { FACTORY_KEYS, KEY_ROWS } from '../../save/keyboard';
 import { useKeyLayout, useTouchLabels } from '../keyboard/context';
 import { STEP } from '../../sim/tuning';
 import {
@@ -7,13 +7,13 @@ import {
   type FootFigure,
   type FootPress,
 } from '../../sim/footwork';
+import { moveReceipt } from './receipt';
 import type { useRehearsal, MoveLesson } from './rehearse';
 import {
   MOVE_CALLS,
   actionSymbol,
   moveStrip,
   practiceMouse,
-  practicePrompt,
   pressedSigns,
   type PracticeTurn,
 } from './rehearsal';
@@ -147,20 +147,6 @@ function pairMark(actual: string, touch: boolean) {
   return paired ? '' : undefined;
 }
 
-function prompt(
-  figure: FootFigure,
-  round: PracticeTurn,
-  labels: KeyLayout | 'touch',
-  intro?: string,
-) {
-  if (round.mode === 'ready' && intro) return intro;
-  if (round.mode === 'ready' && labels === 'touch')
-    return 'One box at a time. Tap pairs together.';
-  if (round.mode === 'ready' && labels !== FACTORY_KEYS)
-    return 'Follow your keys. Tap stacked pairs together.';
-  return practicePrompt(figure, round);
-}
-
 /** A playhead crosses the spaces, distinct from the examiner's next expected button. */
 export function CountStrip({
   figure,
@@ -218,7 +204,7 @@ export function CountStrip({
         data-result={result}
         aria-live={active ? 'off' : 'polite'}
       >
-        {prompt(figure, round, labels, intro)}
+        {moveReceipt(figure, round, labels, intro, strip)}
       </p>
     </>
   );

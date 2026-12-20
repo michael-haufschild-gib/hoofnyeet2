@@ -172,13 +172,12 @@ function useTrayChoice({ onPick, onReroll, rerolls }: PerksProps) {
 
 function RewardHeader({
   props,
-  arrival,
+  hire,
 }: {
   props: PerksProps;
-  arrival: PerkId[];
+  hire: string | undefined;
 }) {
   const { rank } = props;
-  const hire = hireCrew(arrival, props.nextStop);
   return (
     <header>
       <Rosette rank={rank} />
@@ -186,8 +185,7 @@ function RewardHeader({
       <p id="fury-pick">
         {hire ? (
           <>
-            Pick any perk. <b>{perkName(hire, perkLevel(arrival, hire))}</b>{' '}
-            rides free.
+            Pick any perk. <b>{hire}</b> rides free.
           </>
         ) : props.award ? (
           'Pick a perk. Keep it for this run.'
@@ -214,6 +212,8 @@ function useTrayFocus(closed: boolean) {
 export function FuryPerks(props: PerksProps) {
   const { offer, held, rank, news } = props;
   const arrival = [...held];
+  const hire = hireCrew(arrival, props.nextStop);
+  const free = hire ? perkName(hire, perkLevel(arrival, hire)) : undefined;
   const sheet = usePromotionSheet(arrival.some(isGadget));
   const opening = rank?.level === 1 && props.rerolls === 0;
   const choose = useTrayChoice(props);
@@ -229,7 +229,7 @@ export function FuryPerks(props: PerksProps) {
       aria-describedby="fury-pick"
     >
       <div className="fury-prizes">
-        <RewardHeader props={props} arrival={arrival} />
+        <RewardHeader props={props} hire={free} />
         <div className="fury-perk-row" data-opening={opening}>
           {offer.map((perk, index) => {
             const level = perkLevel(arrival, perk.id);

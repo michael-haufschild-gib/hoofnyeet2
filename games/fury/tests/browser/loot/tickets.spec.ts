@@ -139,6 +139,43 @@ test('the last bribe advertises one new prize and the corpse cannot charge a sec
   expect((await furyState(page)).perks.at(-1)).toBe('wig');
 });
 
+async function continueAfterPrize(page: Page) {
+  expect((await furyState(page)).phase).toBe('travel');
+  await page.reload();
+  await startRun(page, 'Keep kicking');
+  const loaded = await furyState(page);
+  expect(loaded.stop).toBe(9);
+  return loaded;
+}
+
+test('an empty garage gets a free Fridge and can buy the wider MK2 on the same ticket', async ({
+  page,
+}) => {
+  const run = { ...createFury({ seed: 9 }).checkpoint, stop: 8 };
+  const { prizes } = await prizeBooth(page, run);
+  await expect(prizes).toHaveAccessibleDescription(
+    'Pick any perk. Falling Fridge rides free.',
+  );
+  const fridge = prizes.getByRole('button', {
+    name: /Upgrade Falling Fridge MK2/,
+  });
+  await expect(fridge).toContainText('44 → 40 beats');
+  const plate = fridge.locator('[data-page="promotions"]');
+  await expect(plate).toHaveAttribute('data-row', '0');
+  await expect(plate).toHaveAttribute('data-column', '3');
+  await expect
+    .poll(() =>
+      plate.evaluate((p) => getComputedStyle(p, '::before').backgroundImage),
+    )
+    .toMatch(/^url\(/u);
+  await expect(fridge).toBeInViewport({ ratio: 1 });
+  expect((await furyState(page)).perks).toEqual([]);
+  await fridge.tap();
+  const loaded = await continueAfterPrize(page);
+  expect(loaded.perks).toEqual(['fridge', 'fridge']);
+  expect(loaded.gadgets.map((g) => g.level)).toEqual([2]);
+});
+
 test('the Falling Fridge ticket shows the free hire and Continue loads the promised MK3 exactly once', async ({
   page,
 }) => {
@@ -153,13 +190,13 @@ test('the Falling Fridge ticket shows the free hire and Continue loads the promi
   });
   await expect(fridge).toBeVisible();
   await expect(fridge).toContainText('40 → 36 beats');
+  await expect(fridge.locator('[data-page="promotions"]')).toHaveAttribute(
+    'data-row',
+    '2',
+  );
   await checkTickets(page);
   await fridge.tap();
-  expect((await furyState(page)).phase).toBe('travel');
-  await page.reload();
-  await startRun(page, 'Keep kicking');
-  const loaded = await furyState(page);
-  expect(loaded.stop).toBe(9);
+  const loaded = await continueAfterPrize(page);
   expect(loaded.perks).toEqual(['fridge', 'fridge', 'fridge']);
   expect(loaded.gadgets.map((g) => g.level)).toEqual([3]);
 });
@@ -180,10 +217,7 @@ test('a free fridge survives a bribe and joins the next level alongside a differ
     await expect(free).toBeInViewport({ ratio: 1 });
   }
   await prizes.getByRole('button', { name: /Egg Beater/ }).tap();
-  expect((await furyState(page)).phase).toBe('travel');
-  await page.reload();
-  await startRun(page, 'Keep kicking');
-  expect((await furyState(page)).perks).toEqual(['beater', 'fridge']);
+  expect((await continueAfterPrize(page)).perks).toEqual(['beater', 'fridge']);
 });
 
 test('holding Enter on the bribe spends once until the key is released and pressed again', async ({

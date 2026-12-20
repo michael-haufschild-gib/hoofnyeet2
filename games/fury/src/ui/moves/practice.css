@@ -250,12 +250,18 @@
   container-type: inline-size;
   max-width: none;
 }
+.fury-steps[data-thumbs] b:has(span + span) {
+  container-type: size;
+  grid-auto-rows: minmax(0, 1fr);
+  --pair-limit: 43cqb;
+}
 .fury-steps[data-thumbs] b span {
-  font: 400 clamp(0.62rem, 27cqi, 1.17rem)/1 var(--display);
+  font: 400 min(clamp(0.62rem, 27cqi, 1.17rem), var(--pair-limit, 1.17rem))/1
+    var(--display);
   letter-spacing: -0.01em;
 }
 .fury-steps[data-thumbs] b [data-kick='S'] {
-  font-size: clamp(0.56rem, 22cqi, 1.1rem);
+  font-size: min(clamp(0.56rem, 22cqi, 1.1rem), var(--pair-limit, 1.1rem));
 }
 .fury-studio .fury-steps[data-thumbs] i {
   width: 100%;
@@ -279,7 +285,7 @@
   --line: 7;
 }
 
-@media (max-width: 550px), (orientation: portrait) {
+@media (max-width: 469px), (orientation: portrait) {
   .fury-steps[data-thumbs]:not([data-thumbs='2']) {
     display: grid;
     grid-template-columns: repeat(var(--line), minmax(0, 1fr));
@@ -296,7 +302,8 @@
     min-height: 2rem;
   }
 }
-@media (max-height: 530px) and (max-width: 469px) {
+@media (max-height: 530px) and (max-width: 469px),
+  (min-width: 470px) and (max-height: 610px) and (orientation: portrait) {
   .fury-steps[data-thumbs] b {
     height: 1.79rem;
   }
@@ -319,7 +326,7 @@
   }
   .fury-practice-take:has([data-thumbs]) {
     gap: 0.22rem;
-    grid-template-rows: auto minmax(3.5rem, 1fr) auto auto auto auto auto;
+    --ring-height: 3.5rem;
   }
   .fury-drill:has([data-thumbs]) {
     grid-template-rows: auto minmax(4rem, 1fr) auto auto auto;

@@ -26,12 +26,18 @@ async function phoneScore(sheet: Locator) {
   ]);
   await expect(sheet).not.toContainText(/arrows|mouse|Left click|↑|↓|→|←/);
   await expect(sheet.locator('kbd:visible')).toHaveCount(0);
+  await expect(sheet.locator('.fury-receipt')).toHaveText(
+    'Pair on 3. Lift for 4. Pair on 5.',
+  );
 }
 
 async function fits(screen: Locator) {
   const page = screen.page();
   for (const size of [
     { width: 320, height: 480 },
+    { width: 430, height: 435 },
+    { width: 512, height: 520 },
+    { width: 539, height: 345 },
     { width: 390, height: 844 },
     { width: 568, height: 320 },
     { width: 844, height: 390 },
@@ -41,7 +47,9 @@ async function fits(screen: Locator) {
       screen.evaluate((root) => {
         const nodes = [
           root,
-          ...root.querySelectorAll('.fury-steps b span, .fury-steps i'),
+          ...root.querySelectorAll(
+            '.fury-steps b span, .fury-steps i, .fury-receipt',
+          ),
         ];
         return nodes
           .filter(

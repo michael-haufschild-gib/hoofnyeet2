@@ -5,7 +5,7 @@
     env(safe-area-inset-right)
   );
   --margin-y: max(
-    0.6rem,
+    clamp(0.4rem, 4vh - 0.65rem, 0.6rem),
     env(safe-area-inset-top),
     env(safe-area-inset-bottom)
   );
@@ -377,11 +377,13 @@
   }
 }
 
-@media (max-width: 469px) and (max-height: 544px) {
+@media (max-width: 469px) and (max-height: 544px),
+  (max-height: 544px) and (orientation: portrait) {
   .fury-move-page {
-    --space: 0.2rem;
+    --space: 0.18rem;
   }
   .fury-move-page header {
+    padding-block: 0.1rem;
     border: 0;
   }
   .fury-move-heading p {

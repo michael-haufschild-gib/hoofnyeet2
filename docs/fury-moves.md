@@ -148,9 +148,27 @@ Carry a full grin into the next level and it stays ready, even when the price go
 | 49 | Big Bang Theory | `P Y H+Y – Y+P H – P S+P – H S` | 12 | ↔2 →3 ←1 | A giant egg hatches. A much bigger beak pecks in. |
 | 50 | Factory Reset | `P Y Y+P – H+Y – S+P – P H+Y – S+P S` | 14 | ↔All | Unzip reality. Shake out the guts. Zip it shut. |
 
-## Why these sequences work on a phone
+## How hard are the inputs?
 
-The PS2 examples below show how a short opener can teach several endings. The count alone hides the difference between four steady taps and the same taps with a pause, a chord or an exact ending. Buttercup gets two four-tap starters, then longer phrases with deliberate rests and pairs. A beginner can work from the first page. An experienced player can plan a rotation by lane, recovery time and target count without needing to spot a particular sheep in the noise.
+**The biggest jump comes on page three.** Contempt of Hoof and Bench Press each ask for four steady taps. Boot of Justice asks for nine presses in eight boxes. Slow it down and try just the ending first. Press **SPECIAL + POWER** together, release both, then tap **SPECIAL** alone on the next count. Now put **HOOF HOOF POWER** and **YEET POWER YEET** in front. Practice scores the whole phrase.
+
+| Pages | Active boxes | Finger presses | Pairs | Empty boxes | First to last at 160 BPM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1–2 | 4 | 4 | 0 | 0 | 0.56 s |
+| 3–10 | 7–8 | 7–9 | 0–1 | 0–2 | 1.31–1.69 s |
+| 11–20 | 7–9 | 8–10 | 1–2 | 1–2 | 1.31–1.88 s |
+| 21–30 | 7–10 | 9–13 | 2–4 | 2–3 | 1.50–2.25 s |
+| 31–40 | 8–10 | 10–13 | 2–4 | 2–3 | 1.69–2.06 s |
+| 41–50 | 8–10 | 10–14 | 2–5 | 2–4 | 1.69–2.44 s |
+
+An active box costs one or two fingers. An empty box costs time. At Practice pace each interval lasts 187.5 ms. **Factory Reset** has nine active boxes, five of them pairs, plus four rests. That’s 14 presses in 2.25 seconds from first to last. **Last Barbecue** stretches over 14 boxes. Releasing a pair in time to hit the next button makes a difference even if you remember every symbol.
+
+### What other games ask of your thumbs
+
+- **Tekken 5 on PS2.** Across the 50 selected examples below, the median is three ordered steps and three face-button presses. Five examples reach eight steps. Buttercup’s medians are eight active boxes and ten presses. **38 of 50** moves reach eight active boxes. Fury is closer in length to the long strings than to a typical entry in this sample. The count includes Tekken directions and neutral, excludes Fury rests, and treats a simultaneous pair as one step in both. It says little about precision, stance, spacing or reacting to another fighter. The examples deliberately include five long strings, one per fighter.
+- **The King of Fighters-i 2012.** SNK offers a [simplified control option](https://game.snk-corp.co.jp/game/iphone/kof-i2012/english/commands/index.html) with a direction and the special button together. Fury’s charged SPECIAL fills that quick-payoff role with one tap.
+- **Marvel Contest of Champions.** Kabam uses [medium, three lights, medium](https://forums.playcontestofchampions.com/en/discussion/339626/new-qol-feature-combo-tracker) as its familiar five-attack string. That sits between our second and third moves. There are no five- or six-press moves in this book.
+- **Skullgirls Mobile.** The [touch guide](https://autumngames.helpshift.com/hc/en/4-skullgirls/faq/44-how-do-the-controls-work/) teaches a tap for light attacks, a swipe for medium attacks and a two-sided hold for blocking. Fury asks both thumbs to work together inside 46 of its 50 sequences. Forty-seven include at least one rest. A useful rehearsal teaches when to lift as well as when to press.
 
 ## 50 examples from Tekken 5 on PlayStation 2
 

@@ -11,7 +11,8 @@ import { ease } from '../../../../../packages/core/src/index';
 /** Seconds between contestants. */
 export const REEL = 7.5;
 
-function blink(t: number, ...times: number[]) {
+/** Eyelids close and reopen around each given time, in seconds. */
+export function blink(t: number, ...times: number[]) {
   return times.reduce(
     (lid, at) => Math.max(lid, poseProgress(Math.abs(t - at), 0.13, 0.02)),
     0,

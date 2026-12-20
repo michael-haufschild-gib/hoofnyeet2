@@ -1,0 +1,262 @@
+.fury-prizes .fury-diner {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.fury-buffet {
+  display: block;
+  width: min(100%, 42vh, 26rem);
+  height: auto;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 1rem;
+  box-shadow: 0 3px var(--ink);
+  font: 400 1rem/1 var(--display);
+  text-shadow: none;
+  pointer-events: none;
+}
+
+@media (min-width: 650px) and (min-height: 521px) {
+  .fury-prizes .fury-diner {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    column-gap: 1rem;
+  }
+
+  .fury-diner .fury-finish {
+    align-self: end;
+  }
+
+  .fury-buffet {
+    grid-area: 1/2/4;
+    width: min(100%, 64vh);
+  }
+
+  .fury-diner h2 {
+    font-size: min(4.8vw, 6.8vh, 3.4rem);
+  }
+
+  .fury-prizes .fury-diner .fury-unlock {
+    --ticket: clamp(16px, min(2.9vw, 3.8vh), 30px);
+  }
+
+  .fury-diner #fury-pick {
+    align-self: start;
+  }
+}
+
+@media (min-width: 650px) and (min-height: 521px) and (max-height: 610px) {
+  .fury-diner + .fury-perk-row .fury-prize-art > :is(img, .fury-machine-icon) {
+    width: min(13.5vh, 12vw);
+  }
+
+  .fury-diner + .fury-perk-row .fury-perk {
+    padding-bottom: 0.77em;
+  }
+
+  .fury-diner + .fury-perk-row strong {
+    font-size: 1.08rem;
+  }
+}
+
+/* Keep the accessible heading and instructions. The small tray gives the film
+   the headline's slot. A lesson keeps its own row and its original tab order. */
+@media (max-width: 649px), (max-height: 520px) {
+  .fury-diner h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .fury-diner .fury-splits {
+    max-width: 100%;
+  }
+
+  .fury-diner .fury-splits dt {
+    white-space: normal;
+    text-wrap: balance;
+    letter-spacing: 0.02em;
+  }
+
+  .fury-prizes:has(.fury-diner) {
+    --gap: clamp(6px, 1.3vh, 12px);
+  }
+}
+
+/* A tiny upright screen seats the cast next to the rosette. Both times
+   and the full lesson can then run across the width of the ticket stack. */
+@media (max-width: 459px) and (max-height: 779px),
+  (max-width: 649px) and (min-height: 521px) and (max-height: 779px) {
+  .fury-prizes .fury-diner {
+    grid-template-columns: max(105px, 34%) minmax(0, 1fr);
+    column-gap: 7px;
+    row-gap: 4px;
+  }
+
+  .fury-diner .fury-finish {
+    display: contents;
+  }
+
+  .fury-diner .fury-rank {
+    font-size: clamp(14px, min(4.4vw, 2.95vh), 18px);
+    flex-direction: column;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .fury-diner .fury-award {
+    flex: none;
+    width: 4.14em;
+  }
+
+  .fury-diner .fury-rank small {
+    font-size: 0.72rem;
+  }
+
+  .fury-buffet {
+    grid-area: 1/2;
+    width: min(100%, 40vh);
+  }
+
+  .fury-diner :is(.fury-splits, .fury-unlock, #fury-pick) {
+    grid-column: 1/-1;
+  }
+}
+
+@media (max-width: 649px) and (min-height: 569px) {
+  .fury-prizes .fury-diner .fury-unlock {
+    --ticket: clamp(16px, min(5.25vw, 2.4vh), 24px);
+  }
+}
+
+@media (max-width: 649px) and (min-height: 780px) {
+  .fury-diner .fury-rank {
+    font-size: clamp(18px, 3vh, 26px);
+  }
+}
+
+@media (max-width: 649px) {
+  .fury-diner + .fury-perk-row .fury-perk {
+    --portrait: clamp(52px, 9vh, 92px);
+  }
+
+  .fury-diner + .fury-perk-row .fury-perk > span:last-child {
+    padding: 0 0.4rem 0.3rem;
+  }
+}
+
+@media (max-width: 459px) and (max-height: 568px),
+  (max-width: 649px) and (min-height: 521px) and (max-height: 568px) {
+  .fury-prizes .fury-diner .fury-unlock {
+    width: min(100%, 18rem);
+    --ticket: 14px;
+    min-height: 44px;
+  }
+
+  .fury-prizes .fury-diner .fury-unlock .fury-shoe-seal {
+    width: 106%;
+  }
+
+  .fury-diner + .fury-perk-row .fury-perk > span:last-child {
+    padding-bottom: 0.23rem;
+  }
+}
+
+/* On a sideways phone the rap sheet can scroll below both columns.
+   Money, the clock and the entire deal stay above it. */
+@media (min-width: 460px) and (max-height: 520px) {
+  .fury-diner ~ .fury-bribe {
+    grid-area: 2/1;
+    gap: 0.3rem;
+  }
+
+  .fury-diner + .fury-perk-row {
+    grid-area: 1/2/3;
+  }
+
+  .fury-prizes .fury-diner ~ .fury-news {
+    grid-area: 3/1/4/3;
+  }
+
+  .fury-prizes .fury-diner ~ .fury-news ul {
+    display: flex;
+  }
+
+  .fury-buffet {
+    width: min(100%, 60vh);
+  }
+
+  .fury-diner .fury-rank {
+    width: 100%;
+    justify-content: center;
+    font-size: min(3.1vw, 4.75vh);
+  }
+
+  .fury-prizes .fury-diner .fury-unlock {
+    --ticket: clamp(14px, min(2.65vw, 4.4vh), 20px);
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* Keep the entire deal and both clocks above the news on the shortest phones. */
+@media (max-width: 459px) and (max-height: 510px),
+  (min-width: 460px) and (max-height: 365px) {
+  .fury-veil .fury-prizes:has(.fury-diner) {
+    --gap: 5px;
+  }
+  .fury-prizes .fury-diner {
+    row-gap: 3px;
+  }
+  .fury-prizes .fury-diner .fury-splits {
+    font-size: 0.8rem;
+    gap: 0.25em;
+  }
+  .fury-prizes .fury-diner .fury-splits > div {
+    padding: 0.14em 0.25em 0.17em;
+  }
+  .fury-diner .fury-rank {
+    font-size: 14px;
+  }
+  .fury-prizes .fury-diner ~ .fury-bribe {
+    gap: 4px;
+  }
+}
+@media (min-width: 460px) and (max-height: 365px) {
+  .fury-diner .fury-finish {
+    row-gap: 2px;
+  }
+
+  .fury-diner ~ .fury-bribe .fury-reroll {
+    min-height: 44px;
+    padding-block: 0.15em 0.32em;
+  }
+}
+
+@media (max-width: 459px) and (max-height: 510px) {
+  .fury-diner + .fury-perk-row {
+    gap: 5px;
+  }
+  .fury-diner + .fury-perk-row .fury-perk {
+    --portrait: 48px;
+  }
+  .fury-diner + .fury-perk-row .fury-perk > span:last-child {
+    padding-block: 0 0.16rem;
+  }
+  .fury-diner ~ .fury-bribe .fury-reroll {
+    min-height: 44px;
+    padding-block: 0.11em 0.24em;
+  }
+}
+@media (min-width: 460px) and (max-width: 552px) and (max-height: 375px) {
+  .fury-diner ~ .fury-bribe .fury-reroll i {
+    display: none;
+  }
+  .fury-prizes .fury-diner .fury-buffet {
+    max-width: 55vh;
+  }
+}

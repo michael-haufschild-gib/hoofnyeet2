@@ -196,8 +196,9 @@ function Muzzle({ l }: { l: Lamb }) {
   );
 }
 
-function LambHead({ l, gold }: { l: Lamb; gold: boolean }) {
-  const { head, naked, t, mad, hit, smash } = l;
+/** Draw the face at its pivot so the same joint carries the teeth and any props. */
+export function LambHead({ l, gold }: { l: Lamb; gold: boolean }) {
+  const { naked, t, mad, hit, smash } = l;
   const lift =
     11 * Math.sin((t * Math.PI * 24) / REEL) -
     34 * mad -
@@ -206,7 +207,7 @@ function LambHead({ l, gold }: { l: Lamb; gold: boolean }) {
     43 * l.recoil +
     14 * l.trot;
   return (
-    <g transform={placeCel(head)}>
+    <g>
       <g transform={`translate(-44 -14) scale(-.8 .8) rotate(${lift - 4})`}>
         {EARS}
       </g>
@@ -302,7 +303,9 @@ export function Lamb({ cel }: { cel: CartoonCel }) {
       </g>
       <Coat cel={cel} />
       <Bib cel={cel} />
-      <LambHead l={lamb} gold={cel.gold} />
+      <g transform={placeCel(lamb.head)}>
+        <LambHead l={lamb} gold={cel.gold} />
+      </g>
     </g>
   );
 }

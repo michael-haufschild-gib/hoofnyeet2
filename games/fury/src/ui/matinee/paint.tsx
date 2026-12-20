@@ -16,7 +16,7 @@ const PAINTS = [
   ['cherry', '#ff8390', '#eb1745', '#98123f'],
 ] as const;
 
-/** Reuse the cels that only change registration. All IDs live inside the single title. */
+/** Reuse the cels that only change registration. The title and the interval never play together. */
 export const CEL_PAINT = (
   <defs>
     {PAINTS.map(([key, light, mid, shade]) => (

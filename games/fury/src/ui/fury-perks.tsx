@@ -28,6 +28,8 @@ import type { Rank } from '../sim/types/types';
 import { usePromotionSheet } from './paper/pictures';
 import { PrizePicture } from './fury-demo';
 import { FuryNews } from './fury-feats';
+import { Buffet, buffetAt } from './matinee/buffet';
+import './matinee/buffet.css';
 import { CurtainPony } from './cameos/portrait';
 import './cameos/curtain.css';
 import './paper/wallet.css';
@@ -45,6 +47,7 @@ interface PerksProps extends PrizeActions {
   rank: { level: number; grade: Rank; verdict: string } | null;
   /** Lines the level added to the rap sheet. */
   news: readonly string[];
+  interlude?: ReactNode;
   /** Coins the run holds, and what another draw costs. */
   coins: number;
   bribe: ReturnType<typeof nextBribe>;
@@ -180,17 +183,20 @@ function RewardHeader({
   const { rank } = props;
   const touch = useTouchLabels();
   return (
-    <header>
+    <header className={props.interlude ? 'fury-diner' : undefined}>
       <div className="fury-finish">
         <Rosette rank={rank} />
         <FurySplits clock={props.clock} />
       </div>
       {props.award ?? <h2>Loot the corpse</h2>}
+      {props.interlude}
       <p id="fury-pick">
         {hire ? (
           <>
             Pick any perk. <b>{hire}</b> rides free.
           </>
+        ) : props.interlude ? (
+          'Pick one for this run.'
         ) : props.award ? (
           'Pick a perk. Keep it for this run.'
         ) : (
@@ -326,6 +332,15 @@ export function OfferPerks({
   };
   return (
     <FuryPerks
+      interlude={
+        buffetAt(state.route, state.stop) && (
+          <Buffet
+            frames={host.platform.frames}
+            still={host.platform.caps.motion === 'reduced'}
+            elapsed={state.time - state.since}
+          />
+        )
+      }
       award={award}
       clock={furyClock(state)}
       offer={offer.map(perkDef)}

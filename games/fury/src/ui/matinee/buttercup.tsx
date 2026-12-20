@@ -1,4 +1,4 @@
-import { attachAt, holdPose, placeCel } from './pose';
+import { attachAt, holdPose, placeCel, type CelJoint } from './pose';
 import { ButtercupFace } from './face';
 import { REEL, type CartoonCel } from './take';
 
@@ -265,5 +265,32 @@ export function Buttercup({ cel }: { cel: CartoonCel }) {
         <ButtercupFace p={p} />
       </g>
     </g>
+  );
+}
+
+/** Register both hind legs to the near sole. Buttercup vaults the counter with the same hip, hock and shoes as the title kick. */
+export function SeatedPony({ p, boot }: { p: Pony; boot: CelJoint }) {
+  const foot = shoe(p, false, true);
+  return (
+    <>
+      {boot.y < 584 && (
+        <g
+          transform={`translate(${boot.x} ${boot.y}) scale(-.9 .9) translate(${-foot.x} ${-foot.y})`}
+        >
+          <g
+            transform={`${placeCel(attachAt(p.chest, -123, -18))} rotate(${13 + 34 * p.buck}) scale(.63)`}
+          >
+            {LOCK}
+          </g>
+          <Leg p={p} front={false} near={false} />
+          <g transform={placeCel(p.chest)}>{BODY}</g>
+          <Leg p={p} front={false} near />
+        </g>
+      )}
+      <g transform={`${placeCel(p.head)} scale(.77)`} strokeWidth="7">
+        <Mane p={p} />
+        <ButtercupFace p={p} />
+      </g>
+    </>
   );
 }

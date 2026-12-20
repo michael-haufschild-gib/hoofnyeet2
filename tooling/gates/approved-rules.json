@@ -477,6 +477,11 @@
           "value": 95,
           "wp": "Fury G445 · Eight-second Rampage",
           "reason": "Eight seconds of base Rampage. Keep Disco Fever and Honey modifiers, the early wave, saved carry and empty retries. Space out the last Candy tank to maintain level length."
+        },
+        {
+          "value": 96,
+          "wp": "Fury G444 · Progressively tougher boss fights through level 100",
+          "reason": "Keep the opening boss tour intact. Scale each headliner’s own armour after the duet split and Auditor discount, increasing to four times base health at level 100 and retaining that multiplier thereafter."
         }
       ],
       "viewRules": [

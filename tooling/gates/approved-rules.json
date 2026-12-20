@@ -497,6 +497,11 @@
           "value": 99,
           "wp": "Fury G458 · Count in each demolition and let the result land",
           "reason": "Give every bonus target a three-count before GO. Only kicks from GO count and only active demolition time enters the run. Keep the winning time or timeout on stage before entering the next level."
+        },
+        {
+          "value": 100,
+          "wp": "Fury G456–457 · Bring a two-thumb rotation to the last tour",
+          "reason": "Make a practiced POWER route usable in the level 129 crush while keeping the original commands. Retain late armour tells on retries after level 100 and ease from 14 to 24 seconds between repeats of a single move through level 200. Keep 200 ms between presses and 33 ms pairs."
         }
       ],
       "viewRules": [

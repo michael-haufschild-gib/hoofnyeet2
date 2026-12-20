@@ -39,11 +39,7 @@ const edits = [
     "show({ kind: 'failed', plan });",
     M + '.mark("failed");$&',
   ],
-  [
-    GAME + 'view/context.ts',
-    'return { art, audio, physics, session: null };',
-    M + '.mark("kit"); $&',
-  ],
+  [GAME + 'view/context.ts', 'keepArt();', '$&' + M + '.mark("kit");'],
   [
     GAME + 'ui/fury-app.tsx',
     "show({ kind: 'run', plan, match, ticket });",

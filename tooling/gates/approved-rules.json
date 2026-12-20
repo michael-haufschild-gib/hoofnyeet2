@@ -447,6 +447,11 @@
           "value": 89,
           "wp": "Fury G400 · one pony demolition",
           "reason": "Let one Buttercup cross over the wreck automatically. Reward matching the landing side, count either button through the vault, give each demolition enough panels and extend the clock to 45 seconds."
+        },
+        {
+          "value": 90,
+          "wp": "Fury G402 · campaign and level stopwatches",
+          "reason": "Count level and run time in simulation ticks. Keep failed attempts and retry countdowns, include bonus play in the total and exclude menus, loading and celebrations."
         }
       ],
       "viewRules": [

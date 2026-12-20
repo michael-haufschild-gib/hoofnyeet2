@@ -432,6 +432,11 @@
           "value": 86,
           "wp": "Fury G401 · early Rampage",
           "reason": "Let mashers see Rampage in the opening worlds. Award more Rage for real hits and combos, taper the extra credit through level 19 and leave the rate from level 20 intact."
+        },
+        {
+          "value": 87,
+          "wp": "Fury G389 · consistent impact and tie breaks",
+          "reason": "Use the same arrival and impact boundaries at every clock origin so a bonus, loading gap or longer run cannot change a kick, guard, juggle or grade."
         }
       ],
       "viewRules": [

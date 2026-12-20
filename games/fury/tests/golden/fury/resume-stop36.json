@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 65,
+    "rules": 66,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 65,
-      "from": 64,
-      "reason": "Rebuild earned helpers on the same level-local clock for live crossings, Continue and Again. Judge automatic attacks from the same relative tick after each entry.",
+      "rules": 66,
+      "from": 65,
+      "reason": "Keep empty opening kicks out of the grade until an opponent can first be hit. Preserve actual misses, attacks and earned hits.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 64,
+        "baselineRules": 65,
         "rows": 72,
         "outside": []
       }

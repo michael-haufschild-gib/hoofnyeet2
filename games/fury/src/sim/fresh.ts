@@ -118,6 +118,7 @@ export function advanceFuryStop(s: FuryState) {
   delete s.crewAt;
   s.pony.beansAt = 0;
   s.wave = 0;
+  delete s.judgedFrom;
   s.news = [];
   s.pony.blackholeUsed = false;
   delete s.pony.scuffedUntil;

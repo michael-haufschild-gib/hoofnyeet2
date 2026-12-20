@@ -1,5 +1,6 @@
 import { settleRampart, strikeRampart } from '../chart/rampart';
 import { stepGadgets } from '../gear/gadgets';
+import { judgeOpening } from '../gear/rank';
 import type { FuryState } from '../types/types';
 import { takeButton, pressedLeg, finishPress, soloDung } from './buttons';
 import { bossFightOver } from './blast';
@@ -70,6 +71,7 @@ export function resolveCombat(s: FuryState) {
   const from = s.phase === 'boss' && !rampage(s) ? s.events.length : undefined;
   const attacks = s.events.length;
   expireSpecial(s);
+  judgeOpening(s);
   drainInbox(s);
   stepSpecial(s);
   stepSuper(s);

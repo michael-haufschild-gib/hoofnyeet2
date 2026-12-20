@@ -1,3 +1,5 @@
+import { kickable } from '../combat/kick';
+import { LESSON_STOPS } from '../tuning';
 import { circuitLength } from '../content/worlds';
 import { payCoins, perkFired } from '../combat/slay';
 import type { FuryState, Rank } from '../types/types';
@@ -34,10 +36,26 @@ export function hatsWorn(style: number) {
   return Math.min(MAX_HATS, Math.floor(style / HAT_PRICE));
 }
 
+function firstChance(s: FuryState) {
+  if (s.wave > 0 || s.tally.kills > s.checkpoint.tally.kills) return true;
+  // Insurance makes a miss profitable as soon as anyone is on stage.
+  for (const e of s.enemies)
+    if (s.mods.whiffPay > 0 || (e.kind !== 'vip' && kickable(s, e, e.side)))
+      return true;
+  return false;
+}
+
+/** Judge either leg from the first opportunity, before a queued swing can remove it. */
+export function judgeOpening(s: FuryState) {
+  if (s.stop >= LESSON_STOPS || typeof s.judgedFrom === 'number') return;
+  if (firstChance(s)) s.judgedFrom = s.tally.whiffs;
+  else s.judgedFrom ??= 'practice';
+}
+
 /**
  * Marks out of 90 for the level being played: up to 40 for the share of kicks
  * that were PERFECT (three in four earns none), 30 for not getting hit and 20
- * for tricks. Kicking thin air loses marks.
+ * for tricks. Kicking thin air after practice loses marks.
  */
 export function levelMarks(s: FuryState) {
   const from = s.checkpoint.tally;
@@ -51,7 +69,9 @@ export function levelMarks(s: FuryState) {
   );
   const unhurt = UNHURT[now.hurts - from.hurts] ?? 0;
   const tricks = Math.min(20, (now.tricks - from.tricks) * 6);
-  return timing + unhurt + tricks - (now.whiffs - from.whiffs) * 3;
+  const start =
+    s.judgedFrom === 'practice' ? now.whiffs : (s.judgedFrom ?? from.whiffs);
+  return timing + unhurt + tricks - (now.whiffs - start) * 3;
 }
 
 /** The grade a number of marks earns. */

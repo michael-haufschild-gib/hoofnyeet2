@@ -443,6 +443,8 @@ export interface FuryState {
   feats: string[];
   /** The ones earned since the level began. */
   news: string[];
+  /** Total whiffs before judging began in a lesson, or practice while the lanes are out of reach. */
+  judgedFrom?: 'practice' | number;
   /** What the judges made of the level just cleared. */
   rank: Rank | null;
   /** Rerolls bought at the pick in progress; each costs double the last. */

@@ -60,6 +60,12 @@ export function mobileDoor(s, guide, unlocked) {
   const earned = unlocked ? Math.min(count, unlocked(seed, stop)) : count;
   if (!Number.isInteger(earned) || earned < 0)
     throw new Error('Invalid practice count');
-  const tip = guide ? coverGuide(s)?.at : undefined;
-  return { stop, tries: s.checkpoint.tries, earned, tip };
+  const page = guide ? coverGuide(s) : undefined;
+  const tip = page?.at;
+  // Reading the selected page shows its current status, never the other timers.
+  const opener =
+    guide === 'book' && page && page.rows[tip]?.kind !== 'rest'
+      ? tip
+      : undefined;
+  return { stop, tries: s.checkpoint.tries, earned, tip, opener };
 }

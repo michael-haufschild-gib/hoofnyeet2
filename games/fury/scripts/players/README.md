@@ -11,8 +11,8 @@ node --import tsx games/fury/scripts/players/run.mjs \
 
 The **setlist** is an optional speedrunner strategy. Other cohorts keep their usual habits. To compare it with the same hands holding each pair together and changing after two misses, replace `--setlist` with `--adapt --together`.
 
-- Know the printed moves in order. With `--guide`, consult Pause at each door to check your place. Stay on the next page when you travel. On Again, start from the page you brought into that level.
-- From level 41, reserve **Bench Press** (#02) for your first POWER attempt. Tap **YEET · YEET · POWER · SPECIAL**. Skip it when unearned, unpracticed or still resting. Resume the numbered rotation, skipping resting moves and #02 for the rest of that level.
+- Know the printed moves in order. With `--guide`, check Pause → Moves at each door. Try the selected page once if you know it and it is ready. Resume counting from the page you tried. Stay on the next page when you travel. On Again, start from the page you brought into that level.
+- Without a usable suggestion, from level 41 reserve **Bench Press** (#02) for your first POWER attempt. Tap **YEET · YEET · POWER · SPECIAL**. Skip it when unearned, unpracticed or still resting. Resume the numbered rotation, skipping resting moves and #02 for the rest of that level.
 - After a complete attempt that misses, move ahead one page. This takes precedence over `--adapt`. Regular gold still takes priority whenever available.
 - Bring both thumbs to a printed pair and release before the next box. A held POWER can turn a solo SPECIAL into a pair. In a dense left-thumb passage after a rest, start the group a little early and land SPECIAL on the count. The pilot looks for HOOF–POWER–HOOF or POWER–HOOF–POWER in the next four printed cues. It borrows 50 ms, rounded to the phone frame, until the next gap or finish.
 - The player still has to land each press and spend each cover window in real combat. Timing noise, slips, finger travel, the selected tempo and the phone frame all apply. A burst-rate setting controls ordinary kicks. A printed pair costs two downs.
@@ -21,7 +21,7 @@ The **setlist** is an optional speedrunner strategy. Other cohorts keep their us
 
 `--sight=feel` is the default. The player hears the tempo, sees the big shows, estimates rests and checks for gold occasionally between phrases. No arrival rings. Try `--delay-ms=110` or `--miss-cue=0.3` to test delayed reactions and missed glances. Use `--tempo=live` for two boxes per beat, `--tempo=ride` to switch to three boxes over two beats above 172 BPM, or `--tempo=title` to keep the familiar 160 BPM spacing. Each phrase follows the tempo heard on the first press.
 
-For controls, `--sight=ideal` gives exact READY and move rests. `--sight=rings` also targets visible arrivals. Speedrunners in those two controls default to consulting Pause. Use `--from-memory` to remove the suggestion or `--guide` to include it in feel trials. The two menu taps and 1.4–3.7 seconds of reading per lookup are assumptions. Compare both conditions to separate that rest from time spent playing.
+For controls, `--sight=ideal` gives exact READY and move rests. `--sight=rings` also targets visible arrivals. Speedrunners in those two controls default to consulting Pause. Use `--from-memory` to remove the suggestion or `--guide` to include it in feel trials. A lookup counts two taps for Pause and Resume. Explicit `--guide` with `--setlist` or `--pinch` counts four taps for Pause, Moves, Back and Resume. Each lookup assumes 1.4–3.7 seconds of reading. Compare both conditions to separate that rest from time spent playing.
 
 ### Close the pair
 

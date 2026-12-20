@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runMobileCareer } from '../../../games/fury/scripts/players/career.mjs';
 import { createMobilePilot } from '../../../games/fury/scripts/players/mobile.mjs';
 import { mobilePerson } from '../../../games/fury/scripts/players/people.mjs';
 import { mobilePhrase } from '../../../games/fury/scripts/players/phrases.mjs';
@@ -55,9 +56,10 @@ function rehearsal(options = {}) {
     onPlan: (p) => plans.push(p.index + 1),
   });
   let tick = 0;
-  return (level, count = 1, resting = []) => {
+  return (level, count = 1, resting = [], recent = []) => {
     const s = lessonWave(level);
     s.tally.hits = 0;
+    if (recent.length) s.tally.recent = recent.map((n) => FOOTWORK[n - 1].code);
     s.meter.resting = resting.map((n) => ({
       code: FOOTWORK[n - 1].code,
       ticks: 1600,
@@ -180,4 +182,42 @@ void test('a rehearsed route from memory opens the same way at level 101 and nev
   };
   assert.deepEqual(route(false), { lookups: 1, plans: [2, 1] });
   assert.deepEqual(route(true), { lookups: 0, plans: [2, 1] });
+});
+
+void test('consulting Moves uses one practiced opener and keeps the rest of the setlist on the same two thumbs', () => {
+  const read = rehearsal({ guide: true, pinch: true, sight: 'feel' });
+  assert.deepEqual(read(41, 3).plans, [1, 3, 4]);
+  assert.deepEqual(read(41, 3, [1, 2]).plans, [3, 4, 5]);
+  assert.deepEqual(read(41, 3, [1, 2]).plans, [3, 4, 5]);
+  const early = rehearsal({ guide: true, pinch: true, sight: 'feel' });
+  assert.deepEqual(early(30, 1, [1, 2]).plans, [3]);
+  assert.deepEqual(early(19).plans, []);
+  const short = rehearsal({ guide: true, knows: 2 });
+  assert.deepEqual(short(41, 1, [], [1, 2]).plans, [2]);
+  assert.deepEqual(short(41, 1, [2]).plans, [1]);
+});
+
+void test('the mobile career charges Pause and Moves separately and from memory costs neither', () => {
+  const resume = { ...lessonWave(41).checkpoint, stop: 40 };
+  function check(settings) {
+    const plans = [];
+    const c = runMobileCareer({
+      ...trained,
+      sight: 'feel',
+      pinch: true,
+      resume,
+      levels: 41,
+      tries: 1,
+      ...settings,
+      onPlan: (p) => plans.push(p.index + 1),
+    });
+    return [plans[0], c.totals.lookups, c.clock.menuTaps, c.clock.menuDelay];
+  }
+  assert.deepEqual(check({ guide: true }), [1, 1, 5, 398]);
+  assert.deepEqual(
+    check({ guide: true, pinch: false, setlist: false }),
+    [1, 1, 3, 398],
+  );
+  assert.deepEqual(check({ fromMemory: true }), [2, 0, 1, 0]);
+  assert.deepEqual(check({}), [2, 0, 1, 0]);
 });

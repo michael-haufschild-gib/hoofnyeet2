@@ -37,7 +37,7 @@ function help() {
     '  --sight feel|ideal|rings  Play by feel, instantly read READY and rests, or target exact arrivals.',
     '  --miss-cue 0.15  --delay-ms 60  Chance per glance and combined display/touch delay in feel mode.',
     'Speedrunner techniques (optional, combine freely)',
-    '  --guide  Read the Pause hint each door, including time and finger cost.',
+    '  --guide  Read Pause each door. Setlists open Moves and try the selected page once.',
     '  --together  Wait for both thumbs to reach each printed pair.',
     '  --adapt     Change moves after two complete attempts without a show.',
     '  --setlist   Continue the book between doors, lift between slots and save #02 for entrances.',

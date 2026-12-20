@@ -63,7 +63,7 @@ function resetEntry(p, s) {
   p.hands.arena = powerAvailable(s.stop)
     ? p.hands.pads.arena
     : p.hands.pads.early;
-  p.rotation?.enter(s.stop);
+  p.rotation?.enter(s.stop, s.opener);
   p.sight?.reset(p.stop === s.stop);
   dropPlan(p);
   p.timing.reset();
@@ -251,8 +251,9 @@ function sampleFrame(p, s, tick) {
 }
 
 function readGuide(person, options) {
-  if (person.cohort !== 'speedrunner' || options.fromMemory) return false;
-  return options.guide || person.sight !== 'feel';
+  if (person.cohort !== 'speedrunner' || options.fromMemory) return;
+  if (options.guide && person.setlist) return 'book';
+  if (options.guide || person.sight !== 'feel') return 'pause';
 }
 
 /** Sample the physical player once before every live sim step. Ticks remain monotonic across deaths. */
@@ -281,6 +282,7 @@ export function createMobilePilot(options) {
   if (p.rotation) p.stats.diversions = 0;
   return {
     person,
+    lookupTaps: guide === 'book' ? 4 : 2,
     reset,
     sample(s, tick) {
       if (s.stop !== p.stop && s.phase !== 'demolition') reset(s);

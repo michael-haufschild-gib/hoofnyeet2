@@ -59,9 +59,9 @@ function startVisit(c) {
   const { s, pilot, clock } = c;
   const before = pilot.totals();
   pilot.reset(s);
-  // A speedrunner can read the numbered tip directly on Pause, then Resume.
+  // Opening Moves to check the selected page adds a visit and a return.
   if (pilot.totals().lookups > before.lookups)
-    pause(c, 2, 1.4 + c.roll() * 2.3);
+    pause(c, pilot.lookupTaps, 1.4 + c.roll() * 2.3);
   const row = {
     level: s.stop + 1,
     attempt: s.checkpoint.tries + 1,

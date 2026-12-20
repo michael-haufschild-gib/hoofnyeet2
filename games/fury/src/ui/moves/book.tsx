@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Host } from '../../../../../packages/host/src/index';
+import { TITLE_TRACK, trackBeat } from '../../sim/chart/music';
 import { PracticePictures } from '../../practice';
 import type { FuryAudio } from '../../audio/audio';
 import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../content/footwork';
@@ -98,12 +99,18 @@ function Headline({
   );
 }
 
+function stageTempo({ slow, beat }: MoveLesson) {
+  if (slow) return 'Half speed for practice only.';
+  return beat === trackBeat(TITLE_TRACK, 1)
+    ? 'Take this beat into any fight.'
+    : 'Use this song or the title beat.';
+}
+
 function Timing({ beat }: { beat: number }) {
   return (
     <div className="fury-move-timing">
       <p>
-        <b>{Math.round(60 / beat)} BPM</b> · {Math.round(beat * 500)} ms per
-        box.
+        <b>{Math.round(60 / beat)} BPM</b> · {Math.round(beat * 500)} ms/box.
       </p>
       <p>
         <b>–</b> Rest. Tap stacked arrows together within{' '}
@@ -204,8 +211,8 @@ function BookCard({ host, lesson, at, onBack, practise, select }: CardProps) {
             <PracticeTools trial={trial} />
             <div className="fury-move-invite">
               <p>
-                No charge. Each move rests{' '}
-                {Math.round(COMMAND_REST_TICKS * STEP)} seconds in fights.
+                <strong>{stageTempo(lesson)}</strong> No SPECIAL charge needed.
+                Repeat after {Math.round(COMMAND_REST_TICKS * STEP)}s.
               </p>
               <MenuButton ref={play} onClick={practise}>
                 Practice

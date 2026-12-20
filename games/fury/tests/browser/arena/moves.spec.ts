@@ -76,6 +76,8 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   const book = page.getByRole('dialog', { name: 'Moves' });
   await expect(button(book, 'Practice')).toBeFocused();
   await expect(book).toContainText('Beginner');
+  await expect(book).toContainText('Take this beat into any fight.');
+  await expect(book).toContainText('No SPECIAL charge needed.');
   await button(book, 'All 50').click();
   const list = book.getByRole('list', { name: 'All moves' });
   const rows = list.getByRole('button');
@@ -100,6 +102,7 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
   await expect(book.locator('[data-result="watch"]')).toBeVisible();
   await button(book, 'Slow').click();
   await expect(book).toContainText('80 BPM');
+  await expect(book).toContainText('Half speed for practice only.');
   await expect(page.locator('canvas')).toHaveCount(0);
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
@@ -143,6 +146,7 @@ test('a paused rehearsal borrows the single canvas, takes mouse and keyboard dow
   await entry.press('Space');
   const book = page.getByRole('dialog', { name: 'Moves' });
   await expect(book).toContainText(Math.round(60 / before.grid.beat) + ' BPM');
+  await expect(book).toContainText('Use this song or the title beat.');
   await button(book, 'Practice').click();
   const floor = page.getByRole('dialog', { name: 'Practice' });
   const hoof = button(floor, 'HOOF');

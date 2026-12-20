@@ -15,9 +15,10 @@ import { applied, layoutOf, turnPhone } from '../fury-probes';
 const seed = 11;
 test.use({ hasTouch: true });
 
-async function bank(page: Page) {
+async function bank(page: Page, stop = 0) {
   const run = createFury({ seed }).checkpoint;
   run.tries = 1;
+  run.stop = stop;
   run.tally.hits = 20;
   run.tally.drawnSpecial = 'copter';
   await continueSaved(
@@ -29,6 +30,33 @@ async function bank(page: Page) {
   expect(specialReady(s)).toBe(true);
   return s.grid.beat / (2 * STEP);
 }
+
+test('a four-tap title rehearsal across slow level four still lands on the first sampled frame with gold saved', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, {
+    save: { tutorialDone: true },
+    boot: { hold: true, seed },
+  });
+  const half = await bank(page, 3);
+  expect(half).toBeGreaterThan(28);
+  for (const [tick, key] of [
+    [154, 'a'],
+    [174, 'a'],
+    [198, 'e'],
+    [218, 'w'],
+  ] as const) {
+    await seekTick(page, tick);
+    await page.keyboard.press(key);
+  }
+  await seekTick(page, 221);
+  const s = await furyState(page);
+  expect(s.meter.special?.footwork?.code).toBe('LLRR.LL');
+  expect(specialCharge(s)).toBe(20);
+  expect(s.tally.drawnSpecial).toBe('copter');
+  expect(await applied(page)).toEqual(['L', 'L', 'P', 'sDown', 'sUp']);
+});
 
 for (const first of ['KeyW', 'KeyE']) {
   test(`the Boot of Justice lands from ${first} first without spending the charged Meat Copter`, async ({

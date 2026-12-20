@@ -86,6 +86,26 @@ void test('leaving level 19 frees the retired cast before any new decodes but pr
   assert.equal(files.encoded(prop)?.length, 192);
 });
 
+void test('a milestone crossing keeps only its paid target through the retry and retires the target at intro', async (t) => {
+  const { art, road, files, requests } = fixture(t);
+  const target = '/arcade/cast/scrap-trabant.webp';
+  await art.reserveStop(route, 15);
+  art.keepTrip(route, 15, { departing: road.view });
+  await art.prepareStop(route, 15, undefined, 'travel');
+  const body = art.scrap('trabant', 0);
+  art.cancelTrip();
+  art.keepTrip(route, 15, { departing: road.view });
+  await art.prepareStop(route, 15, undefined, 'travel');
+  assert.equal(art.scrap('trabant', 0), body);
+  assert.deepEqual(
+    requests.filter((p) => p.startsWith('/arcade/cast/scrap-')),
+    [target],
+  );
+  art.keepTrip(route, 15, 'crossfade');
+  assert.equal(body.destroyed, true);
+  assert.equal(files.encoded(target), null);
+});
+
 void test('leaving a first-tour level keeps every borrowed scenery part until the fade completes', async (t) => {
   const { art, road } = fixture(t);
   await art.prepareStop(route, 2);

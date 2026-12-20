@@ -7,8 +7,9 @@ import {
   planMusic,
 } from '../../../../packages/audio/src/index';
 import type { FramePort } from '../../../../packages/core/src/index';
-import { TITLE_TRACK, type TrackId } from '../sim/chart/music';
-import type { Phase } from '../sim/types/types';
+import { TITLE_TRACK, trackBeat, type TrackId } from '../sim/chart/music';
+import { realmAt } from '../sim/content/realms';
+import type { FuryState, Phase } from '../sim/types/types';
 
 /** What tooling/assets/mp3.mjs reads from every level and boss loop in public/audio: 30 s at 44.1 kHz. */
 const LOOP = {
@@ -59,6 +60,7 @@ interface Cued {
   readonly track: TrackId;
   readonly rate: number;
   readonly zero: number;
+  readonly gain: number;
 }
 
 /**
@@ -120,9 +122,16 @@ export class FuryMusic {
     if (this.phase === 'playing') this.start('music');
   }
 
+  /** Play a quiet phrase four bars into the next tune. Its opening still belongs to the fight. */
+  demolition(s: Pick<FuryState, 'route' | 'stop' | 'since'>) {
+    const track = realmAt(s.route, s.stop).music;
+    const rate = 0.9;
+    this.cue(track, rate, s.since - 16 * trackBeat(track, rate), 0.56);
+  }
+
   /** Plays `track` at `rate` so its first beat is heard at sim time `zero`, fading out the one before; null fades to silence. */
-  cue(track: TrackId | null, rate: number, zero: number): void {
-    this.cued = track === null ? null : { track, rate, zero };
+  cue(track: TrackId | null, rate: number, zero: number, gain = 1): void {
+    this.cued = track === null ? null : { track, rate, zero, gain };
     this.planned = null;
     if (track === null) {
       // The last boss takes the remaining scheduled strikes offstage too.
@@ -195,8 +204,9 @@ export class FuryMusic {
       decodedS: buffer.duration,
       device: (simS) => this.clock.device(simS),
     });
+    const voice = { ...plan, gain: cued.gain };
     const outcome =
-      how === 'reseek' ? this.engine.reseek(plan) : this.engine.music(plan);
+      how === 'reseek' ? this.engine.reseek(voice) : this.engine.music(voice);
     const sounding =
       outcome === 'started' || outcome === 'scheduled' || outcome === 'kept';
     this.planned = sounding ? this.clock.device(0) : null;

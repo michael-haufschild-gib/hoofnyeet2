@@ -9,7 +9,6 @@ import type { FuryAudio } from './audio/audio';
 import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
-import { gibletsAt } from './content/ringside';
 import { FuryLoads } from './loads';
 import { realmAt } from './sim/content/realms';
 import { acceptsTap } from './sim/combat/kick';
@@ -17,6 +16,7 @@ import { rampage } from './sim/combat/slay';
 import type { FuryEvent, FuryState, Side } from './sim/types/types';
 import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
+import { ScrapStage } from './view/demolition/stage';
 import { FrontRow } from './view/arena/stands/front-row';
 import { Harvest } from './view/farm/harvest';
 import { FeverWard } from './view/ward/clinic';
@@ -39,7 +39,7 @@ import { DriveWakes } from './view/riders/wakes';
 import { CombatInk } from './view/fx/combat-ink';
 import { Lens } from './view/shaders/lens';
 import { Rupture } from './view/shaders/rupture';
-import { dangerOf, wireSpatter, type Show } from './view/show';
+import { dangerOf, resetLineup, wireSpatter, type Show } from './view/show';
 import { announceLevel, directShow } from './view/showrunner';
 import { LiveFootwork } from './view/footwork/live';
 import { SpecialShow } from './view/specials/special-show';
@@ -69,6 +69,7 @@ export class FurySession {
   private readonly stampede: Stampede;
   private harvest: Harvest | null = null;
   private ward: FeverWard | null = null;
+  private demolition: ScrapStage | null = null;
   private closed = false;
   /**
    * The views of the level `s` starts, on `host`'s renderer laid out on a
@@ -201,7 +202,6 @@ export class FurySession {
     const { route, stop } = s;
     const realm = realmAt(route, stop);
     const venue = venueAt(route, stop);
-    const rain = gibletsAt(stop);
     this.stage.scenery.show(venue, instant);
     this.harvest?.dispose();
     this.harvest = null;
@@ -209,31 +209,33 @@ export class FurySession {
     this.ward?.dispose();
     this.ward =
       venue.level === 16 ? new FeverWard(show.art, show.arena.sign) : null;
-    show.front.arrive(s);
-    show.arena.plague.active = s.muts.includes('plague');
-    show.arena.rain.active = rain;
-    show.arena.doom.stop = stop;
-    show.gore.wipe();
-    show.lens.clear();
-    show.press.clear();
-    show.cast.clear();
-    show.halftime.clear();
     this.wakes.clear();
     this.stampede.clear();
-    show.supers.clear();
-    show.stunts.clear();
-    show.gizmos.clear();
-    show.extras.clear();
-    show.machinery.clear();
-    if (!instant) show.art.keepTrip(route, stop, 'crossfade');
-    show.arena.doom.down = false;
-    show.gore.gravity = s.muts.includes('moon') ? 0.32 : 1;
-    show.pony.vanish(false);
-    show.pony.cool = rain;
+    resetLineup(show, s, instant);
   }
 
   /** Read a whole tick before dispatch. Both legs and SPECIAL can book the same frame. */
-  handle(s: FuryState, events: readonly FuryEvent[]) {
+  handle(
+    s: FuryState,
+    events: readonly FuryEvent[],
+    previousBest: number | null = null,
+  ) {
+    if (s.demolition) {
+      const { art, pony } = this.show;
+      this.demolition ??= new ScrapStage(
+        this.stage,
+        art,
+        pony.rig,
+        this.cues,
+        s,
+        previousBest,
+      );
+      return this.demolition.read(s, events);
+    }
+    if (this.demolition) {
+      this.demolition.dispose();
+      this.demolition = null;
+    }
     if (s.duel) this.show.press.open(this.show, s);
     if (events.length) {
       this.footwork.read(this.show.cast, s, events);
@@ -298,12 +300,13 @@ export class FurySession {
   update(s: FuryState, renderTime: number, dt: number, taps: readonly Json[]) {
     const show = this.show;
     const layout = this.stage.layout;
+    if (this.demolition) return this.demolition.draw(s, layout, dt, taps);
     ambience(show, s);
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
     show.cast.update(s, renderTime, dt, layout.span);
     this.wakes.update(s, renderTime, layout.span);
-    const turn = taps.length > 0 ? this.leanIntoPress(s, taps) : null;
+    const turn = this.leanIntoPress(s, taps);
     show.pony.update(s, s.time, dt, layout.zoom, turn);
     this.stampede.pose(show, s, renderTime);
     show.halftime.pose(renderTime);
@@ -366,6 +369,7 @@ export class FurySession {
   dispose() {
     if (this.closed) return;
     this.closed = true;
+    this.demolition?.dispose();
     this.footwork.dispose();
     this.loads.dispose();
     this.harvest?.dispose();

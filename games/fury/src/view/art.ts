@@ -30,6 +30,7 @@ import {
   MUGS,
   SHOE_SHEET,
 } from './pictures';
+import type { DemolitionTarget } from '../sim/types/demolition';
 import type { FuryState } from '../sim/types/types';
 import type { BossActor } from '../sim/content/bosses';
 import { venueAt } from '../sim/content/venues';
@@ -39,6 +40,7 @@ import {
   costumePath,
   type PartSheet,
   sheetPath,
+  scrapSheet,
   actorPath,
   headlinerPath,
   leavingPictures,
@@ -181,7 +183,9 @@ export class FuryArt {
   /** Keep the next cast compressed while the current level is still on screen. */
   async reserveStop(route: readonly RealmId[], stop: number) {
     await Promise.all(
-      Array.from(stopArt(route, stop), (path) => this.reserve(path, 'stop')),
+      Array.from(stopArt(route, stop, 'travel'), (path) =>
+        this.reserve(path, 'stop'),
+      ),
     );
   }
 
@@ -214,9 +218,9 @@ export class FuryArt {
     group: 'opening' | 'all' | 'travel' = 'all',
   ) {
     const costume = this.prepareOutfit(arrivalOutfit(perks ?? [], stop));
-    const missing = [
-      ...stopArt(route, stop, group === 'travel' ? 'all' : group),
-    ].filter((path) => !this.loaded.has(path));
+    const missing = [...stopArt(route, stop, group)].filter(
+      (path) => !this.loaded.has(path),
+    );
     if (missing.length === 0) return costume;
     if (group === 'travel')
       return Promise.all([
@@ -337,6 +341,11 @@ export class FuryArt {
   /** The mushroom cloud and its debris each cross most of the playfield. */
   fallout(index: number) {
     return this.cell(FALLOUT_SHEET, 472, 2, index);
+  }
+
+  /** Six untrimmed cells share the crossing's one short-lived demolition atlas. */
+  scrap(target: DemolitionTarget, index: number) {
+    return this.cell(scrapSheet(target), 288, 3, index);
   }
 
   /** The articulated emblem revealed inside the torn sky. */

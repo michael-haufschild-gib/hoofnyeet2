@@ -1,3 +1,4 @@
+import { gibletsAt } from '../content/ringside';
 import type { FuryState } from '../sim/types/types';
 import type { FuryMusic } from '../audio/music';
 import type { FuryCues } from '../audio/player';
@@ -112,4 +113,29 @@ export function wireSpatter({
 export function dangerOf(s: FuryState) {
   const { hearts, maxHearts } = s.pony;
   return Math.min(1, (maxHearts - hearts) / Math.max(1, maxHearts - 1));
+}
+
+/** Retire every prop before the old venue releases its sheets and the next cast joins. */
+export function resetLineup(show: Show, s: FuryState, instant: boolean) {
+  const { route, stop } = s;
+  const rain = gibletsAt(stop);
+  show.front.arrive(s);
+  show.arena.plague.active = s.muts.includes('plague');
+  show.arena.rain.active = rain;
+  show.arena.doom.stop = stop;
+  show.gore.wipe();
+  show.lens.clear();
+  show.press.clear();
+  show.cast.clear();
+  show.halftime.clear();
+  show.supers.clear();
+  show.stunts.clear();
+  show.gizmos.clear();
+  show.extras.clear();
+  show.machinery.clear();
+  if (!instant) show.art.keepTrip(route, stop, 'crossfade');
+  show.arena.doom.down = false;
+  show.gore.gravity = s.muts.includes('moon') ? 0.32 : 1;
+  show.pony.vanish(false);
+  show.pony.cool = rain;
 }

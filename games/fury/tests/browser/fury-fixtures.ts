@@ -1,4 +1,4 @@
-import type { Recording } from '../support/fury-bot';
+import { perfectBot, recordFury, type Recording } from '../support/fury-bot';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -300,6 +300,26 @@ export function tapsIn(recording: Recording) {
   for (const [tick, action] of recording.inputs)
     if (action === 'L' || action === 'R') taps.push([tick, action]);
   return taps;
+}
+
+/** Hold a clean seeded clear at the perk tray, ready to test the crossing out of that world. */
+export async function continueToTray(page: Page, stop: number) {
+  const seed = 11;
+  const resume = { ...createFury({ seed }).checkpoint, stop };
+  const run = recordFury(
+    { seed, resume },
+    perfectBot,
+    (s) => s.phase === 'pick',
+  );
+  await prepare(page.context(), {
+    save: { tutorialDone: true, runs: 3, run: resume },
+    boot: { seed, hold: true },
+  });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  await seekTick(page, run.end, tapsIn(run));
+  expect((await furyState(page)).phase).toBe('pick');
+  return run;
 }
 
 /** A checkpoint late enough to exercise loot, retries and missed storage events. */

@@ -1,0 +1,265 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { decodeSave, encodeSave } from '../../../../packages/core/src/index';
+import { openStore } from '../../../../packages/platform/src/index';
+import { FakeKv, FakeLifecycle } from '../../../../packages/testkit/src/index';
+import {
+  bankFuryRun,
+  demolitionBest,
+  furyOutcome,
+  recoverFurySave,
+} from '../../src/progress';
+import { FURY_SAVE } from '../../src/save/save';
+import { createFury } from '../../src/sim/sim';
+import { RULES } from '../../src/sim/tuning';
+import { playButtons } from '../combat/entrants';
+import { bossBout } from '../combat/late-cast';
+import { playFury, standStill, stepOnce } from '../support/fury-bot';
+
+const old = readFileSync(
+  new URL('../fixtures/fury-save-v12.json', import.meta.url),
+  'utf8',
+);
+
+void test('a version twelve crossing retains the complete checkpoint, score and receipts without accepting a demolition record', () => {
+  const saved = decodeSave(FURY_SAVE, () => old);
+  assert.equal(saved.from, 'migrated');
+  assert.equal(saved.version, 12);
+  assert.deepEqual(saved.value, JSON.parse(old).data);
+  assert.equal(saved.value.demolition, undefined);
+  const resume = saved.value.run;
+  if (!resume) throw new Error('missing second win');
+  assert.deepEqual(
+    createFury({ seed: resume.seed, resume }).checkpoint,
+    resume,
+  );
+  const next = encodeSave(FURY_SAVE, saved.value);
+  assert.equal(JSON.parse(next).version, 13);
+  assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, saved.value);
+  const prior = JSON.stringify({
+    version: 12,
+    data: {
+      ...saved.value,
+      demolition: [{ target: 'trabant', lap: 0, rules: RULES, ticks: 227 }],
+    },
+  });
+  assert.deepEqual(decodeSave(FURY_SAVE, () => prior).value, saved.value);
+});
+
+void test('a load discards invalid times, keeps the fastest duplicate and separates past rules and rebuilt props', () => {
+  const first = { target: 'trabant', lap: 0, rules: RULES, ticks: 316 };
+  const oldRules = { ...first, rules: RULES - 1, ticks: 180 };
+  const rebuild = { ...first, lap: 1, ticks: 625 };
+  const data = {
+    demolition: [
+      { ...first, ticks: 450 },
+      first,
+      { ...first, ticks: 900 },
+      oldRules,
+      rebuild,
+      null,
+      [],
+      false,
+      { ...first, target: 'missing' },
+      { ...first, lap: -1 },
+      { ...first, lap: 1.5 },
+      { ...first, rules: 0 },
+      { ...first, rules: 1.2 },
+      { ...first, ticks: 0 },
+      { ...first, ticks: -1 },
+      { ...first, ticks: 15.5 },
+      { ...first, ticks: '18' },
+      { ...first, ticks: 1e25 },
+    ],
+  };
+  const save = FURY_SAVE.parse(data);
+  assert.deepEqual(save.demolition, [first, oldRules, rebuild]);
+  assert.equal(FURY_SAVE.parse({ demolition: 'forged' }).demolition, undefined);
+  assert.equal(FURY_SAVE.parse({ demolition: [] }).demolition, undefined);
+});
+
+function crossing() {
+  const { s } = bossBout(14);
+  const before = {
+    ...decodeSave(FURY_SAVE, () => old).value,
+    run: s.checkpoint,
+  };
+  playFury(s, (now) => now.phase === 'travel', 45);
+  const won = bankFuryRun(before, s, null, false);
+  const travel = [];
+  for (let t = 0; t < 216; t++) travel.push(...stepOnce(s));
+  const round = s.demolition;
+  if (!round) throw new Error('missing first demolition');
+  return { s, won, round, travel, before };
+}
+
+function finish(delay = 0) {
+  const entered = crossing();
+  const { s } = entered;
+  const kicks = [];
+  for (let t = 0; t < delay; t++) stepOnce(s);
+  for (const leg of 'LLLLRRRRLLLLRRRR') {
+    if (kicks.length) for (let i = 1; i < 15; i++) stepOnce(s);
+    kicks.push(...playButtons(s, leg === 'L' ? 'L' : 'R'));
+  }
+  assert.equal(entered.round.ticks, delay + 226);
+  assert.equal(entered.round.damage, 32);
+  return { ...entered, kicks };
+}
+
+void test('the final hoof adds one time without advancing level sixteen or paying an extra win, even on a tie', () => {
+  const { s, won, round } = finish();
+  const first = bankFuryRun(won, s, null, false);
+  const record = { target: round.target, lap: 0, rules: RULES, ticks: 226 };
+  assert.deepEqual(first, { ...won, demolition: [record] });
+  assert.equal(bankFuryRun(first, s, null, false), first);
+  assert.equal(bankFuryRun(first, finish(30).s, null, false), first);
+  const stale = { ...won, run: null };
+  assert.equal(bankFuryRun(stale, s, null, false), stale);
+  assert.deepEqual(
+    decodeSave(FURY_SAVE, () => encodeSave(FURY_SAVE, first)).value,
+    first,
+  );
+  const resumed = createFury({ seed: s.seed, resume: first.run });
+  assert.equal(resumed.stop, 15);
+  assert.equal(resumed.phase, 'intro');
+  assert.equal(resumed.demolition, undefined);
+  standStill(resumed);
+  const lost = bankFuryRun(first, resumed, null, true);
+  assert.equal(lost.run?.tries, 1);
+  assert.equal(lost.demolition, first.demolition);
+  const again = createFury({ seed: s.seed, resume: lost.run, retry: 'death' });
+  assert.equal(again.phase, 'intro');
+  assert.equal(again.stop, 15);
+  assert.equal(again.demolition, undefined);
+});
+
+void test('an unfinished or timed out prop makes no change to either Daily or endless progress', () => {
+  const { s, won } = crossing();
+  playButtons(s, 'L');
+  assert.equal(bankFuryRun(won, s, null, false), won);
+  for (let i = 1; i < 1800; i++) stepOnce(s);
+  assert.equal(s.demolition?.ticks, 1800);
+  assert.equal(bankFuryRun(won, s, null, false), won);
+  assert.equal(bankFuryRun(won, s, '2026-12-20', false), won);
+});
+
+void test('a full disk keeps the faster finish after a peer advances the checkpoint and a later successful write', () => {
+  const { s, won, round } = finish();
+  const key = FURY_SAVE.key;
+  const kv = new FakeKv({ [key]: encodeSave(FURY_SAVE, won) });
+  const store = openStore(FURY_SAVE, kv, new FakeLifecycle());
+  try {
+    kv.writes = 'quota';
+    assert.equal(
+      store.commit(
+        (save) => bankFuryRun(save, s, null, false),
+        recoverFurySave,
+      ),
+      'quota',
+    );
+    const held = store.read();
+    const time = { target: round.target, lap: 0, rules: RULES, ticks: 226 };
+    assert.deepEqual(held, { ...won, demolition: [time] });
+    assert.deepEqual(decodeSave(FURY_SAVE, (k) => kv.get(k)).value, won);
+    const peer = {
+      ...decodeSave(FURY_SAVE, () => old).value,
+      music: false,
+      demolition: [
+        { ...time, ticks: 316 },
+        { ...time, lap: 1, ticks: 671 },
+      ],
+    };
+    kv.external(key, encodeSave(FURY_SAVE, peer));
+    const combined = {
+      ...peer,
+      demolition: [time, { ...time, lap: 1, ticks: 671 }],
+    };
+    assert.deepEqual(store.read(), combined);
+    const other = { ...peer, demolition: [{ ...time, ticks: 210 }] };
+    assert.equal(recoverFurySave(won, held, other), other);
+    kv.writes = 'ok';
+    assert.equal(
+      store.commit((save) => ({ ...save, effects: false }), recoverFurySave),
+      'ok',
+    );
+    assert.deepEqual(decodeSave(FURY_SAVE, (k) => kv.get(k)).value, {
+      ...combined,
+      effects: false,
+    });
+  } finally {
+    store.close();
+  }
+});
+
+void test('Daily and endless compare only the matching prop, rebuild and rules, preserving Daily scores and the whole endless checkpoint', () => {
+  const { s, round, won } = finish();
+  const daily = { day: '2026-12-20', score: 73000 };
+  const prior = { target: round.target, lap: 0, rules: RULES - 1, ticks: 200 };
+  const before = { ...won, daily, demolition: [prior] };
+  assert.equal(demolitionBest(before, round), null);
+  const dailyTime = bankFuryRun(before, finish(60).s, daily.day, false);
+  assert.equal(demolitionBest(dailyTime, round), 286);
+  assert.equal(demolitionBest(dailyTime, { target: 'trabant', lap: 1 }), null);
+  assert.equal(
+    demolitionBest(dailyTime, { target: 'challenger', lap: 0 }),
+    null,
+  );
+  const faster = bankFuryRun(dailyTime, s, null, false);
+  assert.deepEqual(faster, {
+    ...before,
+    demolition: [prior, { ...prior, ticks: 226, rules: RULES }],
+  });
+  assert.equal(demolitionBest(faster, round), 226);
+  assert.equal(demolitionBest(dailyTime, round), 286);
+  assert.equal(bankFuryRun(faster, finish(30).s, daily.day, false), faster);
+});
+
+void test('only the last strike asks the host to bank a time while travel and death keep their existing settlement', () => {
+  const { s, kicks, travel } = finish();
+  assert.deepEqual(travel.map(furyOutcome).filter(Boolean), ['level']);
+  assert.equal(kicks.length, 16);
+  assert.deepEqual(kicks.slice(0, -1).map(furyOutcome).filter(Boolean), []);
+  assert.deepEqual(kicks.slice(-1).map(furyOutcome), ['level']);
+  assert.deepEqual(standStill(s).map(furyOutcome).filter(Boolean), ['death']);
+});
+
+void test('a peer mute after a missed clear and a missed demolition preserves both without paying the win twice', () => {
+  const { s, before, won, round } = finish();
+  const key = FURY_SAVE.key;
+  const kv = new FakeKv({ [key]: encodeSave(FURY_SAVE, before) });
+  const store = openStore(FURY_SAVE, kv, new FakeLifecycle());
+  try {
+    kv.writes = 'quota';
+    assert.equal(
+      store.commit(() => won, recoverFurySave),
+      'quota',
+    );
+    assert.equal(
+      store.commit(
+        (save) => bankFuryRun(save, s, null, false),
+        recoverFurySave,
+      ),
+      'quota',
+    );
+    kv.external(key, encodeSave(FURY_SAVE, { ...before, music: false }));
+    const expected = {
+      ...won,
+      music: false,
+      demolition: [{ target: round.target, lap: 0, rules: RULES, ticks: 226 }],
+    };
+    assert.deepEqual(store.read(), expected);
+    kv.writes = 'ok';
+    assert.equal(
+      store.commit(
+        (save) => bankFuryRun(save, s, null, false),
+        recoverFurySave,
+      ),
+      'ok',
+    );
+    assert.deepEqual(decodeSave(FURY_SAVE, (k) => kv.get(k)).value, expected);
+  } finally {
+    store.close();
+  }
+});

@@ -51,7 +51,11 @@ export function tripPictures(
   stop: number,
   stage: TripStage,
 ) {
-  const keep = stopArt(route, stop);
+  const keep = stopArt(
+    route,
+    stop,
+    typeof stage === 'object' ? 'travel' : 'all',
+  );
   if (typeof stage === 'object') {
     const id = realmAt(route, stop - 1).id;
     keep.add(railStrip(id).page);

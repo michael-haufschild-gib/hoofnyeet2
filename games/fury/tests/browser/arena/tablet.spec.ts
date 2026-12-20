@@ -11,6 +11,7 @@ import {
   runPlaying,
   seekTick,
   tapsIn,
+  continueToTray,
   startRun,
 } from '../fury-fixtures';
 
@@ -26,13 +27,6 @@ test('level 64 releases the Carnival cast before the two skies blend and finishe
   page,
   context,
 }) => {
-  const seed = 11;
-  const resume = { ...createFury({ seed }).checkpoint, stop: 62 };
-  const run = recordFury(
-    { seed, resume },
-    perfectBot,
-    (s) => s.phase === 'pick',
-  );
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const scenery = () =>
@@ -50,13 +44,7 @@ test('level 64 releases the Carnival cast before the two skies blend and finishe
         cap: budget.caps.gpu,
       };
     });
-  await prepare(context, {
-    save: { tutorialDone: true, runs: 3, run: resume },
-    boot: { seed, hold: true },
-  });
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
-  await seekTick(page, run.end, tapsIn(run));
+  const run = await continueToTray(page, 62);
   expect(await scenery()).toMatchObject({
     sky: true,
     wheel: true,

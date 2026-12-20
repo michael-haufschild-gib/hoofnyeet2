@@ -6,15 +6,19 @@ import {
   type GameDef,
   type GameTypes,
   type Host,
-  type Outcome,
   type SettleWhy,
 } from '../../../packages/host/src/index';
 import type { Platform } from '../../../packages/platform/src/index';
 import type { RenderHost } from '../../../packages/render/src/index';
 import { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
-import { FURY_INPUT } from './input';
-import { bankFuryRun, recoverFurySave } from './progress';
+import { furyRunInput } from './input';
+import {
+  bankFuryRun,
+  demolitionBest,
+  furyOutcome,
+  recoverFurySave,
+} from './progress';
 import { FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
 import type { FuryOptions } from './sim/fresh';
@@ -89,7 +93,7 @@ function furyCommand(c: FuryCommand): FuryAction {
 }
 
 /**
- * Banks a death or a cleared level of a run that is `daily` (its day) or
+ * Banks a death, clear or demolition record of a run that is `daily` (its day) or
  * not (null). Pausing, hiding and quitting bank nothing, as before the host.
  */
 function settleFury(daily: string | null, replacing?: FurySave['run']) {
@@ -99,16 +103,9 @@ function settleFury(daily: string | null, replacing?: FurySave['run']) {
       : save;
 }
 
-/** A cleared level ('travel', its loot picked) banks and plays on; a death ends the run. */
-function furyOutcome(ev: FuryEvent): Outcome | null {
-  if (ev.type !== 'phase') return null;
-  if (ev.phase === 'travel') return 'level';
-  return ev.phase === 'dead' ? 'death' : null;
-}
-
 /** True between fights, where a change of quality goes unseen. */
 function furyCalm(s: DeepReadonly<FuryState>) {
-  return s.phase !== 'wave' && s.phase !== 'boss';
+  return s.phase !== 'wave' && s.phase !== 'boss' && s.phase !== 'demolition';
 }
 
 /**
@@ -131,7 +128,7 @@ export function startFury(
     sim: furySim,
     catalog: FURY_CATALOG,
     groups: () => [],
-    input: FURY_INPUT,
+    input: furyRunInput(() => run.ui.get()?.phase === 'demolition'),
     cues: FURY_CUES,
     save: FURY_SAVE,
     banking: { afterFailure: recoverFurySave },
@@ -139,7 +136,11 @@ export function startFury(
     stall: 'play-on',
     blur: 'play-on',
     flow: FURY_FLOW,
-    scene: (ctx) => [new FuryScene(ctx, kit, clock === 'audio')],
+    scene: (ctx) => [
+      new FuryScene(ctx, kit, clock === 'audio', (round) =>
+        demolitionBest(run.save.get(), round),
+      ),
+    ],
     ui: furyUi,
     command: furyCommand,
     settle: settleFury(daily, replacing),

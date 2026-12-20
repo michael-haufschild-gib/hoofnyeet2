@@ -6,7 +6,7 @@ import type {
   PlatformInput,
   ZoneRect,
 } from '../../../packages/platform/src/index';
-import { furyControls, type FuryButton } from './controls';
+import { demolitionPads, furyControls, type FuryButton } from './controls';
 import type { FuryAction } from './sim/def';
 import type { FootPad } from './sim/types/footwork';
 import { CHORD_TICKS } from './sim/footwork';
@@ -78,6 +78,28 @@ export const FURY_INPUT: ActionMap<FuryAction> = {
     { action: 'R', rect: half(1) },
   ],
 };
+
+/**
+ * The platform binds zones once and reads their rectangles on contact. Giving the
+ * two joined keys first refusal keeps held presses and their release stamps intact.
+ */
+export function furyRunInput(
+  demolishing: () => boolean,
+): ActionMap<FuryAction> {
+  const boot = (action: 'L' | 'R'): ActionZone<FuryAction> => ({
+    action,
+    mousePrimary: true,
+    rect(view) {
+      if (!demolishing()) return [0, 0, 0, 0];
+      const { x, y, w, h } = demolitionPads(furyControls(view))[action];
+      return [x, y, w, h];
+    },
+  });
+  return {
+    ...FURY_INPUT,
+    zones: [boot('L'), boot('R'), ...(FURY_INPUT.zones ?? [])],
+  };
+}
 
 // Standard layout. Keep the D-pad free for menus so opposite kicks can land together.
 const CONFIRM = 1 << 0;

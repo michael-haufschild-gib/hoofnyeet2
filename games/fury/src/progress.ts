@@ -1,8 +1,13 @@
 import { stateHash } from '../../../packages/core/src/index';
+import type { Outcome } from '../../../packages/host/src/index';
+import { mergeDemolitionTimes, type DemolitionTime } from './save/demolition';
 import { bankFuryProgress, type FurySave } from './save/save';
+import { demolitionResult } from './sim/demolition';
 import { bookOrbital, checkpointOf } from './sim/fresh';
 import { withCrew } from './sim/gear/crew';
-import type { Checkpoint, FuryState } from './sim/types/types';
+import { RULES } from './sim/tuning';
+import type { Demolition } from './sim/types/demolition';
+import type { Checkpoint, FuryEvent, FuryState } from './sim/types/types';
 
 /**
  * A second tab may take different loot at the same stop and seed. Compare
@@ -31,8 +36,39 @@ export function holdsFuryCheckpoint(
   return stateHash(expected) === stateHash(from);
 }
 
+/** Both a picked perk and a finished prop bank immediately. Only a death ends the run. */
+export function furyOutcome(ev: FuryEvent): Outcome | null {
+  if (ev.type === 'kick' && ev.demolition?.reaction === 'finish')
+    return 'level';
+  if (ev.type !== 'phase') return null;
+  if (ev.phase === 'travel') return 'level';
+  return ev.phase === 'dead' ? 'death' : null;
+}
+
+/** Previous best on the matching demolition in the current rules, in simulation ticks. */
+export function demolitionBest(
+  save: FurySave,
+  round: Pick<Demolition, 'target' | 'lap'>,
+) {
+  return (
+    save.demolition?.find(
+      (time) =>
+        time.target === round.target &&
+        time.lap === round.lap &&
+        time.rules === RULES,
+    )?.ticks ?? null
+  );
+}
+
+function withTimes(save: FurySave, times: readonly DemolitionTime[]): FurySave {
+  const demolition = mergeDemolitionTimes(save.demolition, times);
+  return !demolition || demolition === save.demolition
+    ? save
+    : { ...save, demolition };
+}
+
 /**
- * Bank a death or a clear against the checkpoint this run played. Daily runs
+ * Bank a death, clear or record against the checkpoint this run played. Daily runs
  * share lifetime stats but never replace the endless checkpoint.
  */
 export function bankFuryRun(
@@ -47,6 +83,12 @@ export function bankFuryRun(
     !holdsFuryCheckpoint(save.run, state.checkpoint, replacing, died)
   )
     return save;
+  if (state.phase === 'demolition') {
+    const round = state.demolition;
+    if (died || !round || demolitionResult(round) !== 'wrecked') return save;
+    const { target, lap, ticks } = round;
+    return withTimes(save, [{ target, lap, ticks, rules: RULES }]);
+  }
   const banked = bankFuryProgress(
     save,
     state.tally,
@@ -74,11 +116,13 @@ export function recoverFurySave(
   held: FurySave,
   latest: FurySave,
 ): FurySave {
-  if (stateHash(before.run) !== stateHash(latest.run)) return latest;
+  // A changed checkpoint supersedes local loot. Its owner can still keep the quicker time.
+  const merged = withTimes(latest, held.demolition ?? []);
+  if (stateHash(before.run) !== stateHash(latest.run)) return merged;
   const earned = (key: 'coins' | 'kills' | 'runs') =>
     latest[key] + Math.max(0, held[key] - before[key]);
   return {
-    ...latest,
+    ...merged,
     run: held.run,
     best: Math.max(held.best, latest.best),
     bestCombo: Math.max(held.bestCombo, latest.bestCombo),

@@ -1,3 +1,5 @@
+import { demolitionAt } from '../../sim/demolition';
+import type { DemolitionTarget } from '../../sim/types/demolition';
 import { CIRCUIT } from '../../sim/content/worlds';
 import { isMidwayLevel } from '../scenery/midway/pages';
 import type { RealmDef } from '../../sim/content/companies';
@@ -215,15 +217,23 @@ export function leavingPictures(route: readonly RealmId[], stop: number) {
   return paths;
 }
 
+/** Every target carries its intact face, bent shell, wreck and three moving parts. */
+export function scrapSheet(target: DemolitionTarget) {
+  return '/arcade/cast/scrap-' + target + '.webp';
+}
+
 /** Everything needed to dress this stop, including traveling acts. */
 export function stopArt(
   route: readonly RealmId[],
   stop: number,
-  group: 'opening' | 'all' = 'all',
+  group: 'opening' | 'all' | 'travel' = 'all',
 ) {
   const realm = realmAt(route, stop);
   const venue = venueAt(route, stop);
   const paths = new Set<string>();
+  // The next checkpoint is already earned. Continue and Again never replay the bonus.
+  const round = group === 'travel' ? demolitionAt(stop) : null;
+  if (round) paths.add(scrapSheet(round.target));
   if (stop >= 8) paths.add(EVIL_EYE);
   for (const actor of realmCast(realm, stop, group === 'opening'))
     bring(paths, actor, needsPortrait(actor, stop, venue.level));

@@ -17,6 +17,7 @@ import { FuryCues } from '../audio/player';
 import { FurySession } from '../session';
 import { retryWaiting } from '../sim/retry';
 import { venueAt } from '../sim/content/venues';
+import type { Demolition } from '../sim/types/demolition';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { type FuryKit, liveFury } from './context';
 import { venuePainting } from './players/program';
@@ -45,15 +46,22 @@ export class FuryScene implements Presenter<Drawn> {
   private readonly kit: FuryKit;
   private readonly cues: FuryCues;
   private readonly follows: boolean;
+  private readonly best;
   private size: Layout;
   private stepped = 0;
 
   /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
-  constructor(ctx: ViewContext<RenderHost>, kit: FuryKit, follows: boolean) {
+  constructor(
+    ctx: ViewContext<RenderHost>,
+    kit: FuryKit,
+    follows: boolean,
+    best?: (round: Readonly<Demolition>) => number | null,
+  ) {
     this.render = ctx.render;
     this.kit = kit;
     this.cues = new FuryCues(ctx.cues, kit.audio);
     this.follows = follows;
+    this.best = best;
     this.size = ctx.layout.get();
     // Again rebuilds the labels at the same glyph resolution. Keep their
     // pages until the host disposes this presenter and then its run.
@@ -74,7 +82,11 @@ export class FuryScene implements Presenter<Drawn> {
       this.stepped += 1;
       if (t.inFrame === 0) music.mark();
     }
-    this.kit.session?.handle(live, events);
+    const round = live.demolition;
+    const entering = round?.ticks === 0;
+    if (entering) music.demolition(live);
+    const previous = entering ? (this.best?.(round) ?? null) : null;
+    this.kit.session?.handle(live, events, previous);
     if (t.tick === 0) music.begin(this.follows ? 'live' : 'immediate');
   }
 

@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replay, Runner, stateHash } from '../../../../packages/core/src/index';
-import { ManualClock } from '../../../../packages/testkit/src/index';
+import {
+  FakeGainNode,
+  ManualClock,
+} from '../../../../packages/testkit/src/index';
 import { furySim } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
+import { playButtons } from '../combat/entrants';
+import { soundHall } from '../opening/sound-room';
 import { perfectBot, recordFury } from '../support/fury-bot';
 
 void test('a player pause and a play-on hitch freeze the demolition clock and preserve the two stamped unpaused presses', () => {
@@ -87,4 +92,53 @@ void test('the bot plays one timed act after level 75 and the recorded run repla
   });
   assert.equal(played.mismatch, null);
   assert.deepEqual(played.summary, recorded.summary);
+});
+
+void test('the music-only demolition previews bar five through timeout then fades into the original intro beat', async (t) => {
+  const { engine, audio, frames, context } = await soundHall(t);
+  audio.setMix({ effects: false, music: true });
+  const bytes = new Uint8Array(30 * context.sampleRate);
+  await engine.sounds.decode('office', bytes, {
+    group: 'fury:track:office',
+    use: 'music',
+  });
+  const s = furySim.create({ seed: 11 }, []);
+  s.stop = 14;
+  s.phase = 'travel';
+  s.since = STEP - 1.8;
+  audio.music.begin();
+  frames.frame(frames.ms + 1000 * STEP);
+  playButtons(s);
+  assert.equal(s.demolition?.ticks, 0);
+  audio.music.demolition(s);
+  const bed = context.started[0];
+  if (!bed) throw new Error('Missing demolition music');
+  assert.equal(bed.buffer, engine.sounds.buffer('office'));
+  assert.equal(bed.playbackRate.value, 0.9);
+  assert.ok(Math.abs(bed.offset - (16 * 60) / 116) < 0.001);
+  const gain = bed.outputs[0];
+  assert.ok(gain instanceof FakeGainNode);
+  assert.deepEqual(
+    gain.gain.events.map((e) => e.value),
+    [0, 0.56],
+  );
+  for (let i = 0; i < 2016; i++) {
+    frames.frame(frames.ms + 1000 * STEP);
+    for (const ev of playButtons(s))
+      if (ev.type === 'music') audio.music.cue(ev.track, ev.rate, ev.zero);
+    audio.music.follow(s.time, s.phase);
+  }
+  assert.equal(s.phase, 'intro');
+  assert.equal(context.started.length, 2);
+  assert.equal(gain.gain.events.at(-1)?.value, 0);
+  assert.ok(Math.abs((bed.stopAt ?? 0) - context.currentTime - 0.5) < 0.001);
+  const intro = context.started[1];
+  if (!intro) throw new Error('Missing level intro');
+  assert.equal(intro.buffer, bed.buffer);
+  assert.equal(intro.offset, 0);
+  const opened = intro.outputs[0];
+  assert.ok(opened instanceof FakeGainNode);
+  assert.equal(opened.gain.value, 1);
+  assert.ok(Math.abs((intro.startAt ?? 0) - context.currentTime - 0.3) < 0.001);
+  assert.equal(intro.stopAt, null);
 });

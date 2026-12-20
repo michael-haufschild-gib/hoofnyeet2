@@ -1,3 +1,4 @@
+import { readDemolitionTimes, type DemolitionTime } from './demolition';
 import type { SaveSchema } from '../../../../packages/core/src/index';
 import {
   CLUCK_AT,
@@ -35,6 +36,8 @@ export interface FurySave {
   run: Checkpoint | null;
   /** Ids of everything on the rap sheet. */
   feats: string[];
+  /** Fastest finish per prop, rebuild and comparable rules. */
+  demolition?: readonly DemolitionTime[];
 }
 
 /** A first-time player's save. */
@@ -221,6 +224,7 @@ export function parseFurySave(text: string | null): FurySave {
     daily: dailyOf(parsed),
     run: runOf(parsed),
     feats: featsOf(parsed),
+    ...readDemolitionTimes(parsed),
   };
 }
 
@@ -350,10 +354,17 @@ function fromVersionEleven(raw: unknown) {
   return save;
 }
 
+/** A live v12 crossing could save a checkpoint, never a demolition time. */
+function fromVersionTwelve(raw: unknown) {
+  const save = decode(raw);
+  delete save.demolition;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 12,
+  version: 13,
   fresh: defaultFurySave,
   parse: decode,
   migrate: {
@@ -368,6 +379,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     9: fromVersionNine,
     10: fromVersionTen,
     11: fromVersionEleven,
+    12: fromVersionTwelve,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

@@ -79,3 +79,12 @@ export function furyControls(view: ViewportInfo): FuryPadLayout {
   const pads = portrait ? stacked(view, ui, play) : row(view, ui);
   return { safe, portrait, play, ui, pads };
 }
+
+/** Merge each pair under its own thumb, leaving both the safe area and field unchanged. */
+export function demolitionPads({ pads }: FuryPadLayout) {
+  const { L, P, S, R } = pads;
+  return {
+    L: { ...L, w: P.x + P.w - L.x, h: P.y + P.h - L.y },
+    R: { ...R, x: S.x, w: R.x + R.w - S.x, h: S.y + S.h - R.y },
+  };
+}

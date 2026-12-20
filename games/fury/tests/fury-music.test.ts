@@ -198,16 +198,46 @@ async function openingRun(
     if (ev.type === 'music') music.cue(ev.track, ev.rate, ev.zero);
   music.begin(launch);
   host.rebase(0);
-  const frame = (ms: number) => {
+  const frame = (ms: number, beforeMarkMs = 0) => {
     frames.frame(frames.ms + ms);
     const { ctx, stall } = runner.frame((_tick, _events, _state, inFrame) => {
-      if (inFrame === 0) music.mark();
+      if (inFrame !== 0) return;
+      if (beforeMarkMs) frames.frame(frames.ms + beforeMarkMs);
+      music.mark();
     });
     music.follow(Math.max(ctx.renderTime, ctx.tick / ctx.hz), s.phase);
     return stall;
   };
   return { p, s, frame };
 }
+
+for (const gap of [51, 64, 200])
+  void test(`a ${gap} ms delay inside one running frame keeps one uninterrupted recording on the host beat`, async () => {
+    const { p, s, frame } = await openingRun(DECODED.gapless, 'immediate');
+    for (let i = 0; i < 180; i++) frame(1000 / 60);
+    assert.equal(s.phase, 'wave');
+    const first = track(p).source;
+    assert.equal(frame(1000 / 60, gap), 'none');
+    assert.ok(Math.abs((p.audio.music.drift ?? 0) - gap / 1000) < 0.001);
+    assert.equal(frame(1000 / 60), 'none');
+    assert.equal(p.context.started.length, 1);
+    assert.equal(first.stopAt, null);
+    assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - s.grid.zero) < 0.001);
+    p.host.dispose();
+    await p.engine.dispose();
+  });
+
+void test('a genuine skip in the wave corrects the recorded loop on the skipped frame only', async () => {
+  const { p, frame } = await openingRun(DECODED.gapless, 'immediate');
+  for (let i = 0; i < 180; i++) frame(1000 / 60);
+  assert.equal(frame(450), 'rebased');
+  assert.equal(p.context.started.length, 2);
+  assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+  frame(1000 / 60);
+  assert.equal(p.context.started.length, 2);
+  p.host.dispose();
+  await p.engine.dispose();
+});
 
 async function lossReport(recording: number | null = DECODED.gapless) {
   const { p, s, frame } = await openingRun(recording, 'immediate');
@@ -268,11 +298,11 @@ void test('a late decode after the pony dies still joins the song once, then pla
   await p.engine.dispose();
 });
 
-async function missingStamp() {
+async function missingStamp(latency = 0.032) {
   const p = await page(DECODED.gapless);
   levelStart(p, 1);
   playFor(p, 1);
-  p.context.baseLatency = 0.032;
+  p.context.baseLatency = latency;
   p.context.timestamps = 'zero';
   return p;
 }
@@ -285,13 +315,14 @@ async function checkUnbroken(p: Page) {
   await p.engine.dispose();
 }
 
-void test('a live fight keeps one loop when one missing timestamp would move its beat out and immediately back', async () => {
-  const p = await missingStamp();
-  playFor(p, 1 / 60);
-  assert.equal(track(p).source.stopAt, null);
-  p.context.timestamps = 'live';
-  await checkUnbroken(p);
-});
+for (const latency of [0.032, 0.064, 0.18])
+  void test(`a live fight keeps one loop when one missing timestamp would move its beat by ${latency}s then immediately back`, async () => {
+    const p = await missingStamp(latency);
+    playFor(p, 1 / 60);
+    assert.equal(track(p).source.stopAt, null);
+    p.context.timestamps = 'live';
+    await checkUnbroken(p);
+  });
 
 void test('one slow first tick in combat cannot replace its track twice while the host stays on time', async () => {
   const p = await page(DECODED.gapless);
@@ -306,16 +337,17 @@ void test('one slow first tick in combat cannot replace its track twice while th
   await checkUnbroken(p);
 });
 
-void test('a persistent 32 ms music offset in combat corrects once by the second frame and stays on beat', async () => {
-  const p = await missingStamp();
-  playFor(p, 2 / 60);
-  assert.equal(p.context.started.length, 2);
-  assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
-  playFor(p, 1);
-  assert.equal(p.context.started.length, 2);
-  p.host.dispose();
-  await p.engine.dispose();
-});
+for (const latency of [0.032, 0.064, 0.18])
+  void test(`a persistent ${latency}s music offset in combat corrects once by the second frame and stays on beat`, async () => {
+    const p = await missingStamp(latency);
+    playFor(p, 2 / 60);
+    assert.equal(p.context.started.length, 2);
+    assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+    playFor(p, 1);
+    assert.equal(p.context.started.length, 2);
+    p.host.dispose();
+    await p.engine.dispose();
+  });
 
 for (const gap of [16, 260, 530])
   void test(`a live opening whose first draw takes ${gap} ms starts only one track on the host downbeat`, async () => {

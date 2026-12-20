@@ -6,7 +6,10 @@ import {
   type MusicMeta,
   planMusic,
 } from '../../../../packages/audio/src/index';
-import type { FramePort } from '../../../../packages/core/src/index';
+import {
+  DEFAULT_STALL,
+  type FramePort,
+} from '../../../../packages/core/src/index';
 import { TITLE_TRACK, trackBeat, type TrackId } from '../sim/chart/music';
 import { realmAt } from '../sim/content/realms';
 import type { FuryState, Phase } from '../sim/types/types';
@@ -185,11 +188,12 @@ export class FuryMusic {
     if (Math.abs(offset) <= MUSIC_SLACK_S) return false;
     if (Math.sign(offset) * previous > MUSIC_SLACK_S) return true;
     if (Math.abs(offset) < 0.05) return false;
-    // Correct large skips immediately, including a count-in still to come.
-    // A wake can project heard time past the render head. Confirm that
-    // estimate on the next frame before crossfading a playing loop twice.
     const now = this.clock.now();
     if (this.cued !== null && now <= this.cued.zero) return true;
+    // A slow tick or missing timestamp can move one reading out and back.
+    // Only a gap the Runner skips warrants replacing a live loop on one reading.
+    if (Math.abs(offset) <= DEFAULT_STALL.rebaseS) return false;
+    // On wake even the reported playhead can lie ahead of the renderer.
     return (
       this.clock.device(now) <= (this.engine.device.context?.currentTime ?? 0)
     );

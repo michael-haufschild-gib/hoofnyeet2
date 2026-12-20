@@ -2,44 +2,21 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 84,
+    "rules": 85,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 84,
-      "from": 83,
-      "reason": "Let kicks earn faster recovery through level 30 and allow a full thumb reach on the first rehearsed POWER. On the first tour only, double hoof hits and returned shots once a boss starts repeating its full act.",
+      "rules": 85,
+      "from": 84,
+      "reason": "Let players count three boxes across two beats above 172 BPM. Follow the first press across boss cues and protect earned SPECIAL on a split pair without delaying ordinary kicks.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 83,
+        "baselineRules": 84,
         "rows": 72,
-        "outside": [
-          {
-            "skill": "masher",
-            "level": 9,
-            "mean": 1,
-            "lo": 0.955,
-            "hi": 0.995
-          },
-          {
-            "skill": "masher",
-            "level": 10,
-            "mean": 1,
-            "lo": 0.945,
-            "hi": 0.99
-          },
-          {
-            "skill": "masher",
-            "level": 11,
-            "mean": 1,
-            "lo": 0.945,
-            "hi": 0.99
-          },
-          { "skill": "masher", "level": 12, "mean": 1, "lo": 0.945, "hi": 0.99 }
-        ]
+        "outside": []
       }
     }
   },

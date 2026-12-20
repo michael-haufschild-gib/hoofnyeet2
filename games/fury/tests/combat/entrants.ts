@@ -87,3 +87,21 @@ export const SPECIAL_STEPS = [
   [100, 40],
   [200, 50],
 ] as const;
+
+/** A bank and a far-off live target, with all commands unlocked. */
+export function commandArena(hits = specialCost(196)) {
+  const s = lessonWave(197);
+  s.tally.hits = hits;
+  s.grid.beat = 1 / 3;
+  marchingSheep(s, 30, 1);
+  return s;
+}
+/** Launches only. A continuing show never counts for a second spend. */
+export function specialFires(events: FuryEvent[]) {
+  return events.filter((e) => e.type === 'special' && e.stage === 'fire');
+}
+/** No delayed launch is allowed between the specified inputs. */
+export function advanceQuietly(s: FuryState, to: number) {
+  while (s.step < to && s.phase !== 'dead')
+    assert.deepEqual(specialFires(playButtons(s)), []);
+}

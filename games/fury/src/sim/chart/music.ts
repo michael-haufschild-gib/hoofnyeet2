@@ -37,3 +37,13 @@ export function bossTrack(stop: number): TrackId {
 export function lapRate(stop: number) {
   return Math.min(1.2, 1 + Math.floor(stop / 12) * 0.05);
 }
+
+/** Buttercup nods once a beat until lap speed makes a two-beat count easier to read. */
+export function beatsPerNod(beat: number) {
+  return beat < 60 / 172 ? 2 : 1;
+}
+
+/** Beat length for a pair of boxes. On fast songs the alternate count puts three boxes in two beats. */
+export function rollingBeat(beat: number) {
+  return beatsPerNod(beat) === 2 ? (beat * 4) / 3 : beat;
+}

@@ -1,10 +1,22 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Layout } from '../../src/view/stage';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import { callFury, expect, furyState, seekTick } from './fury-fixtures';
+
+/** Give an in-memory capture a file only for an explicit gallery review. */
+export function stillPath(
+  gallery: 'parallax' | 'pony' | 'ragdoll' | 'controls',
+  project: string,
+  name: string,
+) {
+  if (process.env.FURY_GALLERY !== '1') return;
+  const dir = join('output', gallery, project);
+  mkdirSync(dir, { recursive: true });
+  return join(dir, name + '.png');
+}
 
 /** Land three blows on seed 11 and let the last spray settle into the floor texture. */
 export async function sprayStrip(page: Page) {

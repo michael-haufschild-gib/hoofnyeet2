@@ -2,7 +2,6 @@ import { test, type Page } from '@playwright/test';
 import {
   type Band,
   type Grey,
-  stillPath,
   stageGrey,
   framedPainting,
   skyLikeness,
@@ -31,12 +30,12 @@ import {
   watch,
   type SeekTaps,
 } from './fury-fixtures';
-import { layoutOf, trackPrints } from './fury-probes';
+import { layoutOf, stillPath, trackPrints } from './fury-probes';
 
 /**
  * The scenery of games/fury/src/view/arena/parallax.ts in the real game:
- * every world opens on its own painting, a still of each kept under
- * output/parallax/ for the eye; on the trip out of the first world the
+ * every world opens on its own painting. FURY_GALLERY=1 saves stills in
+ * output/parallax/ for review. On the trip out of the first world the
  * painting follows its share of the track's roll, and the next world fades
  * in over it.
  */
@@ -88,10 +87,10 @@ async function paused(page: Page) {
 
 /**
  * Lets the run play on until its trip is `at` seconds in, pauses it there
- * and returns its state and the stage as drawn (PNG at `path`): paused,
+ * and returns its state and the rendered stage. While paused,
  * the views stand still where the last frame put them.
  */
-async function holdTrip(page: Page, at: number, layout: Layout, path: string) {
+async function holdTrip(page: Page, at: number, layout: Layout, path?: string) {
   await page.evaluate(() => window.__kiln?.run.resume());
   await expect
     .poll(() => tripTime(page), { intervals: [20], timeout: 30_000 })
@@ -137,7 +136,7 @@ async function playViews(page: Page, stop: number, seconds: number) {
 }
 
 for (const [stop, realm] of standardRoute().entries())
-  test(`world ${stop + 1} of the route, ${realm}, opens its level on its own painting with no console or page error, a still kept under output/parallax`, async ({
+  test(`world ${stop + 1} of the route, ${realm}, opens its level on its own painting with no console or page error`, async ({
     page,
     context,
     baseURL,
@@ -166,11 +165,13 @@ for (const [stop, realm] of standardRoute().entries())
     const paintings = await allPaintings(layout);
     const name = String(stop + 1).padStart(2, '0') + '-' + realm;
     await seekTick(page, SEEN_TICK, tapsOf(played.inputs));
-    const shot = stillPath(info.project.name, name + '-opening');
+    const shot = stillPath('parallax', info.project.name, name + '-opening');
     const seen = likeliest(await stageGrey(page, layout, shot), paintings);
     await seekTick(page, STILL_TICK, tapsOf(played.inputs));
     const s = await furyState(page);
-    await page.screenshot({ path: stillPath(info.project.name, name) });
+    await page.screenshot({
+      path: stillPath('parallax', info.project.name, name),
+    });
     expect([realmAt(s.route, s.stop).id, seen]).toEqual([realm, realm]);
     expect(trouble.console).toEqual([]);
     expect(trouble.errors).toEqual([]);
@@ -212,13 +213,13 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
     page,
     0.3,
     layout,
-    stillPath(info.project.name, 'trip-near'),
+    stillPath('parallax', info.project.name, 'trip-near'),
   );
   const far = await holdTrip(
     page,
     0.9,
     layout,
-    stillPath(info.project.name, 'trip-far'),
+    stillPath('parallax', info.project.name, 'trip-far'),
   );
   expect([near.state.stop, far.state.stop]).toEqual([0, 0]);
   expect(await trackPrints(page)).toEqual(['farm']);
@@ -242,7 +243,11 @@ test('on the trip out of the first world the far painting slides left by 0.08 of
   let shot: Grey | null = null;
   for (const [name, seconds] of FADE_LOOKS) {
     await playViews(page, 1, seconds);
-    shot = await stageGrey(page, layout, stillPath(info.project.name, name));
+    shot = await stageGrey(
+      page,
+      layout,
+      stillPath('parallax', info.project.name, name),
+    );
     likeness.push(skyLikeness(shot, candy));
   }
   const [early = 0, later = 0, done = 0] = likeness;
@@ -296,7 +301,7 @@ test('after two Suns the painted sky stays bright with cloaked enemies, on impac
   const shot = await stageGrey(
     page,
     layout,
-    stillPath(info.project.name, 'second-dawn'),
+    stillPath('parallax', info.project.name, 'second-dawn'),
   );
   const painted = await framedPainting('/arcade/places/place-25.webp', layout);
   expect(skyDimming(shot, painted, layout)).toBeLessThan(15);
@@ -313,7 +318,7 @@ test('after two Suns the painted sky stays bright with cloaked enemies, on impac
     const hurt = await stageGrey(
       page,
       layout,
-      stillPath(info.project.name, 'last-heart-dawn-' + delay),
+      stillPath('parallax', info.project.name, 'last-heart-dawn-' + delay),
     );
     expect(shadowedSky(shot, hurt, layout)).toBeLessThan(0.33);
   }

@@ -24,6 +24,7 @@ import {
   noteStarts,
   simMoved,
   simTime,
+  stillPath,
   unversioned,
 } from './fury-probes';
 
@@ -356,7 +357,9 @@ test('turning the viewport from landscape to portrait lays the playfield and the
     'sDown',
     'sUp',
   ]);
-  await page.screenshot({ path: test.info().outputPath('portrait.png') });
+  await page.screenshot({
+    path: stillPath('controls', test.info().project.name, 'portrait'),
+  });
 });
 
 /**

@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   type BrowserContext,
@@ -19,13 +19,13 @@ import {
   startRun,
   watch,
 } from './fury-fixtures';
-import { noteRenderers } from './fury-probes';
+import { noteRenderers, stillPath } from './fury-probes';
 
 /**
  * The gore's physics (games/fury/src/view/pony/ragdoll.ts): Rapier stays
  * off the title and loads with the first level; killed attackers tumble as
- * bodies, and the pony dies as a ragdoll that a death gag tears apart. Each
- * is photographed into output/ragdoll/<engine>/ for a person to look at.
+ * bodies, and the pony dies as a ragdoll that a death gag tears apart.
+ * FURY_GALLERY=1 saves the pictures in output/ragdoll/<engine>/.
  */
 
 /**
@@ -153,16 +153,16 @@ async function wasmStarted(page: Page) {
 }
 
 /**
- * Photographs the page into output/ragdoll/<engine>/<name>.png and returns
- * the picture. A held seek waits out the death gag's loads, so the results
+ * A held seek waits out the death gag's loads, so the results
  * card is already up by the time a death is shot; it is left out of the
  * picture, which is of the gore behind it.
  */
 async function shoot(page: Page, info: TestInfo, name: string) {
-  const dir = join('output', 'ragdoll', info.project.name);
-  mkdirSync(dir, { recursive: true });
   const style = '.fury-results { visibility: hidden !important; }';
-  return page.screenshot({ path: join(dir, name + '.png'), style });
+  return page.screenshot({
+    path: stillPath('ragdoll', info.project.name, name),
+    style,
+  });
 }
 
 test('the title never fetches the physics engine, and the first level of a run fetches its WebAssembly once and starts it', async ({

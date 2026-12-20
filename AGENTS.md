@@ -2,13 +2,16 @@
 
 Hoof & Yeet: Hind Legs of Fury, a four-button rhythm brawler on Kiln, the engine workspace in `packages/`. Engine code goes in `packages/<p>/src` (map below). Fury lives in `games/fury` (sim, rigs, views, sound, save and React screens; `games/fury/AGENTS.md`) and runs on `@kiln/host`. The map's `games/<g>/src/legacy` row is a gate scope with nothing left in it: add nothing there. Before editing a package, read its `src/index.ts` TSDoc, its `tests/` and its `AGENTS.md`. Root code imports a package by relative path to its `src/index.ts`, never deeper. Deleted code of the original game is in git at the quarry commit in `tooling/quarry.json`: `git show 2db1d57:<path>`; docs cite it as `quarry:<path>`, and `.claude/skills/port-from-quarry/SKILL.md` says what to port and where.
 
-## Commands
+## Shared checkout, cleanup and commands
 
-- Inner loop: `pnpm verify:diff` (the pre-commit hook), `pnpm test -- <file>`, `pnpm e2e --affected`, `pnpm typecheck`, `pnpm lint`.
+- Work on local `main` in the original checkout. This applies to every subagent. Give each worker separate files to own and coordinate commits. Do not create branches, worktrees, clones or scratch copies of the repository.
+- Check `git status` before editing, staging or cleaning. Preserve other people's changes, local plans, credentials, source assets and running services. Stage only files owned by the task.
+- Keep test data in memory where possible. Reuse one build and preview. Browser checks compare images in memory by default. Set `FURY_GALLERY=1` only when a visual review needs PNGs.
+- Clean up as you go. Each worker removes its own temporary files, captures, traces and obsolete builds after use. Keep concise results and requested deliverables. Before handing back, check disk use, `git status` and `git worktree list`. Never run a blanket clean.
+- Inner loop: `pnpm verify:diff` (the pre-commit hook), `pnpm test -- <file>`, `pnpm e2e --affected`, `pnpm typecheck`, `pnpm lint`. Run TypeScript scripts with `node --import tsx <file>`.
 - Before stopping: `pnpm verify` in the background (under 8 min; every step runs even after a failure), then read `.logs/latest/verify-summary.json` and the failed steps' logs. One full run at a time: a second fails on `.logs/verify.lock`.
 - `pnpm golden` replays Fury's goldens. Browser specs build into `dist-e2e` and serve on a free port in 4300-4399 (`E2E_OUT_DIR`, `E2E_PORT`); run one browser command at a time on this machine. The VRT stills run only in CI's vrt job (`pnpm vrt` there), never locally. Never stop a dev server you did not start (the user's `pnpm dev`).
 - `pnpm gates:list` prints every gate, cap, scope and exemption. Run `pnpm gates:sync` after editing `tooling/gates/manifest.json`. `pnpm kiln new package <name> --purpose "…"` scaffolds a package with its manifest entry. `pnpm bench -- core` counts GC scavenges.
-- TypeScript scripts run as `node --import tsx <file>`.
 - Failures print [AGENT FIX]: do it. Never raise a baseline, loosen lint config, add an exemption, or hand-edit a golden or snapshot.
 
 ## Map

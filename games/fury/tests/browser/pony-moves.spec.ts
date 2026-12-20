@@ -1,5 +1,3 @@
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { type Page, test, type TestInfo } from '@playwright/test';
 import { defaultFurySave } from '../../src/save/save';
 import { coatAt } from '../../src/content/coats';
@@ -24,13 +22,13 @@ import {
   runPlaying,
   startRun,
 } from './fury-fixtures';
-import { layoutOf } from './fury-probes';
+import { layoutOf, stillPath } from './fury-probes';
 
 /**
  * The pony's moves in the game itself: a run is held at its start and
  * sought, in fixed frames, to the tick each move is called for, from taps
- * worked out here with the sim and its bots, and the pony is photographed
- * there into output/pony/<engine>/<move>.png for a person to look at. Each
+ * worked out here with the sim and its bots. FURY_GALLERY=1 keeps the
+ * resulting pictures in output/pony/<engine>/ for review. Each
  * shot first checks that the page's run stands where that move belongs: a
  * stance by what PonyMoves makes of the page's state, an act by its tick,
  * which games/fury/tests/browser/pony-triggers.spec.ts shows the act plays
@@ -114,20 +112,21 @@ async function replayBot(page: Page, run: ReturnType<typeof botRun>) {
   return s;
 }
 
-/** Photographs the pony where the layout puts it into output/pony/<engine>/<name>.png. */
+/** Crop to the pony using the current layout. */
 async function shoot(page: Page, info: TestInfo, name: string) {
   const layout = await layoutOf(page);
   if (layout === null) throw new Error('no level is on screen to photograph');
   const { cx, ground, zoom } = layout;
-  const dir = join('output', 'pony', info.project.name);
-  mkdirSync(dir, { recursive: true });
   const clip = {
     x: Math.max(0, cx - 150 * zoom),
     y: Math.max(0, ground - 215 * zoom),
     width: 300 * zoom,
     height: 240 * zoom,
   };
-  return page.screenshot({ path: join(dir, name + '.png'), clip });
+  return page.screenshot({
+    path: stillPath('pony', info.project.name, name),
+    clip,
+  });
 }
 
 /** Opens the title with `save` over a returning player's, and plays from `button`, held at its start. */

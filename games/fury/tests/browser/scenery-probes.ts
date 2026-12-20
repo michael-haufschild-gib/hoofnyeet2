@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
@@ -11,15 +11,9 @@ import type { Layout } from '../../src/view/stage';
 
 /** Grey levels one pixel's difference counts for at most, in bandShift. */
 const CAP = 24;
-/** Where a still of `name` goes for the engine `project`. */
-export function stillPath(project: string, name: string) {
-  const dir = 'output/parallax/' + project;
-  mkdirSync(dir, { recursive: true });
-  return dir + '/' + name + '.png';
-}
 
-/** The stage as the renderer draws it, PNG bytes kept at `path`, then one grey byte a CSS px. */
-export async function stageGrey(page: Page, layout: Layout, path: string) {
+/** Sample one grey byte per CSS pixel, optionally keeping the rendered PNG. */
+export async function stageGrey(page: Page, layout: Layout, path?: string) {
   const base64 = await page.evaluate(async () => {
     const bytes = await window.__kiln?.capture();
     if (!bytes) throw new Error('window.__kiln is missing');
@@ -29,7 +23,7 @@ export async function stageGrey(page: Page, layout: Layout, path: string) {
     return btoa(text);
   });
   const png = Buffer.from(base64, 'base64');
-  writeFileSync(path, png);
+  if (path) writeFileSync(path, png);
   const { data, info } = await sharp(png)
     .resize(Math.round(layout.width), Math.round(layout.height), {
       fit: 'fill',

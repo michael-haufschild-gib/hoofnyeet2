@@ -1,36 +1,13 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { random } from '../../../../packages/core/src/index';
+import test from 'node:test';
 import { placeEnemy } from '../../src/sim/combat/paths';
-import { createFury } from '../../src/sim/sim';
-import { REACH, STRIKE } from '../../src/sim/tuning';
-import { Pads } from '../../src/view/pads';
+import { KNOCKOUT_TIME, REACH, STEP, STRIKE } from '../../src/sim/tuning';
+import type { Pads } from '../../src/view/pads';
 import { laneDepth } from '../../src/view/players/runway';
 import { fitLayout } from '../../src/view/stage';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { posterLines } from '../support/lettering';
-import { standsLayout } from './stand-fixture';
-import { weaponStage } from '../support/weapon-stage';
-
-async function floor(t: TestContext) {
-  const { art, cast, layout } = await weaponStage(t);
-  const s = createFury({ seed: 11 });
-  s.phase = 'wave';
-  const pads = new Pads(art, random(11));
-  const { marks } = pads;
-  t.after(() => {
-    pads.view.destroy({ children: true, context: true });
-    if (!marks.destroyed) marks.destroy({ children: true, context: true });
-  });
-  const draw = (fit = layout) => {
-    cast.update(s, s.time, 0, fit.span);
-    pads.update(s, fit, cast, 0);
-  };
-  draw();
-  const [left, cue, right, far] = marks.children;
-  if (!left || !cue || !right || !far) throw new Error('Missing floor marks');
-  return { s, pads, marks, left, cue, right, far, layout, draw };
-}
+import { kickFloor, standsLayout } from './stand-fixture';
 
 function paints(mark: Pads['marks']['children'][number]) {
   return mark.context.instructions.flatMap((ink) =>
@@ -41,7 +18,7 @@ function paints(mark: Pads['marks']['children'][number]) {
 }
 
 void test('a closing ring reuses both floor marks and shows gold only when the scuffed hoof can drive again', async (t) => {
-  const { s, marks, left, cue, right, far, draw } = await floor(t);
+  const { s, marks, left, cue, right, far, draw } = await kickFloor(t);
   s.stop = 24;
   const sheep = marchingSheep(s, 0.6, -1);
   draw();
@@ -92,7 +69,7 @@ void test('a closing ring reuses both floor marks and shows gold only when the s
 });
 
 void test('turning a phone refits rampage reach on each side and death retires the whole floor', async (t) => {
-  const { s, marks, left, right, layout, draw } = await floor(t);
+  const { s, marks, left, right, layout, draw } = await kickFloor(t);
   const contexts = marks.children.map((part) => part.context);
   for (const context of contexts) assert.equal(context.batchMode, 'batch');
   const wide = fitLayout({
@@ -131,7 +108,7 @@ function legends(pads: Pads) {
 }
 
 void test('the next tin hat calls WAIT beside its own hoof and restores the gold drive on a clean beat', async (t) => {
-  const { s, pads, draw, left } = await floor(t);
+  const { s, pads, draw, left } = await kickFloor(t);
   s.stop = 27;
   s.time = 0.26;
   const tin = marchingSheep(s, 0.65, -1);
@@ -169,7 +146,7 @@ void test('the next tin hat calls WAIT beside its own hoof and restores the gold
 });
 
 void test('the helmet cue yields to an earlier body, both guns, Rampage, a live special and the boss but still calls out a marked escort', async (t) => {
-  const { s, pads, draw } = await floor(t);
+  const { s, pads, draw } = await kickFloor(t);
   s.stop = 24;
   const tin = marchingSheep(s, 0.75, 1);
   tin.hard = true;
@@ -213,7 +190,7 @@ void test('the helmet cue yields to an earlier body, both guns, Rampage, a live 
 });
 
 void test('a charged drive hides the doomed helmet while a scuffed drive leaves the opposite WAIT in place', async (t) => {
-  const { s, pads, draw } = await floor(t);
+  const { s, pads, draw } = await kickFloor(t);
   s.stop = 24;
   s.pony.scuffedUntil = { [-1]: 0.3 };
   marchingSheep(s, 0, 1);
@@ -243,7 +220,7 @@ void test('a charged drive hides the doomed helmet while a scuffed drive leaves 
 });
 
 void test('a rolling AUTO clears just its own warning until its last pass', async (t) => {
-  const { s, pads, draw } = await floor(t);
+  const { s, pads, draw } = await kickFloor(t);
   s.stop = 24;
   marchingSheep(s, 0, 1);
   for (const side of [-1, 1] as const) {
@@ -267,7 +244,7 @@ void test('a rolling AUTO clears just its own warning until its last pass', asyn
 });
 
 void test('a one-tick warning on both sides keeps HOOF and YEET in place through safe insets and phone turns', async (t) => {
-  const { s, pads, draw } = await floor(t);
+  const { s, pads, draw } = await kickFloor(t);
   s.stop = 29;
   const pair = [marchingSheep(s, 0.75, -1), marchingSheep(s, 0.75, 1)];
   for (const side of [-1, 1] as const) {
@@ -339,7 +316,7 @@ void test('a one-tick warning on both sides keeps HOOF and YEET in place through
 });
 
 void test('an overtime helmet turns WAIT into a two-tap cue and yields the slot to the arrow after one clang', async (t) => {
-  const { s, pads, draw, left } = await floor(t);
+  const { s, pads, draw, left } = await kickFloor(t);
   s.stop = 36;
   const tin = marchingSheep(s, 0.42, -1);
   tin.hard = true;
@@ -356,4 +333,23 @@ void test('an overtime helmet turns WAIT into a two-tap cue and yields the slot 
   assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
   draw();
   assert.deepEqual(legends(pads), [['HOOF'], ['YEET']]);
+});
+
+void test('both lanes yield to the finish clock on the first verdict and return with the next fight', async (t) => {
+  const { s, pads, marks, draw } = await kickFloor(t);
+  s.phase = 'clear';
+  s.since = 4;
+  s.time = s.since + KNOCKOUT_TIME - STEP;
+  draw();
+  assert.deepEqual([pads.view.visible, marks.visible], [true, true]);
+  s.time = s.since + KNOCKOUT_TIME;
+  draw();
+  assert.deepEqual([pads.view.visible, marks.visible], [false, false]);
+  s.phase = 'travel';
+  draw();
+  assert.deepEqual([pads.view.visible, marks.visible], [false, false]);
+  s.phase = 'intro';
+  s.stop++;
+  draw();
+  assert.deepEqual([pads.view.visible, marks.visible], [true, true]);
 });

@@ -249,7 +249,7 @@
   }
 }
 
-@media (min-width: 510px) and (max-height: 520px) {
+@media (min-width: 460px) and (max-height: 520px) {
   .fury-perk-row {
     grid-area: 1/2/4/3;
   }
@@ -278,5 +278,26 @@
 
   .fury-perk > span:last-child {
     padding-bottom: 0.42em;
+  }
+}
+
+@media (max-width: 649px) and (max-height: 760px) {
+  .fury-perk-row {
+    gap: clamp(6px, 1.32vh, 9px);
+  }
+}
+
+@media (max-width: 459px) and (max-height: 530px),
+  (max-width: 540px) and (max-height: 340px) {
+  .fury-perk {
+    --portrait: 3.25rem;
+    line-height: 1.06;
+  }
+  .fury-perk strong {
+    padding-top: 0.14em;
+    font-size: 1rem;
+  }
+  .fury-perk > span:last-child {
+    padding-bottom: 0.32em;
   }
 }

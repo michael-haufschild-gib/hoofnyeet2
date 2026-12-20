@@ -7,7 +7,7 @@ import { specialRunning } from '../sim/combat/special';
 import { LEGS, strikeBeat, weighKick } from '../sim/combat/kick';
 import { oppositionLeft } from '../sim/combat/charge';
 import { autoInSight } from '../sim/combat/supers';
-import { awardWindow, awardAfter } from '../sim/types/lessons';
+import { awardWindow } from '../sim/types/lessons';
 import { rampage } from '../sim/combat/slay';
 import { driveReady } from '../sim/combat/strike';
 import { REACH, STEP, STRIKE } from '../sim/tuning';
@@ -303,7 +303,6 @@ export class Pads {
   private readonly special: SpecialPad;
   private readonly lane = new Incoming();
   private stop = -1;
-  private award = 0;
 
   constructor(art: FuryArt, roll: () => number) {
     this.legs = {
@@ -356,8 +355,7 @@ export class Pads {
     dt: number,
     taps?: readonly Json[],
   ) {
-    if (s.stop !== this.stop) this.award = awardAfter(s);
-    this.view.visible = s.phase !== 'dead' && !(this.award && awardWindow(s));
+    this.view.visible = s.phase !== 'dead' && !awardWindow(s);
     this.marks.visible = this.view.visible;
     if (!this.view.visible) return;
     const reach = REACH * s.mods.reach * (rampage(s) ? 1.5 : 1);

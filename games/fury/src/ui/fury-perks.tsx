@@ -2,6 +2,9 @@ import type { Host, Run } from '../../../../packages/host/src/index';
 import { useCommand } from '../../../../packages/react/src/index';
 import { FURY_DEBUG, type FuryTypes, type FuryUi } from '../game';
 import { HeldFrames } from '../debug';
+import { furyClock } from '../sim/clock';
+import type { FuryClock } from '../sim/types/career';
+import { FurySplits } from './fury-stats';
 import { rankVerdict } from '../content/quips';
 import { useTouchLabels } from './keyboard/context';
 import { usePrizeKeys } from './keyboard/prizes';
@@ -31,9 +34,11 @@ import './cameos/curtain.css';
 import './paper/wallet.css';
 import './paper/prizes.css';
 import './paper/tickets.css';
+import './paper/splits.css';
 
 interface PerksProps {
   award?: ReactNode;
+  clock: FuryClock;
   offer: ReturnType<typeof perkDef>[];
   held: readonly PerkId[];
   nextStop: number;
@@ -183,7 +188,10 @@ function RewardHeader({
   const touch = useTouchLabels();
   return (
     <header>
-      <Rosette rank={rank} />
+      <div className="fury-finish">
+        <Rosette rank={rank} />
+        <FurySplits clock={props.clock} />
+      </div>
       {props.award ?? <h2>Loot the corpse</h2>}
       <p id="fury-pick">
         {hire ? (
@@ -318,6 +326,7 @@ export function OfferPerks({
   return (
     <FuryPerks
       award={award}
+      clock={furyClock(state)}
       offer={offer.map(perkDef)}
       held={state.perks}
       nextStop={state.stop + 1}

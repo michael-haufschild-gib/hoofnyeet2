@@ -32,6 +32,8 @@ import {
   type LoadingTicket,
   loadingTicket,
 } from './paper/loading';
+import { furyClock } from '../sim/clock';
+import { FurySplits } from './fury-stats';
 import { OfferPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
 import { TitleGlyph } from './fury-title-art';
@@ -245,20 +247,23 @@ function SaveMoved({
   );
 }
 
-function PauseKey({ match, state }: { match: FuryMatch; state: FuryState }) {
+function ArenaHud({ match, ui }: { match: FuryMatch; ui: FuryUi }) {
   const { run, kit } = match;
   return (
-    <MenuButton
-      className="fury-pause"
-      onClick={() => run.pause()}
-      aria-label="Pause"
-    >
-      {LOCAL_POWER && powerAvailable(state.stop) ? (
-        <PowerBadge kit={kit} />
-      ) : (
-        <TitleGlyph name="pause" />
-      )}
-    </MenuButton>
+    <>
+      <MenuButton
+        className="fury-pause"
+        onClick={() => run.pause()}
+        aria-label="Pause"
+      >
+        {LOCAL_POWER && powerAvailable(ui.state.stop) ? (
+          <PowerBadge kit={kit} />
+        ) : (
+          <TitleGlyph name="pause" />
+        )}
+      </MenuButton>
+      {ui.verdict && <FurySplits clock={furyClock(ui.state)} />}
+    </>
   );
 }
 
@@ -317,7 +322,7 @@ function RunScreens(
   if (ui.phase === 'dead') return null;
   return (
     <>
-      <PauseKey match={props.match} state={state} />
+      <ArenaHud match={props.match} ui={ui} />
       {ticket}
     </>
   );

@@ -1,3 +1,6 @@
+import type { FuryClock } from '../sim/types/career';
+import { STEP } from '../sim/tuning';
+
 /** One labelled figure on a record sheet. */
 export interface FuryStat {
   label: string;
@@ -18,6 +21,39 @@ export function FuryStats({ stats }: { stats: FuryStat[] }) {
           <dd>{shown(stat.value)}</dd>
         </div>
       ))}
+    </dl>
+  );
+}
+
+const tickRate = Math.round(1 / STEP);
+
+function pair(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+/** Keep every simulation tick distinct, even on runs past midnight. */
+export function finishTime(ticks: number) {
+  const whole = Math.floor(ticks / tickRate);
+  const ms = Math.round(((ticks % tickRate) * 1000) / tickRate);
+  const fraction = String(ms).padStart(3, '0');
+  const minutes = Math.floor(whole / 60);
+  const hours = Math.floor(minutes / 60);
+  const lead = hours ? hours + ':' + pair(minutes % 60) : String(minutes);
+  return lead + ':' + pair(whole % 60) + '.' + fraction;
+}
+
+/** The same two readings travel with the judges after the perk shop sells out. */
+export function FurySplits({ clock }: { clock: FuryClock }) {
+  return (
+    <dl className="fury-splits" aria-label="Finish times">
+      <div>
+        <dt>Level</dt>
+        <dd>{finishTime(clock.levelTicks)}</dd>
+      </div>
+      <div>
+        <dt>{clock.partial ? 'Run since update' : 'Run'}</dt>
+        <dd>{finishTime(clock.runTicks)}</dd>
+      </div>
     </dl>
   );
 }

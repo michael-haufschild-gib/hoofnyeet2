@@ -89,27 +89,40 @@ export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
   return { row, s, play, board, out, until, stage, art, heard, cast, crowd };
 }
 
+/** A real pair of pads, the hidden floor marks and their live arena draw. */
+export async function kickFloor(t: TestContext) {
+  const { actors, art, cast, layout } = await weaponStage(t);
+  const s = createFury({ seed: 11 });
+  s.phase = 'wave';
+  const pads = new Pads(art, random(11));
+  const { marks } = pads;
+  t.after(() => {
+    pads.view.destroy({ children: true, context: true });
+    if (!marks.destroyed) marks.destroy({ children: true, context: true });
+  });
+  const draw = (fit = layout) => {
+    cast.update(s, s.time, 0, fit.span);
+    pads.update(s, fit, cast, 0);
+  };
+  draw();
+  const [left, cue, right, far] = marks.children;
+  if (!left || !cue || !right || !far) throw new Error('Missing floor marks');
+  return { actors, cast, s, pads, marks, left, cue, right, far, layout, draw };
+}
+
 /** Matching tin stacks, their live labels and contact poses through rotation. */
 export async function pairedStacks(t: TestContext, level = 31, riders = 4) {
-  const { actors, art, cast } = await weaponStage(t);
-  const s = createFury({ seed: 11 });
+  const { actors, cast, s, pads, draw: paint } = await kickFloor(t);
   s.stop = level - 1;
-  s.phase = 'wave';
   const a = marchingSheep(s, 0.42, -1);
   const b = marchingSheep(s, 0.42, 1);
   for (const e of [a, b]) {
     e.hard = true;
     e.riders = riders;
   }
-  const pads = new Pads(art, random(11));
-  t.after(() => {
-    pads.view.destroy({ children: true, context: true });
-    pads.marks.destroy({ children: true, context: true });
-  });
   function draw(w = 320, h = 568) {
     const fit = standsLayout(w, h);
-    cast.update(s, s.time, 0, fit.span);
-    pads.update(s, fit, cast, 0);
+    paint(fit);
     return pads.view.children.slice(0, 2).map((pad, i) => {
       const lines = posterLines(pad.children.at(-1)?.children ?? []);
       const first = lines[0];

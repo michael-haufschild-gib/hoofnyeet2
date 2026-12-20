@@ -1,0 +1,223 @@
+import { expect, test, type Page } from '@playwright/test';
+import { decodeSave } from '../../../../../packages/core/src/index';
+import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
+import { createFury } from '../../../src/sim/sim';
+import { KNOCKOUT_TIME, STEP } from '../../../src/sim/tuning';
+import { finishTime } from '../../../src/ui/fury-stats';
+import { perfectBot, recordFury } from '../../support/fury-bot';
+import {
+  continueSaved,
+  furyState,
+  prepare,
+  runPlaying,
+  seekTick,
+  startRun,
+  storedFury,
+  tapsIn,
+  thumbViewports,
+} from '../fury-fixtures';
+
+const seed = 11;
+const firstJudgement = Math.ceil(KNOCKOUT_TIME / STEP);
+
+async function readings(page: Page, level: number, run: number) {
+  const pair = page.locator('dl.fury-splits');
+  await expect(pair).toHaveCount(1);
+  await expect(pair.locator('dt')).toHaveText(['Level', 'Run']);
+  await expect(pair.locator('dd')).toHaveText([
+    finishTime(level),
+    finishTime(run),
+  ]);
+}
+
+async function loseOpener(page: Page) {
+  await prepare(page.context(), {
+    boot: { hold: true, seed },
+    save: { tutorialDone: true },
+  });
+  await page.goto('/');
+  await startRun(page);
+  return retry(page);
+}
+
+async function retry(page: Page) {
+  await seekTick(page, 5000);
+  const dead = await furyState(page);
+  expect(dead.phase).toBe('dead');
+  await page.getByRole('button', { name: /^Again/ }).click();
+  await runPlaying(page);
+  return dead;
+}
+
+test('two deaths and two countdowns count on the first perk screen while picking and pause add no time', async ({
+  page,
+}) => {
+  const first = await loseOpener(page);
+  const second = await retry(page);
+  const paid = first.step + second.step;
+  const attempt = recordFury(
+    { seed, resume: second.checkpoint, retry: 'death' },
+    perfectBot,
+    (s) => s.phase === 'clear',
+  );
+  const at = attempt.end;
+  await seekTick(page, 198);
+  expect((await furyState(page)).goTick).toBe(504);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to the violence' }).click();
+  await runPlaying(page);
+  await seekTick(page, at, tapsIn(attempt));
+  expect((await furyState(page)).phase).toBe('clear');
+  await expect(page.locator('.fury-splits')).toHaveCount(0);
+  await seekTick(page, at + firstJudgement + 1);
+  const finish = at + paid;
+  await readings(page, finish, finish);
+  await seekTick(page, at + 5400);
+  await expect(page.locator('.fury-perks')).toBeFocused();
+  await readings(page, finish, finish);
+  await page.keyboard.press('Enter');
+  await runPlaying(page);
+  await readings(page, finish, finish);
+  const text = await storedFury(page);
+  expect(decodeSave(FURY_SAVE, () => text).value.run?.clock).toEqual({
+    levelTicks: 0,
+    runTicks: finish,
+    partial: false,
+  });
+  await seekTick(page, (await furyState(page)).step + 260);
+  await expect(page.locator('.fury-splits')).toHaveCount(0);
+});
+
+test('a prior hour of play and two lost attempts reach the four-choice ticket in either phone orientation', async ({
+  page,
+  context,
+}) => {
+  const run = createFury({ seed, perks: ['discount'] }).checkpoint;
+  run.stop = 18;
+  run.tries = 2;
+  run.tally.deaths = 2;
+  run.tally.coins = 135;
+  run.clock = { runTicks: 473992, levelTicks: 6443, partial: false };
+  const plan = recordFury(
+    { seed, resume: run },
+    perfectBot,
+    (s) => s.phase === 'clear',
+  );
+  await prepare(context, { boot: { hold: true, seed } });
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    24,
+  );
+  await seekTick(page, plan.end + firstJudgement + 4, tapsIn(plan));
+  const level = plan.end + 6443;
+  const total = plan.end + 473992;
+  await readings(page, level, total);
+  const ticket = page.locator('.fury-unlock');
+  const times = page.locator('.fury-splits dd');
+  const stops = [
+    ...thumbViewports,
+    { width: 320, height: 480 },
+    { width: 480, height: 320 },
+    { width: 540, height: 720 },
+    { width: 861, height: 605 },
+    { width: 900, height: 820 },
+    { width: 1024, height: 768 },
+  ];
+  for (const size of stops) {
+    await page.setViewportSize(size);
+    await expect(ticket).toBeInViewport({ ratio: 1 });
+    const tab = await ticket.boundingBox();
+    if (!tab) throw new Error('Missing POWER ticket');
+    for (const line of await times.all()) {
+      await expect(line).toBeInViewport({ ratio: 1 });
+      const box = await line.boundingBox();
+      if (!box) throw new Error('Missing clock');
+      const overlap =
+        Math.min(box.x + box.width, tab.x + tab.width) - Math.max(box.x, tab.x);
+      if (overlap > 0) expect(box.y).toBeGreaterThanOrEqual(tab.y + tab.height);
+    }
+  }
+  await seekTick(page, plan.end + 800);
+  await readings(page, level, total);
+  const perks = page.locator('.fury-perk');
+  await expect(perks).toHaveCount(4);
+  for (const size of stops) {
+    await page.setViewportSize(size);
+    for (const control of await page
+      .locator('.fury-perks button, .fury-splits dd, #fury-wallet')
+      .all())
+      await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fury-reroll')).toContainText('20');
+  await readings(page, level, total);
+});
+
+test('restarting an active Daily pays that attempt and its next split without moving the campaign', async ({
+  page,
+  context,
+}) => {
+  const run = createFury({ seed }).checkpoint;
+  run.stop = 6;
+  await prepare(context, {
+    save: { tutorialDone: true, run },
+    boot: { hold: true, seed },
+  });
+  await page.goto('/');
+  await startRun(page, 'Daily massacre');
+  const stored = await storedFury(page);
+  const before = decodeSave(FURY_SAVE, () => stored).value.run;
+  expect(before?.stop).toBe(6);
+  await seekTick(page, 241);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Start this level over' }).click();
+  await runPlaying(page);
+  const plan = recordFury({ seed }, perfectBot, (s) => s.phase === 'clear');
+  await seekTick(page, plan.end + 690, tapsIn(plan));
+  await readings(page, plan.end + 241, plan.end + 241);
+  await page.keyboard.press('Enter');
+  await runPlaying(page);
+  const text = await storedFury(page);
+  expect(decodeSave(FURY_SAVE, () => text).value.run).toEqual(before);
+});
+
+test('reload during Again and a live restart keep every paid tick on a finished level', async ({
+  page,
+}) => {
+  const first = await loseOpener(page);
+  await seekTick(page, 240);
+  await page.reload();
+  await startRun(page, 'Keep kicking');
+  const leg = first.step + 240;
+  const resumed = await furyState(page);
+  expect(resumed.checkpoint.clock).toEqual({
+    runTicks: leg,
+    levelTicks: leg,
+    partial: false,
+  });
+  await seekTick(page, 292);
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  await pause.click();
+  await page.getByRole('button', { name: 'Start this level over' }).click();
+  await runPlaying(page);
+  await seekTick(page, 211);
+  await pause.click();
+  await page.getByRole('button', { name: 'Flee to the title' }).click();
+  await startRun(page, 'Keep kicking');
+  const prior = leg + 292 + 211;
+  const { checkpoint } = await furyState(page);
+  expect(checkpoint.clock).toEqual({
+    runTicks: prior,
+    levelTicks: prior,
+    partial: false,
+  });
+  const clear = recordFury(
+    { seed, resume: checkpoint },
+    perfectBot,
+    (s) => s.phase === 'clear',
+  );
+  await seekTick(page, clear.end + 692, tapsIn(clear));
+  await readings(page, prior + clear.end, prior + clear.end);
+});

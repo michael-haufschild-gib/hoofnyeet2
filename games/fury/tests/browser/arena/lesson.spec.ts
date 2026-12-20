@@ -2,6 +2,8 @@ import { sampleFramePad as sample, keepKickingWithPad } from './controller';
 import { expect, test, type Page } from '@playwright/test';
 import { defaultFurySave } from '../../../src/save/save';
 import { createFury } from '../../../src/sim/sim';
+import { STEP } from '../../../src/sim/tuning';
+import { finishTime } from '../../../src/ui/fury-stats';
 import { GADGETS, PERK_IDS } from '../../../src/sim/types/perk-ids';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
@@ -125,10 +127,15 @@ test('a sold-out shop still teaches page fifty after the knockout and clears the
   await expect(ticket).toHaveCount(0);
   await seekTick(page, plan.end - 135);
   await expect(ticket).toBeVisible();
+  const board = page.locator('.fury-splits');
+  const reading = finishTime(Math.round((await furyState(page)).since / STEP));
+  await expect(board.locator('dt')).toHaveText(['Level', 'Run since update']);
+  await expect(board.locator('dd')).toHaveText([reading, reading]);
   await seekTick(page, plan.end);
   await runPlaying(page);
   await seekTick(page, plan.end + 80);
   expect((await furyState(page)).phase).toBe('travel');
+  await expect(board.locator('dd')).toHaveText([reading, reading]);
   await ticket.click();
   const sheet = page.getByRole('dialog', { name: 'Factory Reset' });
   await expect(sheet.getByRole('listitem')).toHaveCount(13);
@@ -145,6 +152,7 @@ test('a sold-out shop still teaches page fifty after the knockout and clears the
   await expect(ticket).toBeFocused();
   await seekTick(page, plan.end + 260);
   await expect(ticket).toHaveCount(0);
+  await expect(board).toHaveCount(0);
   expect((await furyState(page)).stop).toBe(196);
 });
 

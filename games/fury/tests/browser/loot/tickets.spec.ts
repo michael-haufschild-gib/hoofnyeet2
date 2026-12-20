@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { createFury } from '../../../src/sim/sim';
+import { mountStandardPad, sampleFramePad } from '../arena/controller';
 import { fourTickets, lastBribe, prizeBooth } from './booth';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
@@ -78,6 +79,46 @@ test('two thumbs on one tray pay for one bribe and cannot pick a card that has n
   const banked = await furyState(page);
   expect(banked.phase).toBe('travel');
   expect(banked.perks).toEqual([twice.offer[0]]);
+});
+
+test('the next draw after a pad bribe needs a fresh tap even if a thumb was already down', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await mountStandardPad(page);
+  const { bribe, coins } = await prizeBooth(page, fourTickets());
+  await sampleFramePad(page);
+  const client =
+    browserName === 'chromium' ? await context.newCDPSession(page) : null;
+  if (client) {
+    const rect = await bribe.boundingBox();
+    if (!rect) throw new Error('Missing bribe');
+    const finger = {
+      x: rect.x + rect.width / 2,
+      y: rect.y + rect.height / 2,
+      id: 1,
+    };
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [finger],
+    });
+  }
+  await bribe.focus();
+  await sampleFramePad(page, 0);
+  await expect(bribe).toContainText('20');
+  await sampleFramePad(page);
+  if (client) {
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await client.detach();
+    await sampleFramePad(page);
+  }
+  expect((await furyState(page)).tally.coins).toBe(coins - 10);
+  await bribe.tap();
+  expect((await furyState(page)).tally.coins).toBe(coins - 30);
 });
 
 test('the last bribe advertises one new prize and the corpse cannot charge a second time', async ({

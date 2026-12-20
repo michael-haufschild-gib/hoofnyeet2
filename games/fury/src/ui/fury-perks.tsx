@@ -7,14 +7,13 @@ import type { FuryClock } from '../sim/types/career';
 import { FurySplits } from './fury-stats';
 import { rankVerdict } from '../content/quips';
 import { useTouchLabels } from './keyboard/context';
-import { usePrizeKeys } from './keyboard/prizes';
-import { MenuButton } from './paper/button';
 import {
-  type ReactNode,
-  type MouseEvent,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+  type PrizeActions,
+  usePrizeKeys,
+  useTrayChoice,
+} from './keyboard/prizes';
+import { MenuButton } from './paper/button';
+import { type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import { perkDef, perkName } from '../sim/gear/perks';
 import { nextBribe } from '../sim/gear/loot';
 import { gadgetPeriod } from '../sim/gear/gadgets';
@@ -36,13 +35,12 @@ import './paper/prizes.css';
 import './paper/tickets.css';
 import './paper/splits.css';
 
-interface PerksProps {
+interface PerksProps extends PrizeActions {
   award?: ReactNode;
   clock: FuryClock;
   offer: ReturnType<typeof perkDef>[];
   held: readonly PerkId[];
   nextStop: number;
-  onPick: (index: number) => void;
   /** What the judges made of the level, if they saw it. */
   rank: { level: number; grade: Rank; verdict: string } | null;
   /** Lines the level added to the rap sheet. */
@@ -50,8 +48,6 @@ interface PerksProps {
   /** Coins the run holds, and what another draw costs. */
   coins: number;
   bribe: ReturnType<typeof nextBribe>;
-  rerolls: number;
-  onReroll: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 const UPGRADE: Record<GadgetId, readonly [string, string]> = {
@@ -136,15 +132,26 @@ function Bribe({
   rerolls,
   onReroll,
 }: Pick<PerksProps, 'coins' | 'bribe' | 'rerolls' | 'onReroll'>) {
+  // A release on the old price must not buy the next. Keep keyboard focus across the swap.
+  const focused = useRef(false);
+  const price = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    if (focused.current) button.focus({ preventScroll: true });
+    return () => {
+      focused.current = button.matches(':focus');
+    };
+  }, []);
   return (
     <div className="fury-bribe">
       <MenuButton
+        key={rerolls}
+        ref={price}
         className="fury-reroll"
         onClick={onReroll}
         disabled={bribeClosed(bribe, coins)}
         aria-describedby="fury-wallet"
       >
-        <i key={rerolls} aria-hidden="true" data-paid={rerolls > 0} />
+        <i aria-hidden="true" data-paid={rerolls > 0} />
         <span>
           {bribe ? 'Bribe the corpse' : 'Picked clean'}
           <small>{bribeLabel(bribe, coins)}</small>
@@ -161,20 +168,6 @@ function Bribe({
       </output>
     </div>
   );
-}
-
-/** Commands land next tick. Two thumbs can still be touching the old row. */
-function useTrayChoice({ onPick, onReroll, rerolls }: PerksProps) {
-  const spent = useRef(-1);
-  return (event: MouseEvent<HTMLButtonElement>, slot?: number) => {
-    if (spent.current === rerolls) {
-      event.preventDefault();
-      return;
-    }
-    spent.current = rerolls;
-    if (slot === undefined) onReroll(event);
-    else onPick(slot);
-  };
 }
 
 function RewardHeader({
@@ -233,13 +226,15 @@ export function FuryPerks(props: PerksProps) {
   const free = hire ? perkName(hire, perkLevel(arrival, hire)) : undefined;
   const sheet = usePromotionSheet(arrival.some(isGadget));
   const opening = rank?.level === 1 && props.rerolls === 0;
-  const choose = useTrayChoice(props);
+  const { choose, touch, cancel } = useTrayChoice(props);
   const { keyDown, shortcut } = usePrizeKeys();
   const counter = useTrayFocus(bribeClosed(props.bribe, props.coins));
   return (
     <section
       ref={counter}
       onKeyDownCapture={keyDown}
+      onPointerDownCapture={touch}
+      onPointerCancelCapture={cancel}
       tabIndex={-1}
       data-kiln-arrows=""
       className="fury-veil fury-perks"

@@ -1,4 +1,10 @@
-import { useMemo, type KeyboardEvent } from 'react';
+import {
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 import { keyboardActions, steerFuryMenu } from '../../input';
 import { useKeyLayout, useTouchLabels } from './context';
 
@@ -57,4 +63,37 @@ export function usePrizeKeys() {
     if (!reserved(event) && !bound[event.code]) takeCard(event, digit);
   }
   return { keyDown, shortcut };
+}
+
+/** One offer, its current price revision and the two ways to settle it. */
+export interface PrizeActions {
+  rerolls: number;
+  onPick: (index: number) => void;
+  onReroll: (event: MouseEvent<HTMLButtonElement>) => void;
+}
+
+/** Commands land next tick. Two thumbs can still be touching the old row. */
+export function useTrayChoice({ onPick, onReroll, rerolls }: PrizeActions) {
+  const spent = useRef(-1);
+  // Touch may synthesize a click on the replacement button after the old one disappears.
+  const contact = useRef(-1);
+  function touch(event: PointerEvent) {
+    if (event.isPrimary) contact.current = rerolls;
+  }
+  function cancel() {
+    contact.current = -1;
+  }
+  function choose(event: MouseEvent<HTMLButtonElement>, slot?: number) {
+    if (
+      spent.current === rerolls ||
+      (event.detail > 0 && contact.current !== rerolls)
+    ) {
+      event.preventDefault();
+      return;
+    }
+    spent.current = rerolls;
+    if (slot === undefined) onReroll(event);
+    else onPick(slot);
+  }
+  return { choose, touch, cancel };
 }

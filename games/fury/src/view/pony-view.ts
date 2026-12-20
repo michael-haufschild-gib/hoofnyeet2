@@ -130,8 +130,6 @@ export class PonyView {
   private readonly flight: Flight;
   private readonly flies = new Flies();
   private readonly pictures: PonyArt;
-  /** 0..1: how far the pony has eased into its rampage swagger. */
-  private swagger = 0;
   private flare = 0;
   private act: { kind: Flourish; startTick: number; span: number } | null =
     null;
@@ -265,7 +263,7 @@ export class PonyView {
 
   /** Only distance above the track lightens the shadow. Swagger grows the contact patch with the pony. */
   private ground() {
-    const big = 1 + this.swagger * SWAGGER_GROWTH;
+    const big = 1 + this.flight.swagger * SWAGGER_GROWTH;
     const lift = Math.min(
       1,
       Math.max(0, (PONY_BODY_Y * big - this.bodyY) / 88),
@@ -287,10 +285,8 @@ export class PonyView {
     this.feet[1].dress();
   }
 
-  /** Eases the swagger in and out with the rampage, lets a burst die down and the coat soak up the level's blood. */
+  /** Lets a burst die down and the coat soak up the level's blood. */
   private heat(s: FuryState, dt: number) {
-    const raging = rampage(s) ? 1 : 0;
-    this.swagger += (raging - this.swagger) * Math.min(1, dt * 5);
     this.flare = Math.max(0, this.flare - dt * 2.4);
     const kills = s.tally.kills - s.checkpoint.tally.kills;
     const soak = Math.min(1, kills / 50);
@@ -312,7 +308,7 @@ export class PonyView {
       hitAt: this.hitAt,
       hitSide: this.localHit(),
       rampage: !expressive && rampage(s),
-      swagger: this.swagger + pop / SWAGGER_GROWTH,
+      swagger: this.flight.swagger + pop / SWAGGER_GROWTH,
       cool: !expressive && this.cool,
       lastHeart: !expressive && s.pony.maxHearts > 1 && s.pony.hearts === 1,
     };
@@ -389,9 +385,10 @@ export class PonyView {
 
   /** A cool edge shows protection, including the brief cover against bosses during rampage. */
   private glow(s: FuryState, time: number, zoom: number) {
-    const heat = Math.max(s.meter.rage, s.tape.length / 10);
+    const lift = 1 - this.flight.salute;
+    const heat = Math.max(s.meter.rage, s.tape.length / 10) * lift;
     const mercy = s.pony.invuln - time;
-    this.view.update(time, heat, this.swagger, this.flare, zoom, mercy);
+    this.view.update(time, heat, this.flight.swagger, this.flare, zoom, mercy);
   }
 
   /** The move events (PonyCue names) the last update's ticks raised, in order; none once the pony is gone. */
@@ -416,7 +413,7 @@ export class PonyView {
     this.moves.update(s, this.hitAt, this.localHit());
     this.repaint(s.stop);
     this.heat(s, dt);
-    this.flight.update(time, dt, this.swagger, s.phase === 'travel');
+    this.flight.update(time, dt, s);
     const kick = kickStrength(time, this.place(s, time, jig));
     this.ground();
     this.outfit.pose(s, this.pose, time, kick);

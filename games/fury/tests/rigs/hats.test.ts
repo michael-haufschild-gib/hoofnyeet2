@@ -212,7 +212,8 @@ void test('ten hats fold behind the ears for the Boot and rise smoothly through 
   );
 });
 
-void test('the Shellac Falls crown bows clear of the real flag during the grade and recovers before the next trip', (t) => {
+function flagGap(t: TestContext, raging: boolean) {
+  const gaps: number[] = [];
   letteringCanvas(t);
   const art = new FuryArt();
   const works = new ClimateWorks(art);
@@ -229,6 +230,11 @@ void test('the Shellac Falls crown bows clear of the real flag during the grade 
   for (const count of [5, MAX_HATS]) {
     const { state, next, pony, hats, pile } = dressed(t);
     field.addChild(pony.view);
+    const wings = [
+      pony.view.getChildByLabel('pony:back', true)?.children[0],
+      pony.view.getChildByLabel('pony:front', true)?.children[1],
+    ];
+    if (raging) state.meter.until = state.time + 6;
     state.stop = 25;
     state.checkpoint.tally.style = state.tally.style = 3 * count;
     state.phase = 'clear';
@@ -248,18 +254,29 @@ void test('the Shellac Falls crown bows clear of the real flag during the grade 
           flag.toGlobal({ x: 0, y: 24 }).y,
           flag.toGlobal({ x: 281, y: 24 }).y,
         );
-        for (const hat of hats)
-          assert.ok(
-            hat.getBounds().minY > bottom,
-            w + 'px / ' + count + ' hats / tick ' + tick,
-          );
+        for (const wing of wings) {
+          if (!wing) assert.fail('Missing wing');
+          assert.equal(wing.visible, raging);
+          if (raging) gaps.push(wing.getBounds().top - bottom);
+        }
+        for (const hat of hats) gaps.push(hat.getBounds().minY - bottom);
       }
     }
     next(72);
+    for (const wing of wings) assert.ok(wing && wing.rotation > 0);
     assert.equal(pile.scale.y, 1);
     assert.ok(Math.abs((hats.at(-1)?.y ?? 0) + 15 * (count - 1)) < 1);
     field.removeChild(pony.view);
   }
+  return Math.min(...gaps);
+}
+
+void test('the Shellac Falls crown bows clear of the real flag during the grade and recovers before the next trip', (t) => {
+  assert.ok(flagGap(t, false) >= 1);
+});
+
+void test('the Shellac Falls crown and both wings bow below the flag during Rampage and rise before the trip', (t) => {
+  assert.ok(flagGap(t, true) >= 1);
 });
 
 void test('a visiting Sun at Shellac Falls keeps the early award bow while a reordered Climate Change still salutes the flag', (t) => {

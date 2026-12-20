@@ -170,10 +170,7 @@ export class HatTower {
   update(s: FuryState, time: number, dt: number, kick: number) {
     if (!this.worn.length) return;
     this.sheen.uniforms.uTime = time;
-    const salute =
-      s.phase === 'clear' &&
-      venueAt(s.route, s.stop).level === CLIMATE.level &&
-      !sunStop(s.route, s.stop);
+    const salute = bowsForMill(s);
     const bow = timeUnderCrown(s, salute);
     const reach = Math.max(
       (this.worn.length - 1) / (MAX_HATS - 1),
@@ -263,4 +260,17 @@ function drop(hat: Worn, dt: number) {
   const squash = fall > 0 ? 0 : Math.sin(settle * Math.PI) * 0.25;
   hat.sprite.scale.set(hat.scale * (1 + squash), hat.scale * (1 - squash));
   return fall * fall * 420;
+}
+
+function bowsForMill(s: FuryState) {
+  return (
+    s.phase === 'clear' &&
+    venueAt(s.route, s.stop).level === CLIMATE.level &&
+    !sunStop(s.route, s.stop)
+  );
+}
+
+/** A Rampage at the verdict folds its wings for the same bow as the tallest crown. */
+export function millSalute(s: FuryState) {
+  return bowsForMill(s) ? timeUnderCrown(s, true) : 0;
 }

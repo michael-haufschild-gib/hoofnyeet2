@@ -312,6 +312,11 @@
           "value": 62,
           "wp": "Fury G257 · Shorten safe gaps on clean finishes",
           "reason": "Bring the next group forward on earned clean finishes and paid power moves. Keep every live opponent, juggle and telegraph, and preserve a safe gap on both sides. Leave the first three lessons unchanged."
+        },
+        {
+          "value": 63,
+          "wp": "Fury G269 · armored replies",
+          "reason": "Give each braced helmet one clang per approach after a missed kick from level 25. Keep the answering lane open through recovery, with the shove set by the load and speed of the stack. Again restores the longer reply."
         }
       ],
       "viewRules": [

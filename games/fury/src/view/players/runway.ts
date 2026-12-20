@@ -1,5 +1,5 @@
 import { ease } from '../../../../../packages/core/src/index';
-import { tinGuard, type KickPreview } from '../../sim/combat/carry';
+import { braceHits, tinGuard, type KickPreview } from '../../sim/combat/carry';
 import { chargedDrive, drivePosition } from '../../sim/combat/missiles';
 import { strikeBeat, weighKick } from '../../sim/combat/kick';
 import { venueAt } from '../../sim/content/venues';
@@ -43,20 +43,25 @@ function driveAhead(s: FuryState, next: Enemy) {
   return false;
 }
 
+function tinCount(s: FuryState, target: Enemy, press: KickPreview) {
+  if (tinGuard(s, target, press) !== 'braced') return '';
+  return braceHits(s, target) === 3 ? '×3' : '×2';
+}
+
 /** A kickable body wins over any forecast. Drives clear hats before those warnings could be read. */
-export function waitForTin(
+export function tinWarning(
   s: FuryState,
   press: KickPreview,
   target?: Enemy,
   next?: Enemy,
 ) {
-  if (s.meter.armed) return false;
-  if (target) return tinGuard(s, target, press) === 'braced';
-  if (!next || !tinGuard(s, next, press)) return false;
+  if (s.meter.armed) return '';
+  if (target) return tinCount(s, target, press);
+  if (!next || !tinGuard(s, next, press)) return '';
   const sweep = s.meter.sweep;
   if (s.time < sweep.until && (!sweep.side || next.side === sweep.side))
-    return false;
-  return !driveAhead(s, next);
+    return '';
+  return driveAhead(s, next) ? '' : 'WAIT';
 }
 
 /** The cue and the actual blow stay on the same rail, even under a full camera punch. */

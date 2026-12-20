@@ -273,6 +273,7 @@ export class CastView {
       helmeted.add(e.uid);
       m.seat(e, this.layer, cap);
       tins.hold(e.uid, cap, e.shove ? shoveDone(e.shove, this.impactTime) : 1);
+      tins.mark(s, e);
     }
     const boss = m.player;
     if (!(boss instanceof Headliner)) return;

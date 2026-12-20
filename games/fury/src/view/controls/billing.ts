@@ -1,5 +1,6 @@
 import { CLIMATE, climateRole } from '../../content/climate';
 import { venueAt } from '../../sim/content/venues';
+import { HEAVY_FROM } from '../../sim/tuning';
 import { TIN_GUARD_FROM } from '../../sim/combat/carry';
 import { RIDERS_FROM } from '../../sim/chart/riders';
 import type { BossActor } from '../../sim/content/bosses';
@@ -88,6 +89,13 @@ const LESSONS: Readonly<Partial<Record<number, Card>>> = {
   },
   13: TIN_NOTICE,
   14: TIN_NOTICE,
+  [HEAVY_FROM]: {
+    lesson: '×3? TAP THAT SIDE 3 TIMES!',
+    title: 'STACKED TIN!',
+    sub: '×3? TAP THAT SIDE 3 TIMES!',
+    color: TIN_NOTICE.color,
+    span: 2.2,
+  },
   [TIN_GUARD_FROM]: {
     lesson: '×2? KICK TWICE!',
     title: 'TIN HATS!',
@@ -98,7 +106,8 @@ const LESSONS: Readonly<Partial<Record<number, Card>>> = {
 };
 
 function announceWave(show: BillStage, s: FuryState, ev: Opening) {
-  const lesson = ev.wave === 0 ? LESSONS[s.stop] : undefined;
+  const retry = s.stop === HEAVY_FROM && s.checkpoint.tries > 0;
+  const lesson = ev.wave === 0 && !retry ? LESSONS[s.stop] : undefined;
   if (lesson) return show.banner.show(lesson);
   const hire = ev.wave === 0 ? recruitAt(s.stop) : undefined;
   if (hire) {

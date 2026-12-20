@@ -264,12 +264,17 @@ void test('two shells on one beat or a few ticks apart ring just once, leaving t
   );
 });
 
-void test('the first wave of the third tour teaches the matching helmet and leaves the second bill to the normal wave', (t) => {
+function helmetLessons(t: TestContext, stop: number) {
   letteringCanvas(t);
-  const { s, show, cards } = opening(t, 24);
+  const { s, show, cards } = opening(t, stop);
   s.phase = 'wave';
   for (const wave of [0, 1])
     billWave(show, s, { type: 'wave', wave, boss: false });
+  return { s, show, cards };
+}
+
+void test('the first wave of the third tour teaches the matching helmet and leaves the second bill to the normal wave', (t) => {
+  const { cards } = helmetLessons(t, 24);
   assert.deepEqual(
     cards.slice(1).map((card) => [card.title, card.sub]),
     [
@@ -331,4 +336,18 @@ void test('the first braced helmet lesson yields to a flip once its instruction 
   assert.equal(banner.speaking, false);
   banner.update(s, layout, STEP);
   assert.equal(banner.speaking, false);
+});
+
+void test('the first heavy wave teaches the count on one side and leaves the next wave undisturbed', (t) => {
+  const { s, show, cards } = helmetLessons(t, 30);
+  assert.deepEqual(
+    cards.slice(1).map((card) => [card.title, card.lesson]),
+    [
+      ['STACKED TIN!', '×3? TAP THAT SIDE 3 TIMES!'],
+      ['WAVE 2/2', undefined],
+    ],
+  );
+  s.checkpoint.tries = 1;
+  billWave(show, s, { type: 'wave', wave: 0, boss: false });
+  assert.equal(cards.at(-1)?.title, 'WAVE 1/2');
 });

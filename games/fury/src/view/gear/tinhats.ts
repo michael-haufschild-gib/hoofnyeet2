@@ -1,6 +1,7 @@
-import { Sprite, type Container, type Texture } from 'pixi.js';
+import { Graphics, Sprite, type Container, type Texture } from 'pixi.js';
 import type { ActorId } from '../../sim/content/roster';
-import type { Side } from '../../sim/types/types';
+import { braceHits, tinGuard } from '../../sim/combat/carry';
+import type { Enemy, FuryState, Side } from '../../sim/types/types';
 
 /** Where a helmet sits and how it is drawn, in world units. */
 export class HatSpot {
@@ -59,6 +60,8 @@ function scatter(uid: number, salt: number) {
  * even if the wearer survives the impact.
  */
 export class TinHats {
+  private readonly rivets = new HatPrint(false);
+  private readonly splits = new HatPrint(true);
   private readonly worn = new Map<number, Sprite>();
   private readonly loose: Loose[] = [];
   private readonly layer: Container;
@@ -109,6 +112,23 @@ export class TinHats {
     hat.zIndex = spot.lane + 0.5;
   }
 
+  /** A machine can clang harmlessly. Only a real brace receipt leaves a crack. */
+  mark(s: FuryState, e: Enemy) {
+    const hat = this.worn.get(e.uid);
+    if (!hat) return;
+    if (e.dent) {
+      const open =
+        e.rung !== undefined && e.rung === s.pony.scuffedUntil?.[e.side];
+      this.splits.pin(this.layer, hat, open);
+    } else if (
+      !s.meter.armed &&
+      tinGuard(s, e) === 'braced' &&
+      braceHits(s, e) === 3
+    ) {
+      this.rivets.pin(this.layer, hat);
+    }
+  }
+
   private tumble(dt: number) {
     let kept = 0;
     for (const piece of this.loose) {
@@ -138,6 +158,8 @@ export class TinHats {
         age: 0,
       });
     }
+    this.rivets.finish();
+    this.splits.finish();
     this.tumble(dt);
   }
 
@@ -155,7 +177,76 @@ export class TinHats {
   clear() {
     for (const hat of this.worn.values()) hat.destroy();
     for (const piece of this.loose) piece.hat.destroy();
+    this.rivets.clear();
+    this.splits.clear();
     this.worn.clear();
     this.loose.length = 0;
+  }
+}
+
+/** A brass brace spans the metal between the ears. Its split reaches through the bill. */
+function capInk(crack: boolean) {
+  const g = new Graphics();
+  g.context.batchMode = 'batch';
+  const ink = 0x210e21;
+  if (crack)
+    return g
+      .poly([-4, -106, -19, -72, 8, -69, -12, -34, 8, -12], false)
+      .stroke({ color: ink, width: 27, join: 'round' })
+      .poly([-7, -106, -22, -72, 4, -69, -15, -34, 5, -12], false)
+      .stroke({ color: 0xfffbd4, width: 10, join: 'round' });
+  return g
+    .poly([-47, -68, -20, -93, 20, -93, 44, -72, 33, -40, -31, -40])
+    .fill(0xffb919)
+    .stroke({ color: ink, width: 12, join: 'round' })
+    .circle(-19, -66, 10)
+    .circle(18, -66, 10)
+    .fill(0xfffbd4)
+    .stroke({ color: ink, width: 6 });
+}
+
+// One plate per simultaneous wearer, all stamped from the same drawing.
+// The next draw borrows the stamps in cast order, even after a lane swap.
+class HatPrint {
+  private readonly copies: Graphics[] = [];
+  private count = 0;
+  private readonly split: boolean;
+
+  constructor(split: boolean) {
+    this.split = split;
+  }
+
+  private add(layer: Container) {
+    const source = this.copies[0];
+    const mark = source
+      ? new Graphics({ context: source.context })
+      : capInk(this.split);
+    mark.label = this.split ? 'tin split' : 'tin rivets';
+    this.copies.push(mark);
+    return layer.addChild(mark);
+  }
+
+  pin(layer: Container, hat: Sprite, open = false) {
+    const mark = this.copies[this.count++] ?? this.add(layer);
+    mark.visible = true;
+    mark.position.copyFrom(hat);
+    mark.rotation = hat.rotation;
+    const scale = (hat.scale.y * hat.texture.height) / 220;
+    mark.scale.set(Math.sign(hat.scale.x) * scale * (open ? 1.35 : 1), scale);
+    mark.alpha = hat.alpha;
+    mark.zIndex = hat.zIndex + 0.01;
+  }
+
+  finish() {
+    for (let i = this.count; i < this.copies.length; i++) {
+      const mark = this.copies[i];
+      if (mark) mark.visible = false;
+    }
+    this.count = 0;
+  }
+
+  clear() {
+    for (const g of this.copies) g.destroy();
+    this.copies.length = this.count = 0;
   }
 }

@@ -5,7 +5,11 @@ import { REACH, STEP, STRIKE, SWEET } from '../../src/sim/tuning';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { kickable } from '../../src/sim/combat/kick';
-import { Incoming } from '../../src/view/pads';
+import { deflects } from '../../src/sim/combat/blast';
+import { random } from '../../../../packages/core/src/index';
+import { posterLines } from '../support/lettering';
+import { standsLayout } from './stand-fixture';
+import { Incoming, Pads } from '../../src/view/pads';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
 import { weaponStage } from '../support/weapon-stage';
@@ -21,10 +25,10 @@ async function lane(t: TestContext, s = createFury({ seed: 11 })) {
   }
   function clangTarget() {
     assert.deepEqual(read(1), [true, false]);
-    assert.equal(cue.double, false);
+    assert.equal(cue.tin, '');
     playButtons(s);
     assert.deepEqual(read(1), [true, false]);
-    assert.equal(cue.double, true);
+    assert.equal(cue.tin, '×2');
     const out = playButtons(s, 'R');
     return out.find((e) => e.type === 'clang')?.uid;
   }
@@ -46,10 +50,10 @@ void test('an unwitnessed miss needs two taps until the first clean press on the
   tin.hard = true;
   while (s.step < 53) playButtons(s);
   assert.deepEqual(read(-1), [true, false]);
-  assert.equal(cue.double, true);
+  assert.equal(cue.tin, '×2');
   playButtons(s);
   checkHit(tin.uid);
-  assert.equal(cue.double, false);
+  assert.equal(cue.tin, '');
 });
 
 void test('the last tick of mercy calls for two taps before a nearer helmet reclaims the hoof from its escort', async (t) => {
@@ -73,7 +77,7 @@ void test('a tin egg shows two taps then gives the late arrow to the returning h
   const egg = s.enemies.find((e) => e.owner === host.uid);
   if (!egg) assert.fail('Missing opening egg');
   assert.deepEqual(read(-1), [true, false]);
-  assert.equal(cue.double, true);
+  assert.equal(cue.tin, '×2');
   assert.equal(cue.lateShot, false);
   assert.equal(
     playButtons(s, 'L').find((e) => e.type === 'clang')?.uid,
@@ -85,7 +89,7 @@ void test('a tin egg shows two taps then gives the late arrow to the returning h
   assert.equal(kickable(s, egg, -1), true);
   assert.equal(kickable(s, host, -1), true);
   assert.deepEqual(read(-1), [true, false]);
-  assert.equal(cue.double, false);
+  assert.equal(cue.tin, '');
   assert.equal(cue.lateShot, true);
   const out = playButtons(s, 'L');
   assert.equal(out.find((e) => e.type === 'hit')?.uid, egg.uid);
@@ -176,4 +180,152 @@ void test('gold appears for the first perfect drive and clears when the next pre
     playButtons(s, 'L').find((e) => e.type === 'kick')?.grade,
     'good',
   );
+});
+
+async function pairedStacks(t: TestContext, level = 31) {
+  const { actors, art, cast } = await weaponStage(t);
+  const s = createFury({ seed: 11 });
+  s.stop = level - 1;
+  s.phase = 'wave';
+  const a = marchingSheep(s, 0.42, -1);
+  const b = marchingSheep(s, 0.42, 1);
+  for (const e of [a, b]) {
+    e.hard = true;
+    e.riders = 4;
+  }
+  const pads = new Pads(art, random(11));
+  t.after(() => {
+    pads.view.destroy({ children: true, context: true });
+    pads.marks.destroy({ children: true, context: true });
+  });
+  function draw(w = 320, h = 568) {
+    const fit = standsLayout(w, h);
+    cast.update(s, s.time, 0, fit.span);
+    pads.update(s, fit, cast, 0);
+    return pads.view.children.slice(0, 2).map((pad, i) => {
+      const lines = posterLines(pad.children.at(-1)?.children ?? []);
+      const first = lines[0];
+      const name = lines[1];
+      if (first && name) {
+        const box = i === 0 ? fit.pads.L : fit.pads.R;
+        const bounds = first.getBounds();
+        const verb = name.getBounds();
+        assert.ok(bounds.height >= 10);
+        assert.ok(bounds.minX >= box.x && bounds.maxX <= box.x + box.w);
+        assert.ok(i ? bounds.minX > verb.maxX : bounds.maxX < verb.minX);
+      }
+      return lines.map((line) => line.text);
+    });
+  }
+  function to(tick: number) {
+    while (s.step < tick) playButtons(s);
+  }
+  function stamps(name: string) {
+    return actors.getChildrenByLabel(name).filter((item) => item.visible);
+  }
+  return { a, b, draw, to, s, cast, stamps };
+}
+
+void test('a miss forecasts both stacked helmets then each pad counts down only its own real clangs through a phone turn', async (t) => {
+  const { s, draw, to, a, b } = await pairedStacks(t);
+  playButtons(s, 'L', 'R');
+  assert.deepEqual(draw(), [
+    ['WAIT', 'HOOF'],
+    ['WAIT', 'YEET'],
+  ]);
+  to(36);
+  for (const [w, h] of [
+    [320, 568],
+    [568, 320],
+    [1280, 720],
+  ] as const) {
+    assert.deepEqual(draw(w, h), [
+      ['×3', 'HOOF'],
+      ['×3', 'YEET'],
+    ]);
+  }
+  assert.equal(playButtons(s, 'R').find((e) => e.type === 'clang')?.uid, b.uid);
+  assert.deepEqual(draw(568, 320), [
+    ['×3', 'HOOF'],
+    ['×2', 'YEET'],
+  ]);
+  to(46);
+  const next = playButtons(s, 'L', 'R');
+  assert.deepEqual(
+    next.filter((e) => e.type === 'clang').map((e) => e.uid),
+    [a.uid, b.uid],
+  );
+  assert.deepEqual(draw(), [['×2', 'HOOF'], ['YEET']]);
+  assert.equal(s.tally.hits, 0);
+  to(56);
+  assert.equal(
+    playButtons(s, 'L', 'R').find((e) => e.type === 'hit')?.uid,
+    b.uid,
+  );
+  assert.deepEqual(draw(), [['HOOF'], ['YEET']]);
+});
+
+void test('only the braced rider takes a split through two hoof contacts and releases the mark when the tin tumbles', async (t) => {
+  const { a, b, cast, s, draw, stamps, to } = await pairedStacks(t);
+  playButtons(s, 'L');
+  to(35);
+  assert.equal(deflects(s, b, 'blast'), true);
+  draw();
+  const [plate] = stamps('tin rivets');
+  if (!plate) assert.fail('Missing braced strap');
+  assert.equal(plate.x < 0, true);
+  assert.equal(stamps('tin split').length, 0);
+  playButtons(s, 'L');
+  draw();
+  assert.equal(stamps('tin rivets').length, 0);
+  const [split] = stamps('tin split');
+  if (!split) assert.fail('Missing split');
+  const hat = stamps('tin helmet').find((h) => h.x < 0);
+  if (!hat) assert.fail('Missing left hat');
+  assert.deepEqual(
+    [split.x, split.y, split.rotation],
+    [hat.x, hat.y, hat.rotation],
+  );
+  assert.ok(split.zIndex > hat.zIndex);
+  const width = Math.abs(split.scale.x);
+  to(45);
+  assert.equal(playButtons(s, 'L').find((e) => e.type === 'clang')?.uid, a.uid);
+  draw(568, 320);
+  assert.equal(stamps('tin split')[0], split);
+  assert.ok(Math.abs(split.scale.x) > 1.25 * width);
+  assert.deepEqual(
+    [split.x, split.y, split.rotation],
+    [hat.x, hat.y, hat.rotation],
+  );
+  assert.equal(stamps('tin split').length, 1);
+  a.hard = false;
+  draw();
+  assert.equal(stamps('tin split').length, 0);
+  assert.equal(cast.tins.falling()[0], hat);
+  hat.destroy();
+  cast.clear();
+  assert.equal(split.destroyed, true);
+  assert.equal(plate.destroyed, true);
+});
+
+void test('an early stack or a clean hoof keeps the old one and two kick cues without advertising a third press', async (t) => {
+  const { s, draw, to, stamps } = await pairedStacks(t, 30);
+  playButtons(s, 'R');
+  to(36);
+  assert.deepEqual(draw(), [['HOOF'], ['×2', 'YEET']]);
+  assert.equal(stamps('tin rivets').length, 0);
+  assert.equal(stamps('tin split').length, 0);
+});
+
+void test('Again lets the same pair of four-deep riders call for two taps without the brass brace', async (t) => {
+  const { s, draw, to, stamps } = await pairedStacks(t);
+  s.checkpoint.tries = 1;
+  playButtons(s, 'L', 'R');
+  to(36);
+  assert.deepEqual(draw(), [
+    ['×2', 'HOOF'],
+    ['×2', 'YEET'],
+  ]);
+  assert.equal(stamps('tin rivets').length, 0);
+  assert.equal(stamps('tin split').length, 0);
 });

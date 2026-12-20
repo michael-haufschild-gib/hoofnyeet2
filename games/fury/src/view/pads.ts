@@ -1,7 +1,7 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { Json } from '../../../../packages/core/src/index';
 import type { PadBox } from '../controls';
-import { approachesLane, laneDepth, waitForTin } from './players/runway';
+import { approachesLane, laneDepth, tinWarning } from './players/runway';
 import { STRIKE_CUE, type KickPreview } from '../sim/combat/carry';
 import { specialRunning } from '../sim/combat/special';
 import { LEGS, strikeBeat, weighKick } from '../sim/combat/kick';
@@ -45,9 +45,12 @@ export class Incoming {
   live = false;
   loaded = false;
   lateShot = false;
-  wait = false;
-  double = false;
+  tin: ReturnType<typeof tinWarning> = '';
   beyond: 'clear' | 'ordinary' | 'urgent' = 'clear';
+
+  get wait() {
+    return this.tin === 'WAIT';
+  }
 
   read(s: FuryState, side: Side, span: number, cast: CastView) {
     this.times.length = 0;
@@ -72,11 +75,9 @@ export class Incoming {
   }
 
   private aim(s: FuryState, target?: Enemy, incoming?: Enemy) {
-    const hat = waitForTin(s, this.press, target, incoming);
-    this.double = hat && !!target;
-    this.wait = hat && !this.double;
+    this.tin = tinWarning(s, this.press, target, incoming);
     this.live = !this.wait && !!target && target.kind !== 'vip';
-    this.loaded = !hat && !!target && driveReady(s, target, this.press);
+    this.loaded = !this.tin && !!target && driveReady(s, target, this.press);
     // The late alert punctuates the arrow. The helmet occupies that slot during WAIT.
     this.lateShot = this.live && target?.kind === 'shot' && target.at < s.time;
   }
@@ -276,10 +277,10 @@ class LegPad {
     this.arrow.x = width * (0.5 + side * 0.346) + side * this.cap.top.y * 0.64;
     this.arrow.tint = lane.loaded ? GOLD : locked ? 0x9b778f : 0xffffff;
     this.alarm.x = this.arrow.x;
-    this.alarm.visible = lane.lateShot;
-    this.arrow.visible = !lane.wait && !lane.double;
+    this.alarm.visible = lane.lateShot && !lane.tin;
+    this.arrow.visible = !lane.tin;
     this.wait.visible = this.hat.visible = !this.arrow.visible;
-    if (this.wait.visible) this.wait.text = lane.double ? '×2' : 'WAIT';
+    if (lane.tin) this.wait.text = lane.tin;
   }
 }
 

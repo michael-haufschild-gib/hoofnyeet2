@@ -270,7 +270,7 @@ test('the perfect bot playing a saved seed 1 run at its seventh world stands squ
   context,
 }, info) => {
   const seed = 1;
-  // Boiling Point now needs some banked Rage. Carry exactly what the previous fight paid.
+  // Carry only the Rage earned with Boiling Point in the previous fight.
   const resume = createFury({ seed }).checkpoint;
   resume.stop = 5;
   resume.perks.push('teapot');

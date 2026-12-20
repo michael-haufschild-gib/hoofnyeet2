@@ -133,8 +133,8 @@ function glaze(s: FuryState) {
 export function stokeRage(s: FuryState, amount: number) {
   const power = s.meter;
   if (rampage(s) || power.rage >= 1) return;
-  // Deposits survive every broken combo and level, so a full bar takes 2.5 times the work.
-  const eager = 0.4 * (1 + 2 / (1 + s.stop));
+  const lessons = Math.max(0, POWER_STOP - s.stop);
+  const eager = 0.4 * (1 + (2 + lessons * 0.75) / (1 + s.stop));
   power.rage = Math.min(1, power.rage + amount * eager * s.mods.rageGain);
   igniteRage(s);
 }

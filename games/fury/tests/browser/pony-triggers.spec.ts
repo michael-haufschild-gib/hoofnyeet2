@@ -172,13 +172,13 @@ test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly t
     callouts.map((at) => [at.step, timeline[at.step - 1]?.combo, at.combo]),
   ).toEqual([
     [2826, 9, 10],
-    [6376, 9, 10],
-    [9796, 24, 25],
+    [6335, 9, 10],
+    [9519, 24, 25],
   ]);
   expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
     [2826, 2994],
-    [6376, 6544],
-    [9796, 9964],
+    [6335, 6503],
+    [9519, 9687],
   ]);
 });
 
@@ -216,7 +216,7 @@ test("PonyMoves on the perfect bot's saved seed 1 run at its seventh world, with
   const switches = timeline
     .filter((at) => at.events.includes('rampage'))
     .map((at) => at.step);
-  const ignition = 2116;
+  const ignition = 1201;
   const expiry = ignition + 9 * 120;
   expect(switches).toEqual([ignition, expiry]);
   expect(stance).toEqual([[ignition, expiry - 1]]);

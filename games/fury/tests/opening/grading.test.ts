@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { kickable } from '../../src/sim/combat/kick';
-import { furySim } from '../../src/sim/def';
+import { applyFury, furySim } from '../../src/sim/def';
 import { levelMarks } from '../../src/sim/gear/rank';
 import { STEP, WHIFF_LOCK } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
 import { playButtons } from '../combat/entrants';
-import { playFury } from '../support/fury-bot';
+import {
+  collectorBot,
+  playFury,
+  recordFury,
+  specialBot,
+} from '../support/fury-bot';
 
 function until(s: FuryState, step: number) {
   while (s.step < step && s.phase !== 'dead') playButtons(s);
@@ -41,7 +46,8 @@ void test('twenty-five practice kicks preserve whiff reactions, leg recovery and
     playFury(s, (state) => state.phase === 'clear');
     assert.equal(s.phase, 'clear');
     assert.equal(s.rank, 'S');
-    assert.equal(levelMarks(s), tutorial ? 88 : 82);
+    assert.equal(s.tally.tricks, 2);
+    assert.equal(levelMarks(s), 82);
     assert.equal(s.tally.style, 3);
     assert.equal(s.tally.coins, 42);
     playFury(s, (state) => state.stop === 1);
@@ -100,9 +106,13 @@ void test('the first post-lesson intro counts every miss toward the grade', () =
 });
 
 void test('travel, Continue and Again judge the same first tomato and preserve a banked AUTO through the first graded level', () => {
-  const live = furySim.create({ seed: 11 }, []);
-  playFury(live, (s) => s.stop === 2);
-  assert.deepEqual(live.perks, ['pinball', 'spikes']);
+  // AUTO pauses during Rampage. Pepper and the paid specials leave Vortex ready on the knockout.
+  const { state: live } = recordFury(
+    { seed: 11 },
+    collectorBot(['pinball', 'pepper']),
+    (s) => s.stop === 2,
+  );
+  assert.deepEqual(live.perks, ['pinball', 'pepper']);
   const resume = live.checkpoint;
   const fresh = furySim.create({ seed: 11, resume }, []);
   const again = furySim.create(
@@ -124,9 +134,13 @@ void test('travel, Continue and Again judge the same first tomato and preserve a
     assert.equal(s.tally.whiffs, misses + 2);
     assert.equal(levelMarks(s), 27);
   }
-  playFury(live, (s) => s.stop === 3);
+  while (live.stop === 2 && live.phase !== 'dead' && live.time < 120) {
+    playButtons(live);
+    specialBot(live, (action) => applyFury(live, action));
+  }
   assert.equal(live.stop, 3);
   const fourth = live.checkpoint;
+  assert.deepEqual(fourth.auto, { weapon: 'vortex', copy: false });
   for (const s of [
     live,
     furySim.create({ seed: 11, resume: fourth }, []),

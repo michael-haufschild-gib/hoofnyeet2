@@ -254,16 +254,30 @@ void test('a third Perfect this level pays Wedding Crasher once across a whiff, 
     [],
   );
 });
-void test('a Farm Perfect banks 0.42 percent and the next missed kick leaves the entire deposit alone', () => {
+void test('a Farm Perfect banks 2.415 percent and the next missed kick leaves the entire deposit alone', () => {
   const s = track();
   at(s, 12);
   connect(s);
   assert.equal(s.tally.perfects, 1);
-  assert.equal(Math.round(s.meter.rage * 1_000_000), 4200);
+  assert.equal(Math.round(s.meter.rage * 1_000_000), 24150);
   at(s, 37);
   resolveTap(s, -1);
   assert.equal(s.tally.whiffs, 1);
-  assert.equal(Math.round(s.meter.rage * 1_000_000), 4200);
+  assert.equal(Math.round(s.meter.rage * 1_000_000), 24150);
+});
+
+void test('one Perfect earns progressively less Rage through level 20 and keeps the touring rate thereafter', () => {
+  const deposit = (level: number) => {
+    const s = track();
+    s.stop = level - 1;
+    at(s, 12);
+    connect(s);
+    return Math.round(s.meter.rage * 1_000_000);
+  };
+  assert.deepEqual(
+    [1, 2, 5, 10, 15, 19, 20, 21, 30, 100].map(deposit),
+    [24150, 12250, 5110, 2730, 1937, 1603, 1540, 1533, 1493, 1428],
+  );
 });
 
 void test('a level thirty two-body line drive banks the Perfect and the first passenger at the slower rate', () => {

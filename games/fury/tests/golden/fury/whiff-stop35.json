@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 85,
+    "rules": 86,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,13 +69,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 85,
-      "from": 84,
-      "reason": "Let players count three boxes across two beats above 172 BPM. Follow the first press across boss cues and protect earned SPECIAL on a split pair without delaying ordinary kicks.",
+      "rules": 86,
+      "from": 85,
+      "reason": "Let mashers see Rampage in the opening worlds. Award more Rage for real hits and combos, taper the extra credit through level 19 and leave the rate from level 20 intact.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 84,
+        "baselineRules": 85,
         "rows": 72,
         "outside": []
       }

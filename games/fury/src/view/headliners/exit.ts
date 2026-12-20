@@ -31,7 +31,7 @@ function breakHeadliner(show: Show, actor: Headliner, ev: Knockout) {
   const r = Math.sin(rotation);
   const parts = actor.parts();
   const blood = actorDef(ev.actor).blood;
-  const nearest = actor.chute ? -1 : parts.length - 1;
+  const nearest = actor.grinder ? -1 : parts.length - 1;
   let index = 0;
   for (const part of parts) {
     if (part.texture === show.stage.scenery.live?.racket?.kept) {
@@ -64,6 +64,11 @@ function displacement(k: number, seated: boolean, ev: Knockout) {
   return ease.outCubic(k) * (ev.backfire ? 10 : 28);
 }
 
+function lastHit(ev: Knockout) {
+  if (ev.backfire) return 'backfire';
+  return ev.cause === 'return' ? 'return' : 'hoof';
+}
+
 /** Keep the actor, including its live recoil track, through the last hit. */
 export function curtainCall(
   show: Show,
@@ -81,14 +86,39 @@ export function curtainCall(
   }
   const { view } = actor;
   if (shatter) lastBurst(show, view.x, view.y, ev.side);
-  const returned = ev.cause === 'return';
-  const hit = ev.backfire ? 'backfire' : returned ? 'return' : 'hoof';
-  actor.hit(time, hit);
+  actor.hit(time, lastHit(ev));
+  const { climate } = actor;
+  const works = show.stage.scenery?.live?.works;
+  if (climate && works) {
+    actor.finish(time);
+    return show.extras.play(
+      span || KNOCKOUT_CUES.breakup,
+      view,
+      (k) => climate.reclaim(works, k),
+      () => {
+        works.erupt();
+        shatter?.(view.x, view.y);
+      },
+    );
+  }
   const burst = () => {
     breakHeadliner(show, actor, ev);
     shatter?.(view.x, view.y);
   };
-  const mill = actor.chute;
+  sendOff(show, actor, ev, time, span, burst);
+}
+
+function sendOff(
+  show: Show,
+  actor: Headliner,
+  ev: Knockout,
+  time: number,
+  span: number,
+  burst: () => void,
+) {
+  if (span && show.stolen?.culprit === ev.uid)
+    return show.stolen.launch(show, actor, time, span, ev.side, burst);
+  const mill = actor.grinder?.mill;
   if (mill)
     return regurgitate(
       show,
@@ -148,8 +178,7 @@ function playExit(
         view.scale.set(sx, sy);
         view.rotation = rotation;
         view.y = y;
-        const { ground, zoom } = show.stage.layout;
-        brokenPose(actor, time, ev.side, k, ground / zoom);
+        brokenPose(actor, time, ev.side, k, show.stage.layout);
       } else {
         view.y = seated ? y : y - k * (72 - k * 43);
         actor.finish(time + k * delay);

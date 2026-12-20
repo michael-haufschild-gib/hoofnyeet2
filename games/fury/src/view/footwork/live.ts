@@ -1,3 +1,4 @@
+import { ease } from '../../../../../packages/core/src/index';
 import type { FuryAudio } from '../../audio/audio';
 import { startFootworkSound } from '../../audio/footwork';
 import { actorDef } from '../../sim/content/roster';
@@ -6,10 +7,11 @@ import type { FootMark } from '../../sim/types/footwork';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { CastView } from '../cast';
-import type { FuryStage } from '../stage';
+import { hangBackdrop } from '../controls/gravity';
+import type { FuryStage, Layout } from '../stage';
 import { FootworkShow } from './performance';
 
-type Cast = Pick<CastView, 'where'>;
+type Cast = Pick<CastView, 'where' | 'portrait'>;
 type Hit = Extract<FuryEvent, { type: 'hit' }>;
 type Death = Extract<FuryEvent, { type: 'kill' }>;
 
@@ -23,16 +25,18 @@ function fallen(events: readonly FuryEvent[], uid: number): Death | undefined {
 /** The live cast supplies real victims before combat detaches them. The camera moves behind the act. */
 export class LiveFootwork {
   private readonly stage: FuryStage;
-  private readonly art: FuryArt;
   private readonly audio: FuryAudio;
   private readonly show: FootworkShow;
   private release?: () => void;
   private start = 0;
   private move?: FootMark;
+  private grid?: Pick<
+    Layout,
+    'width' | 'play' | 'cx' | 'ground' | 'zoom' | 'roof'
+  >;
 
   constructor(stage: FuryStage, art: FuryArt, audio: FuryAudio) {
     this.stage = stage;
-    this.art = art;
     this.audio = audio;
     this.show = new FootworkShow(art);
     stage.screen.addChildAt(
@@ -46,21 +50,35 @@ export class LiveFootwork {
     if (!mark) return;
     this.move = mark;
     this.start = tick;
+    this.camera();
     this.show.start(mark.code, mark.side);
     this.release = startFootworkSound(this.audio, mark.code, mark.side);
   }
 
-  private strike(cast: Cast, ev: Hit, events: readonly FuryEvent[]) {
+  private strike(
+    cast: Cast,
+    s: FuryState,
+    ev: Hit,
+    events: readonly FuryEvent[],
+  ) {
     const ticket = ev.footwork;
     if (!ticket || this.move?.code !== ticket.code) return;
-    const { world, screen } = this.stage;
+    const { world, layout } = this.stage;
+    const { width, play, cx, ground, zoom, roof } = layout;
+    this.grid ??= { width, play, cx, ground, zoom, roof };
     const member = cast.where(ev.uid);
     const victim = fallen(events, ev.uid);
     const height = member?.h ?? (victim ? actorDef(victim.actor).h : 72);
     const root = member ?? { x: ev.x, y: -ev.y - height / 2 };
-    const at = screen.toLocal(root, world);
-    const face = victim ? this.art.actor(victim.actor) : undefined;
-    this.show.hit(at.x, at.y, height * world.scale.y, face, ticket.strike);
+    const at = this.show.view.toLocal(root, world);
+    const face = victim ? cast.portrait(s, victim) : undefined;
+    this.show.hit(
+      at.x,
+      at.y,
+      height * Math.abs(world.scale.y / this.show.view.scale.y),
+      face,
+      ticket.strike,
+    );
   }
 
   /** Resolve a scored attack against the actors on this tick, including a whole field at once. */
@@ -68,8 +86,30 @@ export class LiveFootwork {
     for (const ev of events) {
       if (ev.type === 'special' && ev.stage === 'fire')
         this.open(ev.footwork, s.step);
-      if (ev.type === 'hit' && ev.footwork) this.strike(cast, ev, events);
+      if (ev.type === 'hit' && ev.footwork) this.strike(cast, s, ev, events);
     }
+  }
+
+  // A stunt records absolute pixels at its first collision. Keep that local
+  // grid, and move its origin with the hooves if the viewport changes.
+  private camera() {
+    const { layout } = this.stage;
+    const { view } = this.show;
+    const grid = this.grid;
+    if (!grid || (!layout.roof && !grid.roof)) {
+      view.scale.x = 1;
+      view.x = 0;
+      hangBackdrop(view, layout);
+      return layout;
+    }
+    const scale = layout.zoom / grid.zoom;
+    const down = layout.roof ? -scale : scale;
+    view.scale.set(scale, down);
+    view.position.set(
+      layout.cx - grid.cx * scale,
+      (layout.roof || layout.ground) - grid.ground * down,
+    );
+    return grid;
   }
 
   /** The comic release outlasts the final hit. The animation uses the same ticks as damage. */
@@ -77,9 +117,13 @@ export class LiveFootwork {
     if (!this.move) return;
     if (s.phase === 'dead' || s.phase === 'pick' || s.phase === 'travel')
       return this.stop();
-    const { width, play } = this.stage.layout;
+    const { width, play } = this.camera();
     const age = (s.step - this.start) * STEP + Math.max(0, renderTime - s.time);
-    if (!this.show.draw(age, width, play)) this.stop();
+    const press =
+      s.phase === 'clear' && this.stage.pressCorner
+        ? ease.smoothstep((renderTime - s.since) / 0.2)
+        : 0;
+    if (!this.show.draw(age, width, play, press)) this.stop();
   }
 
   /** Give borrowed faces back before the next set releases them. */
@@ -88,6 +132,7 @@ export class LiveFootwork {
     this.release?.();
     this.release = undefined;
     this.move = undefined;
+    this.grid = undefined;
     this.show.stop();
   }
 

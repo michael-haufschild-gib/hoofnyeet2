@@ -1,8 +1,8 @@
-import { type BitmapText, Container, Graphics, Text } from 'pixi.js';
+import { BitmapText, Container, Graphics, Text } from 'pixi.js';
 import type { PadBox } from '../../controls';
 import type { Side } from '../../sim/types/types';
 import { bootKey } from './shoe';
-import { DISPLAY_FONT, rasterLabel } from '../popups';
+import { DISPLAY_FONT } from '../popups';
 
 const INK = 0x210e21;
 
@@ -20,6 +20,17 @@ export function inkLabel(word: string, size: number) {
   });
   text.anchor.set(0.5);
   return text;
+}
+
+/**
+ * Round up to the nearest quarter at the largest displayed size, keeping
+ * thin strokes even on small type. A tier change then needs no repaint.
+ */
+function rasterLabel(text: Text | BitmapText, peak: number, density: number) {
+  if (text instanceof BitmapText) return;
+  const fitted = Math.ceil(peak * density * 4) / 4;
+  const resolution = Math.min(density, Math.max(0.75, fitted));
+  if (text.resolution !== resolution) text.resolution = resolution;
 }
 
 /** Fit the word by its real glyphs so the rounded ends of a key stay clear. */

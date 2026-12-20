@@ -172,8 +172,9 @@ const CAST: Partial<Record<ActorId, Clips>> = {
 };
 
 function venueSounds(s: FuryState, stop: number) {
-  const { resident, physics } = venueAt(s.route, stop);
+  const { resident, physics, id } = venueAt(s.route, stop);
   const clips: FurySfx[] = [];
+  if (id === 'flume') clips.push('water');
   if (resident?.kind === 'spring') clips.push('snaps', 'sow-re-mi');
   if (resident?.kind === 'tandem') clips.push('pull-out');
   if (resident?.kind === 'bellows' || physics === 'gust')

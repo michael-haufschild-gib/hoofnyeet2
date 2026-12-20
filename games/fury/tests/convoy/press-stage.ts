@@ -70,8 +70,16 @@ function rehearsal(t: TestContext, s: FuryState, span: number) {
     hud: { purse },
     halftime: { dunk: () => false },
     kills: 0,
+    supers: {
+      feed: (body: Remains) => {
+        body.player?.view.destroy({ children: true });
+        return true;
+      },
+    },
+    front: { carry: () => false, follow: noop },
     banner: { show: (c: Card) => cards.push(c), queue: noop },
-    ink: { shock: noop, flash: noop },
+    ink: { shock: noop, flash: noop, heat: noop, impact: noop },
+    rupture: { fire: noop },
     popups: { award: (ev: FuryEvent) => awards.push(ev), show: noop },
     gore: {
       corpse: (body: Remains) => {
@@ -82,6 +90,7 @@ function rehearsal(t: TestContext, s: FuryState, span: number) {
         remains.push(body);
         checks.push(s.step - clock.start);
       },
+      offal: { book: () => null },
       spray: (...a: number[]) => blood.push(a),
       giblets: noop,
       stain: noop,
@@ -134,7 +143,8 @@ function projected(ev: FuryEvent) {
   );
 }
 
-function playback(t: TestContext, s: FuryState, span: number) {
+/** Follow the real fight, detachment and verdict clocks with a movable camera. */
+export function rehearseClimax(t: TestContext, s: FuryState, span: number) {
   const ring = rehearsal(t, s, span);
   const { show, cast, pony, sync } = ring;
   const heard: string[] = [];
@@ -144,7 +154,11 @@ function playback(t: TestContext, s: FuryState, span: number) {
     for (const ev of events) {
       if (projected(ev) || (s.phase === 'clear' && ev.type === 'kill'))
         directCombat(show, s, ev);
-      if (ev.type === 'rank' || (ev.type === 'phase' && ev.phase === 'clear'))
+      if (
+        ev.type === 'shot' ||
+        ev.type === 'rank' ||
+        (ev.type === 'phase' && ev.phase === 'clear')
+      )
         directShow(show, s, ev);
     }
   };
@@ -152,6 +166,7 @@ function playback(t: TestContext, s: FuryState, span: number) {
     const dt = (s.step - previous) * STEP;
     previous = s.step;
     cast.update(s, s.time, dt, show.stage.layout.span);
+    show.stolen?.update(show, s, s.time);
     pony.update(s, s.time, dt, show.stage.layout.zoom);
     for (const ev of pony.heard) heard.push(ev.name);
     sync(dt);
@@ -171,7 +186,7 @@ export function manualPair(
   span: number,
 ) {
   const { s } = bossBout(level - 1, seed);
-  const rig = playback(t, s, span);
+  const rig = rehearseClimax(t, s, span);
   const exits: Extract<FuryEvent, { type: 'kill' }>[] = [];
   for (let i = 0; i < 1700 && s.phase === 'boss'; i++) {
     const buttons: FuryAction[] = [];
@@ -194,7 +209,7 @@ export function pressStage(
   seed = 11,
 ) {
   const { s } = bossBout(level - 1, seed, clock);
-  const rig = playback(t, s, span);
+  const rig = rehearseClimax(t, s, span);
   const { cast, dispatch, draw, advance } = rig;
   s.pony.invuln = s.time + 15;
   for (let i = 0; i < 440; i++) {

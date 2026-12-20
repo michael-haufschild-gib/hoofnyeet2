@@ -1,8 +1,10 @@
 import { Container, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
+import type { Enemy, FuryState } from '../../sim/types/types';
 import { Player } from '../players/player';
 import { headlinerPath } from '../players/program';
+import { CombineApron, type MillPose } from './conveyor';
 import { Debris } from './debris';
 
 /** Two pairs of opposing teeth, cut from the same blade as the upper jaw. */
@@ -115,6 +117,7 @@ function mince(spray: Debris, art: FuryArt, bite: number, dir: number) {
 /** The mill catches a second sheep clinging to the first. Both feed the same live barrel. */
 export class Grinder {
   readonly mill: Container;
+  belt?: CombineApron;
   private turns = 0;
   private readonly rollers: Rollers;
   private readonly lunch = new Container({ label: 'lunch' });
@@ -145,8 +148,42 @@ export class Grinder {
     );
   }
 
+  /** The guest leaves the foreground to the principal. */
+  engage(art: FuryArt, principal: boolean) {
+    if (principal) this.belt = new CombineApron(this.mill, art);
+  }
+
+  private snack(p: number) {
+    this.lunch.visible = p >= 0 && p < 1;
+    if (!this.lunch.visible) return;
+    this.first.view.visible = false;
+    const sheep = this.second;
+    const flight = ease.smoothstep(p / 0.68);
+    const spring = Math.sin(Math.PI * flight);
+    sheep.flail(1.4 * p);
+    const body = sheep.view;
+    body.visible = p < 0.69;
+    const scale =
+      0.87 * ease.outBack(p / 0.18) * (1 - ease.smoothstep((p - 0.46) / 0.22));
+    body.position.set(5 - 77 * flight - 41 * spring, 5 - 102 * spring);
+    body.rotation = 0.18 + 6.3 * flight;
+    body.scale.set(-scale, scale);
+    this.spray.update(0.45 + (p - 0.54) * 1.24, -72, 5);
+  }
+
+  /** A contact hold pins the body while the motor still reacts to the hit. */
+  haul(floor: Container, s: FuryState, boss: MillPose, e: Enemy, span: number) {
+    if (!this.belt) return;
+    this.belt.place(floor, s, boss, e, span);
+    if (boss.entrance < 1) return;
+    this.turns = (s.time - e.born) * 4.4 + this.belt.slip;
+    this.rollers.turn(this.turns, 1);
+    this.snack(this.belt.gulp);
+  }
+
   /** The rollers keep turning through the fight. @hot */
   update(p: number, seconds: number) {
+    if (p >= 1 && this.belt?.mounted) return;
     this.turns = seconds * 4.4;
     this.rollers.turn(this.turns, ease.smoothstep((p - 0.44) / 0.04));
     this.lunch.visible = p < 1;
@@ -158,6 +195,7 @@ export class Grinder {
 
   /** Reverse out of the exact last tooth pose, even on a kill before the first egg. @hot */
   reverse(age: number) {
+    this.belt?.fold(age);
     this.lunch.visible = false;
     this.rollers.turn(this.turns - age * (2.5 + 9 * age), 1);
   }

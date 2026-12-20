@@ -4,13 +4,15 @@ import type { FuryCues } from '../audio/player';
 import { plusOneAt } from '../sim/content/realms';
 import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
+import { FlumeDive } from './flume/swim';
+import type { Signal, Tier } from '../../../../packages/core/src/index';
 import { shoveDone } from '../sim/combat/paths';
 import { HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
 import { CONTACT_TIME, winningDelay } from './pony/strike';
 import { COUNTER_FLIGHT } from './headliners/counter';
 import { Headliner, armouredRound } from './headliners/headliner';
-import { fallen, type Remains } from './players/fall';
+import { borrowedFace, fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
 import { CastMember } from './players/member';
 import { Player } from './players/player';
@@ -48,6 +50,7 @@ export class CastView {
   private readonly pending = new Map<number, Spill>();
   private readonly cues?: Pick<FuryCues, 'play'>;
   private knocked = -1;
+  dive: FlumeDive | null = null;
 
   constructor(
     layer: Container,
@@ -64,17 +67,19 @@ export class CastView {
     this.gangs = new MountedMob(art, layer);
   }
 
-  private join(
-    s: FuryState,
-    e: Enemy,
-    undead: boolean,
-    held?: Player,
-  ): CastMember {
+  /** Only the flume needs paddles, breath and buoyant exits. */
+  submerge(quality: Pick<Signal<Tier>, 'get'>) {
+    this.dive ??= new FlumeDive(this.layer, this.art, quality, this.cues);
+  }
+
+  private join(s: FuryState, e: Enemy, held?: Player): CastMember {
     const prior = this.members.get(e.uid);
     if (prior?.actor === e.actor) return prior;
     // A discharged spring keeps its ticket for the catch on the far side.
     const rider = prior?.pitch?.take()?.part;
     if (prior) this.drop(e.uid);
+    const undead =
+      e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor;
     const member = new CastMember(this.art, s, e, undead, rider ?? held);
     if (rider) member.release = { x: rider.view.x, y: rider.view.y };
     this.layer.addChild(member.sprite);
@@ -94,10 +99,10 @@ export class CastView {
     if (!e || e.kind !== 'thrower') return;
     const shot = s.enemies.find((candidate) => candidate.uid === uid);
     if (!shot) return;
-    const member = this.join(s, e, false);
+    const member = this.join(s, e);
     const pin = member.pitch?.fire(e, shot.born, member.lane);
     if (!pin) return;
-    const round = this.join(s, shot, false, pin.part);
+    const round = this.join(s, shot, pin.part);
     round.release = {
       x: pin.x - shot.x,
       y: pin.y - round.lane + shot.y + round.def.h * 0.47,
@@ -123,11 +128,7 @@ export class CastView {
   enter(s: FuryState, uid: number, span: number) {
     const e = s.enemies.find((n) => n.uid === uid);
     if (!e) return;
-    const member = this.join(
-      s,
-      e,
-      e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor,
-    );
+    const member = this.join(s, e);
     member.place(s, e, s.time, span);
     if (e.riders) this.gangs.place(e, s.stop, member, s.time, span);
   }
@@ -185,6 +186,7 @@ export class CastView {
     const survivor =
       ev.type !== 'hit' && s.enemies.some((e) => e.uid === ev.uid);
     this.blows.land(member, flank, member.def.h, pony, ev, s.time, survivor);
+    this.dive?.hit(ev, this.blows.point(ev.uid), s.time);
   }
 
   /**
@@ -199,28 +201,26 @@ export class CastView {
       s.phase === 'dead'
         ? Math.max(s.time, this.impactTime + dt)
         : s.time - winningDelay(s);
+    this.dive?.begin(
+      s.phase,
+      s.phase === 'dead' ? this.impactTime : time,
+      span,
+    );
     this.blows.update(this.impactTime, span);
+    this.dive?.settle(this.blows);
     this.releaseRiders();
     const seen = this.seen;
     seen.clear();
     this.lit.clear();
     this.helmeted.clear();
     const burning = s.muts.includes('volatile');
-    const guest = plusOneAt(s.route, s.stop)?.actor;
     const left = leadsLane(s, -1);
     const right = leadsLane(s, 1);
     this.soapbox.begin();
     for (const e of s.enemies) {
       seen.add(e.uid);
       const first = e === left || e === right;
-      const member = this.pose(
-        s,
-        e,
-        time,
-        span,
-        e.kind === 'boss' && e.actor === guest,
-        first,
-      );
+      const member = this.pose(s, e, time, span, first);
       if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
       this.dress(s, e, member, span);
       if (first) this.soapbox.approach(this.layer, s, e, member, time, span);
@@ -245,7 +245,6 @@ export class CastView {
     e: Enemy,
     time: number,
     span: number,
-    guest: boolean,
     first: boolean,
   ) {
     const held = this.blows.held(e.uid) ? this.members.get(e.uid) : null;
@@ -253,9 +252,10 @@ export class CastView {
       held.pitch?.grip?.flail(time * 2.2);
       return held;
     }
-    const member = this.join(s, e, guest);
+    const member = this.join(s, e);
     const previous = member.sprite.rotation;
     const struck = member.place(s, e, time, span, first);
+    this.dive?.paddle(member, e, s.mods.reach);
     if (struck && Math.abs(member.x) < span && time - this.knocked > 0.18) {
       this.knocked = time;
       this.cues?.play('lid-knock');
@@ -274,6 +274,7 @@ export class CastView {
     }
     const boss = m.player;
     if (!(boss instanceof Headliner)) return;
+    boss.grinder?.haul(this.shadows, s, boss, e, span);
     boss.lowerGate(s, e, s.time, span, this.art);
     if (!armouredRound(s, e)) return;
     const load = boss.seatLoad(this.layer, e.side, cap);
@@ -325,6 +326,12 @@ export class CastView {
     const player = this.members.get(uid)?.player;
     return player instanceof Headliner ? player.view : null;
   };
+
+  /** A command can catch a round before this frame draws it. */
+  portrait(s: FuryState, ev: Pick<Enemy, 'uid' | 'actor'>) {
+    const body = this.members.get(ev.uid)?.player;
+    return borrowedFace(this.art, ev.actor, body, s);
+  }
 
   /** Where an attacker's sprite is, in world units, if it is on stage. */
   where(uid: number) {
@@ -385,13 +392,7 @@ export class CastView {
   take(uid: number, tumble = false): Remains | null {
     const member = this.members.get(uid);
     if (!member) return null;
-    const remains = fallen(
-      member.actor,
-      member.player,
-      this.art,
-      this.blows.busy(uid),
-      tumble,
-    );
+    const remains = fallen(member, this.art, this.blows.busy(uid), tumble);
     if (member.recipient) remains.recipient = member.recipient;
     if (remains.player) this.release(uid);
     else this.drop(uid);
@@ -403,6 +404,8 @@ export class CastView {
     this.knocked = -1;
     this.impactTime = 0;
     this.pending.clear();
+    this.dive?.dispose();
+    this.dive = null;
     this.gangs.clear();
     this.soapbox.clear();
     this.blows.clear();

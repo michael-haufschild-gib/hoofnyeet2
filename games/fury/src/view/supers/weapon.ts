@@ -9,6 +9,7 @@ import type { Gore } from '../gore';
 import type { CombatInk } from '../fx/combat-ink';
 import type { Lens } from '../shaders/lens';
 import type { Rupture } from '../shaders/rupture';
+import { toUnit } from '../controls/layout';
 import type { FuryStage } from '../stage';
 
 /** What a weapon can reach to make its mess. The show satisfies it. */
@@ -61,11 +62,7 @@ export function splatter(on: Theatre, victim: Victim, dir: number, power = 1) {
 
 /** World position as 0..1 across the screen, for the shaders. */
 export function unitAt(on: Theatre, x: number, y: number) {
-  const layout = on.stage.layout;
-  return {
-    x: (layout.cx + x * layout.zoom) / layout.width,
-    y: (layout.ground + y * layout.zoom) / layout.height,
-  };
+  return toUnit(on.stage.layout, x, y);
 }
 
 /** One lane-clearing weapon while it is on screen. */

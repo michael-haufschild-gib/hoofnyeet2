@@ -67,8 +67,9 @@ export class FootworkShow {
   }
 
   /** Local show time includes its comic release after the last damaging beat. */
-  draw(ageSeconds: number, width: number, height: number): boolean {
+  draw(ageSeconds: number, width: number, height: number, press = 0): boolean {
     if (!this.performance || !this.view.visible) return false;
+    if (this.performance instanceof CourtShow) this.performance.press = press;
     this.view.visible = this.performance.draw(ageSeconds, width, height);
     return this.view.visible;
   }

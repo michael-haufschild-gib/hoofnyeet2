@@ -18,7 +18,7 @@ export class Pennant {
   private readonly lead = cord();
   private readonly cloth = new Container({ label: 'banner' });
   private readonly paper = new Graphics();
-  private readonly print = boardLine(16, INK, 0);
+  readonly print = boardLine(16, INK, 0);
   width = 0;
 
   constructor() {

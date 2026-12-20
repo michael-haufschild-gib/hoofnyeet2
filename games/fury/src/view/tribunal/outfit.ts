@@ -95,14 +95,14 @@ export class Magistrate {
   readonly neck = new Container({ label: 'neck' });
   readonly wig: Sprite;
   readonly arm: Sprite;
-  readonly score: Container;
+  private readonly score?: Container;
   private readonly clothes: ReturnType<typeof outfit>;
   private readonly face: Sprite;
   private readonly still;
   private readonly excited;
   private readonly delay: number;
 
-  constructor(art: FuryArt, role: Robe, label: string) {
+  constructor(art: FuryArt, role: Robe, label?: string) {
     this.view = new Container({ label: role });
     const { row, wig } = CAST[role];
     this.delay = 0.06 * row;
@@ -131,8 +131,10 @@ export class Magistrate {
         this.arm = stuntProp(art, 'objection', this.view, 7, 72, 'glove');
         this.arm.anchor.set(0.56, 0.82);
     }
-    this.score = scoreCard(art, label, role !== 'general');
-    this.view.addChild(this.score);
+    if (label)
+      this.score = this.view.addChild(
+        scoreCard(art, label, role !== 'general'),
+      );
   }
 
   /** A thump travels through the shoulders, chin, wig and boots in that order. @hot */
@@ -143,9 +145,20 @@ export class Magistrate {
     this.view.y = 120 * (1 - enter + exit);
     this.view.visible = time > 0 && exit < 1;
     this.view.rotation = (1 - enter) * 0.24;
-    const wiggle = Math.sin(14 * time);
     const jolt = Math.sin(ease.linear((time - 0.16) / 0.16) * Math.PI);
-    const bounce = 6 * jolt + recoil;
+    this.react(time, delighted, recoil, lean, 6 * jolt);
+  }
+
+  /** A stolen bench rocks the same shoulders before there is a vote to show. @hot */
+  react(
+    time: number,
+    delighted: boolean,
+    recoil: number,
+    lean: number,
+    jolt = 0,
+  ) {
+    const wiggle = Math.sin(14 * time);
+    const bounce = jolt + recoil;
     const { cloth, left, right } = this.clothes;
     cloth.rotation = lean * 0.45;
     cloth.scale.y = (94 - bounce) / 144;
@@ -157,6 +170,7 @@ export class Magistrate {
     this.neck.rotation = lean + 0.055 * wiggle;
     this.face.texture = delighted ? this.excited : this.still;
     this.wig.rotation = lean * -0.39 - 0.043 * wiggle;
+    if (!this.score) return;
     const up = ease.outBack((time - 0.32) / 0.24);
     const lower = ease.inQuad((time - 1.77) / 0.19);
     const k = up - lower;

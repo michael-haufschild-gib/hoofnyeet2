@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { wound } from '../../src/sim/combat/blast';
 import { STEP } from '../../src/sim/tuning';
+import { fitLayout } from '../../src/view/stage';
+import { knockoutScreen } from '../interval/knockout';
 import { pressTicket } from '../../src/view/headliners/epitaph';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { findPerformer } from '../headliners/rehearsal';
@@ -134,6 +136,34 @@ void test('the wide-stage cuckoo keeps its beak in frame while its bells meet th
   }
 });
 
+void test('the cuckoo braces above the parasol on both rails even after rotating to portrait mid-crush', (t) => {
+  for (const seed of [1, 2]) {
+    const { b, lane, first, last, advance, strike, show } = pressStage(
+      t,
+      37,
+      seed === 1 ? 418 : 290,
+      0,
+      seed,
+    );
+    strike('both');
+    const beak = findPerformer(last, 'beak');
+    const bells = findPerformer(last, 'bells');
+    advance(40);
+    if (seed === 1) assert.equal(last.zIndex, first.zIndex);
+    show.stage.layout = fitLayout(knockoutScreen(320, 568));
+    for (const dt of [15, 4]) {
+      advance(dt);
+      const eye = lane.toLocal({ x: 6, y: -41 }, beak);
+      const joint = lane.toLocal({ x: 72, y: 10 }, bells);
+      assert.ok(eye.x * b.side > 20);
+      lane.sortChildren();
+      assert.ok(last.zIndex > first.zIndex);
+      assert.ok(lane.getChildIndex(last) > lane.getChildIndex(first));
+      assert.ok(Math.hypot(joint.x, joint.y + 148) < 0.01);
+    }
+  }
+});
+
 void test('the spare bell clocks the cuckoo then swings clear of its eye before both costumes break apart', (t) => {
   for (const seed of [1, 2]) {
     const stage = pressStage(t, 37, 418, 0, seed);
@@ -253,6 +283,38 @@ void test('a player who keeps mashing split kicks stays below the crush while bo
   assert.ok(Math.min(...kicks) < -68);
   assert.ok(Math.max(...kicks) < 3);
   assert.equal(stage.remains.length, 10);
+});
+
+void test('an escort helmet stays over its wearer then tumbles behind both closing pistons and the promoted bosses', (t) => {
+  const stage = pressStage(t);
+  const { s, a, b, lane, first, last } = stage;
+  stage.strike('first');
+  const prior = lane.getChildrenByLabel('tin helmet');
+  const escort = marchingSheep(s, s.time + 1.4, a.side);
+  escort.hard = true;
+  stage.advance(45);
+  const jaws = lane.getChildrenByLabel('meat press');
+  assert.equal(jaws.length, 2);
+  const hat = lane
+    .getChildrenByLabel('tin helmet')
+    .find((v) => !prior.includes(v));
+  if (!hat) assert.fail('missing plated escort');
+  lane.sortChildren();
+  assert.ok(lane.getChildIndex(hat) > lane.getChildIndex(first));
+  const angle = hat.rotation;
+  assert.equal(wound(s, b, b.hp, 'special', 'perfect'), true);
+  stage.advance(1);
+  for (let i = 0; i < 9; i++) stage.advance(6);
+  lane.sortChildren();
+  assert.notEqual(hat.rotation, angle);
+  assert.equal(hat.visible, true);
+  for (const jaw of jaws) {
+    assert.ok(lane.getChildIndex(hat) < lane.getChildIndex(jaw));
+    assert.ok(lane.getChildIndex(jaw) < lane.getChildIndex(first));
+    assert.ok(lane.getChildIndex(jaw) < lane.getChildIndex(last));
+  }
+  stage.advance(56);
+  assert.equal(hat.destroyed, true);
 });
 
 void test('the second boss can still kill the pony and release both jaws without a victory', (t) => {

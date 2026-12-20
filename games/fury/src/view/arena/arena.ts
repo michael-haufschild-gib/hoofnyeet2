@@ -175,10 +175,18 @@ export class Arena {
     // A punch only zooms in. Budget for 22 units of shake plus rotation.
     const edge = layout.span + 64;
     this.ground.update(edge, this.scroll, dt);
-    this.crowd.update({ time, dt, half, edge, scroll: this.scroll, phase });
+    this.crowd.update({
+      time,
+      dt,
+      half,
+      edge,
+      scroll: this.scroll,
+      phase,
+      hanging: layout.roof > 0,
+    });
     this.props.update(time, dt, this.scroll, edge);
     this.litter.update(this.scroll, dt);
-    this.evidence.update(this.scroll, dt);
+    this.evidence.update(this.scroll, dt, layout.roof > 0);
     this.plague.update(dt, layout.span, layout.ground / layout.zoom);
     this.rain.update(dt, layout);
     this.flyby.update(dt, time, layout);

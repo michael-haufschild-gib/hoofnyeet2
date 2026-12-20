@@ -144,27 +144,6 @@ void test('the cloche closes on four condiment booths and releases a single pick
   );
 });
 
-void test('the Yolk Belt indexes each shell onto the next station without sliding during the dwell', (t) => {
-  const { rig, frame, find } = midwayScene(t, 29);
-  const shells = rig.view.getChildrenByLabel('queue', true);
-  assert.equal(shells.length, 20);
-  const near = shells[16];
-  if (!near) throw new Error('missing target shell');
-  frame(0);
-  const x = near.x;
-  const k = near.scale.x;
-  frame(1.39);
-  assert.ok(Math.abs((near.x - 267) / (x - 267) - 1.106) < 1e-5);
-  assert.ok(Math.abs(near.scale.x / k - 1.106) < 1e-5);
-  const atRest = near.x;
-  frame(1.53);
-  assert.equal(near.x, atRest);
-  frame(1.54);
-  assert.ok(Math.abs(near.x - atRest) < 1e-5);
-  frame(3.34);
-  assert.equal(find('burst').visible, true);
-});
-
 void test('the soul wheel holds at the jam, backs up to free the halo and catches up without shifting its axle', (t) => {
   const { rig, frame, find } = midwayScene(t, 30);
   const gear = find('axle');

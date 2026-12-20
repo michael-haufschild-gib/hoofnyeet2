@@ -1,6 +1,7 @@
+import { CLIMATE } from '../content/climate';
 import { KNOCKOUT_CUES } from '../content/finish';
 import { venueAt } from '../sim/content/venues';
-import { billRampart, billWave } from './controls/billing';
+import { billedLead, billRampart, billWave } from './controls/billing';
 import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
 import { bossAt, overtime, pityCap, plusOneAt } from '../sim/content/realms';
@@ -14,6 +15,7 @@ import { oppositionLeft } from '../sim/combat/charge';
 import type { FuryEvent, FuryState } from '../sim/types/types';
 import { SUN_LAP, SUN_NOTICES } from './arena/doom';
 import { stageDeath } from './deaths';
+import { stealBench } from './tribunal/stolen';
 import { seatJudges } from './gear/judges';
 import { junkShower } from './gear/loot';
 import { stageMend, stageProc } from './gear/procs';
@@ -203,17 +205,22 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
   show.cues.play('rampage-fanfare');
 }
 
+function verdict(show: Show, s: FuryState) {
+  if (show.stolen) return 'APPEAL DENIED';
+  if (pressTicket(s)) return 'NOW KISS, YOU BASTARDS.';
+  if (billedLead(s) === CLIMATE) return 'EMISSIONS CUT IN HALF';
+  return epitaph(
+    show.hud.purse.last ?? bossAt(s.route, s.stop).actor,
+    !!plusOneAt(s.route, s.stop),
+  );
+}
+
 function onPhase(show: Show, s: FuryState, ev: Of<'phase'>) {
   if (ev.phase === 'intro') announceLevel(show, s, false);
   else if (ev.phase === 'clear') {
     show.banner.show({
       title: 'YEETED!',
-      sub: pressTicket(s)
-        ? 'NOW KISS, YOU BASTARDS.'
-        : epitaph(
-            show.hud.purse.last ?? bossAt(s.route, s.stop).actor,
-            !!plusOneAt(s.route, s.stop),
-          ),
+      sub: verdict(show, s),
       ink: show.art.handbill('verdict'),
       span: KNOCKOUT_CUES.rank,
     });
@@ -309,6 +316,8 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
       return onPhase(show, s, ev);
     case 'wave':
       return billWave(show, s, ev);
+    case 'shot':
+      return stealBench(show, s, ev.owner);
     case 'rampart':
       return billRampart(show, ev);
     case 'armed':

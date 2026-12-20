@@ -10,6 +10,7 @@ const GROWTH = 1.106;
 /** This belt recedes toward a vanishing point. The gaps grow in the same ratio as shell width. */
 class EggQueue {
   private readonly queue: Sprite[] = [];
+  private readonly bases: Sprite[] = [];
   private readonly rollers: Container[] = [];
   private readonly stain: Sprite;
 
@@ -22,6 +23,14 @@ class EggQueue {
         sprite.label = 'queue';
         this.queue.push(sprite);
       }
+    }
+    // The sheet stops at the rail. Turn the same surface around its cut
+    // edge to close the six nearest eggs only while they clear the lip.
+    for (let i = 0; i < 6; i++) {
+      const base = midwayJoint(past, art, 'cream', 0, 0, 37, 54);
+      base.label = 'shell base';
+      base.visible = false;
+      this.bases.push(base);
     }
     this.stain = midwayJoint(layer, art, 'spot', 0, 0, 14, 14);
     this.roller(layer, art, 824.5, 616, 1);
@@ -73,10 +82,33 @@ class EggQueue {
     }
   }
 
-  frame(t: number, tier: Tier) {
+  /** A single travelling jolt follows the physical station even while the queue indexes. @hot */
+  private spill(age: number) {
+    for (const shell of this.queue) {
+      const z = shell.scale.x;
+      const local = age - 0.31 - Math.max(0, 1.22 - z) * 0.46;
+      const up = midwayArc(local, 0.43);
+      const skip = midwayArc(local - 0.43, 0.19);
+      const free = ease.smoothstep((z - 0.73) / 0.16);
+      shell.y -= z * (9 * up + free * (106 * up + 23 * skip));
+      shell.rotation += 0.06 * up + free * (0.66 * up - 0.23 * skip);
+      const base = this.bases[shell.zIndex - 13];
+      if (!base || free * (up + skip) <= 0) continue;
+      base.visible = true;
+      base.zIndex = shell.zIndex - 0.1;
+      base.texture = shell.texture;
+      base.position.copyFrom(shell.position);
+      base.scale.set(z, 0.84 * z);
+      base.rotation = shell.rotation + Math.PI;
+    }
+  }
+
+  frame(t: number, tier: Tier, beltAge: number | undefined) {
     const index = Math.floor(t);
     const advance = ease.smoothstep((t - index) / 0.79);
     this.advanceQueue(index, advance);
+    for (const base of this.bases) base.visible = false;
+    if (beltAge !== undefined && beltAge < 1.5) this.spill(beltAge);
     for (let i = 0; i < this.rollers.length; i++) {
       const axle = this.rollers[i];
       if (!axle) continue;
@@ -146,11 +178,39 @@ export class YolkBelt {
     this.spitBack.rotation = -0.86 + 1.92 * r;
   }
 
+  /** The shell stays clamped. The yolk spins in it and finds the audience again. @hot */
+  private rightFace(age: number) {
+    const whip = ease.smoothstep((age - 0.32) / 0.42);
+    const overshoot = midwayArc(age - 0.74, 0.27);
+    const catchUp = midwayArc(age - 1.01, 0.17);
+    this.yolk.rotation += Math.PI * whip + 0.34 * overshoot - 0.09 * catchUp;
+    const startle = midwayArc(age - 0.27, 0.85);
+    this.yolk.y -= startle * 12;
+    this.eyes.scale.y += startle * 0.27;
+    this.mouth.scale.y += startle * 0.71;
+    this.mouth.scale.x += startle * 0.39;
+  }
+
+  /** The moving mouth, the spray and the next shell must stay connected on the turn. @hot */
+  private aim(flight: number, arc: number) {
+    const face = this.yolk;
+    const dx = (this.mouth.x - face.pivot.x) * face.scale.x;
+    const dy = (this.mouth.y - face.pivot.y) * face.scale.y;
+    const c = Math.cos(face.rotation);
+    const r = Math.sin(face.rotation);
+    const fromX = face.x + c * dx - r * dy;
+    const fromY = face.y + r * dx + c * dy;
+    this.spit.position.set(
+      fromX + (869 - fromX) * flight,
+      fromY + (480 - fromY) * flight - 73 * arc,
+    );
+  }
+
   /** The lamp stays steady. All motion is in the belt, rollers and cracked shell. @hot */
-  frame(time: number, tier: Tier, wreck: MidwayWreck | null) {
+  frame(time: number, tier: Tier, wreck: MidwayWreck | null, beltAge?: number) {
     const advance = wreck ? (wreck.left.travel + wreck.right.travel) * 0.15 : 0;
     const t = (time / PERIOD + advance) % 4;
-    this.belt.frame(t, tier);
+    this.belt.frame(t, tier, beltAge);
     const breath = midwayArc(t - 0.89, 0.81);
     const hiccup = midwayArc(t - 1.54, 0.51) + 0.32 * midwayArc(t - 2.05, 0.29);
     const blink = midwayArc(t - 0.34, 0.13) + midwayArc(t - 2.25, 0.18);
@@ -174,5 +234,9 @@ export class YolkBelt {
     this.spray.position.set(869 + 10 * splash, 480 - 21 * splash);
     this.spray.scale.set(-1.21 * splash, 1.04 * splash);
     this.jam(wreck);
+    if (beltAge !== undefined) {
+      this.rightFace(beltAge);
+      if (this.spit.visible) this.aim(flight, arc);
+    }
   }
 }

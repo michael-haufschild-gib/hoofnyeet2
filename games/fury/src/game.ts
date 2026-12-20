@@ -137,8 +137,12 @@ export function startFury(
     blur: 'play-on',
     flow: FURY_FLOW,
     scene: (ctx) => [
-      new FuryScene(ctx, kit, clock === 'audio', (round) =>
-        demolitionBest(run.save.get(), round),
+      new FuryScene(
+        ctx,
+        kit,
+        clock === 'audio',
+        host.platform.caps.motion,
+        (round) => demolitionBest(run.save.get(), round),
       ),
     ],
     ui: furyUi,

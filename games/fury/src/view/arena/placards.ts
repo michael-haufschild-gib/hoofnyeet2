@@ -160,9 +160,10 @@ export class Placards {
   }
 
   /** A heavy board lags behind the wrist and tips past the target on a sudden stop. */
-  hold(cell: number, fan: Sprite, shield: number, dt: number) {
+  hold(cell: number, fan: Sprite, shield: number, dt: number, hanging = false) {
     const placard = this.held.get(cell) ?? this.take(cell, fan);
     const { view } = placard;
+    placard.words.scale.y = hanging ? -1 : 1;
     placard.fresh = true;
     view.visible = true;
     if (fan.tint !== 0xffffff && placard.turn < 1) this.flip(placard, cell, dt);

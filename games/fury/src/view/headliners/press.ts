@@ -22,16 +22,26 @@ type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 type Point = { x: number; y: number };
 
 const BREAK = Math.round(KNOCKOUT_CUES.breakup / STEP);
-// Five ticks of locked jaws give even a 24 Hz draw a whole contact before the burst.
-const CONTACT = BREAK - 5;
+// Leave a full 12 Hz frame between the jaws meeting and the burst.
+const CONTACT = BREAK - 10;
 const RELEASE = 17;
+const JAW_DEPTH = 2.7;
 /** The two painted flanks meet here, above the folded legs and below the winged shoe. */
 export const PRESS_Y = -148;
+
+/** The finishing hoof may be across the ring from a Boot still peeling off the floor. */
+export function pressLane(s: FuryState) {
+  return s.meter.special?.footwork?.side ?? s.meter.guard?.footwork?.side ?? -1;
+}
 
 function platen(side: Side, layer: Container) {
   const ink = 0x2c101e;
   const accent = side === -1 ? 0xec2947 : 0x08b8a9;
-  const g = new Graphics({ label: 'meat press', zIndex: 2.7, visible: false });
+  const g = new Graphics({
+    label: 'meat press',
+    zIndex: JAW_DEPTH,
+    visible: false,
+  });
   g.roundRect(15, -24, 1080, 48, 9)
     .fill(ink)
     .rect(19, -18, 1070, 31)
@@ -92,6 +102,14 @@ function flank(actor: Headliner, out: Point) {
   out.y = view.y + sn * dx + c * dy;
 }
 
+// Keep the beak clear of the parasol on phones and the top crop on wide stages.
+function brace(span: number, closing: number, lift: number) {
+  if (span < 360) return 0.29 * lift;
+  // Tip through the first half of contact. An early tilt carries the beak off the edge.
+  const settle = (CONTACT + BREAK) / 2;
+  return 1.28 * ease.smoothstep((closing - 8) / (settle - 8));
+}
+
 function recoil(
   body: Catch,
   tick: number,
@@ -108,7 +126,7 @@ function recoil(
   );
   const load = ease.outCubic(age / (15 * STEP));
   const closing = close === undefined ? 0 : tick - close;
-  const u = ease.linear((closing - 28) / (CONTACT - 28));
+  const u = ease.linear((closing - 26) / (CONTACT - 26));
   const crush = ease.outQuad((closing - CONTACT) / (BREAK - CONTACT));
   const lift = ease.smoothstep(u);
   const rail = ev.side * Math.min(170, span * 0.46);
@@ -116,11 +134,8 @@ function recoil(
   const base = origin.y + (-104 - origin.y) * load;
   const y = base + (PRESS_Y - base) * lift - 48 * u * (1 - u);
   actor.finish(body.tick * STEP + Math.min(0.22, age), age);
-  // Tip the tall clock around its bells so the beak clears the landscape crop.
-  const tip =
-    actor.actor === 'cuckoo' && span >= 360
-      ? 1.28 * ease.smoothstep((closing - 9) / (CONTACT - 9))
-      : 0;
+  actor.view.zIndex = actor.actor === 'cuckoo' && span < 360 ? 3.1 : 3;
+  const tip = actor.actor === 'cuckoo' ? brace(span, closing, lift) : 0;
   actor.view.rotation =
     ev.side * (0.09 * load - 0.27 * lift - 0.04 * crush + tip);
   flank(actor, at);
@@ -137,7 +152,6 @@ function transfer(show: PressStage, body: Catch) {
   if (!actor) return;
   flank(actor, body.origin);
   actor.hit(body.tick * STEP, ev.cause === 'return' ? 'return' : 'hoof');
-  actor.view.zIndex = 3;
   show.stage.actors.addChild(actor.view);
 }
 
@@ -241,6 +255,7 @@ export class MeatPress {
       tick >= this.close + BREAK + RELEASE
     )
       return this.clear();
+    if (this.close !== undefined) show.cast.tins.sinkLoose(JAW_DEPTH - 0.1);
     const end =
       this.close === undefined ? tick : Math.min(this.close + BREAK, tick);
     for (const body of this.caught)

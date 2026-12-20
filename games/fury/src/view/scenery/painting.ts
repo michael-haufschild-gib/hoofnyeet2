@@ -1,12 +1,15 @@
+import { CLIMATE } from '../../content/climate';
+import { ClimateWorks } from './climate/factory';
 import type { RidgeFrame } from './showground/ridge';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
-import type { RealmId } from '../../sim/content/realms';
+import { realmArt, type RealmId } from '../../sim/content/realms';
 import type { ActorId } from '../../sim/content/roster';
 import type { Venue } from '../../sim/content/venues';
 import { CIRCUIT } from '../../sim/content/worlds';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { SunkenFlume } from '../flume/depth';
 import {
   CAROUSEL_PARTS,
   DUCK_FLOAT,
@@ -79,10 +82,16 @@ class Landscape {
   readonly front = new Container();
   readonly details: ReturnType<typeof dress>;
   private cutoff = 1;
+  private readonly depths;
 
   constructor(picture: Texture, art: FuryArt, scene: Venue) {
     this.image = new Sprite(picture);
     this.image.anchor.set(0.5, 1);
+    this.depths =
+      scene.id === 'flume'
+        ? new SunkenFlume(picture, art.get(realmArt('reef')), scene)
+        : null;
+    if (this.depths) this.front.addChild(this.depths.view);
     this.details = dress(scene, art, picture);
     if (this.details) this.front.addChild(this.details.view);
   }
@@ -95,6 +104,7 @@ class Landscape {
     this.front.scale.copyFrom(this.image.scale);
     this.front.y = top;
     this.cutoff = (lane - top) / (height * unit);
+    this.depths?.fit(-top / (height * unit), this.cutoff);
     if (this.details instanceof Windmill)
       this.details.fit(width, height, visible, lane / unit);
     if (this.details instanceof ReturnVenue)
@@ -105,6 +115,12 @@ class Landscape {
       this.details.fitSky(top / (height * unit), visible);
   }
 
+  partSea() {
+    return this.details instanceof MidwayMotion
+      ? this.details.partSea(this.image.texture)
+      : null;
+  }
+
   get responsive() {
     const rig = this.details;
     return rig && 'wreck' in rig ? rig : null;
@@ -112,10 +128,13 @@ class Landscape {
 
   /** Moving the whole assembly keeps the parts registered to the paint throughout a trip. @hot */
   place(x: number, seen: boolean, time: number, tier: Tier, fade: number) {
-    this.image.visible = seen;
     this.front.visible = seen;
-    if (!seen) return;
+    if (!seen) {
+      this.image.visible = false;
+      return;
+    }
     this.image.x = x;
+    this.image.visible = !this.depths?.frame(Math.max(0, time - fade));
     if (!this.details) return;
     this.front.x = x - (this.image.texture.width * this.image.scale.x) / 2;
     this.details.frame(time, tier, this.cutoff, fade);
@@ -127,6 +146,7 @@ export class Painting {
   readonly view = new Container({ label: 'painting' });
   readonly wind: FarmWinds | null;
   readonly racket: Showground | null;
+  readonly works: ClimateWorks | null;
   private readonly main: Landscape;
   private readonly mirror: Landscape;
   private readonly scene: Venue;
@@ -137,6 +157,7 @@ export class Painting {
   private margin = 0;
   private time = 0;
   private wrecked = false;
+  private readonly tide;
 
   /** The neighbour on the far side of the seam never supplies another wheel. */
   get mill() {
@@ -149,9 +170,13 @@ export class Painting {
     this.main = new Landscape(picture, art, this.scene);
     this.mirror = new Landscape(picture, art, this.scene);
     this.view.addChild(this.main.image, this.mirror.image);
+    this.tide = this.main.partSea();
+    if (this.tide) this.view.addChild(this.tide.view);
     this.wind = venue.level === 1 ? new FarmWinds(art) : null;
     if (this.wind) this.view.addChild(this.wind.view);
     this.view.addChild(this.main.front, this.mirror.front);
+    this.works = venue.level === CLIMATE.level ? new ClimateWorks(art) : null;
+    if (this.works) this.view.addChild(this.works.view);
     const { id } = venue;
     this.racket =
       venue.level <= CIRCUIT &&
@@ -164,6 +189,7 @@ export class Painting {
         ? new Showground(id, art)
         : null;
     if (this.racket) this.view.addChild(this.racket.view);
+    if (this.tide) this.view.addChild(this.tide.divers);
   }
 
   /** Sink the foot of each image into the track. Refitting leaves motion on its original timeline. */
@@ -177,24 +203,34 @@ export class Painting {
     );
     this.span = span;
     this.pan = pan;
+    this.tide?.fit(width, ground, lane, pan, span);
     const scale = span / this.main.image.texture.width;
     this.centre = width / 2;
     this.margin = (width + span) / 2 + 0.02 * width;
     this.main.fit(scale, top, width / span, lane);
     this.mirror.fit(-scale, top, width / span, lane);
     this.wind?.fit(width, span, top, lane);
+    this.works?.fit(width, ground, lane);
     this.racket?.fit(width, ground, lane);
   }
 
   /** A leg that connects at both ends of the screen still moves the set only once. */
   kick(side: Side) {
+    this.works?.kick(this.time, side);
     this.racket?.kick(this.time, side);
     this.main.responsive?.kick(this.time, side);
     this.mirror.responsive?.kick(this.time, side);
   }
 
   /** An empty move leaves the backdrop intact. A cover that saved the pony counts. */
-  react(s: FuryState) {
+  react(s: FuryState, beltAge?: number) {
+    if (this.scene.level === 29) {
+      const a = this.main.details;
+      const b = this.mirror.details;
+      if (a instanceof MidwayMotion) a.beltAge = beltAge;
+      if (b instanceof MidwayMotion) b.beltAge = beltAge;
+    }
+    if (s.phase === 'clear') this.tide?.lastWash(s.time - s.since);
     if (this.wrecked || !(this.racket || this.main.responsive)) return;
     if (!stageDamage(s)) return;
     this.wrecked = true;
@@ -210,6 +246,7 @@ export class Painting {
     world: Container,
     crowd: RidgeFrame['crowd'],
   ) {
+    this.works?.rivals(s, find);
     this.racket?.rivals(s, find, world, crowd);
     const rig = this.main.details;
     if (s.phase !== 'boss' || !(rig instanceof Waterworks)) return;
@@ -233,6 +270,7 @@ export class Painting {
     this.time = time;
     const offset = rollReturnVenue(shift, this.pan, this.span, this.margin);
     const x = offset - Math.round(offset / period) * period;
+    this.tide?.frame(time, this.fade);
     const other = x + (x > 0 ? -this.span : this.span);
     this.main.place(
       this.centre + x,
@@ -249,6 +287,7 @@ export class Painting {
       this.fade,
     );
     this.wind?.frame(time, shift);
+    this.works?.frame(shift, time, this.fade, tier);
     this.racket?.frame(shift, time, this.fade);
   }
 }

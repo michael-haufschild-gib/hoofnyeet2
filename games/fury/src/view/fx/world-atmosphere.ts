@@ -26,7 +26,7 @@ const SKY: Record<WorldId, number> = {
   pier: 2,
   morgue: 4,
   nebula: 11,
-  flume: 5,
+  flume: 6,
   cistern: 6,
   diner: 7,
   ashes: 8,
@@ -219,6 +219,18 @@ export class WorldAtmosphere {
       : (this.second ??= weatherProgram(true));
   }
 
+  /** The water already moves across the entire flume. Pick out a few clear bubbles and folds of light. */
+  private ink(world: WorldId, density: number) {
+    if (world === 'flume') {
+      this.view.blendMode = 'add';
+      this.view.alpha = 0.32;
+      return Math.min(density, 0.7);
+    }
+    this.view.blendMode = 'inherit';
+    this.view.alpha = density < 1 ? 0.65 : 1;
+    return density;
+  }
+
   update(
     world: WorldId,
     time: number,
@@ -230,7 +242,7 @@ export class WorldAtmosphere {
   ) {
     const height = Math.max(1, ground);
     this.view.scale.set(width, height);
-    this.view.alpha = density < 1 ? 0.65 : 1;
+    const detail = this.ink(world, density);
     this.view.visible = density >= 0.55;
     if (!this.view.visible) return;
 
@@ -247,7 +259,7 @@ export class WorldAtmosphere {
     if (sky.field) {
       // Keep the single-pixel offsets stable even on long recordings.
       // All turns and traversals are integral over the 64 second loop.
-      u.uDetail = Math.min(density, 1);
+      u.uDetail = Math.min(detail, 1);
       sky.field[0] = Math.max(1, width);
       sky.field[1] = height;
       sky.field[2] = (clock % 64) / 64;

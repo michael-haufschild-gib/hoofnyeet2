@@ -162,7 +162,7 @@ function onBlast(show: Show, ev: Of<'blast'>) {
 
 function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
   show.cast.contact(show.pony, s, ev);
-  show.pony.hurt(s, ev);
+  show.pony.hurt(s, ev, show.cast.portrait(s, ev));
   show.arena.crowd.cheer(0);
   show.ink.wound();
   show.stage.shake(0.85);

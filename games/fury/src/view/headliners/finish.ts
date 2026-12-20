@@ -1,6 +1,7 @@
 import { Graphics } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { Side } from '../../sim/types/types';
+import type { Layout } from '../stage';
 import type { Show } from '../show';
 import type { Headliner } from './headliner';
 
@@ -10,19 +11,22 @@ export function brokenPose(
   time: number,
   side: Side,
   k: number,
-  room: number,
+  layout: Layout,
 ) {
   const crunch =
     ease.outCubic(k / 0.12) * (1 - ease.smoothstep((k - 0.28) / 0.28));
   const rip = ease.smoothstep((k - 0.6) / 0.4);
   const view = actor.view;
   // Leave enough headroom for the recoil on wide stages and after rotation.
+  const room = layout.ground / layout.zoom;
   const close = Math.min(1, Math.max(0, (458 - room) / 120));
   const fit = 1 - 0.23 * close * ease.outCubic(k * 4);
   view.scale.x *= fit * (1 - crunch * 0.19 + rip * 0.18);
   view.scale.y *= fit * (1 + crunch * 0.11 + rip * 0.05);
   view.rotation += side * (0.12 * crunch + 0.19 * rip);
   view.y -= (37 - 33 * close) * ease.outCubic(k * 1.3) - 13 * rip;
+  // Let the face clear the ceiling only after the full recoil reads.
+  if (layout.roof) view.y += (23 - view.y) * ease.smoothstep((k - 0.55) / 0.45);
   // The rig hits its pained face quickly, then stays loaded almost to the pop.
   actor.finish(time + 0.09 * ease.outCubic(k / 0.17) + 0.13 * k);
 }

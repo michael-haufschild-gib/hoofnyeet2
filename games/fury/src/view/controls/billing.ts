@@ -1,3 +1,5 @@
+import { CLIMATE, climateRole } from '../../content/climate';
+import { venueAt } from '../../sim/content/venues';
 import { TIN_GUARD_FROM } from '../../sim/combat/carry';
 import { RIDERS_FROM } from '../../sim/chart/riders';
 import type { BossActor } from '../../sim/content/bosses';
@@ -6,8 +8,24 @@ import { recruitAt } from '../../sim/gear/crew';
 import { perkName } from '../../sim/gear/perks';
 import { perkLevel } from '../../sim/types/perk-ids';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { FuryCues } from '../../audio/player';
+import type { Arena } from '../arena/arena';
+import type { FuryArt } from '../art';
+import type { Banner } from '../banner';
+import type { Loadout } from '../gear/loadout';
+import type { FuryStage } from '../stage';
+import type { Stunts } from '../stunts';
 import type { Card } from './headline';
-import type { Show } from '../show';
+
+type BillStage = {
+  banner: Banner;
+  loadout: Loadout;
+  stunts: Stunts;
+  arena: Arena;
+  art: FuryArt;
+  cues: FuryCues;
+  stage: FuryStage;
+};
 
 type Opening = Extract<FuryEvent, { type: 'wave' }>;
 
@@ -79,7 +97,7 @@ const LESSONS: Readonly<Partial<Record<number, Card>>> = {
   },
 };
 
-function announceWave(show: Show, s: FuryState, ev: Opening) {
+function announceWave(show: BillStage, s: FuryState, ev: Opening) {
   const lesson = ev.wave === 0 ? LESSONS[s.stop] : undefined;
   if (lesson) return show.banner.show(lesson);
   const hire = ev.wave === 0 ? recruitAt(s.stop) : undefined;
@@ -104,15 +122,26 @@ function announceWave(show: Show, s: FuryState, ev: Opening) {
   show.banner.show({ title, span: 1.2, minor: true });
 }
 
+/** The public title follows the performing role, including on a resumed or reordered route. */
+export function billedLead(s: FuryState) {
+  const boss = bossAt(s.route, s.stop);
+  return climateRole(venueAt(s.route, s.stop).level, boss.actor)
+    ? CLIMATE
+    : boss;
+}
+
 /** The first bill introduces a new hire or rule. The second foreshadows the opening volley. */
-export function billWave(show: Show, s: FuryState, ev: Opening) {
+export function billWave(show: BillStage, s: FuryState, ev: Opening) {
   if (!ev.boss) return announceWave(show, s, ev);
   show.stunts.liftChorus(s.step);
   const solar = sunStop(s.route, s.stop);
   show.arena.doom.down = solar;
+  const lead = billedLead(s);
   const [title, sub] = s.rampart
     ? ['SMASH THE WALL!', 'OR IT FIRES BACK']
-    : CHALLENGES[bossAt(s.route, s.stop).actor];
+    : lead === CLIMATE
+      ? [CLIMATE.name, 'KICK THE SMOG BACK']
+      : CHALLENGES[lead.actor];
   show.banner.show({
     title,
     sub,
@@ -126,7 +155,7 @@ export function billWave(show: Show, s: FuryState, ev: Opening) {
 
 /** Give the loose steel its own warning before the boss can load it. */
 export function billRampart(
-  show: Show,
+  show: BillStage,
   ev: Extract<FuryEvent, { type: 'rampart' }>,
 ) {
   if (ev.stage === 'spill') {

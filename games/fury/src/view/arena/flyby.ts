@@ -308,6 +308,7 @@ export class Flyby {
     const bird = this.pilot;
     const link = this.flight;
     if (link.kind === 'cruise') this.across += dt / CROSSING;
+    this.rag.print.scale.y = layout.roof ? -1 : 1;
     this.coast(layout, time);
     if (link.kind === 'cruise') {
       bird.view.scale.set(-0.48 * this.dir, 0.48);

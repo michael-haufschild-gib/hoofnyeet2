@@ -6,6 +6,7 @@ import type { FuryArt } from '../art';
 /** The paper cutouts the puppeteer hangs on an actor's bones. */
 export function wardrobe(art: FuryArt, actor: PlayerRole) {
   if (actor === 'hogball') return hogballKit(art);
+  if (actor === 'smog') return [0, 3, 2].map((i) => art.cutout('paddock', i));
   if (actor === 'broccoli')
     return [9, 8].map((i) => art.cutout('bonebroth', i));
   if (actor === 'drummer')

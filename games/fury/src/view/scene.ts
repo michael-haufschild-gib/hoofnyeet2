@@ -1,4 +1,7 @@
-import type { DeepReadonly } from '../../../../packages/core/src/index';
+import type {
+  CapsPort,
+  DeepReadonly,
+} from '../../../../packages/core/src/index';
 import {
   type FrameInfo,
   type GameTypes,
@@ -12,6 +15,7 @@ import {
   LabelFont,
   type RenderHost,
 } from '../../../../packages/render/src/index';
+import { BeltGravity } from './controls/gravity';
 import { FURY_LETTERS } from './controls/print';
 import { FuryCues } from '../audio/player';
 import { FurySession } from '../session';
@@ -47,6 +51,7 @@ export class FuryScene implements Presenter<Drawn> {
   private readonly cues: FuryCues;
   private readonly follows: boolean;
   private readonly best;
+  private readonly gravity: BeltGravity;
   private size: Layout;
   private stepped = 0;
 
@@ -55,6 +60,7 @@ export class FuryScene implements Presenter<Drawn> {
     ctx: ViewContext<RenderHost>,
     kit: FuryKit,
     follows: boolean,
+    motion: CapsPort['motion'],
     best?: (round: Readonly<Demolition>) => number | null,
   ) {
     this.render = ctx.render;
@@ -62,6 +68,7 @@ export class FuryScene implements Presenter<Drawn> {
     this.cues = new FuryCues(ctx.cues, kit.audio);
     this.follows = follows;
     this.best = best;
+    this.gravity = new BeltGravity(motion);
     this.size = ctx.layout.get();
     // Again rebuilds the labels at the same glyph resolution. Keep their
     // pages until the host disposes this presenter and then its run.
@@ -111,7 +118,10 @@ export class FuryScene implements Presenter<Drawn> {
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
     const taps = retryWaiting(live) ? NO_TAPS : f.preview;
-    this.kit.session?.update(live, f.renderTime, dt, taps);
+    const session = this.kit.session;
+    if (!session) return;
+    this.gravity.place(session.layout, live);
+    session.update(live, f.renderTime, dt, taps);
   }
 
   /** The middle of the bus ride leaves the perk choice and the new ground print separate. */

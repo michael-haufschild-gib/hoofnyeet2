@@ -104,3 +104,35 @@ for (const [level, actor, clip, nuke] of [
     );
     assert.deepEqual(haptics.pulses, [42, [38, 23, 65]]);
   });
+
+void test('the winning Combine sounds the sausage catch and dash during the close-up while stray splats stay muted', async (t) => {
+  const { s, ev } = lastPlate(t, 1, false);
+  assert.equal(ev.actor, 'baler');
+  const { audio, cues, engine, context, frames } = await furySoundPage(t, {
+    autoplay: 'allowed',
+  });
+  t.after(() => engine.dispose());
+  const clips = ['splat', 'sausage-march'] as const;
+  await audio.load(clips.filter((id) => levelSounds(s).includes(id)));
+  cues.at(s.step, s);
+  for (let tick = 1; tick <= 140; tick++) {
+    frames.frame(1000 + (1000 * tick) / 120);
+    stepOnce(s);
+    cues.at(s.step, s);
+    if (tick === 105) {
+      cues.play('smack');
+      cues.play('catch-link');
+    }
+    if (tick === 140) cues.play('leg-it');
+  }
+  assert.deepEqual(
+    context.started.map((source) => [
+      clips.find((id) => engine.sounds.buffer(id) === source.buffer),
+      source.playbackRate.value,
+    ]),
+    [
+      ['splat', 0.87],
+      ['sausage-march', 1.35],
+    ],
+  );
+});

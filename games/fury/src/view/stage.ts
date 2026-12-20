@@ -1,7 +1,7 @@
 import { STEP } from '../sim/tuning';
-import type { FuryState } from '../sim/types/types';
+import type { FuryState, Side } from '../sim/types/types';
 import { ease, type ViewportInfo } from '../../../../packages/core/src/index';
-import { furyControls, type FuryPadLayout } from '../controls';
+import { furyControls } from '../controls';
 import { Container, Graphics } from 'pixi.js';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FuryArt } from './art';
@@ -9,27 +9,15 @@ import { TornSky } from './fx/torn-sky';
 import { WingedShoe } from './headliners/winged-shoe';
 import { SHOE_SHEET } from './pictures';
 import { Scenery } from './arena/parallax';
+import { fightZoom, turnBelt } from './controls/gravity';
+import type { Layout } from './controls/layout';
 import { fitScoreboard, fitSky } from './controls/scoreboard';
 
-/** How the world maps onto the canvas, recomputed on every resize. */
-export interface Layout extends FuryPadLayout {
-  board: ReturnType<typeof fitScoreboard>;
-  sky: ReturnType<typeof fitSky>;
-  width: number;
-  height: number;
-  /** Pixels per world unit. */
-  zoom: number;
-  /** Screen position of the pony's hooves. */
-  cx: number;
-  ground: number;
-  /** World units visible either side of the pony. */
-  span: number;
-  /**
-   * Screen height of the top of the strip the fight happens in. Nothing that
-   * only decorates is allowed to sit below it for long.
-   */
-  lane: number;
-}
+export {
+  hitLabelArea,
+  type HitLabelRoom,
+  type Layout,
+} from './controls/layout';
 
 /** World units above the ground that the fighters' heads reach. */
 export const HEADROOM = 170;
@@ -67,7 +55,7 @@ export function fitLayout(view: ViewportInfo): Layout {
   const { width, height } = view;
   const controls = furyControls(view);
   const { play, portrait } = controls;
-  const zoom = Math.min(width / (portrait ? 580 : 760), play / 470);
+  const zoom = fightZoom(width, portrait, play);
   const ground = Math.round(
     Math.min(
       play * (portrait ? 0.83 : 0.76),
@@ -84,6 +72,8 @@ export function fitLayout(view: ViewportInfo): Layout {
     sky: fitSky(board, controls.ui, ground, zoom, lane, width / 2),
     zoom,
     cx: width / 2,
+    roof: 0,
+    beltAge: undefined,
     ground,
     span: width / 2 / zoom,
     lane,
@@ -147,6 +137,7 @@ export class FuryStage {
   private subject = 0;
   private contactY = 0;
   private stop = 0;
+  private pressSide: Side | 0 = 0;
   private clock = 0;
 
   /** Builds the layer tree under `host`'s root, laid out on a `width` × `height` CSS px canvas. */
@@ -214,11 +205,12 @@ export class FuryStage {
   }
 
   /** Frame the finishing blow. Two simultaneous knockouts share the centre. */
-  closeUp(x: number, y: number, stop: number) {
+  closeUp(x: number, y: number, stop: number, press: Side | 0 = 0) {
     const first = this.clock - this.closeAt >= 0.2;
     this.subject = first ? x : 0;
     this.contactY = first ? y : (y + this.contactY) * 0.5;
     this.stop = stop;
+    this.pressSide = press;
     this.closeAt = this.clock;
     this.punch = 0;
     return first;
@@ -233,9 +225,25 @@ export class FuryStage {
     if (kittens) this.world.addChildAt(kittens, depth);
   }
 
+  /** On a narrow stage the winning foot and the prize take opposite corners. */
+  get pressCorner() {
+    return this.layout.portrait ? this.pressSide : 0;
+  }
+
   /** Seconds on the same clock as the departing actors, including any held contact. */
   get closingAge() {
     return this.clock - this.closeAt;
+  }
+
+  // The torn sky hides the painting. Keep the flues behind the split planet until both halves land.
+  private frameFlues() {
+    const painting = this.scenery.live;
+    const flues = painting?.works?.view;
+    if (!painting || !flues) return;
+    if (this.paper.view.visible) {
+      if (flues.parent !== this.fight)
+        this.fight.addChildAt(flues, this.fight.getChildIndex(this.world));
+    } else if (flues.parent === this.fight) painting.view.addChild(flues);
   }
 
   private finale(age: number) {
@@ -258,7 +266,8 @@ export class FuryStage {
       y,
       this.stop,
     );
-    this.shoe.pose(age, layout, x, y, this.stop);
+    this.frameFlues();
+    this.shoe.pose(age, layout, x, y, this.stop, this.pressCorner);
     this.labels.alpha =
       1 - ease.smoothstep(age / 0.18) + ease.smoothstep((age - 1.12) / 0.3);
   }
@@ -294,6 +303,7 @@ export class FuryStage {
     this.world.position.set(cx + dx - pan, ground + dy + push * zoom * 76);
     this.world.rotation =
       power > 0 ? Math.sin(recoil * Math.PI * 2) * power * ROLL : 0;
+    turnBelt(this.layout, this.world, this.scenery.view, this.air);
     this.followCamera(this.set);
     if (this.overhead.children.length) this.followCamera(this.overhead);
     this.finale(age);
@@ -309,87 +319,4 @@ export class FuryStage {
     this.fight.destroy({ children: true, context: true });
     this.screen.destroy({ children: true, context: true });
   }
-}
-
-// The pony's face owns the centre. Leave the death count legible at the left.
-function waveLabels(layout: Layout, x: number, speaking: boolean) {
-  const { board, sky, ground, zoom, cx, ui } = layout;
-  const west = x < cx;
-  const right = west ? cx - sky.gap : board.right;
-  let left = west ? board.left : cx + sky.gap;
-  let top =
-    (speaking ? Math.max(sky.bottom, board.bottom) : board.bottom) + 3 * ui;
-  let bottom = ground - 108 * zoom;
-  if (west && !sky.stack) left += 180 * sky.signScale;
-  if (west && sky.stack) {
-    const above = sky.signTop - 5 * sky.signScale;
-    const below = sky.signTop + 108 * sky.signScale + 3 * ui;
-    bottom = ground - 96 * zoom;
-    if (above - top > bottom - below) bottom = above;
-    else top = Math.max(top, below);
-  }
-  return { left, right, top, bottom };
-}
-
-/** Region left to impact lettering by the live bill and the fighters. */
-export type HitLabelRoom =
-  | 'wave'
-  | 'below'
-  | 'boss'
-  | 'wings'
-  | 'hidden'
-  | 'orbital';
-
-function boutLabels(layout: Layout, west: boolean, speaking: boolean) {
-  const { board, ui, sky, cx } = layout;
-  const { ring, bout } = sky;
-  const { top, bottom } = ring;
-  // On a short screen the biggest heads cross the inner ends of their
-  // armour. Use the vacant card for the grades whenever it falls quiet.
-  if (board.split && !speaking) {
-    const left = west ? bout.left : cx + 2 * ui;
-    const right = west ? cx - 2 * ui : bout.right;
-    return { left, right, top, bottom };
-  }
-  const left = west ? ring.outerLeft : ring.right + 4 * ui;
-  const right = west ? ring.left - 4 * ui : ring.outerRight;
-  return { left, right, top, bottom };
-}
-
-// The satellite takes the roof. Leave its operator, the switch and the egg clear.
-function broadcastLabels(layout: Layout, west: boolean) {
-  const { ground, zoom, board, sky, cx, ui } = layout;
-  const gap = 140 * zoom;
-  const left = west ? board.left : cx + gap;
-  const right = west ? cx - gap : board.right;
-  const bottom = ground - 18 * zoom;
-  const desk = Math.max(board.bottom, sky.bottom) + 132 * zoom;
-  const top = Math.min(bottom - 40 * ui, Math.max(ground - 132 * zoom, desk));
-  const payHeight = Math.min(23 * ui, (bottom - top) * 0.35);
-  return { left, right, top, bottom, boss: false, payTop: top, payHeight };
-}
-
-/** Grade and takings share one wing. Neither may stray into the return flight. */
-export function hitLabelArea(layout: Layout, x: number, room: HitLabelRoom) {
-  const { ui, cx, sky, board } = layout;
-  const west = x < cx;
-  if (room === 'orbital') return broadcastLabels(layout, west);
-  const boss = room === 'boss' || room === 'wings';
-  const box = boss
-    ? boutLabels(layout, west, room === 'wings')
-    : waveLabels(layout, x, room === 'below');
-  let payTop = box.top;
-  let payHeight = Math.min(30 * ui, (box.bottom - box.top) * 0.45);
-  // In waves the price still fits above the sign when the cry goes below.
-  if (!boss && west && sky.stack) {
-    const high =
-      (room === 'below' ? Math.max(board.bottom, sky.bottom) : board.bottom) +
-      3 * ui;
-    const air = sky.signTop - 5 * sky.signScale - high;
-    if (air >= 22 * ui) {
-      payTop = high;
-      payHeight = Math.min(air, 30 * ui);
-    }
-  }
-  return { ...box, boss, payTop, payHeight };
 }

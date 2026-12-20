@@ -1,3 +1,4 @@
+import { CLIMATE, climateRole } from '../content/climate';
 import { MenuButton } from './paper/button';
 import {
   useLayoutEffect,
@@ -66,7 +67,9 @@ function Hoofprint() {
   );
 }
 
-function culprit({ killer }: FuryState) {
+function culprit({ killer, route, stop }: FuryState) {
+  if (killer && climateRole(venueAt(route, stop).level, killer))
+    return 'Killed by ' + CLIMATE.name + '.';
   return 'Killed by ' + (killer ? actorDef(killer).name : 'bad luck') + '.';
 }
 

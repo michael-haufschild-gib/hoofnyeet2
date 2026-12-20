@@ -290,3 +290,50 @@ void test('a Napalm overlap ending three ticks before the next Riverdance pair w
   }
   assert.deepEqual(faces, [1, 1, 1, 1, 1, -1, -1, 1]);
 });
+
+void test('a reversal nine ticks after knockout turns immediately without peeling the winning heel off the moving boss', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, cast, pony, draw, advance } = contactStage(t);
+    s.phase = 'boss';
+    s.stop = 23;
+    s.enemies.length = 0;
+    const boss = marchingSheep(s, STEP, side);
+    boss.kind = 'boss';
+    boss.actor = 'blueSun';
+    boss.path = { type: 'lunge', d: 234, span: 0.72 };
+    draw(290);
+    advance(side === 1 ? 'R' : 'L');
+    assert.equal(s.phase, 'clear');
+    const path = [];
+    for (let i = 0; i <= 12; i++) {
+      if (i === 9) advance(side === 1 ? 'L' : 'R');
+      else if (i) advance();
+      draw(290);
+      assert.equal(pony.view.scale.x, i < 9 ? -side : side);
+      const hit = cast.blows.point(boss.uid);
+      if (!hit) assert.fail('lost final contact ' + i);
+      const tip = shoeTip(pony, side);
+      assert.ok(
+        Math.hypot(tip.x - hit.x, tip.y - hit.y) < 0.01,
+        'toe drift at +' + i,
+      );
+      if (i >= 9) path.push(tip.x);
+    }
+    assert.equal(new Set(path).size, 4);
+    const edge = shoeTip(pony, side);
+    advance();
+    draw(290);
+    assert.equal(cast.blows.held(boss.uid), false);
+    const free = shoeTip(pony, side);
+    const release = Math.hypot(free.x - edge.x, free.y - edge.y);
+    assert.ok(release > 0.1 && release < 16);
+    for (let i = 0; i < 10; i++) advance();
+    draw(290);
+    assert.ok(
+      Math.hypot(
+        shoeTip(pony, side).x - edge.x,
+        shoeTip(pony, side).y - edge.y,
+      ) > 32,
+    );
+  }
+});

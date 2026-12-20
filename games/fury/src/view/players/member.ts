@@ -1,3 +1,4 @@
+import { climateRole } from '../../content/climate';
 import { seatRound, type HatSpot } from '../gear/tinhats';
 import { type Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
@@ -41,18 +42,30 @@ function loadFor(s: FuryState, e: Enemy) {
   return null;
 }
 
-function bossRound(actor: ActorId, art: FuryArt) {
+function bossRound(actor: ActorId, art: FuryArt, smog: boolean) {
+  if (smog) return new Player('smog', art);
   if (actor === 'turkey') return new Player('broccoli', art);
   const ammo = bossAmmo(actor);
   return PERFORMERS[ammo] ? new Player(ammo, art) : art.actor(ammo);
 }
 
+function roleFor(s: FuryState, actor: ActorId, undead: boolean) {
+  if (undead) return 'guest';
+  return climateRole(venueAt(s.route, s.stop).level, actor)
+    ? 'climate'
+    : 'principal';
+}
+
 function picture(e: Enemy, art: FuryArt, s: FuryState, undead: boolean) {
   const actor = e.actor;
   if (e.kind === 'boss' && hasAct(actor)) {
-    const round = bossRound(actor, art);
-    return new Headliner(actor, art.headliner(actor), round, art, undead);
+    const role = roleFor(s, actor, undead);
+    const round = bossRound(actor, art, role === 'climate');
+    return new Headliner(actor, art.headliner(actor), round, art, role);
   }
+  // A shot can outlive its shooter between two draws. The bill still identifies the factory.
+  if (actor === 'boiledOrb' && roleFor(s, actor, undead) === 'climate')
+    return new Player('smog', art);
   if (actor === 'skeleton') return new Player('drummer', art);
   if (
     actor === 'tomato' &&
@@ -320,8 +333,12 @@ export class CastMember {
     spot.lean = sprite.rotation;
     spot.alpha = sprite.alpha;
     spot.lane = sprite.zIndex;
-    if (e.kind === 'shot' && player instanceof Sprite) {
-      spot.tall = player.height;
+    if (
+      e.kind === 'shot' &&
+      (player instanceof Sprite || e.actor === 'boiledOrb')
+    ) {
+      spot.tall =
+        player instanceof Sprite ? player.height : sprite.scale.y * 100;
       return seatRound(spot, e.actor, 1);
     }
     if (grip?.seatHelmet(layer, spot))

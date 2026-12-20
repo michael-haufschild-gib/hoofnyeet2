@@ -64,6 +64,7 @@ export class FrontRow {
   private readonly art: FuryArt;
   private readonly crowd: Crowd;
   private readonly act: Volley;
+  private readonly cast: Pick<CastView, 'portrait'>;
   private readonly twins: HeadOn;
   private readonly tread: Tread;
   private readonly choir: MilkChoir;
@@ -77,10 +78,11 @@ export class FrontRow {
     art: FuryArt,
     crowd: Crowd,
     cues: Pick<FuryCues, 'play'>,
-    cast: Pick<CastView, 'target'>,
+    cast: Pick<CastView, 'target' | 'portrait'>,
   ) {
     this.stage = stage;
     this.art = art;
+    this.cast = cast;
     this.crowd = crowd;
     stage.back.addChild(this.stand);
     this.act = new Volley(this.stand, stage.fx, art);
@@ -168,14 +170,16 @@ export class FrontRow {
     return this.drives[side]?.wheel(uid) ?? null;
   }
 
-  private earn(time: number, hit: Hit, events: readonly FuryEvent[]) {
+  private earn(s: FuryState, hit: Hit, events: readonly FuryEvent[]) {
     const side = hit.side;
     const dead = fallen(events, hit.uid);
-    if (dead) this.twins.book(time, dead);
+    if (dead) this.twins.book(s.time, dead);
     this.crowd.cheer(hit.x);
     if (this.row.length >= SPECIAL_TEETH) return;
     const p = this.spare();
-    p.bank(side, hit, dead);
+    const shell =
+      dead?.kind === 'shot' ? this.cast.portrait(s, dead) : undefined;
+    p.bank(side, hit, dead, shell);
     this.row.unshift(p);
   }
 
@@ -210,12 +214,12 @@ export class FrontRow {
   }
 
   /** The returned shot can hit either a boss or an ordinary thrower. */
-  private spit(events: readonly FuryEvent[]) {
+  private spit(s: FuryState, events: readonly FuryEvent[]) {
     let round: Extract<FuryEvent, { type: 'kill' }> | undefined;
     for (const ev of events) {
       if (ev.type === 'kill' && ev.kind === 'shot') round = ev;
       if (round && returned(ev, round.uid))
-        return this.act.belch(round.side, this.art.actor(round.actor));
+        return this.act.belch(round.side, this.cast.portrait(s, round));
     }
   }
 
@@ -233,7 +237,7 @@ export class FrontRow {
       const hit = direct(events, i);
       if (!hit) continue;
       if (launch?.atHit === hits) this.reserve(launch);
-      this.earn(s.time, hit, events);
+      this.earn(s, hit, events);
       hits++;
     }
   }
@@ -255,7 +259,7 @@ export class FrontRow {
     this.settle(s, events);
     if (move?.id === 'bovine') this.choir.read(events, s, launch !== null);
     if (move?.id === 'dung') {
-      this.spit(events);
+      this.spit(s, events);
       this.tread.read(events, s.time, launch !== null);
     }
   }

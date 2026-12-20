@@ -1,4 +1,4 @@
-import { Container, Graphics, Matrix } from 'pixi.js';
+import { Container, Graphics, Matrix, type Texture } from 'pixi.js';
 import { createScope } from '../../../../packages/core/src/index';
 import {
   compileRig,
@@ -46,6 +46,7 @@ const NO_EVENTS: readonly RigEvent[] = [];
 /** A flourish the pony performs on top of its usual pose. */
 export type Flourish = 'spin' | 'dance';
 
+type Hurt = Extract<FuryEvent, { type: 'hurt' }>;
 type Jig = ReturnType<typeof jigKick>;
 /** How far above the body's middle the flies circle, px. */
 const FLIES_ABOVE = 27;
@@ -186,7 +187,7 @@ export class PonyView {
 
   /** Preserve contact in the opposite lane. Return true on the first buck of a twerk. */
   kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
-    this.marks[ev.side].interrupt(s.time);
+    this.marks[ev.side].interrupt(s.time, s.time - winningDelay(s));
     this.moves.attacks.kick(s, ev);
     return this.gag.kick(s, ev);
   }
@@ -235,10 +236,10 @@ export class PonyView {
   }
 
   /** Starts the stagger and flinch on the tick of a hit, away from the attacker. */
-  hurt(s: FuryState, ev: Extract<FuryEvent, { type: 'hurt' }>) {
+  hurt(s: FuryState, ev: Hurt, face?: Texture) {
     this.hitSide = ev.side;
     this.hitAt = s.time;
-    this.gag.spit.catch(s, ev);
+    this.gag.spit.catch(s, ev, face);
   }
 
   /** Launch away from the actual blow even when its flock fills both lanes. */

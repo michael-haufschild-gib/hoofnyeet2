@@ -16,6 +16,8 @@ const CLOSE_UP: ReadonlySet<FuryCue> = new Set<FuryCue>([
   'super-wood',
   'boss-wind',
   'unminced',
+  'catch-link',
+  'leg-it',
   'boss-crack',
   'boss-slam',
   'boss-pop',

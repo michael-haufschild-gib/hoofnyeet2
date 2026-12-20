@@ -1,5 +1,4 @@
 import { Container, Sprite, Texture } from 'pixi.js';
-import type { ActorId } from '../../../sim/content/roster';
 import type { FuryEvent, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
 import { TIN_HAT } from '../../cast';
@@ -18,7 +17,7 @@ function prop(kind: Hit['kind'], killed: boolean): Keepsake {
   return killed ? 'tooth' : 'hat';
 }
 
-function fragment(art: FuryArt, kind: Keepsake, who: ActorId | undefined) {
+function fragment(art: FuryArt, kind: Keepsake, shell?: Texture) {
   switch (kind) {
     case 'rim':
       return art.frame('/arcade/bandwagon.webp', 376, 0, 136, 136);
@@ -27,7 +26,7 @@ function fragment(art: FuryArt, kind: Keepsake, who: ActorId | undefined) {
     case 'coin':
       return art.actor('piggy', 3);
     case 'shell':
-      return who ? art.actor(who) : art.common('sprites/eye');
+      return shell ?? art.common('sprites/eye');
     case 'tooth':
       return art.common('carnage/tooth');
   }
@@ -64,12 +63,12 @@ export class Rebound {
   }
 
   /** A checkpoint remembers how many teeth were earned, without borrowing the previous arena's actors. */
-  bank(side: Side, hit?: Hit, dead?: Kill) {
+  bank(side: Side, hit?: Hit, dead?: Kill, shell?: Texture) {
     this.busy = true;
     this.side = side;
     const kind = hit ? prop(hit.kind, !!dead) : 'tooth';
     this.uid = kind === 'tooth' && dead ? dead.uid : -1;
-    const texture = fragment(this.art, kind, dead?.actor);
+    const texture = fragment(this.art, kind, shell);
     this.scrap.texture = texture;
     this.scrap.label = kind;
     this.scrap.visible = true;

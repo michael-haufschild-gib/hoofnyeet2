@@ -2,6 +2,9 @@ import { Container, Sprite, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { actorDef } from '../../sim/content/roster';
+import type { Layout } from '../stage';
+import { HangTime } from './hang';
 import { stuntProp } from '../gear/acts';
 import { laneDepth, laneRise } from '../players/runway';
 
@@ -15,6 +18,8 @@ class Spoke {
   readonly view = new Container({ label: 'passenger', visible: false });
   private readonly face = new Sprite();
   private readonly bone: Sprite;
+  private readonly hang: HangTime;
+  private blood = 0;
   private caught = -1;
   private thrown = -1;
   private startX = 0;
@@ -26,10 +31,12 @@ class Spoke {
     this.bone = stuntProp(art, 'bonebroth', this.view, 7, 42, 'loose change');
     this.face.anchor.set(0.5, 0.52);
     this.view.addChild(this.face);
+    this.hang = new HangTime(art);
   }
 
   enter(art: FuryArt, victim: Casualty, time: number, span: number) {
     this.caught = time;
+    this.blood = actorDef(victim.actor).blood;
     this.thrown = -1;
     const texture = art.actor(victim.actor);
     this.face.texture = texture;
@@ -38,6 +45,18 @@ class Spoke {
     const depth = laneDepth(span, Math.abs(victim.x));
     this.startX = victim.x - victim.side * depth;
     this.startY = -47 - victim.y - laneRise(depth);
+  }
+
+  seated(time: number) {
+    return this.caught >= 0 && this.thrown < 0 && time - this.caught >= 0.14;
+  }
+
+  lift(index: number, side: Side) {
+    this.hang.catch(this.view, index, side, this.blood);
+  }
+
+  suspended(layout: Layout, age: number) {
+    return this.hang.pose(this.view, this.face, this.bone, layout, age);
   }
 
   flying(time: number) {
@@ -100,6 +119,7 @@ class Spoke {
 
   clear() {
     this.view.visible = false;
+    this.hang.clear();
     this.face.texture = Texture.EMPTY;
     this.thrown = -1;
     this.caught = -1;
@@ -153,9 +173,12 @@ export class Roundup {
   }
 
   /** Putting the brakes on flings one of the older passengers through the scenery. */
-  steer(time: number, side: Side) {
+  steer(s: FuryState, layout: Layout, side: Side) {
+    const { time } = s;
     if (this.direction === side) return;
     if (time - this.pitched > 0.44 && this.count > 2) {
+      // Seat counts must agree even if a hitch swallowed the passenger's first draw.
+      this.pose(s, time, layout, 0);
       for (const rider of this.riders) {
         if (rider.toss(time, this.direction)) {
           this.pitched = time;
@@ -178,14 +201,27 @@ export class Roundup {
     return side * (span + 112) * ease.linear(depart / 0.41);
   }
 
+  /** Only passengers already in their seats can lift. New victims keep their normal exit. */
+  lift(s: FuryState, layout: Layout, side: Side) {
+    let seats = 0;
+    for (const rider of this.riders) if (rider.seated(s.time)) seats++;
+    if (seats < 4) return false;
+    this.pose(s, s.time, layout, 0);
+    let slot = 0;
+    for (const rider of this.riders)
+      if (rider.seated(s.time)) rider.lift(slot++, side);
+    return true;
+  }
+
   /** Remain behind the kicks until the two halves part. @hot */
-  pose(s: FuryState, time: number, span: number, depart: number) {
+  pose(s: FuryState, time: number, layout: Layout, depart: number, age = -1) {
+    const span = layout.span;
     if (!this.count) return;
     const change = this.centre(time);
     const x = change * Math.min(213, span - 77);
     const y = -64 - (1 - change * change) * 87 - 4 * Math.sin(16 * time);
     const roll = this.rotation(time);
-    this.hub.visible = this.count >= 3 && depart < 0.105;
+    this.hub.visible = age < 0 && this.count >= 3 && depart < 0.105;
     this.hub.position.set(x, y);
     this.hub.rotation = roll;
     this.hub.alpha = 1 - ease.linear(depart / 0.105);
@@ -195,14 +231,9 @@ export class Roundup {
     for (let i = 0; i < this.riders.length; i++) {
       const target = i % 2 === 0 ? left : right;
       const angle = roll + (i * CIRCLE) / SPOKES;
-      this.riders[i]?.wind(
-        time,
-        angle,
-        x + (target - x) * lead,
-        y,
-        span,
-        depart,
-      );
+      const rider = this.riders[i];
+      if (age >= 0 && rider?.suspended(layout, age)) continue;
+      rider?.wind(time, angle, x + (target - x) * lead, y, span, depart);
     }
   }
 

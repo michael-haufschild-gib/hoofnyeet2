@@ -1,4 +1,8 @@
 import { type Container, type PointData, Sprite, type Texture } from 'pixi.js';
+import { CLIMATE, climateRole } from '../../content/climate';
+import { venueAt } from '../../sim/content/venues';
+import type { FuryState } from '../../sim/types/types';
+import { shootsHoops } from '../halftime/hogball';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
@@ -134,19 +138,41 @@ export interface Remains {
   struck?: boolean;
 }
 
+/** Between draws the venue can identify a factory round. Only a live costume distinguishes the Turkey's shot from an ordinary tomato. */
+export function borrowedFace(
+  art: FuryArt,
+  actor: ActorId,
+  body: CastMember['player'] | undefined,
+  s?: FuryState,
+) {
+  if (body instanceof Player && body.souvenir) return body.souvenir;
+  const climate =
+    body instanceof Headliner
+      ? body.climate
+      : !body && s && climateRole(venueAt(s.route, s.stop).level, actor);
+  if (climate)
+    return actor === CLIMATE.actor
+      ? art.cutout('orbital', 12)
+      : art.cutout('paddock', 3);
+  if (!body && s && shootsHoops(s.stop, actor))
+    return art.cutout('halftime', 7);
+  return art.actor(actor);
+}
+
 /** Keep the joints for weapons and launches. Only the final debris needs the portrait. */
 export function fallen(
-  actor: ActorId,
-  body: CastMember['player'],
+  member: CastMember,
   art: FuryArt,
   struck: boolean,
   tumble: boolean,
 ): Remains {
+  const { actor, player: body } = member;
   const rigged = 'view' in body;
   const sprite = rigged ? body.view : body;
   const size = body instanceof Headliner ? actorDef(actor).h : 100;
   return {
-    texture: body instanceof Sprite ? body.texture : art.actor(actor),
+    texture:
+      body instanceof Sprite ? body.texture : borrowedFace(art, actor, body),
     x: sprite.x,
     y: sprite.y,
     width: rigged ? Math.abs(sprite.scale.x) * size : sprite.width,

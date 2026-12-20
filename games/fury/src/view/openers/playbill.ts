@@ -73,6 +73,12 @@ const OPENINGS: Readonly<Record<Exclude<BossActor, 'baler'>, Overture>> = {
 };
 
 /** Host or guest, a headliner carries the same victim on every tour. */
-export function openingAct(actor: BossActor, rig: Container, art: FuryArt) {
+export function openingAct(
+  actor: BossActor,
+  rig: Container,
+  art: FuryArt,
+  smog: boolean,
+) {
+  if (smog) return candyFloss(rig, art, true);
   return actor === 'baler' ? new Grinder(rig, art) : OPENINGS[actor](rig, art);
 }

@@ -116,9 +116,10 @@ class WorldScenery {
     this.scope = scenes.child(venue.id);
     this.host = host;
     this.painting = new Painting(picture, art, venue, fade);
-    this.clouds = this.painting.wind
-      ? null
-      : this.scope.own(new SkyStrip('clouds', clouds, cloudAlpha));
+    this.clouds =
+      this.painting.wind || venue.id === 'flume'
+        ? null
+        : this.scope.own(new SkyStrip('clouds', clouds, cloudAlpha));
     this.haze = this.scope.own(new SkyStrip('haze', haze, hazeAlpha));
     this.flock = new Flock(kind, color);
     this.view.addChild(this.painting.view);

@@ -31,6 +31,8 @@ export interface CrowdFrame {
   scroll: number;
   /** How far through the current beat the music is, 0..1. */
   phase: number;
+  /** Fans follow the track. Their signs stay upright. */
+  hanging?: boolean;
 }
 
 /** Spectators behind the fence. Stray bodies leave a gap in the chorus. */
@@ -243,7 +245,7 @@ export class Crowd {
     const down = this.startle(sprite, fan);
     this.faces.watch(this.art, fan, sprite, this.edge, down);
     if (fan.out === 0 && fan.sign)
-      this.placards.hold(cell, sprite, fan.shield, frame.dt);
+      this.placards.hold(cell, sprite, fan.shield, frame.dt, frame.hanging);
   }
 
   private startle(body: Sprite, fan: Spectator) {

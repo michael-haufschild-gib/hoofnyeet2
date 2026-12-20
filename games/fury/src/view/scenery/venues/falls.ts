@@ -179,6 +179,10 @@ export class ShellacFalls {
       SHELLS.map(([x, y, r]) => [x, y, r, Math.min(47, 657 - y), 0.36]),
     );
     this.drop = sphere(view, art);
+    this.chutes.mesh.tint = 0xabed54;
+    this.chutes.spindrift.tint = 0x479567;
+    this.foam.tint = 0xe7ff61;
+    this.drop.mesh.tint = 0xa0eb45;
   }
 
   /** @hot */

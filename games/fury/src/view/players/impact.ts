@@ -5,6 +5,7 @@ import { isBank } from '../../sim/content/roster';
 import type { Enemy, FuryEvent, Side } from '../../sim/types/types';
 import type { PonyView } from '../pony-view';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
+import { Headliner } from '../headliners/headliner';
 import { COUNTER_FLIGHT } from '../headliners/counter';
 import { safeToe } from './runway';
 
@@ -220,6 +221,10 @@ class Blow {
     this.age = time - this.plantedAt;
     if (this.holding()) {
       this.squeeze(edge);
+      // The final hold outlives the live enemy that normally moves the apron.
+      const { player } = this.member;
+      if (this.after && player instanceof Headliner)
+        player.grinder?.belt?.fold(0);
       return false;
     }
     // Spring off the compressed rump when the surviving boss goes back to its perch.

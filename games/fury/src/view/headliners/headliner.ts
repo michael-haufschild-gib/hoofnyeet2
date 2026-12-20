@@ -1,3 +1,4 @@
+import { Polluter } from '../scenery/climate/polluter';
 import { Container, Graphics, Matrix, Sprite, type Texture } from 'pixi.js';
 import { createScope } from '../../../../../packages/core/src/index';
 import {
@@ -191,6 +192,7 @@ export class Headliner {
   private readonly shot: Container;
   private readonly projectile: Player | null;
   readonly actor: BossActor;
+  readonly climate: Polluter | null;
   private readonly disc: SunDisc | null;
   private readonly child: SunDisc | null;
   private readonly gullet: Gullet | null;
@@ -204,7 +206,7 @@ export class Headliner {
     parts: readonly Texture[],
     shot: Texture | Player,
     art: FuryArt,
-    undead = false,
+    role: 'principal' | 'guest' | 'climate' = 'principal',
   ) {
     this.performance = new HeadlinerPerformance(actor);
     this.fuse = new BarrelFuse(art);
@@ -213,13 +215,12 @@ export class Headliner {
     const scope = createScope('headliner');
     this.puppet = new RigView(rig, (frame) => cel(parts, frame), scope);
     this.puppet.skin(skin);
+    this.climate =
+      role === 'climate' ? new Polluter(art, this.puppet.view) : null;
     // Take the painted children now. Captives and flying bits ride the same joints.
-    this.costume = undead
-      ? GUEST_COAT[actor].flatMap(
-          (joint) => stagePin(this.puppet.view, joint).children,
-        )
-      : [this.puppet.view];
-    this.opening = openingAct(actor, this.puppet.view, art);
+    this.costume = this.wardrobe(actor, role === 'guest');
+    this.opening = openingAct(actor, this.puppet.view, art, !!this.climate);
+    this.grinder?.engage(art, role === 'principal');
     this.view.once('destroyed', () => scope.dispose());
     this.actor = actor;
     this.disc = isSolarBoss(actor) ? new SunDisc() : null;
@@ -240,8 +241,16 @@ export class Headliner {
     this.mount();
   }
 
+  private wardrobe(actor: BossActor, undead: boolean) {
+    if (!undead) return [this.climate ?? this.puppet.view];
+    return GUEST_COAT[actor].flatMap(
+      (joint) => stagePin(this.puppet.view, joint).children,
+    );
+  }
+
   /** Effects below the puppet, ammo above it. RigView owns the painted slots. */
   private mount() {
+    if (this.climate) this.view.addChild(this.climate);
     if (this.gullet) this.view.addChild(this.gullet.view);
     if (this.disc) {
       this.disc.view.scale.set(
@@ -259,7 +268,7 @@ export class Headliner {
       this.barrier = new Cowcatcher(
         this.view,
         e.side,
-        art.actor(bossAmmo(e.actor)),
+        this.climate ? art.cutout('paddock', 3) : art.actor(bossAmmo(e.actor)),
         s.stop,
       );
       this.view.addChildAt(
@@ -291,8 +300,8 @@ export class Headliner {
   }
 
   /** The Combine's feed slot follows both recoil and its mirrored pose. */
-  get chute() {
-    return this.opening instanceof Grinder ? this.opening.mill : null;
+  get grinder() {
+    return this.opening instanceof Grinder ? this.opening : null;
   }
 
   /** Keep the helmet on the muzzle as the round emerges, including the second of a pair. */
@@ -322,6 +331,7 @@ export class Headliner {
   /** Drop the hand-held round exactly when its free counterpart takes over. */
   fire(time: number) {
     this.performance.fire(time);
+    this.climate?.fire(time);
     this.fuse.view.visible = false;
     this.shot.visible = false;
   }
@@ -329,12 +339,15 @@ export class Headliner {
   /** Direct hits and perfect returns knock different amounts out of the pose. */
   hit(time: number, kind: HeadlinerHit) {
     this.performance.hit(time, kind);
+    this.climate?.hit(time);
+    this.grinder?.belt?.bite(time);
   }
 
   private draw(time: number) {
     const p = this.performance.pose;
     this.puppet.apply(p);
     this.gullet?.close(p.world);
+    this.climate?.pose(this.performance, time);
     if (!this.disc) return;
     const w = p.world;
     const x = this.actor === 'brenda' ? 93 : 0;
@@ -373,10 +386,10 @@ export class Headliner {
     this.liftGate();
     this.performance.finish(time);
     this.fuse.view.visible = false;
-    if (this.opening instanceof Grinder) this.opening.reverse(age);
-    else this.opening.update(1, time);
+    if (!(this.opening instanceof Grinder)) this.opening.update(1, time);
     this.shot.visible = false;
     this.draw(time);
+    this.grinder?.reverse(age);
   }
 
   /** Painted parts in draw order. The shader and the ball are dealt with separately. */

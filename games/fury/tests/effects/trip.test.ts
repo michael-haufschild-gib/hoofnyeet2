@@ -20,7 +20,11 @@ import { approachDepth, safeToe } from '../../src/view/players/runway';
 import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
 import { theatre } from '../support/theatre';
-import { FARM_CLOUDS, stopArt } from '../../src/view/players/program';
+import {
+  FARM_CLOUDS,
+  stopArt,
+  venuePainting,
+} from '../../src/view/players/program';
 import { BANNER_PILOT } from '../../src/view/arena/flyby';
 import { wardrobe } from '../../src/view/players/pages';
 
@@ -45,14 +49,15 @@ void test('the two later tours ship 24 different opaque 1368 by 912 paintings un
   assert.equal(hashes.size, 24);
 });
 
-void test('the thirty-six stops request one distinct painting each and keep the original twelve in order', () => {
+void test('all thirty-six venues keep their own paintings and only the drowned flume borrows a second backdrop', () => {
   const paintings = [...ROUTE.slice(0, 12).map(realmArt), ...PLACES];
   assert.equal(new Set(paintings).size, 36);
   for (const [stop, expected] of paintings.entries()) {
     const paths = stopArt(ROUTE, stop);
+    assert.equal(venuePainting(venueAt(ROUTE, stop)), expected);
     assert.deepEqual(
       paintings.filter((p) => paths.has(p)),
-      [expected],
+      stop === 17 ? [realmArt('reef'), expected] : [expected],
     );
   }
 });

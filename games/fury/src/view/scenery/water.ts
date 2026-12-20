@@ -1,5 +1,6 @@
 import { Container, type Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import { realmArt } from '../../sim/content/realms';
 import type { ActorId } from '../../sim/content/roster';
 import type { Enemy, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
@@ -35,6 +36,7 @@ function dressed(realm: WetWorld, art: FuryArt) {
 
 /** The sheet can arrive before the borrowed actors finish decoding on a trip. */
 export function waterReady(level: number, art: FuryArt) {
+  if (level === 18) return art.get(realmArt('reef')).width > 1;
   const realm = BILL[level];
   return !realm || dressed(realm, art);
 }

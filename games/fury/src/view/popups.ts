@@ -1,7 +1,11 @@
-import { BitmapText, type Container, type Text, TextStyle } from 'pixi.js';
+import { BitmapText, type Container, TextStyle } from 'pixi.js';
 import { FURY_LETTERS } from './controls/print';
 import type { FuryEvent, Side } from '../sim/types/types';
-import { hitLabelArea, type HitLabelRoom, type Layout } from './stage';
+import {
+  hitLabelArea,
+  type HitLabelRoom,
+  type Layout,
+} from './controls/layout';
 
 type Award = Extract<FuryEvent, { type: 'kill' | 'coins' | 'scatter' }>;
 
@@ -55,21 +59,6 @@ export interface PopupStyle {
 
 /** Font every in-canvas label is set in. */
 export const DISPLAY_FONT = 'Lilita One, Arial Rounded MT Bold, sans-serif';
-
-/**
- * Round up to the nearest quarter at the largest displayed size, keeping
- * thin strokes even on small type. A tier change then needs no repaint.
- */
-export function rasterLabel(
-  text: Text | BitmapText,
-  peak: number,
-  density: number,
-) {
-  if (text instanceof BitmapText) return;
-  const fitted = Math.ceil(peak * density * 4) / 4;
-  const resolution = Math.min(density, Math.max(0.75, fitted));
-  if (text.resolution !== resolution) text.resolution = resolution;
-}
 
 /** Break a long punchline at its middle word before the type gets too small to read. */
 export function splitCallout(words: string, columns: number) {

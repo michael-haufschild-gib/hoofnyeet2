@@ -278,3 +278,37 @@ void test('weak hits every frame leave the HUD still and a heavy slam can break 
   stage.frame(0.2, 0);
   assert.deepEqual(camera(stage), [layout.cx, layout.ground, 0, layout.zoom]);
 });
+
+void test('a portrait meat press sends the shoe above the jaws until the two faces meet then lands the original verdict', async (t) => {
+  const { stage, hero, find } = await house(t);
+  for (const side of [-1, 1] as const) {
+    stage.closeUp(0, -148, 36, side);
+    stage.frame(54 / 120, 0);
+    for (const [w, h] of [
+      [320, 568],
+      [390, 844],
+      [768, 1024],
+    ] as const) {
+      stage.resize(knockoutScreen(w, h));
+      stage.frame(0, 0);
+      const face = find('golden shoe').getBounds();
+      const jaw = stage.world.toGlobal({ x: 0, y: -148 });
+      assert.ok((jaw.x - hero.x) * side > w * 0.17);
+      assert.ok(face.top > stage.layout.board.numbersY);
+      assert.ok(face.bottom < jaw.y - 0.17 * w);
+      assert.ok(face.left > 0 && face.right < w);
+    }
+    stage.resize(knockoutScreen(568, 320));
+    stage.frame(0, 0);
+    assert.equal(hero.x, 284);
+    stage.resize(knockoutScreen(320, 568));
+    stage.frame(0.72, 0);
+    const { sky } = stage.layout;
+    assert.equal(hero.x, (sky.left + sky.right) / 2);
+    assert.equal(hero.y, (sky.top + sky.bottom) / 2);
+    assert.equal(find('lower pinion').visible, false);
+  }
+  stage.closeUp(-100, -100, 37);
+  stage.frame(54 / 120, 0);
+  assert.equal(hero.x, 160);
+});

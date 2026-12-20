@@ -141,6 +141,11 @@ export class TinHats {
     this.tumble(dt);
   }
 
+  /** A departing helmet keeps its arc behind the closing pistons. */
+  sinkLoose(depth: number) {
+    for (const { hat } of this.loose) hat.zIndex = Math.min(hat.zIndex, depth);
+  }
+
   /** Only helmets already knocked free can join a passing black hole. */
   falling() {
     return this.loose.splice(0).map((piece) => piece.hat);

@@ -15,6 +15,7 @@ import {
   type MidwayLevel,
   type MidwaySheet,
 } from './pages';
+import { PartedWash } from './parting';
 import { SecondhandSouls } from './souls';
 import { EggWash } from './washer';
 import { MidwayWreck } from './wreck';
@@ -44,18 +45,28 @@ function mechanism(level: MidwayLevel, parts: MidwaySheet) {
 
 /** One moving assembly in the painting's coordinate system. The scene owns both images. */
 export class MidwayMotion {
+  beltAge: number | undefined;
   readonly view;
   private readonly stage: ReturnType<typeof mechanism>;
   private readonly ridge: number;
+  private readonly sheet;
   private readonly damage = new MidwayWreck();
 
   constructor(level: MidwayLevel, picture: Texture, sheet: Texture) {
     const art = new Atlas(sheet, midwayPage(level).frames);
+    this.sheet = art;
     this.stage = mechanism(level, art);
     this.view = this.stage.view;
     this.view.once('destroyed', () => art.destroy());
     this.view.scale.set(picture.width / 1536, picture.height / 1024);
     this.ridge = MIDWAY_FIT[level].ridge;
+  }
+
+  /** Only the main print lends its foam and damage history to the full-width wash. */
+  partSea(picture: Texture) {
+    return this.stage instanceof EggWash
+      ? new PartedWash(picture, this.sheet, this.damage)
+      : null;
   }
 
   /** The first successful special or first boss wound starts the one persistent wreck. @hot */
@@ -72,6 +83,11 @@ export class MidwayMotion {
   frame(seconds: number, tier: Tier, cutoff: number, fadeDuration: number) {
     const active = cutoff >= this.ridge - 0.004 && seconds >= fadeDuration;
     const t = active ? seconds - fadeDuration : 0;
-    this.stage.frame(t, tier, active ? this.damage.sample(seconds) : null);
+    this.stage.frame(
+      t,
+      tier,
+      active ? this.damage.sample(seconds) : null,
+      this.beltAge,
+    );
   }
 }

@@ -61,7 +61,7 @@ export class FurySession {
   private readonly loads: FuryLoads;
   private readonly cues: FuryCues;
   /** The page's render host: bakes the pony's coats, and keeps the gore's and the track's render targets. */
-  private readonly painter: CoatPainter;
+  private readonly painter: CoatPainter & Pick<StageHost, 'quality'>;
   private readonly show: Show;
   private readonly specials: SpecialShow;
   private readonly footwork: LiveFootwork;
@@ -212,6 +212,7 @@ export class FurySession {
     this.wakes.clear();
     this.stampede.clear();
     resetLineup(show, s, instant);
+    if (venue.id === 'flume') show.cast.submerge(this.painter.quality);
   }
 
   /** Read a whole tick before dispatch. Both legs and SPECIAL can book the same frame. */
@@ -237,10 +238,8 @@ export class FurySession {
       this.demolition = null;
     }
     if (s.duel) this.show.press.open(this.show, s);
-    if (events.length) {
-      this.footwork.read(this.show.cast, s, events);
-      this.stampede.read(this.show, s, events);
-    }
+    if (events.length) this.footwork.read(this.show.cast, s, events);
+    this.stampede.read(this.show, s, events);
     this.show.halftime.read(s, events);
     this.show.front.read(s, events);
     if (events.length) this.harvest?.read(this.show, s, events);
@@ -301,13 +300,16 @@ export class FurySession {
     const show = this.show;
     const layout = this.stage.layout;
     if (this.demolition) return this.demolition.draw(s, layout, dt, taps);
+    show.ink.rehang(layout);
     ambience(show, s);
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
     show.cast.update(s, renderTime, dt, layout.span);
+    show.stolen?.update(show, s, renderTime);
     this.wakes.update(s, renderTime, layout.span);
     const turn = this.leanIntoPress(s, taps);
     show.pony.update(s, s.time, dt, layout.zoom, turn);
+    show.cast.dive?.breathe(show.pony);
     this.stampede.pose(show, s, renderTime);
     show.halftime.pose(renderTime);
     if (this.ward?.frame(show.pony.view, s, renderTime))
@@ -341,7 +343,7 @@ export class FurySession {
     show.rupture.update(dt, layout);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));
     const painting = this.stage.scenery.live;
-    painting?.react(s);
+    painting?.react(s, layout.beltAge);
     painting?.rivals(
       s,
       show.cast.headliner,

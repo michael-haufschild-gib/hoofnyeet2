@@ -7,7 +7,7 @@ import { Litter } from '../../src/view/arena/litter';
 import { CastView } from '../../src/view/cast';
 import { venuePainting } from '../../src/view/players/program';
 import { Painting } from '../../src/view/scenery/painting';
-import { fitLayout } from '../../src/view/stage';
+import { paintingCamera } from './workshop';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
@@ -44,26 +44,14 @@ export async function mountShowground(t: TestContext, stop: number, fade = 0) {
   crowd.setRealm(venue.id);
   world.addChild(crowd.view, floor, actors, new Litter().view);
   const cast = new CastView(actors, floor, art);
-  let span = 0;
-  const fit = (width: number, height: number) => {
-    const layout = fitLayout({
-      width,
-      height,
-      safe: { top: 0, bottom: 0, left: 0, right: 0 },
-      dpr: 2,
-    });
-    span = layout.span;
-    world.scale.set(layout.zoom);
-    world.position.set(layout.cx, layout.ground);
-    paper.fit(width, layout.ground, layout.lane);
-    return layout;
-  };
+  const camera = paintingCamera(paper, world);
+  const { fit } = camera;
   fit(390, 844);
   const rival = () => {
     const { s, host } = bossBout(stop);
     bossLaunch(s, host);
     const draw = () => {
-      cast.update(s, s.time, 0, span);
+      cast.update(s, s.time, 0, camera.span);
       rig.rivals(s, cast.headliner, world, crowd);
     };
     draw();

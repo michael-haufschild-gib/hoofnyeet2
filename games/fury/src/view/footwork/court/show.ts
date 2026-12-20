@@ -8,6 +8,8 @@ import { hungJury, pleaBaguette } from './jury';
 
 /** A travelling court with a remarkably consistent conviction rate. */
 export class CourtShow extends ScoredShow<Docket> {
+  press = 0;
+
   constructor(art: FuryArt) {
     super(new Docket(art));
   }
@@ -18,7 +20,7 @@ export class CourtShow extends ScoredShow<Docket> {
       case 'LLRR.RR':
         return benchPress(this.set, tick);
       case 'LLRR.LLR':
-        return bootOfJustice(this.set, tick);
+        return bootOfJustice(this.set, tick, this.press);
       case 'LLRR.LRL':
         return hungJury(this.set, tick);
       case 'LLRR.RX':

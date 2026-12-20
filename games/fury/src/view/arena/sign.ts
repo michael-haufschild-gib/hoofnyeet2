@@ -39,7 +39,6 @@ export class SafetySign {
   private last = 0;
 
   constructor() {
-    this.post.y = -188;
     this.count.tint = 0xff4647;
     this.count.y = -223;
     const board = new Graphics()
@@ -93,12 +92,13 @@ export class SafetySign {
   update(time: number, scroll: number, layout: Layout) {
     const { signTop, signScale } = layout.sky;
     const x = layout.board.left + 93 * signScale - scroll * layout.zoom;
-    this.view.position.set(x, signTop + 290 * signScale);
-    this.view.scale.set(signScale);
-    this.post.scale.y = Math.max(
-      1,
-      (layout.ground - signTop) / signScale - 102,
-    );
+    const ceiling = layout.roof > 0;
+    const up = ceiling ? -1 : 1;
+    this.view.position.set(x, signTop + (ceiling ? -188 : 290) * signScale);
+    this.view.scale.set(signScale, signScale * up);
+    this.post.y = ceiling ? -290 : -188;
+    this.post.scale.y =
+      up * Math.max(1, (layout.ground - signTop) / signScale - 102);
     this.view.rotation = Math.sin(time * 0.9) * 0.011;
     if (!this.count.visible) return;
     const since = Math.max(0, Math.floor(time - this.last));

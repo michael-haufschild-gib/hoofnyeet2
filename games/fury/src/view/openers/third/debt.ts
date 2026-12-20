@@ -1,4 +1,4 @@
-import type { Container } from 'pixi.js';
+import type { Container, Sprite, Texture } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { headlinerPath } from '../../players/program';
 import { Cameo, gesture, remnant, stagePin } from '../first/cameo';
@@ -76,16 +76,44 @@ export function lockedOut(rig: Container, art: FuryArt) {
   );
 }
 
+function intake(fan: Sprite, left: Sprite, right: Sprite, p: number) {
+  const lift = gesture(p, 0.25, 0.37) * (1 - gesture(p, 0.6, 0.79));
+  fan.visible = lift > 0;
+  if (fan.visible) fan.setSize(109 * lift, 86 * lift);
+  const dust = 1 - gesture(p, 0.64, 0.82);
+  left.setSize(54 * dust);
+  right.setSize(52 * dust);
+}
+
+// The factory chews through the wool. The guest keeps both whiskers.
+function fleece(whiskers: Container, tuft: Texture, fan: Sprite | null) {
+  const left = remnant(whiskers, 'left floss', tuft, 54, -69, -18);
+  const right = remnant(whiskers, 'right floss', tuft, 52, 70, -15);
+  left.tint = fan ? 0x62576f : 0xff84ac;
+  right.tint = fan ? 0x897d94 : 0xffb5c7;
+  return (p: number, seconds: number) => {
+    if (fan && p >= 0.82) {
+      fan.visible = left.visible = right.visible = false;
+      return;
+    }
+    if (fan) intake(fan, left, right, p);
+    left.visible = p >= 0.469;
+    right.visible = p >= 0.522;
+    left.rotation = 0.5 + 0.18 * Math.sin(seconds * 11);
+    right.rotation = -0.31 + 0.22 * Math.sin(seconds * 10);
+  };
+}
+
 /** The baron twirls a bleating sheep into candyfloss. Its wool winds around both whiskers. */
-export function candyFloss(rig: Container, art: FuryArt) {
+export function candyFloss(rig: Container, art: FuryArt, smog = false) {
   const whiskers = stagePin(rig, 'toffee');
+  const fan = smog
+    ? remnant(whiskers, 'exhaust fan', art.cutout('workshop', 4), 105, 0, 0)
+    : null;
   const lamb = new Cameo(whiskers, art, 'sheep');
   const { spray } = lamb;
   const tuft = art.cutout('paddock', 0);
-  const left = remnant(whiskers, 'left floss', tuft, 54, -69, -18);
-  const right = remnant(whiskers, 'right floss', tuft, 52, 70, -15);
-  left.tint = 0xff84ac;
-  right.tint = 0xffb5c7;
+  const fluff = fleece(whiskers, tuft, fan);
   for (let i = 0; i < 4; i++) {
     spray.toss(
       tuft,
@@ -99,29 +127,31 @@ export function candyFloss(rig: Container, art: FuryArt) {
       -9 + 5 * i,
     );
   }
-  spray.toss(
-    art.cutout('paddock', 2),
-    'chopstick',
-    0.512,
-    0.33,
-    48,
-    91,
-    -339,
-    370,
-    11,
-  );
-  spray.toss(
-    art.common('carnage/brain'),
-    'bonbon',
-    0.523,
-    0.346,
-    44,
-    -54,
-    -329,
-    417,
-    -6,
-  );
-  midnightSpray(spray, art, 0.512, -0.82, 129);
+  if (!fan) {
+    spray.toss(
+      art.cutout('paddock', 2),
+      'chopstick',
+      0.512,
+      0.33,
+      48,
+      91,
+      -339,
+      370,
+      11,
+    );
+    spray.toss(
+      art.common('carnage/brain'),
+      'bonbon',
+      0.523,
+      0.346,
+      44,
+      -54,
+      -329,
+      417,
+      -6,
+    );
+    midnightSpray(spray, art, 0.512, -0.82, 129);
+  }
   return lamb.play(
     0.572,
     (p) => {
@@ -137,11 +167,6 @@ export function candyFloss(rig: Container, art: FuryArt) {
       );
       spray.update(p, -12, -5);
     },
-    (p, seconds) => {
-      left.visible = p >= 0.469;
-      right.visible = p >= 0.522;
-      left.rotation = 0.5 + 0.18 * Math.sin(seconds * 11);
-      right.rotation = -0.31 + 0.22 * Math.sin(seconds * 10);
-    },
+    fluff,
   );
 }

@@ -9,6 +9,7 @@ import type { Banner } from './banner';
 import type { Acts } from './gear/acts';
 import type { Gizmos } from './gear/gizmos';
 import type { Loadout } from './gear/loadout';
+import type { StolenBench } from './tribunal/stolen';
 import type { MeatPress } from './headliners/press';
 import type { CastView } from './cast';
 import type { Halftime } from './halftime/halftime';
@@ -20,10 +21,13 @@ import type { Popups } from './popups';
 import type { CombatInk } from './fx/combat-ink';
 import type { Lens } from './shaders/lens';
 import type { Rupture } from './shaders/rupture';
-import type { FuryStage, Layout } from './stage';
+import { toUnit } from './controls/layout';
+import type { FuryStage } from './stage';
 import type { Stunts } from './stunts';
 import type { SuperShow } from './supers/super-show';
 import type { TapeView } from './tape';
+
+export { toScreen, toUnit } from './controls/layout';
 
 /** Everything the director can reach to turn an event into a spectacle. */
 export interface Show {
@@ -34,6 +38,7 @@ export interface Show {
   art: FuryArt;
   cast: CastView;
   press: MeatPress;
+  stolen?: StolenBench;
   gore: Gore;
   popups: Popups;
   hud: Hud;
@@ -64,17 +69,6 @@ export interface Show {
   clanged: number;
   /** The run's body count when last looked at, or less than nought at first. */
   bodies: number;
-}
-
-/** Converts a world position into 0..1 across the screen, for the shaders. */
-export function toUnit(layout: Layout, x: number, y: number) {
-  const at = toScreen(layout, x, y);
-  return { x: at.x / layout.width, y: at.y / layout.height };
-}
-
-/** Converts a world position into screen pixels. */
-export function toScreen(layout: Layout, x: number, y: number) {
-  return { x: layout.cx + x * layout.zoom, y: layout.ground + y * layout.zoom };
 }
 
 /** What comes out of an organ when it meets the track. */
@@ -126,6 +120,8 @@ export function resetLineup(show: Show, s: FuryState, instant: boolean) {
   show.gore.wipe();
   show.lens.clear();
   show.press.clear();
+  show.stolen?.destroy();
+  delete show.stolen;
   show.cast.clear();
   show.halftime.clear();
   show.supers.clear();

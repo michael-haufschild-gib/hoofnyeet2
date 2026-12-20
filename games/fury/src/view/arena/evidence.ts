@@ -11,6 +11,7 @@ const INK = 0x1c0a14;
 
 interface Tent {
   view: Container;
+  number: ReturnType<typeof ringLettering>;
   at: number;
   age: number;
 }
@@ -42,7 +43,7 @@ export class Evidence {
     );
     view.y = depth;
     this.view.addChild(view);
-    this.tents.push({ view, at, age: 0 });
+    this.tents.push({ view, number, at, age: 0 });
     if (this.tents.length > MOST)
       this.tents.shift()?.view.destroy({ children: true, context: true });
   }
@@ -64,12 +65,13 @@ export class Evidence {
   }
 
   /** Keeps every tent where it was stood as the track rolls, and ages it. */
-  update(scroll: number, dt: number) {
+  update(scroll: number, dt: number, hanging = false) {
     this.rest = Math.max(0, this.rest - dt);
     for (let i = this.tents.length - 1; i >= 0; i -= 1) {
       const tent = this.tents[i];
       if (!tent) continue;
       tent.age += dt;
+      tent.number.scale.y = tent.number.scale.x * (hanging ? -1 : 1);
       tent.view.x = tent.at - scroll;
       tent.view.scale.set(Math.min(1, tent.age / 0.12));
       tent.view.alpha = Math.min(1, (LIFE - tent.age) / 1.2);

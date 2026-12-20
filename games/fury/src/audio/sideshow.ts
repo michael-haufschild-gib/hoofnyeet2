@@ -5,8 +5,10 @@ export const SIDESHOW_CUES = {
   'lid-knock': sfx('lid-knock', 0.73, [0.9, 1.07], 1, { max: 1, gapMs: 280 }),
   'bone-kebab': sfx('bone-kebab', 0.85, 1, 1, { max: 1, gapMs: 120 }),
   'green-cloud': sfx('green-cloud', 0.9, [0.96, 1.05], 2),
+  'flume-breach': sfx('water', 0.37, [0.89, 1.14], 0, { max: 1, gapMs: 680 }),
   'spring-croak': sfx('spring-croak', 0.84, 1, 2),
   'ribs-rise': sfx('ribs-rise', 0.8, 1, 2),
+  'rib-snap': sfx('gore-ignite', 0.78, 0.75, 2, { max: 1 }),
   'crack-apart': sfx('crack-apart', 0.75, 1, 2),
   'hay-sneeze': sfx('hay-sneeze', 0.85, [0.93, 1.12], 1, {
     max: 1,

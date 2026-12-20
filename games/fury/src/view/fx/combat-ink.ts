@@ -83,6 +83,17 @@ function visibleRing(slot: Float32Array) {
   return (slot[3] ?? 0) > 0 && (slot[2] ?? 0) < RING_END;
 }
 
+function carryRing(
+  slot: Float32Array,
+  across: number,
+  down: number,
+  shift: number,
+) {
+  if (!visibleRing(slot)) return;
+  slot[0] = 0.5 + across * ((slot[0] ?? 0.5) - 0.5);
+  slot[1] = shift + down * (slot[1] ?? 0);
+}
+
 /** A moving panel of impact ink. It sits below scores and above the track. */
 export class CombatInk extends ArenaQuad {
   private readonly mood = new Float32Array(4);
@@ -100,6 +111,27 @@ export class CombatInk extends ArenaQuad {
     },
   });
   private next = this.left;
+  private camera?: Layout;
+  private floor = 0;
+  private zoom = 0;
+
+  /** Reproject the hit ink independently of the fixed injury rim. */
+  rehang(layout: Layout) {
+    const { roof, ground, zoom, width, height } = layout;
+    if (this.camera === layout && this.floor === roof) return;
+    const old = this.camera ?? layout;
+    const scale = zoom / (this.zoom || zoom);
+    const facing = roof ? -scale : scale;
+    const y = this.floor ? -facing : facing;
+    const dx = (scale * old.width) / width;
+    const dy = (y * old.height) / height;
+    const shift = ((roof || ground) - (this.floor || old.ground) * y) / height;
+    carryRing(this.left, dx, dy, shift);
+    carryRing(this.right, dx, dy, shift);
+    this.camera = layout;
+    this.floor = roof;
+    this.zoom = zoom;
+  }
 
   /** Starts a ring at a point given 0..1 across the screen. */
   shock(x: number, y: number, strength: number) {
@@ -139,15 +171,17 @@ export class CombatInk extends ArenaQuad {
   private fit(layout: Layout) {
     this.cover(layout.width, layout.play);
     this.lane[3] = layout.width / layout.height;
-    this.lane[0] = layout.lane / layout.height;
-    this.lane[1] = (layout.ground + 26 * layout.zoom) / layout.height;
+    const { roof, ground, lane, zoom, height } = layout;
+    const topEdge = roof ? roof - 26 * zoom : lane;
+    this.lane[0] = topEdge / height;
+    this.lane[1] = (roof ? roof + ground - lane : ground + 26 * zoom) / height;
     this.lane[2] = layout.play / layout.height;
 
     // Both ramps are zero above this line. Trim the quad and its UVs together
     // so a ring still originates at the screen position of the hit.
     const clear = Math.min(
       RIM_TOP * layout.play,
-      layout.lane - LANE_FADE * layout.height,
+      topEdge - LANE_FADE * layout.height,
     );
     const top = Math.fround(
       Math.max(0, Math.floor(clear)) / Math.max(1, layout.play),

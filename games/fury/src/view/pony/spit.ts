@@ -1,4 +1,4 @@
-import { Container, type Graphics, Sprite } from 'pixi.js';
+import { Container, type Graphics, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import {
   attachmentAt,
@@ -74,12 +74,12 @@ export class SpitTake {
   }
 
   /** Only a wound can leave a souvenir. A helmet, guard or mercy bounce leaves nothing. */
-  catch(s: FuryState, ev: Hurt) {
+  catch(s: FuryState, ev: Hurt, face?: Texture) {
     if (s.phase === 'dead') return;
     const fringe = this.head.getChildByLabel('fringe') ?? this.head;
     const part = (this.held ??= new Sprite({ anchor: 0.5, label: 'mouthful' }));
     fringe.addChild(part);
-    part.texture = this.art.actor(ev.actor);
+    part.texture = face ?? this.art.actor(ev.actor);
     part.visible = true;
     this.tilt = biteAngle(ev.actor);
     this.took = s.time;

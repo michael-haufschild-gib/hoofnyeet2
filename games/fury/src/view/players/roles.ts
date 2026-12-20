@@ -5,6 +5,7 @@ import {
   compileRig,
 } from '../../../../../packages/rig/src/index';
 import { HOGBALL } from '../halftime/hogball';
+import { SMOG_LAMB } from '../../rigs/players/smog';
 import { BROCCOLI, DRUMMER } from '../../rigs/players/supper';
 import { BARN } from '../../rigs/barn/company';
 import { SWEETS } from '../../rigs/sweets/company';
@@ -58,7 +59,12 @@ interface Booking {
   plan: PlayerPlan;
 }
 
-const VARIANTS = { hogball: HOGBALL, drummer: DRUMMER, broccoli: BROCCOLI };
+const VARIANTS = {
+  hogball: HOGBALL,
+  drummer: DRUMMER,
+  broccoli: BROCCOLI,
+  smog: SMOG_LAMB,
+};
 
 /** The same simulation actor can wear another costume for a particular act. */
 export type PlayerRole = ActorId | keyof typeof VARIANTS;

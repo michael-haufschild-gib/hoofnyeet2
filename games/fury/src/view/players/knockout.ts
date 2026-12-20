@@ -4,7 +4,7 @@ import { isSolarBoss } from '../../sim/content/bosses';
 import type { FuryCue } from '../../audio/cues';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
-import { PRESS_Y } from '../headliners/press';
+import { pressLane, PRESS_Y } from '../headliners/press';
 import { pressTicket } from '../headliners/epitaph';
 import { curtainCall, crushPair } from '../headliners/exit';
 import { sendItBack } from '../headliners/counter';
@@ -50,10 +50,7 @@ function killCue(show: Show, ev: Knockout): FuryCue {
 /** A kill's sound; now and then a sheep has its say. */
 function killSound(show: Show, ev: Knockout) {
   const draw = show.roll();
-  if (ev.kind === 'boss') {
-    show.cues.play('boss-boom');
-    return;
-  }
+  if (ev.kind === 'boss') return show.cues.play('boss-boom');
   show.cues.play(killCue(show, ev), draw);
   if (show.roll() < 0.12) show.cues.play('kill-bleat', show.roll());
 }
@@ -144,7 +141,7 @@ function finishBout(
   const time = s.time;
   const crush = ev.duel?.stage === 'clash' && pressTicket(s);
   const first = crush
-    ? show.stage.closeUp(0, PRESS_Y, s.stop)
+    ? show.stage.closeUp(0, PRESS_Y, s.stop, pressLane(s))
     : show.stage.closeUp(x, y, s.stop);
   const blood = bloodFor(ev);
   const impact = () => {
@@ -228,6 +225,8 @@ function launchBody(
       show.front.follow(ev.uid, show.gore.corpse(slug, 'drive', ev.side, 1));
     return;
   }
+  const rocket = show.cast.dive?.eject(ev, remains, exit);
+  if (rocket) return show.front.follow(ev.uid, rocket);
   const body = show.gore.corpse(remains, exit, ev.side, messFor(ev).power);
   if (ev.actor === 'skeleton' && exit === 'drive') {
     body.spin = ev.side * 0.73;

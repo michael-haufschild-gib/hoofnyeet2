@@ -158,12 +158,12 @@ export class HoofMark {
     this.locked = true;
   }
 
-  /** The next tap interrupts only its own lane. */
-  interrupt(at: number) {
+  /** Order presses by their real tick, but compare both legs on the same slowed contact clock. */
+  interrupt(at: number, plantedAt: number) {
     if (at <= this.at) return;
     this.locked = false;
     this.at = at;
-    this.plantedAt = at;
+    this.plantedAt = plantedAt;
   }
 }
 

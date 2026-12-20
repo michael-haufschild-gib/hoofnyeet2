@@ -1,3 +1,4 @@
+import { billedLead } from './controls/billing';
 import { type BitmapText, Container, Graphics } from 'pixi.js';
 import { bossAt, overtime, plusOneAt } from '../sim/content/realms';
 import { entryTime } from '../sim/chart/compose';
@@ -178,7 +179,7 @@ export class Hud {
   }
 
   private layLevel(s: FuryState, layout: Layout) {
-    this.host.nameBoss(bossAt(s.route, s.stop), layout);
+    this.host.nameBoss(billedLead(s), layout);
     this.guest.nameBoss(plusOneAt(s.route, s.stop), layout);
     const { ui, board } = layout;
     const { left, numbersY: y, head, density } = board;

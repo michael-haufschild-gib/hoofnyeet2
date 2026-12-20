@@ -1,4 +1,7 @@
 import type { TestContext } from 'node:test';
+import type { Litter } from '../../src/view/arena/litter';
+import type { Painting } from '../../src/view/scenery/painting';
+import { fitLayout } from '../../src/view/stage';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import { MidwayMotion } from '../../src/view/scenery/midway/midway';
@@ -27,4 +30,39 @@ export function midwayScene(t: TestContext, level: MidwayLevel, size = 1368) {
   const frame = (time: number) =>
     rig.frame(time, 3, MIDWAY_FIT[level].ridge, 0);
   return { rig, plate, sheet, frame, find };
+}
+
+/** Keep cast and painted scenery on the same horizon when testing a change of phone orientation. */
+export function paintingCamera(scene: Painting, world?: Litter['view']) {
+  let span = 0;
+  function fit(width: number, height: number) {
+    const layout = fitLayout({
+      width,
+      height,
+      safe: { top: 0, bottom: 0, left: 0, right: 0 },
+      dpr: 2,
+    });
+    span = layout.span;
+    world?.scale.set(layout.zoom);
+    world?.position.set(layout.cx, layout.ground);
+    scene.fit(width, layout.ground, layout.lane);
+    return layout;
+  }
+  return {
+    fit,
+    get span() {
+      return span;
+    },
+  };
+}
+
+/** Release test paintings that haven't already left through travel. */
+export function hangPainting(t: TestContext, scene: Painting) {
+  t.after(() => {
+    if (!scene.view.destroyed)
+      scene.view.destroy({ children: true, context: true });
+  });
+  const { fit } = paintingCamera(scene);
+  fit(320, 568);
+  return fit;
 }

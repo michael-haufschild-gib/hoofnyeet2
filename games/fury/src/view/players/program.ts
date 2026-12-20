@@ -1,3 +1,4 @@
+import { CLIMATE } from '../../content/climate';
 import { demolitionAt } from '../../sim/demolition';
 import type { DemolitionTarget } from '../../sim/types/demolition';
 import { CIRCUIT } from '../../sim/content/worlds';
@@ -185,9 +186,16 @@ export function tinyScenery(path: string) {
   return path.startsWith('/arcade/scenery/place-') || AT_HORIZON.has(path);
 }
 
+function dressFactory(paths: Set<string>) {
+  for (const page of ['paddock', 'workshop', 'orbital', 'millworks'] as const)
+    paths.add(costumePath(page));
+}
+
 function scenery(paths: Set<string>, { id, level }: Venue) {
+  if (level === CLIMATE.level) dressFactory(paths);
   const parts = stageParts(level);
   if (parts) paths.add(parts);
+  if (id === 'flume') paths.add(realmArt('reef'));
   if (level > CIRCUIT) return;
   if (id === 'clock') paths.add(TOWER_PARTS);
   if (id === 'office') paths.add(MINISTRY_PARTS_PATH);

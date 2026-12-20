@@ -22,15 +22,12 @@ export async function knockoutStage(t: TestContext, cold: boolean) {
   shaderCanvas(t);
   const art = theatre(t);
   await art.prepareCommon(cold ? createFury({ seed: 11 }) : undefined);
+  const screen = knockoutScreen(320, 568);
   const host = Object.assign(new FakeRenderHost(), {
     stage: new Litter().view,
-    renderer: { background: {}, screen: null },
+    renderer: { background: {}, screen, resolution: screen.dpr },
   });
-  const stage = new FuryStage(
-    host as unknown as StageHost,
-    knockoutScreen(320, 568),
-    art,
-  );
+  const stage = new FuryStage(host as unknown as StageHost, screen, art);
   const find = (name: string) => {
     const found = stage.fight.getChildByLabel(name, true);
     if (!found) throw new Error('No ' + name);

@@ -1,5 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { fitScoreboard, fitSky } from '../controls/scoreboard';
 import { KNOCKOUT_CUES } from '../../content/finish';
@@ -160,6 +161,7 @@ export class WingedShoe extends Container {
     startX: number,
     startY: number,
     stop: number,
+    press: Side | 0,
   ) {
     this.visible = age > 0.12 && age < 1.46;
     if (!this.visible) return;
@@ -175,14 +177,19 @@ export class WingedShoe extends Container {
       width * 0.31,
       (lane - foot) * (stop < 2 ? 0.73 : 0.63),
     );
+    // Leave the centre for the two closing jaws. The burst throws the wings open.
+    const clear = press ? 1 - smoothstep(t / 0.22) : 0;
     const pressure = smoothstep((t + 0.18) / 0.18) * (1 - pop);
     const arrive = smoothstep((age - 0.12) / 0.19);
-    const scale = size * arrive * (1 - 0.18 * pressure + kick * 0.13);
-    const peak = foot + (lane - foot) * 0.605;
+    const scale =
+      size * arrive * (1 - 0.18 * pressure + kick * 0.13) * (1 - 0.32 * clear);
+    const peak = foot + (lane - foot) * (0.605 - 0.335 * clear);
     const mid = (sky.top + sky.bottom) * 0.5;
     const wordX = (sky.left + sky.right) * 0.5;
     this.position.set(
-      startX + (cx - startX) * up + (wordX - cx) * handoff,
+      startX +
+        (cx - 0.228 * width * press * clear * (1 - pop) - startX) * up +
+        (wordX - cx) * handoff,
       startY + (peak - startY) * up + (mid - peak) * handoff,
     );
     const widthOfWord = Math.min(

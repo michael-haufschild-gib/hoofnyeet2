@@ -4,10 +4,14 @@ import { FOOTWORK_SOUNDS } from '../../src/audio/footwork';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import type { FuryEvent } from '../../src/sim/types/types';
+import { CastView } from '../../src/view/cast';
+import { pressLane } from '../../src/view/headliners/press';
 import { LiveFootwork } from '../../src/view/footwork/live';
 import { FOOTWORK_PICTURES } from '../../src/view/footwork/pictures';
 import { bankedAttack } from '../../src/view/specials/bank';
-import { knockoutStage } from '../interval/knockout';
+import { BeltGravity } from '../../src/view/controls/gravity';
+import { bossBout } from '../combat/late-cast';
+import { knockoutScreen, knockoutStage } from '../interval/knockout';
 import { soundHall } from '../opening/sound-room';
 
 const first = { code: 'LLRR.LLR', side: -1 } as const;
@@ -40,7 +44,6 @@ const dead = {
   points: 40,
 } as const;
 const at = { x: -155, y: -56, h: 76 };
-const cast = { where: (uid: number) => (uid === 42 ? at : null) };
 
 async function live(t: TestContext) {
   const { art, stage } = await knockoutStage(t, false);
@@ -49,6 +52,9 @@ async function live(t: TestContext) {
   await audio.load(FOOTWORK_SOUNDS);
   const s = createFury({ seed: 11 });
   s.phase = 'wave';
+  const cast = new CastView(stage.actors, stage.floor, art);
+  cast.where = (uid) => (uid === 42 ? at : null);
+  t.after(() => cast.clear());
   const show = new LiveFootwork(stage, art, audio);
   t.after(() => show.dispose());
   const part = (name: string) => {
@@ -62,7 +68,7 @@ async function live(t: TestContext) {
     show.read(cast, s, events);
     show.pose(s, s.time);
   };
-  return { s, stage, context, part, step, show };
+  return { s, stage, context, part, step, show, art };
 }
 
 void test('a live Boot of Justice samples the lit attacker once and keeps its kidney gag past the last hit', async (t) => {
@@ -125,4 +131,106 @@ void test('an ordinary SPECIAL supersedes a live performance before its next str
   assert.equal(context.started.at(-1)?.stopAt, 0);
   show.dispose();
   assert.equal(stage.screen.getChildByLabel('Power moves'), null);
+});
+
+void test('a command crossing the Yolk Belt flip catches an inverted attacker at full height and carries the body up with the set', async (t) => {
+  const { stage, part, step } = await live(t);
+  stage.frame(0, 0);
+  step(0, boot);
+  stage.layout.roof = 108;
+  stage.frame(0, 0);
+  step(70);
+  step(179, hit, dead);
+  const body = part('defendant 1');
+  const center = body.getGlobalPosition();
+  const { cx, zoom } = stage.layout;
+  assert.ok(Math.abs(center.x - (cx + at.x * zoom)) < 0.01);
+  assert.ok(Math.abs(center.y - (108 - at.y * zoom)) < 0.01);
+  assert.ok(body.getGlobalTransform().d < 0);
+  stage.layout.roof = 90;
+  stage.frame(0, 0);
+  step(179);
+  assert.ok(Math.abs(body.getGlobalPosition().y - (90 - at.y * zoom)) < 0.01);
+});
+
+void test('a victim already under the boot stays attached as a notched ceiling widens the camera and the phone turns', async (t) => {
+  const { stage, part, step } = await live(t);
+  const { s } = bossBout(28);
+  const gravity = new BeltGravity('full');
+  const narrow = knockoutScreen(568, 320);
+  narrow.safe.bottom = 21;
+  stage.resize(narrow);
+  stage.frame(0, 0);
+  step(0, boot);
+  step(179, hit, dead);
+  const body = part('defendant 1');
+  const inspect = () => {
+    gravity.place(stage.layout, s);
+    stage.frame(0, 0);
+    step(179);
+    const expected = stage.world.toGlobal(at);
+    const actual = body.getGlobalPosition();
+    assert.ok(Math.abs(actual.x - expected.x) < 0.01);
+    assert.ok(Math.abs(actual.y - expected.y) < 0.01);
+  };
+  inspect();
+  stage.resize(knockoutScreen(320, 568));
+  inspect();
+  stage.resize(narrow);
+  inspect();
+});
+
+void test('a winning boot peels to its own side during the portrait press while the floor stays planted', async (t) => {
+  const { stage, s, part, step } = await live(t);
+  for (const side of [-1, 1] as const) {
+    s.phase = 'boss';
+    step(200, { ...boot, footwork: { ...first, side } });
+    step(379);
+    const floor = part('floor cracks').getGlobalPosition();
+    s.meter.guard = { atHit: 12, untilTick: 499, footwork: { ...first, side } };
+    stage.closeUp(0, -148, 36, pressLane(s));
+    assert.equal(stage.pressCorner, side);
+    s.phase = 'clear';
+    s.since = s.time;
+    step(433);
+    const sole = part('rubber sole').getGlobalPosition();
+    assert.ok((sole.x - 160) * side > 78);
+    assert.ok(sole.y < 130);
+    for (const label of ['kidney 1', 'kidney 2']) {
+      const organ = part(label);
+      const { x, y } = organ.getGlobalPosition();
+      assert.ok(organ.visible && x > 0 && x < 320 && y < 150);
+      assert.ok((x - 160) * side > 35);
+    }
+    assert.deepEqual(part('floor cracks').getGlobalPosition(), floor);
+    step(483);
+    assert.equal(part('Power moves').visible, false);
+  }
+});
+
+void test('a confirmed command kill borrows the factory planet or lamb and keeps the visiting Baron on the following bill', async (t) => {
+  const { s, step, part, show, art } = await live(t);
+  for (const stop of [25, 26]) {
+    s.stop = stop;
+    s.phase = 'boss';
+    await art.prepareStop(s.route, s.stop);
+    for (const actor of ['sugar', 'boiledOrb'] as const) {
+      const kind = actor === 'sugar' ? 'boss' : 'shot';
+      step(200, boot);
+      step(379, { ...hit, kind }, { ...dead, actor, kind });
+      const face = part('defendant 1');
+      const expected =
+        stop === 26
+          ? art.actor(actor)
+          : actor === 'sugar'
+            ? art.cutout('orbital', 12)
+            : art.cutout('paddock', 3);
+      assert.equal(face.visible, true);
+      assert.ok(
+        'texture' in face && face.texture === expected,
+        actor + ' at ' + stop,
+      );
+      show.stop();
+    }
+  }
 });

@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { midwayScene } from '../scenery/workshop';
+
+void test('the Yolk Belt indexes each shell onto the next station without sliding during the dwell', (t) => {
+  const { rig, frame, find } = midwayScene(t, 29);
+  const shells = rig.view.getChildrenByLabel('queue', true);
+  assert.equal(shells.length, 20);
+  const near = shells[16];
+  if (!near) throw new Error('missing target shell');
+  frame(0);
+  const x = near.x;
+  const k = near.scale.x;
+  frame(1.39);
+  assert.ok(Math.abs((near.x - 267) / (x - 267) - 1.106) < 1e-5);
+  assert.ok(Math.abs(near.scale.x / k - 1.106) < 1e-5);
+  const atRest = near.x;
+  frame(1.53);
+  assert.equal(near.x, atRest);
+  frame(1.54);
+  assert.ok(Math.abs(near.x - atRest) < 1e-5);
+  frame(3.34);
+  assert.equal(find('burst').visible, true);
+});
+
+void test('the Yolk Belt snaps the nearest shell loose first and the yolk rights its face once inside the inverted clamp', (t) => {
+  const { rig, frame, find } = midwayScene(t, 29);
+  const shells = rig.view.getChildrenByLabel('queue', true);
+  const close = shells[16];
+  const far = shells[5];
+  if (!close || !far) throw new Error('No queue');
+  const yolk = find('orb');
+  const eyes = find('eyes');
+  const mouth = find('kiss');
+  frame(0);
+  const low = close.y;
+  const high = far.y;
+  const rest = yolk.rotation;
+  const sample = (age: number) => {
+    rig.beltAge = age;
+    frame(0);
+    return [close.y, far.y, yolk.rotation];
+  };
+  sample(0.55);
+  const bases = rig.view.getChildrenByLabel('shell base', true);
+  assert.equal(bases.length, 6);
+  const turned = bases.find((b) => b.visible && b.x === close.x);
+  if (!turned) throw new Error('Missing lower shell');
+  assert.equal(turned.y, close.y);
+  assert.ok(Math.abs(turned.rotation - close.rotation - Math.PI) < 0.001);
+  assert.ok(close.y < low - 50);
+  assert.equal(far.y, high);
+  const held = sample(0.9);
+  assert.ok(far.y < high - 2);
+  assert.deepEqual(sample(0.9), held);
+  rig.view.scale.y *= -1;
+  sample(1.8);
+  assert.ok(Math.abs(yolk.rotation - rest - Math.PI) < 0.001);
+  assert.deepEqual([close.y, far.y], [low, high]);
+  assert.equal(bases.filter((b) => b.visible).length, 0);
+  assert.ok(eyes.getGlobalPosition().y < mouth.getGlobalPosition().y);
+  rig.beltAge = undefined;
+  frame(0);
+  assert.equal(yolk.rotation, rest);
+});

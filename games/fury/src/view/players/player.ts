@@ -39,6 +39,8 @@ export class Player {
   private readonly role;
   readonly pose;
   readonly facing;
+  /** A one-cell likeness for moves that cannot carry the full costume. */
+  readonly souvenir?: Texture;
   private readonly tracks: Track[] = [];
   private readonly run = playClip(this.tracks, 0, 'run', { loop: true });
   private readonly near = playClip(this.tracks, 1, 'near');
@@ -49,6 +51,8 @@ export class Player {
 
   constructor(actor: PlayerRole, art: FuryArt) {
     const parts = wardrobe(art, actor);
+    if (actor === 'smog' || actor === 'broccoli' || actor === 'hogball')
+      this.souvenir = parts[1];
     this.role = booking(actor);
     const { rig, skin, plan } = this.role;
     this.view.label = actor;

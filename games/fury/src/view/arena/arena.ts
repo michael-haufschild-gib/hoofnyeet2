@@ -192,8 +192,8 @@ export class Arena {
     this.flyby.update(dt, time, layout);
     this.omens.update(time, dt, this.scroll);
     this.sign.update(time, this.scroll, layout);
-    this.radar.update(time, dt, this.scroll);
-    this.milepost.update(dt, this.scroll, layout);
+    const lift = this.milepost.update(dt, this.scroll, layout);
+    this.radar.update(time, dt, this.scroll, lift);
     this.doom.update(time, dt, layout);
     this.sky.update(
       this.realm,

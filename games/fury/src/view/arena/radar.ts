@@ -29,6 +29,7 @@ export class Radar {
   onTicket: (speed: string, verdict: string, x: number, y: number) => void =
     () => {};
   readonly head = new Sprite();
+  private readonly pole;
   private hit = 0;
   private readonly roll: () => number;
   private readonly size: number;
@@ -44,12 +45,12 @@ export class Radar {
     this.head.texture = texture;
     this.head.anchor.set(0.5, 0.62);
     this.head.y = -TALL;
-    const pole = new Graphics()
+    this.pole = new Graphics()
       .rect(-3, -TALL, 6, TALL)
       .fill(0x3a2a22)
       .rect(-9, -TALL - 3, 18, 6)
       .fill(0x1c0a14);
-    this.view.addChild(pole, this.head);
+    this.view.addChild(this.pole, this.head);
   }
 
   /** A body has just been driven off down the track towards `side`. */
@@ -68,7 +69,7 @@ export class Radar {
   }
 
   /** Lets the camera follow the last body out and settle after a shot. */
-  update(time: number, dt: number, scroll: number) {
+  update(time: number, dt: number, scroll: number, lift = 0) {
     this.cool = Math.max(0, this.cool - dt);
     this.click = Math.max(0, this.click - dt * 3.5);
     this.view.x = POST - scroll;
@@ -78,8 +79,10 @@ export class Radar {
       this.size * (1 + Math.sin(this.click * Math.PI) * 0.16),
     );
     this.hit = Math.max(0, this.hit - dt);
+    const drop = 74 * lift;
+    this.pole.scale.y = 1 - drop / TALL;
     if (this.hit > 0) this.buckle();
-    else this.head.position.set(0, -TALL);
+    else this.head.position.set(0, -TALL + drop);
   }
 
   /** One bird can break the camera even if it has just clocked a bank. */

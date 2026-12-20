@@ -5,6 +5,8 @@ import { fireSpecial } from '../../src/sim/combat/special';
 import type { FuryAction } from '../../src/sim/def';
 import { Litter } from '../../src/view/arena/litter';
 import { Flyby } from '../../src/view/arena/flyby';
+import { letteringCanvas } from '../support/lettering';
+import { Milepost } from '../../src/view/arena/milepost';
 import { Radar } from '../../src/view/arena/radar';
 import { Harvest } from '../../src/view/farm/harvest';
 import { Windmill } from '../../src/view/scenery/windmill';
@@ -146,6 +148,40 @@ void test('a missed Assquake leaves the mill intact and both hands clean without
   assert.equal(place('sheep print').visible, false);
   assert.equal(place('chicken cannon').visible, false);
   assert.equal(s.tally.lastSpecial, undefined);
+});
+
+void test('the leaving sign drives the speed trap below the performers while its foot stays planted on the moving track', async (t) => {
+  letteringCanvas(t);
+  const { radar } = await farm(t);
+  const board = new Milepost();
+  t.after(() =>
+    board.view.destroy({ children: true, context: true, style: true }),
+  );
+  const layout = standsLayout(320, 568);
+  const frame = (dt: number, scroll = 0) => {
+    const lift = board.update(dt, scroll, layout);
+    radar.update(3, dt, scroll, lift);
+  };
+  frame(0);
+  const width = radar.head.width;
+  assert.equal(radar.head.y, -196);
+  board.raise('The Egg Wash', 370, 182);
+  frame(0.06);
+  assert.ok(radar.head.y > -196 && radar.head.y < -140);
+  frame(0.75);
+  const y = radar.head.y;
+  assert.ok(y >= -130 && y <= -115);
+  assert.equal(radar.head.width, width);
+  assert.ok(radar.head.getBounds().minY >= -168);
+  const foot = radar.view.children[0]?.getBounds().maxY;
+  assert.equal(foot, 0);
+  frame(0, 57);
+  assert.equal(radar.head.y, y);
+  assert.equal(radar.view.x, 125);
+  board.clear();
+  frame(0);
+  assert.equal(radar.head.y, -196);
+  assert.equal(radar.view.x, 182);
 });
 
 void test('ordinary kicks tear the mill down on the last kill and send the perched hen through the live speed camera', async (t) => {

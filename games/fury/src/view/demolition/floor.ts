@@ -88,6 +88,7 @@ export class ScrapFloor {
   private readonly seal = ringLettering(36);
   private angle = 0;
   private lip = 0;
+  watchTop = 0;
 
   constructor(texture: Texture) {
     const sky = new Sprite(texture);
@@ -133,6 +134,10 @@ export class ScrapFloor {
     }
     apron(this.deck, width, height, ground, scale, play);
     this.lip = ground + 42 * scale;
+    const buttons = Math.min(play, pads.L.y);
+    this.seal.visible = buttons - this.lip > 24 * layout.ui;
+    // On short stages the stopped clock can also take the unused apron.
+    this.watchTop = this.seal.visible ? buttons : ground + 21 * scale;
     this.seal.text = '';
   }
 
@@ -143,7 +148,6 @@ export class ScrapFloor {
     const bottom = Math.min(play, pads.L.y);
     const space = bottom - this.lip;
     this.seal.text = text;
-    this.seal.visible = space > 24 * ui;
     if (!this.seal.visible) return;
     fitWord(
       this.seal,

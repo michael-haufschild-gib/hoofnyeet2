@@ -11,9 +11,11 @@ import {
 import { STEP } from '../../sim/tuning';
 import type { Demolition, DemolitionTarget } from '../../sim/types/demolition';
 import type { Side } from '../../sim/types/types';
+import type { FuryArt } from '../art';
 import { fitWord, Keycap } from '../controls/keycap';
 import { ringLettering } from '../controls/print';
 import type { Layout } from '../stage';
+import { PrizeWatch } from './watch';
 
 const LOTS: Record<DemolitionTarget, string> = {
   trabant: 'TRABANT 601 DE LUXE',
@@ -51,6 +53,11 @@ class Pedal {
     this.bonus = lettering(name + ' double', '×2', 36, GOLD);
     this.bonus.rotation = side * 0.12;
     this.key.top.addChild(this.name, this.bonus);
+  }
+
+  retire() {
+    this.key.view.visible = false;
+    this.bonus.visible = false;
   }
 
   draw(
@@ -134,6 +141,7 @@ export class ScrapBoard {
   private readonly call = lettering('call', 'BONUS', 32, GOLD);
   private readonly elapsed = lettering('elapsed', '00.000', 46, 0xffffff);
   private readonly record = lettering('record', '', 28, PAPER);
+  readonly prize;
   private readonly pedals = { [-1]: new Pedal(-1), 1: new Pedal(1) };
   private readonly previous;
   private readonly round;
@@ -144,9 +152,14 @@ export class ScrapBoard {
   private damage = -1;
   private mode: ReturnType<typeof demolitionResult> | null = null;
 
-  constructor(round: Readonly<Demolition>, previous: number | null) {
+  constructor(
+    round: Readonly<Demolition>,
+    previous: number | null,
+    art: FuryArt,
+  ) {
     this.round = round;
     this.previous = previous;
+    this.prize = new PrizeWatch(art);
     this.lot = lettering('lot', LOTS[round.target], 38, PAPER);
     this.header.addChild(
       this.plate,
@@ -160,6 +173,7 @@ export class ScrapBoard {
       this.header,
       this.pedals[-1].key.view,
       this.pedals[1].key.view,
+      this.prize.view,
     );
   }
 
@@ -167,26 +181,42 @@ export class ScrapBoard {
     this.pedals[side].key.press();
   }
 
-  private legend(density: number) {
-    const mode = demolitionResult(this.round);
-    if (this.mode === mode) return;
-    this.mode = mode;
+  private score(mode: ReturnType<typeof demolitionResult>) {
     const { ticks, lap } = this.round;
     const best = this.previous;
-    const faster = mode === 'wrecked' && (best === null || ticks < best);
+    const unranked = LOCAL_POWER && powerFor(this.round)?.unranked;
+    const faster =
+      !unranked && mode === 'wrecked' && (best === null || ticks < best);
     const saved = faster ? ticks : best;
     this.call.text = callout(mode, faster);
     const empty = mode === 'timeout' ? 'NO RECORD' : 'SET A BEST';
-    this.record.text = saved === null ? empty : 'BEST ' + watch(saved);
-    if (LOCAL_POWER && powerFor(this.round)?.unranked) {
-      this.call.text = callout(mode, false);
-      this.record.text = 'UNSAVED';
-    }
+    this.record.text = unranked
+      ? 'UNSAVED'
+      : saved === null
+        ? empty
+        : 'BEST ' + watch(saved);
     this.lot.text = LOTS[this.round.target] + (lap ? ' #' + (lap + 1) : '');
+    return faster;
+  }
+
+  private legend(layout: Layout, top: number) {
+    const mode = demolitionResult(this.round);
+    if (this.mode === mode) return;
+    this.mode = mode;
+    const faster = this.score(mode);
+    const { density } = layout.board;
     const w = this.width,
       h = this.height;
     fitWord(this.call, w * 0.3, h * 0.236, w * 0.465, h * 0.295, density);
     fitWord(this.lot, w * 0.3, h * 0.586, w * 0.48, h * 0.365, density);
+    if (mode !== 'playing') {
+      fitWord(this.record, w * 0.757, h * 0.445, w * 0.33, h * 0.5, density);
+      this.pedals[-1].retire();
+      this.pedals[1].retire();
+      this.elapsed.text = watch(this.round.ticks);
+      this.prize.present(layout, top, this.elapsed, mode === 'wrecked', faster);
+      return;
+    }
     fitWord(this.record, w * 0.757, h * 0.65, w * 0.33, h * 0.246, density);
     // Fit the longest possible reading once. The clock must never breathe as digits change.
     this.elapsed.text = '00.000';
@@ -232,25 +262,34 @@ export class ScrapBoard {
     return this.header.y + this.height + 5;
   }
 
-  draw(layout: Layout, dt: number, preview: readonly unknown[]) {
+  draw(
+    layout: Layout,
+    dt: number,
+    preview: readonly unknown[],
+    top: number,
+    age: number,
+  ) {
     if (!this.pads || this.last !== layout) return;
     const { density } = layout.board;
-    this.legend(density);
-    this.elapsed.text = watch(this.round.ticks);
+    this.legend(layout, top);
     this.progress();
-    const playing = this.mode === 'playing';
+    if (this.mode !== 'playing') {
+      this.prize.pose(age, this.mode === 'wrecked');
+      return;
+    }
+    this.elapsed.text = watch(this.round.ticks);
     this.pedals[-1].draw(
       this.pads.L,
       dt,
       density,
-      playing && demolitionDouble(this.round, -1),
+      demolitionDouble(this.round, -1),
       preview.includes('L'),
     );
     this.pedals[1].draw(
       this.pads.R,
       dt,
       density,
-      playing && demolitionDouble(this.round, 1),
+      demolitionDouble(this.round, 1),
       preview.includes('R'),
     );
   }

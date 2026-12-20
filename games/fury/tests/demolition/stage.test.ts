@@ -4,6 +4,7 @@ import type { ScrapStage } from '../../src/view/demolition/stage';
 import { FURY_CUES } from '../../src/audio/cues';
 import { levelSounds } from '../../src/audio/stream';
 import { DEMOLITION_LIMIT, demolitionResult } from '../../src/sim/demolition';
+import { isPaintedSprite } from '../support/theatre';
 import { demolitionRing } from './ringside';
 
 function find(view: ScrapStage['view'], label: string) {
@@ -18,6 +19,14 @@ function word(view: ScrapStage['view'], label: string) {
   assert.equal(Reflect.get(text, 'renderPipeId'), 'bitmapText');
   return text.text;
 }
+
+const phoneAndDesktop = [
+  [320, 480, 34, 0, 0],
+  [390, 844, 34, 47, 0],
+  [568, 320, 21, 0, 44],
+  [844, 390, 21, 0, 47],
+  [1280, 720, 0, 0, 0],
+] as const;
 
 void test('the rising bonus stopwatch freezes on the finish, shows the new best and applauds once across a held frame', async (t) => {
   const { ring, round, strike, frame, step, root, cues, s, stage } =
@@ -95,13 +104,7 @@ void test('on compact and inset screens, the painting, contact band, time and pa
       while (demolitionResult(round) === 'playing') strike();
       frame();
     }
-    for (const [w, h, bottom, top, side] of [
-      [320, 480, 34, 0, 0],
-      [390, 844, 34, 47, 0],
-      [568, 320, 21, 0, 44],
-      [844, 390, 21, 0, 47],
-      [1280, 720, 0, 0, 0],
-    ] as const) {
+    for (const [w, h, bottom, top, side] of phoneAndDesktop) {
       const layout = resize(w, h, bottom, top, side);
       const rect = header.getBounds();
       const room = arena.getBounds();
@@ -150,4 +153,163 @@ void test('an untouched Trabant still looks mint at timeout and its empty clock 
   frame();
   assert.equal(word(ring.view, 'record'), 'NO RECORD');
   assert.equal(word(ring.view, 'yard call'), 'MINT CONDITION');
+});
+
+type Ring = Awaited<ReturnType<typeof demolitionRing>>;
+
+function finish(r: Ring) {
+  while (demolitionResult(r.round) === 'playing') r.strike();
+  r.frame();
+}
+
+function advance(r: Ring, ticks: number) {
+  for (let i = 0; i < ticks; i++) r.step();
+  r.frame();
+}
+
+void test('the last kick hands the one exact watch to the winner, above the dead keys and clear of the flying engine on rotation', async (t) => {
+  const r = await demolitionRing(t);
+  const view = r.ring.view;
+  const clock = find(view, 'elapsed');
+  const initial = clock.getBounds().height;
+  assert.equal(clock.parent, find(view, 'demolition board'));
+  finish(r);
+  assert.equal(r.round.ticks, 1066);
+  assert.equal(word(view, 'elapsed'), '8.883');
+  assert.equal(word(view, 'call'), 'NEW BEST!');
+  assert.equal(find(view, 'HOOF').visible, false);
+  assert.equal(find(view, 'YEET').visible, false);
+  assert.ok(clock.getBounds().height > 1.6 * initial);
+  const watch = find(view, 'prize watch');
+  assert.equal(word(watch, 'time caption'), 'TIME');
+  assert.equal(find(watch, 'best crown').visible, true);
+  for (const offset of [0, 29, 19, 67, 100]) {
+    advance(r, offset);
+    for (const [w, h, bottom, top, side] of phoneAndDesktop) {
+      r.resize(w, h, bottom, top, side);
+      assert.equal(find(watch, 'elapsed'), clock);
+      const digits = clock.getBounds();
+      const label = find(watch, 'time caption').getBounds();
+      assert.ok(label.maxY <= digits.minY || label.maxX <= digits.minX);
+      assert.ok(
+        digits.height >= 40,
+        w + ' wide, clock height ' + digits.height,
+      );
+      const box = watch.getBounds();
+      assert.ok(box.maxY <= h - bottom, `${w} wide, dial ends at ${box.maxY}`);
+      assert.ok(box.minX >= side && box.maxX <= w - side);
+      assert.ok(box.minY > find(view, 'workshop').getBounds().maxY);
+    }
+  }
+  assert.equal(word(watch, 'elapsed'), '8.883');
+  assert.equal(r.s.phase, 'demolition');
+  r.step();
+  assert.equal(r.s.phase, 'intro');
+});
+
+void test('a tied rematch launches two wheels from the wreck, bursts on applause and never crowns a tie', async (t) => {
+  const r = await demolitionRing(t, 135, 1306);
+  const view = r.ring.view;
+  finish(r);
+  assert.equal(r.round.ticks, 1306);
+  assert.equal(word(view, 'call'), 'TOTALLED!');
+  assert.equal(word(view, 'elapsed'), '10.883');
+  assert.equal(find(view, 'best crown').visible, false);
+  const blast = find(view, 'scrap salute');
+  const launch = blast.getChildrenByLabel('fuse comet', true);
+  assert.equal(launch.length, 2);
+  assert.ok(
+    view.getChildIndex(blast) < view.getChildIndex(find(view, 'workshop')),
+  );
+  const start = launch.map((rocket) => rocket.y);
+  advance(r, 23);
+  assert.ok(
+    launch.every((rocket, i) => rocket.visible && rocket.y < (start[i] ?? 0)),
+  );
+  advance(r, 1);
+  assert.deepEqual(
+    launch.map((rocket) => rocket.visible),
+    [false, false],
+  );
+  const wheels = blast.getChildrenByLabel('flying salvage', true);
+  assert.equal(wheels.length, 2);
+  const wreck = find(view, 'wreck');
+  if (!isPaintedSprite(wreck)) assert.fail('No chassis');
+  for (const wheel of wheels) {
+    if (!isPaintedSprite(wheel)) assert.fail('Missing wheel');
+    assert.equal(wheel.texture.source, wreck.texture.source);
+    assert.equal(wheel.visible, true);
+  }
+  const face = find(view, 'watch eye');
+  const first = face.getGlobalTransform();
+  const print = find(view, 'elapsed').getGlobalTransform();
+  advance(r, 28);
+  const second = face.getGlobalTransform();
+  assert.notDeepEqual(first, second);
+  r.frame();
+  assert.deepEqual(face.getGlobalTransform(), second);
+  advance(r, 49);
+  assert.equal(wheels[0]?.parent, blast);
+  advance(r, 1);
+  const watch = find(view, 'prize watch');
+  assert.ok(wheels.every((wheel) => wheel.parent === watch));
+  const caught = face.y;
+  advance(r, 13);
+  assert.ok(face.y < caught - 10);
+  advance(r, 73);
+  assert.equal(blast.visible, false);
+  assert.deepEqual(find(view, 'elapsed').getGlobalTransform(), print);
+});
+
+for (const [index, cell] of [3, 4, 5, 4, 3, 3, 3, 5].entries()) {
+  const level = (index + 1) * 15;
+  void test(`level ${level} catches two pieces of its own wreck behind the time even when a frame skips the landing`, async (t) => {
+    const r = await demolitionRing(t, level);
+    finish(r);
+    advance(r, 176);
+    const watch = find(r.ring.view, 'prize watch');
+    const salvage = watch.getChildrenByLabel('flying salvage');
+    const clock = find(watch, 'elapsed');
+    assert.equal(salvage.length, 2);
+    for (const part of salvage) {
+      if (!isPaintedSprite(part)) assert.fail('Missing scrap');
+      assert.equal(part.texture.frame.x, (cell - 3) * 288);
+      assert.equal(part.texture.frame.y, 288);
+      assert.ok(watch.getChildIndex(part) < watch.getChildIndex(clock));
+    }
+    for (const [w, h] of [
+      [568, 320],
+      [320, 568],
+    ] as const) {
+      r.resize(w, h, 21);
+      const eyes = watch.getChildrenByLabel('watch eye', true);
+      for (const part of salvage) {
+        const bounds = part.getBounds();
+        assert.ok(bounds.minX > 0 && bounds.maxX < w && bounds.maxY <= h - 21);
+        const caught = eyes.filter((eye) => {
+          const point = eye.getGlobalPosition();
+          return bounds.containsPoint(point.x, point.y);
+        });
+        assert.equal(caught.length, 1);
+      }
+    }
+  });
+}
+
+void test('a dented timeout lets the watch droop without a salute, wings, or a new best', async (t) => {
+  const r = await demolitionRing(t, 30, 1760);
+  const view = r.ring.view;
+  r.strike();
+  advance(r, DEMOLITION_LIMIT - r.round.ticks);
+  const eye = find(view, 'watch eye');
+  const start = eye.y;
+  advance(r, 95);
+  assert.ok(eye.y > start);
+  assert.equal(find(view, 'scrap salute').visible, false);
+  assert.equal(find(view, 'prize wing').visible, false);
+  assert.equal(find(view, 'best crown').visible, false);
+  assert.equal(word(view, 'call'), 'TIME UP!');
+  assert.equal(word(view, 'record'), 'BEST 14.667');
+  assert.equal(word(view, 'elapsed'), '45.000');
+  assert.equal(word(view, 'yard call'), "THAT'LL BUFF OUT");
 });

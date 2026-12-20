@@ -81,7 +81,7 @@ test('direct fourth pick skips a rebound number, a modified key and an auto-repe
   };
   await page.addInitScript(({ key, body }) => localStorage.setItem(key, body), {
     key: KEYBOARD_SAVE.key,
-    body: JSON.stringify({ version: 1, data }),
+    body: JSON.stringify({ version: KEYBOARD_SAVE.version, data }),
   });
   const { cards, coins } = await prizeBooth(page, fourTickets());
   await expect(cards.nth(1).locator('kbd')).toHaveCount(0);

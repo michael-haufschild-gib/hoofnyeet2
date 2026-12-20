@@ -12,6 +12,7 @@ import { bindPracticePad } from '../../input';
 import { CHORD_MS, PRESS_MS } from '../../sim/footwork';
 import type { Side } from '../../sim/types/types';
 import type { PracticeRoom } from '../../practice';
+import { usePracticeMouse } from '../keyboard/practice-mouse';
 import { MenuButton } from '../paper/button';
 import { CountStrip, PracticePads } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
@@ -261,6 +262,7 @@ export function PracticeFloor(props: RoomProps) {
   const playing = side !== null && finished !== round;
   const back = playing ? done : onBack;
   const dialog = useRef<HTMLDialogElement>(null);
+  const mouse = usePracticeMouse(dialog, trial, session !== null);
   usePad(dialog, host, trial, session !== null);
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -279,6 +281,7 @@ export function PracticeFloor(props: RoomProps) {
       }}
       onKeyDown={session ? trial.onKeyDown : undefined}
       onKeyUp={trial.onKeyUp}
+      {...mouse}
     >
       {art === null && <GameViewport host={host} className="fury-canvas" />}
       {typeof room === 'string' ? (

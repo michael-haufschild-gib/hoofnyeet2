@@ -33,9 +33,9 @@ test('a held test run has no Debug mode and one repeated POWER key remains an or
   await paused.getByRole('button', { name: 'Back to the violence' }).click();
   await runPlaying(page);
   await seekTick(page, 148);
-  await page.keyboard.down('e');
-  await page.keyboard.down('e');
-  await page.keyboard.up('e');
+  await page.keyboard.down('s');
+  await page.keyboard.down('s');
+  await page.keyboard.up('s');
   await seekTick(page, 152);
   expect(await applied(page)).toEqual(['cancel', 'P']);
   const state = await furyState(page);

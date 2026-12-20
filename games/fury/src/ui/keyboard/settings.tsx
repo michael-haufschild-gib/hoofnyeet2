@@ -8,25 +8,68 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import { FACTORY_KEYS, KEY_ROWS, sameKeyboard } from '../../save/keyboard';
+import {
+  FACTORY_KEYS,
+  KEY_ROWS,
+  MOUSE_MENU,
+  mouseLabel,
+  sameKeyboard,
+} from '../../save/keyboard';
 import { MenuButton } from '../paper/button';
 import { MOVE_CALLS } from '../moves/rehearsal';
 import { KeyboardPage, spokenCap } from './context';
-import { captureKey, type KeyEdit } from './edit';
+import { chooseMouse, captureKey, type KeyEdit } from './edit';
 
 type Page = NonNullable<ContextType<typeof KeyboardPage>>;
 
 type SetEdit = Dispatch<SetStateAction<KeyEdit>>;
 
-function Rows({
-  edit,
-  change,
-  power,
-}: {
+interface RowProps {
   edit: KeyEdit;
   change: SetEdit;
   power: boolean;
-}) {
+}
+
+function MouseChoice({
+  edit,
+  change,
+  power,
+  pad,
+}: RowProps & { pad: (typeof KEY_ROWS)[number] }) {
+  const value = edit.keys.mouse[pad];
+  const pick = (next: unknown) =>
+    change(chooseMouse(edit.keys, pad, next, power));
+  return (
+    <select
+      aria-label={MOVE_CALLS[pad].name + ' mouse'}
+      value={value}
+      onChange={(event) => {
+        const chosen = event.currentTarget.value;
+        pick(chosen === 'wheel' ? chosen : Number(chosen));
+      }}
+      onMouseDown={(event) => {
+        if (event.button < 3) return;
+        event.preventDefault();
+        pick(event.button);
+      }}
+      onMouseUp={(event) => {
+        if (event.button >= 3) event.preventDefault();
+      }}
+      onAuxClick={(event) => event.preventDefault()}
+    >
+      {MOUSE_MENU.map((button) => (
+        <option key={button} value={button}>
+          {mouseLabel(button)}
+        </option>
+      ))}
+      {typeof value === 'number' && value > 4 && (
+        <option value={value}>{mouseLabel(value)}</option>
+      )}
+    </select>
+  );
+}
+
+function Rows({ edit, change, power }: RowProps) {
   const { keys } = edit;
   return (
     <div className="fury-key-rows">
@@ -53,6 +96,7 @@ function Rows({
                 </MenuButton>
               );
             })}
+            <MouseChoice pad={pad} edit={edit} power={power} change={change} />
           </fieldset>
         );
       })}
@@ -60,15 +104,13 @@ function Rows({
   );
 }
 
-function instruction(edit: KeyEdit, power: boolean) {
+function instruction(edit: KeyEdit) {
   if (edit.message) return edit.message;
   if (edit.mode === 'capture')
     return (
       'Press a key for ' + MOVE_CALLS[edit.slot.pad].name + '. Esc cancels.'
     );
-  return power
-    ? 'Pick a key to replace. The first in each row appears in Moves.'
-    : 'Pick a key to replace. Every key in a row works.';
+  return 'Pick a key or mouse control. Press extra buttons over the mouse menu.';
 }
 
 function useSheet(lifecycle: Page['lifecycle'], change: SetEdit) {
@@ -129,7 +171,7 @@ function Sheet({
       return change({
         mode: 'idle',
         keys: edit.proposal,
-        message: 'Keys swapped. Save to keep them.',
+        message: 'Swapped. Save to keep your changes.',
       });
     close(keyboard.save(edit.keys) !== 'ok');
   };
@@ -137,7 +179,7 @@ function Sheet({
     <dialog
       ref={dialog}
       className="fury-controls fury-keyboard"
-      aria-label="Keyboard settings"
+      aria-label="Keyboard & mouse"
       data-kiln-arrows=""
       onCancel={(event) => {
         event.preventDefault();
@@ -147,9 +189,9 @@ function Sheet({
       onKeyDownCapture={(event) => listen(event, edit, change, power)}
     >
       <div className="fury-poster">
-        <h2>Keyboard settings</h2>
+        <h2>Keyboard & mouse</h2>
         <Rows power={power} edit={edit} change={change} />
-        <output>{instruction(edit, power)}</output>
+        <output>{instruction(edit)}</output>
         <div className="fury-key-nav">
           <MenuButton onClick={back}>
             {edit.mode === 'swap' ? 'Cancel swap' : 'Cancel'}
@@ -169,12 +211,12 @@ function Sheet({
             Restore defaults
           </MenuButton>
           <MenuButton disabled={edit.mode === 'capture'} onClick={save}>
-            {edit.mode === 'swap' ? 'Swap keys' : 'Save keys'}
+            {edit.mode === 'swap' ? 'Swap' : 'Save controls'}
           </MenuButton>
         </div>
         <MenuButton
           className="fury-back"
-          aria-label="Close keyboard settings"
+          aria-label="Close settings"
           onClick={() => close()}
         >
           ×
@@ -196,7 +238,7 @@ export function KeyboardSettings({ power }: { power: boolean }) {
         aria-haspopup="dialog"
         onClick={() => show('open')}
       >
-        Keyboard settings
+        Keyboard & mouse
       </MenuButton>
       {mode === 'open' && (
         <Sheet
@@ -206,7 +248,7 @@ export function KeyboardSettings({ power }: { power: boolean }) {
         />
       )}
       {mode === 'local' && (
-        <output>Couldn’t save. Keys work until this page closes.</output>
+        <output>Couldn’t save. Controls work until this page closes.</output>
       )}
     </>
   );

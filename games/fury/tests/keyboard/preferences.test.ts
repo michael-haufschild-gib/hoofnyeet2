@@ -10,21 +10,24 @@ import {
 import { FuryKeyboard, keyChange } from '../../src/keyboard';
 import { FURY_INPUT, furyRunInput } from '../../src/input';
 
-void test('each factory alias is mapped to its original action and the save needs no keyboard field', () => {
+void test('each action has exactly two keys and a separate mouse control outside campaign storage', () => {
   assert.deepEqual(FURY_INPUT.keys, {
     KeyA: 'L',
-    KeyF: 'L',
     ArrowLeft: 'L',
     KeyD: 'R',
-    KeyJ: 'R',
-    KeyS: 'R',
     ArrowRight: 'R',
     KeyW: 'sDown',
     ArrowUp: 'sDown',
-    KeyE: 'P',
+    KeyS: 'P',
     ArrowDown: 'P',
   });
-  assert.equal(KEYBOARD_SAVE.version, 1);
+  assert.deepEqual(FURY_INPUT.mouse, {
+    0: 'L',
+    1: 'sDown',
+    2: 'R',
+    wheel: 'P',
+  });
+  assert.equal(KEYBOARD_SAVE.version, 2);
   assert.notEqual(KEYBOARD_SAVE.key, FURY_SAVE.key);
 });
 
@@ -35,32 +38,32 @@ void test('a collision proposes an exact exchange without altering the other ali
     { pad: 'L', index: 0 },
     pick,
   );
-  assert.deepEqual(occupied, { pad: 'R', index: 0 });
+  assert.deepEqual(occupied, { pad: 'P', index: 0 });
   assert.deepEqual(
     FACTORY_KEYS.L.map((k) => k.code),
-    ['KeyA', 'KeyF', 'ArrowLeft'],
+    ['KeyA', 'ArrowLeft'],
   );
   assert.deepEqual(
     keys.L.map((k) => k.code),
-    ['KeyS', 'KeyF', 'ArrowLeft'],
+    ['KeyS', 'ArrowLeft'],
   );
   assert.deepEqual(
-    keys.R.map((k) => k.code),
-    ['KeyA', 'KeyD', 'KeyJ', 'ArrowRight'],
+    keys.P.map((k) => k.code),
+    ['KeyA', 'ArrowDown'],
   );
   const other = keyChange(
     keys,
     { pad: 'P', index: 1 },
     { code: 'ArrowLeft', label: '←' },
   );
-  assert.deepEqual(other.occupied, { pad: 'L', index: 2 });
+  assert.deepEqual(other.occupied, { pad: 'L', index: 1 });
   assert.deepEqual(
     other.keys.P.map((k) => k.code),
-    ['KeyE', 'ArrowLeft'],
+    ['KeyA', 'ArrowLeft'],
   );
   assert.deepEqual(
     other.keys.L.map((k) => k.code),
-    ['KeyS', 'KeyF', 'ArrowDown'],
+    ['KeyS', 'ArrowDown'],
   );
 });
 
@@ -156,7 +159,10 @@ void test('a mobile page ignores desktop preferences and never takes a watcher',
     { pad: 'S', index: 0 },
     { code: 'Space', label: 'Space' },
   );
-  page.kv.set(KEYBOARD_SAVE.key, JSON.stringify({ version: 1, data: keys }));
+  page.kv.set(
+    KEYBOARD_SAVE.key,
+    JSON.stringify({ version: KEYBOARD_SAVE.version, data: keys }),
+  );
   assert.equal(keyboard.open(page), undefined);
   assert.equal(keyboard.layout.get(), FACTORY_KEYS);
 });

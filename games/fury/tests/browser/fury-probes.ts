@@ -99,6 +99,7 @@ export async function stampHeldInputs(page: Page) {
       'pointerdown',
       'pointermove',
       'pointerup',
+      'wheel',
     ])
       window.addEventListener(type, stamp, true);
   }, STEP);
@@ -131,7 +132,7 @@ export function canvases(page: Page) {
 
 /**
  * Blocks the page's main thread for `ms`, as a slow phone's hitch does,
- * pressing F a third of the way in and J two thirds in: each key event is
+ * pressing A a third of the way in and D two thirds in: each key event is
  * made then, so it carries that time stamp, and reaches the page once the
  * block ends, as a press during a hitch does. Resolves the tick the run
  * stood at and the inputs it had dropped when the block began.
@@ -145,8 +146,8 @@ export function freezePressing(page: Page, ms: number) {
     const keys: KeyboardEvent[] = [];
     let spins = 0;
     for (const [code, key, at] of [
-      ['KeyF', 'f', span / 3],
-      ['KeyJ', 'j', (span * 2) / 3],
+      ['KeyA', 'a', span / 3],
+      ['KeyD', 'd', (span * 2) / 3],
     ] as const) {
       while (performance.now() < start + at) spins += 1;
       keys.push(new KeyboardEvent('keydown', { code, key }));

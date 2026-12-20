@@ -65,6 +65,19 @@ export function keyboardActions(layout: KeyLayout) {
   return keys;
 }
 
+/** The wheel and its button are independent, including on a paused remap. */
+export function mouseActions(layout: KeyLayout) {
+  const mouse: Record<number, FuryAction> & { wheel?: FuryAction } = {};
+  for (const pad of KEY_ROWS)
+    mouse[layout.mouse[pad]] = pad === 'S' ? 'sDown' : pad;
+  return mouse;
+}
+
+function enabledMouse(layout?: KeyLayout) {
+  if (!layout || layout.mouse === FACTORY_KEYS.mouse) return FURY_INPUT.mouse;
+  return mouseActions(layout);
+}
+
 /**
  * Anywhere in the fight, left and right clicks kick their own sides and the
  * wheel button spends the special. Primary clicks also press drawn controls.
@@ -76,7 +89,7 @@ export const FURY_INPUT: ActionMap<FuryAction> = {
   pause: ['Escape'],
   keys: keyboardActions(FACTORY_KEYS),
   pad: { 0: 'sDown', 4: 'L', 5: 'R', 6: 'P' },
-  mouse: { 0: 'L', 1: 'sDown', 2: 'R' },
+  mouse: mouseActions(FACTORY_KEYS),
   zones: zones('mobile'),
 };
 
@@ -89,8 +102,8 @@ function zones(
     pad('P', device, power),
     pad('L', device, power),
     pad('R', device, power),
-    { action: 'L', rect: half(0) },
-    { action: 'R', rect: half(1) },
+    { action: 'L', mousePrimary: false, rect: half(0) },
+    { action: 'R', mousePrimary: false, rect: half(1) },
   ];
 }
 
@@ -119,6 +132,9 @@ export function furyRunInput(
     // The host binds again on Resume, cancelling any physical overlap from before Pause.
     get keys() {
       return keyboard ? keyboardActions(keyboard.get()) : FURY_INPUT.keys;
+    },
+    get mouse() {
+      return enabledMouse(keyboard?.get());
     },
     enabled: (action) => action !== 'P' || power(),
     // The wreck's two pedals cover the four-slot bank. A wide SPECIAL would bridge their gap.

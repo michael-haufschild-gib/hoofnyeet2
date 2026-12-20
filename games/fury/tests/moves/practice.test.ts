@@ -134,7 +134,7 @@ void test('the four physical directions give POWER the down arrow and keep three
   }
 });
 
-void test('the physical keyboard map keeps W for SPECIAL, E for POWER and S for the right kick', () => {
+void test('the physical keyboard map keeps W for SPECIAL, S for POWER and D for the right kick', () => {
   const codes = [
     'KeyA',
     'KeyF',
@@ -152,7 +152,7 @@ void test('the physical keyboard map keeps W for SPECIAL, E for POWER and S for 
   ];
   assert.deepEqual(
     codes.map((code) => practiceKey(code)),
-    ['L', 'L', 'L', 'P', 'P', 'S', 'S', 'R', 'R', 'R', 'R', null, null],
+    ['L', null, 'L', null, 'P', 'S', 'S', 'P', 'R', null, 'R', null, null],
   );
 });
 

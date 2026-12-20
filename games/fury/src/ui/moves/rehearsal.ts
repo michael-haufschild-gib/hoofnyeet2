@@ -1,6 +1,10 @@
 import { InputChords } from '../../../../../packages/platform/src/index';
 import { FURY_CHORDS, FURY_INPUT } from '../../input';
-import { FACTORY_KEYS, type KeyLayout } from '../../save/keyboard';
+import {
+  FACTORY_KEYS,
+  type KeyLayout,
+  type MouseBinding,
+} from '../../save/keyboard';
 import {
   CHORD_TICKS,
   judgeFootwork,
@@ -113,9 +117,13 @@ export function practiceKey(code: string, keys = FURY_INPUT.keys) {
   return button(keys?.[code]);
 }
 
-/** Primary follows the drawn button. Wheel and secondary keep their ordinary physical assignments. */
-export function practiceMouse(key: Key, press: number) {
-  return press === 0 ? key : button(FURY_INPUT.mouse?.[press]);
+/** Primary follows a drawn pad. Everywhere else use the live mouse assignments. */
+export function practiceMouse(
+  key: Key | null,
+  press: MouseBinding,
+  mouse = FURY_INPUT.mouse,
+) {
+  return press === 0 && key ? key : button(mouse?.[press]);
 }
 
 /** One box per press or pair. The tape retains both individual downs. */

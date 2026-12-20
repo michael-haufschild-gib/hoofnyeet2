@@ -3,7 +3,7 @@ import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
 import { KeyboardSettings } from './keyboard/settings';
 import { useKeyLayout } from './keyboard/context';
-import { FACTORY_KEYS, type KeyLayout } from '../save/keyboard';
+import { FACTORY_KEYS, mouseLabel } from '../save/keyboard';
 import { useLayoutEffect, useContext, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
@@ -30,7 +30,6 @@ const MOVES = [
     key: 'L',
     pad: 'LB / L1',
     position: 'Left shoulder',
-    mouse: 'Left click',
   },
   {
     name: 'POWER',
@@ -38,7 +37,6 @@ const MOVES = [
     key: 'P',
     pad: 'LT / L2',
     position: 'Left trigger',
-    mouse: 'Click blue',
   },
   {
     name: 'SPECIAL',
@@ -46,7 +44,6 @@ const MOVES = [
     key: 'S',
     pad: 'A / ✕',
     position: 'Bottom face',
-    mouse: 'Wheel click',
   },
   {
     name: 'YEET',
@@ -54,16 +51,8 @@ const MOVES = [
     key: 'R',
     pad: 'RB / R1',
     position: 'Right shoulder',
-    mouse: 'Right click',
   },
 ] as const;
-
-function posterCaps(layout: KeyLayout, key: keyof KeyLayout) {
-  const row = layout[key];
-  if (layout !== FACTORY_KEYS) return row;
-  // The familiar guide leads with an arrow. All spare aliases appear in Settings.
-  return [...row.slice(-1), ...row.slice(0, key === 'R' ? 2 : 1)];
-}
 
 function MoveLegend({ desktop, power }: { desktop: boolean; power: boolean }) {
   const layout = useKeyLayout();
@@ -73,7 +62,7 @@ function MoveLegend({ desktop, power }: { desktop: boolean; power: boolean }) {
       className={desktop ? 'fury-bindings' : 'fury-bindings fury-thumbs'}
     >
       {MOVES.filter((move) => power || move.key !== 'P').map(
-        ({ name, action, key, mouse, pad, position }) => (
+        ({ name, action, key, pad, position }) => (
           <li key={name} data-move={name}>
             <h3>{name}</h3>
             <p>{action}</p>
@@ -85,7 +74,7 @@ function MoveLegend({ desktop, power }: { desktop: boolean; power: boolean }) {
                   className="fury-keys"
                   data-custom={layout === FACTORY_KEYS ? undefined : ''}
                 >
-                  {posterCaps(layout, key).map(({ code, label }) => (
+                  {layout[key].map(({ code, label }) => (
                     <kbd
                       key={code}
                       data-wide={label.length > 1 ? '' : undefined}
@@ -94,9 +83,9 @@ function MoveLegend({ desktop, power }: { desktop: boolean; power: boolean }) {
                     </kbd>
                   ))}
                 </div>
-                <p className="fury-click">
+                <p className="fury-click" data-mouse={layout.mouse[key]}>
                   <i aria-hidden="true" />
-                  {mouse}
+                  {mouseLabel(layout.mouse[key])}
                 </p>
               </>
             )}
@@ -242,8 +231,9 @@ export function FuryControls(props: ControlsProps & { stop: number }) {
           <>
             <span className="fury-key-only">
               {layout === FACTORY_KEYS
-                ? 'Arrow keys, A W S or mouse buttons.' +
-                  (power ? ' E for POWER.' : '')
+                ? power
+                  ? 'Arrow keys, W A S D or mouse.'
+                  : 'Arrow keys, A W D or mouse buttons.'
                 : 'Use any key shown or the mouse.'}
             </span>
             <span className="fury-pad-only">

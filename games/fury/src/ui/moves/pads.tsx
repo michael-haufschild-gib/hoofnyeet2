@@ -1,6 +1,6 @@
 import type { PointerEvent } from 'react';
 import { FOOTWORK_BILL } from '../../content/footwork';
-import { KEY_ROWS } from '../../save/keyboard';
+import { KEY_ROWS, mouseLabel } from '../../save/keyboard';
 import { useKeyLayout, useTouchLabels } from '../keyboard/context';
 import {
   CHORD_MS,
@@ -14,7 +14,6 @@ import {
   MOVE_CALLS,
   actionSymbol,
   moveStrip,
-  practiceMouse,
   pressedSigns,
   type PracticeTurn,
 } from './rehearsal';
@@ -22,12 +21,7 @@ import {
 type Key = FootPress['key'];
 type Trial = ReturnType<typeof useRehearsal>;
 
-const LABELS = {
-  L: { pad: 'LB / L1', mouse: 'Left click' },
-  P: { pad: 'LT / L2', mouse: 'Click POWER' },
-  S: { pad: 'A / ✕', mouse: 'Wheel click' },
-  R: { pad: 'RB / R1', mouse: 'Right click' },
-};
+const LABELS = { L: 'LB / L1', P: 'LT / L2', S: 'A / ✕', R: 'RB / R1' };
 
 function pointer(
   event: PointerEvent<HTMLButtonElement>,
@@ -38,12 +32,6 @@ function pointer(
   if (event.pointerType === 'mouse' || event.button !== 0) return;
   event.preventDefault();
   trial.down(event.pointerId, button, event.timeStamp);
-}
-
-function cancel(event: PointerEvent<HTMLButtonElement>, trial: Trial) {
-  if (event.pointerType !== 'mouse') return trial.cancel(event.pointerId);
-  // Mouse buttons share one pointer but own separate physical contacts.
-  for (const button of [0, 1, 2]) trial.cancel('mouse' + button);
 }
 
 function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
@@ -60,15 +48,9 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
       }}
       onPointerDown={(event) => pointer(event, button, trial)}
       onPointerUp={(event) => trial.up(event.pointerId)}
-      onPointerCancel={(event) => cancel(event, trial)}
-      onMouseDown={(event) => {
-        const key = practiceMouse(button, event.button);
-        if (!key) return;
-        event.preventDefault();
-        trial.down('mouse' + event.button, key, event.timeStamp);
+      onPointerCancel={(event) => {
+        if (event.pointerType !== 'mouse') trial.cancel(event.pointerId);
       }}
-      onMouseUp={(event) => trial.up('mouse' + event.button)}
-      onContextMenu={(event) => event.preventDefault()}
       onClick={(event) => {
         if (event.detail !== 0) return;
         trial.down('activate', button, event.timeStamp);
@@ -78,10 +60,10 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
       <span>{touch ? name : actionSymbol(button, layout) + ' ' + name}</span>
       {!touch && (
         <>
-          <small className="fury-pad-only">{LABELS[button].pad}</small>
+          <small className="fury-pad-only">{LABELS[button]}</small>
           <small className="fury-key-only">
             {layout[button].map((k) => k.label).join(' · ')}
-            <span> · {LABELS[button].mouse}</span>
+            <span> · {mouseLabel(layout.mouse[button])}</span>
           </small>
         </>
       )}

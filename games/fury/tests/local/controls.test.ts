@@ -67,7 +67,7 @@ void test('only a loopback run gets a toggle and it starts disabled for each new
     const { kit, game } = setup(hostname);
     const mode = controls(kit);
     assert.equal(mode.mode.get(), 'off');
-    assert.equal(game.input.keys?.KeyE, 'P');
+    assert.equal(game.input.keys?.KeyS, 'P');
     mode.toggle();
     assert.equal(mode.mode.get(), 'on');
     const fresh = setup(hostname);
@@ -88,7 +88,7 @@ void test('a local Free Play session keeps its unsaved settlement before and aft
   for (const expected of ['off', 'on', 'spent']) {
     assert.equal(mode.mode.get(), expected);
     assert.equal(
-      game.input.keys?.KeyE,
+      game.input.keys?.KeyS,
       expected === 'on' ? '__furyOneTap' : 'P',
     );
     assert.equal(game.settle(saved, state, 'level'), saved);
@@ -107,11 +107,11 @@ void test('the keyboard, on-screen POWER and gamepad share one down while Practi
   const input: ActionMap<LocalAction> = game.input;
   const initiallyKnown = input.chords?.pairs.flatMap((pair) => pair[2]);
   mode.toggle();
-  assert.equal(input.keys?.KeyE, '__furyOneTap');
+  assert.equal(input.keys?.KeyS, '__furyOneTap');
   assert.equal(input.keys?.ArrowDown, '__furyOneTap');
   assert.equal(initiallyKnown?.includes('__furyOneTap'), true);
   keys.set({ ...FACTORY_KEYS, P: [{ code: 'KeyQ', label: 'Ä' }] });
-  assert.equal(input.keys?.KeyE, undefined);
+  assert.equal(input.keys?.KeyS, undefined);
   assert.equal(input.keys?.KeyQ, '__furyOneTap');
   assert.equal(practiceKey('KeyQ', original.input.keys), 'P');
   assert.deepEqual(
@@ -123,7 +123,7 @@ void test('the keyboard, on-screen POWER and gamepad share one down while Practi
     action: '__furyOneTap',
   });
   assert.equal(input.zones?.[3]?.mousePrimary, true);
-  assert.equal(input.mouse, FURY_INPUT.mouse);
+  assert.deepEqual(input.mouse, { ...FURY_INPUT.mouse, wheel: '__furyOneTap' });
   assert.deepEqual(input.pad, { ...FURY_INPUT.pad, 6: '__furyOneTap' });
   mode.toggle();
   assert.deepEqual(input.keys, original.input.keys);
@@ -131,13 +131,13 @@ void test('the keyboard, on-screen POWER and gamepad share one down while Practi
   assert.deepEqual(input.zones, original.input.zones);
 });
 
-function overlap(first: 'KeyW' | 'KeyE', split: boolean, guard: boolean) {
+function overlap(first: 'KeyW' | 'KeyS', split: boolean, guard: boolean) {
   const { kit, game, state } = setup();
   controls(kit).toggle();
   const input: ActionMap<LocalAction> = game.input;
   if (!input.chords) assert.fail('No real chord map');
   const chord = new InputChords(input.chords);
-  const second = first === 'KeyE' ? 'KeyW' : 'KeyE';
+  const second = first === 'KeyS' ? 'KeyW' : 'KeyS';
   const a = input.keys?.[first];
   const b = input.keys?.[second];
   if (!a || !b) assert.fail('Missing key');
@@ -174,7 +174,7 @@ function overlap(first: 'KeyW' | 'KeyE', split: boolean, guard: boolean) {
 void test('POWER plus SPECIAL in either order retains gold at launch and while waiting for an earlier act to exit', () => {
   for (const split of [true, false])
     for (const guard of [true, false])
-      for (const key of ['KeyW', 'KeyE'] as const)
+      for (const key of ['KeyW', 'KeyS'] as const)
         assert.equal(
           overlap(key, split, guard),
           true,

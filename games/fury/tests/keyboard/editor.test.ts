@@ -27,13 +27,13 @@ const press = {
 };
 
 void test('the editor keeps a collision pending, an explicit swap moves both bindings and a declined change leaves both in place', () => {
-  const ask = captureKey(edit, { ...press, code: 'KeyE', key: 'e' });
+  const ask = captureKey(edit, { ...press, code: 'KeyS', key: 's' });
   if (ask?.mode !== 'swap') throw new Error('Expected a pending swap');
   assert.equal(ask.keys, FACTORY_KEYS);
-  assert.equal(ask.message, 'E is POWER. Swap it with W on SPECIAL?');
+  assert.equal(ask.message, 'S is POWER. Swap it with W on SPECIAL?');
   assert.deepEqual(
     ask.proposal.S.map((k) => k.code),
-    ['KeyE', 'ArrowUp'],
+    ['KeyS', 'ArrowUp'],
   );
   assert.deepEqual(
     ask.proposal.P.map((k) => k.code),
@@ -88,7 +88,7 @@ void test('a rebound arrow and Space appear on the matching move and its ordered
     { code: 'Space', label: 'Space' },
   ).keys;
   assert.equal(actionSymbol('P', keys), '→');
-  assert.equal(actionSymbol('R', keys), 'S');
+  assert.equal(actionSymbol('R', keys), 'D');
   assert.equal(actionSymbol('S', keys), '␣');
   assert.equal(actionSymbol('S', FACTORY_KEYS), '↑');
   const figure = FOOTWORK.find((f) => f.notes[0]?.key === 'RP');
@@ -100,6 +100,6 @@ void test('a rebound arrow and Space appear on the matching move and its ordered
     held: 'R',
     tick: 11,
   });
-  assert.equal(pressedSigns(round, 0, 2, keys), 'S→');
+  assert.equal(pressedSigns(round, 0, 2, keys), 'D→');
   assert.equal(pressedSigns(round, 0, 2), '→↓');
 });

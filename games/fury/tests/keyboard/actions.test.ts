@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { FACTORY_KEYS } from '../../src/save/keyboard';
 import { signal } from '../../../../packages/core/src/index';
 import { InputChords } from '../../../../packages/platform/src/index';
 import { FURY_CHORDS, FURY_INPUT, furyRunInput } from '../../src/input';
@@ -16,6 +17,7 @@ import {
 } from '../combat/entrants';
 
 const layout = {
+  mouse: FACTORY_KEYS.mouse,
   L: [{ code: 'KeyQ', label: 'A' }],
   R: [{ code: 'KeyY', label: 'Z' }],
   S: [{ code: 'Space', label: 'Space' }],

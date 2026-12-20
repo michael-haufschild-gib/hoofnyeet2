@@ -12,16 +12,16 @@
 
 ## Play by feel
 
-| Button | Letter here | Keyboard | Arrow | Controller | Touch |
-| --- | --- | --- | --- | --- | --- |
-| HOOF | H | A or F | ← | Left shoulder | Left thumb |
-| POWER | P | E | ↓ | Left trigger | Left thumb |
-| SPECIAL | S | W | ↑ | Bottom face | Right thumb |
-| YEET | Y | S, D or J | → | Right shoulder | Right thumb |
+| Button | Letter here | Keyboard | Arrow | Mouse | Controller | Touch |
+| --- | --- | --- | --- | --- | --- | --- |
+| HOOF | H | A | ← | Left click | Left shoulder | Left thumb |
+| POWER | P | S | ↓ | Scroll up or down | Left trigger | Left thumb |
+| SPECIAL | S | W | ↑ | Middle click | Bottom face | Right thumb |
+| YEET | Y | D | → | Right click | Right shoulder | Right thumb |
 
-Until level 20, SPECIAL has the whole bottom row on a vertical phone and the centre spot on a wide screen. Your first move adds the blue POWER pad. On desktop, Escape opens Pause. Open Controls there to change the keys.
+Until level 20, SPECIAL has the whole bottom row on a vertical phone and the centre spot on a wide screen. Your first move adds the blue POWER pad. On desktop, Escape opens Pause. Open **Controls → Keyboard & mouse** to replace either key or choose a mouse action. Pick Mouse 4 or 5 for the side buttons. For extra buttons, press one over the mouse menu if your browser reports it. Save controls to keep them.
 
-The letters in each sequence stand for **button names**. On a keyboard the physical S key kicks right. Use W to finish. The mouse kicks left and right with its two buttons. Wheel click spends SPECIAL. Use E for POWER or click the blue pad.
+The letters in the move list stand for **button names**. The physical **S** key is POWER. Finish a move with **W** for SPECIAL. On a mouse, scroll for POWER and click the wheel for SPECIAL. A left click directly on a pad always plays that pad.
 
 - **Start whenever you like.** Press the buttons in order. You have **350 ms after each press** to hit the next one. A quick tap buys the same full window as a slower one. Leave a longer gap and the attempt ends. Music can help you find a flow. Sound off works exactly the same.
 - **H+Y**, **Y+P** and **S+P** mean two buttons together. Either thumb can go first. The second button must go down within **33 ms**, even if the first has already lifted.
@@ -33,7 +33,7 @@ The letters in each sequence stand for **button names**. On a keyboard the physi
 
 **On a phone, bring both thumbs to the pair.** Try **Holy Guacamolar** with **YEET · HOOF · POWER**. Let your left thumb get back to HOOF before pressing **HOOF + YEET** together. Lift both thumbs, then tap **POWER · HOOF · SPECIAL**. If the pair keeps splitting, switch to a Fresh move and come back to it.
 
-**Boot of Justice** takes eight boxes. On a keyboard try **A · A · E · S · E · S · W+E · W**. Let go of W+E before the last W. The sole comes down on the left and can flatten four at once. Two kidneys go home with the shoe.
+**Boot of Justice** takes eight boxes. On a keyboard try **A · A · S · D · S · D · W+S · W**. Let go of W+S before the last W. The sole comes down on the left and can flatten four at once. Two kidneys go home with the shoe.
 
 ## When the grin turns gold
 

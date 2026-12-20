@@ -9,9 +9,10 @@ import {
   furyState,
   runPlaying,
   seekTick,
+  startRun,
   storedFury,
 } from '../fury-fixtures';
-import { applied } from '../fury-probes';
+import { applied, stampHeldInputs } from '../fury-probes';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
@@ -19,9 +20,9 @@ function button(page: Page, name: string) {
 
 async function editor(page: Page) {
   await button(page, 'Controls').click();
-  await button(page, 'Keyboard settings').click();
+  await button(page, 'Keyboard & mouse').click();
   const dialog = page.getByRole('dialog', {
-    name: 'Keyboard settings',
+    name: 'Keyboard & mouse',
     exact: true,
   });
   await expect(dialog).toBeVisible();
@@ -41,13 +42,13 @@ test('the desktop guide previews a swap, cancels capture, saves two keys and rel
   await page.goto('/');
   const sheet = await editor(page);
   const progress = await storedFury(page);
-  await assign(page, 'HOOF key A', 's');
-  await expect(sheet).toContainText('S is YEET. Swap it with A on HOOF?');
+  await assign(page, 'HOOF key A', 'd');
+  await expect(sheet).toContainText('D is YEET. Swap it with A on HOOF?');
   await expect(button(page, 'HOOF key A')).toBeVisible();
-  await button(page, 'Swap keys').click();
+  await button(page, 'Swap').click();
   await expect(button(page, 'YEET key A')).toBeVisible();
   await button(page, 'Cancel').click();
-  await button(page, 'Keyboard settings').click();
+  await button(page, 'Keyboard & mouse').click();
   await assign(page, 'HOOF key A', 'Escape');
   await expect(sheet).toBeVisible();
   await expect(button(page, 'HOOF key A')).toHaveAttribute(
@@ -55,20 +56,17 @@ test('the desktop guide previews a swap, cancels capture, saves two keys and rel
     'false',
   );
   await assign(page, 'HOOF key A', 'q');
-  await assign(page, 'POWER key E', 'Space');
+  await assign(page, 'POWER key S', 'Space');
   await expect(button(page, 'POWER key Space')).toBeVisible();
-  await button(page, 'Save keys').click();
+  await button(page, 'Save controls').click();
   await expect(page.locator('.fury-keys kbd')).toHaveText([
     'Q',
-    'F',
     '←',
     'Space',
     '↓',
     'W',
     '↑',
-    'S',
     'D',
-    'J',
     '→',
   ]);
   expect(await storedFury(page)).toEqual(progress);
@@ -79,7 +77,7 @@ test('the desktop guide previews a swap, cancels capture, saves two keys and rel
     'Q',
     'Space',
     'W',
-    'S',
+    'D',
   ]);
   await expect(book.locator('.fury-steps b')).toHaveText(['Q', 'Q', '␣', 'W']);
   await button(page, 'Practice').click();
@@ -94,43 +92,45 @@ test('the desktop guide previews a swap, cancels capture, saves two keys and rel
   await page.keyboard.press('Escape');
   await editor(page);
   await button(page, 'Restore defaults').click();
-  await button(page, 'Save keys').click();
+  await button(page, 'Save controls').click();
   await expect(page.locator('.fury-keys kbd')).toHaveText([
-    '←',
     'A',
-    '↓',
-    'E',
-    '↑',
-    'W',
-    '→',
+    '←',
     'S',
+    '↓',
+    'W',
+    '↑',
     'D',
+    '→',
   ]);
 });
 
-test('a held SPECIAL can be rebound on Pause and released after Resume without spending the bank or leaving a stuck key', async ({
-  page,
-  context,
-}) => {
+async function heldBank(page: Page, hits: number) {
   const seed = 11;
   const run = createFury({ seed }).checkpoint;
   run.stop = 19;
   run.tries = 1;
-  run.tally.hits = 20;
+  run.tally.hits = hits;
   run.tally.drawnSpecial = 'copter';
-  await prepare(context, { boot: { hold: true, seed } });
+  await prepare(page.context(), { boot: { hold: true, seed } });
   await continueSaved(
     page,
     { ...defaultFurySave(), tutorialDone: true, runs: 3, run },
     146,
   );
+}
+
+test('a held SPECIAL can be rebound on Pause and released after Resume without spending the bank or leaving a stuck key', async ({
+  page,
+}) => {
+  await heldBank(page, 20);
   await page.keyboard.down('w');
   await seekTick(page, 148);
   expect((await furyState(page)).meter.solo?.kind).toBe('gold');
   await button(page, 'Pause').click();
   await editor(page);
   await assign(page, 'SPECIAL key W', 'h');
-  await button(page, 'Save keys').click();
+  await button(page, 'Save controls').click();
   await button(page, 'Back').click();
   await button(page, 'Back to the violence').click();
   await runPlaying(page);
@@ -146,4 +146,99 @@ test('a held SPECIAL can be rebound on Pause and released after Resume without s
     startTick: 170,
   });
   expect(await applied(page)).toEqual(['sDown', 'cancel', 'sDown', 'sUp']);
+});
+
+async function scroll(page: Page, delta: number) {
+  await page.evaluate(() => {
+    delete document.body.dataset.wheel;
+    window.addEventListener(
+      'wheel',
+      (event) => {
+        document.body.dataset.wheel = String(event.defaultPrevented);
+      },
+      { once: true },
+    );
+  });
+  await page.mouse.wheel(0, delta);
+  await expect(page.locator('body')).toHaveAttribute('data-wheel', 'true');
+}
+
+test('scrolling in either direction taps POWER and a simultaneous wheel click in either order preserves a full SPECIAL', async ({
+  page,
+}) => {
+  await heldBank(page, 15);
+  await stampHeldInputs(page);
+  await page.mouse.move(180, 200);
+  await scroll(page, 100);
+  await seekTick(page, 155);
+  await scroll(page, -100);
+  await seekTick(page, 168);
+  await page.mouse.down({ button: 'middle' });
+  await scroll(page, 100);
+  await page.mouse.up({ button: 'middle' });
+  await seekTick(page, 182);
+  await scroll(page, -100);
+  await page.mouse.click(180, 200, { button: 'middle' });
+  await seekTick(page, 202);
+  expect(await applied(page)).toEqual([
+    'P',
+    'P',
+    'sDown',
+    { key: 'P', held: 'S' },
+    'sUp',
+    'P',
+    { key: 'S', held: 'P' },
+    'sUp',
+  ]);
+  const state = await furyState(page);
+  expect(state.tally.hits).toBe(15);
+  expect(state.tally.lastSpecial?.uses ?? 0).toBe(0);
+  expect(state.meter.special?.id ?? 'idle').toBe('idle');
+});
+
+test('mouse controls support side buttons, confirm collisions and apply independently after reload', async ({
+  page,
+  context,
+}) => {
+  await prepareDoubles(context);
+  await page.goto('/');
+  const sheet = await editor(page);
+  const mouse = (pad: string) =>
+    sheet.getByRole('combobox', { name: pad + ' mouse' });
+  await expect(sheet.getByRole('combobox')).toHaveCount(4);
+  for (const action of ['POWER', 'HOOF', 'YEET', 'SPECIAL'])
+    await expect(
+      sheet.getByRole('group', { name: action }).getByRole('button'),
+    ).toHaveCount(2);
+  await mouse('HOOF').selectOption('3');
+  await mouse('YEET').selectOption('4');
+  await mouse('SPECIAL').selectOption('wheel');
+  await expect(sheet).toContainText('Scroll ↕ is POWER.');
+  await expect(mouse('POWER')).toHaveValue('wheel');
+  await button(page, 'Swap').click();
+  await expect(mouse('POWER')).toHaveValue('1');
+  await button(page, 'Save controls').click();
+  await expect(page.locator('.fury-click')).toHaveText([
+    'Mouse 4',
+    'Middle click',
+    'Scroll ↕',
+    'Mouse 5',
+  ]);
+  await page.reload();
+  await editor(page);
+  await expect(mouse('HOOF')).toHaveValue('3');
+  await expect(mouse('SPECIAL')).toHaveValue('wheel');
+  await expect(mouse('YEET')).toHaveValue('4');
+  await expect(mouse('POWER')).toHaveValue('1');
+  await button(page, 'Cancel').click();
+  await button(page, 'Back').click();
+  await startRun(page, 'Keep kicking');
+  await stampHeldInputs(page);
+  await page.mouse.click(180, 200);
+  await page.mouse.click(180, 200, { button: 'middle' });
+  await seekTick(page, 15);
+  expect(await applied(page)).toEqual(['P']);
+  await scroll(page, 90);
+  await seekTick(page, 30);
+  expect(await applied(page)).toEqual(['P', 'sDown', 'sUp']);
 });

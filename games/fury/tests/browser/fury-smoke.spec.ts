@@ -76,7 +76,7 @@ test('a returning player kicks, pauses, kicks with sound again, dies, reads the 
   const box = await canvas.boundingBox();
   if (!box) throw new Error('the canvas is not on screen');
   await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('KeyJ');
+  await page.keyboard.press('KeyD');
   await page.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
   expect(await simTime(page)).toBe(0);
   await seekTick(page, 4);
@@ -96,7 +96,7 @@ test('a returning player kicks, pauses, kicks with sound again, dies, reads the 
   await page.getByRole('button', { name: 'Back to the violence' }).click();
   await expect.poll(() => simTime(page)).toBeGreaterThan(held);
   const heard = (await effectStarts(page)).length;
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyA');
   await expect
     .poll(async () => (await effectStarts(page)).slice(heard))
     .toContain('running');
@@ -133,7 +133,7 @@ test('a returning player kicks, pauses, kicks with sound again, dies, reads the 
 
 /**
  * Fury is a button masher: every press counts, on its own leg, at once.
- * Forty presses alternate F and J 70 ms apart, so each leg is pressed every
+ * Forty presses alternate A and D 70 ms apart, so each leg is pressed every
  * 140 ms, past its whiff lock. A page script presses them, so they are 70
  * ms apart however slow the test's round trips to a loaded browser are (at
  * one press per round trip the pony died before the fortieth), and samples
@@ -184,7 +184,7 @@ test('every one of forty alternating key presses 70 ms apart lands in order and 
       );
     loop();
     for (let press = 0; press < 40; press += 1) {
-      const [code, key] = press % 2 === 0 ? ['KeyF', 'f'] : ['KeyJ', 'j'];
+      const [code, key] = press % 2 === 0 ? ['KeyA', 'a'] : ['KeyD', 'd'];
       mash.presses.push(performance.now());
       window.dispatchEvent(new KeyboardEvent('keydown', { code, key }));
       window.dispatchEvent(new KeyboardEvent('keyup', { code, key }));

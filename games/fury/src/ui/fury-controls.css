@@ -108,7 +108,7 @@
 
 .fury-bindings li {
   --pad: #ffbe1e;
-  --wheel: #ffbd00;
+  --mouse-ink: #ffbd00;
   color: var(--ink);
   text-shadow: none;
   display: flex;
@@ -127,20 +127,17 @@
 
 .fury-bindings [data-move='HOOF'] {
   --pad: #ff6673;
-  --left: #ec1738;
-  --wheel: var(--ink);
+  --mouse-ink: #ec1738;
 }
 
 .fury-bindings [data-move='POWER'] {
   --pad: #84bbff;
-  --left: #2862df;
-  --wheel: var(--ink);
+  --mouse-ink: #2862df;
 }
 
 .fury-bindings [data-move='YEET'] {
   --pad: #3ed4c1;
-  --right: #00aa99;
-  --wheel: var(--ink);
+  --mouse-ink: #00aa99;
 }
 
 .fury-bindings h3 {
@@ -214,13 +211,42 @@
   border-radius: 3em;
 }
 
-.fury-keys kbd:first-child {
+.fury-keys kbd:last-child {
   font-family: system-ui, sans-serif;
   font-weight: 900;
 }
 
+.fury-click[data-mouse='0'] {
+  --left: var(--mouse-ink);
+}
+.fury-click[data-mouse='1'],
+.fury-click[data-mouse='wheel'] {
+  --wheel: var(--mouse-ink);
+}
+.fury-click[data-mouse='2'] {
+  --right: var(--mouse-ink);
+}
+.fury-click:not(
+    [data-mouse='0'],
+    [data-mouse='1'],
+    [data-mouse='2'],
+    [data-mouse='wheel']
+  )
+  i::after {
+  content: '';
+  position: absolute;
+  width: 0.45em;
+  height: 0.78em;
+  top: 45%;
+  left: -0.34em;
+  background: var(--mouse-ink);
+  border: 0.11em solid var(--ink);
+  border-radius: 0.25em;
+}
+
 .fury-click i {
   position: relative;
+  flex-shrink: 0;
   width: 1.75em;
   height: 2.3em;
   background:
@@ -246,7 +272,7 @@
   transform: translateX(-50%);
   border: 0.12em solid var(--ink);
   border-radius: 1em;
-  background: var(--wheel);
+  background: var(--wheel, var(--ink));
 }
 
 .fury-poster .fury-play {

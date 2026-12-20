@@ -34,7 +34,7 @@ test('level nineteen keeps SPECIAL on both halves of the lower row and spends it
   expect(S.w).toBeGreaterThan(L.w * 1.9);
   expect(S.x).toBeLessThanOrEqual(L.x + L.w / 2);
   expect(S.x + S.w).toBeGreaterThanOrEqual(R.x + R.w / 2);
-  await page.keyboard.down('e');
+  await page.keyboard.down('s');
   await page.mouse.move(S.x + S.w / 4, S.y + S.h / 2);
   await page.mouse.down();
   await seekTick(page, 147);
@@ -43,7 +43,7 @@ test('level nineteen keeps SPECIAL on both halves of the lower row and spends it
     startTick: 147,
   });
   await page.mouse.up();
-  await page.keyboard.up('e');
+  await page.keyboard.up('s');
   await seekTick(page, 149);
   expect(await applied(page)).toEqual(['sDown', 'sUp']);
   await turnPhone(page);
@@ -72,12 +72,12 @@ test('Escape opens Pause while closing Controls there restores its button and ne
   await controls.click();
   const guide = page.getByRole('dialog', { name: 'Controls' });
   await expect(guide.getByRole('listitem')).toHaveCount(3);
-  await guide.getByRole('button', { name: 'Keyboard settings' }).click();
-  const keys = page.getByRole('dialog', { name: 'Keyboard settings' });
+  await guide.getByRole('button', { name: 'Keyboard & mouse' }).click();
+  const keys = page.getByRole('dialog', { name: 'Keyboard & mouse' });
   await expect(keys.getByRole('group', { name: 'POWER' })).toHaveCount(0);
   await keys.getByRole('button', { name: 'HOOF key A' }).click();
-  await page.keyboard.press('e');
-  await expect(keys).toContainText('E is reserved.');
+  await page.keyboard.press('s');
+  await expect(keys).toContainText('S is reserved.');
   await page.keyboard.press('Escape');
   await expect(keys).toBeVisible();
   await page.keyboard.press('Escape');

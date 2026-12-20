@@ -42,25 +42,17 @@ test('a fresh desktop game teaches every move before play and consumes no presse
     'SPECIAL',
     'YEET',
   ]);
-  await expect(guide.locator('kbd')).toHaveText([
-    '←',
-    'A',
-    '↑',
-    'W',
-    '→',
-    'S',
-    'D',
-  ]);
+  await expect(guide.locator('kbd')).toHaveText(['A', '←', 'W', '↑', 'D', '→']);
   await expect(guide.getByRole('listitem')).toHaveText([
     /Left click/,
-    /Wheel click/,
+    /Middle click/,
     /Right click/,
   ]);
-  await expect(guide).toContainText('Arrow keys, A W S or mouse buttons.');
+  await expect(guide).toContainText('Arrow keys, A W D or mouse buttons.');
   await expect(guide.locator('.fury-grin img')).toHaveCount(5);
   await expect(guide).toContainText('Land 5 kicks. Press SPECIAL when gold.');
   await expect(guide).toContainText('Full AUTO? Kick toward an enemy to fire.');
-  for (const key of ['ArrowUp', 'a', 'w', 's']) await page.keyboard.press(key);
+  for (const key of ['ArrowUp', 'a', 'w', 'd']) await page.keyboard.press(key);
   await expect(guide).toBeVisible();
   await expect(page.getByRole('region', { name: 'Arena' })).toHaveCount(0);
   expect(
@@ -142,7 +134,7 @@ test('the desktop guide keeps all three starting controls and Play reachable in 
     await expect(guide.getByText('Left click')).toBeInViewport({ ratio: 1 });
     await expect(guide.getByText('Right click')).toBeInViewport({ ratio: 1 });
     await expect(guide).not.toContainText('POWER');
-    await expect(guide.getByText('Wheel click')).toBeInViewport({ ratio: 1 });
+    await expect(guide.getByText('Middle click')).toBeInViewport({ ratio: 1 });
     await expect(guide.locator('.fury-charge-tip')).toBeInViewport({
       ratio: 1,
     });

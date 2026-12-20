@@ -50,7 +50,7 @@ test('a level 20 phrase accepts a full 350 ms between presses and keeps the save
   for (const [tick, key] of [
     [154, 'a'],
     [174, 'a'],
-    [216, 'e'],
+    [216, 's'],
     [236, 'w'],
   ] as const) {
     await seekTick(page, tick);
@@ -88,7 +88,7 @@ test('level 25 accepts uneven two-thumb gaps and keeps the gold copter', async (
   await heldCopter(page, s);
 });
 
-for (const first of ['KeyW', 'KeyE']) {
+for (const first of ['KeyW', 'KeyS']) {
   test(`the Boot of Justice lands from ${first} first without spending the charged Meat Copter`, async ({
     page,
   }) => {
@@ -96,17 +96,17 @@ for (const first of ['KeyW', 'KeyE']) {
     for (const [tick, key] of [
       [150, 'a'],
       [161, 'a'],
-      [180, 'e'],
-      [194, 's'],
-      [211, 'e'],
-      [224, 's'],
+      [180, 's'],
+      [194, 'd'],
+      [211, 's'],
+      [224, 'd'],
       [246, 'pair'],
       [263, 'w'],
     ] as const) {
       await seekTick(page, tick);
       if (key !== 'pair') await page.keyboard.press(key);
       else {
-        const other = first === 'KeyE' ? 'KeyW' : 'KeyE';
+        const other = first === 'KeyS' ? 'KeyW' : 'KeyS';
         await page.keyboard.down(first);
         await page.keyboard.down(other);
         await page.keyboard.up(first);
@@ -117,7 +117,7 @@ for (const first of ['KeyW', 'KeyE']) {
     await seekTick(page, start + 1);
     const live = await furyState(page);
     const chord =
-      first === 'KeyE'
+      first === 'KeyS'
         ? ['P', { key: 'S', held: 'P' }]
         : ['sDown', { key: 'P', held: 'S' }];
     expect(await applied(page)).toEqual([

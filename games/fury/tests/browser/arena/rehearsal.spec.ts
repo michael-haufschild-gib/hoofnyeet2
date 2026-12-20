@@ -32,7 +32,7 @@ async function earnWithSpecialHeld(floor: Locator) {
     for (const [i, code] of [
       'KeyA',
       'KeyA',
-      'KeyE',
+      'KeyS',
       'KeyW',
       'KeyD',
     ].entries()) {

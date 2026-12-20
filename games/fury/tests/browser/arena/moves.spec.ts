@@ -107,7 +107,7 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
     await fits(floor, ['HOOF', 'POWER', 'SPECIAL', 'YEET', 'Reset']);
     await twoThumbs(floor);
   }
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   const miss = floor.locator('[data-result="wrong"]');
   await expect(miss).toContainText('You pressed YEET');
   await button(floor, 'SPECIAL').click();
@@ -166,7 +166,7 @@ test('a paused rehearsal borrows the single canvas, takes mouse and keyboard dow
 async function playTake(floor: Locator, at = 2) {
   const piece = FOOTWORK[at];
   if (!piece) throw new Error('Missing two-thumb trick');
-  const keys = { L: 'KeyA', R: 'KeyS', P: 'KeyE', S: 'KeyW' };
+  const keys = { L: 'KeyA', R: 'KeyD', P: 'KeyS', S: 'KeyW' };
   const stamps = piece.notes.map((note) => ({
     at: note.slot * 149 + (note.slot % 2) * 36,
     codes: Object.entries(keys)

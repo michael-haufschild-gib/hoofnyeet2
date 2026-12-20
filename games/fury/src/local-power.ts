@@ -159,6 +159,13 @@ function replaceZones(zones: ActionMap<LocalAction>['zones']) {
   );
 }
 
+function localBindings(
+  power: PowerSwitch,
+  map: Readonly<Record<string, LocalAction>> | undefined,
+) {
+  return power.mode.get() === 'on' ? replaceKeys(map) : map;
+}
+
 function controls(
   base: ActionMap<LocalAction>,
   power: PowerSwitch,
@@ -179,10 +186,13 @@ function controls(
       ],
     },
     get keys() {
-      return power.mode.get() === 'on' ? replaceKeys(base.keys) : base.keys;
+      return localBindings(power, base.keys);
+    },
+    get mouse() {
+      return localBindings(power, base.mouse);
     },
     get pad() {
-      return power.mode.get() === 'on' ? replaceKeys(base.pad) : base.pad;
+      return localBindings(power, base.pad);
     },
     get zones() {
       return power.mode.get() === 'on' ? replaceZones(base.zones) : base.zones;

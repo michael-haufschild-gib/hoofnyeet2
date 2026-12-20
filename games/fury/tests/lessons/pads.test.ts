@@ -181,7 +181,7 @@ void test('even the local POWER shortcut follows the live lesson lock on the key
   input.bind(game.input);
   const heard: unknown[] = [];
   input.onAction((action) => heard.push(action));
-  const key = game.input.keys?.KeyE;
+  const key = game.input.keys?.KeyS;
   if (!key) assert.fail('Missing local binding');
   assert.equal(key, '__furyOneTap');
   input.press(key, 1);

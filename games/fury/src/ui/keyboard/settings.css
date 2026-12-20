@@ -9,6 +9,7 @@
 
 .fury-key-switch,
 .fury-key-nav button,
+.fury-key-rows select,
 .fury-key-rows button {
   min-height: 44px;
   border: 3px solid var(--ink);
@@ -39,7 +40,7 @@
 }
 
 .fury-keyboard {
-  width: 36rem;
+  width: 38rem;
 }
 
 .fury-keyboard .fury-poster h2 {
@@ -72,7 +73,10 @@
   border: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: minmax(0, 2.25fr) repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) minmax(
+      0,
+      2.1fr
+    );
   align-items: center;
   gap: clamp(3px, 1vw, 0.5rem);
   padding: clamp(0.4rem, 1.35vh, 0.68rem) 0.46rem;
@@ -107,6 +111,20 @@
   padding-inline: 0;
 }
 
+.fury-key-rows select {
+  min-width: 0;
+  padding-inline: 0.25rem;
+  width: 100%;
+  font-size: clamp(0.68rem, 2.92vw, 1.06rem);
+  text-align: center;
+  text-align-last: center;
+}
+
+.fury-key-rows select:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 1px;
+}
+
 .fury-key-rows button[aria-pressed='true'] {
   background: var(--ink);
   color: white;
@@ -139,10 +157,14 @@
 @media (max-width: 475px) {
   .fury-key-rows fieldset {
     padding-inline: 3px;
-    grid-template-columns: minmax(0, 1.8fr) repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr)) minmax(
+        0,
+        2.5fr
+      );
   }
 
   .fury-key-rows button,
+  .fury-key-rows select,
   .fury-key-nav button {
     font-size: clamp(0.65rem, 3vw, 0.86rem);
     border-width: 2px;
@@ -168,13 +190,26 @@
   }
 }
 @media (max-height: 370px) and (min-width: 481px) {
+  .fury-keyboard {
+    padding-block: 0.1rem 0.6rem;
+  }
+  .fury-keyboard .fury-poster .fury-back {
+    top: 0.12rem;
+    width: 2rem;
+    height: 2rem;
+    min-height: 2rem;
+    min-width: 2rem;
+    padding: 0;
+    font-size: 1.1rem;
+  }
   .fury-keyboard .fury-poster h2 {
     font-size: 1.5rem;
   }
   .fury-key-rows fieldset {
-    padding-block: 0.22rem;
+    padding-block: 0.13rem;
   }
   .fury-key-rows button,
+  .fury-key-rows select,
   .fury-key-nav button {
     min-height: 32px;
     padding-block: 0.18rem 0.26rem;

@@ -82,10 +82,10 @@ test('a shortcut assigned to HOOF in Pause stays out of the restored tray', asyn
   const activate = (name: string) =>
     page.getByRole('button', { name, exact: true }).press('Enter');
   await activate('Controls');
-  await activate('Keyboard settings');
+  await activate('Keyboard & mouse');
   await activate('HOOF key A');
   await page.keyboard.press('Digit2');
-  await activate('Save keys');
+  await activate('Save controls');
   await activate('Back');
   await activate('Back to the violence');
   await expect(prizes).toBeFocused();

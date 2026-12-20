@@ -33,7 +33,7 @@ test('keyboard reversals outrun both recovering legs and ignore the repeat from 
   await seekTick(page, 4);
   await page.keyboard.up('ArrowRight');
   expect((await furyState(page)).pony.aim).toBe(-1);
-  await page.keyboard.press('s');
+  await page.keyboard.press('d');
   await seekTick(page, 6);
   const turning = await furyState(page);
   expect(turning.pony.aim).toBe(1);
@@ -46,7 +46,7 @@ test('keyboard reversals outrun both recovering legs and ignore the repeat from 
   expect(await applied(page)).toEqual(['R', 'L', 'R', 'L']);
 });
 
-test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all four controls in order', async ({
+test('arrows and WASD map all four actions once while the old extra aliases stay silent', async ({
   page,
   context,
 }) => {
@@ -61,9 +61,9 @@ test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all fou
     'ArrowUp',
     'ArrowRight',
     'a',
-    'e',
-    'w',
     's',
+    'w',
+    'e',
     'f',
     'j',
     'd',
@@ -83,9 +83,6 @@ test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all fou
     'sDown',
     'sUp',
     'R',
-    'L',
-    'R',
-    'R',
   ]);
   await page.mouse.move(760, 218);
   await page.mouse.down();
@@ -95,10 +92,9 @@ test('arrows, A W S E, legacy aliases and simultaneous mouse buttons log all fou
   await page.mouse.up({ button: 'right' });
   await page.mouse.up({ button: 'middle' });
   await page.mouse.move(80, 222);
-  await page.mouse.wheel(0, 80);
   await page.mouse.click(80, 222, { button: 'right' });
   await seekTick(page, tick + 2);
-  expect((await applied(page)).slice(13)).toEqual([
+  expect((await applied(page)).slice(10)).toEqual([
     'L',
     { key: 'R', held: 'L' },
     'sDown',

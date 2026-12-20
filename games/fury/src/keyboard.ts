@@ -16,6 +16,7 @@ import {
   sameKeyboard,
   type BoundKey,
   type KeyLayout,
+  type MouseBinding,
 } from './save/keyboard';
 
 /** A specific position in the list of keys accepted for one action. */
@@ -48,6 +49,21 @@ export function keyChange(layout: KeyLayout, slot: KeySlot, next: BoundKey) {
     keys: occupied ? replace(keys, occupied, previous) : keys,
     occupied,
   };
+}
+
+/** Swap just the two mouse inputs. The keyboard slots never participate. */
+export function mouseChange(
+  layout: KeyLayout,
+  pad: FootPad,
+  value: MouseBinding,
+) {
+  const occupied = KEY_ROWS.find(
+    (key) => key !== pad && layout.mouse[key] === value,
+  );
+  const mouse = { ...layout.mouse };
+  if (occupied) mouse[occupied] = mouse[pad];
+  mouse[pad] = value;
+  return { keys: { ...layout, mouse }, occupied };
 }
 
 /** A page owns one keyboard. A write in a different tab cannot retarget a held key here. */

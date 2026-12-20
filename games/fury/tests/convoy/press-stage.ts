@@ -184,11 +184,13 @@ export function manualPair(
   level: number,
   seed: number,
   span: number,
+  byTick: number,
 ) {
   const { s } = bossBout(level - 1, seed);
   const rig = rehearseClimax(t, s, span);
   const exits: Extract<FuryEvent, { type: 'kill' }>[] = [];
-  for (let i = 0; i < 1700 && s.phase === 'boss'; i++) {
+  const start = s.step;
+  for (let i = 0; i < byTick && s.phase === 'boss'; i++) {
     const buttons: FuryAction[] = [];
     perfectBot(s, (a) => buttons.push(a));
     const events = playButtons(s, ...buttons);
@@ -197,7 +199,15 @@ export function manualPair(
       if (ev.type === 'kill' && ev.kind === 'boss') exits.push(ev);
     if (s.step % 2 === 0 || exits.length === 2) rig.draw();
   }
-  return { ...rig, exits };
+  return {
+    ...rig,
+    exits: exits.map((e) => [
+      e.actor,
+      e.cause,
+      e.duel?.stage,
+      e.duel && e.duel.tick - start,
+    ]),
+  };
 }
 
 /** Put the next real charge on the strike line, optionally leaving each target one hit from defeat. */

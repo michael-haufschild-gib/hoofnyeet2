@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 96,
+    "rules": 97,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,24 +46,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 96,
-      "from": 95,
-      "reason": "Keep the opening boss tour intact. Scale each headliner’s own armour after the duet split and Auditor discount, increasing to four times base health at level 100 and retaining that multiplier thereafter.",
-      "summary": {
-        "coins": [3547, 3583],
-        "end": [19135, 19184],
-        "levelSeconds": [
-          [29.966666666666665, 32.90833333333333, 31, 33.9],
-          [
-            29.966666666666665, 33.24166666666667, 31.341666666666665,
-            33.63333333333333
-          ]
-        ],
-        "score": [3631500, 3624620]
-      },
+      "rules": 97,
+      "from": 96,
+      "reason": "Break the endless charge in featured boss duels. After the original double-barrel exchange, both bosses reload every third charge and alternate the lead. A lone survivor resumes its own attacks while the press keeps the defeated partner in its lane.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 95,
+        "baselineRules": 96,
         "rows": 72,
         "outside": []
       }

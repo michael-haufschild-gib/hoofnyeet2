@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 96,
+    "rules": 97,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,18 +70,18 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 96,
-      "from": 95,
-      "reason": "Keep the opening boss tour intact. Scale each headliner’s own armour after the duet split and Auditor discount, increasing to four times base health at level 100 and retaining that multiplier thereafter.",
+      "rules": 97,
+      "from": 96,
+      "reason": "Break the endless charge in featured boss duels. After the original double-barrel exchange, both bosses reload every third charge and alternate the lead. A lone survivor resumes its own attacks while the press keeps the defeated partner in its lane.",
       "summary": {
-        "coins": [7463, 7465],
-        "end": [4213, 4436],
-        "levelSeconds": [[29.858333333333334], [31.716666666666665]],
-        "score": [6933720, 6951970]
+        "coins": [7465, 7468],
+        "end": [4436, 4585],
+        "levelSeconds": [[31.716666666666665], [32.958333333333336]],
+        "score": [6951970, 6873640]
       },
       "balance": {
         "seeds": 200,
-        "baselineRules": 95,
+        "baselineRules": 96,
         "rows": 72,
         "outside": []
       }
@@ -90,11 +90,11 @@
   "bot": { "name": "perfect", "until": 37 },
   "summary": {
     "stops": 1,
-    "score": 6951970,
+    "score": 6873640,
     "deaths": 0,
-    "coins": 7465,
-    "end": 4436,
-    "levelSeconds": [31.716666666666665]
+    "coins": 7468,
+    "end": 4585,
+    "levelSeconds": [32.958333333333336]
   },
   "inputs": [
     [194, "L"],
@@ -135,15 +135,15 @@
     [3359, "R"],
     [3471, "L"],
     [3471, "R"],
-    [3583, "L"],
-    [3583, "R"],
-    [3694, "L"],
-    [3694, "R"],
-    [3806, "L"],
-    [3806, "R"],
-    [4221, { "pick": 0 }]
+    [3648, "L"],
+    [3685, "R"],
+    [3843, "L"],
+    [3843, "R"],
+    [3955, "L"],
+    [3955, "R"],
+    [4370, { "pick": 0 }]
   ],
-  "end": 4436,
+  "end": 4585,
   "checks": [
     [0, "e032c0cab9ecbfb8", "f2e9ca4a87c5f050"],
     [120, "d11d8977341e2d9e", "979ac08e132df034"],
@@ -174,13 +174,15 @@
     [3120, "bb33a33669da2430", "fe331e7cb1ed6c7c"],
     [3240, "45ebc5309ecc9d54", "ca07e2c376e249d2"],
     [3360, "4a243d340cbd34ec", "61e27a702376b3cc"],
-    [3480, "05430ba8683ac5a4", "a920baccf32e053c"],
-    [3600, "2d713db551f07e86", "152b10eea080d0c4"],
-    [3720, "8d28466f57b266f8", "3cc939fb69559304"],
-    [3840, "a4caeae93668c95c", "50aa4eee61ff6208"],
-    [3960, "bcf75fcf1e057f8c", "741638a5c04d5548"],
-    [4080, "66d3eb2ef5d59d34", "741638a5c04d5548"],
-    [4200, "c027436d26762fdc", "741638a5c04d5548"],
-    [4320, "f81a4ea5ac585872", "c5f89b9e338bfe40"]
+    [3480, "9d577f1638f2e108", "a920baccf32e053c"],
+    [3600, "71296f65f9f55b04", "4ed8eb628b9d2490"],
+    [3720, "91f79d16d7083bd8", "a74dd8734c3e909e"],
+    [3840, "cba76f2d858affac", "1dcd10d47ae6525c"],
+    [3960, "ab17029e7dddc090", "613e426634983994"],
+    [4080, "df98ef1fc4831076", "741638a5c04d5548"],
+    [4200, "6ee14224d544cdac", "741638a5c04d5548"],
+    [4320, "6f0e9b28bfca67ec", "741638a5c04d5548"],
+    [4440, "8e0abd549c30785c", "31abcf66b6b27780"],
+    [4560, "c65b228489b95bec", "741638a5c04d5548"]
   ]
 }

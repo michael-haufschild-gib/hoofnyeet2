@@ -215,7 +215,8 @@ function lunge(s: FuryState, e: Enemy, rest: number, at?: number) {
 
 /** Two fully-grown arses do not fit on the same perch. */
 function otherPerchFree(s: FuryState, boss: Enemy) {
-  return !s.enemies.some((e) => e !== boss && e.kind === 'boss');
+  // A duellist caught in the press still occupies its half of the ring.
+  return !s.duel && !s.enemies.some((e) => e !== boss && e.kind === 'boss');
 }
 
 /** A short recovery can run out while the performer is still sliding back. */
@@ -256,14 +257,17 @@ function inviteDuel(s: FuryState, cast: Enemy[]) {
   return true;
 }
 
-// Only performers with a second barrel reload between shoves.
-function reloadDuel(s: FuryState, cast: Enemy[]) {
+const CHARGES_PER_VOLLEY = 3;
+
+// The first reload is a spare barrel. After that both reload, trading the
+// first shot on each volley. Only the temporary billing changes order.
+function reloadDuel(s: FuryState, cast: Enemy[], charges: number) {
   s.duel = 'charging';
-  if (cast.length !== 2) return false;
+  if (charges % (2 * CHARGES_PER_VOLLEY) === 0) cast.reverse();
   let at = nextBeat(s.grid, s.time + 0.5 * s.grid.beat);
   let loaded = false;
   for (const e of cast) {
-    if (!bossAct(e.actor).second) continue;
+    if (charges === 1 && !bossAct(e.actor).second) continue;
     e.ammo = 1;
     e.next = at;
     at += s.grid.beat;
@@ -298,11 +302,15 @@ function stepDuel(s: FuryState, live: Enemy[]) {
   const offset = s.stop - 3 * CIRCUIT;
   if (s.phase !== 'boss' || offset < 0 || offset % 5 !== 0) return false;
   const cast = live.filter((e) => e.kind === 'boss');
-  if (!s.duel && !inviteDuel(s, cast)) return false;
-  if (!s.duel || !cast.length || !cast.every((e) => backAtRail(s, e)))
-    return true;
-  if (s.duel === 'reload' && reloadDuel(s, cast)) return true;
-  if (s.duel === 'opening') s.duel = 'reload';
+  if (!s.duel) return inviteDuel(s, cast);
+  const lead = cast[0];
+  if (!lead || cast.length !== 2) return false;
+  if (!cast.every((e) => backAtRail(s, e))) return true;
+  // The opening shots account for the first count. Only joint charges
+  // advance it while both are in the press.
+  if (s.duel === 'reload' && reloadDuel(s, cast, lead.count - 1)) return true;
+  if (s.duel === 'opening' || lead.count % CHARGES_PER_VOLLEY === 0)
+    s.duel = 'reload';
   chargeTogether(s, cast);
   return true;
 }

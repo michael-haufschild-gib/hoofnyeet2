@@ -334,17 +334,15 @@ void test('the second boss can still kill the pony and release both jaws without
 });
 
 void test('two ordinary manual kills with full health bosses settle the original purse with one finish', (t) => {
-  const stage = manualPair(t, 42, 11, 500);
+  const clash = 1734;
+  const stage = manualPair(t, 42, 11, 500, clash);
   const { s, exits, sounds } = stage;
   assert.equal(s.phase, 'clear');
   assert.equal(s.tally.hurts, 0);
-  assert.deepEqual(
-    exits.map((e) => [e.actor, e.cause, e.duel?.stage]),
-    [
-      ['blender', 'kick', 'rail'],
-      ['toasterBoss', 'kick', 'clash'],
-    ],
-  );
+  assert.deepEqual(exits, [
+    ['blender', 'kick', 'rail', 1624],
+    ['toasterBoss', 'kick', 'clash', clash],
+  ]);
   stage.advance(60);
   assert.equal(stage.remains.length, 11);
   assert.equal(sounds.filter((x) => x === 'boss-crack').length, 1);

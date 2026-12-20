@@ -218,3 +218,82 @@ void test('ordinary duets and solo finales retain their authored routines betwee
     );
   }
 });
+
+function duetBarrages(level: number, clock: number) {
+  const s = opening(level, clock);
+  s.pony.invuln = s.time + 30;
+  const [first, last] = s.enemies;
+  if (!first || !last) assert.fail('missing duellists');
+  const bill = [first.uid, last.uid];
+  const shots: number[][] = [];
+  const bookings = new Map<number, number>();
+  let charges = 0;
+  for (let tick = 0; tick < 2700 && charges < 7; tick++) {
+    const events = stepOnce(s);
+    const warnings = events.filter((e) => e.type === 'windup');
+    if (warnings.length) {
+      assert.deepEqual(
+        warnings.map((e) => e.uid),
+        bill,
+      );
+      assert.equal(first.at, last.at);
+      charges++;
+    }
+    for (const e of events) {
+      if (e.type !== 'shot' && e.type !== 'windup') continue;
+      const live = s.enemies.find((a) => a.uid === e.uid);
+      if (!live) assert.fail('missing booking');
+      const due = bookings.get(live.side) ?? 0;
+      assert.ok(live.at - due >= 0.205 - 1e-7);
+      bookings.set(live.side, live.at);
+      if (e.type !== 'shot') continue;
+      (shots[charges] ??= []).push(e.owner);
+    }
+  }
+  assert.equal(charges, 7);
+  assert.deepEqual(shots[3], bill, 'first encore at ' + level);
+  assert.deepEqual(shots[6], [last.uid, first.uid], 'reply at ' + level);
+  return shots;
+}
+
+void test('every third joint charge earns a two-way volley that trades the lead and keeps the lanes open', () => {
+  for (const level of [...FEATURES, 102, 127, 197]) {
+    assert.deepEqual(duetBarrages(level, 0), duetBarrages(level, 151557));
+  }
+});
+
+void test('the surviving duellist returns to its own attacks without invading the pressed partner’s lane', () => {
+  for (const slot of [0, 1]) {
+    const s = opening(102);
+    const { first, last } = firstCharge(s);
+    const trapped = slot === 0 ? last : first;
+    const solo = slot === 0 ? first : last;
+    const lane = solo.side;
+    assert.equal(wound(s, trapped, trapped.hp, 'kick', 'perfect'), true);
+    let shots = 0;
+    let warnings = 0;
+    for (let tick = 0; tick < 1360; tick++) {
+      for (const ev of stepOnce(s)) {
+        if (ev.type === 'shot') {
+          assert.equal(ev.owner, solo.uid);
+          shots++;
+        }
+        if (ev.type === 'windup') {
+          assert.equal(ev.uid, solo.uid);
+          warnings++;
+        }
+      }
+      assert.equal(solo.side, lane);
+      assert.equal(s.chart.length, 0);
+    }
+    assert.ok(shots >= 2, solo.actor + ' stopped reloading');
+    assert.ok(warnings >= 2, solo.actor + ' stopped charging');
+    assert.equal(wound(s, solo, solo.hp, 'return', 'perfect'), true);
+    const kill = stepOnce(s).find(
+      (ev) => ev.type === 'kill' && ev.uid === solo.uid,
+    );
+    if (kill?.type !== 'kill') assert.fail('missing release');
+    assert.equal(kill.duel?.stage, 'clash');
+    assert.equal(s.phase, 'clear');
+  }
+});

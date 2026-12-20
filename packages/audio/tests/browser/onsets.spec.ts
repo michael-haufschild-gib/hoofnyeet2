@@ -169,6 +169,7 @@ test('Meat Copter starts on cue, reaches silence naturally and keeps its full re
       fastPeak: number;
       errors: number[];
       liveErrors: number[];
+      wakeError: number;
       endings: number[];
     };
     last: number;
@@ -190,6 +191,7 @@ test('Meat Copter starts on cue, reaches silence naturally and keeps its full re
   expect(edge.cuts.errors).toHaveLength(4);
   expect(Math.max(...edge.cuts.errors)).toBeLessThan(0.003);
   expect(edge.cuts.liveErrors).toHaveLength(4);
+  expect(edge.cuts.wakeError).toBeLessThan(0.003);
   expect(Math.max(...edge.cuts.liveErrors)).toBeLessThan(0.003);
   expect(Math.max(...edge.cuts.endings)).toBeLessThan(0.0001);
 });

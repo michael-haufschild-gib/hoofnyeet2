@@ -13,7 +13,7 @@ type Cut = (typeof MODES)[number];
 async function motor(
   buffer: MixBuffer,
   latencyS: number,
-  mode: Cut | 'normal' | 'fast',
+  mode: Cut | 'normal' | 'fast' | 'recover',
   cutS = 0,
   timing: 'live' | 'offline' = 'offline',
 ) {
@@ -55,6 +55,7 @@ async function motor(
   if (mode === 'stop') applier.stop();
   if (mode === 'mute') mixer.mute('sfx', 'muted');
   if (mode === 'pause') mixer.fadeDevice(true);
+  if (mode === 'recover') mixer.recoverOutput();
   if (mode === 'steal')
     applier.play({
       ...plan,
@@ -76,11 +77,17 @@ function loudest(pcm: Float32Array) {
 }
 
 /** Deviation from the original waveform times the expected 5 ms release, through the limiter. */
-function deviation(dry: Float32Array, out: Float32Array, at: number) {
+function deviation(
+  dry: Float32Array,
+  out: Float32Array,
+  at: number,
+  direction: 'release' | 'rise' = 'release',
+) {
   const width = RATE * 0.005;
   let error = 0;
   for (let i = at - width * 2; i < at + width * 4; i++) {
-    const gain = Math.max(0, Math.min(1, 1 - (i - at) / width));
+    const down = Math.max(0, Math.min(1, 1 - (i - at) / width));
+    const gain = direction === 'release' ? down : i < at ? 1 : 1 - down;
     error = Math.max(error, Math.abs((out[i] ?? 0) - (dry[i] ?? 0) * gain));
   }
   return error;
@@ -109,11 +116,15 @@ export async function bladeReleases(buffer: MixBuffer, latencyS: number) {
     const live = await motor(buffer, latencyS, mode, cutS, 'live');
     liveErrors.push(deviation(normal, live, at + 256));
   }
+  // The interruption holds the whole chain, including samples ahead of the
+  // limiter. Recovery starts at the exact output sample, without look-ahead.
+  const wake = await motor(buffer, latencyS, 'recover', at / RATE, 'live');
   const fast = await motor(buffer, latencyS, 'fast');
   return {
     loud: Math.abs(normal[at] ?? 0),
     errors,
     liveErrors,
+    wakeError: deviation(normal, wake, at, 'rise'),
     endings: [finalSample(normal), finalSample(fast)],
     fastPeak: Math.abs(fast[loudest(fast)] ?? 0),
   };

@@ -96,6 +96,11 @@ export const BUS_LEVELS: Readonly<Record<Bus, number>> = Object.freeze({
 const MASTER = 0.8;
 /** Enough samples for a live wave to reach zero while the next kick starts immediately. */
 const RELEASE_S = 0.005;
+/** A track change fades the old track with this time constant, and stops it this long after. */
+const TRACK_FADE_TC = 0.08;
+const TRACK_STOP_S = 0.5;
+const TAIL_S = 6 * TRACK_FADE_TC;
+const TAIL_GAIN = Math.exp(-6);
 /** Web Audio's default render block in sample frames. */
 export const RENDER_QUANTUM = 128;
 
@@ -143,7 +148,7 @@ function limiterCurve(): Float32Array<ArrayBuffer> {
 }
 
 /** Preserve the level a partial ramp reached before cancelling its destination. */
-export function anchorGain(param: MixParam, atS: number): number {
+function anchorGain(param: MixParam, atS: number): number {
   const value = param.value;
   param.cancelScheduledValues(atS);
   param.setValueAtTime(value, atS);
@@ -230,6 +235,7 @@ export class Mixer {
   latencyS = 0;
   private readonly context: MixContext;
   private readonly master: MixGain;
+  private readonly output: MixGain;
   private readonly chain: readonly MixNode[];
   private readonly buses: Readonly<Record<Bus, MixGain>>;
   private readonly ducking: MixGain;
@@ -258,7 +264,14 @@ export class Mixer {
     const limiter = context.createWaveShaper();
     limiter.curve = limiterCurve();
     limiter.oversample = '2x';
-    connectInOrder([this.master, compressor, limiter, context.destination]);
+    this.output = context.createGain();
+    connectInOrder([
+      this.master,
+      compressor,
+      limiter,
+      this.output,
+      context.destination,
+    ]);
     this.ducking = context.createGain();
     this.ducking.connect(this.master);
     this.buses = {
@@ -269,7 +282,7 @@ export class Mixer {
     this.buses.music.connect(this.ducking);
     this.buses.sfx.connect(this.master);
     this.buses.ui.connect(this.master);
-    this.chain = [this.master, compressor, limiter, this.ducking];
+    this.chain = [this.master, compressor, limiter, this.output, this.ducking];
   }
 
   /** The node a voice on `bus` connects to. */
@@ -288,6 +301,14 @@ export class Mixer {
     const drained = endS + this.latencyS;
     if (drained > endS) param.linearRampToValueAtTime(0, drained);
     return drained;
+  }
+
+  /** Carry a track change down to its last 20 ms, then let release land exactly on zero. */
+  fadeTrack(param: MixParam, now: number): number {
+    const level = anchorGain(param, now);
+    param.setTargetAtTime(0, now, TRACK_FADE_TC);
+    param.setValueAtTime(level * TAIL_GAIN, now + TAIL_S);
+    return now + TRACK_STOP_S;
   }
 
   /**
@@ -322,6 +343,19 @@ export class Mixer {
       waking ? RELEASE_S : 0,
     );
     return quiet ? this.releaseLeadS + RELEASE_S + this.latencyS : 0;
+  }
+
+  /**
+   * After an involuntary stop the compressor still holds a block of loud
+   * samples. Ramp downstream of it, leaving the paused master fade alone.
+   */
+  recoverOutput(): void {
+    if (this.routed.size === 0 || this.drained) return;
+    const now = this.context.currentTime;
+    const gain = this.output.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(0, now);
+    gain.linearRampToValueAtTime(1, now + RELEASE_S);
   }
 
   /** A delayed suspend timer may leave a completely silent graph running. */

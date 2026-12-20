@@ -4,6 +4,7 @@
  * only module here that reaches into the testkit for its fakes.
  */
 
+import { type BudgetCaps, createBudget } from '@kiln/core';
 import {
   FakeAudioBuffer,
   FakeAudioContext,
@@ -16,6 +17,7 @@ import {
 } from '../../../testkit/src/index.ts';
 import {
   Applier,
+  AudioEngine,
   type AudioClock,
   type Bus,
   createAudioClock,
@@ -97,6 +99,40 @@ export function play(
     readings.push(clock.now());
   }
   return readings;
+}
+
+const CAPS: BudgetCaps = {
+  gpu: 1_000_000,
+  imageCopies: 1_000_000,
+  audio: 1_000_000,
+  encodedAudio: 1_000_000,
+};
+const VOICES = { music: 1, sfx: 8, ui: 2 } as const;
+
+/** A locked engine over a fake on a page clock at 1000 ms, with a 0.1 s kick decoded. */
+export async function audioEngineRig() {
+  const page = new Page(1000);
+  const context = new FakeAudioContext({ page });
+  const audio = new AudioEngine({
+    createContext: () => context,
+    budget: createBudget(CAPS),
+    voices: VOICES,
+  });
+  const decoded = await audio.sounds.decode('kick', new Uint8Array(4800), {
+    group: 'run',
+    use: 'effect',
+  });
+  return { page, context, audio, decoded };
+}
+
+/** A playing track whose render clock can fall behind the page timer. */
+export async function playingTrackRig() {
+  const { page, context, audio } = await audioEngineRig();
+  context.gesture(() => audio.device.unlock('keydown'));
+  await context.settle();
+  audio.music(voice('m', 0, { bus: 'music', loop: [0, 0.1] }));
+  page.frame(1020);
+  return { page, context, audio };
 }
 
 /** A running fake on its own page clock at 1000 ms, with a mixer and an applier over it, and the buffers the applier plays by sound. */

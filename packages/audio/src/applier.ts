@@ -5,7 +5,6 @@
  */
 
 import {
-  anchorGain,
   type Ducking,
   type Mixer,
   type MixBuffer,
@@ -57,11 +56,6 @@ interface Voice {
 const STEAL_FADE_S = 0.005;
 /** A reseek crossfades the music over this long. */
 const RESEEK_FADE_S = 0.02;
-/** A track change fades the old track with this time constant, and stops it this long after. */
-const TRACK_FADE_TC = 0.08;
-const TRACK_STOP_S = 0.5;
-const TAIL_S = 6 * TRACK_FADE_TC;
-const TAIL_GAIN = Math.exp(-6);
 /** A voice's key stays held this long after its start, so a cue planned twice plays once. */
 const KEEP_S = 2;
 
@@ -138,7 +132,8 @@ export class Applier<Sound extends string = string> {
   }
 
   /** A quick unmute must not expose an old loop under the next attack. */
-  hushTracks(): void {
+  hushTracks(silent = false): void {
+    if (silent) return this.retireSilent('music');
     const quiet =
       this.context.currentTime + this.mixer.releaseLeadS + STEAL_FADE_S;
     for (const [voice, end] of this.releasing)
@@ -187,7 +182,7 @@ export class Applier<Sound extends string = string> {
    */
   stop(mode: 'change' | 'pause' | 'silent' = 'change'): void {
     const ducked = this.ducks().length > 0;
-    if (mode === 'silent') this.retireSilent();
+    if (mode === 'silent') this.retireSilent('all');
     else this.releaseAll(mode);
     this.voices.clear();
     this.track = null;
@@ -378,9 +373,12 @@ export class Applier<Sound extends string = string> {
 
   /** A crowded stop can span render quanta. Give each release its own full interval. */
   private fade(voice: Voice, overS: number): void {
-    const param = voice.gain.gain;
-    const end = this.mixer.holdGain(param) + overS;
-    voice.source.stop(this.mixer.release(param, end));
+    const end = this.mixer.holdGain(voice.gain.gain) + overS;
+    this.releaseAt(voice, end);
+  }
+
+  private releaseAt(voice: Voice, end: number): void {
+    voice.source.stop(this.mixer.release(voice.gain.gain, end));
     this.releasing.set(voice, end);
     voice.life = 'done';
   }
@@ -388,14 +386,7 @@ export class Applier<Sound extends string = string> {
   private fadeTrack(voice: Voice): void {
     const now = this.context.currentTime;
     if (voice.startS > now) return this.drop(voice.plan.key, voice);
-    const param = voice.gain.gain;
-    const level = anchorGain(param, now);
-    param.setTargetAtTime(0, now, TRACK_FADE_TC);
-    // The exponential approaches silence but never reaches it. Finish the last 20 ms at zero.
-    param.setValueAtTime(level * TAIL_GAIN, now + TAIL_S);
-    voice.source.stop(this.mixer.release(param, now + TRACK_STOP_S));
-    this.releasing.set(voice, now + TRACK_STOP_S);
-    voice.life = 'done';
+    this.releaseAt(voice, this.mixer.fadeTrack(voice.gain.gain, now));
     if (this.track === voice) this.track = null;
   }
 
@@ -441,9 +432,14 @@ export class Applier<Sound extends string = string> {
     }
   }
 
-  private retireSilent() {
+  private retireSilent(scope: 'music' | 'all') {
     const now = this.context.currentTime;
-    for (const voice of this.releasing.keys()) this.retire(voice, now);
+    for (const voice of this.releasing.keys())
+      if (scope === 'all' || voice.origin === scope) this.retire(voice, now);
+    if (scope === 'music') {
+      if (this.track) this.retire(this.track, now);
+      return;
+    }
     for (const voice of this.voices.values())
       if (voice.life === 'live') this.retire(voice, now);
   }

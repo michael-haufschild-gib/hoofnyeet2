@@ -96,6 +96,15 @@ export class AudioEngine<
       o.voices,
     );
     this.playback = { mixer, applier };
+    // The platform can restart rendering before the next statechange.
+    // Arm the rise while the render clock is still frozen.
+    this.device.on((state) => {
+      if (
+        state === 'interrupted' ||
+        (state === 'suspended' && context.state !== 'running')
+      )
+        mixer.recoverOutput();
+    });
   }
 
   /** Plays an event cue's voice (planCue), once per key; a tap's answer, planned for a time already heard, starts now. */
@@ -155,12 +164,14 @@ export class AudioEngine<
   /** Plays a track (planMusic): the same key keeps it, another fades it out first, null fades to silence. */
   music(plan: VoicePlan<Sound> | null): EngineOutcome | 'stopped' {
     const applier = this.live();
-    return applier === null ? 'silent' : applier.music(plan);
+    if (applier) return applier.music(plan);
+    if (plan === null) this.hushTracks();
+    return 'silent';
   }
 
   /** Release all music with the short fade while effects and the device keep running. */
   hushTracks(): void {
-    this.live()?.hushTracks();
+    this.playback?.applier.hushTracks(this.stopMode() === 'silent');
   }
 
   /** Starts the track again on a new plan after a clock rebase or source switch, crossfading over 20 ms. */
@@ -203,7 +214,8 @@ export class AudioEngine<
 
   /** The applier while the device runs. */
   private live(): Applier<Sound> | null {
-    return this.device.state === 'running'
+    return this.device.state === 'running' &&
+      this.device.context?.state === 'running'
       ? (this.playback?.applier ?? null)
       : null;
   }

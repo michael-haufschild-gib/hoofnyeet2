@@ -1,39 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { type BudgetCaps, createBudget, err, ok } from '@kiln/core';
+import { createBudget, DEVICE_BUDGETS, err, ok } from '@kiln/core';
 import { AudioEngine } from '../src/index.ts';
 import {
   busOf,
-  FakeAudioContext,
+  audioEngineRig as engine,
   FakeGainNode,
   gainOf,
-  Page,
+  playingTrackRig as releasing,
   voice,
 } from './support/rig.ts';
-
-const CAPS: BudgetCaps = {
-  gpu: 1_000_000,
-  imageCopies: 1_000_000,
-  audio: 1_000_000,
-  encodedAudio: 1_000_000,
-};
-const VOICES = { music: 1, sfx: 8, ui: 2 } as const;
-
-/** A locked engine over a fake on a page clock at 1000 ms, with a 0.1 s kick decoded. */
-async function engine() {
-  const page = new Page(1000);
-  const context = new FakeAudioContext({ page });
-  const audio = new AudioEngine({
-    createContext: () => context,
-    budget: createBudget(CAPS),
-    voices: VOICES,
-  });
-  const decoded = await audio.sounds.decode('kick', new Uint8Array(4800), {
-    group: 'run',
-    use: 'effect',
-  });
-  return { page, context, audio, decoded };
-}
 
 void test('an engine plays nothing while its device is locked or suspended, and plays once a gesture unlocks it, its decodes made before the gesture', async () => {
   const { page, context, audio, decoded } = await engine();
@@ -96,8 +72,8 @@ void test('dispose stops every voice, disconnects the graph and closes the devic
 void test('without Web Audio the engine is a closed device: every plan is silent, decodes fail as values and dispose resolves', async () => {
   const audio = new AudioEngine({
     createContext: () => null,
-    budget: createBudget(CAPS),
-    voices: VOICES,
+    budget: createBudget(DEVICE_BUDGETS.mobile),
+    voices: { music: 1, sfx: 8, ui: 2 },
   });
   assert.equal(audio.device.state, 'closed');
   assert.deepEqual(
@@ -163,15 +139,71 @@ void test('pause holds the engine immediately but keeps the graph rendering unti
   assert.equal(master.gain.value, 0.8);
 });
 
-/** A playing track whose render clock can fall behind the page timer. */
-async function releasing() {
-  const { page, context, audio } = await engine();
-  context.gesture(() => audio.device.unlock('keydown'));
+for (const wake of ['gesture', 'automatic'])
+  void test(`a ${wake} restart after an external interruption brings the held recording up from silence`, async () => {
+    const { audio, context, page } = await releasing();
+    const [song] = context.started;
+    const frozen = context.currentTime;
+    context.interrupt(wake === 'gesture' ? 'suspended' : 'interrupted');
+    await context.settle();
+    assert.equal(audio.device.state, 'interrupted');
+    if (wake === 'gesture') await audio.device.suspend();
+    const master = busOf(song).outputs[0]?.outputs[0];
+    const limiter = master?.outputs[0]?.outputs[0];
+    const tail = limiter?.outputs[0];
+    if (!(tail instanceof FakeGainNode))
+      throw new Error('no output fade after limiter');
+    const rise = [
+      { type: 'set', value: 0, time: frozen, timeConstant: 0 },
+      { type: 'linear', value: 1, time: frozen + 0.005, timeConstant: 0 },
+    ];
+    assert.deepEqual(tail.gain.events, rise);
+    page.frame(2300);
+    if (wake === 'automatic') context.endInterruption();
+    else context.gesture(() => void audio.device.resume());
+    await context.settle();
+    assert.equal(audio.device.state, 'running');
+    assert.equal(context.currentTime, frozen);
+    assert.deepEqual(tail.gain.events, rise);
+    assert.deepEqual(context.live(), [song]);
+    assert.equal(song?.stopAt, null);
+  });
+
+void test('a frozen renderer refuses new effects, songs and group plans before the page receives statechange', async () => {
+  const { context, audio } = await releasing();
+  context.interrupt();
+  assert.equal(audio.device.state, 'running');
+  assert.equal(audio.play(voice('hit', 0)), 'silent');
+  assert.equal(audio.music(voice('new', 0, { bus: 'music' })), 'silent');
+  assert.equal(audio.reseek(voice('seek', 0, { bus: 'music' })), 'silent');
+  audio.ahead([voice('ahead', 0.3)]);
+  audio.playGroup([voice('group', 0)]);
+  context.endInterruption();
   await context.settle();
-  audio.music(voice('m', 0, { bus: 'music', loop: [0, 0.1] }));
-  page.frame(1020);
-  return { page, context, audio };
-}
+  assert.equal(context.started.length, 1);
+  assert.equal(context.started[0]?.stopAt, null);
+  assert.equal(audio.play(voice('hit', 0)), 'started');
+});
+
+for (const cancel of ['silence', 'skip'])
+  void test(`a ${cancel} during a frozen crossfade retires both loops but preserves the held effect`, async () => {
+    const { context, audio } = await releasing();
+    audio.reseek(voice('theme', 0, { bus: 'music', loop: [0, 0.1] }));
+    audio.play(voice('hold', 0));
+    const [old, current, held] = context.started;
+    context.interrupt('suspended');
+    if (cancel === 'silence') audio.hushTracks();
+    else audio.music(null);
+    assert.deepEqual([old?.stopAt, current?.stopAt], [0.02, 0.02]);
+    assert.equal(held?.stopAt, null);
+    context.gesture(() => audio.device.unlock('touchend'));
+    await context.settle();
+    assert.deepEqual(context.live(), [held]);
+    assert.equal(
+      audio.music(voice('theme', 0, { bus: 'music', loop: [0, 0.1] })),
+      'started',
+    );
+  });
 
 void test('pause holds the game through a stalled mixer, then suspends once the render clock reaches silence', async (t) => {
   const { page, context, audio } = await releasing();

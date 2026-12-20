@@ -64,9 +64,11 @@ void test('the mixer feeds sfx and ui into a master at 0.8, the music through it
   );
   const limiter = compressor.outputs[0];
   if (!(limiter instanceof FakeWaveShaperNode)) throw new Error('no limiter');
+  const output = nextGain(limiter);
+  assert.deepEqual([output.gain.value, output.gain.events], [1, []]);
   const curve = limiter.curve ?? new Float32Array(0);
   assert.deepEqual(
-    [curve.length, curve[0], curve[4095], limiter.oversample, limiter.outputs],
+    [curve.length, curve[0], curve[4095], limiter.oversample, output.outputs],
     [
       4096,
       Math.fround(-0.87 * Math.tanh(1.2)),

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { STEP } from '../../src/sim/tuning';
 import {
   FOOTWORK,
   CHORD_TICKS,
   judgeFootwork,
   stampFootwork,
+  intermediateSpecial,
   type FootPad,
   type FootPress,
   type FootFigure,
@@ -221,4 +223,121 @@ void test('a noisy alternating opening cannot synthesize a chord, a third button
       );
     }
   }
+});
+
+function score(beat: number, row: readonly (readonly [number, FootPad])[]) {
+  return play(row.map(([tick, key]) => ({ tick, key, beat })))?.code;
+}
+
+function eggs(beat: number, penultimate: number, finish: number) {
+  return score(beat, [
+    [0, 'L'],
+    [23, 'R'],
+    [45, 'R'],
+    [68, 'L'],
+    [113, 'P'],
+    [penultimate, 'R'],
+    [finish, 'S'],
+  ]);
+}
+
+void test('title rehearsal keeps both finish boundaries against slow and fast songs and rejects the next tick outside each', () => {
+  for (const beat of [60 / 120, 60 / 208.8]) {
+    assert.equal(eggs(beat, 128, 141), undefined);
+    assert.equal(eggs(beat, 128, 142), 'LRRL.RR');
+    assert.equal(eggs(beat, 128, 174), 'LRRL.RR');
+    assert.equal(eggs(beat, 128, 175), undefined);
+  }
+});
+
+void test('a late finish cannot switch to title speed unless the lead-in already favors it', () => {
+  assert.equal(eggs(60 / 180, 127, 157), undefined);
+  assert.equal(eggs(60 / 180, 128, 157), 'LRRL.RR');
+  assert.equal(eggs(60 / 180, 127, 156), 'LRRL.RR');
+});
+
+void test('a lead-in at the song tempo keeps both original starter boundaries', () => {
+  for (const key of ['L', 'R'] as const) {
+    const starter = (beat: number, tick: number) =>
+      score(beat, [
+        [0, key],
+        [Math.round(beat / (2 * STEP)), key],
+        [Math.round(beat / STEP), 'P'],
+        [tick, 'S'],
+      ]);
+    const code = key === 'L' ? 'LLRR.LL' : 'LLRR.RR';
+    assert.equal(starter(60 / 120, 73), undefined);
+    assert.equal(starter(60 / 120, 74), code);
+    assert.equal(starter(60 / 208.8, 68), code);
+    assert.equal(starter(60 / 208.8, 69), undefined);
+  }
+});
+
+void test('a split POWER then SPECIAL protects the rehearsed setup through both edges of its slot and no further', () => {
+  for (const [beat, tick, protectedAtSlot] of [
+    [60 / 108, 102, false],
+    [60 / 108, 103, true],
+    [60 / 208.8, 167, true],
+    [60 / 208.8, 168, false],
+  ] as const) {
+    const set = single('LLRR.LLR')
+      .slice(0, 6)
+      .map((press, i) => ({
+        ...press,
+        beat,
+        tick: i * 16,
+      }));
+    set.push({ tick, beat, key: 'P' }, { tick: tick + 8, beat, key: 'S' });
+    assert.equal(intermediateSpecial(set, true), protectedAtSlot);
+  }
+});
+
+void test('both title starters transfer to slow songs at exact ticks and on a 30 Hz screen', () => {
+  for (const key of ['L', 'R'] as const) {
+    const code = key === 'L' ? 'LLRR.LL' : 'LLRR.RR';
+    for (const bpm of [108, 116, 124, 208.8]) {
+      const beat = 60 / bpm;
+      assert.equal(
+        score(beat, [
+          [0, key],
+          [23, key],
+          [45, 'P'],
+          [68, 'S'],
+        ]),
+        code,
+      );
+      assert.equal(
+        score(beat, [
+          [4, key],
+          [28, key],
+          [52, 'P'],
+          [72, 'S'],
+        ]),
+        code,
+      );
+    }
+  }
+});
+
+void test('a transferred starter keeps one frame of tolerance per tap even at the edges of overlapping song windows', () => {
+  const starter = (kick: number, power: number, end: number, bpm = 108) =>
+    score(60 / bpm, [
+      [0, 'L'],
+      [kick, 'L'],
+      [power, 'P'],
+      [end, 'S'],
+    ]);
+  assert.equal(starter(19, 41, 64), 'LLRR.LL');
+  assert.equal(starter(27, 49, 72), 'LLRR.LL');
+  assert.equal(starter(18, 45, 68), undefined);
+  assert.equal(starter(28, 45, 68), undefined);
+  assert.equal(starter(23, 40, 68), undefined);
+  assert.equal(starter(23, 50, 68), undefined);
+  assert.equal(starter(23, 45, 63), undefined);
+  assert.equal(starter(23, 45, 73), undefined);
+  assert.equal(starter(23, 45, 67, 128), 'LLRR.LL');
+  assert.equal(starter(23, 45, 69, 208.8), 'LLRR.LL');
+  assert.equal(starter(23, 45, 73, 208.8), undefined);
+  assert.equal(starter(23, 45, 73, 120), undefined);
+  assert.equal(starter(23, 45, 68, 128), 'LLRR.LL');
 });

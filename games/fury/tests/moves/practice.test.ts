@@ -8,6 +8,13 @@ import {
   type FootPress,
   type FootFigure,
 } from '../../src/sim/footwork';
+import {
+  TITLE_TRACK,
+  bossTrack,
+  lapRate,
+  trackBeat,
+} from '../../src/sim/chart/music';
+import { HOME_CASTS } from '../../src/sim/content/companies';
 import { STEP } from '../../src/sim/tuning';
 import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../src/content/footwork';
 import {
@@ -30,15 +37,26 @@ if (!first) throw new Error('Missing opening figure');
 const beat = 60 / 144;
 const idle: PracticeTurn = { mode: 'ready' };
 
-function edges(figure: FootFigure, tempo: number, swapped = false) {
+function edges(
+  figure: FootFigure,
+  tempo: number,
+  swapped = false,
+  phase?: number,
+) {
   const hands = new PracticeFingers();
   const result: FootPress[] = [];
   for (const [slot, cell] of moveStrip(figure).entries()) {
     const keys = [...MOVE_CALLS[cell.key].pads];
     if (swapped) keys.reverse();
-    const tick = 240 + Math.round((slot * tempo) / (2 * STEP));
+    const tap = (slot * tempo) / (2 * STEP);
+    const tick =
+      240 +
+      (phase === undefined
+        ? Math.round(tap)
+        : 4 * Math.ceil((phase + tap) / 4));
     for (const [offset, key] of keys.entries()) {
-      const edge = hands.down(key, key, (tick + offset) * STEP * 1000, tempo);
+      const pressed = tick + offset * (phase === undefined ? 1 : 4);
+      const edge = hands.down(key, key, pressed * STEP * 1000, tempo);
       if (!edge) throw new Error('Repeat during chord');
       result.push(edge);
     }
@@ -281,4 +299,38 @@ void test('a final SPECIAL waits for release or the overlap deadline and an over
   assert.equal(pressedSigns(rejected, 3, 4), '↑↓');
   const won = advancePractice(first, trial, last.tick + CHORD_TICKS, beat);
   assert.equal(earnedSide(first, won), first.side);
+});
+
+function enterAtTempo(inputs: FootPress[], song: number) {
+  const tape: FootPress[] = [];
+  let result;
+  for (const press of inputs)
+    result = stampFootwork(tape, { ...press, beat: song });
+  return result?.code;
+}
+
+void test('each title figure survives the first touch straddling a 30 Hz frame across the tour', () => {
+  const title = trackBeat(TITLE_TRACK, 1);
+  const songs = new Set<number>();
+  for (const stop of [0, 12, 24, 36, 48]) {
+    const lap = lapRate(stop);
+    for (const { music, rate } of HOME_CASTS) {
+      songs.add(trackBeat(music, rate * lap));
+      songs.add(trackBeat(music, rate * lap * 1.1));
+    }
+    for (const act of [0, 4, 8])
+      songs.add(trackBeat(bossTrack(stop + act), lap));
+  }
+  for (const figure of FOOTWORK) {
+    for (let phase = 0; phase < 4; phase += 0.5) {
+      const taps = edges(figure, title, phase % 1 === 0, phase);
+      assert.equal(matchLive(figure, taps), 1);
+      for (const song of songs)
+        assert.equal(
+          enterAtTempo(taps, song),
+          figure.code,
+          JSON.stringify({ song, phase }),
+        );
+    }
+  }
 });

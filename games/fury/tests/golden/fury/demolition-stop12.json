@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 67,
+    "rules": 68,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,23 +46,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 67,
-      "from": 66,
-      "reason": "Award a two-sided timed demolition after each fifteenth win, credit damage on real hoof contacts and keep the new checkpoint safe through the intermission.",
-      "summary": {
-        "coins": [null, 3518],
-        "deaths": [null, 0],
-        "end": [null, 17984],
-        "levelSeconds": [
-          null,
-          [29.966666666666665, 30.858333333333334, 32.733333333333334, 31.625]
-        ],
-        "score": [null, 3280860],
-        "stops": [null, 4]
-      },
+      "rules": 68,
+      "from": 67,
+      "reason": "Keep practiced power moves in time with the title or current song and preserve earned gold through split chords.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 66,
+        "baselineRules": 67,
         "rows": 72,
         "outside": []
       }

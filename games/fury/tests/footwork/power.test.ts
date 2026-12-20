@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SPECIAL_COST } from '../../src/sim/types/special';
 import { CHORD_TICKS } from '../../src/sim/footwork';
+import type { FuryAction } from '../../src/sim/def';
+import { bossTrack, lapRate, trackBeat } from '../../src/sim/chart/music';
 import { STEP } from '../../src/sim/tuning';
 import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import type { FuryState, FuryEvent } from '../../src/sim/types/types';
 import {
   chargedWave,
+  checkBankedTap,
   marchingSheep,
   playButtons,
   kickingSides,
@@ -310,4 +313,57 @@ void test('a mistimed complete pattern resembling a shorter opening still releas
   wait(s, 120);
   assert.deepEqual(acts(playButtons(s, 'sDown', 'sUp')), []);
   assert.equal(acts(playButtons(s, 'sDown', 'sUp'))[0]?.id, 'quake');
+});
+
+function pressAt(s: FuryState, tick: number, ...actions: FuryAction[]) {
+  wait(s, tick - 1);
+  return playButtons(s, ...actions);
+}
+
+function boot() {
+  const s = setup();
+  s.grid.beat = trackBeat(bossTrack(80), lapRate(80));
+  // The title recording's half beats fall 22.5 ticks apart. A 30 Hz
+  // touch screen reports the first available frame after each.
+  pressAt(s, 4, 'L');
+  pressAt(s, 28, 'L');
+  pressAt(s, 52, 'P');
+  pressAt(s, 72, 'R');
+  pressAt(s, 96, 'P');
+  pressAt(s, 120, 'R');
+  return s;
+}
+
+void test('a practiced boot at title speed works over the late boss song in either chord order and leaves gold intact', () => {
+  for (const from of ['P', 'S']) {
+    const s = boot();
+    if (from === 'P') {
+      pressAt(s, 140, 'P');
+      pressAt(s, 144, { key: 'S', held: 'P' });
+    } else {
+      pressAt(s, 140, 'sDown');
+      pressAt(s, 144, { key: 'P', held: 'S' });
+    }
+    pressAt(s, 152, 'sUp');
+    pressAt(s, 164, 'sDown');
+    pressAt(s, 172, 'sUp');
+    assert.equal(s.meter.special?.footwork?.code, 'LLRR.LLR');
+    assert.equal(specialCharge(s), SPECIAL_COST);
+    assert.equal(s.tally.lastSpecial, undefined);
+  }
+});
+
+void test('a title speed boot with two separate touches instead of a chord saves the bank for the very next tap', () => {
+  for (const gap of [8, 12]) {
+    const s = boot();
+    pressAt(s, 140, 'P');
+    pressAt(s, 140 + gap, 'sDown');
+    pressAt(s, 148 + gap, 'sUp');
+    pressAt(s, 164, 'sDown');
+    pressAt(s, 172, 'sUp');
+    assert.equal(s.meter.special, undefined);
+
+    assert.equal(specialCharge(s), SPECIAL_COST);
+    checkBankedTap(s);
+  }
 });

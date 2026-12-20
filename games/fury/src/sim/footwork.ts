@@ -1,3 +1,4 @@
+import { TITLE_TRACK, trackBeat } from './chart/music';
 import { STEP } from './tuning';
 import {
   FOOT_STARTS,
@@ -66,6 +67,9 @@ export const FOOTWORK: readonly FootFigure[] = FOOT_STARTS.flatMap((start) =>
 
 const LONGEST = Math.max(...FOOTWORK.map((m) => m.count));
 const SPAN_TICKS = 24;
+const TITLE_BEAT = trackBeat(TITLE_TRACK, 1);
+const FINISH_TICKS = 16;
+const TITLE_SLOT = TITLE_BEAT / (2 * STEP);
 
 interface Aim {
   readonly key: Cue;
@@ -91,7 +95,7 @@ interface Pulse {
 
 function target(p: Pulse, key: Cue, slot: number): Aim {
   const ideal = p.first.tick + Math.round(slot * p.half);
-  const allowance = key === 'S' ? 16 : 20;
+  const allowance = key === 'S' ? FINISH_TICKS : 20;
   const rest =
     slot - p.slot > 1 ? p.onset + Math.ceil(1.25 * p.half) : p.last + 1;
   return {
@@ -141,24 +145,29 @@ function initial(piece: FootFigure, now: number): Call {
   };
 }
 
-/** Grades a selected phrase in practice or the same consecutive suffix on stage. */
-export function judgeFootwork(
-  piece: FootFigure,
-  tape: readonly FootPress[],
-  now = 0,
-  from = 0,
-): Call {
-  const first = tape[from];
-  if (!first) return initial(piece, now);
-  const pulse: Pulse = {
+function countIn(first: FootPress, beat = first.beat): Pulse {
+  return {
     first,
-    half: first.beat / (2 * STEP),
+    half: beat / (2 * STEP),
     slot: -1,
     onset: first.tick,
     last: first.tick - 1,
     lo: 0,
     hi: 0,
   };
+}
+
+/** Grade the printed rhythm. Stage play can check a title rehearsal after a song-timing miss. */
+export function judgeFootwork(
+  piece: FootFigure,
+  tape: readonly FootPress[],
+  now = 0,
+  from = 0,
+  tempo?: number,
+): Call {
+  const first = tape[from];
+  if (!first) return initial(piece, now);
+  const pulse = countIn(first, tempo);
   let offset = from;
   for (const { key, slot } of piece.notes) {
     const aim = target(pulse, key, slot);
@@ -187,6 +196,47 @@ export function judgeFootwork(
   throw new Error('Missing S in footwork');
 }
 
+// A four-tap starter can occur by chance. Require the whole title rhythm
+// within one 30 Hz frame, even where both songs share part of a window.
+function starterRhythm(
+  tape: readonly FootPress[],
+  from: number,
+  first: FootPress,
+) {
+  for (let i = 1; i <= 3; i++) {
+    const edge = tape[from + i];
+    const ideal = first.tick + Math.round(i * TITLE_SLOT);
+    if (!edge || Math.abs(edge.tick - ideal) > 4) return false;
+  }
+  return true;
+}
+
+// The lead-in has to favor the title track before the last tap arrives.
+// A rushed finish cannot shift an otherwise correct phrase onto another song.
+function rehearsed(
+  piece: FootFigure,
+  tape: readonly FootPress[],
+  from: number,
+) {
+  const first = tape[from];
+  if (!first || first.beat === TITLE_BEAT) return false;
+  if (piece.beginner && !starterRhythm(tape, from, first)) return false;
+  const slot = piece.notes.at(-2)?.slot;
+  const last = tape.at(-2);
+  const onset = last?.held ? tape.at(-3) : last;
+  if (!onset || !slot) return false;
+  const beat = ((onset.tick - first.tick) * 2 * STEP) / slot;
+  if (Math.abs(beat - first.beat) <= Math.abs(beat - TITLE_BEAT)) return false;
+  return judgeFootwork(piece, tape, 0, from, TITLE_BEAT).kind === 'complete';
+}
+
+/** Every command needs POWER. Plain kicks and gold can skip all fifty scores. @hot */
+function hasPower(tape: readonly FootPress[]) {
+  for (let i = tape.length - 2; i >= 0; i--)
+    if (tape[i]?.key === 'P') return true;
+  return false;
+}
+
 /** A lone S can complete a phrase. S may also be the first press of a later SP. */
 export function stampFootwork(
   tape: FootPress[],
@@ -194,11 +244,16 @@ export function stampFootwork(
 ): FootFigure | undefined {
   tape.push(edge);
   if (tape.length > LONGEST) tape.shift();
-  if (edge.key !== 'S' || edge.held) return;
+  if (edge.key !== 'S' || edge.held || !hasPower(tape)) return;
   for (const piece of FOOTWORK) {
     const start = tape.length - piece.count;
     if (start < 0) continue;
-    if (judgeFootwork(piece, tape, edge.tick, start).kind === 'complete')
+    const played = judgeFootwork(piece, tape, edge.tick, start);
+    if (
+      played.kind === 'complete' ||
+      ((played.kind === 'early' || played.kind === 'late') &&
+        rehearsed(piece, tape, start))
+    )
       return piece;
   }
   return undefined;
@@ -237,7 +292,11 @@ function playedSetup(
   const last = tape[end];
   if (!first || !last) return false;
   const ideal = first.tick + Math.round((pair.slot * first.beat) / (2 * STEP));
-  return Math.abs(last.tick - ideal) <= SPAN_TICKS + CHORD_TICKS;
+  const title = first.tick + Math.round((pair.slot * TITLE_BEAT) / (2 * STEP));
+  return (
+    Math.abs(last.tick - ideal) <= SPAN_TICKS + CHORD_TICKS ||
+    Math.abs(last.tick - title) <= SPAN_TICKS + CHORD_TICKS
+  );
 }
 
 /** Preserve the ordinary bank through an intermediate SP, even on a failed roll. */

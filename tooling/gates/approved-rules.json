@@ -462,6 +462,11 @@
           "value": 92,
           "wp": "Fury G407 · early Rampage brings its own crowd",
           "reason": "Call in small waves of local opponents from both edges during Rampage in levels 1 through 7. Leave room for the juggle and the first boss shot, never delay a wave, and bank a full bar on the final exchange for the next landed kick."
+        },
+        {
+          "value": 93,
+          "wp": "Fury G409 · same Rampage after any perk decision",
+          "reason": "Hold the active Rampage clock while the player reads or rerolls a perk offer. Preserve the cost of the verdict and the trip. Reading a card must never change the next fight."
         }
       ],
       "viewRules": [

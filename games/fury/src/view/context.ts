@@ -75,7 +75,7 @@ export async function prepareFury(
   page?: Scope,
 ): Promise<FuryKit> {
   const s = blankFury(o);
-  const reserve = o.resume && verdictPictures(s.perks);
+  const reserve = stage && o.resume ? verdictPictures(s.perks) : undefined;
   const art = new FuryArt(
     audio.files,
     stage && reserve
@@ -84,7 +84,7 @@ export async function prepareFury(
             texture,
             url,
             files,
-            reserve.has(texture.source.label) ? 'standby' : undefined,
+            reserve.has(texture.source.label) ? 'prop' : undefined,
           )
       : stage,
   );
@@ -99,7 +99,7 @@ export async function prepareFury(
   try {
     const [physics] = await Promise.all([
       warmPhysics(opening),
-      prepareFight(art, audio, s, 'all', ready),
+      prepareFight(art, audio, s, 'all', ready, reserve),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
       nunito(audio, '400', lettering.signal),

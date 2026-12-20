@@ -203,18 +203,19 @@ export class FuryArt {
     );
   }
 
-  /** Keep finished prop reservations across rerolls. At the crossing a
-   * pending, unchosen prop must still be cancellable along with the old set. */
-  async reserve(path: string, lifetime: 'stop' | 'run') {
+  /** Opening props belong to the run immediately. An unchosen shop item
+   * stays cancellable until its download finishes. */
+  async reserve(path: string, booking: 'stop' | 'run' | 'opening') {
     if (this.loaded.has(path)) return;
-    const claim = this.claim(path, false);
+    const claim = this.claim(path, booking === 'opening');
     const fetched = await this.files.loadFile(pictureUrl(path), 'image', {
       owner: claim,
       signal: this.work.signal,
       images: 'encoded',
+      priority: booking === 'opening' ? 'prefetch' : 'normal',
     });
     if (fetched.outcome === 'failed') throw unavailable(fetched.failed[0]);
-    if (fetched.outcome === 'loaded' && lifetime === 'run') claim.shared = true;
+    if (fetched.outcome === 'loaded' && booking === 'run') claim.shared = true;
   }
 
   /** A failed crossing keeps registered art but lets Retry start fresh requests. */

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DEVICE_BUDGETS } from '../../core/src/index.ts';
 import { AssetLoader } from '../../assets/src/index.ts';
 import { FakeMedia, fakePicture } from '../../testkit/src/index.ts';
 import { catalog } from './support/gl.ts';
@@ -199,4 +200,41 @@ void test('a waiting restore shares its decode through a second loss and release
   await outage(t, rig);
   assert.equal(host.state, 'ready');
   assert.equal(rig.budget.used('imageCopies'), 0);
+});
+
+void test('late phone props close as they arrive, respect the cast reserve and survive loss without another transfer', async (t) => {
+  const rig = await openHost({
+    cpuCopy: 'encoded',
+    caps: { ...DEVICE_BUDGETS.mobile, gpu: 34 * MB },
+  });
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  const stage: typeof host.trackPicture = (picture, url, files) =>
+    host.uploads.stageOpening(picture, url, files, 'prop');
+  const first = await filePicture(rig, '/first.webp', 512, 512, stage);
+  const big = await filePicture(rig, '/big.webp', 1024, 512, stage);
+  assert.deepEqual([first.bitmap.width, big.bitmap.width], [0, 1024]);
+  mockTimers(t);
+  const gl = rig.gl();
+  gl.lose();
+  const last = await filePicture(rig, '/last.webp', 512, 512, stage);
+  gl.restore();
+  await advance(t);
+  await host.warm();
+  assert.deepEqual([last.bitmap.width, big.bitmap.width], [0, 1024]);
+  assert.equal(budget.used('gpu'), 2 * MB);
+  const cards = [first, big, last];
+  assert.deepEqual(
+    cards.map((c) => c.media.bitmaps.length),
+    [2, 1, 1],
+  );
+  assert.deepEqual(
+    cards.map((c) => c.media.requests.length),
+    [1, 1, 1],
+  );
+  host.uploads.stageBackdrop(big.texture, 'prop');
+  host.render();
+  assert.equal(big.bitmap.width, 0);
+  for (const card of cards) card.release();
+  assert.deepEqual([budget.used('gpu'), budget.used('imageCopies')], [0, 0]);
 });

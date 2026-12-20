@@ -19,6 +19,7 @@ import {
   fightPictures,
   offerPictures,
 } from './view/pictures';
+import { bookSheets } from './view/players/booking';
 import { costumePath } from './view/players/program';
 
 /** A level borrows these resources from the page that prepared the fight. */
@@ -51,24 +52,37 @@ export async function prepareFight(
   s: FuryState,
   when: 'all' | 'travel' = 'all',
   ready?: () => void,
+  reserve?: ReadonlySet<string>,
 ) {
   const cast =
     when === 'all' && s.checkpoint.pending === 'demolition'
       ? 'demolition'
       : when;
   const prizes = orbitalBooked(s) ? PRIZES : EARLY_PRIZES;
+  const paths = new Set([...prizes, ...fightPictures(s)]);
+  const props = reserve
+    ? [...reserve].filter((path) => paths.delete(path))
+    : [];
+  const sound = audio.prepareLevel(s);
+  const shared = art.prepareCommon(s);
+  const portraits = art.prints.prepare(s.stop);
+  const venue = art.prepareStop(s.route, s.stop, undefined, cast);
+  const combat = Promise.all([
+    art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),
+    ...Array.from(paths, (path) => art.load(path)),
+  ]);
+  // Reserve every verdict download now. A phone can close each decoded prop
+  // as it arrives once the full cast and scenery have first claim on the GPU.
+  const gear = props.length
+    ? Promise.all([
+        ...props.map((path) => art.reserve(path, 'opening')),
+        Promise.all([shared, venue, combat]).then(() =>
+          bookSheets(props, (path) => art.load(path)),
+        ),
+      ])
+    : combat;
   // One rivet per playable set. Compressed previews and failed requests don't count.
-  const sets = [
-    audio.prepareLevel(s),
-    art.prepareCommon(s),
-    art.prints.prepare(s.stop),
-    art.prepareStop(s.route, s.stop, undefined, cast),
-    Promise.all([
-      art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),
-      ...prizes.map((path) => art.load(path)),
-      ...fightPictures(s).map((path) => art.load(path)),
-    ]),
-  ];
+  const sets = [sound, shared, portraits, venue, gear];
   await Promise.all(sets.map((set) => Promise.resolve(set).then(ready)));
 }
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import { LOAD_POLICY } from '../../../../packages/assets/src/index';
 import {
   createBudget,
   createScope,
@@ -12,10 +13,15 @@ import {
   FakeRenderHost,
 } from '../../../../packages/testkit/src/index';
 import { FURY_CATALOG, prepareFury, startFury } from '../../src/game';
+import { prepareFight } from '../../src/loads';
+import { defaultFurySave } from '../../src/save/save';
+import { venueAt } from '../../src/sim/content/venues';
 import { createFury } from '../../src/sim/sim';
 import { GADGETS, PERK_IDS, type PerkId } from '../../src/sim/types/perk-ids';
-import { offerVerdict } from '../../src/view/gear/loot';
+import { optionsFor, planRun } from '../../src/ui/selection';
+import { offerVerdict, verdictPictures } from '../../src/view/gear/loot';
 import { FALLOUT_SHEET, SHOE_SHEET } from '../../src/view/pictures';
+import { venuePainting } from '../../src/view/players/program';
 import { openingRoom } from './sound-room';
 
 for (const quit of ['immediately', 'after GPU failure']) {
@@ -69,9 +75,7 @@ for (const quit of ['immediately', 'after GPU failure']) {
   });
 }
 
-void test('closing the page during launch cancels an unfinished icon and releases completed images before that response arrives', async (t) => {
-  const { audio } = await openingRoom(t, 128);
-  const page = createScope('page');
+function holdFetch(t: TestContext, file: string) {
   const fetch = globalThis.fetch;
   const held: AbortSignal[] = [];
   let release = () => {};
@@ -79,12 +83,19 @@ void test('closing the page during launch cancels an unfinished icon and release
     release = go;
   });
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-    if (url === '/arcade/gear/honey.webp' && init.signal) {
-      held.push(init.signal);
+    if (url === file) {
+      if (init?.signal) held.push(init.signal);
       await waiting;
     }
     return fetch(url, init);
   });
+  return { held, release };
+}
+
+void test('closing the page during launch cancels an unfinished icon and releases completed images before that response arrives', async (t) => {
+  const { audio } = await openingRoom(t, 128);
+  const page = createScope('page');
+  const { held, release } = holdFetch(t, '/arcade/gear/honey.webp');
   const kit = prepareFury(audio, { seed: 11 }, undefined, undefined, page);
   await setImmediate();
   const cached = audio.files.cpuBytesOf('image');
@@ -117,7 +128,7 @@ async function reservedPictures(t: TestContext, perks: PerkId[]) {
     audio,
     { ...o, resume },
     (picture, _url, _files, mode) => {
-      if (mode === 'standby') held.add(picture.source.label);
+      if (mode === 'prop') held.add(picture.source.label);
     },
   );
   return { art, held };
@@ -170,7 +181,7 @@ void test('a fresh Farm run offers every fetched picture for upload immediately'
     audio,
     { seed: 11 },
     (picture, _url, _files, mode) => {
-      if (mode === 'standby') standby.push(picture.source.label);
+      if (mode) standby.push(picture.source.label);
     },
   );
   try {
@@ -226,6 +237,109 @@ void test('the verdict offers one cached sheet per spare frame, never repeats a 
     offerVerdict(art, uploads, 74, 74, 120);
     assert.deepEqual(offers, ['handoff/arcade/cast/tribunal.webp']);
     assert.equal(requests.length, count);
+  } finally {
+    art.dispose();
+  }
+});
+
+void test('a full loadout keeps verdict props compressed until the last sky has registered', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const resume = {
+    ...createFury({ seed: 11 }).checkpoint,
+    stop: 89,
+    perks: [...PERK_IDS],
+  };
+  const plan = { seed: 11, resume };
+  const state = createFury(plan);
+  const sky = venuePainting(venueAt(state.route, state.stop));
+  const expected = verdictPictures(state.perks);
+  const { release } = holdFetch(t, sky);
+  let ready = 0;
+  const staged: string[] = [];
+  const props: string[] = [];
+  const play = prepareFury(
+    audio,
+    plan,
+    (picture, url, files, mode) => {
+      staged.push(picture.source.label);
+      if (mode === 'prop') props.push(picture.source.label);
+      files.bitmap(url)?.close();
+    },
+    () => ready++,
+  );
+  await setImmediate();
+  const before = [
+    audio.files.encoded(SHOE_SHEET)?.byteLength,
+    staged.includes(SHOE_SHEET),
+    ready,
+  ];
+  release();
+  const { art } = await play;
+  try {
+    assert.deepEqual(before, [192, false, 3]);
+    assert.equal(ready, 5);
+    assert.deepEqual(new Set(props), expected);
+    assert.deepEqual(staged.slice(-props.length), props);
+    assert.equal(new Set(staged).size, staged.length);
+    for (const path of expected) assert.equal(art.get(path).width, 128, path);
+    const booked = requests.slice();
+    await prepareFight(art, audio, state);
+    assert.deepEqual(requests, booked);
+    assert.equal(requests.filter((path) => path === SHOE_SHEET).length, 1);
+  } finally {
+    art.dispose();
+  }
+  assert.equal(audio.files.cpuBytesOf('image'), 0);
+});
+
+void test('a Stroke opening limits verdict decodes to three, rejects broken art and retries from the same seeded loadout', async (t) => {
+  const { audio } = await openingRoom(t, 128);
+  const save = defaultFurySave();
+  const plan = optionsFor(planRun('stroke', save, '2026-01-01', 7), save);
+  const props = verdictPictures(createFury(plan).perks);
+  const fetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    props.has(url)
+      ? new Response(new Uint8Array(url === SHOE_SHEET ? 2 : 3))
+      : fetch(url),
+  );
+  const decode = globalThis.createImageBitmap;
+  let broken = true;
+  let decoding = 0;
+  let peak = 0;
+  let done = 0;
+  Object.defineProperty(globalThis, 'createImageBitmap', {
+    configurable: true,
+    value: async (blob: Blob) => {
+      if (broken && blob.size === 2) throw new Error('Bad shoe');
+      if (broken || blob.size > 3) return decode(blob);
+      peak = Math.max(peak, ++decoding);
+      await setImmediate();
+      decoding--;
+      done++;
+      return decode(blob);
+    },
+  });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const play = () =>
+    prepareFury(audio, plan, (_picture, url, files) => {
+      files.bitmap(url)?.close();
+    });
+  const failed = assert.rejects(play(), /Illustration unavailable/);
+  await setImmediate();
+  for (const delay of LOAD_POLICY.backoffMs) {
+    t.mock.timers.tick(delay);
+    await setImmediate();
+  }
+  await failed;
+  assert.equal(audio.files.cpuBytesOf('image'), 0);
+  broken = false;
+  const { art } = await play();
+  try {
+    assert.equal(peak, 3);
+    assert.equal(done, props.size);
+    assert.equal(art.get(SHOE_SHEET).width, 128);
+    assert.equal(art.get(FALLOUT_SHEET).width, 128);
   } finally {
     art.dispose();
   }

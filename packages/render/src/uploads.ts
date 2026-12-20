@@ -15,12 +15,13 @@ export interface UploadQueue<G extends string> {
   /**
    * Register a loose picture under a loader. Phones upload and close it as
    * it arrives. During a crossfade allow for two stages and their first draws.
-   * A standby image is decoded now. warm() uploads it if there is room.
+   * Standby waits for warm() to give the cast priority. A prop arriving
+   * after the cast can use the same spare room immediately.
    */
   readonly stageOpening: (
     ...args: [
       ...Parameters<PictureBank<string, string>['trackPicture']>,
-      mode?: 'crossfade' | 'standby',
+      mode?: 'crossfade' | 'standby' | 'prop',
     ]
   ) => void;
   /**
@@ -118,7 +119,8 @@ export class Uploads<
       mode !== 'standby' && this.host.drawable() ? this.host.renderer() : null;
     if (renderer)
       this.host.measure(mode === 'crossfade' ? renderer : undefined);
-    this.bank.prime(texture, renderer, mode ?? 'opening');
+    const admission = mode === 'prop' ? 'standby' : (mode ?? 'opening');
+    this.bank.prime(texture, renderer, admission);
   };
 
   get pendingBytes(): number {

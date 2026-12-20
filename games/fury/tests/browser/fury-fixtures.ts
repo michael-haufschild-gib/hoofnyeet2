@@ -336,15 +336,17 @@ export const FIFTH_LEVEL: Checkpoint = {
   },
 };
 
-/** Visit the title with the current envelope, keeping earned receipts out of v1 migration. */
+/** Seed the first visit only. A reload must read the checkpoint the game earned. */
 export async function openSavedTitle(page: Page, save: FurySave) {
-  await page
-    .context()
-    .addInitScript(([key, text]) => localStorage.setItem(key, text), [
-      FURY_SAVE.key,
-      encodeSave(FURY_SAVE, save),
-    ] as const);
-  await page.goto('/');
+  const seed = await page.addInitScript(
+    ([key, text]) => localStorage.setItem(key, text),
+    [FURY_SAVE.key, encodeSave(FURY_SAVE, save)] as const,
+  );
+  try {
+    await page.goto('/');
+  } finally {
+    await seed.dispose();
+  }
 }
 
 /** Continue the saved checkpoint and hold the fight on its requested frame. */

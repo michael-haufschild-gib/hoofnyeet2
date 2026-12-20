@@ -502,6 +502,11 @@
           "value": 100,
           "wp": "Fury G456–457, G461, G464 · Accessible POWER timing and late tour pressure",
           "reason": "Allow 350 ms after each press for the original 50 moves, keeping 33 ms pairs. Reduce enemy speed growth after level 20 by ten percent. Preserve late armour reactions on retries past 100 and extend the same move’s rest by one second every six levels from 146 to 200."
+        },
+        {
+          "value": 101,
+          "wp": "Fury G465 · Chain POWER moves without taking control from Buttercup",
+          "reason": "Accept the next kick and POWER phrase throughout a POWER move. Keep overlapping moves on their own strike schedules, receipts and recovery times. Preserve the longest earned protection without stacking time or spending the ordinary SPECIAL by mistake."
         }
       ],
       "viewRules": [

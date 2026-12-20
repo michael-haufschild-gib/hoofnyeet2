@@ -109,15 +109,14 @@ export function snooze(rig: Container, art: FuryArt) {
   const remote = stagePin(inventor.body, 'remote');
   const first = 0.47;
   const second = 0.6;
-  const winder = remnant(
-    stagePin(rig, 'clock'),
-    'lost remote',
-    art.cutout('school', 6),
-    64,
-    0,
-    0,
-  );
-  winder.anchor.set(0.82, 0.63);
+  const clock = stagePin(rig, 'clock');
+  const key = { x: -56, y: 6 };
+  const winder = remnant(rig, 'lost remote', art.cutout('school', 6), 64, 0, 0);
+  winder.zIndex = stagePin(rig, 'spare').zIndex + 1;
+  rig.sortChildren();
+  // Match the sleeve pivot and the flattened arm at the first hammer blow.
+  winder.anchor.set(230 / 288, 199 / 288);
+  const pixel = winder.scale.x / 64;
   const spark = art.cutout('hotseat', 7);
   spray.toss(spark, 'ring', first, 0.094, 98, 1, -56, 49, -3);
   spray.toss(spark, 'snooze', second, 0.128, 125, 11, -52, 55, 1);
@@ -165,10 +164,28 @@ export function snooze(rig: Container, art: FuryArt) {
     },
     (p, seconds) => {
       winder.visible = p >= first;
-      const toss = gesture(p, first, 0.808);
-      inventor.loft(winder, toss, 79, -42, -56, 6, 151);
-      winder.rotation =
-        (1 - toss) * 8.89 - 0.34 + 0.22 * Math.sin(seconds * 15);
+      if (!winder.visible) return;
+      const side = Math.sign(clock.scale.x);
+      const toss = Math.min(1, (p - first) / 0.338);
+      // The arm is free of the hammer's recoil until the cuff catches the key.
+      if (toss < 1) {
+        const arc = 4 * toss * (1 - toss);
+        winder.position.set(
+          side * (75.5 - 144.5 * toss + 36 * arc),
+          -87.5 - 61.5 * toss - 80 * arc,
+        );
+      } else {
+        clock.updateLocalTransform();
+        clock.localTransform.apply(key, winder.position);
+      }
+      const spring = gesture(p, first, 0.553);
+      const seat = gesture(p, 0.678, 0.823);
+      winder.scale.set(
+        side * pixel * (95 - 11 * spring - 20 * seat),
+        pixel * (66 + 18 * spring - 20 * seat),
+      );
+      const turn = 0.085 + 4.32 * toss + seat * 0.18 * Math.sin(seconds * 15);
+      winder.rotation = side * turn + (toss === 1 ? clock.rotation : 0);
     },
   );
 }

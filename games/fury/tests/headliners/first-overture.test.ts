@@ -13,12 +13,14 @@ import {
 } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
+import { fitLayout } from '../../src/view/stage';
 import { FuryArt } from '../../src/view/art';
 import { PARTS } from '../../src/view/players/directory';
 import { costumePath, stopArt } from '../../src/view/players/program';
 import { CastMember } from '../../src/view/players/member';
 import { stepOnce } from '../support/fury-bot';
 import { shaderCanvas } from '../support/shader-canvas';
+import { isPaintedSprite } from '../support/theatre';
 
 const CAST = [
   ['jaws', 'flexPig', 'curl', 'pork link'],
@@ -193,4 +195,116 @@ void test('on either side the curved blade, gavel and plungers reach flesh while
       );
     }
   }
+});
+
+void test('the clock launches the remote over the hammer in either direction and the loose switch lands back on the dial', (t) => {
+  for (const [seed, span] of [
+    [11, 290],
+    [12, 418],
+  ] as const) {
+    const { body, draw } = opening(t, 'cuckoo', seed, span);
+    const clock = child(body, 'clock');
+    const spare = child(body, 'spare');
+    const remote = child(body, 'remote');
+    const winder = child(body, 'lost remote');
+    draw(0.469);
+    assert.equal(remote.renderable, true);
+    assert.equal(winder.visible, false);
+    for (const p of [0.55, 0.69]) {
+      draw(p);
+      assert.equal(remote.renderable, false);
+      assert.equal(winder.visible, true);
+      const rig = spare.parent;
+      if (!rig) throw new Error('No clock rig');
+      assert.equal(winder.parent === rig, true);
+      assert.ok(rig.getChildIndex(winder) > rig.getChildIndex(spare));
+    }
+    for (const p of [0.81, 1.08]) {
+      draw(p);
+      const pose = clock.toLocal({ x: 0, y: 0 }, winder);
+      assert.ok(Math.abs(pose.x + 56) < 0.01);
+      assert.ok(Math.abs(pose.y - 6) < 0.01);
+    }
+  }
+});
+
+function fingerPoint(part: CastMember['sprite'], x: number, y: number) {
+  if (!isPaintedSprite(part)) throw new Error('Missing switch art');
+  return part.toGlobal({
+    x: part.texture.width * (x - part.anchor.x),
+    y: part.texture.height * (y - part.anchor.y),
+  });
+}
+
+void test('the narrow phone keeps the inventor’s thumb and aerial together through release and clear of the edge at rest', (t) => {
+  for (const seed of [11, 12]) {
+    const { body, draw } = opening(t, 'cuckoo', seed, 290);
+    const held = child(child(body, 'remote'), '2');
+    const thrown = child(body, 'lost remote');
+    draw(0.47);
+    for (const [u, v] of [
+      [0.1, 0.15],
+      [0.47, 0.48],
+      [0.96, 0.69],
+    ] as const) {
+      const a = fingerPoint(held, u, v);
+      const b = fingerPoint(thrown, u, v);
+      assert.ok(
+        Math.hypot(a.x - b.x, a.y - b.y) < 3.5,
+        'Detached hand jumps on impact',
+      );
+    }
+    for (let step = 70; step <= 125; step++) {
+      draw(step / 100);
+      const tip = fingerPoint(thrown, 0.1, 0.15);
+      assert.ok(Math.abs(tip.x) < 290, 'Remote exits the playfield');
+    }
+  }
+});
+
+void test('the severed remote clears the opponent’s name during its flight on a wide screen', (t) => {
+  const board = fitLayout(
+    {
+      width: 1280,
+      height: 720,
+      dpr: 1,
+      safe: { top: 0, right: 0, bottom: 0, left: 0 },
+    },
+    'desktop',
+  );
+  const safe = board.board.bout.statusY + 24 * board.ui;
+  for (const seed of [11, 12]) {
+    const { body, draw } = opening(t, 'cuckoo', seed, board.span);
+    const arm = child(body, 'lost remote');
+    for (let tick = 48; tick <= 80; tick++) {
+      draw(tick / 100);
+      for (const [x, y] of [
+        [0.1, 0.15],
+        [0.47, 0.48],
+        [0.96, 0.69],
+      ] as const) {
+        const tip = fingerPoint(arm, x, y);
+        const top = board.ground + board.zoom * tip.y;
+        assert.ok(
+          top > safe,
+          'Remote behind billing at ' + tick + '% (y = ' + top + ')',
+        );
+      }
+    }
+  }
+});
+
+void test('a second whack shakes the dial without pulling the airborne switch down and throwing it twice', (t) => {
+  const { body, draw } = opening(t, 'cuckoo', 11, 418);
+  const thrown = child(body, 'lost remote');
+  let previousY = 0;
+  let falling = false;
+  for (let tick = 47; tick <= 79; tick++) {
+    draw(tick / 100);
+    const y = body.toLocal({ x: 0, y: 0 }, thrown).y;
+    if (y > previousY) falling = true;
+    if (falling) assert.ok(y >= previousY - 0.5, 'Pulled up at ' + tick + '%');
+    previousY = y;
+  }
+  assert.equal(falling, true);
 });

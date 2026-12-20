@@ -1,3 +1,11 @@
+import { FOOTWORK_SOUNDS } from '../../src/audio/footwork';
+import { createFury } from '../../src/sim/sim';
+import { STEP } from '../../src/sim/tuning';
+import type { FuryEvent } from '../../src/sim/types/types';
+import { CastView } from '../../src/view/cast';
+import { LiveFootwork } from '../../src/view/footwork/live';
+import { FOOTWORK_PICTURES } from '../../src/view/footwork/pictures';
+import { knockoutStage } from '../interval/knockout';
 import type { TestContext } from 'node:test';
 import {
   FakePlatform,
@@ -30,4 +38,34 @@ export async function practiceFixture(
     platform.dispose();
   });
   return { host, audio, engine, context, requests, render, platform, stage };
+}
+
+/** Stage a real command against an attacker whose screen contact can be checked after a turn. */
+export async function liveCommand(
+  t: TestContext,
+  at: { x: number; y: number; h: number },
+) {
+  const { art, stage } = await knockoutStage(t, false);
+  await Promise.all(FOOTWORK_PICTURES.map((path) => art.load(path)));
+  const { context, audio, frames, engine } = await soundHall(t);
+  await audio.load(FOOTWORK_SOUNDS);
+  const s = createFury({ seed: 11 });
+  s.phase = 'wave';
+  const cast = new CastView(stage.actors, stage.floor, art);
+  cast.where = (uid) => (uid === 42 ? at : null);
+  t.after(() => cast.clear());
+  const show = new LiveFootwork(stage, art, audio);
+  t.after(() => show.dispose());
+  const part = (name: string) => {
+    const found = stage.screen.getChildByLabel(name, true);
+    if (!found) throw new Error('Missing ' + name);
+    return found;
+  };
+  const step = (tick: number, ...events: FuryEvent[]) => {
+    s.step = tick;
+    s.time = tick * STEP;
+    show.read(cast, s, events);
+    show.pose(s, s.time);
+  };
+  return { s, stage, context, part, step, show, art, frames, engine, audio };
 }

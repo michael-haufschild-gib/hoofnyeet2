@@ -7,6 +7,7 @@ import { KNOCKOUT_CUES } from '../content/finish';
 import { type BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import type { FuryKeyboard } from '../keyboard';
+import type { LiveFootwork } from './footwork/live';
 import type { FarmDeed } from './headliners/deed';
 import { ringLettering } from './controls/print';
 import type { FuryState } from '../sim/types/types';
@@ -38,6 +39,7 @@ export class Banner {
   private strike: Sprite | null = null;
   deed: FarmDeed | undefined;
   keyboard?: FuryKeyboard;
+  performance?: LiveFootwork;
   private ready: BitmapText | null = null;
   private count: BitmapText | null = null;
   private title: BitmapText;
@@ -131,7 +133,7 @@ export class Banner {
     if (this.age < this.span && !this.card?.minor) return;
     const act = s.meter.special ?? s.meter.guard;
     if (this.card?.minor === 'streak' && act?.footwork) this.age = this.span;
-    const held = castInSky(s);
+    const held = castInSky(s, this.performance?.onStage);
     if (held === 'orbital') this.age = this.span;
     if (held) return;
     const next = this.nextIn(s.phase);

@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { FOOTWORK_SOUNDS } from '../../src/audio/footwork';
+import test from 'node:test';
+import { liveCommand } from './fixture';
 import { BUTTON_POP } from '../../src/audio/ids';
-import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import type { FuryEvent } from '../../src/sim/types/types';
-import { CastView } from '../../src/view/cast';
+import {
+  expireSpecial,
+  fireSpecial,
+  specialEndTick,
+} from '../../src/sim/combat/special';
+import { Banner } from '../../src/view/banner';
+import { letteringCanvas, posterLines } from '../support/lettering';
 import { pressLane } from '../../src/view/headliners/press';
-import { LiveFootwork } from '../../src/view/footwork/live';
-import { FOOTWORK_PICTURES } from '../../src/view/footwork/pictures';
 import { bankedAttack } from '../../src/view/specials/bank';
 import { BeltGravity } from '../../src/view/controls/gravity';
+import { marchingSheep } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
-import { knockoutScreen, knockoutStage } from '../interval/knockout';
-import { soundHall } from '../opening/sound-room';
+import { knockoutScreen } from '../interval/knockout';
 
 const first = { code: 'LLRR.LLR', side: -1 } as const;
 const boot = {
@@ -46,34 +48,36 @@ const dead = {
 } as const;
 const at = { x: -155, y: -56, h: 76 };
 
-async function live(t: TestContext) {
-  const { art, stage } = await knockoutStage(t, false);
-  await Promise.all(FOOTWORK_PICTURES.map((path) => art.load(path)));
-  const { context, audio, frames, engine } = await soundHall(t);
-  await audio.load(FOOTWORK_SOUNDS);
-  const s = createFury({ seed: 11 });
-  s.phase = 'wave';
-  const cast = new CastView(stage.actors, stage.floor, art);
-  cast.where = (uid) => (uid === 42 ? at : null);
-  t.after(() => cast.clear());
-  const show = new LiveFootwork(stage, art, audio);
-  t.after(() => show.dispose());
-  const part = (name: string) => {
-    const found = stage.screen.getChildByLabel(name, true);
-    if (!found) throw new Error('Missing ' + name);
-    return found;
-  };
-  const step = (tick: number, ...events: FuryEvent[]) => {
-    s.step = tick;
-    s.time = tick * STEP;
-    show.read(cast, s, events);
-    show.pose(s, s.time);
-  };
-  return { s, stage, context, part, step, show, art, frames, engine, audio };
-}
+void test('the barbecue keeps queued headlines off its last rib after protection ends and frees the sky at exit', async (t) => {
+  letteringCanvas(t);
+  const { s, step, stage, show } = await liveCommand(t, at);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  banner.performance = show;
+  const mark = { code: 'LRXLL.RX', side: -1 } as const;
+  marchingSheep(s, 5, -1);
+  fireSpecial(s, 0, mark);
+  const move = s.meter.special;
+  if (!move) assert.fail('Missing barbecue');
+  step(0, ...s.events);
+  step(251, { ...hit, footwork: { ...mark, strike: 0, order: 0 } }, dead);
+  step(specialEndTick(move));
+  expireSpecial(s);
+  assert.equal(s.meter.guard?.footwork?.code, mark.code);
+  banner.queue({ title: 'MADNESS ×9', span: 1.5 });
+  step(251 + 145);
+  expireSpecial(s);
+  assert.equal(s.meter.guard, undefined);
+  banner.update(s, stage.layout, STEP);
+  assert.equal(banner.speaking, false);
+  step(251 + 211);
+  banner.update(s, stage.layout, STEP);
+  assert.equal(posterLines(banner.view.children)[0]?.text, 'MADNESS ×9');
+  assert.equal(banner.speaking, true);
+});
 
 void test('a live Boot of Justice samples the lit attacker once and keeps its kidney gag past the last hit', async (t) => {
-  const { stage, part, step, context } = await live(t);
+  const { stage, part, step, context } = await liveCommand(t, at);
   step(200, boot);
   assert.equal(
     stage.screen.getChildIndex(part('Power moves')),
@@ -98,7 +102,7 @@ void test('a live Boot of Justice samples the lit attacker once and keeps its ki
 });
 
 void test('live commands never borrow a surviving boss or set off the waiting laser or a delayed recording on death', async (t) => {
-  const { s, part, step, context } = await live(t);
+  const { s, part, step, context } = await liveCommand(t, at);
   s.meter.special = {
     id: 'orbital',
     footwork: first,
@@ -123,7 +127,7 @@ void test('live commands never borrow a surviving boss or set off the waiting la
 });
 
 void test('an ordinary SPECIAL supersedes a live performance before its next strike', async (t) => {
-  const { step, context, part, show, stage } = await live(t);
+  const { step, context, part, show, stage } = await liveCommand(t, at);
   step(500, boot);
   step(506, { type: 'special', stage: 'ready', id: 'copter' });
   assert.equal(part('Power moves').visible, true);
@@ -135,7 +139,7 @@ void test('an ordinary SPECIAL supersedes a live performance before its next str
 });
 
 void test('a command crossing the Yolk Belt flip catches an inverted attacker at full height and carries the body up with the set', async (t) => {
-  const { stage, part, step } = await live(t);
+  const { stage, part, step } = await liveCommand(t, at);
   stage.frame(0, 0);
   step(0, boot);
   stage.layout.roof = 108;
@@ -155,7 +159,7 @@ void test('a command crossing the Yolk Belt flip catches an inverted attacker at
 });
 
 void test('a victim already under the boot stays attached as a notched ceiling widens the camera and the phone turns', async (t) => {
-  const { stage, part, step } = await live(t);
+  const { stage, part, step } = await liveCommand(t, at);
   const { s } = bossBout(28);
   const gravity = new BeltGravity('full');
   const narrow = knockoutScreen(568, 320);
@@ -182,7 +186,7 @@ void test('a victim already under the boot stays attached as a notched ceiling w
 });
 
 void test('a winning boot peels to its own side during the portrait press while the floor stays planted', async (t) => {
-  const { stage, s, part, step } = await live(t);
+  const { stage, s, part, step } = await liveCommand(t, at);
   for (const side of [-1, 1] as const) {
     s.phase = 'boss';
     step(200, { ...boot, footwork: { ...first, side } });
@@ -210,7 +214,7 @@ void test('a winning boot peels to its own side during the portrait press while 
 });
 
 void test('a confirmed command kill borrows the factory planet or lamb and keeps the visiting Baron on the following bill', async (t) => {
-  const { s, step, part, show, art } = await live(t);
+  const { s, step, part, show, art } = await liveCommand(t, at);
   for (const stop of [25, 26]) {
     s.stop = stop;
     s.phase = 'boss';
@@ -237,7 +241,8 @@ void test('a confirmed command kill borrows the factory planet or lamb and keeps
 });
 
 void test('pausing for a click or a long break restores the boot impact only when the fight advances', async (t) => {
-  const { engine, audio, context, frames, part, step, s, show } = await live(t);
+  const { engine, audio, context, frames, part, step, s, show } =
+    await liveCommand(t, at);
   await audio.load([BUTTON_POP]);
   const clincher = engine.sounds.buffer('fury-clincher');
   const blood = engine.sounds.buffer('blood-bag');
@@ -282,7 +287,10 @@ void test('pausing for a click or a long break restores the boot impact only whe
 });
 
 void test('a pause and cancellation on the tick before a queued hit keep it once and leave the final bell clear', async (t) => {
-  const { engine, context, frames, part, step, s, audio } = await live(t);
+  const { engine, context, frames, part, step, s, audio } = await liveCommand(
+    t,
+    at,
+  );
   s.phase = 'boss';
   step(100, boot);
   frames.ms += 178 * STEP * 1000;
@@ -316,7 +324,7 @@ void test('a pause and cancellation on the tick before a queued hit keep it once
 });
 
 void test('a display stall spanning the boot hit rebooks only the pending exit after a play-on rebase', async (t) => {
-  const { engine, context, frames, step } = await live(t);
+  const { engine, context, frames, step } = await liveCommand(t, at);
   step(100, boot);
   frames.ms += 150 * STEP * 1000;
   step(250);
@@ -336,7 +344,7 @@ void test('a display stall spanning the boot hit rebooks only the pending exit a
 });
 
 void test('an interrupted performance leaves no queued exit behind after death, supersession or skip', async (t) => {
-  const { engine, context, step, show, s } = await live(t);
+  const { engine, context, step, show, s } = await liveCommand(t, at);
   step(100, boot);
   engine.stop();
   step(101, { type: 'special', stage: 'fire', id: 'copter' });

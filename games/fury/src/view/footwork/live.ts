@@ -129,6 +129,11 @@ export class LiveFootwork {
     if (!this.show.draw(age, width, play, press)) this.stop();
   }
 
+  /** True through the last visual beat, even for releases longer than the guard. */
+  get onStage() {
+    return !!this.move;
+  }
+
   /** Give borrowed faces back before the next set releases them. */
   stop() {
     if (!this.move) return;

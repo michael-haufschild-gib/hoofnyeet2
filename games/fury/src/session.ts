@@ -101,6 +101,7 @@ export class FurySession {
     this.show.gore.prepare(kit.physics);
     this.specials = new SpecialShow(this.stage, kit.art);
     this.footwork = new LiveFootwork(this.stage, kit.art, kit.audio);
+    this.show.banner.performance = this.footwork;
     this.stampede = new Stampede(this.show);
     this.wakes = new DriveWakes(this.stage.world, kit.art);
     voiceAmbience(this.show);

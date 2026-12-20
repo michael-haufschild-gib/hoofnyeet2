@@ -247,3 +247,18 @@ void test('a boss is only kicked once its lunge brings it close, never from its 
     'the boss went down',
   );
 });
+
+void test('a late death before landing POWER recommends a short opener still available on Again', () => {
+  const s = createFury({ seed: 3 });
+  s.stop = 30;
+  s.tally.whiffs = 18;
+  assert.match(coronersNote(s), /Open with POWER #01 or #02/);
+  s.checkpoint.resting = [{ code: 'LLRR.LL', ticks: 311 }];
+  assert.match(coronersNote(s), /#02. YEET YEET POWER SPECIAL/);
+  s.checkpoint.resting = [{ code: 'LLRR.RR', ticks: 1120 }];
+  assert.match(coronersNote(s), /#01. HOOF HOOF POWER SPECIAL/);
+  s.checkpoint.resting.push({ code: 'LLRR.LL', ticks: 45 });
+  assert.match(coronersNote(s), /Both quick POWERS/);
+  s.meter.scored = ['LLRR.LL'];
+  assert.match(coronersNote(s), /thin air 18 times/);
+});

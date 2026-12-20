@@ -129,8 +129,24 @@ export function pauseTip(n: number) {
   return TIPS[Math.abs(Math.floor(n)) % TIPS.length] ?? '';
 }
 
+function opener(s: FuryState) {
+  if (s.stop < 30 || s.meter.scored?.length) return;
+  const bench = s.checkpoint.resting;
+  const hoof = !bench?.some((m) => m.code === 'LLRR.LL');
+  const yeet = !bench?.some((m) => m.code === 'LLRR.RR');
+  if (hoof && yeet)
+    return 'Open with POWER #01 or #02. Save the long bastards for cover.';
+  if (hoof)
+    return 'Open with #01. HOOF HOOF POWER SPECIAL. Timing in Pause → Moves.';
+  if (yeet)
+    return 'Open with #02. YEET YEET POWER SPECIAL. Timing in Pause → Moves.';
+  return 'Both quick POWERS need a nap. Pause → Moves shows who’s up.';
+}
+
 /** What the coroner would like whoever tries the level again to know. */
 export function coronersNote(s: FuryState) {
+  const start = opener(s);
+  if (start) return start;
   const from = s.checkpoint.tally;
   const whiffs = s.tally.whiffs - from.whiffs;
   const kicks = s.tally.hits - from.hits;

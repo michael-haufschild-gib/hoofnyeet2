@@ -106,7 +106,10 @@ void test('the paused book opens after the last paid act, skipping repeats and r
   const before = structuredClone(s);
   const guide = coverGuide(s) ?? assert.fail('Missing crowd tip');
   assert.equal(guide.at, 2);
-  assert.equal(guide.tip, 'Fresh #03 in Moves. Repeats give less cover.');
+  assert.equal(
+    guide.tip,
+    'Fan eats half a heavy hit. Try Fresh #03 within 3 moves.',
+  );
   assert.deepEqual(
     guide.rows.slice(0, 3).map((row) => row.label),
     ['Ready · usual cover', 'Rest 6s in battle', 'Fresh · +1.4s cover'],
@@ -155,4 +158,32 @@ void test('a late paused prediction agrees with the actual guard after a two-thu
   assert.equal(view?.at, 1);
   assert.equal(view?.rows[0]?.kind, 'rest');
   assert.equal(view?.rows[1]?.label, 'Fresh · +2s cover');
+});
+
+void test('a new crowd counts the next paid POWER for its fan and retires the tip once the horse is hurt', () => {
+  const s = chargedWave();
+  s.stop = 99;
+  const code = 'LLRR.LL';
+  s.tally.recent = [code];
+  const base = 'Fresh #02 in Moves. Repeats give less cover.';
+  assert.equal(coverGuide(s)?.tip, base);
+  s.stop = 100;
+  assert.equal(
+    coverGuide(s)?.tip,
+    'Fan eats half a heavy hit. Try Fresh #02 within 3 moves.',
+  );
+  s.tally.recent.push(code, code);
+  assert.equal(
+    coverGuide(s)?.tip,
+    'Fan eats half a heavy hit. Try Fresh #02 next.',
+  );
+  s.tally.recent.push(code);
+  assert.equal(
+    coverGuide(s)?.tip,
+    'Fresh #02 in Moves earns a fan to halve a heavy hit.',
+  );
+  s.pony.hearts = 2;
+  assert.equal(coverGuide(s)?.tip, base);
+  s.pony.maxHearts = 2;
+  assert.equal(coverGuide(s)?.tip, base);
 });

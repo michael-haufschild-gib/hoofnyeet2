@@ -1,5 +1,5 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
-import { crowdSpan } from '../../sim/types/footwork';
+import { crowdSpan, FAN_STOP, fanMail } from '../../sim/types/footwork';
 import { bonusCoverTicks } from '../../sim/combat/special';
 import { FOOTWORK, type FootCode } from '../../sim/footwork';
 import { STEP } from '../../sim/tuning';
@@ -30,6 +30,22 @@ function notice(
     : { kind: 'fresh', label: 'Fresh · ' + cover };
 }
 
+function coverTip(s: Paused, next: number) {
+  if (next < 0) return 'Rotate POWER moves for longer cover.';
+  const number = '#' + String(next + 1).padStart(2, '0');
+  const fresh = 'Fresh ' + number;
+  if (
+    s.stop < FAN_STOP ||
+    s.pony.hearts <= 2 ||
+    s.pony.hearts < s.pony.maxHearts
+  )
+    return fresh + ' in Moves. Repeats give less cover.';
+  const turns = fanMail(s);
+  if (!turns) return fresh + ' in Moves earns a fan to halve a heavy hit.';
+  const when = turns === 1 ? ' next.' : ' within ' + turns + ' moves.';
+  return 'Fan eats half a heavy hit. Try ' + fresh + when;
+}
+
 /** Keep the printed order. A return to the paused page can use the same numbers as Practice. */
 export function coverGuide(s: Paused) {
   const span = crowdSpan(s.stop);
@@ -39,12 +55,7 @@ export function coverGuide(s: Paused) {
   const rows = FOOTWORK.map(({ code }) => notice(s, code, recent));
   let next = rows.findIndex((row, i) => i > last && row.kind === 'fresh');
   if (next < 0) next = rows.findIndex((row) => row.kind === 'fresh');
-  const tip =
-    next < 0
-      ? 'Rotate POWER moves for longer cover.'
-      : 'Fresh #' +
-        String(next + 1).padStart(2, '0') +
-        ' in Moves. Repeats give less cover.';
+  const tip = coverTip(s, next);
   if (next < 0) next = rows.findIndex((row) => row.kind === 'ready');
   return { rows, at: Math.max(0, next), tip };
 }

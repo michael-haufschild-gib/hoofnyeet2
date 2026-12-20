@@ -288,6 +288,7 @@ test('late pause opens the next fresh move and preserves selected focus, rehears
 }) => {
   const run = createFury({ seed: 11 }).checkpoint;
   run.stop = 103;
+  run.perks.push('udder');
   run.tally.recent = FOOTWORK.slice(0, 26).map(({ code }) => code);
   run.resting = [{ code: 'LRLLX.LL', ticks: 610 }];
   await prepare(context, { boot: { hold: true } });
@@ -299,9 +300,13 @@ test('late pause opens the next fresh move and preserves selected focus, rehears
   await page.getByRole('button', { name: 'Pause' }).click();
   const before = await furyState(page);
   const save = await storedFury(page);
-  await expect(
-    page.getByText('Fresh #27 in Moves. Repeats give less cover.'),
-  ).toBeVisible();
+  const tip = page.getByText(
+    'Fan eats half a heavy hit. Try Fresh #27 within 3 moves.',
+  );
+  for (const size of thumbViewports) {
+    await page.setViewportSize(size);
+    await expect(tip).toBeInViewport({ ratio: 1 });
+  }
   const entry = page.getByRole('button', { name: 'Moves', exact: true });
   await entry.click();
   const book = page.getByRole('dialog', { name: 'Moves' });

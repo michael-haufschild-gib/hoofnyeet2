@@ -8,7 +8,6 @@ import { defaultFurySave } from '../../../src/save/save';
 import { FOOTWORK } from '../../../src/sim/footwork';
 import { TITLE_TRACK, trackBeat } from '../../../src/sim/chart/music';
 import {
-  continueFifth,
   continueSaved,
   expect,
   furyState,
@@ -64,7 +63,11 @@ async function twoThumbs(floor: Locator) {
 }
 
 async function titleBook(page: Page) {
-  await prepare(page.context(), { boot: { hold: true } });
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 196 };
+  await prepare(page.context(), {
+    save: { run, tutorialDone: true },
+    boot: { hold: true },
+  });
   await page.goto('/');
   const entry = page.getByRole('button', { name: 'Moves', exact: true });
   await expect(entry).toBeVisible();
@@ -137,8 +140,13 @@ test('the title book groups all fifty payoffs without mounting the ring, then of
 test('a paused rehearsal borrows the single canvas, takes mouse and keyboard downs and returns without downloads or gameplay actions', async ({
   page,
 }) => {
-  await continueFifth(page);
-  await seekTick(page, 24);
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 19 };
+  await prepare(page.context(), { boot: { hold: true, seed: 11 } });
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    24,
+  );
   await page.getByRole('button', { name: 'Pause' }).click();
   const entry = page.getByRole('button', { name: 'Moves', exact: true });
   await expect(entry).toBeVisible();
@@ -287,7 +295,7 @@ test('late pause opens the next fresh move and preserves selected focus, rehears
   context,
 }) => {
   const run = createFury({ seed: 11 }).checkpoint;
-  run.stop = 103;
+  run.stop = 196;
   run.perks.push('udder');
   run.tally.recent = FOOTWORK.slice(0, 26).map(({ code }) => code);
   run.resting = [{ code: 'LRLLX.LL', ticks: 610 }];

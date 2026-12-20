@@ -359,6 +359,15 @@ export function storedFury(page: Page) {
   return page.evaluate((key) => localStorage.getItem(key), FURY_SAVE.key);
 }
 
+/** A saved two-move tour so keyboard and controller drills exercise real title access. */
+export async function prepareDoubles(context: BrowserContext) {
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 23 };
+  await prepare(context, {
+    save: { run, tutorialDone: true },
+    boot: { hold: true, seed: run.seed },
+  });
+}
+
 /** Resume the fifth level held at its first controllable frame. */
 export async function continueFifth(page: Page) {
   await prepare(page.context(), {

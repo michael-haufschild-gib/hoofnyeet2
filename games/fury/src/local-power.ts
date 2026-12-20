@@ -153,12 +153,20 @@ function replaceKeys(map: Readonly<Record<string, LocalAction>> | undefined) {
   return result;
 }
 
+function replaceZones(zones: ActionMap<LocalAction>['zones']) {
+  return zones?.map<ActionZone<LocalAction>>((z) =>
+    z.action === 'P' ? { ...z, action: PRESS } : z,
+  );
+}
+
 function controls(
   base: ActionMap<LocalAction>,
   power: PowerSwitch,
 ): ActionMap<LocalAction> {
   return {
     ...base,
+    enabled: (action) =>
+      base.enabled?.(action === PRESS ? 'P' : action) ?? true,
     // The host inventories possible actions at boot, then binds the current map on Resume.
     chords: {
       ...FURY_CHORDS,
@@ -177,10 +185,7 @@ function controls(
       return power.mode.get() === 'on' ? replaceKeys(base.pad) : base.pad;
     },
     get zones() {
-      if (power.mode.get() !== 'on') return base.zones;
-      return base.zones?.map<ActionZone<LocalAction>>((z) =>
-        z.action === 'P' ? { ...z, action: PRESS } : z,
-      );
+      return power.mode.get() === 'on' ? replaceZones(base.zones) : base.zones;
     },
   };
 }

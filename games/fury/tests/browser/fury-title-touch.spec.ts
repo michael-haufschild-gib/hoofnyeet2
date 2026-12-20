@@ -142,11 +142,8 @@ test('touch New run mirrors the live pad rows through a turn and leaves the warn
     });
     expect(rows).toEqual(
       portrait
-        ? [
-            ['HOOF', 'YEET'],
-            ['POWER', 'SPECIAL'],
-          ]
-        : [['HOOF', 'POWER', 'SPECIAL', 'YEET']],
+        ? [['HOOF', 'YEET'], ['SPECIAL']]
+        : [['HOOF', 'SPECIAL', 'YEET']],
     );
   }
   await guide.getByRole('button', { name: 'Back' }).tap();

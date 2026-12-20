@@ -1,4 +1,5 @@
 import { STEP } from '../sim/tuning';
+import { powerAvailable } from '../sim/types/footwork';
 import type { FuryState, Side } from '../sim/types/types';
 import {
   ease,
@@ -58,9 +59,10 @@ export function particleInSight(
 export function fitLayout(
   view: ViewportInfo,
   device: DeviceClass = 'mobile',
+  power = true,
 ): Layout {
   const { width, height } = view;
-  const controls = furyControls(view, device);
+  const controls = furyControls(view, device, power);
   const { play, portrait } = controls;
   const zoom = fightZoom(width, portrait, play);
   const ground = Math.round(
@@ -111,6 +113,7 @@ export type StageHost = Pick<
  */
 export class FuryStage {
   private readonly device: DeviceClass;
+  private viewport: ViewportInfo;
   private readonly detach: () => void;
   /** The detonation tears through the set, leaving the actors in front of the hole. */
   readonly scene = new Container({ label: 'paper set' });
@@ -154,7 +157,9 @@ export class FuryStage {
     view: ViewportInfo,
     art: FuryArt,
     device: DeviceClass = 'mobile',
+    stop?: number,
   ) {
+    this.viewport = view;
     this.device = device;
     // The stage survives a canvas replacement. The screen rectangle belongs to the renderer.
     const attach = () => {
@@ -170,7 +175,11 @@ export class FuryStage {
     this.paper = host.scope('level').own(new TornSky());
     this.fight.addChild(this.paper.view, this.world, this.shade);
     if (art.ready(SHOE_SHEET)) this.mountShoe(art);
-    this.layout = fitLayout(view, this.device);
+    this.layout = fitLayout(
+      view,
+      this.device,
+      stop === undefined || powerAvailable(stop),
+    );
     this.place();
     host.stage.addChild(this.scene, this.fight, this.screen);
     this.detach = host.on('recreated', attach);
@@ -192,8 +201,19 @@ export class FuryStage {
 
   /** Keeps the painted buttons in sync with hit testing after rotation and inset changes. */
   resize(view: ViewportInfo) {
-    this.layout = fitLayout(view, this.device);
+    this.viewport = view;
+    this.layout = fitLayout(view, this.device, this.layout.pads.P.w > 0);
     this.place();
+  }
+
+  /** Demolition joins the four slots into two pedals even on the first wreck. */
+  controls(s: FuryState) {
+    const power = s.phase === 'demolition' || powerAvailable(s.stop);
+    if (power !== Boolean(this.layout.pads.P.w)) {
+      const { pads } = furyControls(this.viewport, this.device, power);
+      this.layout = { ...this.layout, pads };
+    }
+    return this.layout;
   }
 
   private place() {

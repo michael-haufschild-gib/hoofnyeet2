@@ -100,6 +100,12 @@
   box-shadow: 0 4px 0 var(--ink);
 }
 
+@media (aspect-ratio >= 20/23) {
+  .fury-bindings[data-pads='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .fury-bindings li {
   --pad: #ffbe1e;
   --wheel: #ffbd00;
@@ -272,6 +278,10 @@
 @media (aspect-ratio < 20/23) {
   .fury-bindings {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .fury-bindings[data-pads='3'] [data-move='SPECIAL'] {
+    grid-column: 1 / -1;
   }
 
   .fury-bindings [data-move='YEET'] {

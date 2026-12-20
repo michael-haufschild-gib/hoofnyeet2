@@ -4,6 +4,7 @@ import { specialReady } from '../../../src/sim/combat/charge';
 import { createFury } from '../../../src/sim/sim';
 import {
   prepare,
+  prepareDoubles,
   continueSaved,
   furyState,
   runPlaying,
@@ -36,7 +37,7 @@ test('the desktop guide previews a swap, cancels capture, saves two keys and rel
   page,
   context,
 }) => {
-  await prepare(context, { boot: { hold: true, seed: 11 } });
+  await prepareDoubles(context);
   await page.goto('/');
   const sheet = await editor(page);
   const progress = await storedFury(page);
@@ -113,6 +114,7 @@ test('a held SPECIAL can be rebound on Pause and released after Resume without s
 }) => {
   const seed = 11;
   const run = createFury({ seed }).checkpoint;
+  run.stop = 19;
   run.tries = 1;
   run.tally.hits = 20;
   run.tally.drawnSpecial = 'copter';

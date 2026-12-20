@@ -175,20 +175,17 @@ export class WebInput implements PlatformInput {
     id: string | number,
     action: Json,
     ms: number,
-    source: Map<Json, number>,
-    other: Map<Json, number>,
+    source?: Map<Json, number>,
+    other?: Map<Json, number>,
   ) {
-    if (this.screen && this.bound.pad.length > 0) {
+    if (this.bound.enabled?.(action) === false) return;
+    if (source && other && this.screen && this.bound.pad.length > 0) {
       if (other.get(action) === ms) {
         other.delete(action);
         return;
       }
       source.set(action, ms);
     }
-    this.down(id, action, ms);
-  }
-
-  private down(id: string | number, action: Json, ms: number) {
     this.actions.emit(
       this.chords ? this.chords.press(id, action, ms) : action,
       ms,
@@ -278,7 +275,7 @@ export class WebInput implements PlatformInput {
     const mouse = event.pointerType === 'mouse';
     if (captured) this.pointers.set(id, mouse ? event.buttons : 0);
     const source = mouse ? -1 - event.button : id;
-    this.down(source, action, event.timeStamp);
+    this.pressOnce(source, action, event.timeStamp);
     if (!captured) this.lift(source, event.timeStamp, true);
   }
 

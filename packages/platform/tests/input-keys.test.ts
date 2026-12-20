@@ -166,3 +166,18 @@ void test('ArrowUp held while no game is bound cannot spend a special at the nex
   input.keyDown(keyDown('ArrowUp', { timeStamp: 3 }).event);
   assert.deepEqual(seen, ['"S" at 3']);
 });
+
+void test('Escape closes an open native dialog without pausing the game beneath it', () => {
+  const { input, seen } = boundInput();
+  const target = Object.assign(new EventTarget(), {
+    closest: (selector: string) =>
+      selector === 'dialog[open]' ? new EventTarget() : null,
+  });
+  const exit = keyDown('Escape', { target });
+  input.keyDown(exit.event);
+  assert.equal(exit.state.prevented, false);
+  assert.deepEqual(seen, []);
+  input.keyUp('Escape');
+  input.keyDown(keyDown('Escape', { target: elementLike('button') }).event);
+  assert.deepEqual(seen, ['pause']);
+});

@@ -25,6 +25,7 @@ type Stroke = Pick<
 export function captureKey(
   edit: Extract<KeyEdit, { mode: 'capture' }>,
   event: Stroke,
+  power = true,
 ): KeyEdit | null {
   if (
     event.repeat ||
@@ -51,7 +52,10 @@ export function captureKey(
       keys: change.keys,
       message: action + ' now uses ' + cap.label + '.',
     };
-  const owner = MOVE_CALLS[change.occupied.pad].name;
+  const owner =
+    !power && change.occupied.pad === 'P'
+      ? 'reserved'
+      : MOVE_CALLS[change.occupied.pad].name;
   const old = keys[slot.pad][slot.index]?.label;
   return {
     mode: 'swap',

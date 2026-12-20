@@ -279,3 +279,44 @@ void test('two held controller buttons send one ordered pair and lift before the
   assert.equal(actions.length, 6);
   assert.equal(Array.isArray(actions[5]) && actions[5][0], 'drop');
 });
+
+void test('a disabled trigger held through unlock cannot steal the next face button or its release', (t) => {
+  const { input, frame, actions } = wiredPad(t, device(0, 0));
+  let unlocked = false;
+  input.bind({
+    pad: { 0: 'face', 6: 'trigger' },
+    enabled: (key) => key !== 'trigger' || unlocked,
+    chords: {
+      gapMs: 66,
+      pairs: [['trigger', 'face', 'pair']],
+      release: [['face', 'up']],
+      cancel: 'drop',
+    },
+  });
+  input.onPad(() => false);
+  frame(10, device(0, 10, [6]));
+  unlocked = true;
+  frame(20, device(0, 20, [0, 6]));
+  frame(30, device(0, 30));
+  frame(40, device(0, 40, [6]));
+  frame(50, device(0, 50, [6, 0]));
+  assert.deepEqual(actions, [
+    ['face', 20],
+    ['up', 30],
+    ['trigger', 40],
+    ['pair', 50],
+  ]);
+});
+
+void test('a disabled key cannot consume a newly unlocked controller down at the same timestamp', (t) => {
+  const { input, frame, page, actions } = wiredPad(t, device(0, 0));
+  let open = false;
+  input.bind({ ...LEGS, enabled: () => open });
+  input.onPad(() => false);
+  page.dispatchEvent(
+    withFields(new Event('keydown'), { code: 'KeyF', timeStamp: 10 }),
+  );
+  open = true;
+  frame(16, device(0, 10, [4]));
+  assert.deepEqual(actions, [['L', 10]]);
+});

@@ -33,15 +33,12 @@ test('a fresh desktop game teaches every move before play and consumes no presse
   await expect(play).toBeFocused();
   await expect(guide.getByRole('heading', { level: 3 })).toHaveText([
     'HOOF',
-    'POWER',
     'SPECIAL',
     'YEET',
   ]);
   await expect(guide.locator('kbd')).toHaveText([
     '←',
     'A',
-    '↓',
-    'E',
     '↑',
     'W',
     '→',
@@ -50,7 +47,6 @@ test('a fresh desktop game teaches every move before play and consumes no presse
   ]);
   await expect(guide.getByRole('listitem')).toHaveText([
     /Left click/,
-    /Click blue/,
     /Wheel click/,
     /Right click/,
   ]);
@@ -117,7 +113,7 @@ test('desktop help opens without navigating or starting a run and pause help lea
   expect(await applied(page)).toEqual(['cancel']);
 });
 
-test('the desktop guide keeps all four controls and Play reachable in short and narrow windows', async ({
+test('the desktop guide keeps all three starting controls and Play reachable in short and narrow windows', async ({
   page,
   context,
 }) => {
@@ -134,7 +130,9 @@ test('the desktop guide keeps all four controls and Play reachable in short and 
   ]) {
     await page.setViewportSize(viewport);
     await expect(play).toBeInViewport({ ratio: 1 });
-    await expect(guide.getByText('Click blue')).toBeInViewport({ ratio: 1 });
+    await expect(guide.getByText('Left click')).toBeInViewport({ ratio: 1 });
+    await expect(guide.getByText('Right click')).toBeInViewport({ ratio: 1 });
+    await expect(guide).not.toContainText('POWER');
     await expect(guide.getByText('Wheel click')).toBeInViewport({ ratio: 1 });
     await expect(guide.locator('.fury-charge-tip')).toBeInViewport({
       ratio: 1,

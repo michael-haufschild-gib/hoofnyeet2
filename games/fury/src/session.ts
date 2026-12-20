@@ -87,7 +87,7 @@ export class FurySession {
     },
     s: FuryState,
   ) {
-    this.stage = new FuryStage(host, size, kit.art, kit.device);
+    this.stage = new FuryStage(host, size, kit.art, kit.device, s.stop);
     // Retry or Quit must also remove a stage that never reached the presenter.
     const cancelCleanup = host
       .scope('level')
@@ -200,12 +200,11 @@ export class FurySession {
     const show = this.show;
     this.footwork.stop();
     this.loads.enter();
-    const { route, stop } = s;
-    const venue = venueAt(route, stop);
+    const venue = venueAt(s.route, s.stop);
     this.stage.scenery.show(venue, instant);
     this.harvest?.dispose();
     this.harvest = null;
-    show.arena.setRealm(realmAt(route, stop).id, venue.level);
+    show.arena.setRealm(realmAt(s.route, s.stop).id, venue.level);
     this.ward?.dispose();
     this.ward =
       venue.level === 16 ? new FeverWard(show.art, show.arena.sign) : null;
@@ -303,7 +302,8 @@ export class FurySession {
    * every display frame, not only on those that step.
    */
   update(s: FuryState, renderTime: number, dt: number, taps: readonly Json[]) {
-    const { layout, show } = this;
+    const layout = this.stage.controls(s);
+    const show = this.show;
     if (this.demolition) return this.demolition.draw(s, layout, dt, taps);
     show.ink.rehang(layout);
     ambience(show, s);

@@ -27,6 +27,7 @@ interface GuideProps {
 }
 
 interface BookProps extends GuideProps {
+  earned: number;
   host: Host;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
@@ -47,28 +48,35 @@ function Cover({ cover, at }: GuideProps & { at: number }) {
   ) : null;
 }
 
+function printRange(index: number, earned: number) {
+  const last = Math.min(index + FOOT_ENDS.length, earned) - 1;
+  return last > index
+    ? numberAt(index) + '–' + numberAt(last)
+    : numberAt(index);
+}
+
 function Contents({
   cover,
+  earned,
   at,
   select,
 }: GuideProps & {
   at: number;
+  earned: number;
   select: (move: number) => void;
 }) {
   const current = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => current.current?.focus(), []);
   return (
     <ol className="fury-move-index" aria-label="All moves">
-      {FOOTWORK.map((figure, index) => {
+      {FOOTWORK.slice(0, earned).map((figure, index) => {
         const { name, payoff } = FOOTWORK_BILL[figure.code];
         return (
           <li key={figure.code}>
             {index % FOOT_ENDS.length === 0 && (
               <h3>
                 {FOOTWORK_FAMILIES[figure.opening]}
-                <span>
-                  {numberAt(index)}–{numberAt(index + FOOT_ENDS.length - 1)}
-                </span>
+                <span>{printRange(index, earned)}</span>
               </h3>
             )}
             <MenuButton
@@ -96,16 +104,18 @@ function Headline({
 }: GuideProps & {
   at: number;
   figure: FootFigure;
-  change: (by: number) => void;
+  change: ((by: number) => void) | undefined;
 }) {
   const { name, payoff } = FOOTWORK_BILL[figure.code];
   const { tier } = commandShow(figure.code);
   const targets = moveTargets(figure);
   return (
     <div className="fury-move-heading">
-      <MenuButton aria-label="Previous move" onClick={() => change(-1)}>
-        ‹
-      </MenuButton>
+      {change && (
+        <MenuButton aria-label="Previous move" onClick={() => change(-1)}>
+          ‹
+        </MenuButton>
+      )}
       <div>
         <h3>{name}</h3>
         <p>{payoff}</p>
@@ -119,9 +129,11 @@ function Headline({
           <Cover cover={cover} at={at} />
         </small>
       </div>
-      <MenuButton aria-label="Next move" onClick={() => change(1)}>
-        ›
-      </MenuButton>
+      {change && (
+        <MenuButton aria-label="Next move" onClick={() => change(1)}>
+          ›
+        </MenuButton>
+      )}
     </div>
   );
 }
@@ -165,6 +177,7 @@ function Timing({ beat }: { beat: number }) {
 }
 
 interface CardProps extends GuideProps {
+  earned: number;
   host: Host;
   lesson: MoveLesson;
   at: number;
@@ -173,8 +186,45 @@ interface CardProps extends GuideProps {
   select: (to: number) => void;
 }
 
+function BookHeading({
+  back,
+  browse,
+  browseAll,
+  at,
+  earned,
+}: {
+  back: () => void;
+  browse: boolean;
+  browseAll: () => void;
+  at: number;
+  earned: number;
+}) {
+  return (
+    <header>
+      <MenuButton className="fury-back" onClick={back}>
+        Back
+      </MenuButton>
+      <h2>
+        Moves{' '}
+        <small>
+          {numberAt(at)}/{earned}
+        </small>
+      </h2>
+      {browse ? (
+        <small>
+          {earned === FOOTWORK.length ? '10 families' : earned + ' learned'}
+        </small>
+      ) : earned > 1 ? (
+        <MenuButton onClick={browseAll}>All {earned}</MenuButton>
+      ) : (
+        <small>First move</small>
+      )}
+    </header>
+  );
+}
+
 function BookCard(props: CardProps) {
-  const { host, cover, lesson, at, onBack, practise, select } = props;
+  const { host, cover, lesson, at, onBack, practise, select, earned } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const play = useRef<HTMLButtonElement>(null);
   const [browse, open] = useState(false);
@@ -190,7 +240,7 @@ function BookCard(props: CardProps) {
   }, [browse]);
   const choose = (index: number) => {
     trial.reset();
-    select((index + FOOTWORK.length) % FOOTWORK.length);
+    select((index + earned) % earned);
     open(false);
   };
   const browseAll = () => {
@@ -209,31 +259,22 @@ function BookCard(props: CardProps) {
       }}
     >
       <div className={browse ? 'fury-move-list' : 'fury-move-page'}>
-        <header>
-          <MenuButton className="fury-back" onClick={back}>
-            Back
-          </MenuButton>
-          <h2>
-            Moves{' '}
-            <small>
-              {numberAt(at)}/{FOOTWORK.length}
-            </small>
-          </h2>
-          {browse ? (
-            <small>10 families</small>
-          ) : (
-            <MenuButton onClick={browseAll}>All {FOOTWORK.length}</MenuButton>
-          )}
-        </header>
+        <BookHeading
+          back={back}
+          browse={browse}
+          browseAll={browseAll}
+          at={at}
+          earned={earned}
+        />
         {browse ? (
-          <Contents cover={cover} at={at} select={choose} />
+          <Contents earned={earned} cover={cover} at={at} select={choose} />
         ) : (
           <>
             <Headline
               cover={cover}
               at={at}
               figure={lesson.figure}
-              change={(by) => choose(at + by)}
+              change={earned > 1 ? (by) => choose(at + by) : undefined}
             />
             <Timing beat={lesson.beat} />
             <CountStrip
@@ -261,6 +302,7 @@ function BookCard(props: CardProps) {
 /** The book and the ring keep one chosen routine, with no campaign progress to spend or bank. */
 export function FuryMoves({
   host,
+  earned,
   art,
   audio,
   onBack,
@@ -272,11 +314,11 @@ export function FuryMoves({
   const [pictures] = useState(() => (art ? undefined : new PracticePictures()));
   useLayoutEffect(() => pictures?.watch(host), [pictures, host]);
   const [slow, setSlow] = useState(false);
-  const figure = FOOTWORK[at];
+  const figure = at < earned ? FOOTWORK[at] : undefined;
   if (!figure) throw new Error('Move missing from the book');
   const lesson = {
     figure,
-    guide: practiceStep(figure),
+    guide: practiceStep(figure, earned),
     beat: slow ? beat * 2 : beat,
     slow,
     changeSpeed: () => setSlow(!slow),
@@ -295,6 +337,7 @@ export function FuryMoves({
     );
   return (
     <BookCard
+      earned={earned}
       cover={cover}
       host={host}
       at={at}

@@ -66,9 +66,10 @@ export function isControl(target: EventTarget | null): boolean {
 
 /**
  * True when the focused `target` takes the key `code` itself: a field
- * takes every key, a control its Enter and Space.
+ * takes every key, a control its Enter and Space, an open dialog its Escape.
  */
 export function ownsKey(target: EventTarget | null, code: string): boolean {
   if (within(target, EDITABLE)) return true;
+  if (code === 'Escape' && within(target, 'dialog[open]')) return true;
   return ACTIVATION_KEYS.has(code) && within(target, CONTROLS);
 }

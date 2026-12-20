@@ -41,12 +41,16 @@ function half(side: 0 | 1) {
   };
 }
 
-function pad(action: FuryButton, device: DeviceClass): ActionZone<FuryAction> {
+function pad(
+  action: FuryButton,
+  device: DeviceClass,
+  power: () => boolean,
+): ActionZone<FuryAction> {
   return {
     action: action === 'S' ? 'sDown' : action,
     mousePrimary: true,
     rect(view) {
-      const { x, y, w, h } = furyControls(view, device).pads[action];
+      const { x, y, w, h } = furyControls(view, device, power()).pads[action];
       return [x, y, w, h];
     },
   };
@@ -68,18 +72,22 @@ export function keyboardActions(layout: KeyLayout) {
  */
 export const FURY_INPUT: ActionMap<FuryAction> = {
   chords: FURY_CHORDS,
+  pause: ['Escape'],
   keys: keyboardActions(FACTORY_KEYS),
   pad: { 0: 'sDown', 4: 'L', 5: 'R', 6: 'P' },
   mouse: { 0: 'L', 1: 'sDown', 2: 'R' },
   zones: zones('mobile'),
 };
 
-function zones(device: DeviceClass): ActionZone<FuryAction>[] {
+function zones(
+  device: DeviceClass,
+  power = () => true,
+): ActionZone<FuryAction>[] {
   return [
-    pad('S', device),
-    pad('P', device),
-    pad('L', device),
-    pad('R', device),
+    pad('S', device, power),
+    pad('P', device, power),
+    pad('L', device, power),
+    pad('R', device, power),
     { action: 'L', rect: half(0) },
     { action: 'R', rect: half(1) },
   ];
@@ -93,6 +101,7 @@ export function furyRunInput(
   demolishing: () => boolean,
   device: DeviceClass = 'mobile',
   keyboard?: Signal<KeyLayout>,
+  power = () => true,
 ): ActionMap<FuryAction> {
   const boot = (action: 'L' | 'R'): ActionZone<FuryAction> => ({
     action,
@@ -109,7 +118,13 @@ export function furyRunInput(
     get keys() {
       return keyboard ? keyboardActions(keyboard.get()) : FURY_INPUT.keys;
     },
-    zones: [boot('L'), boot('R'), ...zones(device)],
+    enabled: (action) => action !== 'P' || power(),
+    // The wreck's two pedals cover the four-slot bank. A wide SPECIAL would bridge their gap.
+    zones: [
+      boot('L'),
+      boot('R'),
+      ...zones(device, () => demolishing() || power()),
+    ],
   };
 }
 

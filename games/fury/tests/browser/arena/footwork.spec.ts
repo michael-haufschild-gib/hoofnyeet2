@@ -15,7 +15,7 @@ import { applied, layoutOf, turnPhone } from '../fury-probes';
 const seed = 11;
 test.use({ hasTouch: true });
 
-async function bank(page: Page, stop = 0) {
+async function bank(page: Page, stop = 27) {
   const run = createFury({ seed }).checkpoint;
   run.tries = 1;
   run.stop = stop;
@@ -31,7 +31,7 @@ async function bank(page: Page, stop = 0) {
   return s.grid.beat / (2 * STEP);
 }
 
-test('a four-tap title rehearsal across slow level four still lands on the first sampled frame with gold saved', async ({
+test('a four-tap title rehearsal in level twenty still lands on the first sampled frame with gold saved', async ({
   page,
   context,
 }) => {
@@ -39,8 +39,8 @@ test('a four-tap title rehearsal across slow level four still lands on the first
     save: { tutorialDone: true },
     boot: { hold: true, seed },
   });
-  const half = await bank(page, 3);
-  expect(half).toBeGreaterThan(28);
+  const half = await bank(page, 19);
+  expect(Math.round(half)).toBe(20);
   for (const [tick, key] of [
     [154, 'a'],
     [174, 'a'],

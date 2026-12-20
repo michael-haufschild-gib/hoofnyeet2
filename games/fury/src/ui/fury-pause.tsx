@@ -4,6 +4,7 @@ import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Host } from '../../../../packages/host/src/index';
 import type { FuryKit } from '../game';
+import { powerCount } from '../sim/types/footwork';
 import { coverGuide } from './moves/cover';
 import { FuryMoves } from './moves/book';
 import { pauseTip } from '../content/quips';
@@ -117,9 +118,11 @@ type Guide = 'controls' | 'moves' | 'madness';
 
 function GuideButtons({
   count,
+  power,
   show,
 }: {
   count: number;
+  power: boolean;
   show: (guide: Guide, button: HTMLButtonElement) => void;
 }) {
   return (
@@ -132,14 +135,16 @@ function GuideButtons({
         <TitleGlyph name="controls" />
         Controls
       </MenuButton>
-      <MenuButton
-        className="fury-button fury-move-link"
-        aria-haspopup="dialog"
-        onClick={(event) => show('moves', event.currentTarget)}
-      >
-        <TitleGlyph name="next" />
-        Moves
-      </MenuButton>
+      {power && (
+        <MenuButton
+          className="fury-button fury-move-link"
+          aria-haspopup="dialog"
+          onClick={(event) => show('moves', event.currentTarget)}
+        >
+          <TitleGlyph name="next" />
+          Moves
+        </MenuButton>
+      )}
       {count > 0 && (
         <MenuButton
           className="fury-button fury-rules"
@@ -154,16 +159,7 @@ function GuideButtons({
   );
 }
 
-/** The break is safe to read in. Only Resume and the two exits leave the paused tick. */
-export function FuryPause({
-  state,
-  host,
-  kit,
-  onResume,
-  onRestart,
-  onQuit,
-}: PauseProps) {
-  const device = host.platform.deviceClass;
+function useGuide() {
   const [help, setHelp] = useState<Guide | 'gear' | null>(null);
   const back = () => setHelp(null);
   const resume = useRef<HTMLButtonElement>(null);
@@ -179,6 +175,44 @@ export function FuryPause({
     opener.current?.focus({ preventScroll: true });
     opener.current = null;
   }, [help]);
+  return { resume, help, setHelp, guide, back };
+}
+
+function PauseExits({
+  state,
+  onRestart,
+  onQuit,
+}: Pick<PauseProps, 'state' | 'onRestart' | 'onQuit'>) {
+  return (
+    <>
+      {' '}
+      {/* Travel has banked the next level, but the live checkpoint still points back. */}
+      {state.phase !== 'travel' && !retryWaiting(state) && (
+        <MenuButton className="fury-button" onClick={onRestart}>
+          <TitleGlyph name="restart" />
+          Start this level over
+        </MenuButton>
+      )}
+      <MenuButton className="fury-flee" onClick={onQuit}>
+        <TitleGlyph name="exit" />
+        Flee to the title
+      </MenuButton>
+    </>
+  );
+}
+
+/** The break is safe to read in. Only Resume and the two exits leave the paused tick. */
+export function FuryPause({
+  state,
+  host,
+  kit,
+  onResume,
+  onRestart,
+  onQuit,
+}: PauseProps) {
+  const device = host.platform.deviceClass;
+  const { resume, help, setHelp, guide, back } = useGuide();
+  const earned = powerCount(state.seed, state.stop);
   const cover = coverGuide(state);
   const items = [...new Set([...state.perks].reverse())];
   const sheet = usePromotionSheet(state.gadgets.some((g) => g.level > 1));
@@ -188,6 +222,12 @@ export function FuryPause({
       style={sheet}
       open
       aria-label="Paused"
+      onKeyDown={(event) => {
+        if (help === null && event.key === 'Escape' && !event.repeat) {
+          event.preventDefault();
+          onResume();
+        }
+      }}
       data-kiln-arrows=""
     >
       <div className="fury-timeout">
@@ -201,29 +241,26 @@ export function FuryPause({
             <TitleGlyph name="play" />
             Back to the violence
           </MenuButton>
-          <GuideButtons count={state.muts.length} show={guide} />
-          {LOCAL_POWER && <PowerToggle kit={kit} />}
+          <GuideButtons
+            power={earned > 0}
+            count={state.muts.length}
+            show={guide}
+          />
+          {LOCAL_POWER && earned > 0 && <PowerToggle kit={kit} />}
           <Pockets
             items={items}
             held={state.perks}
             open={() => setHelp('gear')}
           />
-          {/* Travel has banked the next level, but the live checkpoint still points back. */}
-          {state.phase !== 'travel' && !retryWaiting(state) && (
-            <MenuButton className="fury-button" onClick={onRestart}>
-              <TitleGlyph name="restart" />
-              Start this level over
-            </MenuButton>
-          )}
-          <MenuButton className="fury-flee" onClick={onQuit}>
-            <TitleGlyph name="exit" />
-            Flee to the title
-          </MenuButton>
+          <PauseExits state={state} onRestart={onRestart} onQuit={onQuit} />
         </div>
       </div>
-      {help === 'controls' && <FuryControls device={device} onBack={back} />}
-      {help === 'moves' && (
+      {help === 'controls' && (
+        <FuryControls power={earned > 0} device={device} onBack={back} />
+      )}
+      {help === 'moves' && earned > 0 && (
         <FuryMoves
+          earned={earned}
           cover={cover}
           host={host}
           audio={kit.audio}

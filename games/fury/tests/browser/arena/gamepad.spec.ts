@@ -7,6 +7,7 @@ import {
   continueSaved,
   furyState,
   prepare,
+  prepareDoubles,
   runPlaying,
   seekTick,
   storedFury,
@@ -77,7 +78,6 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await expect(play).toBeFocused();
   await expect(guide.locator('.fury-pad-key')).toHaveText([
     'LB / L1',
-    'LT / L2',
     'A / ✕',
     'RB / R1',
   ]);
@@ -229,7 +229,7 @@ test('a controller enters the rehearsal, retries with a trigger and leaves both 
   page,
   context,
 }) => {
-  await prepare(context, { boot: { hold: true } });
+  await prepareDoubles(context);
   await controller(page);
   await page.goto('/');
   const moves = page.getByRole('button', { name: 'Moves', exact: true });
@@ -274,6 +274,7 @@ test('reconnecting a controller with SPECIAL held cancels the first charge and w
   context,
 }) => {
   const run = createFury({ seed: 11 }).checkpoint;
+  run.stop = 19;
   run.tries = 1;
   run.tally.hits = 20;
   run.tally.drawnSpecial = 'copter';

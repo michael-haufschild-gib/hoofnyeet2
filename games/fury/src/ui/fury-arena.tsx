@@ -1,6 +1,7 @@
 import { LOCAL_POWER, powerFor } from '../local-power';
 import { PowerBadge } from './local/power';
-import { spokenCap, useKeyLayout } from './keyboard/context';
+import { PadDescription } from './keyboard/description';
+import { powerAvailable } from '../sim/types/footwork';
 import { PaperPicture, paperSheets } from './paper/pictures';
 import type { FuryPrints } from '../prints';
 import { MenuButton } from './paper/button';
@@ -27,7 +28,6 @@ import { checkpointOf } from '../sim/fresh';
 import { perkDef } from '../sim/gear/perks';
 import { nextBribe } from '../sim/gear/loot';
 import type { Checkpoint, FuryState } from '../sim/types/types';
-import { SPECIAL_COST } from '../sim/types/special';
 import { FuryPause } from './fury-pause';
 import { FuryLoadError } from './fury-crash';
 import {
@@ -286,6 +286,23 @@ function SaveMoved({
   );
 }
 
+function PauseKey({ match, state }: { match: FuryMatch; state: FuryState }) {
+  const { run, kit } = match;
+  return (
+    <MenuButton
+      className="fury-pause"
+      onClick={() => run.pause()}
+      aria-label="Pause"
+    >
+      {LOCAL_POWER && powerAvailable(state.stop) ? (
+        <PowerBadge kit={kit} />
+      ) : (
+        <TitleGlyph name="pause" />
+      )}
+    </MenuButton>
+  );
+}
+
 /** What covers the canvas while a run plays: the pause button and menu, the perks, the results. */
 function RunScreens(
   props: ArenaProps & { match: FuryMatch; status: RunStatus | null },
@@ -331,22 +348,13 @@ function RunScreens(
       />
     );
   if (ui.phase === 'dead') return null;
-  return (
-    <MenuButton
-      className="fury-pause"
-      onClick={() => run.pause()}
-      aria-label="Pause"
-    >
-      {LOCAL_POWER ? <PowerBadge kit={kit} /> : <TitleGlyph name="pause" />}
-    </MenuButton>
-  );
+  return <PauseKey match={props.match} state={state} />;
 }
 
 /** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */
 export function FuryArena(props: ArenaProps) {
   const { match } = props;
   const status = useSignal(match?.run.status ?? null);
-  const keys = useKeyLayout(true);
   return (
     <section
       className="fury-arena"
@@ -354,16 +362,7 @@ export function FuryArena(props: ArenaProps) {
       aria-label="Arena"
       aria-describedby="fury-pads"
     >
-      <p id="fury-pads" className="fury-sr">
-        Tap either side to kick. Hoof kicks left with{' '}
-        {keys.L.map(spokenCap).join(', ')} or left click. Land {SPECIAL_COST}{' '}
-        kicks to charge Special. Tap Special or press
-        {keys.S.map(spokenCap).join(', ')} or click the mouse wheel to hit both
-        sides. Yeet kicks right with {keys.R.map(spokenCap).join(', ')} or right
-        click. When AUTO fills, kick toward an enemy to fire. Tap Power, press{' '}
-        {keys.P.map(spokenCap).join(', ')} or click the blue button to link
-        moves. Power with Special keeps your charge.
-      </p>
+      <PadDescription run={match?.run ?? null} />
       <GameViewport host={props.host} className="fury-canvas" />
       {match === null ||
       status?.kind === 'loading' ||

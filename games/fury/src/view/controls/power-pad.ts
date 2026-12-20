@@ -1,4 +1,4 @@
-import { Graphics } from 'pixi.js';
+import { type Container, Graphics } from 'pixi.js';
 import type { Json } from '../../../../../packages/core/src/index';
 import type { FootCode } from '../../sim/types/footwork';
 import type { FuryState } from '../../sim/types/types';
@@ -37,7 +37,8 @@ export class PowerPad {
   private last = -1;
   private recoil = 0;
 
-  constructor() {
+  constructor(parent: Container, before: Container) {
+    parent.addChildAt(this.view, parent.getChildIndex(before));
     this.view.label = 'power key';
     this.credit.tint = 0xffed78;
     this.cap.top.addChild(this.bolt, this.splinters, this.title, this.credit);
@@ -85,6 +86,8 @@ export class PowerPad {
 
   /** Reuse the same bolt and splinters every time a real edge arrives. */
   update(s: FuryState, layout: Layout, dt: number, pending: boolean) {
+    this.view.visible = layout.pads.P.w > 0;
+    if (!this.view.visible) return;
     if (s.step < this.last) this.last = -1;
     this.press(s);
     const code = s.meter.special?.footwork?.code;

@@ -1,5 +1,7 @@
 # Buttercup’s power moves
 
+**Clear level 19 to get POWER.** Your first move lands at level 20. Another page opens every two to five levels until all 50 are yours, usually around level 192. The spacing comes from your run’s seed. Again, reloading and rerolling loot all keep the same schedule.
+
 **Try this first.** Open **Moves** on the title screen or in Pause. Pick **Contempt of Hoof**, enter **Practice** and tap **Watch**. Follow the demo with four evenly spaced taps of **HOOF → HOOF → POWER → SPECIAL**. The court serves a summons by nailing it to a sheep. Try **Bench Press** with two YEETs instead. Then take both to a fight.
 
 ## Play by feel
@@ -10,6 +12,8 @@
 | POWER | P | E | ↓ | Left trigger | Left thumb |
 | SPECIAL | S | W | ↑ | Bottom face | Right thumb |
 | YEET | Y | S, D or J | → | Right shoulder | Right thumb |
+
+Until level 20, SPECIAL has the whole bottom row on a vertical phone and the centre spot on a wide screen. Your first move adds the blue POWER pad. On desktop, Escape opens Pause. Open Controls there to change the keys.
 
 The letters in each sequence stand for **button names**. On a keyboard the physical S key kicks right. Use W to finish. The mouse kicks left and right with its two buttons. Wheel click spends SPECIAL. Use E for POWER or click the blue pad.
 

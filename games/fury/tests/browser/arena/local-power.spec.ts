@@ -4,8 +4,10 @@ import {
   prepare,
   runPlaying,
   seekTick,
-  startRun,
+  continueSaved,
 } from '../fury-fixtures';
+import { defaultFurySave } from '../../../src/save/save';
+import { createFury } from '../../../src/sim/sim';
 import { applied } from '../fury-probes';
 
 test('a held test run has no Debug mode and one repeated POWER key remains an ordinary single down', async ({
@@ -16,9 +18,12 @@ test('a held test run has no Debug mode and one repeated POWER key remains an or
     save: { tutorialDone: true },
     boot: { seed: 11, hold: true },
   });
-  await page.goto('/');
-  await startRun(page);
-  await seekTick(page, 146);
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 19 };
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    146,
+  );
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   const paused = page.getByRole('dialog', { name: 'Paused', exact: true });
   await expect(paused).toBeVisible();

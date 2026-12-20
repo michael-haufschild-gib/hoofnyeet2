@@ -18,11 +18,19 @@ type Page = NonNullable<ContextType<typeof KeyboardPage>>;
 
 type SetEdit = Dispatch<SetStateAction<KeyEdit>>;
 
-function Rows({ edit, change }: { edit: KeyEdit; change: SetEdit }) {
+function Rows({
+  edit,
+  change,
+  power,
+}: {
+  edit: KeyEdit;
+  change: SetEdit;
+  power: boolean;
+}) {
   const { keys } = edit;
   return (
     <div className="fury-key-rows">
-      {KEY_ROWS.map((pad) => {
+      {KEY_ROWS.filter((pad) => power || pad !== 'P').map((pad) => {
         const name = MOVE_CALLS[pad].name;
         return (
           <fieldset key={pad} data-move={name} aria-label={name}>
@@ -52,13 +60,15 @@ function Rows({ edit, change }: { edit: KeyEdit; change: SetEdit }) {
   );
 }
 
-function instruction(edit: KeyEdit) {
+function instruction(edit: KeyEdit, power: boolean) {
   if (edit.message) return edit.message;
   if (edit.mode === 'capture')
     return (
       'Press a key for ' + MOVE_CALLS[edit.slot.pad].name + '. Esc cancels.'
     );
-  return 'Pick a key to replace. The first in each row appears in Moves.';
+  return power
+    ? 'Pick a key to replace. The first in each row appears in Moves.'
+    : 'Pick a key to replace. Every key in a row works.';
 }
 
 function useSheet(lifecycle: Page['lifecycle'], change: SetEdit) {
@@ -83,9 +93,14 @@ function useSheet(lifecycle: Page['lifecycle'], change: SetEdit) {
   return dialog;
 }
 
-function listen(event: KeyboardEvent, edit: KeyEdit, change: SetEdit) {
+function listen(
+  event: KeyboardEvent,
+  edit: KeyEdit,
+  change: SetEdit,
+  power: boolean,
+) {
   if (edit.mode !== 'capture') return;
-  const picked = captureKey(edit, event.nativeEvent);
+  const picked = captureKey(edit, event.nativeEvent, power);
   if (!picked) return;
   if (event.code !== 'Tab') event.preventDefault();
   event.stopPropagation();
@@ -94,9 +109,11 @@ function listen(event: KeyboardEvent, edit: KeyEdit, change: SetEdit) {
 
 function Sheet({
   page,
+  power,
   close,
 }: {
   page: Page;
+  power: boolean;
   close: (local?: boolean) => void;
 }) {
   const { keyboard } = page;
@@ -127,12 +144,12 @@ function Sheet({
         event.stopPropagation();
         back();
       }}
-      onKeyDownCapture={(event) => listen(event, edit, change)}
+      onKeyDownCapture={(event) => listen(event, edit, change, power)}
     >
       <div className="fury-poster">
         <h2>Keyboard settings</h2>
-        <Rows edit={edit} change={change} />
-        <output>{instruction(edit)}</output>
+        <Rows power={power} edit={edit} change={change} />
+        <output>{instruction(edit, power)}</output>
         <div className="fury-key-nav">
           <MenuButton onClick={back}>
             {edit.mode === 'swap' ? 'Cancel swap' : 'Cancel'}
@@ -168,7 +185,7 @@ function Sheet({
 }
 
 /** Only a title or paused poster opens the editor, while the arena is unbound. */
-export function KeyboardSettings() {
+export function KeyboardSettings({ power }: { power: boolean }) {
   const page = useContext(KeyboardPage);
   const [mode, show] = useState<'closed' | 'open' | 'local'>('closed');
   if (!page) return null;
@@ -184,6 +201,7 @@ export function KeyboardSettings() {
       {mode === 'open' && (
         <Sheet
           page={page}
+          power={power}
           close={(local) => show(local ? 'local' : 'closed')}
         />
       )}

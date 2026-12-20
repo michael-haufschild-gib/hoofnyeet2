@@ -63,36 +63,44 @@ function posterCaps(layout: KeyLayout, key: keyof KeyLayout) {
   return [...row.slice(-1), ...row.slice(0, key === 'R' ? 2 : 1)];
 }
 
-function MoveLegend({ desktop }: { desktop: boolean }) {
+function MoveLegend({ desktop, power }: { desktop: boolean; power: boolean }) {
   const layout = useKeyLayout();
   return (
-    <ul className={desktop ? 'fury-bindings' : 'fury-bindings fury-thumbs'}>
-      {MOVES.map(({ name, action, key, mouse, pad, position }) => (
-        <li key={name} data-move={name}>
-          <h3>{name}</h3>
-          <p>{action}</p>
-          {desktop && (
-            <>
-              <span className="fury-pad-only fury-pad-key">{pad}</span>
-              <span className="fury-pad-only">{position}</span>
-              <div
-                className="fury-keys"
-                data-custom={layout === FACTORY_KEYS ? undefined : ''}
-              >
-                {posterCaps(layout, key).map(({ code, label }) => (
-                  <kbd key={code} data-wide={label.length > 1 ? '' : undefined}>
-                    {label}
-                  </kbd>
-                ))}
-              </div>
-              <p className="fury-click">
-                <i aria-hidden="true" />
-                {mouse}
-              </p>
-            </>
-          )}
-        </li>
-      ))}
+    <ul
+      data-pads={power ? 4 : 3}
+      className={desktop ? 'fury-bindings' : 'fury-bindings fury-thumbs'}
+    >
+      {MOVES.filter((move) => power || move.key !== 'P').map(
+        ({ name, action, key, mouse, pad, position }) => (
+          <li key={name} data-move={name}>
+            <h3>{name}</h3>
+            <p>{action}</p>
+            {desktop && (
+              <>
+                <span className="fury-pad-only fury-pad-key">{pad}</span>
+                <span className="fury-pad-only">{position}</span>
+                <div
+                  className="fury-keys"
+                  data-custom={layout === FACTORY_KEYS ? undefined : ''}
+                >
+                  {posterCaps(layout, key).map(({ code, label }) => (
+                    <kbd
+                      key={code}
+                      data-wide={label.length > 1 ? '' : undefined}
+                    >
+                      {label}
+                    </kbd>
+                  ))}
+                </div>
+                <p className="fury-click">
+                  <i aria-hidden="true" />
+                  {mouse}
+                </p>
+              </>
+            )}
+          </li>
+        ),
+      )}
     </ul>
   );
 }
@@ -103,6 +111,7 @@ interface HelpProps {
 }
 
 interface ControlsProps extends HelpProps {
+  power?: boolean;
   /** Only a new run waits here. Help from the title or pause menu goes straight back. */
   onPlay?: () => void;
   /** The endless level a new run would eventually replace. */
@@ -145,6 +154,7 @@ function PosterHeading({ title }: Pick<PosterProps, 'title'>) {
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
 function Poster({
   title,
+  power = false,
   device,
   onBack,
   onPlay,
@@ -195,7 +205,7 @@ function Poster({
         {title === 'Controls' && device === 'desktop' ? (
           <div className="fury-key-actions">
             {action}
-            <KeyboardSettings />
+            <KeyboardSettings power={power} />
           </div>
         ) : (
           title !== 'Gear' && action
@@ -219,6 +229,7 @@ function Poster({
 export function FuryControls(props: ControlsProps) {
   const picture = useContext(PaperPicture);
   const desktop = props.device === 'desktop';
+  const power = props.power ?? false;
   const layout = useKeyLayout();
   return (
     <Poster title="Controls" {...props}>
@@ -227,7 +238,8 @@ export function FuryControls(props: ControlsProps) {
           <>
             <span className="fury-key-only">
               {layout === FACTORY_KEYS
-                ? 'Arrow keys, A W S or mouse buttons. E for POWER.'
+                ? 'Arrow keys, A W S or mouse buttons.' +
+                  (power ? ' E for POWER.' : '')
                 : 'Use any key shown or the mouse.'}
             </span>
             <span className="fury-pad-only">
@@ -238,7 +250,7 @@ export function FuryControls(props: ControlsProps) {
           'Tap either side. Or both, you animal.'
         )}
       </p>
-      <MoveLegend desktop={desktop} />
+      <MoveLegend desktop={desktop} power={power} />
       <p className="fury-charge-tip">
         <span className="fury-grin" aria-hidden="true">
           {Array.from({ length: SPECIAL_TEETH }, (_, tooth) => (

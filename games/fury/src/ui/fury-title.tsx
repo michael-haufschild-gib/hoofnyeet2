@@ -7,6 +7,7 @@ import type { DeviceClass } from '../../../../packages/core/src/index';
 import type { Host } from '../../../../packages/host/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { trackBeat, TITLE_TRACK } from '../sim/chart/music';
+import { powerCount } from '../sim/types/footwork';
 import { FuryMoves } from './moves/book';
 import { FEATS } from '../sim/gear/feats';
 import { SPECIAL_COST } from '../sim/types/special';
@@ -163,11 +164,13 @@ function PlayButtons({ run, level, daily, onPlay }: PlayProps) {
 
 function TitleFooter({
   save,
+  power,
   problem,
   playback,
   onToggle,
   show,
 }: Pick<TitleProps, 'save' | 'problem' | 'onToggle' | 'playback'> & {
+  power: boolean;
   show: (menu: 'sheet' | 'controls' | 'moves') => void;
 }) {
   const done = FEATS.filter((feat) => save.feats.includes(feat.id)).length;
@@ -209,12 +212,40 @@ function TitleFooter({
           <TitleGlyph name="controls" />
           Controls
         </MenuButton>
-        <MenuButton aria-haspopup="dialog" onClick={() => show('moves')}>
-          <TitleGlyph name="next" />
-          Moves
-        </MenuButton>
+        {power && (
+          <MenuButton aria-haspopup="dialog" onClick={() => show('moves')}>
+            <TitleGlyph name="next" />
+            Moves
+          </MenuButton>
+        )}
       </div>
     </>
+  );
+}
+
+function StartGuide({
+  menu,
+  level,
+  earned,
+  device,
+  back,
+  onPlay,
+}: Pick<TitleProps, 'onPlay'> & {
+  menu: Menu;
+  level: number | null;
+  earned: number;
+  device: DeviceClass;
+  back: () => void;
+}) {
+  if (!menu || menu === 'sheet' || menu === 'moves') return null;
+  return (
+    <FuryControls
+      power={menu === 'controls' && earned > 0}
+      device={device}
+      onBack={back}
+      onPlay={menu === 'controls' ? undefined : () => onPlay(menu)}
+      replaces={menu === 'fresh' && level !== null ? level : undefined}
+    />
   );
 }
 
@@ -251,6 +282,7 @@ export function FuryTitle({
   const [menu, setMenu] = useState<Menu>(null);
   const daily = useDailyScore(save.daily);
   const { run } = save;
+  const earned = run ? powerCount(run.seed, run.stop) : 0;
   const level = continueAt(run);
   const selected = selectedMode(level, menu);
   useEffect(() => onSelect(selected), [onSelect, selected]);
@@ -281,6 +313,7 @@ export function FuryTitle({
         </div>
         <footer>
           <TitleFooter
+            power={earned > 0}
             save={save}
             problem={problem}
             playback={playback}
@@ -288,17 +321,18 @@ export function FuryTitle({
             show={setMenu}
           />
         </footer>
-        {menu && menu !== 'sheet' && menu !== 'moves' && (
-          <FuryControls
-            device={device}
-            onBack={back}
-            onPlay={menu === 'controls' ? undefined : () => onPlay(menu)}
-            replaces={menu === 'fresh' && level !== null ? level : undefined}
-          />
-        )}
+        <StartGuide
+          menu={menu}
+          level={level}
+          earned={earned}
+          device={device}
+          back={back}
+          onPlay={onPlay}
+        />
       </section>
-      {menu === 'moves' && (
+      {menu === 'moves' && earned > 0 && (
         <FuryMoves
+          earned={earned}
           host={host}
           audio={audio}
           art={null}

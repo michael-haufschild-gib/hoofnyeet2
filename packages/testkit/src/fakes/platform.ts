@@ -34,6 +34,7 @@ export interface FakeActionZone {
 
 /** The action map a FakePlatform is bound to, shaped like @kiln/platform's ActionMap. */
 export interface FakeActionMap {
+  enabled?(this: void, action: Json): boolean;
   readonly chords?: ActionChords<Json>;
   readonly keys?: Readonly<Record<string, Json>>;
   readonly pause?: readonly string[];
@@ -56,6 +57,15 @@ export class FakePlatformInput extends FakeInput<Json> {
     };
   }
 
+  override press(
+    action: Json,
+    atMs: number,
+    kind: GestureKind = 'pointerdown',
+  ) {
+    if (this.map?.enabled?.(action) === false) return this.gesture(kind);
+    super.press(action, atMs, kind);
+  }
+
   /** Sample a standard controller without activating the page as a keyboard or pointer would. */
   samplePad(down: readonly number[], atMs: number): void {
     let mask = 0;
@@ -74,7 +84,11 @@ export class FakePlatformInput extends FakeInput<Json> {
     const mapped = this.map?.pad;
     for (let button = 0; button < 17; button++) {
       const action = mapped?.[button];
-      if (action !== undefined && (edges & (1 << button)) !== 0)
+      if (
+        action !== undefined &&
+        (edges & (1 << button)) !== 0 &&
+        this.map?.enabled?.(action) !== false
+      )
         this.actions.emit(
           this.contacts ? this.contacts.press(button, action, atMs) : action,
           atMs,

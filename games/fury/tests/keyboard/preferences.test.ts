@@ -160,3 +160,18 @@ void test('a mobile page ignores desktop preferences and never takes a watcher',
   assert.equal(keyboard.open(page), undefined);
   assert.equal(keyboard.layout.get(), FACTORY_KEYS);
 });
+
+void test('Escape stays reserved for Pause with either three or four combat keys', () => {
+  assert.deepEqual(FURY_INPUT.pause, ['Escape']);
+  assert.equal(readKeycap('Escape', 'Escape'), null);
+  for (const power of [false, true]) {
+    const live = furyRunInput(
+      () => false,
+      'desktop',
+      undefined,
+      () => power,
+    );
+    assert.deepEqual(live.pause, ['Escape']);
+    assert.equal(live.keys?.Escape, undefined);
+  }
+});

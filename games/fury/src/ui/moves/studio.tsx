@@ -175,7 +175,7 @@ function Revisit({ guide, again, replay }: RevisitProps) {
       >
         Replay
       </MenuButton>
-      {guide && (
+      {guide?.more && (
         <MenuButton className="fury-next-act" onClick={() => again(guide.next)}>
           {guide.label}
           <small>{guide.name}</small>

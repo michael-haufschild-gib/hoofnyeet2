@@ -25,6 +25,8 @@ export interface ActionZone<A> {
 
 /** How the player's input maps to actions `A`. */
 export interface ActionMap<A> {
+  /** Checked at each physical down, before chord pairing. A locked hold requires a fresh press. */
+  enabled?(this: void, action: A): boolean;
   /** Optional two-contact gestures. Ordinary actions still fire at their own timestamp. */
   readonly chords?: ActionChords<A>;
   /**
@@ -47,6 +49,7 @@ export interface ActionMap<A> {
 
 /** An action map checked and laid out for lookups. */
 export interface BoundMap {
+  readonly enabled?: ActionMap<Json>['enabled'];
   readonly keys: ReadonlyMap<string, Json>;
   readonly pause: ReadonlySet<string>;
   readonly mouse: Readonly<Record<number, Json>>;
@@ -110,6 +113,7 @@ export function bindMap(map: ActionMap<Json>): BoundMap {
   const mouse = { ...map.mouse };
   const zones = [...(map.zones ?? [])];
   return {
+    enabled: map.enabled,
     keys: new Map(Object.entries(map.keys ?? {})),
     pause: new Set(map.pause),
     mouse,

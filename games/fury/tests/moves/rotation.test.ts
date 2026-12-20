@@ -45,7 +45,8 @@ void test('the practice set loops from the two doubles through a rest, a pair, l
   const taught: string[] = [];
   for (const number of [1, 2, 7, 4, 3, 9]) {
     const figure = FOOTWORK[at] ?? assert.fail('Missing move');
-    const step = practiceStep(figure) ?? assert.fail('Missing lesson');
+    const step =
+      practiceStep(figure, FOOTWORK.length) ?? assert.fail('Missing lesson');
     assert.equal(at + 1, number);
     taught.push(
       moveStrip(figure)
@@ -70,7 +71,10 @@ void test('the practice set loops from the two doubles through a rest, a pair, l
     'L L P R P R SP S',
     'R L P LR - P L S',
   ]);
-  assert.equal(FOOTWORK.filter(practiceStep).length, 6);
+  assert.equal(
+    FOOTWORK.filter((move) => practiceStep(move, FOOTWORK.length)).length,
+    6,
+  );
 });
 
 void test('the short path describes both left attacks and the rest on box five even if opened from All 50', () => {
@@ -81,7 +85,7 @@ void test('the short path describes both left attacks and the rest on box five e
     ['Up to 3 left', 'Up to 3 left'],
   );
   const egg = FOOTWORK[6] ?? assert.fail('Missing Eggsecution');
-  const guide = practiceStep(egg);
+  const guide = practiceStep(egg, FOOTWORK.length);
   assert.match(guide?.cue ?? '', /Rest on 5.*POWER on 6/);
   assert.equal(guide?.name, 'Hung Jury');
 });
@@ -116,7 +120,7 @@ void test('the paused book opens after the last paid act, skipping repeats and r
   );
   assert.equal(guide.rows[49]?.label, 'Ready · usual cover');
   const first = FOOTWORK[0] ?? assert.fail('Missing starter');
-  assert.equal(practiceStep(first)?.next, 1);
+  assert.equal(practiceStep(first, FOOTWORK.length)?.next, 1);
   assert.deepEqual(s, before);
 });
 

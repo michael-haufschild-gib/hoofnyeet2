@@ -28,6 +28,7 @@ import {
 import { FURY_SAVE, type FurySave } from './save/save';
 import { type FuryAction, furySim } from './sim/def';
 import type { FuryOptions } from './sim/fresh';
+import { powerAvailable } from './sim/types/footwork';
 import type { PerkId } from './sim/types/perk-ids';
 import type { FuryEvent, FuryState, Phase } from './sim/types/types';
 import { type FuryKit, liveFury } from './view/context';
@@ -138,6 +139,7 @@ export function startFury(
       () => run.ui.get()?.phase === 'demolition',
       host.platform.deviceClass,
       kit.keyboard?.layout,
+      () => powerAvailable(run.ui.get()?.state.stop ?? 0),
     ),
     cues: FURY_CUES,
     save: FURY_SAVE,

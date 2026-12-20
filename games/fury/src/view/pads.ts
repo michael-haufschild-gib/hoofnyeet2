@@ -284,7 +284,7 @@ class LegPad {
   }
 }
 
-/** The four arcade keys and the two lanes that cue each kick. */
+/** The arcade keys and the two lanes that cue each kick. */
 export class Pads {
   readonly view = new Container();
   readonly marks = new Container<Graphics>();
@@ -298,7 +298,7 @@ export class Pads {
     1: roadside(this.arrows),
   };
   private readonly legs: Record<Side, LegPad>;
-  private readonly power = new PowerPad();
+  private power?: PowerPad;
   private readonly special: SpecialPad;
   private readonly lane = new Incoming();
   private stop = -1;
@@ -313,7 +313,6 @@ export class Pads {
       this.legs[-1].cap.view,
       this.legs[1].cap.view,
       this.special.view,
-      this.power.view,
       this.arrows,
     );
   }
@@ -376,7 +375,8 @@ export class Pads {
     }
     this.stop = s.stop;
     const pendingSpecial = !!s.meter.solo || this.pending(taps, 'S');
-    this.power.update(s, layout, dt, this.pending(taps, 'P'));
+    if (layout.pads.P.w) this.power ??= new PowerPad(this.view, this.arrows);
+    this.power?.update(s, layout, dt, this.pending(taps, 'P'));
     this.special.update(s, layout, dt, pendingSpecial);
   }
 }

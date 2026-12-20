@@ -77,3 +77,29 @@ void test('an action map rebound under a held finger ignores its old release', (
   input.pointerEnd(15, 630);
   assert.deepEqual(seen, ['"L" at 600', '"R" at 614']);
 });
+
+void test('a locked key cannot pair with the other hand and needs a fresh down after unlocking', () => {
+  let open = false;
+  const { input, seen } = boundInput({
+    ...COMBO,
+    enabled: (action) => action !== 'L' || open,
+  });
+  input.keyDown(keyDown('KeyF').event);
+  input.pointerDown(press(1, 300, 120, 108), BOX);
+  input.pointerEnd(1, 110);
+  input.pointerDown(press(2, 45, 90, 115), BOX);
+  open = true;
+  input.keyDown(keyDown('KeyF', { timeStamp: 118 }).event);
+  input.pointerEnd(2, 120);
+  input.keyUp('KeyF', 126);
+  input.keyDown(keyDown('KeyF', { timeStamp: 133 }).event);
+  input.pointerDown(press(3, 300, 120, 141), BOX);
+  open = false;
+  input.keyUp('KeyF', 145);
+  assert.deepEqual(seen, [
+    '"R" at 108',
+    '"L" at 133',
+    '"LR" at 141',
+    '"up" at 145',
+  ]);
+});

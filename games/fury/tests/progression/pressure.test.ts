@@ -42,7 +42,7 @@ function cross(s: FuryState) {
   return sheep.uid;
 }
 
-void test('Wedding Crasher protects the mare while idle but only the two seconds after contact mince the crowd', () => {
+void test('an earned Rampage protects the mare while idle but only the two seconds after contact mince the crowd', () => {
   const s = track();
   startRampage(s, 6);
   const hearts = s.pony.hearts;
@@ -203,15 +203,56 @@ void test('a plain good hit pays the combo counter without filling Rage on its o
   assert.equal(s.meter.rage, 0);
 });
 
-void test('Wedding Crasher lends six seconds of Rampage without spending an unfinished Rage bar', () => {
+void test('Wedding Crasher preserves unfinished Rage through the opening without sheltering an idle mare', () => {
   const s = createFury({ seed: 11, perks: ['vows'] });
   s.meter.rage = 0.83;
   standStill(s, 1.5);
-  assert.ok(s.meter.until > s.time);
+  assert.equal(s.meter.until, 0);
   assert.equal(s.meter.rage, 0.83);
   standStill(s, 7.5);
   assert.equal(s.meter.until, 0);
   assert.equal(s.meter.rage, 0.83);
+  assert.ok(s.tally.hurts > 0);
+});
+
+void test('a third Perfect this level pays Wedding Crasher once across a whiff, a cleave and a new wave', () => {
+  const base = createFury({ seed: 11, perks: ['vows'] });
+  base.checkpoint.tally.perfects = 72;
+  base.checkpoint.tally.hits = 83;
+  const s = createFury({ seed: 11, resume: base.checkpoint });
+  const plain = createFury({
+    seed: 11,
+    resume: { ...base.checkpoint, perks: [] },
+  });
+  for (const state of [s, plain]) {
+    state.phase = 'wave';
+    at(state, 20);
+    connect(state);
+    at(state, 70);
+    resolveTap(state, -1);
+    at(state, 185);
+    connect(state);
+    state.wave += 1;
+  }
+  assert.equal(s.tally.perfects, 74);
+  assert.equal(s.meter.rage, plain.meter.rage);
+  for (const state of [s, plain]) {
+    at(state, 235);
+    connect(state, 3);
+  }
+  assert.equal(s.tally.perfects, 75);
+  assert.equal(Math.round(1000 * (s.meter.rage - plain.meter.rage)), 100);
+  assert.deepEqual(
+    s.events.filter((e) => e.type === 'proc'),
+    [{ type: 'proc', perk: 'vows' }],
+  );
+  at(s, 300);
+  connect(s);
+  assert.equal(s.tally.perfects, 76);
+  assert.deepEqual(
+    s.events.filter((e) => e.type === 'proc'),
+    [],
+  );
 });
 void test('a Farm Perfect banks 0.42 percent and the next missed kick leaves the entire deposit alone', () => {
   const s = track();

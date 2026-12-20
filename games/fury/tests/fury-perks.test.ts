@@ -170,10 +170,12 @@ void test('a panic flush buys three beats of safety, and a ghost twice the mercy
   assert.ok(Math.abs(ghost.pony.invuln - ghost.time - mercy * 2) < 0.02);
 });
 
-void test('a wedding crasher opens the level on a rampage', () => {
+void test('a Wedding Crasher opens each new level with bare hooves until a kick lands', () => {
   const s = runWith(['vows']);
   playFury(s, () => s.phase === 'wave', 2000);
-  assert.ok(rampage(s));
+  assert.equal(s.tally.hits, 0);
+  assert.equal(rampage(s), false);
+  assert.equal(s.meter.rage, 0);
 });
 
 void test('the taxman takes a third of a boss', () => {

@@ -22,10 +22,14 @@ void test('the complete tour visits all 24 stops with earned choices and charges
   assert.ok(tour.stops.at(-1).perks.length >= 23);
   assert.ok(tour.stops[23].clear < tour.end);
   const special = tour.replay.inputs.filter(([, press]) => press === 'S');
-  assert.equal(special.length, 45);
+  assert.equal(
+    tour.stops.findIndex((row) => row.perks.includes('vows')),
+    12,
+  );
+  assert.equal(special.length, 44);
   assert.deepEqual(
     tour.stops.map((row) => row.moves.length),
-    [0, 1, 2, 1, 1, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 4],
+    [0, 1, 2, 1, 1, 2, 2, 2, 1, 2, 2, 2, 2, 3, 1, 4, 2, 2, 2, 2, 1, 3, 1, 3],
   );
   assert.deepEqual(
     [...new Set(tour.stops.flatMap((row) => row.moves))],

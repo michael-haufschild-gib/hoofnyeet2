@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 71,
+    "rules": 72,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,13 +45,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 71,
-      "from": 70,
-      "reason": "Resolve Emergency Beans, helmet and hurt recovery against their simulation tick. The last covered input and first uncovered contact match through a continuous run, retry and reload.",
+      "rules": 72,
+      "from": 71,
+      "reason": "Wedding Crasher pays ten points of Rage on the third Perfect of the level. A knockout bank waits for the first landed kick instead of starting Rampage on its own.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 70,
+        "baselineRules": 71,
         "rows": 72,
         "outside": []
       }
@@ -184,7 +184,7 @@
     [3960, "9ace9a1269ec3fc8", "940735d6789f06b0"],
     [4080, "27eb4f1ff95d0af4", "741638a5c04d5548"],
     [4200, "c92f68fc2f902c7c", "741638a5c04d5548"],
-    [4320, "484feb059f9ac29e", "21d32a9f5e9d3918"],
-    [4440, "be3960df41ea0d62", "741638a5c04d5548"]
+    [4320, "a784365ca6a66f7c", "21d32a9f5e9d3918"],
+    [4440, "994437f6ffcbc4c0", "741638a5c04d5548"]
   ]
 }

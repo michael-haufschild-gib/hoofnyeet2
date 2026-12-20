@@ -153,9 +153,9 @@ export const RELICS = [
   {
     id: 'vows',
     name: 'Wedding Crasher',
-    blurb: 'Open every level already on a RAMPAGE.',
+    blurb: 'Third PERFECT each level adds 10% RAGE.',
     apply: (m: Mods) => {
-      m.crash = 6;
+      m.crash = 0.1;
     },
   },
   {

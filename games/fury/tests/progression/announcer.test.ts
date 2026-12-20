@@ -11,63 +11,18 @@ import { mutatorsAt } from '../../src/sim/gear/mutators';
 import { perkDef } from '../../src/sim/gear/perks';
 import { gradeLevel } from '../../src/sim/gear/rank';
 import type { FuryEvent } from '../../src/sim/types/types';
-import { FuryArt } from '../../src/view/art';
 import { Banner } from '../../src/view/banner';
-import type { Card } from '../../src/view/controls/headline';
 import { directCombat } from '../../src/view/director';
-import { Offal } from '../../src/view/offal/burst';
-import { Blows } from '../../src/view/players/impact';
-import type { Show } from '../../src/view/show';
 import { announceLevel, directShow } from '../../src/view/showrunner';
 import { Stunts } from '../../src/view/stunts';
 import { marchingSheep } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { playFury } from '../support/fury-bot';
 import { letteringCanvas, posterLines } from '../support/lettering';
-
-/** Collect just the calls the two directors make to the banner and speaker. */
-function audience() {
-  const cards: Card[] = [];
-  const cues: string[] = [];
-  const record = (card: Card) => cards.push(card);
-  const quiet = () => {};
-  const show = {
-    art: new FuryArt(),
-    stage: {
-      layout: { span: 290, cx: 195, ground: 455, zoom: 0.7 },
-      shake: quiet,
-      zoomPunch: quiet,
-    },
-    roll: () => 0.2,
-    kills: 0,
-    banner: { show: record, queue: record },
-    loadout: { pop: quiet, popping: () => false },
-    cues: { play: (id: string) => cues.push(id) },
-    extras: { play: quiet, after: quiet },
-    popups: { show: quiet, award: quiet },
-    arena: {
-      doom: { down: false },
-      tag: quiet,
-      radar: { clock: quiet },
-      props: { smash: () => [] },
-      crowd: { splash: quiet, rave: quiet, cheer: quiet },
-    },
-    cast: {
-      blows: new Blows(),
-      where: () => null,
-      take: () => null,
-      atMuzzle: () => false,
-    },
-    pads: { splash: quiet },
-    pony: { burst: quiet, flourish: quiet },
-    ink: { impact: quiet, flash: quiet, lunge: quiet, shock: quiet },
-    gore: { spray: quiet, giblets: quiet, stain: quiet, offal: new Offal() },
-  } as unknown as Show;
-  return { show, cards, cues };
-}
+import { announcerStage } from '../support/announcer';
 
 void test('the seventh level teaches the gold arrow on entry and leaves later waves to the regular count', () => {
-  const { show, cards } = audience();
+  const { show, cards } = announcerStage();
   const s = furySim.create({ seed: 7 }, []);
   s.stop = 6;
   directShow(show, s, { type: 'wave', wave: 0, boss: false });
@@ -78,15 +33,15 @@ void test('the seventh level teaches the gold arrow on entry and leaves later wa
   assert.equal(cards[1]?.minor, true);
 });
 
-void test('Wedding Crasher leaves first-wave lessons and new hires readable on the first rampage frame', (t) => {
+void test('first-wave lessons and new hires remain readable when a kick cashes in a knockout Rampage in the same frame', (t) => {
   letteringCanvas(t);
   const layout = standsLayout(320, 568);
   const seed = 11;
   const { checkpoint } = furySim.create({ seed, perks: ['vows'] }, []);
   function opening(level: number) {
-    const resume = { ...checkpoint, stop: level - 1 };
+    const resume = { ...checkpoint, stop: level - 1, rage: 1 };
     const s = furySim.create({ seed, resume }, []);
-    const { show, cues } = audience();
+    const { show, cues } = announcerStage();
     const banner = new Banner();
     t.after(() => banner.view.destroy({ children: true, context: true }));
     show.banner = banner;
@@ -96,8 +51,14 @@ void test('Wedding Crasher leaves first-wave lessons and new hires readable on t
     assert.equal(s.step, 66);
     banner.update(s, layout, s.time);
     for (const event of events) directShow(show, s, event);
+    assert.deepEqual(cues, []);
+    marchingSheep(s, s.time + 0.035, 1);
+    furySim.step(s, ['R'], events);
+    for (const event of events)
+      if (event.type === 'rampage' || event.type === 'proc')
+        directShow(show, s, event);
     banner.update(s, layout, 1 / 60);
-    assert.deepEqual(cues, ['rampage-ignite', 'rampage-fanfare', 'proc-vows']);
+    assert.deepEqual(cues, ['rampage-ignite', 'rampage-fanfare']);
     return posterLines(banner.view.children).map((line) =>
       line.text.replaceAll('\n', ' '),
     );
@@ -129,7 +90,7 @@ void test('the Jawbreaker lifts the last Riverdance clear during its leap and le
   const trick = events.filter((ev) => ev.type === 'trick').at(-1);
   assert.equal(trick?.id, 'riverdance');
   const start = s.time;
-  const { show, cues } = audience();
+  const { show, cues } = announcerStage();
   const stunts = new Stunts(show.art.common('sprites/straightLeg'));
   show.stunts = stunts;
   t.after(() => stunts.clear());
@@ -200,7 +161,7 @@ void test('resuming level 25 gives all nine rules one short cue to check the pau
   const seed = 11;
   const resume = { ...furySim.create({ seed }, []).checkpoint, stop: 24 };
   const s = furySim.create({ seed, resume }, []);
-  const { show, cards } = audience();
+  const { show, cards } = announcerStage();
   announceLevel(show, s, true);
   const notice = cards.at(-1);
   assert.equal(notice?.title, 'MADNESS ×9');
@@ -233,7 +194,7 @@ void test('Rampage tramples the mob but warns that a boss can still hurt the pon
   stepContacts(s);
   assert.equal(s.tally.hurts, 1);
   assert.equal(s.events.find((e) => e.type === 'hurt')?.uid, boss.uid);
-  const { show, cards } = audience();
+  const { show, cards } = announcerStage();
   for (const e of s.events) if (e.type === 'rampage') directShow(show, s, e);
   assert.match(cards[0]?.sub ?? '', /BOSSES/);
 });
@@ -253,7 +214,7 @@ void test('the announcer calls out each kicked VIP once by name after the Runner
     furySim.step(s, ['R'], events);
     assert.equal(s.tally.score, 1200);
     assert.deepEqual(s.events, []);
-    const { show, cards, cues } = audience();
+    const { show, cards, cues } = announcerStage();
     for (const e of events)
       if (e.type === 'vip' || e.type === 'kill') directCombat(show, s, e);
     assert.deepEqual(
@@ -275,7 +236,7 @@ void test('kicking the bridal bouquet snaps its jaws once while other shots keep
     shot.actor = actor;
     const events: FuryEvent[] = [];
     furySim.step(s, ['R'], events);
-    const { show, cues } = audience();
+    const { show, cues } = announcerStage();
     for (const e of events) if (e.type === 'kill') directCombat(show, s, e);
     assert.deepEqual(cues, [cue]);
   }
@@ -288,7 +249,7 @@ void test('the judges announce the rank bonus actually paid with Coin Magnet and
       [],
     );
     gradeLevel(s);
-    const { show, cards } = audience();
+    const { show, cards } = announcerStage();
     for (const e of s.events) if (e.type === 'rank') directShow(show, s, e);
     assert.equal(s.tally.coins, wig ? 8 : 2);
     assert.equal(cards[0]?.sub?.split(' • ')[1], s.tally.coins + ' FOR STYLE');
@@ -301,7 +262,7 @@ void test('rank C for an untouched masher blames the air even after taking damag
   s.tally.hurts = 3;
   s.tally.whiffs = 137;
   gradeLevel(s);
-  const { show, cards } = audience();
+  const { show, cards } = announcerStage();
   for (const e of s.events) if (e.type === 'rank') directShow(show, s, e);
   assert.equal(s.rank, 'C');
   assert.equal(cards[0]?.sub, "UNHURT. AIR'S FUCKED. • 1 FOR STYLE");
@@ -316,14 +277,14 @@ void test('when a new rule replaces the lap opener at the same count, the announ
   assert.equal(before.at(-1), 'dark');
   assert.equal(s.muts.length, 7);
   assert.equal(s.muts.at(-1), 'moon');
-  const { show, cards } = audience();
+  const { show, cards } = announcerStage();
   directShow(show, s, { type: 'phase', phase: 'intro' });
   assert.equal(cards.at(-1)?.title, 'LOW GRAVITY');
   assert.equal(cards.at(-1)?.sub, 'BODIES TAKE THEIR TIME');
 });
 
 void test('the last Riverdance heel clears a live spin through an irregular frame and both moves keep their own first tick', (t) => {
-  const { show, cues } = audience();
+  const { show, cues } = announcerStage();
   const stunts = new Stunts(show.art.common('sprites/straightLeg'));
   show.stunts = stunts;
   t.after(() => stunts.clear());

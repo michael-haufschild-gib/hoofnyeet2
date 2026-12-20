@@ -181,12 +181,20 @@ void test('a knockout Perfect saves every Rampage second through a long pick wit
   const opening = standStill(s, s.time + 3.1);
   assert.deepEqual(
     opening.filter((e) => e.type === 'rampage'),
-    [{ type: 'rampage', on: true }],
+    [],
   );
   assert.equal(s.phase, 'wave');
   assert.equal(s.checkpoint.rage, 1);
+  assert.equal(s.meter.rage, 1);
+  assert.equal(s.meter.until, 0);
+  marchingSheep(s, s.time + 0.035, 1);
+  const first = playButtons(s, 'R');
+  assert.deepEqual(
+    first.filter((e) => e.type === 'rampage'),
+    [{ type: 'rampage', on: true }],
+  );
   assert.equal(s.meter.rage, 0);
-  assert.equal(Math.round((s.meter.until - s.since) / STEP), 1080);
+  assert.equal(Math.round((s.meter.until - s.time) / STEP), 1080);
 });
 
 void test('a Rampage already running before the final hit finishes once without banking a second turn', () => {
@@ -206,18 +214,20 @@ void test('a Rampage already running before the final hit finishes once without 
   assert.equal(s.meter.until, 0);
 });
 
-void test('Wedding Crasher leaves a full bank for a fresh Perfect after its free opening', () => {
+void test('a full bank with Wedding Crasher ignores a whiff and starts one unextended Disco Rampage on contact', () => {
   const s = createFury({ seed: 11, perks: ['vows', 'disco', 'honey'] });
   s.meter.rage = 1;
   const opening = standStill(s, 1.2);
   assert.equal(s.phase, 'wave');
-  assert.equal(s.meter.until - s.time, 6);
+  assert.equal(s.meter.until, 0);
   assert.equal(s.meter.rage, 1);
   assert.deepEqual(
-    opening.filter((e) => e.type === 'rampage'),
-    [{ type: 'rampage', on: true }],
+    opening.filter((e) => e.type === 'rampage' || e.type === 'proc'),
+    [],
   );
-  standStill(s, 7.25);
+  playButtons(s, 'L');
+  assert.equal(s.tally.whiffs, 1);
+  standStill(s, 1.85);
   assert.equal(s.meter.until, 0);
   assert.equal(s.meter.rage, 1);
   marchingSheep(s, s.time + 0.035, 1);

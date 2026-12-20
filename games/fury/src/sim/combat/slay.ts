@@ -98,7 +98,7 @@ export function stokeMeter(s: FuryState, amount: number) {
   s.events.push({ type: 'armed', weapon: power.weapon });
 }
 
-/** A free Wedding Crasher opening leaves the earned charge for later. */
+/** Open a fresh retaliation window without crediting a kick from the old tape. */
 export function startRampage(s: FuryState, seconds: number) {
   const power = s.meter;
   power.stretch = 0;
@@ -129,15 +129,15 @@ function glaze(s: FuryState) {
  */
 export function stokeRage(s: FuryState, amount: number) {
   const power = s.meter;
-  if (rampage(s)) return;
+  if (rampage(s) || power.rage >= 1) return;
   // Deposits survive every broken combo and level, so a full bar takes 2.5 times the work.
   const eager = 0.4 * (1 + 2 / (1 + s.stop));
   power.rage = Math.min(1, power.rage + amount * eager * s.mods.rageGain);
   igniteRage(s);
 }
 
-/** A winning hit can leave a full gauge waiting for the next opening. */
-export function igniteRage(s: FuryState) {
+/** A knockout deposit waits for a landed swing on the next bill. */
+function igniteRage(s: FuryState) {
   if (s.meter.rage < 1 || rampage(s)) return;
   s.meter.rage = 0;
   startRampage(s, RAMPAGE_TIME * s.mods.furyTime);
@@ -288,11 +288,21 @@ export function breakCombo(s: FuryState) {
 
 const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 300, 400, 500];
 
+function weddingGift(s: FuryState) {
+  if (!s.mods.crash || rampage(s) || s.meter.rage === 1) return;
+  if (s.tally.perfects !== s.checkpoint.tally.perfects + 3) return;
+  s.meter.rage = Math.min(1, s.meter.rage + s.mods.crash);
+  perkFired(s, 'vows');
+}
+
 /** A connected kick counts once towards the streak and recovery, even in a cleave. */
 export function growCombo(s: FuryState, grade: Grade) {
   const pony = s.pony;
   pony.connectedTick = s.step;
-  if (grade === 'perfect') s.tally.perfects += 1;
+  if (grade === 'perfect') {
+    s.tally.perfects += 1;
+    weddingGift(s);
+  }
   if (
     s.stop >= LESSON_STOPS &&
     pony.hearts < pony.maxHearts &&
@@ -300,6 +310,7 @@ export function growCombo(s: FuryState, grade: Grade) {
   )
     pony.mendAt -= s.grid.beat * (grade === 'perfect' ? 3 : 2);
   glaze(s);
+  igniteRage(s);
   s.tally.combo += 1;
   s.tally.hits += 1;
   s.tally.bestCombo = Math.max(s.tally.bestCombo, s.tally.combo);

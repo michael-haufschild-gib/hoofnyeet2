@@ -11,16 +11,18 @@ interface ReelProps {
   host: Host;
   kit: Pick<FuryKit, 'art' | 'audio'>;
   code: FootCode;
+  earned: number;
   returning: boolean;
 }
 
 type Ticket = 'Play' | 'Stop' | 'Replay';
 
-function useReel({ host, kit, code, returning }: ReelProps) {
+function useReel({ host, kit, code, earned, returning }: ReelProps) {
   const { room, retry } = usePracticeRoom({
     host,
     audio: kit.audio,
     art: kit.art,
+    earned,
   });
   const screen = useRef<HTMLButtonElement>(null);
   const first = host.platform.caps.motion === 'reduced' ? 'Play' : 'Stop';

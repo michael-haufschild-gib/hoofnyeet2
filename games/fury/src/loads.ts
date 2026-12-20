@@ -5,11 +5,13 @@ import { ORBITAL_RECORDINGS } from './audio/stream';
 import { orbitalBooked } from './content/specials';
 import { realmAt } from './sim/content/realms';
 import { blankFury, checkpointOf } from './sim/fresh';
+import { awardAfter } from './sim/types/lessons';
 import { PERK_IDS } from './sim/types/perk-ids';
 import { ENCORES, ORBITAL_STOP } from './sim/types/special';
 import type { FuryState } from './sim/types/types';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
+import { billPictures } from './view/footwork/pictures';
 import { LOOT_ART } from './view/gear/loot';
 import {
   FALLOUT_SHEET,
@@ -107,17 +109,26 @@ export class FuryLoads {
 
   /** The perk panel can hide most of the trip without competing with a single kick. */
   anticipate(s: FuryState) {
-    if (!s.rerolls) {
-      this.track(this.audio.reserve(realmAt(s.route, s.stop + 1).music));
-      this.track(this.art.reserveStop(s.route, s.stop + 1));
-      if (s.stop + 1 === ORBITAL_STOP) {
-        this.track(this.art.reserve(LASER, 'run'));
-        for (const id of ORBITAL_RECORDINGS) this.track(this.audio.reserve(id));
-      }
-    }
+    if (!s.rerolls) this.reserveArrival(s);
     for (const path of offerPictures(s))
       this.track(this.art.reserve(path, 'run'));
     if (!s.rerolls) this.track(this.art.prints.reserve(s.stop + 1));
+  }
+
+  private reserveArrival(s: FuryState) {
+    const stop = s.stop + 1;
+    this.track(this.audio.reserve(realmAt(s.route, stop).music));
+    this.track(this.art.reserveStop(s.route, stop));
+    // The incoming fight's medal opens before its own crossing.
+    const page = awardAfter({ seed: s.seed, stop });
+    if (page) {
+      for (const path of billPictures(page))
+        if (!this.art.ready(path)) this.track(this.art.reserve(path, 'run'));
+    }
+    if (stop === ORBITAL_STOP) {
+      this.track(this.art.reserve(LASER, 'run'));
+      for (const id of ORBITAL_RECORDINGS) this.track(this.audio.reserve(id));
+    }
   }
 
   /** Settles once every load the level has started has finished. */

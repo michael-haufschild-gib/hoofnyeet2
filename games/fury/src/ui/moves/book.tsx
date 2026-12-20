@@ -328,6 +328,7 @@ export function FuryMoves({
   if (practice)
     return (
       <PracticeFloor
+        earned={earned}
         host={host}
         audio={audio}
         art={art}

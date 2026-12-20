@@ -2,6 +2,7 @@ import { FuryPrints } from '../prints';
 import {
   GUNNER_SHEET,
   STUNT_SHEETS,
+  arenaPictures,
   prepareStuntPictures,
 } from './footwork/pictures';
 import { FURY_CATALOG, furyMediaPath, isMediaPath } from '../media';
@@ -24,7 +25,6 @@ import {
   type CommonArt,
   STUNT_CELLS,
   arrivalOutfit,
-  commonPictures,
   FALLOUT_SHEET,
   MUGS,
   SHOE_SHEET,
@@ -179,9 +179,9 @@ export class FuryArt {
     return texture;
   }
 
-  /** Loads the pony, faces and all fifty performances under the same gate. */
+  /** Loads the pony, faces and playable performances under the same gate. */
   prepareCommon(s?: FuryState) {
-    return prepareStuntPictures(commonPictures(s), (path) => this.load(path));
+    return prepareStuntPictures(arenaPictures(s), (path) => this.load(path));
   }
 
   /** The shop previews the options. An acquired piece stays with its owner across trips. */

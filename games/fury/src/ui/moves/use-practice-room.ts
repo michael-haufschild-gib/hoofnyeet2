@@ -11,6 +11,7 @@ import { PracticeRoom, type PracticePictures } from '../../practice';
 
 /** A paused run lends the current kit. Only a title rehearsal can borrow the book's pictures. */
 export interface PracticeVenue {
+  earned: number;
   host: Host;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
@@ -32,7 +33,13 @@ function useRenderer(host: Host) {
 }
 
 /** Share the host canvas and media across the lesson, its replay and the reward. */
-export function usePracticeRoom({ host, audio, art, pictures }: PracticeVenue) {
+export function usePracticeRoom({
+  host,
+  audio,
+  art,
+  pictures,
+  earned,
+}: PracticeVenue) {
   const [room, setRoom] = useState<PracticeRoom | 'loading' | 'failed'>(
     'loading',
   );
@@ -40,7 +47,7 @@ export function usePracticeRoom({ host, audio, art, pictures }: PracticeVenue) {
   useLayoutEffect(() => {
     const owner = new PracticeRoom(host, audio, art, pictures);
     let left = false;
-    void owner.open().then(
+    void owner.open(earned).then(
       (ready) => {
         if (!left && ready) setRoom(owner);
       },
@@ -53,7 +60,7 @@ export function usePracticeRoom({ host, audio, art, pictures }: PracticeVenue) {
       left = true;
       owner.dispose();
     };
-  }, [host, audio, art, pictures, attempt]);
+  }, [host, audio, art, pictures, earned, attempt]);
   const state = useRenderer(host);
   return {
     room:

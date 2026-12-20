@@ -1,5 +1,13 @@
 import type { Texture } from 'pixi.js';
-import type { FOOT_STARTS } from '../../sim/types/footwork';
+import { LOCAL_POWER } from '../../local-power';
+import {
+  FOOT_ENDS,
+  FOOT_STARTS,
+  powerAvailable,
+  powerCount,
+} from '../../sim/types/footwork';
+import type { FuryState } from '../../sim/types/types';
+import { commonPictures } from '../pictures';
 import { bookSheets } from '../players/booking';
 import { actorPath, costumePath } from '../players/program';
 
@@ -36,13 +44,8 @@ export function fitStuntCells(path: string, texture: Texture) {
   texture.update();
 }
 
-/** Practice and play need the whole bill, including the props borrowed from other gags. */
-export const FOOTWORK_PICTURES: readonly string[] = [
-  ...SHEETS,
+const SHARED = [
   actorPath('sheep'),
-  costumePath('rotisserie'),
-  costumePath('napalm'),
-  costumePath('bunker'),
   '/art/carnage/heart.webp',
   '/art/carnage/brain.webp',
   '/art/carnage/tooth.webp',
@@ -52,13 +55,39 @@ export const FOOTWORK_PICTURES: readonly string[] = [
   '/art/sprites/bone.webp',
 ];
 
+/** The first act in a family brings its whole rig, including hidden props. */
+export function billPictures(earned: number) {
+  const families = FOOT_STARTS.slice(0, Math.ceil(earned / FOOT_ENDS.length));
+  const pictures = families.map((family) => STUNT_SHEETS[family]);
+  if (families.includes('LLXRR')) pictures.push(GUNNER_SHEET);
+  // Pipes borrows the same cast as the last two families.
+  if (families.includes('LRLLX')) pictures.push(costumePath('bunker'));
+  if (families.includes('LRXLL'))
+    pictures.push(costumePath('rotisserie'), costumePath('napalm'));
+  return [...pictures, ...SHARED];
+}
+
+/** The full library for tooling and the local one-tap shuffle. */
+export const FOOTWORK_PICTURES = billPictures(
+  FOOT_STARTS.length * FOOT_ENDS.length,
+);
+
+/** The judges borrow court props before POWER opens. The next ticket plays at this fight's verdict. */
+export function arenaPictures(s?: FuryState) {
+  const bill =
+    !s || (LOCAL_POWER && powerAvailable(s.stop))
+      ? FOOTWORK_PICTURES
+      : billPictures(Math.max(1, powerCount(s.seed, s.stop + 1)));
+  return [...commonPictures(s), ...bill];
+}
+
 /** Take the smaller title claims immediately. Keep at most three large pages between
  * fetch and upload, even if all eleven could decode from cache in one turn. */
 export async function prepareStuntPictures(
-  others: readonly string[],
+  pictures: readonly string[],
   load: (path: string) => Promise<unknown>,
 ) {
-  const cast = new Set([...others, ...FOOTWORK_PICTURES]);
-  for (const sheet of SHEETS) cast.delete(sheet);
-  await Promise.all([...Array.from(cast, load), bookSheets(SHEETS, load)]);
+  const cast = new Set(pictures);
+  const sheets = SHEETS.filter((sheet) => cast.delete(sheet));
+  await Promise.all([...Array.from(cast, load), bookSheets(sheets, load)]);
 }

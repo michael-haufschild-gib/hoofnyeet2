@@ -6,26 +6,27 @@ import { STEP } from '../../sim/tuning';
 import type { FootMark } from '../../sim/types/footwork';
 import type { FuryArt } from '../art';
 import { MUGS } from '../pictures';
-import { actorPath, costumePath } from '../players/program';
+import { costumePath } from '../players/program';
 import { PonyView } from '../pony-view';
-import { FOOTWORK_PICTURES } from './pictures';
+import { FOOTWORK_PICTURES, billPictures } from './pictures';
 
-/** All room pictures exist in every arena. The title takes its own claim only on entry. */
-export const PRACTICE_PICTURES = [
-  ...new Set([
-    ...[...PONY_FRAMES]
-      .filter((frame) => frame.startsWith('sprites/'))
-      .map((frame) => '/art/' + frame + '.webp'),
-    ...MUGS,
-    costumePath('forelock'),
-    actorPath('sheep'),
-    '/art/carnage/splat.webp',
-    '/art/carnage/droplet.webp',
-    '/art/sprites/jetpack.webp',
-    '/art/sprites/wing-left.webp',
-    ...FOOTWORK_PICTURES,
-  ]),
+const TACK = [
+  ...[...PONY_FRAMES]
+    .filter((frame) => frame.startsWith('sprites/'))
+    .map((frame) => '/art/' + frame + '.webp'),
+  ...MUGS,
+  costumePath('forelock'),
+  '/art/sprites/jetpack.webp',
+  '/art/sprites/wing-left.webp',
 ];
+
+/** Every room borrows the pony and the props for its book, including the next practice step. */
+export function practicePictures(earned: number) {
+  return [...TACK, ...billPictures(earned)];
+}
+
+/** A complete rehearsal set for the full book. */
+export const PRACTICE_PICTURES = [...TACK, ...FOOTWORK_PICTURES];
 
 const INK = 0x290d24;
 const ARM = 128;

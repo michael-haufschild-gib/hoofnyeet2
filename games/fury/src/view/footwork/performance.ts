@@ -30,7 +30,7 @@ const PROGRAM = {
 };
 type Production = InstanceType<(typeof PROGRAM)[Family]>;
 
-/** The same performance in play and rehearsal. All sheets are resident, only one troupe is on stage. */
+/** The same performance in play and rehearsal. The earned bill is resident, one troupe is on stage. */
 export class FootworkShow {
   readonly view = new Container({ label: 'Power moves', visible: false });
   private readonly art: FuryArt;

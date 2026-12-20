@@ -4,21 +4,31 @@ import type { Host } from '../../../packages/host/src/index';
 import type { RenderHost } from '../../../packages/render/src/index';
 import type { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
-import { FOOTWORK_SOUNDS, startFootworkSound } from './audio/footwork';
+import {
+  billSounds,
+  FOOTWORK_SOUNDS,
+  startFootworkSound,
+} from './audio/footwork';
 import type { AudioId } from './audio/ids';
 import { STEP } from './sim/tuning';
 import { commandShow } from './sim/types/command';
 import type { FootCode, FootPress, FootMark } from './sim/types/footwork';
 import type { Side } from './sim/types/types';
 import { FuryArt } from './view/art';
-import { PRACTICE_PICTURES, type PracticeRig } from './view/footwork/drill';
+import {
+  practicePictures,
+  PRACTICE_PICTURES,
+  type PracticeRig,
+} from './view/footwork/drill';
 import { prepareStuntPictures } from './view/footwork/pictures';
 import { PracticeStage, type PracticeWindow } from './view/footwork/room';
 
+function practiceSounds(clips: readonly AudioId[]) {
+  return [...new Set<AudioId>(['kick', 'plush-swing', ...clips])];
+}
+
 /** The normal impact, swing and paid cues, even when the mixer is muted. */
-export const PRACTICE_SOUNDS: readonly AudioId[] = [
-  ...new Set<AudioId>(['kick', 'plush-swing', ...FOOTWORK_SOUNDS]),
-];
+export const PRACTICE_SOUNDS = practiceSounds(FOOTWORK_SOUNDS);
 
 type Page = Pick<Host, 'platform' | 'render' | 'audio'>;
 type Playback = {
@@ -124,19 +134,26 @@ export class PracticeRoom {
   }
 
   /** No network from a paused field. An interrupted title never attaches a half-built set. */
-  async open() {
+  async open(earned?: number) {
+    const { pictures, sounds } =
+      earned === undefined
+        ? { pictures: PRACTICE_PICTURES, sounds: PRACTICE_SOUNDS }
+        : {
+            pictures: practicePictures(earned),
+            sounds: practiceSounds(billSounds(earned)),
+          };
     const { scope, render, art, host } = this;
     if (this.title)
       await Promise.all([
-        this.audio.load(PRACTICE_SOUNDS),
-        prepareStuntPictures(PRACTICE_PICTURES, (path) => art.load(path)),
+        this.audio.load(sounds),
+        prepareStuntPictures(pictures, (path) => art.load(path)),
       ]);
     if (scope.disposed) return false;
-    if (!PRACTICE_PICTURES.every((path) => art.ready(path)))
+    if (!pictures.every((path) => art.ready(path)))
       throw new Error('Practice pictures unavailable');
     if (
       host.audio.device.state !== 'closed' &&
-      !PRACTICE_SOUNDS.every((id) => host.audio.sounds.buffer(id))
+      !sounds.every((id) => host.audio.sounds.buffer(id))
     )
       throw new Error('Practice sound unavailable');
     this.scene.mount(art, render);

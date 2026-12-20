@@ -1,3 +1,4 @@
+import { FOOTWORK } from '../sim/footwork';
 import { STEP } from '../sim/tuning';
 import { commandShow } from '../sim/types/command';
 import type { FootCode } from '../sim/types/footwork';
@@ -7,14 +8,19 @@ import type { AudioId } from './ids';
 import { FOOTWORK_FOLEY } from './foley';
 import type { FurySfx } from './sfx';
 
-/** The drill can preload exactly the one-shots used by the live command scores. */
-export const FOOTWORK_SOUNDS: readonly AudioId[] = [
-  ...new Set(
-    Object.values(FOOTWORK_FOLEY).flatMap((sequence) =>
-      sequence.map((note) => note.sound),
+/** The drill follows the printed order even if the foley table changes order. */
+export function billSounds(earned: number) {
+  return [
+    ...new Set(
+      FOOTWORK.slice(0, earned).flatMap(({ code }) =>
+        FOOTWORK_FOLEY[code].map((note) => note.sound),
+      ),
     ),
-  ),
-];
+  ];
+}
+
+/** All the one-shots used by the live command scores. */
+export const FOOTWORK_SOUNDS: readonly AudioId[] = billSounds(FOOTWORK.length);
 
 // Brass and long voices sit under the percussive attacks. Save space for the standard kick and kill cues.
 const TRIM: Partial<Record<FurySfx, number>> = {

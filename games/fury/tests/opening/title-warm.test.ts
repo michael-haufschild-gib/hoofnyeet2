@@ -13,7 +13,11 @@ import { FURY_SAVE } from '../../src/save/save';
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
 import { PRACTICE_PICTURES } from '../../src/view/footwork/drill';
-import { prepareStuntPictures } from '../../src/view/footwork/pictures';
+import {
+  GUNNER_SHEET,
+  STUNT_SHEETS,
+  prepareStuntPictures,
+} from '../../src/view/footwork/pictures';
 import { prepareFury } from '../../src/view/context';
 import { openingRoom } from './sound-room';
 
@@ -288,7 +292,7 @@ void test('a carried version four laser before level 20 shares its preview sheet
   }
 });
 
-void test('a mobile rehearsal closes shared title bitmaps but Play can rebuild every picture without downloading those shared bytes twice', async (t) => {
+void test('after full title Practice a fresh Farm rebuilds the shared pictures once and leaves locked families behind', async (t) => {
   const { audio, requests } = await openingRoom(t, 128);
   const preview = new FuryPreview(audio, 'mobile');
   preview.select(FARM, MIX);
@@ -312,7 +316,11 @@ void test('a mobile rehearsal closes shared title bitmaps but Play can rebuild e
     assert.equal(art.get(TORSO).width, 128);
     assert.deepEqual(
       PRACTICE_PICTURES.filter((p) => !art.ready(p)),
-      [],
+      [
+        ...Object.values(STUNT_SHEETS).slice(1),
+        GUNNER_SHEET,
+        '/arcade/cast/rotisserie.webp',
+      ],
     );
     assert.equal(requests.filter((p) => p === TORSO).length, 1);
   } finally {

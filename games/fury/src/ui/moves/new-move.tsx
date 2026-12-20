@@ -78,6 +78,7 @@ function LessonPage({
           </div>
         </header>
         <PowerReel
+          earned={page}
           returning={returning}
           host={host}
           kit={kit}

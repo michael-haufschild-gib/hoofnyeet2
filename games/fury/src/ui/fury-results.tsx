@@ -6,10 +6,11 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import { CurtainPony } from './cameos/portrait';
+import { OpenCasket } from './cameos/casket';
 import './cameos/curtain.css';
+import './cameos/casket.css';
 import { venueAt } from '../sim/content/venues';
-import { actorDef } from '../sim/content/roster';
+import { actorDef, type ActorId, type Gait } from '../sim/content/roster';
 import type { FurySave } from '../save/save';
 import type { FuryState } from '../sim/types/types';
 import { coronersNote } from '../content/quips';
@@ -29,17 +30,62 @@ interface ResultsProps {
   onTitle: () => void;
 }
 
-/** What the pony is now. A different answer every death. */
-const FATES = [
-  'You are glue',
-  'Dog food',
-  'Pony tartare',
-  'Lasagne',
-  'Gelatine',
-  'Gone to a farm upstate',
-  'Violin strings',
-  'A cautionary tale',
-];
+const EPITAPHS: Partial<Record<ActorId, string>> = {
+  sheep: 'Counted one. Slept forever.',
+  panicWool: 'Shear bloody murder.',
+  goose: 'Black tie funeral.',
+  fireGoose: 'Pre-cremated.',
+  foreMan: 'The arse lives on.',
+  hindMan: 'Rear-ended.',
+  costume: 'Two men. One alibi.',
+  flexPig: 'Pork slam.',
+  palePig: 'He needed the blood.',
+  wiener: 'Death by hot dog.',
+  fireWagon: 'Sirens at the wake.',
+  buck: 'Buried with the nuts.',
+  groom: 'Till death. That was quick.',
+  rooster: 'Serves four.',
+  eggatha: 'Free-range murder.',
+  porkchop: 'Buried under bacon.',
+  panicEgg: 'Sunny side down.',
+  aceEgg: 'Pilot over easy.',
+  baler: 'Now sold by the bale.',
+  donut: 'Rest in grease.',
+  jaws: 'Open casket. No jaw.',
+  piano: 'Buried in A flat.',
+  grand: 'Buried in A flat.',
+  cabinet: 'Filed under glue.',
+  stamp: 'Death approved.',
+  officeGoose: 'Position now vacant.',
+  moderator: 'Permanently banned.',
+  podfather: 'Three hours left.',
+  skeleton: 'Spare parts.',
+  ghost: 'You haunt it now.',
+  rescue: 'Dead on arrival.',
+  ufo: 'Beamed straight up.',
+  mothership: 'Abducted. Kept the legs.',
+  lobster: 'Buried at bidet.',
+  boar: 'Extinct. Again.',
+  diva: 'A hearse in B flat.',
+  appendix: 'Organ donor.',
+  grinder: 'Now sold by weight.',
+  tnt: 'Several small funerals.',
+  casket: 'Free delivery.',
+  reaper: 'No running by the pool.',
+  turkey: 'You’re the stuffing.',
+  cuckoo: 'Time of death? Yes.',
+  sun: 'SPF zero.',
+  blueSun: 'SPF zero.',
+};
+
+const LAST_STEPS: Record<Gait, string> = {
+  walk: 'Trampled at a stroll.',
+  drive: 'Roadkill. Still warm.',
+  roll: 'Flat rate burial.',
+  fly: 'Death by air mail.',
+  hop: 'Bounced to bits.',
+  float: 'You float too, now.',
+};
 
 function Hoofprint() {
   return (
@@ -67,36 +113,28 @@ function Hoofprint() {
   );
 }
 
-function culprit({ killer, route, stop }: FuryState) {
-  if (killer && climateRole(venueAt(route, stop).level, killer))
-    return 'Killed by ' + CLIMATE.name + '.';
-  return 'Killed by ' + (killer ? actorDef(killer).name : 'bad luck') + '.';
+function deathNotice({ killer, route, stop }: FuryState) {
+  if (!killer) return { by: 'bad luck', line: 'Back in a bit.' };
+  if (climateRole(venueAt(route, stop).level, killer))
+    return { by: CLIMATE.name, line: 'Carbon hoofprint.' };
+  const actor = actorDef(killer);
+  return { by: actor.name, line: EPITAPHS[killer] ?? LAST_STEPS[actor.gait] };
 }
 
-function Verdict({
-  state,
-  fresh,
-  daily,
-}: Pick<ResultsProps, 'state' | 'fresh' | 'daily'>) {
+function Verdict({ state, daily }: Pick<ResultsProps, 'state' | 'daily'>) {
   const { tally, stop } = state;
   const where = venueAt(state.route, stop).title;
-  const fate = FATES[(tally.deaths + stop) % FATES.length];
+  const { by, line } = deathNotice(state);
   return (
     <div className="fury-verdict">
-      <div className="fury-victim">
-        <CurtainPony
-          stop={stop}
-          fresh={fresh}
-          deaths={tally.deaths}
-          place="report"
-        />
-        <div>
-          <p className="fury-where">
-            {daily && 'Daily · '}Level {stop + 1} · {where}
-          </p>
-          <h2>{fresh ? 'New record!' : fate}</h2>
-          <p>{culprit(state)}</p>
-        </div>
+      <p className="fury-where">
+        {daily && 'Daily · '}Level {stop + 1} · {where}
+      </p>
+      <h2 id="fury-decision">YOU DIED</h2>
+      <OpenCasket stop={stop} deaths={tally.deaths} />
+      <div className="fury-obituary">
+        <p id="fury-cause">Killed by {by}.</p>
+        <p>{line}</p>
       </div>
       <p className="fury-note">
         <b>Coroner’s note</b> {coronersNote(state)}
@@ -105,13 +143,18 @@ function Verdict({
   );
 }
 
-function Findings({ state, save }: Pick<ResultsProps, 'state' | 'save'>) {
+function Findings({
+  state,
+  save,
+  fresh,
+}: Pick<ResultsProps, 'state' | 'save' | 'fresh'>) {
   const tally = state.tally;
   const accuracy = Math.round((100 * tally.perfects) / Math.max(1, tally.hits));
   return (
     <div className="fury-final">
+      <Hoofprint />
       <p className="fury-score">
-        <small>Score</small>
+        <small>Score{fresh && ' · New record!'}</small>
         {tally.score.toLocaleString('en-US')}
       </p>
       <FuryStats
@@ -151,6 +194,7 @@ function Retry({ state, onAgain }: Pick<ResultsProps, 'state' | 'onAgain'>) {
     <MenuButton
       className="fury-button fury-play"
       ref={button}
+      aria-describedby="fury-decision fury-cause"
       onPointerDown={(event) => {
         if (event.button === 0) down.current = 'pointer';
       }}
@@ -196,16 +240,15 @@ export function FuryResults({
       <div className="fury-autopsy" data-record={fresh}>
         {report ? (
           <section className="fury-findings" aria-label="Coroner’s report">
-            <Hoofprint />
             <div className="fury-report">
-              <Verdict state={state} fresh={fresh} daily={daily} />
-              <Findings state={state} save={save} />
+              <Verdict state={state} daily={daily} />
+              <Findings state={state} save={save} fresh={fresh} />
             </div>
           </section>
         ) : (
-          <p className="fury-culprit">
+          <p className="fury-culprit" id="fury-cause">
             <TitleGlyph name="skull" />
-            {culprit(state)}
+            Killed by {deathNotice(state).by}.
           </p>
         )}
         <div className="fury-repeat">
@@ -216,7 +259,8 @@ export function FuryResults({
             </MenuButton>
           ) : (
             <span className="fury-stub">
-              <small>Score</small>
+              <small id="fury-decision">YOU DIED</small>
+              <span className="fury-sr">Score</span>
               {state.tally.score.toLocaleString('en-US')}
             </span>
           )}

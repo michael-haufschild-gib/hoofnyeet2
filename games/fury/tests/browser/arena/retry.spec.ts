@@ -23,10 +23,13 @@ test('a death retry ignores keyboard and thumb presses through a phone turn and 
   await runPlaying(page);
   await seekTick(page, 2);
   const retry = await furyState(page);
+  const { carriedKicks, ...tally } = dead.checkpoint.tally;
+  expect(carriedKicks).toBe(14);
   expect(retry.checkpoint).toEqual({
     ...dead.checkpoint,
-    tally: { ...dead.checkpoint.tally, forfeitedAt: 6 },
+    tally: { ...tally, forfeitedAt: 6 },
   });
+  expect(retry.checkpoint.tally).not.toHaveProperty('carriedKicks');
   expect(retry.meter.rage).toBe(0);
   expect(specialCharge(retry)).toBe(0);
   expect(retry.goTick).toBe(426);

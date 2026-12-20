@@ -237,6 +237,15 @@ void test('an AUTO lane stays legible on a short phone and another target on tha
   assert.equal(title.tint, 0xfff2a8);
 });
 
+void test('a full Rage bank asks for contact before starting the nine-second show', async (t) => {
+  const { s, read } = await scoreboard(t);
+  s.meter.rage = 1;
+  marchingSheep(s, 0.02, 1);
+  assert.deepEqual(read(), ['AUTO · WOODCHIPPER', 'KICK!']);
+  playButtons(s, 'R');
+  assert.deepEqual(read(1280, 720), ['AUTO · WOODCHIPPER', 'RAMPAGE!']);
+});
+
 void test('a quiet Rampage asks for contact and restores the full title as soon as the kick lands', async (t) => {
   const { s, read } = await scoreboard(t);
   startRampage(s, 7);

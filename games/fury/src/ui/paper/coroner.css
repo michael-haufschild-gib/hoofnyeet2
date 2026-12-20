@@ -1,111 +1,271 @@
-.fury-cutout[data-place='report'] {
-  width: min(95%, 25vh, 14rem);
-  height: auto;
-  background: radial-gradient(ellipse closest-side, #ffbe42, transparent);
-  filter: drop-shadow(0 5px 0 #27052133);
-  transform-origin: 50% 93%;
-  animation: fury-thud 0.39s cubic-bezier(0.43, 0.04, 0.62, 0.79);
+.fury-findings {
+  margin-block: auto;
+  width: 100%;
 }
 
-@keyframes fury-thud {
-  0% {
-    transform: translateY(-95%) rotate(24deg);
-  }
-  60% {
-    transform: rotate(-7deg);
-  }
-  81% {
-    transform: translateY(-6%) rotate(2deg);
-  }
+.fury-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(1rem, 4vw, 3.1rem);
+  align-items: center;
+  font-weight: 900;
+  line-height: 1.16;
+  font-size: clamp(0.875rem, min(1.92vw, 2.46vh), 1.26rem);
+  overflow-wrap: anywhere;
+}
+
+.fury-verdict,
+.fury-final {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+}
+
+.fury-verdict {
+  grid-template-areas: 'level' 'death' 'coffin' 'cause' 'report';
+  gap: 0.48em;
+  color: #fff7dc;
 }
 
 .fury-where {
+  grid-area: level;
+  color: #99e0ce;
   font-size: 0.86em;
   font-weight: 1000;
+  letter-spacing: 0.075em;
   text-transform: uppercase;
-  letter-spacing: 0.045em;
-}
-
-.fury-victim h2 {
-  margin: 0.08em 0 0.18em;
-  font-size: clamp(1.9rem, min(5vw, 6.5vh), 3.7rem);
-  line-height: 0.97;
-  color: #ad133a;
-  text-shadow: 0 0.054em #fdbb71;
-  transform: rotate(-3deg);
   text-wrap: balance;
-  animation: fury-stamp 0.24s ease-out 0.18s both;
 }
 
-@keyframes fury-stamp {
-  from {
-    transform: translateX(22%) rotate(7deg);
-  }
-  62% {
-    transform: translateX(-3%) rotate(-5deg);
-  }
+.fury-verdict h2 {
+  grid-area: death;
+  font-size: clamp(2.625rem, min(8.2vw, 10.8vh), 5.9rem);
+  line-height: 1;
+  transform: rotate(-2deg);
+  text-shadow:
+    0 0.055em #cf3742,
+    0 0.1em #741a34,
+    0 0.15em #130e1e;
 }
 
-.fury-autopsy[data-record='true'] h2 {
-  color: #9d0f49;
-  text-shadow: 0 0.06em #ffac3e;
+.fury-verdict .fury-casket {
+  grid-area: coffin;
+}
+
+.fury-obituary {
+  grid-area: cause;
+  text-wrap: balance;
+  font-size: 1.14em;
+}
+
+.fury-obituary p + p {
+  margin-top: 0.18em;
+  font: 400 1.12em/1.1 var(--display);
+  color: #ffd17e;
 }
 
 .fury-note {
-  color: #39132f;
-  max-width: 23rem;
-  font-size: 0.91em;
+  grid-area: report;
+  max-width: 24rem;
+  margin-top: 0.44em;
+  border-top: 2px dashed #95cace85;
+  padding-top: 0.62em;
+  font-size: 0.92em;
+  color: #d7e7e9;
   text-wrap: pretty;
-  margin-top: 0.32em;
 }
 
 .fury-note b {
   display: block;
-  color: #971336;
-  font: 400 1.18em/1.12 var(--display);
+  color: #9ce6d6;
+  font: 400 1.13em/1.16 var(--display);
+}
+
+/* A coroner's tear-off slip beside the open casket. */
+.fury-final {
+  position: relative;
+  container-type: inline-size;
+  gap: clamp(0.8em, 2.66vh, 1.4em);
+  padding: clamp(1.1em, 3vw, 1.8em) 1.2em;
+  border-radius: 0.62em;
+  border: 0.25em solid #190e22;
+  background: linear-gradient(168deg, #fff9e1 36%, #ffedc5 36.3%);
+  box-shadow:
+    inset 0 -0.32em #dfa166,
+    0 0.2em #190e22,
+    0 0.44em #09041d70;
 }
 
 .fury-hoofprint {
   position: absolute;
-  top: min(1.12rem, 2vh);
-  left: min(1.12rem, 1.6vw);
-  width: min(8vw, 12vh, 6.5rem);
+  top: -0.59em;
+  left: -0.46em;
+  width: min(15%, 9.2vh);
   pointer-events: none;
   transform: rotate(-17deg);
-  color: #c02040;
-  animation: fury-mark 0.17s cubic-bezier(0.18, 1.58, 0.38, 1) 0.26s backwards;
+  color: #b62042;
+  filter: drop-shadow(0 2px #fff2d0);
 }
 
-.fury-spatter {
-  animation: fury-mark 0.23s ease-out 0.26s backwards;
-  transform-origin: center;
+.fury-score {
+  line-height: 1;
+  text-shadow: 0 0.05em #f4b650;
+  --score-size: clamp(2rem, min(5.84vw, 8.6vh), 3.94rem);
+  font-size: var(--score-size);
 }
 
-@keyframes fury-mark {
-  from {
-    transform: rotate(1deg) scale(0);
+.fury-final .fury-score {
+  font-size: min(14.75cqw, var(--score-size));
+}
+
+.fury-score small {
+  display: block;
+  margin-bottom: 0.36em;
+  font:
+    1000 clamp(0.75rem, 1.55vw, 1rem)/1.16 Nunito,
+    system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  color: #8a163c;
+  letter-spacing: 0.075em;
+  text-shadow: none;
+}
+
+.fury-final .fury-records {
+  width: 100%;
+  gap: 0.74em 0.6em;
+  padding: 0.74em 0.4em;
+  margin: 0;
+  background: #29182e;
+  color: #fff8df;
+  border-radius: 0.62em;
+  line-height: 1;
+}
+
+.fury-final .fury-records > div {
+  flex: 1 1 22%;
+}
+
+.fury-final .fury-records > div:first-child {
+  flex-basis: 42%;
+}
+
+.fury-final .fury-records dt {
+  color: #ffcf6a;
+  font-size: clamp(0.7rem, 0.78em, 0.94rem);
+  margin-bottom: 0.22em;
+  font-weight: 1000;
+  opacity: 1;
+}
+
+.fury-final .fury-records dd {
+  font-size: 1.3em;
+}
+
+.fury-final .fury-news h3 {
+  color: #841337;
+}
+
+@media (max-width: 509px),
+  (orientation: portrait) and (max-width: 950px) and (min-height: 780px) {
+  .fury-report {
+    grid-template-columns: minmax(0, 1fr);
+    gap: min(2.2vh, 1.3rem);
+    font-size: clamp(0.86rem, min(4vw, 1.78vh), 1.21rem);
+  }
+
+  .fury-casket {
+    width: min(74vw, 22vh, 19rem);
+  }
+
+  .fury-verdict h2 {
+    font-size: clamp(2.5rem, min(15.3vw, 7.6vh), 5.3rem);
+  }
+
+  .fury-score {
+    --score-size: clamp(2rem, min(10.4vw, 4.9vh), 3.6rem);
   }
 }
 
-@media (orientation: portrait) and (max-width: 950px) and (min-height: 880px) {
-  .fury-hoofprint {
-    width: min(15vw, 5.5rem);
-    left: min(6vw, 2rem);
+@media (max-width: 509px),
+  (orientation: portrait) and (max-width: 950px) and (min-height: 780px),
+  (max-height: 540px) {
+  .fury-verdict {
+    gap: 0.4em;
+  }
+
+  .fury-note {
+    margin: 0;
+    padding-top: 0.43em;
+  }
+
+  .fury-note b {
+    display: inline;
+  }
+
+  .fury-note b::after {
+    content: ' •';
+  }
+
+  .fury-final {
+    padding: 0.52em 0.63em 0.78em;
+    gap: 0.49em;
+  }
+
+  .fury-final .fury-records {
+    gap: 0.42em;
+    padding: 0.43em;
   }
 }
 
-@media (max-width: 509px) and (max-height: 766px), (max-height: 370px) {
-  .fury-hoofprint {
-    top: -0.58rem;
-    left: -0.5rem;
-    width: 2.85rem;
-    z-index: 1;
-    filter: drop-shadow(0 2px #fff2d0);
+@media (max-width: 509px) and (max-height: 800px),
+  (min-width: 510px) and (max-height: 540px) {
+  .fury-verdict {
+    grid-template-columns: minmax(0, 0.76fr) minmax(0, 1fr);
+    grid-template-areas:
+      'level level'
+      'coffin death'
+      'coffin cause'
+      'report report';
+    align-items: center;
+  }
+
+  .fury-casket {
+    width: 100%;
+  }
+
+  .fury-verdict h2 {
+    align-self: end;
+    font-size: clamp(1.6rem, 10vw, 2.8rem);
+  }
+
+  .fury-obituary {
+    font-size: 1em;
+    align-self: start;
   }
 }
 
-@media (min-width: 510px) and (max-height: 370px) {
-  .fury-hoofprint {
-    width: 1.61rem;
+@media (min-width: 510px) and (max-height: 540px) {
+  .fury-report {
+    gap: 2.5vw;
+    font-size: clamp(0.81rem, min(2.2vw, 3.92vh), 1rem);
+  }
+
+  .fury-verdict h2 {
+    font-size: min(5.34vw, 9.75vh);
+  }
+
+  .fury-casket {
+    max-width: 42vh;
+    justify-self: end;
+  }
+
+  .fury-score {
+    --score-size: min(5.24vw, 10.2vh);
+  }
+
+  .fury-final .fury-news {
+    font-size: clamp(0.75rem, 2.08vw, 0.92rem);
   }
 }

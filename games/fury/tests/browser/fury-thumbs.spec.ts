@@ -197,6 +197,7 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   context,
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const run = createFury({ seed: 11, perks: ['long', 'discount'] }).checkpoint;
   run.stop = 24;
   run.tally = {
@@ -226,10 +227,23 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   await expect(findings.getByText(/Killed by /)).toBeVisible();
   await expect(findings.getByRole('listitem')).toHaveCount(4);
   await expect(findings).toContainText('99,123,456');
+  await expect(again).toHaveAccessibleDescription(/^YOU DIED Killed by /);
+  await expect(findings).not.toContainText('New record!');
+  const casket = findings.locator('.fury-casket');
+  const body = casket.locator('.fury-cutout');
+  await expect(body).toHaveAttribute('data-pose', 'doughnut');
+  expect(
+    await casket.evaluate((box) => box.getAnimations({ subtree: true }).length),
+  ).toBe(0);
+  await expect(casket.getByText('B.R.B.', { exact: true })).toBeInViewport();
   for (const size of thumbViewports) {
     await page.setViewportSize(size);
     await expect(again).toBeInViewport({ ratio: 1 });
     await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(casket).toBeInViewport({ ratio: 1 });
+    await expect(
+      findings.getByRole('heading', { name: 'YOU DIED' }),
+    ).toBeInViewport({ ratio: 1 });
     await expect
       .poll(() =>
         report.evaluate((el) => [
@@ -254,6 +268,7 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   expect(retry.perks).toEqual(perks);
   expect(retry.tally.score).toBe(run.tally.score);
   await seekTick(page, 4_500);
+  await expect(body).toHaveAttribute('data-pose', 'dizzy');
   await title.tap();
   await expect(
     page.getByRole('button', { name: /Keep kicking.*level 25/ }),

@@ -1,0 +1,167 @@
+.fury-casket {
+  margin: 0;
+  position: relative;
+  container-type: inline-size;
+  width: min(85%, 40vh, 21rem);
+  aspect-ratio: 320 / 264;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.fury-casket::before {
+  content: '';
+  position: absolute;
+  inset: 84% -3% -2%;
+  background: radial-gradient(ellipse closest-side, #0d0b1ae0 65%, transparent);
+}
+
+.fury-lining,
+.fury-coffin,
+.fury-box,
+.fury-cutout[data-place='report'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+
+.fury-lining {
+  transform-origin: 50% 73%;
+}
+
+.fury-cutout[data-place='report'] {
+  inset: 0 16% auto;
+  width: 68%;
+  transform-origin: 48% 93%;
+}
+
+.fury-box {
+  transform-origin: 83% 90%;
+}
+
+/* A mechanical sign on the front rail. Hold the punchline with motion off. */
+.fury-plate {
+  position: absolute;
+  inset: 77.5% 33% 6%;
+  overflow: hidden;
+  color: #301225;
+  font: 400 12.4cqw/1 var(--display);
+}
+
+.fury-plate span {
+  height: 100%;
+  display: grid;
+  align-items: center;
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fury-cutout[data-place='report'] {
+    animation: fury-last-kick 1.8s ease-in-out;
+  }
+  .fury-lining {
+    animation: fury-hinge 1.8s ease-in-out;
+  }
+  .fury-box {
+    animation: fury-rattle 1.8s ease-in-out;
+  }
+  .fury-plate span {
+    animation: fury-amend 0.31s cubic-bezier(0.52, 0, 0.2, 1) 0.98s backwards;
+  }
+}
+
+@keyframes fury-last-kick {
+  from {
+    transform: translateY(-4%) rotate(-5deg);
+  }
+  10% {
+    transform: translateY(5%) rotate(3deg);
+  }
+  17% {
+    transform: rotate(-2deg);
+  }
+  26%,
+  44% {
+    transform: none;
+  }
+  51% {
+    transform: translateY(5%) rotate(-2deg);
+  }
+  56% {
+    transform: translateY(-5%) rotate(6deg);
+  }
+  63% {
+    transform: translateY(3%) rotate(-4deg);
+  }
+  72% {
+    transform: rotate(1deg);
+  }
+  85% {
+    transform: none;
+  }
+}
+
+@keyframes fury-hinge {
+  0%,
+  10%,
+  28%,
+  55% {
+    transform: none;
+  }
+  14% {
+    transform: rotate(-3deg);
+  }
+  21% {
+    transform: rotate(2deg);
+  }
+  61% {
+    transform: rotate(5deg);
+  }
+  68% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(1deg);
+  }
+  87% {
+    transform: none;
+  }
+}
+
+@keyframes fury-rattle {
+  0%,
+  9%,
+  24%,
+  53% {
+    transform: none;
+  }
+  13% {
+    transform: translateY(2%) rotate(1deg);
+  }
+  17% {
+    transform: rotate(-1.5deg);
+  }
+  57% {
+    transform: rotate(5deg);
+  }
+  62% {
+    transform: rotate(-2deg);
+  }
+  70% {
+    transform: rotate(1.2deg);
+  }
+  77% {
+    transform: none;
+  }
+}
+
+@keyframes fury-amend {
+  from {
+    transform: translateY(0);
+  }
+  73% {
+    transform: translateY(-106%);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}

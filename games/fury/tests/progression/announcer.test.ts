@@ -38,7 +38,7 @@ void test('first-wave lessons and new hires remain readable when a kick cashes i
   const layout = standsLayout(320, 568);
   const seed = 11;
   const { checkpoint } = furySim.create({ seed, perks: ['vows'] }, []);
-  function opening(level: number) {
+  function opening(level: number, elapsed = 0) {
     const resume = { ...checkpoint, stop: level - 1, rage: 1 };
     const s = furySim.create({ seed, resume }, []);
     const { show, cues } = announcerStage();
@@ -51,6 +51,7 @@ void test('first-wave lessons and new hires remain readable when a kick cashes i
     assert.equal(s.step, 66);
     banner.update(s, layout, s.time);
     for (const event of events) directShow(show, s, event);
+    if (elapsed) banner.update(s, layout, elapsed);
     assert.deepEqual(cues, []);
     marchingSheep(s, s.time + 0.035, 1);
     furySim.step(s, ['R'], events);
@@ -63,19 +64,27 @@ void test('first-wave lessons and new hires remain readable when a kick cashes i
       line.text.replaceAll('\n', ' '),
     );
   }
+  for (const elapsed of [1 / 60, 1 / 30, 0.5])
+    assert.deepEqual(opening(7, elapsed), [
+      'PILE DRIVER',
+      'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.',
+    ]);
   const hats = ['TIN HATS', 'KICK IT OR FIRE A BASTARD THROUGH IT'];
   const aim = 'CLEAN KICKS AIM THE CREW.';
-  assert.deepEqual([7, 10, 14, 15, 16, 22, 28, 34, 8].map(opening), [
-    ['PILE DRIVER', 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.'],
-    ['FALLING FRIDGE', 'ON PAYROLL. NAIL A KICK TO AIM IT.'],
-    hats,
-    hats,
-    ['SHEEP CANNON', aim],
-    ['PLAGUE OF FROGS', aim],
-    ['CURLY COIL', aim],
-    ['COLD KNUCKLE SANDWICH', aim],
-    ['RAMPAGE!', 'KICK TO TRAMPLE • BOSSES BITE BACK'],
-  ]);
+  assert.deepEqual(
+    [7, 10, 14, 15, 16, 22, 28, 34, 8].map((level) => opening(level)),
+    [
+      ['PILE DRIVER', 'KICK ON THE GOLD ARROW. FLATTEN THE QUEUE.'],
+      ['FALLING FRIDGE', 'ON PAYROLL. NAIL A KICK TO AIM IT.'],
+      hats,
+      hats,
+      ['SHEEP CANNON', aim],
+      ['PLAGUE OF FROGS', aim],
+      ['CURLY COIL', aim],
+      ['COLD KNUCKLE SANDWICH', aim],
+      ['RAMPAGE!', 'KICK TO TRAMPLE • BOSSES BITE BACK'],
+    ],
+  );
 });
 
 void test('the Jawbreaker lifts the last Riverdance clear during its leap and leaves new tricks intact', (t) => {

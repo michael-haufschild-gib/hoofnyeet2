@@ -29,6 +29,7 @@ test('an offline Continue opens the inventory, spends a special, dies, shows the
   page,
   context,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await continueFifth(page);
   const files = arrivals(page);
   await context.setOffline(true);
@@ -55,6 +56,20 @@ test('an offline Continue opens the inventory, spends a special, dies, shows the
   const portrait = page.locator('.fury-portrait');
   await expect(portrait).toBeVisible();
   await expect(portrait).toHaveJSProperty('naturalWidth', 512);
+  const report = page.getByRole('region', { name: 'Coroner’s report' });
+  await expect(report.getByRole('heading', { name: 'YOU DIED' })).toBeVisible();
+  await expect(report.locator('.fury-score small')).toContainText(
+    'New record!',
+  );
+  await expect(report.locator('.fury-cutout')).toHaveAttribute(
+    'data-pose',
+    'dizzy',
+  );
+  await expect(report.locator('.fury-paper-act')).toHaveCSS(
+    'animation-iteration-count',
+    'infinite',
+  );
+  await expect(report.getByText('B.R.B.', { exact: true })).toBeInViewport();
   await page.getByRole('button', { name: /Again/ }).click();
   await runPlaying(page);
   await seekTick(page, 300);

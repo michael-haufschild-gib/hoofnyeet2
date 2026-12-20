@@ -37,6 +37,12 @@ type Chamber =
   | 'aim'
   | 'both';
 
+function rageTitle(s: FuryState, raging: boolean) {
+  if ((raging || s.meter.rage === 1) && !landedRecently(s) && oppositionLeft(s))
+    return 'KICK!';
+  return raging ? 'RAMPAGE!' : 'RAGE';
+}
+
 function laneWord(side: Side, compact: boolean): Chamber {
   if (side === -1) return compact ? 'LEFT' : 'KICK LEFT';
   return compact ? 'RIGHT' : 'KICK RIGHT';
@@ -223,8 +229,7 @@ export class Hud {
     const raging = rampage(s);
     const span = RAMPAGE_TIME * s.mods.furyTime;
     const fill = raging ? (s.meter.until - s.time) / span : s.meter.rage;
-    const cold = raging && !landedRecently(s) && oppositionLeft(s);
-    this.rage.title.text = cold ? 'KICK!' : raging ? 'RAMPAGE!' : 'RAGE';
+    this.rage.title.text = rageTitle(s, raging);
     this.rage.title.tint = raging ? 0xfff2a8 : 0xffd0ec;
     this.mug.visible = rageEnd - left >= 99 * layout.ui;
     const start = left + (this.mug.visible ? 28 * layout.ui : 0);

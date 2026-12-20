@@ -1,18 +1,21 @@
 .fury-veil.fury-results {
+  --lamp: 33% 38%;
   --rim: max(10px, 2.4vh);
   padding: max(var(--rim), env(safe-area-inset-top))
     max(var(--rim), env(safe-area-inset-right))
     max(14px, var(--rim), env(safe-area-inset-bottom))
     max(var(--rim), env(safe-area-inset-left));
-  background-color: #321225;
+  background-color: #130e20;
   background-image:
-    radial-gradient(ellipse, transparent 30%, #190920d5 93%),
-    radial-gradient(#38113470 1.55px, transparent 1.8px),
-    linear-gradient(158deg, #a02d4f, #771546);
-  background-size:
-    cover,
-    8px 8px,
-    cover;
+    radial-gradient(ellipse at var(--lamp), transparent 25%, #0b091dd9 96%),
+    radial-gradient(ellipse at var(--lamp), #246260, transparent 52%),
+    repeating-linear-gradient(
+      96deg,
+      #191329 0,
+      #332139 4%,
+      #181025 7%,
+      #130e20 8%
+    );
   animation: none;
   justify-content: flex-start;
   overflow: hidden auto;
@@ -35,6 +38,9 @@
     align-items: center;
     gap: 0.48em;
     max-width: min(35rem, 100%);
+    background: #1d1026ed;
+    border-radius: 0.56em;
+    padding: 0.25em 0.56em;
     color: #fff0cb;
     font: 400 clamp(1rem, min(5.2vw, 3.15vh), 1.87rem)/1.1 var(--display);
     text-wrap: balance;
@@ -59,101 +65,6 @@
   color: var(--ink);
 }
 
-.fury-findings {
-  margin-block: auto;
-  position: relative;
-  border: clamp(3px, 0.53vw, 6px) solid var(--ink);
-  border-radius: 1.4rem;
-  background: linear-gradient(157deg, #fff9df 49%, #ffedbc 50%);
-  box-shadow:
-    inset 0 -0.38rem #e5a966,
-    0 0.25rem var(--ink),
-    0 0.5rem #260a2780;
-}
-
-.fury-report {
-  display: grid;
-  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-  --pad: clamp(12px, min(2.45vw, 3.1vh), 2rem);
-  padding: var(--pad) var(--pad) calc(var(--pad) + 0.4rem);
-  align-items: center;
-  font-weight: 900;
-  line-height: 1.18;
-  font-size: clamp(0.85rem, min(1.84vw, 2.36vh), 1.23rem);
-  overflow-wrap: anywhere;
-}
-
-.fury-verdict,
-.fury-victim,
-.fury-final {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 0.46em;
-}
-
-.fury-verdict {
-  padding-right: var(--pad);
-}
-
-.fury-final {
-  height: 100%;
-  padding-left: var(--pad);
-  border-left: 2px dashed #a65f54;
-  gap: clamp(0.5em, 2.44vh, 1.48em);
-  min-width: 0;
-}
-
-.fury-score {
-  color: var(--ink);
-  text-shadow: 0 0.05em #f4b650;
-  line-height: 1;
-  font-size: clamp(2.1rem, min(6.6vw, 11.2vh), 4.85rem);
-}
-
-.fury-score small {
-  display: block;
-  color: #8a163c;
-  font:
-    1000 clamp(0.75rem, 1.55vw, 1rem)/1.16 Nunito,
-    system-ui,
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  text-shadow: none;
-}
-
-.fury-final .fury-records {
-  width: 100%;
-  gap: 0.53em 0.94em;
-  padding: 0.59em 0.3em;
-  margin: 0;
-  background: #401330;
-  color: #fff8df;
-  border-radius: 0.86em;
-  line-height: 1;
-}
-
-.fury-final .fury-records > div {
-  flex: 1 1 auto;
-}
-
-.fury-final .fury-records dt {
-  color: #ffcf6a;
-  font-size: clamp(0.7rem, 0.78em, 0.94rem);
-  margin-bottom: 0.22em;
-  font-weight: 1000;
-  opacity: 1;
-}
-
-.fury-final .fury-records dd {
-  font-size: 1.34em;
-}
-
-.fury-final .fury-news h3 {
-  color: #841337;
-}
-
 .fury-repeat {
   position: sticky;
   bottom: 0;
@@ -170,11 +81,14 @@
   display: grid;
   align-content: center;
   min-height: 84%;
-  background: #ffecac;
+  background: #2e1525;
+  color: #fff2bc;
   border-radius: 0.36em;
   border: 3px solid var(--ink);
   transform: rotate(4deg);
-  box-shadow: 0 0.18em var(--ink);
+  box-shadow:
+    0 0.18em var(--ink),
+    inset 0 0 0 2px #c34c54;
   font: 400 clamp(0.81rem, min(4vw, 2.92vh), 1.62rem)/1 var(--display);
   overflow-wrap: anywhere;
   padding-block: 0.25em;
@@ -182,9 +96,9 @@
 
 .fury-stub small {
   text-transform: uppercase;
-  color: #8a163c;
-  font-size: max(0.71rem, 0.72em);
-  letter-spacing: 0.1em;
+  color: #fff5e2;
+  font-size: max(0.79rem, 0.96em);
+  letter-spacing: 0.04em;
 }
 
 .fury-repeat .fury-button {
@@ -242,101 +156,13 @@
 }
 
 @media (max-width: 509px),
-  (orientation: portrait) and (max-width: 950px) and (min-height: 880px) {
+  (orientation: portrait) and (max-width: 950px) and (min-height: 780px) {
   .fury-autopsy {
     width: min(100%, 34rem);
   }
 
-  .fury-report {
-    grid-template-columns: minmax(0, 1fr);
-    gap: min(2vh, 1.1rem);
-    font-size: clamp(0.86rem, 4.1vw, 1.21rem);
-  }
-
-  .fury-verdict {
-    padding-right: 0;
-  }
-
-  .fury-cutout[data-place='report'] {
-    width: min(47vw, 20vh, 12rem);
-  }
-
-  .fury-victim h2 {
-    font-size: clamp(1.9rem, min(8.8vw, 5.6vh), 3.3rem);
-  }
-
-  .fury-note {
-    border-top: 2px dashed #bc7265;
-    padding-top: 0.52em;
-    font-size: 0.9em;
-  }
-
-  .fury-final {
-    border: 0;
-    padding: 0;
-    gap: min(1.55vh, 1rem);
-  }
-
-  .fury-score {
-    font-size: clamp(2rem, min(12.88vw, 6.56vh), 4.72rem);
-  }
-}
-
-@media (max-width: 509px) and (max-height: 766px) {
-  .fury-report {
-    --pad: 10px;
-    gap: 0.55rem;
-    font-size: 0.86rem;
-  }
-
-  .fury-victim {
-    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.64fr);
-    align-items: center;
-    text-align: left;
-  }
-
-  .fury-victim h2 {
-    font-size: clamp(1.52rem, 7.94vw, 2.31rem);
-  }
-
-  .fury-cutout[data-place='report'] {
-    width: 100%;
-  }
-
-  .fury-note b {
-    display: inline;
-  }
-
-  .fury-note b::after {
-    content: ' •';
-  }
-}
-
-@media (min-width: 510px) and (max-height: 520px) {
-  .fury-report {
-    --pad: clamp(7px, 2.3vh, 1.2rem);
-    font-size: clamp(0.8rem, min(2.18vw, 3.94vh), 1rem);
-  }
-
-  .fury-victim h2 {
-    font-size: clamp(1.42rem, 7.52vh, 2.42rem);
-  }
-
-  .fury-cutout[data-place='report'] {
-    width: min(19vh, 18vw);
-  }
-
-  .fury-final {
-    gap: 0.5em;
-  }
-
-  .fury-final .fury-news {
-    font-size: clamp(0.75rem, 2.08vw, 0.92rem);
-  }
-
-  .fury-final .fury-records {
-    padding: 0.43em;
-    gap: 0.42em;
+  .fury-veil.fury-results {
+    --lamp: 50% 28%;
   }
 }
 
@@ -351,43 +177,9 @@
   }
 }
 
-@media (max-width: 876px) {
-  .fury-final .fury-records > div:first-child {
-    flex-basis: 39%;
-  }
-  .fury-final .fury-records > div {
-    flex-basis: 22%;
-  }
-}
-
-@media (min-width: 510px) and (max-height: 370px) {
-  .fury-victim {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-  }
-
-  .fury-victim > div {
-    display: contents;
-  }
-
-  .fury-where,
-  .fury-victim div p:last-child {
-    grid-column: span 2;
-  }
-
-  .fury-where {
-    grid-row: 1;
-    padding-inline: 0.75rem;
-  }
-
-  .fury-cutout[data-place='report'] {
-    grid-row: 2;
-  }
-}
-
 @media (max-width: 509px) and (max-height: 530px) {
   .fury-repeat {
-    background: #35102a;
-    box-shadow: 0 0.82rem 0 1.42rem #35102a;
+    background: #150f21;
+    box-shadow: 0 0.82rem 0 1.42rem #150f21;
   }
 }

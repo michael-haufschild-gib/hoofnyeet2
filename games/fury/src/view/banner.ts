@@ -17,6 +17,7 @@ import {
   callRetry,
   nextCall,
   WARNING_AT,
+  LESSON_TIME,
   specialBilling,
   liftPunchline,
   wrapHeadline,
@@ -25,7 +26,6 @@ import {
 } from './controls/headline';
 import type { HitLabelRoom, Layout } from './stage';
 
-const LESSON_TIME = 1.2;
 const SLAM_TIME = 0.16;
 
 type Wing = keyof Layout['sky']['wings'];

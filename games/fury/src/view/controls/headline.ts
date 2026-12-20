@@ -39,6 +39,9 @@ export function specialBilling(card: Card | null) {
   return card?.move === 'special' || card?.move === 'command';
 }
 
+/** Keep the first instruction visible until a player has time to try it. */
+export const LESSON_TIME = 1.2;
+
 /** The name lifts for 0.79 s. Keep a full frame of the punchline on a 24 Hz screen. */
 export const WARNING_AT = 0.84;
 
@@ -55,6 +58,7 @@ export function bankBill(
 }
 
 function holdsOpening(card: Card, prior: Card, age: number) {
+  if (prior.lesson && card.move === 'rampage' && age < LESSON_TIME) return true;
   if (prior.lesson && age === 0)
     return !specialBilling(card) && card.move !== 'orbital';
   return prior.move === 'orbital' || (!!prior.ink && age < 0.48);

@@ -254,11 +254,8 @@ void test('on() announces each new state once, and its returned function ends th
 /** A running mixer with a controlled release, before the hardware buffer. */
 async function fading(t: TestContext, baseLatency = 0.006, release = 0.008) {
   const page = new Page(0);
-  const context = new FakeAudioContext({
-    page,
-    baseLatency,
-    refusal: 'reject',
-  });
+  const refusal = 'reject';
+  const context = new FakeAudioContext({ page, baseLatency, refusal });
   const fades: boolean[] = [];
   function fade(quiet: boolean) {
     fades.push(quiet);
@@ -319,7 +316,7 @@ void test('a same-turn menu wake cancels the pending suspend and repeated wakes 
 });
 
 void test('a hide overtaking a wake keeps the mixer quiet across a refused resume until the next gesture', async (t) => {
-  const { context, device, fades, resume, seen, resumed } = await fading(
+  const { page, context, device, fades, resume, seen, resumed } = await fading(
     t,
     0.15,
   );
@@ -327,6 +324,7 @@ void test('a hide overtaking a wake keeps the mixer quiet across a refused resum
   const wake = resume();
   const hidden = device.suspend();
   await Promise.all([first, wake]);
+  page.frame(28);
   t.mock.timers.tick(28);
   await hidden;
   await device.resume();
@@ -340,8 +338,9 @@ void test('a hide overtaking a wake keeps the mixer quiet across a refused resum
 });
 
 void test('an activation just after the fade timer fires retries the refused resume even before the suspend is acknowledged', async (t) => {
-  const { context, device, resumed } = await fading(t, 0);
+  const { page, context, device, resumed } = await fading(t, 0);
   const paused = device.suspend();
+  page.frame(11);
   t.mock.timers.tick(11);
   assert.equal(context.suspendCalls, 1);
   void device.resume();
@@ -353,11 +352,12 @@ void test('an activation just after the fade timer fires retries the refused res
 });
 
 void test('closing during a pause drains its one release without reopening the mixer or suspending', async (t) => {
-  const { context, device, fades, seen } = await fading(t);
+  const { page, context, device, fades, seen } = await fading(t);
   const paused = device.suspend();
   const closing = device.close();
   await Promise.resolve();
   assert.deepEqual([device.state, context.state], ['closed', 'running']);
+  page.frame(14);
   t.mock.timers.tick(14);
   await Promise.all([closing, paused]);
   assert.equal(context.state, 'closed');

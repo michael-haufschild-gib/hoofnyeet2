@@ -151,6 +151,7 @@ void test('pause holds the engine immediately but keeps the graph rendering unti
     time: 0.02 + 256 / context.sampleRate + 0.005,
     timeConstant: 0,
   });
+  page.frame(1060);
   t.mock.timers.tick(40);
   await pause;
   assert.equal(context.state, 'suspended');
@@ -160,6 +161,84 @@ void test('pause holds the engine immediately but keeps the graph rendering unti
   });
   await wake;
   assert.equal(master.gain.value, 0.8);
+});
+
+/** A playing track whose render clock can fall behind the page timer. */
+async function releasing() {
+  const { page, context, audio } = await engine();
+  context.gesture(() => audio.device.unlock('keydown'));
+  await context.settle();
+  audio.music(voice('m', 0, { bus: 'music', loop: [0, 0.1] }));
+  page.frame(1020);
+  return { page, context, audio };
+}
+
+void test('pause holds the game through a stalled mixer, then suspends once the render clock reaches silence', async (t) => {
+  const { page, context, audio } = await releasing();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pause = audio.device.suspend();
+  // The page timer has fired, but audio is still inside the two lead blocks.
+  page.frame(1024);
+  t.mock.timers.tick(14);
+  assert.deepEqual(
+    [audio.device.state, context.state, context.suspendCalls],
+    ['suspended', 'running', 0],
+  );
+  page.frame(1033);
+  t.mock.timers.tick(14);
+  await Promise.all([pause, audio.device.suspend()]);
+  assert.deepEqual([context.state, context.suspendCalls], ['suspended', 1]);
+});
+
+void test('a wake overtaking a render stall cancels the deferred suspend without stopping the song', async (t) => {
+  const { context, audio } = await releasing();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pause = audio.device.suspend();
+  t.mock.timers.tick(14);
+  let wake = Promise.resolve();
+  context.gesture(() => {
+    wake = audio.device.resume();
+  });
+  await Promise.all([pause, wake]);
+  t.mock.timers.tick(100);
+  assert.deepEqual(
+    [context.suspendCalls, context.state, context.live().length],
+    [0, 'running', 1],
+  );
+});
+
+void test('disposing during a stalled release drains the same fade before disconnecting the track', async (t) => {
+  const { page, context, audio } = await releasing();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pause = audio.device.suspend();
+  const closing = audio.dispose();
+  t.mock.timers.tick(14);
+  await Promise.resolve();
+  assert.deepEqual(
+    [audio.device.state, context.state, context.live().length],
+    ['closed', 'running', 1],
+  );
+  page.frame(1028);
+  t.mock.timers.tick(14);
+  await Promise.resolve();
+  assert.equal(context.state, 'running');
+  page.frame(1040);
+  t.mock.timers.tick(14);
+  await Promise.all([pause, closing]);
+  assert.deepEqual(
+    [context.suspendCalls, context.state, context.live().length],
+    [0, 'closed', 0],
+  );
+});
+
+void test('a permanently frozen render clock cannot block engine disposal', async (t) => {
+  const { context, audio } = await releasing();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const closing = audio.dispose();
+  t.mock.timers.tick(14);
+  t.mock.timers.tick(14);
+  await closing;
+  assert.deepEqual([context.state, context.live().length], ['closed', 0]);
 });
 
 void test('a menu wake after the master drains but before the suspend callback never lifts a silent kick', async (t) => {

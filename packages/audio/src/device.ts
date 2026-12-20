@@ -206,26 +206,45 @@ class ContextDevice<C extends DeviceContext> implements AudioDevice<C> {
     if (context.state !== 'running') return this.stopClock(context);
     if (this.releaseS === 0) this.releaseS = this.fade?.(true) ?? 0;
     if (this.releaseS <= 0) return this.stopClock(context);
-    const drain = Math.min(
-      MAX_DRAIN_S,
-      Math.max(MIN_DRAIN_S, context.baseLatency || 0),
-    );
-    const delayMs = Math.ceil((this.releaseS + drain) * 1000);
-    const pause = new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        this.cancelDelay = null;
-        resolve(this.stopClock(context));
-      }, delayMs);
-      this.cancelDelay = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-    });
+    const pause = this.drainOutput(context);
     this.pausing = pause;
     void pause.then(() => {
       if (this.pausing === pause) this.pausing = null;
     });
     return pause;
+  }
+
+  private drainOutput(context: C): Promise<void> {
+    const drain = Math.min(
+      MAX_DRAIN_S,
+      Math.max(MIN_DRAIN_S, context.baseLatency || 0),
+    );
+    const delayMs = Math.ceil((this.releaseS + drain) * 1000);
+    const quietAtS = context.currentTime + this.releaseS;
+    return new Promise<void>((resolve) => {
+      let lastCheckS: number | undefined;
+      const check = () => {
+        // The page timer can outrun the audio renderer. Give a stalled
+        // device a full interval to make progress, then let shutdown finish.
+        const now = context.currentTime;
+        if (
+          context.state === 'running' &&
+          now < quietAtS &&
+          now !== lastCheckS
+        ) {
+          lastCheckS = now;
+          timer = setTimeout(check, delayMs);
+          return;
+        }
+        this.cancelDelay = null;
+        resolve(this.stopClock(context));
+      };
+      let timer = setTimeout(check, delayMs);
+      this.cancelDelay = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
   }
 
   private cancelPause(): void {

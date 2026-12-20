@@ -1,4 +1,4 @@
-import { beforeDeadline } from '../tuning';
+import { beforeDeadline, depthOrder } from '../tuning';
 import { wound } from '../combat/blast';
 import { type EnemyPlacement, sampleEnemy } from '../combat/paths';
 import type { Enemy, Freezer, FuryState, Side } from '../types/types';
@@ -24,7 +24,7 @@ function nextMeal(s: FuryState, side: Side) {
   for (const e of s.enemies) {
     if (!attackable(s, e, out)) continue;
     const w = e.d + (e.side === lane ? 500 : 0);
-    if (w > weight) {
+    if (depthOrder(w, weight) > 0) {
       best = e;
       weight = w;
     }

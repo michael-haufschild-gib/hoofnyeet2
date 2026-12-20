@@ -46,7 +46,8 @@ async function crossover(t: TestContext) {
   if (!rim) throw new Error('Missing basket');
   assert.ok(rim.x < -STRIKE && -rim.x + 72 < stage.layout.span);
   if (pig.path.type !== 'arc') throw new Error('Bank stayed grounded');
-  const ticks = Math.ceil(pig.path.span / STEP);
+  const ticks = pig.path.span / STEP;
+  assert.equal(ticks, 50);
   const ascent = Math.floor(ticks / 2);
   advance(ascent);
   cast.update(s, s.time, STEP, stage.layout.span);
@@ -54,7 +55,9 @@ async function crossover(t: TestContext) {
   if (!peak) throw new Error('Lost the airborne bank');
   assert.ok(Math.abs(peak.x) < 7);
   assert.ok(peak.y < -275);
-  advance(ticks - ascent + 1);
+  advance(ticks - ascent);
+  assert.equal(s.step, 51);
+  assert.equal(pig.path.type, 'march');
   cast.update(s, s.time, STEP, stage.layout.span);
   assert.equal(cast.where(pig.uid)?.x, -STRIKE);
   return { ...rail, cast, pig, rim };

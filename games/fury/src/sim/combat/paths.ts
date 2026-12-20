@@ -1,6 +1,14 @@
-import type { Lob } from '../types/lob';
-import { CONTACT, REACH, SPAWN, STEP, STRIKE } from '../tuning';
-import type { Enemy, EnemyKind, Grid, Path, Side } from '../types/types';
+import type { Lob, ThrowArc } from '../types/lob';
+import {
+  beforeDeadline,
+  CONTACT,
+  CONTACT_EDGE,
+  REACH,
+  SPAWN,
+  STEP,
+  STRIKE,
+} from '../tuning';
+import type { Enemy, EnemyKind, Grid, Side } from '../types/types';
 
 /** Seconds a runner spends sprinting before it arrives. */
 export const DASH_TIME = 0.62;
@@ -184,7 +192,7 @@ export function reachesDuringLock(e: Enemy, until: number) {
   if (e.path.type === 'arc' || e.path.type === 'hold' || e.at >= until)
     return false;
   if (e.shove && shoveDone(e.shove, until) < 1) return false;
-  return pathDistance(e, beatIn(e, until)) <= CONTACT;
+  return pathDistance(e, beatIn(e, until)) <= CONTACT_EDGE;
 }
 
 /** The ground falls away under a booked marcher without moving its arrival. */
@@ -206,9 +214,14 @@ export function shoveDone(shove: { at: number; span?: number }, time: number) {
   return clamp01((time - shove.at) / (shove.span ?? SHOVE_TIME));
 }
 
+/** A scheduled catch or landing keeps the same tick after a long trip or Continue. @hot */
+export function arcReached(path: ThrowArc, time: number, mark: number) {
+  return !beforeDeadline(time, path.at + path.span * mark);
+}
+
 /** The rise and fall of a parabola take time proportional to the square
  * roots of their heights. Re-kicking in midair shortens just the ascent. */
-function arcHeight(path: Extract<Path, { type: 'arc' }>, t: number) {
+function arcHeight(path: ThrowArc, t: number) {
   if (!path.fromY) return path.apex * 4 * t * (1 - t);
   const up = Math.sqrt(Math.max(0, path.apex - path.fromY));
   const span = up + Math.sqrt(path.apex);
@@ -242,7 +255,9 @@ export interface EnemyPlacement {
 export function sampleEnemy(e: Enemy, time: number, out: EnemyPlacement) {
   const path = e.path;
   if (path.type === 'arc') {
-    const s = clamp01((time - path.at) / path.span);
+    const s = arcReached(path, time, 1)
+      ? 1
+      : clamp01((time - path.at) / path.span);
     // A headliner flies in fast and hangs where even a phone can see the tell.
     const rest = 1 - s;
     const progress = path.from * path.to > 0 ? 1 - rest * rest * rest : s;
@@ -285,7 +300,7 @@ export function placeEnemy(e: Enemy, time: number) {
   sampleEnemy(e, time, e);
   const path = e.path;
   if (path.type === 'arc') {
-    if (clamp01((time - path.at) / path.span) >= 1) land(e, time, path.to);
+    if (arcReached(path, time, 1)) land(e, time, path.to);
     return;
   }
   if (e.shove && shoveDone(e.shove, time) >= 1) e.shove = null;
@@ -341,18 +356,12 @@ export function catchBrim(e: Enemy, time: number, ticks: number) {
   e.shove = { from: e.d, at: time, span };
 }
 
-/** Relative progress on the airborne leg of a catch. */
-export function arcProgress(e: Enemy, time: number) {
-  if (e.path.type !== 'arc') return 0;
-  return (time - e.path.at) / e.path.span;
-}
-
 /** Every pitch clears the barrel. A sling or glide can still climb above a high kick after halfway. */
 function roundInReach(e: Enemy, time: number) {
   const path = e.path;
   if (path.type !== 'lob') return true;
   const late = path.flight === 'sling' || path.flight === 'glide';
-  return e.at - time <= path.span * (late ? 0.25 : 0.5);
+  return !beforeDeadline(time + path.span * (late ? 0.25 : 0.5), e.at);
 }
 
 /** The sky kick can reach this far above a grounded target of the same size. */
@@ -377,7 +386,7 @@ function contactRange(e: Enemy, at: number, reach: number, stretch: number) {
   }
   if (
     path.type === 'arc' &&
-    arcProgress(e, at) < (e.kind === 'pinata' ? 0.8 : 1)
+    !arcReached(path, at, e.kind === 'pinata' ? 0.8 : 1)
   )
     return 0;
   return roundInReach(e, at) ? REACH * stretch : 0;

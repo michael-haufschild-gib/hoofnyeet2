@@ -2,34 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 86,
+    "rules": 87,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 86,
-      "from": 85,
-      "reason": "Let mashers see Rampage in the opening worlds. Award more Rage for real hits and combos, taper the extra credit through level 19 and leave the rate from level 20 intact.",
-      "summary": {
-        "coins": [675, 688],
-        "end": [32209, 31358],
-        "levelSeconds": [
-          [
-            26.258333333333333, 22.783333333333335, 27.375, 24.241666666666667,
-            30.575, 33.80833333333333, 30.85, 30.516666666666666
-          ],
-          [
-            26.258333333333333, 22.783333333333335, 25.341666666666665,
-            25.733333333333334, 25.633333333333333, 33.49166666666667,
-            29.041666666666668, 31.033333333333335
-          ]
-        ],
-        "score": [1250070, 962130]
-      },
+      "rules": 87,
+      "from": 86,
+      "reason": "Use the same arrival and impact boundaries at every clock origin so a bonus, loading gap or longer run cannot change a kick, guard, juggle or grade.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 85,
+        "baselineRules": 86,
         "rows": 72,
         "outside": []
       }
@@ -350,7 +335,7 @@
     [9480, "749c664eea0236e0", "518f38216f156094"],
     [9600, "3a7b23dfe9636b64", "92a356b48ad2a8fc"],
     [9720, "187eabd2870bf294", "add49d4fac579bb2"],
-    [9840, "12a1fbff0ab4f310", "4228f17e4b165be4"],
+    [9840, "12a1fbff0ab4f310", "715354f22fc343f8"],
     [9960, "c81384ce0722f760", "9f8046356fab24a6"],
     [10080, "332e7fa361a0bab6", "d77c9bd86d4c2bf4"],
     [10200, "dcfe423e3b00e2a4", "fa1bfd8d1cc82050"],
@@ -381,7 +366,7 @@
     [13200, "15943f1d4c6a7bfa", "c660837fa9e98e82"],
     [13320, "edb1ae36a0e59a6c", "6faa21419ae1b4c6"],
     [13440, "21396573831106ce", "c5a034955f103fbc"],
-    [13560, "bdb92ca18770bf56", "78948f1eb1107edc"],
+    [13560, "bdb92ca18770bf56", "8b11b473f613df0a"],
     [13680, "7d20bd34f4cce17c", "69a9d95f0b8b7d62"],
     [13800, "ad19a3ae31a38dc0", "2898a349e89a071e"],
     [13920, "984588ba5bad2850", "e01d8acacefabb8c"],
@@ -485,7 +470,7 @@
     [25680, "b128f67c3fcae87c", "741638a5c04d5548"],
     [25800, "1dcd29df54fd09da", "448cbc8d12b792ba"],
     [25920, "c6d118bc3bedc2fc", "255ba4e5941db89e"],
-    [26040, "db823b1a17ee9b34", "c4f24d06704762b4"],
+    [26040, "db823b1a17ee9b34", "c9e8ae70d610486c"],
     [26160, "d3519e7832a368fc", "be23c9cc8b19797c"],
     [26280, "b87da1c411cfdc0c", "173ad16574d1cc88"],
     [26400, "a82c9b0800caf0d4", "d4b18e25e6ea9034"],

@@ -144,12 +144,13 @@ void test('a long Rampage hoof lights on the landing lane as a dodger touches do
   runner.flips = 1;
   playButtons(s, 'L');
   assert.equal(runner.path.type, 'arc');
-  const landing = s.time + s.grid.beat;
-  while ((s.step + 2) * STEP < landing) playButtons(s);
+  assert.equal(s.grid.beat / STEP, 50);
+  while (s.step < 49) playButtons(s);
   assert.deepEqual(read(1), [false, false]);
   playButtons(s);
   assert.deepEqual(read(1), [true, false]);
   const out = playButtons(s, 'R');
+  assert.equal(s.step, 51);
   assert.equal(out.find((e) => e.type === 'hit')?.uid, runner.uid);
 });
 

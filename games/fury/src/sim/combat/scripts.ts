@@ -6,7 +6,7 @@ import { entryTime, orderChart, THROW_FROM } from '../chart/compose';
 import { approachOf, flipOver, lungeSpan, nextBeat, placeEnemy } from './paths';
 import { bossAmmo, realmAt } from '../content/realms';
 import { bossAct } from '../content/bosses';
-import { STRIKE } from '../tuning';
+import { beforeDeadline, STRIKE } from '../tuning';
 import type { Enemy, FuryState, Note, Side } from '../types/types';
 
 /** Fills the fields every live attacker carries beyond its chart note. */
@@ -220,7 +220,7 @@ function otherPerchFree(s: FuryState, boss: Enemy) {
 
 /** A short recovery can run out while the performer is still sliding back. */
 function readyAtPerch(s: FuryState, e: Enemy) {
-  if (e.path.type !== 'hold' || s.time < e.next) return false;
+  if (e.path.type !== 'hold' || beforeDeadline(s.time, e.next)) return false;
   return !e.shove || e.d === PERCH;
 }
 

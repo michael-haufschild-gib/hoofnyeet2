@@ -3,7 +3,7 @@ import { wound } from './blast';
 import { knockBack, placeEnemy } from './paths';
 import { bystander } from './slay';
 import { venueAt } from '../content/venues';
-import { STEP } from '../tuning';
+import { depthOrder, STEP } from '../tuning';
 import type { StageAction, StageWind } from '../types/stage';
 import type { Enemy, FuryState, Missile, Note, Side } from '../types/types';
 
@@ -67,7 +67,7 @@ function linked(first: Enemy, e: Enemy) {
 /** When a cleave took both ends, the taut cord whips the rear missile farther. */
 function sling(s: FuryState, first: Enemy, second: Enemy) {
   if (first.uid > second.uid) return;
-  const front = first.d <= second.d ? first : second;
+  const front = depthOrder(first.d, second.d) <= 0 ? first : second;
   const back = front === first ? second : first;
   const body = launches(s, back);
   if (!body) return;
@@ -99,7 +99,7 @@ function pop(s: FuryState, side: Side, source: number) {
   for (const e of s.enemies) {
     if (e.kind !== 'shot' || e.side !== side || e.d > EDGE || e.born >= s.time)
       continue;
-    if (!shot || shot.d > e.d) shot = e;
+    if (!shot || depthOrder(e.d, shot.d) < 0) shot = e;
   }
   if (!shot || !wound(s, shot, 1, 'drive', 'good', 2)) return false;
   stageContact(s, 'pop', source, shot);
@@ -167,7 +167,7 @@ function shove(s: FuryState, side: Side, w: StageWind) {
   let target: Enemy | undefined;
   for (const e of s.enemies) {
     if (!behind(e, side, w.from)) continue;
-    if (!target || e.d < target.d) target = e;
+    if (!target || depthOrder(e.d, target.d) < 0) target = e;
   }
   if (!target) return false;
   const next = recoilAt(s, target);

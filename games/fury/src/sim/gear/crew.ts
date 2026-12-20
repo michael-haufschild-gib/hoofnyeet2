@@ -1,6 +1,6 @@
 import { planted } from '../combat/carry';
 import { bystander, rampage } from '../combat/slay';
-import { REACH } from '../tuning';
+import { beforeDeadline, REACH } from '../tuning';
 import type { Enemy, FuryState, Side } from '../types/types';
 import { canTakePerk, type GadgetId, type PerkId } from '../types/perk-ids';
 
@@ -58,7 +58,7 @@ export function visiblePrey(s: FuryState, e: Enemy) {
 
 /** Prefer the commanded side for one beat, then let the crew pick its own. */
 export function directedLane(s: FuryState): Side | 0 {
-  return s.orders && s.time < s.orders.until ? s.orders.side : 0;
+  return s.orders && beforeDeadline(s.time, s.orders.until) ? s.orders.side : 0;
 }
 
 /** A clean kick can aim a pending assist. It never shortens a reload. */

@@ -3,6 +3,8 @@ import test from 'node:test';
 import { wound } from '../../src/sim/combat/blast';
 import { bossBout, bossLaunch } from './late-cast';
 import { specialReady, specialCharge } from '../../src/sim/combat/charge';
+import { startRampage } from '../../src/sim/combat/slay';
+import { planted } from '../../src/sim/combat/carry';
 import { sampleEnemy } from '../../src/sim/combat/paths';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { type FuryAction, furySim } from '../../src/sim/def';
@@ -250,4 +252,79 @@ void test('the winning blow cashes a live juggle once and leaves an untouched ba
   for (let i = 0; i < 140; i++) play(s, 'R');
   assert.equal(s.tally.coins, paid);
   assert.equal(s.tally.hits, 1);
+});
+
+// A pig's first crossing takes two beats or 90 ticks on Candy's 160 BPM grid.
+function candyCrossing(
+  offset: number,
+  toss: number,
+  elapsed: number,
+  wait: number,
+) {
+  const s = createFury({ seed: 11, route: ['candy'], perks: ['long'] });
+  s.phase = 'wave';
+  s.levelStep = offset;
+  s.since = offset * STEP;
+  s.step = offset + toss - 1;
+  s.time = s.step * STEP;
+  s.grid.zero += s.since;
+  s.grid.beat += wait / 2;
+  const pig = marchingSheep(s, s.time + STEP, -1);
+  pig.kind = 'pinata';
+  pig.actor = 'piggy';
+  pig.flips = 5;
+  marchingSheep(s, s.time + 4, -1);
+  if (elapsed === 72) startRampage(s, 9);
+  play(s, 'L');
+  assert.equal(pig.flips, 4);
+  for (let i = 1; i < elapsed; i++) play(s);
+  return { s, pig };
+}
+
+void test('a Rampage can catch the bank four fifths through its toss on both clocks without catching it early', () => {
+  for (const offset of [0, 4429]) {
+    for (const wait of [0, STEP / 1000]) {
+      const { s, pig } = candyCrossing(offset, 1495, 72, wait);
+      const catchIt = play(s, 'R');
+      assert.equal(
+        catchIt.find((e) => e.type === 'flip')?.uid,
+        wait ? undefined : pig.uid,
+      );
+      assert.equal(pig.flips, wait ? 4 : 3);
+    }
+  }
+});
+
+void test('a returning pig pays a PERFECT exactly nine tenths into its toss and a GOOD just before', () => {
+  for (const offset of [0, 4429]) {
+    for (const wait of [0, STEP / 1000]) {
+      const { s } = candyCrossing(offset, 1497, 81, wait);
+      assert.equal(
+        play(s, 'R').find((e) => e.type === 'kick')?.grade,
+        wait ? 'good' : 'perfect',
+      );
+    }
+  }
+});
+
+void test('the crew recognises a planted catch on the same tick as the PERFECT grade', () => {
+  for (const offset of [0, 4429]) {
+    for (const wait of [0, STEP / 1000]) {
+      const { s, pig } = candyCrossing(offset, 1497, 81, wait);
+      s.stop = 7;
+      play(s);
+      assert.equal(planted(s, pig), !wait);
+    }
+  }
+});
+
+void test('a pig lands back on its hoof line after ninety ticks and spends a real extra fraction in flight', () => {
+  for (const offset of [0, 4429]) {
+    for (const wait of [0, STEP / 1000]) {
+      const { s, pig } = candyCrossing(offset, 1506, 90, wait);
+      play(s);
+      assert.equal(pig.path.type, wait ? 'arc' : 'march');
+      assert.equal(pig.y === 0, !wait);
+    }
+  }
 });

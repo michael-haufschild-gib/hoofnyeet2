@@ -344,3 +344,20 @@ void test('an opening charge stays behind the live round of either dueling boss'
     assert.ok(boss.at - shot.at >= 0.205, boss.actor);
   }
 });
+
+void test('the second Cuckoo windup follows a returned charge on the same tick across both clocks', () => {
+  for (const clock of [3207, 415059]) {
+    const { s } = bout(84, 11, clock);
+    const guest = s.enemies.find((e) => e.actor === 'cuckoo');
+    if (!guest) assert.fail('Missing Cuckoo');
+    s.pony.invuln = s.time + 4;
+    const tells: number[] = [];
+    for (let tick = 1; tick <= 340; tick++) {
+      if (tick === 308) tapFury(s, guest.side);
+      const events = stepOnce(s);
+      if (events.some((e) => e.type === 'windup' && e.uid === guest.uid))
+        tells.push(tick);
+    }
+    assert.deepEqual(tells, [199, 338]);
+  }
+});

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { autoInSight, pickSuper, SUPERS } from '../../src/sim/combat/supers';
 import { WAVES } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
-import { STEP } from '../../src/sim/tuning';
+import { REACH, STEP, STRIKE } from '../../src/sim/tuning';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { playFury } from '../support/fury-bot';
 
@@ -104,6 +104,35 @@ void test('a left tap held by Spare Eyes lands its kick and leaves AUTO earned b
   assert.equal(s.meter.used, 0);
 });
 
+void test('Spare Eyes holds a walker until its first reachable tick after travel and Continue', () => {
+  // Level 165, seed 11. A hold issued on step 1014 must not last an extra tick
+  // when the previous stops put 162291 steps on the same clock.
+  for (const offset of [0, 162291]) {
+    for (const gap of [0.5, 1.5]) {
+      const s = createFury({ seed: 11, perks: ['eyes'] });
+      s.phase = 'wave';
+      s.levelStep = offset;
+      s.step = offset + 1013;
+      s.time = s.step * STEP;
+      s.since = offset * STEP;
+      const enter = (s.step + 1 + gap) * STEP;
+      const walker = marchingSheep(s, enter + (REACH - STRIKE) / 200, 1);
+      playButtons(s, 'R');
+      if (gap > 1) playButtons(s);
+      assert.equal(s.pony.queued[1]?.bided, true);
+      assert.equal(s.tally.hits, 0);
+      const due = playButtons(s);
+      assert.equal(
+        due.find((e) => e.type === 'hit')?.uid,
+        walker.uid,
+        'offset ' + offset + ' gap ' + gap,
+      );
+      assert.equal(s.pony.queued[1], null);
+      assert.equal(s.tally.hits, 1);
+    }
+  }
+});
+
 void test('a fast second tap on a locked leg can fire the AUTO weapon it saw on that press', () => {
   const s = armed();
   s.pony.locks[1] = 3 * STEP;
@@ -192,6 +221,30 @@ void test('a previous tick still puts Spare Eyes into recovery when the other le
   assert.equal(s.pony.queued[-1], null);
   assert.equal(s.tally.hits, 1);
   assert.equal(s.tally.whiffs, 1);
+});
+
+void test('Spare Eyes catches again after 36 ticks but still charges a whiff at 35 on either clock', () => {
+  for (const offset of [0, 162291]) {
+    for (const gap of [35, 36, 37]) {
+      const s = createFury({ seed: 11, perks: ['eyes'] });
+      s.phase = 'wave';
+      s.levelStep = offset;
+      s.step = offset;
+      s.since = offset * STEP;
+      s.time = s.since;
+      marchingSheep(s, s.time + STEP, -1);
+      marchingSheep(s, s.time + 0.6, 1);
+      playButtons(s, 'L');
+      for (let tick = 1; tick < gap; tick++) playButtons(s);
+      playButtons(s, 'R');
+      for (let tick = 0; tick < 72; tick++) playButtons(s);
+      assert.deepEqual(
+        [s.tally.hits, s.tally.whiffs, s.tally.hurts],
+        gap < 36 ? [1, 1, 1] : [2, 0, 0],
+        'offset ' + offset + ' gap ' + gap,
+      );
+    }
+  }
 });
 
 /** A walker is just within Spare Eyes' patience. A fast dive cuts in front for ticks 3 through 39. */

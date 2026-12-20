@@ -6,7 +6,8 @@ import { stepMissiles } from '../../src/sim/combat/missiles';
 import { marchingSheep, playButtons } from './entrants';
 import { startRampage } from '../../src/sim/combat/slay';
 import { createFury } from '../../src/sim/sim';
-import { CONTACT, INVULN, STRIKE } from '../../src/sim/tuning';
+import { placeEnemy } from '../../src/sim/combat/paths';
+import { CONTACT, INVULN, STEP, STRIKE } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
 
 /** Two arrivals close enough to touch or be hit in one step. */
@@ -156,4 +157,147 @@ void test('an AUTO sweep extends a shorter excuse on its own side without forgiv
   );
   assert.ok(s.time < s.pony.invuln);
   assert.equal(s.tally.whiffs, 1);
+});
+
+// Two paths to the same arrival. At level 69, tick 797, the previous drive
+// and a fresh marcher booked the same step from different starting clocks.
+function sameFront(offset: number, pace: number, advance = 0) {
+  const s = createFury({ seed: 11 });
+  s.stop = 68;
+  s.levelStep = offset;
+  s.step = offset + 796;
+  s.time = s.step * STEP;
+  s.since = offset * STEP;
+  s.phase = 'wave';
+  const first = marchingSheep(s, s.time + STEP + 30 * STEP, 1);
+  const second = marchingSheep(s, s.time + 31 * STEP - advance, 1);
+  for (const e of [first, second]) {
+    e.v = pace;
+    placeEnemy(e, s.time);
+  }
+  return { s, first, second };
+}
+
+void test('a Jackhammer pays the third link to the first of two aligned arrivals on either clock but keeps a real lead', () => {
+  for (const offset of [0, 336094]) {
+    for (const lead of [0, STEP / 1000]) {
+      const { s, first, second } = sameFront(offset, 950.4, lead);
+      first.kind = 'bomber';
+      first.actor = 'tnt';
+      second.actor = 'emberPig';
+      second.hp = 2;
+      first.hard = second.hard = true;
+      s.missiles.push({
+        uid: ++s.uid,
+        kind: 'drive',
+        side: 1,
+        d: 329.5,
+        end: 460,
+        pierce: 29,
+        chain: 2,
+        big: true,
+        bounced: true,
+        actor: 'sheep',
+        cause: 'trick',
+      });
+      const kill = playButtons(s).find((e) => e.type === 'kill');
+      assert.equal(kill?.uid, first.uid);
+      assert.equal(kill?.chain, lead ? 4 : 3);
+    }
+  }
+});
+
+void test('Bees settle on the first of two aligned guests and leave a genuinely nearer target first', () => {
+  for (const offset of [0, 336094]) {
+    for (const lead of [0, STEP / 1000]) {
+      const { s, first, second } = sameFront(offset, 600, lead);
+      s.mods.bees = true;
+      marchingSheep(s, s.time + STEP, -1);
+      const kill = playButtons(s, 'L').find(
+        (e) => e.type === 'kill' && e.cause === 'perk',
+      );
+      assert.equal(
+        kill?.type === 'kill' ? kill.uid : 0,
+        lead ? second.uid : first.uid,
+      );
+    }
+  }
+});
+
+void test('the cod crew picks the same victim for two equal approaches on both clocks and follows a true lead', () => {
+  for (const offset of [0, 336094]) {
+    for (const lead of [0, STEP / 1000]) {
+      const { s, first, second } = sameFront(offset, 600, lead);
+      s.gadgets = [{ id: 'cod', level: 1, next: s.time }];
+      const shot = playButtons(s).find((e) => e.type === 'gadget');
+      assert.equal(shot?.target, lead ? second.uid : first.uid);
+    }
+  }
+});
+
+void test('a bellows burst pops shots in cast order at equal depth without skipping an earlier round', () => {
+  for (const offset of [0, 336094]) {
+    for (const lead of [0, STEP / 1000]) {
+      const { s, first, second } = sameFront(offset, 600, lead);
+      first.kind = second.kind = 'shot';
+      s.wind = {
+        1: { from: 110, source: 9, action: 'shove', untilTick: s.step + 1 },
+      };
+      const pop = playButtons(s).find((e) => e.type === 'stage');
+      assert.equal(pop?.action, 'pop');
+      assert.equal(pop?.uid, lead ? second.uid : first.uid);
+    }
+  }
+});
+
+void test('a tandem cleave lengthens the same rear drive on a dead heat and respects a real lead', () => {
+  for (const offset of [0, 336094]) {
+    for (const lead of [0, STEP / 1000]) {
+      const { s, first, second } = sameFront(offset, 50, lead);
+      s.mods.cleave = true;
+      first.kind = second.kind = 'tandem';
+      first.link = second.link = 43;
+      const yank = playButtons(s, 'R').find((e) => e.type === 'stage');
+      assert.equal(yank?.action, 'yank');
+      assert.equal(yank?.uid, lead ? first.uid : second.uid);
+    }
+  }
+});
+
+// Level 193 throws a cog at +4338, due on +4466. After a long trip
+// its halfway point must still be the same left kick on +4402.
+void test('a Cuckoo cog is kickable exactly at half flight on both clocks and never just before', () => {
+  for (const offset of [0, 144361]) {
+    for (const late of [0, STEP / 1000]) {
+      const s = createFury({ seed: 11, perks: ['long'] });
+      s.phase = 'wave';
+      s.levelStep = offset;
+      s.step = offset + 4401;
+      s.time = s.step * STEP;
+      const round = marchingSheep(s, (offset + 4466) * STEP + late, -1);
+      round.kind = 'shot';
+      round.actor = 'cog';
+      const span = round.at - (offset + 4338) * STEP;
+      round.path = { type: 'lob', span, apex: 125, height: 62, skip: true };
+      round.v = 91 / span;
+      const hit = playButtons(s, 'L').find((e) => e.type === 'hit');
+      assert.equal(hit?.uid, late ? undefined : round.uid);
+    }
+  }
+});
+
+void test('a gust shoves the same leader when two different speeds meet, unless the slower one is truly nearer', () => {
+  for (const offset of [0, 336094]) {
+    for (const lead of [0, STEP / 1000]) {
+      const { s, first, second } = sameFront(offset, 600);
+      second.at = s.time + 61 * STEP - lead;
+      second.v = 300;
+      s.wind = {
+        1: { from: 110, source: 9, action: 'gust', untilTick: s.step + 1 },
+      };
+      const gust = playButtons(s).find((e) => e.type === 'stage');
+      assert.equal(gust?.action, 'gust');
+      assert.equal(gust?.uid, lead ? second.uid : first.uid);
+    }
+  }
 });

@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DEFAULT_BEAT, STEP } from '../../src/sim/tuning';
+import { placeEnemy } from '../../src/sim/combat/paths';
+import { autoInSight, stepSuper, unleash } from '../../src/sim/combat/supers';
+import { directedLane } from '../../src/sim/gear/crew';
 import { resolveTap } from '../../src/sim/combat/kick';
-import { DROP_TIME, stepGadgets } from '../../src/sim/gear/gadgets';
+import {
+  DROP_TIME,
+  gooseGuards,
+  stepGadgets,
+} from '../../src/sim/gear/gadgets';
 import { createFury, stepFury } from '../../src/sim/sim';
 import type { FuryState } from '../../src/sim/types/types';
 import { marchingSheep } from '../combat/entrants';
@@ -189,4 +197,124 @@ void test('the fridge and its aftershock both leave a long rampage kick to Butte
     next.uid,
   );
   assert.equal(s.events.filter((e) => e.type === 'blast').length, 2);
+});
+
+function machineAt(offset: number, tick: number) {
+  const s = shift();
+  s.levelStep = offset;
+  s.step = offset + tick;
+  s.time = s.step * STEP;
+  s.grid.beat = DEFAULT_BEAT;
+  s.grid.zero = offset * STEP;
+  return s;
+}
+
+void test('the crew can drop a fridge exactly 156 ticks after a finisher on both clocks but never before', () => {
+  for (const offset of [0, 87240]) {
+    for (const wait of [0, STEP / 1000]) {
+      const s = machineAt(offset, 1610);
+      s.crewAt = (s.step - 156) * STEP + 1.3 + wait;
+      marchingSheep(s, s.time + 1.4, 1);
+      stepGadgets(s);
+      assert.equal(s.freezer?.side, wait ? undefined : 1);
+    }
+  }
+});
+
+void test('a planted order expires on the reload beat and a paired fridge and frog never fire apart on that beat', () => {
+  for (const offset of [0, 44702]) {
+    for (const wait of [0, STEP / 1000]) {
+      const s = machineAt(offset, 3414);
+      const next = (s.step - 50) * STEP + s.grid.beat + wait;
+      s.orders = { side: 1, until: next };
+      assert.equal(directedLane(s), wait ? 1 : 0);
+      s.gadgets = [
+        { id: 'frog', level: 1, next },
+        { id: 'fridge', level: 1, next },
+      ];
+      marchingSheep(s, s.time + 1.4, 1);
+      marchingSheep(s, s.time + 1.4, -1);
+      stepGadgets(s);
+      const fire = s.events.find((e) => e.type === 'gadget');
+      assert.equal(fire?.id, wait ? undefined : 'fridge');
+      assert.equal(fire?.frogs?.length, wait ? undefined : 1);
+      assert.equal(s.orders?.side, wait ? 1 : undefined);
+    }
+  }
+});
+
+void test('the first machine keeps a tied reload slot without jumping ahead of an older order', () => {
+  for (const offset of [0, 44702]) {
+    for (const wait of [0, STEP / 1000]) {
+      const s = machineAt(offset, 3415);
+      const next = (s.step - 51) * STEP + s.grid.beat + wait;
+      s.gadgets = [
+        { id: 'cod', level: 1, next },
+        { id: 'coil', level: 1, next: (s.step - 1) * STEP },
+      ];
+      marchingSheep(s, s.time + 1, 1);
+      stepGadgets(s);
+      const shot = s.events.find((e) => e.type === 'gadget');
+      assert.equal(shot?.id, wait ? 'coil' : 'cod');
+    }
+  }
+});
+
+void test('a guard goose can take the first hit on its twenty-fourth beat without stealing one just before', () => {
+  for (const offset of [0, 44702]) {
+    for (const wait of [0, STEP / 1000]) {
+      const s = machineAt(offset, 1202);
+      const next = (s.step - 1200) * STEP + 24 * s.grid.beat + wait;
+      s.gadgets = [{ id: 'honk', level: 1, next }];
+      const guest = marchingSheep(s, s.time, 1);
+      assert.equal(gooseGuards(s, guest), wait === 0);
+    }
+  }
+});
+
+void test('a flying fish picks the first equally distant guest but prefers a genuinely farther one', () => {
+  for (const offset of [0, 87240]) {
+    for (const lead of [0, STEP / 1000]) {
+      const s = machineAt(offset, 1610);
+      s.freezer = {
+        side: 1,
+        d: 260,
+        land: s.time - 1,
+        next: s.time,
+        until: s.time + 1,
+        ammo: 1,
+      };
+      const first = marchingSheep(s, s.time + STEP + 69 * STEP, 1);
+      const second = marchingSheep(s, s.time + 70 * STEP + lead, 1);
+      for (const e of [first, second]) {
+        e.v = 420;
+        placeEnemy(e, s.time);
+      }
+      stepGadgets(s);
+      assert.equal(s.freezer.shot?.uid, lead ? second.uid : first.uid);
+    }
+  }
+});
+
+void test('the AUTO opener and its sweep both include a guest on the last pixel and spare one just behind', () => {
+  for (const offset of [0, 361274]) {
+    for (const wait of [0, STEP / 1000]) {
+      for (const sweep of [false, true]) {
+        const s = machineAt(offset, 315);
+        s.stop = 73;
+        const guest = marchingSheep(s, s.time + 0.8 + wait, -1);
+        guest.v = sweep ? 310 : 410;
+        placeEnemy(guest, s.time);
+        if (sweep) {
+          s.meter.sweep = { side: -1, until: s.time + STEP, chain: 0 };
+          stepSuper(s);
+        } else {
+          s.meter.armed = true;
+          assert.equal(autoInSight(s, -1), wait === 0);
+          if (!wait) unleash(s, -1);
+        }
+        assert.equal(s.tally.kills, wait ? 0 : 1);
+      }
+    }
+  }
 });

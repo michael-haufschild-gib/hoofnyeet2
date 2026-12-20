@@ -130,3 +130,30 @@ void test('a glance pushes only the follower due before this hoof unlocks and th
   assert.equal(reply.find((e) => e.type === 'hit')?.uid, next.uid);
   assert.equal(s.tally.hurts, 0);
 });
+
+void test('two equal arrivals keep their booking order when the kick makes room for another tap', () => {
+  for (const lead of [0, STEP / 1000]) {
+    const s = stageWave(62);
+    s.step = 305627;
+    s.time = s.step * STEP;
+    marchingSheep(s, s.time + 0.14, 1);
+    const first = marchingSheep(s, (s.step + 23) * STEP, 1);
+    const other = marchingSheep(s, s.time + 23 * STEP - lead, 1);
+    playButtons(s, 'R');
+    assert.equal(s.tally.hits, 1);
+    assert.equal((lead ? other : first).at, s.time + 0.2);
+    assert.equal((lead ? first : other).at, s.time + 0.2 + 0.05);
+  }
+});
+
+void test('a hoof keeps its first target when two strike times differ only by clock rounding', () => {
+  for (const lead of [0, STEP / 1000]) {
+    const s = stageWave(140);
+    s.step = 140;
+    s.time = s.step * STEP;
+    const first = marchingSheep(s, (s.step - 5) * STEP, 1);
+    const other = marchingSheep(s, (s.step - 1) * STEP - 4 * STEP - lead, 1);
+    const hit = playButtons(s, 'R').find((e) => e.type === 'hit');
+    assert.equal(hit?.uid, lead ? other.uid : first.uid);
+  }
+});

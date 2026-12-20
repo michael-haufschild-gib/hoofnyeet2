@@ -9,7 +9,7 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 86;
+export const RULES = 87;
 
 /** The opening three stops teach the lanes, a perk and a return shot. */
 export const LESSON_STOPS = 3;
@@ -30,6 +30,8 @@ export const SWEET = 109;
 export const STRIKE = 92;
 /** Distance at which an unkicked attacker hurts the pony. */
 export const CONTACT = 68;
+/** A long travel clock can place the same impact a fraction of a pixel outside the line. */
+export const CONTACT_EDGE = CONTACT + 1e-7;
 /** Attackers enter the world here, beyond every supported aspect ratio. */
 export const SPAWN = 560;
 /** Lockout of one leg after it kicks at nothing; the other leg stays free. */
@@ -61,4 +63,9 @@ export const DEFAULT_BEAT = 60 / 144;
 /** Adding a duration can put the same tick a few billionths of a second apart on different clocks. */
 export function beforeDeadline(now: number, deadline: number) {
   return deadline - now > 1e-8;
+}
+
+/** Keep equal-depth ties in cast order, with a transitive key even for multi-target moves. @hot */
+export function depthOrder(a: number, b: number) {
+  return Math.round(a * 1e6) - Math.round(b * 1e6);
 }

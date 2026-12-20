@@ -19,7 +19,7 @@ import {
 import {
   beforeDeadline,
   BLAST,
-  CONTACT,
+  CONTACT_EDGE,
   HEAVY_FROM,
   INVULN,
   NEVER,
@@ -300,14 +300,14 @@ function touch(s: FuryState, e: Enemy) {
   bite(s, e);
 }
 
-function contactDue(e: Enemy, s: FuryState) {
+function contactDue(e: Enemy) {
   if (e.kind === 'vip') return true;
   // A successful shove starts at the old coordinate. Its victim is already receding.
   return (
     !e.shove &&
     e.path.type !== 'arc' &&
     e.path.type !== 'hold' &&
-    e.d <= CONTACT + (s.duel && e.kind === 'boss' ? 1e-7 : 0)
+    e.d <= CONTACT_EDGE
   );
 }
 
@@ -315,7 +315,7 @@ function contactDue(e: Enemy, s: FuryState) {
 export function stepContacts(s: FuryState) {
   // Freeze arrivals after the hoof strikes. Mercy recoil from one collision
   // cannot revoke its neighbour's simultaneous rebound.
-  const live = s.enemies.filter((e) => contactDue(e, s));
+  const live = s.enemies.filter(contactDue);
   for (const e of live) {
     if (s.phase === 'dead') return;
     if (bossFightOver(s)) break;

@@ -11,7 +11,7 @@ import {
   TIN_GUARD_FROM,
   type KickPreview,
 } from './carry';
-import { arcProgress, knockBack, withinReach, shoveQueueMember } from './paths';
+import { arcReached, knockBack, withinReach, shoveQueueMember } from './paths';
 import {
   breakCombo,
   bystander,
@@ -30,6 +30,7 @@ import { echoKick } from './wheel';
 import {
   beforeDeadline,
   BUFFER,
+  depthOrder,
   KICK_LOCK,
   REACH,
   STEP,
@@ -92,7 +93,7 @@ function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
   }
   if (rage) return 'perfect';
   if (e.path.type === 'arc')
-    return arcProgress(e, s.time) >= 0.9 ? 'perfect' : 'good';
+    return arcReached(e.path, s.time, 0.9) ? 'perfect' : 'good';
   const edge = (SWEET - STRIKE) * s.mods.sweet;
   return Math.abs(e.d - STRIKE) <= edge ? 'perfect' : 'good';
 }
@@ -123,7 +124,8 @@ export function weighKick(
   if (!best && !press) return e;
   const d = press?.d ?? e.d;
   const rank = urgency(s, e, d, press);
-  if (best && rank >= (press?.rank ?? urgency(s, best, best.d))) return best;
+  if (best && depthOrder(rank, press?.rank ?? urgency(s, best, best.d)) >= 0)
+    return best;
   if (press) {
     press.rank = rank;
     press.targetD = d;
@@ -227,7 +229,7 @@ const SETTLE = 0.3;
 function bide(s: FuryState, side: Side, previousKickAt: number) {
   const patience = s.mods.patience;
   if (patience <= 0 || rampage(s)) return false;
-  if (s.time - previousKickAt < SETTLE) return false;
+  if (beforeDeadline(s.time, previousKickAt + SETTLE)) return false;
   const reach = REACH * s.mods.reach;
   let soonest = patience + STEP;
   for (const e of s.enemies) {
@@ -261,7 +263,7 @@ function answerPerks(s: FuryState, side: Side, grade: Grade) {
   if (s.mods.bees && grade === 'perfect') {
     const stung = s.enemies
       .filter((e) => e.side === other && stingable(e))
-      .sort((a, b) => a.d - b.d)[0];
+      .sort((a, b) => depthOrder(a.d, b.d))[0];
     if (stung) {
       s.events.push({ type: 'bees', uid: stung.uid, side: other });
       slay(s, stung, 'perk', 'good');
@@ -292,7 +294,10 @@ function makeRoom(s: FuryState, side: Side) {
   checkRush(s, side);
   const queue = s.enemies
     .filter((e) => (walksIn(e, side) || divesIn(e, side)) && e.hp > 0)
-    .sort((a, b) => a.at - b.at);
+    .sort(
+      (a, b) =>
+        Math.round((a.at - s.time) * 1e9) - Math.round((b.at - s.time) * 1e9),
+    );
   let due = s.time + BREATHER;
   for (const e of queue) {
     if (e.at >= due) return;
@@ -391,7 +396,7 @@ function swing(
   waiting?: WaitingKick,
 ) {
   const pony = s.pony;
-  if (s.time < pony.locks[side]) {
+  if (beforeDeadline(s.time, pony.locks[side])) {
     tapWhileLocked(s, side, free);
     return;
   }
@@ -413,7 +418,7 @@ export function releaseWaitingTaps(s: FuryState) {
   const pony = s.pony;
   for (const side of LEGS) {
     const queued = pony.queued[side];
-    if (!queued || s.time < pony.locks[side]) continue;
+    if (!queued || beforeDeadline(s.time, pony.locks[side])) continue;
     pony.queued[side] = null;
     if (s.time > queued.until) continue;
     const free = queued.free ?? dungStance(s) !== undefined;

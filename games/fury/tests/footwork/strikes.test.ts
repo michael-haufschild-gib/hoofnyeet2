@@ -252,3 +252,17 @@ void test('a full-field finale consumes visible opposition while sparing the cro
   for (const e of [spectator, bank, distant])
     assert.equal(s.enemies.includes(e), true);
 });
+
+void test('a two-hit command keeps booking order at equal depth and still takes a real lead', () => {
+  for (const lead of [0, STEP / 1000]) {
+    const s = prepare('LRRL.RR');
+    const nose = marchingSheep(s, s.time - 10 * STEP, -1);
+    const left = marchingSheep(s, (s.step - 5) * STEP, -1);
+    const right = marchingSheep(s, (s.step - 1) * STEP - 4 * STEP - lead, 1);
+    const hits = playButtons(s, 'S').filter((e) => e.type === 'hit');
+    assert.deepEqual(
+      hits.map((e) => e.uid),
+      [nose.uid, lead ? right.uid : left.uid],
+    );
+  }
+});

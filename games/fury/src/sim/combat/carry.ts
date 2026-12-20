@@ -1,4 +1,5 @@
 import {
+  arcReached,
   catchBrim,
   knockBack,
   reachesDuringLock,
@@ -166,7 +167,7 @@ export function planted(s: FuryState, e: Enemy, press?: KickPreview) {
   if (s.stop < RIDERS_FROM || at < (s.pony.scuffedUntil?.[e.side] ?? 0))
     return false;
   if (e.kind === 'pinata' && e.path.type === 'arc')
-    return at - e.path.at >= e.path.span * 0.9;
+    return arcReached(e.path, at, 0.9);
   return (
     Math.abs((press?.targetD ?? e.d) - STRIKE) <=
     (SWEET - STRIKE) * s.mods.sweet

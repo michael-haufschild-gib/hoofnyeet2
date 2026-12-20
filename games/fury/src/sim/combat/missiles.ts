@@ -3,7 +3,7 @@ import { pressDamage } from './venue';
 import { underHooves } from './wheel';
 import { visiblePrey } from '../gear/crew';
 import { bystander, jackpot, slay, unseat } from './slay';
-import { BLAST, DRIVE_SPAN, DRIVE_SPEED, STEP } from '../tuning';
+import { BLAST, DRIVE_SPAN, depthOrder, DRIVE_SPEED, STEP } from '../tuning';
 import type { Cause, Enemy, FuryState, Missile } from '../types/types';
 
 /** Units per second: a bomb is slow enough to watch, a fart slower still. */
@@ -155,7 +155,7 @@ function crossed(s: FuryState, m: Missile) {
   const to = drivePosition(m);
   return s.enemies
     .filter((e) => e.side === m.side && met(e, from, to) && bowlable(s, e, m))
-    .sort((a, b) => a.d - b.d);
+    .sort((a, b) => depthOrder(a.d, b.d));
 }
 
 function advance(s: FuryState, m: Missile) {

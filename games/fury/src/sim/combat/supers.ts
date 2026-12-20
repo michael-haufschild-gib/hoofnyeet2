@@ -2,7 +2,7 @@ import { SUPERS } from '../types/auto';
 import { makingEntrance, wound } from './blast';
 import { plusOneAt, sunStop } from '../content/realms';
 import { bystander, perkFired, slay } from './slay';
-import { HEAVY_FROM, LESSON_STOPS, STEP } from '../tuning';
+import { depthOrder, HEAVY_FROM, LESSON_STOPS, STEP } from '../tuning';
 import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
 
@@ -106,12 +106,16 @@ function inLane(e: Enemy, side: Side | 0) {
 export function autoInSight(s: FuryState, aim: Side) {
   if (s.stop < LESSON_STOPS || s.phase !== 'wave') return true;
   const side = s.meter.weapon === 'nuke' ? 0 : aim;
-  return s.enemies.some((e) => inLane(e, side) && e.d <= BACK_ROW);
+  return s.enemies.some(
+    (e) => inLane(e, side) && depthOrder(e.d, BACK_ROW) <= 0,
+  );
 }
 
 function caught(s: FuryState, e: Enemy, edge: number) {
   if (!inLane(e, s.meter.sweep.side)) return false;
-  return s.stop < LESSON_STOPS || e.kind === 'boss' || e.d <= edge;
+  return (
+    s.stop < LESSON_STOPS || e.kind === 'boss' || depthOrder(e.d, edge) <= 0
+  );
 }
 
 /** A sweep keeps chewing through arrivals. Bosses only take the opening hit. */

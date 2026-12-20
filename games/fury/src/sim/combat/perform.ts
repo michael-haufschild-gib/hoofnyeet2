@@ -3,6 +3,7 @@ import {
   type CommandHit,
   type CommandStrike,
 } from '../types/command';
+import { depthOrder } from '../tuning';
 import type { FootMark } from '../types/footwork';
 import type { SpecialAttack } from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
@@ -44,7 +45,7 @@ function closest(
   let first: Enemy | undefined;
   for (const e of s.enemies) {
     if (lane && e.side !== lane) continue;
-    if (first && first.d <= e.d) continue;
+    if (first && depthOrder(first.d, e.d) <= 0) continue;
     if (reachable(s, e, blow) && !move.caught.includes(e.uid)) first = e;
   }
   return first;

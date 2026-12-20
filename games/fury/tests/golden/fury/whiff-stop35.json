@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 86,
+    "rules": 87,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,13 +69,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 86,
-      "from": 85,
-      "reason": "Let mashers see Rampage in the opening worlds. Award more Rage for real hits and combos, taper the extra credit through level 19 and leave the rate from level 20 intact.",
+      "rules": 87,
+      "from": 86,
+      "reason": "Use the same arrival and impact boundaries at every clock origin so a bonus, loading gap or longer run cannot change a kick, guard, juggle or grade.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 85,
+        "baselineRules": 86,
         "rows": 72,
         "outside": []
       }
@@ -263,8 +263,8 @@
     [1080, "8e88a945b4ed95e2", "283b05103756bcb4"],
     [1200, "64533920a696fe24", "c1b41ac698ea9654"],
     [1320, "f3a0e5fbeb60e0f0", "b12871e35b829030"],
-    [1440, "6386e42a6c6916f0", "8c82ba8376b29c64"],
-    [1560, "805d1ff07ff73934", "3a1cedb0ea9e9a2c"],
+    [1440, "38ce665a634b80a4", "cdbb7b895dd95444"],
+    [1560, "805d1ff07ff73934", "5a094870a139f8dc"],
     [1680, "08293c9d6a6b727a", "0b6b512c6d6fdbdc"],
     [1800, "103a8ef4057575cc", "1e4596166c61de1c"],
     [1920, "6859470fdeb6bf36", "459b5c0bf0b6655c"],

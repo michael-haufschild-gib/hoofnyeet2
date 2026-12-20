@@ -11,7 +11,7 @@ import {
 import { slay } from '../combat/slay';
 import { BACK_ROW, directedLane, machinePrey, outOfReach } from './crew';
 import { OPEN_DOOR, runFreezer } from './freezer';
-import { beforeDeadline, BLAST, DRIVE_SPAN } from '../tuning';
+import { beforeDeadline, BLAST, depthOrder, DRIVE_SPAN } from '../tuning';
 import type { Enemy, FuryState, Gadget, Missile, Side } from '../types/types';
 
 /** Beats between firings at each level. */
@@ -72,7 +72,7 @@ function inRange(s: FuryState, near: number, far: number, side?: Side) {
         e.d <= far &&
         (side === undefined || e.side === side),
     )
-    .sort((a, b) => a.d - b.d);
+    .sort((a, b) => depthOrder(a.d, b.d));
 }
 
 /** The side with more prey in a band, or 0 when the band is empty. */
@@ -196,7 +196,9 @@ function dropFridge(s: FuryState, g: Gadget) {
     until: land + 1.6 + g.level * 0.4,
     ammo: g.level === GADGET_LEVELS ? 2 : 1,
   };
-  const frog = s.gadgets.find((a) => a.id === 'frog' && a.next <= s.time);
+  const frog = s.gadgets.find(
+    (a) => a.id === 'frog' && !beforeDeadline(s.time, a.next),
+  );
   const frogs = frog && packFrogs(s, side === 1 ? -1 : 1, frog);
   if (frogs)
     s.events.push({
@@ -261,8 +263,8 @@ export const CREW_INTERVAL = 8;
 function longestWait(s: FuryState) {
   let first: Gadget | undefined;
   for (const g of s.gadgets) {
-    if (g.id === 'honk' || s.time < g.next) continue;
-    if (!first || first.next > g.next) first = g;
+    if (g.id === 'honk' || beforeDeadline(s.time, g.next)) continue;
+    if (!first || beforeDeadline(g.next, first.next)) first = g;
   }
   return first;
 }
@@ -270,7 +272,9 @@ function longestWait(s: FuryState) {
 function waiting(s: FuryState) {
   const first = longestWait(s);
   if (first?.id !== 'frog' || s.freezer) return first;
-  const fridge = s.gadgets.find((g) => g.id === 'fridge' && g.next <= s.time);
+  const fridge = s.gadgets.find(
+    (g) => g.id === 'fridge' && !beforeDeadline(s.time, g.next),
+  );
   if (!fridge) return first;
   const side = busier(s, 260, 680);
   return side && inRange(s, 300, 700, side === 1 ? -1 : 1).length
@@ -291,9 +295,9 @@ function buttercupBusy(s: FuryState) {
 /** Let committed attacks land. The oldest ready helper gets first refusal in a gap. */
 export function stepGadgets(s: FuryState) {
   landStrikes(s);
-  if (s.orders && s.time >= s.orders.until) delete s.orders;
+  if (s.orders && !directedLane(s)) delete s.orders;
   runFreezer(s);
-  if (s.time < (s.crewAt ?? 0) || buttercupBusy(s)) return;
+  if (beforeDeadline(s.time, s.crewAt ?? 0) || buttercupBusy(s)) return;
   const g = waiting(s);
   if (!g || !oppositionLeft(s)) return;
   const fired = FIRE[g.id]?.(s, g);
@@ -304,7 +308,7 @@ export function stepGadgets(s: FuryState) {
 /** The guard goose takes a bite meant for the pony. True when it did. */
 export function gooseGuards(s: FuryState, e: Enemy) {
   const goose = s.gadgets.find((gadget) => gadget.id === 'honk');
-  if (!goose || s.time < goose.next || e.hard) return false;
+  if (!goose || beforeDeadline(s.time, goose.next) || e.hard) return false;
   goose.next = s.time + gadgetPeriod(goose) * s.grid.beat;
   aim(s, goose, e);
   s.pony.invuln = Math.max(s.pony.invuln, s.time + 0.5);

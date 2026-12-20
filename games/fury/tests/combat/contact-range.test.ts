@@ -4,7 +4,7 @@ import { stepContacts } from '../../src/sim/combat/contact';
 import { stepSuper, unleash } from '../../src/sim/combat/supers';
 import type { PerkId } from '../../src/sim/types/perk-ids';
 import { kickable } from '../../src/sim/combat/kick';
-import { placeEnemy } from '../../src/sim/combat/paths';
+import { placeEnemy, reachesDuringLock } from '../../src/sim/combat/paths';
 import { BOSS_ACTS } from '../../src/sim/content/bosses';
 import { createFury } from '../../src/sim/sim';
 import { CONTACT, STEP, STRIKE } from '../../src/sim/tuning';
@@ -62,6 +62,49 @@ void test('a sprint leaves a quarter second at the hoof and still hurts on the n
   assert.equal(kickable(s, e, 1), true);
   const hurt = venueTick(s).find((event) => event.type === 'hurt');
   assert.equal(hurt?.uid, e.uid);
+});
+
+// The gravy pot on level 165 has 32 ticks from the strike line to contact.
+// A live tour reaches that line 162291 steps later than a Continue.
+function gravyPot(offset: number, late = 0) {
+  const s = stageWave(165);
+  s.levelStep = offset;
+  s.step = offset + 3635;
+  s.time = s.step * STEP;
+  s.since = offset * STEP;
+  const e = marchingSheep(s, (offset + 3604) * STEP + late, 1);
+  e.actor = 'gravy';
+  e.v = 1645.2;
+  return { s, e };
+}
+
+void test('an exact arrival hurts on the same tick after travel and Continue unless the last kick lands', () => {
+  for (const offset of [0, 162291]) {
+    const { s, e } = gravyPot(offset);
+    const hurt = venueTick(s).find((event) => event.type === 'hurt');
+    assert.equal(hurt?.uid, e.uid, 'offset ' + offset);
+    const saved = gravyPot(offset);
+    const kick = venueTick(saved.s, 'R').find((event) => event.type === 'hit');
+    assert.equal(kick?.uid, saved.e.uid);
+    assert.equal(saved.s.tally.hurts, 0);
+  }
+});
+
+void test('the lock projection includes contact on its last tick and leaves a later arrival alone', () => {
+  for (const offset of [0, 162291]) {
+    const due = (offset + 3636) * STEP;
+    const later = gravyPot(offset, STEP / 1000);
+    assert.equal(reachesDuringLock(later.e, due), false);
+    venueTick(later.s);
+    assert.equal(later.s.tally.hurts, 0);
+    venueTick(later.s);
+    assert.equal(later.s.tally.hurts, 1);
+    assert.equal(
+      reachesDuringLock(gravyPot(offset).e, due),
+      true,
+      'offset ' + offset,
+    );
+  }
 });
 
 function pitchWindow(s: FuryState, e: Enemy) {

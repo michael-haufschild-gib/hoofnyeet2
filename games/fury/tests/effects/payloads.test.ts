@@ -238,7 +238,9 @@ void test('each spring holds the same prize through the heel squeeze then launch
       draw();
       near(load.x, e.x);
       near(load.y, ((e.uid * 7) % 5) * 3 - e.y - actorDef(partner).h * 0.47);
-      while (s.time < path.at + path.span) venueTick(s);
+      assert.equal(path.span / STEP, 50);
+      while (s.step < 51) venueTick(s);
+      assert.equal(e.path.type, 'march');
       draw();
       near(load.x, -side * STRIKE);
       assert.equal(Math.sign(load.scale.x), -side);

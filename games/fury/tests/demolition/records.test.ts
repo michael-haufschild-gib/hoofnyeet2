@@ -12,7 +12,7 @@ import {
 } from '../../src/progress';
 import { FURY_SAVE } from '../../src/save/save';
 import { createFury } from '../../src/sim/sim';
-import { RULES } from '../../src/sim/tuning';
+import { RULES, STEP } from '../../src/sim/tuning';
 import { playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
 import { playFury, standStill, stepOnce } from '../support/fury-bot';
@@ -35,7 +35,7 @@ void test('a version twelve crossing retains the complete checkpoint, score and 
     resume,
   );
   const next = encodeSave(FURY_SAVE, saved.value);
-  assert.equal(JSON.parse(next).version, 16);
+  assert.equal(JSON.parse(next).version, 17);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, saved.value);
   const prior = JSON.stringify({
     version: 12,
@@ -262,4 +262,25 @@ void test('a peer mute after a missed clear and a missed demolition preserves bo
   } finally {
     store.close();
   }
+});
+
+void test('a prop timeout and a Continue skip exactly the same intermission on an earned Rampage with all Honey spent', () => {
+  const { s } = bossBout(14, 11, 0, ['disco', 'honey']);
+  s.meter.rage = 0.999;
+  playFury(s, (now) => now.phase === 'travel');
+  const before = { ...FURY_SAVE.fresh(), run: s.checkpoint };
+  const paid = bankFuryRun(before, s, null, false);
+  const text = encodeSave(FURY_SAVE, paid);
+  const saved = decodeSave(FURY_SAVE, () => text).value;
+  const cold = createFury({ seed: s.seed, resume: saved.run });
+  for (let t = 0; t < 216; t++) stepOnce(s);
+  assert.equal(s.phase, 'demolition');
+  for (let t = 0; t < 2016; t++) stepOnce(s);
+  assert.equal(s.phase, 'intro');
+  assert.equal(Math.round((s.meter.until - s.time) / STEP), 812);
+  assert.equal(cold.meter.until, 812 * STEP);
+  assert.equal(cold.meter.stretch, 4);
+  assert.equal(cold.tally.combo, 13);
+  assert.deepEqual(cold.tape, [1]);
+  assert.deepEqual(cold.checkpoint, s.checkpoint);
 });

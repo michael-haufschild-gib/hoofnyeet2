@@ -6,6 +6,7 @@ import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
 import {
   beforeDeadline,
+  GLAZE_CAP,
   HEAVY_FROM,
   NEVER,
   RAMPAGE_TIME,
@@ -61,9 +62,6 @@ const PURSE: Partial<Record<EnemyKind, number>> = {
   pinata: 2,
   boss: 25,
 };
-
-/** Seconds honey can add to one rampage. */
-const GLAZE_CAP = 4;
 
 /**
  * Seconds a swing stays forgiven after its target was taken away: as long as

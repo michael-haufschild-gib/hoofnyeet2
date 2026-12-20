@@ -20,6 +20,9 @@ export const FOOT_ENDS = ['LL', 'RR', 'LLR', 'LRL', 'RX'] as const;
 type Setup = (typeof FOOT_STARTS)[number];
 type Ending = (typeof FOOT_ENDS)[number];
 
+/** -1 is the left of the pony (the HOOF pad), 1 the right (the YEET pad). */
+export type Side = -1 | 1;
+
 /** Four physical buttons. P and L share the left thumb, R and S the right. */
 export type FootPad = 'L' | 'R' | 'P' | 'S';
 
@@ -128,7 +131,7 @@ export interface CommandRest {
 /** A recognized command follows the attack through the last tick of cover. */
 export interface FootMark {
   readonly code: FootCode;
-  readonly side: -1 | 1;
+  readonly side: Side;
 }
 
 /** Half-beat notation. A dot is a silent slot and joined letters sound together. */

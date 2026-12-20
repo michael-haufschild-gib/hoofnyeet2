@@ -18,7 +18,7 @@ import {
   unspentKicks,
 } from './types/career';
 import { ORBITAL_STOP, specialCost } from './types/special';
-import { HEARTS, STEP } from './tuning';
+import { HEARTS, STEP, PHASE_TIME } from './tuning';
 import type { Checkpoint, FuryState, Power, Tally } from './types/types';
 
 /** What a new run starts from. */
@@ -75,7 +75,7 @@ export function bookOrbital(tally: Tally, stop: number) {
 }
 
 function entryTally(stop: number, previous?: Tally) {
-  const tally = previous ? { ...previous, combo: 0 } : zeroTally();
+  const tally = previous ? { ...previous } : zeroTally();
   bookOrbital(tally, stop);
   return tally;
 }
@@ -99,6 +99,22 @@ function autoBank(s: FuryState) {
   return meter > s.mods.headStart ? { auto: meter } : {};
 }
 
+// The host banks on the first travel frame and the sim checks in on its last.
+// Use one absolute arrival tick, even if the host delivers several steps together.
+function arrival(s: FuryState) {
+  if (s.phase !== 'travel') return {};
+  const start =
+    Math.round(s.since / STEP) + Math.round(PHASE_TIME.travel / STEP);
+  const { until, stretch, passenger } = s.meter;
+  const ticks = Math.round(until / STEP) - start;
+  return {
+    ...(s.tape.length ? { tape: s.tape.slice() } : {}),
+    ...(ticks > 0
+      ? { rampage: { ticks, stretch, ...(passenger ? { passenger } : {}) } }
+      : {}),
+  };
+}
+
 /** Retry the current stop or bank the next one before the travel animation. */
 export function checkpointOf(
   s: FuryState,
@@ -108,12 +124,14 @@ export function checkpointOf(
   const perks = [...s.perks];
   if (leg === 'next') hireCrew(perks, stop);
   const tally = entryTally(stop, s.tally);
+  if (s.phase !== 'travel') tally.combo = 0;
   if (leg === 'next') protectSpecial(tally, specialCost(s.stop), stop);
   return {
     seed: s.seed,
     stop,
     tries: 0,
     ...rageBank(s.meter.rage),
+    ...arrival(s),
     ...autoBank(s),
     ...commandBank(s.meter.resting),
     perks,
@@ -160,20 +178,32 @@ function openingPower(
   from?: Checkpoint | null,
 ): Power {
   const bank = from?.auto;
+  const live = from?.rampage;
   const loaded = typeof bank === 'object' ? bank : undefined;
   const charge = typeof bank === 'number' ? Math.max(floor, bank) : floor;
   return {
     meter: loaded ? 1 : charge,
     rage: from?.rage ?? 0,
     ...commandBank(from?.resting),
-    until: 0,
+    until: (live?.ticks ?? 0) * STEP,
     armed: loaded !== undefined,
     weapon: loaded?.weapon ?? pickSuper(stop, 0),
     used: 0,
     sweep: { side: 0, until: 0, chain: 0 },
     copy: loaded?.copy ?? false,
     copyAt: 0,
-    stretch: 0,
+    stretch: live?.stretch ?? 0,
+    ...(live?.passenger ? { passenger: live.passenger } : {}),
+  };
+}
+
+function openingBank(from: Checkpoint | null) {
+  return {
+    ...rageBank(from?.rage),
+    ...(from?.tape ? { tape: from.tape.slice() } : {}),
+    ...(from?.rampage ? { rampage: { ...from.rampage } } : {}),
+    ...commandBank(from?.resting),
+    ...(from?.auto ? { auto: from.auto } : {}),
   };
 }
 
@@ -230,13 +260,11 @@ export function blankFury(options: FuryOptions): FuryState {
       seed: options.seed,
       stop,
       tries,
-      ...rageBank(from?.rage),
-      ...commandBank(from?.resting),
-      ...(from?.auto ? { auto: from.auto } : {}),
+      ...openingBank(from),
       perks: [...perks],
       tally: { ...tally },
     },
-    tape: [],
+    tape: from?.tape?.slice() ?? [],
     killer: null,
     offer: [],
     feats: [...(options.feats ?? [])],

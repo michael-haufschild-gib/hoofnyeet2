@@ -9,7 +9,7 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 87;
+export const RULES = 88;
 
 /** The opening three stops teach the lanes, a perk and a return shot. */
 export const LESSON_STOPS = 3;
@@ -22,6 +22,13 @@ export const BANK_FLIPS = 5;
 
 /** Fight-ending recoil and breakup before the judges take the stage. */
 export const KNOCKOUT_TIME = 1.25;
+/** The judges and the trip both spend time from a running Rampage. */
+export const PHASE_TIME = {
+  lull: 0.4,
+  clear: KNOCKOUT_TIME + 2.2,
+  travel: 1.8,
+};
+
 /** A regular buck reaches this far at full extension. */
 export const REACH = 124;
 /** Outer edge of the zone that grades a kick as perfect. */
@@ -50,6 +57,10 @@ export const DRIVE_SPEED = 1500;
 export const BLAST = 170;
 /** Seconds a rampage lasts once the rage gauge fills. */
 export const RAMPAGE_TIME = 9;
+/** Disco Fever extends the base duration before Honey adds time. */
+export const DISCO_FACTOR = 1.5;
+/** Seconds Honey can add to one Rampage. */
+export const GLAZE_CAP = 4;
 /**
  * A sim time that never comes. It is finite, so state stays plain JSON, and
  * s.time + NEVER rounds back to NEVER, so it stays later than any sim time.

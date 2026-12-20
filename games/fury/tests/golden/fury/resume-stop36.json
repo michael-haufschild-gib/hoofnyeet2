@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 87,
+    "rules": 88,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 87,
-      "from": 86,
-      "reason": "Use the same arrival and impact boundaries at every clock origin so a bonus, loading gap or longer run cannot change a kick, guard, juggle or grade.",
+      "rules": 88,
+      "from": 87,
+      "reason": "Preserve a live combo, unfinished trick and the remaining Rampage through the same earned crossing on Continue. Keep death, forfeit and old-save starts empty.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 86,
+        "baselineRules": 87,
         "rows": 72,
         "outside": []
       }

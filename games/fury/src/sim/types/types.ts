@@ -9,16 +9,14 @@ import type { Mods } from '../gear/mods';
 import type { GadgetId, PerkId } from './perk-ids';
 import type { LocalKind, StageAction, StageWind } from './stage';
 import type { SpecialBank, SpecialCue } from './special';
-import type { FootPress, FootAction } from './footwork';
+import type { FootPress, FootAction, Side } from './footwork';
 import type { CommandHit } from './command';
 import type { Checkpoint, Rank, Tally } from './career';
 import type { RealmId } from '../content/realms';
 
+export type { Side } from './footwork';
 export type { SuperId } from './auto';
 export type { Checkpoint, Rank, Tally } from './career';
-
-/** -1 is the left of the pony (the HOOF pad), 1 the right (the YEET pad). */
-export type Side = -1 | 1;
 
 /** Behaviour family of one attacker. The roster decides what it looks like. */
 export type EnemyKind =

@@ -36,7 +36,7 @@ void test('a version two death keeps winnings and receipts, with no nuclear cool
   assert.equal(specialCharge(createFury({ seed: 11, resume })), 3);
   assert.equal(nextSpecial(s), 'dung');
   assert.equal(s.tally.lastDetonationStop, undefined);
-  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 16);
+  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 17);
 });
 
 void test('a valid nuclear receipt survives saving and Again but cannot be smuggled through an older schema', () => {

@@ -41,15 +41,8 @@ import {
 import { type ActorId, isBank } from './content/roster';
 import { enlist, spawnDue } from './combat/scripts';
 import { perkFired } from './combat/slay';
-import { BANK_FLIPS, KNOCKOUT_TIME, LESSON_STOPS, SPAWN, STEP } from './tuning';
+import { BANK_FLIPS, PHASE_TIME, LESSON_STOPS, SPAWN, STEP } from './tuning';
 import type { FuryState, Phase, Side } from './types/types';
-
-/** Seconds each scripted phase lasts. */
-const PHASE_TIME = {
-  lull: 0.4,
-  clear: KNOCKOUT_TIME + 2.2,
-  travel: 1.8,
-};
 
 /**
  * Whether the current phase has lasted `seconds`, counted in whole steps: a

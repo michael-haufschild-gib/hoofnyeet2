@@ -1,3 +1,4 @@
+import { readFuryArrival } from './arrival';
 import { readCommandRests } from './commands';
 import { readDemolitionTimes, type DemolitionTime } from './demolition';
 import type { SaveSchema } from '../../../../packages/core/src/index';
@@ -6,7 +7,11 @@ import { SUPERS } from '../sim/types/auto';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
 import { printedSpecial, restoreUnprintedSpecial } from './printed';
 import { readFuryTally, savedCount, OLD_KICKS, FLAT_SPECIAL } from './tally';
-import { protectSpecial, retryCheckpoint } from '../sim/types/career';
+import {
+  clearArrival,
+  protectSpecial,
+  retryCheckpoint,
+} from '../sim/types/career';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
 /** Where the brawl keeps its progress, separate from the classic game's save. */
@@ -118,7 +123,7 @@ function runOf(source: object): Checkpoint | null {
   const stop = savedCount(value, 'stop', 0);
   const perks = perksOf(Reflect.get(value, 'perks'));
   const totals = readFuryTally(tally, stop);
-  return {
+  const run: Checkpoint = {
     seed: savedCount(value, 'seed', 1),
     stop,
     tries: savedCount(value, 'tries', 0),
@@ -128,6 +133,8 @@ function runOf(source: object): Checkpoint | null {
     perks,
     tally: totals,
   };
+  readFuryArrival(run, value, tally);
+  return run;
 }
 
 /** Rebuilds a save from untrusted JSON, keeping only fields that validate. */
@@ -316,10 +323,17 @@ function fromVersionFifteen(raw: unknown) {
   return save;
 }
 
+/** A v16 clear carried a partial or primed gauge, never a live streak. */
+function fromVersionSixteen(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) clearArrival(save.run);
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 16,
+  version: 17,
   fresh: defaultFurySave,
   parse(raw) {
     const save = decode(raw);
@@ -342,6 +356,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     13: fromVersionThirteen,
     14: fromVersionFourteen,
     15: fromVersionFifteen,
+    16: fromVersionSixteen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

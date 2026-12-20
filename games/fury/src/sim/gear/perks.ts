@@ -1,3 +1,4 @@
+import { DISCO_FACTOR } from '../tuning';
 import { canTakePerk, type PerkId } from '../types/perk-ids';
 import { baseMods, type Mods } from './mods';
 import { RELICS } from './relics';
@@ -83,7 +84,7 @@ const CORE = [
     name: 'Disco Fever',
     blurb: 'A RAMPAGE lasts half as long again.',
     apply: (m: Mods) => {
-      m.furyTime *= 1.5;
+      m.furyTime *= DISCO_FACTOR;
     },
   },
   {

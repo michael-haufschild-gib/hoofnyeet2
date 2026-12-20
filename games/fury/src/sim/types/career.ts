@@ -1,5 +1,6 @@
+import type { RunningRampage } from './arrival';
 import type { SuperId } from './auto';
-import type { CommandRest, FootCode } from './footwork';
+import type { CommandRest, FootCode, Side } from './footwork';
 import type { PerkId } from './perk-ids';
 import { ORBITAL_STOP, specialCost, type SpecialId } from './special';
 
@@ -51,6 +52,10 @@ export interface Checkpoint {
   tries: number;
   /** Earned fraction of the next Rampage at the start of the level. */
   rage?: number;
+  /** Unfinished trick at a winning crossing. */
+  tape?: Side[];
+  /** Time still on the clock when the next stop opens. */
+  rampage?: RunningRampage;
   /** Active combat ticks still owed on arrival. A failed attempt cannot spend them. */
   resting?: CommandRest[];
   /** A partial AUTO charge or the loaded weapon, including its last free reload. */
@@ -81,11 +86,20 @@ export function protectSpecial(tally: Tally, previous: number, stop: number) {
   if (bank >= previous && bank < price) tally.carriedKicks = price - unpaid;
 }
 
+/** A loss or an older save has no active streak to restore. */
+export function clearArrival(entry: Checkpoint) {
+  entry.tally.combo = 0;
+  delete entry.tape;
+  delete entry.rampage;
+}
+
 /** Keep the entry receipt intact until the save conflict check has seen it. */
 export function retryCheckpoint(entry: Checkpoint): Checkpoint {
-  if (!entry.tries || !entry.tally.deaths) return entry;
+  if (!entry.tries) return entry;
   const tally = { ...entry.tally };
   const next = { ...entry, tally };
+  clearArrival(next);
+  if (!tally.deaths) return next;
   delete next.rage;
   delete tally.carriedKicks;
   const uses = tally.lastSpecial?.uses ?? 0;

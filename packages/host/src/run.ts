@@ -395,8 +395,7 @@ export class LiveRun<
 
   private relayout(viewport: Layout): void {
     this.layout.set(viewport);
-    this.scene?.layout(viewport);
-    this.d.render.resize(viewport);
+    this.pump?.relayout(viewport);
   }
 
   /** Counts ticks played, for BootLog.survive. */

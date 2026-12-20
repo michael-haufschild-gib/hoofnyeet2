@@ -5,7 +5,6 @@
  */
 
 import {
-  type FramePort,
   type Insets,
   type Scope,
   signal,
@@ -13,6 +12,7 @@ import {
   type ViewportInfo,
   type ViewportPort,
 } from '@kiln/core';
+import type { WebFrames } from './frames.ts';
 
 /** True when two viewports have the same size, ratio and insets. */
 export function sameViewport(a: ViewportInfo, b: ViewportInfo): boolean {
@@ -64,12 +64,12 @@ function px(value: string): number {
  */
 export class ViewportWatch implements ViewportPort {
   private readonly current: SignalSource<ViewportInfo>;
-  private readonly frames: FramePort;
+  private readonly frames: WebFrames;
   private readonly measure: () => ViewportInfo;
   private waiting: (() => void) | null = null;
 
   /** A viewport measured by `measure` now and after each poke. */
-  constructor(frames: FramePort, measure: () => ViewportInfo) {
+  constructor(frames: WebFrames, measure: () => ViewportInfo) {
     this.frames = frames;
     this.measure = measure;
     this.current = signal(measure(), sameViewport);
@@ -90,7 +90,7 @@ export class ViewportWatch implements ViewportPort {
     this.waiting = this.frames.onFrame(() => {
       this.close();
       this.current.set(this.measure());
-    });
+    }, 'measure');
   }
 
   /** Drops a measurement still waiting for its frame. */
@@ -208,7 +208,7 @@ function watchRatio(
 export function webViewport(
   container: HTMLElement,
   page: ViewportPage,
-  frames: FramePort,
+  frames: WebFrames,
   scope: Scope,
 ): ViewportPort {
   const probe = safeAreaProbe(page, container);

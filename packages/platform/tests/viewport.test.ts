@@ -60,7 +60,16 @@ function viewed() {
   /** The visual viewport says it resized. */
   const visualResize = () =>
     page.visualViewport?.dispatchEvent(new Event('resize'));
-  return { page, container, scope, viewport, seen, rotate, visualResize };
+  return {
+    page,
+    container,
+    scope,
+    viewport,
+    frames,
+    seen,
+    rotate,
+    visualResize,
+  };
 }
 
 void test('a rotation heard through window resize, the container ResizeObserver and visualViewport resize reaches subscribers once, at the next frame', () => {
@@ -216,4 +225,22 @@ void test('sameViewport compares size, ratio and each inset, and nothing else', 
   );
   assert.equal(sameViewport(base, { ...base, dpr: 2 }), false);
   assert.equal(sameViewport(base, { ...base, height: 3 }), false);
+});
+
+void test('a late rotation reaches a running draw listener before it paints the next frame, preserving listener order', () => {
+  const view = viewed();
+  const drawn: number[] = [];
+  const width = () => view.seen.at(-1)?.width ?? 390;
+  view.frames.onFrame(() => drawn.push(width()));
+  view.frames.onFrame(() => drawn.push(-width()));
+  view.page.frame(16);
+  view.rotate();
+  view.page.fire('resize');
+  view.visualResize();
+  view.page.frame(32);
+  view.page.frame(48);
+  assert.deepEqual(drawn, [390, -390, 844, -844, 844, -844]);
+  assert.equal(view.seen.length, 1);
+  view.scope.dispose();
+  assert.equal(view.page.requested, 0);
 });

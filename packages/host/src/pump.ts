@@ -7,7 +7,7 @@
 
 import { type ClockPort, type SignalSource, stateHash } from '@kiln/core';
 import type { CuePlanner } from './cues.ts';
-import type { GameDef, GameTypes, HostRender } from './game.ts';
+import type { GameDef, GameTypes, HostRender, Layout } from './game.ts';
 import type { Level } from './level.ts';
 import type { HostCommand, PlatformEvent } from './reducer.ts';
 import type { Scene } from './scene.ts';
@@ -42,6 +42,7 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
   private readonly parts: PumpParts<G, R>;
   private level: RunLevel<G> | null = null;
   private frames = 0;
+  private pendingSurface: Layout | null = null;
 
   constructor(parts: PumpParts<G, R>) {
     this.parts = parts;
@@ -51,6 +52,7 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
   start(level: RunLevel<G>): void {
     const { scene, cues, clock, ui, def } = this.parts;
     this.level = level;
+    this.pendingSurface = null;
     cues.seed = level.seed;
     scene.tick(level.view, level.created, 0, 0, level.seed);
     // Tick 0's views can take long to build (a first GPU warm-up): time starts once they are, so the build is no frame gap, and tick 0's cues are placed on that time.
@@ -58,6 +60,13 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     cues.tick(0, def.sim.hz, level.created, level.view);
     this.outcomes(level.created);
     ui.set(def.ui(level.view, null));
+  }
+
+  /** Input needs the new bounds at once. A turn can arrive after the draw,
+   * so only clear the WebGL surface once the next paint can replace it. */
+  relayout(viewport: Layout): void {
+    this.parts.scene.layout(viewport);
+    this.pendingSurface = viewport;
   }
 
   /** No level while the next one loads: frames only pump the render host. */
@@ -68,6 +77,10 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
   /** One display frame stamped `ms`; returns the ticks it stepped. */
   frame(ms: number): number {
     const { render, scene, ui, def } = this.parts;
+    if (this.pendingSurface) {
+      render.resize(this.pendingSurface);
+      this.pendingSurface = null;
+    }
     const level = this.level;
     if (level === null) {
       render.render();

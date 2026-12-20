@@ -79,3 +79,45 @@ void test('a slow display changes resolution before the presenter and draws once
     [1, 1, 1],
   );
 });
+
+void test('a rotation after the game drew keeps that surface until the next presentation and paints the final size once on pause', async () => {
+  const r = rig({ viewport: { width: 390, height: 844, dpr: 2 } });
+  const seen: number[][] = [];
+  let bounds = 0;
+  const run = r.host.start(
+    game([], {
+      scene: () => [
+        {
+          name: 'rotation',
+          layout(l) {
+            bounds = l.width;
+          },
+          frame(_s, f) {
+            seen.push([f.layout.width, r.render.view?.width ?? 0]);
+          },
+          dispose() {},
+        },
+      ],
+    }),
+    OPTIONS,
+  );
+  await settled(run);
+  r.platform.frame();
+  run.pause();
+  const before = r.render.draws;
+  const tick = run.log().end;
+  r.platform.resize({ width: 804, height: 390 });
+  r.platform.resize({ width: 844, height: 390 });
+  assert.equal(bounds, 844);
+  assert.deepEqual([r.render.view?.width, r.render.draws], [390, before]);
+  r.platform.frame();
+  assert.deepEqual(seen, [
+    [390, 390],
+    [844, 844],
+  ]);
+  assert.equal(r.render.draws, before + 1);
+  r.platform.frame();
+  assert.equal(r.render.draws, before + 1);
+  assert.equal(run.log().end, tick);
+  run.dispose();
+});

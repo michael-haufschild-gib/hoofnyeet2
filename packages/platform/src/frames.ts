@@ -13,7 +13,7 @@ export type FramePage = Pick<
 > & { readonly performance: Pick<Performance, 'now'> };
 
 /** One display loop over `page`, paused by `life`. */
-class WebFrames implements FramePort {
+export class WebFrames implements FramePort {
   private listeners: readonly ((ms: number) => void)[] = [];
   private handle: number | null = null;
   private closed = false;
@@ -31,9 +31,13 @@ class WebFrames implements FramePort {
     return this.page.performance.now();
   }
 
-  onFrame(fn: (ms: number) => void): () => void {
+  /** The viewport must publish a pending turn before an existing draw listener can paint. */
+  onFrame(fn: (ms: number) => void, phase?: 'measure'): () => void {
     const entry = (ms: number): void => fn(ms);
-    this.listeners = [...this.listeners, entry];
+    this.listeners =
+      phase === 'measure'
+        ? [entry, ...this.listeners]
+        : [...this.listeners, entry];
     this.wake();
     return () => {
       this.listeners = this.listeners.filter((listener) => listener !== entry);
@@ -96,7 +100,7 @@ export function webFrames(
   page: FramePage,
   life: LifecyclePort,
   scope: Scope,
-): FramePort {
+): WebFrames {
   const frames = new WebFrames(page, life);
   scope.onDispose(
     life.on((event) => {

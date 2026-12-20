@@ -256,3 +256,26 @@ test('losing the phone canvas during the first six pictures keeps downloads boun
     release();
   }
 });
+
+test('a turn between two punches retains the painted canvas until the first landscape draw', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, { boot: { hold: true, seed: 11 } });
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(page, 330);
+  const surface = () =>
+    page.locator('.fury-canvas canvas').evaluate((node) => {
+      if (!(node instanceof HTMLCanvasElement))
+        throw new Error('Missing arena');
+      return node.width > node.height ? 'wide' : 'tall';
+    });
+  expect(await surface()).toBe('tall');
+  await turnPhone(page);
+  expect(await surface()).toBe('tall');
+  expect((await furyState(page)).step).toBe(330);
+  await seekTick(page, 331);
+  expect(await surface()).toBe('wide');
+  expect((await furyState(page)).step).toBe(331);
+});

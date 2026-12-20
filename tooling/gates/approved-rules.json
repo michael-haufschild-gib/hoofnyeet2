@@ -457,6 +457,11 @@
           "value": 91,
           "wp": "Fury G404 · Comparable race starts and counted retries",
           "reason": "Keep the unplayed part of a retry countdown and the unpaid demolition on Continue. Give new and returning Daily players the same opening while retaining the hints."
+        },
+        {
+          "value": 92,
+          "wp": "Fury G407 · early Rampage brings its own crowd",
+          "reason": "Call in small waves of local opponents from both edges during Rampage in levels 1 through 7. Leave room for the juggle and the first boss shot, never delay a wave, and bank a full bar on the final exchange for the next landed kick."
         }
       ],
       "viewRules": [

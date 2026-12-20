@@ -38,3 +38,26 @@ Try `--hz=30,60`, `--knows=8`, `--knows=0` or `--press-error=0.005` one at a tim
 Compare first deaths, first wins, total retries, paid moves and actual presses. At the default 5% slip setting, a free timing decision can miss and a planned sequence can contain an error. Recognition also depends on physical execution. A valid performance may still miss every enemy. The PERFECT count measures the game's kick grades. None of these numbers prescribes a win chance. The attempt limit ends a trial when reached.
 
 The trace records each down and up, logged action, planned figure and earned checkpoint. Choose `--orientation portrait` (390 × 844, default) or `--orientation landscape` (844 × 390) independently of the frame rate. Tap coordinates come from the three controls before level 20, the four controls from then on, and the two demolition pedals on bonus rounds. Both views use the same thumb timings. Vary movement delay separately to test longer reaches. Use the action's simulation step for replay, since the career tick also counts menu time.
+
+## Play without reading the fight
+
+Use the blind test when enemies, cues and even the meter become impossible to follow. Each recording contains two minutes of physical downs and lifts. It is finished before it sees a course. The same recording runs against each seed. Only the choice to try again depends on the outcome.
+
+```sh
+node --import tsx games/fury/scripts/players/blind-report.mjs \
+  --levels=129 --profiles=mash,frantic,two,thumbs,tired,strict,quick,keys,sprint \
+  --people=12 --courses=20 --attempts=3 --sample=turnpike
+
+node --import tsx games/fury/scripts/players/blind-report.mjs \
+  --levels=200 --profiles=frantic,thumbs,keys,sprint,touring,touringKeys,touringFast,expert,pro,peak50 \
+  --people=12 --courses=20 --attempts=3 --sample=turnpike
+```
+
+- `mash` and `frantic` alternate sides, occasionally double up and try SPECIAL every 16 kicks. The other profiles try a fixed rotation from memory with kicks between phrases. Use `--moves=2,6,12,17,5,19,8,11` to choose the numbered pages yourself. A locked page on any seed invalidates that comparison.
+- `thumbs` and `keys` use the same eight pages and nominal pace. One thumb covers HOOF and POWER, the other covers YEET and SPECIAL. The keyboard has one finger per key. `strict` requires 166 ms to repeat and at least 240 ms to switch pads on one thumb. `quick` aims for 180 ms switches. `tired` slows down and makes more mistakes. `two` knows only pages 02 and 19.
+- The advanced groups use eight (`sprint`), eleven (`expert`), seventeen (`touring`, `touringKeys`, `touringFast`) or twenty (`pro`, `peak50`) pages. Distinct presses are at least 83 ms apart for standard play, 65 ms for bursts and 50 ms only for the fastest bursts. A two-button chord uses two fingers and two downs. The real input code decides whether they landed within 33 ms.
+- Both the 200 ms gap and the 33 ms pair tolerance use continuous event timestamps. No input snaps to a beat, frame or legal window. Finger travel, lifting, slips, latency variation and accumulated effort can break a phrase. This test uses the simulation without rendering. A separate test runs the same stamped recording through the real Runner at 30, 60 and 120 Hz.
+
+Each JSON line describes one group and level. The game supplies a legal Free Play kit for each seed. `first` counts first clears and `eventually` counts clears within the attempt limit, including first clears. A retry uses the game's checkpoint, countdown and penalties. `unfinished` counts attempts that reached the observation limit. Timing, press rate and move counts are medians across first attempts. Fields starting with `winning` include first-try winners only.
+
+These are deliberately blind simulations. They test whether a fixed motor pattern can survive. They cannot tell you whether someone can learn it, keep it up across a tour or enjoy it. Change `--sample` to reserve new hands and courses for validation.

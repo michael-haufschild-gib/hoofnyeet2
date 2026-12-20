@@ -1,3 +1,4 @@
+import type { Rampart } from './rampart';
 import type { SuperId } from './auto';
 import type { Lob } from './lob';
 import type { TrackId } from '../chart/music';
@@ -237,6 +238,8 @@ export type FuryEvent =
       type: 'kill';
       /** Loaded round that blew up in the headliner's face. */
       backfire?: ActorId;
+      /** Keep the first rig for the collision, even when both kills share a frame. */
+      duel?: { stage: 'rail' | 'clash'; tick: number };
       actor: ActorId;
       kind: EnemyKind;
       cause: Cause;
@@ -274,6 +277,7 @@ export type FuryEvent =
     }
   | { type: 'heal'; hearts: number }
   | { type: 'rampage'; on: boolean }
+  | { type: 'rampart'; stage: 'break' | 'spill' }
   | { type: 'armed'; weapon: SuperId }
   | SpecialCue
   | { type: 'detonation'; stage: 'launch' | 'land' }
@@ -412,6 +416,8 @@ export interface FuryState {
   enemies: Enemy[];
   missiles: Missile[];
   wind?: Partial<Record<Side, StageWind>>;
+  rampart?: Rampart;
+  duel?: 'opening' | 'reload' | 'charging';
   pony: Pony;
   tally: Tally;
   meter: Power;

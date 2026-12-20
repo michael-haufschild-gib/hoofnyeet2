@@ -20,6 +20,7 @@ const EVENT_TYPE_TABLE: Readonly<Record<FuryEvent['type'], true>> = {
   jackpot: true,
   heal: true,
   rampage: true,
+  rampart: true,
   armed: true,
   special: true,
   footwork: true,

@@ -1,8 +1,9 @@
-import { bossFightOver, explode, PERCH, purge } from './blast';
+import { bossFightOver, explode, PERCH, purge, wound } from './blast';
 import { redeemSpecial } from './charge';
 import { awardFeats } from '../gear/feats';
 import { gooseGuards } from '../gear/gadgets';
 import { retreat, shoveQueueMember } from './paths';
+import { kickShot } from './strike';
 import { TIN_GUARD_FROM } from './carry';
 import { overtime, pityCap } from '../content/realms';
 import { pityFor } from '../fresh';
@@ -160,12 +161,27 @@ function bounce(s: FuryState, e: Enemy) {
   repel(s, e);
 }
 
+// The guard meets an attack at the heel. Only a round with a living
+// headliner to receive it can fly back across the stage.
+function counterGuard(s: FuryState, e: Enemy) {
+  if (s.stop < TIN_GUARD_FROM || s.phase !== 'boss') return false;
+  if (e.kind === 'boss' && e.path.type === 'lunge') {
+    wound(s, e, 1, 'special', 'good');
+    return true;
+  }
+  if (e.kind !== 'shot' || e.path.type !== 'lob') return false;
+  const owner = s.enemies.find((actor) => actor.uid === e.owner);
+  if (owner?.kind !== 'boss' || owner.hp <= 0) return false;
+  kickShot(s, e, 'perfect', 'special');
+  return true;
+}
+
 function turnAside(s: FuryState, e: Enemy) {
   const cover = s.meter.special ?? s.meter.guard;
   if (!cover) return false;
   const guarded = redeemSpecial(s, cover.atHit) ? 'saved' : 'covered';
   s.events.push({ type: 'bonk', uid: e.uid, side: e.side, guarded });
-  repel(s, e);
+  if (!cover.footwork || !counterGuard(s, e)) repel(s, e);
   return true;
 }
 
@@ -182,6 +198,7 @@ function bite(s: FuryState, e: Enemy) {
     return;
   }
   if (turnAside(s, e) || gooseGuards(s, e)) return;
+  if (s.rampart?.stage === 'open') return bounce(s, e);
   if (pony.helmet) {
     pony.helmet = false;
     pony.invuln = s.time + 0.6;
@@ -239,14 +256,14 @@ function touch(s: FuryState, e: Enemy) {
   bite(s, e);
 }
 
-function contactDue(e: Enemy) {
+function contactDue(e: Enemy, s: FuryState) {
   if (e.kind === 'vip') return true;
   // A successful shove starts at the old coordinate. Its victim is already receding.
   return (
     !e.shove &&
     e.path.type !== 'arc' &&
     e.path.type !== 'hold' &&
-    e.d <= CONTACT
+    e.d <= CONTACT + (s.duel && e.kind === 'boss' ? 1e-7 : 0)
   );
 }
 
@@ -254,7 +271,7 @@ function contactDue(e: Enemy) {
 export function stepContacts(s: FuryState) {
   // Freeze arrivals after the hoof strikes. Mercy recoil from one collision
   // cannot revoke its neighbour's simultaneous rebound.
-  const live = s.enemies.filter(contactDue);
+  const live = s.enemies.filter((e) => contactDue(e, s));
   for (const e of live) {
     if (s.phase === 'dead') return;
     if (bossFightOver(s)) break;

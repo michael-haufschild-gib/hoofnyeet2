@@ -1,4 +1,5 @@
-import { circuitLength } from '../content/worlds';
+import { CIRCUIT, circuitLength } from '../content/worlds';
+import { loadPanel, firePanel } from '../chart/rampart';
 import { openingHelmet } from './carry';
 import { PERCH, wound } from './blast';
 import { entryTime, orderChart, THROW_FROM } from '../chart/compose';
@@ -83,7 +84,7 @@ function throwShot(s: FuryState, e: Enemy, arrive: number, span: number) {
         }
       : { type: 'lob', span, apex: 190 },
     next: 0,
-    ...(openingHelmet(s.stop, e) ? { hard: true } : {}),
+    ...(firePanel(s, e) || openingHelmet(s.stop, e) ? { hard: true } : {}),
     owner: e.uid,
     crossed: false,
     count: 0,
@@ -120,6 +121,7 @@ function stepThrower(s: FuryState, e: Enemy) {
 
 /** Leave one thumb a fifth of a second even after rounding to a tick. */
 const BOOKING_GAP = 0.205;
+const WINDUP_LEAD = 0.22;
 
 function near(note: Note, side: Side, at: number) {
   return note.side === side && Math.abs(note.at - at) < BOOKING_GAP;
@@ -202,12 +204,12 @@ function hop(s: FuryState, e: Enemy, hurry: boolean) {
 }
 
 /** Hurrying shortens recovery, never a charge's tell or the charge itself. */
-function lunge(s: FuryState, e: Enemy, hurry: boolean) {
+function lunge(s: FuryState, e: Enemy, rest: number, at?: number) {
   const span = lungeSpan(s.stop);
-  e.at = quietBeat(s, e, s.time + span + 0.22);
+  e.at = at ?? quietBeat(s, e, s.time + span + WINDUP_LEAD);
   e.v = (PERCH - STRIKE) / span;
   e.path = { type: 'lunge', d: PERCH, span };
-  e.next = e.at + s.grid.beat * (hurry ? 0.4 : 0.8);
+  e.next = e.at + s.grid.beat * rest;
   s.events.push({ type: 'windup', uid: e.uid, at: e.at });
 }
 
@@ -225,6 +227,10 @@ function readyAtPerch(s: FuryState, e: Enemy) {
 function stepBoss(s: FuryState, e: Enemy) {
   if (!readyAtPerch(s, e)) return;
   if (e.ammo > 0) return pitch(s, e);
+  if (!loadPanel(s, e)) nextAct(s, e);
+}
+
+function nextAct(s: FuryState, e: Enemy) {
   const moves = bossAct(e.actor).moves;
   const move = moves[(e.count - 1) % moves.length];
   const hurry = s.stop > 0 && e.hp <= e.maxHp / 2;
@@ -235,14 +241,78 @@ function stepBoss(s: FuryState, e: Enemy) {
     return;
   }
   if (move === 'cross' && otherPerchFree(s, e)) return hop(s, e, hurry);
-  lunge(s, e, hurry);
+  lunge(s, e, hurry ? 0.4 : 0.8);
+}
+
+// Both opening barrels keep their original deadlines. An early knockout or
+// a pig left on stage keeps the ordinary routine, including all its escorts.
+function inviteDuel(s: FuryState, cast: Enemy[]) {
+  if (cast.length !== 2 || cast.some((e) => e.count > 1)) return false;
+  if (s.enemies.some((e) => e.kind === 'pinata')) return false;
+  if (s.chart.some((n) => n.kind === 'pinata')) return false;
+  if (cast.some((e) => !e.count || e.ammo > 0)) return true;
+  s.duel = 'opening';
+  s.chart.length = 0;
+  return true;
+}
+
+// Only performers with a second barrel reload between shoves.
+function reloadDuel(s: FuryState, cast: Enemy[]) {
+  s.duel = 'charging';
+  if (cast.length !== 2) return false;
+  let at = nextBeat(s.grid, s.time + 0.5 * s.grid.beat);
+  let loaded = false;
+  for (const e of cast) {
+    if (!bossAct(e.actor).second) continue;
+    e.ammo = 1;
+    e.next = at;
+    at += s.grid.beat;
+    loaded = true;
+  }
+  return loaded;
+}
+
+function backAtRail(s: FuryState, e: Enemy) {
+  return (
+    e.path.type === 'hold' &&
+    e.d === PERCH &&
+    s.time + 1e-7 >= e.next &&
+    e.ammo === 0
+  );
+}
+
+function chargeTogether(s: FuryState, cast: Enemy[]) {
+  let after = s.time + lungeSpan(s.stop) + WINDUP_LEAD;
+  for (const e of cast) after = Math.max(after, e.at + BOOKING_GAP);
+  let at = nextBeat(s.grid, after);
+  while (cast.some((e) => s.enemies.some((n) => blocksAttack(n, e, at))))
+    at += s.grid.beat;
+  for (const e of cast) {
+    e.count++;
+    lunge(s, e, 0.18, at);
+  }
+}
+
+// Five stops walk the feature around the twelve-stop bill.
+function stepDuel(s: FuryState, live: Enemy[]) {
+  const offset = s.stop - 3 * CIRCUIT;
+  if (s.phase !== 'boss' || offset < 0 || offset % 5 !== 0) return false;
+  const cast = live.filter((e) => e.kind === 'boss');
+  if (!s.duel && !inviteDuel(s, cast)) return false;
+  if (!s.duel || !cast.length || !cast.every((e) => backAtRail(s, e)))
+    return true;
+  if (s.duel === 'reload' && reloadDuel(s, cast)) return true;
+  if (s.duel === 'opening') s.duel = 'reload';
+  chargeTogether(s, cast);
+  return true;
 }
 
 /** Runs the attackers that follow a routine instead of simply walking in. */
 export function stepScripts(s: FuryState) {
   const live = [...s.enemies];
+  const pairing = stepDuel(s, live);
   for (const e of live) {
     if (e.kind === 'thrower') stepThrower(s, e);
-    else if (e.kind === 'boss') stepBoss(s, e);
+    else if (e.kind === 'boss' && (!pairing || e.ammo > 0)) stepBoss(s, e);
   }
 }

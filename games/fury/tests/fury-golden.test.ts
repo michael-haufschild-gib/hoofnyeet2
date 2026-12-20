@@ -27,7 +27,7 @@ function golden(name: string) {
 }
 
 void test('every golden log replays to its recorded checks and summary at the current RULES', () => {
-  assert.equal(goldens.size, 20);
+  assert.equal(goldens.size, 21);
   for (const [name, log] of goldens)
     assert.deepEqual(checkFuryGolden(log), [], name);
 });
@@ -53,6 +53,16 @@ void test('together the goldens raise every one of the FuryEvent types at least 
   for (const log of goldens.values())
     for (const [, ev] of replayFury(log).events) seen.add(ev.type);
   assert.deepEqual([...seen].sort(), [...FURY_EVENT_TYPES].sort());
+});
+
+void test('the overtime tour earns both jaw catches and resolves a live wall before reaching level forty-one', () => {
+  const { events, state } = replayFury(golden('siege-stop36'));
+  const catches = events.flatMap(([, ev]) =>
+    ev.type === 'kill' && ev.duel ? [ev.duel.stage] : [],
+  );
+  assert.deepEqual(catches, ['rail', 'clash']);
+  assert.equal(events.filter(([, ev]) => ev.type === 'rampart').length, 1);
+  assert.equal(state.stop, 40);
 });
 
 void test('the double-thumb replay launches and lands once and stores the cooldown on the next level', () => {

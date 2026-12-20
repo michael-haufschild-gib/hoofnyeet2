@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 63,
+    "rules": 64,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,18 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 63,
-      "from": 62,
-      "reason": "Give each braced helmet one clang per approach after a missed kick from level 25. Keep the answering lane open through recovery, with the shove set by the load and speed of the stack. Again restores the longer reply.",
-      "summary": {},
+      "rules": 64,
+      "from": 63,
+      "reason": "Stage paired headliners as a synchronized charge or a two-sided breakable wall on returning tours. Preserve airborne banks, scheduled prizes, live rivals and existing receipts. Let a learned command at the heel return an owned boss shot or counter a real lunge from level 25.",
+      "summary": {
+        "coins": [7524, 7501],
+        "end": [4395, 4133],
+        "levelSeconds": [[31.375], [29.191666666666666]],
+        "score": [6962000, 6868350]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 62,
+        "baselineRules": 63,
         "rows": 72,
         "outside": []
       }
@@ -85,11 +90,11 @@
   "bot": { "name": "perfect", "until": 37 },
   "summary": {
     "stops": 1,
-    "score": 6962000,
+    "score": 6868350,
     "deaths": 0,
-    "coins": 7524,
-    "end": 4395,
-    "levelSeconds": [31.375]
+    "coins": 7501,
+    "end": 4133,
+    "levelSeconds": [29.191666666666666]
   },
   "inputs": [
     [194, "L"],
@@ -125,20 +130,12 @@
     [2891, "L"],
     [3194, "L"],
     [3231, "R"],
+    [3391, "L"],
     [3391, "R"],
-    [3393, "L"],
-    [3449, "R"],
-    [3505, "R"],
-    [3540, "R"],
-    [3577, "L"],
-    [3579, "R"],
-    [3616, "L"],
-    [3747, "L"],
-    [3764, "R"],
-    [3765, "R"],
-    [4180, { "pick": 0 }]
+    [3503, "R"],
+    [3918, { "pick": 0 }]
   ],
-  "end": 4395,
+  "end": 4133,
   "checks": [
     [0, "2fdbf34a20eb56bc", "f2e9ca4a87c5f050"],
     [120, "99ff2f0969df9274", "619fc62fde4d4274"],
@@ -167,15 +164,13 @@
     [2880, "46b746b4964ac0cc", "15e3fb637581042e"],
     [3000, "e187d372a487c240", "1077407663d46834"],
     [3120, "ec1addd9704bda9e", "e3f0b8a3d1a90418"],
-    [3240, "4ede261b430063a4", "1474d1a35a5beb5e"],
-    [3360, "cd19b2361c3c9d00", "d3a96a3116793d10"],
-    [3480, "04a8df0093ac21d4", "36782905ddb00afe"],
-    [3600, "215b5a872648b57a", "999616c2d77fecb8"],
-    [3720, "425610e82342999c", "e54b5782bfb6aba0"],
-    [3840, "a983c8b2b0b909bc", "53f3334963ca1a60"],
-    [3960, "51950d8028f0c9a4", "741638a5c04d5548"],
-    [4080, "f7b15f655a877354", "741638a5c04d5548"],
-    [4200, "dee26560a2b4c25c", "65214a9f4c9d6a2a"],
-    [4320, "9cf98668027cb99c", "741638a5c04d5548"]
+    [3240, "1f9983a136b5b1fe", "da3ab84083588fe4"],
+    [3360, "bd71131382576dc6", "ce2a9708d3df1f54"],
+    [3480, "a3d637066841f444", "7ca0a12c4f6b523c"],
+    [3600, "826ed5357798a11e", "b41970ed962874d4"],
+    [3720, "7b2c14ef261f984e", "741638a5c04d5548"],
+    [3840, "8c3fc7897fa139f6", "741638a5c04d5548"],
+    [3960, "4983971d58cfdc4c", "4b6feb9681001ef8"],
+    [4080, "21867220791cccb4", "741638a5c04d5548"]
   ]
 }

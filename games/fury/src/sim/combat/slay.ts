@@ -3,7 +3,14 @@ import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
 import { LESSON_STOPS, NEVER, RAMPAGE_TIME, REACH, STEP } from '../tuning';
 import type { PerkId } from '../types/perk-ids';
-import type { Cause, Enemy, EnemyKind, FuryState, Grade } from '../types/types';
+import type {
+  Cause,
+  Enemy,
+  EnemyKind,
+  FuryEvent,
+  FuryState,
+  Grade,
+} from '../types/types';
 
 /** Kills that count as yeeting like a boss: a body kicked into more bodies. */
 const BOWLED: readonly Cause[] = ['drive', 'return', 'trick'];
@@ -217,6 +224,15 @@ function bankVictim(s: FuryState, e: Enemy, grade: Grade, chain: number) {
   return points;
 }
 
+function duelImpact(
+  s: FuryState,
+  e: Enemy,
+): Extract<FuryEvent, { type: 'kill' }>['duel'] {
+  if (!s.duel || e.kind !== 'boss') return undefined;
+  const first = s.enemies.some((other) => other.kind === 'boss');
+  return { stage: first ? 'rail' : 'clash', tick: s.step };
+}
+
 /**
  * Removes an attacker from play and banks everything its death is worth.
  * `chain` is its place in a multi-kill, starting at 1.
@@ -234,8 +250,10 @@ export function slay(
   s.enemies.splice(index, 1);
   if (cause !== 'kick') excuse(s, e);
   const points = bankVictim(s, e, grade, chain);
+  const duel = duelImpact(s, e);
   s.events.push({
     type: 'kill',
+    ...(duel ? { duel } : {}),
     ...(e.intercepted ? { backfire: bossAmmo(e.actor) } : {}),
     uid: e.uid,
     actor: e.actor,

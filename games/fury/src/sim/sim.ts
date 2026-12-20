@@ -4,6 +4,7 @@ import {
   retryNumber,
   revealSeconds,
 } from './retry';
+import { raiseRampart } from './chart/rampart';
 import { bossAct } from './content/bosses';
 import { bossFightOver, PERCH, purge } from './combat/blast';
 import { composeWave, scheduleChart } from './chart/compose';
@@ -239,6 +240,7 @@ function startBoss(s: FuryState) {
   composeEscort(s, last.next + (last.ammo + 3.25) * s.grid.beat);
   s.events.push({ type: 'wave', wave: s.wave, boss: true });
   enter(s, 'boss');
+  if (guest) raiseRampart(s);
 }
 
 function fieldClear(s: FuryState) {
@@ -272,7 +274,7 @@ function stepLull(s: FuryState) {
 
 function stepBossPhase(s: FuryState) {
   if (!bossFightOver(s)) {
-    if (s.chart.length === 0) composeEscort(s);
+    if (!s.duel && s.chart.length === 0) composeEscort(s);
     return;
   }
   s.chart.length = 0;
@@ -306,6 +308,7 @@ export function rerollPerks(s: FuryState) {
 
 function stepClear(s: FuryState) {
   if (!phaseOver(s, PHASE_TIME.clear)) return;
+  delete s.duel;
   s.rerolls = 0;
   s.offer = perkTray(s, 0);
   if (s.offer.length === 0) enter(s, 'travel');

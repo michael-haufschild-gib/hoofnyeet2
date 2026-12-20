@@ -1,3 +1,4 @@
+import { settleRampart, strikeRampart } from '../chart/rampart';
 import { stepGadgets } from '../gear/gadgets';
 import type { FuryState } from '../types/types';
 import { takeButton, pressedLeg, finishPress, soloDung } from './buttons';
@@ -67,6 +68,7 @@ function bankKnockout(s: FuryState, from: number) {
 /** Close the input and collision windows together, before a defeated boss can dismiss the crowd. */
 export function resolveCombat(s: FuryState) {
   const from = s.phase === 'boss' && !rampage(s) ? s.events.length : undefined;
+  const attacks = s.events.length;
   expireSpecial(s);
   drainInbox(s);
   stepSpecial(s);
@@ -75,7 +77,10 @@ export function resolveCombat(s: FuryState) {
   stepGadgets(s);
   stepScripts(s);
   stepDetonation(s);
+  if (s.rampart) strikeRampart(s, attacks);
+  const contacts = s.events.length;
   stepContacts(s);
+  if (s.rampart) settleRampart(s, contacts);
   if (s.wind) stepWind(s);
   settleRampage(s);
   settleLaunch(s);

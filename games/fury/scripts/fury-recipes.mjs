@@ -85,6 +85,7 @@ export function furyRecipes(checkpointsFile) {
     },
     perfect('daily-2026-12-16', { seed: hashSeed('fury-daily:2026-12-16') }, 2),
     perfect('tutorial-11', { seed: 11, tutorial: true }, 1),
+    perfect('siege-stop36', resume(36), 40),
     ...FURY_STOPS.map((stop) =>
       perfect(
         `resume-stop${String(stop).padStart(2, '0')}`,

@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 63,
+    "rules": 64,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,13 +45,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 63,
-      "from": 62,
-      "reason": "Give each braced helmet one clang per approach after a missed kick from level 25. Keep the answering lane open through recovery, with the shove set by the load and speed of the stack. Again restores the longer reply.",
+      "rules": 64,
+      "from": 63,
+      "reason": "Stage paired headliners as a synchronized charge or a two-sided breakable wall on returning tours. Preserve airborne banks, scheduled prizes, live rivals and existing receipts. Let a learned command at the heel return an owned boss shot or counter a real lunge from level 25.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 62,
+        "baselineRules": 63,
         "rows": 72,
         "outside": []
       }

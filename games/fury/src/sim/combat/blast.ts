@@ -1,3 +1,4 @@
+import { hitsPanel } from '../chart/rampart';
 import { circuitLength } from '../content/worlds';
 import { isSolarBoss } from '../content/bosses';
 import { isBank } from '../content/roster';
@@ -90,6 +91,14 @@ export function deflects(s: FuryState, e: Enemy, cause: Cause) {
   return true;
 }
 
+function crackShell(s: FuryState, e: Enemy, amount: number, cause: Cause) {
+  if (amount < e.hp || !hardBoiled(s, e, cause)) return false;
+  e.hp = 1;
+  e.hard = true;
+  s.events.push({ type: 'clang', uid: e.uid, shell: true });
+  return true;
+}
+
 /**
  * Takes hit points off an attacker. Returns true when that killed it, so the
  * caller can decide what its body does next. A tin hat ignores it entirely.
@@ -102,19 +111,14 @@ export function wound(
   grade: Grade,
   chain = 1,
 ) {
-  if (deflects(s, e, cause)) return false;
+  if (deflects(s, e, cause) || hitsPanel(s, e, cause)) return false;
   if (makingEntrance(e)) {
     const damage = e.intercepted?.damage ?? 0;
     if (damage < e.hp)
       e.intercepted = { damage: damage + amount, cause, grade, chain };
     return false;
   }
-  if (amount >= e.hp && hardBoiled(s, e, cause)) {
-    e.hp = 1;
-    e.hard = true;
-    s.events.push({ type: 'clang', uid: e.uid, shell: true });
-    return false;
-  }
+  if (crackShell(s, e, amount, cause)) return false;
   e.hp -= amount;
   if (e.hp > 0) {
     if (cause !== 'kick') excuse(s, e);

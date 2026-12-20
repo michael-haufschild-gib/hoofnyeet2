@@ -33,7 +33,10 @@ export function midwayScene(t: TestContext, level: MidwayLevel, size = 1368) {
 }
 
 /** Keep cast and painted scenery on the same horizon when testing a change of phone orientation. */
-export function paintingCamera(scene: Painting, world?: Litter['view']) {
+export function paintingCamera(
+  scene: Pick<Painting, 'fit'>,
+  world?: Litter['view'],
+) {
   let span = 0;
   function fit(width: number, height: number) {
     const layout = fitLayout({

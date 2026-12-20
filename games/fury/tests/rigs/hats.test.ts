@@ -9,6 +9,11 @@ import { FuryArt } from '../../src/view/art';
 import { HatTower } from '../../src/view/gear/hats';
 import { shaderCanvas } from '../support/shader-canvas';
 import { flungActor } from '../../src/view/players/fall';
+import { STEP } from '../../src/sim/tuning';
+import { KNOCKOUT_CUES } from '../../src/content/finish';
+import { ClimateWorks } from '../../src/view/scenery/climate/factory';
+import { paintingCamera } from '../scenery/workshop';
+import { letteringCanvas } from '../support/lettering';
 import { ponyRing } from './pony-ring';
 
 function dressed(t: TestContext) {
@@ -205,4 +210,83 @@ void test('ten hats fold behind the ears for the Boot and rise smoothly through 
     [height(), pile.scale.y, pile.children.length],
     [135, 1, 10],
   );
+});
+
+void test('the Shellac Falls crown bows clear of the real flag during the grade and recovers before the next trip', (t) => {
+  letteringCanvas(t);
+  const art = new FuryArt();
+  const works = new ClimateWorks(art);
+  const field = new Litter().view;
+  t.after(() => {
+    works.view.destroy({ children: true, context: true });
+    field.destroy();
+    art.dispose();
+  });
+  const flag = works.view.getChildByLabel('greenwashing', true);
+  if (!flag) assert.fail('Missing carbon flag');
+  const { fit } = paintingCamera(works, field);
+  works.erupt();
+  for (const count of [5, MAX_HATS]) {
+    const { state, next, pony, hats, pile } = dressed(t);
+    field.addChild(pony.view);
+    state.stop = 25;
+    state.checkpoint.tally.style = state.tally.style = 3 * count;
+    state.phase = 'clear';
+    state.since = state.time;
+    next(126);
+    for (let tick = 132; tick <= 330; tick += 6) {
+      next(6);
+      works.frame(0, tick * STEP - KNOCKOUT_CUES.breakup, 0, 3);
+      assert.equal(flag.visible, true);
+      assert.equal(hats.length, count);
+      for (const [w, h] of [
+        [320, 568],
+        [568, 320],
+      ] as const) {
+        fit(w, h);
+        const bottom = Math.max(
+          flag.toGlobal({ x: 0, y: 24 }).y,
+          flag.toGlobal({ x: 281, y: 24 }).y,
+        );
+        for (const hat of hats)
+          assert.ok(
+            hat.getBounds().minY > bottom,
+            w + 'px / ' + count + ' hats / tick ' + tick,
+          );
+      }
+    }
+    next(72);
+    assert.equal(pile.scale.y, 1);
+    assert.ok(Math.abs((hats.at(-1)?.y ?? 0) + 15 * (count - 1)) < 1);
+    field.removeChild(pony.view);
+  }
+});
+
+void test('a visiting Sun at Shellac Falls keeps the early award bow while a reordered Climate Change still salutes the flag', (t) => {
+  for (const sun of [true, false]) {
+    const { state, next, pile } = dressed(t);
+    state.route = sun ? ['candy'] : state.route.reverse();
+    state.stop = sun ? 2 : 46;
+    state.checkpoint.tally.style = 30;
+    state.phase = 'clear';
+    state.since = state.time;
+    next(240);
+    assert.equal(pile.scale.y, sun ? 1 : 0.5);
+  }
+});
+
+void test('a new crown still reaches all nine brims during the Shellac Falls hat cue', (t) => {
+  const { state, hats, next, pile } = dressed(t);
+  state.stop = 25;
+  state.checkpoint.tally.style = 27;
+  state.phase = 'clear';
+  state.since = state.time;
+  next(233);
+  assert.equal(hats.length, 9);
+  next(17);
+  assert.equal(hats.length, 10);
+  assert.ok((hats[9]?.y ?? 0) < -380);
+  next(62);
+  assert.equal(pile.scale.y, 1);
+  assert.ok(Math.abs((hats[9]?.y ?? 0) + 135) < 1.5);
 });

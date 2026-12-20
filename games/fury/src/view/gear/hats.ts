@@ -4,6 +4,10 @@ import {
   definePass,
   unownedPass,
 } from '../../../../../packages/render/src/index';
+import { KNOCKOUT_CUES } from '../../content/finish';
+import { CLIMATE } from '../../content/climate';
+import { sunStop } from '../../sim/content/realms';
+import { venueAt } from '../../sim/content/venues';
 import { SPECIAL_TICKS } from '../../sim/combat/special';
 import { DETONATION_TICKS } from '../../sim/combat/detonation';
 import type { FuryState, Side } from '../../sim/types/types';
@@ -166,8 +170,15 @@ export class HatTower {
   update(s: FuryState, time: number, dt: number, kick: number) {
     if (!this.worn.length) return;
     this.sheen.uniforms.uTime = time;
-    const reach = (this.worn.length - 1) / (MAX_HATS - 1);
-    const bow = s.phase === 'clear' ? timeUnderCrown(s) : 0;
+    const salute =
+      s.phase === 'clear' &&
+      venueAt(s.route, s.stop).level === CLIMATE.level &&
+      !sunStop(s.route, s.stop);
+    const bow = timeUnderCrown(s, salute);
+    const reach = Math.max(
+      (this.worn.length - 1) / (MAX_HATS - 1),
+      salute ? bow : 0,
+    );
     const tuck = underCast(s);
     const load =
       this.compression(s, kick, Math.max(bow, 0.86 * tuck)) *
@@ -180,7 +191,7 @@ export class HatTower {
           (1 - ease.smoothstep((after - RELEASE + 7) / UNFOLD));
     const bend = this.bend(reach);
     const fold = Math.max(bow, landing, tuck, 0.5 * bend);
-    this.view.scale.y = 1 - 0.39 * fold * reach;
+    this.view.scale.y = 1 - (salute ? 0.5 : 0.39) * fold * reach;
     let y = 0;
     for (let i = 0; i < this.worn.length; i++) {
       const hat = this.worn[i];
@@ -193,7 +204,7 @@ export class HatTower {
       const tier = i / (MAX_HATS - 1);
       const x = sway * 0.9 - drag * (2 + tier * 2) - flop * (3.5 - tier);
       if (i) y -= STEP - press * 11.4 - flop * (2.4 + 3.25 * tier);
-      const fall = hat.age < DROP + SETTLE ? drop(hat, dt) : 0;
+      const fall = drop(hat, dt);
       hat.sprite.position.set(x * i, y - fall);
       hat.sprite.rotation =
         sway * 0.03 * i -
@@ -219,10 +230,14 @@ function underCast(s: FuryState) {
 }
 
 /** Bow out of the crest's way before the next hat drops. @hot */
-function timeUnderCrown(s: FuryState) {
+function timeUnderCrown(s: FuryState, salute: boolean) {
+  if (s.phase !== 'clear') return 0;
+  // Even a half stack can hide the mill. Rise sooner to catch an incoming hat.
+  const award = hatsWorn(s.tally.style) > hatsWorn(s.checkpoint.tally.style);
+  const release = salute ? (award ? 1.94 : KNOCKOUT_CUES.hat + 0.18) : 1.34;
   const age = s.time - s.since;
   return (
-    ease.smoothstep(age / 0.22) * (1 - ease.smoothstep((age - 1.34) / 0.42))
+    ease.smoothstep(age / 0.22) * (1 - ease.smoothstep((age - release) / 0.42))
   );
 }
 
@@ -241,6 +256,7 @@ function recoil(hat: Worn, load: number, step: number) {
 
 /** Only a newly earned hat squashes as it hits the pile. @hot */
 function drop(hat: Worn, dt: number) {
+  if (hat.age >= DROP + SETTLE) return 0;
   hat.age += dt;
   const fall = Math.max(0, 1 - hat.age / DROP);
   const settle = Math.max(0, 1 - (hat.age - DROP) / SETTLE);

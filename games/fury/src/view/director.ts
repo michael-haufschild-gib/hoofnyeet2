@@ -162,11 +162,11 @@ function onBlast(show: Show, ev: Of<'blast'>) {
 
 function onHurt(show: Show, s: FuryState, ev: Of<'hurt'>) {
   show.cast.contact(show.pony, s, ev);
-  show.pony.hurt(s, ev, show.cast.portrait(s, ev));
+  const impact = show.cast.blows.point(ev.uid);
+  show.pony.hurt(s, ev, show.cast.portrait(s, ev), impact);
   show.arena.crowd.cheer(0);
   show.ink.wound();
   show.stage.shake(0.85);
-  const impact = show.cast.blows.point(ev.uid);
   show.gore.spray(impact?.x ?? 0, impact?.y ?? -70, 0xc81e2e, 22, -ev.side);
   show.gore.onSmack(-ev.side * 60, -120, 0xc81e2e);
   show.cues.play('hurt');
@@ -227,6 +227,14 @@ function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
   if (!ev.side) show.cues.play('clang');
 }
 
+function onRebound(show: Show, s: FuryState, ev: Of<'bonk'> | Of<'block'>) {
+  // The two guarded flanks answer independently. Mercy rebounds share the field cue.
+  if (ev.type === 'bonk' && ev.guarded && s.phase !== 'clear')
+    show.cues.play(ev.side === -1 ? 'guard-left' : 'guard-right');
+  show.cast.contact(show.pony, s, ev);
+  onMisc(show, ev);
+}
+
 function onMisc(show: Show, ev: FuryEvent) {
   if (ev.type === 'bonk' && ev.guarded === 'saved')
     return popAt(show, 'ASS SAVED!', ev.side * 82, -177, GOLD, 25);
@@ -262,8 +270,7 @@ export function directCombat(
       return show.cast.enter(s, ev.uid, show.stage.layout.span);
     case 'bonk':
     case 'block':
-      show.cast.contact(show.pony, s, ev);
-      return onMisc(show, ev);
+      return onRebound(show, s, ev);
     case 'kill':
       return stageKnockout(show, ev, s);
     case 'scatter':

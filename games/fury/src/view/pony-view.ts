@@ -50,6 +50,7 @@ const NO_EVENTS: readonly RigEvent[] = [];
 export type Flourish = 'spin' | 'dance';
 
 type Hurt = Extract<FuryEvent, { type: 'hurt' }>;
+type Pin = Readonly<{ x: number; y: number }>;
 type Jig = ReturnType<typeof jigKick>;
 /** How far above the body's middle the flies circle, px. */
 const FLIES_ABOVE = 27;
@@ -205,10 +206,7 @@ export class PonyView {
   }
 
   /** The planted heel on the impact clock, including a late first draw and the slowed knockout. */
-  heelAt(
-    side: Side,
-    time: number,
-  ): Readonly<{ x: number; y: number }> | undefined {
+  heelAt(side: Side, time: number): Pin | undefined {
     const mark = this.marks[side];
     const age = time - mark.plantedAt;
     return mark.locked && age >= 0 && age <= CONTACT_TIME + 1e-7
@@ -217,7 +215,7 @@ export class PonyView {
   }
 
   /** The original hip of this lane's hind leg, in the rig's own axes. */
-  hip(side: Side): Readonly<{ x: number; y: number }> {
+  hip(side: Side): Pin {
     return this.feet[side === this.facing ? 1 : -1].hip;
   }
 
@@ -235,9 +233,10 @@ export class PonyView {
   }
 
   /** Starts the stagger and flinch on the tick of a hit, away from the attacker. */
-  hurt(s: FuryState, ev: Hurt, face?: Texture) {
+  hurt(s: FuryState, ev: Hurt, face?: Texture, pin?: Pin) {
     this.hitSide = ev.side;
     this.hitAt = s.time;
+    this.spatter.sting(this.view, pin);
     this.gag.spit.catch(s, ev, face);
   }
 
@@ -376,7 +375,8 @@ export class PonyView {
     if (!a) this.gag.whip(this.pose, this.feet[-1]);
     // The routine holds centre stage under the guard badge until a real heel lands.
     const stage = this.moves.attacks.command.active ? CONTACT_LANE : 7;
-    this.view.zIndex = a || b ? CONTACT_LANE + 1 : stage;
+    const hit = this.spatter.reel(time, this.hitAt, this.localHit());
+    this.view.zIndex = a || b || hit ? CONTACT_LANE + 1 : stage;
   }
 
   private turn(s: FuryState, time: number, jig: Jig, press: Side | null) {

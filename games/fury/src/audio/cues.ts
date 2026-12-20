@@ -2,7 +2,6 @@ import type { AheadCue, CueTable } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { PonyCue } from '../rigs/pony-keys';
 import { isSprung } from '../sim/content/venues';
-import type { StageAction } from '../sim/types/stage';
 import { strikeBeat } from '../sim/combat/kick';
 import type { SpecialId } from '../sim/types/special';
 import type {
@@ -14,7 +13,7 @@ import type {
 import { type BossActor, hasAct } from '../sim/content/bosses';
 import { fieldSound, sfx, type FurySfx, type EffectMix } from './sfx';
 import { BOSS_TOSS, ENTRANCE_SOUNDS, OVERTURE_CUES, cueGo } from './entrances';
-import { SIDESHOW_CUES } from './sideshow';
+import { CONTACT_SOUNDS, SIDESHOW_CUES } from './sideshow';
 
 /** Every big hit dips the music as deep and as long as the others. */
 const BIG = 'big';
@@ -71,6 +70,8 @@ const NAMED = {
   'coins-some': sfx('coin', 0.5, 1.3, 0, RATTLE),
   'coins-many': sfx('coin', 0.5, 1.55, 0, RATTLE),
   clang: sfx('rebound', 0.45, 1.6, 0),
+  'guard-left': sfx('rebound', 0.4, 1.3, 0, RATTLE),
+  'guard-right': sfx('rebound', 0.4, 1.3, 0, RATTLE),
   'reroll-paid': sfx('coin', 0.8, 0.8, 2),
   'reroll-broke': sfx('rebound', 0.8, 1.4, 2),
   'new-hat': sfx('upgrade', 0.9, 0.75, 2),
@@ -297,17 +298,6 @@ function arrivals(
   return due;
 }
 
-const CONTACT_SOUNDS: Record<StageAction, FurySfx> = {
-  spring: 'snaps',
-  pop: 'bone-pop',
-  carry: 'woodbreak',
-  gust: 'air-biscuit',
-  shove: 'air-biscuit',
-  press: 'overbite',
-  yank: 'pull-out',
-  lift: 'up-yours',
-};
-
 /** The same recorded attack is prepared for the button and played on the firing tick. */
 export const SPECIAL_RECORDING: Readonly<Record<SpecialId, FurySfx>> = {
   quake: 'assquake',
@@ -355,7 +345,13 @@ export const FURY_CUES: CueTable<FuryState, FuryEvent, FurySfx, FuryCue> = {
       { duck: 'hit' },
     ),
     block: fieldSound('rebound', 0.9, 0.8, 2),
-    bonk: fieldSound('rebound', 0.4, 1.3, 0),
+    bonk: fieldSound(
+      (ev) => (ev.guarded ? null : 'rebound'),
+      0.4,
+      1.3,
+      0,
+      RATTLE,
+    ),
     shot: BOSS_TOSS,
     // Two bosses can wind up on the same tick. Keep the next 120 Hz tick distinct.
     windup: fieldSound('warning', 0.48, 1.2, 2, { max: 1, gapMs: 8 }),

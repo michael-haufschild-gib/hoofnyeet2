@@ -1,4 +1,6 @@
-import { type Container, Sprite } from 'pixi.js';
+import { type Container, Graphics, type PointData, Sprite } from 'pixi.js';
+import { ease } from '../../../../../packages/core/src/index';
+import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 
 function mark(
@@ -31,6 +33,47 @@ function hang(bead: Sprite, length: number, pull: number) {
   bead.setSize((length * 0.45) / stretch, length * stretch);
 }
 
+// Leave the centre open so the striking face reads through the short ink strokes.
+function welt() {
+  const ink = new Graphics({ label: 'rib strike' });
+  const rays: [number, number][] = [
+    [59, -79],
+    [74, -38],
+    [92, 4],
+    [65, 46],
+    [40, 62],
+  ];
+  for (const [x, y] of rays) {
+    const dx = y * 0.115;
+    const dy = -x * 0.115;
+    ink
+      .poly([
+        x * 0.15,
+        y * 0.15,
+        x * 0.54 + dx,
+        y * 0.54 + dy,
+        x,
+        y,
+        x * 0.54 - dx,
+        y * 0.54 - dy,
+      ])
+      .fill(0xe53132)
+      .stroke({ width: 4, color: 0x51152d, join: 'round' })
+      .poly([
+        x * 0.24,
+        y * 0.24,
+        x * 0.51 + dx * 0.55,
+        y * 0.51 + dy * 0.55,
+        x * 0.75,
+        y * 0.75,
+        x * 0.51 - dx * 0.55,
+        y * 0.51 - dy * 0.55,
+      ])
+      .fill(0xffbc45);
+  }
+  return ink;
+}
+
 /** Blood lives between the coat and its tack. Slot tint would also paint the eyes, guns and shoes. */
 export class PonySpatter {
   private readonly thigh: Sprite;
@@ -39,6 +82,29 @@ export class PonySpatter {
   private readonly curl: Sprite;
   private readonly bellyDrop: Sprite;
   private readonly tailDrop: Sprite;
+  private ribs?: Graphics;
+  private pin?: Readonly<PointData>;
+
+  /** Follow the live tissue point in lane coordinates while the attacker folds. */
+  sting(layer: Container, point?: Readonly<PointData>) {
+    this.pin = point;
+    this.ribs ??= layer.addChildAt(welt(), 0);
+  }
+
+  /** Clear the flinch above the crowd. A turn changes local handedness, never the wounded side. @hot */
+  reel(time: number, at: number | null, side: Side) {
+    const ink = this.ribs;
+    if (!ink || at === null) return false;
+    const age = time - at;
+    ink.visible = age >= 0 && age < 0.21;
+    if (!ink.visible) return false;
+    const punch = ease.outCubic(age / 0.085);
+    const lift = ease.smoothstep((age - 0.085) / 0.125);
+    ink.position.set(side * Math.abs(this.pin?.x ?? 40), this.pin?.y ?? -57);
+    ink.scale.set(side * (0.76 + 0.31 * punch), 0.66 + 0.45 * punch);
+    ink.alpha = 1 - lift;
+    return true;
+  }
 
   constructor(art: FuryArt) {
     this.thigh = mark(art, 'heel spatter', 5, 0, 15, -0.93);

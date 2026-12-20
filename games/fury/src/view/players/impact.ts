@@ -107,6 +107,8 @@ class Blow {
   private readonly c: number;
   private readonly s: number;
   private readonly force: number;
+  private readonly holdTime: number;
+  private readonly wound: boolean;
   private readonly flight: number;
   readonly point = { x: 0, y: 0 };
   private readonly at: number;
@@ -127,6 +129,9 @@ class Blow {
     const { sprite, x, y } = member;
     this.member = member;
     this.kind = kind;
+    this.wound = ev.type === 'hurt';
+    // Keep the extra weight off the heel and out of a surviving boss’s stride.
+    this.holdTime = this.wound && kind === 'ram' ? 0.09 : CONTACT_TIME;
     this.side = ev.side;
     this.pony = pony;
     this.at = time;
@@ -149,7 +154,7 @@ class Blow {
       member.player instanceof Player
         ? member.player
         : null;
-    const pressure = compression(ev);
+    const pressure = this.wound ? 0.4 : compression(ev, this.bank);
     // A heavy chassis takes most of its blow in the joints.
     this.force = h < 180 ? pressure : pressure * 0.45;
     this.squeeze(edge);
@@ -159,7 +164,7 @@ class Blow {
   private squeeze(edge: number) {
     const { member, side, flank, c, s, point } = this;
     const { sprite } = member;
-    const t = ease.smoothstep(this.age / CONTACT_TIME);
+    const t = ease.smoothstep(this.age / this.holdTime);
     this.bellows?.exhale(t);
     member.cover?.fold(t);
     const pressure = this.force * (1 - t * 0.87);
@@ -171,23 +176,35 @@ class Blow {
       y = flank.y * this.size.y * ky;
     const dx = x * c - y * s;
     const dy = x * s + y * c;
-    const ram = this.kind === 'ram' || this.kind === 'repel';
-    const drive = this.kind === 'pancake' ? 0 : side * pressure * this.radius;
-    member.x = ram ? side * (46 - 8 * t) - dx : this.origin.x + drive;
-    if (this.kind === 'shoe')
-      member.x -= side * Math.max(0, side * (member.x + dx) - edge);
-    member.y = ram
-      ? Math.min(-40, Math.max(-74, this.origin.y + dy)) - dy
-      : this.origin.y + (this.kind === 'pancake' ? pressure * this.radius : 0);
+    this.seat(t, pressure, dx, dy, edge);
     sprite.position.set(member.x, member.y);
     sprite.scale.set(this.size.x * kx, this.size.y * ky);
-    sprite.zIndex = CONTACT_DEPTH[this.kind];
+    sprite.zIndex = this.wound ? 6.75 : CONTACT_DEPTH[this.kind];
     sprite.alpha = 1;
     point.x = member.x + dx;
     point.y = member.y + dy;
     member.shadow.x = member.x;
     if (this.kind === 'shoe')
       this.pony.strike(side, point.x, point.y, this.at, sprite, this.plantedAt);
+  }
+
+  private seat(
+    t: number,
+    pressure: number,
+    dx: number,
+    dy: number,
+    edge: number,
+  ) {
+    const { member, side } = this;
+    const ram = this.kind === 'ram' || this.kind === 'repel';
+    const drive = this.kind === 'pancake' ? 0 : side * pressure * this.radius;
+    const contact = this.wound ? 42 - 10 * t : 46 - 8 * t;
+    member.x = ram ? side * contact - dx : this.origin.x + drive;
+    if (this.kind === 'shoe')
+      member.x -= side * Math.max(0, side * (member.x + dx) - edge);
+    member.y = ram
+      ? Math.min(-40, Math.max(-74, this.origin.y + dy)) - dy
+      : this.origin.y + (this.kind === 'pancake' ? pressure * this.radius : 0);
   }
 
   private restore() {
@@ -237,7 +254,7 @@ class Blow {
       this.after();
       return true;
     }
-    const elapsed = this.age - CONTACT_TIME;
+    const elapsed = this.age - this.holdTime;
     if (this.bank)
       return getaway(this.member, this.bank, this.side, elapsed, span);
     if (this.kind === 'ram') return this.bounce(elapsed);
@@ -247,7 +264,7 @@ class Blow {
   holding() {
     // A living thrower keeps moving. A defeated one must stay on stage until its round arrives.
     const wait = this.after ? this.flight : 0;
-    return this.age <= CONTACT_TIME + wait + 1e-7;
+    return this.age <= this.holdTime + wait + 1e-7;
   }
 
   /** A flip keeps its winding even if contact held it past the crest. */
@@ -269,11 +286,13 @@ class Blow {
   }
 }
 
-function compression(ev: Collision) {
+function compression(ev: Collision, bank: Runaway | null) {
+  if (ev.type === 'bonk' && !ev.guarded && !bank) return 0.12;
   if (ev.type === 'clang') return 0.14;
-  if (ev.type === 'hit' && ev.returned !== undefined) return 0;
   if (ev.type === 'bowled') return ev.bale ? 0.75 : 0.46;
-  return ev.type === 'hit' && ev.grade === 'perfect' ? 0.34 : 0.25;
+  if (ev.type !== 'hit') return 0.25;
+  if (ev.returned !== undefined) return 0;
+  return ev.grade === 'perfect' ? 0.34 : 0.25;
 }
 
 /** A cleave can stage its secondary victims first. Only the chosen strike line receives the shoe. */

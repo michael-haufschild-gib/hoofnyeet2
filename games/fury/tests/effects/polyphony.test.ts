@@ -199,3 +199,37 @@ void test('two boss windups on the same tick give one warning while the next tic
   assert.equal(play(3), 'started');
   assert.equal(context.started.length, 2);
 });
+
+void test('four same-tick mercy rebounds take one voice while a wound and the next group both sound', async () => {
+  const page = new FakeFrames(1000);
+  const context = new FakeAudioContext({ page, autoplay: 'allowed' });
+  await context.settle();
+  const clip = new FakeAudioBuffer(1, 48000, 48000);
+  const mix = new Applier(context, new Mixer(context), () => clip, HOST_VOICES);
+  const s = createFury({ seed: 11 });
+  s.phase = 'wave';
+  const rule = FURY_CUES.on.bonk;
+  if (!rule) throw new Error('missing bonk');
+  const play = (uid: number) => {
+    const at = { cue: 'bonk', key: String(uid), whenS: 0 };
+    const ev = { type: 'bonk' as const, uid, side: 1 as const };
+    const plan = planCue(rule, ev, s, at, stream(11, 'bonk', uid));
+    if (!plan) throw new Error('missing rebound');
+    return mix.play(plan);
+  };
+  assert.deepEqual([1, 2, 3, 4].map(play), ['started', 'gap', 'gap', 'gap']);
+  const at = { cue: 'hurt', key: 'wound', whenS: 0 };
+  const hurt = planCue(
+    FURY_CUES.named.hurt,
+    undefined,
+    s,
+    at,
+    stream(11, 'hurt'),
+  );
+  if (!hurt) throw new Error('missing hurt');
+  assert.equal(mix.play(hurt), 'started');
+  page.frame(1075);
+  assert.equal(play(5), 'started');
+  assert.equal(context.started.length, 3);
+  assert.equal(context.started[1]?.stopAt, null);
+});

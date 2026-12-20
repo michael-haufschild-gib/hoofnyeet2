@@ -59,12 +59,17 @@ function soundsOf(): Set<string> {
   return sounds;
 }
 
-void test('all 231 rules of FURY_CUES including the tin parry, the flume and the airborne riders play a sound from the effects catalogue', () => {
+void test('all 233 rules of FURY_CUES including both guard lanes, tin parry and airborne riders play a sound from the effects catalogue', () => {
   assert.equal(FURY_CUES.named['both-barrels'].sound, 'upgrade');
   assert.equal(FURY_CUES.named['kill-rupture'].sound, 'blood-bag');
   assert.equal(FURY_CUES.named['kill-bouquet'].sound, 'bouquet-chomp');
   for (const cue of ['hoof-three', 'hoof-two', 'hoof-one'] as const)
     assert.equal(FURY_CUES.named[cue].sound, 'gumboot');
+  for (const cue of ['guard-left', 'guard-right'] as const) {
+    assert.equal(FURY_CUES.named[cue].sound, 'rebound');
+    assert.equal(FURY_CUES.named[cue].max, 1);
+    assert.equal(FURY_CUES.named[cue].gapMs, 42);
+  }
   assert.equal(FURY_CUES.named.parry.sound, 'tooth-plink');
   assert.equal(FURY_CUES.named['flume-breach'].sound, 'water');
   assert.equal(FURY_CUES.named['rib-snap'].sound, 'gore-ignite');
@@ -72,7 +77,7 @@ void test('all 231 rules of FURY_CUES including the tin parry, the flume and the
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    231,
+    233,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),

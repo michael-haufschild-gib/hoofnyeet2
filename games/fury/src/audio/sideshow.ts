@@ -1,4 +1,17 @@
-import { sfx } from './sfx';
+import type { StageAction } from '../sim/types/stage';
+import { sfx, type FurySfx } from './sfx';
+
+/** Contact noises for scenery struck or pulled down by the crowd. */
+export const CONTACT_SOUNDS: Record<StageAction, FurySfx> = {
+  spring: 'snaps',
+  pop: 'bone-pop',
+  carry: 'woodbreak',
+  gust: 'air-biscuit',
+  shove: 'air-biscuit',
+  press: 'overbite',
+  yank: 'pull-out',
+  lift: 'up-yours',
+};
 
 /** Lock each pitch to one head. Overlapping moo tails make a chord. */
 export const SIDESHOW_CUES = {

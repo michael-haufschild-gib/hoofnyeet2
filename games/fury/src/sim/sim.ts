@@ -5,6 +5,7 @@ import { bossAct } from './content/bosses';
 import { bossFightOver, PERCH, purge } from './combat/blast';
 import { composeWave, scheduleChart } from './chart/compose';
 import { openingChart } from './chart/opening';
+import { callStampede } from './chart/stampede';
 import { rushWave } from './chart/rush';
 import { ringHeal } from './combat/contact';
 import { resolveCombat } from './combat/volley';
@@ -159,7 +160,7 @@ export function composeEscort(s: FuryState, open?: number) {
   const beat = s.grid.beat;
   const crowded = plusOneAt(s.route, s.stop) ? 4 : 0;
   const rest = (Math.max(2, 8 - s.stop) + crowded) * beat;
-  const helpers = s.enemies.filter((e) => e.kind !== 'boss');
+  const helpers = s.enemies.filter((e) => e.kind !== 'boss' && !e.parade);
   const last = Math.max(0, ...helpers.map((e) => e.at));
   const start = nextBeat(s.grid, Math.max(s.time + rest, last + beat * 2));
   const tierCap = Math.min(4, Math.floor((s.stop - 1) / 2));
@@ -242,6 +243,7 @@ function fieldClear(s: FuryState) {
     s.chart.length === 0 &&
     s.enemies.every(
       (e) =>
+        e.parade ||
         e.crossed ||
         isSprung(e.actor) ||
         (finale && isBank(e.actor) && e.flips <= BANK_FLIPS - 2),
@@ -385,6 +387,7 @@ export function stepFury(s: FuryState) {
   if (s.phase !== 'demolition') {
     const from = s.events.length;
     spawnDue(s);
+    callStampede(s);
     for (const e of s.enemies) advanceEntrant(s, e);
     resolveCombat(s);
     if (s.events.length > from) rushWave(s, from);

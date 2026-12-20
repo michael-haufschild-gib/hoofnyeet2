@@ -129,7 +129,7 @@ function near(note: Note, side: Side, at: number) {
 
 function busy(s: FuryState, side: Side, at: number) {
   return (
-    s.enemies.some((e) => near(e, side, at)) ||
+    s.enemies.some((e) => !e.parade && near(e, side, at)) ||
     s.chart.some((n) => near(n, side, at))
   );
 }
@@ -151,7 +151,7 @@ function makeWay(s: FuryState, boss: Enemy, at: number) {
 }
 
 function blocksAttack(e: Enemy, boss: Enemy, at: number) {
-  if (e === boss) return false;
+  if (e === boss || e.parade) return false;
   if (near(e, boss.side, at)) return true;
   // The next barrel or charge cannot pass a shot still flying down its lane.
   return (

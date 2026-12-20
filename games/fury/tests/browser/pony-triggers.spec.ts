@@ -164,21 +164,21 @@ function perfectTimeline() {
   return perfectRun;
 }
 
-test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly the ticks the sim calls out a combo, first as the combo goes from 9 to 10", () => {
+test("PonyMoves on the perfect bot's seed 11 run taunts for 1.4 s from exactly the ticks the sim calls out a combo, even when two same-tick kicks take the combo from 9 to 11", () => {
   const timeline = perfectTimeline();
   const callouts = timeline.filter((at) => at.events.includes('combo'));
   expect(startsOf(timeline, 'taunt')).toEqual(callouts.map((at) => at.step));
   expect(
     callouts.map((at) => [at.step, timeline[at.step - 1]?.combo, at.combo]),
   ).toEqual([
-    [2826, 9, 10],
+    [2701, 9, 11],
     [6335, 9, 10],
-    [9519, 24, 25],
+    [8808, 24, 25],
   ]);
   expect(spans(timeline, (at) => at.act === 'taunt')).toEqual([
-    [2826, 2994],
+    [2701, 2869],
     [6335, 6503],
-    [9519, 9687],
+    [8808, 8976],
   ]);
 });
 

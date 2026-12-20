@@ -292,6 +292,8 @@ function touch(s: FuryState, e: Enemy) {
     e.at += STEP;
     return;
   }
+  // Mercy and knockback can put a bonus marcher behind the expiry beat.
+  if (e.parade && !rampage(s)) return bounce(s, e);
   if (e.kind === 'bomber') {
     remove(s, e);
     explode(s, e.side, 0, BLAST);

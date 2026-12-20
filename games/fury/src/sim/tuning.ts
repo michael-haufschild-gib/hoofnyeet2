@@ -9,7 +9,7 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 91;
+export const RULES = 92;
 
 /** The opening three stops teach the lanes, a perk and a return shot. */
 export const LESSON_STOPS = 3;
@@ -57,6 +57,8 @@ export const DRIVE_SPEED = 1500;
 export const BLAST = 170;
 /** Seconds a rampage lasts once the rage gauge fills. */
 export const RAMPAGE_TIME = 9;
+/** After seven stops the regular packs fill both lanes by themselves. */
+export const RUSH_STOPS = 7;
 /** Disco Fever extends the base duration before Honey adds time. */
 export const DISCO_FACTOR = 1.5;
 /** Seconds Honey can add to one Rampage. */

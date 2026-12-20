@@ -1,34 +1,17 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { entryTime } from '../../src/sim/chart/compose';
 import { wound } from '../../src/sim/combat/blast';
 import { SWEEP_TIME } from '../../src/sim/combat/supers';
-import { startRampage } from '../../src/sim/combat/slay';
+import { startRampage, stokeRage } from '../../src/sim/combat/slay';
 import { Gauge } from '../../src/view/controls/gauge';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import { Hud } from '../../src/view/hud';
-import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
-import { letteringCanvas, posterLines } from '../support/lettering';
-import { theatre } from '../support/theatre';
-import { standsLayout } from './stand-fixture';
-
-async function scoreboard(t: TestContext, s = chargedWave()) {
-  letteringCanvas(t);
-  const art = theatre(t);
-  await art.prepareCommon();
-  const hud = new Hud(art);
-  t.after(() => hud.view.destroy({ children: true }));
-  const read = (width = 320, height = 568) => {
-    hud.update(s, standsLayout(width, height), 1 / 60);
-    return hud.view.children
-      .filter((c): c is Gauge => c instanceof Gauge && c.visible)
-      .map((c) => c.title.text);
-  };
-  return { s, read, hud };
-}
+import { posterLines } from '../support/lettering';
+import { scoreboard, standsLayout } from './stand-fixture';
 
 for (const [tries, dt] of [
   [0, 0],
@@ -243,6 +226,15 @@ void test('a full Rage bank asks for contact before starting the nine-second sho
   assert.deepEqual(read(), ['AUTO · WOODCHIPPER', 'KICK!']);
   playButtons(s, 'R');
   assert.deepEqual(read(1280, 720), ['AUTO · WOODCHIPPER', 'RAMPAGE!']);
+});
+
+void test('a full bar held through the early boss finish reads BANKED in both phone orientations', async (t) => {
+  const { s, host } = bossBout(1);
+  const { read } = await scoreboard(t, s);
+  host.hp = 3;
+  stokeRage(s, 1);
+  assert.equal(read()[1], 'BANKED');
+  assert.equal(read(568, 320)[1], 'BANKED');
 });
 
 void test('a quiet Rampage asks for contact and restores the full title as soon as the kick lands', async (t) => {

@@ -10,6 +10,7 @@ import {
   HEAVY_FROM,
   NEVER,
   RAMPAGE_TIME,
+  RUSH_STOPS,
   REACH,
   STEP,
 } from '../tuning';
@@ -125,7 +126,7 @@ function glaze(s: FuryState) {
 }
 
 /**
- * Banks style towards a rampage, which starts the moment the gauge is full.
+ * Bank style towards a Rampage. A full bar normally fires on the same hit.
  * The early levels have few bodies to work with, so each counts for more.
  */
 export function stokeRage(s: FuryState, amount: number) {
@@ -140,6 +141,14 @@ export function stokeRage(s: FuryState, amount: number) {
 /** A knockout deposit waits for a landed swing on the next bill. */
 function igniteRage(s: FuryState) {
   if (s.meter.rage < 1 || rampage(s)) return;
+  // A return and a single perfect buck can retire the early headliner.
+  // Keep that last bell from eating a whole rush during the curtain call.
+  if (
+    s.stop < RUSH_STOPS &&
+    s.phase === 'boss' &&
+    !s.enemies.some((e) => e.kind === 'boss' && e.hp > 3)
+  )
+    return;
   s.meter.rage = 0;
   startRampage(s, RAMPAGE_TIME * s.mods.furyTime);
 }

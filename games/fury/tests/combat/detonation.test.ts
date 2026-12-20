@@ -331,7 +331,12 @@ void test('a ball launched at touchdown still reaches every pin and pays the str
   }
   const landing = tick(s, 'R');
   assert.deepEqual(stages(landing), ['land']);
-  assert.equal(s.missiles[0]?.uid, ball.uid);
+  // The other Rampage victim launches a fraction ahead of the ball.
+  assert.deepEqual(
+    s.missiles.map((m) => m.actor),
+    ['pilot', 'gutterBall'],
+  );
+  assert.equal(s.missiles[1]?.uid, ball.uid);
   const bonus = until(s, 260).filter((e) => e.type === 'jackpot');
   assert.deepEqual(
     bonus.map((e) => [e.prize, e.coins]),

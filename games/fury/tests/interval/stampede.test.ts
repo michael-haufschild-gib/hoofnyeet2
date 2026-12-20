@@ -7,11 +7,16 @@ import { laneDepth } from '../../src/view/players/runway';
 import { Stampede } from '../../src/view/stampede/stampede';
 import { marchingSheep } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
-import { ponyRing } from '../rigs/pony-ring';
+import { ponyRing, wheelRing } from '../rigs/pony-ring';
 import { theatre } from '../support/theatre';
 
-async function muscle(t: TestContext) {
-  const { pony, state: s, step, draw } = ponyRing(t);
+async function muscle(t: TestContext, cast: 'farm' | 'staged' = 'staged') {
+  const {
+    pony,
+    state: s,
+    step,
+    draw,
+  } = cast === 'farm' ? ponyRing(t) : wheelRing(t);
   const art = theatre(t);
   await art.prepareCommon();
   await art.prepareStop(s.route, 0);
@@ -41,7 +46,8 @@ async function muscle(t: TestContext) {
     draw();
     stampede.pose(ring, s, s.time);
   };
-  startRampage(s, 1.65);
+  if (cast === 'farm') s.meter.rage = 1;
+  else startRampage(s, 1.65);
   stampede.read(ring, s, s.events);
   s.events.length = 0;
   t.after(() => stage.decor.destroy({ children: true }));
@@ -146,4 +152,26 @@ void test('the shadow loses both feet at liftoff and gets the shoes back toe fir
   assert.ok(joint.y >= 0 && joint.y <= 20);
   until(313);
   assert.equal(part('second skeleton').visible, false);
+});
+
+void test('the early rush puts real Farm attackers in all six seats and sends them away once when Rampage ends', async (t) => {
+  const { s, until, stage, heard } = await muscle(t, 'farm');
+  const riders = stage.decor.getChildrenByLabel('passenger', true);
+  marchingSheep(s, s.time + 0.02, 1);
+  until(1, 'R');
+  until(2);
+  assert.equal(s.enemies.filter((e) => e.parade).length, 2);
+  until(158, 'R');
+  until(292);
+  assert.equal(s.tally.kills, 7);
+  assert.equal(riders.filter((r) => r.visible).length, 6);
+  until(610);
+  assert.equal(s.tally.kills, 10);
+  const settled = s.tally.kills;
+  until(1100);
+  assert.equal(s.tally.kills, settled);
+  assert.equal(s.tally.hurts, 0);
+  assert.deepEqual(heard, ['ribs-rise', 'crack-apart']);
+  until(1192);
+  assert.equal(riders.filter((r) => r.visible).length, 0);
 });

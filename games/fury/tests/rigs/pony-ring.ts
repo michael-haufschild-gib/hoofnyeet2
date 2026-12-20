@@ -5,6 +5,7 @@ import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
 import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
+import { stageWave } from '../combat/venue-run';
 import { shaderCanvas } from '../support/shader-canvas';
 
 /** A supplied opening or a wave at seed 11, advancing the real input tracks independently of each draw. */
@@ -36,4 +37,11 @@ export function ponyRing(t: TestContext, opening?: FuryState) {
   });
   draw();
   return { pony, state, step, draw };
+}
+
+/** Level eight leaves the passenger list to the staged kicks on both sides. */
+export function wheelRing(t: TestContext) {
+  const s = stageWave(8);
+  marchingSheep(s, 10, -1);
+  return ponyRing(t, s);
 }

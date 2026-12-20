@@ -49,7 +49,7 @@ void test('twenty-five practice kicks preserve whiff reactions, leg recovery and
     assert.equal(s.tally.tricks, 2);
     assert.equal(levelMarks(s), 82);
     assert.equal(s.tally.style, 3);
-    assert.equal(s.tally.coins, 42);
+    assert.equal(s.tally.coins, 46);
     playFury(s, (state) => state.stop === 1);
     playButtons(s, 'R');
     assert.equal(s.tally.whiffs, 26);
@@ -106,17 +106,18 @@ void test('the first post-lesson intro counts every miss toward the grade', () =
 });
 
 void test('travel, Continue and Again judge the same first tomato and preserve a banked AUTO through the first graded level', () => {
-  // AUTO pauses during Rampage. Pepper and the paid specials leave Vortex ready on the knockout.
+  // With this draw the last counter banks the Sun for the next opening.
+  const seed = 26;
   const { state: live } = recordFury(
-    { seed: 11 },
-    collectorBot(['pinball', 'pepper']),
+    { seed },
+    collectorBot(['pinball']),
     (s) => s.stop === 2,
   );
-  assert.deepEqual(live.perks, ['pinball', 'pepper']);
+  assert.deepEqual(live.perks, ['pinball', 'defib']);
   const resume = live.checkpoint;
-  const fresh = furySim.create({ seed: 11, resume }, []);
+  const fresh = furySim.create({ seed, resume }, []);
   const again = furySim.create(
-    { seed: 11, resume: { ...resume, tries: 1 }, retry: 'death' },
+    { seed, resume: { ...resume, tries: 1 }, retry: 'death' },
     [],
   );
   for (const s of [fresh, again, live]) {
@@ -140,12 +141,12 @@ void test('travel, Continue and Again judge the same first tomato and preserve a
   }
   assert.equal(live.stop, 3);
   const fourth = live.checkpoint;
-  assert.deepEqual(fourth.auto, { weapon: 'vortex', copy: false });
+  assert.deepEqual(fourth.auto, { weapon: 'sun', copy: false });
   for (const s of [
     live,
-    furySim.create({ seed: 11, resume: fourth }, []),
+    furySim.create({ seed, resume: fourth }, []),
     furySim.create(
-      { seed: 11, resume: { ...fourth, tries: 1 }, retry: 'death' },
+      { seed, resume: { ...fourth, tries: 1 }, retry: 'death' },
       [],
     ),
   ]) {
@@ -156,7 +157,7 @@ void test('travel, Continue and Again judge the same first tomato and preserve a
     assert.equal(s.tally.whiffs, misses);
     until(s, s.levelStep + 199);
     const fired = playButtons(s, 'R');
-    assert.equal(fired.find((e) => e.type === 'super')?.weapon, 'vortex');
+    assert.equal(fired.find((e) => e.type === 'super')?.weapon, 'sun');
     until(s, s.levelStep + 267);
     playButtons(s, 'L');
     assert.equal(s.tally.whiffs, misses + 1);

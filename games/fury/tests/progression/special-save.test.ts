@@ -65,7 +65,7 @@ void test('a carried special keeps the move through save and death but loses its
   assert.equal(save.from, 'current');
   assert.deepEqual(save.value.run, start);
   const expected = specialCharge(state);
-  assert.equal(expected, 2);
+  assert.equal(expected, 3);
   assert.deepEqual(start.tally.lastSpecial, { atHit: 25, uses: 5 });
   const move = nextSpecial(state);
   const resume = createFury({ seed: 777, resume: save.value.run });
@@ -79,7 +79,7 @@ void test('a carried special keeps the move through save and death but loses its
   assert.equal(again.state.checkpoint.tries, 1);
   const retry = createFury({ seed: 777, resume: again.state.checkpoint });
   assert.equal(specialCharge(retry), 0);
-  assert.equal(retry.tally.forfeitedAt, 27);
+  assert.equal(retry.tally.forfeitedAt, 28);
   assert.deepEqual(retry.tally.lastSpecial, start.tally.lastSpecial);
   assert.equal(nextSpecial(retry), move);
 });

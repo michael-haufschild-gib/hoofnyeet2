@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 91,
+    "rules": 92,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 91,
-      "from": 90,
-      "reason": "Keep the unplayed part of a retry countdown and the unpaid demolition on Continue. Give new and returning Daily players the same opening while retaining the hints. After a paid retry countdown, the first tour double kick opens on the last action of the first routine to keep return visits in pace.",
+      "rules": 92,
+      "from": 91,
+      "reason": "Call in small waves of local opponents from both edges during Rampage in levels 1 through 7. Leave room for the juggle and the first boss shot, never delay a wave, and bank a full bar on the final exchange for the next landed kick.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 90,
+        "baselineRules": 91,
         "rows": 72,
         "outside": []
       }

@@ -12,13 +12,13 @@ import { Stampede } from '../../src/view/stampede/stampede';
 import { HEADROOM } from '../../src/view/stage';
 import { marchingSheep } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
-import { ponyRing } from '../rigs/pony-ring';
+import { wheelRing } from '../rigs/pony-ring';
 import { letteringCanvas, posterLines } from '../support/lettering';
 import { furySoundPage } from '../support/sound-page';
 import { theatre } from '../support/theatre';
 
 async function cavalry(t: TestContext, seats = 6, move: SpecialId = 'quake') {
-  const { state: s, step, draw, pony } = ponyRing(t);
+  const { state: s, step, draw, pony } = wheelRing(t);
   const art = theatre(t);
   await art.prepareCommon();
   await art.prepareStop(s.route, 0);

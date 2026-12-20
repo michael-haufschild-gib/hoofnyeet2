@@ -38,6 +38,7 @@ type Chamber =
   | 'both';
 
 function rageTitle(s: FuryState, raging: boolean) {
+  if (s.phase === 'boss' && s.meter.rage === 1) return 'BANKED';
   if ((raging || s.meter.rage === 1) && !landedRecently(s) && oppositionLeft(s))
     return 'KICK!';
   return raging ? 'RAMPAGE!' : 'RAGE';

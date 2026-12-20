@@ -219,7 +219,7 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   const loot = recordFury(fresh, perfectBot, (s) => s.phase === 'pick').end;
   await open(page, context, SEED);
   const taunting = await replayBot(page, combo);
-  expect([taunting.step, taunting.tally.combo]).toEqual([2886, 10]);
+  expect([taunting.step, taunting.tally.combo]).toEqual([2762, 11]);
   await shoot(page, info, 'taunt');
   const cleared = await replayBot(page, clear);
   expect([cleared.step, cleared.phase]).toEqual([3370, 'clear']);

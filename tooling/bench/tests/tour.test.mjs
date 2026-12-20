@@ -26,10 +26,10 @@ void test('the complete tour visits all 24 stops with earned choices and charges
     tour.stops.findIndex((row) => row.perks.includes('vows')),
     12,
   );
-  assert.equal(special.length, 95);
+  assert.equal(special.length, 100);
   assert.deepEqual(
     tour.stops.map((row) => row.moves.length),
-    [3, 3, 2, 4, 4, 8, 5, 5, 6, 4, 4, 5, 3, 6, 3, 4, 3, 5, 3, 3, 3, 3, 2, 4],
+    [3, 4, 3, 5, 5, 6, 7, 6, 6, 4, 3, 5, 4, 5, 3, 4, 4, 4, 3, 3, 3, 3, 3, 4],
   );
   assert.deepEqual(
     [...new Set(tour.stops.flatMap((row) => row.moves))],
@@ -47,7 +47,7 @@ void test('the complete tour visits all 24 stops with earned choices and charges
     ],
   );
   assert.equal(tour.stops.filter((row) => row.moves.length > 0).length, 24);
-  assert.deepEqual(tour.stops[0].moves, ['copter', 'quake', 'quake']);
+  assert.deepEqual(tour.stops[0].moves, ['copter', 'quake', 'copter']);
   assert.equal(tour.stops.flatMap((row) => row.moves).length, special.length);
   assert.ok(tour.stops[19].moves.includes('orbital'));
 });

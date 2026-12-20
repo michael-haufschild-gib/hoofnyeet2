@@ -82,6 +82,8 @@ export interface Note {
 export interface Enemy extends Note {
   uid: number;
   born: number;
+  /** A short early Rampage rush stays out of the wave and escort schedules. */
+  parade?: true;
   path: Path;
   x: number;
   y: number;

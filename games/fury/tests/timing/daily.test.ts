@@ -21,7 +21,7 @@ function daily(day: string, save: FurySave) {
 for (const [day, ticks, score] of [
   ['2026-12-20', 3049, 26290],
   ['2026-12-21', 2990, 27850],
-  ['2026-12-22', 2883, 19710],
+  ['2026-12-22', 2883, 31160],
 ] as const) {
   void test(`on ${day} first play, a saved loss and a prior clear get one Daily chart, time and score`, () => {
     const fresh = defaultFurySave();

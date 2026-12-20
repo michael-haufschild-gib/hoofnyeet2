@@ -7,6 +7,7 @@ import { trickAfter } from '../../src/sim/gear/tricks';
 import { createFury } from '../../src/sim/sim';
 import { doubleThumbBot, perfectBot, recordFury } from '../support/fury-bot';
 import {
+  continueSaved,
   furyState,
   runPlaying,
   prepare,
@@ -74,6 +75,50 @@ test('each thumb reaches its lower pad and the lane taps still kick after a turn
     'R',
     'L',
   ]);
+});
+
+test('a banked Farm finish opens a playable Candy rush and a thumb can kick the first extra across the empty lane', async ({
+  context,
+  page,
+}) => {
+  const seed = 71389;
+  const { checkpoint: run } = recordFury(
+    { seed },
+    perfectBot,
+    (s) => s.stop === 1,
+  ).state;
+  expect(run.rage).toBe(1);
+  await prepare(context, { boot: { hold: true, seed } });
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    524,
+  );
+  const opening = await furyState(page);
+  expect(opening.enemies.map((e) => e.side)).toEqual([1, 1, 1, 1, 1, 1]);
+  expect(rampage(opening)).toBe(false);
+
+  await page.touchscreen.tap(345, 478);
+  await seekTick(page, 526);
+  const first = await furyState(page);
+  expect(rampage(first)).toBe(true);
+  const extra = first.enemies.find((e) => e.parade);
+  expect(extra?.side).toBe(-1);
+  expect(extra?.d).toBeCloseTo(560, 5);
+
+  await seekTick(page, 619);
+  const before = await furyState(page);
+  expect(before.enemies.find((e) => e.uid === extra?.uid)?.d).toBeCloseTo(
+    102,
+    0,
+  );
+  await page.touchscreen.tap(45, 478);
+  await seekTick(page, 620);
+  const hit = await furyState(page);
+  expect(hit.tally.hits - before.tally.hits).toBe(1);
+  expect(hit.tally.kills - before.tally.kills).toBe(1);
+  expect(hit.enemies.map((e) => e.uid)).not.toContain(extra?.uid);
+  expect(hit.tally.hurts - run.tally.hurts).toBe(0);
 });
 
 for (const [seed, tricks] of [

@@ -3,7 +3,9 @@ import { random } from '../../../../packages/core/src/index';
 import { createFury } from '../../src/sim/sim';
 import { SpecialPad } from '../../src/view/controls/special-pad';
 import { Pads } from '../../src/view/pads';
-import { posterLines } from '../support/lettering';
+import { Hud } from '../../src/view/hud';
+import { Gauge } from '../../src/view/controls/gauge';
+import { letteringCanvas, posterLines } from '../support/lettering';
 import { weaponStage } from '../support/weapon-stage';
 import type { TestContext } from 'node:test';
 import type { FuryCue } from '../../src/audio/cues';
@@ -26,6 +28,22 @@ export function standsLayout(width: number, height: number) {
     dpr: 2,
     safe: { left: 0, top: 0, right: 0, bottom: 0 },
   });
+}
+
+/** Read the visible gauge titles in display order at phone or desktop width. */
+export async function scoreboard(t: TestContext, s = chargedWave()) {
+  letteringCanvas(t);
+  const art = theatre(t);
+  await art.prepareCommon();
+  const hud = new Hud(art);
+  t.after(() => hud.view.destroy({ children: true }));
+  const read = (width = 320, height = 568) => {
+    hud.update(s, standsLayout(width, height), 1 / 60);
+    return hud.view.children
+      .filter((c): c is Gauge => c instanceof Gauge && c.visible)
+      .map((c) => c.title.text);
+  };
+  return { s, read, hud };
 }
 
 /** Seat real passengers on both rails by playing the relevant controller tick. */

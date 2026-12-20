@@ -168,13 +168,16 @@ void test('a full Farm bank waits through the lull and buys Meat Copter in the n
   playButtons(s, 'S');
   assert.equal(specialCharge(s), 5);
   assert.equal(s.tally.lastSpecial, undefined);
-  playFury(s, (now) => now.tally.hits === 20, 60);
+  playFury(s, (now) => now.stop === 1, 60);
+  const carry = s.tally.hits;
+  assert.equal(carry, 21);
+  playFury(s, (now) => now.tally.hits === carry + 7, 60);
   assert.equal(s.stop, 1);
-  assert.equal(s.tally.hits, 20);
+  assert.equal(s.tally.hits, 28);
   assert.equal(specialReady(s), true);
   const events = playButtons(s, 'S');
   for (let i = 0; i < 170; i++) events.push(...stepOnce(s));
-  assert.deepEqual(s.tally.lastSpecial, { atHit: 20, uses: 1 });
+  assert.deepEqual(s.tally.lastSpecial, { atHit: 28, uses: 1 });
   assert.deepEqual(
     events.filter((e) => e.type === 'kill').map((e) => [e.actor, e.cause]),
     [

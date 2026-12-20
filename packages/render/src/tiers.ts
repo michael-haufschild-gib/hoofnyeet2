@@ -36,16 +36,16 @@ export class Quality {
    * `calm` from GameDef.calm) and moves the tier if it changed.
    * @hot
    */
-  frame(ms: number, calm: boolean): Tier {
-    const governed = this.governor.frame(ms, calm);
+  frame(ms: number, calm: boolean, presentationHz?: number | null): Tier {
+    const governed = this.governor.frame(ms, calm, presentationHz);
     const next: Tier = governed > this.floor ? governed : this.floor;
     if (next !== this.tier.get()) this.tier.set(next);
     return next;
   }
 
-  /** A load (assets, a level start, a restore) at `ms`: the governor changes nothing for 3 s. */
-  loaded(ms: number): void {
-    this.governor.load(ms);
+  /** Resume starts a fresh evidence window without extending a load hold. */
+  loaded(ms: number, reason?: 'load' | 'resume'): void {
+    this.governor.load(ms, reason);
   }
 
   /** The budget ran over: one tier cheaper from now on. False when already at tier 3. */

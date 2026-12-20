@@ -97,14 +97,14 @@ export interface RenderHost<
   /** The stage changed: the next render() draws it. */
   invalidate(): void;
   /**
-   * Feeds the frame (`ms`, the host clock in ms; `calm` from GameDef.calm)
-   * to the quality governor after render(), and returns the tier the next
-   * frame draws at. A changed tier resizes the drawing buffer, clears the
-   * texture pool and moves every pass to its mode.
+   * Before drawing, judge the presentation stamp (`ms`) and GameDef.calm
+   * against the intended rate, or estimate it when unknown. Returns this
+   * frame's tier. A change resizes the drawing buffer, clears the texture
+   * pool and moves every pass to its mode.
    */
-  govern(ms: number, calm: boolean): Tier;
-  /** A load at `ms` (assets, a level start): the governor holds still for 3 s. Restores count by themselves. */
-  loaded(ms: number): void;
+  govern(ms: number, calm: boolean, presentationHz?: number | null): Tier;
+  /** Reset observation. Loads and restores hold the tier for 3 s. A resume adds no hold. */
+  loaded(ms: number, reason?: 'load' | 'resume'): void;
   /**
    * Compiles every owned pass's programs (GpuOwner.prepare), under the
    * loader, so play never waits on a compile. On a restart, also settles

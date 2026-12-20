@@ -19,28 +19,28 @@ export interface Governor {
   /** The tier the render host should draw at now. */
   readonly tier: Tier;
   /**
-   * The latest window's display rate in Hz (30, 45, 60, 90, 120 or 144).
-   * Only a steady half-rate window reads 45. Otherwise snap the median
-   * frame interval, or the 25th percentile when most frames came late.
-   * 0 until the first window closes.
+   * The requested presentation rate in Hz. In automatic mode, the latest
+   * window's estimate (30, 45, 60, 90, 120 or 144), or 0 before it closes.
    */
   readonly hz: number;
   /** The change waiting for its moment, or 'none'. */
   readonly pending: TierStep;
   /**
-   * Feeds one display frame: its stamp in ms (the rAF time) and whether the
-   * game is calm now (GameDef.calm). Returns the tier to draw this frame at.
-   * Allocates nothing.
+   * Feed one presentation at its rAF stamp with GameDef.calm. Supply the
+   * intended Hz on each call. Missing, nonpositive or nonfinite rates use
+   * automatic detection. A rate change starts a fresh observation window.
+   * Returns this frame's tier without allocating.
    * @hot
    */
-  frame(ms: number, calm: boolean): Tier;
+  frame(ms: number, calm: boolean, presentationHz?: number | null): Tier;
   /**
    * Says a load happened at `ms` (assets, a level start, a context restore):
    * frames within the 3 s after it count for nothing and no change lands in
    * them, and the evidence gathered so far, with any pending change, is
-   * dropped.
+   * dropped. A resume drops evidence without adding or shortening a hold.
+   * Both preserve the cooldowns between quality changes.
    */
-  load(ms: number): void;
+  load(ms: number, reason?: 'load' | 'resume'): void;
 }
 
 /** The display rates a median frame interval snaps to, in Hz. */
@@ -101,11 +101,18 @@ function snap(hz: number): number {
   return best;
 }
 
+/** Zero means automatic detection, including when a device withdraws its rate. */
+function requestedRate(hz?: number | null): number {
+  const rate = hz ?? 0;
+  return rate > 0 && Number.isFinite(rate) ? rate : 0;
+}
+
 /** The governor's state; createGovernor hands it out as a Governor. */
 class FrameGovernor implements Governor {
   tier: Tier;
   hz = 0;
   pending: TierStep = 'none';
+  private targetHz = 0;
   /** Frame intervals of the open window, quarter-ms bins. */
   private readonly bins = new Uint32Array(BINS);
   private samples = 0;
@@ -127,9 +134,16 @@ class FrameGovernor implements Governor {
    * the window once it spans 2 s, then lands a pending change if it may.
    * @hot
    */
-  frame(ms: number, calm: boolean): Tier {
+  frame(ms: number, calm: boolean, presentationHz?: number | null): Tier {
     const interval = ms - this.last;
-    if (interval <= 0) return this.tier;
+    if (interval < 0) return this.tier;
+    const target = requestedRate(presentationHz);
+    if (target !== this.targetHz || (target > 0 && interval > GAP_MS)) {
+      this.targetHz = target;
+      this.reset(ms);
+      return this.tier;
+    }
+    if (interval === 0) return this.tier;
     this.last = ms;
     if (ms <= this.quietUntil || interval > GAP_MS) {
       this.restart(ms);
@@ -141,8 +155,16 @@ class FrameGovernor implements Governor {
     return this.tier;
   }
 
-  load(ms: number): void {
-    this.quietUntil = Math.max(this.quietUntil, ms + LOAD_QUIET_MS);
+  load(ms: number, reason: 'load' | 'resume' = 'load'): void {
+    if (reason === 'load')
+      this.quietUntil = Math.max(this.quietUntil, ms + LOAD_QUIET_MS);
+    this.reset(ms);
+  }
+
+  private reset(ms: number): void {
+    this.last = ms;
+    this.hz = this.targetHz;
+    this.restart(ms);
     this.forget();
     this.pending = 'none';
   }
@@ -185,11 +207,15 @@ class FrameGovernor implements Governor {
     return median >= LATE_MEDIAN * onTime ? onTime : median;
   }
 
-  /** Judges the window ending at `ms` against the snapped display rate, then opens the next. */
-  private close(ms: number): void {
+  private halfRate(): boolean {
     const steady =
       (this.bins[HALF_RATE_BIN] ?? 0) + (this.bins[HALF_RATE_BIN + 1] ?? 0);
-    if (steady * 100 >= 95 * this.samples) {
+    return steady * 100 >= 95 * this.samples;
+  }
+
+  /** A known target still applies when every other presentation missed its slot. */
+  private close(ms: number): void {
+    if (!this.targetHz && this.halfRate()) {
       // A reduced cadence gives no evidence of spare rendering capacity.
       this.hz = HALF_RATE;
       this.restart(ms);
@@ -197,7 +223,7 @@ class FrameGovernor implements Governor {
       if (this.pending === 'up') this.pending = 'none';
       return;
     }
-    this.hz = snap(1000 / this.period());
+    this.hz = this.targetHz || snap(1000 / this.period());
     const target = 1000 / this.hz;
     const p95 = this.percentile(95);
     const span = ms - this.start;
@@ -248,10 +274,12 @@ class FrameGovernor implements Governor {
 
 /**
  * A governor starting at `tier` (default 0; a host that suspects a crash
- * loop starts at 3). It judges frames in 2 s windows of rAF intervals. If
- * at least 95% are in [22, 22.5) ms the window reads 45 Hz, breaks both
- * streaks and cancels a pending promotion. Otherwise the window's median
- * interval, snapped to 30, 60, 90, 120 or 144 Hz, is the
+ * loop starts at 3). It judges 2 s windows against the requested cadence.
+ * A change of target or a gap over 0.25 s with a known target cancels
+ * proposals and restarts observation. Without a requested rate, if at
+ * least 95% of intervals are in [22, 22.5) ms the window reads 45 Hz,
+ * breaks both streaks and cancels a pending promotion. Otherwise the
+ * window's median interval, snapped to 30, 60, 90, 120 or 144 Hz, is the
  * target, or its 25th-percentile interval when the median is at least 1.5×
  * that (most frames late, so late frames cannot halve the target; past three
  * quarters late a window reads as a slower display). A window whose p95

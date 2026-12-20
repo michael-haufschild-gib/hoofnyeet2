@@ -163,12 +163,12 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   }
 
   /** @hot */
-  govern(ms: number, calm: boolean): Tier {
-    return this.tiers.frame(ms, calm);
+  govern(ms: number, calm: boolean, presentationHz?: number | null): Tier {
+    return this.tiers.frame(ms, calm, presentationHz);
   }
 
-  loaded(ms: number): void {
-    this.tiers.loaded(ms);
+  loaded(ms: number, reason?: 'load' | 'resume'): void {
+    this.tiers.loaded(ms, reason);
   }
 
   async warm(): Promise<void> {

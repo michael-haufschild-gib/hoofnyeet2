@@ -150,16 +150,16 @@ export class FakeRenderHost {
   }
 
   /** The real governor's tier for this frame, never under the floor fit() set. */
-  govern(ms: number, calm: boolean): Tier {
-    const governed = this.governor.frame(ms, calm);
+  govern(ms: number, calm: boolean, presentationHz?: number | null): Tier {
+    const governed = this.governor.frame(ms, calm, presentationHz);
     const next: Tier = governed > this.floor ? governed : this.floor;
     this.tier.set(next);
     return next;
   }
 
-  /** A load at `ms`: the governor holds still for 3 s. */
-  loaded(ms: number): void {
-    this.governor.load(ms);
+  /** Resume starts a fresh evidence window without extending a load hold. */
+  loaded(ms: number, reason?: 'load' | 'resume'): void {
+    this.governor.load(ms, reason);
   }
 
   /** Counts the call; resolves once ready, rejects otherwise. */

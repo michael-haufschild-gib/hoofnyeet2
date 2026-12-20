@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TexturePool } from 'pixi.js';
 import { DEVICE_BUDGETS } from '../../core/src/index.ts';
+import { FakeRenderHost } from '../../testkit/src/index.ts';
 import { pooledBytes } from '../src/meter.ts';
 import { frames, mockTimers, openHost, outage } from './support/host.ts';
 
@@ -38,7 +39,27 @@ void test('a tier the budget dropped is a floor: smooth frames never bring quali
   assert.equal(host.quality.get(), 1);
   frames(host, 0, 60, false);
   assert.equal(host.quality.get(), 1);
+  host.loaded(61_000, 'resume');
+  for (let i = 0; i <= 1800; i++)
+    host.govern(61_000 + (i * 1000) / 120, true, 120);
+  assert.equal(host.quality.get(), 1);
   host.dispose();
+});
+
+void test('the renderer and its fake forget missed slots at resume and count new misses without a load hold', async () => {
+  const { host } = await openHost();
+  for (const render of [host, new FakeRenderHost()]) {
+    render.govern(0, true, 60);
+    for (let i = 1; i <= 90; i++) render.govern((i * 1000) / 30, true, 60);
+    render.loaded(3000, 'resume');
+    for (let i = 1; i <= 90; i++)
+      render.govern(3000 + (i * 1000) / 30, true, 60);
+    assert.equal(render.quality.get(), 0);
+    for (let i = 1; i <= 45; i++)
+      render.govern(6000 + (i * 1000) / 30, true, 60);
+    assert.equal(render.quality.get(), 1);
+    render.dispose();
+  }
 });
 
 void test('a restored context counts as a load: slow frames in the 3 s after it move no tier', async (t) => {

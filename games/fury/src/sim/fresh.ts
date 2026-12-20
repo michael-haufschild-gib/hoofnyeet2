@@ -1,4 +1,4 @@
-import { gadgetsFor, installGadget } from './gear/gadgets';
+import { gadgetsFor } from './gear/gadgets';
 import { hireCrew, withCrew } from './gear/crew';
 import { modsFor } from './gear/perks';
 import type { PerkId } from './types/perk-ids';
@@ -11,7 +11,7 @@ import {
 import { mutatorsAt } from './gear/mutators';
 import { pickSuper } from './combat/supers';
 import { ORBITAL_STOP } from './types/special';
-import { HEARTS } from './tuning';
+import { HEARTS, STEP } from './tuning';
 import type { Checkpoint, FuryState, Power, Tally } from './types/types';
 
 /** What a new run starts from. */
@@ -110,8 +110,13 @@ export function checkpointOf(
 export function advanceFuryStop(s: FuryState) {
   s.stop += 1;
   bookOrbital(s.tally, s.stop);
-  const recruit = hireCrew(s.perks, s.stop);
-  if (recruit) installGadget(s, recruit);
+  hireCrew(s.perks, s.stop);
+  // A longer shopping trip must not buy the crew an earlier first shot.
+  s.gadgets = gadgetsFor(s.perks);
+  for (const gadget of s.gadgets)
+    gadget.next = (s.step + Math.round(gadget.next / STEP)) * STEP;
+  delete s.crewAt;
+  s.pony.beansAt = 0;
   s.wave = 0;
   s.news = [];
   s.pony.blackholeUsed = false;

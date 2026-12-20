@@ -1,6 +1,7 @@
 import { ease } from '../../../../../packages/core/src/index';
 import { DROP_TIME } from '../../sim/gear/gadgets';
 import { OPEN_DOOR } from '../../sim/gear/freezer';
+import { beforeDeadline } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { CastView } from '../cast';
 import { laneDepth, laneRise } from '../players/runway';
@@ -71,7 +72,9 @@ export class Catering {
   private bite(time: number) {
     if (!this.shot) return;
     const { start, span } = this.shot;
-    const k = time >= start + span ? 1 : ease.linear((time - start) / span);
+    const k = beforeDeadline(time, start + span)
+      ? ease.linear((time - start) / span)
+      : 1;
     const { view } = this.prop;
     const { stage } = this.on;
     this.aim.follow(this.cast, stage.actors);
@@ -95,16 +98,20 @@ export class Catering {
     this.volley?.update(end, this.prop.view);
     if (s.phase !== 'clear') return;
     this.volley?.clear();
-    if (this.shot && this.shot.start + this.shot.span > end) this.shot = null;
+    if (this.shot && beforeDeadline(end, this.shot.start + this.shot.span))
+      this.shot = null;
   }
 
   update(s: FuryState, dt: number) {
     if (!this.mark) return;
-    if (s.phase === 'dead' || (s.phase === 'clear' && this.land > s.since))
+    if (
+      s.phase === 'dead' ||
+      (s.phase === 'clear' && beforeDeadline(s.since, this.land))
+    )
       return this.clear();
     this.place();
     const age = s.time - this.land;
-    if (age < 0)
+    if (beforeDeadline(s.time, this.land))
       return this.prop.pose(
         'fall',
         ease.linear(1 + age / DROP_TIME),

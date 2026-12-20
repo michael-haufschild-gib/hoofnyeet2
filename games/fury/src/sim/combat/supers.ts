@@ -2,7 +2,7 @@ import { SUPERS } from '../types/auto';
 import { makingEntrance, wound } from './blast';
 import { plusOneAt, sunStop } from '../content/realms';
 import { bystander, perkFired, slay } from './slay';
-import { LESSON_STOPS } from '../tuning';
+import { LESSON_STOPS, STEP } from '../tuning';
 import { BACK_ROW } from '../gear/crew';
 import type { Enemy, FuryState, Side, SuperId } from '../types/types';
 
@@ -150,15 +150,17 @@ export function unleash(s: FuryState, side: Side) {
   power.armed = false;
   power.meter = 0;
   power.copy = false;
-  power.copyAt = again ? s.time + SWEEP_TIME + 0.15 : 0;
+  // Equal clocks need the same last sweeping tick and first playable copy.
+  const end = s.step + Math.round(SWEEP_TIME / STEP);
+  power.copyAt = again ? (end + Math.round(0.15 / STEP)) * STEP : 0;
   power.sweep = {
     side: weapon === 'nuke' ? 0 : side,
-    until: s.time + SWEEP_TIME,
+    until: end * STEP,
     chain: 0,
   };
   if (weapon === 'chipper' && s.mods.rubber) power.sweep.rubberHay = true;
   const pony = s.pony;
-  pony.invuln = Math.max(pony.invuln, s.time + SWEEP_TIME);
+  pony.invuln = Math.max(pony.invuln, power.sweep.until);
   pony.lastKick = { at: s.time, side, grade: 'perfect', y: 0 };
   s.events.push({ type: 'super', weapon, side });
   mow(s, side);

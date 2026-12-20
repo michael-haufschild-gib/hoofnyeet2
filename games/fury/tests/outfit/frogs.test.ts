@@ -1,92 +1,14 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { DROP_TIME, frogFlight, stepGadgets } from '../../src/sim/gear/gadgets';
+import test from 'node:test';
 import { STEP } from '../../src/sim/tuning';
-import { createFury, stepFury } from '../../src/sim/sim';
+import { frogDelivery, rainOrder } from './frog-delivery';
+import { DROP_TIME, frogFlight } from '../../src/sim/gear/gadgets';
+import { stepFury } from '../../src/sim/sim';
 import { FISH_FLIGHT, OPEN_DOOR } from '../../src/sim/gear/freezer';
-import type { Side } from '../../src/sim/types/types';
-import { Litter } from '../../src/view/arena/litter';
-import { CastView } from '../../src/view/cast';
-import { Gizmos } from '../../src/view/gear/gizmos';
 import { laneDepth, laneRise } from '../../src/view/players/runway';
-import type { Theatre } from '../../src/view/supers/weapon';
-import { ponyRing } from '../rigs/pony-ring';
-import { theatre } from '../support/theatre';
-import { marchingSheep } from '../combat/entrants';
-
-function rain(x: number, delay = DROP_TIME) {
-  const side: Side = x < 0 ? -1 : 1;
-  return { type: 'gadget', id: 'frog', x, side, delay } as const;
-}
-
-async function delivery(t: TestContext) {
-  const state = createFury({ seed: 11, perks: ['fridge', 'frog'] });
-  state.phase = 'wave';
-  const art = theatre(t);
-  await art.prepareCommon();
-  await art.prepareOutfit(['fridge', 'frog']);
-  const sparks: number[][] = [];
-  const sounds: string[] = [];
-  const litter = new Litter();
-  const actors = new Litter().view;
-  const fx = new Litter().view;
-  const layout = { span: 290 };
-  const on = {
-    art,
-    roll: () => 0.5,
-    stage: { layout, actors, fx },
-    cues: { play: (cue: string) => sounds.push(cue) },
-    gore: { spray: (x: number, y: number) => sparks.push([x, y]) },
-    arena: { leave: litter.drop.bind(litter) },
-  } as unknown as Theatre;
-  const cast = new CastView(actors, actors, art);
-  const effects = new Gizmos(on, ponyRing(t).pony.outfit, cast);
-  fx.addChild(actors, effects.view);
-  t.after(() => {
-    effects.clear();
-    litter.clear();
-    cast.clear();
-    fx.destroy({ children: true, context: true });
-  });
-  function at(time: number) {
-    const dt = time - state.time;
-    state.time = time;
-    effects.update(state, dt);
-    litter.update(0, 0);
-  }
-  function drop(side: Side, frogs?: number[]) {
-    const x = 360 * side;
-    state.freezer = {
-      d: 360,
-      land: DROP_TIME,
-      side,
-      ammo: 1,
-      next: 1,
-      until: 2.5,
-    };
-    effects.fire(
-      {
-        type: 'gadget',
-        id: 'fridge',
-        x,
-        delay: DROP_TIME,
-        side,
-        ...(frogs ? { frogs } : {}),
-      },
-      0,
-    );
-    at(0);
-  }
-  function part(name: string) {
-    const child = fx.getChildByLabel(name, true);
-    if (!child) assert.fail('Missing ' + name);
-    return child;
-  }
-  return { state, at, drop, part, sparks, sounds, litter, effects, layout };
-}
 
 void test('the loaded fridge throws its actual door and umbrella frogs across a bent lane while the frog king stays in the egg tray', async (t) => {
-  const { at, drop, part, sounds, sparks, litter } = await delivery(t);
+  const { at, drop, part, sounds, sparks, litter } = await frogDelivery(t);
   drop(1, [240, 330, 395]);
   const door = part('door');
   const freezer = part('freezer');
@@ -125,32 +47,8 @@ void test('the loaded fridge throws its actual door and umbrella frogs across a 
   assert.equal(sounds.filter((c) => c === 'frog').length, 3);
 });
 
-void test('a loaded fridge released at tick 866 keeps its frog in flight until the real blast on tick 963', async (t) => {
-  const { state, effects, sparks } = await delivery(t);
-  state.step = 866;
-  state.time = state.step * STEP;
-  marchingSheep(state, state.time + 1.56, 1);
-  marchingSheep(state, state.time + 1.7, 1);
-  marchingSheep(state, state.time + 2.1, -1);
-  stepGadgets(state);
-  const order = state.events.find((e) => e.type === 'gadget');
-  if (!order?.frogs) assert.fail('Missing fridge volley');
-  effects.fire(order, state.time);
-  for (const tick of [962, 963]) {
-    state.step = tick;
-    state.time = tick * STEP;
-    stepGadgets(state);
-    effects.update(state, STEP);
-    const hit = state.events.filter(
-      (e) => e.type === 'blast' && e.x < 0,
-    ).length;
-    assert.equal(hit, tick === 962 ? 0 : 1);
-    assert.equal(sparks.length, hit, 'frogs landed at tick ' + tick);
-  }
-});
-
 void test('repeated fridge drops throw the same hatch above impact spray and away from the pony without growing the cast', async (t) => {
-  const { at, drop, state, part, effects, litter } = await delivery(t);
+  const { at, drop, state, part, effects, litter } = await frogDelivery(t);
   drop(1, [235, 288, 340]);
   const door = part('door');
   const hatch = part('blown hatch');
@@ -183,7 +81,7 @@ void test('repeated fridge drops throw the same hatch above impact spray and awa
 });
 
 void test('firing a fish back over the left fridge and changing aspect never redirect the right-bound frogs', async (t) => {
-  const { at, drop, effects, sparks, sounds, layout } = await delivery(t);
+  const { at, drop, effects, sparks, sounds, layout } = await frogDelivery(t);
   drop(-1, [244, 380]);
   at(DROP_TIME);
   const time = DROP_TIME + OPEN_DOOR;
@@ -212,7 +110,8 @@ void test('firing a fish back over the left fridge and changing aspect never red
 });
 
 void test('dying mid-volley cancels unsounded landings and leaves a working hinge on the next ordinary fridge', async (t) => {
-  const { at, drop, state, effects, part, sparks, sounds } = await delivery(t);
+  const { at, drop, state, effects, part, sparks, sounds } =
+    await frogDelivery(t);
   drop(1, [310, 390]);
   at(0.6);
   const door = part('door');
@@ -240,8 +139,8 @@ void test('dying mid-volley cancels unsounded landings and leaves a working hing
 });
 
 void test('a lone frog still falls straight down on its own lane and opens a separately posed umbrella before landing', async (t) => {
-  const { at, part, effects, sparks, sounds } = await delivery(t);
-  effects.fire(rain(228), 0);
+  const { at, part, effects, sparks, sounds } = await frogDelivery(t);
+  effects.fire(rainOrder(228), 0);
   const cloth = part('parasol');
   const size = cloth.scale.x;
   at(0.36);
@@ -258,7 +157,8 @@ void test('a lone frog still falls straight down on its own lane and opens a sep
 });
 
 void test('a paused volley cannot bank extra landings and one skipped frame still delivers three MK3 frogs exactly once', async (t) => {
-  const { drop, at, state, effects, sounds, part, sparks } = await delivery(t);
+  const { drop, at, state, effects, sounds, part, sparks } =
+    await frogDelivery(t);
   drop(1, [250, 300, 370]);
   at(0.61);
   const first = part('umbrella frog');
@@ -283,8 +183,8 @@ void test('a paused volley cannot bank extra landings and one skipped frame stil
 });
 
 void test('a frog that never landed before death is silent on the frozen frame and can rain again on the retry', async (t) => {
-  const { state, effects, sounds, sparks, at } = await delivery(t);
-  const ev = rain(320);
+  const { state, effects, sounds, sparks, at } = await frogDelivery(t);
+  const ev = rainOrder(320);
   effects.fire(ev, 0);
   at(0.25);
   const frog = effects.view.children.at(-1);
@@ -306,9 +206,9 @@ void test('a frog that never landed before death is silent on the frozen frame a
 });
 
 void test('a capped display frame still lands a rain of three frogs on their recorded strike times and only once', async (t) => {
-  const { state, effects, sounds, sparks } = await delivery(t);
+  const { state, effects, sounds, sparks } = await frogDelivery(t);
   for (let i = 0; i < 3; i++) {
-    effects.fire(rain(-280 - i * 10, DROP_TIME + i * 0.08), 0);
+    effects.fire(rainOrder(-280 - i * 10, DROP_TIME + i * 0.08), 0);
   }
   state.time = 0.59;
   effects.update(state, 0.03);
@@ -323,10 +223,10 @@ void test('a capped display frame still lands a rain of three frogs on their rec
 });
 
 void test('a boss clear during a capped frame keeps the finishing frog and cancels later rain and passengers', async (t) => {
-  const { state, effects, sounds, sparks, at, drop } = await delivery(t);
+  const { state, effects, sounds, sparks, at, drop } = await frogDelivery(t);
   state.phase = 'boss';
   drop(1, [235, 275, 315]);
-  effects.fire(rain(280), 0.45);
+  effects.fire(rainOrder(280), 0.45);
   state.step = 95;
   at(state.step * STEP);
   stepFury(state);

@@ -9,7 +9,7 @@ export const STEP = 1 / 120;
  * Outcome version of the sim, stamped on every golden. Bump it, alone in its
  * commit, when a change makes the same inputs play out differently.
  */
-export const RULES = 64;
+export const RULES = 65;
 
 /** The opening three stops teach the lanes, a perk and a return shot. */
 export const LESSON_STOPS = 3;
@@ -54,3 +54,8 @@ export const NEVER = Number.MAX_VALUE;
 export const HEARTS = 3;
 /** Beat length used when no soundtrack supplies one (144 BPM). */
 export const DEFAULT_BEAT = 60 / 144;
+
+/** Adding a duration can put the same tick a few billionths of a second apart on different clocks. */
+export function beforeDeadline(now: number, deadline: number) {
+  return deadline - now > 1e-8;
+}

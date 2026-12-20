@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 64,
+    "rules": 65,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,13 +45,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 64,
-      "from": 63,
-      "reason": "Stage paired headliners as a synchronized charge or a two-sided breakable wall on returning tours. Preserve airborne banks, scheduled prizes, live rivals and existing receipts. Let a learned command at the heel return an owned boss shot or counter a real lunge from level 25.",
+      "rules": 65,
+      "from": 64,
+      "reason": "Rebuild earned helpers on the same level-local clock for live crossings, Continue and Again. Judge automatic attacks from the same relative tick after each entry.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 63,
+        "baselineRules": 64,
         "rows": 72,
         "outside": []
       }
@@ -356,7 +356,7 @@
     [480, "57283d0aebb5d474", "c1212d8e4b8b8a8c"],
     [600, "2e3c8f064777ee58", "20cf5b489368886c"],
     [720, "651bb6a73c18172c", "eabac63b4148e674"],
-    [840, "5ae2ce802d7ce6cc", "611bc30b7bf618ba"],
+    [840, "dd6f3d52e5009728", "611bc30b7bf618ba"],
     [960, "8206aff758449888", "c0968265ab4c9432"],
     [1080, "8a84736f7c37a298", "7c8c3a7ad413c12c"],
     [1200, "2ed039145f71a11c", "e0272d936b57b2e0"],
@@ -370,8 +370,8 @@
     [2160, "6edacc50d6f0eb5c", "06be7f9c54b5bbfc"],
     [2280, "a3bbd977762d201e", "c1a137d0abfe8924"],
     [2400, "aafb215f6d2d155c", "aefcb13aed07f258"],
-    [2520, "ca092903613651b6", "fba12b28427fcc94"],
-    [2640, "cf5a282f9ec4cfb0", "386773b56944a6c4"],
+    [2520, "87882d423db6bcbc", "fba12b28427fcc94"],
+    [2640, "284d609684e4e528", "c579a69cc97e80fc"],
     [2760, "a2e2ee1b3feb8e24", "fe9fb0094239f7f2"],
     [2880, "cab4f978dceff734", "87c2fae6610da790"],
     [3000, "54aa852541bae036", "43bb3f24880293bc"],
@@ -382,7 +382,7 @@
     [3600, "55c4b1afbb9f36a8", "b8e97d0ae93de230"],
     [3720, "e18c061d90536540", "8bba99210304183c"],
     [3840, "e793d9e89282cf7c", "ad66c514b758017c"],
-    [3960, "256daaac9b51aafc", "d8b3edcf8075a7ec"],
+    [3960, "3ae163de3d910290", "d8b3edcf8075a7ec"],
     [4080, "66964dc630f18f98", "7e9320533f8b5ea8"],
     [4200, "0483ba21754a2872", "46d1a4219ae2e8fc"],
     [4320, "6b537651838e227a", "92063b80ec6fc494"],

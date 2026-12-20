@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { DROP_TIME, frogFlight } from '../../sim/gear/gadgets';
+import { beforeDeadline } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { laneDepth, laneRise } from '../players/runway';
@@ -113,11 +114,14 @@ export class RainFrog extends AirFrog {
   update(on: Theatre, s: FuryState) {
     if (!this.view.visible) return;
     const due = this.start + this.span;
-    if (s.phase === 'dead' || (s.phase === 'clear' && due > s.since)) {
+    if (
+      s.phase === 'dead' ||
+      (s.phase === 'clear' && beforeDeadline(s.since, due))
+    ) {
       this.view.visible = false;
       return;
     }
-    if (s.time < due) {
+    if (beforeDeadline(s.time, due)) {
       this.place(on, (s.time - this.start) / this.span);
       return;
     }
@@ -262,7 +266,7 @@ export class FrogVolley {
       if (!rider || d === undefined) continue;
       // Match packFrogs' order of addition even on a strike between two ticks.
       const due = this.launch + (DROP_TIME + frogFlight(i));
-      if (time < due) this.spring(rider, d, i, age);
+      if (beforeDeadline(time, due)) this.spring(rider, d, i, age);
       else {
         rider.view.visible = false;
         rider.land(this.on, side, d);
@@ -274,7 +278,7 @@ export class FrogVolley {
   /** The simulation clock, including a jump over several landings, is authoritative. */
   update(time: number, origin: Container) {
     const age = time - (this.launch + DROP_TIME);
-    if (!this.targets || age < 0) return;
+    if (!this.targets || beforeDeadline(time, this.launch + DROP_TIME)) return;
     if (!this.hatch.visible) this.burst();
     this.hatch.position.copyFrom(origin.position);
     this.flight.position.copyFrom(origin.position);

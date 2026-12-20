@@ -1,3 +1,4 @@
+import { beforeDeadline } from '../tuning';
 import { wound } from '../combat/blast';
 import { type EnemyPlacement, sampleEnemy } from '../combat/paths';
 import type { Enemy, Freezer, FuryState, Side } from '../types/types';
@@ -33,7 +34,7 @@ function nextMeal(s: FuryState, side: Side) {
 
 function bite(s: FuryState, box: Freezer) {
   const shot = box.shot;
-  if (!shot || s.time < shot.at) return;
+  if (!shot || beforeDeadline(s.time, shot.at)) return;
   const target = s.enemies.find((e) => e.uid === shot.uid);
   if (target && visiblePrey(s, target)) {
     wound(s, target, 2, 'gadget', 'good');
@@ -62,12 +63,12 @@ function shoot(s: FuryState, box: Freezer) {
 /** A fridge can miss on the way down. Keep feeding it until it leaves the lane. */
 export function runFreezer(s: FuryState) {
   const box = s.freezer;
-  if (!box || (box.next > s.time && !box.shot)) return;
+  if (!box || (beforeDeadline(s.time, box.next) && !box.shot)) return;
   bite(s, box);
   if (box.shot) return;
-  if (s.time + FISH_FLIGHT >= box.until || !box.ammo) {
+  if (!beforeDeadline(s.time + FISH_FLIGHT, box.until) || !box.ammo) {
     delete s.freezer;
     return;
   }
-  if (s.time >= box.next) shoot(s, box);
+  if (!beforeDeadline(s.time, box.next)) shoot(s, box);
 }

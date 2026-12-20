@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 64,
+    "rules": 65,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 64,
-      "from": 63,
-      "reason": "Stage paired headliners as a synchronized charge or a two-sided breakable wall on returning tours. Preserve airborne banks, scheduled prizes, live rivals and existing receipts. Let a learned command at the heel return an owned boss shot or counter a real lunge from level 25.",
+      "rules": 65,
+      "from": 64,
+      "reason": "Rebuild earned helpers on the same level-local clock for live crossings, Continue and Again. Judge automatic attacks from the same relative tick after each entry.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 63,
+        "baselineRules": 64,
         "rows": 72,
         "outside": []
       }
@@ -185,14 +185,14 @@
     [9000, "be57a6fe881dae7c", "71ec189fd2f05264"],
     [9120, "dae3b60f6d709c2a", "e20207a2c7d517b8"],
     [9240, "566b297791328a90", "92fda3fa3d657730"],
-    [9360, "c5b65e3698fac784", "72b9c84e7e053594"],
-    [9480, "ab93ffe7fdcdf512", "70900095f26beef8"],
-    [9600, "80e92e769d10f418", "c3d4537f15a4c746"],
-    [9720, "73580322da184d64", "15eb6a6f2b79db86"],
-    [9840, "1e1583f4ece386dc", "8b0637e77c018bae"],
-    [9960, "6d763208798c1cf4", "741638a5c04d5548"],
-    [10080, "caec4862f4207b54", "741638a5c04d5548"],
-    [10200, "a8b639e7d7bbfc5e", "741638a5c04d5548"],
-    [10320, "52b0fc06e0064cfc", "555b6315a9bfa034"]
+    [9360, "6ab0074a1fef783c", "72b9c84e7e053594"],
+    [9480, "a0bcb6cb513d024a", "70900095f26beef8"],
+    [9600, "029331526f39d9b0", "c3d4537f15a4c746"],
+    [9720, "5e7ed502d4c2b664", "15eb6a6f2b79db86"],
+    [9840, "47b15cc4b165635c", "8b0637e77c018bae"],
+    [9960, "e60c85d8037e3634", "741638a5c04d5548"],
+    [10080, "70617672cf7a8034", "741638a5c04d5548"],
+    [10200, "722aca77e460ea6e", "741638a5c04d5548"],
+    [10320, "aaa28c9e7c31eedc", "555b6315a9bfa034"]
   ]
 }

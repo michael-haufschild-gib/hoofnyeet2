@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 64,
+    "rules": 65,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -45,13 +45,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 64,
-      "from": 63,
-      "reason": "Stage paired headliners as a synchronized charge or a two-sided breakable wall on returning tours. Preserve airborne banks, scheduled prizes, live rivals and existing receipts. Let a learned command at the heel return an owned boss shot or counter a real lunge from level 25.",
+      "rules": 65,
+      "from": 64,
+      "reason": "Rebuild earned helpers on the same level-local clock for live crossings, Continue and Again. Judge automatic attacks from the same relative tick after each entry.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 63,
+        "baselineRules": 64,
         "rows": 72,
         "outside": []
       }
@@ -153,8 +153,8 @@
     [240, "f2d293cfe00902a0", "2da71c9028d5c47c"],
     [360, "73ab7c26376c5cec", "69eaecc2551da900"],
     [480, "d90f34337718c5ac", "c7d2d132b85b50cc"],
-    [600, "d96aa0e564f7e160", "c594af5cf44748fc"],
-    [720, "dc6f497a52429b20", "b1319433dca4996a"],
+    [600, "18c3a54fbc9da2d0", "c594af5cf44748fc"],
+    [720, "829ec4bc465017fc", "b1319433dca4996a"],
     [840, "03a354981450cf6c", "196569449c2bc74c"],
     [960, "abc352d2c68346f4", "772fdaff83047a36"],
     [1080, "60b13ddeedb0409c", "768250539050ad8e"],
@@ -167,8 +167,8 @@
     [1920, "1626015e031f9cbc", "72b638c6793a961c"],
     [2040, "d03dea489839197c", "e3e16166ac351c04"],
     [2160, "97351f6f76255756", "f1e71bac169bc25c"],
-    [2280, "61f0cadd89c114f8", "51487871bc6d1b06"],
-    [2400, "1408ff9b51d45ca2", "42bd9b2b9586628a"],
+    [2280, "cef969adc3f1ec8c", "51487871bc6d1b06"],
+    [2400, "2d57cfef1df89bf2", "42bd9b2b9586628a"],
     [2520, "5ae1ee467eaf1644", "d3bbfc573e95a878"],
     [2640, "45139f6e52d5da90", "0a75f4421b835b80"],
     [2760, "64dfb8040ff4921c", "846601e7ae50f08e"],
@@ -181,10 +181,10 @@
     [3600, "a47fffc04e2372dc", "088147b530c2a06a"],
     [3720, "5afcb094bc3816cc", "ba14265640dba8ac"],
     [3840, "7e74442114fe81c8", "bbb1d2e449742d5c"],
-    [3960, "166bbb84199a3f0c", "940735d6789f06b0"],
-    [4080, "7aa7ac758e7c5d20", "741638a5c04d5548"],
-    [4200, "49b7c856a5ab5150", "741638a5c04d5548"],
-    [4320, "e66cfd4752d019e2", "21d32a9f5e9d3918"],
-    [4440, "36e527d1a5ea91be", "741638a5c04d5548"]
+    [3960, "9ace9a1269ec3fc8", "940735d6789f06b0"],
+    [4080, "27eb4f1ff95d0af4", "741638a5c04d5548"],
+    [4200, "c92f68fc2f902c7c", "741638a5c04d5548"],
+    [4320, "484feb059f9ac29e", "21d32a9f5e9d3918"],
+    [4440, "be3960df41ea0d62", "741638a5c04d5548"]
   ]
 }

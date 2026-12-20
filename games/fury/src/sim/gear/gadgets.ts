@@ -11,7 +11,7 @@ import {
 import { slay } from '../combat/slay';
 import { BACK_ROW, directedLane, machinePrey, outOfReach } from './crew';
 import { OPEN_DOOR, runFreezer } from './freezer';
-import { BLAST, DRIVE_SPAN } from '../tuning';
+import { beforeDeadline, BLAST, DRIVE_SPAN } from '../tuning';
 import type { Enemy, FuryState, Gadget, Missile, Side } from '../types/types';
 
 /** Beats between firings at each level. */
@@ -249,7 +249,7 @@ const FIRE: Record<GadgetId, Fire | null> = {
 function landStrikes(s: FuryState) {
   for (let i = s.strikes.length - 1; i >= 0; i -= 1) {
     const strike = s.strikes[i];
-    if (!strike || strike.at > s.time) continue;
+    if (!strike || beforeDeadline(s.time, strike.at)) continue;
     s.strikes.splice(i, 1);
     explode(s, strike.side, strike.d, strike.r, !strike.echo, strike.cause);
   }

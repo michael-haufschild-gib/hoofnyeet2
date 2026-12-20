@@ -1,7 +1,14 @@
 import { bossAmmo } from '../content/realms';
 import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
-import { LESSON_STOPS, NEVER, RAMPAGE_TIME, REACH, STEP } from '../tuning';
+import {
+  beforeDeadline,
+  LESSON_STOPS,
+  NEVER,
+  RAMPAGE_TIME,
+  REACH,
+  STEP,
+} from '../tuning';
 import type { PerkId } from '../types/perk-ids';
 import type {
   Cause,
@@ -78,7 +85,7 @@ export function perkFired(s: FuryState, perk: PerkId) {
 
 /** True while the pony tramples attackers other than bosses. */
 export function rampage(s: FuryState, at = s.time) {
-  return at < s.meter.until;
+  return beforeDeadline(at, s.meter.until);
 }
 
 /** Feeds the power meter; a full meter arms the super for the next tap. */

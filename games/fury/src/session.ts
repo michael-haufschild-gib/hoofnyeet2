@@ -201,12 +201,11 @@ export class FurySession {
     this.footwork.stop();
     this.loads.enter();
     const { route, stop } = s;
-    const realm = realmAt(route, stop);
     const venue = venueAt(route, stop);
     this.stage.scenery.show(venue, instant);
     this.harvest?.dispose();
     this.harvest = null;
-    show.arena.setRealm(realm.id, venue.level);
+    show.arena.setRealm(realmAt(route, stop).id, venue.level);
     this.ward?.dispose();
     this.ward =
       venue.level === 16 ? new FeverWard(show.art, show.arena.sign) : null;
@@ -304,8 +303,7 @@ export class FurySession {
    * every display frame, not only on those that step.
    */
   update(s: FuryState, renderTime: number, dt: number, taps: readonly Json[]) {
-    const show = this.show;
-    const layout = this.stage.layout;
+    const { layout, show } = this;
     if (this.demolition) return this.demolition.draw(s, layout, dt, taps);
     show.ink.rehang(layout);
     ambience(show, s);
@@ -371,6 +369,11 @@ export class FurySession {
       show.pony.heelAt(1, show.cast.impactClock),
     );
     show.gore.stains.flush();
+  }
+
+  /** A dropped frame can leave the soprano’s glass break queued behind the report. */
+  finishReport(dt: number) {
+    this.show.extras.update(dt);
   }
 
   /** Frees the views and their layers; the renderer, the art and the sounds stay. */

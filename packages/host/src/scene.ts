@@ -59,6 +59,8 @@ export class Scene<G extends GameTypes> {
   private readonly presenters: readonly Presenter<G>[];
   private readonly ticks: TickView;
   private readonly frames: FrameView;
+  /** All presenters declined automatic redraw on the last frame. */
+  covered = false;
 
   /** The presenters GameDef.scene made, for a sim at `hz`, laid out on `layout`. */
   constructor(presenters: readonly Presenter<G>[], hz: number, layout: Layout) {
@@ -82,7 +84,7 @@ export class Scene<G extends GameTypes> {
     for (const presenter of this.presenters) presenter.tick?.(s, events, t);
   }
 
-  /** One display frame where `ctx` stands, at `tier`, paused or not. */
+  /** Run every presenter, skipping automatic redraw only if all are covered. */
   frame(
     s: DeepReadonly<G['state']>,
     ctx: FrameContext,
@@ -98,7 +100,9 @@ export class Scene<G extends GameTypes> {
     f.tier = tier;
     f.paused = paused;
     f.preview = preview;
-    for (const presenter of this.presenters) presenter.frame(s, f);
+    this.covered = this.presenters.length > 0;
+    for (const presenter of this.presenters)
+      if (presenter.frame(s, f) !== 'covered') this.covered = false;
   }
 
   /** A new layout, for frames from now on and for every presenter that lays out. */
@@ -109,6 +113,7 @@ export class Scene<G extends GameTypes> {
 
   /** Again: the run starts over at `s`. */
   reset(s: DeepReadonly<G['state']>): void {
+    this.covered = false;
     for (const presenter of this.presenters) presenter.reset?.(s);
   }
 }

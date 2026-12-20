@@ -4,6 +4,8 @@ import {
   createScope,
   type DeepReadonly,
   type Scope,
+  signal,
+  type SignalSource,
 } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { AUDIO_IDS } from '../audio/ids';
@@ -27,6 +29,8 @@ import type { FurySession } from '../session';
 export interface FuryKit extends FurySupplies {
   /** The views of the level on screen; null until the host starts one. */
   session: FurySession | null;
+  /** Only the mounted, opaque report covers the arena. Again can still show the death gag. */
+  readonly report: SignalSource<FuryState | null>;
 }
 
 // A stylesheet face that failed stays broken after reconnecting. Register a fresh face for this page.
@@ -102,7 +106,13 @@ export async function prepareFury(
     ]);
     lettering.signal.throwIfAborted();
     keepArt();
-    return { art, audio, physics, session: null };
+    return {
+      art,
+      audio,
+      physics,
+      session: null,
+      report: signal<FuryState | null>(null),
+    };
   } finally {
     opening.dispose();
   }

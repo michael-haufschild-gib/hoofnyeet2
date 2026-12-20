@@ -68,7 +68,7 @@ export interface FuryMatch {
   run: Run<FuryTypes>;
   replacing?: Checkpoint | null;
   picture: FuryPrints['get'];
-  kit: Pick<FuryKit, 'art' | 'audio'>;
+  kit: Pick<FuryKit, 'art' | 'audio' | 'report'>;
   onward: (state: FuryState, mark: () => void) => Promise<unknown>;
 }
 
@@ -117,6 +117,7 @@ function useBanked(match: FuryMatch, daily: boolean, ui: FuryUi | null) {
 function useDeathHeld(
   screen: FuryTypes['screen'] | null,
   state: FuryState | undefined,
+  covered: FuryKit['report'],
 ) {
   const [shown, show] = useState<{
     state: FuryState;
@@ -131,9 +132,14 @@ function useDeathHeld(
       clearTimeout(report);
     };
   }, [screen, state]);
-  return screen === 'results' && shown && shown.state === state
-    ? shown.stage
-    : null;
+  const stage =
+    screen === 'results' && shown && shown.state === state ? shown.stage : null;
+  useLayoutEffect(() => {
+    if (stage !== 'report' || !state) return undefined;
+    covered.set(state);
+    return () => covered.set(null);
+  }, [covered, state, stage]);
+  return stage;
 }
 
 /** The perk screen of a run waiting at its pick. */
@@ -291,7 +297,7 @@ function RunScreens(
   const banked = useBanked(props.match, props.daily, ui);
   const { conflict } = banked;
   const active = conflict ? null : ui;
-  const stage = useDeathHeld(screen, active?.state);
+  const stage = useDeathHeld(screen, active?.state, kit.report);
   const crossing = useCrossing(props.match, active, props.onQuit);
   failure(status);
   if (ui === null) return null;

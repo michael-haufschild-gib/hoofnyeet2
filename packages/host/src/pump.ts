@@ -101,7 +101,7 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
       throw new Error(
         `[AGENT FIX]: a presenter's frame or GameDef.ui changed the sim state at tick ${result.ctx.tick}; they read the state the host hands them, never write it.`,
       );
-    if (!paused || result.stepped > 0) render.invalidate();
+    if (!scene.covered && (!paused || result.stepped > 0)) render.invalidate();
     render.render();
     return result.stepped;
   }

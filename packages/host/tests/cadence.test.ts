@@ -48,6 +48,69 @@ void test('the metronome played live at 20, 60 and 144 Hz display cadence logs t
   assert.equal(bot.log.end, 480);
 });
 
+void test('a covered result keeps the clock and uploads alive without redrawing until another presenter or Again needs the stage', async (t) => {
+  const { platform, render, host, context } = rig();
+  t.after(() => host.dispose());
+  let report = false;
+  let foreground = false;
+  let calls = 0;
+  const run = host.start(
+    game([], {
+      clock: 'audio',
+      scene: () => [
+        {
+          name: 'world',
+          frame() {
+            calls++;
+            return report ? 'covered' : undefined;
+          },
+          dispose() {},
+        },
+        {
+          name: 'foreground',
+          frame() {
+            return foreground ? undefined : 'covered';
+          },
+          dispose() {},
+        },
+      ],
+    }),
+    OPTIONS,
+  );
+  await settled(run);
+  context.gesture(() => platform.input.gesture('pointerdown'));
+  await context.settle();
+  const start = platform.frames.ms;
+  play(platform, 60, start + 5500, [[start + 500, 'L']]);
+  assert.equal(run.status.get().kind, 'ended');
+  assert.equal(render.draws, 330);
+  const inputs = run.log().inputs;
+  assert.deepEqual(inputs, [[60, 'L']]);
+  const receipt = run.save.get();
+  report = true;
+  play(platform, 60, start + 15500);
+  assert.deepEqual([render.frames, calls, render.draws], [930, 930, 330]);
+  assert.equal(run.log().end, 1860);
+  assert.deepEqual(run.log().inputs, inputs);
+  assert.equal(run.save.get(), receipt);
+  assert.equal(host.audio.device.state, 'running');
+  render.invalidate();
+  platform.frame();
+  assert.equal(render.draws, 331);
+  foreground = true;
+  platform.frame();
+  assert.equal(render.draws, 332);
+  foreground = false;
+  report = false;
+  context.gesture(() => run.restart(OPTIONS));
+  await settled(run);
+  play(platform, 60, platform.frames.ms + 1000);
+  assert.deepEqual(
+    [run.status.get().kind, run.log().end, render.draws],
+    ['running', 120, 392],
+  );
+});
+
 void test('a slow display changes resolution before the presenter and draws once on the resized surface in that very frame', async () => {
   const r = rig();
   let tier = -1;

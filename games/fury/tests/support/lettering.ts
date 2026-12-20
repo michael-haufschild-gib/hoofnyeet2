@@ -2,8 +2,8 @@ import type { TestContext } from 'node:test';
 import { LabelFont } from '../../../../packages/render/src/index';
 import { FURY_LETTERS } from '../../src/view/controls/print';
 
-/** Pixi lays out real labels against a fixed-width canvas in Node. */
-export function letteringCanvas(t: TestContext) {
+/** Prepare a measuring canvas before the scene installs its own glyph pages. */
+export function letteringSurface(t: TestContext) {
   const drawn: string[] = [];
   if (!('CanvasRenderingContext2D' in globalThis)) {
     Object.defineProperty(globalThis, 'CanvasRenderingContext2D', {
@@ -45,6 +45,12 @@ export function letteringCanvas(t: TestContext) {
       Reflect.deleteProperty(globalThis, 'document');
     });
   }
+  return drawn;
+}
+
+/** Pixi lays out real labels against a fixed-width canvas in Node. */
+export function letteringCanvas(t: TestContext) {
+  const drawn = letteringSurface(t);
   const ink = new LabelFont(FURY_LETTERS, 1);
   t.after(() => ink.dispose());
   return { drawn, ink };

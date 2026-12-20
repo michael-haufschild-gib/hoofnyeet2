@@ -139,7 +139,8 @@ export interface Presenter<G extends GameTypes> {
     events: readonly G['event'][],
     t: TickInfo,
   ): void;
-  frame(s: DeepReadonly<G['state']>, f: FrameInfo): void;
+  /** A fully covered stage can decline the automatic redraw. Explicit invalidation still wins. */
+  frame(s: DeepReadonly<G['state']>, f: FrameInfo): void | 'covered';
   /** The container was laid out anew. */
   layout?(l: Layout): void;
   /** The run started over (Again) at `s`. */

@@ -60,6 +60,7 @@ export class FuryScene implements Presenter<Drawn> {
   private size: Layout;
   private stepped = 0;
   private responding = false;
+  private pausedTier: FrameInfo['tier'] | undefined;
   private boarded: string | undefined;
 
   /** The scene of `kit` on `ctx`'s render host and cue player, laid out on its viewport; its music `follows` the host's clock or not (held frames). */
@@ -82,7 +83,13 @@ export class FuryScene implements Presenter<Drawn> {
     // Again rebuilds the labels at the same glyph resolution. Keep their
     // pages until the host disposes this presenter and then its run.
     kit.art.attach(ctx.render);
-    ctx.render.scope('run').own(new LabelFont(FURY_LETTERS, 1));
+    const scope = ctx.render.scope('run');
+    scope.own(new LabelFont(FURY_LETTERS, 1));
+    const refresh = () => {
+      this.pausedTier = undefined;
+    };
+    scope.onDispose(ctx.render.on('restored', refresh));
+    scope.onDispose(ctx.render.on('recreated', refresh));
   }
 
   tick(
@@ -99,15 +106,24 @@ export class FuryScene implements Presenter<Drawn> {
       this.responding ||= events.length > 0;
       if (t.inFrame === 0) music.mark();
     }
-    const round = live.demolition;
-    const entering = round?.ticks === 0;
-    if (entering) music.demolition(live);
-    const previous = entering ? (this.best?.(round) ?? null) : null;
-    this.kit.session?.handle(live, events, previous);
+    this.read(live, events);
     if (t.tick === 0) music.begin(this.follows ? 'live' : 'immediate');
   }
 
-  frame(s: DeepReadonly<FuryState>, f: FrameInfo): void {
+  private read(live: FuryState, events: readonly FuryEvent[]) {
+    if (!events.length && this.covered(live)) return;
+    const round = live.demolition;
+    const entering = round?.ticks === 0;
+    if (entering) this.kit.audio.music.demolition(live);
+    const previous = entering ? (this.best?.(round) ?? null) : null;
+    this.kit.session?.handle(live, events, previous);
+  }
+
+  private covered(s: FuryState) {
+    return s.phase === 'dead' && this.kit.report.get() === s;
+  }
+
+  frame(s: DeepReadonly<FuryState>, f: FrameInfo): void | 'covered' {
     // After a death only a late join still needs the advancing tick time.
     if (this.follows && !f.paused)
       this.kit.audio.music.follow(
@@ -119,6 +135,12 @@ export class FuryScene implements Presenter<Drawn> {
     this.responding = false;
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
+    if (this.covered(live)) {
+      this.kit.session?.finishReport(dt);
+      return 'covered';
+    }
+    if (f.paused && dt === 0 && this.pausedTier === f.tier) return;
+    this.pausedTier = f.paused ? f.tier : undefined;
     const taps = retryWaiting(live) ? NO_TAPS : f.preview;
     const session = this.kit.session;
     if (!session) return;
@@ -183,6 +205,7 @@ export class FuryScene implements Presenter<Drawn> {
 
   layout(l: Layout): void {
     this.size = l;
+    this.pausedTier = undefined;
     this.kit.session?.resize(l);
   }
 
@@ -199,6 +222,7 @@ export class FuryScene implements Presenter<Drawn> {
       this.kit.art.keepTrip(s.route, s.stop);
     }
     this.stepped = 0;
+    this.pausedTier = undefined;
     this.kit.audio.music.restart();
     const { art, audio, physics } = this.kit;
     const kit = {

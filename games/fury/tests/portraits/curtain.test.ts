@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { signal, stream } from '../../../../packages/core/src/index';
+import type {
+  FrameInfo,
+  ViewContext,
+} from '../../../../packages/host/src/index';
+import type { RenderHost } from '../../../../packages/render/src/index';
+import {
+  FakePlatform,
+  FakeRenderHost,
+} from '../../../../packages/testkit/src/index';
+import { createFury } from '../../src/sim/sim';
+import type { FuryState } from '../../src/sim/types/types';
+import type { FuryKit } from '../../src/view/context';
+import { FuryScene } from '../../src/view/scene';
+import { fitLayout } from '../../src/view/stage';
+import { soundHall } from '../opening/sound-room';
+import { theatre } from '../support/theatre';
+import { letteringSurface } from '../support/lettering';
+
+async function tally(t: TestContext) {
+  const art = theatre(t);
+  letteringSurface(t);
+  const { audio, engine, context, frames } = await soundHall(t);
+  const page = new FakePlatform();
+  const render = Object.assign(new FakeRenderHost(), { trackPicture() {} });
+  let elapsed = 0;
+  const kit = {
+    report: signal<FuryState | null>(null),
+    audio,
+    art,
+    session: {
+      layout: fitLayout(page.viewport.get()),
+      handle() {
+        ticks++;
+      },
+      update() {
+        draws++;
+      },
+      finishReport(dt: number) {
+        elapsed += dt;
+      },
+      resize() {},
+      dispose() {},
+    },
+  } as unknown as FuryKit;
+  let draws = 0;
+  let ticks = 0;
+  const ctx = {
+    render,
+    layout: page.viewport,
+    cues: { play() {} },
+    seed: 11,
+  } as unknown as ViewContext<RenderHost>;
+  const scene = new FuryScene(ctx, kit, true, page);
+  t.after(() => {
+    scene.dispose();
+    render.dispose();
+    page.dispose();
+  });
+  const s = createFury({ seed: 11 });
+  const f: FrameInfo = {
+    layout: page.viewport.get(),
+    tick: 1,
+    simTime: 0,
+    renderTime: 0,
+    hz: 120,
+    alpha: 0,
+    paused: false,
+    preview: [],
+    tier: 0,
+  };
+  const draw = (n: number) => {
+    frames.ms = 1000 + (n * 1000) / 60;
+    for (let i = 0; i < 2; i++)
+      scene.tick(s, [], {
+        tick: n * 2 - 1 + i,
+        hz: 120,
+        inFrame: i,
+        rng: () => stream(11, 'test'),
+      });
+    return scene.frame(s, {
+      ...f,
+      tick: n * 2,
+      simTime: n / 60,
+      renderTime: n / 60,
+    });
+  };
+  return {
+    scene,
+    kit,
+    s,
+    f,
+    page,
+    render,
+    engine,
+    context,
+    draw,
+    count: () => [ticks, draws],
+    encore: () => elapsed,
+  };
+}
+
+void test('a mounted death report retires the hidden cast while a late song joins once and the next state still draws', async (t) => {
+  const { scene, kit, s, f, engine, context, draw, count, encore } =
+    await tally(t);
+  s.phase = 'dead';
+  kit.audio.music.restart();
+  kit.audio.music.cue('farm', 1, 0);
+  kit.audio.music.begin('live');
+  for (let i = 1; i <= 90; i++) draw(i);
+  assert.deepEqual(count(), [180, 90]);
+  kit.report.set(s);
+  await engine.sounds.decode('farm', new Uint8Array(30 * 48000), {
+    group: 'field',
+    use: 'music',
+  });
+  let covered = 0;
+  for (let i = 91; i <= 690; i++) if (draw(i) === 'covered') covered++;
+  assert.deepEqual(count(), [180, 90]);
+  assert.equal(covered, 600);
+  assert.equal(Math.round(encore() * 120), 1200);
+  assert.deepEqual(
+    context.started.map((voice) => voice.loopEnd),
+    [30],
+  );
+  const next = createFury({ seed: 11 });
+  next.phase = 'dead';
+  scene.frame(next, f);
+  assert.deepEqual(count(), [180, 91]);
+});
+
+void test('a paused fight holds one presentation and refreshes on layout, context recovery, tier changes and resume', async (t) => {
+  const { scene, render, s, f, count, page } = await tally(t);
+  const held = { ...f, paused: true };
+  for (let i = 0; i < 600; i++) scene.frame(s, held);
+  assert.deepEqual(count(), [0, 1]);
+  page.resize({ width: 390, height: 844 });
+  scene.layout(page.viewport.get());
+  scene.frame(s, held);
+  scene.frame(s, held);
+  render.lose();
+  render.restore();
+  scene.frame(s, held);
+  scene.frame(s, held);
+  render.lose();
+  render.recreate();
+  scene.frame(s, held);
+  scene.frame(s, { ...held, tier: 1 });
+  assert.deepEqual(count(), [0, 5]);
+  scene.frame(s, f);
+  scene.frame(s, held);
+  scene.frame(s, held);
+  assert.deepEqual(count(), [0, 7]);
+});

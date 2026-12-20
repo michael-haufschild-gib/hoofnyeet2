@@ -10,7 +10,7 @@ import {
 } from './content/realms';
 import { mutatorsAt } from './gear/mutators';
 import { pickSuper } from './combat/supers';
-import { retryCheckpoint, unspentKicks } from './types/career';
+import { pityFor, retryCheckpoint, unspentKicks } from './types/career';
 import { ORBITAL_STOP } from './types/special';
 import { HEARTS, STEP } from './tuning';
 import type { Checkpoint, FuryState, Power, Tally } from './types/types';
@@ -49,13 +49,7 @@ function zeroTally(): Tally {
   };
 }
 
-/**
- * Extra hits the pony can take after dying on one level `tries` times, up to
- * the `cap` that level allows.
- */
-export function pityFor(tries: number, cap = 3) {
-  return Math.min(cap, Math.floor(tries / 2));
-}
+export { pityFor };
 
 /**
  * Hits a pony with these perks can take, before any pity. It is one fewer

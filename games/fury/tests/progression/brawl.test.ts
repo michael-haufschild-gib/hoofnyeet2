@@ -133,3 +133,54 @@ void test('one landed hoof earns two recovery beats or three for perfect timing,
   assert.equal(recovery(4, 1, 4), 6.5);
   assert.equal(recovery(39, 1, 4, NEVER), NEVER);
 });
+
+function bruised(level: number, tries: number, deaths = tries) {
+  const s = stageWave(level);
+  s.checkpoint.tries = tries;
+  s.checkpoint.tally.deaths = deaths;
+  s.grid.beat = 0.5;
+  s.pony.hearts--;
+  s.pony.mendAt = 8;
+  return s;
+}
+
+void test('early retries earn a quarter beat of recovery per pair of real deaths on each landed hoof', () => {
+  function good(level: number, tries: number, deaths = tries) {
+    const s = bruised(level, tries, deaths);
+    marchingSheep(s, 18 * STEP, 1);
+    venueTick(s, 'R');
+    return s.pony.mendAt;
+  }
+  assert.equal(good(3, 6), 8);
+  assert.equal(good(4, 0, 18), 7);
+  assert.equal(good(4, 1, 18), 7);
+  assert.equal(good(4, 6, 1), 7);
+  assert.equal(good(4, 2), 6.875);
+  assert.equal(good(4, 3), 6.875);
+  assert.equal(good(9, 4), 6.75);
+  assert.equal(good(12, 6), 6.625);
+  assert.equal(good(12, 30), 6.625);
+  assert.equal(good(13, 6), 7);
+});
+
+void test('a perfect retry cleave earns one recovery bonus across the whole pack', () => {
+  const s = bruised(12, 6);
+  startRampage(s, 1);
+  for (let i = 0; i < 4; i++) marchingSheep(s, STEP, 1);
+  venueTick(s, 'R');
+  assert.equal(s.pony.mendAt, 6.125);
+});
+
+void test('a retry can finish mending on contact while waiting or missing leaves the wound open', () => {
+  function wound(input?: 'L' | 'R') {
+    const s = bruised(11, 2);
+    s.pony.mendAt = 1.6;
+    marchingSheep(s, 0.04, 1);
+    if (input) venueTick(s, input);
+    else venueTick(s);
+    return s.pony.maxHearts - s.pony.hearts;
+  }
+  assert.equal(wound(), 1);
+  assert.equal(wound('L'), 1);
+  assert.equal(wound('R'), 0);
+});

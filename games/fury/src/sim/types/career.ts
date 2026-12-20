@@ -54,6 +54,14 @@ export interface Checkpoint {
   tally: Tally;
 }
 
+/**
+ * Extra hits the pony can take after dying on one level `tries` times, up to
+ * the `cap` that level allows.
+ */
+export function pityFor(tries: number, cap = 3) {
+  return Math.min(cap, Math.floor(tries / 2));
+}
+
 /** Earned since the last payment or loss, without counting a migration credit. */
 export function unspentKicks(tally: Tally) {
   return tally.hits - (tally.forfeitedAt ?? tally.lastSpecial?.atHit ?? 0);

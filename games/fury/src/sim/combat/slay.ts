@@ -1,4 +1,6 @@
 import { bossAmmo } from '../content/realms';
+import { CIRCUIT } from '../content/worlds';
+import { pityFor } from '../types/career';
 import { isSprung } from '../content/venues';
 import { isBank } from '../content/roster';
 import {
@@ -307,8 +309,12 @@ export function growCombo(s: FuryState, grade: Grade) {
     s.stop >= LESSON_STOPS &&
     pony.hearts < pony.maxHearts &&
     pony.mendAt !== NEVER
-  )
-    pony.mendAt -= s.grid.beat * (grade === 'perfect' ? 3 : 2);
+  ) {
+    const { tries, tally } = s.checkpoint;
+    const pity = s.stop < CIRCUIT ? pityFor(Math.min(tries, tally.deaths)) : 0;
+    const beats = grade === 'perfect' ? 3 : 2;
+    pony.mendAt -= s.grid.beat * (beats + pity * 0.25);
+  }
   glaze(s);
   igniteRage(s);
   s.tally.combo += 1;

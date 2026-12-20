@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 74,
+    "rules": 75,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,23 +70,37 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 74,
-      "from": 73,
-      "reason": "Charge two hearts for full-health blows from level 31 until overtime. Share late Ghost and Flush recovery and leave the far side of a directional AUTO open after launch.",
-      "summary": {
-        "coins": [11849, 11767],
-        "end": [17478, 17625],
-        "levelSeconds": [
-          [29.191666666666666, 33.275, 30.508333333333333, 31.675],
-          [29.858333333333334, 33.2, 30.508333333333333, 32.30833333333333]
-        ],
-        "score": [12416530, 12561200]
-      },
+      "rules": 75,
+      "from": 74,
+      "reason": "During levels 4 to 12, earn a quarter beat of extra recovery per retry tier on a connected kick. Enter a lost level with empty meters and keep the first two tries unchanged.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 73,
+        "baselineRules": 74,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 10,
+            "mean": 0.97,
+            "lo": 0.9,
+            "hi": 0.965
+          },
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.97,
+            "lo": 0.89,
+            "hi": 0.96
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.97,
+            "lo": 0.885,
+            "hi": 0.955
+          }
+        ]
       }
     }
   },

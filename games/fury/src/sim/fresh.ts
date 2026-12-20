@@ -1,6 +1,7 @@
 import { gadgetsFor } from './gear/gadgets';
 import { hireCrew, withCrew } from './gear/crew';
 import { modsFor } from './gear/perks';
+import type { CommandRest } from './types/footwork';
 import type { PerkId } from './types/perk-ids';
 import {
   overtime,
@@ -79,6 +80,13 @@ function rageBank(rage = 0) {
   return rage > 0 ? { rage } : {};
 }
 
+// Live combat decrements these records in place. Never lend it the entry receipt.
+function commandBank(resting?: CommandRest[]) {
+  return resting?.length
+    ? { resting: resting.map((move) => ({ ...move })) }
+    : {};
+}
+
 // Head Start already guarantees the floor, including when selected on this trip.
 function autoBank(s: FuryState) {
   const { armed, meter, weapon, copy } = s.meter;
@@ -101,6 +109,7 @@ export function checkpointOf(
     tries: 0,
     ...rageBank(s.meter.rage),
     ...autoBank(s),
+    ...commandBank(s.meter.resting),
     perks,
     tally,
   };
@@ -149,6 +158,7 @@ function openingPower(
   return {
     meter: loaded ? 1 : charge,
     rage: from?.rage ?? 0,
+    ...commandBank(from?.resting),
     until: 0,
     armed: loaded !== undefined,
     weapon: loaded?.weapon ?? pickSuper(stop, 0),
@@ -214,6 +224,7 @@ export function blankFury(options: FuryOptions): FuryState {
       stop,
       tries,
       ...rageBank(from?.rage),
+      ...commandBank(from?.resting),
       ...(from?.auto ? { auto: from.auto } : {}),
       perks: [...perks],
       tally: { ...tally },

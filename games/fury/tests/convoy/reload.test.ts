@@ -133,7 +133,7 @@ void test('a nine-hit v10 copter and a full time-locked v11 quake keep their fil
     assert.equal(specialReady(s), fill === 20);
     assert.equal(nextSpecial(s), id);
     const current = encodeSave(FURY_SAVE, copy.value);
-    assert.equal(JSON.parse(current).version, 14);
+    assert.equal(JSON.parse(current).version, 15);
     assert.equal(current.includes('cooldownTicks'), false);
     assert.deepEqual(decodeSave(FURY_SAVE, () => current).value, copy.value);
   }

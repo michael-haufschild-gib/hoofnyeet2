@@ -1,3 +1,5 @@
+import { STEP } from '../tuning';
+
 /** Stable family identifiers for the printed command catalogue. */
 export const FOOT_STARTS = [
   'LLRR',
@@ -37,6 +39,18 @@ export interface FootPress {
 
 /** Stable move identity independent of execution side and menu order. */
 export type FootCode = `${Setup}.${Ending}`;
+
+/** Fixed combat ticks before the same command can perform again. */
+export const COMMAND_REST_TICKS = Math.round(14 / STEP);
+
+/** Prior performances retained in order, including repeats. */
+export const RECENT_COMMANDS = 49;
+
+/** Remaining active combat ticks for one move, shared by both chord orders. */
+export interface CommandRest {
+  code: FootCode;
+  ticks: number;
+}
 
 /** A recognized command follows the attack through the last tick of cover. */
 export interface FootMark {

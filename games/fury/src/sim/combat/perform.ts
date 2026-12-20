@@ -8,12 +8,8 @@ import type { SpecialAttack } from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
 import { wound } from './blast';
 import { redeemSpecial } from './charge';
-import { STEP } from '../tuning';
 import { kickable } from './kick';
 import { bystander } from './slay';
-
-/** Fixed combat ticks before the same command can perform again. */
-export const COMMAND_REST_TICKS = Math.round(14 / STEP);
 
 /** The shortest show is longer than its guard, so only one entry can expire per tick. */
 export function restCommands(s: FuryState) {

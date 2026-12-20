@@ -1,3 +1,4 @@
+import { readCommandRests } from './commands';
 import { readDemolitionTimes, type DemolitionTime } from './demolition';
 import type { SaveSchema } from '../../../../packages/core/src/index';
 import {
@@ -127,6 +128,7 @@ function runOf(source: object): Checkpoint | null {
     stop,
     tries: savedCount(value, 'tries', 0),
     ...bankedRage(value, stop, totals),
+    ...readCommandRests(value),
     ...(totals.bosses > 0 ? bankedAuto(value, stop, perks) : {}),
     perks,
     tally: totals,
@@ -301,10 +303,20 @@ function fromVersionThirteen(raw: unknown) {
   return save;
 }
 
+/** Earlier checkpoints did not record POWER recovery or the order of performances. */
+function fromVersionFourteen(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) {
+    delete save.run.resting;
+    delete save.run.tally.recent;
+  }
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 14,
+  version: 15,
   fresh: defaultFurySave,
   parse(raw) {
     const save = decode(raw);
@@ -325,6 +337,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     11: fromVersionEleven,
     12: fromVersionTwelve,
     13: fromVersionThirteen,
+    14: fromVersionFourteen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

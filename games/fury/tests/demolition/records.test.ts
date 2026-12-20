@@ -35,7 +35,7 @@ void test('a version twelve crossing retains the complete checkpoint, score and 
     resume,
   );
   const next = encodeSave(FURY_SAVE, saved.value);
-  assert.equal(JSON.parse(next).version, 14);
+  assert.equal(JSON.parse(next).version, 15);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, saved.value);
   const prior = JSON.stringify({
     version: 12,

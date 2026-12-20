@@ -1,3 +1,4 @@
+import { readRecentCommands } from './commands';
 import type { Tally } from '../sim/types/career';
 import { unspentKicks } from '../sim/types/career';
 import {
@@ -82,6 +83,8 @@ function readCredit(tally: Tally, source: object) {
 /** Recover the live bank only after validating every receipt it depends on. */
 export function readFuryTally(tally: object, stop: number) {
   const totals = tallyOf(tally);
+  const recent = readRecentCommands(tally);
+  if (recent) totals.recent = recent;
   readCredit(totals, tally);
   readOrbitals(totals, tally, stop);
   restorePrintedSpecial(totals, tally, stop);

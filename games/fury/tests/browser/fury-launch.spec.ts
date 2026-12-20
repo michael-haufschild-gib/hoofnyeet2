@@ -30,7 +30,7 @@ test('a missing first-wave picture keeps the old checkpoint through a new run, a
   await expect(fresh).toBeVisible();
   const before = await storedFury(page);
   expect(JSON.parse(before ?? '{}')).toMatchObject({
-    version: 14,
+    version: 15,
     data: { run: FIFTH_LEVEL },
   });
 

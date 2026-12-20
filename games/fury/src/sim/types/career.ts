@@ -1,9 +1,12 @@
 import type { SuperId } from './auto';
+import type { CommandRest, FootCode } from './footwork';
 import type { PerkId } from './perk-ids';
 import { ORBITAL_STOP, type SpecialId } from './special';
 
 /** Run totals shown on the results card. */
 export interface Tally {
+  /** Oldest first. Replace as a unit so a loss leaves the entry history intact. */
+  recent?: FootCode[];
   score: number;
   combo: number;
   bestCombo: number;
@@ -48,6 +51,8 @@ export interface Checkpoint {
   tries: number;
   /** Earned fraction of the next Rampage at the start of the level. */
   rage?: number;
+  /** Active combat ticks still owed on arrival. A failed attempt cannot spend them. */
+  resting?: CommandRest[];
   /** A partial AUTO charge or the loaded weapon, including its last free reload. */
   auto?: number | { readonly weapon: SuperId; readonly copy: boolean };
   perks: PerkId[];

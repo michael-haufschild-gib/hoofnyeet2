@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 76,
+    "rules": 77,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 76,
-      "from": 75,
-      "reason": "Let a successful POWER move earn one extra second of harmless guard after level 30. Two distinct acts earn two seconds. Regular SPECIAL, unredeemed acts and counterattacks keep their original windows.",
+      "rules": 77,
+      "from": 76,
+      "reason": "Bank the remaining combat ticks for each recent POWER command on entry. Continue and Again must honor the same opening cooldowns as a live crossing, with the failed attempt rolled back.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 75,
+        "baselineRules": 76,
         "rows": 72,
         "outside": []
       }

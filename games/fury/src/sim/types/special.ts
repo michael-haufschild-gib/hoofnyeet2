@@ -1,4 +1,4 @@
-import type { FootCode, FootMark } from './footwork';
+import type { CommandRest, FootCode, FootMark } from './footwork';
 
 /** Connected kicks needed to bank one two-lane attack. */
 export const SPECIAL_COST = 20;
@@ -87,7 +87,7 @@ export type SoloPress = { untilTick: number } & (
 /** Active sweep, trailing protection and its single outstanding charge. */
 export interface SpecialBank {
   /** In launch order. Each command has one recovery shared by either chord order. */
-  resting?: { code: FootCode; ticks: number }[];
+  resting?: CommandRest[];
   /** Only this stop's six highest-paying performances contribute to the bonus. */
   scored?: FootCode[];
   special?: SpecialAttack;

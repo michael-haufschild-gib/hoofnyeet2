@@ -4,7 +4,7 @@ import { furySim } from '../../src/sim/def';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { commandShow } from '../../src/sim/types/command';
 import type { FootCode, FootPad } from '../../src/sim/types/footwork';
-import { COMMAND_REST_TICKS } from '../../src/sim/combat/perform';
+import { COMMAND_REST_TICKS } from '../../src/sim/types/footwork';
 import { GUARD_TICKS } from '../../src/sim/combat/special';
 import { modsFor } from '../../src/sim/gear/perks';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';

@@ -6,9 +6,9 @@ import {
   type SpecialId,
 } from '../types/special';
 import type { Enemy, FuryState } from '../types/types';
-import type { FootMark } from '../types/footwork';
+import { COMMAND_REST_TICKS, type FootMark } from '../types/footwork';
 import { commandShow } from '../types/command';
-import { COMMAND_REST_TICKS, performCommand, restCommands } from './perform';
+import { performCommand, restCommands } from './perform';
 import { wound } from './blast';
 import {
   nextSpecial,

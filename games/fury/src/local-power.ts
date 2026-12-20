@@ -13,7 +13,7 @@ import type {
 import type { FurySave } from './save/save';
 import { FURY_CHORDS } from './input';
 import { oppositionLeft } from './sim/combat/charge';
-import { COMMAND_REST_TICKS } from './sim/combat/perform';
+import { COMMAND_REST_TICKS } from './sim/types/footwork';
 import { STEP } from './sim/tuning';
 import { commandShow } from './sim/types/command';
 import { furySim, type FuryAction } from './sim/def';

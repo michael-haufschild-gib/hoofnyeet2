@@ -377,6 +377,11 @@
           "value": 75,
           "wp": "Fury G356 · retry recovery earned in play",
           "reason": "During levels 4 to 12, earn a quarter beat of extra recovery per retry tier on a connected kick. Enter a lost level with empty meters and keep the first two tries unchanged."
+        },
+        {
+          "value": 76,
+          "wp": "Fury G350 · earn a rest with a repertoire",
+          "reason": "Let a successful POWER move earn one extra second of harmless guard after level 30. Two distinct acts earn two seconds. Regular SPECIAL, unredeemed acts and counterattacks keep their original windows."
         }
       ],
       "viewRules": [

@@ -98,6 +98,13 @@ export class Applier<Sound extends string = string> {
     return this.add(plan, 'event');
   }
 
+  /** Only the event that owns this plan may release it, even if a later run reused its key. */
+  release(plan: VoicePlan<Sound>, silent: boolean) {
+    const voice = this.voices.get(plan.key);
+    if (voice?.plan !== plan || voice.origin !== 'event') return;
+    if (voice.life === 'live') this.drop(plan.key, voice, silent);
+  }
+
   /**
    * Plays this tick's ahead cues, once per key, and stops before it starts
    * every ahead voice whose key is no longer among them (the attacker was
@@ -321,7 +328,8 @@ export class Applier<Sound extends string = string> {
     const max = plan.max;
     if (max !== undefined) {
       const same = this.oldest((voice) => voice.plan.cue === plan.cue);
-      if (same !== null && same.count >= max) this.steal(same.voice);
+      if (same !== null && same.count >= max)
+        this.drop(same.voice.plan.key, same.voice);
     }
     const free = this.caps[plan.bus] - this.count(plan.bus);
     if (free <= 0 && !this.stealBelow(plan.bus, plan.priority)) return null;
@@ -337,7 +345,7 @@ export class Applier<Sound extends string = string> {
         (voice) => voice.plan.bus === bus && voice.plan.priority === rank,
       );
       if (lower !== null) {
-        this.steal(lower.voice);
+        this.drop(lower.voice.plan.key, lower.voice);
         return true;
       }
     }
@@ -356,13 +364,6 @@ export class Applier<Sound extends string = string> {
       if (found === null || voice.startS < found.startS) found = voice;
     }
     return found === null ? null : { voice: found, count };
-  }
-
-  /** Ends a voice to make room: one not started never sounds, one sounding fades over 5 ms. */
-  private steal(voice: Voice): void {
-    const now = this.context.currentTime;
-    if (voice.startS > now) this.drop(voice.plan.key, voice);
-    else this.fade(voice, STEAL_FADE_S);
   }
 
   /** A crowded stop can span render quanta. Give each release its own full interval. */
@@ -391,11 +392,11 @@ export class Applier<Sound extends string = string> {
     if (this.track === voice) this.track = null;
   }
 
-  /** Stops a voice that has not started, disconnects it and forgets its key, taking back its duck alone. */
-  private drop(key: string, voice: Voice): void {
+  /** Fade a live voice. Discard a pending or already silent voice and take back its duck alone. */
+  private drop(key: string, voice: Voice, silent = false): void {
     // A render quantum may have passed since the caller selected this voice.
     const now = this.context.currentTime;
-    if (voice.startS <= now) {
+    if (!silent && voice.startS <= now) {
       this.fade(voice, STEAL_FADE_S);
       if (this.track === voice) this.track = null;
       return;

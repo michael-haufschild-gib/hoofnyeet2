@@ -98,6 +98,26 @@ export class AudioEngine<
     return applier === null ? 'silent' : applier.play(plan);
   }
 
+  /**
+   * Schedule a group of event cues on the ordinary buses. Release affects only
+   * accepted plans from this call, even if the same inputs run again after stop.
+   */
+  playGroup(plans: readonly VoicePlan<Sound>[]): () => void {
+    const applier = this.live();
+    const owned: VoicePlan<Sound>[] = [];
+    if (applier)
+      for (const item of plans) {
+        const plan = { ...item };
+        const result = applier.play(plan);
+        if (result === 'started' || result === 'scheduled') owned.push(plan);
+      }
+    return () => {
+      const silent = this.stopMode() === 'silent';
+      for (const plan of owned) applier?.release(plan, silent);
+      owned.length = 0;
+    };
+  }
+
   /** Plays this tick's ahead cues, once per key, and stops those that vanished before they start (Applier.ahead). */
   ahead(plans: readonly VoicePlan<Sound>[]): void {
     this.live()?.ahead(plans);
@@ -122,14 +142,15 @@ export class AudioEngine<
 
   /** Stops every voice and the track (Again, quitting) and forgets every key. */
   stop(): void {
-    const applier = this.playback?.applier;
-    if (this.device.state !== 'suspended') applier?.stop();
-    else if (
-      this.device.context?.state === 'suspended' ||
+    this.playback?.applier.stop(this.stopMode());
+  }
+
+  private stopMode() {
+    if (this.device.state !== 'suspended') return 'change';
+    return this.device.context?.state === 'suspended' ||
       this.playback?.mixer.drained
-    )
-      applier?.stop('silent');
-    else applier?.stop('pause');
+      ? 'silent'
+      : 'pause';
   }
 
   /** Mutes a bus or brings it back without interrupting the music duck. */

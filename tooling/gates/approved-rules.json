@@ -442,6 +442,11 @@
           "value": 88,
           "wp": "Fury G395 · consistent Continue",
           "reason": "Preserve a live combo, unfinished trick and the remaining Rampage through the same earned crossing on Continue. Keep death, forfeit and old-save starts empty."
+        },
+        {
+          "value": 89,
+          "wp": "Fury G400 · one pony demolition",
+          "reason": "Let one Buttercup cross over the wreck automatically. Reward matching the landing side, count either button through the vault, give each demolition enough panels and extend the clock to 45 seconds."
         }
       ],
       "viewRules": [

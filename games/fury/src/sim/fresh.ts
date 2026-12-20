@@ -10,6 +10,7 @@ import {
 } from './content/realms';
 import { mutatorsAt } from './gear/mutators';
 import { pickSuper } from './combat/supers';
+import { retryCheckpoint, unspentKicks } from './types/career';
 import { ORBITAL_STOP } from './types/special';
 import { HEARTS, STEP } from './tuning';
 import type { Checkpoint, FuryState, Power, Tally } from './types/types';
@@ -68,9 +69,15 @@ export function sturdiness(perks: readonly PerkId[], late = false) {
 /** Keep even a partly earned move. The first fresh charge at the twentieth stop is the laser. */
 export function bookOrbital(tally: Tally, stop: number) {
   if (stop < ORBITAL_STOP || tally.orbitalAt !== undefined) return;
-  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
+  const held = unspentKicks(tally) > 0;
   if (!held) delete tally.drawnSpecial;
   tally.orbitalAt = (tally.lastSpecial?.uses ?? 0) + (held ? 1 : 0);
+}
+
+function entryTally(stop: number, previous?: Tally) {
+  const tally = previous ? { ...previous, combo: 0 } : zeroTally();
+  bookOrbital(tally, stop);
+  return tally;
 }
 
 // Omit an empty meter so checkpoints without a bank still compare equal across tabs.
@@ -93,8 +100,7 @@ export function checkpointOf(
   const stop = leg === 'next' ? s.stop + 1 : s.stop;
   const perks = [...s.perks];
   if (leg === 'next') hireCrew(perks, stop);
-  const tally = { ...s.tally, combo: 0 };
-  bookOrbital(tally, stop);
+  const tally = entryTally(stop, s.tally);
   return {
     seed: s.seed,
     stop,
@@ -162,11 +168,10 @@ function openingPower(
 
 /** A run standing at the top of a level, before any music has been cued. */
 export function blankFury(options: FuryOptions): FuryState {
-  const from = options.resume;
+  const from = options.resume ? retryCheckpoint(options.resume) : null;
   const stop = from?.stop ?? 0;
   const perks = withCrew(from?.perks ?? options.perks ?? [], stop);
-  const tally = from ? { ...from.tally, combo: 0 } : zeroTally();
-  bookOrbital(tally, stop);
+  const tally = entryTally(stop, from?.tally);
   const mods = modsFor(perks);
   const tries = from?.tries ?? 0;
   const route = options.route ?? standardRoute();

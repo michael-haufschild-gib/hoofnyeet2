@@ -1,6 +1,6 @@
 import type { SuperId } from './auto';
 import type { PerkId } from './perk-ids';
-import type { SpecialId } from './special';
+import { ORBITAL_STOP, type SpecialId } from './special';
 
 /** Run totals shown on the results card. */
 export interface Tally {
@@ -12,6 +12,8 @@ export interface Tally {
   hits: number;
   /** One-time credit for teeth earned before the twenty-kick price. */
   carriedKicks?: number;
+  /** Last real kick in a bank lost on death, until the next paid SPECIAL. */
+  forfeitedAt?: number;
   /** Replaced on contact so every checkpoint keeps its own charge. */
   lastSpecial?: { readonly atHit: number; readonly uses: number };
   /** Selected on payment, using the move that just hit as the one to exclude. */
@@ -50,4 +52,31 @@ export interface Checkpoint {
   auto?: number | { readonly weapon: SuperId; readonly copy: boolean };
   perks: PerkId[];
   tally: Tally;
+}
+
+/** Earned since the last payment or loss, without counting a migration credit. */
+export function unspentKicks(tally: Tally) {
+  return tally.hits - (tally.forfeitedAt ?? tally.lastSpecial?.atHit ?? 0);
+}
+
+/** Keep the entry receipt intact until the save conflict check has seen it. */
+export function retryCheckpoint(entry: Checkpoint): Checkpoint {
+  if (!entry.tries || !entry.tally.deaths) return entry;
+  const tally = { ...entry.tally };
+  const next = { ...entry, tally };
+  delete next.rage;
+  delete tally.carriedKicks;
+  const uses = tally.lastSpecial?.uses ?? 0;
+  if (unspentKicks(tally) > 0) tally.forfeitedAt = tally.hits;
+  // The pre-tour broadcast was available only for as long as its old credit lasted.
+  if (entry.stop < ORBITAL_STOP && tally.orbitalAt !== undefined) {
+    delete tally.orbitalAt;
+    delete tally.drawnSpecial;
+  }
+  // A carried bank can no longer stand in front of the first level-20 laser.
+  if (entry.stop >= ORBITAL_STOP && tally.orbitalAt === uses + 1) {
+    tally.orbitalAt = uses;
+    delete tally.drawnSpecial;
+  }
+  return next;
 }

@@ -12,7 +12,7 @@ const raw = readFileSync(
   'utf8',
 );
 
-void test('a v3 level 20 save keeps its full Assquake and 99 receipts through a rewrite and Again', () => {
+void test('a rewritten v3 level 20 bank keeps Assquake until a death, then earns the first laser with the same 99 receipts', () => {
   const loaded = decodeSave(FURY_SAVE, () => raw);
   assert.equal(loaded.from, 'migrated');
   const saved = encodeSave(FURY_SAVE, loaded.value);
@@ -32,15 +32,25 @@ void test('a v3 level 20 save keeps its full Assquake and 99 receipts through a 
   );
   assert.equal(again.state.checkpoint.tries, 1);
   const retry = createFury({ seed: 1014, resume: again.state.checkpoint });
-  for (const s of [first, retry]) {
-    assert.deepEqual(s.tally.lastSpecial, { uses: 99, atHit: 574 });
-    assert.equal(specialCharge(s), 20);
-    assert.equal(nextSpecial(s), 'quake');
-    assert.equal(nextSpecial(s, 1), 'orbital');
-    assert.notEqual(nextSpecial(s, 2), 'orbital');
-    for (let i = 2; i < 100; i++)
-      assert.equal(nextSpecial(s, i), nextSpecial(first, i));
-  }
+  assert.deepEqual(first.tally.lastSpecial, { uses: 99, atHit: 574 });
+  assert.equal(specialCharge(first), 20);
+  assert.equal(nextSpecial(first), 'quake');
+  assert.equal(nextSpecial(first, 1), 'orbital');
+  assert.notEqual(nextSpecial(first, 2), 'orbital');
+  assert.deepEqual(retry.tally.lastSpecial, first.tally.lastSpecial);
+  assert.equal(specialCharge(retry), 0);
+  assert.equal(nextSpecial(retry), 'orbital');
+  assert.notEqual(nextSpecial(retry, 1), 'orbital');
+  const banked = encodeSave(FURY_SAVE, {
+    ...current.value,
+    run: retry.checkpoint,
+  });
+  const reloaded = createFury({
+    seed: 1014,
+    resume: decodeSave(FURY_SAVE, () => banked).value.run,
+  });
+  for (let i = 0; i < 100; i++)
+    assert.equal(nextSpecial(retry, i), nextSpecial(reloaded, i));
 });
 
 void test('v3 saves keep full and partial banks at every slot of ten nine-move rotations', () => {

@@ -5,6 +5,7 @@ import { bankFuryProgress, type FurySave } from './save/save';
 import { demolitionResult } from './sim/demolition';
 import { bookOrbital, checkpointOf } from './sim/fresh';
 import { withCrew } from './sim/gear/crew';
+import { retryCheckpoint } from './sim/types/career';
 import { RULES } from './sim/tuning';
 import type { Demolition } from './sim/types/demolition';
 import type { Checkpoint, FuryEvent, FuryState } from './sim/types/types';
@@ -99,7 +100,9 @@ export function bankFuryRun(
   const runs = save.runs + (died ? 1 : 0);
   const feats = [...new Set([...save.feats, ...state.feats])];
   if (daily) return { ...banked, runs, feats };
-  const run = died ? state.checkpoint : checkpointOf(state, 'next');
+  const run = died
+    ? retryCheckpoint(state.checkpoint)
+    : checkpointOf(state, 'next');
   return { ...banked, runs, feats, run };
 }
 

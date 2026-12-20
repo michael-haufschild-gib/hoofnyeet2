@@ -52,11 +52,11 @@ void test('version one checkpoints keep their winnings and start with earned kic
   assert.equal(bare.from, 'legacy');
   assert.deepEqual(bare.value, decoded.value);
   const current = encodeSave(FURY_SAVE, decoded.value);
-  assert.equal(JSON.parse(current).version, 13);
+  assert.equal(JSON.parse(current).version, 14);
   assert.equal(decodeSave(FURY_SAVE, () => current).from, 'current');
 });
 
-void test('a special carried into another level survives save, reload and Again with the same move and charge', () => {
+void test('a carried special keeps the move through save and death but loses its charge only on death', () => {
   const { state } = recordFury({ seed: 777 }, specialBot, (s) => s.stop === 2);
   const start = state.checkpoint;
   assert.ok((start.tally.lastSpecial?.uses ?? 0) > 0);
@@ -78,7 +78,8 @@ void test('a special carried into another level survives save, reload and Again 
   );
   assert.equal(again.state.checkpoint.tries, 1);
   const retry = createFury({ seed: 777, resume: again.state.checkpoint });
-  assert.equal(specialCharge(retry), expected);
+  assert.equal(specialCharge(retry), 0);
+  assert.equal(retry.tally.forfeitedAt, 25);
   assert.deepEqual(retry.tally.lastSpecial, start.tally.lastSpecial);
   assert.equal(nextSpecial(retry), move);
 });

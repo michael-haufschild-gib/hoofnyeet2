@@ -1,0 +1,54 @@
+{
+  "version": 13,
+  "data": {
+    "best": 230270,
+    "bestCombo": 51,
+    "bestWorlds": 4,
+    "coins": 260,
+    "runs": 0,
+    "kills": 125,
+    "tutorialDone": true,
+    "music": true,
+    "effects": true,
+    "daily": null,
+    "run": {
+      "seed": 2641,
+      "stop": 4,
+      "tries": 0,
+      "rage": 0.9643999999999993,
+      "perks": ["pinball", "eyes", "flush", "cupid"],
+      "tally": {
+        "score": 230270,
+        "combo": 0,
+        "bestCombo": 51,
+        "kills": 125,
+        "perfects": 65,
+        "hits": 65,
+        "whiffs": 1,
+        "coins": 260,
+        "bosses": 4,
+        "spared": 0,
+        "monstered": 0,
+        "deaths": 0,
+        "hurts": 0,
+        "tricks": 16,
+        "style": 12
+      }
+    },
+    "feats": [
+      "stamp:farm",
+      "grade:farm:S",
+      "paste",
+      "flawless",
+      "stamp:candy",
+      "grade:candy:S",
+      "stamp:carnival",
+      "grade:carnival:S",
+      "hattrick",
+      "stamp:office",
+      "grade:office:S",
+      "fifty",
+      "taxed"
+    ]
+  }
+}

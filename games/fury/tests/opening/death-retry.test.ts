@@ -10,7 +10,7 @@ import { type FuryAction, furySim, summarizeFury } from '../../src/sim/def';
 import type { FuryOptions } from '../../src/sim/fresh';
 import { createFury, stepFury, tapFury } from '../../src/sim/sim';
 import { playButtons, checkBankedTap } from '../combat/entrants';
-import { specialReady } from '../../src/sim/combat/charge';
+import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import type { PerkId } from '../../src/sim/types/perk-ids';
 import type { FuryEvent } from '../../src/sim/types/types';
 import { perfectBot, standStill } from '../support/fury-bot';
@@ -54,7 +54,13 @@ for (const [stop, reveal] of [
     const out: FuryEvent[] = [];
     const s = furySim.create({ ...lost, retry: 'death' }, out);
     const ordinary = createFury(lost);
-    assert.deepEqual(s.checkpoint, lost.resume);
+    assert.deepEqual(s.checkpoint, {
+      ...lost.resume,
+      tally: { ...lost.resume.tally, forfeitedAt: 20 },
+    });
+    assert.equal(lost.resume.tally.forfeitedAt, undefined);
+    assert.equal(specialCharge(ordinary), 0);
+    assert.equal(specialCharge(s), 0);
     assert.equal(s.goTick, reveal + 360);
     assert.equal(s.grid.zero, ordinary.grid.zero + 3);
     const held = structuredClone([s.tally, s.pony, s.meter, s.gadgets]);
@@ -171,6 +177,9 @@ void test('a physical SPECIAL held across GO and then released leaves the bank f
   ] as const) {
     const lost = death(stop);
     const s = furySim.create({ ...lost, retry: 'death' }, []);
+    assert.equal(specialCharge(s), 0);
+    // A loaded pad makes a leaked release observable even with the new empty restart.
+    s.tally.hits += 20;
     while (s.step < go - 2) playButtons(s);
     tapFury(s, -1);
     tapFury(s, 'P');
@@ -199,6 +208,8 @@ void test('straddling GO with either order of SPECIAL and POWER cannot release a
   for (const first of ['sDown', 'P'] as const) {
     const lost = death(4);
     const s = furySim.create({ ...lost, retry: 'death' }, []);
+    assert.equal(specialCharge(s), 0);
+    s.tally.hits += 20;
     while (s.step < 425) playButtons(s);
     playButtons(s, first);
     assert.equal(s.step, 426);

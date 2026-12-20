@@ -1,3 +1,4 @@
+import { specialCharge } from '../../../src/sim/combat/charge';
 import { expect, test } from '@playwright/test';
 import {
   continueFifth,
@@ -22,7 +23,12 @@ test('a death retry ignores keyboard and thumb presses through a phone turn and 
   await runPlaying(page);
   await seekTick(page, 2);
   const retry = await furyState(page);
-  expect(retry.checkpoint).toEqual(dead.checkpoint);
+  expect(retry.checkpoint).toEqual({
+    ...dead.checkpoint,
+    tally: { ...dead.checkpoint.tally, forfeitedAt: 6 },
+  });
+  expect(retry.meter.rage).toBe(0);
+  expect(specialCharge(retry)).toBe(0);
   expect(retry.goTick).toBe(426);
   await expect
     .poll(() => layoutOf(page))

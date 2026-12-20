@@ -2,21 +2,36 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 72,
+    "rules": 73,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 72,
-      "from": 71,
-      "reason": "Wedding Crasher pays ten points of Rage on the third Perfect of the level. A knockout bank waits for the first landed kick instead of starting Rampage on its own.",
+      "rules": 73,
+      "from": 72,
+      "reason": "Forfeit Rage and unspent SPECIAL on a real loss, preserving the earned draw, loaded AUTO, equipment, prior receipts and level across Again or returning from the title.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 71,
+        "baselineRules": 72,
         "rows": 72,
-        "outside": []
+        "outside": [
+          {
+            "skill": "masher",
+            "level": 11,
+            "mean": 0.925,
+            "lo": 0.935,
+            "hi": 0.985
+          },
+          {
+            "skill": "masher",
+            "level": 12,
+            "mean": 0.92,
+            "lo": 0.93,
+            "hi": 0.985
+          }
+        ]
       }
     }
   },

@@ -13,6 +13,7 @@ import { survivingBosses } from './blast';
 import { isSprung } from '../content/venues';
 import { CIRCUIT } from '../content/worlds';
 import { commandShow } from '../types/command';
+import { unspentKicks } from '../types/career';
 import type { FootCode } from '../types/footwork';
 
 function freshKicks(s: FuryState) {
@@ -20,9 +21,7 @@ function freshKicks(s: FuryState) {
   const reserved = special?.footwork ? guard : (special ?? guard);
   const tally = s.tally;
   if (reserved && !reserved.footwork) return tally.hits - reserved.atHit;
-  return (
-    tally.hits - (tally.lastSpecial?.atHit ?? 0) + (tally.carriedKicks ?? 0)
-  );
+  return unspentKicks(tally) + (tally.carriedKicks ?? 0);
 }
 
 /** The last second of cover can still spend the original charge. New kicks count separately. */
@@ -142,6 +141,7 @@ function spendBank(s: FuryState, atHit: number) {
     delete s.tally.orbitalAt;
   }
   delete s.tally.carriedKicks;
+  delete s.tally.forfeitedAt;
   s.tally.lastSpecial = { atHit, uses: (last?.uses ?? 0) + 1 };
   return true;
 }

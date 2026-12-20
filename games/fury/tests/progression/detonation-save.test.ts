@@ -11,7 +11,7 @@ const v2 = readFileSync(
   'utf8',
 );
 
-void test('a version two checkpoint keeps all old progress and special receipts but no nuclear cooldown', () => {
+void test('a version two death keeps winnings and receipts, with no nuclear cooldown or unspent credit', () => {
   const original: { data: FurySave } = JSON.parse(v2);
   const restored = decodeSave(FURY_SAVE, () => v2);
   assert.equal(restored.from, 'migrated');
@@ -21,15 +21,22 @@ void test('a version two checkpoint keeps all old progress and special receipts 
     ...original.data,
     run: {
       ...run,
-      tally: { ...run.tally, carriedKicks: 9, drawnSpecial: 'dung' },
+      tally: { ...run.tally, forfeitedAt: 173, drawnSpecial: 'dung' },
     },
   });
   const s = createFury({ seed: 11, resume: restored.value.run });
   assert.equal(s.stop, 8);
-  assert.equal(specialCharge(s), 12);
+  assert.equal(specialCharge(s), 0);
+  const arrived = JSON.stringify({
+    version: 2,
+    data: { ...original.data, run: { ...run, tries: 0 } },
+  });
+  const resume = decodeSave(FURY_SAVE, () => arrived).value.run;
+  assert.equal(resume?.tally.carriedKicks, 9);
+  assert.equal(specialCharge(createFury({ seed: 11, resume })), 12);
   assert.equal(nextSpecial(s), 'dung');
   assert.equal(s.tally.lastDetonationStop, undefined);
-  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 13);
+  assert.equal(JSON.parse(encodeSave(FURY_SAVE, restored.value)).version, 14);
 });
 
 void test('a valid nuclear receipt survives saving and Again but cannot be smuggled through an older schema', () => {

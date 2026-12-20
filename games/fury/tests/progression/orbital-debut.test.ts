@@ -163,3 +163,45 @@ void test('an early v4 laser already on the pad plays once, then waits until lev
     assert.notEqual(nextSpecial(next, 1), 'orbital');
   }
 });
+
+void test('an early v4 laser lost on death cannot reappear from a pre-twentieth-level save or block its real debut', () => {
+  const data = {
+    run: {
+      seed: 11,
+      stop: 18,
+      tally: { hits: 545, lastSpecial: { uses: 108, atHit: 540 } },
+    },
+  };
+  const entry = decodeSave(FURY_SAVE, () =>
+    JSON.stringify({ version: 4, data }),
+  ).value.run;
+  if (!entry) assert.fail('Missing legacy laser');
+  const lost = { ...entry, tries: 1, tally: { ...entry.tally, deaths: 1 } };
+  const retry = createFury({ seed: 11, resume: lost, retry: 'death' });
+  assert.equal(specialCharge(retry), 0);
+  assert.equal(retry.tally.orbitalAt, undefined);
+  assert.notEqual(nextSpecial(retry), 'orbital');
+  const crossing = createFury({
+    seed: 11,
+    resume: checkpointOf(retry, 'next'),
+  });
+  assert.equal(crossing.tally.orbitalAt, 108);
+  assert.equal(nextSpecial(crossing), 'orbital');
+});
+
+void test('a saved loss with the prior bank resolves identically to Again before the conflict check', () => {
+  const opening = arrive(19, 3, 7);
+  const run = {
+    ...opening.checkpoint,
+    tries: 1,
+    rage: 0.6,
+    tally: { ...opening.tally, deaths: 1 },
+  };
+  const encoded = encodeSave(FURY_SAVE, { ...defaultFurySave(), run });
+  const saved = decodeSave(FURY_SAVE, () => encoded).value.run;
+  const retry = createFury({ seed: run.seed, resume: run, retry: 'death' });
+  assert.equal(holdsFuryCheckpoint(saved, retry.checkpoint), true);
+  assert.equal(saved?.rage, undefined);
+  assert.equal(saved?.tally.forfeitedAt, 67);
+  assert.equal(specialCharge(retry), 0);
+});

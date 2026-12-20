@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import {
+  nextSpecial,
+  redeemSpecial,
+  specialCharge,
+} from '../../src/sim/combat/charge';
+import { checkpointOf } from '../../src/sim/fresh';
 import { decodeSave, encodeSave } from '../../../../packages/core/src/index';
 import { openStore } from '../../../../packages/platform/src/index';
 import { FakeKv, FakeLifecycle } from '../../../../packages/testkit/src/index';
@@ -197,4 +204,148 @@ void test('after a refused first death, a real checkpoint change wins over the i
   kv.external(FURY_SAVE.key, encodeSave(FURY_SAVE, won));
   assert.deepEqual(store.read(), won);
   store.close();
+});
+
+function fifthV13() {
+  const file = readFileSync(
+    new URL('../fixtures/fury-save-v13.json', import.meta.url),
+    'utf8',
+  );
+  const restored = decodeSave(FURY_SAVE, () => file);
+  if (restored.from !== 'migrated' || !restored.value.run)
+    assert.fail('Missing version thirteen run');
+  assert.equal(restored.version, 13);
+  return { save: restored.value, entry: restored.value.run };
+}
+
+void test('a migrated fifth level keeps the original gold and Rage until a loss, including through pause and title', () => {
+  const { save, entry } = fifthV13();
+  const seed = entry.seed;
+  const s = createFury({ seed, resume: entry });
+  assert.equal(s.meter.rage, 0.9643999999999993);
+  assert.equal(specialCharge(s), 20);
+  assert.equal(s.tally.score, 230270);
+  const restarted = createFury({ seed, resume: s.checkpoint });
+  assert.deepEqual(restarted.checkpoint, entry);
+  assert.equal(specialCharge(restarted), 20);
+  standStill(s);
+  assert.equal(s.phase, 'dead');
+  const moved = { ...save, run: { ...entry, rage: 0.37 } };
+  assert.equal(bankFuryRun(moved, s, null, true), moved);
+  const loss = bankFuryRun(save, s, null, true);
+  const saved = decodeSave(FURY_SAVE, () => encodeSave(FURY_SAVE, loss));
+  assert.equal(saved.from, 'current');
+  assert.equal(saved.value.run?.rage, undefined);
+  assert.equal(saved.value.run?.tally.forfeitedAt, 65);
+  const again = createFury({ seed, resume: s.checkpoint, retry: 'death' });
+  const fromTitle = createFury({ seed, resume: saved.value.run });
+  assert.deepEqual(fromTitle.checkpoint, again.checkpoint);
+  assert.equal(specialCharge(fromTitle), 0);
+  assert.equal(fromTitle.meter.rage, 0);
+  assert.equal(fromTitle.tally.lastSpecial, undefined);
+  assert.equal(fromTitle.tally.score, 230270);
+  assert.equal(fromTitle.tally.hits, 65);
+  assert.deepEqual(fromTitle.perks, entry.perks);
+  assert.equal(again.goTick, 426);
+  assert.equal(fromTitle.goTick, undefined);
+  assert.equal(nextSpecial(again), nextSpecial(s));
+  standStill(again);
+  const second = bankFuryRun(loss, again, null, true);
+  assert.equal(second.run?.tries, 2);
+  assert.equal(second.run?.tally.forfeitedAt, 65);
+});
+
+void test('after a death the next twenty new connections survive travel and pay once without counting an old kick', () => {
+  const { entry } = fifthV13();
+  const seed = entry.seed;
+  const resume = {
+    ...entry,
+    tries: 1,
+    auto: { weapon: 'chipper' as const, copy: false },
+    tally: {
+      ...entry.tally,
+      deaths: 1,
+      carriedKicks: 6,
+      lastSpecial: { atHit: 59, uses: 4 },
+    },
+  };
+  const retried = createFury({ seed, resume, retry: 'death' });
+  assert.equal(specialCharge(retried), 0);
+  assert.equal(retried.tally.carriedKicks, undefined);
+  assert.deepEqual(retried.tally.lastSpecial, resume.tally.lastSpecial);
+  assert.equal(retried.meter.armed, true);
+  assert.equal(retried.meter.weapon, 'chipper');
+  retried.tally.hits += 13;
+  retried.meter.rage = 0.4;
+  const run = checkpointOf(retried, 'next');
+  const save = encodeSave(FURY_SAVE, { ...defaultFurySave(), run });
+  const carry = decodeSave(FURY_SAVE, () => save).value.run;
+  assert.deepEqual(carry, run);
+  const next = createFury({ seed, resume: carry });
+  assert.equal(next.meter.rage, 0.4);
+  assert.equal(specialCharge(next), 13);
+  next.tally.hits += 6;
+  assert.equal(specialCharge(next), 19);
+  next.tally.hits += 1;
+  assert.equal(specialCharge(next), 20);
+  assert.equal(redeemSpecial(next, next.tally.hits), true);
+  assert.equal(redeemSpecial(next, next.tally.hits), false);
+  assert.deepEqual(next.tally.lastSpecial, { uses: 5, atHit: 85 });
+  assert.equal(next.tally.forfeitedAt, undefined);
+  assert.equal(specialCharge(next), 0);
+  assert.equal(specialCharge(retried), 13);
+});
+
+void test('a failed crossing to the laser never wastes its debut on a forfeited bank', () => {
+  const { entry } = fifthV13();
+  for (const stop of [18, 19]) {
+    const seed = entry.seed;
+    const resumed = createFury({ seed, resume: { ...entry, stop } });
+    assert.equal(nextSpecial(resumed), 'dung');
+    standStill(resumed);
+    assert.equal(resumed.phase, 'dead');
+    const retry = createFury({
+      seed,
+      resume: resumed.checkpoint,
+      retry: 'death',
+    });
+    assert.equal(specialCharge(retry), 0);
+    const crossing =
+      stop === 18 ? checkpointOf(retry, 'next') : retry.checkpoint;
+    const persisted = encodeSave(FURY_SAVE, {
+      ...defaultFurySave(),
+      run: crossing,
+    });
+    const resume = decodeSave(FURY_SAVE, () => persisted).value.run;
+    const laser = createFury({ seed, resume });
+    assert.equal(laser.stop, 19);
+    assert.equal(laser.tally.orbitalAt, 0);
+    assert.equal(nextSpecial(laser), 'orbital');
+    assert.equal(specialCharge(laser), 0);
+  }
+});
+
+void test('forged or obsolete forfeitures never conceal the charge after a paid hit', () => {
+  for (const [deaths, forfeitedAt] of [
+    [0, 12],
+    [1, 0],
+    [1, 9],
+    [1, 10],
+    [1, 19],
+    [1, 11.5],
+    [1, '12'],
+  ]) {
+    const tally = {
+      deaths,
+      forfeitedAt,
+      hits: 18,
+      lastSpecial: { uses: 1, atHit: 10 },
+    };
+    const resume = parseFurySave(
+      JSON.stringify({ run: { tally, stop: 4 } }),
+    ).run;
+    const s = createFury({ seed: 11, resume });
+    assert.equal(s.tally.forfeitedAt, undefined);
+    assert.equal(specialCharge(s), 8);
+  }
 });

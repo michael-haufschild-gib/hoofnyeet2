@@ -103,14 +103,14 @@ void test('a version five win without a Rage bank keeps its stop and score in ve
   const loaded = decodeSave(FURY_SAVE, () => old);
   assert.equal(loaded.from, 'migrated');
   const current = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(current).version, 13);
+  assert.equal(JSON.parse(current).version, 14);
   const resume = decodeSave(FURY_SAVE, () => current).value.run;
   assert.equal(resume?.stop, 1);
   assert.equal(resume?.tally.score, 28120);
   assert.equal(createFury({ seed: 11, resume }).meter.rage, 0);
 });
 
-void test('Continue and Again restore the exact Rage bank earned before the level started', () => {
+void test('Continue and a restart from pause restore the exact Rage bank earned before the level started', () => {
   const s = createFury({ seed: 11 });
   s.meter.rage = 0.73125;
   const bank = checkpointOf(s, 'next');
@@ -158,7 +158,7 @@ void test('a version seven checkpoint retains its paid draw and partial Rage but
   assert.equal(run.tally.drawnSpecial, 'copter');
   assert.equal(run.rage, 0.2256000000000001);
   const bumped = encodeSave(FURY_SAVE, save);
-  assert.equal(JSON.parse(bumped).version, 13);
+  assert.equal(JSON.parse(bumped).version, 14);
   const loaded = decodeSave(FURY_SAVE, () => bumped);
   assert.deepEqual(loaded.value, save);
   run.rage = 1;
@@ -170,7 +170,8 @@ void test('a version seven checkpoint retains its paid draw and partial Rage but
   const fresh = createFury({ seed: run.seed, resume });
   assert.deepEqual(fresh.checkpoint, run);
   const again = retryAfterLoss(save, fresh);
-  assert.equal(again.meter.rage, 1);
+  assert.equal(again.meter.rage, 0);
+  assert.equal(again.checkpoint.rage, undefined);
   assert.equal(again.meter.until, 0);
 });
 
@@ -192,7 +193,7 @@ void test('a version eight knockout keeps its Rage, next move and Head Start wit
   assert.equal(opening.meter.armed, false);
   assert.deepEqual(opening.checkpoint, run);
   const next = encodeSave(FURY_SAVE, loaded.value);
-  assert.equal(JSON.parse(next).version, 13);
+  assert.equal(JSON.parse(next).version, 14);
   assert.deepEqual(decodeSave(FURY_SAVE, () => next).value, loaded.value);
   run.auto = { weapon: 'chipper', copy: false };
   const invalid = JSON.stringify({ version: 8, data: loaded.value });
@@ -280,7 +281,8 @@ void test('a free AUTO copy cannot copy itself and Again restores the original c
   assert.equal(again.meter.copy, true);
   assert.equal(again.meter.armed, true);
   assert.equal(again.tally.score, s.tally.score);
-  assert.equal(nextSpecial(again, 1), 'orbital');
+  assert.equal(nextSpecial(again), 'orbital');
+  assert.equal(specialCharge(again), 0);
 });
 
 void test('malformed AUTO banks cannot grant locked weapons, extra copies or a charge before the first win', () => {

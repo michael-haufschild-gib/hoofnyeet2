@@ -8,11 +8,9 @@ import {
 } from '../sim/types/special';
 import { SUPERS } from '../sim/types/auto';
 import { canTakePerk, PERK_IDS, type PerkId } from '../sim/types/perk-ids';
-import {
-  printedSpecial,
-  restorePrintedSpecial,
-  restoreUnprintedSpecial,
-} from './printed';
+import { printedSpecial, restoreUnprintedSpecial } from './printed';
+import { readFuryTally, savedCount, OLD_KICKS } from './tally';
+import { retryCheckpoint } from '../sim/types/career';
 import type { Checkpoint, Tally } from '../sim/types/types';
 
 /** Where the brawl keeps its progress, separate from the classic game's save. */
@@ -58,13 +56,6 @@ export function defaultFurySave(): FurySave {
   };
 }
 
-function count(source: object, key: string, fallback: number) {
-  const value: unknown = Reflect.get(source, key);
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
-    ? Math.floor(value)
-    : fallback;
-}
-
 function flag(source: object, key: string, fallback: boolean) {
   const value: unknown = Reflect.get(source, key);
   return typeof value === 'boolean' ? value : fallback;
@@ -75,44 +66,14 @@ function dailyOf(source: object): FurySave['daily'] {
   if (typeof value !== 'object' || value === null) return null;
   const day: unknown = Reflect.get(value, 'day');
   if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  return { day, score: count(value, 'score', 0) };
+  return { day, score: savedCount(value, 'score', 0) };
 }
 
 function completedBills(uses: number) {
   return Math.max(0, Math.floor((uses - CLUCK_AT) / OLD_BILL));
 }
 
-// Old receipts remain valid after both price changes.
-const OLD_KICKS = 5;
 const HALF_TEETH = 10;
-
-function tallyOf(source: object): Tally {
-  const tally: Tally = {
-    score: count(source, 'score', 0),
-    combo: 0,
-    bestCombo: count(source, 'bestCombo', 0),
-    kills: count(source, 'kills', 0),
-    perfects: count(source, 'perfects', 0),
-    hits: count(source, 'hits', 0),
-    whiffs: count(source, 'whiffs', 0),
-    coins: count(source, 'coins', 0),
-    bosses: count(source, 'bosses', 0),
-    spared: count(source, 'spared', 0),
-    monstered: count(source, 'monstered', 0),
-    deaths: count(source, 'deaths', 0),
-    hurts: count(source, 'hurts', 0),
-    tricks: count(source, 'tricks', 0),
-    style: count(source, 'style', 0),
-  };
-  const receipt: unknown = Reflect.get(source, 'lastSpecial');
-  if (typeof receipt !== 'object' || !receipt) return tally;
-  const atHit = count(receipt, 'atHit', 0);
-  const uses = count(receipt, 'uses', 0);
-  if (uses > 0 && uses * OLD_KICKS <= atHit && atHit <= tally.hits) {
-    tally.lastSpecial = { atHit, uses };
-  }
-  return tally;
-}
 
 function perksOf(value: unknown): PerkId[] {
   if (!Array.isArray(value)) return [];
@@ -130,20 +91,6 @@ function featsOf(source: object) {
   const ids = value.filter((entry) => typeof entry === 'string');
   // Each of 24 destinations can retain four separate grades and a stamp.
   return [...new Set(ids)].slice(0, 180);
-}
-
-/** A saved unlock cannot defer the next laser beyond the carried act. */
-function readOrbitals(tally: Tally, source: object, stop: number) {
-  const uses = tally.lastSpecial?.uses ?? 0;
-  const past = count(source, 'pastOrbitals', 0);
-  const available = Math.floor((uses - CLUCK_AT) / (OLD_BILL + 1));
-  if (past > 0 && past <= available) tally.pastOrbitals = past;
-  const slot = count(source, 'orbitalAt', -1);
-  const held = tally.hits > (tally.lastSpecial?.atHit ?? 0);
-  const carried = held && slot === uses && uses >= CLUCK_AT + OLD_BILL;
-  const unlocked =
-    stop >= ORBITAL_STOP && slot >= 0 && slot <= uses + (held ? 1 : 0);
-  if (carried || unlocked) tally.orbitalAt = slot;
 }
 
 function bankedRage(value: object, stop: number, tally: Tally) {
@@ -172,27 +119,13 @@ function runOf(source: object): Checkpoint | null {
   if (typeof value !== 'object' || value === null) return null;
   const tally: unknown = Reflect.get(value, 'tally');
   if (typeof tally !== 'object' || tally === null) return null;
-  const stop = count(value, 'stop', 0);
+  const stop = savedCount(value, 'stop', 0);
   const perks = perksOf(Reflect.get(value, 'perks'));
-  const totals = tallyOf(tally);
-  const carried = count(tally, 'carriedKicks', 0);
-  const unspent = totals.hits - (totals.lastSpecial?.atHit ?? 0);
-  if (carried > 0 && carried <= Math.min(SPECIAL_COST - OLD_KICKS, 3 * unspent))
-    totals.carriedKicks = carried;
-  readOrbitals(totals, tally, stop);
-  restorePrintedSpecial(totals, tally, stop);
-  const last: unknown = Reflect.get(tally, 'lastDetonationStop');
-  if (
-    typeof last === 'number' &&
-    Number.isSafeInteger(last) &&
-    last >= 0 &&
-    last < stop
-  )
-    totals.lastDetonationStop = last;
+  const totals = readFuryTally(tally, stop);
   return {
-    seed: count(value, 'seed', 1),
+    seed: savedCount(value, 'seed', 1),
     stop,
-    tries: count(value, 'tries', 0),
+    tries: savedCount(value, 'tries', 0),
     ...bankedRage(value, stop, totals),
     ...(totals.bosses > 0 ? bankedAuto(value, stop, perks) : {}),
     perks,
@@ -212,12 +145,12 @@ export function parseFurySave(text: string | null): FurySave {
   }
   if (typeof parsed !== 'object' || parsed === null) return base;
   return {
-    best: count(parsed, 'best', 0),
-    bestCombo: count(parsed, 'bestCombo', 0),
-    bestWorlds: count(parsed, 'bestWorlds', 0),
-    coins: count(parsed, 'coins', 0),
-    runs: count(parsed, 'runs', 0),
-    kills: count(parsed, 'kills', 0),
+    best: savedCount(parsed, 'best', 0),
+    bestCombo: savedCount(parsed, 'bestCombo', 0),
+    bestWorlds: savedCount(parsed, 'bestWorlds', 0),
+    coins: savedCount(parsed, 'coins', 0),
+    runs: savedCount(parsed, 'runs', 0),
+    kills: savedCount(parsed, 'kills', 0),
     tutorialDone: flag(parsed, 'tutorialDone', false),
     music: flag(parsed, 'music', true),
     effects: flag(parsed, 'effects', true),
@@ -265,7 +198,7 @@ function previousBills(raw: unknown) {
   if (typeof run !== 'object' || run === null) return 0;
   const tally: unknown = Reflect.get(run, 'tally');
   return typeof tally === 'object' && tally !== null
-    ? count(tally, 'previousBills', 0)
+    ? savedCount(tally, 'previousBills', 0)
     : 0;
 }
 
@@ -361,12 +294,23 @@ function fromVersionTwelve(raw: unknown) {
   return save;
 }
 
+/** A v13 loss kept a loaded bank. Ordinary arrivals retain every earned kick. */
+function fromVersionThirteen(raw: unknown) {
+  const save = decode(raw);
+  if (save.run) delete save.run.tally.forfeitedAt;
+  return save;
+}
+
 /** The host upgrades the original unwrapped save and every older envelope. */
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
-  version: 13,
+  version: 14,
   fresh: defaultFurySave,
-  parse: decode,
+  parse(raw) {
+    const save = decode(raw);
+    if (save.run) save.run = retryCheckpoint(save.run);
+    return save;
+  },
   migrate: {
     1: fromVersionOne,
     2: fromVersionTwo,
@@ -380,6 +324,7 @@ export const FURY_SAVE: SaveSchema<FurySave> = {
     10: fromVersionTen,
     11: fromVersionEleven,
     12: fromVersionTwelve,
+    13: fromVersionThirteen,
   },
   legacy: [{ key: FURY_SAVE_KEY, toV1: (raw) => parseFurySave(raw) }],
 };

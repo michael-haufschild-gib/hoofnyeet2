@@ -19,6 +19,7 @@ import { rankVerdict } from '../content/quips';
 import { furyDebug, HeldFrames } from '../debug';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { holdsFuryCheckpoint } from '../progress';
+import { retryCheckpoint } from '../sim/types/career';
 import { checkpointOf } from '../sim/fresh';
 import { perkDef } from '../sim/gear/perks';
 import { nextBribe } from '../sim/gear/loot';
@@ -226,13 +227,18 @@ function useSaveConflict(
 ) {
   const saved = useSignal(run.save)?.run ?? null;
   const start = state?.checkpoint;
+  const dead = state?.phase === 'dead';
   const trip = state?.phase === 'travel' ? state : null;
   return useMemo(() => {
     if (daily || !start) return false;
     // The loot was banked before the road opened.
-    const expected = trip ? checkpointOf(trip, 'next') : start;
+    const expected = trip
+      ? checkpointOf(trip, 'next')
+      : dead
+        ? retryCheckpoint(start)
+        : start;
     return !holdsFuryCheckpoint(saved, expected, replacing);
-  }, [daily, start, trip, saved, replacing]);
+  }, [daily, start, dead, trip, saved, replacing]);
 }
 
 function SaveMoved({

@@ -36,6 +36,25 @@ void test('verify --all runs every step past two planted failures, lists both an
   });
 });
 
+void test('verify --all --no-browsers keeps every check except Chromium asset inventory and browser specs', () => {
+  withTempDirectory((dir) => {
+    stubRepo(dir);
+    const [args, options] = verifyCall(dir, '--all');
+    const result = spawnSync('bash', [...args, '--no-browsers'], options);
+    assert.equal(result.status, 1, result.stdout);
+    const summary = JSON.parse(
+      read(join(dir, '.logs/latest/verify-summary.json')),
+    );
+    assert.deepEqual(summary.failed, ['lint', 'duplication']);
+    const local = new Set(['asset-inventory', 'e2e']);
+    const names = (list) => list.map((step) => step.name).sort();
+    assert.deepEqual(
+      names(summary.steps),
+      names(steps).filter((name) => !local.has(name)),
+    );
+  });
+});
+
 void test('verify --diff fails its unit-tests step when choosing the affected tests fails, instead of running none', () => {
   withTempDirectory((dir) => {
     const broken =

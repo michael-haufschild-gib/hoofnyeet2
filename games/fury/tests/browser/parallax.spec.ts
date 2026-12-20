@@ -169,9 +169,8 @@ for (const [stop, realm] of standardRoute().entries())
     const seen = likeliest(await stageGrey(page, layout, shot), paintings);
     await seekTick(page, STILL_TICK, tapsOf(played.inputs));
     const s = await furyState(page);
-    await page.screenshot({
-      path: stillPath('parallax', info.project.name, name),
-    });
+    const path = stillPath('parallax', info.project.name, name);
+    if (path) await page.screenshot({ path });
     expect([realmAt(s.route, s.stop).id, seen]).toEqual([realm, realm]);
     expect(trouble.console).toEqual([]);
     expect(trouble.errors).toEqual([]);

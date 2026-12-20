@@ -10,7 +10,7 @@
 # The e2e build is made on the host into output/vrt/site. What the tests need
 # is copied into a fresh container (no bind mounts, so Docker needs no access
 # to this folder); the report comes back to output/vrt, and with --update the
-# baselines too. Already inside that image (CI), set VRT_IN_IMAGE=1.
+# baselines too. For a manual run inside that image, set VRT_IN_IMAGE=1.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

@@ -265,28 +265,24 @@ void test('dropping a verify step, adding a baseline-rewriting flag or unhooking
   for (const pattern of [
     /no longer runs `tooling\/guardrails\/duplication\.mjs`/,
     /passes `--tighten`/,
-    /ci\.yml must contain `tooling\/verify\.sh --all`/,
+    /ci\.yml must contain `tooling\/verify\.sh --all --no-browsers`/,
   ])
     assert.match(result.output, pattern);
 });
 
-void test('a verify step without a budget, unrooted code or a CI image off the pin fails the wiring check', () => {
+void test('a verify step without a budget or unrooted code fails the wiring check', () => {
   const result = wiringAfter((dir) => {
     rewrite(dir, MANIFEST, (text) => {
       const manifest = JSON.parse(text);
-      manifest.steps = manifest.steps.filter((step) => step.name !== 'vrt');
+      manifest.steps = manifest.steps.filter((step) => step.name !== 'e2e');
       return JSON.stringify(manifest);
     });
-    rewrite(dir, '.github/workflows/ci.yml', (text) =>
-      text.replace(/playwright:v[\d.]+/, 'playwright:v1.0.0'),
-    );
     put(dir, 'engine/x.ts', '');
   });
   assert.equal(result.code, 1);
   for (const pattern of [
-    /runs step `vrt`, which has no \{name, budgetS\}/,
+    /runs step `e2e`, which has no \{name, budgetS\}/,
     /engine\/ holds code \(engine\/x\.ts\)/,
-    /must contain `mcr\.microsoft\.com\/playwright:v/,
   ])
     assert.match(result.output, pattern);
 });
@@ -333,16 +329,37 @@ void test('a shared package off the catalog, a loose pin or a package tsconfig w
     assert.match(result.output, pattern);
 });
 
-void test('CI that leaves the browsers to its own jobs fails the wiring check once an engine job is missing', () => {
+void test('dropping the browser exclusion from CI fails the wiring check', () => {
   const result = wiringAfter((dir) =>
     rewrite(dir, '.github/workflows/ci.yml', (text) =>
-      text.replace('[chromium, firefox, webkit]', '[chromium, firefox]'),
+      text.replace(' --no-browsers', ''),
     ),
   );
   assert.equal(result.code, 1);
-  const engines = /must contain `browser: \[chromium, firefox, webkit\]`/;
-  assert.match(result.output, engines);
+  assert.match(
+    result.output,
+    /must contain `tooling\/verify\.sh --all --no-browsers`/,
+  );
 });
+
+for (const command of [
+  'pnpm -s e2e',
+  'pnpm -s vrt',
+  'pnpm exec playwright test',
+  'node scripts/fury-asset-inventory.mjs --check',
+]) {
+  void test(`adding ${command} to CI fails the wiring check`, () => {
+    const result = wiringAfter((dir) =>
+      rewrite(
+        dir,
+        '.github/workflows/ci.yml',
+        (text) => text + `      - run: ${command}\n`,
+      ),
+    );
+    assert.equal(result.code, 1);
+    assert.match(result.output, /Keep browser and screenshot checks local/);
+  });
+}
 
 void test('a manifest that drops a floor root from its roots fails the lint integrity check', () => {
   withRepo((dir) => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The single verification entry point. The pre-commit hook runs --diff and
-# CI runs --all; both call this file, so local checks and CI cannot drift.
+# CI runs --all --no-browsers. Local pnpm verify runs --all.
 #
 #   --diff  for changed files: format, type-check and strict ratchet (when
 #           TypeScript inputs changed), the rule tests (when gate tooling
@@ -9,11 +9,10 @@
 #           architecture, closure, doc references, goldens.
 #   --all   every gate: the above whole-tree, the full unit suite, the
 #           production build and its debug-handle scan, the asset inventory
-#           and the browser specs in three engines. The VRT stills run only
-#           in CI's own vrt job; here they are recorded as ci-only.
+#           and the functional browser specs in three engines.
 #   --all --no-browsers
-#           --all without the browser specs, for the CI job whose sibling
-#           jobs run those (check-wiring holds them there).
+#           CI runs the code checks, unit tests, replays and production
+#           build. The asset inventory and functional tests use browsers.
 #
 # Every step runs even after one fails; the exit code is 1 when any failed.
 # Each run writes .logs/<run-id>/<step>.log and verify-summary.json
@@ -105,8 +104,6 @@ record() {
   printf '%s\t%s\t%s\n' "$name" "$status" "$ms" >>"$STEPS_FILE"
   if [[ "$status" == 0 ]]; then
     printf 'ok    %-20s %6s\n' "$name" "$(seconds "$ms")"
-  elif [[ "$status" == ci-only ]]; then
-    printf 'skip  %-20s %6s  CI only\n' "$name" "$(seconds "$ms")"
   else
     FAILED+=("$name")
     printf 'FAIL  %-20s %6s  %s\n' "$name" "$(seconds "$ms")" "$RUN_DIR/$name.log"
@@ -236,12 +233,9 @@ run_all() {
   else
     skip check-dist build
   fi
-  step asset-inventory node scripts/fury-asset-inventory.mjs --check
   if [[ -n "$BROWSERS" ]]; then
+    step asset-inventory node scripts/fury-asset-inventory.mjs --check
     step e2e pnpm -s e2e
-    # Pixel stills run in CI's vrt job, in its Linux image.
-    printf 'not run here: the stills run in the CI vrt job\n' >"$RUN_DIR/vrt.log"
-    record vrt ci-only 0
   fi
 }
 

@@ -44,7 +44,7 @@ const DEPENDENCY_FIELDS = [
 const EXACT = /^\d+\.\d+\.\d+$/;
 
 /** The default catalog of pnpm-workspace.yaml under `root`: name to version. */
-export function readCatalog(root) {
+function readCatalog(root) {
   const path = join(root, WORKSPACE);
   const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const block = /^catalog:\n((?:[ \t]+\S.*(?:\n|$))*)/m.exec(text)?.[1] ?? '';

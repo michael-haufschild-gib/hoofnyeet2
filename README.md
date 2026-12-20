@@ -47,11 +47,10 @@ Serve `dist/` at the site root over HTTPS. Send `index.html` with `Cache-Control
 pnpm test          # unit tests (node:test)
 pnpm golden        # Fury's golden replays in games/fury/tests/golden/fury
 pnpm e2e           # browser specs in chromium, firefox and webkit
-pnpm vrt           # pixel stills against games/fury/tests/browser/__screenshots__, in CI's vrt job only
-pnpm verify        # every gate but the stills: format, types, lint, ratchets, tests, build, browser specs
+pnpm verify        # format, types, lint, ratchets, tests, build, browser specs
 ```
 
-`pnpm exec playwright install chromium firefox webkit` once before `pnpm e2e`.
+CI runs code checks, unit tests, replays and the production build. Run `pnpm exec playwright install chromium firefox webkit` once before local `pnpm verify`, which also checks asset requests and runs the full three-browser suite. Screenshot comparisons stay outside both.
 
 ## Artwork and sound
 

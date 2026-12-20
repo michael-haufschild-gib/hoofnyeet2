@@ -9,7 +9,7 @@
  * runs it, must fail and name every planted file: a gate whose scope misses
  * a new root lets its plant through and fails here. The steps that run tests
  * or builds instead of scanning code (the rule tests, unit tests, goldens,
- * build, dist check, asset inventory, e2e, vrt) have their own tests. The
+ * build, dist check, asset inventory, e2e) have their own tests. The
  * gates run concurrently once.
  */
 

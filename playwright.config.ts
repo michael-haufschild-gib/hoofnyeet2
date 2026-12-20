@@ -129,8 +129,9 @@ export default defineConfig({
   outputDir: results + '/results',
   use: {
     baseURL: origin,
-    trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    // Even failure-only modes write temporary files for every passing test.
+    trace: 'off',
+    screenshot: process.env.FURY_GALLERY === '1' ? 'only-on-failure' : 'off',
   },
   projects: vrt ? [stills] : engines(),
   webServer: {

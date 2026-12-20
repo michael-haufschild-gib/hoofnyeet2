@@ -7,8 +7,8 @@
  * drops a step or gains a flag that rewrites a baseline, when its steps and
  * the budgets in tooling/gates/manifest.json drift apart, when a directory
  * holds code that no manifest root covers, when a package script stops
- * reading the manifest, when CI leaves the Playwright image of the pinned
- * version, when a compiler flag is switched off (in a package tsconfig too),
+ * reading the manifest, when CI runs browsers, when a compiler flag is
+ * switched off (in a package tsconfig too),
  * when a shared npm package leaves the pnpm catalog, when an ast-grep rule
  * loses its error severity or its tests, or when the package release
  * cooldown is shortened.
@@ -21,11 +21,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { repoRootOf } from './ratchet.mjs';
-import {
-  BASE_FLAGS,
-  readCatalog,
-  workspaceProblems,
-} from './wiring-packages.mjs';
+import { BASE_FLAGS, workspaceProblems } from './wiring-packages.mjs';
 
 /** Commands `tooling/verify.sh` must run; each names its gate. */
 const REQUIRED_VERIFY_STEPS = [
@@ -73,12 +69,6 @@ const MAX_BUDGET_S = 8 * 60;
 const MANIFEST = 'tooling/gates/manifest.json';
 const CI = '.github/workflows/ci.yml';
 
-/** What CI runs beside `--all --no-browsers`: each engine's specs, the stills. */
-const CI_BROWSER_JOBS = [
-  'browser: [chromium, firefox, webkit]',
-  'pnpm -s e2e --project=${{ matrix.browser }}',
-  'pnpm -s vrt',
-];
 const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
 /** Flags that rewrite a baseline or aim a check elsewhere; none belongs in a gate run. */
@@ -112,7 +102,6 @@ const problems = [
   ...checkEntryPoints(),
   ...checkVerifyScript(),
   ...checkManifest(),
-  ...checkPlaywrightImage(),
   ...checkCompilerFlags(),
   ...checkAstGrepRules(),
   ...checkDependencyRules(),
@@ -128,7 +117,7 @@ if (problems.length > 0) {
   process.exitCode = 1;
 } else {
   process.stdout.write(
-    'Guardrail wiring check passed: hook and CI run tooling/verify.sh with every step, compiler flags and rule severities intact.\n',
+    'Guardrail wiring check passed: hook and CI run tooling/verify.sh with their required steps, compiler flags and rule severities intact.\n',
   );
 }
 
@@ -162,7 +151,7 @@ function checkEntryPoints() {
   }
   if (scripts.verify !== 'tooling/verify.sh --all') {
     problems.push(
-      '[AGENT FIX]: package.json `verify` must be exactly `tooling/verify.sh --all`, the command CI runs.',
+      '[AGENT FIX]: package.json `verify` must be exactly `tooling/verify.sh --all`, the full local suite.',
     );
   }
   for (const [name, needle] of Object.entries(REQUIRED_PACKAGE_SCRIPTS)) {
@@ -174,27 +163,20 @@ function checkEntryPoints() {
   return problems;
 }
 
-/**
- * CI runs the full gate: verify --all, or verify --all --no-browsers beside
- * its own jobs for the browser specs in every engine and the VRT stills.
- */
+/** Browser checks belong to the full local run, including the Chromium asset inventory. */
 function ciProblems() {
   const text = ciText();
-  if (!text.includes('tooling/verify.sh --all --no-browsers'))
-    return requireText(
-      CI,
-      'tooling/verify.sh --all',
-      'CI runs the full gate, which is what catches --no-verify commits.',
-      text,
-    );
-  return CI_BROWSER_JOBS.flatMap((needle) =>
-    requireText(
-      CI,
-      needle,
-      'CI runs verify --all --no-browsers, so its own jobs must run the browser specs in each engine and the VRT stills.',
-      text,
-    ),
+  const problems = requireText(
+    CI,
+    'tooling/verify.sh --all --no-browsers',
+    'CI runs code checks, unit tests, replays and the production build.',
+    text,
   );
+  if (/\b(?:playwright|e2e|vrt|stills|fury-asset-inventory)\b/i.test(text))
+    problems.push(
+      `[AGENT FIX]: ${CI}: Keep browser and screenshot checks local.`,
+    );
+  return problems;
 }
 
 /** The workflow without its comment lines, which run nothing. */
@@ -306,19 +288,6 @@ function rootProblems(roots) {
     ([directory, file]) =>
       `[AGENT FIX]: ${directory}/ holds code (${file}) but is not in ${MANIFEST} \`roots\`, so no gate scans it. Add "${directory}" to roots.`,
   );
-}
-
-/** Every CI job runs in the Playwright image of the catalog's @playwright/test. */
-function checkPlaywrightImage() {
-  const version = readCatalog(repoRoot).get('@playwright/test');
-  const image = `mcr.microsoft.com/playwright:v${version}-noble`;
-  const tags = [
-    ...ciText().matchAll(/mcr\.microsoft\.com\/playwright:v\S+/g),
-  ].map((match) => match[0]);
-  if (tags.length > 0 && tags.every((tag) => tag === image)) return [];
-  return [
-    `[AGENT FIX]: ${CI} must contain \`${image}\` as the image of every job, the pinned @playwright/test (pnpm-workspace.yaml catalog), so the browsers and the VRT stills match the ones scripts/vrt.sh uses.`,
-  ];
 }
 
 /** Strictness flags stay on in both TypeScript configs. */

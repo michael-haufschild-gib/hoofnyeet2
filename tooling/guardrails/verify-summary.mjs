@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Writes <run-dir>/verify-summary.json for tooling/verify.sh from the run's
- * steps.tsv (name, exit status, `skipped` or `ci-only`, ms) and step logs, and prints a
+ * steps.tsv (name, exit status or `skipped`, ms) and step logs, and prints a
  * line for each step that ran past its budget in tooling/gates/manifest.json.
  * Budgets are reported, not enforced: a loaded machine must not fail a gate.
  *
@@ -45,8 +45,7 @@ for (const step of steps.filter((entry) => entry.slow)) {
 /** One step's entry: outcome, time, budget and the end of its log. */
 function summarize(name, status, ms) {
   const log = join(runDir, `${name}.log`);
-  // A CI-only step (the VRT stills) is not run locally and fails nothing.
-  const ok = status === '0' || status === 'ci-only';
+  const ok = status === '0';
   const budgetS = budgets.get(name) ?? null;
   const lines = stripVTControlCharacters(readFileSync(log, 'utf8'))
     .split('\n')

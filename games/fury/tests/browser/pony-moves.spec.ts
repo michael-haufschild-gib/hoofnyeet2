@@ -116,6 +116,8 @@ async function replayBot(page: Page, run: ReturnType<typeof botRun>) {
 async function shoot(page: Page, info: TestInfo, name: string) {
   const layout = await layoutOf(page);
   if (layout === null) throw new Error('no level is on screen to photograph');
+  const path = stillPath('pony', info.project.name, name);
+  if (!path) return;
   const { cx, ground, zoom } = layout;
   const clip = {
     x: Math.max(0, cx - 150 * zoom),
@@ -123,10 +125,7 @@ async function shoot(page: Page, info: TestInfo, name: string) {
     width: 300 * zoom,
     height: 240 * zoom,
   };
-  return page.screenshot({
-    path: stillPath('pony', info.project.name, name),
-    clip,
-  });
+  await page.screenshot({ path, clip });
 }
 
 /** Opens the title with `save` over a returning player's, and plays from `button`, held at its start. */

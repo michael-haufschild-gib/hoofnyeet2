@@ -1,4 +1,3 @@
 #!/bin/sh
-# Activated by `pnpm install` (package.json prepare). CI runs the full gate,
-# so skipping this hook with --no-verify only moves the failure to CI.
+# Activated by `pnpm install`. Full browser coverage runs locally in `pnpm verify`.
 exec tooling/verify.sh --diff

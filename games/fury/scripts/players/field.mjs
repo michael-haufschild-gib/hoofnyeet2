@@ -94,6 +94,7 @@ function stats(careers) {
     kickAccuracy: ratio(played('perfect'), played('connected')),
     timedInputFraction: ratio(totals('timed'), totals('cued')),
     planned: totals('plans'),
+    chained: totals('chained'),
     entered: totals('entered'),
     recognised: totals('correct'),
     interrupted: totals('unfinished'),
@@ -161,7 +162,7 @@ export function mobileReport(field) {
       `  PERFECT ${g.perfect}/${g.connected}, timed ${g.timed}/${g.available} available cues`,
     );
     lines.push(
-      `  POWER ${g.planned} started, ${g.interrupted} cut short, ${g.recognised}/${g.entered} completed phrases recognised, ${g.paid} paid`,
+      `  POWER ${g.planned} started, ${g.chained} during another POWER, ${g.interrupted} cut short, ${g.recognised}/${g.entered} completed phrases recognised, ${g.paid} paid`,
     );
   }
   return lines.join('\n');

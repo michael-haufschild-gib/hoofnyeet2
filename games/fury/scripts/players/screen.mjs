@@ -1,11 +1,7 @@
 import { specialReady } from '../../src/sim/combat/charge.ts';
 import { strikeBeat } from '../../src/sim/combat/kick.ts';
 import { STRIKE_CUE } from '../../src/sim/combat/carry.ts';
-import {
-  DEMOLITION_GO,
-  demolitionResult,
-  exposedSide,
-} from '../../src/sim/demolition.ts';
+import { demolitionCall, exposedSide } from '../../src/sim/demolition.ts';
 import { powerCount } from '../../src/sim/types/footwork.ts';
 import { coverGuide } from '../../src/ui/moves/cover.ts';
 import { approachesLane } from '../../src/view/players/runway.ts';
@@ -38,13 +34,8 @@ function rings(s, tick) {
 export function mobileScreen(s, tick, aim, recall = true) {
   const { phase, stop } = s;
   if (phase === 'demolition') {
-    const round = s.demolition;
-    const side =
-      round &&
-      s.step - s.levelStep >= DEMOLITION_GO &&
-      demolitionResult(round) === 'playing'
-        ? exposedSide(round)
-        : 0;
+    const cue = demolitionCall(s);
+    const side = cue === 0 || cue === 'playing' ? exposedSide(s.demolition) : 0;
     return { phase, stop, side };
   }
   if (phase !== 'wave' && phase !== 'boss') return { phase, stop };
@@ -53,6 +44,7 @@ export function mobileScreen(s, tick, aim, recall = true) {
     stop,
     ready: specialReady(s),
     busy: Boolean(s.meter.special),
+    power: Boolean(s.meter.special?.footwork),
     beat: s.grid.beat,
     resting: recall
       ? (s.meter.resting?.map((move) => move.code) ?? [])

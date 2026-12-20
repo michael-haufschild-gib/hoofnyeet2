@@ -55,13 +55,19 @@ function pause(c, taps, seconds) {
   c.clock.menuTaps += taps;
 }
 
-function startVisit(c) {
-  const { s, pilot, clock } = c;
-  const before = pilot.totals();
+function openDoor(c, before) {
+  const { s, pilot } = c;
   pilot.reset(s);
   // Opening Moves to check the selected page adds a visit and a return.
   if (pilot.totals().lookups > before.lookups)
     pause(c, pilot.lookupTaps, 1.4 + c.roll() * 2.3);
+}
+
+function startVisit(c) {
+  const { s, pilot, clock } = c;
+  const before = pilot.totals();
+  const pending = s.phase === 'demolition';
+  if (!pending) openDoor(c, before);
   const row = {
     level: s.stop + 1,
     attempt: s.checkpoint.tries + 1,
@@ -89,6 +95,11 @@ function startVisit(c) {
     checkpoint: structuredClone(s.checkpoint),
     feats: [...s.feats],
   });
+  // A cold trace starts at the unpaid prop. Moves first opens after the trophy.
+  if (pending) {
+    intermission(c);
+    openDoor(c, before);
+  }
   return row;
 }
 
@@ -116,7 +127,7 @@ function step(c, row, menu) {
 
 function result(c, row) {
   const { s, pilot } = c;
-  pilot.release();
+  pilot.release(s.phase === 'clear' && row.level < c.options.levels);
   closeMobileVisit(row, c.clock, pilot.totals());
   row.exit = s.phase;
   row.score = s.tally.score;

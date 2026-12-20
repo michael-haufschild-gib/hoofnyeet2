@@ -34,6 +34,7 @@ function pauseWhenBusy(s, person) {
 function recorder() {
   return {
     plans: 0,
+    chained: 0,
     slips: 0,
     errant: 0,
     entered: 0,
@@ -58,15 +59,20 @@ function dropPlan(p) {
   p.playing = false;
 }
 
+function leaveEntry(p, throughVerdict = false) {
+  dropPlan(p);
+  // During a live verdict the winning thumb still has to lift.
+  if (!throughVerdict) p.hands.clear();
+  p.timing.reset();
+}
+
 function resetEntry(p, s) {
-  p.hands.clear();
+  leaveEntry(p);
   p.hands.arena = powerAvailable(s.stop)
     ? p.hands.pads.arena
     : p.hands.pads.early;
   p.rotation?.enter(s.stop, s.opener);
   p.sight?.reset(p.stop === s.stop);
-  dropPlan(p);
-  p.timing.reset();
   p.waiting = null;
   p.earned = s.earned;
   p.known = familiar(p.person, p.earned);
@@ -82,7 +88,7 @@ function resetEntry(p, s) {
 }
 
 function beginPhrase(p, s, tick) {
-  if (!p.known || s.busy) return false;
+  if (!p.known || (s.busy && !(p.person.chain && s.power))) return false;
   if (tick < p.nextMove || !p.hands.free()) return false;
   const index = p.rotation?.changing
     ? p.rotation.choose(p.known, p.cursor, s.resting)
@@ -98,10 +104,12 @@ function beginPhrase(p, s, tick) {
     p.mistake,
   );
   p.stats.plans++;
+  if (s.power) p.stats.chained++;
   if (p.plan.slip) p.stats.slips++;
   p.onPlan?.({
     tick,
     stop: s.stop,
+    chained: s.power,
     code: p.plan.code,
     index,
     slip: p.plan.slip,
@@ -204,17 +212,22 @@ function playFrame(p, s, tick) {
 }
 
 function remember(p, event) {
+  const waiting = p.waiting;
+  p.waiting = null;
   if (!event.footwork) {
     p.stats.gold++;
-    if (p.waiting || p.plan) p.stats.accidental++;
-  } else {
-    if (p.waiting?.code === event.footwork.code) p.stats.correct++;
-    else p.stats.wrong++;
-    p.cursor = FOOTWORK.findIndex((x) => x.code === event.footwork.code) + 1;
-    p.rotation?.seen(p.cursor - 1);
-    p.sight?.remember(event.footwork.code, p.hands.now, p.stop);
+    if (waiting || p.plan) p.stats.accidental++;
+    return;
   }
-  p.waiting = null;
+  const { code } = event.footwork;
+  if (waiting?.code === code) p.stats.correct++;
+  else p.stats.wrong++;
+  p.cursor = FOOTWORK.findIndex((x) => x.code === code) + 1;
+  p.rotation?.seen(p.cursor - 1);
+  p.sight?.remember(code, p.hands.now, p.stop);
+  // Wait to recognise the show before committing to another page.
+  if (p.person.chain && p.known > 1)
+    p.nextMove = Math.max(p.nextMove, p.hands.now + reaction(p));
 }
 
 function observe(p, events) {
@@ -282,11 +295,7 @@ export function createMobilePilot(options) {
       return p.hands.actions;
     },
     observe: (events) => observe(p, events),
-    release: () => {
-      dropPlan(p);
-      p.hands.clear();
-      p.timing.reset();
-    },
+    release: (throughVerdict) => leaveEntry(p, throughVerdict),
     totals: () => ({
       ...p.stats,
       ...p.timing.totals,

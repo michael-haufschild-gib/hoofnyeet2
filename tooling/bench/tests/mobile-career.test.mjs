@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stateHash } from '../../../packages/core/src/index.ts';
 import { InputChords } from '../../../packages/platform/src/index.ts';
-import { FURY_CHORDS } from '../../../games/fury/src/input.ts';
+import { furyRunInput } from '../../../games/fury/src/input.ts';
 import { furySim } from '../../../games/fury/src/sim/def.ts';
 import { powerCount } from '../../../games/fury/src/sim/types/footwork.ts';
 import { createMobilePilot } from '../../../games/fury/scripts/players/mobile.mjs';
@@ -147,14 +147,24 @@ function checkHand(held, prior, edge) {
 }
 
 function reassemble(edges) {
-  const physical = new InputChords(FURY_CHORDS);
+  let current;
+  const physical = new InputChords(
+    furyRunInput(
+      () => current.phase === 'demolition',
+      'mobile',
+      undefined,
+      () => current.level >= 20,
+    ).chords,
+  );
   const log = new Map();
   const prior = new Map();
   const held = new Set();
-  let attempt;
+  let door;
   for (const edge of edges) {
-    if (attempt !== edge.attempt) physical.clear();
-    attempt = edge.attempt;
+    const visit = edge.level + '/' + edge.attempt;
+    if (door !== visit) physical.clear();
+    door = visit;
+    current = edge;
     const { tick, hand, cancel } = edge;
     checkHand(held, prior, edge);
     for (const action of stamp(hand, edge, physical)) {

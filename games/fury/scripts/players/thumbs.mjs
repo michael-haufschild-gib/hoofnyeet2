@@ -1,5 +1,5 @@
 import { InputChords } from '../../../../packages/platform/src/index.ts';
-import { FURY_CHORDS } from '../../src/input.ts';
+import { furyRunInput } from '../../src/input.ts';
 import { demolitionPads, furyControls } from '../../src/controls.ts';
 import { MOBILE_HZ } from './people.mjs';
 
@@ -33,7 +33,6 @@ function newThumb() {
 /** Independent finger movement and lift times with the live overlap and release mapping. */
 export class MobileThumbs {
   hands = [newThumb(), newThumb()];
-  chords = new InputChords(FURY_CHORDS);
   actions = [];
   now = 0;
   constructor(person, roll, onEdge) {
@@ -42,6 +41,13 @@ export class MobileThumbs {
     this.onEdge = onEdge;
     this.pads = buildPads(person.orientation === 'portrait');
     this.arena = this.pads.arena;
+    const map = furyRunInput(
+      () => this.inYard,
+      'mobile',
+      undefined,
+      () => this.arena === this.pads.arena,
+    );
+    this.chords = new InputChords(map.chords);
   }
 
   trace(i, down, cancel = false) {
@@ -110,6 +116,7 @@ export class MobileThumbs {
     const overlap = pinch ? person.snap(MOBILE_HZ * 0.08) : 0;
     f.up = now + Math.max(person.frame, hold, overlap);
     const ms = (now * 1000) / MOBILE_HZ;
+    this.inYard = context === 'demolition';
     const cancel = this.chords.interruption(ms);
     if (cancel !== undefined) this.actions.push(cancel);
     this.actions.push(this.chords.press(i, pad === 'S' ? 'sDown' : pad, ms));

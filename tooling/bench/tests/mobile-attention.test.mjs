@@ -96,6 +96,28 @@ void test('a smash player only changes demolition sides after noticing the new p
   assert.equal(panel(250, 1), 1);
   assert.equal(panel(252, -1), 1);
   assert.equal(panel(398, -1), -1);
+  assert.equal(panel(400, 0), 0);
+  assert.equal(panel(402, -1), 0);
+  assert.equal(panel(490, -1), -1);
+});
+void test('a long bus ride rests thumbs without aging a remembered show or SWITCH before the next fight', () => {
+  const sight = new MobileAttention(mobilePerson(runner), () => 0.5);
+  const view = (phase, tick) =>
+    sight.notice({ phase, tick, side: 0, ready: false }, tick, false);
+  const [show, warning] = FOOTWORK.slice(0, 2).map((m) => m.code);
+  sight.remember(show, 100, 29);
+  sight.warn(warning, 120);
+  view('lull', 200);
+  assert.deepEqual(view('boss', 300).resting, [show, warning]);
+  view('clear', 400);
+  view('pick', 900);
+  view('travel', 2000);
+  view('demolition', 2600);
+  sight.reset(false);
+  view('intro', 6500);
+  assert.deepEqual(view('wave', 6600).resting, [show, warning]);
+  assert.deepEqual(view('wave', 7260).resting, [show]);
+  assert.deepEqual(view('wave', 8080).resting, []);
 });
 void test('the blind career leaves paid specials and learning visible in the report and reproduces exactly at 60 Hz', () => {
   const opts = { ...runner, levels: 5, tries: 4 };

@@ -47,9 +47,9 @@ export class MobilePulse {
       this.person.cohort === 'speedrunner' ? side : this.last ? -1 : 1;
     const correct = this.roll() >= this.person.slip;
     const pad = (target === 1) === correct ? 'R' : 'L';
+    const rate = this.person.rate * (1 - this.person.fatigue * hands.load());
     if (!hands.press(pad, 'demolition')) return;
     this.last = Number(pad === 'R');
-    this.next =
-      tick + (MOBILE_HZ * (0.9 + 0.4 * this.roll())) / this.person.rate;
+    this.next = tick + (MOBILE_HZ * (0.9 + 0.4 * this.roll())) / rate;
   }
 }

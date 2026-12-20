@@ -19,6 +19,12 @@ The **setlist** is an optional speedrunner strategy. Other cohorts keep their us
 - Bring both thumbs to each printed pair and lift before the next box. Consecutive boxes have no required rests. Start the next box within 350 ms of the last down.
 - The pilot plans each gap from burst rate, current effort and placement noise, then rounds to a phone frame. A late thumb shifts the next planned press. Real fingers must lift and meet their repeat and travel limits. Extra delays can break the move. A slip can hit the opposite leg or add another reaction before SPECIAL.
 
+### Start the next move early
+
+Add `--chain` to try a speedrunner who starts the next learned move while the previous POWER is still on stage. Without it, the runner waits for the show to end. The runner reacts to the launch, lifts both thumbs and follows the same reach, fatigue and mistake settings. A noticed gold SPECIAL still takes priority between phrases. An ordinary SPECIAL holds off new plans until it finishes.
+
+The `chained` count measures plans started during POWER. A slow, interrupted or missed phrase can start there without launching a second show in time. The trace marks these plans individually.
+
 ### Play by feel
 
 `--sight=feel` is the default. The player sees the big shows, estimates recoveries and checks for gold occasionally between phrases. No arrival rings. Try `--delay-ms=110` or `--miss-cue=0.3` to model delayed reactions and missed glances. Music can help a human find a rhythm. The game checks only the ordered presses and their rolling deadlines. Existing commands can still pass `--tempo=live`, `--tempo=ride` or `--tempo=title`. These labels remain in reports and have no effect on planned inputs.
@@ -30,6 +36,8 @@ For controls, `--sight=ideal` gives exact READY and move rests. `--sight=rings` 
 Use `--pinch` for a rehearsed setlist. On a pair, let the left thumb lead YEET and SPECIAL lead POWER. The model aims to keep the first pad down for roughly 80 ms. A quick lift is also legal. Both downs must be within 33 ms. At 30 Hz the pilot samples only once every 33⅓ ms, so a modeled pair must land in the same frame. Real touch events can arrive between draws.
 
 The live input tracker handles the pilot's downs and lifts. Once POWER unlocks, a solo SPECIAL waits four simulation ticks for a possible pair even if the finger has lifted. A gap over 350 ms records a cancellation before the new press. The gap after a pair starts at its second down.
+
+Pairing stays off on the three-button layout and during demolition. The player waits for visible GO and stops striking when the result appears. In feel mode, spotting the opening panel and switching sides both take time. Thumb fatigue carries across the bonus and recovers during breaks. The estimated wait to reuse a POWER move advances only during waves and boss fights. A saved bonus comes before the first Moves lookup.
 
 ## Reading the results
 

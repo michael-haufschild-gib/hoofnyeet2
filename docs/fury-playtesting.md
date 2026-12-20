@@ -126,6 +126,23 @@ Each cell counts clears out of 384. The strict two-thumb hands needed at least 2
 
 A recording can stick to an eight-move rotation without getting lost. Test that part with people. In particular, check whether a player who has drilled the first few pages can recover from a missed chord and find their next opening without looking down.
 
+### Chaining moves · rules 101
+
+We replayed the same blind inputs with the earlier move still fighting when a second move starts. The second move can protect Buttercup and land its own hits. The longer protection wins. Repeating a move on cooldown still fails.
+
+| Level | Hands and learned moves | First try, rules 100 | First try, rules 101 | Within three tries, rules 101 |
+| ----: | --- | ---: | ---: | ---: |
+| 129 | Frantic alternation | 1 | 1 | 1 |
+| 129 | Two thumbs, 2 moves | 84 | 84 | 168 |
+| 129 | Two thumbs, 8 moves, tired | 215 | 215 | 335 |
+| 129 | Two thumbs, 8 moves, strict travel | 284 | 286 | 371 |
+| 200 | Frantic alternation | 1 | 1 | 4 |
+| 200 | Two thumbs, 8 moves, strict travel | 63 | 64 | 210 |
+| 200 | Fast keyboard, 8 moves | 87 | 86 | 193 |
+| 200 | Fast keyboard, 20 moves | 309 | 357 | 384 |
+
+At level 200 the 20-move recordings gained 48 first tries out of 384 while the eight-move recordings lost one. The larger repertoire averaged 8.70 presses per second. Its winning attempts used ten different moves on average. Those recordings can remember twenty moves under pressure. Check with experienced players how many they can actually carry into a fight.
+
 ## Ask people after the fight
 
 Start uncoached. Let people stop when they want. Ask what they came for before introducing a strategy. A short, satisfied visit is a valid outcome. Keep attempts with breaks, failures and abandoned routes in the notes.

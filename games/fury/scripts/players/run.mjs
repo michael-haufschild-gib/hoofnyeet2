@@ -23,6 +23,7 @@ options.together = { type: 'boolean' };
 options.adapt = { type: 'boolean' };
 options.setlist = { type: 'boolean' };
 options.pinch = { type: 'boolean' };
+options.chain = { type: 'boolean' };
 options['from-memory'] = { type: 'boolean' };
 const { values: v } = parseArgs({ options });
 
@@ -43,6 +44,7 @@ function help() {
     '  --setlist   Continue the book between doors, lift between slots and save #02 for entrances.',
     '              Includes paired preparation. A miss advances immediately instead of using --adapt.',
     '  --pinch     Follow --setlist and rehearse which thumb leads each pair.',
+    '  --chain     Start a new learned sequence during a visible POWER after reacting to its launch.',
     '  --from-memory  Skip the Pause hint and its two taps and reading delay.',
     'Sensitivity overrides',
     '  --rate TAPS_PER_SECOND  --fatigue FRACTION  --same-ms 166  --move-ms 240',
@@ -88,6 +90,7 @@ function batch() {
     adapt: !!v.adapt,
     setlist: !!v.setlist,
     pinch: !!v.pinch,
+    chain: !!v.chain,
   };
 }
 function settings() {

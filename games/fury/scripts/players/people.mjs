@@ -100,6 +100,7 @@ function applySetlist(person, options) {
   if (person.cohort !== 'speedrunner') return;
   if (options.setlist || options.pinch) person.setlist = true;
   if (options.pinch) person.pinch = true;
+  if (options.chain) person.chain = true;
 }
 
 /** One person's correlated capabilities and tastes, preserved across stops and retries. */

@@ -22,7 +22,10 @@ export class MobileAttention {
   }
 
   reset(cold = true) {
-    if (cold) this.recent.clear();
+    if (cold) {
+      this.recent.clear();
+      this.breakAt = null;
+    }
     this.next = 0;
     this.seen = false;
     this.since = null;
@@ -45,6 +48,11 @@ export class MobileAttention {
   }
 
   follow(side, tick) {
+    if (!side) {
+      this.target = 0;
+      this.side = 0;
+      return 0;
+    }
     if (side !== this.target) {
       this.target = side;
       this.change = tick + mobileReaction(this.person, this.roll);
@@ -71,12 +79,22 @@ export class MobileAttention {
     this.seen = true;
   }
 
+  // Moves rest in battle. Fingers still recover over the whole break.
+  resume(tick) {
+    if (this.breakAt === null) return;
+    const idle = tick - this.breakAt;
+    for (const [code, until] of this.recent)
+      this.recent.set(code, until + idle);
+    this.breakAt = null;
+  }
+
   notice(s, tick, playing) {
-    if (s.phase === 'demolition') {
-      s.side = this.follow(s.side, tick);
+    if (s.phase !== 'wave' && s.phase !== 'boss') {
+      this.breakAt ??= tick;
+      if (s.phase === 'demolition') s.side = this.follow(s.side, tick);
       return s;
     }
-    if (s.phase !== 'wave' && s.phase !== 'boss') return s;
+    this.resume(tick);
     this.look(s.ready, tick, playing);
     s.ready = this.seen;
     s.resting = [];

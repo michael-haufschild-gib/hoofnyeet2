@@ -67,7 +67,9 @@ function visit(orientation) {
   });
   assert.equal(career.through, 20);
   assert.equal(career.person.moveMs, 240);
-  assert.equal(career.totals.correct, 2);
+  assert.equal(career.totals.correct, 3);
+  assert.equal(career.controls.contexts.phrase, 12);
+  assert.equal(career.totals.paid, 2);
   assert.equal(career.totals.diversions, 0);
   return { first, seen, car, pads };
 }

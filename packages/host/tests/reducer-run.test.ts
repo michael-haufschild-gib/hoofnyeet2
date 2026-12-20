@@ -181,7 +181,12 @@ void test('hostReducer restarts an ended, paused or failed run into loading, res
         at({ reasons: ['user'] }),
         { type: 'restart' },
         INITIAL_HOST,
-        [WAKE, { type: 'flow', event: 'again' }],
+        [
+          WAKE,
+          { type: 'settle', why: 'quit' },
+          FLUSH,
+          { type: 'flow', event: 'again' },
+        ],
       ],
       [
         'retry a frame failure',

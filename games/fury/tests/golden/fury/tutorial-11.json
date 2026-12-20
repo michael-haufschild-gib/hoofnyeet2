@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 98,
+    "rules": 99,
     "hz": 120,
     "options": { "seed": 11, "tutorial": true },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 98,
-      "from": 97,
-      "reason": "Shortcut starts now owe their first level clear before borrowed perks and a skipped level can earn achievements. Death, Again and Continue keep earned feats and never bank the free ones.",
+      "rules": 99,
+      "from": 98,
+      "reason": "Start each demolition on GO and hold the frozen result for its celebration outside race time.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 97,
+        "baselineRules": 98,
         "rows": 72,
         "outside": []
       }

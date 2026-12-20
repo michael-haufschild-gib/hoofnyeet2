@@ -1,3 +1,4 @@
+import { countdownDigit } from './retry';
 import { pressedLeg } from './combat/buttons';
 import { BUFFER, KICK_LOCK, STEP, STRIKE } from './tuning';
 import type { FuryState, Side } from './types/types';
@@ -154,7 +155,28 @@ function impact(s: FuryState, round: Demolition, side: Side) {
 /** The next fight still starts if the player leaves the pads alone. */
 export const DEMOLITION_LIMIT = Math.round(45 / STEP);
 
-const DISPLAY_TICKS = Math.round(1.8 / STEP);
+/** The first kickable tick follows the placard and three whole seconds of countdown. */
+export const DEMOLITION_GO = Math.round(3.55 / STEP);
+
+/** The trophy has its own hold. Repeated kicks cannot dismiss the result. */
+export const DEMOLITION_DISPLAY = Math.round(4.5 / STEP);
+
+/** Workshop time starts at one on GO, then keeps running past the frozen stopwatch. */
+export function workshopTick(elapsed: number) {
+  return Math.max(0, elapsed - DEMOLITION_GO + 1);
+}
+
+/** The cue is shared by the placard and accessible description, including the live GO. */
+export function demolitionCall(
+  s: Pick<FuryState, 'demolition' | 'step' | 'levelStep'>,
+) {
+  const round = s.demolition;
+  if (!round) return null;
+  const elapsed = s.step - s.levelStep;
+  const digit = countdownDigit(DEMOLITION_GO - elapsed);
+  if (digit !== null) return digit;
+  return elapsed < DEMOLITION_GO ? 'ready' : demolitionResult(round);
+}
 
 /** Display the actual contact time even while the wreckage lands. */
 export function demolitionResult(round: Readonly<Demolition>) {
@@ -189,6 +211,11 @@ function kickTarget(s: FuryState, round: Demolition) {
 
 /** The target alone can take damage. A victory lap cannot charge a weapon or break a combo. */
 export function stepDemolition(s: FuryState, round: Demolition) {
+  const elapsed = workshopTick(s.step - s.levelStep);
+  if (elapsed === 0) {
+    s.inbox.length = 0;
+    return false;
+  }
   if (demolitionResult(round) === 'playing') {
     round.ticks++;
     kickTarget(s, round);
@@ -198,7 +225,7 @@ export function stepDemolition(s: FuryState, round: Demolition) {
     }
   }
   s.inbox.length = 0;
-  if (s.step - s.levelStep - round.ticks < DISPLAY_TICKS) return false;
+  if (elapsed - round.ticks < DEMOLITION_DISPLAY) return false;
   // Leave the entire intermission out of the fight's active clocks.
   const held = s.time - s.since;
   // An extra rounding step in seconds can push an exact opening shot one tick late.

@@ -5,6 +5,11 @@ import { decodeSave, encodeSave } from '../../../../packages/core/src/index';
 import { bankFuryRun, bankFuryTime } from '../../src/progress';
 import { defaultFurySave, FURY_SAVE, type FurySave } from '../../src/save/save';
 import { furyClock } from '../../src/sim/clock';
+import {
+  DEMOLITION_DISPLAY,
+  DEMOLITION_GO,
+  DEMOLITION_LIMIT,
+} from '../../src/sim/demolition';
 import { retryNumber } from '../../src/sim/retry';
 import { createFury, tapFury } from '../../src/sim/sim';
 import { playFury, standStill, stepOnce } from '../support/fury-bot';
@@ -109,6 +114,9 @@ void test('travel, a partial wreck and Start Over all still owe one prop and kee
   const initial = reopen(save);
   assert.equal(initial.phase, 'demolition');
   assert.equal(initial.demolition?.target, 'trabant');
+  for (let i = 1; i < DEMOLITION_GO; i++) stepOnce(initial);
+  assert.equal(bankFuryTime(save, initial), save);
+  assert.equal(initial.demolition?.ticks, 0);
   for (let i = 0; i < 60; i++) stepOnce(initial);
   const parked = bankFuryTime(save, initial);
   const resumed = reopen(parked);
@@ -125,8 +133,14 @@ void test('travel, a partial wreck and Start Over all still owe one prop and kee
       furyClock(next).runTicks,
       (save.run?.clock?.runTicks ?? 0) + 60,
     );
+    tapFury(next, 1);
+    for (let t = 1; t < DEMOLITION_GO; t++) stepOnce(next);
+    assert.equal(next.demolition?.damage, 0);
+    assert.equal(next.demolition?.ticks, 0);
+    assert.deepEqual(furyClock(next), furyClock(initial));
     tapFury(next, -1);
     playFury(next, (n) => n.demolition?.damage === 144);
+    assert.equal(next.step, 425 + 1066);
     assert.equal(next.demolition?.ticks, 1066);
     assert.equal(
       furyClock(next).runTicks,
@@ -140,18 +154,24 @@ for (const result of ['wrecked', 'timeout'] as const) {
   void test(`leaving a ${result} receipt never reopens the prop or charges any of its display time`, () => {
     const { s, save } = trip();
     playFury(s, (n) => n.phase === 'demolition');
-    if (result === 'timeout') for (let i = 0; i < 5400; i++) stepOnce(s);
+    if (result === 'timeout')
+      for (let i = 0; i < DEMOLITION_GO - 1 + DEMOLITION_LIMIT; i++)
+        stepOnce(s);
     else playFury(s, (n) => n.demolition?.damage === 144);
     const paid = bankFuryRun(save, s, false);
     assert.equal(paid.run?.pending, undefined);
-    for (let i = 0; i <= 216; i++) {
-      if (i === 0 || i === 215 || i === 216) {
+    for (let i = 0; i <= DEMOLITION_DISPLAY; i++) {
+      if (i === 0 || i >= DEMOLITION_DISPLAY - 1) {
+        assert.equal(
+          s.phase,
+          i === DEMOLITION_DISPLAY ? 'intro' : 'demolition',
+        );
         const after = reopen(bankFuryTime(paid, s));
         assert.equal(after.phase, 'intro');
         assert.deepEqual(furyClock(after), furyClock(s));
         assert.deepEqual(after.perks, s.perks);
       }
-      if (i < 216) stepOnce(s);
+      if (i < DEMOLITION_DISPLAY) stepOnce(s);
     }
     assert.equal(s.phase, 'intro');
   });

@@ -12,7 +12,7 @@ import { playButtons } from '../combat/entrants';
 import { soundHall } from '../opening/sound-room';
 import { perfectBot, recordFury } from '../support/fury-bot';
 
-void test('a player pause and a play-on hitch freeze the demolition clock and preserve the two stamped unpaused presses', () => {
+function yardRunner(frames: number) {
   const clock = new ManualClock(100);
   const s = furySim.create({ seed: 11 }, []);
   s.phase = 'travel';
@@ -20,8 +20,39 @@ void test('a player pause and a play-on hitch freeze the demolition clock and pr
   s.since = STEP - 1.8;
   const run = new Runner(furySim, s, { clock, stall: 'play-on' });
   const draw = () => run.frame(() => {});
-  clock.advance(0.125);
+  for (let frame = 0; frame < frames; frame++) {
+    clock.advance(0.125);
+    draw();
+  }
+  return { clock, s, run, draw };
+}
+
+void test('two presses stamped across GO before one draw discard the countdown press and keep the live one', () => {
+  const { clock, s, run, draw } = yardRunner(28);
+  // Travel ends on tick one, so absolute ticks 426 and 427 straddle GO.
+  clock.advance(5.5 * STEP);
+  run.input('R', clock.ms);
+  clock.advance(STEP);
+  run.input('L', clock.ms);
   draw();
+  assert.equal(s.step - s.levelStep, 425);
+  assert.equal(s.demolition?.damage, 0);
+  assert.equal(run.pending, 1);
+  assert.deepEqual(run.preview, ['L']);
+  clock.advance(STEP);
+  draw();
+  assert.equal(s.step - s.levelStep, 426);
+  assert.equal(s.demolition?.ticks, 1);
+  assert.equal(s.demolition?.damage, 2);
+  assert.equal(run.pending, 0);
+  assert.equal(run.dropped, 0);
+});
+
+void test('a player pause and a play-on hitch freeze the demolition clock and preserve the two stamped unpaused presses', () => {
+  const { clock, s, run, draw } = yardRunner(29);
+  clock.advance(5.5 * STEP);
+  draw();
+  assert.equal(s.step - s.levelStep, 439);
   assert.equal(s.demolition?.ticks, 14);
   run.pause('user');
   clock.advance(400);
@@ -83,6 +114,18 @@ void test('the bot plays one timed act after level 75 and the recorded run repla
   );
   assert.equal(blows.length, 88);
   assert.equal(blows.at(-1)?.[1], 'finish');
+  const arrival = recorded.events.find(
+    ([, e]) => e.type === 'phase' && e.phase === 'demolition',
+  )?.[0];
+  if (arrival === undefined) assert.fail('Missing demolition entry');
+  const presses = inputs.filter(
+    ([tick]) => tick > arrival && tick <= state.levelStep,
+  );
+  assert.equal(presses.length, 88);
+  assert.equal(presses[0]?.[0], arrival + 426);
+  assert.deepEqual(blows[0], [arrival + 426, 'dent']);
+  assert.deepEqual(blows.at(-1), [arrival + 425 + 1306, 'finish']);
+  assert.equal(state.levelStep, arrival + 425 + 1306 + 540);
   assert.equal(stateHash(recorded.state), stateHash(state));
   const played = replay(furySim, {
     header,
@@ -122,7 +165,7 @@ void test('the music-only demolition previews bar five through timeout then fade
     gain.gain.events.map((e) => e.value),
     [0, 0.56],
   );
-  for (let i = 0; i < 5616; i++) {
+  for (let i = 0; i < 425 + 5400 + 540; i++) {
     frames.frame(frames.ms + 1000 * STEP);
     for (const ev of playButtons(s))
       if (ev.type === 'music') audio.music.cue(ev.track, ev.rate, ev.zero);

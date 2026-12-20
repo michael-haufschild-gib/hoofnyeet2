@@ -1,5 +1,9 @@
 import { random } from '../../../../packages/core/src/index';
-import { demolitionResult, exposedSide } from '../../src/sim/demolition';
+import {
+  DEMOLITION_GO,
+  demolitionResult,
+  exposedSide,
+} from '../../src/sim/demolition';
 import { applyFury, type FuryAction } from '../../src/sim/def';
 import type { FuryOptions } from '../../src/sim/fresh';
 import { specialReady } from '../../src/sim/combat/charge';
@@ -30,12 +34,22 @@ function ripe(s: FuryState, e: Enemy, side: Side) {
  */
 export type FuryBot = (s: FuryState, act: (action: FuryAction) => void) => void;
 
+// Bots act for the next tick. The target's stopwatch stays at zero until GO.
+function demolitionBeat(s: FuryState, period: number) {
+  const round = s.demolition;
+  return (
+    round &&
+    s.step - s.levelStep + 1 >= DEMOLITION_GO &&
+    round.ticks % period === 0 &&
+    demolitionResult(round) === 'playing'
+  );
+}
+
 /** Kicks everything as it reaches the sweet zone, takes the first perk offered. */
 export const perfectBot: FuryBot = (s, act) => {
   const round = s.demolition;
   if (round) {
-    if (round.ticks % 15 === 0 && demolitionResult(round) === 'playing')
-      act(TAP[exposedSide(round)]);
+    if (demolitionBeat(s, 15)) act(TAP[exposedSide(round)]);
     return;
   }
   if (s.phase === 'pick') act({ pick: 0 });
@@ -113,10 +127,12 @@ export function footworkBot(move: 'mercenary' | 'boot'): FuryBot {
 /** Mashes both thumbs together four times a second without watching the lane. */
 export const doubleThumbBot: FuryBot = (s, act) => {
   if (s.phase === 'pick') act({ pick: 0 });
-  const round = s.demolition;
-  const bonus = round && demolitionResult(round) === 'playing';
-  if (s.phase !== 'wave' && s.phase !== 'boss' && !bonus) return;
-  if ((s.step - s.levelStep) % 30 !== 0) return;
+  if (s.demolition) {
+    if (!demolitionBeat(s, 30)) return;
+  } else {
+    if (s.phase !== 'wave' && s.phase !== 'boss') return;
+    if ((s.step - s.levelStep) % 30 !== 0) return;
+  }
   act('L');
   act('R');
 };

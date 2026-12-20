@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demolitionResult } from '../../src/sim/demolition';
+import {
+  DEMOLITION_DISPLAY,
+  DEMOLITION_GO,
+  DEMOLITION_LIMIT,
+  demolitionResult,
+} from '../../src/sim/demolition';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import { playButtons } from '../combat/entrants';
@@ -24,8 +29,39 @@ function crossing(level = 15) {
   return s;
 }
 
-void test('the first left and right kicks dent one Trabant in logged order without spending any combat rewards', () => {
+function beforeGo(level = 15) {
+  const s = crossing(level);
+  for (let t = 1; t < DEMOLITION_GO; t++) stepOnce(s);
+  return s;
+}
+
+void test('mashing through the last countdown tick queues no attack and only a new press dents the car on GO', () => {
   const s = crossing();
+  assert.equal(DEMOLITION_GO, 426);
+  assert.equal(DEMOLITION_DISPLAY, 540);
+  for (let t = 1; t < 426; t++) {
+    assert.deepEqual(playButtons(s, 'L', 'L', 'R', 'P', 'sDown', 'sUp'), []);
+  }
+  assert.equal(s.step - s.levelStep, 425);
+  assert.equal(s.demolition?.ticks, 0);
+  assert.equal(s.demolition?.damage, 0);
+  assert.deepEqual(s.inbox, []);
+  assert.deepEqual(s.pony.queued, { '-1': null, 1: null });
+  const idle = structuredClone(s);
+  assert.deepEqual(stepOnce(idle), []);
+  assert.equal(idle.demolition?.ticks, 1);
+  assert.equal(idle.demolition?.damage, 0);
+  const hits = playButtons(s, 'L');
+  assert.equal(s.step - s.levelStep, 426);
+  assert.equal(s.demolition?.ticks, 1);
+  assert.deepEqual(
+    hits.flatMap((e) => (e.type === 'kick' ? [e.demolition] : [])),
+    [{ damage: 2, reaction: 'dent' }],
+  );
+});
+
+void test('the first left and right kicks dent one Trabant in logged order without spending any combat rewards', () => {
+  const s = beforeGo();
   const protectedState = () =>
     structuredClone({
       tally: s.tally,
@@ -80,7 +116,7 @@ function letters(runs: number[]) {
 }
 
 function route(level: number, pattern: string) {
-  const s = crossing(level);
+  const s = beforeGo(level);
   const strikes = [];
   for (let i = 0; i < 176; i++) {
     if (i > 0) for (let t = 1; t < 15; t++) stepOnce(s);
@@ -128,7 +164,7 @@ void test('each new weak point route takes one more change of side and beats equ
 });
 
 void test('a simultaneous last hit stops the time once and displays the same result until the next intro', () => {
-  const s = crossing();
+  const s = beforeGo();
   const round = s.demolition;
   if (!round) throw new Error('no bonus');
   round.damage = 142;
@@ -140,7 +176,7 @@ void test('a simultaneous last hit stops the time once and displays the same res
     damage.flatMap((e) => (e.type === 'kick' ? [e.demolition] : [])),
     [{ damage: 144, reaction: 'finish' }],
   );
-  for (let t = 1; t < 216; t++)
+  for (let t = 1; t < DEMOLITION_DISPLAY; t++)
     assert.deepEqual(playButtons(s, 'S', 'L', 'R'), []);
   assert.equal(s.demolition?.ticks, 301);
   assert.equal(s.phase, 'demolition');
@@ -160,7 +196,7 @@ void test('a simultaneous last hit stops the time once and displays the same res
 });
 
 void test('an idle bonus ends without a fabricated hit or death while a real contact on the final tick still wins', () => {
-  const s = crossing();
+  const s = beforeGo();
   for (let t = 0; t < 5399; t++) stepOnce(s);
   assert.equal(s.demolition?.ticks, 5399);
   const last = structuredClone(s);
@@ -179,7 +215,7 @@ void test('an idle bonus ends without a fabricated hit or death while a real con
   assert.equal(s.demolition?.ticks, 5400);
   assert.equal(s.demolition?.damage, 0);
   assert.equal(demolitionResult(s.demolition), 'timeout');
-  for (let t = 1; t < 216; t++) stepOnce(s);
+  for (let t = 1; t < DEMOLITION_DISPLAY; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
   assert.equal(s.tally.deaths, 0);
   assert.equal(s.tally.hits, 40);
@@ -187,7 +223,7 @@ void test('an idle bonus ends without a fabricated hit or death while a real con
 });
 
 void test('a rebased mash can book only one waiting hoof per side and never carry an unused blow into combat', () => {
-  const s = crossing();
+  const s = beforeGo();
   const burst = playButtons(s, 'R', 'R', 'R', 'S', 'L', 'L', 'L');
   assert.deepEqual(
     burst.flatMap((e) => (e.type === 'kick' ? [e.side] : [])),
@@ -209,7 +245,7 @@ void test('a rebased mash can book only one waiting hoof per side and never carr
     [-1],
   );
   assert.deepEqual(s.pony.queued, { '-1': null, 1: null });
-  for (let t = 0; t < 216; t++) stepOnce(s);
+  for (let t = 0; t < DEMOLITION_DISPLAY; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
   assert.deepEqual(stepOnce(s), []);
   assert.equal(s.tally.whiffs, 0);
@@ -221,7 +257,8 @@ void test('a long bonus leaves exactly the same active Rampage and machine delay
   s.meter.rage = 0;
   const crew = s.gadgets.map((g) => Math.round((g.next - s.time) / STEP));
   s.pony.beansAt = s.time + 1;
-  for (let t = 0; t < 5616; t++) stepOnce(s);
+  const span = DEMOLITION_GO - 1 + DEMOLITION_LIMIT + DEMOLITION_DISPLAY;
+  for (let t = 0; t < span; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
   assert.equal(Math.round((s.meter.until - s.time) / STEP), 420);
   assert.deepEqual(
@@ -234,7 +271,7 @@ void test('a long bonus leaves exactly the same active Rampage and machine delay
 });
 
 void test('a rematch with the Trabant at level 135 flips the first exposed part and keeps the grown-up shell', () => {
-  const s = crossing(135);
+  const s = beforeGo(135);
   assert.deepEqual(s.demolition, {
     target: 'trabant',
     lap: 1,
@@ -261,7 +298,7 @@ void test('travel enters directly into the next fight on both sides of every mil
 });
 
 void test('an overlapping pair strikes once per hoof and inert POWER or SPECIAL presses never start a command', () => {
-  const s = crossing();
+  const s = beforeGo();
   const before = structuredClone(s.meter);
   const hits = playButtons(
     s,
@@ -302,9 +339,13 @@ void test('level sixteen releases the fridge on its actual opening tick after a 
     s.since = s.time - 1.8;
     stepOnce(s);
     assert.equal(s.demolition?.target, 'trabant');
-    const delay = route ? 1282 : 5616;
+    const delay =
+      DEMOLITION_GO -
+      1 +
+      (route ? 1066 : DEMOLITION_LIMIT) +
+      DEMOLITION_DISPLAY;
     for (let t = 0; t < delay; t++) {
-      const key = route[t / 15];
+      const key = route[(t + 1 - DEMOLITION_GO) / 15];
       if (key === 'R' || key === 'L') playButtons(s, key);
       else stepOnce(s);
     }

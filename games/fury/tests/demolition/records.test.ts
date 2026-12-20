@@ -11,6 +11,7 @@ import {
   recoverFurySave,
 } from '../../src/progress';
 import { FURY_SAVE, type FurySave } from '../../src/save/save';
+import { DEMOLITION_GO } from '../../src/sim/demolition';
 import { createFury } from '../../src/sim/sim';
 import { RULES, STEP } from '../../src/sim/tuning';
 import { playButtons } from '../combat/entrants';
@@ -100,6 +101,8 @@ function crossing() {
   for (let t = 0; t < 216; t++) travel.push(...stepOnce(s));
   const round = s.demolition;
   if (!round) throw new Error('missing first demolition');
+  for (let t = 1; t < DEMOLITION_GO; t++) stepOnce(s);
+  assert.equal(round.ticks, 0);
   return { s, won, round, travel, before };
 }
 
@@ -286,7 +289,7 @@ void test('a prop timeout and a Continue skip exactly the same intermission on a
   const cold = createFury({ seed: s.seed, resume: saved.run });
   for (let t = 0; t < 216; t++) stepOnce(s);
   assert.equal(s.phase, 'demolition');
-  for (let t = 0; t < 5616; t++) stepOnce(s);
+  for (let t = 0; t < 425 + 5400 + 540; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
   const ticks = saved.run?.rampage?.ticks;
   assert.equal(ticks, 510);

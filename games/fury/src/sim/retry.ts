@@ -29,9 +29,12 @@ export function retryWaiting(s: FuryState) {
 }
 
 /** A whole second for each number and half a second of live play under GO. */
-export function retryNumber(s: FuryState) {
-  if (s.goTick === undefined) return null;
-  const left = s.goTick - s.step;
+export function countdownDigit(left: number) {
   if (left > COUNT || left <= -SECOND / 2) return null;
   return Math.max(0, Math.ceil(left / SECOND));
+}
+
+/** Retries may resume in the middle of a number. */
+export function retryNumber(s: FuryState) {
+  return s.goTick === undefined ? null : countdownDigit(s.goTick - s.step);
 }

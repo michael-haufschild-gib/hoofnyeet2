@@ -8,6 +8,8 @@ import {
   demolitionSide,
   DEMOLITION_FLIGHT,
   DEMOLITION_LIMIT,
+  DEMOLITION_GO,
+  workshopTick,
 } from '../../src/sim/demolition';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
@@ -21,6 +23,7 @@ function yard(level = 15) {
   s.since = STEP - 1.8;
   stepOnce(s);
   if (!s.demolition) throw new Error('Missing yard after level ' + level);
+  for (let i = 1; i < DEMOLITION_GO; i++) stepOnce(s);
   return { s, round: s.demolition };
 }
 
@@ -109,7 +112,7 @@ void test('a final-tick panel failure lets the airborne pony land over a frozen 
   assert.equal(demolitionResult(round), 'timeout');
   assert.equal(demolitionFlight(round), 0);
   for (let i = 0; i < DEMOLITION_FLIGHT; i++) playButtons(s, 'R', 'L');
-  assert.equal(demolitionFlight(round, s.step - s.levelStep), 1);
+  assert.equal(demolitionFlight(round, workshopTick(s.step - s.levelStep)), 1);
   assert.equal(round.damage, 36);
   assert.equal(round.ticks, 5400);
   assert.equal(s.phase, 'demolition');

@@ -73,17 +73,24 @@ void test('an exhausted perk deck goes straight to the bonus and two-thumb autop
   s.stop = 119;
   const phases = [];
   const finishes = [];
-  for (let i = 0; i < 3000; i++) {
+  const presses: number[] = [];
+  for (let i = 0; i < 3246; i++) {
     for (const event of stepOnce(s)) {
       if (event.type === 'phase') phases.push(event.phase);
       if (event.type === 'kick' && event.demolition?.reaction === 'finish')
-        finishes.push(event.demolition.damage);
+        finishes.push([event.demolition.damage, s.demolition?.ticks]);
     }
     if (phases.at(-1) === 'intro') break;
-    doubleThumbBot(s, (a) => applyFury(s, a));
+    doubleThumbBot(s, (a) => {
+      presses.push(s.step - s.levelStep + 1);
+      applyFury(s, a);
+    });
   }
   assert.deepEqual(phases, ['travel', 'demolition', 'intro']);
-  assert.deepEqual(finishes, [176]);
+  assert.equal(s.step, 3246);
+  assert.equal(presses.length, 112);
+  assert.deepEqual(presses.slice(0, 4), [426, 426, 456, 456]);
+  assert.deepEqual(finishes, [[176, 1651]]);
   assert.equal(s.stop, 120);
   assert.equal(s.tally.deaths, 0);
   assert.deepEqual(s.perks, perks);

@@ -467,6 +467,11 @@
           "value": 93,
           "wp": "Fury G409 · same Rampage after any perk decision",
           "reason": "Hold the active Rampage clock while the player reads or rerolls a perk offer. Preserve the cost of the verdict and the trip. Reading a card must never change the next fight."
+        },
+        {
+          "value": 94,
+          "wp": "Fury G440 · Human timing for POWER combinations",
+          "reason": "Every new POWER press gets 200 ms from the preceding press, with 33 ms between paired downs even across a release. Remove mandatory rests and song timing. Preserve button order and protect SPECIAL."
         }
       ],
       "viewRules": [

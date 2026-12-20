@@ -12,12 +12,12 @@ export function chopShop(rig: Container, art: FuryArt) {
     spray.toss(
       art.common('carnage/sausage'),
       'pork link',
-      bite + 0.022 * i,
+      bite + 0.013 * i,
       0.33,
-      54,
-      -58 - 26 * i,
-      -327 - 76 * i,
-      386,
+      67,
+      -90 - 159 * i,
+      -560 + 81 * i,
+      475 - 59 * i,
       6 - i * 8,
     );
   }
@@ -26,10 +26,10 @@ export function chopShop(rig: Container, art: FuryArt) {
     'watchful eye',
     bite,
     0.45,
-    42,
-    85,
-    -544,
-    435,
+    48,
+    -234,
+    -669,
+    592,
     7,
   );
   for (let i = 0; i < 6; i++) {
@@ -47,6 +47,7 @@ export function chopShop(rig: Container, art: FuryArt) {
   }
   const arm = remnant(jaw, 'last rep', art.cutout('paddock', 11), 60, -179, -3);
   arm.anchor.set(0.21, 0.78);
+  const rest = arm.scale.x;
   return pig.play(
     0.534,
     (p) => {
@@ -59,12 +60,16 @@ export function chopShop(rig: Container, art: FuryArt) {
         1.06 - 0.99 * crush,
         0.09 + Math.sin(p * 17) * 0.15,
       );
-      spray.update(p, -173, -44);
+      spray.update(p, -191, -44);
     },
     (p, seconds) => {
       arm.visible = p >= bite;
-      arm.rotation =
+      const flex = gesture(p, bite, 0.558) * (1 - gesture(p, 0.662, 0.778));
+      const curl = -1.235 + 0.153 * gesture(p, 0.562, 0.662);
+      const hang =
         1.61 - 0.46 * Math.cos(seconds * 15) + 0.33 * Math.cos(seconds * 21);
+      arm.rotation = hang + (curl - hang) * flex;
+      arm.scale.set(rest * (1 + 0.695 * flex));
     },
   );
 }

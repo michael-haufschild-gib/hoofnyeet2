@@ -65,14 +65,60 @@ void test('each venue retains its own moving skyline and leaves the neighboring 
   for (const wheel of wheels) assert.equal(pages.has(wheel), true);
 });
 
-async function washer(t: TestContext) {
+async function pair(t: TestContext, stop: number) {
   const art = theatre(t, 1368, 912);
-  await art.prepareStop(ROUTE, 29);
-  const venue = venueAt(ROUTE, 29);
+  await art.prepareStop(ROUTE, stop);
+  const venue = venueAt(ROUTE, stop);
   const picture = art.get(venuePainting(venue));
-  const page = art.get('/arcade/scenery/place-30.webp');
   const painting = new Painting(picture, art, venue, 0);
   t.after(() => painting.view.destroy({ children: true, context: true }));
+  return { art, painting, picture, venue };
+}
+
+void test('the ultrawide noon panorama keeps one bell above the ring and the other arch offstage through a long slide', async (t) => {
+  const { painting } = await pair(t, 23);
+  const [bell] = painting.view.getChildrenByLabel('bell', true);
+  const [, spare] = painting.view.getChildrenByLabel('cushion', true);
+  if (!bell || !spare) throw new Error('Missing arch');
+  const { s, host } = bossBout(23);
+  host.hp--;
+  const fit = (width: number) => {
+    const { ground, lane, board, ui } = fitLayout({
+      width,
+      height: 720,
+      safe: { top: 0, bottom: 0, left: 0, right: 0 },
+      dpr: 2,
+    });
+    painting.fit(width, ground, lane);
+    return { lane, board, ui };
+  };
+  for (const width of [2280, 2560]) {
+    fit(width);
+    painting.place(0, 0, 3);
+    assert.ok(bell.getBounds().minY > 0);
+  }
+  painting.react(s);
+  for (let i = 0; i < 9; i++) {
+    painting.place(0, 1 + i / 3, 3);
+    painting.kick(i % 2 ? -1 : 1);
+  }
+  for (const width of [2280, 2560]) {
+    const { lane, board, ui } = fit(width);
+    for (const shift of [-8080, -251, 0, 151, 8080]) {
+      painting.place(shift, 4.8, 3);
+      const bounds = painting.view.getBounds();
+      assert.ok(bounds.minX <= -0.02 * width);
+      assert.ok(bounds.maxX >= 1.02 * width);
+      assert.ok(spare.getBounds().maxX < -0.02 * width);
+      assert.ok(bell.toGlobal({ x: 49, y: 43 }).y > board.numbersY + 13 * ui);
+      assert.ok(bell.getBounds().maxY < lane);
+    }
+  }
+});
+
+async function washer(t: TestContext) {
+  const { art, painting, picture, venue } = await pair(t, 29);
+  const page = art.get('/arcade/scenery/place-30.webp');
   painting.fit(390, 530, 310);
   const wheels = painting.view.getChildrenByLabel('axle', true);
   assert.equal(wheels.length, 2);

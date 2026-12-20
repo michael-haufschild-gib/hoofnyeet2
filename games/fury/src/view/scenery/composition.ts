@@ -34,6 +34,14 @@ export function composePicture(
 ) {
   if (isMidwayLevel(level)) {
     const { x, ridge } = MIDWAY_FIT[level];
+    // Short ultrawide screens borrow the next print's left mountainside.
+    // Leave its arch offstage even at the far end of the slide.
+    if (level === 24 && 1.04 * width > 5.78 * lane) {
+      const span = Math.max(0.7 * width, 5.78 * lane);
+      const room = (1.04 * width - span) * 0.5;
+      const pan = room + Math.min(room, span * 0.008);
+      return { span, top: lane - (ridge * span) / 1.5, pan };
+    }
     return anchored(width, ground, lane, ridge, x - 768);
   }
   const returning = frameReturnVenue(level, width, ground, lane);

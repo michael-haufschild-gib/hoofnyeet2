@@ -236,10 +236,12 @@ export class FuryStage {
   }
 
   // The torn sky hides the painting. Keep the flues behind the split planet until both halves land.
-  private frameFlues() {
+  private frameFlues(age: number) {
     const painting = this.scenery.live;
-    const flues = painting?.works?.view;
-    if (!painting || !flues) return;
+    const works = painting?.works;
+    if (!painting || !works) return;
+    const flues = works.view;
+    works.punch(age);
     if (this.paper.view.visible) {
       if (flues.parent !== this.fight)
         this.fight.addChildAt(flues, this.fight.getChildIndex(this.world));
@@ -266,7 +268,7 @@ export class FuryStage {
       y,
       this.stop,
     );
-    this.frameFlues();
+    this.frameFlues(age);
     this.shoe.pose(age, layout, x, y, this.stop, this.pressCorner);
     this.labels.alpha =
       1 - ease.smoothstep(age / 0.18) + ease.smoothstep((age - 1.12) / 0.3);

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { composePicture } from '../../src/view/scenery/composition';
 import type { paintGrid } from '../../src/view/scenery/paint-grid';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { bossBout, bossLaunch } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 import { mountShowground, pieceOfShowground, closeToPin } from './box-seat';
 
@@ -199,5 +200,149 @@ void test('a dissolving midway carries one machine across either mirror seam and
       assert.equal(paper.view.getChildrenByLabel('showground', true).length, 1);
       assert.ok(view.y + 100 * view.scale.y < lane);
     }
+  }
+});
+
+function jawOn(
+  side: number,
+  { cast, fit }: Awaited<ReturnType<typeof mountShowground>>,
+  portrait: boolean,
+) {
+  for (let seed = 1; seed <= 20; seed++) {
+    const bill = bossBout(1, seed);
+    if (bill.host.side !== side) continue;
+    const { host, s } = bill;
+    const arc = host.path;
+    if (arc.type !== 'arc') throw new Error('Missing entrance');
+    const { span } = portrait ? fit(320, 568) : fit(568, 320);
+    const pose = (p: number) => {
+      while (s.time < arc.at + p * arc.span) stepOnce(s);
+      cast.update(s, s.time, 0, span);
+    };
+    return { s, host, pose };
+  }
+  throw new Error('No jaw on side ' + side);
+}
+
+void test('a fresh doughnut looks at the strongman on either wing and shuts its eyes on the real jaw snap', async (t) => {
+  const stage = await mountShowground(t, 1);
+  const { paper, world, frame, cast, view, art } = stage;
+  const eyes = pieceOfShowground(view, 'sugar rush');
+  const top = pieceOfShowground(view, 'upper teeth');
+  if (!('texture' in eyes)) throw new Error('Missing eyes');
+  const open = eyes.scale.y;
+  const fangs = top.scale.y;
+  for (const side of [-1, 1]) {
+    const { s, host, pose } = jawOn(side, stage, side !== 1);
+    const at = (p: number) => {
+      pose(p);
+      paper.rivals(s, cast.headliner, world, null);
+      frame(17 + s.time);
+    };
+    at(0.29);
+    const body = cast.headliner(host.uid);
+    if (!body) throw new Error('Missing jaw');
+    assert.equal(pieceOfShowground(body, 'flexPig').visible, true);
+    assert.ok(eyes.texture === art.cutout('sprinkles', 1));
+    assert.equal(Math.sign(eyes.scale.x), -side);
+    assert.ok(top.scale.y < fangs * 0.6);
+    at(0.53);
+    assert.equal(pieceOfShowground(body, 'last rep').visible, true);
+    assert.ok(eyes.scale.y < open * 0.18);
+    at(0.67);
+    assert.ok(eyes.scale.y > open * 0.9);
+    at(0.95);
+    assert.equal(pieceOfShowground(body, 'loaded').visible, true);
+    assert.ok(eyes.texture === art.cutout('sprinkles', 5));
+    closeToPin(eyes.scale.y, open);
+    closeToPin(top.scale.y, fangs);
+    cast.clear();
+  }
+});
+
+void test('a loaded wheel winces across every slow draw phase and still flies into both gums with its filling', async (t) => {
+  const { rig, view, art, frame, cast, paper, world, fit } =
+    await mountShowground(t, 1);
+  const { s, host } = bossBout(1);
+  const arc = host.path;
+  if (arc.type !== 'arc') throw new Error('Missing entrance');
+  const { span } = fit(320, 568);
+  const wheel = pieceOfShowground(view, 'rolling doughnut');
+  const sheep = pieceOfShowground(view, 'muffled bleat');
+  const eyes = pieceOfShowground(view, 'sugar rush');
+  const open = eyes.scale.y;
+  rig.wreck(0);
+  frame(15);
+  paper.kick(-1);
+  const draw = () => {
+    cast.update(s, s.time, 0, span);
+    paper.rivals(s, cast.headliner, world, null);
+    frame(15 + s.time);
+  };
+  while (s.time < arc.at + arc.span * 0.51) stepOnce(s);
+  for (let phase = 0; phase < 10; phase++) {
+    draw();
+    assert.ok(eyes.scale.y < open * 0.18, '12 Hz phase ' + phase);
+    assert.equal(wheel.parent, view);
+    closeToPin(eyes.rotation + wheel.rotation, 0);
+    assert.ok(sheep.scale.x > 0.4);
+    stepOnce(s);
+  }
+  const round = bossLaunch(s, host);
+  assert.equal(round.actor, 'cake');
+  cast.fire(s, host.uid, round.uid);
+  cast.enter(s, round.uid, span);
+  draw();
+  assert.ok('texture' in eyes && eyes.texture === art.cutout('sprinkles', 5));
+  frame(15 + s.time + 0.53);
+  assert.equal(wheel.parent, rig.flight);
+  const jaw = cast.headliner(host.uid);
+  if (!jaw) throw new Error('Missing jaw');
+  const top = pieceOfShowground(jaw, 'upper').toGlobal({ x: -101, y: 10 });
+  const low = pieceOfShowground(jaw, 'lower').toGlobal({ x: -101, y: -9 });
+  const centre = wheel.toGlobal({ x: 0, y: 0 });
+  closeToPin(centre.x, (top.x + low.x) / 2);
+  closeToPin(centre.y, (top.y + low.y) / 2);
+});
+
+void test('the bitten strongman gets a last flex outside both gums and folds under the live pie on either perch', async (t) => {
+  const stage = await mountShowground(t, 1);
+  const { cast } = stage;
+  for (const side of [-1, 1]) {
+    const { host, pose } = jawOn(side, stage, side === 1);
+    pose(0.43);
+    const jaw = cast.headliner(host.uid);
+    if (!jaw) throw new Error('Missing jaw');
+    const lower = pieceOfShowground(jaw, 'lower');
+    const arm = pieceOfShowground(lower, 'last rep');
+    const rest = arm.scale.x;
+    assert.equal(arm.visible, false);
+    for (const p of [0.56, 0.64]) {
+      pose(p);
+      assert.equal(arm.visible, true);
+      const joint = lower.toLocal({ x: 0, y: 0 }, arm);
+      const fist = lower.toLocal({ x: 53, y: -79 }, arm);
+      closeToPin(joint.x, -179);
+      closeToPin(joint.y, -3);
+      assert.ok(
+        fist.x < joint.x - 30 && fist.y < joint.y - 25,
+        'clear outside the mouth at ' + p,
+      );
+      assert.ok(fist.x > joint.x - 43, 'a flex must stop short of the pony');
+      assert.ok(arm.scale.x > rest * 1.35);
+    }
+    pose(0.66);
+    const links = jaw
+      .getChildrenByLabel('pork link', true)
+      .filter((link) => link.visible);
+    assert.equal(links.length, 3);
+    const positions = links.map(
+      (link) => lower.toLocal({ x: 0, y: 0 }, link).x,
+    );
+    assert.ok(Math.max(...positions) - Math.min(...positions) > 90);
+    pose(0.82);
+    assert.equal(pieceOfShowground(jaw, 'loaded').visible, true);
+    closeToPin(arm.scale.x, rest);
+    cast.clear();
   }
 });

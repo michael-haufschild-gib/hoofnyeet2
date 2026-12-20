@@ -123,6 +123,7 @@ export class Showground extends RidgeFrame {
     crowd: RidgeFrame['crowd'],
   ) {
     this.rollPast(s, world);
+    if (this.machine instanceof StickyWheel) this.machine.watch(s);
     if (this.ready === null || this.clock < this.ready || s.phase !== 'boss')
       return;
     if (!('track' in this.machine)) return;

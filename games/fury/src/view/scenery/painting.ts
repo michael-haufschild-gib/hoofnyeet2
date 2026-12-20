@@ -9,6 +9,7 @@ import type { Venue } from '../../sim/content/venues';
 import { CIRCUIT } from '../../sim/content/worlds';
 import type { FuryState, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import type { Layout } from '../controls/layout';
 import { SunkenFlume } from '../flume/depth';
 import {
   CAROUSEL_PARTS,
@@ -222,9 +223,21 @@ export class Painting {
     this.mirror.responsive?.kick(this.time, side);
   }
 
+  /** Raise the entire station together on short screens, leaving paint behind the lower keys. */
+  private frameBelt(layout?: Layout) {
+    if (!layout?.roof) return 0;
+    const { ground, roof, play, sky, board, ui } = layout;
+    const edge = board.split ? ground : sky.bout.top;
+    const paint = ground + roof - this.main.front.y;
+    const lip = (470 * this.span) / 1536;
+    return Math.max(0, Math.min(paint - play - 2, paint - lip - edge + 3 * ui));
+  }
+
   /** An empty move leaves the backdrop intact. A cover that saved the pony counts. */
-  react(s: FuryState, beltAge?: number) {
+  react(s: FuryState, layout?: Layout) {
     if (this.scene.level === 29) {
+      const beltAge = layout?.beltAge;
+      this.view.y = this.frameBelt(layout);
       const a = this.main.details;
       const b = this.mirror.details;
       if (a instanceof MidwayMotion) a.beltAge = beltAge;

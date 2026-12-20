@@ -12,7 +12,7 @@ class EggQueue {
   private readonly queue: Sprite[] = [];
   private readonly bases: Sprite[] = [];
   private readonly rollers: Container[] = [];
-  private readonly stain: Sprite;
+  readonly stain: Sprite;
 
   constructor(layer: Container, art: MidwaySheet) {
     const past = layer.addChild(new Container());
@@ -118,10 +118,23 @@ class EggQueue {
     const hit = midwayArc(t - 2.07, 1.22);
     const target = this.queue[15];
     this.stain.visible = hit > 0;
-    if (target) {
+    if (!target) return;
+    this.stain.scale.set(1.87 * hit, 1.73 * hit);
+    if (beltAge === undefined)
       this.stain.position.set(target.x + 12, target.y - 56);
-      this.stain.scale.set(1.87 * hit, 1.73 * hit);
-    }
+    else this.mark(target);
+  }
+
+  /** Keep one fleck on the shoulder of the tumbling shell. @hot */
+  private mark(target: Sprite) {
+    const c = Math.cos(target.rotation),
+      r = Math.sin(target.rotation);
+    const dx = 10 * target.scale.x,
+      dy = -46 * target.scale.y;
+    this.stain.position.set(
+      target.x + c * dx - r * dy,
+      target.y + r * dx + c * dy,
+    );
   }
 }
 
@@ -189,6 +202,17 @@ export class YolkBelt {
     this.eyes.scale.y += startle * 0.27;
     this.mouth.scale.y += startle * 0.71;
     this.mouth.scale.x += startle * 0.39;
+    // The belt reflects vertically. On the blink the pupils turn back to
+    // the queue, otherwise the recovered face spits through its own cheek.
+    const turn = 1 - 2 * ease.smoothstep((age - 0.42) / 0.22);
+    const side = turn < 0 ? -1 : 1;
+    const blink = midwayArc(age - 0.46, 0.14);
+    const pivot = this.yolk.pivot.x;
+    this.eyes.x = pivot + (this.eyes.x - pivot) * turn;
+    this.mouth.x = pivot + (this.mouth.x - pivot) * turn;
+    this.eyes.scale.y *= 1 - blink * 0.94;
+    this.eyes.scale.x *= side;
+    this.mouth.scale.x *= side * (1 - blink * 0.6);
   }
 
   /** The moving mouth, the spray and the next shell must stay connected on the turn. @hot */
@@ -201,8 +225,8 @@ export class YolkBelt {
     const fromX = face.x + c * dx - r * dy;
     const fromY = face.y + r * dx + c * dy;
     this.spit.position.set(
-      fromX + (869 - fromX) * flight,
-      fromY + (480 - fromY) * flight - 73 * arc,
+      fromX + (this.belt.stain.x - fromX) * flight,
+      fromY + (this.belt.stain.y - fromY) * flight - 73 * arc,
     );
   }
 
@@ -237,6 +261,8 @@ export class YolkBelt {
     if (beltAge !== undefined) {
       this.rightFace(beltAge);
       if (this.spit.visible) this.aim(flight, arc);
+      if (this.spray.visible)
+        this.spray.position.copyFrom(this.belt.stain.position);
     }
   }
 }

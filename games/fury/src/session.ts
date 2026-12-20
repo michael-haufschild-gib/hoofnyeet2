@@ -124,7 +124,7 @@ export class FurySession {
     const { art, audio } = this.loads;
     const roll = random(s.seed + 77);
     const pads = new Pads(art, roll);
-    const pony = new PonyView(art, this.painter, stage.world);
+    const pony = new PonyView(art, this.painter, stage);
     const hud = new Hud(art);
     const tape = new TapeView();
     const stunts = new Stunts(art.common('sprites/straightLeg'));
@@ -290,6 +290,13 @@ export class FurySession {
     return side;
   }
 
+  private bill(s: FuryState, beat: number) {
+    const { layout, show } = this;
+    const ribs = this.stampede.pocket(layout);
+    show.banner.update(s, layout, beat, this.specials.atomic.onStage || !!ribs);
+    return show.banner.room(s, ribs);
+  }
+
   /**
    * Moves every view on by `dt` seconds (0 while paused) and places the
    * world, the attackers where they stand at `renderTime` (the frame's
@@ -329,10 +336,10 @@ export class FurySession {
     show.machinery.update(beat);
     show.loadout.update(s, layout, dt);
     show.gore.update(dt, layout);
-    show.banner.update(s, layout, beat, this.specials.atomic.onStage);
+    const room = this.bill(s, beat);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
     show.pads.update(s, layout, show.cast, dt, taps);
-    show.popups.update(dt, layout, show.banner.room(s), show.supers.swallowed);
+    show.popups.update(dt, layout, room, show.supers.swallowed);
     show.lens.update(
       dt,
       layout,
@@ -343,7 +350,7 @@ export class FurySession {
     show.rupture.update(dt, layout);
     show.ink.update(dt, layout, rampage(s), dangerOf(s));
     const painting = this.stage.scenery.live;
-    painting?.react(s, layout.beltAge);
+    painting?.react(s, layout);
     painting?.rivals(
       s,
       show.cast.headliner,

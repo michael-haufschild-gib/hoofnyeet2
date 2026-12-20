@@ -130,7 +130,8 @@ class Upright {
     this.side = new Sprite(parts.frame('panel'));
     this.side.label = 'side panel';
     this.front.anchor.set(0.5, 0.975);
-    this.side.anchor.set(0.5, 0.965);
+    // The upright's painted shoulder spans x54..88 inside a 120px cell.
+    this.side.anchor.set(71 / 120, 0.965);
     this.view.addChild(this.front, this.side);
   }
 
@@ -138,9 +139,9 @@ class Upright {
     const edge = along > 0 ? 1 : -1;
     const depth = along * 0.92;
     this.front.scale.set(across, 1);
-    this.front.position.set(-depth * 31, 54);
+    this.front.position.set(-depth * 15, 54);
     this.side.scale.set(depth, 1);
-    this.side.position.set(Math.abs(across) * 68 * edge, 54);
+    this.side.position.set(Math.abs(across) * 58 * edge, 54);
     this.view.rotation = lift * 0.026;
   }
 }

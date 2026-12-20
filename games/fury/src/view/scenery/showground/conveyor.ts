@@ -74,6 +74,8 @@ class Filling {
 export class Conveyor {
   readonly wheel = new Container({ label: 'rolling doughnut' });
   private readonly eyes;
+  private readonly alarm;
+  private readonly glare;
   private readonly top;
   private readonly jaw;
   private readonly snack;
@@ -102,13 +104,57 @@ export class Conveyor {
     this.top = stuntProp(art, 'sprinkles', this.wheel, 6, 70, 'upper teeth');
     this.jaw = stuntProp(art, 'sprinkles', this.wheel, 7, 75, 'lower teeth');
     this.eyes = stuntProp(art, 'sprinkles', this.wheel, 5, 92, 'sugar rush');
+    this.alarm = art.cutout('sprinkles', 1);
+    this.glare = this.eyes.texture;
     this.snack = new RunningLink(art);
     view.addChild(this.snack.view);
     this.filling = new Filling(this.wheel, art);
   }
 
+  /** The other mouth swallows its fangs. Its eyes follow the act even on a rolling tyre. @hot */
+  private wince(glance: number) {
+    const p = Math.abs(glance);
+    const { eyes, top, jaw, wheel } = this;
+    const size = Math.abs(eyes.scale.x);
+    if (p < 0.16 || p >= 0.84) {
+      if (eyes.texture === this.glare) return;
+      eyes.texture = this.glare;
+      eyes.scale.set(size);
+      top.scale.y = top.scale.x;
+      jaw.scale.y = jaw.scale.x;
+      return;
+    }
+    const tuck = ease.smoothstep(
+      Math.min((p - 0.16) / 0.12, (0.84 - p) / 0.15),
+    );
+    const blink = ease.smoothstep(
+      Math.min((p - 0.47) / 0.04, (0.66 - p) / 0.065),
+    );
+    const recoil = ventImpulse(p, 0.5, 0.597, 0.749);
+    top.scale.y = top.scale.x * (1 - 0.72 * tuck);
+    jaw.scale.y = jaw.scale.x * (1 - 0.74 * tuck);
+    top.y += 8 * tuck;
+    jaw.y -= 8 * tuck;
+    const side = Math.sign(glance);
+    const x = side * (18 * tuck - 31 * recoil);
+    const y = -47 + 8 * tuck - 16 * recoil;
+    const c = Math.cos(wheel.rotation);
+    const s = Math.sin(wheel.rotation);
+    if (eyes.texture !== this.alarm) eyes.texture = this.alarm;
+    const roll = 1 - tuck;
+    eyes.rotation =
+      tuck === 1
+        ? -wheel.rotation
+        : eyes.rotation * roll + Math.atan2(-s * tuck, roll + c * tuck);
+    eyes.position.set(
+      eyes.x * roll + (x * c + y * s) * tuck,
+      eyes.y * roll + (y * c - x * s) * tuck,
+    );
+    eyes.scale.set(-side * size, size * (1 - 0.9 * blink));
+  }
+
   /** Before the first wreck the mouth only snaps at the departing lunch. @hot */
-  roll(t: number, left: number, w: MidwayWreck | null) {
+  roll(t: number, left: number, w: MidwayWreck | null, glance: number) {
     const age = w?.elapsed ?? -1;
     const jam = ease.smoothstep((age - 0.27) / 0.15);
     const catchUp = ventImpulse(t, SWALLOW - 0.36, SWALLOW, SWALLOW + 0.4);
@@ -128,6 +174,7 @@ export class Conveyor {
     const part = 19 * catchUp + 8 * jam;
     this.top.y = -10 - part - 2 * Math.sin(t * 7);
     this.jaw.y = 13 + part;
+    this.wince(glance);
     run(this.snack, t, left, this.wheel);
     this.filling.stuff(t, age, lift, this.wheel);
     for (const roller of this.motor) roller.rotation = -t * 2.37 - wind;

@@ -81,7 +81,7 @@ export function rollReturnVenue(
   margin: number,
 ) {
   if (margin <= span + 0.25) return shift + pan;
-  const range = span - pan - margin;
+  const range = span + Math.abs(pan) - margin;
   return pan + (range * shift) / (range + Math.abs(shift));
 }
 

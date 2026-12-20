@@ -1,6 +1,6 @@
 import { Container, Point, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
-import type { Enemy } from '../../../sim/types/types';
+import type { Enemy, FuryState } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
 import { pictureOf, stuntProp } from '../../gear/acts';
 import { midwayArc } from '../midway/mechanism';
@@ -94,11 +94,25 @@ export class StickyWheel {
   private reach = 1;
   private spin = 1;
   private loadedAngle = 0;
+  private glance = 0;
 
   constructor(stage: RidgeFrame, art: FuryArt) {
     this.stage = stage;
     this.belt = new Conveyor(stage.view, art);
     this.teeth = new Dentures(stage, art);
+  }
+
+  /** Only the first arc carries the strongman. A perch swap cannot replay his bite. */
+  watch(s: FuryState) {
+    this.glance = 0;
+    if (s.phase !== 'boss' || this.fling !== null) return;
+    for (const e of s.enemies) {
+      if (e.actor !== this.actor || e.kind !== 'boss') continue;
+      const arc = e.path;
+      if (e.count === 0 && arc.type === 'arc')
+        this.glance = e.side * ease.linear((s.time - arc.at) / arc.span);
+      return;
+    }
   }
 
   private aim(seconds: number, body: Container) {
@@ -174,7 +188,7 @@ export class StickyWheel {
   frame(t: number, w: MidwayWreck | null, seconds: number) {
     const age = this.fling === null ? -1 : seconds - this.fling;
     const crunch = this.snap === null ? -1 : seconds - this.snap;
-    this.belt.roll(t, this.stage.left, w);
+    this.belt.roll(t, this.stage.left, w, this.glance);
     if (age >= 0) this.catapult(age, crunch);
     this.belt.coat(w, ease.smoothstep(age / DEPART));
   }

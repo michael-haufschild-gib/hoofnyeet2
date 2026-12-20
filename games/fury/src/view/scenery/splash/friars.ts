@@ -1,4 +1,4 @@
-import { Container, Sprite, type Texture } from 'pixi.js';
+import { Container, type Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import { TornNave } from './split';
 import { VenueTube } from './tube';
@@ -102,7 +102,7 @@ class Friar {
     this.arm.scale.set(Math.hypot(dx, dy) / 98, side * 0.55);
   }
 
-  /** The eye, the fingers and the fence carry three different points of the same gut. @hot */
+  /** Both loose ends meet with a shared horizontal tangent, even on opposed kicks. @hot */
   lace(rear: VenueTube, front: VenueTube, span: number, w: VenueImpact) {
     const index = this.side === 1 ? 0 : 1;
     const x = this.side * (94 + 41 * span);
@@ -130,16 +130,9 @@ class Friar {
       y,
       size,
     );
-    front.wind(
-      index,
-      x,
-      y,
-      this.side * 58,
-      -13 - 24 * bulge,
-      0,
-      -74 - 44 * w.hit,
-      size * 1.17,
-    );
+    const tug = 29 * w.sway;
+    const knot = -34 - (1 - w.hold) * 108 - 72 * w.hit;
+    front.wind(index, x, y, tug + this.side * 58, knot, tug, knot, size * 1.17);
   }
 }
 
@@ -183,7 +176,7 @@ class Choirboy {
   }
 }
 
-/** The monks catch both ends on the rail and fight the same open zip from opposite sides. */
+/** The monks fight a single open zip, tugging the same loop from opposite sides. */
 export class Unravelling {
   readonly view = new Container({ label: 'split intestine' });
   readonly ready = 0.4;
@@ -192,7 +185,6 @@ export class Unravelling {
   private readonly altar;
   private readonly rear;
   private readonly front;
-  private readonly rail;
   private readonly choir;
 
   constructor(art: FuryArt, panel: PaintSource) {
@@ -202,9 +194,6 @@ export class Unravelling {
     this.rear = new VenueTube(this.view, page, 4, 'gut-string');
     this.left = new Friar(this.view, art, -1);
     this.right = new Friar(this.view, art, 1);
-    this.rail = this.view.addChild(new Sprite(art.rail('gut')));
-    this.rail.anchor.set(0.5);
-    this.rail.label = 'knotted fence';
     this.front = new VenueTube(this.view, page, 2, 'gut-string');
   }
 
@@ -217,14 +206,11 @@ export class Unravelling {
     const opening =
       w.hold * (9 + rip * (34 - 24 * stuff + 18 * w.hit + 9 * w.weight));
     this.altar.frame(this.left.reach, this.right.reach, span, opening, w.sway);
-    this.rail.position.set(0, -40 + 6 * w.hit);
-    this.rail.scale.set(0.44 + 0.22 * span, 0.89);
     this.choir.frame(t, w, stuff, tier, feed);
     this.front.view.visible = w.elapsed > 0;
     this.rear.view.visible = w.elapsed > 0;
     if (w.elapsed <= 0) return;
     this.left.lace(this.rear, this.front, span, w);
     this.right.lace(this.rear, this.front, span, w);
-    this.rail.rotation = 0.02 * w.sway * ease.outQuad(feed / 0.11);
   }
 }

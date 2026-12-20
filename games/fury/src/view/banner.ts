@@ -181,12 +181,12 @@ export class Banner {
   }
 
   /** Leave the last marks in place for the stage fade, then yield to the verdict. */
-  room(s: FuryState): HitLabelRoom {
+  room(s: FuryState, quiet: HitLabelRoom = 'wave'): HitLabelRoom {
     if (this.introducing) return 'hidden';
     if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
     if (bankedAttack(s)?.id === 'orbital') return 'orbital';
     if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
-    return this.speaking ? 'below' : 'wave';
+    return this.speaking ? 'below' : quiet;
   }
 
   /** Opening names yield the floor at the first injury or interruption. */

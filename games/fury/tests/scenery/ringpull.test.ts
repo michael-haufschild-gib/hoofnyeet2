@@ -87,12 +87,13 @@ void test('a kick before the pool breaks leaves one swimmer and the first paid i
   assert.equal(part('wrong end').visible, true);
 });
 
-void test('the reef plunger keeps a fixed seal while both legs pump the handle, the bench sinks and its upside-down occupants reappear from the porcelain', async (t) => {
-  const { scene, at, part } = await pool(t, 6);
+void test('the reef plunger keeps a fixed seal while both legs pump the handle, the swimmers sink and return upside down through the porcelain', async (t) => {
+  const { scene, at, part, art } = await pool(t, 6);
   const seal = part('glass seal');
   const grip = part('grip');
-  const seat = part('hot seat');
-  const board = part('sawn off seat');
+  const swimmer = part('reef swimmer');
+  const guest = node(swimmer, 'flustered fan');
+  const rim = node(swimmer, 'near rim');
   at(1);
   assert.equal(seal.visible, false);
   scene.wreck(1);
@@ -102,23 +103,42 @@ void test('the reef plunger keeps a fixed seal while both legs pump the handle, 
   const x = grip.x;
   const latch = seal.x;
   assert.equal(seal.visible, true);
-  assert.equal(board.y, 6);
+  assert.equal(rim.y, -13);
+  assert.equal(Math.abs(guest.rotation), 0);
   scene.kick(2.1, 1);
   scene.kick(2.1, -1);
   at(2.193);
   assert.equal(seal.x, latch);
   assert.ok(grip.x > x + 38);
   at(2.74);
-  assert.equal(seat.visible, false);
+  assert.equal(swimmer.visible, false);
   assert.equal(part('flushed').visible, true);
   at(2.84);
-  assert.equal(seat.visible, true);
-  assert.ok(seat.x > 70 && seat.y < -128);
+  assert.equal(swimmer.visible, true);
+  assert.ok(swimmer.x > 70 && swimmer.y < -128);
+  at(3.32);
+  const swimmers = scene.view.getChildrenByLabel('reef swimmer', true);
+  assert.equal(swimmers.length, 3);
+  for (const body of swimmers) {
+    const [far, fan, near] = body.children;
+    if (!far || !fan || !near) throw new Error('Missing swim ring');
+    assert.equal(far.label, 'far rim');
+    assert.equal(near.label, 'near rim');
+    assert.equal(far.y, fan.y);
+    assert.equal(near.y, fan.y);
+    assert.equal(far.rotation, near.rotation);
+    assert.equal(far.scale.y, near.scale.y);
+    assert.ok(near.height < fan.height * 0.25);
+  }
   at(4.2);
-  assert.equal(board.y, -74);
+  assert.equal(rim.y, -43);
+  assert.equal(guest.rotation, -Math.PI);
   assert.equal(part('flushed').visible, false);
   scene.kick(4.2, 1);
   at(4.32);
+  const plank = art.cutout('ringpull', 7);
+  for (const bit of scene.view.getChildrenByLabel('pumped out', true))
+    assert.ok('texture' in bit && bit.texture !== plank);
   assert.equal(part('flushed').visible, true);
   assert.equal(seal.x, latch);
 });
@@ -128,6 +148,48 @@ function isMesh(
 ): node is ReturnType<typeof paintGrid> {
   return 'geometry' in node;
 }
+
+void test('the friars can take the stage with only their costumes while the crowd rail is still loading', async (t) => {
+  const art = theatre(t, 1368, 912);
+  await art.load(costumePath('acid'));
+  assert.equal(art.rail('gut').width, 1);
+  assert.equal(waterReady(11, art), true);
+});
+
+void test('the friars tie one continuous loop between their hands and drag the knot toward either kick without hanging a second fence', async (t) => {
+  const { scene, art, at, part } = await pool(t, 10);
+  const rail = art.rail('gut');
+  assert.equal(rail.width, 1024);
+  const stage = part('split intestine');
+  assert.equal(
+    stage.children.some((c) => 'texture' in c && c.texture === rail),
+    false,
+  );
+  const front = stage.getChildrenByLabel('gut-string').filter(isMesh)[1];
+  if (!front) throw new Error('Missing gut loop');
+  const xy = front.geometry.positions;
+  const row = xy.length / 4;
+  const knot = () => {
+    const a = row - 2;
+    const b = xy.length - 2;
+    assert.deepEqual(xy.slice(a, a + 2), xy.slice(b, b + 2));
+    assert.deepEqual(
+      xy.slice(a + row, a + row + 2),
+      xy.slice(b - row, b - row + 2),
+    );
+    return xy[a] ?? 0;
+  };
+  scene.wreck(1);
+  at(1.8);
+  assert.equal(knot(), 0);
+  scene.kick(2, -1);
+  at(2.093);
+  assert.ok(knot() < -18);
+  scene.kick(3, 1);
+  scene.fitSky(-0.31, 0.95);
+  at(3.093);
+  assert.ok(knot() > 18);
+});
 
 void test('opposite kicks pull opposite ends of the gut and the friars hold the same rope through a resize without replacing its buffers', async (t) => {
   const { scene, at, part, art } = await pool(t, 10);
@@ -199,6 +261,9 @@ void test('a blow on the posed king spits a seal and the fatal belly flop cracks
   scene.rival(host, boss);
   at(1.18);
   assert.ok(seal.visible && seal.y < -100);
+  const buoy = art.cutout('ringpull', 0);
+  const ring = node(boss, 'returned ring');
+  assert.ok(ring.visible && 'texture' in ring && ring.texture === buoy);
   scene.rival(host, boss);
   at(1.56);
   assert.equal(seal.visible, false);
@@ -220,6 +285,8 @@ void test('a blow on the posed king spits a seal and the fatal belly flop cracks
   finish(0.79);
   assert.equal(reef.visible, true);
   assert.ok(node(boss, 'evacuated seal').y < -97);
+  const float = node(boss, 'flushed ring');
+  assert.ok(float.visible && 'texture' in float && float.texture === buoy);
   assert.ok(node(boss, 'royal geyser').scale.y > 1.6);
   const spout = node(boss, 'evacuated seal');
   const held = [spout.x, spout.y, spout.rotation];

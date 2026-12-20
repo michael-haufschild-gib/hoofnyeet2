@@ -139,7 +139,8 @@ class RunawaySheet {
   }
 }
 
-function rim(art: FuryArt, y: number) {
+/** Both pools layer the swimmer between the painted lips of one ring. */
+export function swimRim(art: FuryArt, y: 0 | 72) {
   const half = new Sprite(art.frame(costumePath('ringpull'), 0, y, 144, 72));
   half.label = y === 0 ? 'far rim' : 'near rim';
   half.anchor.set(0.5, y === 0 ? 1 : 0);
@@ -163,7 +164,7 @@ export class HighDive {
   private readonly splash: Sprite[] = [];
 
   constructor(art: FuryArt) {
-    this.far = this.view.addChild(rim(art, 0));
+    this.far = this.view.addChild(swimRim(art, 0));
     this.bather = this.guard.addChild(pictureOf(art.fan('guardFan'), 135));
     this.shock = stuntProp(
       art,
@@ -179,7 +180,7 @@ export class HighDive {
     this.bones = SUIT.map(
       (joint, i) => new LostBones(this.view, art, joint, i),
     );
-    this.near = this.view.addChild(rim(art, 72));
+    this.near = this.view.addChild(swimRim(art, 72));
     for (let i = 0; i < 2; i++) {
       const spout = stuntProp(art, 'ringpull', this.view, 5, 94, 'pool spray');
       spout.anchor.set(0.5, 0.97);

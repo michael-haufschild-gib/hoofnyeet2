@@ -10,6 +10,7 @@ import type { FuryState, Side } from '../../sim/types/types';
 import { KNOCKOUT_TIME } from '../../sim/tuning';
 import { HATS, hatsWorn, MAX_HATS } from '../../sim/gear/rank';
 import type { FuryArt } from '../art';
+import type { FuryStage } from '../stage';
 
 /** World units: how wide a hat is and how far each sits above the last. */
 const WIDTH = 44;
@@ -69,12 +70,14 @@ export class HatTower {
   readonly view = new Container();
   private readonly worn: Worn[] = [];
   private readonly art: FuryArt;
+  private readonly stage?: Pick<FuryStage, 'layout'>;
   private landing = -1;
   private started = false;
   /** Glints that sweep up the pile, so a tall one reads as treasure. */
   private readonly sheen = unownedPass(SHEEN);
 
-  constructor(art: FuryArt) {
+  constructor(art: FuryArt, stage?: Pick<FuryStage, 'layout'>) {
+    this.stage = stage;
     this.art = art;
     this.view.filters = [this.sheen.filter];
     this.view.once('destroyed', () => this.sheen.dispose());
@@ -150,6 +153,15 @@ export class HatTower {
     return Math.max(tap, 1 - ease.smoothstep((after - RELEASE) / UNFOLD));
   }
 
+  /** The reversed tower bends clear of the keys immediately on a phone turn. Keep its spring state through the cut. @hot */
+  private bend(reach: number) {
+    const l = this.stage?.layout;
+    if (!l?.roof) return 0;
+    const edge = l.board.split ? l.ground : l.sky.bout.top;
+    const room = (edge - l.roof) / l.zoom;
+    return reach * ease.linear((350 - room) / 120);
+  }
+
   /** At touchdown the crown flops over the shoulders, leaving the laughing cloud above it. @hot */
   update(s: FuryState, time: number, dt: number, kick: number) {
     if (!this.worn.length) return;
@@ -166,14 +178,15 @@ export class HatTower {
         ? 0
         : ease.smoothstep((after + 4) / 12) *
           (1 - ease.smoothstep((after - RELEASE + 7) / UNFOLD));
-    const fold = Math.max(bow, landing, tuck);
+    const bend = this.bend(reach);
+    const fold = Math.max(bow, landing, tuck, 0.5 * bend);
     this.view.scale.y = 1 - 0.39 * fold * reach;
     let y = 0;
     for (let i = 0; i < this.worn.length; i++) {
       const hat = this.worn[i];
       if (!hat) continue;
       recoil(hat, load, dt * (64 - i * 3.5));
-      const press = hat.press;
+      const press = Math.max(hat.press, bend);
       const drag = press - hat.speed * 0.82;
       const flop = fold * reach * drag;
       const sway = Math.sin(time * 2.3 + i * 0.55) * (1 - press * 0.78);

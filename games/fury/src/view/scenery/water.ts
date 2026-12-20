@@ -29,9 +29,7 @@ const COSTUMES: Record<WetWorld, readonly string[]> = {
 function dressed(realm: WetWorld, art: FuryArt) {
   for (const path of COSTUMES[realm])
     if (art.get(path).width <= 1) return false;
-  return realm === 'gut'
-    ? art.rail('gut').width > 1
-    : art.fan('guardFan').width > 1;
+  return realm === 'gut' || art.fan('guardFan').width > 1;
 }
 
 /** The sheet can arrive before the borrowed actors finish decoding on a trip. */

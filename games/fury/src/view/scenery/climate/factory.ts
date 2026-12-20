@@ -1,8 +1,10 @@
 import { Container } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import { CLIMATE } from '../../../content/climate';
+import { KNOCKOUT_CUES } from '../../../content/finish';
 import type { Enemy, FuryState, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
+import { ventImpulse } from '../vents/marks';
 import { Chimney } from './boiler';
 import { Polluter } from './polluter';
 import { Windfall } from './windfall';
@@ -55,6 +57,19 @@ export class ClimateWorks {
     this.view.scale.set(scale);
     this.left.view.x = -wing;
     this.right.view.x = wing;
+  }
+
+  /** The planet lands on the same tick on both sides of the sheet. @hot */
+  punch(age: number) {
+    const slit =
+      ease.smoothstep((age - 0.023) / 0.112) *
+      ease.smoothstep((0.93 - age) / 0.19);
+    const t = age - KNOCKOUT_CUES.breakup;
+    const crush = ventImpulse(t, -0.066, 0, 0.096);
+    const rebound = ventImpulse(t, 0, 0.096, 0.203);
+    const rise = 35 - 31 * crush + 11 * rebound;
+    this.left.punch(slit, rise, crush);
+    this.right.punch(slit, rise, crush);
   }
 
   /** Both legs have independent switches. @hot */

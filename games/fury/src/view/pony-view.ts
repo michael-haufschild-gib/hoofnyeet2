@@ -39,6 +39,7 @@ import {
   winningDelay,
 } from './pony/strike';
 import { Aura } from './shaders/aura';
+import type { FuryStage } from './stage';
 
 /** What a gone pony's moves raise. */
 const NO_EVENTS: readonly RigEvent[] = [];
@@ -135,7 +136,7 @@ export class PonyView {
    * page's render host; without one (the pose trace) every coat shows the
    * art as drawn.
    */
-  constructor(art: FuryArt, painter?: CoatPainter, world?: Container) {
+  constructor(art: FuryArt, painter?: CoatPainter, stage?: FuryStage) {
     this.pose = createPose(this.rig);
     const scope = createScope('pony');
     this.view = new Aura(painter ?? null, scope);
@@ -152,12 +153,12 @@ export class PonyView {
     this.moves = new PonyMoves(this.rig);
     this.jump = new Somersault(this.rig);
     const drawn = this.drawn.view;
-    this.gag = new Backfire(this.rig, drawn, art, world ?? drawn);
+    this.gag = new Backfire(this.rig, drawn, art, stage?.world ?? drawn);
     this.layer = ponyPoseLayer(this.rig);
     this.solve = ponyGround(this.rig);
     this.extras = extraTargets(this.rig);
     this.body = (this.rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
-    this.hats = new HatTower(art);
+    this.hats = new HatTower(art, stage);
     this.flight = new Flight(art);
     this.back.addChild(this.flight.farWing);
     this.front.addChild(this.flight.jetpack, this.flight.nearWing);
@@ -417,9 +418,8 @@ export class PonyView {
     this.repaint(s.stop);
     this.heat(s, dt);
     this.flight.update(time, dt, this.swagger, s.phase === 'travel');
-    const kicked = this.place(s, time, jig);
+    const kick = kickStrength(time, this.place(s, time, jig));
     this.ground();
-    const kick = kickStrength(time, kicked);
     this.outfit.pose(s, this.pose, time, kick);
     this.hats.view.y = this.outfit.hatLift;
     this.hats.wear(s);

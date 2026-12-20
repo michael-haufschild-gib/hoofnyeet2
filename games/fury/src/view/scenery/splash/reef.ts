@@ -5,6 +5,7 @@ import { pictureOf, stuntProp } from '../../gear/acts';
 import { midwayArc } from '../midway/mechanism';
 import type { VenueImpact } from '../venues/response';
 import { ventImpulse } from '../vents/marks';
+import { swimRim } from './dive';
 import { RoyalSplash } from './throne';
 import { VenueTube } from './tube';
 import { costumePath } from '../../players/program';
@@ -69,9 +70,10 @@ class Suction {
   }
 }
 
-class Bleacher {
-  private readonly seat = new Container({ label: 'hot seat' });
-  private readonly beam;
+class Swimmer {
+  private readonly float = new Container({ label: 'reef swimmer' });
+  private readonly far;
+  private readonly near;
   private readonly guest;
   private readonly cheering;
   private readonly panic;
@@ -86,13 +88,15 @@ class Bleacher {
           ? art.fan('guardFan')
           : art.actor('siren');
     this.panic = column === 0 ? art.cutout('ringpull', 6) : this.cheering;
-    layer.addChild(this.seat);
-    this.guest = this.seat.addChild(pictureOf(this.cheering, 86));
-    this.guest.anchor.set(0.5, 0.89);
-    this.beam = stuntProp(art, 'ringpull', this.seat, 7, 102, 'sawn off seat');
+    layer.addChild(this.float);
+    this.far = this.float.addChild(swimRim(art, 0));
+    this.guest = this.float.addChild(pictureOf(this.cheering, 86));
+    this.guest.anchor.set(0.5, 0.72);
+    this.guest.label = 'flustered fan';
+    this.near = this.float.addChild(swimRim(art, 72));
   }
 
-  /** The board goes down last and comes up first so it lands upside down on the spectator. @hot */
+  /** The float lands upright with the bather still threaded through it upside down. @hot */
   frame(t: number, feed: number, w: VenueImpact, span: number, bowl: Sprite) {
     const col = this.column;
     const age = feed - (col + 1) * 0.16;
@@ -111,16 +115,16 @@ class Bleacher {
     const x = rest + (9 - rest) * take + radius * Math.cos(whirl);
     const y = home + (-62 - home) * take + radius * 0.57 * Math.sin(whirl);
     const mark = 1 - take + up;
-    this.seat.visible = mark > 0;
-    if (!this.seat.visible) return;
-    this.seat.position.set(
+    this.float.visible = mark > 0;
+    if (!this.float.visible) return;
+    this.float.position.set(
       take < 1 ? x + 21 * hit : waterX + (rest - waterX + 32 * hit) * shoot,
       take < 1
         ? y - 9 * hit
         : waterY + (home - waterY) * shoot - (116 + 15 * col) * fall - 18 * hit,
     );
-    this.seat.scale.set(mark);
-    this.seat.rotation =
+    this.float.scale.set(mark);
+    this.float.rotation =
       0.13 * Math.sin(3 * t + col) + 0.31 * w.sway + TAU * (take + shoot);
     const faced = age < 0 ? this.cheering : this.panic;
     if (this.guest.texture !== faced) {
@@ -128,10 +132,12 @@ class Bleacher {
       this.guest.setSize(86);
     }
     this.guest.rotation = -0.37 * w.sway - Math.PI * overturn;
-    this.guest.y = -56 * overturn - 14 * hit;
-    this.beam.rotation = 0.21 + 0.21 * w.sway + Math.PI * overturn;
-    this.beam.y = 6 - 80 * overturn - 18 * fall - 15 * hit;
-    this.beam.scale.x = 0.69 + 0.22 * span;
+    this.guest.y = -13 - 30 * overturn - 14 * hit;
+    this.far.y = this.near.y = this.guest.y;
+    this.far.rotation = this.near.rotation =
+      0.16 * w.sway + 0.09 * Math.sin(4 * t + col);
+    this.far.scale.set(0.56 + 0.16 * span, 0.23 + 0.025 * hit);
+    this.near.scale.copyFrom(this.far.scale);
   }
 }
 
@@ -146,7 +152,7 @@ export class Backwash {
   private readonly pump;
   private readonly bowl;
   private readonly jet;
-  private readonly seats: Bleacher[] = [];
+  private readonly swimmers: Swimmer[] = [];
   private readonly falls: Sprite[] = [];
   private live: RoyalSplash | undefined;
 
@@ -166,9 +172,9 @@ export class Backwash {
     this.jet = stuntProp(art, 'ringpull', this.view, 5, 145, 'flushed');
     this.jet.anchor.set(0.49, 0.95);
     for (let i = -1; i <= 1; i++)
-      this.seats.push(new Bleacher(this.view, art, i));
+      this.swimmers.push(new Swimmer(this.view, art, i));
     this.pump = new Suction(this.view, art);
-    for (const item of [6, 7, 6, 7])
+    for (const item of [6, 0, 6, 0])
       this.falls.push(
         stuntProp(art, 'ringpull', this.view, item, 70, 'pumped out'),
       );
@@ -222,13 +228,14 @@ export class Backwash {
     this.jet.rotation = 0.14 * Math.sin(t * 12) - 0.14;
   }
 
-  /** The whole stand goes once. The next pumps blast the stragglers out one at a time. @hot */
+  /** The swimmers go once. The next pumps blast the stragglers out one at a time. @hot */
   frame(t: number, feed: number, w: VenueImpact, span: number, tier: number) {
     if (this.live?.owner.destroyed) this.live = undefined;
     this.live?.frame(t);
     this.pump.frame(t, w, span);
     this.release(t, feed, w, span);
-    for (const seat of this.seats) seat.frame(t, feed, w, span, this.bowl);
+    for (const swimmer of this.swimmers)
+      swimmer.frame(t, feed, w, span, this.bowl);
     const count = tier < 2 ? 4 : 2;
     for (let i = 0; i < this.falls.length; i++) {
       const bit = this.falls[i];

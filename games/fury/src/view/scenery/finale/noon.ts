@@ -5,7 +5,7 @@ import type { MidwaySheet } from '../midway/pages';
 import type { MidwayWreck } from '../midway/wreck';
 
 class Second {
-  private readonly face: Container;
+  readonly face: Container;
   private readonly spring: Sprite;
   private readonly sleeve: Sprite;
   private readonly hand: Sprite;
@@ -95,7 +95,26 @@ export class NoonDuel {
     this.red.frame(82 + 3 * winding + 17 * floor, left, hitRed, tier);
     this.gold.frame(43 - 3 * winding + 16 * floor, right, hitGold, tier);
     const ring = w?.lift ?? floor;
-    this.bell.rotation =
-      0.24 + 0.19 * winding + 0.67 * Math.sin(19 * time) * ring;
+    const swing = 0.24 + 0.19 * winding + 0.67 * Math.sin(19 * time) * ring;
+    this.crown(swing, w);
+  }
+
+  /** Brass buckles before the handle slips. Transfer the pivot to the lip so
+   * the marshal can keep boxing with the bell on his cap. @hot */
+  private crown(swing: number, w: MidwayWreck | null) {
+    const power = w?.power ?? 0;
+    const dent = ease.linear(1.125 * power);
+    const fall = ease.smoothstep(9 * power - 8);
+    const head = this.red.face;
+    const x = head.x + 23 * Math.sin(head.rotation);
+    const y = head.y - 23 * Math.cos(head.rotation);
+    const tilt = head.rotation + 0.55 + 0.14 * (w?.swing ?? 0);
+    this.bell.pivot.set(12 + 37 * fall, 19 + 24 * fall);
+    this.bell.position.set(
+      (922 - 10 * dent) * (1 - fall) + x * fall,
+      (404 - 12 * dent) * (1 - fall) + y * fall - 27 * midwayArc(fall, 1),
+    );
+    this.bell.rotation = (swing + 0.44 * dent) * (1 - fall) + tilt * fall;
+    this.bell.scale.set(1 + 0.25 * dent, 1 - 0.2 * dent);
   }
 }

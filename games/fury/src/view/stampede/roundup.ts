@@ -51,8 +51,8 @@ class Spoke {
     return this.caught >= 0 && this.thrown < 0 && time - this.caught >= 0.14;
   }
 
-  lift(index: number, side: Side) {
-    this.hang.catch(this.view, index, side, this.blood);
+  lift(index: number, seats: number, side: Side) {
+    this.hang.catch(this.view, index, seats, side, this.blood);
   }
 
   suspended(layout: Layout, age: number) {
@@ -111,7 +111,7 @@ class Spoke {
     this.view.scale.set(ease.outBack(age / 0.12) * (1 + 0.18 * dy));
     this.view.alpha = 1 - ease.linear((depart - 0.39) / 0.17);
     this.bone.rotation = 0.35 * Math.cos(age * 17);
-    this.bone.y = 14 + 11 * (1 - t);
+    this.bone.position.set(0, 14 + 11 * (1 - t));
     this.face.visible = t > 0.16;
     this.face.y = 18 * (1 - t);
     this.face.rotation = -0.38 * Math.sin(age * 26);
@@ -209,7 +209,7 @@ export class Roundup {
     this.pose(s, s.time, layout, 0);
     let slot = 0;
     for (const rider of this.riders)
-      if (rider.seated(s.time)) rider.lift(slot++, side);
+      if (rider.seated(s.time)) rider.lift(slot++, seats, side);
     return true;
   }
 

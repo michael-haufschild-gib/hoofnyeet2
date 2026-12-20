@@ -129,9 +129,9 @@ class BellyFlop {
 
 function evacuation(front: Debris, spray: Debris, art: FuryArt) {
   const seal = art.cutout('ringpull', 6);
-  const plank = art.cutout('ringpull', 7);
+  const ring = art.cutout('ringpull', 0);
   front.toss(seal, 'evacuated seal', 0, 0.52, 119, 319, -708, 628, 5.8);
-  front.toss(plank, 'flushed seat', 0.068, 0.44, 112, 356, -427, 412, -7);
+  front.toss(ring, 'flushed ring', 0.068, 0.44, 92, 356, -427, 412, -7);
   spray.toss(art.actor('siren'), 'siren', 0.02, 0.49, 85, 118, -783, 696, 6);
   spray.toss(art.actor('pearl'), 'clam', 0.04, 0.47, 82, -177, -503, 460, -8);
   spray.toss(
@@ -200,8 +200,8 @@ export class RoyalSplash {
       -4,
     );
     this.spray.toss(
-      art.cutout('ringpull', 7),
-      'broken stand',
+      art.cutout('ringpull', 0),
+      'returned ring',
       0.039,
       0.42,
       78,

@@ -156,6 +156,13 @@ export class Stampede {
     }
   }
 
+  /** The wave has no boss plates. Use their empty gap for scores on short
+   * screens, or the usual space below the headline on a phone held upright. */
+  pocket(layout: Ring['stage']['layout']) {
+    if (this.lift < 0) return;
+    return layout.board.split ? 'boss' : 'below';
+  }
+
   /** Consume the whole fixed tick before interpolating. A release can travel through two targets on one display frame. */
   read(show: Ring, s: FuryState, events: readonly FuryEvent[]) {
     if (this.lift >= 0) this.advance(show, s);

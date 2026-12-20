@@ -1,4 +1,4 @@
-import { Container, type Sprite } from 'pixi.js';
+import { Container, Graphics, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
@@ -16,6 +16,41 @@ export function soot(
   const curl = stuntProp(art, 'paddock', layer, 0, size, 'soot');
   curl.tint = ink;
   return curl;
+}
+
+// The cut keeps TornSky's cream edge and dark ink. The lower flap folds in
+// front of the crank so the mechanism grows out of the paper.
+function socket() {
+  return new Graphics()
+    .poly([
+      -59, 6, -33, -6, -41, -18, -9, -10, 16, -24, 31, -11, 72, -21, 69, -10,
+      111, -7, 94, 10, 57, 15, 14, 11, -13, 18,
+    ])
+    .fill(0x35132f)
+    .poly([
+      -51, 5, -26, -4, -32, -13, 0, -5, 14, -18, 30, -6, 65, -16, 61, -5, 103,
+      -5, 88, 8, 12, 9, -15, 14,
+    ])
+    .fill(0xfffbd9)
+    .poly([-42, 4, -12, -4, 24, -7, 52, -2, 96, -3, 84, 9, 12, 11])
+    .fill(0x361731);
+}
+
+function lip() {
+  const flap = new Graphics()
+    .poly([
+      -50, -5, -12, -1, 3, -7, 33, 2, 62, -5, 106, -9, 81, 9, 72, 4, 48, 13, 12,
+      4, -8, 12,
+    ])
+    .fill(0x391532)
+    .poly([
+      -38, -2, -10, 2, 3, -3, 31, 5, 98, -6, 78, 5, 72, 0, 47, 9, 9, 1, -7, 8,
+    ])
+    .fill(0xfffbd9)
+    .poly([32, 5, 71, 0, 47, 9])
+    .fill(0xf19848);
+  flap.y = 10;
+  return flap;
 }
 
 class Operator {
@@ -70,6 +105,13 @@ class Operator {
 export class Chimney {
   readonly view = new Container({ label: 'boiler' });
   readonly mouth = new Container({ label: 'exhaust' });
+  private readonly socket = new Container({
+    label: 'paper socket',
+    visible: false,
+  });
+  private readonly platform = new Container({ label: 'spring platform' });
+  private readonly crank;
+  private readonly flap = lip();
   private readonly worker;
   private readonly piston;
   private readonly pipe = new Container({ label: 'pressure' });
@@ -94,14 +136,30 @@ export class Chimney {
     );
     this.lid = stuntProp(art, 'workshop', this.mouth, 4, 57, 'grate');
     this.lid.setSize(64, 31);
+    this.view.addChild(this.socket, this.platform);
+    this.socket.addChild(socket());
+    this.crank = stuntProp(art, 'workshop', this.socket, 2, 43, 'catch spring');
+    this.crank.anchor.set(0.3, 1);
+    this.crank.position.set(25, 12);
+    this.crank.width = 116;
+    this.socket.addChild(this.flap);
     this.worker = new Operator(art);
     this.worker.view.position.set(63, -13);
-    this.view.addChild(this.worker.view);
-    const tank = stuntProp(art, 'orbital', this.view, 8, 74, 'tank');
+    this.platform.addChild(this.worker.view);
+    const tank = stuntProp(art, 'orbital', this.platform, 8, 74, 'tank');
     tank.position.set(7, -17);
-    const foot = stuntProp(art, 'workshop', this.view, 4, 72, 'drain');
+    const foot = stuntProp(art, 'workshop', this.platform, 4, 72, 'drain');
     foot.position.set(42, 1);
     foot.setSize(104, 41);
+  }
+
+  /** Let the grate take the weight without moving the rim that receives the globe. @hot */
+  punch(slit: number, rise: number, crush: number) {
+    this.socket.visible = slit > 0;
+    this.platform.y = -rise * slit;
+    this.socket.scale.y = slit;
+    this.crank.height = rise + 8;
+    this.flap.scale.y = 0.85 + 0.38 * crush;
   }
 
   /** Compress only the side that took an impact. @hot */

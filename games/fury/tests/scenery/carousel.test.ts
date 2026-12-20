@@ -1,5 +1,9 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { isPaintedSprite } from '../support/theatre';
+import type { pictureOf } from '../../src/view/gear/acts';
+import sharp from 'sharp';
+import { CAROUSEL_PARTS } from '../../src/view/players/program';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { CarnivalRide } from '../../src/view/scenery/carousel';
@@ -82,6 +86,46 @@ void test('the near edge of a turning piano keeps its keyboard on the same side 
   assert.ok(Math.abs(side.scale.x - before) < 0.001);
   assert.ok(Math.abs(side.x) < 0.1);
   assert.ok(root.rotation < 0.03);
+});
+
+async function shoulder(panel: ReturnType<typeof pictureOf>) {
+  const { x, y, width } = panel.texture.frame;
+  const row = Math.round(panel.anchor.y * panel.texture.height - 89);
+  const alpha = await sharp('public' + CAROUSEL_PARTS)
+    .extract({ left: x, top: y + row, width, height: 1 })
+    .extractChannel(3)
+    .raw()
+    .toBuffer();
+  const left = alpha.findIndex((a) => a > 127);
+  const right = alpha.length - alpha.reverse().findIndex((a) => a > 127);
+  assert.ok(left >= 0 && right > left);
+  const project = (u: number) =>
+    panel.x + (u - width * panel.anchor.x) * panel.scale.x;
+  return () => {
+    const a = project(left);
+    const b = project(right);
+    return { start: Math.min(a, b), end: Math.max(a, b) };
+  };
+}
+
+void test('both turning pianos join their painted shoulders around the brass rod without swallowing the keyboard', async (t) => {
+  const { ride } = midway(t);
+  const pianos = ride.view.getChildrenByLabel('player piano', true);
+  assert.equal(pianos.length, 2);
+  for (const piano of pianos) {
+    const [front, side] = piano.children;
+    assert.ok(isPaintedSprite(front) && isPaintedSprite(side));
+    const keys = await shoulder(front);
+    const casework = await shoulder(side);
+    for (let tick = 0; tick < 720; tick++) {
+      ride.frame(tick / 60, 3, 0.61, 0);
+      const a = keys();
+      const b = casework();
+      const lap = Math.min(a.end, b.end) - Math.max(a.start, b.start);
+      assert.ok(lap >= 0 && lap < 4, `tick ${tick}, overlap ${lap}`);
+      assert.ok(Math.min(a.start, b.start) <= 0 && Math.max(a.end, b.end) >= 0);
+    }
+  }
 });
 
 void test('a quarter turn of the distant wheel carries each level gondola to its next projected pin', (t) => {

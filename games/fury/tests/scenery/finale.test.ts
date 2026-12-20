@@ -86,6 +86,46 @@ void test('the red glove reaches the opposing skull at the bell, then retracts b
   assert.ok(gap() > before - 8);
 });
 
+void test('only landed kicks after the wreck dent the noon bell until the ninth puts it on the marshal', (t) => {
+  const { motion, pose, part, stage } = visit(t, 24);
+  const bell = part('bell');
+  const skull = part('marshal');
+  const gap = () =>
+    distance(bell.toGlobal({ x: 49, y: 43 }), skull.toGlobal({ x: 39, y: 16 }));
+  motion.kick(0.23, 1);
+  motion.wreck(1);
+  pose(1.87);
+  assert.equal(bell.x, 922);
+  assert.equal(bell.scale.y, 1);
+  let thickness = bell.scale.y;
+  for (let i = 0; i < 7; i++) {
+    const time = 2 + 0.54 * i;
+    motion.kick(time, i % 2 === 0 ? 1 : -1);
+    pose(time + 0.48);
+    assert.ok(bell.scale.y < thickness);
+    assert.ok(gap() > 12);
+    thickness = bell.scale.y;
+  }
+  motion.kick(6, -1);
+  motion.kick(6, 1);
+  pose(6);
+  assert.ok(gap() > 12);
+  pose(6.3);
+  assert.ok(gap() < 0.001);
+  pose(6.6);
+  const x = skull.toGlobal({ x: 39, y: 39 }).x;
+  motion.kick(7, 1);
+  pose(7.18);
+  assert.ok(skull.toGlobal({ x: 39, y: 39 }).x < x - 12);
+  assert.ok(gap() < 0.001);
+  stage.scale.x = -1;
+  motion.frame(8, 3, FINALE_FIT[24].ridge - 0.01, 0);
+  assert.equal(bell.x, 922);
+  pose(13.74);
+  assert.ok(gap() < 0.001);
+  assert.equal(stage.getChildrenByLabel('bell', true).length, 1);
+});
+
 void test('the first chicken has a hinged jaw and grows a comb only after swallowing its bait', (t) => {
   const { motion, pose, part } = visit(t, 33);
   assert.equal(part('comb').scale.x, 0);

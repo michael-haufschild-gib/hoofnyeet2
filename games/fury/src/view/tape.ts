@@ -85,6 +85,10 @@ function pattern(tape: readonly Side[]) {
   return code;
 }
 
+function tapeFloor({ roof, sky, ground }: Layout) {
+  return roof ? Math.max(ground, sky.bout.bottom) : ground;
+}
+
 /**
  * The trick tape: one stamp under the pony for every PERFECT kick in a row.
  * The next finisher shows directly above the key which would set it off.
@@ -94,7 +98,7 @@ export class TapeView {
   private readonly pips: KickStamp[] = [];
   private readonly hints = { [-1]: hint(-1), 1: hint(1) };
   private code = 0;
-  private layout: Layout | null = null;
+  private sky: Layout['sky'] | null = null;
   private lift = 0;
 
   constructor() {
@@ -102,7 +106,8 @@ export class TapeView {
   }
 
   private drawPips(tape: readonly Side[], layout: Layout) {
-    const { cx, ground, ui, portrait, pads } = layout;
+    const { cx, ui, portrait, pads } = layout;
+    const ground = tapeFloor(layout);
     // Wide stages share this strip with the two floor marks.
     const between = Math.max(94, 2 * (STRIKE - 16) * layout.zoom);
     const span = portrait
@@ -130,7 +135,8 @@ export class TapeView {
     const trick = trickAfter(s.tape, side);
     cue.view.visible = trick !== null;
     if (!trick) return;
-    const { ui, ground, pads, portrait } = layout;
+    const { ui, pads, portrait } = layout;
+    const ground = tapeFloor(layout);
     const pad = side === -1 ? pads.L : pads.R;
     const compact = trick === 'riverdance' && pad.w < 118;
     cue.set(compact ? 'RIVERDANCE' : TRICKS[trick].name, side);
@@ -158,9 +164,9 @@ export class TapeView {
     }
     const code = pattern(s.tape);
     if (this.code !== code) this.lift = 1;
-    if (this.code !== code || this.layout !== layout) {
+    if (this.code !== code || this.sky !== layout.sky) {
       this.code = code;
-      this.layout = layout;
+      this.sky = layout.sky;
       this.layHint(s, -1, layout);
       this.layHint(s, 1, layout);
     } else if (!this.lift) return;

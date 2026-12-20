@@ -28,15 +28,24 @@ function upperStop({ play, ground, board, zoom }: Layout) {
   return Math.min(320 * zoom, Math.max(play - ground, board.bottom + 9 * zoom));
 }
 
+// Ray's centre reaches 265 units. The tilted helmet reaches 298, before camera recoil.
+const APEX = 310;
+
 function hangBill(layout: Layout, reversed: boolean) {
   const { board, ui, ground, lane, cx, pads, play } = layout;
   const natural = fightZoom(layout.width, layout.portrait, play);
   const edge = Math.min(play, pads.L.y);
-  // Reserve the real projectile apex and its lip. A short notched phone
-  // frames the entire fight a little wider once, before either gun enters.
-  const label = board.split ? 0 : 24 * ui + 10 * natural;
-  const room = edge - upperStop(layout) - label;
-  const clearance = Math.max(natural * 0.6, board.bottom / 310, room / 276);
+  // On a short portrait, spend some empty sky below the track on the bill.
+  // The tape can follow it down without moving the controls.
+  const stop = upperStop(layout);
+  const minimum = Math.max(natural * 0.5, board.bottom / 310);
+  const label = board.split ? 0 : 24 * ui;
+  const lower = Math.min(
+    edge - 4 * ui,
+    Math.max(ground - 4 * ui, stop + minimum * APEX + label),
+  );
+  const room = (board.split ? edge : lower) - stop - label;
+  const clearance = Math.max(minimum, room / APEX);
   const zoom = reversed ? Math.min(natural, clearance) : natural;
   layout.zoom = zoom;
   layout.span = cx / zoom;
@@ -47,14 +56,15 @@ function hangBill(layout: Layout, reversed: boolean) {
   // screen's original gap between the two score plates is already clear.
   const height = sky.bout.bottom - sky.bout.top;
   const bottom = board.split
-    ? Math.min(sky.bout.bottom, upperStop(layout) - 9 * zoom)
-    : Math.min(play, pads.L.y) - 10 * zoom;
+    ? Math.min(sky.bout.bottom, upperStop(layout) - 9 * natural)
+    : lower;
   const top = board.split
     ? Math.max(board.numbersY + 17 * ui, bottom - height)
     : bottom -
       Math.min(
+        60 * ui,
         height,
-        Math.max(24 * ui, bottom - upperStop(layout) - 276 * zoom),
+        Math.max(label, bottom - upperStop(layout) - APEX * zoom),
       );
   sky.ring.top = sky.bout.top = top;
   sky.ring.bottom = sky.bout.bottom = bottom;

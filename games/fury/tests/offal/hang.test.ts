@@ -7,11 +7,13 @@ import { startRampage } from '../../src/sim/combat/slay';
 import { SPECIAL_COST, type SpecialId } from '../../src/sim/types/special';
 import type { FuryState } from '../../src/sim/types/types';
 import { Litter } from '../../src/view/arena/litter';
+import { Banner } from '../../src/view/banner';
 import { Stampede } from '../../src/view/stampede/stampede';
 import { HEADROOM } from '../../src/view/stage';
 import { marchingSheep } from '../combat/entrants';
 import { standsLayout } from '../controls/stand-fixture';
 import { ponyRing } from '../rigs/pony-ring';
+import { letteringCanvas, posterLines } from '../support/lettering';
 import { furySoundPage } from '../support/sound-page';
 import { theatre } from '../support/theatre';
 
@@ -113,6 +115,76 @@ void test('a paid quake lifts the six actual wheel passengers while both hooves 
   assert.equal(drops.filter((d) => d.visible).length, 0);
   assert.equal(riders.filter((v) => v.visible).length, 0);
   assert.deepEqual(sound(), [[169, 'rib-snap']]);
+});
+
+void test('four real passengers fill both wings on a phone and leave the center of a short screen clear of ribs', async (t) => {
+  const { through, riders, stage, paint, stampede } = await cavalry(t, 3);
+  through(147);
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [844, 390],
+    [1024, 768],
+  ] as const) {
+    const layout = standsLayout(width, height);
+    stage.layout = layout;
+    paint();
+    const { board, sky, zoom, ground } = layout;
+    const held = riders.filter((v) => v.visible && v.y < -HEADROOM);
+    assert.equal(held.length, 4);
+    const outer = Math.max(...held.map((v) => Math.abs(v.x) * zoom));
+    assert.ok(outer > width * 0.34);
+    for (const seat of held) {
+      const face = seat.children.at(-1);
+      const bone = seat.getChildByLabel('loose change');
+      if (!face || !bone) throw new Error('Missing passenger');
+      const box = face.getBounds();
+      assert.ok((box.maxY - box.minY) * zoom > (board.split ? 28 : 40));
+      const floor = board.split
+        ? Math.max(sky.bottom, board.bottom)
+        : board.bottom;
+      const body = seat.getBounds();
+      assert.ok(ground + body.minY * zoom > floor);
+      const limit = board.split ? layout.lane : sky.bottom;
+      assert.ok(ground + body.maxY * zoom < limit);
+      const exposed = Math.hypot(bone.x - face.x, bone.y - face.y);
+      assert.ok(exposed > 25);
+    }
+    assert.equal(stampede.pocket(layout), board.split ? 'boss' : 'below');
+  }
+});
+
+void test('a lifted wheel saves the rule notice, drops late combo copy and releases the sky for the next warning', async (t) => {
+  letteringCanvas(t);
+  const { through, s, stage, stampede, show } = await cavalry(t);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  const layout = stage.layout;
+  const draw = () => {
+    const pocket = stampede.pocket(layout);
+    banner.update(s, layout, 0.02, !!pocket);
+    return banner.room(s, pocket);
+  };
+  banner.show({ title: 'YEETPOCALYPSE', minor: 'streak' });
+  banner.queue({ title: 'MADNESS ×9' });
+  through(109);
+  assert.equal(draw(), 'below');
+  assert.equal(banner.speaking, false);
+  through(146);
+  stage.layout = standsLayout(568, 320);
+  const short = stampede.pocket(stage.layout);
+  banner.update(s, stage.layout, 0.27, !!short);
+  assert.equal(banner.room(s, short), 'boss');
+  through(199);
+  assert.equal(stampede.pocket(layout), undefined);
+  draw();
+  assert.equal(posterLines(banner.view.children)[0]?.text, 'MADNESS ×9');
+  s.phase = 'boss';
+  stampede.read(show, s, []);
+  banner.show({ title: 'INCOMING!', move: 'warning' });
+  assert.equal(draw(), 'wings');
+  assert.equal(posterLines(banner.view.children)[0]?.text, 'INCOMING!');
 });
 
 void test('a skipped drawing frame still pays exactly one short crack on the sixtieth tick and clear drops every passenger', async (t) => {

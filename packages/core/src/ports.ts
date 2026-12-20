@@ -7,6 +7,8 @@
 
 /** Display frames, and the clock their stamps and input event stamps share. */
 export interface FramePort {
+  /** True while driving exact frames by hand. Every requested step must paint. */
+  readonly holding?: boolean;
   /** Milliseconds now on the page clock (performance.now()): the time line of frame stamps and of Event.timeStamp. */
   now(): number;
   /**

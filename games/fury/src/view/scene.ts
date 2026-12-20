@@ -123,13 +123,17 @@ export class FuryScene implements Presenter<Drawn> {
     return s.phase === phase && this.kit.covered.get() === s;
   }
 
-  frame(s: DeepReadonly<FuryState>, f: FrameInfo): void | 'covered' {
+  between(s: DeepReadonly<FuryState>, f: FrameInfo): void {
     // After a death only a late join still needs the advancing tick time.
     if (this.follows && !f.paused)
       this.kit.audio.music.follow(
         Math.max(f.renderTime, f.tick / f.hz),
         s.phase,
       );
+  }
+
+  frame(s: DeepReadonly<FuryState>, f: FrameInfo): void | 'covered' {
+    this.between(s, f);
     const live = liveFury(s);
     if (!f.paused) this.stagePictures(live, f);
     this.responding = false;

@@ -139,6 +139,8 @@ export interface Presenter<G extends GameTypes> {
     events: readonly G['event'][],
     t: TickInfo,
   ): void;
+  /** An active display callback between paints. Keep clock followers current without moving views or consuming their tick debt. */
+  between?(s: DeepReadonly<G['state']>, f: FrameInfo): void;
   /** A fully covered stage can decline the automatic redraw. Explicit invalidation still wins. */
   frame(s: DeepReadonly<G['state']>, f: FrameInfo): void | 'covered';
   /** The container was laid out anew. */

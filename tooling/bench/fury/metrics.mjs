@@ -54,7 +54,7 @@ function pace(source, hz, include = () => true) {
       (100 * missed) / Math.max(1, missed + intervals.length),
     ),
     stalls,
-    mainMs: stat(rows.map((r) => r[7] - r[1])),
+    mainMs: stat(rows.map((r) => r[2] + r[3] + r[4] + r[5] + r[6])),
     runnerMs: stat(rows.map((r) => r[2])),
     governorMs: stat(rows.map((r) => r[3])),
     sceneMs: stat(rows.map((r) => r[4])),
@@ -222,7 +222,9 @@ function errs(data, scenario, input, ticks) {
   const notes = [...data.faults];
   if (!data.marks.control0Presented) notes.push('No presented controls');
   if (data.visibility !== 'visible') notes.push('Page was hidden');
-  if (data.rendered > data.rows.length) notes.push('Truncated frame recording');
+  const captured = data.rows.length + (data.maintenance?.length ?? 0);
+  if (data.rendered > data.rows.length || data.callbacks > captured)
+    notes.push('Truncated frame recording');
   verifyOpening(data, scenario, input, ticks, notes);
   checkControls(scenario, input, notes);
   checkImpact(data, scenario, notes);
@@ -247,12 +249,43 @@ function classify(data, rows) {
   return result;
 }
 
+function maintenanceCosts(rows = []) {
+  const work = { capped: [], covered: [], paused: [], pausedDraw: [] };
+  for (const row of rows) work[row[12]].push(row[7] - row[1]);
+  return {
+    cappedMs: launchDistribution(work.capped),
+    coveredMs: launchDistribution(work.covered),
+    pausedMs: launchDistribution(work.paused),
+    pausedDrawMs: launchDistribution(work.pausedDraw),
+  };
+}
+
+function sameWindow(work, row, start) {
+  if (!row || row[9] !== work[9] || row[11] !== work[11]) return false;
+  return !(work[1] < start && row[1] >= start);
+}
+
+// A capped callback still pays for the runner, UI and render maintenance.
+// Charge that work to its next picture without moving either timestamp.
+function presentationCosts({ rows, marks, maintenance = [] }) {
+  const costs = rows.slice();
+  const start = marks.control0Presented;
+  for (const work of maintenance) {
+    const i = work[13];
+    const row = costs[i];
+    if (work[12] !== 'capped' || !sameWindow(work, row, start)) continue;
+    if (row === rows[i]) costs[i] = row.slice();
+    for (let k = 2; k <= 6; k++) costs[i][k] += work[k];
+  }
+  return costs;
+}
+
 function frameWindows(data, hz) {
   const { control0Presented, death, resume } = data.marks;
   const end = death ?? resume ?? Infinity;
   const startup = [];
   const active = [];
-  for (const row of data.rows) {
+  for (const row of presentationCosts(data)) {
     if (row[9] !== 0 || row[1] >= end) continue;
     if (row[1] >= control0Presented) active.push(row);
     else startup.push(row);
@@ -264,6 +297,7 @@ function frameWindows(data, hz) {
     (r) => r[1] >= cutoff && r[11] === active[0][11],
   );
   return {
+    maintenance: maintenanceCosts(data.maintenance),
     startup: pace(startup, hz),
     first10,
     all: pace(active, hz),
@@ -272,7 +306,7 @@ function frameWindows(data, hz) {
   };
 }
 
-/** Performance observations use rAF opportunities. Panel scanout and speaker onset require external probes. */
+/** Pace stage submissions at the expected presentation rate. Panel scanout and speaker onset require external probes. */
 export function launchSample(data, scenario, hz, ticks) {
   const input = actionCheck(data, scenario);
   return {

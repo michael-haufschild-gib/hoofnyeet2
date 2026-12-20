@@ -3,7 +3,6 @@
  * this tab until collection. No message, console write or IPC per frame.
  */
 const config = globalThis.__profilePlan;
-const startedAt = performance.timeOrigin;
 const now = () => performance.now();
 const marks = {};
 const visuals = new Set();
@@ -26,6 +25,7 @@ let segment = 0;
 const clock = { corrections: 0, rebases: 0, missingFrames: 0, uncuedFrames: 0 };
 
 let rendered = 0;
+let callbacks = 0;
 let lost = 0;
 let previousLost = 0;
 let last = 0;
@@ -33,24 +33,32 @@ let lastPose;
 let posed = 0;
 let gestures = 0;
 const poses = [];
+const stance = {};
 function pose(world, facing, kickAt) {
   if (fight !== 0 || poses.length > 80) return;
-  const current = gestures;
-  if (!current) {
-    lastPose ??= world.slice();
-    lastPose.set(world);
-    return;
+  if (gestures && gestures <= posed) return;
+  stance.world = world;
+  stance.facing = facing;
+  stance.kickAt = kickAt;
+  if (gestures) stance.at = now();
+}
+
+// A presenter may update its pose behind the perk tray without submitting it.
+function recordPose(tickNo) {
+  const { world, facing, kickAt, at } = stance;
+  if (!world) return;
+  if (gestures) {
+    posed = gestures;
+    const moved = lastPose?.some((x, i) => world[i] !== x) ?? false;
+    poses.push([tickNo, at, facing, kickAt, moved]);
+    if (moved) marks.pose ??= at;
   }
-  if (current <= posed) return;
-  posed = current;
-  const moved = lastPose?.some((x, i) => world[i] !== x) ?? false;
-  poses.push([last, now(), facing, kickAt, moved]);
-  if (moved) mark('pose');
-  lastPose = world.slice();
+  lastPose ??= world.slice();
+  lastPose.set(world);
 }
 const portions = 12;
 const frames = new Float64Array(portions * config.frames);
-const frameCount = () => Math.min(rendered, config.frames);
+const reasons = Array.from({ length: config.frames });
 performance.setResourceTimingBufferSize(8192);
 
 function mark(id) {
@@ -223,6 +231,12 @@ function present(at, tickNo) {
   if (marks.resume && !marks.resumeDraw) seen('resume', at, tickNo);
 }
 
+function skipReason(paused, allowed, painted) {
+  if (paused) return painted ? 'pausedDraw' : 'paused';
+  if (painted) return null;
+  return allowed ? 'covered' : 'capped';
+}
+
 function frame(
   ms,
   start,
@@ -235,17 +249,25 @@ function frame(
   paused,
   dropped,
   tier,
+  allowed,
+  painted,
 ) {
   measure();
   lost = previousLost + dropped;
-  if (paused) return;
-  present(done, tickNo);
-  let i = rendered * portions;
-  rendered++;
+  const reason = skipReason(paused, allowed, painted);
+  if (!reason) {
+    recordPose(tickNo);
+    present(done, tickNo);
+    rendered++;
+    if (fight === 0 && start >= marks.control0Presented + 10000)
+      marks.tenSeconds ??= start;
+  }
+  stance.world = null;
+  const n = callbacks++;
+  let i = n * portions;
   if (i >= frames.length) return;
-  // The pilot can poll between a frame's start and the next callback.
-  if (fight === 0 && start >= marks.control0Presented + 10000)
-    marks.tenSeconds ??= start;
+  if (reason === 'covered' && reasons[n - 1] !== reason) segment++;
+  reasons[n] = reason;
   frames[i++] = ms;
   frames[i++] = start;
   frames[i++] = step - start;
@@ -274,29 +296,25 @@ function resource(r) {
   ]);
 }
 
-function graphicsProfile(canvas) {
-  const gl = canvas?.getContext('webgl2');
-  if (!gl || gl.isContextLost()) return null;
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  return {
-    renderer: gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
-    vendor: gl.getParameter(info?.UNMASKED_VENDOR_WEBGL ?? gl.VENDOR),
-    resolution: [gl.drawingBufferWidth, gl.drawingBufferHeight],
-  };
-}
-
 function collect() {
   measure();
   for (const item of performance.getEntriesByType('resource')) resource(item);
   for (const item of performance.getEntriesByType('navigation')) resource(item);
   const rows = [];
-  for (let i = 0; i < frameCount(); i++)
-    rows.push(Array.from(frames.subarray(i * portions, (i + 1) * portions)));
-  const canvas = document.querySelector('.fury-arena canvas');
+  const maintenance = [];
+  for (let i = 0; i < Math.min(callbacks, config.frames); i++) {
+    const row = Array.from(frames.subarray(i * portions, (i + 1) * portions));
+    if (reasons[i]) {
+      row.push(reasons[i], rows.length);
+      maintenance.push(row);
+    } else rows.push(row);
+  }
   return {
-    startedAt,
+    startedAt: performance.timeOrigin,
     marks,
     rows,
+    maintenance,
+    callbacks,
     resources,
     levels,
     assets,
@@ -316,14 +334,6 @@ function collect() {
     selection,
     lost,
     last,
-    graphics: graphicsProfile(canvas),
-    screen: [
-      innerWidth,
-      innerHeight,
-      devicePixelRatio,
-      canvas?.width,
-      canvas?.height,
-    ],
     visibility: document.visibilityState,
   };
 }
@@ -332,9 +342,7 @@ const probe = {
   options,
   level,
   track,
-  pause() {
-    segment++;
-  },
+  pause: () => segment++,
   budget(caps) {
     for (const [key, cap] of Object.entries(caps))
       peak[key] = { bytes: 0, cap, peak: 0 };
@@ -363,23 +371,15 @@ const probe = {
       return selected;
     return options(selected);
   },
-  firstLog(log) {
-    return fight < 0 ? (config.replay ?? log) : log;
-  },
+  firstLog: (log) => (fight < 0 ? (config.replay ?? log) : log),
   eligible(value, tick, when, stamp) {
     due.push([tick, value, when, now(), fight, stamp]);
   },
   get tickNo() {
     return last;
   },
-  decoded(url, start) {
-    assets.push(['decode', url, start, now()]);
-  },
-  upload(url, start) {
-    assets.push(['upload', url, start, now()]);
-  },
-  miss(id) {
-    failures.push(['missing', id, now()]);
-  },
+  decoded: (url, start) => assets.push(['decode', url, start, now()]),
+  upload: (url, start) => assets.push(['upload', url, start, now()]),
+  miss: (id) => failures.push(['missing', id, now()]),
 };
 globalThis.__furyBench = probe;

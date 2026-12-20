@@ -26,6 +26,7 @@ async function tally(t: TestContext) {
   const page = new FakePlatform();
   const render = Object.assign(new FakeRenderHost(), { trackPicture() {} });
   let elapsed = 0;
+  let moved = 0;
   const kit = {
     covered: signal<FuryState | null>(null),
     audio,
@@ -35,8 +36,9 @@ async function tally(t: TestContext) {
       handle() {
         ticks++;
       },
-      update() {
+      update(_s: FuryState, _at: number, dt: number) {
         draws++;
+        moved += dt;
       },
       finishReport(dt: number) {
         elapsed += dt;
@@ -99,6 +101,8 @@ async function tally(t: TestContext) {
     draw,
     count: () => [ticks, draws],
     encore: () => elapsed,
+    moved: () => moved,
+    frames,
   };
 }
 
@@ -172,4 +176,38 @@ void test('the perk tray covers only its own live pick and keeps advancing the c
   s.phase = 'travel';
   assert.equal(draw(93), undefined);
   assert.deepEqual(count(), [186, 94]);
+});
+
+void test('an undrawn Fury tick follows a late music cue once and the next frame moves both ticks together', async (t) => {
+  const { scene, s, f, kit, frames, engine, context, count, moved } =
+    await tally(t);
+  s.phase = 'wave';
+  const { music } = kit.audio;
+  music.restart();
+  music.cue('farm', 1, 0);
+  music.begin('live');
+  await engine.sounds.decode('farm', new Uint8Array(30 * 48000), {
+    group: 'field',
+    use: 'music',
+  });
+  const advance = (tick: number) => {
+    frames.ms = 1000 + (tick * 1000) / 120;
+    scene.tick(s, [], {
+      tick,
+      hz: 120,
+      inFrame: 0,
+      rng: () => stream(11, 'test'),
+    });
+    return { ...f, tick, simTime: tick / 120, renderTime: tick / 120 };
+  };
+  scene.frame(s, advance(1));
+  assert.equal(context.started.length, 0);
+  scene.between(s, advance(2));
+  assert.equal(context.started.length, 1);
+  assert.deepEqual(count(), [2, 1]);
+  assert.equal(moved(), 1 / 120);
+  scene.frame(s, advance(3));
+  assert.deepEqual(count(), [3, 2]);
+  assert.equal(moved(), 3 / 120);
+  assert.equal(context.started.length, 1);
 });

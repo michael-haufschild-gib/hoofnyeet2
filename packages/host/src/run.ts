@@ -266,6 +266,7 @@ export class LiveRun<
     const { def, cues, ui } = this;
     return new FramePump({
       def,
+      platform: this.d.platform,
       render: this.d.render,
       cues,
       scene,
@@ -307,6 +308,7 @@ export class LiveRun<
       case 'pause':
         return this.level?.runner.pause(effect.reason);
       case 'resume':
+        this.pump?.resume();
         // A release delivered to the pause screen cannot finish a chord in play.
         if (this.def.input.chords) this.d.platform.input.bind(this.def.input);
         return this.level?.resume(this.def.input.chords?.cancel);

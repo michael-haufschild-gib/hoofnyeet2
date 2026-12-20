@@ -91,6 +91,7 @@ export class Scene<G extends GameTypes> {
     tier: Tier,
     paused: boolean,
     preview: readonly Json[],
+    present: boolean,
   ): void {
     const f = this.frames;
     f.tick = ctx.tick;
@@ -100,6 +101,10 @@ export class Scene<G extends GameTypes> {
     f.tier = tier;
     f.paused = paused;
     f.preview = preview;
+    if (!present) {
+      for (const presenter of this.presenters) presenter.between?.(s, f);
+      return;
+    }
     this.covered = this.presenters.length > 0;
     for (const presenter of this.presenters)
       if (presenter.frame(s, f) !== 'covered') this.covered = false;

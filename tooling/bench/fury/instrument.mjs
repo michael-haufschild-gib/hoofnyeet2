@@ -196,7 +196,7 @@ const edits = [
   ],
   [
     PACKAGES + 'host/src/pump.ts',
-    'scene.frame(s, result.ctx, tier, paused, level.runner.preview);',
+    'scene.frame(s, result.ctx, tier, paused, level.runner.preview, present);',
     'const governed=performance.now();$& const drawn=performance.now();',
   ],
   [
@@ -204,7 +204,7 @@ const edits = [
     'render.render();\n    return result.stepped;',
     'const submitted = performance.now();render.render();' +
       M +
-      '.frame(ms,started,stepped,governed,drawn,submitted,performance.now(),result.ctx.tick,paused,level.runner.dropped,tier);return result.stepped;',
+      '.frame(ms,started,stepped,governed,drawn,submitted,performance.now(),result.ctx.tick,paused,level.runner.dropped,tier,present,presented);return result.stepped;',
   ],
 ];
 

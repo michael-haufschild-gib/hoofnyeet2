@@ -6,6 +6,8 @@
  */
 
 import { type ClockPort, type SignalSource, stateHash } from '@kiln/core';
+import type { Platform } from '@kiln/platform';
+import { PresentationCadence } from './cadence.ts';
 import type { CuePlanner } from './cues.ts';
 import type { GameDef, GameTypes, HostRender, Layout } from './game.ts';
 import type { Level } from './level.ts';
@@ -24,6 +26,7 @@ export type RunLevel<G extends GameTypes> = Level<
 export interface PumpParts<G extends GameTypes, R extends HostRender> {
   readonly def: GameDef<G, R>;
   readonly render: R;
+  readonly platform: Pick<Platform, 'deviceClass' | 'frames'>;
   readonly cues: CuePlanner<G['state'], G['event']>;
   readonly scene: Scene<G>;
   /** The run's clock, which each level's start zeroes once tick 0's views are built. */
@@ -42,16 +45,32 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
   private readonly parts: PumpParts<G, R>;
   private level: RunLevel<G> | null = null;
   private frames = 0;
+  private readonly cadence: PresentationCadence | null;
+  private transitioned = false;
+  private undrawn = false;
   private pendingSurface: Layout | null = null;
 
   constructor(parts: PumpParts<G, R>) {
     this.parts = parts;
+    this.cadence =
+      parts.platform.deviceClass === 'mobile'
+        ? new PresentationCadence()
+        : null;
+  }
+
+  /** A real pause or a covered stage ended. Ignore the gap for quality decisions. */
+  resume(): void {
+    this.cadence?.reset();
+    this.parts.render.loaded(this.parts.platform.frames.now(), 'resume');
   }
 
   /** Plays `level` from tick 0: create's events ticked, the clock zeroed, then tick 0 cued and its UI snapshot taken. */
   start(level: RunLevel<G>): void {
     const { scene, cues, clock, ui, def } = this.parts;
     this.level = level;
+    this.cadence?.reset();
+    this.transitioned = false;
+    this.undrawn = false;
     this.pendingSurface = null;
     cues.seed = level.seed;
     scene.tick(level.view, level.created, 0, 0, level.seed);
@@ -77,6 +96,7 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
   /** One display frame stamped `ms`; returns the ticks it stepped. */
   frame(ms: number): number {
     const { render, scene, ui, def } = this.parts;
+    const resized = this.pendingSurface !== null;
     if (this.pendingSurface) {
       render.resize(this.pendingSurface);
       this.pendingSurface = null;
@@ -93,24 +113,53 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     const paused = level.runner.paused;
     const before = this.hashFor(level);
     const wasCovered = scene.covered;
-    const tier = this.displayTier(ms, level);
-    scene.frame(s, result.ctx, tier, paused, level.runner.preview);
+    const present = this.due(ms, paused, resized);
+    this.transitioned = false;
+    this.undrawn ||= result.stepped > 0;
+    const tier = this.displayTier(ms, level, present);
+    scene.frame(s, result.ctx, tier, paused, level.runner.preview, present);
     ui.set(def.ui(s, ui.get()));
     if (before !== null && before !== this.hashFor(level, true))
       throw new Error(
         `[AGENT FIX]: a presenter's frame or GameDef.ui changed the sim state at tick ${result.ctx.tick}; they read the state the host hands them, never write it.`,
       );
-    if (!scene.covered && (wasCovered || !paused || result.stepped > 0))
-      render.invalidate();
+    const presented = this.needsPaint(present, paused, wasCovered);
+    if (presented) render.invalidate();
     render.render();
     return result.stepped;
   }
 
+  // Pause can arrive between presentations. Keep the previous callback's
+  // undrawn step until the final pose is on screen.
+  private needsPaint(present: boolean, paused: boolean, wasCovered: boolean) {
+    if (!present) return false;
+    const changed = this.undrawn;
+    this.undrawn = false;
+    if (this.parts.scene.covered) return false;
+    if (wasCovered) this.resume();
+    return wasCovered || !paused || changed;
+  }
+
+  private due(ms: number, paused: boolean, resized: boolean) {
+    const cadence = this.cadence;
+    if (!cadence) return true;
+    if (
+      paused ||
+      this.parts.scene.covered ||
+      this.parts.platform.frames.holding
+    ) {
+      cadence.reset();
+      return true;
+    }
+    return cadence.due(ms, resized || this.transitioned);
+  }
+
   /** Judge intervals only while drawing. A new resolution has to precede both the presenter and this frame's paint. */
-  private displayTier(ms: number, level: RunLevel<G>) {
+  private displayTier(ms: number, level: RunLevel<G>, present: boolean) {
     const { scene, render, def } = this.parts;
-    if (level.runner.paused || scene.covered) return render.quality.get();
-    return render.govern(ms, def.calm(level.view));
+    if (!present || level.runner.paused || scene.covered)
+      return render.quality.get();
+    return render.govern(ms, def.calm(level.view), this.cadence?.hz);
   }
 
   /** After each tick the Runner steps: presenter ticks, cues, outcomes. */
@@ -134,7 +183,10 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     for (const ev of events) {
       const outcome = this.parts.def.outcome(ev, level.view);
       if (outcome === 'death') this.parts.cues.cancel();
-      if (outcome !== null) this.parts.dispatch({ type: 'outcome', outcome });
+      if (outcome !== null) {
+        this.transitioned = true;
+        this.parts.dispatch({ type: 'outcome', outcome });
+      }
     }
   }
 

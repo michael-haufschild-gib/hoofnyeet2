@@ -235,6 +235,10 @@ export function profileFiles(data, inventory) {
   );
   const m = data.marks;
   const stage = (at) => snapshot(entries, assets, at);
+  const finish = Math.max(
+    data.rows.at(-1)?.[7] ?? 0,
+    data.maintenance?.at(-1)?.[7] ?? 0,
+  );
   const album = {
     firstCode: stage(m.app),
     title: stage(m.title),
@@ -250,7 +254,7 @@ export function profileFiles(data, inventory) {
     cancelled: stage(m.cancelled),
     failure: stage(m.failed),
     retry: stage(m.retry),
-    finish: stage(data.rows.at(-1)?.[7] ?? m.failed),
+    finish: stage(finish || m.failed),
   };
   entries.sort((a, b) => a.start - b.start);
   return {

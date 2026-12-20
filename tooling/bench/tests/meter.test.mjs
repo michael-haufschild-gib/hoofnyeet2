@@ -23,6 +23,7 @@ function collector(config = {}) {
       getEntriesByType: () => [],
     },
     document: { querySelector: () => null, visibilityState: 'visible' },
+    requestAnimationFrame: (callback) => callback(),
     innerWidth: 390,
     innerHeight: 844,
     devicePixelRatio: 2,
@@ -50,7 +51,8 @@ function measure(probe, rows) {
   data.faults = [];
   data.rows = rows;
   data.marks.control0Presented = 100;
-  return launchSample(data, { name: 'first', replay: { inputs: [] } }, 60);
+  const scenario = { name: 'first', hz: 120, replay: { inputs: [] } };
+  return launchSample(data, scenario, 60);
 }
 
 function row(stamp, tick, segment = 0) {
@@ -174,10 +176,10 @@ void test('memory tracks compressed slots and live render owners without stale f
   const song = { ...audio, bytes: new Uint8Array(41) };
   p.charge(audio, song);
   p.charge(song);
-  p.frame(1, 1, 1, 1, 1, 1, 1, 1, false, 1, 1);
+  p.frame(1, 1, 1, 1, 1, 1, 1, 1, false, 1, 1, true, true);
   targets = 10;
   p.release({ gpu: 55 }, 'render:level');
-  p.frame(2, 2, 2, 2, 2, 2, 2, 2, false, 0, 1);
+  p.frame(2, 2, 2, 2, 2, 2, 2, 2, false, 0, 1, true, true);
   const d = p.collect();
   assert.equal(d.peak.gpu.peak, 105);
   assert.equal(d.peak.gpu.bytes, 95);
@@ -256,7 +258,7 @@ void test('releasing a texture never queries another owner midway through its de
     () => 0,
   );
   p.hold('gpu', 40, 'render:files');
-  p.frame(1, 1, 1, 1, 1, 1, 1, 1, false, 0, 1);
+  p.frame(1, 1, 1, 1, 1, 1, 1, 1, false, 0, 1, true, true);
   owners = null;
   p.release({ gpu: 40 }, 'render:files');
   owners = 0;
@@ -268,11 +270,13 @@ void test('releasing a texture never queries another owner midway through its de
 void test('the ten second capture waits for an active frame starting after the cutoff even if the previous draw ended at it', () => {
   const probe = collector();
   probe.marks.control0Presented = 538.9;
-  const render = (at, paused) =>
-    probe.frame(at, at, at, at, at, at, at + 2, 1206, paused, 0, 1);
+  const render = (at, paused, draw = true) =>
+    probe.frame(at, at, at, at, at, at, at + 2, 1206, paused, 0, 1, draw, draw);
   render(10537.1, false);
   assert.equal(probe.marks.tenSeconds, undefined);
   render(10539, true);
+  assert.equal(probe.collect().maintenance[0][12], 'pausedDraw');
+  render(10546, false, false);
   assert.equal(probe.marks.tenSeconds, undefined);
   render(10554, false);
   render(10571, false);
@@ -293,13 +297,56 @@ void test('a preview of New run retains its own assets when the recorded path is
 void test('a live cancellation stays in the trace without manufacturing another kick pose', () => {
   const p = collector();
   p.pose(new Float32Array([1]), 1, 0);
+  p.frame(1, 1, 1, 1, 1, 1, 1, 1, false, 0, 1, true, true);
+  p.input('L', 8, false);
+  p.eligible('L', 10, 11, 8);
   p.action({ step: 10 }, ['L']);
+  p.pose(new Float32Array([2]), 1, 11 / 120);
+  p.frame(5, 5, 5, 5, 5, 5, 5, 5, false, 0, 1, true, false);
+  assert.equal(p.collect().poses.length, 0);
   p.pose(new Float32Array([3]), 1, 11 / 120);
+  p.frame(9, 9, 9, 9, 9, 9, 11, 11, false, 0, 1, true, true);
+  p.frame(14, 14, 14, 14, 14, 14, 15, 12, false, 0, 1, false, false);
   p.action({ step: 403 }, ['cancel']);
   p.pose(new Float32Array([4]), 1, 11 / 120);
+  p.frame(19, 19, 19, 19, 19, 19, 21, 404, false, 0, 1, true, true);
   const data = p.collect();
   assert.equal(data.poses.length, 1);
+  assert.equal(measure(p, data.rows).input.live.nextFrameMs.p95, 11);
   assert.deepEqual(Array.from(data.actions[1]), [404, 'cancel', 10, 0]);
+});
+
+void test('120 Hz maintenance preserves work and input drops without crediting extra 60 Hz pictures', () => {
+  const p = collector({ frames: 7 });
+  const pump = (n, allow, shown, dropped = 0) => {
+    const t = 100 + n * (1000 / 120);
+    const times = [t, t, t + 1, t + 1, t + 2, t + 2, t + 3];
+    p.frame(...times, n, false, dropped, 1, allow, shown);
+  };
+  pump(0, true, true);
+  p.mark('kick');
+  pump(1, false, false);
+  assert.equal(p.marks.kickDraw, undefined);
+  pump(2, true, true);
+  assert.equal(p.marks.kickDraw, 100 + 1000 / 60 + 3);
+  pump(6, true, true);
+  pump(7, true, false);
+  pump(25, true, true);
+  pump(26, false, false, 1);
+  const data = p.collect();
+  const { frames, input } = measure(p, data.rows);
+  assert.equal(data.rendered, 4);
+  assert.equal(frames.all.frames, 4);
+  assert.equal(frames.all.segments, 2);
+  assert.equal(frames.all.missed, 1);
+  assert.equal(frames.all.mainMs.max, 6);
+  assert.equal(frames.all.runnerMs.max, 2);
+  assert.equal(frames.maintenance.cappedMs.n, 2);
+  assert.equal(frames.maintenance.coveredMs.n, 1);
+  assert.equal(input.dropped, 1);
+  pump(27, false, false, 1);
+  const { errors } = measure(p, data.rows);
+  assert.ok(errors.includes('Truncated frame recording'));
 });
 
 void test('the benchmark instruments the live pause and every required producer in the shipped sources', () => {

@@ -221,6 +221,29 @@ async function play(page, scenario, options) {
   return paused;
 }
 
+function collectProfile() {
+  const data = globalThis.__furyBench?.collect();
+  if (!data) return;
+  const canvas = document.querySelector('.fury-arena canvas');
+  data.screen = [
+    innerWidth,
+    innerHeight,
+    devicePixelRatio,
+    canvas?.width,
+    canvas?.height,
+  ];
+  data.graphics = null;
+  const gl = canvas?.getContext('webgl2');
+  if (!gl || gl.isContextLost()) return data;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  data.graphics = {
+    renderer: gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
+    vendor: gl.getParameter(info?.UNMASKED_VENDOR_WEBGL ?? gl.VENDOR),
+    resolution: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+  };
+  return data;
+}
+
 /** Measure one navigation in the supplied browser cache. Each run gets a fresh page and its own audio graph. */
 export async function recordProfile(context, server, scenario, options) {
   const page = await context.newPage();
@@ -260,7 +283,7 @@ export async function recordProfile(context, server, scenario, options) {
     faults.push(String(error).slice(0, 700));
   }
   try {
-    const data = await page.evaluate(() => globalThis.__furyBench?.collect());
+    const data = await page.evaluate(collectProfile);
     if (!data) throw new Error('Missing benchmark collector');
     return {
       ...data,

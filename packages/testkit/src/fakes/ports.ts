@@ -51,6 +51,8 @@ class Listeners<T extends unknown[]> {
  * when the test calls frame().
  */
 export class FakeFrames implements FramePort {
+  /** Set to drive individual presentation steps on a held clock. */
+  holding = false;
   /** The page clock, in ms. */
   ms: number;
   private readonly listeners = new Listeners<[ms: number]>();

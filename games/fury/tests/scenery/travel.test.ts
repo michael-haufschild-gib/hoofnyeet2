@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { specialCharge } from '../../src/sim/combat/charge';
+import { STEP } from '../../src/sim/tuning';
 import { specialCost } from '../../src/sim/types/special';
 import { commandShow } from '../../src/sim/types/command';
 import { fireSpecial } from '../../src/sim/combat/special';
@@ -15,7 +16,7 @@ import { composePicture } from '../../src/view/scenery/composition';
 import { Painting } from '../../src/view/scenery/painting';
 import { fitLayout } from '../../src/view/stage';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout } from '../combat/late-cast';
+import { bossBout, bossLaunch } from '../combat/late-cast';
 import { theatre } from '../support/theatre';
 
 const ROUTE = standardRoute();
@@ -172,6 +173,20 @@ void test('a boss taking damage changes the set even when the player saved the s
   host.hp--;
   painting.react(s);
   assert.ok(Math.abs(advance(2.4) - at) < 1e-8);
+});
+
+void test('the first returned shot turns both drums by one tooth without waiting for another kick', async (t) => {
+  const { advance, painting } = await washer(t);
+  const { s, host } = bossBout(29);
+  const shot = bossLaunch(s, host);
+  while (s.time + STEP < shot.at) playButtons(s);
+  const before = advance(s.time);
+  const events = playButtons(s, shot.side === -1 ? 'L' : 'R');
+  assert.ok(events.some((e) => e.type === 'hit' && e.returned === shot.uid));
+  painting.read(s, events);
+  painting.react(s);
+  const turn = advance(s.time + 0.8) - before;
+  assert.ok(Math.abs(turn - (shot.side * Math.PI) / 9) < 1e-8, 'turn ' + turn);
 });
 
 void test('Candy keeps rolling through an empty POWER launch then takes the first confirmed hit without spending SPECIAL', async (t) => {

@@ -48,15 +48,21 @@ class Second {
     this.spring.scale.set(Math.sqrt(dx * dx + dy * dy) / 62.23);
     this.face.position.set(x, y);
     this.face.rotation = this.dir * (0.13 * punch - 0.48 * hit);
-    const fistX = x + this.dir * (22 + 69 * punch);
-    const fistY = y + 29 - 39 * punch;
-    midwayLink(this.sleeve, fistX, fistY, x, y + 32);
-    this.hand.position.set(fistX, fistY);
-    this.hand.rotation = this.sleeve.rotation;
     this.dust.visible = tier < 2 && hit > 0;
     this.dust.position.set(x + this.dir * 28, y - 10);
     this.dust.scale.set(hit);
     this.dust.rotation = hit * this.dir;
+  }
+
+  /** Both springs must settle before a glove can aim for the other cheek. @hot */
+  box(rival: Second, reach: number) {
+    const { x, y } = this.face;
+    const home = x + 22 * this.dir;
+    const fistX = home + reach * (rival.face.x - 29 * this.dir - home);
+    const fistY = y + 29 + reach * (rival.face.y - 7 * this.dir - y - 29);
+    midwayLink(this.sleeve, fistX, fistY, x, y + 32);
+    this.hand.position.set(fistX, fistY);
+    this.hand.rotation = this.sleeve.rotation;
   }
 }
 
@@ -85,16 +91,28 @@ export class NoonDuel {
     const floor = midwayArc(t - 0.25, 0.79);
     const a = jab(t - 1.1) + jab(t - 3.29);
     const b = jab(t - 2.21) + jab(t - 3.29);
-    const left = w?.mix(a, Math.min(1, w.left.pulse)) ?? a;
-    const right = w?.mix(b, Math.min(1, w.right.pulse)) ?? b;
+    // Fade the idle exchange alone. The first paid punch is shorter than the fade.
+    const idle = 1 - (w?.entered ?? 0);
+    const red = w?.left.reach ?? 0;
+    const gold = w?.right.reach ?? 0;
+    const left = Math.max(a * idle, red);
+    const right = Math.max(b * idle, gold);
     const lunge = midwayArc(t - 1.33, 0.52) + midwayArc(t - 3.52, 0.46);
     const glare = midwayArc(t - 2.44, 0.52) + midwayArc(t - 3.52, 0.46);
-    const hitRed = w?.mix(glare, right * right) ?? glare;
-    const hitGold = w?.mix(lunge, left * left) ?? lunge;
+    const hitRed = Math.max(
+      glare * idle,
+      ease.smoothstep((gold - 0.58) / 0.42),
+    );
+    const hitGold = Math.max(
+      lunge * idle,
+      ease.smoothstep((red - 0.58) / 0.42),
+    );
     const winding = Math.sin(time * 4.3);
     this.red.frame(82 + 3 * winding + 17 * floor, left, hitRed, tier);
     this.gold.frame(43 - 3 * winding + 16 * floor, right, hitGold, tier);
-    const ring = w?.lift ?? floor;
+    this.red.box(this.gold, left);
+    this.gold.box(this.red, right);
+    const ring = w ? Math.max(floor * idle, w.impact, w.lift) : floor;
     const swing = 0.24 + 0.19 * winding + 0.67 * Math.sin(19 * time) * ring;
     this.crown(swing, w);
   }

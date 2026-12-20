@@ -224,7 +224,8 @@ export class Painting {
     powerStrokes(this, s.time, events);
     for (const ev of events) {
       if (ev.type !== 'kick' || ev.d <= 0) continue;
-      if (!this.wrecked && holdsBank(s)) this.wreck();
+      // A returned shot can wound the boss and finish the fight between draws.
+      if (!this.wrecked && (holdsBank(s) || stageDamage(s))) this.wreck();
       this.kick(ev.side);
     }
   }

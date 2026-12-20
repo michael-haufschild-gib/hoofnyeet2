@@ -2,8 +2,11 @@ import { ease } from '../../../../../../packages/core/src/index';
 import type { Side } from '../../../sim/types/types';
 import { midwayArc } from './mechanism';
 
+const FLIGHT = 0.43;
+
 class Stroke {
   private stamp: number | null = null;
+  private extension = 0;
   private count = 0;
   private pending = 0;
   pulse = 0;
@@ -16,7 +19,23 @@ class Stroke {
     return this.pending * (1 - ease.outQuad((seconds - this.stamp) / 0.24));
   }
 
+  // A second blow starts where the arm is, even if no frame saw the first one.
+  private lunge(t: number) {
+    if (t >= 0.79) return 0;
+    return (
+      this.extension * (1 - ease.smoothstep(t / 0.13)) +
+      ease.smoothstep(t / 0.16) -
+      ease.smoothstep((t - 0.46) / 0.33)
+    );
+  }
+
+  get reach() {
+    return this.lunge(this.flight);
+  }
+
   push(seconds: number) {
+    if (this.stamp !== null)
+      this.extension = this.lunge((seconds - this.stamp) / FLIGHT);
     this.pending = 1 + this.remaining(seconds);
     this.stamp = seconds;
     this.count++;
@@ -27,7 +46,7 @@ class Stroke {
     const elapsed = seconds - this.stamp;
     const residual = this.remaining(seconds);
     this.travel = this.count - residual;
-    this.flight = ease.linear(elapsed / 0.43);
+    this.flight = ease.linear(elapsed / FLIGHT);
     this.pulse = Math.min(
       1.17,
       0.85 * midwayArc(elapsed + 0.018, 0.39) + 0.27 * residual,

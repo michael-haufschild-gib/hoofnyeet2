@@ -86,6 +86,67 @@ void test('the red glove reaches the opposing skull at the bell, then retracts b
   assert.ok(gap() > before - 8);
 });
 
+void test('a wreck without a kick rings the noon bell without denting it or throwing a punch', (t) => {
+  const { motion, pose, part } = visit(t, 24);
+  const bell = part('bell');
+  motion.wreck(0.8);
+  pose(1.08);
+  assert.ok(bell.rotation > 0.6, 'swing ' + bell.rotation);
+  assert.equal(bell.scale.y, 1);
+  assert.equal(part('marshal').toGlobal({ x: 39, y: 39 }).x, 871);
+  assert.equal(part('brawler').toGlobal({ x: 40, y: 40 }).x, 984);
+  pose(1.5);
+  assert.ok(bell.rotation < 0.44);
+});
+
+function noonBout(t: TestContext) {
+  const { motion, pose, part, stage } = visit(t, 24);
+  const [left, right] = stage.getChildrenByLabel('fist');
+  if (!left || !right) throw new Error('Missing gloves');
+  const marshal = part('marshal');
+  const brawler = part('brawler');
+  return {
+    motion,
+    pose,
+    red: () => marshal.toGlobal(marshal.pivot),
+    gold: () => brawler.toGlobal(brawler.pivot),
+    jab: () => left.toGlobal(left.pivot),
+    cross: () => right.toGlobal(right.pivot),
+  };
+}
+
+void test('both noon gloves meet moving cheeks for four frames at 30 Hz on first contact and after the wreck settles', (t) => {
+  for (const start of [0, 0.8, 1.33, 2.49, 3.4, 4.31]) {
+    const { motion, pose, red, gold, jab, cross } = noonBout(t);
+    motion.wreck(start);
+    for (const at of [start, start + 0.8]) {
+      motion.kick(at, -1);
+      motion.kick(at, 1);
+      for (let frame = 3; frame <= 6; frame++) {
+        pose(at + frame / 30);
+        assert.ok(distance(jab(), gold()) < 36);
+        assert.ok(distance(cross(), red()) < 36);
+        assert.ok(red().x < 855 && gold().x > 1000);
+      }
+    }
+  }
+});
+
+void test('a repeated left kick keeps the noon glove on its target before the arm retracts', (t) => {
+  const { motion, pose, jab, cross, red, gold } = noonBout(t);
+  motion.wreck(0.8);
+  motion.kick(0.8, -1);
+  pose(0.95);
+  const contact = jab();
+  assert.ok(distance(contact, gold()) < 36);
+  assert.ok(distance(cross(), red()) > 70);
+  motion.kick(0.95, -1);
+  pose(0.95);
+  assert.ok(distance(contact, jab()) < 0.001);
+  pose(1.49);
+  assert.ok(distance(jab(), gold()) > 70);
+});
+
 void test('only landed kicks after the wreck dent the noon bell until the ninth puts it on the marshal', (t) => {
   const { motion, pose, part, stage } = visit(t, 24);
   const bell = part('bell');

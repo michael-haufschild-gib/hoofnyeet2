@@ -174,3 +174,115 @@ void test('a phone losing its renderer lets current responses finish and pulls n
   loader.release(owner);
   assert.equal(loader.cpuBytes, 0);
 });
+
+const HAY = '/art/sprites/hay.webp';
+function sharedPicture() {
+  const media = servedMedia().route(HAY, fakePicture(12, 6, 40));
+  return { media, loader: loaderOver(media) };
+}
+
+void test('another renderer opening a closed upload shares one fresh bitmap from the same title bytes, while reservations stay encoded', async () => {
+  const { loader, media } = sharedPicture();
+  const [title, practice, game, extra] = [{}, {}, {}, {}];
+  await loader.loadFile(HAY, 'image', { owner: title, signal: live() });
+  const before = loader.bitmap(HAY);
+  await loader.loadFile(HAY, 'image', {
+    owner: practice,
+    signal: live(),
+    images: 'open',
+  });
+  assert.equal(loader.bitmap(HAY), before);
+  before?.close();
+  loader.release(practice);
+  await loader.loadFile(HAY, 'image', {
+    owner: title,
+    signal: live(),
+    images: 'encoded',
+  });
+  assert.equal(loader.cpuBytes, 40);
+  media.holdDecodes();
+  const open = Promise.all(
+    [game, extra].map((owner) =>
+      loader.loadFile(HAY, 'image', { owner, signal: live(), images: 'open' }),
+    ),
+  );
+  loader.release(title);
+  await settle();
+  assert.equal(media.heldDecodes, 1);
+  media.finishDecodes();
+  assert.deepEqual(
+    (await open).map((r) => r.outcome),
+    ['loaded', 'loaded'],
+  );
+  assert.deepEqual(media.requests, [HAY]);
+  assert.equal(loader.bitmap(HAY)?.width, 12);
+  assert.equal(media.bitmaps.length, 2);
+  loader.release(extra);
+  assert.equal(loader.cpuBytes, 328);
+  loader.release(game);
+  assert.equal(loader.cpuBytes, 0);
+});
+
+void test('closing a renderer mid-reopen preserves the title reservation and closes the late bitmap before Retry', async () => {
+  const { loader, media } = sharedPicture();
+  const [title, practice, game] = [{}, {}, {}];
+  await loader.loadFile(HAY, 'image', { owner: title, signal: live() });
+  loader.bitmap(HAY)?.close();
+  media.holdDecodes();
+  const opening = loader.loadFile(HAY, 'image', {
+    owner: practice,
+    signal: live(),
+    images: 'open',
+  });
+  await settle();
+  loader.release(practice);
+  assert.equal((await opening).outcome, 'aborted');
+  media.finishDecodes();
+  await settle();
+  assert.equal(loader.cpuBytes, 40);
+  assert.deepEqual(
+    media.bitmaps.map((b) => b.open),
+    [false, false],
+  );
+  const retry = await loader.loadFile(HAY, 'image', {
+    owner: game,
+    signal: live(),
+    images: 'open',
+  });
+  assert.equal(retry.outcome, 'loaded');
+  assert.deepEqual(media.requests, [HAY]);
+  assert.equal(loader.bitmap(HAY)?.height, 6);
+  loader.release(game);
+  loader.release(title);
+  assert.equal(loader.cpuBytes, 0);
+});
+
+void test('a resident group keeps its closed upload until a second stage needs a new texture, even with a blocked bitmap gate', async () => {
+  const { media, gate } = pictureGate();
+  const loader = loaderOver(media);
+  const [first, next] = [{}, {}];
+  await loader.load('boot', { owner: first, signal: live() });
+  loader.bitmap('faces')?.close();
+  assert.equal(
+    (await loader.load('boot', { owner: first, signal: live() })).outcome,
+    'loaded',
+  );
+  assert.equal(media.bitmaps.length, 1);
+  gate.blocked = true;
+  const pending = loader.load('boot', {
+    owner: next,
+    signal: live(),
+    images: 'open',
+  });
+  await settle();
+  assert.equal(loader.bitmap('faces'), null);
+  assert.equal(media.bitmaps.length, 1);
+  loader.release(first);
+  gate.resume();
+  assert.equal((await pending).outcome, 'loaded');
+  assert.equal(loader.bitmap('faces')?.width, 30);
+  assert.equal(media.requested('/arcade/faces.webp'), 1);
+  assert.equal(media.bitmaps.length, 2);
+  loader.release(next);
+  assert.equal(loader.cpuBytes, 0);
+});

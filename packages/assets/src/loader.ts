@@ -29,12 +29,15 @@ import { mediaUrl } from './media-url.ts';
  */
 export type MediaPath = `/${string}`;
 
+type RequestedImage = ImageMode | 'open';
+
 /** Who a load is for and what may stop it. */
 export interface LoadOptions {
   /** The holder of what loads (a scope, a level); release(owner) frees it. */
   readonly owner: object;
-  /** Keep only encoded picture bytes for a later bitmap load. Defaults to 'bitmap'. */
-  readonly images?: ImageMode;
+  /** 'encoded' reserves bytes. Default 'bitmap' accepts a previously uploaded image.
+   * Use 'open' to create a new texture after another display closed its bitmap. */
+  readonly images?: RequestedImage;
   /** Aborting it ends the load at once and cancels requests no other load waits for. */
   readonly signal: AbortSignal;
   /**
@@ -50,7 +53,7 @@ const ABORTED = Object.freeze({ kind: 'aborted' });
 
 /** One load() while it runs. */
 interface Call {
-  readonly images: ImageMode;
+  readonly images: RequestedImage;
   readonly owner: object;
   /** Aborted by the load's signal or by release(owner). */
   readonly cancel: AbortController;
@@ -98,6 +101,13 @@ function emptySlot<K extends string>(id: K, entry: Wanted): Slot<K> {
 /** True for a bitmap still open: close() leaves an ImageBitmap 0 by 0. */
 function isOpen(bitmap: ImageBitmap | null): bitmap is ImageBitmap {
   return bitmap !== null && bitmap.width > 0;
+}
+
+// A normal group can be resident on a phone after its bitmap was closed.
+// A new texture, such as the run after a rehearsal, needs the pixels again.
+function available(slot: Slot<string>, images: RequestedImage) {
+  if (slot.entry.kind !== 'image' || images === 'encoded') return true;
+  return images === 'open' ? isOpen(slot.bitmap) : slot.bitmap !== null;
 }
 
 /**
@@ -296,11 +306,7 @@ export class AssetLoader<
 
   /** How `slot` ends for `call`: held at once, or when the shared fetch settles. */
   private want(slot: Slot<Id | MediaPath>, call: Call): Promise<Settle> {
-    const promote =
-      slot.entry.kind === 'image' &&
-      slot.bitmap === null &&
-      call.images === 'bitmap';
-    if (slot.state.kind === 'held' && !promote) {
+    if (slot.state.kind === 'held' && available(slot, call.images)) {
       slot.owners.add(call.owner);
       return Promise.resolve(HELD);
     }
@@ -329,7 +335,8 @@ export class AssetLoader<
   }
 
   /** Starts the shared fetch of `slot`. */
-  private start(slot: Slot<Id | MediaPath>, images: ImageMode): Flight {
+  private start(slot: Slot<Id | MediaPath>, use: RequestedImage): Flight {
+    const images = use === 'encoded' ? 'encoded' : 'bitmap';
     const controller = new AbortController();
     const fetched = fetchEntry(
       this.media,
@@ -451,6 +458,6 @@ function notify(
 }
 
 function needsBitmap(flight: Flight) {
-  for (const call of flight.waiters) if (call.images === 'bitmap') return true;
+  for (const call of flight.waiters) if (call.images !== 'encoded') return true;
   return false;
 }

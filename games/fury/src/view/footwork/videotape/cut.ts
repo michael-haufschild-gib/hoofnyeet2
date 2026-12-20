@@ -28,7 +28,11 @@ function print() {
 
 function strip() {
   const film = new Graphics({ label: 'film strip' });
-  film.rect(0, -10, 120, 20).fill(0x32152c);
+  film
+    .rect(0, -12, 120, 24)
+    .fill(0xb64c44)
+    .rect(0, -10, 120, 20)
+    .fill(0x190f22);
   for (let q = 0; q < 12; q++) {
     film
       .rect(q * 10 + 2, -8, 5, 3)
@@ -54,6 +58,15 @@ export class DirectorsCut {
     this.reel = filmProp(art, this.frame, 8, 'film reel', 115, 115);
     this.frame.addChild(this.hinge);
     this.hinge.position.set(-124, -28);
+    this.hinge.addChild(
+      new Graphics({ label: 'hinge plate' })
+        .roundRect(-22, -15, 44, 89, 12)
+        .fill(0x180f21)
+        .roundRect(-15, 0, 30, 61, 8)
+        .fill(0x645866)
+        .rect(-11, 0, 5, 49)
+        .fill(0xeeb65c),
+    );
     const slate = filmProp(art, this.hinge, 6, 'slate', 26, 267);
     slate.scale.y = -1;
     this.jaw = filmProp(art, this.hinge, 7, 'clap stick', 30, 144);
@@ -87,8 +100,12 @@ export class DirectorsCut {
   private spool(p: TapeFrame) {
     const wind = ease.smoothstep((p.tick - p.b.tick - 7) / 73);
     const throwOff = ease.outCubic((p.tick - p.c.tick) / 46);
-    const x = -119 - 45 * wind + 241 * throwOff;
-    const y = -117 - 37 * Math.sin(p.tick * 0.082) - 172 * throwOff;
+    const x = -119 + (113 * p.narrow - 45) * wind + 241 * throwOff;
+    const y =
+      -117 -
+      37 * Math.sin(p.tick * 0.082) -
+      172 * throwOff -
+      41 * p.narrow * wind;
     this.reel.scale.set(0.54 + 0.08 * wind);
     this.reel.position.set(x, y);
     this.reel.rotation = 0.18 * p.tick + wind * 3;
@@ -109,8 +126,10 @@ export class DirectorsCut {
     const mid = 4 * vault * (1 - vault);
     const x = a.x + (b.x - a.x) * scoot + (c.x - b.x) * vault;
     const y = a.y + (b.y - a.y) * scoot + (c.y - b.y) * vault;
-    const lift = 182 * mid + 107 * scoot * (1 - scoot);
-    const scale = u * (0.635 + 0.158 * scoot + 0.161 * vault - 0.222 * mid);
+    const lift = (182 + 39 * p.headroom) * mid + 107 * scoot * (1 - scoot);
+    const scale =
+      u *
+      (0.635 + 0.158 * scoot + (0.161 - 0.25 * p.narrow) * vault - 0.222 * mid);
     this.frame.position.set(
       Math.min(p.w - 133 * scale, Math.max(133 * scale, x)) +
         side * p.w * (0.53 * arrive - 0.59 * leave),

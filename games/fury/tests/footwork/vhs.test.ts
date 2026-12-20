@@ -164,3 +164,49 @@ void test('preempting the belt film drops the gunner and all prior victims befor
   draw(185);
   assert.equal(seen('film contact').length, 0);
 });
+
+void test('the salesman dodges the first two blasts and lands under his own last drum on a phone', async (t) => {
+  const { show, draw, find, seen } = await matinee(t);
+  const seller = find('barrel seller');
+  show.start('LLXRR.RR', -1, true);
+  for (const tick of [48, 142]) {
+    draw(tick, 305, 504);
+    assert.ok(seller.x < 105);
+    assert.equal(seen('film contact').length, 2);
+    assert.ok(seen('film contact').every((mark) => mark.x > 152.5));
+  }
+  draw(173, 305, 504);
+  assert.ok(seller.y < 250);
+  draw(207, 305, 504);
+  const [impact] = seen('film contact');
+  if (!impact) assert.fail('missing last barrel');
+  assert.ok(Math.abs(seller.x - impact.x) < 0.01);
+});
+
+void test('the closing slate and the spinning chainsaw stay above Buttercup on a phone', async (t) => {
+  const { show, draw, find, seen } = await matinee(t);
+  show.start('LLXRR.LLR', -1, true);
+  draw(212, 305, 504);
+  assert.equal(seen('film contact').length, 3);
+  assert.ok(seen('film contact').every((m) => m.y < 310));
+  show.start('LLXRR.LRL', -1, true);
+  for (const tick of [16, 87, 162, 189, 217, 225]) {
+    draw(tick, 305, 504);
+    const tip = show.view.toLocal({ x: 0, y: 0 }, find('saw teeth'));
+    assert.ok(tip.y < 318, 'blade at ' + tick);
+  }
+  const [trail] = seen('follow through');
+  if (!trail) assert.fail('missing spinning impact');
+  const hoof = show.view.toLocal({ x: 0, y: 0 }, find('prom ewe'));
+  assert.ok(Math.hypot(hoof.x - trail.x, hoof.y - trail.y) < 0.01);
+});
+
+void test('reversing the opening drum sends the long impact ray toward the outer edge on each side', async (t) => {
+  const { show, draw, seen } = await matinee(t);
+  for (const side of [-1, 1] as const) {
+    show.start('LLXRR.RR', side, true);
+    draw(51, 305, 504);
+    const rays = seen('film contact').map((m) => Math.sign(m.scale.x));
+    assert.deepEqual(rays, [-side, -side]);
+  }
+});

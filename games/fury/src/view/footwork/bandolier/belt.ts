@@ -86,9 +86,15 @@ export class AmmoSling {
     const catchAt = ease.smoothstep((tick - 77) / 22);
     const slip = ease.outCubic((tick - 196) / 26);
     const loose = 1 - catchAt + slip;
-    const lead = 87 + 11 * Math.sin(0.139 * tick) + 8 * p.kick;
+    const lead = 87 - 42 * p.narrow + 11 * Math.sin(0.139 * tick) + 8 * p.kick;
     const x = buckle.x + side * (1 - 2 * slip) * unit * lead;
-    const y = buckle.y + unit * (43 + 15 * Math.sin(0.1 * tick) - 38 * p.kick);
+    const y =
+      buckle.y +
+      unit *
+        (43 +
+          22 * p.narrow +
+          15 * Math.sin(0.1 * tick) -
+          (31 - 17 * p.narrow) * p.kick);
     this.cuff.position.set(
       p.hoofX + (x - p.hoofX) * loose,
       p.hoofY + (y - p.hoofY) * loose,
@@ -110,7 +116,7 @@ export class AmmoSling {
     const distance = Math.hypot(dx, dy);
     const slack = Math.max(0, 170 * p.unit - distance);
     const drop = 0.33 * Math.sqrt(slack * (slack + 2 * distance));
-    // The leading half sweeps over the cap. The final links catch up with the hips.
+    // The catch draws sideways under the chin before the rest of the feed swings up.
     const sweep =
       (1 - loose) * p.swing * Math.min(1, distance / (270 * p.unit));
     let length = 0;
@@ -121,13 +127,13 @@ export class AmmoSling {
       const s = i / SAMPLES;
       const bow = 4 * s * (1 - s);
       const ripple = Math.sin(5 * s - 0.19 * p.tick);
-      const lag = p.unit * bow * (8 * loose * ripple + 31 * p.flight);
+      const lag = p.unit * bow * (8 * loose * ripple + 67 * p.flight);
       const sag = bow * (drop + 4 * p.unit * loose * ripple);
-      const curl = 0.25 * bow * sweep;
-      at.x = this.cuff.x + dx * (s - curl) - p.side * lag;
+      const curl = 0.227 * bow * sweep;
+      at.x = this.cuff.x + dx * (s + curl) + p.side * lag;
       at.y = Math.min(
         p.ground + 7 * p.unit,
-        this.cuff.y + dy * (s + curl) + sag,
+        this.cuff.y + dy * (s - curl) + sag,
       );
       if (last) length += Math.hypot(at.x - last.x, at.y - last.y);
     }

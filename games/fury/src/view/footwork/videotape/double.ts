@@ -28,12 +28,12 @@ function writ() {
 }
 
 function necktie() {
-  return new Graphics()
-    .poly([0, -8, 1, -5, 1, 5, 0, 9])
+  return new Graphics({ label: 'necktie' })
+    .poly([0, -7, 1, -7, 1, 7, 0, 7])
     .fill(0x3b1229)
-    .poly([0, -6, 1, -3, 1, 3, 0, 7])
+    .poly([0, -5, 1, -5, 1, 5, 0, 5])
     .fill(0xda1036)
-    .poly([0, -4, 1, -2, 1, -1, 0, -2])
+    .poly([0, -4, 1, -4, 1, -2, 0, -2])
     .fill(0xff664b);
 }
 
@@ -44,7 +44,7 @@ export class StuntDouble {
   private readonly brief;
   private readonly lawyer;
   private readonly stamp = writ();
-  private readonly strap = necktie();
+  private readonly strap = Array.from({ length: 7 }, necktie);
   private readonly knot = new Graphics({ label: 'tie knot' })
     .poly([-12, -10, 12, -10, 7, 10, -6, 10])
     .fill(0x4e1032)
@@ -56,7 +56,7 @@ export class StuntDouble {
     this.dummy = filmProp(art, this.view, 0, 'stunt dummy');
     this.lawyer = filmProp(art, this.view, 1, 'lawyer', 157, 153);
     this.brief = filmProp(art, this.view, 2, 'case file');
-    this.view.addChild(this.strap, this.knot, this.stamp);
+    this.view.addChild(...this.strap, this.knot, this.stamp);
     this.papers = Array.from({ length: 9 }, () => {
       const page = this.view.addChild(writ());
       page.label = 'summons';
@@ -98,7 +98,13 @@ export class StuntDouble {
     const fly = ease.linear((t - b.tick - 5) / 56);
     const arrest = ease.outQuad((t - 40) / 6);
     const approach =
-      p.cx - side * w * (0.25 + 0.55 * (1 - entry) - 0.074 * arrest);
+      p.cx -
+      side *
+        w *
+        (0.25 +
+          0.55 * (1 - entry) -
+          0.074 * arrest +
+          p.narrow * (0.064 + 0.048 * arrest));
     const rest = p.ground - u * (116 + 24 * arrest);
     const arc = 4 * (first * (1 - first) + back * (1 - back));
     const x =
@@ -106,8 +112,11 @@ export class StuntDouble {
       (a.x - approach) * ease.smoothstep(first) +
       (b.x - a.x) * ease.smoothstep(back);
     const y = rest + (a.y - rest) * first + (b.y - a.y) * back;
-    const scale = u * (0.86 - 0.095 * arc);
-    const overhead = Math.min(u * 184, Math.max(0, y - 159 * scale));
+    const scale = u * (0.86 - 0.095 * arc - 0.13 * p.narrow);
+    const overhead = Math.min(
+      u * (201 + 116 * p.headroom),
+      Math.max(0, y - 151 * scale),
+    );
     this.lawyer.position.set(
       x - side * w * 0.66 * fly,
       y - overhead * arc - p.h * fly,
@@ -132,23 +141,38 @@ export class StuntDouble {
     const pull =
       ease.smoothstep((t - 31) / 10) *
       (1 - ease.smoothstep((t - p.b.tick - 3) / 8));
-    this.knot.visible = this.strap.visible = pull > 0;
-    if (!this.strap.visible) return;
-    const dx = p.hoofX - lawyer.x;
-    const dy = p.hoofY - lawyer.y;
+    this.knot.visible = pull > 0;
     this.knot.position.copyFrom(lawyer.position);
     this.knot.rotation = lawyer.rotation;
     this.knot.scale.set(u);
-    this.strap.position.copyFrom(lawyer.position);
-    this.strap.rotation = Math.atan2(dy, dx);
-    this.strap.scale.set(Math.hypot(dx, dy) * pull, u);
+    // The loose silk bows away from the face, then snaps straight at impact.
+    const dx = (p.hoofX - lawyer.x) * pull;
+    const dy = (p.hoofY - lawyer.y) * pull;
+    const wind = -p.side * u * 57 * ease.smoothstep(dy / (141 * u));
+    let x = lawyer.x;
+    let y = lawyer.y;
+    for (let i = 0; i < this.strap.length; i++) {
+      const link = this.strap[i];
+      if (!link) continue;
+      link.visible = pull > 0;
+      const f = (i + 1) / this.strap.length;
+      const nx = lawyer.x + dx * f + wind * (4 * f * (1 - f));
+      const ny = lawyer.y + dy * f;
+      link.position.set(x, y);
+      link.rotation = Math.atan2(ny - y, nx - x);
+      link.scale.set(Math.hypot(nx - x, ny - y) + u, u);
+      x = nx;
+      y = ny;
+    }
   }
 
   private litter(p: TapeFrame) {
     const { tick: t, side, u } = p;
     const fling = ease.linear((t - 39) / 56);
     const entry = ease.outCubic(t / 27);
-    const origin = p.cx - side * (p.w * (0.25 + 0.6 * (1 - entry)) - 49 * u);
+    const origin =
+      p.cx -
+      side * (p.w * (0.25 + 0.6 * (1 - entry)) - u * (49 - 72 * p.narrow));
     this.brief.position.set(
       origin - side * p.w * 0.38 * fling,
       p.ground - u * (51 + 691 * fling * (1 - fling) - 169 * fling * fling),
@@ -168,12 +192,12 @@ export class StuntDouble {
         landing.y + u * (155 * k * k - (700 + i * 55) * k * (1 - k)),
       );
       paper.rotation = side * (((i % 3) - 1) * 7 * k + i);
-      paper.scale.set(u * (0.42 + (i % 3) * 0.1));
+      paper.scale.set(u * (0.54 + (i % 3) * 0.1));
       paper.alpha = 1 - ease.smoothstep((k - 0.72) / 0.28);
     }
   }
 
-  /** The anchor stays on the hind hoof until the second impact releases the knot. */
+  /** The anchor stays on the forehoof until the second impact releases the knot. */
   draw(p: TapeFrame) {
     this.swing(p);
     this.serve(p);

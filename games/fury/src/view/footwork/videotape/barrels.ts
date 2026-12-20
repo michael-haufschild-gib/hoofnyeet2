@@ -34,6 +34,8 @@ function lid() {
     .fill(0xffab52);
 }
 
+const BARREL_BEND = [0, 0.142, 0.218];
+
 class Drum {
   private readonly wire = new Graphics({ label: 'barrel hoist' })
     .rect(-4, -1, 8, 1)
@@ -64,14 +66,15 @@ class Drum {
     const { u, side, tick: t, w } = p;
     const x =
       p.cx - side * w * (0.28 + 0.044 * i + 0.51 * (1 - ease.outCubic(t / 29)));
-    const y = p.ground - u * (59 + i * 99);
+    const hang = i === 0 ? 0 : 19 + (81 + 37 * i) * p.headroom;
+    const y = p.ground - u * (59 + i * 99 + hang);
     const start = i === 0 ? 0 : prev.tick;
     const f = ease.linear((t - start) / (next.tick - start));
     const h = 4 * f * (1 - f);
     const origin = i === 0 ? p.cx + side * w * 0.67 : x;
     const travel = ease.smoothstep(f);
     this.drum.visible = t < next.tick;
-    const rise = i === 0 ? 159 : i === 1 ? 122 : 70;
+    const rise = i === 0 ? 159 + 114 * p.headroom : i === 1 ? 95 : 39;
     const retract = ease.inQuad((t - start) / 13);
     const hook = y - u * (58 + i * 6) - p.h * retract;
     this.wire.visible = this.clasp.visible = i > 0 && retract < 1;
@@ -79,7 +82,7 @@ class Drum {
     this.clasp.scale.set(u);
     this.wire.position.set(x, hook - 13 * u);
     this.wire.scale.set(u, hook);
-    const bend = i === 0 ? 0 : i === 1 ? 0.142 : 0.218;
+    const bend = BARREL_BEND[i] ?? 0;
     this.drum.position.set(
       origin + (next.x - origin) * travel + side * w * bend * h,
       y + (next.y - y) * f - u * rise * h,
@@ -97,13 +100,14 @@ class Drum {
     if (!this.cap.visible) return;
     const wind = ease.outCubic(age / 31);
     const lift = ease.outCubic((age - 6) / 22);
-    const size = u * (0.3 + (0.53 + i * 0.211) * wind);
-    this.flash.position.set(spot.x, spot.y - 48 * u * wind);
+    const size = u * (0.3 + (0.53 + i * 0.211) * wind) * (1 - p.narrow * 0.21);
+    const x = spot.x - side * u * 40 * p.narrow * wind;
+    this.flash.position.set(x, spot.y - 48 * u * wind);
     this.flash.rotation = side * (0.18 * wind - 0.093 * i);
     this.flash.scale.set(size);
     this.flash.alpha = 1 - ease.smoothstep((age - 19) / 35);
     this.lobe.position.set(
-      spot.x + side * 66 * u * lift,
+      x + side * 66 * u * lift * (1 - p.narrow),
       spot.y - u * (33 + 118 * lift),
     );
     this.lobe.scale.set(-size * 0.75 * lift, size * 0.75 * lift);
@@ -140,24 +144,29 @@ export class ExplodingBarrels {
     const entry = ease.outCubic(t / 25);
     const fright = ease.outCubic((t - p.a.tick) / 21);
     const duck = ease.smoothstep((t - p.b.tick) / 17);
+    const leap = ease.smoothstep((t - p.b.tick - 5) / 47);
+    const arc = 4 * leap * (1 - leap);
     const crush = ease.inQuad((t - c.tick + 11) / 11);
     const flight = ease.linear((t - c.tick) / 55);
     const tilt = 0.12 * Math.sin(t * 0.126) * (1 - duck);
     s.rotation =
       side * (tilt + 0.37 * fright - 0.63 * duck + 0.6 * crush - 8.46 * flight);
-    s.scale.set(side * u * 0.79, 0.79 * u);
-    const x =
-      p.cx -
-      side * w * (0.148 + 0.58 * (1 - entry) + 0.04 * fright + 0.11 * duck);
+    const size = u * (0.79 - p.narrow * 0.067);
+    s.scale.set(-side * size, size);
+    s.rotation += side * Math.PI * 2 * leap;
+    const start =
+      p.cx + side * w * (0.27 + 0.48 * (1 - entry) + 0.034 * fright);
+    const x = start + (c.x - start) * leap;
     s.position.set(
-      x + (c.x - x) * crush + side * w * flight * 1.14,
+      x + side * w * ease.inQuad(flight) * 1.18,
       p.ground -
         u *
           (69 +
+            (185 + p.headroom * 126) * arc +
             36 * fright -
             21 * duck +
             12 * crush +
-            743 * flight * (1 - flight)),
+            907 * flight * (1 - flight)),
     );
     s.tint = t < c.tick ? 0xffffff : 0x743437;
     s.visible = flight < 1;

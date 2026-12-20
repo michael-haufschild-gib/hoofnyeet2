@@ -30,6 +30,7 @@ class Take extends Point {
   sumX = 0;
   sumY = 0;
   launch = 141;
+  elevation = 0;
 
   cue(tick: number, lane: number, capacity: number, first: number) {
     this.tick = tick;
@@ -46,7 +47,7 @@ class Take extends Point {
       this.set(
         frame.cx +
           this.lane * frame.w * (0.232 + Math.min(0.072, this.tick * 0.00037)),
-        frame.ground - (this.lane ? 78 : 131) * frame.u,
+        frame.ground - (this.elevation + (this.lane ? 78 : 131)) * frame.u,
       );
     for (let i = 0; i < this.capacity; i++)
       this.targets[i]?.set(
@@ -66,6 +67,8 @@ export class TapeFrame {
   side: Side = 1;
   practice = false;
   cut = false;
+  saw = false;
+  narrow = 0;
   exit = 0;
   tick = 0;
   u = 1;
@@ -82,6 +85,7 @@ export class TapeFrame {
     this.side = side;
     this.practice = practice;
     this.cut = code === 'LLXRR.LLR';
+    this.saw = code === 'LLXRR.LRL';
     // A two-lane trail comes from the opening bridle, then the owner's boots.
     this.c.launch = code === 'LLRRX.RX' ? 224 : 141;
     this.d.launch = code === 'LLRRX.RX' ? 23 : 141;
@@ -112,6 +116,12 @@ export class TapeFrame {
       1,
       Math.max(0, (this.ground / this.u - 354) / 141),
     );
+    this.narrow = Math.min(1, Math.max(0, (850 - w / this.u) / 330));
+    // On a phone the return stroke has room over the ears instead of beside them.
+    this.b.elevation = this.saw ? this.narrow * (17 + this.headroom * 81) : 0;
+    this.c.elevation = this.cut ? this.narrow * (72 + this.headroom * 94) : 0;
+    if (this.saw) this.d.launch = 233 + 146 * this.headroom;
+    this.d.elevation = this.saw ? this.d.launch - 131 : 0;
     for (const shot of this.takes) shot.aim(this);
   }
 }

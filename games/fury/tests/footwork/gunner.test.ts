@@ -4,6 +4,7 @@ import { STEP } from '../../src/sim/tuning';
 import { commandShow } from '../../src/sim/types/command';
 import { GunnerShow } from '../../src/view/footwork/gunner';
 import { actorPath } from '../../src/view/players/program';
+import { ponyRing } from '../rigs/pony-ring';
 import { theatre } from '../support/theatre';
 
 const score = commandShow('LLXRR.RX');
@@ -170,4 +171,72 @@ void test('a final unpictured live contact is preserved when frames skip straigh
   draw(44);
   assert.equal(seen('practice sheep').length, 3);
   assert.equal(seen('spent casing').length, 0);
+});
+
+void test('the six tracers follow the bore through the full recoil and clear the moving eye at both rehearsal sizes', async (t) => {
+  const { state, pony } = ponyRing(t);
+  const { show, draw, seen, find } = await matinee(t);
+  const gun = find('machine gun');
+  for (const [w, h] of [
+    [305, 504],
+    [829, 323],
+  ] as const)
+    for (const side of [-1, 1] as const) {
+      show.start(side, true);
+      const zoom = Math.min(w / (w < h ? 580 : 760), h / 470);
+      const floor = h * (w < h ? 0.83 : 0.76);
+      for (const hit of score.strikes) {
+        for (let tick = hit.tick; tick < hit.tick + 7; tick++) {
+          draw(tick, w, h);
+          pony.perform({ code: 'LLXRR.RX', side }, tick * STEP);
+          pony.update(state, tick * STEP, 0, zoom);
+          const [line] = seen('bullet tracer');
+          const eye = pony.eye;
+          if (!line || !eye) assert.fail('missing tracer or eye');
+          const target = show.view.toLocal({ x: 1, y: 0 }, line);
+          const aim = gun.toLocal(target, show.view);
+          assert.ok(Math.abs(aim.y) < 0.01 && aim.x > 205, 'bore at ' + tick);
+          const k = (w / 2 + eye.x * zoom - line.x) / (target.x - line.x);
+          const y = line.y + k * (target.y - line.y);
+          assert.ok(y < floor + (eye.y - 26) * zoom, 'clearance at ' + tick);
+        }
+      }
+    }
+});
+
+void test('the upturned feed leaves the raised face readable on a narrow stage', async (t) => {
+  const { state, pony } = ponyRing(t);
+  const { show, draw, seen } = await matinee(t);
+  show.start(-1, true);
+  const zoom = 305 / 580;
+  for (let tick = 135; tick <= 196; tick++) {
+    draw(tick, 305, 504);
+    pony.perform({ code: 'LLXRR.RX', side: -1 }, tick * STEP);
+    pony.update(state, tick * STEP, 0, zoom);
+    const eye = pony.eye;
+    if (!eye) assert.fail('missing raised face');
+    const x = 152.5 + zoom * eye.x;
+    const y = 504 * 0.83 + zoom * eye.y;
+    const links = seen('sling cartridge');
+    const gap = Math.min(...links.map((c) => Math.hypot(x - c.x, y - c.y)));
+    assert.ok(gap > 18 * zoom, 'cartridge at ' + tick);
+  }
+});
+
+void test('the tossed gunner folds the weapon to his shoulder when his last target passes behind him', async (t) => {
+  const { show, draw, find } = await matinee(t);
+  show.start(1, true);
+  const gun = find('machine gun');
+  for (const [w, h] of [
+    [305, 504],
+    [829, 323],
+    [1300, 414],
+  ] as const) {
+    draw(196, w, h);
+    for (let tick = 197; tick < 244; tick++) {
+      const before = gun.rotation;
+      draw(tick, w, h);
+      assert.ok(Math.abs(gun.rotation - before) < 0.32, 'gun jump at ' + tick);
+    }
+  }
 });

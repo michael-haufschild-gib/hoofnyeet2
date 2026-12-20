@@ -112,7 +112,10 @@ export class FinalGirl {
     const slip = ease.smoothstep((p.tick - p.d.tick) / 23);
     const tremor = Math.sin(0.28 * grip) * 0.084;
     this.ewe.visible = grip >= -29;
-    this.ewe.position.set((reach * p.w * 0.76) / p.u, reach * 115);
+    this.ewe.position.set(
+      (reach * p.w * 0.76) / this.view.scale.y,
+      reach * 115,
+    );
     this.ewe.rotation =
       0.58 * reach + 0.14 - 0.68 * yank + 0.73 * slip + tremor;
     this.whirr(p.tick, grip);
@@ -130,14 +133,15 @@ export class FinalGirl {
       a.y +
       (b.y - a.y) * first +
       (c.y - b.y) * second +
-      (p.ground - 204 * u - c.y) * drag;
-    const arc = 4 * (first * (1 - first) + second * (1 - second));
+      (p.ground - p.d.launch * u - c.y) * drag;
+    const arc =
+      4 * (first * (1 - first) + second * (1 - second) + entry * (1 - entry));
     this.view.position.set(
       x - side * w * 0.99 * entry,
-      y - u * (158 * arc + 117 * entry),
+      y - u * ((118 + 37 * p.headroom) * arc + 95 * entry),
     );
-    const aim = 0.77 + (Math.PI - 1.54) * first + (Math.PI + 1.54) * second;
-    this.view.rotation = side * (aim - 0.77 * drag - entry * TURN);
+    const aim = 0.77 + (1.03 + 0.12 * p.headroom) * (first - second);
+    this.view.rotation = side * (aim - 0.77 * drag + entry * 2.26);
     this.wake.visible = false;
   }
 
@@ -147,17 +151,18 @@ export class FinalGirl {
     const leave = ease.inQuad((t - d.tick - 4) / 52);
     const arc = 4 * spin * (1 - spin);
     this.view.position.set(
-      p.cx + side * p.w * 0.76 * leave,
-      p.ground - u * (204 - 63 * spin + 19 * arc) - p.h * 0.68 * leave,
+      p.cx + side * p.w * (0.89 * leave + 0.144 * arc),
+      p.ground - u * (d.launch + 43 * arc) - p.h * 0.68 * leave,
     );
-    this.view.rotation = side * (TURN + spin * (TURN + 0.27) + 6.24 * leave);
+    this.view.rotation = side * (spin * (TURN - 0.065) + 6.24 * leave);
     this.wake.visible = spin > 0;
     this.wake.alpha = ease.smoothstep(spin * 3) * (1 - leave);
   }
 
   /** The blade socket stays at the hoof even on a jump straight to the double-lane payoff. */
   draw(p: TapeFrame) {
-    this.view.scale.set(p.u * p.side, p.u);
+    const size = p.u * (0.832 + 0.168 * p.headroom);
+    this.view.scale.set(size * p.side, size);
     if (p.tick < GRAB) this.chase(p);
     else this.whiplash(p);
     this.catchBlade(p);

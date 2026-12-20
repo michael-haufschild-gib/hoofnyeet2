@@ -199,16 +199,20 @@ export class BeltRider {
     const drop = 1 - ease.smoothstep((p.tick - 19) / 25);
     gun.position.set(
       -8 - 16 * p.kick - 41 * p.flight,
-      -58 - 6 * p.kick + 29 * p.flight,
+      -58 + (2 * p.swing - 1) * (6 * p.kick + 8 * p.lift) + 29 * p.flight,
     );
     const dy = this.target.y - gun.y;
     const dx = Math.max(48, this.target.x - gun.x);
     const pitch = Math.max(-1.12, Math.min(1.12, Math.atan2(dy, dx)));
+    // The last victim is behind him. Keep the barrel tucked as the body rolls away.
+    const tuck = ease.smoothstep((p.tick - 199) / 9);
     gun.rotation =
-      pitch * (1 - p.flight) - 0.63 * drop - 0.15 * p.lift - 0.34 * p.flight;
-    gun.scale.x =
-      Math.min(0.79, Math.max(0.53, Math.hypot(dx, dy) / 244)) *
-      (1 - 0.28 * p.flight);
+      pitch * (1 - p.flight) * (1 - tuck) -
+      0.63 * drop -
+      0.34 * p.flight -
+      0.45 * tuck;
+    const reach = Math.min(0.79, Math.max(0.53, Math.hypot(dx, dy) / 244));
+    gun.scale.x = (reach + (0.79 - reach) * tuck) * (1 - 0.28 * p.flight);
     this.grip();
     this.scene.toLocal(MUZZLE, gun, this.muzzle);
     this.scene.toLocal(EJECT, gun, this.eject);

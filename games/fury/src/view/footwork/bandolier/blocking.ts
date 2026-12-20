@@ -10,6 +10,7 @@ export class SlingPose {
   side: Side = 1;
   tick = 0;
   unit = 1;
+  narrow = 0;
   x = 0;
   y = 0;
   hoofX = 0;
@@ -58,24 +59,32 @@ export class SlingPose {
     const tall = width < height;
     this.ground = height * (tall ? 0.83 : 0.76);
     const pony = Math.min(width / (tall ? 580 : 760), height / 470);
-    this.unit = Math.min(width / 490, height / 488);
+    const space = Math.min(width / 490, height / 488);
+    this.narrow = ease.smoothstep((1050 - width / space) / 560);
+    this.unit = Math.min(width / (490 + 68 * this.narrow), height / 488);
     this.hoofX = width * 0.5 - side * 34 * pony;
     this.hoofY = this.ground - 47 * pony;
     this.entry = ease.outCubic(tick / 37);
     this.swing = ease.smoothstep((tick - 98) / 55);
     this.flight = 4 * this.swing * (1 - this.swing);
-    this.release = ease.linear((tick - 196) / 58);
-    const air = ease.outCubic(this.release);
+    this.release = ease.linear((tick - 200) / 54);
+    const air = ease.outQuad(this.release);
     const arc = this.flight;
     const slump = ease.smoothstep((tick - 86) / 11) * (1 - this.swing);
     const step = 1 - this.entry;
-    const start = -0.237 - 0.021 * Math.min(3, this.drag);
-    const end = 0.237 + 0.021 * Math.max(0, this.drag - 3);
+    const start =
+      -0.237 -
+      0.07 * this.narrow -
+      (0.021 - 0.005 * this.narrow) * Math.min(3, this.drag);
+    const end = 0.237 + 0.03 * this.narrow + 0.021 * Math.max(0, this.drag - 3);
     const x =
-      start + (end - start) * this.swing - 0.73 * step + 0.66 * this.release;
+      start +
+      (end - start) * this.swing -
+      0.73 * step +
+      0.66 * ease.inQuad(this.release);
     this.x = width * (0.5 + side * x);
     const base = this.ground - (121 - 15 * slump) * this.unit;
-    const reverse = height * (tall ? 0.345 : 0.316);
+    const reverse = height * (tall ? 0.345 : 0.3);
     this.y =
       base +
       (reverse - base) * this.swing -
@@ -83,7 +92,7 @@ export class SlingPose {
       this.unit *
         (5 * this.kick -
           28 * step -
-          93 * air +
+          51 * air +
           221 * this.release * this.release);
     this.turn =
       Math.PI * this.swing +

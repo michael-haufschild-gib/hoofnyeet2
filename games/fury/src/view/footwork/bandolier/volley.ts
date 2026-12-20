@@ -153,7 +153,7 @@ export class GunnerRound {
     const lane = this.drill ? 0.233 + 0.089 * this.rank : 0.53;
     const hop = ease.outQuad((p.tick - this.fire + 20) / 20);
     const rest = this.rank === 1 ? 111 : 49;
-    const peak = this.rank === 1 ? 211 : 159;
+    const peak = (this.rank === 1 ? 211 : 159) + (this.beat.side > 0 ? 48 : 0);
     const row = this.drill ? rest + (peak - rest) * hop : peak;
     this.target.set(
       width * (0.5 + this.direction * lane),
@@ -202,12 +202,12 @@ export class GunnerRound {
       (3.9 + 0.39 * this.rank) * age * this.direction * p.side;
     const y = this.port.y + travel * p.unit;
     shell.position.set(
-      this.port.x + this.direction * p.unit * v * age,
+      this.port.x - this.direction * p.unit * v * age,
       Math.min(p.ground, y),
     );
     shell.rotation = this.direction * (age * 0.23 + this.rank);
     shell.alpha = 1 - ease.smoothstep(5 * t - 4);
-    shell.scale.set(p.unit);
+    shell.scale.set(1.31 * p.unit);
   }
 
   private tracer(p: SlingPose, muzzle: Point, age: number) {

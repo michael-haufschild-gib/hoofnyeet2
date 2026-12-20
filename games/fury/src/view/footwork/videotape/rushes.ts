@@ -3,6 +3,8 @@ import { ease } from '../../../../../../packages/core/src/index';
 import type { TapeFrame } from './projection';
 import type { FuryArt } from '../../art';
 
+const SAW_HEIGHTS = [-107, 39, 89];
+
 function pop() {
   return new Graphics({ label: 'film contact' })
     .poly([
@@ -115,7 +117,8 @@ export class MovieExtra {
     this.face.label = 'film extra';
     this.face.anchor.set(0.5);
     cast.addChild(this.face);
-    paint.addChild(this.slash);
+    const streaks = cuts ? cast : paint;
+    streaks.addChild(this.slash);
     if (cuts) {
       this.top = new Offcut(paint, true);
       this.bottom = new Offcut(paint, false);
@@ -143,14 +146,22 @@ export class MovieExtra {
   }
 
   private practice(p: TapeFrame, shot: TapeFrame['a'], rank: number) {
-    const lane = shot.lane || p.side * (rank === 1 ? -1 : 1);
-    const offset = rank - (shot.capacity - 1) * 0.5;
-    this.x = shot.lane
-      ? shot.x + lane * offset * Math.min(p.w * 0.124, p.u * 82)
-      : p.cx + lane * p.w * (rank === 2 ? 0.378 : 0.215);
-    this.y = shot.lane ? shot.y : shot.y + p.u * (rank === 2 ? 30 : -11);
     this.texture = this.wool;
     this.size = p.u * (shot.capacity === 3 ? 69 : 82);
+    if (shot.lane) {
+      const offset = rank - (shot.capacity - 1) * 0.5;
+      this.x = shot.x + shot.lane * offset * Math.min(p.w * 0.124, p.u * 82);
+      this.y = shot.y;
+      return;
+    }
+    const lane = p.side * (rank === 1 ? -1 : 1);
+    if (p.saw) {
+      this.x = p.cx + lane * p.w * (rank === 0 ? 0.217 : 0.382);
+      this.y = shot.y + p.u * (SAW_HEIGHTS[rank] ?? 0);
+      return;
+    }
+    this.x = p.cx + lane * p.w * (rank === 2 ? 0.378 : 0.215);
+    this.y = shot.y + p.u * (rank === 2 ? 30 : -11);
   }
 
   private extra(p: TapeFrame, age: number, rank: number) {
@@ -179,6 +190,7 @@ export class MovieExtra {
         p.u *
           (44 * throwTime -
             (135 + rank * 22) * moving -
+            (p.cut ? 29 * ease.outQuad(-age / 13) : 0) -
             147 * entry * (1 - entry)),
     );
     this.face.rotation =
@@ -217,7 +229,7 @@ export class MovieExtra {
     this.burst.visible = age < 12;
     this.burst.position.set(this.x, this.y);
     this.burst.rotation = this.dir * (0.24 * rank + 0.045 * age);
-    this.burst.scale.set(z);
+    this.burst.scale.set(this.dir * z, z);
     this.burst.alpha = 1 - ease.smoothstep((age - 3) / 9);
     const drift = ease.outCubic(age / 39);
     this.drops.visible = age < 39;

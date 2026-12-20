@@ -3,10 +3,13 @@ import {
   FOOTWORK_BILL,
   FOOTWORK_FAMILIES,
 } from '../../../src/content/footwork';
+import { createFury } from '../../../src/sim/sim';
+import { defaultFurySave } from '../../../src/save/save';
 import { FOOTWORK } from '../../../src/sim/footwork';
 import { TITLE_TRACK, trackBeat } from '../../../src/sim/chart/music';
 import {
   continueFifth,
+  continueSaved,
   expect,
   furyState,
   prepare,
@@ -276,5 +279,64 @@ test('the six-act practice loop advances one real win at a time on either thumb 
   await button(floor, 'Back').click();
   await expect(button(book, 'Practice')).toBeFocused();
   await expect(book).toContainText('01/50');
+  expect(await storedFury(page)).toEqual(save);
+});
+
+test('late pause opens the next fresh move and preserves selected focus, rehearsal and the frozen fight across orientations', async ({
+  page,
+  context,
+}) => {
+  const run = createFury({ seed: 11 }).checkpoint;
+  run.stop = 103;
+  run.tally.recent = FOOTWORK.slice(0, 26).map(({ code }) => code);
+  run.resting = [{ code: 'LRLLX.LL', ticks: 610 }];
+  await prepare(context, { boot: { hold: true } });
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    24,
+  );
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const before = await furyState(page);
+  const save = await storedFury(page);
+  await expect(
+    page.getByText('Fresh #27 in Moves. Repeats give less cover.'),
+  ).toBeVisible();
+  const entry = page.getByRole('button', { name: 'Moves', exact: true });
+  await entry.click();
+  const book = page.getByRole('dialog', { name: 'Moves' });
+  await expect(button(book, 'Practice')).toBeFocused();
+  await expect(book.getByRole('heading', { level: 2 })).toContainText('27/50');
+  await expect(book.locator('[data-cover="fresh"]')).toContainText('Fresh');
+  for (const size of thumbViewports) {
+    await page.setViewportSize(size);
+    await fits(book, ['Back', 'All 50', 'Watch', 'Slow', 'Practice']);
+    await button(book, 'All 50').click();
+    const rows = book
+      .getByRole('list', { name: 'All moves' })
+      .getByRole('button');
+    await expect(rows).toHaveCount(50);
+    await expect(rows.nth(26)).toBeFocused();
+    await expect(rows.nth(26)).toBeInViewport({ ratio: 1 });
+    await expect(rows.nth(25)).toContainText('Rest 6s in battle');
+    await expect(rows.nth(24)).toContainText('Ready');
+    await rows.nth(47).click();
+    await fits(book, ['Back', 'All 50', 'Watch', 'Slow', 'Practice']);
+    await button(book, 'All 50').click();
+    await expect(rows.nth(47)).toBeFocused();
+    await rows.nth(26).click();
+    await expect(button(book, 'Practice')).toBeFocused();
+  }
+  await button(book, 'Previous move').click();
+  await expect(book).toContainText('Rest 6s in battle');
+  await button(book, 'Practice').click();
+  const floor = page.getByRole('dialog', { name: 'Practice' });
+  await expect(button(floor, 'Reset')).toBeFocused();
+  await button(floor, 'Back').click();
+  await expect(button(book, 'Practice')).toBeFocused();
+  await expect(book).toContainText('26/50');
+  await page.keyboard.press('Escape');
+  await expect(entry).toBeFocused();
+  expect(await furyState(page)).toEqual(before);
   expect(await storedFury(page)).toEqual(save);
 });

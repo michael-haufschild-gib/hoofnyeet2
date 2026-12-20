@@ -148,11 +148,26 @@
   border-radius: 0.28em;
 }
 
-.fury-move-index small {
+.fury-move-index small,
+.fury-move-index .fury-move-cover {
   font:
     900 clamp(0.78rem, 2.9vw, 0.92rem)/1.2 Nunito,
     system-ui,
     sans-serif;
+}
+
+.fury-move-cover {
+  color: #702240;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.fury-move-index .fury-move-cover {
+  grid-column: 2;
+}
+
+.fury-move-cover[data-cover='fresh'] {
+  color: #00503c;
 }
 
 .fury-move-index [aria-current] {
@@ -343,6 +358,10 @@
   }
   .fury-move-heading small {
     margin-top: 0;
+  }
+  .fury-move-heading small:has(.fury-move-cover) {
+    font-size: clamp(0.8rem, 2.2vw, 0.9rem);
+    column-gap: 0.42em;
   }
   .fury-move-heading h3 {
     font-size: 1.25rem;

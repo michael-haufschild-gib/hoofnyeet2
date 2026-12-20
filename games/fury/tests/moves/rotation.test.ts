@@ -15,6 +15,10 @@ import {
   practiceTick,
   type PracticeTurn,
 } from '../../src/ui/moves/rehearsal';
+import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { afterglowTicks, crowdSpan } from '../../src/sim/combat/special';
+import { STEP } from '../../src/sim/tuning';
+import { coverGuide } from '../../src/ui/moves/cover';
 import { practiceStep } from '../../src/ui/moves/rotation';
 
 function take(figure: FootFigure, delay = 1, slow = false) {
@@ -89,4 +93,65 @@ void test('a 30 Hz pair separated by three draws keeps the missing partner on th
     assert.match(practicePrompt(figure, miss), /too late.*together/);
     assert.equal(earnedSide(figure, take(figure)), figure.side);
   }
+});
+
+void test('the paused book opens after the last paid act, skipping repeats and resting moves without moving the lesson', () => {
+  const s = chargedWave();
+  s.tally.recent = ['LLRR.LL', 'LRXRR.RX'];
+  s.meter.resting = [{ code: 'LLRR.RR', ticks: 601 }];
+  s.stop = 39;
+  assert.equal(coverGuide(s), undefined);
+  s.stop = 103;
+  const before = structuredClone(s);
+  const guide = coverGuide(s) ?? assert.fail('Missing crowd tip');
+  assert.equal(guide.at, 2);
+  assert.equal(guide.tip, 'Fresh #03 in Moves. Repeats give less cover.');
+  assert.deepEqual(
+    guide.rows.slice(0, 3).map((row) => row.label),
+    ['Ready · usual cover', 'Rest 6s in battle', 'Fresh · +1.4s cover'],
+  );
+  assert.equal(guide.rows[49]?.label, 'Ready · usual cover');
+  const first = FOOTWORK[0] ?? assert.fail('Missing starter');
+  assert.equal(practiceStep(first)?.next, 1);
+  assert.deepEqual(s, before);
+});
+
+void test('freshness uses the last paid entries including duplicates, and one remaining tick still rests', () => {
+  const s = chargedWave();
+  s.stop = 103;
+  const span = crowdSpan(s.stop);
+  s.tally.recent = ['LLRR.LL'];
+  for (let i = 0; i < span; i++) s.tally.recent.push('LRXRR.RX');
+  assert.equal(coverGuide(s)?.at, 0);
+  s.meter.resting = [{ code: 'LLRR.LL', ticks: 1 }];
+  const tipped = coverGuide(s);
+  assert.equal(tipped?.at, 1);
+  assert.equal(tipped?.rows[0]?.label, 'Rest 1s in battle');
+  playButtons(s);
+  assert.equal(coverGuide(s)?.at, 0);
+  s.tally.recent[1] = 'LLRR.LL';
+  assert.equal(coverGuide(s)?.rows[0]?.kind, 'ready');
+  assert.equal(coverGuide(s)?.at, 1);
+});
+
+void test('a late paused prediction agrees with the actual guard after a two-thumb opener lands', () => {
+  const s = chargedWave();
+  s.stop = 103;
+  s.grid.beat = 1 / 3;
+  marchingSheep(s, 30, 1);
+  const tip = coverGuide(s);
+  assert.equal(tip?.rows[0]?.label, 'Fresh · +1s cover');
+  for (const key of ['L', 'L', 'P'] as const) {
+    playButtons(s, key);
+    for (let i = 1; i < 20; i++) playButtons(s);
+  }
+  marchingSheep(s, s.time + 0.7, -1);
+  playButtons(s, 'S');
+  for (let i = 0; i < 200; i++) playButtons(s);
+  assert.deepEqual(s.tally.recent, ['LLRR.LL']);
+  assert.equal(afterglowTicks(s) * STEP, 1);
+  const view = coverGuide(s);
+  assert.equal(view?.at, 1);
+  assert.equal(view?.rows[0]?.kind, 'rest');
+  assert.equal(view?.rows[1]?.label, 'Fresh · +2s cover');
 });

@@ -4,6 +4,7 @@ import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Host } from '../../../../packages/host/src/index';
 import type { FuryKit } from '../game';
+import { coverGuide } from './moves/cover';
 import { FuryMoves } from './moves/book';
 import { pauseTip } from '../content/quips';
 import { venueAt } from '../sim/content/venues';
@@ -63,7 +64,7 @@ function Gum() {
   );
 }
 
-function BreakTime({ state }: { state: FuryState }) {
+function BreakTime({ state, tip }: { state: FuryState; tip?: string }) {
   return (
     <div className="fury-intermission">
       <Gum />
@@ -80,7 +81,7 @@ function BreakTime({ state }: { state: FuryState }) {
           <dd>{state.tally.coins.toLocaleString('en-US')}</dd>
         </div>
       </dl>
-      <p className="fury-tip">{pauseTip(state.tally.kills)}</p>
+      <p className="fury-tip">{tip ?? pauseTip(state.tally.kills)}</p>
     </div>
   );
 }
@@ -178,6 +179,7 @@ export function FuryPause({
     opener.current?.focus({ preventScroll: true });
     opener.current = null;
   }, [help]);
+  const cover = coverGuide(state);
   const items = [...new Set([...state.perks].reverse())];
   const sheet = usePromotionSheet(state.gadgets.some((g) => g.level > 1));
   return (
@@ -189,7 +191,7 @@ export function FuryPause({
       data-kiln-arrows=""
     >
       <div className="fury-timeout">
-        <BreakTime state={state} />
+        <BreakTime state={state} tip={cover?.tip} />
         <div className="fury-break">
           <MenuButton
             ref={resume}
@@ -222,6 +224,7 @@ export function FuryPause({
       {help === 'controls' && <FuryControls device={device} onBack={back} />}
       {help === 'moves' && (
         <FuryMoves
+          cover={cover}
           host={host}
           audio={kit.audio}
           art={kit.art}

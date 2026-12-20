@@ -16,12 +16,17 @@ import { useKeyLayout } from '../keyboard/context';
 import { CountStrip } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { PracticeFloor } from './studio';
+import type { coverGuide } from './cover';
 import { practiceStep } from './rotation';
 import './book.css';
 import './practice.css';
 import './studio.css';
 
-interface BookProps {
+interface GuideProps {
+  cover?: ReturnType<typeof coverGuide>;
+}
+
+interface BookProps extends GuideProps {
   host: Host;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
@@ -33,10 +38,20 @@ function numberAt(index: number) {
   return String(index + 1).padStart(2, '0');
 }
 
+function Cover({ cover, at }: GuideProps & { at: number }) {
+  const note = cover?.rows[at];
+  return note ? (
+    <em className="fury-move-cover" data-cover={note.kind}>
+      {note.label}
+    </em>
+  ) : null;
+}
+
 function Contents({
+  cover,
   at,
   select,
-}: {
+}: GuideProps & {
   at: number;
   select: (move: number) => void;
 }) {
@@ -64,6 +79,7 @@ function Contents({
               <b>{numberAt(index)}</b>
               <span>{name}</span>
               <small>{payoff}</small>
+              <Cover cover={cover} at={index} />
             </MenuButton>
           </li>
         );
@@ -73,9 +89,12 @@ function Contents({
 }
 
 function Headline({
+  cover,
+  at,
   figure,
   change,
-}: {
+}: GuideProps & {
+  at: number;
   figure: FootFigure;
   change: (by: number) => void;
 }) {
@@ -97,6 +116,7 @@ function Headline({
           </span>
           <strong aria-hidden="true">{targets.label}</strong>
           <span className="fury-sr">{targets.spoken}</span>
+          <Cover cover={cover} at={at} />
         </small>
       </div>
       <MenuButton aria-label="Next move" onClick={() => change(1)}>
@@ -144,7 +164,7 @@ function Timing({ beat }: { beat: number }) {
   );
 }
 
-interface CardProps {
+interface CardProps extends GuideProps {
   host: Host;
   lesson: MoveLesson;
   at: number;
@@ -153,7 +173,8 @@ interface CardProps {
   select: (to: number) => void;
 }
 
-function BookCard({ host, lesson, at, onBack, practise, select }: CardProps) {
+function BookCard(props: CardProps) {
+  const { host, cover, lesson, at, onBack, practise, select } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const play = useRef<HTMLButtonElement>(null);
   const [browse, open] = useState(false);
@@ -171,6 +192,10 @@ function BookCard({ host, lesson, at, onBack, practise, select }: CardProps) {
     trial.reset();
     select((index + FOOTWORK.length) % FOOTWORK.length);
     open(false);
+  };
+  const browseAll = () => {
+    trial.reset();
+    open(true);
   };
   return (
     <dialog
@@ -197,21 +222,19 @@ function BookCard({ host, lesson, at, onBack, practise, select }: CardProps) {
           {browse ? (
             <small>10 families</small>
           ) : (
-            <MenuButton
-              onClick={() => {
-                trial.reset();
-                open(true);
-              }}
-            >
-              All {FOOTWORK.length}
-            </MenuButton>
+            <MenuButton onClick={browseAll}>All {FOOTWORK.length}</MenuButton>
           )}
         </header>
         {browse ? (
-          <Contents at={at} select={choose} />
+          <Contents cover={cover} at={at} select={choose} />
         ) : (
           <>
-            <Headline figure={lesson.figure} change={(by) => choose(at + by)} />
+            <Headline
+              cover={cover}
+              at={at}
+              figure={lesson.figure}
+              change={(by) => choose(at + by)}
+            />
             <Timing beat={lesson.beat} />
             <CountStrip
               figure={lesson.figure}
@@ -236,8 +259,15 @@ function BookCard({ host, lesson, at, onBack, practise, select }: CardProps) {
 }
 
 /** The book and the ring keep one chosen routine, with no campaign progress to spend or bank. */
-export function FuryMoves({ host, art, audio, onBack, beat }: BookProps) {
-  const [at, select] = useState(0);
+export function FuryMoves({
+  host,
+  art,
+  audio,
+  onBack,
+  beat,
+  cover,
+}: BookProps) {
+  const [at, select] = useState(cover?.at ?? 0);
   const [practice, enter] = useState(false);
   const [pictures] = useState(() => (art ? undefined : new PracticePictures()));
   useLayoutEffect(() => pictures?.watch(host), [pictures, host]);
@@ -265,6 +295,7 @@ export function FuryMoves({ host, art, audio, onBack, beat }: BookProps) {
     );
   return (
     <BookCard
+      cover={cover}
       host={host}
       at={at}
       select={select}

@@ -113,3 +113,26 @@ void test('the first two bites sound on the actual roller bites and stop if some
   s.enemies.length = 0;
   assert.deepEqual(FURY_CUES.ahead?.(s, at, at + span), []);
 });
+
+void test('the heart from the second sheep arcs outside the scowl for both entrance directions', (t) => {
+  for (const [seed, span] of [
+    [11, 290],
+    [12, 418],
+  ] as const) {
+    const { body, play } = debut(t, seed, span);
+    const face = see(body, 'temper');
+    const heart = see(body, 'flying heart');
+    for (const p of [0.73, 0.75, 0.77, 0.79, 0.81]) {
+      play(p);
+      assert.equal(heart.visible, true);
+      const { x, y } = face.toLocal({ x: 0, y: 0 }, heart);
+      const distance = Math.hypot(x, y);
+      assert.ok(
+        distance > 80,
+        'Heart hidden behind scowl at ' + p + ' (' + distance + ')',
+      );
+    }
+    play(1);
+    assert.equal(see(body, 'lunch').visible, false);
+  }
+});

@@ -245,3 +245,94 @@
     font-size: clamp(0.98rem, 3.18vw, 1.16rem);
   }
 }
+
+.fury-steps[data-thumbs] li {
+  container-type: inline-size;
+  max-width: none;
+}
+.fury-steps[data-thumbs] b span {
+  font: 400 clamp(0.62rem, 27cqi, 1.17rem)/1 var(--display);
+  letter-spacing: -0.01em;
+}
+.fury-steps[data-thumbs] b [data-kick='S'] {
+  font-size: clamp(0.56rem, 22cqi, 1.1rem);
+}
+.fury-studio .fury-steps[data-thumbs] i {
+  width: 100%;
+  white-space: pre;
+  word-break: normal;
+  font: 400 clamp(0.56rem, 18cqi, 0.96rem)/1 var(--display);
+}
+.fury-studio .fury-steps[data-thumbs] i[data-pair] {
+  font-size: min(18cqi, 0.65rem);
+}
+.fury-steps[data-thumbs='4'] {
+  --line: 4;
+}
+.fury-steps[data-thumbs='5'] {
+  --line: 5;
+}
+.fury-steps[data-thumbs='6'] {
+  --line: 6;
+}
+.fury-steps[data-thumbs='7'] {
+  --line: 7;
+}
+
+@media (max-width: 550px), (orientation: portrait) {
+  .fury-steps[data-thumbs]:not([data-thumbs='2']) {
+    display: grid;
+    grid-template-columns: repeat(var(--line), minmax(0, 1fr));
+    row-gap: 0.4rem;
+  }
+  .fury-steps[data-thumbs] [aria-current]::after {
+    inset-block-start: calc(100% + 1px);
+    height: 3px;
+  }
+  .fury-steps[data-thumbs] li {
+    padding: 0 0 0.11rem;
+  }
+  .fury-steps[data-thumbs] b:has(span + span) {
+    min-height: 2rem;
+  }
+}
+@media (max-height: 530px) and (max-width: 469px) {
+  .fury-steps[data-thumbs] b {
+    height: 1.79rem;
+  }
+  .fury-steps[data-thumbs] li {
+    font-size: 0.7rem;
+    gap: 0;
+  }
+  .fury-practice-take:has([data-thumbs]) .fury-drums button {
+    min-height: 2.95rem;
+  }
+  .fury-studio .fury-steps[data-thumbs] i {
+    height: 1.18rem;
+  }
+  .fury-studio .fury-steps[data-thumbs] i[data-pair] {
+    font-size: min(20cqi, 0.58rem);
+  }
+  .fury-practice-take:has([data-thumbs]) .fury-receipt {
+    min-height: 2.45em;
+    padding-block: 0.13em;
+  }
+  .fury-practice-take:has([data-thumbs]) {
+    gap: 0.22rem;
+    grid-template-rows: auto minmax(3.5rem, 1fr) auto auto auto auto auto;
+  }
+  .fury-drill:has([data-thumbs]) {
+    grid-template-rows: auto minmax(4rem, 1fr) auto auto auto;
+  }
+  .fury-drill:has([data-thumbs]) .fury-shoe-seal {
+    width: 2.2em;
+  }
+}
+@media (max-height: 485px) and (min-width: 470px) {
+  .fury-studio .fury-steps[data-thumbs] i {
+    height: 1.2rem;
+  }
+  .fury-studio .fury-steps[data-thumbs] i[data-pair] {
+    font-size: min(18cqi, 0.6rem);
+  }
+}

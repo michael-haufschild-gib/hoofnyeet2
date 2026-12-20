@@ -1,8 +1,13 @@
 import type { PointerEvent } from 'react';
-import { FACTORY_KEYS } from '../../save/keyboard';
-import { useKeyLayout } from '../keyboard/context';
-import type { FootFigure, FootPress } from '../../sim/footwork';
-import type { useRehearsal } from './rehearse';
+import { FACTORY_KEYS, KEY_ROWS, type KeyLayout } from '../../save/keyboard';
+import { useKeyLayout, useTouchLabels } from '../keyboard/context';
+import { STEP } from '../../sim/tuning';
+import {
+  CHORD_TICKS,
+  type FootFigure,
+  type FootPress,
+} from '../../sim/footwork';
+import type { useRehearsal, MoveLesson } from './rehearse';
 import {
   MOVE_CALLS,
   actionSymbol,
@@ -37,6 +42,7 @@ function pointer(
 function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
   const { name } = MOVE_CALLS[button];
   const layout = useKeyLayout();
+  const touch = useTouchLabels();
   return (
     <button
       type="button"
@@ -62,14 +68,16 @@ function PracticePad({ button, trial }: { button: Key; trial: Trial }) {
         trial.up('activate');
       }}
     >
-      <span>
-        {actionSymbol(button, layout)} {name}
-      </span>
-      <small className="fury-pad-only">{LABELS[button].pad}</small>
-      <small className="fury-key-only">
-        {layout[button].map((k) => k.label).join(' · ')}
-        <span> · {LABELS[button].mouse}</span>
-      </small>
+      <span>{touch ? name : actionSymbol(button, layout) + ' ' + name}</span>
+      {!touch && (
+        <>
+          <small className="fury-pad-only">{LABELS[button].pad}</small>
+          <small className="fury-key-only">
+            {layout[button].map((k) => k.label).join(' · ')}
+            <span> · {LABELS[button].mouse}</span>
+          </small>
+        </>
+      )}
     </button>
   );
 }
@@ -86,6 +94,46 @@ export function PracticePads({ trial }: { trial: Trial }) {
   );
 }
 
+const PAD_CAPS = { L: 'LB', P: 'LT', S: 'A / ✕', R: 'RB' };
+
+/** The beat and input legend use the same controls as the boxes and practice floor. */
+export function MoveTiming({ beat, source }: MoveLesson) {
+  const layout = useKeyLayout();
+  const touch = useTouchLabels();
+  return (
+    <div className="fury-move-timing">
+      <p>
+        <b>
+          {source && source + ' · '}
+          {Math.round(60 / beat)} BPM
+        </b>{' '}
+        · {Math.round(beat * 500)} ms/box.
+      </p>
+      <p>
+        <b>–</b> Rest. Tap stacked{' '}
+        {touch ? 'buttons' : layout === FACTORY_KEYS ? 'arrows' : 'keys'}{' '}
+        together within {Math.round(CHORD_TICKS * STEP * 1000)} ms.
+      </p>
+      {!touch && (
+        <p className="fury-move-map">
+          {KEY_ROWS.map((pad) => {
+            const icon = actionSymbol(pad, layout);
+            const label = layout[pad][0]?.label;
+            return (
+              <span key={pad}>
+                {icon !== label ? icon + ' ' : ''}
+                {MOVE_CALLS[pad].name}{' '}
+                <kbd className="fury-key-only">{label}</kbd>
+                <kbd className="fury-pad-only">{PAD_CAPS[pad]}</kbd>
+              </span>
+            );
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function mark(round: PracticeTurn, first: number, end: number) {
   if (!('call' in round)) return undefined;
   const { kind, index } = round.call;
@@ -94,14 +142,21 @@ function mark(round: PracticeTurn, first: number, end: number) {
   return kind === 'next' ? 'next' : 'miss';
 }
 
+function pairMark(actual: string, touch: boolean) {
+  const paired = touch ? actual.includes('\n') : actual.length > 1;
+  return paired ? '' : undefined;
+}
+
 function prompt(
   figure: FootFigure,
   round: PracticeTurn,
-  custom: boolean,
+  labels: KeyLayout | 'touch',
   intro?: string,
 ) {
   if (round.mode === 'ready' && intro) return intro;
-  if (round.mode === 'ready' && custom)
+  if (round.mode === 'ready' && labels === 'touch')
+    return 'One box at a time. Tap pairs together.';
+  if (round.mode === 'ready' && labels !== FACTORY_KEYS)
     return 'Follow your keys. Tap stacked pairs together.';
   return practicePrompt(figure, round);
 }
@@ -118,13 +173,19 @@ export function CountStrip({
 }) {
   const strip = moveStrip(figure);
   const layout = useKeyLayout();
+  const touch = useTouchLabels();
+  const labels = touch ? 'touch' : layout;
   const result = round.mode === 'play' ? round.call.kind : round.mode;
   const active = result === 'watch' || result === 'next';
   return (
     <>
-      <ol className="fury-steps" aria-label="Move sequence">
+      <ol
+        className="fury-steps"
+        aria-label="Move sequence"
+        data-thumbs={touch ? Math.ceil(strip.length / 2) : undefined}
+      >
         {strip.map(({ key, first: start, end }, slot) => {
-          const actual = pressedSigns(round, start, end, layout);
+          const actual = pressedSigns(round, start, end, labels);
           return (
             <li
               key={slot}
@@ -142,12 +203,12 @@ export function CountStrip({
                   ? '–'
                   : MOVE_CALLS[key].pads.map((pad) => (
                       <span key={pad} data-kick={pad}>
-                        {actionSymbol(pad, layout)}
+                        {actionSymbol(pad, labels)}
                       </span>
                     ))}
               </b>
               <span className="fury-sr">{MOVE_CALLS[key].name}</span>
-              <i data-pair={actual.length > 1 ? '' : undefined}>{actual}</i>
+              <i data-pair={pairMark(actual, touch)}>{actual}</i>
             </li>
           );
         })}
@@ -157,7 +218,7 @@ export function CountStrip({
         data-result={result}
         aria-live={active ? 'off' : 'polite'}
       >
-        {prompt(figure, round, layout !== FACTORY_KEYS, intro)}
+        {prompt(figure, round, labels, intro)}
       </p>
     </>
   );

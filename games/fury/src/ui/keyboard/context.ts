@@ -7,6 +7,7 @@ import { FACTORY_KEYS, type BoundKey } from '../../save/keyboard';
 /** One layout for the title, the first lesson, Practice, and every resumed run. */
 export const KeyboardPage = createContext<{
   keyboard: FuryKeyboard;
+  mobile: boolean;
   lifecycle: LifecyclePort;
 } | null>(null);
 
@@ -16,6 +17,13 @@ export function useKeyLayout(forInput = false) {
   const keys = useSignal(owner?.layout ?? null);
   const pad = useSignal(owner?.pad ?? null);
   return !forInput && pad ? FACTORY_KEYS : (keys ?? FACTORY_KEYS);
+}
+
+/** A paired controller takes over the legends until the next direct tap. */
+export function useTouchLabels() {
+  const page = useContext(KeyboardPage);
+  const pad = useSignal(page?.keyboard.pad ?? null);
+  return page?.mobile === true && !pad;
 }
 
 /** A reader announcing punctuation may skip arrow symbols entirely. */

@@ -6,6 +6,8 @@
 
 **Try Contempt of Hoof first.** Enter **Practice** from the ticket and tap **Watch**. Follow the demo with four evenly spaced taps of **HOOF → HOOF → POWER → SPECIAL**. The court serves a summons by nailing it to a sheep. Once you earn **Bench Press**, start with two YEETs instead. Find both under **Moves** on the title screen or in Pause.
 
+**On a phone, read the names on the buttons.** The ticket, Moves and Practice all use red HOOF, teal YEET, blue POWER and gold SPECIAL. Read across each row. Tap the two names in a stacked box together. Give both thumbs a break on a dash.
+
 ## Play by feel
 
 | Button | Letter here | Keyboard | Arrow | Controller | Touch |

@@ -3,16 +3,14 @@ import type { Host } from '../../../../../packages/host/src/index';
 import { PracticePictures } from '../../practice';
 import type { FuryAudio } from '../../audio/audio';
 import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../content/footwork';
-import { FOOTWORK, CHORD_TICKS, type FootFigure } from '../../sim/footwork';
+import { FOOTWORK, type FootFigure } from '../../sim/footwork';
 import { STEP } from '../../sim/tuning';
 import { commandShow } from '../../sim/types/command';
 import { COMMAND_REST_TICKS, FOOT_ENDS } from '../../sim/types/footwork';
 import type { FuryKit } from '../../game';
 import { MenuButton } from '../paper/button';
-import { moveTargets, MOVE_CALLS, actionSymbol } from './rehearsal';
-import { FACTORY_KEYS, KEY_ROWS } from '../../save/keyboard';
-import { useKeyLayout } from '../keyboard/context';
-import { CountStrip } from './pads';
+import { moveTargets } from './rehearsal';
+import { CountStrip, MoveTiming } from './pads';
 import { PracticeTools, useRehearsal, type MoveLesson } from './rehearse';
 import { PracticeFloor } from './studio';
 import type { coverGuide } from './cover';
@@ -146,41 +144,6 @@ function stageTempo({ slow, source }: MoveLesson) {
     : 'Take this beat into any fight.';
 }
 
-const PAD_CAPS = { L: 'LB', P: 'LT', S: 'A / ✕', R: 'RB' };
-
-function Timing({ beat, source }: MoveLesson) {
-  const layout = useKeyLayout();
-  return (
-    <div className="fury-move-timing">
-      <p>
-        <b>
-          {source && source + ' · '}
-          {Math.round(60 / beat)} BPM
-        </b>{' '}
-        · {Math.round(beat * 500)} ms/box.
-      </p>
-      <p>
-        <b>–</b> Rest. Tap stacked {layout === FACTORY_KEYS ? 'arrows' : 'keys'}{' '}
-        together within {Math.round(CHORD_TICKS * STEP * 1000)} ms.
-      </p>
-      <p className="fury-move-map">
-        {KEY_ROWS.map((pad) => {
-          const icon = actionSymbol(pad, layout);
-          const label = layout[pad][0]?.label;
-          return (
-            <span key={pad}>
-              {icon !== label ? icon + ' ' : ''}
-              {MOVE_CALLS[pad].name}{' '}
-              <kbd className="fury-key-only">{label}</kbd>
-              <kbd className="fury-pad-only">{PAD_CAPS[pad]}</kbd>
-            </span>
-          );
-        })}
-      </p>
-    </div>
-  );
-}
-
 interface CardProps extends GuideProps {
   earned: number;
   host: Host;
@@ -281,7 +244,7 @@ function BookCard(props: CardProps) {
               figure={lesson.figure}
               change={earned > 1 ? (by) => choose(at + by) : undefined}
             />
-            <Timing {...lesson} />
+            <MoveTiming {...lesson} />
             <CountStrip
               figure={lesson.figure}
               round={trial.round}

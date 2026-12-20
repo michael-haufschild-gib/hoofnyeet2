@@ -278,7 +278,13 @@ function FuryPage({ host }: { host: Host }) {
     </ButtonAudio>
   );
   return (
-    <KeyboardPage value={{ keyboard, lifecycle: host.platform.lifecycle }}>
+    <KeyboardPage
+      value={{
+        keyboard,
+        lifecycle: host.platform.lifecycle,
+        mobile: host.platform.deviceClass === 'mobile',
+      }}
+    >
       {content}
     </KeyboardPage>
   );

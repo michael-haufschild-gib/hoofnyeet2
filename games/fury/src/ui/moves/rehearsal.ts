@@ -322,8 +322,9 @@ export function earnedSide(figure: FootFigure, round: PracticeTurn) {
     : null;
 }
 
-/** Arrows are literal defaults. A customized chart follows the first key in each row. */
-export function actionSymbol(pad: Key, layout: KeyLayout) {
+/** Button names on a phone, arrows or the player's first key on a physical keyboard. */
+export function actionSymbol(pad: Key, layout: KeyLayout | 'touch') {
+  if (layout === 'touch') return MOVE_CALLS[pad].name;
   const first = layout[pad][0];
   if (!first || layout === FACTORY_KEYS) return MOVE_CALLS[pad].arrow;
   return first.code === 'Space' ? '␣' : first.label;
@@ -334,7 +335,7 @@ export function pressedSigns(
   round: PracticeTurn,
   first: number,
   end: number,
-  layout = FACTORY_KEYS,
+  layout: KeyLayout | 'touch' = FACTORY_KEYS,
 ) {
   if (!('tape' in round)) return '';
   if (
@@ -346,7 +347,9 @@ export function pressedSigns(
   let printed = '';
   for (let i = first; i < end; i++) {
     const press = round.tape[i];
-    if (press) printed += actionSymbol(press.key, layout);
+    if (!press) continue;
+    if (printed && layout === 'touch') printed += '\n';
+    printed += actionSymbol(press.key, layout);
   }
   return printed;
 }

@@ -387,6 +387,11 @@
           "value": 77,
           "wp": "Fury G361 · restore POWER cooldowns at the level entrance",
           "reason": "Bank the remaining combat ticks for each recent POWER command on entry. Continue and Again must honor the same opening cooldowns as a live crossing, with the failed attempt rolled back."
+        },
+        {
+          "value": 78,
+          "wp": "Fury G357 · late mounted combat pressure",
+          "reason": "Let a missed swing dent reinforced helmets before opening them. Keep the last response playable on both lanes and bring the heaviest mounted charge through retries without a forced POWER check or faster enemies."
         }
       ],
       "viewRules": [

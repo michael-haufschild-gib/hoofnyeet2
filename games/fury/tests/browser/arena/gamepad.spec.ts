@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { defaultFurySave } from '../../../src/save/save';
+import { specialReady } from '../../../src/sim/combat/charge';
 import { createFury } from '../../../src/sim/sim';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
+  continueSaved,
   furyState,
   prepare,
   runPlaying,
@@ -264,4 +267,53 @@ test('a controller enters the rehearsal, retries with a trigger and leaves both 
   await sample(page, 4, 1);
   await expect(moves).toBeFocused();
   await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+test('reconnecting a controller with SPECIAL held cancels the first charge and waits for a new press', async ({
+  page,
+  context,
+}) => {
+  const run = createFury({ seed: 11 }).checkpoint;
+  run.tries = 1;
+  run.tally.hits = 20;
+  run.tally.drawnSpecial = 'copter';
+  await prepare(context, {
+    boot: { seed: 11, hold: true },
+  });
+  await controller(page);
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), tutorialDone: true, runs: 3, run },
+    146,
+  );
+  expect((await furyState(page)).tally.drawnSpecial).toBe('copter');
+  await sample(page, 0);
+  await seekTick(page, 147);
+  expect((await furyState(page)).meter.solo?.kind).toBe('gold');
+  await page.evaluate(() => {
+    const gamepad = navigator.getGamepads()[0];
+    for (const name of ['gamepaddisconnected', 'gamepadconnected']) {
+      const event = new Event(name);
+      Object.defineProperty(event, 'gamepad', { value: gamepad });
+      window.dispatchEvent(event);
+    }
+  });
+  await sample(page, 0);
+  await seekTick(page, 160);
+  expect(await applied(page)).toEqual(['sDown', 'cancel']);
+  const after = await furyState(page);
+  expect([after.meter.special?.id, after.tally.drawnSpecial]).toEqual([
+    undefined,
+    'copter',
+  ]);
+  expect(specialReady(after)).toBe(true);
+  await sample(page);
+  await sample(page, 0);
+  await sample(page);
+  await seekTick(page, 162);
+  expect((await furyState(page)).meter.special).toMatchObject({
+    startTick: 161,
+    id: 'copter',
+  });
+  expect((await applied(page)).slice(-2)).toEqual(['sDown', 'sUp']);
 });

@@ -99,6 +99,11 @@ test('a delayed second boss track holds the trip and level five can run from fir
   await seekTick(page, run.end, taps);
   const perks = page.getByRole('region', { name: 'Choose a perk' });
   await expect(perks).toBeVisible();
+  const offered = await furyState(page);
+  const recorded = run.inputs.find(
+    ([, input]) => typeof input === 'object' && 'pick' in input,
+  );
+  if (!recorded) throw new Error('Missing recorded perk');
   try {
     await perks.locator('button.fury-perk').first().click();
     await expect.poll(() => hits).toBe(1);
@@ -120,9 +125,18 @@ test('a delayed second boss track holds the trip and level five can run from fir
   await seekTick(page, run.state.levelStep + 12);
   const next = await furyState(page);
   expect(next.stop).toBe(4);
-  // The live perk command uses the following host tick. Replay kicks relative to this intro.
-  const delay = next.levelStep - run.state.levelStep;
-  expect(delay).toBe(1);
+  // Held frames step in pairs. A shop opening on the first tick leaves one more tick before input.
+  const selected = await page.evaluate(() =>
+    window.__kiln
+      ?.log()
+      .inputs.find(
+        ([, input]) =>
+          input !== null && typeof input === 'object' && 'pick' in input,
+      ),
+  );
+  expect(selected).toEqual([offered.step + 1, { pick: 0 }]);
+  const delay = offered.step + 1 - recorded[0];
+  expect(next.levelStep).toBe(run.state.levelStep + delay);
   const files = arrivals(page);
   await context.setOffline(true);
   await seekTick(

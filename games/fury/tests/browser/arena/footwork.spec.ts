@@ -10,9 +10,10 @@ import {
   runPlaying,
   seekTick,
 } from '../fury-fixtures';
-import { applied } from '../fury-probes';
+import { applied, layoutOf, turnPhone } from '../fury-probes';
 
 const seed = 11;
+test.use({ hasTouch: true });
 
 async function bank(page: Page) {
   const run = createFury({ seed }).checkpoint;
@@ -139,4 +140,113 @@ test('a held SPECIAL released on Pause is cancelled on resume and a new tap stil
     id: 'copter',
   });
   expect(await applied(page)).toEqual(['sDown', 'cancel', 'sDown', 'sUp']);
+});
+
+test('seeking a saved pair and a solo SPECIAL through the page recovers the exact Boot instead of losing a thumb', async ({
+  context,
+  page,
+}) => {
+  await prepare(context, {
+    save: { tutorialDone: true },
+    boot: { hold: true, seed },
+  });
+  const half = await bank(page);
+  const at = (slot: number) => 150 + Math.round(slot * half);
+  await seekTick(page, at(7) + 1, [
+    [at(0), 'L'],
+    [at(1), 'L'],
+    [at(2), 'P'],
+    [at(3), 'R'],
+    [at(4), 'P'],
+    [at(5), 'R'],
+    [at(6), 'P'],
+    [at(6) + 2, { key: 'S', held: 'P' }],
+    [at(6) + 5, 'sUp'],
+    [at(7), 'S'],
+  ]);
+  expect((await applied(page)).slice(-5)).toEqual([
+    'P',
+    { key: 'S', held: 'P' },
+    'sUp',
+    'sDown',
+    'sUp',
+  ]);
+  const s = await furyState(page);
+  expect(s.meter.special?.footwork).toEqual({ code: 'LLRR.LLR', side: -1 });
+  expect(specialCharge(s)).toBe(20);
+  expect([s.tally.lastSpecial?.uses ?? 0, s.tally.drawnSpecial]).toEqual([
+    0,
+    'copter',
+  ]);
+});
+
+async function overlap(page: Page, touch: boolean, reverse: boolean) {
+  const layout = await layoutOf(page);
+  if (!layout) throw new Error('Missing layout before thumb pair');
+  const { pads } = layout;
+  const pair = [pads.S, pads.P].map(({ x, y, w, h }, index) => ({
+    x: Math.floor(x + w / 2),
+    y: Math.floor(y + h / 2),
+    id: index + 1,
+  }));
+  if (reverse) pair.reverse();
+  const first = pair[0];
+  if (!first) throw new Error('No first thumb');
+  if (touch) {
+    const client = await page.context().newCDPSession(page);
+    try {
+      for (const points of [[first], pair])
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: points,
+        });
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await client.detach();
+    }
+    return;
+  }
+  await page.mouse.move(pads.P.x + pads.P.w / 2, pads.P.y + pads.P.h / 2);
+  const buttons = ['middle', 'left'] as const;
+  const order = reverse ? [buttons[1], buttons[0]] : buttons;
+  for (const button of order) await page.mouse.down({ button });
+  for (const button of order) await page.mouse.up({ button });
+}
+
+test('two overlapping pads keep the full bank in portrait and the reverse order stays safe after rotating', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await prepare(context, {
+    save: { tutorialDone: true },
+    boot: { hold: true, seed },
+  });
+  await bank(page);
+  await overlap(page, browserName === 'chromium', false);
+  await seekTick(page, 159);
+  expect(await applied(page)).toEqual([
+    'sDown',
+    { key: 'P', held: 'S' },
+    'sUp',
+  ]);
+  await turnPhone(page);
+  await overlap(page, browserName === 'chromium', true);
+  await seekTick(page, 171);
+  expect((await applied(page)).slice(-3)).toEqual([
+    'P',
+    { key: 'S', held: 'P' },
+    'sUp',
+  ]);
+  const s = await furyState(page);
+  expect([
+    s.meter.special?.id,
+    s.tally.lastSpecial?.uses ?? 0,
+    s.tally.drawnSpecial,
+  ]).toEqual([undefined, 0, 'copter']);
+  expect(specialCharge(s)).toBe(20);
 });

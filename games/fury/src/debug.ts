@@ -4,7 +4,8 @@ import type {
   Platform,
   PlatformInput,
 } from '../../../packages/platform/src/index';
-import type { FuryButton } from './controls';
+import { FURY_CHORDS } from './input';
+import type { FootAction, FootOverlap } from './sim/types/footwork';
 import type { FuryTypes } from './game';
 import type { FuryState } from './sim/types/types';
 import { furySim } from './sim/def';
@@ -12,8 +13,8 @@ import type { FuryArt } from './view/art';
 import type { Layout } from './view/stage';
 import { type FuryKit, preloadEverything } from './view/context';
 
-/** A logged tap, as InputLog format 1 writes it. */
-export type FuryTap = FuryButton;
+/** A physical press, a release or a complete solo tap from a recorded run. */
+export type FuryTap = FootAction;
 
 /** Ordered taps, each applied at the tick it names. */
 export type FuryTaps = readonly (readonly [tick: number, tap: FuryTap])[];
@@ -135,6 +136,15 @@ function stopped(s: FuryState) {
   return s.phase === 'dead' || s.phase === 'pick';
 }
 
+// JSON round trips lose identity. The host accepts only objects from the live action map.
+function pair(tap: FootOverlap) {
+  for (const [, , chord] of FURY_CHORDS.pairs) {
+    if (typeof chord !== 'object' || !('held' in chord)) continue;
+    if (tap.key === chord.key && tap.held === chord.held) return chord;
+  }
+  throw new Error('Unknown pair in held run');
+}
+
 /** Moves a held run on frame by frame (FuryDebug.seekTick). */
 class Seeker {
   private readonly handle: KilnHandle;
@@ -194,8 +204,14 @@ class Seeker {
 
   /** Held frames land halfway through a tick. Clear the resume floor even for the very next tap. */
   private pressDue(taps: FuryTaps, from: number, to: number): void {
-    for (const [at, tap] of taps)
-      if (at > from && at <= to) this.handle.press(tap, this.msAt(at - 0.25));
+    for (const [at, tap] of taps) {
+      if (at <= from || at > to) continue;
+      const ms = this.msAt(at - 0.25);
+      if (tap === 'S') {
+        this.handle.press('sDown', ms);
+        this.handle.press('sUp', ms);
+      } else this.handle.press(typeof tap === 'object' ? pair(tap) : tap, ms);
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import type { DeepReadonly } from '../../../../../packages/core/src/index';
 import {
   crowdSpan,
+  encoreGap,
   FAN_STOP,
   fanMail,
   powerCount,
@@ -16,6 +17,10 @@ interface Notice {
   label: string;
 }
 
+function coverSeconds(s: Paused, code: FootCode) {
+  return Math.round(bonusCoverTicks(s, code) * STEP * 10) / 10;
+}
+
 function notice(
   s: Paused,
   code: FootCode,
@@ -27,18 +32,20 @@ function notice(
       kind: 'rest',
       label: 'Rest ' + Math.ceil(rest.ticks * STEP) + 's in battle',
     };
-  const bonus = bonusCoverTicks(s, code);
-  const seconds = Math.round(bonus * STEP * 10) / 10;
+  const seconds = coverSeconds(s, code);
   const cover = seconds ? '+' + seconds + 's cover' : 'usual cover';
   return recent.includes(code)
     ? { kind: 'ready', label: 'Ready · ' + cover }
     : { kind: 'fresh', label: 'Fresh · ' + cover };
 }
 
+function freshName(at: number) {
+  return 'Fresh #' + String(at + 1).padStart(2, '0');
+}
+
 function coverTip(s: Paused, next: number) {
   if (next < 0) return 'Rotate POWER moves for longer cover.';
-  const number = '#' + String(next + 1).padStart(2, '0');
-  const fresh = 'Fresh ' + number;
+  const fresh = freshName(next);
   if (
     s.stop < FAN_STOP ||
     s.pony.hearts <= 2 ||
@@ -65,4 +72,28 @@ export function coverGuide(s: Paused) {
   const tip = coverTip(s, next);
   if (next < 0) next = rows.findIndex((row) => row.kind === 'ready');
   return { rows, at: Math.max(0, next), tip };
+}
+
+/** Again restores the entry rests and receipts, dropping this fight’s performance bonus. */
+export function freshRetryTip(s: Paused) {
+  const { tries, tally, resting } = s.checkpoint;
+  if (s.phase !== 'dead' || tries < 2 || !s.meter.scored?.length) return;
+  const recent = s.tally.recent ?? [];
+  const span = crowdSpan(s.stop, s.seed);
+  const repeat = s.meter.scored.some(
+    (code) => encoreGap(recent, code, recent.lastIndexOf(code)) < span,
+  );
+  if (!repeat) return;
+  const retry = { ...s, tally, meter: { ...s.meter, resting, scored: [] } };
+  const page = coverGuide(retry);
+  if (!page || page.rows[page.at]?.kind !== 'fresh') return;
+  const code = FOOTWORK[page.at]?.code;
+  if (!code || recent.includes(code)) return;
+  return (
+    'Thumbs on strike? Pause → Moves before GO. ' +
+    freshName(page.at) +
+    ' adds ' +
+    coverSeconds(retry, code) +
+    's cover.'
+  );
 }

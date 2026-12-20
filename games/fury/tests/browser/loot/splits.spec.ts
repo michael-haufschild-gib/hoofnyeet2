@@ -72,6 +72,20 @@ test('two deaths and two countdowns count on the first perk screen while picking
   await seekTick(page, at + firstJudgement + 1);
   const finish = at + paid;
   await readings(page, finish, finish);
+  const { tally, checkpoint } = await furyState(page);
+  const bags = page.locator('.fury-body-count strong');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(bags).toHaveText(
+    tally.kills - checkpoint.tally.kills + ' body bags',
+  );
+  await expect(bags).toBeInViewport({ ratio: 1 });
+  const sign = await bags.boundingBox();
+  const times = await page.locator('.fury-splits').boundingBox();
+  if (!sign || !times) throw new Error('Missing race board');
+  expect(sign.y).toBeGreaterThanOrEqual(397);
+  expect(sign.y + sign.height).toBeLessThanOrEqual(times.y);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(bags).toBeHidden();
   await seekTick(page, at + 5400);
   await expect(page.locator('.fury-perks')).toBeFocused();
   await readings(page, finish, finish);

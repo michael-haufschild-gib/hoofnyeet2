@@ -19,7 +19,8 @@ import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { crowdSpan } from '../../src/sim/types/footwork';
 import { afterglowTicks } from '../../src/sim/combat/special';
 import { STEP } from '../../src/sim/tuning';
-import { coverGuide } from '../../src/ui/moves/cover';
+import { furySim } from '../../src/sim/def';
+import { coverGuide, freshRetryTip } from '../../src/ui/moves/cover';
 import { practiceStep } from '../../src/ui/moves/rotation';
 
 function take(figure: FootFigure, delay = 1, slow = false) {
@@ -190,4 +191,69 @@ void test('a new crowd counts the next paid POWER for its fan and retires the ti
   assert.equal(coverGuide(s)?.tip, base);
   s.pony.maxHearts = 2;
   assert.equal(coverGuide(s)?.tip, base);
+});
+
+function repeatLoss(stop = 40, tries = 1) {
+  const seed = 11;
+  const resume = furySim.create({ seed }, []).checkpoint;
+  resume.stop = stop;
+  resume.tries = tries;
+  resume.tally.deaths = tries;
+  resume.tally.recent = ['LLRR.LL'];
+  resume.resting = [{ code: 'LLRR.RR', ticks: 1 }];
+  const s = furySim.create({ seed, resume }, []);
+  for (let t = 1; t <= 1200 && s.phase !== 'dead'; t++) {
+    if (t === 88 || t === 110) playButtons(s, 'L');
+    else if (t === 133) playButtons(s, 'P');
+    else if (t === 155) playButtons(s, 'S');
+    else playButtons(s);
+  }
+  assert.equal(s.phase, 'dead');
+  assert.deepEqual(s.tally.recent, ['LLRR.LL', 'LLRR.LL']);
+  return s;
+}
+
+void test('a second level 41 loss to a paid repeat names the Fresh page and opening cover throughout Again', () => {
+  const s = repeatLoss();
+  assert.equal(s.checkpoint.tries, 2);
+  assert.equal(coverGuide(s)?.at, 1);
+  const before = structuredClone(s);
+  assert.equal(
+    freshRetryTip(s),
+    'Thumbs on strike? Pause → Moves before GO. Fresh #03 adds 1.4s cover.',
+  );
+  assert.deepEqual(s, before);
+  const again = furySim.create(
+    { seed: s.seed, resume: s.checkpoint, retry: 'death' },
+    [],
+  );
+  assert.equal(again.goTick, 426);
+  for (const tick of [0, 66, 186, 306, 425]) {
+    while (again.step < tick) playButtons(again, 'P');
+    const guide = coverGuide(again);
+    assert.equal(guide?.at, 2);
+    assert.equal(guide?.rows[2]?.label, 'Fresh · +1.4s cover');
+  }
+});
+
+void test('the coroner keeps the usual note before crowd rotation, on a first loss or without a repeated paid act', () => {
+  assert.equal(freshRetryTip(repeatLoss(39)), undefined);
+  assert.equal(freshRetryTip(repeatLoss(40, 0)), undefined);
+  const s = repeatLoss();
+  s.tally.recent = ['LLRR.LL', 'LLRR.LLR'];
+  s.meter.scored = ['LLRR.LLR'];
+  assert.equal(freshRetryTip(s), undefined);
+  delete s.meter.scored;
+  s.tally.recent = s.checkpoint.tally.recent;
+  assert.equal(freshRetryTip(s), undefined);
+});
+
+void test('the retry note prices a fresh opener independently of the lost bill and never redirects a paid pick to another page', () => {
+  const s = repeatLoss(119);
+  s.tally.recent?.push('LLRR.LRL');
+  s.meter.scored = ['LLRR.LL', 'LLRR.LRL'];
+  assert.equal(coverGuide(s)?.rows[2]?.label, 'Fresh · +2.4s cover');
+  assert.match(freshRetryTip(s) ?? '', /Fresh #03 adds 1\.4s cover\./);
+  s.tally.recent?.push('LLRR.LLR');
+  assert.equal(freshRetryTip(s), undefined);
 });

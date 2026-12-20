@@ -133,7 +133,7 @@ export const FEATS = [
     'charity',
     3,
     'Charity Case',
-    'Clear a level on pity.',
+    'Clear a level after dying there twice.',
     (s, cleared) => cleared && s.checkpoint.tries >= 2,
   ),
   feat(

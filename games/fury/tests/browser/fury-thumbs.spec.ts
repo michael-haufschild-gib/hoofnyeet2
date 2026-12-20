@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { finishTime } from '../../src/ui/fury-stats';
 import { encodeSave } from '../../../../packages/core/src/index';
 import { FURY_SAVE, defaultFurySave } from '../../src/save/save';
 import { rampage } from '../../src/sim/combat/slay';
@@ -225,6 +226,13 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   await expect(findings.getByText(/Killed by /)).toBeVisible();
   await expect(findings.getByRole('listitem')).toHaveCount(4);
   await expect(findings).toContainText('99,123,456');
+  const elapsed = (await furyState(page)).step;
+  const clocks = findings.locator('.fury-splits');
+  await expect(clocks.locator('dt')).toHaveText(['Level', 'Run since update']);
+  await expect(clocks.locator('dd')).toHaveText([
+    finishTime(elapsed),
+    finishTime(elapsed),
+  ]);
   await expect(again).toHaveAccessibleDescription(/^YOU DIED Killed by /);
   await expect(findings).not.toContainText('New record!');
   const casket = findings.locator('.fury-casket');
@@ -239,6 +247,7 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
     await expect(again).toBeInViewport({ ratio: 1 });
     await expect(title).toBeInViewport({ ratio: 1 });
     await expect(casket).toBeInViewport({ ratio: 1 });
+    await expect(clocks).toBeInViewport({ ratio: 1 });
     await expect(
       findings.getByRole('heading', { name: 'YOU DIED' }),
     ).toBeInViewport({ ratio: 1 });
@@ -267,6 +276,8 @@ test('a full coroner report keeps Again and Title in reach through a turn and re
   expect(retry.tally.score).toBe(run.tally.score);
   await seekTick(page, 4_500);
   await expect(body).toHaveAttribute('data-pose', 'dizzy');
+  const total = finishTime(elapsed + (await furyState(page)).step);
+  await expect(clocks.locator('dd')).toHaveText([total, total]);
   await title.tap();
   await expect(
     page.getByRole('button', { name: /Keep kicking.*level 25/ }),

@@ -6,7 +6,14 @@ import { powerAvailable } from '../sim/types/footwork';
 import { PaperPicture, paperSheets } from './paper/pictures';
 import type { FuryPrints } from '../prints';
 import { MenuButton } from './paper/button';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   extendKiln,
   type Host,
@@ -32,8 +39,7 @@ import {
   type LoadingTicket,
   loadingTicket,
 } from './paper/loading';
-import { furyClock } from '../sim/clock';
-import { FurySplits } from './fury-stats';
+import { FuryFinishBoard } from './fury-stats';
 import { OfferPerks } from './fury-perks';
 import { FuryResults } from './fury-results';
 import { TitleGlyph } from './fury-title-art';
@@ -247,7 +253,15 @@ function SaveMoved({
   );
 }
 
-function ArenaHud({ match, ui }: { match: FuryMatch; ui: FuryUi }) {
+function ArenaHud({
+  match,
+  ui,
+  ticket,
+}: {
+  match: FuryMatch;
+  ui: FuryUi;
+  ticket: ReactNode;
+}) {
   const { run, kit } = match;
   return (
     <>
@@ -262,7 +276,7 @@ function ArenaHud({ match, ui }: { match: FuryMatch; ui: FuryUi }) {
           <TitleGlyph name="pause" />
         )}
       </MenuButton>
-      {ui.verdict && <FurySplits clock={furyClock(ui.state)} />}
+      {ui.verdict && <FuryFinishBoard state={ui.state} ticket={ticket} />}
     </>
   );
 }
@@ -320,12 +334,7 @@ function RunScreens(
       />
     );
   if (ui.phase === 'dead') return null;
-  return (
-    <>
-      <ArenaHud match={props.match} ui={ui} />
-      {ticket}
-    </>
-  );
+  return <ArenaHud match={props.match} ui={ui} ticket={ticket} />;
 }
 
 /** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */

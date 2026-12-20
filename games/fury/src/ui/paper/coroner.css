@@ -23,7 +23,7 @@
 }
 
 .fury-verdict {
-  grid-template-areas: 'level' 'death' 'coffin' 'cause' 'report';
+  grid-template-areas: 'level' 'death' 'coffin' 'cause' 'report' 'time';
   gap: 0.48em;
   color: #fff7dc;
 }
@@ -227,7 +227,8 @@
       'level level'
       'coffin death'
       'coffin cause'
-      'report report';
+      'report report'
+      'time time';
     align-items: center;
   }
 
@@ -267,5 +268,38 @@
 
   .fury-final .fury-news {
     font-size: clamp(0.75rem, 2.08vw, 0.92rem);
+  }
+}
+
+@media (max-width: 509px) and (max-height: 529px) {
+  .fury-autopsy {
+    gap: 11px;
+  }
+
+  .fury-report {
+    font-size: 0.82rem;
+    gap: 6px;
+  }
+
+  .fury-verdict {
+    gap: 0.22em;
+  }
+
+  .fury-verdict h2 {
+    font-size: min(9.75vw, 6.4vh);
+  }
+
+  .fury-casket {
+    max-width: 22vh;
+  }
+
+  .fury-final {
+    gap: 0.31em;
+    padding-block: 0.36em 0.58em;
+  }
+
+  .fury-final .fury-records {
+    padding-block: 0.3em;
+    gap: 0.29em;
   }
 }

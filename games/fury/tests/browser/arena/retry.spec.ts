@@ -1,7 +1,11 @@
+import { defaultFurySave } from '../../../src/save/save';
+import { createFury } from '../../../src/sim/sim';
 import { specialCharge } from '../../../src/sim/combat/charge';
 import { expect, test } from '@playwright/test';
 import {
   continueFifth,
+  continueSaved,
+  prepare,
   furyState,
   runPlaying,
   seekTick,
@@ -71,4 +75,55 @@ test('a death retry ignores keyboard and thumb presses through a phone turn and 
   await page.keyboard.press('d');
   await seekTick(page, 428);
   expect((await furyState(page)).pony.lastKick.side).toBe(1);
+});
+
+test('the retry report points to the same Fresh page by touch and keyboard before GO', async ({
+  page,
+  context,
+}) => {
+  const run = createFury({ seed: 11 }).checkpoint;
+  run.stop = 40;
+  run.tries = 1;
+  run.tally.deaths = 1;
+  run.tally.recent = ['LLRR.LL'];
+  run.resting = [{ code: 'LLRR.RR', ticks: 1 }];
+  await prepare(context, { boot: { hold: true } });
+  await continueSaved(
+    page,
+    { ...defaultFurySave(), run, tutorialDone: true },
+    24,
+  );
+  await seekTick(page, 1200, [
+    [88, 'L'],
+    [110, 'L'],
+    [133, 'P'],
+    [155, 'S'],
+  ]);
+  const report = page.getByRole('region', { name: 'Coroner’s report' });
+  await expect(report).toContainText(
+    'Thumbs on strike? Pause → Moves before GO. Fresh #03 adds 1.4s cover.',
+  );
+  await page.getByRole('button', { name: /^Again/ }).tap();
+  await runPlaying(page);
+  const pause = page.getByRole('dialog', { name: 'Paused' });
+  const moves = pause.getByRole('button', { name: 'Moves', exact: true });
+  const book = page.getByRole('dialog', { name: 'Moves' });
+  for (const tick of [66, 306]) {
+    await seekTick(page, tick);
+    if (tick === 66) {
+      await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+      await moves.tap();
+    } else {
+      await page.keyboard.press('Escape');
+      await moves.press('Enter');
+    }
+    await expect(book.getByRole('heading', { level: 2 })).toContainText('03/6');
+    await expect(book.locator('[data-cover="fresh"]')).toHaveText(
+      'Fresh · +1.4s cover',
+    );
+    await book.getByRole('button', { name: 'Back', exact: true }).tap();
+    await pause.getByRole('button', { name: 'Back to the violence' }).tap();
+    await runPlaying(page);
+    expect((await furyState(page)).step).toBe(tick);
+  }
 });

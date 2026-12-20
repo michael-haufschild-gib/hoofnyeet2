@@ -4,7 +4,9 @@ import { LEGACY_MAX_DT } from '../../../../packages/host/src/index';
 import { STEP } from '../../src/sim/tuning';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { startRampage } from '../../src/sim/combat/slay';
-import { WAVES } from '../../src/sim/content/realms';
+import { stageWave } from '../combat/venue-run';
+import { awardFeats, featsNamed } from '../../src/sim/gear/feats';
+import { pityCap, WAVES } from '../../src/sim/content/realms';
 import { furySim } from '../../src/sim/def';
 import { stepGadgets } from '../../src/sim/gear/gadgets';
 import { mutatorsAt } from '../../src/sim/gear/mutators';
@@ -333,4 +335,18 @@ void test('the last Riverdance heel clears a live spin through an irregular fram
     'nado-wind',
     'nado-suck',
   ]);
+});
+
+void test('Charity Case describes the two losses needed even when the crowd no longer grants a heart', () => {
+  const s = stageWave(181);
+  assert.equal(pityCap(s.route, s.stop), 0);
+  s.checkpoint.tries = 1;
+  awardFeats(s, true);
+  assert.equal(s.feats.includes('charity'), false);
+  s.checkpoint.tries = 2;
+  awardFeats(s, false);
+  assert.equal(s.feats.includes('charity'), false);
+  awardFeats(s, true);
+  const prize = featsNamed(s.news).find((feat) => feat.id === 'charity');
+  assert.equal(prize?.blurb, 'Clear a level after dying there twice.');
 });

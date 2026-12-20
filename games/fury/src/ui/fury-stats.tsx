@@ -1,3 +1,7 @@
+import type { ReactNode } from 'react';
+import { TitleGlyph } from './fury-title-art';
+import { furyClock } from '../sim/clock';
+import type { FuryState } from '../sim/types/types';
 import type { FuryClock } from '../sim/types/career';
 import { STEP } from '../sim/tuning';
 
@@ -55,5 +59,30 @@ export function FurySplits({ clock }: { clock: FuryClock }) {
         <dd>{finishTime(clock.runTicks)}</dd>
       </div>
     </dl>
+  );
+}
+
+/** When the keys retire, tuck the time and the earned lesson under the fight. */
+export function FuryFinishBoard({
+  state,
+  ticket,
+}: {
+  state: FuryState;
+  ticket: ReactNode;
+}) {
+  const kills = state.tally.kills - state.checkpoint.tally.kills;
+  return (
+    <div className="fury-finish-board">
+      {!ticket && (
+        <div className="fury-body-count">
+          <strong>
+            <TitleGlyph name="skull" />
+            {kills} {kills === 1 ? 'body bag' : 'body bags'}
+          </strong>
+        </div>
+      )}
+      <FurySplits clock={furyClock(state)} />
+      {ticket}
+    </div>
   );
 }

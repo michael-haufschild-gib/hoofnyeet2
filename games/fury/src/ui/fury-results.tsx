@@ -13,9 +13,11 @@ import { venueAt } from '../sim/content/venues';
 import { actorDef, type ActorId, type Gait } from '../sim/content/roster';
 import type { FurySave } from '../save/save';
 import type { FuryState } from '../sim/types/types';
+import { freshRetryTip } from './moves/cover';
 import { coronersNote } from '../content/quips';
 import { FuryNews } from './fury-feats';
-import { FuryStats } from './fury-stats';
+import { furyClock } from '../sim/clock';
+import { FurySplits, FuryStats } from './fury-stats';
 import { TitleGlyph } from './fury-title-art';
 import './paper/coroner.css';
 import './paper/results.css';
@@ -137,8 +139,9 @@ function Verdict({ state, daily }: Pick<ResultsProps, 'state' | 'daily'>) {
         <p>{line}</p>
       </div>
       <p className="fury-note">
-        <b>Coroner’s note</b> {coronersNote(state)}
+        <b>Coroner’s note</b> {freshRetryTip(state) ?? coronersNote(state)}
       </p>
+      <FurySplits clock={furyClock(state)} />
     </div>
   );
 }

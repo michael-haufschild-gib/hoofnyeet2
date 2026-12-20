@@ -17,7 +17,7 @@ import { actorDef } from '../../sim/content/roster';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
-import { stagePin } from '../openers/first/cameo';
+import { Wardrobe } from './wardrobe';
 import { Grinder } from '../openers/grinder';
 import { openingAct } from '../openers/playbill';
 import { SunDisc } from '../fx/sun';
@@ -53,48 +53,6 @@ function offset(rig: Rig, name: string) {
 function gum(w: Float64Array, axis: number, down: number) {
   return (w[axis + 4] ?? 0) - 84 * (w[axis] ?? 0) + down * (w[axis + 2] ?? 0);
 }
-
-// Eyes, dentures and handheld props share atlas pages with the costume.
-// Keep them legible against the dead guest's green silhouette.
-const GUEST_COAT: Readonly<Record<BossActor, readonly string[]>> = {
-  baler: ['axle', 'jack', 'hopper', 'mill', 'wheel'],
-  jaws: ['tongue', 'lower', 'upper'],
-  piano: ['case', 'lid', 'hand'],
-  officeGoose: ['seat', 'farFoot', 'belly', 'web', 'wig'],
-  mothership: ['pump', 'pants', 'udder', 'saucer'],
-  reaper: ['flipper', 'cloak', 'buoy'],
-  lobster: ['porcelain', 'ermine', 'pincer', 'crown'],
-  turkey: ['neck', 'port', 'breast', 'hat', 'starboard'],
-  boar: ['far', 'tail', 'thigh', 'claw'],
-  diva: ['skirt', 'farArm', 'pearls', 'sleeve'],
-  appendix: ['lid', 'bowl', 'cape', 'mitre'],
-  cuckoo: ['far', 'clock', 'wing', 'bells'],
-  sun: ['slap', 'hat', 'fist'],
-  organCart: ['caster', 'tub', 'blinders', 'drive', 'crank'],
-  floss: ['cassock', 'mitre', 'reel'],
-  popcorn: ['far', 'tub', 'straw', 'brim', 'near'],
-  frostbite: ['blade', 'foot', 'ice'],
-  blender: ['jar', 'brass', 'lid', 'hose'],
-  toasterBoss: ['chair', 'halo', 'lever', 'hand'],
-  shitbeard: ['wig', 'china', 'match'],
-  maitre: ['heel', 'skate', 'tails', 'sleeve'],
-  widow: ['far', 'lid', 'veil', 'grill', 'mitt'],
-  dove: ['gown', 'wing', 'plumes'],
-  rites: ['tomb', 'coils', 'tail'],
-  blueSun: ['salute', 'veil', 'coffin', 'knuckles'],
-  rent: ['gown', 'lock'],
-  sugar: ['twirl', 'heel', 'spat', 'apple', 'pluck'],
-  claw: ['booth', 'pants', 'chute', 'grip'],
-  postmaster: ['uniform', 'pouch', 'stamp'],
-  ray: ['wrist', 'iron', 'elbow', 'shade'],
-  exorcyst: ['reach', 'bellows', 'clutch'],
-  codfish: ['fan', 'pinkie', 'ring', 'long', 'index', 'glove', 'thumb'],
-  chef: ['bib', 'toque'],
-  granny: ['frock', 'chin', 'purse'],
-  forceps: ['tails', 'alto', 'bass', 'shush', 'hush'],
-  sphincter: ['flex', 'shorts', 'sling'],
-  brenda: ['fan', 'brood', 'crown', 'fling'],
-};
 
 /** A dropped ticket, a finished exit and a full stage teardown all own the same props.
  * Pixi detaches children before emitting destroyed. Only its recursive pass may free them.
@@ -187,7 +145,7 @@ export class Headliner {
   private readonly performance: HeadlinerPerformance;
   private readonly fuse: BarrelFuse;
   private readonly puppet: RigView;
-  private readonly costume: readonly Container[];
+  readonly costume: Wardrobe;
   private readonly pictures: readonly Texture[];
   private readonly shot: Container;
   private readonly projectile: Player | null;
@@ -218,7 +176,12 @@ export class Headliner {
     this.climate =
       role === 'climate' ? new Polluter(art, this.puppet.view) : null;
     // Take the painted children now. Captives and flying bits ride the same joints.
-    this.costume = this.wardrobe(actor, role === 'guest');
+    this.costume = new Wardrobe(
+      actor,
+      this.puppet.view,
+      role === 'guest',
+      this.climate,
+    );
     this.opening = openingAct(actor, this.puppet.view, art, !!this.climate);
     this.grinder?.engage(art, role === 'principal');
     this.view.once('destroyed', () => scope.dispose());
@@ -240,12 +203,6 @@ export class Headliner {
     this.mount();
   }
 
-  private wardrobe(actor: BossActor, undead: boolean) {
-    if (!undead) return [this.climate ?? this.puppet.view];
-    const rig = this.puppet.view;
-    return GUEST_COAT[actor].flatMap((joint) => stagePin(rig, joint).children);
-  }
-
   /** Effects below the puppet, ammo above it. RigView owns the painted slots. */
   private mount() {
     if (this.climate) this.view.addChild(this.climate);
@@ -256,7 +213,12 @@ export class Headliner {
       );
       this.view.addChild(this.disc.view);
     }
-    this.view.addChild(this.puppet.view, this.shot, this.fuse.view);
+    this.view.addChild(
+      this.puppet.view,
+      this.costume,
+      this.shot,
+      this.fuse.view,
+    );
   }
 
   /** The plough lives behind the moving round, so even a skimming pitch stays in view. */
@@ -323,7 +285,7 @@ export class Headliner {
 
   /** Keep the windup on the same cloth as the resting colour through every pose. @hot */
   tint(colour: number) {
-    for (const piece of this.costume) piece.tint = colour;
+    this.costume.dye(colour);
   }
 
   /** Drop the hand-held round exactly when its free counterpart takes over. */
@@ -337,6 +299,7 @@ export class Headliner {
   /** Direct hits and perfect returns knock different amounts out of the pose. */
   hit(time: number, kind: HeadlinerHit) {
     this.performance.hit(time, kind);
+    this.costume.impact = time;
     this.climate?.hit(time);
     this.grinder?.belt?.bite(time);
   }
@@ -382,6 +345,7 @@ export class Headliner {
 
   /** Carry a detached death pose through the hit before flinging its parts. */
   finish(time: number, age = 0) {
+    this.costume.settle();
     this.liftGate();
     this.performance.finish(time);
     this.fuse.view.visible = false;

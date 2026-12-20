@@ -52,6 +52,7 @@ export class CastView {
   private readonly pending = new Map<number, Spill>();
   private readonly cues?: Pick<FuryCues, 'play'>;
   private knocked = -1;
+  motion: PonyView['motion'] = 'full';
   dive: FlumeDive | null = null;
 
   constructor(
@@ -205,11 +206,8 @@ export class CastView {
       s.phase === 'dead'
         ? Math.max(s.time, this.impactTime + dt)
         : s.time - winningDelay(s);
-    this.dive?.begin(
-      s.phase,
-      s.phase === 'dead' ? this.impactTime : time,
-      span,
-    );
+    const drawTime = s.phase === 'dead' ? this.impactTime : time;
+    this.dive?.begin(s.phase, drawTime, span);
     this.blows.update(this.impactTime, span);
     this.dive?.settle(this.blows);
     this.releaseRiders();
@@ -275,6 +273,7 @@ export class CastView {
     }
     const boss = m.player;
     if (!(boss instanceof Headliner)) return;
+    boss.costume.play(e, this.impactTime, span, this.motion);
     boss.grinder?.haul(this.shadows, s, boss, e, span);
     boss.lowerGate(s, e, s.time, span, this.art);
     if (!armouredRound(s, e)) return;
@@ -383,6 +382,7 @@ export class CastView {
   depart(uid: number) {
     const member = this.members.get(uid);
     if (!member || !(member.player instanceof Headliner)) return null;
+    member.player.costume.settle();
     this.withdraw(uid, member);
     // Boss depth belongs to the fighting lane. The judges own the front of the effects layer.
     member.sprite.zIndex = 0;

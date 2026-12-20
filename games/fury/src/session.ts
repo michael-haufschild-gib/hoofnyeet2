@@ -58,7 +58,6 @@ import { TapeView } from './view/tape';
 export class FurySession {
   private readonly stage: FuryStage;
   private readonly loads: FuryLoads;
-  private readonly cues: FuryCues;
   /** The page's render host: bakes the pony's coats, and keeps the gore's and the track's render targets. */
   private readonly painter: CoatPainter & Pick<StageHost, 'quality'>;
   private readonly show: Show;
@@ -93,11 +92,11 @@ export class FurySession {
       .scope('level')
       .onDispose(() => this.stage.dispose());
     this.loads = new FuryLoads(kit.art, kit.audio);
-    this.cues = kit.cues;
     this.painter = host;
-    this.show = this.build(s, host);
+    this.show = this.build(s, host, kit.cues);
     this.show.banner.keyboard = kit.keyboard;
     this.show.pony.motion = kit.motion ?? 'full';
+    this.show.cast.motion = this.show.pony.motion;
     this.show.gore.prepare(kit.physics);
     this.specials = new SpecialShow(this.stage, kit.art);
     this.footwork = new LiveFootwork(this.stage, kit.art, kit.audio);
@@ -120,8 +119,8 @@ export class FurySession {
     this.stage.resize(view);
   }
 
-  private build(s: FuryState, host: StageHost): Show {
-    const { stage, cues } = this;
+  private build(s: FuryState, host: StageHost, cues: FuryCues): Show {
+    const { stage } = this;
     const { art, audio } = this.loads;
     const roll = random(s.seed + 77);
     const pads = new Pads(art, roll);
@@ -221,12 +220,12 @@ export class FurySession {
     previousBest: number | null = null,
   ) {
     if (s.demolition) {
-      const { art, pony } = this.show;
+      const { art, pony, cues } = this.show;
       this.demolition ??= new ScrapStage(
         this.stage,
         art,
         pony,
-        this.cues,
+        cues,
         s,
         previousBest,
       );
@@ -257,7 +256,7 @@ export class FurySession {
     directCombat(show, s, ev, events);
     directShow(show, s, ev);
     if (ev.type === 'reroll') {
-      this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
+      show.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
       if (ev.paid) this.loads.anticipate(s);
     }
     if (ev.type === 'phase') this.phase(s, ev.phase);

@@ -104,7 +104,12 @@ export class FuryPreview {
     this.claims.add(path);
     this.busy++;
     void files
-      .loadFile(path, kind, { owner, signal: owner.signal, images })
+      .loadFile(path, kind, {
+        owner,
+        signal: owner.signal,
+        images,
+        priority: 'prefetch',
+      })
       .then((report) => {
         if (owner !== this.owner) return;
         this.busy--;

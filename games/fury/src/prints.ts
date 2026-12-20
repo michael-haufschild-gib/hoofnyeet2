@@ -54,6 +54,7 @@ export class FuryPrints {
           owner,
           signal,
           images: 'encoded',
+          priority: 'prefetch',
         });
         if (report.outcome === 'failed')
           throw new Error('Portrait unavailable. Try again.', {
@@ -70,18 +71,14 @@ export class FuryPrints {
   }
 
   /** Every death can show a new expression. Only the currently playable coat is needed. */
-  async prepare(stop: number, when: 'all' | 'travel') {
+  async prepare(stop: number) {
     const portraits = endings(stop);
     for (const path of this.local.keys()) {
       if (path.startsWith('/arcade/curtain-') && !portraits.includes(path))
         this.local.delete(path);
     }
-    if (when === 'all') {
-      await Promise.all(portraits.map((path) => this.portrait(path)));
-      return;
-    }
-    // Two live sets can leave little space. Fetch together but let each
-    // validation release its full-size bitmap before opening the next.
+    // Reserve all four downloads now. Opening one portrait at a time leaves
+    // three MiB free for the cast, including during the very first load.
     let previous = Promise.resolve();
     for (const path of portraits) previous = this.portrait(path, previous);
     // All four loads have joined any in-flight transfers before the shop lets go.
@@ -89,7 +86,7 @@ export class FuryPrints {
     await previous;
   }
 
-  private async portrait(path: string, previous?: Promise<void>) {
+  private async portrait(path: string, previous: Promise<void>) {
     if (this.local.has(path) || !isMediaPath(path)) return previous;
     const signal = this.active();
     const owner = {};
@@ -98,12 +95,17 @@ export class FuryPrints {
       const request = this.files.loadFile(url, 'image', {
         owner,
         signal,
-        images: previous ? 'encoded' : 'open',
+        images: 'encoded',
       });
-      if (previous) await previous;
+      await previous;
       let report = await request;
-      if (previous && !signal.aborted && report.outcome === 'loaded')
-        report = await this.files.loadFile(url, 'image', { owner, signal });
+      if (!signal.aborted && report.outcome === 'loaded')
+        report = await this.files.loadFile(url, 'image', {
+          owner,
+          signal,
+          images: 'open',
+          priority: 'urgent',
+        });
       if (signal.aborted) return;
       if (report.outcome !== 'loaded')
         throw new Error('Portrait unavailable. Try again.', {

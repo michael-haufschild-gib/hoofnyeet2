@@ -2,6 +2,7 @@ import { FURY_CATALOG, furyMediaPath } from '../media';
 import {
   AssetLoader,
   type LoadReport,
+  type LoadPriority,
   type MediaPort,
   webMedia,
 } from '../../../../packages/assets/src/index';
@@ -248,7 +249,7 @@ export class FuryAudio {
     if (this.work.signal.aborted) return;
     const owner = RECORDINGS.get(id);
     if (!owner) return;
-    const recording = await this.recording(id, owner);
+    const recording = await this.recording(id, owner, 'prefetch');
     if (typeof recording === 'string' && !this.work.signal.aborted)
       this.failed.set(id, recording);
   }
@@ -302,11 +303,16 @@ export class FuryAudio {
     this.failed.delete(id);
   }
 
-  private async recording(id: AudioId, owner: object) {
+  private async recording(
+    id: AudioId,
+    owner: object,
+    priority: LoadPriority = isTrack(id) ? 'urgent' : 'normal',
+  ) {
     const path = furyMediaPath(`/audio/${id}.mp3`);
     const report = await this.files.loadFile(path, 'audio', {
       owner,
       signal: this.work.signal,
+      priority,
     });
     if (report.outcome !== 'loaded') return missing(report);
     return this.files.encoded(path) ?? missing(report);

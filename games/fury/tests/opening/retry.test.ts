@@ -120,11 +120,59 @@ function cardRun() {
   return { media, active, files, prints };
 }
 
+void test('the first fight fetches four portraits together and validates a single full-size bitmap at a time', async () => {
+  const { media, prints, files } = cardRun();
+  media.holdDecodes();
+  const first = prints.prepare(0);
+  await setImmediate();
+  const count = media.heldDecodes;
+  const transfers = media.requests.length;
+  media.finishDecodes();
+  await first;
+  assert.deepEqual([transfers, count, media.bitmaps.length], [4, 1, 4]);
+  assert.equal(files.cpuBytesOf('image'), 0);
+  for (let index = 0; index < 4; index++)
+    assert.match(
+      prints.get(resultPicture(0, index === 3, index)),
+      /^data:image\/webp;base64,/,
+    );
+  prints.dispose();
+});
+
+void test('the last opening portrait closes while the cast queue still has a full turn to run', async () => {
+  const { media, active, prints, files } = cardRun();
+  const cast = {};
+  const portraits = prints.prepare(0);
+  const sheets = Array.from({ length: LOAD_POLICY.parallel * 12 }, (_, i) => {
+    const path = `/arcade/cast/member-${i}.webp` as const;
+    media.route(path, fakePicture(64, 64));
+    return files.loadFile(path, 'image', {
+      owner: cast,
+      signal: active.signal,
+    });
+  });
+  await Promise.all([portraits, ...sheets]);
+  const order = media.bitmaps.map((bitmap) => bitmap.open);
+  assert.equal(order.filter((open) => !open).length, 4);
+  assert.deepEqual(order.slice(-LOAD_POLICY.parallel), [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+  ]);
+  assert.equal(media.requests.length, sheets.length + 4);
+  files.release(cast);
+  prints.dispose();
+  assert.equal(files.cpuBytes, 0);
+});
+
 void test('a new coat downloads four verdicts together but validates one 512-square picture at a time', async () => {
   const { media, prints, files } = cardRun();
-  await prints.prepare(0, 'all');
+  await prints.prepare(0);
   media.holdDecodes();
-  const load = prints.prepare(3, 'travel');
+  const load = prints.prepare(3);
   await setImmediate();
   assert.equal(media.requests.length, 8);
   const simultaneous = media.heldDecodes;
@@ -133,7 +181,7 @@ void test('a new coat downloads four verdicts together but validates one 512-squ
   assert.equal(simultaneous, 1);
   assert.equal(media.bitmaps.length, 8);
   assert.equal(files.cpuBytesOf('image'), 0);
-  await prints.prepare(3, 'travel');
+  await prints.prepare(3);
   assert.equal(media.requests.length, 8);
   assert.match(
     prints.get(resultPicture(3, false, 2)),
@@ -143,9 +191,9 @@ void test('a new coat downloads four verdicts together but validates one 512-squ
 });
 void test('a trip cancelled during portrait validation releases the active bitmap and all later reservations', async () => {
   const { media, active, prints, files } = cardRun();
-  await prints.prepare(0, 'all');
+  await prints.prepare(0);
   media.holdDecodes();
-  const load = prints.prepare(3, 'travel');
+  const load = prints.prepare(3);
   await setImmediate();
   active.abort();
   media.finishDecodes();
@@ -203,7 +251,7 @@ void test('a new coat reserves all four endings at the first pick, then pays wit
 
 void test('a quick pick adopts four in-flight verdicts and lets only one portrait decode at a time', async () => {
   const { media, prints, files } = cardRun();
-  await prints.prepare(0, 'all');
+  await prints.prepare(0);
   await prints.reserve(1);
   assert.equal(media.requests.length, 4);
   media.holdRequests();
@@ -212,7 +260,7 @@ void test('a quick pick adopts four in-flight verdicts and lets only one portrai
   assert.equal(media.heldRequests, 4);
   assert.equal(media.bitmaps.length, 4);
   media.holdDecodes();
-  const paid = prints.prepare(3, 'travel');
+  const paid = prints.prepare(3);
   media.answerRequests();
   await setImmediate();
   const count = media.heldDecodes;
@@ -227,7 +275,7 @@ void test('a quick pick adopts four in-flight verdicts and lets only one portrai
 
 void test('leaving the shop releases both finished and outstanding portrait reservations', async () => {
   const { media, prints, files } = cardRun();
-  await prints.prepare(0, 'all');
+  await prints.prepare(0);
   await prints.reserve(3);
   assert.equal(files.cpuBytes, 32);
   prints.cancelReservation();
@@ -250,14 +298,11 @@ void test('a corrupt reserved portrait blocks payment until fresh bytes survive 
   const damaged = new Uint8Array(3);
   media.route(cup, damaged, damaged, damaged, fakePicture(512, 512));
   await prints.reserve(3);
-  const failed = assert.rejects(
-    prints.prepare(3, 'travel'),
-    /Portrait unavailable/,
-  );
+  const failed = assert.rejects(prints.prepare(3), /Portrait unavailable/);
   await backoff(t);
   await failed;
   assert.equal(files.cpuBytes, 0);
-  await prints.prepare(3, 'travel');
+  await prints.prepare(3);
   assert.equal(media.requested(cup), 4);
   assert.match(prints.get(cup), /^data:image/);
   assert.equal(files.cpuBytes, 0);

@@ -99,3 +99,26 @@ void test('a Rubber Bones sheep leaves the actual chute, hits one attacker, peek
   assert.equal(cues.filter((c) => c === 'tumbleweed').length, 1);
   assert.equal(cues.filter((c) => c === 'hay-sneeze').length, 1);
 });
+
+for (const side of [-1, 1] as const)
+  void test(`the AUTO woodchipper on side ${side} bites through a sheep between both rows of teeth on a compact phone`, async (t) => {
+    const { show, actors, feed, cues } = await weaponStage(t, 320, 568);
+    show.fire('chipper', side);
+    const sheep = feed(0.15, side);
+    const mill = actors.getChildByLabel('mill', true);
+    if (!mill) throw new Error('Mill missing');
+    show.update(0.103);
+    show.update(0.089);
+    const { x, y } = mill.toLocal({ x: 0, y: 0 }, sheep.view);
+    const teeth = mill.getChildrenByLabel('grinder').map((tooth) => tooth.y);
+    assert.equal(teeth.length, 4);
+    assert.ok(
+      Math.hypot(x + 72, y - 5) < 8,
+      'Sheep missed the rollers at ' + x + ', ' + y,
+    );
+    assert.ok(y > Math.max(...teeth.slice(0, 2)));
+    assert.ok(y < Math.min(...teeth.slice(2)));
+    show.update(0.012);
+    assert.equal(sheep.view.destroyed, true);
+    assert.deepEqual(cues, ['chipper', 'chipper-land', 'chipper-squish']);
+  });

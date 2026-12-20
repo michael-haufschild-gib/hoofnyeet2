@@ -73,7 +73,8 @@ export class Harvester {
     const mill = this.puppet.view.getChildByLabel('mill');
     if (!mill) throw new Error('Missing roller bed');
     this.rollers = new Rollers(mill, art);
-    this.feed = this.puppet.socket('feed');
+    // The feed socket fires eggs above the jaws. The teeth meet at the target.
+    this.feed = this.puppet.socket('bullseye');
     this.chew.additive = true;
   }
 

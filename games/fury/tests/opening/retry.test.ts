@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { FuryPrints } from '../../src/prints';
-import { FURY_CATALOG } from '../../src/media';
+import { FURY_CATALOG, isMediaPath } from '../../src/media';
 import { FakeMedia, fakePicture } from '../../../../packages/testkit/src/index';
 import {
   AssetLoader,
   LOAD_POLICY,
 } from '../../../../packages/assets/src/index';
 import { resultPicture } from '../../src/content/coats';
-import { prepareTrip } from '../../src/loads';
+import { FuryLoads, prepareTrip } from '../../src/loads';
 import { venueAt } from '../../src/sim/content/venues';
 import { createFury } from '../../src/sim/sim';
 import { prepareFury } from '../../src/view/context';
@@ -157,5 +157,109 @@ void test('a trip cancelled during portrait validation releases the active bitma
     () => prints.get(resultPicture(3, false, 2)),
     /No cached Fury picture/,
   );
+  prints.dispose();
+});
+
+void test('a new coat reserves all four endings at the first pick, then pays without another portrait transfer', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const options = {
+    seed: 11,
+    resume: { ...createFury({ seed: 11 }).checkpoint, stop: 2 },
+  };
+  const s = createFury(options);
+  const { art } = await prepareFury(audio, options);
+  const loads = new FuryLoads(art, audio);
+  try {
+    const turns = () =>
+      requests.filter((p) => p.startsWith('/arcade/curtain-'));
+    assert.equal(turns().length, 4);
+    s.phase = 'pick';
+    loads.anticipate(s);
+    await loads.idle();
+    const next = turns().slice(4);
+    assert.equal(next.length, 4);
+    for (const path of next) {
+      assert.ok(isMediaPath(path));
+      assert.equal(audio.files.encoded(path)?.length, 192);
+      assert.equal(audio.files.bitmap(path), null);
+    }
+    assert.match(art.prints.get(resultPicture(2, true, 0)), /^data:image/);
+    s.rerolls++;
+    loads.anticipate(s);
+    await loads.idle();
+    s.phase = 'travel';
+    await prepareTrip(art, audio, s);
+    assert.equal(turns().length, 8);
+    for (const path of next) {
+      assert.ok(isMediaPath(path));
+      assert.equal(audio.files.encoded(path), null);
+      assert.match(art.prints.get(path), /^data:image/);
+    }
+  } finally {
+    loads.dispose();
+    art.dispose();
+  }
+});
+
+void test('a quick pick adopts four in-flight verdicts and lets only one portrait decode at a time', async () => {
+  const { media, prints, files } = cardRun();
+  await prints.prepare(0, 'all');
+  await prints.reserve(1);
+  assert.equal(media.requests.length, 4);
+  media.holdRequests();
+  const reserve = prints.reserve(3);
+  await setImmediate();
+  assert.equal(media.heldRequests, 4);
+  assert.equal(media.bitmaps.length, 4);
+  media.holdDecodes();
+  const paid = prints.prepare(3, 'travel');
+  media.answerRequests();
+  await setImmediate();
+  const count = media.heldDecodes;
+  media.finishDecodes();
+  await Promise.all([reserve, paid]);
+  assert.equal(count, 1);
+  assert.equal(media.requests.length, 8);
+  assert.equal(files.cpuBytes, 0);
+  assert.match(prints.get(resultPicture(3, true, 0)), /^data:image/);
+  prints.dispose();
+});
+
+void test('leaving the shop releases both finished and outstanding portrait reservations', async () => {
+  const { media, prints, files } = cardRun();
+  await prints.prepare(0, 'all');
+  await prints.reserve(3);
+  assert.equal(files.cpuBytes, 32);
+  prints.cancelReservation();
+  assert.equal(files.cpuBytes, 0);
+  media.holdRequests();
+  const pending = prints.reserve(3);
+  await setImmediate();
+  assert.equal(media.heldRequests, 4);
+  prints.dispose();
+  await pending;
+  assert.equal(media.heldRequests, 0);
+  assert.equal(files.cpuBytes, 0);
+  assert.equal(media.bitmaps.length, 4);
+});
+
+void test('a corrupt reserved portrait blocks payment until fresh bytes survive Retry', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { media, prints, files } = cardRun();
+  const cup = resultPicture(3, true, 0);
+  const damaged = new Uint8Array(3);
+  media.route(cup, damaged, damaged, damaged, fakePicture(512, 512));
+  await prints.reserve(3);
+  const failed = assert.rejects(
+    prints.prepare(3, 'travel'),
+    /Portrait unavailable/,
+  );
+  await backoff(t);
+  await failed;
+  assert.equal(files.cpuBytes, 0);
+  await prints.prepare(3, 'travel');
+  assert.equal(media.requested(cup), 4);
+  assert.match(prints.get(cup), /^data:image/);
+  assert.equal(files.cpuBytes, 0);
   prints.dispose();
 });

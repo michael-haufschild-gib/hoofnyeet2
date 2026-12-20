@@ -117,6 +117,7 @@ export class FuryLoads {
     }
     for (const path of offerPictures(s))
       this.track(this.art.reserve(path, 'run'));
+    if (!s.rerolls) this.track(this.art.prints.reserve(s.stop + 1));
   }
 
   /** Settles once every load the level has started has finished. */
@@ -127,6 +128,7 @@ export class FuryLoads {
   /** Pending work can still serve Again. Its outcomes belong to this attempt alone. */
   dispose() {
     this.closed = true;
+    this.art.prints.cancelReservation();
     this.pending.clear();
   }
 

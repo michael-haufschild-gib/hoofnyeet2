@@ -327,6 +327,11 @@
           "value": 65,
           "wp": "Fury G250 · Earned crew on level entry",
           "reason": "Rebuild earned helpers on the same level-local clock for live crossings, Continue and Again. Judge automatic attacks from the same relative tick after each entry."
+        },
+        {
+          "value": 66,
+          "wp": "Fury G248 · Opening practice swings",
+          "reason": "Keep empty opening kicks out of the grade until an opponent can first be hit. Preserve actual misses, attacks and earned hits."
         }
       ],
       "viewRules": [

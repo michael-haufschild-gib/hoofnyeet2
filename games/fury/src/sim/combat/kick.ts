@@ -28,6 +28,7 @@ import { strike, type KickBlasts } from './strike';
 import { autoInSight, unleash } from './supers';
 import { echoKick } from './wheel';
 import {
+  beforeDeadline,
   BUFFER,
   KICK_LOCK,
   REACH,
@@ -99,7 +100,7 @@ function judgeKick(s: FuryState, e: Enemy, rage: boolean): Grade {
 /** How soon a kick should pick this attacker: a harmless piñata comes last. */
 function urgency(s: FuryState, e: Enemy, d: number, press?: KickPreview) {
   if (e.kind === 'pinata') return d + 1000;
-  if ((press?.at ?? s.time) >= s.pony.invuln) return d;
+  if (!beforeDeadline(press?.at ?? s.time, s.pony.invuln)) return d;
   const beat = Math.abs(d - STRIKE);
   if (tinGuard(s, e, press) !== 'braced') return beat;
   // During mercy a hat can safely wait behind a clean counter. Never redirect a hoof into a VIP.
@@ -179,13 +180,13 @@ function whiff(s: FuryState, side: Side, free: boolean) {
   if (s.phase === 'boss' && !oppositionLeft(s)) return kickAir(s, side, 'good');
   const pony = s.pony;
   const streak = flail(s);
-  const excused = !rampage(s) && s.time <= pony.excused[side];
+  const excused = !rampage(s) && !beforeDeadline(pony.excused[side], s.time);
   kickAir(s, side, excused ? 'good' : 'whiff');
   if (!excused) scuff(s, side);
   if (free) return;
   if (excused) {
     // Cover a swing already on its way when a helper took the target.
-    if (s.stop >= TIN_GUARD_FROM && s.time >= pony.invuln)
+    if (s.stop >= TIN_GUARD_FROM && !beforeDeadline(s.time, pony.invuln))
       pony.excused[side] = 0;
     pony.locks[side] = s.time + KICK_LOCK;
     return;
@@ -196,7 +197,7 @@ function whiff(s: FuryState, side: Side, free: boolean) {
 function chargeMiss(s: FuryState, side: Side, streak: number) {
   const pony = s.pony;
   if (rampage(s)) return;
-  if (s.mods.beans && s.time >= pony.beansAt) {
+  if (s.mods.beans && !beforeDeadline(s.time, pony.beansAt)) {
     fart(s);
     return;
   }

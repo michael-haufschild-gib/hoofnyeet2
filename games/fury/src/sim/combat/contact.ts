@@ -16,7 +16,16 @@ import {
   slay,
   stokeMeter,
 } from './slay';
-import { BLAST, CONTACT, INVULN, NEVER, SPAWN, STEP, STRIKE } from '../tuning';
+import {
+  beforeDeadline,
+  BLAST,
+  CONTACT,
+  INVULN,
+  NEVER,
+  SPAWN,
+  STEP,
+  STRIKE,
+} from '../tuning';
 import type { Enemy, FuryState } from '../types/types';
 
 function remove(s: FuryState, e: Enemy) {
@@ -193,7 +202,7 @@ function bite(s: FuryState, e: Enemy) {
     slay(s, e, 'rampage', 'perfect');
     return;
   }
-  if (s.time < pony.invuln) {
+  if (beforeDeadline(s.time, pony.invuln)) {
     rebound(s, e);
     return;
   }

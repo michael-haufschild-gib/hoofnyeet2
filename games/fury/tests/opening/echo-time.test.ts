@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { explode } from '../../src/sim/combat/blast';
-import { rampage, startRampage } from '../../src/sim/combat/slay';
+import { stepContacts } from '../../src/sim/combat/contact';
+import { resolveTap } from '../../src/sim/combat/kick';
+import { excuse, rampage, startRampage } from '../../src/sim/combat/slay';
 import { stepGadgets } from '../../src/sim/gear/gadgets';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
+import { marchingSheep } from '../combat/entrants';
 
 function blasts(s: FuryState, tick: number) {
   s.step = tick;
@@ -72,5 +75,91 @@ void test('an empty fridge checks again every six ticks on the original clock an
     assert.equal(s.freezer.next, due);
     blasts(s, start + 6);
     assert.equal(Math.round(s.freezer.next / STEP), start + 12);
+  }
+});
+
+void test('Emergency Beans excuses the miss 960 ticks later on every clock, never the miss one tick earlier', () => {
+  for (const base of [0, 360, 19392, 106442]) {
+    const s = createFury({ seed: 2641, perks: ['beans'] });
+    s.phase = 'wave';
+    for (const tick of [3440, 4399, 4400]) {
+      s.step = base + tick;
+      s.time = s.step * STEP;
+      s.events.length = 0;
+      resolveTap(s, tick === 4399 ? -1 : 1);
+      const beans = s.events.filter((e) => e.type === 'beans');
+      assert.equal(beans.length, tick === 4399 ? 0 : 1);
+      assert.equal(s.tally.whiffs, tick === 3440 ? 0 : 1);
+    }
+  }
+});
+
+void test('a helmet shelters the 71st tick and releases the 72nd on a fresh clock and a long tour', () => {
+  for (const base of [0, 360, 179641]) {
+    const s = createFury({ seed: 2641 });
+    s.phase = 'wave';
+    s.pony.helmet = true;
+    for (const offset of [0, 71, 72]) {
+      s.step = base + 2212 + offset;
+      s.time = s.step * STEP;
+      s.events.length = 0;
+      marchingSheep(s, s.time - 0.5, 1);
+      stepContacts(s);
+      assert.equal(
+        s.events.at(-1)?.type,
+        offset === 0 ? 'block' : offset === 71 ? 'bonk' : 'hurt',
+      );
+      assert.equal(s.tally.hurts, offset === 72 ? 1 : 0);
+    }
+  }
+});
+
+void test('the first unguarded press favours the nearer sheep and spends a helper excuse on the other hoof', () => {
+  for (const base of [0, 360, 179641]) {
+    for (const delay of [71, 72]) {
+      const s = createFury({ seed: 2641 });
+      s.phase = 'wave';
+      s.stop = 33;
+      s.pony.helmet = true;
+      s.step = base + 2212;
+      s.time = s.step * STEP;
+      const blocked = marchingSheep(s, s.time - 0.5, -1);
+      stepContacts(s);
+      s.step = base + 2242;
+      s.time = s.step * STEP;
+      excuse(s, blocked);
+      const grace = s.pony.excused[-1];
+      s.step = base + 2212 + delay;
+      s.time = s.step * STEP;
+      const near = marchingSheep(s, s.time - 0.3, 1);
+      const onBeat = marchingSheep(s, s.time, 1);
+      resolveTap(s, -1);
+      resolveTap(s, 1);
+      const target = s.events.find((e) => e.type === 'hit')?.uid;
+      assert.equal(target, delay === 71 ? onBeat.uid : near.uid);
+      assert.equal(s.pony.excused[-1], delay === 71 ? grace : 0);
+    }
+  }
+});
+
+void test('a missed kick stays forgiven through the last tick of the allowance on both clocks', () => {
+  for (const base of [0, 360, 179641]) {
+    const s = createFury({ seed: 2641 });
+    s.phase = 'wave';
+    s.stop = 33;
+    s.step = base + 211;
+    s.time = s.step * STEP;
+    marchingSheep(s, s.time - 0.5, 1);
+    stepContacts(s);
+    assert.equal(s.tally.hurts, 1);
+    s.step += 144;
+    s.time = s.step * STEP;
+    resolveTap(s, 1);
+    assert.equal(s.tally.whiffs, 0);
+    assert.equal(s.pony.excused[1], 0);
+    s.step++;
+    s.time = s.step * STEP;
+    resolveTap(s, -1);
+    assert.equal(s.tally.whiffs, 1);
   }
 });

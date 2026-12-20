@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 70,
+    "rules": 71,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -42,13 +42,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 70,
-      "from": 69,
-      "reason": "From level 41, curve a hoof drive along the visible back lane so its collision tip, flying body and rubber return can meet the cast on screen. Keep its lifetime, paid moves and boss lanes.",
+      "rules": 71,
+      "from": 70,
+      "reason": "Resolve Emergency Beans, helmet and hurt recovery against their simulation tick. The last covered input and first uncovered contact match through a continuous run, retry and reload.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 69,
+        "baselineRules": 70,
         "rows": 72,
         "outside": []
       }

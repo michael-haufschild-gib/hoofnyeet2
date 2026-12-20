@@ -5,6 +5,7 @@ import {
 } from '../../../../packages/audio/src/index';
 import {
   type FramePort,
+  type GestureKind,
   type LifecyclePort,
   type SignalSource,
   signal,
@@ -46,9 +47,11 @@ export class FuryMenuSound {
   private readonly music: FuryMusic;
   private readonly load: (id: Recording) => Promise<void>;
   private readonly loading = new Map<Recording, Promise<void>>();
-  private readonly frames: Pick<FramePort, 'now'>;
+  private readonly frames: FramePort;
   private title: LifecyclePort | null = null;
   private mix: FuryMix = { music: true, effects: true };
+  private pendingTheme: 'unlock' | 'action' | null = null;
+  private cancelFrame: (() => void) | null = null;
   private serial = 0;
   private readonly pressesMs: number[] = [];
 
@@ -56,7 +59,7 @@ export class FuryMenuSound {
   constructor(
     engine: AudioEngine<EngineContext>,
     music: FuryMusic,
-    frames: Pick<FramePort, 'now'>,
+    frames: FramePort,
     load: (id: Recording) => Promise<void>,
   ) {
     this.engine = engine;
@@ -73,6 +76,7 @@ export class FuryMenuSound {
     const stop = life.on((event) => {
       if (event === 'hidden' || event === 'pagehide') {
         this.pressesMs.length = 0;
+        this.stayOnTitle();
         this.engine.stop();
       } else if (event === 'visible' || event === 'restored') this.wake();
     });
@@ -80,6 +84,7 @@ export class FuryMenuSound {
     return () => {
       stop();
       this.title = null;
+      this.cancelPendingTheme();
       this.silence();
     };
   }
@@ -102,8 +107,33 @@ export class FuryMenuSound {
     this.sync();
   }
 
+  /** The host unlocks in capture, before the click can say whether this is Play. */
+  readonly gesture = (kind: GestureKind) => {
+    if (!this.pendingTheme) return;
+    this.pendingTheme = 'action';
+    if (kind !== 'click' && kind !== 'keydown') return;
+    if (this.cancelFrame) return;
+    // A gesture off the buttons can still unlock music on the visible title.
+    this.cancelFrame = this.frames.onFrame(() => this.stayOnTitle());
+  };
+
+  /** Play claims the loops before React tears down the title or plays the click. */
+  cancelPendingTheme() {
+    this.cancelFrame?.();
+    this.cancelFrame = null;
+    this.pendingTheme = null;
+  }
+
+  private stayOnTitle() {
+    if (this.pendingTheme !== 'action') return;
+    this.cancelPendingTheme();
+    this.pendingTheme = 'unlock';
+    this.sync();
+  }
+
   /** Called from a DOM button click, after its action. The three fight pads live on the canvas. */
   press() {
+    this.stayOnTitle();
     const { device } = this.engine;
     if (!this.mix.effects || device.state === 'closed') return;
     // WebKit may still be waking from Pause when Flee arrives.
@@ -119,7 +149,15 @@ export class FuryMenuSound {
 
   /** A device transition or a decode can be the last thing preventing either channel. */
   sync() {
+    if (this.engine.device.state === 'closed') this.cancelPendingTheme();
     if (this.title?.visibility === 'visible') {
+      if (
+        this.pendingTheme === 'unlock' &&
+        this.engine.device.state === 'running'
+      ) {
+        this.pendingTheme = null;
+        this.preload(TITLE_TRACK);
+      }
       const music = this.channel(TITLE_TRACK, this.mix.music);
       this.status.set({
         music: music === 'on' ? this.theme() : music,
@@ -150,7 +188,17 @@ export class FuryMenuSound {
 
   private prepareTheme() {
     this.engine.sounds.pin(this.mix.music ? [TITLE_TRACK] : []);
-    if (this.mix.music) this.preload(TITLE_TRACK);
+    this.cancelPendingTheme();
+    if (!this.mix.music) return;
+    if (
+      this.engine.device.state === 'locked' &&
+      !this.engine.sounds.buffer(TITLE_TRACK) &&
+      !this.loading.has(TITLE_TRACK)
+    ) {
+      this.pendingTheme = 'unlock';
+      return;
+    }
+    this.preload(TITLE_TRACK);
   }
 
   private preload(id: Recording) {
@@ -170,6 +218,7 @@ export class FuryMenuSound {
     if (!enabled) return 'off';
     const { device, sounds } = this.engine;
     if (device.state === 'closed') return 'unavailable';
+    if (id === TITLE_TRACK && this.pendingTheme) return 'tap';
     const ready = sounds.buffer(id) !== null;
     if (!ready && !this.loading.has(id)) return 'unavailable';
     if (device.state !== 'running') return 'tap';

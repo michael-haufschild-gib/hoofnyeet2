@@ -170,13 +170,18 @@ test('a missing theme reports unavailable and a new game can still load its own 
   await page.route(/\/audio\/barn-burner\.mp3(?:\?|$)/, (route) =>
     route.fulfill({ status: 404 }),
   );
-  await listen(page, { save: { tutorialDone: true } });
+  await listen(page, { save: { tutorialDone: true }, boot: { seed: 11 } });
   await button(page, 'Controls').click();
   await button(page, 'Back').click();
   await expect(button(page, 'Music unavailable')).toBeVisible();
+  await expect(button(page, 'Sound on')).toBeVisible();
   await startRun(page);
-  await seekTick(page, 90);
-  await expect.poll(async () => (await heard(page)).loops).toEqual([30]);
+  await expect
+    .poll(async () => (await furyState(page)).step)
+    .toBeGreaterThanOrEqual(90);
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: 4, loops: [30], devices: 1, unrecorded: 0 });
 });
 
 const touch = test.extend({

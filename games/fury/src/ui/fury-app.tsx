@@ -93,8 +93,10 @@ function useTitleSave(host: Host, open: boolean) {
     };
     display(opened.read(), saveWarning(opened));
     const leave = audio.menu.open(lifecycle);
+    const unbind = host.platform.input.onGesture(audio.menu.gesture);
     const stop = opened.external((save) => display(save));
     return () => {
+      unbind();
       leave();
       stop();
       opened.close();

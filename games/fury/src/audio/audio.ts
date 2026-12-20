@@ -106,7 +106,7 @@ export class FuryAudio {
   constructor(
     engine: AudioEngine<EngineContext>,
     page: {
-      readonly frames: Pick<FramePort, 'now'>;
+      readonly frames: FramePort;
       readonly haptics: HapticsPort;
       readonly deviceClass?: DeviceClass;
     },
@@ -216,6 +216,7 @@ export class FuryAudio {
   /** Claim the title's files before its owner leaves. Muting changes gain, never the required set. */
   async prepareLevel(s: FuryState): Promise<void> {
     if (this.work.signal.aborted) return;
+    this.menu.cancelPendingTheme();
     const ids = levelSounds(s);
     this.pin(ids.filter(isTrack));
     const needed = new Set(ids);

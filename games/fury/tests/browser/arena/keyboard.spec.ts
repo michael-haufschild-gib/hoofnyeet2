@@ -113,6 +113,7 @@ test('a held SPECIAL can be rebound on Pause and released after Resume without s
 }) => {
   const seed = 11;
   const run = createFury({ seed }).checkpoint;
+  run.tries = 1;
   run.tally.hits = 20;
   run.tally.drawnSpecial = 'copter';
   await prepare(context, { boot: { hold: true, seed } });

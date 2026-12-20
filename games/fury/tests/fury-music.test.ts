@@ -71,10 +71,10 @@ function levelStart(p: Page, rate: number) {
   p.host.rebase(0);
 }
 
-/** Display frames at 60 Hz for `seconds`, each followed by FuryScene's call on the host's reading. */
-function playFor(p: Page, seconds: number) {
-  for (let k = 0; k < Math.round(seconds * 60); k += 1) {
-    p.frames.frame();
+/** FuryScene follows host time on every display callback, including deferred draws. */
+function playFor(p: Page, seconds: number, hz = 60) {
+  for (let k = 0; k < Math.round(seconds * hz); k += 1) {
+    p.frames.frame(p.frames.ms + 1000 / hz);
     p.audio.music.follow(p.host.now());
   }
 }
@@ -227,17 +227,19 @@ for (const gap of [51, 64, 200])
     await p.engine.dispose();
   });
 
-void test('a genuine skip in the wave corrects the recorded loop on the skipped frame only', async () => {
-  const { p, frame } = await openingRun(DECODED.gapless, 'immediate');
-  for (let i = 0; i < 180; i++) frame(1000 / 60);
-  assert.equal(frame(450), 'rebased');
-  assert.equal(p.context.started.length, 2);
-  assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
-  frame(1000 / 60);
-  assert.equal(p.context.started.length, 2);
-  p.host.dispose();
-  await p.engine.dispose();
-});
+const REFRESH = [60, 90, 120, 144];
+for (const hz of REFRESH)
+  void test(`a genuine skip at ${hz} Hz in the wave corrects the recorded loop on the skipped frame only`, async () => {
+    const { p, frame } = await openingRun(DECODED.gapless, 'immediate');
+    for (let i = 0; i < 3 * hz; i++) frame(1000 / hz);
+    assert.equal(frame(450), 'rebased');
+    assert.equal(p.context.started.length, 2);
+    assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+    frame(1000 / hz);
+    assert.equal(p.context.started.length, 2);
+    p.host.dispose();
+    await p.engine.dispose();
+  });
 
 async function lossReport(recording: number | null = DECODED.gapless) {
   const { p, s, frame } = await openingRun(recording, 'immediate');
@@ -307,22 +309,14 @@ async function missingStamp(latency = 0.032) {
   return p;
 }
 
-async function checkUnbroken(p: Page) {
-  playFor(p, 0.5);
+async function checkUnbroken(p: Page, hz = 60) {
+  playFor(p, 0.5, hz);
   assert.equal(p.context.started.length, 1);
+  assert.equal(track(p).source.stopAt, null);
   assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
   p.host.dispose();
   await p.engine.dispose();
 }
-
-for (const latency of [0.032, 0.064, 0.18])
-  void test(`a live fight keeps one loop when one missing timestamp would move its beat by ${latency}s then immediately back`, async () => {
-    const p = await missingStamp(latency);
-    playFor(p, 1 / 60);
-    assert.equal(track(p).source.stopAt, null);
-    p.context.timestamps = 'live';
-    await checkUnbroken(p);
-  });
 
 void test('one slow first tick in combat cannot replace its track twice while the host stays on time', async () => {
   const p = await page(DECODED.gapless);
@@ -337,17 +331,36 @@ void test('one slow first tick in combat cannot replace its track twice while th
   await checkUnbroken(p);
 });
 
-for (const latency of [0.032, 0.064, 0.18])
-  void test(`a persistent ${latency}s music offset in combat corrects once by the second frame and stays on beat`, async () => {
-    const p = await missingStamp(latency);
-    playFor(p, 2 / 60);
-    assert.equal(p.context.started.length, 2);
-    assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
-    playFor(p, 1);
-    assert.equal(p.context.started.length, 2);
-    p.host.dispose();
-    await p.engine.dispose();
-  });
+for (const hz of REFRESH) {
+  // A timestamp outage lasting one 60 Hz frame can span several callbacks.
+  const readings = Math.ceil(hz / 60);
+  for (const latency of [0.032, 0.064, 0.18]) {
+    void test(`at ${hz} Hz a live fight keeps one loop through two short timestamp outages with ${latency}s fallback error`, async () => {
+      const p = await missingStamp(latency);
+      for (let i = 0; i < 2; i++) {
+        p.context.timestamps = 'zero';
+        playFor(p, readings / hz, hz);
+        assert.ok(Math.abs((p.audio.music.drift ?? 0) + latency) < 0.001);
+        p.context.timestamps = 'live';
+        playFor(p, 1 / hz, hz);
+      }
+      await checkUnbroken(p, hz);
+    });
+
+    void test(`at ${hz} Hz a persistent ${latency}s music offset corrects once on callback ${readings + 1} and stays on beat`, async () => {
+      const p = await missingStamp(latency);
+      playFor(p, readings / hz, hz);
+      assert.equal(p.context.started.length, 1);
+      playFor(p, 1 / hz, hz);
+      assert.equal(p.context.started.length, 2);
+      assert.ok(Math.abs(beatOne(p, 1, DECODED.gapless) - ZERO) < 0.001);
+      playFor(p, 1, hz);
+      assert.equal(p.context.started.length, 2);
+      p.host.dispose();
+      await p.engine.dispose();
+    });
+  }
+}
 
 for (const gap of [16, 260, 530])
   void test(`a live opening whose first draw takes ${gap} ms starts only one track on the host downbeat`, async () => {

@@ -75,6 +75,7 @@ export class FuryMusic {
   /** The clock read at the frame's first tick, nearest the host's own reading. */
   private marked: number | null = null;
   private seen: number | null = null;
+  private driftSince: number | null = null;
 
   /** The music of `engine`, on a clock of its device over the page clock `page` the host's shares. */
   constructor(
@@ -168,7 +169,7 @@ export class FuryMusic {
     const slack = this.cued === null ? 0 : CLOCK_SLACK_S;
     if (Math.abs(ahead) > slack) this.clock.rebase(this.clock.now() - ahead);
     if (planned === null) this.start('music');
-    else if (this.offBeat(planned, previous)) this.start('reseek');
+    else if (this.offBeat(planned, previous, hostS)) this.start('reseek');
   }
 
   /** Fade the fight for a menu or winning blow. A surviving loop resumes on the next running frame. */
@@ -183,10 +184,20 @@ export class FuryMusic {
     this.clock.dispose();
   }
 
-  private offBeat(planned: number, previous: number) {
+  private offBeat(planned: number, previous: number, hostS: number) {
     const offset = this.clock.device(0) - planned;
-    if (Math.abs(offset) <= MUSIC_SLACK_S) return false;
-    if (Math.sign(offset) * previous > MUSIC_SLACK_S) return true;
+    if (Math.abs(offset) <= MUSIC_SLACK_S) {
+      this.driftSince = null;
+      return false;
+    }
+    // A single timestamp outage can span several phone callbacks. Confirm
+    // drift in the same direction for one tolerance window of host time.
+    if (
+      this.driftSince === null ||
+      Math.sign(offset) * previous <= MUSIC_SLACK_S
+    )
+      this.driftSince = hostS;
+    else if (hostS - this.driftSince >= MUSIC_SLACK_S) return true;
     if (Math.abs(offset) < 0.05) return false;
     const now = this.clock.now();
     if (this.cued !== null && now <= this.cued.zero) return true;
@@ -201,6 +212,7 @@ export class FuryMusic {
 
   /** Plans the cued track on the clock, if it is decoded and the device runs; `how` 'reseek' crossfades from where it was. */
   private start(how: 'music' | 'reseek'): void {
+    this.driftSince = null;
     const cued = this.cued;
     if (cued === null) return;
     const buffer = this.engine.sounds.buffer(cued.track);

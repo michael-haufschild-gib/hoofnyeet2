@@ -4,6 +4,7 @@ import { bossBout } from '../combat/late-cast';
 import { Banner } from '../../src/view/banner';
 import { Wiper } from '../../src/view/gear/wiper';
 import { Lens } from '../../src/view/shaders/lens';
+import { letteringCanvas } from '../support/lettering';
 import { shaderCanvas } from '../support/shader-canvas';
 import { fitLayout } from '../../src/view/stage';
 
@@ -159,4 +160,44 @@ void test('the glass retains all four tints in the first visible frame and wipes
     buffers.map((buffer) => buffer.destroyed),
     [true, true, true],
   );
+});
+
+void test('the Boot keeps its title and its landing clear of combo calls until the pony is back on its feet', (t) => {
+  letteringCanvas(t);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  const layout = fitLayout({ width: 320, height: 568, dpr: 2, safe });
+  const { s } = bossBout(0);
+  s.phase = 'wave';
+  const footwork = { code: 'LLRR.LLR', side: -1 } as const;
+  const move = { id: 'copter', startTick: 0, atHit: 20 } as const;
+  s.meter.special = { ...move, caught: [], footwork };
+  const call = { title: 'MEGA YEET', minor: 'streak' } as const;
+  banner.show({ title: 'BOOT OF JUSTICE', move: 'special', span: 1.36 });
+  banner.update(s, layout, 0.1);
+  assert.equal(banner.speaking, true);
+  s.step = 179;
+  banner.update(s, layout, 1.39);
+  banner.show(call);
+  banner.update(s, layout, 0.01);
+  assert.equal(banner.speaking, false);
+  delete s.meter.special;
+  s.step = 212;
+  s.meter.guard = { atHit: 20, footwork, untilTick: 300 };
+  banner.show(call);
+  banner.update(s, layout, 0.1);
+  assert.equal(banner.speaking, false);
+  banner.show({ title: 'SWITCH TRICKS!', minor: true });
+  banner.update(s, layout, 0.1);
+  assert.equal(banner.speaking, true);
+  banner.show(call);
+  banner.update(s, layout, 0.1);
+  delete s.meter.guard;
+  s.step = 300;
+  banner.update(s, layout, 0.1);
+  assert.equal(banner.speaking, false);
+  s.meter.special = { ...move, caught: [], startTick: 300 };
+  banner.show(call);
+  banner.update(s, layout, 0.1);
+  assert.equal(banner.speaking, true);
 });

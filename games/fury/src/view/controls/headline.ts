@@ -1,5 +1,6 @@
 import type { BitmapText, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import type { Enemy, FuryState } from '../../sim/types/types';
 import type { Layout } from '../stage';
 import { fitWord } from './keycap';
 import { splitCallout } from '../popups';
@@ -11,8 +12,8 @@ export interface Card {
   color?: number;
   /** Seconds on screen. */
   span?: number;
-  /** Smaller cards do not interrupt a bigger one. */
-  minor?: boolean;
+  /** Smaller cards yield to the bill. Streaks also yield to the performance after the title fades. */
+  minor?: boolean | 'streak';
   /** Announces a move that also has its own cast or choreography. */
   move?: 'special' | 'orbital' | 'auto' | 'trick' | 'rampage';
   /** Short instruction under a move that interrupts the lesson. */
@@ -69,4 +70,28 @@ export function callRetry(
   word.tint = count === 0 ? 0x91ffbb : 0xffdf63;
   word.rotation = -0.045 * drop;
   fitWord(word, x, y - drop * size * 0.05, width * 0.94, size, board.density);
+}
+
+// An interception can clear a volley without costing its owner a tooth.
+function hasRound(s: FuryState, boss: Enemy) {
+  if (boss.ammo > 0) return true;
+  for (const e of s.enemies)
+    if (e.kind === 'shot' && e.owner === boss.uid) return true;
+  return false;
+}
+
+/** Hide the opening bill while a full-height boss gag crosses its lane. */
+export function openingBeat(s: FuryState, expected: number, portrait: boolean) {
+  let actors = 0;
+  let loaded = false;
+  let crowded = !!s.meter.special;
+  for (const e of s.enemies) {
+    if (e.kind !== 'boss') continue;
+    if (e.hp < e.maxHp) return 'fight';
+    actors++;
+    loaded ||= hasRound(s, e);
+    crowded ||= e.count === 0 && e.path.type === 'arc';
+  }
+  if (actors !== expected || !loaded) return 'fight';
+  return !portrait && crowded ? 'stunt' : 'title';
 }

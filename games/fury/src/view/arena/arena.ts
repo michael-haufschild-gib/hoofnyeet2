@@ -119,6 +119,7 @@ export class Arena {
     this.realm = id;
     this.scroll = 0;
     this.speed = 0;
+    this.doom.venue = level;
     this.ground.setRealm(id, level);
     this.crowd.setRealm(id);
     this.props.setRealm(id);
@@ -151,7 +152,9 @@ export class Arena {
 
   /** Knocks a fan out of the stand a moment from now, as a body arrives. */
   knockLater(x: number, dir: number, delay: number) {
-    this.knocks.push({ at: this.clock + delay, x, dir });
+    const at = this.clock + delay;
+    this.doom.watch(at, dir);
+    this.knocks.push({ at, x, dir });
   }
 
   private deliver() {

@@ -101,7 +101,12 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   show.popups.award(ev);
   const callout = chainTitle(ev.chain);
   if (callout)
-    show.banner.show({ title: callout, color: GOLD, span: 0.9, minor: true });
+    show.banner.show({
+      title: callout,
+      color: GOLD,
+      span: 0.9,
+      minor: 'streak',
+    });
   if (ev.kind !== 'boss') return;
   const at = toUnit(show.stage.layout, x, y);
   show.ink.shock(at.x, at.y, 1.4);

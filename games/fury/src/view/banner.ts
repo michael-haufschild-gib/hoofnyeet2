@@ -8,34 +8,16 @@ import { type BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import { ringLettering } from './controls/print';
 import { isBank } from '../sim/content/roster';
-import type { Enemy, FuryState } from '../sim/types/types';
+import type { FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
-import { callRetry, wrapHeadline, type Card } from './controls/headline';
+import {
+  callRetry,
+  wrapHeadline,
+  openingBeat,
+  type Card,
+} from './controls/headline';
 import type { HitLabelRoom, Layout } from './stage';
-
-// An interception can clear a volley without costing its owner a tooth.
-function hasRound(s: FuryState, boss: Enemy) {
-  if (boss.ammo > 0) return true;
-  for (const e of s.enemies)
-    if (e.kind === 'shot' && e.owner === boss.uid) return true;
-  return false;
-}
-
-function openingBeat(s: FuryState, expected: number, portrait: boolean) {
-  let actors = 0;
-  let loaded = false;
-  let crowded = !!s.meter.special;
-  for (const e of s.enemies) {
-    if (e.kind !== 'boss') continue;
-    if (e.hp < e.maxHp) return 'fight';
-    actors++;
-    loaded ||= hasRound(s, e);
-    crowded ||= e.count === 0 && e.path.type === 'arc';
-  }
-  if (actors !== expected || !loaded) return 'fight';
-  return !portrait && crowded ? 'stunt' : 'title';
-}
 
 const LESSON_TIME = 1.2;
 
@@ -144,6 +126,8 @@ export class Banner {
   /** Brings on the next card in line, which need not wait for a minor one. */
   private advance(s: FuryState, dt: number) {
     if (this.age < this.span && !this.card?.minor) return;
+    const act = s.meter.special ?? s.meter.guard;
+    if (this.card?.minor === 'streak' && act?.footwork) this.age = this.span;
     // Let the chicken leave before the next bill. A late combo call would be stale.
     if (s.phase === 'wave' && bankedAttack(s)?.id === 'orbital') {
       this.age = this.span;

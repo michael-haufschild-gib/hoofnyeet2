@@ -177,3 +177,32 @@ void test('ten hats bend away from the orbital lens as it opens and rebound afte
   next(SPECIAL_TICKS.orbital - 140 + 85);
   assert.deepEqual([height(), pile.scale.y], [135, 1]);
 });
+
+void test('ten hats fold behind the ears for the Boot and rise smoothly through its trailing guard', (t) => {
+  const { state, pile, at, height, draw, next } = dressed(t);
+  const footwork = { code: 'LLRR.LLR', side: -1 } as const;
+  state.meter.special = {
+    id: 'copter',
+    caught: [],
+    startTick: state.step,
+    atHit: 0,
+    footwork,
+  };
+  draw();
+  assert.equal(pile.scale.y, 1);
+  next(10);
+  assert.ok(pile.scale.y > 0.7 && pile.scale.y < 0.9);
+  next(169);
+  assert.ok(height() * pile.scale.y < 28);
+  assert.ok(at(9).x < -36);
+  next(32);
+  assert.equal(state.meter.guard?.footwork?.code, 'LLRR.LLR');
+  assert.equal(pile.scale.y, 0.61);
+  next(40);
+  assert.ok(pile.scale.y > 0.61 && pile.scale.y < 1);
+  next(95);
+  assert.deepEqual(
+    [height(), pile.scale.y, pile.children.length],
+    [135, 1, 10],
+  );
+});

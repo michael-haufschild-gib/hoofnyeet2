@@ -338,7 +338,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
         sub: ev.n + ' COMBO',
         color: GOLD,
         span: 1.2,
-        minor: true,
+        minor: 'streak',
       });
     case 'heal':
       return stageMend(show);

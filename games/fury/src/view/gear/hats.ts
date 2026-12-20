@@ -1,4 +1,3 @@
-import { bankedAttack } from '../specials/bank';
 import { Container, Matrix, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import {
@@ -157,7 +156,7 @@ export class HatTower {
     this.sheen.uniforms.uTime = time;
     const reach = (this.worn.length - 1) / (MAX_HATS - 1);
     const bow = s.phase === 'clear' ? timeUnderCrown(s) : 0;
-    const tuck = underLaser(s);
+    const tuck = underCast(s);
     const load =
       this.compression(s, kick, Math.max(bow, 0.86 * tuck)) *
       (0.46 + 0.54 * reach);
@@ -191,9 +190,13 @@ export class HatTower {
   }
 }
 
-/** The blast folds the crown down behind the ears until the satellite is on its way out. @hot */
-function underLaser(s: FuryState) {
-  const special = bankedAttack(s);
+/** The crown folds behind the ears, then springs up as the last performer leaves. @hot */
+function underCast(s: FuryState) {
+  const { special, guard } = s.meter;
+  if (special?.footwork)
+    return ease.smoothstep((s.step - special.startTick) / 20);
+  if (!special && guard?.footwork)
+    return ease.smoothstep((guard.untilTick - s.step - 20) / 54);
   if (special?.id !== 'orbital') return 0;
   const dt = s.step - special.startTick;
   return (

@@ -6,7 +6,6 @@ import {
   random,
   type ViewportInfo,
 } from '../../../packages/core/src/index';
-import { ponyCue } from './audio/cues';
 import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
 import { FuryLoads, type FurySupplies } from './loads';
@@ -317,10 +316,7 @@ export class FurySession {
       show.cues.play('proc-valve');
     this.specials.update(show, s, renderTime, taps.length > 0);
     this.footwork.pose(s, renderTime);
-    for (const event of show.pony.heard) {
-      const cue = ponyCue(event.name);
-      if (cue !== null) show.cues.play(cue);
-    }
+    show.cues.pony(s, show.pony.heard);
     const beat = curtainDelta(s, this.stage.closingAge, dt);
     show.stunts.update(dt, beat, s);
     show.tape.update(s, layout, dt);

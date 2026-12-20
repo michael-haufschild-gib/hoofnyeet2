@@ -6,9 +6,65 @@ import { FakeGainNode } from '../../../../packages/testkit/src/index';
 import { FURY_CUES } from '../../src/audio/cues';
 import { FuryCues } from '../../src/audio/player';
 import { bossTrack, lapRate } from '../../src/sim/chart/music';
+import { rampage, startRampage } from '../../src/sim/combat/slay';
+import { furySim } from '../../src/sim/def';
+import { createFury } from '../../src/sim/sim';
+import { RAMPAGE_TIME } from '../../src/sim/tuning';
+import { GADGETS, PERK_IDS } from '../../src/sim/types/perk-ids';
+import { PonyMoves } from '../../src/view/pony/moves';
 import { bossBout } from '../combat/late-cast';
+import { compiledPony } from '../rigs/compiled-pony';
 import { playFury } from '../support/fury-bot';
 import { scoreDesk } from './score-fixture';
+
+void test('winning keeps the victory stomp without looping hooves on the prize, in flight or through a carried Rampage', async () => {
+  const { audio, engine } = await scoreDesk('farm');
+  const seed = 11;
+  const initial = createFury({ seed }).checkpoint;
+  for (const [stop, wait, perks] of [
+    [0, 0, []],
+    [1, 480, ['disco']],
+    [2, 120, ['disco', 'honey']],
+    [55, 0, [...PERK_IDS, ...GADGETS, ...GADGETS]],
+  ] as const) {
+    const s = createFury({
+      seed,
+      resume: { ...initial, stop, perks: [...perks], rage: stop ? 0.36 : 0 },
+    });
+    playFury(s, (now) => now.phase === 'clear');
+    assert.deepEqual([s.phase, s.time], ['clear', s.since]);
+    const heard: string[] = [];
+    const cues = new FuryCues({ play: (cue) => heard.push(cue) }, audio);
+    const moves = new PonyMoves(compiledPony());
+    const markers = new Set<string>();
+    let browsing = 0;
+    const end = s.step + 1800 + wait;
+    while (s.step < end) {
+      cues.at(s.step, s);
+      moves.update(s, null);
+      for (const event of moves.events) markers.add(s.phase + ':' + event.name);
+      cues.pony(s, moves.events);
+      if (s.phase === 'wave' && !rampage(s)) break;
+      const pick = s.phase === 'pick' && browsing++ === wait;
+      furySim.step(s, pick ? [{ pick: 0 }] : [], []);
+    }
+    assert.equal(s.phase, 'wave');
+    assert.equal(browsing, stop === 55 ? 0 : wait + 1);
+    assert.equal(markers.has('travel:footfall'), true);
+    assert.equal(markers.has('pick:snort'), wait > 0);
+    assert.equal(markers.has('wave:snort'), stop === 2);
+    assert.deepEqual(heard, ['pony-stomp']);
+    startRampage(s, RAMPAGE_TIME);
+    for (let tick = 0; tick < 60; tick++) {
+      furySim.step(s, [], []);
+      cues.at(s.step, s);
+      moves.update(s, null);
+      cues.pony(s, moves.events);
+    }
+    assert.deepEqual(heard, ['pony-stomp', 'pony-paw', 'pony-snort']);
+  }
+  await engine.dispose();
+});
 
 async function ceremony(stop: number) {
   const { s } = bossBout(stop, 11, 3333);

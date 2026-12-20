@@ -1,12 +1,17 @@
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { CuePlayer } from '../../../../packages/host/src/index';
+import type { RigEvent } from '../../../../packages/rig/src/index';
+import { PONY_LOOPING } from '../rigs/pony-moves';
+import { rampage } from '../sim/combat/slay';
 import { KNOCKOUT_TIME } from '../sim/tuning';
-import type { FuryState } from '../sim/types/types';
+import type { FuryState, Phase } from '../sim/types/types';
 import type { FuryAudio } from './audio';
-import { FURY_CUES, type FuryCue } from './cues';
+import { FURY_CUES, type FuryCue, ponyCue } from './cues';
 
 /** Distinct keys a view's draw (Show.roll) gives one cue. */
 const DRAWS = 1024;
+const CROSSING = new Set<Phase>(['clear', 'pick', 'travel', 'intro']);
+const STANCES: ReadonlySet<string> = PONY_LOOPING;
 
 // A finishing blow purges every escort too. Give the held frame one
 // impact, then the breakup, bell and prize, even when two bosses go.
@@ -45,6 +50,7 @@ export class FuryCues {
   private tick = 0;
   private plays = 0;
   private closeUp = false;
+  private carrying = false;
 
   /** Cues played through the host's `player`, buzzing through `audio`. */
   constructor(player: CuePlayer, audio: FuryAudio) {
@@ -60,6 +66,18 @@ export class FuryCues {
     const closing = s.phase === 'clear' && s.time - s.since < KNOCKOUT_TIME;
     if (closing && !this.closeUp) this.audio.music.hold();
     this.closeUp = closing;
+  }
+
+  /** Keep the victory stomp. The tray freezes Rampage while the hidden rig still loops. */
+  pony(s: FuryState, events: readonly RigEvent[]): void {
+    const quiet = CROSSING.has(s.phase) || this.carrying;
+    // The last marker can arrive on the frame that ends the carried Rampage.
+    this.carrying = quiet && rampage(s);
+    for (const event of events) {
+      if (quiet && STANCES.has(event.clip)) continue;
+      const cue = ponyCue(event.name);
+      if (cue !== null) this.play(cue);
+    }
   }
 
   /**

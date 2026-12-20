@@ -233,7 +233,7 @@ void test('the first fatality, all specials and ringside heckles use letters alr
     name + '!',
     cry,
   ]);
-  for (let stop = 0; stop < 120; stop++) lines.push(...ringsideAt(stop));
+  for (let stop = 0; stop < 132; stop++) lines.push(...ringsideAt(stop));
   for (const line of lines) {
     key.text = line;
     assert.ok(key.width > 0);

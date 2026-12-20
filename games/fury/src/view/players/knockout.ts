@@ -6,7 +6,7 @@ import type { FuryEvent, FuryState } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
 import { pressLane, PRESS_Y } from '../headliners/press';
 import { pressTicket } from '../headliners/epitaph';
-import { curtainCall, crushPair } from '../headliners/exit';
+import { curtainCall, crushPair, cueRupture } from '../headliners/exit';
 import { sendItBack } from '../headliners/counter';
 import { returnSupper } from '../banquet/serving';
 import type { OrganAct } from '../offal/burst';
@@ -114,22 +114,6 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   if (isSolarBoss(ev.actor)) supernova(show, x, y);
 }
 
-const BREAKUP: Partial<Record<Knockout['actor'], FuryCue>> = {
-  jaws: 'jaw-pop',
-  frostbite: 'ice-pop',
-  widow: 'grill-pop',
-};
-
-function cueRupture(show: Show, ev: Knockout) {
-  const pop = ev.duel || ev.cause === 'super' ? undefined : BREAKUP[ev.actor];
-  show.cues.play(ev.actor === 'baler' ? 'unminced' : 'boss-wind');
-  show.extras.after(KNOCKOUT_CUES.breakup, () => {
-    show.stage.shake(0.73);
-    show.cues.play('boss-slam');
-    show.cues.play(pop ?? 'boss-pop');
-  });
-}
-
 /** The winning blow gets a clear frame before the prize money and the front row react. */
 function finishBout(
   show: Show,
@@ -152,10 +136,9 @@ function finishBout(
   let tillX = x;
   let tillY = y;
   if (first) {
-    cueRupture(show, ev);
-    show.extras.after(KNOCKOUT_CUES.coin, () =>
-      lootFountain(show, tillX, tillY),
-    );
+    cueRupture(show, ev, s);
+    const drop = () => lootFountain(show, tillX, tillY);
+    show.extras.after(KNOCKOUT_CUES.coin, drop);
   }
   const delayed = ev.cause === 'return' ? impact : undefined;
   if (!delayed) impact();

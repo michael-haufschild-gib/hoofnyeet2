@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gibletsAt, ringsideAt } from '../src/content/ringside';
+import { gibletsAt, overtimeStory, ringsideAt } from '../src/content/ringside';
 import { lastWords, vigil } from '../src/content/quips';
 import { mutatorDef } from '../src/sim/gear/mutators';
 
@@ -13,20 +13,38 @@ void test('physical organ rain starts on level four with the next downpour on le
 
 void test('each campaign stop has three different short lines with its own punchline', () => {
   const endings = new Set<string>();
-  for (let stop = 0; stop < 36; stop += 1) {
+  for (let stop = 0; stop < 132; stop += 1) {
     const lines = ringsideAt(stop);
     assert.equal(new Set(lines).size, 3);
     for (const line of lines) assert.ok(line.length <= 22, line);
     endings.add(lines[2]);
   }
-  assert.equal(endings.size, 36);
+  assert.equal(endings.size, 132);
 });
 
 void test('the mob remembers who laid the Sun from the funeral until the first overtime shift', () => {
   assert.equal(ringsideAt(12)[0], 'OPEN CASKET.');
   assert.equal(ringsideAt(24)[0], 'IT WAS BRENDA.');
   assert.equal(ringsideAt(36)[1], 'SAME OLD ARSE.');
-  assert.deepEqual(ringsideAt(40), ringsideAt(36));
+  assert.equal(ringsideAt(40)[2], 'YOU LEFT THE LID OFF.');
+});
+
+void test('the Postmaster delivers the Sun on level 100 and the auction loops into a new funeral on level 133', () => {
+  assert.equal(overtimeStory(35), undefined);
+  const chapter = Array.from({ length: 8 }, (_, n) =>
+    overtimeStory(36 + n * 12),
+  );
+  assert.equal(new Set(chapter.map((arc) => arc?.opening)).size, 8);
+  assert.equal(new Set(chapter.map((arc) => arc?.notice)).size, 8);
+  assert.equal(overtimeStory(98)?.notice, 'THE SUN HAS HIRED A NOTARY');
+  assert.deepEqual(ringsideAt(99), [
+    'SPECIAL DELIVERY.',
+    'SIGN RIGHT HERE.',
+    'WITH YOUR ARSE.',
+  ]);
+  assert.equal(ringsideAt(100)[0], 'YOU OWN THE SUN.');
+  assert.equal(ringsideAt(131)[2], 'AT FUCKING DAWN.');
+  assert.deepEqual(ringsideAt(132), ringsideAt(36));
 });
 
 void test('the old dark modifier warns of camouflaged attackers on the field', () => {

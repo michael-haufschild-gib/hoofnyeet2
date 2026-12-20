@@ -46,21 +46,182 @@ const HATCH: readonly Heckles[] = [
   ['ONE LAST EGG.', 'YOUR FARM.', 'YOUR ARSE.'],
 ];
 
-const SHIFT: readonly Heckles[] = [
-  ['NEW SUN.', 'SAME OLD ARSE.', 'YOU’RE LATE.'],
-  ['CLOCK IN.', 'BEND OVER.', 'GOOD MORNING.'],
-  ['LIGHT OF MY LIFE.', 'FACING AWAY.', 'STOP WINKING.'],
-  ['NIGHT SHIFT.', 'SIT DOWN.', 'JOB DONE.'],
+const WAKE_UP: readonly Heckles[] = [
+  ['NEW SUN.', 'SAME OLD ARSE.', 'WHY’S MY COFFIN OPEN?'],
+  ['HERE LIES BUTTERCUP.', 'SHE LOOKS SO REAL.', 'SHE BIT THE PRIEST.'],
+  ['FUNERAL BUFFET.', 'ANY DIETARY NEEDS?', 'I’M STILL ALIVE.'],
+  ['TOE TAG SAYS DEAD.', 'I CAN FEEL A PULSE.', 'THAT’S YOUR WATCH.'],
+  ['ASHES TO ASHES.', 'PULSE TO BLEND.', 'YOU LEFT THE LID OFF.'],
+  ['BATH FOR THE BODY.', 'TOASTER FOR THE BATH.', 'SHE’S A BIT DAMP.'],
+  ['BURIAL AT SEA.', 'HALF PRICE TODAY.', 'BRING YOUR OWN HALF.'],
+  ['TABLE FOR ONE.', 'PLUS THE DECEASED.', 'THAT’S THE STARTER.'],
+  ['HIS LAST REQUEST?', 'SCATTER HIS ASHES.', 'NOT UPWIND, DICKHEAD.'],
+  ['DOVE RELEASE.', 'BEAUTIFUL.', 'THAT ONE’S A PIGEON.'],
+  ['THE WORM’S INSIDE.', 'HAS HE GOT A WILL?', 'HE’S GOT A LEASE.'],
+  ['CAUSE OF DEATH?', 'SUNSTROKE.', 'SHE DID THE STROKING.'],
+];
+
+const EVICTION: readonly Heckles[] = [
+  ['FOUR DEAD SUNS.', 'ONE FORWARDED BILL.', 'ARSE IN ARREARS.'],
+  ['CARBON FOOTPRINT?', 'WE TOOK A CAST.', 'IT’S ON HIS FACE.'],
+  ['WIN A FREE FARM.', 'IT’S THE OLD FARM.', 'WITH A NEW PADLOCK.'],
+  ['FINAL NOTICE.', 'YOU SAID THAT BEFORE.', 'THIS ONE’S LAMINATED.'],
+  ['LIGHT’S STILL ON.', 'MUST BE HOME.', 'OR ON FUCKING FIRE.'],
+  ['EVIL SPIRIT?', 'NO. SITTING TENANT.', 'GOT A COURT ORDER?'],
+  ['HE PARTED THE SEA.', 'HE CAN’T PART WITH', 'THE SECURITY DEPOSIT.'],
+  ['HEN’S TEETH.', 'HAND CUT.', 'SHE WAS STILL IN BED.'],
+  ['GRAN COSIGNED.', 'WITH HER THUMB.', 'IT’S IN THE DRAWER.'],
+  ['IT’S A GIRL!', 'WEIGHING IN AT', 'SIX POUNDS OF DEBT.'],
+  ['THEY WANT THE DEED.', 'I HID IT SOMEWHERE.', 'PUT A GLOVE ON.'],
+  ['LAST BOX PACKED.', 'WHAT’S IN IT?', 'NOT A FUCKING CHANCE.'],
+];
+
+const BAIL: readonly Heckles[] = [
+  ['WE NEED BAIL.', 'TWO KIDNEYS EACH.', 'WHERE’S THE CART?'],
+  ['GOLD FILLINGS.', 'TAKE ’EM OUT.', 'WAIT TILL I SIT DOWN.'],
+  ['ONE HEART LEFT.', 'STILL BEATING.', 'KEEP THE CHANGE.'],
+  ['FROZEN ACCOUNT.', 'HOW FROZEN?', 'MY TONGUE’S STUCK.'],
+  ['SPLEEN DAIQUIRI.', 'SHAKEN?', 'SCARED SHITLESS.'],
+  ['A TOAST TO OUR HOST.', 'VERY RARE.', 'TOO LATE. HE’S DONE.'],
+  ['THAT’S ME WOODEN LEG.', 'THAT’S ME REAL LEG.', 'THAT’S NOT A LEG.'],
+  ['CHEF’S SPECIAL.', 'IS THAT MY LIVER?', 'YOU WANT IT BACK?'],
+  ['DOUBLE LUNG FOR SALE.', 'LIGHT SMOKER.', 'STILL SMOKING.'],
+  ['DONATE YOUR VOICE.', 'HOW DO I SAY NO?', 'EXACTLY.'],
+  ['WE CAME UP SHORT.', 'ONE ORGAN.', 'NOBODY LOOK AT ME.'],
+  ['BAIL PAID IN FULL.', 'WHERE’S THE CHANGE?', 'IT JUST WINKED.'],
+];
+
+const TRIAL: readonly Heckles[] = [
+  ['ALL RISE.', 'HE CAN’T.', 'THAT’S WHY WE’RE HERE.'],
+  ['EXHIBIT A.', 'ONE BOILED OCEAN.', 'OBJECTION. POACHED.'],
+  ['CALL THE WITNESSES.', 'THE NAMES ARE HERE.', 'BLACK. BLACK. BLACK.'],
+  ['DID SHE KICK YOU?', 'HARD TO SAY.', 'HE’S GOT NO JAW.'],
+  ['POINT TO THE ARSE.', 'WHICH ONE?', 'ORDER IN THE COURT.'],
+  ['CALL THE DECEASED.', 'THAT’S A LONG LIST.', 'GET A BIGGER ROOM.'],
+  ['HAND ON THE BIBLE.', 'WHOSE HAND?', 'IT CAME WITH THE COD.'],
+  ['IS THAT BLOOD?', 'TOMATO SAUCE.', 'WHY’S IT CLOTTING?'],
+  ['GRAN SAW EVERYTHING.', 'GLASSES ON?', 'NO. TEETH IN.'],
+  ['THE JURY’S OUT.', 'LITERALLY.', 'CHECK THE CAR PARK.'],
+  ['THE VERDICT IS IN.', 'DO I HAVE TO READ IT?', 'YOU HAVE TO PASS IT.'],
+  ['CASE DISMISSED.', 'ON WHAT GROUNDS?', 'THEY’RE ALL OVER IT.'],
+];
+
+const STRIKE: readonly Heckles[] = [
+  ['NO MORE DYING FREE.', 'WHAT DO WE WANT?', 'TIME AND A HALF.'],
+  ['DENTAL COVER NOW.', 'HOW MANY TEETH LEFT?', 'BETWEEN US?'],
+  ['HE CROSSED THE LINE.', 'ON A FERRIS WHEEL.', 'HE’S COMING BACK.'],
+  ['COLD STORAGE STAFF.', 'ON A GO SLOW.', 'STILL DEFROSTING.'],
+  ['WE NEED A SPOKESMAN.', 'ANYBODY STILL GOT', 'A WORKING FACE?'],
+  ['NIGHT SHIFT’S OUT.', 'WHO’S COVERING?', 'THE FUCKING MOON.'],
+  ['PIRATES ON STRIKE.', 'NO HANDS ON DECK.', 'ONE IN THE RIGGING.'],
+  ['NO SERVICE.', 'SIT DOWN PROTEST.', 'ON MY GOOD FORK?'],
+  ['PENSION PLAN.', 'LIVE TO SIXTY.', 'GOOD FUCKING LUCK.'],
+  ['SILENT PROTEST.', 'EVEN THE DOVE?', 'SHE’S MIMING IT.'],
+  ['THEY DUG IN.', 'SIX FEET.', 'THAT’S COMMITMENT.'],
+  ['SUN’S ON DOUBLE PAY.', 'HE DOES TWO SHIFTS?', 'HE DIES TWICE.'],
+];
+
+const DEED: readonly Heckles[] = [
+  ['FOUND THE LEASE.', 'AT THE BOTTOM OF', 'THE ROOSTER.'],
+  ['SIGNED IN BLOOD.', 'WITNESSED BY WHOM?', 'THE ICE CAPS.'],
+  ['GRAB THAT ENVELOPE.', 'YOU WON THE DEED!', 'POSTAGE NOT INCLUDED.'],
+  ['SPECIAL DELIVERY.', 'SIGN RIGHT HERE.', 'WITH YOUR ARSE.'],
+  ['YOU OWN THE SUN.', 'FIRST DAY AS GOD.', 'WHERE’S THE SWITCH?'],
+  ['TENANT DOWNSTAIRS.', 'WANTS THE HEAT OFF.', 'IT’S HELL, GARY.'],
+  ['HOT WATER’S BACK.', 'EVEN IN THE TOILET?', 'YES. RUN.'],
+  ['ONE FRIED EGG.', 'HOW WOULD YOU LIKE IT?', 'FROM ORBIT.'],
+  ['GRAN WANTS A TAN.', 'TEN MINUTES.', 'THAT WAS TEN SECONDS.'],
+  ['WHO NAMED THE BABY?', 'THE NEW LANDLORD.', 'IT’S CALLED RENT.'],
+  ['NEW SEWERS LAID.', 'WHEN CAN I GO?', 'YOU JUST DID.'],
+  ['BRENDA’S LAID A SUN.', 'DO WE KEEP IT?', 'WE CHARGE IT RENT.'],
+];
+
+const INSPECTION: readonly Heckles[] = [
+  ['SURPRISE INSPECTION.', 'WHAT’S IN THE CART?', 'LAST INSPECTOR.'],
+  ['OPEN WIDE.', 'SAY AAH.', 'WRONG END AGAIN.'],
+  ['RIDE SAFETY TEST.', 'DUMMY IN PLACE.', 'HE’S WAVING.'],
+  ['FIRE EXIT BLOCKED.', 'BY WHAT?', 'FIRE.'],
+  ['HEALTH AND SAFETY.', 'BOTH GONE.', 'JUST ME NOW.'],
+  ['ELECTRICAL TEST.', 'YOU GET IN.', 'I DID IT LAST TIME.'],
+  ['PLUMBING’S SHOT.', 'AGAIN?', 'HE’S A PIRATE.'],
+  ['HOW FRESH IS THIS?', 'HE WAS OUR WAITER.', 'ASK HIM.'],
+  ['SMOKE DETECTOR.', 'WHERE IS IT?', 'THAT’S THE SMOKE.'],
+  ['NO PETS ALLOWED.', 'THAT’S MY LAWYER.', 'HE’S SHITTING EGGS.'],
+  ['MIND THE STEP.', 'WHICH ONE?', 'THE VERY LAST ONE.'],
+  ['WE NEED A RECOUNT.', 'WHERE’S THE TILL?', 'GOD’S HAD IT AWAY.'],
+];
+
+const LIQUIDATION: readonly Heckles[] = [
+  ['FARM FOR SALE.', 'ONE CAREFUL OWNER.', 'AND A HORSE.'],
+  ['SEA VIEW.', 'FROM THE BEDROOM?', 'IN THE BEDROOM.'],
+  ['HOUSE INCLUDES CLAW.', 'DOES IT WORK?', 'ONE IN FIFTY.'],
+  ['POSTMAN INCLUDED.', 'CAN HE WALK?', 'THAT’S NEGOTIABLE.'],
+  ['SOLAR POWER.', 'IS IT RELIABLE?', 'NOT SINCE SHE CAME.'],
+  ['HAUNTED BARN.', 'HOW MANY GHOSTS?', 'WE ROTATE THEM.'],
+  ['ORIGINAL FEATURES.', 'LIKE WHAT?', 'THE SMELL.'],
+  ['FITTED KITCHEN.', 'EVERYTHING FITS.', 'IF YOU DICE IT.'],
+  ['GRANNY FLAT.', 'SHE WASN’T BEFORE.', 'HORSE GOT TO HER.'],
+  ['VEGETABLE PATCH.', 'SOME CARROTS.', 'THREE REFEREES.'],
+  ['GOING ONCE.', 'GOING TWICE.', 'FLUSH IT AGAIN.'],
+  ['SOLD TO THE SUN.', 'NEW TENANT MOVES IN', 'AT FUCKING DAWN.'],
 ];
 
 const CARDS = [DEBT, WAKE, HATCH];
+const TOURS = [
+  {
+    opening: 'YOUR OWN BLOODY FUNERAL',
+    notice: 'THE SUN SENT ITS CONDOLENCES',
+    crowd: WAKE_UP,
+  },
+  {
+    opening: 'THEY’RE EVICTING YOUR ARSE',
+    notice: 'THE SUN WANTS THE BACK RENT',
+    crowd: EVICTION,
+  },
+  {
+    opening: 'THE ORGAN BANK IS OPEN',
+    notice: 'THE SUN’S AFTER YOUR KIDNEYS',
+    crowd: BAIL,
+  },
+  {
+    opening: 'THE DEAD ARE SUING YOU',
+    notice: 'THE SUN HAS TAKEN THE STAND',
+    crowd: TRIAL,
+  },
+  {
+    opening: 'THE DEAD HAVE WALKED OUT',
+    notice: 'THE SUN BROUGHT IN SCABS',
+    crowd: STRIKE,
+  },
+  {
+    opening: 'IT’S IN THE BLOODY POST',
+    notice: 'THE SUN HAS HIRED A NOTARY',
+    crowd: DEED,
+  },
+  {
+    opening: 'SURPRISE FARM INSPECTION',
+    notice: 'THE SUN’S REPORTED YOU',
+    crowd: INSPECTION,
+  },
+  {
+    opening: 'THEY’RE SELLING THE FARM',
+    notice: 'THE SUN HAS PLACED A BID',
+    crowd: LIQUIDATION,
+  },
+];
 
-/** A fresh exchange on every stop of the campaign, then the bum shift rotates. */
+/** Each lap starts with the fallout of the last knockout. The next Sun
+ * gets involved when it first appears in the sky. */
+export function overtimeStory(stop: number) {
+  const shift = Math.floor(stop / DEBT.length) - CARDS.length;
+  return shift < 0 ? undefined : TOURS[shift % TOURS.length];
+}
+
+/** Three short heckles per fight. The auction at the end leads back to another funeral. */
 export function ringsideAt(stop: number): Heckles {
-  const lap = Math.floor(stop / 12);
-  const index = stop % 12;
-  const trip = CARDS[lap];
-  const lines = trip?.[index] ?? SHIFT[stop % SHIFT.length];
+  const trip =
+    CARDS[Math.floor(stop / DEBT.length)] ?? overtimeStory(stop)?.crowd;
+  const lines = trip?.[stop % DEBT.length];
   if (!lines) throw new Error('No ringside seats for stop ' + stop);
   return lines;
 }

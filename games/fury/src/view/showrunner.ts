@@ -6,10 +6,11 @@ import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
 import { bossAt, overtime, pityCap, plusOneAt } from '../sim/content/realms';
 import { KNOCKOUT_TIME, STEP } from '../sim/tuning';
+import { deedNight } from './headliners/deed';
 import { epitaph, pressTicket } from './headliners/epitaph';
 import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
-import { gibletsAt } from '../content/ringside';
+import { gibletsAt, overtimeStory } from '../content/ringside';
 import { coinAmount } from '../sim/combat/slay';
 import { oppositionLeft } from '../sim/combat/charge';
 import type { FuryEvent, FuryState } from '../sim/types/types';
@@ -30,14 +31,21 @@ type Of<T extends FuryEvent['type']> = Extract<FuryEvent, { type: T }>;
 const GOLD = 0xffe066;
 const RED = 0xff5a4a;
 
+function nextOfKin(stop: number) {
+  return stop === SUN_LAP
+    ? 'WHO ORDERED TWELVE FUCKING WREATHS?'
+    : 'THAT ONE WAS STILL WARM';
+}
+
 /** The sun's part in the level: it notices, and later it is missed. */
 function announceSun(show: Show, stop: number) {
   const again = stop >= SUN_LAP;
+  const story = overtimeStory(stop);
   if (stop % SUN_LAP === SUN_NOTICES)
     show.banner.queue({
-      title: again
-        ? 'ITS BIG BROTHER HAS NOTICED YOU'
-        : 'THE SUN HAS NOTICED YOU',
+      title:
+        story?.notice ??
+        (again ? 'ITS BIG BROTHER HAS NOTICED YOU' : 'THE SUN HAS NOTICED YOU'),
       sub: 'IT GETS CLOSER EVERY LEVEL',
       color: again ? 0x9fd8ff : 0xffb020,
       span: 1.7,
@@ -45,10 +53,7 @@ function announceSun(show: Show, stop: number) {
   if (again && stop % SUN_LAP === 0)
     show.banner.queue({
       title: 'YOU KILLED THE SUN',
-      sub:
-        stop === SUN_LAP
-          ? 'WHO ORDERED TWELVE FUCKING WREATHS?'
-          : 'THAT ONE WAS STILL WARM',
+      sub: story?.opening ?? nextOfKin(stop),
       color: 0x9fd8ff,
       span: 1.8,
     });
@@ -206,6 +211,7 @@ function onRampage(show: Show, ev: Of<'rampage'>) {
 }
 
 function verdict(show: Show, s: FuryState) {
+  if (deedNight(s)) return 'YOU OWN THE SUN';
   if (show.stolen) return 'APPEAL DENIED';
   if (pressTicket(s)) return 'NOW KISS, YOU BASTARDS.';
   if (billedLead(s) === CLIMATE) return 'EMISSIONS CUT IN HALF';

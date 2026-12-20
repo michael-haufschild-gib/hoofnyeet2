@@ -6,6 +6,7 @@ import { STEP } from '../sim/tuning';
 import { KNOCKOUT_CUES } from '../content/finish';
 import { type BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
+import type { FarmDeed } from './headliners/deed';
 import { ringLettering } from './controls/print';
 import type { FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
@@ -34,6 +35,7 @@ export class Banner {
   readonly view = new Container();
   private readonly normal: BitmapText;
   private strike: Sprite | null = null;
+  deed: FarmDeed | undefined;
   private ready: BitmapText | null = null;
   private count: BitmapText | null = null;
   private title: BitmapText;
@@ -173,6 +175,7 @@ export class Banner {
     return (
       !!this.count?.visible ||
       !!this.strike?.visible ||
+      !!this.deed?.visible ||
       this.title.visible ||
       this.hint.view.visible
     );
@@ -212,7 +215,7 @@ export class Banner {
     mark.texture = ink;
     mark.label = opening ? 'challenge' : 'yeeted';
     mark.anchor.set(0.5);
-    mark.visible = true;
+    mark.visible = !this.deed?.visible;
     const width = sky.right - sky.left;
     const room = sky.bottom - sky.top;
     const sub = opening ? 0 : Math.min(42 * layout.ui, room * 0.29);
@@ -309,6 +312,8 @@ export class Banner {
   update(s: FuryState, layout: Layout, dt: number, stunt = false) {
     if (this.countIn(s, layout)) return;
     const live = this.cue(s, layout.portrait, dt, stunt);
+    const ink = this.stampInk(live);
+    this.deed = this.deed?.pose(s, layout, this.age, ink);
     if (this.strike) this.strike.visible = false;
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
@@ -318,7 +323,6 @@ export class Banner {
       return this.broadcast(layout, s, this.card);
     const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing, this.wing);
-    const ink = this.stampInk(live);
     if (ink) {
       this.title.visible = false;
       this.sub.visible = false;

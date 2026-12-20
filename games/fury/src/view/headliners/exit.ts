@@ -1,7 +1,9 @@
 import { KNOCKOUT_CUES } from '../../content/finish';
 import { ease } from '../../../../../packages/core/src/index';
 import { actorDef } from '../../sim/content/roster';
-import type { FuryEvent } from '../../sim/types/types';
+import type { FuryCue } from '../../audio/cues';
+import { FarmDeed } from './deed';
+import type { FuryEvent, FuryState } from '../../sim/types/types';
 import type { Show } from '../show';
 import { regurgitate } from '../openers/reverse/serving';
 import { Pedicure } from '../openers/reverse/skate';
@@ -13,6 +15,25 @@ import { COUNTER_FLIGHT } from './counter';
 
 import { PRESS_Y } from './press';
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
+const BREAKUP: Partial<Record<Knockout['actor'], FuryCue>> = {
+  jaws: 'jaw-pop',
+  frostbite: 'ice-pop',
+  widow: 'grill-pop',
+};
+
+/** Time the shattering sound, deed and camera kick to the first winning blow. */
+export function cueRupture(show: Show, ev: Knockout, s: FuryState) {
+  const deed = FarmDeed.issue(show.art, show.stage.world, s, ev);
+  if (deed) show.banner.deed = show.banner.view.addChildAt(deed, 0);
+  const pop = ev.duel || ev.cause === 'super' ? undefined : BREAKUP[ev.actor];
+  show.cues.play(ev.actor === 'baler' ? 'unminced' : 'boss-wind');
+  show.extras.after(KNOCKOUT_CUES.breakup, () => {
+    show.stage.shake(0.73);
+    show.cues.play('boss-slam');
+    show.cues.play(pop ?? 'boss-pop');
+  });
+}
+
 function parting(ev: Knockout) {
   return ev.actor === 'turkey' && ev.cause === 'return'
     ? 0.41 - COUNTER_FLIGHT
@@ -52,7 +73,8 @@ function breakHeadliner(show: Show, actor: Headliner, ev: Knockout) {
     };
     const exit = index === nearest ? 'lens' : 'fling';
     const side = fragmentSide(ev, part.x);
-    show.gore.corpse(remains, exit, side, 0.54 + (index % 4) * 0.19);
+    if (!show.banner?.deed?.carry(remains))
+      show.gore.corpse(remains, exit, side, 0.54 + (index % 4) * 0.19);
     index++;
   }
 }

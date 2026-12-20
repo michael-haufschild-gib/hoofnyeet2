@@ -131,10 +131,10 @@ function payBack(s: FuryState, e: Enemy) {
   if (s.mods.flush) flushQueue(s);
 }
 
-// The heaviest stacks can cash in the weight behind a dented helmet.
-// A clean approach, boss, unmarked hat or single body still costs one.
+// The load is visible before the first tap. A failed parry can delay
+// the blow but must never cost more than taking the same charge head-on.
 function crushes(s: FuryState, e: Enemy) {
-  if (s.stop < 84 || !e.dent) return false;
+  if (s.stop < 84 || !e.hard) return false;
   return (e.riders ?? 0) >= (s.stop < 96 ? 6 : 5);
 }
 

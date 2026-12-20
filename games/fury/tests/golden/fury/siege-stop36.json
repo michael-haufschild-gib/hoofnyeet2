@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 79,
+    "rules": 80,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 79,
-      "from": 78,
-      "reason": "Pay extra post-show cover for a wider repertoire in overtime. Keep the one-second guard and all attacks for repeats and remember only performances that land or save a hit.",
+      "rules": 80,
+      "from": 79,
+      "reason": "Let a loaded helmet do the same damage whether Buttercup parries it or lets it through. Keep the two-hit minimum, late thresholds and earned POWER protection.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 78,
+        "baselineRules": 79,
         "rows": 72,
         "outside": []
       }

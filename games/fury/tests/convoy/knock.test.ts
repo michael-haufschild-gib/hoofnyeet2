@@ -318,7 +318,7 @@ void test('a clean opening, a buffered triple and a rampage all clear a reinforc
   assert.equal(angry.s.tally.hurts, 0);
 });
 
-void test('only a dented heavy load crushes a full late pony and even six riders cannot kill an unwounded pony in one hit', () => {
+void test('only heavy helmeted loads crush a full late pony and even six riders cannot kill an unwounded pony in one hit', () => {
   for (const [level, riders, hearts, max, remaining] of [
     [84, 6, 3, 3, 2],
     [85, 5, 3, 3, 2],
@@ -342,5 +342,26 @@ void test('only a dented heavy load crushes a full late pony and even six riders
     assert.equal(s.tally.hurts, 1);
   }
   const plain = tower(101, 6);
+  plain.tin.hard = false;
   assert.equal(plain.play(62, false).find((e) => e.type === 'hurt')?.hearts, 2);
+});
+
+void test('a five-decker hits just as hard at level 110 when neither hoof tries to fight back', () => {
+  for (const side of [-1, 1] as const) {
+    for (const tries of [0, 5]) {
+      const idle = tower(110, 5, tries, 0, side);
+      const deflected = tower(110, 5, tries, 0, side);
+      deflected.play(1);
+      assert.equal(
+        deflected.play(28).find((e) => e.type === 'clang')?.uid,
+        deflected.tin.uid,
+      );
+      const first = idle.play(62, false).find((e) => e.type === 'hurt');
+      assert.equal(first?.hearts, 1);
+      while (!deflected.s.tally.hurts && deflected.s.step < 120)
+        playButtons(deflected.s);
+      assert.equal(deflected.s.tally.hurts, 1);
+      assert.equal(deflected.s.pony.hearts, first.hearts);
+    }
+  }
 });

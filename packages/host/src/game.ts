@@ -167,7 +167,11 @@ export interface GameDef<
   readonly input: ActionMap<G['action']>;
   readonly cues: CueTable<G['state'], G['event']>;
   readonly save: SaveSchema<G['save']>;
-  /** Immediate banking rechecks other tabs before settlement and skips the write delay. */
+  /**
+   * 'session' starts fresh, keeps Run.save through Again and leaves storage
+   * and the boot record untouched. Immediate banking rechecks other tabs
+   * before settlement and skips the write delay.
+   */
   readonly banking?: BankPolicy<G['save']>;
   /** 'audio': sim time is what the player hears; 'performance': the page clock. */
   readonly clock: 'audio' | 'performance';
@@ -187,9 +191,8 @@ export interface GameDef<
   /** The action an on-screen command becomes, or null to ignore it. */
   command(c: G['command'], s: DeepReadonly<G['state']>): G['action'] | null;
   /**
-   * Banks the run into the save; pure, the host writes it. A run may be
-   * banked more than once ('hidden', then its level's end): bank what has
-   * not been banked yet.
+   * Pure update to the save. A run may be banked more than once ('hidden',
+   * then its level's end). Bank only what has not been banked yet.
    */
   settle(
     save: G['save'],

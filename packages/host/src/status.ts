@@ -48,7 +48,10 @@ export interface Run<G extends GameTypes> {
   readonly status: Signal<RunStatus>;
   /** The UI snapshot (GameDef.ui), once a frame; null until the sim exists. */
   readonly ui: Signal<G['ui'] | null>;
-  /** The save, as banked by GameDef.settle and stored (a replay's is never stored), or adopted from another tab. */
+  /**
+   * The save after GameDef.settle or another tab's edit. Sessions start
+   * fresh and ignore other tabs. Sessions and replays bank only in memory.
+   */
   readonly save: Signal<G['save']>;
   /** The screen GameDef.flow is on. */
   readonly screen: Signal<G['screen']>;
@@ -71,7 +74,7 @@ export interface Run<G extends GameTypes> {
   restart(o: G['options']): void;
   /** The current level as an InputLog; throws before the first level. */
   log(): InputLog<G['action'], G['options']>;
-  /** Banks the run ('quit'), stores the save, frees the run's scope; the status reads 'disposed'. */
+  /** Banks a live attempt ('quit'), frees the run's scope and leaves status 'disposed'. */
   dispose(): void;
 }
 

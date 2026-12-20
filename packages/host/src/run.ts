@@ -11,7 +11,7 @@ import {
   type SignalSource,
   stateHash,
 } from '@kiln/core';
-import { openStore, type Platform, type SaveStore } from '@kiln/platform';
+import type { Platform } from '@kiln/platform';
 import type { RenderEvent } from '@kiln/render';
 import { type BootLog, recordFor } from './boot.ts';
 import { type RunClock, runClock } from './clock.ts';
@@ -36,7 +36,7 @@ import {
   type PlatformEvent,
   statusOf,
 } from './reducer.ts';
-import { settleSave } from './settlement.ts';
+import { openRunBank } from './settlement.ts';
 import { Scene } from './scene.ts';
 import { type Run, type RunStatus, sameStatus } from './status.ts';
 
@@ -71,7 +71,7 @@ export class LiveRun<
   private readonly def: GameDef<G, R>;
   private readonly d: RunDevices<R>;
   private readonly replay: InputLog<G['action'], G['options']> | null;
-  private readonly store: SaveStore<G['save']>;
+  private readonly bank: ReturnType<typeof openRunBank<G['save']>>;
   private readonly clock: RunClock;
   private readonly cues: CuePlanner<G['state'], G['event']>;
   private readonly actions: readonly G['action'][];
@@ -97,8 +97,8 @@ export class LiveRun<
     this.def = def;
     this.d = d;
     this.replay = replay;
-    this.store = openStore(def.save, d.platform.kv, d.platform.lifecycle);
-    this.save = signal(this.store.read());
+    this.bank = openRunBank(def.save, def.banking, d.platform);
+    this.save = this.bank.save;
     this.screen = signal(def.flow.initial);
     this.layout = signal(d.platform.viewport.get());
     this.clock = runClock(def.clock, d.audio.device, d.platform.frames);
@@ -152,7 +152,7 @@ export class LiveRun<
     this.move('quit');
     this.disposed = true;
     this.loads.abort();
-    this.store.close();
+    this.bank.close();
     for (const end of this.ends) end();
     this.stop();
     this.clock.clock.dispose?.();
@@ -184,7 +184,7 @@ export class LiveRun<
     return this.level;
   }
 
-  /** Subscribes to the page, the devices, the input and other tabs' saves. */
+  /** Subscribes to the page, the devices and the input. */
   private listen(): (() => void)[] {
     const { platform, audio, render } = this.d;
     return [
@@ -199,7 +199,6 @@ export class LiveRun<
       platform.input.onAction((action, eventMs) => this.press(action, eventMs)),
       platform.input.onPause(() => this.pause()),
       platform.viewport.subscribe((viewport) => this.relayout(viewport)),
-      this.store.external((value) => this.save.set(value)),
     ];
   }
 
@@ -317,7 +316,7 @@ export class LiveRun<
       case 'settle':
         return this.settle(effect.why);
       case 'flush':
-        return this.store.flush();
+        return this.bank.flush();
       case 'token':
         return this.token(effect.to);
       case 'check':
@@ -343,19 +342,18 @@ export class LiveRun<
       void device.resume();
   }
 
-  /** Banks the level into the save and stores it; a replay's banking stays in Run.save, for it is not the player's run. */
+  /** Every settlement updates Run.save, including replays and session-only runs. */
   private settle(why: SettleWhy): void {
     const level = this.level;
     if (level === null) return;
-    const store = this.replay === null ? this.store : null;
-    settleSave(store, this.save, this.def.banking, (save) =>
+    this.bank.settle(this.replay !== null, (save) =>
       this.def.settle(save, level.view, why),
     );
   }
 
-  /** Writes the boot record for a resume effect; a replay writes none. */
+  /** Only a persistent live run owns the resume record. */
   private token(to: 'unclean' | 'clean' | 'clear'): void {
-    if (this.replay !== null) return;
+    if (this.replay !== null || this.bank.session) return;
     const { boot, wallMs } = this.d;
     const payload: Json | null =
       to === 'unclean' && this.level !== null
@@ -402,6 +400,7 @@ export class LiveRun<
 
   /** Counts ticks played, for BootLog.survive. */
   private survive(stepped: number): void {
+    if (this.bank.session) return;
     this.playedTicks += stepped;
     this.d.boot.survive(this.playedTicks, this.def.sim.hz);
   }

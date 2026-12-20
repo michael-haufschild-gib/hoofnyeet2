@@ -21,8 +21,9 @@
  *   check that parts from its log.
  * - GameDef, GameTypes, Outcome, SettleWhy, FlowEvent: a game as the host
  *   runs it; Outcome says which sim events bank a level or end the run,
- *   banking selects a coalesced write or an immediate edit of the latest
- *   save. Stall and blur say whether a long frame gap or a window losing
+ *   banking selects a coalesced write, an immediate edit of the latest
+ *   save or a fresh in-memory session that leaves storage untouched.
+ *   Stall and blur say whether a long frame gap or a window losing
  *   focus may pause it ('play-on': never).
  * - Presenter, TickInfo, FrameInfo, ViewContext, Layout, CuePlayer: the
  *   view seam: tick with the sim (TickInfo.rng for view randomness), frame

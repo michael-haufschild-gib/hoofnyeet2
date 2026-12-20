@@ -412,6 +412,11 @@
           "value": 82,
           "wp": "Fury G380 · stage POWER debuts over each seeded tour",
           "reason": "Unlock one POWER move at level 20 and one every two to five levels after that on a separate seeded stream. Keep early controls simple, reject locked performances without spending banked SPECIAL and let the crowd remember only a share of the earned book."
+        },
+        {
+          "value": 83,
+          "wp": "Fury G386 · Progressive SPECIAL price",
+          "reason": "Charge one SPECIAL in 5 landed kicks, then 10, 15, 20, 25, 30, 40 and 50 at levels 10, 20, 30, 40, 50, 100 and 200. Keep a loaded move at price changes and on Continue, carry actual partial kicks, and still clear on death."
         }
       ],
       "viewRules": [

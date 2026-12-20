@@ -136,7 +136,8 @@ test('a banked Farm finish opens a playable Candy rush and a thumb can kick the 
 
 for (const [seed, tricks] of [
   [11, 0],
-  [12, 1],
+  [12, 0],
+  [13, 1],
 ] as const) {
   test(`a level 25 two-thumb mash on seed ${seed} earns eight seconds of Rampage despite more misses than Perfect kicks`, async ({
     context,

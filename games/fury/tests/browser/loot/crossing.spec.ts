@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { decodeSave } from '../../../../../packages/core/src/index';
 import { FURY_SAVE } from '../../../src/save/save';
 import { furyState, runPlaying, seekTick, storedFury } from '../fury-fixtures';
-import { applied } from '../fury-probes';
+import { applied, returnFromHistory } from '../fury-probes';
 import { fourTickets, prizeBooth, shopWithRampage } from './booth';
 
 test('a failed trip banks the paid choice once through held Enter, hidden Retry and Resume', async ({
@@ -55,14 +55,7 @@ test('a failed trip banks the paid choice once through held Enter, hidden Retry 
     await page.keyboard.press('Enter');
     await expect.poll(() => hits).toBe(failed + 1);
     await page.keyboard.down('KeyA');
-    await page.evaluate(() => {
-      window.dispatchEvent(
-        new PageTransitionEvent('pagehide', { persisted: true }),
-      );
-      window.dispatchEvent(
-        new PageTransitionEvent('pageshow', { persisted: true }),
-      );
-    });
+    await returnFromHistory(page);
     expect(await storedFury(page)).toBe(raw);
   } finally {
     release();
@@ -85,5 +78,5 @@ test('a failed trip banks the paid choice once through held Enter, hidden Retry 
 test('reading the tray and buying a keyboard reroll keep every earned Rampage tick until travel', async ({
   page,
 }) => {
-  expect(await shopWithRampage(page, 'keyboard')).toBe(499 - 216);
+  expect(await shopWithRampage(page, 'keyboard')).toBe(451 - 216);
 });

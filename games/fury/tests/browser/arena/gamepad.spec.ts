@@ -55,11 +55,11 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await runPlaying(page);
   const pause = page.getByRole('button', { name: 'Pause', exact: true });
   await expect(pause).toBeVisible();
-  await sample(page, 0, 4, 5);
+  await sample(page, 0, 4, 5, 6);
   await seekTick(page, 2);
   expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([
     [1, 'L'],
-    [1, { key: 'R', held: 'L' }],
+    [1, 'R'],
   ]);
   await sample(page);
   await sample(page, 9, 0, 4);
@@ -73,12 +73,7 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await expect(pause).toBeVisible();
   await sample(page, 0);
   await seekTick(page, 4);
-  expect(await applied(page)).toEqual([
-    'L',
-    { key: 'R', held: 'L' },
-    'cancel',
-    'sDown',
-  ]);
+  expect(await applied(page)).toEqual(['L', 'R', 'cancel', 'sDown']);
   await seekTick(page, 4500);
   const again = page.getByRole('button', { name: /^Again/ });
   await expect(again).toBeFocused();
@@ -106,6 +101,27 @@ test('a controller alone starts on the title, kicks both ways, pauses, resumes a
   await sample(page, 5);
   await seekTick(page, 506);
   expect((await furyState(page)).pony.lastKick.side).toBe(1);
+});
+
+test('both controller shoulders held together on level 20 log one HOOF and YEET pair', async ({
+  page,
+  context,
+}) => {
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 19 };
+  await prepare(context, {
+    boot: { hold: true },
+    save: { tutorialDone: true, run },
+  });
+  await keepKickingWithPad(page);
+  await sample(page, 4, 5);
+  await seekTick(page, 2);
+  await sample(page, 4, 5);
+  await seekTick(page, 4);
+  expect((await furyState(page)).stop).toBe(19);
+  expect(await page.evaluate(() => window.__kiln?.log().inputs)).toEqual([
+    [1, 'L'],
+    [1, { key: 'R', held: 'L' }],
+  ]);
 });
 
 test('D-pad wraps to the bribe and the next perk claims one fresh controller press', async ({

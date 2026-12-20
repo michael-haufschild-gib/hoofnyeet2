@@ -3,6 +3,7 @@ import { defaultFurySave } from '../../src/save/save';
 import { coatAt } from '../../src/content/coats';
 import type { FuryOptions } from '../../src/sim/fresh';
 import { createFury, stepFury } from '../../src/sim/sim';
+import { STEP } from '../../src/sim/tuning';
 import type {
   Checkpoint,
   FuryEvent,
@@ -22,7 +23,7 @@ import {
   runPlaying,
   startRun,
 } from './fury-fixtures';
-import { layoutOf, stillPath } from './fury-probes';
+import { layoutOf, stillPath, returnFromHistory } from './fury-probes';
 
 /**
  * The pony's moves in the game itself: a run is held at its start and
@@ -226,14 +227,7 @@ test('the perfect bot on seed 11 taunts at its first called-out combo and rears 
   const perks = page.getByRole('region', { name: 'Choose a perk' });
   await expect(perks).toBeVisible();
   const offered = (await furyState(page)).offer;
-  await page.evaluate(() => {
-    window.dispatchEvent(
-      new PageTransitionEvent('pagehide', { persisted: true }),
-    );
-    window.dispatchEvent(
-      new PageTransitionEvent('pageshow', { persisted: true }),
-    );
-  });
+  await returnFromHistory(page);
   const resume = page.getByRole('button', { name: 'Back to the violence' });
   await expect(resume).toBeVisible();
   await expect(perks).toBeHidden();
@@ -287,7 +281,9 @@ test('the perfect bot playing a saved seed 1 run at its seventh world stands squ
   expect((await furyState(page)).checkpoint).toEqual(saved);
   const s = await replayBot(page, raging);
   expect(s.checkpoint.rage).toBe(saved.rage);
-  expect(s.meter.until - s.time).toBeCloseTo(8.5, 1);
+  expect([s.step, Math.round(s.meter.until / STEP) - s.step]).toEqual([
+    1572, 900,
+  ]);
   expect([s.stop, s.time < s.meter.until, stanceFor(s)]).toEqual([
     6,
     true,

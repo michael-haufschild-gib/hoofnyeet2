@@ -6,10 +6,8 @@ import { placeEnemy } from '../../src/sim/combat/paths';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { kickable } from '../../src/sim/combat/kick';
 import { deflects } from '../../src/sim/combat/blast';
-import { random } from '../../../../packages/core/src/index';
-import { posterLines } from '../support/lettering';
-import { standsLayout } from './stand-fixture';
-import { Incoming, Pads } from '../../src/view/pads';
+import { pairedStacks } from './stand-fixture';
+import { Incoming } from '../../src/view/pads';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
 import { weaponStage } from '../support/weapon-stage';
@@ -181,50 +179,6 @@ void test('gold appears for the first perfect drive and clears when the next pre
     'good',
   );
 });
-
-async function pairedStacks(t: TestContext, level = 31) {
-  const { actors, art, cast } = await weaponStage(t);
-  const s = createFury({ seed: 11 });
-  s.stop = level - 1;
-  s.phase = 'wave';
-  const a = marchingSheep(s, 0.42, -1);
-  const b = marchingSheep(s, 0.42, 1);
-  for (const e of [a, b]) {
-    e.hard = true;
-    e.riders = 4;
-  }
-  const pads = new Pads(art, random(11));
-  t.after(() => {
-    pads.view.destroy({ children: true, context: true });
-    pads.marks.destroy({ children: true, context: true });
-  });
-  function draw(w = 320, h = 568) {
-    const fit = standsLayout(w, h);
-    cast.update(s, s.time, 0, fit.span);
-    pads.update(s, fit, cast, 0);
-    return pads.view.children.slice(0, 2).map((pad, i) => {
-      const lines = posterLines(pad.children.at(-1)?.children ?? []);
-      const first = lines[0];
-      const name = lines[1];
-      if (first && name) {
-        const box = i === 0 ? fit.pads.L : fit.pads.R;
-        const bounds = first.getBounds();
-        const verb = name.getBounds();
-        assert.ok(bounds.height >= 10);
-        assert.ok(bounds.minX >= box.x && bounds.maxX <= box.x + box.w);
-        assert.ok(i ? bounds.minX > verb.maxX : bounds.maxX < verb.minX);
-      }
-      return lines.map((line) => line.text);
-    });
-  }
-  function to(tick: number) {
-    while (s.step < tick) playButtons(s);
-  }
-  function stamps(name: string) {
-    return actors.getChildrenByLabel(name).filter((item) => item.visible);
-  }
-  return { a, b, draw, to, s, cast, stamps };
-}
 
 void test('a miss forecasts both stacked helmets then each pad counts down only its own real clangs through a phone turn', async (t) => {
   const { s, draw, to, a, b } = await pairedStacks(t);

@@ -20,6 +20,7 @@ import { leadsLane } from './players/runway';
 import { Soapbox } from './players/soapbox';
 import { Tethers } from './players/tethers';
 import type { PonyView } from './pony-view';
+import { CrushTreads } from './riders/crush';
 import { MountedMob } from './riders/mob';
 
 type Spill = Extract<FuryEvent, { type: 'scatter' }>;
@@ -47,6 +48,7 @@ export class CastView {
   private readonly torches: Torches;
   readonly tins: TinHats;
   private readonly gangs: MountedMob;
+  private readonly treads = new CrushTreads();
   private readonly pending = new Map<number, Spill>();
   private readonly cues?: Pick<FuryCues, 'play'>;
   private knocked = -1;
@@ -211,10 +213,11 @@ export class CastView {
     this.blows.update(this.impactTime, span);
     this.dive?.settle(this.blows);
     this.releaseRiders();
-    const seen = this.seen;
+    const { seen, layer, art, members } = this;
     seen.clear();
     this.lit.clear();
     this.helmeted.clear();
+    this.treads.begin(s);
     const burning = s.muts.includes('volatile');
     const left = leadsLane(s, -1);
     const right = leadsLane(s, 1);
@@ -225,19 +228,14 @@ export class CastView {
       const member = this.pose(s, e, time, span, first);
       if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
       this.dress(s, e, member, span);
-      if (first) this.soapbox.approach(this.layer, s, e, member, time, span);
+      this.treads.press(layer, s, e, member, span);
+      if (first) this.soapbox.approach(layer, s, e, member, time, span);
     }
     this.removeMissing();
     this.gangs.update(this.impactTime, span);
     if (s.stop >= circuitLength(s.route))
-      this.tethers.update(
-        this.art,
-        this.layer,
-        this.members,
-        s.enemies,
-        span,
-        time,
-      );
+      this.tethers.update(art, layer, members, s.enemies, span, time);
+    this.treads.finish();
     this.torches.update(time, this.lit);
     this.tins.update(this.helmeted, dt);
   }
@@ -410,6 +408,7 @@ export class CastView {
     this.dive?.dispose();
     this.dive = null;
     this.gangs.clear();
+    this.treads.clear();
     this.soapbox.clear();
     this.blows.clear();
     const everyone = [...this.members.keys()];

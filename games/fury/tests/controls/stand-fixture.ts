@@ -1,3 +1,9 @@
+import assert from 'node:assert/strict';
+import { random } from '../../../../packages/core/src/index';
+import { createFury } from '../../src/sim/sim';
+import { Pads } from '../../src/view/pads';
+import { posterLines } from '../support/lettering';
+import { weaponStage } from '../support/weapon-stage';
 import type { TestContext } from 'node:test';
 import type { FuryCue } from '../../src/audio/cues';
 import { SPECIAL_COST } from '../../src/sim/types/special';
@@ -81,4 +87,49 @@ export async function fenceSeats(t: TestContext, hits: number, uses = 0) {
   });
   marchingSheep(s, 10, -1);
   return { row, s, play, board, out, until, stage, art, heard, cast, crowd };
+}
+
+/** Matching tin stacks, their live labels and contact poses through rotation. */
+export async function pairedStacks(t: TestContext, level = 31, riders = 4) {
+  const { actors, art, cast } = await weaponStage(t);
+  const s = createFury({ seed: 11 });
+  s.stop = level - 1;
+  s.phase = 'wave';
+  const a = marchingSheep(s, 0.42, -1);
+  const b = marchingSheep(s, 0.42, 1);
+  for (const e of [a, b]) {
+    e.hard = true;
+    e.riders = riders;
+  }
+  const pads = new Pads(art, random(11));
+  t.after(() => {
+    pads.view.destroy({ children: true, context: true });
+    pads.marks.destroy({ children: true, context: true });
+  });
+  function draw(w = 320, h = 568) {
+    const fit = standsLayout(w, h);
+    cast.update(s, s.time, 0, fit.span);
+    pads.update(s, fit, cast, 0);
+    return pads.view.children.slice(0, 2).map((pad, i) => {
+      const lines = posterLines(pad.children.at(-1)?.children ?? []);
+      const first = lines[0];
+      const name = lines[1];
+      if (first && name) {
+        const box = i === 0 ? fit.pads.L : fit.pads.R;
+        const bounds = first.getBounds();
+        const verb = name.getBounds();
+        assert.ok(bounds.height >= 10);
+        assert.ok(bounds.minX >= box.x && bounds.maxX <= box.x + box.w);
+        assert.ok(i ? bounds.minX > verb.maxX : bounds.maxX < verb.minX);
+      }
+      return lines.map((line) => line.text);
+    });
+  }
+  function to(tick: number) {
+    while (s.step < tick) playButtons(s);
+  }
+  function stamps(name: string) {
+    return actors.getChildrenByLabel(name).filter((item) => item.visible);
+  }
+  return { a, b, draw, to, s, cast, stamps };
 }

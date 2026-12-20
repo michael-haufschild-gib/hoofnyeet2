@@ -2,6 +2,7 @@ import { bankedAttack } from '../../specials/bank';
 import { Container } from 'pixi.js';
 import type { FuryCues } from '../../../audio/player';
 import { specialCharge } from '../../../sim/combat/charge';
+import { fanMail } from '../../../sim/types/footwork';
 import { STEP } from '../../../sim/tuning';
 import { SPECIAL_TEETH, type SpecialAttack } from '../../../sim/types/special';
 import type { FuryEvent, FuryState, Side } from '../../../sim/types/types';
@@ -15,6 +16,7 @@ import { MilkChoir } from '../../specials/milk-choir';
 import type { Rotor } from '../../specials/rotor';
 import type { FuryStage } from '../../stage';
 import type { Crowd } from '../crowd';
+import { FanMail } from './fan-mail';
 import { Rebound } from './rebound';
 import { BodyDrive } from './body-drive';
 import { HeadOn } from './head-on';
@@ -57,7 +59,7 @@ function returned(ev: FuryEvent, uid: number) {
   return ev.type === 'kill' && ev.cause === 'return';
 }
 
-/** Direct hits feed special attacks. No extra scenery or actors are drawn between attacks. */
+/** Direct hits feed special attacks. A fresh performance can recruit one volunteer. */
 export class FrontRow {
   private readonly stand = new Container({ label: 'front row' });
   private readonly stage: Stage;
@@ -70,6 +72,7 @@ export class FrontRow {
   private readonly choir: MilkChoir;
   private readonly pool: Rebound[] = [];
   private readonly drives: Partial<Record<Side, BodyDrive>> = {};
+  private mail?: FanMail;
   private row: Rebound[] = [];
   private held: FullHouse | null = null;
 
@@ -100,6 +103,7 @@ export class FrontRow {
 
   /** Old costumes may use sheets that leave with the previous world. */
   clear() {
+    this.mail?.clear();
     this.twins.clear();
     this.tread.clear();
     this.choir.clear();
@@ -111,9 +115,16 @@ export class FrontRow {
     this.row.length = 0;
   }
 
+  private support(s: FuryState, events?: readonly FuryEvent[]) {
+    const count = fanMail(s);
+    if (count) this.mail ??= new FanMail(this.stage.decor, this.art);
+    this.mail?.read(s, count, events);
+  }
+
   /** Carry charge across a checkpoint without carrying the last world's cast. */
   arrive(s: FuryState) {
     this.clear();
+    this.support(s);
     const count = Math.min(SPECIAL_TEETH, specialCharge(s));
     for (let i = 0; i < count; i++) {
       const p = this.spare();
@@ -249,6 +260,7 @@ export class FrontRow {
 
   /** The fire event comes after both legs. The receipt fixes which side of the press each kick was on. */
   read(s: FuryState, events: readonly FuryEvent[]) {
+    this.support(s, events);
     const move = bankedAttack(s);
     const launch = move?.startTick === s.step ? move : null;
     if (this.held && (launch || this.held.atHit !== this.coveredBy(s)))
@@ -267,6 +279,7 @@ export class FrontRow {
   /** Only the paid volley follows the blades and jaws. */
   pose(time: number, rotor: Rotor, duel: BlackBelt) {
     const layout = this.stage.layout;
+    this.mail?.pose(time, layout);
     const collision = this.twins.pose(time, layout);
     this.act.pose(time, layout.span, rotor, duel);
     this.tread.pose(time, layout.span);

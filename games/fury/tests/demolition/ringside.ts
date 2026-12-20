@@ -16,6 +16,7 @@ export async function demolitionRing(
   t: TestContext,
   level = 15,
   previous: number | null = null,
+  motion: 'full' | 'reduced' = 'full',
 ) {
   letteringCanvas(t);
   const art = theatre(t);
@@ -40,7 +41,7 @@ export async function demolitionRing(
   const ring = new ScrapStage(
     stage,
     art,
-    compiledPony(),
+    { rig: compiledPony(), motion },
     { play: (cue) => cues.push(cue) },
     s,
     previous,

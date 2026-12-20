@@ -313,3 +313,25 @@ void test('a dented timeout lets the watch droop without a salute, wings, or a n
   assert.equal(word(view, 'elapsed'), '45.000');
   assert.equal(word(view, 'yard call'), "THAT'LL BUFF OUT");
 });
+
+void test('reduced motion seats both wheels on the first result frame and keeps the crown still through applause', async (t) => {
+  const r = await demolitionRing(t, 15, null, 'reduced');
+  const view = r.ring.view;
+  finish(r);
+  const watch = find(view, 'prize watch');
+  assert.equal(word(watch, 'elapsed'), '8.883');
+  assert.equal(watch.getChildrenByLabel('flying salvage').length, 2);
+  assert.equal(find(view, 'scrap salute').visible, false);
+  const crown = find(watch, 'best crown');
+  const eye = find(watch, 'watch eye');
+  const still = [eye.getGlobalTransform(), crown.getGlobalTransform()];
+  for (const ticks of [12, 12, 23, 53, 23, 84]) {
+    advance(r, ticks);
+    assert.deepEqual(
+      [eye.getGlobalTransform(), crown.getGlobalTransform()],
+      still,
+    );
+    assert.equal(word(watch, 'elapsed'), '8.883');
+  }
+  assert.equal(r.cues.filter((cue) => cue === 'riverdance-applause').length, 1);
+});

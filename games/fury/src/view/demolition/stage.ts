@@ -6,6 +6,7 @@ import { demolitionDamage, demolitionResult } from '../../sim/demolition';
 import { STEP } from '../../sim/tuning';
 import type { DemolitionTarget } from '../../sim/types/demolition';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { CapsPort } from '../../../../../packages/core/src/index';
 import type { Rig } from '../../../../../packages/rig/src/index';
 import type { FuryArt } from '../art';
 import { venuePainting } from '../players/program';
@@ -15,6 +16,7 @@ import { ScrapBuck } from './buck';
 import { ScrapFloor } from './floor';
 import { SALUTE_TICK, ScrapSalute } from './salute';
 import { ScrapTarget } from './target';
+import { SCRAP_CATCH_TICK } from './watch';
 
 const BREAK: Record<DemolitionTarget, FuryCue> = {
   trabant: 'kill-tank',
@@ -39,12 +41,13 @@ export class ScrapStage {
   private readonly cues;
   private readonly round;
   private readonly layers;
+  private readonly motion;
   private last?: Layout;
 
   constructor(
     stage: Pick<FuryStage, 'scene' | 'fight' | 'screen'>,
     art: FuryArt,
-    rig: Rig,
+    pony: { readonly rig: Rig; readonly motion: CapsPort['motion'] },
     cues: Pick<FuryCues, 'play'>,
     s: FuryState,
     previous: number | null,
@@ -54,13 +57,14 @@ export class ScrapStage {
     if (!round || !parent)
       throw new Error('Demolition requires a live stage and a target');
     this.round = round;
+    this.motion = pony.motion;
     this.cues = cues;
     const backdrop = venuePainting(venueAt(s.route, s.stop - 1));
     this.floor = new ScrapFloor(art.get(backdrop));
     this.target = new ScrapTarget(art, round);
     this.board = new ScrapBoard(round, previous, art);
     this.salute = new ScrapSalute(art, round.target);
-    this.buck = new ScrapBuck(art, rig);
+    this.buck = new ScrapBuck(art, pony.rig);
     this.room.addChild(this.buck.shadow, this.target.view, this.buck.view);
     this.view.addChild(
       this.floor.view,
@@ -112,7 +116,11 @@ export class ScrapStage {
       this.salute.fit(layout, roof, this.room);
     }
     const elapsed = s.step - s.levelStep;
-    const age = elapsed - this.round.ticks;
+    // The watch can catch its parts in place without a pair of full-screen flyovers.
+    const age =
+      this.motion === 'reduced'
+        ? SCRAP_CATCH_TICK + 42
+        : elapsed - this.round.ticks;
     this.floor.draw(elapsed * STEP, layout, this.round);
     this.target.pose(elapsed);
     this.buck.draw(s, this.target.vault);

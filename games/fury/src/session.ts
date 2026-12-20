@@ -225,7 +225,7 @@ export class FurySession {
       this.demolition ??= new ScrapStage(
         this.stage,
         art,
-        pony.rig,
+        pony,
         this.cues,
         s,
         previousBest,

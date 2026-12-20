@@ -85,6 +85,7 @@ void test('the winning blow cuts a previous nuke and leaves its freeze to the ho
   cues.play('blast');
   cues.play('scissor-shave');
   cues.play('boss-wind');
+  cues.play('unminced');
   cues.play('boss-crack');
   music.cue(null, 1, s.time);
   assert.equal(
@@ -105,6 +106,7 @@ void test('the winning blow cuts a previous nuke and leaves its freeze to the ho
     'scissor-shave',
     'kick-perfect',
     'boss-wind',
+    'unminced',
     'boss-crack',
     'boss-slam',
     'boss-pop',

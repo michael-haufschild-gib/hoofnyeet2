@@ -11,6 +11,7 @@ import {
 } from '../../src/sim/types/footwork';
 import type { FuryState } from '../../src/sim/types/types';
 import type { PonyView } from '../../src/view/pony-view';
+import { CONTACT_LANE } from '../../src/view/pony/strike';
 import { ponyRing } from '../rigs/pony-ring';
 import { shoeTip } from '../rigs/shoe-tip';
 
@@ -66,6 +67,7 @@ void test('fifty commands give the same face and body accent in the arena and a 
         stage(practice.state, practice.pony, { code, side: 1 }, tick, true);
         const a = live.pony,
           b = practice.pony;
+        assert.equal(a.view.zIndex, CONTACT_LANE, code);
         assert.deepEqual([a.view.scale.x, b.view.scale.x], [1, -1], code);
         assert.deepEqual(
           [face(a), a.pose.local[tip], a.bodyX],
@@ -83,6 +85,18 @@ void test('fifty commands give the same face and body accent in the arena and a 
   assert.equal(count, 141);
   assert.equal(tags.size, 50);
   assert.equal(endings.size, 50);
+});
+
+void test('the opening clears helmets and the first fresh kick gives the recovery lane back to the crowd', (t) => {
+  const { state, pony, step, draw } = ponyRing(t);
+  const mark = { code: 'LLRR.LLR', side: -1 } as const;
+  stage(state, pony, mark, 0, false);
+  assert.equal(pony.view.zIndex, CONTACT_LANE);
+  stage(state, pony, mark, commandShow(mark.code).ticks + 10, false);
+  assert.equal(pony.view.zIndex, CONTACT_LANE);
+  step('R');
+  draw();
+  assert.equal(pony.view.zIndex, 7);
 });
 
 void test('the belt, lawyer strap and tent rope stay in a raised shoe through the pull on both sides', (t) => {
@@ -113,6 +127,7 @@ void test('new taps turn on the input frame and both soles land even under the g
     pony.strike(side, side * 103, -50, state.time);
     pony.update(state, state.time, 0, 1, side);
     assert.equal(pony.view.scale.x, -side);
+    assert.equal(pony.view.zIndex, CONTACT_LANE + 1);
   }
   for (const side of [-1, 1] as const) {
     const tip = shoeTip(pony, side);
@@ -134,6 +149,7 @@ void test('skipping a rehearsal or drawing past a long release hands the next re
     state.step = 275;
     state.time = 275 * STEP;
     pony.update(state, state.time, 0, 1);
+    assert.equal(pony.view.zIndex, 7);
   }
   assert.notEqual(face(a.pony), 'face:skull');
   assert.deepEqual(a.pony.pose.local, b.pony.pose.local);
@@ -146,10 +162,12 @@ void test('a delayed draw in covered recovery matches the drill and relinquishes
   const { ticks } = commandShow(mark.code);
   stage(live.state, live.pony, mark, ticks + 22, false);
   stage(drill.state, drill.pony, mark, ticks + 22, true);
+  assert.equal(live.pony.view.zIndex, CONTACT_LANE);
   assert.equal(face(live.pony), 'face:grin');
   assert.equal(face(drill.pony), face(live.pony));
   assert.equal(live.pony.bodyX, drill.pony.bodyX);
   stage(live.state, live.pony, mark, ticks + 50, false);
+  assert.equal(live.pony.view.zIndex, 7);
   assert.equal(live.pony.view.scale.x, -1);
   assert.ok(Math.abs(live.pony.bodyX) < 2);
 });

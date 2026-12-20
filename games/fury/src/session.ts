@@ -22,6 +22,7 @@ import { Harvest } from './view/farm/harvest';
 import { FeverWard } from './view/ward/clinic';
 import type { FuryArt } from './view/art';
 import { Banner } from './view/banner';
+import { MeatPress } from './view/headliners/press';
 import { CastView } from './view/cast';
 import { directCombat } from './view/director';
 import { Acts } from './view/gear/acts';
@@ -161,11 +162,11 @@ export class FurySession {
     const supers = new SuperShow(theatre);
     const gizmos = new Gizmos(theatre, pony.outfit, cast);
     const loadout = new Loadout(art);
-    const extras = new Acts(stage.fx);
     stage.fx.addChild(gizmos.view);
     stage.screen.addChildAt(loadout.view, stage.screen.getChildIndex(hud.view));
     return {
       ...theatre,
+      press: new MeatPress(),
       front: new FrontRow(stage, art, arena.crowd, cues, cast),
       halftime: new Halftime(stage, art, cues),
       music: audio.music,
@@ -174,7 +175,7 @@ export class FurySession {
       tape,
       gizmos,
       loadout,
-      extras,
+      extras: new Acts(stage.fx),
       machinery: new Acts(stage.decor),
       popups,
       hud,
@@ -214,6 +215,7 @@ export class FurySession {
     show.arena.doom.stop = stop;
     show.gore.wipe();
     show.lens.clear();
+    show.press.clear();
     show.cast.clear();
     show.halftime.clear();
     this.wakes.clear();
@@ -232,6 +234,7 @@ export class FurySession {
 
   /** Read a whole tick before dispatch. Both legs and SPECIAL can book the same frame. */
   handle(s: FuryState, events: readonly FuryEvent[]) {
+    if (s.duel) this.show.press.open(this.show, s);
     if (events.length) {
       this.footwork.read(this.show.cast, s, events);
       this.stampede.read(this.show, s, events);
@@ -239,10 +242,10 @@ export class FurySession {
     this.show.halftime.read(s, events);
     this.show.front.read(s, events);
     if (events.length) this.harvest?.read(this.show, s, events);
-    for (const ev of events) this.direct(s, ev);
+    for (const ev of events) this.direct(s, ev, events);
   }
 
-  private direct(s: FuryState, ev: FuryEvent) {
+  private direct(s: FuryState, ev: FuryEvent, events: readonly FuryEvent[]) {
     const show = this.show;
     // A free swing during recovery can grade GOOD even when it caught nothing.
     if (ev.type === 'kick' && ev.d > 0) {
@@ -252,7 +255,7 @@ export class FurySession {
     this.specials.cue(show, ev, s.step);
     show.pony.outfit.cue(s, ev);
     if (ev.type === 'jackpot' || ev.type === 'flip') show.pony.celebrate(s, ev);
-    directCombat(show, s, ev);
+    directCombat(show, s, ev, events);
     directShow(show, s, ev);
     if (ev.type === 'reroll') {
       this.cues.play(ev.paid ? 'reroll-paid' : 'reroll-broke');
@@ -317,6 +320,7 @@ export class FurySession {
     show.tape.update(s, layout, dt);
     show.gizmos.update(s, dt);
     show.extras.update(beat);
+    show.press.update(show, s, renderTime);
     show.machinery.update(beat);
     show.loadout.update(s, layout, dt);
     show.gore.update(dt, layout);
@@ -369,6 +373,7 @@ export class FurySession {
     this.show.supers.clear();
     this.show.halftime.clear();
     this.show.front.clear();
+    this.show.press.clear();
     this.show.gore.dispose();
     this.show.arena.dispose();
     this.stage.dispose();

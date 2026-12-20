@@ -1,11 +1,11 @@
 import { KNOCKOUT_CUES } from '../content/finish';
 import { venueAt } from '../sim/content/venues';
-import { billWave } from './controls/billing';
+import { billRampart, billWave } from './controls/billing';
 import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
 import { bossAt, overtime, pityCap, plusOneAt } from '../sim/content/realms';
 import { KNOCKOUT_TIME, STEP } from '../sim/tuning';
-import { epitaph } from './headliners/epitaph';
+import { epitaph, pressTicket } from './headliners/epitaph';
 import { pityFor } from '../sim/fresh';
 import { hatName } from '../sim/gear/rank';
 import { gibletsAt } from '../content/ringside';
@@ -208,10 +208,12 @@ function onPhase(show: Show, s: FuryState, ev: Of<'phase'>) {
   else if (ev.phase === 'clear') {
     show.banner.show({
       title: 'YEETED!',
-      sub: epitaph(
-        show.hud.purse.last ?? bossAt(s.route, s.stop).actor,
-        !!plusOneAt(s.route, s.stop),
-      ),
+      sub: pressTicket(s)
+        ? 'NOW KISS, YOU BASTARDS.'
+        : epitaph(
+            show.hud.purse.last ?? bossAt(s.route, s.stop).actor,
+            !!plusOneAt(s.route, s.stop),
+          ),
       ink: show.art.handbill('verdict'),
       span: KNOCKOUT_CUES.rank,
     });
@@ -307,6 +309,8 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
       return onPhase(show, s, ev);
     case 'wave':
       return billWave(show, s, ev);
+    case 'rampart':
+      return billRampart(show, ev);
     case 'armed':
       return onArmed(show, s, ev);
     case 'special':

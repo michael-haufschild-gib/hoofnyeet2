@@ -59,17 +59,18 @@ function soundsOf(): Set<string> {
   return sounds;
 }
 
-void test('all 225 rules of FURY_CUES including the three retry footsteps play a sound from the effects catalogue', () => {
+void test('all 229 rules of FURY_CUES including three boss breakups, the tin parry and three retry footsteps play a sound from the effects catalogue', () => {
   assert.equal(FURY_CUES.named['both-barrels'].sound, 'upgrade');
   assert.equal(FURY_CUES.named['kill-rupture'].sound, 'blood-bag');
   assert.equal(FURY_CUES.named['kill-bouquet'].sound, 'bouquet-chomp');
   for (const cue of ['hoof-three', 'hoof-two', 'hoof-one'] as const)
     assert.equal(FURY_CUES.named[cue].sound, 'gumboot');
+  assert.equal(FURY_CUES.named.parry.sound, 'tooth-plink');
   const loaded = new Set<string>(FURY_SOUNDS);
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    225,
+    229,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),

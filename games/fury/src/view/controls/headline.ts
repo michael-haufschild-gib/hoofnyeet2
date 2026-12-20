@@ -1,5 +1,6 @@
 import type { BitmapText, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
+import { isBank } from '../../sim/content/roster';
 import type { Enemy, FuryState } from '../../sim/types/types';
 import type { Layout } from '../stage';
 import { fitWord } from './keycap';
@@ -15,7 +16,14 @@ export interface Card {
   /** Smaller cards yield to the bill. Streaks also yield to the performance after the title fades. */
   minor?: boolean | 'streak';
   /** Announces a move that also has its own cast or choreography. */
-  move?: 'special' | 'command' | 'orbital' | 'auto' | 'trick' | 'rampage';
+  move?:
+    | 'special'
+    | 'command'
+    | 'orbital'
+    | 'auto'
+    | 'trick'
+    | 'rampage'
+    | 'warning';
   /** Short instruction under a move that interrupts the lesson. */
   lesson?: string;
   /** Short instruction in the narrow lane between two boss plates. */
@@ -29,6 +37,45 @@ export interface Card {
 /** A named attack may interrupt the lesson while carrying its instruction. */
 export function specialBilling(card: Card | null) {
   return card?.move === 'special' || card?.move === 'command';
+}
+
+/** The name lifts for 0.79 s. Keep a full frame of the punchline on a 24 Hz screen. */
+export const WARNING_AT = 0.84;
+
+/** Use the empty nameplate, or the gap under the far plate at a double bill. */
+export function bankBill(
+  s: FuryState,
+  card: Card | null,
+): keyof Layout['sky']['wings'] | null {
+  if (!card?.billing && card?.move !== 'orbital') return null;
+  if (!s.enemies.some((e) => isBank(e.actor))) return null;
+  if (card.billing !== 1) return 'duet';
+  const boss = s.enemies.find((e) => e.kind === 'boss');
+  return boss?.side === 1 ? 'left' : 'right';
+}
+
+function holdsOpening(card: Card, prior: Card, age: number) {
+  if (prior.lesson && age === 0)
+    return !specialBilling(card) && card.move !== 'orbital';
+  return prior.move === 'orbital' || (!!prior.ink && age < 0.48);
+}
+
+/**
+ * Let a live move keep its opening and the lifted joke. AUTO has its own
+ * instrument, so it can yield to the two-sided charge or the falling steel.
+ */
+export function nextCall(
+  card: Card,
+  prior: Card | null,
+  age: number,
+  span: number,
+) {
+  if (card.ink || !prior || age >= span) return 'play';
+  if (holdsOpening(card, prior, age)) return 'drop';
+  if (card.move === 'warning' && specialBilling(prior) && age < WARNING_AT)
+    return 'follow';
+  if (prior.move === 'warning' && card.move === 'auto') return 'drop';
+  return card.minor && !prior.minor ? 'drop' : 'play';
 }
 
 /** POWER keeps the move name. Leave the punchline in the top rail as the performer rises. */
@@ -122,4 +169,18 @@ export function openingBeat(s: FuryState, expected: number, portrait: boolean) {
   }
   if (actors !== expected || !loaded) return 'fight';
   return !portrait && crowded ? 'stunt' : 'title';
+}
+
+/** Find the free lane beside the boss billing or above the field. */
+export function headlineArea(
+  s: FuryState,
+  layout: Layout,
+  introducing: boolean,
+  wing: keyof Layout['sky']['wings'] | null,
+) {
+  if (s.phase !== 'boss') return layout.sky;
+  if (introducing && wing) return layout.sky.wings[wing];
+  if (introducing && !s.meter.special && !layout.portrait)
+    return layout.sky.opening;
+  return introducing ? layout.sky.bout : layout.sky.ring;
 }

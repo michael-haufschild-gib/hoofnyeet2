@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import type { TestContext } from 'node:test';
+import type { FuryAction } from '../../src/sim/def';
+import { STEP } from '../../src/sim/tuning';
+import type { FuryEvent, FuryState } from '../../src/sim/types/types';
+import { MeatPress } from '../../src/view/headliners/press';
+import { Litter } from '../../src/view/arena/litter';
+import type { Card } from '../../src/view/controls/headline';
+import { FightPurse } from '../../src/view/controls/purse';
+import { directCombat } from '../../src/view/director';
+import { Acts } from '../../src/view/gear/acts';
+import type { Remains } from '../../src/view/players/fall';
+import type { Show } from '../../src/view/show';
+import { directShow } from '../../src/view/showrunner';
+import { curtainDelta, fitLayout } from '../../src/view/stage';
+import { playButtons } from '../combat/entrants';
+import { bossBout } from '../combat/late-cast';
+import { sparringRing } from '../headliners/rehearsal';
+import { perfectBot, stepOnce } from '../support/fury-bot';
+
+function canvas(span: number) {
+  const width = 2 * span;
+  return fitLayout({
+    width,
+    height: span === 290 ? 968 : 470,
+    safe: { top: 0, bottom: 0, left: 0, right: 0 },
+    dpr: 2,
+  });
+}
+
+function rehearsal(t: TestContext, s: FuryState, span: number) {
+  const ring = sparringRing(t, span);
+  const { lane } = ring;
+  const world = new Litter().view;
+  world.addChild(lane);
+  lane.sortableChildren = true;
+  const pressSights: number[][] = [];
+  const remains: Remains[] = [];
+  const blood: number[][] = [];
+  const cards: Card[] = [];
+  const checks: number[] = [];
+  const awards: FuryEvent[] = [];
+  const clock = { age: 0, start: -1 };
+  const noop = () => {};
+  const machinery = new Acts(lane);
+  const purse = new FightPurse();
+  const show = {
+    ...ring,
+    press: new MeatPress(),
+    machinery,
+    roll: () => 0.55,
+    stage: {
+      actors: lane,
+      world,
+      layout: canvas(span),
+      closeUp: (x: number, y: number) => {
+        pressSights.push([x, y]);
+        clock.start = s.step;
+        clock.age = 0;
+        return pressSights.length === 1;
+      },
+      get closingAge() {
+        return clock.age;
+      },
+      shake: noop,
+      zoomPunch: noop,
+      scenery: {},
+    },
+    pads: { splash: noop, press: noop },
+    hud: { purse },
+    halftime: { dunk: () => false },
+    kills: 0,
+    banner: { show: (c: Card) => cards.push(c), queue: noop },
+    ink: { shock: noop, flash: noop },
+    popups: { award: (ev: FuryEvent) => awards.push(ev), show: noop },
+    gore: {
+      corpse: (body: Remains) => {
+        if (!body.struck) {
+          body.player?.view.destroy({ children: true });
+          return;
+        }
+        remains.push(body);
+        checks.push(s.step - clock.start);
+      },
+      spray: (...a: number[]) => blood.push(a),
+      giblets: noop,
+      stain: noop,
+    },
+    arena: {
+      tag: noop,
+      knockLater: noop,
+      rain: { active: false },
+      crowd: { splash: noop, cheer: noop, rave: noop },
+      props: { smash: () => [] },
+      radar: { clock: noop },
+    },
+  } as unknown as Show;
+  t.after(() => {
+    show.press.clear();
+    machinery.clear();
+    purse.destroy({ children: true });
+    world.destroy();
+  });
+  const sync = (dt: number) => {
+    const beat = curtainDelta(s, clock.age, dt);
+    ring.extras.update(beat);
+    show.press.update(show, s, s.time);
+    machinery.update(beat);
+    if (clock.start >= 0) clock.age += beat;
+  };
+  return {
+    ...ring,
+    show,
+    sync,
+    pressSights,
+    checks,
+    blood,
+    awards,
+    cards,
+    purse,
+    remains,
+  };
+}
+
+function projected(ev: FuryEvent) {
+  if (ev.type === 'kick' || ev.type === 'shot' || ev.type === 'coins')
+    return true;
+  if (ev.type === 'hit') return ev.kind === 'boss' || ev.kind === 'shot';
+  if (ev.type !== 'kill') return false;
+  return (
+    ev.kind === 'boss' ||
+    ev.kind === 'pinata' ||
+    (ev.kind === 'shot' && ev.grade === 'perfect')
+  );
+}
+
+function playback(t: TestContext, s: FuryState, span: number) {
+  const ring = rehearsal(t, s, span);
+  const { show, cast, pony, sync } = ring;
+  const heard: string[] = [];
+  let previous = s.step - 1;
+  const dispatch = (events: FuryEvent[]) => {
+    if (s.duel) show.press.open(show, s);
+    for (const ev of events) {
+      if (projected(ev) || (s.phase === 'clear' && ev.type === 'kill'))
+        directCombat(show, s, ev);
+      if (ev.type === 'rank' || (ev.type === 'phase' && ev.phase === 'clear'))
+        directShow(show, s, ev);
+    }
+  };
+  const draw = () => {
+    const dt = (s.step - previous) * STEP;
+    previous = s.step;
+    cast.update(s, s.time, dt, show.stage.layout.span);
+    pony.update(s, s.time, dt, show.stage.layout.zoom);
+    for (const ev of pony.heard) heard.push(ev.name);
+    sync(dt);
+  };
+  const advance = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) dispatch(stepOnce(s));
+    draw();
+  };
+  return { ...ring, s, heard, advance, draw, dispatch };
+}
+
+/** Reach the final pair with ordinary kicks, no charge, perks or overrides. */
+export function manualPair(
+  t: TestContext,
+  level: number,
+  seed: number,
+  span: number,
+) {
+  const { s } = bossBout(level - 1, seed);
+  const rig = playback(t, s, span);
+  const exits: Extract<FuryEvent, { type: 'kill' }>[] = [];
+  for (let i = 0; i < 1700 && s.phase === 'boss'; i++) {
+    const buttons: FuryAction[] = [];
+    perfectBot(s, (a) => buttons.push(a));
+    const events = playButtons(s, ...buttons);
+    rig.dispatch(events);
+    for (const ev of events)
+      if (ev.type === 'kill' && ev.kind === 'boss') exits.push(ev);
+    if (s.step % 2 === 0 || exits.length === 2) rig.draw();
+  }
+  return { ...rig, exits };
+}
+
+/** Put the next real charge on the strike line, optionally leaving each target one hit from defeat. */
+export function pressStage(
+  t: TestContext,
+  level = 37,
+  span = 290,
+  clock = 0,
+  seed = 11,
+) {
+  const { s } = bossBout(level - 1, seed, clock);
+  const rig = playback(t, s, span);
+  const { cast, dispatch, draw, advance } = rig;
+  s.pony.invuln = s.time + 15;
+  for (let i = 0; i < 440; i++) {
+    const events = stepOnce(s);
+    dispatch(events);
+    if (s.duel) draw();
+    if (events.some((e) => e.type === 'windup')) break;
+  }
+  const [a, b] = s.enemies.filter((e) => e.kind === 'boss');
+  if (!a || !b) assert.fail('missing duet');
+  const first = cast.headliner(a.uid);
+  const last = cast.headliner(b.uid);
+  if (!first || !last) assert.fail('missing costumes');
+  const strike = (target: 'both' | 'first' | 'last', lethal = true) => {
+    for (let i = 0; i < 600; i++) {
+      const active = target === 'last' ? b : a;
+      if (active.path.type === 'lunge' && active.at <= s.time + STEP) break;
+      advance(1);
+    }
+    if (lethal && target !== 'last') a.hp = 1;
+    if (lethal && target !== 'first') b.hp = 1;
+    const side = target === 'last' ? b.side : a.side;
+    const events =
+      target === 'both'
+        ? playButtons(s, 'L', 'R')
+        : playButtons(s, side === -1 ? 'L' : 'R');
+    dispatch(events);
+    draw();
+    return events;
+  };
+  return { ...rig, first, last, a, b, strike };
+}

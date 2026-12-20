@@ -52,8 +52,17 @@ export const BOSS_TOSS = fieldSound<Shot>(
   { max: 2 },
 );
 
-/** Short attacks with enough space for the next hoof and each boss's first real round. */
+// Each breakup shares the same slam and buzz. Only the material over the slam changes.
+function breakup(sound: FurySfx, gain: number, rate: number) {
+  return sfx(sound, gain, rate, 3, { max: 1, hapticMs: [38, 23, 65] });
+}
+
+/** The cast's entrances, reversals and final breakups. */
 export const OVERTURE_CUES = {
+  'boss-pop': breakup('fury-detonate', 1, 1),
+  'jaw-pop': breakup('jaw-snap', 0.88, 1.09),
+  'ice-pop': breakup('glassbreak', 0.83, 1.82),
+  'grill-pop': breakup('gore-ignite', 0.85, 1.35),
   'hoof-three': sfx('gumboot', 0.68, 0.8, 2),
   'hoof-two': sfx('gumboot', 0.68, 1, 2),
   'hoof-one': sfx('gumboot', 0.68, 1.25, 2),

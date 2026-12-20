@@ -7,6 +7,7 @@ import type { Show } from '../../show';
 import { stuntProp } from '../../gear/acts';
 import { RunningLink } from '../../scenery/showground/link';
 import { Debris } from '../debris';
+import { LastRevolution } from './engine';
 import { race, CATCH, RACE_TIME } from './race';
 
 const PRESS = 0.43;
@@ -34,7 +35,7 @@ function steam(mill: Container, art: FuryArt) {
 
 /** Both victims bulge out through the same casing. Only that link survives the break-up. */
 class SecondHelping extends Container {
-  readonly link;
+  private readonly link;
   private readonly head;
   private readonly tail;
   private readonly nip = new Point();
@@ -85,16 +86,19 @@ class SecondHelping extends Container {
   }
 
   /** Four empty legs catch the link, buckle under its weight and vault the bench. @hot */
-  flee(age: number, span: number) {
+  flee(age: number, stage: Show['stage']) {
     // The nose falls past the pony's somersault before the far knot swings in.
     const fall = ease.smoothstep((age - DROP) / (CATCH - DROP));
     const pendulum = Math.sin(Math.PI * ease.smoothstep(age / 0.2));
     const { casing } = this.link;
-    race(this.link, age, span);
+    race(this.link, age, stage.layout.span);
     casing.x += (1 - fall) * this.from.x;
     casing.y += (1 - ease.outQuad(age / CATCH)) * (this.from.y - casing.y);
     casing.rotation += (1 - fall) * this.pitch + 1.36 * pendulum;
     this.faces(1, 1, Math.sin(21 * age));
+    // Vault upstage of the victory rear without ever crossing the pony's face.
+    if (casing.x > 55 && this.parent !== stage.decor)
+      stage.decor.addChild(this);
   }
 
   override destroy() {
@@ -107,6 +111,23 @@ function footsteps(show: Show, prior: number, age: number) {
   if (prior < 0.66 && age >= 0.66) show.cues.play('leg-it');
 }
 
+function recoil(
+  body: Container,
+  from: Point,
+  side: Side,
+  p: number,
+  span: number,
+  engine: LastRevolution | null,
+) {
+  const kick = ease.outCubic(p);
+  const room = 1 - ease.smoothstep((span - 300) / 90);
+  const rise = (24 + 100 * room) * kick;
+  // Keep the face outside the ascending shoe even after a point-blank hoof.
+  const push = engine ? 238 - 40 * room - side * from.x : 44;
+  const brace = engine ? (42 + 4 * room) * ease.outCubic(p / 0.22) : 0;
+  body.position.set(from.x + side * push * kick, from.y - rise + brace);
+}
+
 /** The final recoil releases the old rollers and their supper on one clock. */
 export function regurgitate(
   show: Show,
@@ -115,10 +136,10 @@ export function regurgitate(
   side: Side,
   time: number,
   scatter: () => void,
-  press = PRESS,
+  deadline?: number,
 ) {
   const body = actor.view;
-  const { x, y } = body;
+  const from = new Point(body.x, body.y);
   const serving = new SecondHelping(show.art, side, body);
   const spray = steam(mill, show.art);
   const burst = () => {
@@ -126,9 +147,13 @@ export function regurgitate(
     scatter();
     actor.dispose();
   };
+  const press = deadline ?? PRESS;
+  const engine =
+    deadline === undefined ? null : new LastRevolution(body, mill, show.art);
   const span = press + RACE_TIME;
   let prior = 0;
-  show.cues.play('unminced');
+  // The winning rev starts on the hoof, before a returned egg reaches the mill.
+  if (!engine) show.cues.play('unminced');
   show.extras.play(
     span,
     serving,
@@ -138,19 +163,15 @@ export function regurgitate(
       prior = age;
       if (!body.destroyed) {
         const p = Math.min(1, age / press);
-        const kick = ease.outCubic(p);
-        const room = 1 - ease.smoothstep((show.stage.layout.span - 300) / 90);
-        body.position.set(x + side * 44 * kick, y - (24 + 100 * room) * kick);
+        recoil(body, from, side, p, show.stage.layout.span, engine);
         actor.finish(time + p * PRESS, p * PRESS);
         serving.squeeze(mill, p);
         spray.update(p, -71, 5);
+        engine?.pose(p, mill, body, side);
       }
       if (age < press) return;
       burst();
-      serving.flee(age - press, show.stage.layout.span);
-      // Vault upstage of the victory rear without ever crossing the pony's face.
-      if (serving.link.casing.x > 55 && serving.parent !== show.stage.decor)
-        show.stage.decor.addChild(serving);
+      serving.flee(age - press, show.stage);
     },
     burst,
   );

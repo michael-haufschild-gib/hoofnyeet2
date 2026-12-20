@@ -6,6 +6,7 @@ import type { Side } from '../../src/sim/types/types';
 import { Litter } from '../../src/view/arena/litter';
 import { CastView } from '../../src/view/cast';
 import { Acts } from '../../src/view/gear/acts';
+import { stageKnockout } from '../../src/view/players/knockout';
 import { curtainCall } from '../../src/view/headliners/exit';
 import type { Show } from '../../src/view/show';
 import { bossBout } from '../combat/late-cast';
@@ -18,15 +19,12 @@ function named(layer: Litter['view'], label: string) {
   return part;
 }
 
-async function supper(
+function bench(
   t: TestContext,
   art: ReturnType<typeof theatre>,
-  seed = 1,
-  span = 290,
+  span: number,
+  closingAge?: number,
 ) {
-  const { s, host } = bossBout(0, seed, 1984);
-  await art.prepareCommon();
-  await art.prepareStop(s.route, 0);
   const actors = new Litter().view;
   const floor = new Litter().view;
   const decor = new Litter().view;
@@ -35,14 +33,39 @@ async function supper(
   const extras = new Acts(fx);
   const metal: Side[] = [];
   const sounds: string[] = [];
-  const layout = { span };
+  const layout = {
+    span,
+    cx: span,
+    width: 2 * span,
+    ground: 340,
+    height: 480,
+    zoom: 1,
+  };
+  const noop = () => {};
   const show = {
     cast,
     extras,
     art,
     cues: { play: (cue: string) => sounds.push(cue) },
-    stage: { layout, decor, fx, scenery: { live: null } },
+    stage: {
+      layout,
+      decor,
+      fx,
+      scenery: { live: null },
+      closingAge,
+      closeUp: () => true,
+      shake: noop,
+    },
+    kills: 0,
+    machinery: extras,
+    hud: { purse: { add: noop } },
+    pads: { splash: noop },
+    ink: { shock: noop },
+    arena: { crowd: { splash: noop } },
     gore: {
+      spray: noop,
+      giblets: noop,
+      stain: noop,
       corpse: (_: unknown, exit: string, side: Side) => {
         assert.equal(exit, 'fling');
         metal.push(side);
@@ -60,6 +83,21 @@ async function supper(
     extras.update(time - age);
     age = time;
   };
+  return { cast, actors, fx, decor, extras, at, layout, sounds, metal, show };
+}
+
+async function supper(
+  t: TestContext,
+  art: ReturnType<typeof theatre>,
+  seed = 1,
+  span = 290,
+  closingAge?: number,
+) {
+  const { s, host } = bossBout(0, seed, 1984);
+  await art.prepareCommon();
+  await art.prepareStop(s.route, 0);
+  const stage = bench(t, art, span, closingAge);
+  const { cast, show, actors, fx } = stage;
   for (let tick = 0; tick < 1550; tick++) {
     cast.update(s, s.time, STEP, span);
     const events = stepOnce(s);
@@ -71,7 +109,8 @@ async function supper(
       const mill = named(body, 'mill');
       const tooth = named(mill, 'grinder');
       const before = tooth.y;
-      curtainCall(show, ev, s.time);
+      if (closingAge === undefined) curtainCall(show, ev, s.time);
+      else stageKnockout(show, ev, s);
       const link = named(fx, 'runaway sausage');
       const casing = named(link, 'casing');
       const feet = link.getChildrenByLabel('runner');
@@ -83,13 +122,7 @@ async function supper(
         casing,
         feet,
         link,
-        at,
-        extras,
-        fx,
-        decor,
-        layout,
-        sounds,
-        metal,
+        ...stage,
         side: ev.side,
       };
     }
@@ -108,6 +141,7 @@ void test('the Combine reverses its last forward tooth and holds the rear knot i
     const { body, mill, tooth, before, casing, feet, at, fx, metal, side } =
       await supper(t, art, seed, span);
     sides.push(side);
+    assert.equal(mill.getChildByLabel('heart of the machine', true), null);
     assert.equal(tooth.y, before);
     at(0.001);
     assert.ok(tooth.y < before);
@@ -224,4 +258,82 @@ void test('a cut during the squeeze or the escape releases the mill, both faces 
     assert.equal(feet.filter((f) => f.destroyed).length, 4);
     assert.equal(metal.length, age < 0.43 ? 0 : 7);
   }
+});
+
+void test('a winning Combine on either side swallows its running engine in the live teeth and blows apart with one reverse rev', async (t) => {
+  const art = theatre(t);
+  for (const [seed, span, delay] of [
+    [1, 290, 0],
+    [11, 508, 0.21],
+  ] as const) {
+    const { at, body, casing, mill, metal, sounds, side } = await supper(
+      t,
+      art,
+      seed,
+      span,
+      delay,
+    );
+    assert.deepEqual(sounds, ['unminced', 'boss-crack']);
+    const motor = named(mill, 'heart of the machine');
+    const drive = named(motor, 'flywheel');
+    const shaft = named(motor, 'piston');
+    const eyes = body.getChildrenByLabel('popping eye', true);
+    assert.equal(eyes.length, 2);
+    const press = 0.5 - delay;
+    at(press * 0.36);
+    const centre = body.toLocal({ x: 0, y: 0 }, motor);
+    assert.ok((body.pivot.x - centre.x) * side > 88);
+    assert.ok(Math.abs(body.pivot.y - centre.y) < 12);
+    assert.ok(motor.scale.x >= 1);
+    const spin = drive.rotation;
+    const reach = shaft.y;
+    at(press * 0.54);
+    assert.ok(Math.abs(spin - drive.rotation) > 1);
+    assert.ok(Math.abs(reach - shaft.y) > 5);
+    at(press * 0.82);
+    assert.equal(eyes.filter((e) => e.visible && e.width > 44).length, 2);
+    const out = body.toGlobal(body.pivot);
+    assert.ok(Math.abs(out.x - side * (span === 290 ? 198 : 238)) < 1);
+    assert.equal(named(mill, 'arterial spray').visible, true);
+    at(press * 0.96);
+    const nip = mill.toGlobal({ x: -71, y: 5 });
+    const hub = motor.toGlobal({ x: 0, y: 0 });
+    assert.ok(Math.hypot(nip.x - hub.x, nip.y - hub.y) < 0.001);
+    assert.ok(motor.scale.y < 0.15);
+    assert.equal(metal.length, 0);
+    at(press + 0.001);
+    assert.deepEqual(metal, Array(7).fill(side));
+    assert.equal(motor.destroyed, true);
+    assert.equal(casing.destroyed, false);
+    at(0.501);
+    assert.deepEqual(sounds, [
+      'unminced',
+      'boss-crack',
+      'boss-slam',
+      'boss-pop',
+    ]);
+  }
+});
+
+void test('the Combine snatches the same cylinders after a missed draw and releases the engine on a cut', async (t) => {
+  const art = theatre(t);
+  const missed = await supper(t, art, 1, 290, 0.21);
+  const fast = await supper(t, art, 1, 290, 0.21);
+  let tick = 1;
+  for (const end of [10, 20, 30]) {
+    while (tick <= end) fast.at(tick++ / 120);
+    missed.at(end / 120);
+    for (const part of ['piston', 'popping eye', 'flywheel']) {
+      const pin = { x: 7, y: -8 };
+      const a = named(fast.body, part).toGlobal(pin);
+      const b = named(missed.body, part).toGlobal(pin);
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.0001);
+    }
+  }
+  const motor = named(missed.mill, 'heart of the machine');
+  missed.extras.clear();
+  missed.at(0.6);
+  assert.equal(motor.destroyed, true);
+  assert.equal(missed.metal.length, 0);
+  assert.deepEqual(missed.sounds, ['unminced', 'boss-crack']);
 });

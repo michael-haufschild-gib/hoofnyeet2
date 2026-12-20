@@ -8,6 +8,7 @@ import type { Banner } from './banner';
 import type { Acts } from './gear/acts';
 import type { Gizmos } from './gear/gizmos';
 import type { Loadout } from './gear/loadout';
+import type { MeatPress } from './headliners/press';
 import type { CastView } from './cast';
 import type { Halftime } from './halftime/halftime';
 import type { Gore } from './gore';
@@ -31,6 +32,7 @@ export interface Show {
   halftime: Halftime;
   art: FuryArt;
   cast: CastView;
+  press: MeatPress;
   gore: Gore;
   popups: Popups;
   hud: Hud;

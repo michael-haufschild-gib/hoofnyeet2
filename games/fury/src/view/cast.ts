@@ -5,12 +5,11 @@ import { plusOneAt } from '../sim/content/realms';
 import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { shoveDone } from '../sim/combat/paths';
-import { openingHelmet } from '../sim/combat/carry';
 import { HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
 import { CONTACT_TIME, winningDelay } from './pony/strike';
 import { COUNTER_FLIGHT } from './headliners/counter';
-import { Headliner } from './headliners/headliner';
+import { Headliner, armouredRound } from './headliners/headliner';
 import { fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
 import { CastMember } from './players/member';
@@ -223,7 +222,7 @@ export class CastView {
         first,
       );
       if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
-      this.dress(s.stop, e, member);
+      this.dress(s, e, member, span);
       if (first) this.soapbox.approach(this.layer, s, e, member, time, span);
     }
     this.removeMissing();
@@ -266,15 +265,17 @@ export class CastView {
     return member;
   }
 
-  private dress(stop: number, e: Enemy, member: CastMember) {
+  private dress(s: FuryState, e: Enemy, m: CastMember, span: number) {
     const { cap, tins, helmeted } = this;
     if (e.hard) {
       helmeted.add(e.uid);
-      member.seat(e, this.layer, cap);
+      m.seat(e, this.layer, cap);
       tins.hold(e.uid, cap, e.shove ? shoveDone(e.shove, this.impactTime) : 1);
     }
-    const boss = member.player;
-    if (!(boss instanceof Headliner) || !openingHelmet(stop, e)) return;
+    const boss = m.player;
+    if (!(boss instanceof Headliner)) return;
+    boss.lowerGate(s, e, s.time, span, this.art);
+    if (!armouredRound(s, e)) return;
     const load = boss.seatLoad(this.layer, e.side, cap);
     if (load > 0) helmeted.add(tins.load(e.uid, cap, load));
   }

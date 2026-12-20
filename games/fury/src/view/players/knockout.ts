@@ -4,7 +4,9 @@ import { isSolarBoss } from '../../sim/content/bosses';
 import type { FuryCue } from '../../audio/cues';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import { lootFountain } from '../gear/loot';
-import { curtainCall } from '../headliners/exit';
+import { PRESS_Y } from '../headliners/press';
+import { pressTicket } from '../headliners/epitaph';
+import { curtainCall, crushPair } from '../headliners/exit';
 import { sendItBack } from '../headliners/counter';
 import { returnSupper } from '../banquet/serving';
 import type { OrganAct } from '../offal/burst';
@@ -115,6 +117,22 @@ function announceKill(show: Show, ev: Knockout, x: number, y: number) {
   if (isSolarBoss(ev.actor)) supernova(show, x, y);
 }
 
+const BREAKUP: Partial<Record<Knockout['actor'], FuryCue>> = {
+  jaws: 'jaw-pop',
+  frostbite: 'ice-pop',
+  widow: 'grill-pop',
+};
+
+function cueRupture(show: Show, ev: Knockout) {
+  const pop = ev.duel || ev.cause === 'super' ? undefined : BREAKUP[ev.actor];
+  show.cues.play(ev.actor === 'baler' ? 'unminced' : 'boss-wind');
+  show.extras.after(KNOCKOUT_CUES.breakup, () => {
+    show.stage.shake(0.73);
+    show.cues.play('boss-slam');
+    show.cues.play(pop ?? 'boss-pop');
+  });
+}
+
 /** The winning blow gets a clear frame before the prize money and the front row react. */
 function finishBout(
   show: Show,
@@ -124,7 +142,10 @@ function finishBout(
   y: number,
 ) {
   const time = s.time;
-  const first = show.stage.closeUp(x, y, s.stop);
+  const crush = ev.duel?.stage === 'clash' && pressTicket(s);
+  const first = crush
+    ? show.stage.closeUp(0, PRESS_Y, s.stop)
+    : show.stage.closeUp(x, y, s.stop);
   const blood = bloodFor(ev);
   const impact = () => {
     show.stage.shake(0.55);
@@ -134,17 +155,13 @@ function finishBout(
   let tillX = x;
   let tillY = y;
   if (first) {
-    show.cues.play('boss-wind');
-    show.extras.after(KNOCKOUT_CUES.breakup, () => {
-      show.stage.shake(0.73);
-      show.cues.play('boss-slam');
-      show.cues.play('boss-pop');
-    });
+    cueRupture(show, ev);
     show.extras.after(KNOCKOUT_CUES.coin, () =>
       lootFountain(show, tillX, tillY),
     );
   }
-  if (ev.cause !== 'return') impact();
+  const delayed = ev.cause === 'return' ? impact : undefined;
+  if (!delayed) impact();
   const shatter = (bx: number, by: number) => {
     const at = toUnit(show.stage.layout, bx, by);
     show.ink.shock(at.x, at.y, 1.05);
@@ -156,8 +173,15 @@ function finishBout(
     tillX = bx;
     tillY = by;
   };
+  if (crush) {
+    show.press.catch(show, ev, delayed);
+    return show.extras.after(KNOCKOUT_CUES.breakup, () => {
+      crushPair(show);
+      shatter(0, PRESS_Y);
+    });
+  }
   show.cast.blows.after(ev.uid, () => {
-    if (ev.cause === 'return') impact();
+    delayed?.();
     curtainCall(show, ev, time, shatter);
   });
 }
@@ -166,17 +190,23 @@ function finishBout(
 function deflect(show: Show, ev: Knockout, s: FuryState) {
   if (s.phase !== 'clear') {
     show.popups.award(ev);
-    show.cues.play(killCue(show, ev), show.roll());
+    // A round that rammed the guard already has its own rebound on the bonk.
+    const cue = killCue(show, ev);
+    const draw = show.roll();
+    if (cue !== 'kill-shot' || !show.cast.blows.held(ev.uid, 'ram'))
+      show.cues.play(cue, draw);
   }
-  show.cast.blows.after(ev.uid, () => {
-    const body = show.cast.take(ev.uid, true);
-    if (!body) return;
-    const { player, recipient } = body;
-    if (!recipient) return launchBody(show, ev, body, 'fling', null);
-    if (recipient.actor === 'turkey' && player)
-      returnSupper(show, player.view, recipient.view, ev.side);
-    else sendItBack(show, body, recipient, ev.side);
-  });
+  show.cast.blows.after(ev.uid, () => throwBack(show, ev));
+}
+
+function throwBack(show: Show, ev: Knockout) {
+  const body = show.cast.take(ev.uid, true);
+  if (!body) return;
+  const { player, recipient } = body;
+  if (!recipient) return launchBody(show, ev, body, 'fling', null);
+  if (recipient.actor === 'turkey' && player)
+    return returnSupper(show, player.view, recipient.view, ev.side);
+  sendItBack(show, body, recipient, ev.side);
 }
 
 function launchBody(
@@ -256,6 +286,15 @@ function bossKill(
   x: number,
   y: number,
 ) {
+  if (ev.duel?.stage === 'rail' && pressTicket(s)) {
+    if (s.phase === 'clear') return show.press.catch(show, ev);
+    show.popups.award(ev);
+    return show.press.catch(show, ev, () => {
+      show.stage.shake(0.35);
+      show.gore.spray(x, y, bloodFor(ev), 14, ev.side);
+      show.cues.play('glove-boing');
+    });
+  }
   if (s.phase === 'clear') return finishBout(show, ev, s, x, y);
   const time = s.time;
   show.cast.blows.after(ev.uid, () => {

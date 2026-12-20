@@ -216,10 +216,16 @@ class Blow {
   advance(time: number, edge: number, span: number) {
     // Delay the squash without changing which press owns the hind leg.
     this.plantedAt ??= time - this.at > CONTACT_TIME ? time : this.at;
+    const pinned = this.kind === 'repel' && this.holding();
     this.age = time - this.plantedAt;
     if (this.holding()) {
       this.squeeze(edge);
       return false;
+    }
+    // Spring off the compressed rump when the surviving boss goes back to its perch.
+    if (pinned) {
+      this.origin.x = this.member.x;
+      this.origin.y = this.member.y;
     }
     this.restore();
     if (this.after) {
@@ -343,9 +349,12 @@ export class Blows {
     }
   }
 
-  /** Repose a survivor only when its foot has let go. */
-  held(uid: number) {
-    return this.active.get(uid)?.holding() ?? false;
+  /** The same round can leave under a hoof, a guard or an active special. */
+  held(uid: number, kind?: Kind) {
+    const blow = this.active.get(uid);
+    return (
+      !!blow && (kind === undefined || blow.kind === kind) && blow.holding()
+    );
   }
 
   /** Bridge the hit to the moving mark on the far side. */

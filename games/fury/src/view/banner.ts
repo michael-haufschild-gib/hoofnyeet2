@@ -7,12 +7,15 @@ import { KNOCKOUT_CUES } from '../content/finish';
 import { type BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../packages/core/src/index';
 import { ringLettering } from './controls/print';
-import { isBank } from '../sim/content/roster';
 import type { FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import {
+  bankBill,
+  headlineArea,
   callRetry,
+  nextCall,
+  WARNING_AT,
   specialBilling,
   liftPunchline,
   wrapHeadline,
@@ -22,30 +25,9 @@ import {
 import type { HitLabelRoom, Layout } from './stage';
 
 const LESSON_TIME = 1.2;
+const SLAM_TIME = 0.16;
 
 type Wing = keyof Layout['sky']['wings'];
-
-/** Use the empty nameplate, or the gap under the far plate at a double bill. */
-function bankBill(s: FuryState, card: Card | null): Wing | null {
-  if (!card?.billing && card?.move !== 'orbital') return null;
-  if (!s.enemies.some((e) => isBank(e.actor))) return null;
-  if (card.billing !== 1) return 'duet';
-  const boss = s.enemies.find((e) => e.kind === 'boss');
-  return boss?.side === 1 ? 'left' : 'right';
-}
-
-function headlineArea(
-  s: FuryState,
-  layout: Layout,
-  introducing: boolean,
-  wing: Wing | null,
-) {
-  if (s.phase !== 'boss') return layout.sky;
-  if (introducing && wing) return layout.sky.wings[wing];
-  if (introducing && !s.meter.special && !layout.portrait)
-    return layout.sky.opening;
-  return introducing ? layout.sky.bout : layout.sky.ring;
-}
 
 /** The announcer: title cards that slam in over the middle of the playfield. */
 export class Banner {
@@ -88,22 +70,20 @@ export class Banner {
     return { ...card, sub: card.sub + '\n' + prior.line };
   }
 
-  private holdsFloor(card: Card) {
-    if (card.ink) return false;
-    const prior = this.card;
-    if (prior?.lesson && this.age === 0)
-      return !specialBilling(card) && card.move !== 'orbital';
-    if (!prior || this.age >= this.span) return false;
-    return (
-      prior.move === 'orbital' ||
-      (prior.ink && this.age < 0.48) ||
-      (card.minor && !prior.minor)
-    );
-  }
-
-  /** Shows a card, replacing a minor one but never cutting off a major one. */
+  /** Hand off the bill without letting a missed warning resurface after a new move. */
   show(card: Card) {
-    if (this.holdsFloor(card)) return;
+    const turn = nextCall(card, this.card, this.age, this.span);
+    if (turn === 'drop') return;
+    if (this.pending[0]?.move === 'warning') {
+      if (card.move === 'auto') return;
+      this.pending.shift();
+    }
+    if (turn === 'follow') {
+      this.span = Math.min(this.span, WARNING_AT);
+      this.pending.unshift(card);
+      return;
+    }
+    this.keepWarning(card);
     const title = card.ready
       ? (this.ready ??= this.view.addChildAt(ringLettering(72), 1))
       : this.normal;
@@ -117,12 +97,29 @@ export class Banner {
     this.title.tint = card.color ?? 0xffffff;
     this.age = 0;
     this.span = card.span ?? 1.6;
+    if (this.pending[0]?.move === 'warning')
+      this.span = Math.min(this.span, WARNING_AT);
+  }
+
+  // At high refresh rates the warning can be a single frame ahead of the command.
+  private keepWarning(card: Card) {
+    if (
+      this.age < SLAM_TIME &&
+      this.card?.move === 'warning' &&
+      specialBilling(card)
+    )
+      this.pending.unshift(this.card);
   }
 
   /** Lines a card up to follow whatever is showing now. */
   queue(card: Card, first = false) {
     if (first) this.pending.length = 0;
     this.pending.push(card);
+  }
+
+  private nextIn(phase: FuryState['phase']) {
+    const card = this.pending.shift();
+    return phase === 'boss' || card?.move !== 'warning' ? card : undefined;
   }
 
   /** Brings on the next card in line, which need not wait for a minor one. */
@@ -135,7 +132,7 @@ export class Banner {
       this.age = this.span;
       return;
     }
-    const next = this.pending.shift();
+    const next = this.nextIn(s.phase);
     if (!next) return;
     const late = this.age - this.span;
     this.show(next);
@@ -351,7 +348,7 @@ export class Banner {
     const room = sky.bottom - sky.top;
     const withSub = this.sub.visible;
     const headline = this.card?.minor ? 53 : 81;
-    const rise = Math.max(0, 1 - this.age / 0.16);
+    const rise = Math.max(0, 1 - this.age / SLAM_TIME);
     const squash = Math.max(0, 1 - Math.abs(this.age - 0.11) * 13);
     const share = this.subtitleShare(room / ui);
     const size = Math.min(
@@ -371,7 +368,11 @@ export class Banner {
     );
     const block = this.title.height + wide * tilt;
     this.title.y = sky.top + (room - subtitle) * 0.5;
-    const alpha = Math.min(1, (1 - this.age / this.span) * 5);
+    const enter =
+      this.card?.move === 'warning'
+        ? ease.smoothstep((this.age - 0.02) / 0.06)
+        : 1;
+    const alpha = Math.min(enter, (1 - this.age / this.span) * 5);
     this.title.alpha = alpha;
     if (!withSub) return;
     const y = this.title.y + (block + subtitle) * 0.5;

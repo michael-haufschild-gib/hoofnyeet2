@@ -57,7 +57,23 @@ function onWhiff(show: Show, s: FuryState, ev: Of<'kick'>) {
   if (call) popAt(show, call, ev.side * 176, -165, 0xffd599, 23, 0.75);
 }
 
-function onKick(show: Show, s: FuryState, ev: Of<'kick' | 'super'>) {
+// A helper can excuse the same empty swing. Only a clang on this hoof gets the tin note.
+function hoofNote(ev: Of<'kick'>, volley?: readonly FuryEvent[]): FuryCue {
+  if (ev.grade === 'perfect') return 'kick-perfect';
+  if (
+    ev.d === 0 &&
+    volley?.some((e) => e.type === 'clang' && e.side === ev.side)
+  )
+    return 'parry';
+  return 'kick-good';
+}
+
+function onKick(
+  show: Show,
+  s: FuryState,
+  ev: Of<'kick' | 'super'>,
+  volley?: readonly FuryEvent[],
+) {
   if (show.pony.kick(s, ev)) show.arena.crowd.cheer(0);
   show.pads.press(ev.side);
   if (ev.type === 'super' || (s.phase === 'clear' && ev.d === 0)) return;
@@ -69,7 +85,7 @@ function onKick(show: Show, s: FuryState, ev: Of<'kick' | 'super'>) {
   const perfect = ev.grade === 'perfect';
   if (perfect) show.pony.burst(0.4);
   show.stage.zoomPunch(perfect ? 0.03 : 0.012);
-  show.cues.play(perfect ? 'kick-perfect' : 'kick-good');
+  show.cues.play(hoofNote(ev, volley));
 }
 
 /** What a perfect kick is called. In the gore rain, now and then: whoa. */
@@ -208,7 +224,7 @@ function onClang(show: Show, s: FuryState, ev: Of<'clang'>) {
     popAt(show, 'CLANG!', where.x, where.y - where.h * 0.75, 0xbfd8ff, 24);
   }
   show.clanged = s.time;
-  show.cues.play('clang');
+  if (!ev.side) show.cues.play('clang');
 }
 
 function onMisc(show: Show, ev: FuryEvent) {
@@ -227,11 +243,16 @@ function onMisc(show: Show, ev: FuryEvent) {
 }
 
 /** Stages one combat event: gore, camera, labels and the sounds the event alone does not decide (FURY_CUES.on has the rest). */
-export function directCombat(show: Show, s: FuryState, ev: FuryEvent) {
+export function directCombat(
+  show: Show,
+  s: FuryState,
+  ev: FuryEvent,
+  volley?: readonly FuryEvent[],
+) {
   switch (ev.type) {
     case 'kick':
     case 'super':
-      return onKick(show, s, ev);
+      return onKick(show, s, ev, volley);
     case 'hit':
       return onHit(show, s, ev);
     case 'bowled':

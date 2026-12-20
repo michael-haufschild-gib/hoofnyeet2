@@ -26,6 +26,7 @@ import { PonyOutfit } from './outfit/wardrobe';
 import { Backfire } from './pony/backfire';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, jigKick, kickStrength, poseExtras } from './pony/extras';
+import { duckBelowPress } from './pony/duck';
 import { PonyMoves } from './pony/moves';
 import { PonyPortrait } from './pony/portrait';
 import { Somersault } from './pony/somersault';
@@ -91,7 +92,7 @@ export class PonyView {
     .ellipse(0, 0, 48, 6)
     .fill({ color: 0x160b15, alpha: 0.15 });
   /** The pony rig, shared and read-only. */
-  readonly rig: Rig;
+  readonly rig = ponyRig();
   /** This frame's solved pose in the pony's own axes. */
   readonly pose: Pose;
   private readonly drawn: RigView;
@@ -99,6 +100,7 @@ export class PonyView {
   private readonly spatter: PonySpatter;
   private readonly moves: PonyMoves;
   private readonly jump: Somersault;
+  private readonly duck = duckBelowPress(this.rig);
   private readonly gag: Backfire;
   readonly outfit: PonyOutfit;
   private readonly feet: Record<Side, StrikingHoof>;
@@ -133,7 +135,6 @@ export class PonyView {
    * art as drawn.
    */
   constructor(art: FuryArt, painter?: CoatPainter, world?: Container) {
-    this.rig = ponyRig();
     this.pose = createPose(this.rig);
     const scope = createScope('pony');
     this.view = new Aura(painter ?? null, scope);
@@ -318,6 +319,10 @@ export class PonyView {
     };
   }
 
+  private seated(s: FuryState) {
+    return this.moves.attacks.seated && s.meter.detonationTick === undefined;
+  }
+
   /** Samples, layers and solves this frame's pose, draws it, and moves what follows the body. */
   private place(s: FuryState, time: number, jig: Jig) {
     const spin =
@@ -332,10 +337,7 @@ export class PonyView {
     this.portrait.take.stage(s, this.pose, time);
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift });
     this.moves.attacks.command.grip(this.pose, this.facing);
-    this.solve(
-      this.pose,
-      this.moves.attacks.seated && s.meter.detonationTick === undefined,
-    );
+    this.solve(this.pose, this.duck(s, this.pose) || this.seated(s));
     this.plant(time - winningDelay(s));
     this.drawn.apply(this.pose);
     this.spatter.pose(this.wet, time - s.pony.lastKick.at);
@@ -371,7 +373,9 @@ export class PonyView {
     const a = this.feet[-1].apply(this.pose, time, rear, face, split);
     const b = this.feet[1].apply(this.pose, time, far, face, split);
     if (!a) this.gag.whip(this.pose, this.feet[-1]);
-    this.view.zIndex = a || b ? CONTACT_LANE + 1 : 7;
+    // The routine holds centre stage under the guard badge until a real heel lands.
+    const stage = this.moves.attacks.command.active ? CONTACT_LANE : 7;
+    this.view.zIndex = a || b ? CONTACT_LANE + 1 : stage;
   }
 
   private turn(s: FuryState, time: number, jig: Jig, press: Side | null) {

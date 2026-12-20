@@ -8,6 +8,7 @@ import {
   type Skin,
 } from '../../../../../packages/rig/src/index';
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
+import { Cowcatcher } from './rampart';
 import { openingHelmet } from '../../sim/combat/carry';
 import { isSolarBoss, type BossActor } from '../../sim/content/bosses';
 import { bossAmmo } from '../../sim/content/realms';
@@ -168,6 +169,14 @@ function loosen(
   };
 }
 
+/** An unbroken plate feeds the same tin helmet from the barrel to the live round. */
+export function armouredRound(s: FuryState, e: Enemy) {
+  return (
+    openingHelmet(s.stop, e) ||
+    (s.rampart?.stage === 'load' && s.rampart.owner === e.uid)
+  );
+}
+
 /**
  * One boss. Place view at (sample.x, -sample.y). All its pins and loose
  * pieces are relative to that point. A wound never delays a live lunge.
@@ -188,6 +197,7 @@ export class Headliner {
   private readonly opening;
   private readonly scale: number;
   private cold = 0;
+  private barrier?: Cowcatcher;
 
   constructor(
     actor: BossActor,
@@ -240,6 +250,29 @@ export class Headliner {
       this.view.addChild(this.disc.view);
     }
     this.view.addChild(this.puppet.view, this.shot, this.fuse.view);
+  }
+
+  /** The plough lives behind the moving round, so even a skimming pitch stays in view. */
+  lowerGate(s: FuryState, e: Enemy, time: number, span: number, art: FuryArt) {
+    if (!s.rampart) return this.liftGate();
+    if (!this.barrier) {
+      this.barrier = new Cowcatcher(
+        this.view,
+        e.side,
+        art.actor(bossAmmo(e.actor)),
+        s.stop,
+      );
+      this.view.addChildAt(
+        this.barrier.view,
+        this.view.getChildIndex(this.shot),
+      );
+    }
+    this.barrier.pose(s, e, s.rampart, time, span, this.muzzle);
+  }
+
+  private liftGate() {
+    this.barrier?.view.destroy({ children: true, context: true });
+    this.barrier = undefined;
   }
 
   /** A point just inside the leading edge of the posed limb. */
@@ -327,7 +360,7 @@ export class Headliner {
     const loaded = this.performance.loaded;
     this.shot.visible = loaded > 0;
     if (!this.shot.visible) return;
-    this.shot.tint = openingHelmet(s.stop, e) ? TINNED : 0xffffff;
+    this.shot.tint = armouredRound(s, e) ? TINNED : 0xffffff;
     this.projectile?.flail(time * 2.2);
     this.shot.position.set(this.muzzle.x, this.muzzle.y);
     const scale = this.scale * loaded;
@@ -337,6 +370,7 @@ export class Headliner {
 
   /** Carry a detached death pose through the hit before flinging its parts. */
   finish(time: number, age = 0) {
+    this.liftGate();
     this.performance.finish(time);
     this.fuse.view.visible = false;
     if (this.opening instanceof Grinder) this.opening.reverse(age);

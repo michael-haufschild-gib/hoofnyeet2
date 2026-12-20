@@ -1,5 +1,7 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
+import type { BossActor } from '../../../sim/content/bosses';
+import { headlinerPath } from '../../players/program';
 import type { ActorId } from '../../../sim/content/roster';
 import type { FuryArt } from '../../art';
 import { Player } from '../../players/player';
@@ -121,4 +123,16 @@ export class Cameo {
       },
     };
   }
+}
+
+/** Cut one moving part out of the headliner's painted sheet. */
+export function headlinerPiece(
+  art: FuryArt,
+  actor: BossActor,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  return new Sprite(art.frame(headlinerPath(actor), x, y, w, h));
 }

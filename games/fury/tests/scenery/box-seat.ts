@@ -78,5 +78,5 @@ export async function mountShowground(t: TestContext, stop: number, fade = 0) {
     world.destroy({ children: true, context: true });
   });
   const frame = (seconds: number, shift = 0) => paper.place(shift, seconds, 0);
-  return { paper, rig, view: rig.view, world, fit, rival, frame };
+  return { paper, rig, view: rig.view, world, fit, rival, frame, cast, art };
 }

@@ -1,4 +1,11 @@
-import { hasAct, type BossActor } from '../../sim/content/bosses';
+import { bossAt, plusOneAt } from '../../sim/content/realms';
+import type { FuryState } from '../../sim/types/types';
+import {
+  bossAct,
+  isSolarBoss,
+  hasAct,
+  type BossActor,
+} from '../../sim/content/bosses';
 import type { ActorId } from '../../sim/content/roster';
 
 const CAUSE_OF_DEATH: Readonly<Record<BossActor, string>> = {
@@ -47,4 +54,17 @@ export function epitaph(actor: ActorId, duet: boolean) {
   const line = CAUSE_OF_DEATH[actor];
   if (!duet) return line;
   return line.length < 24 ? 'DOUBLE! • ' + line : 'TWO STIFFS. ONE FUNERAL.';
+}
+
+/** Original set pieces and Shellac Falls keep their own exits on reordered bills. */
+export function pressTicket(s: FuryState) {
+  if (!s.duel) return false;
+  const host = bossAt(s.route, s.stop).actor;
+  if (host === 'sugar' || isSolarBoss(host) || !bossAct(host).round)
+    return false;
+  const guest = plusOneAt(s.route, s.stop)?.actor;
+  return (
+    guest === 'cuckoo' ||
+    !!(guest && !isSolarBoss(guest) && bossAct(guest).round)
+  );
 }

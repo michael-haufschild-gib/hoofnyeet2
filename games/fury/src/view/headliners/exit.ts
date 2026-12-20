@@ -4,10 +4,14 @@ import { actorDef } from '../../sim/content/roster';
 import type { FuryEvent } from '../../sim/types/types';
 import type { Show } from '../show';
 import { regurgitate } from '../openers/reverse/serving';
+import { Pedicure } from '../openers/reverse/skate';
+import { SecondBite } from '../openers/reverse/fossil';
+import { Uppercut } from '../openers/reverse/uppercut';
 import type { Headliner } from './headliner';
 import { brokenPose, lastBurst } from './finish';
 import { COUNTER_FLIGHT } from './counter';
 
+import { PRESS_Y } from './press';
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 function parting(ev: Knockout) {
   return ev.actor === 'turkey' && ev.cause === 'return'
@@ -21,7 +25,7 @@ function fragmentSide(ev: Knockout, x: number) {
 }
 
 /** Throw the nearest part through the glass unless a returning act needs the middle of the track. */
-function breakUp(show: Show, actor: Headliner, ev: Knockout) {
+function breakHeadliner(show: Show, actor: Headliner, ev: Knockout) {
   const { x, y, pivot, scale, rotation } = actor.view;
   const c = Math.cos(rotation);
   const r = Math.sin(rotation);
@@ -81,7 +85,7 @@ export function curtainCall(
   const hit = ev.backfire ? 'backfire' : returned ? 'return' : 'hoof';
   actor.hit(time, hit);
   const burst = () => {
-    breakUp(show, actor, ev);
+    breakHeadliner(show, actor, ev);
     shatter?.(view.x, view.y);
   };
   const mill = actor.chute;
@@ -96,6 +100,20 @@ export function curtainCall(
       span || undefined,
     );
   playExit(show, actor, ev, time, span, burst);
+}
+
+// Keep first casualties within their own side while the other boss is still live.
+function reversal(show: Show, actor: Headliner, winning: boolean) {
+  const { view } = actor;
+  switch (actor.actor) {
+    case 'jaws':
+      return winning ? new Uppercut(view, show.art) : null;
+    case 'frostbite':
+      return new Pedicure(view, show.art, winning);
+    case 'widow':
+      return new SecondBite(view, show.art, winning);
+  }
+  return null;
 }
 
 function playExit(
@@ -115,9 +133,12 @@ function playExit(
     view,
     show.stage.world,
   );
-  const delay = Math.max(held ?? parting(ev), span);
+  const closing = held ?? parting(ev);
+  const delay = Math.max(closing, span);
   const seated = held !== undefined && ev.actor === 'lobster';
-  const recoil = span > 0 && !seated && (held ?? 0) < 0.52;
+  const recoil = span > 0 && !seated && closing < 0.52;
+  // A late first doughnut already owns the mouth through the breakup.
+  const trick = closing === parting(ev) ? reversal(show, actor, recoil) : null;
   show.extras.play(
     delay,
     view,
@@ -128,11 +149,29 @@ function playExit(
         view.rotation = rotation;
         view.y = y;
         const { ground, zoom } = show.stage.layout;
-        return brokenPose(actor, time, ev.side, k, ground / zoom);
+        brokenPose(actor, time, ev.side, k, ground / zoom);
+      } else {
+        view.y = seated ? y : y - k * (72 - k * 43);
+        actor.finish(time + k * delay);
       }
-      view.y = seated ? y : y - k * (72 - k * 43);
-      actor.finish(time + k * delay);
+      trick?.pose(k, view, ev.side, show.stage.layout.span);
     },
     burst,
   );
+}
+
+/** Break both bodies on the shared contact only after the pistons meet. */
+export function crushPair(show: Show) {
+  const caught = show.press.crush(show);
+  if (!caught) return;
+  lastBurst(show, 0, PRESS_Y, 1);
+  for (const { actor, ev } of caught) {
+    if (actor) breakHeadliner(show, actor, ev);
+    if (ev.duel?.stage === 'rail') {
+      const blood = actorDef(ev.actor).blood;
+      show.gore.spray(0, PRESS_Y, blood, 25, ev.side);
+      show.gore.giblets(0, PRESS_Y, blood, 5, ev.side);
+    }
+    actor?.dispose();
+  }
 }

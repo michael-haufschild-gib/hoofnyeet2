@@ -110,7 +110,9 @@ export function billWave(show: Show, s: FuryState, ev: Opening) {
   show.stunts.liftChorus(s.step);
   const solar = sunStop(s.route, s.stop);
   show.arena.doom.down = solar;
-  const [title, sub] = CHALLENGES[bossAt(s.route, s.stop).actor];
+  const [title, sub] = s.rampart
+    ? ['SMASH THE WALL!', 'OR IT FIRES BACK']
+    : CHALLENGES[bossAt(s.route, s.stop).actor];
   show.banner.show({
     title,
     sub,
@@ -120,4 +122,29 @@ export function billWave(show: Show, s: FuryState, ev: Opening) {
     span: 2.6,
   });
   show.cues.play('boss-roll');
+}
+
+/** Give the loose steel its own warning before the boss can load it. */
+export function billRampart(
+  show: Show,
+  ev: Extract<FuryEvent, { type: 'rampart' }>,
+) {
+  if (ev.stage === 'spill') {
+    show.cues.play('crunch-bones');
+    return show.banner.show({
+      title: 'INCOMING!',
+      color: 0xffb548,
+      span: 0.86,
+      move: 'warning',
+    });
+  }
+  show.cues.play('train-wreck');
+  show.arena.crowd.rave(3);
+  show.stage.shake(0.58);
+  show.banner.show({
+    title: 'SCRAP METAL!',
+    color: 0x93fbf3,
+    span: 0.86,
+    minor: true,
+  });
 }

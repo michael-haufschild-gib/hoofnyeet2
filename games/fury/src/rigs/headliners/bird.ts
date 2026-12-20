@@ -13,7 +13,8 @@ export const ALARM: HeadlinerPlan = {
     ['beak', 'clock', 1, 26, -33, 132, 4, [138, 225]],
     ['bells', 'clock', 4, 16, 84, 174, 3],
     ['hammer', 'clock', 5, 7, 17, 110, 5, [30, 252], 0.69],
-    ['spare', 'beak', [null, 3], 1, -69, 113, 6],
+    // The upper brass stud stays on the crest as the lip swings off the goggles.
+    ['spare', 'beak', [null, 3], -12, -115, 113, 6, [111, 27]],
   ],
   feed: ['bells', 54, -23],
   bullseye: ['beak', 6, -41],
@@ -198,9 +199,10 @@ export const ALARM: HeadlinerPlan = {
   ],
   struck: [
     hinge('beak', [0, 0, SNAP], [0.27, -0.36], [0.61, 0.23], [1, 0]),
-    hinge('hammer', [0, 0], [0.37, -1.36], [1, 0]),
+    hinge('hammer', [0, 0], [0.37, -1.36], [0.56, -0.13], [1, 0]),
     hinge('bells', [0, 0], [0.24, -0.42], [0.6, 0.38], [1, 0]),
     reveal('spare', [0, null], [0.12, 3], [0.75, null]),
-    heave('spare', [0, -34], [0.28, 11], [0.56, 0], [1, -47]),
+    heave('spare', [0, -34], [0.28, 11], [0.56, -9], [1, -47]),
+    hinge('spare', [0.28, 0], [0.56, 1.56], [0.75, 1.23]),
   ],
 };

@@ -236,8 +236,10 @@ export class BossGauge extends Gauge {
       this.visible = false;
       return;
     }
-    const age = this.hurt(s.time, boss?.hp ?? 0);
-    this.visible = !!boss || age < 0.53;
+    const age = this.hurt(s, boss?.hp ?? 0);
+    // Let the empty sockets register through contact, then clear the face before the jaws close.
+    this.alpha = boss ? 1 : 1 - ease.smoothstep((age - 0.075) / 0.1);
+    this.visible = this.alpha > 0;
     if (!this.visible) return;
     this.drawArmour(layout, age, boss, s);
   }
@@ -268,24 +270,25 @@ export class BossGauge extends Gauge {
       ratio <= 0.5 ? 0xff613f : 0xff2954,
     );
     this.scale.y = layout.board.plateScale;
-    this.alpha = boss ? 1 : 1 - ease.smoothstep((age - 0.37) / 0.16);
-    this.loss.visible = age < 0.43;
-    this.loss.scale.x =
-      ratio + (this.from - ratio) * (1 - ease.smoothstep((age - 0.12) / 0.31));
+    const drain = boss
+      ? ease.smoothstep((age - 0.12) / 0.31)
+      : ease.smoothstep((age - 0.05) / 0.1);
+    this.loss.visible = drain < 1;
+    this.loss.scale.x = ratio + (this.from - ratio) * (1 - drain);
     this.title.tint = winded || ratio <= 0.5 ? 0xffe185 : 0xfff5e6;
     this.plates(flank / layout.ui);
   }
 
-  private hurt(time: number, hp: number) {
+  private hurt(s: FuryState, hp: number) {
     if (hp < this.hp) {
       this.from = Math.max(
         this.hp / this.max,
         this.loss.visible ? this.loss.scale.x : 0,
       );
-      this.struck = time;
+      this.struck = s.phase === 'clear' ? s.since : s.time;
     }
     this.hp = hp;
-    return time - this.struck;
+    return s.time - this.struck;
   }
 
   private plates(w: number) {

@@ -1,6 +1,11 @@
 import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
-import { useContext, useLayoutEffect, useState } from 'react';
+import {
+  useContext,
+  useLayoutEffect,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { useFuryDialog } from './keyboard/back';
 import { FEATS, featsNamed } from '../sim/gear/feats';
 import { bestGrade, gradeId, SOUVENIRS, souvenirsIn } from '../sim/gear/tour';
@@ -160,6 +165,37 @@ interface SheetProps extends Shelf {
   onClose: () => void;
 }
 
+// A short arrow tap should always reveal another line, even during rotation.
+const LINE_STEP = 40;
+
+function readingPosition({
+  currentTarget: sheet,
+  key,
+}: KeyboardEvent<HTMLDialogElement>) {
+  switch (key) {
+    case 'Home':
+      return 0;
+    case 'End':
+      return sheet.scrollHeight;
+    case 'ArrowDown':
+      return sheet.scrollTop + LINE_STEP;
+    case 'ArrowUp':
+      return sheet.scrollTop - LINE_STEP;
+    default:
+      return undefined;
+  }
+}
+
+// Rotation repacks the rows. Complete the jump on this layout before another key or resize.
+function readRecords(event: KeyboardEvent<HTMLDialogElement>) {
+  if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const top = readingPosition(event);
+  if (top === undefined) return;
+  event.preventDefault();
+  event.currentTarget.scrollTo({ top, behavior: 'instant' });
+}
+
 /** Open the case file over the stopped projector. Escape and Back restore the original trigger. */
 export function FuryFeats({ earned, onClose }: SheetProps) {
   const [page, setPage] = useState<'Offences' | 'Souvenirs'>('Souvenirs');
@@ -173,6 +209,7 @@ export function FuryFeats({ earned, onClose }: SheetProps) {
       className="fury-sheet"
       ref={sheet}
       aria-label="Rap sheet"
+      onKeyDown={readRecords}
       onCancel={onClose}
     >
       <header>

@@ -24,6 +24,7 @@ import {
 import {
   bankBill,
   clearCast,
+  fitCaption,
   hitLabelRoom,
   headlineArea,
   insetCall,
@@ -31,10 +32,12 @@ import {
   WARNING_AT,
   LESSON_TIME,
   specialBilling,
+  stampCaption,
   streakAge,
   liftPunchline,
   wrapHeadline,
   openingBeat,
+  receiptShare,
   type Card,
 } from './controls/headline';
 import type { HitLabelRoom, Layout } from './stage';
@@ -220,7 +223,7 @@ export class Banner {
     mark.visible = !this.deed?.visible;
     const width = sky.right - sky.left;
     const room = sky.bottom - sky.top;
-    const sub = opening ? 0 : Math.min(42 * layout.ui, room * 0.29);
+    const sub = opening ? 0 : stampCaption(layout, sky);
     const size = Math.min((opening ? 92 : 122) * layout.ui, room - sub);
     const scale = Math.min(size / ink.height, width / ink.width);
     const tall = this.wing ? Math.min(size / ink.height, scale * 1.32) : scale;
@@ -240,24 +243,18 @@ export class Banner {
       scale * (0.94 - 0.46 * arrive + squash * 0.06),
       tall * (0.97 - 0.23 * arrive - squash * 0.21),
     );
-    if (!sub) return;
-    this.wrap(sky, layout.ui);
+    if (opening) return;
+    this.wrap(sky, layout);
     this.sub.visible = true;
     this.sub.alpha = fade * ease.smoothstep(age / 0.06);
-    fitWord(
-      this.sub,
-      x,
-      y + (size + sub) * 0.5,
-      width,
-      sub,
-      layout.board.density,
-    );
+    const row = y + (size + sub) * 0.5;
+    fitCaption(this.sub, layout, sky, row, sub, !mark.visible);
   }
 
-  private wrap(area: Layout['sky']['bout'], ui: number) {
+  private wrap(area: Layout['sky']['bout'], layout: Layout) {
     if (this.area === area || !this.card) return;
     this.area = area;
-    wrapHeadline(this.title, this.sub, this.card, area, ui, !!this.wing);
+    wrapHeadline(this.title, this.sub, this.card, area, layout, !!this.wing);
   }
 
   private broadcastBand(s: FuryState, sky: Layout['sky']) {
@@ -345,12 +342,15 @@ export class Banner {
       this.hint.fit(x, y, width, Math.min(82 * ui, room), density);
       return;
     }
-    this.wrap(sky, ui);
+    this.wrap(sky, layout);
     const withSub = this.sub.visible;
     const headline = this.card?.minor ? 53 : 81;
     const rise = Math.max(0, 1 - this.age / SLAM_TIME);
     const squash = Math.max(0, 1 - Math.abs(this.age - 0.11) * 13);
-    const share = this.subtitleShare(room / ui);
+    const share =
+      sky === layout.sky.verdict
+        ? receiptShare(this.sub, room, layout)
+        : this.subtitleShare(room / ui);
     const size = Math.min(
       headline * ui,
       room * (withSub ? 0.92 - share : 0.87),
@@ -376,7 +376,7 @@ export class Banner {
     this.title.alpha = alpha;
     if (!withSub) return;
     const y = this.title.y + (block + subtitle) * 0.5;
-    fitWord(this.sub, x, y, width, subtitle, density);
+    fitCaption(this.sub, layout, sky, y, subtitle);
     this.sub.alpha = alpha;
     if (this.card?.move === 'command')
       liftPunchline(this.title, this.sub, this.age, layout, sky);

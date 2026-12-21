@@ -212,15 +212,30 @@ function longPunchline(
   return specialBilling(card) && length * height > 10 * width;
 }
 
+// Leave a whole sentence on one row. Below 8.4px per em even a condensed
+// face would fall below 12px, so give the judges' coins a row of their own.
+function wrapReceipt(
+  subtitle: BitmapText,
+  card: Card,
+  area: Layout['sky']['bout'],
+  layout: Layout,
+) {
+  if (area !== layout.sky.verdict || !layout.board.split || card.ink) return;
+  const pixels = area.right - area.left;
+  if (subtitle.bounds.width * 8.4 > pixels * subtitle.style.fontSize)
+    subtitle.text = subtitle.text.replace(' • ', '\n• ');
+}
+
 /** Fit between two boss plates when the first full bank arrives during a fight. */
 export function wrapHeadline(
   title: BitmapText,
   subtitle: BitmapText,
   card: Card,
   area: Layout['sky']['bout'],
-  ui: number,
+  layout: Layout,
   wing: boolean,
 ) {
+  const { ui } = layout;
   const pixels = area.right - area.left;
   const width = pixels / ui;
   const height = (area.bottom - area.top) / ui;
@@ -229,6 +244,7 @@ export function wrapHeadline(
   if (area.singleLine) {
     title.text = card.title;
     subtitle.text = sub;
+    wrapReceipt(subtitle, card, area, layout);
     return;
   }
   const compact =
@@ -237,6 +253,50 @@ export function wrapHeadline(
   title.text = single ? card.title : splitCallout(card.title, width / 10);
   const columns = width / (wing ? 9 : 7);
   subtitle.text = low && !compact ? sub : splitCallout(sub, columns);
+}
+
+/** Keep the printed caption within the two wings, with room to condense a long double bill. */
+export function fitCaption(
+  label: BitmapText,
+  layout: Layout,
+  area: Layout['sky']['bout'],
+  y: number,
+  height: number,
+  deed = false,
+) {
+  let x = (area.left + area.right) / 2;
+  const { board, sky } = layout;
+  const closing = area === sky.verdict;
+  let width = area.right - area.left;
+  if (closing && !board.split && (deed || sky.verdict.inline)) {
+    // The letter unfolds in the centre, with its hammer swinging to the right.
+    const room = sky.bottom - sky.top;
+    const left = deed
+      ? (sky.left + sky.right) / 2 + Math.max(72 * layout.ui, 1.9 * room)
+      : area.right + 6 * layout.ui;
+    width = sky.right - left;
+    x = (left + sky.right) / 2;
+    y = (sky.top + sky.bottom) / 2;
+    height = room;
+  } else if (closing && board.shallow)
+    width = 2 * Math.min(x - sky.left, sky.right - x);
+  fitWord(label, x, y, width, height, board.density);
+  if (closing)
+    label.scale.y *= Math.min(1.4, height / Math.max(1, label.height));
+}
+
+/** A judges' receipt under a score needs one full line or two matched rows. */
+export function receiptShare(label: BitmapText, room: number, layout: Layout) {
+  if (layout.sky.verdict.inline) return 0;
+  return label.text.includes('\n') ? 0.49 : Math.max(0.32, 19 / room);
+}
+
+/** A closing stamp on a short phone still needs a full row of lettering. */
+export function stampCaption(layout: Layout, area: Layout['sky']['bout']) {
+  const room = area.bottom - area.top;
+  const base = Math.min(42 * layout.ui, room * 0.29);
+  if (area !== layout.sky.verdict) return base;
+  return layout.sky.verdict.inline ? 0 : Math.max(17, base);
 }
 
 /** The count lands like a ringside placard, with a short slide and no pulse. */
@@ -287,9 +347,14 @@ export function openingBeat(s: FuryState, expected: number, portrait: boolean) {
 function waveArea(s: FuryState, layout: Layout, card: Card | null) {
   const { sky, board } = layout;
   if (besideCrown(s, card)) return sky.dome;
-  // Only the illustrated knockout can borrow the shelf between the gear
-  // and the crowd. Its words still sit below the whole row.
-  if (s.phase === 'clear' && board.shallow && card?.ink) return sky.verdict;
+  if (
+    s.phase === 'clear' &&
+    (board.short || sky.verdict.inline) &&
+    card?.sub &&
+    !card.move &&
+    !card.minor
+  )
+    return sky.verdict;
   const slot = card?.inset;
   if (slot && (!board.split || slot === 'inner')) return sky[slot];
   return sky;

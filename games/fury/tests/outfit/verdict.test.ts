@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { KNOCKOUT_CUES } from '../../src/content/finish';
+import { slay } from '../../src/sim/combat/slay';
 import { PERKS } from '../../src/sim/gear/perks';
 import { createFury } from '../../src/sim/sim';
 import { Banner } from '../../src/view/banner';
+import { headlineArea } from '../../src/view/controls/headline';
 import { Loadout } from '../../src/view/gear/loadout';
+import { FarmDeed } from '../../src/view/headliners/deed';
 import { epitaph } from '../../src/view/headliners/epitaph';
+import { SHOE_SHEET } from '../../src/view/pictures';
+import { headlinerPath } from '../../src/view/players/program';
 import { fitLayout } from '../../src/view/stage';
+import { bossBout } from '../combat/late-cast';
 import { letteringCanvas, posterLines } from '../support/lettering';
 import { theatre } from '../support/theatre';
 
@@ -27,15 +33,21 @@ async function doubleShow(t: TestContext) {
   const sub = epitaph('popcorn', 'blender');
   const start = () =>
     banner.show({ title: 'YEETED!', sub, ink: art.handbill('verdict') });
-  const draw = (width: number, left = 0, right = left, top = 0) => {
+  const draw = (
+    width: number,
+    left = 0,
+    right = left,
+    top = 0,
+    height = 320,
+  ) => {
     const safe = { left, right, top, bottom: left || right ? 21 : 0 };
-    const layout = fitLayout({ width, height: 320, dpr: 2, safe });
+    const layout = fitLayout({ width, height, dpr: 2, safe });
     gear.update(s, layout, 0);
     const count = posterLines(gear.view.children)[0];
     if (!count) throw new Error('Missing perk count');
     return { layout, count };
   };
-  return { s, gear, banner, start, draw, sub };
+  return { s, art, gear, banner, start, draw, sub };
 }
 
 void test('a full gear row leaves the L39 double bill a gutter even with the last machine airborne', async (t) => {
@@ -69,6 +81,122 @@ void test('a full gear row leaves the L39 double bill a gutter even with the las
   }
 });
 
+// Ringside uses a 1.09-em line and one 0.205-em outline per block. Check the
+// size of the letters, since a tall rectangle can still contain two tiny rows.
+function letterSize(label: { height: number; text: string }) {
+  return label.height / (1.09 * label.text.split('\n').length + 0.205);
+}
+
+const ranks = {
+  title: 'RANK S +260K',
+  sub: 'DISGUSTING. DO IT AGAIN. • 173 COINS',
+};
+
+void test('the L100 story caption clears the real deed, hammer and seal on a shallow rotation', async (t) => {
+  const { art, gear, banner, draw } = await doubleShow(t);
+  await art.load(headlinerPath('postmaster'));
+  await art.load(SHOE_SHEET);
+  const { s, host } = bossBout(99);
+  slay(s, host, 'kick', 'perfect');
+  const event = s.events.find((e) => e.type === 'kill');
+  if (!event) throw new Error('Missing Postmaster');
+  const deed = FarmDeed.issue(art, gear.view, s, event);
+  if (!deed) throw new Error('Missing deed');
+  s.phase = 'clear';
+  banner.deed = banner.view.addChildAt(deed, 0);
+  const sub = 'YOU OWN THE SUN';
+  banner.show({ title: 'YEETED!', sub, ink: art.handbill('verdict') });
+  let dt = KNOCKOUT_CUES.verdict;
+  for (let tick = 0; tick < 80; tick++) {
+    const { layout } = draw(480, tick % 2 ? 59 : 44);
+    banner.update(s, layout, dt);
+    dt = 1 / 120;
+    const [words] = posterLines(banner.view.children);
+    if (!words) throw new Error('Missing ownership line');
+    assert.equal(words.text, sub);
+    assert.ok(words.getBounds().minX > deed.getBounds().maxX);
+    assert.ok(words.getBounds().maxX <= layout.sky.right);
+    assert.ok(letterSize(words) >= 12);
+  }
+});
+
+void test('the plated L39 knockout gives the entire joke a readable line across the notched split, upright phone and desktop', async (t) => {
+  const { s, banner, draw, start, sub } = await doubleShow(t);
+  start();
+  let dt = KNOCKOUT_CUES.verdict + 0.2;
+  for (const [w, h, cut, em] of [
+    [568, 320, 59, 12],
+    [480, 320, 44, 12],
+    [568, 320, 44, 12],
+    [568, 320, 0, 13],
+    [320, 568, 0, 18],
+    [1366, 768, 0, 33],
+    [568, 320, 59, 12],
+  ] as const) {
+    const { layout, count } = draw(w, cut, cut, 0, h);
+    banner.update(s, layout, dt);
+    dt = 0;
+    const [words] = posterLines(banner.view.children);
+    const stamp = banner.view.getChildByLabel('yeeted')?.getBounds();
+    if (!words || !stamp) throw new Error('Missing verdict');
+    assert.equal(words.text, sub);
+    assert.ok(
+      letterSize(words) >= em,
+      w + '/' + cut + ' at ' + letterSize(words),
+    );
+    const ink = words.getBounds();
+    assert.ok(ink.minY >= stamp.maxY);
+    assert.ok(ink.minX >= layout.sky.left - 0.01);
+    assert.ok(ink.maxX <= layout.sky.right + 0.01);
+    assert.ok(ink.maxY < layout.sky.signTop);
+    if (layout.board.split) assert.ok(ink.minX >= count.getBounds().maxX + 7.9);
+  }
+});
+
+void test('the judges print the full score and coins above the post without striking the gear row on the way in', async (t) => {
+  const { s, banner, draw } = await doubleShow(t);
+  for (const [width, left, right, top] of [
+    [480, 44, 44, 0],
+    [480, 59, 59, 20],
+    [480, 59, 0, 0],
+    [480, 0, 59, 0],
+    [480, 0, 0, 0],
+    [568, 0, 0, 0],
+    [568, 44, 44, 0],
+    [568, 59, 59, 0],
+  ] as const) {
+    const { layout, count } = draw(width, left, right, top);
+    banner.show(ranks);
+    for (let frame = 0; frame <= 24; frame++) {
+      banner.update(s, layout, 1 / 120);
+      const [grade, words] = posterLines(banner.view.children);
+      if (!grade || !words) throw new Error('Missing judge');
+      const note = width + '/' + left + '/' + frame;
+      assert.equal(grade.text, ranks.title);
+      assert.equal(words.text.replaceAll('\n', ' '), ranks.sub);
+      if (words.text.includes('\n'))
+        assert.equal(words.text, ranks.sub.replace(' • ', '\n• '));
+      assert.ok(letterSize(words) >= 11.4, note + ' at ' + letterSize(words));
+      const bill = grade.getBounds();
+      const ink = words.getBounds();
+      assert.ok(bill.minX >= count.getBounds().maxX + 2, note);
+      assert.ok(bill.maxY <= ink.minY + 0.01, note);
+      assert.ok(ink.maxY < layout.sky.signTop, note);
+      if (layout.board.shallow) {
+        assert.ok(bill.minY > layout.board.numbersY + 17 * layout.ui, note);
+        assert.ok(ink.minY > count.getBounds().maxY, note);
+      } else {
+        assert.ok(ink.minX >= count.getBounds().maxX + 7.9, note);
+        assert.ok(ink.maxX < layout.board.weaponStart, note);
+      }
+    }
+    for (const move of ['special', 'command'] as const) {
+      const paid = { ...ranks, move };
+      assert.equal(headlineArea(s, layout, false, null, paid), layout.sky);
+    }
+  }
+});
+
 void test('the shallow knockout borrows the empty centre above the double verdict without striking gear or score', async (t) => {
   const { s, banner, draw, start, sub } = await doubleShow(t);
   for (const [left, right, top] of [
@@ -90,6 +218,45 @@ void test('the shallow knockout borrows the empty centre above the double verdic
       assert.ok(line.getBounds().minY > count.getBounds().maxY);
       assert.ok(mark.minX > count.getBounds().maxX + 2);
       assert.ok(mark.minY > layout.board.numbersY + 17 * layout.ui);
+    }
+  }
+});
+
+void test('a single low shelf keeps the whole joke and receipt beside the knockout, between the last gear and the road sign', async (t) => {
+  const { s, banner, draw, start, sub } = await doubleShow(t);
+  for (const [w, h, cut, top] of [
+    [320, 480, 0, 0],
+    [320, 480, 0, 44],
+    [480, 360, 44, 0],
+    [568, 375, 59, 0],
+  ] as const) {
+    const { layout } = draw(w, cut, cut, top, h);
+    assert.equal(layout.board.split || layout.board.shallow, false);
+    for (const stamping of [true, false]) {
+      if (stamping) start();
+      else banner.show(ranks);
+      for (let f = 0; f < 22; f++) {
+        banner.update(
+          s,
+          layout,
+          stamping && !f ? KNOCKOUT_CUES.verdict : 1 / 120,
+        );
+        const letters = posterLines(banner.view.children);
+        const words = letters.at(-1);
+        const lead = stamping
+          ? banner.view.getChildByLabel('yeeted')
+          : letters[0];
+        if (!words || !lead) throw new Error('Missing knockout');
+        assert.equal(words.text, stamping ? sub : ranks.sub);
+        assert.ok(letterSize(words) >= 11.5, w + ' at ' + letterSize(words));
+        const title = lead.getBounds();
+        const joke = words.getBounds();
+        assert.ok(title.minX >= layout.board.left);
+        assert.ok(title.maxX < joke.minX);
+        assert.ok(Math.min(joke.minY, title.minY) > layout.board.bottom);
+        assert.ok(Math.max(joke.maxY, title.maxY) < layout.sky.signTop);
+        assert.ok(joke.maxX <= layout.sky.right + 0.01);
+      }
     }
   }
 });

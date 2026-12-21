@@ -269,13 +269,20 @@ function sideBills(
   cx: number,
 ) {
   const { shallow, split, left, right } = board;
-  const centre = (left + right) / 2;
-  const half = Math.min(124 * ui, 0.28 * (right - left));
+  // A single low shelf fits the stamp and the joke side by side. A
+  // shallow score instead leaves a whole second row below the gear.
+  const inline = !split && !shallow && strip.bottom - strip.top < 50 * ui;
+  const end = inline
+    ? strip.left + 0.39 * (strip.right - strip.left)
+    : strip.right;
   const verdict = {
-    left: centre - half,
-    right: centre + half,
-    top: board.numbersY + 19 * ui,
-    bottom: strip.bottom,
+    inline,
+    left: shallow ? left + board.flank + 6 * ui : strip.left,
+    right: shallow ? right - (right - left) / 4 : end,
+    top: shallow ? board.numbersY + 18 * ui : strip.top,
+    bottom: shallow
+      ? strip.bottom + 4 * ui
+      : Math.max(strip.bottom, board.statusY),
     singleLine: true,
   };
   const wide = split || board.short;

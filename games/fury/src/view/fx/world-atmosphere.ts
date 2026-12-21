@@ -1,4 +1,4 @@
-import { Container, Mesh, MeshGeometry, Shader, type Renderer } from 'pixi.js';
+import { Mesh, MeshGeometry, Shader, type Renderer } from 'pixi.js';
 import { ATMOSPHERE_LIGHT } from './atmosphere-light';
 import { WEATHER_VERTEX } from './atmosphere-motion';
 import {
@@ -206,7 +206,6 @@ export class WorldAtmosphere {
   private readonly first = weatherProgram(false);
   private second?: ReturnType<typeof weatherProgram>;
   private active = this.first;
-  private displayed = false;
   readonly view = new Mesh({
     label: 'world-atmosphere',
     geometry: this.first.geometry,
@@ -271,28 +270,6 @@ export class WorldAtmosphere {
     }
   }
 
-  /** Submit the new display pipeline once under the course loader.
-   * Some drivers compile separate code for the canvas and render textures.
-   * Keep the probe entirely outside the screen and never clear the frame. */
-  primeDisplay(renderer: Renderer, world: WorldId) {
-    if (this.displayed || SKY[world] < SKY.reef || !('gl' in renderer))
-      return false;
-    const sky = this.sky(world);
-    const container = new Container();
-    try {
-      const probe = new Mesh({ geometry: sky.geometry, shader: sky.shader });
-      probe.position.set(-16, -16);
-      probe.scale.set(6);
-      container.addChild(probe);
-      renderer.render({ container, clear: false });
-      renderer.gl.flush();
-      this.displayed = true;
-      return true;
-    } finally {
-      container.destroy({ children: true });
-    }
-  }
-
   prepare(renderer: Renderer, world?: WorldId) {
     const sky = world ? this.sky(world) : this.active;
     if (sky.prepared) return;
@@ -310,11 +287,6 @@ export class WorldAtmosphere {
     } finally {
       if (target !== this.view) target.destroy();
     }
-  }
-  restoreGraphics() {
-    this.displayed = false;
-    this.first.prepared = false;
-    if (this.second) this.second.prepared = false;
   }
   dispose() {
     this.view.destroy();

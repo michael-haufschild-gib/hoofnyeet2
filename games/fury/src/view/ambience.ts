@@ -1,4 +1,4 @@
-import { KNOCKOUT_TIME } from '../sim/tuning';
+import { KNOCKOUT_TIME, PHASE_TIME } from '../sim/tuning';
 import { venueAt } from '../sim/content/venues';
 import type { FuryState } from '../sim/types/types';
 import { bodyCount, vigil } from '../content/quips';
@@ -53,6 +53,11 @@ function leave(show: Show, s: FuryState) {
     arena.depart(venueAt(s.route, s.stop), was);
   }
   const flown = s.phase === 'travel' ? s.time - s.since : 0;
+  // Leave the pick and the half-way backdrop upload their own frames.
+  // Use a crossing instead of one exact tick, even on a slow phone.
+  const weather = PHASE_TIME.travel / 4;
+  if (flown >= weather && arena.speed < weather * THRUST)
+    arena.prepareSky(venueAt(s.route, s.stop + 1).id);
   arena.speed = Math.min(CRUISE, flown * THRUST);
 }
 

@@ -246,8 +246,29 @@ export function returnFromHistory(page: Page) {
 }
 
 /** Collect GPU submissions for a fresh canvas as well as the one before recovery. */
-export async function fightShaders(page: Page) {
-  await page.addInitScript(() => {
+export async function fightShaders(
+  page: Page,
+  watch: 'effects' | 'sky' = 'effects',
+) {
+  await page.addInitScript((group) => {
+    const markers: readonly [string, ...string[]][] =
+      group === 'sky'
+        ? [
+            ['quad', 'uniform float uWorld;'],
+            [
+              'cards',
+              'uniform mediump float uWorld;',
+              'uniform float uAspect;',
+            ],
+          ]
+        : [
+            ['hat', 'pass-hat-sheen-fragment'],
+            ['verdict', 'uniform vec4 uCut;'],
+            ['hole', 'uniform vec3 uWell;'],
+            ['beam', 'uniform vec4 uArc;'],
+            ['fire', 'uniform float uSeed;', 'uniform float uTime;'],
+            ['blast', 'uniform sampler2D uVisitor;'],
+          ];
     const gl = WebGL2RenderingContext.prototype;
     const source: typeof gl.shaderSource = Reflect.get(gl, 'shaderSource');
     const canvases = new WeakMap<WebGL2RenderingContext, string[]>();
@@ -258,19 +279,13 @@ export async function fightShaders(page: Page) {
         passes = [];
         canvases.set(this, passes);
       }
-      if (text.includes('pass-hat-sheen-fragment')) passes.push('hat');
-      if (text.includes('uniform vec4 uCut;')) passes.push('verdict');
-      if (text.includes('uniform vec3 uWell;')) passes.push('hole');
-      if (text.includes('uniform vec4 uArc;')) passes.push('beam');
-      if (
-        text.includes('uniform float uSeed;') &&
-        text.includes('uniform float uTime;')
-      )
-        passes.push('fire');
-      if (text.includes('uniform sampler2D uVisitor;')) passes.push('blast');
+      for (const [name, ...signatures] of markers) {
+        if (signatures.every((token) => text.includes(token)))
+          passes.push(name);
+      }
       return source.call(this, shader, text);
     };
-  });
+  }, watch);
   return () =>
     page.evaluate(() => {
       const env = Reflect.get(Object(window.__kiln?.run), 'd');

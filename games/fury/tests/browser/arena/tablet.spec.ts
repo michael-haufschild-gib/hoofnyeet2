@@ -302,3 +302,34 @@ test('the farm prelinks the knockout and hat glint before play and waits until t
   expect(after.filter((name) => name === 'verdict')).toEqual(['verdict']);
   expect(after).not.toContain('blast');
 });
+
+async function checkSkyTravel(page: Page, stop: 5 | 23) {
+  const read = await fightShaders(page, 'sky');
+  const run = await continueToTray(page, stop);
+  const first = await read();
+  expect([...new Set(first)]).toEqual([stop === 5 ? 'quad' : 'cards']);
+  await page.locator('button.fury-perk').first().click();
+  await runPlaying(page);
+  await seekTick(page, run.end + 28);
+  expect((await furyState(page)).phase).toBe('travel');
+  expect(await read()).toEqual(first);
+  await seekTick(page, run.end + 90);
+  expect((await furyState(page)).phase).toBe('travel');
+  const ready = await read();
+  expect([...new Set(ready)]).toEqual(['cards', 'quad']);
+  await seekTick(page, run.end + 350);
+  expect(await read()).toEqual(ready);
+  return (await furyState(page)).stop;
+}
+
+test('the first tour sky links on the ride from level 6 to 7 before the destination is visible', async ({
+  page,
+}) => {
+  expect(await checkSkyTravel(page, 5)).toBe(6);
+});
+
+test('the first classic sky links on the ride from level 24 to 25 before the destination is visible', async ({
+  page,
+}) => {
+  expect(await checkSkyTravel(page, 23)).toBe(24);
+});

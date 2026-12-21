@@ -131,6 +131,11 @@ export class Arena {
     this.rain.clear();
     this.sign.reset();
     this.milepost.clear();
+    this.prepareSky(id);
+  }
+
+  /** Warm the destination without switching the painting or the weather over the departing crowd. */
+  prepareSky(id: RealmId) {
     this.sky.prepare(this.host.renderer, id);
   }
 

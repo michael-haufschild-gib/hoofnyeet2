@@ -105,6 +105,47 @@ void test('ahead stops before it starts an ahead voice whose key left the list (
   assert.deepEqual(context.live(), [first, third]);
 });
 
+void test('an empty plan cancels future arrivals once, then a solo track needs no clock reads across 1,200 empty ticks', async (t) => {
+  const { page, context, applier } = await playing();
+  applier.music(
+    voice('song', 0.5, { bus: 'music', sound: 'loop', loop: [0, 1] }),
+  );
+  const [song] = context.started;
+  // Ended hits still hold their keys under a covered report.
+  for (let volley = 0; volley < 6; volley++) {
+    for (let i = 0; i < 4; i++)
+      assert.equal(applier.play(voice('hit' + volley + i, 0)), 'started');
+    page.frame(page.ms + 125);
+    assert.equal(context.finish(), 4);
+  }
+  applier.ahead([voice('due', 1.25), voice('future', 1.33, { duck: 'big' })]);
+  assert.equal(applier.play(voice('event', 1.32)), 'scheduled');
+  applier.ahead([]);
+  assert.deepEqual(
+    context.started.slice(-3).map((source) => source.stopAt),
+    [null, 1.25, null],
+  );
+  assert.equal(applier.cancel(), 1);
+  page.frame(page.ms + 125);
+  context.finish();
+  assert.deepEqual(context.live(), [song]);
+
+  const start = page.ms;
+  const reads = t.mock.method(page, 'now');
+  for (let tick = 1; tick <= 1200; tick++) {
+    page.frame(start + (tick * 1000) / 120);
+    applier.ahead([]);
+  }
+  assert.equal(reads.mock.callCount(), 0);
+  reads.mock.restore();
+  const now = context.currentTime;
+  applier.ahead([voice('future', now + 0.07)]);
+  assert.equal(context.started.at(-1)?.startAt, now + 0.07);
+  applier.ahead([]);
+  assert.equal(context.started.at(-1)?.stopAt, now);
+  assert.deepEqual(context.live(), [song]);
+});
+
 void test('a full bus lets a voice steal the oldest of the lowest priority below its own, faded over 5 ms, and refuses one that outranks nothing', async () => {
   const { page, context, applier } = await playing({ music: 1, sfx: 3, ui: 1 });
   applier.play(voice('a', 0.5, { cue: 'a', priority: 1 }));

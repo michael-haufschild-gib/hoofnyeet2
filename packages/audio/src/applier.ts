@@ -70,6 +70,7 @@ export class Applier<Sound extends string = string> {
   // A menu can wake a paused graph after Again has already released a track's key.
   private readonly releasing = new Map<Voice, number>();
   private track: Voice | null = null;
+  private listedAhead = false;
 
   /**
    * An applier playing on `mixer` over `context`, taking decoded sounds
@@ -111,6 +112,10 @@ export class Applier<Sound extends string = string> {
    * killed or knocked back).
    */
   ahead(plans: readonly VoicePlan<Sound>[]): void {
+    // Only a new nonempty list can add future arrivals after an empty
+    // one removed them. Finished hits can still hold many keys here.
+    if (!this.listedAhead && plans.length === 0) return;
+    this.listedAhead = plans.length !== 0;
     for (const plan of plans) this.add(plan, 'ahead');
     const keys = new Set(plans.map((plan) => plan.key));
     const now = this.context.currentTime;

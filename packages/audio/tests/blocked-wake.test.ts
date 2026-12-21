@@ -46,6 +46,8 @@ void test('a blocked wake after a stalled pause fade arms a rise after the limit
   const master = busOf(context.started[0]).outputs[0]?.outputs[0];
   const output = master?.outputs[0]?.outputs[0]?.outputs[0];
   if (!(output instanceof FakeGainNode)) throw new Error('output missing');
+  audio.ahead([]);
+  assert.equal(audio.play(voice('frozen', 0.09)), 'scheduled');
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const pause = audio.device.suspend();
   // Two drain checks expire without a single rendered sample.
@@ -58,6 +60,7 @@ void test('a blocked wake after a stalled pause fade arms a rise after the limit
   await context.settle();
   audio.ahead([]);
   assert.equal(context.state, 'suspended');
+  assert.deepEqual(context.live(), [context.started[0]]);
   assert.deepEqual(
     output.gain.events.map(({ type, value, time }) => [type, value, us(time)]),
     [

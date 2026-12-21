@@ -165,7 +165,17 @@ test('a fully equipped pony can read each perk and its machine rank while the le
     await page.setViewportSize(size);
     await back.press('End');
     await expect(items.last()).toBeInViewport({ ratio: 1 });
-    const bottom = await guide.evaluate((el) => el.scrollTop);
+    // End can still be moving when the last line clears the padding.
+    // Measure ArrowUp from rest so neither key can mask the other.
+    let bottom = 0;
+    await expect
+      .poll(async () => {
+        const previous = bottom;
+        bottom = await guide.evaluate((el) => el.scrollTop);
+        return bottom - previous;
+      })
+      .toBe(0);
+    await expect(back).toBeFocused();
     expect(bottom).toBeGreaterThan(0);
     // WebKit scrolls on a held arrow, starting on the next frame.
     await page.keyboard.down('ArrowUp');

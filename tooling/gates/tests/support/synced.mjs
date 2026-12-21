@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   copy,
+  copyAppEntries,
   put,
   runScript,
   withTempDirectory,
@@ -126,12 +127,8 @@ function syncedTemplate() {
 function buildFixture(dir) {
   copy(dir, 'tooling/gates', '.ast-grep', 'sgconfig.yml', '.oxfmtrc.json');
   copy(dir, '.oxlintrc.json', '.jscpd.json', 'tsconfig.json');
-  copy(
-    dir,
-    '.dependency-cruiser.cjs',
-    'apps/web/package.json',
-    'apps/web/tsconfig.json',
-  );
+  copy(dir, '.dependency-cruiser.cjs');
+  copyAppEntries(dir);
   for (const [path, text] of Object.entries(TRANSITIONAL)) put(dir, path, text);
   const packages = Object.keys(JSON.parse(read(repoRoot, MANIFEST)).packages);
   for (const name of packages)

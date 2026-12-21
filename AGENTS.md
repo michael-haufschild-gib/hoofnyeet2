@@ -42,6 +42,7 @@ Written by `pnpm gates:sync` from the manifest; edit the manifest, never the tab
 | `games/<g>/src/audio`   | game  | any                                                                 | -                                |
 | `games/<g>/src/ui`      | game  | any                                                                 | -                                |
 | `games/<g>/src/legacy`  | game  | any                                                                 | -                                |
+| `apps/roblox/src`       | app   | @game/fury, Kiln entries                                            | -                                |
 | `apps/web/src`          | app   | @game/fury, Kiln entries, react, react-dom                          | -                                |
 
 <!-- /gates:map -->

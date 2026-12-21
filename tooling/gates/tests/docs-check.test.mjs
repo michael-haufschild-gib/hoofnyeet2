@@ -15,6 +15,7 @@ import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   copy,
+  copyAppEntries,
   put,
   runScript,
   withTempDirectory,
@@ -32,7 +33,7 @@ function check(dir) {
 function withDocsRepo(run) {
   return withTempDirectory((dir) => {
     copy(dir, 'tooling/gates/manifest.json', 'games/fury/package.json');
-    copy(dir, 'apps/web/package.json');
+    copyAppEntries(dir);
     put(dir, 'apps/web/src/main.tsx', 'export const entry = 1;\n');
     put(
       dir,

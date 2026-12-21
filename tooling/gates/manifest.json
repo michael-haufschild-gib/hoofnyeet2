@@ -161,6 +161,11 @@
     }
   },
   "apps": {
+    "roblox": {
+      "entry": "scripts/project.ts",
+      "game": "fury",
+      "npm": []
+    },
     "web": {
       "entry": "src/main.tsx",
       "game": "fury",

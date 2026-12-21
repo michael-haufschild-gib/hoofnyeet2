@@ -109,6 +109,9 @@
       "path": "games/fury/tests"
     },
     {
+      "path": "apps/roblox"
+    },
+    {
       "path": "apps/web"
     }
   ]

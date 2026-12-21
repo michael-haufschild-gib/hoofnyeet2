@@ -1,0 +1,13 @@
+{
+  "name": "@app/roblox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -w run build:roblox",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@game/fury": "workspace:*"
+  }
+}

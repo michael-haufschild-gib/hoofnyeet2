@@ -235,12 +235,8 @@ function wiringAfter(change) {
     copy(dir, 'package.json', 'pnpm-workspace.yaml', '.dependency-cruiser.cjs');
     copy(dir, 'tsconfig.json', 'tsconfig.strict.json', 'tsconfig.base.json');
     copy(dir, '.githooks', 'tooling/gates');
-    copy(
-      dir,
-      'apps/web/package.json',
-      'apps/web/tsconfig.json',
-      'apps/web/src',
-    );
+    support.copyAppEntries(dir);
+    copy(dir, 'apps/web/src');
     copy(dir, '.github/workflows', '.ast-grep', 'tooling/verify.sh');
     execFileSync('git', ['init', '-q'], { cwd: dir });
     change(dir);

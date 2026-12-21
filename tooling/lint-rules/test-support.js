@@ -8,7 +8,14 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -139,4 +146,15 @@ export function put(dir, path, text) {
 export function copy(dir, ...paths) {
   for (const path of paths)
     cpSync(join(repoRoot, path), join(dir, path), { recursive: true });
+}
+
+/** Include every app checked by the workspace rules without copying build outputs. */
+export function copyAppEntries(dir) {
+  const manifest = join(repoRoot, 'tooling/gates/manifest.json');
+  const { apps } = JSON.parse(readFileSync(manifest, 'utf8'));
+  for (const [name, { entry }] of Object.entries(apps)) {
+    const app = 'apps/' + name;
+    copy(dir, app + '/package.json', app + '/tsconfig.json', app + '/' + entry);
+    mkdirSync(join(dir, app, 'src'), { recursive: true });
+  }
 }

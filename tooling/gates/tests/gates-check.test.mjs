@@ -78,3 +78,15 @@ void test('gates:check reports an app outside the manifest even with a valid web
     assert.match(result.output, /apps\/stray has no entry/);
   });
 });
+
+void test('a missing Studio project fails the same workspace check even with a valid browser entry', () => {
+  withSyncedRepo((dir) => {
+    editManifest(dir, (manifest) => {
+      manifest.apps.roblox.entry = 'scripts/broken.ts';
+    });
+    const result = gates(dir, 'check');
+    assert.equal(result.code, 1);
+    assert.match(result.output, /apps\/roblox\/scripts\/broken\.ts is missing/);
+    assert.doesNotMatch(result.output, /apps\/web\/src\/main\.tsx is missing/);
+  });
+});

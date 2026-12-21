@@ -150,8 +150,12 @@ export function furyRunInput(
 const CONFIRM = 1 << 0;
 const BACK = 1 << 1;
 const START = 1 << 9;
-const PREVIOUS = (1 << 12) | (1 << 14);
-const NEXT = (1 << 13) | (1 << 15);
+const UP = 1 << 12;
+const DOWN = 1 << 13;
+const LEFT = 1 << 14;
+const RIGHT = 1 << 15;
+const PREVIOUS = UP | LEFT;
+const NEXT = DOWN | RIGHT;
 
 function ownsPad(root: HTMLElement) {
   const doc = root.ownerDocument;
@@ -217,17 +221,62 @@ function padStep(pressed: number) {
   return pressed & PREVIOUS ? -1 : 0;
 }
 
+interface MenuPad {
+  pause?: () => void;
+  dial?: (change: number | 'play') => void;
+}
+
+const menus = new WeakMap<HTMLElement, MenuPad>();
+
+/** A tray or ticket owns its shortcuts only while it is the top screen on this page. */
+export function bindFuryMenuPad(node: HTMLElement | null, shortcuts: MenuPad) {
+  const scope = node?.closest<HTMLElement>('dialog, main.fury');
+  if (!scope) return undefined;
+  menus.set(scope, shortcuts);
+  return () => {
+    if (menus.get(scope) === shortcuts) menus.delete(scope);
+  };
+}
+
+function turnDial(pressed: number, dial: NonNullable<MenuPad['dial']>) {
+  if (pressed & RIGHT) dial(1);
+  else if (pressed & LEFT) dial(-1);
+  else if (pressed & UP) dial(10);
+  else if (pressed & DOWN) dial(-10);
+  else if (pressed & (1 << 5)) dial(50);
+  else if (pressed & (1 << 4)) dial(-50);
+  else if (pressed & CONFIRM) dial('play');
+}
+
+function readSheet(dialog: HTMLDialogElement, pressed: number) {
+  if (!(pressed & (UP | DOWN))) return false;
+  if (
+    dialog.dataset.poster !== 'Gear' &&
+    !dialog.classList.contains('fury-sheet')
+  )
+    return false;
+  // Leave a few lines in common under the sticky header when a row spans two pages.
+  const header = dialog.querySelector('header')?.offsetHeight ?? 0;
+  const step = Math.max(1, Math.floor((dialog.clientHeight - header) * 0.8));
+  dialog.scrollTop += pressed & DOWN ? step : -step;
+  return true;
+}
+
+function togglePause(dialog?: HTMLDialogElement, shortcuts?: MenuPad) {
+  if (dialog?.classList.contains('fury-paused'))
+    dialog.querySelector<HTMLButtonElement>('button.fury-play')?.click();
+  else shortcuts?.pause?.();
+}
+
 function menu(
   scope: HTMLElement,
   pressed: number,
   held: number,
   dialog?: HTMLDialogElement,
 ) {
-  if (pressed & START) {
-    if (dialog?.classList.contains('fury-paused'))
-      dialog.querySelector<HTMLButtonElement>('button.fury-play')?.click();
-    return;
-  }
+  const owner = dialog ?? scope;
+  const shortcuts = menus.get(owner);
+  if (pressed & START) return togglePause(dialog, shortcuts);
   if (pressed & BACK) {
     const back =
       dialog?.querySelector<HTMLButtonElement>('button.fury-back') ??
@@ -235,9 +284,11 @@ function menu(
     back?.click();
     return;
   }
-  if (dialog && drill(dialog, pressed, held)) return;
+  if (shortcuts?.dial) return turnDial(pressed, shortcuts.dial);
+  if (dialog && (drill(dialog, pressed, held) || readSheet(dialog, pressed)))
+    return;
   if (pressed & (CONFIRM | PREVIOUS | NEXT))
-    steerFuryMenu(dialog ?? scope, padStep(pressed));
+    steerFuryMenu(owner, padStep(pressed));
 }
 
 // An attack held into a verdict must never open the lesson. First ask for it with the D-pad.

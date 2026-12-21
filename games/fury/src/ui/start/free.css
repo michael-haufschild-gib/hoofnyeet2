@@ -32,6 +32,13 @@
   border-bottom: 1px solid #d98c51;
   height: 3px;
 }
+[data-kiln-pad] .fury-free-ticket label {
+  letter-spacing: normal;
+}
+[data-kiln-pad] .fury-free-ticket label::before,
+[data-kiln-pad] .fury-free-ticket label::after {
+  content: none;
+}
 .fury-free-dial {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

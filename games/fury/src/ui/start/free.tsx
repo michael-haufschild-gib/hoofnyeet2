@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { bindFuryMenuPad } from '../../input';
 import { standardRoute } from '../../sim/content/realms';
 import { venueAt } from '../../sim/content/venues';
 import { FREE_PLAY_LIMIT } from '../selection';
@@ -16,11 +17,15 @@ interface Entry {
 
 const TOUR = standardRoute();
 
-function useLevelEntry(desktop: boolean) {
+function useTicketFocus(desktop: boolean) {
   const title = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const go = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
+    if (go.current?.closest('[data-kiln-pad]')) {
+      go.current.focus();
+      return;
+    }
     if (!desktop) {
       title.current?.focus();
       return;
@@ -36,21 +41,45 @@ function useLevelEntry(desktop: boolean) {
   return { title, field, go, enter };
 }
 
-/** Leave the numeric keyboard tucked away on phones until someone taps the ticket. */
-export function FreeGate({ initial, desktop, back, play }: Entry) {
+function useLevelEntry(desktop: boolean, initial: number) {
+  const { title, field, go, enter } = useTicketFocus(desktop);
   const [raw, write] = useState(String(initial));
-  const { title, field, go, enter } = useLevelEntry(desktop);
   const level = Number(raw);
   const valid =
     Number.isInteger(level) && level >= 1 && level <= FREE_PLAY_LIMIT;
   const value = valid ? level : initial;
+  useLayoutEffect(
+    () =>
+      bindFuryMenuPad(go.current, {
+        dial(change) {
+          if (change === 'play') return go.current?.click();
+          write(String(Math.max(1, Math.min(FREE_PLAY_LIMIT, value + change))));
+          go.current?.focus();
+        },
+      }),
+    [go, value],
+  );
+  return { title, field, go, enter, raw, write, value, valid };
+}
+
+/** Leave the numeric keyboard tucked away on phones until someone taps the ticket. */
+export function FreeGate({ initial, desktop, back, play }: Entry) {
+  const { title, field, go, enter, raw, write, value, valid } = useLevelEntry(
+    desktop,
+    initial,
+  );
   return (
     <TicketWindow label="Free Play" back={back}>
       <h2 ref={title} tabIndex={-1}>
         Free Play
       </h2>
       <div className="fury-free-ticket">
-        <label htmlFor="fury-level">Level</label>
+        <label htmlFor="fury-level">
+          Level
+          <span className="fury-pad-only" aria-hidden="true">
+            ←→ 1 · ↑↓ 10 · LB RB 50
+          </span>
+        </label>
         <div className="fury-free-dial">
           <MenuButton
             aria-label="Previous level"
@@ -84,7 +113,7 @@ export function FreeGate({ initial, desktop, back, play }: Entry) {
         </div>
         <strong id="fury-destination" aria-live="polite">
           {valid
-            ? venueAt(TOUR, level - 1).title
+            ? venueAt(TOUR, value - 1).title
             : 'Pick a level from 1 to ' + FREE_PLAY_LIMIT}
         </strong>
         <div className="fury-free-track">
@@ -111,7 +140,7 @@ export function FreeGate({ initial, desktop, back, play }: Entry) {
         disabled={!valid}
       >
         <TitleGlyph name="play" />
-        {valid ? 'Play level ' + level : 'Choose a level'}
+        {valid ? 'Play level ' + value : 'Choose a level'}
       </MenuButton>
     </TicketWindow>
   );

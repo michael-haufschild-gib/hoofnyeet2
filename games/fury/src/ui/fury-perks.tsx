@@ -1,5 +1,6 @@
 import type { Host, Run } from '../../../../packages/host/src/index';
 import { useCommand } from '../../../../packages/react/src/index';
+import { bindFuryMenuPad } from '../input';
 import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
 import { HeldFrames } from '../debug';
 import { furyClock } from '../sim/clock';
@@ -39,6 +40,7 @@ import './paper/splits.css';
 
 interface PerksProps extends PrizeActions {
   award?: ReactNode;
+  onPause: () => void;
   clock: FuryClock;
   offer: ReturnType<typeof perkDef>[];
   held: readonly PerkId[];
@@ -213,8 +215,9 @@ function RewardHeader({
   );
 }
 
-function useTrayFocus(closed: boolean) {
+function useTrayFocus(closed: boolean, pause: () => void) {
   const counter = useRef<HTMLElement>(null);
+  useLayoutEffect(() => bindFuryMenuPad(counter.current, { pause }), [pause]);
   // When the last bribe disables the focused button, Tab should start at the new cards.
   useLayoutEffect(() => {
     const tray = counter.current;
@@ -226,7 +229,7 @@ function useTrayFocus(closed: boolean) {
 
 /** The reward for a dead boss: take one perk or pay to see others. */
 export function FuryPerks(props: PerksProps) {
-  const { offer, held, rank, news } = props;
+  const { offer, held, rank, news, onPause } = props;
   const arrival = [...held];
   const hire = hireCrew(arrival, props.nextStop);
   const free = hire ? perkName(hire, perkLevel(arrival, hire)) : undefined;
@@ -234,7 +237,7 @@ export function FuryPerks(props: PerksProps) {
   const opening = rank?.level === 1 && props.rerolls === 0;
   const { choose, touch, cancel } = useTrayChoice(props);
   const { keyDown, shortcut } = usePrizeKeys();
-  const counter = useTrayFocus(bribeClosed(props.bribe, props.coins));
+  const counter = useTrayFocus(bribeClosed(props.bribe, props.coins), onPause);
   return (
     <section
       ref={counter}
@@ -317,6 +320,7 @@ export function OfferPerks({
   award?: ReactNode;
 }) {
   const send = useCommand(run);
+  const pause = useCallback(() => run.pause(), [run]);
   function command(choice: FuryTypes['command']) {
     send(choice);
     const { frames } = host.platform;
@@ -344,6 +348,7 @@ export function OfferPerks({
         )
       }
       award={award}
+      onPause={pause}
       clock={furyClock(state)}
       offer={offer.map(perkDef)}
       held={state.perks}

@@ -41,8 +41,7 @@ const CLOSE_UP: ReadonlySet<FuryCue> = new Set<FuryCue>([
 /**
  * The views' way to sound a named cue of FURY_CUES: each play is its own
  * voice, keyed by the tick being staged and its place among that tick's
- * plays, and the phone buzzes with the cues that say so while effects are
- * on.
+ * plays. A phone can punctuate a big hit even when the sound is off.
  */
 export class FuryCues {
   private readonly player: CuePlayer;
@@ -63,6 +62,13 @@ export class FuryCues {
     if (tick === this.tick) return;
     this.tick = tick;
     this.plays = 0;
+    const move = s.meter.special;
+    if (
+      move?.startTick === s.step &&
+      !move.footwork &&
+      !this.player.suppressHaptics
+    )
+      this.audio.vibration?.pulse(22);
     const closing = s.phase === 'clear' && s.time - s.since < KNOCKOUT_TIME;
     if (closing && !this.closeUp) this.audio.music.hold();
     this.closeUp = closing;
@@ -91,7 +97,7 @@ export class FuryCues {
     const variant = Math.floor(draw * DRAWS);
     this.player.play(cue, `${cue}:${this.tick}:${this.plays}:${variant}`);
     const buzz = FURY_CUES.named[cue].hapticMs;
-    if (buzz !== undefined && !this.player.suppressHaptics)
-      this.audio.buzz(buzz);
+    if (typeof buzz === 'number' && !this.player.suppressHaptics)
+      this.audio.vibration?.pulse(buzz);
   }
 }

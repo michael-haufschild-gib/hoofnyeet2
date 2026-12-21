@@ -1,3 +1,6 @@
+import type { FuryAudio } from '../audio/audio';
+import { VibrationButton } from './keyboard/vibration';
+import './keyboard/vibration.css';
 import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
@@ -98,6 +101,7 @@ interface HelpProps {
 }
 
 interface ControlsProps extends HelpProps {
+  vibration?: FuryAudio['vibration'];
   /** Only a new run waits here. Help from the title or pause menu goes straight back. */
   onPlay?: () => void;
   /** The endless level a new run would eventually replace. */
@@ -146,9 +150,35 @@ function usePosterDialog(back: () => void) {
   return dialog;
 }
 
+function posterActions(
+  title: PosterProps['title'],
+  device: DeviceClass,
+  power: boolean,
+  vibration: PosterProps['vibration'],
+  action: ReactNode,
+) {
+  if (title === 'Gear') return null;
+  if (title !== 'Controls') return action;
+  if (device === 'desktop')
+    return (
+      <div className="fury-key-actions">
+        {action}
+        <KeyboardSettings power={power} />
+      </div>
+    );
+  if (!vibration) return action;
+  return (
+    <div className="fury-phone-actions">
+      {action}
+      <VibrationButton device={vibration} />
+    </div>
+  );
+}
+
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
 function Poster({
   title,
+  vibration,
   power = false,
   style,
   device,
@@ -195,14 +225,7 @@ function Poster({
             Your first clear or death replaces the level {replaces} save.
           </p>
         )}
-        {title === 'Controls' && device === 'desktop' ? (
-          <div className="fury-key-actions">
-            {action}
-            <KeyboardSettings power={power} />
-          </div>
-        ) : (
-          title !== 'Gear' && action
-        )}
+        {posterActions(title, device, power, vibration, action)}
         {onPlay && (
           <MenuButton
             className="fury-back"

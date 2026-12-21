@@ -207,13 +207,14 @@ function replacesAt(mode: FuryMode, level: number | null) {
 }
 
 function StartGuide({
+  audio,
   menu,
   level,
   device,
   show,
   choose,
   onPlay,
-}: Pick<TitleProps, 'onPlay'> & {
+}: Pick<TitleProps, 'audio' | 'onPlay'> & {
   menu: Menu;
   level: number | null;
   device: DeviceClass;
@@ -236,10 +237,16 @@ function StartGuide({
     );
   if (menu === 'controls')
     return (
-      <FuryControls stop={(level ?? 1) - 1} device={device} onBack={back} />
+      <FuryControls
+        vibration={audio.vibration}
+        stop={(level ?? 1) - 1}
+        device={device}
+        onBack={back}
+      />
     );
   return (
     <FuryControls
+      vibration={audio.vibration}
       stop={startStop(menu)}
       device={device}
       onBack={back}
@@ -327,6 +334,7 @@ export function FuryTitle({
           />
         </footer>
         <StartGuide
+          audio={audio}
           menu={menu}
           level={level}
           device={device}

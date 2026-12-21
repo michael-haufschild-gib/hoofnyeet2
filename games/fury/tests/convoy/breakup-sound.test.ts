@@ -102,7 +102,7 @@ for (const [level, actor, clip, nuke] of [
       context.started.slice(2).map((v) => v.startAt),
       [context.currentTime, context.currentTime],
     );
-    assert.deepEqual(haptics.pulses, [42, [38, 23, 65]]);
+    assert.deepEqual(haptics.pulses, [32]);
   });
 
 void test('the winning Combine sounds the sausage catch and dash during the close-up while stray splats stay muted', async (t) => {

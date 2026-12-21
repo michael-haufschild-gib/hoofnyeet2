@@ -52,9 +52,9 @@ export const BOSS_TOSS = fieldSound<Shot>(
   { max: 2 },
 );
 
-// Each breakup shares the same slam and buzz. Only the material over the slam changes.
+// Only the clincher carries the impact. The material gets its own sound.
 function breakup(sound: FurySfx, gain: number, rate: number) {
-  return sfx(sound, gain, rate, 3, { max: 1, hapticMs: [38, 23, 65] });
+  return sfx(sound, gain, rate, 3, { max: 1 });
 }
 
 /** The cast's entrances, reversals and final breakups. */

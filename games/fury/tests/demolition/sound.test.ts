@@ -314,15 +314,7 @@ for (const result of ['wrecked', 'timeout'] as const) {
       const win = result === 'wrecked';
       const hit = voice(p, win ? 'explosion' : 'fury-bell');
       assert.ok(Math.abs((hit.startAt ?? 0) - at + 4.5) < 0.001);
-      assert.deepEqual(
-        p.haptics.pulses,
-        effects && win
-          ? [
-              [40, 30, 40, 30, 160],
-              [38, 23, 65],
-            ]
-          : [],
-      );
+      assert.deepEqual(p.haptics.pulses, win ? [32] : []);
       assert.equal(
         p.context.started.filter((v) => v.stopAt !== null).length,
         1,

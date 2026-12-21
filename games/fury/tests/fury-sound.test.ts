@@ -249,17 +249,22 @@ void test('the page keeps its kick across a device pause and releases the field 
   assert.equal(audio.files.cpuBytesOf('audio'), 0);
 });
 
-void test('a cue with a buzz pulses the phone while effects are on and not once the player mutes them; a cue without one never does', async (t) => {
+void test('a flurry of kicks stays silent in the hand and a new wound still taps once when sound is muted', async (t) => {
   const p = await furySoundPage(t, { autoplay: 'allowed' });
   p.audio.setMix({ music: true, effects: true });
   p.cues.play('hurt');
+  p.frames.ms += 3300;
   p.cues.play('kick-perfect');
   p.cues.play('whiff');
   p.cues.play('seat-impact');
+  p.cues.play('kick-good');
+  p.cues.play('parry');
+  p.cues.play('super-wood');
+  assert.deepEqual(p.haptics.pulses, [18]);
   p.audio.setMix({ music: true, effects: false });
   p.cues.play('hurt');
   p.cues.play('seat-impact');
-  assert.deepEqual(p.haptics.pulses, [[70, 40, 90], 14, 48]);
+  assert.deepEqual(p.haptics.pulses, [18, 18]);
 });
 
 void test('the four new arrivals tick on their real beat and a discharged spring does not oink like a pig', () => {

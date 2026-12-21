@@ -1,0 +1,78 @@
+/* Keep the switch on the same line as Back on a short phone. */
+.fury-phone-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(7px, 2.5vw, 18px);
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.fury-poster .fury-phone-actions .fury-play {
+  min-width: clamp(5.8rem, 31vw, 11.5rem);
+  min-height: 46px;
+  padding-inline: 0.45rem;
+}
+
+.fury-rumble button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  gap: 0.4rem;
+  padding: 0.32rem 0.45rem 0.42rem;
+  color: var(--ink);
+  background: linear-gradient(167deg, #fff 22%, var(--paper) 22%);
+  border: 3px solid var(--ink);
+  border-radius: 0.92rem;
+  box-shadow:
+    inset 0 -4px #e3ac71,
+    0 2px var(--ink);
+  font:
+    1000 clamp(0.91rem, 2.5vw, 1.08rem)/1 Nunito,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.fury-rumble button:active {
+  transform: translateY(2px);
+}
+.fury-rumble b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.18rem;
+  width: 3.88rem;
+  padding: 2px 0.36rem 2px 2px;
+  color: white;
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+  background: #872446;
+  font:
+    900 0.82rem/1 Nunito,
+    system-ui,
+    sans-serif;
+  text-transform: uppercase;
+}
+.fury-rumble b::before {
+  content: '';
+  height: 1.14rem;
+  width: 1.14rem;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  border-radius: 50%;
+  box-shadow: inset 0 -3px #e3ac71;
+}
+.fury-rumble [aria-checked='true'] b {
+  flex-direction: row-reverse;
+  color: var(--ink);
+  background: #40e2b1;
+  padding-inline: 0.34rem 2px;
+}
+.fury-rumble output {
+  display: block;
+  font-size: 0.83rem;
+  font-weight: 900;
+  margin-top: 4px;
+  color: #7e132d;
+}

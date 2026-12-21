@@ -10,8 +10,7 @@ import type { CuePlayer } from '../../../../packages/host/src/index';
 import {
   type FakeAudioOptions,
   FakeAudioContext,
-  FakeFrames,
-  FakeHaptics,
+  FakePlatform,
 } from '../../../../packages/testkit/src/index';
 import { FuryAudio } from '../../src/audio/audio';
 import { FURY_CUES, type FuryCue } from '../../src/audio/cues';
@@ -28,15 +27,19 @@ export async function furySoundPage(
   t: TestContext,
   o: Partial<FakeAudioOptions>,
 ) {
-  const frames = new FakeFrames(1000);
+  const phone = new FakePlatform({
+    startMs: 1000,
+    deviceClass: 'mobile',
+    caps: { vibration: 'supported' },
+  });
+  const { frames, haptics } = phone;
   const context = new FakeAudioContext({ page: frames, ...o });
   const engine = new AudioEngine({
     createContext: () => context,
     budget: createBudget(DEVICE_BUDGETS.desktop),
     voices: { music: 2, sfx: 16, ui: 4 },
   });
-  const haptics = new FakeHaptics();
-  const audio = new FuryAudio(engine, { frames, haptics });
+  const audio = new FuryAudio(engine, phone);
   t.mock.method(
     globalThis,
     'fetch',
@@ -54,7 +57,7 @@ export async function furySoundPage(
     },
   };
   const cues = new FuryCues(player, audio);
-  return { frames, context, engine, audio, haptics, cues };
+  return { phone, frames, context, engine, audio, haptics, cues };
 }
 
 function isCue(name: string): name is FuryCue {

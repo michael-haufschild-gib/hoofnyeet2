@@ -154,7 +154,7 @@
   }
 }
 
-@media (max-height: 370px) and (min-width: 481px) {
+@media (max-height: 370px) and (min-width: 480px) {
   [data-poster='Controls'] .fury-poster {
     gap: 0.16rem;
     padding-block: 0.28rem 0.69rem;

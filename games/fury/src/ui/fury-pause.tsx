@@ -322,7 +322,12 @@ export function FuryPause({
         </div>
       </div>
       {help === 'controls' && (
-        <FuryControls stop={state.stop} device={device} onBack={back} />
+        <FuryControls
+          vibration={kit.audio.vibration}
+          stop={state.stop}
+          device={device}
+          onBack={back}
+        />
       )}
       {help === 'moves' && earned > 0 && (
         <FuryMoves

@@ -14,10 +14,6 @@ import type {
 } from '../../../../packages/audio/src/index';
 import {
   signal,
-  type DeviceClass,
-  type FramePort,
-  type HapticsPort,
-  type LifecyclePort,
   type Scope,
   type Signal,
 } from '../../../../packages/core/src/index';
@@ -27,6 +23,7 @@ import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
 import type { FurySfx } from './sfx';
 import { WatchRecordings } from './watch';
+import { openVibration, type PlaybackDevice } from './vibration';
 
 /** A new cast can release its predecessor's recordings without dropping shared cues. */
 type FuryGroup = `fury:effect:${AudioId}` | `fury:track:${TrackId}`;
@@ -93,7 +90,8 @@ export class FuryAudio {
   readonly music: FuryMusic;
   readonly menu: FuryMenuSound;
   private readonly engine: AudioEngine<EngineContext>;
-  private readonly haptics: HapticsPort;
+  /** Device feedback has its own preference and no connection to audio output. */
+  readonly vibration: ReturnType<typeof openVibration>;
   /** Shared with the arena so files compete for one set of six download slots. */
   readonly files: AssetLoader;
   private readonly limit: number;
@@ -110,12 +108,7 @@ export class FuryAudio {
   /** Sound on `engine`, timed by the page clock `frames` the host's run clock reads, buzzing through `haptics`. */
   constructor(
     engine: AudioEngine<EngineContext>,
-    page: {
-      readonly frames: FramePort;
-      readonly haptics: HapticsPort;
-      readonly deviceClass?: DeviceClass;
-      readonly suspendMedia?: LifecyclePort;
-    },
+    page: PlaybackDevice,
     beforeBitmap?: MediaPort['beforeBitmap'],
   ) {
     this.files = new AssetLoader(
@@ -124,7 +117,7 @@ export class FuryAudio {
     );
     this.limit = page.deviceClass === 'desktop' ? 4 : 2;
     this.engine = engine;
-    this.haptics = page.haptics;
+    this.vibration = openVibration(page);
     this.music = new FuryMusic(engine, page.frames);
     this.menu = new FuryMenuSound(engine, this.music, page.frames, (id) =>
       this.load([id]),
@@ -177,7 +170,7 @@ export class FuryAudio {
     return this.effects;
   }
 
-  /** Mutes or restores the music and the effects (the phone's buzz goes with them). */
+  /** Mutes or restores the music and the effects. */
   setMix(mix: FuryMix): void {
     this.effects.set(mix.effects);
     const effects = mix.effects ? 'audible' : 'muted';
@@ -185,11 +178,6 @@ export class FuryAudio {
     this.engine.mute('sfx', effects);
     this.engine.mute('ui', effects);
     this.menu.setMix(mix);
-  }
-
-  /** Buzzes the phone for `pattern` ms (on, off, on…) while effects are on. */
-  buzz(pattern: number | readonly number[]): void {
-    if (this.effects.get()) this.haptics.pulse(pattern);
   }
 
   /** Keep a rehearsal or live performance on a single device timestamp, without waking the title. */
@@ -295,6 +283,7 @@ export class FuryAudio {
   /** Stops loading and lets go of every sound and the music's clock; the engine is the host's. */
   private dispose(): void {
     this.work.abort();
+    this.vibration?.close();
     this.music.dispose();
     for (const [id, owner] of RECORDINGS) {
       this.files.release(owner);

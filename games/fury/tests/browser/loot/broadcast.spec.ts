@@ -143,49 +143,55 @@ test('a spectator sees a real boss win and an automatic reward, then Escape give
   ).toBeVisible();
 });
 
-test('Stop in a late fight and Escape during the prize tray preserve the campaign and restore the title', async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    let pulses = 0;
-    Object.defineProperty(navigator, 'vibrate', {
-      configurable: true,
-      value() {
-        pulses += 1;
-        document.documentElement.dataset.buzz = String(pulses);
-        return true;
-      },
-    });
-  });
-  const save = await lobby(page);
-  await page.setViewportSize({ width: 568, height: 320 });
-  const first = await showing(page, 20);
-  expect(powerCount(first.seed, first.stop)).toBe(1);
-  await seekTick(page, 13500);
-  expect((await furyState(page)).phase).toBe('pick');
-  expect(await applied(page)).toContain('P');
-  await page.keyboard.press('Escape');
-  await returned(page, save);
-  await page.setViewportSize({ width: 320, height: 568 });
-  for (const level of [129, 200]) {
-    const opening = await showing(page, level);
-    expect(powerCount(opening.seed, opening.stop)).toBeGreaterThan(20);
-    await seekTick(page, 1200);
-    expect((await furyState(page)).tally.kills).toBeGreaterThan(
-      opening.tally.kills,
-    );
-    expect(await applied(page)).toContain('P');
-    await stopButton(page).click();
-    await returned(page, save);
-  }
-  const buzzes = async () =>
-    Number((await page.locator('html').getAttribute('data-buzz')) ?? 0);
-  expect(await buzzes()).toBe(0);
-  await page.getByRole('button', { name: /Keep kicking.*level 5/ }).click();
-  await runPlaying(page);
-  await seekTick(page, 880);
-  expect(await buzzes()).toBeGreaterThan(0);
+const touch = test.extend({
+  hasTouch: true,
+  viewport: { width: 320, height: 568 },
 });
+
+touch(
+  'Stop in a late fight and Escape during the prize tray preserve the campaign and restore the title',
+  async ({ page }) => {
+    await page.addInitScript(() => {
+      let pulses = 0;
+      Object.defineProperty(navigator, 'vibrate', {
+        configurable: true,
+        value() {
+          pulses += 1;
+          document.documentElement.dataset.buzz = String(pulses);
+          return true;
+        },
+      });
+    });
+    const save = await lobby(page);
+    await page.setViewportSize({ width: 568, height: 320 });
+    const first = await showing(page, 20);
+    expect(powerCount(first.seed, first.stop)).toBe(1);
+    await seekTick(page, 13500);
+    expect((await furyState(page)).phase).toBe('pick');
+    expect(await applied(page)).toContain('P');
+    await page.keyboard.press('Escape');
+    await returned(page, save);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const level of [129, 200]) {
+      const opening = await showing(page, level);
+      expect(powerCount(opening.seed, opening.stop)).toBeGreaterThan(20);
+      await seekTick(page, 1200);
+      expect((await furyState(page)).tally.kills).toBeGreaterThan(
+        opening.tally.kills,
+      );
+      expect(await applied(page)).toContain('P');
+      await stopButton(page).click();
+      await returned(page, save);
+    }
+    const buzzes = async () =>
+      Number((await page.locator('html').getAttribute('data-buzz')) ?? 0);
+    expect(await buzzes()).toBe(0);
+    await page.getByRole('button', { name: /Keep kicking.*level 5/ }).click();
+    await runPlaying(page);
+    await seekTick(page, 880);
+    expect(await buzzes()).toBeGreaterThan(0);
+  },
+);
 
 function latch() {
   let resolve: () => void = () => {};
@@ -234,11 +240,6 @@ test('a slow first download can be stopped before kick-off and its late completi
   await expect(
     page.getByRole('button', { name: 'Pause', exact: true }),
   ).toBeVisible();
-});
-
-const touch = test.extend({
-  hasTouch: true,
-  viewport: { width: 320, height: 568 },
 });
 
 touch(

@@ -1,6 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
-import { bossAt } from '../../sim/content/realms';
+import { bossAt, plusOneAt } from '../../sim/content/realms';
 import type { Enemy, FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { remnant, stagePin } from '../openers/first/cameo';
@@ -11,11 +11,13 @@ const { smoothstep, outCubic } = ease;
 export class StampedHeart extends Container {
   private readonly wax = new Container({ label: 'debt' });
   private readonly round: Sprite;
+  private readonly rematch: boolean;
 
-  constructor(art: FuryArt, round: Sprite) {
+  constructor(art: FuryArt, round: Sprite, rematch: boolean) {
     super();
     const { wax } = this;
     this.round = round;
+    this.rematch = rematch;
     this.addChild(round, wax);
     const blood = remnant(
       wax,
@@ -44,11 +46,15 @@ export class StampedHeart extends Container {
   /** Hand both paintings to the returning layer before the old ticket is destroyed. */
   deliver() {
     const flight = new Container();
-    flight.addChild(this.round, this.wax);
+    // The second bill keeps the screaming passenger on the receipt.
+    const rider = this.rematch
+      ? flight.addChild(new Container({ label: 'hitchhiker' }))
+      : undefined;
+    (rider ?? flight).addChild(this.round, this.wax);
     flight.position.copyFrom(this.position);
     flight.scale.copyFrom(this.scale);
     flight.rotation = this.rotation;
-    return { flight, wax: this.wax };
+    return { flight, wax: rider ?? this.wax };
   }
 
   override destroy() {
@@ -63,16 +69,13 @@ export function sealHeart(
   e: Enemy,
   round: Container,
 ) {
-  if (
-    s.stop === 36 &&
-    e.actor === 'beatingHeart' &&
-    e.kind === 'shot' &&
-    e.hard &&
-    round instanceof Sprite &&
-    bossAt(s.route, s.stop).actor === 'organCart'
-  )
-    return new StampedHeart(art, round);
-  return round;
+  if (e.actor !== 'beatingHeart' || e.kind !== 'shot' || !e.hard) return round;
+  const rematch =
+    s.stop === 156 && plusOneAt(s.route, s.stop)?.actor === 'cuckoo';
+  if (!(round instanceof Sprite) || (s.stop !== 36 && !rematch)) return round;
+  return bossAt(s.route, s.stop).actor === 'organCart'
+    ? new StampedHeart(art, round, rematch)
+    : round;
 }
 
 /** Brenda collects when the hoof returns the signed heart. The feed and the contact sockets keep their live poses. */
@@ -169,5 +172,118 @@ export class DebtCollector {
     this.stick(wax, t, slip);
     this.wind(wax, t);
     if (t >= 0.537) this.wax = undefined;
+  }
+}
+
+/** In the rematch the organ drives the grinder backwards. The grinder eats it on the way out. */
+export class HeartWinch {
+  private readonly rig;
+  private readonly crank;
+  private readonly grip;
+  private readonly grin;
+  private readonly blinds;
+  private readonly teeth;
+  private readonly from = { x: 0, y: 0 };
+  private readonly pin = { x: 0, y: 0 };
+  private rider?: Container;
+  private at = 0;
+  private now = 0;
+  private size = 1;
+  private incoming = 1;
+  private turn = 0;
+  private flip = 1;
+
+  constructor(rig: Container) {
+    this.rig = rig;
+    this.crank = stagePin(rig, 'crank');
+    this.grip = stagePin(this.crank, 'last link');
+    this.grin = stagePin(rig, 'grin');
+    this.blinds = stagePin(rig, 'blinders');
+    this.teeth = stagePin(this.grin, 'bottom teeth');
+  }
+
+  /** Capture the flight in the Cart's axes before its squash starts. The next pitch carries no receipt. */
+  counter(time: number, rider?: Container) {
+    if (!rider || this.rider) return;
+    this.at = time;
+    this.rider = rider;
+    const m = this.rig
+      .getGlobalTransform()
+      .invert()
+      .append(rider.getGlobalTransform());
+    this.size = Math.max(1, rider.height);
+    this.incoming = this.size * Math.hypot(m.c, m.d);
+    this.turn = Math.atan2(-m.c, m.d);
+    this.flip = Math.sign(m.a * m.d - m.b * m.c);
+    this.grin.toLocal(this.pin, rider, this.from);
+    this.pose(this.now);
+  }
+
+  /** Weighted between the axle and the striped handle, with the eyes fighting to stay level. @hot */
+  private catch(rider: Container, age: number) {
+    const { crank, grip } = this;
+    if (rider.parent !== crank) crank.addChild(rider);
+    const side = Math.sign(crank.scale.x);
+    const lift = smoothstep(age / 0.15);
+    const stop =
+      smoothstep((age - 0.07) / 0.071) * (1 - smoothstep((age - 0.15) / 0.102));
+    const reverse = smoothstep((age - 0.14) / 0.4);
+    if (reverse < 1) crank.rotation += side * reverse * Math.PI * 2;
+    const p =
+      lift < 1 ? crank.toLocal(this.from, this.grin, this.pin) : this.pin;
+    rider.position.set(
+      p.x * (1 - lift) + grip.x * 0.3 * lift,
+      p.y * (1 - lift) + grip.y * 0.3 * lift,
+    );
+    const tilt = (1 - lift) * this.turn - crank.rotation;
+    rider.rotation = side * (tilt + 0.19 * lift * Math.sin(crank.rotation));
+    const h = this.incoming + (107 - this.incoming) * lift;
+    rider.scale.set(
+      (side * this.flip * (h + 28 * stop)) / this.size,
+      (h - 32 * stop) / this.size,
+    );
+  }
+
+  /** The original bottom teeth bite down in front. Lift the blindfold out of the frozen rail pose. @hot */
+  private swallow(rider: Container, age: number) {
+    const { crank, grip, grin, teeth, blinds, pin } = this;
+    if (rider.parent !== grin) {
+      grin.addChild(rider, teeth);
+      teeth.visible = true;
+    }
+    const gulp = smoothstep(age / 0.17);
+    const arc = 4 * gulp * (1 - gulp);
+    const bite =
+      smoothstep((age - 0.12) / 0.06) * (1 - smoothstep((age - 0.18) / 0.14));
+    blinds.y -= Math.max(0, blinds.y - grin.y + 146) * gulp;
+    if (gulp < 1) {
+      pin.x = grip.x * 0.3;
+      pin.y = grip.y * 0.3;
+      grin.toLocal(pin, crank, pin);
+    }
+    rider.position.set(
+      pin.x * (1 - gulp) + 38 * arc,
+      pin.y * (1 - gulp) - 42 * gulp,
+    );
+    const side = Math.sign(grin.scale.x);
+    // A mirrored grin can cross zero through a full turn during the gulp.
+    const tilt =
+      gulp === 1
+        ? 0
+        : Math.atan2(Math.sin(grin.rotation), Math.cos(grin.rotation));
+    rider.rotation = -side * tilt * (1 - gulp) - 0.58 * arc;
+    rider.scale.set(
+      (side * this.flip * (107 + 13 * gulp + 24 * bite)) / this.size,
+      (107 - 14 * gulp - 27 * bite) / this.size,
+    );
+  }
+
+  /** A Cuckoo knockout leaves the winch alone. Only this Cart's own impact advances the bite. @hot */
+  pose(time: number, _demonstration?: number, finishAge = 0) {
+    this.now = time;
+    const rider = this.rider;
+    if (!rider || rider.destroyed || time + 1e-7 < this.at) return;
+    if (finishAge > 0) this.swallow(rider, finishAge);
+    else this.catch(rider, time - this.at);
   }
 }

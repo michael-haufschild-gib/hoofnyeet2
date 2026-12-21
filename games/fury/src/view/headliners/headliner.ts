@@ -387,7 +387,7 @@ export class Headliner {
     if (this.brother) this.brother.visible = false;
     this.draw(time);
     this.performance.claim?.pin(this.puppet.view, time);
-    this.mounted?.pose(time, 1);
+    this.mounted?.pose(time, 1, age);
     this.grinder?.reverse(age);
   }
 

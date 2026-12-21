@@ -10,12 +10,12 @@ import type { BossActor } from '../../sim/content/bosses';
 import type { FuryArt } from '../art';
 import { stagePin } from '../openers/first/cameo';
 import { ClawMail, PostalRecoil } from '../openers/third/postage';
-import { DebtCollector } from './collector';
+import { DebtCollector, HeartWinch } from './collector';
 
 const { smoothstep, outCubic } = ease;
 
 type MountedClaim = {
-  pose(time: number, demonstration: number): void;
+  pose(time: number, demonstration: number, finishAge?: number): void;
   counter(time: number, wax?: Container): void;
 };
 
@@ -27,6 +27,7 @@ export function mountedClaim(
   stop: number,
 ): MountedClaim | undefined {
   if (stop === 36 && actor === 'organCart') return new DebtCollector(art, rig);
+  if (stop === 156 && actor === 'organCart') return new HeartWinch(rig);
   if ((stop === 98 || stop === 194) && actor === 'claw')
     return new ClawMail(art, rig, stop);
   if (stop === 195 && actor === 'postmaster') return new PostalRecoil(art, rig);

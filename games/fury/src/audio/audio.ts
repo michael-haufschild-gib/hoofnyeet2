@@ -226,11 +226,8 @@ export class FuryAudio {
   /** Claim the title's files before its owner leaves. Muting changes gain, never the required set. */
   async prepareLevel(s: FuryState): Promise<void> {
     if (this.work.signal.aborted) return;
-    this.menu.cancelPendingTheme();
     const ids = levelSounds(s);
-    this.pin(ids.filter(isTrack));
-    const needed = new Set(ids);
-    for (const id of FURY_SOUNDS) if (!needed.has(id)) this.retire(id);
+    this.claimLevel(ids);
     // A fresh attempt may share the last reply of a previous, failed trip.
     const shared = ids.filter((id) => this.loading.has(id));
     await this.load(ids);
@@ -242,6 +239,16 @@ export class FuryAudio {
       if (this.engine.sounds.buffer(id)) continue;
       throw new Error(this.failed.get(id) ?? 'Audio unavailable: ' + id);
     }
+  }
+
+  private claimLevel(ids: readonly AudioId[]) {
+    this.menu.cancelPendingTheme();
+    this.pin(ids.filter(isTrack));
+    // A slow menu song can occupy one of the opening's six slots until well after Play.
+    const theme = RECORDINGS.get(TITLE_TRACK);
+    if (theme && this.retiring.has(TITLE_TRACK)) this.files.release(theme);
+    const needed = new Set(ids);
+    for (const id of FURY_SOUNDS) if (!needed.has(id)) this.retire(id);
   }
 
   /** Keep the next recording compressed on the perk screen without changing the current pins. */
@@ -309,11 +316,16 @@ export class FuryAudio {
     priority: LoadPriority = isTrack(id) ? 'urgent' : 'normal',
   ) {
     const path = furyMediaPath(`/audio/${id}.mp3`);
-    const report = await this.files.loadFile(path, 'audio', {
-      owner,
-      signal: this.work.signal,
-      priority,
-    });
+    const options = { owner, signal: this.work.signal, priority };
+    let report = await this.files.loadFile(path, 'audio', options);
+    // A return to the title between cancellation and settlement reclaims the pending promise.
+    while (
+      report.outcome === 'aborted' &&
+      id === TITLE_TRACK &&
+      !options.signal.aborted &&
+      !this.retired(id, true)
+    )
+      report = await this.files.loadFile(path, 'audio', options);
     if (report.outcome !== 'loaded') return missing(report);
     return this.files.encoded(path) ?? missing(report);
   }

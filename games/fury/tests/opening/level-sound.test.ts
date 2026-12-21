@@ -306,3 +306,49 @@ void test('a boss MP3 arriving after Quit from a failed crossing serves Continue
     trip.art.dispose();
   }
 });
+
+for (const quit of ['on launch', 'after loading']) {
+  void test(`Play refunds a slow theme's slot before loading Farm and Quit ${quit} gets one fresh song`, async (t) => {
+    const { audio, context, engine } = await soundHall(t);
+    const life = new FakeLifecycle();
+    const songs: AbortSignal[] = [];
+    const title = '/audio/barn-burner.mp3';
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async (url: string, { signal }: RequestInit) => {
+        if (url !== title) return new Response(new Uint8Array(192));
+        assert.ok(signal instanceof AbortSignal);
+        songs.push(signal);
+        if (songs.length === 1)
+          await new Promise((resolve) =>
+            signal.addEventListener('abort', resolve, { once: true }),
+          );
+        return new Response(new Uint8Array(42 * context.sampleRate));
+      },
+    );
+    const leave = audio.menu.open(life);
+    await setImmediate();
+    assert.equal(songs[0]?.aborted, false);
+    const ready = audio.prepareLevel(createFury(FARM));
+    leave();
+    assert.equal(songs[0]?.aborted, true);
+    if (quit === 'after loading') {
+      await ready;
+      assert.equal(engine.sounds.buffer('barn-burner'), null);
+      assert.equal(engine.sounds.buffer('farm')?.length, 192);
+      assert.equal(audio.failures.size, 0);
+      audio.pin([]);
+    }
+    const close = audio.menu.open(life);
+    await Promise.all([ready, audio.titleReady]);
+    await context.settle();
+    assert.equal(audio.failures.size, 0);
+    assert.equal(songs.length, 2);
+    assert.deepEqual(
+      context.live().map((source) => source.loopEnd),
+      [42],
+    );
+    close();
+  });
+}

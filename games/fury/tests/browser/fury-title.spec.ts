@@ -208,6 +208,18 @@ test('a returning player can reach every title action at narrow and short sizes 
     boot: { hold: true },
   });
   await page.goto('/');
+  // The returning player may still owe Firefox a gesture on this visit.
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const name of [
+    /^Music (on|tap to enable)$/,
+    /^Sound (on|tap to enable)$/,
+  ]) {
+    await expect(page.getByRole('button', { name })).toBeInViewport({
+      ratio: 1,
+    });
+  }
+  await page.getByRole('button', { name: 'Controls', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   const keep = page.getByRole('button', { name: /Keep kicking.*level 16/ });
   for (const viewport of [
     { width: 320, height: 568 },

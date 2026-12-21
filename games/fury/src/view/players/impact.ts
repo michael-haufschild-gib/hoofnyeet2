@@ -323,7 +323,18 @@ export class Blows {
     time: number,
     surviving: boolean,
   ) {
-    if (this.carried.has(ev.uid)) return;
+    if (this.carried.has(ev.uid)) {
+      // POWER already took the unsqueezed portrait. Plant a matching earlier
+      // kick on that same point without holding or deforming a second body.
+      const reach = Math.min(safeToe(this.span), ev.side * member.x);
+      if (
+        reach > 0 &&
+        ev.type === 'hit' &&
+        this.classify(ev, surviving) === 'shoe'
+      )
+        pony.strike(ev.side, ev.side * reach, member.y, time);
+      return;
+    }
     // A cleaved round can hit its owner in the same swing. Keep the one
     // compression already pinned to the heel while the barrel kicks back.
     if (

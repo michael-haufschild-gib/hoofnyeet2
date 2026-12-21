@@ -105,13 +105,17 @@ test('a paused six-move book rehearses offline without fetching a script or a pi
   expect(await storedFury(page)).toBe(before);
 });
 
-async function holdFirstDrill(page: Page, result: 'fail' | 'arrive') {
+async function holdFirstDrill(
+  page: Page,
+  result: 'fail' | 'arrive',
+  module = PRACTICE,
+) {
   const attempts: string[] = [];
   let release = () => {};
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(PRACTICE, async (route) => {
+  await page.route(module, async (route) => {
     attempts.push(route.request().url());
     if (attempts.length > 1) return route.continue();
     await pending;
@@ -138,33 +142,39 @@ async function leavePendingDrill(page: Page, attempts: string[]) {
   return { keep, save, practice, floor };
 }
 
-test('a late drill script after leaving Moves cannot dress the stage or fetch its court during level one', async ({
-  page,
-}) => {
-  const { attempts, release } = await holdFirstDrill(page, 'arrive');
-  const court: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/stunt-court.webp')) court.push(request.url());
+for (const [name, module] of [
+  ['drill', PRACTICE],
+  ['renderer', /\/assets\/pixi-[\w-]+\.js/],
+] as const) {
+  test(`a late ${name} script after leaving Moves cannot dress the stage or fetch its court during level one`, async ({
+    page,
+  }) => {
+    const { attempts, release } = await holdFirstDrill(page, 'arrive', module);
+    const court: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/stunt-court.webp'))
+        court.push(request.url());
+    });
+    try {
+      const { save, floor } = await leavePendingDrill(page, attempts);
+      await page.keyboard.press('Escape');
+      const free = page.getByRole('button', { name: 'Free Play', exact: true });
+      await free.click();
+      const arrived = page.waitForResponse(module);
+      release();
+      await (await arrived).finished();
+      await startRun(page, 'Play level 1');
+      await seekTick(page, 5);
+      await expect(floor).toHaveCount(0);
+      await expect(page.locator('.fury-canvas canvas')).toHaveCount(1);
+      expect(attempts).toHaveLength(1);
+      expect(court).toEqual([]);
+      expect(await storedFury(page)).toBe(save);
+    } finally {
+      release();
+    }
   });
-  try {
-    const { save, floor } = await leavePendingDrill(page, attempts);
-    await page.keyboard.press('Escape');
-    const free = page.getByRole('button', { name: 'Free Play', exact: true });
-    await free.click();
-    const arrived = page.waitForResponse(PRACTICE);
-    release();
-    await (await arrived).finished();
-    await startRun(page, 'Play level 1');
-    await seekTick(page, 5);
-    await expect(floor).toHaveCount(0);
-    await expect(page.locator('.fury-canvas canvas')).toHaveCount(1);
-    expect(attempts).toHaveLength(1);
-    expect(court).toEqual([]);
-    expect(await storedFury(page)).toBe(save);
-  } finally {
-    release();
-  }
-});
+}
 
 test('a canceled title drill shares its pending script with the next attempt and Retry supplies the arena', async ({
   page,

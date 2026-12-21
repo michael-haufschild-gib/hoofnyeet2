@@ -78,14 +78,14 @@ export interface Rig {
   readonly host: Host<FakeRenderHost>;
 }
 
-/** A host on a fresh fake page whose clock starts at 1000 ms, its media answering the metronome's two files. */
-export function rig(
-  o: FakePlatformOptions & {
-    readonly wallMs?: number;
-    readonly debug?: boolean;
-    readonly refusal?: 'wait' | 'reject';
-  } = {},
-): Rig {
+type RigOptions = FakePlatformOptions & {
+  readonly wallMs?: number;
+  readonly debug?: boolean;
+  readonly refusal?: 'wait' | 'reject';
+};
+
+/** Real host devices on a fake page, before any unlock listener or renderer has been adopted. */
+export function rigDevices(o: RigOptions = {}) {
   const platform = new FakePlatform({ startMs: 1000, ...o });
   const context = new FakeAudioContext({
     page: platform.frames,
@@ -104,7 +104,7 @@ export function rig(
   const render = new FakeRenderHost({ budget });
   const wall = { ms: o.wallMs ?? 1_700_000_000_000 };
   const kiln: Rig['kiln'] = { current: null };
-  const host = assembleHost({
+  const devices = {
     platform,
     render,
     audio,
@@ -112,12 +112,18 @@ export function rig(
     catalog: metronome.catalog,
     budget,
     wallMs: () => wall.ms,
-    expose: (handle) => {
+    expose: (handle: KilnHandle | null) => {
       kiln.current = handle;
     },
     debug: o.debug ?? false,
-  });
-  return { platform, render, context, media, wall, kiln, host };
+  };
+  return { platform, render, context, media, wall, kiln, devices };
+}
+
+/** A host on a fresh fake page at 1000 ms with the metronome's two files. */
+export function rig(o: RigOptions = {}): Rig {
+  const { devices, ...rest } = rigDevices(o);
+  return { ...rest, host: assembleHost(devices) };
 }
 
 /** The boot record `r` holds, read anew from its storage. */

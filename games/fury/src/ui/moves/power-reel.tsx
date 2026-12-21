@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { Host } from '../../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../../packages/host/src/index';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import type { FuryKit } from '../../game';
 import { FOOTWORK, type FootCode } from '../../sim/footwork';
@@ -8,7 +8,7 @@ import { usePracticeRoom } from './use-practice-room';
 import './power-reel.css';
 
 interface ReelProps {
-  host: Host;
+  host: PreparedHost;
   kit: Pick<FuryKit, 'art' | 'audio'>;
   code: FootCode;
   earned: number;

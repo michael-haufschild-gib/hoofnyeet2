@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { Host } from '../../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../../packages/host/src/index';
 import type { PracticePictures } from '../../practice';
 import type { FuryAudio } from '../../audio/audio';
 import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../content/footwork';
@@ -27,7 +27,7 @@ interface BookProps extends GuideProps {
   stop: number;
   earned: number;
   rehearsalAt?: number;
-  host: Host;
+  host: PreparedHost;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
   onBack: () => void;
@@ -139,7 +139,7 @@ function Headline({
 interface CardProps extends GuideProps {
   stop: number;
   earned: number;
-  host: Host;
+  host: PreparedHost;
   figure: FootFigure;
   at: number;
   onBack: () => void;

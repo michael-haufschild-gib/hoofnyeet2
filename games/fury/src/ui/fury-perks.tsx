@@ -1,7 +1,8 @@
-import type { Host, Run } from '../../../../packages/host/src/index';
+import type { PreparedHost, Run } from '../../../../packages/host/src/index';
 import { useCommand } from '../../../../packages/react/src/index';
 import { bindFuryMenuPad } from '../input';
-import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
+import { FURY_DEBUG } from '../launch';
+import type { FuryKit, FuryTypes, FuryUi } from '../game';
 import { HeldFrames } from '../debug';
 import { furyClock } from '../sim/clock';
 import type { FuryClock } from '../sim/types/career';
@@ -314,7 +315,7 @@ export function OfferPerks({
 }: {
   free: boolean;
   covered: FuryKit['covered'];
-  host: Host;
+  host: PreparedHost;
   run: Run<FuryTypes>;
   ui: FuryUi;
   award?: ReactNode;

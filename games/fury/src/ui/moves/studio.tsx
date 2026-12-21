@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { Host } from '../../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../../packages/host/src/index';
 import { GameViewport } from '../../../../../packages/react/src/index';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import { bindPracticePad } from '../../input';
@@ -27,7 +27,7 @@ function Doors({
   retry,
   back,
 }: {
-  host: Host;
+  host: PreparedHost;
   status: string;
   retry: () => void;
   back: () => void;
@@ -55,7 +55,7 @@ function Doors({
 
 interface FloorProps {
   room: PracticeRoom;
-  host: Host;
+  host: PreparedHost;
   show: PracticeTurn | null;
   end: (take: PracticeTurn) => void;
   figure: FootFigure;

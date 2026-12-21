@@ -4,7 +4,7 @@ import { AssetLoader, webMedia } from '../../../../packages/assets/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import { FuryLoads, prepareFight, prepareTrip } from '../../src/loads';
 import { PracticeRoom } from '../../src/practice';
-import { bookPractice } from '../../src/rehearsal-book';
+import { bookPractice } from '../../src/modules';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { choosePerk, rerollPerks } from '../../src/sim/sim';
 import { perkTray } from '../../src/sim/gear/loot';

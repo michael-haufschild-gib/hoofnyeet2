@@ -46,9 +46,8 @@ function Reconnect() {
   );
 }
 
-// The game and Pixi are their own chunk, so the entry is only the shell. The
-// chunk loads before the first render: a lazy() retry renders in slices, and
-// Firefox then fetches every title picture twice, aborting the first request.
+// Load the title in one pass. A lazy() retry lets Firefox start and abort
+// every title picture before fetching it again. The canvas loads separately.
 void import('./player').then(
   ({ webPlayer }) => root.render(webPlayer),
   () => root.render(<Reconnect />),

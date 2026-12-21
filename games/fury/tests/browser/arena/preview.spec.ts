@@ -101,12 +101,18 @@ test('a data-saving title waits for Play before requesting any Farm opening file
       value: { saveData: true },
     });
   });
+  const renderer: string[] = [];
+  page.on('request', (request) => {
+    if (/\/assets\/pixi-/.test(request.url())) renderer.push(request.url());
+  });
   const opening = launches(page);
   await page.goto('/');
   await expect(page.locator('.fury-start .fury-play')).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(opening).toEqual([]);
+  expect(renderer).toEqual([]);
   await startRun(page);
+  expect(renderer).toHaveLength(1);
   expect(opening.sort()).toEqual([SKY, PONY, FARM]);
 });
 

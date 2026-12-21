@@ -5,13 +5,15 @@
  */
 
 import type { Signal } from '@kiln/core';
-import type { Host } from '@kiln/host';
+import type { Host, PreparedHost } from '@kiln/host';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { HostMaker, SlotState } from './host-slot.ts';
 import { type PageHost, pageSlot } from './page.ts';
 
 /** What useHost gives for a slot state; a failure is thrown, for the nearest error boundary. */
-function pageHostOf(state: SlotState<Host>): PageHost {
+function pageHostOf(
+  state: SlotState<Host | PreparedHost>,
+): PageHost<Host | PreparedHost> {
   switch (state.kind) {
     case 'ready':
       return state.host;
@@ -36,6 +38,23 @@ function pageHostOf(state: SlotState<Host>): PageHost {
  * boundary.
  */
 export function useHost(create: HostMaker<HTMLElement, Host>): PageHost {
+  const host = usePageHost(create);
+  if (host && host !== 'unsupported' && 'activate' in host)
+    throw new Error('[AGENT FIX]: This page already uses usePreparedHost.');
+  return host;
+}
+
+/** Reserve the same page slot before its first renderer, for a title with its own presentation. */
+export function usePreparedHost(
+  create: HostMaker<HTMLElement, PreparedHost>,
+): PageHost<PreparedHost> {
+  const host = usePageHost(create);
+  if (host && host !== 'unsupported' && !('activate' in host))
+    throw new Error('[AGENT FIX]: This page already uses useHost.');
+  return host;
+}
+
+function usePageHost(create: HostMaker<HTMLElement, Host | PreparedHost>) {
   const state = useSyncExternalStore(
     pageSlot.subscribe,
     pageSlot.get,

@@ -3,9 +3,10 @@
  * 5 over @kiln/core, @kiln/host and React; never pixi.js, and no device of
  * its own: the host owns the renderer, the audio and the page's listeners.
  *
- * - useHost, PageHost: the page's one host, made once by the caller's
+ * - useHost, usePreparedHost, PageHost: the page's one host, made once by the caller's
  *   create (createHost over webPlatform, in the container it is given) and
  *   kept across StrictMode's second mount, Fast Refresh and HMR re-runs
+ *   even if the first screen reserves a PreparedHost
  *   (import.meta.hot.data); disposed once nothing holds it.
  * - GameViewport, GameViewportProps: where the host draws in the tree; it
  *   moves the host's container in and out, so the canvas and the listeners
@@ -20,5 +21,11 @@
  */
 
 export { type PageHost } from './page.ts';
-export { useCommand, useGame, useHost, useSignal } from './hooks.ts';
+export {
+  useCommand,
+  useGame,
+  useHost,
+  usePreparedHost,
+  useSignal,
+} from './hooks.ts';
 export { GameViewport, type GameViewportProps } from './viewport.ts';

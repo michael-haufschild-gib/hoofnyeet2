@@ -5,17 +5,18 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { Host } from '../../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../../packages/host/src/index';
+import { useSignal } from '../../../../../packages/react/src/index';
+import { activateFury, playingHost } from '../../launch';
 import type { FuryAudio } from '../../audio/audio';
 import type { FuryKit } from '../../game';
 import type { PracticePictures, PracticeRoom } from '../../practice';
-import { bookPractice } from '../../rehearsal-book';
-import { reloadNeeded } from '../fury-crash';
+import { bookPractice, openingModules, reloadNeeded } from '../../modules';
 
 /** A paused run lends the current kit. Only a title rehearsal can borrow the book's pictures. */
 export interface PracticeVenue {
   earned: number;
-  host: Host;
+  host: PreparedHost;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
   pictures?: RefObject<PracticePictures | undefined> | undefined;
@@ -25,18 +26,21 @@ function practiceFailure(art: PracticeVenue['art'], error: unknown) {
   return !art && reloadNeeded(error) ? 'reload' : 'failed';
 }
 
-function useRenderer(host: Host) {
+function useRenderer(host: PreparedHost) {
+  const value = useSignal(host.current);
+  const render = playingHost(value)?.render;
   const subscribe = useCallback(
     (notify: () => void) => {
+      if (!render) return () => {};
       const events = ['lost', 'restored', 'recreated', 'failed'] as const;
-      const leave = events.map((event) => host.render.on(event, notify));
+      const leave = events.map((event) => render.on(event, notify));
       return () => {
         for (const stop of leave) stop();
       };
     },
-    [host],
+    [render],
   );
-  return useSyncExternalStore(subscribe, () => host.render.state);
+  return useSyncExternalStore(subscribe, () => render?.state ?? 'ready');
 }
 
 type RoomState = PracticeRoom | 'loading' | 'failed' | 'reload';
@@ -49,10 +53,13 @@ function openRoom(
   let left = false;
   const booking = bookPractice(art ? 'resident' : 'load');
   async function open() {
-    const { PracticePictures, PracticeRoom } = await booking;
+    const [{ PracticePictures, PracticeRoom }, live] = await openingModules(
+      booking,
+      activateFury(host),
+    );
     if (left) return;
-    if (pictures) pictures.current ??= new PracticePictures(host);
-    owner = new PracticeRoom(host, audio, art, pictures?.current);
+    if (pictures) pictures.current ??= new PracticePictures(live);
+    owner = new PracticeRoom(live, audio, art, pictures?.current);
     const ready = await owner.open(earned);
     if (!left && ready) setRoom(owner);
   }

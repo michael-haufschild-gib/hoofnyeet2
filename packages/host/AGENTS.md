@@ -5,6 +5,7 @@ Layer 4 over @kiln/core, @kiln/assets, @kiln/audio, @kiln/render and @kiln/platf
 ## Contracts the code cannot show at a glance
 
 - One host per page and one run at a time: `@kiln/host#createHost` makes the devices for one catalog, and start() refuses a game of another and disposes the run before it. Node tests call `@kiln/host#assembleHost` with fakes; never mock the host.
+- Titles can call `@kiln/host#prepareHost` to open storage and arm gesture unlock ahead of WebGL. Share its activate() between preview, practice and combat. A failed download permits another attempt. A failed device requires a fresh owner. Dispose the owner even if it never activated [test:packages/host/tests/activation.test.ts].
 - The host's frame listener is the page's only animation frame callback; Pixi's ticker is pumped by RenderHost.render and requests none. Frames stop while the page hides [test:packages/host/tests/browser/raf.spec.ts].
 - Audio unlocks inside the gesture's DOM handler: the host hands `audio.device.unlock` to InputPort.onGesture itself, before any action of that gesture [test:packages/host/tests/unlock.test.ts].
 - Every page, device and run event goes through `@kiln/host#hostReducer`, and the run carries out the effects in order. Change behaviour in its table and its rows, never beside it [test:packages/host/tests/reducer-lifecycle.test.ts] [test:packages/host/tests/reducer-run.test.ts].

@@ -3,7 +3,7 @@ import type { FuryKeyboard } from './keyboard';
 import type { FuryAudio } from './audio/audio';
 import { ORBITAL_RECORDINGS } from './audio/stream';
 import { orbitalBooked } from './content/specials';
-import { bookPractice } from './rehearsal-book';
+import { bookPractice } from './modules';
 import { realmAt } from './sim/content/realms';
 import { blankFury, checkpointOf } from './sim/fresh';
 import { awardAfter } from './sim/types/lessons';

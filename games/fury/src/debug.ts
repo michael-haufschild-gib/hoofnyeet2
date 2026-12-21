@@ -11,7 +11,7 @@ import type { FuryState } from './sim/types/types';
 import { furySim } from './sim/def';
 import type { FuryArt } from './view/art';
 import type { Layout } from './view/stage';
-import { type FuryKit, preloadEverything } from './view/context';
+import type { FuryKit } from './view/context';
 
 /** A physical press, a release or a complete solo tap from a recorded run. */
 export type FuryTap = FootAction;
@@ -236,7 +236,8 @@ export function furyDebug(
     release: () => {
       if (frames instanceof HeldFrames) frames.release();
     },
-    preloadAll: () => preloadEverything(kit),
+    preloadAll: async () =>
+      (await import('./view/context')).preloadEverything(kit),
     assetsIdle: () => idle(kit),
     layout: () => kit.session?.layout ?? null,
     musicDrift: () => kit.audio.music.drift,

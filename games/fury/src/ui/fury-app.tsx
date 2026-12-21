@@ -7,24 +7,26 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { signal } from '../../../../packages/core/src/index';
-import type { Host, Run } from '../../../../packages/host/src/index';
+import type { PreparedHost, Run } from '../../../../packages/host/src/index';
 import {
   openStore,
   type SaveStore,
-  type Platform,
 } from '../../../../packages/platform/src/index';
-import { useHost, useSignal } from '../../../../packages/react/src/index';
+import {
+  usePreparedHost,
+  useSignal,
+} from '../../../../packages/react/src/index';
 import type { FuryAudio } from '../audio/audio';
-import { HeldFrames, holdPlatform } from '../debug';
+import { HeldFrames } from '../debug';
 import {
   createFuryHost,
+  type FuryServices,
   furyAudio,
-  type FuryKit,
-  type FuryTypes,
-  prepareFury,
-  prepareTrip,
-  startFury,
-} from '../game';
+  loadFight,
+  preparedFight,
+  playingHost,
+} from '../launch';
+import type { FuryKit, FuryTypes } from '../game';
 import { wireFuryPad } from '../input';
 import { FuryKeyboard } from '../keyboard';
 import { KeyboardPage } from './keyboard/context';
@@ -33,36 +35,13 @@ import { furyClock } from '../sim/clock';
 import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
 import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
-import { FuryCrash, FuryLoadError, reloadNeeded } from './fury-crash';
+import { FuryCrash, FuryLoadError } from './fury-crash';
+import { reloadNeeded } from '../modules';
 import { ButtonAudio } from './paper/button';
 import { loadingTicket, type LoadingTicket } from './paper/loading';
 import { FuryTitle } from './fury-title';
 import { FURY_BOOT, useTitlePlan } from './title-plan';
 import { optionsFor, type FuryPlan } from './selection';
-
-/** The app owns device choice and the policy for speculative downloads. */
-export interface FuryServices {
-  readonly createPlatform: (container: HTMLElement) => Platform;
-  readonly prefersReducedData: () => boolean;
-}
-
-/** The slot takes ownership of the device only when it has a host. */
-async function createPageHost(
-  container: HTMLElement,
-  create: FuryServices['createPlatform'],
-) {
-  const page = create(container);
-  let host: Host | 'unsupported' = 'unsupported';
-  try {
-    host = await createFuryHost(
-      container,
-      FURY_BOOT.hold === true ? holdPlatform(page) : page,
-    );
-    return host;
-  } finally {
-    if (host === 'unsupported') page.dispose();
-  }
-}
 
 /** Why the latest write kept no progress, or an empty string. */
 function problemOf(result: 'ok' | 'quota' | 'blocked' | 'unavailable') {
@@ -89,7 +68,7 @@ interface SavedTitle {
 }
 
 /** The title and the run take turns owning the store, including changes from other tabs. */
-function useTitleSave(host: Host, open: boolean) {
+function useTitleSave(host: PreparedHost, open: boolean) {
   const store = useRef<SaveStore<FurySave> | null>(null);
   const [shown] = useState(() => signal<SavedTitle | null>(null));
   const current = useSignal(shown);
@@ -138,7 +117,7 @@ type Screen =
   | {
       readonly kind: 'failed';
       readonly plan: FuryPlan;
-      readonly reloadHost: Host | null;
+      readonly reloadHost: PreparedHost | null;
     }
   | {
       readonly kind: 'run';
@@ -154,7 +133,7 @@ const TITLE: Screen = { kind: 'title' };
  * progress. An abandoned start or a missing picture costs no levels.
  */
 async function begin(
-  host: Host,
+  host: PreparedHost,
   keyboard: FuryKeyboard,
   plan: FuryPlan,
   save: FurySave,
@@ -167,20 +146,28 @@ async function begin(
   const ticket = loadingTicket(plan.resume?.stop ?? 0, 'launch');
   let kit: FuryKit | null = null;
   let run: Run<FuryTypes>;
+  let onward: FuryMatch['onward'];
+  audio.menu.cancelPendingTheme();
+  const loading = () => show({ kind: 'run', plan, match: null, ticket });
   try {
-    // The run claims the opening before any title cleanup can cancel it.
+    // A warm opening must claim the title's downloads synchronously. A cold one can show the ticket now.
+    const ready = preparedFight(host);
+    if (!ready) loading();
+    const { live, game } = ready ?? (await loadFight(host));
     const mobile = host.platform.deviceClass === 'mobile';
-    const stage = mobile ? host.render.uploads.stageOpening : undefined;
-    const preparing = prepareFury(
+    const stage = mobile ? live.render.uploads.stageOpening : undefined;
+    const preparing = game.prepareFury(
       audio,
       options,
       stage,
       ticket.mark,
-      host.render.scope('page'),
+      live.render.scope('page'),
     );
-    show({ kind: 'run', plan, match: null, ticket });
+    if (ready) loading();
     kit = { ...(await preparing), keyboard };
-    run = startFury(host, options, kit, plan.free, clock, plan.replacing);
+    run = game.startFury(live, options, kit, plan.free, clock, plan.replacing);
+    const { art } = kit;
+    onward = (state, mark) => game.prepareTrip(art, audio, state, mark);
   } catch (error) {
     kit?.art.dispose();
     audio.pin([]);
@@ -195,13 +182,13 @@ async function begin(
     replacing: plan.replacing,
     picture: art.prints.get,
     kit,
-    onward: (state, mark) => prepareTrip(art, audio, state, mark),
+    onward,
   };
   show({ kind: 'run', plan, match, ticket });
 }
 
 interface RunProps {
-  host: Host;
+  host: PreparedHost;
   screen: Extract<Screen, { kind: 'run' }>;
   onQuit: () => void;
 }
@@ -244,7 +231,7 @@ function RunPage({ host, screen, onQuit }: RunProps) {
 function FuryPage({
   host,
   prefersReducedData,
-}: { host: Host } & Pick<FuryServices, 'prefersReducedData'>) {
+}: { host: PreparedHost } & Pick<FuryServices, 'prefersReducedData'>) {
   const [screen, setScreen] = useState<Screen>(TITLE);
   const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
   const playback = useSignal(current?.audio.menu.status ?? null);
@@ -261,12 +248,6 @@ function FuryPage({
     screen.kind === 'title' ? current : null,
     prefersReducedData,
   );
-  // Retry needs a new host once both GPU recoveries have failed.
-  const broken = useSyncExternalStore(
-    (notify) => host.render.on('failed', notify),
-    () => host.render.state === 'failed',
-  );
-  if (broken) throw new Error('The renderer could not recover');
   if (!current || !playback) return <main className="fury" />;
   const { audio, save, problem } = current;
   const quit = () => setScreen(TITLE);
@@ -318,14 +299,35 @@ function FuryPage({
 }
 
 /** The page's host, or what to show while it boots or when the browser cannot draw it. */
-function FuryGame({ createPlatform, prefersReducedData }: FuryServices) {
+function FuryGame({
+  createPlatform,
+  prefersReducedData,
+  prepareRenderer,
+}: FuryServices) {
   const make = useCallback(
-    (container: HTMLElement) => createPageHost(container, createPlatform),
-    [createPlatform],
+    (container: HTMLElement) =>
+      createFuryHost(
+        container,
+        createPlatform,
+        prepareRenderer,
+        FURY_BOOT.hold === true,
+      ),
+    [createPlatform, prepareRenderer],
   );
-  const host = useHost(make);
+  const host = usePreparedHost(make);
+  const active = useSignal(
+    host && host !== 'unsupported' ? host.current : null,
+  );
+  const render = playingHost(active)?.render;
+  // Retry requires a fresh owner once device creation or both GPU recoveries fail.
+  const broken = useSyncExternalStore(
+    (notify) => render?.on('failed', notify) ?? (() => {}),
+    () => render?.state === 'failed',
+  );
+  if (active instanceof Error) throw active;
+  if (broken) throw new Error('The renderer could not recover');
   if (host === null) return <main className="fury" />;
-  if (host === 'unsupported')
+  if (host === 'unsupported' || active === 'unsupported')
     return (
       <main className="fury">
         <section className="fury-crash" role="alert">

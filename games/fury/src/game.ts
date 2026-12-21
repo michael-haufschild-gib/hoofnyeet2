@@ -7,16 +7,13 @@ import {
 import { FURY_CATALOG } from './media';
 import { type DeepReadonly, machine } from '../../../packages/core/src/index';
 import {
-  createHost,
   type FlowEvent,
   type GameDef,
   type GameTypes,
   type Host,
   type SettleWhy,
 } from '../../../packages/host/src/index';
-import type { Platform } from '../../../packages/platform/src/index';
 import type { RenderHost } from '../../../packages/render/src/index';
-import { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
 import { furyRunInput } from './input';
 import {
@@ -40,11 +37,6 @@ import type { PerkId } from './sim/types/perk-ids';
 import type { FuryEvent, FuryState, Phase } from './sim/types/types';
 import { type FuryKit, liveFury } from './view/context';
 import { FuryScene } from './view/scene';
-
-/** DEV and e2e builds: the host's debug handle and checks are on. */
-export const FURY_DEBUG =
-  typeof import.meta.env !== 'undefined' &&
-  (import.meta.env.DEV || import.meta.env.MODE === 'e2e');
 
 export { FURY_CATALOG };
 
@@ -184,7 +176,7 @@ export function startFury(
     outcome: furyOutcome,
   };
   const run = host.start(
-    FURY_DEBUG && LOCAL_POWER
+    import.meta.env?.DEV && LOCAL_POWER
       ? localPowerGame(game, kit, globalThis.location?.hostname ?? '')
       : game,
     options,
@@ -196,23 +188,6 @@ export function startFury(
   scope.own(kit.art);
   scope.onDispose(() => kit.audio.pin([]));
   return run;
-}
-
-/** The page's sound on `host`'s audio engine: one per page, for every run it plays. */
-export function furyAudio(host: Host): FuryAudio {
-  return new FuryAudio(
-    host.audio,
-    host.platform,
-    host.render.uploads.beforeBitmap,
-  );
-}
-
-/** The page's host for Fury in `container`, over `platform` (webPlatform of it). */
-export function createFuryHost(container: HTMLElement, platform: Platform) {
-  return createHost(container, platform, {
-    debug: FURY_DEBUG,
-    catalog: FURY_CATALOG,
-  });
 }
 
 export { prepareTrip } from './loads';

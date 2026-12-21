@@ -17,10 +17,12 @@ import {
   type InputLog,
   type KvPort,
   type MemoryBudget,
+  signal,
+  type Signal,
   type Tier,
 } from '@kiln/core';
 import type { Platform } from '@kiln/platform';
-import { createRenderHost, type RenderHost } from '@kiln/render';
+import type { RenderHost } from '@kiln/render';
 import { BootLog, type BootPlan, planBoot } from './boot.ts';
 import { exposeKiln, type KilnHandle } from './debug.ts';
 import type { GameDef, GameTypes, HostRender } from './game.ts';
@@ -86,7 +88,14 @@ export function assembleHost<R extends HostRender>(
   d: HostDevices<R>,
   boot: HostBoot = openBoot(d.platform.kv, d.wallMs()),
 ): Host<R> {
-  const unlock = d.platform.input.onGesture(d.audio.device.unlock);
+  return bindHost(d, boot, d.platform.input.onGesture(d.audio.device.unlock));
+}
+
+function bindHost<R extends HostRender>(
+  d: HostDevices<R>,
+  boot: HostBoot,
+  unlock: () => void,
+): Host<R> {
   let current: { dispose(): void } | null = null;
   let stamp = 0;
   const nextStamp = () => {
@@ -133,55 +142,170 @@ export function assembleHost<R extends HostRender>(
 
 /** How createHost makes the page's host. */
 export interface HostOptions {
+  /** Install a player's static shader bindings before WebGL setup under a restrictive content policy. */
+  readonly prepareRenderer?: () => Promise<unknown>;
   /** DEV and e2e: window.__kiln, and the render host's placeholder checks. */
   readonly debug: boolean;
   /** The game's catalog: the loader and the render host are made for it. */
   readonly catalog: Catalog;
 }
 
-/**
- * The page's one host in `container` over `p` (webPlatform(container)):
- * budget by device class, loader, render host (tier 3 after a crash loop,
- * else FIRST_TIER) and audio engine. 'unsupported' without WebGL2.
- */
-export async function createHost(
+function disposed() {
+  return new Error('Page disposed during renderer setup');
+}
+
+type RendererFactory<R extends HostRender> = () => Promise<R | 'unsupported'>;
+type Activation<R extends HostRender> = Host<R> | 'unsupported' | Error | null;
+
+/** The title can read saves, unlock audio and accept a selection before anyone needs a canvas. */
+export class PreparedHost<R extends HostRender = HostRender> {
+  private readonly state = signal<Activation<R>>(null);
+  private readonly devices: Omit<HostDevices<R>, 'render'>;
+  private readonly boot: HostBoot;
+  private readonly load: () => Promise<RendererFactory<R>>;
+  private readonly unlock: () => void;
+  private active: Promise<Host<R> | 'unsupported'> | undefined;
+  private closed = false;
+  readonly platform: Platform;
+  readonly audio: AudioEngine<EngineContext>;
+  /** Empty across a missed download. Device setup failure requires a new page owner. */
+  readonly current: Signal<Activation<R>> = this.state;
+
+  constructor(
+    devices: Omit<HostDevices<R>, 'render'>,
+    boot: HostBoot,
+    load: () => Promise<RendererFactory<R>>,
+  ) {
+    this.devices = devices;
+    this.boot = boot;
+    this.load = load;
+    this.platform = devices.platform;
+    this.audio = devices.audio;
+    this.unlock = this.platform.input.onGesture(this.audio.device.unlock);
+  }
+
+  /** Release early devices or the host they became, including a late renderer still in flight. */
+  dispose() {
+    if (this.closed) return;
+    this.closed = true;
+    const value = this.state.get();
+    if (value && value !== 'unsupported' && !(value instanceof Error)) {
+      value.dispose();
+      return;
+    }
+    this.unlock();
+    void this.audio.dispose();
+    this.platform.dispose();
+  }
+
+  /** All requests share one attempt. Only the module download can be retried on this page. */
+  activate(): Promise<Host<R> | 'unsupported'> {
+    if (this.closed) return Promise.reject(disposed());
+    this.active ??= this.load().then(
+      (make) => this.attach(make),
+      (error: unknown) => {
+        this.active = undefined;
+        throw error;
+      },
+    );
+    return this.active;
+  }
+
+  private async attach(
+    make: RendererFactory<R>,
+  ): Promise<Host<R> | 'unsupported'> {
+    if (this.closed) throw disposed();
+    const render = await this.create(make);
+    if (this.closed) {
+      if (render !== 'unsupported') render.dispose();
+      throw disposed();
+    }
+    if (render === 'unsupported') {
+      this.dispose();
+      this.state.set(render);
+      return render;
+    }
+    const host = bindHost<R>(
+      { ...this.devices, render },
+      this.boot,
+      this.unlock,
+    );
+    this.state.set(host);
+    return host;
+  }
+
+  private async create(make: RendererFactory<R>) {
+    try {
+      return await make();
+    } catch (cause) {
+      const error = cause instanceof Error ? cause : new Error(String(cause));
+      if (!this.closed) {
+        this.dispose();
+        this.state.set(error);
+      }
+      throw error;
+    }
+  }
+}
+
+/** Reserve the page and its gesture listener. Only activation imports the renderer and acquires WebGL. */
+export function prepareHost(
   container: HTMLElement,
   p: Platform,
   o: HostOptions,
-): Promise<Host<RenderHost> | 'unsupported'> {
+): PreparedHost<RenderHost> {
   const wallMs = () => Date.now();
   const boot = openBoot(p.kv, wallMs());
   const budget = createBudget(DEVICE_BUDGETS[p.deviceClass]);
   const loader = new AssetLoader(o.catalog, webMedia());
-  const render = await createRenderHost(container, {
-    maxDpr: 2,
-    budget,
-    tier: boot.plan.tier3 ? 3 : FIRST_TIER[p.deviceClass],
-    now: () => p.frames.now() / 1000,
-    cpuCopy: p.deviceClass === 'mobile' ? 'encoded' : 'bitmap',
-    catalog: o.catalog,
-    pictures: loader,
-    debug: o.debug,
-  });
-  if (render === 'unsupported') return 'unsupported';
   const audio = new AudioEngine({
     createContext: webAudioContext,
     budget,
     voices: HOST_VOICES,
   });
-  const expose = o.debug ? exposeKiln : undefined;
-  return assembleHost(
+  return new PreparedHost<RenderHost>(
     {
       platform: p,
-      render,
       audio,
       loader,
       catalog: o.catalog,
       budget,
       wallMs,
-      expose,
+      expose: o.debug ? exposeKiln : undefined,
       debug: o.debug,
     },
     boot,
+    async () => {
+      const [{ createRenderHost }] = await Promise.all([
+        import('@kiln/render'),
+        o.prepareRenderer?.(),
+      ]);
+      return () =>
+        createRenderHost(container, {
+          maxDpr: 2,
+          budget,
+          tier: boot.plan.tier3 ? 3 : FIRST_TIER[p.deviceClass],
+          now: () => p.frames.now() / 1000,
+          cpuCopy: p.deviceClass === 'mobile' ? 'encoded' : 'bitmap',
+          catalog: o.catalog,
+          pictures: loader,
+          debug: o.debug,
+        });
+    },
   );
+}
+
+/** Start the page immediately for a game that draws from its first screen. */
+export async function createHost(
+  container: HTMLElement,
+  p: Platform,
+  o: HostOptions,
+): Promise<Host<RenderHost> | 'unsupported'> {
+  const page = prepareHost(container, p, o);
+  try {
+    return await page.activate();
+  } catch (error) {
+    page.dispose();
+    throw error;
+  }
 }

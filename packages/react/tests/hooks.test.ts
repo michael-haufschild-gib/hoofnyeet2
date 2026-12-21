@@ -15,6 +15,7 @@ import {
   useCommand,
   useGame,
   useHost,
+  usePreparedHost,
   useSignal,
 } from '../src/index.ts';
 
@@ -126,6 +127,11 @@ function Booting({
   return createElement('output', null, host === null ? 'booting' : 'made');
 }
 
+function FirstScreen({ create }: { create: () => Promise<'unsupported'> }) {
+  const page = usePreparedHost(create);
+  return createElement(GameViewport, { host: page });
+}
+
 void test('useHost reads null on the first render, before the effect that makes the host has run, and calls no create during render', () => {
   let asked = 0;
   const create = () => {
@@ -135,6 +141,10 @@ void test('useHost reads null on the first render, before the effect that makes 
   assert.equal(
     renderToStaticMarkup(createElement(Booting, { create })),
     '<output>booting</output>',
+  );
+  assert.equal(
+    renderToStaticMarkup(createElement(FirstScreen, { create })),
+    '<div data-kiln-viewport=""></div>',
   );
   assert.equal(asked, 0);
 });

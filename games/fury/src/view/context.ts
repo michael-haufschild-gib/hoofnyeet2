@@ -9,6 +9,7 @@ import {
 } from '../../../../packages/core/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { AUDIO_IDS } from '../audio/ids';
+import { openingModules } from '../modules';
 import { loadPhysics } from '../../../../packages/physics/src/index';
 import { prepareFight, type FurySupplies } from '../loads';
 import { standardRoute } from '../sim/content/realms';
@@ -99,9 +100,8 @@ export async function prepareFury(
     art.dispose();
   });
   try {
-    const [physics, { FurySession }] = await Promise.all([
-      warmPhysics(opening),
-      import('../session'),
+    const [[physics, { FurySession }]] = await Promise.all([
+      openingModules(warmPhysics(opening), import('../session')),
       prepareFight(art, audio, s, 'all', ready, reserve),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),

@@ -2,6 +2,7 @@
  * GameViewport: where the page's host draws in the React tree.
  */
 
+import type { PreparedHost } from '@kiln/host';
 import {
   createElement,
   type ReactElement,
@@ -13,7 +14,7 @@ import { type PageHost, pageSlot } from './page.ts';
 /** What GameViewport shows, and the class of the host's container. */
 export interface GameViewportProps {
   /** What useHost gave; the box stays empty until it is the host. */
-  readonly host: PageHost;
+  readonly host: PageHost | PreparedHost;
   /**
    * The class of the host's container: the element the platform measures
    * and takes presses on, and the canvas fills. Give it a definite size
@@ -23,7 +24,7 @@ export interface GameViewportProps {
 }
 
 /** The container of `host`, or null while there is no host; throws for a host useHost did not give. */
-function containerOf(host: PageHost): HTMLElement | null {
+function containerOf(host: PageHost | PreparedHost): HTMLElement | null {
   if (host === null || host === 'unsupported') return null;
   const container = pageSlot.containerOf(host);
   if (container === null)

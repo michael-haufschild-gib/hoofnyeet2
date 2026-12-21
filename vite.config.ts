@@ -33,9 +33,9 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          // Keep the libraries cacheable across game releases. The entry's
-          // lazy game import and Pixi's own dynamic imports share a preload
-          // helper. Assign it first or the entry would fetch Pixi immediately.
+          // Keep the entry and its recovery screen independent of the title.
+          // Assign static dependencies in load order so shared imports never
+          // pull Pixi into the title or the session into a preview.
           groups: [
             {
               name: 'runtime',
@@ -45,10 +45,25 @@ export default defineConfig({
             {
               name: 'shell',
               tags: ['$initial'],
-              test: /[\\/]node_modules[\\/]/,
-              priority: 40,
+              test: /[\\/](?:node_modules|packages)[\\/]/,
+              priority: 45,
             },
-            { name: 'pixi', test: /[\\/]pixi\.js[\\/]lib[\\/]/ },
+            {
+              name: 'player',
+              test: /[\\/](?:apps[\\/]web[\\/]src[\\/]player\.tsx|games[\\/]fury[\\/]src[\\/]index\.ts)$/,
+              priority: 35,
+            },
+            { name: 'pixi', test: /[\\/]pixi\.js[\\/]lib[\\/]/, priority: 30 },
+            {
+              name: 'renderer',
+              test: /[\\/]packages[\\/]render[\\/]src[\\/]index\.ts$/,
+              priority: 25,
+            },
+            {
+              name: 'arena',
+              test: /[\\/]games[\\/]fury[\\/]src[\\/]game\.ts$/,
+              priority: 20,
+            },
           ],
         },
       },

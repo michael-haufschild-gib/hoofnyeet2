@@ -16,7 +16,7 @@ import {
 } from 'react';
 import {
   extendKiln,
-  type Host,
+  type PreparedHost,
   kilnBoot,
   type Run,
   type RunStatus,
@@ -27,7 +27,8 @@ import {
   useSignal,
 } from '../../../../packages/react/src/index';
 import { furyDebug } from '../debug';
-import { FURY_DEBUG, type FuryKit, type FuryTypes, type FuryUi } from '../game';
+import { FURY_DEBUG } from '../launch';
+import type { FuryKit, FuryTypes, FuryUi } from '../game';
 import { holdsFuryCheckpoint } from '../progress';
 import { retryCheckpoint } from '../sim/types/career';
 import { checkpointOf } from '../sim/fresh';
@@ -64,7 +65,11 @@ export function readBoot(): FuryBoot {
 }
 
 /** DEV and e2e: Fury's part of window.__kiln, which the host has just set for `run`. */
-export function shareRun(host: Host, run: Run<FuryTypes>, kit: FuryKit) {
+export function shareRun(
+  host: PreparedHost,
+  run: Run<FuryTypes>,
+  kit: FuryKit,
+) {
   if (!FURY_DEBUG) return;
   extendKiln((handle) => furyDebug(handle, run, kit, host.platform.frames));
 }
@@ -79,7 +84,7 @@ export interface FuryMatch {
 }
 
 interface ArenaProps {
-  host: Host;
+  host: PreparedHost;
   /** The run on screen; null while its level loads. */
   match: FuryMatch | null;
   ticket: LoadingTicket;

@@ -9,7 +9,14 @@ void test('@kiln/react binds core and host to React in the page and never import
     readFileSync,
     import.meta.dirname,
     entry,
-    ['GameViewport', 'useCommand', 'useGame', 'useHost', 'useSignal'],
+    [
+      'GameViewport',
+      'useCommand',
+      'useGame',
+      'useHost',
+      'usePreparedHost',
+      'useSignal',
+    ],
   );
   assert.deepEqual(problems, []);
 });

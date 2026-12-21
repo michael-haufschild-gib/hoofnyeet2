@@ -4,7 +4,7 @@ import { LOCAL_POWER } from '../local-power';
 import { PowerToggle } from './local/power';
 import { MenuButton } from './paper/button';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { Host } from '../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../packages/host/src/index';
 import type { FuryKit } from '../game';
 import { powerCount } from '../sim/types/footwork';
 import { coverGuide } from './moves/cover';
@@ -23,7 +23,7 @@ import './paper/gum.css';
 
 interface PauseProps {
   free: boolean;
-  host: Host;
+  host: PreparedHost;
   kit: Pick<FuryKit, 'art' | 'audio'>;
   state: FuryState;
   onResume: () => void;

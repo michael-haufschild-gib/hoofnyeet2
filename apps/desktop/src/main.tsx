@@ -34,7 +34,6 @@ async function start() {
   const [profile, game] = await Promise.all([
     bridge.load(),
     import('@game/fury'),
-    import('./view/shaders.ts'),
   ]);
   const mirror = readProfile(bridge, profile, game.FURY_SAVE);
   const lifecycle = exitLifecycle(bridge, mirror);
@@ -44,6 +43,7 @@ async function start() {
     <>
       <game.FuryApp
         createPlatform={createPlatform}
+        prepareRenderer={() => import('./view/shaders.ts')}
         prefersReducedData={prefersReducedData}
       />
       <SaveIssue mirror={mirror} />

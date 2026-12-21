@@ -7,7 +7,7 @@ import { SUPERS } from '../sim/types/auto';
 import { specialCharge } from '../sim/combat/charge';
 import { useEffect, useMemo, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
-import type { Host } from '../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../packages/host/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { powerCount } from '../sim/types/footwork';
 import { FuryMoves } from './moves/book';
@@ -37,7 +37,7 @@ type Menu =
   | null;
 
 interface TitleProps {
-  host: Host;
+  host: PreparedHost;
   audio: FuryAudio;
   save: FurySave;
   /** Why progress is not being kept, or an empty string. */

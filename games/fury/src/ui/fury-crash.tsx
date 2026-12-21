@@ -1,5 +1,5 @@
 import { refreshModulePreloads } from '../../../../packages/assets/src/index';
-import type { Host } from '../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../packages/host/src/index';
 import { MenuButton } from './paper/button';
 import {
   Component,
@@ -135,14 +135,9 @@ export class FuryCrash extends Component<CrashProps, CrashState> {
 
 interface LoadErrorProps {
   /** Only an unopened fight may leave the page to recover a cached module failure. */
-  reloadHost?: Host | null;
+  reloadHost?: PreparedHost | null;
   onRetry: () => void;
   onQuit: () => void;
-}
-
-/** After a second failure a shared module may stay rejected for the life of the page. */
-export function reloadNeeded(error: unknown) {
-  return error instanceof Error && error.name === 'ChunkLoadError';
 }
 
 /** Keep keyboard focus while checking a cold start. A paused run only offers a retry in place. */

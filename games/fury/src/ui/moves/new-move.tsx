@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { Host } from '../../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../../packages/host/src/index';
 import { FOOTWORK_BILL } from '../../content/footwork';
 import type { FuryKit } from '../../game';
 import { PRESS_MS, CHORD_MS, type FootFigure } from '../../sim/footwork';
@@ -15,7 +15,7 @@ import { ShoeSeal } from './seal';
 import './new-move.css';
 
 interface LessonProps {
-  host: Host;
+  host: PreparedHost;
   kit: Pick<FuryKit, 'art' | 'audio'>;
   page: number;
   stop: number;

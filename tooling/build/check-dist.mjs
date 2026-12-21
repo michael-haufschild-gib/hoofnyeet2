@@ -46,7 +46,7 @@ if (import.meta.main) {
     process.stderr.write(
       `[AGENT FIX]: the production build ships a debug handle:\n${hits.join('\n')}\n` +
         "Keep handle code behind `import.meta.env.DEV || import.meta.env.MODE === 'e2e'`, " +
-        'as packages/host/src/debug.ts#exposeKiln and games/fury/src/game.ts#FURY_DEBUG do, so vite build drops it.\n',
+        'as packages/host/src/debug.ts#exposeKiln and games/fury/src/launch.ts#FURY_DEBUG do, so vite build drops it.\n',
     );
     process.exit(1);
   }

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
-  Host,
+  PreparedHost,
   Run,
   RunStatus,
 } from '../../../../../packages/host/src/index';
@@ -50,7 +50,7 @@ function Ticket({
 }
 
 interface DropProps {
-  host: Host;
+  host: PreparedHost;
   run: Run<FuryTypes>;
   kit: Pick<FuryKit, 'art' | 'audio'>;
   status: RunStatus | null;

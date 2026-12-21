@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import type { Host } from '../../../../packages/host/src/index';
+import type { PreparedHost } from '../../../../packages/host/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { FuryPreview } from '../preview';
+import { loadFight } from '../launch';
 import type { FurySave } from '../save/save';
 import type { FuryOptions } from '../sim/fresh';
 import { optionsFor, planRun, type FuryPlan, type FuryMode } from './selection';
@@ -17,33 +18,57 @@ interface Selected {
   options: FuryOptions;
 }
 
+async function warmTitle(
+  host: PreparedHost,
+  audio: FuryAudio,
+): Promise<'ready' | 'missed'> {
+  const art = document.querySelectorAll<HTMLImageElement>('.fury-title img');
+  const [fight] = await Promise.allSettled([
+    loadFight(host),
+    audio.titleReady,
+    document.fonts.ready,
+    ...Array.from(art, (image) => image.decode()),
+  ]);
+  return fight.status === 'fulfilled' ? 'ready' : 'missed';
+}
+
+function canWarm(host: PreparedHost, prefersReducedData: () => boolean) {
+  return (
+    host.platform.lifecycle.visibility === 'visible' && !prefersReducedData()
+  );
+}
+
 /** Wait for the visible title and its music before borrowing download slots. */
 function watchTitle(
-  host: Host,
+  host: PreparedHost,
   audio: FuryAudio,
   prefersReducedData: () => boolean,
   update: (next: FuryPreview | null) => void,
 ) {
-  if (prefersReducedData()) return undefined;
   const { frames, lifecycle, deviceClass } = host.platform;
   const opening = new FuryPreview(audio, deviceClass);
-  let stage: 'painting' | 'ready' | 'closed' = 'painting';
-  const sync = () => {
-    if (stage !== 'ready') return;
-    const allowed = lifecycle.visibility === 'visible' && !prefersReducedData();
-    update(allowed ? opening : null);
-  };
+  let stage: 'painting' | 'idle' | 'loading' | 'ready' | 'missed' | 'closed' =
+    'painting';
+  function warmed(next: 'ready' | 'missed') {
+    if (stage === 'closed') return;
+    // Only an explicit launch retries a failed import. Hiding and showing the tab cannot retry it.
+    stage = next;
+    sync();
+  }
+  function sync() {
+    const allowed = canWarm(host, prefersReducedData);
+    if (stage === 'ready') update(allowed ? opening : null);
+    if (stage !== 'idle' || !allowed) return;
+    stage = 'loading';
+    void warmTitle(host, audio).then(warmed);
+  }
   const stop = lifecycle.on(sync);
-  const frame = frames.onFrame(() => {
+  let frame = frames.onFrame(() => {
     frame();
-    const art = document.querySelectorAll<HTMLImageElement>('.fury-title img');
-    void Promise.allSettled([
-      audio.titleReady,
-      document.fonts.ready,
-      ...Array.from(art, (image) => image.decode()),
-    ]).then(() => {
-      if (stage === 'closed') return;
-      stage = 'ready';
+    // The first callback still runs before paint. Give the title one presentation before WebGL.
+    frame = frames.onFrame(() => {
+      frame();
+      stage = 'idle';
       sync();
     });
   });
@@ -64,7 +89,7 @@ function launchPlan(held: Selected | null, mode: FuryMode, save: FurySave) {
 
 /** A hidden page holds no borrowed pictures. A new save takes effect even while the title paints. */
 export function useTitlePlan(
-  host: Host,
+  host: PreparedHost,
   title: { audio: FuryAudio; save: FurySave } | null,
   prefersReducedData: () => boolean,
 ) {

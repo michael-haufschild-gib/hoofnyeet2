@@ -4,6 +4,8 @@
  * (design §3.2-3.3). Layer 4 over @kiln/core, @kiln/assets, @kiln/audio,
  * @kiln/render and @kiln/platform; never React, rig, physics or a game.
  *
+ * - prepareHost, PreparedHost: page and audio now, one shared renderer
+ *   activation on demand. A failed import can be tried again.
  * - createHost, HostOptions: the page's one host in a game's container,
  *   over webPlatform: budget by device class, loader, render host and audio
  *   engine. assembleHost, HostDevices, openBoot, HostBoot: the same host
@@ -71,7 +73,9 @@ export {
   type HostBoot,
   type HostDevices,
   type HostOptions,
+  PreparedHost,
   openBoot,
+  prepareHost,
 } from './host.ts';
 export { LEGACY_MAX_DT, legacyPresenter, type LegacyView } from './legacy.ts';
 export {

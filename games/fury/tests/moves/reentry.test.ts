@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { bookPractice } from '../../src/rehearsal-book';
+import { bookPractice } from '../../src/modules';
 import { PRACTICE_PICTURES } from '../../src/view/footwork/drill';
 import { practiceFixture } from './fixture';
 

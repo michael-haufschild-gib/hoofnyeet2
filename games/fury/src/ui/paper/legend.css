@@ -190,10 +190,12 @@
   }
 
   .fury-bindings li {
+    container-type: inline-size;
     padding-block: 0.18rem 0.32rem;
   }
 
   .fury-bindings h3 {
-    font-size: 1.46rem;
+    /* Cutouts shrink the tiles without changing the viewport width. */
+    font-size: min(1.46rem, 23cqi);
   }
 }

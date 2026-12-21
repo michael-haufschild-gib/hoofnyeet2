@@ -1,7 +1,13 @@
 import { test } from '@playwright/test';
 import { furyControls } from '../../src/controls';
 import { createFury } from '../../src/sim/sim';
-import { expect, furyState, prepare, runPlaying } from './fury-fixtures';
+import {
+  expect,
+  furyState,
+  prepare,
+  prepareDoubles,
+  runPlaying,
+} from './fury-fixtures';
 
 test.use({ hasTouch: true });
 for (const viewport of [
@@ -39,6 +45,55 @@ for (const viewport of [
     );
   });
 }
+
+test('the four move names stay inside their own tiles on a short phone with side cutouts', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  // Other engines get the same 392px of poster width with their default 8px margins.
+  const cdp =
+    browserName === 'chromium' ? await context.newCDPSession(page) : null;
+  await page.setViewportSize({ width: cdp ? 480 : 408, height: 270 });
+  await cdp?.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { top: 20, left: 44, bottom: 21, right: 44 },
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await prepareDoubles(context);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Controls' }).tap();
+  const guide = page.getByRole('dialog', { name: 'Controls' });
+  await expect(guide).toHaveCSS('width', '392px');
+  const headings = await guide.evaluate(async (dialog) => {
+    await document.fonts.ready;
+    return Array.from(dialog.querySelectorAll('[data-move]'), (tile) => {
+      const heading = tile.querySelector('h3');
+      if (!heading) throw new Error('Missing pad name');
+      const css = getComputedStyle(heading);
+      const stroke = parseFloat(css.webkitTextStrokeWidth) / 2;
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      const ink = range.getBoundingClientRect();
+      const box = tile.getBoundingClientRect();
+      return {
+        name: heading.textContent,
+        size: parseFloat(css.fontSize),
+        gap: Math.min(ink.left - box.left, box.right - ink.right) - stroke,
+      };
+    });
+  });
+  expect(headings.map((h) => h.name)).toEqual([
+    'HOOF',
+    'POWER',
+    'SPECIAL',
+    'YEET',
+  ]);
+  for (const heading of headings) {
+    expect(heading.size).toBeGreaterThanOrEqual(18);
+    expect(heading.gap).toBeGreaterThanOrEqual(1);
+  }
+  await cdp?.detach();
+});
 
 for (const [level, cost] of [
   [1, 5],

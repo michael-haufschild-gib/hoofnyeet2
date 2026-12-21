@@ -18,6 +18,7 @@ import { deliverPlayer, verifyPlayer } from './delivery.mjs';
 import { desktopHost } from './desktop.mjs';
 import { mobileHost } from './mobile.mjs';
 import { checkApplication, rendererFiles } from './renderer.mjs';
+import { playablesBundle } from './playables.mjs';
 
 const roots = [
   'index.html',
@@ -48,13 +49,14 @@ function fingerprint(names) {
 }
 
 function sources(target) {
-  const home = 'apps/' + target + '/';
+  const home = target === 'youtube' ? 'apps/web/' : 'apps/' + target + '/';
   const inputs = [
     ...roots,
     home + '{package,tsconfig}.json',
     home + 'src/**/*.{ts,tsx,css}',
   ];
   if (target === 'desktop') inputs.push(home + 'main/*');
+  else if (target === 'youtube') inputs.push('tooling/desktop/archive.mjs');
   else inputs.push(home + 'capacitor.config.json', home + 'unavailable.html');
   const paths = [];
   for (const name of globSync(inputs, { cwd: repo })) {
@@ -78,14 +80,33 @@ function runtimeLibrary(name, target) {
 }
 
 function checkModule(name, target) {
+  const app =
+    target === 'youtube'
+      ? 'apps/web/src/playables/'
+      : 'apps/' + target + '/src/';
   assert.ok(
-    (name.startsWith('apps/' + target + '/src/') ||
+    (name.startsWith(app) ||
+      (target === 'youtube' && name === 'apps/web/src/shell.css') ||
       /^(?:index\.html$|(?:player|installed)\.css$|(?:games\/fury\/src|packages\/[^/]+\/src|node_modules)\/)/.test(
         name,
       )) &&
       runtimeLibrary(name, target),
     'Unexpected renderer import ' + name,
   );
+}
+
+function entries(target) {
+  if (target === 'youtube')
+    return [
+      'apps/web/src/playables/main.tsx',
+      'apps/web/src/playables/cloud.ts',
+      'apps/web/src/playables/environment.ts',
+    ];
+  const native =
+    target === 'desktop'
+      ? 'apps/desktop/src/view/shaders.ts'
+      : 'apps/mobile/src/native.ts';
+  return ['apps/' + target + '/src/main.tsx', native];
 }
 
 function modules(target, output) {
@@ -99,20 +120,60 @@ function modules(target, output) {
       names.add(name);
     }
   }
-  for (const name of [
-    'apps/' + target + '/src/main.tsx',
-    'games/fury/src/index.ts',
-    ...(target === 'desktop'
-      ? ['apps/desktop/src/view/shaders.ts']
-      : ['apps/mobile/src/native.ts']),
-  ])
+  for (const name of ['games/fury/src/index.ts', ...entries(target)])
     assert.ok(names.has(name), 'Missing player entry ' + name);
   return fingerprint([...names].sort(compareText));
 }
 
-/** Produce or independently reproduce one fully offline application, without touching web dist. */
+async function assemble(target, files, records) {
+  if (target === 'youtube') {
+    const { archive, manifest } = await playablesBundle(files, records);
+    return { payload: archive, runtime: { playables: manifest } };
+  }
+  checkApplication(files, records);
+  const runtime =
+    target === 'desktop'
+      ? desktopHost(files, records)
+      : mobileHost(files, records);
+  files.set('app/player.json', Buffer.from(pretty({ target, files: records })));
+  return { payload: files, runtime };
+}
+
+function summarize(target, stamp, count, audit) {
+  const action = audit ? 'Verified' : 'Built';
+  if (target === 'youtube') {
+    const result = stamp.playables;
+    writeSummary(
+      '%s R%d YouTube Playables candidate at output/youtube/app/hoof-and-yeet.zip (%d files, %d B total, %d B ZIP, %d at or above the 512 KiB recommendation).',
+      action,
+      stamp.game.declared,
+      count,
+      result.total,
+      result.zip,
+      result.oversize.length,
+    );
+    return;
+  }
+  writeSummary(
+    '%s R%d offline %s for %s at output/%s/app (%d renderer files, %d local modules).',
+    action,
+    stamp.game.declared,
+    target,
+    stamp.electron
+      ? 'Electron ' + stamp.electron
+      : 'Capacitor ' + stamp.capacitor,
+    target,
+    count,
+    stamp.modules.count,
+  );
+}
+
+/** Produce or independently reproduce one application without touching web dist. */
 export async function buildInstalledPlayer(target, config, audit) {
-  assert.ok(target === 'mobile' || target === 'desktop', 'Unknown player');
+  assert.ok(
+    ['desktop', 'mobile', 'youtube'].includes(target),
+    'Unknown player',
+  );
   assert.equal(repo, config.root, 'Build from the workspace root');
   const out = join(repo, 'output');
   assert.equal(config.build.write, false);
@@ -120,12 +181,7 @@ export async function buildInstalledPlayer(target, config, audit) {
   const game = identity(targetRules([]));
   const { output } = await build({ ...config, logLevel: 'error' });
   const { files, records } = rendererFiles(config.publicDir, output, target);
-  checkApplication(files, records);
-  const runtime =
-    target === 'desktop'
-      ? desktopHost(files, records)
-      : mobileHost(files, records);
-  files.set('app/player.json', Buffer.from(pretty({ target, files: records })));
+  const { payload, runtime } = await assemble(target, files, records);
   const stamp = {
     target,
     ...runtime,
@@ -144,18 +200,7 @@ export async function buildInstalledPlayer(target, config, audit) {
     before,
     'Source files changed while building. Retry after they settle.',
   );
-  if (!audit) deliverPlayer(out, stamp, files);
-  verifyPlayer(out, stamp, files);
-  writeSummary(
-    '%s R%d offline %s for %s at output/%s/app (%d renderer files, %d local modules).',
-    audit ? 'Verified' : 'Built',
-    game.declared,
-    target,
-    runtime.electron
-      ? 'Electron ' + runtime.electron
-      : 'Capacitor ' + runtime.capacitor,
-    target,
-    records.length,
-    stamp.modules.count,
-  );
+  if (!audit) deliverPlayer(out, stamp, payload);
+  verifyPlayer(out, stamp, payload);
+  summarize(target, stamp, records.length, audit);
 }

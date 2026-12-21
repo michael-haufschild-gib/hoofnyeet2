@@ -53,6 +53,14 @@ Serve `dist/` at the site root over HTTPS. Keep the same origin so players can c
 
 Run `pnpm build:player --target desktop` to assemble the local game and `pnpm build:player audit --target desktop` to check it against a fresh build. See [desktop launch and save checks](apps/desktop/README.md) for the pinned runtime and the separate rehearsal profile.
 
+### Installed mobile players
+
+Run `pnpm build:mobile` to sync the same game to the private iOS and Android projects. Use `pnpm build:mobile audit` to verify both copies. See [mobile builds and interruption tests](apps/mobile/README.md) for device requirements, storage and offline checks.
+
+### YouTube Playables
+
+Run `pnpm build:player --target youtube` to assemble a local Playables ZIP. The [Playables rehearsal](apps/web/PLAYABLES.md) covers archive verification, cloud saves, host interruptions and testing inside YouTube.
+
 ### Local Roblox Studio build
 
 Follow the [tool setup and Studio checks](apps/roblox/README.md) on an Apple Silicon Mac. The [Luau replay runner](tooling/portable/README.md) checks the same recording set as the browser rules. Once that passes, `pnpm build:roblox` writes a private place under `output/roblox/`. Run `pnpm build:roblox audit` to check its contents. Saves last for the server session. The rehearsal runs silently and exits outside Studio.

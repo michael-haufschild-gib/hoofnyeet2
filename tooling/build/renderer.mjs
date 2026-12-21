@@ -23,6 +23,13 @@ const types = new Map(
   }),
 );
 
+/** The browser and installed players serve the same media and executable types. */
+export function playerContentType(path) {
+  const type = types.get(extname(path));
+  assert.ok(type, 'Unmapped player MIME ' + path);
+  return type;
+}
+
 function publicPaths(root) {
   assert.ok(lstatSync(root).isDirectory(), 'Unsafe public root');
   const files = [];
@@ -51,9 +58,8 @@ export function rendererFiles(root, output, target) {
   const versions = mediaVersions(root);
   function add(name, source) {
     const path = '/' + name;
-    const type = types.get(extname(path));
+    const type = playerContentType(path);
     const key = 'app/player' + path;
-    assert.ok(type, 'Unmapped player MIME ' + name);
     assert.ok(!files.has(key), 'Duplicate player file ' + name);
     const bytes = Buffer.from(source);
     assert.equal(playerDebugNames(bytes).length, 0, 'Debug handle in ' + name);
@@ -89,13 +95,26 @@ export function rendererFiles(root, output, target) {
   return { files, records };
 }
 
+function mountPath(url) {
+  assert.match(url, /^(?:\.\/)?[\w-]/, 'Expected a relative game file');
+  return '/' + url.replace(/^\.\//, '');
+}
+
 /** Confirm that the shell names a real entry and the build carries exactly one physics runtime. */
-export function checkApplication(files, records) {
+export function checkApplication(files, records, sdk) {
   const html = files.get('app/player/index.html').toString('utf8');
   const urls = new Set(records.map((item) => item.url));
-  assert.match(html, /<script type="module" crossorigin src="\/assets\//);
-  for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g))
-    assert.ok(urls.has(url), 'Unknown HTML request ' + url);
+  assert.match(
+    html,
+    sdk
+      ? /<script type="module" crossorigin src="\.\/assets\//
+      : /<script type="module" crossorigin src="\/assets\//,
+  );
+  for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    if (sdk && url === sdk) continue;
+    const path = sdk ? mountPath(url) : url;
+    assert.ok(urls.has(path), 'Unknown HTML request ' + url);
+  }
   assert.equal(
     records.filter((item) => item.type === 'application/wasm').length,
     1,

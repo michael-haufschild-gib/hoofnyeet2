@@ -96,7 +96,11 @@ function memberAt(bytes, at, limit) {
 
 /** Inspect the pinned distribution once. Stream the large framework only when consumed. */
 export function stockMembers(request) {
-  const bytes = pinned(request);
+  return archiveMembers(pinned(request));
+}
+
+/** Check local ZIP headers against the directory. Reading each member verifies its size and CRC. */
+export function archiveMembers(bytes) {
   const { start, end, count } = centralDirectory(bytes);
   let at = start;
   const members = [];

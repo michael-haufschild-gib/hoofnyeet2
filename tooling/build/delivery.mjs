@@ -17,7 +17,7 @@ const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 
 function location(stamp) {
   assert.ok(
-    stamp.target === 'desktop' || stamp.target === 'mobile',
+    ['desktop', 'mobile', 'youtube'].includes(stamp.target),
     'Unknown player',
   );
   return stamp.target;
@@ -36,7 +36,12 @@ function segment(name) {
   );
 }
 
-function pathsFor(files) {
+function pathsFor(files, target) {
+  if (target === 'youtube') {
+    assert.equal(files.size, 1, 'Expected only the playable ZIP');
+    assert.ok(files.has('app/hoof-and-yeet.zip'), 'Missing playable ZIP');
+    return;
+  }
   const names = new Map();
   for (const file of files.keys()) {
     const parts = file.split('/');
@@ -60,7 +65,7 @@ function pathsFor(files) {
 }
 
 function receipt(stamp, files) {
-  pathsFor(files);
+  pathsFor(files, location(stamp));
   const rows = [...files.keys()].sort(compareText).map((file) => {
     const data = files.get(file);
     return { file, bytes: data.byteLength, digest: digest(data) };

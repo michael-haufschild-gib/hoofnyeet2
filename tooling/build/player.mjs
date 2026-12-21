@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { build } from 'vite';
+import { playablesPage } from './playables.mjs';
 import { readManifest, webEntry } from '../gates/roots.mjs';
 
 const root = join(import.meta.dirname, '..', '..');
@@ -62,7 +63,10 @@ function desktopOpening(html) {
 }
 
 function enter(target) {
-  const entry = '/apps/' + target + '/' + readManifest(root).apps[target].entry;
+  const entry =
+    target === 'youtube'
+      ? '/apps/web/src/playables/main.tsx'
+      : '/apps/' + target + '/' + readManifest(root).apps[target].entry;
   const old = 'src="/' + webEntry(root) + '"';
   return {
     name: 'kiln:installed-player',
@@ -72,6 +76,7 @@ function enter(target) {
         if (html.split(old).length !== 2)
           throw new Error('Expected a single web entry in index.html.');
         const installed = html.replace(old, 'src="' + entry + '"');
+        if (target === 'youtube') return playablesPage(installed);
         return target === 'mobile'
           ? installed.replace(' Play free.', '')
           : desktopOpening(installed);
@@ -90,10 +95,11 @@ export function playerBuild(args) {
   };
   if (target === 'web')
     return { ...common, build: { outDir: join(root, 'dist') } };
-  if (target === 'desktop' || target === 'mobile')
+  if (target === 'desktop' || target === 'mobile' || target === 'youtube')
     return {
       ...common,
       envFile: false,
+      ...(target === 'youtube' ? { base: './' } : {}),
       plugins: [enter(target)],
       build: {
         outDir: join(root, 'output', target, 'app/player'),
@@ -102,7 +108,7 @@ export function playerBuild(args) {
       },
     };
   throw new Error(
-    '[AGENT FIX]: Use pnpm build:player --target web, --target desktop or --target mobile. The web player writes to dist/.',
+    '[AGENT FIX]: Use pnpm build:player --target web, --target desktop, --target mobile or --target youtube. The web player writes to dist/.',
   );
 }
 

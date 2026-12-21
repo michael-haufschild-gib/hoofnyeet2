@@ -127,3 +127,28 @@ void test('a bundled music range projects only the part the player read', () => 
   assert.equal(album.play.unconfirmed, 0);
   assert.equal(album.play.shippingBody, 1024);
 });
+
+void test('a title song abandoned after its success header never bills the whole mp3 on a warm launch', () => {
+  const name = '/audio/barn-burner.mp3';
+  const status = 200;
+  const { album, entries } = profileFiles(
+    {
+      marks: { title: 250 },
+      rows: [],
+      resources: [
+        [name, 134, 208, 300, 0, 0, 'fetch', status],
+        [name, 210, 240, 300, 672957, 672957, 'fetch', status],
+      ],
+      assets: [],
+    },
+    [{ name, wire: 672957 }],
+  );
+  assert.equal(entries[0].status, status);
+  assert.equal(entries[0].unconfirmed, true);
+  assert.equal(entries[1].cached, true);
+  assert.equal(album.title.unconfirmed, 1);
+  assert.equal(album.title.transferSize, 600);
+  assert.equal(album.title.shippingBody, 0);
+  assert.equal(album.title.cachedBody, 672957);
+  assert.equal(album.title.complete, 1);
+});

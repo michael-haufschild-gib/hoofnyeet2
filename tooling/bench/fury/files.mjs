@@ -224,8 +224,16 @@ export function profileFiles(data, inventory) {
   const entries = data.resources.map(
     ([url, start, end, transferSize, bytes, decodedBody, via, status]) => {
       const name = file(url);
-      // A missing responseStatus on older engines says nothing about failure.
-      const unconfirmed = status === 0 || status >= 400;
+      const release = project(name);
+      // A title music request can be stopped after its 200 headers, before a
+      // single byte of the song arrives. A 304 can also have an empty body.
+      const headersOnly =
+        status === 200 &&
+        transferSize > 0 &&
+        bytes === 0 &&
+        decodedBody === 0 &&
+        release?.wire > 0;
+      const unconfirmed = status === 0 || status >= 400 || headersOnly;
       // Revalidation can report the cached body's original size plus a
       // headers-only 300 byte transfer, even with a reported status of 200.
       const cached =
@@ -249,7 +257,7 @@ export function profileFiles(data, inventory) {
           cached,
           unconfirmed || status === 206,
           bytes,
-          project(name),
+          release,
         ),
       };
     },

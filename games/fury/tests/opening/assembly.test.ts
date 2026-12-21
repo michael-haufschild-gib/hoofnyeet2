@@ -247,14 +247,18 @@ void test('successive crossings keep a single spray pool through landings, flips
   gore.spray(0, -80, 0xff0000, 320, 1);
   const original = new Set(layer.children.slice(floor));
   assert.equal(original.size, 320);
+  assert.equal(gore.airborne, true);
   gore.update(1, layout);
+  assert.equal(gore.airborne, false);
   assert.equal(layer.children.length, floor);
   for (const active of [0, 21, 320]) {
     gore.spray(0, -80, 0xff0000, active, 1);
     gore.partSpray({ x: 0, y: -80 });
+    assert.equal(gore.airborne, active !== 0);
     assert.equal(gore.backspray.children.length, active);
     gore.wipe('travel');
     assert.equal(gore.backspray.children.length, 0);
+    assert.equal(gore.airborne, false);
     assert.equal(layer.children.length, floor);
     gore.giblets(0, -80, 0xffff00, 1, -1);
     gore.spray(0, -80, 0x00ff00, 319, -1);

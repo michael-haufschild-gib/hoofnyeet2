@@ -141,22 +141,12 @@ export class FurySession {
     stage.floor.addChild(pony.shadow, pads.marks);
     const cast = new CastView(stage.actors, stage.floor, art, cues);
     const arena = new Arena(stage, art, this.painter, roll);
-    const { lens, ink, rupture } = prepareEffects(stage, host);
+    const effects = prepareEffects(stage, host);
+    const { lens } = effects;
     stage.actors.addChild(pony.view, gore.backspray, gore.heelSpray);
     screen.addChild(lens.view, lens.wiper.view, overhead, pads.view);
     screen.addChild(tape.view, labels, hud.view, banner.view);
-    const theatre = {
-      cast,
-      stage,
-      arena,
-      art,
-      gore,
-      ink,
-      lens,
-      rupture,
-      cues,
-      roll,
-    };
+    const theatre = { cast, stage, arena, art, gore, ...effects, cues, roll };
     wireSpatter(theatre);
     const supers = new SuperShow(theatre);
     const gizmos = new Gizmos(theatre, pony.outfit, cast);
@@ -301,7 +291,13 @@ export class FurySession {
    * FrameInfo.renderTime, up to a step past the sim's time), so they move on
    * every display frame, not only on those that step.
    */
-  update(s: FuryState, renderTime: number, dt: number, taps: readonly Json[]) {
+  update(
+    s: FuryState,
+    renderTime: number,
+    dt: number,
+    taps: readonly Json[],
+    resting = false,
+  ) {
     const layout = this.stage.controls(s);
     const show = this.show;
     if (this.demolition) return this.demolition.draw(s, layout, dt, taps);
@@ -313,7 +309,8 @@ export class FurySession {
     show.stolen?.update(show, s, renderTime);
     this.wakes.update(s, renderTime, layout.span);
     const turn = this.leanIntoPress(s, taps);
-    show.pony.update(s, s.time, dt, layout.zoom, turn);
+    const quiet = resting && !show.gore.airborne;
+    show.pony.update(s, s.time, dt, layout.zoom, turn, quiet);
     show.cast.dive?.breathe(show.pony);
     this.stampede.pose(show, s, renderTime);
     show.halftime.pose(renderTime);
@@ -329,11 +326,11 @@ export class FurySession {
     show.extras.update(beat);
     show.press.update(show, s, renderTime);
     show.machinery.update(beat);
-    show.loadout.update(s, layout, dt);
+    if (!resting) show.loadout.update(s, layout, dt);
     show.gore.update(dt, layout);
     const room = this.bill(s, beat);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
-    show.pads.update(s, layout, show.cast, dt, taps);
+    if (!resting) show.pads.update(s, layout, show.cast, dt, taps);
     show.popups.update(dt, layout, room, show.supers.swallowed);
     show.lens.update(
       dt,

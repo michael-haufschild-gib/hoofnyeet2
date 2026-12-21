@@ -137,15 +137,8 @@ export class Gore {
     // oldest still leaves first, but lends its sprite to the newest.
     const spare =
       this.bits.length === MAX_BITS ? this.bits.shift() : this.spare.pop();
-    const bit = flingBit(
-      this.layer,
-      texture,
-      x,
-      y,
-      color,
-      this.between(0, 30),
-      spare,
-    );
+    const floor = this.between(0, 30);
+    const bit = flingBit(this.layer, texture, x, y, color, floor, spare);
     this.bits.push(bit);
     return bit;
   }
@@ -349,6 +342,11 @@ export class Gore {
       this.park(bit);
     }
     this.flyingBodies(dt, layout.span);
+  }
+
+  /** A flying body can still shed drops that must pass behind the moving eye. */
+  get airborne() {
+    return this.bits.length > 0 || this.corpses.length > 0;
   }
 
   /** A droplet can clear the heel and cross the face later in its flight. */

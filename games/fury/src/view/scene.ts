@@ -24,6 +24,7 @@ import { FURY_LETTERS } from './controls/print';
 import { FuryCues } from '../audio/player';
 import type { ScrapRecord } from './demolition/board';
 import { retryWaiting } from '../sim/retry';
+import { PHASE_TIME, STEP } from '../sim/tuning';
 import { venueAt } from '../sim/content/venues';
 import type { Demolition } from '../sim/types/demolition';
 import type { FuryEvent, FuryState } from '../sim/types/types';
@@ -31,6 +32,8 @@ import { type FuryKit, liveFury } from './context';
 import { venuePainting } from './players/program';
 
 const NO_TAPS: readonly [] = [];
+// Give the departing cast a whole clear of actual animation, even after a hitch.
+const SETTLE_TICKS = Math.round(PHASE_TIME.clear / STEP);
 
 /** What of Fury's GameTypes a presenter reads: the sim's state and events. */
 type Drawn = GameTypes & {
@@ -61,6 +64,7 @@ export class FuryScene implements Presenter<Drawn> {
   private readonly gravity: BeltGravity;
   private size: Layout;
   private stepped = 0;
+  private trayTicks = 0;
   private responding = false;
   private pausedTier: FrameInfo['tier'] | undefined;
   private boarded: string | undefined;
@@ -87,11 +91,14 @@ export class FuryScene implements Presenter<Drawn> {
     kit.art.attach(ctx.render);
     const scope = ctx.render.scope('run');
     scope.own(new LabelFont(FURY_LETTERS, 1));
-    const refresh = () => {
-      this.pausedTier = undefined;
-    };
+    const refresh = () => this.refresh();
     scope.onDispose(ctx.render.on('restored', refresh));
     scope.onDispose(ctx.render.on('recreated', refresh));
+  }
+
+  private refresh() {
+    this.pausedTier = undefined;
+    this.trayTicks = 0;
   }
 
   tick(
@@ -113,7 +120,12 @@ export class FuryScene implements Presenter<Drawn> {
   }
 
   private read(live: FuryState, events: readonly FuryEvent[]) {
-    if (!events.length && this.covered(live, 'dead')) return;
+    if (events.length) this.trayTicks = 0;
+    else if (
+      this.covered(live, 'dead') ||
+      (this.trayTicks >= SETTLE_TICKS && this.covered(live, 'pick'))
+    )
+      return;
     const round = live.demolition;
     const entering = round && live.step === live.levelStep;
     if (entering) this.kit.audio.music.demolition(live);
@@ -123,6 +135,28 @@ export class FuryScene implements Presenter<Drawn> {
 
   private covered(s: FuryState, phase: 'dead' | 'pick') {
     return s.phase === phase && this.kit.covered.get() === s;
+  }
+
+  private quietTray(s: FuryState, f: FrameInfo, tray: boolean) {
+    if (
+      !tray ||
+      f.paused ||
+      f.preview.length ||
+      this.responding ||
+      s.enemies.length ||
+      s.missiles.length ||
+      s.strikes.length ||
+      s.meter.special ||
+      s.meter.guard ||
+      s.meter.sweep.until > s.time ||
+      s.meter.detonationTick !== undefined
+    ) {
+      this.trayTicks = 0;
+      return false;
+    }
+    if (this.trayTicks >= SETTLE_TICKS) return true;
+    this.trayTicks += Math.min(this.stepped, LEGACY_MAX_DT * f.hz);
+    return false;
   }
 
   between(s: DeepReadonly<FuryState>, f: FrameInfo): void {
@@ -138,6 +172,8 @@ export class FuryScene implements Presenter<Drawn> {
     this.between(s, f);
     const live = liveFury(s);
     if (!f.paused) this.stagePictures(live, f);
+    const tray = this.covered(live, 'pick');
+    const resting = this.quietTray(live, f, tray);
     this.responding = false;
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
@@ -145,15 +181,16 @@ export class FuryScene implements Presenter<Drawn> {
       this.kit.session?.finishReport(dt);
       return 'covered';
     }
-    if (f.paused && dt === 0 && this.pausedTier === f.tier) return;
+    if (f.paused && dt === 0 && this.pausedTier === f.tier)
+      return tray ? 'covered' : undefined;
     this.pausedTier = f.paused ? f.tier : undefined;
     const taps = retryWaiting(live) ? NO_TAPS : f.preview;
     const session = this.kit.session;
     if (!session) return;
     this.gravity.place(session.layout, live);
-    session.update(live, f.renderTime, dt, taps);
+    session.update(live, f.renderTime, dt, taps, resting);
     // The perk tray hides the stage, but travel continues with this same cast.
-    if (this.covered(live, 'pick')) return 'covered';
+    if (tray) return 'covered';
   }
 
   /** Each transition gets at most one spare sheet. The opening pose already has its own binds. */
@@ -214,7 +251,7 @@ export class FuryScene implements Presenter<Drawn> {
 
   layout(l: Layout): void {
     this.size = l;
-    this.pausedTier = undefined;
+    this.refresh();
     this.kit.session?.resize(l);
   }
 
@@ -231,7 +268,7 @@ export class FuryScene implements Presenter<Drawn> {
       if (!s.demolition) this.kit.art.keepTrip(s.route, s.stop);
     }
     this.stepped = 0;
-    this.pausedTier = undefined;
+    this.refresh();
     this.weapons.arrive(this.render, s, s.stop);
     this.kit.audio.music.restart();
     const { art, audio, physics, Session } = this.kit;

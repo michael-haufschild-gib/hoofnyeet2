@@ -114,7 +114,7 @@ export class PonyView {
   private readonly layer = ponyPoseLayer(this.rig);
   private readonly solve = ponyGround(this.rig);
   private readonly extras = extraTargets(this.rig);
-  private readonly body: number;
+  private readonly body = (this.rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
   private readonly back = new Container({ label: 'pony:back' });
   private readonly front = new Container({ label: 'pony:front' });
   private readonly matrix = new Matrix();
@@ -154,7 +154,6 @@ export class PonyView {
     this.view.once('destroyed', () => scope.dispose());
     const drawn = this.drawn.view;
     this.gag = new Backfire(this.rig, drawn, art, stage?.world ?? drawn);
-    this.body = (this.rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
     this.hats = new HatTower(art, stage, painter);
     this.flight = new Flight(art);
     this.back.addChild(this.flight.farWing);
@@ -265,10 +264,8 @@ export class PonyView {
   /** Only distance above the track lightens the shadow. Swagger grows the contact patch with the pony. */
   private ground() {
     const big = 1 + this.flight.swagger * SWAGGER_GROWTH;
-    const lift = Math.min(
-      1,
-      Math.max(0, (PONY_BODY_Y * big - this.bodyY) / 88),
-    );
+    const rise = PONY_BODY_Y * big - this.bodyY;
+    const lift = Math.min(1, Math.max(0, rise / 88));
     this.shadow.position.set(this.bodyX, 1);
     this.shadow.scale.set(big * (1 - 0.32 * lift), big * (1 - 0.45 * lift));
     this.shadow.alpha = 1 - 0.61 * lift;
@@ -320,7 +317,7 @@ export class PonyView {
   }
 
   /** Samples, layers and solves this frame's pose, draws it, and moves what follows the body. */
-  private place(s: FuryState, time: number, jig: Jig) {
+  private place(s: FuryState, time: number, jig: Jig, resting: boolean) {
     const spin =
       this.act?.kind === 'spin' && s.meter.detonationTick === undefined
         ? (((s.step - this.act.startTick) * STEP) / this.act.span) * Math.PI * 4
@@ -333,6 +330,10 @@ export class PonyView {
     this.extras.countIn(this.pose, s, this.motion);
     this.portrait.take.stage(s, this.pose, time);
     this.portrait.keepTime(s, this.pose, this.moves, this.motion, !!this.act);
+    // The face clock and physics trail must agree on the first gallop.
+    const acting =
+      this.act || this.moves.act || this.moves.attacks.command.active;
+    if (resting && !acting && !this.pose.orderChanged) return;
     poseExtras(this.extras, this.pose, { spin, lift: this.flight.lift });
     this.moves.attacks.command.grip(this.pose, this.facing);
     this.solve(this.pose, this.duck(s, this.pose) || this.seated(s));
@@ -341,6 +342,11 @@ export class PonyView {
     this.spatter.pose(this.wet, time - s.pony.lastKick.at);
     this.portrait.draw(s, this.pose, time, this.facing);
     this.gag.spit.draw(this.pose, time, this.facing);
+    this.alignFlight();
+    return input.kick?.at ?? s.pony.lastKick.at;
+  }
+
+  private alignFlight() {
     const w = this.pose.world;
     const o = this.body;
     this.matrix.set(
@@ -353,7 +359,6 @@ export class PonyView {
     );
     this.back.setFromMatrix(this.matrix);
     this.front.setFromMatrix(this.matrix);
-    return input.kick?.at ?? s.pony.lastKick.at;
   }
 
   /** Read the incoming blow in the same axes as the neck and stagger tracks. */
@@ -405,6 +410,7 @@ export class PonyView {
     dt: number,
     zoom: number,
     press: Side | null = null,
+    resting = false,
   ) {
     if (this.gone) return;
     if (this.act && (s.step - this.act.startTick) * STEP >= this.act.span)
@@ -416,7 +422,9 @@ export class PonyView {
     this.repaint(s.stop);
     this.heat(s, dt);
     this.flight.update(time, dt, s);
-    const kick = kickStrength(time, this.place(s, time, jig));
+    const stroke = this.place(s, time, jig, resting);
+    if (stroke === undefined) return this.hats.update(s, time, dt, 0);
+    const kick = kickStrength(time, stroke);
     this.ground();
     this.outfit.pose(s, this.pose, time, kick);
     this.hats.view.y = this.outfit.hatLift;
@@ -424,12 +432,8 @@ export class PonyView {
     this.hats.update(s, time, dt, kick);
     const w = this.pose.world;
     const fliesAt = (w[this.body + 5] ?? 0) - FLIES_ABOVE;
-    this.flies.update(
-      time,
-      (this.wet - 0.55) / 0.4,
-      w[this.body + 4] ?? 0,
-      fliesAt,
-    );
+    const amount = (this.wet - 0.55) / 0.4;
+    this.flies.update(time, amount, w[this.body + 4] ?? 0, fliesAt);
     this.glow(s, time, zoom);
   }
 }

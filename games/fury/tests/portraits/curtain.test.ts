@@ -11,7 +11,8 @@ import {
   FakeRenderHost,
 } from '../../../../packages/testkit/src/index';
 import { createFury } from '../../src/sim/sim';
-import type { FuryState } from '../../src/sim/types/types';
+import { PHASE_TIME } from '../../src/sim/tuning';
+import type { FuryEvent, FuryState } from '../../src/sim/types/types';
 import type { FuryKit } from '../../src/view/context';
 import { FuryScene } from '../../src/view/scene';
 import { fitLayout } from '../../src/view/stage';
@@ -35,6 +36,7 @@ async function tally(t: TestContext) {
   });
   let elapsed = 0;
   let moved = 0;
+  let resting = 0;
   const kit = {
     covered: signal<FuryState | null>(null),
     audio,
@@ -44,7 +46,14 @@ async function tally(t: TestContext) {
       handle() {
         ticks++;
       },
-      update(_s: FuryState, _at: number, dt: number) {
+      update(
+        _s: FuryState,
+        _at: number,
+        dt: number,
+        _taps: readonly unknown[],
+        quiet = false,
+      ) {
+        if (quiet) resting++;
         draws++;
         moved += dt;
       },
@@ -81,10 +90,10 @@ async function tally(t: TestContext) {
     preview: [],
     tier: 0,
   };
-  const draw = (n: number) => {
+  const draw = (n: number, events: readonly FuryEvent[] = []) => {
     frames.ms = 1000 + (n * 1000) / 60;
     for (let i = 0; i < 2; i++)
-      scene.tick(s, [], {
+      scene.tick(s, i === 0 ? events : [], {
         tick: n * 2 - 1 + i,
         hz: 120,
         inFrame: i,
@@ -110,6 +119,7 @@ async function tally(t: TestContext) {
     count: () => [ticks, draws],
     encore: () => elapsed,
     moved: () => moved,
+    resting: () => resting,
     released,
     frames,
   };
@@ -189,6 +199,89 @@ void test('the perk tray covers only its own live pick and keeps advancing the c
   assert.deepEqual(released, [true]);
   draw(94);
   assert.deepEqual(released, [true]);
+});
+
+void test('an opaque tray rests only after the last full departure, still hearing bribes and the first travel tick', async (t) => {
+  const { kit, s, draw, count, moved, resting } = await tally(t);
+  s.phase = 'pick';
+  kit.covered.set(s);
+  let frame = 0;
+  const settling = Math.round(PHASE_TIME.clear * 60);
+  for (let i = 0; i < settling; i++) draw(++frame);
+  assert.equal(resting(), 0);
+  for (let i = 0; i < 600; i++) assert.equal(draw(++frame), 'covered');
+  assert.equal(resting(), 600);
+  assert.deepEqual(count(), [2 * settling, frame]);
+  assert.equal(Math.round(moved() * 120), frame * 2);
+  assert.equal(draw(++frame, [{ type: 'reroll', paid: true }]), 'covered');
+  assert.deepEqual(count(), [2 * settling + 2, frame]);
+  for (let i = 0; i < settling; i++) draw(++frame);
+  assert.equal(resting(), 600);
+  draw(++frame);
+  assert.equal(resting(), 601);
+  s.phase = 'travel';
+  const prior = moved();
+  assert.equal(draw(++frame), undefined);
+  assert.equal(resting(), 601);
+  assert.deepEqual(count(), [4 * settling + 4, frame]);
+  assert.equal(Math.round((moved() - prior) * 120), 2);
+});
+
+void test('a tray turns its full pose back on after rotation, recovery, pause or uncovering', async (t) => {
+  const { s, f, draw, kit, scene, render, page, resting } = await tally(t);
+  s.phase = 'pick';
+  kit.covered.set(s);
+  let n = 0;
+  const settle = () => {
+    for (let i = 0; i <= Math.round(PHASE_TIME.clear * 60); i++) draw(++n);
+  };
+  settle();
+  assert.equal(resting(), 1);
+  page.resize({ width: 320, height: 568 });
+  scene.layout(page.viewport.get());
+  settle();
+  assert.equal(resting(), 2);
+  render.lose();
+  render.restore();
+  settle();
+  assert.equal(resting(), 3);
+  render.lose();
+  render.recreate();
+  settle();
+  assert.equal(resting(), 4);
+  const paused = { ...f, paused: true };
+  assert.equal(scene.frame(s, paused), 'covered');
+  assert.equal(scene.frame(s, paused), 'covered');
+  settle();
+  assert.equal(resting(), 5);
+  kit.covered.set(null);
+  assert.equal(draw(++n), undefined);
+  assert.equal(resting(), 5);
+});
+
+void test('a stall and a lingering detonation cannot skip the last tray animations', async (t) => {
+  const { kit, scene, s, f, draw, resting, moved } = await tally(t);
+  s.phase = 'pick';
+  kit.covered.set(s);
+  const gap = Math.round(f.hz * PHASE_TIME.clear);
+  for (let tick = 1; tick <= gap; tick++)
+    scene.tick(s, [], {
+      tick,
+      hz: f.hz,
+      inFrame: tick - 1,
+      rng: () => stream(11, 'test'),
+    });
+  scene.frame(s, { ...f, tick: gap });
+  assert.equal(moved(), 0.05);
+  let n = gap / 2;
+  draw(++n);
+  assert.equal(resting(), 0);
+  s.meter.detonationTick = gap;
+  for (let i = 0; i < gap; i++) draw(++n);
+  assert.equal(resting(), 0);
+  delete s.meter.detonationTick;
+  for (let i = 0; i <= gap / 2; i++) draw(++n);
+  assert.equal(resting(), 1);
 });
 
 void test('an undrawn Fury tick follows a late music cue once and the next frame moves both ticks together', async (t) => {

@@ -26,6 +26,8 @@ const MARGIN = 260;
 
 /** Layers the arena draws into, back to front. */
 export interface ArenaLayers {
+  /** Screen-space filters can sample beyond the playable area. */
+  scene: Container;
   /** Screen space, behind the world. */
   air: Container;
   back: Container;
@@ -54,6 +56,7 @@ export class Arena {
   private readonly litter = new Litter();
   readonly evidence = new Evidence();
   private readonly ground: Ground;
+  private readonly scene: Container;
   private readonly sky = new WorldAtmosphere();
   private readonly host: GroundHost;
   /** The world the arena is dressed as. */
@@ -74,6 +77,7 @@ export class Arena {
     this.host = host;
     this.doom = new DoomSun(host.renderer);
     this.ground = new Ground(host, art);
+    this.scene = layers.scene;
     this.crowd = new Crowd(art);
     this.props = new Props(art, roll);
     this.plague = new Plague(art, roll);
@@ -182,6 +186,7 @@ export class Arena {
     this.deliver();
     // A punch only zooms in. Budget for 22 units of shake plus rotation.
     const edge = layout.span + 64;
+    this.ground.fit(layout, this.scene.filters?.[0]?.enabled === true);
     this.ground.update(edge, this.scroll, dt);
     this.crowd.update({
       time,

@@ -13,6 +13,7 @@ import { BeltGravity } from '../../../src/view/controls/gravity';
 import { DISTANT_BACKDROP } from '../../../src/view/shaders/backdrop';
 import { bossBout } from '../../combat/late-cast';
 import { knockoutScreen, knockoutStage } from '../knockout';
+import { isPaintedSprite } from '../../support/theatre';
 
 async function track(t: TestContext) {
   const { stage, host } = await knockoutStage(t, true);
@@ -132,6 +133,38 @@ void test('a held Yolk Belt ceiling reopens the backdrop through loss, replaceme
   assert.equal(frame(), 510);
 });
 
+void test('the road hides rows under the portrait controls then restores the complete print for a tear, flip or rotation', async (t) => {
+  const { stage, ground, frame, resize } = await track(t);
+  resize(390, 844);
+  frame();
+  const first = ground.view.children[0];
+  const last = ground.view.children[1];
+  if (!isPaintedSprite(first) || !isPaintedSprite(last))
+    assert.fail('A printed track needs two adjacent tiles');
+  const print = first.texture;
+  const widths = () => [
+    print.frame.width,
+    print.orig.height,
+    print.source.pixelHeight,
+  ];
+  ground.fit(stage.layout, false);
+  assert.deepEqual([print.frame.height, print.trim.height], [288, 288]);
+  assert.equal(first.texture, last.texture);
+  assert.deepEqual(widths(), [1536, 540, 540]);
+  ground.fit(stage.layout, true);
+  assert.equal(print.frame.height, 540);
+  ground.fit(stage.layout, false);
+  assert.equal(print.frame.height, 288);
+  ground.fit({ ...stage.layout, roof: 200 }, false);
+  assert.equal(print.frame.height, 540);
+  resize(844, 390);
+  ground.fit(stage.layout, false);
+  assert.equal(print.frame.height, 540);
+  assert.deepEqual(widths(), [1536, 540, 540]);
+  ground.setRealm('farm', 1);
+  assert.deepEqual([print.destroyed, first.texture.destroyed], [true, false]);
+});
+
 void test('wraps, hit recoil and knockout pans keep every omitted corner two pixels inside the moving road', async (t) => {
   const { stage, ground, frame, resize } = await track(t);
   for (const [w, h] of [
@@ -145,6 +178,7 @@ void test('wraps, hit recoil and knockout pans keep every omitted corner two pix
     for (const side of [-1, 0, 1]) {
       frame(2);
       if (side) stage.closeUp(side * stage.layout.span, 0, 0);
+      ground.fit(stage.layout, false);
       const cut = frame(0.15);
       stage.shake(1);
       stage.zoomPunch(1);
@@ -159,7 +193,8 @@ void test('wraps, hit recoil and knockout pans keep every omitted corner two pix
                 pt.x >= tile.x &&
                 pt.x <= tile.x + tile.width &&
                 pt.y >= tile.y &&
-                pt.y <= tile.y + tile.height,
+                isPaintedSprite(tile) &&
+                pt.y <= tile.y + tile.texture.frame.height * tile.scale.y,
             );
             assert.equal(covers, true, `${w}×${h}, step ${i}, ${x},${y}`);
           }

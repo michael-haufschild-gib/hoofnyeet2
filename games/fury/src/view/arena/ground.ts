@@ -5,6 +5,7 @@ import type {
 } from '../../../../../packages/render/src/index';
 import { SHOULDER } from './running-lane';
 import { terrainGraphic } from './terrain';
+import type { Layout } from '../stage';
 import type { RealmId } from '../../sim/content/realms';
 import type { FuryArt } from '../art';
 import { looseParts, type LoosePart } from './paving/verge';
@@ -54,14 +55,22 @@ export class Ground {
   setRealm(id: RealmId, level = 0) {
     if (id === this.current?.id && level === this.current.level) return;
     const scope = this.host.scope('level').child('ground');
-    this.texture = scope.target({
+    const target = scope.target({
       w: TILE * PRINT_RESOLUTION,
       h: DEPTH * PRINT_RESOLUTION,
       label: `ground:${id}`,
       redraw: (target) => this.paint(id, level, target),
     });
+    const { frame, source } = target;
+    this.dispose();
+    this.texture = new Texture({
+      source,
+      frame,
+      orig: frame,
+      trim: frame.clone(),
+      dynamic: true,
+    });
     for (const tile of this.tiles) tile.texture = this.texture;
-    this.current?.scope.dispose();
     this.current = { id, level, scope };
     this.loose?.sprite.destroy();
     this.loose = null;
@@ -99,6 +108,30 @@ export class Ground {
     sprite.rotation = seat.tilt + tilt * (0.06 * t - 0.02);
   }
 
+  /** Omit rows covered by the solid portrait controls, leaving the full print for a flip or tear. */
+  fit(layout: Layout, warped: boolean) {
+    if (!this.current) return;
+    const { portrait, roof, width, play, ground, zoom } = layout;
+    // At these sizes recoil lifts the strip by <12 units and roll adds <10 at
+    // the corners. Leave 32 units for both, raster rounding and the verge.
+    const cropped =
+      portrait &&
+      !roof &&
+      !warped &&
+      width <= 1920 &&
+      zoom >= 0.4 &&
+      zoom <= 2.5;
+    const depth = cropped ? (play - ground) / zoom + SHOULDER + 32 : DEPTH;
+    const bottom = Math.min(
+      this.texture.orig.height,
+      Math.ceil(depth * PRINT_RESOLUTION),
+    );
+    if (bottom === this.texture.frame.height) return;
+    this.texture.frame.height = bottom;
+    this.texture.trim.height = bottom;
+    this.texture.update();
+  }
+
   /** Tiles the strip across `half` world units either side of the pony. */
   update(half: number, scroll: number, dt: number) {
     if (this.flight > 0) this.pose(dt);
@@ -125,7 +158,9 @@ export class Ground {
 
   /** Frees the current strip. */
   dispose() {
-    this.current?.scope.dispose();
+    if (!this.current) return;
+    this.texture.destroy();
+    this.current.scope.dispose();
     this.current = null;
   }
 }

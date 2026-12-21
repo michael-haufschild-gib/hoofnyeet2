@@ -140,6 +140,9 @@ test('a missing shared diagram offers one safe reload and restores access to Mov
   await page.route(diagram, (route) => route.abort('failed'));
   const entry = await titleBook(page);
   const before = await storedFury(page);
+  expect(JSON.parse(before ?? '{}')).toMatchObject({
+    data: { run: { stop: 196 } },
+  });
   await entry.press('Enter');
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
   await expect(retry).toBeFocused();
@@ -148,7 +151,11 @@ test('a missing shared diagram offers one safe reload and restores access to Mov
   await expect(reload).toBeFocused();
   expect(await storedFury(page)).toBe(before);
   await page.unroute(diagram);
-  await reload.press('Enter');
+  // The old title stays visible behind the dialog until the new document commits.
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    reload.press('Enter'),
+  ]);
   await expect(entry).toBeVisible();
   expect(await storedFury(page)).toBe(before);
   await entry.click();

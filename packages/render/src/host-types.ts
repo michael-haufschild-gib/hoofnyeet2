@@ -8,6 +8,7 @@ import type {
   BudgetPlan,
   MemoryBudget,
   Signal,
+  ThermalState,
   Tier,
   ViewportInfo,
 } from '@kiln/core';
@@ -29,6 +30,8 @@ export interface RenderHostOptions<Id extends string, G extends string> {
   readonly budget: MemoryBudget;
   /** The quality tier to start at (3 after a crash loop). */
   readonly tier: Tier;
+  /** A cached system advisory on installed devices, shared across sessions. */
+  readonly thermal?: Signal<ThermalState> | undefined;
   /**
    * The host's clock, seconds: frame stamps for Pixi's scheduler, failure
    * times, and (times 1000) the ms govern() and loaded() are given.

@@ -23,6 +23,8 @@ export interface Governor {
    * window's estimate (30, 45, 60, 90, 120 or 144), or 0 before it closes.
    */
   readonly hz: number;
+  /** A complete fast streak, even at full quality when no further promotion can be proposed. */
+  readonly headroom: boolean;
   /** The change waiting for its moment, or 'none'. */
   readonly pending: TierStep;
   /**
@@ -112,6 +114,9 @@ class FrameGovernor implements Governor {
   tier: Tier;
   hz = 0;
   pending: TierStep = 'none';
+  get headroom(): boolean {
+    return this.fastMs >= FAST_MS;
+  }
   private targetHz = 0;
   /** Frame intervals of the open window, quarter-ms bins. */
   private readonly bins = new Uint32Array(BINS);

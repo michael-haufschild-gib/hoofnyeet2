@@ -13,6 +13,8 @@ import {
   type LifecyclePort,
   type LifecycleEvent,
   type Scope,
+  type Signal,
+  type ThermalState,
   type ViewportPort,
 } from '@kiln/core';
 import { classifyDevice, webCaps, webHaptics } from './device.ts';
@@ -35,6 +37,8 @@ export interface Platform {
   readonly kv: KvPort;
   readonly haptics: HapticsPort;
   readonly caps: CapsPort;
+  /** Installed games can supply a cached OS advisory. No sensor access from the render loop. */
+  readonly thermal?: Signal<ThermalState>;
   /** The class the memory budget and the first tier go by (classifyDevice of caps). */
   readonly deviceClass: DeviceClass;
   /**

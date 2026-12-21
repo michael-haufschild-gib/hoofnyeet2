@@ -65,6 +65,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     gpu: Gpu,
     view: View,
     unquiet: () => void,
+    tiers: Quality,
     o: RenderHostOptions<Id, G>,
   ) {
     this.container = container;
@@ -72,7 +73,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.view = view;
     this.unquiet = unquiet;
     this.o = o;
-    this.tiers = new Quality(o.tier);
+    this.tiers = tiers;
     this.passes = new Passes(this.tiers.signal);
     this.unfollow = this.tiers.signal.subscribe(() => this.refit());
     const { catalog, pictures, cpuCopy, budget } = o;
@@ -293,20 +294,12 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     return Object.hasOwn(this.o.catalog.groups, name);
   }
 
-  /** The drawing buffer the view and tier ask for. */
-  private surface(): { width: number; height: number; resolution: number } {
-    const { width, height, dpr } = this.view;
-    const resolution = meter.resolutionAt(
-      this.tiers.signal.get(),
-      dpr,
+  /** The texture pool's sizes go with the old drawing buffer. */
+  private refit(): void {
+    const { width, height, resolution } = this.tiers.surface(
+      this.view,
       this.o.maxDpr,
     );
-    return { width, height, resolution };
-  }
-
-  /** Resizes the renderer to surface(); the texture pool's sizes go with the old one. */
-  private refit(): void {
-    const { width, height, resolution } = this.surface();
     TexturePool.clear(true);
     this.gpu.renderer.resize(width, height, resolution);
     this.dirty = true;
@@ -359,7 +352,10 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.detach(old.canvas);
     TexturePool.clear(true);
     retire(old);
-    const next = await makeGpu(this.container.ownerDocument, this.surface());
+    const next = await makeGpu(
+      this.container.ownerDocument,
+      this.tiers.surface(this.view, this.o.maxDpr),
+    );
     if (next === 'unsupported')
       throw new Error('the new canvas got no WebGL2 context');
     if (!alive()) {
@@ -403,8 +399,8 @@ export async function createRenderHost<Id extends string, G extends string>(
     dpr: doc.defaultView?.devicePixelRatio ?? 1,
   };
   const unquiet = quietTicker();
-  const resolution = meter.resolutionAt(o.tier, view.dpr, o.maxDpr);
-  const gpu = await makeGpu(doc, { ...view, resolution }).catch(
+  const tiers = new Quality(o.tier, o.budget, o.thermal);
+  const gpu = await makeGpu(doc, tiers.surface(view, o.maxDpr)).catch(
     (error: unknown) => {
       unquiet();
       throw error;
@@ -415,5 +411,5 @@ export async function createRenderHost<Id extends string, G extends string>(
     return 'unsupported';
   }
   container.appendChild(gpu.canvas);
-  return new PixiHost(container, gpu, view, unquiet, o);
+  return new PixiHost(container, gpu, view, unquiet, tiers, o);
 }

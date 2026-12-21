@@ -14,6 +14,25 @@ function present(
     governor.frame(startMs + (i * 1000) / delivered, calm, target);
 }
 
+void test('a governor at full quality requires a fresh fast streak after a cadence change or a load', () => {
+  const g = createGovernor();
+  g.frame(0, true, 60);
+  present(g, 0, 10, 60, 60);
+  assert.equal(g.headroom, false);
+  present(g, 10000, 4, 60, 60);
+  assert.deepEqual([g.tier, g.pending, g.headroom], [0, 'none', true]);
+  present(g, 14000, 2, 50, 60);
+  assert.equal(g.headroom, false);
+  present(g, 16000, 14, 60, 60);
+  assert.equal(g.headroom, true);
+  g.frame(30001, true, 90);
+  assert.equal(g.headroom, false);
+  present(g, 30001, 14, 90, 90);
+  assert.equal(g.headroom, true);
+  g.load(44001);
+  assert.equal(g.headroom, false);
+});
+
 void test('a known cadence detects missed slots even when every interval looks like a slower display', () => {
   for (const [target, delivered] of [
     [60, 30],

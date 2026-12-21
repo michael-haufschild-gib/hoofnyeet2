@@ -11,6 +11,9 @@ import {
   createBudget,
   DEVICE_BUDGETS,
   type MemoryBudget,
+  type ThermalState,
+  type Signal,
+  type Tier,
 } from '../../../core/src/index.ts';
 import type { TestContext } from 'node:test';
 import {
@@ -48,6 +51,8 @@ export interface Rig {
 export interface RigOptions {
   readonly page?: Page;
   readonly cpuCopy?: CpuCopy;
+  readonly thermal?: Signal<ThermalState>;
+  readonly tier?: Tier;
   readonly caps?: BudgetCaps;
   readonly debug?: boolean;
 }
@@ -61,7 +66,8 @@ export async function openHost(o: RigOptions = {}): Promise<Rig> {
   const host = await createRenderHost<TestId, TestGroup>(page.element, {
     maxDpr: 2,
     budget,
-    tier: 0,
+    tier: o.tier ?? 0,
+    thermal: o.thermal,
     now: () => clock,
     cpuCopy: o.cpuCopy ?? 'bitmap',
     catalog,

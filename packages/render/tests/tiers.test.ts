@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TexturePool } from 'pixi.js';
-import { DEVICE_BUDGETS } from '../../core/src/index.ts';
+import {
+  DEVICE_BUDGETS,
+  signal,
+  type ThermalState,
+  type Tier,
+} from '../../core/src/index.ts';
 import { FakeRenderHost } from '../../testkit/src/index.ts';
 import { pooledBytes } from '../src/meter.ts';
 import { frames, mockTimers, openHost, outage } from './support/host.ts';
@@ -76,4 +81,158 @@ void test('a restored context counts as a load: slow frames in the 3 s after it 
   frames(host, lost + 2900, 4.5, true);
   assert.equal(host.quality.get(), 1);
   host.dispose();
+});
+
+async function device(start: ThermalState, tier: Tier = 0) {
+  const thermal = signal<ThermalState>(start);
+  const rig = await openHost({ thermal, tier, cpuCopy: 'encoded' });
+  const { host } = rig;
+  const moved: Tier[] = [];
+  host.quality.subscribe((value) => moved.push(value));
+  let ms = 0;
+  const advance = (seconds: number, calm = true) => {
+    const until = ms + seconds * 1000;
+    while (ms < until) {
+      ms = Math.min(until, ms + 1000 / 60);
+      host.govern(ms, calm, 60);
+    }
+    return host.quality.get();
+  };
+  const read = (value: ThermalState) => {
+    thermal.set(value);
+    return host.govern(ms, false, 60);
+  };
+  return { ...rig, moved, advance, read, thermal, clock: () => ms };
+}
+
+void test('an installed player already reporting serious pressure starts with a smaller canvas at the same CSS size', async (t) => {
+  const { host, moved, read, thermal, advance } = await device('serious', 1);
+  t.after(() => host.dispose());
+  assert.deepEqual(
+    [host.quality.get(), host.canvas.width, host.renderer.resolution],
+    [2, 1120, 1.4],
+  );
+  assert.deepEqual(
+    [host.renderer.screen.width, host.renderer.screen.height],
+    [800, 450],
+  );
+  thermal.set('critical');
+  assert.equal(host.quality.get(), 2);
+  assert.equal(advance(0.05, false), 3);
+  assert.equal(host.canvas.width, 800);
+  assert.equal(read('serious'), 3);
+  assert.equal(advance(35), 3);
+  assert.deepEqual(moved, [3]);
+});
+
+void test('a brief warm report preserves full detail and sustained moderate heat blocks automatic promotion', async (t) => {
+  const { host, advance, read, moved } = await device('nominal');
+  t.after(() => host.dispose());
+  assert.equal(read('moderate'), 0);
+  assert.equal(advance(1.9), 0);
+  assert.equal(read('fair'), 0);
+  assert.equal(advance(5), 0);
+  assert.equal(read('moderate'), 0);
+  assert.equal(advance(2.1, false), 1);
+  assert.equal(read('fair'), 1);
+  assert.equal(advance(65), 1);
+  assert.deepEqual(moved, [1]);
+});
+
+void test('cooling restores a single step at a quiet boundary after each thirty seconds of active presentations', async (t) => {
+  const { host, advance, read, moved, clock } = await device('critical');
+  t.after(() => host.dispose());
+  assert.equal(read('nominal'), 3);
+  assert.equal(advance(35, false), 3);
+  assert.equal(advance(0.02), 2);
+  assert.equal(advance(29), 2);
+  assert.equal(read('serious'), 2);
+  assert.equal(read('nominal'), 2);
+  assert.equal(advance(28), 2);
+  host.loaded(clock(), 'resume');
+  assert.equal(advance(4), 2);
+  assert.equal(advance(28), 1);
+  assert.equal(advance(28), 1);
+  assert.equal(advance(3), 0);
+  assert.deepEqual(moved, [2, 1, 0]);
+});
+
+void test('a gap or temporary loss of the heat signal restarts observation before another detail increase', async (t) => {
+  const { host, advance, thermal, read, clock } = await device('serious');
+  t.after(() => host.dispose());
+  read('nominal');
+  assert.equal(advance(28), 2);
+  thermal.set('unknown');
+  assert.equal(host.govern(clock() + 1000, true, 60), 2);
+  thermal.set('nominal');
+  const next = frames(host, clock() + 1010, 5, false);
+  assert.equal(host.quality.get(), 2);
+  frames(host, next, 26, false);
+  assert.equal(host.quality.get(), 1);
+});
+
+void test('a cooled phone still respects the permanent memory floor and both live image budgets', async (t) => {
+  const { host, budget, advance, read, moved } = await device('nominal');
+  t.after(() => host.dispose());
+  budget.hold('test:large', 'gpu', budget.caps.gpu + 1);
+  budget.use(['test:large'], 1);
+  assert.equal(host.fit().dropTier, true);
+  budget.release('test:large');
+  assert.equal(read('serious'), 2);
+  assert.equal(read('nominal'), 2);
+  budget.hold('test:copy', 'imageCopies', budget.caps.imageCopies + 1);
+  assert.equal(advance(32), 2);
+  budget.release('test:copy');
+  budget.hold('test:large', 'gpu', budget.caps.gpu + 1);
+  assert.equal(advance(32), 2);
+  budget.hold('test:large', 'gpu', budget.caps.gpu - 1);
+  assert.equal(advance(32), 2);
+  budget.release('test:large');
+  assert.equal(advance(37), 1);
+  assert.equal(advance(60), 1);
+  assert.deepEqual(moved, [1, 2, 1]);
+});
+
+void test('a phone without thermal readings follows the ordinary governor through recovery from its initial tier', async (t) => {
+  const { host, advance, moved } = await device('unknown', 1);
+  t.after(() => host.dispose());
+  assert.equal(advance(15), 0);
+  assert.deepEqual(moved, [0]);
+});
+
+void test('returning to nominal heat while still missing the target cadence cannot raise resolution', async (t) => {
+  const { host, read, moved } = await device('serious');
+  t.after(() => host.dispose());
+  read('nominal');
+  for (let i = 1; i <= 1600; i++) host.govern(i * 20, true, 60);
+  assert.deepEqual([host.quality.get(), moved], [2, []]);
+  for (let i = 1; i <= 6 * 60; i++)
+    host.govern(32000 + (i * 1000) / 60, true, 60);
+  assert.equal(host.quality.get(), 2);
+  for (let i = 1; i <= 9 * 60; i++)
+    host.govern(38000 + (i * 1000) / 60, true, 60);
+  assert.deepEqual(moved, [1]);
+});
+
+void test('a disconnected sensor after severe heat eases its restriction one step at a time on steady frames', async (t) => {
+  const { host, read, advance, moved } = await device('critical');
+  t.after(() => host.dispose());
+  read('unknown');
+  assert.equal(advance(29), 3);
+  assert.equal(advance(4), 2);
+  assert.equal(advance(30), 1);
+  assert.equal(advance(30), 0);
+  assert.deepEqual(moved, [2, 1, 0]);
+});
+
+void test('a stable thirty frame limit after heat cannot pass for spare capacity on a phone with automatic refresh', async (t) => {
+  const { host, thermal, moved } = await device('serious');
+  t.after(() => host.dispose());
+  thermal.set('nominal');
+  for (let i = 0; i <= 1200; i++) host.govern((i * 1000) / 30, true);
+  assert.equal(host.quality.get(), 2);
+  const end = frames(host, 40000, 29, false);
+  assert.equal(host.quality.get(), 2);
+  frames(host, end, 6, false);
+  assert.deepEqual(moved, [1]);
 });

@@ -142,6 +142,15 @@ export interface HapticsPort {
   pulse(pattern: number | readonly number[]): void;
 }
 
+/** System heat advisory supplied by an installed player, when available. */
+export type ThermalState =
+  | 'unknown'
+  | 'nominal'
+  | 'fair'
+  | 'moderate'
+  | 'serious'
+  | 'critical';
+
 /** What the device is and can do, read once when the platform starts. */
 export interface CapsPort {
   /** The primary pointer by the (pointer: …) media queries; 'unknown' when none of them matches. */

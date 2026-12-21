@@ -117,6 +117,14 @@ export function pictureRoom(budget: MemoryBudget, inPlay: boolean) {
   return inPlay ? free - backdropReserve(pooledBytes()) : free;
 }
 
+/** Leave the same GPU reserve as the next composite and keep the existing restore copies. */
+export function canRaiseDetail(budget: MemoryBudget) {
+  return (
+    budget.used('gpu') + DRAW_RESERVE <= budget.caps.gpu &&
+    budget.used('imageCopies') <= budget.caps.imageCopies
+  );
+}
+
 /** The next two upload batches may overflow the phone's restore budget. */
 function crowdedCopies(budget: MemoryBudget): boolean {
   return budget.used('imageCopies') + DRAW_RESERVE > budget.caps.imageCopies;

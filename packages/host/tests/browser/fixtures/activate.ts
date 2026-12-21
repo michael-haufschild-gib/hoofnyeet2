@@ -1,3 +1,4 @@
+import { signal, type ThermalState } from '../../../../core/src/index.ts';
 import { webPlatform } from '../../../../platform/src/index.ts';
 import { metronome, type FixtureMount } from '../../../../testkit/src/index.ts';
 import { prepareHost } from '../../../src/index.ts';
@@ -6,19 +7,24 @@ import { prepareHost } from '../../../src/index.ts';
 const mount: FixtureMount = (root) => {
   let attempts = 0;
   let finish: (allowed: boolean) => void = () => {};
-  const owner = prepareHost(root, webPlatform(root), {
-    debug: true,
-    catalog: metronome.catalog,
-    prepareRenderer() {
-      attempts++;
-      return new Promise<void>((resolve, reject) => {
-        finish = (allowed) => {
-          if (allowed) resolve();
-          else reject(new Error('Bindings unavailable'));
-        };
-      });
+  const thermal = signal<ThermalState>('unknown');
+  const owner = prepareHost(
+    root,
+    { ...webPlatform(root), thermal },
+    {
+      debug: true,
+      catalog: metronome.catalog,
+      prepareRenderer() {
+        attempts++;
+        return new Promise<void>((resolve, reject) => {
+          finish = (allowed) => {
+            if (allowed) resolve();
+            else reject(new Error('Bindings unavailable'));
+          };
+        });
+      },
     },
-  });
+  );
   let opening: Promise<string> | undefined;
   const status = () => ({
     attempts,
@@ -27,6 +33,25 @@ const mount: FixtureMount = (root) => {
   });
   return {
     status,
+    hot() {
+      thermal.set('serious');
+    },
+    critical() {
+      const host = owner.current.get();
+      if (!host || host === 'unsupported' || host instanceof Error)
+        throw new Error('Expected a live renderer');
+      thermal.set('critical');
+      const before = host.render.quality.get();
+      const width = host.render.canvas.width;
+      const after = host.render.govern(0, false, 60);
+      return [
+        before,
+        width,
+        after,
+        host.render.canvas.width,
+        host.render.renderer.screen.width,
+      ];
+    },
     start() {
       const preview = owner.activate();
       const match = owner.activate();

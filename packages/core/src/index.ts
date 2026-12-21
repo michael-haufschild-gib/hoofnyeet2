@@ -30,7 +30,7 @@
  *
  * Device ports, DOM-free (implemented by @kiln/platform, faked by
  * @kiln/testkit): FramePort, LifecyclePort, ViewportPort, InputPort, KvPort,
- * HapticsPort, CapsPort.
+ * HapticsPort, CapsPort. ThermalState is the installed player’s heat advisory.
  */
 
 export {
@@ -79,6 +79,7 @@ export {
   type KvWrite,
   type LifecycleEvent,
   type LifecyclePort,
+  type ThermalState,
   type ViewportInfo,
   type ViewportPort,
   type Visibility,

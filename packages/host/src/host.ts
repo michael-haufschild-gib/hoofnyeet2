@@ -291,6 +291,7 @@ export function prepareHost(
           maxDpr: 2,
           budget,
           tier: boot.plan.tier3 ? 3 : FIRST_TIER[p.deviceClass],
+          thermal: p.thermal,
           now: () => p.frames.now() / 1000,
           cpuCopy: p.deviceClass === 'mobile' ? 'encoded' : 'bitmap',
           catalog: o.catalog,

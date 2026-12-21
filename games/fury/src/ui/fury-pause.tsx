@@ -18,8 +18,6 @@ import { usePromotionSheet } from './paper/pictures';
 import { PrizePicture } from './fury-demo';
 import { FuryControls, FuryGear, FuryMadness } from './fury-controls';
 import { TitleGlyph } from './fury-title-art';
-import './paper/pause.css';
-import './paper/gum.css';
 
 interface PauseProps {
   free: boolean;

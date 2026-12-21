@@ -7,8 +7,6 @@ import {
   type RefObject,
 } from 'react';
 import { OpenCasket } from './cameos/casket';
-import './cameos/curtain.css';
-import './cameos/casket.css';
 import { venueAt } from '../sim/content/venues';
 import { actorDef, type ActorId, type Gait } from '../sim/content/roster';
 import type { FurySave } from '../save/save';
@@ -19,8 +17,6 @@ import { FuryNews } from './fury-feats';
 import { furyClock } from '../sim/clock';
 import { FurySplits, FuryStats } from './fury-stats';
 import { TitleGlyph } from './fury-title-art';
-import './paper/coroner.css';
-import './paper/results.css';
 
 interface ResultsProps {
   stage: 'again' | 'report';

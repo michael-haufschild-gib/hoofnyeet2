@@ -8,10 +8,12 @@ import { FURY_CHORDS } from './input';
 import type { FootAction, FootOverlap } from './sim/types/footwork';
 import type { FuryTypes } from './game';
 import type { FuryState } from './sim/types/types';
-import { furySim } from './sim/def';
+import { STEP } from './sim/tuning';
 import type { FuryArt } from './view/art';
 import type { Layout } from './view/stage';
 import type { FuryKit } from './view/context';
+
+const HZ = Math.round(1 / STEP);
 
 /** A physical press, a release or a complete solo tap from a recorded run. */
 export type FuryTap = FootAction;
@@ -51,7 +53,7 @@ export class HeldFrames implements FramePort {
   /** Stamp the untimed choice now before stepping to its tick. */
   settleChoice() {
     this.step(this.heldMs);
-    this.step(this.heldMs + 1000 / furySim.hz);
+    this.step(this.heldMs + 1000 / HZ);
   }
 
   onFrame(fn: (ms: number) => void): () => void {
@@ -200,7 +202,7 @@ class Seeker {
 
   /** The held ms `ticks` into the level being sought. */
   private msAt(ticks: number): number {
-    return this.zero.at + (ticks * 1000) / furySim.hz;
+    return this.zero.at + (ticks * 1000) / HZ;
   }
 
   /** Held frames land halfway through a tick. Clear the resume floor even for the very next tap. */

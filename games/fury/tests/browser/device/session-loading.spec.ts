@@ -76,34 +76,44 @@ async function missArena(page: Page) {
   return { keep, before };
 }
 
-test('one lost arena module can retry the selected checkpoint without a second title or lost progress', async ({
-  page,
-  context,
-}) => {
-  const errors: string[] = [];
-  page.on('pageerror', (failure) => errors.push(failure.message));
-  await prepare(context, {
-    save: { tutorialDone: true, run: FIFTH_LEVEL },
-    boot: { hold: true },
+for (const [name, module] of [
+  ['session', SESSION],
+  ['fight screen', /\/assets\/arena-[\w-]+\.(?:css|js)(?:\?|$)/],
+] as const) {
+  test(`one lost ${name} download can retry the selected checkpoint and open a styled pause menu without a second title`, async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (failure) => errors.push(failure.message));
+    await prepare(context, {
+      save: { tutorialDone: true, run: FIFTH_LEVEL },
+      boot: { hold: true },
+    });
+    let offline = true;
+    await page.route(module, (route) =>
+      offline ? route.abort('failed') : route.continue(),
+    );
+    await page.goto('/');
+    await missArena(page);
+    offline = false;
+    await page.keyboard.press('Enter');
+    await runPlaying(page);
+    await seekTick(page, 5);
+    expect((await furyState(page)).checkpoint).toEqual(FIFTH_LEVEL);
+    await expect(page.locator('.fury-canvas canvas')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(page.locator('.fury-timeout')).toHaveCSS('display', 'grid');
+    await page.getByRole('button', { name: 'Back to the violence' }).click();
+    await runPlaying(page);
+    expect(errors).toEqual([]);
   });
-  let offline = true;
-  await page.route(SESSION, (route) =>
-    offline ? route.abort('failed') : route.continue(),
-  );
-  await page.goto('/');
-  await missArena(page);
-  offline = false;
-  await page.keyboard.press('Enter');
-  await runPlaying(page);
-  await seekTick(page, 5);
-  expect((await furyState(page)).checkpoint).toEqual(FIFTH_LEVEL);
-  await expect(page.locator('.fury-canvas canvas')).toHaveCount(1);
-  expect(errors).toEqual([]);
-});
+}
 
 for (const [name, module] of [
   ['physics', /\/assets\/options-[\w-]+\.js/],
   ['graphics', DRAW],
+  ['combat', /\/assets\/combat-[\w-]+\.js/],
 ] as const) {
   test(`a shared ${name} module still missing on retry offers a manual reload and keeps the checkpoint offline`, async ({
     page,

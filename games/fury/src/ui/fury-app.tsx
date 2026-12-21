@@ -14,13 +14,7 @@ import {
 } from '../../../../packages/react/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { HeldFrames } from '../debug';
-import {
-  createFuryHost,
-  type FuryServices,
-  loadFight,
-  preparedFight,
-  playingHost,
-} from '../launch';
+import { createFuryHost, type FuryServices, playingHost } from '../launch';
 import type { FuryKit, FuryTypes } from '../game';
 import { wireFuryPad } from '../input';
 import { FuryKeyboard } from '../keyboard';
@@ -36,7 +30,12 @@ import { reloadNeeded } from '../modules';
 import { ButtonAudio } from './paper/button';
 import { loadingTicket, type LoadingTicket } from './paper/loading';
 import { FuryTitle } from './fury-title';
-import { FURY_BOOT, useTitlePlan } from './title-plan';
+import {
+  FURY_BOOT,
+  loadFight,
+  preparedFight,
+  useTitlePlan,
+} from './title-plan';
 import { optionsFor, type FuryPlan } from './selection';
 
 /** A failed launch keeps its original plan, including the seed for a retry. */
@@ -74,6 +73,7 @@ async function begin(
   const ticket = loadingTicket(plan.resume?.stop ?? 0, 'launch');
   let kit: FuryKit | null = null;
   let run: Run<FuryTypes>;
+  let Screens: FuryMatch['Screens'];
   let onward: FuryMatch['onward'];
   audio.menu.cancelPendingTheme();
   const loading = () => show({ kind: 'run', plan, match: null, ticket });
@@ -95,6 +95,7 @@ async function begin(
     kit = { ...(await preparing), keyboard };
     run = game.startFury(live, options, kit, plan.free, clock, plan.replacing);
     const { art } = kit;
+    Screens = game.RunScreens;
     onward = (state, mark) => game.prepareTrip(art, audio, state, mark);
   } catch (error) {
     kit?.art.dispose();
@@ -111,6 +112,7 @@ async function begin(
     picture: art.prints.get,
     kit,
     onward,
+    Screens,
   };
   show({ kind: 'run', plan, match, ticket });
 }

@@ -142,7 +142,7 @@ async function room(
   const s = garage(15);
   const sting = result === 'wrecked' ? 'win' : 'lose';
   await loadScore(p, result);
-  await p.audio.prepareLevel(s);
+  await p.audio.prepareLevel(levelSounds(s));
   p.audio.setMix({ music, effects });
   p.audio.music.demolition(s);
   return { ...p, s, sting };

@@ -5,7 +5,6 @@ import type { FuryKit } from '../../game';
 import { FOOTWORK, type FootCode } from '../../sim/footwork';
 import { MenuButton } from '../paper/button';
 import { usePracticeRoom } from './use-practice-room';
-import './power-reel.css';
 
 interface ReelProps {
   host: PreparedHost;

@@ -22,11 +22,13 @@ export async function soundHall(
   deviceClass: DeviceClass = 'mobile',
 ) {
   const requests: string[] = [];
+  const corruptOnce = new Set<string>();
   t.mock.method(globalThis, 'fetch', async (url: unknown) => {
-    requests.push(String(url));
-    return new Response(
-      new Uint8Array(corruptFirst && requests.length === 1 ? 0 : 192),
-    );
+    const path = String(url);
+    requests.push(path);
+    const corrupt =
+      corruptOnce.delete(path) || (corruptFirst && requests.length === 1);
+    return new Response(new Uint8Array(corrupt ? 0 : 192));
   });
   const frames = new FakeFrames(1000);
   const context = new FakeAudioContext({ page: frames, autoplay: 'allowed' });
@@ -44,7 +46,7 @@ export async function soundHall(
   t.after(() => engine.dispose());
   const held = (...ids: AudioId[]) =>
     ids.filter((id) => engine.sounds.buffer(id) !== null);
-  return { requests, context, engine, audio, held, frames };
+  return { requests, corruptOnce, context, engine, audio, held, frames };
 }
 
 /** The same audio with the browser's image and display font APIs available to the real opening loader. */

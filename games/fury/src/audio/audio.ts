@@ -20,11 +20,9 @@ import {
   type Signal,
 } from '../../../../packages/core/src/index';
 import { TITLE_TRACK, TRACKS, type TrackId } from '../sim/chart/music';
-import type { FuryState } from '../sim/types/types';
 import { AUDIO_IDS, type AudioId, BUTTON_POP, FURY_SOUNDS } from './ids';
 import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
-import { levelSounds } from './stream';
 import type { FurySfx } from './sfx';
 
 /** A new cast can release its predecessor's recordings without dropping shared cues. */
@@ -224,9 +222,8 @@ export class FuryAudio {
   }
 
   /** Claim the title's files before its owner leaves. Muting changes gain, never the required set. */
-  async prepareLevel(s: FuryState): Promise<void> {
+  async prepareLevel(ids: readonly AudioId[]): Promise<void> {
     if (this.work.signal.aborted) return;
-    const ids = levelSounds(s);
     this.claimLevel(ids);
     // A fresh attempt may share the last reply of a previous, failed trip.
     const shared = ids.filter((id) => this.loading.has(id));

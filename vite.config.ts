@@ -59,9 +59,16 @@ export default defineConfig({
               test: /[\\/]packages[\\/]render[\\/]src[\\/]index\.ts$/,
               priority: 25,
             },
+            // The session uses the same combat rules and lines. Keep them out of
+            // the screen entry so a retried import cannot reach its rejected URL.
+            {
+              name: 'combat',
+              test: /[\\/]games[\\/]fury[\\/]src[\\/](?:game|content[\\/]quips)\.ts$/,
+              priority: 21,
+            },
             {
               name: 'arena',
-              test: /[\\/]games[\\/]fury[\\/]src[\\/]game\.ts$/,
+              test: /[\\/]games[\\/]fury[\\/]src[\\/]ui[\\/]start[\\/]fight\.tsx$/,
               priority: 20,
             },
           ],

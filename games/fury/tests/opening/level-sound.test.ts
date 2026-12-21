@@ -42,7 +42,7 @@ void test('a muted level has both loops and every playable special before entry 
   const state = createFury(FARM);
   const ids = levelSounds(state);
   const decode = t.mock.method(context, 'decodeAudioData');
-  await audio.prepareLevel(state);
+  await audio.prepareLevel(ids);
   assert.deepEqual(held(...ids), ids);
   const moves = Object.values(SPECIAL_RECORDING).filter(
     (id) => id !== SPECIAL_RECORDING.orbital,
@@ -68,7 +68,7 @@ void test('a muted level has both loops and every playable special before entry 
   assert.equal(context.started[0]?.buffer, engine.sounds.buffer('farm'));
   assert.equal(context.started[1]?.buffer, engine.sounds.buffer('hay-bubble'));
   assert.equal(context.started[2]?.buffer, engine.sounds.buffer('boss-act1'));
-  await audio.prepareLevel(createFury(FARM));
+  await audio.prepareLevel(levelSounds(createFury(FARM)));
   assert.equal(requests.length, ids.length);
   assert.equal(decode.mock.callCount(), ids.length - 1);
 });
@@ -101,7 +101,7 @@ void test('the level 19 shop reserves all five laser recordings and level 20 adm
     await prepareTrip(art, audio, state);
     assert.deepEqual(held(...LASER), LASER);
     const count = requests.length;
-    await audio.prepareLevel(next);
+    await audio.prepareLevel(levelSounds(next));
     assert.equal(requests.length, count);
     for (const id of LASER)
       assert.equal(
@@ -122,9 +122,9 @@ void test('a title download in progress transfers to both simultaneous starts wi
   const file = audio.files.loadFile(path, 'audio', { owner, signal });
   const state = createFury(FARM);
   const decode = t.mock.method(context, 'decodeAudioData');
-  const first = audio.prepareLevel(state);
+  const first = audio.prepareLevel(levelSounds(state));
   audio.files.release(owner);
-  await Promise.all([first, audio.prepareLevel(state)]);
+  await Promise.all([first, audio.prepareLevel(levelSounds(state))]);
   assert.equal((await file).outcome, 'aborted');
   assert.equal(requests.filter((url) => url === path).length, 1);
   assert.equal(decode.mock.callCount(), levelSounds(state).length);
@@ -142,7 +142,7 @@ void test('a perk reservation leaves active audio intact and a changed venue reu
     seed: 11,
     resume: { ...first.checkpoint, stop: 4 },
   });
-  await audio.prepareLevel(first);
+  await audio.prepareLevel(levelSounds(first));
   audio.music.cue('boss-act1', 1, 0);
   const playing = context.started[0];
   const loop = engine.sounds.buffer('boss-act1');
@@ -157,7 +157,7 @@ void test('a perk reservation leaves active audio intact and a changed venue reu
   audio.music.cue(null, 1, 0);
   const fading = playing?.stopAt;
   assert.ok(fading && fading > context.currentTime);
-  await audio.prepareLevel(moon);
+  await audio.prepareLevel(levelSounds(moon));
   assert.equal(playing?.stopAt, fading);
   assert.equal(playing?.buffer, loop);
   assert.deepEqual(held('farm', 'boss-act1', 'moon', 'boss-act2', 'cat-slap'), [
@@ -166,7 +166,7 @@ void test('a perk reservation leaves active audio intact and a changed venue reu
   ]);
   const count = requests.length;
   assert.equal(new Set(requests).size, count);
-  await audio.prepareLevel(first);
+  await audio.prepareLevel(levelSounds(first));
   assert.deepEqual(held('farm', 'boss-act1', 'cat-slap', 'moon', 'boss-act2'), [
     'farm',
     'boss-act1',
@@ -190,7 +190,10 @@ void test('a failed boss transfer blocks the level through all loader attempts a
       return new Response(null, { status: 404 });
     return request(url);
   });
-  const refused = assert.rejects(audio.prepareLevel(state), /boss-act1.mp3/);
+  const refused = assert.rejects(
+    audio.prepareLevel(levelSounds(state)),
+    /boss-act1.mp3/,
+  );
   await setImmediate();
   for (const delay of LOAD_POLICY.backoffMs) {
     t.mock.timers.tick(delay);
@@ -200,30 +203,27 @@ void test('a failed boss transfer blocks the level through all loader attempts a
   assert.equal(attempts, LOAD_POLICY.retries + 1);
   assert.deepEqual(held('farm', 'boss-act1'), ['farm']);
   const count = requests.length;
-  await audio.prepareLevel(state);
+  await audio.prepareLevel(levelSounds(state));
   assert.deepEqual(requests.slice(count), [path]);
   assert.deepEqual(held('farm', 'boss-act1'), ['farm', 'boss-act1']);
   assert.equal(audio.failures.size, 0);
 });
 
 void test('a corrupt laser recording blocks muted level 20 and Retry replaces only that file', async (t) => {
-  const { audio, requests, held } = await soundHall(t);
+  const { audio, requests, held, corruptOnce } = await soundHall(t);
   const state = createFury({
     seed: FARM.seed,
     resume: { ...createFury(FARM).checkpoint, stop: 19 },
   });
   const path = '/audio/shellshock.mp3';
   audio.setMix({ music: false, effects: false });
-  const request = globalThis.fetch;
-  const fail = t.mock.method(globalThis, 'fetch', async (url: string) =>
-    url === path ? new Response(new Uint8Array(0)) : request(url),
-  );
-  await assert.rejects(audio.prepareLevel(state), /shellshock/);
+  corruptOnce.add(path);
+  await assert.rejects(audio.prepareLevel(levelSounds(state)), /shellshock/);
+  assert.equal(requests.filter((url) => url === path).length, 1);
   assert.equal(audio.files.encoded(path), null);
   assert.deepEqual(held('kick', 'shellshock'), ['kick']);
-  fail.mock.restore();
   const count = requests.length;
-  await audio.prepareLevel(state);
+  await audio.prepareLevel(levelSounds(state));
   assert.deepEqual(requests.slice(count), [path]);
   assert.deepEqual(held('kick', 'shellshock'), ['kick', 'shellshock']);
 });
@@ -245,7 +245,7 @@ void test('a browser without a Web Audio device admits the level silently withou
     'fetch',
     async () => new Response(null, { status: 503 }),
   );
-  await audio.prepareLevel(createFury(FARM));
+  await audio.prepareLevel(levelSounds(createFury(FARM)));
   assert.equal(engine.device.state, 'closed');
   assert.equal(fetch.mock.callCount(), 0);
   assert.equal(engine.sounds.bytes, 0);
@@ -330,7 +330,7 @@ for (const quit of ['on launch', 'after loading']) {
     const leave = audio.menu.open(life);
     await setImmediate();
     assert.equal(songs[0]?.aborted, false);
-    const ready = audio.prepareLevel(createFury(FARM));
+    const ready = audio.prepareLevel(levelSounds(createFury(FARM)));
     leave();
     assert.equal(songs[0]?.aborted, true);
     if (quit === 'after loading') {

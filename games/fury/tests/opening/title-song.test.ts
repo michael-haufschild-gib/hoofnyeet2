@@ -64,7 +64,7 @@ for (const refusal of ['wait', 'reject'] as const) {
       frames.frame();
     }
     unlock('click');
-    const ready = audio.prepareLevel(s);
+    const ready = audio.prepareLevel(levelSounds(s));
     audio.menu.press();
     leave();
     frames.frame();

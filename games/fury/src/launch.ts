@@ -9,7 +9,6 @@ import type { Platform } from '../../../packages/platform/src/index';
 import { FuryAudio } from './audio/audio';
 import { holdPlatform } from './debug';
 import { FURY_CATALOG } from './media';
-import { openingModules } from './modules';
 
 /** DEV and e2e builds: the host's debug handle and checks are on. */
 export const FURY_DEBUG =
@@ -67,28 +66,10 @@ export function playingHost(active: Host | 'unsupported' | Error | null) {
   return active;
 }
 
-let game: typeof import('./game') | undefined;
-
-/** The first selection can atomically claim a prepared title preview, including in-flight pictures. */
-export function preparedFight(host: PreparedHost) {
-  const live = playingHost(host.current.get());
-  return live && game ? { live, game } : null;
-}
-
 /** Combat and Practice both need the same live canvas, even while its page is changing. */
 export async function activateFury(host: PreparedHost) {
   const live = await host.activate();
   if (live === 'unsupported' || live.render.state === 'disposed')
     throw new Error('No active game renderer');
   return live;
-}
-
-/** Start the render and fight code together. A missed import leaves the selected level retryable. */
-export async function loadFight(host: PreparedHost) {
-  const [live, battle] = await openingModules(
-    activateFury(host),
-    import('./game'),
-  );
-  game = battle;
-  return { live, game: battle };
 }

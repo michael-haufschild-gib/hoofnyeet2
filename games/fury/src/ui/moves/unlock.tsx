@@ -11,7 +11,6 @@ import { awardAfter } from '../../sim/types/lessons';
 import { MenuButton } from '../paper/button';
 import { NewMove } from './new-move';
 import { ShoeSeal } from './seal';
-import './unlock.css';
 
 interface StampProps {
   page: number;

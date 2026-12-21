@@ -12,7 +12,6 @@ import { CountStrip } from './pads';
 import { PowerReel } from './power-reel';
 import { moveTargets } from './rehearsal';
 import { ShoeSeal } from './seal';
-import './new-move.css';
 
 interface LessonProps {
   host: PreparedHost;

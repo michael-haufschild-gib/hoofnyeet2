@@ -31,13 +31,7 @@ import { usePromotionSheet } from './paper/pictures';
 import { PrizePicture } from './fury-demo';
 import { FuryNews } from './fury-feats';
 import { Buffet, buffetAt } from './matinee/buffet';
-import './matinee/buffet.css';
 import { CurtainPony } from './cameos/portrait';
-import './cameos/curtain.css';
-import './paper/wallet.css';
-import './paper/prizes.css';
-import './paper/tickets.css';
-import './paper/splits.css';
 
 interface PerksProps extends PrizeActions {
   award?: ReactNode;

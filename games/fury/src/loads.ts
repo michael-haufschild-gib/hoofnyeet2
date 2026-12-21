@@ -1,7 +1,7 @@
 import type { PhysicsLoader } from '../../../packages/physics/src/index';
 import type { FuryKeyboard } from './keyboard';
 import type { FuryAudio } from './audio/audio';
-import { ORBITAL_RECORDINGS } from './audio/stream';
+import { levelSounds, ORBITAL_RECORDINGS } from './audio/stream';
 import { orbitalBooked } from './content/specials';
 import { bookPractice } from './modules';
 import { realmAt } from './sim/content/realms';
@@ -64,7 +64,7 @@ export async function prepareFight(
   const props = reserve
     ? [...reserve].filter((path) => paths.delete(path))
     : [];
-  const sound = audio.prepareLevel(s);
+  const sound = audio.prepareLevel(levelSounds(s));
   const pages = arenaPages(s);
   const shared = Promise.all([
     art.prepareCommon(s),

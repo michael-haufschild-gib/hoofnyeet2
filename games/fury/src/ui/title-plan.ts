@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { PreparedHost } from '../../../../packages/host/src/index';
 import type { FuryAudio } from '../audio/audio';
-import { FuryPreview } from '../preview';
-import { loadFight } from '../launch';
+import type { FuryPreview } from '../preview';
+import { activateFury, playingHost } from '../launch';
+import { openingModules } from '../modules';
 import type { FurySave } from '../save/save';
 import type { FuryOptions } from '../sim/fresh';
 import { optionsFor, planRun, type FuryPlan, type FuryMode } from './selection';
@@ -10,6 +11,24 @@ import { readBoot } from './fury-arena';
 
 /** How this page plays its runs: a DEV or e2e boot request, or as a player would. */
 export const FURY_BOOT = readBoot();
+
+let game: typeof import('./start/fight') | undefined;
+
+/** The first selection can atomically claim a prepared title preview, including in-flight pictures. */
+export function preparedFight(host: PreparedHost) {
+  const live = playingHost(host.current.get());
+  return live && game ? { live, game } : null;
+}
+
+/** Start the render and fight code together. A missed import leaves the selected level retryable. */
+export async function loadFight(host: PreparedHost) {
+  const [live, battle] = await openingModules(
+    activateFury(host),
+    import('./start/fight'),
+  );
+  game = battle;
+  return { live, game: battle };
+}
 
 interface Selected {
   mode: FuryMode;
@@ -21,7 +40,7 @@ interface Selected {
 async function warmTitle(
   host: PreparedHost,
   audio: FuryAudio,
-): Promise<'ready' | 'missed'> {
+): Promise<FuryPreview | 'missed'> {
   const art = document.querySelectorAll<HTMLImageElement>('.fury-title img');
   const [fight] = await Promise.allSettled([
     loadFight(host),
@@ -29,7 +48,8 @@ async function warmTitle(
     document.fonts.ready,
     ...Array.from(art, (image) => image.decode()),
   ]);
-  return fight.status === 'fulfilled' ? 'ready' : 'missed';
+  if (fight.status === 'rejected') return 'missed';
+  return new fight.value.game.FuryPreview(audio, host.platform.deviceClass);
 }
 
 function canWarm(host: PreparedHost, prefersReducedData: () => boolean) {
@@ -45,11 +65,15 @@ function watchTitle(
   prefersReducedData: () => boolean,
   update: (next: FuryPreview | null) => void,
 ) {
-  const { frames, lifecycle, deviceClass } = host.platform;
-  const opening = new FuryPreview(audio, deviceClass);
-  let stage: 'painting' | 'idle' | 'loading' | 'ready' | 'missed' | 'closed' =
-    'painting';
-  function warmed(next: 'ready' | 'missed') {
+  const { frames, lifecycle } = host.platform;
+  let stage:
+    | 'painting'
+    | 'idle'
+    | 'loading'
+    | FuryPreview
+    | 'missed'
+    | 'closed' = 'painting';
+  function warmed(next: FuryPreview | 'missed') {
     if (stage === 'closed') return;
     // Only an explicit launch retries a failed import. Hiding and showing the tab cannot retry it.
     stage = next;
@@ -57,7 +81,7 @@ function watchTitle(
   }
   function sync() {
     const allowed = canWarm(host, prefersReducedData);
-    if (stage === 'ready') update(allowed ? opening : null);
+    if (typeof stage === 'object') update(allowed ? stage : null);
     if (stage !== 'idle' || !allowed) return;
     stage = 'loading';
     void warmTitle(host, audio).then(warmed);

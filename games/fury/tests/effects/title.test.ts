@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attachAt } from '../../src/ui/matinee/pose';
+import { attachAt, reflectCel } from '../../src/ui/matinee/pose';
 import { REEL, titleTake } from '../../src/ui/matinee/take';
 
 void test('the hungry lamb clamps down immediately and the first kick sends its fleece onto Buttercup within two seconds', () => {
@@ -103,4 +103,49 @@ void test('the next two contestants lose a moustache to Buttercup and take their
   assert.equal(king.gold, true);
   assert.ok(Math.abs(king.teeth.x - king.lamb.head.x) < 20);
   assert.ok(king.teeth.y < king.lamb.head.y - 40);
+});
+
+function handlebar(ticket: number, frame: number) {
+  const { moustache } = exposure(ticket, frame);
+  if (!moustache)
+    assert.fail(`Missing curl on ticket ${ticket}, frame ${frame}`);
+  return moustache.curl;
+}
+
+void test('the sneeze rolls the moustache down from the lip clear of Keep kicking on short phones', () => {
+  const lip = reflectCel(attachAt(exposure(2, 137).pony.head, 80, 55));
+  const ready = handlebar(2, 137);
+  assert.ok(Math.hypot(ready.x - lip.x, ready.y - lip.y) < 1e-6);
+  for (const frame of [139, 140, 141, 142, 143]) {
+    const curl = handlebar(2, frame);
+    const before = handlebar(2, frame - 1);
+    assert.ok(curl.y > before.y && curl.x > before.x);
+    // Project the spread curls or their radius, whichever bound is tighter at this angle.
+    const span =
+      85 * Math.abs(Math.cos(curl.angle)) + 44 * Math.abs(Math.sin(curl.angle));
+    const left = curl.x - Math.min(span, 85);
+    assert.ok(205 + (363 * left) / 960 > 240, `568×320 at ${frame}`);
+    assert.ok(213.5 + (396.5 * left) / 960 > 256, `610×465 at ${frame}`);
+  }
+});
+
+void test('the stolen curls catch on the planted forehoof and rebound past the stage before the next ticket', () => {
+  for (const ticket of [2, 5, 98]) {
+    for (const frame of [144, 145, 146, 147]) {
+      assert.equal(exposure(ticket, frame).pony.lift, 0);
+      const curl = handlebar(ticket, frame);
+      assert.equal(curl.x, 230);
+      assert.equal(curl.y, 496);
+    }
+    assert.equal(exposure(ticket, 146).moustache?.coil, 1);
+    assert.equal(exposure(ticket, 150).moustache?.coil, 0);
+    const hop = handlebar(ticket, 149);
+    const fall = handlebar(ticket, 153);
+    assert.ok(hop.x > 300 && hop.y < 475);
+    assert.ok(fall.x > hop.x && fall.y > 540);
+    // Overflowing SVG exposes the sides or bottom of the drawing in letterboxed layouts.
+    const last = handlebar(ticket, 157);
+    assert.ok(last.x - 85 > 960 && last.y - 85 > 640);
+    assert.equal(exposure(ticket, 158).moustache, null);
+  }
 });

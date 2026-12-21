@@ -84,18 +84,14 @@ const CURL = (
 function Handlebar({ cel }: { cel: CartoonCel }) {
   const { moustache, t } = cel;
   if (!moustache) return null;
-  const { curl, transfer } = moustache;
-  const flutter = 6 * Math.sin(t * 21) + 31 * cel.pony.sniff;
+  const { curl, transfer, coil } = moustache;
+  const flutter = 6 * Math.sin(t * 21) + 31 * cel.pony.sniff + 29 * coil;
   const blast = holdPose(t, 5.74, 5.86, 5.93, 6.09);
   return (
     <g>
-      <g transform={`${placeCel(curl)} scale(${0.86 + 0.68 * transfer})`}>
-        <g transform={`rotate(${flutter})`}>{CURL}</g>
-        <g transform={`scale(-1 1) rotate(${flutter})`}>{CURL}</g>
-      </g>
       {blast > 0 && (
         <g
-          transform={`translate(141 313) scale(${blast})`}
+          transform={`translate(141 313) rotate(-82) scale(${blast})`}
           fill="url(#cel-eye)"
           strokeWidth="4"
         >
@@ -104,6 +100,10 @@ function Handlebar({ cel }: { cel: CartoonCel }) {
           <circle cx="-88" cy="96" r="9" />
         </g>
       )}
+      <g transform={`${placeCel(curl)} scale(${0.86 + 0.68 * transfer})`}>
+        <g transform={`rotate(${flutter})`}>{CURL}</g>
+        <g transform={`scale(-1 1) rotate(${flutter})`}>{CURL}</g>
+      </g>
     </g>
   );
 }

@@ -262,19 +262,25 @@ function bounceGold(t: number, lamb: ReturnType<typeof lambTake>) {
   return tossCel(RICOCHET, brow, ease.linear((t - 4.6) / 0.63), 131);
 }
 
-function whiskers(
-  t: number,
-  pony: ReturnType<typeof ponyTake>,
-  teeth: CelJoint,
-) {
+const SNEEZE = 5.73;
+const CATCH = 5.96;
+const REBOUND = 6.125;
+const lip = (head: CelJoint) => reflectCel(attachAt(head, 80, 55));
+const RELEASED = lip(ponyTake(SNEEZE, 0).head);
+const SHOE = { x: 230, y: 496, angle: 2 * Math.PI };
+const PIT = { x: 1160, y: 1710, angle: SHOE.angle };
+
+function whiskers(t: number, head: CelJoint, teeth: CelJoint) {
   const transfer = ease.linear((t - 4.6) / 0.34);
-  const sneeze = ease.linear((t - 5.73) / 0.45);
-  const lip = reflectCel(attachAt(pony.head, 80, 55));
-  const curl = tossCel(attachAt(teeth, 0, -12), lip, transfer, -14);
-  curl.x -= sneeze * 357;
-  curl.y += sneeze * 289;
-  curl.angle -= sneeze * 7;
-  return { curl, transfer };
+  // Once sneezed off, the curls catch on the planted shoe, then spring into the orchestra pit.
+  const turn = (t - SNEEZE) / (CATCH - SNEEZE);
+  const coil = holdPose(t, CATCH, 6.05, REBOUND, 6.21);
+  let curl: CelJoint;
+  if (t <= SNEEZE)
+    curl = tossCel(attachAt(teeth, 0, -12), lip(head), transfer, -14);
+  else if (t <= REBOUND) curl = tossCel(RELEASED, SHOE, ease.linear(turn), 12);
+  else curl = tossCel(SHOE, PIT, (t - REBOUND) / (CHANGE - REBOUND), 420);
+  return { curl, transfer, coil };
 }
 
 function followWool(
@@ -342,7 +348,7 @@ export function titleTake(time: number) {
     ticket % 3 === 0 ? 'king' : ticket % 3 === 2 ? 'barber' : 'hungry';
   const sniff =
     guest === 'barber'
-      ? holdPose(t, 4.95, 5.1, 5.43, 5.73) * (0.75 + 0.25 * Math.sin(t * 37))
+      ? holdPose(t, 4.95, 5.1, 5.43, SNEEZE) * (0.75 + 0.25 * Math.sin(t * 37))
       : 0;
   const pony = ponyTake(t, tug, sniff);
   const lamb = lambTake(t, tug);
@@ -351,7 +357,7 @@ export function titleTake(time: number) {
   const gold = guest === 'king';
   const teeth = gold && coat.torn && t > 4.6 ? bounceGold(t, lamb) : coat.teeth;
   const moustache =
-    guest === 'barber' ? whiskers(t >= CHANGE ? 0 : t, pony, teeth) : null;
+    guest === 'barber' ? whiskers(t >= CHANGE ? 0 : t, pony.head, teeth) : null;
   return {
     t,
     ticket,

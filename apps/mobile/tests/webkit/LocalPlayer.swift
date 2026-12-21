@@ -19,9 +19,17 @@ private final class Keyboard: FuryProfileStore.Settings {
   func write(_ data: Data) throws { stored = data }
 }
 
+// The test panel stays offscreen. Give WebKit a visible surface so its own
+// animation frames run while the bridge exercises native background and return.
+private final class TestPanel: NSPanel {
+  override var occlusionState: NSWindow.OcclusionState { .visible }
+}
+
 @MainActor
 final class Local: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavigationDelegate {
   let store: FuryProfileStore
+  let progressFile: URL
+  var saved: Data?
   var seen = Set<String>()
   var writes: [String] = []
   var subscribed = [String: [String: Any]]()
@@ -33,6 +41,7 @@ final class Local: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
   var panel: NSPanel!
   init(_ game: URL, _ progress: URL) {
     store = FuryProfileStore(progress, Keyboard())
+    progressFile = progress.appendingPathComponent("progress.kv")
     super.init()
     handler.setAssetPath(game.path)
     handler.setServerUrl(URL(string: addr))
@@ -53,7 +62,7 @@ final class Local: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
     let frame = NSRect(x: 0, y: 0, width: 390, height: 844)
     view = WKWebView(frame: frame, configuration: c)
     view.navigationDelegate = self
-    panel = NSPanel(
+    panel = TestPanel(
       contentRect: frame, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered,
       defer: false)
     panel.setFrameOrigin(NSPoint(x: -4096, y: -4096))
@@ -129,6 +138,17 @@ final class Local: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
         reply(event, ["isActive": true], true)
         view.evaluateJavaScript("window.dispatchEvent(new Event('appActive'))") { _, error in
           if let error { self.finish(String(describing: error), 1) }
+        }
+      }
+      if note == "watch" || note == "continue" {
+        guard let bytes = try? Data(contentsOf: progressFile) else {
+          finish("missing career", 1)
+          return
+        }
+        if note == "watch" {
+          saved = bytes
+        } else if saved != bytes {
+          finish("spectator changed career", 1)
         }
       }
       if note.hasPrefix("error") { finish(note, 1) }

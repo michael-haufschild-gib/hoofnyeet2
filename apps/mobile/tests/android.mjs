@@ -41,6 +41,7 @@ async function check(browser, exercise, options = {}) {
   });
   const issues = [],
     seen = new Set();
+  const pending = new Map();
   try {
     await context.route('**/*', async (route) => {
       const loc = new URL(route.request().url());
@@ -53,6 +54,7 @@ async function check(browser, exercise, options = {}) {
         return route.abort();
       }
       seen.add(path);
+      if (pending.has(path)) await pending.get(path);
       await route.fulfill({
         body: read(join(root, path)),
         contentType: file.type,
@@ -70,7 +72,7 @@ async function check(browser, exercise, options = {}) {
       await page.evaluate(() => window.Capacitor.getPlatform()),
       'android',
     );
-    await exercise(page);
+    await exercise(page, pending);
     const result = await page.evaluate(() => ({
       debug: !!window.__fury || !!window.__kiln,
       errors: window.phone.errors,
@@ -145,8 +147,70 @@ async function recover(page) {
   const current = await page.evaluate(() => window.phone.records[0].text);
   assert.equal(current && JSON.parse(current).data.run, null);
 }
-async function restore(page) {
-  await tap(page, /Keep kicking/);
+async function backDuringLoad(page, pending) {
+  const sky = '/arcade/places/place-25.webp';
+  const gate = Promise.withResolvers();
+  pending.set(sky, gate.promise);
+  try {
+    await tap(page, 'I wanna watch');
+    await page.getByRole('spinbutton').fill('25');
+    await Promise.all([
+      page.waitForRequest((request) => new URL(request.url()).pathname === sky),
+      tap(page, 'Watch level 25'),
+    ]);
+    await page.getByRole('progressbar', { name: /^Level 25 / }).waitFor();
+    await back(page);
+    await button(page, /Keep kicking.*level 3/).waitFor();
+  } finally {
+    pending.delete(sky);
+    gate.resolve();
+  }
+}
+async function kick(page) {
+  await page.evaluate(() => {
+    window.phone.kick = null;
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        window.phone.kick = event.defaultPrevented;
+      },
+      { once: true },
+    );
+  });
+  await page.keyboard.press('d');
+  return page.evaluate(() => window.phone.kick);
+}
+async function restore(page, pending) {
+  const keep = button(page, /Keep kicking.*level 3/);
+  const record = () => page.evaluate(() => window.phone.records[0]);
+  await keep.waitFor();
+  await page.waitForFunction(() => window.phone.records[0].revision > 0);
+  const career = await record();
+  await backDuringLoad(page, pending);
+  assert.deepEqual(await record(), career);
+
+  await tap(page, 'I wanna watch');
+  await tap(page, 'Watch level 1');
+  await button(page, 'Stop').waitFor();
+  await page.locator('.fury-loading').waitFor({ state: 'detached' });
+  await activity(page, false);
+  const resume = button(page, 'Keep watching');
+  await resume.waitFor();
+  await activity(page, true);
+  await resume.tap();
+  await resume.waitFor({ state: 'detached' });
+  assert.equal(await kick(page), false);
+  await tap(page, 'Stop');
+  await keep.waitFor();
+  assert.deepEqual(await record(), career);
+  assert.equal(await page.evaluate(() => window.phone.minimized), 0);
+
+  await keep.tap();
+  await playing(page);
+  assert.equal(await kick(page), true);
+  await page.keyboard.press('Escape');
+  await paused(page);
+  await tap(page, 'Back to the violence');
   await playing(page);
   await back(page);
   await paused(page);

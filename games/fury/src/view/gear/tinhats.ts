@@ -42,8 +42,9 @@ export function seatRound(spot: HatSpot, actor: ActorId, load: number) {
   const high = actor === 'marbleEgg' || actor === 'dawnEgg';
   const teeth = actor === 'grannyTeeth';
   const lead = (high ? 0 : teeth ? -0.16 : 0.12) * spot.tall * spot.side;
-  const up =
-    (high ? 0.25 : teeth ? 0.15 : 0.18) * spot.tall + hatSize(spot, load) * 0.3;
+  const crown =
+    actor === 'veiledEgg' ? 0.29 : high ? 0.25 : teeth ? 0.15 : 0.18;
+  const up = crown * spot.tall + hatSize(spot, load) * 0.3;
   const c = Math.cos(spot.lean),
     s = Math.sin(spot.lean);
   spot.x += s * up - c * lead;

@@ -73,6 +73,8 @@ export class HeadlinerPerformance {
   readonly muzzle = { x: 0, y: 0 };
   /** Visibility of the next round as it emerges from the hand. */
   loaded = 0;
+  /** Only the Blue Bastard carries his second round through the first recoil. */
+  readonly coffin?: { rise: number; shove: number; helmet: number };
   /** Progress along the first arc. Later perch swaps never replay a debut. */
   entrance = 1;
 
@@ -90,6 +92,7 @@ export class HeadlinerPerformance {
     this.front = front;
     this.period = period;
     this.pose = createPose(rig);
+    if (actor === 'blueSun') this.coffin = { rise: 0, shove: 0, helmet: 0 };
     if (actor === 'brenda') this.claim = new FarmClaim(rig);
     this.wear.additive = true;
     this.pitch.additive = true;
@@ -147,8 +150,18 @@ export class HeadlinerPerformance {
     return Math.min(0.15, span * 0.2);
   }
 
+  private lift(e: Enemy, wind: number) {
+    if (!e.ammo) return 0;
+    return e.count === 0
+      ? slide((this.entrance - BARREL_LIFT) / 0.17)
+      : slide(wind * 3);
+  }
+
   private loading(e: Enemy, time: number, beat: number) {
-    const age = time - this.fired;
+    // A late draw may first see the recoil several ticks into the second beat.
+    const second = !!this.coffin && e.ammo === 1 && e.count > 0;
+    const fired = second ? e.next - beat : this.fired;
+    const age = time - fired;
     const eta = e.next - time;
     // Reserve the first part of a double throw for the first ball's
     // follow-through. Bring that arm home before winding it up again.
@@ -156,21 +169,43 @@ export class HeadlinerPerformance {
     const span =
       e.count === 0
         ? 0.74
-        : Math.max(0.01, Math.min(beat, e.next - this.fired - settle));
+        : Math.max(0.01, Math.min(beat, e.next - fired - settle));
     const wind = unit(1 - eta / span);
-    this.loaded =
-      e.ammo === 0
-        ? 0
-        : e.count === 0
-          ? slide((this.entrance - BARREL_LIFT) / 0.17)
-          : slide(wind * 3);
+    this.loaded = this.lift(e, wind);
     const recovery = age >= 0 && age < settle;
     this.pitch.alpha = recovery ? 1 : this.loaded;
     this.pitch.time = recovery
       ? RELEASE + ((1 - RELEASE) * age) / settle
       : RELEASE * wind;
+    if (this.coffin) this.reload(e, eta / beat, second);
     if (!this.loaded && e.count !== 0) return 0;
     return slide((eta - 0.02) / this.handoffTime(span, beat));
+  }
+
+  // The brother on the handle elbows the first egg down the pan. An opening
+  // blast which cracks the last plate cancels both the shove and the extra egg.
+  private reload(e: Enemy, left: number, second: boolean) {
+    const pan = this.coffin;
+    if (!pan) return;
+    const both = e.ammo === 2 && (e.intercepted?.damage ?? 0) < e.hp;
+    pan.rise = both ? slide((this.loaded - 0.15) / 0.85) : 0;
+    pan.shove = slide((0.79 - left) / 0.31) - slide((0.43 - left) / 0.28);
+    pan.helmet = this.loaded;
+    if (second) this.loaded = 1;
+  }
+
+  private carry(e: Enemy, left: number) {
+    const paired = e.ammo === 2 && this.rig.sockets.has('feed2');
+    this.socket(paired ? 'feed2' : 'feed', this.grip);
+    if (!this.coffin) return;
+    // Ride the handle through the wrist snap, then slide to the mouth.
+    const hold = slide((left - 0.23) / 0.52);
+    const dx = paired
+      ? (24 + 14 * slide((0.56 - left) / 0.25)) * this.coffin.rise
+      : -85 * hold;
+    const dy = paired ? 0 : 6 * hold;
+    this.grip.x += dx * (this.pin[0] ?? 0) + dy * (this.pin[2] ?? 0);
+    this.grip.y += dx * (this.pin[1] ?? 0) + dy * (this.pin[3] ?? 0);
   }
 
   private charging(e: Enemy, time: number) {
@@ -251,10 +286,7 @@ export class HeadlinerPerformance {
     this.flinch(s, e, time);
     this.react(e.hp, s.time);
     this.solve(time);
-    if (carry > 0) {
-      const paired = e.ammo === 2 && this.rig.sockets.has('feed2');
-      this.socket(paired ? 'feed2' : 'feed', this.grip);
-    }
+    if (carry > 0) this.carry(e, (e.next - time) / s.grid.beat);
     // Let the hand carry it in. Release into the real world-space trajectory
     // before the final tick, including a boss whose shoulder is still recoiling.
     const tx = -this.placement.side * this.inset;

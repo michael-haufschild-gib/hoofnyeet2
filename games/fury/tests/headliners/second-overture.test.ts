@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import { wound } from '../../src/sim/combat/blast';
 import { bossAmmo } from '../../src/sim/content/realms';
 import { STEP } from '../../src/sim/tuning';
-import { stepOnce } from '../support/fury-bot';
-import { findPerformer, rehearseOpening, packedVictims } from './rehearsal';
+import { bossBout } from '../combat/late-cast';
+import { playFury, stepOnce } from '../support/fury-bot';
+import {
+  findPerformer,
+  rehearseOpening,
+  packedVictims,
+  sparringRing,
+} from './rehearsal';
 
 const CAST = [
   ['organCart', 3, 'grin', 'flexPig', 'curl', 'bicep'],
@@ -156,4 +163,180 @@ void test('the Soul Toaster keeps the severed chef on its moving lever long afte
     assert.equal(head.x, -59);
     assert.ok(Math.abs(head.toGlobal({ x: 0, y: 0 }).y - prior.y) > 1);
   }
+});
+
+function blueVolley(t: TestContext, stop: number, span: number) {
+  const { s, host } = bossBout(stop);
+  const { cast, lane } = sparringRing(t, span);
+  cast.update(s, s.time, 0, span);
+  const body = findPerformer(lane, 'blueSun');
+  const hand = findPerformer(body, 'loaded');
+  const draw = (tick: number) => {
+    const before = s.step;
+    const events = playFury(s, () => s.step === tick, 6);
+    assert.equal(s.step, tick);
+    for (const ev of events) {
+      if (ev.type !== 'shot' || ev.owner !== host.uid) continue;
+      cast.fire(s, host.uid, ev.uid);
+      cast.enter(s, ev.uid, span);
+    }
+    cast.update(s, s.time, STEP * (tick - before), span);
+  };
+  return { s, host, body, lane, hand, draw };
+}
+
+void test('the first blue egg flies from the coffin without a blank frame before the second throw on either wing', (t) => {
+  for (const [stop, span] of [
+    [95, 290],
+    [119, 417],
+  ] as const) {
+    const { s, host, body, lane, hand, draw } = blueVolley(t, stop, span);
+    draw(171);
+    const first = hand.getGlobalPosition();
+    const height = hand.height * body.scale.y;
+    draw(172);
+    const pop = findPerformer(lane, 'veiledEgg');
+    assert.ok(Math.hypot(pop.x - first.x, pop.y - first.y) < 0.001);
+    assert.equal(host.ammo, 1);
+    assert.equal(hand.visible, true);
+    const wrist = findPerformer(body, 'coffin');
+    const start = hand.getGlobalPosition();
+    const edge = wrist.getGlobalPosition();
+    assert.ok(Math.hypot(start.x - edge.x, start.y - edge.y) < 34);
+    let prior = start;
+    for (let tick = 173; tick < 207; tick++) {
+      draw(tick);
+      assert.equal(hand.visible, true);
+      const next = hand.getGlobalPosition();
+      assert.ok(Math.abs(hand.height * body.scale.y - height) < 0.001);
+      assert.ok(Math.hypot(next.x - prior.x, next.y - prior.y) < height / 4);
+      prior = next;
+    }
+    const helmet = findPerformer(lane, 'tin helmet');
+    const cap = helmet.getGlobalPosition();
+    // The pupils start 61 pixels above centre in the 288-pixel cell.
+    // Even the low strap below the 62% anchor should clear them.
+    assert.ok(cap.y + helmet.height * 0.38 < prior.y - height * 0.22);
+    assert.ok(cap.y > prior.y - height * 0.5);
+    draw(207);
+    const second = lane.getChildrenByLabel('veiledEgg').find((e) => e !== pop);
+    if (!second) assert.fail('No live ricochet');
+    assert.ok(Math.hypot(second.x - prior.x, second.y - prior.y) < 0.001);
+    assert.equal(hand.visible, false);
+    assert.equal(host.ammo, 0);
+    assert.deepEqual(
+      s.enemies.filter((e) => e.owner === host.uid).map((e) => e.born),
+      [172 * STEP, 207 * STEP],
+    );
+    assert.equal(lane.getChildrenByLabel('tin helmet').length, 1);
+    assert.equal(findPerformer(lane, 'tin helmet'), helmet);
+    assert.ok(Math.hypot(helmet.x - cap.x, helmet.y - cap.y) < 0.001);
+    draw(228);
+    const turn = second.rotation;
+    assert.ok(Math.abs(turn) > Math.PI / 2);
+    assert.equal(helmet.rotation, turn);
+    const up =
+      (second.y - helmet.y) * Math.cos(turn) -
+      (second.x - helmet.x) * Math.sin(turn);
+    assert.ok(Math.abs(up - (prior.y - cap.y)) < 0.001);
+  }
+});
+
+void test('two eggs jostle on the Blue Bastard’s coffin after the funeral and the spare keeps its place on launch', (t) => {
+  for (const stop of [95, 119]) {
+    const { lane, body, hand, draw } = blueVolley(t, stop, 290);
+    const spare = findPerformer(body, 'brother');
+    assert.equal(spare.visible, false);
+    draw(143);
+    assert.equal(spare.visible, true);
+    assert.equal(findPerformer(body, 'panicEgg').parent?.visible, false);
+    const rest = spare.y;
+    const eye = () =>
+      spare.toGlobal({
+        x: spare.width / Math.abs(spare.scale.x) / 4,
+        y: 0,
+      });
+    assert.ok(Math.abs(eye().y - spare.getGlobalPosition().y) < 0.001);
+    for (const tick of [153, 162, 171]) {
+      draw(tick);
+      assert.equal(spare.visible && hand.visible, true);
+      const a = hand.getGlobalPosition();
+      const b = spare.getGlobalPosition();
+      assert.ok(Math.abs(a.x - b.x) > 43);
+      if (tick === 153) {
+        assert.ok(Math.abs(eye().y - b.y) > 7);
+        assert.ok(spare.y - rest > 18);
+      }
+    }
+    const start = spare.getGlobalPosition();
+    const before = eye();
+    assert.ok(Math.abs(before.y - start.y) < 0.001);
+    draw(172);
+    const next = hand.getGlobalPosition();
+    assert.equal(spare.visible, false);
+    assert.ok(Math.hypot(next.x - start.x, next.y - start.y) < 4);
+    const gaze = hand.toGlobal({ x: hand.width / hand.scale.x / 4, y: 0 });
+    assert.ok(Math.hypot(gaze.x - before.x, gaze.y - before.y) < 5);
+    draw(187);
+    assert.equal(lane.getChildrenByLabel('tin helmet').length, 0);
+    for (const tick of [188, 190, 195, 203, 206]) {
+      draw(tick);
+      const cap = findPerformer(lane, 'tin helmet');
+      const held = hand.getGlobalPosition();
+      assert.ok(held.y - cap.y > 0.32 * hand.height * body.scale.y);
+    }
+  }
+});
+
+void test('a damaged opening cancels the second egg while an intact coffin retires both rounds on the cut', (t) => {
+  const mount = rehearseOpening(t);
+  for (const broken of [true, false]) {
+    const { s, e, body, play, player } = mount(95, 11, 290);
+    if (broken) wound(s, e, e.hp, 'blast', 'good');
+    play(0.95);
+    const spare = findPerformer(body, 'brother');
+    assert.equal(spare.visible, !broken);
+    assert.equal(findPerformer(body, 'loaded').visible, true);
+    player.finish(s.time);
+    assert.equal(spare.visible, false);
+    assert.equal(findPerformer(body, 'loaded').visible, false);
+    if (broken) {
+      playFury(s, () => e.count > 0, 2);
+      assert.equal(e.ammo, 0);
+      assert.equal(
+        s.enemies.filter((other) => other.owner === e.uid).length,
+        1,
+      );
+    }
+  }
+});
+
+void test('a slow draw on the return perch finds the same unarmoured blue egg in the same grip as a tick-by-tick reload', (t) => {
+  const fast = blueVolley(t, 95, 417);
+  const slow = blueVolley(t, 95, 417);
+  const start = fast.host.side;
+  for (const row of [fast, slow]) {
+    row.draw(172);
+    row.draw(207);
+    row.draw(350);
+    row.draw(512);
+    assert.equal(row.host.side, -start);
+    assert.equal(findPerformer(row.body, 'panicEgg').parent?.visible, false);
+    assert.equal(findPerformer(row.body, 'brother').visible, true);
+  }
+  for (const tick of [522, 532, 542, 548]) {
+    slow.draw(tick);
+    while (fast.s.step < tick) fast.draw(fast.s.step + 1);
+    const a = slow.hand.getGlobalPosition(),
+      b = fast.hand.getGlobalPosition();
+    assert.equal(slow.hand.visible && fast.hand.visible, true);
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.001);
+    assert.equal(findPerformer(slow.body, 'brother').visible, false);
+    const helmets = slow.lane.getChildrenByLabel('tin helmet');
+    assert.equal(helmets.length, 1);
+    assert.equal(Math.sign(helmets[0]?.x ?? 0), start);
+  }
+  slow.draw(549);
+  assert.equal(slow.hand.visible, false);
+  assert.equal(slow.host.ammo, 0);
 });

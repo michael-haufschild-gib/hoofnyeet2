@@ -20,6 +20,7 @@ import type { FuryArt } from '../art';
 import { Wardrobe } from './wardrobe';
 import { Grinder } from '../openers/grinder';
 import { openingAct } from '../openers/playbill';
+import { matineeJoint, matineeProp } from '../openers/second/victim';
 import { SunDisc } from '../fx/sun';
 import { seatRound, type HatSpot } from '../gear/tinhats';
 import { TINNED } from '../players/motion';
@@ -136,6 +137,13 @@ export function armouredRound(s: FuryState, e: Enemy) {
   );
 }
 
+function reserveEgg(actor: BossActor, rig: Container, shot: Container) {
+  if (actor !== 'blueSun' || !(shot instanceof Sprite)) return;
+  const egg = matineeProp(matineeJoint(rig, 'coffin'), shot.texture, 'brother');
+  egg.visible = false;
+  return egg;
+}
+
 /**
  * One boss. Place view at (sample.x, -sample.y). All its pins and loose
  * pieces are relative to that point. A wound never delays a live lunge.
@@ -148,6 +156,7 @@ export class Headliner {
   readonly costume: Wardrobe;
   private readonly pictures: readonly Texture[];
   private readonly shot: Container;
+  private readonly brother?: Sprite;
   private readonly projectile: Player | null;
   readonly actor: BossActor;
   /** The neutral face plus room to bank, independent of live recoil and idle motion. */
@@ -202,6 +211,7 @@ export class Headliner {
     if (this.shot instanceof Sprite) this.shot.anchor.set(0.5);
     this.shot.visible = false;
     this.shot.label = 'loaded';
+    this.brother = reserveEgg(actor, this.puppet.view, this.shot);
     const height =
       shot instanceof Player ? 100 : (this.child?.view.texture ?? shot).height;
     this.scale = this.performance.shotHeight / height;
@@ -271,8 +281,9 @@ export class Headliner {
 
   /** Keep the helmet on the muzzle as the round emerges, including the second of a pair. */
   seatLoad(layer: Container, side: Side, cap: HatSpot) {
-    const { loaded, shotHeight } = this.performance;
-    if (!loaded) return 0;
+    const { loaded, shotHeight, coffin } = this.performance;
+    const rise = coffin?.helmet ?? loaded;
+    if (!rise || !loaded) return 0;
     layer.toLocal(this.muzzle, this.view, cap);
     cap.side = side;
     cap.tall = shotHeight * this.view.scale.y * loaded;
@@ -280,7 +291,9 @@ export class Headliner {
     cap.alpha = this.view.alpha;
     cap.lane = this.view.zIndex;
     seatRound(cap, bossAmmo(this.actor), loaded);
-    return loaded;
+    // The helmet rises at the original cue, already sitting on a full-sized egg.
+    cap.tall = shotHeight * this.view.scale.y * rise;
+    return rise;
   }
 
   /** The loaded shot’s centre. */
@@ -299,6 +312,7 @@ export class Headliner {
     this.climate?.fire(time);
     this.fuse.view.visible = false;
     this.shot.visible = false;
+    if (this.brother) this.brother.visible = false;
   }
 
   /** Direct hits and perfect returns knock different amounts out of the pose. */
@@ -337,7 +351,21 @@ export class Headliner {
     this.opening.update(this.entrance, time - e.born);
     this.performance.claim?.pin(this.puppet.view, time);
     this.fuse.update(s, e, this.performance, time);
-    const loaded = this.performance.loaded;
+    const { loaded, coffin } = this.performance;
+    const egg = this.brother;
+    if (egg && coffin) {
+      const { rise, shove } = coffin;
+      egg.visible = rise > 0;
+      if (egg.visible) {
+        egg.position.set(18 + 6 * shove, -24 * rise * (1 - shove));
+        // A mirrored wrist passes the same upright face into the live shot.
+        egg.scale.set(-e.side * this.scale * rise, this.scale * rise);
+        egg.rotation =
+          e.side * (egg.parent?.rotation ?? 0) +
+          0.64 * shove -
+          0.9 * (1 - rise);
+      }
+    }
     this.shot.visible = loaded > 0;
     if (!this.shot.visible) return;
     this.shot.tint = armouredRound(s, e) ? TINNED : 0xffffff;
@@ -356,6 +384,7 @@ export class Headliner {
     this.fuse.view.visible = false;
     if (!(this.opening instanceof Grinder)) this.opening.update(1, time);
     this.shot.visible = false;
+    if (this.brother) this.brother.visible = false;
     this.draw(time);
     this.performance.claim?.pin(this.puppet.view, time);
     this.grinder?.reverse(age);

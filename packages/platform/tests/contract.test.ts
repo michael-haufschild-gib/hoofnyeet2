@@ -15,6 +15,8 @@ void test('@kiln/platform is the page package that owns window and depends on co
       'InputChords',
       'openStore',
       'prefersReducedData',
+      'ProfileMirror',
+      'readProfile',
       'STORE_QUIET_MS',
       'webPlatform',
       'WheelStrokes',

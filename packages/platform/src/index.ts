@@ -22,6 +22,9 @@
  *   and practice, with cancellation on lost contact and last-source lifts.
  * - PadScreen, PadChange and ControllerMirrors: per-device sample stamps
  *   for screens, with matching keyboard echoes recognised in either order.
+ * - readProfile hydrates an installed player's synchronous ProfileMirror from
+ *   ProfileRecord rows. It reports durable acknowledgements separately through
+ *   status() and drain(), serializing ProfileChange writes to a ProfileWriter.
  * - openStore and SaveStore: a SaveSchema's save in memory over a KvPort,
  *   written coalesced (STORE_QUIET_MS) or committed immediately after a
  *   refresh. Pending writes flush when the page hides. Other tabs supply
@@ -38,3 +41,10 @@ export type { PlatformInput } from './input.ts';
 export type { PadChange, PadScreen } from './pad.ts';
 export { type Platform, webPlatform } from './platform.ts';
 export { openStore, type SaveStore, STORE_QUIET_MS } from './store.ts';
+export {
+  ProfileMirror,
+  readProfile,
+  type ProfileChange,
+  type ProfileRecord,
+  type ProfileWriter,
+} from './profile.ts';

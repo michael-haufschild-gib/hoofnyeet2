@@ -1,25 +1,18 @@
-import {
-  decodeSave,
-  type LifecycleEvent,
-  type LifecyclePort,
-  type SaveSchema,
-  type Visibility,
-} from '@kiln/core';
-import { type DesktopProfile, ProfileMirror } from './mirror.ts';
+import type { LifecycleEvent, LifecyclePort, Visibility } from '@kiln/core';
+import type {
+  ProfileWriter,
+  ProfileRecord,
+  ProfileMirror,
+} from '@kiln/platform';
 
-/** Classify old, malformed and newer saves with the same decoder used by openStore. */
-export function readProfile<T>(
-  bridge: DesktopProfile,
-  snapshot: Awaited<ReturnType<DesktopProfile['load']>>,
-  schema: SaveSchema<T>,
-) {
-  const opened = decodeSave(
-    schema,
-    (key) => snapshot.find((item) => item.key === key)?.text ?? null,
-  );
-  const protect = opened.from === 'fresh' && opened.why !== 'empty';
-  return new ProfileMirror(bridge, snapshot, protect);
-}
+/** Preload owns profile selection, file paths and shutdown. */
+export type DesktopProfile = ProfileWriter & {
+  load(): Promise<ProfileRecord[]>;
+  beforeExit(
+    finish: () => Promise<boolean>,
+    visibility: (next: Visibility) => void,
+  ): void;
+};
 
 /** Close uses the host's clean page exit, even after a minimize already flushed the run. */
 export function exitLifecycle(

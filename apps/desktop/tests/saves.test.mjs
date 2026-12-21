@@ -12,8 +12,8 @@ import {
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { localFiles } from '../main/files.mjs';
-import { readProfile } from '../src/bootstrap.ts';
-import { ProfileMirror } from '../src/mirror.ts';
+import { ProfileMirror, readProfile } from '@kiln/platform';
+import { diskAccess, diskSettings } from './access.mjs';
 
 const key = 'hoof-and-yeet:fury',
   boot = 'kiln:boot',
@@ -51,7 +51,7 @@ void test('Profile mirror tracks immediate writes and coalesces all queued repla
       return saved(job.revision);
     },
   };
-  const mirror = new ProfileMirror(queue, empty(), false);
+  const mirror = new ProfileMirror(queue, empty(), diskAccess(false));
   const statuses = [];
   mirror.observe(() => statuses.push(mirror.status()));
   assert.equal(mirror.set(key, text(1)), 'ok');
@@ -74,7 +74,7 @@ void test('An old acknowledgement cannot clear the latest revision or hide a del
   const mirror = new ProfileMirror(
     { commit: async () => answers.shift() },
     empty(),
-    false,
+    diskAccess(false),
   );
   mirror.set(key, text(18));
   assert.equal(await mirror.drain(), false);
@@ -98,10 +98,14 @@ void test('A process stopped before acknowledgement recovers the durable revisio
         }),
     },
     await store.load(),
-    false,
+    diskAccess(false),
   );
   mirror.set(key, text(88));
-  const resumed = new ProfileMirror(store, await localFiles(dir).load(), false);
+  const resumed = new ProfileMirror(
+    store,
+    await localFiles(dir).load(),
+    diskAccess(false),
+  );
   assert.equal(resumed.get(key), text(4));
   assert.equal(resumed.set(key, text(9)), 'ok');
   assert.equal(await resumed.drain(), true);
@@ -161,7 +165,7 @@ void test('Protected gameplay leaves boot writable and never submits blocked pro
       },
     },
     records,
-    true,
+    diskAccess(true),
   );
   assert.equal(mirror.set(key, text(1)), 'blocked');
   assert.equal(mirror.remove(key), 'blocked');
@@ -176,7 +180,11 @@ void test('A newer external campaign replacing an earlier revision blocks even a
   const root = await area(t);
   const store = localFiles(root);
   await store.commit(queued(1, 2));
-  const mirror = new ProfileMirror(store, await store.load(), false);
+  const mirror = new ProfileMirror(
+    store,
+    await store.load(),
+    diskAccess(false),
+  );
   const file = join(root, 'progress.kv');
   const newer = JSON.stringify({
     format: 1,
@@ -220,10 +228,11 @@ void test('A partial hydration cannot activate a writer, and a caller cannot rep
     fresh: () => 0,
     version: 1,
     migrate: {},
+    legacy: [{ key: legacy, toV1: JSON.parse }],
     parse: (data) => data.coins,
   };
   assert.throws(
-    () => readProfile(files, empty().slice(0, -1), schema),
+    () => readProfile(files, empty().slice(0, -1), schema, diskSettings),
     /Incomplete/,
   );
   const file = join(dir, 'progress.kv');
@@ -233,7 +242,7 @@ void test('A partial hydration cannot activate a writer, and a caller cannot rep
   ]) {
     const envelope = JSON.stringify({ format: 1, revision: 7, text: value });
     await writeFile(file, envelope);
-    const mirror = readProfile(files, await files.load(), schema);
+    const mirror = readProfile(files, await files.load(), schema, diskSettings);
     assert.equal(mirror.set(key, text(50)), 'blocked');
     assert.equal(mirror.remove(key), 'blocked');
     assert.equal((await files.commit(queued(8, 40))).status, 'blocked');
@@ -254,7 +263,7 @@ void test('A rejected transport leaves the campaign pending, and an explicit ret
       return saved(job.revision);
     },
   };
-  const mirror = new ProfileMirror(writer, empty(), false);
+  const mirror = new ProfileMirror(writer, empty(), diskAccess(false));
   assert.equal(mirror.set(key, text(500)), 'ok');
   assert.equal(await mirror.drain(), false);
   assert.equal(mirror.get(key), text(500));

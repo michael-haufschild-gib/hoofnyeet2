@@ -4,7 +4,8 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { localFiles } from '../main/files.mjs';
-import { ProfileMirror } from '../src/mirror.ts';
+import { ProfileMirror } from '@kiln/platform';
+import { diskAccess } from './access.mjs';
 
 const keyboard = 'hoof-and-yeet:fury:keyboard';
 const game = 'hoof-and-yeet:fury';
@@ -24,13 +25,17 @@ void test('Desktop keyboard changes survive a cold read without replacing campai
   const files = localFiles(root);
   await files.commit({ key: game, text: gameText, revision: 4 });
   const gameBytes = await readFile(join(root, 'progress.kv'));
-  const mirror = new ProfileMirror(files, await files.load(), true);
+  const mirror = new ProfileMirror(files, await files.load(), diskAccess(true));
   assert.equal(mirror.set(game, 'unwanted'), 'blocked');
   assert.equal(mirror.set(keyboard + ':test', bindings), 'blocked');
   assert.equal(mirror.set(keyboard, bindings), 'ok');
   assert.equal(await mirror.drain(), true);
   const restarted = localFiles(root);
-  const disk = new ProfileMirror(restarted, await restarted.load(), false);
+  const disk = new ProfileMirror(
+    restarted,
+    await restarted.load(),
+    diskAccess(false),
+  );
   assert.equal(disk.get(keyboard), bindings);
   assert.equal(disk.get(game), gameText);
   const owner = JSON.parse(await readFile(join(root, 'keyboard.kv'), 'utf8'));
@@ -48,7 +53,7 @@ void test('Desktop keyboard changes survive a cold read without replacing campai
     await readFile(join(root, 'keyboard.kv.previous'), 'utf8'),
   );
   assert.deepEqual(previous, owner);
-  const after = new ProfileMirror(files, await files.load(), false);
+  const after = new ProfileMirror(files, await files.load(), diskAccess(false));
   assert.equal(after.get(keyboard), null);
   assert.equal(after.get(game), gameText);
 });
@@ -57,14 +62,18 @@ void test('A broken keyboard file stays protected while gameplay continues to sa
   const root = await temporary(t);
   const files = localFiles(root);
   await writeFile(join(root, 'keyboard.kv'), '{');
-  const mirror = new ProfileMirror(files, await files.load(), false);
+  const mirror = new ProfileMirror(
+    files,
+    await files.load(),
+    diskAccess(false),
+  );
   assert.equal(mirror.set(keyboard, bindings), 'blocked');
   assert.equal(mirror.get(keyboard), null);
   assert.equal(mirror.set(game, gameText), 'ok');
   assert.equal(await mirror.drain(), true);
   assert.equal(await readFile(join(root, 'keyboard.kv'), 'utf8'), '{');
   assert.equal(
-    new ProfileMirror(files, await files.load(), false).get(game),
+    new ProfileMirror(files, await files.load(), diskAccess(false)).get(game),
     gameText,
   );
 });
@@ -81,18 +90,26 @@ void test('Keyboard quota pressure cannot swallow an unrelated checkpoint queued
           : files.commit(job),
     },
     await files.load(),
-    false,
+    diskAccess(false),
   );
   assert.equal(mirror.set(keyboard, bindings), 'ok');
   assert.equal(mirror.set(game, gameText), 'ok');
   assert.equal(await mirror.drain(), false);
   assert.equal(mirror.status(), 'quota');
-  const stopped = new ProfileMirror(files, await files.load(), false);
+  const stopped = new ProfileMirror(
+    files,
+    await files.load(),
+    diskAccess(false),
+  );
   assert.equal(stopped.get(game), gameText);
   assert.equal(stopped.get(keyboard), null);
   full = false;
   assert.equal(await mirror.drain(), true);
-  const retried = new ProfileMirror(files, await files.load(), false);
+  const retried = new ProfileMirror(
+    files,
+    await files.load(),
+    diskAccess(false),
+  );
   assert.equal(retried.get(keyboard), bindings);
   assert.equal(retried.get(game), gameText);
 });

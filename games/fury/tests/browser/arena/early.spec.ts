@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { decodeSave } from '../../../../../packages/core/src/index';
 import { createFury } from '../../../src/sim/sim';
-import { defaultFurySave } from '../../../src/save/save';
+import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
 import { FOOTWORK_BILL } from '../../../src/content/footwork';
 import {
   continueSaved,
@@ -64,9 +66,14 @@ test('Escape opens Pause while closing Controls there restores its button and ne
     { ...defaultFurySave(), tutorialDone: true, run },
     146,
   );
-  await page.keyboard.press('Escape');
+  await page.keyboard.down('Escape');
   const pause = page.getByRole('dialog', { name: 'Paused' });
+  const resume = pause.getByRole('button', { name: 'Back to the violence' });
+  await expect(resume).toBeFocused();
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
   await expect(pause).toBeVisible();
+  expect((await furyState(page)).step).toBe(146);
   await expect(pause.getByRole('button', { name: 'Moves' })).toHaveCount(0);
   const controls = pause.getByRole('button', { name: 'Controls' });
   await controls.click();
@@ -78,16 +85,108 @@ test('Escape opens Pause while closing Controls there restores its button and ne
   await keys.getByRole('button', { name: 'HOOF key A' }).click();
   await page.keyboard.press('s');
   await expect(keys).toContainText('S is reserved.');
-  await page.keyboard.press('Escape');
+  await page.keyboard.down('Escape');
+  await expect(keys).toContainText('Pick a key or mouse control.');
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
   await expect(keys).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.keyboard.down('Escape');
   await expect(keys).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+  await expect(guide).toBeVisible();
+  await page.keyboard.down('Escape');
   await expect(controls).toBeFocused();
-  await pause.getByRole('button', { name: 'Back to the violence' }).click();
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+  await expect(controls).toBeFocused();
+  await resume.click();
   await runPlaying(page);
   await seekTick(page, 151);
   expect(await applied(page)).toEqual(['cancel']);
+});
+
+test('Continue recovers focus after a hidden pause and waits for a fresh Escape before moving', async ({
+  page,
+  context,
+}) => {
+  const text = readFileSync(
+    'games/fury/tests/fixtures/fury-save-v19.json',
+    'utf8',
+  );
+  const save = decodeSave(FURY_SAVE, () => text).value;
+  await prepare(context, { boot: { seed: 11, hold: true } });
+  await continueSaved(page, save, 23);
+  const before = await furyState(page);
+  expect(before.checkpoint.rampage?.ticks).toBe(449);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const resume = page.getByRole('button', { name: 'Back to the violence' });
+  await expect(resume).toBeVisible();
+  await resume.blur();
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(resume).toBeFocused();
+  expect(await furyState(page)).toEqual(before);
+  await page.keyboard.press('Escape');
+  await runPlaying(page);
+  await seekTick(page, 24);
+  expect(await applied(page)).toEqual(['cancel']);
+  expect((await furyState(page)).checkpoint).toEqual(before.checkpoint);
+});
+
+test('Free Play resumes once after a click on the split and leaves Escape available to the page', async ({
+  page,
+  context,
+}) => {
+  const run = { ...createFury({ seed: 11 }).checkpoint, stop: 4 };
+  await prepare(context, { save: { run }, boot: { seed: 11, hold: true } });
+  await page.goto('/');
+  const free = page.getByRole('button', { name: 'Free Play', exact: true });
+  await expect(free).toBeVisible();
+  const held = await storedFury(page);
+  await free.click();
+  await page.getByRole('button', { name: 'Play level 1', exact: true }).click();
+  const guide = page.getByRole('dialog', { name: 'Controls' });
+  await guide.getByRole('button', { name: 'Play', exact: true }).click();
+  await runPlaying(page);
+  await seekTick(page, 120);
+  await page.keyboard.press('Escape');
+  const pause = page.getByRole('dialog', { name: 'Paused' });
+  const splits = pause.locator('.fury-splits dd');
+  await expect(splits).toHaveText(['0:01.000', '0:01.000']);
+  await page.keyboard.press('Control+Escape');
+  await expect(pause).toBeVisible();
+  const box = await splits.first().boundingBox();
+  if (!box) throw new Error('Missing pause clock');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.evaluate(() => {
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        document.body.dataset.resume = String(event.defaultPrevented);
+      },
+      { once: true },
+    );
+  });
+  await page.keyboard.down('Escape');
+  await runPlaying(page);
+  await expect(page.locator('body')).toHaveAttribute('data-resume', 'false');
+  await page.keyboard.down('Escape');
+  await page.keyboard.up('Escape');
+  await expect(pause).toHaveCount(0);
+  await seekTick(page, 180);
+  expect(await applied(page)).toEqual(['cancel']);
+  await page.keyboard.press('Escape');
+  await expect(splits).toHaveText(['0:01.500', '0:01.500']);
+  expect(await storedFury(page)).toBe(held);
 });
 
 for (const [level, total] of [

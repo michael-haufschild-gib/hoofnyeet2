@@ -60,6 +60,13 @@ test('a death retry ignores keyboard and thumb presses through a phone turn and 
   await pause.getByRole('button', { name: 'Back to the violence' }).tap();
   await runPlaying(page);
   expect((await furyState(page)).step).toBe(306);
+  await seekTick(page, 307);
+  await page.keyboard.press('Escape');
+  await expect(pause).toBeVisible();
+  await pause.locator('.fury-stop').tap();
+  await page.keyboard.press('Escape');
+  await runPlaying(page);
+  expect(await furyState(page)).toMatchObject({ step: 307, goTick: 426 });
   await seekTick(page, 425);
   const waiting = await furyState(page);
   expect(waiting.phase).toBe('intro');

@@ -168,7 +168,54 @@ function GuideButtons({
   );
 }
 
-function useGuide() {
+function recoverPause(button: HTMLButtonElement | null) {
+  if (!button) return;
+  const page = button.ownerDocument;
+  if (page.activeElement === page.body && page.hasFocus())
+    button.focus({ preventScroll: true });
+}
+
+function resumeKey(event: KeyboardEvent) {
+  return (
+    event.key === 'Escape' &&
+    !event.repeat &&
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  );
+}
+
+// A second native cancel can be noncancelable. Disable dismissal for the held
+// edge only, leaving Escape itself available to the browser or embedding page.
+function guardSheet(pause: HTMLDialogElement) {
+  let held: HTMLDialogElement | null = null;
+  const release = () => {
+    held?.removeAttribute('closedby');
+    held = null;
+  };
+  const capture = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    if (!event.repeat) return release();
+    if (!(event.target instanceof Element)) return;
+    const sheet = event.target.closest('dialog');
+    if (!sheet || sheet === pause || sheet.hasAttribute('closedby')) return;
+    held = sheet;
+    sheet.setAttribute('closedby', 'none');
+  };
+  pause.addEventListener('keydown', capture, true);
+  pause.addEventListener('keyup', release, true);
+  pause.addEventListener('focusout', release);
+  return () => {
+    release();
+    pause.removeEventListener('keydown', capture, true);
+    pause.removeEventListener('keyup', release, true);
+    pause.removeEventListener('focusout', release);
+  };
+}
+
+function useGuide(host: PreparedHost) {
   const [help, setHelp] = useState<Guide | 'gear' | null>(null);
   const back = () => setHelp(null);
   const resume = useRef<HTMLButtonElement>(null);
@@ -180,10 +227,22 @@ function useGuide() {
   useLayoutEffect(() => resume.current?.focus(), []);
   // Practice replaces the book's dialog. Native focus return only remembers the last one.
   useLayoutEffect(() => {
-    if (help !== null) return;
+    const pause = resume.current?.closest('dialog');
+    if (!pause) return;
+    if (help !== null) return guardSheet(pause);
     opener.current?.focus({ preventScroll: true });
     opener.current = null;
-  }, [help]);
+    const recover = () => recoverPause(resume.current);
+    pause.addEventListener('click', recover);
+    const off = host.platform.lifecycle.on((event) => {
+      if (event === 'visible' || event === 'restored' || event === 'focus')
+        recover();
+    });
+    return () => {
+      pause.removeEventListener('click', recover);
+      off();
+    };
+  }, [help, host]);
   return { resume, help, setHelp, guide, back };
 }
 
@@ -221,7 +280,7 @@ export function FuryPause({
   onQuit,
 }: PauseProps) {
   const device = host.platform.deviceClass;
-  const { resume, help, setHelp, guide, back } = useGuide();
+  const { resume, help, setHelp, guide, back } = useGuide(host);
   const earned = powerCount(state.seed, state.stop);
   const cover = coverGuide(state);
   const items = [...new Set([...state.perks].reverse())];
@@ -233,10 +292,7 @@ export function FuryPause({
       open
       aria-label="Paused"
       onKeyDown={(event) => {
-        if (help === null && event.key === 'Escape' && !event.repeat) {
-          event.preventDefault();
-          onResume();
-        }
+        if (help === null && resumeKey(event.nativeEvent)) onResume();
       }}
       data-kiln-arrows=""
     >

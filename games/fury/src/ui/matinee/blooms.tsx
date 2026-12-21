@@ -168,6 +168,14 @@ export function Business({ cel }: { cel: CartoonCel }) {
   );
 }
 
+const FLECKS = (
+  <>
+    <ellipse rx="7" ry="2.5" />
+    <ellipse cx="19" cy="14" rx="2.2" ry="2.3" />
+    <ellipse cx="74" cy="195" rx="4" ry="2.8" />
+  </>
+);
+
 /** Low haze, separate from the distant hills and the shadows under each foot. */
 export function Chaff({ cel }: { cel: CartoonCel }) {
   const { t, camera } = cel;
@@ -184,9 +192,7 @@ export function Chaff({ cel }: { cel: CartoonCel }) {
             transform={`translate(${x} ${y}) rotate(${a + u * 260})`}
             opacity={Math.sin(u * Math.PI)}
           >
-            <ellipse rx="7" ry="2.5" />
-            <ellipse cx="19" cy="14" rx="2.2" ry="2.3" />
-            <ellipse cx="74" cy="195" rx="4" ry="2.8" />
+            {FLECKS}
           </g>
         );
       })}

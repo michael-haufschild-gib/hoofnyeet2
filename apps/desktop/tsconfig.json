@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "rootDir": ".",
+    "outDir": "../../node_modules/.cache/kiln-tsc/apps/desktop"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../../games/fury"
+    },
+    {
+      "path": "../../packages/core"
+    },
+    {
+      "path": "../../packages/platform"
+    }
+  ]
+}

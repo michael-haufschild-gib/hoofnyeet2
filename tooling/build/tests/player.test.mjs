@@ -28,7 +28,13 @@ void test('a player command with a missing, unknown or duplicate target or an ou
     [],
     ['web'],
     ['--target'],
-    ['--target', 'desktop'],
+    ['--target', 'native'],
+    ['--target', 'desktop', '--target', 'web'],
+    ['--target=desktop', '--outDir', 'dist'],
+    ['--target', 'desktop', '--mode', 'e2e'],
+    ['--target', 'desktop', 'other'],
+    ['--target=desktop '],
+    ['--target=desktop', '--target=desktop'],
     ['--target=mobile'],
     ['--target', 'web', '--target', 'web'],
     ['--target=web', '--outDir', 'dist-e2e'],
@@ -38,15 +44,47 @@ void test('a player command with a missing, unknown or duplicate target or an ou
     assert.throws(() => playerBuild(args), /build:player --target web/);
 });
 
+void test('the desktop player replaces one HTML entry in memory before Vite handles imports and cannot write over the web build', () => {
+  const html = read('index.html');
+  for (const args of [['--target', 'desktop'], ['--target=desktop']]) {
+    const config = playerBuild(args);
+    assert.equal(config.root, root);
+    assert.equal(config.publicDir, join(root, 'public'));
+    assert.equal(config.configFile, join(root, 'vite.config.ts'));
+    assert.equal(config.envFile, false);
+    assert.deepEqual(config.build, {
+      outDir: join(root, 'output/desktop/app/player'),
+      write: false,
+      copyPublicDir: false,
+    });
+    const { order, handler } = config.plugins[0].transformIndexHtml;
+    assert.equal(order, 'pre');
+    assert.equal(
+      handler(html),
+      html.replace('/apps/web/src/main.tsx', '/apps/desktop/src/main.tsx'),
+    );
+    assert.throws(() => handler(''), /entry/);
+    assert.throws(() => handler(html + html), /entry/);
+  }
+});
+
 void test('the browser opens the workspace entry at the original site root and its display font still resolves inline', () => {
   const page = read('index.html');
   const src = /<script type="module" src="([^"]+)"/.exec(page)?.[1];
   assert.equal(src, '/apps/web/src/main.tsx');
   assert.equal(src, '/' + webEntry(root));
-  const css = read('apps/web/src/shell.css');
+  const css = read('player.css');
+  assert.match(
+    read('apps/web/src/shell.css'),
+    /^@import '\.\.\/\.\.\/\.\.\/player\.css';/,
+  );
+  assert.match(
+    read('apps/desktop/src/main.tsx'),
+    /^import '\.\.\/\.\.\/\.\.\/player\.css';/m,
+  );
   const font = /url\('([^']+\.woff2)\?inline'\)/.exec(css)?.[1];
   assert.equal(
-    join(root, 'apps/web/src', font),
+    join(root, font),
     join(root, 'assets/lettering/lilita-one.woff2'),
   );
   assert.equal(scripts.dev, 'portless hoofnyeet2 vite');

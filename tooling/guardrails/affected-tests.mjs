@@ -11,7 +11,7 @@
 
 import { realpathSync } from 'node:fs';
 import { cruise } from 'dependency-cruiser';
-import { WORKSPACE_RESOLVE } from '../gates/layering.mjs';
+import { WORKSPACE_BUILTINS, WORKSPACE_RESOLVE } from '../gates/layering.mjs';
 import { browserSpecs, unitTests } from '../gates/roots.mjs';
 import { argsWithoutRoot, repoRootOf } from './ratchet.mjs';
 
@@ -41,6 +41,7 @@ async function testsReaching(root, files, candidates) {
     reaches: pattern,
     doNotFollow: { path: 'node_modules' },
     tsPreCompilationDeps: true,
+    builtInModules: WORKSPACE_BUILTINS,
     enhancedResolveOptions: WORKSPACE_RESOLVE,
   });
   const chosen = new Set(candidates);

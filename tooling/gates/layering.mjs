@@ -25,6 +25,9 @@ export const WORKSPACE_RESOLVE = {
   mainFields: ['module', 'main', 'types', 'typings'],
 };
 
+/** Electron is provided by the desktop executable, never the dependency tree. */
+export const WORKSPACE_BUILTINS = { add: ['electron'] };
+
 const PIXI = '(^|/)node_modules/pixi\\.js/';
 const RAPIER = '(^|/)node_modules/@dimforge/';
 const REACT = '(^|/)node_modules/react(-dom)?/';
@@ -248,7 +251,25 @@ function appRules({ manifest, shipped }) {
       'platform-sdk-confined',
       'Keep native SDKs in their owning platform app. Browser and shared code accept typed services.',
       { path: shipped },
-      { path: `(^|/)node_modules/${PLATFORM_SDK}` },
+      { path: ['^electron$', `(^|/)node_modules/${PLATFORM_SDK}`] },
+    ),
+    rule(
+      'desktop-runtime-owner',
+      'Access the Electron runtime only at desktop launch or from the sandbox preload.',
+      { pathNot: '^apps/desktop/main/(index|preload)\\.mjs$' },
+      { path: '^electron$' },
+    ),
+    rule(
+      'desktop-launcher-closed',
+      'The privileged launcher can load only its own files and platform built-ins.',
+      { path: '^apps/desktop/main/' },
+      { pathNot: '^apps/desktop/main/', dependencyTypesNot: ['core'] },
+    ),
+    rule(
+      'player-not-to-launcher',
+      'Use typed services from the sandbox bridge in the player.',
+      { path: shipped },
+      { path: '^apps/desktop/main/' },
     ),
     ...Object.entries(manifest.apps).flatMap(([name, app]) => [
       npmRule(`apps/${name}`, `app-${name}`, app.npm),

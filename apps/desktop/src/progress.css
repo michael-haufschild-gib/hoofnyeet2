@@ -1,0 +1,32 @@
+.progress-warning,
+.profile-unavailable {
+  position: fixed;
+  z-index: 10;
+  inset: auto 1rem 1rem;
+  margin: auto;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.9rem 1.25rem;
+  border: 2px solid #fff8cb;
+  border-radius: 1.2rem;
+  color: #fff8cb;
+  background: #300d32;
+  box-shadow: 0 0.35rem #120a12;
+  text-align: center;
+  font-weight: 800;
+}
+.profile-unavailable {
+  inset: 0;
+  height: fit-content;
+}
+.profile-unavailable h1 {
+  font: 1.75rem var(--display);
+}
+.progress-warning button,
+.profile-unavailable button {
+  padding: 0.35rem 0.8rem;
+  margin: 0.4rem 0.5rem;
+  border-radius: 1rem;
+  color: #300d32;
+  background: #ffd15f;
+}

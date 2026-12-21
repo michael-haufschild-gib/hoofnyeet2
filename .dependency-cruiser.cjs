@@ -11,6 +11,7 @@
 const manifest = require('./tooling/gates/manifest.json');
 const {
   layeringRules,
+  WORKSPACE_BUILTINS,
   WORKSPACE_RESOLVE,
 } = require('./tooling/gates/layering.mjs');
 
@@ -93,6 +94,7 @@ module.exports = {
     exclude: { path: '^(dist|dist-e2e|output|coverage)/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
+    builtInModules: WORKSPACE_BUILTINS,
     enhancedResolveOptions: WORKSPACE_RESOLVE,
   },
 };

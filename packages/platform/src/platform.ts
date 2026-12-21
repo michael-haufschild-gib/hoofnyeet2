@@ -45,27 +45,35 @@ export interface Platform {
  * it is the only code that listens to the window and the document, reads
  * storage and the navigator, and requests animation frames.
  */
-export function webPlatform(container: HTMLElement): Platform {
+export function webPlatform(
+  container: HTMLElement,
+  shell?: Partial<Pick<Platform, 'kv' | 'lifecycle'>>,
+): Platform {
   const scope = createScope('platform');
-  const lifecycle = webLifecycle(window, scope);
-  const frames = webFrames(window, lifecycle, scope);
-  const viewport = webViewport(container, window, frames, scope);
-  const input = webInput(
-    container,
-    window,
-    { lifecycle, viewport, frames },
-    scope,
-  );
-  const caps = webCaps(window);
-  return {
-    frames,
-    lifecycle,
-    viewport,
-    input,
-    kv: webKv(window, scope),
-    haptics: webHaptics(window, () => input.activated),
-    caps,
-    deviceClass: classifyDevice(caps),
-    dispose: () => scope.dispose(),
-  };
+  try {
+    const lifecycle = webLifecycle(window, scope, shell?.lifecycle);
+    const frames = webFrames(window, lifecycle, scope);
+    const viewport = webViewport(container, window, frames, scope);
+    const input = webInput(
+      container,
+      window,
+      { lifecycle, viewport, frames },
+      scope,
+    );
+    const caps = webCaps(window);
+    return {
+      frames,
+      lifecycle,
+      viewport,
+      input,
+      kv: shell?.kv ?? webKv(window, scope),
+      haptics: webHaptics(window, () => input.activated),
+      caps,
+      deviceClass: classifyDevice(caps),
+      dispose: () => scope.dispose(),
+    };
+  } catch (error) {
+    scope.dispose();
+    throw error;
+  }
 }

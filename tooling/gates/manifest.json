@@ -161,6 +161,11 @@
     }
   },
   "apps": {
+    "desktop": {
+      "entry": "src/main.tsx",
+      "game": "fury",
+      "npm": ["pixi.js", "react", "react-dom"]
+    },
     "roblox": {
       "entry": "scripts/project.ts",
       "game": "fury",
@@ -173,8 +178,8 @@
     }
   },
   "tagged": {
-    "view": ["games/fury/src/session.ts"],
-    "ui": ["apps/web/src/**"]
+    "view": ["games/fury/src/session.ts", "apps/desktop/src/view/**"],
+    "ui": ["apps/desktop/src/**", "apps/web/src/**"]
   },
   "caps": {
     "fileCodeLines": 350,
@@ -185,7 +190,7 @@
   },
   "tests": {
     "dirs": ["tests", "packages/*/tests", "games/*/tests", "apps/*/tests"],
-    "unit": "^((tests|(packages|games|apps)/[^/]+/tests)/.+\\.test\\.ts|tooling/(?!gates/)[^/]+/tests/.+\\.test\\.(ts|mjs))$",
+    "unit": "^((tests|(packages|games|apps)/[^/]+/tests)/.+\\.test\\.ts|apps/[^/]+/tests/.+\\.test\\.mjs|tooling/(?!gates/)[^/]+/tests/.+\\.test\\.(ts|mjs))$",
     "browser": [
       "packages/*/tests/browser/**/*.spec.ts",
       "games/*/tests/browser/**/*.spec.ts",

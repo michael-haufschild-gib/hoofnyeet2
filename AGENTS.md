@@ -42,6 +42,7 @@ Written by `pnpm gates:sync` from the manifest; edit the manifest, never the tab
 | `games/<g>/src/audio`   | game  | any                                                                 | -                                |
 | `games/<g>/src/ui`      | game  | any                                                                 | -                                |
 | `games/<g>/src/legacy`  | game  | any                                                                 | -                                |
+| `apps/desktop/src`      | app   | @game/fury, Kiln entries, pixi.js, react, react-dom                 | -                                |
 | `apps/roblox/src`       | app   | @game/fury, Kiln entries                                            | -                                |
 | `apps/web/src`          | app   | @game/fury, Kiln entries, react, react-dom                          | -                                |
 
@@ -87,11 +88,9 @@ Written by `pnpm gates:sync` from the manifest; edit the manifest, never the tab
 - Ragdolls and flung bodies: `games/fury/src/view/gore.ts#Gore` on `games/fury/src/view/pony/ragdoll.ts#GoreWorld` and `games/fury/src/view/pony/ragdoll.ts#PonyRagdoll` (`@kiln/rig-physics#Ragdoll`); death gags in `games/fury/src/view/deaths.ts#stageDeath`.
 - Lifetimes, watched values, failures: `@kiln/core#createScope`, `@kiln/core#signal`, `@kiln/core#Result`. Test clock, GC counts: `@kiln/testkit#ManualClock`, `@kiln/testkit#scavenges`; device fakes in `packages/testkit/src/fakes`.
 
-## Library truth
+## Libraries and style
 
-Read the installed types, not memory: Pixi 8.23 in `node_modules/pixi.js/lib/index.d.ts` (v7 idioms fail [ast-grep:kiln-shipped]), React 19 in `node_modules/@types/react`, Rapier 0.20 (`@dimforge/rapier2d-deterministic-compat`) only inside `packages/physics`.
-
-## Style
+Read the installed types. Pixi 8.23 in `node_modules/pixi.js/lib/index.d.ts` (v7 idioms fail [ast-grep:kiln-shipped]), React 19 in `node_modules/@types/react`, Rapier 0.20 (`@dimforge/rapier2d-deterministic-compat`) only inside `packages/physics`.
 
 - Units are seconds, px and radians unless a name ends in Ms, Samples or Tick.
 - State: closed unions instead of boolean flags; never store what can be derived. Tests drive the real sim or package and never mock the unit under test.

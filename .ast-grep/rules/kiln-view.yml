@@ -13,6 +13,7 @@ files:
   - 'packages/rig-pixi/src/**'
   - 'games/*/src/view/**'
   - 'games/fury/src/session.ts'
+  - 'apps/desktop/src/view/**'
 rule:
   any:
     - pattern: Math.random

@@ -36,14 +36,37 @@ function contractOnly() {
 /** The packages besides core and testkit, which the empty core cannot build. */
 const DROPPED = ['assets', 'audio', 'platform'];
 
+// The desktop builder validates every request with the runtime's real URL
+// table. The scaffold's empty core cannot run a renderer.
+function launcherOnly(root) {
+  const desktop = 'apps/desktop/';
+  for (const file of ['package.json', 'main/origin.mjs']) {
+    const path = desktop + file;
+    plant(root, path, readFileSync(join(repoRoot, path), 'utf8'));
+  }
+  const project = desktop + 'tsconfig.json';
+  const config = readFileSync(join(repoRoot, project), 'utf8');
+  plant(
+    root,
+    project,
+    config.replace(/"references": \[[^\]]*\]/, '"references": []'),
+  );
+  plant(root, desktop + 'src/main.tsx', 'export {};\n');
+}
+
 /** Runs `check` on a fresh fixture with an empty core, then removes it. */
 async function withScaffoldRepo(check) {
   const root = gateFixture(
     (manifest) => {
       for (const name of DROPPED) delete manifest.packages[name];
       manifest.packages.testkit.deps = ['core'];
+      const full = JSON.parse(
+        readFileSync(join(repoRoot, 'tooling/gates/manifest.json'), 'utf8'),
+      );
+      manifest.apps.desktop = full.apps.desktop;
     },
     (dir) => {
+      launcherOnly(dir);
       for (const name of DROPPED)
         rmSync(join(dir, 'packages', name), { recursive: true });
       const config = join(dir, 'packages/testkit/tsconfig.json');

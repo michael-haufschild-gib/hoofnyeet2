@@ -59,6 +59,15 @@ const PLANTS = {
     "import '../../../games/fury/src/ui/hidden.ts';\nimport '../../../games/a/src/index.ts';\n",
   'apps/web/src/wrong.ts':
     "import 'node:fs';\nimport 'fast-check';\nimport 'typescript';\nimport 'electron';\nimport '../tests/helper.ts';\nimport '../../other/src/main.ts';\n",
+  'apps/desktop/main/index.mjs': "import 'electron';\nimport 'node:fs';\n",
+  'apps/desktop/main/preload.mjs': "import 'electron';\n",
+  'apps/desktop/main/leak.mjs':
+    "import 'electron';\nimport '../src/main.tsx';\n",
+  'apps/desktop/src/main.tsx':
+    "import 'electron';\nimport '../main/index.mjs';\n",
+  'apps/roblox/scripts/plant.mjs': "import 'electron';\n",
+  'packages/core/src/native.ts': "import 'electron';\n",
+  'games/fury/src/ui/native.ts': "import 'electron';\n",
   'apps/web/tests/helper.ts': 'export const helper = 1;\n',
   'apps/other/src/main.ts': 'export const other = 1;\n',
   'apps/web/src/arena.ts': "import 'pixi.js';\n",
@@ -222,6 +231,38 @@ void test('the browser rejects Node, store SDKs, test helpers, dev tools and und
     'platform-sdk-confined',
   ])
     assert.equal(fired(rule, from), true, rule + '\n' + found.join('\n'));
+});
+
+void test('only the desktop launcher and preload can import the Electron runtime, and the launcher and renderer stay isolated', () => {
+  for (const from of [
+    'apps/desktop/main/index.mjs',
+    'apps/desktop/main/preload.mjs',
+  ])
+    assert.deepEqual(
+      found.filter((line) => line.includes(' ' + from + ' ')),
+      [],
+    );
+  for (const from of [
+    'apps/desktop/main/leak.mjs',
+    'apps/desktop/src/main.tsx',
+    'apps/web/src/wrong.ts',
+    'apps/roblox/scripts/plant.mjs',
+    'packages/core/src/native.ts',
+    'games/fury/src/ui/native.ts',
+  ])
+    assert.equal(
+      fired('desktop-runtime-owner', from),
+      true,
+      from + '\n' + found.join('\n'),
+    );
+  assert.equal(
+    fired('desktop-launcher-closed', 'apps/desktop/main/leak.mjs'),
+    true,
+  );
+  assert.equal(
+    fired('player-not-to-launcher', 'apps/desktop/src/main.tsx'),
+    true,
+  );
 });
 
 /** Cruises one real module under a single boundary rule re-aimed at it. */

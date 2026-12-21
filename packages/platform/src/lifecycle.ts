@@ -35,7 +35,7 @@ function documentVisibility(page: LifecyclePage): Visibility {
  * visibility as it was is not reported. A pageshow that is a fresh load is
  * not reported either.
  */
-export function webLifecycle(page: LifecyclePage, scope: Scope): LifecyclePort {
+function documentLife(page: LifecyclePage, scope: Scope): LifecyclePort {
   const listeners = new Listeners<[LifecycleEvent]>('lifecycle listeners');
   let visibility = documentVisibility(page);
   const report = (event: LifecycleEvent, next: Visibility) => {
@@ -64,6 +64,76 @@ export function webLifecycle(page: LifecyclePage, scope: Scope): LifecyclePort {
     page.removeEventListener('blur', blur);
     page.removeEventListener('focus', focus);
   });
+  return {
+    get visibility() {
+      return visibility;
+    },
+    on: (fn) => listeners.add(fn),
+  };
+}
+
+// A native close flushes before the window can leave. Chromium's subsequent
+// pagehide must not start another boot-record write after that flush.
+function observeBoth(
+  web: LifecyclePort,
+  shell: LifecyclePort,
+  scope: Scope,
+  sync: (event: LifecycleEvent) => void,
+) {
+  let shellLeaving = false;
+  scope.onDispose(
+    shell.on((event) => {
+      if (event !== 'blur' && event !== 'focus')
+        shellLeaving = event === 'pagehide';
+      sync(event);
+    }),
+  );
+  scope.onDispose(
+    web.on((event) => {
+      if (event !== 'pagehide' || !shellLeaving) sync(event);
+    }),
+  );
+}
+
+/**
+ * The host must only advance while the page and its native window are both
+ * visible. A close still reaches the host as pagehide when already minimized,
+ * so its last checkpoint flushes and the quit is recorded as clean.
+ */
+export function webLifecycle(
+  page: LifecyclePage,
+  scope: Scope,
+  shell?: LifecyclePort,
+): LifecyclePort {
+  const web = documentLife(page, scope);
+  if (!shell) return web;
+  const listeners = new Listeners<[LifecycleEvent]>('window and page');
+  const combined = (): Visibility =>
+    shell.visibility === 'hidden' ? 'hidden' : web.visibility;
+  let visibility = combined();
+  let restoring = false;
+  const sync = (event: LifecycleEvent) => {
+    const before = visibility;
+    visibility = combined();
+    switch (event) {
+      case 'blur':
+      case 'focus':
+        listeners.emit(event);
+        return;
+      case 'pagehide':
+        restoring = false;
+        listeners.emit(event);
+        return;
+      case 'restored':
+        restoring = true;
+        break;
+    }
+    if (restoring && visibility === 'visible') {
+      restoring = false;
+      listeners.emit('restored');
+    } else if (before !== visibility) listeners.emit(visibility);
+  };
+  observeBoth(web, shell, scope, sync);
   return {
     get visibility() {
       return visibility;

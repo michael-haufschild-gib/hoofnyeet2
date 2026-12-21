@@ -49,6 +49,10 @@ The browser entry lives in [apps/web](apps/web/src/main.tsx). Both `pnpm build` 
 
 Serve `dist/` at the site root over HTTPS. Keep the same origin so players can continue their saved runs. Send `index.html` with `Cache-Control: no-cache` and cache `/assets/` as immutable. Keep query strings in cache keys because art and sound URLs carry `?v=<hash>` revisions.
 
+### Offline desktop player
+
+Run `pnpm build:player --target desktop` to assemble the local game and `pnpm build:player audit --target desktop` to check it against a fresh build. See [desktop launch and save checks](apps/desktop/README.md) for the pinned runtime and the separate rehearsal profile.
+
 ### Local Roblox Studio build
 
 Follow the [tool setup and Studio checks](apps/roblox/README.md) on an Apple Silicon Mac. The [Luau replay runner](tooling/portable/README.md) checks the same recording set as the browser rules. Once that passes, `pnpm build:roblox` writes a private place under `output/roblox/`. Run `pnpm build:roblox audit` to check its contents. Saves last for the server session. The rehearsal runs silently and exits outside Studio.

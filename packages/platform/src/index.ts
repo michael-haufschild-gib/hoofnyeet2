@@ -3,11 +3,12 @@
  * document, storage, navigator and animation frames. Layer 2 over
  * @kiln/core; never pixi.js, audio, render or React.
  *
- * - webPlatform(container) and Platform: frames (requestAnimationFrame,
+ * - webPlatform(container, shell?) and Platform: frames (requestAnimationFrame,
  *   stopped while hidden), lifecycle (visibility, focus, pagehide and
  *   back-forward restores), viewport (the container's size, pixel ratio and
  *   safe area, at most once per frame), input, kv (localStorage), haptics,
- *   caps and deviceClass; dispose() undoes all of it.
+ *   caps and deviceClass. A shell can supply its own kv and a lifecycle
+ *   that also suspends the game. dispose() detaches all page listeners.
  * - PlatformInput, ActionMap, ActionZone, ZoneRect: gestures delivered
  *   synchronously inside their DOM handler before any action, so audio can
  *   unlock. Keys by KeyboardEvent.code, pause keys, gamepad buttons, mouse

@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, lstatSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { digest } from '../portable/identity.mjs';
+import { compareText, relativeModule } from '../portable/source.mjs';
+import { mediaVersions } from '../vite/media-version.ts';
+import { playerDebugNames } from './check-dist.mjs';
+
+const types = new Map(
+  Object.entries({
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.wasm': 'application/wasm',
+    '.mp3': 'audio/mpeg',
+    '.svg': 'image/svg+xml',
+    '.webp': 'image/webp',
+    '.avif': 'image/avif',
+    '.woff2': 'font/woff2',
+    '.json': 'application/json',
+    '.txt': 'text/plain',
+    '.vtt': 'text/vtt',
+  }),
+);
+
+function publicPaths(root) {
+  assert.ok(lstatSync(root).isDirectory(), 'Unsafe public root');
+  const files = [];
+  for (const entry of readdirSync(root, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    const file = join(entry.parentPath, entry.name);
+    if (entry.isDirectory()) continue;
+    const name = relativeModule(root, file);
+    assert.ok(entry.isFile(), 'Invalid public source ' + name);
+    assert.ok(
+      name === 'favicon.svg' || /^(arcade|art|audio|fonts)\//.test(name),
+      'Unmapped public source ' + name,
+    );
+    files.push(name);
+  }
+  return files.sort(compareText);
+}
+
+/** Materialize Vite's one in-memory output with the same public media URLs as web. */
+export function rendererFiles(root, output) {
+  const files = new Map();
+  const records = [];
+  const paths = publicPaths(root);
+  const versions = mediaVersions(root);
+  function add(name, source) {
+    const path = '/' + name;
+    const type = types.get(extname(path));
+    const key = 'app/player' + path;
+    assert.ok(type, 'Unmapped player MIME ' + name);
+    assert.ok(!files.has(key), 'Duplicate player file ' + name);
+    const bytes = Buffer.from(source);
+    assert.equal(playerDebugNames(bytes).length, 0, 'Debug handle in ' + name);
+    const hash = digest(bytes);
+    const url = versions[path] ?? path;
+    if (url !== path)
+      assert.equal(
+        url,
+        path + '?v=' + hash.slice(0, 12),
+        'Public media changed during assembly',
+      );
+    files.set(key, bytes);
+    records.push({ path, url, type, bytes: bytes.byteLength, digest: hash });
+  }
+  for (const file of output) {
+    assert.ok(
+      /^(index\.html|assets\/[\w.-]+-[\w-]{8}\.(js|css|wasm))$/.test(
+        file.fileName,
+      ),
+      'Invalid Vite path ' + file.fileName,
+    );
+    add(file.fileName, file.type === 'chunk' ? file.code : file.source);
+  }
+  for (const path of paths) add(path, readFileSync(join(root, path)));
+  records.sort((a, b) => compareText(a.path, b.path));
+  return { files, records };
+}

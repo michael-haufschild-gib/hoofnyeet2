@@ -270,8 +270,16 @@ void test('the benchmark instruments the live pause and every required producer 
   const host = (name) => changed.get(join(root, 'packages/host/src', name));
   const media = changed.get(join(root, 'packages/assets/src/fetch-entry.ts'));
   assert.match(
-    ui('paper/loading.tsx'),
-    /ready\.set\(ready\.get\(\) \+ 1\); if\(from==="launch"\)globalThis\.__furyBench\.mark\("mediaSet" \+ ready\.get\(\)\);/,
+    ui('fury-app.tsx'),
+    /const ticket = loadingTicket\([^;]+, 'launch'\);/,
+  );
+  assert.match(
+    ui('fury-app.tsx'),
+    /const progress = globalThis\.__furyBench\.marks\.failed === undefined \? "mediaSet" : "retrySet";/,
+  );
+  assert.match(
+    ui('fury-app.tsx'),
+    /ticket\.ready\.subscribe\(count => globalThis\.__furyBench\.mark\(progress \+ count\)\);/,
   );
   assert.match(
     media,

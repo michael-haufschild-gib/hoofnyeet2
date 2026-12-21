@@ -39,6 +39,12 @@ function recording(scenario) {
       title: 10,
       start: 11,
       play: 12,
+      mediaSet1: 13,
+      mediaSet2: 14,
+      mediaSet3: 16,
+      mediaSet4: 17,
+      mediaSet5: 18,
+      kit: 22,
       control0Draw: 23,
       control0Presented: 38,
       hit: 4500,
@@ -276,6 +282,17 @@ void test('a cancelled New run must return its original checkpoint before Play',
   assert.deepEqual(errors(), ['Recovery changed the checkpoint']);
 });
 
+void test('the opening evidence rejects missing, reversed and unfinished media sets before control', () => {
+  const trace = liveTrace();
+  trace.marks.mediaSet3 = 12;
+  assert.deepEqual(errors(trace), ['Missing or out-of-order media sets']);
+  delete trace.marks.mediaSet3;
+  assert.deepEqual(errors(trace), ['Missing or out-of-order media sets']);
+  trace.marks.mediaSet3 = 16;
+  trace.marks.kit = 17;
+  assert.deepEqual(errors(trace), ['Missing or out-of-order media sets']);
+});
+
 void test('a missing torso must fail once before its retry reaches the original fight', () => {
   const route = profileScenario('resume-stop08');
   const trace = recording(route);
@@ -283,6 +300,15 @@ void test('a missing torso must fail once before its retry reaches the original 
   trace.recovery = { kind: 'retry', blocked: 1, kept: true, restored: true };
   trace.marks.failed = 14;
   trace.marks.retry = 19;
+  // Three sets arrived before the failure. They cannot complete a new ticket.
+  trace.marks.retrySet4 = 21;
+  trace.marks.retrySet5 = 22;
+  assert.deepEqual(errors(), ['Missing or out-of-order media sets']);
+  trace.marks.retrySet1 = 13;
+  trace.marks.retrySet2 = 20;
+  trace.marks.retrySet3 = 21;
+  assert.deepEqual(errors(), ['Missing or out-of-order media sets']);
+  trace.marks.retrySet1 = 19;
   assert.deepEqual(errors(), []);
   trace.recovery.blocked = 0;
   assert.deepEqual(errors(), ['Missing failure or out-of-order retry']);

@@ -47,6 +47,8 @@ The two temporary build trees are removed after the job. Only the instrumented b
 
 Each result's `dependencies` table names the release file and its raw and compressed sizes. It records when each file was first requested, decoded, uploaded and read or played. A backdrop might have `1.pick` for its request and `2.intro` for its first draw request. A null stage means that event was unobserved. The per-file table counts distinct files. Use `entries` for requests, cache hits and actual network bytes.
 
+Each of the five horseshoe rivets marks one complete media set. In a trace, compare `mediaSet1` through `mediaSet5` with `play` and `kit`. For the deliberately broken download, keep the failed attempt’s marks separate. Only `retrySet1` through `retrySet5` count after `retry`. A completed ticket must precede the first controllable frame.
+
 Times use milliseconds since navigation unless labeled as durations. A draw ends at submission and the next animation callback provides the presentation estimate. Trace `rows` contains unpaused stage submissions. Each row gives callback time, work start, simulation, governor, scene, UI and render durations, work end, sim tick, run index, quality tier and uninterrupted segment.
 
 Trace `maintenance` uses those same columns followed by the reason (`capped`, `covered`, `paused` or `pausedDraw`) and the number of preceding unpaused submissions. `callbacks` counts both sets of rows. A final paint on pause is a `pausedDraw`. Pauses and opaque overlays break pacing intervals. Within each uninterrupted window, work on capped callbacks counts toward the next picture’s main-thread budget. `frames.maintenance` also reports durations by reason across the whole trace, including work after the last picture.

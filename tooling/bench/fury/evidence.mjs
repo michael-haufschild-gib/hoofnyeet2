@@ -64,11 +64,28 @@ function cancelledFirst({ start, cancelled, play }) {
   return start <= cancelled && cancelled <= play;
 }
 
+function completeTicket(marks, retry) {
+  let previous = retry ? marks.retry : marks.play;
+  const name = retry ? 'retrySet' : 'mediaSet';
+  for (let n = 1; n <= 5; n++) {
+    const next = marks[name + n];
+    if (!Number.isFinite(next) || !(next >= previous)) return false;
+    previous = next;
+  }
+  return previous <= marks.kit && marks.kit <= marks.control0Presented;
+}
+
+function checkTicket(marks, recovery, notes) {
+  const retry = recovery?.kind === 'retry';
+  if (retry && !(recovery.blocked > 0 && retrySeen(marks)))
+    notes.push('Missing failure or out-of-order retry');
+  else if (!retry && marks.failed !== undefined) notes.push('Launch failed');
+  else if (!completeTicket(marks, retry))
+    notes.push('Missing or out-of-order media sets');
+}
+
 function checkRecovery({ marks, recovery }, notes) {
-  if (recovery?.kind === 'retry') {
-    if (!(recovery.blocked > 0 && retrySeen(marks)))
-      notes.push('Missing failure or out-of-order retry');
-  } else if (marks.failed !== undefined) notes.push('Launch failed');
+  checkTicket(marks, recovery, notes);
   if (!recovery) return;
   if (!recovery.kept || !recovery.restored)
     notes.push('Recovery changed the checkpoint');

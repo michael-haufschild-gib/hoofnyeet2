@@ -47,11 +47,15 @@ const edits = [
     M + '.mark("failed");$&',
   ],
   [
-    GAME + 'ui/paper/loading.tsx',
-    'mark: () => ready.set(ready.get() + 1),',
-    'mark: () => { ready.set(ready.get() + 1); if(from==="launch")' +
+    GAME + 'ui/fury-app.tsx',
+    "const ticket = loadingTicket(plan.resume?.stop ?? 0, 'launch');",
+    // Bind the prefix when the ticket opens. Old downloads can settle after Retry.
+    '$&\nconst progress = ' +
       M +
-      '.mark("mediaSet" + ready.get()); },',
+      '.marks.failed === undefined ? "mediaSet" : "retrySet";\n' +
+      'ticket.ready.subscribe(count => ' +
+      M +
+      '.mark(progress + count));',
   ],
   [GAME + 'view/context.ts', 'keepArt();', '$&' + M + '.mark("kit");'],
   [

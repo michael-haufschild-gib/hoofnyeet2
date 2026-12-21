@@ -109,6 +109,8 @@ export interface FrameInfo extends FrameContext {
 
 /** Plays the game's named cues from a view: once per key, now. */
 export interface CuePlayer {
+  /** Replays and automatic players leave the device still, even for named effects. */
+  readonly suppressHaptics?: boolean;
   play(cue: string, key: string): void;
 }
 
@@ -165,6 +167,12 @@ export interface GameDef<
   /** The load groups a level of `o` needs, in load order. */
   groups(o: G['options']): readonly string[];
   readonly input: ActionMap<G['action']>;
+  /**
+   * A fresh computer player for each start or restart. Append the actions
+   * for this tick in order. The host clears and reuses the batch each tick.
+   * Sessions ignore live presses, writes and haptics. A replay takes priority.
+   */
+  autoplay?(): (state: DeepReadonly<G['state']>, batch: G['action'][]) => void;
   readonly cues: CueTable<G['state'], G['event']>;
   readonly save: SaveSchema<G['save']>;
   /**

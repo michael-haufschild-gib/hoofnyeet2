@@ -25,6 +25,8 @@
  *   runs it; Outcome says which sim events bank a level or end the run,
  *   banking selects a coalesced write, an immediate edit of the latest
  *   save or a fresh in-memory session that leaves storage untouched.
+ *   Autoplay records a computer player's inputs in a session, including
+ *   actions that share a simulation tick. A replay uses its own inputs.
  *   Stall and blur say whether a long frame gap or a window losing
  *   focus may pause it ('play-on': never).
  * - Presenter, TickInfo, FrameInfo, ViewContext, Layout, CuePlayer: the

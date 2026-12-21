@@ -21,33 +21,38 @@ import {
 } from '@kiln/core';
 import type { ActionMap } from '@kiln/platform';
 
+function recorded<A>(log: InputLog<A, unknown>) {
+  let next = 0;
+  return (tick: number, batch: A[]) => {
+    for (
+      let input = log.inputs[next];
+      input?.[0] === tick;
+      input = log.inputs[next]
+    ) {
+      batch.push(input[1]);
+      next += 1;
+    }
+  };
+}
+
 /**
- * `sim` stepped with the actions `log` applies at each tick instead of the
- * live ones, each told to `record` as it is applied. `sim` is a plain
- * object, as SimDefs are.
+ * Computer decisions and replay inputs both replace live presses and enter
+ * the log on the tick when the simulation receives them.
  */
-function replaying<S, A, E extends { readonly type: string }, O>(
+function playback<S, A, E extends { readonly type: string }, O>(
   sim: SimDef<S, A, E, O>,
-  log: InputLog<A, unknown>,
+  fill: (tick: number, batch: A[]) => void,
   record: (tick: number, action: A) => void,
 ): SimDef<S, A, E, O> {
   let tick = 0;
-  let next = 0;
   const batch: A[] = [];
   return {
     ...sim,
     step(s, _live, out) {
       tick += 1;
       batch.length = 0;
-      for (
-        let input = log.inputs[next];
-        input?.[0] === tick;
-        input = log.inputs[next]
-      ) {
-        batch.push(input[1]);
-        record(tick, input[1]);
-        next += 1;
-      }
+      fill(tick, batch);
+      for (const action of batch) record(tick, action);
       sim.step(s, batch, out);
     },
   };
@@ -147,8 +152,7 @@ export class Level<S, A, E extends { readonly type: string }, O> {
   readonly created: readonly E[];
   /** The view seed: hashSeed of the options' stateHash, so the same level draws the same. */
   readonly seed: number;
-  /** True while it replays a log, which ignores live input. */
-  readonly replay: boolean;
+  private readonly live: boolean;
 
   /**
    * Creates the sim from `options` and a Runner on `clock` (rebased to 0
@@ -157,12 +161,17 @@ export class Level<S, A, E extends { readonly type: string }, O> {
    * ReplayParted.
    */
   constructor(
-    sim: SimDef<S, A, E, O>,
+    game: {
+      readonly sim: SimDef<S, A, E, O>;
+      readonly stall?: RunnerOptions<A>['stall'];
+      autoplay?(): (state: DeepReadonly<S>, batch: A[]) => void;
+    },
     options: O,
     clock: ClockPort,
     log: InputLog<A, unknown> | null,
-    stall?: RunnerOptions<A>['stall'],
   ) {
+    const { sim, stall } = game;
+    const decide = log === null ? game.autoplay?.() : undefined;
     const created: E[] = [];
     const state = sim.create(options, created);
     if (!isView(state))
@@ -173,23 +182,28 @@ export class Level<S, A, E extends { readonly type: string }, O> {
     this.created = created;
     this.recorder = new InputLogRecorder<A, O>(sim, options, state, created);
     this.seed = hashSeed(stateHash(options, sim.hash));
-    this.replay = log !== null;
+    const source = log
+      ? recorded(log)
+      : decide
+        ? (_tick: number, batch: A[]) => decide(state, batch)
+        : null;
+    this.live = source === null;
     const recorder = this.recorder;
     const stepped =
-      log === null
+      source === null
         ? sim
-        : replaying(sim, log, (tick, action) => recorder.input(tick, action));
+        : playback(sim, source, (tick, action) => recorder.input(tick, action));
     const writer = log === null ? recorder : checking(recorder, log);
     this.runner = new Runner(stepped, state, { clock, log: writer, stall });
   }
 
-  /** A replay carries its own recorded releases, even when replayed in one sitting. */
+  /** Only a human player can leave physical contacts down over a pause. */
   resume(cancel?: A): void {
-    this.runner.resume(this.replay ? undefined : cancel);
+    this.runner.resume(this.live ? cancel : undefined);
   }
 
-  /** Queues a live action, stamped `eventMs` or untimed (null); a replay ignores it. */
+  /** Queues a live action, stamped `eventMs` or untimed (null). */
   input(action: A, eventMs: number | null): void {
-    if (!this.replay) this.runner.input(action, eventMs);
+    if (this.live) this.runner.input(action, eventMs);
   }
 }

@@ -260,6 +260,7 @@ void test('the benchmark instruments the live pause and every required producer 
   const probe = furyProfilePlugin();
   const sources = shippedRoots(root).map((dir) => dir + '/**/*.{ts,tsx}');
   let run;
+  let level;
   let title;
   let launch;
   for (const file of globSync(sources, { cwd: root })) {
@@ -267,10 +268,16 @@ void test('the benchmark instruments the live pause and every required producer 
     const output = probe.transform(readFileSync(path, 'utf8'), path);
     if (path.endsWith(join('packages', 'host', 'src', 'run.ts')))
       run = output?.code;
+    if (path.endsWith(join('packages', 'host', 'src', 'level.ts')))
+      level = output?.code;
     if (path.endsWith(join('ui', 'title-plan.ts'))) title = output?.code;
     if (path.endsWith(join('ui', 'fury-app.tsx'))) launch = output?.code;
   }
   probe.buildEnd(null);
+  assert.match(
+    level,
+    /__furyBench\.input\(action,eventMs,!this\.live\);if \(this\.live\) this\.runner\.input/,
+  );
   assert.match(title, /readBoot\(\).*__furyBench\.boot/);
   assert.match(
     launch,

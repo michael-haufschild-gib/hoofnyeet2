@@ -97,12 +97,13 @@ export class LiveRun<
     this.def = def;
     this.d = d;
     this.replay = replay;
-    this.bank = openRunBank(def.save, def.banking, d.platform);
+    const banking = def.autoplay ? 'session' : def.banking;
+    this.bank = openRunBank(def.save, banking, d.platform);
     this.save = this.bank.save;
     this.screen = signal(def.flow.initial);
     this.layout = signal(d.platform.viewport.get());
     this.clock = runClock(def.clock, d.audio.device, d.platform.frames);
-    const haptics = replay === null ? d.platform.haptics : null;
+    const haptics = replay || def.autoplay ? null : d.platform.haptics;
     this.cues = new CuePlanner(def.cues, d.audio, haptics, this.clock.place);
     this.actions = actionsOf(def.input);
     this.ends = this.listen();
@@ -225,8 +226,7 @@ export class LiveRun<
   /** Creates the level's sim and starts drawing it. */
   private play(o: G['options']): void {
     const { render, platform } = this.d;
-    const { sim, stall } = this.def;
-    const level = new Level(sim, o, this.clock.clock, this.replay, stall);
+    const level = new Level(this.def, o, this.clock.clock, this.replay);
     this.level = level;
     const pump = this.pump ?? this.build();
     if (this.pump === null) this.pump = pump;
@@ -247,6 +247,7 @@ export class LiveRun<
     const presenters = this.def.scene({
       render: this.d.render,
       cues: {
+        suppressHaptics: this.replay !== null || !!this.def.autoplay,
         play: (cue, key) => {
           if (this.level !== null) this.cues.named(cue, key, this.level.view);
         },

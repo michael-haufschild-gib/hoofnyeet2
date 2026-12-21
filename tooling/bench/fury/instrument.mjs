@@ -183,8 +183,8 @@ const edits = [
   ],
   [
     PACKAGES + 'host/src/level.ts',
-    'if (!this.replay) this.runner.input(action, eventMs);',
-    M + '.input(action,eventMs,this.replay);$&',
+    'if (this.live) this.runner.input(action, eventMs);',
+    M + '.input(action,eventMs,!this.live);$&',
   ],
   [
     PACKAGES + 'host/src/pump.ts',

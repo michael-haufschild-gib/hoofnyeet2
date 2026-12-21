@@ -1,9 +1,11 @@
 import { Container, type MeshSimple, type Texture } from 'pixi.js';
 import { ease, type Tier } from '../../../../../../packages/core/src/index';
 import { Atlas } from '../../../../../../packages/render/src/index';
+import type { FuryArt } from '../../art';
 import { BANQUET_PIECES, dinnerJoint, type BanquetArt } from './pieces';
 import { banquetCutout } from './silhouettes';
 import { SleepingRoast } from './roast';
+import { CARVING_TIME } from './carve';
 
 const HANGERS = [
   [310, 169],
@@ -42,11 +44,12 @@ export class DinnerBell {
   private readonly roast: SleepingRoast;
   private readonly cover: MeshSimple;
   private readonly cords;
+  private serving = false;
 
-  constructor(sheet: Texture) {
+  constructor(sheet: Texture, art: FuryArt) {
     const parts = new Atlas(sheet, BANQUET_PIECES);
     this.view.once('destroyed', () => parts.destroy());
-    this.roast = new SleepingRoast(this.rig, parts);
+    this.roast = new SleepingRoast(this.rig, parts, art);
     this.cords = suspend(this.rig, parts);
     this.cover = banquetCutout(this.rig, parts, 'cloche', 478, 405, 306, 385);
     banquetCutout(this.view, parts, 'tray', 208, 542, 0, 0);
@@ -106,6 +109,7 @@ export class DinnerBell {
     left: number,
     right: number,
     lift: number,
+    served: number,
   ) {
     const phase = t % 7.15;
     const slam =
@@ -123,8 +127,21 @@ export class DinnerBell {
     const awake = panic + (1 - panic) * enter;
     this.volley(t, age, rise, ready * lift, right - left);
     if (enter < 1) this.swing(t, phase, slam, enter);
+    if (served >= 0) {
+      const hoist = ease.smoothstep((served - 0.04) / 0.38);
+      this.cover.y +=
+        (224 - this.cover.y) * hoist - 24 * bounce(served - 0.42, 0.47);
+      this.cover.rotation -= 0.09 * hoist;
+    }
     this.hang();
-    this.roast.recoil(t, awake, panic * (1 - enter) + first, pressed, lift);
+    const wince = served < 0 ? 0 : bounce(served - CARVING_TIME, 0.34);
+    this.roast.recoil(
+      t,
+      awake,
+      panic * (1 - enter) + first + wince,
+      pressed,
+      lift,
+    );
     this.roast.kick(
       this.cover,
       t,
@@ -134,5 +151,9 @@ export class DinnerBell {
       left,
       right,
     );
+    if (served >= 0 || this.serving) {
+      this.serving = served >= 0;
+      this.roast.carve(served, ease.linear((1 - this.rig.scale.x) / 0.12));
+    }
   }
 }

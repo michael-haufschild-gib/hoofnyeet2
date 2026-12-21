@@ -1,7 +1,9 @@
 import { Container, type Sprite, type Texture } from 'pixi.js';
 import { ease, type Tier } from '../../../../../../packages/core/src/index';
 import { Atlas } from '../../../../../../packages/render/src/index';
+import type { FuryArt } from '../../art';
 import { RoyalClaw } from './claw';
+import { MilkOrbit } from './orbit';
 import { dinnerJoint, ORBIT_PIECES, type OrbitArt } from './pieces';
 
 const TAU = Math.PI * 2;
@@ -84,8 +86,9 @@ export class RoyalHeist {
   private readonly ship: Sprite;
   private readonly claw: RoyalClaw;
   private readonly rat: CheeseKing;
+  readonly orbit: MilkOrbit;
 
-  constructor(sheet: Texture) {
+  constructor(sheet: Texture, art: FuryArt) {
     const parts = new Atlas(sheet, ORBIT_PIECES);
     this.view.once('destroyed', () => parts.destroy());
     const escort = parts.frame('escort');
@@ -102,6 +105,7 @@ export class RoyalHeist {
     this.rat = new CheeseKing(parts);
     this.rig.addChild(this.rat.view);
     this.claw = new RoyalClaw(this.rig, parts);
+    this.orbit = new MilkOrbit(this.rig, art);
   }
 
   /** The saucer stalks the cart. A stolen crown jerks it down for the rollicking takeover. */
@@ -190,6 +194,7 @@ export class RoyalHeist {
     left: number,
     right: number,
     lift: number,
+    served: number,
   ) {
     const phase = t % LAP;
     const rise =
@@ -212,5 +217,6 @@ export class RoyalHeist {
     this.scout.x = 790 + 472 * span * Math.sin(0.63 * t);
     this.scout.y = 313 + 108 * Math.sin(1.26 * t);
     this.scout.rotation = 0.31 * Math.cos(0.63 * t);
+    this.orbit.frame(this.ship, age, served, lift);
   }
 }

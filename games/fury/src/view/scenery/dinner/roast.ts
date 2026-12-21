@@ -1,5 +1,7 @@
 import { Container, type MeshSimple, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
+import type { FuryArt } from '../../art';
+import { SelfService } from './carve';
 import { dinnerJoint, type BanquetArt } from './pieces';
 import { banquetCutout } from './silhouettes';
 
@@ -85,7 +87,7 @@ class SideEye {
 }
 
 class Drumstick {
-  private readonly leg: MeshSimple;
+  readonly leg: MeshSimple;
   private readonly toe: number;
   private readonly length: number;
   private readonly offsetX: number;
@@ -130,14 +132,23 @@ export class SleepingRoast {
   private readonly face: SideEye;
   private readonly near: Drumstick;
   private readonly far: Drumstick;
+  private readonly service: SelfService;
 
-  constructor(parent: Container, parts: BanquetArt) {
+  constructor(parent: Container, parts: BanquetArt, art: FuryArt) {
     this.body = parent.addChild(new Container({ label: 'poultry' }));
     this.body.pivot.set(442, 636);
     this.far = new Drumstick(this.body, parts, false);
     this.near = new Drumstick(this.body, parts, true);
     banquetCutout(this.body, parts, 'roast', 240, 436, 0, 0);
+    this.service = new SelfService(this.body, art);
     this.face = new SideEye(this.body, parts);
+  }
+
+  carve(age: number, short: number) {
+    // Scoot right across the platter, away from the sign and the left score labels.
+    const skid = ease.smoothstep((age - 0.07) / 0.41);
+    this.body.x += skid * (112 + 171 * short);
+    this.service.frame(age, this.near.leg, short);
   }
 
   /** Keep the weight on the plate. Only contact compresses the breast. */

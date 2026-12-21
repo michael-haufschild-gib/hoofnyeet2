@@ -1,6 +1,7 @@
 import type { Texture } from 'pixi.js';
 import { ease, type Tier } from '../../../../../../packages/core/src/index';
 import type { Side } from '../../../sim/types/types';
+import type { FuryArt } from '../../art';
 import { DinnerBell } from './feast';
 import { RoyalHeist } from './moon';
 
@@ -40,6 +41,7 @@ export class DinnerMotion {
   private readonly left = new Stroke();
   private readonly right = new Stroke();
   private struck: number | null = null;
+  private served: number | null = null;
   private airborne = 0;
   private lastKick = -1;
 
@@ -47,10 +49,13 @@ export class DinnerMotion {
     scene: keyof typeof DINNER_FIT,
     picture: Texture,
     sheet: Texture,
+    art: FuryArt,
   ) {
     this.fit = DINNER_FIT[scene];
     this.stage =
-      scene === 'moon' ? new RoyalHeist(sheet) : new DinnerBell(sheet);
+      scene === 'moon'
+        ? new RoyalHeist(sheet, art)
+        : new DinnerBell(sheet, art);
     this.view = this.stage.view;
     this.view.scale.set(picture.width / 1536, picture.height / 1024);
   }
@@ -62,12 +67,19 @@ export class DinnerMotion {
     const rig = this.stage.rig;
     rig.pivot.set(x, ground);
     rig.position.set(x, ground);
-    rig.scale.set(Math.max(0.51, Math.min(1, room / height)));
+    const floor = this.stage instanceof RoyalHeist ? 0.35 : 0.51;
+    rig.scale.set(Math.max(floor, Math.min(1, room / height)));
   }
 
   /** The first special or wounded boss permanently turns the tables. @hot */
   wreck(seconds: number) {
     if (this.struck === null) this.struck = seconds;
+  }
+
+  /** Only the fight's closing bell, including an indirect finish between draws. */
+  serve(seconds: number) {
+    this.wreck(seconds);
+    this.served ??= seconds;
   }
 
   /** Either foot can catch the same falling prop. Bring it back to the new contact first. */
@@ -82,6 +94,8 @@ export class DinnerMotion {
 
   /** React once per connected hoof, including a simultaneous pair. @hot */
   kick(seconds: number, side: Side) {
+    if (this.struck !== null && this.stage instanceof RoyalHeist)
+      this.stage.orbit.push(seconds - this.struck, side);
     const leg = side === -1 ? this.left : this.right;
     leg.kick(seconds);
     this.airborne = this.flight(seconds);
@@ -104,6 +118,7 @@ export class DinnerMotion {
       this.left.sample(clock),
       this.right.sample(clock),
       this.flight(clock),
+      this.served === null || !active ? -1 : seconds - this.served,
     );
   }
 }

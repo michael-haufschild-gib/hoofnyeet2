@@ -1,5 +1,7 @@
 import { Container, type Sprite } from 'pixi.js';
 import { ease, type Tier } from '../../../../../../packages/core/src/index';
+import type { FuryArt } from '../../art';
+import { RunningLeg } from '../dinner/leg';
 import { midwayArc, midwayJoint, midwayMount } from './mechanism';
 import type { MidwaySheet } from './pages';
 import type { MidwayWreck } from './wreck';
@@ -116,11 +118,13 @@ class PickleWaiter {
   private readonly waiter: Sprite;
   private readonly roller: Sprite;
   private readonly tray: Sprite;
+  private readonly guest: RunningLeg;
 
-  constructor(booths: Container, art: MidwaySheet) {
+  constructor(booths: Container, art: MidwaySheet, cast: FuryArt) {
     booths.addChild(this.cart);
     this.roller = midwayJoint(this.cart, art, 'roller', 0, 0, 16, 21);
     this.tray = midwayJoint(this.cart, art, 'tray', 0, -11, 34, 22);
+    this.guest = new RunningLeg(this.cart, cast);
     this.waiter = midwayJoint(this.cart, art, 'pickle', 0, -23, 34, 62);
   }
 
@@ -170,9 +174,25 @@ class PickleWaiter {
     this.waiter.y -=
       (2 + 41 * rise * room) * leap + 28 * size * (1 - Math.cos(turn));
     this.waiter.rotation += turn;
+    this.hitchhiker(age, room);
   }
 
-  frame(t: number, press: number) {
+  /** The runaway hops out from under the waiter and keeps pace on the right rim. */
+  private hitchhiker(age: number, room: number) {
+    const leg = this.guest.view;
+    const up = ease.smoothstep((age - 0.3) / 0.27);
+    leg.visible = up > 0;
+    if (!leg.visible) return;
+    const scale = (0.18 + 0.55 * room) * up;
+    const rim = this.tray.scale.x * 30 * up;
+    leg.scale.set(scale);
+    leg.x = rim * Math.cos(this.tray.rotation);
+    leg.y = this.tray.y + rim * Math.sin(this.tray.rotation) - 76 * scale;
+    this.guest.pedal(age);
+  }
+
+  frame(t: number, press: number, age: number) {
+    if (age < 0 && this.guest.view.visible) this.guest.view.visible = false;
     const start = ease.outCubic((t - 0.36) / 1.68);
     const escape = ease.inQuad((t - 4.4) / 2.19);
     const flight = midwayArc(t - 4.28, 1.28) + 0.27 * midwayArc(t - 5.56, 0.52);
@@ -208,7 +228,7 @@ export class LastRitesDiner {
   private readonly bottles: Condiment[];
   private room = 1;
 
-  constructor(art: MidwaySheet) {
+  constructor(art: MidwaySheet, cast: FuryArt) {
     const booths = this.view.addChild(new Container());
     const sauce = new Container();
     this.bottles = [
@@ -217,7 +237,7 @@ export class LastRitesDiner {
       new Condiment(booths, sauce, art, 1020, true),
       new Condiment(booths, sauce, art, 1148, false),
     ];
-    this.waiter = new PickleWaiter(booths, art);
+    this.waiter = new PickleWaiter(booths, art, cast);
     this.view.addChild(this.lid);
     this.lid.position.set(1411, 420);
     this.lid.pivot.copyFrom(this.lid.position);
@@ -265,7 +285,7 @@ export class LastRitesDiner {
       0.65 * midwayArc(age - 0.18, 0.57);
     this.fringe.rotation =
       0.074 * Math.sin(time * 4.3 - 0.8) + 0.78 * flap * Math.sin(t * 8.6);
-    this.waiter.frame(t, press);
+    this.waiter.frame(t, press, age);
     if (wreck) this.waiter.pin(wreck, this.room);
     for (let i = 0; i < this.bottles.length; i++) {
       const bottle = this.bottles[i];

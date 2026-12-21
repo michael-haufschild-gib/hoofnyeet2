@@ -2,6 +2,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
+import { FuryArt } from '../../src/view/art';
 import { DinnerMotion, DINNER_FIT } from '../../src/view/scenery/dinner/dinner';
 import type { banquetCutout } from '../../src/view/scenery/dinner/silhouettes';
 
@@ -15,9 +16,11 @@ function stage(t: TestContext, realm: keyof typeof DINNER_FIT) {
     moon ? new FakeBitmap(428, 192) : new FakeBitmap(768, 384),
     realm + '-parts',
   );
-  const scene = new DinnerMotion(realm, picture, parts);
+  const art = new FuryArt();
+  const scene = new DinnerMotion(realm, picture, parts, art);
   t.after(() => {
     if (!scene.view.destroyed) scene.view.destroy({ children: true });
+    art.dispose();
     parts.destroy(true);
     picture.destroy(true);
   });

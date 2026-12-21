@@ -46,10 +46,10 @@ function props(level: number, art: FuryArt) {
 function dress({ level, id }: Venue, art: FuryArt, picture: Texture) {
   const parts = props(level, art);
   if (isMidwayLevel(level) && parts)
-    return new MidwayMotion(level, picture, parts);
+    return new MidwayMotion(level, picture, parts, art);
   if (level > CIRCUIT) return new ReturnVenue(level, picture, parts);
   if ((id === 'moon' || id === 'feast') && parts)
-    return new DinnerMotion(id, picture, parts);
+    return new DinnerMotion(id, picture, parts, art);
   return home(id, art, picture);
 }
 
@@ -226,11 +226,22 @@ export class Painting {
     if (!events.length || this.mill) return;
     powerStrokes(this, s.time, events);
     for (const ev of events) {
-      if (ev.type !== 'kick' || ev.d <= 0) continue;
-      // A returned shot can wound the boss and finish the fight between draws.
-      if (!this.wrecked && (holdsBank(s) || stageDamage(s))) this.wreck();
-      this.kick(ev.side);
+      if (ev.type === 'phase' && ev.phase === 'clear') this.serve();
+      if (ev.type === 'kick' && ev.d > 0) this.connect(s, ev.side);
     }
+  }
+
+  // A returned shot can wound the boss and finish the fight between draws.
+  private connect(s: FuryState, side: Side) {
+    if (!this.wrecked && (holdsBank(s) || stageDamage(s))) this.wreck();
+    this.kick(side);
+  }
+
+  private serve() {
+    const a = this.main.details;
+    const b = this.mirror.details;
+    if (a instanceof DinnerMotion) a.serve(this.time);
+    if (b instanceof DinnerMotion) b.serve(this.time);
   }
 
   /** Even the first blow can advance the machine it breaks. */

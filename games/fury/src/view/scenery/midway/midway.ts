@@ -2,6 +2,7 @@ import type { Texture } from 'pixi.js';
 import type { Tier } from '../../../../../../packages/core/src/index';
 import { Atlas } from '../../../../../../packages/render/src/index';
 import type { Side } from '../../../sim/types/types';
+import type { FuryArt } from '../../art';
 import { finaleMechanism } from '../finale/finale';
 import { YolkBelt } from './brooder';
 import { LastRitesDiner } from './diner';
@@ -20,7 +21,7 @@ import { SecondhandSouls } from './souls';
 import { EggWash } from './washer';
 import { MidwayWreck } from './wreck';
 
-function mechanism(level: MidwayLevel, parts: MidwaySheet) {
+function mechanism(level: MidwayLevel, parts: MidwaySheet, art: FuryArt) {
   switch (level) {
     case 17:
       return new EggCupNebula(parts);
@@ -29,7 +30,7 @@ function mechanism(level: MidwayLevel, parts: MidwaySheet) {
     case 19:
       return new PorcelainFleet(parts);
     case 20:
-      return new LastRitesDiner(parts);
+      return new LastRitesDiner(parts, art);
     case 29:
       return new YolkBelt(parts);
     case 30:
@@ -52,12 +53,17 @@ export class MidwayMotion {
   private readonly sheet;
   private readonly damage = new MidwayWreck();
 
-  constructor(level: MidwayLevel, picture: Texture, sheet: Texture) {
-    const art = new Atlas(sheet, midwayPage(level).frames);
-    this.sheet = art;
-    this.stage = mechanism(level, art);
+  constructor(
+    level: MidwayLevel,
+    picture: Texture,
+    sheet: Texture,
+    art: FuryArt,
+  ) {
+    const parts = new Atlas(sheet, midwayPage(level).frames);
+    this.sheet = parts;
+    this.stage = mechanism(level, parts, art);
     this.view = this.stage.view;
-    this.view.once('destroyed', () => art.destroy());
+    this.view.once('destroyed', () => parts.destroy());
     this.view.scale.set(picture.width / 1536, picture.height / 1024);
     this.ridge = MIDWAY_FIT[level].ridge;
   }

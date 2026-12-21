@@ -4,6 +4,7 @@ import type { Painting } from '../../src/view/scenery/painting';
 import { fitLayout } from '../../src/view/stage';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
+import { FuryArt } from '../../src/view/art';
 import { MidwayMotion } from '../../src/view/scenery/midway/midway';
 import {
   midwayPage,
@@ -16,9 +17,11 @@ export function midwayScene(t: TestContext, level: MidwayLevel, size = 1368) {
   const { width, height } = midwayPage(level);
   const plate = bitmapTexture(new FakeBitmap(size, (size * 2) / 3), 'place');
   const sheet = bitmapTexture(new FakeBitmap(width, height), 'parts');
-  const rig = new MidwayMotion(level, plate, sheet);
+  const art = new FuryArt();
+  const rig = new MidwayMotion(level, plate, sheet, art);
   t.after(() => {
     if (!rig.view.destroyed) rig.view.destroy({ children: true });
+    art.dispose();
     sheet.destroy(true);
     plate.destroy(true);
   });

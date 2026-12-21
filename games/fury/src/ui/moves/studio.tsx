@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useFuryDialog } from '../keyboard/back';
 import type { PreparedHost } from '../../../../../packages/host/src/index';
 import { GameViewport } from '../../../../../packages/react/src/index';
 import { FOOTWORK_BILL } from '../../content/footwork';
@@ -133,14 +134,12 @@ export function PracticeFloor(props: RoomProps) {
   const { round } = trial;
   const show =
     earnedSide(figure, round) !== null && finished !== round ? round : null;
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useFuryDialog(
+    onBack,
+    typeof room === 'string' ? room : 'ready',
+  );
   const mouse = usePracticeMouse(dialog, trial, session !== null);
   usePad(dialog, trial, session !== null);
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
   return (
     <dialog
       ref={dialog}

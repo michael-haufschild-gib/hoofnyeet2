@@ -69,6 +69,25 @@ function room(page: number) {
   return { input, frame, tap, strokes, fight, menu };
 }
 
+void test('Practice inherits confirm and Start without a false note and takes a fresh shoulder on the same poll', () => {
+  const { input, frame, tap, strokes, fight, menu } = room(1);
+  input.handoffPad([0, 9]);
+  input.samplePad([0, 9, 4], 100);
+  input.samplePad([], 110);
+  tap(4, 200);
+  tap(6, 300);
+  tap(0, 400);
+  assert.deepEqual(strokes.filter(Array.isArray), [
+    ['L', 100],
+    ['L', 200],
+    ['P', 300],
+    ['S', 400],
+  ]);
+  assert.equal(frame(450), 'complete');
+  assert.deepEqual(fight, []);
+  assert.deepEqual(menu, []);
+});
+
 void test('Practice page four uses the shoulder sample gap in either order across two display frames', () => {
   for (const [first, second, pair] of [
     [4, 5, 'LR'],

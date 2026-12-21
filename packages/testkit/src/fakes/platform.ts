@@ -70,6 +70,12 @@ export class FakePlatformInput extends FakeInput<Json> {
     };
   }
 
+  /** Samples are synchronous here. Supply a between-frame hold to model a real controller handoff. */
+  handoffPad(down?: readonly number[], index = 0): void {
+    if (down)
+      this.held.set(index, (this.held.get(index) ?? 0) | buttonMask(down));
+  }
+
   override press(
     action: Json,
     atMs: number,

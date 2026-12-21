@@ -97,6 +97,7 @@ export function useNewMove({ host, run, kit, status, ui }: DropProps) {
     run.resume();
   };
   return {
+    dismiss: visible ? back : undefined,
     card: visible ? (
       <NewMove
         stop={stop + 1}

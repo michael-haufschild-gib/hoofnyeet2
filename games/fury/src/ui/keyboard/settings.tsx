@@ -1,7 +1,7 @@
+import { useFuryDialog } from './back';
 import {
   useContext,
   useLayoutEffect,
-  useRef,
   useState,
   type KeyboardEvent,
   type ContextType,
@@ -113,26 +113,19 @@ function instruction(edit: KeyEdit) {
   return 'Pick a key or mouse control. Press extra buttons over the mouse menu.';
 }
 
-function useSheet(lifecycle: Page['lifecycle'], change: SetEdit) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    const leave = lifecycle.on((event) => {
-      if (event === 'blur' || event === 'hidden' || event === 'pagehide')
-        change((current) =>
-          current.mode === 'idle'
-            ? current
-            : { mode: 'idle', keys: current.keys },
-        );
-    });
-    return () => {
-      leave();
-      node?.close();
-    };
-  }, [lifecycle, change]);
-
-  return dialog;
+function useCancelCapture(lifecycle: Page['lifecycle'], change: SetEdit) {
+  useLayoutEffect(
+    () =>
+      lifecycle.on((event) => {
+        if (event === 'blur' || event === 'hidden' || event === 'pagehide')
+          change((current) =>
+            current.mode === 'idle'
+              ? current
+              : { mode: 'idle', keys: current.keys },
+          );
+      }),
+    [lifecycle, change],
+  );
 }
 
 function listen(
@@ -163,9 +156,10 @@ function Sheet({
     mode: 'idle',
     keys: keyboard.layout.get(),
   }));
-  const dialog = useSheet(page.lifecycle, change);
   const back = () =>
     edit.mode === 'idle' ? close() : change({ mode: 'idle', keys: edit.keys });
+  const dialog = useFuryDialog(back);
+  useCancelCapture(page.lifecycle, change);
   const save = () => {
     if (edit.mode === 'swap')
       return change({

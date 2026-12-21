@@ -2,10 +2,11 @@ import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
 import { KeyboardSettings } from './keyboard/settings';
+import { useFuryDialog } from './keyboard/back';
 import { useKeyLayout } from './keyboard/context';
 import { usePadLegend } from './keyboard/description';
 import { FACTORY_KEYS, mouseLabel, type KeyLayout } from '../save/keyboard';
-import { useLayoutEffect, useContext, useRef } from 'react';
+import { useLayoutEffect, useContext } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import { venueAt } from '../sim/content/venues';
@@ -132,21 +133,16 @@ function PosterHeading({ title }: Pick<PosterProps, 'title'>) {
   );
 }
 
-function usePosterDialog() {
+function usePosterDialog(back: () => void) {
   const pad = usePadLegend();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
+  const dialog = useFuryDialog(back);
   useLayoutEffect(() => {
     const sheet = dialog.current;
     if (!pad || !sheet || sheet.querySelector('dialog[open]')) return;
     // Switching to a controller can hide the focused remapping button.
     if (!sheet.querySelector(':focus')?.getClientRects().length)
       sheet.querySelector<HTMLButtonElement>('.fury-play')?.focus();
-  }, [pad]);
+  }, [dialog, pad]);
   return dialog;
 }
 
@@ -162,7 +158,7 @@ function Poster({
   children,
 }: PosterProps) {
   const keys = KEYS[device];
-  const dialog = usePosterDialog();
+  const dialog = usePosterDialog(onBack);
   const heading = <PosterHeading title={title} />;
   const action = (
     <MenuButton

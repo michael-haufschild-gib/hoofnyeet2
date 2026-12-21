@@ -6,12 +6,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { signal } from '../../../../packages/core/src/index';
+import { useTitleSave } from './start/save';
 import type { PreparedHost, Run } from '../../../../packages/host/src/index';
-import {
-  openStore,
-  type SaveStore,
-} from '../../../../packages/platform/src/index';
 import {
   usePreparedHost,
   useSignal,
@@ -21,7 +17,6 @@ import { HeldFrames } from '../debug';
 import {
   createFuryHost,
   type FuryServices,
-  furyAudio,
   loadFight,
   preparedFight,
   playingHost,
@@ -29,8 +24,9 @@ import {
 import type { FuryKit, FuryTypes } from '../game';
 import { wireFuryPad } from '../input';
 import { FuryKeyboard } from '../keyboard';
+import { BackPage, furyBack } from './keyboard/back';
 import { KeyboardPage } from './keyboard/context';
-import { FURY_SAVE, type FurySave } from '../save/save';
+import type { FurySave } from '../save/save';
 import { furyClock } from '../sim/clock';
 import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
@@ -42,74 +38,6 @@ import { loadingTicket, type LoadingTicket } from './paper/loading';
 import { FuryTitle } from './fury-title';
 import { FURY_BOOT, useTitlePlan } from './title-plan';
 import { optionsFor, type FuryPlan } from './selection';
-
-/** Why the latest write kept no progress, or an empty string. */
-function problemOf(result: 'ok' | 'quota' | 'blocked' | 'unavailable') {
-  if (result === 'ok') return '';
-  return result === 'quota'
-    ? 'Storage is full. Progress wasn’t saved.'
-    : 'Storage is blocked. Progress wasn’t saved.';
-}
-
-function saveWarning(store: SaveStore<FurySave>) {
-  const { opened } = store;
-  if (opened.from !== 'fresh') return '';
-  if (opened.why === 'newer')
-    return 'A newer version made your save. This game can’t overwrite it.';
-  if (opened.why === 'corrupt')
-    return 'Your save is damaged. A new game will start at level 1.';
-  return '';
-}
-
-interface SavedTitle {
-  save: FurySave;
-  audio: FuryAudio;
-  problem: string;
-}
-
-/** The title and the run take turns owning the store, including changes from other tabs. */
-function useTitleSave(host: PreparedHost, open: boolean) {
-  const store = useRef<SaveStore<FurySave> | null>(null);
-  const [shown] = useState(() => signal<SavedTitle | null>(null));
-  const current = useSignal(shown);
-  useLayoutEffect(() => {
-    if (!open) return undefined;
-    const { kv, lifecycle } = host.platform;
-    const opened = openStore(FURY_SAVE, kv, lifecycle);
-    store.current = opened;
-    const audio = shown.get()?.audio ?? furyAudio(host);
-    const display = (save: FurySave, problem = '') => {
-      audio.setMix(save);
-      shown.set({ audio, save, problem });
-    };
-    display(opened.read(), saveWarning(opened));
-    const leave = audio.menu.open(lifecycle);
-    const unbind = host.platform.input.onGesture(audio.menu.gesture);
-    const stop = opened.external((save) => display(save));
-    return () => {
-      unbind();
-      leave();
-      stop();
-      opened.close();
-      store.current = null;
-    };
-  }, [host, open, shown]);
-  const toggle = (part: 'music' | 'effects', unlock: boolean) => {
-    const opened = store.current;
-    if (unlock || !opened || !current) return;
-    const enabled = !opened.read()[part];
-    const result = opened.commit((latest) => ({ ...latest, [part]: enabled }));
-    const save = opened.read();
-    const problem =
-      result === 'blocked'
-        ? saveWarning(opened) || problemOf(result)
-        : problemOf(result);
-    const { audio } = current;
-    audio.setMix(save);
-    shown.set({ audio, save, problem });
-  };
-  return { current, toggle };
-}
 
 /** A failed launch keeps its original plan, including the seed for a retry. */
 type Screen =
@@ -231,13 +159,26 @@ function RunPage({ host, screen, onQuit }: RunProps) {
 function FuryPage({
   host,
   prefersReducedData,
-}: { host: PreparedHost } & Pick<FuryServices, 'prefersReducedData'>) {
+  onSystemBack,
+  sound,
+}: { host: PreparedHost } & Pick<
+  FuryServices,
+  'prefersReducedData' | 'onSystemBack' | 'sound'
+>) {
   const [screen, setScreen] = useState<Screen>(TITLE);
-  const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
-  const playback = useSignal(current?.audio.menu.status ?? null);
+  const { current, toggle, playback } = useTitleSave(
+    host,
+    screen.kind !== 'run',
+    sound,
+  );
   const [keyboard] = useState(() => new FuryKeyboard());
   useLayoutEffect(() => keyboard.open(host.platform), [host, keyboard]);
   const starting = useRef(false);
+  const [back] = useState(furyBack);
+  useLayoutEffect(
+    () => onSystemBack?.(() => back.request(starting.current)),
+    [back, onSystemBack],
+  );
   const bindPad = useCallback(
     (root: HTMLElement | null) =>
       wireFuryPad(host.platform.input, root, keyboard.pad),
@@ -289,21 +230,18 @@ function FuryPage({
     <KeyboardPage
       value={{
         keyboard,
+        input: host.platform.input,
         lifecycle: host.platform.lifecycle,
         mobile: host.platform.deviceClass === 'mobile',
       }}
     >
-      {content}
+      <BackPage value={back}>{content}</BackPage>
     </KeyboardPage>
   );
 }
 
 /** The page's host, or what to show while it boots or when the browser cannot draw it. */
-function FuryGame({
-  createPlatform,
-  prefersReducedData,
-  prepareRenderer,
-}: FuryServices) {
+function FuryGame({ createPlatform, prepareRenderer, ...page }: FuryServices) {
   const make = useCallback(
     (container: HTMLElement) =>
       createFuryHost(
@@ -311,8 +249,9 @@ function FuryGame({
         createPlatform,
         prepareRenderer,
         FURY_BOOT.hold === true,
+        page.sound?.output,
       ),
-    [createPlatform, prepareRenderer],
+    [createPlatform, prepareRenderer, page.sound?.output],
   );
   const host = usePreparedHost(make);
   const active = useSignal(
@@ -336,7 +275,7 @@ function FuryGame({
         </section>
       </main>
     );
-  return <FuryPage host={host} prefersReducedData={prefersReducedData} />;
+  return <FuryPage host={host} {...page} />;
 }
 
 /** Names the tab after the brawl and darkens the browser's bars to match. */

@@ -22,6 +22,7 @@ import { FuryStats } from './fury-stats';
 import { TitleHead, TitleGlyph } from './fury-title-art';
 import type { FuryPlayback } from '../audio/menu';
 import { MixerButtons } from './paper/mixer';
+import { useSystemBack } from './keyboard/back';
 import { TitleFilm } from './matinee/film';
 import './fury-title.css';
 import './fury-title-controls.css';
@@ -297,6 +298,7 @@ export function FuryTitle({
   const selected = selectedMode(level, menu);
   useEffect(() => onSelect(selected), [onSelect, selected]);
   const back = () => setMenu(null);
+  useSystemBack(menu === null ? 'title' : back);
   const sheet = menu === 'sheet';
   const choose = (mode: FuryMode) => {
     const guide = guideBeforePlay(mode, device, level);

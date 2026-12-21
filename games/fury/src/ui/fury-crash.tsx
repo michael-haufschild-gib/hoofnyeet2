@@ -1,6 +1,7 @@
 import { refreshModulePreloads } from '../../../../packages/assets/src/index';
 import type { PreparedHost } from '../../../../packages/host/src/index';
 import { MenuButton } from './paper/button';
+import { useSystemBack } from './keyboard/back';
 import {
   Component,
   Fragment,
@@ -180,6 +181,7 @@ export function useLoadRetry(
 
 /** Failed to load the opening brawl or the next stop on the trip. */
 export function FuryLoadError({ reloadHost, onRetry, onQuit }: LoadErrorProps) {
+  useSystemBack(onQuit);
   const { offline, label, button } = useLoadRetry(reloadHost, onRetry);
   return (
     <section className="fury-crash" role="alert" data-kiln-arrows="">

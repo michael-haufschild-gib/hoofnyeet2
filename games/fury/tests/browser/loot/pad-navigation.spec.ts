@@ -44,6 +44,55 @@ async function title(page: Page) {
   return storedFury(page);
 }
 
+test('an unpolled A cannot dismiss Pause on Escape or buy a card on Resume, but the next press picks once', async ({
+  page,
+}) => {
+  await mountStandardPad(page);
+  const { prizes } = await prizeBooth(page, fourTickets());
+  const before = await furyState(page);
+  const resume = page.getByRole('button', { name: 'Back to the violence' });
+  // Change the device state before the activating event reaches Fury, without allowing a poll in between.
+  const arm = (target: Locator, event: 'keydown' | 'click') =>
+    target.evaluate((node, type) => {
+      node.addEventListener(
+        type,
+        () => {
+          window.furyTestPad.down = [0];
+        },
+        {
+          capture: true,
+          once: true,
+        },
+      );
+    }, event);
+  const unchanged = async (target: Locator) => {
+    expect(await page.evaluate(() => window.furyTestPad.down)).toEqual([0]);
+    await sample(page, 0);
+    await sample(page);
+    await expect(target).toBeFocused();
+    expect(await furyState(page)).toMatchObject({
+      step: before.step,
+      phase: 'pick',
+      tally: { coins: 128 },
+      rerolls: 0,
+      offer: before.offer,
+      perks: ['discount'],
+    });
+  };
+  await sample(page);
+  await arm(prizes, 'keydown');
+  await page.keyboard.press('Escape');
+  await unchanged(resume);
+  await arm(resume, 'click');
+  await resume.click();
+  await unchanged(prizes);
+  await press(page, 0);
+  expect(await furyState(page)).toMatchObject({
+    phase: 'travel',
+    perks: ['discount', 'spikes'],
+  });
+});
+
 test('Start over a bribe pauses the tray and consumes both chords before one fresh reroll and pick', async ({
   page,
 }) => {

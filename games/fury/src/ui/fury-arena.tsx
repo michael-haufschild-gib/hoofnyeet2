@@ -2,6 +2,7 @@ import { useNewMove } from './moves/unlock';
 import { LOCAL_POWER, powerFor } from '../local-power';
 import { PowerBadge } from './local/power';
 import { PadDescription } from './keyboard/description';
+import { useArenaBack } from './keyboard/back';
 import { powerAvailable } from '../sim/types/footwork';
 import { PaperPicture, paperSheets } from './paper/pictures';
 import type { FuryPrints } from '../prints';
@@ -160,7 +161,10 @@ function failure(status: RunStatus | null) {
     throw new Error(`the run failed (${status.error}): ${status.detail}`);
 }
 
-type Crossing = 'open' | LoadingTicket | { retry: () => void };
+type Crossing =
+  | 'open'
+  | LoadingTicket
+  | { retry: () => void; ready: () => boolean };
 
 /** Travel banks the loot first. Keep the same crossing on a failed load or retry. */
 function cross(
@@ -179,7 +183,7 @@ function cross(
   const failed = () => {
     if (request !== 'pending') return;
     request = 'ready';
-    publish({ retry: attempt });
+    publish({ retry: attempt, ready: () => request === 'ready' });
   };
   const attempt = () => {
     if (request !== 'ready') return;
@@ -206,7 +210,9 @@ function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
   }, [match, trip]);
   if (!trip || crossing === 'open') return null;
   if (!('retry' in crossing)) return <FuryLoading ticket={crossing} />;
-  return <FuryLoadError onRetry={crossing.retry} onQuit={quit} />;
+  // A retry can be in flight before React replaces the failure sheet.
+  const leave = () => crossing.ready() && quit();
+  return <FuryLoadError onRetry={crossing.retry} onQuit={leave} />;
 }
 
 function useSaveConflict(
@@ -301,13 +307,14 @@ function RunScreens(
   const active = conflict ? null : ui;
   const stage = useDeathHeld(screen, active?.state, kit.covered);
   const crossing = useCrossing(props.match, active, props.onQuit);
-  const { card, ticket } = useNewMove({
+  const { card, ticket, dismiss } = useNewMove({
     host: props.host,
     run,
     kit,
     status,
     ui: active,
   });
+  useArenaBack(run, status, stage, conflict, props.onQuit, dismiss);
   failure(status);
   if (ui === null) return null;
   if (conflict) return <SaveMoved run={run} onQuit={props.onQuit} />;

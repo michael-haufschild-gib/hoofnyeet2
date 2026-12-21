@@ -1,5 +1,6 @@
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { TitleGlyph } from '../fury-title-art';
+import { useFuryDialog } from '../keyboard/back';
 import { arrowMenu } from '../keyboard/prizes';
 import { startStop, type FuryMode } from '../selection';
 import { MenuButton } from '../paper/button';
@@ -26,12 +27,7 @@ export function TicketWindow({
   label: 'Free Play' | 'New run';
   children: ReactNode;
 }) {
-  const gate = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = gate.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
+  const gate = useFuryDialog(back);
   return (
     <dialog
       ref={gate}

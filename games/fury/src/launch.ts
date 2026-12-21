@@ -1,3 +1,4 @@
+import type { Signal } from '../../../packages/core/src/index';
 import {
   prepareHost,
   type Host,
@@ -20,6 +21,14 @@ export interface FuryServices {
   readonly createPlatform: (container: HTMLElement) => Platform;
   readonly prefersReducedData: () => boolean;
   readonly prepareRenderer?: HostOptions['prepareRenderer'];
+  /** Device output is temporary. A denied request never changes either saved switch. */
+  readonly sound?: {
+    readonly output: Signal<boolean>;
+    readonly availability: Signal<'tap' | 'on' | 'unavailable'>;
+    preference(wantsSound: boolean, manual: boolean): void;
+  };
+  /** Only an idle title may hand Back to the device. Unsubscribe when the page leaves. */
+  readonly onSystemBack?: (listen: () => 'handled' | 'title') => () => void;
 }
 
 /** The slot takes ownership of the platform only after its gesture listener is armed. */
@@ -28,12 +37,14 @@ export async function createFuryHost(
   create: FuryServices['createPlatform'],
   prepareRenderer: FuryServices['prepareRenderer'],
   held: boolean,
+  audioOutput?: Signal<boolean>,
 ) {
   const page = create(container);
   let host: PreparedHost | undefined;
   try {
     host = prepareHost(container, held ? holdPlatform(page) : page, {
       prepareRenderer,
+      audioOutput,
       debug: FURY_DEBUG,
       catalog: FURY_CATALOG,
     });

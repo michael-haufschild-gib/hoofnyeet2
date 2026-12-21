@@ -9,6 +9,7 @@ import { commandShow } from '../../sim/types/command';
 import { commandRestTicks, FOOT_ENDS } from '../../sim/types/footwork';
 import type { FuryKit } from '../../game';
 import { MenuButton } from '../paper/button';
+import { useFuryDialog } from '../keyboard/back';
 import { moveTargets } from './rehearsal';
 import { CountStrip, MoveTiming } from './pads';
 import { useRehearsal } from './rehearse';
@@ -186,16 +187,11 @@ function BookHeading({
 
 function BookCard(props: CardProps) {
   const { host, cover, figure, at, onBack, practise, select, earned } = props;
-  const dialog = useRef<HTMLDialogElement>(null);
   const play = useRef<HTMLButtonElement>(null);
   const [browse, open] = useState(false);
   const trial = useRehearsal(host.platform, figure, null);
   const back = browse ? () => open(false) : onBack;
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
+  const dialog = useFuryDialog(back, browse);
   useLayoutEffect(() => {
     if (!browse) play.current?.focus({ preventScroll: true });
   }, [browse]);

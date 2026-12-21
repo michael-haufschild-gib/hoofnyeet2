@@ -1,6 +1,7 @@
 import { PaperPicture } from './paper/pictures';
 import { MenuButton } from './paper/button';
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useState } from 'react';
+import { useFuryDialog } from './keyboard/back';
 import { FEATS, featsNamed } from '../sim/gear/feats';
 import { bestGrade, gradeId, SOUVENIRS, souvenirsIn } from '../sim/gear/tour';
 import { REALMS, realmName, type RealmId } from '../sim/content/realms';
@@ -162,16 +163,11 @@ interface SheetProps extends Shelf {
 /** Open the case file over the stopped projector. Escape and Back restore the original trigger. */
 export function FuryFeats({ earned, onClose }: SheetProps) {
   const [page, setPage] = useState<'Offences' | 'Souvenirs'>('Souvenirs');
-  const sheet = useRef<HTMLDialogElement>(null);
+  const sheet = useFuryDialog(onClose);
   const done = featsNamed(earned).length;
   useLayoutEffect(() => {
-    const node = sheet.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
-  useLayoutEffect(() => {
-    if (sheet.current) sheet.current.scrollTop = 0;
-  }, [page]);
+    sheet.current?.scrollTo({ top: 0 });
+  }, [page, sheet]);
   return (
     <dialog
       className="fury-sheet"

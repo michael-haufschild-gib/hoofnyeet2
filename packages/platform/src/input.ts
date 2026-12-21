@@ -37,6 +37,8 @@ export interface PlatformInput extends InputPort<Json> {
    * Return true to consume this frame before gameplay. The latest screen owns the pad.
    */
   onPad(screen: PadScreen): () => void;
+  /** Inherit current holds without pressing anything when a different screen takes the pad. */
+  handoffPad(): void;
 }
 
 /** The fields of a keydown the input reads. */
@@ -166,6 +168,10 @@ export class WebInput implements PlatformInput {
       this.screen = undefined;
       this.rebound(this.bound);
     };
+  }
+
+  handoffPad(): void {
+    this.rebound(this.bound, this.screen, 'handoff');
   }
 
   onGesture(fn: (kind: GestureKind) => void): () => void {

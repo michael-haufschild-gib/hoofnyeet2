@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { LifecyclePort } from '../../../../../packages/core/src/index';
+import type { PlatformInput } from '../../../../../packages/platform/src/index';
 import { useSignal } from '../../../../../packages/react/src/index';
 import type { FuryKeyboard } from '../../keyboard';
 import { FACTORY_KEYS, type BoundKey } from '../../save/keyboard';
@@ -7,6 +8,7 @@ import { FACTORY_KEYS, type BoundKey } from '../../save/keyboard';
 /** One layout for the title, the first lesson, Practice, and every resumed run. */
 export const KeyboardPage = createContext<{
   keyboard: FuryKeyboard;
+  input: PlatformInput;
   mobile: boolean;
   lifecycle: LifecyclePort;
 } | null>(null);

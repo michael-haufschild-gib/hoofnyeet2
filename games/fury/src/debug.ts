@@ -99,6 +99,7 @@ function heldInput(input: PlatformInput, frames: HeldFrames): PlatformInput {
       ),
     onPause: (fn) => input.onPause(fn),
     onPad: (fn) => input.onPad(fn),
+    handoffPad: () => input.handoffPad(),
   };
 }
 

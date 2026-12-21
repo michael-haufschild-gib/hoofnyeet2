@@ -33,8 +33,12 @@ export type PadScreen = (
 type PadPress = (action: Json, ms: number, id: number) => void;
 type PadLift = (id: number, ms: number, cancelled: boolean) => void;
 
-/** Change the game map independently of the screen watching the pad. */
-export type BindPad = (map: BoundMap, screen?: PadScreen) => void;
+/** Changing the map alone never discards a press. A new screen can also inherit current holds. */
+export type BindPad = (
+  map: BoundMap,
+  screen?: PadScreen,
+  transfer?: 'handoff',
+) => void;
 
 const EMPTY: readonly (Gamepad | null)[] = [];
 const STANDARD_BUTTONS = 17;
@@ -114,6 +118,17 @@ class PadPoller {
     this.buttons = buttons;
     this.screen = screen;
     this.update();
+  }
+
+  /** A screen can open between polls. Read held bits now, even if the pad's clock is absent or coarse. */
+  handoff() {
+    if (!this.slots.size || !this.focused || !this.visible) return;
+    const pads = devices(this.page);
+    for (const slot of this.slots.values()) {
+      const pad = pads[slot.index];
+      // Only add holds. The next ordinary poll must still deliver any pending lifts.
+      slot.held |= pad?.connected ? heldMask(pad) : -1;
+    }
   }
 
   /** No accidental confirm from a pad plugged in with a button already down. */
@@ -316,5 +331,8 @@ export function webPad(
     page.removeEventListener('gamepaddisconnected', disconnected);
     poller.close();
   });
-  return (map, screen) => poller.bind(map.pad, screen);
+  return (map, screen, transfer) => {
+    if (transfer === 'handoff') poller.handoff();
+    else poller.bind(map.pad, screen);
+  };
 }

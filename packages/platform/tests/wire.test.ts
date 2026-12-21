@@ -6,7 +6,7 @@ import { webLifecycle } from '../src/lifecycle.ts';
 import { webInput } from '../src/wire.ts';
 import { FakeElement } from './support/element.ts';
 import { BOX, LEGS, VIEWPORT } from './support/input.ts';
-import { FakePage, withFields } from './support/page.ts';
+import { domError, FakePage, withFields } from './support/page.ts';
 
 /** A client x on the left zone and one on the right zone. */
 const LEFT = BOX.left + 50;
@@ -67,6 +67,113 @@ function wired() {
   };
   return { page, container, scope, input, seen, key, down, end };
 }
+
+function unsampledPad(page: FakePage, index: number) {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+  const pad = {
+    index,
+    mapping: 'standard',
+    connected: true,
+    buttons,
+    timestamp: 0,
+  };
+  page.fire('gamepadconnected', { gamepad: pad });
+  return {
+    sample: pad as unknown as Gamepad,
+    move(stamp: number, ...held: number[]) {
+      pad.timestamp = stamp;
+      buttons.forEach((b, i) => {
+        b.pressed = held.includes(i);
+      });
+    },
+  };
+}
+
+void test('a screen handoff between polls inherits the old confirm but takes a new shoulder at the same stamp on either pad', () => {
+  for (const stamp of [348, 350, 0, -1, Number.NaN, 9000]) {
+    const { page, input, scope, seen } = wired();
+    const a = unsampledPad(page, 0);
+    const b = unsampledPad(page, 1);
+    let reads = 0;
+    page.navigator.getGamepads = () => {
+      reads++;
+      return [a.sample, b.sample];
+    };
+    const samples: number[] = [];
+    input.onPad((down) => {
+      if (down) samples.push(down);
+      return false;
+    });
+    page.frame(340);
+    a.move(stamp, 0);
+    b.move(stamp, 9);
+    page.clockMs = 350;
+    input.handoffPad();
+    a.move(stamp, 0, 4);
+    b.move(stamp, 9, 5);
+    page.frame(352);
+    a.move(355);
+    b.move(355);
+    page.frame(366);
+    b.move(368, 0);
+    page.frame(382);
+    assert.deepEqual(samples, [48, 1]);
+    const at = stamp === 348 || stamp === 350 ? stamp : 352;
+    assert.deepEqual(seen, ['"L" at ' + at, '"R" at ' + at]);
+    assert.equal(reads, 5);
+    scope.dispose();
+  }
+});
+
+void test('a handoff between a delivered down and its normal lift preserves the lift and never delivers the new hold', () => {
+  const { page, input, scope, seen } = wired();
+  const pad = unsampledPad(page, 0);
+  page.navigator.getGamepads = () => [pad.sample];
+  input.onPad(() => false);
+  input.bind({
+    pad: { 0: 'face', 4: 'left' },
+    chords: { gapMs: 33, pairs: [], cancel: 'drop', release: [['face', 'up']] },
+  });
+  pad.move(12, 0);
+  page.frame(16);
+  pad.move(19, 4);
+  input.handoffPad();
+  page.frame(32);
+  assert.deepEqual(seen, ['"face" at 12', '"up" at 19']);
+  pad.move(40);
+  page.frame(48);
+  pad.move(50, 4);
+  page.frame(64);
+  assert.deepEqual(seen, ['"face" at 12', '"up" at 19', '"left" at 50']);
+  scope.dispose();
+});
+
+void test('a blocked or unavailable pad during handoff waits for release on recovery but never blocks a keyboard press', () => {
+  for (const blocked of [false, true]) {
+    const { page, input, scope, seen, key } = wired();
+    input.onPad(() => false);
+    page.navigator.getGamepads = () =>
+      assert.fail('no connected pads to sample');
+    input.handoffPad();
+    const pad = unsampledPad(page, 0);
+    delete page.navigator.getGamepads;
+    if (blocked)
+      page.navigator.getGamepads = () => {
+        throw domError('SecurityError');
+      };
+    input.handoffPad();
+    key('keydown', 'KeyF', 99);
+    page.navigator.getGamepads = () => [pad.sample];
+    pad.move(0, 5);
+    page.frame(100);
+    pad.move(110);
+    page.frame(116);
+    pad.move(121, 5);
+    page.frame(132);
+    assert.deepEqual(seen, ['"L" at 99', '"R" at 121']);
+    scope.dispose();
+  }
+});
 
 void test('only mapped mouse defaults on the game surface are prevented, until rebind or disposal', () => {
   const { container, input, scope, seen } = wired();

@@ -226,6 +226,23 @@ Six matched hands tried six different selections. Four repeated an earlier full-
 
 The hands were 72 and 73 on seed 71933, 75 and 76 on 163819, 74 and 77 on 834743. The first of each pair ran at 30 Hz and the second at 60 Hz. Follow the paced comparison without chaining. For the omissions, exclude pages 28, 35, 40, 43, 45 and 50 from the pilot's choices. For twelve, also exclude 29, 30, 33, 34, 38 and 49. Keep the game's earned roster intact.
 
+### A second chance at level 37 · rules 102
+
+At level 37, Buttercup gives up healing, her defibrillator and one heart. On a full tour, losing four times at the same stop from 37 through 39 unlocks a second step of retry help. The fifth attempt gives one more heart, another three quarters of a beat of protection after damage and a lift in AUTO charge from 1.15× to 1.30× on qualifying kicks below a five-hit combo. The first four attempts, shorter circuits and levels 40 onward keep their previous rules.
+
+Forty simulated players tried six unseen courses from the farm. Each had twelve attempts per level. One of the 24 supercasual players stalled at level 31 in both runs. All four players who rehearsed pairs won every fight from 37 through 41 on the first try.
+
+| Players and rules | Cleared 36 | 37 | 38 | 39 | 40 | 41 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Supercasual · 101 | 23 | 15 | 9 | 9 | 9 | 8 |
+| Supercasual · 102 | 23 | 20 | 15 | 13 | 11 | 10 |
+| Regular · 101 | 12 | 12 | 11 | 11 | 11 | 11 |
+| Regular · 102 | 12 | 12 | 12 | 11 | 11 | 11 |
+
+**The first attempt was still brutal.** Only one supercasual player won immediately at level 37. Six who had stalled managed to continue. One who had made it through before now stalled. A longer fight changes the next attack, the player's fatigue and the gear they take into the next level. At level 40, only one of thirteen supercasual entrants won on their first try. These paired samples show how individual runs diverge. They are too small for population estimates.
+
+To reproduce this panel, use the [play-by-feel commands](#where-the-first-wall-sits--rules-101) with `--levels=41 --participant=201 --participants=1 --seeds=24317 --hz=30`. Set index `i` to the participant number minus 201. Alternate 30 Hz for even indices and 60 Hz for odd ones. Use course index `(i + floor(i / 6)) % 6` from `[24317, 61561, 89431, 137323, 207563, 266359]`. Run supercasual indices 0–23, regular 0–11, enthusiast 0 and 3, and speedrunner 7 and 10. Only the last two styles use `--paced --pinch`.
+
 ## Ask people after the fight
 
 Start uncoached. Let people stop when they want. Ask what they came for before introducing a strategy. A short, satisfied visit is a valid outcome. Keep attempts with breaks, failures and abandoned routes in the notes.

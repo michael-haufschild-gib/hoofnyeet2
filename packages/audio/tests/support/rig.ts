@@ -4,7 +4,7 @@
  * only module here that reaches into the testkit for its fakes.
  */
 
-import { type BudgetCaps, createBudget } from '@kiln/core';
+import { type BudgetCaps, createBudget, type Signal } from '@kiln/core';
 import {
   FakeAudioBuffer,
   FakeAudioContext,
@@ -110,13 +110,14 @@ const CAPS: BudgetCaps = {
 const VOICES = { music: 1, sfx: 8, ui: 2 } as const;
 
 /** A locked engine over a fake on a page clock at 1000 ms, with a 0.1 s kick decoded. */
-export async function audioEngineRig() {
+export async function audioEngineRig(audioOutput?: Signal<boolean>) {
   const page = new Page(1000);
   const context = new FakeAudioContext({ page });
   const audio = new AudioEngine({
     createContext: () => context,
     budget: createBudget(CAPS),
     voices: VOICES,
+    audioOutput,
   });
   const decoded = await audio.sounds.decode('kick', new Uint8Array(4800), {
     group: 'run',

@@ -5,7 +5,13 @@
  * plays the plans of the game's cue table and music through it.
  */
 
-import { err, type MemoryBudget, ok, type Result } from '@kiln/core';
+import {
+  err,
+  type MemoryBudget,
+  ok,
+  type Result,
+  type Signal,
+} from '@kiln/core';
 import { Applier, type VoiceOutcome } from './applier.ts';
 import { SoundBank, type DecodeContext } from './bank.ts';
 import {
@@ -32,6 +38,8 @@ export interface EngineOptions<C extends EngineContext, Group extends string> {
   readonly budget: MemoryBudget<Group>;
   /** Voices each bus may hold at once, sounding or scheduled. */
   readonly voices: Readonly<Record<Bus, number>>;
+  /** Permission to hear the mix, independent of player preferences and the audio clock. */
+  readonly audioOutput?: Signal<boolean>;
 }
 
 /** The original position survives a canceled plan and its replacement. */
@@ -83,7 +91,8 @@ export class AudioEngine<
       this.latency = Promise.resolve(err('there is no audio context'));
       return;
     }
-    const mixer = new Mixer(context, 'live');
+    const output = context.state === 'closed' ? undefined : o.audioOutput;
+    const mixer = new Mixer(context, 'live', output?.get());
     this.latency = chainLatency(context.sampleRate).then(
       (latencyS) => {
         mixer.latencyS = latencyS;
@@ -98,9 +107,17 @@ export class AudioEngine<
       o.voices,
     );
     this.playback = { mixer, applier };
+    this.watchDevice(context, mixer, output);
+  }
+
+  private watchDevice(context: C, mixer: Mixer, output?: Signal<boolean>) {
+    const unwatch = output?.subscribe((allowed) =>
+      mixer.allowOutput(allowed, context.state === 'running'),
+    );
     // The platform can restart rendering before the next statechange.
     // Arm the rise while the render clock is still frozen.
     this.device.on((state) => {
+      if (state === 'closed') unwatch?.();
       if (state === 'running') this.retiredWhileBlocked = false;
       if (
         state === 'interrupted' ||

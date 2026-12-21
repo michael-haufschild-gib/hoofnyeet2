@@ -236,6 +236,7 @@ export class Mixer {
   private readonly context: MixContext;
   private readonly master: MixGain;
   private readonly output: MixGain;
+  private outputAllowed: boolean;
   private readonly chain: readonly MixNode[];
   private readonly buses: Readonly<Record<Bus, MixGain>>;
   private readonly ducking: MixGain;
@@ -249,7 +250,11 @@ export class Mixer {
   readonly releaseLeadS: number;
 
   /** Offline renders receive their automation before the first sample. A live device is already rendering. */
-  constructor(context: MixContext, mode: 'live' | 'offline' = 'offline') {
+  constructor(
+    context: MixContext,
+    mode: 'live' | 'offline' = 'offline',
+    outputAllowed = true,
+  ) {
     this.context = context;
     this.releaseLeadS =
       mode === 'live' ? (2 * RENDER_QUANTUM) / context.sampleRate : 0;
@@ -265,6 +270,8 @@ export class Mixer {
     limiter.curve = limiterCurve();
     limiter.oversample = '2x';
     this.output = context.createGain();
+    this.outputAllowed = outputAllowed;
+    if (!outputAllowed) this.output.gain.value = 0;
     connectInOrder([
       this.master,
       compressor,
@@ -334,6 +341,8 @@ export class Mixer {
   /** Seconds until the final release leaves the limiter. The game clock can pause immediately. */
   fadeDevice(quiet: boolean): number {
     if (this.routed.size === 0) return 0;
+    // A late revocation can still be mid-fade when the master goes quiet.
+    if (!quiet && !this.outputAllowed && this.drained) this.resetOutput();
     // A menu press can wake the device while old voices are still fading.
     // Lifting the master during their release would briefly bring them back.
     const waking = !quiet && this.quietAtS !== null && !this.drained;
@@ -345,17 +354,30 @@ export class Mixer {
     return quiet ? this.releaseLeadS + RELEASE_S + this.latencyS : 0;
   }
 
+  /** A frozen renderer cannot drain a release. Close its gate before the first returning sample. */
+  allowOutput(allowed: boolean, rendering: boolean): void {
+    if (allowed === this.outputAllowed) return;
+    this.outputAllowed = allowed;
+    if (rendering && this.routed.size > 0 && !this.drained)
+      this.glide(this.output.gain, allowed ? 1 : 0);
+    else this.resetOutput();
+  }
+
   /**
    * After an involuntary stop the compressor still holds a block of loud
    * samples. Ramp downstream of it, leaving the paused master fade alone.
    */
   recoverOutput(): void {
     if (this.routed.size === 0 || this.drained) return;
+    this.resetOutput();
+  }
+
+  private resetOutput(): void {
     const now = this.context.currentTime;
     const gain = this.output.gain;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(0, now);
-    gain.linearRampToValueAtTime(1, now + RELEASE_S);
+    if (this.outputAllowed) gain.linearRampToValueAtTime(1, now + RELEASE_S);
   }
 
   /** A delayed suspend timer may leave a completely silent graph running. */

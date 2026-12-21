@@ -6,14 +6,14 @@ import {
 } from '../../src/index.ts';
 
 const RATE = 48_000;
-const MODES = ['steal', 'mute', 'pause', 'stop'] as const;
+const MODES = ['steal', 'mute', 'pause', 'stop', 'revoke'] as const;
 type Cut = (typeof MODES)[number];
 
 /** Schedule on real Web Audio nodes before rendering, including browsers without offline suspend. */
 async function motor(
   buffer: MixBuffer,
   latencyS: number,
-  mode: Cut | 'normal' | 'fast' | 'recover',
+  mode: Cut | 'normal' | 'fast' | 'recover' | 'grant',
   cutS = 0,
   timing: 'live' | 'offline' = 'offline',
 ) {
@@ -32,7 +32,7 @@ async function motor(
     createWaveShaper: () => out.createWaveShaper(),
     createDynamicsCompressor: () => out.createDynamicsCompressor(),
   };
-  const mixer = new Mixer(device, timing);
+  const mixer = new Mixer(device, timing, mode !== 'grant');
   mixer.latencyS = latencyS;
   const applier = new Applier(device, mixer, () => buffer, {
     sfx: 1,
@@ -56,6 +56,8 @@ async function motor(
   if (mode === 'mute') mixer.mute('sfx', 'muted');
   if (mode === 'pause') mixer.fadeDevice(true);
   if (mode === 'recover') mixer.recoverOutput();
+  if (mode === 'revoke' || mode === 'grant')
+    mixer.allowOutput(mode === 'grant', true);
   if (mode === 'steal')
     applier.play({
       ...plan,
@@ -81,13 +83,19 @@ function deviation(
   dry: Float32Array,
   out: Float32Array,
   at: number,
-  direction: 'release' | 'rise' = 'release',
+  direction: 'release' | 'rise' | 'grant' = 'release',
 ) {
   const width = RATE * 0.005;
   let error = 0;
-  for (let i = at - width * 2; i < at + width * 4; i++) {
+  const start = direction === 'grant' ? 0 : at - width * 2;
+  for (let i = start; i < at + width * 4; i++) {
     const down = Math.max(0, Math.min(1, 1 - (i - at) / width));
-    const gain = direction === 'release' ? down : i < at ? 1 : 1 - down;
+    const gain =
+      direction === 'release'
+        ? down
+        : direction === 'rise' && i < at
+          ? 1
+          : 1 - down;
     error = Math.max(error, Math.abs((out[i] ?? 0) - (dry[i] ?? 0) * gain));
   }
   return error;
@@ -108,7 +116,7 @@ export async function bladeReleases(buffer: MixBuffer, latencyS: number) {
   const errors = [];
   const liveErrors = [];
   for (const mode of MODES) {
-    const cutS = at / RATE - latencyS;
+    const cutS = at / RATE - (mode === 'revoke' ? 0 : latencyS);
     const out = await motor(buffer, latencyS, mode, cutS);
     errors.push(deviation(normal, out, at));
     // On the device, the control message can arrive after two render blocks.
@@ -119,12 +127,14 @@ export async function bladeReleases(buffer: MixBuffer, latencyS: number) {
   // The interruption holds the whole chain, including samples ahead of the
   // limiter. Recovery starts at the exact output sample, without look-ahead.
   const wake = await motor(buffer, latencyS, 'recover', at / RATE, 'live');
+  const grant = await motor(buffer, latencyS, 'grant', at / RATE, 'live');
   const fast = await motor(buffer, latencyS, 'fast');
   return {
     loud: Math.abs(normal[at] ?? 0),
     errors,
     liveErrors,
     wakeError: deviation(normal, wake, at, 'rise'),
+    grantError: deviation(normal, grant, at + 256, 'grant'),
     endings: [finalSample(normal), finalSample(fast)],
     fastPeak: Math.abs(fast[loudest(fast)] ?? 0),
   };

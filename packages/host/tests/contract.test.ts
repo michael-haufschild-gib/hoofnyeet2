@@ -11,6 +11,7 @@ void test('@kiln/host may assemble core, assets, audio, render and platform for 
     entry,
     [
       'assembleHost',
+      'BOOT_SCHEMA',
       'createHost',
       'extendKiln',
       'FIRST_TIER',

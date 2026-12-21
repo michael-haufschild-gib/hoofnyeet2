@@ -158,7 +158,7 @@ test('a track joined late, by planMusic at the sim time heard or by the applier 
   });
 });
 
-test('Meat Copter starts on cue, reaches silence naturally and keeps its full release on pause, mute, stop and voice stealing', async ({
+test('Meat Copter starts on cue, fades with output permission and keeps its full release on pause, mute, stop and voice stealing', async ({
   page,
 }) => {
   await openOnsets(page);
@@ -170,6 +170,7 @@ test('Meat Copter starts on cue, reaches silence naturally and keeps its full re
       errors: number[];
       liveErrors: number[];
       wakeError: number;
+      grantError: number;
       endings: number[];
     };
     last: number;
@@ -188,10 +189,11 @@ test('Meat Copter starts on cue, reaches silence naturally and keeps its full re
   expect(edge.overlap.error).toBeLessThan(0.00001);
   expect(edge.cuts.loud).toBeGreaterThan(0.05);
   expect(edge.cuts.fastPeak).toBeGreaterThan(0.05);
-  expect(edge.cuts.errors).toHaveLength(4);
+  expect(edge.cuts.errors).toHaveLength(5);
   expect(Math.max(...edge.cuts.errors)).toBeLessThan(0.003);
-  expect(edge.cuts.liveErrors).toHaveLength(4);
+  expect(edge.cuts.liveErrors).toHaveLength(5);
   expect(edge.cuts.wakeError).toBeLessThan(0.003);
+  expect(edge.cuts.grantError).toBeLessThan(0.003);
   expect(Math.max(...edge.cuts.liveErrors)).toBeLessThan(0.003);
   expect(Math.max(...edge.cuts.endings)).toBeLessThan(0.0001);
 });

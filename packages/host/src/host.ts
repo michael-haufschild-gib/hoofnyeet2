@@ -142,6 +142,8 @@ function bindHost<R extends HostRender>(
 
 /** How createHost makes the page's host. */
 export interface HostOptions {
+  /** External speaker permission for the whole page, including the title before renderer activation. */
+  readonly audioOutput?: Signal<boolean>;
   /** Install a player's static shader bindings before WebGL setup under a restrictive content policy. */
   readonly prepareRenderer?: () => Promise<unknown>;
   /** DEV and e2e: window.__kiln, and the render host's placeholder checks. */
@@ -262,6 +264,7 @@ export function prepareHost(
     createContext: webAudioContext,
     budget,
     voices: HOST_VOICES,
+    audioOutput: o.audioOutput,
   });
   return new PreparedHost<RenderHost>(
     {

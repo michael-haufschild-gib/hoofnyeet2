@@ -35,7 +35,7 @@
  *   HostEffect, HostStep, HostPhase, HostFailure, statusOf: the lifecycle
  *   table, pure (hidden, pagehide, back-forward restores, blur, audio
  *   interruptions, stalls, context loss, outcomes, failures, Again).
- * - ResumeToken, BootRecord, BootPlan, planBoot, RESUME_POLICY: the level
+ * - ResumeToken, BOOT_SCHEMA, BootRecord, BootPlan, planBoot, RESUME_POLICY: the level
  *   to offer again after the page died mid-level, and the crash loop that
  *   forces tier 3.
  * - HostRender: what the host needs of @kiln/render#RenderHost.
@@ -45,6 +45,7 @@
  */
 
 export {
+  BOOT_SCHEMA,
   type BootPlan,
   type BootRecord,
   planBoot,

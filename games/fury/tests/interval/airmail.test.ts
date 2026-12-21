@@ -28,9 +28,16 @@ async function sky(t: TestContext, draw = 0.68) {
     time += dt;
     pilot.update(dt, time, layout);
   };
+  const spitOut = () => {
+    step(0.82);
+    assert.equal(pilot.view.visible, false);
+    pilot.release(layout);
+    step(0.24);
+    assert.equal(pilot.view.visible, true);
+  };
   const part = (name: string) => pieceOfShowground(world, name);
   t.after(() => world.destroy({ children: true, context: true, style: true }));
-  return { world, art, air, pilot, turn, step, part };
+  return { world, art, air, pilot, turn, step, spitOut, part };
 }
 
 void test('a travelling pelican beats both wings, stays still on pause and keeps the rope on its moving rump', async (t) => {
@@ -129,7 +136,7 @@ void test('a high axle catches the outer cord while the lettering stays under th
 });
 
 void test('the black hole spits out the same ad before its struggling pilot and the two fly backwards together', async (t) => {
-  const { pilot, part, step, turn, world } = await sky(t);
+  const { pilot, part, step, spitOut, turn, world } = await sky(t);
   const hole = world.addChild(new Litter().view);
   hole.position.set(252, 202);
   pilot.swallow(hole, 1);
@@ -137,11 +144,7 @@ void test('the black hole spits out the same ad before its struggling pilot and 
   const carrier = part('air freight');
   const sign = part('banner');
   assert.equal(part('bird panic').visible, true);
-  step(0.82);
-  assert.equal(pilot.view.visible, false);
-  pilot.release(standsLayout(320, 568));
-  step(0.24);
-  assert.equal(pilot.view.visible, true);
+  spitOut();
   assert.equal(part('air freight'), carrier);
   assert.equal(part('banner'), sign);
   assert.ok(sign.getGlobalPosition().x < carrier.getGlobalPosition().x);
@@ -154,6 +157,28 @@ void test('the black hole spits out the same ad before its struggling pilot and 
   assert.ok(sign.getGlobalPosition().x < carrier.getGlobalPosition().x);
   step(2.25);
   assert.equal(pilot.view.visible, false);
+});
+
+void test('the same sponsor survives a black hole but releases its lettering once when the flight ends', async (t) => {
+  const { pilot, part, step, spitOut, world } = await sky(t, 0.55);
+  pilot.swallow(world.addChild(new Litter().view), 1);
+  step(0.36);
+  const ink = part('banner').children.find((child) => 'text' in child);
+  if (!ink || !('text' in ink)) assert.fail('missing ad');
+  let releases = 0;
+  ink.on('unload', () => releases++);
+  assert.equal(ink.text, 'PLEASE STOP');
+  spitOut();
+  assert.equal(releases, 0);
+  step(2.5);
+  assert.equal(pilot.view.visible, false);
+  assert.equal(releases, 1);
+  pilot.clear();
+  step(6.95);
+  step(0.06);
+  assert.equal(pilot.view.visible, true);
+  assert.equal(ink.text, 'PLEASE STOP');
+  assert.equal(releases, 1);
 });
 
 void test('replacing the disc mid-pull frees the old axle, ignores stale disposal and resets the next flight', async (t) => {

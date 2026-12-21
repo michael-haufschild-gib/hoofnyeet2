@@ -77,8 +77,7 @@ export class MidwayMotion {
 
   /** The crop can change in mid-flight without resetting the mechanism. */
   fitSky(top: number, visible: number) {
-    if (this.stage instanceof LastRitesDiner) this.stage.fitSky(top);
-    this.dome?.fitSky(top, visible);
+    if ('fitSky' in this.stage) this.stage.fitSky(top, visible);
   }
 
   /** The same district can have a different machine on its next visit. */

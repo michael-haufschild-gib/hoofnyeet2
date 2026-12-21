@@ -1,31 +1,14 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { specialCharge } from '../../../src/sim/combat/charge';
-import { venueAt } from '../../../src/sim/content/venues';
-import { STEP } from '../../../src/sim/tuning';
-import { venuePainting } from '../../../src/view/players/program';
-import { Painting } from '../../../src/view/scenery/painting';
-import { lessonWave, marchingSheep, playButtons } from '../../combat/entrants';
-import { theatre } from '../../support/theatre';
+import { marchingSheep, playButtons } from '../../combat/entrants';
 import { closeToPin, pieceOfShowground } from '../box-seat';
-import { hangPainting, midwayScene } from '../workshop';
-
-async function stage(t: TestContext, level: number) {
-  const s = lessonWave(level);
-  s.wave = 1;
-  const art = theatre(t, 1368, 912);
-  await art.prepareStop(s.route, s.stop);
-  const venue = venueAt(s.route, s.stop);
-  const painting = new Painting(art.get(venuePainting(venue)), art, venue, 0);
-  const fit = hangPainting(t, painting);
-  painting.place(0, 0, 3);
-  const find = (label: string) => pieceOfShowground(painting.view, label);
-  return { s, painting, fit, find };
-}
+import { midwayScene } from '../workshop';
+import { mountWreckStage } from './stage';
 
 for (const bank of [9, 10]) {
   void test(`the friars credit one tug when the final kick clears wave two from ${bank} banked kicks`, async (t) => {
-    const { s, painting, find } = await stage(t, 11);
+    const { s, painting, find } = await mountWreckStage(t, 11);
     const choir = find('gut flora');
     const eye = pieceOfShowground(choir, 'eye');
     s.tally.hits = bank;
@@ -51,7 +34,7 @@ for (const [wave, bank] of [
   [1, 8],
 ] as const) {
   void test(`Lower Intestina leaves the knot closed after wave ${wave + 1} ends from ${bank} banked kicks`, async (t) => {
-    const { s, painting, find } = await stage(t, 11);
+    const { s, painting, find } = await mountWreckStage(t, 11);
     s.wave = wave;
     s.tally.hits = bank;
     marchingSheep(s, s.time, -1);
@@ -64,37 +47,25 @@ for (const [wave, bank] of [
 }
 
 void test('the ninth landed diner kick springs the pinned waiter from his own tray after a miss leaves him trapped', async (t) => {
-  const { s, painting, find } = await stage(t, 20);
+  const { s, painting, find, kick } = await mountWreckStage(t, 20);
   const pickle = find('pickle');
   const tray = find('tray');
   const hinge = find('cloche hinge');
   const cart = find('waiter');
   marchingSheep(s, 12, -1);
-  const kick = (at: number, hit: boolean) => {
-    while (s.step < at) painting.read(s, playButtons(s));
-    painting.place(0, at * STEP, 3);
-    if (hit) marchingSheep(s, s.time, 1);
-    const events = playButtons(s, 'R');
-    const stroke = events.find((e) => e.type === 'kick');
-    if (!stroke) throw new Error('Missing right kick');
-    assert.equal(stroke.side, 1);
-    assert.equal(stroke.d > 0, hit);
-    painting.read(s, events);
-    painting.react(s);
-  };
   for (let i = 0; i < 8; i++) {
-    kick(60 * i, true);
+    kick(60 * i, 1);
     painting.place(0, i * 0.5 + 0.17, 3);
     if (i === 2) assert.ok(pickle.scale.y < 0.55);
   }
   assert.ok(hinge.rotation > -0.09);
   assert.ok(pickle.scale.y > 0.66);
-  kick(510, false);
+  kick(510, 1, false);
   painting.place(0, 4.95, 3);
   assert.ok(hinge.rotation < -0.18);
   assert.ok(pickle.scale.y < 0.24);
   assert.equal(pickle.y, tray.y);
-  kick(600, true);
+  kick(600, 1);
   painting.place(0, 5.1, 3);
   closeToPin(pickle.getGlobalPosition().y, tray.getGlobalPosition().y);
   const start = tray.getGlobalPosition();
@@ -155,7 +126,7 @@ void test('a hidden diner mirror catches the same somersault when a pair trips t
 });
 
 void test('the airborne pickle clears the score and lane through a short landscape turn without moving the hinge', async (t) => {
-  const { s, painting, fit, find } = await stage(t, 20);
+  const { s, painting, fit, find } = await mountWreckStage(t, 20);
   const pickle = find('pickle');
   const hinge = find('cloche hinge');
   marchingSheep(s, s.time, 1);

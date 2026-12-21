@@ -15,23 +15,22 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "FuryProfile")
 public final class FuryProfilePlugin extends Plugin {
-    private static final class Keyboard implements FuryProfileStore.Settings {
-        private static final String KEY = "hoof-and-yeet:fury:keyboard";
+    private static final class Preferences implements FuryProfileStore.Settings {
         private final SharedPreferences settings;
 
-        Keyboard(Context context) {
+        Preferences(Context context) {
             settings = context.getSharedPreferences("Fury", Context.MODE_PRIVATE);
         }
 
-        @Override public byte[] read() {
-            String value = settings.getString(KEY, null);
+        @Override public byte[] read(String key) {
+            String value = settings.getString(key, null);
             return value == null ? null : Base64.getDecoder().decode(value);
         }
 
-        @Override public void write(byte[] bytes) throws IOException {
+        @Override public void write(String key, byte[] bytes) throws IOException {
             // A failed commit can leave identical bytes in RAM. Force a disk write on retry.
             boolean ok = settings.edit()
-                .putString(KEY, Base64.getEncoder().encodeToString(bytes))
+                .putString(key, Base64.getEncoder().encodeToString(bytes))
                 .putString("attempt", UUID.randomUUID().toString())
                 .commit();
             if (!ok) throw new IOException("Cannot sync preferences");
@@ -46,7 +45,7 @@ public final class FuryProfilePlugin extends Plugin {
         store = null;
         try {
             Context context = getContext().getApplicationContext();
-            FuryProfileStore files = new FuryProfileStore(context.getFilesDir().toPath().resolve("Fury"), new Keyboard(context));
+            FuryProfileStore files = new FuryProfileStore(context.getFilesDir().toPath().resolve("Fury"), new Preferences(context));
             FuryProfileStore.Snapshot snapshot = files.load();
             JSONArray rows = new JSONArray();
             for (FuryProfileStore.Entry entry : snapshot.records) {

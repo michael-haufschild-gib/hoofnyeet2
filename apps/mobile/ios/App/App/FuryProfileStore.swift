@@ -9,11 +9,14 @@ final class FuryProfileStore {
         case legacy = "hoof-and-yeet:fury:v1"
         case boot = "kiln:boot"
         case keyboard = "hoof-and-yeet:fury:keyboard"
+        case vibration = "hoof-and-yeet:fury:vibration"
+
+        var preference: Bool { self == .keyboard || self == .vibration }
 
         var current: Int {
             switch self {
             case .progress: return 20
-            case .boot: return 1
+            case .boot, .vibration: return 1
             case .keyboard: return 2
             case .legacy: return 0
             }
@@ -29,8 +32,8 @@ final class FuryProfileStore {
     }
 
     protocol Settings {
-        func read() throws -> Data?
-        func write(_ data: Data) throws
+        func read(_ key: String) throws -> Data?
+        func write(_ data: Data, for key: String) throws
     }
 
     struct Entry {
@@ -82,7 +85,7 @@ final class FuryProfileStore {
         case .progress: return home.appendingPathComponent("progress.kv")
         case .legacy: return home.appendingPathComponent("legacy.kv")
         case .boot: return home.appendingPathComponent("boot.kv")
-        case .keyboard: preconditionFailure("Keyboard belongs in preferences")
+        case .keyboard, .vibration: preconditionFailure("Device setting belongs in preferences")
         }
     }
 
@@ -132,9 +135,9 @@ final class FuryProfileStore {
     }
 
     private func read(_ key: Key) throws -> Entry {
-        if key == .keyboard {
+        if key.preference {
             do {
-                return try decode(key, settings.read())
+                return try decode(key, settings.read(key.rawValue))
             } catch {
                 return Entry(key: key.rawValue, revision: 0, text: nil, blocked: true, raw: nil)
             }
@@ -219,8 +222,8 @@ final class FuryProfileStore {
         // newer retry then fails before writing, but never acknowledge it without a sync.
         known[key] = old
         uncertain[key] = raw
-        if key == .keyboard {
-            try settings.write(raw)
+        if key.preference {
+            try settings.write(raw, for: key.rawValue)
         } else {
             if old.revision != revision { try writeFile(key, old, raw) }
             let fd = Darwin.open(home.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)

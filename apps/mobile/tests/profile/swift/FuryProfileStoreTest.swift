@@ -7,22 +7,24 @@ struct FuryProfileStoreTest {
     static let game = "hoof-and-yeet:fury"
     static let legacy = game + ":v1"
     static let keys = game + ":keyboard"
+    static let motor = game + ":vibration"
     static let boot = "kiln:boot"
     static let first = #"{"version":20,"data":{"pony":"🐴"}}"#
     static let next = #"{"version":20,"data":{"stop":12}}"#
     static let token = #"{"version":1,"data":{}}"#
     static let bindings = #"{"version":2,"data":{}}"#
+    static let off = #"{"version":1,"data":{"enabled":false}}"#
 
     final class Keys: FuryProfileStore.Settings {
-        var value: Data?
+        var values: [String: Data] = [:]
         var reject = false
         var failEarly = false
         var attempts = 0
-        func read() -> Data? { value }
-        func write(_ data: Data) throws {
+        func read(_ key: String) -> Data? { values[key] }
+        func write(_ data: Data, for key: String) throws {
             attempts += 1
             if failEarly { throw CocoaError(.fileWriteUnknown) }
-            value = data
+            values[key] = data
             if reject { throw CocoaError(.fileWriteUnknown) }
         }
     }
@@ -38,7 +40,7 @@ struct FuryProfileStoreTest {
         let store = FuryProfileStore(home, Keys())
         let loaded = try store.load()
         let cases = try String(contentsOfFile: input, encoding: .utf8).split(separator: "\n")
-        check(cases.count == 10)
+        check(cases.count == 13)
         var keys = Set<String>()
         for (index, line) in cases.enumerated() {
             let row = line.split(separator: "\t").map(String.init)
@@ -55,13 +57,13 @@ struct FuryProfileStoreTest {
         try Data("legacy".utf8).write(to: home.appendingPathComponent("legacy.kv"))
         let owner = FuryProfileStore(home, Keys())
         let fresh = try owner.load()
-        check(fresh.records.count == 4)
+        check(fresh.records.count == 5)
         check(fresh.records.first { $0.key == game }?.revision == 0)
         check(fresh.records.first { $0.key == legacy }?.text == "legacy")
         let json = try JSONSerialization.data(withJSONObject: fresh.json)
         let reply = try JSONSerialization.jsonObject(with: json) as? [String: Any]
         let rows = reply?["records"] as? [[String: Any]]
-        check(rows?.filter { $0["text"] is NSNull }.count == 3)
+        check(rows?.filter { $0["text"] is NSNull }.count == 4)
 
         let old = fresh.generation
         check(owner.commit(old, game, first, 1) == "ok")
@@ -129,12 +131,42 @@ struct FuryProfileStoreTest {
         settings.failEarly = false
         check(store.commit(id, keys, nil, 4) == "ok")
         check(try store.load().records.first { $0.key == keys }?.revision == 4)
-        settings.value = Data([7])
+        settings.values[keys] = Data([7])
         let invalid = try store.load()
         check(invalid.records.first { $0.key == keys }?.blocked == true)
         check(store.commit(invalid.generation, keys, bindings, 7) == "blocked")
         check(store.commit(invalid.generation, game, first, 6) == "ok")
-        check(settings.value == Data([7]))
+        check(settings.values[keys] == Data([7]))
+    }
+
+    static func vibration(_ home: URL) throws {
+        let settings = Keys()
+        let old = FuryProfileStore(home, settings)
+        let original = try old.load().generation
+        check(old.commit(original, keys, bindings, 1) == "ok")
+        check(old.commit(original, motor, nil, 2) == "blocked")
+        check(old.commit(original, motor, bindings, 2) == "blocked")
+        settings.reject = true
+        check(old.commit(original, motor, off, 2) == "blocked")
+        settings.reject = false
+        check(old.commit(original, motor, off, 2) == "ok")
+        check(settings.attempts == 3)
+        let owner = FuryProfileStore(home, settings)
+        let fresh = try owner.load()
+        check(fresh.records.first { $0.key == keys }?.text == bindings)
+        check(fresh.records.first { $0.key == motor }?.text == off)
+        check(fresh.records.first { $0.key == motor }?.revision == 2)
+        let on = off.replacingOccurrences(of: "false", with: "true")
+        check(old.commit(original, motor, on, 3) == "blocked")
+        check(owner.commit(fresh.generation, motor, on, 2) == "blocked")
+        check(owner.commit(fresh.generation, motor, on, 3) == "ok")
+        check(try owner.load().records.first { $0.key == motor }?.text == on)
+        settings.values[motor] = settings.values[keys]
+        let damaged = try owner.load()
+        check(damaged.records.first { $0.key == motor }?.blocked == true)
+        check(owner.commit(damaged.generation, motor, off, 4) == "blocked")
+        check(owner.commit(damaged.generation, game, first, 5) == "ok")
+        check(try owner.load().records.first { $0.key == keys }?.text == bindings)
     }
 
     static func revisions(_ home: URL) throws {
@@ -266,6 +298,7 @@ struct FuryProfileStoreTest {
         }
         try generations(area("generations"))
         try preferences(area("preferences"))
+        try vibration(area("vibration"))
         try revisions(area("revisions"))
         try guards(area("guards"))
         try quota(area("quota"))

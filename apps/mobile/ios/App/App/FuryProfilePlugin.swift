@@ -10,16 +10,14 @@ public final class FuryProfilePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "commit", returnType: CAPPluginReturnPromise)
     ]
 
-    private struct Keyboard: FuryProfileStore.Settings {
-        private let key = "hoof-and-yeet:fury:keyboard"
-
-        func read() throws -> Data? {
+    private struct Preferences: FuryProfileStore.Settings {
+        func read(_ key: String) throws -> Data? {
             guard let value = UserDefaults.standard.object(forKey: key) else { return nil }
             guard let bytes = value as? Data else { throw CocoaError(.fileReadCorruptFile) }
             return bytes
         }
 
-        func write(_ bytes: Data) throws {
+        func write(_ bytes: Data, for key: String) throws {
             let defaults = UserDefaults.standard
             defaults.set(bytes, forKey: key)
             guard defaults.synchronize(), defaults.data(forKey: key) == bytes else {
@@ -36,7 +34,7 @@ public final class FuryProfilePlugin: CAPPlugin, CAPBridgedPlugin {
         do {
             let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                    appropriateFor: nil, create: true)
-            let files = FuryProfileStore(root.appendingPathComponent("Fury", isDirectory: true), Keyboard())
+            let files = FuryProfileStore(root.appendingPathComponent("Fury", isDirectory: true), Preferences())
             let snapshot = try files.load()
             store = files
             call.resolve(snapshot.json)

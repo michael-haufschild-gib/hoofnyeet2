@@ -30,6 +30,8 @@ public class MainActivity extends BridgeActivity {
         });
         registerPlugin(FuryProfilePlugin.class);
         registerPlugin(FuryFocusPlugin.class);
+        registerPlugin(FuryThermalPlugin.class);
+        registerPlugin(FuryHapticsPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -29,12 +29,13 @@ final class FuryProfileStore {
     private static final String BOOT = "kiln:boot";
     private static final String LEGACY = GAME + ":v1";
     private static final String KEYS = GAME + ":keyboard";
+    private static final String VIBRATION = GAME + ":vibration";
     private static final long MAX_REVISION = 9007199254740991L;
     private static final Map<Path, String> leases = new HashMap<>();
 
     interface Settings {
-        byte[] read() throws IOException;
-        void write(byte[] bytes) throws IOException;
+        byte[] read(String key) throws IOException;
+        void write(String key, byte[] bytes) throws IOException;
     }
 
     interface Replace {
@@ -95,7 +96,7 @@ final class FuryProfileStore {
     // encodeSave writes the version first. Payload decoding and migration belong to the game.
     private static boolean supported(String key, String text, boolean writing) {
         if (text == null) return key.equals(KEYS);
-        int current = key.equals(GAME) ? 20 : key.equals(BOOT) ? 1 : 2;
+        int current = key.equals(GAME) ? 20 : key.equals(KEYS) ? 2 : 1;
         if (!text.endsWith("}}")) return false;
         for (int version = current; version > 0; version--) {
             if (text.startsWith("{\"version\":" + version + ",\"data\":{")) return true;
@@ -167,10 +168,14 @@ final class FuryProfileStore {
         return path.resolveSibling(path.getFileName() + ".previous");
     }
 
+    private static boolean preference(String key) {
+        return key.equals(KEYS) || key.equals(VIBRATION);
+    }
+
     private Entry entry(String key) throws IOException {
-        if (key.equals(KEYS)) {
+        if (preference(key)) {
             try {
-                return decode(key, settings.read());
+                return decode(key, settings.read(key));
             } catch (IOException | RuntimeException badSetting) {
                 return new Entry(key, 0, null, true, null);
             }
@@ -192,7 +197,7 @@ final class FuryProfileStore {
                 PosixFilePermissions.fromString("rwx------")));
             if (!Files.isDirectory(home, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Unsafe profile");
             Snapshot loaded = new Snapshot();
-            for (String key : new String[]{ GAME, LEGACY, BOOT, KEYS }) {
+            for (String key : new String[]{ GAME, LEGACY, BOOT, KEYS, VIBRATION }) {
                 Entry row = entry(key);
                 loaded.records.add(row);
                 known.put(key, row);
@@ -253,8 +258,8 @@ final class FuryProfileStore {
         // newer retry then fails before writing, but never acknowledge it without a sync.
         known.put(key, old);
         uncertain.put(key, raw);
-        if (key.equals(KEYS)) {
-            settings.write(raw);
+        if (preference(key)) {
+            settings.write(key, raw);
         } else {
             if (revision != old.revision) writeFile(old, raw);
             try (FileChannel directory = FileChannel.open(home, StandardOpenOption.READ)) {

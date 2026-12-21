@@ -86,7 +86,8 @@ public class RecoveryTest {
         MainActivity activity = new MainActivity();
         activity.onCreate(saved);
         check(activity.bridge.listener != null, "register renderer listener before creating the bridge");
-        check(activity.bridge.plugins.equals(List.of(FuryProfilePlugin.class, FuryFocusPlugin.class)),
+        check(activity.bridge.plugins.equals(List.of(
+                FuryProfilePlugin.class, FuryFocusPlugin.class, FuryThermalPlugin.class, FuryHapticsPlugin.class)),
             "retain local plugin registration");
         return activity;
     }
@@ -179,6 +180,8 @@ class ActivityCompat {
 class EdgeToEdge { static void enable(BridgeActivity owner) {} }
 class FuryProfilePlugin {}
 class FuryFocusPlugin {}
+class FuryThermalPlugin {}
+class FuryHapticsPlugin {}
 class RenderProcessGoneDetail {}
 class R {
     static class string { static final int app_name = 1, renderer_lost = 2, reopen_game = 3, close_game = 4; }

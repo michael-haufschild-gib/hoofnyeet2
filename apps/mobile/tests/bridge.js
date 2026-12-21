@@ -13,6 +13,13 @@
     App: ['addListener', 'removeListener', 'getState', 'minimizeApp'],
     Haptics: ['impact'],
   };
+  if (window.phone?.motorRegistered !== false)
+    headers.FuryHaptics = window.androidBridge
+      ? ['available', 'impact']
+      : ['available'];
+  // Keep WebKit on the unsupported-plugin path.
+  if (window.androidBridge)
+    headers.FuryThermal = ['addListener', 'removeListener', 'start', 'stop'];
 
   window.Capacitor.PluginHeaders = Object.entries(headers).map(
     ([name, methods]) => ({

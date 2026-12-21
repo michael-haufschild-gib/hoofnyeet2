@@ -84,7 +84,7 @@ void test('two back events waiting on the same progress write minimize only once
   assert.equal(exits, 1);
 });
 
-void test('rapid kicks coalesce while one heavy impact preempts an ordinary tap without delayed vibrations', () => {
+void test('rapid impact requests coalesce while one heavy impact preempts a lighter one without delayed vibrations', () => {
   let now = 0;
   let ready = false;
   const fired = [];
@@ -121,7 +121,7 @@ void test('rapid kicks coalesce while one heavy impact preempts an ordinary tap 
   ]);
 });
 
-void test('a missing vibration motor attempts one impulse and never retries every frame', async () => {
+void test('a vibration motor failing after startup attempts one impulse and never retries every frame', async () => {
   let calls = 0;
   let now = 0;
   const pad = impulses(

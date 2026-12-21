@@ -6,6 +6,8 @@ final class FuryBridgeController: CAPBridgeViewController {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(FuryProfilePlugin())
         bridge?.registerPluginInstance(FuryFocusPlugin())
+        bridge?.registerPluginInstance(FuryThermalPlugin())
+        bridge?.registerPluginInstance(FuryHapticsPlugin())
     }
 }
 

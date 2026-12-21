@@ -1,4 +1,4 @@
-import type { FramePort, HapticsPort } from '@kiln/core';
+import type { FramePort, HapticsPort, Signal, ThermalState } from '@kiln/core';
 import { webPlatform, type ProfileMirror, type Platform } from '@kiln/platform';
 import type { MobileSound } from './focus.ts';
 import type { MobileLife, MobileBack } from './lifecycle.ts';
@@ -17,7 +17,7 @@ function firstPulse(pattern: Parameters<HapticsPort['pulse']>[0]) {
   return typeof pattern === 'number' ? pattern : (pattern[0] ?? 0);
 }
 
-/** Coalesce rapid contacts into one impulse. Big events can preempt a kick. */
+/** Coalesce requests from a single impact without delaying a heavier one. */
 export function impulses(
   frames: Pick<FramePort, 'now'>,
   fire: Impact,
@@ -45,10 +45,10 @@ export function impulses(
 
 type Device = {
   readonly life: MobileLife;
+  readonly thermal: Signal<ThermalState>;
   readonly sound: MobileSound;
   readonly back: MobileBack;
-  readonly impact: Impact;
-  readonly haptics: boolean;
+  readonly impact: Impact | null;
 };
 
 /** The same pointer, frame and viewport owners handle touch, resize and rotation on web and native. */
@@ -73,15 +73,14 @@ export function onDevice(
     sound.setActive(showing());
   });
   sound.setActive(showing());
-  const caps = { ...page.caps };
-  if (device.haptics) caps.vibration = 'supported';
   return {
     ...page,
-    caps,
+    caps: { ...page.caps, vibration: device.impact ? 'supported' : 'none' },
     deviceClass: 'mobile',
-    haptics: device.haptics
+    thermal: device.thermal,
+    haptics: device.impact
       ? impulses(page.frames, device.impact, () => active && showing())
-      : page.haptics,
+      : { pulse: () => undefined },
     dispose() {
       off();
       listen();

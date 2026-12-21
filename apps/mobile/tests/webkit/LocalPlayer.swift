@@ -13,10 +13,10 @@ enum CapacitorBridge {
   static let httpInterceptorUrlParam = "u"
 }
 
-private final class Keyboard: FuryProfileStore.Settings {
-  var stored: Data?
-  func read() throws -> Data? { stored }
-  func write(_ data: Data) throws { stored = data }
+private final class Preferences: FuryProfileStore.Settings {
+  var stored = [String: Data]()
+  func read(_ key: String) throws -> Data? { stored[key] }
+  func write(_ data: Data, for key: String) throws { stored[key] = data }
 }
 
 // The test panel stays offscreen. Give WebKit a visible surface so its own
@@ -40,7 +40,7 @@ final class Local: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
   var ranges = 0
   var panel: NSPanel!
   init(_ game: URL, _ progress: URL) {
-    store = FuryProfileStore(progress, Keyboard())
+    store = FuryProfileStore(progress, Preferences())
     progressFile = progress.appendingPathComponent("progress.kv")
     super.init()
     handler.setAssetPath(game.path)
@@ -156,6 +156,7 @@ final class Local: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
         let okay =
           ranges > 0 && seen.contains(where: { $0.hasSuffix(".wasm") })
           && calls.contains("FuryProfile.load") && writes.contains("hoof-and-yeet:fury")
+          && calls.filter({ $0 == "FuryHaptics.available" }).count == 1
           && !subscribed.keys.contains("backButton")
         finish("local player", okay ? 0 : 1)
       }
@@ -186,7 +187,8 @@ final class Local: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
       if let event = options["eventName"] as? String { subscribed[event] = call }
     case "App.removeListener", "FuryFocus.removeListener":
       if let event = options["eventName"] as? String { subscribed.removeValue(forKey: event) }
-    case "Haptics.impact": reply(call, [:])
+    case "FuryHaptics.available": reply(call, ["supported": false])
+    case "Haptics.impact": finish("haptic request without a motor", 1)
     default: finish("unexpected plugin " + method, 1)
     }
   }

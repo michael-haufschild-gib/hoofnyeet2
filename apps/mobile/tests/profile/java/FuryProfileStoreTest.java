@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -15,22 +16,24 @@ public final class FuryProfileStoreTest {
     private static final String GAME = "hoof-and-yeet:fury";
     private static final String OLD = GAME + ":v1";
     private static final String MAP = GAME + ":keyboard";
+    private static final String MOTOR = GAME + ":vibration";
     private static final String BOOT = "kiln:boot";
     private static final String FIRST = "{\"version\":20,\"data\":{\"pony\":\"🐴\"}}";
     private static final String NEXT = "{\"version\":20,\"data\":{\"stop\":12}}";
     private static final String KEYS = "{\"version\":2,\"data\":{}}";
     private static final String TOKEN = "{\"version\":1,\"data\":{}}";
+    private static final String OFF = "{\"version\":1,\"data\":{\"enabled\":false}}";
 
     private static final class Keys implements FuryProfileStore.Settings {
-        byte[] value;
+        final HashMap<String, byte[]> values = new HashMap<>();
         int attempts;
         boolean reject;
         boolean failEarly;
-        public byte[] read() { return value; }
-        public void write(byte[] bytes) throws IOException {
+        public byte[] read(String key) { return values.get(key); }
+        public void write(String key, byte[] bytes) throws IOException {
             attempts++;
             if (failEarly) throw new IOException("Not written");
-            value = bytes;
+            values.put(key, bytes);
             if (reject) throw new IOException("Settings sync failed");
         }
     }
@@ -57,7 +60,7 @@ public final class FuryProfileStoreTest {
         var loaded = store.load();
         var keys = new HashSet<String>();
         var cases = Files.readAllLines(input);
-        expect(cases.size(), 10);
+        expect(cases.size(), 13);
         long revision = 0;
         for (var line : cases) {
             String[] row = line.split("\t");
@@ -75,10 +78,10 @@ public final class FuryProfileStoreTest {
         Files.writeString(home.resolve("legacy.kv"), "legacy");
         var first = new FuryProfileStore(home, new Keys());
         var fresh = first.load();
-        expect(fresh.records.size(), 4);
+        expect(fresh.records.size(), 5);
         expect(item(fresh, GAME).revision, 0L);
         expect(item(fresh, OLD).text, "legacy");
-        for (String key : new String[] { GAME, MAP, BOOT }) expect(item(fresh, key).text, null);
+        for (String key : new String[] { GAME, MAP, BOOT, MOTOR }) expect(item(fresh, key).text, null);
         String old = fresh.generation;
         expect(first.commit(old, GAME, FIRST, 1), "ok");
         var other = new FuryProfileStore(home, new Keys());
@@ -139,12 +142,42 @@ public final class FuryProfileStoreTest {
         keys.failEarly = false;
         expect(store.commit(gen, MAP, null, 4), "ok");
         expect(item(store.load(), MAP).revision, 4L);
-        keys.value = new byte[] { 7 };
+        keys.values.put(MAP, new byte[] { 7 });
         var invalid = store.load();
         expect(item(invalid, MAP).blocked, true);
         expect(store.commit(invalid.generation, MAP, KEYS, 7), "blocked");
         expect(store.commit(invalid.generation, GAME, FIRST, 6), "ok");
-        expect(keys.value.length, 1);
+        expect(keys.values.get(MAP).length, 1);
+    }
+
+    private static void vibration(Path home) throws Exception {
+        var settings = new Keys();
+        var first = new FuryProfileStore(home, settings);
+        String original = first.load().generation;
+        expect(first.commit(original, MAP, KEYS, 1), "ok");
+        expect(first.commit(original, MOTOR, null, 2), "blocked");
+        expect(first.commit(original, MOTOR, KEYS, 2), "blocked");
+        settings.reject = true;
+        expect(first.commit(original, MOTOR, OFF, 2), "blocked");
+        settings.reject = false;
+        expect(first.commit(original, MOTOR, OFF, 2), "ok");
+        expect(settings.attempts, 3);
+        var owner = new FuryProfileStore(home, settings);
+        var loaded = owner.load();
+        expect(item(loaded, MAP).text, KEYS);
+        expect(item(loaded, MOTOR).text, OFF);
+        expect(item(loaded, MOTOR).revision, 2L);
+        String on = OFF.replace("false", "true");
+        expect(first.commit(original, MOTOR, on, 3), "blocked");
+        expect(owner.commit(loaded.generation, MOTOR, on, 2), "blocked");
+        expect(owner.commit(loaded.generation, MOTOR, on, 3), "ok");
+        expect(item(owner.load(), MOTOR).text, on);
+        settings.values.put(MOTOR, settings.values.get(MAP));
+        var damaged = owner.load();
+        expect(item(damaged, MOTOR).blocked, true);
+        expect(owner.commit(damaged.generation, MOTOR, OFF, 4), "blocked");
+        expect(owner.commit(damaged.generation, GAME, FIRST, 5), "ok");
+        expect(item(owner.load(), MAP).text, KEYS);
     }
 
     private static void revisions(Path home) throws Exception {
@@ -257,6 +290,7 @@ public final class FuryProfileStoreTest {
             if (args.length == 1) contract(parent.resolve("contract"), Path.of(args[0]));
             generations(Files.createDirectory(parent.resolve("generations")));
             preferences(Files.createDirectory(parent.resolve("preferences")));
+            vibration(Files.createDirectory(parent.resolve("vibration")));
             revisions(Files.createDirectory(parent.resolve("revisions")));
             guards(Files.createDirectory(parent.resolve("guards")));
             quota(Files.createDirectory(parent.resolve("quota")));

@@ -293,7 +293,10 @@ export class Hud {
     const bosses = s.phase === 'boss';
     this.layBosses(s, layout, bosses);
     const playing = bosses || s.phase === 'clear';
-    this.captions.update(playing ? null : s.stop, layout, dt);
+    // The stage keeps ticking under the perk tray with the departing stop's number.
+    const heckling =
+      s.phase === 'intro' || s.phase === 'wave' || s.phase === 'lull';
+    this.captions.update(heckling ? s.stop : null, layout, dt);
     this.mood.visible =
       !playing && !!this.mood.text && !this.captions.view.visible;
     if (this.mood.visible) {

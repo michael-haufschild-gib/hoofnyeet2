@@ -1,13 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashSeed } from '../../../../packages/core/src/index';
+import { ringsideAt } from '../../src/content/ringside';
 import { createFury } from '../../src/sim/sim';
+import { PHASE_TIME, STEP } from '../../src/sim/tuning';
 import { stopArt } from '../../src/view/players/program';
 import { headlinerPath } from '../../src/posters';
 import { buffetAt } from '../../src/ui/matinee/buffet';
 import { buffetTake, COFFEE_SECONDS } from '../../src/ui/matinee/break';
 import { attachAt } from '../../src/ui/matinee/pose';
 import { REEL } from '../../src/ui/matinee/take';
+import { playButtons } from '../combat/entrants';
+import { scoreboard, standsLayout } from '../controls/stand-fixture';
+import { posterLines } from '../support/lettering';
 
 // The poses share the title reel's units. This scene plays once in five seconds.
 function pose(t: number) {
@@ -91,6 +96,51 @@ void test('the coffee break gives each line a turn and leaves the impact silent'
     ],
   );
 });
+
+for (const wait of [0, COFFEE_SECONDS]) {
+  void test(`buying after ${wait} seconds of coffee leaves the road quiet and gives level 40 its own opening`, async (t) => {
+    const start = createFury({ seed: 11 });
+    const s = createFury({
+      seed: 11,
+      resume: { ...start.checkpoint, stop: 38 },
+    });
+    const { hud } = await scoreboard(t, s);
+    const layout = standsLayout(320, 568);
+    const lines = [...ringsideAt(38), ...ringsideAt(39)];
+    const draw = (dt: number) => {
+      hud.update(s, layout, dt);
+      return posterLines(hud.view.children).find((row) =>
+        lines.includes(row.text),
+      )?.text;
+    };
+    s.phase = 'wave';
+    assert.equal(draw(4), 'FUNERAL BUFFET.');
+    s.phase = 'clear';
+    assert.equal(draw(0), undefined);
+    const clear = Math.round(PHASE_TIME.clear / STEP);
+    for (let tick = 0; tick < clear; tick++) playButtons(s);
+    assert.equal(s.phase, 'pick');
+    const perk = s.offer[0];
+    const delay = Math.round(wait / STEP);
+    let behindTray = 0;
+    let onRoad = 0;
+    for (let tick = 0; tick < delay + 216; tick += 2) {
+      if (tick === delay) playButtons(s, { pick: 0 });
+      else playButtons(s);
+      playButtons(s);
+      const line = draw(2 * STEP);
+      if (!line) continue;
+      if (tick < delay) behindTray++;
+      else onRoad++;
+    }
+    assert.deepEqual({ behindTray, onRoad }, { behindTray: 0, onRoad: 0 });
+    assert.deepEqual([s.stop, s.phase, s.perks.at(-1)], [39, 'intro', perk]);
+    assert.equal(draw(1), undefined);
+    s.phase = 'wave';
+    assert.equal(draw(2.75), undefined);
+    assert.equal(draw(0.1), 'TOE TAG SAYS DEAD.');
+  });
+}
 
 void test('Father Floss drinks from the rim while the glowing cigarette stays clear of his face', () => {
   for (let frame = 0; frame <= COFFEE_SECONDS * 24; frame++) {

@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { decode, encode } from '../transport.mjs';
+import { Module } from '../parity/module.mjs';
+
+const path = 'games/fury/src/sim/fixture.ts';
+
+void test('identically named exports use the exact incoming edge and preserve both imported aliases', () => {
+  const source =
+    "import { choose as left } from './one';\nimport { choose as right } from './two';\nexport function pick(a:boolean){return a ? left() : right();}";
+  const edges = [
+    {
+      from: path,
+      to: 'games/fury/src/sim/one.ts',
+      spec: './one',
+      local: 'left',
+      symbol: 'choose',
+    },
+    {
+      from: path,
+      to: 'games/fury/src/sim/two.ts',
+      spec: './two',
+      local: 'right',
+      symbol: 'choose',
+    },
+  ];
+  const out = new Module(path, source, { edges }).generate();
+  assert.match(out, /local v_left = require\("\.\/game_one"\)\["choose"\]/);
+  assert.match(out, /local v_right = require\("\.\/game_two"\)\["choose"\]/);
+  assert.throws(
+    () => new Module(path, source, { edges: edges.slice(1) }).generate(),
+    /fixture.ts:1.*missing runtime import/,
+  );
+});
+
+void test('unsupported primitive lowering reports the original source, line and symbol', () => {
+  const source = 'export function unsupported(){ return Math.random(); }';
+  assert.throws(
+    () => new Module(path, source, { edges: [] }).generate(),
+    /fixture.ts:1#unsupported unsupported primitive Math.random/,
+  );
+});
+
+void test('a numeric optional field records its previous value and an omitted field remains absent', () => {
+  const source =
+    'export function save(e:{d:number,previousD?:number}){e.previousD=e.d;}';
+  const out = new Module(path, source, { edges: [] }).generate();
+  assert.match(out, /v_e\["previousD"\] = v_e\["d"\]/);
+  const missing = { d: 1 };
+  const zero = { d: 1, previousD: 0 };
+  assert.deepEqual(decode(encode(missing)), missing);
+  assert.deepEqual(decode(encode(zero)), zero);
+});
+
+void test('clock phases grouped before one break lower to a single condition and never break the caller loop', () => {
+  const source =
+    "export function visit(s: any) { switch(s.phase) {case 'intro': case 'boss': s.ticks++; break; case 'dead': return; default: s.stopped=true;} }";
+  const out = new Module(path, source, { edges: [] }).generate();
+  assert.match(out, /== "intro" or .*== "boss" then/);
+  assert.equal((out.match(/\["ticks"\] = /g) ?? []).length, 1);
+  assert.doesNotMatch(out, /\bbreak\b/);
+  assert.match(out, /elseif .*== "dead" then/);
+});
+
+void test('switch lowering rejects nonempty fallthrough, misplaced default and a conditional switch break', () => {
+  for (const source of [
+    'case 1: s.count++; case 2: return;',
+    'default: return; case 2: return;',
+    'case 1: if (s.stop) break; s.count++; break;',
+  ]) {
+    const text = 'export function visit(s:any){switch(s.x){' + source + '}}';
+    assert.throws(
+      () => new Module(path, text, { edges: [] }).generate(),
+      /switch/,
+    );
+  }
+});
+
+void test('a named re-export loads its checked edge even when another import shares the name', () => {
+  const source =
+    "import { fg } from './one'; export { fg as cover, bonus, type Label } from './two';";
+  const edges = [
+    {
+      from: path,
+      to: 'games/fury/src/sim/one.ts',
+      spec: './one',
+      local: 'fg',
+      symbol: 'fg',
+    },
+    {
+      from: path,
+      to: 'games/fury/src/sim/two.ts',
+      spec: './two',
+      local: 'cover',
+      symbol: 'fg',
+    },
+    {
+      from: path,
+      to: 'games/fury/src/sim/two.ts',
+      spec: './two',
+      local: 'bonus',
+      symbol: 'bonus',
+    },
+  ];
+  const out = new Module(path, source, { edges }).generate();
+  assert.ok(out.includes('["cover"]=require("./game_two")["fg"]'));
+  assert.ok(out.includes('["bonus"]=require("./game_two")["bonus"]'));
+  assert.doesNotMatch(out, /Label/);
+  assert.throws(
+    () => new Module(path, source, { edges: edges.slice(0, 2) }).generate(),
+    /missing runtime re-export/,
+  );
+});
+
+void test('an earlier re-export cannot shadow a same-spelled local import from a different file', () => {
+  const source =
+    "export { hit } from './one'; import { hit } from './two'; export function kick(){ return hit(); }";
+  const edges = ['one', 'two'].map((name) => ({
+    from: path,
+    to: 'games/fury/src/sim/' + name + '.ts',
+    local: 'hit',
+    symbol: 'hit',
+    spec: './' + name,
+  }));
+  const out = new Module(path, source, { edges }).generate();
+  assert.ok(out.includes('local v_hit = require("./game_two")["hit"]'));
+  assert.ok(out.includes('["hit"]=require("./game_one")["hit"]'));
+});
+
+void test('a generated Luau module identifies its TypeScript source and generator from repository root', () => {
+  const output = new Module(path, 'export const price = 5;', {
+    edges: [],
+  }).generate();
+  assert.equal(
+    output.split('\n')[0],
+    '-- Generated by tooling/portable/parity/project.mjs from ' + path + '.',
+  );
+});

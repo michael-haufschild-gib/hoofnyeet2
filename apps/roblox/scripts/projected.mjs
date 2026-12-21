@@ -9,6 +9,7 @@ const cards = {
   fittings: ['FITTINGS', 'REBUILT', 'contactRadius'],
   flights: ['GRAVITY', 'ScrapArc'],
   panels: ['PLATES', 'UNIT', 'Recoil'],
+  stage: ['BREAK'],
   vault: ['PROFILE', 'Stud', 'ScrapVault'],
 };
 const propFiles = Object.keys(cards).map(
@@ -37,6 +38,7 @@ export const root = [
     'ui/moves/rehearsal',
     'ui/moves/receipt',
     'content/footwork',
+    'content/finish',
     'save/save',
     'save/clock',
     'save/keyboard',
@@ -51,7 +53,11 @@ export const root = [
     'audio/entrances',
     'overture',
     'audio/cues',
+    'audio/demolition',
+    'audio/foley',
+    'audio/footwork',
     'audio/music',
+    'view/director',
     'view/pony/attacks',
     'view/pony/strike',
     'view/players/motion',
@@ -62,6 +68,7 @@ export const root = [
 ];
 /** Variables exported from a file when the adapter uses only selected pure declarations. */
 export const selected = {
+  [game + 'view/director.ts']: ['hoofNote'],
   [game + 'view/headliners/dais.ts']: ['perchPull', 'fitHeadliner'],
   ...Object.fromEntries(
     propFiles.map((file, i) => [file, Object.values(cards)[i]]),
@@ -82,6 +89,7 @@ export const selected = {
     'winningDelay',
   ],
   [game + 'audio/music.ts']: ['LOOP', 'FURY_TRACKS'],
+  [game + 'audio/footwork.ts']: ['TRIM', 'LEVEL', 'note', 'score'],
   [game + 'game.ts']: ['furyCommand'],
   [game + 'content/footwork.ts']: ['FOOTWORK_BILL'],
   [game + 'ui/fury-title.tsx']: ['continueAt', 'guideBeforePlay'],
@@ -106,6 +114,7 @@ export const selected = {
 };
 /** Value edges that survive selection of a partial source module. */
 export const imports = {
+  [game + 'view/director.ts']: new Set(),
   [game + 'view/headliners/dais.ts']: new Set([
     'ease',
     'PERCH',
@@ -122,6 +131,7 @@ export const imports = {
   [game + 'view/pony/strike.ts']: new Set(['ease']),
   [game + 'view/pony/attacks.ts']: new Set(),
   [game + 'audio/music.ts']: new Set(['TITLE_TRACK']),
+  [game + 'audio/footwork.ts']: new Set(['STEP']),
   [game + 'input.ts']: new Set([
     'CHORD_MS',
     'PRESS_MS',

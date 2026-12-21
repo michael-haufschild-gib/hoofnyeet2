@@ -87,7 +87,12 @@ class NativeModule extends Module {
   }
   allocate(node) {
     const what = node.expression.getText();
-    if (what === 'Map' || (what === 'Set' && !node.arguments?.length)) {
+    // ARRIVING queries a populated set. A projected spread like [...new Set(ids)]
+    // still wants the portable array representation.
+    if (
+      what === 'Map' ||
+      (what === 'Set' && !ts.isSpreadElement(node.parent))
+    ) {
       const args = [quote(what), this.arguments(node.arguments ?? [])];
       return 'N.collection(' + args.filter(Boolean).join(',') + ')';
     }

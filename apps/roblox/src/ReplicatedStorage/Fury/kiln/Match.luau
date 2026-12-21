@@ -12,6 +12,8 @@ Match.__index=Match
 
 local function fresh(self,now)
     self.now=now
+    self.renderS=nil
+    self.rebased=false
     self.chords.clear()
     self.mirrors.clear()
     self.held={}
@@ -45,11 +47,15 @@ local function receive(self,tick,events,state)
         self.run.pause("user")
     end
     if state.phase~="pick" or events.length>0 then self.awaiting=false end
+    if self.score then
+        local ok,reason=pcall(self.score.tick,self.score,tick,events,state)
+        if not ok then self.score.failed=tostring(reason) self.score=nil end
+    end
 end
 
-function Match.new(ticket,now,observe)
+function Match.new(ticket,now,observe,score)
     local self=setmetatable({
-        ticket=ticket,save=ticket.save,observe=observe,
+        ticket=ticket,save=ticket.save,observe=observe,score=score,
         edges={},marks={},seq=0,attempt=0,offset=0,broken=false,
     },Match)
     local pairs=table.clone(Input.FURY_CHORDS)
@@ -68,7 +74,12 @@ function Match.new(ticket,now,observe)
 end
 function Match:frame(now)
     self.now=now
-    return self.run.frame(self.tick)
+    local frame=self.run.frame(self.tick)
+    if self.score then
+        self.renderS=frame.ctx.renderTime
+        if frame.stall~="none" then self.rebased=true end
+    end
+    return frame
 end
 function Match:down(id,key,now,device)
     if self.run.paused or self.held[id] or self.state.phase=="pick" then return end

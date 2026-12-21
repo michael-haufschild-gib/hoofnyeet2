@@ -52,7 +52,9 @@ function N.collection(kind,entries)
         map.size=0
     end
     if entries then
-        for _,entry in J.iter(entries) do map.set(entry[0],entry[1]) end
+        for _,entry in J.iter(entries) do
+            if kind=="Set" then map.add(entry) else map.set(entry[0],entry[1]) end
+        end
     end
     return map
 end

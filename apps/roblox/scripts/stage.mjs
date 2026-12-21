@@ -57,12 +57,18 @@ for (const [i, entry] of entries.entries()) {
   assert.deepEqual(entry.deps, module.deps);
 }
 validate(model);
+assert.deepEqual(
+  library.score,
+  Object.fromEntries(
+    model.audio.map((t) => [t.id, [t.seconds, t.origin, t.bpm ?? 0, t.digest]]),
+  ),
+  'unbound recording metadata',
+);
 const media = digest(pretty(model));
 const project = mkdtempSync(join(work, 'place-r' + rules + '-'));
 const scripts = [];
 const inputs = new Map();
 const edges = new Map();
-const unshipped = [];
 const read = (path) => readFileSync(path, 'utf8');
 function list(dir) {
   const entries = readdirSync(dir, { recursive: true });
@@ -169,16 +175,9 @@ assert.equal(
 for (const [key, body] of inputs) {
   const { text, deps, offset } = bind(key, body, inputs);
   edges.set(key, deps);
-  if (/^Fury\/shared\/(games_fury_src|packages)_audio_/.test(key))
-    unshipped.push(key);
-  else put(pathInPlace(key).join('/') + '.luau', text, deps, offset);
+  put(pathInPlace(key).join('/') + '.luau', text, deps, offset);
 }
 cycles(edges);
-for (const [key, deps] of edges) {
-  if (unshipped.includes(key)) continue;
-  for (const dep of deps)
-    assert.ok(!unshipped.includes(dep), 'studio-only module missing ' + dep);
-}
 for (const page of model.pages) {
   assert.equal(
     digest(readFileSync(join(local, page.id + '.png'))),
@@ -227,8 +226,7 @@ const receipt = {
   ...stats,
   clips: Object.keys(rig.clips).length,
   counts,
-  logic: files.size - unshipped.length,
-  offlineAudioOnly: unshipped,
+  logic: files.size,
   poseData: digest(pretty(rig)),
   choreography: digest(pretty(choreography)),
   sourceGraph: digest(pretty(scripts)),

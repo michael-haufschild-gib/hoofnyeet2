@@ -67,6 +67,7 @@ end
 local game=object("DataModel")
 function game:GetService(name)
     assert(name~="DataStoreService","offline rehearsal requested durable access")
+    assert(name~="ContentProvider" and name~="SoundService","unmapped audio requested a service")
     return self.children[name] or put(self,name)
 end
 function game:BindToClose(fn) self.exit=fn end
@@ -83,7 +84,7 @@ function players:GetPlayers() return {human} end
 players.PlayerAdded,players.PlayerRemoving=signal(),signal()
 local gui,input=put(human,"PlayerGui"),game:GetService("UserInputService")
 input.PreferredInput={Name="Touch"}
-for _,name in ipairs({"InputBegan","InputChanged","InputEnded","GamepadDisconnected","WindowFocusReleased","TextBoxFocused"}) do
+for _,name in ipairs({"InputBegan","InputChanged","InputEnded","GamepadDisconnected","WindowFocusReleased","WindowFocused","TextBoxFocused"}) do
     input[name]=signal()
 end
 function input:GetFocusedTextBox() return nil end
@@ -194,6 +195,10 @@ function service.Heartbeat:Wait()
     self:fire()
 end
 return {
+    sound=function()
+        assert(not constructors.Sound and not constructors.SoundGroup)
+        require("./voices")(studio,entries.client,scripts[entries.client],signal)
+    end,
     stats=stats,
     constructors=constructors,
     warmed=warmed,

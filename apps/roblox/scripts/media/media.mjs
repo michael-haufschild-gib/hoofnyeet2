@@ -231,7 +231,7 @@ async function prepare() {
   validate(manifest);
   const courses = stagePages(data.stages, index);
   const score = Object.fromEntries(
-    music.map((t) => [t.id, [t.seconds, t.origin, t.bpm ?? 0]]),
+    music.map((t) => [t.id, [t.seconds, t.origin, t.bpm ?? 0, t.digest]]),
   );
   const meta = { index, pages: metadata, score, courses };
   const release = digest(pretty(manifest));

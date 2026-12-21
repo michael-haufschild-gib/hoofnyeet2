@@ -51,7 +51,8 @@ local function title(self,d,t)
         d:button("controls","Controls",x,y+h*0.258,w-14,h*0.159,d.rose,103)
     end
     local status=if self.unbanked then "Unbanked" else "Session save"
-    d:words(status.."   ·   No audio",x,y+h*0.412,w-14,math.min(h*0.063,20),d.cream,106,"small")
+    local audio=if self.audio and self.audio.bank.ready and (save.music or save.effects) then "Local audio" else "No audio"
+    d:words(status.."   ·   "..audio,x,y+h*0.412,w-14,math.min(h*0.063,20),d.cream,106,"small")
 end
 local function panel(d)
     local x=d.w/2

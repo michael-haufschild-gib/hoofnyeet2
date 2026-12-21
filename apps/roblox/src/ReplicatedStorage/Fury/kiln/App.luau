@@ -138,7 +138,7 @@ function App:ready(now)
     end
     if not self.pending then return end
     stage(self)
-    self.match=Match.new(self.pending,now,self.observe)
+    self.match=Match.new(self.pending,now,self.observe,self.audio and self.audio.score)
     self.match.broken=self.unbanked
     self.pending=nil
     self.lastSent=now

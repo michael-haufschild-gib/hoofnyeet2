@@ -15,9 +15,16 @@ Open `output/roblox/RN/Fury-RN-Studio.rbxlx` with the matching number in Roblox 
 
 - Kick with A and D or the side arrows. W or Up uses SPECIAL. S or Down uses POWER after its first unlock at level 20. P pauses. Touch the pads or use a controller.
 - New runs offer levels 1, 16 and 25. Free Play visits levels 1–200 without replacing the active tour. Continue uses the saved seed. By default progress stays in memory until the server closes.
-- The rehearsal uses an internal clock and has no audible soundtrack. Studio must support editable images and the local image memory budget. Audio playback, durable profiles, real client and server operation, device input and performance need separate validation in Studio.
+- The rehearsal uses an internal clock and ships silent. Studio must support editable images and the local image memory budget. Audio playback, durable profiles, real client and server operation, device input and performance need separate validation in Studio.
 
 The CLI compares ordered inputs, state, event and checkpoint hashes and final summaries from the linked modules against independent JavaScript replay. It also checks natural retry sequences, input overlap, saves, startup with service doubles, and every script in the Rojo XML. The [test harness](scripts/linked.luau) stays outside the place. `audit` checks the retained file inventory and XML without rebuilding or launching Studio.
+
+**Optional private audio rehearsal.** Default place has no approved audio IDs and makes no audio requests. For recordings already cleared for the private test experience, add a folder named `FuryAudio` under `ReplicatedFirst` before Play. Give it Number attribute `UniverseId` matching positive `game.GameId` and String attribute `Release` matching `stage.json`’s `media` digest. Add one Configuration per approved recording, named for its `media.json` audio `id`. Set these attributes on each.
+
+- `AssetId` and `Revision` are positive integer Numbers identifying the approved recording and its reviewed revision.
+- `Digest` is the String SHA-256 of the matching source in `media.json`. `Lead` and `Tail` are Numbers giving measured extra padding in seconds, each from 0 to 0.5.
+
+Remove the folder to disable audio. Invalid or duplicate mappings disable the whole list. The client checks [loaded duration and loop position](https://create.roblox.com/docs/reference/engine/classes/Sound) and skips failed recordings. Confirm permissions, revision and recording identity in Studio. Duration alone cannot verify hosted content. CLI tests use local doubles only.
 
 **Optional private profile rehearsal.** Use only a separate private test experience with [Studio API access](https://create.roblox.com/docs/cloud-services/data-stores#enable-studio-access). Never enable this on a live experience. Before Play, set two attributes on `ServerScriptService.Fury` — Boolean `PrivateTestProfiles` to `true` and Number `TestUniverseId` to its positive `game.GameId`. Remove both to return to memory. Only positive user IDs use `Fury_Studio_Rehearsal_v1` in scope `PrivateTest`.
 

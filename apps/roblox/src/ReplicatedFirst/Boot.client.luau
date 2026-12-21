@@ -49,6 +49,31 @@ local function session()
     return hook,clear
 end
 local hook,clear=session()
+local function attach(app,shared)
+    local approvals=initial:FindFirstChild("FuryAudio")
+    if not approvals then return end
+    local function open()
+        local Audio=require(shared:FindFirstChild("sound"):FindFirstChild("Audio"))
+        return Audio.open(approvals,app.library)
+    end
+    local ok,audio=pcall(open)
+    if not ok then warn("Fury: local audio unavailable") return end
+    if not audio then return end
+    app.audio=audio
+    local input=game:GetService("UserInputService")
+    hook(input.WindowFocusReleased,function() audio:focus(false) end)
+    hook(input.WindowFocused,function() audio:focus(true) end)
+end
+local function listen(app)
+    local audio=app.audio
+    if not audio then return end
+    if audio.score.failed or not pcall(audio.step,audio,app,os.clock()) then
+        app.audio=nil
+        if app.match then app.match.score=nil end
+        audio:destroy()
+        warn("Fury: local audio unavailable")
+    end
+end
 local function begin()
     local shared=must(replication,"Fury")
     local channel=must(replication,"FuryRun")
@@ -94,6 +119,7 @@ local function begin()
             view:reserve("art",app.draw.caps.art)
         end
         app:drain(os.clock(),send)
+        listen(app)
     end
     hook(runtime.Heartbeat,tick)
 
@@ -109,6 +135,7 @@ local function begin()
     if first then app:receive(first[1],first[2],os.clock()) end
     hook(screen.Destroying,function()
         clear()
+        if app.audio then app.audio:destroy() end
         app:blur(os.clock())
         view:destroy()
         pictures:destroy()
@@ -122,6 +149,7 @@ local function begin()
     end
     hook(runtime.PreRender,draw)
     label:Destroy()
+    attach(app,shared)
 end
 local ok,problem=pcall(begin)
 if not ok then

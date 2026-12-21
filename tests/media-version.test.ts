@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { SourceMap } from 'node:module';
-import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { build, parseSync, Visitor, type ESTree } from 'vite';
 import {
   mediaVersions,
@@ -23,8 +26,8 @@ const SCRIPT_STYLE_URL =
 const MEDIA_PATH = /^\/(?:art|arcade|audio|fonts)\//;
 
 /** What a request for public/`path` must be: `?v=` and 12 hex digits of its SHA-256. */
-function versioned(path: string) {
-  const hash = createHash('sha256').update(readFileSync('public' + path));
+function versioned(path: string, dir = 'public') {
+  const hash = createHash('sha256').update(readFileSync(join(dir, path)));
   return path + '?v=' + hash.digest('hex').slice(0, 12);
 }
 
@@ -106,6 +109,104 @@ function scan(code: string) {
 
 void test('every file in public/{art,arcade,audio,fonts} maps to its own content hash, so a changed file never comes from a stale cache', () => {
   assert.deepEqual(mediaVersions('public'), expectedTable());
+});
+
+async function mediaBuild(root: string, base?: string) {
+  const result = await build({
+    root,
+    base,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [versionMedia()],
+    oxc: { jsx: { runtime: 'classic', pragma: 'image' } },
+    build: { assetsDir: 'packed/ui', write: false, modulePreload: false },
+  });
+  const files = [result]
+    .flat()
+    .flatMap((bundle) => ('output' in bundle ? bundle.output : []));
+  const html = files.find((file) => file.fileName === 'index.html');
+  const css = files.find((file) => file.fileName.endsWith('.css'));
+  const js = files.find((file) => file.type === 'chunk' && file.isEntry);
+  if (html?.type !== 'asset' || css?.type !== 'asset' || js?.type !== 'chunk')
+    assert.fail('Expected a page, an extracted stylesheet and a built script');
+  return { html: String(html.source), css, code: js.code };
+}
+
+void test('a deeply mounted Vite build keeps JSX, injected media, HTML and extracted CSS on the same hashes while default builds stay absolute', async (t) => {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'kiln-media-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = join(root, 'public');
+  const names = [
+    '/art/a.webp',
+    '/arcade/b.webp',
+    '/fonts/c.woff2',
+    '/audio/d.mp3',
+  ];
+  for (const name of names) {
+    const path = join(dir, name);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, name);
+  }
+  await writeFile(
+    join(root, 'index.html'),
+    '<img src="/art/a.webp"><script type="module" src="/main.tsx"></script>',
+  );
+  await writeFile(
+    join(root, 'main.css'),
+    '@font-face{font-family:demo;src:url(/fonts/c.woff2)}body{background:url("/art/a.webp")}',
+  );
+  await writeFile(
+    join(root, 'main.tsx'),
+    [
+      'import "./main.css";',
+      'function image(tag, props) { return props; }',
+      'const a = <img src="/art/a.webp" srcSet="/art/a.webp 1x, /arcade/b.webp 2x"/>;',
+      'const b = <img src={globalThis.path}/>;',
+      'globalThis.paths.push(a.src, a.srcSet, b.src, __KILN_MEDIA__[globalThis.path],',
+      '  __KILN_MEDIA__["/fonts/c.woff2"], __KILN_MEDIA__["/audio/d.mp3"]);',
+    ].join('\n'),
+  );
+  const [a, b, c, d] = names.map((name) => versioned(name, dir));
+  for (const base of [undefined, '/', './']) {
+    const { html, css, code } = await mediaBuild(root, base);
+    const dot = base === './' ? '.' : '';
+    assert.ok(html.includes('src="' + dot + a + '"'), html);
+    const folder = 'https://local.invalid/host%20mount/deep/path/';
+    for (const baseURI of [
+      folder,
+      folder + 'index.html?play=1#start',
+      'fury://game/index.html',
+    ]) {
+      const paths: string[] = [];
+      runInNewContext(code, {
+        URL,
+        document: { baseURI },
+        path: names[0],
+        paths,
+      });
+      const mount =
+        dot && baseURI.startsWith(folder) ? '/host%20mount/deep/path' : '';
+      assert.deepEqual(paths, [
+        dot + a,
+        dot + a + ' 1x, ' + dot + b + ' 2x',
+        mount + a,
+        mount + a,
+        mount + c,
+        mount + d,
+      ]);
+      const sheet = new URL(css.fileName, baseURI);
+      const refs = [
+        ...String(css.source).matchAll(/url\(["']?([^'")]+)["']?\)/g),
+      ];
+      const urls = refs.map(([, url]) => {
+        return new URL(url ?? assert.fail('Missing CSS URL'), sheet).href;
+      });
+      const wanted = [a, c].map(
+        (asset) => new URL(mount + asset, baseURI).href,
+      );
+      assert.deepEqual(urls.sort(), wanted.sort());
+    }
+  }
 });
 
 void test('the production build requests media only at its version: CSS and HTML URLs, url() in scripts, img src and srcSet, and one copy of the table that runtime fetches read', async () => {

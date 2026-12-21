@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, posix, relative, resolve, sep } from 'node:path';
 import {
   parseSync,
   Visitor,
   type ESTree,
   type Plugin,
+  type RenderBuiltAssetUrl,
   type UserConfig,
 } from 'vite';
 
@@ -311,15 +312,46 @@ export function versionJsx(code: string, id: string, versions: MediaVersions) {
 }
 
 /** The lookup's source: the table, and the render-time versioning of a computed `src`. */
-function lookupModule(versions: MediaVersions) {
+function lookupModule(versions: MediaVersions, mounted: boolean) {
+  // The loader keys MediaPath by a leading slash. Resolve the mount once for
+  // previews, grouped loads and computed JSX without changing catalog keys.
+  const prefix = mounted
+    ? [
+        "const base = new URL('.', document.baseURI).pathname.slice(0, -1);",
+        'for (const path of Object.keys(versions)) versions[path] = base + versions[path];',
+      ]
+    : [];
   return [
     `export const versions = ${JSON.stringify(versions)};`,
+    ...prefix,
     '/** A public media path at its version; any other URL unchanged. */',
     'export function mediaUrl(path) {',
     '  return Object.hasOwn(versions, path) ? versions[path] : path;',
     '}',
     '',
   ].join('\n');
+}
+
+function cssDirectory(config: UserConfig) {
+  if (config.base !== './') return undefined;
+  const output = config.build?.rolldownOptions?.output;
+  const names = (Array.isArray(output) ? output[0] : output)?.assetFileNames;
+  return typeof names === 'string'
+    ? posix.dirname(names)
+    : (config.build?.assetsDir ?? 'assets');
+}
+
+function builtMedia(
+  markup: MediaVersions,
+  folder?: string,
+): RenderBuiltAssetUrl {
+  return (file, { type, hostType, hostId }) => {
+    if (type !== 'public') return undefined;
+    const url = markup['/' + file];
+    if (!url || folder === undefined || hostType !== 'css') return url;
+    // Vite supplies the CSS asset name without the output directory.
+    return posix.relative(posix.join(folder, posix.dirname(hostId)), url);
+  };
 }
 
 /**
@@ -332,6 +364,8 @@ function lookupModule(versions: MediaVersions) {
  */
 export function versionMedia() {
   let versions: MediaVersions = {};
+  let markup: MediaVersions = {};
+  let mounted = false;
   return {
     name: 'version-media',
     apply: 'build',
@@ -340,6 +374,12 @@ export function versionMedia() {
       const publicDir =
         typeof config.publicDir === 'string' ? config.publicDir : 'public';
       versions = mediaVersions(resolve(config.root ?? '.', publicDir));
+      mounted = config.base === './';
+      markup = mounted
+        ? Object.fromEntries(
+            Object.entries(versions).map(([path, url]) => [path, '.' + url]),
+          )
+        : versions;
       return {
         build: {
           rolldownOptions: {
@@ -349,19 +389,18 @@ export function versionMedia() {
           },
         },
         experimental: {
-          renderBuiltUrl: (file: string, { type }: { type: string }) =>
-            type === 'public' ? versions['/' + file] : undefined,
+          renderBuiltUrl: builtMedia(markup, cssDirectory(config)),
         },
       } satisfies UserConfig;
     },
     resolveId: (source: string) => (source === LOOKUP ? LOOKUP_ID : undefined),
     load: (id: string) =>
-      id === LOOKUP_ID ? lookupModule(versions) : undefined,
+      id === LOOKUP_ID ? lookupModule(versions, mounted) : undefined,
     transform: {
       filter: {
         id: { include: /\.[jt]sx$/, exclude: /[\\/]node_modules[\\/]/ },
       },
-      handler: (code: string, id: string) => versionJsx(code, id, versions),
+      handler: (code: string, id: string) => versionJsx(code, id, markup),
     },
   } satisfies Plugin;
 }

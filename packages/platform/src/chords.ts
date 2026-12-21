@@ -1,5 +1,29 @@
 type Contact = string | number;
 
+/** Ignore only the matching keyboard echo of a controller press or vice versa, whichever arrived second. */
+export class ControllerMirrors<A> {
+  private readonly keys = new Map<A, number>();
+  private readonly pads = new Map<A, number>();
+
+  /** Consume one echo. Equal stamps on the same device are still independent downs. */
+  mirrored(device: 'key' | 'pad', action: A, atMs: number) {
+    const other = device === 'key' ? this.pads : this.keys;
+    if (other.get(action) === atMs) {
+      other.delete(action);
+      return true;
+    }
+    const source = device === 'key' ? this.keys : this.pads;
+    source.set(action, atMs);
+    return false;
+  }
+
+  /** A new map or loss of focus ends both sources' pending echoes. */
+  clear() {
+    this.keys.clear();
+    this.pads.clear();
+  }
+}
+
 /** Physical pairs use the actions declared in the map, in either authored order. */
 export interface ActionChords<A> {
   readonly gapMs: number;

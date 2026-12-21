@@ -8,6 +8,7 @@ import type {
   ActionChords,
   ActionMap,
   ActionZone,
+  PadChange,
   PlatformInput,
   ZoneRect,
 } from '../../../packages/platform/src/index';
@@ -184,7 +185,12 @@ export function steerFuryMenu(scope: HTMLElement, direction: -1 | 0 | 1) {
   }
 }
 
-type PadStroke = (key: FootPad, phase: 'down' | 'up') => void;
+type PadStroke = (
+  key: FootPad,
+  phase: 'down' | 'up' | 'cancel',
+  contact: string,
+  atMs: number,
+) => void;
 const drills = new WeakMap<HTMLDialogElement, PadStroke>();
 const bindings = Object.entries(FURY_INPUT.pad ?? {}).flatMap(
   ([index, action]) => {
@@ -193,7 +199,6 @@ const bindings = Object.entries(FURY_INPUT.pad ?? {}).flatMap(
     return [{ mask: 1 << Number(index), key }];
   },
 );
-const playMask = bindings.reduce((mask, button) => mask | button.mask, 0);
 
 /** Only the top rehearsal takes gameplay edges. The page continues polling a single controller map. */
 export function bindPracticePad(dialog: HTMLDialogElement, send: PadStroke) {
@@ -203,16 +208,28 @@ export function bindPracticePad(dialog: HTMLDialogElement, send: PadStroke) {
   };
 }
 
-function stroke(send: PadStroke, bits: number, phase: 'down' | 'up') {
-  for (const { key, mask } of bindings) if (bits & mask) send(key, phase);
+function stroke(
+  send: PadStroke,
+  sample: PadChange,
+  phase: 'down' | 'up' | 'cancel',
+) {
+  const bits = phase === 'down' ? sample.pressed : sample.released;
+  for (const { key, mask } of bindings)
+    if (bits & mask) send(key, phase, 'pad' + sample.index + key, sample.atMs);
 }
 
-function drill(dialog: HTMLDialogElement, pressed: number, held: number) {
+function drill(
+  dialog: HTMLDialogElement,
+  pressed: number,
+  changes: readonly PadChange[],
+) {
   const send = drills.get(dialog);
   if (!send) return false;
-  stroke(send, ~held, 'up');
-  // In the ring A always means SPECIAL. B has already handled Back.
-  stroke(send, pressed & playMask, 'down');
+  // Match live dispatch. All lifts precede downs, even when a shortcut takes the sample.
+  for (const change of changes)
+    stroke(send, change, change.cancelled ? 'cancel' : 'up');
+  if (pressed & (START | BACK)) return false;
+  for (const change of changes) stroke(send, change, 'down');
   return true;
 }
 
@@ -271,11 +288,12 @@ function togglePause(dialog?: HTMLDialogElement, shortcuts?: MenuPad) {
 function menu(
   scope: HTMLElement,
   pressed: number,
-  held: number,
+  changes: readonly PadChange[],
   dialog?: HTMLDialogElement,
 ) {
   const owner = dialog ?? scope;
   const shortcuts = menus.get(owner);
+  if (dialog && drill(dialog, pressed, changes)) return;
   if (pressed & START) return togglePause(dialog, shortcuts);
   if (pressed & BACK) {
     const back =
@@ -285,8 +303,7 @@ function menu(
     return;
   }
   if (shortcuts?.dial) return turnDial(pressed, shortcuts.dial);
-  if (dialog && (drill(dialog, pressed, held) || readSheet(dialog, pressed)))
-    return;
+  if (dialog && readSheet(dialog, pressed)) return;
   if (pressed & (CONFIRM | PREVIOUS | NEXT))
     steerFuryMenu(owner, padStep(pressed));
 }
@@ -304,7 +321,7 @@ function pickLesson(root: HTMLElement, pressed: number) {
 function routePad(
   root: HTMLElement,
   pressed: number,
-  held: number,
+  changes: readonly PadChange[],
   pad?: SignalSource<boolean>,
 ) {
   if (!root.isConnected || !ownsPad(root)) return true;
@@ -317,7 +334,7 @@ function routePad(
   const pause = top
     ? null
     : root.querySelector<HTMLButtonElement>('button.fury-pause');
-  if (!pause) menu(root, pressed, held, top);
+  if (!pause) menu(root, pressed, changes, top);
   else if (pressed & START) pause.click();
   else if (!pickLesson(root, pressed)) return false;
   return true;
@@ -341,8 +358,8 @@ export function wireFuryPad(
   const offGesture = input.onGesture((kind) => {
     if (kind === 'keydown' || kind === 'pointerdown') clear();
   });
-  const offPad = input.onPad((pressed, held) =>
-    routePad(root, pressed, held, pad),
+  const offPad = input.onPad((pressed, _held, changes) =>
+    routePad(root, pressed, changes, pad),
   );
   return () => {
     offPad();

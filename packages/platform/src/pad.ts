@@ -20,8 +20,15 @@ export type PadPage = Pick<
   readonly navigator: Partial<Pick<Navigator, 'getGamepads'>>;
 };
 
-/** A screen gets new presses and held buttons across standard pads, including release-only frames. */
-export type PadScreen = (pressed: number, held: number) => boolean;
+/** One standard controller's changed buttons, stamped exactly as its gameplay actions. */
+export type PadChange = Readonly<Omit<Slot, 'held'>>;
+
+/** A screen consumes the whole sample. Read the per-device changes synchronously, before the poller reuses them. */
+export type PadScreen = (
+  pressed: number,
+  held: number,
+  changes: readonly PadChange[],
+) => boolean;
 
 type PadPress = (action: Json, ms: number, id: number) => void;
 type PadLift = (id: number, ms: number, cancelled: boolean) => void;
@@ -63,8 +70,12 @@ function heldMask(pad: Gamepad) {
 }
 
 interface Slot {
+  index: number;
   held: number;
-  edges: number;
+  pressed: number;
+  released: number;
+  atMs: number;
+  cancelled: boolean;
 }
 
 /** Reads the pads each frame and presses the mapped buttons that went down. */
@@ -79,7 +90,7 @@ class PadPoller {
   private readonly press: PadPress;
   private readonly lift?: PadLift;
   private current = 0;
-  private changed = false;
+  private readonly changes: Slot[] = [];
   private readonly poll: (ms: number) => void;
   private focused = true;
   private visible = true;
@@ -109,22 +120,39 @@ class PadPoller {
   connect(pad: Gamepad): void {
     if (this.slots.has(pad.index)) return;
     const held = this.focused && this.visible ? heldMask(pad) : -1;
-    this.slots.set(pad.index, { held, edges: 0 });
+    this.slots.set(pad.index, {
+      index: pad.index,
+      held,
+      pressed: 0,
+      released: 0,
+      atMs: 0,
+      cancelled: false,
+    });
     this.update();
   }
 
   /** A slot can be reused as soon as the device leaves. */
   disconnect(index: number): void {
+    const slot = this.slots.get(index);
+    const atMs = this.frames.now();
     this.slots.delete(index);
     for (const key of this.held)
       if (Math.floor(key / BUTTON_SLOTS) === index) {
         this.held.delete(key);
-        this.lift?.(contact(key), this.frames.now(), true);
+        this.lift?.(contact(key), atMs, true);
       }
     this.current = 0;
     for (const slot of this.slots.values())
       if (slot.held > 0) this.current |= slot.held;
-    this.screen?.(0, this.current);
+    this.changes.length = 0;
+    if (slot && slot.held > 0) {
+      slot.pressed = 0;
+      slot.released = slot.held;
+      slot.atMs = atMs;
+      slot.cancelled = true;
+      this.changes.push(slot);
+    }
+    this.screen?.(0, this.current, this.changes);
     this.update();
   }
 
@@ -159,10 +187,10 @@ class PadPoller {
    * entire sample, even if its handler replaces the action map.
    * @hot
    */
-  private collect(pads: readonly (Gamepad | null)[]) {
+  private collect(pads: readonly (Gamepad | null)[], ms: number) {
     let all = 0;
     let current = 0;
-    this.changed = false;
+    let count = 0;
     for (let i = 0; i < pads.length; i++) {
       const pad = pads[i];
       if (!pad) continue;
@@ -170,11 +198,19 @@ class PadPoller {
       if (!slot) continue;
       const down = heldMask(pad);
       current |= down;
-      if (slot.held !== -1 && down !== slot.held) this.changed = true;
-      slot.edges = down & ~slot.held;
+      slot.pressed = down & ~slot.held;
+      if (slot.held !== -1 && down !== slot.held) {
+        slot.released = slot.held & ~down;
+        slot.atMs = sampleTime(pad, ms);
+        slot.cancelled = !pad.connected;
+        this.changes[count++] = slot;
+      }
       slot.held = down;
-      all |= slot.edges;
+      all |= slot.pressed;
     }
+    // Empty frames are frequent. Keep the array storage for the next press.
+    if (!count) return -1;
+    this.changes.length = count;
     this.current = current;
     return all;
   }
@@ -183,9 +219,9 @@ class PadPoller {
   private read(ms: number): void {
     const pads = devices(this.page);
     const screen = this.screen;
-    const edges = screen ? this.collect(pads) : 0;
-    if (screen && !this.changed) return;
-    const taken = screen?.(edges, this.current) ?? false;
+    const edges = screen ? this.collect(pads, ms) : 0;
+    if (edges < 0) return;
+    const taken = screen?.(edges, this.current, this.changes) ?? false;
     this.releases(pads, ms, taken);
     if (!taken && (!screen || edges)) this.dispatch(pads, ms, screen);
   }
@@ -205,11 +241,15 @@ class PadPoller {
 
   /** Only release contacts delivered to the game, never a menu's press. @hot */
   private releasePad(pad: Gamepad, ms: number, cancel: boolean) {
+    // Polling can observe a disconnection before the event, with stale button states.
+    const disconnected = pad.connected === false;
     for (let j = 0; j < this.buttons.length; j++) {
       const binding = this.buttons[j];
-      if (!binding || pad.buttons[binding[0]]?.pressed) continue;
+      if (!binding || (!disconnected && pad.buttons[binding[0]]?.pressed))
+        continue;
       const key = pad.index * BUTTON_SLOTS + binding[0];
-      if (this.held.delete(key)) this.lift?.(contact(key), ms, cancel);
+      if (this.held.delete(key))
+        this.lift?.(contact(key), ms, cancel || disconnected);
     }
   }
 
@@ -221,15 +261,16 @@ class PadPoller {
   ) {
     for (let i = 0; i < pads.length; i += 1) {
       const pad = pads[i];
-      if (!pad) continue;
+      if (!pad || pad.connected === false) continue;
       const slot = this.slots.get(pad.index);
-      if (slot) this.readPad(pad, ms, screen ? slot.edges : undefined);
+      if (!slot) continue;
+      if (screen) this.readPad(pad, slot.atMs, slot.pressed);
+      else this.readPad(pad, sampleTime(pad, ms));
     }
   }
 
-  /** A missing or future sample time falls back to the display frame. @hot */
-  private readPad(pad: Gamepad, ms: number, edges?: number): void {
-    const stamp = sampleTime(pad, ms);
+  /** Use the same sample a screen just saw, even for a live Gamepad object. @hot */
+  private readPad(pad: Gamepad, stamp: number, edges?: number): void {
     const buttons = this.buttons;
     for (let entry = 0; entry < buttons.length; entry += 1) {
       const mapped = buttons[entry];

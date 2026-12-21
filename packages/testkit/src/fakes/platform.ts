@@ -4,7 +4,11 @@
  * and frame() drive it. The fake shares the game's physical chord rules.
  */
 
-import { InputChords, type ActionChords } from '../../../platform/src/index.ts';
+import {
+  InputChords,
+  type ActionChords,
+  type PadScreen,
+} from '../../../platform/src/index.ts';
 import type {
   CapsPort,
   DeviceClass,
@@ -43,14 +47,23 @@ export interface FakeActionMap {
   readonly zones?: readonly FakeActionZone[];
 }
 
+const PAD_BUTTONS = 17;
+
+function buttonMask(down: readonly number[] | null) {
+  let mask = 0;
+  for (const button of down ?? [])
+    if (button >= 0 && button < PAD_BUTTONS) mask |= 1 << button;
+  return mask;
+}
+
 /** The platform's input fake: FakeInput plus the map the code under test bound. */
 export class FakePlatformInput extends FakeInput<Json> {
-  private screen?: (pressed: number, held: number) => boolean;
-  private held = 0;
+  private screen?: PadScreen;
+  private readonly held = new Map<number, number>();
   private contacts?: InputChords<Json>;
 
   /** The latest page screen gets first refusal, including before and after a run. */
-  onPad(screen: (pressed: number, held: number) => boolean): () => void {
+  onPad(screen: PadScreen): () => void {
     this.screen = screen;
     return () => {
       if (this.screen === screen) this.screen = undefined;
@@ -66,23 +79,29 @@ export class FakePlatformInput extends FakeInput<Json> {
     super.press(action, atMs, kind);
   }
 
-  /** Sample a standard controller without activating the page as a keyboard or pointer would. */
-  samplePad(down: readonly number[], atMs: number): void {
-    let mask = 0;
-    for (const button of down)
-      if (button >= 0 && button < 17) mask |= 1 << button;
-    if (mask === this.held) return;
-    const edges = mask & ~this.held;
-    const lifts = this.held & ~mask;
-    this.held = mask;
-    const taken = this.screen?.(edges, mask) ?? false;
-    this.releasePad(lifts, atMs, taken);
-    if (!taken && edges) this.pressPad(edges, atMs);
+  /** Sample one standard controller without a page gesture. A null sample disconnects that device. */
+  samplePad(down: readonly number[] | null, atMs: number, index = 0): void {
+    const mask = buttonMask(down);
+    const previous = this.held.get(index) ?? 0;
+    if (mask === previous) return;
+    const pressed = mask & ~previous;
+    const released = previous & ~mask;
+    if (mask) this.held.set(index, mask);
+    else this.held.delete(index);
+    let all = 0;
+    for (const held of this.held.values()) all |= held;
+    const cancelled = down === null;
+    const taken =
+      this.screen?.(pressed, all, [
+        { index, pressed, released, atMs, cancelled },
+      ]) ?? false;
+    this.releasePad(released, atMs, taken || cancelled, index);
+    if (!taken && pressed) this.pressPad(pressed, atMs, index);
   }
 
-  private pressPad(edges: number, atMs: number) {
+  private pressPad(edges: number, atMs: number, index: number) {
     const mapped = this.map?.pad;
-    for (let button = 0; button < 17; button++) {
+    for (let button = 0; button < PAD_BUTTONS; button++) {
       const action = mapped?.[button];
       if (
         action !== undefined &&
@@ -92,18 +111,28 @@ export class FakePlatformInput extends FakeInput<Json> {
         const interruption = this.contacts?.interruption(atMs);
         if (interruption !== undefined) this.actions.emit(interruption, atMs);
         this.actions.emit(
-          this.contacts ? this.contacts.press(button, action, atMs) : action,
+          this.contacts
+            ? this.contacts.press(PAD_BUTTONS * index + button, action, atMs)
+            : action,
           atMs,
         );
       }
     }
   }
 
-  private releasePad(lifts: number, atMs: number, cancelled: boolean) {
+  private releasePad(
+    lifts: number,
+    atMs: number,
+    cancelled: boolean,
+    index: number,
+  ) {
     if (!this.contacts) return;
-    for (let button = 0; button < 17; button++) {
+    for (let button = 0; button < PAD_BUTTONS; button++) {
       if ((lifts & (1 << button)) === 0) continue;
-      const action = this.contacts.release(button, cancelled);
+      const action = this.contacts.release(
+        PAD_BUTTONS * index + button,
+        cancelled,
+      );
       if (action !== undefined) this.actions.emit(action, atMs);
     }
   }

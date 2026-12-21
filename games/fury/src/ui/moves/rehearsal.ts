@@ -1,4 +1,7 @@
-import { InputChords } from '../../../../../packages/platform/src/index';
+import {
+  ControllerMirrors,
+  InputChords,
+} from '../../../../../packages/platform/src/index';
 import { FURY_CHORDS, FURY_INPUT } from '../../input';
 import {
   FACTORY_KEYS,
@@ -49,6 +52,15 @@ export const MOVE_CALLS = {
 
 const HZ = Math.round(1 / STEP);
 
+/** A provisional SPECIAL still needs its clock. A settled result survives disconnection. */
+export function practicePending(round: PracticeTurn) {
+  return (
+    round.mode === 'solo' ||
+    round.mode === 'watch' ||
+    (round.mode === 'play' && round.call.kind === 'next')
+  );
+}
+
 /** A draw can only close a chord once the Runner would have finished its last tick. */
 export function practiceTick(ms: number) {
   return Math.floor((ms / 1000) * HZ);
@@ -66,11 +78,18 @@ function pressTick(ms: number) {
 export class PracticeFingers {
   private readonly held = new Set<Contact>();
   private readonly tracker = new InputChords(FURY_CHORDS);
+  private readonly mirrors = new ControllerMirrors<Key>();
 
   /** Pointer identities and physical key codes are distinct even when they map to the same pad. */
-  down(contact: Contact, key: Key, ms: number): PracticePress | null {
+  down(
+    contact: Contact,
+    key: Key,
+    ms: number,
+    source?: 'key' | 'pad',
+  ): PracticePress | null {
     if (this.held.has(contact)) return null;
     this.held.add(contact);
+    if (source && this.mirrors.mirrored(source, key, ms)) return null;
     const interrupted = this.tracker.interruption(ms);
     const action = this.tracker.press(contact, key === 'S' ? 'sDown' : key, ms);
     const tick = pressTick(ms);
@@ -101,6 +120,7 @@ export class PracticeFingers {
   /** The operating system can swallow key-ups on a focus change. */
   clear() {
     this.held.clear();
+    this.mirrors.clear();
     this.tracker.clear();
   }
 }

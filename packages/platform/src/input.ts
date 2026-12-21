@@ -18,7 +18,7 @@ import {
   zoneAt,
 } from './actions.ts';
 import type { BindPad, PadScreen } from './pad.ts';
-import { InputChords } from './chords.ts';
+import { ControllerMirrors, InputChords } from './chords.ts';
 import { WheelStrokes } from './wheel.ts';
 import { Listeners } from './listeners.ts';
 import { isControl, ownsKey, usesNativeArrow } from './targets.ts';
@@ -32,8 +32,9 @@ export interface PlatformInput extends InputPort<Json> {
   bind(map: ActionMap<Json>): void;
   /**
    * Watch the standard gamepad even between runs. The low 17 bits are
-   * presses and holds by index across pads, including lifts. Return true to
-   * consume this frame before gameplay. The latest screen owns the pad.
+   * presses and holds by index across pads. During the callback each changed
+   * device also supplies its own stamp, presses, lifts and disconnects.
+   * Return true to consume this frame before gameplay. The latest screen owns the pad.
    */
   onPad(screen: PadScreen): () => void;
 }
@@ -135,8 +136,7 @@ export class WebInput implements PlatformInput {
   private readonly rebound: BindPad;
   private screen?: PadScreen;
   private chords?: InputChords<Json>;
-  private readonly keyStamps = new Map<Json, number>();
-  private readonly padStamps = new Map<Json, number>();
+  private readonly mirrors = new ControllerMirrors<Json>();
 
   /** Input whose zones lay out on `viewport`; `rebound` hears each newly bound map. */
   constructor(viewport: ViewportPort, capture: Capture, rebound: BindPad) {
@@ -149,8 +149,7 @@ export class WebInput implements PlatformInput {
     this.bound = bindMap(map);
     this.scroll.clear();
     this.chords = map.chords && new InputChords(map.chords);
-    this.keyStamps.clear();
-    this.padStamps.clear();
+    this.mirrors.clear();
     if (
       this.bound.zones.length === 0 &&
       Object.keys(this.bound.mouse).length === 0
@@ -185,7 +184,7 @@ export class WebInput implements PlatformInput {
 
   /** Presses `action` at `eventMs` (a gamepad button, for one). */
   press(action: Json, eventMs: number, id: number): void {
-    this.pressOnce(id, action, eventMs, this.padStamps, this.keyStamps);
+    this.pressOnce(id, action, eventMs, 'pad');
   }
 
   /** Match controller mirrors only at an identical stamp, never debounce a real rapid kick. */
@@ -193,17 +192,16 @@ export class WebInput implements PlatformInput {
     id: string | number,
     action: Json,
     ms: number,
-    source?: Map<Json, number>,
-    other?: Map<Json, number>,
+    source?: 'key' | 'pad',
   ) {
     if (this.bound.enabled?.(action) === false) return;
-    if (source && other && this.screen && this.bound.pad.length > 0) {
-      if (other.get(action) === ms) {
-        other.delete(action);
-        return;
-      }
-      source.set(action, ms);
-    }
+    if (
+      source &&
+      this.screen &&
+      this.bound.pad.length > 0 &&
+      this.mirrors.mirrored(source, action, ms)
+    )
+      return;
     const interruption = this.chords?.interruption(ms);
     if (interruption !== undefined) this.actions.emit(interruption, ms);
     this.actions.emit(
@@ -253,8 +251,7 @@ export class WebInput implements PlatformInput {
         event.code,
         keys.get(event.code) ?? null,
         event.timeStamp,
-        this.keyStamps,
-        this.padStamps,
+        'key',
       );
   }
 
@@ -359,8 +356,7 @@ export class WebInput implements PlatformInput {
     this.scroll.clear();
     this.cancel(ms);
     this.keys.clear();
-    this.keyStamps.clear();
-    this.padStamps.clear();
+    this.mirrors.clear();
     this.releasePointers();
   }
 

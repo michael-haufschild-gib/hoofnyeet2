@@ -4,7 +4,7 @@ import { createScope, type Json } from '@kiln/core';
 import { bindMap } from '../src/actions.ts';
 import { webFrames } from '../src/frames.ts';
 import { webLifecycle } from '../src/lifecycle.ts';
-import { webPad } from '../src/pad.ts';
+import { webPad, type PadScreen } from '../src/pad.ts';
 import { FakePage, withFields } from './support/page.ts';
 
 /** A gamepad at `index` whose buttons in `down` are pressed, sampled at `timestamp`. */
@@ -12,11 +12,18 @@ function gamepad(
   index: number,
   down: readonly number[],
   timestamp: number,
+  connected = true,
 ): Gamepad {
   const buttons = Array.from({ length: 17 }, (_, button) => ({
     pressed: down.includes(button),
   }));
-  return { index, timestamp, buttons } as unknown as Gamepad;
+  return {
+    index,
+    timestamp,
+    buttons,
+    mapping: 'standard',
+    connected,
+  } as unknown as Gamepad;
 }
 
 /** A page with one pad slot the test fills, frames, and the presses the pad makes. */
@@ -27,12 +34,15 @@ function padded() {
   const scope = createScope('test');
   const frames = webFrames(page, webLifecycle(page, scope), scope);
   const presses: string[] = [];
+  const lifts: [number, boolean][] = [];
   const bind = webPad(
     page,
     frames,
     (action: Json, ms: number) =>
       presses.push(`${JSON.stringify(action)} at ${ms}`),
     scope,
+    undefined,
+    (_id, ms, cancelled) => lifts.push([ms, cancelled]),
   );
   const connect = (index: number) =>
     page.dispatchEvent(
@@ -42,13 +52,128 @@ function padded() {
     page,
     scope,
     presses,
-    bind: (pad: Record<number, Json>) => bind(bindMap({ pad })),
+    lifts,
+    bind: (pad: Record<number, Json>, screen?: PadScreen) =>
+      bind(bindMap({ pad }), screen),
     setPads: (next: (Gamepad | null)[]) => {
       pads = next;
     },
     connect,
   };
 }
+
+void test('a disconnected sample before the unplug event cancels the same hold exactly once for the screen and the fight', () => {
+  for (const buttons of [[], [0]]) {
+    const pad = padded();
+    const cancelled: number[] = [];
+    pad.bind({ 0: 'A' }, (_pressed, _held, changes) => {
+      for (const change of changes)
+        if (change.cancelled && change.released === 1)
+          cancelled.push(change.atMs);
+      return false;
+    });
+    pad.connect(0);
+    pad.setPads([gamepad(0, [0], 95)]);
+    pad.page.frame(100);
+    const device = gamepad(0, buttons, 109, false);
+    pad.setPads([device]);
+    pad.page.frame(111);
+    pad.page.fire('gamepaddisconnected', { gamepad: device });
+    assert.deepEqual(cancelled, [109]);
+    assert.deepEqual(pad.lifts, [[109, true]]);
+    assert.deepEqual(pad.presses, ['"A" at 95']);
+    pad.scope.dispose();
+  }
+});
+
+void test('screen and fight receive identical shoulder timestamps across frames and fall back only for invalid samples', () => {
+  const pad = padded();
+  const strokes: string[] = [];
+  pad.bind({ 4: 'L', 5: 'R' }, (_pressed, _held, changes) => {
+    for (const change of changes)
+      if (change.pressed)
+        strokes.push(
+          (change.pressed === 16 ? '"L"' : '"R"') + ' at ' + change.atMs,
+        );
+    return false;
+  });
+  pad.connect(0);
+  function frame(ms: number, stamp: number, ...held: number[]) {
+    pad.setPads([gamepad(0, held, stamp)]);
+    pad.page.frame(ms);
+  }
+  frame(100, 95, 4);
+  frame(100 + 100 / 3, 126, 4, 5);
+  frame(164, 163);
+  frame(200, 0, 5);
+  frame(232, -1, 4);
+  frame(264, 265, 5);
+  frame(296, Number.NaN, 4);
+  frame(328, Number.POSITIVE_INFINITY, 5);
+  assert.deepEqual(strokes, [
+    '"L" at 95',
+    '"R" at 126',
+    '"R" at 200',
+    '"L" at 232',
+    '"R" at 264',
+    '"L" at 296',
+    '"R" at 328',
+  ]);
+  assert.deepEqual(strokes, pad.presses);
+  pad.scope.dispose();
+});
+
+void test('one menu sample keeps both pad identities, cancels only the unplugged hold and seeds a reconnect without pressing', () => {
+  const pad = padded();
+  const frames: unknown[] = [];
+  pad.bind({ 0: 'A' }, (pressed, held, changes) => {
+    frames.push([
+      pressed,
+      held,
+      changes.map(({ index, pressed, released, atMs, cancelled }) => [
+        index,
+        pressed,
+        released,
+        atMs,
+        cancelled,
+      ]),
+    ]);
+    return true;
+  });
+  pad.connect(0);
+  pad.connect(1);
+  pad.setPads([gamepad(0, [0], 91), gamepad(1, [0], 94)]);
+  pad.page.frame(100);
+  pad.page.fire('gamepaddisconnected', { gamepad: gamepad(0, [0], 100) });
+  pad.page.fire('gamepadconnected', { gamepad: gamepad(0, [0], 105) });
+  pad.page.frame(115);
+  pad.setPads([gamepad(0, [], 118), gamepad(1, [0], 94)]);
+  pad.page.frame(120);
+  pad.setPads([gamepad(0, [0], 125), gamepad(1, [], 123)]);
+  pad.page.frame(130);
+  assert.deepEqual(frames, [
+    [
+      1,
+      1,
+      [
+        [0, 1, 0, 91, false],
+        [1, 1, 0, 94, false],
+      ],
+    ],
+    [0, 1, [[0, 0, 1, 100, true]]],
+    [0, 1, [[0, 0, 1, 118, false]]],
+    [
+      1,
+      1,
+      [
+        [0, 1, 0, 125, false],
+        [1, 0, 1, 123, false],
+      ],
+    ],
+  ]);
+  assert.deepEqual(pad.presses, []);
+  pad.scope.dispose();
+});
 
 void test('a mapped gamepad button presses once when it goes down, stamped with the pad sample time, until it comes up', () => {
   const pad = padded();

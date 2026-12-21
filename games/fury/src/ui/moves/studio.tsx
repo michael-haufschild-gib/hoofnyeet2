@@ -102,20 +102,18 @@ function Floor({ room, host, show, end, figure, trial, back }: FloorProps) {
 
 function usePad(
   dialog: RefObject<HTMLDialogElement | null>,
-  host: Host,
   trial: Trial,
   ready: boolean,
 ) {
   useLayoutEffect(() => {
     const node = dialog.current;
     if (!node || !ready) return undefined;
-    return bindPracticePad(node, (key, phase) => {
-      const contact = 'pad' + key;
-      if (phase === 'down')
-        trial.down(contact, key, host.platform.frames.now());
+    return bindPracticePad(node, (key, phase, contact, atMs) => {
+      if (phase === 'down') trial.down(contact, key, atMs, 'pad');
+      else if (phase === 'cancel') trial.cancel(contact);
       else trial.up(contact);
     });
-  }, [dialog, host, trial, ready]);
+  }, [dialog, trial, ready]);
 }
 
 /** A single drill owns the dialog and keeps its four inputs live through every verdict. */
@@ -131,7 +129,7 @@ export function PracticeFloor(props: RoomProps) {
     earnedSide(figure, round) !== null && finished !== round ? round : null;
   const dialog = useRef<HTMLDialogElement>(null);
   const mouse = usePracticeMouse(dialog, trial, session !== null);
-  usePad(dialog, host, trial, session !== null);
+  usePad(dialog, trial, session !== null);
   useLayoutEffect(() => {
     const node = dialog.current;
     node?.showModal();

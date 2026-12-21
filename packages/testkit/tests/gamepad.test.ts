@@ -2,6 +2,47 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FakePlatform } from '../src/index.ts';
 
+void test('two pads sharing a button send distinct samples and lose only the disconnected contact', () => {
+  const { input } = new FakePlatform();
+  const samples: unknown[] = [];
+  input.onPad((mask, held, changes) => {
+    samples.push([
+      mask,
+      held,
+      changes.map((change) => [
+        change.index,
+        change.atMs,
+        change.pressed,
+        change.released,
+        change.cancelled,
+      ]),
+    ]);
+    return false;
+  });
+  const actions: unknown[] = [];
+  input.onAction((action, ms) => actions.push([action, ms]));
+  input.bind({
+    pad: { 0: 'A' },
+    chords: { gapMs: 33, pairs: [], cancel: 'cancel', release: [['A', 'up']] },
+  });
+  input.samplePad([0], 10, 0);
+  input.samplePad([0], 15, 2);
+  input.samplePad(null, 20, 2);
+  input.samplePad([], 25, 0);
+  assert.deepEqual(samples, [
+    [1, 1, [[0, 10, 1, 0, false]]],
+    [1, 1, [[2, 15, 1, 0, false]]],
+    [0, 1, [[2, 20, 0, 1, true]]],
+    [0, 0, [[0, 25, 0, 1, false]]],
+  ]);
+  assert.deepEqual(actions, [
+    ['A', 10],
+    ['A', 15],
+    ['cancel', 20],
+    ['up', 25],
+  ]);
+});
+
 void test('a held gamepad button survives menu and run map changes without pressing twice or faking a user gesture', () => {
   const { input } = new FakePlatform();
   const events: unknown[] = [];

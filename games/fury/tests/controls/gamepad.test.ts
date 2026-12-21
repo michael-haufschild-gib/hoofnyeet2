@@ -296,10 +296,9 @@ void test('the rehearsal controller takes A as SPECIAL on every rep and B as Bac
   main.dialogs.push(floor);
   const off = bindPracticePad(
     floor as unknown as HTMLDialogElement,
-    (key, phase) => {
-      const contact = 'pad' + key;
+    (key, phase, contact, atMs) => {
       if (phase === 'down') {
-        const note = hands.down(contact, key, 100);
+        const note = hands.down(contact, key, atMs, 'pad');
         if (note) actual.push((note.held ?? '') + note.key);
       } else if (hands.up(contact)) actual.push('lift');
     },
@@ -345,7 +344,7 @@ void test('the rehearsal controller takes A as SPECIAL on every rep and B as Bac
   input.samplePad([6], 80);
   assert.deepEqual(floor.clicks, ['Back']);
   assert.deepEqual(kicked, []);
-  assert.equal(actual.length, 13);
+  assert.deepEqual(actual.slice(13), ['lift']);
   input.samplePad([], 85);
   input.samplePad([6], 90);
   assert.deepEqual(kicked, ['P']);

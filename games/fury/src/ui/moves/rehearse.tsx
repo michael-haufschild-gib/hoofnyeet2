@@ -17,6 +17,7 @@ import {
   practiceTick,
   advancePractice,
   practiceKey,
+  practicePending,
   practicePress,
   type PracticeTurn,
 } from './rehearsal';
@@ -24,7 +25,12 @@ import {
 type Key = FootPress['key'];
 const ready: PracticeTurn = { mode: 'ready' };
 
-type Down = (contact: string | number, key: Key, ms: number) => void;
+type Down = (
+  contact: string | number,
+  key: Key,
+  ms: number,
+  source?: 'key' | 'pad',
+) => void;
 
 function keyboard(
   event: KeyboardEvent,
@@ -41,19 +47,11 @@ function keyboard(
   const key = practiceKey(event.code, keys);
   if (!key) return;
   event.preventDefault();
-  if (!event.repeat) down(event.code, key, event.timeStamp);
+  if (!event.repeat) down(event.code, key, event.timeStamp, 'key');
 }
 
 type Change = (next: PracticeTurn) => void;
 type Latest = RefObject<PracticeTurn>;
-
-function inProgress(round: PracticeTurn) {
-  return (
-    round.mode === 'solo' ||
-    round.mode === 'watch' ||
-    (round.mode === 'play' && round.call.kind === 'next')
-  );
-}
 
 function useCount(
   frames: Platform['frames'],
@@ -62,7 +60,7 @@ function useCount(
   latest: Latest,
   change: Change,
 ) {
-  const running = inProgress(round);
+  const running = practicePending(round);
   useEffect(() => {
     if (!running) return undefined;
     return frames.onFrame((ms) =>
@@ -105,9 +103,9 @@ function useScore(
   change: Change,
   held: PracticeFingers,
 ): Down {
-  return (contact, key, ms) => {
+  return (contact, key, ms, source) => {
     if (!room) return;
-    const edge = held.down(contact, key, ms);
+    const edge = held.down(contact, key, ms, source);
     if (!edge) return;
     const take = practicePress(figure, latest.current, edge);
     if (take === latest.current) return;
@@ -150,7 +148,8 @@ export function useRehearsal(
     reset,
     up: (contact: string | number) => held.up(contact),
     cancel: (contact: string | number) => {
-      if (held.cancel(contact) && inProgress(latest.current)) change(ready);
+      if (held.cancel(contact) && practicePending(latest.current))
+        change(ready);
     },
     demonstrate: () =>
       change(

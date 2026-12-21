@@ -1,124 +1,135 @@
 import { ease } from '../../../../../../packages/core/src/index';
+import { commandShow } from '../../../sim/types/command';
 import { stuntPicture } from '../scored';
 import type { Chapel } from './chapel';
 
-function splash(d: Chapel, t: number, x: number, y: number) {
-  const pulse = ease.outQuad(t / 21) * (1 - ease.inQuad((t - 23) / 42));
-  for (let i = 0; i < d.jets.length; i++) {
-    const jet = d.jets[i];
-    if (!jet) continue;
-    const sign = i === 0 ? -1 : 1;
-    jet.visible = t > 0 && pulse > 0;
-    jet.position.set(x + sign * 21, y + 22 * pulse);
-    jet.scale.set(sign * (1.35 * pulse), 2.08 * pulse);
-    jet.rotation = sign * (ease.linear(t / 76) * 1.38 - 0.82);
-  }
+const PEDALS = commandShow('LRLRL.LRL').strikes;
+// The painted pedal is 82 across, 72 down from the hub. Land on the lower diagonal of each lane.
+const TOE = Math.atan2(72, 82);
+const DIAMETER = 162;
+const RADIUS = (DIAMETER * Math.hypot(82, 72)) / 288;
+const OFFSET = RADIUS * Math.SQRT1_2;
+const GRIP = 11;
+
+function nextPedal(t: number) {
+  for (let i = 0; i < PEDALS.length; i++)
+    if (t < (PEDALS[i]?.tick ?? 0)) return i;
+  return PEDALS.length;
 }
 
-/** The brick skips off the font, then cannonballs through the surface. */
-export function baptism(d: Chapel, t: number) {
-  const enter = ease.outCubic(t / 47);
-  const first = ease.inOutQuad((t - 51) / 69);
-  const wind = ease.inOutCubic((t - 123) / 30);
-  const slam = ease.inCubic((t - 156) / 28);
-  const leave = ease.inQuad((t - 245) / 42);
-  const shock = ease.outCubic((t - 184) / 7) - ease.outBack((t - 191) / 27);
-  const x = -121 - d.edge * (1 - enter) + 215 * first;
-  const y = 63 + d.drop + 29 * shock + 287 * leave;
-  const hop = Math.sin(first * Math.PI);
-  const lip = y - 62;
-  const bounce = lip - 83 * hop;
-  stuntPicture(
-    d.font,
-    x,
-    y - 83 * hop,
-    212 - 41 * shock,
-    0.09 * Math.sin(2 * Math.PI * first),
-    1.15 + 0.22 * shock,
+function stopAngle(i: number) {
+  const turn = i % 2 === 0 ? 0.75 : 0.25;
+  return Math.PI * (2 * i + turn + (i > 3 ? 2 : 0));
+}
+
+function spin(t: number, next: number) {
+  // The foot bears the weight for the entire contact tick before rolling the captive over.
+  const before = (PEDALS[next - 1]?.tick ?? -1) + 1;
+  const after = PEDALS[next]?.tick;
+  const from = next === 0 ? -0.89 : stopAngle(next - 1);
+  if (!after) return from + Math.max(0, t - before) * 0.28;
+  const u = ease.linear((t - before) / (after - before));
+  return from + (stopAngle(next) - from) * u * (0.87 + 0.13 * u);
+}
+
+function expel(d: Chapel, i: number, t: number) {
+  const who = d.pews[i];
+  const kick = PEDALS[i];
+  if (!kick || !who?.occupied) return;
+  const age = t - kick.tick;
+  const angle = spin(kick.tick + Math.min(age, GRIP), i + 1);
+  const flight = ease.linear((age - GRIP) / 52);
+  const arc = 4 * flight * (1 - flight);
+  const press = ease.outQuad(age / 3) - ease.outQuad((age - 3) / 8);
+  const x = who.x - kick.side * OFFSET + RADIUS * Math.cos(angle);
+  const y = who.y - OFFSET + RADIUS * Math.sin(angle);
+  who.carry(
+    x - 125 * Math.sin(angle) * flight + kick.side * 173 * flight * flight,
+    y + 135 * Math.cos(angle) * flight - 192 * arc + 98 * flight * flight,
+    who.tall * (1 - 0.35 * press) * (1 - ease.inQuad((age - 23) / 40)),
+    angle - stopAngle(i) + 6.5 * flight,
+    1,
+    0,
+    1 + 0.41 * press,
+    0,
   );
-  const px = x - 281 * (1 - first) + 32 * wind - 25 * slam;
-  const py = bounce - 132 - (112 + d.drop) * wind + (266 + d.drop) * slam;
-  stuntPicture(
-    d.brick,
-    px,
-    py,
-    (128 + 66 * wind - 77 * slam) * ease.linear((t - 29) / 21),
-    -0.29 + wind * 0.1 + 1.41 * slam,
-  );
-  for (let i = 0; i < 5; i++) {
-    const frog = ease.outQuad((t - 184 - i * 1.5) / 52);
-    const offset = i - 2;
-    const dy = 333 * 4 * frog * (frog - 1);
-    d.pews[i]?.carry(
-      x + offset * (36 + 61 * frog),
-      bounce + dy + 273 * frog * frog,
-      68 + 31 * frog,
-      0.27 * offset + frog * offset * 4,
-      20,
-      128,
+}
+
+function chain(d: Chapel, t: number) {
+  const slack = ease.inQuad((t - 198) / 21);
+  const dx = d.wheel.x - d.hub.x;
+  const dy = d.wheel.y - d.hub.y;
+  const span = Math.hypot(dx, dy);
+  const angle = Math.atan2(dy, dx);
+  for (let i = 0; i < d.belts.length; i++) {
+    const belt = d.belts[i];
+    if (!belt) continue;
+    const side = i === 0 ? 1 : -1;
+    belt.visible = slack < 1 && span > 16;
+    belt.position.set(
+      d.hub.x - side * 26 * Math.sin(angle),
+      d.hub.y + side * 26 * Math.cos(angle),
     );
+    belt.rotation = angle + side * Math.atan2(31, span) - slack * 1.2;
+    belt.scale.set((span * (1 - slack)) / 176, 1);
   }
-  splash(d, t - 184, x, lip);
 }
 
-const PEDALS = [32, 66, 102, 143, 198];
-
-function expel(d: Chapel, i: number, t: number, x: number, y: number) {
-  const since = t - (PEDALS[i] ?? 0);
-  const orbit = ease.linear(since / 25);
-  const launch = ease.inQuad((since - 25) / 61);
-  const sign = i % 2 === 0 ? -1 : 1;
-  const roll = sign * (Math.PI * (1.43 + orbit * 1.82));
-  const r = 65 + 17 * orbit;
-  const across = x + Math.cos(roll) * r + sign * 267 * launch;
-  const height = y + Math.sin(roll) * r - (174 + d.drop * 0.34) * launch;
-  d.pews[i]?.carry(
-    across,
-    height,
-    77 * (1 - launch * 0.38),
-    roll + launch * 7,
-    8,
-    38,
-  );
+function axleX(d: Chapel, i: number) {
+  if (i < 0) return d.hub.x;
+  const strike = PEDALS[i];
+  if (!strike) return -d.edge;
+  return (d.aim(i)?.x ?? strike.side * 158) - strike.side * OFFSET;
 }
 
-/** The pedal drives a real chain of five ejections before launching the rider. */
-export function exorcism(d: Chapel, t: number) {
-  const arrive = ease.outCubic(t / 32);
-  const lift = ease.inQuad((t - 198) / 92);
-  const wheel = ease.outCubic((t - 198) / 29);
-  const sprint = 0.072 * t + 0.00059 * t * t;
-  const x =
-    -41 -
-    d.edge * (1 - arrive) +
-    82 * ease.inOutSine((t - 56) / 87) -
-    193 * lift;
-  const y = 54 + d.drop - 13 * wheel + 413 * lift;
-  const ride = 13 * Math.sin(sprint);
-  const launch = ease.outQuad((t - 198) / 47);
-  const toss = ease.inQuad((t - 245) / 55);
-  const rise = (219 + d.drop) * launch;
-  const roll = 0.045 * Math.sin(sprint) + 0.3 * lift;
-  const lean = 0.11 * Math.sin(sprint - 0.4);
-  stuntPicture(d.cycle, x, y, 241, roll);
-  const hubX = x + 14;
-  const hubY = y + 24 + roll * 15;
-  const riderX = x - 61 + lean * 89 - 160 * launch;
-  const riderY = y - 126 + ride - rise + 222 * toss;
-  stuntPicture(
-    d.demon,
-    riderX,
-    riderY,
-    155 + 42 * launch,
-    -0.13 + lean - 3.3 * launch + 6 * toss,
-  );
-  for (let i = 0; i < 5; i++) expel(d, i, t, hubX, hubY);
+function axleY(d: Chapel, i: number) {
+  if (i < 0) return d.hub.y;
+  return (d.aim(i)?.y ?? d.floor - 39) - OFFSET;
+}
+
+function pedal(d: Chapel, t: number, next: number, rotation: number) {
+  const last = PEDALS[next - 1];
+  const strike = PEDALS[next];
+  const start = last ? last.tick + GRIP : 0;
+  const end = strike?.tick ?? 278;
+  const turn = ease.smoothstep((t - start) / (end - start));
+  const x = axleX(d, next - 1);
+  const y = axleY(d, next - 1);
+  const arc = 4 * turn * (1 - turn);
   stuntPicture(
     d.wheel,
-    hubX + 193 * wheel,
-    hubY - 140 * wheel,
-    119 + 54 * wheel,
-    sprint,
+    x + (axleX(d, next) - x) * turn,
+    y + (axleY(d, next) - y) * turn - (strike ? 156 : 218) * arc,
+    DIAMETER * ease.outQuad(t / 15),
+    rotation - TOE,
   );
-  d.spray.burst(t - 198, hubX, hubY, 0.76);
+  chain(d, t);
+}
+
+/** The crank takes the chain with it. Each pedal strike winds the rider tighter until the belt lets go. */
+export function exorcism(d: Chapel, t: number) {
+  const next = nextPedal(t);
+  const angle = spin(t, next);
+  const wind = Math.sin(angle);
+  const age = t - (PEDALS[next - 1]?.tick ?? 0);
+  const brake = ease.outQuad(age / 4) - ease.outBack((age - 4) / 15);
+  const launch = ease.outQuad((t - 198) / 47);
+  const toss = ease.inQuad((t - 245) / 55);
+  const x = 168 + d.edge * (1 - ease.outCubic(t / 23) + toss);
+  const size = 208 - 24 * brake;
+  const y = d.floor - (137 * size) / 288;
+  stuntPicture(d.cycle, x, y, size, 0, 1 + 0.21 * brake);
+  stuntPicture(d.hub, x + 5, y + 0.126 * size, 92, angle * 1.5);
+  stuntPicture(
+    d.demon,
+    x - 0.29 * size + 10 * wind - 165 * launch,
+    y - 0.5 * size + 8 * Math.cos(angle) - (197 + d.drop) * launch + 460 * toss,
+    147 + 36 * launch,
+    -0.13 + 0.11 * wind - 3.3 * launch + 6 * toss,
+  );
+  pedal(d, t, next, angle);
+  for (let i = 0; i < PEDALS.length; i++) expel(d, i, t);
+  const victim = d.aim(4);
+  if (victim && d.held(4)) d.spray.burst(t - 198, victim.x, victim.y, 0.64);
+  else d.spray.view.visible = false;
 }

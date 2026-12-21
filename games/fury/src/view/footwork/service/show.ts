@@ -2,7 +2,8 @@ import type { FootCode } from '../../../sim/types/footwork';
 import type { FuryArt } from '../../art';
 import { ScoredShow } from '../scored';
 import { Chapel } from './chapel';
-import { baptism, exorcism } from './bike';
+import { exorcism } from './bike';
+import { baptism } from './baptism';
 import { organDonor, choirPractice } from './cantata';
 import { lastSupper } from './supper';
 

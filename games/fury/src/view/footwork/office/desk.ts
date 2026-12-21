@@ -1,6 +1,6 @@
-import { Graphics } from 'pixi.js';
+import { Graphics, type Sprite } from 'pixi.js';
 import type { FuryArt } from '../../art';
-import { ScoredSet } from '../scored';
+import { ScoredSet, stuntPicture } from '../scored';
 
 const INK = 0x2d1329;
 
@@ -120,6 +120,10 @@ export class Office extends ScoredSet {
   readonly correct;
   readonly crowd;
   readonly scraps;
+  /** The strip above the kicks, even on a short landscape stage. */
+  get sky() {
+    return Math.min(this.floor - 250, this.floor * 0.32 - 111);
+  }
   constructor(art: FuryArt) {
     super(art, 'LLXLL', 'tomorrow got fired');
     const layer = this.stage;
@@ -128,10 +132,12 @@ export class Office extends ScoredSet {
       this.prop(1, 'pink ' + (i + 1)),
     );
     this.mum = this.prop(7, 'mum');
-    this.sandal = this.prop(8, 'sandal');
     this.leads = this.copies(cable(), 'wire', 3);
     this.rack = this.prop(5, 'rack');
+    this.bolts = this.copies(strike(), 'bolt', 3);
+    this.cloud = this.prop(6, 'cloud');
     this.cow = this.prop(9, 'cow');
+    this.sandal = this.prop(8, 'sandal');
     this.crowd = [
       this.guest(),
       this.guest(),
@@ -149,8 +155,6 @@ export class Office extends ScoredSet {
     );
     this.roll = this.prop(3, 'receipt');
     this.eye = this.prop(4, 'eye');
-    this.bolts = this.copies(strike(), 'bolt', 3);
-    this.cloud = this.prop(6, 'cloud');
     this.panels = this.copies(panel(), 'tile', 9);
     this.checks = this.copies(pass(), 'check', 9);
     this.hand = this.prop(10, 'cursor');
@@ -166,25 +170,50 @@ export class Office extends ScoredSet {
   }
 }
 
+/** Land an illustrated joint rather than the centre of its atlas cell. */
+export function pinOfficeProp(
+  part: Sprite,
+  x: number,
+  y: number,
+  px: number,
+  py: number,
+  size: number,
+  angle: number,
+  across = 1,
+) {
+  const dx = (px * across * size) / 288,
+    dy = (py * size) / 288;
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  stuntPicture(
+    part,
+    x - dx * cos + dy * sin,
+    y - dx * sin - dy * cos,
+    size,
+    angle,
+    across,
+  );
+}
+
 /** Scraps shoot out from the teeth of the saw or a shattered rack. */
 export function officeScraps(
   set: Office,
   age: number,
-  x: number,
-  y: number,
+  seat: number,
   tint: number,
 ) {
+  const hit = set.crowd[seat];
   for (let i = 0; i < set.scraps.length; i++) {
     const flake = set.scraps[i];
     if (!flake) continue;
     const u = (age - (i % 3) * 1.2) / 68;
-    flake.visible = u >= 0 && u < 1;
-    if (!flake.visible) continue;
+    flake.visible = !!hit?.struck && u >= 0 && u < 1;
+    if (!hit || !flake.visible) continue;
     const sign = i % 2 === 0 ? 1 : -1;
-    const travel = 104 + (i % 5) * 77;
+    const travel = -14 + (i % 5) * 51;
     flake.position.set(
-      x + sign * travel * u,
-      y + u * (467 * u - 222 - ((i * 113) % 318)),
+      hit.x + Math.sign(hit.x) * travel * u,
+      hit.y + u * (422 * u - 338 - ((i * 113) % 318)),
     );
     flake.rotation = i + sign * u * 9;
     flake.tint = tint;

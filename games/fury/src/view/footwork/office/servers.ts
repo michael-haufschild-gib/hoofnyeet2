@@ -1,181 +1,227 @@
 import { ease } from '../../../../../../packages/core/src/index';
 import { stuntPicture } from '../scored';
-import { officeScraps, type Office } from './desk';
+import { officeScraps, pinOfficeProp, type Office } from './desk';
 
-function plugs(set: Office, x: number, y: number, age: number, force: number) {
+const LAST_SWAT = 213;
+
+function plugs(set: Office, tick: number, force: number) {
   for (let i = 0; i < set.leads.length; i++) {
     const cable = set.leads[i];
     if (!cable) continue;
     const side = i - 1;
-    const kick = Math.sin(age * 0.15 + i) * force;
+    const kick = Math.sin(tick * 0.15 + i) * force;
     cable.visible = true;
-    cable.position.set(x + 80 * side, y);
-    cable.rotation = -side * 1.12 + kick * 0.42;
-    cable.scale.set(1, 1.25 + 0.43 * kick);
+    cable.position.set(set.rack.x + 45 * side, set.rack.y);
+    cable.rotation = side * (1.18 + kick * 0.42) + Math.PI;
+    cable.scale.set(1, 1.04 + 0.37 * kick);
   }
 }
 
-function lightning(set: Office, tick: number, x: number, y: number) {
-  const on = ease.outQuad((tick - 114) / 21);
-  const close = ease.inQuad((tick - 167) / 29);
+function lightning(set: Office, tick: number) {
+  const on = ease.outQuad((tick - 196) / 9);
+  const kick = ease.inQuad((tick - 209) / 26);
   for (let i = 0; i < set.bolts.length; i++) {
-    const bolt = set.bolts[i];
-    if (!bolt) continue;
-    bolt.visible = on > 0 && close < 1;
-    bolt.position.set(x + (i - 1) * 85, y + 69);
-    bolt.rotation = 0.24 * (i - 1);
-    bolt.scale.set(0.76, on * (1 - close) * (1.31 + 0.16 * i));
+    const bolt = set.bolts[i],
+      who = set.crowd[i + 3];
+    if (!bolt || !who) continue;
+    bolt.visible = who.struck && on > 0 && kick < 1;
+    if (!bolt.visible) continue;
+    const x = (set.cloud.x + who.x) * 0.5,
+      y = set.cloud.y + 28;
+    const dx = who.x - x,
+      dy = who.y - y;
+    bolt.position.set(x, y);
+    bolt.rotation = Math.atan2(-dx, dy);
+    bolt.scale.set(0.81, (on * (1 - kick) * Math.hypot(dx, dy)) / 100);
   }
 }
 
-function outrage(set: Office, tick: number, x: number, y: number) {
-  const storm = ease.linear((tick - 196) / 73);
+// First the customers get plugged into their own server. A short circuit
+// ejects two rows of them, in a high arc over the fighting lane.
+function sockets(set: Office, tick: number, finale: number) {
+  const { x: rack, y: row } = set.rack;
+  const low = ease.inOutQuad((row - set.floor + 223) / 55);
+  const lane = rack + Math.sign(rack) * Math.max(0, 180 - Math.abs(rack)) * low;
   for (let i = 0; i < 6; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
+    if (finale === LAST_SWAT && i === 3) continue;
     const rank = (i % 3) - 1;
-    const dx = rank * 88 + side * 171 * storm;
-    const dy = i < 3 ? 35 : 91;
-    set.crowd[i]?.carry(
-      x + dx,
-      y + dy + storm * (401 * storm - 442 - i * 22),
-      77,
-      storm * side * 6,
-      20,
-      94,
-    );
+    const u = ease.linear((tick - finale - 24 - 3 * rank) / 76);
+    const dir = i % 2 === 0 ? -1 : 1;
+    const start = lane + rank * 72;
+    const x =
+      start + (dir * (set.edge + rank * 79) - start) * ease.inOutQuad(u);
+    const y =
+      Math.min(set.floor - 71, row) +
+      (i < 3 ? -39 : 25) -
+      4 * u * (1 - u) * (set.floor - set.sky + i * 13);
+    set.crowd[i]?.carry(x, y, 91, rank * 0.29 + dir * 4 * u, 21, 43, 1, 0);
   }
 }
 
-/** A full data centre lands first. Then the physical cloud comes down and pulls every plug. */
-export function cloudStorage(set: Office, tick: number) {
-  const drop = ease.inQuad(tick / 66);
-  const rise = ease.outQuad((tick - 66) / 67);
-  const impact = Math.sin(Math.PI * ease.linear((tick - 66) / 26));
-  const hover = ease.outCubic((tick - 81) / 61);
-  const fall = ease.inCubic((tick - 157) / 39);
-  const crush = ease.outBack((tick - 196) / 26);
-  const exit = ease.inQuad((tick - 255) / 45);
-  const x = -138 + 42 * rise + 121 * fall;
+function delivery(set: Office, tick: number, crush: number, exit: number) {
+  const first = set.aim(0),
+    last = set.aim(1);
+  const track = ease.inOutQuad((tick - 26) / 40);
+  const fall = ease.inQuad(tick / 66);
+  const drop = (fall + ease.outQuad(fall)) / 2;
+  const jar = set.crowd[0].struck
+    ? Math.sin(Math.PI * ease.linear((tick - 66) / 24))
+    : 0;
+  const seat = ease.outQuad((tick - 66) / 9);
+  const pass = ease.inOutQuad((tick - 136) / 53);
+  const slide = ease.inOutQuad((tick - 158) / 38);
+  const hop = Math.sin(Math.PI * ease.linear((tick - 129) / 67));
+  const width = 247 + 32 * crush;
+  const height = 268 * (1 - 0.19 * jar - 0.62 * crush);
+  const left = -194 + ((first?.x ?? -125) - (74 * width) / 288 + 194) * track;
+  const right = 196 + ((last?.x ?? 158) - 157) * slide;
+  const x = left + (right - left) * pass + set.edge * exit;
+  const hit = (first?.y ?? set.floor - 42) - (78 * height) / 288;
   const y =
-    48 +
-    set.drop * (1 - rise) -
-    (453 + set.drop * 2.07) * (1 - drop) +
-    64 * crush +
-    397 * exit;
-  const height = 1 - 0.19 * impact - 0.62 * crush;
-  plugs(set, x, y, tick, impact + crush);
+    hit +
+    (set.floor - (119 * height) / 288 - hit) * seat -
+    (set.floor * 2.4 + 403) * (1 - drop) -
+    hop * (set.floor - set.sky - 69);
   stuntPicture(
     set.rack,
     x,
     y,
-    302 * height,
-    0.12 * (1 - rise),
-    (1 + 0.34 * crush) / height,
+    height,
+    0.22 * (1 - drop) - 0.31 * hop,
+    width / height,
   );
-  outrage(set, tick, x, y);
-  const cx = x + 219 * (1 - fall);
-  const cy =
-    -85 -
-    (1 - hover) * (394 + set.drop) +
-    9 * Math.sin(hover * 6) +
-    117 * fall +
-    318 * exit;
-  lightning(set, tick, cx, cy);
-  const cloud = 1 - 0.22 * Math.sin(Math.PI * ease.linear((tick - 196) / 27));
-  stuntPicture(
+  plugs(set, tick, jar + hop + crush);
+}
+
+/** Drop the rack, ferry the first load across the floor and compress both rows under a thunderhead. */
+export function cloudStorage(set: Office, tick: number) {
+  const hover = ease.outCubic((tick - 81) / 51);
+  const fall = ease.inOutQuad((tick - 157) / 39);
+  const crush = set.crowd[3].struck ? ease.outBack((tick - 196) / 26) : 0;
+  const exit = ease.inQuad((tick - 254) / 45);
+  delivery(set, tick, crush, exit);
+  const target = set.aim(1);
+  const squash = Math.sin(Math.PI * ease.linear((tick - 196) / 27));
+  const height = 249 + 42 * fall - 63 * squash * crush;
+  const start = set.sky + 56 - (1 - hover) * (set.floor * 1.6 + 497);
+  const x = 137 + ((target?.x ?? 169) - 137) * fall;
+  const y = start + ((target?.y ?? set.floor - 77) - start) * fall;
+  pinOfficeProp(
     set.cloud,
-    cx,
-    cy,
-    hover > 0 ? (272 + 66 * fall) * cloud : 0,
-    -0.16 * (1 - fall),
-    1 / cloud,
+    x,
+    y - 59 * crush - 362 * exit,
+    0,
+    94,
+    hover > 0 ? height : 0,
+    -0.13 * (1 - fall),
+    (249 + 42 * fall) / height,
   );
-  officeScraps(set, tick - 196, 34, 41, 0x40dcff);
+  lightning(set, tick);
+  sockets(set, tick, 196);
+  officeScraps(set, tick - 196, 3, 0x40dcff);
 }
 
 function slipper(
   set: Office,
-  side: number,
-  angle: number,
-  theta: number,
+  flip: number,
   veil: number,
+  strike: number,
+  force: number,
+  travel: number,
 ) {
-  const size = 203 - 62 * veil;
-  const x =
-    set.mum.x +
-    100 * set.mum.scale.x * Math.cos(theta) +
-    26 * set.mum.scale.y * Math.sin(theta);
+  const side = flip > 0 ? 1 : -1;
+  const target = set.aim(strike);
+  const tx = target?.x ?? side * 149;
+  const ty = target?.y ?? set.floor - 51;
+  const size = 204 - 55 * veil;
+  // Solve backwards from the tip. The grip stays in Mum's lane even if
+  // the customer was airborne or right underneath the rack.
+  const span = (Math.hypot(168, 152) * size) / 288;
+  const slope = Math.max(-0.9, Math.min(0.69, (118 - tx * side) / span));
+  const swing = -Math.atan2(152, 168) - Math.acos(slope);
+  const wind = -4.63 - 0.82 * veil;
+  const angle = side * (wind + (swing - wind) * force);
+  const hx = tx + side * span * slope;
+  const hy = ty - span * Math.sqrt(1 - slope * slope);
+  const x = 114 * flip * (1 - force) + hx * force + travel;
   const y =
-    set.mum.y +
-    100 * set.mum.scale.x * Math.sin(theta) -
-    26 * set.mum.scale.y * Math.cos(theta);
-  const heelX = (side * 66 * size) / 288;
-  const heelY = (58 * size) / 288;
-  stuntPicture(
-    set.sandal,
-    x - heelX * Math.cos(angle) + heelY * Math.sin(angle),
-    y - heelY * Math.cos(angle) - heelX * Math.sin(angle),
-    size,
-    angle,
-    side,
+    (set.floor - 145 + (set.sky - set.floor + 145) * veil) * (1 - force) +
+    hy * force;
+  // At the handoff the grip sits directly above her centre. Changing
+  // facing there leaves the whole arm, including the wrist, in place.
+  const lean = 0.33 * force - 0.14;
+  const turn = lean + (Math.atan2(100, 26) - lean) * veil * veil;
+  pinOfficeProp(set.mum, x, y, 100, -26, 244 - 72 * veil, side * turn, -side);
+  pinOfficeProp(set.sandal, x, y, 66, 58, size, angle, side);
+}
+
+// One unhappy customer comes back up glued to the sole.
+function stuck(set: Office, tick: number) {
+  const guest = set.crowd[3];
+  if (!guest.occupied) return;
+  set.sandal.updateLocalTransform();
+  const m = set.sandal.localTransform;
+  const fit = ease.outQuad((tick - LAST_SWAT) / 9);
+  guest.carry(
+    m.tx - 102 * m.a - 94 * m.c,
+    m.ty - 102 * m.b - 94 * m.d,
+    guest.tall + (92 - guest.tall) * fit,
+    (set.sandal.rotation - 2.3) * fit,
+    1,
+    0,
+    1,
+    0,
   );
 }
 
-function rally(set: Office, tick: number, x: number, y: number) {
-  const volley = ease.outCubic((tick - 213) / 58);
-  for (let i = 0; i < 6; i++) {
-    const dir = i % 2 === 0 ? 1 : -1;
-    const dx = ((i % 3) - 1) * 62 + dir * 98 * volley;
-    const dy = i < 3 ? -36 : 51;
-    set.crowd[i]?.carry(
-      x + dx,
-      y + dy - volley * (66 + i * 35),
-      64,
-      dir * volley * 5,
-      19,
-      84,
-    );
-  }
-}
-
-/** A server rack rebounds from side to side. The sandal stays gripped by the heel on all three blows. */
-export function motherboard(set: Office, tick: number) {
-  const enter = ease.outQuad(tick / 34);
-  const reverse = ease.inOutQuad((tick - 48) / 44);
-  const back = ease.inOutQuad((tick - 127) / 58);
-  const flip = 1 - 2 * reverse + 2 * back;
-  const first = ease.inCubic((tick - 8) / 26) - ease.outQuad((tick - 34) / 27);
-  const second =
-    ease.inCubic((tick - 82) / 26) - ease.outQuad((tick - 108) / 31);
-  const final = ease.inCubic((tick - 177) / 36);
-  const smash = ease.outBack((tick - 213) / 31);
-  const leave = ease.inQuad((tick - 267) / 47);
-  const contact = first + second + final;
-  // Cross behind the heavier rack, turning only while it conceals the change of hand.
-  const veil = ease.outQuad((0.57 - Math.abs(flip)) / 0.57);
-  const side = flip > 0 ? 1 : -1;
-  const x = -151 * flip - set.edge * (1 - enter + leave);
-  const y =
-    48 +
-    set.drop * (1 - 0.63 * back - 0.37 * smash) +
-    62 * smash -
-    60 * Math.abs(Math.sin((reverse + back) * Math.PI));
-  const fold = 1 - 0.21 * (first + second) - 0.69 * smash;
-  plugs(set, x, y, tick, contact);
+function volley(
+  set: Office,
+  tick: number,
+  flip: number,
+  veil: number,
+  strike: number,
+  travel: number,
+) {
+  const target = set.aim(strike);
+  const at = strike === 0 ? 34 : strike === 1 ? 108 : LAST_SWAT;
+  const age = tick - at;
+  const seat = strike === 0 ? 0 : strike === 1 ? 1 : 3;
+  const force = ease.inOutQuad((age + 30) / 30) - ease.outQuad(age / 28);
+  const recoil = set.crowd[seat].struck
+    ? Math.sin(Math.PI * ease.linear(age / 28))
+    : 0;
+  const fold = set.crowd[seat].struck
+    ? 0.24 * recoil + 0.66 * ease.outBack((tick - LAST_SWAT) / 27)
+    : 0;
+  const tall = (192 + 61 * veil) * (1 - fold);
+  const x =
+    182 * flip * (1 - force) +
+    ((target?.x ?? 149 * flip) + 32 * flip) * force +
+    travel;
+  const y = set.floor - (119 * tall) / 288 - veil * (set.floor - set.sky - 81);
   stuntPicture(
     set.rack,
     x,
     y,
-    (231 + 73 * veil) * fold,
-    0.31 * (first - second),
-    (1 / fold) * (1 + 0.31 * smash),
+    tall,
+    0.18 * flip * recoil,
+    (203 + 51 * fold) / tall,
   );
-  rally(set, tick, x, y);
-  const mx = 139 * flip + set.edge * (1 - enter + leave);
-  const my = y - 58 * (1 - veil) - 54 * smash;
-  const lean = 0.27 * flip * (1 - 1.8 * contact);
-  stuntPicture(set.mum, mx, my, 264 - 84 * veil, lean, -side);
-  slipper(set, side, side * (0.68 - 1.57 * contact + 2.15 * veil), lean, veil);
-  const strike = tick >= 213 ? 213 : tick >= 108 ? 108 : 34;
-  officeScraps(set, tick - strike, x, y - 84, 0xffba32);
+  plugs(set, tick, fold + veil);
+  slipper(set, flip, veil, strike, force, travel);
+  stuck(set, tick);
+  sockets(set, tick, LAST_SWAT);
+  officeScraps(set, age, seat, 0xffba32);
+}
+
+/** Mum vaults behind the tumbling rack, switching hands on the way to the next lane. */
+export function motherboard(set: Office, tick: number) {
+  const cross = ease.inOutQuad((tick - 42) / 55);
+  const back = ease.inOutQuad((tick - 128) / 55);
+  const flip = 2 * (cross - back) - 1;
+  const veil = Math.sin(Math.PI * (cross + 1 - back)) * -1;
+  const strike = tick < 71 ? 0 : tick < 160 ? 1 : 2;
+  const travel =
+    -set.edge * (1 - ease.outCubic(tick / 24) + ease.inQuad((tick - 266) / 46));
+  volley(set, tick, flip, veil, strike, travel);
 }

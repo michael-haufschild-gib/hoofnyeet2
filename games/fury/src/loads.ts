@@ -48,10 +48,16 @@ const PRIZES = [
 const LASER = costumePath('orbital');
 const EARLY_PRIZES = PRIZES.filter((path) => path !== LASER);
 
+interface FightPreparation {
+  readonly engine?: Promise<unknown>;
+  readonly reserve?: ReadonlySet<string>;
+  readonly guide?: () => Promise<unknown>;
+}
+
 function bookPerformers(
   s: FuryState,
   crossing: boolean,
-  engine?: Promise<unknown>,
+  opening?: FightPreparation,
 ) {
   const pages = arenaPages(s);
   return openingModules(
@@ -60,8 +66,9 @@ function bookPerformers(
     bookPlayers(s.route, s.stop),
     crossing ? bookDemolition(s.stop) : undefined,
     bookTour(pages),
+    pages ? opening?.guide?.() : undefined,
     pages ? bookPractice('load') : undefined,
-    engine,
+    opening?.engine,
   );
 }
 
@@ -72,7 +79,7 @@ export async function prepareFight(
   s: FuryState,
   when: 'all' | 'travel' = 'all',
   ready?: () => void,
-  opening?: { engine: Promise<unknown>; reserve?: ReadonlySet<string> },
+  opening?: FightPreparation,
 ) {
   const reserve = opening?.reserve;
   const cast =
@@ -87,7 +94,7 @@ export async function prepareFight(
   const sound = audio.prepareLevel(levelSounds(s));
   const shared = Promise.all([
     art.prepareCommon(s),
-    bookPerformers(s, cast !== 'all', opening?.engine),
+    bookPerformers(s, cast !== 'all', opening),
   ]);
   const portraits = art.prints.prepare(s.stop);
   const venue = art.prepareStop(
@@ -126,6 +133,7 @@ export async function prepareTrip(
   audio: FuryAudio,
   s: FuryState,
   ready?: () => void,
+  guide?: FightPreparation['guide'],
 ) {
   const next = blankFury({
     seed: s.seed,
@@ -133,7 +141,7 @@ export async function prepareTrip(
     resume: checkpointOf(s, 'next'),
   });
   try {
-    await prepareFight(art, audio, next, 'travel', ready);
+    await prepareFight(art, audio, next, 'travel', ready, { guide });
   } catch (error) {
     art.cancelTrip();
     throw error;

@@ -59,6 +59,13 @@ export default defineConfig({
               test: /[\\/]packages[\\/]render[\\/]src[\\/]index\.ts$/,
               priority: 25,
             },
+            // The move list and the earned lesson share their diagrams. Opening
+            // the book on the title must never start Pixi or the fight.
+            {
+              name: 'technique',
+              test: /[\\/]games[\\/]fury[\\/]src[\\/](?:content[\\/]footwork|ui[\\/]moves[\\/](?:receipt|pads|use-practice-room))\.tsx?$/,
+              priority: 22,
+            },
             // The session uses the same combat rules and lines. Keep them out of
             // the screen entry so a retried import cannot reach its rejected URL.
             {

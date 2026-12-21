@@ -81,6 +81,7 @@ export async function prepareFury(
   stage?: RenderHost['uploads']['stageOpening'],
   ready?: () => void,
   page?: Scope,
+  guide?: () => Promise<unknown>,
 ): Promise<FuryKit> {
   const s = blankFury(o);
   const reserve = stage && o.resume ? verdictPictures(s.perks) : undefined;
@@ -109,7 +110,7 @@ export async function prepareFury(
     // loading before a failed import can put Retry on the screen.
     const engine = openingModules(warmPhysics(opening), import('../session'));
     await Promise.all([
-      prepareFight(art, audio, s, 'all', ready, { engine, reserve }),
+      prepareFight(art, audio, s, 'all', ready, { engine, reserve, guide }),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
       nunito(audio, '400', lettering.signal),

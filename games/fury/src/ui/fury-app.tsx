@@ -29,6 +29,7 @@ import { FuryCrash, FuryLoadError } from './fury-crash';
 import { reloadNeeded } from '../modules';
 import { ButtonAudio } from './paper/button';
 import { loadingTicket, type LoadingTicket } from './paper/loading';
+import { prepareMoveBook } from './moves/book';
 import { FuryTitle } from './fury-title';
 import {
   FURY_BOOT,
@@ -90,13 +91,15 @@ async function begin(
       stage,
       ticket.mark,
       live.render.scope('page'),
+      prepareMoveBook,
     );
     if (ready) loading();
     kit = { ...(await preparing), keyboard };
     run = game.startFury(live, options, kit, plan.free, clock, plan.replacing);
     const { art } = kit;
     Screens = game.RunScreens;
-    onward = (state, mark) => game.prepareTrip(art, audio, state, mark);
+    onward = (state, mark) =>
+      game.prepareTrip(art, audio, state, mark, prepareMoveBook);
   } catch (error) {
     kit?.art.dispose();
     audio.pin([]);

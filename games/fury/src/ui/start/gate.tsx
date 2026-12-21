@@ -24,7 +24,7 @@ export function TicketWindow({
   children,
 }: {
   back: () => void;
-  label: 'Free Play' | 'New run';
+  label: 'Free Play' | 'Let’s Play' | 'New run' | 'Move book';
   children: ReactNode;
 }) {
   const gate = useFuryDialog(back);

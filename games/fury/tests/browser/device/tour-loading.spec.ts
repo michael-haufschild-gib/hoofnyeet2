@@ -11,7 +11,15 @@ import {
 } from '../fury-fixtures';
 
 const TOUR = /\/assets\/tour-[\w-]+\.js(?:\?|$)/;
+const BOOK = /\/assets\/handbook-[\w-]+\.js(?:\?|$)/;
 const PRACTICE = /\/assets\/practice-[\w-]+\.js(?:\?|$)/;
+
+async function openOffline(page: Page, files: string[]) {
+  await page.context().setOffline(true);
+  files.length = 0;
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Moves', exact: true }).click();
+}
 
 async function takeSix(page: Page) {
   const book = page.getByRole('dialog', { name: 'Moves' });
@@ -35,6 +43,7 @@ async function showDoor(page: Page, stop: number) {
 }
 
 for (const [stop, script, missing] of [
+  [17, BOOK, 'the POWER book'],
   [17, PRACTICE, 'rehearsal code'],
   [36, TOUR, 'the later cast'],
 ] as const) {
@@ -54,6 +63,7 @@ for (const [stop, script, missing] of [
 }
 
 for (const [stop, script, award] of [
+  [18, BOOK, 'first award books its move guide'],
   [18, PRACTICE, 'first award books its rehearsal room'],
   [39, TOUR, 'sixth award books its new actors'],
 ] as const) {
@@ -83,9 +93,73 @@ for (const [stop, script, award] of [
   });
 }
 
+test('a lost title book recovers by keyboard and supplies the paused game without another request', async ({
+  page,
+}) => {
+  const files: string[] = [];
+  page.on('request', (req) => files.push(req.url()));
+  let lost = true;
+  await page.route(BOOK, (route) =>
+    lost ? route.abort('failed') : route.continue(),
+  );
+  const entry = await titleBook(page);
+  const before = await storedFury(page);
+  expect(files.filter((path) => BOOK.test(path))).toEqual([]);
+  await entry.press('Enter');
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(retry).toBeFocused();
+  expect(files.filter((path) => BOOK.test(path))).toHaveLength(1);
+  expect(await storedFury(page)).toBe(before);
+  lost = false;
+  await page.keyboard.press('Enter');
+  const book = page.getByRole('dialog', { name: 'Moves', exact: true });
+  await expect(book.getByRole('button', { name: 'All 50' })).toBeVisible();
+  expect(
+    files.filter((path) =>
+      /\/assets\/(?:arena|pixi|session|practice)-/.test(path),
+    ),
+  ).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(entry).toBeFocused();
+  await page.getByRole('button', { name: /Keep kicking/ }).click();
+  await runPlaying(page);
+  await seekTick(page, 5);
+  expect(files.filter((path) => BOOK.test(path))).toHaveLength(2);
+  await openOffline(page, files);
+  await expect(book.getByRole('button', { name: 'All 50' })).toBeVisible();
+  expect(files).toEqual([]);
+  expect(await storedFury(page)).toBe(before);
+});
+
+test('a missing shared diagram offers one safe reload and restores access to Moves from the saved title', async ({
+  page,
+}) => {
+  const diagram = /\/assets\/technique-[\w-]+\.js(?:\?|$)/;
+  const failures: string[] = [];
+  page.on('pageerror', (error) => failures.push(error.message));
+  await page.route(diagram, (route) => route.abort('failed'));
+  const entry = await titleBook(page);
+  const before = await storedFury(page);
+  await entry.press('Enter');
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(retry).toBeFocused();
+  await retry.press('Enter');
+  const reload = page.getByRole('button', { name: 'Reload game', exact: true });
+  await expect(reload).toBeFocused();
+  expect(await storedFury(page)).toBe(before);
+  await page.unroute(diagram);
+  await reload.press('Enter');
+  await expect(entry).toBeVisible();
+  expect(await storedFury(page)).toBe(before);
+  await entry.click();
+  await expect(
+    page.getByRole('button', { name: 'All 50', exact: true }),
+  ).toBeVisible();
+  expect(failures).toEqual([]);
+});
+
 test('a paused six-move book rehearses offline without fetching a script or a picture', async ({
   page,
-  context,
 }) => {
   const files: string[] = [];
   page.on('request', (request) => files.push(request.url()));
@@ -94,11 +168,9 @@ test('a paused six-move book rehearses offline without fetching a script or a pi
   await seekTick(page, 6);
   expect(files.filter((path) => TOUR.test(path))).toHaveLength(1);
   expect(files.filter((path) => PRACTICE.test(path))).toHaveLength(1);
+  expect(files.filter((path) => BOOK.test(path))).toHaveLength(1);
   const before = await storedFury(page);
-  await context.setOffline(true);
-  files.length = 0;
-  await page.getByRole('button', { name: 'Pause' }).click();
-  await page.getByRole('button', { name: 'Moves', exact: true }).click();
+  await openOffline(page, files);
   const floor = await takeSix(page);
   await expect(floor.locator('.fury-practice-window')).toBeVisible();
   expect(files).toEqual([]);

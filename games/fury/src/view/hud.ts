@@ -165,7 +165,7 @@ export class Hud {
     this.rolling += (target - this.rolling) * Math.min(1, dt * 12);
     const value = Math.round(target - this.rolling < 5 ? target : this.rolling);
     const { ui, board } = layout;
-    const { numbersY: y, head, beforePause } = board;
+    const { numbersY: y, head, cashX } = board;
     if (value !== this.shown.score || this.numbersLayout !== layout) {
       this.shown.score = value;
       this.score.text = POINTS.format(value);
@@ -175,12 +175,9 @@ export class Hud {
     if (coins !== this.shown.coins || this.numbersLayout !== layout) {
       this.shown.coins = coins;
       this.coins.text = String(coins);
-      fitFigures(this.coins, beforePause, y, head, 26 * ui, true);
+      fitFigures(this.coins, cashX, y, head, 26 * ui, true);
       const diameter = this.coins.height * 0.8;
-      this.stamp.position.set(
-        beforePause - this.coins.width - diameter * 0.61,
-        y,
-      );
+      this.stamp.position.set(cashX - this.coins.width - diameter * 0.61, y);
       this.stamp.scale.set(diameter / 24);
     }
   }
@@ -190,6 +187,8 @@ export class Hud {
     this.guest.nameBoss(plusOneAt(s.route, s.stop), layout);
     const { ui, board } = layout;
     const { left, numbersY: y, head, density } = board;
+    const label = board.short && head < 66 ? 'LV ' : 'LEVEL ';
+    this.level.text = label + (s.stop + 1);
     this.ticket.position.set(left, y);
     this.ticket.scale.set(ui);
     levelTicket(this.ticket, head / ui);
@@ -270,7 +269,6 @@ export class Hud {
 
   private setLevel(s: FuryState) {
     this.shown.stop = s.stop;
-    this.level.text = 'LEVEL ' + (s.stop + 1);
     const status = overtime(s.route, s.stop) ? 'OVERTIME' : 'MADNESS';
     this.mood.text = s.muts.length ? status + ' ×' + s.muts.length : '';
   }

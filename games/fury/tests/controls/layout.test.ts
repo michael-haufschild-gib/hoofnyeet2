@@ -5,6 +5,15 @@ import { furyControls, demolitionPads } from '../../src/controls';
 import { fitLayout } from '../../src/view/stage';
 import { FURY_INPUT, furyRunInput } from '../../src/input';
 import { fitScoreboard } from '../../src/view/controls/scoreboard';
+import { BossGauge, Gauge } from '../../src/view/controls/gauge';
+import { Banner } from '../../src/view/banner';
+import { FuryArt } from '../../src/view/art';
+import { CastMember } from '../../src/view/players/member';
+import { headlinerRoom } from '../../src/view/headliners/dais';
+import { bossBout, bossLaunch } from '../combat/late-cast';
+import { stepOnce } from '../support/fury-bot';
+import { posterLines } from '../support/lettering';
+import { scoreboard } from './stand-fixture';
 
 function screen(
   width: number,
@@ -182,4 +191,135 @@ void test('a touch tablet uses the original full size buttons at desktop widths'
     [L.x, L.y, L.w, L.h, P.x, S.x, R.x],
     [15, 579, 272, 126, 302, 706, 993],
   );
+});
+
+const SHALLOW = [
+  screen(430, 235),
+  screen(430, 235, 0, 22),
+  screen(568, 320, 0, 22),
+  screen(568, 320, 21, 22, 44),
+  screen(568, 320, 21, 28, 44),
+];
+
+for (const stop of [95, 119]) {
+  void test(`level ${stop + 1} keeps Blue's eyes clear of the armour across both throws on short screens`, async (t) => {
+    const { s, host } = bossBout(stop);
+    const { hud } = await scoreboard(t, s);
+    const art = new FuryArt();
+    const actor = new CastMember(art, s, host, false);
+    t.after(() => {
+      actor.sprite.destroy({ children: true });
+      actor.shadow.destroy({ context: true });
+      art.dispose();
+    });
+    const disc = actor.sprite.getChildByLabel('solar-disc', true);
+    const bar = hud.view.children.find((c) => c instanceof BossGauge);
+    if (!disc || !bar) assert.fail('Missing Blue or his armour');
+    bossLaunch(s, host);
+    const layouts = SHALLOW.map((v) => fitLayout(v));
+    for (let tick = 0; tick < 35; tick++) {
+      for (const layout of layouts) {
+        hud.update(s, layout, 0);
+        actor.place(s, host, s.time, layout.span, false, headlinerRoom(layout));
+        const rail = bar.getBounds();
+        // Upper rim of both ellipses in SunDisc's centred unit mesh.
+        for (const x of [-0.085, 0.085]) {
+          const point = disc.toGlobal({ x, y: -0.068 });
+          const eye = layout.ground + point.y * layout.zoom;
+          assert.ok(rail.maxY < eye - 1, `rail ${rail.maxY}, eye ${eye}`);
+        }
+      }
+      stepOnce(s);
+    }
+  });
+}
+
+void test('the short boss bill leaves two readable lines below the numbers and the full level ticket returns on rotation', async (t) => {
+  const { s, host } = bossBout(119);
+  const { hud } = await scoreboard(t, s);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  bossLaunch(s, host);
+  s.tally.combo = 3010;
+  s.tally.coins = 354687;
+  s.tally.score = s.checkpoint.tally.score = 200635970;
+  banner.show({
+    billing: 1,
+    title: 'IT HAD A BROTHER',
+    sub: 'KICK BOTH EGGS BACK',
+  });
+  for (const v of [...SHALLOW, screen(320, 568), screen(430, 235)]) {
+    const layout = fitLayout(v);
+    hud.update(s, layout, 0);
+    banner.update(s, layout, 0.1);
+    const labels = posterLines(hud.view.children);
+    const lines = posterLines(banner.view.children);
+    assert.deepEqual(
+      lines.map((l) => l.text.replaceAll('\n', ' ')),
+      ['IT HAD A BROTHER', 'KICK BOTH EGGS BACK'],
+    );
+    for (const line of lines)
+      assert.ok(line.height >= 12, line.text + ' ' + line.height);
+    assert.deepEqual(
+      labels.map((l) => l.text),
+      [
+        v.width > v.height ? 'LV 120' : 'LEVEL 120',
+        '200,635,970',
+        '3010×',
+        '354687',
+      ],
+    );
+    if (!layout.portrait)
+      for (const label of labels) assert.ok(label.height >= 11, label.text);
+    assert.deepEqual(layout.pads, furyControls(v).pads);
+    const instruments = hud.view.children.filter(
+      (c) => c instanceof Gauge && c.visible,
+    );
+    assert.equal(instruments.length, 3);
+    for (const item of instruments) {
+      const bounds = item.getBounds();
+      assert.ok(bounds.minY >= v.safe.top - 0.01);
+      assert.ok(bounds.minX >= v.safe.left);
+      assert.ok(bounds.maxX <= v.width - v.safe.right);
+    }
+  }
+});
+
+void test('both short-screen armour plates keep their own space as the nuke opens', async (t) => {
+  const { s, host } = bossBout(55);
+  const { hud } = await scoreboard(t, s);
+  s.meter.armed = true;
+  s.meter.weapon = 'nuke';
+  s.tally.combo = 45;
+  s.tally.coins = 354687;
+  s.tally.score = s.checkpoint.tally.score = 200635970;
+  for (const call of ['NUKE · WAIT FOR 2', 'NUKE BOTH!']) {
+    if (call === 'NUKE BOTH!') bossLaunch(s, host);
+    for (const v of SHALLOW) {
+      const layout = fitLayout(v);
+      hud.update(s, layout, 0);
+      const shown = hud.view.children.filter((c) => c.visible);
+      const instruments = shown.filter((c) => c instanceof Gauge);
+      assert.deepEqual(
+        instruments.map((g) => g.title.text),
+        [call, 'RAGE', 'CANNIBALEGG', 'HAND OF COD'],
+      );
+      for (const plate of instruments.slice(2))
+        assert.ok(plate.title.height * plate.scale.y >= 14);
+      // Use the whole ticket and the separate coin, omitting the ink on the ticket.
+      const ticket = posterLines(shown)[0];
+      const boxes = shown.filter((c) => c !== ticket).map((c) => c.getBounds());
+      for (const [i, a] of boxes.entries()) {
+        assert.ok(a.minX >= v.safe.left && a.minY >= v.safe.top - 0.01);
+        assert.ok(a.maxX < v.width - Math.max(8, v.safe.right) - 44);
+        for (const b of boxes.slice(i + 1))
+          assert.ok(
+            a.maxX < b.minX ||
+              b.maxX < a.minX ||
+              a.maxY < b.minY ||
+              b.maxY < a.minY,
+          );
+      }
+    }
+  }
 });

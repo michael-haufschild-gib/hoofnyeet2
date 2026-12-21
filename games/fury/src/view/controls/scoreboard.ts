@@ -33,11 +33,14 @@ function regularBoard(view: ViewportInfo, ui: number) {
   return {
     // The host draws at most 2 device pixels per CSS pixel, even at its best tier.
     density: Math.min(view.dpr, 2),
+    short: width > view.height && view.height <= 320,
     split,
     left,
     right,
     top,
     beforePause,
+    cashX: beforePause,
+    plateScale: ui,
     head,
     scoreX: split ? rageEnd - scoreSpace / 2 : left + rail / 2,
     scoreSpace,
@@ -54,10 +57,60 @@ function regularBoard(view: ViewportInfo, ui: number) {
   };
 }
 
+// Three stacked rows would cover the eyes on both perches. Keep the original
+// statusY for the stage's vault clearance, but put the plates in the top row.
+function shallowBoard(
+  board: ReturnType<typeof regularBoard>,
+  view: ViewportInfo,
+  ui: number,
+) {
+  const right = board.beforePause;
+  const flank = (right - board.left) * 0.255;
+  const left = board.left + flank + 6 * ui;
+  const end = right - flank - 6 * ui;
+  const rageEnd = left + (end - left - 7 * ui) * 0.315;
+  const gaugeY = board.top + 18 * ui;
+  const numbersY = board.top + 50 * ui;
+  const cx = view.width / 2;
+  const room = Math.min(view.height * 0.39, cx * 0.43, right - cx);
+  const head = 64 * ui;
+  const comboSpace = (2 * room - head - 8 * ui) * 0.35;
+  const scoreSpace = 2 * room - head - 8 * ui - comboSpace;
+  return {
+    ...board,
+    shallow: true,
+    head,
+    gaugeY,
+    numbersY,
+    scoreX: cx - room + scoreSpace / 2,
+    scoreSpace,
+    comboY: numbersY,
+    comboX: cx + room - head - 4 * ui - comboSpace / 2,
+    comboSpace,
+    cashX: cx + room,
+    statusY: board.bottom - 11 * ui,
+    plateY: board.top + 13 * ui,
+    bout: {
+      left,
+      rageEnd,
+      weaponStart: rageEnd + 7 * ui,
+      beforePause: end,
+      gaugeY,
+      statusY: board.statusY,
+      right,
+      flank,
+    },
+  };
+}
+
 /** Tuck the meters between score and combo during a fight so the actors have both wings. */
 export function fitScoreboard(view: ViewportInfo, ui: number) {
   const board = regularBoard(view, ui);
-  if (!board.split) return { ...board, bout: board };
+  if (!board.split) {
+    if (board.short && board.beforePause - board.left >= 300)
+      return shallowBoard(board, view, ui);
+    return { ...board, shallow: false, plateY: board.statusY, bout: board };
+  }
   const left = board.rageEnd + 6 * ui;
   const beforePause = board.weaponStart - 6 * ui;
   const rageEnd = left + (beforePause - left - 7 * ui) / 3;
@@ -71,7 +124,10 @@ export function fitScoreboard(view: ViewportInfo, ui: number) {
     right: board.beforePause,
     flank: board.beforePause - board.weaponStart,
   };
-  return { ...board, bout };
+  // Keep the top edge still when a notch pushes the second row over a face.
+  const plateScale = board.short && board.top >= 20 ? 0.8 * ui : ui;
+  const plateY = board.gaugeY - 13 * (ui - plateScale);
+  return { ...board, shallow: false, plateY, plateScale, bout };
 }
 
 /** A live bank crosses the centre. Keep the opening in one place until the first volley ends. */
@@ -96,7 +152,7 @@ function bankWings(
   }
   const gap = 101 * zoom;
   const { flank, statusY, right } = board.bout;
-  const top = statusY - 10 * ui;
+  const top = board.shallow ? board.numbersY + 19 * ui : statusY - 10 * ui;
   const tall = 69 * ui;
   const single = { top, bottom: top + tall };
   const edge = Math.min(right - 80 * ui, Math.max(right - flank, cx + gap));
@@ -104,14 +160,15 @@ function bankWings(
     board.left + 80 * ui,
     Math.min(board.left + flank, cx - gap),
   );
+  const offset = board.shallow ? 0 : 31 * ui;
   return {
     left: { ...single, left: board.left, right: end },
     right: { ...single, left: edge, right },
     duet: {
       left: edge,
       right,
-      top: top + 31 * ui,
-      bottom: top + 31 * ui + tall,
+      top: top + offset,
+      bottom: top + offset + tall,
     },
   };
 }
@@ -174,6 +231,33 @@ function callSlots(strip: Strip, cx: number, inset: number, zoom: number) {
 /** The pony reaches 245 world units above the track in mid-Assquake. */
 const JUMP = 252;
 
+function openingBill(
+  board: ReturnType<typeof fitScoreboard>,
+  bout: Strip,
+  cx: number,
+  ground: number,
+  zoom: number,
+  ui: number,
+): Strip {
+  if (!board.shallow)
+    return {
+      ...bout,
+      bottom: board.split
+        ? Math.max(bout.bottom, ground - 198 * zoom)
+        : bout.bottom,
+    };
+  // Above the pony, spend the space vacated by the third row on the instruction.
+  const half = Math.min(94 * ui, 146 * zoom);
+  const top = board.numbersY + 19 * ui;
+  return {
+    left: cx - half,
+    right: cx + half,
+    top,
+    bottom: top + 43 * ui,
+    singleLine: true,
+  };
+}
+
 /** Reserve space for hand lettering, then route scenery below both rows of live information. */
 export function fitSky(
   board: ReturnType<typeof fitScoreboard>,
@@ -212,13 +296,12 @@ export function fitSky(
   const signTop = Math.max(clear + 7 * ui, ground - 290 * zoom);
   const left = (split ? board.rageEnd : board.left) + 5 * ui;
   const right = (split ? board.weaponStart : board.right) - 5 * ui;
+  const strip = { top, bottom, left, right };
   // Between unscaled bosses only the pony's lane stays clear all the way up.
   const wingRoom = cx >= 370 * zoom ? gap : cx;
+  const edge = split ? board.numbersY + 17 * ui : board.bout.statusY + 24 * ui;
   const bout: Strip = {
-    top: Math.max(
-      top,
-      split ? board.numbersY + 17 * ui : board.statusY + 24 * ui,
-    ),
+    top: Math.max(top, edge),
     left: Math.max(left, cx - wingRoom),
     right: Math.min(right, cx + wingRoom),
     bottom,
@@ -239,7 +322,6 @@ export function fitSky(
   const bandTop = Math.max(start, ground - 495 * zoom);
   const cap = Math.min(24 * ui, 32 * zoom);
   const inner = bottom > board.bottom ? gap - 3 * ui : cx;
-  const strip = { top, bottom, left, right };
   const orbit = { left, right, top: bandTop, bottom: bandTop + cap };
   return {
     ...strip,
@@ -249,10 +331,7 @@ export function fitSky(
     bout,
     ring,
     wings: bankWings(board, ui, cx, zoom, ground),
-    opening: {
-      ...bout,
-      bottom: split ? Math.max(bottom, ground - 198 * zoom) : bottom,
-    },
+    opening: openingBill(board, bout, cx, ground, zoom, ui),
     flightY: clear + 32 * flightScale + (air - 64 * flightScale) * 0.25,
     flightScale,
     signTop,

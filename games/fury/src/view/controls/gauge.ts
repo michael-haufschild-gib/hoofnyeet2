@@ -256,17 +256,18 @@ export class BossGauge extends Gauge {
         : winded
           ? 'KICKS ×2'
           : this.billing;
-    const { flank, statusY, right } = layout.board.bout;
+    const { flank, right } = layout.board.bout;
     const x = this.left ? layout.board.left : right - flank;
     const ratio = this.hp / this.max;
     this.show(
       layout,
       x,
-      statusY,
+      layout.board.plateY,
       flank,
       ratio,
       ratio <= 0.5 ? 0xff613f : 0xff2954,
     );
+    this.scale.y = layout.board.plateScale;
     this.alpha = boss ? 1 : 1 - ease.smoothstep((age - 0.37) / 0.16);
     this.loss.visible = age < 0.43;
     this.loss.scale.x =

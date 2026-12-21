@@ -29,6 +29,8 @@ import type { FurySession } from '../session';
 export interface FuryKit extends FurySupplies {
   /** The views of the level on screen; null until the host starts one. */
   session: FurySession | null;
+  /** Loaded with the first arena and reused synchronously on Again and travel. */
+  readonly Session: typeof FurySession;
   /** State behind a mounted opaque report or prize tray. Again still shows the death gag. */
   readonly covered: SignalSource<FuryState | null>;
   /** The clock-only update this page can keep playing from. */
@@ -97,8 +99,9 @@ export async function prepareFury(
     art.dispose();
   });
   try {
-    const [physics] = await Promise.all([
+    const [physics, { FurySession }] = await Promise.all([
       warmPhysics(opening),
+      import('../session'),
       prepareFight(art, audio, s, 'all', ready, reserve),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
@@ -113,6 +116,7 @@ export async function prepareFury(
       audio,
       physics,
       session: null,
+      Session: FurySession,
       covered: signal<FuryState | null>(null),
     };
   } finally {

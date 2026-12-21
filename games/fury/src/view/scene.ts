@@ -23,7 +23,6 @@ import { BeltGravity } from './controls/gravity';
 import { FURY_LETTERS } from './controls/print';
 import { FuryCues } from '../audio/player';
 import type { ScrapRecord } from './demolition/board';
-import { FurySession } from '../session';
 import { retryWaiting } from '../sim/retry';
 import { venueAt } from '../sim/content/venues';
 import type { Demolition } from '../sim/types/demolition';
@@ -235,7 +234,7 @@ export class FuryScene implements Presenter<Drawn> {
     this.pausedTier = undefined;
     this.weapons.arrive(this.render, s, s.stop);
     this.kit.audio.music.restart();
-    const { art, audio, physics } = this.kit;
+    const { art, audio, physics, Session } = this.kit;
     const kit = {
       art,
       audio,
@@ -245,6 +244,6 @@ export class FuryScene implements Presenter<Drawn> {
       device: this.device,
       keyboard: this.kit.keyboard,
     };
-    this.kit.session = new FurySession(this.render, this.size, kit, s);
+    this.kit.session = new Session(this.render, this.size, kit, s);
   }
 }

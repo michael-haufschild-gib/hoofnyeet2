@@ -1,3 +1,5 @@
+import { refreshModulePreloads } from '../../../../packages/assets/src/index';
+import type { Host } from '../../../../packages/host/src/index';
 import { MenuButton } from './paper/button';
 import {
   Component,
@@ -5,6 +7,7 @@ import {
   type ReactNode,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 import { TitleGlyph } from './fury-title-art';
 import './paper/repair.css';
@@ -131,26 +134,60 @@ export class FuryCrash extends Component<CrashProps, CrashState> {
 }
 
 interface LoadErrorProps {
+  /** Only an unopened fight may leave the page to recover a cached module failure. */
+  reloadHost?: Host | null;
   onRetry: () => void;
   onQuit: () => void;
 }
 
-/** Failed to load the opening brawl or the next stop on the trip. */
-export function FuryLoadError({ onRetry, onQuit }: LoadErrorProps) {
+function useReload(reloadHost: LoadErrorProps['reloadHost']) {
+  const [status, setStatus] = useState<'ready' | 'checking' | 'offline'>(
+    'ready',
+  );
   const retry = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => retry.current?.focus(), []);
+  async function reload() {
+    if (!reloadHost || status === 'checking') return;
+    retry.current?.focus();
+    setStatus('checking');
+    const ready = await refreshModulePreloads();
+    // Title can win while a connection check is in flight.
+    if (!retry.current?.isConnected) return;
+    if (!ready) {
+      setStatus('offline');
+      return;
+    }
+    reloadHost.dispose();
+    globalThis.location.reload();
+  }
+  return { status, reload, retry };
+}
+
+/** Failed to load the opening brawl or the next stop on the trip. */
+export function FuryLoadError({ reloadHost, onRetry, onQuit }: LoadErrorProps) {
+  const { status, reload, retry } = useReload(reloadHost);
   return (
     <section className="fury-crash" role="alert" data-kiln-arrows="">
       <Cable />
       <h1>The pony ate the cable</h1>
-      <p>Couldn’t load the brawl. Your last save is safe.</p>
+      <p>
+        {status === 'offline'
+          ? 'Still offline? Check your connection. Your save is safe.'
+          : 'Couldn’t load the brawl. Your last save is safe.'}
+      </p>
       <div className="fury-salvage">
         <MenuButton
           ref={retry}
           className="fury-button fury-play"
-          onClick={onRetry}
+          aria-busy={status === 'checking'}
+          aria-disabled={status === 'checking'}
+          onClick={reloadHost ? () => void reload() : onRetry}
         >
-          Try again
+          {status === 'checking'
+            ? 'Checking…'
+            : reloadHost
+              ? 'Reload game'
+              : 'Try again'}
         </MenuButton>
         <MenuButton className="fury-button" onClick={onQuit}>
           Title

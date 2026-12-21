@@ -135,7 +135,11 @@ function useTitleSave(host: Host, open: boolean) {
 /** A failed launch keeps its original plan, including the seed for a retry. */
 type Screen =
   | { readonly kind: 'title' }
-  | { readonly kind: 'failed'; readonly plan: FuryPlan }
+  | {
+      readonly kind: 'failed';
+      readonly plan: FuryPlan;
+      readonly reloadHost: Host | null;
+    }
   | {
       readonly kind: 'run';
       readonly plan: FuryPlan;
@@ -177,10 +181,12 @@ async function begin(
     show({ kind: 'run', plan, match: null, ticket });
     kit = { ...(await preparing), keyboard };
     run = startFury(host, options, kit, plan.free, clock, plan.replacing);
-  } catch {
+  } catch (error) {
     kit?.art.dispose();
     audio.pin([]);
-    show({ kind: 'failed', plan });
+    // A browser can cache a rejected static dependency across dynamic retries.
+    const stuck = error instanceof Error && error.name === 'ChunkLoadError';
+    show({ kind: 'failed', plan, reloadHost: stuck ? host : null });
     return;
   }
   shareRun(host, run, kit);
@@ -279,7 +285,11 @@ function FuryPage({
         {screen.kind === 'run' ? (
           <RunPage host={host} screen={screen} onQuit={quit} />
         ) : screen.kind === 'failed' ? (
-          <FuryLoadError onRetry={() => start(screen.plan)} onQuit={quit} />
+          <FuryLoadError
+            reloadHost={screen.reloadHost}
+            onRetry={() => start(screen.plan)}
+            onQuit={quit}
+          />
         ) : (
           <FuryTitle
             save={save}

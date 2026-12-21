@@ -2,10 +2,12 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 import { versionMedia } from './tooling/vite/media-version';
+import { retryImports } from './tooling/vite/retry-imports';
 import { wasmAsset } from './tooling/vite/wasm-asset';
 
 export default defineConfig({
   plugins: [
+    retryImports(),
     wasmAsset(),
     versionMedia(),
     react(),

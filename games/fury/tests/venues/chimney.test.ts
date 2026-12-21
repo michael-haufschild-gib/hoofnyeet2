@@ -4,8 +4,16 @@ import test, { type TestContext } from 'node:test';
 import { KNOCKOUT_CUES } from '../../src/content/finish';
 import { standardRoute } from '../../src/sim/content/realms';
 import { venueAt } from '../../src/sim/content/venues';
+import { Flyby } from '../../src/view/arena/flyby';
+import { Litter } from '../../src/view/arena/litter';
+import { Milepost } from '../../src/view/arena/milepost';
+import { SafetySign } from '../../src/view/arena/sign';
+import { BANNER_PILOT } from '../../src/view/players/program';
+import { ClimateWorks } from '../../src/view/scenery/climate/factory';
+import { fitLayout } from '../../src/view/stage';
 import { findPerformer } from '../headliners/rehearsal';
-import { isPaintedSprite } from '../support/theatre';
+import { letteringCanvas, posterLines } from '../support/lettering';
+import { isPaintedSprite, theatre } from '../support/theatre';
 import { knockoutScreen, knockoutStage } from '../interval/knockout';
 
 async function mill(t: TestContext) {
@@ -112,4 +120,149 @@ void test('the planet flattens both springs on contact and kicks the crews back 
   assert.deepEqual(parts('paper socket'), fixed);
   stage.frame(0.66, 0);
   assert.deepEqual(parts('drain'), resting);
+});
+
+void test('a short phone keeps one clear flag through the paper handoff and reuses a capped eruption across tiers', async (t) => {
+  const { stage, painting, works } = await mill(t);
+  const screen = knockoutScreen(568, 320);
+  screen.safe = { top: 0, left: 32, right: 32, bottom: 21 };
+  stage.resize(screen);
+  const offset = findPerformer(works.view, 'carbon offset');
+  const flag = findPerformer(offset, 'greenwashing');
+  const plumes = [works.left, works.right].flatMap((stack) =>
+    stack.view.getChildrenByLabel('soot', true),
+  );
+  const pieces = () => [
+    ...offset.getChildrenByLabel('soot', true),
+    ...offset.getChildrenByLabel('chain link', true),
+  ];
+  const spray = pieces();
+  assert.equal(spray.length, 12);
+  assert.equal(offset.visible, false);
+  for (const tier of [0, 1, 2, 3] as const) {
+    painting.place(0, 0.5, tier);
+    assert.equal(plumes.filter((p) => p.visible).length, tier < 2 ? 10 : 6);
+  }
+  stage.closeUp(-118, -83, 25);
+  stage.frame(KNOCKOUT_CUES.breakup, 0);
+  works.erupt();
+  stage.frame(0.1, 0);
+  assert.equal(works.view.parent === stage.fight, true);
+  assert.equal(offset.visible, true);
+  for (const tier of [3, 2, 1, 0] as const) {
+    painting.place(0, 0.5 + stage.closingAge, tier);
+    assert.equal(spray.filter((p) => p.visible).length, tier < 2 ? 12 : 8);
+  }
+  stage.frame(0.43, 0);
+  works.erupt();
+  const cloth = flag.getChildAt(0);
+  for (let frame = 0; frame < 60; frame++) {
+    stage.frame(1 / 30, 0);
+    assert.equal(flag.visible, true);
+    assert.equal(flag.scale.x, 1);
+    const b = cloth.getBounds();
+    assert.ok(b.minY > stage.layout.sky.bout.bottom);
+    assert.ok(b.maxY < stage.layout.lane);
+    assert.ok(b.minX > screen.safe.left);
+    assert.ok(b.maxX < screen.width - screen.safe.right);
+  }
+  assert.equal(works.view.parent === painting.view, true);
+  const flags = works.view.getChildrenByLabel('greenwashing', true);
+  assert.equal(flags.length, 1);
+  assert.equal(flags[0] === flag, true);
+  const kept = pieces();
+  assert.equal(kept.length, spray.length);
+  assert.equal(
+    kept.every((p, i) => p === spray[i]),
+    true,
+  );
+  assert.equal([...plumes, ...spray].filter((p) => p.visible).length, 0);
+});
+
+function roadside(t: TestContext) {
+  letteringCanvas(t);
+  const works = new ClimateWorks(theatre(t));
+  const road = new Litter().view;
+  const post = new Milepost();
+  const safety = new SafetySign();
+  road.addChild(post.view);
+  t.after(() => {
+    for (const part of [works.view, safety.view, road])
+      part.destroy({ children: true, context: true });
+  });
+  const banner = findPerformer(works.view, 'greenwashing');
+  const hub = findPerformer(works.view, 'hub');
+  const verdict = post.view.getChildAt(1);
+  const record = safety.view.getChildAt(1);
+  works.erupt();
+  function fit(w: number, h: number, inset: number, top: number) {
+    const safe = { left: inset, right: inset, top, bottom: inset ? 21 : 0 };
+    const layout = fitLayout({ width: w, height: h, safe, dpr: 2 });
+    road.scale.set(layout.zoom);
+    road.position.set(layout.cx, layout.ground);
+    works.fit(w, layout.ground, layout.lane);
+    post.raise('Shellac Falls', 577, 400);
+    post.update(0.22, 0, layout);
+    return layout;
+  }
+  return { fit, works, safety, post, banner, record, hub, verdict };
+}
+
+void test('the windmill hub and entire carbon pledge fit between the live roadside signs after a phone turn', (t) => {
+  const { fit, works, safety, post, banner, record, hub, verdict } =
+    roadside(t);
+  for (const [w, h, inset = 0, top = 0] of [
+    [320, 568],
+    [568, 320],
+    [390, 844],
+    [320, 480],
+    [768, 1024],
+    [568, 320, 32],
+    [480, 270, 44, 20],
+    [568, 320],
+  ] as const) {
+    const layout = fit(w, h, inset, top);
+    for (let i = 0; i < 60; i++) {
+      const time = 1 + i / 30;
+      works.frame(0, time, 0, 3);
+      safety.update(time, 0, layout);
+      post.update(1 / 30, 0, layout);
+      const box = banner.getBounds();
+      const left = record.getBounds().maxX;
+      const right = verdict.getBounds().minX;
+      assert.ok(box.maxX < right, w + ': ' + box.maxX + ' vs ' + right);
+      assert.ok(box.minX > left && hub.getGlobalPosition().x > left);
+      assert.ok(box.maxY < layout.lane);
+      if (layout.board.shallow) {
+        assert.ok(box.minY > layout.board.top);
+        assert.ok(box.maxY < layout.sky.verdict.top);
+      } else assert.ok(box.minY > layout.sky.bout.bottom);
+    }
+    const [line] = posterLines(banner.children);
+    assert.equal(line?.text.replace('\n', ' '), 'CARBON NEUTRAL');
+    assert.equal(findPerformer(works.view, 'greenwashing') === banner, true);
+  }
+});
+
+void test('the replacement turbine leaves both a grounded pelican and a flight beyond the glass alone', async (t) => {
+  letteringCanvas(t);
+  const art = theatre(t);
+  await Promise.all([art.prepareCommon(), art.load(BANNER_PILOT)]);
+  const layout = fitLayout(knockoutScreen(568, 320));
+  const sky = new Litter().view;
+  t.after(() => sky.destroy({ children: true, context: true }));
+  for (const flying of [false, true]) {
+    const flyby = new Flyby(art, () => 0.74);
+    const works = new ClimateWorks(art);
+    sky.addChild(works.view, flyby.view);
+    works.fit(layout.width, layout.ground, layout.lane);
+    flyby.update(6.99, 6.99, layout);
+    if (flying) {
+      flyby.update(0.02, 7.01, layout);
+      assert.ok(flyby.view.getBounds().maxX < 0);
+    }
+    assert.equal(flyby.view.visible, flying);
+    works.erupt(flyby);
+    assert.equal(flyby.view.getChildrenByLabel('spooled ad', true).length, 0);
+  }
 });

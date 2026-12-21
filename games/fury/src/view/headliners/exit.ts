@@ -118,7 +118,7 @@ export function curtainCall(
       view,
       (k) => climate.reclaim(works, k),
       () => {
-        works.erupt();
+        works.erupt(show.arena.flyby);
         shatter?.(view.x, view.y);
       },
     );

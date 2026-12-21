@@ -4,6 +4,7 @@ import { applyFury } from '../../src/sim/def';
 import { checkpointOf } from '../../src/sim/fresh';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
+import { Flyby } from '../../src/view/arena/flyby';
 import { Litter } from '../../src/view/arena/litter';
 import { CastView } from '../../src/view/cast';
 import { billedLead } from '../../src/view/controls/billing';
@@ -13,11 +14,13 @@ import { mountPainting, paintingCamera } from '../scenery/workshop';
 import type { Show } from '../../src/view/show';
 import { bossBout } from '../combat/late-cast';
 import { perfectBot, stepOnce } from '../support/fury-bot';
+import { letteringCanvas } from '../support/lettering';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
 import { bossAt, standardRoute } from '../../src/sim/content/realms';
 import { venueAt } from '../../src/sim/content/venues';
 import {
+  BANNER_PILOT,
   costumePath,
   leavingPictures,
   stopArt,
@@ -107,6 +110,9 @@ async function valley(t: TestContext, seed = 11) {
   if (!works || host.path.type !== 'arc')
     throw new Error('No climate entrance');
   const world = new Litter().view;
+  const air = new Litter().view;
+  const flyby = new Flyby(art, () => 0.74);
+  air.addChild(flyby.view);
   const floor = world.addChild(new Litter().view);
   const actors = world.addChild(new Litter().view);
   const cast = new CastView(actors, floor, art);
@@ -125,15 +131,19 @@ async function valley(t: TestContext, seed = 11) {
   t.after(() => {
     extras.clear();
     cast.clear();
+    air.destroy({ children: true, context: true });
     paper.view.destroy({ children: true, context: true });
     world.destroy({ children: true, context: true });
   });
   const show = {
     cast,
     extras,
+    arena: { flyby },
     stage: { scenery: { live: paper } },
   } as unknown as Show;
   return {
+    art,
+    flyby,
     s,
     host,
     body,
@@ -234,10 +244,8 @@ void test('a real charged sweep draws back both valves then sends the lead fist 
   );
 });
 
-void test('a live defeat sends both hemispheres into the pipes and leaves one readable flag across rotations', async (t) => {
-  const { s, host, body, paper, works, extras, show, fit, draw } =
-    await valley(t);
-  let fallen = false;
+function clockOut(scene: Awaited<ReturnType<typeof valley>>) {
+  const { s, host, show, draw } = scene;
   let lastFrame = s.time;
   for (let i = 0; i < 2400; i++) {
     if (i % 6 === 0) {
@@ -249,12 +257,17 @@ void test('a live defeat sends both hemispheres into the pipes and leaves one re
     );
     if (event?.type === 'kill') {
       curtainCall(show, event, s.time);
-      fallen = true;
-      break;
+      return lastFrame;
     }
     perfectBot(s, (a) => applyFury(s, a));
   }
-  assert.equal(fallen, true);
+  assert.fail('The live principal survived');
+}
+
+void test('a live defeat sends both hemispheres into the pipes and leaves one readable flag across rotations', async (t) => {
+  const scene = await valley(t);
+  const { body, paper, works, extras, fit } = scene;
+  const lastFrame = clockOut(scene);
   const first = findPerformer(body, 'western hemisphere');
   const second = findPerformer(body, 'eastern hemisphere');
   const arrival = 53 * STEP;
@@ -305,4 +318,34 @@ void test('a live defeat sends both hemispheres into the pipes and leaves one re
       0,
     );
   }
+});
+
+void test('a passing ad winds onto the replacement turbine and leaves the pledge clear at the grade', async (t) => {
+  letteringCanvas(t);
+  const scene = await valley(t);
+  const { art, extras, fit, flyby, works, paper } = scene;
+  await Promise.all([art.prepareCommon(), art.load(BANNER_PILOT)]);
+  const layout = fit(568, 320);
+  const death = clockOut(scene);
+  flyby.update(7, 7, layout);
+  const bill = findPerformer(flyby.view, 'banner');
+  const crossing = bill.getBounds();
+  assert.ok(crossing.minX < layout.cx && crossing.maxX > layout.cx);
+  const reels = () => flyby.view.getChildrenByLabel('spooled ad', true);
+  assert.equal(reels().length, 0);
+  extras.update(0.51);
+  assert.equal(reels().length, 1);
+  const coil = findPerformer(flyby.view, 'spooled ad');
+  for (let i = 1; i <= 78; i++) {
+    const time = i / 30;
+    paper.place(0, death + time, 3);
+    flyby.update(1 / 30, 7 + time, layout);
+    if (i === 34) {
+      assert.equal(findPerformer(flyby.view, 'air mail').visible, false);
+      assert.equal(findPerformer(works.view, 'greenwashing').visible, true);
+    }
+  }
+  assert.equal(flyby.view.visible, false);
+  assert.equal(coil.parent === findPerformer(works.view, 'clean power'), true);
+  assert.equal(reels().length, 0);
 });

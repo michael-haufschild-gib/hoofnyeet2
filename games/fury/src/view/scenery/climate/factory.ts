@@ -72,6 +72,7 @@ export class ClimateWorks {
       8 * ease.smoothstep((wing - 238) / 84);
     this.left.fit(wing, rise);
     this.right.fit(wing, rise);
+    this.mill.fit(wing, lane);
   }
 
   /** The planet lands on the same tick on both sides of the sheet. @hot */
@@ -129,11 +130,18 @@ export class ClimateWorks {
   }
 
   /** Hand off from the live boss to the one-shot mill in the same clock as the painting. */
-  erupt() {
+  erupt(flyby?: { readonly view: Container; reel(pin: Container): void }) {
     if (this.erupted !== null) return;
     this.erupted = this.clock;
     this.left.eject();
     this.right.eject();
+    // Catch an ad already passing between the chimneys. Reeling an idle
+    // flight would summon a new pilot and draw another sponsor.
+    if (!flyby?.view.visible) return;
+    const ad = flyby.view.getBounds();
+    const reach = this.right.view.x * this.view.scale.x;
+    if (ad.maxX > this.view.x - reach && ad.minX < this.view.x + reach)
+      flyby.reel(this.mill.axle);
   }
 
   /** Independent pistons use scene time, so pauses hold and a new attempt starts from rest. @hot */

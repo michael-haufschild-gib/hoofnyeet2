@@ -33,9 +33,9 @@ const EMPTY: readonly (Gamepad | null)[] = [];
 const STANDARD_BUTTONS = 17;
 const BUTTON_SLOTS = 1024;
 
-// Physical ids below -5 cannot overlap a mouse button or pointer.
+// Reserve the first block of negative contacts for the mouse and wheel.
 function contact(key: number) {
-  return -6 - key;
+  return -BUTTON_SLOTS - key;
 }
 
 function sampleTime(pad: Gamepad, ms: number) {

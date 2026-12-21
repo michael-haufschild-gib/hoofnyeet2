@@ -53,6 +53,27 @@ void test('a lifted mouse button leaves the second button free to form a new pai
   ]);
 });
 
+void test('a signed pen or finger id stays independent when a matching mouse button loses capture', () => {
+  for (const pointerType of ['pen', 'touch']) {
+    const { input, capture, seen } = boundInput({
+      ...COMBO,
+      mouse: { 5: 'R' },
+    });
+    input.pointerDown(press(-6, 45, 90, 100, { pointerType }), BOX);
+    const mouse = { pointerType: 'mouse', button: 5, buttons: 32 };
+    input.pointerDown(press(1, 60, 100, 120, mouse), BOX);
+    input.pointerEnd(1, 126, true);
+    input.pointerEnd(-6, 130);
+    assert.deepEqual(capture.calls, ['take -6', 'take 1']);
+    assert.deepEqual(seen, [
+      '"L" at 100',
+      '"LR" at 120',
+      '"drop" at 126',
+      '"up" at 130',
+    ]);
+  }
+});
+
 void test('blur and the command key release each clear pending casts without paying on a later lift', () => {
   const { input, seen } = boundInput(COMBO);
   input.keyDown(keyDown('KeyF').event);

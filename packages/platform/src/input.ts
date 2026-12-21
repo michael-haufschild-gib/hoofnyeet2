@@ -91,6 +91,13 @@ const UNBOUND = bindMap({});
 const MOUSE_BITS = Array.from({ length: 16 }, (_, i) =>
   i === 1 ? 4 : i === 2 ? 2 : 1 << i,
 );
+const WHEEL_CONTACT = -1 - MOUSE_BITS.length;
+
+// Only keyboard codes use strings. Map signed DOM pointer ids to unsigned
+// contacts so they cannot claim a mouse or pad contact. Capture keeps the raw id.
+function pointerContact(id: number) {
+  return id >>> 0;
+}
 
 type WheelPress = Pick<
   WheelEvent,
@@ -287,7 +294,7 @@ export class WebInput implements PlatformInput {
     const captured = this.pointers.has(id) || this.capture.take(id);
     const mouse = event.pointerType === 'mouse';
     if (captured) this.pointers.set(id, mouse ? event.buttons : 0);
-    const source = mouse ? -1 - event.button : id;
+    const source = mouse ? -1 - event.button : pointerContact(id);
     this.pressOnce(source, action, event.timeStamp);
     if (!captured) this.lift(source, event.timeStamp, true);
   }
@@ -321,8 +328,8 @@ export class WebInput implements PlatformInput {
     if (stroke === 'pass') return;
     event.preventDefault();
     if (stroke === 'tail') return;
-    this.pressOnce('wheel', wheel, event.timeStamp);
-    this.lift('wheel', event.timeStamp);
+    this.pressOnce(WHEEL_CONTACT, wheel, event.timeStamp);
+    this.lift(WHEEL_CONTACT, event.timeStamp);
   }
 
   /** Bound buttons own their context menu, autoscroll, paste or page navigation on the field. */
@@ -341,7 +348,7 @@ export class WebInput implements PlatformInput {
   pointerEnd(pointerId: number, ms = 0, cancelled = false): void {
     const buttons = this.pointers.get(pointerId);
     if (!this.pointers.delete(pointerId) || !this.chords) return;
-    if (!buttons) return this.lift(pointerId, ms, cancelled);
+    if (!buttons) return this.lift(pointerContact(pointerId), ms, cancelled);
     for (let i = 0; i < MOUSE_BITS.length; i++) {
       if (buttons & (MOUSE_BITS[i] ?? 0)) this.lift(-1 - i, ms, cancelled);
     }

@@ -5,7 +5,7 @@ import { webFrames } from '../src/frames.ts';
 import { webLifecycle } from '../src/lifecycle.ts';
 import { webInput } from '../src/wire.ts';
 import { FakeElement } from './support/element.ts';
-import { LEGS, VIEWPORT } from './support/input.ts';
+import { BOX, LEGS, press, VIEWPORT } from './support/input.ts';
 import { domError, FakePage, withFields } from './support/page.ts';
 
 function device(
@@ -26,16 +26,15 @@ function device(
   } as unknown as Gamepad;
 }
 
-function padInput(page: FakePage, scope: ReturnType<typeof createScope>) {
+function padInput(
+  page: FakePage,
+  scope: ReturnType<typeof createScope>,
+  container = new FakeElement(),
+) {
   const lifecycle = webLifecycle(page, scope);
   const frames = webFrames(page, lifecycle, scope);
   const viewport = { get: () => VIEWPORT, subscribe: () => () => undefined };
-  return webInput(
-    new FakeElement(),
-    page,
-    { lifecycle, viewport, frames },
-    scope,
-  );
+  return webInput(container, page, { lifecycle, viewport, frames }, scope);
 }
 
 function wiredPad(t: TestContext, ...atBoot: Gamepad[]) {
@@ -44,7 +43,8 @@ function wiredPad(t: TestContext, ...atBoot: Gamepad[]) {
   t.after(() => scope.dispose());
   let samples = atBoot;
   page.navigator.getGamepads = () => samples;
-  const input = padInput(page, scope);
+  const field = new FakeElement();
+  const input = padInput(page, scope, field);
   const actions: unknown[] = [];
   const gestures: string[] = [];
   input.onAction((action, ms) => actions.push([action, ms]));
@@ -56,10 +56,45 @@ function wiredPad(t: TestContext, ...atBoot: Gamepad[]) {
   const plug = (gamepad: Gamepad) => page.fire('gamepadconnected', { gamepad });
   const unplug = (gamepad: Gamepad) =>
     page.fire('gamepaddisconnected', { gamepad });
-  return { page, input, actions, gestures, frame, plug, unplug, scope };
+  return { page, input, actions, gestures, frame, plug, unplug, scope, field };
 }
 
 const PLAY = { pad: { 0: 'S', 4: 'L', 5: 'R' } };
+
+void test('a held face button pairs with POWER on every mouse button and keeps its own lift', (t) => {
+  const { field, input, frame, actions } = wiredPad(t, device(0, 0));
+  input.onPad(() => false);
+  field.down.add(1);
+  for (let button = 0; button < 16; button++) {
+    input.bind({
+      pad: { 0: 'sDown' },
+      mouse: { [button]: 'P' },
+      chords: {
+        gapMs: 33,
+        roll: true,
+        pairs: [['sDown', 'P', { key: 'P', held: 'S' }]],
+        release: [['sDown', 'sUp']],
+        cancel: 'cancel',
+      },
+    });
+    const at = 100 + button * 100;
+    const buttons = button === 1 ? 4 : button === 2 ? 2 : 1 << button;
+    frame(at, device(0, at, [0]));
+    const mouse = { pointerType: 'mouse', button, buttons };
+    input.pointerDown(press(1, 80, 60, at + 20, mouse), BOX);
+    input.pointerEnd(1, at + 28);
+    frame(at + 40, device(0, at + 40));
+    assert.deepEqual(
+      actions.splice(0),
+      [
+        ['sDown', at],
+        [{ key: 'P', held: 'S' }, at + 20],
+        ['sUp', at + 40],
+      ],
+      'mouse button ' + button,
+    );
+  }
+});
 
 void test('a title consumes the entire launch sample and gameplay gets both independent shoulders once on the following press', (t) => {
   const { input, actions, gestures, frame } = wiredPad(t, device(0, 0));

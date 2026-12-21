@@ -10,6 +10,57 @@ function select(args) {
   if (args.length === 2 && args[0] === '--target') return args[1];
 }
 
+// Static srcset candidates skip Vite's public URL hook and get rejected
+// by the installed origin. One high-resolution src keeps the logo local.
+function desktopOpening(html) {
+  const boot =
+    /<div id="root">\s*<main class="boot-trouble boot-start">[\s\S]*?<\/main>\s*<\/div>/;
+  if (!boot.test(html))
+    throw new Error('Missing player opening in index.html.');
+  return html.replace(
+    boot,
+    `<div id="root"></div>
+    <div id="desktop-opening" role="status" aria-label="Opening Hoof &amp; Yeet">
+      <img alt="Hoof &amp; Yeet" width="1088" height="837"
+        src="/arcade/wordmark-1088.webp" decoding="sync" />
+      <svg viewBox="0 0 320 226" aria-hidden="true">
+        <g fill="#3a122a" opacity=".45">
+          <ellipse cx="199" cy="211" rx="70" ry="7" />
+          <ellipse class="lamb-shadow" cx="88" cy="211" rx="35" ry="5" />
+        </g>
+        <g transform="translate(88 165)">
+          <g class="lob">
+            <image decoding="sync" class="lamb" href="/art/sprites/sheep.webp" x="-36" y="-39.5" width="72" height="79" />
+          </g>
+        </g>
+        <g transform="translate(230 211)">
+          <g class="buck">
+            <g transform="translate(-36 -57)">
+              <g transform="translate(-49 -20)">
+                <image decoding="sync" class="swish" href="/art/sprites/tail.webp" x="-35.5" y="-13.5" width="43" height="65" />
+              </g>
+              <g transform="translate(-31 5)">
+                <image decoding="sync" class="tuck" href="/art/sprites/bentLeg.webp" x="-11.5" y="-5.3" width="23" height="53" />
+              </g>
+              <g transform="translate(27 5) rotate(18)">
+                <image decoding="sync" href="/art/sprites/straightLeg.webp" x="-11.5" y="-5.8" width="23" height="58" />
+              </g>
+              <image decoding="sync" href="/art/sprites/torso.webp" x="-54" y="-37.5" width="108" height="75" />
+              <g transform="translate(-40 5)">
+                <image decoding="sync" class="punt" href="/art/sprites/straightLeg.webp" x="-11.5" y="-5.8" width="23" height="58" />
+              </g>
+              <image decoding="sync" href="/art/sprites/straightLeg.webp" x="24.5" y="-.8" width="23" height="58" />
+              <g transform="translate(47 -27)">
+                <image decoding="sync" class="nod" href="/art/sprites/head.webp" x="-35.5" y="-43.5" width="71" height="87" />
+              </g>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>`,
+  );
+}
+
 function enter(target) {
   const entry = '/apps/' + target + '/' + readManifest(root).apps[target].entry;
   const old = 'src="/' + webEntry(root) + '"';
@@ -23,7 +74,7 @@ function enter(target) {
         const installed = html.replace(old, 'src="' + entry + '"');
         return target === 'mobile'
           ? installed.replace(' Play free.', '')
-          : installed;
+          : desktopOpening(installed);
       },
     },
   };

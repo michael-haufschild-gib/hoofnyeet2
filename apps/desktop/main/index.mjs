@@ -62,13 +62,17 @@ async function play(folder) {
     session.fromPartition('fury'),
     root,
     bundle,
+    dialog,
   );
   attachProfile(game, ipcMain, localFiles(folder), dialog);
-  app.on('second-instance', () => {
-    if (game.isDestroyed()) return;
-    if (game.isMinimized()) game.restore();
-    game.show();
-    game.focus();
+  // A second launch during startup must not expose the unpainted window.
+  game.once('ready-to-show', () => {
+    app.on('second-instance', () => {
+      if (game.isDestroyed()) return;
+      if (game.isMinimized()) game.restore();
+      game.show();
+      game.focus();
+    });
   });
   app.on('window-all-closed', () => app.quit());
   await game.loadURL(sourceOrigin + '/');

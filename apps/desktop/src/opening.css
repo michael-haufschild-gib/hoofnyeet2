@@ -1,0 +1,266 @@
+body {
+  background: #391329;
+}
+
+.profile-unavailable button:focus-visible {
+  outline-color: #fff8cb;
+}
+
+/* Line up the wordmark and the two faces with the first title cel. */
+#desktop-opening {
+  --valley: url('/arcade/sundown-1680.webp');
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 41.2% 58.8%;
+  grid-template-rows: 100%;
+  place-content: center;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse at 62% 46%, transparent 42%, #220a2770 98%),
+    linear-gradient(0deg, #391329be, transparent 30%),
+    var(--valley) center 65% / cover,
+    linear-gradient(#457487, #ffd56a 54%, #9d3032);
+}
+
+#desktop-opening img {
+  width: min(33vw, 48vh);
+  align-self: start;
+  margin-top: clamp(4vh, 16vh - 72px, 12vh);
+  transform: rotate(-3deg);
+  font: 400 3rem/1 var(--display);
+}
+
+#desktop-opening svg {
+  width: 70vw;
+  height: 83vh;
+  place-self: start end;
+  margin-top: 2vh;
+  transform: scaleX(-1);
+}
+
+@media (max-width: 960px) {
+  #desktop-opening {
+    --valley: url('/arcade/sundown-960.webp');
+  }
+}
+
+@media (max-height: 525px), (max-width: 770px) {
+  #desktop-opening img {
+    width: min(34vw, 37vh);
+    margin-top: 6vh;
+  }
+}
+
+@media (orientation: portrait), (max-width: 519px) {
+  #desktop-opening {
+    grid-template-columns: 100%;
+    grid-template-rows: 31% 69%;
+  }
+  #desktop-opening img {
+    width: min(59vw, 33vh);
+    margin-top: 3vh;
+  }
+  #desktop-opening svg {
+    width: 100%;
+    height: 95%;
+    margin-top: 0;
+  }
+}
+
+/* One planted forehoof carries the whole buck. Both ends of the short
+   land on the catch, so even a still or interrupted gag reads. */
+#desktop-opening .buck {
+  transform: rotate(11deg);
+}
+#desktop-opening .punt {
+  transform: rotate(66deg);
+}
+#desktop-opening .tuck {
+  transform: rotate(48deg);
+}
+#desktop-opening .nod {
+  transform: rotate(-19deg);
+  transform-origin: 0 25px;
+}
+#desktop-opening .swish {
+  transform: rotate(58deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #desktop-opening [class] {
+    animation-duration: 1.48s;
+    animation-iteration-count: 2;
+    animation-timing-function: ease-in-out;
+  }
+  #desktop-opening .buck {
+    animation-name: opening-buck;
+  }
+  #desktop-opening .punt {
+    animation-name: opening-punt;
+  }
+  #desktop-opening .tuck {
+    animation-name: opening-tuck;
+  }
+  #desktop-opening .nod {
+    animation-name: opening-nod;
+  }
+  #desktop-opening .swish {
+    animation-name: opening-swish;
+  }
+  #desktop-opening .lob {
+    animation-name: opening-lob;
+  }
+  #desktop-opening .lamb {
+    animation-name: opening-tumble;
+    animation-timing-function: linear;
+  }
+  #desktop-opening .lamb-shadow {
+    animation-name: opening-shadow;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+@keyframes opening-buck {
+  6% {
+    transform: rotate(17deg);
+  }
+  22% {
+    transform: rotate(-1deg);
+  }
+  32%,
+  70% {
+    transform: rotate(0);
+  }
+  80% {
+    transform: rotate(-2deg);
+  }
+  94% {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes opening-punt {
+  6% {
+    transform: rotate(82deg);
+  }
+  20% {
+    transform: rotate(-19deg);
+  }
+  31% {
+    transform: rotate(8deg);
+  }
+  43%,
+  66% {
+    transform: rotate(0);
+  }
+  78% {
+    transform: rotate(-23deg);
+  }
+  94% {
+    transform: rotate(78deg);
+  }
+}
+
+@keyframes opening-tuck {
+  10% {
+    transform: rotate(76deg);
+  }
+  27% {
+    transform: rotate(-11deg);
+  }
+  41%,
+  71% {
+    transform: rotate(8deg);
+  }
+  82% {
+    transform: rotate(-14deg);
+  }
+  97% {
+    transform: rotate(57deg);
+  }
+}
+
+@keyframes opening-nod {
+  10% {
+    transform: rotate(-32deg);
+  }
+  25% {
+    transform: rotate(9deg);
+  }
+  47% {
+    transform: rotate(-14deg);
+  }
+  74% {
+    transform: rotate(4deg);
+  }
+  94% {
+    transform: rotate(-11deg);
+  }
+}
+
+@keyframes opening-swish {
+  9% {
+    transform: rotate(82deg);
+  }
+  31% {
+    transform: rotate(-14deg);
+  }
+  47% {
+    transform: rotate(21deg);
+  }
+  71% {
+    transform: rotate(0);
+  }
+  94% {
+    transform: rotate(66deg);
+  }
+}
+
+/* Constant acceleration in the vertical plane. The lamb keeps turning
+   through the apex and comes back nose first for the next kick. */
+@keyframes opening-lob {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.333, 0.667, 0.667, 1);
+  }
+  46% {
+    transform: translateY(-107px);
+    animation-timing-function: cubic-bezier(0.333, 0, 0.667, 0.333);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes opening-tumble {
+  0% {
+    transform: translateX(0) rotate(0);
+  }
+  24% {
+    transform: translateX(-18px) rotate(-93deg);
+  }
+  46% {
+    transform: translateX(-24px) rotate(-178deg);
+  }
+  75% {
+    transform: translateX(-16px) rotate(-289deg);
+  }
+  94% {
+    transform: translateX(-1px) rotate(-360deg);
+  }
+  100% {
+    transform: translateX(0) rotate(-360deg);
+  }
+}
+
+@keyframes opening-shadow {
+  46% {
+    transform: translateX(-24px) scaleX(0.6);
+  }
+}

@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { writeFileSync } from 'node:fs';
 import { mkdtemp, rm, mkdir, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { attachProfile, desktopWindow } from '../main/window.mjs';
 import { sourceOrigin } from '../main/origin.mjs';
 import { profileWindow } from './profile-window.mjs';
@@ -160,6 +163,16 @@ function sessionStub() {
     handlers.ask = handler;
   };
   class MockWindow extends EventEmitter {
+    reveals = 0;
+    isDestroyed() {
+      return false;
+    }
+    isMinimized() {
+      return false;
+    }
+    show() {
+      this.reveals++;
+    }
     constructor(options) {
       super();
       this.options = options;
@@ -172,24 +185,88 @@ function sessionStub() {
   return { ses, handlers, MockWindow };
 }
 
-void test('One offline session resolves the local origin and denies external requests, windows, permissions and navigation', async (t) => {
+const moduleText = 'void 0;';
+async function playerPackage(t, ...scripts) {
   const root = await mkdtemp(join(tmpdir(), 'fury-app-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await mkdir(join(root, 'player'));
+  await mkdir(join(root, 'player/assets'), { recursive: true });
+  const tag = (url) =>
+    `<script type="module" crossorigin src="${url}"></script>`;
+  const html = scripts.map(tag).join('');
+  writeFileSync(join(root, 'player/index.html'), html);
+  const files = ['/index.html', ...scripts].map((path, i) => ({
+    path,
+    url: path,
+    type: i ? 'text/javascript' : 'text/html',
+    bytes: (i ? moduleText : html).length,
+    digest: hash('sha256', i ? moduleText : html),
+  }));
+  return { root, html, bundle: { target: 'desktop', files } };
+}
+
+void test('a broken entry offers one reload after paint and leaves lazy imports to React', async (t) => {
+  const entry = '/assets/index-12345678.js';
+  const shell = '/assets/shell-abcd1234.js';
+  const { root, html, bundle } = await playerPackage(t, entry, shell);
   const { ses, handlers, MockWindow } = sessionStub();
-  const entry = {
-    path: '/index.html',
-    url: '/index.html',
-    digest: 'f'.repeat(64),
-    type: 'text/html',
-    bytes: 23,
-  };
-  const bundle = { target: 'desktop', files: [entry] };
+  const events = [];
+  const game = desktopWindow(MockWindow, ses, root, bundle, {
+    async showMessageBox(_owner, { buttons }) {
+      return { response: events.push(buttons) === 1 ? 0 : 1 };
+    },
+  });
+  game.webContents.reload = () => events.push('reload');
+  game.close = () => events.push('close');
+  const get = (path) => handlers.fury(new Request(sourceOrigin + path));
+  const finish = () => game.webContents.emit('did-finish-load');
+  assert.equal(await (await get('/')).text(), html);
+  assert.equal((await get(entry)).status, 500);
+  assert.equal((await get(shell)).status, 500);
+  finish();
+  await setImmediate();
+  assert.deepEqual(events, []);
+  game.emit('ready-to-show');
+  await setImmediate();
+  const buttons = ['Reload game', 'Quit'];
+  assert.deepEqual(events, [buttons, 'reload']);
+  await get('/index.html');
+  writeFileSync(join(root, 'player', entry), moduleText);
+  assert.equal((await get(entry)).status, 200);
+  assert.equal((await get('/assets/player-87654321.js')).status, 404);
+  finish();
+  assert.equal((await get(shell)).status, 500);
+  finish();
+  await setImmediate();
+  assert.deepEqual(events, [buttons, 'reload']);
+  await get('/');
+  writeFileSync(join(root, 'player', shell), 'void 1;');
+  assert.equal((await get(shell)).status, 500);
+  finish();
+  await setImmediate();
+  assert.deepEqual(events, [buttons, 'reload', buttons, 'close']);
+});
+
+void test('One offline session resolves the local origin and denies external requests, windows, permissions and navigation', async (t) => {
+  const { root, bundle } = await playerPackage(t);
+  const { ses, handlers, MockWindow } = sessionStub();
   assert.throws(
     () => desktopWindow(MockWindow, ses, root, { ...bundle, target: 'web' }),
     /player/,
   );
   const win = desktopWindow(MockWindow, ses, root, bundle);
+  assert.equal(win.options.show, false);
+  assert.equal(win.reveals, 0);
+  win.emit('ready-to-show');
+  assert.equal(win.reveals, 1);
+  win.emit('ready-to-show');
+  assert.equal(win.reveals, 1);
+  for (const reason of ['isDestroyed', 'isMinimized']) {
+    const stub = sessionStub();
+    const held = desktopWindow(stub.MockWindow, stub.ses, root, bundle);
+    held[reason] = () => true;
+    held.emit('ready-to-show');
+    assert.equal(held.reveals, 0, reason);
+  }
   const web = win.options.webPreferences;
   assert.equal(web.session, ses);
   assert.equal(web.sandbox, true);

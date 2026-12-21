@@ -1,8 +1,13 @@
 import { prefersReducedData, webPlatform } from '@kiln/platform';
 import { createRoot } from 'react-dom/client';
-import { exitLifecycle, type DesktopProfile } from './bootstrap.ts';
+import {
+  exitLifecycle,
+  keepOpening,
+  type DesktopProfile,
+} from './bootstrap.ts';
 import '../../../player.css';
 import '../../../installed.css';
+import './opening.css';
 
 declare global {
   interface Window {
@@ -11,6 +16,8 @@ declare global {
 }
 const element = document.getElementById('root');
 if (!element) throw new Error('The game root is missing.');
+const opening = document.getElementById('desktop-opening');
+if (opening) keepOpening(element, opening);
 const root = createRoot(element);
 const bridge = window.furyProfile;
 
@@ -47,7 +54,7 @@ void start().catch(() => {
           if (event.repeat && (event.key === 'Enter' || event.key === ' '))
             event.preventDefault();
         }}
-        onClick={() => globalThis.location.reload()}
+        onClick={() => bridge.retry()}
       >
         Reload game
       </button>

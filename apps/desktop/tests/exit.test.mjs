@@ -101,6 +101,7 @@ void test('Preload exposes only named profile actions, strips unexpected fields 
     'beforeExit',
     'commit',
     'load',
+    'retry',
   ]);
   await service.load();
   await service.commit({
@@ -125,6 +126,20 @@ void test('Preload exposes only named profile actions, strips unexpected fields 
     ['profile:ready'],
     ['profile:finished', 12, false],
   ]);
+});
+
+void test('A failed startup can request one fresh document without selecting a destination or reloading a running game', () => {
+  const { service, sent } = preload();
+  service.retry('profile:load', 'https://example.org/');
+  service.retry();
+  assert.deepEqual(sent, [['profile:retry']]);
+  const active = preload();
+  active.service.beforeExit(
+    async () => true,
+    () => {},
+  );
+  active.service.retry();
+  assert.deepEqual(active.sent, [['profile:ready']]);
 });
 
 void test('The sandbox preload compiles to plain script with a single Electron require and no additional modules', () => {

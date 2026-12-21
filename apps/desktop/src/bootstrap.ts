@@ -8,11 +8,25 @@ import type {
 /** Preload owns profile selection, file paths and shutdown. */
 export type DesktopProfile = ProfileWriter & {
   load(): Promise<ProfileRecord[]>;
+  retry(): void;
   beforeExit(
     finish: () => Promise<boolean>,
     visibility: (next: Visibility) => void,
   ): void;
 };
+
+/**
+ * The first React commit can be an empty main while the host opens.
+ * Remove the cartoon in the same paint as the title or a recovery screen.
+ */
+export function keepOpening(root: HTMLElement, opening: HTMLElement) {
+  const watch = new MutationObserver(() => {
+    if (!root.querySelector(':scope > main > *')) return;
+    watch.disconnect();
+    opening.remove();
+  });
+  watch.observe(root, { childList: true, subtree: true });
+}
 
 /** Close uses the host's clean page exit, even after a minimize already flushed the run. */
 export function exitLifecycle(

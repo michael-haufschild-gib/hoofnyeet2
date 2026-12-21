@@ -132,6 +132,20 @@ function bindFiles(ipcMain, files, authorized) {
   });
 }
 
+function bindOpening(ipcMain, profile, authorized, notify) {
+  // Renderer navigation is locked. Only main may restart a failed opening,
+  // before there can be a live checkpoint to discard.
+  ipcMain.on('profile:retry', (event) => {
+    if (authorized(event) && !profile.ready && profile.closing === 'open')
+      event.sender.reload();
+  });
+  ipcMain.on('profile:ready', (event) => {
+    if (!authorized(event)) return;
+    profile.ready = true;
+    notify();
+  });
+}
+
 /** Only the game's main frame can use its profile. Closing drains the active revision once. */
 export function attachProfile(window, ipcMain, files, dialog) {
   const profile = {
@@ -146,11 +160,7 @@ export function attachProfile(window, ipcMain, files, dialog) {
   const authorized = (event) =>
     !window.isDestroyed() && trustedFrame(event, window.webContents);
   bindFiles(ipcMain, files, authorized);
-  ipcMain.on('profile:ready', (event) => {
-    if (!authorized(event)) return;
-    profile.ready = true;
-    notify();
-  });
+  bindOpening(ipcMain, profile, authorized, notify);
   const done = (ticket, result) =>
     settleQuit(window, profile, dialog, notify, ticket, result);
   window.on('close', (event) => finish(window, profile, event, done));
@@ -164,13 +174,66 @@ export function attachProfile(window, ipcMain, files, dialog) {
   });
 }
 
-/** Bind the local protocol and its permissions to the exact session used for play. */
-export function desktopWindow(BrowserWindow, session, root, bundle) {
-  if (bundle.target !== 'desktop') throw new Error('Incorrect player package.');
-  session.protocol.handle(
-    'fury',
-    playerReply(join(root, 'player'), bundle.files),
+async function recoverEntry(game, dialog) {
+  if (game.isDestroyed()) return;
+  const message = 'A game file is missing or damaged.';
+  try {
+    const { response } = await dialog.showMessageBox(game, {
+      type: 'error',
+      message,
+      detail:
+        'Try reloading. If the problem continues, repair the installation.',
+      buttons: ['Reload game', 'Quit'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (game.isDestroyed()) return;
+    if (response === 0) game.webContents.reload();
+    else game.close();
+  } catch {
+    if (game.isDestroyed()) return;
+    dialog.showErrorBox('Hoof & Yeet', message);
+    game.close();
+  }
+}
+
+async function openingScripts(response) {
+  const html = await response.clone().text();
+  const tags = /<script\b[^>]*\ssrc="(\/assets\/[\w.-]+\.js)"/g;
+  return new Set(
+    Array.from(html.matchAll(tags), ([, path]) => sourceOrigin + path),
   );
+}
+
+// A missing static module leaves a loaded document without React. Only the
+// verified document's own scripts qualify. Later imports have a recovery UI.
+function openingReply(game, reply, dialog) {
+  const painted = new Promise((resolve) => game.once('ready-to-show', resolve));
+  let scripts;
+  let broken = false;
+  game.webContents.on('did-finish-load', async () => {
+    scripts = undefined;
+    if (!broken) return;
+    broken = false;
+    await painted;
+    await recoverEntry(game, dialog);
+  });
+  return async (request) => {
+    const { url, method } = request;
+    const response = await reply(request);
+    if (method !== 'GET') return response;
+    if (url === sourceOrigin + '/' || url === sourceOrigin + '/index.html') {
+      broken = false;
+      scripts = await openingScripts(response);
+    } else if (scripts?.delete(url) && !response.ok) broken = true;
+    return response;
+  };
+}
+
+/** Bind the local protocol and its permissions to the exact session used for play. */
+export function desktopWindow(BrowserWindow, session, root, bundle, dialog) {
+  if (bundle.target !== 'desktop') throw new Error('Incorrect player package.');
+  const reply = playerReply(join(root, 'player'), bundle.files);
   session.setPermissionRequestHandler((_contents, _permission, callback) =>
     callback(false),
   );
@@ -190,7 +253,8 @@ export function desktopWindow(BrowserWindow, session, root, bundle) {
     minWidth: 390,
     minHeight: 360,
     title: 'Hoof & Yeet',
-    backgroundColor: '#14b6ef',
+    show: false,
+    backgroundColor: '#391329',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(root, 'preload.cjs'),
@@ -204,6 +268,12 @@ export function desktopWindow(BrowserWindow, session, root, bundle) {
       spellcheck: false,
     },
   });
+  // Let Chromium paint the local cartoon before uncovering the window.
+  // Profile reads and the player's dynamic import may still be pending.
+  game.once('ready-to-show', () => {
+    if (!game.isDestroyed() && !game.isMinimized()) game.show();
+  });
+  session.protocol.handle('fury', openingReply(game, reply, dialog));
   game.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   for (const event of [
     'will-navigate',

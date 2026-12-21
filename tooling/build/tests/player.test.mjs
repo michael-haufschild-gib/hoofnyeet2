@@ -61,13 +61,48 @@ void test('the desktop player replaces one HTML entry in memory before Vite hand
     });
     const { order, handler } = config.plugins[0].transformIndexHtml;
     assert.equal(order, 'pre');
-    assert.equal(
-      handler(html),
-      html.replace('/apps/web/src/main.tsx', '/apps/desktop/src/main.tsx'),
+    const desktop = handler(html);
+    assert.match(
+      desktop,
+      /<div id="root"><\/div>\s*<div id="desktop-opening" role="status"/,
     );
+    assert.doesNotMatch(
+      desktop,
+      /boot-start|Saddling up|Reload game|<progress/,
+    );
+    const boot = /<div id="root">[\s\S]*?(?=\s*<script type="module")/;
+    assert.equal(
+      desktop.replace(boot, ''),
+      html
+        .replace('/apps/web/src/main.tsx', '/apps/desktop/src/main.tsx')
+        .replace(boot, ''),
+    );
+    assert.throws(() => handler(html.replace('boot-start', 'gone')), /opening/);
     assert.throws(() => handler(''), /entry/);
     assert.throws(() => handler(html + html), /entry/);
   }
+});
+
+void test('the opening volley reuses the local game sprites and never adds another script or a control', () => {
+  const config = playerBuild(['--target=desktop']);
+  const html = config.plugins[0].transformIndexHtml.handler(read('index.html'));
+  const cast = [
+    ...html.matchAll(/<image [^>]*href="\/art\/sprites\/(\w+)\.webp"/g),
+  ].map((part) => part[1]);
+  assert.deepEqual(cast, [
+    'sheep',
+    'tail',
+    'bentLeg',
+    'straightLeg',
+    'torso',
+    'straightLeg',
+    'straightLeg',
+    'head',
+  ]);
+  assert.equal(html.match(/<script\b/g)?.length, 1);
+  assert.match(html, /src="\/arcade\/wordmark-1088\.webp"/);
+  assert.doesNotMatch(html, /\bsrcset=/i);
+  assert.doesNotMatch(html, /<a\s|<button\b|tabindex|autofocus|https?:\/\//);
 });
 
 void test('the browser opens the workspace entry at the original site root and its display font still resolves inline', () => {
@@ -124,6 +159,12 @@ void test('a mobile build uses a single packaged entry without browser promotion
     const html = read('index.html');
     const installed = handler(html);
     assert.match(installed, /src="\/apps\/mobile\/src\/main\.tsx"/);
+    assert.equal(
+      installed,
+      html
+        .replace('/apps/web/src/main.tsx', '/apps/mobile/src/main.tsx')
+        .replace(' Play free.', ''),
+    );
     assert.doesNotMatch(installed, /Play free|apps\/(web|desktop)|furyProfile/);
     assert.throws(() => handler(html + html), /entry/);
   }

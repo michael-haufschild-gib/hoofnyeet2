@@ -1,6 +1,6 @@
 import { settleRampart, strikeRampart } from '../chart/rampart';
 import { stepGadgets } from '../gear/gadgets';
-import { judgeOpening } from '../gear/rank';
+import { LESSON_STOPS } from '../tuning';
 import type { FuryState } from '../types/types';
 import { takeButton, pressedLeg, finishPress, soloDung } from './buttons';
 import { bossFightOver } from './blast';
@@ -11,7 +11,7 @@ import {
   stepDetonation,
 } from './detonation';
 import { dungStance } from './carry';
-import { releaseWaitingTaps, resolveTap } from './kick';
+import { kickable, releaseWaitingTaps, resolveTap } from './kick';
 import { stepMissiles } from './missiles';
 import { stepScripts } from './scripts';
 import { rampage } from './slay';
@@ -24,6 +24,22 @@ import {
 import { stepSuper } from './supers';
 import { stepWind } from './venue';
 import { splitWheel } from './wheel';
+
+function firstChance(s: FuryState) {
+  if (s.wave > 0 || s.tally.kills > s.checkpoint.tally.kills) return true;
+  // Insurance makes a miss profitable as soon as anyone is on stage.
+  for (const e of s.enemies)
+    if (s.mods.whiffPay > 0 || (e.kind !== 'vip' && kickable(s, e, e.side)))
+      return true;
+  return false;
+}
+
+/** Judge either leg from the first opportunity, before a queued swing can remove it. */
+function judgeOpening(s: FuryState) {
+  if (s.stop >= LESSON_STOPS || typeof s.judgedFrom === 'number') return;
+  if (firstChance(s)) s.judgedFrom = s.tally.whiffs;
+  else s.judgedFrom ??= 'practice';
+}
 
 function drainInbox(s: FuryState) {
   const primed = primeDetonation(s);

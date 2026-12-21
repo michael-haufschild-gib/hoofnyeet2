@@ -1,5 +1,3 @@
-import { kickable } from '../combat/kick';
-import { LESSON_STOPS } from '../tuning';
 import { circuitLength } from '../content/worlds';
 import { payCoins, perkFired } from '../combat/slay';
 import type { FuryState, Rank } from '../types/types';
@@ -34,22 +32,6 @@ export function hatName(index: number) {
 /** Hats on the pony's head for a number of style points. */
 export function hatsWorn(style: number) {
   return Math.min(MAX_HATS, Math.floor(style / HAT_PRICE));
-}
-
-function firstChance(s: FuryState) {
-  if (s.wave > 0 || s.tally.kills > s.checkpoint.tally.kills) return true;
-  // Insurance makes a miss profitable as soon as anyone is on stage.
-  for (const e of s.enemies)
-    if (s.mods.whiffPay > 0 || (e.kind !== 'vip' && kickable(s, e, e.side)))
-      return true;
-  return false;
-}
-
-/** Judge either leg from the first opportunity, before a queued swing can remove it. */
-export function judgeOpening(s: FuryState) {
-  if (s.stop >= LESSON_STOPS || typeof s.judgedFrom === 'number') return;
-  if (firstChance(s)) s.judgedFrom = s.tally.whiffs;
-  else s.judgedFrom ??= 'practice';
 }
 
 /**

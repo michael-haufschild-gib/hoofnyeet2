@@ -92,12 +92,13 @@ export class PorcelainJet {
     endX: number,
     endY: number,
     arc: number,
+    contact: boolean,
   ) {
     const lead = ease.outQuad((t + this.length) / this.length);
     const fall = ease.smoothstep((t - 0.11) / 0.096);
     const span = lead * (1 - fall);
     this.flow.visible = span > 0;
-    this.splash(t, endX, endY);
+    this.splash(contact ? t : -1, endX, endY);
     if (!this.flow.visible) return;
     const across = endX - x;
     const rise = endY - y;
@@ -107,9 +108,9 @@ export class PorcelainJet {
     for (let i = 0; i <= SEGMENTS; i++) {
       const u = (span * i) / SEGMENTS;
       const hop = u * (1 - u);
-      const px = x + across * u * u + bend * hop;
+      const px = x + across * u * (2 - u) - bend * hop;
       const py = y + rise * u - 4 * arc * hop;
-      const dx = 2 * across * u + bend * (1 - 2 * u);
+      const dx = 2 * across * (1 - u) - bend * (1 - 2 * u);
       const dy = rise - 4 * arc * (1 - 2 * u);
       const radius =
         pressure *

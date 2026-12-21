@@ -4,7 +4,7 @@ import type { FuryArt } from '../../art';
 import { ventImpulse } from '../../scenery/vents/marks';
 import { EndAct, type FinaleFrame, FinaleScatter } from '../end/stage';
 import { PorcelainJet } from './jet';
-import { pipeCel, plumbingBeat } from './plumbing';
+import { pipeBurst, pipeCel, plumbingBeat } from './plumbing';
 
 // Keep the second and third bursts on distinct seats while their tails overlap.
 const FAN = [-1, 1, 0, 1, -1, 0] as const;
@@ -45,14 +45,21 @@ export class BidetOfReckoning extends EndAct {
     const thump = ventImpulse(t, -0.233, -0.109, 0.184);
     const jump = 4 * swing * (1 - swing);
     const lift = ease.outQuad((f.age - f.last - 0.13) / 0.517);
+    const side = 1 - 2 * swing;
+    const angle = side * (-0.196 + 0.27 * thump) - 5.84 * lift;
+    const sy = 0.741 - 0.119 * thump;
+    const sx = 0.741 + 0.069 * thump;
+    const base = 202 * sy * Math.cos(angle) + 17 * sx * Math.sin(angle);
+    const lane = Math.min(0.329 * f.w, 218);
     this.bowl.position.set(
-      f.w * (0.222 - 0.442 * swing) +
-        110 * (1 - enter) +
-        23 * (1 - 2 * swing) * thump,
-      f.h * (0.448 + 0.048 * thump - 0.092 * jump) -
-        22 * Math.sin(Math.PI * lift),
+      side * (lane + 19 * thump) + 217 * (1 - enter) - lift * 263,
+      f.floor -
+        base -
+        Math.min(f.floor - 275, 197) * jump -
+        223 * Math.sin(Math.PI * lift),
     );
-    this.bowl.rotation = -0.414 + 0.438 * swing + 0.156 * thump - 5.84 * lift;
+    this.bowl.scale.set(sx, sy);
+    this.bowl.rotation = angle;
     this.bowl.alpha = enter;
     this.gauge.visible = jump > 0;
     this.gauge.position.set(this.bowl.x + 49 * jump, this.bowl.y - 99 * jump);
@@ -65,12 +72,13 @@ export class BidetOfReckoning extends EndAct {
     const beat = plumbingBeat(f);
     const t = f.age - beat;
     this.recoil(f, t);
-    const x =
-      f.w * (beat === f.first ? -0.153 : beat === f.second ? 0.116 : 0.245);
-    const y = f.h * (beat === f.last ? 0.758 : 0.723);
-    const arch = f.h * (beat === f.last ? 0.413 : 0.346);
-    this.jet.run(t, this.bowl.x, this.bowl.y, x, y, arch);
-    this.bits.fly(t, x, y, 139);
+    const strike = beat === f.first ? 0 : beat === f.second ? 1 : 2;
+    const target = f.aim(strike);
+    const x = target?.x ?? (strike === 0 ? -163 : 178);
+    const y = target?.y ?? f.floor - 27;
+    const arch = Math.min(f.floor * 0.49, Math.min(y, this.bowl.y) * 0.78);
+    this.jet.run(t, this.bowl.x, this.bowl.y, x, y, arch, !!target);
+    pipeBurst(f, this.bits, strike, t, 139);
     for (const bones of this.clean) bones.visible = false;
   }
 
@@ -90,17 +98,14 @@ export class BidetOfReckoning extends EndAct {
     const shift = ease.smoothstep((u - 0.083) / 0.22);
     const side = at === f.first ? -1 : 1;
     const fan = FAN[index] ?? 0;
-    const spread =
-      at === f.first
-        ? -0.167 + 0.139 * fan
-        : at === f.second
-          ? 0.035
-          : 0.038 + 0.286 * fan;
-    const up = Math.min(y * 0.73, f.h * (0.395 + 0.044 * fan));
+    const spread = side * (at === f.first ? 102 : 43) + 154 * fan;
+    const up = Math.min(y * 0.74, f.floor * (0.539 + 0.045 * fan));
     const arc = 4 * u * (1 - u);
     guest.position.set(
-      x + (spread * f.w - x) * ease.outCubic(u / 0.62),
-      y - up * arc - 42 * u,
+      x +
+        (spread - x) * ease.smoothstep((u - 0.041) / 0.37) +
+        fan * 86 * ease.inQuad((u - 0.46) / 0.54),
+      y - up * arc - 124 * u,
     );
     guest.rotation =
       side *
@@ -110,7 +115,7 @@ export class BidetOfReckoning extends EndAct {
     skeleton.visible = true;
     skeleton.position.copyFrom(guest.position);
     skeleton.rotation = guest.rotation;
-    const size = ((116 + 8 * fan) * (1 - ease.inCubic(u))) / 288;
+    const size = ((132 + 9 * fan) * (1 - ease.inCubic(u))) / 288;
     skeleton.scale.set(side * size, size);
     skeleton.alpha = shift * (1 - ease.smoothstep((u - 0.777) / 0.223));
   }

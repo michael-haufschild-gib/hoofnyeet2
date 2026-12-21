@@ -9,7 +9,7 @@ import {
   FinaleScatter,
   splitPainting,
 } from '../end/stage';
-import { pipeCel } from './plumbing';
+import { pipeBurst, pipeCel } from './plumbing';
 
 const SMILE = [
   [0, 176],
@@ -72,17 +72,18 @@ class Cistern {
     const enter = ease.outCubic(f.age / 0.259);
     const recoil = ease.outQuad((f.age - f.last + 0.253) / 0.471);
     const dir = 1 - 2 * turn;
+    const lane = Math.min(211, 0.321 * f.w);
     const x =
-      f.w * (-0.205 + 0.392 * roll + 0.183 * recoil) -
+      lane * (2 * roll - 1) +
+      124 * recoil -
       dir * 19 * kick -
       174 * (1 - enter);
-    const y =
-      f.h * (0.604 - 0.086 * 4 * roll * (1 - roll)) + 7 * kick + 43 * recoil;
+    const y = f.floor - 76 - (f.floor - 218) * 4 * roll * (1 - roll) + 6 * kick;
     this.tank.position.set(x, y);
-    this.tank.scale.set(0.873);
+    this.tank.scale.set(0.873 + 0.064 * kick, 0.873 - 0.074 * kick);
     this.tank.rotation = 0.083 * dir * kick + 0.094 * recoil;
     this.tank.alpha = this.barrel.alpha = enter * (1 - recoil);
-    const angle = dir * (-0.012 - 0.383 * aim - 0.17 * kick);
+    const angle = dir * (-0.348 - 0.278 * aim - 0.17 * kick);
     this.barrel.position.set(x - dir * (12 + 19 * kick), y - 68);
     this.barrel.rotation = angle;
     this.barrel.scale.set(dir * 0.698, 0.698);
@@ -142,30 +143,50 @@ class GiantRound {
     const laugh =
       ventImpulse(t, -0.092, 0.023, 0.192) +
       ventImpulse(t, 0.137, 0.229, 0.391);
-    const size = 0.212 + 0.794 * ease.smoothstep(u) - 0.241 * leave;
+    const size =
+      0.212 +
+      Math.min(0.794, (f.floor - 197) / 307) * ease.smoothstep(u) -
+      0.241 * leave;
+    const top = Math.min(f.floor - 274, 0.375 * f.floor);
     this.ball.visible = f.age >= f.last - 0.431;
     this.ball.position.set(
       cannon.muzzleX * (1 - u) - 0.217 * f.w * leave,
       cannon.muzzleY * (1 - u) +
-        0.498 * f.h * u -
-        0.114 * f.h * jump +
+        top * u -
+        0.074 * f.floor * jump +
         12 * hit -
         66 * Math.sin(Math.PI * leave),
     );
     this.ball.scale.set(size * (1 + 0.14 * hit), size * (1 - 0.167 * hit));
     this.ball.rotation = -1.74 * (1 - u) * (1 - u) - 0.164 * hit - 5.43 * leave;
     this.smile(laugh);
-    const spout = 86 * this.ball.scale.x;
-    const y = this.ball.y + this.ball.scale.y * (39 + 14 * laugh);
-    this.a.run(
-      t,
-      this.ball.x - spout,
-      y,
-      -0.381 * f.w,
-      0.751 * f.h,
-      0.25 * f.h,
+    this.ball.updateLocalTransform();
+    const firstLeft = (f.aim(2)?.x ?? -1) <= 0;
+    this.blow(f, this.a, -1, firstLeft ? 0 : 1, laugh);
+    this.blow(f, this.b, 1, firstLeft ? 1 : 0, laugh);
+  }
+
+  /** Each stream begins in its own moving cheek, whichever lane was booked first. @hot */
+  private blow(
+    f: FinaleFrame,
+    jet: PorcelainJet,
+    side: number,
+    rank: number,
+    laugh: number,
+  ) {
+    const mark = f.aim(2, rank);
+    const m = this.ball.localTransform;
+    const x = 86 * side,
+      y = 39 + 14 * laugh;
+    jet.run(
+      f.age - f.last,
+      m.tx + x * m.a + y * m.c,
+      m.ty + x * m.b + y * m.d,
+      mark?.x ?? side * 182,
+      mark?.y ?? f.floor - 26,
+      Math.min(f.floor * 0.237, 113),
+      !!mark,
     );
-    this.b.run(t, this.ball.x + spout, y, 0.381 * f.w, 0.751 * f.h, 0.25 * f.h);
   }
 }
 
@@ -181,8 +202,8 @@ export class SepticTank extends EndAct {
   constructor(art: FuryArt) {
     super();
     this.cannon = new Cistern(art, this.rear);
-    this.first = pipeCel(art, this.front, 11, 129, 'first roll');
-    this.second = pipeCel(art, this.front, 11, 139, 'second roll');
+    this.first = pipeCel(art, this.rear, 11, 129, 'first roll');
+    this.second = pipeCel(art, this.rear, 11, 139, 'second roll');
     this.round = new GiantRound(art, this.rear);
     this.spray = new FinaleScatter(art, this.front, [
       'spark',
@@ -208,12 +229,19 @@ export class SepticTank extends EndAct {
   private range(f: FinaleFrame, roll: Sprite, at: number, side: number) {
     const t = f.age - at;
     const u = ease.linear(1 + t / 0.219);
+    const across = ease.outQuad(u);
     const lift = ease.outQuad(t / 0.345);
+    const target = f.aim(at === f.first ? 0 : 1);
+    const x = target?.x ?? side * 178,
+      y = target?.y ?? f.floor - 42;
     roll.visible = f.age >= at - 0.219 && t < 0.345;
     roll.position.set(
-      this.cannon.muzzleX * (1 - u) + side * f.w * (0.226 * u + 0.244 * lift),
+      this.cannon.muzzleX * (1 - across) +
+        x * across +
+        side * (114 * lift + 84 * u * (1 - u)),
       this.cannon.muzzleY * (1 - u) +
-        f.h * (0.688 * u - 0.378 * lift - 0.281 * 4 * u * (1 - u)),
+        y * u -
+        f.floor * (0.489 * lift + 0.288 * 4 * u * (1 - u)),
     );
     roll.rotation = side * (0.775 * u + 4.61 * lift);
     const scale = (0.209 + 0.246 * u) * (1 - ease.inQuad(lift));
@@ -233,16 +261,11 @@ export class SepticTank extends EndAct {
     this.range(f, this.second, f.second, -1);
     this.round.fire(f, this.cannon);
     const hit = f.age < f.second - 0.09 ? f.first : f.second;
-    this.spray.fly(
-      f.age - hit,
-      f.w * (hit === f.first ? 0.226 : -0.226),
-      0.688 * f.h,
-      139,
-    );
-    this.crash.fly(f.age - f.last, -0.312 * f.w, 0.683 * f.h, 142, 1.12);
+    pipeBurst(f, this.spray, hit === f.first ? 0 : 1, f.age - hit, 139);
+    pipeBurst(f, this.crash, 2, f.age - f.last, 142, 1.12);
   }
 
-  /** The ranging shots carry the guests inward, then the twin jets clear both corners. @hot */
+  /** Unrolling paper carries its catch up the wing. Twin jets throw the last pair clear. @hot */
   override carry(
     guest: Sprite,
     f: FinaleFrame,
@@ -253,13 +276,23 @@ export class SepticTank extends EndAct {
     place: number,
   ) {
     const dir = x < 0 ? -1 : 1;
-    const final = at === f.last;
-    const spin = dir * (final ? 1 : -1);
+    if (at !== f.last) {
+      const roll = at === f.first ? this.first : this.second;
+      const pull = ease.outQuad(u / 0.307);
+      const twist = place % 2 === 0 ? -1 : 1;
+      guest.position.set(
+        x + (roll.x - x + dir * (20 + twist * 26)) * pull,
+        y + (roll.y - y + twist * 35) * pull,
+      );
+      guest.rotation = roll.rotation * pull;
+      guest.scale.y *= 1 - 0.28 * Math.sin(Math.PI * pull);
+      return;
+    }
     const arc = 4 * u * (1 - u);
     guest.position.set(
-      x + spin * f.w * (final ? 0.211 : 0.441) * u,
+      x + dir * 0.285 * f.w * u,
       y - Math.min(y * 0.713, f.h * (0.369 + 0.057 * (place % 3))) * arc,
     );
-    guest.rotation = spin * 8.651 * u;
+    guest.rotation = dir * 7.68 * u;
   }
 }

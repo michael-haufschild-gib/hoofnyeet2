@@ -2,18 +2,37 @@ import { Container, Graphics, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { FuryArt } from '../../art';
 import { pictureOf, stuntProp } from '../../gear/acts';
-import { ventImpulse } from '../../scenery/vents/marks';
 import { EndAct, type FinaleFrame, FinaleScatter } from '../end/stage';
-import { dinnerCel } from './service';
+import {
+  DinnerAim,
+  dinnerCel,
+  DinnerReach,
+  dinnerThrust,
+  kitchenBeat,
+  kitchenIndex,
+  servingRank,
+} from './service';
 
 const GEAR = 0.391;
 const PALM_X = -82 * GEAR;
 const PALM_Y = -92 * GEAR;
 const COOK = 0.684;
+const WING_ANGLE = Math.atan2(108, 114);
+const WING_REACH = Math.hypot(114, 108);
+const HANDOFF = 0.151;
 
 function iron() {
   const rail = new Graphics({ label: 'turning spit' });
   rail.context.batchMode = 'batch';
+  for (const x of [-166, 166]) {
+    rail.moveTo(x, 0).lineTo(x, 142).stroke({ color: 0x461e26, width: 14 });
+    rail
+      .moveTo(x - 1, 0)
+      .lineTo(x - 1, 140)
+      .stroke({ color: 0xad8b83, width: 6 });
+    rail.roundRect(x - 26, 135, 52, 13, 5).fill(0x461e26);
+    rail.roundRect(x - 21, 138, 38, 4, 2).fill(0xad8b83);
+  }
   rail
     .moveTo(-220, 0)
     .lineTo(220, 0)
@@ -27,6 +46,21 @@ function iron() {
     .lineTo(218, -3)
     .stroke({ color: 0xffebc6, width: 2, cap: 'round' });
   return rail;
+}
+
+function skewer(layer: Container, label: string) {
+  const spike = layer.addChild(new Graphics({ label }));
+  spike.context.batchMode = 'batch';
+  spike
+    .poly([0, -6, 98, -6, 91, -15, 140, 0, 91, 15, 98, 6, 0, 6])
+    .fill(0xb2abb5)
+    .stroke({ color: 0x461e26, width: 4, join: 'round' });
+  spike
+    .moveTo(0, -2)
+    .lineTo(108, -2)
+    .lineTo(121, 0)
+    .stroke({ color: 0xffebc6, width: 4, cap: 'round' });
+  return new DinnerReach(spike, 140);
 }
 
 class VindictiveRoast {
@@ -56,14 +90,21 @@ class VindictiveRoast {
     );
     grin.position.set(-1, 15);
     this.wing = stuntProp(art, 'rotisserie', layer, 10, 98, 'crank wing');
-    this.wing.anchor.set(0.085, 0.858);
+    this.wing.anchor.set(12 / 144, 124 / 144);
   }
 
   /** The chicken grows a face and uses a single wing to take the handle off the chef. @hot */
-  wake(f: FinaleFrame, angle: number, change: number, x: number, y: number) {
+  wake(
+    f: FinaleFrame,
+    axleY: number,
+    angle: number,
+    change: number,
+    x: number,
+    y: number,
+  ) {
     const breathe = ease.outBack((f.age - f.second) / 0.247);
     const spin = Math.sin(angle - 2.307) * (1 - change);
-    this.view.position.set(-0.219 * f.w, 0.513 * f.h + 14 * spin);
+    this.view.position.set(-0.219 * Math.min(f.w, 840), axleY + 14 * spin);
     this.view.rotation = 0.173 * spin + 0.094 * change * Math.sin(13 * f.age);
     this.view.scale.y = 1 - 0.375 * spin * spin;
     this.expression.visible = breathe > 0;
@@ -75,8 +116,8 @@ class VindictiveRoast {
     const dx = x - shoulderX;
     const dy = y - shoulderY;
     this.wing.position.set(shoulderX, shoulderY);
-    this.wing.rotation = Math.atan2(dy, dx) + 0.751;
-    this.wing.scale.set((Math.hypot(dx, dy) * change) / 157);
+    this.wing.rotation = Math.atan2(dy, dx) + WING_ANGLE;
+    this.wing.scale.set((Math.hypot(dx, dy) * change) / WING_REACH);
   }
 }
 
@@ -87,14 +128,19 @@ export class RotisserieClub extends EndAct {
   private readonly fire;
   private readonly bird;
   private readonly wheel;
+  private readonly main;
+  private readonly second;
+  private readonly aim = new DinnerAim();
   private readonly spark;
   private readonly supper;
 
   constructor(art: FuryArt) {
     super();
-    this.fire = stuntProp(art, 'rotisserie', this.rear, 3, 141, 'roving coals');
-    this.fire.anchor.set(0.5, 0.96);
     this.axle = this.rear.addChild(iron());
+    this.fire = stuntProp(art, 'rotisserie', this.rear, 3, 141, 'roving coals');
+    this.fire.anchor.set(0.5, 139 / 144);
+    this.main = skewer(this.rear, 'spit point');
+    this.second = skewer(this.rear, 'spit prong');
     this.chef = dinnerCel(art, this.rear, 6, 288 * COOK, 'pig chef');
     this.chef.anchor.set(46 / 288, 132 / 288);
     this.wheel = dinnerCel(art, this.rear, 8, 288 * GEAR, 'spit crank');
@@ -120,7 +166,7 @@ export class RotisserieClub extends EndAct {
   }
 
   /** Hand, lever and axle share the same crank pin throughout the takeover. @hot */
-  private crank(f: FinaleFrame, change: number) {
+  private crank(f: FinaleFrame) {
     const t = f.age - f.last;
     const angle =
       2.307 +
@@ -131,33 +177,58 @@ export class RotisserieClub extends EndAct {
           ease.smoothstep((f.age - f.second) / (f.third - f.second)) -
           ease.smoothstep((f.age - f.third) / (f.last - f.third)) -
           0.34 * ease.outQuad(t / 0.345));
-    const axleY = 0.513 * f.h;
+    const rise = Math.min(179, 0.436 * f.floor);
+    const axleY = f.floor - rise;
     this.axle.position.set(0, axleY);
-    this.axle.scale.x = (0.411 * f.w) / 220;
+    this.axle.scale.set((0.411 * Math.min(f.w, 840)) / 220, rise / 148);
     this.wheel.position.set(0, axleY);
     this.wheel.rotation = angle;
     const x = PALM_X * Math.cos(angle) - PALM_Y * Math.sin(angle);
     const y = axleY + PALM_X * Math.sin(angle) + PALM_Y * Math.cos(angle);
-    this.bird.wake(f, angle, change, x, y);
-    this.turnChef(f, x, y, change);
+    const steal = f.age - f.second;
+    this.bird.wake(f, axleY, angle, ease.smoothstep(steal / HANDOFF), x, y);
+    this.turnChef(f, x, y, ease.smoothstep((steal - HANDOFF) / 0.16));
   }
 
   /** A half turn suspends the chef by the apron. A whole turn after that sends him flying. @hot */
   private turnChef(f: FinaleFrame, x: number, y: number, change: number) {
     const wind = ease.inOutCubic(
-      (f.age - f.second - 0.065) / (f.third - f.second - 0.065),
+      (f.age - f.second - HANDOFF) / (f.third - f.second - HANDOFF),
     );
     const spin = ease.smoothstep((f.age - f.third) / (f.last - f.third));
     const toss = ease.outQuad((f.age - f.last) / 0.574);
     const a =
       0.154 * Math.sin(f.age * 12) * (1 - change) -
       Math.PI * (wind + 2 * spin + 0.72 * toss);
-    const cx = f.w * (0.225 - 0.151 * toss);
-    const cy = 0.513 * f.h - 0.221 * f.h * Math.sin(Math.PI * toss);
+    const cx = Math.min(f.w, 840) * (0.225 - 0.151 * toss);
+    const cy =
+      this.axle.y - Math.min(this.axle.y - 171, 146) * Math.sin(Math.PI * toss);
     const px = cx - COOK * (98 * Math.cos(a) - 12 * Math.sin(a));
     const py = cy - COOK * (98 * Math.sin(a) + 12 * Math.cos(a));
     this.chef.position.set(x + (px - x) * change, y + (py - y) * change);
     this.chef.rotation = a;
+  }
+
+  /** Two sliding points hinge off the same spit. The roast steals the handle for the right pair. @hot */
+  private hook(f: FinaleFrame, at: number, reach: number) {
+    const index = kitchenIndex(f, at);
+    const first = f.aim(index);
+    const side = at < f.third ? -1 : 1;
+    const px = this.axle.scale.x * 133 * side;
+    const x = first?.x ?? px + 43 * side;
+    const y = first?.y ?? f.floor;
+    const t = f.age - at;
+    this.main.extend(px, this.axle.y, x, y, reach, -side * 32);
+    this.aim.lineUp(f, index, 1, x + side * 61);
+    this.second.extend(
+      px,
+      this.axle.y,
+      this.aim.x,
+      this.aim.y,
+      index % 2 === 1 ? reach : 0,
+      side * 35,
+    );
+    this.spark.fly(first?.held ? t : -1, x, y, 111);
   }
 
   /** @hot */
@@ -166,28 +237,18 @@ export class RotisserieClub extends EndAct {
     const t = f.age - f.last;
     const enter = ease.outCubic(f.age / 0.197);
     const leave = ease.inQuad((t - 0.375) / 0.345);
-    this.rear.alpha = enter * (1 - leave);
-    this.rear.y = 69 * (1 - enter) + 74 * leave;
-    this.crank(f, change);
-    const at =
-      f.age < f.second - 0.15
-        ? f.first
-        : f.age < f.third - 0.15
-          ? f.second
-          : f.age < f.last - 0.15
-            ? f.third
-            : f.last;
-    const snap = ventImpulse(f.age, at - 0.135, at, at + 0.211);
-    this.fire.position.set((change - 0.5) * 0.442 * f.w, 0.696 * f.h);
+    this.rear.x = (enter - 1 + leave) * (f.w / 2 + 408);
+    this.crank(f);
+    const at = kitchenBeat(f);
+    const snap = dinnerThrust(f.age - at);
+    this.hook(f, at, snap);
+    this.fire.position.set(
+      (change - 0.5) * 0.442 * Math.min(f.w, 840),
+      f.floor,
+    );
     this.fire.rotation = 0.09 * Math.sin(9 * f.age);
     this.fire.height = 114 + 33 * snap;
-    this.spark.fly(
-      f.age - at,
-      (at < f.third ? -1 : 1) * 0.214 * f.w,
-      0.538 * f.h,
-      111,
-    );
-    this.supper.fly(t, 0.22 * f.w, 0.42 * f.h, 189, 1.3);
+    this.supper.fly(f.held(3) ? t : -1, this.chef.x, this.chef.y, 189, 1.3);
   }
 
   /** The portraits stick briefly to their own end of the turning spit before peeling away. @hot */
@@ -201,14 +262,17 @@ export class RotisserieClub extends EndAct {
     place: number,
   ) {
     const side = at < f.third ? -1 : 1;
-    const grab = ease.outQuad(u / 0.267);
+    const point = servingRank(f, at, x, y) === 0 ? this.main : this.second;
+    const orbit = ease.smoothstep((f.age - at - 0.094) / 0.1);
     const toss = ease.outCubic((u - 0.51) / 0.49);
     const spin = side * (u * 8 + place * 0.87);
-    const pegX = side * 0.218 * f.w + Math.cos(spin) * 67;
-    const pegY = 0.51 * f.h + Math.sin(spin) * 65;
+    const pegX = side * 0.218 * Math.min(f.w, 840) + Math.cos(spin) * 67;
+    const pegY = this.axle.y + Math.sin(spin) * 65;
+    const tx = u > 0 ? point.x : x;
+    const ty = u > 0 ? point.y : y;
     guest.position.set(
-      x + (pegX - x) * grab - side * 0.13 * f.w * toss,
-      y + (pegY - y) * grab - 109 * toss,
+      tx + (pegX - tx) * orbit - side * 0.13 * f.w * toss,
+      ty + (pegY - ty) * orbit - 109 * toss,
     );
     guest.rotation = side * u * 9.1;
   }

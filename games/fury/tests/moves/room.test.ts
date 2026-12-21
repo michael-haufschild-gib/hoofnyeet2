@@ -1,3 +1,4 @@
+import { bookTour } from '../../src/view/footwork/performance';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Litter } from '../../src/view/arena/litter';
@@ -50,7 +51,10 @@ void test('a paused rehearsal borrows the cached set and restores the hidden are
     await practiceFixture(t);
   const art = new FuryArt(audio.files);
   t.after(() => art.dispose());
-  await Promise.all(PRACTICE_PICTURES.map((path) => art.load(path)));
+  await Promise.all([
+    bookTour(),
+    ...PRACTICE_PICTURES.map((path) => art.load(path)),
+  ]);
   await audio.load(PRACTICE_SOUNDS);
   const planned = requests.length;
   const active = stage.addChild(new Litter().view);

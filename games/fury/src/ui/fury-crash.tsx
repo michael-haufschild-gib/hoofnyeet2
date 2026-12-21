@@ -140,7 +140,16 @@ interface LoadErrorProps {
   onQuit: () => void;
 }
 
-function useReload(reloadHost: LoadErrorProps['reloadHost']) {
+/** After a second failure a shared module may stay rejected for the life of the page. */
+export function reloadNeeded(error: unknown) {
+  return error instanceof Error && error.name === 'ChunkLoadError';
+}
+
+/** Keep keyboard focus while checking a cold start. A paused run only offers a retry in place. */
+export function useLoadRetry(
+  reloadHost: LoadErrorProps['reloadHost'],
+  onRetry: () => void,
+) {
   const [status, setStatus] = useState<'ready' | 'checking' | 'offline'>(
     'ready',
   );
@@ -160,34 +169,35 @@ function useReload(reloadHost: LoadErrorProps['reloadHost']) {
     reloadHost.dispose();
     globalThis.location.reload();
   }
-  return { status, reload, retry };
+  const busy = status === 'checking';
+  const label = reloadHost ? 'Reload game' : 'Try again';
+  return {
+    offline: status === 'offline',
+    label: busy ? 'Checking…' : label,
+    button: {
+      ref: retry,
+      'aria-busy': busy,
+      'aria-disabled': busy,
+      onClick: reloadHost ? () => void reload() : onRetry,
+    },
+  };
 }
 
 /** Failed to load the opening brawl or the next stop on the trip. */
 export function FuryLoadError({ reloadHost, onRetry, onQuit }: LoadErrorProps) {
-  const { status, reload, retry } = useReload(reloadHost);
+  const { offline, label, button } = useLoadRetry(reloadHost, onRetry);
   return (
     <section className="fury-crash" role="alert" data-kiln-arrows="">
       <Cable />
       <h1>The pony ate the cable</h1>
       <p>
-        {status === 'offline'
+        {offline
           ? 'Still offline? Check your connection. Your save is safe.'
           : 'Couldn’t load the brawl. Your last save is safe.'}
       </p>
       <div className="fury-salvage">
-        <MenuButton
-          ref={retry}
-          className="fury-button fury-play"
-          aria-busy={status === 'checking'}
-          aria-disabled={status === 'checking'}
-          onClick={reloadHost ? () => void reload() : onRetry}
-        >
-          {status === 'checking'
-            ? 'Checking…'
-            : reloadHost
-              ? 'Reload game'
-              : 'Try again'}
+        <MenuButton className="fury-button fury-play" {...button}>
+          {label}
         </MenuButton>
         <MenuButton className="fury-button" onClick={onQuit}>
           Title

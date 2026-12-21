@@ -1,3 +1,4 @@
+import { bookTour } from '../../src/view/footwork/performance';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { PracticeRoom, PRACTICE_SOUNDS } from '../../src/practice';
@@ -18,7 +19,10 @@ async function onLoan(t: TestContext, motion: 'full' | 'reduced') {
   const scene = stage.addChild(new Litter().view);
   const hidden = stage.addChild(new Litter().view);
   hidden.renderable = false;
-  await Promise.all(PRACTICE_PICTURES.map((path) => art.load(path)));
+  await Promise.all([
+    bookTour(),
+    ...PRACTICE_PICTURES.map((path) => art.load(path)),
+  ]);
   await audio.load(PRACTICE_SOUNDS);
   const fetched = requests.length;
   const room = new PracticeRoom(host, audio, art);

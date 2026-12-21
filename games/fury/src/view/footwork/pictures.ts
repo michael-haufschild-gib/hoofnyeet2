@@ -72,13 +72,21 @@ export const FOOTWORK_PICTURES = billPictures(
   FOOT_STARTS.length * FOOT_ENDS.length,
 );
 
+/** A new ticket can run on the verdict before it appears in the book. */
+export function arenaPages(s?: FuryState) {
+  return !s || (LOCAL_POWER && powerAvailable(s.stop))
+    ? FOOT_STARTS.length * FOOT_ENDS.length
+    : powerCount(s.seed, s.stop + 1);
+}
+
 /** The verdict can play the next ticket. The stolen bench borrows court props only after that first lesson. */
 export function arenaPictures(s?: FuryState) {
-  const bill =
-    !s || (LOCAL_POWER && powerAvailable(s.stop))
+  const pages = arenaPages(s);
+  const cast =
+    pages === FOOT_STARTS.length * FOOT_ENDS.length
       ? FOOTWORK_PICTURES
-      : billPictures(powerCount(s.seed, s.stop + 1));
-  return [...commonPictures(s), ...bill];
+      : billPictures(pages);
+  return [...commonPictures(s), ...cast];
 }
 
 /** Take the smaller title claims immediately. Keep at most three large pages between

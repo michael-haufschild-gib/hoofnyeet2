@@ -1,3 +1,4 @@
+import { bookTour } from '../../src/view/footwork/performance';
 import { FOOTWORK_SOUNDS } from '../../src/audio/footwork';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
@@ -46,7 +47,10 @@ export async function liveCommand(
   at: { x: number; y: number; h: number } | null,
 ) {
   const { art, stage } = await knockoutStage(t, false);
-  await Promise.all(FOOTWORK_PICTURES.map((path) => art.load(path)));
+  await Promise.all([
+    bookTour(),
+    ...FOOTWORK_PICTURES.map((path) => art.load(path)),
+  ]);
   const { context, audio, frames, engine } = await soundHall(t);
   await audio.load(FOOTWORK_SOUNDS);
   const s = createFury({ seed: 11 });

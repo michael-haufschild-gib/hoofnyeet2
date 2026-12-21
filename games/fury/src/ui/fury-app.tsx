@@ -33,7 +33,7 @@ import { furyClock } from '../sim/clock';
 import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
 import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
-import { FuryCrash, FuryLoadError } from './fury-crash';
+import { FuryCrash, FuryLoadError, reloadNeeded } from './fury-crash';
 import { ButtonAudio } from './paper/button';
 import { loadingTicket, type LoadingTicket } from './paper/loading';
 import { FuryTitle } from './fury-title';
@@ -184,8 +184,7 @@ async function begin(
   } catch (error) {
     kit?.art.dispose();
     audio.pin([]);
-    // A browser can cache a rejected static dependency across dynamic retries.
-    const stuck = error instanceof Error && error.name === 'ChunkLoadError';
+    const stuck = reloadNeeded(error);
     show({ kind: 'failed', plan, reloadHost: stuck ? host : null });
     return;
   }

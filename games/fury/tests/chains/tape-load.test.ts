@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { STEP } from '../../src/sim/tuning';
-import { FootworkShow } from '../../src/view/footwork/performance';
+import { bookTour, FootworkShow } from '../../src/view/footwork/performance';
 import { GUNNER_SHEET, STUNT_SHEETS } from '../../src/view/footwork/pictures';
 import { VhsShow } from '../../src/view/footwork/vhs';
 import { actorPath } from '../../src/view/players/program';
@@ -9,6 +9,7 @@ import { isPaintedSprite, theatre } from '../support/theatre';
 
 async function shelves(t: TestContext) {
   const art = theatre(t, 896, 672);
+  await bookTour();
   for (const path of [STUNT_SHEETS.LLXRR, GUNNER_SHEET, actorPath('sheep')])
     await art.load(path);
   return art;

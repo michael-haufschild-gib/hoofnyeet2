@@ -8,6 +8,7 @@ import type { Host } from '../../../../../packages/host/src/index';
 import type { FuryAudio } from '../../audio/audio';
 import type { FuryKit } from '../../game';
 import { PracticeRoom, type PracticePictures } from '../../practice';
+import { reloadNeeded } from '../fury-crash';
 
 /** A paused run lends the current kit. Only a title rehearsal can borrow the book's pictures. */
 export interface PracticeVenue {
@@ -16,6 +17,10 @@ export interface PracticeVenue {
   audio: FuryAudio;
   art: FuryKit['art'] | null;
   pictures?: PracticePictures | undefined;
+}
+
+function practiceFailure(art: PracticeVenue['art'], error: unknown) {
+  return !art && reloadNeeded(error) ? 'reload' : 'failed';
 }
 
 function useRenderer(host: Host) {
@@ -40,9 +45,9 @@ export function usePracticeRoom({
   pictures,
   earned,
 }: PracticeVenue) {
-  const [room, setRoom] = useState<PracticeRoom | 'loading' | 'failed'>(
-    'loading',
-  );
+  const [room, setRoom] = useState<
+    PracticeRoom | 'loading' | 'failed' | 'reload'
+  >('loading');
   const [attempt, again] = useState(0);
   useLayoutEffect(() => {
     const owner = new PracticeRoom(host, audio, art, pictures);
@@ -51,9 +56,9 @@ export function usePracticeRoom({
       (ready) => {
         if (!left && ready) setRoom(owner);
       },
-      () => {
+      (error: unknown) => {
         owner.dispose();
-        if (!left) setRoom('failed');
+        if (!left) setRoom(practiceFailure(art, error));
       },
     );
     return () => {

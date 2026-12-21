@@ -20,6 +20,7 @@ import {
   PRACTICE_PICTURES,
   type PracticeRig,
 } from './view/footwork/drill';
+import { bookTour, tourReady } from './view/footwork/performance';
 import { prepareStuntPictures } from './view/footwork/pictures';
 import { PracticeStage, type PracticeWindow } from './view/footwork/room';
 
@@ -37,6 +38,15 @@ type Playback = {
   stop: () => void;
   done: () => void;
 };
+
+function rehearsalSet(earned?: number) {
+  return earned === undefined
+    ? { pictures: PRACTICE_PICTURES, sounds: PRACTICE_SOUNDS }
+    : {
+        pictures: practicePictures(earned),
+        sounds: practiceSounds(billSounds(earned)),
+      };
+}
 
 function drawable(render: Host['render']): render is RenderHost {
   return 'stage' in render && 'trackPicture' in render;
@@ -141,21 +151,16 @@ export class PracticeRoom {
 
   /** No network from a paused field. An interrupted title never attaches a half-built set. */
   async open(earned?: number) {
-    const { pictures, sounds } =
-      earned === undefined
-        ? { pictures: PRACTICE_PICTURES, sounds: PRACTICE_SOUNDS }
-        : {
-            pictures: practicePictures(earned),
-            sounds: practiceSounds(billSounds(earned)),
-          };
+    const { pictures, sounds } = rehearsalSet(earned);
     const { scope, render, art, host } = this;
     if (this.title)
       await Promise.all([
         this.audio.load(sounds),
+        bookTour(earned),
         prepareStuntPictures(pictures, (path) => art.load(path)),
       ]);
     if (scope.disposed) return false;
-    if (!pictures.every((path) => art.ready(path)))
+    if (!tourReady(earned) || !pictures.every((path) => art.ready(path)))
       throw new Error('Practice pictures unavailable');
     if (
       host.audio.device.state !== 'closed' &&

@@ -6,6 +6,7 @@ import { bindPracticePad } from '../../input';
 import type { FootFigure } from '../../sim/footwork';
 import type { PracticeRoom } from '../../practice';
 import { usePracticeMouse } from '../keyboard/practice-mouse';
+import { useLoadRetry } from '../fury-crash';
 import { MenuButton } from '../paper/button';
 import { CountStrip, PracticePads } from './pads';
 import { useRehearsal } from './rehearse';
@@ -21,24 +22,29 @@ interface RoomProps extends PracticeVenue {
 type Trial = ReturnType<typeof useRehearsal>;
 
 function Doors({
+  host,
   status,
   retry,
   back,
 }: {
+  host: Host;
   status: string;
   retry: () => void;
   back: () => void;
 }) {
+  const { offline, label, button } = useLoadRetry(
+    status === 'reload' ? host : null,
+    retry,
+  );
+  const failure = offline
+    ? 'Still offline? Check your connection.'
+    : 'The ring couldn’t open.';
   return (
     <div className="fury-practice-doors">
       <h2>Practice</h2>
-      <output>
-        {status === 'loading'
-          ? 'Setting up the ring…'
-          : 'The ring couldn’t open.'}
-      </output>
-      {status === 'failed' && (
-        <MenuButton onClick={retry}>Try again</MenuButton>
+      <output>{status === 'loading' ? 'Setting up the ring…' : failure}</output>
+      {(status === 'failed' || status === 'reload') && (
+        <MenuButton {...button}>{label}</MenuButton>
       )}
       <MenuButton className="fury-back" onClick={back}>
         Back
@@ -151,7 +157,13 @@ export function PracticeFloor(props: RoomProps) {
     >
       {art === null && <GameViewport host={host} className="fury-canvas" />}
       {typeof room === 'string' ? (
-        <Doors status={room} retry={retry} back={onBack} />
+        <Doors
+          key={room}
+          host={host}
+          status={room}
+          retry={retry}
+          back={onBack}
+        />
       ) : (
         <Floor
           room={room}

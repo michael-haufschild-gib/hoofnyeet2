@@ -11,7 +11,8 @@ import { ENCORES, ORBITAL_STOP } from './sim/types/special';
 import type { FuryState } from './sim/types/types';
 import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
-import { billPictures } from './view/footwork/pictures';
+import { bookTour } from './view/footwork/performance';
+import { arenaPages, billPictures } from './view/footwork/pictures';
 import { LOOT_ART } from './view/gear/loot';
 import {
   FALLOUT_SHEET,
@@ -64,7 +65,7 @@ export async function prepareFight(
     ? [...reserve].filter((path) => paths.delete(path))
     : [];
   const sound = audio.prepareLevel(s);
-  const shared = art.prepareCommon(s);
+  const shared = Promise.all([art.prepareCommon(s), bookTour(arenaPages(s))]);
   const portraits = art.prints.prepare(s.stop);
   const venue = art.prepareStop(s.route, s.stop, undefined, cast, s.seed);
   const combat = Promise.all([

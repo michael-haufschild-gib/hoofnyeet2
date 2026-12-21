@@ -1,35 +1,31 @@
 import { Container, type Texture } from 'pixi.js';
 import { FOOTWORK } from '../../sim/footwork';
-import type { FootCode, FOOT_STARTS } from '../../sim/types/footwork';
+import {
+  FOOT_ENDS,
+  type FootCode,
+  type FOOT_STARTS,
+} from '../../sim/types/footwork';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { ContactGrid } from './contact';
 import { CourtShow } from './court/show';
-import { TableShow } from './table/show';
-import { ClinicShow } from './clinic/show';
-import { ServiceShow } from './service/show';
-import { CircusShow } from './circus/show';
-import { PipesShow } from './pipes/show';
-import { OfficeShow } from './office/show';
-import { VhsShow } from './vhs';
-import { InfernoShow } from './inferno/show';
-import { EndShow } from './end/show';
-
 type Family = (typeof FOOT_STARTS)[number];
 
-const PROGRAM = {
-  LLRR: CourtShow,
-  LRRL: TableShow,
-  LLRLR: ClinicShow,
-  LRLRL: ServiceShow,
-  LLRRX: CircusShow,
-  LRLLX: PipesShow,
-  LLXLL: OfficeShow,
-  LLXRR: VhsShow,
-  LRXLL: InfernoShow,
-  LRXRR: EndShow,
-};
-type Production = InstanceType<(typeof PROGRAM)[Family]>;
+type Tour = typeof import('./tour').TOURING_ACTS;
+type Production = CourtShow | InstanceType<Tour[keyof Tour]>;
+
+// Only the constructors survive a change of scene. Each instance owns its stage and cast.
+let touring: Tour | undefined;
+
+/** A borrowed set cannot fetch the rest of its players behind an open pause screen. */
+export function tourReady(earned = FOOTWORK.length) {
+  return earned <= FOOT_ENDS.length || touring !== undefined;
+}
+
+/** Start the download alongside the first ticket that can call a later troupe. */
+export async function bookTour(earned?: number) {
+  if (!tourReady(earned)) touring = (await import('./tour')).TOURING_ACTS;
+}
 
 /** The same performance in play and rehearsal. The earned bill is resident, one troupe is on stage. */
 export class FootworkShow {
@@ -54,7 +50,10 @@ export class FootworkShow {
     if (!this.performance || this.family !== figure.opening) {
       this.retire();
       this.family = figure.opening;
-      this.performance = new PROGRAM[figure.opening](this.art);
+      const Act =
+        figure.opening === 'LLRR' ? CourtShow : touring?.[figure.opening];
+      if (!Act) throw new Error('Unprepared POWER move ' + code);
+      this.performance = new Act(this.art);
       this.view.addChild(this.performance.view);
     }
     this.view.visible = true;

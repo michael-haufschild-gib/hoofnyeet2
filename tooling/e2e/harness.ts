@@ -7,7 +7,7 @@
  * its handle. The page publishes window.__kilnHarness: `state` 'loading',
  * then 'ready' or 'failed' (with `error`), `fixtures` (every one it can
  * mount) and `call(name, args)`, which calls the handle's function `name`.
- * A failure is also rethrown, so the spec sees a page error.
+ * A failure is also reported as a page error.
  */
 
 const modules = import.meta.glob<{ default: unknown }>(
@@ -89,5 +89,6 @@ async function mount(): Promise<void> {
 
 mount().catch((error: unknown) => {
   settle('failed', error instanceof Error ? error.message : String(error));
-  throw error;
+  // WebKit truncates long unhandled rejections before the last fixture name.
+  reportError(error);
 });

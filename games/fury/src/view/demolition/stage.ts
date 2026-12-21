@@ -131,7 +131,8 @@ export class ScrapStage {
     const pose = reduced ? SCRAP_CATCH_TICK + 42 : age;
     const result = demolitionResult(this.round);
     this.floor.draw(elapsed * STEP, layout, this.round);
-    this.target.pose(workshop);
+    const span = layout.width - layout.safe.left - layout.safe.right;
+    this.target.pose(workshop, span / (2 * this.room.scale.x));
     this.buck.draw(s, this.target.vault);
     this.board.draw(layout, dt, taps, this.floor.watchTop, pose);
     if (result === 'wrecked') {

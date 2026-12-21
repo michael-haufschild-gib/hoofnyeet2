@@ -44,7 +44,7 @@ export class ScrapTarget {
     this.seam = demolitionSeam(round);
     this.body = new BreakingShell(target, cell);
     this.vault = new ScrapVault(round, this.body.reach);
-    this.fittings = new LooseFittings(target, cell, lap, this.body);
+    this.fittings = new LooseFittings(target, cell, lap, this.body, reduced);
     this.spray = new ScrapShower(cell, target, lap);
     this.seats = target === 'orphanage' ? new ToyRescue(cell, lap) : null;
     const bay =
@@ -102,12 +102,12 @@ export class ScrapTarget {
   }
 
   /** Absolute ticks since the crossing, including the time after the stopwatch stops. */
-  pose(elapsedTicks: number) {
+  pose(elapsedTicks: number, halfWidth = 0) {
     const time = elapsedTicks * STEP;
     this.body.pose(time);
     this.fittings.pose(time, this.body);
     this.seats?.pose(time, this.body);
-    this.spray.pose(time);
+    this.spray.pose(time, halfWidth);
     this.vault.pose(elapsedTicks);
     const shoes = this.vault.shoes;
     shoes[-1].hold(this.contact);

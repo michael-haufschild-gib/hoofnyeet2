@@ -28,6 +28,47 @@ function hatch(root: Parameters<typeof yardElement>[0]) {
   return { bay, upper, lower, seat, duck, wing, pose };
 }
 
+void test('the first broadside crushes the boosters, the landing folds the nose and the freed pilot outflies the Trabant engine', async (t) => {
+  const art = theatre(t, 864, 576);
+  const shuttle = await scrapRing(t, 30, art);
+  const { target, round, elapsed, strike } = shuttle;
+  const nose = yardElement(target.view, 'left panel');
+  const jet = yardElement(target.view, 'right panel');
+  const fin = yardElement(target.view, 'wing');
+  const [big, small] = target.view.getChildrenByLabel('nozzle', true);
+  if (!big || !small) assert.fail('Missing boosters');
+  const seam = demolitionSeam(round);
+  strike();
+  assert.equal(target.vault.side, 1);
+  assert.ok(-jet.rotation > nose.rotation + 0.04);
+  assert.equal(small.visible, false);
+  while (round.damage < seam) strike();
+  const mount = big.x;
+  target.pose(elapsed() + 36);
+  assert.ok(big.x > mount + 30);
+  assert.equal(small.visible, true);
+  for (let i = 0; i < 5; i++) strike();
+  assert.equal(target.vault.side, -1);
+  assert.ok(nose.rotation > -jet.rotation + 0.04);
+  while (round.damage < 2 * seam) strike();
+  const joint = fin.x;
+  target.pose(elapsed() + 36);
+  assert.ok(fin.x > joint + 30 && small.x < 110);
+  while (round.damage < 3 * seam) strike();
+  const last = small.x;
+  target.pose(elapsed() + 36);
+  assert.ok(small.x > last + 30);
+  const car = await scrapRing(t, 15, art);
+  for (const r of [car, shuttle]) {
+    while (demolitionResult(r.round) === 'playing') r.strike();
+    r.target.pose(r.elapsed() + 420);
+  }
+  const duck = yardElement(target.view, 'flight duck').getBounds();
+  const crank = yardElement(car.target.view, 'loose engine').getBounds();
+  assert.ok(duck.width > crank.width + 15);
+  assert.ok(duck.minY < crank.minY - 60);
+});
+
 for (const level of [30, 150]) {
   void test(`level ${level} pops one hatch, cracks the other and folds both back around the same duck before launch`, async (t) => {
     const { target, round, elapsed, strike } = await scrapRing(t, level);

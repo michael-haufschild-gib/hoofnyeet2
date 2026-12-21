@@ -74,19 +74,50 @@ const REBUILT: Partial<Record<DemolitionTarget, Part>> = {
   cabinet: ['button', 3, 51, -211, 50, 0, 2],
 };
 
-function binderRing() {
-  const ring = new Container();
+function jaw(upper: boolean) {
+  const wire = new Graphics({ label: upper ? 'upper jaw' : 'lower jaw' });
+  wire.x = 16;
   for (const [width, color] of [
     [12, 0x301221],
     [8, 0xfba626],
     [3, 0xffee9b],
   ] as const)
-    ring.addChild(
-      new Graphics()
-        .arc(0, 0, 16, -2.38, 2.38)
-        .stroke({ width, color, cap: 'round' }),
-    );
-  return ring;
+    wire
+      .beginPath()
+      .arc(-16, 0, 16, 0, upper ? -Math.PI : Math.PI, upper)
+      .stroke({ width, color, cap: 'round' });
+  return wire;
+}
+
+class BinderRing extends Container {
+  private readonly top = jaw(true);
+  private readonly bottom = jaw(false);
+  private readonly reduced;
+
+  constructor(reduced: boolean) {
+    super();
+    this.reduced = reduced;
+    const pin = new Graphics()
+      .circle(16, 0, 6)
+      .fill(0x301221)
+      .circle(16, 0, 3.5)
+      .fill(0xffee9b);
+    this.addChild(this.top, this.bottom, pin);
+  }
+
+  // Both tips pivot about the same rivet. Keep the ring sprung after it lands.
+  open(age: number) {
+    const kick =
+      this.reduced || age >= 0.6 ? 0 : Math.exp(-9 * age) * Math.cos(31 * age);
+    const angle = 0.44 * (1 - kick);
+    this.top.rotation = angle;
+    this.bottom.rotation = -angle;
+    if (this.y <= -44) return;
+    // The lower half's centre rolls below the closed ring's axle as it opens.
+    const pivot = Math.sin(this.rotation) * (1 - Math.cos(angle));
+    const spread = Math.abs(Math.cos(this.rotation)) * Math.sin(angle);
+    this.y -= Math.max(0, pivot + spread) * 16 * ((this.y + 44) / 22);
+  }
 }
 
 // Measured centre to tread. The square cutouts include transparent corners.
@@ -102,10 +133,11 @@ class Fitting {
   private readonly flight;
   private readonly part;
 
-  constructor(cell: ScrapCell, part: Part) {
+  constructor(cell: ScrapCell, part: Part, reduced: boolean) {
     const [type, index, , , size] = part;
     this.part = part;
-    this.view = type === 'ring' ? binderRing() : pictureOf(cell(index), size);
+    this.view =
+      type === 'ring' ? new BinderRing(reduced) : pictureOf(cell(index), size);
     this.view.label = type;
     this.flight = new ScrapArc(this.view);
   }
@@ -153,6 +185,8 @@ class Fitting {
 
   private land(time: number) {
     this.flight.pose(time);
+    if (this.view instanceof BinderRing)
+      return this.view.open(time - this.flight.at);
     const size = this.part[4];
     const angle = this.view.rotation;
     const extent = Math.abs(Math.sin(angle)) + Math.abs(Math.cos(angle));
@@ -250,6 +284,7 @@ export class LooseFittings {
     cell: ScrapCell,
     lap: number,
     body: BreakingShell,
+    reduced: boolean,
   ) {
     this.mechanism =
       target === 'planet'
@@ -257,9 +292,11 @@ export class LooseFittings {
         : target === 'trabant'
           ? new Axles(body.view)
           : null;
-    this.parts = FITTINGS[target].map((part) => new Fitting(cell, part));
+    this.parts = FITTINGS[target].map(
+      (part) => new Fitting(cell, part, reduced),
+    );
     const extra = REBUILT[target];
-    if (extra && lap > 0) this.parts.push(new Fitting(cell, extra));
+    if (extra && lap > 0) this.parts.push(new Fitting(cell, extra, reduced));
     for (const part of this.parts) this.view.addChild(part.view);
   }
 

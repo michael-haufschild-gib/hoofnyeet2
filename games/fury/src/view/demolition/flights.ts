@@ -10,6 +10,11 @@ import { pictureOf } from '../gear/acts';
 import type { ScrapCell } from './panels';
 
 const GRAVITY = 1540;
+const PAPER_REACH = 226;
+const FLUTTER = 13;
+// A sheet can turn corner first. Reserve room for the widest of the five cuts.
+const CELL_RADIUS = 288 / Math.sqrt(2);
+const CORNER = Math.ceil(66 / Math.sqrt(2));
 
 /** Ballistic release, two progressively smaller floor collisions, then rolling friction. */
 export class ScrapArc {
@@ -116,6 +121,7 @@ class Fragment {
   private readonly size;
   private readonly kind;
   private dx = 0;
+  private lane = 0;
   private sway = 0;
   private x = 0;
   private y = 0;
@@ -135,12 +141,20 @@ class Fragment {
     this.arc = new ScrapArc(this.view);
   }
 
-  launch(t: number, x: number, y: number, dx: number, draw: number) {
-    this.view.position.set(x, y);
-    this.view.rotation = draw * 2;
+  launch(
+    t: number,
+    x: number,
+    y: number,
+    dx: number,
+    draw: number,
+    lane: number,
+  ) {
     this.dx = dx;
+    this.lane = lane;
     this.x = x;
-    this.y = y;
+    this.y = this.kind === 'binder' ? -123 : y;
+    this.view.position.set(x, this.y);
+    this.view.rotation = draw * 2;
     this.sway = draw;
     const coin = this.kind === 'cabinet';
     const speed = (coin ? 354 : 204) + 176 * draw;
@@ -153,16 +167,23 @@ class Fragment {
     );
   }
 
-  private page(age: number) {
+  private page(age: number, extra: number) {
     const turn = this.sway * 6.28;
     const rise = 0.28 + this.sway * 0.22;
     const down = Math.max(0, age - rise);
     const arc = ease.outQuad(age / rise);
     const wind = Math.sin(down * 7 + turn);
-    this.view.x = this.x + this.dx * ease.outCubic(age / 0.8) + 13 * wind * arc;
-    const peak = 76 + this.sway * 48;
+    // Farther sheets tumble towards the audience on wide screens. Their
+    // launch points stay on the spine, even through a mid-flight rotation.
+    const fly = ease.outCubic(age / 0.8);
+    const front = Math.min(1, extra / 520) * Math.abs(this.lane) * fly;
+    const size = this.size * (1 + front);
+    const corner = size * CELL_RADIUS;
+    const reach = this.dx + this.lane * (extra - CORNER * front);
+    this.view.x = this.x + reach * fly + FLUTTER * wind * arc;
+    const peak = Math.min(76 + this.sway * 48, 166 - corner);
     this.view.y = Math.min(
-      -this.size * 160,
+      8 - corner,
       this.y -
         peak * arc +
         (143 - this.sway * 83) * down +
@@ -170,17 +191,17 @@ class Fragment {
     );
     this.view.rotation =
       0.67 * wind + Math.sign(this.dx) * 6.28 * ease.outCubic(age / 0.68);
-    this.view.scale.x = this.size * Math.cos(6 * age + turn);
+    this.view.scale.set(size * Math.cos(6 * age + turn), size);
   }
 
-  pose(time: number) {
+  pose(time: number, extra: number) {
     if (this.arc.at < 0) return;
     const age = time - this.arc.at;
     const life = this.kind === 'binder' ? 2.15 : 1.22;
     this.view.visible = age >= 0 && age < life;
     if (!this.view.visible) return;
     this.view.alpha = ease.smoothstep((life - age) / 0.17);
-    if (this.kind === 'binder') return this.page(age);
+    if (this.kind === 'binder') return this.page(age, extra);
     this.arc.pose(time);
     if (this.kind === 'cabinet')
       this.view.scale.x = this.size * Math.cos(13 * age + this.sway);
@@ -226,9 +247,11 @@ export class ScrapShower {
     const delay = finish ? (i % 7) * 0.027 : 0;
     const range = finish ? 240 : 150;
     const bay = (Math.floor(i / 2) + nextRandom(this.seed)) / 14;
-    const spray = finish ? scatter * (60 + bay * 166) : 210 * out;
+    const spray = finish
+      ? scatter * (60 + bay * (PAPER_REACH - 60))
+      : 210 * out;
     const speed = this.paper ? spray - from : range * out;
-    part.launch(time + delay, from, this.paper ? -123 : y, speed, draw);
+    part.launch(time + delay, from, y, speed, draw, finish ? scatter * bay : 0);
   }
 
   hit(time: number, site: PointData, step: number, hard: boolean) {
@@ -237,7 +260,8 @@ export class ScrapShower {
     for (let i = 0; i < count; i++) this.blast(time, site, step === 4, i);
   }
 
-  pose(time: number) {
-    for (const bit of this.pool) bit.pose(time);
+  pose(time: number, halfWidth: number) {
+    const extra = Math.max(0, halfWidth - PAPER_REACH - FLUTTER - CORNER);
+    for (const bit of this.pool) bit.pose(time, extra);
   }
 }

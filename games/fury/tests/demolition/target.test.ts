@@ -8,6 +8,13 @@ import {
   DEMOLITION_LIMIT,
 } from '../../src/sim/demolition';
 import { theatre } from '../support/theatre';
+import {
+  advanceYard,
+  demolitionRing,
+  finishYard,
+  readYardText,
+  yardElement,
+} from './ringside';
 import { scrapRing } from './target-ring';
 
 void test('both buttons dent the near panel and the first jump reverses the recoil', async (t) => {
@@ -45,7 +52,7 @@ const finale = [
 
 for (const [i, label] of finale.entries()) {
   const level = (i + 1) * 15;
-  void test(`a real level ${level} wreck loses its panels in order and keeps the ${label} on stage until the exit`, async (t) => {
+  void test(`a real level ${level} wreck loses its panels in order and animates the ${label} through the first cheer`, async (t) => {
     const { round, target, strike, elapsed, cells } = await scrapRing(t, level);
     const parts = target.view.getChildrenByLabel('left panel', true);
     assert.equal(parts.length, 2);
@@ -75,6 +82,67 @@ for (const [i, label] of finale.entries()) {
       cells.map((c) => c.destroyed),
       [false, false, false, false, false, false],
     );
+  });
+}
+
+for (const [level, label, piece, count, gone, watch] of [
+  [30, 'flight duck', 'flying chip', 12, 166, '9.383'],
+  [75, 'blackout', 'redacted sheet', 28, 278, '10.883'],
+] as const) {
+  void test(`the level ${level} ${label} stays in motion behind the same paid watch after the spray expires and until the next intro`, async (t) => {
+    const r = await demolitionRing(t, level);
+    const phase = () => r.s.phase;
+    const view = r.ring.view;
+    const clock = yardElement(view, 'elapsed');
+    const actor = yardElement(view, label);
+    const bits = view.getChildrenByLabel(piece, true);
+    const receipts = view.getChildrenByLabel('flying salvage', true);
+    assert.equal(bits.length, count);
+    assert.equal(receipts.length, 2);
+    finishYard(r);
+    const stopped = r.round.ticks;
+    const dial = yardElement(view, 'prize watch');
+    advanceYard(r, gone - 1);
+    assert.ok(bits.some((item) => item.visible));
+    let age = gone - 1;
+    let previous: number[] | undefined;
+    for (const at of [gone, 420, 539]) {
+      advanceYard(r, at - age);
+      age = at;
+      assert.equal(phase(), 'demolition');
+      assert.equal(r.round.ticks, stopped);
+      assert.equal(readYardText(view, 'elapsed'), watch);
+      assert.equal(clock.parent, dial);
+      assert.equal(clock.visible && dial.visible, true);
+      assert.ok(clock.getBounds().height >= 40);
+      assert.equal(view.getChildrenByLabel(piece, true).length, count);
+      assert.ok(bits.every((item) => !item.visible));
+      assert.equal(actor.visible && actor.parent?.visible, true);
+      const pose = [actor.x, actor.y, actor.rotation];
+      if (previous) assert.notDeepEqual(pose, previous);
+      previous = pose;
+      for (const part of receipts) {
+        assert.equal(part.parent, dial);
+        assert.ok(dial.getChildIndex(part) < dial.getChildIndex(clock));
+      }
+    }
+    r.step();
+    assert.equal(phase(), 'intro');
+    assert.equal(r.s.stop, level);
+    assert.equal(r.s.demolition, undefined);
+    r.ring.dispose();
+    assert.equal(view.destroyed, true);
+    assert.ok([...bits, actor, ...receipts].every((item) => item.destroyed));
+    assert.equal(r.root.children.length, 3);
+    assert.ok(r.root.children.every((item) => item.visible));
+    for (let i = 0; i < 2400 && phase() === 'intro'; i++) r.step();
+    assert.equal(phase(), 'wave');
+    const oldKick = r.s.pony.lastKick.at;
+    r.step('L');
+    assert.equal(r.s.pony.lastKick.side, -1);
+    assert.equal(r.s.pony.lastKick.at, r.s.time);
+    assert.ok(r.s.pony.lastKick.at > oldKick);
+    assert.equal(r.s.demolition, undefined);
   });
 }
 

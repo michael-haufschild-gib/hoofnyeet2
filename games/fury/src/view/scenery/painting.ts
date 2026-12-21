@@ -122,7 +122,7 @@ class Landscape {
     if (this.details instanceof DinnerMotion)
       this.details.fitSky(top / (height * unit), visible, focus);
     if (this.details instanceof MidwayMotion)
-      this.details.fitSky(top / (height * unit));
+      this.details.fitSky(top / (height * unit), visible);
     if (this.details instanceof Waterworks)
       this.details.fitSky(top / (height * unit), visible);
   }
@@ -230,6 +230,7 @@ export class Painting {
   /** Keep simultaneous legs separate from the strikes of an ongoing act. */
   read(s: FuryState, events: readonly FuryEvent[]) {
     if (!events.length || this.mill) return;
+    if (s.phase === 'clear') this.crown(s);
     powerStrokes(this, s.time, events);
     for (const ev of events) {
       if (ev.type === 'phase') this.serve(ev.phase);
@@ -248,6 +249,16 @@ export class Painting {
     const b = this.mirror.details;
     if (a instanceof DinnerMotion) a.serve(this.time, phase);
     if (b instanceof DinnerMotion) b.serve(this.time, phase);
+  }
+
+  // Catch the actual clear even if a skipped draw goes straight to travel.
+  private crown(s: FuryState) {
+    if (s.stop !== 199 || this.scene.level !== 32) return;
+    const a = this.main.details;
+    const b = this.mirror.details;
+    const freed = s.phase === 'clear' ? this.time - this.fade : undefined;
+    if (a instanceof MidwayMotion) a.dome?.reign(freed);
+    if (b instanceof MidwayMotion) b.dome?.reign(freed);
   }
 
   /** Even the first blow can advance the machine it breaks. */
@@ -276,6 +287,7 @@ export class Painting {
 
   /** An empty move leaves the backdrop intact. A cover that saved the pony counts. */
   react(s: FuryState, layout?: Layout) {
+    this.crown(s);
     if (this.scene.level === 29) {
       const beltAge = layout?.beltAge;
       this.view.y = this.frameBelt(layout);

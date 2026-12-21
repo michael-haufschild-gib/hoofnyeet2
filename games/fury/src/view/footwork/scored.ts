@@ -35,9 +35,9 @@ export class ScoredGuest {
   private direction = 1;
   private readonly point = new FootworkContact();
   private height = 0;
-  private startX = 0;
-  private startY = 0;
-  private size = 0;
+  x = 0;
+  y = 0;
+  tall = 0;
   private age = 0;
   strike = -1;
 
@@ -68,7 +68,8 @@ export class ScoredGuest {
     this.contact = false;
     this.face.visible = false;
     this.impact.visible = false;
-    this.size = 0;
+    this.x = this.y = this.tall = 0;
+    this.age = -1;
     this.strike = -1;
     this.face.texture = Texture.EMPTY;
   }
@@ -106,22 +107,22 @@ export class ScoredGuest {
   private approach(width: number, height: number, unit: number) {
     const portrait = width < height;
     const zoom = Math.min(width / (portrait ? 580 : 760), height / 470);
-    this.size = (this.height * zoom) / unit;
-    this.startX = this.lane;
-    this.startY =
+    this.tall = (this.height * zoom) / unit;
+    this.x = this.lane;
+    this.y =
       (height * ((portrait ? 0.83 : 0.76) - 0.42) -
         (this.height * 0.5 + 1.5) * zoom) /
       unit;
     if (this.age >= 0) return;
     const walk = ease.linear(-this.age / 52);
     const jump = Math.abs(Math.sin(this.age * 0.19));
-    const edge = width / (2 * unit) + this.size;
+    const edge = width / (2 * unit) + this.tall;
     const x = this.lane + walk * this.direction * (edge - 86);
     stuntPicture(
       this.face,
       x,
-      this.startY - 16 * jump,
-      walk === 1 ? 0 : this.size,
+      this.y - 16 * jump,
+      walk === 1 ? 0 : this.tall,
       this.direction * jump * 0.13,
       -this.direction,
     );
@@ -138,21 +139,27 @@ export class ScoredGuest {
   ) {
     if (!this.contact) return;
     this.age = tick - this.tick;
+    if (this.age < 0 && !this.rehearsal) this.face.visible = false;
     if (this.rehearsal) this.approach(width, height, unit);
     else if (this.point.project(width, height, grid)) {
-      this.startX = ((this.point.x - width / 2) * mirror) / unit;
-      this.startY = (this.point.y - height * 0.42) / unit;
-      this.size = this.point.tall / unit;
+      this.x = ((this.point.x - width / 2) * mirror) / unit;
+      this.y = (this.point.y - height * 0.42) / unit;
+      this.tall = this.point.tall / unit;
     }
     const progress = ease.linear(this.age / 22);
     this.impact.visible = this.age >= 0 && progress < 1;
     if (!this.impact.visible) return;
-    this.impact.position.set(this.startX, this.startY);
+    this.impact.position.set(this.x, this.y);
     this.impact.rotation = this.direction * progress * 0.7;
     this.impact.scale.set(
-      (0.58 + 0.83 * ease.outQuad(progress)) * Math.min(1.55, this.size / 69),
+      (0.58 + 0.83 * ease.outQuad(progress)) * Math.min(1.55, this.tall / 69),
     );
     this.impact.alpha = 1 - ease.inQuad(progress);
+  }
+
+  /** Rehearsal actors have a planned landing. A live victim only belongs here once struck. */
+  get marked() {
+    return this.contact && (this.rehearsal || this.age >= 0);
   }
 
   /** Survivors still took a scheduled hit even though their portrait stays on the battlefield. */
@@ -174,17 +181,22 @@ export class ScoredGuest {
     duration = 30,
     lift = 120,
     across = 1,
+    turns = 1,
   ) {
     if (!this.occupied) return;
     const k = ease.linear(this.age / duration);
-    const spin = this.direction * k * 2 * Math.PI;
+    const spin = this.direction * k * 2 * Math.PI * turns;
+    // Widen on impact, then stretch into the throw. Both ends of the handoff are exact.
+    const shock =
+      Math.min(1, this.age / 2) * (1 - ease.outQuad((this.age - 2) / 6));
+    const squash = 1 - (1 - k) * shock * 0.29;
     stuntPicture(
       this.face,
-      this.startX + (x - this.startX) * k,
-      this.startY + (y - this.startY) * k - lift * 4 * k * (1 - k),
-      this.size + (tall - this.size) * k,
+      this.x + (x - this.x) * k,
+      this.y + (y - this.y) * k - lift * 4 * k * (1 - k),
+      (this.tall + (tall - this.tall) * k) * squash,
       turn * k + spin,
-      -this.direction * (1 + (across - 1) * k),
+      (-this.direction * (1 + (across - 1) * k)) / squash,
     );
   }
 }
@@ -195,6 +207,8 @@ export class ScoredSet {
   readonly cast: ScoredGuest[] = [];
   readonly art: FuryArt;
   private readonly family: (typeof FOOT_STARTS)[number];
+  private readonly next = { strike: -1, x: 0, y: 0, tall: 0 };
+  floor = 0;
   drop = 0;
   edge = 0;
 
@@ -206,6 +220,44 @@ export class ScoredSet {
     this.stage = new Container({ label });
     this.art = art;
     this.family = family;
+  }
+
+  /** Forecast from the last painted centre. The impact itself always wins. */
+  aim(
+    strike: number,
+  ): Readonly<{ x: number; y: number; tall: number }> | undefined {
+    for (const who of this.cast)
+      if (who.strike === strike && who.marked) return who;
+    if (this.next.strike === strike) return this.next;
+    return undefined;
+  }
+
+  /** Only a borrowed body can be torn apart. Survivors and empty lanes keep their own exits. */
+  held(strike: number) {
+    for (const who of this.cast)
+      if (who.strike === strike && who.occupied) return true;
+    return false;
+  }
+
+  /** Resolve the fighting floor and wind-up in the same coordinates as the guest sprites. */
+  place(
+    width: number,
+    height: number,
+    unit: number,
+    mirror: number,
+    grid?: ContactGrid,
+  ) {
+    const ground = grid?.ground ?? height * (width < height ? 0.83 : 0.76);
+    this.floor = (ground - height * 0.42) / unit;
+    this.drop = Math.max(0, this.floor - 191);
+    this.edge = width / (2 * unit) + 205;
+    const lead = grid?.lead;
+    this.next.strike = lead?.strike ?? -1;
+    if (!lead || lead.strike < 0 || !grid) return;
+    const scale = grid.zoom / unit;
+    this.next.x = lead.x * scale * mirror;
+    this.next.y = this.floor + lead.y * scale;
+    this.next.tall = lead.h * scale;
   }
 
   /** Identical marks on independent hinges share one drawing until the family leaves. */
@@ -283,9 +335,10 @@ export abstract class ScoredShow<T extends ScoredSet> {
     texture: Texture | undefined,
     strike: number,
   ) {
-    if (!this.code) return;
+    if (!this.code) return false;
     for (const who of this.set.cast)
-      if (who.strike === strike && who.seat(x, y, tall, texture)) return;
+      if (who.strike === strike && who.seat(x, y, tall, texture)) return true;
+    return false;
   }
 
   /** Release all enemy texture references on preemption, exit or travel. */
@@ -309,8 +362,7 @@ export abstract class ScoredShow<T extends ScoredSet> {
     this.view.visible = true;
     const unit = Math.min(width / 600, height / 475);
     const { stage, cast } = this.set;
-    this.set.drop = Math.max(0, (height * 0.41) / unit - 191);
-    this.set.edge = width / (2 * unit) + 205;
+    this.set.place(width, height, unit, this.mirror, grid);
     stage.position.set(width / 2, height * 0.42);
     stage.scale.set(this.mirror * unit, unit);
     stage.alpha = 1 - ease.inQuad((tail - 78) / 26);

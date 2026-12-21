@@ -43,7 +43,7 @@ export async function practiceFixture(
 /** Stage a real command against an attacker whose screen contact can be checked after a turn. */
 export async function liveCommand(
   t: TestContext,
-  at: { x: number; y: number; h: number },
+  at: { x: number; y: number; h: number } | null,
 ) {
   const { art, stage } = await knockoutStage(t, false);
   await Promise.all(FOOTWORK_PICTURES.map((path) => art.load(path)));
@@ -52,7 +52,7 @@ export async function liveCommand(
   const s = createFury({ seed: 11 });
   s.phase = 'wave';
   const cast = new CastView(stage.actors, stage.floor, art);
-  cast.where = (uid) => (uid === 42 ? at : null);
+  if (at) cast.where = (uid) => (uid === 42 ? at : null);
   t.after(() => cast.clear());
   stage.frame(0, 0);
   const show = new LiveFootwork(stage, art, audio);
@@ -68,7 +68,19 @@ export async function liveCommand(
     show.read(cast, s, events);
     show.pose(s, s.time);
   };
-  return { s, stage, context, part, step, show, art, frames, engine, audio };
+  return {
+    s,
+    stage,
+    context,
+    part,
+    step,
+    show,
+    art,
+    frames,
+    engine,
+    audio,
+    cast,
+  };
 }
 
 const first = { code: 'LLRR.LLR', side: -1 } as const;

@@ -143,9 +143,11 @@ export class GunnerRound {
 
   /** A live strike can arrive before the next interpolated pose. */
   hit(x: number, y: number, tall: number, texture: Texture | undefined) {
+    if (this.target.tall) return false;
     this.target.set(x, y, Math.max(1, tall));
     this.victim.texture = texture ?? Texture.EMPTY;
     this.sampled = false;
+    return true;
   }
 
   private lane(p: SlingPose, width: number) {

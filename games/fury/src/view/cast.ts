@@ -334,10 +334,10 @@ export class CastView {
     return borrowedFace(this.art, ev.actor, body, s);
   }
 
-  /** Where an attacker's sprite is, in world units, if it is on stage. */
-  where(uid: number) {
-    const member = this.members.get(uid);
-    return member ? { x: member.x, y: member.y, h: member.def.h } : null;
+  /** Snapshot a painted opponent, or borrow its position for the current draw only. */
+  where(uid: number, live = false): (PointData & { h: number }) | null {
+    const m = this.members.get(uid);
+    return m && !live ? { x: m.x, y: m.y, h: m.h } : (m ?? null);
   }
 
   /** Keep a PERFECT above the whole counter as it flies from shoe to beak. */

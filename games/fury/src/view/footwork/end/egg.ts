@@ -1,4 +1,4 @@
-import { Container } from 'pixi.js';
+import { Container, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { FuryArt } from '../../art';
 import { pictureOf } from '../../gear/acts';
@@ -112,15 +112,25 @@ export class CosmicEgg extends EndAct {
     const right = ease.smoothstep(
       (age - second - 0.16) / (last - second - 0.26),
     );
-    const tip =
-      age < first + 0.355 ? first : age < second + 0.33 ? second : last;
+    const tip = f.contact(0.35);
+    const index = tip === first ? 0 : tip === second ? 1 : 2;
     const t = age - tip;
     const arrive = ease.outCubic((age - first + 0.244) / 0.205);
     const leave = ease.inQuad((age - last - 0.22) / 0.54);
     const neck = ventImpulse(t, -0.23, 0, 0.309);
-    const open = 1 - ventImpulse(t, -0.137, 0, 0.232);
-    const x = w * (-0.212 * left + 0.424 * right);
-    const y = h * (0.484 + 0.158 * neck) - 291 * (1 - arrive + leave);
+    const open =
+      1 -
+      ease.smoothstep((t + 0.137) / 0.137) +
+      ease.smoothstep((t - 0.12) / 0.115);
+    const actor = f.aim(index);
+    const path = w * (-0.212 * left + 0.424 * right);
+    const mark = actor
+      ? actor.x + Math.sign(actor.x) * Math.min(27, actor.tall * 0.29)
+      : path;
+    const peck = actor ? actor.y - 7 : f.floor - 73;
+    const x = path + (mark - path) * neck;
+    const y =
+      h * 0.479 + (peck - h * 0.479) * neck - 291 * (1 - arrive + leave);
     this.chick.hatch(f);
     this.lower.visible = this.upper.visible = arrive > 0;
     this.upper.position.set(x, y);
@@ -128,16 +138,42 @@ export class CosmicEgg extends EndAct {
     this.upper.rotation = 0.105 * (left - 2 * right) * open;
     this.lower.rotation = this.upper.rotation + 0.032 * open;
     this.lower.alpha = this.upper.alpha = arrive * (1 - leave);
-    this.crumbs.fly(t, x, h * 0.636, 166);
+    this.crumbs.fly(f.held(index) ? t : -1, mark, peck, 166);
     const escape = ease.outCubic((age - last - 0.035) / 0.54);
-    this.idea.visible = escape > 0;
+    this.idea.visible = escape > 0 && f.held(2);
+    const late = f.aim(2);
     this.idea.position.set(
-      0.211 * w - 0.4 * w * escape,
-      h * (0.604 - 0.35 * Math.sin(Math.PI * escape)),
+      (late?.x ?? 0.211 * w) * (1 - escape) - 0.26 * w * escape,
+      (late?.y ?? 0.604 * h) - h * 0.35 * Math.sin(Math.PI * escape),
     );
     this.idea.scale.set(
       (ease.outBack(escape * 3) * 75) / Math.max(1, this.idea.texture.height),
     );
     this.idea.rotation = 0.51 - 5 * escape;
+  }
+  /** Close on a real face, pick it up in the beak, then spit it away. @hot */
+  override carry(
+    guest: Sprite,
+    f: FinaleFrame,
+    x: number,
+    y: number,
+    u: number,
+    _at: number,
+    place: number,
+  ) {
+    const grasp = ease.outQuad(u / 0.14);
+    const throwUp = ease.outQuad((u - 0.37) / 0.63);
+    const squash = grasp - throwUp;
+    const side = x < 0 ? -1 : 1;
+    const biteX = this.upper.x + side * ((place % 3) - 1) * 24;
+    const biteY = this.upper.y + (this.lower.y - this.upper.y) * 0.42;
+    const arc = 4 * throwUp * (1 - throwUp);
+    guest.position.set(
+      x + (biteX - x) * grasp + (side * f.w * 0.51 - biteX) * throwUp,
+      y + (biteY - y) * grasp - Math.min(0.33 * f.h, biteY * 0.73) * arc,
+    );
+    guest.scale.x *= 1 + 0.29 * squash;
+    guest.scale.y *= 1 - 0.62 * squash;
+    guest.rotation = side * (u * 0.3 + throwUp * 6.3);
   }
 }

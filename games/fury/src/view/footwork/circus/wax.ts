@@ -73,15 +73,15 @@ export class BigTopless {
 
   private canopy(p: TapeFrame) {
     const { tick: t, a, b, side, u } = p;
-    const fall = 1 - ease.inQuad(t / a.tick);
-    const yank = ease.inQuad((t - b.tick + 23) / 23);
+    const fall = 1 - ease.smoothstep(t / a.tick);
+    const yank = ease.smoothstep((t - b.tick + 23) / 23);
     const strip = ease.linear((t - b.tick) / 56);
     const thud =
-      ease.outQuad((t - a.tick) / 9) - ease.outQuad((t - a.tick - 9) / 12);
+      ease.outQuad((t - a.tick - 3) / 9) - ease.outQuad((t - a.tick - 12) / 12);
     this.tent.visible = strip < 1;
     this.tent.position.set(
       a.x + (b.x - a.x) * yank + side * p.w * 0.44 * strip,
-      a.y + u * (46 + 22 * thud) - p.h * (fall + strip),
+      a.y + (b.y - a.y) * yank + u * 22 * thud - p.h * (fall + strip),
     );
     this.tent.rotation =
       side * (-0.2 * fall - 0.11 * thud + 0.17 * yank + 3.55 * strip);
@@ -96,20 +96,17 @@ export class BigTopless {
     const { tick: t, a, b, c, u, side } = p;
     const stick = ease.outCubic((t - a.tick) / 18);
     const pull = ease.smoothstep((t - b.tick + 22) / 22);
-    const rip = ease.linear((t - b.tick) / (c.tick - b.tick));
+    const rip = ease.linear((t - b.tick - 3) / (c.tick - b.tick - 3));
     const away = ease.inQuad((t - c.tick - 6) / 46);
     const cross = ease.smoothstep(rip);
-    const jump = 4 * rip * (1 - rip);
+    const jump = 4 * cross * (1 - cross);
     const x = a.x + (b.x - a.x) * pull + (c.x - b.x) * cross;
     const y = a.y + (b.y - a.y) * pull + (c.y - b.y) * cross;
     const clear = Math.min(202 * u, Math.max(64 * u, y - 151 * u));
     this.strip.visible = stick > 0;
     this.strip.position.set(
       x - side * away * p.w * 0.73,
-      y -
-        clear * jump -
-        u * (27 * pull * (1 - rip) - 41 * (1 - pull)) -
-        p.h * 0.38 * away,
+      y - clear * jump + u * 22 * (1 - pull) - p.h * 0.38 * away,
     );
     this.strip.rotation = side * (0.06 * pull + 6.28 * cross + 3.24 * away);
     this.strip.scale.set(
@@ -121,7 +118,7 @@ export class BigTopless {
       const fold = this.folds[i];
       if (!fold) continue;
       const k = (i - 2) * 0.25;
-      fold.position.set(207 * k, 54 * wave * (1 - 4 * k * k));
+      fold.position.set(207 * k, -216 * wave * k * k);
       fold.rotation = Math.atan2(-432 * wave * k, 207);
     }
   }
@@ -153,7 +150,7 @@ export class BigTopless {
       if (!tuft) continue;
       const impact = i % 2 === 0 ? b : c;
       const f = ease.linear((t - impact.tick - (i % 3)) / 51);
-      tuft.visible = f > 0 && f < 1;
+      tuft.visible = impact.held && f > 0 && f < 1;
       if (!tuft.visible) continue;
       const x = ((i % 7) - 3) * (31 + 62 * f);
       const y = f * (1 - f) * (610 + (i % 4) * 148);
@@ -166,6 +163,7 @@ export class BigTopless {
 
   /** The strands pull taut one after another before the final rip. */
   draw(p: TapeFrame) {
+    p.b.carrier = p.c.carrier = this.strip;
     this.canopy(p);
     this.peel(p);
     this.tear(p);

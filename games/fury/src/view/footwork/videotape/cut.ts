@@ -80,32 +80,31 @@ export class DirectorsCut {
 
   private clap(p: TapeFrame) {
     const { tick: t, a, b, c } = p;
-    const shut = 1 - ease.inQuad((t - a.tick + 17) / 17);
+    const shut = 1 - ease.smoothstep((t - a.tick + 17) / 17);
     const lift =
       ease.outCubic((t - a.tick - 4) / 17) -
-      ease.inQuad((t - b.tick + 16) / 16);
+      ease.smoothstep((t - b.tick + 16) / 16);
+    // Make the last cut from underneath. Cock the jaw halfway while
+    // the board turns over, leaving room to close just above the pads.
     const jaw =
-      ease.outCubic((t - b.tick - 4) / 26) -
-      ease.inQuad((t - c.tick + 21) / 21);
+      (ease.outCubic((t - b.tick - 4) / 26) -
+        ease.smoothstep((t - c.tick + 21) / 21)) *
+      (1 - 0.525 * ease.smoothstep((t - b.tick - 28) / 50));
     const flop = ease.outQuad((t - c.tick - 7) / 14);
-    const rise = shut + lift + jaw + flop * 0.36;
+    const rise = shut + lift + jaw + flop * 0.3;
     this.jaw.rotation = rise === 0 ? 0 : -rise * 1.13;
     for (let i = 0; i < this.prints.length; i++) {
       const ink = this.prints[i];
       const cue = p.takes[i];
-      if (ink && cue) ink.visible = t >= cue.tick;
+      if (ink && cue) ink.visible = cue.held;
     }
   }
 
   private spool(p: TapeFrame) {
     const wind = ease.smoothstep((p.tick - p.b.tick - 7) / 73);
     const throwOff = ease.outCubic((p.tick - p.c.tick) / 46);
-    const x = -119 + (113 * p.narrow - 45) * wind + 241 * throwOff;
-    const y =
-      -117 -
-      37 * Math.sin(p.tick * 0.082) -
-      172 * throwOff -
-      41 * p.narrow * wind;
+    const x = -119 - 94 * wind - 98 * throwOff;
+    const y = -117 - 37 * Math.sin(p.tick * 0.082) - 45 * throwOff + 255 * wind;
     this.reel.scale.set(0.54 + 0.08 * wind);
     this.reel.position.set(x, y);
     this.reel.rotation = 0.18 * p.tick + wind * 3;
@@ -116,28 +115,36 @@ export class DirectorsCut {
     this.leader.rotation = Math.atan2(dy, dx);
   }
 
-  /** The cutting plane passes through each group's centre on the exact impact tick. */
+  /** The jaw closes on the live target before the exposed prints spring out to the wing. */
   draw(p: TapeFrame) {
     const { tick: t, u, side, a, b, c } = p;
     const arrive = 1 - ease.outCubic(t / 31);
     const scoot = ease.smoothstep((t - a.tick - 5) / 28);
     const vault = ease.smoothstep((t - b.tick - 6) / 91);
-    const leave = ease.inQuad((t - c.tick - 5) / 52);
+    const recoil = ease.smoothstep((t - c.tick - 2) / 18);
+    const leave = ease.inQuad((t - c.tick - 29) / 30);
     const mid = 4 * vault * (1 - vault);
     const x = a.x + (b.x - a.x) * scoot + (c.x - b.x) * vault;
     const y = a.y + (b.y - a.y) * scoot + (c.y - b.y) * vault;
-    const lift = (182 + 39 * p.headroom) * mid + 107 * scoot * (1 - scoot);
+    const room = Math.max(0, c.y - p.ground + 159 * u);
+    const dive = vault * vault * (1 - ease.smoothstep((t - c.tick + 21) / 21));
+    const lift = (165 + 39 * p.headroom) * mid + 107 * scoot * (1 - scoot);
+    const wing = p.cx - side * p.w * 0.26;
+    const bill = p.ground - (109 + 106 * p.headroom) * u;
     const scale =
       u *
       (0.635 + 0.158 * scoot + (0.161 - 0.25 * p.narrow) * vault - 0.222 * mid);
     this.frame.position.set(
-      Math.min(p.w - 133 * scale, Math.max(133 * scale, x)) +
-        side * p.w * (0.53 * arrive - 0.59 * leave),
-      y - u * lift - p.h * (arrive * 0.43 + leave),
+      x + (wing - x) * recoil + side * p.w * (0.53 * arrive - 0.59 * leave),
+      y +
+        (bill - y) * recoil -
+        u * lift -
+        room * dive -
+        p.h * (arrive * 0.43 + leave),
     );
     this.frame.scale.set(side * scale, scale);
     this.frame.rotation =
-      side * (arrive * 0.59 + vault * Math.PI * 2 + leave * 3.3);
+      side * (arrive * 0.59 + vault * Math.PI + 0.12 * recoil + leave * 3.3);
     this.clap(p);
     this.spool(p);
   }

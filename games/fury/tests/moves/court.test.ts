@@ -1,26 +1,9 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { STEP } from '../../src/sim/tuning';
 import { commandShow } from '../../src/sim/types/command';
 import type { FootCode } from '../../src/sim/types/footwork';
-import { CourtShow } from '../../src/view/footwork/court/show';
-import { FOOTWORK_PICTURES } from '../../src/view/footwork/pictures';
-import { theatre } from '../support/theatre';
-import { shaderCanvas } from '../support/shader-canvas';
-
-async function theatreCourt(t: TestContext) {
-  shaderCanvas(t);
-  const art = theatre(t, 1152, 864);
-  await Promise.all(FOOTWORK_PICTURES.map((path) => art.load(path)));
-  const show = new CourtShow(art);
-  t.after(() => show.view.destroy({ children: true, context: true }));
-  const part = (name: string) => {
-    const prop = show.view.getChildByLabel(name, true);
-    if (!prop) throw new Error('Lost ' + name);
-    return prop;
-  };
-  return { show, art, part };
-}
+import { theatreCourt } from '../chains/docket';
 
 void test('the Boot of Justice hits the side of the real contact, flattens it and comes back with both kidneys', async (t) => {
   const { show, art, part } = await theatreCourt(t);

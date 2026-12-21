@@ -11,6 +11,10 @@ import { commandShow } from '../../../sim/types/command';
 import type { FootCode } from '../../../sim/types/footwork';
 import type { FuryArt } from '../../art';
 import { pictureOf } from '../../gear/acts';
+import type { ContactGrid } from '../contact';
+
+/** Crowds beyond these seats keep their regular exits. */
+export const FINALE_SEATS = 16;
 
 /** Stage coordinates put the top edge at zero and the pony on the centreline. */
 export class FinaleFrame {
@@ -22,6 +26,78 @@ export class FinaleFrame {
   third = 0;
   last = 0;
   score = commandShow('LRXRR.LL');
+
+  floor = 0;
+  unit = 1;
+  private readonly track = Array.from({ length: FINALE_SEATS }, () => ({
+    strike: -1,
+    x: 0,
+    y: 0,
+    tall: 0,
+    held: false,
+  }));
+  private count = 0;
+  private readonly next = { strike: -1, x: 0, y: 0, tall: 0, held: false };
+
+  /** Transform the forecast and all landed positions before the moving props are posed. @hot */
+  begin(unit: number, mirror: number, grid?: ContactGrid) {
+    this.count = 0;
+    this.unit = unit;
+    this.floor = grid
+      ? grid.ground / unit
+      : this.h * (this.h > this.w ? 0.83 : 0.76);
+    const lead = grid?.lead;
+    const next = this.next;
+    next.strike = lead?.strike ?? -1;
+    if (!lead || !grid || lead.strike < 0) return;
+    const scale = grid.zoom / unit;
+    next.x = lead.x * scale * mirror;
+    next.y = this.floor + lead.y * scale;
+    next.tall = lead.h * scale;
+  }
+
+  /** Authoritative contacts and the Practice flock are in the same local frame. @hot */
+  mark(strike: number, x: number, y: number, tall: number, held: boolean) {
+    const slot = this.track[this.count];
+    if (!slot) return;
+    slot.strike = strike;
+    slot.x = x;
+    slot.y = y;
+    slot.tall = tall;
+    slot.held = held;
+    this.count++;
+  }
+
+  /** Slot zero can lead its swing. A missed follow-up never inherits a previous guest. @hot */
+  aim(strike: number, rank = 0) {
+    const first = rank === 0;
+    for (let i = 0; i < this.count; i++) {
+      const point = this.track[i];
+      if (!point || point.strike !== strike) continue;
+      if (rank === 0) return point;
+      rank--;
+    }
+    if (first && this.next.strike === strike) return this.next;
+    return undefined;
+  }
+
+  /** Glances and predictions may steer a swing but cannot leave a severed head in it. @hot */
+  held(strike: number) {
+    for (let i = 0; i < this.count; i++) {
+      const point = this.track[i];
+      if (point?.strike === strike && point.held) return true;
+    }
+    return false;
+  }
+
+  /** A sweep takes its first actual casualty on each side of the split. @hot */
+  flank(side: number) {
+    for (let i = 0; i < this.count; i++) {
+      const point = this.track[i];
+      if (point?.held && (point.x < 0 ? -1 : 1) === side) return point;
+    }
+    return undefined;
+  }
 
   /** Active contact through the recovery, until the next wind-up starts. @hot */
   contact(lead: number) {
@@ -67,8 +143,12 @@ export abstract class EndAct {
   protected readonly rear = this.view.addChild(new Container());
   protected readonly front = this.view.addChild(new Container());
   abstract pose(f: FinaleFrame): void;
+  /** Time from first contact through the last visible recoil. @hot */
+  carryDuration(place: number) {
+    return 0.46 + 0.05 * (place % 3);
+  }
   /** A moving prop can carry the guest from its real contact into the act. */
-  carry?(
+  abstract carry(
     guest: Sprite,
     f: FinaleFrame,
     x: number,
@@ -76,6 +156,7 @@ export abstract class EndAct {
     u: number,
     at: number,
     place: number,
+    seat: number,
   ): void;
 }
 

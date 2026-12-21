@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { FuryArt } from '../../art';
 import { ventImpulse } from '../../scenery/vents/marks';
@@ -9,6 +9,20 @@ import {
   FinaleScatter,
   propEyes,
 } from './stage';
+
+class AshPoint {
+  x = 0;
+  y = 0;
+
+  /** The near side of the meteor hits the mark. Its tail stays on the far side. @hot */
+  aim(f: FinaleFrame, index: number, time: number, home: number) {
+    const subject = f.aim(index);
+    const reach = ease.smoothstep((f.age - time + 0.33) / 0.31);
+    this.x = home + ((subject?.x ?? home) - home) * reach;
+    const low = f.floor - 82;
+    this.y = low + ((subject?.y ?? low) - low) * reach;
+  }
+}
 
 class Rump {
   readonly view = new Container({ label: 'surprised dinosaur' });
@@ -33,25 +47,36 @@ class Rump {
   }
 
   /** Only the far end spots the ricochet coming back. @hot */
-  brace(f: FinaleFrame) {
+  brace(f: FinaleFrame, start: AshPoint, end: AshPoint) {
     const { w, h, age, first, second, last } = f;
     const tuck = ventImpulse(age, first - 0.23, first - 0.09, first);
     const spring = ventImpulse(age, first, first + 0.067, second);
-    const shuffle = ease.smoothstep((age - second) / (last - second));
     const duck = ventImpulse(age, last - 0.35, last - 0.122, last);
     const leave = ease.outQuad((age - last) / 0.64);
     const arrive = ease.outCubic(age / 0.24);
+    const flip = end.x > 0 ? -1 : 1;
+    const turn = ease.smoothstep((age - last + 0.31) / 0.26);
+    const sign = 1 + (flip - 1) * turn;
+    const bound = 4 * turn * (1 - turn);
+    const transfer = end.x - start.x;
+    const x = start.x + transfer * turn - 72 * sign;
+    const y = start.y + (end.y - start.y) * turn - 10;
     this.view.position.set(
-      w * (-0.245 + 0.095 * shuffle) -
+      x -
         188 * (1 - arrive) -
         36 * spring +
         16 * duck -
-        w * 0.34 * leave,
-      h * 0.488 +
-        29 * tuck -
-        24 * spring +
-        25 * duck -
-        0.185 * h * Math.sin(Math.PI * leave),
+        w * 0.43 * leave * sign,
+      y +
+        23 * tuck -
+        58 * spring +
+        23 * duck -
+        0.23 * h * Math.sin(Math.PI * leave) -
+        bound * Math.min(0.32 * h, Math.abs(transfer) * 0.64),
+    );
+    this.view.scale.set(
+      sign * (1 + 0.13 * tuck - 0.09 * spring),
+      1 - 0.16 * tuck + 0.09 * spring,
     );
     this.view.rotation =
       -0.04 + 0.27 * tuck - 0.34 * spring + 0.37 * duck - 6.1 * leave;
@@ -64,6 +89,9 @@ class Rump {
 
 /** A backhanded asteroid return. The second serve cracks it into two incoming fireballs. */
 export class CretaceousVolley extends EndAct {
+  private readonly first = new AshPoint();
+  private readonly second = new AshPoint();
+  private readonly last = new AshPoint();
   private readonly rex;
   private readonly rock;
   private readonly chip;
@@ -121,26 +149,37 @@ export class CretaceousVolley extends EndAct {
   /** A pair of joined parabolas keep both flybys locked to the two butt strikes. @hot */
   private flight(f: FinaleFrame) {
     const { age, w, h, first, second, last } = f;
-    const x0 = -0.245 * w + 144;
-    const x1 = 0.338 * w;
-    const x2 = -0.15 * w + 153;
+    const a = this.first;
+    const b = this.second;
+    const c = this.last;
     const incoming = ease.inQuad(age / first);
     const outbound = ease.linear((age - first) / (second - first));
-    const returnTrip = ease.linear((age - second) / (last - second));
+    const back = ease.linear((age - second) / (last - second));
+    const opposite = c.x > 0;
+    const edge = opposite ? -41 : 41;
+    const x0 = a.x + 39;
+    const x1 = b.x - 37;
+    const x2 = c.x + edge;
     const x =
-      0.58 * w * (1 - incoming) +
+      0.63 * w * (1 - incoming) +
       x0 * incoming +
       (x1 - x0) * outbound +
-      (x2 - x1) * returnTrip;
-    const arc = outbound * (1 - outbound) + returnTrip * (1 - returnTrip);
-    this.rock.position.set(x, h * (0.227 + 0.295 * incoming - 0.57 * arc));
-    this.rock.rotation =
-      Math.PI *
-      (ease.smoothstep(outbound * 2) + ease.smoothstep(returnTrip * 2));
-    this.rock.scale.set((155 + 37 * returnTrip) / 288);
-    this.recoil.fly(age - first, x0 - 42, h * 0.506, 140);
-    this.dust.fly(age - second, x1, h * 0.491, 107);
-    this.split.fly(age - last, x2 - 46, h * 0.51, 174);
+      (x2 - x1) * back;
+    const y =
+      0.19 * h * (1 - incoming) +
+      a.y * incoming +
+      (b.y - a.y) * outbound +
+      (c.y - b.y) * back;
+    const arc = 4 * (outbound * (1 - outbound) + back * (1 - back));
+    this.rock.position.set(x, y - 18 - h * 0.365 * arc);
+    const turn =
+      ease.smoothstep(outbound * 2) +
+      (opposite ? 0 : ease.smoothstep(back * 2));
+    this.rock.rotation = Math.PI * turn;
+    this.rock.scale.set((155 + 37 * back) / 288);
+    this.recoil.fly(f.held(0) ? age - first : -1, a.x, a.y, 140);
+    this.dust.fly(f.held(1) ? age - second : -1, b.x, b.y, 101);
+    this.split.fly(f.held(2) ? age - last : -1, c.x, c.y, 174);
   }
 
   /** The last shell cracks only on contact. Two fragments head down opposite lanes. @hot */
@@ -149,25 +188,57 @@ export class CretaceousVolley extends EndAct {
     const u = ease.outQuad(age / 0.5);
     this.chip.visible = age >= 0;
     this.sparks.visible = age >= 0 && age < 0.34;
-    this.sparks.position.set(this.rock.x - 65, this.rock.y);
+    const twin = f.aim(2, 1);
+    const x = twin?.x ?? this.last.x;
+    const y = twin?.y ?? this.last.y;
+    const direction = twin && x > this.last.x ? 1 : -1;
+    this.sparks.position.set(this.last.x, this.last.y);
     this.sparks.scale.set(1.35 * ease.outBack(age / 0.1));
     this.sparks.alpha = 1 - ease.smoothstep((age - 0.13) / 0.21);
+    const arc = 4 * u * (1 - u);
     this.chip.position.set(
-      this.rock.x + (-0.474 * f.w - this.rock.x) * u,
-      this.rock.y + f.h * (0.15 * u - 0.39 * u * (1 - u)),
+      x + (direction * 0.59 * f.w - x) * u,
+      y - 17 - arc * 0.195 * f.h,
     );
     this.chip.rotation = -3.5 * u;
-    this.chip.scale.set(0.39 * ease.outCubic(age / 0.09));
-    this.rock.x += (0.494 * f.w - this.rock.x) * u;
-    this.rock.y += f.h * (0.058 * u - 0.57 * u * (1 - u));
+    this.chip.scale.set(0.2 + 0.22 * ease.outCubic(age / 0.09));
+    this.rock.x += (-direction * 0.59 * f.w - this.rock.x) * u;
+    this.rock.y -= f.h * 0.25 * arc;
     this.rock.rotation += 5 * u;
     this.rock.alpha = this.chip.alpha = 1 - ease.smoothstep((u - 0.73) / 0.27);
   }
 
   /** @hot */
   pose(f: FinaleFrame) {
-    this.rex.brace(f);
+    this.first.aim(f, 0, f.first, -0.21 * f.w);
+    this.second.aim(f, 1, f.second, 0.31 * f.w);
+    this.last.aim(f, 2, f.last, -0.178 * f.w);
+    this.rex.brace(f, this.first, this.last);
     this.flight(f);
     this.volley(f);
+  }
+
+  /** Like stones off deep water, each victim briefly flattens before climbing. @hot */
+  override carry(
+    guest: Sprite,
+    f: FinaleFrame,
+    x: number,
+    y: number,
+    u: number,
+    at: number,
+    place: number,
+  ) {
+    const hit = ease.outQuad(u / 0.08) - ease.outBack((u - 0.08) / 0.21);
+    const dir = x < 0 ? -1 : 1;
+    const rise = 4 * u * (1 - u);
+    const climb = Math.min(y * 0.78, f.h * 0.49 + 11 * place);
+    const distance = at === f.last ? 0.49 : 0.32;
+    guest.position.set(
+      x + (dir * f.w * distance - x) * u,
+      y - rise * climb - 44 * u,
+    );
+    guest.scale.x *= 1 + 0.38 * hit;
+    guest.scale.y *= 1 - 0.54 * hit;
+    guest.rotation = dir * u * 9.3;
   }
 }

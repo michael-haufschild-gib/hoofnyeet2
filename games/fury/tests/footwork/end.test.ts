@@ -7,6 +7,7 @@ import { fitLayout } from '../../src/view/stage';
 import { EndShow } from '../../src/view/footwork/end/show';
 import { actorPath } from '../../src/view/players/program';
 import type { paintGrid } from '../../src/view/scenery/paint-grid';
+import { shaderCanvas } from '../support/shader-canvas';
 import { isPaintedSprite, theatre } from '../support/theatre';
 
 const STUNTS = [
@@ -18,6 +19,7 @@ const STUNTS = [
 ] as const;
 
 async function rig(t: TestContext) {
+  shaderCanvas(t);
   const art = theatre(t, 1152, 864);
   await Promise.all(
     [
@@ -301,4 +303,56 @@ void test('the escaping eye flies out of the knot into the moving pull tab befor
       previous = held.y;
     }
   }
+});
+
+void test('the full rip meets along every moving edge without painting four layers of fabric over the same phone pixels', async (t) => {
+  const { show, draw } = await rig(t);
+  show.start('LRXRR.RX', 1, true);
+  const surface = (part: string) => {
+    const stripe = show.view
+      .getChildrenByLabel(part, true)
+      .find((n): n is ReturnType<typeof paintGrid> => 'geometry' in n);
+    if (!stripe) assert.fail('Missing ' + part);
+    return stripe.geometry.positions;
+  };
+  const centre = surface('beyond the lining');
+  const stripes = ['inside reality', 'torn welt', 'inner cuffs'].map(surface);
+  const last = centre.length / 4 - 1;
+  for (const age of [0.31, 1.1, 1.47, when('LRXRR.RX', 0), 2.48, 2.68]) {
+    draw(age);
+    for (let row = 0; row <= last; row++) {
+      let l = centre[4 * row];
+      let r = centre[4 * row + 2];
+      for (let i = stripes.length - 1; i >= 0; i--) {
+        const stripe = stripes[i];
+        if (!stripe) assert.fail('Missing hem');
+        const a = row * 4;
+        const b = (2 * last - row) * 4;
+        assert.equal(stripe[a + 2], l);
+        assert.equal(stripe[b], r);
+        assert.equal(stripe[a + 1], centre[a + 1]);
+        assert.equal(stripe[b + 1], centre[a + 1]);
+        l = stripe[a];
+        r = stripe[b + 2];
+      }
+    }
+  }
+});
+
+void test('a vertical pull still gives the gut string a round neck where it picks up the closest opponent', async (t) => {
+  const { show, art, find } = await rig(t);
+  show.start('LRXRR.RX', -1);
+  show.hit(225, 358, 95, art.actor('sheep'), 0);
+  show.draw(when('LRXRR.RX', 0), 540, 500, { ground: 405, zoom: 1 });
+  const cord = show.view
+    .getChildrenByLabel('elastic gut', true)
+    .find((n): n is ReturnType<typeof paintGrid> => 'geometry' in n);
+  if (!cord) assert.fail('Missing cord');
+  const points = cord.geometry.positions;
+  const [x = 0, y = 0, right = 0, bottom = 0] = points.slice(-4);
+  const heart = find('racing heart');
+  assert.ok(Math.abs(x - right) > 14);
+  assert.ok(Math.abs(Math.hypot(x - right, y - bottom) - 28) < 0.01);
+  assert.ok(Math.abs((x + right) * 0.5 - heart.x) < 0.01);
+  assert.ok(Math.abs((y + bottom) * 0.5 - heart.y) < 0.01);
 });

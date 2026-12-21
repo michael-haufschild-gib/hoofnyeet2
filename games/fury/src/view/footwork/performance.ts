@@ -69,7 +69,10 @@ export class FootworkShow {
     texture: Texture | undefined,
     strike: number,
   ) {
-    if (this.view.visible) this.performance?.hit(x, y, tall, texture, strike);
+    return (
+      this.view.visible &&
+      this.performance?.hit(x, y, tall, texture, strike) === true
+    );
   }
 
   /** Local show time includes its comic release after the last damaging beat. */

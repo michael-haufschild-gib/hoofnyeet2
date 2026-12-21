@@ -271,6 +271,19 @@ void test('the prom ewe catches the running teeth and holds the same socket thro
   assert.equal(seen('film contact').length, 3);
 });
 
+void test('the prom ewe hangs beneath a high Practice cut so her face stays inside a shallow rehearsal window', async (t) => {
+  const { show, draw, find } = await matinee(t);
+  for (const side of [-1, 1] as const) {
+    show.start('LLXRR.LRL', side, true);
+    for (const tick of [220, 225, 234, 248, 257]) {
+      draw(tick, 320, 194);
+      const face = find('prom ewe').toGlobal({ x: -118, y: 18 });
+      assert.ok(face.y > 16 && face.y < 178, String(tick));
+      assert.ok(face.x > 16 && face.x < 304, String(tick));
+    }
+  }
+});
+
 void test('preempting the belt film drops the gunner and all prior victims before a fresh live showing', async (t) => {
   const { show, draw, seen, art } = await matinee(t);
   show.start('LLXRR.RX', 1);
@@ -293,8 +306,8 @@ void test('preempting the belt film drops the gunner and all prior victims befor
 
 void test('the salesman dodges the first two blasts and lands under his own last drum on a phone', async (t) => {
   const { show, draw, find, seen } = await matinee(t);
-  const seller = find('barrel seller');
   show.start('LLXRR.RR', -1, true);
+  const seller = find('barrel seller');
   for (const tick of [48, 142]) {
     draw(tick, 305, 504);
     assert.ok(seller.x < 105);

@@ -4,8 +4,6 @@ import type { TapeFrame } from './projection';
 import type { FuryArt } from '../../art';
 import { FootworkContact, type ContactGrid } from '../contact';
 
-const SAW_HEIGHTS = [-107, 39, 89];
-
 function pop() {
   return new Graphics({ label: 'film contact' })
     .poly([
@@ -143,6 +141,7 @@ export class MovieExtra {
   hit(x: number, y: number, size: number, texture: Texture | undefined) {
     this.point.set(x, y, Math.max(1, size));
     this.texture = texture ?? Texture.EMPTY;
+    return this.texture !== Texture.EMPTY;
   }
 
   /** Aim the prop at the same group of extras on either side of a turn. */
@@ -154,29 +153,25 @@ export class MovieExtra {
     return this.point;
   }
 
-  private practice(p: TapeFrame, shot: TapeFrame['a'], rank: number) {
-    this.texture = this.wool;
-    this.size = p.u * (shot.capacity === 3 ? 69 : 82);
-    if (shot.lane) {
-      const offset = rank - (shot.capacity - 1) * 0.5;
-      this.x = shot.x + shot.lane * offset * Math.min(p.w * 0.124, p.u * 82);
-      this.y = shot.y;
-      return;
-    }
-    const lane = p.side * (rank === 1 ? -1 : 1);
-    if (p.saw) {
-      this.x = p.cx + lane * p.w * (rank === 0 ? 0.217 : 0.382);
-      this.y = shot.y + p.u * (SAW_HEIGHTS[rank] ?? 0);
-      return;
-    }
-    this.x = p.cx + lane * p.w * (rank === 2 ? 0.378 : 0.215);
-    this.y = shot.y + p.u * (rank === 2 ? 30 : -11);
+  private carry(prop: Container, age: number, rank: number, u: number) {
+    const bind = ease.smoothstep((age - 2) / 11);
+    const distance = 31 * u * (rank === 0 ? -1 : 1);
+    const cos = Math.cos(prop.rotation);
+    const sin = Math.sin(prop.rotation);
+    const snug = 1 - (1 - Math.min(1, (55 * u) / this.size)) * bind;
+    this.face.scale.x *= snug;
+    this.face.scale.y *= snug;
+    this.face.position.set(
+      this.x + (prop.x + cos * distance - this.x) * bind,
+      this.y + (prop.y + sin * distance - this.y) * bind,
+    );
+    this.face.rotation = bind * Math.atan2(sin, cos);
   }
 
   private extra(p: TapeFrame, age: number, rank: number) {
     const entry = ease.outCubic((age + 35 - 3 * rank) / 22);
     const split = p.cut && age >= 0;
-    const throwTime = ease.linear(age / 42);
+    const throwTime = ease.linear((age - 3) / 39);
     const moving = 4 * throwTime * (1 - throwTime);
     const incoming = p.practice && entry > 0;
     this.face.visible =
@@ -188,11 +183,12 @@ export class MovieExtra {
     const advance = (1 - entry) * p.w * 0.47;
     const depth = this.size / Math.max(1, this.texture.height);
     this.face.texture = this.texture;
-    this.face.scale.set(-this.dir * depth, depth);
-    this.face.alpha =
-      age < 0
-        ? 1
-        : (p.practice ? 1 : 0.72) * (1 - ease.smoothstep(throwTime * 3 - 2));
+    const compress = ease.linear(age / 2) * (1 - ease.outQuad((age - 3) / 8));
+    this.face.scale.set(
+      -this.dir * depth * (1 + 0.24 * compress),
+      depth * (1 - 0.31 * compress),
+    );
+    this.face.alpha = 1 - ease.smoothstep(throwTime * 3 - 2);
     this.face.position.set(
       this.x + this.dir * (advance + p.u * throwTime * (141 + 23 * rank)),
       this.y +
@@ -241,7 +237,7 @@ export class MovieExtra {
     this.burst.scale.set(this.dir * z, z);
     this.burst.alpha = 1 - ease.smoothstep((age - 3) / 9);
     const drift = ease.outCubic(age / 39);
-    this.drops.visible = age < 39;
+    this.drops.visible = age < 39 && this.texture !== Texture.EMPTY;
     this.drops.position.set(
       this.x + this.dir * z * 26 * drift,
       this.y + z * age * (age * 0.107 - 2.9),
@@ -253,11 +249,14 @@ export class MovieExtra {
 
   private smear(p: TapeFrame, shot: TapeFrame['a'], age: number) {
     if (age < 0 || age >= 11) return;
-    const origin = shot.lane ? shot.x : p.cx;
-    const start = shot.lane ? shot.y : p.ground - shot.launch * p.u;
+    const direct = shot.lane || p.saw;
+    const source = direct ? undefined : shot.carrier;
+    const origin = source?.x ?? shot.targets[0].x;
+    const start =
+      source?.y ?? (direct ? shot.targets[0].y : p.ground - shot.launch * p.u);
     const dx = this.x - origin,
       dy = this.y - start;
-    if (shot.lane && Math.abs(dx) < 92 * p.u && Math.abs(dy) < 36 * p.u) return;
+    if (direct && Math.abs(dx) < 92 * p.u && Math.abs(dy) < 36 * p.u) return;
     this.slash.visible = true;
     this.slash.position.set(origin, start);
     this.slash.scale.set(Math.hypot(dx, dy), p.u);
@@ -271,12 +270,19 @@ export class MovieExtra {
     this.slash.visible = false;
     if (this.top && this.bottom)
       this.top.node.visible = this.bottom.node.visible = false;
-    if (p.practice) this.practice(p, shot, rank);
+    const mark = shot.targets[rank];
+    if (p.practice && mark) {
+      this.texture = this.wool;
+      this.size = p.u * (shot.capacity === 3 ? 69 : 82);
+      this.x = mark.x;
+      this.y = mark.y;
+    }
     if (!this.size) return;
     this.dir = shot.lane || Math.sign(this.x - p.cx) || p.side;
     const age = p.tick - shot.tick;
-    if (p.practice || age >= 0) shot.targets[rank]?.set(this.x, this.y);
     this.extra(p, age, rank);
+    if (shot.carrier && this.face.visible && age >= 0)
+      this.carry(shot.carrier, age, rank, p.u);
     this.smear(p, shot, age);
     this.contact(p, age, rank);
   }

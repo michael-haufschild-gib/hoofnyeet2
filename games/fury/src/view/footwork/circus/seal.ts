@@ -81,17 +81,18 @@ class Screamer {
     const z = index;
     const k = ease.linear((t - a.tick - z * 3) / (25 + z * 3));
     const hit = z === 2 ? b : c;
-    const release = ease.linear(
+    const release = ease.smoothstep(
       (t - hit.tick + (z === 2 ? 17 : 29)) / (z === 2 ? 17 : 29),
     );
-    const escape = ease.linear((t - hit.tick) / 45);
+    const escape = ease.linear((t - hit.tick - 3) / 42);
     const sway = Math.sin(0.092 * t - z * 0.39);
+    const weight = 0.9 + 0.45 * p.headroom;
     const x = orb.x + side * u * (5 + z * 8) * sway;
-    const y = orb.y - u * (58 + 46 * z);
+    const y = orb.y - 138 * orb.scale.y - u * weight * (23 + 47 * z);
     const goal = hit.targets[z === 2 ? 0 : z] ?? hit;
     const homeX = a.x + (x - a.x) * k + side * (z - 1) * 271 * u * k * (1 - k);
     const homeY = a.y + (y - a.y) * k - u * 193 * k * (1 - k);
-    this.view.visible = k > 0 && escape < 1;
+    this.view.visible = a.held && k > 0 && escape < 1;
     if (!this.view.visible) return;
     this.view.position.set(
       homeX + (goal.x - homeX) * release + side * escape * p.w * 0.48,
@@ -100,7 +101,8 @@ class Screamer {
         u * 156 * release * (1 - release) -
         u * 451 * escape * (1 - escape),
     );
-    this.view.scale.set(-side * u, u);
+    const size = u * weight * ease.outQuad(k * 3.6);
+    this.view.scale.set(-side * size, size);
     this.view.rotation =
       side * (0.19 * sway - 5.9 * (1 - k) + 6.2 * release + 7 * escape);
     this.view.alpha = 1 - ease.smoothstep((escape - 0.68) / 0.32);
@@ -134,7 +136,7 @@ export class BalancingAct {
 
   /** The stack follows the real nose socket while the flippers stay planted. */
   draw(p: TapeFrame) {
-    const { u, tick: t, side, a, c } = p;
+    const { u, tick: t, side, a, b, c } = p;
     const arrive = 1 - ease.outCubic(t / 29);
     const leave = ease.inQuad((t - c.tick - 5) / 51);
     const lean = Math.sin(t * 0.085);
@@ -148,15 +150,24 @@ export class BalancingAct {
     this.seal.scale.set(-side * size, size);
     this.seal.rotation = side * (0.116 * lean + 0.38 * throwUp + 0.36 * leave);
     this.view.toLocal(NOSE, this.seal, this.nose);
+    // Without a first catch the seal must juggle the ball itself for the next two blows.
+    const target = a.held || t < 113 ? a : t < 171 ? b : c;
+    const age = t - target.tick;
     const hit =
-      ease.linear((t - a.tick + 22) / 22) - ease.linear((t - a.tick) / 25);
+      ease.smoothstep((age + 19) / 19) - ease.smoothstep((age - 3) / 17);
     const arc = 4 * hit * (1 - hit);
-    const y = this.nose.y - 34 * u;
+    const radius = (34 + 8 * p.headroom) * u;
+    const y = this.nose.y - radius;
     this.ball.position.set(
-      this.nose.x + (a.x - this.nose.x) * hit + side * arc * 77 * u,
-      y + (a.y - y) * hit - 77 * arc * u,
+      this.nose.x + (target.x - this.nose.x) * hit + side * arc * 66 * u,
+      y + (target.y - y) * hit - 65 * arc * u,
     );
-    this.ball.scale.set((34 * u) / 138);
+    const squash =
+      ease.linear((age + 1) / 3) * (1 - ease.outQuad((age - 3) / 8));
+    this.ball.scale.set(
+      (radius * (1 + 0.34 * squash)) / 138,
+      (radius * (1 - 0.29 * squash)) / 138,
+    );
     this.ball.rotation = side * (0.099 * t + hit * 2.3);
     for (let i = 0; i < this.heads.length; i++)
       this.heads[i]?.balance(p, this.ball, i);

@@ -314,6 +314,8 @@ export class Blows {
   private aim: Kick | null = null;
   span = 290;
   private readonly active = new Map<number, Blow>();
+  /** A successful transfer replaces the normal fling for just that ticket. */
+  readonly carried = new Set<number>();
 
   /** The matching hit follows in this same batch, sometimes behind a cleave. */
   expect(ev: Kick) {
@@ -340,6 +342,7 @@ export class Blows {
     time: number,
     surviving: boolean,
   ) {
+    if (this.carried.has(ev.uid)) return;
     // A cleaved round can hit its owner in the same swing. Keep the one
     // compression already pinned to the heel while the barrel kicks back.
     if (ev.type === 'hit' && ev.returned !== undefined) {
@@ -403,5 +406,6 @@ export class Blows {
   clear() {
     this.aim = null;
     this.active.clear();
+    this.carried.clear();
   }
 }

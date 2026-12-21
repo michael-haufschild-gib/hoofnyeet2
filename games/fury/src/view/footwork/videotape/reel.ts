@@ -26,8 +26,8 @@ export class StuntReel {
     this.bill = bill;
     this.view.addChild(this.stage, this.clip);
     this.stage.mask = this.clip;
-    const cast = this.stage.addChild(new Container());
     for (const film of Object.values(bill)) this.stage.addChild(film.view);
+    const cast = this.stage.addChild(new Container());
     const fx = this.stage.addChild(new Container());
     this.extras = Array.from(
       { length: 6 },
@@ -53,11 +53,14 @@ export class StuntReel {
     texture: Texture | undefined,
     strike: number,
   ) {
-    if (!this.active || this.frame.practice) return;
+    if (!this.active || this.frame.practice) return false;
     const take = this.frame.takes[strike];
-    if (!take || take.hits >= take.capacity) return;
-    this.extras[take.first + take.hits]?.hit(x, y, tall, texture);
+    if (!take || take.hits >= take.capacity) return false;
+    const extra = this.extras[take.first + take.hits];
+    if (!extra) return false;
+    if (extra.hit(x, y, tall, texture)) take.loans++;
     take.hits++;
+    return true;
   }
 
   private contacts(width: number, height: number, grid?: ContactGrid) {
@@ -66,6 +69,7 @@ export class StuntReel {
       for (let i = 0; i < take.hits; i++) {
         const point = this.extras[take.first + i]?.project(width, height, grid);
         if (!point) continue;
+        take.targets[i]?.copyFrom(point);
         take.sumX += point.x;
         take.sumY += point.y;
       }
@@ -84,12 +88,12 @@ export class StuntReel {
     if (!this.stage.visible) return true;
     this.clip.scale.set(width, height);
     if (!this.frame.practice) this.contacts(width, height, grid);
-    this.frame.sample(tick, width, height);
+    this.frame.sample(tick, width, height, grid);
+    this.active.draw(this.frame);
     for (const take of this.frame.takes) {
       for (let i = 0; i < take.capacity; i++)
         this.extras[take.first + i]?.draw(this.frame, take, i);
     }
-    this.active.draw(this.frame);
     return true;
   }
 

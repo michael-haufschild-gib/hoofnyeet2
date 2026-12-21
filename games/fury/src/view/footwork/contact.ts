@@ -2,7 +2,9 @@ import { fightZoom } from '../controls/gravity';
 import type { Layout } from '../stage';
 
 /** The live floor can sit above the nominal one to leave room for the pads. */
-export type ContactGrid = Pick<Layout, 'zoom' | 'ground'>;
+export type ContactGrid = Pick<Layout, 'zoom' | 'ground'> & {
+  readonly lead?: Readonly<{ strike: number; x: number; y: number; h: number }>;
+};
 
 /** A fixed impact on the fighting floor. The surrounding act can reflow independently. */
 export class FootworkContact {

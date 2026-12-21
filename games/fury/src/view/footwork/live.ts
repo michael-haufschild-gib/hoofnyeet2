@@ -10,8 +10,9 @@ import type { CastView } from '../cast';
 import { CONTACT_LANE } from '../pony/strike';
 import type { FuryStage, Layout } from '../stage';
 import { FootworkShow } from './performance';
+import { StrikeTarget } from './target';
 
-type Cast = Pick<CastView, 'where' | 'portrait'>;
+type Cast = Pick<CastView, 'where' | 'portrait' | 'blows'>;
 type Hit = Extract<FuryEvent, { type: 'hit' }>;
 type Death = Extract<FuryEvent, { type: 'kill' }>;
 
@@ -19,8 +20,8 @@ type Death = Extract<FuryEvent, { type: 'kill' }>;
 // Acts that keep both corners busy or the whole rail clear keep the wide bill.
 const FREE_CORNER: Partial<Record<FootCode, 'same' | 'opposite'>> = {
   'LLRR.LLR': 'opposite', // rising tread
-  'LRRL.LL': 'same', // sausage
-  'LRRL.RR': 'opposite', // skillet
+  'LRRL.LL': 'opposite', // sausage
+  'LRRL.RR': 'same', // skillet
   'LRRL.RX': 'same', // pressed duck
   'LLRLR.LL': 'same', // pliers
   'LLRLR.LLR': 'same', // escaping cow
@@ -57,9 +58,17 @@ function fallen(
   return undefined;
 }
 
+// The boss and bank already own their final bows.
+function loan(cast: Cast, s: FuryState, victim?: Death) {
+  if (!victim || victim.kind === 'boss' || victim.kind === 'pinata') return;
+  const texture = cast.portrait(s, victim);
+  return texture.width > 1 ? texture : undefined;
+}
+
 type Grid = Pick<Layout, 'width' | 'play' | 'zoom' | 'cx' | 'ground' | 'roof'>;
 interface Take {
   readonly show: FootworkShow;
+  readonly aim: StrikeTarget;
   readonly release: ReturnType<typeof startFootworkSound>;
   readonly mark: FootMark;
   readonly start: number;
@@ -102,15 +111,18 @@ export class LiveFootwork {
     return show ?? new FootworkShow(this.art);
   }
 
-  private open(mark: FootMark, tick: number) {
+  private open(mark: FootMark, s: FuryState, cast: Cast) {
+    const current = s.meter.special;
+    const move = current?.footwork?.code === mark.code ? current : undefined;
     const show = this.borrow(mark.code);
     show.start(mark.code, mark.side);
     this.stage.actors.addChild(show.view);
     this.live.push({
       show,
       mark,
-      start: tick,
-      release: startFootworkSound(this.audio, mark.code, mark.side),
+      start: s.step,
+      aim: new StrikeTarget(cast, move),
+      release: startFootworkSound(this.audio, mark.code, mark.side, 'live'),
     });
   }
 
@@ -136,16 +148,19 @@ export class LiveFootwork {
     const grid = roof || take.grid.roof ? take.grid : this.stage.layout;
     const member = cast.where(ev.uid);
     const victim = fallen(events, from, ev.uid);
+    take.release.hit(ticket.strike, victim !== undefined);
     const height = member?.h ?? (victim ? actorDef(victim.actor).h : 72);
     const x = member?.x ?? ev.x;
     const y = member?.y ?? -ev.y - height / 2;
-    take.show.hit(
+    const portrait = loan(cast, s, victim);
+    const taken = take.show.hit(
       grid.cx + x * grid.zoom,
       grid.ground + y * grid.zoom,
       height * grid.zoom,
-      victim ? cast.portrait(s, victim) : undefined,
+      portrait,
       ticket.strike,
     );
+    if (taken && portrait) cast.blows.carried.add(ev.uid);
   }
 
   // Only advancing fights can reclaim future cues after the device wakes.
@@ -157,10 +172,11 @@ export class LiveFootwork {
 
   /** Read contacts before normal combat removes fallen actors. */
   read(cast: Cast, s: FuryState, events: readonly FuryEvent[]) {
+    if (cast.blows.carried.size) cast.blows.carried.clear();
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
       if (ev?.type === 'special' && ev.stage === 'fire' && ev.footwork)
-        this.open(ev.footwork, s.step);
+        this.open(ev.footwork, s, cast);
       if (ev?.type === 'hit' && ev.footwork)
         this.strike(cast, s, ev, events, i + 1);
     }
@@ -179,7 +195,15 @@ export class LiveFootwork {
       const age =
         (s.step - take.start) * STEP + Math.max(0, renderTime - s.time);
       const grid = place(take, this.stage.layout, ponyDepth, s.step);
-      if (!take.show.draw(age, grid.width, grid.play, press, grid))
+      if (
+        !take.show.draw(
+          age,
+          grid.width,
+          grid.play,
+          press,
+          take.aim.screen(s, grid),
+        )
+      )
         this.retire(i);
     }
   }

@@ -178,12 +178,13 @@ export class CoalShow {
 
   /** Record a real impact in playable-box pixels before the original cast is released. */
   hit(x: number, y: number, tall: number, texture: Texture | undefined) {
-    if (!this.view.visible || this.count >= CAPACITY) return;
+    if (!this.view.visible || this.count >= CAPACITY) return false;
     if (this.practice) {
       this.practice = false;
       for (const seat of this.seats) seat.clear();
     }
     this.seats[this.count++]?.place(x, y, tall, texture);
+    return true;
   }
 
   /** Volunteers occupy a staggered gallery, never the cook's runway. @hot */

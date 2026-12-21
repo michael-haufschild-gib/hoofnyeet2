@@ -44,8 +44,8 @@ export class TheatreStrip {
   }
 }
 
-function tongue(parent: Container) {
-  const brass = parent.addChild(new Graphics());
+function tongue() {
+  const brass = new Graphics();
   brass.label = 'zip tooth';
   brass.context.batchMode = 'batch';
   brass
@@ -57,6 +57,20 @@ function tongue(parent: Container) {
   return brass;
 }
 
+/** Both hems join at the closed point. Use the return half of the strip for the far edge. @hot */
+function hem(
+  mesh: TheatreStrip,
+  row: number,
+  y: number,
+  x: number,
+  radius: number,
+  mid: number,
+  inside: number,
+) {
+  mesh.edge(row, x - radius, y, mid - inside, y);
+  mesh.edge(2 * COUNT - row, mid + inside, y, x + radius, y);
+}
+
 class Lacing {
   private readonly rail;
   private readonly piping;
@@ -64,11 +78,16 @@ class Lacing {
   private readonly side;
   private prevX = 0;
   private prevY = 0;
-  constructor(layer: Container, side: number) {
+  constructor(layer: Container, side: number, brass: Graphics) {
     this.side = side;
     this.rail = new TheatreStrip(layer, 'denim facing', COUNT, 0x462244);
     this.piping = new TheatreStrip(layer, 'salmon piping', COUNT, 0xec6174);
-    this.teeth = Array.from({ length: COUNT }, () => tongue(layer));
+    this.teeth = Array.from({ length: COUNT }, (_, i) => {
+      const tooth =
+        side < 0 && i === 0 ? brass : new Graphics({ context: brass.context });
+      tooth.label = brass.label;
+      return layer.addChild(tooth);
+    });
   }
 
   /** The outside edges lengthen as the slider bends the rails apart. @hot */
@@ -104,6 +123,9 @@ class Lacing {
 export class RealitySeam {
   readonly view = new Container({ label: 'torn universe' });
   private readonly lining;
+  private readonly rim;
+  private readonly fold;
+  private readonly hollow;
   private readonly left;
   private readonly right;
   x = 0;
@@ -113,11 +135,20 @@ export class RealitySeam {
     this.lining = new TheatreStrip(
       this.view,
       'inside reality',
-      COUNT,
-      0xb33655,
+      2 * COUNT,
+      0x772047,
     );
-    this.left = new Lacing(this.view, -1);
-    this.right = new Lacing(this.view, 1);
+    this.rim = new TheatreStrip(this.view, 'torn welt', 2 * COUNT, 0xda4559);
+    this.fold = new TheatreStrip(this.view, 'inner cuffs', 2 * COUNT, 0x931e41);
+    this.hollow = new TheatreStrip(
+      this.view,
+      'beyond the lining',
+      COUNT,
+      0x3e112d,
+    );
+    const brass = tongue();
+    this.left = new Lacing(this.view, -1, brass);
+    this.right = new Lacing(this.view, 1, brass);
   }
 
   /** The slot is closed both above its start and below the slider. @hot */
@@ -133,13 +164,27 @@ export class RealitySeam {
     for (let row = 0; row <= COUNT; row++) {
       const u = row / COUNT;
       const y = top + travel * u;
-      const w = reach * Math.sqrt(Math.max(0, 4 * u * (z - u)));
-      const x = wobble * (1 - 0.6 * u);
-      this.lining.edge(row, x - w, y, x + w, y);
+      // The brass holds tension. Soft tissue drags behind, folding toward the slider.
+      const spread = Math.max(0, 4 * u * (z - u));
+      const gather = Math.sin(23 * u + 7 * f.age);
+      const depth = reach * spread;
+      const w = depth * (0.852 + 0.043 * gather);
+      const x = wobble * (1 - 0.6 * u) + 13 * spread * Math.sin(9 * u + 6 * z);
+      const roll = depth * (0.055 * gather + 0.016 * (row % 2));
+      const bend = x + roll * 0.63;
+      const cut = w * (0.61 + 0.06 * Math.sin(24 * u - 6 * f.age));
+      const welt = x + 0.33 * roll;
+      hem(this.lining, row, y, x, w, welt, 0.94 * w);
+      hem(this.rim, row, y, welt, 0.94 * w, bend, 0.84 * w);
+      hem(this.fold, row, y, bend, 0.84 * w, bend, cut);
+      this.hollow.edge(row, bend - cut, y, bend + cut, y);
       this.left.join(row, x, w, y);
       this.right.join(row, x, w, y);
     }
     this.lining.finish();
+    this.rim.finish();
+    this.fold.finish();
+    this.hollow.finish();
     this.left.finish();
     this.right.finish();
   }

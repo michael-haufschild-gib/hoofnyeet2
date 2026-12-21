@@ -134,14 +134,19 @@ export class HumanCannonbill {
       const ball = this.balls[i];
       if (!ball) continue;
       const mark = i === 0 ? a : b;
-      const f = ease.linear((t - mark.tick + 14) / 14);
-      ball.visible = f > 0 && t < mark.tick + 2;
+      const f = ease.smoothstep((t - mark.tick + 14) / 14);
+      const skid = ease.linear((t - mark.tick - 3) / 16);
+      ball.visible = f > 0 && skid < 1;
       if (!ball.visible) continue;
       ball.position.set(
-        this.muzzle.x + (mark.x - this.muzzle.x) * f,
-        this.muzzle.y + (mark.y - this.muzzle.y) * f - u * 363 * f * (1 - f),
+        this.muzzle.x + (mark.x - this.muzzle.x) * f - p.side * skid * 138 * u,
+        this.muzzle.y +
+          (mark.y - this.muzzle.y) * f -
+          u * 363 * f * (1 - f) +
+          u * skid * (296 * skid - 215),
       );
-      ball.rotation = -p.side * f * 6;
+      ball.rotation = -p.side * (f * 6 + skid * 4);
+      ball.alpha = 1 - ease.smoothstep((skid - 0.7) / 0.3);
       ball.scale.set(0.79 * u);
     }
   }
@@ -156,52 +161,82 @@ export class HumanCannonbill {
     this.report.alpha = 1 - fire;
   }
 
-  private parachute(p: TapeFrame) {
+  private landing(p: TapeFrame) {
     const { u, side, w, tick: t, c, d } = p;
-    const fly = ease.linear((t - 101) / (c.tick - 101));
-    const land = ease.inQuad((t - c.tick) / (d.tick - c.tick));
+    const fly = ease.smoothstep((t - 101) / (c.tick - 101));
+    const mark = t < d.tick - 40 ? c : d;
+    const wind = mark === c ? 20 : 35;
+    const stamp =
+      ease.smoothstep((t - mark.tick + wind) / wind) -
+      ease.smoothstep((t - mark.tick - 3) / 25);
+    const bounce = ease.outCubic((t - d.tick - 3) / 30);
+    const leave = ease.inQuad((t - d.tick - 22) / 36);
+    const x =
+      p.cx + side * (w * (0.128 + leave) + 56 * u * Math.sin(t * 0.094));
+    const rise = Math.min(215, p.ground / u - 199);
+    const y = p.ground - u * (rise + 47 * bounce + 296 * leave * (1 - leave));
+    this.owner.visible = fly > 0 && leave < 1;
+    const bodyScale = u * (0.41 + 0.26 * fly);
+    const spin =
+      side *
+      (0.19 * Math.sin(t * 0.094) * (1 - stamp) + 1.2 * bounce + 5.12 * leave);
+    const dx = 8 * side * bodyScale,
+      dy = 130 * bodyScale;
+    const foot = mark.targets[0];
+    const landX = foot.x - dx * Math.cos(spin) + dy * Math.sin(spin);
+    const landY = foot.y - dy * Math.cos(spin) - dx * Math.sin(spin);
+    const sx = this.muzzle.x + (x - this.muzzle.x) * fly;
+    const sy =
+      this.muzzle.y + (y - this.muzzle.y) * fly - 211 * u * fly * (1 - fly);
+    this.owner.position.set(
+      sx + (landX - sx) * stamp,
+      sy + (landY - sy) * stamp,
+    );
+    this.owner.scale.set(-side * bodyScale, bodyScale);
+    this.owner.rotation = spin;
+    const squash = ease.outCubic((t - d.tick) / 24);
+    this.crush.visible = d.struck && squash > 0 && squash < 1;
+    this.crush.position.copyFrom(d.targets[0]);
+    this.crush.scale.set(u * squash * 1.68, u * squash * 1.09);
+    this.crush.alpha = 1 - squash;
+  }
+
+  private parachute(p: TapeFrame) {
+    const { u, side, tick: t, c, d } = p;
     const open =
       ease.outCubic((t - c.tick + 5) / 19) -
       ease.inQuad((t - d.tick + 13) / 13);
     const wobble = Math.sin(t * 0.094) * open;
-    const leave = ease.inQuad((t - d.tick - 12) / 42);
-    const x = p.cx + side * (w * leave + 62 * u * wobble);
-    const rise = Math.min(215, p.ground / u - 199);
-    const y =
-      p.ground - u * (rise - (rise - 88) * land + 592 * leave * (1 - leave));
-    this.owner.visible = this.toupee.visible = fly > 0 && leave < 1;
-    const bodyScale = u * (0.41 + 0.26 * fly);
-    this.owner.position.set(
-      this.muzzle.x + (x - this.muzzle.x) * fly,
-      this.muzzle.y + (y - this.muzzle.y) * fly - 125 * u * fly * (1 - fly),
-    );
-    this.owner.scale.set(-side * bodyScale, bodyScale);
-    const tip = side * (0.19 * wobble + 5.51 * leave);
-    this.owner.rotation = tip;
-    const height = u * (53 + 77 * open - 38 * land);
+    const loose = ease.linear((t - d.tick - 3) / 51);
+    const drift = ease.inQuad((t - d.tick - 22) / 36);
+    const tip = this.owner.rotation;
+    const bodyScale = this.owner.scale.y;
+    const height = 88 * bodyScale + u * 77 * open;
+    this.toupee.visible = this.owner.visible;
     this.toupee.position.set(
-      this.owner.x + height * Math.sin(tip) + 10 * u * wobble,
-      this.owner.y - height * Math.cos(tip),
+      this.owner.x +
+        height * Math.sin(tip) +
+        10 * u * wobble -
+        side * p.w * (loose + drift),
+      this.owner.y - height * Math.cos(tip) - 212 * u * loose * (1 - loose),
     );
     this.toupee.scale.set(
       -side * (bodyScale + 0.51 * open * u),
       bodyScale + 0.213 * open * u,
     );
-    this.toupee.rotation = tip - 0.23 * wobble;
+    this.toupee.rotation = tip - 0.23 * wobble - side * loose * 10;
+    this.toupee.alpha = 1 - ease.smoothstep((loose - 0.78) / 0.22);
     for (const pin of this.pins)
       pin.draw(this.view, this.owner, this.toupee, u, open);
-    const squash = ease.outCubic((t - d.tick) / 24);
-    this.crush.visible = squash > 0 && squash < 1;
-    this.crush.position.set(p.cx, p.ground - 21 * u);
-    this.crush.scale.set(u * squash * 2.41, u * squash * 1.49);
-    this.crush.alpha = 1 - squash;
   }
 
   /** The two cords follow the moving hands and the two independent edges of the wig. */
   draw(p: TapeFrame) {
+    p.c.carrier = this.toupee;
     this.swivel(p);
     this.shoot(p);
     this.smoke(p);
+    this.landing(p);
     this.parachute(p);
   }
 }

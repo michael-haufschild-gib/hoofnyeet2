@@ -52,7 +52,7 @@ export class InfernoShow extends FinaleStage {
   ) {
     if (!this.coals?.view.visible)
       return super.hit(x, y, tall, texture, strike);
-    if (strike === 0) this.coals.hit(x, y, tall, texture);
+    return strike === 0 && this.coals.hit(x, y, tall, texture);
   }
 
   /** @hot */

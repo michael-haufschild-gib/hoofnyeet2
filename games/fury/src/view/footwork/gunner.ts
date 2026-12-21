@@ -99,7 +99,10 @@ export class GunnerShow {
     texture: Texture | undefined,
     strike: number,
   ) {
-    if (this.view.visible) this.rounds[strike]?.hit(x, y, tall, texture);
+    return (
+      this.view.visible &&
+      this.rounds[strike]?.hit(x, y, tall, texture) === true
+    );
   }
 
   private skidAndSwing(p: SlingPose) {

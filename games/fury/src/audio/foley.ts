@@ -1,23 +1,23 @@
 import type { FootCode } from '../sim/types/footwork';
 import type { FurySfx } from './sfx';
 
-type Spot = Readonly<{ sound: FurySfx; rate: number; tick?: number }>;
+type Spot = { sound: FurySfx; rate: number; tick?: number; on?: 'hit' | 'ko' };
+type Score = readonly Readonly<Spot>[];
 
-// Only a sound with an immediate attack gets a contact. The printer, drill and whistles need a run-up.
+// Props have their own noise. A body can only sound after the preceding strike connects.
 const hit = (sound: FurySfx, rate = 1): Spot => ({ sound, rate });
-
-function at(tick: number, sound: FurySfx, rate = 1): Spot {
-  return { tick, sound, rate };
-}
+const at = (tick: number, sound: FurySfx, rate = 1) => ({ tick, sound, rate });
+const ko = (spot: Spot): Spot => ({ ...spot, on: 'ko' });
+const contact = (spot: Spot): Spot => ({ ...spot, on: 'hit' });
 
 /** One hit per strike, whatever the crowd size. These recordings are already resident on every route. */
-export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
+export const FOOTWORK_FOLEY: Readonly<Record<FootCode, Score>> = {
   // Court of Hooves
   'LLRR.LL': [
     at(0, 'receipt-rip', 1.18),
     hit('stamp', 1.24),
     hit('court-clobber', 0.83),
-    at(187, 'tooth-plink', 1.48),
+    ko(at(187, 'tooth-plink', 1.48)),
   ],
   'LLRR.RR': [
     at(0, 'plush-swing', 1.07),
@@ -30,27 +30,27 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     at(0, 'gumboot', 0.92),
     at(62, 'drop-whistle', 0.8),
     hit('fury-clincher', 0.74),
-    at(197, 'blood-bag', 0.86),
+    ko(at(197, 'blood-bag', 0.86)),
   ],
   'LLRR.LRL': [
     at(0, 'barbershop', 1.32),
     hit('tissue-stretch', 1.2),
     hit('boing', 0.8),
-    hit('bone-pop', 0.83),
+    ko(hit('bone-pop', 0.83)),
   ],
   'LLRR.RX': [
     at(0, 'carpet', 1.26),
     hit('woodbreak', 1.3),
     at(132, 'fury-scrunch', 0.86),
-    hit('blood-bag', 0.82),
+    ko(hit('blood-bag', 0.82)),
   ],
 
   // Farm to table
   'LRRL.LL': [
     at(0, 'wringer', 0.82),
-    hit('blood-bag', 1.24),
-    hit('tissue-stretch', 0.74),
-    hit('splat', 0.82),
+    ko(hit('blood-bag', 1.24)),
+    contact(hit('tissue-stretch', 0.74)),
+    contact(hit('splat', 0.82)),
   ],
   'LRRL.RR': [
     hit('woodbreak', 1.9),
@@ -61,40 +61,40 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     at(0, 'rib-xylophone', 1.64),
     hit('tooth-plink', 0.75),
     hit('water', 0.89),
-    hit('bone-pop', 0.88),
+    ko(hit('bone-pop', 0.88)),
   ],
   'LRRL.LRL': [
     at(0, 'gore-ignite', 0.96),
     hit('tissue-stretch', 0.81),
     hit('rebound', 0.91),
     hit('fury-clincher', 1.15),
-    at(207, 'tooth-plink', 1.42),
+    ko(at(207, 'tooth-plink', 1.42)),
   ],
   'LRRL.RX': [
     at(0, 'duck-pilot', 1.1),
     hit('water', 1.4),
     at(102, 'squish', 0.88),
-    hit('splat', 0.86),
+    contact(hit('splat', 0.86)),
   ],
 
   // Private practice
   'LLRLR.LL': [
     at(0, 'plush-swing', 1.23),
-    hit('bone-pop', 0.8),
+    ko(hit('bone-pop', 0.8)),
     hit('tissue-stretch', 0.86),
     hit('woodbreak', 1.5),
-    at(202, 'ribs-rise', 1.16),
+    ko(at(202, 'ribs-rise', 1.16)),
   ],
   'LLRLR.RR': [
     at(0, 'skedaddle', 1.09),
     hit('coin', 1.12),
-    hit('blood-bag', 0.86),
+    ko(hit('blood-bag', 0.86)),
   ],
   'LLRLR.LLR': [
     at(0, 'equip', 0.85),
     hit('ring', 1.23),
     hit('cowchoir', 1.52),
-    hit('splat', 0.78),
+    contact(hit('splat', 0.78)),
   ],
   'LLRLR.LRL': [
     at(0, 'bowel-solo', 1.48),
@@ -104,8 +104,8 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
   ],
   'LLRLR.RX': [
     at(0, 'gumboot', 0.95),
-    hit('splat', 0.7),
-    hit('blood-bag', 1.1),
+    contact(hit('splat', 0.7)),
+    ko(hit('blood-bag', 1.1)),
     at(105, 'gallop', 1.55),
     hit('horse-in-a-horse', 1.44),
   ],
@@ -113,16 +113,16 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
   // Sunday service
   'LRLRL.LL': [
     at(0, 'haunted-encore', 1.16),
-    hit('bone-pop', 1.2),
-    hit('bone-pop', 1.02),
-    hit('blood-bag', 0.81),
+    ko(hit('bone-pop', 1.2)),
+    ko(hit('bone-pop', 1.02)),
+    ko(hit('blood-bag', 0.81)),
   ],
   'LRLRL.RR': [
     at(0, 'barbershop', 1.23),
     hit('ring', 1.29),
     hit('cowchoir', 1.17),
     hit('tooth-plink', 1.18),
-    at(200, 'boneclatter', 1.28),
+    ko(at(200, 'boneclatter', 1.28)),
   ],
   'LRLRL.LLR': [
     at(0, 'skedaddle', 1.19),
@@ -151,23 +151,23 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
   'LLRRX.LL': [
     at(0, 'honk', 1.11),
     hit('boing', 0.84),
-    at(82, 'wobble', 1.31),
-    hit('bone-pop', 1.28),
-    hit('splat', 0.92),
+    ko(at(82, 'wobble', 1.31)),
+    ko(hit('bone-pop', 1.28)),
+    contact(hit('splat', 0.92)),
   ],
   'LLRRX.RR': [
     at(0, 'laugh', 1.65),
     hit('tissue-stretch', 0.84),
     hit('boing', 1.33),
     at(148, 'honk', 1.44),
-    hit('blood-bag', 1.14),
+    ko(hit('blood-bag', 1.14)),
   ],
   'LLRRX.LLR': [
     at(0, 'drop-whistle', 1.7),
     hit('stamp', 0.69),
     hit('tissue-stretch', 0.66),
     at(134, 'carpet', 1.02),
-    hit('splat', 0.84),
+    contact(hit('splat', 0.84)),
   ],
   'LLRRX.LRL': [
     at(0, 'meat-spin', 1.37),
@@ -182,15 +182,15 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     hit('fury-clincher', 1.08),
     at(101, 'drop-whistle', 0.91),
     hit('boing', 0.87),
-    hit('splat', 0.77),
+    contact(hit('splat', 0.77)),
   ],
 
   // Porcelain thunder
   'LRLLX.LL': [
     at(0, 'vacuum-pack', 0.88),
-    hit('bone-pop', 0.76),
-    at(92, 'sheep', 1.49),
-    hit('blood-bag', 0.84),
+    ko(hit('bone-pop', 0.76)),
+    ko(at(92, 'sheep', 1.49)),
+    ko(hit('blood-bag', 0.84)),
   ],
   'LRLLX.RR': [
     at(0, 'court-flush', 1.08),
@@ -204,11 +204,11 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     hit('water', 1.19),
     hit('water', 0.91),
     hit('woodbreak', 1.33),
-    at(216, 'boneclatter', 1.18),
+    ko(at(216, 'boneclatter', 1.18)),
   ],
   'LRLLX.LRL': [
     at(0, 'fowl-rage', 1.43),
-    hit('splat', 1.57),
+    contact(hit('splat', 1.57)),
     hit('jump', 0.9),
     at(114, 'drop-whistle', 0.84),
     hit('metalcrash', 1.13),
@@ -218,7 +218,7 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     hit('court-clobber', 0.73),
     hit('gore-ignite', 0.72),
     at(151, 'chilli-bombs', 1.02),
-    hit('splat', 0.71),
+    contact(hit('splat', 0.71)),
     at(253, 'bowel-solo', 1.41),
   ],
 
@@ -226,14 +226,14 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
   'LLXLL.LL': [
     at(0, 'baler', 1.23),
     hit('stamp', 1.11),
-    hit('tissue-stretch', 1.47),
+    contact(hit('tissue-stretch', 1.47)),
     hit('woodbreak', 0.91),
   ],
   'LLXLL.RR': [
     at(0, 'receipt-rip', 1.02),
     hit('equip', 1.31),
     hit('stamp', 0.97),
-    hit('bone-pop', 0.75),
+    ko(hit('bone-pop', 0.75)),
   ],
   'LLXLL.LLR': [
     at(0, 'drop-whistle', 1.36),
@@ -243,11 +243,11 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
   ],
   'LLXLL.LRL': [
     at(0, 'high-note', 1.25),
-    hit('splat', 1.28),
+    contact(hit('splat', 1.28)),
     at(86, 'plush-swing', 0.98),
-    hit('splat', 0.94),
+    contact(hit('splat', 0.94)),
     at(183, 'plush-swing', 0.87),
-    hit('fury-clincher', 0.79),
+    contact(hit('fury-clincher', 0.79)),
   ],
   'LLXLL.RX': [
     at(0, 'equip', 1.35),
@@ -277,15 +277,15 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     hit('court-clobber'),
     at(162, 'plush-swing', 0.81),
     hit('court-clobber', 0.76),
-    at(224, 'blood-bag', 1.15),
+    ko(at(224, 'blood-bag', 1.15)),
   ],
   'LLXRR.LRL': [
     at(0, 'baler', 1.09),
     hit('equip', 1.31),
     hit('woodbreak', 1.41),
-    hit('tissue-stretch', 0.97),
+    contact(hit('tissue-stretch', 0.97)),
     at(142, 'sheep', 1.55),
-    hit('splat', 0.81),
+    contact(hit('splat', 0.81)),
   ],
   'LLXRR.RX': [
     at(0, 'equip', 0.91),
@@ -303,20 +303,20 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     at(0, 'fowl-rage', 1.59),
     hit('woodbreak', 1.8),
     hit('rebound', 1.43),
-    hit('blood-bag', 0.87),
+    ko(hit('blood-bag', 0.87)),
   ],
   'LRXLL.RR': [
     at(0, 'bowel-solo', 1.28),
     hit('gore-ignite', 1.16),
     hit('jump', 0.77),
     at(105, 'drop-whistle', 0.91),
-    hit('splat', 0.73),
+    contact(hit('splat', 0.73)),
   ],
   'LRXLL.LLR': [
     at(0, 'meat-spin', 1.18),
     hit('equip', 0.93),
     hit('gore-ignite', 1.21),
-    hit('blood-bag', 1.11),
+    ko(hit('blood-bag', 1.11)),
     hit('metalcrash', 1.38),
   ],
   'LRXLL.LRL': [
@@ -324,7 +324,7 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     hit('woodbreak', 0.68),
     hit('court-clobber', 0.73),
     at(169, 'teethchomp', 1.13),
-    hit('blood-bag', 0.81),
+    ko(hit('blood-bag', 0.81)),
     at(220, 'bowel-solo', 1.41),
   ],
   'LRXLL.RX': [
@@ -340,14 +340,14 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     at(0, 'drop-whistle', 1.37),
     hit('court-clobber', 0.77),
     hit('court-clobber', 1.34),
-    hit('bone-pop', 0.72),
-    at(215, 'boneclatter', 1.37),
+    ko(hit('bone-pop', 0.72)),
+    ko(at(215, 'boneclatter', 1.37)),
   ],
   'LRXRR.RR': [
     at(0, 'wobble', 1.21),
     hit('tooth-plink', 0.92),
     at(147, 'vacuum-pack', 0.63),
-    hit('blood-bag', 0.78),
+    ko(hit('blood-bag', 0.78)),
   ],
   'LRXRR.LLR': [
     at(0, 'chilli-bombs', 1.48),
@@ -362,7 +362,7 @@ export const FOOTWORK_FOLEY: Readonly<Record<FootCode, readonly Spot[]>> = {
     at(93, 'omelette', 0.73),
     hit('fowl-rage', 1.12),
     hit('court-clobber', 0.64),
-    at(243, 'blood-bag', 1.05),
+    ko(at(243, 'blood-bag', 1.05)),
   ],
   'LRXRR.RX': [
     at(0, 'receipt-rip', 1.22),

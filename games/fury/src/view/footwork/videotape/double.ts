@@ -93,9 +93,9 @@ export class StuntDouble {
   private swing(p: TapeFrame) {
     const { a, b, side, u, w, tick: t } = p;
     const entry = ease.outCubic(t / 26);
-    const first = ease.linear((t - 46) / (a.tick - 46));
-    const back = ease.linear((t - a.tick - 8) / (b.tick - a.tick - 8));
-    const fly = ease.linear((t - b.tick - 5) / 56);
+    const first = ease.smoothstep((t - 46) / (a.tick - 46));
+    const back = ease.smoothstep((t - a.tick - 8) / (b.tick - a.tick - 8));
+    const fly = ease.inQuad((t - b.tick - 5) / 53);
     const arrest = ease.outQuad((t - 40) / 6);
     const approach =
       p.cx -
@@ -107,10 +107,7 @@ export class StuntDouble {
           p.narrow * (0.064 + 0.048 * arrest));
     const rest = p.ground - u * (116 + 24 * arrest);
     const arc = 4 * (first * (1 - first) + back * (1 - back));
-    const x =
-      approach +
-      (a.x - approach) * ease.smoothstep(first) +
-      (b.x - a.x) * ease.smoothstep(back);
+    const x = approach + (a.x - approach) * first + (b.x - a.x) * back;
     const y = rest + (a.y - rest) * first + (b.y - a.y) * back;
     const scale = u * (0.86 - 0.095 * arc - 0.13 * p.narrow);
     const overhead = Math.min(
@@ -132,7 +129,14 @@ export class StuntDouble {
         0.21 * recoil -
         7 * fly);
 
-    this.lawyer.scale.set(side * scale, scale);
+    const thump = Math.max(
+      0,
+      1 - Math.min(Math.abs(t - a.tick - 3), Math.abs(t - b.tick - 3)) / 4,
+    );
+    this.lawyer.scale.set(
+      side * scale * (1 - 0.22 * thump),
+      scale * (1 + 0.17 * thump),
+    );
   }
 
   private snag(p: TapeFrame) {
@@ -185,7 +189,7 @@ export class StuntDouble {
       if (!paper) continue;
       const landing = i % 2 === 0 ? p.a : p.b;
       const k = ease.linear((t - landing.tick - (i % 3)) / 54);
-      paper.visible = k > 0 && k < 1;
+      paper.visible = landing.struck && k > 0 && k < 1;
       if (!paper.visible) continue;
       paper.position.set(
         landing.x + u * (i - 4) * 55 * k,

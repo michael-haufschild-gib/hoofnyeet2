@@ -34,8 +34,8 @@ function reachable(s: FuryState, e: Enemy, blow: CommandStrike) {
   return blow.count === 'all' || e.path.type !== 'arc';
 }
 
-// Work front to back. The same survivor cannot spend a second target slot.
-function closest(
+/** The front eligible actor in this lane, excluding any survivor already struck by the move. */
+export function commandTarget(
   s: FuryState,
   move: SpecialAttack,
   blow: CommandStrike,
@@ -113,7 +113,7 @@ export function performCommand(
   if (blow.count === 'all') return finale(s, move, mark, blow);
   for (let order = 0; order < blow.count; order++) {
     if (move.caught.length === show.limit) return;
-    const e = closest(s, move, blow, mark);
+    const e = commandTarget(s, move, blow, mark);
     if (!e) return;
     contact(s, move, e, { ...mark, strike, order });
   }

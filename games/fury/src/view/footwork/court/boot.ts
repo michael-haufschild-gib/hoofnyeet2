@@ -10,15 +10,16 @@ function verdict(d: Docket, t: number, x: number, floor: number) {
     const offset = i - 1.5;
     d.defendants[i]?.carry(
       x + offset * (53 + 44 * exit),
-      floor - 19 + offset * offset * 4 + 180 * exit,
+      floor - 11 + offset * offset * 2 + 180 * exit,
       (68 - 56 * splat) * (1 - exit),
       0.06 * offset,
       5,
       0,
       1 + 6.3 * splat,
+      0,
     );
   }
-  d.spray.burst(age, x, floor - 6, 1.13, 76);
+  d.splat(0, age, x, floor - 6, 1.13, 76);
   const crack = d.crack;
   crack.visible = age >= 0;
   crack.position.set(x, floor);
@@ -89,7 +90,7 @@ function tread(
     twist * roll,
     wide / Math.max(tall, 0.01),
   );
-  evidence(d, t, peel, wide, scale);
+  evidence(d, t, d.held(0) ? peel : 0, wide, scale);
   stomp(d, t, center, up, roll, scale);
 }
 
@@ -155,6 +156,53 @@ function stomp(
   loadSock(d, t, wobble, upper);
 }
 
+function footprint(d: Docket, t: number) {
+  const lead = d.aim(0);
+  if (!lead) return -147;
+  let lo = lead.x;
+  let hi = lead.x;
+  for (const who of d.defendants) {
+    if (!who.struck) continue;
+    lo = Math.min(lo, who.x);
+    hi = Math.max(hi, who.x);
+  }
+  const stamp = Math.min(-109, Math.max(236 - d.edge, (lo + hi) * 0.5 - 12));
+  return -147 + (stamp + 147) * ease.smoothstep((t - 139) / 37);
+}
+
+function rebound(i: number, travel: number) {
+  const bounce = travel < 0.71 ? travel / 0.71 : (travel - 0.71) / 0.29;
+  const high = (43 + ((i * 37) % 65)) * (travel < 0.71 ? 1 : 0.21);
+  return 4 * high * bounce * (1 - bounce);
+}
+
+function pavement(d: Docket, t: number, x: number, lift: number) {
+  const age = t - 179;
+  const light =
+    ease.smoothstep((t - 105) / 50) * (1 - ease.outQuad((age - 22) / 40));
+  d.shadow.visible = light > 0;
+  d.shadow.position.set(x, d.floor);
+  d.shadow.alpha = light * (1 - lift * 0.66);
+  d.shadow.scale.set((1.04 - 0.56 * lift) * light, 1 - 0.45 * lift);
+  for (let i = 0; i < d.stones.length; i++) {
+    const chip = d.stones[i];
+    if (!chip) continue;
+    const travel = ease.linear((age - 2 - (i % 3)) / (33 + ((i * 11) % 23)));
+    chip.visible = travel > 0 && travel < 1;
+    if (!chip.visible) continue;
+    const sign = i % 2 === 0 ? -1 : 1;
+    const path = 1.4 * travel - 0.4 * travel * travel;
+    chip.position.set(
+      x + sign * (66 + (73 + 17 * i) * path),
+      d.floor - rebound(i, travel),
+    );
+    chip.scale.set(
+      (0.55 + (i % 3) * 0.21) * (1 - ease.inQuad((travel - 0.75) / 0.25)),
+    );
+    chip.rotation = sign * 8 * travel;
+  }
+}
+
 /** Wind-up, load the leg, show the tread, drop the heel and peel the evidence off the floor. */
 export function bootOfJustice(d: Docket, t: number, press: number) {
   const approach = ease.outCubic(t / 48);
@@ -163,16 +211,23 @@ export function bootOfJustice(d: Docket, t: number, press: number) {
   const land = ease.inCubic((t - 146) / 33);
   const peel = ease.outBack((t - 201) / 41);
   const leave = ease.inQuad((t - 253) / 31);
-  const x = -135 + 110 * hang + 65 * peel - 37 * (1 - approach);
-  const floor = 167 + d.drop;
-  const lift = 46 * load + 131 - d.drop * 0.16;
-  const rise = -279 * (1 - approach);
+  const mark = footprint(d, t);
+  const x =
+    mark + (-40 - mark) * hang + (-73 - mark) * peel - 37 * (1 - approach);
+  const target = d.aim(0);
+  const touch = target
+    ? Math.min(d.floor, target.y + Math.min(18, target.tall * 0.22))
+    : d.floor;
+  const flatten = ease.outQuad((t - 179) / 5);
+  const lift = 76 * load + 161 + d.drop * 0.28;
   const y =
-    floor -
-    lift * (1 - land) +
-    rise -
-    (220 + d.drop * 0.75) * peel -
+    d.floor -
+    lift * (1 - land) -
+    279 * (1 - approach) +
+    (touch - d.floor) * land * (1 - flatten) -
+    (243 + d.drop * 0.75) * peel -
     311 * leave;
+  pavement(d, t, mark, 1 - land);
   tread(d, t, x, y, hang, press);
-  verdict(d, t, x - 65 * peel * press, floor);
+  verdict(d, t, mark, d.floor);
 }

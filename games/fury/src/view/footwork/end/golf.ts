@@ -1,8 +1,8 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { FuryArt } from '../../art';
+import { Singularity } from '../../fx/singularity';
 import { ventImpulse } from '../../scenery/vents/marks';
-import { pocketY } from './guests';
 import {
   EndAct,
   endCel,
@@ -11,84 +11,70 @@ import {
   propEyes,
 } from './stage';
 
-function vortex(color: number) {
-  const spiral = new Graphics();
-  spiral.context.batchMode = 'batch';
-  for (let j = 0; j < 5; j++) {
-    const a = j * Math.PI * 0.4;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    spiral
-      .moveTo(0, 0)
-      .bezierCurveTo(
-        62 * c,
-        62 * s,
-        107 * c - 61 * s,
-        107 * s + 61 * c,
-        112 * c - 113 * s,
-        112 * s + 113 * c,
-      )
-      .bezierCurveTo(
-        164 * c + 49 * s,
-        164 * s - 49 * c,
-        41 * c + 35 * s,
-        41 * s - 35 * c,
-        0,
-        0,
-      )
-      .fill(color);
-  }
-  return spiral;
+function startTee(width: number) {
+  return -Math.min(0.32 * width, width * 0.5 - 111);
 }
 
 class Cup {
-  private readonly root;
-  private readonly swirl;
-  private readonly rim;
+  readonly root;
+  private readonly hole = new Singularity();
   private readonly flag;
+  private readonly pennant;
+
   constructor(layer: Container) {
     this.root = layer.addChild(new Container({ label: 'gravity cup' }));
-    this.flag = this.root.addChild(new Graphics());
-    this.flag.context.batchMode = 'batch';
+    this.flag = this.root.addChild(new Container({ label: 'last green' }));
+    this.flag.position.set(19, 2);
     this.flag
+      .addChild(new Graphics())
       .moveTo(0, 0)
       .lineTo(0, -137)
-      .stroke({ color: 0x421a33, width: 11 });
-    this.flag
+      .stroke({ color: 0x421a33, width: 11 })
       .moveTo(0, 0)
       .lineTo(0, -137)
-      .stroke({ color: 0xffe2a5, width: 6 });
-    this.flag
-      .poly([2, -137, 57, -111, 2, -94])
-      .fill(0xff4a48)
-      .stroke({ color: 0x461c37, width: 5, join: 'round' });
-    const tilt = this.root.addChild(new Container());
-    tilt.rotation = -0.27;
-    tilt.scale.y = 0.59;
-    this.swirl = tilt.addChild(vortex(0x533676));
-    this.rim = tilt.addChild(vortex(0xd89ffe));
-    this.rim.scale.set(0.79);
-    const maw = tilt.addChild(new Graphics());
-    maw.context.batchMode = 'batch';
-    maw.circle(0, 0, 79).fill(0x19112c).stroke({ color: 0x482844, width: 10 });
-    maw.circle(0, 0, 69).stroke({ color: 0x86edec, width: 5 });
-    maw.ellipse(0, 9, 54, 48).fill(0x070518);
+      .stroke({ color: 0xffe2a5, width: 6 })
+      .circle(0, -139, 8)
+      .fill(0xffc533)
+      .stroke({ color: 0x401417, width: 3 });
+    this.pennant = this.flag
+      .addChild(new Graphics())
+      .poly([2, 0, 62, 22, 2, 43])
+      .fill(0xff3548)
+      .stroke({ color: 0x461c37, width: 5, join: 'round' })
+      .poly([9, 8, 27, 14, 9, 17])
+      .fill(0xffd79e);
+    this.pennant.y = -132;
+    this.root.addChild(this.hole.view);
   }
 
-  /** The spinning well drags the pennant in last, pole first. @hot */
+  /** Drop the green under the next victim. The second putt hooks the pennant and its owner. @hot */
   pose(f: FinaleFrame) {
-    const leave = ease.inQuad((f.age - f.last - 0.32) / 0.4);
-    const arrive = ease.outBack((f.age - 0.12) / 0.44);
-    this.root.position.set(0.268 * f.w, pocketY(f));
-    this.root.scale.set(
-      arrive * (1 - 0.97 * leave) * Math.min(1.13, 0.00151 * f.w),
+    const leave = ease.inQuad((f.age - f.last - 0.36) / 0.38);
+    const arrive = ease.outBack((f.age - 0.05) / 0.43);
+    const far = f.age > f.first + 0.45;
+    const t = f.age - (far ? f.last : f.first);
+    const aim = f.aim(far ? 1 : 0);
+    const lock =
+      ease.smoothstep((t + 0.32) / 0.32) *
+      (1 - ease.smoothstep((t - 0.08) / 0.36));
+    const stake = Math.min(0.25 * f.w, 233);
+    const x = aim ? Math.max(110, Math.min(f.w / 2 - 55, aim.x)) : stake;
+    const y = aim ? Math.min(f.floor - 75, aim.y - 22) : f.floor - 68;
+    const rise = f.floor * 0.62;
+    this.root.position.set(
+      stake + (x - stake) * lock,
+      rise + (y - rise) * lock,
     );
-    this.swirl.rotation = -4 * f.age;
-    this.rim.rotation = 0.5 - 5.2 * f.age;
-    this.flag.rotation = 0.11 * Math.sin(f.age * 14) + 4.4 * leave;
-    this.flag.y = 104 * leave;
-    this.flag.scale.set(1 - 0.9 * leave);
-    this.root.rotation = -3 * leave;
+    const sink = ventImpulse(t, -0.22, 0.04, 0.42);
+    const radius = (59 + 14 * sink) * arrive * (1 - leave);
+    this.hole.view.rotation = -0.21 + 0.07 * Math.sin(t * 5) - 0.25 * sink;
+    this.hole.spin(f.age, radius, Math.max(sink, leave), f.unit);
+    this.flag.rotation =
+      0.11 * Math.sin(f.age * 14) + 4.4 * leave + 0.23 * sink;
+    this.flag.scale.set(arrive * (1 - leave));
+    this.pennant.scale.x = 0.91 + 0.12 * Math.sin(f.age * 19);
+    this.pennant.skew.y = 0.22 * Math.sin(f.age * 16 + 1.4);
+    this.root.visible = arrive > 0 && leave < 1;
   }
 }
 
@@ -124,48 +110,79 @@ export class GalacticGolf extends EndAct {
 
   /** The iron toe and ball meet before the ball reaches the crowd. @hot */
   private ball(f: FinaleFrame, node: typeof this.first, t: number) {
-    node.visible = t >= -0.72 && t < 0.18;
+    node.visible = t >= -0.67 && t < 0.145;
     if (!node.visible) return;
-    const u = ease.linear((t + 0.16) / 0.34);
-    const arrive = ease.outCubic((t + 0.72) / 0.25);
-    const x = -0.253 * f.w + 141;
-    const y = 0.465 * f.h + 110;
-    const drop = 1 - arrive;
-    const rise = 4 * u * (1 - u);
+    const u = ease.linear((t + 0.16) / 0.16);
+    const sink = ease.linear(t / 0.145);
+    const arrive = ease.outCubic((t + 0.67) / 0.25);
+    const x = startTee(f.w) + 141;
+    const y = f.floor - 17;
+    const hole = this.cup.root;
+    const bounce = 4 * u * (1 - u);
     node.position.set(
-      x + (0.268 * f.w - x) * ease.outQuad(u),
-      y + (pocketY(f) - y) * u - 43 * rise - 129 * drop,
+      x + (hole.x - x) * u - 16 * u * (1 - sink),
+      y +
+        (hole.y - y) * u -
+        (149 + 0.11 * (f.h - 500)) * bounce -
+        118 * (1 - arrive),
     );
-    node.rotation = -1.5 + 10 * u + drop;
-    node.height = (1 - ease.inCubic(u)) * 43;
+    node.rotation = -1.5 + 9 * u + 5 * sink;
+    node.height = (1 - ease.inQuad(sink)) * 43;
     node.width = node.height;
     node.alpha = arrive;
   }
 
-  /** Follow-through drags the hands forward and the golfer off his feet. @hot */
+  /** Captured bodies orbit, stretch and taper to a point at the moving centre. @hot */
+  override carry(
+    guest: Sprite,
+    _f: FinaleFrame,
+    x: number,
+    y: number,
+    u: number,
+    _at: number,
+    place: number,
+  ) {
+    const cup = this.cup.root;
+    const bend = 4 * u * (1 - u);
+    const twist = place * 1.42 - 0.32 + u * (5.8 + u * 4);
+    const to = ease.outQuad(u);
+    guest.position.set(
+      x + (cup.x - x) * to + Math.cos(twist) * bend * 81,
+      y + (cup.y - y) * to + Math.sin(twist) * bend * 36 - bend * 52,
+    );
+    guest.rotation = twist * u;
+    guest.scale.x *= 1 + 0.47 * bend;
+    guest.scale.y *= 1 - 0.46 * bend;
+  }
+
+  /** Pull the golfer into the cup only after he has hit the last ball. @hot */
   pose(f: FinaleFrame) {
     const dt = f.age - f.last;
-    const t = f.age < f.first + 0.18 ? f.age - f.first : dt;
+    const second = f.age >= f.first + 0.37;
+    const t = second ? dt : f.age - f.first;
     const swing = t + 0.16;
     const arrive = ease.outBack(f.age / 0.36);
     const wind = ventImpulse(swing, -0.5, -0.195, 0);
     const follow = ventImpulse(swing, 0, 0.142, 0.37);
-    const trip = ease.inOutCubic((dt + 0.04) / 0.48);
+    const trip = ease.inOutCubic((dt + 0.026) / 0.47);
     this.cup.pose(f);
+    const cup = this.cup.root;
+    const tee = startTee(f.w);
+    const turf = f.floor - 127;
     this.player.position.set(
-      -0.253 * f.w - 157 * (1 - arrive) + 0.521 * f.w * trip,
-      0.465 * f.h -
-        18 * wind +
-        26 * follow +
-        (pocketY(f) - 0.465 * f.h) * trip -
-        358 * trip * (1 - trip),
+      tee - 184 * (1 - arrive) + (cup.x - tee) * trip,
+      turf -
+        16 * wind +
+        19 * follow +
+        (cup.y - turf) * trip -
+        (601 + 0.34 * (f.h - 500)) * trip * (1 - trip),
     );
-    this.player.alpha = arrive * (1 - ease.smoothstep((trip - 0.85) / 0.15));
-    this.player.rotation = -0.32 * wind + 0.21 * follow + trip * 6.2;
-    this.player.scale.set(1 - 0.9 * ease.inQuad(trip));
+    this.player.alpha = arrive * (1 - ease.smoothstep((trip - 0.89) / 0.11));
+    this.player.rotation = -0.32 * wind + 0.17 * follow + trip * 6.2;
+    this.player.scale.set(1 - 0.95 * ease.inQuad(trip));
     this.club.rotation = 1.63 * wind - 1.77 * follow + 4.6 * trip;
     this.ball(f, this.first, f.age - f.first);
     this.ball(f, this.last, dt);
-    this.scatter.fly(t, 0.268 * f.w, pocketY(f), 101);
+    this.scatter.fly(f.held(second ? 1 : 0) ? t : -1, cup.x, cup.y, 127);
   }
 }

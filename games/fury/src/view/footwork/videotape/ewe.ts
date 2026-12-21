@@ -6,6 +6,10 @@ import { filmProp, type TapeFrame } from './projection';
 const TURN = 2 * Math.PI;
 const GRAB = 157;
 
+function recovery(p: TapeFrame) {
+  return ease.smoothstep((p.tick - p.d.tick - 2) / 21);
+}
+
 function tooth() {
   return new Graphics()
     .poly([-5, 1, -5, -5, -1, -8, 5, -2, 5, 1])
@@ -100,7 +104,6 @@ export class FinalGirl {
       bit.position.set(up ? k - 102 : 42 - k, up ? -64 : 1);
       bit.rotation = up ? 0 : Math.PI;
     }
-    this.spray.visible = grip >= 0;
     this.spray.rotation = grip * 0.038;
     this.spray.alpha = 1 - ease.smoothstep((grip - 68) / 38);
   }
@@ -109,7 +112,10 @@ export class FinalGirl {
     const grip = p.tick - GRAB;
     const reach = ease.inQuad(-grip / 29);
     const yank = ease.smoothstep((grip - 8) / 14);
-    const slip = ease.smoothstep((p.tick - p.d.tick) / 23);
+    // Kick her heels above a low cut, hang underneath a high one.
+    const low = ease.smoothstep((p.d.y / p.u - 90) / 125);
+    const tuck = ease.smoothstep((p.tick - p.d.tick + 28) / 22);
+    const swing = recovery(p);
     const tremor = Math.sin(0.28 * grip) * 0.084;
     this.ewe.visible = grip >= -29;
     this.ewe.position.set(
@@ -117,16 +123,23 @@ export class FinalGirl {
       reach * 115,
     );
     this.ewe.rotation =
-      0.58 * reach + 0.14 - 0.68 * yank + 0.73 * slip + tremor;
+      0.58 * reach +
+      0.14 -
+      0.68 * yank +
+      (1.87 - 3.12 * low) * tuck * (1 - swing) +
+      0.61 * swing +
+      tremor;
+    this.spray.visible =
+      grip >= 0 && (p.a.held || p.b.held || p.c.held || p.d.held);
     this.whirr(p.tick, grip);
   }
 
   private chase(p: TapeFrame) {
     const { u, tick: t, side, a, b, c, w } = p;
     const entry = 1 - ease.outQuad(t / a.tick);
-    const first = ease.linear((t - a.tick) / (b.tick - a.tick));
-    const second = ease.linear((t - b.tick) / (c.tick - b.tick));
-    const drag = ease.smoothstep((t - c.tick) / 33);
+    const first = ease.smoothstep((t - a.tick - 3) / (b.tick - a.tick - 3));
+    const second = ease.smoothstep((t - b.tick - 3) / (c.tick - b.tick - 3));
+    const drag = ease.smoothstep((t - c.tick - 3) / 30);
     const x =
       a.x + (b.x - a.x) * first + (c.x - b.x) * second + (p.cx - c.x) * drag;
     const y =
@@ -147,16 +160,27 @@ export class FinalGirl {
 
   private whiplash(p: TapeFrame) {
     const { side, tick: t, u, d } = p;
-    const spin = ease.inQuad((t - GRAB - 4) / (d.tick - GRAB - 4));
-    const leave = ease.inQuad((t - d.tick - 4) / 52);
+    const spin = ease.smoothstep((t - GRAB - 4) / (d.tick - GRAB - 4));
+    const leave = ease.inQuad((t - d.tick - 32) / 27);
     const arc = 4 * spin * (1 - spin);
+    const bite = ease.smoothstep((t - d.tick + 28) / 28);
+    const swing = recovery(p);
+    const x = p.cx + side * p.w * 0.144 * arc;
+    const y = p.ground - u * (d.launch - 68 * arc);
+    const joint = d.targets[0];
+    const wing = p.cx + side * p.w * (0.135 - 0.102 * p.narrow);
+    const lift = p.ground - (214 + 92 * p.headroom) * u;
     this.view.position.set(
-      p.cx + side * p.w * (0.89 * leave + 0.144 * arc),
-      p.ground - u * (d.launch + 43 * arc) - p.h * 0.68 * leave,
+      x +
+        (joint.x - x) * bite +
+        (wing - joint.x) * swing +
+        side * p.w * 0.89 * leave,
+      y + (joint.y - y) * bite + (lift - joint.y) * swing - p.h * 0.68 * leave,
     );
-    this.view.rotation = side * (spin * (TURN - 0.065) + 6.24 * leave);
+    this.view.rotation =
+      side * (spin * (TURN + 0.18) - 0.18 * swing + 4.5 * leave);
     this.wake.visible = spin > 0;
-    this.wake.alpha = ease.smoothstep(spin * 3) * (1 - leave);
+    this.wake.alpha = ease.smoothstep(spin * 3) * (1 - swing);
   }
 
   /** The blade socket stays at the hoof even on a jump straight to the double-lane payoff. */

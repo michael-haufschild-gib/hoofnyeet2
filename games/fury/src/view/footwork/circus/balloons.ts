@@ -100,6 +100,7 @@ export class BloodBalloon {
     this.view.addChild(this.clip);
     this.coil = circusPiece(art, this.view, 3, 'gut knot');
     this.view.addChild(this.dog);
+    this.dog.pivot.set(-91, -39);
     circusPiece(art, this.dog, 4, 'balloon paws', 110, 146, DOG);
     this.snout = circusPiece(
       art,
@@ -141,18 +142,23 @@ export class BloodBalloon {
         0.28 * twist +
         Math.sin(0.139 * t) * 0.083);
     const pass =
-      ease.inQuad((t - a.tick + 19) / 19) - ease.outCubic((t - a.tick) / 37);
+      ease.smoothstep((t - a.tick + 19) / 19) -
+      ease.smoothstep((t - a.tick - 3) / 29);
+    const catchUp =
+      ease.smoothstep((t - b.tick + 19) / 19) -
+      ease.smoothstep((t - b.tick - 3) / 18);
     for (let i = 0; i < 2; i++) {
       const glove = this.hands[i];
       if (!glove) continue;
       const hand = i * 2 - 1;
       const wind = hand * Math.PI * twist;
       const wave = Math.sin(t * 0.154 + i);
-      const grab = i === 1 ? pass : 0;
+      const grab = i === 1 ? pass : catchUp;
+      const mark = i === 1 ? a : b;
       const x =
         this.clown.x - side * u * (hand * 78 * Math.cos(wind) + 32 * bend);
       const y = this.clown.y + u * (39 + 107 * Math.sin(wind) + 11 * wave);
-      glove.position.set(x + (a.x - x) * grab, y + (a.y - y) * grab);
+      glove.position.set(x + (mark.x - x) * grab, y + (mark.y - y) * grab);
       glove.scale.set(-side * 0.874 * u, 0.874 * u);
       glove.rotation = side * (wind + 0.23 * wave + hand * grab * 1.2);
       this.sleeves[i]?.stretch(this.view, this.clown, glove, u);
@@ -165,13 +171,14 @@ export class BloodBalloon {
     if (!hand) return;
     const pluck = ease.smoothstep((t - a.tick - 5) / 28);
     const reel =
-      ease.inQuad((t - b.tick + 19) / 19) - ease.outQuad((t - b.tick) / 24);
+      ease.smoothstep((t - b.tick + 19) / 19) -
+      ease.smoothstep((t - b.tick - 3) / 21);
     const targetX =
       a.x + (this.coil.x - a.x) * pluck + (b.x - this.coil.x) * reel;
     const targetY =
       a.y + (this.coil.y - a.y) * pluck + (b.y - this.coil.y) * reel;
     const end = ease.linear((t - b.tick - 14) / 14);
-    this.clip.visible = t >= a.tick && end < 1;
+    this.clip.visible = a.held && end < 1;
     this.clip.scale.set(u * (1 - end));
     this.clip.position.set(targetX, targetY);
     let x = hand.x,
@@ -186,7 +193,7 @@ export class BloodBalloon {
         hand.y +
         (targetY - hand.y) * k -
         height * (36 + 14 * Math.sin(6 * k + t * 0.14));
-      link.visible = t >= a.tick && end < 1;
+      link.visible = this.clip.visible;
       if (link.visible)
         rigLine(
           link,
@@ -203,19 +210,23 @@ export class BloodBalloon {
 
   private inflate(p: TapeFrame) {
     const { a, b, c, tick: t, side, u } = p;
-    const wind = ease.outCubic((t - a.tick - 8) / 25);
+    const from = a.held ? a : b;
+    const wind = ease.outCubic((t - from.tick - 4) / 22);
     const snap = ease.smoothstep((t - b.tick + 4) / 27);
     const x = this.clown.x - side * u * 63;
     const y = this.clown.y + u * 49;
-    this.coil.visible = wind > 0 && snap < 1;
-    this.coil.position.set(a.x + (x - a.x) * wind, a.y + (y - a.y) * wind);
+    this.coil.visible = from.held && wind > 0 && snap < 1;
+    this.coil.position.set(
+      from.x + (x - from.x) * wind,
+      from.y + (y - from.y) * wind,
+    );
     this.coil.rotation = side * (wind * 6.1 + snap * 5.87);
     this.coil.scale.set(u * wind * (0.38 + 0.29 * snap));
-    const launch = ease.inQuad((t - c.tick + 36) / 36);
-    const exit = ease.outQuad((t - c.tick) / 45);
+    const launch = ease.smoothstep((t - c.tick + 36) / 36);
+    const exit = ease.outQuad((t - c.tick - 3) / 42);
     const head = 4 * launch * (1 - launch);
     const pull = ease.outQuad((t - b.tick - 16) / 18);
-    const lift = side * u * 112 * pull;
+    const lift = side * u * 165 * pull;
     const rest = x - lift;
     this.dog.visible = pull > 0 && exit < 1;
     this.dog.position.set(
@@ -224,11 +235,12 @@ export class BloodBalloon {
         (c.y - y) * launch -
         u * (96 * pull * (1 - launch) + 84 * head + 82 * exit),
     );
-    const body = u * (0.36 + 0.28 * pull);
+    const body = u * (0.36 + 0.28 * pull) * ease.smoothstep(pull * 3);
     this.dog.scale.set(side * body, body);
     this.dog.rotation = side * (-0.39 * (1 - launch) + 0.56 * head + 7 * exit);
-    this.snout.rotation = Math.sin(0.185 * t) * 0.18 + head * 0.33;
-    this.pop.visible = pull > 0 && pull < 1;
+    this.snout.rotation =
+      Math.sin(0.185 * t) * 0.18 * (1 - launch) + head * 0.33;
+    this.pop.visible = from.held && pull > 0 && pull < 1;
     this.pop.position.set(x, y);
     this.pop.scale.set(u * 1.32 * pull);
     this.pop.alpha = 1 - pull;
@@ -237,6 +249,7 @@ export class BloodBalloon {
   /** The hands cross in front of the knot to cover the last twist. */
   draw(p: TapeFrame) {
     this.gloves(p);
+    p.a.carrier = this.hands[1];
     this.inflate(p);
     this.stretch(p);
   }

@@ -47,17 +47,25 @@ void test('the barbecue keeps queued headlines off its last rib after protection
 });
 
 void test('a live Boot of Justice samples the lit attacker once and keeps its kidney gag past the last hit', async (t) => {
-  const { stage, part, step, context } = await liveCommand(t, at);
+  const { stage, part, step, context, frames } = await liveCommand(t, at);
   step(200, boot);
   assert.equal(part('Power moves').parent, stage.actors);
   assert.ok(part('Power moves').zIndex < 14);
-  assert.deepEqual(
-    context.started.map((n) => n.startAt),
-    [0, 62 * STEP, 179 * STEP, 197 * STEP],
-  );
+  frames.ms += 60 * STEP * 1000;
+  step(260);
+  frames.ms += 110 * STEP * 1000;
+  step(370);
+  const onsets = () =>
+    context.started.map((n) =>
+      Math.round((n.startAt ?? -1) * context.sampleRate),
+    );
+  const sample = (tick: number) => Math.round(tick * STEP * context.sampleRate);
+  assert.deepEqual(onsets(), [0, 62, 179].map(sample));
   stage.world.rotation = 0.08;
   const expected = stage.world.toGlobal(at);
+  frames.ms += 9 * STEP * 1000;
   step(379, hit, dead);
+  assert.deepEqual(onsets(), [0, 62, 179, 197].map(sample));
   const body = part('defendant 1');
   assert.equal(body.visible, true);
   const center = body.getGlobalPosition();
@@ -160,7 +168,11 @@ void test('a winning boot peels to its own side during the portrait press while 
   for (const side of [-1, 1] as const) {
     s.phase = 'boss';
     step(200, { ...boot, footwork: { ...first, side } });
-    step(379);
+    step(
+      379,
+      { ...hit, side, footwork: { ...first, side, strike: 0, order: 0 } },
+      { ...dead, side },
+    );
     const floor = part('floor cracks').getGlobalPosition();
     s.meter.guard = { atHit: 12, untilTick: 499, footwork: { ...first, side } };
     stage.closeUp(0, -148, 36, pressLane(s));
@@ -183,8 +195,8 @@ void test('a winning boot peels to its own side during the portrait press while 
   }
 });
 
-void test('a confirmed command kill borrows the factory planet or lamb and keeps the visiting Baron on the following bill', async (t) => {
-  const { s, step, part, show, art } = await liveCommand(t, at);
+void test('a command can borrow the factory lamb but leaves the planet and visiting Baron to their own boss knockouts', async (t) => {
+  const { s, step, part, show, art, cast } = await liveCommand(t, at);
   for (const stop of [25, 26]) {
     s.stop = stop;
     s.phase = 'boss';
@@ -200,11 +212,15 @@ void test('a confirmed command kill borrows the factory planet or lamb and keeps
           : actor === 'sugar'
             ? art.cutout('orbital', 12)
             : art.cutout('paddock', 3);
-      assert.equal(face.visible, true);
-      assert.ok(
-        'texture' in face && face.texture === expected,
-        actor + ' at ' + stop,
-      );
+      assert.equal(cast.portrait(s, { actor, uid: dead.uid }), expected);
+      assert.equal(part('contact 1').visible, true);
+      assert.equal(face.visible, kind === 'shot');
+      assert.equal(cast.blows.carried.has(dead.uid), kind === 'shot');
+      if (kind === 'shot')
+        assert.ok(
+          'texture' in face && face.texture === expected,
+          actor + ' at ' + stop,
+        );
       show.stop();
     }
   }

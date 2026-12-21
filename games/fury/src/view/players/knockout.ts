@@ -325,20 +325,14 @@ function ordinaryKill(
   )
     return deflect(show, ev, s);
   if (s.phase !== 'clear') announceKill(show, ev, x, y);
-  // A super stages the catch when its weapon actually reaches this spot.
-  if (
-    ev.kind === 'shot' &&
-    ev.cause !== 'super' &&
-    show.cast.atMuzzle(ev.uid, s.step)
-  ) {
-    burstPitch(show, ev, s);
-    return killSound(show, ev);
-  }
+  if (burstPitch(show, ev, s)) return killSound(show, ev);
+  const carried = show.cast.blows.carried.delete(ev.uid);
   const caught = ev.cause === 'super' ? show.cast.take(ev.uid, true) : null;
   if (caught && show.supers.feed(caught, s, ev.uid, ev.x)) return;
-  const exit = exitFor(show, ev);
+  const exit = carried ? 'pop' : exitFor(show, ev);
   splatter(show, ev, x, y);
-  dispatchBody(show, ev, exit, caught, s, x);
+  if (carried) show.cast.take(ev.uid);
+  else dispatchBody(show, ev, exit, caught, s, x);
   wreckTrackside(show, ev, x, exit);
   killSound(show, ev);
 }

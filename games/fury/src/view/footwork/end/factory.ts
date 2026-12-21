@@ -1,12 +1,32 @@
-import { Container } from 'pixi.js';
+import { Container, Graphics, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { FuryArt } from '../../art';
 import { pictureOf } from '../../gear/acts';
-import { EndAct, endCel, type FinaleFrame, FinaleScatter } from './stage';
+import {
+  EndAct,
+  endCel,
+  FINALE_SEATS,
+  type FinaleFrame,
+  FinaleScatter,
+} from './stage';
 import { RealitySeam, TheatreStrip, zipTravel } from './seam';
 
 const RINGS = 15;
 const PULL = 155;
+
+function stitches(parent: Container) {
+  const strand = new Graphics()
+    .poly([0, -3.5, 94, -2.5, 100, 0, 94, 2.5, 0, 3.5])
+    .fill(0x7d1f38)
+    .poly([0, -1.8, 100, -0.8, 100, 0.8, 0, 1.8])
+    .fill(0xffd985);
+  strand.context.batchMode = 'batch';
+  return Array.from({ length: FINALE_SEATS }, (_, i) => {
+    const thread = i === 0 ? strand : new Graphics({ context: strand.context });
+    thread.label = 'live stitch';
+    return parent.addChild(thread);
+  });
+}
 
 class Bungee {
   private readonly tubes;
@@ -36,9 +56,14 @@ class Bungee {
     if (!this.view.visible) return;
     const cycle = 11 * t + side;
     const kick = 0.55 + 0.45 * Math.cos(cycle);
-    const dx =
-      side * Math.min(f.w * 0.346, 0.438 * f.h + 31 + 83 * kick) * reach;
-    const dy = reach * f.h * (0.035 + 0.152 * Math.sin(cycle * 0.76));
+    const drop = ease.smoothstep((t + 0.31) / 0.31);
+    const victim = f.flank(side);
+    const edge = side * Math.min(f.w * 0.346, 0.438 * f.h + 31 + 83 * kick);
+    const lift = f.h * (0.035 + 0.152 * Math.sin(cycle * 0.76));
+    const aimX = victim?.x ?? edge;
+    const aimY = victim?.y ?? f.floor - 42;
+    const dx = reach * (edge + (aimX - x - edge) * drop);
+    const dy = reach * (lift + (aimY - y - lift) * drop);
     this.organ.position.set(x + dx, y + dy);
     this.organ.rotation = side * (-0.23 + 0.66 * Math.cos(cycle) + 5 * pull);
     this.organ.scale.set((81 * reach) / Math.max(1, this.organ.texture.height));
@@ -46,13 +71,38 @@ class Bungee {
       const u = i / RINGS;
       const arc = 4 * u * (1 - u);
       const px = x + dx * u;
-      const py =
-        y +
-        dy * u +
-        reach * arc * (51 + (28 + 18 * energy) * Math.sin(u * 8 - cycle));
-      this.tubes[0]?.edge(i, px, py - 14 * reach, px, py + 14 * reach);
-      this.tubes[1]?.edge(i, px, py - 10 * reach, px, py + 10 * reach);
-      this.tubes[2]?.edge(i, px, py - 8 * reach, px, py - 4 * reach);
+      const wave = u * 8 - cycle;
+      const amp = 28 + 18 * energy;
+      const sag = 51 + amp * Math.sin(wave);
+      const py = y + dy * u + reach * arc * sag;
+      // Keep the cross section normal to the curve as it switches from hanging to diving.
+      const slope =
+        dy + reach * (4 * (1 - 2 * u) * sag + 8 * arc * amp * Math.cos(wave));
+      const normal =
+        (side * reach) / Math.max(0.001, Math.sqrt(dx * dx + slope * slope));
+      const nx = -slope * normal;
+      const ny = dx * normal;
+      this.tubes[0]?.edge(
+        i,
+        px - nx * 14,
+        py - ny * 14,
+        px + nx * 14,
+        py + ny * 14,
+      );
+      this.tubes[1]?.edge(
+        i,
+        px - nx * 10,
+        py - ny * 10,
+        px + nx * 10,
+        py + ny * 10,
+      );
+      this.tubes[2]?.edge(
+        i,
+        px - nx * 8,
+        py - ny * 8,
+        px - nx * 4,
+        py - ny * 4,
+      );
     }
     for (const tube of this.tubes) tube.finish();
   }
@@ -117,6 +167,7 @@ export class FactoryReset extends EndAct {
   private readonly knot;
   private readonly scrap;
   private readonly threads;
+  private readonly stitches;
 
   constructor(art: FuryArt) {
     super();
@@ -125,6 +176,7 @@ export class FactoryReset extends EndAct {
     this.left = new Bungee(art, -1);
     this.right = new Bungee(art, 1);
     this.rear.addChild(this.left.view, this.right.view);
+    this.stitches = stitches(this.rear);
     this.entrails = endCel(art, this.rear, 10, 224, 'tangled insides');
     this.loose = new FinaleScatter(art, this.front, [
       'eye',
@@ -197,7 +249,46 @@ export class FactoryReset extends EndAct {
     this.knot.fly(t + 0.65, -0.196 * w, 0.54 * h, 114, 1.23);
     this.scrap.fly(t + 0.423, 0.212 * w, 0.54 * h, 127, 1.21);
     const throwTo = Math.min(w * 0.279, h * 0.368);
-    this.loose.fly(t, -0.211 * w, 0.58 * h, throwTo, 1.5);
-    this.spray.fly(t + 0.012, 0.211 * w, 0.58 * h, throwTo, 1.5);
+    const left = f.flank(-1);
+    const right = f.flank(1);
+    this.loose.fly(left ? t : -1, left?.x ?? 0, left?.y ?? 0, throwTo, 1.5);
+    this.spray.fly(right ? t : -1, right?.x ?? 0, right?.y ?? 0, throwTo, 1.5);
+    for (const thread of this.stitches) thread.visible = false;
+  }
+
+  /** Stagger the last few bodies so the whole cast clears the closing teeth. @hot */
+  override carryDuration(place: number) {
+    return 0.305 + 0.025 * (place % 5);
+  }
+
+  /** Each passenger is caught at its actual centre and winds around the rising pull. @hot */
+  override carry(
+    guest: Sprite,
+    f: FinaleFrame,
+    x: number,
+    y: number,
+    u: number,
+    at: number,
+    place: number,
+    seat: number,
+  ) {
+    guest.position.set(x, y);
+    guest.rotation = 0;
+    const thread = this.stitches[seat];
+    if (!thread || f.age < at) return;
+    const tension = Math.sin(Math.PI * u);
+    const winding = (place % 2 === 0 ? 1 : -1) * Math.PI * u;
+    const px = (x - this.seam.x) * (1 - u) + 16 * tension * Math.sin(winding);
+    const py =
+      (y - this.seam.y) * (1 - u) - tension * (45 + 25 * Math.cos(place * 2.6));
+    guest.position.set(this.seam.x + px, this.seam.y + py);
+    guest.rotation = winding * 1.65;
+    guest.scale.x *= 1 - tension * 0.41;
+    guest.scale.y *= 1 + tension * 0.57;
+    thread.position.set(this.seam.x, this.seam.y);
+    thread.visible = true;
+    thread.rotation = Math.atan2(py, px);
+    thread.scale.set(Math.hypot(px, py) / 100, 1 - 0.7 * u);
+    thread.alpha = guest.alpha;
   }
 }

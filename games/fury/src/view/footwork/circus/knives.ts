@@ -5,6 +5,14 @@ import type { TapeFrame } from '../videotape/projection';
 import { circusPiece, ringBurst } from './pieces';
 
 const TURN = Math.PI * 2;
+const HANDLE = 66;
+
+function incoming(p: TapeFrame, travel: number, fly: number) {
+  // Land point-first along the tangent, then unwind into the moving socket.
+  const pitch = Math.atan2(406 * p.u, travel);
+  const turn = p.side > 0 ? 2 : -1;
+  return pitch + TURN * (turn + p.side * (fly - 1));
+}
 
 class Knife {
   readonly view: Container;
@@ -25,10 +33,10 @@ class Knife {
     const index = this.index;
     const { u, tick: t, a, w, side } = p;
     const hit = index === 0 || index === 4;
-    const target = a.targets[index === 0 ? 0 : 1] ?? a;
-    const fly = ease.linear((t - a.tick + 27 - index) / (27 - index));
+    const target = a.targets[index === 0 ? 0 : 1];
+    const fly = ease.smoothstep((t - a.tick + 27 - index) / (27 - index));
     const sink = hit
-      ? ease.outQuad((t - a.tick) / 13)
+      ? ease.outQuad((t - a.tick - 3) / 12)
       : ease.outCubic((t - a.tick + 21 - index * 2) / 17);
     stage.toLocal(this.socket, wheel, this.edge);
     const start = p.cx - side * 0.84 * w;
@@ -39,7 +47,15 @@ class Knife {
       x + (this.edge.x - x) * sink,
       y + (this.edge.y - y) * sink,
     );
-    this.view.rotation = rest - side * TURN * (1 - sink);
+    // After the assistant escapes the other six knives flip and bite hilt-first into the wheel.
+    const reverse = ease.smoothstep((t - 160 - index) / 34);
+    const launch = hit
+      ? incoming(p, target.x - start, fly)
+      : rest - side * TURN;
+    this.view.rotation =
+      launch + (rest - launch) * sink - side * Math.PI * reverse;
+    this.view.x += HANDLE * u * reverse * Math.cos(this.view.rotation);
+    this.view.y += HANDLE * u * reverse * Math.sin(this.view.rotation);
     this.view.scale.set(0.309 * u);
     this.view.visible = sink > 0 || (hit && fly > 0);
   }
@@ -77,8 +93,8 @@ class Arm {
     const draw = ease.outCubic((t - 94) / 14);
     const swing = ease.smoothstep((t - b.tick + 39) / 17);
     const finish = ease.outQuad((t - b.tick - 1) / 16);
-    const fly = ease.linear((t - b.tick + 22) / 22);
-    const escape = ease.linear((t - b.tick) / 28);
+    const fly = ease.smoothstep((t - b.tick + 22) / 22);
+    const escape = ease.linear((t - b.tick - 3) / 25);
     const dir = this.n === 0 ? -1 : 1;
     this.wrist.rotation = dir * (draw * 0.62 - swing * 1.32 + finish * 0.6);
     this.release.lodge(p, this.action, wheel);
@@ -161,6 +177,7 @@ export class KnifeInsurance {
 
   /** The weapon tips meet their individual targets, including two enemies at different heights. */
   draw(p: TapeFrame) {
+    p.c.carrier = this.knives[1]?.view;
     const { tick: t, u, c, side, w } = p;
     const arrive = 1 - ease.outCubic(t / 35);
     const wind = ease.smoothstep(t / 121);
@@ -168,19 +185,22 @@ export class KnifeInsurance {
     const leave = ease.inQuad((t - c.tick - 6) / 44);
     const x = p.cx + side * w * (0.246 - 0.038 * p.headroom + 0.62 * arrive);
     const y = p.ground - u * (155 + 131 * p.headroom);
+    const size = u * (0.86 + 0.11 * cut);
+    const edge = 111 * size + HANDLE * u;
     this.wheel.position.set(
       x + (c.x - x) * cut - side * w * 1.19 * leave,
       y +
-        (c.y - y) * cut -
+        (c.y - edge - y) * cut -
         u * (178 * cut * (1 - cut) + 569 * leave * (1 - leave)),
     );
-    this.wheel.rotation = side * (TURN * (2 * wind + cut * 2.08 + leave * 1.6));
-    this.wheel.scale.set(u * (0.86 + 0.16 * cut));
+    this.wheel.rotation =
+      side * (TURN * (2 * wind + cut * 2 + leave * 1.6)) - 0.2 * cut;
+    this.wheel.scale.set(size);
     this.leap(p);
     for (const knife of this.knives) knife.lodge(p, this.view, this.wheel);
     for (const arm of this.arms) arm.throwBack(p, this.wheel);
     const flash = ease.outQuad((t - 87) / 23);
-    this.burst.visible = flash > 0 && flash < 1;
+    this.burst.visible = p.a.struck && flash > 0 && flash < 1;
     this.burst.position.copyFrom(this.wheel.position);
     this.burst.scale.set(1.94 * flash * u);
     this.burst.alpha = 1 - flash;

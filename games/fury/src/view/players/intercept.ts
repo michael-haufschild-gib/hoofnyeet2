@@ -162,10 +162,17 @@ function compress(shot: Container, side: Side) {
   };
 }
 
-/** Cut the prop on the release line. Keep its owner free to attack or reload. */
+/** Only an unclaimed round crossing the release line can burst at the muzzle. */
 export function burstPitch(show: Show, ev: Kill, s: FuryState) {
+  if (
+    ev.kind !== 'shot' ||
+    ev.cause === 'super' ||
+    show.cast.blows.carried.has(ev.uid) ||
+    !show.cast.atMuzzle(ev.uid, s.step)
+  )
+    return false;
   const hand = show.cast.intercept(ev.uid);
-  if (!hand) return;
+  if (!hand) return false;
   const { shot, owner } = hand;
   const layer = new Interception({ label: 'interception' });
   const crush = compress(layer.addChild(shot), ev.side);
@@ -186,4 +193,5 @@ export function burstPitch(show: Show, ev: Kill, s: FuryState) {
     burst(age);
     cream?.(age);
   });
+  return true;
 }

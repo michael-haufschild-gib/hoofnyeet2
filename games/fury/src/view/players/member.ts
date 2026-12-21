@@ -111,6 +111,9 @@ export class CastMember {
   x = 0;
   y = 0;
 
+  /** Painted span before the temporary impact squash, in fighting units. */
+  h: number;
+
   constructor(
     art: FuryArt,
     s: FuryState,
@@ -124,6 +127,7 @@ export class CastMember {
     if (e.kind === 'shot')
       this.lob = { owner: e.owner, through: Math.round(e.born / STEP) + 12 };
     this.def = actorDef(e.actor);
+    this.h = this.def.h * e.size;
     this.undead = undead;
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
     const player = held ?? this.disc?.view ?? picture(e, art, s, undead);
@@ -229,6 +233,7 @@ export class CastMember {
       e.kind === 'shot' ? { lift: 0, tilt: 0 } : gaitPose(def, e, at, time);
     const grow = e.kind === 'shot' ? 1 : Math.min(1, (time - e.born) / 0.18);
     const tall = def.h * e.size * fitHeadliner(e, at, span);
+    this.h = tall * grow;
     const scale = (tall / Math.max(1, image.texture.height)) * grow;
     const faceTo: Side = at.side === 1 ? -1 : 1;
     const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
@@ -265,6 +270,7 @@ export class CastMember {
       def.h *
       e.size *
       (rolling ? alleyScale(depth) : fitHeadliner(e, at, span));
+    this.h = tall;
     const scale = tall / 100;
     const flip = actor.facing === at.side ? -1 : 1;
     const yaw =
@@ -311,6 +317,7 @@ export class CastMember {
     const { at, shadow, sprite } = this;
     if (boss.entrance < 1) enterStage(at, span, boss.entrance);
     const scale = fitHeadliner(e, at, span);
+    this.h = this.def.h * scale;
     const reach = at.side * (at.x + boss.contact.x * scale);
     const clear = Math.max(0, 28 + at.d * 0.39 - reach);
     const back = clear * ease.smoothstep((PERCH - at.d) / 58);

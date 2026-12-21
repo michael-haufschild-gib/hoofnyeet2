@@ -23,7 +23,9 @@ const FRAGMENT = `
     float corona = falloff(0.4, 0.98, r + (0.5 - lick) * 0.55);
     float rays = pow(max(0.0, sin(a * 11.0 + t * 1.7)), 6.0) * falloff(0.45, 1.0, r);
     float disc = falloff(0.47, 0.5, r);
-    float boil = fbm(p * 4.2 + vec2(t * 0.7, -t * 0.5));
+    // Beyond the soft rim the surface has zero weight. The flames still own alpha.
+    float boil = 0.0;
+    if (disc > 0.0) boil = fbm(p * 4.2 + vec2(t * 0.7, -t * 0.5));
     vec3 surface = mix(vec3(1.0, 0.5, 0.04), vec3(1.0, 0.96, 0.55), boil);
     vec3 fire = mix(vec3(1.0, 0.2, 0.02), vec3(1.0, 0.82, 0.22), corona);
     vec3 color = mix(fire, surface, disc);

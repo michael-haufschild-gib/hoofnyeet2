@@ -43,6 +43,13 @@ void main(){
   vec2 uv=vFilterCoord;
   vec2 span=vFilterSize.xy/min(vFilterSize.x,vFilterSize.y);
   float age=uBlast.z;
+  // Even at max fray, stripY <= -.18168 beyond the feed. The widest roll ends at -.128.
+  if(age>=1.283){
+    vec2 home=uv*(vFilterSize.xy*vFilterSize.zw);
+    vec3 rgb=texture(uTexture,clamp(home,uInputClamp.xy,uInputClamp.zw)).rgb;
+    finalColor=vec4(clamp(rgb,0.,1.),1.);
+    return;
+  }
   vec2 o=uv-uBlast.xy;
   vec2 p=o*span;
   float r=length(p);

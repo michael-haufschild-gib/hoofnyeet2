@@ -23,6 +23,7 @@ import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
 import { shootsHoops } from '../halftime/hogball';
 import { Headliner } from '../headliners/headliner';
+import { sealHeart } from '../headliners/collector';
 import { fitHeadliner, perchPull, seatHeadliner } from '../headliners/dais';
 import { SunDisc } from '../fx/sun';
 import { alleyRise, alleyScale } from './alley';
@@ -60,7 +61,7 @@ function picture(e: Enemy, art: FuryArt, s: FuryState, undead: boolean) {
   if (e.kind === 'boss' && hasAct(actor)) {
     const role = roleFor(s, actor, undead);
     const round = bossRound(actor, art, role === 'climate');
-    return new Headliner(actor, art.headliner(actor), round, art, role);
+    return new Headliner(actor, art.headliner(actor), round, art, role, s.stop);
   }
   // A shot can outlive its shooter between two draws. The bill still identifies the factory.
   if (actor === 'boiledOrb' && roleFor(s, actor, undead) === 'climate')
@@ -136,7 +137,8 @@ export class CastMember {
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
     const player = held ?? this.disc?.view ?? picture(e, art, s, undead);
     this.player = player;
-    this.sprite = 'view' in player ? player.view : player;
+    const sprite = 'view' in player ? player.view : player;
+    this.sprite = sealHeart(art, s, e, sprite);
     if (player instanceof Headliner) this.sprite.pivot.y = -this.def.h * 0.47;
     this.lane = approachLane(s, e);
     this.sprite.label = e.actor;
@@ -337,8 +339,8 @@ export class CastMember {
       e.kind === 'shot' &&
       (player instanceof Sprite || e.actor === 'boiledOrb')
     ) {
-      spot.tall =
-        player instanceof Sprite ? player.height : sprite.scale.y * 100;
+      const h = player instanceof Sprite ? player.texture.height : 100;
+      spot.tall = sprite.scale.y * h;
       return seatRound(spot, e.actor, 1);
     }
     if (grip?.seatHelmet(layer, spot))

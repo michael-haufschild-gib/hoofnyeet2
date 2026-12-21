@@ -136,6 +136,30 @@ void test('level 100 preserves the mounted letter when the Postmaster outlives t
   assert.ok((await survivor(t, 'claw')) > 14);
 });
 
+void test('the last claw on level 100 releases a hand-sized letter between its tines on the first breakup frame', async (t) => {
+  const { host, guest, drop, wait, art, remains, find, show } =
+    await delivery(t);
+  drop(host);
+  wait(42);
+  drop(guest);
+  wait(60);
+  const cell = art.headliner('claw')[2];
+  const claw = remains.find((part) => part.texture === cell);
+  if (claw?.rotation === undefined) throw new Error('Missing last claw');
+  const paper = find('love letter');
+  const start = show.stage.world.toLocal({ x: 0, y: 0 }, paper);
+  const c = Math.cos(claw.rotation);
+  const r = Math.sin(claw.rotation);
+  const dx = -0.266 * claw.width * claw.flip;
+  const dy = -0.16 * claw.height;
+  const x = claw.x + dx * c - dy * r;
+  const y = claw.y + dx * r + dy * c;
+  assert.ok(paper.getBounds().width > 30);
+  assert.ok(Math.abs(paper.rotation - claw.rotation) < 0.08);
+  assert.ok(Math.abs(start.x - x) < 8 && Math.abs(start.y - y) < 22);
+  assert.equal(find('hundred').visible, false);
+});
+
 async function ordinary(t: TestContext, level: number, mail = true) {
   const { host, guest, drop, banner, wait, find, s } = await delivery(
     t,
@@ -161,6 +185,14 @@ void test('the Postmaster returning as a guest at level 101 cannot issue another
 });
 void test('the Postmaster returning as a host at level 124 cannot issue another deed', async (t) => {
   assert.deepEqual(await ordinary(t, 124), ['postmaster', 'claw']);
+});
+
+void test('the repo Postmaster at level 196 receives the ordinary victory print without another title deed', async (t) => {
+  assert.deepEqual(await ordinary(t, 196), ['postmaster', 'claw']);
+});
+
+void test('the visiting Postmaster at level 197 leaves the title deed off the victory print', async (t) => {
+  assert.deepEqual(await ordinary(t, 197), ['ray', 'postmaster']);
 });
 
 void test('the postmark on a low phone winds up on screen and meets the centre of the sun in a single strike', async (t) => {

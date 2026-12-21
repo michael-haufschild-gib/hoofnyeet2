@@ -4,6 +4,7 @@ import { KNOCKOUT_CUES } from '../../content/finish';
 import { bossAt } from '../../sim/content/realms';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
+import { PINCHED_DEED } from '../openers/third/postage';
 import { SHOE_SHEET } from '../pictures';
 import { headlinerPath } from '../players/program';
 import type { Layout } from '../stage';
@@ -14,6 +15,24 @@ const { breakup, verdict, rank } = KNOCKOUT_CUES;
 const { smoothstep, outCubic, linear } = ease;
 const TURN = verdict - 0.12;
 type Finish = Extract<FuryEvent, { type: 'kill' }>;
+
+// The loose claw is centred on its 288px cell. Its hinge is at (245, 139).
+function unpin(grip: HeadlinerPart, texture: Texture): HeadlinerPart {
+  const c = Math.cos(grip.rotation);
+  const s = Math.sin(grip.rotation);
+  const x = (PINCHED_DEED.x / 120 + (245 - 144) / 288) * grip.width * grip.flip;
+  const y = (PINCHED_DEED.y / 120 + (139 - 144) / 288) * grip.height;
+  const size = PINCHED_DEED.width / 120;
+  return {
+    texture,
+    x: grip.x + x * c - y * s,
+    y: grip.y + y * c + x * s,
+    width: grip.width * size,
+    height: grip.height * size,
+    flip: grip.flip,
+    rotation: grip.rotation,
+  };
+}
 
 /** The career count keeps running when the tour wraps; the late guest does not own the deed. */
 export function deedNight(s: FuryState) {
@@ -66,7 +85,8 @@ export class FarmDeed extends Container {
     if (part.texture === this.letter.texture) this.mail = part;
     else if (part.texture === this.hammer.texture) this.cuff = part;
     else {
-      if (part.texture === this.grip) this.claw = part;
+      if (part.texture === this.grip)
+        this.claw = unpin(part, this.letter.texture);
       return false;
     }
     return true;
@@ -79,7 +99,8 @@ export class FarmDeed extends Container {
   }
 
   private toss(age: number) {
-    const { letter, mail } = this;
+    const { letter } = this;
+    const mail = this.mail ?? this.claw;
     letter.visible = age < TURN;
     if (!letter.visible) return;
     const at = this.takeoff(mail);

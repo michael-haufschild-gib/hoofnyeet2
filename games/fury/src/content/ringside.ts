@@ -124,9 +124,9 @@ const STRIKE: readonly Heckles[] = [
 const DEED: readonly Heckles[] = [
   ['FOUND THE LEASE.', 'AT THE BOTTOM OF', 'THE ROOSTER.'],
   ['SIGNED IN BLOOD.', 'WITNESSED BY WHOM?', 'THE ICE CAPS.'],
-  ['GRAB THAT ENVELOPE.', 'YOU WON THE DEED!', 'POSTAGE NOT INCLUDED.'],
+  ['DEED TO THE SUN.', 'MIND THE CLAW.', 'SIGN WITH WHAT’S LEFT.'],
   ['SPECIAL DELIVERY.', 'SIGN RIGHT HERE.', 'WITH YOUR ARSE.'],
-  ['YOU OWN THE SUN.', 'FIRST DAY AS GOD.', 'WHERE’S THE SWITCH?'],
+  ['GOT THE DEED?', 'FIRST DAY AS GOD.', 'WHERE’S THE SWITCH?'],
   ['TENANT DOWNSTAIRS.', 'WANTS THE HEAT OFF.', 'IT’S HELL, GARY.'],
   ['HOT WATER’S BACK.', 'EVEN IN THE TOILET?', 'YES. RUN.'],
   ['ONE FRIED EGG.', 'HOW WOULD YOU LIKE IT?', 'FROM ORBIT.'],
@@ -134,6 +134,12 @@ const DEED: readonly Heckles[] = [
   ['WHO NAMED THE BABY?', 'THE NEW LANDLORD.', 'IT’S CALLED RENT.'],
   ['NEW SEWERS LAID.', 'WHEN CAN I GO?', 'YOU JUST DID.'],
   ['BRENDA’S LAID A SUN.', 'DO WE KEEP IT?', 'WE CHARGE IT RENT.'],
+];
+
+const REPOSSESSION: readonly Heckles[] = [
+  ['REPO CLAW’S HERE.', 'WHAT’S IT AFTER?', 'THE BLOODY DAYLIGHT.'],
+  ['RETURN TO SENDER.', 'WHERE’S HIS ADDRESS?', 'TRY HIS FOREHEAD.'],
+  ['CAN’T AFFORD THE SUN?', 'RENT THE MOON.', 'SAME BLOODY LANDLORD.'],
 ];
 
 const INSPECTION: readonly Heckles[] = [
@@ -221,7 +227,7 @@ export function overtimeStory(stop: number) {
 export function ringsideAt(stop: number): Heckles {
   const trip =
     CARDS[Math.floor(stop / DEBT.length)] ?? overtimeStory(stop)?.crowd;
-  const lines = trip?.[stop % DEBT.length];
+  const lines = REPOSSESSION[stop - 194] ?? trip?.[stop % DEBT.length];
   if (!lines) throw new Error('No ringside seats for stop ' + stop);
   return lines;
 }

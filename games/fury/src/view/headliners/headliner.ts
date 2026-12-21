@@ -27,6 +27,7 @@ import { TINNED } from '../players/motion';
 import { Player } from '../players/player';
 import { HeadlinerPerformance, type HeadlinerHit } from './performance';
 import { BarrelFuse } from './fuse';
+import { mountedClaim } from './claim';
 
 /** One loose piece, centred in the actor’s axes in the pose it last wore. */
 export interface HeadlinerPart {
@@ -154,6 +155,7 @@ export class Headliner {
   private readonly fuse: BarrelFuse;
   private readonly puppet: RigView;
   readonly costume: Wardrobe;
+  readonly mounted;
   private readonly pictures: readonly Texture[];
   private readonly shot: Container;
   private readonly brother?: Sprite;
@@ -176,6 +178,7 @@ export class Headliner {
     shot: Texture | Player,
     art: FuryArt,
     role: 'principal' | 'guest' | 'climate' = 'principal',
+    stop = -1,
   ) {
     this.performance = new HeadlinerPerformance(actor, role === 'guest');
     const face = { x: 0, y: 0 };
@@ -187,16 +190,13 @@ export class Headliner {
     const scope = createScope('headliner');
     this.puppet = new RigView(rig, (frame) => cel(parts, frame), scope);
     this.puppet.skin(skin);
-    this.climate =
-      role === 'climate' ? new Polluter(art, this.puppet.view) : null;
+    const { view } = this.puppet;
+    this.climate = role === 'climate' ? new Polluter(art, view) : null;
     // Take the painted children now. Captives and flying bits ride the same joints.
-    this.costume = new Wardrobe(
-      actor,
-      this.puppet.view,
-      role === 'guest',
-      this.climate,
-    );
-    this.opening = openingAct(actor, this.puppet.view, art, !!this.climate);
+    this.costume = new Wardrobe(actor, view, role === 'guest', this.climate);
+    this.opening = openingAct(actor, view, art, !!this.climate);
+    if (role === 'principal')
+      this.mounted = mountedClaim(art, view, actor, stop);
     this.grinder?.engage(art, role === 'principal');
     this.view.once('destroyed', () => scope.dispose());
     this.actor = actor;
@@ -207,11 +207,10 @@ export class Headliner {
     this.shot =
       shot instanceof Player
         ? shot.view
-        : (this.child?.view ?? new Sprite(shot));
-    if (this.shot instanceof Sprite) this.shot.anchor.set(0.5);
+        : (this.child?.view ?? new Sprite({ texture: shot, anchor: 0.5 }));
     this.shot.visible = false;
     this.shot.label = 'loaded';
-    this.brother = reserveEgg(actor, this.puppet.view, this.shot);
+    this.brother = reserveEgg(actor, view, this.shot);
     const height =
       shot instanceof Player ? 100 : (this.child?.view.texture ?? shot).height;
     this.scale = this.performance.shotHeight / height;
@@ -350,6 +349,7 @@ export class Headliner {
     this.draw(time);
     this.opening.update(demonstration, time - e.born);
     this.performance.claim?.pin(this.puppet.view, time);
+    this.mounted?.pose(time, demonstration);
     this.fuse.update(s, e, this.performance, time);
     const { loaded, coffin } = this.performance;
     const egg = this.brother;
@@ -387,6 +387,7 @@ export class Headliner {
     if (this.brother) this.brother.visible = false;
     this.draw(time);
     this.performance.claim?.pin(this.puppet.view, time);
+    this.mounted?.pose(time, 1);
     this.grinder?.reverse(age);
   }
 

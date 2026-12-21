@@ -6,6 +6,7 @@ import { shootsHoops } from '../halftime/hogball';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
 import { Headliner } from '../headliners/headliner';
+import { StampedHeart } from '../headliners/collector';
 import type { Flung } from '../pony/tumble';
 import type { CastMember } from './member';
 import { approachDepth, approachFloor } from './runway';
@@ -138,6 +139,7 @@ export interface Remains {
   rotation?: number;
   player?: Player;
   recipient?: Headliner;
+  receipt?: ReturnType<StampedHeart['deliver']>;
   struck?: boolean;
 }
 
@@ -171,9 +173,9 @@ export function fallen(
 ): Remains {
   const { actor, player: body } = member;
   const rigged = 'view' in body;
-  const sprite = rigged ? body.view : body;
+  const sprite = member.sprite;
   const size = body instanceof Headliner ? actorDef(actor).h : 100;
-  return {
+  const remains: Remains = {
     texture:
       body instanceof Sprite ? body.texture : borrowedFace(art, actor, body),
     x: sprite.x,
@@ -186,6 +188,9 @@ export function fallen(
     struck,
     player: tumble && body instanceof Player ? body : undefined,
   };
+  if (tumble && member.recipient && sprite instanceof StampedHeart)
+    remains.receipt = sprite.deliver();
+  return remains;
 }
 
 /** Preserve the struck pose, orientation and attachment through the physics handoff. */

@@ -61,7 +61,9 @@ export function sendItBack(
 ) {
   const layer = new Counter({ label: 'counter round' });
   const stripe = layer.addChild(streak());
-  const shot = layer.addChild(flungActor(body));
+  const { receipt } = body;
+  const impact = owner.costume.impact;
+  const shot = layer.addChild(receipt?.flight ?? flungActor(body));
   shot.label = 'riposte';
   const star = layer.addChild(crumbs(body.blood));
   const { x, y, rotation } = shot;
@@ -96,5 +98,8 @@ export function sendItBack(
     star.rotation = side * (0.2 + 0.51 * out);
     star.alpha = 1 - ease.smoothstep(out);
   });
-  show.extras.after(COUNTER_FLIGHT, () => show.cues.play('smack', 0.82));
+  show.extras.after(COUNTER_FLIGHT, () => {
+    if (!owner.view.destroyed) owner.mounted?.counter(impact, receipt?.wax);
+    show.cues.play('smack', 0.82);
+  });
 }

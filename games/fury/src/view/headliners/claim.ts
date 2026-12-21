@@ -6,9 +6,32 @@ import {
   type Pose,
   type Rig,
 } from '../../../../../packages/rig/src/index';
+import type { BossActor } from '../../sim/content/bosses';
+import type { FuryArt } from '../art';
 import { stagePin } from '../openers/first/cameo';
+import { ClawMail, PostalRecoil } from '../openers/third/postage';
+import { DebtCollector } from './collector';
 
 const { smoothstep, outCubic } = ease;
+
+type MountedClaim = {
+  pose(time: number, demonstration: number): void;
+  counter(time: number, wax?: Container): void;
+};
+
+/** A return belongs to the principal on this bill, even when a guest shares the stage. */
+export function mountedClaim(
+  art: FuryArt,
+  rig: Container,
+  actor: BossActor,
+  stop: number,
+): MountedClaim | undefined {
+  if (stop === 36 && actor === 'organCart') return new DebtCollector(art, rig);
+  if ((stop === 98 || stop === 194) && actor === 'claw')
+    return new ClawMail(art, rig, stop);
+  if (stop === 195 && actor === 'postmaster') return new PostalRecoil(art, rig);
+  return undefined;
+}
 
 function pivot(rig: Rig, name: 'fan' | 'deed') {
   const i = rig.boneIndex.get(name);

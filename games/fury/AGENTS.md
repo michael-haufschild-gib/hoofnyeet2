@@ -1,6 +1,6 @@
 # @game/fury
 
-Hoof & Yeet: Hind Legs of Fury, the button-mashing brawler that starts on three buttons and adds POWER at level 20. `games/fury/src/index.ts` exports `FuryApp`, which `apps/web/src/main.tsx` loads as its own chunk. `games/fury/src/game.ts#startFury` gives the host its GameDef and transfers prepared assets to the run scope before the first scene.
+Hoof & Yeet: Hind Legs of Fury, the button-mashing brawler that starts on three buttons and adds POWER at level 20. `games/fury/src/index.ts` exports `FuryApp` and `FuryServices`. `apps/web/src/main.tsx` loads `apps/web/src/player.tsx` with the browser platform and data-saving policy. `games/fury/src/game.ts#startFury` gives the host its GameDef and transfers prepared assets to the run scope before the first scene.
 
 ## Where code goes
 

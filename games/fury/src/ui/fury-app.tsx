@@ -11,7 +11,7 @@ import type { Host, Run } from '../../../../packages/host/src/index';
 import {
   openStore,
   type SaveStore,
-  webPlatform,
+  type Platform,
 } from '../../../../packages/platform/src/index';
 import { useHost, useSignal } from '../../../../packages/react/src/index';
 import type { FuryAudio } from '../audio/audio';
@@ -40,15 +40,28 @@ import { FuryTitle } from './fury-title';
 import { FURY_BOOT, useTitlePlan } from './title-plan';
 import { optionsFor, type FuryPlan } from './selection';
 
-/** useHost's create: Fury's host in the page's container, its frames held when the boot asks. */
-async function createPageHost(container: HTMLElement) {
-  const page = webPlatform(container);
-  const host = await createFuryHost(
-    container,
-    FURY_BOOT.hold === true ? holdPlatform(page) : page,
-  );
-  if (host === 'unsupported') page.dispose();
-  return host;
+/** The app owns device choice and the policy for speculative downloads. */
+export interface FuryServices {
+  readonly createPlatform: (container: HTMLElement) => Platform;
+  readonly prefersReducedData: () => boolean;
+}
+
+/** The slot takes ownership of the device only when it has a host. */
+async function createPageHost(
+  container: HTMLElement,
+  create: FuryServices['createPlatform'],
+) {
+  const page = create(container);
+  let host: Host | 'unsupported' = 'unsupported';
+  try {
+    host = await createFuryHost(
+      container,
+      FURY_BOOT.hold === true ? holdPlatform(page) : page,
+    );
+    return host;
+  } finally {
+    if (host === 'unsupported') page.dispose();
+  }
 }
 
 /** Why the latest write kept no progress, or an empty string. */
@@ -223,7 +236,10 @@ function RunPage({ host, screen, onQuit }: RunProps) {
 }
 
 /** The brawl on the page's host: the title, and runs, sharing one canvas and one audio device. */
-function FuryPage({ host }: { host: Host }) {
+function FuryPage({
+  host,
+  prefersReducedData,
+}: { host: Host } & Pick<FuryServices, 'prefersReducedData'>) {
   const [screen, setScreen] = useState<Screen>(TITLE);
   const { current, toggle } = useTitleSave(host, screen.kind !== 'run');
   const playback = useSignal(current?.audio.menu.status ?? null);
@@ -238,6 +254,7 @@ function FuryPage({ host }: { host: Host }) {
   const { select, launch, release } = useTitlePlan(
     host,
     screen.kind === 'title' ? current : null,
+    prefersReducedData,
   );
   // Retry needs a new host once both GPU recoveries have failed.
   const broken = useSyncExternalStore(
@@ -292,8 +309,12 @@ function FuryPage({ host }: { host: Host }) {
 }
 
 /** The page's host, or what to show while it boots or when the browser cannot draw it. */
-function FuryGame() {
-  const host = useHost(createPageHost);
+function FuryGame({ createPlatform, prefersReducedData }: FuryServices) {
+  const make = useCallback(
+    (container: HTMLElement) => createPageHost(container, createPlatform),
+    [createPlatform],
+  );
+  const host = useHost(make);
   if (host === null) return <main className="fury" />;
   if (host === 'unsupported')
     return (
@@ -304,7 +325,7 @@ function FuryGame() {
         </section>
       </main>
     );
-  return <FuryPage host={host} />;
+  return <FuryPage host={host} prefersReducedData={prefersReducedData} />;
 }
 
 /** Names the tab after the brawl and darkens the browser's bars to match. */
@@ -318,11 +339,11 @@ function useShopFront() {
 }
 
 /** The brawl, with something underneath to catch it if it falls over. */
-export function FuryApp() {
+export function FuryApp(services: FuryServices) {
   useShopFront();
   return (
     <FuryCrash>
-      <FuryGame />
+      <FuryGame {...services} />
     </FuryCrash>
   );
 }

@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Host } from '../../../../packages/host/src/index';
-import { prefersReducedData } from '../../../../packages/platform/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { FuryPreview } from '../preview';
 import type { FurySave } from '../save/save';
@@ -22,6 +21,7 @@ interface Selected {
 function watchTitle(
   host: Host,
   audio: FuryAudio,
+  prefersReducedData: () => boolean,
   update: (next: FuryPreview | null) => void,
 ) {
   if (prefersReducedData()) return undefined;
@@ -66,6 +66,7 @@ function launchPlan(held: Selected | null, mode: FuryMode, save: FurySave) {
 export function useTitlePlan(
   host: Host,
   title: { audio: FuryAudio; save: FurySave } | null,
+  prefersReducedData: () => boolean,
 ) {
   const selected = useRef<Selected | null>(null);
   const preview = useRef<FuryPreview | null>(null);
@@ -83,14 +84,14 @@ export function useTitlePlan(
   );
   useLayoutEffect(() => {
     if (!audio) return undefined;
-    return watchTitle(host, audio, (next) => {
+    return watchTitle(host, audio, prefersReducedData, (next) => {
       if (preview.current === next) return;
       preview.current?.clear();
       preview.current = next;
       const held = selected.current;
       if (held) next?.select(held.options, held.save);
     });
-  }, [audio, host]);
+  }, [audio, host, prefersReducedData]);
   const launch = (mode: FuryMode, save: FurySave) =>
     launchPlan(selected.current, mode, save);
   const release = () => {

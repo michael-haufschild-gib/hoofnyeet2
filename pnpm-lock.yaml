@@ -105,6 +105,9 @@ importers:
       '@kiln/assets':
         specifier: workspace:*
         version: link:../../packages/assets
+      '@kiln/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       react:
         specifier: 'catalog:'
         version: 19.2.6

@@ -154,13 +154,25 @@ void test('store SDK declarations in the root, Fury or the browser cannot leak i
     assert.equal(found.includes(needle), true, found);
 });
 
-void test('a changed game module reaches the browser entry through its dynamic workspace import', async (t) => {
+void test('changes to Fury or its device reach the browser through the dynamic player entry', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'kiln-app-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  copy(dir, 'games/fury/package.json', 'apps/web/package.json', WEB);
-  const link = join(dir, 'apps/web/node_modules/@game');
-  mkdirSync(link, { recursive: true });
-  symlinkSync(join(dir, 'games/fury'), join(link, 'fury'));
+  copy(
+    dir,
+    'games/fury/package.json',
+    'packages/platform/package.json',
+    'apps/web/package.json',
+    'apps/web/src/player.tsx',
+    WEB,
+  );
+  for (const [scope, name, source] of [
+    ['@game', 'fury', 'games/fury'],
+    ['@kiln', 'platform', 'packages/platform'],
+  ]) {
+    const link = join(dir, 'apps/web/node_modules', scope);
+    mkdirSync(link, { recursive: true });
+    symlinkSync(join(dir, source), join(link, name));
+  }
   const screen = 'games/fury/src/ui/screen.ts';
   put(dir, screen, 'export const start = 1;');
   put(
@@ -168,7 +180,10 @@ void test('a changed game module reaches the browser entry through its dynamic w
     'games/fury/src/index.ts',
     "export { start } from './ui/screen.ts';",
   );
+  const driver = 'packages/platform/src/index.ts';
+  put(dir, driver, 'export const webPlatform = 1;');
   assert.deepEqual(await affectedTests(dir, [screen], [WEB]), [WEB]);
+  assert.deepEqual(await affectedTests(dir, [driver], [WEB]), [WEB]);
 });
 
 void test('web wiring rejects a renamed workspace and undeclared runtime dependencies', () => {

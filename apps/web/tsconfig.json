@@ -10,6 +10,7 @@
   "include": ["src"],
   "references": [
     { "path": "../../games/fury" },
-    { "path": "../../packages/assets" }
+    { "path": "../../packages/assets" },
+    { "path": "../../packages/platform" }
   ]
 }

@@ -5,7 +5,7 @@ import { mobilePerson, mobileStream, MOBILE_HZ } from './people.mjs';
 import { MobileThumbs } from './thumbs.mjs';
 import { mobilePhrase } from './phrases.mjs';
 import { MobilePulse } from './pulse.mjs';
-import { MobileRotation } from './rotate.mjs';
+import { MobilePacing, MobileRotation, nextMobilePage } from './rotate.mjs';
 import { MobileSetlist } from './setlist.mjs';
 import { MobileAttention, mobileReaction } from './attention.mjs';
 import { MobileTiming } from './timing.mjs';
@@ -16,18 +16,10 @@ function familiar(person, earned) {
   return Math.ceil(earned * person.knows);
 }
 
-function choice(s, known, start) {
-  const resting = s.resting;
-  for (let i = 0; i < known; i++) {
-    const index = (i + start) % known;
-    if (!resting.includes(FOOTWORK[index].code)) return index;
-  }
-  return -1;
-}
-
 function pauseWhenBusy(s, person) {
   if (!s.busy) return false;
   if (person.cohort === 'supercasual') return false;
+  if (person.paced && s.power) return true;
   return person.cohort !== 'speedrunner' || s.phase !== 'boss';
 }
 
@@ -57,6 +49,7 @@ function dropPlan(p) {
   p.ready = null;
   p.open = null;
   p.playing = false;
+  p.follow = false;
 }
 
 function leaveEntry(p, throughVerdict = false) {
@@ -87,12 +80,16 @@ function resetEntry(p, s) {
   p.mistake = mobileStream(p.id, 'errors', s.stop, s.tries);
 }
 
+function canFollow(p, s) {
+  return p.person.chain && s.power && (!p.person.paced || p.follow);
+}
+
 function beginPhrase(p, s, tick) {
-  if (!p.known || (s.busy && !(p.person.chain && s.power))) return false;
+  if (!p.known || (s.busy && !canFollow(p, s))) return false;
   if (tick < p.nextMove || !p.hands.free()) return false;
   const index = p.rotation?.changing
     ? p.rotation.choose(p.known, p.cursor, s.resting)
-    : choice(s, p.known, p.cursor);
+    : nextMobilePage(p.known, p.cursor, s.resting);
   if (index < 0) return false;
   p.plan = mobilePhrase(
     index,
@@ -103,6 +100,9 @@ function beginPhrase(p, s, tick) {
     p.hands.load(),
     p.mistake,
   );
+  p.plan.chained = s.power;
+  p.plan.lag = 0;
+  p.follow = false;
   p.stats.plans++;
   if (s.power) p.stats.chained++;
   if (p.plan.slip) p.stats.slips++;
@@ -117,6 +117,16 @@ function beginPhrase(p, s, tick) {
   return true;
 }
 
+function pressNote(p, note, next) {
+  const together = p.together && note.pair;
+  if (together && !p.hands.available(next.pad)) return false;
+  const at =
+    together && p.person.stamped
+      ? Math.max(note.at, p.hands.reach(next.pad))
+      : note.at;
+  return p.hands.press(note.pad, 'phrase', together && p.person.pinch, at);
+}
+
 function playNote(p, tick) {
   const a = p.plan;
   const note = a.notes[a.cursor];
@@ -124,12 +134,14 @@ function playNote(p, tick) {
   const paired = a.notes[a.cursor - 1]?.pair;
   if (p.person.setlist && !paired && !p.hands.free()) return false;
   const next = a.notes[a.cursor + 1];
-  const together = p.together && note.pair;
-  if (together && !p.hands.available(next.pad)) return false;
-  if (!p.hands.press(note.pad, 'phrase', together && p.person.pinch))
-    return false;
-  // A late thumb moves the next planned press with it. Never cram overdue downs into one frame.
-  if (next) next.at += tick - note.at;
+  if (!pressNote(p, note, next)) return false;
+  // The frame control shifts one note. Stamped fingers carry that slip through
+  // the entire phrase so two later solo presses cannot collapse into a pair.
+  if (next) {
+    const delay = p.hands.edgeAt - note.at;
+    a.lag = p.person.stamped ? a.lag + delay : delay;
+    next.at += a.lag;
+  }
   if (note.error) p.stats.errant++;
   a.cursor++;
   return true;
@@ -225,6 +237,8 @@ function remember(p, event) {
   p.cursor = FOOTWORK.findIndex((x) => x.code === code) + 1;
   p.rotation?.seen(p.cursor - 1);
   p.sight?.remember(code, p.hands.now, p.stop);
+  // One follow-up at most. Tired hands sit out the show, even during a boss.
+  p.follow = !!waiting && !waiting.chained && p.hands.load() < 0.8;
   // Wait to recognise the show before committing to another page.
   if (p.person.chain && p.known > 1)
     p.nextMove = Math.max(p.nextMove, p.hands.now + reaction(p));
@@ -244,7 +258,9 @@ function observe(p, events) {
 }
 
 function rotation(person, adapt) {
-  if (person.setlist) return new MobileSetlist();
+  const setlist = person.setlist ? new MobileSetlist() : null;
+  if (person.paced) return new MobilePacing(setlist);
+  if (setlist) return setlist;
   return person.cohort === 'speedrunner' && adapt ? new MobileRotation() : null;
 }
 
@@ -252,6 +268,18 @@ function sampleFrame(p, s, tick) {
   const view = mobileScreen(s, tick, p.person.sight === 'rings', !p.sight);
   p.sight?.notice(view, tick, !!p.plan);
   playFrame(p, view, tick);
+}
+
+function advancePlayer(p, s, tick) {
+  p.hands.advance(tick);
+  if (tick % p.person.frame === 0) sampleFrame(p, s, tick);
+  else if (
+    p.person.stamped &&
+    p.plan &&
+    (s.phase === 'wave' || s.phase === 'boss')
+  )
+    playPhrase(p, tick);
+  return p.hands.actions;
 }
 
 function readGuide(person, options) {
@@ -276,7 +304,7 @@ export function createMobilePilot(options) {
     rotation: rotation(person, options.adapt),
     look: run('response'),
     sight: feel ? new MobileAttention(person, run('sight')) : null,
-    together: trained && (options.together || person.setlist),
+    together: person.paced || (trained && (options.together || person.setlist)),
     cursor: 0,
     onPlan: options.onPlan,
     pulse: new MobilePulse(person, run('pulse')),
@@ -290,9 +318,7 @@ export function createMobilePilot(options) {
     reset,
     sample(s, tick) {
       if (s.stop !== p.stop && s.phase !== 'demolition') reset(s);
-      p.hands.advance(tick);
-      if (tick % person.frame === 0) sampleFrame(p, s, tick);
-      return p.hands.actions;
+      return advancePlayer(p, s, tick);
     },
     observe: (events) => observe(p, events),
     release: (throughVerdict) => leaveEntry(p, throughVerdict),

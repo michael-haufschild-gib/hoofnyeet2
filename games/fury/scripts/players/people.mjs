@@ -96,11 +96,23 @@ function devices(options) {
   return { sameMs, moveMs };
 }
 
-function applySetlist(person, options) {
-  if (person.cohort !== 'speedrunner') return;
+function pacedPlay(person, options) {
+  if (!options.paced) return false;
+  if (!['speedrunner', 'enthusiast'].includes(person.cohort)) return false;
+  if (person.sight !== 'feel' || options.adapt)
+    throw new Error('Paced play uses feel and its own fallback');
+  return true;
+}
+
+function techniques(person, options) {
+  const runner = person.cohort === 'speedrunner';
+  const paced = pacedPlay(person, options);
+  if (options.stamped || paced) person.stamped = true;
+  if (paced) person.paced = true;
+  if (options.chain && (runner || paced)) person.chain = true;
+  if (!runner) return;
   if (options.setlist || options.pinch) person.setlist = true;
   if (options.pinch) person.pinch = true;
-  if (options.chain) person.chain = true;
 }
 
 /** One person's correlated capabilities and tastes, preserved across stops and retries. */
@@ -136,7 +148,7 @@ export function mobilePerson(options) {
     effort: 0.92 + 0.16 * roll(),
     snap: (t) => frame * Math.round(t / frame),
   };
-  applySetlist(person, options);
+  techniques(person, options);
   validatePerson(person);
   return person;
 }

@@ -19,7 +19,7 @@ A phrase slip changes a kick or delays the finish. Five percent slips **doesn't 
 
 ### What the player sees
 
-- **Feel** is the default. Both hands follow habits and learned groups. No enemy identity, target selection, future chart, arrival ring or exact cooldown. The model knows the phase, current tempo and when the big show is on. It estimates recovery from its previous shows, remembers a SWITCH warning and can lose its place. It still gets the exact tempo value and immediate notice of large state changes. Those assumptions favor a rehearsed player.
+- **Feel** is the default. Both hands follow habits and learned groups. No enemy identity, target selection, future chart, arrival ring or exact cooldown. The model knows the phase and when the big show is on. It estimates recovery from its previous shows, remembers a SWITCH warning and can lose its place. Immediate notice of large state changes favors a rehearsed player.
 - A glance at SPECIAL can fail 15% of the time. No glances mid-phrase. After noticing, the model pays a variable reaction delay and 60 ms of combined display and touch latency. The demolition target can change sides before an answer lands. A learned sequence runs from memory between decisions.
 - **Ideal** reads READY and the resting list accurately. **Rings** also sees precisely when the next visible marker arrives. These controls tell us what perfect feedback might buy. Exclude both when deciding how hard to make a level.
 - Presses cost at least 166 ms to repeat a pad with one thumb and 240 ms to relocate it. Each finger must lift. Travel and timing vary with the chosen phone frame. A pair costs two downs. Each thumb accumulates effort per press, more when moving. Ten idle seconds shed about 63% of residual load. Compare with zero fatigue and longer reaches.
@@ -44,6 +44,8 @@ There is no measured tap-rate distribution for Fury. Treat each number above as 
 3. Split waves and bosses. Count physical presses, intervals of at least one second with both hands up, switches, interrupted attempts, recognised phrases, paid attacks, first damage and where deaths happen. For SPECIAL show time between paid activations in eligible combat, including losing attempts. Report the share below ten seconds alongside the mean. Long late gaps can hide constant early launches.
 4. Compare zero, two, eight and all earned moves on the **same hands**. Check what happens if the player ignores the Pause suggestion, misses cues, takes longer to switch pads or buys a different perk. A good route should buy relief even when it saves little time.
 5. Keep whole player IDs and seeds aside before tuning. Replaying 120 frames from the same attempt adds no independent participants. Inspect a failing tape before changing difficulty.
+
+The following three studies used earlier versions of the pilot. Current timing comes from the modeled player. The old `--tempo` options are report labels only. Music never decides whether a command succeeds.
 
 ### First comparison · rules 83
 
@@ -90,7 +92,7 @@ Leave the music on or off. The first button starts the phrase anywhere. A switch
 | Three per two beats above 172 BPM | 110.3 | 33.01 | 9,112/9,669 | 8 | 36.6% |
 | Fixed title rhythm at 160 BPM | 112.8 | 33.08 | 9,309/9,842 | 12 | 37.1% |
 
-Across all twelve pairs the slower count on fast music cost fewer presses than following every half beat. The average saving was about 26 downs per level, or 19%. The two steadier approaches finished within 0.1 seconds of each other on average. Keep the title count available to someone who plays muted or wants one rhythm the entire time.
+Across all twelve pairs the slower count on fast music cost fewer presses than following every half beat. The average saving was about 26 downs per level, or 19%. The two steadier approaches finished within 0.1 seconds of each other on average. The result suggested giving players room to keep their own pace, even on mute.
 
 Across the full tour, 12/12 runners reached and beat level 200 on either steadier count. They died 70 times with the adaptive count and 58 with the title rhythm. Two runners got through on strict half beats. The other ten hit the trial limit between levels 123 and 170. **Nobody cleared 200 without dying.** The same three hands appear in every row, so these are controlled comparisons of execution and recovery. Real completion rates remain unknown.
 
@@ -142,6 +144,44 @@ We replayed the same blind inputs with the earlier move still fighting when a se
 | 200 | Fast keyboard, 20 moves | 309 | 357 | 384 |
 
 At level 200 the 20-move recordings gained 48 first tries out of 384 while the eight-move recordings lost one. The larger repertoire averaged 8.70 presses per second. Its winning attempts used ten different moves on average. Those recordings can remember twenty moves under pressure. Check with experienced players how many they can actually carry into a fight.
+
+### Pace and recovery over a whole tour · rules 101
+
+A trained runner can trade rest for speed. Across **60 paired tours**, chaining finished combat faster in every pair. Letting each move finish won without a death 53 times, against 33 for chaining. Both approaches cleared level 200 every time with retries. These simulated runners had rehearsed every earned move.
+
+The main comparison used seed 41887, participants 72–89, portrait, 30 and 60 Hz. Each row follows the same 18 pairs of thumbs twice. Presses and fight time include failed attempts. Rest means both thumbs were up for at least one continuous second during combat. Recognition measures correct launches among completed attempts, including strikes that missed.
+
+| Runner strategy | Cleared 200 | Deaths | Presses per clear | Combat seconds per clear | Rest | Recognition |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Wait for the show | 36/36 | 3 | 170.6 | 49.19 | 48.3% | 95.6% |
+| Chain once when rested | 36/36 | 27 | 196.3 | 44.76 | 29.8% | 95.0% |
+
+On two other courses, 71933 and 163819, participants 72–77 tried both rates again. Runners incurred 4 deaths waiting and 21 chaining across the 24 additional pairs. **Enthusiasts** with partial repertoires finished 0/24 waiting and 11/24 chaining. The eleven finishers knew 31–41 moves and died 66–134 times. Twelve losses on any one level ended the trial. Only people can tell us whether they’d keep trying that long.
+
+At 30 Hz, one frame lasts longer than the 33 ms allowed inside a pair. Using individual timestamps instead of rounding to a frame took runner recognition with constant chaining from 86.1% and 93.9% at 30 and 60 Hz to 94.7% and 94.6%. In 36 enthusiast trials to level 46, 12 finished with frame rounding, 22 with individual timestamps and 35 after waiting for both thumbs and switching moves after repeated misses. These corrections affect the **test player**. The game uses the same 350 ms rolling window and 33 ms pair limit at every refresh rate.
+
+[Repeat the comparison](../games/fury/scripts/players/README.md#space-the-moves-or-chain-them). For human testing, try resting after each launch and then chaining once per opening. Ask which felt better before showing the clock.
+
+### What a bigger move book buys · rules 101
+
+Twelve matched simulated careers per row used the same shopping and retry rules. Each started on the farm with an empty book. The limit was the first 8, 20 or 32 moves as they became available, or everything earned. The player could lose up to twelve times at one level. A clean finish means beating level 200 without any deaths.
+
+| Learned moves | Follow-up | Finished | Clean finishes | Deaths | Presses per win | Combat seconds per win |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 8 | Wait | 0/12 | 0 | 918 | 194.8 | 61.37 |
+| 8 | Chain | 0/12 | 0 | 632 | 214.8 | 52.73 |
+| 20 | Wait | 7/12 | 0 | 454 | 178.7 | 54.42 |
+| 20 | Chain | 12/12 | 0 | 229 | 197.4 | 47.49 |
+| 32 | Wait | 12/12 | 1 | 36 | 168.6 | 49.40 |
+| 32 | Chain | 12/12 | 2 | 24 | 192.3 | 44.68 |
+| Everything earned | Wait | 12/12 | 10 | 2 | 169.0 | 48.92 |
+| Everything earned | Chain | 12/12 | 8 | 9 | 194.1 | 44.68 |
+
+The fastest two rows tied on time. Learning the remaining pages still gave the player more chances to finish on one life. With the whole book, chaining saved 11.85 to 15.74 minutes of fighting in each matched tour and cost between 4,470 and 5,642 extra presses. Players who let a move finish had both thumbs up for 47.9% of combat time. Chaining reduced that to 29.7%.
+
+Each rate includes failed attempts. Compare time and effort across rows that finished the same stretch. The eight-move player never cleared level 174. A different set of six pairings even finished with twelve moves and chains, losing 36 to 62 lives each. No minimum book size follows from this exercise. A real player also has to remember the moves.
+
+To repeat, use the [paced comparison](../games/fury/scripts/players/README.md#space-the-moves-or-chain-them) with `--participants=3`, first `--participant=72 --seeds=71933`, then `--participant=75 --seeds=163819`. Set `--knows` to 8, 20, 32 or 1 (all earned). Each case runs at 30 and 60 Hz. Compare the same hands with and without `--chain`. The two courses award move 50 at levels 184 and 201 respectively.
 
 ## Ask people after the fight
 

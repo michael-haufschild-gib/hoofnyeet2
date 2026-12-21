@@ -25,6 +25,22 @@ Add `--chain` to try a speedrunner who starts the next learned move while the pr
 
 The `chained` count measures plans started during POWER. A slow, interrupted or missed phrase can start there without launching a second show in time. The trace marks these plans individually.
 
+### Space the moves or chain them
+
+Run the same level 1–200 tour with and without `--chain`. This keeps perception tied to the screen refresh rate and gives learned presses individual timestamps.
+
+```sh
+node --import tsx games/fury/scripts/players/run.mjs \
+  --cohort=speedrunner --participant=72 --participants=18 --seeds=41887 \
+  --hz=30,60 --levels=200 --tries=12 --sight=feel --pinch --from-memory --paced
+```
+
+- **`--stamped`** sends remembered taps between screen updates. A slow reach delays the remaining taps. Compare with neither flag to see the influence of screen rounding.
+- **`--paced`** includes those timestamps. Enthusiasts and speedrunners wait for both thumbs before trying a pair. Two completed attempts without a response sideline that move until the next level, even across Again. The player tries a familiar short move or goes back to kicking. Use feel without `--adapt`.
+- **`--paced --chain`** allows one follow-up while a POWER move is visible if the model’s hand load is below 80% at launch. The player rests through the second show. That threshold represents a play style we want to test.
+
+For the other two courses, use `--seeds=71933,163819 --participants=6 --cohort=enthusiast,speedrunner`. For the shorter enthusiast comparison, keep the original course and participants, set `--cohort=enthusiast --levels=46`, and compare no timing flag, `--stamped`, and `--paced`.
+
 ### Play by feel
 
 `--sight=feel` is the default. The player sees the big shows, estimates recoveries and checks for gold occasionally between phrases. No arrival rings. Try `--delay-ms=110` or `--miss-cue=0.3` to model delayed reactions and missed glances. Music can help a human find a rhythm. The game checks only the ordered presses and their rolling deadlines. Existing commands can still pass `--tempo=live`, `--tempo=ride` or `--tempo=title`. These labels remain in reports and have no effect on planned inputs.
@@ -33,7 +49,7 @@ For controls, `--sight=ideal` gives exact READY and move rests. `--sight=rings` 
 
 ### Close the pair
 
-Use `--pinch` for a rehearsed setlist. On a pair, let the left thumb lead YEET and SPECIAL lead POWER. The model aims to keep the first pad down for roughly 80 ms. A quick lift is also legal. Both downs must be within 33 ms. At 30 Hz the pilot samples only once every 33⅓ ms, so a modeled pair must land in the same frame. Real touch events can arrive between draws.
+Use `--pinch` for a rehearsed setlist. On a pair, let the left thumb lead YEET and SPECIAL lead POWER. The model aims to keep the first pad down for roughly 80 ms. A quick lift is also legal. Both downs must be within 33 ms. With legacy frame rounding at 30 Hz, a modeled pair must land in the same frame because samples are 33⅓ ms apart. Use `--stamped` or `--paced` for events between draws.
 
 The live input tracker handles the pilot's downs and lifts. Once POWER unlocks, a solo SPECIAL waits four simulation ticks for a possible pair even if the finger has lifted. A gap over 350 ms records a cancellation before the new press. The gap after a pair starts at its second down.
 

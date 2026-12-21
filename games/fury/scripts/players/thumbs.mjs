@@ -35,6 +35,7 @@ export class MobileThumbs {
   hands = [newThumb(), newThumb()];
   actions = [];
   now = 0;
+  edgeAt = 0;
   constructor(person, roll, onEdge) {
     this.person = person;
     this.roll = roll;
@@ -50,14 +51,15 @@ export class MobileThumbs {
     this.chords = new InputChords(map.chords);
   }
 
-  trace(i, down, cancel = false) {
+  trace(i, down, cancel = false, at = this.now) {
+    this.edgeAt = at;
     if (!this.onEdge) return;
     const { pad, context } = this.hands[i];
     const boxes = context === 'demolition' ? this.pads.prop : this.arena;
     const { x, y, w, h } = boxes[pad];
     this.onEdge({
       tick: this.now,
-      ms: (this.now * 1000) / MOBILE_HZ,
+      ms: (at * 1000) / MOBILE_HZ,
       hand: i,
       pad,
       context,
@@ -87,8 +89,16 @@ export class MobileThumbs {
     }
   }
 
+  reach(pad) {
+    const f = this.hands[thumbOf(pad)];
+    const gap = f.pad === pad ? this.person.sameMs : this.person.moveMs;
+    return Math.max(this.edgeAt, f.free, f.down + (gap * MOBILE_HZ) / 1000);
+  }
+
   available(pad) {
     const f = this.hands[thumbOf(pad)];
+    if (this.person.stamped)
+      return f.up === null && this.reach(pad) <= this.now;
     const gap = f.pad === pad ? this.person.sameMs : this.person.moveMs;
     return (
       f.up === null &&
@@ -97,30 +107,32 @@ export class MobileThumbs {
     );
   }
 
-  press(pad, context, pinch = false) {
-    if (!this.available(pad)) return false;
+  press(pad, context, pinch = false, due = this.now) {
+    if (due > this.now || !this.available(pad)) return false;
     const { now, person } = this;
+    // Only the sim sees the rounded step. The chord recogniser gets the original stamp.
+    const at = person.stamped ? Math.max(due, this.reach(pad)) : now;
     const i = thumbOf(pad);
     const f = this.hands[i];
     const change = f.pad && f.pad !== pad;
     const scale = (change ? 1.22 : 1) * person.effort;
     f.load = Math.min(
       1,
-      recover(f, now) + (scale * 2.3) / (10 * Math.max(6, person.rate)),
+      recover(f, at) + (scale * 2.3) / (10 * Math.max(6, person.rate)),
     );
-    f.down = now;
+    f.down = at;
     f.pad = pad;
     f.context = context;
     const hold = person.snap(MOBILE_HZ * (0.048 + 0.04 * this.roll()));
     // Leave the first pad down for roughly 80 ms so the other thumb can land.
     const overlap = pinch ? person.snap(MOBILE_HZ * 0.08) : 0;
     f.up = now + Math.max(person.frame, hold, overlap);
-    const ms = (now * 1000) / MOBILE_HZ;
+    const ms = (at * 1000) / MOBILE_HZ;
     this.inYard = context === 'demolition';
     const cancel = this.chords.interruption(ms);
     if (cancel !== undefined) this.actions.push(cancel);
     this.actions.push(this.chords.press(i, pad === 'S' ? 'sDown' : pad, ms));
-    this.trace(i, true);
+    this.trace(i, true, false, at);
     return true;
   }
 

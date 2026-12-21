@@ -24,6 +24,8 @@ options.adapt = { type: 'boolean' };
 options.setlist = { type: 'boolean' };
 options.pinch = { type: 'boolean' };
 options.chain = { type: 'boolean' };
+options.stamped = { type: 'boolean' };
+options.paced = { type: 'boolean' };
 options['from-memory'] = { type: 'boolean' };
 const { values: v } = parseArgs({ options });
 
@@ -46,6 +48,10 @@ function help() {
     '  --pinch     Follow --setlist and rehearse which thumb leads each pair.',
     '  --chain     Start a new learned sequence during a visible POWER after reacting to its launch.',
     '  --from-memory  Skip the Pause hint and its two taps and reading delay.',
+    'Timing and recovery comparisons',
+    '  --stamped  Execute a learned phrase between glances with physical down timestamps.',
+    '  --paced    Enthusiast and runner use stamped pairs and fall back after two misses.',
+    '             Use feel without --adapt. With --chain, follow a show once if rested.',
     'Sensitivity overrides',
     '  --rate TAPS_PER_SECOND  --fatigue FRACTION  --same-ms 166  --move-ms 240',
     '  --knows FRACTION_OR_COUNT  --slip PROBABILITY  --press-error PROBABILITY',
@@ -91,6 +97,8 @@ function batch() {
     setlist: !!v.setlist,
     pinch: !!v.pinch,
     chain: !!v.chain,
+    stamped: !!v.stamped,
+    paced: !!v.paced,
   };
 }
 function settings() {

@@ -10,13 +10,18 @@ const precision = {
   regular: 0.021,
 };
 
+// A learned gesture can continue between looks at the screen.
+function duration(person, ticks) {
+  return person.stamped ? ticks : person.snap(ticks);
+}
+
 function stroke(notes, person, roll, t, cell, noise) {
   const keys = [...cell];
   // Free the left thumb first on YEET pairs and the right on SPECIAL pairs.
   const lead = person.pinch ? Number(cell.includes('S')) : person.lead;
   if (keys.length === 2 && thumbOf(keys[0]) !== lead) keys.reverse();
   for (const [i, pad] of keys.entries()) {
-    const stagger = i ? person.snap(Math.abs(noise * scatter(roll))) : 0;
+    const stagger = i ? duration(person, Math.abs(noise * scatter(roll))) : 0;
     notes.push({ at: t + stagger, pad, pair: keys.length === 2 && i === 0 });
   }
 }
@@ -39,8 +44,8 @@ export function mobilePhrase(index, at, _beat, person, roll, load, mistake) {
   for (const { key } of figure.notes) {
     const last = notes.at(-1);
     if (last) {
-      const gap = person.snap(interval + noise * scatter(roll));
-      next = last.at + Math.max(person.frame, gap);
+      const gap = duration(person, interval + noise * scatter(roll));
+      next = last.at + Math.max(person.stamped ? 1 : person.frame, gap);
     }
     stroke(notes, person, roll, next, key, noise);
   }

@@ -5,6 +5,7 @@ import {
   ease,
 } from '../../../../../packages/core/src/index';
 import {
+  channelAt,
   createPose,
   IDENTITY_AFFINE,
   playClip,
@@ -16,7 +17,7 @@ import {
 } from '../../../../../packages/rig/src/index';
 import { RigView } from '../../../../../packages/rig-pixi/src/index';
 import { isBank } from '../../sim/content/roster';
-import { BANK_FLIPS } from '../../sim/tuning';
+import { BANK_FLIPS, SPAWN, STRIKE } from '../../sim/tuning';
 import { DRUMMER, LID_STRIKE } from '../../rigs/players/supper';
 import { HOTTAKES } from '../../rigs/soapbox/hottakes';
 import type { Enemy } from '../../sim/types/types';
@@ -26,6 +27,30 @@ import { wardrobe } from './pages';
 import { booking, type PlayerRole } from './roles';
 
 const INHALE = 0.55;
+
+// The gesture must leave both the flank and the firing arm planted.
+const GESTURES: Readonly<Partial<Record<PlayerRole, string>>> = {
+  sheep: 'face',
+  hindMan: 'swing',
+  foreMan: 'actor',
+  rooster: 'toque',
+  magicRabbit: 'whiskers',
+  cheddar: 'moon',
+  guinea: 'panic',
+};
+
+// The tutorial keeps moving the strike time forward as the sheep wait.
+// Count from entry so each gets to ask the other one first.
+function exchange(e: Enemy, d: number, time: number) {
+  if (d > STRIKE || e.path.type !== 'march') return 0;
+  const age = time - e.born - (SPAWN - STRIKE) / e.v;
+  const t = Math.max(0, age - (e.side === 1 ? 0.53 : 0)) % 1.86;
+  const dip = ease.smoothstep((t - 0.32) / 0.21);
+  return (
+    -0.37 * (ease.smoothstep(t / 0.19) - dip) +
+    0.12 * (dip - ease.smoothstep((t - 0.53) / 0.16))
+  );
+}
 
 function picture(pieces: readonly Texture[], name: string) {
   const cell = pieces[Number(name)];
@@ -50,6 +75,7 @@ export class Player {
   private readonly run = playClip(this.tracks, 0, 'run', { loop: true });
   private readonly near = playClip(this.tracks, 1, 'near');
   private readonly reaction;
+  private glance: number;
   private readonly socket = new Float64Array(6);
   readonly contact = { x: 0, y: 0 };
   readonly muzzle = { x: 0, y: 0 };
@@ -62,6 +88,8 @@ export class Player {
     const { rig, skin, plan } = this.role;
     this.view.label = actor;
     this.pose = createPose(rig);
+    const joint = GESTURES[actor];
+    this.glance = joint ? channelAt(rig, joint, 'rotate') : -1;
     this.facing = plan.facing;
     this.reaction = plan.reaction ? playClip(this.tracks, 2, 'reaction') : null;
     this.near.additive = true;
@@ -77,6 +105,7 @@ export class Player {
   /** On entry with reduced motion, leave the mic in hand, the clerk upright and the paperwork in the printer. */
   setMotion(motion: CapsPort['motion']) {
     if (motion !== 'reduced') return;
+    this.glance = -1;
     const { plan } = this.role;
     if (plan === HOTTAKES.moderator) this.near.alpha = 0.45;
     else if (plan === HOTTAKES.podfather || plan === HOTTAKES.downsizer) {
@@ -86,7 +115,7 @@ export class Player {
   }
 
   /** Feet turn over with actual ground speed. Windsocks still flutter at a standstill. @hot */
-  update(e: Enemy, d: number, time: number, charge = 0) {
+  update(e: Enemy, d: number, time: number, charge = 0, look = 0) {
     const cycle = this.role.plan.cycle;
     const phase =
       'stride' in cycle
@@ -101,7 +130,7 @@ export class Player {
         this.reaction.time = INHALE * ease.smoothstep((395 - d) / 245);
       else this.reaction.time = charge;
     }
-    this.solve();
+    this.solve(e.wait ? exchange(e, d, time) : look);
   }
 
   /** Blow out the last breath while the shoe squeezes the moving part. @hot */
@@ -130,7 +159,7 @@ export class Player {
     this.run.time = phase;
     this.near.time = 1;
     if (this.reaction) this.reaction.time = Math.max(0.2, this.reaction.time);
-    this.solve('scramble');
+    this.solve(0, 'scramble');
     return phase % 1;
   }
 
@@ -163,7 +192,14 @@ export class Player {
     return true;
   }
 
-  private solve(exit?: 'scramble') {
+  // Add to the sampled track, never to the last draw of a held pose.
+  private gesture(turn: number) {
+    if (this.glance < 0) return;
+    const { local } = this.pose;
+    local[this.glance] = (local[this.glance] ?? 0) + this.facing * turn;
+  }
+
+  private solve(look = 0, exit?: 'scramble') {
     const { rig, plan } = this.role;
     if (
       this.reaction &&
@@ -171,6 +207,7 @@ export class Player {
     )
       this.reaction.time = this.near.time;
     sample(rig, this.tracks, 0, this.pose);
+    if (look) this.gesture(look);
     // Only a catch pays. Keep the loose coin tucked away even on a chipped bank.
     if (exit === 'scramble') this.pose.attachment[slotAt(rig, 'change')] = -1;
     solveWorld(rig, this.pose, IDENTITY_AFFINE);

@@ -32,7 +32,7 @@ export class Appeal {
   }
 
   /** A stiff vote rattles the powdered hair. The arm rests on the block before rising to cheer. @hot */
-  pose(t: number) {
+  pose(t: number, splash: number) {
     const impact = Math.sin(Math.PI * ease.linear((t - GAVEL_STRIKE) / 0.18));
     const smile = this.approved && t > 0.55;
     const bang =
@@ -58,6 +58,24 @@ export class Appeal {
     this.block.y = -15 + 2 * impact;
     this.block.rotation = -0.09 * impact;
     this.curtsey(t, impact, dismay);
+    if (splash > 0 && splash < 0.4) this.duck(splash);
+  }
+
+  // Queen shields her face first. Red cranes around her to see what landed.
+  private duck(age: number) {
+    const fan =
+      ease.smoothstep(age / 0.1) - ease.smoothstep((age - 0.22) / 0.17);
+    const peek =
+      ease.smoothstep((age - 0.1) / 0.1) - ease.smoothstep((age - 0.25) / 0.15);
+    const { queen, judge } = this;
+    queen.neck.rotation += 0.21 * fan;
+    queen.arm.y -= 8 * fan;
+    queen.arm.rotation += (0.48 - queen.arm.rotation) * fan;
+    queen.arm.scale.x += 0.14 * fan;
+    judge.neck.x -= 7 * peek;
+    judge.neck.rotation -= 0.29 * peek;
+    judge.wig.y -= 6 * peek;
+    judge.wig.rotation += 0.24 * peek;
   }
 
   private curtsey(t: number, impact: number, dismay: number) {

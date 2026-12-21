@@ -182,7 +182,7 @@ export class RoyalFlush {
     }
   }
 
-  /** The general's grin lasts right up to the moment of contact. @hot */
+  /** The other two can react only once the mess has landed. Return elapsed splash time. @hot */
   pose(t: number) {
     const soaked = this.spill && t >= LAND;
     const shock = soaked
@@ -203,6 +203,7 @@ export class RoyalFlush {
     this.whiskers.rotation =
       0.09 * Math.sin(32 * t) + 0.31 * grunt - 0.57 * shock;
     this.pour(t, this.spill);
+    return soaked ? t - LAND : 0;
   }
 
   /** Put the palm on the lever for its entire downward stroke. */

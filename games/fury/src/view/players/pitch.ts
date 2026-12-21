@@ -8,6 +8,10 @@ import type { FuryArt } from '../art';
 import { Player } from './player';
 import { wearMask } from '../ward/fittings';
 
+const HANG = 0.04;
+const RELEASE = 0.2;
+const RECOVERED = HANG + RELEASE;
+
 /** A lob keeps the hand's offset. A rising prize keeps the seat's world position. */
 export interface Release {
   x: number;
@@ -50,6 +54,16 @@ export class Pitch {
     return part;
   }
 
+  // The final round has left the hand. Watch it climb and drop, then
+  // straighten during the last beat before marching in empty-handed.
+  private watch(e: Enemy, time: number, beat: number) {
+    if (this.last < 0 || e.ammo > 0 || e.path.type !== 'hold') return 0;
+    const flight = (time - this.last - RECOVERED) / (lobSpan(beat) - RECOVERED);
+    const lift = 0.42 * ease.smoothstep(flight / 0.34);
+    const drop = 0.56 * ease.smoothstep((flight - 0.4) / 0.6);
+    return (drop - lift) * ease.smoothstep((e.next - beat - time) / 0.22);
+  }
+
   /** The spent arm hangs briefly at release before the next reach. */
   pose(e: Enemy, d: number, time: number, beat: number) {
     if (e.kind !== 'thrower') {
@@ -60,8 +74,14 @@ export class Pitch {
     const ready = e.ammo > 0 && e.path.type === 'hold';
     const left = ready ? e.next - lobSpan(beat) - time : 1;
     const wind = Math.min(1, Math.max(0, 1 - left / 0.4));
-    const follow = 1 - ease.smoothstep((time - this.last - 0.04) / 0.2);
-    this.parent.update(e, d, time, Math.max(wind, follow));
+    const follow = 1 - ease.smoothstep((time - this.last - HANG) / RELEASE);
+    this.parent.update(
+      e,
+      d,
+      time,
+      Math.max(wind, follow),
+      this.watch(e, time, beat),
+    );
     if (wind >= 0.15) this.load(e, time, wind);
   }
 

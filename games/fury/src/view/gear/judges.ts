@@ -67,8 +67,8 @@ export function seatJudges(show: Show, grade: Rank, rich = false) {
     left.view.scale.set(-size, size);
     right.view.position.set(centre, 6);
     right.view.scale.set(size);
-    left.pose(t);
-    right.pose(t);
+    const splash = right.pose(t);
+    left.pose(t, show.cast?.motion === 'reduced' ? 0 : splash);
   });
   show.cues.play('judges');
 }

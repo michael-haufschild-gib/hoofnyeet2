@@ -1,6 +1,7 @@
 import type { PointerEvent } from 'react';
 import { KEY_ROWS, mouseLabel } from '../../save/keyboard';
 import { useKeyLayout, useTouchLabels } from '../keyboard/context';
+import { usePadLegend } from '../keyboard/description';
 import {
   CHORD_MS,
   PRESS_MS,
@@ -20,8 +21,6 @@ import {
 type Key = FootPress['key'];
 type Trial = ReturnType<typeof useRehearsal>;
 type Cue = ReturnType<typeof drillCue>;
-
-const LABELS = { L: 'LB / L1', P: 'LT / L2', S: 'A / ✕', R: 'RB / R1' };
 
 function pointer(
   event: PointerEvent<HTMLButtonElement>,
@@ -46,6 +45,7 @@ function PracticePad({
   const { name } = MOVE_CALLS[button];
   const layout = useKeyLayout();
   const touch = useTouchLabels();
+  const pad = usePadLegend();
   return (
     <button
       type="button"
@@ -67,14 +67,15 @@ function PracticePad({
       }}
     >
       <span>{name}</span>
-      {!touch && (
-        <>
-          <small className="fury-pad-only">{LABELS[button]}</small>
+      {pad ? (
+        <small className="fury-pad-only">{pad[button].cap}</small>
+      ) : (
+        !touch && (
           <small className="fury-key-only">
             <span>{layout[button].map((k) => k.label).join(' · ')}</span>
             <span>{mouseLabel(layout.mouse[button])}</span>
           </small>
-        </>
+        )
       )}
     </button>
   );
@@ -91,12 +92,11 @@ export function PracticePads({ trial, cue }: { trial: Trial; cue: Cue }) {
   );
 }
 
-const PAD_CAPS = { L: 'LB', P: 'LT', S: 'A / ✕', R: 'RB' };
-
 /** The same input window applies to the book, the practice floor and the live match. */
 export function MoveTiming() {
   const layout = useKeyLayout();
   const touch = useTouchLabels();
+  const controller = usePadLegend();
   return (
     <div className="fury-move-timing">
       <p>
@@ -112,10 +112,15 @@ export function MoveTiming() {
             const label = layout[pad][0]?.label;
             return (
               <span key={pad}>
-                {icon !== label ? icon + ' ' : ''}
+                {!controller && icon !== label ? icon + ' ' : ''}
                 {MOVE_CALLS[pad].name}{' '}
-                <kbd className="fury-key-only">{label}</kbd>
-                <kbd className="fury-pad-only">{PAD_CAPS[pad]}</kbd>
+                {controller ? (
+                  <kbd className="fury-pad-only">
+                    {pad === 'S' ? controller.S.cap : controller[pad].short}
+                  </kbd>
+                ) : (
+                  <kbd className="fury-key-only">{label}</kbd>
+                )}
               </span>
             );
           })}
@@ -157,6 +162,32 @@ function Direction({
   );
 }
 
+function boxSymbols(
+  key: keyof typeof MOVE_CALLS,
+  signs: Parameters<typeof actionSymbol>[1],
+  buttons: ReturnType<typeof usePadLegend>,
+) {
+  const { pads, name } = MOVE_CALLS[key];
+  return (
+    <>
+      <b aria-hidden="true">
+        {pads.map((pad) => (
+          <span key={pad} data-kick={pad}>
+            {buttons ? buttons[pad].short : actionSymbol(pad, signs)}
+          </span>
+        ))}
+      </b>
+      <span className="fury-sr">
+        {buttons
+          ? pads
+              .map((pad) => MOVE_CALLS[pad].name + ' on ' + buttons[pad].short)
+              .join(' and ')
+          : name}
+      </span>
+    </>
+  );
+}
+
 /** The score stays on its chosen page. The lit box and the playable pads share one instruction. */
 export function CountStrip({
   figure,
@@ -172,18 +203,23 @@ export function CountStrip({
   const strip = moveStrip(figure);
   const layout = useKeyLayout();
   const touch = useTouchLabels();
+  const controller = usePadLegend();
+  const buttons = cue ? null : controller;
   const labels = touch ? 'touch' : layout;
   const active = round.mode === 'watch' ? round.slot : cue?.slot;
   const signs = cue ? 'touch' : labels;
+  const advice = buttons ? 'touch' : labels;
   const receipt = cue
     ? drillAdvice(figure, round, labels)
-    : moveReceipt(figure, round, labels, intro, strip);
+    : moveReceipt(figure, round, advice, intro, strip);
   return (
     <>
       <ol
         className="fury-steps"
         aria-label="Move sequence"
-        data-thumbs={touch || cue ? Math.ceil(strip.length / 2) : undefined}
+        data-thumbs={
+          signs === 'touch' ? Math.ceil(strip.length / 2) : undefined
+        }
       >
         {strip.map(({ key, first: start, end }, slot) => {
           const actual = pressedSigns(round, start, end, labels);
@@ -195,14 +231,7 @@ export function CountStrip({
               aria-current={active === slot ? 'step' : undefined}
             >
               <small>{slot + 1}</small>
-              <b aria-hidden="true">
-                {MOVE_CALLS[key].pads.map((pad) => (
-                  <span key={pad} data-kick={pad}>
-                    {actionSymbol(pad, signs)}
-                  </span>
-                ))}
-              </b>
-              <span className="fury-sr">{MOVE_CALLS[key].name}</span>
+              {boxSymbols(key, signs, buttons)}
               {actual && (
                 <span className="fury-sr">
                   Pressed <i>{actual}</i>

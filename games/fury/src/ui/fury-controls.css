@@ -211,6 +211,11 @@
   border-radius: 3em;
 }
 
+[data-kiln-pad] .fury-poster :is(.fury-method, .fury-charge-tip) {
+  padding-block: 0.18em;
+  line-height: 1.21;
+}
+
 .fury-keys kbd:last-child {
   font-family: system-ui, sans-serif;
   font-weight: 900;
@@ -381,6 +386,27 @@
 
   .fury-poster .fury-play {
     font-size: 1.45rem;
+  }
+
+  [data-kiln-pad] [data-poster='Controls'] .fury-poster {
+    gap: 0.25rem;
+    padding-block: 0.4rem 0.7rem;
+  }
+
+  [data-kiln-pad] .fury-poster :is(.fury-method, .fury-charge-tip) {
+    margin-top: 0;
+    font-size: 0.82rem;
+  }
+
+  [data-kiln-pad] .fury-bindings li {
+    gap: 0.06em;
+    padding-block: 0.32em 0.5em;
+    line-height: 1.1;
+  }
+
+  [data-kiln-pad] .fury-pad-key {
+    margin-block: 0.12em 0.24em;
+    padding: 0.12em 0.33em 0.2em;
   }
 }
 

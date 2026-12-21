@@ -70,6 +70,23 @@
   background: var(--paint);
   color: var(--letter, var(--ink));
 }
+[data-kiln-pad] .fury-steps:not([data-thumbs]):has(b span + span) b {
+  min-height: 2.4rem;
+}
+[data-kiln-pad] .fury-steps:not([data-thumbs]) b {
+  container-type: size;
+  grid-auto-rows: minmax(0, 1fr);
+}
+[data-kiln-pad] .fury-steps:not([data-thumbs]) b:has(span + span) {
+  --pair-limit: 34cqb;
+}
+[data-kiln-pad] .fury-steps:not([data-thumbs]) b span {
+  /* The award reel leaves under 19px per button on a short landscape phone. */
+  font:
+    1000 min(1em, 66cqi, var(--pair-limit, 1em))/1.25 Nunito,
+    system-ui,
+    sans-serif;
+}
 .fury-steps [aria-current]::after {
   content: '';
   position: absolute;

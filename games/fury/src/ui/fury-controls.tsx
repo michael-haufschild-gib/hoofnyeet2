@@ -3,7 +3,8 @@ import { MenuButton } from './paper/button';
 import { PrizePicture } from './fury-demo';
 import { KeyboardSettings } from './keyboard/settings';
 import { useKeyLayout } from './keyboard/context';
-import { FACTORY_KEYS, mouseLabel } from '../save/keyboard';
+import { usePadLegend } from './keyboard/description';
+import { FACTORY_KEYS, mouseLabel, type KeyLayout } from '../save/keyboard';
 import { useLayoutEffect, useContext, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
@@ -24,70 +25,64 @@ import './paper/legend.css';
 import './keyboard/settings.css';
 
 const MOVES = [
-  {
-    name: 'HOOF',
-    action: 'Kick left',
-    key: 'L',
-    pad: 'LB / L1',
-    position: 'Left shoulder',
-  },
-  {
-    name: 'POWER',
-    action: 'Link moves',
-    key: 'P',
-    pad: 'LT / L2',
-    position: 'Left trigger',
-  },
-  {
-    name: 'SPECIAL',
-    action: 'Both sides',
-    key: 'S',
-    pad: 'A / ✕',
-    position: 'Bottom face',
-  },
-  {
-    name: 'YEET',
-    action: 'Kick right',
-    key: 'R',
-    pad: 'RB / R1',
-    position: 'Right shoulder',
-  },
+  { name: 'HOOF', action: 'Kick left', key: 'L' },
+  { name: 'POWER', action: 'Link moves', key: 'P' },
+  { name: 'SPECIAL', action: 'Both sides', key: 'S' },
+  { name: 'YEET', action: 'Kick right', key: 'R' },
 ] as const;
+
+function useMethod(desktop: boolean, power: boolean) {
+  const layout = useKeyLayout();
+  const pad = usePadLegend();
+  if (pad) return 'D-pad menus · A Select · B Back · Start Pause';
+  if (!desktop) return 'Tap either side. Or both, you animal.';
+  if (layout !== FACTORY_KEYS) return 'Use any key shown or the mouse.';
+  return power
+    ? 'Arrow keys, W A S D or mouse.'
+    : 'Arrow keys, A W D or mouse buttons.';
+}
+
+function desktopKeys(layout: KeyLayout, key: (typeof MOVES)[number]['key']) {
+  return (
+    <>
+      <div
+        className="fury-keys"
+        data-custom={layout === FACTORY_KEYS ? undefined : ''}
+      >
+        {layout[key].map(({ code, label }) => (
+          <kbd key={code} data-wide={label.length > 1 ? '' : undefined}>
+            {label}
+          </kbd>
+        ))}
+      </div>
+      <p className="fury-click" data-mouse={layout.mouse[key]}>
+        <i aria-hidden="true" />
+        {mouseLabel(layout.mouse[key])}
+      </p>
+    </>
+  );
+}
 
 function MoveLegend({ desktop, power }: { desktop: boolean; power: boolean }) {
   const layout = useKeyLayout();
+  const pad = usePadLegend();
   return (
     <ul
       data-pads={power ? 4 : 3}
-      className={desktop ? 'fury-bindings' : 'fury-bindings fury-thumbs'}
+      className={desktop || pad ? 'fury-bindings' : 'fury-bindings fury-thumbs'}
     >
       {MOVES.filter((move) => power || move.key !== 'P').map(
-        ({ name, action, key, pad, position }) => (
+        ({ name, action, key }) => (
           <li key={name} data-move={name}>
             <h3>{name}</h3>
             <p>{action}</p>
-            {desktop && (
+            {pad ? (
               <>
-                <span className="fury-pad-only fury-pad-key">{pad}</span>
-                <span className="fury-pad-only">{position}</span>
-                <div
-                  className="fury-keys"
-                  data-custom={layout === FACTORY_KEYS ? undefined : ''}
-                >
-                  {layout[key].map(({ code, label }) => (
-                    <kbd
-                      key={code}
-                      data-wide={label.length > 1 ? '' : undefined}
-                    >
-                      {label}
-                    </kbd>
-                  ))}
-                </div>
-                <p className="fury-click" data-mouse={layout.mouse[key]}>
-                  <i aria-hidden="true" />
-                  {mouseLabel(layout.mouse[key])}
-                </p>
+                <span className="fury-pad-key">{pad[key].cap}</span>
+                <span>{pad[key].position}</span>
               </>
+            ) : (
+              desktop && desktopKeys(layout, key)
             )}
           </li>
         ),
@@ -137,6 +132,24 @@ function PosterHeading({ title }: Pick<PosterProps, 'title'>) {
   );
 }
 
+function usePosterDialog() {
+  const pad = usePadLegend();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  }, []);
+  useLayoutEffect(() => {
+    const sheet = dialog.current;
+    if (!pad || !sheet || sheet.querySelector('dialog[open]')) return;
+    // Switching to a controller can hide the focused remapping button.
+    if (!sheet.querySelector(':focus')?.getClientRects().length)
+      sheet.querySelector<HTMLButtonElement>('.fury-play')?.focus();
+  }, [pad]);
+  return dialog;
+}
+
 /** Native modal focus and Escape keep the title or paused run underneath out of the way. */
 function Poster({
   title,
@@ -149,12 +162,7 @@ function Poster({
   children,
 }: PosterProps) {
   const keys = KEYS[device];
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
+  const dialog = usePosterDialog();
   const heading = <PosterHeading title={title} />;
   const action = (
     <MenuButton
@@ -223,27 +231,10 @@ export function FuryControls(props: ControlsProps & { stop: number }) {
   const price: CSSProperties & { '--tooth-kicks': number } = {
     '--tooth-kicks': cost / SPECIAL_TEETH,
   };
-  const layout = useKeyLayout();
+  const method = useMethod(desktop, power);
   return (
     <Poster title="Controls" power={power} style={price} {...props}>
-      <p className="fury-method">
-        {desktop ? (
-          <>
-            <span className="fury-key-only">
-              {layout === FACTORY_KEYS
-                ? power
-                  ? 'Arrow keys, W A S D or mouse.'
-                  : 'Arrow keys, A W D or mouse buttons.'
-                : 'Use any key shown or the mouse.'}
-            </span>
-            <span className="fury-pad-only">
-              D-pad to move. Right face to go back. Start to pause.
-            </span>
-          </>
-        ) : (
-          'Tap either side. Or both, you animal.'
-        )}
-      </p>
+      <p className="fury-method">{method}</p>
       <MoveLegend desktop={desktop} power={power} />
       <p className="fury-charge-tip">
         <span className="fury-grin" aria-hidden="true">

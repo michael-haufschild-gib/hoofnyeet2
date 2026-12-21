@@ -1,20 +1,17 @@
 import { sampleFramePad as sample, keepKickingWithPad } from './controller';
 import { expect, test, type Page } from '@playwright/test';
-import { defaultFurySave } from '../../../src/save/save';
+import { soldOutLesson } from '../loot/booth';
 import { createFury } from '../../../src/sim/sim';
 import { STEP } from '../../../src/sim/tuning';
 import { finishTime } from '../../../src/ui/fury-stats';
-import { GADGETS, PERK_IDS } from '../../../src/sim/types/perk-ids';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import {
   callFury,
   continueToTray,
   furyState,
-  openSavedTitle,
   prepare,
   runPlaying,
   seekTick,
-  startRun,
   storedFury,
   tapsIn,
 } from '../fury-fixtures';
@@ -100,25 +97,9 @@ test('a reduced-motion award shows its last pose first and a requested performan
 
 test('a sold-out shop still teaches page fifty after the knockout and clears the ticket when the new world lands', async ({
   page,
-  context,
 }) => {
   await page.setViewportSize({ width: 568, height: 320 });
-  const seed = 11;
-  const run = {
-    ...createFury({ seed }).checkpoint,
-    stop: 195,
-    perks: [...PERK_IDS, ...GADGETS, ...GADGETS],
-  };
-  const plan = recordFury(
-    { seed, resume: run },
-    perfectBot,
-    (s) => s.phase === 'travel',
-    9000,
-  );
-  expect(plan.state.phase).toBe('travel');
-  await prepare(context, { boot: { hold: true, seed } });
-  await openSavedTitle(page, { ...defaultFurySave(), tutorialDone: true, run });
-  await startRun(page, 'Keep kicking');
+  const plan = await soldOutLesson(page);
   const ticket = page.getByRole('button', {
     name: 'New POWER 50 · Factory Reset · Details',
   });

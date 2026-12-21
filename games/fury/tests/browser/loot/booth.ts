@@ -17,6 +17,8 @@ import {
   furyState,
   storedFury,
   continueSaved,
+  openSavedTitle,
+  startRun,
   prepare,
   seekTick,
   tapsIn,
@@ -41,6 +43,27 @@ export function lastBribe() {
   }).checkpoint;
   run.stop = 55;
   return run;
+}
+
+/** Start the last POWER unlock in the absence of a perk tray and hold the knockout recording. */
+export async function soldOutLesson(page: Page) {
+  const seed = 11;
+  const run = {
+    ...createFury({ seed }).checkpoint,
+    stop: 195,
+    perks: [...PERK_IDS, ...GADGETS, ...GADGETS],
+  };
+  const plan = recordFury(
+    { seed, resume: run },
+    perfectBot,
+    (s) => s.phase === 'travel',
+    9000,
+  );
+  expect(plan.state.phase).toBe('travel');
+  await prepare(page.context(), { boot: { hold: true, seed } });
+  await openSavedTitle(page, { ...defaultFurySave(), tutorialDone: true, run });
+  await startRun(page, 'Keep kicking');
+  return plan;
 }
 
 /** Reach the real loot screen with its opening focus on the tray. */

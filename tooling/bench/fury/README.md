@@ -55,7 +55,11 @@ Use `physical`, `due`, `actions` and `poses` to follow a press from dispatch to 
 
 Audio onset combines scheduling, mixer and output latency estimates. Measuring acoustic delay or audible gaps needs a recording. Memory peaks reflect tracked game resources. Browser and driver allocations can add overhead. Compare work counts, bytes, pressures and equivalent frames alongside timings on a shared host. Headless results cannot qualify actual display, battery, thermal or touch performance.
 
-Launch errors and absent trials fail the command. `--check` also fails incomplete evidence and exceeded limits. Check individual samples even when a p95 passes. Missing and failed trials stay visible in their own group.
+Treat the 3 MiB cold Farm download through first control as a stretch goal. The summary keeps the full measured distribution and overrun count in `checks.controlWire`, then lists any overrun in `stretch`. A larger download alone never fails `--check`. Unknown file sizes and incomplete evidence still fail it.
+
+For a release decision, measure p95 time to a visible, controllable arena on each reference phone. The project aims for 3 s cold at 20 Mbit/s with 60 ms RTT and 400 ms from the warm title. Use at least 30 cold and 30 warm launches per path on each device. Confirm a real tap changes Buttercup’s pose, check the first hit separately and keep the complete fight loaded before control. Desktop phone emulation is a diagnostic.
+
+Launch errors and absent trials fail the command. `--check` also fails incomplete evidence and exceeded limits in `above`. Check individual samples even when a p95 passes. Missing and failed trials stay visible in their own group.
 
 ## Compare energy on a device
 

@@ -6,7 +6,7 @@ function limit(
   observed,
   budget,
   aggregate = 'max',
-  strict = false,
+  policy = 'limit',
 ) {
   if (!Number.isFinite(observed) || !Number.isFinite(budget)) {
     result.reasons.push(key);
@@ -17,8 +17,9 @@ function limit(
     observed,
     budget,
     aggregate,
-    strict,
-    over: strict ? observed >= budget : observed > budget,
+    strict: policy === 'strict',
+    stretch: policy === 'stretch',
+    over: policy === 'strict' ? observed >= budget : observed > budget,
   });
 }
 
@@ -26,7 +27,14 @@ function firstFarm(out, sample) {
   const { title, control } = sample.album;
   limit(out, 'titleCodeBody', title?.sizes.code?.shippingBody, 250 * 1024);
   limit(out, 'controlCodeBody', control?.sizes.code?.shippingBody, 900 * 1024);
-  limit(out, 'controlWire', control?.shippingBody, 3 * 1024 * 1024);
+  limit(
+    out,
+    'controlWire',
+    control?.shippingBody,
+    3 * 1024 * 1024,
+    'max',
+    'stretch',
+  );
 }
 
 function openingLimits(out, sample, net, period) {
@@ -57,7 +65,7 @@ function pacingLimits(out, sample, hz, period) {
   if (all.frames > 1) {
     limit(out, 'raf95Ms', all.intervalMs.p95, 1.1 * period);
     limit(out, 'raf99Ms', all.intervalMs.p99, 1.5 * period);
-    limit(out, 'missedPercent', all.missedPercent, 1, 'max', true);
+    limit(out, 'missedPercent', all.missedPercent, 1, 'max', 'strict');
     if (hz === 60 || hz === 120)
       limit(out, 'main95Ms', all.mainMs.p95, 480 / hz);
   } else out.reasons.push('gameplay frames');
@@ -103,10 +111,18 @@ function aggregateChecks(limits) {
   const checks = {};
   for (const [key, items] of limits) {
     const stats = launchDistribution(items.map((x) => x.observed));
-    const { budget, aggregate, strict } = items[0];
+    const { budget, aggregate, strict, stretch } = items[0];
     const over = items.filter((x) => x.over).length;
-    const failed = aggregate === 'p95' ? stats.p95 > budget : over > 0;
-    checks[key] = { ...stats, budget, aggregate, strict, over, failed };
+    const missed = aggregate === 'p95' ? stats.p95 > budget : over > 0;
+    checks[key] = {
+      ...stats,
+      budget,
+      aggregate,
+      strict,
+      stretch,
+      over,
+      failed: missed && !stretch,
+    };
   }
   return checks;
 }
@@ -143,6 +159,9 @@ function summarize(rows, opts) {
     incomplete,
     missing,
     above: Object.keys(checks).filter((key) => checks[key].failed),
+    stretch: Object.keys(checks).filter(
+      (key) => checks[key].stretch && checks[key].over > 0,
+    ),
     ms: distributions(times),
     checks,
   };

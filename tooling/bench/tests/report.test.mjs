@@ -86,6 +86,43 @@ void test('launch checks projected release bodies and cannot pass an unmatched p
   assert.equal(results([row]).missing, 1);
 });
 
+void test('a full first farm over 3 MiB reports a stretch goal while real control times and code limits stay visible', () => {
+  const row = sample(1);
+  const ceiling = 3 * 1024 * 1024;
+  const control = row.album.control;
+  control.shippingBody = ceiling;
+  assert.deepEqual(results([row]).stretch, []);
+  control.shippingBody = 9_630_884;
+  const report = results([row]);
+  assert.deepEqual(report.stretch, ['controlWire']);
+  assert.deepEqual(report.above, []);
+  assert.equal(report.checks.controlWire.budget, ceiling);
+  assert.equal(report.checks.controlWire.max, 9_630_884);
+  assert.equal(report.checks.controlWire.over, 1);
+  assert.equal(report.checks.controlWire.failed, false);
+  assert.equal(report.checks.controlMs.p95, 2690);
+  row.ms.control = 3010;
+  control.sizes.code = { ...control.sizes.code, shippingBody: 930_000 };
+  assert.deepEqual(results([row]).above, ['controlMs', 'controlCodeBody']);
+});
+
+void test('the live phone path reports its own byte goal and a warm start never borrows the cold download', () => {
+  const row = sample(1);
+  row.name = 'live';
+  row.ms.resume = 210;
+  row.album.control.shippingBody = 9_630_884;
+  const pair = profileSummary([row, { ...row, cache: 'warm' }], {
+    net: 'fast',
+    cache: 'pair',
+    hz: 60,
+    names: ['live'],
+    runs: 1,
+  });
+  assert.deepEqual(pair['live/cold'].stretch, ['controlWire']);
+  assert.deepEqual(pair['live/cold'].above, []);
+  assert.deepEqual(pair['live/warm'].stretch, []);
+});
+
 void test('a missing control time, empty frame trace or missing music readings are flagged separately', () => {
   const row = sample(1);
   row.ms.control = null;

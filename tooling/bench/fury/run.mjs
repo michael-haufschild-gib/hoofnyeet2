@@ -201,6 +201,10 @@ function summarize(dir, rows, options) {
       'above',
       group.above.join(', ') || 'none',
     );
+    for (const name of group.stretch) {
+      const { max, budget } = group.checks[name];
+      note(key, name, max, 'bytes, above stretch goal of', budget, 'bytes');
+    }
     if (
       group.errors.length ||
       group.absent ||

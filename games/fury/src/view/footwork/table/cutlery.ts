@@ -114,3 +114,51 @@ export function cocktailParasol() {
     .circle(0, -48, 4)
     .fill(0xffb345);
 }
+/** Polished telescoping rails are reused as fork tines, grinder hoses and piston rods. */
+export function kitchenRail() {
+  return new Graphics()
+    .roundRect(-9, -3, 18, 106, 6)
+    .fill(INK)
+    .rect(-5, 0, 10, 100)
+    .fill(STEEL)
+    .rect(0, 0, 4, 100)
+    .fill(POLISH)
+    .rect(-5, 52, 10, 6)
+    .fill(INK);
+}
+
+/** Join two moving pivots with one pre-painted rod. The axis runs down the grip. */
+export function linkUtensil(
+  part: Graphics | undefined,
+  x: number,
+  y: number,
+  tx: number,
+  ty: number,
+  width = 1,
+) {
+  if (!part) return;
+  const dx = tx - x;
+  const dy = ty - y;
+  const length = Math.sqrt(dx * dx + dy * dy);
+  part.visible = length > 0;
+  part.position.set(x, y);
+  part.rotation = -Math.atan2(dx, dy);
+  part.scale.set(width, length / 100);
+}
+
+/** The grabber opens downward, with its lip at the contact. */
+export function meatFunnel() {
+  return new Graphics({ label: 'intake' })
+    .poly([-47, -4, -15, -40, -15, -54, 15, -54, 15, -40, 47, -4])
+    .fill(INK)
+    .poly([-38, -6, -11, -38, -11, -50, 11, -50, 11, -38, 38, -6])
+    .fill(STEEL)
+    .poly([6, -46, 6, -35, 19, -6, 28, -6, 10, -36, 10, -46])
+    .fill(POLISH)
+    .roundRect(-51, -10, 102, 17, 8)
+    .fill(INK)
+    .roundRect(-47, -6, 94, 8, 4)
+    .fill(0xf03433)
+    .rect(-40, -6, 53, 3)
+    .fill(0xffba48);
+}

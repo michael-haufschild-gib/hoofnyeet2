@@ -6,6 +6,8 @@ import {
   cocktailGlass,
   cocktailParasol,
   juicingBlock,
+  kitchenRail,
+  meatFunnel,
 } from './cutlery';
 
 const INK = 0x32112b;
@@ -114,6 +116,13 @@ function blink(name: string) {
 
 /** All depth ordering lives here. No contacts or paint paths are allocated on a punch frame. */
 export class Kitchen extends ScoredSet {
+  private readonly shadows = this.copies(
+    new Graphics().ellipse(0, 0, 100, 10).fill({ color: INK, alpha: 0.46 }),
+    'contact shadow',
+    2,
+  );
+  readonly rails = this.copies(kitchenRail(), 'rod', 5);
+  readonly intake;
   readonly mincer;
   readonly sausage;
   readonly heart;
@@ -134,6 +143,7 @@ export class Kitchen extends ScoredSet {
   readonly lever;
   readonly straw;
   readonly upper;
+  readonly rams;
   readonly juice;
   readonly glass;
   readonly umbrella;
@@ -146,17 +156,20 @@ export class Kitchen extends ScoredSet {
     const layer = this.stage;
     this.sausage = this.prop(1, 'sausage');
     this.mincer = this.prop(0, 'mincer');
+    this.intake = layer.addChild(meatFunnel());
     this.skillet = this.prop(2, 'skillet');
     this.sunny = [
       this.prop(4, 'sunny left'),
       this.prop(4, 'sunny right'),
     ] as const;
+    this.pot = this.prop(5, 'pot');
     this.fork = this.prop(6, 'fork');
     this.strings = this.copies(thread(), 'cheese thread', 4);
     this.avocado = this.prop(7, 'avocado');
     this.dentist = this.prop(9, 'dentist');
-    this.duck = this.prop(10, 'duck');
     this.press = layer.addChild(citrusPress());
+    this.upper = layer.addChild(juicingBlock());
+    this.duck = this.prop(10, 'duck');
     this.orange = this.prop(11, 'orange');
     this.juice = layer.addChild(
       new Graphics({ label: 'juice' })
@@ -179,18 +192,6 @@ export class Kitchen extends ScoredSet {
         new Graphics({ label: 'right eye', context: left.context }),
       ),
     ] as const;
-    this.diners = [
-      this.guest('diner 1'),
-      this.guest('diner 2'),
-      this.guest('diner 3'),
-      this.guest('diner 4'),
-    ] as const;
-    this.kiss = layer.addChild(lid());
-    this.heart = layer.addChild(heart());
-    this.shells = Array.from({ length: 4 }, (_, i) =>
-      this.prop(3, 'shell ' + (i + 1)),
-    );
-    this.pot = this.prop(5, 'pot');
     this.pit = this.prop(8, 'pit');
     this.teeth = Array.from({ length: 7 }, (_, i) => {
       const tooth = layer.addChild(
@@ -202,10 +203,40 @@ export class Kitchen extends ScoredSet {
       tooth.anchor.set(0.5);
       return tooth;
     });
-    this.upper = layer.addChild(juicingBlock());
+    this.diners = [
+      this.guest('diner 1'),
+      this.guest('diner 2'),
+      this.guest('diner 3'),
+      this.guest('diner 4'),
+    ] as const;
+    this.kiss = layer.addChild(lid());
+    this.heart = layer.addChild(heart());
+    this.shells = Array.from({ length: 4 }, (_, i) =>
+      this.prop(3, 'shell ' + (i + 1)),
+    );
+    this.rams = this.copies(
+      new Graphics({ context: this.upper.context }),
+      'ram',
+      3,
+    );
     this.lever = layer.addChild(lever());
     this.glass = layer.addChild(cocktailGlass());
     this.straw = layer.addChild(straw());
     this.umbrella = layer.addChild(cocktailParasol());
+  }
+
+  /** Cross the middle above Buttercup's ears, including the short side of a phone. */
+  get high() {
+    return this.floor - 234 - Math.min(61, this.drop * 0.34);
+  }
+
+  /** A cast shadow stays on the track while the cookware bounces. */
+  shadow(at: number, x: number, radius: number) {
+    const part = this.shadows[at];
+    if (!part) return;
+    const width = radius * Math.min(1, Math.max(0, (Math.abs(x) - 80) / 42));
+    part.visible = width > 0;
+    part.position.set(x, this.floor);
+    part.scale.set(width / 100);
   }
 }

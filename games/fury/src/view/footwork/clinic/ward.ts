@@ -1,4 +1,5 @@
 import { Graphics } from 'pixi.js';
+import { ease } from '../../../../../../packages/core/src/index';
 import type { FuryArt } from '../../art';
 import { ScoredSet } from '../scored';
 import {
@@ -99,25 +100,30 @@ export class Clinic extends ScoredSet {
         new Graphics({ label: 'right boot', context: left.context }),
       ),
     ] as const;
+    for (const shoe of this.boots) shoe.pivot.set(8, 42);
     this.hat = this.prop(11, 'hat');
     this.rostrum = layer.addChild(rostrum());
     this.kidneys = Array.from({ length: 6 }, (_, i) =>
       this.prop(3, 'kidney ' + (i + 1)),
     );
     this.bedpan = this.prop(8, 'bedpan');
+    this.gavel = this.prop(5, 'gavel');
+    this.pliers = this.prop(0, 'pliers');
+    // The hammer head, the space between the jaws and the calf's forehead.
+    this.gavel.anchor.set(0.78, 0.23);
+    this.pliers.anchor.set(0.77, 0.47);
+    this.calves = [
+      this.prop(7, 'calf'),
+      this.prop(7, 'twins'),
+      this.prop(7, 'triplets'),
+    ] as const;
+    for (const calf of this.calves) calf.anchor.set(0.59, 0.21);
     this.patients = [
       this.guest(),
       this.guest(),
       this.guest(),
       this.guest(),
       this.guest(),
-    ] as const;
-    this.gavel = this.prop(5, 'gavel');
-    this.pliers = this.prop(0, 'pliers');
-    this.calves = [
-      this.prop(7, 'calf'),
-      this.prop(7, 'twins'),
-      this.prop(7, 'triplets'),
     ] as const;
     this.gold = layer.addChild(winner());
     this.sparks = this.copies(
@@ -129,6 +135,13 @@ export class Clinic extends ScoredSet {
       8,
     );
   }
+}
+
+/** Drive into the mark, hold under compression, then recoil from the same point. */
+export function plunge(age: number, wind: number, recoil: number) {
+  return age < 0
+    ? ease.inOutQuad(1 + age / wind)
+    : 1 - ease.inOutQuad((age - 3) / recoil);
 }
 
 /** A short, directed spray of enamel, ticket paper, ice glass or rail splinters. */

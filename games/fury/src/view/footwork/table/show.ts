@@ -3,7 +3,8 @@ import type { FuryArt } from '../../art';
 import { ScoredShow } from '../scored';
 import { Kitchen } from './kitchen';
 import { meatCute, eggsecution } from './breakfast';
-import { fondueProcess, guacamolar } from './lunch';
+import { fondueProcess } from './lunch';
+import { guacamolar } from './dental';
 import { duckPress } from './press';
 
 /** Five Farm to Table performances. All motion, including the flock, follows the command clock. */

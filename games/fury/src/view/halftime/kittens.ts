@@ -39,6 +39,8 @@ function springboard() {
     .fill({ color: 0x341a22, alpha: 0.5 });
   for (const x of [-38, 38])
     board.circle(x, 5, 3).fill(0x371920).circle(x, 4, 1.8).fill(0xfff4b4);
+  const context = board.context;
+  board.once('destroyed', () => context.destroy());
   board.label = 'kick line';
   return board;
 }

@@ -18,7 +18,7 @@ import {
   Texture,
   type WebGLRenderer,
 } from 'pixi.js';
-import { openingBill, pictureGpuBytes, UPLOAD_POLICY } from './meter.ts';
+import * as meter from './meter.ts';
 
 /**
  * The CPU copy kept for restoring a lost context: 'bitmap' (desktop) keeps
@@ -97,8 +97,7 @@ const FILES = 'render:files';
 // A full four MiB transfer on the next frame after a draw can miss a
 // phone's refresh. Give first binds their own frame and stage a MiB at
 // a time on spare ones. A larger source must travel alone.
-const MIB = 1024 * 1024;
-const FILE_BATCH = MIB;
+const FILE_BATCH = 1024 * 1024;
 
 /** Every picture of a catalog, by id, and metered loose files. */
 export class PictureBank<Id extends string, G extends string> {
@@ -158,7 +157,7 @@ export class PictureBank<Id extends string, G extends string> {
       source.autoGarbageCollect = false;
       bitmap.close();
       this.sent += pixels;
-      source.residentBytes = pictureGpuBytes(source);
+      source.residentBytes = meter.pictureGpuBytes(source);
       this.gpu += source.residentBytes;
       this.copies -= pixels;
       this.meter();
@@ -172,7 +171,7 @@ export class PictureBank<Id extends string, G extends string> {
     source.uploaded = () => {
       if (this.bound.has(source)) return;
       this.bound.add(source);
-      source.residentBytes = pictureGpuBytes(source);
+      source.residentBytes = meter.pictureGpuBytes(source);
       this.gpu += source.residentBytes;
       this.meter();
     };
@@ -203,8 +202,8 @@ export class PictureBank<Id extends string, G extends string> {
     if (!(source instanceof FileImage) || !source.uploaded) return;
     const file = this.loose.get(source);
     if (!file || file.pixels > limit) return;
-    const used = this.budget.used('gpu');
-    if (used + pictureGpuBytes(source) + limit > this.budget.caps.gpu) return;
+    const free = this.budget.caps.gpu - this.budget.used('gpu');
+    if (meter.pictureGpuBytes(source) + limit > free) return;
     if (!renderer.gl.isContextLost()) renderer.texture.initSource(source);
   }
 
@@ -215,8 +214,7 @@ export class PictureBank<Id extends string, G extends string> {
     for (const file of this.loose.values())
       if (file.pending === 'standby')
         this.prime(file.texture, renderer, 'standby');
-    if (this.over())
-      this.advance(renderer, UPLOAD_POLICY.frameBytes, this.budget.caps.gpu);
+    if (this.over()) this.advance(renderer, meter.UPLOAD_POLICY.frameBytes);
     this.sent = 0;
   }
 
@@ -229,10 +227,11 @@ export class PictureBank<Id extends string, G extends string> {
     return used > this.budget.caps.imageCopies;
   }
 
-  private advance(renderer: WebGLRenderer, maxFile: number, batch: number) {
-    let left = this.budget.caps.gpu - this.budget.used('gpu');
+  private advance(renderer: WebGLRenderer, maxFile: number, batch?: number) {
+    let left = meter.pictureRoom(this.budget, batch !== undefined);
+    batch ??= left;
     for (const { source, pixels } of this.loose.values()) {
-      const gpu = source.uploaded && pictureGpuBytes(source);
+      const gpu = source.uploaded && meter.pictureGpuBytes(source);
       if (!gpu || pixels > maxFile || gpu > left) continue;
       if (renderer.gl.isContextLost()) return;
       renderer.texture.initSource(source);
@@ -255,16 +254,19 @@ export class PictureBank<Id extends string, G extends string> {
   }
 
   private meter() {
-    if (this.loose.size === 0 && this.bitmaps.size === 0)
-      this.budget.release(FILES);
-    else {
+    if (this.loose.size || this.bitmaps.size) {
       this.budget.hold(FILES, 'gpu', this.gpu);
       this.budget.hold(FILES, 'imageCopies', this.copies);
-    }
+    } else this.budget.release(FILES);
   }
 
   /** Under the loader, close each phone decode before later files can pile up. */
-  prime(texture: Texture, renderer: WebGLRenderer | null, mode: Opening) {
+  prime(
+    texture: Texture,
+    renderer: WebGLRenderer | null,
+    mode: Opening,
+    retired = 0,
+  ) {
     const source = texture.source;
     if (!(source instanceof FileImage) || !source.uploaded) return;
     const file = this.loose.get(source);
@@ -274,9 +276,8 @@ export class PictureBank<Id extends string, G extends string> {
       return;
     }
     file.pending = undefined;
-    const limit = this.budget.caps.gpu;
-    const bill = openingBill(this.budget, this.gpu, mode);
-    if (bill + pictureGpuBytes(source) <= limit)
+    const bill = meter.openingBill(this.budget, this.gpu, mode, retired);
+    if (bill + meter.pictureGpuBytes(source) <= this.budget.caps.gpu)
       renderer.texture.initSource(source);
   }
 

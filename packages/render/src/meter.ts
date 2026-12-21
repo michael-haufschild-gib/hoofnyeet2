@@ -55,6 +55,19 @@ export const UPLOAD_POLICY = Object.freeze({
 const CROSSFADE_RESERVE = 28 * MB;
 const DRAW_RESERVE = 2 * UPLOAD_POLICY.frameBytes;
 
+// A large pass can fill the pool before either stage has bound its backdrop.
+function backdropReserve(pool: number) {
+  return pool >= UPLOAD_POLICY.reclaimPoolBytes
+    ? 2 * UPLOAD_POLICY.backdropBytes
+    : 0;
+}
+
+/** Loose transfers in play must leave room for two first draws. A loader owns its whole frame. */
+export function pictureRoom(budget: MemoryBudget, inPlay: boolean) {
+  const free = budget.caps.gpu - budget.used('gpu');
+  return inPlay ? free - backdropReserve(pooledBytes()) : free;
+}
+
 /** The next two upload batches may overflow the phone's restore budget. */
 function crowdedCopies(budget: MemoryBudget): boolean {
   return budget.used('imageCopies') + DRAW_RESERVE > budget.caps.imageCopies;
@@ -65,14 +78,24 @@ export function openingBill(
   budget: MemoryBudget,
   files: number,
   mode: 'opening' | 'crossfade' | 'standby',
+  retired: number,
 ): number {
   const used = budget.used('gpu');
   if (mode === 'opening') return used;
-  if (mode === 'crossfade' && crowdedCopies(budget))
-    return used + UPLOAD_POLICY.frameBytes;
+  // The next draw reclaims the sky filter and can bind a new actor or
+  // demolition prop on the same frame. Small screens fit one batch.
+  const frame = UPLOAD_POLICY.frameBytes;
+  const draw =
+    retired > frame
+      ? retired + Math.max(frame, backdropReserve(retired))
+      : frame;
+  if (mode === 'crossfade' && crowdedCopies(budget)) return used + draw;
   // Optional props must also leave one full batch for the last hit.
   const props = mode === 'standby' ? UPLOAD_POLICY.frameBytes : 0;
-  return Math.max(files + CROSSFADE_RESERVE + props, used + DRAW_RESERVE);
+  return Math.max(
+    files + CROSSFADE_RESERVE + props,
+    used + Math.max(DRAW_RESERVE, draw),
+  );
 }
 
 /** One tier cheaper; tier 3 is the cheapest. */
@@ -122,17 +145,19 @@ export function reclaimLargeTargets(): number {
   return 0;
 }
 
-/** Count active owners and returned targets together before admitting another stage. */
+/** Count live resources and return how many pooled bytes the next draw may need again. */
 export function measureGpu<Id extends string>(
   budget: MemoryBudget,
   scopes: ScopeTree<Id>,
   overlap?: WebGLRenderer,
-): void {
+): number {
   for (const node of scopes.page.tree())
     budget.hold(`render:${node.name}`, 'gpu', node.ownBytes());
+  const before = pooledBytes();
   if (overlap && crowdedCopies(budget)) releaseIdleScreen(overlap);
-  const idle = overlap ? reclaimLargeTargets() : pooledBytes();
+  const idle = overlap ? reclaimLargeTargets() : before;
   budget.hold('render:pool', 'gpu', idle);
+  return before - idle;
 }
 
 /** At a stage boundary, release screen-fitted targets without losing hot power-of-two buckets. */

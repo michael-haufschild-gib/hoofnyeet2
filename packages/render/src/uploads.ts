@@ -5,7 +5,7 @@
 
 import type { MemoryBudget } from '@kiln/core';
 import type { Texture, WebGLRenderer } from 'pixi.js';
-import { releaseIdleScreen, UPLOAD_POLICY } from './meter.ts';
+import { pooledBytes, releaseIdleScreen, UPLOAD_POLICY } from './meter.ts';
 import type { PictureBank } from './pictures.ts';
 
 /** How a group's pictures reach the GPU. */
@@ -62,8 +62,8 @@ export interface UploadHost {
   renderer(): WebGLRenderer;
   /** A texture changed: the stage needs drawing. */
   changed(): void;
-  /** Refresh live targets and pools before admission without evicting groups or changing tier. */
-  measure(overlap?: WebGLRenderer): void;
+  /** Refresh live targets and return the bytes retired from the pool before admission. */
+  measure(overlap?: WebGLRenderer): number;
 }
 
 /** A decoded picture waiting for a frame. */
@@ -93,6 +93,7 @@ export class Uploads<
   private queue: Job<Id>[] = [];
   private backdrop: Texture | null = null;
   private backdropBytes = UPLOAD_POLICY.backdropBytes;
+  private refill = 0;
   private readonly groups = new Set<G>();
   private readonly loading = new Map<G, Promise<void>>();
 
@@ -117,10 +118,16 @@ export class Uploads<
     this.bank.trackPicture(texture, url, files);
     const renderer =
       mode !== 'standby' && this.host.drawable() ? this.host.renderer() : null;
-    if (renderer)
-      this.host.measure(mode === 'crossfade' ? renderer : undefined);
+    if (renderer) {
+      const released = this.host.measure(
+        mode === 'crossfade' ? renderer : undefined,
+      );
+      // A covered stage still pumps idle frames between downloads.
+      if (released) this.refill = released + pooledBytes();
+    }
     const admission = mode === 'prop' ? 'standby' : (mode ?? 'opening');
-    this.bank.prime(texture, renderer, admission);
+    const retired = this.refill ? Math.max(0, this.refill - pooledBytes()) : 0;
+    this.bank.prime(texture, renderer, admission, retired);
   };
 
   get pendingBytes(): number {
@@ -167,11 +174,21 @@ export class Uploads<
   finish(renderer: WebGLRenderer, spare: number) {
     const backdrop = this.backdrop;
     this.backdrop = null;
-    if (backdrop && spare === UPLOAD_POLICY.frameBytes) {
+    const offer = backdrop && spare === UPLOAD_POLICY.frameBytes;
+    if (offer || (this.refill && pooledBytes() >= this.refill)) {
       this.host.measure();
-      this.bank.stageBackdrop(renderer, backdrop, this.backdropBytes);
+      this.refill = 0;
     }
-    this.bank.trim(renderer, spare);
+    if (offer) this.bank.stageBackdrop(renderer, backdrop, this.backdropBytes);
+    this.bank.trim(renderer, this.spareFrame(spare));
+  }
+
+  // A covered scene may release its cast without ever redrawing the old
+  // backdrop. Let idle transfers resume once both stages fit either way.
+  private spareFrame(spare: number) {
+    if (!this.refill) return spare;
+    const free = this.budget.caps.gpu - this.budget.used('gpu');
+    return free >= this.refill + 2 * UPLOAD_POLICY.backdropBytes ? spare : 0;
   }
 
   /** Uploads waiting pictures, oldest first, and returns the frame's unspent bytes. */

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
 import { halftimeRail } from './rail';
 
@@ -25,6 +26,15 @@ function open(test: Rail) {
   return test.stage.decor.getChildByLabel('three kittens');
 }
 
+function boards(row: NonNullable<ReturnType<typeof open>>) {
+  return row.children.map((cat) => {
+    const board = cat.getChildAt<PonyView['shadow']>(0);
+    assert.equal(board.label, 'kick line');
+    assert.equal(board.context.destroyed, false);
+    return board.context;
+  });
+}
+
 void test('a Farm Scissor awards its normal trick with no extra kittens over the opening wave', async (t) => {
   const test = await halftimeRail(t, 0);
   assert.equal(open(test), null);
@@ -36,6 +46,7 @@ void test('two perfect feet on one tick raise all six paws and the eighth altern
   const row = open(rail);
   assert.deepEqual(rail.sounds, ['kittens']);
   if (!row) throw new Error('Missing chorus');
+  const geometry = boards(row);
   assert.deepEqual(
     row.children.map((cat) => cat.label),
     ['deadpan', 'deadpan', 'deadpan'],
@@ -74,6 +85,10 @@ void test('two perfect feet on one tick raise all six paws and the eighth altern
   }
   rail.advance(64);
   assert.equal(row.destroyed, true);
+  assert.deepEqual(
+    geometry.map((g) => g.destroyed),
+    [true, true, true],
+  );
   assert.equal(open(rail), null);
 });
 
@@ -81,6 +96,8 @@ void test('a repeated PERFECT after the Scissor tips every kitten face first and
   const rail = await halftimeRail(t, 5);
   const row = open(rail);
   if (!row) throw new Error('Missing chorus');
+  const geometry = boards(row);
+  const fan = rail.art.fan('guardFan');
   rail.advance(35);
   strike(rail, 'R');
   rail.advance(27);
@@ -90,6 +107,11 @@ void test('a repeated PERFECT after the Scissor tips every kitten face first and
   }
   rail.show.clear();
   assert.equal(row.destroyed, true);
+  assert.deepEqual(
+    geometry.map((g) => g.destroyed),
+    [true, true, true],
+  );
+  assert.equal(fan.destroyed, false);
   assert.equal(open(rail)?.children.length, 3);
 });
 

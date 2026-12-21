@@ -3,10 +3,15 @@ import test, { type TestContext } from 'node:test';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import type { ActorId } from '../../src/sim/content/roster';
+import { standardRoute } from '../../src/sim/content/realms';
+import { Arena } from '../../src/view/arena/arena';
 import { Crowd } from '../../src/view/arena/crowd';
 import { SKY_INKS } from '../../src/view/arena/parallax';
 import { Props } from '../../src/view/arena/props';
 import { FuryArt } from '../../src/view/art';
+import type { StageHost } from '../../src/view/stage';
+import { knockoutStage } from '../interval/knockout';
+import { letteringSurface } from '../support/lettering';
 
 /** White loses the most per channel. Round each blend up to cover 8-bit targets. */
 function loss(tint: number, opacity: number, shift: number) {
@@ -60,6 +65,52 @@ function showing(crowd: Crowd, image: ReturnType<FuryArt['actor']>) {
     .flatMap((row) => row.children)
     .filter((child) => 'texture' in child && child.texture === image);
 }
+
+void test('falling weather launches only the fan under the drop before and during travel', async (t) => {
+  letteringSurface(t);
+  const { stage, art, host } = await knockoutStage(t, true);
+  await art.prepareStop(standardRoute(), 0);
+  Object.assign(host.renderer, { generateTexture: () => ({ destroy() {} }) });
+  const arena = new Arena(stage, art, host as unknown as StageHost, () => 0.5);
+  const { crowd, plague } = arena;
+  try {
+    const [stands, , , , air] = crowd.view.children;
+    if (!stands || !air) throw new Error('Missing stands');
+    // Three seats of travel put a different fan under each drop.
+    for (const scroll of [0, 299.52]) {
+      for (const x of [0, -99.84, 99.84]) {
+        crowd.setRealm('farm');
+        arena.scroll = scroll;
+        const frame = { ...FRAME, scroll, half: 520, edge: 450 };
+        crowd.update(frame);
+        const seats: Crowd['view']['children'] = stands.children.filter(
+          (seat) => seat.visible,
+        );
+        const target = seats.find(
+          (seat) => Math.abs(seat.x * crowd.view.scale.x - x) < 1,
+        );
+        if (!target) throw new Error('Missing target');
+        plague.onLand(x);
+        plague.onLand(x);
+        assert.deepEqual(
+          seats.filter((seat) => !seat.visible).map((seat) => seat.x),
+          [target.x],
+        );
+        const flights: Crowd['view']['children'] = air.children.filter(
+          (fan) => fan.visible,
+        );
+        assert.equal(flights.length, 1);
+        const [fan] = flights;
+        if (!fan) throw new Error('Missing launch');
+        const start = fan.x;
+        crowd.update({ ...frame, time: 1.02, dt: 0.02 });
+        assert.equal(Math.sign(fan.x - start), x < 0 ? -1 : 1);
+      }
+    }
+  } finally {
+    arena.dispose();
+  }
+});
 
 void test('a smaller stand changing worlds releases the old crowd including a flying sheep and a hidden seat', (t) => {
   const { crowd, wool, icing } = field(t);

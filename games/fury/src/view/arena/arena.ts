@@ -78,7 +78,7 @@ export class Arena {
     this.props = new Props(art, roll);
     this.plague = new Plague(art, roll);
     this.plague.onLand = (x) => {
-      this.crowd.knock(x - this.scroll, x < 0 ? -1 : 1);
+      this.crowd.knock(x, x < 0 ? -1 : 1);
       this.crowd.splash(x, 0x7ed321, 0.12);
     };
     this.omens = new Omens(art);

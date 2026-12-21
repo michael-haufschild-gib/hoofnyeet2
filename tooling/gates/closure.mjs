@@ -17,7 +17,7 @@ import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { cruise } from 'dependency-cruiser';
 import extractTSConfig from 'dependency-cruiser/config-utl/extract-ts-config';
-import { readManifest } from './roots.mjs';
+import { readManifest, webEntry } from './roots.mjs';
 
 const root = join(import.meta.dirname, '..', '..');
 
@@ -27,7 +27,7 @@ const root = join(import.meta.dirname, '..', '..');
  * imports it.
  */
 const ROOTS = [
-  'app/main.tsx',
+  webEntry(root),
   'games/fury/src/**',
   'games/fury/tests/**/*.ts',
   'games/fury/scripts/*.mjs',

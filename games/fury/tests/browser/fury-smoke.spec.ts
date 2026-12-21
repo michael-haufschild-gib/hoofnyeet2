@@ -371,7 +371,7 @@ test('turning the viewport from landscape to portrait lays the playfield and the
 /**
  * Pictures are held until the title is on screen, as on a slow network. A
  * title that renders in slices (React's lazy() retry) makes Firefox abort and
- * refetch each picture still in flight when it commits; see app/main.tsx.
+ * refetch each picture still in flight when it commits; see apps/web/src/main.tsx.
  */
 test('pictures that arrive after the title is on screen load on their first request', async ({
   page,

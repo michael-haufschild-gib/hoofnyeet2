@@ -51,6 +51,10 @@ void test('gates:sync fills the AGENTS.md map from the manifest, and check wants
       /\| `packages\/rig-pixi` +\| 3 +\| @kiln\/core, @kiln\/rig, @kiln\/render, pixi\.js +\| - +\|/,
     );
     assert.match(map, /\| `games\/<g>\/src\/sim` +\| game +\| @kiln\/core +\|/);
+    assert.match(
+      map,
+      /\| `apps\/web\/src` +\| app +\| @game\/fury, Kiln entries, react, react-dom +\|/,
+    );
     assert.equal(gates(dir, 'check').code, 0);
   });
 });

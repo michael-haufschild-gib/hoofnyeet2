@@ -25,6 +25,8 @@ export default defineConfig({
       },
     },
   ],
+  // Keep the linked game behind the same dynamic import during development.
+  optimizeDeps: { exclude: ['@game/fury'] },
   build: {
     rolldownOptions: {
       output: {

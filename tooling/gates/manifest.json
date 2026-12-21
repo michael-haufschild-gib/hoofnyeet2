@@ -2,6 +2,7 @@
   "wave": 1,
   "roots": [
     "app",
+    "apps",
     "lib",
     "packages",
     "games",
@@ -11,7 +12,7 @@
     "vite.config.ts",
     "playwright.config.ts"
   ],
-  "shipped": ["app", "lib", "packages/*/src", "games/*/src"],
+  "shipped": ["app", "apps/*/src", "lib", "packages/*/src", "games/*/src"],
   "legacy": [],
   "transitional": [],
   "packages": {
@@ -159,9 +160,16 @@
       }
     }
   },
+  "apps": {
+    "web": {
+      "entry": "src/main.tsx",
+      "game": "fury",
+      "npm": ["react", "react-dom"]
+    }
+  },
   "tagged": {
     "view": ["games/fury/src/session.ts"],
-    "ui": ["app/**"]
+    "ui": ["apps/web/src/**"]
   },
   "caps": {
     "fileCodeLines": 350,
@@ -171,15 +179,16 @@
     "maxLines": 500
   },
   "tests": {
-    "dirs": ["tests", "packages/*/tests", "games/*/tests"],
-    "unit": "^((tests|(packages|games)/[^/]+/tests)/.+\\.test\\.ts|tooling/(?!gates/)[^/]+/tests/.+\\.test\\.(ts|mjs))$",
+    "dirs": ["tests", "packages/*/tests", "games/*/tests", "apps/*/tests"],
+    "unit": "^((tests|(packages|games|apps)/[^/]+/tests)/.+\\.test\\.ts|tooling/(?!gates/)[^/]+/tests/.+\\.test\\.(ts|mjs))$",
     "browser": [
       "packages/*/tests/browser/**/*.spec.ts",
-      "games/*/tests/browser/**/*.spec.ts"
+      "games/*/tests/browser/**/*.spec.ts",
+      "apps/*/tests/browser/**/*.spec.ts"
     ],
     "golden": ["games/fury/scripts/fury-golden.mjs"]
   },
-  "scripts": ["scripts", "games/*/scripts"],
+  "scripts": ["scripts", "games/*/scripts", "apps/*/scripts"],
   "generated": [
     "**/*.gen.ts",
     "**/*.gen.json",

@@ -17,6 +17,14 @@ import {
   subdirectories,
 } from './scopes.mjs';
 
+/** Resolve package exports identically during architecture and affected-test checks. */
+export const WORKSPACE_RESOLVE = {
+  exportsFields: ['exports'],
+  conditionNames: ['import', 'require', 'node', 'default', 'types'],
+  extensions: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'],
+  mainFields: ['module', 'main', 'types', 'typings'],
+};
+
 const PIXI = '(^|/)node_modules/pixi\\.js/';
 const RAPIER = '(^|/)node_modules/@dimforge/';
 const REACT = '(^|/)node_modules/react(-dom)?/';
@@ -29,12 +37,14 @@ export function layeringRules(root, manifest) {
   const context = {
     root,
     manifest,
+    shipped: patterns(manifest.shipped.map((path) => `${path}/**`)),
     legacy: patterns(manifest.legacy.map((path) => `${path}/**`)),
   };
   const rules = [
     ...packageRules(context),
     ...publicEntryRules(context),
     ...gameRules(context),
+    ...appRules(context),
     ...confinedRules(context),
     testkitRule(context),
   ];
@@ -183,7 +193,7 @@ function gameRules({ root, manifest }) {
       'engine-not-to-games',
       'Packages are the engine and never import a game or the app. Pass game specifics in through the package API (a definition, a callback, a port).',
       { path: '^packages/' },
-      { path: '^(games|app)/' },
+      { path: '^(games|apps?)/' },
     ),
     rule(
       'games-isolated',
@@ -209,6 +219,49 @@ function gameRules({ root, manifest }) {
       { path: '^games/([^/]+)/src/ui/' },
       { path: ['^games/$1/src/view/', PIXI] },
     ),
+  ];
+}
+
+/**
+ * Store SDKs need a platform owner before entering the workspace. The same
+ * package names are checked in manifests, including development dependencies.
+ */
+export const PLATFORM_SDK =
+  '(?:electron|@electron|steamworks\\.js|@capacitor|@rbxts|roblox-ts)(?:/|$)';
+
+/** A shell can select a game and services, never another shell's implementation. */
+function appRules({ manifest, shipped }) {
+  return [
+    rule(
+      'games-not-to-apps',
+      'Games receive platform services at their entry. Keep shell imports in the app.',
+      { path: '^games/' },
+      { path: '^apps/' },
+    ),
+    rule(
+      'apps-isolated',
+      'An app imports its own source, game and Kiln entries. Move common gameplay into the game.',
+      { path: '^apps/([^/]+)/' },
+      { path: '^apps/', pathNot: '^apps/$1/' },
+    ),
+    rule(
+      'platform-sdk-confined',
+      'Keep native SDKs in their owning platform app. Browser and shared code accept typed services.',
+      { path: shipped },
+      { path: `(^|/)node_modules/${PLATFORM_SDK}` },
+    ),
+    ...Object.entries(manifest.apps).flatMap(([name, app]) => [
+      npmRule(`apps/${name}`, `app-${name}`, app.npm),
+      rule(
+        `app-game-${name}`,
+        `Import @game/${app.game} through its entry. Keep game internals inside that game.`,
+        { path: `^apps/${name}/` },
+        {
+          path: '^games/',
+          pathNot: pathPattern(`games/${app.game}/src/index.ts`),
+        },
+      ),
+    ]),
   ];
 }
 
@@ -272,11 +325,10 @@ function confined({ root, manifest, legacy }, name, to, npm, tags, comment) {
 }
 
 /** Shipped code never imports the testkit, tooling or tests. */
-function testkitRule({ manifest }) {
-  const shipped = patterns(manifest.shipped.map((path) => `${path}/**`));
+function testkitRule({ shipped }) {
   return rule(
     'testkit-dev-only',
-    '@kiln/testkit, tooling/ and tests/ are development code; shipped code (app, lib and every package and game src/) never imports them. Move what both need into a shipped package.',
+    '@kiln/testkit, tooling/ and tests/ are development code; shipped code (lib and every package, game and app src/) never imports them. Move what both need into a shipped package.',
     { path: shipped, pathNot: '^packages/testkit/' },
     { path: ['^packages/testkit/', '^tooling/', '^tests/'] },
   );

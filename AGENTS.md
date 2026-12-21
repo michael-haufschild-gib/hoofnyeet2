@@ -42,6 +42,7 @@ Written by `pnpm gates:sync` from the manifest; edit the manifest, never the tab
 | `games/<g>/src/audio`   | game  | any                                                                 | -                                |
 | `games/<g>/src/ui`      | game  | any                                                                 | -                                |
 | `games/<g>/src/legacy`  | game  | any                                                                 | -                                |
+| `apps/web/src`          | app   | @game/fury, Kiln entries, react, react-dom                          | -                                |
 
 <!-- /gates:map -->
 
@@ -54,7 +55,7 @@ Written by `pnpm gates:sync` from the manifest; edit the manifest, never the tab
 - Views draw the state they are handed and read no clock or dice of their own: time from the caller's frame, randomness from a seeded stream keyed by what is drawn [ast-grep:kiln-view] [ast-grep:no-math-random]. Only view code (tag `view`) imports pixi.js, only UI code (tag `ui`) imports React [depcruise:pixi-confined] [depcruise:react-confined]
 - Ownership: only `packages/render` creates GPU resources (applications, renderers, render textures, filters, Ticker), only `packages/audio` an AudioContext, only `packages/platform` touches window and document listeners, storage, rAF and navigator, and only the loaders fetch. Fury's current owners are in the manifest `exempt` list until their wave; the list only shrinks [ast-grep:kiln-gpu-owner] [ast-grep:kiln-audio-owner] [ast-grep:kiln-platform-owner] [ast-grep:no-raw-fetch] [gate:exemptions]
 - Physics only draws: no sim, rig or save imports `@kiln/physics` or `@kiln/rig-physics`, nothing they report feeds an outcome, and Rapier loads through `@kiln/physics#loadPhysics` when a level is built, never on the title [depcruise:sim-pure] [depcruise:rapier-confined] [test:games/fury/tests/browser/physics.spec.ts]
-- Layering: a package imports only what its map row lists, through each entry; packages never import a game or `app/`; shipped code never imports `tests/`, `tooling/`, the testkit, devDependencies or Node built-ins [gate:architecture]
+- Layering: a package imports only what its map row lists, through each entry; packages never import a game or anything in `apps/`; shipped code never imports `tests/`, `tooling/`, the testkit, devDependencies or Node built-ins [gate:architecture]
 - Functions whose TSDoc says `@hot` allocate nothing: no `new`, object, array or template literals, closures, spread, map, filter or slice [oxlint:kiln/hot-no-alloc]
 - Every exported `*Port` interface has a fake exported by `@kiln/testkit`, added in the same change [gate:port-has-fake]
 - Saves: a game's `@kiln/core#SaveSchema`, stored by `@kiln/platform#openStore` (Fury's is `games/fury/src/save/save.ts#FURY_SAVE`, parsed by `games/fury/src/save/save.ts#parseFurySave`) [ast-grep:no-raw-storage]; a format change bumps its version and ships `migrate[old]` with an old-save fixture test

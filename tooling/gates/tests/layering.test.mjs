@@ -35,7 +35,7 @@ const PLANTS = {
   'packages/rig/src/index.ts':
     "import '../../core/src/draw.ts';\nimport '../../core/src/index.ts';\n",
   'packages/render/src/index.ts':
-    "import 'pixi.js';\nimport '../../../app/shell.ts';\n",
+    "import 'pixi.js';\nimport '../../../apps/web/src/shell.ts';\n",
   'packages/testkit/src/index.ts': 'export const fake = 1;\n',
   'games/a/src/view/v.ts':
     "import '../../../b/src/sim/s.ts';\nimport '../ui/panel.ts';\nimport 'pixi.js';\n",
@@ -43,10 +43,26 @@ const PLANTS = {
     "import '../view/v.ts';\nimport '../../../../packages/core/src/index.ts';\n",
   'games/b/src/view/v.ts': 'export const v = 1;\n',
   'games/a/src/ui/panel.ts': "import '../view/v.ts';\nimport 'react';\n",
-  'app/shell.ts':
-    "import '../packages/testkit/src/index.ts';\nimport 'react';\n",
-  'app/arena.ts': "import 'pixi.js';\n",
-  'app/other.ts': "import 'pixi.js';\n",
+  'games/a/src/index.ts': "import '../../../apps/web/src/shell.ts';\n",
+  'games/fury/src/index.ts': 'export const FuryApp = 1;\n',
+  'games/fury/src/ui/hidden.ts': 'export const hidden = 1;\n',
+  'apps/web/package.json': JSON.stringify({
+    dependencies: { react: '19.2.6', electron: '1.0.0' },
+    devDependencies: { 'fast-check': '4.11.0' },
+  }),
+  'apps/web/node_modules/electron/index.js': 'export const app = 1;\n',
+  'apps/web/src/shell.ts':
+    "import '../../../packages/testkit/src/index.ts';\nimport 'react';\n",
+  'apps/web/src/main.tsx':
+    "import '../../../games/fury/src/index.ts';\nimport '../../../packages/core/src/index.ts';\n",
+  'apps/web/src/internal.ts':
+    "import '../../../games/fury/src/ui/hidden.ts';\nimport '../../../games/a/src/index.ts';\n",
+  'apps/web/src/wrong.ts':
+    "import 'node:fs';\nimport 'fast-check';\nimport 'typescript';\nimport 'electron';\nimport '../tests/helper.ts';\nimport '../../other/src/main.ts';\n",
+  'apps/web/tests/helper.ts': 'export const helper = 1;\n',
+  'apps/other/src/main.ts': 'export const other = 1;\n',
+  'apps/web/src/arena.ts': "import 'pixi.js';\n",
+  'apps/web/src/other.ts': "import 'pixi.js';\n",
   'tests/r.test.ts': "import 'react';\n",
   'games/fury/src/legacy/old.ts': "import 'pixi.js';\nimport 'react';\n",
 };
@@ -66,7 +82,12 @@ async function violations() {
     put(dir, 'packages/render/package.json', JSON.stringify(render));
     const manifest = JSON.parse(readFileSync(join(repoRoot, MANIFEST), 'utf8'));
     manifest.exempt = [
-      { rule: 'pixi-confined', file: 'app/arena.ts', owner: 'W9-A', until: 9 },
+      {
+        rule: 'pixi-confined',
+        file: 'apps/web/src/arena.ts',
+        owner: 'W9-A',
+        until: 9,
+      },
     ];
     manifest.legacy = ['games/fury/src/legacy'];
     writeFileSync(join(dir, MANIFEST), JSON.stringify(manifest));
@@ -89,7 +110,7 @@ async function violations() {
         (rule) => !['no-circular', 'not-to-unresolvable'].includes(rule.name),
       ),
     };
-    const result = await cruise(['packages', 'games', 'app', 'tests'], {
+    const result = await cruise(['packages', 'games', 'apps', 'tests'], {
       ...cruiseOptions,
       baseDir: dir,
       validate: true,
@@ -157,7 +178,10 @@ void test('pixi.js outside view code and its owners breaks pixi-confined unless 
   const pixi = found
     .filter((line) => line.startsWith('pixi-confined '))
     .map((line) => line.split(' ')[1]);
-  assert.deepEqual(pixi.sort(), ['app/other.ts', 'packages/core/src/draw.ts']);
+  assert.deepEqual(pixi.sort(), [
+    'apps/web/src/other.ts',
+    'packages/core/src/draw.ts',
+  ]);
 });
 
 void test('React outside the app, a game ui and packages/react breaks react-confined', () => {
@@ -168,5 +192,60 @@ void test('React outside the app, a game ui and packages/react breaks react-conf
 });
 
 void test('shipped app code importing the testkit package breaks the testkit-dev-only rule', () => {
-  assert.equal(fired('testkit-dev-only', 'app/shell.ts'), true);
+  assert.equal(fired('testkit-dev-only', 'apps/web/src/shell.ts'), true);
+});
+
+void test('a game cannot import the browser shell and the shell cannot reach another app', () => {
+  assert.equal(fired('games-not-to-apps', 'games/a/src/index.ts'), true);
+  assert.equal(fired('apps-isolated', 'apps/web/src/wrong.ts'), true);
+});
+
+void test('the web entry may import Fury and Kiln entries while deep game imports and other games fail', () => {
+  const hidden = found.filter((line) => line.startsWith('app-game-web '));
+  assert.deepEqual(hidden.sort(), [
+    'app-game-web apps/web/src/internal.ts games/a/src/index.ts',
+    'app-game-web apps/web/src/internal.ts games/fury/src/ui/hidden.ts',
+  ]);
+  assert.deepEqual(
+    found.filter((line) => line.includes(' apps/web/src/main.tsx ')),
+    [],
+  );
+});
+
+void test('the browser rejects Node, store SDKs, test helpers, dev tools and undeclared installed modules', () => {
+  const from = 'apps/web/src/wrong.ts';
+  for (const rule of [
+    'browser-code-not-to-node',
+    'production-not-to-tooling',
+    'production-not-to-dev-deps',
+    'kiln-npm-app-web',
+    'platform-sdk-confined',
+  ])
+    assert.equal(fired(rule, from), true, rule + '\n' + found.join('\n'));
+});
+
+/** Cruises one real module under a single boundary rule re-aimed at it. */
+async function ruleNamesFiredBy(ruleName, source) {
+  const config = join(repoRoot, '.dependency-cruiser.cjs');
+  const { forbidden, options } = createRequire(import.meta.url)(config);
+  const rule = forbidden.find((candidate) => candidate.name === ruleName);
+  const { tsConfig: _unused, ...cruiseOptions } = options;
+  const from = { path: `^${source.replaceAll('.', '\\.')}$` };
+  const result = await cruise([source], {
+    ...cruiseOptions,
+    baseDir: repoRoot,
+    validate: true,
+    ruleSet: { forbidden: [{ ...rule, from }] },
+  });
+  const { violations } = result.output.summary;
+  return [...new Set(violations.map((violation) => violation.rule.name))];
+}
+
+void test('the package boundary rules match pnpm install paths, so pixi or react imports are caught', async () => {
+  const mesh = 'games/fury/src/view/fx/plasma.ts';
+  const fired = await ruleNamesFiredBy('headless-simulation', mesh);
+  assert.deepEqual(fired, ['headless-simulation']);
+  const app = 'games/fury/src/ui/fury-app.tsx';
+  const react = await ruleNamesFiredBy('react-confined', app);
+  assert.deepEqual(react, ['react-confined']);
 });

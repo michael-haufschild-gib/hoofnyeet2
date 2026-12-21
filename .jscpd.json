@@ -7,7 +7,7 @@
   "reporters": ["console"],
   "noTips": true,
   "path": [
-    "app",
+    "apps",
     "packages",
     "games",
     "tests",

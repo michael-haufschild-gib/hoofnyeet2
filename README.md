@@ -45,7 +45,9 @@ pnpm build
 pnpm preview
 ```
 
-Serve `dist/` at the site root over HTTPS. Send `index.html` with `Cache-Control: no-cache`, cache `/assets/` as immutable, and keep query strings in cache keys: art and sound URLs carry `?v=<hash>` revisions.
+The browser entry lives in [apps/web](apps/web/src/main.tsx). Both `pnpm build` and `pnpm build:player --target web` use the root `index.html` and write the same `dist/` folder. Run `pnpm --filter @app/web typecheck` to check the player and its dependencies.
+
+Serve `dist/` at the site root over HTTPS. Keep the same origin so players can continue their saved runs. Send `index.html` with `Cache-Control: no-cache` and cache `/assets/` as immutable. Keep query strings in cache keys because art and sound URLs carry `?v=<hash>` revisions.
 
 ## Test
 

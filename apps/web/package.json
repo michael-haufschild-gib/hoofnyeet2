@@ -1,0 +1,16 @@
+{
+  "name": "@app/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -w run build:player --target web",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@game/fury": "workspace:*",
+    "@kiln/assets": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}

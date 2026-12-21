@@ -36,7 +36,7 @@ function integrityAfter(change) {
       'tooling/gates/roots.mjs',
       APPROVED,
     );
-    for (const root of ['app', 'lib', 'tests', 'scripts'])
+    for (const root of ['app', 'apps', 'lib', 'tests', 'scripts'])
       mkdirSync(join(dir, root), { recursive: true });
     change(dir);
     return runScript(INTEGRITY, ['--root', dir]);

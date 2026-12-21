@@ -166,13 +166,16 @@ function withJscpdPaths(text, root) {
   return `${JSON.stringify({ ...JSON.parse(text), path: codeRoots(root) }, null, 2)}\n`;
 }
 
-/** Root tsconfig.json referencing every package and game project and its tests project. */
+/** Root tsconfig.json references each workspace project and its tests project. */
 function withReferences(text, root, manifest) {
   const packages = Object.keys(manifest.packages)
     .sort((left, right) => left.localeCompare(right))
     .map((name) => `packages/${name}`);
   const games = subdirectories(root, 'games').map((name) => `games/${name}`);
-  const references = [...packages, ...games]
+  const apps = Object.keys(manifest.apps)
+    .sort()
+    .map((name) => `apps/${name}`);
+  const references = [...packages, ...games, ...apps]
     .flatMap((path) => [path, `${path}/tests`])
     .filter((path) => existsSync(join(root, path, 'tsconfig.json')))
     .map((path) => ({ path }));
@@ -202,7 +205,7 @@ function withMap(text, manifest, root) {
   );
 }
 
-/** One map row per package and game folder: path, layer, imports, AGENTS.md. */
+/** One map row per package, game folder and app: path, layer, imports, AGENTS.md. */
 function mapRows(manifest, root) {
   const notes = (path) =>
     existsSync(join(root, path, 'AGENTS.md')) ? `\`${path}/AGENTS.md\`` : '-';
@@ -225,6 +228,12 @@ function mapRows(manifest, root) {
       'game',
       spec.deps ? imports(spec.deps, []) : 'any',
       '-',
+    ]),
+    ...Object.entries(manifest.apps).map(([name, spec]) => [
+      `\`apps/${name}/src\``,
+      'app',
+      [`@game/${spec.game}`, 'Kiln entries', ...spec.npm].join(', '),
+      notes(`apps/${name}`),
     ]),
   ];
 }

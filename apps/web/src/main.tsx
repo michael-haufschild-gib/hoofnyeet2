@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { refreshModulePreloads } from '../packages/assets/src/index';
+import { refreshModulePreloads } from '@kiln/assets';
 import './shell.css';
 
 const element = document.getElementById('root');
@@ -49,7 +49,7 @@ function Reconnect() {
 // The game and Pixi are their own chunk, so the entry is only the shell. The
 // chunk loads before the first render: a lazy() retry renders in slices, and
 // Firefox then fetches every title picture twice, aborting the first request.
-void import('../games/fury/src/index').then(
+void import('@game/fury').then(
   ({ FuryApp }) => {
     root.render(<FuryApp />);
   },

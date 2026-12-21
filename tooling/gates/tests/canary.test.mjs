@@ -1,7 +1,7 @@
 /**
  * The canary meta-test (design section 2): a fixture with this repository's
  * gate configuration gains a new package (packages/x, tagged pure), a new
- * game (games/x with sim, view and ui) and a new tooling folder (tooling/x),
+ * game (games/x with sim, view and ui) and a web app and tooling folder (tooling/x),
  * holding one planted violation per gate in every root that gate covers,
  * plus a new top-level code folder outside the manifest roots (the wiring
  * check) and a legacy file outside Fury's closure (the closure check).
@@ -34,6 +34,8 @@ import {
   TYPES,
   UNCLAIMED,
   UNROOTED,
+  WEB_STORAGE,
+  WEB_TYPES,
   declareX,
   plantAll,
 } from './support/plants.mjs';
@@ -66,16 +68,16 @@ after(() => {
   rmSync(fixture, { recursive: true, force: true });
 });
 
-void test('the formatter check fails and names the unformatted plant in the package, every game folder and tooling', async () => {
+void test('the formatter check fails and names the unformatted plant in the package, app, every game folder and tooling', async () => {
   const result = await runs.format;
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, FORMAT), []);
 });
 
-void test('tsc -b fails on a type error planted in the new package, every game folder and a tooling module', async () => {
+void test('tsc -b fails on a type error planted in the new package, app, every game folder and a tooling module', async () => {
   const result = await runs.typecheck;
   assert.notEqual(result.code, 0, result.output);
-  assert.deepEqual(unnamed(result, TYPES), []);
+  assert.deepEqual(unnamed(result, [...TYPES, ...WEB_TYPES]), []);
 });
 
 void test('the strict ratchet fails on an unchecked index read in every game folder and tooling, outside the package projects', async () => {
@@ -84,19 +86,19 @@ void test('the strict ratchet fails on an unchecked index read in every game fol
   assert.deepEqual(unnamed(result, STRICT), []);
 });
 
-void test('oxlint over the manifest roots reports an undocumented export in the package, every game folder and tooling', async () => {
+void test('oxlint over the manifest roots reports an undocumented export in the package, app, every game folder and tooling', async () => {
   const result = await runs.lint;
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, LINT), []);
 });
 
-void test('the lint integrity scan finds a suppression comment planted in the package, every game folder and tooling', async () => {
+void test('the lint integrity scan finds a suppression comment planted in the package, app, every game folder and tooling', async () => {
   const result = await runs['lint-config-integrity'];
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, SUPPRESS), []);
 });
 
-void test('the folder cap fails on a folder of twenty-one source files in the package, every game folder and tooling', async () => {
+void test('the folder cap fails on a folder of twenty-one source files in the package, app, every game folder and tooling', async () => {
   const result = await runs['folder-structure'];
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, CROWDS), []);
@@ -129,27 +131,28 @@ void test('the ast-grep ratchet reports every rule, old and kiln, at the plant i
     .map(([rule, [path]]) => `${rule} in ${path}`)
     .filter((line) => !result.output.includes(line));
   assert.deepEqual(missed, []);
+  assert.deepEqual(unnamed(result, [`no-raw-storage in ${WEB_STORAGE}`]), []);
 });
 
-void test('the duplication ratchet reports a block copied between the package and the game, two game folders, and two tooling files', async () => {
+void test('the duplication ratchet reports a block copied between the package and the game, two game folders, two app files and two tooling files', async () => {
   const result = await runs.duplication;
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, COPIES.flat()), []);
 });
 
-void test('the file-size ratchet fails on a file over 350 code lines in the package, every game folder and tooling', async () => {
+void test('the file-size ratchet fails on a file over 350 code lines in the package, app, every game folder and tooling', async () => {
   const result = await runs['file-size'];
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, BIG), []);
 });
 
-void test('the unique-export ratchet names every file of one function name exported by the package and three game folders', async () => {
+void test('the unique-export ratchet names every file of one function name exported by the package, app and three game folders', async () => {
   const result = await runs['unique-exports'];
   assert.notEqual(result.code, 0, result.output);
   assert.deepEqual(unnamed(result, TWINS), []);
 });
 
-void test('dependency-cruiser reports the forbidden import planted in the package, every game folder and tooling', async () => {
+void test('dependency-cruiser reports the forbidden import planted in the package, app, every game folder and tooling', async () => {
   const result = await runs.architecture;
   assert.notEqual(result.code, 0, result.output);
   const rules = [
@@ -158,6 +161,7 @@ void test('dependency-cruiser reports the forbidden import planted in the packag
     'no-ui-below',
     'ui-reads-snapshots',
     'not-to-unresolvable',
+    'browser-code-not-to-node',
   ];
   assert.deepEqual(unnamed(result, [...LAYERS, ...rules]), []);
 });

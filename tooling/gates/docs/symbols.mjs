@@ -9,6 +9,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
+import { readManifest } from '../roots.mjs';
 
 /** Files a `path#Symbol` anchor is resolved in. */
 export const CODE_FILE = /\.(?:ts|tsx|mts|js|jsx|mjs)$/;
@@ -28,8 +29,7 @@ const OPTIONS = {
 };
 
 /**
- * Workspace packages by name (`@kiln/<pkg>`, `@game/<g>`): the repo path of
- * each one's `"."` entry.
+ * Libraries export their root. Each private app has a declared launch entry.
  */
 export function workspaceEntries(root) {
   const entries = new Map();
@@ -43,7 +43,19 @@ export function workspaceEntries(root) {
     if (typeof name === 'string' && typeof entry === 'string')
       entries.set(name, join(manifest, '..', entry));
   }
+  addLaunchers(root, entries);
   return entries;
+}
+
+/** App launchers can be referenced without exposing their modules to other packages. */
+function addLaunchers(root, entries) {
+  for (const [slug, app] of Object.entries(readManifest(root).apps ?? {})) {
+    const dir = join('apps', slug);
+    const file = join(root, dir, 'package.json');
+    if (!existsSync(file)) continue;
+    const { name } = JSON.parse(readFileSync(file, 'utf8'));
+    if (name === '@app/' + slug) entries.set(name, join(dir, app.entry));
+  }
 }
 
 /**

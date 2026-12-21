@@ -2,7 +2,7 @@
 /**
  * The code roots and test sets every gate reads, from
  * tooling/gates/manifest.json, each filtered to the paths that exist. A new
- * packages/ or games/ tree is linted, sized, scanned and tested as soon as it
+ * packages/, games/ or apps/ tree is linted, sized, scanned and tested as soon as it
  * exists; no gate config changes.
  *
  * Manifest fields: `roots` top-level code directories and root config files;
@@ -32,6 +32,11 @@ export function readManifest(root = REPO) {
     manifests.set(root, JSON.parse(readFileSync(join(root, MANIFEST), 'utf8')));
   }
   return manifests.get(root);
+}
+
+/** The module shared by the browser, affected-spec selection and private benchmark. */
+export function webEntry(root = REPO) {
+  return 'apps/web/' + readManifest(root).apps.web.entry;
 }
 
 /** Manifest roots that exist, in manifest order. */

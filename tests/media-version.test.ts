@@ -181,7 +181,7 @@ void test('only the src and srcSet of DOM elements change: literals get their ve
     '<a href="?classic">x</a>',
     '</>',
   ];
-  const out = versionJsx(source.join('\n'), 'app/a.tsx', versions);
+  const out = versionJsx(source.join('\n'), 'apps/web/src/a.tsx', versions);
   const generated = [
     '<>',
     '<img src={"/art/a.webp?v=1"} srcSet={"/art/a.webp?v=1 1x, /art/b.webp?v=2 2x"} />',
@@ -224,29 +224,33 @@ void test('only the src and srcSet of DOM elements change: literals get their ve
 
 void test('a media path the build cannot version fails it and names the module to fix: a missing file, a computed srcSet, a media URL outside src, or a spread on an element that fetches', () => {
   assert.throws(
-    () => versionJsx('<img src="/art/gone.webp" />', 'app/b.tsx', {}),
-    /app\/b\.tsx: \/art\/gone\.webp is not a file in public\//,
+    () => versionJsx('<img src="/art/gone.webp" />', 'apps/web/src/b.tsx', {}),
+    /apps\/web\/src\/b\.tsx: \/art\/gone\.webp is not a file in public\//,
   );
   assert.throws(
-    () => versionJsx('<img srcSet={sizes} />', 'app/c.tsx', {}),
-    /app\/c\.tsx builds srcSet at runtime/,
+    () => versionJsx('<img srcSet={sizes} />', 'apps/web/src/c.tsx', {}),
+    /apps\/web\/src\/c\.tsx builds srcSet at runtime/,
   );
   assert.throws(
-    () => versionJsx('<video poster="/art/a.webp" />', 'app/d.tsx', {}),
-    /app\/d\.tsx: <video poster> holds a media path/,
+    () =>
+      versionJsx('<video poster="/art/a.webp" />', 'apps/web/src/d.tsx', {}),
+    /apps\/web\/src\/d\.tsx: <video poster> holds a media path/,
   );
   assert.throws(
     () =>
       versionJsx(
         "<div style={{ background: 'url(/art/a.webp)' }} />",
-        'app/e.tsx',
+        'apps/web/src/e.tsx',
         {},
       ),
-    /app\/e\.tsx: <div style> holds a media path/,
+    /apps\/web\/src\/e\.tsx: <div style> holds a media path/,
   );
   assert.throws(
-    () => versionJsx('<img {...picture} />', 'app/f.tsx', {}),
-    /app\/f\.tsx: <img \{\.\.\.\}> can hide a media URL/,
+    () => versionJsx('<img {...picture} />', 'apps/web/src/f.tsx', {}),
+    /apps\/web\/src\/f\.tsx: <img \{\.\.\.\}> can hide a media URL/,
   );
-  assert.equal(versionJsx('<div {...rest} />', 'app/g.tsx', {}), undefined);
+  assert.equal(
+    versionJsx('<div {...rest} />', 'apps/web/src/g.tsx', {}),
+    undefined,
+  );
 });

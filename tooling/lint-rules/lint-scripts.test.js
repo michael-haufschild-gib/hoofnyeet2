@@ -29,7 +29,14 @@ const integrityScript = join(
   'lint-config-integrity.mjs',
 );
 
-const REQUIRED_LINT_ROOTS = ['app', 'lib', 'tests', 'scripts', 'tooling'];
+const REQUIRED_LINT_ROOTS = [
+  'app',
+  'apps',
+  'lib',
+  'tests',
+  'scripts',
+  'tooling',
+];
 
 /** Writes `count` source files into a folder, creating it if needed. */
 function writeSourceFiles(folder, count, extension = '.ts') {
@@ -227,7 +234,7 @@ void test('dropping a source tree from the lint script is reported as that tree 
   withTempDirectory((directory) => {
     writeIntegrityFixture(directory, {
       lintScript:
-        'oxlint app lib tests && node tooling/lint/lint-folder-structure.mjs' +
+        'oxlint app apps lib tests && node tooling/lint/lint-folder-structure.mjs' +
         ' && node tooling/lint/lint-config-integrity.mjs',
     });
     const result = checkIntegrity(directory);

@@ -19,7 +19,7 @@ const CONTRACT = [
   ['--import', 'tsx', '--test', 'packages/probe-kit/tests/contract.test.ts'],
 ];
 
-/** The fixture's docs name real lib/ and app/ files it lacks, so doc-refs is checked in the real tree. */
+/** Some sources named in fixture docs exist only in the real tree, where doc-refs runs. */
 const STATIC = Object.entries(GATES)
   .filter(([name]) => name !== 'doc-refs')
   .map(([, gate]) => gate);

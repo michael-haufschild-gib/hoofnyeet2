@@ -11,5 +11,6 @@ files:
   - 'tests/**'
   - 'packages/*/tests/**'
   - 'games/*/tests/**'
+  - 'apps/*/tests/**'
 rule:
   pattern: $TARGET.waitForTimeout($$$ARGS)

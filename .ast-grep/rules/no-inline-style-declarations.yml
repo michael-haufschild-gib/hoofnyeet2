@@ -3,13 +3,14 @@ language: Tsx
 severity: error
 message: >-
   [AGENT FIX]: Inline `style={{ ... }}` declarations are forbidden in shipped
-  code (app/, lib/ and every package and game src/). Put styling in the screen's
-  stylesheet (games/fury/src/ui/fury.css for Fury, app/shell.css for the page) and pass
+  code. Put styling in the screen's
+  stylesheet (games/fury/src/ui/fury.css for Fury, apps/web/src/shell.css for the page) and pass
   only dynamic values as CSS custom properties, `style={{ '--stop-color': value
   }}`.
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
   - 'app/**'
+  - 'apps/*/src/**'
   - 'lib/**'
   - 'packages/*/src/**'
   - 'games/*/src/**'

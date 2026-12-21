@@ -31,7 +31,9 @@ function check(dir) {
 /** A fixture repository with a package, a module and the gate configs the brackets name. */
 function withDocsRepo(run) {
   return withTempDirectory((dir) => {
-    copy(dir, 'tooling/gates/manifest.json');
+    copy(dir, 'tooling/gates/manifest.json', 'games/fury/package.json');
+    copy(dir, 'apps/web/package.json');
+    put(dir, 'apps/web/src/main.tsx', 'export const entry = 1;\n');
     put(
       dir,
       'packages/a/package.json',
@@ -69,12 +71,12 @@ function lines(count, width = 10) {
 void test('package and module symbols resolve through export * and members, and each miss names its line', () => {
   withDocsRepo((dir) => {
     const good =
-      '@kiln/a#shown, @kiln/a#Thing, @kiln/a#shown.member and `lib/mod.ts#helper`';
+      '@app/web#entry, @game/fury, @kiln/a#shown, @kiln/a#Thing, @kiln/a#shown.member and `lib/mod.ts#helper`';
     put(dir, 'docs/good.md', `${good}\n`);
     put(
       dir,
       'docs/bad.md',
-      'Use @kiln/a#gone.\nAnd @kiln/a#shown.nope.\nAnd `lib/mod.ts#missing`.\nAnd @kiln/nope.\n',
+      'Use @kiln/a#gone.\nAnd @kiln/a#shown.nope.\nAnd `lib/mod.ts#missing`.\nAnd @kiln/nope.\nAnd @app/missing.\nAnd @app/web#missing.\n',
     );
     const result = check(dir);
     assert.equal(result.code, 1);
@@ -83,6 +85,8 @@ void test('package and module symbols resolve through export * and members, and 
       /docs\/bad\.md:2 names `@kiln\/a#shown\.nope`, but `shown` \(exported by packages\/a\/src\/index\.ts\) has no member `nope`/,
       /docs\/bad\.md:3 names `lib\/mod\.ts#missing`, but lib\/mod\.ts does not export `missing`/,
       /docs\/bad\.md:4 names `@kiln\/nope`, which is not a workspace package/,
+      /docs\/bad\.md:5 names `@app\/missing`, which is not a workspace package/,
+      /docs\/bad\.md:6 names `@app\/web#missing`, but apps\/web\/src\/main\.tsx does not export `missing`/,
     ])
       assert.match(result.output, pattern);
     assert.equal(result.output.includes('good.md'), false, result.output);

@@ -15,11 +15,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import * as ratchet from '../guardrails/ratchet.mjs';
 import { codeRoots, unitTests } from '../gates/roots.mjs';
-import { cruise } from 'dependency-cruiser';
 import * as support from './test-support.js';
 
 const repoRoot = join(import.meta.dirname, '..', '..');
@@ -237,6 +235,12 @@ function wiringAfter(change) {
     copy(dir, 'package.json', 'pnpm-workspace.yaml', '.dependency-cruiser.cjs');
     copy(dir, 'tsconfig.json', 'tsconfig.strict.json', 'tsconfig.base.json');
     copy(dir, '.githooks', 'tooling/gates');
+    copy(
+      dir,
+      'apps/web/package.json',
+      'apps/web/tsconfig.json',
+      'apps/web/src',
+    );
     copy(dir, '.github/workflows', '.ast-grep', 'tooling/verify.sh');
     execFileSync('git', ['init', '-q'], { cwd: dir });
     change(dir);
@@ -377,30 +381,4 @@ void test('the documentation rules exempt a package tests folder by its path, no
   const tsdoc = (name) => support.diagnosticsFor(lint(name), 'require-tsdoc');
   assert.equal(tsdoc('packages/x/tests/helper.ts').length, 0);
   assert.equal(tsdoc('lib/tests/helper.ts').length, 1);
-});
-
-/** Cruises one real module under a single boundary rule re-aimed at it. */
-async function ruleNamesFiredBy(ruleName, source) {
-  const config = join(repoRoot, '.dependency-cruiser.cjs');
-  const { forbidden, options } = createRequire(import.meta.url)(config);
-  const rule = forbidden.find((candidate) => candidate.name === ruleName);
-  const { tsConfig: _unused, ...cruiseOptions } = options;
-  const from = { path: `^${source.replaceAll('.', '\\.')}$` };
-  const result = await cruise([source], {
-    ...cruiseOptions,
-    baseDir: repoRoot,
-    validate: true,
-    ruleSet: { forbidden: [{ ...rule, from }] },
-  });
-  const { violations } = result.output.summary;
-  return [...new Set(violations.map((violation) => violation.rule.name))];
-}
-
-void test('the package boundary rules match pnpm install paths, so pixi or react imports are caught', async () => {
-  const mesh = 'games/fury/src/view/fx/plasma.ts';
-  const fired = await ruleNamesFiredBy('headless-simulation', mesh);
-  assert.deepEqual(fired, ['headless-simulation']);
-  const app = 'games/fury/src/ui/fury-app.tsx';
-  const react = await ruleNamesFiredBy('react-confined', app);
-  assert.deepEqual(react, ['react-confined']);
 });

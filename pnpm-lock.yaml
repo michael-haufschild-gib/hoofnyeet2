@@ -97,6 +97,21 @@ importers:
         specifier: 8.0.16
         version: 8.0.16(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)
 
+  apps/web:
+    dependencies:
+      '@game/fury':
+        specifier: workspace:*
+        version: link:../../games/fury
+      '@kiln/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
+      react:
+        specifier: 'catalog:'
+        version: 19.2.6
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.2.6(react@19.2.6)
+
   games/fury:
     dependencies:
       '@kiln/core':

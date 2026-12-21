@@ -26,6 +26,7 @@
     "dist-e2e",
     "output",
     "prototypes",
+    "apps/*/src",
     "packages"
   ],
   "references": [
@@ -106,6 +107,9 @@
     },
     {
       "path": "games/fury/tests"
+    },
+    {
+      "path": "apps/web"
     }
   ]
 }

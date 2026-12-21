@@ -54,6 +54,8 @@ const REQUIRED_VERIFY_STEPS = [
 
 /** Package scripts and the manifest-reading command each must run. */
 const REQUIRED_PACKAGE_SCRIPTS = {
+  build: 'node tooling/build/player.mjs --target web',
+  'build:player': 'node tooling/build/player.mjs',
   lint: '$(node tooling/gates/roots.mjs',
   'lint:rules':
     'node --test tooling/lint-rules/*.test.js tooling/gates/tests/*.test.mjs',

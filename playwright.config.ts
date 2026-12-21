@@ -4,9 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * The browser specs of tooling/gates/manifest.json `tests.browser`: every
- * package's and game's tests/browser specs (Fury's are
+ * package, game and app workspace’s tests/browser specs (Fury's are
  * games/fury/tests/browser/fury-*.spec.ts). Each run builds the
- * game in e2e mode, which keeps window.__fury, and then the package fixture
+ * root web player in e2e mode, which keeps window.__kiln, and then the package fixture
  * harness (tooling/e2e/vite.config.ts) into E2E_OUT_DIR (dist-e2e), and
  * serves it on E2E_PORT (a free port in 4300-4399), so dist/ and the dev
  * server on 1355 are never touched.
@@ -47,7 +47,7 @@ const origin = `http://127.0.0.1:${port}`;
 const vite = 'node_modules/.bin/vite';
 const serve = vrt
   ? `python3 -m http.server ${port} --bind 127.0.0.1 --directory ${outDir}`
-  : `${vite} build --mode e2e --outDir ${outDir} --emptyOutDir --logLevel warn && ${vite} build --config tooling/e2e/vite.config.ts --mode e2e --outDir ${outDir} --logLevel warn && ${vite} preview --outDir ${outDir} --port ${port} --strictPort`;
+  : `${vite} build --config vite.config.ts --mode e2e --outDir ${outDir} --emptyOutDir --logLevel warn && ${vite} build --config tooling/e2e/vite.config.ts --mode e2e --outDir ${outDir} --logLevel warn && ${vite} preview --outDir ${outDir} --port ${port} --strictPort`;
 
 /** The manifest's browser spec globs (`tests.browser`). */
 function browserGlobs(): string[] {

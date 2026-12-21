@@ -9,14 +9,17 @@
  */
 
 const manifest = require('./tooling/gates/manifest.json');
-const { layeringRules } = require('./tooling/gates/layering.mjs');
+const {
+  layeringRules,
+  WORKSPACE_RESOLVE,
+} = require('./tooling/gates/layering.mjs');
 
 /** Shipped code: the manifest's `shipped` globs as one path regex. */
 const SHIPPED = `^(${manifest.shipped.map((glob) => glob.replaceAll('*', '[^/]+')).join('|')})/`;
 
 /** Test and build tooling, which shipped code must not import. */
 const TOOLING =
-  '^(tests|scripts|tooling)/|^(packages|games)/[^/]+/(tests|scripts)/';
+  '^(tests|scripts|tooling)/|^(packages|games|apps)/[^/]+/(tests|scripts)/';
 
 /** Modules that make up the headless simulation the node tests and replays run. */
 const SIMULATION_CORE = '^games/[^/]+/src/sim/';
@@ -36,7 +39,7 @@ module.exports = {
       name: 'no-prototype-imports',
       severity: 'error',
       comment:
-        '[AGENT FIX]: Nothing outside prototypes/ may import from it. Promote the spike first: move it into shipped code with tests (a package or game src/, or app/), then import it from there (see prototypes/README.md).',
+        '[AGENT FIX]: Nothing outside prototypes/ may import from it. Promote the spike first: move it into shipped code with tests (a package, game or app src/), then import it from there (see prototypes/README.md).',
       from: { pathNot: '^prototypes/' },
       to: { path: '^prototypes/' },
     },
@@ -55,7 +58,7 @@ module.exports = {
       name: 'production-not-to-tooling',
       severity: 'error',
       comment:
-        '[AGENT FIX]: Shipped code (app/, lib/, a package or game src/) must not import tests/, scripts/, tooling/ or a package or game tests/ or scripts/. Move what both need into shipped code.',
+        '[AGENT FIX]: Shipped code (lib/ and every package, game or app src/) must not import tests/, scripts/, tooling/ or workspace tests/ or scripts/. Move what both need into shipped code.',
       from: { path: SHIPPED },
       to: { path: TOOLING },
     },
@@ -63,7 +66,7 @@ module.exports = {
       name: 'browser-code-not-to-node',
       severity: 'error',
       comment:
-        '[AGENT FIX]: Shipped code (app/, lib/, a package or game src/) runs in the browser and must not import Node built-ins. Do the work in scripts/ at build time, or use the web API equivalent.',
+        '[AGENT FIX]: Shipped code (lib/ and every package, game or app src/) runs in the browser and must not import Node built-ins. Do the work in scripts/ at build time, or use the web API equivalent.',
       from: { path: SHIPPED },
       to: { dependencyTypes: ['core'] },
     },
@@ -90,11 +93,6 @@ module.exports = {
     exclude: { path: '^(dist|dist-e2e|output|coverage)/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
-    enhancedResolveOptions: {
-      exportsFields: ['exports'],
-      conditionNames: ['import', 'require', 'node', 'default', 'types'],
-      extensions: ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json'],
-      mainFields: ['module', 'main', 'types', 'typings'],
-    },
+    enhancedResolveOptions: WORKSPACE_RESOLVE,
   },
 };

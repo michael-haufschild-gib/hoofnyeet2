@@ -45,9 +45,9 @@ const TRANSITIONAL = {
     "export const load = () => localStorage.getItem('save');\n",
   'lib/fury/audio/sound.ts':
     "export const listen = (fn: () => void) =>\n  window.addEventListener('pointerdown', fn);\n",
-  'app/fury/fury-arena.tsx':
+  'apps/web/src/fury/fury-arena.tsx':
     "import { Sprite } from 'pixi.js';\n\nexport const arena = () =>\n  window.addEventListener('resize', () => Sprite);\n",
-  'app/main.tsx': 'export const main = 1;\n',
+  'apps/web/src/main.tsx': 'export const main = 1;\n',
 };
 
 /** The rule, file, owner and last wave of each stand-in exemption. */
@@ -55,10 +55,10 @@ const EXEMPT = [
   ['kiln-pure-pow', 'lib/fury/sim.ts', 'W6-A', 6],
   ['kiln-pure-nonfinite', 'lib/fury/contact.ts', 'W6-A', 6],
   ['kiln-platform-owner', 'lib/fury/save.ts', 'W9-A', 9],
-  ['kiln-platform-owner', 'app/fury/fury-arena.tsx', 'W9-A', 9],
+  ['kiln-platform-owner', 'apps/web/src/fury/fury-arena.tsx', 'W9-A', 9],
   ['kiln-platform-owner', 'lib/fury/audio/sound.ts', 'W10-A', 10],
   ['kiln-gpu-owner', 'lib/fury/view/stage.ts', 'W9-A', 9],
-  ['pixi-confined', 'app/fury/fury-arena.tsx', 'W9-A', 9],
+  ['pixi-confined', 'apps/web/src/fury/fury-arena.tsx', 'W9-A', 9],
 ].map(([rule, file, owner, until]) => ({ rule, file, owner, until }));
 
 /** The fixture manifest's transitional tree, tags and exemptions. */
@@ -70,7 +70,7 @@ function standIns(manifest) {
       pure: ['lib/fury/sim.ts', 'lib/fury/contact.ts'],
       view: ['lib/fury/view/**'],
       'legacy-io': ['lib/fury/save.ts', 'lib/fury/audio/sound.ts'],
-      ui: ['app/**'],
+      ui: ['apps/web/src/**'],
       'owns-storage': ['lib/fury/save.ts'],
     },
     exempt: EXEMPT,
@@ -126,7 +126,12 @@ function syncedTemplate() {
 function buildFixture(dir) {
   copy(dir, 'tooling/gates', '.ast-grep', 'sgconfig.yml', '.oxfmtrc.json');
   copy(dir, '.oxlintrc.json', '.jscpd.json', 'tsconfig.json');
-  copy(dir, '.dependency-cruiser.cjs');
+  copy(
+    dir,
+    '.dependency-cruiser.cjs',
+    'apps/web/package.json',
+    'apps/web/tsconfig.json',
+  );
   for (const [path, text] of Object.entries(TRANSITIONAL)) put(dir, path, text);
   const packages = Object.keys(JSON.parse(read(repoRoot, MANIFEST)).packages);
   for (const name of packages)

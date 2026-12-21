@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Keeps exported function names unique across shipped code: the manifest's
- * `shipped` roots (app, lib, and the src of every package and game).
+ * `shipped` roots (lib and the src of every package, game and app).
  *
  * Two exports with one name make auto-import pick at random and let a caller
  * bind the wrong implementation without a type error. Names that were already

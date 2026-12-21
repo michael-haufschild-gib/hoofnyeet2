@@ -3,7 +3,7 @@
 
 @font-face {
   font-family: 'Lilita One';
-  src: url('../assets/lettering/lilita-one.woff2?inline') format('woff2');
+  src: url('../../../assets/lettering/lilita-one.woff2?inline') format('woff2');
   font-weight: 400;
   font-display: swap;
 }

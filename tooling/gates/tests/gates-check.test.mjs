@@ -51,7 +51,7 @@ void test('an exemption whose file no longer breaks its ast-grep or layering rul
     editManifest(dir, (manifest) => {
       manifest.exempt.push({
         rule: 'pixi-confined',
-        file: 'app/main.tsx',
+        file: 'apps/web/src/main.tsx',
         owner: 'W9-A',
         until: 9,
       });
@@ -64,8 +64,17 @@ void test('an exemption whose file no longer breaks its ast-grep or layering rul
     );
     assert.match(
       result.output,
-      /app\/main\.tsx no longer breaks pixi-confined/,
+      /apps\/web\/src\/main\.tsx no longer breaks pixi-confined/,
     );
     assert.equal(/fury-arena\.tsx no longer breaks/.test(result.output), false);
+  });
+});
+
+void test('gates:check reports an app outside the manifest even with a valid web workspace', () => {
+  withSyncedRepo((dir) => {
+    put(dir, 'apps/stray/src/main.ts', '');
+    const result = gates(dir, 'check');
+    assert.equal(result.code, 1);
+    assert.match(result.output, /apps\/stray has no entry/);
   });
 });

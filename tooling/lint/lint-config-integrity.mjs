@@ -75,9 +75,11 @@ const ALLOWED_OVERRIDE_PATTERNS = new Set([
   'tests/**',
   'packages/*/tests/**',
   'games/*/tests/**',
+  'apps/*/tests/**',
   'tooling/lint-rules/**',
   'scripts/**',
   'games/*/scripts/**',
+  'apps/*/scripts/**',
   '*.config.ts',
   '*.config.mjs',
 ]);
@@ -87,7 +89,14 @@ const ALLOWED_OVERRIDE_PATTERNS = new Set([
  * manifest's `roots` (tooling/gates/manifest.json may add roots, never drop
  * these).
  */
-const REQUIRED_LINT_ROOTS = ['app', 'lib', 'tests', 'scripts', 'tooling'];
+const REQUIRED_LINT_ROOTS = [
+  'app',
+  'apps',
+  'lib',
+  'tests',
+  'scripts',
+  'tooling',
+];
 
 /** The lint script's oxlint takes the manifest roots from this command. */
 const ROOTS_COMMAND = /\$\(node\s+tooling\/gates\/roots\.mjs\b([^)]*)\)/;
@@ -95,7 +104,13 @@ const ROOTS_COMMAND = /\$\(node\s+tooling\/gates\/roots\.mjs\b([^)]*)\)/;
 const MANIFEST = 'tooling/gates/manifest.json';
 
 /** Shipped roots the manifest must keep: unique-exports and depcruise read them. */
-const SHIPPED_FLOOR = ['app', 'lib'];
+const SHIPPED_FLOOR = [
+  'app',
+  'apps/*/src',
+  'lib',
+  'packages/*/src',
+  'games/*/src',
+];
 
 /** Commands the `lint` script must keep running. */
 const REQUIRED_LINT_STEPS = [

@@ -18,19 +18,25 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { browserSpecs, goldenRunners, unitTests } from '../gates/roots.mjs';
+import {
+  browserSpecs,
+  goldenRunners,
+  unitTests,
+  webEntry,
+} from '../gates/roots.mjs';
 import { affectedTests } from './affected-tests.mjs';
 import { argsWithoutRoot, repoRootOf } from './ratchet.mjs';
 
 /** Modules whose reach puts every browser spec in play. */
 const BUILD_ENTRIES = [
-  'app/main.tsx',
+  'tooling/build/player.mjs',
   'vite.config.ts',
   'playwright.config.ts',
 ];
 
 /** Build inputs that are not modules. */
-const BUILD_FILES = /^(public\/|index\.html$|package\.json$|pnpm-lock\.yaml$)/;
+const BUILD_FILES =
+  /^(public\/|assets\/lettering\/|apps\/web\/(src\/|package\.json$|tsconfig\.json$)|index\.html$|package\.json$|pnpm-(lock|workspace)\.yaml$)/;
 
 const argv = process.argv.slice(2);
 const root = repoRootOf(argv);
@@ -88,7 +94,9 @@ async function browser(options) {
 /** Every spec once a change reaches the build, else the specs it reaches. */
 async function affectedSpecs(changed) {
   const specs = browserSpecs(root);
-  const entries = BUILD_ENTRIES.filter((file) => existsSync(join(root, file)));
+  const entries = [webEntry(root), ...BUILD_ENTRIES].filter((file) =>
+    existsSync(join(root, file)),
+  );
   const build =
     changed.some((file) => BUILD_FILES.test(file)) ||
     (await affectedTests(root, changed, entries)).length > 0;

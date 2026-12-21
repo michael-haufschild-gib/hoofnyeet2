@@ -160,6 +160,10 @@ function folderLines(manifest) {
       ([folder, spec]) =>
         `${pad(`games/<g>/src/${folder}`, 22)} game: ${spec.deps ? spec.deps.join(', ') : 'any'} (tags: ${spec.tags.join(', ') || 'none'})`,
     ),
+    ...Object.entries(manifest.apps).map(
+      ([name, app]) =>
+        `apps/${name}/${app.entry} app: @game/${app.game}, Kiln entries, ${app.npm.join(', ')}`,
+    ),
     ...Object.entries(manifest.tagged).flatMap(([tag, globs]) =>
       globs.map((glob) => `${pad(glob, 34)} tagged ${tag}`),
     ),

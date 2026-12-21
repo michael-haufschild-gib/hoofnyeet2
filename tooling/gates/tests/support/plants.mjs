@@ -1,7 +1,7 @@
 /**
  * The canary's plants (tooling/gates/tests/canary.test.mjs): a new package
  * (packages/x, tagged pure), a new game (games/x with sim, view and ui) and a
- * new tooling folder (tooling/x), each holding one violation per gate in
+ * web app (apps/web) and new tooling folder (tooling/x), each holding one violation per gate in
  * every root that gate covers; a new top-level code folder outside the
  * manifest roots; a legacy file Fury's closure does not reach beside one it
  * does; and the lists of planted paths each gate's output must name.
@@ -13,6 +13,7 @@ const P = 'packages/x/src';
 const S = 'games/x/src/sim';
 const V = 'games/x/src/view';
 const U = 'games/x/src/ui';
+const A = 'apps/web/src';
 const T = 'tooling/x';
 const DOC = '/** Plant. */\n';
 
@@ -20,7 +21,7 @@ const DOC = '/** Plant. */\n';
 export const UNROOTED = 'extras/plant-unrooted.ts';
 /** The legacy directory of the closure plants; the real tree has none left, so declareX declares it. */
 const LEGACY = 'games/fury/src/legacy';
-/** A legacy file Fury reaches, through the plant at app/main.tsx. */
+/** A legacy file Fury reaches, through the plant at apps/web/src/main.tsx. */
 export const KEPT = `${LEGACY}/plant-kept.ts`;
 /** A legacy file nothing Fury builds, plays or tests imports. */
 export const STRAY = `${LEGACY}/plant-stray.ts`;
@@ -128,11 +129,11 @@ function copied(name, typed) {
 /** Files named `<stem>.<ext>` in each tree, .tsx in ui and .mjs in tooling when asked. */
 function inTrees(
   stem,
-  { trees = [P, S, V, U, T], tsx = false, tooling = 'mjs' } = {},
+  { trees = [P, S, V, U, A, T], tsx = false, tooling = 'mjs' } = {},
 ) {
   return trees.map((tree) => {
     if (tree === T) return `${T}/${stem}.${tooling}`;
-    return `${tree}/${stem}.${tree === U && tsx ? 'tsx' : 'ts'}`;
+    return `${tree}/${stem}.${(tree === U || tree === A) && tsx ? 'tsx' : 'ts'}`;
   });
 }
 
@@ -150,17 +151,18 @@ export const LINT = inTrees('plant-lint', { tsx: true });
 /** Planted paths the suppress gate must name. */
 export const SUPPRESS = inTrees('plant-suppress');
 /** Planted paths the crowds gate must name. */
-export const CROWDS = [P, S, V, U, T].map((tree) => `${tree}/crowd`);
+export const CROWDS = [P, S, V, U, A, T].map((tree) => `${tree}/crowd`);
 /** Planted paths the copies gate must name. */
 export const COPIES = [
   [`${P}/plant-copy.ts`, `${S}/plant-copy.ts`],
   [`${V}/plant-copy.ts`, `${U}/plant-copy.ts`],
+  [`${A}/plant-copy.ts`, `${A}/plant-copy-twin.ts`],
   [`${T}/plant-copy.mjs`, `${T}/plant-copy-twin.mjs`],
 ];
 /** Planted paths the big gate must name. */
 export const BIG = inTrees('plant-big');
 /** Planted paths the twins gate must name. */
-export const TWINS = inTrees('plant-twin', { trees: [P, S, V, U] });
+export const TWINS = inTrees('plant-twin', { trees: [P, S, V, U, A] });
 /** Planted paths the layers gate must name. */
 export const LAYERS = [
   `${P}/plant-layer.ts`,
@@ -168,17 +170,20 @@ export const LAYERS = [
   `${V}/plant-layer.ts`,
   `${U}/plant-layer.ts`,
   `${T}/plant-layer.mjs`,
+  `${A}/plant-layer.ts`,
 ];
 /** Planted paths the docs gate must name. */
 export const DOCS = [
   'packages/x/AGENTS.md',
   'games/x/AGENTS.md',
   'tooling/x/README.md',
+  'apps/web/AGENTS.md',
 ];
 
 /** Adds packages/x to the manifest, as `pnpm kiln new package x` would, and the legacy directory of the closure plants. */
 export function declareX(manifest) {
   manifest.legacy = [LEGACY];
+  manifest.apps.web = { entry: 'src/main.tsx', game: 'x', npm: [] };
   manifest.packages.x = {
     layer: 1,
     tags: ['pure'],
@@ -188,6 +193,50 @@ export function declareX(manifest) {
     agents: manifest.wave,
   };
   manifest.packages.testkit.deps.push('x');
+}
+
+const WEB_STRICT = `${A}/plant-strict.ts`;
+const WEB_NODE = `${A}/plant-node.ts`;
+/** Browser type errors that the app's project must report independently of the root config. */
+export const WEB_TYPES = [WEB_STRICT, WEB_NODE];
+/** Direct storage access must fail inside an app even when the game is clean. */
+export const WEB_STORAGE = `${A}/plant-storage.ts`;
+
+/** The web project includes its whole source tree and no Node globals. */
+function plantBrowser(put) {
+  put(
+    'apps/web/package.json',
+    JSON.stringify({
+      name: '@app/web',
+      private: true,
+      type: 'module',
+      scripts: {
+        build: 'pnpm -w run build:player --target web',
+        typecheck: 'tsc -b',
+      },
+      dependencies: { '@game/x': 'workspace:*' },
+    }),
+  );
+  put(
+    'apps/web/tsconfig.json',
+    JSON.stringify({
+      extends: '../../tsconfig.base.json',
+      compilerOptions: {
+        lib: ['ES2022', 'DOM'],
+        types: ['vite/client'],
+        rootDir: '.',
+        outDir: '../../node_modules/.cache/kiln-tsc/apps/web',
+      },
+      include: ['src'],
+    }),
+  );
+  put(WEB_NODE, `${DOC}export const plant = process.cwd();\n`);
+  put(WEB_STORAGE, `${DOC}${AST_GREP_PLANTS['no-raw-storage'][1]}\n`);
+  put(DOCS[3], 'Read `apps/web/src/absent.ts` first.\n');
+  put(
+    `${A}/main.tsx`,
+    `import { plant as kept } from '../../../${KEPT}';\n\n${DOC}export const plant = kept;\n`,
+  );
 }
 
 /** Writes the new roots and every plant into the fixture. */
@@ -235,7 +284,7 @@ export function plantAll(root) {
   TYPES.forEach((path) =>
     put(path, `${DOC}export const plant: number = 'text';\n`),
   );
-  STRICT.forEach((path) =>
+  [...STRICT, WEB_STRICT].forEach((path) =>
     put(
       path,
       `${DOC}export function plant(list: number[]): number {\n  return list[0];\n}\n`,
@@ -271,10 +320,7 @@ export function plantAll(root) {
   put(UNCLAIMED, `${DOC}export const plant = 1;\n`);
   for (const path of [UNROOTED, KEPT, STRAY])
     put(path, `${DOC}export const plant = 1;\n`);
-  put(
-    'app/main.tsx',
-    `import { plant as kept } from '../${KEPT}';\n\n${DOC}export const plant = kept;\n`,
-  );
+  plantBrowser(put);
 }
 
 /** One forbidden import per tree. */
@@ -296,4 +342,5 @@ function plantLayers(put) {
     `import { Sprite } from 'pixi.js';\n\n${DOC}export const plant = Sprite;\n`,
   );
   put(LAYERS[4], `import './missing-module.mjs';\n`);
+  put(LAYERS[5], `import 'node:fs';\n`);
 }

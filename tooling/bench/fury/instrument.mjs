@@ -1,3 +1,5 @@
+import { webEntry } from '../../gates/roots.mjs';
+
 /**
  * Attach observations only to the private benchmark build. Each anchor is
  * counted so changing a producer cannot silently zero out one of the columns.
@@ -6,7 +8,7 @@ const M = 'globalThis.__furyBench';
 const GAME = 'games/fury/src/';
 const PACKAGES = 'packages/';
 const edits = [
-  ['app/main.tsx', 'const element =', M + '.mark("app");\n$&'],
+  [webEntry(), 'const element =', M + '.mark("app");\n$&'],
   [
     GAME + 'ui/fury-app.tsx',
     'const options = optionsFor(plan, save, FURY_BOOT.seed);',

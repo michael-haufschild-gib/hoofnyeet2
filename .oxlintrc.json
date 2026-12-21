@@ -79,7 +79,12 @@
   },
   "overrides": [
     {
-      "files": ["tests/**", "packages/*/tests/**", "games/*/tests/**"],
+      "files": [
+        "tests/**",
+        "packages/*/tests/**",
+        "games/*/tests/**",
+        "apps/*/tests/**"
+      ],
       "rules": {
         "max-lines": [
           "error",
@@ -98,6 +103,7 @@
       "files": [
         "scripts/**",
         "games/*/scripts/**",
+        "apps/*/scripts/**",
         "*.config.ts",
         "*.config.mjs"
       ],

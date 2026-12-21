@@ -206,6 +206,7 @@ function narrowedManifest(root) {
   manifest.packages.testkit.deps = manifest.packages.testkit.deps.filter(
     (name) => PACKAGES.includes(name),
   );
+  manifest.apps = {};
   manifest.tagged = {};
   manifest.exempt = [];
   manifest.generators = manifest.generators.filter((generator) =>

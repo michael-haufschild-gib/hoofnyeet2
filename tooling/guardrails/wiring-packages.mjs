@@ -8,6 +8,9 @@
 
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { PLATFORM_SDK } from '../gates/layering.mjs';
+import { readManifest } from '../gates/roots.mjs';
+import { subdirectories } from '../gates/scopes.mjs';
 
 /** npm packages the workspace shares; each must be in the catalog (design §1). */
 const CATALOG_FLOOR = [
@@ -41,6 +44,7 @@ const DEPENDENCY_FIELDS = [
   'peerDependencies',
   'optionalDependencies',
 ];
+const NATIVE = new RegExp(`^${PLATFORM_SDK}`);
 const EXACT = /^\d+\.\d+\.\d+$/;
 
 /** The default catalog of pnpm-workspace.yaml under `root`: name to version. */
@@ -57,14 +61,19 @@ function readCatalog(root) {
 /** Every problem with the catalog, the manifests and the package tsconfigs. */
 export function workspaceProblems(root) {
   const catalog = readCatalog(root);
+  const { apps } = readManifest(root);
   return [
     ...catalogProblems(catalog),
-    ...globbed(root, '{package.json,{packages,games}/*/package.json}').flatMap(
-      (path) => manifestProblems(root, path, catalog),
-    ),
-    ...globbed(root, 'packages/*/{tsconfig.json,tests/tsconfig.json}').flatMap(
-      (path) => tsconfigProblems(root, path),
-    ),
+    ...appProblems(root, apps),
+    ...workspaceGlobProblems(root),
+    ...globbed(
+      root,
+      '{package.json,{packages,games,apps}/*/package.json}',
+    ).flatMap((path) => manifestProblems(root, path, catalog)),
+    ...globbed(
+      root,
+      '{packages,apps}/*/{tsconfig.json,tests/tsconfig.json}',
+    ).flatMap((path) => tsconfigProblems(root, path)),
   ];
 }
 
@@ -93,11 +102,15 @@ function catalogProblems(catalog) {
 /** Shared packages through `catalog:`; a workspace package's own deps only so. */
 function manifestProblems(root, path, catalog) {
   const manifest = JSON.parse(readFileSync(join(root, path), 'utf8'));
-  const inPackage = path.startsWith('packages/');
+  const managed = /^(packages|apps)\//.test(path);
   return DEPENDENCY_FIELDS.flatMap((field) =>
     Object.entries(manifest[field] ?? {}),
   ).flatMap(([name, spec]) => {
-    const wanted = wantedSpec(name, inPackage, catalog);
+    if (NATIVE.test(name))
+      return [
+        `[AGENT FIX]: ${path} declares ${name}. Store SDKs require their own platform workspace and cannot ship in the web player or shared code.`,
+      ];
+    const wanted = wantedSpec(name, managed, catalog);
     if (wanted === null || spec === wanted) return [];
     const fix =
       wanted === 'catalog:' && !catalog.has(name)
@@ -111,12 +124,11 @@ function manifestProblems(root, path, catalog) {
 
 /**
  * The specifier a dependency must use: `workspace:*` for a workspace
- * package inside packages/, `catalog:` for a catalog package anywhere and
- * for every npm package inside packages/; null when the manifest chooses.
+ * import, `catalog:` for published libraries shared by packages and apps.
  */
-function wantedSpec(name, inPackage, catalog) {
-  if (inPackage && name.startsWith('@kiln/')) return 'workspace:*';
-  if (inPackage || catalog.has(name)) return 'catalog:';
+function wantedSpec(name, managed, catalog) {
+  if (/^@(kiln|game|app)\//.test(name)) return 'workspace:*';
+  if (managed || catalog.has(name)) return 'catalog:';
   return null;
 }
 
@@ -139,5 +151,89 @@ function tsconfigProblems(root, path) {
         `[AGENT FIX]: ${path} sets \`"${flag}": ${JSON.stringify(value)}\`. Remove it; ${BASE} turns it on for every package, and the code it reports gets fixed instead.`,
       );
   }
+  if (path === 'apps/web/tsconfig.json')
+    problems.push(...browserProjectProblems(config, path));
   return problems;
+}
+
+/** Keep the browser's ambient types and source coverage independent of the tooling project. */
+function browserProjectProblems(config, path) {
+  const problems = [];
+  const types = config.compilerOptions?.types;
+  if (types?.length !== 1 || types[0] !== 'vite/client')
+    problems.push(
+      `[AGENT FIX]: ${path} must use only vite/client ambient types. Keep Node types in build tooling.`,
+    );
+  if (!config.include?.includes('src') || config.exclude?.length)
+    problems.push(
+      `[AGENT FIX]: ${path} must include all of src without exclusions.`,
+    );
+  return problems;
+}
+
+/** A root missing from pnpm silently loses its importer on a fresh install. */
+function workspaceGlobProblems(root) {
+  const text = readFileSync(join(root, WORKSPACE), 'utf8');
+  const entries =
+    /^packages:\n((?:[ \t]+- .*(?:\n|$))*)/m.exec(text)?.[1] ?? '';
+  const globs = entries
+    .split('\n')
+    .map((line) => line.trim().slice(2).replace(/['"]/g, ''));
+  return ['packages/*', 'games/*', 'apps/*']
+    .filter((glob) => !globs.includes(glob))
+    .map(
+      (glob) => `[AGENT FIX]: ${WORKSPACE} must include ${glob} in packages.`,
+    );
+}
+
+/** An app needs an entry and a strict project, even when nothing imports it. */
+export function appProblems(root, apps) {
+  const unknown = subdirectories(root, 'apps')
+    .filter((name) => !Object.hasOwn(apps, name))
+    .map(
+      (name) =>
+        `[AGENT FIX]: apps/${name} has no entry in tooling/gates/manifest.json apps. Describe its entry and imports.`,
+    );
+  return [
+    ...unknown,
+    ...Object.entries(apps).flatMap(([name, spec]) => {
+      const path = `apps/${name}`;
+      const files = ['package.json', 'tsconfig.json', spec.entry];
+      const missing = files.filter(
+        (file) => !existsSync(join(root, path, file)),
+      );
+      if (missing.length)
+        return missing.map(
+          (file) =>
+            `[AGENT FIX]: ${path}/${file} is missing. Restore the app's workspace, entry and build project.`,
+        );
+      return appManifestProblems(root, path, spec);
+    }),
+  ];
+}
+
+/** Each player owns its renderer and reaches its game through the workspace entry. */
+function appManifestProblems(root, path, spec) {
+  const file = path + '/package.json';
+  const app = JSON.parse(readFileSync(join(root, file), 'utf8'));
+  const required = [`@game/${spec.game}`, ...spec.npm];
+  const missing = required.filter((dep) => !app.dependencies?.[dep]);
+  const expected = '@app/' + path.slice('apps/'.length);
+  if (app.name !== expected) missing.push(expected);
+  if (app.private !== true) missing.push('private: true');
+  if (!app.scripts?.build) missing.push('scripts.build');
+  if (!app.scripts?.typecheck) missing.push('scripts.typecheck');
+  const extra = Object.keys(app.dependencies ?? {}).filter(
+    (name) => !required.includes(name) && !name.startsWith('@kiln/'),
+  );
+  return [
+    ...missing.map(
+      (field) =>
+        `[AGENT FIX]: ${file} needs ${field} for its local player build.`,
+    ),
+    ...extra.map(
+      (dep) =>
+        `[AGENT FIX]: ${file} declares ${dep} outside its app layer. Use only the game and libraries in the manifest and public Kiln entries.`,
+    ),
+  ];
 }

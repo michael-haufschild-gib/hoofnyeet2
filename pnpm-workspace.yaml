@@ -1,8 +1,9 @@
 packages:
   - packages/*
   - games/*
+  - apps/*
 
-# Shared npm dependencies, each pinned exactly once. Packages and the root
+# Shared npm dependencies, each pinned exactly once. Workspaces and the root
 # depend on these as `catalog:`; tooling/guardrails/check-wiring.mjs enforces it.
 catalog:
   '@dimforge/rapier2d-deterministic-compat': 0.20.0

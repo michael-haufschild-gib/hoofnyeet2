@@ -10,7 +10,7 @@
  *   under a code root of tooling/gates/manifest.json, such as a package's
  *   AGENTS.md) and bare in guardrail configs (`.ast-grep/rules`,
  *   `.dependency-cruiser.cjs`); `<path>.ts#Symbol` must be exported there;
- * - `@kiln/<pkg>#Symbol` (and `@game/<g>#Symbol`), in documents, configs
+ * - `@kiln/<pkg>#Symbol`, `@game/<g>#Symbol` and `@app/<app>#Symbol`, in documents, configs
  *   and tooling messages: the package exists and its entry exports the symbol,
  *   through `export *` too (tooling/gates/docs/symbols.mjs);
  * - `[ast-grep:…]`, `[depcruise:…]`, `[oxlint:…]`, `[gate:…]` and
@@ -82,7 +82,7 @@ const BARE_PREFIXES = [
 const BACKTICKED = /`([^`\n]+)`/g;
 const NOT_A_PATH = /\s|[*<>{}$()=|]|\.\.\.|^(?:https?:|\/|~|@|-|\.\.|#)/;
 const PACKAGE_REFERENCE =
-  /(?<![\w@/.-])(@(?:kiln|game)\/[a-z0-9][a-z0-9-]*)(?:#([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?))?/g;
+  /(?<![\w@/.-])(@(?:kiln|game|app)\/[a-z0-9][a-z0-9-]*)(?:#([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?))?/g;
 
 const repoRoot = repoRootOf(process.argv.slice(2));
 const BARE_PATH = barePathPattern();
@@ -166,7 +166,7 @@ function packageReferences(text, where) {
   return [...text.matchAll(PACKAGE_REFERENCE)]
     .map(([, name, symbol]) => {
       if (!packages.has(name))
-        return `names \`${name}\`, which is not a workspace package (packages/*, games/*).`;
+        return `names \`${name}\`, which is not a workspace package (packages/*, games/*, apps/*).`;
       if (symbol === undefined) return null;
       return defer('symbols', {
         where,

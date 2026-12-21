@@ -12,6 +12,7 @@ message: >-
 # files and ignores: written by `pnpm gates:sync` from tooling/gates/manifest.json; do not edit.
 files:
   - 'app/**'
+  - 'apps/*/src/**'
   - 'lib/**'
   - 'packages/*/src/**'
   - 'games/*/src/**'

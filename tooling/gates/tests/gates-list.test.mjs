@@ -27,7 +27,8 @@ void test('gates:list prints the caps with where they relax, each meta-gate, and
   assert.equal(result.code, 0);
   for (const pattern of [
     /fileCodeLines +350 +code lines per file/,
-    /relaxed in tests\/\*\*, packages\/\*\/tests\/\*\*, games\/\*\/tests\/\*\*: max-lines max 1000/,
+    /apps\/web\/src\/main\.tsx app: @game\/fury, Kiln entries, react, react-dom/,
+    /relaxed in tests\/\*\*, packages\/\*\/tests\/\*\*, games\/\*\/tests\/\*\*, apps\/\*\/tests\/\*\*: max-lines max 1000/,
     /generated-fresh +fails on a file matching a manifest `generated` glob/,
     /packages\/core +layer 0 \(imports nothing\): the determinism kit/,
     /kiln\/hot-no-alloc +error: Ban allocation inside functions documented with @hot/,

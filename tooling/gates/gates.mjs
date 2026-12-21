@@ -32,6 +32,7 @@ import {
   scopeProblems,
   tagProblems,
 } from './checks.mjs';
+import { appProblems } from '../guardrails/wiring-packages.mjs';
 import { generatedProblems } from './generated.mjs';
 import { historyProblems } from './history.mjs';
 import { listText } from './list.mjs';
@@ -82,6 +83,7 @@ async function check(manifest) {
     ...scopeProblems(root),
     ...packageProblems(root, manifest),
     ...gameProblems(root, manifest),
+    ...appProblems(root, manifest.apps),
     ...tagProblems(root, manifest),
     ...(await exemptionProblems(root, manifest)),
     ...historyProblems(root, manifest),

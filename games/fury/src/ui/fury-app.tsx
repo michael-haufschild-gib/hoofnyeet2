@@ -74,6 +74,7 @@ async function prepareOpening(
   launch.onDispose(page.onDispose(() => launch.dispose()));
   const mobile = host.platform.deviceClass === 'mobile';
   const stage = mobile ? live.render.uploads.stageOpening : undefined;
+  if (plan.watch) audio.watchOpening(launch);
   const preparing = game.prepareFury(
     audio,
     options,

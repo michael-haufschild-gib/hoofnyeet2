@@ -17,6 +17,7 @@ import {
   type DeviceClass,
   type FramePort,
   type HapticsPort,
+  type Scope,
   type Signal,
 } from '../../../../packages/core/src/index';
 import { TITLE_TRACK, TRACKS, type TrackId } from '../sim/chart/music';
@@ -24,6 +25,7 @@ import { AUDIO_IDS, type AudioId, BUTTON_POP, FURY_SOUNDS } from './ids';
 import { FuryMenuSound, type FuryMix } from './menu';
 import { FuryMusic } from './music';
 import type { FurySfx } from './sfx';
+import { WatchRecordings } from './watch';
 
 /** A new cast can release its predecessor's recordings without dropping shared cues. */
 type FuryGroup = `fury:effect:${AudioId}` | `fury:track:${TrackId}`;
@@ -98,6 +100,7 @@ export class FuryAudio {
   private readonly waiting: (() => void)[] = [];
   private readonly retiring = new Set<AudioId>();
   private readonly loading = new Map<AudioId, Promise<void>>();
+  private readonly watch = new WatchRecordings();
   private readonly failed = new Map<AudioId, string>();
   private readonly work = new AbortController();
   private readonly effects = signal(true);
@@ -221,17 +224,28 @@ export class FuryAudio {
     await Promise.all(ids.map((id) => this.fetch(id)));
   }
 
+  /** Only a pending spectator ticket can be stopped before the opening is ready. */
+  watchOpening(scope: Scope) {
+    this.watch.open(scope, (id, phase) => {
+      if (phase === 'network') this.loading.delete(id);
+      else this.retire(id);
+    });
+  }
+
   /** Claim the title's files before its owner leaves. Muting changes gain, never the required set. */
   async prepareLevel(ids: readonly AudioId[]): Promise<void> {
     if (this.work.signal.aborted) return;
+    const opening = this.watch.take();
     this.claimLevel(ids);
     // A fresh attempt may share the last reply of a previous, failed trip.
     const shared = ids.filter((id) => this.loading.has(id));
-    await this.load(ids);
+    const claim = (id: AudioId) => this.fetch(id, opening);
+    await Promise.all(ids.map(claim));
+    if (opening?.disposed || this.work.signal.aborted) return;
     const missed = shared.filter((id) => this.failed.has(id));
-    if (missed.length) await this.load(missed);
+    if (missed.length) await Promise.all(missed.map(claim));
     // A browser with no Web Audio runs silently on the page clock.
-    if (this.work.signal.aborted) return;
+    if (opening?.disposed || this.work.signal.aborted) return;
     for (const id of ids) {
       if (this.engine.sounds.buffer(id)) continue;
       throw new Error(this.failed.get(id) ?? 'Audio unavailable: ' + id);
@@ -283,20 +297,25 @@ export class FuryAudio {
     }
   }
 
-  private fetch(id: AudioId): Promise<void> {
+  private fetch(id: AudioId, opening?: Scope): Promise<void> {
+    // Another consumer takes over the work, even if Stop precedes the reply.
+    this.watch.keep(id, opening);
     this.retiring.delete(id);
     if (this.engine.sounds.buffer(id) !== null) return Promise.resolve();
     const known = this.loading.get(id);
     if (known !== undefined) return known;
-    const done = this.decode(id).then(
-      (failure) => this.settle(id, failure),
-      (error: unknown) => this.settle(id, String(error)),
+    const signal = this.watch.start(id, opening);
+    const done = this.decode(id, signal).then(
+      (failure) => this.settle(id, failure, signal),
+      (error: unknown) => this.settle(id, String(error), signal),
     );
     this.loading.set(id, done);
     return done;
   }
 
-  private settle(id: AudioId, failure: string | null) {
+  private settle(id: AudioId, failure: string | null, signal?: AbortSignal) {
+    if (signal?.aborted) return;
+    this.watch.keep(id);
     this.loading.delete(id);
     if (this.work.signal.aborted) return;
     if (this.retiring.delete(id)) this.engine.sounds.release(ownerOf(id));
@@ -311,9 +330,10 @@ export class FuryAudio {
     id: AudioId,
     owner: object,
     priority: LoadPriority = isTrack(id) ? 'urgent' : 'normal',
+    signal = this.work.signal,
   ) {
     const path = furyMediaPath(`/audio/${id}.mp3`);
-    const options = { owner, signal: this.work.signal, priority };
+    const options = { owner, signal, priority };
     let report = await this.files.loadFile(path, 'audio', options);
     // A return to the title between cancellation and settlement reclaims the pending promise.
     while (
@@ -368,14 +388,19 @@ export class FuryAudio {
   }
 
   /** Keep successful arena MP3s for return visits. Bad recordings must be fetched again on Retry. */
-  private async decode(id: AudioId): Promise<string | null> {
+  private async decode(
+    id: AudioId,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
     // A tooling preload may also ask for the theme without a title on screen.
     const theme = id === TITLE_TRACK && this.menu.wantsTheme;
     const owner = RECORDINGS.get(id);
     if (!owner) return 'Unknown recording: ' + id;
+    const bytes = await this.recording(id, owner, undefined, signal);
+    if (signal?.aborted) return null;
+    this.watch.received(id);
     let retain = false;
     try {
-      const bytes = await this.recording(id, owner);
       if (typeof bytes === 'string') return bytes;
       const decoded = await this.unpack(id, bytes, theme);
       if (decoded && !decoded.ok) return decoded.error;

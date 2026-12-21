@@ -289,8 +289,8 @@ void test('after the third sun nothing heals, pity runs short, a hit is docked a
   assert.equal(sturdiness(['udder'], true), 3);
   assert.equal(pityFor(6), 3);
   assert.deepEqual(
-    [35, 36, 47, 48].map((stop) => pityCap(route, stop)),
-    [3, 1, 1, 0],
+    [35, 36, 37, 38, 39, 47, 48].map((stop) => pityCap(route, stop)),
+    [3, 2, 2, 2, 1, 1, 0],
   );
   assert.equal(pityFor(6, 1), 1);
   assert.equal(pityFor(6, 0), 0);
@@ -320,4 +320,27 @@ void test('in overtime a hurt pony has the same hearts 20 s later, where on leve
   assert.equal(late.later, 1);
   const early = heartsAfterHurt(1);
   assert.equal(early.later, early.hurt + 1);
+});
+
+void test('the first three overtime fights give a second recovery step only from the fifth attempt on a full circuit', () => {
+  const route = standardRoute();
+  const tries = [0, 1, 2, 3, 4, 5, 6, 12];
+  const seed = 9;
+  const first = createFury({ seed }).checkpoint;
+  const health = (stop: number) =>
+    tries.map(
+      (losses) =>
+        createFury({ seed, resume: { ...first, stop, tries: losses } }).pony
+          .hearts,
+    );
+  assert.deepEqual(health(35), [3, 3, 4, 4, 5, 5, 6, 6]);
+  for (const stop of [36, 37, 38])
+    assert.deepEqual(health(stop), [2, 2, 3, 3, 4, 4, 4, 4]);
+  assert.deepEqual(health(39), [2, 2, 3, 3, 3, 3, 3, 3]);
+  assert.deepEqual(health(48), [2, 2, 2, 2, 2, 2, 2, 2]);
+  const short = route.slice(0, 11);
+  assert.deepEqual(
+    [33, 34, 35, 36, 44].map((stop) => pityCap(short, stop)),
+    [1, 1, 1, 1, 0],
+  );
 });

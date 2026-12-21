@@ -153,13 +153,14 @@ export function overtime(route: readonly RealmId[], stop: number) {
   return stop >= circuitLength(route) * OVERTIME_LAPS;
 }
 
-/**
- * Most pity a level has to give: three hits, one for the first lap of
- * overtime, and after that none at all.
- */
+/** Retry help tapers as the tour enters overtime and ends after its first extra lap. */
 export function pityCap(route: readonly RealmId[], stop: number) {
   if (!overtime(route, stop)) return 3;
-  return stop < circuitLength(route) * (OVERTIME_LAPS + 1) ? 1 : 0;
+  const length = circuitLength(route);
+  const extra = stop - length * OVERTIME_LAPS;
+  // Losing healing, defibs and a heart together makes levels 37–39 unusually punishing.
+  if (length === CIRCUIT && extra < 3) return 2;
+  return extra < length ? 1 : 0;
 }
 
 /** Backdrop painting of a world. */

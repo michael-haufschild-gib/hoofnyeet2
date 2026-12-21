@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 101,
+    "rules": 102,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -46,13 +46,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 101,
-      "from": 100,
-      "reason": "Accept the next kick and POWER phrase throughout a POWER move. Keep overlapping moves on their own strike schedules, receipts and recovery times. Preserve the longest earned protection without stacking time or spending the ordinary SPECIAL by mistake.",
+      "rules": 102,
+      "from": 101,
+      "reason": "Give the second step of retry help after four consecutive losses on levels 37–39 of a full circuit. Keep the first four attempts, shorter tours and level 40 onward unchanged.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 100,
+        "baselineRules": 101,
         "rows": 72,
         "outside": []
       }

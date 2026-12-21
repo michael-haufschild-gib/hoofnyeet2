@@ -112,6 +112,9 @@
       "path": "apps/desktop"
     },
     {
+      "path": "apps/mobile"
+    },
+    {
       "path": "apps/roblox"
     },
     {

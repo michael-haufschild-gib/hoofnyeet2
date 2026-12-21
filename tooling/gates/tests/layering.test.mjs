@@ -46,6 +46,28 @@ const PLANTS = {
   'games/a/src/index.ts': "import '../../../apps/web/src/shell.ts';\n",
   'games/fury/src/index.ts': 'export const FuryApp = 1;\n',
   'games/fury/src/ui/hidden.ts': 'export const hidden = 1;\n',
+  'apps/mobile/package.json': JSON.stringify({
+    dependencies: {
+      '@capacitor/core': '9.2.0',
+      '@capacitor/ios': '9.2.0',
+      '@capacitor/tracker': '1.0.0',
+    },
+    devDependencies: { '@capacitor/cli': '9.2.0' },
+  }),
+  'apps/mobile/node_modules/@capacitor/core/index.js': 'export const id = 1;',
+  'apps/mobile/node_modules/@capacitor/cli/index.js': 'export const id = 1;',
+  'apps/mobile/node_modules/@capacitor/ios/index.js': 'export const id = 1;',
+  'apps/mobile/node_modules/@capacitor/tracker/index.js':
+    'export const id = 1;',
+  'apps/mobile/src/bridge.ts': "import '@capacitor/core';",
+  'apps/mobile/src/leaks.ts':
+    "import '@capacitor/ios';import '@capacitor/cli';import '@capacitor/tracker';import 'electron';",
+  'apps/web/node_modules/@capacitor/core/index.js': 'export const id = 1;',
+  'apps/web/src/phone.ts': "import '@capacitor/core';",
+  'apps/desktop/node_modules/@capacitor/core/index.js': 'export const id = 1;',
+  'apps/desktop/src/phone.ts': "import '@capacitor/core';",
+  'games/fury/node_modules/@capacitor/core/index.js': 'export const id = 1;',
+  'games/fury/src/ui/phone.ts': "import '@capacitor/core';",
   'apps/web/package.json': JSON.stringify({
     dependencies: { react: '19.2.6', electron: '1.0.0' },
     devDependencies: { 'fast-check': '4.11.0' },
@@ -289,4 +311,28 @@ void test('the package boundary rules match pnpm install paths, so pixi or react
   const app = 'games/fury/src/ui/fury-app.tsx';
   const react = await ruleNamesFiredBy('react-confined', app);
   assert.deepEqual(react, ['react-confined']);
+});
+
+void test('only the mobile renderer can reach the installed device bridge and it cannot load the CLI, native projects or arbitrary SDKs', () => {
+  assert.deepEqual(
+    found.filter((line) => line.includes(' apps/mobile/src/bridge.ts ')),
+    [],
+  );
+  for (const from of [
+    'apps/web/src/phone.ts',
+    'apps/desktop/src/phone.ts',
+    'games/fury/src/ui/phone.ts',
+  ])
+    assert.equal(fired('platform-sdk-confined', from), true, from);
+  const leaked = found
+    .filter((line) =>
+      line.startsWith('mobile-bridge-only apps/mobile/src/leaks.ts '),
+    )
+    .map((line) => line.split(' ')[2]);
+  assert.deepEqual(leaked.sort(), [
+    '@capacitor/cli/index.js',
+    '@capacitor/ios/index.js',
+    '@capacitor/tracker/index.js',
+    'electron',
+  ]);
 });

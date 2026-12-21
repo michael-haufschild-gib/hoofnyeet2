@@ -99,14 +99,27 @@ function catalogProblems(catalog) {
   return [...missing, ...loose];
 }
 
+function nativeOwner(path, field, name) {
+  if (path !== 'apps/mobile/package.json') return false;
+  if (field === 'devDependencies') return name === '@capacitor/cli';
+  return (
+    field === 'dependencies' &&
+    /^@capacitor\/(android|app|core|haptics|ios)$/.test(name)
+  );
+}
+
 /** Shared packages through `catalog:`; a workspace package's own deps only so. */
 function manifestProblems(root, path, catalog) {
   const manifest = JSON.parse(readFileSync(join(root, path), 'utf8'));
   const managed = /^(packages|apps)\//.test(path);
   return DEPENDENCY_FIELDS.flatMap((field) =>
-    Object.entries(manifest[field] ?? {}),
-  ).flatMap(([name, spec]) => {
-    if (NATIVE.test(name))
+    Object.entries(manifest[field] ?? {}).map(([name, spec]) => ({
+      field,
+      name,
+      spec,
+    })),
+  ).flatMap(({ field, name, spec }) => {
+    if (NATIVE.test(name) && !nativeOwner(path, field, name))
       return [
         `[AGENT FIX]: ${path} declares ${name}. Store SDKs require their own platform workspace and cannot ship in the web player or shared code.`,
       ];
@@ -218,6 +231,8 @@ function appManifestProblems(root, path, spec) {
   const app = JSON.parse(readFileSync(join(root, file), 'utf8'));
   const required = [`@game/${spec.game}`, ...spec.npm];
   const missing = required.filter((dep) => !app.dependencies?.[dep]);
+  if (path === 'apps/mobile' && !app.devDependencies?.['@capacitor/cli'])
+    missing.push('@capacitor/cli in devDependencies');
   const expected = '@app/' + path.slice('apps/'.length);
   if (app.name !== expected) missing.push(expected);
   if (app.private !== true) missing.push('private: true');

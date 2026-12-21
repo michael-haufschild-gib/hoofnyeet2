@@ -126,3 +126,25 @@ void test('case collisions, DOS reserved names and escaping filenames fail befor
   assert.throws(() => readdirSync(base), { code: 'ENOENT' });
   assert.throws(() => readFileSync(join(dir, 'outside')), { code: 'ENOENT' });
 });
+
+void test('a private mobile receipt cannot overwrite the desktop release or authorize a path outside staging', (t) => {
+  const { out, files, stamp, html } = stage(t);
+  deliverPlayer(out, stamp, files);
+  const mobile = { ...stamp, target: 'mobile' };
+  const player = new Map([['app/player/index.html', Buffer.from('phone')]]);
+  deliverPlayer(out, mobile, player);
+  verifyPlayer(out, stamp, files);
+  verifyPlayer(out, mobile, player);
+  assert.equal(readFileSync(html, 'utf8'), 'first');
+  assert.equal(
+    readFileSync(join(out, 'mobile/app/player/index.html'), 'utf8'),
+    'phone',
+  );
+  for (const target of ['../mobile', 'mobile/..', 'web', 'MOBILE']) {
+    assert.throws(
+      () => deliverPlayer(out, { target }, player),
+      /Unknown player/,
+    );
+  }
+  assert.deepEqual(readdirSync(out).sort(), ['desktop', 'mobile']);
+});

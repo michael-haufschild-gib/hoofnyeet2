@@ -1,0 +1,32 @@
+{
+  "appId": "invalid.kiln.fury.offline",
+  "appName": "Hoof & Yeet",
+  "webDir": "../../output/mobile/app/player",
+  "backgroundColor": "#14b6ef",
+  "loggingBehavior": "none",
+  "zoomEnabled": false,
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "errorPath": "unavailable.html"
+  },
+  "android": {
+    "path": "../../output/mobile-native/android",
+    "allowMixedContent": false,
+    "minWebViewVersion": 111,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "path": "../../output/mobile-native/ios",
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

@@ -250,8 +250,17 @@ function appRules({ manifest, shipped }) {
     rule(
       'platform-sdk-confined',
       'Keep native SDKs in their owning platform app. Browser and shared code accept typed services.',
-      { path: shipped },
+      { path: shipped, pathNot: '^apps/mobile/src/' },
       { path: ['^electron$', `(^|/)node_modules/${PLATFORM_SDK}`] },
+    ),
+    rule(
+      'mobile-bridge-only',
+      'Mobile code can import only the Capacitor runtime and the device plugins it uses.',
+      { path: '^apps/mobile/src/' },
+      {
+        path: ['^electron$', `(^|/)node_modules/${PLATFORM_SDK}`],
+        pathNot: '(^|/)node_modules/@capacitor/(app|core|haptics)/',
+      },
     ),
     rule(
       'desktop-runtime-owner',

@@ -11,6 +11,7 @@
     "dev": "portless hoofnyeet2 vite",
     "build": "node tooling/build/player.mjs --target web",
     "build:player": "node tooling/build/player.mjs",
+    "build:mobile": "node tooling/build/mobile-native.mjs",
     "build:portable": "node tooling/portable/cli.mjs build",
     "build:roblox": "node apps/roblox/scripts/build.mjs",
     "preview": "portless preview.hoofnyeet2 vite preview",

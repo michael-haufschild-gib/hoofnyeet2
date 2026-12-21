@@ -197,3 +197,36 @@ void test('web wiring rejects a renamed workspace and undeclared runtime depende
   for (const needle of ['@app/web', '@game/other', 'pixi.js'])
     assert.equal(found.includes(needle), true, found);
 });
+
+void test('mobile admits only its runtime and native packages in production with the CLI isolated in development', () => {
+  const file = 'apps/mobile/package.json';
+  const seed = (dir) => {
+    copy(dir, file, 'apps/mobile/tsconfig.json');
+    put(dir, 'apps/mobile/src/main.tsx', '');
+  };
+  assert.doesNotMatch(workspace(seed), /apps\/mobile\//);
+  const failures = workspace((dir, _read, edit) => {
+    seed(dir);
+    edit(file, (app) => {
+      app.dependencies['@capacitor/cli'] = 'catalog:';
+      app.devDependencies['@capacitor/ios'] = 'catalog:';
+      app.devDependencies['@capacitor/other'] = 'catalog:';
+      app.devDependencies['@capacitor/app'] = 'catalog:';
+      app.devDependencies['electron'] = 'catalog:';
+      delete app.devDependencies['@capacitor/cli'];
+    });
+  });
+  for (const name of [
+    '@capacitor/cli',
+    '@capacitor/ios',
+    '@capacitor/other',
+    '@capacitor/app',
+    'electron',
+  ])
+    assert.equal(
+      failures.includes('apps/mobile/package.json declares ' + name),
+      true,
+      failures,
+    );
+  assert.match(failures, /needs @capacitor\/cli/);
+});

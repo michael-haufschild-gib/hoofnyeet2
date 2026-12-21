@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Hoof &amp; Yeet</string>
+    <string name="title_activity_main">Hoof &amp; Yeet</string>
+    <string name="package_name">invalid.kiln.fury.offline</string>
+    <string name="custom_url_scheme">invalid.kiln.fury.offline</string>
+    <string name="renderer_lost">The game screen stopped. Reopen from the title?</string>
+    <string name="reopen_game">Reopen</string>
+    <string name="close_game">Close</string>
+</resources>

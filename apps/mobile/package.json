@@ -1,0 +1,25 @@
+{
+  "name": "@app/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -w run build:player --target mobile",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@capacitor/android": "catalog:",
+    "@capacitor/app": "catalog:",
+    "@capacitor/core": "catalog:",
+    "@capacitor/haptics": "catalog:",
+    "@capacitor/ios": "catalog:",
+    "@game/fury": "workspace:*",
+    "@kiln/core": "workspace:*",
+    "@kiln/platform": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "catalog:"
+  }
+}

@@ -16,7 +16,10 @@ const receiptName = 'receipt.json';
 const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 
 function location(stamp) {
-  assert.equal(stamp.target, 'desktop', 'Unknown player');
+  assert.ok(
+    stamp.target === 'desktop' || stamp.target === 'mobile',
+    'Unknown player',
+  );
   return stamp.target;
 }
 

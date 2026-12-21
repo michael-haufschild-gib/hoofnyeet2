@@ -35,7 +35,9 @@ void test('a player command with a missing, unknown or duplicate target or an ou
     ['--target', 'desktop', 'other'],
     ['--target=desktop '],
     ['--target=desktop', '--target=desktop'],
-    ['--target=mobile'],
+    ['--target=mobile', '--outDir', 'dist'],
+    ['--target=mobile', '--target', 'desktop'],
+    ['--target', 'mobile', '--mode', 'e2e'],
     ['--target', 'web', '--target', 'web'],
     ['--target=web', '--outDir', 'dist-e2e'],
     ['--target', 'web', '--mode', 'e2e'],
@@ -104,4 +106,25 @@ void test('the public listing gives the current SPECIAL range and first POWER le
   )?.[1];
   assert.match(description, /SPECIAL takes 5–50 kicks\./);
   assert.match(description, /Unlock POWER at level 20\./);
+});
+
+void test('a mobile build uses a single packaged entry without browser promotion, debug modes or writes through Vite', () => {
+  for (const args of [['--target', 'mobile'], ['--target=mobile']]) {
+    const config = playerBuild(args);
+    assert.equal(config.root, root);
+    assert.equal(config.publicDir, join(root, 'public'));
+    assert.equal(config.envFile, false);
+    assert.deepEqual(config.build, {
+      outDir: join(root, 'output/mobile/app/player'),
+      write: false,
+      copyPublicDir: false,
+    });
+    const { order, handler } = config.plugins[0].transformIndexHtml;
+    assert.equal(order, 'pre');
+    const html = read('index.html');
+    const installed = handler(html);
+    assert.match(installed, /src="\/apps\/mobile\/src\/main\.tsx"/);
+    assert.doesNotMatch(installed, /Play free|apps\/(web|desktop)|furyProfile/);
+    assert.throws(() => handler(html + html), /entry/);
+  }
 });

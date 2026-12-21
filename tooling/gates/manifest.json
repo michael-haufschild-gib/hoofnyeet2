@@ -166,6 +166,19 @@
       "game": "fury",
       "npm": ["pixi.js", "react", "react-dom"]
     },
+    "mobile": {
+      "entry": "src/main.tsx",
+      "game": "fury",
+      "npm": [
+        "@capacitor/android",
+        "@capacitor/app",
+        "@capacitor/core",
+        "@capacitor/haptics",
+        "@capacitor/ios",
+        "react",
+        "react-dom"
+      ]
+    },
     "roblox": {
       "entry": "scripts/project.ts",
       "game": "fury",
@@ -179,7 +192,7 @@
   },
   "tagged": {
     "view": ["games/fury/src/session.ts", "apps/desktop/src/view/**"],
-    "ui": ["apps/desktop/src/**", "apps/web/src/**"]
+    "ui": ["apps/desktop/src/**", "apps/mobile/src/**", "apps/web/src/**"]
   },
   "caps": {
     "fileCodeLines": 350,

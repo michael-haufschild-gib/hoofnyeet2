@@ -44,7 +44,7 @@ function publicPaths(root) {
 }
 
 /** Materialize Vite's one in-memory output with the same public media URLs as web. */
-export function rendererFiles(root, output) {
+export function rendererFiles(root, output, target) {
   const files = new Map();
   const records = [];
   const paths = publicPaths(root);
@@ -77,6 +77,13 @@ export function rendererFiles(root, output) {
     );
     add(file.fileName, file.type === 'chunk' ? file.code : file.source);
   }
+  if (target === 'mobile')
+    add(
+      'unavailable.html',
+      readFileSync(
+        join(import.meta.dirname, '../../apps/mobile/unavailable.html'),
+      ),
+    );
   for (const path of paths) add(path, readFileSync(join(root, path)));
   records.sort((a, b) => compareText(a.path, b.path));
   return { files, records };

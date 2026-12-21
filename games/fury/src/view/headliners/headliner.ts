@@ -19,8 +19,8 @@ import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
 import { Wardrobe } from './wardrobe';
 import { Grinder } from '../openers/grinder';
-import { openingAct } from '../openers/playbill';
-import { matineeJoint, matineeProp } from '../openers/second/victim';
+import { openingAct, openingAlarm } from '../openers/playbill';
+import { reserveEgg } from '../openers/second/victim';
 import { SunDisc } from '../fx/sun';
 import { seatRound, type HatSpot } from '../gear/tinhats';
 import { TINNED } from '../players/motion';
@@ -138,13 +138,6 @@ export function armouredRound(s: FuryState, e: Enemy) {
   );
 }
 
-function reserveEgg(actor: BossActor, rig: Container, shot: Container) {
-  if (actor !== 'blueSun' || !(shot instanceof Sprite)) return;
-  const egg = matineeProp(matineeJoint(rig, 'coffin'), shot.texture, 'brother');
-  egg.visible = false;
-  return egg;
-}
-
 /**
  * One boss. Place view at (sample.x, -sample.y). All its pins and loose
  * pieces are relative to that point. A wound never delays a live lunge.
@@ -168,6 +161,7 @@ export class Headliner {
   private readonly child: SunDisc | null;
   private readonly gullet: Gullet | null;
   private readonly opening;
+  private readonly alarm;
   private readonly scale: number;
   private cold = 0;
   private barrier?: Cowcatcher;
@@ -195,6 +189,7 @@ export class Headliner {
     // Take the painted children now. Captives and flying bits ride the same joints.
     this.costume = new Wardrobe(actor, view, role === 'guest', this.climate);
     this.opening = openingAct(actor, view, art, !!this.climate);
+    this.alarm = openingAlarm(actor, view, art);
     if (role === 'principal')
       this.mounted = mountedClaim(art, view, actor, stop);
     this.grinder?.engage(art, role === 'principal');
@@ -352,6 +347,7 @@ export class Headliner {
     this.mounted?.pose(time, demonstration);
     this.fuse.update(s, e, this.performance, time);
     const { loaded, coffin } = this.performance;
+    this.alarm?.play(e, time, loaded, this.costume.impact);
     const egg = this.brother;
     if (egg && coffin) {
       const { rise, shove } = coffin;

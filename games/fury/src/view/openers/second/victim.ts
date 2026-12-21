@@ -1,5 +1,6 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
+import type { BossActor } from '../../../sim/content/bosses';
 import type { FuryArt } from '../../art';
 import { Player } from '../../players/player';
 import { Debris } from '../debris';
@@ -36,6 +37,14 @@ export function matineeProp(layer: Container, texture: Texture, label: string) {
   sprite.anchor.set(0.5);
   layer.addChild(sprite);
   return sprite;
+}
+
+/** The Blue Sun keeps a spare brother in the coffin until it fires. */
+export function reserveEgg(actor: BossActor, rig: Container, shot: Container) {
+  if (actor !== 'blueSun' || !(shot instanceof Sprite)) return;
+  const egg = matineeProp(matineeJoint(rig, 'coffin'), shot.texture, 'brother');
+  egg.visible = false;
+  return egg;
 }
 
 /** The regular fighter's bones, mounted on a weapon instead of on the lane. */

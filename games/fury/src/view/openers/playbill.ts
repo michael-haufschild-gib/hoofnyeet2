@@ -16,3 +16,10 @@ export function openingAct(
     ? new Grinder(rig, art)
     : bookedBosses().entrances[actor](rig, art);
 }
+
+/** Keep the clock's face on duty after the opening victim has left. */
+export function openingAlarm(actor: BossActor, rig: Container, art: FuryArt) {
+  if (actor !== 'cuckoo') return;
+  const Bird = bookedBosses().AlarmFace;
+  return new Bird(rig, art);
+}

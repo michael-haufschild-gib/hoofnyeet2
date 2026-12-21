@@ -20,6 +20,7 @@ import { MIDNIGHT } from '../../rigs/midnight/index';
 import { chopShop, rabbitSolo, smallClaims } from './first/recital';
 import { wholeMilk, tillDeath, royalFlush } from './first/honeymoon';
 import { longLunch, fossilFuel, highNote } from './first/banquet';
+import { AlarmFace } from './first/alarm';
 import { lastRites, snooze, shortOrder } from './first/morning';
 import {
   intestinalBlockage,
@@ -109,4 +110,5 @@ export const ROAD_CAST = {
   plans: PLANS,
   entrances: OPENINGS,
   climate: candyFloss,
+  AlarmFace,
 };

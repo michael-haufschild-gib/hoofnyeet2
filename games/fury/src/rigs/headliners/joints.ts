@@ -34,6 +34,8 @@ export interface HeadlinerPlan {
   /** The opening three beats, before the first release. */
   readonly entrance?: readonly Timeline[];
   readonly idle: readonly Timeline[];
+  /** A free prop between cues. It yields to the real handoff, lunge and recoil. */
+  readonly perch?: readonly Timeline[];
   readonly pitch: readonly Timeline[];
   readonly charge: readonly Timeline[];
   readonly struck: readonly Timeline[];
@@ -46,6 +48,7 @@ export function headlinerRig(plan: HeadlinerPlan): RigDef {
     plan.joints,
     {
       idle: strokeClip(plan.idle),
+      ...(plan.perch ? { perch: strokeClip(plan.perch) } : {}),
       wear: strokeClip(plan.wear),
       ...(plan.entrance ? { entrance: strokeClip(plan.entrance) } : {}),
       pitch: strokeClip(plan.pitch),

@@ -62,6 +62,7 @@ export class HeadlinerPerformance {
   private readonly rush = playClip(this.tracks, 3, 'charge');
   private readonly recoil = playClip(this.tracks, 4, 'struck');
   private readonly debut: Track | null;
+  private readonly perch?: Track;
   private readonly guest: boolean;
   private readonly placement: EnemyPlacement = { side: 1, x: 0, y: 0, d: 0 };
   private readonly matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
@@ -108,6 +109,10 @@ export class HeadlinerPerformance {
       ? playClip(this.tracks, 5, 'entrance')
       : null;
     if (this.debut) this.debut.additive = true;
+    if (rig.clips.has('perch')) {
+      this.perch = playClip(this.tracks, 6, 'perch', { loop: true });
+      this.perch.additive = true;
+    }
     this.recoil.alpha = 0;
   }
 
@@ -252,6 +257,14 @@ export class HeadlinerPerformance {
   private solve(time: number) {
     this.recoil.time = unit((time - this.struck) / 0.39);
     if (this.recoil.time >= 1) this.recoil.alpha = 0;
+    if (this.perch) {
+      this.perch.time = this.idle.time;
+      this.perch.alpha =
+        slide((this.entrance - 0.86) / 0.14) *
+        (1 - this.pitch.alpha) *
+        (1 - this.rush.alpha * slide(this.rush.time / DASH)) *
+        (1 - this.recoil.alpha * (1 - slide(this.recoil.time)));
+    }
     sample(this.rig, this.tracks, 0, this.pose);
     this.claim?.tuck(this.pose, this.entrance, time);
     solveWorld(this.rig, this.pose, this.matrix);

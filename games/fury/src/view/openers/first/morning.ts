@@ -102,6 +102,17 @@ export function lastRites(rig: Container, art: FuryArt) {
   );
 }
 
+function windKey(p: number, seconds: number, toss: number, seat: number) {
+  const wound = gesture(p, 0.83, 1);
+  // Wind inwards. A swing beyond the outside of the key clips the aerial on phones.
+  const crank = (Math.sin(seconds * 7.57) - 1) * 0.78;
+  return (
+    0.085 +
+    4.32 * toss +
+    seat * ((1 - wound) * 0.18 * Math.sin(seconds * 15) + wound * crank)
+  );
+}
+
 /** One whack knocks the remote loose. The second gets him stuck in an alarm bell. */
 export function snooze(rig: Container, art: FuryArt) {
   const inventor = new Cameo(stagePin(rig, 'bells'), art, 'guinea');
@@ -184,8 +195,9 @@ export function snooze(rig: Container, art: FuryArt) {
         side * pixel * (95 - 11 * spring - 20 * seat),
         pixel * (66 + 18 * spring - 20 * seat),
       );
-      const turn = 0.085 + 4.32 * toss + seat * 0.18 * Math.sin(seconds * 15);
-      winder.rotation = side * turn + (toss === 1 ? clock.rotation : 0);
+      winder.rotation =
+        side * windKey(p, seconds, toss, seat) +
+        (toss === 1 ? clock.rotation : 0);
     },
   );
 }

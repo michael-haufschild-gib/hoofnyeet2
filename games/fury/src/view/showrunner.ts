@@ -218,7 +218,7 @@ function verdict(show: Show, s: FuryState) {
   if (billedLead(s) === CLIMATE) return 'EMISSIONS CUT IN HALF';
   return epitaph(
     show.hud.purse.last ?? bossAt(s.route, s.stop).actor,
-    !!plusOneAt(s.route, s.stop),
+    plusOneAt(s.route, s.stop)?.actor,
   );
 }
 

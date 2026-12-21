@@ -48,11 +48,26 @@ const CAUSE_OF_DEATH: Readonly<Record<BossActor, string>> = {
   brenda: 'MOTHER AND SON. SAME BUCKET.',
 };
 
+// The double stamp eats a third of the line. A returning guest gets the last laugh.
+const DOUBLE_BILL: Partial<
+  Record<BossActor, readonly [lead: string, guest: string]>
+> = {
+  organCart: ['FREE GUTS! BYO BAG', 'BAG’S GOT A PULSE'],
+  floss: ['9/10 DENTISTS FLED', '#10’S IN THE CORN'],
+  popcorn: ['MANDATORY REFILLS', 'HE POPPED BACK'],
+  shitbeard: ['ALL HANDS. NO CREW', 'STILL SHORT-HANDED'],
+  rent: ['STAINS COST EXTRA', 'WHAT DEPOSIT?'],
+  postmaster: ['SENT IN 12 PIECES', 'HEAD SHIPS FREE'],
+  chef: ['KISS THE LEFTOVERS', 'CHEF’S ON THE MENU'],
+  forceps: ['BOUNCING BABY HEAD', 'STILL BOUNCING!'],
+};
+
 /** Reserve one line for the bill, even on a phone with both corpses still flying. */
-export function epitaph(actor: ActorId, duet: boolean) {
+export function epitaph(actor: ActorId, guest: ActorId | undefined) {
   if (!hasAct(actor)) return 'BRING A MOP';
-  const line = CAUSE_OF_DEATH[actor];
-  if (!duet) return line;
+  const solo = CAUSE_OF_DEATH[actor];
+  if (!guest) return solo;
+  const line = DOUBLE_BILL[actor]?.[actor === guest ? 1 : 0] ?? solo;
   return line.length < 24 ? 'DOUBLE! • ' + line : 'TWO STIFFS. ONE FUNERAL.';
 }
 

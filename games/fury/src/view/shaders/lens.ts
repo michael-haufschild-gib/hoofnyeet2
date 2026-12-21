@@ -8,6 +8,11 @@ const SLOTS = 4;
 /** Seconds a splat stays before it has run off. */
 const LIFE = 2.2;
 
+// The shader rejects everything beyond the farthest fleck and drip tip.
+const FLECK = 1.9;
+const DRIP = 2.6;
+const PAD = 0.01;
+
 const FRAGMENT = `#version 300 es
   in vec2 vUV;
   out vec4 finalColor;
@@ -31,9 +36,9 @@ const FRAGMENT = `#version 300 es
     vec2 d = p - s.xy;
     // Flecks reach 1.7 + 0.15 radii. Drip tips reach 2.4 + 1.3 * 0.12 below.
     // Leave room for mediump rounding when adding offsets to the centre.
-    float pad = 0.01 * max(1.0, max(abs(s.x), abs(s.y)));
-    float edge = 1.9 * s.z + pad;
-    if (abs(d.x) > edge || d.y < -edge || d.y > 2.6 * s.z + pad) return 0.0;
+    float pad = ${PAD} * max(1.0, max(abs(s.x), abs(s.y)));
+    float edge = ${FLECK} * s.z + pad;
+    if (abs(d.x) > edge || d.y < -edge || d.y > ${DRIP} * s.z + pad) return 0.0;
     float angle = atan(d.y, d.x);
     float lumps = 0.8 + 0.13 * sin(angle * 3.0 + seed)
       + 0.09 * sin(angle * 7.0 + seed * 2.3)
@@ -170,6 +175,55 @@ export class Lens extends ArenaQuad {
       else slot[2] = 0;
     }
     this.view.visible = live;
+    if (live) this.fitGlass(this.frame[0] ?? 1);
+  }
+
+  // Keep one blend for overlapping colours. Use the original screen UVs even
+  // after rotation, when a wet patch may lie entirely outside the glass.
+  private fitGlass(aspect: number) {
+    if (!(aspect > 0)) return;
+    let left = aspect,
+      right = 0,
+      top = 1,
+      bottom = 0;
+    for (const slot of this.splats) {
+      const size = slot[2] ?? 0;
+      if (size <= 0) continue;
+      const x = slot[0] ?? 0,
+        y = slot[1] ?? 0;
+      // Leave headroom for rounding the fragment's mediump coordinates.
+      const pad = (PAD + 0.005) * Math.max(1, Math.abs(x), Math.abs(y));
+      const edge = FLECK * size + pad;
+      left = Math.min(left, x - edge);
+      right = Math.max(right, x + edge);
+      top = Math.min(top, y - edge);
+      bottom = Math.max(bottom, y + DRIP * size + pad);
+    }
+    this.crop(
+      Math.fround(Math.max(0, left / aspect)),
+      Math.fround(Math.max(0, top)),
+      Math.fround(Math.min(1, right / aspect)),
+      Math.fround(Math.min(1, bottom)),
+    );
+  }
+
+  private crop(left: number, top: number, right: number, bottom: number) {
+    const geometry = this.view.geometry;
+    const { uvs, positions } = geometry;
+    if (
+      uvs[0] === left &&
+      uvs[1] === top &&
+      uvs[2] === right &&
+      uvs[5] === bottom
+    )
+      return;
+    uvs[0] = uvs[6] = left;
+    uvs[1] = uvs[3] = top;
+    uvs[2] = uvs[4] = right;
+    uvs[5] = uvs[7] = bottom;
+    for (let i = 0; i < 8; i++) positions[i] = (uvs[i] ?? 0) - 0.5;
+    geometry.getBuffer('aPosition').update();
+    geometry.getBuffer('aUV').update();
   }
 
   /** Cleans the glass at once. */

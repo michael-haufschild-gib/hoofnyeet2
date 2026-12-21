@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { bossBout } from '../combat/late-cast';
 import { Banner } from '../../src/view/banner';
 import { Wiper } from '../../src/view/gear/wiper';
@@ -160,6 +160,86 @@ void test('the glass retains all four tints in the first visible frame and wipes
     buffers.map((buffer) => buffer.destroyed),
     [true, true, true],
   );
+});
+
+function glassRig(t: TestContext) {
+  shaderCanvas(t);
+  const lens = new Lens();
+  t.after(() => {
+    lens.dispose();
+    lens.wiper.view.destroy({ children: true });
+  });
+  return lens;
+}
+
+function glassWindow(lens: Lens) {
+  const { uvs, positions } = lens.view.geometry;
+  const [left = 0, top = 0, right = 0, , , bottom = 0] = uvs;
+  assert.deepEqual(
+    [...uvs],
+    [left, top, right, top, right, bottom, left, bottom],
+  );
+  assert.deepEqual(
+    [...positions],
+    [...uvs].map((p) => Math.fround(p - 0.5)),
+  );
+  return { left, top, right, bottom, area: (right - left) * (bottom - top) };
+}
+
+void test('one spray shades under a tenth of portrait glass, keeps its longest drip and uploads no new vertices while falling', (t) => {
+  const lens = glassRig(t);
+  const tall = fitLayout({ width: 390, height: 844, dpr: 3, safe });
+  const screen = { width: 390, height: 1435 / 1.7 };
+  let writes = 0;
+  for (const id of ['aPosition', 'aUV'])
+    lens.view.geometry.getBuffer(id).on('update', () => {
+      writes++;
+    });
+  lens.update(0, tall, false, screen);
+  lens.splat(0.5, 0.25, 0.04, 0xdd2233);
+  lens.update(0, tall, false, screen);
+  const box = glassWindow(lens);
+  assert.ok(box.area < 0.1);
+  assert.ok(box.left <= 0.5 - (0.086 * 844) / 390);
+  assert.ok(box.right >= 0.5 + (0.086 * 844) / 390);
+  assert.ok(box.top <= 0.164);
+  assert.ok(box.bottom >= 0.364);
+  for (let i = 0; i < 120; i++) lens.update(1 / 60, tall, false, screen);
+  assert.deepEqual(glassWindow(lens), box);
+  assert.equal(writes, 2);
+  lens.update(0.21, tall, false, screen);
+  assert.equal(lens.view.visible, false);
+});
+
+void test('opposite splashes share one lens draw and an offscreen fleck survives rotating back before it expires', (t) => {
+  const lens = glassRig(t);
+  const wide = fitLayout({ width: 844, height: 390, dpr: 3, safe });
+  const tall = fitLayout({ width: 390, height: 844, dpr: 3, safe });
+  lens.update(0, wide, false, wide);
+  lens.splat(0.03, 0.04, 0.1, 0xcc3300);
+  lens.update(1, wide, false, wide);
+  lens.splat(0.95, 0.81, 0.09, 0x00ff00);
+  lens.update(0, wide, false, wide);
+  assert.deepEqual(glassWindow(lens), {
+    left: 0,
+    top: 0,
+    right: 1,
+    bottom: 1,
+    area: 1,
+  });
+  lens.update(1.3, wide, false, wide);
+  const one = glassWindow(lens);
+  assert.equal(one.right, 1);
+  assert.equal(one.bottom, 1);
+  assert.ok(one.left > 0.8 && one.top > 0.58);
+  lens.update(0.1, tall, false, tall);
+  assert.equal(glassWindow(lens).area, 0);
+  lens.update(0.1, wide, false, wide);
+  assert.deepEqual(glassWindow(lens), one);
+  lens.clear();
+  lens.splat(0.25, 0.25, 0.04, 0x112233);
+  lens.update(0, wide, false, wide);
+  assert.ok(glassWindow(lens).right < 0.31);
 });
 
 void test('the Boot keeps its title and its landing clear of combo calls until the pony is back on its feet', (t) => {

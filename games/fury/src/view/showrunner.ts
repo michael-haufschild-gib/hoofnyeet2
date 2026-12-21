@@ -5,7 +5,7 @@ import { billedLead, billRampart, billWave } from './controls/billing';
 import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
 import { bossAt, overtime, pityCap, plusOneAt } from '../sim/content/realms';
-import { KNOCKOUT_TIME, STEP } from '../sim/tuning';
+import { KNOCKOUT_TIME } from '../sim/tuning';
 import { deedNight } from './headliners/deed';
 import { epitaph, pressTicket } from './headliners/epitaph';
 import { pityFor } from '../sim/fresh';
@@ -236,6 +236,8 @@ function onPhase(show: Show, s: FuryState, ev: Of<'phase'>) {
 }
 
 function onArmed(show: Show, s: FuryState, ev: Of<'armed'>) {
+  show.ink.flash(0.3);
+  if (s.meter.special) return;
   const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
   show.banner.show({
     title: (weapon?.name ?? 'AUTO') + ' READY',
@@ -246,7 +248,6 @@ function onArmed(show: Show, s: FuryState, ev: Of<'armed'>) {
     span: 1.6,
     minor: 'armed',
   });
-  show.ink.flash(0.3);
 }
 
 function nuclearVerdict(s: FuryState, ev: Of<'super'>) {
@@ -265,9 +266,8 @@ function nuclearVerdict(s: FuryState, ev: Of<'super'>) {
 }
 
 function onSuper(show: Show, s: FuryState, ev: Of<'super'>) {
-  // The player's move gets the first word. The weapon and its sound still land on this tick.
-  const move = s.meter.special;
-  if (!move || (!move.footwork && (s.step - move.startTick) * STEP >= 0.4)) {
+  // AUTO has its own gauge. Leave the move's last strike clear even after its title fades.
+  if (!s.meter.special) {
     const weapon = SUPERS.find((entry) => entry.id === ev.weapon);
     show.banner.show({
       move: 'auto',

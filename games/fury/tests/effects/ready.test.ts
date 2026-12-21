@@ -117,9 +117,9 @@ void test('an early nuke calls out the surviving boss and reserves the fried ver
   }
 });
 
-void test('the woodchipper kills immediately during Assquake and takes the headline only from tick 48', async (t) => {
+void test('the woodchipper kills immediately during Assquake and takes the headline from the first guard tick', async (t) => {
   const { show: supers, actors, layout, cues } = await weaponStage(t, 320, 568);
-  for (const delay of [0, 1, 47, 48]) {
+  for (const delay of [0, 1, 47, 48, 83, 84]) {
     const { banner, show } = firingStage(t, supers, cues);
     const s = chargedWave();
     const target = marchingSheep(s, 1.7, 1);
@@ -143,11 +143,11 @@ void test('the woodchipper kills immediately during Assquake and takes the headl
     }
     // Both cues can arrive between paints. Priority belongs to the input ticks.
     banner.update(s, layout, STEP);
-    assert.equal(s.meter.special?.startTick, 1);
+    assert.equal(s.meter.special?.startTick, delay < 84 ? 1 : undefined);
     assert.equal(s.enemies.includes(target), false);
     assert.deepEqual(cues.slice(voices), ['chipper', 'super-wood']);
     assert.equal(actors.children.at(-1)?.zIndex, 4);
-    assert.equal(title(), delay < 48 ? 'ASSQUAKE' : 'WOODCHIPPER');
+    assert.equal(title(), delay < 84 ? 'ASSQUAKE' : 'WOODCHIPPER');
     banner.update(s, layout, 1.6);
     assert.equal(banner.speaking, false);
   }
@@ -268,8 +268,8 @@ void test('an automatic weapon after a special keeps the opening instruction onc
   for (const delay of [55, 160]) {
     const { show, banner } = firingStage(t, supers, cues);
     const s = lesson(show, 7, delay);
-    banner.update(s, layout, 48 * STEP);
-    while (s.step < 67 + delay + 47) playButtons(s);
+    banner.update(s, layout, 84 * STEP);
+    while (s.step < 67 + delay + 83) playButtons(s);
     marchingSheep(s, s.time + 1, 1);
     s.meter.armed = true;
     s.meter.meter = 1;

@@ -6,7 +6,11 @@ import { stream } from '../../../../packages/core/src/index';
 import { FakeGainNode } from '../../../../packages/testkit/src/index';
 import { soundHall } from '../opening/sound-room';
 import { FURY_CUES } from '../../src/audio/cues';
-import { FOOTWORK_SOUNDS, startFootworkSound } from '../../src/audio/footwork';
+import {
+  billSounds,
+  FOOTWORK_SOUNDS,
+  startFootworkSound,
+} from '../../src/audio/footwork';
 import { FURY_SOUNDS } from '../../src/audio/ids';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
@@ -14,6 +18,7 @@ import { STEP } from '../../src/sim/tuning';
 import {
   FOOT_STARTS,
   FOOT_ENDS,
+  powerCount,
   type FootCode,
 } from '../../src/sim/types/footwork';
 import { commandShow } from '../../src/sim/types/command';
@@ -285,7 +290,7 @@ void test('a muted award or missing recording leaves no delayed replay when effe
   fresh();
 });
 
-void test('every practice recording already belongs to the ordinary fight at each of 120 stops', () => {
+void test('each of 120 stops has every earned and upcoming medal recording before control', () => {
   const s = createFury({ seed: 11, tutorial: true });
   const effects = new Set<string>(FURY_SOUNDS);
   assert.deepEqual(
@@ -295,9 +300,15 @@ void test('every practice recording already belongs to the ordinary fight at eac
   for (let stop = 0; stop < 120; stop++) {
     s.stop = stop;
     const loaded = new Set(levelSounds(s));
+    const pages = powerCount(s.seed, stop + 1);
     assert.deepEqual(
-      FOOTWORK_SOUNDS.filter((id) => !loaded.has(id)),
+      billSounds(pages).filter((id) => !loaded.has(id)),
       [],
+      String(stop),
+    );
+    assert.deepEqual(
+      FOOTWORK_SOUNDS.filter((id) => !loaded.has(id)).sort(),
+      stop === 0 ? ['boing', 'laugh', 'tooth-plink'] : [],
       String(stop),
     );
   }

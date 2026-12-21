@@ -5,7 +5,13 @@ import { pickSuper, SUPERS } from '../sim/combat/supers';
 import { bossTrack } from '../sim/chart/music';
 import { sideshowTicket } from '../sim/chart/sideshows';
 import { bossAct, isSolarBoss, type BossActor } from '../sim/content/bosses';
-import { bossAmmo, bossAt, plusOneAt, realmAt } from '../sim/content/realms';
+import {
+  bossAmmo,
+  bossAt,
+  plusOneAt,
+  REALMS,
+  realmAt,
+} from '../sim/content/realms';
 import type { ActorId } from '../sim/content/roster';
 import { venueAt } from '../sim/content/venues';
 import { withCrew } from '../sim/gear/crew';
@@ -23,6 +29,19 @@ type Clips = readonly FurySfx[];
 const CONTACT = catalog.groups.contact.filter(
   (id): id is SoundId => catalog.entries[id].kind === 'audio',
 ) satisfies readonly AudioId[];
+
+// Neither Farm chart has dodgers. Cod, Fridge and a custom boss can still bounce.
+const FARM_CONTACT = CONTACT.filter((id) => id !== 'boing');
+
+function openingFarm(s: FuryState, stop: number) {
+  return (
+    stop === 0 &&
+    s.stop === 0 &&
+    !s.perks.length &&
+    s.route.length === REALMS.length &&
+    REALMS.every((realm, i) => realm.id === s.route[i])
+  );
+}
 
 const RAMPAGE: Clips = ['gore-ignite', 'fanfare', 'ribs-rise', 'crack-apart'];
 
@@ -88,7 +107,7 @@ export function openingSounds(s: FuryState, stop = s.stop): AudioId[] {
   return [
     ...new Set<AudioId>([
       music,
-      ...CONTACT,
+      ...(openingFarm(s, stop) ? FARM_CONTACT : CONTACT),
       ...actors.flatMap((id) => CAST[id] ?? []),
       ...venueSounds(s, stop),
       SPECIAL_RECORDING[move],
@@ -123,6 +142,9 @@ const FIGHT: Clips = [
   'rib-xylophone',
   'soul-reject',
 ];
+
+// Farm has no VIP, Buck or tin guard. A carried weapon still adds its own cues.
+const FARM_FIGHT = FIGHT.filter((id) => id !== 'laugh' && id !== 'tooth-plink');
 
 const REWARD: Clips = [
   'fury-rush',
@@ -211,7 +233,7 @@ export function levelSounds(s: FuryState): AudioId[] {
       realmAt(route, stop).music,
       bossTrack(stop),
       ...openingSounds(s),
-      ...FIGHT,
+      ...(openingFarm(s, stop) ? FARM_FIGHT : FIGHT),
       ...farm,
       ...moves.map((id) => SPECIAL_RECORDING[id]),
       ...moves.flatMap((id) => SPECIAL[id]),

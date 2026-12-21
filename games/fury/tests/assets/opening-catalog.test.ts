@@ -34,7 +34,9 @@ void test('the measured opening follows the body and impact files that Farm and 
     const images = commonPictures(state);
     assert.deepEqual(
       clips.filter((url) => groups.contact.includes(url)),
-      groups.contact,
+      stop === 0
+        ? groups.contact.filter((url) => url !== '/audio/boing.mp3')
+        : groups.contact,
     );
     assert.deepEqual(images.slice(0, groups.pony.length), groups.pony);
   }

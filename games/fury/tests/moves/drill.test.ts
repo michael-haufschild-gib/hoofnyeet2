@@ -11,7 +11,7 @@ import { stopArt } from '../../src/view/players/program';
 import { PracticeRig, PRACTICE_PICTURES } from '../../src/view/footwork/drill';
 import { shaderCanvas } from '../support/shader-canvas';
 
-void test('the title rig requires only pictures and sounds already cached in tutorial, regular levels and late tours', () => {
+void test('the title drill shares every recording after Farm and both taps from the tutorial', () => {
   const { route } = createFury({ seed: 11 });
   for (let stop = 0; stop <= 75; stop++) {
     const s = blankFury({ seed: 11, tutorial: stop === 0 });
@@ -28,8 +28,8 @@ void test('the title rig requires only pictures and sounds already cached in tut
       'stop ' + stop,
     );
     assert.deepEqual(
-      PRACTICE_SOUNDS.filter((sound) => !sounds.has(sound)),
-      [],
+      PRACTICE_SOUNDS.filter((sound) => !sounds.has(sound)).sort(),
+      stop === 0 ? ['boing', 'laugh', 'tooth-plink'] : [],
       'stop ' + stop,
     );
   }

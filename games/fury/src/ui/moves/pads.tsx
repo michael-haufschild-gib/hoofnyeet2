@@ -30,7 +30,7 @@ function pointer(
   if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
   if (event.pointerType === 'mouse' || event.button !== 0) return;
   event.preventDefault();
-  trial.down(event.pointerId, button, event.timeStamp);
+  trial.down(event.pointerId, button, event.nativeEvent.timeStamp);
 }
 
 function PracticePad({
@@ -62,7 +62,7 @@ function PracticePad({
       }}
       onClick={(event) => {
         if (event.detail !== 0) return;
-        trial.down('activate', button, event.timeStamp);
+        trial.down('activate', button, event.nativeEvent.timeStamp);
         trial.up('activate');
       }}
     >

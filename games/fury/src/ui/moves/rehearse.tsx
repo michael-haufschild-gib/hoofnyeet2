@@ -47,7 +47,8 @@ function keyboard(
   const key = practiceKey(event.code, keys);
   if (!key) return;
   event.preventDefault();
-  if (!event.repeat) down(event.code, key, event.timeStamp, 'key');
+  // React substitutes wall time for a zero stamp, breaking the next interval.
+  if (!event.repeat) down(event.code, key, event.nativeEvent.timeStamp, 'key');
 }
 
 type Change = (next: PracticeTurn) => void;

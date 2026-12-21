@@ -86,7 +86,8 @@ export function usePracticeMouse(
       cancelMouse(trial, event),
     onMouseDown: (event: MouseEvent) => {
       const pad = mapped(event);
-      if (pad) trial.down('mouse' + event.button, pad, event.timeStamp);
+      if (pad)
+        trial.down('mouse' + event.button, pad, event.nativeEvent.timeStamp);
     },
     onMouseUp: (event: MouseEvent) => {
       mapped(event);

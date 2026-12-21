@@ -184,7 +184,7 @@ async function playTake(floor: Locator, at = 2) {
   // last solo without doubling as the first button of the next attempt.
   stamps.push({ at: (stamps.at(-1)?.at ?? 0) + 65, codes: ['KeyW'] });
   await floor.evaluate((dialog, notes) => {
-    const start = performance.now() - 2000;
+    // Zero is a valid first event stamp. Keep each drill independent of page startup.
     for (const note of notes) {
       for (const type of ['keydown', 'keyup']) {
         for (const code of note.codes) {
@@ -193,7 +193,7 @@ async function playTake(floor: Locator, at = 2) {
             bubbles: true,
             cancelable: true,
           });
-          Object.defineProperty(event, 'timeStamp', { value: start + note.at });
+          Object.defineProperty(event, 'timeStamp', { value: note.at });
           dialog.dispatchEvent(event);
         }
       }

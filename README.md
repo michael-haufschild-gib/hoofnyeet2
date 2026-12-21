@@ -15,18 +15,21 @@ pnpm dev
 
 `pnpm dev` serves through [Portless](https://github.com/vercel-labs/portless). Run `pnpm exec portless get hoofnyeet2` to see the URL again. Progress stays in this browser on this origin.
 
-| Action  | Keyboard     | Mouse           | Controller     | Touch      |
-| ------- | ------------ | --------------- | -------------- | ---------- |
-| HOOF    | ←, A or F    | Left button     | Left shoulder  | Left half  |
-| POWER   | ↓ or E       | Click POWER     | Left trigger   | Blue key   |
-| SPECIAL | ↑ or W       | Press the wheel | Bottom face    | Gold key   |
-| YEET    | →, S, D or J | Right button    | Right shoulder | Right half |
+| Action  | Keyboard | Mouse             | Controller     | Touch      |
+| ------- | -------- | ----------------- | -------------- | ---------- |
+| HOOF    | A or ←   | Left click        | Left shoulder  | Left half  |
+| POWER   | S or ↓   | Scroll either way | Left trigger   | Blue pad   |
+| SPECIAL | W or ↑   | Middle click      | Bottom face    | Gold pad   |
+| YEET    | D or →   | Right click       | Right shoulder | Right half |
 
-**Start kicking** and **New run** offer three starting points. **From start** opens level 1. **Give me a challenge** enters level 16 with random perks. **Give me a stroke** enters level 25 with perks and the POWER moves your run would have earned. Both shortcuts start at zero points and mark the clock as a partial run. **Keep kicking** and **Daily massacre** still take their usual routes.
+**Start kicking** and **New run** offer three starting points. **From start** opens level 1. **Give me a challenge** starts at level 16 with random perks. **Give me a stroke** starts at level 25 with perks and the POWER moves you would have earned. Both shortcuts start at zero points and mark the clock as a partial run. **Keep kicking** resumes your saved run.
 
-On a portrait phone, SPECIAL spans the row below both kicks. Turn sideways or play on desktop and it sits between HOOF and YEET. From level 20, POWER takes the left half of that centre space. Click any pad to press it. To change keyboard bindings, press Escape and open **Controls**.
+**Free Play** lets you jump to any level from 1 to 200 with that level’s perks and moves. Your level and run clocks start at zero. Free Play leaves your campaign save alone and ends when you leave.
 
-- **POWER** unlocks when you clear level 19. The first of [50 power moves](docs/fury-moves.md) takes four taps of **HOOF → HOOF → POWER → SPECIAL**. Another move unlocks every two to five levels. Open **Moves** on the title screen or in Pause to watch and practise. Press in order with up to 200 ms between taps. Paired buttons can land up to 33 ms apart in either order. Your next correct opener starts a fresh try even during Replay. Each move rests for 14 seconds of combat. POWER moves work with an empty gold meter. Pressing POWER and SPECIAL together never spends the charge.
+On a vertical phone, SPECIAL takes the row below both kicks. On a wide screen it sits between them. From level 20, POWER takes the left half of that space. A left click on a pad always presses that pad. To rebind either key or the mouse action for any button, open **Controls → Keyboard & mouse** on the title screen or in Pause.
+
+- **POWER** unlocks at level 20. Try **HOOF → HOOF → POWER → SPECIAL**. You have up to **350 ms after each press** for the next one. For a pair, press both buttons within **33 ms** in either order. Open **Moves** to watch or practise. The first press starts your next try, even during the animation.
+- **Chain moves** by starting a different one immediately. Keep turning and kicking while the first move lands. Each move protects Buttercup through its last hit and for at least one more second. Each has its own cooldown of 14 seconds of combat, rising to 24 by level 200. You earn another of the [50 moves](docs/fury-moves.md) every two to five levels. A sequence works with an empty meter. A POWER + SPECIAL pair never spends gold.
 - **SPECIAL** takes 5 kicks on the Farm. The [cost per charge](docs/fury-moves.md#when-the-grin-turns-gold) rises in steps to 50 kicks at level 200. The five gold teeth show how close you are. Time and misses leave the charge alone. It draws from unlocked moves at random between debuts. No back-to-back repeats. A clean miss keeps the move banked. It lights back up when a target arrives or another kick lands. Buttercup is invincible during the move and for one second after.
 - **RAGE** fills on PERFECT kicks, tricks and chain kills. A broken combo costs no Rage. A full bar starts eight seconds of Rampage. Disco Fever makes it twelve. Honey can add up to four more. Fill the bar on the winning blow and the next round saves it for your first hit.
 - **Again** restarts the same level with your perks intact and RAGE and SPECIAL empty. Watch the world return, count down from three and kick on **GO**.

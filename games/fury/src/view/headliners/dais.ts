@@ -4,6 +4,7 @@ import type { EnemyPlacement } from '../../sim/combat/paths';
 import { SPAWN, STRIKE } from '../../sim/tuning';
 import type { Enemy } from '../../sim/types/types';
 import type { Layout } from '../controls/layout';
+import { Aura } from '../shaders/aura';
 import type { Headliner } from './headliner';
 
 /** Flight space in world units, below the score rail or above the reflected pads. @hot */
@@ -39,7 +40,9 @@ export function seatHeadliner(
   room: number,
 ) {
   const arc = e.path;
-  if (arc.type === 'arc' && arc.from * arc.to < 0) {
+  const crossing = arc.type === 'arc' && arc.from * arc.to < 0;
+  if (e.actor === 'blueSun') Aura.trackDisc(boss.view, crossing);
+  if (crossing) {
     const pull = perchPull(span);
     const base = 1 - pull;
     at.x *= 1 - (pull * (PERCH - STRIKE)) / PERCH;

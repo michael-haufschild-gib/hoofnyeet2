@@ -1,10 +1,11 @@
-import { Container, type Bounds, type Filter } from 'pixi.js';
+import { Container, Matrix, type Bounds, type Filter } from 'pixi.js';
 import type { Scope } from '../../../../../packages/core/src/index';
 import {
   definePass,
   type RenderHost,
   unownedPass,
 } from '../../../../../packages/render/src/index';
+import { uniformVec4 } from './uniforms';
 
 /**
  * The fire's fragment. `at` is the output pixel and `px` one input texel in
@@ -12,8 +13,11 @@ import {
  * the vertex stage alone.
  */
 const FRAGMENT = `uniform vec4 uInputClamp;
+uniform vec4 uInputPixel;
 uniform vec4 uAura;
 uniform vec4 uReach;
+uniform vec4 uVault;
+uniform vec4 uSight;
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -36,15 +40,23 @@ vec3 rainbow(float hue) {
   return 0.55 + 0.45 * cos(6.2832 * (hue + vec3(0.0, 0.33, 0.67)));
 }
 
-void main() {
+// The opaque disc passes ahead of the plumes, behind Buttercup's eye.
+// Pixi snaps the clipped filter origin down to the preceding physical pixel.
+float foreground(vec2 at) {
+  if (uVault.z == 0.0) return 1.0;
+  float density = uInputPixel.x * vSize.z;
+  vec2 p = at - fract(uSight.zw * density) / density;
+  float disc = length(p - uVault.xy);
+  float cheek = length(p - uSight.xy);
+  return max(smoothstep(uVault.z - 1.0, uVault.z, disc),
+             1.0 - smoothstep(uVault.w, uVault.w + 1.0, cheek));
+}
+
+vec4 paint(vec2 at) {
   vec2 px = vSize.zw;
-  vec2 at = vUnit * vSize.xy;
   vec4 base = texture(uTexture, vTextureCoord);
   // Keep the painted eyes and the fine ink on the gear at their original values.
-  if (base.a >= 0.999) {
-    finalColor = base;
-    return;
-  }
+  if (base.a >= 0.999) return base;
   float rim = 0.0;
   float bevel = 0.0;
   for (int i = 0; i < 8; i++) {
@@ -59,8 +71,7 @@ void main() {
   float shield = uReach.w * rim;
   // The shield covers all possible fire only where the sampled rim is solid.
   if (uReach.z == 0.0 || shield == 1.0) {
-    finalColor = base + vec4(enamel, 1.0) * (shield * (1.0 - base.a));
-    return;
+    return base + vec4(enamel, 1.0) * (shield * (1.0 - base.a));
   }
   float t = uAura.x;
   float rage = uAura.z;
@@ -77,10 +88,7 @@ void main() {
       break;
     }
   }
-  if (h == 1.0 && rim == 0.0) {
-    finalColor = base;
-    return;
-  }
+  if (h == 1.0 && rim == 0.0) return base;
   // Each column burns to its own height, so the fire comes out in tongues.
   float x = at.x + sin(h * 6.0 + t * 9.0) * 5.0 * h;
   float tongue = 0.25 + 0.45 * noise(vec2(x * 0.075, t * 2.6))
@@ -99,7 +107,12 @@ void main() {
   edge = mix(edge, vec3(1.0), flare);
   float cover = max(fire * 0.96, min(1.0, rim)) * uReach.z;
   vec3 edgeColor = mix(edge, flame, fire) * max(0.0, cover - shield) + enamel * shield;
-  finalColor = base + vec4(edgeColor, max(cover, shield)) * (1.0 - base.a);
+  return base + vec4(edgeColor, max(cover, shield)) * (1.0 - base.a);
+}
+
+void main() {
+  vec2 at = vUnit * vSize.xy;
+  finalColor = paint(at) * foreground(at);
 }
 `;
 
@@ -116,6 +129,8 @@ const AURA = definePass({
   uniforms: {
     uAura: { value: new Float32Array(4), type: 'vec4<f32>' },
     uReach: { value: new Float32Array(4), type: 'vec4<f32>' },
+    uVault: uniformVec4(),
+    uSight: uniformVec4(),
   },
   mode: () => 'full',
 });
@@ -125,6 +140,11 @@ const AURA = definePass({
  * a white flash for a trick and rainbow plasma for the length of a rampage.
  */
 export class Aura extends Container {
+  private crossing: Container | null = null;
+  private eye: Container | null = null;
+  private readonly matrix = new Matrix();
+  private readonly vault: Float32Array;
+  private readonly sight: Float32Array;
   private rise = 0;
   private readonly filter: Filter;
   private readonly state: Float32Array;
@@ -148,6 +168,45 @@ export class Aura extends Container {
     this.filter = pass.filter;
     this.state = pass.uniforms.uAura;
     this.reach = pass.uniforms.uReach;
+    this.vault = pass.uniforms.uVault;
+    this.sight = pass.uniforms.uSight;
+  }
+
+  /** Keep the live disc on its original fighting lane throughout the opposite-perch arc. @hot */
+  static trackDisc(boss: Container, crossing: boolean) {
+    const pony = boss.parent?.getChildByLabel('pony');
+    if (pony instanceof Aura)
+      pony.crossing = crossing ? boss.getChildByLabel('solar-disc') : null;
+  }
+
+  /** Resolve both poses after camera and recoil. Lifting the whole actor covers
+   * Buttercup with the much larger corona during a turn on short screens. @hot */
+  private overflight(ink: Bounds) {
+    const { crossing, vault, sight, matrix } = this;
+    vault[2] = 0;
+    if (!crossing) return;
+    if (!this.parent || crossing.parent?.parent !== this.parent) {
+      this.crossing = null;
+      return;
+    }
+    if ((this.state[2] ?? 0) <= 0.03) return;
+    this.eye ??= this.getChildByLabel('eye', true);
+    if (!this.eye) return;
+    const left = Math.max(0, ink.minX);
+    const top = Math.max(0, ink.minY);
+    const { padding } = this.filter;
+    crossing.getGlobalTransform(matrix);
+    vault[0] = matrix.tx - left + padding;
+    vault[1] = matrix.ty - top + padding;
+    // The disc's black mourning band runs at radius 0.478 of the half-quad.
+    vault[2] = 0.239 * Math.hypot(matrix.a, matrix.b);
+    this.getGlobalTransform(matrix);
+    vault[3] = 20 * Math.hypot(matrix.a, matrix.b);
+    this.eye.getGlobalTransform(matrix);
+    sight[0] = matrix.tx - left + padding;
+    sight[1] = matrix.ty - top + padding;
+    sight[2] = left;
+    sight[3] = top;
   }
 
   /** Pixi measures the filter in screen space after every socket has moved.
@@ -157,6 +216,7 @@ export class Aura extends Container {
     // Let a wide buck reuse the taller fire target instead of pooling a second size.
     if (this.rise > 0)
       ink.minY = Math.min(ink.minY - this.rise, ink.maxY - ink.width);
+    this.overflight(ink);
     return ink;
   }
 

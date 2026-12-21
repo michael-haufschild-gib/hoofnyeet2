@@ -172,11 +172,12 @@ export class HatTower {
     this.sheen.uniforms.uTime = time;
     const salute = bowsForMill(s);
     const bow = timeUnderCrown(s, salute);
+    const vault = underVault(s);
     const reach = Math.max(
       (this.worn.length - 1) / (MAX_HATS - 1),
-      salute ? bow : 0,
+      salute ? bow : vault,
     );
-    const tuck = underCast(s);
+    const tuck = Math.max(vault, underCast(s));
     const load =
       this.compression(s, kick, Math.max(bow, 0.86 * tuck)) *
       (0.46 + 0.54 * reach);
@@ -188,6 +189,7 @@ export class HatTower {
           (1 - ease.smoothstep((after - RELEASE + 7) / UNFOLD));
     const bend = this.bend(reach);
     const fold = Math.max(bow, landing, tuck, 0.5 * bend);
+    this.view.rotation = -0.42 * vault;
     this.view.scale.y = 1 - (salute ? 0.5 : 0.39) * fold * reach;
     let y = 0;
     for (let i = 0; i < this.worn.length; i++) {
@@ -209,6 +211,19 @@ export class HatTower {
         flop * tier * (3.03 - 1.78 * tier);
     }
   }
+}
+
+/** Even half a tower can catch a passing eye. Duck on takeoff and let the top brim trail the landing. @hot */
+function underVault(s: FuryState) {
+  if (s.phase !== 'boss') return 0;
+  for (const e of s.enemies) {
+    const arc = e.path;
+    if (e.kind !== 'boss' || arc.type !== 'arc' || arc.from * arc.to >= 0)
+      continue;
+    const t = (s.time - arc.at) / arc.span;
+    return ease.smoothstep(5 * Math.min(t, 1 - t));
+  }
+  return 0;
 }
 
 /** The crown folds behind the ears, then springs up as the last performer leaves. @hot */

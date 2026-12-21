@@ -6,6 +6,11 @@ import type { Layout } from '../stage';
 const WIDE = 178;
 /** From the original hinge to the outer edge of the enamel. */
 const HEIGHT = 170;
+const SILL = 80;
+const CENTRE = (SILL + HEIGHT) / 2;
+const RIM = 2;
+/** World height between the cheering row and the running drumstick. */
+const RUNNER_GAP = 120;
 /** Two units of ink plus the sideways bounce of a fully extended post. */
 const MARGIN = 17;
 const CREAM = 0xfff3d6;
@@ -13,6 +18,13 @@ const CREAM = 0xfff3d6;
 const DROP = 0.22;
 const SWING = 1.55;
 type Road = 'stand' | 'duck';
+
+// Portrait puts the enamel over the second fan. Anchor one pole width
+// inside the seat gap, since the whole right stand leans toward the pony.
+function portraitStem(x: number) {
+  const pitch = 128 * 0.78;
+  return (Math.floor(x / pitch) + 0.5) * pitch - 8 - x;
+}
 
 /**
  * The board a world plants by the road once its boss is paste: its name and
@@ -88,6 +100,52 @@ export class Milepost {
       if (line instanceof Text) line.unload();
   }
 
+  private plant(
+    x: number,
+    rise: number,
+    tilt: number,
+    scale: number,
+    stem: number,
+  ) {
+    this.view.x = x + stem * scale;
+    this.view.scale.set(scale);
+    this.view.pivot.set(stem, rise);
+    this.view.rotation = tilt;
+    this.pole.position.set(stem, 6 / scale + rise);
+    this.pole.scale.y = 96 + rise;
+  }
+
+  // On the shallow scoreboard both wings belong to the judges. The middle
+  // of the two payout rows stays vacant until the gauges return on departure.
+  private hoist(layout: Layout, scroll: number, fall: number, wobble: number) {
+    const { board, ui, sky, zoom, ground, cx } = layout;
+    const left = board.left + board.flank;
+    const right = Math.min(
+      board.beforePause - 110 * ui,
+      board.cashX - board.head,
+    );
+    const room = sky.verdict.top - board.top;
+    const size = Math.min(
+      zoom,
+      (right - left - 8) / (WIDE + 2 * RIM),
+      (room - 8) / (HEIGHT - SILL),
+    );
+    const scale = size / zoom;
+    if (scale < 0.65) return false;
+    const x = ((left + right) / 2 - cx) / zoom;
+    const height = (ground - board.top - room / 2) / size;
+    // Lower under the returning gauges, but leave the rail to jumping fans.
+    // The Last Supper also needs a lane overhead for the escaping drumstick.
+    const start = Math.max(0, height - CENTRE);
+    const end = (this.road === 'duck' ? RUNNER_GAP : 136) / scale - SILL;
+    const rise = start - Math.max(0, start - end) * ease.outCubic(scroll / 60);
+    // Plant between fans. The extra reach takes a gentler stop at the hinge.
+    const stem = Math.min(74, (48 - x) / scale);
+    const tilt = fall * fall * fall * fall * SWING + 0.18 * wobble;
+    this.plant(Math.min(this.at, x) - scroll, rise, tilt, scale, stem);
+    return true;
+  }
+
   /** The board and the speed trap share a counterweight. Return how far the sign has risen. */
   update(dt: number, scroll: number, layout: Layout) {
     if (this.age < 0) return 0;
@@ -96,6 +154,9 @@ export class Milepost {
     const landed = Math.max(0, this.age - DROP);
     const wobble = Math.exp(-landed * 8) * Math.sin(landed * 28) * 0.07;
     const { board, sky, zoom, ui } = layout;
+    const tilt = fall * fall * SWING + wobble;
+    const lift = 1 - tilt / SWING;
+    if (board.shallow && this.hoist(layout, scroll, fall, wobble)) return lift;
     // Match the safety board across the ring. On short wings, tuck the
     // rim under the last score row so the zero clears the Admiral's lid.
     const top = board.split
@@ -103,16 +164,16 @@ export class Milepost {
       : sky.signTop;
     const height = Math.min(290, (layout.ground - top) / zoom);
     const duck = this.road === 'duck' ? ease.smoothstep(scroll / WIDE) : 0;
-    const rise = Math.max(0, height - HEIGHT) * (1 - duck);
-    this.view.pivot.y = rise;
-    this.pole.y = 6 + rise;
-    this.pole.scale.y = 96 + rise;
+    const upright = Math.max(0, height - HEIGHT);
+    const clearance = layout.portrait ? RUNNER_GAP - SILL : 0;
+    const rise = upright - Math.max(0, upright - clearance) * duck;
     // Inset short screens have no room beyond the lid. Plant the zero
     // in the gap between the Admiral and his throne instead.
     const edge = (board.right - layout.cx) / zoom - WIDE / 2 - MARGIN;
     const wing = board.short && edge < 280 ? Math.min(160, edge) : edge;
-    this.view.x = Math.min(this.at, wing) - scroll;
-    this.view.rotation = fall * fall * SWING + wobble;
-    return 1 - this.view.rotation / SWING;
+    const x = Math.min(this.at, wing);
+    const stem = layout.portrait ? portraitStem(x) : 0;
+    this.plant(x - scroll, rise, tilt, 1, stem);
+    return lift;
   }
 }

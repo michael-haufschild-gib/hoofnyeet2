@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import { Graphics, type Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { Player } from '../../players/player';
@@ -54,7 +55,7 @@ export function longLunch(rig: Container, art: FuryArt) {
   return dog.play(
     0.583,
     (p) => {
-      const tug = gesture(p, 0.259, 0.432);
+      const tug = gesture(p, MARK.turkey.tug, 0.432);
       const bite = gesture(p, 0.429, 0.591);
       const reach = 1.08 + 0.58 * tug - 1.63 * bite;
       dog.grip(tail, 0, -8);
@@ -91,7 +92,7 @@ export function fossilFuel(rig: Container, art: FuryArt) {
     -4,
   );
   lastWord.anchor.set(0.5, 0.86);
-  const sneeze = 0.589;
+  const sneeze = MARK.boar.sneeze;
   spray.toss(
     art.cutout('devilled', 6),
     'dancer skull',
@@ -223,7 +224,7 @@ export function highNote(rig: Container, art: FuryArt) {
     -2,
     37,
   );
-  const peel = 0.563;
+  const peel = MARK.diva.peel;
   spray.toss(
     art.cutout('bravo', 4),
     'fleece',

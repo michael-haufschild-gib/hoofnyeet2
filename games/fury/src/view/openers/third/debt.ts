@@ -1,8 +1,8 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container, Sprite, Texture } from 'pixi.js';
 import type { FuryArt } from '../../art';
-import { headlinerPath } from '../../players/program';
 import { Cameo, gesture, remnant, stagePin } from '../first/cameo';
-import { midnightSpray } from './spray';
+import { midnightProp, midnightSpray } from './spray';
 
 /** Wind the screaming egg shut by the mouth, pull the lock out of it and spit it back at Buttercup. */
 export function lockedOut(rig: Container, art: FuryArt) {
@@ -15,7 +15,7 @@ export function lockedOut(rig: Container, art: FuryArt) {
   const lock = remnant(
     crow,
     'foreclosure',
-    art.frame(headlinerPath('rent'), 288, 288, 288, 288),
+    midnightProp(art, 'rent'),
     68,
     -56,
     -22,
@@ -24,7 +24,7 @@ export function lockedOut(rig: Container, art: FuryArt) {
   spray.toss(
     art.common('carnage/tooth'),
     'milk tooth',
-    0.502,
+    MARK.rent.tooth,
     0.32,
     37,
     -77,
@@ -43,12 +43,12 @@ export function lockedOut(rig: Container, art: FuryArt) {
     421,
     8,
   );
-  midnightSpray(spray, art, 0.502, -2.12, 159);
+  midnightSpray(spray, art, MARK.rent.tooth, -2.12, 159);
   return egg.play(
     0.651,
     (p) => {
       const wind = gesture(p, 0.282, 0.44);
-      const click = gesture(p, 0.434, 0.502);
+      const click = gesture(p, 0.434, MARK.rent.tooth);
       const pop = gesture(p, 0.505, 0.655);
       const roll = gesture(p, 0.483, 0.64);
       egg.grip(mouth, -5, 0);
@@ -131,7 +131,7 @@ export function candyFloss(rig: Container, art: FuryArt, smog = false) {
     spray.toss(
       art.cutout('paddock', 2),
       'chopstick',
-      0.512,
+      MARK.sugar.stick,
       0.33,
       48,
       91,
@@ -150,7 +150,7 @@ export function candyFloss(rig: Container, art: FuryArt, smog = false) {
       417,
       -6,
     );
-    midnightSpray(spray, art, 0.512, -0.82, 129);
+    midnightSpray(spray, art, MARK.sugar.stick, -0.82, 129);
   }
   return lamb.play(
     0.572,

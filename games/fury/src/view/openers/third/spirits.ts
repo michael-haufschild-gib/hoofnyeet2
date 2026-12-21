@@ -1,8 +1,8 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
-import { headlinerPath } from '../../players/program';
 import { Cameo, gesture, remnant, stagePin } from '../first/cameo';
-import { midnightSpray } from './spray';
+import { midnightProp, midnightSpray } from './spray';
 
 /** The heat lamp presses a goose into the tread. An orange foot sticks to the hot bulb. */
 export function cookedGoose(rig: Container, art: FuryArt) {
@@ -24,8 +24,18 @@ export function cookedGoose(rig: Container, art: FuryArt) {
     109,
   );
   pad.anchor.set(0.46, 0.23);
-  const ash = art.frame(headlinerPath('ray'), 288, 288, 288, 288);
-  spray.toss(ash, 'charred feather', 0.514, 0.377, 82, -52, -597, 447, -5);
+  const ash = midnightProp(art, 'ray');
+  spray.toss(
+    ash,
+    'charred feather',
+    MARK.ray.feather,
+    0.377,
+    82,
+    -52,
+    -597,
+    447,
+    -5,
+  );
   spray.toss(
     art.common('sprites/bone'),
     'goose bone',
@@ -48,7 +58,7 @@ export function cookedGoose(rig: Container, art: FuryArt) {
     341,
     -5,
   );
-  midnightSpray(spray, art, 0.514, -1.99, 204);
+  midnightSpray(spray, art, MARK.ray.feather, -1.99, 204);
   return goose.play(
     0.572,
     (p) => {
@@ -94,7 +104,7 @@ export function poachedSoul(rig: Container, art: FuryArt) {
   spray.toss(
     art.cutout('nightshift', 4),
     'shroud',
-    0.565,
+    MARK.exorcyst.shroud,
     0.302,
     52,
     -73,
@@ -117,10 +127,10 @@ export function poachedSoul(rig: Container, art: FuryArt) {
   return ghost.play(
     0.617,
     (p) => {
-      const take = gesture(p, 0.378, 0.443);
+      const take = gesture(p, 0.378, MARK.exorcyst.halo);
       const pull = gesture(p, 0.442, 0.614);
       const twist = gesture(p, 0.476, 0.614);
-      const catchAt = 1 - gesture(p, 0.443, 0.52);
+      const catchAt = 1 - gesture(p, MARK.exorcyst.halo, 0.52);
       grip.x = -122;
       grip.y = -11;
       ghost.layer.toLocal(grip, hand, grip);
@@ -134,7 +144,7 @@ export function poachedSoul(rig: Container, art: FuryArt) {
         1.06 - 1.03 * twist,
         -0.32 + 0.13 * Math.sin(26 * p) + 0.46 * pull,
       );
-      crown.renderable = p < 0.443;
+      crown.renderable = p < MARK.exorcyst.halo;
       for (let i = 0; i < rings.length; i++) {
         const band = rings[i];
         if (!band) continue;
@@ -148,7 +158,7 @@ export function poachedSoul(rig: Container, art: FuryArt) {
       spray.update(p, -92, -14);
     },
     (p, seconds) => {
-      halo.visible = p >= 0.443;
+      halo.visible = p >= MARK.exorcyst.halo;
       halo.rotation = 0.44 * Math.sin(seconds * 11) - 0.49;
     },
   );

@@ -7,6 +7,7 @@ import { bossBout, bossLaunch } from '../combat/late-cast';
 import { ENTRANCE_SOUNDS } from '../../src/audio/entrances';
 import { hasAct } from '../../src/sim/content/bosses';
 import { STEP } from '../../src/sim/tuning';
+import { findPerformer, rehearseOpening } from './rehearsal';
 import { furySoundPage } from '../support/sound-page';
 
 function toss(stop: number) {
@@ -127,7 +128,10 @@ void test('the cuckoo takes both hammer strikes when the organ cart dies before 
       .map((c) => c.atS);
   assert.deepEqual(bells(), []);
   s.enemies.shift();
-  assert.deepEqual(bells(), [at + span * 0.47, at + span * 0.6]);
+  assert.deepEqual(bells(), [
+    at + (span * 0.47 - 0.015),
+    at + (span * 0.6 - 0.015),
+  ]);
   guest.count = 1;
   assert.deepEqual(bells(), []);
 });
@@ -145,6 +149,74 @@ function opening(level: number) {
   return { s, host, at, span, score };
 }
 
+// Seconds of recorded lead at show pitch, measured after the sound bank removes encoder padding.
+const LEADS: Partial<Record<keyof typeof FURY_CUES.named, number>> = {
+  'vortex-suck': 0.134,
+  'chipper-wet': 0.045,
+  'encore-glass': 0.026,
+  'bell-hammer': 0.015,
+};
+
+void test('a dropped frame cannot separate the audible attack from the first visible fragment in each act', (t) => {
+  const mount = rehearseOpening(t);
+  const contacts = [
+    [3, 'key-crash', 'trick'],
+    [13, 'chipper-wet', 'bicep'],
+    [14, 'sweet-tooth', 'spun molar'],
+    [15, 'sun-bone', 'wig'],
+    [16, 'crunch-bones', 'severed goose'],
+    [17, 'zap', 'eggshell'],
+    [18, 'pan-seared', 'drumstick'],
+    [19, 'pie-bomb', 'hubcap'],
+    [20, 'order-up', 'pie tin'],
+    [21, 'broiler', 'bacon face'],
+    [22, 'proc-ghostly', 'wet sheet'],
+    [23, 'crunch-bones', 'last leg'],
+    [23, 'gavel', 'stamp'],
+    [24, 'last-crack', 'cracked shell'],
+    [24, 'encore-glass', 'poached eye'],
+    [25, 'sweet-tooth', 'milk tooth'],
+    [27, 'chipper-land', 'loose talon'],
+    [28, 'paper-kiss', 'express parcel'],
+    [29, 'laser-burn', 'charred feather'],
+    [31, 'chipper-wet', 'guppy'],
+    [32, 'pan-seared', 'yolk eye'],
+    [33, 'jaw-snap', 'last wave'],
+    [34, 'crunch-bones', 'shin'],
+    [36, 'chipper-squish', 'last leg'],
+  ] as const;
+  for (const [level, cue, part] of contacts) {
+    const { s, body, play, arc, e } = mount(level - 1, 11, 290);
+    const notes = FURY_CUES.ahead?.(s, arc.at, arc.at + arc.span)?.filter(
+      (n) => n.cue === cue && n.key.startsWith('entrance:' + e.uid + ':'),
+    );
+    const note = notes?.[0];
+    if (!note) throw new Error('Missing attack on ' + part);
+    const contact = (note.atS + (LEADS[cue] ?? 0) - arc.at) / arc.span;
+    play(contact - 0.0001);
+    const bit = findPerformer(body, part);
+    assert.equal(bit.visible, false, part + ' appeared before the sound');
+    play(contact + 0.0001);
+    assert.equal(bit.visible, true, part + ' was late');
+    play(contact + 0.04);
+    assert.equal(bit.visible, true, part + ' missed on the next frame');
+  }
+});
+
+void test('on its first bill Popcorn starts the vacuum before the straw draws in the customer', () => {
+  const { at, span, score } = opening(15);
+  const due = at + (span * 0.335 - 0.134);
+  const heard = score(at, due).filter((n) => n.cue === 'vortex-suck');
+  assert.deepEqual(
+    heard.map((n) => n.atS),
+    [due],
+  );
+  assert.equal(
+    score(due).some((n) => n.cue === 'vortex-suck'),
+    false,
+  );
+});
+
 void test('all late pairs keep the authored windups and a single lead sound sheet across touching windows', () => {
   let plans = 0,
     guestNotes = 0,
@@ -160,7 +232,8 @@ void test('all late pairs keep the authored windups and a single lead sound shee
         const key = 'entrance:' + e.uid + ':' + portion;
         const note = both.find((c) => c.key === key);
         assert.equal(note?.cue, cue, key);
-        if (level < 35) assert.equal(note?.atS, at + span * portion);
+        if (level < 35)
+          assert.equal(note?.atS, at + (span * portion - (LEADS[cue] ?? 0)));
         keys.push(key);
       }
     }

@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../rigs/headliners/marks';
 import { Container, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../art';
@@ -133,12 +134,12 @@ export class Grinder {
     mill.addChild(this.lunch);
     this.second = supper(this.lunch, art, 'seconds');
     this.first = supper(this.lunch, art, 'mutton');
-    mince(this.spray, art, 0.454, 1);
-    mince(this.spray, art, 0.664, -1);
+    mince(this.spray, art, MARK.baler.firstBite, 1);
+    mince(this.spray, art, MARK.baler.secondBite, -1);
     this.spray.toss(
       art.common('carnage/heart'),
       'flying heart',
-      0.67,
+      MARK.baler.secondBite + 0.006,
       0.33,
       50,
       -190,

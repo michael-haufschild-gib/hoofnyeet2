@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { headlinerPath } from '../../players/program';
@@ -25,7 +26,7 @@ export function organMinced(rig: Container, art: FuryArt) {
   const bone = art.common('sprites/bone');
   const skin = art.common('carnage/skin');
   const spurt = meat.debris;
-  spurt.toss(arm, 'bicep', 0.504, 0.31, 56, 109, -395, 352, 7);
+  spurt.toss(arm, 'bicep', MARK.organCart.mince, 0.31, 56, 109, -395, 352, 7);
   spurt.toss(bone, 'wishbone', 0.521, 0.29, 54, -102, -338, 410, -5);
   spurt.toss(skin, 'pork rind', 0.542, 0.24, 43, 73, -260, 355, 6);
   for (let i = 0; i < 5; i++) {
@@ -87,7 +88,7 @@ export function drillSergeant(rig: Container, art: FuryArt) {
     tray.toss(
       tooth,
       'spun molar',
-      0.48 + 0.015 * i,
+      MARK.floss.drill + 0.015 * i,
       0.29,
       36 - i,
       -37 + i * 31,
@@ -165,7 +166,7 @@ export function lastKiss(rig: Container, art: FuryArt) {
   corn.toss(
     art.cutout('boudoir', 1),
     'wig',
-    0.51,
+    MARK.popcorn.wig,
     0.312,
     56,
     -77,
@@ -242,7 +243,7 @@ export function thinIce(rig: Container, art: FuryArt) {
   ice.toss(
     art.cutout('paddock', 5),
     'severed goose',
-    0.508,
+    MARK.frostbite.slice,
     0.35,
     81,
     -121,

@@ -107,7 +107,7 @@ void test('the first two bites sound on the actual roller bites and stop if some
     due?.map((c) => [c.cue, c.atS]),
     [
       ['chipper-squish', at + span * 0.454],
-      ['chipper-wet', at + span * 0.664],
+      ['chipper-wet', at + (span * 0.664 - 0.045)],
     ],
   );
   s.enemies.length = 0;

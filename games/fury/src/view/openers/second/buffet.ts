@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { headlinerPath } from '../../players/program';
@@ -24,7 +25,7 @@ export function scrambledPassenger(rig: Container, art: FuryArt) {
   jet.toss(
     art.cutout('boudoir', 7),
     'eggshell',
-    0.535,
+    MARK.blender.crack,
     0.26,
     60,
     -88,
@@ -100,7 +101,17 @@ export function poachedChef(rig: Container, art: FuryArt) {
   );
   const leg = art.cutout('hotseat', 2);
   const wing = art.cutout('hotseat', 3);
-  blast.toss(leg, 'drumstick', 0.6, 0.264, 56, 152, -357, 385, 8);
+  blast.toss(
+    leg,
+    'drumstick',
+    MARK.toasterBoss.leg,
+    0.264,
+    56,
+    152,
+    -357,
+    385,
+    8,
+  );
   blast.toss(wing, 'rooster wing', 0.613, 0.27, 51, -143, -291, 331, -10);
   for (let i = 0; i < 5; i++) {
     blast.toss(
@@ -168,7 +179,17 @@ export function intestinalBlockage(rig: Container, art: FuryArt) {
   const siren = art.cutout('hotseat', 10);
   const medic = art.cutout('hotseat', 11);
   const spray = plug.debris;
-  spray.toss(wheel, 'hubcap', 0.504, 0.342, 48, -45, -533, 471, 11);
+  spray.toss(
+    wheel,
+    'hubcap',
+    MARK.shitbeard.wheel,
+    0.342,
+    48,
+    -45,
+    -533,
+    471,
+    11,
+  );
   spray.toss(wheel, 'hubcap', 0.523, 0.29, 43, 127, -430, 382, 13);
   spray.toss(siren, 'siren', 0.514, 0.31, 47, 42, -628, 487, -9);
   spray.toss(medic, 'medic', 0.53, 0.27, 60, -93, -256, 245, -6);
@@ -202,7 +223,7 @@ export function intestinalBlockage(rig: Container, art: FuryArt) {
         79 - 18 * jam,
         85 * (1 - shot),
       );
-      const spark = cue(p, 0.324, 0.38) - cue(p, 0.438, 0.504);
+      const spark = cue(p, 0.324, 0.38) - cue(p, 0.438, MARK.shitbeard.wheel);
       fire.setSize(39 * spark, (57 + 11 * rattle) * spark);
       fire.rotation = 0.3 * rattle;
       flash.position.set(-117, 3);
@@ -225,7 +246,7 @@ export function trayJaw(rig: Container, art: FuryArt) {
   glaze.toss(
     art.cutout('boudoir', 8),
     'pie tin',
-    0.49,
+    MARK.maitre.bite,
     0.303,
     74,
     -84,
@@ -260,10 +281,10 @@ export function trayJaw(rig: Container, art: FuryArt) {
   return {
     /** @hot */
     update(p: number, seconds: number) {
-      const stick = cue(p, 0.49, 0.591);
+      const stick = cue(p, MARK.maitre.bite, 0.591);
       cherry.position.set(-29 + 4 * stick, 47 - 39 * stick);
       cherry.setSize(33 * stick);
-      cherry.visible = p >= 0.49;
+      cherry.visible = p >= MARK.maitre.bite;
       cherry.rotation = Math.sin(10 * seconds) * 0.24;
       if (!tart.playing(p)) return;
       const chomp = cue(p, 0.427, 0.516);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { before, type TestContext } from 'node:test';
+import { FURY_CUES } from '../../src/audio/cues';
 import { CIRCUIT } from '../../src/sim/content/worlds';
 import type { BossActor } from '../../src/sim/content/bosses';
 import {
@@ -101,6 +102,25 @@ function opening(t: TestContext, actor: BossActor, seed: number, span: number) {
   draw(0);
   return { state, host, body, draw };
 }
+
+void test('both recorded hammer attacks coincide with the clock sparks when a phone skips over contact', (t) => {
+  const { state, host, body, draw } = opening(t, 'cuckoo', 11, 290);
+  if (host.path.type !== 'arc') throw new Error('Missing bell arc');
+  const { at, span } = host.path;
+  const bells = FURY_CUES.ahead?.(state, at, at + span)?.filter(
+    (note) => note.cue === 'bell-hammer',
+  );
+  assert.equal(bells?.length, 2);
+  for (const [i, spark] of ['ring', 'snooze'].entries()) {
+    const note = bells?.[i];
+    if (!note) throw new Error('Missing hammer attack');
+    const when = (note.atS + 0.015 - at) / span;
+    draw(when - 0.0001);
+    assert.equal(child(body, spark).visible, false);
+    draw(when + 0.017);
+    assert.equal(child(body, spark).visible, true);
+  }
+});
 
 void test('both perches bring every first-circuit boss from beyond the edge to the floor by its first beat', (t) => {
   for (const [actor] of CAST) {

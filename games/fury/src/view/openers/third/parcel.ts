@@ -1,8 +1,9 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
-import { costumePath, headlinerPath } from '../../players/program';
+import { costumePath } from '../../players/program';
 import { Cameo, gesture, remnant, stagePin } from '../first/cameo';
-import { midnightSpray } from './spray';
+import { midnightProp, midnightSpray } from './spray';
 
 /** A struggling cockerel goes into the capsule. His hat goes on the magpie. */
 export function consolationPrize(rig: Container, art: FuryArt) {
@@ -22,7 +23,7 @@ export function consolationPrize(rig: Container, art: FuryArt) {
     -96,
   );
   const leg = art.cutout('hotseat', 2);
-  spray.toss(leg, 'loose talon', 0.536, 0.31, 50, -31, -315, 382, -8);
+  spray.toss(leg, 'loose talon', MARK.claw.talon, 0.31, 50, -31, -315, 382, -8);
   spray.toss(
     art.cutout('hotseat', 3),
     'bare wrist',
@@ -34,7 +35,7 @@ export function consolationPrize(rig: Container, art: FuryArt) {
     396,
     9,
   );
-  midnightSpray(spray, art, 0.536, -1.38, 143);
+  midnightSpray(spray, art, MARK.claw.talon, -1.38, 143);
   return hen.play(
     0.685,
     (p) => {
@@ -57,8 +58,8 @@ export function consolationPrize(rig: Container, art: FuryArt) {
       spray.update(p, -78, 19);
     },
     (p, seconds) => {
-      const spin = gesture(p, 0.536, 0.767);
-      hat.visible = p > 0.536;
+      const spin = gesture(p, MARK.claw.talon, 0.767);
+      hat.visible = p > MARK.claw.talon;
       hen.loft(hat, spin, -77, -4, -6, -102, 99);
       hat.rotation = -5.9 * spin + 0.17 * Math.sin(seconds * 13);
     },
@@ -81,7 +82,7 @@ export function postageDue(rig: Container, art: FuryArt) {
   const letter = remnant(
     stork.layer,
     'love letter',
-    art.frame(headlinerPath('postmaster'), 288, 288, 288, 288),
+    midnightProp(art, 'postmaster'),
     108,
     -135,
     52,
@@ -90,7 +91,7 @@ export function postageDue(rig: Container, art: FuryArt) {
   spray.toss(
     art.cutout('nightshift', 3),
     'express parcel',
-    0.492,
+    MARK.postmaster.parcel,
     0.356,
     58,
     -23,
@@ -120,7 +121,7 @@ export function postageDue(rig: Container, art: FuryArt) {
     407,
     9,
   );
-  midnightSpray(spray, art, 0.492, -1.83, 294);
+  midnightSpray(spray, art, MARK.postmaster.parcel, -1.83, 294);
   return stork.play(
     0.552,
     (p) => {

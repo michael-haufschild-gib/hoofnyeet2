@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { Cameo, gesture, remnant, stagePin } from '../first/cameo';
@@ -33,7 +34,17 @@ export function cherryBomb(rig: Container, art: FuryArt) {
   const fruit = art.cutout('boudoir', 10);
   const tin = art.cutout('boudoir', 8);
   const cream = art.cutout('boudoir', 9);
-  spray.toss(fruit, 'cherry', 0.534, 0.346, 51, -97, -364, 393, -6);
+  spray.toss(
+    fruit,
+    'cherry',
+    MARK.sphincter.cherry,
+    0.346,
+    51,
+    -97,
+    -364,
+    393,
+    -6,
+  );
   spray.toss(tin, 'empty tin', 0.542, 0.342, 76, 69, -278, 338, 9);
   for (let i = 0; i < 4; i++) {
     spray.toss(
@@ -104,7 +115,7 @@ export function bloodMoney(rig: Container, art: FuryArt) {
     -2,
     23,
   );
-  spray.toss(hoof, 'last leg', 0.515, 0.328, 52, -68, -329, 437, 9);
+  spray.toss(hoof, 'last leg', MARK.brenda.leg, 0.328, 52, -68, -329, 437, 9);
   spray.toss(eye, 'witness', 0.526, 0.39, 41, 47, -539, 413, -6);
   for (let i = 0; i < 3; i++) {
     spray.toss(
@@ -119,7 +130,7 @@ export function bloodMoney(rig: Container, art: FuryArt) {
       7 - i * 6,
     );
   }
-  midnightSpray(spray, art, 0.515, -2.05, 192);
+  midnightSpray(spray, art, MARK.brenda.leg, -2.05, 192);
   return lamb.play(
     0.612,
     (p) => {
@@ -135,7 +146,7 @@ export function bloodMoney(rig: Container, art: FuryArt) {
       spray.update(p, -159, -36);
     },
     (p, seconds) => {
-      const stamp = gesture(p, 0.516, 0.703);
+      const stamp = gesture(p, 0.516, MARK.brenda.stamp);
       heart.visible = p >= 0.516;
       lamb.loft(heart, stamp, -159, -36, -2, 23, 97);
       heart.rotation = 6.32 * stamp + 0.2 * Math.sin(20 * seconds);

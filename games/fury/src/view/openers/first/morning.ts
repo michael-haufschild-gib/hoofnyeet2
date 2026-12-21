@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { Cameo, gesture, remnant, stagePin } from './cameo';
@@ -25,7 +26,7 @@ function porcelainWings(cape: Container, art: FuryArt) {
 export function lastRites(rig: Container, art: FuryArt) {
   const altar = new Cameo(stagePin(rig, 'brush'), art, 'looAngel');
   const wings = porcelainWings(stagePin(rig, 'cape'), art);
-  const flush = 0.53;
+  const flush = MARK.appendix.flush;
   const bowl = remnant(
     stagePin(rig, 'bowl'),
     'cistern',
@@ -118,8 +119,7 @@ export function snooze(rig: Container, art: FuryArt) {
   const inventor = new Cameo(stagePin(rig, 'bells'), art, 'guinea');
   const { spray } = inventor;
   const remote = stagePin(inventor.body, 'remote');
-  const first = 0.47;
-  const second = 0.6;
+  const { first, second } = MARK.cuckoo;
   const clock = stagePin(rig, 'clock');
   const key = { x: -56, y: 6 };
   const winder = remnant(rig, 'lost remote', art.cutout('school', 6), 64, 0, 0);
@@ -210,7 +210,7 @@ export function shortOrder(rig: Container, art: FuryArt) {
   if (!fried) throw new Error('Missing fried egg');
   const yolk = remnant(guest.layer, 'sunny side', fried, 111, 91, -6);
   const height = yolk.scale.y;
-  const crack = 0.516;
+  const crack = MARK.sun.crack;
   const { spray } = guest;
   spray.toss(
     art.cutout('boudoir', 7),

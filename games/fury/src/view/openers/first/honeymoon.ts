@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { Cameo, gesture, remnant, stagePin } from './cameo';
@@ -60,7 +61,7 @@ export function wholeMilk(rig: Container, art: FuryArt) {
   return dairy.play(
     0.644,
     (p) => {
-      const pull = gesture(p, 0.327, 0.647);
+      const pull = gesture(p, MARK.mothership.pull, 0.647);
       oldHat.renderable = p < 0.478;
       const squeeze = gesture(p, 0.476, 0.651);
       dairy.pose(
@@ -93,7 +94,7 @@ export function wholeMilk(rig: Container, art: FuryArt) {
 export function tillDeath(rig: Container, art: FuryArt) {
   const bride = new Cameo(stagePin(rig, 'cloak'), art, 'bride');
   const { layer, spray } = bride;
-  const slice = 0.515;
+  const slice = MARK.reaper.slice;
   const spirit = remnant(
     layer,
     'afterwife',
@@ -175,7 +176,7 @@ export function royalFlush(rig: Container, art: FuryArt) {
     0,
   );
   tail.anchor.set(0.23, 0.46);
-  const pop = 0.59;
+  const pop = MARK.lobster.pop;
   spray.toss(
     art.cutout('soak', 2),
     'curlers',
@@ -215,8 +216,8 @@ export function royalFlush(rig: Container, art: FuryArt) {
     pop,
     (p) => {
       const piston =
-        gesture(p, 0.26, 0.346) -
-        gesture(p, 0.346, 0.425) +
+        gesture(p, 0.26, MARK.lobster.flush) -
+        gesture(p, MARK.lobster.flush, 0.425) +
         gesture(p, 0.425, 0.509) -
         gesture(p, 0.509, pop);
       const inflate = gesture(p, 0.3, pop);

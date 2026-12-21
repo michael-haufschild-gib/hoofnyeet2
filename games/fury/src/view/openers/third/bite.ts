@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { headlinerPath } from '../../players/program';
@@ -38,10 +39,20 @@ export function snapOnSmile(rig: Container, art: FuryArt) {
   const glove = art.cutout('boudoir', 2);
   const heart = art.common('carnage/heart');
   const shoe = art.cutout('boudoir', 3);
-  spray.toss(glove, 'last wave', 0.504, 0.32, 51, -101, -285, 305, 8);
+  spray.toss(
+    glove,
+    'last wave',
+    MARK.granny.glove,
+    0.32,
+    51,
+    -101,
+    -285,
+    305,
+    8,
+  );
   spray.toss(heart, 'heartbreak', 0.513, 0.305, 49, 83, -372, 331, -5);
   spray.toss(shoe, 'lost sole', 0.551, 0.35, 49, -114, -169, 296, -9);
-  midnightSpray(spray, art, 0.504, -2.76, 159);
+  midnightSpray(spray, art, MARK.granny.glove, -2.76, 159);
   return date.play(
     0.565,
     (p) => {
@@ -93,7 +104,7 @@ export function brassSection(rig: Container, art: FuryArt) {
     spray.toss(
       art.cutout('nightshift', 10),
       'shin',
-      0.503 + i * 0.012,
+      MARK.forceps.shin + i * 0.012,
       0.31,
       58,
       -76 + i * 68,

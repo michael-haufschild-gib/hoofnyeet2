@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../rigs/headliners/marks';
 import type { AheadCue } from '../../../../packages/audio/src/index';
 import { STEP } from '../sim/tuning';
 import type { ActorId } from '../sim/content/roster';
@@ -102,122 +103,122 @@ export const ENTRANCE_SOUNDS = {
   baler: [
     [0.095, 'chipper'],
     [0.23, 'sheep-bleat'],
-    [0.454, 'chipper-squish'],
-    [0.664, 'chipper-wet'],
+    [MARK.baler.firstBite, 'chipper-squish'],
+    [MARK.baler.secondBite, 'chipper-wet'],
   ],
   jaws: [
     [0.34, 'pucker'],
-    [0.51, 'jaw-snap'],
+    [MARK.jaws.bite, 'jaw-snap'],
   ],
-  piano: [[0.542, 'key-crash']],
+  piano: [[MARK.piano.hammer, 'key-crash']],
   officeGoose: [
     [0.28, 'receipt'],
-    [0.534, 'gavel'],
+    [MARK.officeGoose.slam, 'gavel'],
   ],
-  mothership: [[0.327, 'udder-zap']],
+  mothership: [[MARK.mothership.pull, 'udder-zap']],
   reaper: [
-    [0.515, 'sickle'],
+    [MARK.reaper.slice, 'sickle'],
     [0.705, 'proc-ghostly'],
   ],
   lobster: [
-    [0.346, 'royal-flush'],
-    [0.59, 'chipper-squish'],
+    [MARK.lobster.flush, 'royal-flush'],
+    [MARK.lobster.pop, 'chipper-squish'],
   ],
   turkey: [
-    [0.259, 'gobble-shot'],
-    [0.493, 'suck-it'],
+    [MARK.turkey.tug, 'gobble-shot'],
+    [MARK.turkey.gulp, 'suck-it'],
   ],
   boar: [
     [0.32, 'truffle-snort'],
-    [0.589, 'crunch-bones'],
+    [MARK.boar.sneeze, 'crunch-bones'],
   ],
   diva: [
     [0.3, 'bleat-diva'],
-    [0.563, 'reaped-shave'],
+    [MARK.diva.peel, 'reaped-shave'],
   ],
   appendix: [
     [0.3, 'bowl-brush'],
-    [0.53, 'holy-shit'],
+    [MARK.appendix.flush, 'holy-shit'],
   ],
   cuckoo: [
-    [0.47, 'bell-hammer'],
-    [0.6, 'bell-hammer'],
+    [MARK.cuckoo.first, 'bell-hammer'],
+    [MARK.cuckoo.second, 'bell-hammer'],
   ],
   sun: [
     [0.311, 'last-crack'],
-    [0.516, 'sunny-side'],
+    [MARK.sun.crack, 'sunny-side'],
   ],
   organCart: [
     [0.3, 'organ-pump'],
-    [0.504, 'chipper-wet'],
+    [MARK.organCart.mince, 'chipper-wet'],
   ],
   floss: [
     [0.3, 'reaped-shave'],
-    [0.48, 'sweet-tooth'],
+    [MARK.floss.drill, 'sweet-tooth'],
   ],
   popcorn: [
-    [0.335, 'vortex-suck'],
-    [0.51, 'sun-bone'],
+    [MARK.popcorn.sip, 'vortex-suck'],
+    [MARK.popcorn.wig, 'sun-bone'],
   ],
   frostbite: [
     [0.29, 'goose-honk'],
-    [0.508, 'crunch-bones'],
+    [MARK.frostbite.slice, 'crunch-bones'],
   ],
   blender: [
     [0.31, 'mincer'],
-    [0.535, 'zap'],
+    [MARK.blender.crack, 'zap'],
   ],
   toasterBoss: [
     [0.426, 'bell-hammer'],
-    [0.6, 'pan-seared'],
+    [MARK.toasterBoss.leg, 'pan-seared'],
   ],
   shitbeard: [
     [0.32, 'proc-salvage'],
-    [0.504, 'pie-bomb'],
+    [MARK.shitbeard.wheel, 'pie-bomb'],
   ],
-  maitre: [[0.49, 'order-up']],
-  widow: [[0.49, 'broiler']],
+  maitre: [[MARK.maitre.bite, 'order-up']],
+  widow: [[MARK.widow.grill, 'broiler']],
   dove: [
     [0.418, 'proc-flush'],
-    [0.56, 'proc-ghostly'],
+    [MARK.dove.sheet, 'proc-ghostly'],
   ],
   rites: [
-    [0.47, 'crunch-bones'],
-    [0.59, 'gavel'],
+    [MARK.rites.leg, 'crunch-bones'],
+    [MARK.rites.stamp, 'gavel'],
   ],
   blueSun: [
-    [0.5, 'last-crack'],
-    [0.585, 'encore-glass'],
+    [MARK.blueSun.shell, 'last-crack'],
+    [MARK.blueSun.eye, 'encore-glass'],
   ],
-  rent: [[0.502, 'sweet-tooth']],
+  rent: [[MARK.rent.tooth, 'sweet-tooth']],
   sugar: [
     [0.31, 'mincer'],
-    [0.512, 'sheep-bleat'],
+    [MARK.sugar.stick, 'sheep-bleat'],
   ],
-  claw: [[0.536, 'chipper-land']],
+  claw: [[MARK.claw.talon, 'chipper-land']],
   postmaster: [
     [0.31, 'receipt'],
-    [0.492, 'paper-kiss'],
+    [MARK.postmaster.parcel, 'paper-kiss'],
   ],
-  ray: [[0.514, 'laser-burn']],
+  ray: [[MARK.ray.feather, 'laser-burn']],
   exorcyst: [
-    [0.443, 'suck-it'],
+    [MARK.exorcyst.halo, 'suck-it'],
     [0.611, 'sweet-tooth'],
   ],
-  codfish: [[0.509, 'chipper-wet']],
-  chef: [[0.49, 'pan-seared']],
-  granny: [[0.504, 'jaw-snap']],
+  codfish: [[MARK.codfish.guppy, 'chipper-wet']],
+  chef: [[MARK.chef.yolk, 'pan-seared']],
+  granny: [[MARK.granny.glove, 'jaw-snap']],
   forceps: [
-    [0.503, 'crunch-bones'],
+    [MARK.forceps.shin, 'crunch-bones'],
     [0.634, 'bum-bells'],
   ],
   sphincter: [
     [0.335, 'pucker'],
-    [0.534, 'pie-bomb'],
+    [MARK.sphincter.cherry, 'pie-bomb'],
   ],
   brenda: [
-    [0.515, 'chipper-squish'],
-    [0.703, 'gavel'],
+    [MARK.brenda.leg, 'chipper-squish'],
+    [MARK.brenda.stamp, 'gavel'],
   ],
 } as const;
 

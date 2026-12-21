@@ -1,5 +1,14 @@
 import type { FuryArt } from '../../art';
 import type { Debris } from '../debris';
+import { headlinerPath } from '../../players/program';
+
+/** The loose prop on these sheets occupies the second cell of the second row. */
+export function midnightProp(
+  art: FuryArt,
+  actor: 'rent' | 'codfish' | 'ray' | 'postmaster',
+) {
+  return art.frame(headlinerPath(actor), 288, 288, 288, 288);
+}
 
 /** A narrow arterial jet fans out along the exiting weapon. The droplets coast past the larger pieces. */
 export function midnightSpray(

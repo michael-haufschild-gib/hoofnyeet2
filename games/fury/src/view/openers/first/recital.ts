@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { Cameo, gesture, remnant, stagePin } from './cameo';
@@ -7,7 +8,7 @@ export function chopShop(rig: Container, art: FuryArt) {
   const jaw = stagePin(rig, 'lower');
   const pig = new Cameo(jaw, art, 'flexPig');
   const { spray } = pig;
-  const bite = 0.51;
+  const bite = MARK.jaws.bite;
   for (let i = 0; i < 3; i++) {
     spray.toss(
       art.common('carnage/sausage'),
@@ -51,7 +52,7 @@ export function chopShop(rig: Container, art: FuryArt) {
   return pig.play(
     0.534,
     (p) => {
-      const yank = gesture(p, 0.31, 0.51);
+      const yank = gesture(p, 0.31, bite);
       const crush = gesture(p, 0.427, 0.537);
       pig.pose(
         -194 + 51 * yank,
@@ -88,11 +89,21 @@ export function rabbitSolo(rig: Container, art: FuryArt) {
   );
   singer.setChildIndex(ears, 0);
   const { spray } = bunny;
-  spray.toss(art.cutout('ta-da', 6), 'wand', 0.548, 0.36, 82, 76, -442, 349, 9);
+  spray.toss(
+    art.cutout('ta-da', 6),
+    'wand',
+    MARK.piano.hammer + 0.006,
+    0.36,
+    82,
+    76,
+    -442,
+    349,
+    9,
+  );
   spray.toss(
     art.cutout('ta-da', 4),
     'cape',
-    0.569,
+    MARK.piano.hammer + 0.027,
     0.32,
     74,
     12,
@@ -105,7 +116,7 @@ export function rabbitSolo(rig: Container, art: FuryArt) {
     spray.toss(
       art.cutout('hotseat', 7),
       'trick',
-      0.54 + 0.008 * i,
+      MARK.piano.hammer + 0.008 * i,
       0.27,
       54 - 3 * i,
       71 * Math.cos(a),
@@ -147,7 +158,7 @@ export function smallClaims(rig: Container, art: FuryArt) {
     -53,
   );
   const { spray } = appeal;
-  const slam = 0.534;
+  const slam = MARK.officeGoose.slam;
   spray.toss(
     art.cutout('injunction', 6),
     'appeal',

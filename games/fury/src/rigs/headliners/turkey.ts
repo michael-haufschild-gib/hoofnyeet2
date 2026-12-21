@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from './marks';
 import { HEAVE, SNAP } from '../pony-keys';
 import { across, heave, hinge } from '../joints';
 import type { HeadlinerPlan } from './joints';
@@ -53,7 +54,7 @@ export const ROAST: HeadlinerPlan = {
       'neck',
       [0, 0],
       [0.36, 13],
-      [0.501, 21],
+      [MARK.turkey.gulp, 21],
       [0.579, -2],
       [0.666, 16],
       [0.78, 0],

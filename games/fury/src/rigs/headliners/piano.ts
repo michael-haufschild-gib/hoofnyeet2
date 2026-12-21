@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from './marks';
 import { HEAVE, SNAP } from '../pony-keys';
 import { across, heave, hinge } from '../joints';
 import type { HeadlinerPlan } from './joints';
@@ -73,7 +74,7 @@ export const PIANOMANCER: HeadlinerPlan = {
       [0, -0.14],
       [0.25, -0.58],
       [0.43, -1.04, HEAVE],
-      [0.542, 1.05, SNAP],
+      [MARK.piano.hammer, 1.05, SNAP],
       [0.585, 1.11],
       [0.677, -0.37],
       [0.76, 0],

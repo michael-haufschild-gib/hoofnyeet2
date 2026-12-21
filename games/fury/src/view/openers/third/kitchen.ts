@@ -1,8 +1,8 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import type { Container } from 'pixi.js';
 import type { FuryArt } from '../../art';
-import { headlinerPath } from '../../players/program';
 import { Cameo, gesture, remnant, stagePin } from '../first/cameo';
-import { midnightSpray } from './spray';
+import { midnightProp, midnightSpray } from './spray';
 
 /** A bodybuilder tries thumb wrestling. A wet pop, a shoal of guppies and one triumphant arm. */
 export function fingerFood(rig: Container, art: FuryArt) {
@@ -12,12 +12,12 @@ export function fingerFood(rig: Container, art: FuryArt) {
   const grip = { x: 0, y: 0 };
   const arm = remnant(thumb, 'last curl', art.cutout('paddock', 11), 55, 2, 79);
   arm.anchor.set(0.19, 0.81);
-  const guppy = art.frame(headlinerPath('codfish'), 288, 288, 288, 288);
+  const guppy = midnightProp(art, 'codfish');
   for (let i = 0; i < 3; i++) {
     spray.toss(
       guppy,
       'guppy',
-      0.509 + 0.022 * i,
+      MARK.codfish.guppy + 0.022 * i,
       0.331,
       51 - i * 5,
       -56 + 68 * i,
@@ -48,7 +48,7 @@ export function fingerFood(rig: Container, art: FuryArt) {
     394,
     -7,
   );
-  midnightSpray(spray, art, 0.509, -1.39, 236);
+  midnightSpray(spray, art, MARK.codfish.guppy, -1.39, 236);
   return guest.play(
     0.567,
     (p) => {
@@ -92,7 +92,7 @@ export function familyRecipe(rig: Container, art: FuryArt) {
   spray.toss(
     art.cutout('boudoir', 5),
     'yolk eye',
-    0.49,
+    MARK.chef.yolk,
     0.324,
     39,
     -87,
@@ -122,7 +122,7 @@ export function familyRecipe(rig: Container, art: FuryArt) {
     344,
     5,
   );
-  midnightSpray(spray, art, 0.49, -1.65, 209);
+  midnightSpray(spray, art, MARK.chef.yolk, -1.65, 209);
   return egg.play(
     0.633,
     (p) => {
@@ -136,12 +136,12 @@ export function familyRecipe(rig: Container, art: FuryArt) {
         0.94 - 0.61 * crack - 0.3 * fry,
         0.11 * Math.sin(p * 43) - 0.3 * heave,
       );
-      cap.renderable = p < 0.49;
+      cap.renderable = p < MARK.chef.yolk;
       spray.update(p, -146, -16);
     },
     (p, seconds) => {
-      const fall = gesture(p, 0.49, 0.734);
-      hat.visible = p >= 0.49;
+      const fall = gesture(p, MARK.chef.yolk, 0.734);
+      hat.visible = p >= MARK.chef.yolk;
       egg.loft(hat, fall, -147, -54, 22, -73, 91);
       hat.rotation = 6.07 * fall + 0.11 * Math.cos(seconds * 14);
     },

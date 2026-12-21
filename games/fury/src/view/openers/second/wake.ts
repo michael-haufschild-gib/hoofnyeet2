@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../../../rigs/headliners/marks';
 import { type Container, Graphics } from 'pixi.js';
 import type { FuryArt } from '../../art';
 import { headlinerPath } from '../../players/program';
@@ -30,7 +31,17 @@ export function pulledPork(rig: Container, art: FuryArt) {
   const link = art.common('carnage/sausage');
   const bone = art.common('sprites/bone');
   const fat = grate.debris;
-  fat.toss(head, 'bacon face', 0.49, 0.33, 68, -78, -486, 413, -6.1);
+  fat.toss(
+    head,
+    'bacon face',
+    MARK.widow.grill,
+    0.33,
+    68,
+    -78,
+    -486,
+    413,
+    -6.1,
+  );
   fat.toss(link, 'frank', 0.517, 0.317, 64, 97, -448, 417, 9);
   fat.toss(bone, 'drumstick', 0.539, 0.27, 48, -50, -283, 325, 9);
   for (let i = 0; i < 5; i++) {
@@ -108,7 +119,7 @@ export function pressureWashed(rig: Container, art: FuryArt) {
   flood.toss(
     art.cutout('nightshift', 4),
     'wet sheet',
-    0.56,
+    MARK.dove.sheet,
     0.29,
     98,
     95,
@@ -186,7 +197,7 @@ export function sealedWill(rig: Container, art: FuryArt) {
   bones.toss(
     art.cutout('nightshift', 10),
     'last leg',
-    0.47,
+    MARK.rites.leg,
     0.299,
     65,
     -79,
@@ -225,7 +236,7 @@ export function sealedWill(rig: Container, art: FuryArt) {
   wax.toss(
     art.common('carnage/splat'),
     'stamp',
-    0.59,
+    MARK.rites.stamp,
     0.239,
     84,
     -46,
@@ -269,12 +280,22 @@ export function eggInMourning(rig: Container, art: FuryArt) {
   rim.setSize(161, 45.84);
   const shell = pan.debris;
   const chip = art.cutout('boudoir', 7);
-  shell.toss(chip, 'cracked shell', 0.503, 0.319, 62, 110, -398, 312, 7);
+  shell.toss(
+    chip,
+    'cracked shell',
+    MARK.blueSun.shell,
+    0.319,
+    62,
+    110,
+    -398,
+    312,
+    7,
+  );
   shell.toss(chip, 'shell cap', 0.535, 0.32, 54, -109, -376, 298, -8);
   shell.toss(
     art.cutout('boudoir', 5),
     'poached eye',
-    0.577,
+    MARK.blueSun.eye,
     0.287,
     47,
     75,

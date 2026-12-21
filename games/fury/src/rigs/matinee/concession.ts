@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from '../headliners/marks';
 import { HEAVE, SNAP } from '../pony-keys';
 import { across, heave, hinge, reveal } from '../joints';
 import type { HeadlinerPlan } from '../headliners/joints';
@@ -44,7 +45,7 @@ export const CONCESSION: HeadlinerPlan = {
     across(
       'straw',
       [0, -23],
-      [0.334, -25],
+      [MARK.popcorn.sip, -25],
       [0.47, -40],
       [0.61, -35],
       [0.73, 0],

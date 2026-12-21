@@ -1,3 +1,4 @@
+import { OPENING_MARKS as MARK } from './marks';
 import { HEAVE, SNAP } from '../pony-keys';
 import { across, heave, hinge, reveal } from '../joints';
 import type { HeadlinerPlan } from './joints';
@@ -37,7 +38,7 @@ export const ALARM: HeadlinerPlan = {
       [0, -34],
       [0.294, 3],
       [0.399, -5],
-      [0.47, 6],
+      [MARK.cuckoo.first, 6],
       [0.557, -11],
       [0.605, 11],
       [0.684, -9],
@@ -48,10 +49,10 @@ export const ALARM: HeadlinerPlan = {
       [0, -0.52],
       [0.23, -0.83],
       [0.393, -0.95, HEAVE],
-      [0.469, 0.135, SNAP],
+      [MARK.cuckoo.first - 0.001, 0.135, SNAP],
       [0.494, 0.17],
       [0.546, -0.98, HEAVE],
-      [0.601, 0.447, SNAP],
+      [MARK.cuckoo.second + 0.001, 0.447, SNAP],
       [0.647, 0.41],
       [0.734, -0.37],
       [0.812, 0],
@@ -61,16 +62,16 @@ export const ALARM: HeadlinerPlan = {
       [0, -12],
       [0.253, -19],
       [0.404, -29],
-      [0.47, 3],
+      [MARK.cuckoo.first, 3],
       [0.55, -19],
-      [0.602, 3],
+      [MARK.cuckoo.second + 0.002, 3],
       [0.77, 0],
     ),
     across(
       'hammer',
       [0, 31],
       [0.415, 41],
-      [0.47, 17],
+      [MARK.cuckoo.first, 17],
       [0.548, 38],
       [0.609, 16],
       [0.747, 0],

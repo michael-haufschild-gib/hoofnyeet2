@@ -441,6 +441,10 @@ export class AssetLoader<
 
   /** Drops everything held of `slot`. */
   private free(slot: Slot<Id | MediaPath>): void {
+    if (slot.restoring) {
+      slot.restoring.abort();
+      delete slot.restoring;
+    }
     slot.bitmap?.close();
     slot.bitmap = null;
     slot.bytes = null;

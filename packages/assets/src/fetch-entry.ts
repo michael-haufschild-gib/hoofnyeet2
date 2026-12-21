@@ -7,6 +7,13 @@
 import type { CatalogEntry, Frame } from './catalog.ts';
 import type { MediaPort } from './media.ts';
 import { mediaUrl } from './media-url.ts';
+import {
+  foreground,
+  type InterruptedLoad,
+  sleeping,
+  unlessAborted,
+  wake,
+} from './suspend.ts';
 
 /**
  * How the loader treats the network (design §3.5): at most `parallel`
@@ -64,6 +71,7 @@ export type HeldBytes<K extends string> = {
   bytes: Uint8Array<ArrayBuffer> | null;
   bitmap: ImageBitmap | null;
   redecoding: Promise<ImageBitmap> | null;
+  restoring?: AbortController;
 };
 
 /** Decodes the kept bytes of a closed picture again. */
@@ -72,8 +80,16 @@ export async function restoreBitmap(
   slot: HeldBytes<string>,
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<ImageBitmap> {
+  const life = media.lifecycle;
+  slot.restoring = life && new AbortController();
+  const hold = slot.restoring;
   try {
-    const bitmap = await media.decodeImage(bytes, slot.entry.crop ?? undefined);
+    while (life && hold && sleeping(life, hold.signal))
+      await wake(life, hold.signal);
+    hold?.signal.throwIfAborted();
+    const bitmap = await picture(media, slot.entry, bytes, hold?.signal);
+    while (life && hold && sleeping(life, hold.signal))
+      await wake(life, hold.signal);
     if (slot.bytes === bytes) {
       slot.bitmap = bitmap;
       return bitmap;
@@ -81,7 +97,10 @@ export async function restoreBitmap(
     bitmap.close();
     throw new Error(`${slot.id} was released while it was decoded again`);
   } finally {
-    if (slot.bytes === bytes) slot.redecoding = null;
+    if (slot.bytes === bytes) {
+      slot.redecoding = null;
+      if (hold) delete slot.restoring;
+    }
   }
 }
 
@@ -200,32 +219,16 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * `work`'s value, or a rejection with the abort reason once `signal`
- * aborts first; a value that comes after that goes to `discard`, so a late
- * bitmap is closed rather than leaked.
- */
-function unlessAborted<T>(
-  work: Promise<T>,
-  signal: AbortSignal,
-  discard: (late: T) => void,
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const stop = () => reject(signal.reason);
-    if (signal.aborted) stop();
-    else signal.addEventListener('abort', stop, { once: true });
-    work.then(
-      (value) => {
-        signal.removeEventListener('abort', stop);
-        if (signal.aborted) discard(value);
-        else resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', stop);
-        reject(error);
-      },
-    );
-  });
+function picture(
+  media: MediaPort,
+  entry: Wanted,
+  bytes: Uint8Array<ArrayBuffer>,
+  signal?: AbortSignal,
+) {
+  const decoding = media.decodeImage(bytes, entry.crop ?? undefined);
+  return signal
+    ? unlessAborted(decoding, signal, (late) => late.close())
+    : decoding;
 }
 
 /** The bitmap of a picture, the registration of a font; nothing for a sound. */
@@ -241,12 +244,7 @@ async function decoded(
     (entry.kind === 'image' && images === 'encoded')
   )
     return null;
-  if (entry.kind === 'image')
-    return unlessAborted(
-      media.decodeImage(bytes, entry.crop ?? undefined),
-      signal,
-      (late) => late.close(),
-    );
+  if (entry.kind === 'image') return picture(media, entry, bytes, signal);
   const face = media.addFont(entry.family, entry.weight, bytes, signal);
   await unlessAborted(face, signal, () => undefined);
   return null;
@@ -273,25 +271,53 @@ function failedAttempt(
   };
 }
 
-/** One attempt under the deadline. */
-async function attempt(
+/** Only the first attempt can use reserved bytes. Reopening its interrupted
+ * decode uses the same body without changing the retry count. */
+function attempt(
   media: MediaPort,
   entry: Wanted,
   signal: AbortSignal,
   attempts: number,
   plan: AttemptPlan,
 ): Promise<Fetched> {
+  const held = attempts === 1 ? plan.bytes : null;
+  if (!media.lifecycle)
+    return request(media, entry, signal, attempts, plan.images, held);
+  return foreground(media.lifecycle, signal, (interval) =>
+    request(
+      media,
+      entry,
+      signal,
+      attempts,
+      plan.images,
+      interval.bytes ?? held,
+      interval,
+    ),
+  );
+}
+
+/** One uninterrupted request under the deadline. */
+async function request(
+  media: MediaPort,
+  entry: Wanted,
+  signal: AbortSignal,
+  attempts: number,
+  images: ImageMode,
+  bytes: Uint8Array<ArrayBuffer> | null,
+  interval?: InterruptedLoad,
+): Promise<Fetched> {
   if (signal.aborted) return ABORTED;
   const work = new AbortController();
   const stop = () => work.abort(signal.reason);
   signal.addEventListener('abort', stop, { once: true });
+  const off = interval?.observe(work);
   let expired = false;
   const timer = setTimeout(() => {
     expired = true;
     work.abort();
   }, LOAD_POLICY.timeoutMs);
   const beforeBitmap =
-    entry.kind === 'image' && plan.images === 'bitmap'
+    entry.kind === 'image' && images === 'bitmap'
       ? media.beforeBitmap
       : undefined;
   let phase: Phase = 'waiting';
@@ -302,11 +328,11 @@ async function attempt(
       await unlessAborted(ready, work.signal, () => undefined);
       work.signal.throwIfAborted();
     }
+    interval?.checkpoint(work.signal);
     phase = 'network';
-    // A bad reservation gets the same two fresh attempts as bad network bytes.
-    let bytes = attempts === 1 ? plan.bytes : null;
     if (!bytes) {
       const response = await media.fetch(mediaUrl(entry.url), work.signal);
+      interval?.checkpoint(work.signal);
       if (!response.ok) {
         const message = `HTTP ${response.status}`;
         return {
@@ -318,6 +344,7 @@ async function attempt(
         };
       }
       bytes = new Uint8Array(await response.arrayBuffer());
+      interval?.checkpoint(work.signal, bytes);
     }
     // The consumer can disappear during a download. Keep these bytes
     // compressed. Recovery uses redecode(), directly on the decoder.
@@ -327,12 +354,14 @@ async function attempt(
       await unlessAborted(waiting, work.signal, () => undefined);
       work.signal.throwIfAborted();
     }
+    interval?.checkpoint(work.signal);
     phase = 'decode';
-    const bitmap = await decoded(media, entry, bytes, work.signal, plan.images);
+    const bitmap = await decoded(media, entry, bytes, work.signal, images);
     return { kind: 'ok', bytes, bitmap };
   } catch (error) {
     return failedAttempt(error, signal, attempts, phase, expired);
   } finally {
+    off?.();
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
     work.abort();

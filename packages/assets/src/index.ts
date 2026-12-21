@@ -24,8 +24,13 @@
  *   LoadOptions.priority orders waiting work by its most urgent live
  *   owner. Active work keeps its slot and retries rejoin the queue.
  * - MediaPort: the page under the loader (fetch, picture decode, font
- *   faces); webMedia() is the page's own.
- * - refreshModulePreloads: recover missing build files on manual reload.
+ *   faces); webMedia(beforeBitmap?, lifecycle?) is the page's own. Only
+ *   pass a lifecycle for a player that must stop loading when hidden.
+ *   AssetLoader then parks requests and restore decodes, aborts transfers
+ *   and reopens the interrupted attempt on visibility without spending a
+ *   retry. Complete bodies stay available. Release also cancels parked work.
+ * - refreshModulePreloads: recover missing build files relative to the
+ *   document directory on manual reload.
  * - mediaUrl: a public path at this build's version (`?v=` and 12 hex
  *   digits of the file's SHA-256), unchanged outside a build.
  */

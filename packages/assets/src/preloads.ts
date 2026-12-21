@@ -10,7 +10,7 @@ function received(url: string) {
 }
 
 function missingFiles() {
-  const prefix = document.location.origin + '/assets/';
+  const prefix = new URL('./assets/', document.location.href).href;
   const links = document.querySelectorAll<HTMLLinkElement>(
     'link[rel=modulepreload][as=script], link[rel=stylesheet]',
   );

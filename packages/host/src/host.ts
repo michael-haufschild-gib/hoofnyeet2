@@ -259,7 +259,10 @@ export function prepareHost(
   const wallMs = () => Date.now();
   const boot = openBoot(p.kv, wallMs());
   const budget = createBudget(DEVICE_BUDGETS[p.deviceClass]);
-  const loader = new AssetLoader(o.catalog, webMedia());
+  const loader = new AssetLoader(
+    o.catalog,
+    webMedia(undefined, p.suspendMedia),
+  );
   const audio = new AudioEngine({
     createContext: webAudioContext,
     budget,

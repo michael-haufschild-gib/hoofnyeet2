@@ -46,6 +46,13 @@ const edits = [
     "show({ kind: 'failed', plan, reloadHost: stuck ? host : null });",
     M + '.mark("failed");$&',
   ],
+  [
+    GAME + 'ui/paper/loading.tsx',
+    'mark: () => ready.set(ready.get() + 1),',
+    'mark: () => { ready.set(ready.get() + 1); if(from==="launch")' +
+      M +
+      '.mark("mediaSet" + ready.get()); },',
+  ],
   [GAME + 'view/context.ts', 'keepArt();', '$&' + M + '.mark("kit");'],
   [
     GAME + 'ui/fury-app.tsx',
@@ -101,7 +108,7 @@ const edits = [
   ],
   [
     PACKAGES + 'assets/src/fetch-entry.ts',
-    'const bitmap = await decoded(media, entry, bytes, work.signal, plan.images);',
+    'const bitmap = await decoded(media, entry, bytes, work.signal, images);',
     'const decoding=performance.now();$& if(bitmap)' +
       M +
       '.decoded(entry.url,decoding);',
@@ -151,7 +158,7 @@ const edits = [
   ],
   [
     PACKAGES + 'assets/src/fetch-entry.ts',
-    'const bitmap = await media.decodeImage(bytes, slot.entry.crop ?? undefined);',
+    'const bitmap = await picture(media, slot.entry, bytes, hold?.signal);',
     'const decoding=performance.now();$&' +
       M +
       '.decoded(slot.entry.url,decoding);',

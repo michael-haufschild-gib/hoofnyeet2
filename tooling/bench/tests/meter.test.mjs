@@ -259,32 +259,39 @@ void test('the benchmark instruments the live pause and every required producer 
   const root = join(import.meta.dirname, '..', '..', '..');
   const probe = furyProfilePlugin();
   const sources = shippedRoots(root).map((dir) => dir + '/**/*.{ts,tsx}');
-  let run;
-  let level;
-  let title;
-  let launch;
+  const changed = new Map();
   for (const file of globSync(sources, { cwd: root })) {
     const path = join(root, file);
     const output = probe.transform(readFileSync(path, 'utf8'), path);
-    if (path.endsWith(join('packages', 'host', 'src', 'run.ts')))
-      run = output?.code;
-    if (path.endsWith(join('packages', 'host', 'src', 'level.ts')))
-      level = output?.code;
-    if (path.endsWith(join('ui', 'title-plan.ts'))) title = output?.code;
-    if (path.endsWith(join('ui', 'fury-app.tsx'))) launch = output?.code;
+    if (output) changed.set(path, output.code);
   }
   probe.buildEnd(null);
+  const ui = (name) => changed.get(join(root, 'games/fury/src/ui', name));
+  const host = (name) => changed.get(join(root, 'packages/host/src', name));
+  const media = changed.get(join(root, 'packages/assets/src/fetch-entry.ts'));
   assert.match(
-    level,
+    ui('paper/loading.tsx'),
+    /ready\.set\(ready\.get\(\) \+ 1\); if\(from==="launch"\)globalThis\.__furyBench\.mark\("mediaSet" \+ ready\.get\(\)\);/,
+  );
+  assert.match(
+    media,
+    /await decoded\([^;]+; if\(bitmap\)globalThis\.__furyBench\.decoded\(entry\.url,decoding\);/,
+  );
+  assert.match(
+    media,
+    /await picture\([^;]+;globalThis\.__furyBench\.decoded\(slot\.entry\.url,decoding\);/,
+  );
+  assert.match(
+    host('level.ts'),
     /__furyBench\.input\(action,eventMs,!this\.live\);if \(this\.live\) this\.runner\.input/,
   );
-  assert.match(title, /readBoot\(\).*__furyBench\.boot/);
+  assert.match(ui('title-plan.ts'), /readBoot\(\).*__furyBench\.boot/);
   assert.match(
-    launch,
+    ui('fury-app.tsx'),
     /__furyBench\.options\(optionsFor\(plan, save, FURY_BOOT\.seed\),plan\.free\)/,
   );
   assert.match(
-    run,
+    host('run.ts'),
     /__furyBench\.pause\(\);return this\.level\?\.runner\.pause\(effect\.reason\);/,
   );
 });

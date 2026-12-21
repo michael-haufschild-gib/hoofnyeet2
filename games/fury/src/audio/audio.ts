@@ -17,6 +17,7 @@ import {
   type DeviceClass,
   type FramePort,
   type HapticsPort,
+  type LifecyclePort,
   type Scope,
   type Signal,
 } from '../../../../packages/core/src/index';
@@ -113,10 +114,14 @@ export class FuryAudio {
       readonly frames: FramePort;
       readonly haptics: HapticsPort;
       readonly deviceClass?: DeviceClass;
+      readonly suspendMedia?: LifecyclePort;
     },
     beforeBitmap?: MediaPort['beforeBitmap'],
   ) {
-    this.files = new AssetLoader(FURY_CATALOG, webMedia(beforeBitmap));
+    this.files = new AssetLoader(
+      FURY_CATALOG,
+      webMedia(beforeBitmap, page.suspendMedia),
+    );
     this.limit = page.deviceClass === 'desktop' ? 4 : 2;
     this.engine = engine;
     this.haptics = page.haptics;

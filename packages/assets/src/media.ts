@@ -3,10 +3,13 @@
  * loader is the only code that fetches media, through this port.
  */
 
+import type { LifecyclePort } from '@kiln/core';
 import type { Frame } from './catalog.ts';
 
 /** What the loader asks of the page. webMedia() is the page's own; @kiln/testkit fakes it in node. */
 export interface MediaPort {
+  /** Only embedded loaders keep work dormant until this lifecycle is visible. */
+  readonly lifecycle?: LifecyclePort;
   /**
    * Requests `url` and resolves with the response, whatever its status.
    * Rejects when no response comes (offline, refused, reset) and with an
@@ -40,7 +43,10 @@ export interface MediaPort {
  * colour conversion and premultiplication (as Pixi decodes), and FontFace
  * added to document.fonts.
  */
-export function webMedia(beforeBitmap?: MediaPort['beforeBitmap']): MediaPort {
+export function webMedia(
+  beforeBitmap?: MediaPort['beforeBitmap'],
+  lifecycle?: LifecyclePort,
+): MediaPort {
   // Capacitor's WebKit handler gives a plain local media response status 0.
   // One open-ended range returns a normal 206 with the whole file, preserving HTTP failure handling.
   const bundled =
@@ -48,6 +54,7 @@ export function webMedia(beforeBitmap?: MediaPort['beforeBitmap']): MediaPort {
     globalThis.location.host === 'localhost';
   return {
     beforeBitmap,
+    lifecycle,
     fetch: (url, signal) => {
       if (bundled && /^\/[^/\\?#][^?#]*\.mp3(?:[?#]|$)/i.test(url))
         return fetch(url, { signal, headers: { Range: 'bytes=0-' } });

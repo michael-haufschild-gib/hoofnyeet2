@@ -18,9 +18,11 @@ import {
   bossAmmo,
   bossAt,
   plusOneAt,
+  REALMS,
   type RealmId,
 } from '../../sim/content/realms';
 import type { ActorId } from '../../sim/content/roster';
+import type { FuryState } from '../../sim/types/types';
 import { actorPath, headlinerPath, sheetPath } from '../../posters';
 import { railStrip, tracksideCast, tracksideFiles } from '../arena/supporters';
 
@@ -88,13 +90,14 @@ function realmCast(
   stop: number,
   localFarm: boolean,
   prizes: boolean,
+  chase: boolean,
 ) {
-  // Both procedural Farm waves are tier zero. The scripted chase adds one runner.
-  // Keep the union through Again, even if the tutorial flag changes after death.
+  // Both procedural Farm waves and Rampage use grunts. Only the scripted chase adds a runner.
   const firstFarm = stop === 0 && realm.id === 'farm';
   const cast: ActorId[] = firstFarm
-    ? [...realm.cast.grunt, 'fireGoose']
+    ? [...realm.cast.grunt]
     : Object.values(realm.cast).flat();
+  if (firstFarm && chase) cast.push('fireGoose');
   // Even the fourth boss escort is below the guestShare threshold.
   if (stop >= 4) cast.push(...GUESTS[realm.id]);
   if (!firstFarm || !localFarm) cast.push(realm.shot, ...EVERYWHERE);
@@ -262,6 +265,7 @@ export function stopArt(
   group: 'opening' | 'all' | 'travel' = 'all',
   actors?: Set<ActorId>,
   seed?: number,
+  tutorial?: FuryState['tutorial'],
 ) {
   const realm = realmAt(route, stop);
   const venue = venueAt(route, stop);
@@ -277,7 +281,11 @@ export function stopArt(
   // The Combine needs only the opening cast and its own egg. A one-stop Sun borrows other costumes.
   const localFarm = group === 'opening' || host === 'baler';
   const prizes = prizeBill(stop, venue, seed);
-  for (const actor of realmCast(realm, stop, localFarm, prizes))
+  // Match openingChart for live runs. Library and retention calls keep both openings.
+  const chase =
+    tutorial === undefined ||
+    (tutorial === true && route.length === REALMS.length);
+  for (const actor of realmCast(realm, stop, localFarm, prizes, chase))
     bring(paths, actor, needsPortrait(actor, stop, venue.level), actors);
   for (const file of tracksideFiles(realm.id)) paths.add(file);
   paths.add(railStrip(realm.id).page);

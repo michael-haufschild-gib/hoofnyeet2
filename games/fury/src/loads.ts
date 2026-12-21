@@ -72,7 +72,14 @@ export async function prepareFight(
     pages ? bookPractice('load') : undefined,
   ]);
   const portraits = art.prints.prepare(s.stop);
-  const venue = art.prepareStop(s.route, s.stop, undefined, cast, s.seed);
+  const venue = art.prepareStop(
+    s.route,
+    s.stop,
+    undefined,
+    cast,
+    s.seed,
+    s.tutorial,
+  );
   const combat = Promise.all([
     art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),
     ...Array.from(paths, (path) => art.load(path)),

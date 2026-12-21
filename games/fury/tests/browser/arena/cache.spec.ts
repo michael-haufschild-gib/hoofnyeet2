@@ -1,5 +1,7 @@
 import { test, type Page } from '@playwright/test';
+import { decodeSave, encodeSave } from '../../../../../packages/core/src/index';
 import { perfectBot, recordFury, specialBot } from '../../support/fury-bot';
+import { FURY_SAVE } from '../../../src/save/save';
 import { createFury } from '../../../src/sim/sim';
 import {
   continueFifth,
@@ -11,6 +13,7 @@ import {
   type SeekTaps,
   tapsIn,
   startRun,
+  storedFury,
 } from '../fury-fixtures';
 
 const FILE = /\.(webp|wasm|mp3|woff2)$/;
@@ -24,6 +27,59 @@ function arrivals(page: Page) {
   });
   return files;
 }
+
+test('a peer resetting the lesson after a Farm death keeps offline Again on the prepared procedural waves', async ({
+  page,
+  context,
+}) => {
+  const seed = 11;
+  await prepare(context, {
+    save: { tutorialDone: true },
+    boot: { hold: true, seed },
+  });
+  const files = arrivals(page);
+  await page.goto('/');
+  await startRun(page);
+  expect(files).not.toContain('/arcade/riot.webp');
+  expect(files).not.toContain('/arcade/cast/wingnuts.webp');
+  expect((await furyState(page)).tutorial).toBe(false);
+  await seekTick(page, 5000);
+  const again = page.getByRole('button', { name: /^Again/ });
+  await expect(again).toBeVisible();
+  const before = await storedFury(page);
+  const { value } = decodeSave(FURY_SAVE, () => before);
+  expect(value).toMatchObject({
+    tutorialDone: true,
+    run: { stop: 0, tries: 1 },
+  });
+  const peer = await context.newPage();
+  await peer.goto('/');
+  await peer.evaluate(([key, text]) => localStorage.setItem(key, text), [
+    FURY_SAVE.key,
+    encodeSave(FURY_SAVE, { ...value, tutorialDone: false }),
+  ] as const);
+  await peer.close();
+  await expect
+    .poll(() => page.evaluate(() => window.__kiln?.run.save.get()))
+    .toMatchObject({ tutorialDone: false, run: value.run });
+  const play = recordFury(
+    { seed, resume: value.run, retry: 'death' },
+    perfectBot,
+    (s) => s.phase === 'clear',
+  );
+  const at = files.length;
+  await context.setOffline(true);
+  await again.click();
+  await runPlaying(page);
+  expect((await furyState(page)).tutorial).toBe(false);
+  await seekTick(page, play.end, tapsIn(play));
+  expect(await furyState(page)).toMatchObject({
+    stop: 0,
+    phase: 'clear',
+    tally: { bosses: 1 },
+  });
+  expect(files.slice(at)).toEqual([]);
+});
 
 test('an offline Continue opens the inventory, spends a special, dies, shows the result and plays Again with no media requests', async ({
   page,

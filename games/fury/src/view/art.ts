@@ -230,12 +230,13 @@ export class FuryArt {
     perks?: readonly PerkId[],
     group?: 'opening' | 'all' | 'travel' | 'demolition',
     seed?: number,
+    tutorial?: FuryState['tutorial'],
   ) {
     const costume = this.prepareOutfit(arrivalOutfit(perks ?? [], stop));
     const actors = group && this.crops && new Set<ActorId>();
     // A cold prop needs the crossing cast but must claim the title's files synchronously.
     const cast = group === 'demolition' ? 'travel' : group;
-    const paths = stopArt(route, stop, cast, actors, seed);
+    const paths = stopArt(route, stop, cast, actors, seed, tutorial);
     const missing = [...paths].filter((path) => !this.loaded.has(path));
     if (missing.length === 0) return costume;
     const crops = actors && actorCrops(route, stop, actors);

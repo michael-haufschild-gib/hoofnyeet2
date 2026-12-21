@@ -135,6 +135,8 @@ function RunPage({ host, screen, onQuit }: RunProps) {
       { ...plan, seed: state.seed, resume: state.checkpoint },
       run.save.get(),
     );
+    // A peer can finish the lesson, but Again cannot add a chase the opening never loaded.
+    if (state.tutorial !== true) options.tutorial = state.tutorial;
     if (state.phase === 'dead') options.retry = 'death';
     else options.restarted = furyClock(state);
     setTicket(loadingTicket(state.stop, 'again'));

@@ -79,6 +79,10 @@ test('a title opened with a save from a newer version warns the player and never
   );
   await page.goto('/');
   await expect(page.getByRole('alert')).toContainText(/newer version/i);
+  // Firefox can still be waiting for a gesture before a mute is possible.
+  await page.getByRole('button', { name: 'Controls', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  expect(await storedFury(page)).toBe(newer);
   await page.getByRole('button', { name: 'Music on' }).click();
   await expect(page.getByRole('button', { name: 'Music off' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText(/newer version/i);

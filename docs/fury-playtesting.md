@@ -162,6 +162,34 @@ At 30 Hz, one frame lasts longer than the 33 ms allowed inside a pair. Using ind
 
 [Repeat the comparison](../games/fury/scripts/players/README.md#space-the-moves-or-chain-them). For human testing, try resting after each launch and then chaining once per opening. Ask which felt better before showing the clock.
 
+### Where the first wall sits · rules 101
+
+**Level 37 stopped half the remaining casual runs.** In the same 34 supercasual tours, eight beat level 36 on their first visit. Nobody did that at 37. Seventeen ran out of attempts there. Median grunt speed held at 693 world units per second in the replay sample. Overtime took away a heart and several routes to recover. The first wave could send two armored attackers together. Five supercasual pilots took damage in the opening 2.5 seconds of level 36, against 22 on level 37.
+
+Each row follows six modeled hands on three routes, at 30 and 60 Hz. Each row has 36 tours. The same hands play each course twice. The experiment stops after twelve losses on one level. The game still allows another try. The last two columns cover levels 40–45 and include failed attempts. One simultaneous pair counts as two presses. Rest counts hands-off stretches of at least one second.
+
+| Approach | Beat 29 | Beat 36 | Beat 40 | Beat 45 | Deaths in observed play | Presses per win | Combat at rest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Supercasual | 36 | 34 | 7 | 6 | 1,909 | 576 | 3% |
+| Regular | 36 | 36 | 31 | 20 | 1,017 | 431 | 19% |
+| Enthusiast | 34 | 30 | 13 | 12 | 1,419 | 130 | 50% |
+| Speedrunner | 36 | 21 | 11 | 11 | 1,013 | 259 | 24% |
+| Enthusiast with rehearsed pairs | 36 | 36 | 36 | 36 | 78 | 120 | 55% |
+| Speedrunner with rehearsed pairs | 36 | 36 | 36 | 36 | 3 | 120 | 53% |
+
+**Timing the first pair changed the result.** The basic speedrunner kept trying #03. One thumb started POWER before the other could travel from YEET to SPECIAL. In 18 of 25 failed tours every plan on the final level was the same move. Even at 60 Hz, 10,598 of 11,355 pairs landed more than 33 ms apart. A faster player who repeats the same mistake can lose earlier than a player who sticks with two simple moves.
+
+The rehearsed pilot waits for both thumbs, schedules the two presses between glances and switches after two unsuccessful attempts. The runner also learns which thumb starts a pair and keeps an order of moves in memory. Those changes work together. With a 5% chance of a phrase slip, 10,190 of 11,053 completed phrases launched the intended attack and 9,990 earned contact or a save. These numbers describe simulated execution. Learning and recall still need human tests.
+
+**Gold gets scarcer.** The supercasual pilot averaged 8, 13, 17, 28 and 39 eligible combat seconds between payments across levels 1–9, 10–19, 20–29, 30–39 and 40–45. Count time when a target is alive or due, including retries. Only count pairs of payments in the same tour and level band. Only ten of the original 36 supercasual tours entered level 40.
+
+To repeat from the repository root, run the first command for all four styles. Run the second for the same advanced hands with rehearsed pairs.
+
+```sh
+node --import tsx games/fury/scripts/players/run.mjs --cohort=all --participant=72 --participants=6 --seeds=41887,71933,163819 --hz=30,60 --orientation=portrait --levels=45 --tries=12 --sight=feel --from-memory
+node --import tsx games/fury/scripts/players/run.mjs --cohort=enthusiast,speedrunner --participant=72 --participants=6 --seeds=41887,71933,163819 --hz=30,60 --orientation=portrait --levels=45 --tries=12 --sight=feel --from-memory --paced --pinch
+```
+
 ### What a bigger move book buys · rules 101
 
 Twelve matched simulated careers per row used the same shopping and retry rules. Each started on the farm with an empty book. The limit was the first 8, 20 or 32 moves as they became available, or everything earned. The player could lose up to twelve times at one level. A clean finish means beating level 200 without any deaths.
@@ -182,6 +210,21 @@ The fastest two rows tied on time. Learning the remaining pages still gave the p
 Each rate includes failed attempts. Compare time and effort across rows that finished the same stretch. The eight-move player never cleared level 174. A different set of six pairings even finished with twelve moves and chains, losing 36 to 62 lives each. No minimum book size follows from this exercise. A real player also has to remember the moves.
 
 To repeat, use the [paced comparison](../games/fury/scripts/players/README.md#space-the-moves-or-chain-them) with `--participants=3`, first `--participant=72 --seeds=71933`, then `--participant=75 --seeds=163819`. Set `--knows` to 8, 20, 32 or 1 (all earned). Each case runs at 30 and 60 Hz. Compare the same hands with and without `--chain`. The two courses award move 50 at levels 184 and 201 respectively.
+
+### Can a runner leave out the hard pages?
+
+Six matched hands tried six different selections. Four repeated an earlier full-book run and two tried a new course. All six runners could finish without a death using the first 45 moves. Leaving out all six moves with at least four pairs still gave four clean tours. Leaving out twelve difficult moves cost 14 deaths between levels 160 and 200 and two earlier deaths. Between levels 160 and 200 the full book earned the Fresh bonus on 93% of paid moves. The twelve omissions brought that down to 6.5%.
+
+| Pages used as earned | First wins at levels 160–200 | Deaths there | Presses per win | Combat seconds per win |
+| --- | ---: | ---: | ---: | ---: |
+| First 38 | 243/246 | 3 | 181.84 | 55.50 |
+| First 44 | 245/246 | 1 | 185.09 | 55.71 |
+| First 45 | 246/246 | 0 | 186.41 | 55.94 |
+| All | 246/246 | 0 | 185.64 | 55.74 |
+| Omit six | 244/246 | 2 | 185.15 | 56.64 |
+| Omit twelve | 233/246 | 14 | 187.17 | 57.79 |
+
+The hands were 72 and 73 on seed 71933, 75 and 76 on 163819, 74 and 77 on 834743. The first of each pair ran at 30 Hz and the second at 60 Hz. Follow the paced comparison without chaining. For the omissions, exclude pages 28, 35, 40, 43, 45 and 50 from the pilot's choices. For twelve, also exclude 29, 30, 33, 34, 38 and 49. Keep the game's earned roster intact.
 
 ## Ask people after the fight
 

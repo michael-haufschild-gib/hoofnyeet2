@@ -1,12 +1,16 @@
 # Hoof & Yeet · Game design review
 
-## December 20 · playing by feel
+## December 21 · playing by feel
 
 **A speedrunner should be able to ride the blur.** Learn a few phrases, learn how long each buys you, and choose when to kick through the fireworks or rest. A first-time masher should still get a spectacular result from ordinary kicks. Keep the mess. Give the player a clear start, contact and payoff for the thing they caused.
 
-**Let the music carry the chaos.** Buttercup can nod along and incoming crowds can follow the track. Players enter a [POWER move](fury-moves.md) whenever they want. Each press gives 200 ms for the next, with 33 ms between the buttons of a pair. Earlier simulations with fixed musical counts describe the retired rules.
+**Let the music carry the chaos.** Buttercup can nod along and incoming crowds can follow the track. Players enter a [POWER move](fury-moves.md) whenever they want. Each press gives up to **350 ms** for the next. Two presses within **33 ms** form a pair. Let Buttercup kick again the instant a move starts. The player can also take their thumbs off while the attack finishes.
 
-**Watch the second wall.** All twelve casual mashers reached 30 after early recovery and a double-kick opportunity against repeating bosses. Only two cleared 45 in ten attempts per level. Check how many use their first POWER ticket and whether a phrase gives them a real break. Keep the overloaded stage and the instant kicks.
+**Give both thumbs a reason to learn.** In [216 simulated tours](fury-playtesting.md#where-the-first-wall-sits--rules-101), every supercasual player beat level 29 and six of 36 beat level 45. Level 37 was the pinch point. Rehearsed runners could keep both thumbs off the glass for 53% of combat at levels 40–45. The same hands chasing speed kept fumbling move #03. Have people try that move on their phones. Watch whether the second thumb is still travelling when the first starts the pair.
+
+**The payoff has to survive a second attack.** Kick during the first gag, start the next move and look for three things on mute. Buttercup should turn immediately. The first prop should still hit the enemy it was aimed at. An automatic weapon should leave the player's punchline on screen. Check that on a narrow phone, after a rotation and with reduced motion.
+
+**Keep the choice between speed and rest.** In [twelve matched runs](fury-playtesting.md#what-a-bigger-move-book-buys--rules-101), chaining with the full book saved roughly 12–16 minutes of fighting over 200 levels. It also cost several thousand more presses. Let the player decide whether a faster finish is worth the effort.
 
 ## Earlier review · December 19 · rules 55
 

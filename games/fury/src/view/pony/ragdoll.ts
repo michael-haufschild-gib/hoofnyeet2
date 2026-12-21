@@ -68,6 +68,8 @@ export class GoreWorld {
   private readonly flung: Flung[] = [];
   private readonly fallStep: number;
   private ticks = 0;
+  // Integrate the new floor once. A despawn also needs one real cleanup step.
+  private pendingStep = true;
 
   /** A world of `loader`'s pulled down by `gravity` px/s², whose stumps bleed through `bleed`. */
   constructor(
@@ -173,9 +175,11 @@ export class GoreWorld {
 
   /** One step: held bodies whose hold is over let go, the dead pony moves, and each tumbling body's place is kept. */
   private step(): void {
+    if (!this.pendingStep && !this.doll && !this.flung.length) return;
     for (const f of this.flung) this.release(f);
     this.doll?.beforeStep();
     this.world.step();
+    this.pendingStep = false;
     this.doll?.afterStep(this.bleed);
     const n = this.world.read(this.read) * physics.BODY_STRIDE;
     for (let o = 0; o < n; o += physics.BODY_STRIDE) {
@@ -194,7 +198,10 @@ export class GoreWorld {
 
   /** Despawns `f`'s body, if it has one, leaving it where it was. */
   private freeze(f: Flung): void {
-    if (f.body !== null) this.world.despawn(f.body);
+    if (f.body !== null) {
+      this.world.despawn(f.body);
+      this.pendingStep = true;
+    }
     f.body = null;
     f.state = 'frozen';
   }

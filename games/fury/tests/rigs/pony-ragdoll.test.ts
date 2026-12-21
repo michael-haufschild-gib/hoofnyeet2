@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { createScope } from '../../../../packages/core/src/index';
 import { loadPhysics } from '../../../../packages/physics/src/index';
 import {
@@ -157,6 +157,83 @@ void test('a gore world steps every second sim tick: a box flung with a 1-step h
     ],
   );
   world.free();
+});
+
+async function measuredWorld(t: TestContext) {
+  const loader = await loadPhysics();
+  const made = t.mock.method(loader, 'world');
+  const world = new GoreWorld(loader, 2300, 8, () => {});
+  const raw = made.mock.calls[0]?.result;
+  made.mock.restore();
+  t.after(() => world.free());
+  if (!raw) assert.fail('Missing Rapier world');
+  return { world, raw };
+}
+
+void test('an empty gore world steps once for the floor and once to retire a body, keeping odd ticks for the next hold', async (t) => {
+  const { world, raw } = await measuredWorld(t);
+  const step = t.mock.method(raw, 'step');
+  const read = t.mock.method(raw, 'read');
+  const work = () => [step.mock.callCount(), read.mock.callCount()];
+  world.advance(1201);
+  assert.deepEqual(work(), [1, 1]);
+  assert.equal(world.alpha, 0.5);
+  const box = world.fling(BOX, 2);
+  world.advance(1);
+  assert.deepEqual([box.state, world.alpha], ['held', 0]);
+  world.advance(2);
+  assert.equal(box.state, 'tumbling');
+  assert.deepEqual(work(), [3, 4]);
+  world.drop(box);
+  world.advance(1);
+  assert.deepEqual(work(), [3, 4]);
+  world.advance(1);
+  assert.deepEqual(work(), [4, 5]);
+  world.advance(1200);
+  assert.deepEqual(work(), [4, 5]);
+  assert.equal(world.alpha, 0);
+});
+
+function impact(
+  { world, raw }: Awaited<ReturnType<typeof measuredWorld>>,
+  tick: number,
+  hits: number[][],
+) {
+  world.advance(1);
+  if (world.alpha === 0)
+    raw.contacts((a, b, speed) => hits.push([tick, a, b, speed]));
+}
+
+void test('skipping a vacant floor preserves real Rapier impacts and pose history across long odd gaps and immediate rethrows', async (t) => {
+  const quiet = await measuredWorld(t);
+  const control = await measuredWorld(t);
+  const steps = t.mock.method(control.raw, 'step');
+  for (const gap of [1201, 1199, 0]) {
+    // This cue stays held, outside Rapier, forcing the original full cadence.
+    const pending = control.world.fling(BOX, 3000);
+    const before = steps.mock.callCount();
+    const due = Math.floor(control.world.alpha + gap / 2);
+    control.world.advance(gap);
+    quiet.world.advance(gap);
+    assert.equal(steps.mock.callCount() - before, due);
+    assert.equal(pending.body, null);
+    control.world.drop(pending);
+    const a = control.world.fling(BOX, 2);
+    const b = quiet.world.fling(BOX, 2);
+    const reference: number[][] = [];
+    const impacts: number[][] = [];
+    for (let tick = 1; tick <= 480; tick++) {
+      impact(control, tick, reference);
+      impact(quiet, tick, impacts);
+      assert.equal(quiet.world.alpha, control.world.alpha);
+      assert.deepEqual(b, a);
+    }
+    assert.ok((reference[0]?.[3] ?? 0) > 100);
+    assert.deepEqual(impacts, reference);
+    assert.ok(a.still >= 4);
+    control.world.drop(a);
+    quiet.world.drop(b);
+  }
 });
 
 void test('a flying body gets the same rest signal with grouped frames and never settles at the crest', async () => {

@@ -69,23 +69,34 @@ function finish(window, profile, event, done) {
     return leave(window, profile);
   profile.closing = 'writing';
   const ticket = ++profile.ticket;
-  profile.timer = setTimeout(() => void done(ticket, false), 15000);
+  profile.timer = setTimeout(() => void done(ticket, 'waiting'), 30000);
   window.webContents.send('profile:finish', ticket);
 }
 
-async function failedSave(window, dialog) {
-  const choice = await dialog.showMessageBox(window, {
-    type: 'warning',
-    buttons: ['Return to game', 'Quit without saving'],
-    defaultId: 0,
-    cancelId: 0,
-    message: 'The latest progress could not be saved.',
-    detail: 'Return to the game to retry, or leave that progress behind.',
-  });
-  return choice.response === 1;
+async function confirmDiscard(window, dialog, signal, waiting) {
+  try {
+    const choice = await dialog.showMessageBox(window, {
+      signal,
+      type: 'warning',
+      buttons: ['Return to game', 'Quit without saving'],
+      defaultId: 0,
+      cancelId: 0,
+      message: waiting
+        ? 'Still waiting for the game to confirm your save.'
+        : 'The latest progress could not be saved.',
+      detail: waiting
+        ? 'You can wait here or return to the game. Quitting now may lose recent progress.'
+        : 'Return to the game to retry, or leave that progress behind.',
+    });
+    return choice.response === 1;
+  } catch {
+    if (!signal.aborted)
+      process.stderr.write('Could not confirm quit. Keeping the game open.\n');
+    return false;
+  }
 }
 
-async function drained(window, profile, dialog, notify, ticket, ok) {
+async function settleQuit(window, profile, dialog, notify, ticket, result) {
   if (
     profile.closing !== 'writing' ||
     ticket !== profile.ticket ||
@@ -93,13 +104,32 @@ async function drained(window, profile, dialog, notify, ticket, ok) {
   )
     return;
   clearTimeout(profile.timer);
-  profile.closing = 'answering';
-  if (ok !== true && !(await failedSave(window, dialog))) {
-    profile.closing = 'open';
-    notify(true);
-    return;
-  }
-  return leave(window, profile);
+  // A slow renderer can still confirm this ticket while the sheet is open.
+  profile.prompt?.abort();
+  if (result === 'saved') return leave(window, profile);
+  const waiting = result === 'waiting';
+  if (!waiting) profile.closing = 'answering';
+  const prompt = new AbortController();
+  profile.prompt = prompt;
+  const quit = await confirmDiscard(window, dialog, prompt.signal, waiting);
+  // Electron resolves an aborted message box as a cancellation. Only a
+  // player decision on the current sheet may reopen the profile.
+  if (prompt.signal.aborted || window.isDestroyed()) return;
+  profile.prompt = undefined;
+  if (quit) return leave(window, profile);
+  profile.closing = 'open';
+  notify(true);
+}
+
+function bindFiles(ipcMain, files, authorized) {
+  ipcMain.handle('profile:load', (event) => {
+    if (!authorized(event)) throw new Error('Profile access denied.');
+    return files.load();
+  });
+  ipcMain.handle('profile:commit', (event, job) => {
+    if (!authorized(event)) throw new Error('Profile access denied.');
+    return files.commit(job);
+  });
 }
 
 /** Only the game's main frame can use its profile. Closing drains the active revision once. */
@@ -110,29 +140,27 @@ export function attachProfile(window, ipcMain, files, dialog) {
     closing: 'open',
     ticket: 0,
     timer: undefined,
+    prompt: undefined,
   };
   const notify = observeWindow(window, profile);
   const authorized = (event) =>
     !window.isDestroyed() && trustedFrame(event, window.webContents);
-  ipcMain.handle('profile:load', (event) => {
-    if (!authorized(event)) throw new Error('Profile access denied.');
-    return files.load();
-  });
-  ipcMain.handle('profile:commit', (event, job) => {
-    if (!authorized(event)) throw new Error('Profile access denied.');
-    return files.commit(job);
-  });
+  bindFiles(ipcMain, files, authorized);
   ipcMain.on('profile:ready', (event) => {
     if (!authorized(event)) return;
     profile.ready = true;
     notify();
   });
-  const done = (ticket, ok) =>
-    drained(window, profile, dialog, notify, ticket, ok);
+  const done = (ticket, result) =>
+    settleQuit(window, profile, dialog, notify, ticket, result);
   window.on('close', (event) => finish(window, profile, event, done));
-  window.on('closed', () => clearTimeout(profile.timer));
+  window.on('closed', () => {
+    clearTimeout(profile.timer);
+    profile.prompt?.abort();
+  });
   ipcMain.on('profile:finished', (event, ticket, ok) => {
-    if (authorized(event)) return done(ticket, ok);
+    if (authorized(event))
+      return done(ticket, ok === true ? 'saved' : 'failed');
   });
 }
 

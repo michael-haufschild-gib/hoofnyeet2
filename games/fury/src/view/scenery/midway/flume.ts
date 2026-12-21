@@ -5,6 +5,15 @@ import type { MidwayWreck } from './wreck';
 import { midwayArc, midwayJoint, midwayMount } from './mechanism';
 
 const MOUTH = 4.36;
+const SEAT = { x: 8, y: 0 };
+const CROWN = { x: 26, y: 11 };
+const LAUNCH = 0.06;
+const HOP = 0.44;
+const LOOSE = 0.08;
+const TOSS = 0.9;
+const LAND = 0.71;
+const POOL = 1170;
+const RUNOUT = 52;
 
 /** Runs under the ribs on the rear incline and then in front of them on the return. */
 class Lifeguard {
@@ -69,21 +78,27 @@ class Lifeguard {
   }
 }
 
-/** Only the duck makes it out of the jaws. */
+/** The tube catches the passenger's head. The duck gets the job. */
 class Washout {
   readonly view = new Container({ label: 'abandoned tube' });
+  berth = POOL;
+  crop = 0;
+  loft = 112;
+  slip = 0;
   private readonly duck: Sprite;
   private readonly skull: Container;
   private readonly helmet: Sprite;
   private readonly pools: Sprite[] = [];
   private readonly splash: Sprite;
   private readonly drops: Sprite[] = [];
+  private readonly seat = { x: 0, y: 0 };
+  private readonly crown = { x: 0, y: 0 };
 
   constructor(layer: Container, art: MidwaySheet) {
     midwayJoint(this.view, art, 'ring', 0, 0, 31, 31);
     this.duck = midwayJoint(this.view, art, 'duck', -19, 1, 27, 35);
     this.skull = midwayMount(layer, art, 'skull', 957, 474, 35, 33);
-    this.helmet = midwayJoint(this.skull, art, 'cap', 35, 9, 22, 31);
+    this.helmet = midwayJoint(layer, art, 'cap', 0, 0, 22, 31);
     this.splash = midwayJoint(layer, art, 'spray', 1094, 644, 38, 27);
     for (let i = 0; i < 2; i++)
       this.pools.push(midwayJoint(layer, art, 'ripple', 0, 0, 50, 9));
@@ -104,6 +119,7 @@ class Washout {
     this.view.scale.set(-0.76, 0.76 * (1 - sink));
     this.view.rotation =
       0.75 * chute * (1 - ease.linear((t - 0.34) / 0.31)) - 0.54 * bounce;
+    this.duck.x = -19;
     this.duck.rotation = 0.47 * Math.sin(t * 13) * bounce;
     const peek = midwayArc(t - 0.05, 1.67);
     this.skull.visible = peek > 0;
@@ -112,33 +128,122 @@ class Washout {
     this.skull.scale.set(-0.52 * peek, 0.51 * peek);
   }
 
-  lodge(w: MidwayWreck) {
-    this.helmet.visible = true;
-    this.helmet.y = 11 - 17 * w.left.pulse - 24 * w.impact;
-    this.helmet.rotation = -0.36 * w.left.pulse;
-    this.skull.visible = true;
-    const k = w.mix(this.skull.scale.y, 0.75);
-    this.skull.scale.set(-k, k);
-    this.skull.rotation = w.mix(this.skull.rotation, -0.22 + 0.6 * w.swing);
-    this.skull.y = w.mix(this.skull.y, 472 - 8 * w.lift);
+  private launch(w: MidwayWreck, free: number) {
+    const { berth, crop } = this;
+    const hop = midwayArc(w.releaseAge - LAUNCH, HOP);
+    const dip = midwayArc(w.releaseAge - LAND, 0.22);
+    const bob = Math.sin(w.elapsed * 6);
+    const push = Math.min(63, (berth - 1021) * 0.71);
+    const nose = 1021 + push * w.power + (berth - 1021 - push) * free;
+    // Farther down the pool the wave flattens and the riders sit below the takings.
+    const drift = (Math.max(0, berth - POOL) / RUNOUT) * free;
+    const rise = (31 - 24 * crop) * hop + (11 - 6 * crop - 3 * drift) * w.lift;
+    const height =
+      559 +
+      26 * w.power +
+      48 * crop * w.power +
+      46 * drift +
+      8 * dip +
+      (3 - 2 * drift) * bob * free +
+      Math.max(0, 1110 - berth) * 0.48 * (1 - crop);
     if (!this.view.visible) {
       this.view.position.set(968, 551);
       this.view.scale.set(0);
     }
     this.view.visible = true;
-    this.view.x = w.mix(this.view.x, 1021 + 16 * w.right.pulse);
-    this.view.y = w.mix(this.view.y, 559 - 13 * w.lift);
-    this.view.rotation = w.mix(this.view.rotation, 0.24 + 0.37 * w.right.pulse);
-    this.view.scale.set(
-      w.mix(this.view.scale.x, -0.98),
-      w.mix(this.view.scale.y, 0.89),
+    this.view.x = w.mix(this.view.x, nose + (11 + 9 * crop) * w.right.pulse);
+    this.view.y = w.mix(this.view.y, height - rise);
+    const roll = 0.24 * (1 - free) + 0.47 * hop + 0.22 * w.swing - 0.14 * dip;
+    this.view.rotation = w.mix(
+      this.view.rotation,
+      roll * (1 - 0.6 * (crop + drift)),
     );
-    this.duck.rotation = 0.38 * Math.sin(w.elapsed * 6) + 0.54 * w.right.pulse;
-    this.splash.scale.set(1 + w.left.pulse, 1.2 + w.lift);
+    const size = 0.98 + 0.31 * w.power + 0.16 * free;
+    this.view.scale.set(
+      w.mix(this.view.scale.x, -size),
+      w.mix(this.view.scale.y, size - 0.09 * (1 - free) - 0.14 * dip),
+    );
+    this.duck.x = -19 - 11 * w.power;
+    this.duck.rotation =
+      (0.38 - 0.26 * free) * bob + 0.45 * w.right.pulse - 0.5 * dip;
+    if (w.releaseAge >= LOOSE) {
+      this.view.updateLocalTransform();
+      this.view.localTransform.apply(SEAT, this.seat);
+      this.duck.updateLocalTransform();
+      this.duck.localTransform.apply(CROWN, this.crown);
+      this.view.localTransform.apply(this.crown, this.crown);
+    }
+    // Where the boat lands on the outflow, its weight fans the spray out underneath it.
+    const wake = free * Math.max(crop, ease.smoothstep((1120 - berth) / 46));
+    this.splash.y = 644 + 17 * wake;
+    this.splash.scale.set(
+      1 + w.left.pulse + 0.3 * wake,
+      (1.2 + w.lift) * (1 - 0.73 * wake),
+    );
+  }
+
+  // The brim leaves the skull just before the roll. Let it fly on past the ring.
+  private promote(
+    w: MidwayWreck,
+    x: number,
+    y: number,
+    size: number,
+    tilt: number,
+  ) {
+    const t = w.releaseAge - LOOSE;
+    const worn = this.view.rotation - this.duck.rotation;
+    this.helmet.visible = true;
+    if (t >= TOSS) {
+      this.helmet.position.copyFrom(this.crown);
+      this.helmet.rotation = worn;
+      this.helmet.scale.set(-1.27, 1.27);
+      return;
+    }
+    const to = ease.outQuad(t / TOSS);
+    const arc = midwayArc(t, TOSS);
+    const seat = size * (22 + 10 * w.left.pulse + 24 * w.impact);
+    const left = x + Math.sin(tilt) * seat;
+    const top = y - Math.cos(tilt) * seat;
+    const brim = tilt + 0.38 * w.left.pulse - 0.42 * w.power;
+    const toss = 1.55 * this.loft + Math.max(0, this.berth - POOL) * 0.75;
+    this.helmet.position.set(
+      left + (this.crown.x - left) * to - 136 * this.crop * arc,
+      top + (this.crown.y - top) * to - toss * arc,
+    );
+    this.helmet.rotation = brim + (worn - brim) * to - 0.86 * arc;
+    const k = size + (1.27 - size) * to;
+    this.helmet.scale.set(-k, k);
+  }
+
+  lodge(w: MidwayWreck, free: number) {
+    this.launch(w, free);
+    const flip = ease.linear((w.releaseAge - 0.13) / (LAND - 0.13));
+    const size = w.mix(this.skull.scale.y, 0.75 + 0.31 * w.power);
+    const slip = this.slip * ease.outQuad(w.power);
+    const x = w.mix(this.skull.x, 955 + 16 * w.power + 0.31 * slip);
+    const y = w.mix(this.skull.y, 472 + 8 * w.power + slip - 8 * w.lift);
+    const tilt = w.mix(
+      this.skull.rotation,
+      -0.22 + 0.6 * w.swing + 0.48 * w.power,
+    );
+    this.promote(w, x, y, size, tilt);
+    // Catch the chin on the inner seam, even when later blows tip the tube.
+    const angle = this.view.rotation - 0.18 - 0.34 * w.left.pulse;
+    const targetX = this.seat.x + Math.sin(angle) * 27 * size;
+    const targetY = this.seat.y - Math.cos(angle) * 27 * size;
+    const arc = midwayArc(flip, 1);
+    this.skull.visible = true;
+    this.skull.scale.set(-size, size);
+    this.skull.rotation = tilt + (angle - tilt + 2 * Math.PI) * flip;
+    this.skull.position.set(
+      x + (targetX - x) * flip - 36 * this.crop * arc,
+      y + (targetY - y) * flip - this.loft * arc,
+    );
   }
 
   private burst(t: number, tier: Tier) {
     const splash = midwayArc(t, 0.51);
+    this.splash.y = 644;
     this.splash.scale.set(0.9 + 0.45 * splash, 1 + 1.14 * splash);
     for (let i = 0; i < this.drops.length; i++) {
       const drop = this.drops[i];
@@ -191,6 +296,18 @@ export class FuneraryFlume {
       this.streams.push(midwayJoint(this.view, art, 'jet', 0, 0, 46, 24));
   }
 
+  /** Steer round the right scoreboard on short screens and stay inside the print on tall ones. */
+  fitSky(top: number, visible: number) {
+    const ceiling = Math.max(0, -1024 * top);
+    this.wash.crop = ease.smoothstep((ceiling - 215) / 136);
+    const room = ease.smoothstep((ceiling - 435) / 95);
+    const runout = RUNOUT * ease.smoothstep((190 - ceiling) / 80);
+    const dock = POOL + runout - 60 * (this.wash.crop + room);
+    this.wash.berth = Math.max(1050, Math.min(dock, 886 + 768 * visible - 124));
+    this.wash.slip = Math.min(156, Math.max(0, ceiling - 375));
+    this.wash.loft = 112 * (1 - ease.smoothstep((ceiling - 190) / 312));
+  }
+
   /** Highlights curve down through the teeth faster than the boat. @hot */
   frame(time: number, tier: Tier, wreck: MidwayWreck | null) {
     const t = time % 6.83;
@@ -198,16 +315,28 @@ export class FuneraryFlume {
     this.rider.loseHead(wreck);
     const entry = wreck ? Math.max(0, time - wreck.elapsed) % 6.83 : t;
     this.wash.frame(t - MOUTH, tier, entry - MOUTH);
-    if (wreck) this.wash.lodge(wreck);
+    let free = 0;
+    let pressure = 1;
+    if (wreck) {
+      free = ease.smoothstep((wreck.releaseAge - LAUNCH) / HOP);
+      pressure += 0.4 * wreck.lift + 0.28 * wreck.power;
+      this.wash.lodge(wreck, free);
+    }
+    const dx = (this.wash.view.x - 1103) * free;
+    const dy = (this.wash.view.y + 24 - 639) * free;
     for (let i = 0; i < this.streams.length; i++) {
       const jet = this.streams[i];
       if (!jet) continue;
-      const u = (time * 1.28 + i / 6) % 1;
-      const h = midwayArc(u, 1) * (1 + 0.4 * (wreck?.lift ?? 0));
       jet.visible = tier < 2 || i % 2 === 0;
-      jet.position.set(965 + 138 * u + (i % 2) * 8, 536 + 28 * u + 75 * u * u);
+      if (!jet.visible) continue;
+      const u = (time * 1.28 + i / 6) % 1;
+      const h = midwayArc(u, 1) * pressure;
+      jet.position.set(
+        965 + 138 * u + dx * u * u + (i % 2) * 8,
+        536 + 28 * u + (75 + dy) * u * u,
+      );
       jet.scale.set(h * 0.64, h * 0.91);
-      jet.rotation = -0.37 + 0.76 * u;
+      jet.rotation = -0.37 + (0.76 - 0.4 * free) * u;
     }
   }
 }

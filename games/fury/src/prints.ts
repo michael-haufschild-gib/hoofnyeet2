@@ -92,10 +92,13 @@ export class FuryPrints {
     const owner = {};
     try {
       const url = furyMediaPath(path);
+      // Start the smallest complete set after the music, ahead of queued
+      // effects. The first loading rivet still waits for all four decodes.
       const request = this.files.loadFile(url, 'image', {
         owner,
         signal,
         images: 'encoded',
+        priority: 'urgent',
       });
       await previous;
       let report = await request;

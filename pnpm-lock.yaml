@@ -187,6 +187,9 @@ importers:
       '@kiln/assets':
         specifier: workspace:*
         version: link:../../packages/assets
+      '@kiln/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@kiln/platform':
         specifier: workspace:*
         version: link:../../packages/platform

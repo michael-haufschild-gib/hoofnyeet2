@@ -11,6 +11,7 @@
   "references": [
     { "path": "../../games/fury" },
     { "path": "../../packages/assets" },
+    { "path": "../../packages/core" },
     { "path": "../../packages/platform" }
   ]
 }

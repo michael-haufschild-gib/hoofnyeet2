@@ -10,6 +10,7 @@
   "dependencies": {
     "@game/fury": "workspace:*",
     "@kiln/assets": "workspace:*",
+    "@kiln/core": "workspace:*",
     "@kiln/platform": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"

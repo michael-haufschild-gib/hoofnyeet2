@@ -85,6 +85,32 @@ function median(rows, key) {
   return rows.map((row) => row[key]).sort((a, b) => a - b)[1];
 }
 
+function utilization(rows) {
+  return {
+    gpuPercent: total(rows, 'gpuPercent') / rows.length,
+    cpuPercent: total(rows, 'cpuPercent') / rows.length,
+    temperatureC: total(rows, 'temperatureC') / rows.length,
+  };
+}
+
+function sustained(trials) {
+  const window = (key) => {
+    const rows = trials.map((trial) => trial[key]);
+    return {
+      gpuPercent: median(rows, 'gpuPercent'),
+      cpuPercent: median(rows, 'cpuPercent'),
+      temperatureC: median(rows, 'temperatureC'),
+    };
+  };
+  const all = trials.flatMap((trial) => trial.minutes);
+  return {
+    first: window('first'),
+    last: window('last'),
+    throttledMinutes: all.filter((row) => row.throttled).length,
+    peakC: Math.max(...all.map((row) => row.temperatureC)),
+  };
+}
+
 function summarizeTrial(trial) {
   const id = name('id', trial?.id);
   if (!Array.isArray(trial.minutes) || trial.minutes.length !== MINUTES)
@@ -97,6 +123,7 @@ function summarizeTrial(trial) {
     throw new Error(id + ' gameplay does not exceed the static baseline');
   numeric('hidden.seconds', trial.hidden?.seconds, Number.EPSILON);
   for (const key of HIDDEN) count('hidden.' + key, trial.hidden[key]);
+  const throttle = minutes.findIndex((row) => row.throttled);
   const frames = total(minutes, 'frames');
   const missed = total(minutes, 'missed');
   const expected = 60 * MINUTES * HZ;
@@ -109,6 +136,9 @@ function summarizeTrial(trial) {
     id,
     minutes,
     hidden: trial.hidden,
+    first: utilization(minutes.slice(0, 5)),
+    last: utilization(minutes.slice(-5)),
+    firstThrottledMinute: throttle < 0 ? null : throttle + 1,
     staticJoulesPerMinute: base,
     titleJoulesPerMinute: title - base,
     joulesPerMinute,
@@ -148,6 +178,7 @@ function summarizePower(input) {
   return {
     build: input.build.trim(),
     trials,
+    sustained: sustained(trials),
     belowStatic: trials
       .filter((row) => row.titleJoulesPerMinute < 0)
       .map((row) => row.id),
@@ -200,6 +231,31 @@ export function comparePower(original, current) {
   };
 }
 
+function heat(label, build) {
+  const { first, last, throttledMinutes, peakC } = build.sustained;
+  const compare = (key, unit) =>
+    first[key].toFixed(1) + unit + ' → ' + last[key].toFixed(1) + unit;
+  const noise = build.belowStatic.length
+    ? ' · title below static in ' + build.belowStatic.join(', ')
+    : '';
+  return (
+    label +
+    ' first → last 5 min · GPU ' +
+    compare('gpuPercent', '%') +
+    ' · ' +
+    compare('temperatureC', ' °C') +
+    ' · hottest minute ' +
+    peakC.toFixed(1) +
+    ' °C · throttled ' +
+    throttledMinutes +
+    '/' +
+    MINUTES * build.trials.length +
+    ' min' +
+    noise +
+    '\n'
+  );
+}
+
 function runPower(argv) {
   const { values } = parseArgs({
     args: argv.filter((arg) => arg !== '--'),
@@ -229,6 +285,8 @@ function runPower(argv) {
     'Power ' +
       dir +
       '\n' +
+      heat('Baseline', result.baseline) +
+      heat('Candidate', result.candidate) +
       result.reductionPercent.toFixed(2) +
       '% energy reduction · ' +
       result.titlePercent.toFixed(2) +

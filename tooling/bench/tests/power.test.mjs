@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { comparePower } from '../fury/power.mjs';
 
 // Exact numbers for testing the arithmetic only. No lab result ships in a fixture.
@@ -43,6 +54,82 @@ function pair() {
     fixture('candidate', [79, 81, 80]),
   ];
 }
+
+void test('the phone power command keeps a single overheated trial and below-static title readings visible on a passing comparison', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'fury-power-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const [a, b] = pair();
+  b.trials[2].settledTitle.joules = 59;
+  Object.assign(b.trials[1].minutes[17], { temperatureC: 46, throttled: true });
+  writeFileSync(join(cwd, 'a.json'), JSON.stringify(a));
+  writeFileSync(join(cwd, 'b.json'), JSON.stringify(b));
+  const path = fileURLToPath(new URL('../fury/power.mjs', import.meta.url));
+  const report = execFileSync(
+    process.execPath,
+    [path, '--baseline', 'a.json', '--candidate', 'b.json', '--check'],
+    { cwd, encoding: 'utf8' },
+  );
+  assert.match(
+    report,
+    /Baseline first → last 5 min · GPU 22\.0% → 37\.0% · 27\.0 °C → 34\.5 °C/,
+  );
+  assert.match(
+    report,
+    /Candidate .*hottest minute 46\.0 °C · throttled 2\/60 min · title below static in candidate-2/,
+  );
+  assert.match(
+    report,
+    /20\.00% energy reduction · 15\.00% title share · within energy limits/,
+  );
+  const dir = join(cwd, 'output', 'bench-fury');
+  const entries = readdirSync(dir);
+  assert.equal(entries.length, 1);
+  const results = JSON.parse(
+    readFileSync(join(dir, entries[0], 'summary.json'), 'utf8'),
+  );
+  assert.equal(results.candidate.trials[1].firstThrottledMinute, 18);
+  assert.equal(results.candidate.sustained.peakC, 46);
+});
+
+void test('a hot finish in just one trial remains visible beside the median of the three final five-minute windows', () => {
+  const [a, b] = pair();
+  const final = b.trials[1].minutes.slice(-5);
+  for (const row of final)
+    Object.assign(row, { gpuPercent: 100, temperatureC: 46, throttled: true });
+  const { baseline, candidate, failures } = comparePower(a, b);
+  assert.deepEqual(failures, []);
+  assert.deepEqual(baseline.sustained, {
+    first: { gpuPercent: 22, cpuPercent: 13, temperatureC: 27 },
+    last: { gpuPercent: 37, cpuPercent: 13, temperatureC: 34.5 },
+    throttledMinutes: 1,
+    peakC: 35.5,
+  });
+  assert.deepEqual(candidate.sustained, {
+    ...baseline.sustained,
+    throttledMinutes: 6,
+    peakC: 46,
+  });
+  assert.deepEqual(
+    candidate.trials.map((row) => row.firstThrottledMinute),
+    [20, 16, null],
+  );
+  assert.deepEqual(candidate.trials[1].last, {
+    gpuPercent: 100,
+    cpuPercent: 13,
+    temperatureC: 46,
+  });
+});
+
+void test('sustained GPU use takes each trial mean before its median so alternating spikes cannot cancel out', () => {
+  const [a, b] = pair();
+  for (const [i, trial] of b.trials.entries()) {
+    for (const [j, minute] of trial.minutes.slice(-5).entries())
+      minute.gpuPercent = i === j ? 100 : 20;
+  }
+  const { candidate } = comparePower(a, b);
+  assert.equal(candidate.sustained.last.gpuPercent, 36);
+  assert.equal(candidate.byMinute[19].gpuPercent, 20);
+});
 
 void test('power comparison subtracts static draw before comparing medians and accepts exact 20% and 15% boundaries', () => {
   const result = comparePower(...pair());

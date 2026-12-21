@@ -25,6 +25,7 @@ import {
   type CommonArt,
   STUNT_CELLS,
   arrivalOutfit,
+  desktopPictures,
   FALLOUT_SHEET,
   MUGS,
   SHOE_SHEET,
@@ -110,9 +111,9 @@ export class FuryArt {
       };
       return;
     }
+    this.track = desktopPictures(render);
     for (const [path, texture] of this.loaded)
-      render.trackPicture(texture, pictureUrl(path), this.files);
-    this.track = render.trackPicture.bind(render);
+      this.track(texture, pictureUrl(path), this.files);
   }
 
   /** Stop when the renderer declines an offer. The intro can retry that sheet. */

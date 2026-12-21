@@ -7,6 +7,7 @@ import type { MemoryBudget } from '@kiln/core';
 import type { Texture, WebGLRenderer } from 'pixi.js';
 import {
   PROP_BYTES,
+  stageBitmap,
   pooledBytes,
   releaseIdleScreen,
   UPLOAD_POLICY,
@@ -19,7 +20,8 @@ export interface UploadQueue<G extends string> {
   readonly beforeBitmap?: () => Promise<void> | undefined;
   /**
    * Register a loose picture under a loader. Phones upload and close it as
-   * it arrives. During a crossfade allow for two stages and their first draws.
+   * it arrives. A desktop can prebind the texture while keeping the original
+   * bitmap for collection and recovery. During a crossfade allow for two stages.
    * Standby waits for warm() to give the cast priority. A prop arriving
    * after the cast can use the same spare room immediately.
    */
@@ -123,6 +125,13 @@ export class Uploads<
     this.bank.trackPicture(texture, url, files);
     const renderer =
       mode !== 'standby' && this.host.drawable() ? this.host.renderer() : null;
+    if (!this.beforeBitmap) {
+      if (renderer) {
+        this.host.measure();
+        stageBitmap(this.budget, renderer, texture.source);
+      }
+      return;
+    }
     if (renderer) this.measureOpening(renderer, mode === 'crossfade');
     const admission = mode === 'prop' ? 'standby' : (mode ?? 'opening');
     const retired = this.refill ? Math.max(0, this.refill - pooledBytes()) : 0;

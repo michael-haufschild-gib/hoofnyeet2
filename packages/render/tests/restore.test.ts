@@ -6,6 +6,7 @@ import { glOf } from './support/gl.ts';
 import {
   advance,
   countDraws,
+  filePicture,
   flush,
   mockTimers,
   openHost,
@@ -173,4 +174,48 @@ void test('a loss in the middle of a restore abandons it: only the restore after
   assert.deepEqual([rig.events, host.state], [['lost', 'restored'], 'ready']);
   assert.deepEqual(pictures.redecoded, ['faces', 'faces']);
   host.dispose();
+});
+
+void test('a desktop opening binds its sheet before its first sprite, and one bitmap survives collection and restore', async (t) => {
+  const rig = await openHost();
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  const url = '/costumes.webp';
+  const file = await filePicture(rig, url, 576, 432, host.uploads.stageOpening);
+  const { texture, bitmap, files } = file;
+  const bill = () => [
+    budget.used('gpu'),
+    budget.used('imageCopies'),
+    bitmap.width,
+  ];
+  const bytes = 576 * 432 * 4;
+  assert.deepEqual(bill(), [bytes, bytes, 576]);
+  host.uploads.stageOpening(texture, url, files);
+  assert.deepEqual(bill(), [bytes, bytes, 576]);
+  texture.source.unload();
+  assert.deepEqual(bill(), [0, bytes, 576]);
+  host.uploads.stageOpening(texture, url, files);
+  assert.deepEqual(bill(), [bytes, bytes, 576]);
+  mockTimers(t);
+  await outage(t, rig);
+  assert.deepEqual(bill(), [0, bytes, 576]);
+  host.uploads.stageOpening(texture, url, files);
+  assert.deepEqual(bill(), [bytes, bytes, 576]);
+  file.release();
+  assert.deepEqual(bill(), [0, 0, 0]);
+});
+
+void test('a desktop opening leaves a spare sheet unbound when it would crowd out the next screen pass', async (t) => {
+  const rig = await openHost();
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  const used = budget.caps.gpu - 4 * 1024 * 1024;
+  budget.hold('artwork', 'gpu', used);
+  const url = '/visitor.webp';
+  const file = await filePicture(rig, url, 416, 416, host.uploads.stageOpening);
+  assert.deepEqual([budget.used('gpu'), file.bitmap.width], [used, 416]);
+  budget.release('artwork');
+  host.uploads.stageOpening(file.texture, url, file.files);
+  assert.equal(budget.used('gpu'), 416 * 416 * 4);
+  file.release();
 });

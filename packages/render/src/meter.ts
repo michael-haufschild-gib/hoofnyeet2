@@ -78,6 +78,19 @@ function sceneReserve(renderer: WebGLRenderer) {
   );
 }
 
+/** Bind an opening sheet on desktop with room left for the live backdrop and a second full-screen pass. */
+export function stageBitmap(
+  budget: MemoryBudget,
+  renderer: WebGLRenderer,
+  source: TextureSource,
+) {
+  const { width, height } = renderer.canvas;
+  const reserve = Math.max(CROSSFADE_RESERVE, 2 * width * height * 4);
+  if (budget.used('gpu') + pictureGpuBytes(source) + reserve > budget.caps.gpu)
+    return;
+  if (!renderer.gl.isContextLost()) renderer.texture.initSource(source);
+}
+
 /** A speculative bind must leave space for the next draw or a second transfer. */
 export function backdropFits(
   budget: MemoryBudget,

@@ -1,3 +1,4 @@
+import type { RenderHost } from '../../../../packages/render/src/index';
 import { catalog, type ImageId } from '../assets.gen';
 import { isGadget, type PerkId } from '../sim/types/perk-ids';
 import { mutatorsAt } from '../sim/gear/mutators';
@@ -103,6 +104,18 @@ const AUTO: Partial<Record<SuperId, readonly string[]>> = {
   jaws: ['/arcade/gnashers.webp'],
   ufo: [actorPath('ufo'), '/art/sprites/jam.webp'],
 };
+
+/** Keep the first rush, boss entrance and nuclear punchline off the upload path of a kick. */
+export function desktopPictures(
+  render: Pick<RenderHost, 'trackPicture' | 'uploads'>,
+): RenderHost['trackPicture'] {
+  return (texture, url, files) => {
+    const path = texture.source.label;
+    if (path.startsWith('/arcade/cast/') || AUTO.nuke?.includes(path))
+      render.uploads.stageOpening(texture, url, files);
+    else render.trackPicture(texture, url, files);
+  };
+}
 
 const APPROACH = [
   BANDWAGON,

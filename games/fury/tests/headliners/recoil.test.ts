@@ -52,6 +52,50 @@ function part(act: HeadlinerPerformance, name: string) {
   };
 }
 
+void test('the returning Rent Cock pulls his gloved hand back and dips the trapped shell between shots on either wing at 15 Hz', (t) => {
+  const { cast } = sparringRing(t, 290);
+  // Two sampling phases of the first wait on Shellac Falls.
+  for (const [seed, first, side] of [
+    [11, 196, 1],
+    [5, 208, -1],
+  ] as const) {
+    const { s } = bossBout(25, seed);
+    const rent = s.enemies.find((e) => e.actor === 'rent');
+    if (!rent) assert.fail('Missing Rent Cock');
+    assert.equal(rent.side, side);
+    cast.update(s, s.time, 0, 290);
+    const body = cast.headliner(rent.uid);
+    if (!body) assert.fail('Missing guest rig');
+    const key = findPerformer(body, 'key');
+    const shell = findPerformer(body, 'keyring');
+    const gown = findPerformer(body, 'gown');
+    const shot = bossLaunch(s, rent);
+    assert.equal(shot.actor, 'padlockEgg');
+    cast.fire(s, rent.uid, shot.uid);
+    const pull = [];
+    const dip = [];
+    const born = Math.round(rent.born / STEP);
+    for (let age = first; age <= first + 48; age += 8) {
+      while (s.step < born + age) stepOnce(s);
+      cast.update(s, s.time, 8 * STEP, 290);
+      assert.equal(rent.d, PERCH);
+      assert.equal(shell.visible, true);
+      assert.equal(shell.parent, key);
+      // Measure the white knuckles and shell against the coat, excluding the whole-body bob.
+      pull.push(gown.toLocal({ x: -62, y: -11 }, key).x);
+      dip.push(gown.toLocal({ x: 0, y: 0 }, shell).y);
+    }
+    assert.ok(Math.max(...pull) - Math.min(...pull) > 16, pull.join(', '));
+    assert.ok(Math.max(...dip) - Math.min(...dip) > 8, dip.join(', '));
+    assert.ok(
+      pull.indexOf(Math.max(...pull)) < pull.indexOf(Math.min(...pull)),
+    );
+    cast.clear();
+    assert.equal(shell.destroyed, true);
+    assert.equal(key.destroyed, true);
+  }
+});
+
 const flights = [
   [4, 'pilot', 'saucer', 'udder'],
   [14, 'tongue', 'brim', 'near'],

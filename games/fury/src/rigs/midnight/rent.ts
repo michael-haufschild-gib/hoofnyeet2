@@ -107,6 +107,12 @@ export const RENT_COCK: HeadlinerPlan = {
     heave('gown', [0, -2], [0.49, 2], [1, -2]),
     hinge('spur', [0, 0], [0.5, 0.045], [1, 0]),
   ],
+  // The shell sticks to the teeth. Its weight follows the sleeve tug,
+  // leaving the wrist free for the throw.
+  perch: [
+    across('key', [0, 0], [0.55, 0], [0.71, 11], [0.85, -10], [1, 0]),
+    heave('key', [0, 0], [0.6, 0], [0.76, 6], [0.9, -7], [1, 0]),
+  ],
   pitch: [
     hinge(
       'gown',

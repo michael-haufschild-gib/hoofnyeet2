@@ -17,7 +17,7 @@ import {
 import { deliverPlayer, verifyPlayer } from './delivery.mjs';
 import { desktopHost } from './desktop.mjs';
 import { mobileHost } from './mobile.mjs';
-import { rendererFiles } from './renderer.mjs';
+import { checkApplication, rendererFiles } from './renderer.mjs';
 
 const roots = [
   'index.html',
@@ -108,19 +108,6 @@ function modules(target, output) {
   ])
     assert.ok(names.has(name), 'Missing player entry ' + name);
   return fingerprint([...names].sort(compareText));
-}
-
-function checkApplication(files, records) {
-  const html = files.get('app/player/index.html').toString('utf8');
-  const urls = new Set(records.map((item) => item.url));
-  assert.match(html, /<script type="module" crossorigin src="\/assets\//);
-  for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g))
-    assert.ok(urls.has(url), 'Unknown HTML request ' + url);
-  assert.equal(
-    records.filter((item) => item.type === 'application/wasm').length,
-    1,
-    'Expected a single physics module',
-  );
 }
 
 /** Produce or independently reproduce one fully offline application, without touching web dist. */

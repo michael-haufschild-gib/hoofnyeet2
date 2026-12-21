@@ -88,3 +88,17 @@ export function rendererFiles(root, output, target) {
   records.sort((a, b) => compareText(a.path, b.path));
   return { files, records };
 }
+
+/** Confirm that the shell names a real entry and the build carries exactly one physics runtime. */
+export function checkApplication(files, records) {
+  const html = files.get('app/player/index.html').toString('utf8');
+  const urls = new Set(records.map((item) => item.url));
+  assert.match(html, /<script type="module" crossorigin src="\/assets\//);
+  for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g))
+    assert.ok(urls.has(url), 'Unknown HTML request ' + url);
+  assert.equal(
+    records.filter((item) => item.type === 'application/wasm').length,
+    1,
+    'Expected a single physics module',
+  );
+}

@@ -5,11 +5,13 @@ import {
   prepare,
   runPlaying,
   seekTick,
+  startRun,
   storedFury,
   titleBook,
 } from '../fury-fixtures';
 
 const TOUR = /\/assets\/tour-[\w-]+\.js(?:\?|$)/;
+const PRACTICE = /\/assets\/practice-[\w-]+\.js(?:\?|$)/;
 
 async function takeSix(page: Page) {
   const book = page.getByRole('dialog', { name: 'Moves' });
@@ -32,44 +34,54 @@ async function showDoor(page: Page, stop: number) {
   return keep;
 }
 
-test('the first five moves can reach the arena with the later cast offline', async ({
-  page,
-}) => {
-  const attempts: string[] = [];
-  await page.route(TOUR, (route) => {
-    attempts.push(route.request().url());
-    return route.abort('failed');
+for (const [stop, script, missing] of [
+  [17, PRACTICE, 'rehearsal code'],
+  [36, TOUR, 'the later cast'],
+] as const) {
+  test(`level ${stop + 1} reaches the arena with ${missing} offline`, async ({
+    page,
+  }) => {
+    const attempts: string[] = [];
+    await page.route(script, (route) => {
+      attempts.push(route.request().url());
+      return route.abort('failed');
+    });
+    await (await showDoor(page, stop)).click();
+    await runPlaying(page);
+    await seekTick(page, 5);
+    expect(attempts).toEqual([]);
   });
-  await (await showDoor(page, 36)).click();
-  await runPlaying(page);
-  await seekTick(page, 5);
-  expect(attempts).toEqual([]);
-});
+}
 
-test('the sixth award books its new actors before the first kick and recovers the same level after a lost script', async ({
-  page,
-}) => {
-  let lost = true;
-  const attempts: string[] = [];
-  await page.route(TOUR, (route) => {
-    attempts.push(route.request().url());
-    return lost ? route.abort('failed') : route.continue();
+for (const [stop, script, award] of [
+  [18, PRACTICE, 'first award books its rehearsal room'],
+  [39, TOUR, 'sixth award books its new actors'],
+] as const) {
+  test(`the ${award} before the first kick and recovers the same level after a lost script`, async ({
+    page,
+  }) => {
+    let lost = true;
+    const attempts: string[] = [];
+    await page.route(script, (route) => {
+      attempts.push(route.request().url());
+      return lost ? route.abort('failed') : route.continue();
+    });
+    const keep = await showDoor(page, stop);
+    expect(attempts).toEqual([]);
+    const save = await storedFury(page);
+    await keep.click();
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    await expect(retry).toBeFocused();
+    expect(await storedFury(page)).toBe(save);
+    expect(attempts).toHaveLength(1);
+    lost = false;
+    await retry.click();
+    await runPlaying(page);
+    await seekTick(page, 5);
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    expect(attempts).toHaveLength(2);
   });
-  const keep = await showDoor(page, 39);
-  expect(attempts).toEqual([]);
-  const save = await storedFury(page);
-  await keep.click();
-  const retry = page.getByRole('button', { name: 'Try again', exact: true });
-  await expect(retry).toBeFocused();
-  expect(await storedFury(page)).toBe(save);
-  expect(attempts).toHaveLength(1);
-  lost = false;
-  await retry.click();
-  await runPlaying(page);
-  await seekTick(page, 5);
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  expect(attempts).toHaveLength(2);
-});
+}
 
 test('a paused six-move book rehearses offline without fetching a script or a picture', async ({
   page,
@@ -81,6 +93,7 @@ test('a paused six-move book rehearses offline without fetching a script or a pi
   await runPlaying(page);
   await seekTick(page, 6);
   expect(files.filter((path) => TOUR.test(path))).toHaveLength(1);
+  expect(files.filter((path) => PRACTICE.test(path))).toHaveLength(1);
   const before = await storedFury(page);
   await context.setOffline(true);
   files.length = 0;
@@ -90,6 +103,99 @@ test('a paused six-move book rehearses offline without fetching a script or a pi
   await expect(floor.locator('.fury-practice-window')).toBeVisible();
   expect(files).toEqual([]);
   expect(await storedFury(page)).toBe(before);
+});
+
+async function holdFirstDrill(page: Page, result: 'fail' | 'arrive') {
+  const attempts: string[] = [];
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(PRACTICE, async (route) => {
+    attempts.push(route.request().url());
+    if (attempts.length > 1) return route.continue();
+    await pending;
+    return result === 'fail' ? route.abort('failed') : route.continue();
+  });
+  return { attempts, release };
+}
+
+async function leavePendingDrill(page: Page, attempts: string[]) {
+  const keep = await showDoor(page, 19);
+  const save = await storedFury(page);
+  const practice = page
+    .getByRole('dialog', { name: 'Moves' })
+    .getByRole('button', { name: 'Practice' });
+  const floor = page.getByRole('dialog', { name: 'Practice' });
+  await page.getByRole('button', { name: 'Moves', exact: true }).click();
+  await expect(practice).toBeFocused();
+  expect(attempts).toEqual([]);
+  await practice.click();
+  await expect.poll(() => attempts.length).toBe(1);
+  await expect(floor).toContainText('Setting up the ring');
+  await page.keyboard.press('Escape');
+  await expect(practice).toBeFocused();
+  return { keep, save, practice, floor };
+}
+
+test('a late drill script after leaving Moves cannot dress the stage or fetch its court during level one', async ({
+  page,
+}) => {
+  const { attempts, release } = await holdFirstDrill(page, 'arrive');
+  const court: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/stunt-court.webp')) court.push(request.url());
+  });
+  try {
+    const { save, floor } = await leavePendingDrill(page, attempts);
+    await page.keyboard.press('Escape');
+    const free = page.getByRole('button', { name: 'Free Play', exact: true });
+    await free.click();
+    const arrived = page.waitForResponse(PRACTICE);
+    release();
+    await (await arrived).finished();
+    await startRun(page, 'Play level 1');
+    await seekTick(page, 5);
+    await expect(floor).toHaveCount(0);
+    await expect(page.locator('.fury-canvas canvas')).toHaveCount(1);
+    expect(attempts).toHaveLength(1);
+    expect(court).toEqual([]);
+    expect(await storedFury(page)).toBe(save);
+  } finally {
+    release();
+  }
+});
+
+test('a canceled title drill shares its pending script with the next attempt and Retry supplies the arena', async ({
+  page,
+}) => {
+  const { attempts, release } = await holdFirstDrill(page, 'fail');
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    const { keep, save, practice, floor } = await leavePendingDrill(
+      page,
+      attempts,
+    );
+    await practice.click();
+    await expect(floor).toContainText('Setting up the ring');
+    expect(attempts).toHaveLength(1);
+    release();
+    const retry = floor.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeFocused();
+    await retry.click();
+    await expect(floor.getByRole('heading')).toHaveText('Contempt of Hoof');
+    await page.keyboard.press('Escape');
+    await expect(practice).toBeFocused();
+    await page.keyboard.press('Escape');
+    expect(await storedFury(page)).toBe(save);
+    await keep.click();
+    await runPlaying(page);
+    expect(attempts).toHaveLength(2);
+    expect(errors).toEqual([]);
+  } finally {
+    release();
+  }
 });
 
 test('a failed title rehearsal opens the same move on retry without starting an arena', async ({

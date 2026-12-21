@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Host } from '../../../../../packages/host/src/index';
-import { PracticePictures } from '../../practice';
+import type { PracticePictures } from '../../practice';
 import type { FuryAudio } from '../../audio/audio';
 import { FOOTWORK_BILL, FOOTWORK_FAMILIES } from '../../content/footwork';
 import { FOOTWORK, type FootFigure } from '../../sim/footwork';
@@ -277,8 +277,14 @@ export function FuryMoves({
 }: BookProps) {
   const [at, select] = useState(rehearsalAt ?? cover?.at ?? 0);
   const [practice, enter] = useState(rehearsalAt !== undefined);
-  const [pictures] = useState(() => (art ? undefined : new PracticePictures()));
-  useLayoutEffect(() => pictures?.watch(host), [pictures, host]);
+  const pictures = useRef<PracticePictures | undefined>(undefined);
+  useLayoutEffect(
+    () => () => {
+      pictures.current?.dispose();
+      pictures.current = undefined;
+    },
+    [host],
+  );
   const figure = at < earned ? FOOTWORK[at] : undefined;
   if (!figure) throw new Error('Move missing from the book');
   if (practice)
@@ -288,7 +294,7 @@ export function FuryMoves({
         host={host}
         audio={audio}
         art={art}
-        pictures={pictures}
+        pictures={art ? undefined : pictures}
         figure={figure}
         onBack={rehearsalAt === undefined ? () => enter(false) : onBack}
       />

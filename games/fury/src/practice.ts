@@ -54,25 +54,27 @@ function drawable(render: Host['render']): render is RenderHost {
 
 /** Only the open Moves book can retain a completed title set between drills. */
 export class PracticePictures {
-  private page?: Page;
+  private readonly scope: Scope;
+  private readonly page: Page;
   private spare?: FuryArt;
 
-  /** No picture claims until the first successful return from the practice floor. */
-  watch(page: Page) {
+  constructor(page: Page) {
     this.page = page;
     const scope = page.render.scope('page').child('moves');
+    this.scope = scope;
     const clear = () => this.take()?.dispose();
-    scope.onDispose(() => {
-      this.page = undefined;
-      clear();
-    });
+    scope.onDispose(clear);
     scope.onDispose(page.render.on('lost', clear));
     scope.onDispose(
       page.platform.lifecycle.on((event) => {
         if (event === 'hidden' || event === 'pagehide') clear();
       }),
     );
-    return () => scope.dispose();
+  }
+
+  /** The book releases a waiting set even when its current drill is still opening. */
+  dispose() {
+    this.scope.dispose();
   }
 
   /** A running room owns the set outright, including during context recovery. */
@@ -86,7 +88,8 @@ export class PracticePictures {
   keep(art: FuryArt) {
     if (
       this.spare ||
-      this.page?.render.state !== 'ready' ||
+      this.scope.disposed ||
+      this.page.render.state !== 'ready' ||
       this.page.platform.lifecycle.visibility !== 'visible'
     )
       return false;

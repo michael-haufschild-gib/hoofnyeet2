@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { PracticePictures, PracticeRoom } from '../../src/practice';
+import { bookPractice } from '../../src/rehearsal-book';
 import { PRACTICE_PICTURES } from '../../src/view/footwork/drill';
 import { practiceFixture } from './fixture';
 
@@ -10,8 +10,11 @@ async function rehearsal(
 ) {
   const { host, audio, requests, render, stage, platform } =
     await practiceFixture(t, deviceClass);
-  const book = new PracticePictures();
-  const close = book.watch(host);
+  const booking = bookPractice('load');
+  assert.equal(bookPractice('load'), booking);
+  const { PracticePictures, PracticeRoom } = await booking;
+  const book = new PracticePictures(host);
+  const close = () => book.dispose();
   const enter = () => new PracticeRoom(host, audio, null, book);
   const bytes = () => audio.files.cpuBytesOf('image');
   t.after(close);

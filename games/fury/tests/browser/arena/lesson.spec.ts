@@ -20,7 +20,8 @@ function observeMedia(page: Page) {
   const paths: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (/^\/(?:art|arcade|audio|fonts)\//.test(path)) paths.push(path);
+    if (/^\/(?:art|arcade|audio|fonts)\//.test(path) || path.endsWith('.js'))
+      paths.push(path);
   });
   return paths;
 }

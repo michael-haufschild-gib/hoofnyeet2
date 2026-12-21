@@ -4,6 +4,7 @@ import { AssetLoader, webMedia } from '../../../../packages/assets/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import { FuryLoads, prepareFight, prepareTrip } from '../../src/loads';
 import { PracticeRoom } from '../../src/practice';
+import { bookPractice } from '../../src/rehearsal-book';
 import { FOOTWORK } from '../../src/sim/footwork';
 import { choosePerk, rerollPerks } from '../../src/sim/sim';
 import { perkTray } from '../../src/sim/gear/loot';
@@ -139,6 +140,7 @@ void test('the level 18 shop reserves the court once through a reroll and the ne
   });
   try {
     await prepareFight(art, audio, state);
+    await assert.rejects(bookPractice('resident'), /Practice was not prepared/);
     assert.deepEqual(
       requests.filter((path) => pages.has(path)),
       [],
@@ -152,7 +154,9 @@ void test('the level 18 shop reserves the court once through a reroll and the ne
     assert.equal(art.stuntProp('LLRR', 7).width, 288);
     assert.equal(art.stuntProp('LLRR', 9).width, 288);
     const loaded = requests.length;
-    const room = new PracticeRoom(host, audio, art);
+    const { PracticeRoom: Room } = await bookPractice('resident');
+    assert.equal(Room, PracticeRoom);
+    const room = new Room(host, audio, art);
     assert.equal(await room.open(1), true);
     assert.equal(requests.length, loaded);
     room.dispose();

@@ -1,4 +1,5 @@
 import {
+  type RefObject,
   useCallback,
   useLayoutEffect,
   useState,
@@ -7,7 +8,8 @@ import {
 import type { Host } from '../../../../../packages/host/src/index';
 import type { FuryAudio } from '../../audio/audio';
 import type { FuryKit } from '../../game';
-import { PracticeRoom, type PracticePictures } from '../../practice';
+import type { PracticePictures, PracticeRoom } from '../../practice';
+import { bookPractice } from '../../rehearsal-book';
 import { reloadNeeded } from '../fury-crash';
 
 /** A paused run lends the current kit. Only a title rehearsal can borrow the book's pictures. */
@@ -16,7 +18,7 @@ export interface PracticeVenue {
   host: Host;
   audio: FuryAudio;
   art: FuryKit['art'] | null;
-  pictures?: PracticePictures | undefined;
+  pictures?: RefObject<PracticePictures | undefined> | undefined;
 }
 
 function practiceFailure(art: PracticeVenue['art'], error: unknown) {
@@ -37,6 +39,35 @@ function useRenderer(host: Host) {
   return useSyncExternalStore(subscribe, () => host.render.state);
 }
 
+type RoomState = PracticeRoom | 'loading' | 'failed' | 'reload';
+
+function openRoom(
+  { host, audio, art, pictures, earned }: PracticeVenue,
+  setRoom: (room: RoomState) => void,
+) {
+  let owner: PracticeRoom | undefined;
+  let left = false;
+  const booking = bookPractice(art ? 'resident' : 'load');
+  async function open() {
+    const { PracticePictures, PracticeRoom } = await booking;
+    if (left) return;
+    if (pictures) pictures.current ??= new PracticePictures(host);
+    owner = new PracticeRoom(host, audio, art, pictures?.current);
+    const ready = await owner.open(earned);
+    if (!left && ready) setRoom(owner);
+  }
+  void open().catch((error: unknown) => {
+    if (left) return;
+    owner?.dispose();
+    owner = undefined;
+    setRoom(practiceFailure(art, error));
+  });
+  return () => {
+    left = true;
+    owner?.dispose();
+  };
+}
+
 /** Share the host canvas and media across the lesson, its replay and the reward. */
 export function usePracticeRoom({
   host,
@@ -45,27 +76,12 @@ export function usePracticeRoom({
   pictures,
   earned,
 }: PracticeVenue) {
-  const [room, setRoom] = useState<
-    PracticeRoom | 'loading' | 'failed' | 'reload'
-  >('loading');
+  const [room, setRoom] = useState<RoomState>('loading');
   const [attempt, again] = useState(0);
-  useLayoutEffect(() => {
-    const owner = new PracticeRoom(host, audio, art, pictures);
-    let left = false;
-    void owner.open(earned).then(
-      (ready) => {
-        if (!left && ready) setRoom(owner);
-      },
-      (error: unknown) => {
-        owner.dispose();
-        if (!left) setRoom(practiceFailure(art, error));
-      },
-    );
-    return () => {
-      left = true;
-      owner.dispose();
-    };
-  }, [host, audio, art, pictures, earned, attempt]);
+  useLayoutEffect(
+    () => openRoom({ host, audio, art, pictures, earned }, setRoom),
+    [host, audio, art, pictures, earned, attempt],
+  );
   const state = useRenderer(host);
   return {
     room:

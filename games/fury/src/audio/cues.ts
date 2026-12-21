@@ -1,6 +1,7 @@
 import type { AheadCue, CueTable } from '../../../../packages/audio/src/index';
 import type { DeepReadonly } from '../../../../packages/core/src/index';
 import type { PonyCue } from '../rigs/pony-keys';
+import { entranceDelay, openingTurn } from '../overture';
 import { isSprung } from '../sim/content/venues';
 import { strikeBeat } from '../sim/combat/kick';
 import type { SpecialId } from '../sim/types/special';
@@ -10,7 +11,7 @@ import type {
   FuryEvent,
   FuryState,
 } from '../sim/types/types';
-import { type BossActor, hasAct } from '../sim/content/bosses';
+import { hasAct } from '../sim/content/bosses';
 import { fieldSound, sfx, type FurySfx, type EffectMix } from './sfx';
 import { BOSS_TOSS, ENTRANCE_SOUNDS, OVERTURE_CUES, cueGo } from './entrances';
 import { CONTACT_SOUNDS, SIDESHOW_CUES } from './sideshow';
@@ -227,12 +228,10 @@ export function ponyCue(name: string): FuryCue | null {
   return isPonyCue(name) ? PONY_CUES[name] : null;
 }
 
-type CueSheet = readonly (readonly [at: number, cue: FuryCue])[];
-const SCORE: Readonly<Record<BossActor, CueSheet>> = ENTRANCE_SOUNDS;
-
 /** Plan what the weapon does during its first three beats. An interrupted act stops sounding. */
 function scoreEntrance(
   due: AheadCue<FuryCue>[],
+  s: DeepReadonly<FuryState>,
   e: DeepReadonly<Enemy>,
   from: number,
   to: number,
@@ -240,11 +239,12 @@ function scoreEntrance(
 ) {
   const path = e.path;
   if (path.type !== 'arc' || e.count !== 0 || !hasAct(e.actor)) return;
-  const sheet = SCORE[e.actor];
-  for (const [portion, cue] of sheet) {
+  const turn = openingTurn(s);
+  for (const note of ENTRANCE_SOUNDS[e.actor]) {
+    const [portion, cue] = note;
     // The opening arcs overlap. Keep the guest's windup and leave the impact to the host.
     if (guest && portion >= 0.39) break;
-    const atS = path.at + path.span * portion;
+    const atS = path.at + entranceDelay(turn, e.actor, note, path.span);
     if (atS > from && atS <= to)
       due.push({ cue, atS, key: `entrance:${e.uid}:${portion}` });
   }
@@ -283,7 +283,7 @@ function arrivals(
   let lead = true;
   for (const e of s.enemies) {
     if (e.kind === 'boss') {
-      scoreEntrance(due, e, fromS, toS, !lead);
+      scoreEntrance(due, s, e, fromS, toS, !lead);
       lead = false;
     }
     if (!ARRIVING.has(e.kind)) continue;

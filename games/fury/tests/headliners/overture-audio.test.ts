@@ -4,6 +4,10 @@ import { planCue } from '../../../../packages/audio/src/index';
 import { stream } from '../../../../packages/core/src/index';
 import { FURY_CUES } from '../../src/audio/cues';
 import { bossBout, bossLaunch } from '../combat/late-cast';
+import { ENTRANCE_SOUNDS } from '../../src/audio/entrances';
+import { hasAct } from '../../src/sim/content/bosses';
+import { STEP } from '../../src/sim/tuning';
+import { furySoundPage } from '../support/sound-page';
 
 function toss(stop: number) {
   const { s, host } = bossBout(stop);
@@ -127,3 +131,139 @@ void test('the cuckoo takes both hammer strikes when the organ cart dies before 
   guest.count = 1;
   assert.deepEqual(bells(), []);
 });
+
+function opening(level: number) {
+  const { s, host } = bossBout(level - 1, 11, 2357);
+  const arc = host.path;
+  if (arc.type !== 'arc') throw new Error('No first arc');
+  const { at, span } = arc;
+  function score(from = at, to = at + span) {
+    return (FURY_CUES.ahead?.(s, from, to) ?? []).filter((c) =>
+      c.key.startsWith('entrance:'),
+    );
+  }
+  return { s, host, at, span, score };
+}
+
+void test('all late pairs keep the authored windups and a single lead sound sheet across touching windows', () => {
+  let plans = 0,
+    guestNotes = 0,
+    pairs = 0;
+  for (let level = 1; level <= 200; level++) {
+    const { s, at, span, score } = opening(level);
+    const both = score();
+    const keys = [];
+    for (const [index, e] of s.enemies.entries()) {
+      if (e.kind !== 'boss' || !hasAct(e.actor)) continue;
+      for (const [portion, cue] of ENTRANCE_SOUNDS[e.actor]) {
+        if (index > 0 && portion >= 0.39) break;
+        const key = 'entrance:' + e.uid + ':' + portion;
+        const note = both.find((c) => c.key === key);
+        assert.equal(note?.cue, cue, key);
+        if (level < 35) assert.equal(note?.atS, at + span * portion);
+        keys.push(key);
+      }
+    }
+    assert.deepEqual(
+      both.map((c) => c.key),
+      keys,
+    );
+    if (level < 35 || s.enemies[1]?.kind !== 'boss') continue;
+    const border = at + span * 0.39;
+    const split = [...score(at, border), ...score(border)];
+    assert.deepEqual(split.map((c) => c.key).sort(), keys.sort());
+    pairs++;
+    plans += both.length;
+    const id = 'entrance:' + s.enemies[1].uid + ':';
+    guestNotes += both.filter((c) => c.key.startsWith(id)).length;
+  }
+  assert.deepEqual([pairs, plans, guestNotes], [152, 305, 56]);
+});
+
+void test('the organ pumps before the rasp and the vacuum and wet crunch start in time for their recorded attacks', () => {
+  const cues = [38, 40, 55].map((level) => {
+    const { score, at } = opening(level);
+    return score()
+      .sort((a, b) => a.atS - b.atS)
+      .map(({ cue, atS }) => [cue, Math.round((atS - at) / STEP)]);
+  });
+  assert.deepEqual(cues, [
+    [
+      ['organ-pump', 25],
+      ['reaped-shave', 34],
+      ['sweet-tooth', 54],
+    ],
+    [
+      ['vortex-suck', 28],
+      ['goose-honk', 32],
+      ['crunch-bones', 57],
+    ],
+    [['chipper-wet', 48]],
+  ]);
+});
+
+void test('the survivor inherits only future impacts on the same guest arc and never reprises them on a crossing', () => {
+  const { s, at, score, span } = opening(45);
+  const guest = s.enemies[1];
+  if (!guest) throw new Error('No guest');
+  const due = at + span * 0.59;
+  assert.deepEqual(
+    score().map((c) => c.cue),
+    ['broiler'],
+  );
+  s.enemies.shift();
+  assert.deepEqual(score(at + span * 0.5, due), [
+    { cue: 'order-up', key: 'entrance:' + guest.uid + ':0.49', atS: due },
+  ]);
+  assert.deepEqual(score(due), []);
+  guest.count = 1;
+  assert.deepEqual(score(), []);
+});
+
+for (const elapsed of [0, 80]) {
+  void test(`losing Popcorn after ${elapsed} ms cancels a future vacuum and leaves a playing one alone`, async (t) => {
+    const p = await furySoundPage(t, { autoplay: 'allowed' });
+    await p.context.settle();
+    await p.audio.load(['vacuum-pack']);
+    const { s, score, at, span } = opening(40);
+    const source = at + span * ((0.335 * 0.605) / 0.51) - 0.134;
+    const pending = score(source - 0.06, source + 0.001).filter(
+      (c) => c.cue === 'vortex-suck',
+    );
+    assert.deepEqual(
+      pending.map((c) => c.cue),
+      ['vortex-suck'],
+    );
+    const note = pending[0];
+    if (!note) throw new Error('Missing windup');
+    assert.ok(Math.abs(source - note.atS) < 1e-9);
+    const rule = FURY_CUES.named[note.cue];
+    const voice = planCue(
+      rule,
+      undefined,
+      s,
+      { cue: note.cue, key: note.key, whenS: 0.06 },
+      stream(11, 'vacuum', 40),
+    );
+    if (!voice) throw new Error('Silent vacuum');
+    assert.equal(voice.sound, 'vacuum-pack');
+    p.engine.ahead([voice]);
+    p.engine.ahead([voice]);
+    p.frames.frame(p.frames.ms + elapsed);
+    s.enemies.pop();
+    assert.deepEqual(
+      score(source - 0.06, source + 0.001).filter(
+        (c) => c.cue === 'vortex-suck',
+      ),
+      [],
+    );
+    p.engine.ahead([]);
+    assert.equal(p.context.started.length, 1);
+    const first = p.context.started[0];
+    if (!first) throw new Error('Missing vacuum');
+    if (elapsed === 0) assert.ok((first.stopAt ?? 1) < (first.startAt ?? 0));
+    else assert.equal(first.stopAt, null);
+    s.phase = 'dead';
+    assert.deepEqual(score(), []);
+  });
+}

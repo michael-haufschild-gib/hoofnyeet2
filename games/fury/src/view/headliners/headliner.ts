@@ -177,7 +177,7 @@ export class Headliner {
     art: FuryArt,
     role: 'principal' | 'guest' | 'climate' = 'principal',
   ) {
-    this.performance = new HeadlinerPerformance(actor);
+    this.performance = new HeadlinerPerformance(actor, role === 'guest');
     const face = { x: 0, y: 0 };
     this.performance.aim(face);
     this.flightHeight = Math.max(actorDef(actor).h * 0.6, 16 - face.y);
@@ -345,10 +345,10 @@ export class Headliner {
 
   /** Draw the frame at the caller’s render time, including the live projectile before release. @hot */
   update(s: FuryState, e: Enemy, time: number) {
-    this.performance.update(s, e, time);
+    const demonstration = this.performance.update(s, e, time);
     this.cold = s.stop >= SUN_LAP ? 1 : 0;
     this.draw(time);
-    this.opening.update(this.entrance, time - e.born);
+    this.opening.update(demonstration, time - e.born);
     this.performance.claim?.pin(this.puppet.view, time);
     this.fuse.update(s, e, this.performance, time);
     const { loaded, coffin } = this.performance;

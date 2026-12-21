@@ -8,6 +8,7 @@ import {
   type Skin,
   type Track,
 } from '../../../../../packages/rig/src/index';
+import { openingTurn, turnPortion } from '../../overture';
 import { PERCH } from '../../sim/combat/blast';
 import { BARREL_LIFT, SWEEP_TIME } from '../../sim/combat/supers';
 import { sampleEnemy, type EnemyPlacement } from '../../sim/combat/paths';
@@ -61,6 +62,7 @@ export class HeadlinerPerformance {
   private readonly rush = playClip(this.tracks, 3, 'charge');
   private readonly recoil = playClip(this.tracks, 4, 'struck');
   private readonly debut: Track | null;
+  private readonly guest: boolean;
   private readonly placement: EnemyPlacement = { side: 1, x: 0, y: 0, d: 0 };
   private readonly matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
   private readonly pin = new Float64Array(6);
@@ -81,7 +83,8 @@ export class HeadlinerPerformance {
   /** Progress along the first arc. Later perch swaps never replay a debut. */
   entrance = 1;
 
-  constructor(actor: BossActor) {
+  constructor(actor: BossActor, guest = false) {
+    this.guest = guest;
     const { rig, skin, front, period } = headlinerAct(actor);
     const ammo = actorDef(bossAmmo(actor));
     const { muzzle, second } = bossAct(actor);
@@ -282,7 +285,15 @@ export class HeadlinerPerformance {
     if (time >= at && this.struck < at) this.hit(at, 'hoof');
   }
 
-  /** Resolves arm, face and payload in the same local axes before the shot takes over. @hot */
+  // The victim rides the jaw's local clock. Keep flight, recoil and the fuse on the arc.
+  private demonstration(s: FuryState, e: Enemy) {
+    const p = this.entrance;
+    if (!this.guest || p >= BARREL_LIFT) return p;
+    const turn = openingTurn(s);
+    return turn?.[0] === e.actor ? turnPortion(p, turn[2], turn[1]) : p;
+  }
+
+  /** Return the sampled debut for the mouthful attached to this pose. @hot */
   update(s: FuryState, e: Enemy, time: number) {
     if (this.debut) {
       const path = e.path;
@@ -290,7 +301,7 @@ export class HeadlinerPerformance {
         e.count === 0 && path.type === 'arc'
           ? unit((time - path.at) / path.span)
           : 1;
-      this.debut.time = this.entrance;
+      this.debut.time = this.demonstration(s, e);
       this.debut.alpha = this.entrance < 1 ? 1 : 0;
     }
     this.orient(e, time);
@@ -308,6 +319,7 @@ export class HeadlinerPerformance {
     const tx = -this.placement.side * this.inset;
     this.muzzle.x = tx + (this.grip.x - tx) * carry;
     this.muzzle.y = -this.height + (this.grip.y + this.height) * carry;
+    return this.debut?.time ?? this.entrance;
   }
 
   /** Keep the firing pose while the in-hand explosion throws its parts loose. */

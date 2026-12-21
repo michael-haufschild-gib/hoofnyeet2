@@ -49,6 +49,7 @@ export const root = [
     'audio/sfx',
     'audio/sideshow',
     'audio/entrances',
+    'overture',
     'audio/cues',
     'audio/music',
     'view/pony/attacks',

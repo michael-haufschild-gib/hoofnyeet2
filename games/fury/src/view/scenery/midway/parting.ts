@@ -1,7 +1,7 @@
 import { Container, type Texture } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import { KNOCKOUT_TIME } from '../../../sim/tuning';
-import type { FuryState } from '../../../sim/types/types';
+import type { FuryState, Side } from '../../../sim/types/types';
 import type { Layout } from '../../controls/layout';
 import { WashBreaker } from './breaker';
 import type { MidwaySheet } from './pages';
@@ -21,7 +21,9 @@ export class PartedWash {
     size: 0,
     offset: 0,
     mid: 0,
+    compact: false,
   };
+  private takeoff: Side | undefined;
   private drained = 0;
 
   constructor(picture: Texture, sheet: MidwaySheet, wreck: MidwayWreck) {
@@ -61,15 +63,26 @@ export class PartedWash {
     this.drained = ease.smoothstep((clap.age - 1.028) / (shower ? 0.39 : 0.8));
     clap.close = clap.slap * (1 - this.drained);
     clap.size = 0;
+    clap.compact = false;
     if (!layout || !clap.close) return;
-    // Rank owns the sky and Buttercup owns the middle. Both palms meet in the right wing.
-    const { sky, board, cx, lane } = layout;
+    // A victory kick can turn the pony mid-clap. Hold the riders' line from takeoff.
+    this.takeoff ??= s.pony.aim;
+    const { sky, board, cx, lane, zoom } = layout;
     const top = Math.max(sky.bottom, board.bottom);
     const size = Math.min(
       0.4 * (board.right - cx - sky.gap),
       0.65 * (lane - top),
     );
     if (size <= 0) return;
+    // The two signs fill the wings in portrait. Meet under the grade, on the side
+    // opposite the hat tower. The wider safety-board gap allows a longer reach.
+    if (layout.portrait) {
+      clap.compact = true;
+      clap.size = Math.min(size, 36 * zoom);
+      clap.offset = (this.takeoff === 1 ? 34 : -50) * zoom;
+      clap.mid = top + (32 / 36) * clap.size;
+      return;
+    }
     clap.size = size;
     clap.offset = sky.gap + 1.25 * size;
     clap.mid = (top + lane) * 0.5;

@@ -2,17 +2,22 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { standardRoute } from '../../../src/sim/content/realms';
 import { venueAt } from '../../../src/sim/content/venues';
+import { tapFury } from '../../../src/sim/sim';
 import { stageParts, venuePainting } from '../../../src/view/players/program';
 import { fitLayout } from '../../../src/view/stage';
 import type { paintGrid } from '../../../src/view/scenery/paint-grid';
 import { mountPainting, hangPainting } from '../workshop';
 import { bossBout } from '../../combat/late-cast';
+import { stepOnce } from '../../support/fury-bot';
 import { theatre } from '../../support/theatre';
+import { assertEggPocket, eggFarewell } from './farewell';
 
 const ROUTE = standardRoute();
 const SCREENS = [
   [320, 480],
   [320, 568],
+  [360, 640],
+  [375, 667],
   [390, 844],
   [568, 320],
   [844, 390],
@@ -38,7 +43,7 @@ async function wash(t: TestContext, venue = venueAt(ROUTE, 30), fade = 0.6) {
     if (!node) throw new Error('Missing ' + label);
     return node;
   };
-  return { scene, fit, grid, sheet, picture };
+  return { scene, fit, grid, sheet, picture, art };
 }
 
 void test('one split sea follows the Egg Wash painting on a short reordered route and the neighbouring visits keep their own water', async (t) => {
@@ -233,15 +238,41 @@ void test('after the knockout paper leaves the wash the two eggs slap palms, the
   assert.ok(left.getBounds().minY > lane * 0.8);
 });
 
-for (const [grade, delay] of [
-  ['A', 0],
-  ['S', 90],
+void test('a left victory kick turns the pony without dragging the joined palms across the phone', async (t) => {
+  const { scene, fit } = await wash(t);
+  const layout = fit(320, 568);
+  const { s } = bossBout(30);
+  const egg = scene.view.getChildByLabel('diving egg', true);
+  const palm = egg?.getChildrenByLabel('hand')[1];
+  if (!palm) assert.fail('Missing palm');
+  s.phase = 'clear';
+  s.rank = 'C';
+  s.since = s.time;
+  s.pony.aim = 1;
+  s.enemies.length = 0;
+  s.step += 240;
+  s.time += 2;
+  scene.react(s, layout);
+  scene.place(0, s.time, 3);
+  const left = palm.getBounds().minX;
+  tapFury(s, -1);
+  stepOnce(s);
+  assert.equal(s.pony.aim, -1);
+  scene.react(s, layout);
+  scene.place(0, s.time, 3);
+  assert.ok(Math.abs(palm.getBounds().minX - left) < 1);
+});
+
+for (const [grade, delay, aim] of [
+  ['C', 0, 1],
+  ['A', 0, -1],
+  ['S', 90, 1],
+  ['S', 90, -1],
 ] as const)
-  void test(`the Egg Wash pair meet below rank ${grade} after the last prize shower and spring apart before travel`, async (t) => {
-    const { scene } = await wash(t, venueAt(ROUTE, 30), 0);
-    const { s } = bossBout(30);
-    s.phase = 'clear';
-    s.since = s.time;
+  void test(`the Egg Wash pair meet below rank ${grade} clear of the boards and pony facing ${-aim} then spring apart before travel`, async (t) => {
+    const { scene, art } = await wash(t, venueAt(ROUTE, 30), 0);
+    const actors = await eggFarewell(t, art, aim);
+    const { s, pose } = actors;
     s.rank = grade;
     const eggs = scene.view.getChildrenByLabel('diving egg', true);
     assert.equal(eggs.length, 2);
@@ -258,19 +289,17 @@ for (const [grade, delay] of [
         width >= 1200 ? 'desktop' : 'mobile',
       );
       scene.fit(width, layout.ground, layout.lane);
-      const { board, sky, lane, cx } = layout;
+      const { lane } = layout;
+      for (let at = 0; at < 231 + delay; at++) pose(at, layout);
       for (let tick = 231; tick <= 273; tick++) {
         const at = tick + delay;
         const where = width + '×' + height + ' at ' + at;
-        s.time = s.since + at / 120;
+        pose(at, layout);
         scene.react(s, layout);
         scene.place(0, 32 + at / 120, 3);
         for (const part of [...palms, ...faces]) {
           if (!part) throw new Error('Missing hand or face at ' + where);
-          const b = part.getBounds();
-          assert.ok(b.minY >= Math.max(board.bottom, sky.bottom), where);
-          assert.ok(b.maxY <= lane, where);
-          assert.ok(b.minX >= cx + sky.gap && b.maxX <= board.right, where);
+          assertEggPocket(actors, layout, part.getBounds(), where);
         }
         const [a, b] = palms.map((p) => p?.getBounds());
         if (!a || !b) throw new Error('Missing palms at ' + where);

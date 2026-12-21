@@ -34,6 +34,7 @@ export type WashClap = Readonly<{
   size: number;
   offset: number;
   mid: number;
+  compact: boolean;
 }>;
 
 /** Two swimmers take turns rolling over their own breaker. A kick throws the nearer hands up. */
@@ -103,6 +104,11 @@ export class WashSurfer {
       (tall / 113) * (1 + 0.151 * squash),
     );
     this.egg.rotation += close * (0.185 + 0.165 * squash - 0.653 * pop);
+    // Keep the mitts broad in the narrow channel. Pull back at the wrist on release.
+    if (clap.compact) {
+      this.right.scale.set(0.639 + 0.361 * close);
+      this.right.x = 38 - 22 * pop * close;
+    }
     this.right.rotation += close * (0.094 - this.right.rotation);
     this.left.rotation += close * (-1.46 - this.left.rotation);
   }
@@ -139,6 +145,7 @@ export class WashSurfer {
       Math.PI * 2 * ease.smoothstep((u - 0.381) / 0.268);
     this.left.rotation = -0.921 + 0.68 * swing + 0.228 * lift;
     this.right.rotation = 1.026 + 0.622 * swing - 0.259 * lift;
+    this.right.scale.set(0.639);
     this.right.position.set(38 + 7 * close, 16 - 34 * close);
     this.spray.rotation = -1.19 - 0.43 * Math.cos(phase);
     if (close > 0) this.highFive(clap, rise, y, h);

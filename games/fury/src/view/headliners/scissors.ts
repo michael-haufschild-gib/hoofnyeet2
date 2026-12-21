@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
-import type { Enemy, Side } from '../../sim/types/types';
+import type { Enemy, FuryState, Side } from '../../sim/types/types';
 
 const INK = 0x2c101e;
 const PIN = 81;
@@ -97,8 +97,27 @@ function drool() {
     .stroke({ width: 5, color: 0xffb3ad, cap: 'round' });
 }
 
-/** The kitchen press bites down on a live charge. A stopped one leaves its tongue in the gears. */
+/** The press bites down on a live charge. A stopped one leaves its tongue in the gears. */
 export class PistonBite extends Container {
+  /** The two kitchen machines also chew through their later volleys. */
+  static kitchen(actor: Enemy['actor']) {
+    return actor === 'toasterBoss' || actor === 'blender';
+  }
+
+  /**
+   * At curtain-up each barrel still knows its last shot's deadline. If a
+   * return straddles the first joint windup, a perfect can leave it armed.
+   */
+  static openingSide(s: FuryState, flight: number) {
+    if (s.duel !== 'opening') return;
+    let windup = s.time;
+    for (const e of s.enemies)
+      if (e.kind === 'boss') windup = Math.max(windup, e.next);
+    return s.enemies.find(
+      (e) => e.kind === 'boss' && Math.abs(e.at - windup) < flight,
+    )?.side;
+  }
+
   private readonly upper = this.addChild(dentures(true));
   private readonly tongue;
   private owner?: Container;
@@ -132,6 +151,13 @@ export class PistonBite extends Container {
     this.visible = false;
   }
 
+  // Count one is the opening volley. Only count two is its joint charge.
+  private follows(e: Enemy, rush: number) {
+    if (e.count !== 2 && !PistonBite.kitchen(e.actor)) return false;
+    this.rush ??= rush;
+    return this.rush === rush;
+  }
+
   /** Read the actual rush at arrival. Never label the next charge with the old result. @hot */
   pose(
     jaw: Graphics,
@@ -143,9 +169,7 @@ export class PistonBite extends Container {
     const age = time - this.impact;
     if (!e || this.owner !== view || age < -1e-7) return;
     const armed = e.path.type === 'lunge';
-    const rush = armed ? e.at : 0;
-    this.rush ??= rush;
-    if (this.rush !== rush) {
+    if (!this.follows(e, armed ? e.at : 0)) {
       this.owner = undefined;
       this.visible = false;
       return;

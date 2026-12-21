@@ -232,6 +232,7 @@ function ride(
 /** Two pistons follow the real attackers. Removed bodies stay behind the pony until breakup. */
 export class MeatPress {
   private opened?: number;
+  private opener?: Side;
   private close?: number;
   private broken?: Record<Side, Point>;
   private readonly caught: Catch[] = [];
@@ -244,6 +245,7 @@ export class MeatPress {
     if (this.opened !== undefined || s.phase !== 'boss' || !pressTicket(s))
       return;
     this.opened = s.step;
+    this.opener = PistonBite.openingSide(s, CONTACT_TIME + COUNTER_FLIGHT);
     const layer = show.stage.actors;
     this.jaws = { [-1]: platen(-1, layer), 1: platen(1, layer) };
     show.cues.play('proc-spikes');
@@ -256,11 +258,11 @@ export class MeatPress {
     });
   }
 
-  /** A second kitchen round can hit while the same piston is already charging. */
+  /** A perfect return can arrive after the piston has already rearmed. */
   bite(owner: Headliner, side: Side, impact: number) {
     const layer = this.jaws?.[side].parent;
     if (!layer || this.close !== undefined) return;
-    if (owner.actor !== 'toasterBoss' && owner.actor !== 'blender') return;
+    if (side !== this.opener && !PistonBite.kitchen(owner.actor)) return;
     if (this.caught.some((body) => body.ev.side === side)) return;
     const bite = (this.bites[side] ??= layer.addChild(new PistonBite()));
     bite.catch(owner.view, impact);
@@ -329,6 +331,7 @@ export class MeatPress {
   update(show: PressStage, s: FuryState, time: number) {
     if (this.opened === undefined) return;
     if (s.phase === 'dead' || !s.duel) return this.clear();
+    if (s.duel === 'charging' || this.caught.length) this.opener = undefined;
     const tick = time / STEP;
     if (
       this.broken &&
@@ -381,6 +384,7 @@ export class MeatPress {
         if (!jaw.destroyed) jaw.destroy({ context: true });
     this.jaws = undefined;
     this.opened = undefined;
+    this.opener = undefined;
     this.close = undefined;
     this.broken = undefined;
   }

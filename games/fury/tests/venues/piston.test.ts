@@ -12,6 +12,7 @@ function breakfast(
   first: number,
   stride: number,
   { level = 42, width = 320, height = 568, reduced = false } = {},
+  guest?: readonly number[],
 ) {
   const { s, host } = bossBout(level - 1, 11);
   const start = s.step;
@@ -24,12 +25,11 @@ function breakfast(
   cast.motion = reduced ? 'reduced' : 'full';
   const returns: number[] = [];
   const hurt: number[] = [];
-  const inputs: Record<number, 'L' | 'R'> = {
-    [first]: host.side === 1 ? 'R' : 'L',
-    276: 'L',
-    316: 'R',
-    328: 'L',
-  };
+  const inputs: Record<number, 'L' | 'R'> = guest
+    ? {}
+    : { 276: 'L', 316: 'R', 328: 'L' };
+  inputs[first] = host.side === 1 ? 'R' : 'L';
+  for (const tick of guest ?? []) inputs[tick] = host.side === 1 ? 'L' : 'R';
   draw();
   function through(end: number) {
     for (let n = s.step - start + 1; n <= end; n++) {
@@ -172,4 +172,83 @@ void test('the level 162 rematch turns the same live bite and stopped tongue tow
     assert.ok(bite.scale.x > 0);
     assert.ok(bite.getBounds().left >= 0);
   }
+});
+
+// Level, counter on the first joint windup, both guest replies and sided hurt tick.
+const RETURNS = [
+  [47, 236, 276, 312, -380],
+  [52, 235, 274, 309, 378],
+  [67, 229, 267, 337, -404],
+  [112, 235, 274, 309, 378],
+  [152, 229, 267, 337, -404],
+  [172, 235, 274, 309, 378],
+  [187, 229, 267, 337, -404],
+] as const;
+
+function checkReturn(
+  t: TestContext,
+  [level, first, one, two]: (typeof RETURNS)[number],
+  late: boolean,
+  reduced: boolean,
+) {
+  const width = reduced ? 568 : 320;
+  const height = reduced ? 320 : 568;
+  const kick = first + Number(late);
+  const ring = breakfast(
+    t,
+    kick,
+    reduced ? 8 : 4,
+    { level, width, height, reduced },
+    [one, two],
+  );
+  const { side } = ring.host;
+  ring.through(kick + 16);
+  assert.equal(ring.bite(side), undefined);
+  ring.through(272);
+  const jaw = ring.bite(side);
+  if (!jaw) assert.fail('Missing counter response at level ' + level);
+  assert.equal(ring.host.path.type, late ? 'hold' : 'lunge');
+  assert.equal(findPerformer(jaw, 'tongue').visible, late);
+  const angle = findPerformer(jaw, 'upper teeth').rotation;
+  assert.ok(late ? angle < -0.31 : angle > -0.23);
+  assert.ok(jaw.scale.x * side < 0);
+  const box = jaw.getBounds();
+  assert.ok(box.width > 32 && box.left >= 0 && box.right <= width);
+  assert.ok(box.bottom < ring.layout.pads.L.y);
+  const inner = side === 1 ? box.left : box.right;
+  assert.ok((inner - ring.layout.cx) * side > 116 * ring.layout.zoom);
+  ring.through(416);
+  assert.deepEqual(ring.returns, [3, 4, 5]);
+  assert.equal(ring.bite(side), undefined);
+  return ring.hurt;
+}
+
+void test('a one-tick shift of the first perfect return distinguishes a live rush from a stopped one in all seven close calls', (t) => {
+  for (const entry of RETURNS) {
+    for (const reduced of [false, true]) {
+      assert.deepEqual(checkReturn(t, entry, false, reduced), [entry[4]]);
+      assert.deepEqual(checkReturn(t, entry, true, reduced), []);
+    }
+  }
+});
+
+void test('a second HOOF stops the armed Commodore without leaving a bite on the rail', (t) => {
+  const ring = breakfast(t, 229, 8, { level: 67 }, [267, 337]);
+  ring.inputs[376] = 'L';
+  ring.through(368);
+  assert.equal(ring.host.path.type, 'lunge');
+  assert.equal(ring.bite(-1)?.visible, true);
+  ring.through(384);
+  assert.equal(ring.host.path.type, 'hold');
+  assert.equal(ring.bite(-1), undefined);
+  ring.through(416);
+  assert.deepEqual(ring.hurt, []);
+});
+
+void test('the same Rites and Dove bill with a full beat between the windup and seal needs no extra jaws', (t) => {
+  const ring = breakfast(t, 264, 4, { level: 167 }, []);
+  ring.through(304);
+  assert.deepEqual(ring.returns, [3]);
+  assert.equal(ring.host.path.type, 'hold');
+  assert.equal(ring.lane.getChildrenByLabel('piston bite').length, 0);
 });

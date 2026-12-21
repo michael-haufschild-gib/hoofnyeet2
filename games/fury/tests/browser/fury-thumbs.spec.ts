@@ -134,10 +134,10 @@ test('a banked Farm finish opens a playable Candy rush and a thumb can kick the 
   expect(hit.tally.hurts - run.tally.hurts).toBe(0);
 });
 
-for (const [seed, tricks] of [
-  [11, 0],
-  [12, 0],
-  [13, 1],
+for (const [seed, tricks, hits, step] of [
+  [11, 0, 36, 1935],
+  [12, 1, 35, 1861],
+  [13, 0, 40, 2266],
 ] as const) {
   test(`a level 25 two-thumb mash on seed ${seed} earns eight seconds of Rampage despite more misses than Perfect kicks`, async ({
     context,
@@ -172,6 +172,7 @@ for (const [seed, tricks] of [
     expect(s.tally.whiffs - resume.tally.whiffs).toBeGreaterThan(
       s.tally.perfects - resume.tally.perfects,
     );
+    expect([s.step, s.tally.hits - resume.tally.hits]).toEqual([step, hits]);
     expect(s.tally.tricks - resume.tally.tricks).toBe(tricks);
     expect(s.meter.until - s.time).toBeCloseTo(8, 5);
     expect(s.meter.rage).toBe(0);

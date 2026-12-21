@@ -168,7 +168,8 @@ export class FuryStage {
   private impactAt = -1;
   private punch = 0;
   private closeAt = -2;
-  private readonly paper: TornSky;
+  /** The final knockout tears this sheet between scenery and fighters. */
+  readonly paper: TornSky;
   private shoe: WingedShoe | null = null;
   private solo?: { view: Container; place: Container };
   private subject = 0;

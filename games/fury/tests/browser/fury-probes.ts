@@ -246,18 +246,20 @@ export function returnFromHistory(page: Page) {
 }
 
 /** Collect GPU submissions for a fresh canvas as well as the one before recovery. */
-export async function weaponShaders(page: Page) {
+export async function fightShaders(page: Page) {
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
     const source: typeof gl.shaderSource = Reflect.get(gl, 'shaderSource');
     const canvases = new WeakMap<WebGL2RenderingContext, string[]>();
-    Reflect.set(window, 'weaponPrograms', canvases);
+    Reflect.set(window, 'fightPrograms', canvases);
     gl.shaderSource = function (shader, text) {
       let passes = canvases.get(this);
       if (!passes) {
         passes = [];
         canvases.set(this, passes);
       }
+      if (text.includes('pass-hat-sheen-fragment')) passes.push('hat');
+      if (text.includes('uniform vec4 uCut;')) passes.push('verdict');
       if (text.includes('uniform vec3 uWell;')) passes.push('hole');
       if (text.includes('uniform vec4 uArc;')) passes.push('beam');
       if (
@@ -275,7 +277,7 @@ export async function weaponShaders(page: Page) {
       const render: RenderHost = Reflect.get(env, 'render');
       const canvases: WeakMap<WebGLRenderingContext, string[]> = Reflect.get(
         window,
-        'weaponPrograms',
+        'fightPrograms',
       );
       return canvases.get(render.renderer.gl)?.slice().sort() ?? [];
     });

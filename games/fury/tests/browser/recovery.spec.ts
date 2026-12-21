@@ -16,7 +16,7 @@ import {
   seekTick,
   startRun,
 } from './fury-fixtures';
-import { sprayStrip, turnPhone, weaponShaders } from './fury-probes';
+import { sprayStrip, turnPhone, fightShaders } from './fury-probes';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
 
@@ -286,14 +286,14 @@ test('weapons on the replacement canvas compile once even when a dead level 200 
 }) => {
   const seed = 11;
   const run = { ...createFury({ seed }).checkpoint, stop: 199, tries: 1 };
-  const passes = await weaponShaders(page);
+  const passes = await fightShaders(page);
   await prepare(context, {
     save: { tutorialDone: true, runs: 3, run },
     boot: { hold: true, seed },
   });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
-  const first = ['beam', 'blast', 'fire', 'hole'];
+  const first = ['beam', 'blast', 'fire', 'hat', 'hole', 'verdict'];
   expect(await passes()).toEqual(first);
   const recovered = await replaceCanvas(page);
   expect(await passes()).toEqual(first);

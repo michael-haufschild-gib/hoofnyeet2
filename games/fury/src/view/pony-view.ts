@@ -155,7 +155,7 @@ export class PonyView {
     const drawn = this.drawn.view;
     this.gag = new Backfire(this.rig, drawn, art, stage?.world ?? drawn);
     this.body = (this.rig.boneIndex.get('body') ?? 0) * POSE_STRIDE;
-    this.hats = new HatTower(art, stage);
+    this.hats = new HatTower(art, stage, painter);
     this.flight = new Flight(art);
     this.back.addChild(this.flight.farWing);
     this.front.addChild(this.flight.jetpack, this.flight.nearWing);

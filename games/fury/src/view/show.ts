@@ -36,6 +36,8 @@ export function prepareEffects(stage: FuryStage, host: StageHost) {
   const depth = host.passes.use(DISTANT_BACKDROP, scope);
   void depth.prepare?.(host.renderer);
   stage.focusBackground(depth.filter);
+  // The sheet is invisible until the first knockout, too late to link it then.
+  stage.paper.prepare(host.renderer);
   const lens = scope.own(new Lens());
   const ink = scope.own(new CombatInk());
   lens.prepare(host.renderer);

@@ -2,6 +2,7 @@ import { Container, Matrix, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import {
   definePass,
+  type Pass,
   unownedPass,
 } from '../../../../../packages/render/src/index';
 import { KNOCKOUT_CUES } from '../../content/finish';
@@ -14,6 +15,7 @@ import type { FuryState, Side } from '../../sim/types/types';
 import { KNOCKOUT_TIME } from '../../sim/tuning';
 import { HATS, hatsWorn, MAX_HATS } from '../../sim/gear/rank';
 import type { FuryArt } from '../art';
+import type { CoatPainter } from '../pony/coats';
 import type { FuryStage } from '../stage';
 
 /** World units: how wide a hat is and how far each sits above the last. */
@@ -78,13 +80,22 @@ export class HatTower {
   private landing = -1;
   private started = false;
   /** Glints that sweep up the pile, so a tall one reads as treasure. */
-  private readonly sheen = unownedPass(SHEEN);
+  private readonly sheen: Pass<typeof SHEEN.uniforms>;
 
-  constructor(art: FuryArt, stage?: Pick<FuryStage, 'layout'>) {
+  constructor(
+    art: FuryArt,
+    stage?: Pick<FuryStage, 'layout'>,
+    host?: CoatPainter,
+  ) {
     this.stage = stage;
     this.art = art;
+    // Even the first verdict can award a hat. Keep the shader warm on restore too.
+    this.sheen = host
+      ? host.passes.use(SHEEN, host.scope('level'))
+      : unownedPass(SHEEN);
+    if (host) void this.sheen.prepare?.(host.renderer);
+    else this.view.once('destroyed', () => this.sheen.dispose());
     this.view.filters = [this.sheen.filter];
-    this.view.once('destroyed', () => this.sheen.dispose());
   }
 
   /** The flying copies pivot on their centres. Remove the camera and carry over the tilt and the fold. */

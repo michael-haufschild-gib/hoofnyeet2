@@ -16,7 +16,7 @@ import {
   startRun,
 } from '../fury-fixtures';
 
-import { mediaRequests, weaponShaders } from '../fury-probes';
+import { mediaRequests, fightShaders } from '../fury-probes';
 
 const test = browser.extend({
   viewport: { width: 1280, height: 800 },
@@ -185,7 +185,7 @@ desktop(
 );
 
 desktop(
-  'level 34 puts the wardrobe and nuclear guests on the GPU before the first kick and plays without a second transfer',
+  'level 34 puts the wardrobe, tourists and nuclear guests on the GPU before the first kick and plays without a second transfer',
   async ({ page, context }) => {
     const seed = 11;
     const resume = { ...createFury({ seed }).checkpoint, stop: 33 };
@@ -204,6 +204,7 @@ desktop(
         '/arcade/cast/big-top.webp',
         '/arcade/cast/belters.webp',
         '/arcade/cast/bravo.webp',
+        '/arcade/post/opera.webp',
         '/art/carnage/nuclear-cloud.webp',
         ...[0, 1, 2, 3].map((i) => '/arcade/lodger-' + i + '.webp'),
       ];
@@ -254,7 +255,7 @@ test('level 200 compiles the black hole, plasma, burning cast and nuclear tear b
     save: { tutorialDone: true, runs: 3, run: resume },
     boot: { seed, hold: true },
   });
-  const passes = await weaponShaders(page);
+  const passes = await fightShaders(page);
   await page.goto('/');
   await startRun(page, 'Keep kicking');
   const ready = await passes();
@@ -262,14 +263,21 @@ test('level 200 compiles the black hole, plasma, burning cast and nuclear tear b
   const state = await furyState(page);
   expect(state.meter.used).toBe(6);
   expect([...files]).toEqual([]);
-  expect(await passes()).toEqual(['beam', 'blast', 'fire', 'hole']);
-  expect(ready).toEqual(['beam', 'blast', 'fire', 'hole']);
+  expect(await passes()).toEqual([
+    'beam',
+    'blast',
+    'fire',
+    'hat',
+    'hole',
+    'verdict',
+  ]);
+  expect(ready).toEqual(['beam', 'blast', 'fire', 'hat', 'hole', 'verdict']);
 });
 
-test('the first journey compiles the newly unlocked black hole while the farm stays cold', async ({
+test('the farm prelinks the knockout and hat glint before play and waits until the first journey for the black hole', async ({
   page,
 }) => {
-  const passes = await weaponShaders(page);
+  const passes = await fightShaders(page);
   const seed = 11;
   const run = recordFury({ seed }, perfectBot, (s) => s.phase === 'pick', 5000);
   await prepare(page.context(), {
@@ -278,9 +286,10 @@ test('the first journey compiles the newly unlocked black hole while the farm st
   });
   await page.goto('/');
   await startRun(page);
+  expect(await passes()).toEqual(['hat', 'verdict']);
   await seekTick(page, run.end, tapsIn(run));
   expect((await furyState(page)).phase).toBe('pick');
-  expect(await passes()).toEqual([]);
+  expect(await passes()).toEqual(['hat', 'verdict']);
   await page.locator('button.fury-perk').first().click();
   await runPlaying(page);
   await seekTick(page, run.end + 110);
@@ -288,6 +297,8 @@ test('the first journey compiles the newly unlocked black hole while the farm st
   expect(await passes()).toContain('hole');
   await seekTick(page, run.end + 340);
   const after = await passes();
+  expect(after.filter((name) => name === 'hat')).toEqual(['hat']);
   expect(after.filter((name) => name === 'hole')).toEqual(['hole']);
+  expect(after.filter((name) => name === 'verdict')).toEqual(['verdict']);
   expect(after).not.toContain('blast');
 });

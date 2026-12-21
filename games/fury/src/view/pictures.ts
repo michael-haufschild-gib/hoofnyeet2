@@ -111,7 +111,11 @@ export function desktopPictures(
 ): RenderHost['trackPicture'] {
   return (texture, url, files) => {
     const path = texture.source.label;
-    if (path.startsWith('/arcade/cast/') || AUTO.nuke?.includes(path))
+    if (
+      path.startsWith('/arcade/cast/') ||
+      path.startsWith('/arcade/post/') ||
+      AUTO.nuke?.includes(path)
+    )
       render.uploads.stageOpening(texture, url, files);
     else render.trackPicture(texture, url, files);
   };

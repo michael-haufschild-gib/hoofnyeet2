@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { createScope, type Scope } from '../../../../packages/core/src/index';
 import { useTitleSave } from './start/save';
 import type { PreparedHost, Run } from '../../../../packages/host/src/index';
 import {
@@ -21,10 +22,12 @@ import { FuryKeyboard } from '../keyboard';
 import { BackPage, furyBack } from './keyboard/back';
 import { KeyboardPage } from './keyboard/context';
 import type { FurySave } from '../save/save';
-import { furyClock } from '../sim/clock';
-import { retryWaiting } from '../sim/retry';
-import type { FuryState } from '../sim/types/types';
-import { FuryArena, type FuryMatch, shareRun } from './fury-arena';
+import {
+  FuryRunPage,
+  type FuryMatch,
+  type FuryRunScreen,
+  shareRun,
+} from './fury-arena';
 import { FuryCrash, FuryLoadError } from './fury-crash';
 import { reloadNeeded } from '../modules';
 import { ButtonAudio } from './paper/button';
@@ -47,14 +50,41 @@ type Screen =
       readonly plan: FuryPlan;
       readonly reloadHost: PreparedHost | null;
     }
-  | {
-      readonly kind: 'run';
-      readonly plan: FuryPlan;
-      readonly match: FuryMatch | null;
-      readonly ticket: LoadingTicket;
-    };
+  | FuryRunScreen;
 
 const TITLE: Screen = { kind: 'title' };
+
+async function prepareOpening(
+  host: PreparedHost,
+  audio: FuryAudio,
+  options: ReturnType<typeof optionsFor>,
+  plan: FuryPlan,
+  ticket: LoadingTicket,
+  launch: Scope,
+  loading: () => void,
+) {
+  // A warm opening must claim the title's downloads synchronously. A cold one can show the ticket now.
+  const ready = preparedFight(host);
+  const showFirst = !ready || plan.watch;
+  if (showFirst) loading();
+  const { live, game } = ready ?? (await loadFight(host));
+  const demo = plan.watch ? await import('./start/broadcast') : null;
+  if (launch.disposed) return;
+  const page = live.render.scope('page');
+  launch.onDispose(page.onDispose(() => launch.dispose()));
+  const mobile = host.platform.deviceClass === 'mobile';
+  const stage = mobile ? live.render.uploads.stageOpening : undefined;
+  const preparing = game.prepareFury(
+    audio,
+    options,
+    stage,
+    ticket.mark,
+    launch,
+    prepareMoveBook,
+  );
+  if (!showFirst) loading();
+  return { live, game, demo, prepared: await preparing };
+}
 
 /**
  * Leave an existing checkpoint in place until the new run actually banks
@@ -67,6 +97,7 @@ async function begin(
   save: FurySave,
   audio: FuryAudio,
   show: (screen: Screen) => void,
+  launch: Scope,
 ) {
   const options = optionsFor(plan, save, FURY_BOOT.seed);
   const clock =
@@ -79,29 +110,35 @@ async function begin(
   audio.menu.cancelPendingTheme();
   const loading = () => show({ kind: 'run', plan, match: null, ticket });
   try {
-    // A warm opening must claim the title's downloads synchronously. A cold one can show the ticket now.
-    const ready = preparedFight(host);
-    if (!ready) loading();
-    const { live, game } = ready ?? (await loadFight(host));
-    const mobile = host.platform.deviceClass === 'mobile';
-    const stage = mobile ? live.render.uploads.stageOpening : undefined;
-    const preparing = game.prepareFury(
+    const opening = await prepareOpening(
+      host,
       audio,
       options,
-      stage,
-      ticket.mark,
-      live.render.scope('page'),
-      prepareMoveBook,
+      plan,
+      ticket,
+      launch,
+      loading,
     );
-    if (ready) loading();
-    kit = { ...(await preparing), keyboard };
-    run = game.startFury(live, options, kit, plan.free, clock, plan.replacing);
+    if (!opening) return;
+    const { live, game, demo, prepared } = opening;
+    kit = { ...prepared, keyboard };
+    if (launch.disposed) return kit.art.dispose();
+    run = game.startFury(
+      live,
+      options,
+      kit,
+      plan.free,
+      clock,
+      plan.replacing,
+      demo?.createFurySpectator,
+    );
     const { art } = kit;
-    Screens = game.RunScreens;
+    Screens = demo?.WatchScreens ?? game.RunScreens;
     onward = (state, mark) =>
       game.prepareTrip(art, audio, state, mark, prepareMoveBook);
   } catch (error) {
     kit?.art.dispose();
+    if (launch.disposed) return;
     audio.pin([]);
     const stuck = reloadNeeded(error);
     show({ kind: 'failed', plan, reloadHost: stuck ? host : null });
@@ -120,46 +157,46 @@ async function begin(
   show({ kind: 'run', plan, match, ticket });
 }
 
-interface RunProps {
-  host: PreparedHost;
-  screen: Extract<Screen, { kind: 'run' }>;
-  onQuit: () => void;
-}
-
-/** A run on the page's canvas; Again and Start this level over replay its level from its checkpoint. */
-function RunPage({ host, screen, onQuit }: RunProps) {
-  const { match, plan } = screen;
-  const run = match?.run;
-  const [ticket, setTicket] = useState(screen.ticket);
-  const again = (state: FuryState) => {
-    if (!run || run.ui.get()?.state !== state || retryWaiting(state)) return;
-    if (run.status.get().kind === 'loading') return;
-    const options = optionsFor(
-      { ...plan, seed: state.seed, resume: state.checkpoint },
-      run.save.get(),
-    );
-    // A peer can finish the lesson, but Again cannot add a chase the opening never loaded.
-    if (state.tutorial !== true) options.tutorial = state.tutorial;
-    if (state.phase === 'dead') options.retry = 'death';
-    else options.restarted = furyClock(state);
-    setTicket(loadingTicket(state.stop, 'again'));
-    run.restart(options);
-  };
-  const quit = () => {
-    run?.dispose();
-    onQuit();
-  };
-  return (
-    <FuryArena
-      host={host}
-      match={match}
-      ticket={ticket}
-      free={plan.free}
-      onAgain={again}
-      onRestart={again}
-      onQuit={quit}
-    />
+function useRunLaunch(
+  host: PreparedHost,
+  keyboard: FuryKeyboard,
+  screen: Screen,
+  setScreen: (screen: Screen) => void,
+  onSystemBack: FuryServices['onSystemBack'],
+) {
+  const canStop = screen.kind === 'run' && screen.plan.watch;
+  const starting = useRef<Scope | null>(null);
+  useLayoutEffect(() => () => starting.current?.dispose(), []);
+  const [back] = useState(furyBack);
+  useLayoutEffect(
+    () =>
+      onSystemBack?.(() => back.request(!canStop && starting.current !== null)),
+    [back, canStop, onSystemBack],
   );
+  const leave = (audio: FuryAudio) => {
+    if (starting.current) audio.pin([]);
+    starting.current?.dispose();
+    starting.current = null;
+    setScreen(TITLE);
+  };
+  const open = (
+    plan: FuryPlan,
+    save: FurySave,
+    audio: FuryAudio,
+    release: () => void,
+  ) => {
+    if (starting.current) return;
+    const attempt = createScope('launch');
+    starting.current = attempt;
+    void begin(host, keyboard, plan, save, audio, setScreen, attempt).finally(
+      () => {
+        if (starting.current === attempt) starting.current = null;
+        attempt.dispose();
+      },
+    );
+    release();
+  };
+  return { back, open, leave };
 }
 
 /** The brawl on the page's host: the title, and runs, sharing one canvas and one audio device. */
@@ -180,11 +217,12 @@ function FuryPage({
   );
   const [keyboard] = useState(() => new FuryKeyboard());
   useLayoutEffect(() => keyboard.open(host.platform), [host, keyboard]);
-  const starting = useRef(false);
-  const [back] = useState(furyBack);
-  useLayoutEffect(
-    () => onSystemBack?.(() => back.request(starting.current)),
-    [back, onSystemBack],
+  const { back, open, leave } = useRunLaunch(
+    host,
+    keyboard,
+    screen,
+    setScreen,
+    onSystemBack,
   );
   const bindPad = useCallback(
     (root: HTMLElement | null) =>
@@ -198,20 +236,13 @@ function FuryPage({
   );
   if (!current || !playback) return <main className="fury" />;
   const { audio, save, problem } = current;
-  const quit = () => setScreen(TITLE);
-  const start = (plan: FuryPlan) => {
-    if (starting.current) return;
-    starting.current = true;
-    void begin(host, keyboard, plan, save, audio, setScreen).finally(() => {
-      starting.current = false;
-    });
-    release();
-  };
+  const quit = () => leave(audio);
+  const start = (plan: FuryPlan) => open(plan, save, audio, release);
   const content = (
     <ButtonAudio value={audio.menu}>
       <main className="fury" ref={bindPad}>
         {screen.kind === 'run' ? (
-          <RunPage host={host} screen={screen} onQuit={quit} />
+          <FuryRunPage host={host} screen={screen} onQuit={quit} />
         ) : screen.kind === 'failed' ? (
           <FuryLoadError
             reloadHost={screen.reloadHost}

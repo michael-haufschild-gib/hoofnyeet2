@@ -1,11 +1,9 @@
 import { FreeGate } from './start/free';
 import { StartingGate } from './start/gate';
-import { FREE_PLAY_LIMIT, startStop, type FuryMode } from './selection';
+import { startStop, type FuryMode } from './selection';
 import { MenuButton } from './paper/button';
-import { blankFury } from '../sim/fresh';
-import { SUPERS } from '../sim/types/auto';
-import { specialCharge } from '../sim/combat/charge';
-import { useEffect, useMemo, useState } from 'react';
+import { ReturningBill } from './start/bill';
+import { useEffect, useState } from 'react';
 import type { DeviceClass } from '../../../../packages/core/src/index';
 import type { PreparedHost } from '../../../../packages/host/src/index';
 import type { FuryAudio } from '../audio/audio';
@@ -34,6 +32,7 @@ type Menu =
   | 'moves'
   | 'start'
   | 'free'
+  | 'watch'
   | Exclude<FuryMode, 'continue'>
   | null;
 
@@ -49,44 +48,10 @@ interface TitleProps {
   onToggle: (part: 'music' | 'effects', unlock: boolean) => void;
 }
 
-/** Both numbers follow the same checkpoint rules as Keep kicking, including Head Start. */
-function ReturningBill({ run }: { run: NonNullable<FurySave['run']> }) {
-  const s = useMemo(() => blankFury({ seed: run.seed, resume: run }), [run]);
-  const venue = venueAt(s.route, s.stop);
-  const count = s.tally.kills;
-  const charge = specialCharge(s);
-  const cost = specialCost(s.stop);
-  const { armed, weapon, meter } = s.meter;
-  const auto = armed
-    ? SUPERS.find((item) => item.id === weapon)?.name
-    : Math.floor(meter * 100) + '%';
-  return (
-    <p className="fury-pitch">
-      <span className="fury-next-stop">
-        Next stop <b>{venue.title}</b>
-      </span>
-      <span className="fury-indictment">
-        {count ? (
-          <>
-            {count.toLocaleString('en-US')} {count === 1 ? 'count' : 'counts'}{' '}
-            of hoofslaughter
-          </>
-        ) : (
-          'No witnesses. Yet.'
-        )}
-      </span>
-      <br />
-      <b>SPECIAL</b> {charge === cost ? 'full' : charge + '/' + cost}
-      {' · '}
-      <b>AUTO</b> {auto}
-    </p>
-  );
-}
-
 interface PlayProps {
   run: FurySave['run'];
   level: number | null;
-  onFree: () => void;
+  onFree: (menu: 'free' | 'watch') => void;
   onPlay: (mode: FuryMode) => void;
 }
 
@@ -134,14 +99,19 @@ function PlayButtons({ run, level, onFree, onPlay }: PlayProps) {
         )}
         <MenuButton
           className="fury-button fury-free"
-          aria-label="Free Play"
           aria-haspopup="dialog"
-          onClick={onFree}
+          onClick={() => onFree('free')}
         >
           <TitleGlyph name="skull" />
-          <span>
-            Free Play <small>Levels 1–{FREE_PLAY_LIMIT}</small>
-          </span>
+          Free Play
+        </MenuButton>
+        <MenuButton
+          className="fury-button fury-watch"
+          aria-haspopup="dialog"
+          onClick={() => onFree('watch')}
+        >
+          <TitleGlyph name="film" />
+          I wanna watch
         </MenuButton>
       </div>
       {resume && run ? (
@@ -218,6 +188,24 @@ function TitleFooter({
   );
 }
 
+function useLevelChoice(
+  menu: Menu,
+  choose: TitleProps['onPlay'],
+  onPlay: TitleProps['onPlay'],
+) {
+  const [initial, setLevel] = useState(1);
+  const play = (freeLevel: number) => {
+    if (menu === 'watch') return onPlay({ freeLevel, watch: true });
+    setLevel(freeLevel);
+    choose({ freeLevel });
+  };
+  return { initial, play };
+}
+
+function replacesAt(mode: FuryMode, level: number | null) {
+  return typeof mode === 'object' ? undefined : (level ?? undefined);
+}
+
 function StartGuide({
   menu,
   level,
@@ -232,20 +220,18 @@ function StartGuide({
   show: (menu: Menu) => void;
   choose: (mode: FuryMode) => void;
 }) {
-  const [freeLevel, setFreeLevel] = useState(1);
+  const { initial, play } = useLevelChoice(menu, choose, onPlay);
   if (!menu || menu === 'sheet' || menu === 'moves') return null;
   const back = () => show(typeof menu === 'object' ? 'free' : null);
   if (menu === 'start') return <StartingGate back={back} choose={choose} />;
-  if (menu === 'free')
+  if (menu === 'free' || menu === 'watch')
     return (
       <FreeGate
-        initial={freeLevel}
+        initial={initial}
+        watch={menu === 'watch'}
         desktop={device === 'desktop'}
         back={back}
-        play={(number) => {
-          setFreeLevel(number);
-          choose({ freeLevel: number });
-        }}
+        play={play}
       />
     );
   if (menu === 'controls')
@@ -258,7 +244,7 @@ function StartGuide({
       device={device}
       onBack={back}
       onPlay={() => onPlay(menu)}
-      replaces={typeof menu === 'object' ? undefined : (level ?? undefined)}
+      replaces={replacesAt(menu, level)}
     />
   );
 }
@@ -313,7 +299,7 @@ export function FuryTitle({
           <PlayButtons
             run={run}
             level={level}
-            onFree={() => setMenu('free')}
+            onFree={setMenu}
             onPlay={(mode) =>
               mode === 'fresh' ? setMenu('start') : choose(mode)
             }

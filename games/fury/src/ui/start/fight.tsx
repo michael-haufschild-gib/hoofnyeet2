@@ -92,8 +92,8 @@ function useDeathHeld(
   return stage;
 }
 
-/** A failed run goes to the nearest error boundary (FuryCrash). */
-function failure(status: RunStatus | null) {
+/** Hand an unrecoverable host error to the app’s recovery screen. */
+export function checkFuryStatus(status: RunStatus | null) {
   if (status?.kind === 'failed')
     throw new Error(`the run failed (${status.error}): ${status.detail}`);
 }
@@ -138,7 +138,12 @@ function cross(
   };
 }
 
-function useCrossing(match: FuryMatch, ui: FuryUi | null, quit: () => void) {
+/** Hold the simulation at the checkpoint while the next set loads. */
+export function useCrossing(
+  match: FuryMatch,
+  ui: FuryUi | null,
+  quit: () => void,
+) {
   const [crossing, setCrossing] = useState<Crossing>('open');
   const trip = ui?.phase === 'travel' ? ui.state : null;
   useLayoutEffect(() => {
@@ -250,7 +255,7 @@ export function RunScreens(props: RunScreenProps) {
     ui: active,
   });
   useArenaBack(run, status, stage, conflict, props.onQuit, dismiss);
-  failure(status);
+  checkFuryStatus(status);
   if (ui === null) return null;
   if (conflict) return <SaveMoved run={run} onQuit={props.onQuit} />;
   if (crossing) return crossing;

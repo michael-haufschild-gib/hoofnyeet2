@@ -77,6 +77,58 @@
   cursor: pointer;
 }
 
+.fury-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  overflow: hidden;
+}
+
+.fury-screen::backdrop {
+  background: transparent;
+}
+
+.fury-screen .fury-intermission {
+  justify-content: center;
+  background: #200b2277;
+}
+
+.fury-screen .fury-tune-out {
+  z-index: 40;
+  color: var(--ink);
+  font: 0.91rem/1 var(--display);
+  place-content: center;
+  gap: 2px;
+}
+
+.fury-tune-out::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  background: #ff3444;
+  border: 2px solid;
+  border-radius: 4px;
+}
+
+@media (min-width: 460px) and (max-height: 520px) {
+  .fury-screen .fury-veil.fury-perks {
+    padding-top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  }
+}
+
+.fury-screen .fury-perk[data-chosen] {
+  outline: 4px solid #f63442;
+  outline-offset: -6px;
+  background: #ffe052;
+}
+
 .fury-pause:active {
   padding: 3px 0 0;
   box-shadow: inset 0 3px #c16538;

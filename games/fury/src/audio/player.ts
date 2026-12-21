@@ -91,6 +91,7 @@ export class FuryCues {
     const variant = Math.floor(draw * DRAWS);
     this.player.play(cue, `${cue}:${this.tick}:${this.plays}:${variant}`);
     const buzz = FURY_CUES.named[cue].hapticMs;
-    if (buzz !== undefined) this.audio.buzz(buzz);
+    if (buzz !== undefined && !this.player.suppressHaptics)
+      this.audio.buzz(buzz);
   }
 }

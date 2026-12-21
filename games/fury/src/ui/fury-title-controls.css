@@ -82,11 +82,22 @@
 
 .fury-other-runs .fury-button {
   flex: auto;
+  white-space: nowrap;
   font-size: clamp(0.96rem, min(2.1vw, 3vh), 1.52rem);
 }
 
-.fury-other-runs .fury-button:only-child {
-  font-size: clamp(1.24rem, min(2.32vw, 3.9vh), 1.85rem);
+.fury-other-runs:has(> :nth-child(3)) {
+  width: 100%;
+  gap: clamp(4px, 0.5vw, 8px);
+}
+.fury-other-runs:has(> :nth-child(3)) .fury-button {
+  padding-inline: 0.18em;
+  gap: 0.27em;
+}
+
+.fury-start .fury-watch {
+  --rim: #8e6ac5;
+  background: linear-gradient(171deg, #f8e3ff 33%, #d5b3fc 34%);
 }
 
 .fury-start .fury-free {
@@ -165,17 +176,13 @@
     font-size: clamp(1.55rem, 3.85vh, 2.2rem);
   }
 
-  .fury-start .fury-free:only-child {
-    font-size: clamp(1.24rem, 2.8vh, 1.55rem);
-  }
-
   .fury-pitch {
     font-size: clamp(0.74rem, 1.6vh, 0.94rem);
   }
 }
 
 @media (max-height: 609px), (max-width: 1099px) {
-  .fury-other-runs .fury-button:not(:only-child) svg {
+  .fury-other-runs .fury-button svg {
     display: none;
   }
 }

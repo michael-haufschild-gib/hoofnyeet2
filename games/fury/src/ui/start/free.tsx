@@ -10,6 +10,7 @@ import './free.css';
 
 interface Entry {
   initial: number;
+  watch: boolean;
   desktop: boolean;
   back: () => void;
   play: (level: number) => void;
@@ -62,24 +63,31 @@ function useLevelEntry(desktop: boolean, initial: number) {
   return { title, field, go, enter, raw, write, value, valid };
 }
 
+function LevelLabel() {
+  return (
+    <label htmlFor="fury-level">
+      Level
+      <span className="fury-pad-only" aria-hidden="true">
+        ←→ 1 · ↑↓ 10 · LB RB 50
+      </span>
+    </label>
+  );
+}
+
 /** Leave the numeric keyboard tucked away on phones until someone taps the ticket. */
-export function FreeGate({ initial, desktop, back, play }: Entry) {
+export function FreeGate({ initial, desktop, back, play, watch }: Entry) {
+  const label = watch ? 'I wanna watch' : 'Free Play';
   const { title, field, go, enter, raw, write, value, valid } = useLevelEntry(
     desktop,
     initial,
   );
   return (
-    <TicketWindow label="Free Play" back={back}>
+    <TicketWindow label={label} back={back}>
       <h2 ref={title} tabIndex={-1}>
-        Free Play
+        {label}
       </h2>
       <div className="fury-free-ticket">
-        <label htmlFor="fury-level">
-          Level
-          <span className="fury-pad-only" aria-hidden="true">
-            ←→ 1 · ↑↓ 10 · LB RB 50
-          </span>
-        </label>
+        <LevelLabel />
         <div className="fury-free-dial">
           <MenuButton
             aria-label="Previous level"
@@ -131,7 +139,9 @@ export function FreeGate({ initial, desktop, back, play }: Entry) {
         </div>
       </div>
       <p className="fury-free-fine">
-        Perks &amp; moves for your level. Nothing saved.
+        {watch
+          ? 'The computer kicks. You watch. Nothing saved.'
+          : 'Perks & moves for your level. Nothing saved.'}
       </p>
       <MenuButton
         className="fury-button fury-free-go"
@@ -140,7 +150,9 @@ export function FreeGate({ initial, desktop, back, play }: Entry) {
         disabled={!valid}
       >
         <TitleGlyph name="play" />
-        {valid ? 'Play level ' + value : 'Choose a level'}
+        {valid
+          ? (watch ? 'Watch level ' : 'Play level ') + value
+          : 'Choose a level'}
       </MenuButton>
     </TicketWindow>
   );

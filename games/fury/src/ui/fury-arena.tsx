@@ -1,4 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { furyClock } from '../sim/clock';
+import { retryWaiting } from '../sim/retry';
+import { MenuButton } from './paper/button';
+import { useFuryDialog } from './keyboard/back';
 import {
   extendKiln,
   type PreparedHost,
@@ -12,10 +16,14 @@ import { FURY_DEBUG } from '../launch';
 import type { FuryKit, FuryTypes } from '../game';
 import type { FuryPrints } from '../prints';
 import type { FuryState } from '../sim/types/types';
-import type { FuryPlan } from './selection';
+import { optionsFor, type FuryPlan } from './selection';
 import { PadDescription } from './keyboard/description';
 import { PaperPicture, paperSheets } from './paper/pictures';
-import { FuryLoading, type LoadingTicket } from './paper/loading';
+import {
+  FuryLoading,
+  loadingTicket,
+  type LoadingTicket,
+} from './paper/loading';
 
 // A retried dynamic import can skip a failed stylesheet. Load the overlays with the shell.
 import './moves/power-reel.css';
@@ -77,6 +85,7 @@ interface ArenaProps {
   match: FuryMatch | null;
   ticket: LoadingTicket;
   free: boolean;
+  watching: boolean;
   /** From the results: the level that killed the pony, once more. */
   onAgain: (state: FuryState) => void;
   /** From the pause menu: the level being played, from its start. */
@@ -92,7 +101,7 @@ export type RunScreenProps = ArenaProps & {
 };
 
 /** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */
-export function FuryArena(props: ArenaProps) {
+function FuryArena(props: ArenaProps) {
   const { match } = props;
   const status = useSignal(match?.run.status ?? null);
   return (
@@ -102,7 +111,14 @@ export function FuryArena(props: ArenaProps) {
       aria-label="Arena"
       aria-describedby="fury-pads"
     >
-      <PadDescription run={match?.run ?? null} />
+      {props.watching ? (
+        <p id="fury-pads" className="fury-sr">
+          The computer plays. Use Stop, Escape or the controller’s Back button
+          to return to the title.
+        </p>
+      ) : (
+        <PadDescription run={match?.run ?? null} />
+      )}
       <GameViewport host={props.host} className="fury-canvas" />
       {match === null ||
       status?.kind === 'loading' ||
@@ -115,4 +131,83 @@ export function FuryArena(props: ArenaProps) {
       )}
     </section>
   );
+}
+
+/** A pending ticket and its live match share one arena even if the opening is interrupted. */
+export interface FuryRunScreen {
+  readonly kind: 'run';
+  readonly plan: FuryPlan;
+  readonly match: FuryMatch | null;
+  readonly ticket: LoadingTicket;
+}
+
+function replayOptions(plan: FuryPlan, state: FuryState, run: Run<FuryTypes>) {
+  const options = optionsFor(
+    { ...plan, seed: state.seed, resume: state.checkpoint },
+    run.save.get(),
+  );
+  // A peer can finish the lesson, but Again cannot add a chase the opening never loaded.
+  if (state.tutorial !== true) options.tutorial = state.tutorial;
+  if (state.phase === 'dead') options.retry = 'death';
+  else options.restarted = furyClock(state);
+  return options;
+}
+
+function Screening({
+  children,
+  stop,
+}: {
+  children: ReactNode;
+  stop: () => void;
+}) {
+  const screen = useFuryDialog(stop);
+  return (
+    <dialog
+      ref={screen}
+      className="fury-screen"
+      aria-label="I wanna watch"
+      onCancel={stop}
+    >
+      {children}
+      <MenuButton className="fury-back fury-pause fury-tune-out" onClick={stop}>
+        Stop
+      </MenuButton>
+    </dialog>
+  );
+}
+
+interface RunProps {
+  host: PreparedHost;
+  screen: FuryRunScreen;
+  onQuit: () => void;
+}
+
+/** A run on the page's canvas; Again and Start this level over replay its level from its checkpoint. */
+export function FuryRunPage({ host, screen, onQuit }: RunProps) {
+  const { match, plan } = screen;
+  const run = match?.run;
+  const [ticket, setTicket] = useState(screen.ticket);
+  const again = (state: FuryState) => {
+    if (!run || run.ui.get()?.state !== state || retryWaiting(state)) return;
+    if (run.status.get().kind === 'loading') return;
+    setTicket(loadingTicket(state.stop, 'again'));
+    run.restart(replayOptions(plan, state, run));
+  };
+  const quit = () => {
+    run?.dispose();
+    onQuit();
+  };
+  const arena = (
+    <FuryArena
+      host={host}
+      match={match}
+      ticket={ticket}
+      free={plan.free}
+      watching={plan.watch === true}
+      onAgain={again}
+      onRestart={again}
+      onQuit={quit}
+    />
+  );
+  return plan.watch ? <Screening stop={quit}>{arena}</Screening> : arena;
 }

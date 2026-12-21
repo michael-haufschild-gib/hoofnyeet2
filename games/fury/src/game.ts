@@ -140,18 +140,31 @@ export function startFury(
   free: boolean,
   clock: 'audio' | 'performance',
   replacing?: FuryReplacement,
+  computer?: () => (
+    state: Readonly<FuryState>,
+    output: Pick<FuryAction[], 'push'>,
+  ) => void,
 ) {
   const game: GameDef<FuryTypes, RenderHost> = {
     id: furySim.id,
     sim: furySim,
     catalog: FURY_CATALOG,
     groups: () => [],
-    input: furyRunInput(
-      () => run.ui.get()?.phase === 'demolition',
-      host.platform.deviceClass,
-      kit.keyboard?.layout,
-      () => powerAvailable(run.ui.get()?.state.stop ?? 0),
-    ),
+    ...(computer && {
+      autoplay() {
+        const decide = computer();
+        return (state: DeepReadonly<FuryState>, batch: LocalAction[]) =>
+          decide(liveFury(state), batch);
+      },
+    }),
+    input: computer
+      ? {}
+      : furyRunInput(
+          () => run.ui.get()?.phase === 'demolition',
+          host.platform.deviceClass,
+          kit.keyboard?.layout,
+          () => powerAvailable(run.ui.get()?.state.stop ?? 0),
+        ),
     cues: FURY_CUES,
     save: FURY_SAVE,
     banking: free ? 'session' : { afterFailure: recoverFurySave },
@@ -176,7 +189,7 @@ export function startFury(
     outcome: furyOutcome,
   };
   const run = host.start(
-    import.meta.env?.DEV && LOCAL_POWER
+    import.meta.env?.DEV && LOCAL_POWER && !computer
       ? localPowerGame(game, kit, globalThis.location?.hostname ?? '')
       : game,
     options,

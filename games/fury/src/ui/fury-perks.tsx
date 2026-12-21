@@ -18,22 +18,17 @@ import { MenuButton } from './paper/button';
 import { type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import { perkDef, perkName } from '../sim/gear/perks';
 import { nextBribe } from '../sim/gear/loot';
-import { gadgetPeriod } from '../sim/gear/gadgets';
 import { hireCrew } from '../sim/gear/crew';
-import {
-  type GadgetId,
-  isGadget,
-  type PerkId,
-  perkLevel,
-} from '../sim/types/perk-ids';
+import { isGadget, type PerkId, perkLevel } from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
 import { usePromotionSheet } from './paper/pictures';
-import { PrizePicture } from './fury-demo';
+import { PrizePicture, GadgetBenefits } from './fury-demo';
 import { FuryNews } from './fury-feats';
 import { Buffet, buffetAt } from './matinee/buffet';
 import { CurtainPony } from './cameos/portrait';
 
 interface PerksProps extends PrizeActions {
+  watched?: number;
   award?: ReactNode;
   onPause: () => void;
   clock: FuryClock;
@@ -48,32 +43,6 @@ interface PerksProps extends PrizeActions {
   /** Coins the run holds, and what another draw costs. */
   coins: number;
   bribe: ReturnType<typeof nextBribe>;
-}
-
-const UPGRADE: Record<GadgetId, readonly [string, string]> = {
-  beans: ['Gas pierces 2 bodies.', 'One fart, 3 bodies.'],
-  sheepish: ['Bowls through 3 bodies.', 'Bowls through 4 bodies.'],
-  cod: ['Longer sucker punch.', 'More reach. Double damage.'],
-  coil: ['Faster arse lightning.', 'Zaps 2 at once.'],
-  honk: ['Blocks a hit. Bites sooner.', 'Blocks a hit. Twice as fast as MK1.'],
-  fridge: ['Wider splat. Stays longer.', 'Wider splat. Fires 2 fish.'],
-  frog: ['Drops 2 fat frogs.', 'Drops 3 fat frogs.'],
-};
-
-function Benefits({ id, held }: { id: GadgetId; held: number }) {
-  const was = gadgetPeriod({ id, level: held });
-  const now = gadgetPeriod({ id, level: held + 1 });
-  return (
-    <span>
-      {UPGRADE[id][held - 1]}{' '}
-      <span className="fury-recharge">
-        Recharge{' '}
-        <b>
-          {was} → {now} beats
-        </b>
-      </span>
-    </span>
-  );
 }
 
 function Rosette({ rank }: Pick<PerksProps, 'rank'>) {
@@ -170,6 +139,21 @@ function Bribe({
   );
 }
 
+function rewardPitch(props: PerksProps, hire?: string) {
+  if (props.watched !== undefined)
+    return 'She picks it. Someone else pays for it.';
+  if (hire)
+    return (
+      <>
+        Pick any perk. <b>{hire}</b> rides free.
+      </>
+    );
+  if (props.interlude) return 'Pick one for this run.';
+  return props.award
+    ? 'Pick a perk. Keep it for this run.'
+    : 'Pick one. Keep it for this run.';
+}
+
 function RewardHeader({
   props,
   hire,
@@ -188,18 +172,8 @@ function RewardHeader({
       {props.award ?? <h2>Loot the corpse</h2>}
       {props.interlude}
       <p id="fury-pick">
-        {hire ? (
-          <>
-            Pick any perk. <b>{hire}</b> rides free.
-          </>
-        ) : props.interlude ? (
-          'Pick one for this run.'
-        ) : props.award ? (
-          'Pick a perk. Keep it for this run.'
-        ) : (
-          'Pick one. Keep it for this run.'
-        )}
-        {!touch && (
+        {rewardPitch(props, hire)}
+        {!touch && props.watched === undefined && (
           <span className="fury-tray-hint fury-key-only">
             {' '}
             ← → Select · Enter Confirm
@@ -226,6 +200,19 @@ function ticketKind({ rank, rerolls }: PerksProps) {
   return rank?.level === 1 && rerolls === 0 ? 'opening' : 'ticket';
 }
 
+function prizeLabel(id: PerkId, level: number, blurb: string) {
+  return isGadget(id) && level > 0 ? (
+    <GadgetBenefits id={id} held={level} />
+  ) : (
+    <span>{blurb}</span>
+  );
+}
+
+function crewBadge(id: PerkId, level: number) {
+  if (!isGadget(id)) return null;
+  return <em>{level > 0 ? 'Upgrade' : 'Crew'}</em>;
+}
+
 /** The reward for a dead boss: take one perk or pay to see others. */
 export function FuryPerks(props: PerksProps) {
   const { offer, held, news, onPause } = props;
@@ -244,10 +231,13 @@ export function FuryPerks(props: PerksProps) {
       onPointerDownCapture={touch}
       onPointerCancelCapture={cancel}
       tabIndex={-1}
+      inert={props.watched !== undefined}
       data-kiln-arrows=""
       className="fury-veil fury-perks"
       style={sheet}
-      aria-label="Choose a perk"
+      aria-label={
+        props.watched === undefined ? 'Choose a perk' : 'Buttercup’s pick'
+      }
       aria-describedby="fury-pick"
     >
       <div className="fury-prizes">
@@ -256,13 +246,15 @@ export function FuryPerks(props: PerksProps) {
           {offer.map((perk, index) => {
             const { id } = perk;
             const level = perkLevel(arrival, id);
-            const machine = isGadget(id);
-            const upgrade = machine && level > 0;
-            const key = shortcut(index);
+            const upgrade = isGadget(id) && level > 0;
+            const key =
+              props.watched === undefined ? shortcut(index) : undefined;
             return (
               <MenuButton
                 key={perk.id}
                 className="fury-perk"
+                disabled={props.watched !== undefined}
+                data-chosen={props.watched === index || undefined}
                 aria-keyshortcuts={key}
                 data-upgrade={upgrade || undefined}
                 onClick={(event) => choose(event, index)}
@@ -278,24 +270,22 @@ export function FuryPerks(props: PerksProps) {
                       {key}
                     </kbd>
                   )}
-                  {machine && <em>{upgrade ? 'Upgrade' : 'Crew'}</em>}
+                  {crewBadge(id, level)}
                 </span>
                 <strong>{perkName(perk.id, level + 1)}</strong>
-                {upgrade ? (
-                  <Benefits id={id} held={level} />
-                ) : (
-                  <span>{perk.blurb}</span>
-                )}
+                {prizeLabel(id, level, perk.blurb)}
               </MenuButton>
             );
           })}
         </div>
-        <Bribe
-          coins={props.coins}
-          bribe={props.bribe}
-          rerolls={props.rerolls}
-          onReroll={choose}
-        />
+        {props.watched === undefined && (
+          <Bribe
+            coins={props.coins}
+            bribe={props.bribe}
+            rerolls={props.rerolls}
+            onReroll={choose}
+          />
+        )}
         <FuryNews news={news} />
       </div>
     </section>
@@ -304,6 +294,7 @@ export function FuryPerks(props: PerksProps) {
 
 /** The perk screen of a run waiting at its pick. */
 export function OfferPerks({
+  watched,
   award,
   free,
   covered,
@@ -316,6 +307,7 @@ export function OfferPerks({
   host: PreparedHost;
   run: Run<FuryTypes>;
   ui: FuryUi;
+  watched?: number;
   award?: ReactNode;
 }) {
   const send = useCommand(run);
@@ -347,6 +339,7 @@ export function OfferPerks({
         )
       }
       award={award}
+      watched={watched}
       onPause={pause}
       clock={furyClock(state)}
       offer={offer.map(perkDef)}

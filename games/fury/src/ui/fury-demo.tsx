@@ -2,9 +2,37 @@ import { PaperPicture, ticketPlate } from './paper/pictures';
 import { useContext } from 'react';
 import { outfitCell } from '../content/outfit';
 import { promotionCell } from '../content/promotions';
-import { isGadget, type PerkId } from '../sim/types/perk-ids';
+import { gadgetPeriod } from '../sim/gear/gadgets';
+import { isGadget, type GadgetId, type PerkId } from '../sim/types/perk-ids';
 import './paper/demo.css';
 import './cameos/trinkets.css';
+
+const UPGRADE: Record<GadgetId, readonly [string, string]> = {
+  beans: ['Gas pierces 2 bodies.', 'One fart, 3 bodies.'],
+  sheepish: ['Bowls through 3 bodies.', 'Bowls through 4 bodies.'],
+  cod: ['Longer sucker punch.', 'More reach. Double damage.'],
+  coil: ['Faster arse lightning.', 'Zaps 2 at once.'],
+  honk: ['Blocks a hit. Bites sooner.', 'Blocks a hit. Twice as fast as MK1.'],
+  fridge: ['Wider splat. Stays longer.', 'Wider splat. Fires 2 fish.'],
+  frog: ['Drops 2 fat frogs.', 'Drops 3 fat frogs.'],
+};
+
+/** Show the actual firing interval and the next rank’s attack on an upgrade card. */
+export function GadgetBenefits({ id, held }: { id: GadgetId; held: number }) {
+  const was = gadgetPeriod({ id, level: held });
+  const now = gadgetPeriod({ id, level: held + 1 });
+  return (
+    <span>
+      {UPGRADE[id][held - 1]}{' '}
+      <span className="fury-recharge">
+        Recharge{' '}
+        <b>
+          {was} → {now} beats
+        </b>
+      </span>
+    </span>
+  );
+}
 
 type Demonstration = 'pinball' | 'rubber' | 'frog';
 

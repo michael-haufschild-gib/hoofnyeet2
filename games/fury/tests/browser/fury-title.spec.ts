@@ -148,13 +148,16 @@ test('Free Play replaces historical Daily results and returns focus without chan
     save: { daily: { day: '2040-06-10', score: 7935 } },
   });
   await page.goto('/');
-  const free = page.getByRole('button', { name: 'Free Play' });
-  await expect(free).toHaveText(/Free Play.*1–200/);
+  const free = page.getByRole('button', { name: 'Free Play', exact: true });
+  await expect(free).toHaveText('Free Play');
   await expect(page.locator('.fury-start')).not.toContainText(/Daily|7,935/);
   await free.press('Enter');
   const field = page.getByRole('spinbutton', { name: 'Level' });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('1');
+  const levels = page.getByRole('slider', { name: 'Scrub levels' });
+  await expect(levels).toHaveAttribute('min', '1');
+  await expect(levels).toHaveAttribute('max', '200');
   await field.press('Escape');
   await expect(free).toBeFocused();
 });

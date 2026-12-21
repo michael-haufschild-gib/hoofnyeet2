@@ -15,12 +15,14 @@ export type FuryMode =
   | 'fresh'
   | 'challenge'
   | 'stroke'
-  | { readonly freeLevel: number };
+  | { readonly freeLevel: number; readonly watch?: true };
 
 /** Shared by the title preview, the run and any rematches. */
 export interface FuryPlan {
   seed: number;
   free: boolean;
+  /** The computer plays a private Free Play session. */
+  watch?: true;
   /** The level to start from, or null for the first. */
   resume: Checkpoint | null;
   /** The checkpoint New may replace, even after a loading retry. */
@@ -69,7 +71,12 @@ export function planRun(
   const resume = stop ? openingKit(seed, stop) : null;
   if (typeof mode === 'object') {
     if (resume) resume.clock = { runTicks: 0, levelTicks: 0, partial: false };
-    return { seed, free: true, resume };
+    return {
+      seed,
+      free: true,
+      resume,
+      ...(mode.watch && { watch: mode.watch }),
+    };
   }
   return { seed, free: false, resume, replacing: { stop, previous: save.run } };
 }

@@ -9,6 +9,8 @@ import { headlineArea } from '../../src/view/controls/headline';
 import { Loadout } from '../../src/view/gear/loadout';
 import { FarmDeed } from '../../src/view/headliners/deed';
 import { epitaph } from '../../src/view/headliners/epitaph';
+import { WingedShoe } from '../../src/view/headliners/winged-shoe';
+import { Hud } from '../../src/view/hud';
 import { SHOE_SHEET } from '../../src/view/pictures';
 import { headlinerPath } from '../../src/view/players/program';
 import { fitLayout } from '../../src/view/stage';
@@ -91,6 +93,101 @@ const ranks = {
   title: 'RANK S +260K',
   sub: 'DISGUSTING. DO IT AGAIN. • 173 COINS',
 };
+
+async function centenaryScore(t: TestContext) {
+  const show = await doubleShow(t);
+  const { art, s, draw } = show;
+  await art.prepareCommon();
+  const hud = new Hud(art);
+  const shoe = new WingedShoe(art);
+  t.after(() => {
+    shoe.destroy({ children: true });
+    hud.view.destroy({ children: true });
+  });
+  const { layout } = draw(480, 44);
+  s.stop = 99;
+  s.phase = 'boss';
+  s.tally.combo = 41;
+  s.tally.score = 453970;
+  s.tally.coins = 1113;
+  hud.update(s, layout, 1);
+  const labels = posterLines(hud.view.children);
+  const score = labels.find((line) => line.text === '453,970');
+  const combo = labels.find((line) => line.text === '41×');
+  if (!score || !combo) throw new Error('Missing scoreboard');
+  const { scoreX, comboX } = layout.board;
+  assert.deepEqual([score.x, combo.x], [scoreX, comboX]);
+  s.phase = 'clear';
+  s.since = s.time;
+  s.tally.score += 345120;
+  s.tally.coins += 206;
+  hud.purse.add({ type: 'coins', n: 206, x: 0, y: 0 });
+  hud.purse.add({
+    type: 'rank',
+    grade: 'S',
+    points: 345120,
+    coins: 206,
+    hat: null,
+  });
+  return { ...show, hud, shoe, score, combo, layout };
+}
+
+void test('the 41× centenary knockout clears the rising coronet before either counter changes and through rotation', async (t) => {
+  const { hud, shoe, s, layout, draw, score, combo } = await centenaryScore(t);
+  const crown = shoe.getChildByLabel('crown', true);
+  if (!crown) throw new Error('Missing coronet');
+  for (const fit of [
+    layout,
+    draw(568, 59).layout,
+    draw(480, 44, 44, 0, 360).layout,
+    draw(320, 0, 0, 0, 568).layout,
+    draw(480, 59, 59, 20).layout,
+    layout,
+  ]) {
+    hud.update(s, fit, 0);
+    assert.deepEqual([score.text, combo.text], ['453,970', '41×']);
+    const { split, scoreX, comboX } = fit.board;
+    if (split) assert.deepEqual([score.x, combo.x], [scoreX, comboX]);
+    for (const tick of [36, 67, 69]) {
+      const y = fit.ground - 148 * fit.zoom;
+      shoe.pose(tick / 120, fit, fit.cx, y, 99, fit.portrait ? 1 : 0);
+      const crest = crown.getBounds();
+      for (const counter of [combo, score]) {
+        const label = counter.getBounds();
+        const gap = Math.max(
+          label.minX - crest.maxX,
+          crest.minX - label.maxX,
+          crest.minY - label.maxY,
+          label.minY - crest.maxY,
+        );
+        assert.ok(gap > 0, counter.text + ' at ' + fit.width + '/' + tick);
+      }
+    }
+  }
+  s.phase = 'travel';
+  hud.update(s, layout, 0);
+  assert.equal(score.x, layout.board.scoreX);
+  assert.equal(combo.x, layout.board.comboX);
+});
+
+void test('the banked centenary score leaves the grade and full receipt visible on the notched 480px rail', async (t) => {
+  const { hud, s, layout, banner, score, combo } = await centenaryScore(t);
+  s.time = s.since + KNOCKOUT_CUES.rank;
+  hud.update(s, layout, 1);
+  assert.equal(score.text, '799,090');
+  assert.equal(hud.purse.visible, true);
+  const { board } = layout;
+  assert.ok(combo.getBounds().minX > board.left + board.head);
+  assert.ok(combo.getBounds().maxX <= board.left + board.flank);
+  assert.ok(score.getBounds().maxX <= board.right + 0.01);
+  banner.show(ranks);
+  banner.update(s, layout, 1 / 120);
+  const [grade, words] = posterLines(banner.view.children);
+  if (!grade || !words) throw new Error('Missing receipt');
+  assert.equal(words.text, ranks.sub);
+  assert.ok(score.getBounds().minX > grade.getBounds().maxX + 2);
+  assert.ok(score.getBounds().maxY < words.getBounds().minY);
+});
 
 void test('the L100 story caption clears the real deed, hammer and seal on a shallow rotation', async (t) => {
   const { art, gear, banner, draw } = await doubleShow(t);

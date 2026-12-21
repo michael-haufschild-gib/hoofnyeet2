@@ -120,6 +120,7 @@ export class Hud {
   private readonly level = inkLabel('', 36);
   private readonly score = ringLettering(44);
   private numbersLayout: Layout | null = null;
+  private clearing = false;
   private readonly combo = ringLettering(44);
   private readonly coins = ringLettering(44);
   private readonly ticket = new Graphics();
@@ -159,17 +160,33 @@ export class Hud {
     this.view.addChild(this.mood, this.captions.view, this.purse);
   }
 
-  private layScore(s: FuryState, layout: Layout, dt: number) {
+  // Without a split, the crown rises through the numbers. The right
+  // status slot is free of heckles and boss plates throughout the payout.
+  private placeScore(layout: Layout) {
+    const { board, sky, ui } = layout;
+    let { scoreX: x, numbersY: y, scoreSpace: width } = board;
+    if (this.clearing && !layout.portrait) {
+      const room = board.shallow
+        ? board.right - sky.verdict.right - 5 * ui
+        : board.flank;
+      width = Math.max(1, Math.min(width, room));
+      x = board.right - width / 2;
+      y = board.statusY;
+    }
+    fitFigures(this.score, x, y, width, 31 * ui);
+  }
+
+  private layScore(s: FuryState, layout: Layout, dt: number, refit: boolean) {
     const target = this.purse.score(s);
     if (!this.numbersLayout) this.rolling = s.checkpoint.tally.score;
     this.rolling += (target - this.rolling) * Math.min(1, dt * 12);
     const value = Math.round(target - this.rolling < 5 ? target : this.rolling);
     const { ui, board } = layout;
     const { numbersY: y, head, cashX } = board;
-    if (value !== this.shown.score || this.numbersLayout !== layout) {
+    if (value !== this.shown.score || refit) {
       this.shown.score = value;
       this.score.text = POINTS.format(value);
-      fitFigures(this.score, board.scoreX, y, board.scoreSpace, 31 * ui);
+      this.placeScore(layout);
     }
     const coins = this.purse.balance(s);
     if (coins !== this.shown.coins || this.numbersLayout !== layout) {
@@ -195,29 +212,36 @@ export class Hud {
     fitWord(this.level, left + head / 2, y, head - 15 * ui, 22 * ui, density);
   }
 
-  private layCombo(s: FuryState, layout: Layout, dt: number) {
+  private placeCombo(layout: Layout, height: number) {
+    const { board, ui } = layout;
+    let { comboX: x, comboY: y, comboSpace: width } = board;
+    if (this.clearing && layout.portrait) x = board.right - width / 2;
+    else if (this.clearing) {
+      const left = board.left + board.head + 5 * ui;
+      width = Math.max(1, Math.min(width, board.left + board.flank - left));
+      x = left + width / 2;
+      y = board.numbersY;
+    }
+    const cap = board.split ? 30 : 34;
+    fitFigures(this.combo, x, y, width, Math.min(height, cap) * ui);
+  }
+
+  private layCombo(s: FuryState, layout: Layout, dt: number, refit: boolean) {
     const combo = s.tally.combo;
     const changed = combo !== this.shown.combo;
     if (combo > this.shown.combo) this.bump = 1;
     this.shown.combo = combo;
     this.combo.visible = combo >= 2;
     if (!this.combo.visible) return;
-    if (changed || this.numbersLayout !== layout) {
+    if (changed) {
       this.combo.text = combo + '\u00D7';
       const heat = Math.min(COMBO_TINTS.length - 1, Math.floor(combo / 12));
       this.combo.tint = COMBO_TINTS[heat] ?? 0xffffff;
-    } else if (this.bump === 0) return;
+    } else if (!refit && this.bump === 0) return;
     this.bump = Math.max(0, this.bump - dt * 7);
     const height = 26 + Math.min(4, combo * 0.12) + 4 * this.bump;
-    const { comboX, comboY, comboSpace, split } = layout.board;
     this.combo.rotation = -0.065 + this.bump * 0.12;
-    fitFigures(
-      this.combo,
-      comboX,
-      comboY,
-      comboSpace,
-      Math.min(height, split ? 30 : 34) * layout.ui,
-    );
+    this.placeCombo(layout, height);
   }
 
   private layMeters(s: FuryState, layout: Layout, dt: number) {
@@ -316,8 +340,11 @@ export class Hud {
     const changed = this.shown.stop !== s.stop;
     if (changed) this.setLevel(s);
     if (changed || this.numbersLayout !== layout) this.layLevel(s, layout);
-    this.layScore(s, layout, dt);
-    this.layCombo(s, layout, dt);
+    const clearing = s.phase === 'clear' && !layout.board.split;
+    const refit = this.numbersLayout !== layout || clearing !== this.clearing;
+    this.clearing = clearing;
+    this.layScore(s, layout, dt, refit);
+    this.layCombo(s, layout, dt, refit);
     this.numbersLayout = layout;
     this.layMeters(s, layout, dt);
     this.layStatus(s, layout, dt);

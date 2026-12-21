@@ -125,6 +125,17 @@ export async function kickFloor(t: TestContext) {
   draw();
   const [left, cue, right, far] = marks.children;
   if (!left || !cue || !right || !far) throw new Error('Missing floor marks');
+  if (
+    !(
+      'context' in left &&
+      'context' in right &&
+      'geometry' in cue &&
+      'geometry' in far
+    )
+  )
+    throw new Error(
+      'Expected each painted plate immediately below its closing ring',
+    );
   return { actors, cast, s, pads, marks, left, cue, right, far, layout, draw };
 }
 

@@ -10,11 +10,18 @@ import { posterLines } from '../support/lettering';
 import { kickFloor, standsLayout } from './stand-fixture';
 
 function paints(mark: Pads['marks']['children'][number]) {
+  if ('geometry' in mark) return [[mark.tint, mark.alpha]];
   return mark.context.instructions.flatMap((ink) =>
     ink.action === 'fill' || ink.action === 'stroke'
       ? [[ink.data.style.color, ink.data.style.alpha]]
       : [],
   );
+}
+
+function leftTip(radius: number) {
+  const sides = 4 * Math.ceil(2.3 * Math.sqrt(1.3 * radius));
+  const miter = 2 * Math.hypot(1, Math.tan(Math.PI / sides) / 0.3);
+  return Math.fround(-STRIKE - radius - miter);
 }
 
 void test('a closing ring reuses both floor marks and shows gold only when the scuffed hoof can drive again', async (t) => {
@@ -24,7 +31,7 @@ void test('a closing ring reuses both floor marks and shows gold only when the s
   draw();
   const first = left.context.instructions[0];
   const other = right.context.instructions[0];
-  const ring = cue.context.instructions[0];
+  const ring = cue.geometry.positions;
   assert.deepEqual(paints(left), [
     [0xed2947, 0.1],
     [0xed2947, 0.32],
@@ -33,15 +40,15 @@ void test('a closing ring reuses both floor marks and shows gold only when the s
   assert.deepEqual(paints(right)[0], [0x08b8a9, 0.1]);
   assert.equal(cue.visible, true);
   assert.equal(far.visible, false);
-  assert.equal(cue.getLocalBounds().minX, -STRIKE - 122);
+  assert.equal(cue.getLocalBounds().minX, leftTip(120));
   draw();
-  assert.equal(cue.context.instructions[0], ring);
+  assert.equal(cue.geometry.positions, ring);
   s.time = 0.2;
   placeEnemy(sheep, s.time);
   draw();
   assert.equal(left.context.instructions[0], first);
   assert.equal(right.context.instructions[0], other);
-  assert.equal(cue.getLocalBounds().minX, -STRIKE - 92);
+  assert.equal(cue.getLocalBounds().minX, leftTip(90));
   s.time = 0.6;
   placeEnemy(sheep, s.time);
   s.pony.scuffedUntil = { [-1]: 1 };
@@ -70,14 +77,9 @@ void test('a closing ring reuses both floor marks and shows gold only when the s
 
 void test('turning a phone refits rampage reach on each side and death retires the whole floor', async (t) => {
   const { s, marks, left, right, layout, draw } = await kickFloor(t);
-  const contexts = marks.children.map((part) => part.context);
+  const contexts = [left.context, right.context];
   for (const context of contexts) assert.equal(context.batchMode, 'batch');
-  const wide = fitLayout({
-    width: 844,
-    height: 390,
-    safe: layout.safe,
-    dpr: 2,
-  });
+  const wide = standsLayout(844, 390);
   s.meter.until = 1;
   const range = REACH * 1.5;
   assert.ok(laneDepth(layout.span, range) > laneDepth(wide.span, range));

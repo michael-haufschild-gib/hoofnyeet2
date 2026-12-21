@@ -2,14 +2,128 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { random } from '../../../../packages/core/src/index';
 import { furyControls, type PadBox } from '../../src/controls';
+import { STRIKE_CUE } from '../../src/sim/combat/carry';
+import { placeEnemy } from '../../src/sim/combat/paths';
+import { STRIKE, STEP } from '../../src/sim/tuning';
 import { FuryArt } from '../../src/view/art';
 import { Keycap } from '../../src/view/controls/keycap';
 import { StrikeRings } from '../../src/view/controls/shoe';
 import { PadStains } from '../../src/view/gear/stains';
+import { marchingSheep } from '../combat/entrants';
+import { kickFloor } from './stand-fixture';
 
 const safe = { top: 0, right: 0, bottom: 0, left: 0 };
 const tall = furyControls({ width: 390, height: 844, safe, dpr: 2 });
 const wide = furyControls({ width: 568, height: 320, safe, dpr: 2 });
+
+function checkStroke(xy: Float32Array, x: number, due: number) {
+  const radius = 30 + 150 * due;
+  const height = 9 + 0.3 * (150 * due);
+  const n = Math.ceil(2.3 * Math.sqrt(radius + height));
+  assert.equal(xy.length, 16 * n + 8);
+  assert.deepEqual(xy.slice(0, 4), xy.slice(-4));
+  for (let i = 0; i < 4 * n; i++) {
+    const offset = 4 + 4 * i;
+    const [a, b, c, d] = xy.subarray(offset, offset + 4);
+    if (
+      a === undefined ||
+      b === undefined ||
+      c === undefined ||
+      d === undefined
+    )
+      throw new Error('Missing edge');
+    const angle = (Math.PI * i) / (2 * n);
+    assert.ok(Math.abs((a + c) / 2 - x - radius * Math.cos(angle)) < 0.00002);
+    assert.ok(Math.abs((b + d) / 2 - 10 - height * Math.sin(angle)) < 0.00002);
+    // Thickness is measured perpendicular to each edge, including at the narrow tips.
+    for (const edge of [angle - Math.PI / (4 * n), angle + Math.PI / (4 * n)]) {
+      const nx = 0.3 * Math.cos(edge);
+      const ny = Math.sin(edge);
+      const width = ((c - a) * nx + (d - b) * ny) / Math.hypot(nx, ny);
+      assert.ok(Math.abs(width - 4) < 0.00004);
+    }
+  }
+}
+
+void test('both floor cues close with a four-unit stroke through every segment count on the same backing buffers', async (t) => {
+  const { s, marks, draw, cue, far } = await kickFloor(t);
+  const pair = [
+    marchingSheep(s, STRIKE_CUE, -1),
+    marchingSheep(s, STRIKE_CUE, 1),
+  ];
+  const buffers = [...cue.geometry.buffers, ...far.geometry.buffers];
+  const vertices = cue.geometry.positions.buffer;
+  const indices = cue.geometry.indices.buffer;
+  const sizes = new Set<number>();
+  const end = Math.round(STRIKE_CUE / STEP);
+  for (let tick = 0; tick <= end; tick++) {
+    s.time = tick * STEP;
+    for (const sheep of pair) placeEnemy(sheep, s.time);
+    draw();
+    const due = Math.max(0, STRIKE_CUE - s.time);
+    for (const spot of [cue, far]) {
+      const g = spot.geometry;
+      assert.equal(spot.visible, true);
+      assert.equal(spot.alpha, 0.9 - 0.7 * due);
+      assert.equal(spot.batched, true);
+      assert.equal(spot.autoUpdate, false);
+      checkStroke(g.positions, spot === cue ? -STRIKE : STRIKE, due);
+      assert.equal(g.indices.length, 3 * (g.positions.length / 2 - 2));
+      assert.ok(g.indices.every((v, i) => v === Math.floor(i / 3) + (i % 3)));
+      sizes.add(g.positions.length);
+    }
+    assert.equal(cue.geometry.positions.buffer, vertices);
+    assert.equal(cue.geometry.indices.buffer, indices);
+  }
+  assert.equal(sizes.size, 20);
+  let writes = 0;
+  cue.geometry.on('update', () => {
+    writes++;
+  });
+  draw();
+  assert.equal(writes, 0);
+  const retained = cue.geometry.positions.slice();
+  cue.unload();
+  cue.geometry.unload();
+  for (const b of buffers) b.unload();
+  draw();
+  assert.deepEqual(cue.geometry.positions, retained);
+  marks.destroy({ children: true, context: true });
+  for (const buffer of buffers) assert.equal(buffer.destroyed, true);
+});
+
+void test('a scuffed hoof recovers its original plate after every reload and releases inactive plates at exit', async (t) => {
+  const { s, marks, draw, left } = await kickFloor(t);
+  const idle = left.context;
+  s.stop = 24;
+  const sheep = marchingSheep(s, 0.6, -1);
+  s.time = sheep.at;
+  placeEnemy(sheep, s.time);
+  draw();
+  const loaded = left.context;
+  const arrow = loaded.instructions.at(-1);
+  assert.notEqual(loaded, idle);
+  s.pony.scuffedUntil = { [-1]: 1 };
+  draw();
+  const hot = left.context;
+  assert.notEqual(hot, loaded);
+  assert.notEqual(hot, idle);
+  loaded.unload();
+  for (let i = 0; i < 10; i++) {
+    s.pony.scuffedUntil = {};
+    draw();
+    assert.equal(left.context, loaded);
+    assert.equal(left.context.instructions.at(-1), arrow);
+    s.pony.scuffedUntil = { [-1]: 1 };
+    draw();
+    assert.equal(left.context, hot);
+  }
+  s.enemies.length = 0;
+  draw();
+  assert.equal(left.context, idle);
+  marks.destroy({ children: true, context: true });
+  for (const ink of [hot, loaded, idle]) assert.equal(ink.destroyed, true);
+});
 
 function ink(stains: PadStains) {
   return stains.view.children.filter((child) => 'anchor' in child);

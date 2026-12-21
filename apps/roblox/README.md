@@ -14,9 +14,13 @@ All three commands accept `--rules N` to require a particular approved revision.
 Open `output/roblox/RN/Fury-RN-Studio.rbxlx` with the matching number in Roblox Studio and choose **Play** for one player. Both entry scripts exit outside Studio. Keep the file and the accompanying receipts local. The place contains original artwork and has no published asset IDs.
 
 - Kick with A and D or the side arrows. W or Up uses SPECIAL. S or Down uses POWER after its first unlock at level 20. P pauses. Touch the pads or use a controller.
-- New runs offer levels 1, 16 and 25. Free Play visits levels 1–200 without replacing the active tour. Continue uses the server session’s saved seed. Closing the server clears progress.
+- New runs offer levels 1, 16 and 25. Free Play visits levels 1–200 without replacing the active tour. Continue uses the saved seed. By default progress stays in memory until the server closes.
 - The rehearsal uses an internal clock and has no audible soundtrack. Studio must support editable images and the local image memory budget. Audio playback, durable profiles, real client and server operation, device input and performance need separate validation in Studio.
 
 The CLI compares ordered inputs, state, event and checkpoint hashes and final summaries from the linked modules against independent JavaScript replay. It also checks natural retry sequences, input overlap, saves, startup with service doubles, and every script in the Rojo XML. The [test harness](scripts/linked.luau) stays outside the place. `audit` checks the retained file inventory and XML without rebuilding or launching Studio.
+
+**Optional private profile rehearsal.** Use only a separate private test experience with [Studio API access](https://create.roblox.com/docs/cloud-services/data-stores#enable-studio-access). Never enable this on a live experience. Before Play, set two attributes on `ServerScriptService.Fury` — Boolean `PrivateTestProfiles` to `true` and Number `TestUniverseId` to its positive `game.GameId`. Remove both to return to memory. Only positive user IDs use `Fury_Studio_Rehearsal_v1` in scope `PrivateTest`.
+
+The server [checks both request budgets](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits), retries pending settlements and allows 15 seconds to drain on exit. After an outage use **Retry save** or **Play unbanked**. Unconfirmed progress can be lost. CLI checks use doubles and never contact Roblox.
 
 Use `pnpm build:roblox clean` before rebuilding the same revision. It removes only intact, recognized local outputs for that revision. Add `--rules N` to select an older output. Run `node tooling/portable/cli.mjs clean` separately to retire the [portable stage](../../tooling/portable/README.md).

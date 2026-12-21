@@ -2,7 +2,7 @@ local J=require("../Fury/shared/js")
 local Codec=require("../Fury/bank/Codec")
 local Replay=require("./Replay")
 local Store=require("./Store")
-local Authority={}
+local Authority={closeSeconds=15}
 Authority.__index=Authority
 
 function Authority.new(user,storage,library,emit)
@@ -14,12 +14,16 @@ local function reply(self,tag,data)
     if not self.closing then self.emit(tag,data) end
 end
 local function profile(self)
-    if self.profile then reply(self,"profile",Codec.pack(self.profile.save))
+    if self.profile and not self.stale then reply(self,"profile",Codec.pack(self.profile.save))
     else reply(self,"blocked") end
 end
 local function lose(self)
     self.broken=true
     reply(self,"lost")
+end
+local function reject(self)
+    table.clear(self.host.writes)
+    if self.leaving then self.broken=true else lose(self) end
 end
 local function accept(self,p,now)
     local host=self.host
@@ -33,7 +37,7 @@ local function accept(self,p,now)
     return true
 end
 local function start(self,mode)
-    if self.mode or self.host or not self.profile or self.reading or self.busy then return false end
+    if self.mode or self.host or self.stale or not self.profile or self.reading or self.busy then return false end
     self.mode=Replay.mode(mode,self.profile.save)
     if not self.mode then return false end
     return true
@@ -50,6 +54,11 @@ function Authority:command(tag,arg,now)
     if tag=="read" and not self.mode and not self.busy then
         if self.host and not self.broken then return false end
         if self.host and #self.host.writes~=0 then self.leaving=true return true end
+        if self.reading then return true end
+        if self.storage.durable and self.readAfter and now<self.readAfter then
+            reply(self,"blocked")
+            return false
+        end
         self.host=nil
         self.reading=true
         self.broken=false
@@ -67,10 +76,15 @@ function Authority:start(id,seed,now)
     self.broken=false
     reply(self,"ticket",Codec.pack(ticket))
 end
-local function read(self)
+local function read(self,operation)
     local ok,snap=pcall(Store.read,self.storage,self.user)
+    if operation.cancelled then return end
+    local last=self.profile
+    if ok and last and (snap.rev<last.rev or snap.rev==last.rev and snap.id~=last.id) then ok=false end
+    self.inflight=nil
     self.reading=false
-    self.profile=if ok then snap else nil
+    self.stale=not ok
+    if ok then self.profile=snap end
     profile(self)
 end
 -- Merge only full, consecutive server snapshots waiting for the same backend.
@@ -80,12 +94,11 @@ local function transaction(self)
     local latest=table.clone(rows[count])
     latest.before=rows[1].before
     assert(latest.rev-latest.before==count)
-    return {delta=latest,size=count}
+    return {delta=latest,size=count,prior=self.profile}
 end
-local function write(self,now)
-    local commit=self.inflight or transaction(self)
-    self.inflight=commit
-    local result,record=Store.commit(self.storage,self.user,commit.delta)
+local function write(self,now,commit)
+    local result,record=Store.commit(self.storage,self.user,commit.delta,commit)
+    if commit.cancelled then return end
     if result=="retry" then
         self.retryAt=now+self.delay
         self.delay=math.min(self.delay*2,12)
@@ -94,12 +107,12 @@ local function write(self,now)
     self.inflight=nil
     self.retryAt=0
     self.delay=1
-    self.profile=record
+    self.stale=record==nil
+    if record then self.profile=record end
     if result=="duplicate" or result=="accepted" then
         for _=1,commit.size do table.remove(self.host.writes,1) end
     else
-        table.clear(self.host.writes)
-        lose(self)
+        reject(self)
     end
 end
 function Authority:wantsIO(now)
@@ -110,8 +123,14 @@ end
 function Authority:io(now,available)
     if not available or not self:wantsIO(now) then return end
     self.busy=true
-    if self.reading then read(self) else write(self,now) end
-    self.busy=false
+    local operation=self.inflight or (if self.reading then {} else transaction(self))
+    self.inflight=operation
+    operation.untilTime=operation.untilTime or now+20
+    if self.reading then
+        self.readAfter=now+1
+        read(self,operation)
+    else write(self,now,operation) end
+    if not operation.cancelled then self.busy=false end
 end
 
 local function retire(self)
@@ -124,7 +143,28 @@ local function retire(self)
     self.broken=false
     if self.closing then self.done=true else profile(self) end
 end
-function Authority:advance(limit)
+-- A late callback cannot bank an expired proposal or replace a later successful read.
+local function expire(self)
+    if self.inflight then self.inflight.cancelled=true end
+    self.inflight=nil
+    self.busy=false
+    self.stale=true
+    self.retryAt,self.delay=0,1
+    if self.host then
+        reject(self)
+    else
+        self.reading=false
+        profile(self)
+    end
+end
+function Authority:advance(limit,now)
+    if self.done then return 0 end
+    if now and self.departAt and now>=self.departAt then
+        retire(self)
+        if not self.done then expire(self) end
+    elseif now and self.inflight and now>=self.inflight.untilTime then
+        expire(self)
+    end
     local host=self.host
     local used=0
     if host and not self.broken then
@@ -136,10 +176,16 @@ function Authority:advance(limit)
     retire(self)
     return used
 end
-function Authority:close()
+function Authority:close(now)
     self.closing=true
+    if now then self.departAt=now+Authority.closeSeconds end
     self.leaving=true
     self.mode=nil
+    if self.reading and self.inflight then
+        self.inflight.cancelled=true
+        self.inflight=nil
+        self.busy=false
+    end
     self.reading=false
     retire(self)
 end

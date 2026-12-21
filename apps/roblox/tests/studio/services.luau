@@ -46,6 +46,7 @@ local function object(kind)
             node[k]=v
         end,
     })
+    function node:GetAttribute() return nil end
     function node:FindFirstChild(name) return self.children[name] end
     function node:WaitForChild(name) return assert(self.children[name],self.Name.." waiting for "..name) end
     function node:Destroy()
@@ -64,7 +65,10 @@ local function put(parent,name,kind)
     return child
 end
 local game=object("DataModel")
-function game:GetService(name) return self.children[name] or put(self,name) end
+function game:GetService(name)
+    assert(name~="DataStoreService","offline rehearsal requested durable access")
+    return self.children[name] or put(self,name)
+end
 function game:BindToClose(fn) self.exit=fn end
 local service=game:GetService("RunService")
 service.Heartbeat,service.PreRender=signal(),signal()
@@ -171,6 +175,8 @@ runningStudio=true
 invoke(entries.server)
 invoke(entries.client)
 assert(initial.dismissed and players.CharacterAutoLoads==false)
+local profiles=require("./profile-service")
+profiles.exercise(studio,entries.server,scripts[entries.server],signal)
 local ui=gui:WaitForChild("HindLegsOfFury")
 local root=ui:WaitForChild("SafeArea")
 local function frame(elapsed)

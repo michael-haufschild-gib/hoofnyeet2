@@ -38,6 +38,7 @@ export interface EngineOptions<C extends EngineContext, Group extends string> {
 interface GroupNote<Sound extends string> {
   plan: VoicePlan<Sound>;
   readonly delayS: number;
+  state: 'deferred' | 'submitted';
 }
 
 /** The parts that need a context. */
@@ -49,8 +50,8 @@ interface Playback<Sound extends string> {
 /**
  * The page's sound. Plans play only while the device runs ('silent'
  * otherwise; plan the music again once it runs). Voices scheduled before a
- * pause wait with the context, so a pause needs nothing more than
- * device.suspend().
+ * pause wait with the context. If play advances before activation,
+ * the first ahead() retires the old effects from the silent graph.
  */
 export class AudioEngine<
   C extends EngineContext = AudioContext,
@@ -67,6 +68,7 @@ export class AudioEngine<
    */
   readonly latency: Promise<Result<number, string>>;
   private readonly playback: Playback<Sound> | null;
+  private retiredWhileBlocked = false;
 
   /** The engine over the context `o.createContext` makes; without one every call is silent. */
   constructor(o: EngineOptions<C, Group>) {
@@ -99,6 +101,7 @@ export class AudioEngine<
     // The platform can restart rendering before the next statechange.
     // Arm the rise while the render clock is still frozen.
     this.device.on((state) => {
+      if (state === 'running') this.retiredWhileBlocked = false;
       if (
         state === 'interrupted' ||
         (state === 'suspended' && context.state !== 'running')
@@ -116,29 +119,38 @@ export class AudioEngine<
   /**
    * Schedule a group of event cues on the ordinary buses. Release affects only
    * accepted plans from this call, even if the same inputs run again after stop.
-   * On a continuing timeline, resume(elapsedS) restores only withdrawn notes
-   * still due at or after that position relative to zeroS.
+   * On a continuing timeline, resume(elapsedS) restores only withdrawn or
+   * deferred notes still due at or after that position relative to zeroS.
    */
   playGroup(
     plans: readonly VoicePlan<Sound>[],
     zeroS = this.device.context?.currentTime ?? 0,
   ) {
-    const applier = this.live();
-    const owned: GroupNote<Sound>[] = [];
-    if (applier)
-      for (const item of plans) {
-        const plan = { ...item };
-        const result = applier.play(plan);
-        if (result === 'started' || result === 'scheduled')
-          owned.push({ plan, delayS: plan.whenS - zeroS });
-      }
+    const owned = this.bookGroup(plans, zeroS);
     const release = () => {
       const silent = this.stopMode() === 'silent';
-      for (const note of owned) applier?.release(note.plan, silent);
+      for (const note of owned)
+        this.playback?.applier.release(note.plan, silent);
       owned.length = 0;
     };
     release.resume = (elapsedS: number) => this.resumeGroup(owned, elapsedS);
     return release;
+  }
+
+  private bookGroup(plans: readonly VoicePlan<Sound>[], zeroS: number) {
+    const applier = this.live();
+    const owned: GroupNote<Sound>[] = [];
+    if (!applier && !this.blocked()) return owned;
+    for (const item of plans) {
+      const delayS = item.whenS - zeroS;
+      if (!applier && delayS <= 0) continue;
+      const plan = { ...item };
+      const result = applier?.play(plan);
+      if (!result) owned.push({ plan, delayS, state: 'deferred' });
+      else if (result === 'started' || result === 'scheduled')
+        owned.push({ plan, delayS, state: 'submitted' });
+    }
+    return owned;
   }
 
   private resumeGroup(owned: readonly GroupNote<Sound>[], elapsedS: number) {
@@ -147,7 +159,9 @@ export class AudioEngine<
     if (!applier || !context) return;
     let now: number | undefined;
     for (const note of owned) {
-      if (!applier.takeCancelled(note.plan)) continue;
+      if (note.state === 'submitted' && !applier.takeCancelled(note.plan))
+        continue;
+      note.state = 'submitted';
       const wait = note.delayS - elapsedS;
       if (Math.round(wait * context.sampleRate) < 0) continue;
       now ??= context.currentTime;
@@ -158,14 +172,29 @@ export class AudioEngine<
 
   /** Plays this tick's ahead cues, once per key, and stops those that vanished before they start (Applier.ahead). */
   ahead(plans: readonly VoicePlan<Sound>[]): void {
-    this.live()?.ahead(plans);
+    const live = this.live();
+    if (live) return live.ahead(plans);
+    // A real pause has no ticks. Once play moves without its renderer,
+    // frozen attacks cannot play back on a later activation.
+    if (this.retiredWhileBlocked || !this.blocked()) return;
+    this.retiredWhileBlocked = true;
+    this.playback?.mixer.recoverOutput();
+    this.playback?.applier.stop('advance');
+  }
+
+  private blocked(): boolean {
+    return (
+      this.device.resumePending &&
+      this.device.state === 'suspended' &&
+      this.device.context?.state !== 'running'
+    );
   }
 
   /** Plays a track (planMusic): the same key keeps it, another fades it out first, null fades to silence. */
   music(plan: VoicePlan<Sound> | null): EngineOutcome | 'stopped' {
     const applier = this.live();
     if (applier) return applier.music(plan);
-    if (plan === null) this.hushTracks();
+    if (plan === null || this.blocked()) this.hushTracks();
     return 'silent';
   }
 
@@ -177,7 +206,9 @@ export class AudioEngine<
   /** Starts the track again on a new plan after a clock rebase or source switch, crossfading over 20 ms. */
   reseek(plan: VoicePlan<Sound>): EngineOutcome {
     const applier = this.live();
-    return applier === null ? 'silent' : applier.reseek(plan);
+    if (applier) return applier.reseek(plan);
+    if (this.blocked()) this.hushTracks();
+    return 'silent';
   }
 
   /** Stops the voices not started yet so they can be planned again (a rebase, a death); returns how many. */

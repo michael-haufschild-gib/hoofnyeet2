@@ -74,7 +74,7 @@ export function runClock(
   frames: Pick<FramePort, 'now'>,
 ): RunClock {
   if (kind === 'audio') {
-    const clock = createAudioClock(device, frames);
+    const clock = createAudioClock(device, frames, 'continue');
     return { clock, place: (simS) => clock.device(simS) };
   }
   const clock = new PageClock(frames);

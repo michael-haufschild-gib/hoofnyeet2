@@ -83,10 +83,14 @@ export function rig(
   o: FakePlatformOptions & {
     readonly wallMs?: number;
     readonly debug?: boolean;
+    readonly refusal?: 'wait' | 'reject';
   } = {},
 ): Rig {
   const platform = new FakePlatform({ startMs: 1000, ...o });
-  const context = new FakeAudioContext({ page: platform.frames });
+  const context = new FakeAudioContext({
+    page: platform.frames,
+    refusal: o.refusal ?? 'wait',
+  });
   const budget = createBudget(DEVICE_BUDGETS.desktop);
   const audio = new AudioEngine({
     createContext: () => context,

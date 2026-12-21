@@ -133,7 +133,8 @@ export class Applier<Sound extends string = string> {
 
   /** A quick unmute must not expose an old loop under the next attack. */
   hushTracks(silent = false): void {
-    if (silent) return this.retireSilent('music');
+    if (!this.track && this.releasing.size === 0) return;
+    if (silent) return this.retireSilent((v) => v.origin === 'music');
     this.finishFadingTracks();
     if (this.track !== null) this.withdraw(this.track.plan.key, this.track);
   }
@@ -185,14 +186,17 @@ export class Applier<Sound extends string = string> {
   /**
    * Forget every key and release the music duck. Pause gives the track
    * the same short release as a hit. A graph already suspended at zero
-   * can retire even the tails before a menu wakes it.
+   * can retire even the tails before a menu wakes it. An advancing game
+   * keeps only its current song for the music planner to follow or reseek.
    */
-  stop(mode: 'change' | 'pause' | 'silent' = 'change'): void {
+  stop(mode: 'change' | 'pause' | 'silent' | 'advance' = 'change'): void {
     const ducked = this.ducks().length > 0;
-    if (mode === 'silent') this.retireSilent('all');
-    else this.releaseAll(mode);
+    const track = mode === 'advance' ? this.track : null;
+    if (mode === 'change' || mode === 'pause') this.releaseAll(mode);
+    else this.retireSilent((v) => v !== track);
     this.voices.clear();
-    this.track = null;
+    this.track = track;
+    if (track) this.voices.set(track.plan.key, track);
     if (ducked) this.mixer.duck([]);
   }
 
@@ -320,15 +324,10 @@ export class Applier<Sound extends string = string> {
   }
 
   /** True when a live voice of the plan's cue starts less than its gap from `startS`. */
-  private gapped(plan: VoicePlan<Sound>, startS: number): boolean {
-    const gapS = plan.gapS;
+  private gapped({ cue, gapS }: VoicePlan<Sound>, startS: number): boolean {
     if (gapS === undefined) return false;
-    for (const voice of this.voices.values())
-      if (
-        voice.life === 'live' &&
-        voice.plan.cue === plan.cue &&
-        Math.abs(voice.startS - startS) < gapS
-      )
+    for (const { life, plan, startS: at } of this.voices.values())
+      if (life === 'live' && plan.cue === cue && Math.abs(at - startS) < gapS)
         return true;
     return false;
   }
@@ -440,13 +439,12 @@ export class Applier<Sound extends string = string> {
     }
   }
 
-  private retireSilent(scope: 'music' | 'all') {
+  private retireSilent(include: (voice: Voice) => boolean) {
     const now = this.context.currentTime;
     for (const voice of this.releasing.keys())
-      if (scope === 'all' || voice.origin === scope) this.retire(voice, now);
+      if (include(voice)) this.retire(voice, now);
     for (const voice of this.voices.values())
-      if (voice.life === 'live' && (scope === 'all' || voice === this.track))
-        this.retire(voice, now);
+      if (voice.life === 'live' && include(voice)) this.retire(voice, now);
   }
 
   private retire(voice: Voice, now: number): void {

@@ -8,6 +8,7 @@ import {
   FIFTH_LEVEL,
   continueFifth,
   continueSaved,
+  openSavedTitle,
   expect,
   furyState,
   prepare,
@@ -186,4 +187,57 @@ test('a ten-kick v11 bank in another tab becomes a full grin on Continue and kee
   await page.getByRole('button', { name: 'Back to the violence' }).click();
   await runPlaying(page);
   expect(specialCharge(await furyState(page))).toBe(20);
+});
+
+test('after a failed Continue the first fight keeps its charge and an offline rematch forfeits it through reload', async ({
+  page,
+  context,
+}) => {
+  const run = { ...FIFTH_LEVEL, tries: 0, rage: 0.45 };
+  await prepare(context, { boot: { hold: true } });
+  const torso = /\/art\/sprites\/torso\.webp(?:\?|$)/;
+  await page.route(torso, (route) => route.fulfill({ status: 404 }));
+  await openSavedTitle(page, { ...defaultFurySave(), tutorialDone: true, run });
+  await page.getByRole('button', { name: /Keep kicking.*level 5/ }).click();
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeFocused();
+  const held = await storedFury(page);
+  expect(decodeSave(FURY_SAVE, () => held).value.run).toEqual(run);
+  await page.unroute(torso);
+  await retry.press('Enter');
+  await runPlaying(page);
+  const first = await furyState(page);
+  expect([first.meter.rage, specialCharge(first)]).toEqual([0.45, 5]);
+  await context.setOffline(true);
+  await seekTick(page, 4500);
+  const report = page.getByRole('region', { name: 'Results' });
+  await expect(report.getByText(/Killed by /)).toBeVisible();
+  const again = report.getByRole('button', { name: /^Again/ });
+  await expect(again).toBeFocused();
+  await again.press('Enter');
+  await runPlaying(page);
+  await seekTick(page, 2);
+  const fresh = await furyState(page);
+  expect([fresh.stop, fresh.perks, fresh.tally.score]).toEqual([
+    run.stop,
+    run.perks,
+    run.tally.score,
+  ]);
+  expect([
+    fresh.meter.rage,
+    specialCharge(fresh),
+    fresh.checkpoint.tries,
+  ]).toEqual([0, 0, 1]);
+  await context.setOffline(false);
+  await page.reload();
+  await startRun(page, 'Keep kicking');
+  const cold = await furyState(page);
+  expect([cold.stop, cold.perks, cold.tally.score]).toEqual([
+    run.stop,
+    run.perks,
+    run.tally.score,
+  ]);
+  expect([cold.meter.rage, specialCharge(cold), cold.checkpoint.tries]).toEqual(
+    [0, 0, 1],
+  );
 });

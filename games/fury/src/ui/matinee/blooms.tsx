@@ -1,6 +1,6 @@
 import { holdPose } from './pose';
 import { ease } from '../../../../../packages/core/src/index';
-import { BOOT, KICK, REEL, RIP, type CartoonCel } from './take';
+import { BOOT, GUM_POOL, KICK, REEL, RIP, type CartoonCel } from './take';
 
 const ANGLES = [0, 51, 103, 154, 206, 257, 309];
 
@@ -77,22 +77,19 @@ function Spray({ age }: { age: number }) {
   );
 }
 
-function Drip({ t }: { t: number }) {
-  const drop = ease.linear((t - 5.08) / 0.29);
-  const tap = holdPose(t, 5.34, 5.43, 5.48, 5.59);
+function Drip({ t, drop }: Pick<CartoonCel, 't' | 'drop'>) {
+  const tap = holdPose(t, GUM_POOL.tap, 5.43, 5.48, 5.59);
   const puddle = holdPose(t, 4.94, 5.06, 6.29, 6.8);
   if (!puddle) return null;
   return (
     <g fill="url(#cel-cherry)" strokeWidth="3">
-      {drop > 0 && drop < 1 && (
-        <g
-          transform={`translate(${640 - 10 * drop} ${446 + 83 * drop * drop})`}
-        >
+      {drop && (
+        <g transform={`translate(${drop.x} ${drop.y})`}>
           <path d="M1 -15C7 -3 16 12 0 12Q-15 11 1 -15Z" />
           <circle cx="-2" cy="1" r="3" fill="white" stroke="none" />
         </g>
       )}
-      <g transform={`translate(633 535) scale(${puddle})`}>
+      <g transform={`translate(${GUM_POOL.x} ${GUM_POOL.y}) scale(${puddle})`}>
         <path d="M-32 3C-61 -15 -27 -5 -21 -10C-12 -16 41 -1 30 4Q56 11 16 10Q-30 16 -32 3Z" />
         <ellipse rx="9" ry="4" cx="48" cy="-3" />
         <ellipse rx="7" ry="3" cx="-54" cy="11" />
@@ -165,7 +162,7 @@ export function Business({ cel }: { cel: CartoonCel }) {
           {POP}
         </g>
       )}
-      <Drip t={t} />
+      <Drip t={t} drop={cel.drop} />
       <Shards cel={cel} />
     </g>
   );

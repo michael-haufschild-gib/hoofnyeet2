@@ -233,6 +233,23 @@ const COLLISION = lambTake(KICK, 0);
 const CLAMP = lambTake(RIP, 1).mouth;
 const FLICK = ponyTake(5.92, 0);
 
+/** Puddle center and splash onset shared with the falling drop. */
+export const GUM_POOL = { x: 633, y: 535, tap: 5.34 };
+const RELEASE = 124 / 24;
+const gumTip = (mouth: CelJoint) => attachAt(mouth, -18, 27);
+// A slow projector can skip the release exposure entirely.
+const DETACHED = gumTip(lambTake(RELEASE, 0).mouth);
+
+function gumDrop(t: number, mouth: CelJoint) {
+  if (t <= 5.08 || t >= 5.37) return null;
+  if (t <= RELEASE) return gumTip(mouth);
+  const u = ease.linear((t - RELEASE) / (GUM_POOL.tap - RELEASE));
+  return {
+    x: DETACHED.x + (GUM_POOL.x - DETACHED.x) * u,
+    y: DETACHED.y + (GUM_POOL.y - DETACHED.y) * u * u,
+  };
+}
+
 function wigOn(pony: ReturnType<typeof ponyTake>) {
   return reflectCel(attachAt(pony.head, -19, -103, -0.12));
 }
@@ -341,6 +358,7 @@ export function titleTake(time: number) {
     grip,
     pony,
     lamb,
+    drop: gumDrop(t, lamb.mouth),
     camera: cameraTake(t, guest),
     ...coat,
     teeth,

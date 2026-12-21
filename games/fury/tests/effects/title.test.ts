@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { attachAt } from '../../src/ui/matinee/pose';
 import { REEL, titleTake } from '../../src/ui/matinee/take';
 
 void test('the hungry lamb clamps down immediately and the first kick sends its fleece onto Buttercup within two seconds', () => {
@@ -37,6 +38,45 @@ void test('two tugs on the wig stretch its wool and the second tug leaves the in
   );
   assert.equal(titleTake(5).lamb.hit, 1);
   assert.equal(titleTake(5.98).pony.buck, 1);
+});
+
+function exposure(ticket: number, frame: number) {
+  return titleTake((ticket - 1) * REEL + frame / 24);
+}
+
+function visibleDrop(ticket: number, frame: number) {
+  const { lamb, drop } = exposure(ticket, frame);
+  if (!drop) assert.fail(`No drop on ticket ${ticket}, exposure ${frame}`);
+  return { lamb, drop };
+}
+
+void test('every lamb carries the drop on the torn gum through the recoil, even on the last ticket', () => {
+  for (const ticket of [1, 2, 3, 99]) {
+    for (const frame of [122, 123, 124]) {
+      const { lamb, drop } = visibleDrop(ticket, frame);
+      const tip = attachAt(lamb.mouth, -18, 27);
+      assert.ok(Math.hypot(drop.x - tip.x, drop.y - tip.y) < 1e-7);
+    }
+    for (const frame of [119, 120, 121, 129, 130, 131]) {
+      assert.equal(exposure(ticket, frame).drop, null);
+    }
+  }
+});
+
+void test('sparse exposures show the drop accelerating from the same release point into the puddle before the splash', () => {
+  for (const ticket of [1, 2, 3, 99]) {
+    const landing = visibleDrop(ticket, 128).drop;
+    const release = visibleDrop(ticket, 124).drop;
+    assert.ok(Math.abs(landing.x - 633) < 1);
+    assert.ok(landing.y < 535 && landing.y + 12 >= 535);
+    assert.ok(landing.y - release.y > 70);
+    for (const offset of [2, 1, 3]) {
+      const drop = visibleDrop(ticket, 124 + offset).drop;
+      const fall = ((landing.y - release.y) * offset * offset) / 16;
+      assert.ok(Math.abs(drop.y - release.y - fall) < 1e-7);
+      assert.ok(Math.abs(drop.x - 633) < 1);
+    }
+  }
 });
 
 void test('the second kick clears the ring before the next numbered lamb trots in with its own fleece and teeth', () => {

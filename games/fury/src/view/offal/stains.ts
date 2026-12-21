@@ -1,4 +1,4 @@
-import { Container, type RenderTexture, Sprite, type Texture } from 'pixi.js';
+import { Container, type RenderTexture, Sprite, Texture } from 'pixi.js';
 import {
   type GpuScope,
   rebuildGroups,
@@ -14,7 +14,7 @@ const BATCH = 32;
 
 /** Blood on the moving floor, painted in landing order into one persistent texture. */
 export class StainStrip {
-  readonly view: Sprite;
+  readonly view = new Sprite({ visible: false });
   private readonly host: Pick<BakeHost, 'renderer'>;
   private readonly splat: Texture;
   private readonly target: RenderTexture;
@@ -39,7 +39,15 @@ export class StainStrip {
         this.scrub(target);
       },
     });
-    this.view = new Sprite(this.target);
+    // Only the display window changes. The renderer always paints the full target.
+    const { source, frame } = this.target;
+    this.view.texture = new Texture({
+      source,
+      frame,
+      orig: frame,
+      trim: frame.clone(),
+      dynamic: true,
+    });
     this.view.position.set(-STRIP, -14);
     this.view.scale.set(1 / DENSITY);
     this.view.alpha = 0.88;
@@ -70,12 +78,49 @@ export class StainStrip {
       if (!spare?.visible) break;
       spare.visible = false;
     }
+    this.fitInk();
     this.host.renderer.render({
       container: this.marks,
       target: this.target,
       clear: false,
     });
     this.pending = 0;
+  }
+
+  // The target survives the whole level. Expand only when new marks reach clear
+  // ground and leave two texels for the fractional edge and its linear sample.
+  private fitInk() {
+    const bounds = this.marks.getLocalBounds();
+    const { texture, visible } = this.view;
+    const { frame, orig } = texture;
+    const left = Math.max(
+      0,
+      Math.min(visible ? frame.left : orig.width, Math.floor(bounds.minX) - 2),
+    );
+    const top = Math.max(
+      0,
+      Math.min(visible ? frame.top : orig.height, Math.floor(bounds.minY) - 2),
+    );
+    const right = Math.min(
+      orig.width,
+      Math.max(visible ? frame.right : 0, Math.ceil(bounds.maxX) + 2),
+    );
+    const bottom = Math.min(
+      orig.height,
+      Math.max(visible ? frame.bottom : 0, Math.ceil(bounds.maxY) + 2),
+    );
+    if (left >= right || top >= bottom) return;
+    this.view.visible = true;
+    if (
+      frame.left === left &&
+      frame.top === top &&
+      frame.right === right &&
+      frame.bottom === bottom
+    )
+      return;
+    frame.set(left, top, right - left, bottom - top);
+    texture.trim.copyFrom(frame);
+    texture.update();
   }
 
   /** A change of world puts the clean strip back at its starting position. */
@@ -85,6 +130,7 @@ export class StainStrip {
   }
 
   private scrub(target: RenderTexture) {
+    this.view.visible = false;
     this.pending = 0;
     this.host.renderer.render({ container: this.blank, target, clear: true });
   }
@@ -92,6 +138,7 @@ export class StainStrip {
   /** Pixi keeps a batch for each offstage render root until that root is destroyed. */
   dispose() {
     this.pending = 0;
+    this.view.texture.destroy();
     this.blank.destroy();
     this.marks.destroy({ children: true });
   }

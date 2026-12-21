@@ -1,4 +1,4 @@
-import { bankedAttack, castInSky, powerLink } from './specials/bank';
+import { bankedAttack, castInSky } from './specials/bank';
 import { FORECAST } from '../sim/types/special';
 import { SPECIAL_TICKS } from '../sim/combat/special';
 import { retryNumber } from '../sim/retry';
@@ -14,13 +14,20 @@ import type { FuryState } from '../sim/types/types';
 import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import {
+  retireCall,
+  reservingCall,
+  nextScheduled,
+  scheduleCall,
+  SLAM_TIME,
+  type BannerCall,
+} from './controls/calls';
+import {
   bankBill,
   clearCast,
   hitLabelRoom,
   headlineArea,
   insetCall,
   callRetry,
-  nextCall,
   WARNING_AT,
   LESSON_TIME,
   specialBilling,
@@ -31,8 +38,6 @@ import {
   type Card,
 } from './controls/headline';
 import type { HitLabelRoom, Layout } from './stage';
-
-const SLAM_TIME = 0.16;
 
 type Wing = keyof Layout['sky']['wings'];
 
@@ -49,13 +54,13 @@ export class Banner {
   private title: BitmapText;
   private readonly sub: BitmapText;
   private readonly hint = new SideHint();
-  private card: Card | null = null;
+  private card: BannerCall | null = null;
   private reminder: { line: string; left: number } | null = null;
   private wing: Wing | null = null;
   private area: Layout['sky']['bout'] | null = null;
   private age = 0;
   private span = 0;
-  private readonly pending: Card[] = [];
+  private readonly pending: BannerCall[] = [];
 
   constructor() {
     this.normal = ringLettering(72);
@@ -67,33 +72,34 @@ export class Banner {
   }
 
   /** The move keeps its own bill, even if the lesson has not painted yet. */
-  private carryLesson(card: Card) {
+  private carryLesson(card: BannerCall) {
     const prior = this.reminder;
     this.reminder = card.lesson
       ? { line: card.lesson, left: LESSON_TIME }
       : null;
-    if (!prior || !card.move || !card.sub || this.age >= prior.left)
-      return card;
+    if (!prior || !card.sub || this.age >= prior.left) return card;
+    if (!card.move && card.cue !== 'reply') return card;
     prior.left -= this.age;
     this.reminder = prior;
+    if (card.cue === 'reply') return { ...card, sub: prior.line };
     if (card.move === 'orbital') return card;
     return { ...card, sub: card.sub + '\n' + prior.line };
   }
 
   /** Hand off the bill without letting a missed warning resurface after a new move. */
-  show(card: Card) {
-    const turn = nextCall(card, this.card, this.age, this.span);
-    if (turn === 'drop') return;
-    if (this.pending[0]?.move === 'warning') {
-      if (card.move === 'auto') return;
-      this.pending.shift();
-    }
+  show(card: BannerCall) {
+    const turn = scheduleCall(
+      this.pending,
+      card,
+      this.card,
+      this.age,
+      this.span,
+    );
+    if (turn === 'drop' || turn === 'answer') return;
     if (turn === 'follow') {
       this.span = Math.min(this.span, WARNING_AT);
-      this.pending.unshift(card);
       return;
     }
-    this.keepWarning(card);
     const title = card.ready
       ? (this.ready ??= this.view.addChildAt(ringLettering(72), 1))
       : this.normal;
@@ -111,36 +117,25 @@ export class Banner {
       this.span = Math.min(this.span, WARNING_AT);
   }
 
-  // At high refresh rates the warning can be a single frame ahead of the command.
-  private keepWarning(card: Card) {
-    if (
-      this.age < SLAM_TIME &&
-      this.card?.move === 'warning' &&
-      specialBilling(card)
-    )
-      this.pending.unshift(this.card);
-  }
-
   /** Lines a card up to follow whatever is showing now. */
-  queue(card: Card, first = false) {
+  queue(card: BannerCall, first = false) {
     if (first) this.pending.length = 0;
     this.pending.push(card);
   }
 
-  private nextIn(phase: FuryState['phase']) {
-    const card = this.pending.shift();
-    return phase === 'boss' || card?.move !== 'warning' ? card : undefined;
-  }
-
   /** Brings on the next card in line, which need not wait for a minor one. */
   private advance(s: FuryState, dt: number) {
-    if (this.age < this.span && !this.card?.minor) return;
+    if (
+      this.age < this.span &&
+      (!this.card?.minor || this.card.cue === 'reply')
+    )
+      return;
     if (this.card?.minor === 'streak')
       this.age = streakAge(s, this.age, this.span, dt);
     const held = castInSky(s, this.performance?.onStage);
     if (held === 'orbital') this.age = this.span;
-    if (held) return;
-    const next = this.nextIn(s.phase);
+    if (held && this.pending[0]?.cue !== 'reply') return;
+    const next = nextScheduled(this.pending, s);
     if (!next) return;
     const late = this.age - this.span;
     this.show(next);
@@ -149,7 +144,7 @@ export class Banner {
 
   /** Only a live instruction gets the sky during the flips and the mushroom's grin. */
   private cue(s: FuryState, portrait: boolean, dt: number, stunt: boolean) {
-    if (this.card?.ready && powerLink(s)) this.age = this.span;
+    if (retireCall(this.pending, this.card, s, stunt)) this.age = this.span;
     if (!stunt) return this.roll(s, portrait, dt);
     // An announcement can wait. A move that has already landed cannot.
     if (this.card?.minor || this.card?.move) this.age = this.span;
@@ -309,7 +304,11 @@ export class Banner {
       callRetry(word, layout, count, age);
       return true;
     }
-    if (this.count) this.count.visible = false;
+    if (this.count?.visible) {
+      this.count.visible = false;
+      if (this.card?.minor && !this.card.cue && reservingCall(s))
+        this.age = this.span;
+    }
     return false;
   }
 

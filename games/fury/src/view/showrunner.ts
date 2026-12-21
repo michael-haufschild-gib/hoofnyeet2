@@ -2,6 +2,7 @@ import { CLIMATE } from '../content/climate';
 import { KNOCKOUT_CUES } from '../content/finish';
 import { venueAt } from '../sim/content/venues';
 import { billedLead, billRampart, billWave } from './controls/billing';
+import { SWITCH_TRICKS } from './controls/calls';
 import { laneDepth, laneRise } from './players/runway';
 import { mutatorDef, mutatorsAt } from '../sim/gear/mutators';
 import { bossAt, overtime, pityCap, plusOneAt } from '../sim/content/realms';
@@ -44,6 +45,7 @@ function announceSun(show: Show, stop: number) {
   const story = overtimeStory(stop);
   if (stop % SUN_LAP === SUN_NOTICES)
     show.banner.queue({
+      cue: 'chapter',
       title:
         story?.notice ??
         (again ? 'ITS BIG BROTHER HAS NOTICED YOU' : 'THE SUN HAS NOTICED YOU'),
@@ -53,6 +55,7 @@ function announceSun(show: Show, stop: number) {
     });
   if (again && stop % SUN_LAP === 0)
     show.banner.queue({
+      cue: 'chapter',
       title: 'YOU KILLED THE SUN',
       sub: story?.opening ?? nextOfKin(stop),
       color: 0x9fd8ff,
@@ -65,6 +68,7 @@ function announceOvertime(show: Show, s: FuryState, resumed: boolean) {
   if (!overtime(s.route, s.stop)) return;
   if (!resumed && overtime(s.route, s.stop - 1)) return;
   show.banner.queue({
+    cue: 'chapter',
     title: 'OVERTIME',
     sub: 'NOTHING HEALS \u2022 NO SECOND CHANCES \u2022 IT ONLY GETS FASTER',
     color: RED,
@@ -79,6 +83,7 @@ function announceOvertime(show: Show, s: FuryState, resumed: boolean) {
 export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   const venue = venueAt(s.route, s.stop);
   show.banner.show({
+    cue: 'level',
     title: 'LEVEL ' + (s.stop + 1),
     sub:
       venue.title.toUpperCase() + (venue.level === 16 ? ' • COVID WARD' : ''),
@@ -87,6 +92,7 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   announceSun(show, s.stop);
   if (gibletsAt(s.stop))
     show.banner.queue({
+      cue: 'chapter',
       title: 'THE GIBLETRIX',
       sub: 'THERE IS NO SPOON. ONLY SPLEEN.',
       color: 0x9df783,
@@ -96,6 +102,7 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   const pity = pityFor(s.checkpoint.tries, pityCap(s.route, s.stop));
   if (pity > 0)
     show.banner.queue({
+      cue: 'chapter',
       title: 'PITY +' + pity,
       sub: 'THE CROWD FEELS SORRY FOR YOU \u2022 TAKE ' + pity + ' MORE',
       color: 0x9fe8ff,
@@ -108,6 +115,7 @@ export function announceLevel(show: Show, s: FuryState, resumed: boolean) {
   if (!first) return;
   const many = worse.length > 1;
   show.banner.queue({
+    cue: 'chapter',
     title: many ? 'MADNESS \u00D7' + worse.length : first.name,
     sub: many ? "PAUSE TO SEE WHAT'S FUCKED" : first.blurb,
     color: 0xb8e986,
@@ -336,13 +344,7 @@ export function directShow(show: Show, s: FuryState, ev: FuryEvent) {
     case 'special':
       return stageSpecial(show, s, ev);
     case 'switchTricks':
-      return show.banner.show({
-        title: 'SWITCH TRICKS!',
-        sub: 'GIVE THAT ONE A REST',
-        color: 0x84faff,
-        span: 1,
-        minor: true,
-      });
+      return show.banner.show(SWITCH_TRICKS);
     case 'footwork':
       return stageCommandAward(show, s, ev);
     case 'super':

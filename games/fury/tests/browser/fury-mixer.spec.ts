@@ -193,19 +193,47 @@ const touch = test.extend({
 touch(
   'a first tap on the title mixer respects the state shown on contact even if the browser unlocks before release',
   async ({ page }) => {
+    // Firefox can allow autoplay during the locator's actionability checks.
+    // Sample before the host's capture listener can wake the audio device.
+    await page.addInitScript(() => {
+      window.addEventListener(
+        'pointerdown',
+        ({ target }) => {
+          if (target instanceof Element)
+            Reflect.set(
+              window,
+              'mixerContact',
+              target.closest('button')?.dataset.state,
+            );
+        },
+        { capture: true, once: true },
+      );
+    });
     await listen(page);
     const sound = button(page, /Sound (on|tap to enable)/);
     await expect(sound).toBeVisible();
     const before = await saved(page);
-    if ((await sound.getAttribute('data-state')) === 'tap') {
-      await sound.tap();
+    await sound.tap();
+    const contact: unknown = await page.evaluate(() =>
+      Reflect.get(window, 'mixerContact'),
+    );
+    if (contact === 'tap') {
       await expect(button(page, 'Sound on')).toBeVisible();
       expect(await saved(page)).toBe(before);
+      await button(page, 'Sound on').tap();
+    } else {
+      // Autoplay already succeeded. A requested channel may still be decoding its first pop.
+      expect(['loading', 'on']).toContain(contact);
     }
-    await button(page, 'Sound on').tap();
     await expect(button(page, 'Sound off')).toBeVisible();
+    expect(JSON.parse((await saved(page)) ?? '{}')).toMatchObject({
+      data: { effects: false },
+    });
     await button(page, 'Sound off').tap();
     await expect(button(page, 'Sound on')).toBeVisible();
+    expect(JSON.parse((await saved(page)) ?? '{}')).toMatchObject({
+      data: { effects: true },
+    });
     await expect.poll(async () => (await heard(page)).loops).toEqual([42]);
   },
 );

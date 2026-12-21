@@ -94,10 +94,14 @@ function fixtures(home) {
 }
 
 function regressions(env) {
-  const files = globSync('tests/*.test.mjs', { cwd: app })
+  // The .place cases read the freshly stamped graph and packed media from this build.
+  const files = globSync('tests/*.{test,place}.mjs', { cwd: app })
     .sort(compareText)
     .map((name) => join(app, name));
-  assert.ok(files.length > 0, 'No integration tests');
+  assert.ok(
+    files.some((path) => path.endsWith('.place.mjs')),
+    'No staged place tests',
+  );
   return execute(
     process.execPath,
     ['--test', '--test-concurrency=1', ...files],

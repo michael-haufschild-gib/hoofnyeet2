@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { join } from 'node:path';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { python } from '../scripts/runner.mjs';
-import { home, digest } from '../scripts/sources.mjs';
+import { tmpdir } from 'node:os';
+import { digest } from '../../../tooling/portable/identity.mjs';
 import { STUDIO_SERVICES } from '../scripts/project.ts';
 
 const source =
@@ -37,7 +38,7 @@ function xml(body) {
   return '<roblox>' + services.join('') + '</roblox>';
 }
 void test('XML audit verifies both entry guards even when a changed body has a matching digest', () => {
-  const folder = mkdtempSync(join(home, 'tmp', 'readback-'));
+  const folder = mkdtempSync(join(tmpdir(), 'fury-readback-'));
   const place = join(folder, 'fixture.rbxlx');
   const receipt = join(folder, 'fixture.json');
   function stage(body) {

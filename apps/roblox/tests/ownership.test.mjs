@@ -9,10 +9,10 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { verifyFiles, sealFiles, payloads } from '../scripts/artifacts.mjs';
-import { home } from '../scripts/sources.mjs';
+import { tmpdir } from 'node:os';
 
 void test('A local place cannot clean an unrelated file, a modified receipt or a symlink', () => {
-  const folder = mkdtempSync(join(home, 'tmp', 'ownership-'));
+  const folder = mkdtempSync(join(tmpdir(), 'fury-ownership-'));
   try {
     for (const name of payloads(42))
       writeFileSync(join(folder, name), name, { flag: 'wx' });

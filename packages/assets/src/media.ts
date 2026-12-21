@@ -41,9 +41,18 @@ export interface MediaPort {
  * added to document.fonts.
  */
 export function webMedia(beforeBitmap?: MediaPort['beforeBitmap']): MediaPort {
+  // Capacitor's WebKit handler gives a plain local media response status 0.
+  // One open-ended range returns a normal 206 with the whole file, preserving HTTP failure handling.
+  const bundled =
+    globalThis.location?.protocol === 'capacitor:' &&
+    globalThis.location.host === 'localhost';
   return {
     beforeBitmap,
-    fetch: (url, signal) => fetch(url, { signal }),
+    fetch: (url, signal) => {
+      if (bundled && /^\/[^/\\?#][^?#]*\.mp3(?:[?#]|$)/i.test(url))
+        return fetch(url, { signal, headers: { Range: 'bytes=0-' } });
+      return fetch(url, { signal });
+    },
     decodeImage: (bytes, crop) => {
       const blob = new Blob([bytes]);
       return crop

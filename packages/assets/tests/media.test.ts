@@ -45,3 +45,55 @@ void test('webMedia().fetch resolves a local server response whatever its status
   await assert.rejects(slow, { name: 'AbortError' });
   server.closeAllConnections();
 });
+
+void test('bundled WebKit MP3 requests read the entire track through one range without changing web or external requests', async (t) => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  const install = (origin: string) =>
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: new URL(origin),
+    });
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis, 'location', saved);
+    else Reflect.deleteProperty(globalThis, 'location');
+  });
+  const ranges: (string | null)[] = [];
+  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => {
+    const header = new Headers(init.headers).get('range');
+    ranges.push(header);
+    return new Response(Uint8Array.of(5, 6), { status: header ? 206 : 200 });
+  });
+  const path = '/audio/moo.mp3?v=123456abcdef';
+  const stop = new AbortController();
+  install('capacitor://localhost/');
+  const local = webMedia();
+  const song = await local.fetch(path, stop.signal);
+  assert.equal(song.status, 206);
+  assert.deepEqual([...new Uint8Array(await song.arrayBuffer())], [5, 6]);
+  for (const name of [
+    '/faces.webp',
+    '/records.mp3.js',
+    'https://example.org/sound.mp3',
+    '//other.test/a.mp3',
+  ]) {
+    await local.fetch(name, stop.signal);
+  }
+  for (const origin of [
+    'capacitor://other/',
+    'https://localhost/',
+    'https://game.test/',
+  ]) {
+    install(origin);
+    await webMedia().fetch(path, stop.signal);
+  }
+  assert.deepEqual(ranges, [
+    'bytes=0-',
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
+});

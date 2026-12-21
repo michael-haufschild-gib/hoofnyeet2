@@ -81,6 +81,17 @@ function luster(ink: Graphics, w: number, h: number, e: number) {
   ink.stroke({ color: INK, width: e * 1.1, alpha: 0.38, cap: 'round' });
 }
 
+// The opaque face covers this rectangle throughout the spring's travel.
+// Keep the tip, heel, bevel and a full tenth of the height for the press.
+function spareRubber(ink: Graphics, w: number, h: number, e = 0) {
+  const iw = w - 3.1 * e;
+  const ih = h - 5.28 * e;
+  if (iw < 24 || ih < 20) return;
+  ink
+    .rect(1.55 * e + iw * 0.14, 1.55 * e + ih * 0.16, iw * 0.67, ih * 0.58)
+    .cut();
+}
+
 /** Pressed lacquer on a thick sole. The heel tapers into the gap around Special. */
 export function bootKey(
   base: Graphics,
@@ -91,16 +102,21 @@ export function bootKey(
   e: number,
   tone: number,
 ) {
-  hoofOutline(base.clear(), side, w, h)
-    .fill(tone)
-    .stroke({ color: INK, width: e * 1.72 });
+  hoofOutline(base.clear(), side, w, h).fill(tone);
+  spareRubber(base, w, h);
+  hoofOutline(base, side, w, h).stroke({ color: INK, width: e * 1.72 });
   hoofOutline(base, side, w, h).fill({ color: INK, alpha: 0.59 });
-  hoofOutline(face.clear(), side, w, h)
-    .fill(tone)
-    .stroke({ color: INK, width: e * 1.45 });
-  hoofOutline(face, side, w, h, e)
-    .fill({ color: INK, alpha: 0.23 })
-    .stroke({ color: 0xffefbd, width: e * 0.78, alpha: 0.6 });
+  spareRubber(base, w, h);
+  hoofOutline(face.clear(), side, w, h).fill(tone);
+  spareRubber(face, w, h, e);
+  hoofOutline(face, side, w, h).stroke({ color: INK, width: e * 1.45 });
+  hoofOutline(face, side, w, h, e).fill({ color: INK, alpha: 0.23 });
+  spareRubber(face, w, h, e);
+  hoofOutline(face, side, w, h, e).stroke({
+    color: 0xffefbd,
+    width: e * 0.78,
+    alpha: 0.6,
+  });
   hoofOutline(face, side, w, h - e * 2.18, e * 1.55).fill(tone);
   luster(face, w, h, e);
   ferrule(face, w, h, e);

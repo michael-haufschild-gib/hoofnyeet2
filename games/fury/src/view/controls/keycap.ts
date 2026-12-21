@@ -108,12 +108,14 @@ export class Keycap {
       bootKey(this.base, this.face, this.side, w, H, edge, tone);
       return;
     }
+    this.base.clear().roundRect(0, this.depth, w, H, r).fill(tone);
+    this.spareCentre(w, r, edge);
     this.base
-      .clear()
       .roundRect(0, this.depth, w, H, r)
-      .fill(tone)
+      .fill({ color: INK, alpha: 0.53 });
+    this.spareCentre(w, r, edge);
+    this.base
       .roundRect(0, this.depth, w, H, r)
-      .fill({ color: INK, alpha: 0.53 })
       .stroke({ color: INK, width: edge * 1.6 })
       .roundRect(r, H, edge * 1.55, this.depth, edge / 2)
       .roundRect(w - 1.45 * r, H, edge * 2, this.depth, edge / 2)
@@ -134,6 +136,13 @@ export class Keycap {
       .closePath()
       .fill({ color: INK, alpha: 0.2 });
     this.glaze(w, H, r, edge);
+  }
+
+  // The face always covers the centre of the plinth, whether raised or pressed.
+  private spareCentre(width: number, r: number, e: number) {
+    const h = this.height - this.depth - 2 * e;
+    if (width - 2 * r > 1 && h > 1)
+      this.base.rect(r, this.depth + e, width - 2 * r, h).cut();
   }
 
   private glaze(w: number, h: number, r: number, e: number) {

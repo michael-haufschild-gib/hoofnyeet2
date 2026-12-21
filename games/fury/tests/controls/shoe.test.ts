@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { random } from '../../../../packages/core/src/index';
-import { furyControls, type PadBox } from '../../src/controls';
+import { demolitionPads, furyControls, type PadBox } from '../../src/controls';
 import { STRIKE_CUE } from '../../src/sim/combat/carry';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { STRIKE, STEP } from '../../src/sim/tuning';
@@ -134,6 +134,55 @@ function contains(
 ): item is { containsPoint(local: { x: number; y: number }): boolean } {
   return 'containsPoint' in item && typeof item.containsPoint === 'function';
 }
+
+function checkFace(box: PadBox, side: -1 | 0 | 1) {
+  const cap = new Keycap(side);
+  try {
+    cap.lay(box, 0xcc3355, 0);
+    const base = cap.view.children[0];
+    const face = cap.top.children[0];
+    if (!base || !face || !contains(base) || !contains(face))
+      assert.fail('Missing button layers');
+    const center = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    assert.equal(base.containsPoint(base.toLocal(center)), false);
+    cap.press();
+    for (let step = 0; step <= 10; step++) {
+      cap.lay(box, 0xcc3355, 1 / 72);
+      assert.equal(face.containsPoint(face.toLocal(center)), true);
+    }
+    assert.equal(cap.top.y, 0);
+  } finally {
+    cap.view.destroy({ children: true, context: true });
+  }
+}
+
+void test('the three or four thumb pads and both demolition pedals leave the concealed centre open behind a solid moving face', () => {
+  for (const [width, height] of [
+    [320, 480],
+    [390, 844],
+    [568, 320],
+    [844, 390],
+    [1280, 720],
+    [768, 1024],
+  ] as const) {
+    const view = { width, height, safe, dpr: 2 };
+    for (const device of ['mobile', 'desktop'] as const) {
+      for (const power of [false, true]) {
+        const layout = furyControls(view, device, power);
+        const { L, R, P, S } = layout.pads;
+        assert.equal(P.w > 0, power);
+        checkFace(L, -1);
+        checkFace(R, 1);
+        checkFace(S, 0);
+        if (!power) continue;
+        checkFace(P, 0);
+        const larger = demolitionPads(layout);
+        checkFace(larger.L, -1);
+        checkFace(larger.R, 1);
+      }
+    }
+  }
+});
 
 function maskOn(stains: PadStains, cap: Keycap, box: PadBox) {
   const mask = stains.view.mask;

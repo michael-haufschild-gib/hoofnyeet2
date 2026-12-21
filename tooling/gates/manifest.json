@@ -270,6 +270,15 @@
       "fresh": "architecture"
     },
     {
+      "name": "fury-opening-assets",
+      "files": [
+        "games/fury/src/assets.gen.ts",
+        "games/fury/src/assets.gen.json"
+      ],
+      "run": "node tooling/assets/catalog.mjs games/fury",
+      "fresh": "generated-fresh"
+    },
+    {
       "name": "pony-hulls",
       "files": ["games/fury/src/rigs/pony.hulls.gen.json"],
       "run": "node tooling/assets/hulls.mjs",

@@ -195,12 +195,9 @@ export class FuryArt {
     return missing.length ? Promise.all(missing) : null;
   }
   /** Keep the next cast compressed while the current level is still on screen. */
-  async reserveStop(route: readonly RealmId[], stop: number) {
-    await Promise.all(
-      Array.from(stopArt(route, stop, 'travel'), (path) =>
-        this.reserve(path, 'stop'),
-      ),
-    );
+  async reserveStop(route: readonly RealmId[], stop: number, seed?: number) {
+    const paths = stopArt(route, stop, 'travel', undefined, seed);
+    await Promise.all(Array.from(paths, (path) => this.reserve(path, 'stop')));
   }
 
   /** Opening props belong to the run immediately. An unchosen shop item
@@ -231,14 +228,14 @@ export class FuryArt {
     stop: number,
     perks?: readonly PerkId[],
     group?: 'opening' | 'all' | 'travel' | 'demolition',
+    seed?: number,
   ) {
     const costume = this.prepareOutfit(arrivalOutfit(perks ?? [], stop));
     const actors = group && this.crops && new Set<ActorId>();
     // A cold prop needs the crossing cast but must claim the title's files synchronously.
     const cast = group === 'demolition' ? 'travel' : group;
-    const missing = [...stopArt(route, stop, cast, actors)].filter(
-      (path) => !this.loaded.has(path),
-    );
+    const paths = stopArt(route, stop, cast, actors, seed);
+    const missing = [...paths].filter((path) => !this.loaded.has(path));
     if (missing.length === 0) return costume;
     const crops = actors && actorCrops(route, stop, actors);
     const load = (path: string) => this.picture(path, false, crops?.get(path));

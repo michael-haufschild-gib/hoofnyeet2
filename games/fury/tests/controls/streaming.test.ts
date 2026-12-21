@@ -194,8 +194,24 @@ void test('the first Farm drawing list covers both scripted waves and every proc
   for (const id of ['eggatha', 'rooster', 'buck', 'groom'] as const)
     assert.equal(fight.has(actorPath(id)), false, id);
   assert.equal(fight.has(costumePath('parade')), false);
-  for (const id of ['goose', 'tnt', 'baler', 'panicEgg'] as const)
+  for (const id of ['goose', 'sheep', 'baler', 'panicEgg'] as const)
     assert.ok(fight.has(actorPath(id)), id);
+  assert.ok(fight.has(headlinerPath('baler')));
+  const short = stopArt(['farm', 'candy'], 0);
+  const sun = stopArt(['farm'], 0);
+  assert.deepEqual(short, fight);
+  assert.ok(sun.has(headlinerPath('sun')));
+  for (const path of [
+    actorPath('tnt'),
+    actorPath('piggy'),
+    costumePath('hotseat'),
+    costumePath('nightshift'),
+  ]) {
+    assert.equal(fight.has(path), false, path);
+    assert.ok(sun.has(path), path);
+    assert.ok(stopArt(s.route, 1).has(path), path);
+    assert.ok(stopArt(s.route, 24).has(path), path);
+  }
 });
 
 void test('the first five stops admit tourists with the same portraits and costumes their waves and escorts can draw', () => {
@@ -243,8 +259,9 @@ void test('the first three stops keep shared VIP costume pieces and portraits wi
       false,
     );
     const paths = stopArt(s.route, stop);
-    for (const page of ['hotseat', 'boudoir', 'nightshift'] as const)
-      assert.ok(paths.has(costumePath(page)), page);
+    assert.ok(paths.has(costumePath('boudoir')));
+    for (const page of ['hotseat', 'nightshift'] as const)
+      assert.equal(paths.has(costumePath(page)), stop > 0, page);
     assert.equal(paths.has(actorPath('rescue')), false);
     assert.equal(paths.has(actorPath('smooch')), false);
     assert.equal(paths.has(actorPath('stork')), stop === 2);

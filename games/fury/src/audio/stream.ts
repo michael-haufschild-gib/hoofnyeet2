@@ -2,6 +2,7 @@ import { orbitalBooked } from '../content/specials';
 import { nextSpecial } from '../sim/combat/charge';
 import { pickSuper, SUPERS } from '../sim/combat/supers';
 import { bossTrack } from '../sim/chart/music';
+import { sideshowTicket } from '../sim/chart/sideshows';
 import { bossAct, isSolarBoss, type BossActor } from '../sim/content/bosses';
 import { bossAmmo, bossAt, plusOneAt, realmAt } from '../sim/content/realms';
 import type { ActorId } from '../sim/content/roster';
@@ -184,12 +185,17 @@ function venueSounds(s: FuryState, stop: number) {
   return clips;
 }
 
-function interval(stop: number) {
+function interval(s: FuryState) {
+  const { stop } = s;
   const clips: FurySfx[] = [];
   if (stop >= 3) clips.push('beat-box');
   if (stop % 6 === 3) clips.push('little-dribblers', 'money-shot');
   if (stop % 2 === 1) clips.push('sow-re-mi', 'bankrupt');
-  else if (stop >= 2) clips.push('beak-french', 'smacker', 'bowl-movement');
+  else if (stop >= 2) {
+    const act = sideshowTicket(s);
+    if (act === 'kiss') clips.push('beak-french', 'smacker');
+    if (act === 'strike') clips.push('bowl-movement');
+  }
   return clips;
 }
 
@@ -232,7 +238,7 @@ export function levelSounds(s: FuryState): AudioId[] {
       ...moves.map((id) => SPECIAL_RECORDING[id]),
       ...moves.flatMap((id) => SPECIAL[id]),
       ...weapons,
-      ...interval(stop),
+      ...interval(s),
       ...headliner(host.actor),
       ...(guest ? headliner(guest.actor) : []),
       ...REWARD,

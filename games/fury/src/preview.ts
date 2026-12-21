@@ -29,7 +29,7 @@ function openingFiles(audio: FuryAudio, options: FuryOptions, mix: FuryMix) {
     ...Array.from(outfitPages(arrivalOutfit(s.perks, s.stop)), costumePath),
     ...commonPictures(s),
     ...encorePictures(s, 1),
-    ...stopArt(s.route, s.stop, 'opening'),
+    ...stopArt(s.route, s.stop, 'opening', undefined, s.seed),
     ...openingIcons(s.perks),
   ];
   const files = new Map<MediaPath, FileKind>();

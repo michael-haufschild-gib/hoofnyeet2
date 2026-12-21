@@ -11,7 +11,9 @@ const APPROACH = 260;
 const PIN_GAP = 0.24;
 
 /** Surprise order in the first five levels, then one of each plus a breather in each six. */
-function ticket(s: FuryState): Challenge | null {
+export function sideshowTicket(
+  s: Pick<FuryState, 'seed' | 'stop'>,
+): Challenge | null {
   const odd = s.stop / 2 - 1;
   const block = odd < 2 ? 0 : Math.floor((odd - 2) / 3) + 1;
   const draw = draws(s.seed, 'fury:sideshow', block, 0);
@@ -107,7 +109,7 @@ export function sideshow(s: FuryState, notes: Note[], start: number) {
     litter(s, notes, bank);
     return;
   }
-  const act = ticket(s);
+  const act = sideshowTicket(s);
   if (!act) return;
   const { side, at } = opening(notes, start, s, act);
   if (act === 'kiss') {

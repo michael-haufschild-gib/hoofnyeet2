@@ -66,7 +66,7 @@ export async function prepareFight(
   const sound = audio.prepareLevel(s);
   const shared = art.prepareCommon(s);
   const portraits = art.prints.prepare(s.stop);
-  const venue = art.prepareStop(s.route, s.stop, undefined, cast);
+  const venue = art.prepareStop(s.route, s.stop, undefined, cast, s.seed);
   const combat = Promise.all([
     art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),
     ...Array.from(paths, (path) => art.load(path)),
@@ -136,7 +136,7 @@ export class FuryLoads {
   private reserveArrival(s: FuryState) {
     const stop = s.stop + 1;
     this.track(this.audio.reserve(realmAt(s.route, stop).music));
-    this.track(this.art.reserveStop(s.route, stop));
+    this.track(this.art.reserveStop(s.route, stop, s.seed));
     // The incoming fight's medal opens before its own crossing.
     const page = awardAfter({ seed: s.seed, stop });
     if (page) {

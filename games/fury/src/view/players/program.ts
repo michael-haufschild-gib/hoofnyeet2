@@ -7,6 +7,7 @@ import type { RealmDef } from '../../sim/content/companies';
 import { PARTS, type CAST_PAGES } from './directory';
 import type { OutfitPage } from '../../content/outfit';
 import { RIDERS_FROM } from '../../sim/chart/riders';
+import { sideshowTicket } from '../../sim/chart/sideshows';
 import type { EncoreId } from '../../sim/types/special';
 import { venueAt, type Venue } from '../../sim/content/venues';
 import type { BossActor } from '../../sim/content/bosses';
@@ -79,7 +80,12 @@ const EVERYWHERE: readonly ActorId[] = [
 ];
 
 /** The waves and crowd stay local. The two billed bosses can come from elsewhere. */
-function realmCast(realm: RealmDef, stop: number, opening: boolean) {
+function realmCast(
+  realm: RealmDef,
+  stop: number,
+  localFarm: boolean,
+  prizes: boolean,
+) {
   // Both procedural Farm waves are tier zero. The scripted chase adds one runner.
   // Keep the union through Again, even if the tutorial flag changes after death.
   const firstFarm = stop === 0 && realm.id === 'farm';
@@ -88,8 +94,10 @@ function realmCast(realm: RealmDef, stop: number, opening: boolean) {
     : Object.values(realm.cast).flat();
   // Even the fourth boss escort is below the guestShare threshold.
   if (stop >= 4) cast.push(...GUESTS[realm.id]);
-  if (!firstFarm || !opening) cast.push(realm.shot, ...EVERYWHERE);
-  return new Set([...cast, ...tracksideCast(realm.id)]);
+  if (!firstFarm || !localFarm) cast.push(realm.shot, ...EVERYWHERE);
+  const company = new Set([...cast, ...tracksideCast(realm.id)]);
+  if (!prizes) company.delete('piggy');
+  return company;
 }
 
 // A boss can borrow the costume even when the portrait never appears.
@@ -123,11 +131,31 @@ function headliner(
   bring(paths, bossAmmo(actor), true, actors);
 }
 
-function bringGuests(paths: Set<string>, stop: number) {
-  if (stop > 0) paths.add(costumePath('spares'));
+function residentAct(
+  paths: Set<string>,
+  { resident }: Venue,
+  actors?: Set<ActorId>,
+) {
+  if (!resident) return;
+  paths.add(costumePath('workshop'));
+  bring(paths, resident.actor, true, actors);
+  if (resident.partner) bring(paths, resident.partner, true, actors);
+}
+
+// A bank, either skill act or a sprung resident can throw a coin into the stands.
+// Unseeded library and retention requests keep the union of every possible draw.
+function prizeBill(stop: number, venue: Venue, seed?: number) {
+  if (seed === undefined || stop < 2 || stop % 2 === 1) return true;
+  return (
+    venue.resident?.kind === 'spring' || sideshowTicket({ seed, stop }) !== null
+  );
+}
+
+function bringGuests(paths: Set<string>, stop: number, prizes: boolean) {
+  if (prizes && stop > 0) paths.add(costumePath('spares'));
   if (stop >= 2) paths.add(costumePath('halftime'));
   if (stop >= RIDERS_FROM) paths.add(costumePath(riderPage(stop)));
-  if (stop >= 2 && stop % 2 === 0) {
+  if (prizes && stop >= 2 && stop % 2 === 0) {
     paths.add(sheetPath('skill-acts'));
     paths.add(costumePath('tongues'));
   }
@@ -230,6 +258,7 @@ export function stopArt(
   stop: number,
   group: 'opening' | 'all' | 'travel' = 'all',
   actors?: Set<ActorId>,
+  seed?: number,
 ) {
   const realm = realmAt(route, stop);
   const venue = venueAt(route, stop);
@@ -241,21 +270,20 @@ export function stopArt(
     paths.add(venuePainting(venueAt(route, stop - 1)));
   }
   if (stop >= 8) paths.add(EVIL_EYE);
-  for (const actor of realmCast(realm, stop, group === 'opening'))
+  const host = bossAt(route, stop).actor;
+  // The Combine needs only the opening cast and its own egg. A one-stop Sun borrows other costumes.
+  const localFarm = group === 'opening' || host === 'baler';
+  const prizes = prizeBill(stop, venue, seed);
+  for (const actor of realmCast(realm, stop, localFarm, prizes))
     bring(paths, actor, needsPortrait(actor, stop, venue.level), actors);
   for (const file of tracksideFiles(realm.id)) paths.add(file);
   paths.add(railStrip(realm.id).page);
-  const { resident } = venue;
-  if (resident) {
-    paths.add(costumePath('workshop'));
-    bring(paths, resident.actor, true, actors);
-    if (resident.partner) bring(paths, resident.partner, true, actors);
-  }
-  bringGuests(paths, stop);
+  residentAct(paths, venue, actors);
+  bringGuests(paths, stop, prizes);
   paths.add(venuePainting(venue));
   scenery(paths, venue);
   if (stop >= 4) paths.add('/arcade/stomp-' + realm.id + '.webp');
-  headliner(paths, bossAt(route, stop).actor, actors);
+  headliner(paths, host, actors);
   const guest = plusOneAt(route, stop);
   if (guest) headliner(paths, guest.actor, actors);
   return paths;

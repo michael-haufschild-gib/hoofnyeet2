@@ -8,8 +8,9 @@ import { FOOTWORK } from '../../src/sim/footwork';
 import { choosePerk, rerollPerks } from '../../src/sim/sim';
 import { perkTray } from '../../src/sim/gear/loot';
 import { powerCount } from '../../src/sim/types/footwork';
+import type { FuryState } from '../../src/sim/types/types';
 import { practiceFixture } from './fixture';
-import { FURY_CATALOG } from '../../src/media';
+import { FURY_CATALOG, isMediaPath } from '../../src/media';
 import { blankFury } from '../../src/sim/fresh';
 import { FuryArt } from '../../src/view/art';
 import {
@@ -39,7 +40,7 @@ function counter() {
   const art = new FuryArt(files, (_, url) => pending.delete(url));
   return { art, files, paths, high: () => peak };
 }
-void test('the opening holds court for the judges and Again reuses it before the full late book arrives', async (t) => {
+void test('the opening and Again leave court locked while a late bench theft and the full book retain every prop', async (t) => {
   const { art, files, paths, high } = counter();
   t.after(() => art.dispose());
   const state = blankFury({ seed: 11 });
@@ -50,13 +51,19 @@ void test('the opening holds court for the judges and Again reuses it before the
   await art.prepareCommon(state);
   assert.deepEqual(
     paths.filter((p) => pages.has(p)),
+    [],
+  );
+  const issued = paths.length;
+  await art.prepareCommon(state);
+  assert.equal(paths.length, issued);
+  state.stop = 23;
+  await art.prepareCommon(state);
+  assert.deepEqual(
+    paths.filter((p) => pages.has(p)),
     [STUNT_SHEETS.LLRR],
   );
   assert.equal(art.stuntProp('LLRR', 7).width, 288);
   assert.equal(art.stuntProp('LLRR', 9).width, 288);
-  const issued = paths.length;
-  await art.prepareCommon(state);
-  assert.equal(paths.length, issued);
   state.stop = 264;
   await art.prepareCommon(state);
   assert.deepEqual(
@@ -86,7 +93,7 @@ void test('the seeded verdict books each family before its ticket appears, inclu
       const sheet = STUNT_SHEETS[move.opening];
       state.stop = stop - 1;
       await art.prepareCommon(state);
-      assert.equal(art.ready(sheet), index === 0);
+      assert.equal(art.ready(sheet), false);
       state.stop = stop;
       await art.prepareCommon(state);
       assert.equal(art.ready(sheet), true);
@@ -100,6 +107,60 @@ void test('the seeded verdict books each family before its ticket appears, inclu
 });
 
 const windowBox = { x: 10, y: 90, width: 300, height: 240 };
+
+async function rerollForLesson(
+  loads: FuryLoads,
+  state: FuryState,
+  sheet: string,
+) {
+  state.phase = 'pick';
+  state.tally.coins = 20;
+  state.offer = perkTray(state, 0);
+  loads.anticipate(state);
+  await loads.idle();
+  assert.ok(isMediaPath(sheet));
+  assert.equal(loads.audio.files.encoded(sheet)?.length, 192);
+  assert.equal(loads.art.ready(sheet), false);
+  assert.equal(rerollPerks(state), true);
+  loads.anticipate(state);
+  await loads.idle();
+  choosePerk(state, 0);
+  await prepareTrip(loads.art, loads.audio, state);
+}
+
+void test('the level 18 shop reserves the court once through a reroll and the next fight opens its first lesson offline', async (t) => {
+  const { host, audio, requests } = await practiceFixture(t);
+  const art = new FuryArt(audio.files);
+  const loads = new FuryLoads(art, audio);
+  const seed = 11;
+  const state = blankFury({
+    seed,
+    resume: { ...blankFury({ seed }).checkpoint, stop: 17 },
+  });
+  try {
+    await prepareFight(art, audio, state);
+    assert.deepEqual(
+      requests.filter((path) => pages.has(path)),
+      [],
+    );
+    await rerollForLesson(loads, state, STUNT_SHEETS.LLRR);
+    art.keepTrip(state.route, 18);
+    assert.deepEqual(
+      requests.filter((path) => pages.has(path)),
+      [STUNT_SHEETS.LLRR],
+    );
+    assert.equal(art.stuntProp('LLRR', 7).width, 288);
+    assert.equal(art.stuntProp('LLRR', 9).width, 288);
+    const loaded = requests.length;
+    const room = new PracticeRoom(host, audio, art);
+    assert.equal(await room.open(1), true);
+    assert.equal(requests.length, loaded);
+    room.dispose();
+  } finally {
+    loads.dispose();
+    art.dispose();
+  }
+});
 
 void test('the first title drill opens with only its court, two taps and four recorded effects', async (t) => {
   const { host, audio, requests, platform, context } = await practiceFixture(t);
@@ -151,21 +212,7 @@ void test('the paid crossing adds the next medal before play and paused rehearsa
   failed.dispose();
   assert.equal(requests.length, before);
   const loads = new FuryLoads(art, audio);
-  state.phase = 'pick';
-  state.tally.coins = 20;
-  state.offer = perkTray(state, 0);
-  loads.anticipate(state);
-  await loads.idle();
-  assert.equal(
-    audio.files.encoded('/arcade/cast/stunt-table.webp')?.length,
-    192,
-  );
-  assert.equal(art.ready(STUNT_SHEETS.LRRL), false);
-  assert.equal(rerollPerks(state), true);
-  loads.anticipate(state);
-  await loads.idle();
-  choosePerk(state, 0);
-  await prepareTrip(art, audio, state);
+  await rerollForLesson(loads, state, STUNT_SHEETS.LRRL);
   loads.dispose();
   art.keepTrip(state.route, 39);
   assert.equal(requests.filter((p) => p === STUNT_SHEETS.LRRL).length, 1);

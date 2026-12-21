@@ -19,6 +19,7 @@ import {
   prepareStuntPictures,
 } from '../../src/view/footwork/pictures';
 import { prepareFury } from '../../src/view/context';
+import { actorPath, costumePath } from '../../src/view/players/program';
 import { openingRoom } from './sound-room';
 
 const MIX = { music: true, effects: true };
@@ -77,6 +78,16 @@ void test('a painted Farm title retains its theme and transfers every opening fi
   const { art } = await run;
   try {
     assert.equal(art.ready(SKY), true);
+    for (const path of [
+      actorPath('tnt'),
+      actorPath('piggy'),
+      costumePath('hotseat'),
+      costumePath('nightshift'),
+      STUNT_SHEETS.LLRR,
+    ])
+      assert.equal(requests.includes(path), false, path);
+    for (const id of ['ghost', 'skeleton', 'reaper'] as const)
+      assert.equal(art.actor(id).width, 128, id);
     assert.deepEqual(held('barn-burner', 'farm', 'kick'), ['farm', 'kick']);
     assert.deepEqual(requests.slice(0, cold.length), cold);
     assert.equal(requests.includes('/audio/boss-act1.mp3'), true);
@@ -317,7 +328,7 @@ void test('after full title Practice a fresh Farm rebuilds the shared pictures o
     assert.deepEqual(
       PRACTICE_PICTURES.filter((p) => !art.ready(p)),
       [
-        ...Object.values(STUNT_SHEETS).slice(1),
+        ...Object.values(STUNT_SHEETS),
         GUNNER_SHEET,
         '/arcade/cast/rotisserie.webp',
       ],

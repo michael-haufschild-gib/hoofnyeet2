@@ -72,12 +72,12 @@ export const FOOTWORK_PICTURES = billPictures(
   FOOT_STARTS.length * FOOT_ENDS.length,
 );
 
-/** The judges borrow court props before POWER opens. The next ticket plays at this fight's verdict. */
+/** The verdict can play the next ticket. The stolen bench borrows court props only after that first lesson. */
 export function arenaPictures(s?: FuryState) {
   const bill =
     !s || (LOCAL_POWER && powerAvailable(s.stop))
       ? FOOTWORK_PICTURES
-      : billPictures(Math.max(1, powerCount(s.seed, s.stop + 1)));
+      : billPictures(powerCount(s.seed, s.stop + 1));
   return [...commonPictures(s), ...bill];
 }
 

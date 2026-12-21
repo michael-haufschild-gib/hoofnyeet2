@@ -5,7 +5,6 @@ import { ENCORES } from '../../src/sim/types/special';
 import { outfitPages } from '../../src/content/outfit';
 import { choosePerk, createFury, rerollPerks } from '../../src/sim/sim';
 import { perkTray } from '../../src/sim/gear/loot';
-import { BANNER_PILOT } from '../../src/view/arena/flyby';
 import { setImmediate } from 'node:timers/promises';
 import {
   AssetLoader,
@@ -28,6 +27,7 @@ import { theatre } from '../support/theatre';
 import { standardRoute } from '../../src/sim/content/realms';
 import { venueAt } from '../../src/sim/content/venues';
 import {
+  BANNER_PILOT,
   costumePath,
   stopArt,
   stageParts,

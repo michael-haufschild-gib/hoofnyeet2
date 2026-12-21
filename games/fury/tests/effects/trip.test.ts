@@ -21,11 +21,11 @@ import { CastView } from '../../src/view/cast';
 import { marchingSheep } from '../combat/entrants';
 import { theatre } from '../support/theatre';
 import {
+  BANNER_PILOT,
   FARM_CLOUDS,
   stopArt,
   venuePainting,
 } from '../../src/view/players/program';
-import { BANNER_PILOT } from '../../src/view/arena/flyby';
 import { wardrobe } from '../../src/view/players/pages';
 
 const ROUTE = standardRoute();

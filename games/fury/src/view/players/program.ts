@@ -65,6 +65,9 @@ export function costumePath(sheet: PartSheet) {
   return '/arcade/cast/' + sheet + '.webp';
 }
 
+/** Promoted from the Reef cast to travel with the sky until the run closes. */
+export const BANNER_PILOT = costumePath('bathroom');
+
 const VIPS: readonly ActorId[] = ['rescue', 'smooch', 'stork'];
 
 /** Characters that can turn up in any world. */

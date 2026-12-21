@@ -2,7 +2,7 @@ import { Container, Graphics, Point } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
-import { costumePath } from '../players/program';
+import { BANNER_PILOT } from '../players/program';
 import type { Layout } from '../stage';
 import { Pennant } from './sky/pennant';
 import { TowPilot } from './sky/pilot';
@@ -25,9 +25,6 @@ const ADS = [
 const QUIET = 17;
 /** Seconds a crossing takes. */
 const CROSSING = 12;
-
-/** Promoted from the Reef cast to travel with the sky until the run closes. */
-export const BANNER_PILOT = costumePath('bathroom');
 
 type Flight =
   | { kind: 'cruise' }

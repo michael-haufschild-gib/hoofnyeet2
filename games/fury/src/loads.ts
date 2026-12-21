@@ -9,7 +9,6 @@ import { awardAfter } from './sim/types/lessons';
 import { PERK_IDS } from './sim/types/perk-ids';
 import { ENCORES, ORBITAL_STOP } from './sim/types/special';
 import type { FuryState } from './sim/types/types';
-import { BANNER_PILOT } from './view/arena/flyby';
 import type { FuryArt } from './view/art';
 import { bookTour } from './view/footwork/performance';
 import { arenaPages, billPictures } from './view/footwork/pictures';
@@ -21,7 +20,7 @@ import {
   offerPictures,
 } from './view/pictures';
 import { bookSheets } from './view/players/booking';
-import { costumePath } from './view/players/program';
+import { BANNER_PILOT, costumePath } from './view/players/program';
 
 /** A level borrows these resources from the page that prepared the fight. */
 export interface FurySupplies {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { standardRoute } from '../../src/sim/content/realms';
-import { BANNER_PILOT, Flyby } from '../../src/view/arena/flyby';
+import { Flyby } from '../../src/view/arena/flyby';
+import { BANNER_PILOT } from '../../src/view/players/program';
 import { Litter } from '../../src/view/arena/litter';
 import { Windmill } from '../../src/view/scenery/windmill';
 import { standsLayout } from '../controls/stand-fixture';

@@ -1,7 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FuryArt } from '../../src/view/art';
-import { BANNER_PILOT } from '../../src/view/arena/flyby';
+import { BANNER_PILOT } from '../../src/view/players/program';
 import { realmArt } from '../../src/sim/content/realms';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import { createFury } from '../../src/sim/sim';

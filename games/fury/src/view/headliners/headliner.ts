@@ -200,7 +200,7 @@ export class Headliner {
     this.grinder?.engage(art, role === 'principal');
     this.view.once('destroyed', () => scope.dispose());
     this.actor = actor;
-    this.disc = isSolarBoss(actor) ? new SunDisc() : null;
+    this.disc = isSolarBoss(actor) ? new SunDisc(actor === 'blueSun') : null;
     this.child = actor === 'sun' ? new SunDisc() : null;
     this.gullet = actor === 'jaws' ? new Gullet(rig) : null;
     this.projectile = shot instanceof Player ? shot : null;

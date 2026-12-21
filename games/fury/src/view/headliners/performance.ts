@@ -17,6 +17,7 @@ import { actorDef } from '../../sim/content/roster';
 import { STRIKE } from '../../sim/tuning';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { headlinerAct } from './acts';
+import { bankHeadliner } from './bank';
 import { FarmClaim } from './claim';
 
 const RELEASE = 0.65;
@@ -63,6 +64,8 @@ export class HeadlinerPerformance {
   private readonly placement: EnemyPlacement = { side: 1, x: 0, y: 0, d: 0 };
   private readonly matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
   private readonly pin = new Float64Array(6);
+  private turn = 0;
+  private readonly airborneAim = { x: 0, y: 0 };
   private fired = -10;
   private struck = -10;
   private health = 0;
@@ -126,11 +129,13 @@ export class HeadlinerPerformance {
     const arc = e.path;
     let theta = 0;
     let x = mirror;
+    this.turn = 0;
     if (arc.type === 'arc' && this.entrance === 1) {
       const t = unit((time - arc.at) / arc.span);
-      if (arc.from * arc.to < 0)
-        x *= 0.16 + 0.84 * slide(Math.abs(t - 0.5) * 5);
-      theta = Math.sign(arc.from) * Math.sin(t * Math.PI * 2) * 0.22;
+      if (arc.from * arc.to < 0 && t > 0 && t < 1) {
+        this.turn = Math.sign(arc.from) * t;
+        x = 1;
+      } else theta = Math.sign(arc.from) * Math.sin(t * Math.PI * 2) * 0.22;
     }
     const sin = Math.sin(theta),
       cos = Math.cos(theta);
@@ -236,7 +241,9 @@ export class HeadlinerPerformance {
 
   /** Resolve only in flight. No additional joint work for the rest of the fight. */
   aim(out: { x: number; y: number }) {
-    this.socket('bullseye', out);
+    if (!this.turn) return this.socket('bullseye', out);
+    out.x = this.airborneAim.x;
+    out.y = this.airborneAim.y;
   }
 
   private solve(time: number) {
@@ -245,7 +252,16 @@ export class HeadlinerPerformance {
     sample(this.rig, this.tracks, 0, this.pose);
     this.claim?.tuck(this.pose, this.entrance, time);
     solveWorld(this.rig, this.pose, this.matrix);
-    this.socket('flank', this.contact);
+    if (!this.turn) return this.socket('flank', this.contact);
+    bankHeadliner(
+      this.rig,
+      this.skin,
+      this.pose,
+      this.front,
+      this.turn,
+      this.airborneAim,
+      this.contact,
+    );
   }
 
   // Damage from a blast has no hit event. A direct blow already owns its recoil

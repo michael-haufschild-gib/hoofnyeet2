@@ -5,7 +5,7 @@ const FRAGMENT = `
   in vec2 vUV;
   in vec4 vColor;
   out vec4 finalColor;
-  uniform vec2 uSun;
+  uniform vec3 uSun;
   ${FIRE_HASH}
   ${FIRE_NOISE}
 
@@ -42,16 +42,24 @@ const FRAGMENT = `
       + color.bgr * 0.3;
     color = mix(color, cold, uSun.y);
     float alpha = clamp(max(disc, corona * 0.92) + rays * 0.5, 0.0, 1.0);
+    // A mourning band keeps Blue's face distinct against the cyan sky.
+    float band = uSun.z * falloff(0.014, 0.032, abs(r - 0.478));
+    color = mix(color, vec3(0.04, 0.07, 0.18), band);
+    alpha = max(alpha, band);
     finalColor = vec4(color * alpha, alpha) * vColor;
   }
 `;
 
 /** Paint in local UVs so a rolling sun neither grows nor slides as its screen bounds change. */
 export class SunDisc {
-  private readonly state = new Float32Array(2);
+  private readonly state = new Float32Array(3);
   readonly view = centredEffect('solar-disc', FRAGMENT, {
-    solar: { uSun: { value: this.state, type: 'vec2<f32>' } },
+    solar: { uSun: { value: this.state, type: 'vec3<f32>' } },
   });
+
+  constructor(mourning = false) {
+    this.state[2] = mourning ? 1 : 0;
+  }
 
   /** Boil the surface in sim time and turn the second Sun blue. */
   update(time: number, cold = 0) {

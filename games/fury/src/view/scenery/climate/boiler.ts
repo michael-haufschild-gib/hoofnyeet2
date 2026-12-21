@@ -116,9 +116,21 @@ export class Chimney {
   private readonly piston;
   private readonly pipe = new Container({ label: 'pressure' });
   private readonly plumes;
+  private readonly jaw = new Container({ label: 'safety valve' });
+  private readonly upper;
+  private readonly lower;
+  private readonly tongue;
   private readonly lid;
   private readonly side: Side;
   private struck = -10;
+  private reach = 0;
+  private rise = 0;
+  private load = 0;
+  private drive = 0;
+  private chomp = 0;
+  private launchTurn?: number;
+  private launchX = 0;
+  private launchY = 0;
 
   constructor(art: FuryArt, side: Side) {
     this.side = side;
@@ -134,6 +146,15 @@ export class Chimney {
     this.plumes = [0x695575, 0x998893, 0x514568, 0xa19895, 0x62576f].map(
       (ink) => soot(art, this.mouth, 50, ink),
     );
+    this.mouth.addChild(this.jaw);
+    this.lower = stuntProp(art, 'workshop', this.jaw, 1, 32, 'lower dentures');
+    this.lower.width = 78;
+    this.upper = stuntProp(art, 'workshop', this.jaw, 0, 39, 'upper dentures');
+    this.upper.width = 87;
+    this.tongue = stuntProp(art, 'workshop', this.jaw, 3, 50, 'boiler tongue');
+    this.tongue.anchor.set(0.8, 0.26);
+    this.tongue.scale.x *= -1;
+    this.upper.visible = this.lower.visible = this.tongue.visible = false;
     this.lid = stuntProp(art, 'workshop', this.mouth, 4, 57, 'grate');
     this.lid.setSize(64, 31);
     this.view.addChild(this.socket, this.platform);
@@ -167,8 +188,87 @@ export class Chimney {
     this.struck = time;
   }
 
+  /** Aim over the actors on a tall phone and into the gap between their heads on a wide one. */
+  fit(wing: number, rise: number) {
+    this.reach = wing - 102;
+    this.rise = rise;
+  }
+
+  /** Only a real rush opens the grate. Follow the retreat from its own timestamp. @hot */
+  brace(lead: number | undefined, retreat: number) {
+    if (lead === undefined) {
+      this.load = Math.min(this.load, 1 - ease.outQuad(retreat / 0.09));
+      return;
+    }
+    this.load = ease.smoothstep((0.45 - lead) / 0.21);
+    this.drive = ease.smoothstep((0.12 - lead) / 0.47);
+    this.chomp =
+      ventImpulse(lead, -0.34, -0.23, -0.07) +
+      ventImpulse(lead, -0.78, -0.68, -0.45);
+  }
+
+  /** Keep the teeth bolted to the moving exhaust while the tongue gets caught in the bite. @hot */
+  private snap(kick: number) {
+    const { load, drive, chomp } = this;
+    this.upper.visible = this.lower.visible = this.tongue.visible = load > 0;
+    if (load === 0) return;
+    // The open slot runs inside the fatality sign on phones and between both faces on wide stages.
+    const inward = this.reach + 21 * drive;
+    const rise = this.rise + 5 * drive - 8 * kick;
+    const angle = Math.atan2(inward, rise);
+    this.pipe.rotation += (angle - this.pipe.rotation) * load;
+    this.mouth.y -= (Math.hypot(inward, rise) + this.mouth.y) * load;
+    // Compress the spring through the turn so the grate swings under the scoreboard.
+    this.mouth.y += 60 * load * (1 - load);
+    this.jaw.rotation = -0.8 * angle * load;
+    this.jaw.scale.y = load;
+    this.upper.y = -39 - 7 * drive + 18 * chomp;
+    this.upper.rotation = -0.09 + 0.21 * chomp;
+    this.tongue.position.set(7 + 9 * drive, -22 + 6 * chomp);
+    this.tongue.rotation = -0.13 - 0.37 * drive + 0.69 * chomp;
+    // The lid rides on top but stays rigid and owns its separate ejection arc.
+    const seat = this.upper.y - 15;
+    this.lid.x = -Math.sin(this.jaw.rotation) * seat * load;
+    this.lid.y += (Math.cos(this.jaw.rotation) * seat - this.lid.y) * load;
+    this.lid.rotation +=
+      (this.jaw.rotation + this.upper.rotation - this.lid.rotation) * load;
+  }
+
+  /** The other boss can keep driving the valve after the lid has left it. */
+  eject() {
+    if (this.load === 0) return;
+    const c = Math.cos(this.pipe.rotation);
+    const s = Math.sin(this.pipe.rotation);
+    const y = this.mouth.y + this.lid.y;
+    this.launchX = c * this.lid.x - s * y - this.reach;
+    this.launchY = s * this.lid.x + c * y + this.rise;
+    this.launchTurn = this.pipe.rotation + this.lid.rotation;
+  }
+
+  /** Cancel the live pipe transform so another kick cannot drag an airborne grate. @hot */
+  private fling(flight: number) {
+    if (this.launchTurn === undefined) {
+      this.lid.x -= 42 * flight;
+      this.lid.y -= 460 * flight * (1 - flight);
+      this.lid.rotation += 10 * flight;
+      return;
+    }
+    const x = (this.launchX + this.reach) * (1 - flight) - 42 * flight;
+    const y =
+      (this.launchY - this.rise - 420 * flight) * (1 - flight) - 55 * flight;
+    const c = Math.cos(this.pipe.rotation);
+    const s = Math.sin(this.pipe.rotation);
+    this.lid.x = c * x + s * y;
+    this.lid.y = c * y - s * x - this.mouth.y;
+    this.lid.rotation = this.launchTurn + 10 * flight - this.pipe.rotation;
+  }
+
   /** Each curl rolls up from the rim, then disperses before it resets. @hot */
   private steam(time: number, pressure: number, blast: number, tier: number) {
+    // Steam still rises when the whole flue is pointing across the stage.
+    const angle = this.pipe.rotation * this.load;
+    const c = angle ? Math.cos(angle) : 1;
+    const s = angle ? Math.sin(angle) : 0;
     for (let i = 0; i < this.plumes.length; i++) {
       const cloud = this.plumes[i];
       if (!cloud) continue;
@@ -176,8 +276,9 @@ export class Chimney {
       cloud.visible = blast < 0 && (tier < 2 || i < 3);
       if (!cloud.visible) continue;
       const sweep = Math.sin(2.7 * time + 0.9 * i);
-      const rise = 79 + 39 * pressure;
-      cloud.position.set(9 * sweep + u * (16 + i * 4), -3 - u * rise);
+      const x = 9 * sweep + u * (16 + i * 4);
+      const y = -3 - u * (79 + 39 * pressure);
+      cloud.position.set(c * x + s * y, c * y - s * x);
       cloud.rotation = sweep * 0.26 + (i % 2) * 2.8;
       cloud.setSize(32 + u * 51, 26 + u * 49);
       cloud.alpha = 0.91 * (1 - ease.smoothstep((u - 0.48) / 0.52));
@@ -190,25 +291,27 @@ export class Chimney {
     const kick = ventImpulse(age, 0, 0.11, 0.43);
     const recoil = ventImpulse(age, 0.11, 0.23, 0.56);
     const pressure = load * (load * this.side > 0 ? 1 : 0.44);
-    const press = Math.abs(pressure);
+    const press = Math.max(Math.abs(pressure), this.load);
     const chug = Math.sin(time * 4.2 + this.side * 1.7);
     const buckle = ease.smoothstep((blast - 0.03) / 0.29);
     this.pipe.rotation =
       0.033 * chug - 0.19 * press + 0.15 * kick - 0.41 * buckle;
     this.mouth.y =
       -120 + chug * 6 + 24 * press + 17 * kick - 13 * recoil + 65 * buckle;
-    this.piston.height = -this.mouth.y - 31;
-    this.steam(time, press + kick, blast, tier);
     this.lid.visible = blast < 0.66;
     const flight = ease.linear(blast / 0.68);
-    this.lid.x = -42 * flight;
-    this.lid.y = 1 - 6 * kick - 4 * chug - 460 * flight * (1 - flight);
-    this.lid.rotation = 0.09 * chug - 0.15 * kick + 10 * flight;
+    this.lid.x = 0;
+    this.lid.y = 1 - 6 * kick - 4 * chug;
+    this.lid.rotation = 0.09 * chug - 0.15 * kick;
+    this.snap(kick);
+    if (flight > 0 && this.lid.visible) this.fling(flight);
+    this.piston.height = -this.mouth.y - 31;
+    this.steam(time, press + kick, blast, tier);
     this.worker.frame(
       time + this.side * 0.29,
       blast < 0 ? age : blast,
       press,
-      blast > 0.51,
+      blast > 0.51 && this.load === 0,
     );
   }
 }

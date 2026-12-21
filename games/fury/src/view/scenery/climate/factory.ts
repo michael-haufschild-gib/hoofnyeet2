@@ -29,6 +29,13 @@ function pressure(e: Enemy, time: number) {
   );
 }
 
+// Breaking the lock with a GOOD still leaves its owner on the lunge path.
+function valve(stack: Chimney, boss: Enemy | undefined, time: number) {
+  const lead =
+    boss?.path.type === 'lunge' ? boss.at - boss.path.span - time : undefined;
+  stack.brace(lead, boss?.shove ? time - boss.shove.at : 1);
+}
+
 /** One pair of foreground chimneys stays within the crop, even when the painting repeats. */
 export class ClimateWorks {
   readonly view = new Container({ label: 'smog works' });
@@ -57,6 +64,14 @@ export class ClimateWorks {
     this.view.scale.set(scale);
     this.left.view.x = -wing;
     this.right.view.x = wing;
+    const clearance = lane / scale;
+    const rise =
+      64 +
+      9 * ease.smoothstep((clearance - 315) / 20) +
+      55 * ease.smoothstep((clearance - 332) / 132) -
+      8 * ease.smoothstep((wing - 238) / 84);
+    this.left.fit(wing, rise);
+    this.right.fit(wing, rise);
   }
 
   /** The planet lands on the same tick on both sides of the sheet. @hot */
@@ -79,15 +94,35 @@ export class ClimateWorks {
     stack.kick(seconds);
   }
 
+  // The planet can go down first. Its partner still owns a working valve in the ruins.
+  private duet(s: FuryState) {
+    let left: Enemy | undefined;
+    let right: Enemy | undefined;
+    let star: Enemy | undefined;
+    for (const e of s.enemies) {
+      if (e.kind !== 'boss') continue;
+      if (e.actor === CLIMATE.actor) star = e;
+      if (e.side === -1) left = e;
+      else right = e;
+    }
+    valve(this.left, left, s.time);
+    valve(this.right, right, s.time);
+    return star;
+  }
+
   /** Existing throws, lunges and damage drive the pressure, including super and return damage. */
   rivals(s: FuryState, find: (uid: number) => Container | null) {
     this.load = 0;
-    if (s.phase !== 'boss' || this.erupted !== null) return;
-    const e = s.enemies.find(principal);
-    if (!e) return;
+    if (s.phase !== 'boss') {
+      this.left.brace(undefined, 1);
+      this.right.brace(undefined, 1);
+      return;
+    }
+    const e = s.duel ? this.duet(s) : s.enemies.find(principal);
+    if (!e || this.erupted !== null) return;
     if (e.hp < this.hp) this.kick(this.clock, e.side);
     this.hp = e.hp;
-    this.load = pressure(e, s.time);
+    if (!s.duel || e.path.type !== 'lunge') this.load = pressure(e, s.time);
     if (e.count !== 0) return;
     const body = find(e.uid)?.getChildByLabel('climate change');
     if (body instanceof Polluter) body.emerge(this);
@@ -95,7 +130,10 @@ export class ClimateWorks {
 
   /** Hand off from the live boss to the one-shot mill in the same clock as the painting. */
   erupt() {
-    this.erupted ??= this.clock;
+    if (this.erupted !== null) return;
+    this.erupted = this.clock;
+    this.left.eject();
+    this.right.eject();
   }
 
   /** Independent pistons use scene time, so pauses hold and a new attempt starts from rest. @hot */

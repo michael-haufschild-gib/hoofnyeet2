@@ -59,6 +59,7 @@ export const UPLOAD_POLICY = Object.freeze({
 // Two live stages can add four 4 MiB targets and two backdrop-sized first
 // binds. Even with those targets reported, preserve room for fresh draws.
 const CROSSFADE_RESERVE = 28 * MB;
+const desktopBudgets = new WeakMap<WebGLRenderer, MemoryBudget>();
 const DRAW_RESERVE = 2 * UPLOAD_POLICY.frameBytes;
 
 /** A prop can take half a frame. Leave the other half to the first visible bind. */
@@ -173,11 +174,22 @@ export function pooledBytes(): number {
 
 /**
  * Between draws, release an oversized idle pool before or after a full-screen
- * pass or crossfade. Return the GPU bytes kept for reuse on the next draw.
+ * pass or crossfade. The current renderer lets a desktop keep its hot surfaces
+ * if the next pass and transition still fit. Return the bytes kept for reuse.
  */
-export function reclaimLargeTargets(): number {
+export function reclaimLargeTargets(renderer?: WebGLRenderer): number {
   const idle = pooledBytes();
   if (idle < UPLOAD_POLICY.reclaimPoolBytes) return idle;
+  if (renderer) {
+    const budget = desktopBudgets.get(renderer);
+    if (budget) {
+      const { width, height } = renderer.canvas;
+      const reserve = Math.max(CROSSFADE_RESERVE, width * height * 4);
+      budget.hold('render:pool', 'gpu', idle);
+      if (budget.used('gpu') + reserve <= budget.caps.gpu) return idle;
+      budget.release('render:pool');
+    }
+  }
   TexturePool.clear(true);
   return 0;
 }
@@ -215,6 +227,7 @@ export function watchDraws<Id extends string>(
     },
   });
   if (mobile) fitPasses(renderer, budget, scopes);
+  else desktopBudgets.set(renderer, budget);
 }
 
 // Caption textures are shared by equal text and style. Only their last

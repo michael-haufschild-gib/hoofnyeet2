@@ -1,7 +1,7 @@
 import type { RenderHost } from '../../../../../packages/render/src/index';
 import type { MemoryBudget } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../../../src/view/art';
-import { test } from '@playwright/test';
+import { type Page, test as browser } from '@playwright/test';
 import { perfectBot, recordFury } from '../../support/fury-bot';
 import { createFury } from '../../../src/sim/sim';
 import {
@@ -17,7 +17,7 @@ import {
 
 import { mediaRequests, weaponShaders } from '../fury-probes';
 
-test.use({
+const test = browser.extend({
   viewport: { width: 1280, height: 800 },
   hasTouch: true,
   deviceScaleFactor: 2,
@@ -89,10 +89,7 @@ test('level 64 releases the unused Carnival cast on departure, keeps its wheel t
   expect(errors).toEqual([]);
 });
 
-test('a level 67 tablet detonation reuses one full-screen surface and releases it when the paper closes', async ({
-  page,
-  context,
-}) => {
+async function approachBlast(page: Page) {
   const seed = 11;
   const resume = { ...createFury({ seed }).checkpoint, stop: 66 };
   const shot = recordFury(
@@ -103,11 +100,10 @@ test('a level 67 tablet detonation reuses one full-screen surface and releases i
       s.phase === 'pick',
   );
   expect(shot.state.phase).toBe('wave');
-  await prepare(context, {
+  await prepare(page.context(), {
     save: { tutorialDone: true, runs: 3, run: resume },
     boot: { seed, hold: true },
   });
-  await page.setViewportSize({ width: 1024, height: 1366 });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
   const taps = tapsIn(shot);
@@ -133,18 +129,47 @@ test('a level 67 tablet detonation reuses one full-screen surface and releases i
       resident: [...images].filter((target) => gl.isTexture(target)).length,
     });
   });
-  await seekTick(page, shot.end + 108, taps);
+  return { targets, end: shot.end, taps };
+}
+
+test('a level 67 tablet detonation reuses one full-screen surface and releases it when the paper closes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  const { targets, end, taps } = await approachBlast(page);
+  await seekTick(page, end + 108, taps);
   expect(await targets.evaluate((read) => read())).toEqual({
     allocated: 1,
     resident: 1,
   });
-  await seekTick(page, shot.end + 190);
+  await seekTick(page, end + 190);
   expect(await targets.evaluate((read) => read())).toEqual({
     allocated: 1,
     resident: 0,
   });
   await targets.dispose();
 });
+
+const desktop = browser.extend({
+  viewport: { width: 1280, height: 768 },
+  hasTouch: false,
+  deviceScaleFactor: 2,
+});
+desktop(
+  'a level 67 desktop detonation keeps the live backdrop and retains its one extra target for the next blast',
+  async ({ page }) => {
+    const { targets, end, taps } = await approachBlast(page);
+    await seekTick(page, end + 108, taps);
+    const live = await targets.evaluate((read) => read());
+    await seekTick(page, end + 190);
+    const closed = await targets.evaluate((read) => read());
+    expect([live, closed]).toEqual([
+      { allocated: 1, resident: 1 },
+      { allocated: 1, resident: 1 },
+    ]);
+    await targets.dispose();
+  },
+);
 
 test('level 200 compiles the black hole, plasma, burning cast and nuclear tear before a single kick', async ({
   page,

@@ -1,5 +1,6 @@
 import type { Filter } from 'pixi.js';
 import {
+  type RenderHost,
   definePass,
   reclaimLargeTargets,
   unownedPass,
@@ -135,7 +136,10 @@ export class Rupture {
   private age = LIFE;
   private at = { x: 0.5, y: 0.5 };
 
-  constructor() {
+  private readonly host?: Pick<RenderHost, 'renderer'>;
+
+  constructor(host?: Pick<RenderHost, 'renderer'>) {
+    this.host = host;
     this.filter.enabled = false;
   }
 
@@ -147,7 +151,7 @@ export class Rupture {
   /** Tears the screen open at a point given 0..1 across it. */
   fire(art: FuryArt, roll: number, x: number, y: number) {
     // Both shots in a volley can use the same full-screen target.
-    if (!this.filter.enabled) reclaimLargeTargets();
+    if (!this.filter.enabled) reclaimLargeTargets(this.host?.renderer);
     const lodger = Math.floor(roll * BLINKS.length);
     this.filter.resources.uVisitor = art.get(
       '/arcade/lodger-' + lodger + '.webp',
@@ -165,7 +169,7 @@ export class Rupture {
     const age = this.age;
     if (age >= LIFE) {
       this.filter.enabled = false;
-      reclaimLargeTargets();
+      reclaimLargeTargets(this.host?.renderer);
       return;
     }
     const stay = 1 - ramp(0.11, 0.42, age);

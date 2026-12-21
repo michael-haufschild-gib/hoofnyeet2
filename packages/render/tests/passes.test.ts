@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Sprite, Texture } from 'pixi.js';
-import { definePass, type PassMode, unownedPass } from '../src/index.ts';
+import { Sprite, Texture, TexturePool } from 'pixi.js';
+import {
+  definePass,
+  type PassMode,
+  reclaimLargeTargets,
+  unownedPass,
+} from '../src/index.ts';
+import { pooledBytes } from '../src/meter.ts';
 import { glOf } from './support/gl.ts';
 import { frames, mockTimers, openHost, outage } from './support/host.ts';
 
@@ -241,4 +247,36 @@ void test('a pass with no uniforms of its own binds no uniform group, which Pixi
   const group: unknown = pass.filter.resources.passUniforms;
   assert.equal(group, undefined);
   pass.dispose();
+});
+
+const MB = 1024 * 1024;
+void test('a desktop blast keeps its two hot surfaces until they would consume the transition reserve', async (t) => {
+  const { host, budget } = await openHost();
+  t.after(() => host.dispose());
+  const view = { width: 2048, height: 2048 };
+  const scene = TexturePool.getOptimalTexture(view);
+  const blast = TexturePool.getOptimalTexture(view);
+  TexturePool.returnTexture(scene);
+  TexturePool.returnTexture(blast);
+  const other = budget.caps.gpu - 60 * MB;
+  budget.hold('test:other', 'gpu', other);
+  assert.equal(reclaimLargeTargets(host.renderer), 32 * MB);
+  assert.equal(budget.used('gpu'), other + 32 * MB);
+  const next = TexturePool.getOptimalTexture(view);
+  assert.equal(next, blast);
+  TexturePool.returnTexture(next);
+  budget.hold('test:other', 'gpu', other + 1);
+  assert.equal(reclaimLargeTargets(host.renderer), 0);
+  assert.equal(budget.used('gpu'), other + 1);
+  assert.deepEqual([scene.destroyed, blast.destroyed], [true, true]);
+});
+
+void test('a tablet releases large passes even when its GPU budget has space for another surface', async (t) => {
+  const { host } = await openHost({ cpuCopy: 'encoded' });
+  t.after(() => host.dispose());
+  TexturePool.returnTexture(
+    TexturePool.getOptimalTexture({ width: 2048, height: 2048 }),
+  );
+  assert.equal(reclaimLargeTargets(host.renderer), 0);
+  assert.equal(pooledBytes(), 0);
 });

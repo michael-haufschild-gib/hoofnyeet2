@@ -41,7 +41,7 @@ export function prepareEffects(stage: FuryStage, host: StageHost) {
   lens.prepare(host.renderer);
   ink.prepare(host.renderer);
   stage.fight.addChild(ink.view);
-  const rupture = scope.own(new Rupture());
+  const rupture = scope.own(new Rupture(host));
   stage.scene.filters = [rupture.filter];
   return { lens, ink, rupture };
 }

@@ -28,6 +28,7 @@
  *   render side of its plan, and drops a quality tier when the GPU line
  *   stays over. Between large passes, reclaimLargeTargets releases excess
  *   idle render targets and reports how many bytes remain for reuse.
+ *   Pass the current renderer to keep desktop targets within budget.
  * - rebuildGroups: call from a target's redraw on detached sprite trees
  *   that the stage does not reach when a renderer is replaced.
  * - Tiers: RenderHost.govern feeds @kiln/core#createGovernor; a tier costs

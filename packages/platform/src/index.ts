@@ -8,7 +8,9 @@
  *   back-forward restores), viewport (the container's size, pixel ratio and
  *   safe area, at most once per frame), input, kv (localStorage), haptics,
  *   caps and deviceClass. A shell can supply its own kv and a lifecycle
- *   that also suspends the game. dispose() detaches all page listeners.
+ *   that also suspends the game. An embedded shell owns storage and lifecycle
+ *   exclusively, keeps native Escape and disables vibration. dispose()
+ *   detaches all page listeners.
  * - PlatformInput, ActionMap, ActionZone, ZoneRect: gestures delivered
  *   synchronously inside their DOM handler before any action, so audio can
  *   unlock. Keys by KeyboardEvent.code, pause keys, gamepad buttons, mouse

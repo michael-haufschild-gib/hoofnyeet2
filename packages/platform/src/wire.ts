@@ -107,19 +107,36 @@ function styleContainer(container: InputContainer, scope: Scope): void {
   });
 }
 
+function handleGesture(
+  input: WebInput,
+  ports: InputPorts,
+  kind: (typeof GESTURES)[number],
+  event: Event,
+) {
+  if (ports.embedded && ports.lifecycle.visibility === 'hidden') {
+    event.stopImmediatePropagation();
+    return;
+  }
+  // A screen can call button.click() from a gamepad sample. It grants no browser activation.
+  if (kind !== 'click' || event.isTrusted) input.gesture(kind);
+}
+
 /** Window listeners: every gesture first (capture phase), then keys after the page's own handlers. */
-function wireWindow(page: InputPage, input: WebInput, scope: Scope): void {
+function wireWindow(
+  page: InputPage,
+  input: WebInput,
+  scope: Scope,
+  ports: InputPorts,
+): void {
   const gestures = GESTURES.map(
     (kind) =>
       [
         kind,
-        (event: Event) => {
-          // A screen can call button.click() from a gamepad sample. It grants no browser activation.
-          if (kind !== 'click' || event.isTrusted) input.gesture(kind);
-        },
+        (event: Event) => handleGesture(input, ports, kind, event),
       ] as const,
   );
-  const keyDown = (event: KeyboardEvent) => input.keyDown(event);
+  const keyDown = (event: KeyboardEvent) =>
+    input.keyDown(event, ports.embedded);
   const keyUp = (event: KeyboardEvent) =>
     input.keyUp(event.code, event.timeStamp);
   const early = { capture: true, passive: true };
@@ -177,6 +194,7 @@ function wireContainer(
 
 /** The ports the input works with. */
 export interface InputPorts {
+  readonly embedded?: boolean;
   readonly lifecycle: LifecyclePort;
   readonly viewport: ViewportPort;
   readonly frames: FramePort;
@@ -201,7 +219,7 @@ export function webInput(
   const pad = webPad(page, ports.frames, press, scope, ports.lifecycle, lift);
   const input = new WebInput(ports.viewport, captureOf(container), pad);
   styleContainer(container, scope);
-  wireWindow(page, input, scope);
+  wireWindow(page, input, scope, ports);
   wireContainer(page, container, input, scope);
   scope.onDispose(
     ports.lifecycle.on((event) => {

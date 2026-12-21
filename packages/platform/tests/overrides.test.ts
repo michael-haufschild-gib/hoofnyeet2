@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import test, { type TestContext } from 'node:test';
-import type { LifecycleEvent } from '@kiln/core';
+import type { Json, LifecycleEvent } from '@kiln/core';
 import { FakePlatform } from '../../testkit/src/index.ts';
 import { webPlatform } from '../src/index.ts';
 import { asHtml, FakeElement } from './support/element.ts';
@@ -193,4 +193,69 @@ void test('a shell exit and the final browser pagehide give the host one clean e
   assert.deepEqual(seen, ['pagehide', 'visible', 'hidden', 'pagehide', 'blur']);
   assert.equal(platform.lifecycle.visibility, 'hidden');
   platform.dispose();
+});
+
+void test('an embedded shell alone owns visibility, storage and vibration while Escape keeps its native default', (t) => {
+  const { page, container } = fixture(t);
+  const shell = new FakePlatform({ stored: { slot: 'cloud' } });
+  const pulses: number[] = [];
+  page.navigator.vibrate = (ms: number) => pulses.push(ms);
+  Object.defineProperty(page.document, 'visibilityState', {
+    get() {
+      throw new Error('The frame must never inspect page visibility');
+    },
+  });
+  page.storageRefusal = new Error('no origin storage');
+  const platform = webPlatform(container, {
+    embedded: true,
+    lifecycle: shell.lifecycle,
+    kv: shell.kv,
+  });
+  t.after(() => platform.dispose());
+  platform.frames.onFrame(() => undefined);
+  const events: LifecycleEvent[] = [];
+  platform.lifecycle.on((event) => events.push(event));
+  assert.equal(getEventListeners(page.document, 'visibilitychange').length, 0);
+  assert.equal(getEventListeners(page, 'pagehide').length, 0);
+  assert.equal(getEventListeners(page, 'blur').length, 0);
+  assert.equal(getEventListeners(page, 'storage').length, 0);
+  assert.equal(platform.kv.get('slot'), 'cloud');
+  assert.equal(platform.suspendMedia, platform.lifecycle);
+  page.fire('pointerdown');
+  platform.haptics.pulse(30);
+  assert.equal(platform.caps.vibration, 'none');
+  assert.deepEqual(pulses, []);
+  const prevented: string[] = [];
+  const actions: Json[] = [];
+  const gestures: string[] = [];
+  platform.input.bind({ keys: { KeyF: 'L' }, pause: ['Escape'] });
+  platform.input.onAction((action) => actions.push(action));
+  platform.input.onPause(() => actions.push('pause'));
+  platform.input.onGesture((kind) => gestures.push(kind));
+  const press = (code: string, repeat = false) =>
+    page.fire('keydown', {
+      code,
+      repeat,
+      preventDefault: () => prevented.push(code),
+    });
+  press('Escape');
+  press('Escape', true);
+  press('KeyF');
+  shell.emit('hidden');
+  page.fire('focus');
+  press('Escape');
+  page.fire('pointerdown');
+  assert.equal(page.requested, 0);
+  assert.deepEqual(gestures, ['keydown', 'keydown', 'keydown']);
+  shell.emit('visible');
+  assert.equal(page.requested, 1);
+  press('KeyF');
+  press('Escape');
+  assert.deepEqual(actions, ['pause', 'L', 'L', 'pause']);
+  assert.deepEqual(prevented, ['KeyF', 'KeyF']);
+  platform.dispose();
+  shell.emit('hidden');
+  assert.deepEqual(events, ['hidden', 'visible']);
+  assert.equal(getEventListeners(page, 'keydown').length, 0);
+  assert.equal(page.requested, 0);
 });

@@ -237,7 +237,7 @@ export class WebInput implements PlatformInput {
    * A mapped key is kept from scrolling; it presses once until its keyup,
    * so repeats, flagged or not, never press.
    */
-  keyDown(event: KeyDown): void {
+  keyDown(event: KeyDown, nativeEscape = false): void {
     if (passesKey(event)) return;
     const { keys, pause } = this.bound;
     const pauses = pause.has(event.code);
@@ -248,17 +248,16 @@ export class WebInput implements PlatformInput {
       return;
     }
     if (!mapped) return;
-    event.preventDefault();
+    if (!nativeEscape || event.code !== 'Escape') event.preventDefault();
     if (event.repeat || this.keys.has(event.code)) return;
     this.keys.add(event.code);
-    if (pauses) this.pauses.emit();
-    else
-      this.pressOnce(
-        event.code,
-        keys.get(event.code) ?? null,
-        event.timeStamp,
-        'key',
-      );
+    if (pauses) return this.pauses.emit();
+    this.pressOnce(
+      event.code,
+      keys.get(event.code) ?? null,
+      event.timeStamp,
+      'key',
+    );
   }
 
   /**

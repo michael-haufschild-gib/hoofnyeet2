@@ -11,6 +11,8 @@ import {
   type HapticsPort,
   type KvPort,
   type LifecyclePort,
+  type LifecycleEvent,
+  type Scope,
   type ViewportPort,
 } from '@kiln/core';
 import { classifyDevice, webCaps, webHaptics } from './device.ts';
@@ -18,6 +20,7 @@ import { webFrames } from './frames.ts';
 import type { PlatformInput } from './input.ts';
 import { webKv } from './kv.ts';
 import { webLifecycle } from './lifecycle.ts';
+import { Listeners } from './listeners.ts';
 import { webViewport } from './viewport.ts';
 import { webInput } from './wire.ts';
 
@@ -25,6 +28,8 @@ import { webInput } from './wire.ts';
 export interface Platform {
   readonly frames: FramePort;
   readonly lifecycle: LifecyclePort;
+  /** An embedded player also stops pending media during a host interruption. */
+  readonly suspendMedia?: LifecyclePort;
   readonly viewport: ViewportPort;
   readonly input: PlatformInput;
   readonly kv: KvPort;
@@ -39,35 +44,57 @@ export interface Platform {
   dispose(): void;
 }
 
+type Shell =
+  | (Partial<Pick<Platform, 'kv' | 'lifecycle'>> & { embedded?: false })
+  | (Pick<Platform, 'kv' | 'lifecycle'> & { embedded: true });
+
+// The frame can remain visible while the enclosing player is interrupted.
+// The shell outlives an individual game host and may replace it after retry.
+function embeddedLife(shell: LifecyclePort, scope: Scope): LifecyclePort {
+  const listeners = new Listeners<[LifecycleEvent]>('embedded lifecycle');
+  scope.onDispose(shell.on((event) => listeners.emit(event)));
+  return {
+    get visibility() {
+      return shell.visibility;
+    },
+    on: (fn) => listeners.add(fn),
+  };
+}
+
 /**
  * The page's ports for the game drawn in `container`, the element whose
  * box the viewport measures and whose zones take presses. One per page:
  * it is the only code that listens to the window and the document, reads
  * storage and the navigator, and requests animation frames.
  */
-export function webPlatform(
-  container: HTMLElement,
-  shell?: Partial<Pick<Platform, 'kv' | 'lifecycle'>>,
-): Platform {
+export function webPlatform(container: HTMLElement, shell?: Shell): Platform {
   const scope = createScope('platform');
   try {
-    const lifecycle = webLifecycle(window, scope, shell?.lifecycle);
+    const lifecycle = shell?.embedded
+      ? embeddedLife(shell.lifecycle, scope)
+      : webLifecycle(window, scope, shell?.lifecycle);
     const frames = webFrames(window, lifecycle, scope);
     const viewport = webViewport(container, window, frames, scope);
     const input = webInput(
       container,
       window,
-      { lifecycle, viewport, frames },
+      { lifecycle, viewport, frames, embedded: shell?.embedded === true },
       scope,
     );
-    const caps = webCaps(window);
+    const device = webCaps(window);
+    const caps: CapsPort = shell?.embedded
+      ? Object.freeze({ ...device, vibration: 'none' })
+      : device;
     return {
       frames,
       lifecycle,
+      ...(shell?.embedded && { suspendMedia: lifecycle }),
       viewport,
       input,
       kv: shell?.kv ?? webKv(window, scope),
-      haptics: webHaptics(window, () => input.activated),
+      haptics: shell?.embedded
+        ? { pulse: () => undefined }
+        : webHaptics(window, () => input.activated),
       caps,
       deviceClass: classifyDevice(caps),
       dispose: () => scope.dispose(),

@@ -86,9 +86,61 @@
   filter: drop-shadow(0 min(1vh, 0.6rem) 0 #43132759);
 }
 
-.fury-wordmark {
+.fury-title-sign {
+  --look: var(--beside, translate(0));
+  position: relative;
   width: var(--logo);
-  transform: rotate(-3deg);
+  transform: rotate(-3deg) var(--sign, translate(0));
+  pointer-events: none;
+}
+
+.fury-title-sign img {
+  display: block;
+  width: 100%;
+}
+
+/* The cuts pass through clear pixels between both stars, the H and its speed lines
+   on all three sizes of the same print. */
+.fury-wordmark {
+  clip-path: polygon(
+    0 100%,
+    100% 100%,
+    100% 0,
+    16% 0,
+    16% 11.6%,
+    12.2% 15%,
+    11% 17.5%,
+    9.4% 23%,
+    7.7% 29%,
+    0 29%
+  );
+}
+
+.fury-star-high,
+.fury-star-low {
+  position: absolute;
+  inset: 0;
+}
+
+.fury-star-high {
+  clip-path: polygon(
+    0 0,
+    16% 0,
+    16% 11.6%,
+    12.2% 15%,
+    11% 17.5%,
+    10.2% 20%,
+    6.7% 16%,
+    0 16%
+  );
+  transform-origin: 10.29% 11.62%;
+  transform: var(--look) var(--high, translate(0));
+}
+
+.fury-star-low {
+  clip-path: polygon(0 16%, 6.7% 16%, 10.2% 20%, 9.4% 23%, 7.7% 29%, 0 29%);
+  transform-origin: 5.27% 22.29%;
+  transform: var(--look) var(--low, translate(0));
 }
 
 .fury-title h1 {
@@ -204,6 +256,10 @@
 
   .fury-title-head {
     grid-row: 1;
+  }
+
+  .fury-title-sign {
+    --look: var(--above, translate(0));
   }
 
   .fury-film {

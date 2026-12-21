@@ -17,7 +17,7 @@ import { venueAt } from '../sim/content/venues';
 import { FuryControls } from './fury-controls';
 import { FuryFeats, FuryPostcard } from './fury-feats';
 import { FuryStats } from './fury-stats';
-import { TitleHead, TitleGlyph } from './fury-title-art';
+import { TitleGlyph } from './fury-title-art';
 import type { FuryPlayback } from '../audio/menu';
 import { MixerButtons } from './paper/mixer';
 import { useSystemBack } from './keyboard/back';
@@ -302,26 +302,26 @@ export function FuryTitle({
     <>
       <section className="fury-title">
         <div className="fury-screening">
-          <TitleHead />
-          <PlayButtons
-            run={run}
-            level={level}
-            onFree={setMenu}
-            onPlay={(mode) =>
-              mode === 'fresh' ? setMenu('start') : choose(mode)
-            }
-          />
-          {run && level !== null && (
-            <FuryPostcard
-              key={run.stop}
-              venue={venueAt(standardRoute(), run.stop)}
-            />
-          )}
           <TitleFilm
             frames={frames}
             still={caps.motion === 'reduced'}
             obscured={menu !== null}
-          />
+          >
+            <PlayButtons
+              run={run}
+              level={level}
+              onFree={setMenu}
+              onPlay={(mode) =>
+                mode === 'fresh' ? setMenu('start') : choose(mode)
+              }
+            />
+            {run && level !== null && (
+              <FuryPostcard
+                key={run.stop}
+                venue={venueAt(standardRoute(), run.stop)}
+              />
+            )}
+          </TitleFilm>
         </div>
         <footer>
           <TitleFooter

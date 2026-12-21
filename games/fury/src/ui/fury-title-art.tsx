@@ -1,3 +1,6 @@
+import { memo, type CSSProperties } from 'react';
+import type { titleBilling } from './matinee/billing';
+
 const GLYPHS = {
   sound:
     'M2 9H7L14 3V21L7 15H2ZM17 9Q20 12 17 15L18 17Q23 12 18 7ZM20 4L19 6Q25 12 19 18L20 20Q28 12 20 4Z',
@@ -27,19 +30,64 @@ export function TitleGlyph({ name }: { name: keyof typeof GLYPHS }) {
   );
 }
 
-/** Keep both lines of type together even on very short screens. */
-export function TitleHead() {
+type TitlePose = ReturnType<typeof titleBilling>;
+
+function Print({ part }: { part: 'wordmark' | 'high' | 'low' }) {
+  return (
+    <img
+      className={part === 'wordmark' ? 'fury-wordmark' : `fury-star-${part}`}
+      src="/arcade/wordmark-816.webp"
+      srcSet="/arcade/wordmark-608.webp 608w, /arcade/wordmark-816.webp 816w, /arcade/wordmark-1088.webp 1088w"
+      sizes="(orientation: portrait) 59vw, 32vw"
+      alt={part === 'wordmark' ? 'Hoof & Yeet' : ''}
+      width={816}
+      height={628}
+    />
+  );
+}
+
+const PRINT = (
+  <>
+    <Print part="wordmark" />
+    <Print part="high" />
+    <Print part="low" />
+  </>
+);
+
+function shift({ x, y }: { x: number; y: number }) {
+  return `translate(${x / 8.16}%,${y / 6.28}%)`;
+}
+
+function starTransform(p: NonNullable<TitlePose>['high']) {
+  return `${shift(p)} rotate(${p.angle}rad) scale(${p.size})`;
+}
+
+function poseStyle(pose: TitlePose) {
+  if (!pose) return undefined;
+  const { sign, high, low, above, beside } = pose;
+  const move: CSSProperties & Record<`--${string}`, string> = {
+    '--sign': `${shift(sign)} rotate(${sign.angle}rad) skewX(${sign.shear}rad)`,
+    '--high': starTransform(high),
+    '--low': starTransform(low),
+    '--above': shift(above),
+    '--beside': shift(beside),
+  };
+  return move;
+}
+
+const BADGE = 'M60 22L64 30L74 32L66 38L68 47L60 42L52 47L54 38L46 32L56 30Z';
+
+/** The same projector stops both the cast and the lettering. The controls stay independent. */
+export const TitleHead = memo(function TitleHead({
+  pose,
+}: {
+  pose: TitlePose;
+}) {
   return (
     <div className="fury-title-head">
-      <img
-        className="fury-wordmark"
-        src="/arcade/wordmark-816.webp"
-        srcSet="/arcade/wordmark-608.webp 608w, /arcade/wordmark-816.webp 816w, /arcade/wordmark-1088.webp 1088w"
-        sizes="(orientation: portrait) 59vw, 32vw"
-        alt="Hoof & Yeet"
-        width={816}
-        height={628}
-      />
+      <div className="fury-title-sign" style={poseStyle(pose)}>
+        {PRINT}
+      </div>
       <h1>
         <svg viewBox="0 0 440 74" preserveAspectRatio="none" aria-hidden="true">
           <g
@@ -64,13 +112,19 @@ export function TitleHead() {
             strokeWidth="2.5"
             fill="none"
           />
-          <path
-            d="M60 22L64 30L74 32L66 38L68 47L60 42L52 47L54 38L46 32L56 30ZM380 22L384 30L394 32L386 38L388 47L380 42L372 47L374 38L366 32L376 30Z"
-            fill="#ffd159"
-          />
+          <g fill="#ffd159">
+            <path
+              d={BADGE}
+              transform={`rotate(${pose?.leftDegrees ?? 0} 60 34)`}
+            />
+            <path
+              d={BADGE}
+              transform={`translate(320) rotate(${pose?.rightDegrees ?? 0} 60 34)`}
+            />
+          </g>
         </svg>
         <span>Hind Legs of Fury</span>
       </h1>
     </div>
   );
-}
+});

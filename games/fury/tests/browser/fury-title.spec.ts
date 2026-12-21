@@ -276,6 +276,15 @@ test('reduced motion opens the title on a still cel and the player can roll and 
   await page.goto('/');
   const resume = page.getByRole('button', { name: 'Resume cartoon' });
   await expect(resume).toBeVisible();
+  const heading = page.locator('.fury-title-head');
+  await expect(heading.getByRole('img')).toHaveAccessibleName('Hoof & Yeet');
+  const print = heading.locator('img');
+  await expect(print).toHaveCount(3);
+  const stars = () =>
+    print.evaluateAll((paint) =>
+      paint.slice(1).map((piece) => getComputedStyle(piece).transform),
+    );
+  const home = await stars();
   const camera = page.locator('.fury-film svg > g[transform]');
   const zoom = () =>
     camera.evaluate((g) =>
@@ -285,14 +294,17 @@ test('reduced motion opens the title on a still cel and the player can roll and 
   expect(initial).toBeGreaterThan(0);
   await resume.click();
   await expect.poll(zoom).toBeGreaterThan(initial);
+  await expect.poll(stars).not.toEqual(home);
   await page.getByRole('button', { name: 'Pause cartoon' }).click();
   await expect(resume).toBeVisible();
   const at = await zoom();
+  const held = await stars();
   await page.getByRole('button', { name: 'Controls' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: /Rap sheet/ }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(resume).toBeVisible();
   expect(await zoom()).toBe(at);
+  expect(await stars()).toEqual(held);
   await expect(page.getByRole('region', { name: 'Arena' })).toHaveCount(0);
 });

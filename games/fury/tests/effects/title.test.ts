@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachAt, reflectCel } from '../../src/ui/matinee/pose';
+import { titleBilling } from '../../src/ui/matinee/billing';
 import { REEL, titleTake } from '../../src/ui/matinee/take';
 
 void test('the hungry lamb clamps down immediately and the first kick sends its fleece onto Buttercup within two seconds', () => {
@@ -43,6 +44,54 @@ void test('two tugs on the wig stretch its wool and the second tug leaves the in
 function exposure(ticket: number, frame: number) {
   return titleTake((ticket - 1) * REEL + frame / 24);
 }
+
+function billing(frame: number) {
+  const pose = titleBilling(exposure(1, frame));
+  if (!pose) assert.fail(`Missing title pose at frame ${frame}`);
+  return pose;
+}
+
+void test('the first contestant sets the sign leaning and the high star jumps before its partner takes the other O', () => {
+  assert.equal(titleBilling(exposure(1, 0)), undefined);
+  assert.ok(billing(8).sign.x < -24);
+  assert.ok(billing(13).sign.x > 30);
+  assert.ok(billing(10).high.y < -30);
+  assert.equal(billing(7).low.y, 0);
+  assert.equal(billing(10).low.y, 18);
+  for (let f = 5; f < 70; f++) {
+    const { high, low } = billing(f);
+    const gap = Math.hypot(41 + high.x - low.x, high.y - low.y - 67);
+    assert.ok(gap > 66, `Star tips meet at ${f}`);
+  }
+  const { high, low } = billing(24);
+  // The two holes in the 816 × 628 painting, before the eyes turn.
+  assert.deepEqual([84 + high.x, 73 + high.y], [479, 157]);
+  assert.deepEqual([43 + low.x, 140 + low.y], [332, 183]);
+  assert.ok(low.size > high.size);
+});
+
+void test('the two O’s follow the flying fleece left in portrait and up beside Buttercup in landscape', () => {
+  const kick = billing(24);
+  const crest = billing(34);
+  const land = billing(40);
+  assert.ok(kick.above.x > 12 && land.above.x < -12);
+  assert.ok(kick.beside.y > 14 && crest.beside.y < -6);
+  assert.ok(crest.beside.x > 0 && land.beside.x > 0);
+  assert.ok(land.above.y > crest.above.y);
+  assert.ok(land.sign.x < kick.sign.x - 24);
+});
+
+void test('the stars leave in reverse order and the mark rests through the barber and king before another performance', () => {
+  const away = billing(55);
+  assert.ok(away.low.x < 210 && away.high.x > 370);
+  assert.deepEqual([billing(63).low.x, billing(63).low.y], [-6.75, 9.28125]);
+  assert.ok(billing(63).high.x > 10);
+  for (const t of [1, 2, 3]) {
+    for (let f = t === 1 ? 70 : 0; f < 180; f++)
+      assert.equal(titleBilling(exposure(t, f)), undefined);
+  }
+  assert.deepEqual(titleBilling(exposure(4, 24)), billing(24));
+});
 
 function visibleDrop(ticket: number, frame: number) {
   const { lamb, drop } = exposure(ticket, frame);

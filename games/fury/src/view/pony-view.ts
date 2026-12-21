@@ -227,6 +227,7 @@ export class PonyView {
     plantedAt = at,
   ) {
     this.marks[side].strike(x, y, at, plantedAt);
+    this.gag.plant(at);
     this.gag.spit.follow(side, x, y, at, victim);
   }
 

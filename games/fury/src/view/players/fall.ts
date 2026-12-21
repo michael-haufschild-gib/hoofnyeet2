@@ -1,7 +1,8 @@
+import { ease } from '../../../../../packages/core/src/index';
 import { type Container, type PointData, Sprite, type Texture } from 'pixi.js';
 import { CLIMATE, climateRole } from '../../content/climate';
 import { venueAt } from '../../sim/content/venues';
-import type { Enemy, FuryState, Missile } from '../../sim/types/types';
+import type { Enemy, FuryState, Missile, Side } from '../../sim/types/types';
 import { shootsHoops } from '../halftime/hogball';
 import { actorDef, type ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
@@ -244,4 +245,54 @@ export function alignBowl(
   member.y += at.y - hit.y + floor - shadow.y;
   shadow.y = floor;
   at.y = hit.y;
+}
+
+const PIVOT = 0.225;
+
+/** The stride and physical launch point caught at the end of a missed juggle. */
+export type Runaway = { player: Player; phase: number; x?: number; y?: number };
+
+/** Spring off the rump, turn in midair and plant both feet for the dash. */
+export function bankGetaway(
+  member: Pick<CastMember, 'actor' | 'sprite' | 'shadow' | 'x' | 'y'>,
+  bank: Runaway,
+  side: Side,
+  elapsed: number,
+  span: number,
+) {
+  const { actor, sprite, shadow } = member;
+  bank.x ??= member.x;
+  bank.y ??= member.y;
+  const scale = sprite.scale.y;
+  const t = ease.linear(elapsed / PIVOT);
+  const hop = 4 * t * (1 - t);
+  const turn = Math.cos(Math.PI * ease.smoothstep((t - 0.24) / 0.52));
+  const profile = 1 - Math.abs(turn);
+  const pilot = actor === 'biggles';
+  const plant = pilot
+    ? 0
+    : 1 - ease.smoothstep(Math.abs(elapsed - PIVOT) / 0.063);
+  const dash = Math.max(0, elapsed - PIVOT);
+  const stride = dash * (pilot ? 5.2 : 4.4);
+  const step = stride % 1;
+  // Finish the stride we caught at the snout. The skates, plait and wings
+  // then scramble at nearly twice the approach cadence.
+  const cycles = bank.phase < 0.5 ? 1 : 2;
+  bank.player.scramble(bank.phase * (1 - t) + cycles * t + stride);
+  // Biggles needs enough height to clear the next live target.
+  let lift = pilot ? 128 * ease.outQuad(elapsed / 0.28) : 48 * hop;
+  if (actor === 'brunnhilde') lift += 94 * step * (1 - step);
+  const high = scale * (1 + 0.12 * profile - 0.22 * plant);
+  const wide = scale * (1 - 0.5 * profile + 0.16 * plant);
+  // Travel in world units. A rotation of the phone can move the finish
+  // line but must never restart the leap or teleport the actor.
+  const run = 91 * t * (1.4 - 0.4 * t) + dash * (470 + 790 * dash);
+  member.x = bank.x + side * run;
+  member.y = bank.y + (shadow.y - high * 47 - bank.y) * t - lift;
+  sprite.position.set(member.x, member.y);
+  sprite.scale.set((turn < 0 ? -side : side) * wide, high);
+  sprite.rotation = side * (0.52 * hop * turn + 0.2 * plant);
+  shadow.x = member.x;
+  shadow.scale.set((scale / 1.1) * (1 - lift / 385));
+  return side * member.x > span + 130 * scale;
 }

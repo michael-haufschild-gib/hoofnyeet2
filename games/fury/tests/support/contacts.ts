@@ -37,7 +37,10 @@ export function contactStage(t: TestContext) {
         pony.kick(s, ev);
         cast.blows.expect(ev);
       }
-      if (ev.type === 'hurt' || ev.type === 'hit') cast.contact(pony, s, ev);
+      if (ev.type === 'hurt' || ev.type === 'hit' || ev.type === 'bowled')
+        cast.contact(pony, s, ev);
+      if (ev.type === 'clang' && ev.side)
+        cast.contact(pony, s, { ...ev, side: ev.side });
       if (ev.type === 'scatter') cast.scatter(ev, s.time);
       if (ev.type === 'kill') cast.blows.after(ev.uid, () => cast.take(ev.uid));
     }

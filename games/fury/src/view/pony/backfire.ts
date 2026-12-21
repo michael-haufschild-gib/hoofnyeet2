@@ -131,7 +131,7 @@ export class Backfire {
   private readonly bent: number;
   private readonly straight: number;
   private rump?: Rump;
-  private at: number | null = null;
+  private at: number | 'braced' | null = null;
   private wave = 0;
   private bend = 0;
   private forward = false;
@@ -185,6 +185,13 @@ export class Backfire {
     return true;
   }
 
+  /** A tin parry plants a heel but leaves the spare shoe for the next scoring kick. */
+  plant(at: number) {
+    if (typeof this.at !== 'number' || this.at > at) return;
+    this.at = 'braced';
+    this.rest();
+  }
+
   /** The trip to the next arena and a death cut the act short. */
   clear() {
     this.at = null;
@@ -230,7 +237,7 @@ export class Backfire {
   pose(s: FuryState, p: Pose, time: number) {
     this.wave = 0;
     if (!s.meter.special) this.spit.pucker(p, time, s.pony.lastKick.at);
-    if (this.at === null) return;
+    if (typeof this.at !== 'number') return;
     if (
       s.meter.special ||
       s.meter.detonationTick !== undefined ||

@@ -8,6 +8,7 @@ import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
 import { Headliner } from '../headliners/headliner';
 import { COUNTER_FLIGHT } from '../headliners/counter';
 import { safeToe } from './runway';
+import { bankGetaway, type Runaway } from './fall';
 
 type Kick = Extract<FuryEvent, { type: 'kick' }>;
 /** Physical contact with a cast member while its pose is still on stage. */
@@ -20,7 +21,6 @@ type Target = Pick<
   CastMember,
   'x' | 'y' | 'sprite' | 'shadow' | 'player' | 'cover' | 'actor'
 >;
-type Runaway = { player: Player; phase: number; x?: number; y?: number };
 type Kind = 'shoe' | 'splash' | 'ram' | 'repel' | 'pancake';
 
 const CONTACT_DEPTH: Record<Kind, number> = {
@@ -33,7 +33,6 @@ const CONTACT_DEPTH: Record<Kind, number> = {
 
 const RECOVER = 0.085;
 const BOUNCE = 0.17;
-const PIVOT = 0.225;
 
 function missedBank(member: Target, ev: Collision, kind: Kind) {
   const { player } = member;
@@ -43,56 +42,10 @@ function missedBank(member: Target, ev: Collision, kind: Kind) {
   return { player, phase: player.scramble() };
 }
 
-/** Spring off the rump, turn in midair and plant both feet for the dash. */
-function getaway(
-  member: Target,
-  bank: Runaway,
-  side: Side,
-  elapsed: number,
-  span: number,
-) {
-  const { actor, sprite, shadow } = member;
-  bank.x ??= member.x;
-  bank.y ??= member.y;
-  const scale = sprite.scale.y;
-  const t = ease.linear(elapsed / PIVOT);
-  const hop = 4 * t * (1 - t);
-  const turn = Math.cos(Math.PI * ease.smoothstep((t - 0.24) / 0.52));
-  const profile = 1 - Math.abs(turn);
-  const pilot = actor === 'biggles';
-  const plant = pilot
-    ? 0
-    : 1 - ease.smoothstep(Math.abs(elapsed - PIVOT) / 0.063);
-  const dash = Math.max(0, elapsed - PIVOT);
-  const stride = dash * (pilot ? 5.2 : 4.4);
-  const step = stride % 1;
-  // Finish the stride we caught at the snout. The skates, plait and wings
-  // then scramble at nearly twice the approach cadence.
-  const cycles = bank.phase < 0.5 ? 1 : 2;
-  bank.player.scramble(bank.phase * (1 - t) + cycles * t + stride);
-  // Biggles needs enough height to clear the next live target.
-  let lift = pilot ? 128 * ease.outQuad(elapsed / 0.28) : 48 * hop;
-  if (actor === 'brunnhilde') lift += 94 * step * (1 - step);
-  const high = scale * (1 + 0.12 * profile - 0.22 * plant);
-  const wide = scale * (1 - 0.5 * profile + 0.16 * plant);
-  // Travel in world units. A rotation of the phone can move the finish
-  // line but must never restart the leap or teleport the actor.
-  const run = 91 * t * (1.4 - 0.4 * t) + dash * (470 + 790 * dash);
-  member.x = bank.x + side * run;
-  member.y = bank.y + (shadow.y - high * 47 - bank.y) * t - lift;
-  sprite.position.set(member.x, member.y);
-  sprite.scale.set((turn < 0 ? -side : side) * wide, high);
-  sprite.rotation = side * (0.52 * hop * turn + 0.2 * plant);
-  sprite.zIndex = CONTACT_DEPTH.ram;
-  shadow.x = member.x;
-  shadow.scale.set((scale / 1.1) * (1 - lift / 385));
-  return side * member.x > span + 130 * scale;
-}
-
 /** One captured pose, including the point of flesh that was hit. */
 class Blow {
   readonly member: Target;
-  readonly kind: Kind;
+  private readonly kind: Kind;
   private readonly side: Side;
   private readonly pony: PonyView;
   private readonly flank: Place;
@@ -113,6 +66,8 @@ class Blow {
   readonly point = { x: 0, y: 0 };
   private readonly at: number;
   private plantedAt: number | undefined;
+  private press: number | undefined;
+  private heelAt: number | undefined;
   private age = 0;
   after: (() => void) | null = null;
 
@@ -125,6 +80,7 @@ class Blow {
     time: number,
     kind: Kind,
     edge: number,
+    shoe?: Blow,
   ) {
     const { sprite, x, y } = member;
     this.member = member;
@@ -135,6 +91,8 @@ class Blow {
     this.side = ev.side;
     this.pony = pony;
     this.at = time;
+    this.press = kind === 'shoe' ? time : shoe?.press;
+    this.heelAt = shoe?.heelAt;
     this.flight =
       ev.type === 'hit' && ev.returned !== undefined ? COUNTER_FLIGHT : 0;
     this.origin = { x, y };
@@ -179,13 +137,13 @@ class Blow {
     this.seat(t, pressure, dx, dy, edge);
     sprite.position.set(member.x, member.y);
     sprite.scale.set(this.size.x * kx, this.size.y * ky);
-    sprite.zIndex = this.wound ? 6.75 : CONTACT_DEPTH[this.kind];
+    sprite.zIndex = this.wound ? 6.75 : CONTACT_DEPTH[this.contact];
     sprite.alpha = 1;
     point.x = member.x + dx;
     point.y = member.y + dy;
     member.shadow.x = member.x;
-    if (this.kind === 'shoe')
-      this.pony.strike(side, point.x, point.y, this.at, sprite, this.plantedAt);
+    if (this.press !== undefined)
+      this.pony.strike(side, point.x, point.y, this.press, sprite, this.heelAt);
   }
 
   private seat(
@@ -230,10 +188,31 @@ class Blow {
     return t >= 1;
   }
 
+  /** A drive keeps its own compression and exit but shares the heel's depth until release. */
+  get contact(): Kind {
+    return this.press === undefined ? this.kind : 'shoe';
+  }
+
+  /** A drive can catch a braced actor before the first draw. Only the same planted hoof travels with it. */
+  planted(side: Side, time: number) {
+    if (this.press === undefined || side !== this.side) return;
+    if (this.heelAt !== undefined && time - this.heelAt > CONTACT_TIME + 1e-7)
+      return;
+    return this;
+  }
+
+  private plantHeel(time: number) {
+    if (this.press === undefined) return;
+    // The drive owns the exit. The original press owns the leg and its release.
+    this.heelAt ??= time - this.press > CONTACT_TIME ? time : this.press;
+    if (this.kind === 'splash' && !this.planted(this.side, time))
+      this.press = undefined;
+  }
+
   /** A hitch can drain an entire hit between draws. Even that contact gets one frame. */
   advance(time: number, edge: number, span: number) {
-    // Delay the squash without changing which press owns the hind leg.
     this.plantedAt ??= time - this.at > CONTACT_TIME ? time : this.at;
+    this.plantHeel(time);
     const pinned = this.kind === 'repel' && this.holding();
     this.age = time - this.plantedAt;
     if (this.holding()) {
@@ -255,8 +234,10 @@ class Blow {
       return true;
     }
     const elapsed = this.age - this.holdTime;
-    if (this.bank)
-      return getaway(this.member, this.bank, this.side, elapsed, span);
+    if (this.bank) {
+      this.member.sprite.zIndex = CONTACT_DEPTH.ram;
+      return bankGetaway(this.member, this.bank, this.side, elapsed, span);
+    }
     if (this.kind === 'ram') return this.bounce(elapsed);
     return elapsed >= RECOVER;
   }
@@ -345,14 +326,21 @@ export class Blows {
     if (this.carried.has(ev.uid)) return;
     // A cleaved round can hit its owner in the same swing. Keep the one
     // compression already pinned to the heel while the barrel kicks back.
-    if (ev.type === 'hit' && ev.returned !== undefined) {
-      const direct = this.active.get(ev.uid);
-      if (direct?.kind === 'shoe' && direct.holding()) return;
-    }
+    if (
+      ev.type === 'hit' &&
+      ev.returned !== undefined &&
+      this.held(ev.uid, 'shoe')
+    )
+      return;
+    const shoe =
+      ev.type === 'bowled' && !ev.bale
+        ? this.active.get(ev.uid)?.planted(ev.side, time)
+        : undefined;
     const kind = this.classify(ev, surviving);
+    const edge = safeToe(this.span);
     this.active.set(
       ev.uid,
-      new Blow(member, flank, h, pony, ev, time, kind, safeToe(this.span)),
+      new Blow(member, flank, h, pony, ev, time, kind, edge, shoe),
     );
   }
 
@@ -381,7 +369,7 @@ export class Blows {
   held(uid: number, kind?: Kind) {
     const blow = this.active.get(uid);
     return (
-      !!blow && (kind === undefined || blow.kind === kind) && blow.holding()
+      !!blow && (kind === undefined || blow.contact === kind) && blow.holding()
     );
   }
 

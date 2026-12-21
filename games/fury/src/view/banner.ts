@@ -15,6 +15,8 @@ import { SideHint } from './controls/hint';
 import { fitWord } from './controls/keycap';
 import {
   bankBill,
+  clearCast,
+  hitLabelRoom,
   headlineArea,
   insetCall,
   callRetry,
@@ -22,6 +24,7 @@ import {
   WARNING_AT,
   LESSON_TIME,
   specialBilling,
+  streakAge,
   liftPunchline,
   wrapHeadline,
   openingBeat,
@@ -132,8 +135,8 @@ export class Banner {
   /** Brings on the next card in line, which need not wait for a minor one. */
   private advance(s: FuryState, dt: number) {
     if (this.age < this.span && !this.card?.minor) return;
-    const act = s.meter.special ?? s.meter.guard;
-    if (this.card?.minor === 'streak' && act?.footwork) this.age = this.span;
+    if (this.card?.minor === 'streak')
+      this.age = streakAge(s, this.age, this.span, dt);
     const held = castInSky(s, this.performance?.onStage);
     if (held === 'orbital') this.age = this.span;
     if (held) return;
@@ -189,8 +192,7 @@ export class Banner {
     if (this.introducing) return 'hidden';
     if (s.phase === 'clear') return this.speaking ? 'hidden' : 'boss';
     if (bankedAttack(s)?.id === 'orbital') return 'orbital';
-    if (s.phase === 'boss') return this.speaking ? 'wings' : 'boss';
-    return this.speaking && this.card?.inset !== 'inner' ? 'below' : quiet;
+    return hitLabelRoom(s, this.speaking, this.card, quiet);
   }
 
   /** Opening names yield the floor at the first injury or interruption. */
@@ -325,14 +327,17 @@ export class Banner {
     if (!live && !this.hint.view.visible) return;
     if (live && this.card?.move === 'orbital')
       return this.broadcast(layout, s, this.card);
-    const { ui } = layout;
     const sky = headlineArea(s, layout, this.introducing, this.wing, this.card);
     if (ink) {
-      this.title.visible = false;
-      this.sub.visible = false;
-      this.stamped(layout, sky, ink);
-      return;
+      this.title.visible = this.sub.visible = false;
+      return this.stamped(layout, sky, ink);
     }
+    this.typeset(layout, sky);
+    clearCast(s, layout, this.card, this.title, this.sub);
+  }
+
+  private typeset(layout: Layout, sky: Layout['sky']['bout']) {
+    const { ui } = layout;
     const { density } = layout.board;
     const x = (sky.left + sky.right) / 2;
     const width = sky.right - sky.left;
@@ -343,15 +348,6 @@ export class Banner {
       return;
     }
     this.wrap(sky, ui);
-    this.typeset(layout, sky);
-  }
-
-  private typeset(layout: Layout, sky: Layout['sky']['bout']) {
-    const { ui } = layout;
-    const { density } = layout.board;
-    const x = (sky.left + sky.right) / 2;
-    const width = sky.right - sky.left;
-    const room = sky.bottom - sky.top;
     const withSub = this.sub.visible;
     const headline = this.card?.minor ? 53 : 81;
     const rise = Math.max(0, 1 - this.age / SLAM_TIME);

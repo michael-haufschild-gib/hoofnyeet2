@@ -1,8 +1,9 @@
 import type { BitmapText, Texture } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { isBank } from '../../sim/content/roster';
+import { venueAt } from '../../sim/content/venues';
 import type { Enemy, FuryState } from '../../sim/types/types';
-import type { Layout } from '../stage';
+import type { HitLabelRoom, Layout } from '../stage';
 import { fitWord } from './keycap';
 import { splitCallout } from '../popups';
 
@@ -54,6 +55,82 @@ export const LESSON_TIME = 1.2;
 
 /** The name lifts for 0.79 s. Keep a full frame of the punchline on a 24 Hz screen. */
 export const WARNING_AT = 0.84;
+
+// The crossing and the side swap share one flight. An entrance lands on its own side.
+function headlinerVault(s: FuryState) {
+  if (s.phase !== 'boss') return;
+  for (const { kind, path } of s.enemies) {
+    if (kind === 'boss' && path.type === 'arc' && path.from * path.to < 0)
+      return path;
+  }
+  return undefined;
+}
+
+/** Keep the points in the wings when the boss takes the place of a cheer. */
+export function hitLabelRoom(
+  s: FuryState,
+  speaking: boolean,
+  card: Card | null,
+  quiet: HitLabelRoom,
+): HitLabelRoom {
+  if (s.phase === 'boss')
+    return speaking || headlinerVault(s) ? 'wings' : 'boss';
+  return speaking && card?.inset !== 'inner' ? 'below' : quiet;
+}
+
+/** Fade the last cheer during takeoff. Kills in flight still get their points and gore. */
+export function streakAge(s: FuryState, age: number, span: number, dt: number) {
+  if (age >= span) return age;
+  if ((s.meter.special ?? s.meter.guard)?.footwork) return span;
+  const arc = headlinerVault(s);
+  if (!arc) return age;
+  if (age <= dt) return span;
+  const fade = ease.smoothstep(
+    (s.time - arc.at) / Math.min(0.09, arc.span * 0.18),
+  );
+  return Math.max(age, span * (0.8 + 0.2 * fade));
+}
+
+// The punctured helmet crosses the entire middle of the sky, including the narrow phone rail.
+function besideOrbit(title: BitmapText, { board, sky, ui }: Layout) {
+  const share = board.split ? 0.46 : 0.23;
+  const width = Math.min(110 * ui, (sky.right - sky.left) * share);
+  const scale = Math.min(1, width / title.width, (24 * ui) / title.height);
+  title.scale.set(title.scale.x * scale, title.scale.y * scale);
+  title.x = sky.left + width / 2;
+  title.y = (board.split ? board.top : board.bottom) + 16 * ui;
+}
+
+/** Keep the trick immediate. Its punchline yields the face until the boss comes down. */
+export function clearCast(
+  s: FuryState,
+  layout: Layout,
+  card: Card | null,
+  title: BitmapText,
+  sub: BitmapText,
+) {
+  if (!card?.minor || !title.visible) return;
+  if (s.phase === 'wave' && card.minor === 'streak' && !card.sub) {
+    if (venueAt(s.route, s.stop).level === 5) besideOrbit(title, layout);
+    return;
+  }
+  if (card.move !== 'trick') return;
+  const arc = headlinerVault(s);
+  if (!arc) return;
+  const t = (s.time - arc.at) / arc.span;
+  const lift = ease.smoothstep(Math.min(t, 1 - t) / 0.2);
+  const ring = layout.sky.ring;
+  const cap = Math.min(ring.bottom - ring.top, 28 * layout.ui);
+  const scale = Math.min(
+    (ring.right - ring.left) / Math.max(1, title.bounds.width),
+    cap / Math.max(1, title.bounds.height),
+  );
+  title.rotation *= 1 - lift;
+  title.scale.x += (scale - title.scale.x) * lift;
+  title.scale.y += (scale - title.scale.y) * lift;
+  title.y += (ring.top + cap / 2 - title.y) * lift;
+  sub.alpha *= 1 - lift;
+}
 
 /** Use the empty nameplate, or the gap under the far plate at a double bill. */
 export function bankBill(

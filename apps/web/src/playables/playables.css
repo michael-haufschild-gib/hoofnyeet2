@@ -7,12 +7,6 @@
 body:has(.fury-crash) #saddling {
   display: none;
 }
-body[inert] *,
-body[inert] *::before,
-body[inert] *::after {
-  animation-play-state: paused !important;
-  pointer-events: none;
-}
 .boot-trouble button + p {
   font-size: 0.9rem;
   margin-bottom: 0.6rem;

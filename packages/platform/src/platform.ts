@@ -78,7 +78,7 @@ export function webPlatform(container: HTMLElement, shell?: Shell): Platform {
     const input = webInput(
       container,
       window,
-      { lifecycle, viewport, frames, embedded: shell?.embedded === true },
+      { lifecycle, viewport, frames, shell },
       scope,
     );
     const device = webCaps(window);

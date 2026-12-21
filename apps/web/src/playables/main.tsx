@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { holdShellControls, webPlatform } from '@kiln/platform';
 import type { KvPort } from '@kiln/core';
 import type { FuryServices } from '@game/fury';
 import { readPlayablesCloud } from './cloud';
@@ -12,61 +13,6 @@ declare const ytgame: PlayablesSdk | undefined;
 type Session = ReturnType<typeof connectPlayables>;
 type Slot = Awaited<ReturnType<typeof readPlayablesCloud>>;
 
-function holdDialog(modal: HTMLDialogElement) {
-  const before = modal.getAttribute('closedby');
-  const inert = modal.inert;
-  modal.inert = true;
-  modal.setAttribute('closedby', 'none');
-  return () => {
-    modal.inert = inert;
-    if (before === null) modal.removeAttribute('closedby');
-    else modal.setAttribute('closedby', before);
-  };
-}
-
-// A modal window escapes its inert ancestors and can open during a device hold.
-function coverDialogs(
-  root: HTMLElement,
-  dialogs: Map<HTMLDialogElement, () => void>,
-) {
-  for (const modal of root.querySelectorAll('dialog[open]')) {
-    if (modal instanceof HTMLDialogElement && !dialogs.has(modal))
-      dialogs.set(modal, holdDialog(modal));
-  }
-}
-
-function holdOpen() {
-  const root = document.body;
-  const dialogs = new Map<HTMLDialogElement, () => void>();
-  const active = document.activeElement;
-  // A number field still consumes a native arrow until the next style update.
-  if (active instanceof HTMLElement) active.blur();
-  const hold = () => coverDialogs(root, dialogs);
-  const monitor = new MutationObserver(hold);
-  const cancel = (event: Event) => {
-    // Older webviews can still request modal dismissal while the app is covered.
-    if (!(event.target instanceof HTMLDialogElement)) return;
-    event.stopImmediatePropagation();
-    event.preventDefault();
-  };
-  root.addEventListener('cancel', cancel, true);
-  monitor.observe(root, {
-    childList: true,
-    subtree: true,
-    attributeFilter: ['open'],
-  });
-  hold();
-  root.inert = true;
-  return () => {
-    monitor.disconnect();
-    root.removeEventListener('cancel', cancel, true);
-    for (const unlock of dialogs.values()) unlock();
-    root.inert = false;
-    if (active instanceof HTMLElement && active.isConnected)
-      active.focus({ preventScroll: true });
-  };
-}
-
 // The first commit can be an empty game shell. A cloud retry, a recovery
 // action or an interactive title can each be the first working control.
 function suspend(root: HTMLElement, session: Session) {
@@ -77,20 +23,10 @@ function suspend(root: HTMLElement, session: Session) {
     session.interactive();
   });
   monitor.observe(root, { childList: true, subtree: true });
-  let unlock: (() => void) | undefined;
-  const sync = () => {
-    if (session.lifecycle.visibility === 'hidden') unlock ??= holdOpen();
-    else {
-      unlock?.();
-      unlock = undefined;
-    }
-  };
-  const off = session.lifecycle.on(sync);
-  sync();
+  const release = holdShellControls(session.lifecycle);
   return () => {
     monitor.disconnect();
-    off();
-    unlock?.();
+    release();
     session.close();
   };
 }
@@ -113,17 +49,16 @@ function unsaved(): KvPort {
 }
 
 async function load(session: Session) {
-  const [game, platform, slot] = await Promise.all([
+  const [game, slot] = await Promise.all([
     import('@game/fury'),
-    import('@kiln/platform'),
     readPlayablesCloud(session.cloud),
   ]);
-  return { game, platform, slot };
+  return { game, slot };
 }
 
 type Player = Awaited<ReturnType<typeof load>>;
 
-function start({ game, platform, slot }: Player, session: Session) {
+function start({ game, slot }: Player, session: Session) {
   const profile =
     slot.status === 'ready'
       ? game.openFuryProfile(slot.writer, slot.records)
@@ -131,7 +66,7 @@ function start({ game, platform, slot }: Player, session: Session) {
   const kv = profile ?? unsaved();
   const services: FuryServices = {
     createPlatform: (container) =>
-      platform.webPlatform(container, {
+      webPlatform(container, {
         embedded: true,
         kv,
         lifecycle: session.lifecycle,

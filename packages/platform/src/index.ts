@@ -19,6 +19,8 @@
  *   carry the event's timeStamp. Repeats never press, keyboard shortcuts
  *   pass, holds end at blur and pointercancel, and touches at a side edge
  *   cannot swipe the page away.
+ * - holdShellControls: blur a covered field, block dialogs and restore
+ *   the original focus when the enclosing player returns control.
  * - WheelStrokes: shared scroll taps for gameplay and rehearsal.
  * - InputChords and ActionChords: optional timestamped pairs for live input
  *   and practice, with cancellation on lost contact and last-source lifts.
@@ -38,6 +40,7 @@
 export type { ActionMap, ActionZone, ZoneRect } from './actions.ts';
 export { ControllerMirrors, InputChords, type ActionChords } from './chords.ts';
 export { classifyDevice, prefersReducedData } from './device.ts';
+export { holdShellControls } from './cover.ts';
 export { WheelStrokes } from './wheel.ts';
 export type { PlatformInput } from './input.ts';
 export type { PadChange, PadScreen } from './pad.ts';

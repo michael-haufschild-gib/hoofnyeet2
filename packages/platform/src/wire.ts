@@ -113,7 +113,7 @@ function handleGesture(
   kind: (typeof GESTURES)[number],
   event: Event,
 ) {
-  if (ports.embedded && ports.lifecycle.visibility === 'hidden') {
+  if (ports.shell?.lifecycle?.visibility === 'hidden') {
     event.stopImmediatePropagation();
     return;
   }
@@ -136,7 +136,7 @@ function wireWindow(
       ] as const,
   );
   const keyDown = (event: KeyboardEvent) =>
-    input.keyDown(event, ports.embedded);
+    input.keyDown(event, ports.shell?.embedded);
   const keyUp = (event: KeyboardEvent) =>
     input.keyUp(event.code, event.timeStamp);
   const early = { capture: true, passive: true };
@@ -194,7 +194,9 @@ function wireContainer(
 
 /** The ports the input works with. */
 export interface InputPorts {
-  readonly embedded?: boolean;
+  readonly shell?:
+    | { readonly lifecycle?: LifecyclePort; readonly embedded?: boolean }
+    | undefined;
   readonly lifecycle: LifecyclePort;
   readonly viewport: ViewportPort;
   readonly frames: FramePort;

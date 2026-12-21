@@ -1,4 +1,8 @@
-import { prefersReducedData, webPlatform } from '@kiln/platform';
+import {
+  holdShellControls,
+  prefersReducedData,
+  webPlatform,
+} from '@kiln/platform';
 import { createRoot } from 'react-dom/client';
 import {
   exitLifecycle,
@@ -28,6 +32,8 @@ async function start() {
   ]);
   const mirror = game.openFuryProfile(bridge, profile);
   const lifecycle = exitLifecycle(bridge, mirror);
+  // The window can stay visible and focused under the Steam overlay.
+  holdShellControls(lifecycle);
   const createPlatform = (container: HTMLElement) =>
     webPlatform(container, { kv: mirror, lifecycle });
   root.render(

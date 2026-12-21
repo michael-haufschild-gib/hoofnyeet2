@@ -12,6 +12,7 @@ void test('@kiln/platform is the page package that owns window and depends on co
     [
       'classifyDevice',
       'ControllerMirrors',
+      'holdShellControls',
       'InputChords',
       'openStore',
       'prefersReducedData',

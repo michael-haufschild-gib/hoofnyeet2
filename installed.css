@@ -1,3 +1,9 @@
+body[inert] *,
+body[inert] *::before,
+body[inert] *::after {
+  animation-play-state: paused !important;
+  pointer-events: none;
+}
 .progress-warning,
 .profile-unavailable {
   position: fixed;

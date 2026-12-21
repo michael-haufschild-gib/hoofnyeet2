@@ -106,6 +106,7 @@ void test('webPlatform merges duplicate shell and page hides, clears held input 
   press(2);
   shell.emit('hidden');
   shell.emit('hidden');
+  press(2.5);
   assert.equal(page.requested, 0);
   page.setVisibility('hidden');
   shell.emit('visible');

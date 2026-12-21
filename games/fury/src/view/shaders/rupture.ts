@@ -99,7 +99,8 @@ function swing(
   prop[3] = Math.sin(angle);
 }
 
-const RUPTURE = definePass({
+/** The loader can compile the nuclear tear without ever enabling the live filter. */
+export const RUPTURE = definePass({
   id: 'fury-rupture',
   essential: false,
   // The detonation reads the kit's varyings by their old names. highp keeps

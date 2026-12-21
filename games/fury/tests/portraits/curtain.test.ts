@@ -24,7 +24,15 @@ async function tally(t: TestContext) {
   letteringSurface(t);
   const { audio, engine, context, frames } = await soundHall(t);
   const page = new FakePlatform();
-  const render = Object.assign(new FakeRenderHost(), { trackPicture() {} });
+  const released: boolean[] = [];
+  const render = Object.assign(new FakeRenderHost(), {
+    trackPicture() {},
+    renderer: {
+      generateTexture: () => ({
+        destroy: (source: boolean) => released.push(source),
+      }),
+    },
+  });
   let elapsed = 0;
   let moved = 0;
   const kit = {
@@ -102,6 +110,7 @@ async function tally(t: TestContext) {
     count: () => [ticks, draws],
     encore: () => elapsed,
     moved: () => moved,
+    released,
     frames,
   };
 }
@@ -160,7 +169,7 @@ void test('a paused fight holds one presentation and refreshes on layout, contex
 });
 
 void test('the perk tray covers only its own live pick and keeps advancing the cast through to travel', async (t) => {
-  const { kit, s, scene, f, draw, count, encore } = await tally(t);
+  const { kit, s, scene, f, draw, count, encore, released } = await tally(t);
   s.phase = 'pick';
   assert.equal(draw(1), undefined);
   kit.covered.set(s);
@@ -173,9 +182,13 @@ void test('the perk tray covers only its own live pick and keeps advancing the c
   kit.covered.set(null);
   assert.equal(draw(92), undefined);
   kit.covered.set(s);
+  assert.deepEqual(released, []);
   s.phase = 'travel';
   assert.equal(draw(93), undefined);
   assert.deepEqual(count(), [186, 94]);
+  assert.deepEqual(released, [true]);
+  draw(94);
+  assert.deepEqual(released, [true]);
 });
 
 void test('an undrawn Fury tick follows a late music cue once and the next frame moves both ticks together', async (t) => {

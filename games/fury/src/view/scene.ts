@@ -17,6 +17,7 @@ import {
   type RenderHost,
 } from '../../../../packages/render/src/index';
 import type { Platform } from '../../../../packages/platform/src/index';
+import { WeaponPrograms } from './fx/armoury';
 import { offerVerdict } from './gear/loot';
 import { BeltGravity } from './controls/gravity';
 import { FURY_LETTERS } from './controls/print';
@@ -51,6 +52,7 @@ type Drawn = GameTypes & {
 export class FuryScene implements Presenter<Drawn> {
   readonly name = 'fury';
   private readonly render: RenderHost;
+  private readonly weapons = new WeaponPrograms();
   private readonly kit: FuryKit;
   private readonly cues: FuryCues;
   private readonly follows: boolean;
@@ -193,6 +195,7 @@ export class FuryScene implements Presenter<Drawn> {
   /** Give the sky the middle of the ride. Offer one small page
    * per slot before controls open, skipping any slot a stall crossed. */
   private backdrop(s: FuryState, hz: number) {
+    this.weapons.arrive(this.render, s, s.stop + 1);
     const middle = Math.round(0.9 * hz);
     const age = Math.round((s.time - s.since) * hz) - middle;
     const stride = Math.round(hz / 15);
@@ -230,6 +233,7 @@ export class FuryScene implements Presenter<Drawn> {
     }
     this.stepped = 0;
     this.pausedTier = undefined;
+    this.weapons.arrive(this.render, s, s.stop);
     this.kit.audio.music.restart();
     const { art, audio, physics } = this.kit;
     const kit = {

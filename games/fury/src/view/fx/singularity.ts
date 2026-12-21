@@ -1,4 +1,4 @@
-import { centredEffect } from './quad';
+import { ArenaQuad, centredEffect } from './quad';
 
 // One small quad, in radii of the shadow. The far side of the disk folds
 // over the top. Its second, fainter image curls under the near side.
@@ -78,7 +78,7 @@ void main() {
 `;
 
 /** A tilted accretion disk around a black shadow. No scene sample or full-canvas pass. */
-export class Singularity {
+export class Singularity extends ArenaQuad {
   private readonly clock = new Float32Array(3);
   readonly view = centredEffect('accretion', DISK, {
     gravity: { uWell: { value: this.clock, type: 'vec3<f32>' } },

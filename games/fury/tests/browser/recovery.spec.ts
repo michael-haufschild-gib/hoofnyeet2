@@ -16,7 +16,7 @@ import {
   seekTick,
   startRun,
 } from './fury-fixtures';
-import { sprayStrip, turnPhone } from './fury-probes';
+import { sprayStrip, turnPhone, weaponShaders } from './fury-probes';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
 
@@ -278,4 +278,43 @@ test('a turn between two punches retains the painted canvas until the first land
   await seekTick(page, 331);
   expect(await surface()).toBe('wide');
   expect((await furyState(page)).step).toBe(331);
+});
+
+test('weapons on the replacement canvas compile once even when a dead level 200 horse tries again', async ({
+  page,
+  context,
+}) => {
+  const seed = 11;
+  const run = { ...createFury({ seed }).checkpoint, stop: 199, tries: 1 };
+  const passes = await weaponShaders(page);
+  await prepare(context, {
+    save: { tutorialDone: true, runs: 3, run },
+    boot: { hold: true, seed },
+  });
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  const first = ['beam', 'blast', 'fire', 'hole'];
+  expect(await passes()).toEqual(first);
+  const recovered = await replaceCanvas(page);
+  expect(await passes()).toEqual(first);
+  await page.getByRole('button', { name: 'Back to the violence' }).click();
+  await runPlaying(page);
+  await seekTick(page, 12_000);
+  expect((await furyState(page)).phase).toBe('dead');
+  await page.getByRole('button', { name: /^Again/ }).click();
+  await runPlaying(page);
+  await seekTick(page, 300);
+  expect((await furyState(page)).stop).toBe(199);
+  expect(await passes()).toEqual(first);
+  const owners = await recovered.evaluate(({ host }) =>
+    host
+      .live('run')
+      .map((entry) => entry.slice(entry.lastIndexOf(':') + 1))
+      .filter((label) =>
+        ['accretion', 'plasma', 'rocket-flame-shader'].includes(label),
+      )
+      .sort(),
+  );
+  expect(owners).toEqual(['accretion', 'plasma', 'rocket-flame-shader']);
+  await recovered.dispose();
 });

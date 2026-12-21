@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
+import type { RenderHost } from '../../../../packages/render/src/index';
 import { STEP } from '../../src/sim/tuning';
 import type { Layout } from '../../src/view/stage';
 import { perfectBot, recordFury } from '../support/fury-bot';
@@ -242,4 +243,40 @@ export function returnFromHistory(page: Page) {
         new PageTransitionEvent(action, { persisted: true }),
       );
   });
+}
+
+/** Collect GPU submissions for a fresh canvas as well as the one before recovery. */
+export async function weaponShaders(page: Page) {
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const source: typeof gl.shaderSource = Reflect.get(gl, 'shaderSource');
+    const canvases = new WeakMap<WebGL2RenderingContext, string[]>();
+    Reflect.set(window, 'weaponPrograms', canvases);
+    gl.shaderSource = function (shader, text) {
+      let passes = canvases.get(this);
+      if (!passes) {
+        passes = [];
+        canvases.set(this, passes);
+      }
+      if (text.includes('uniform vec3 uWell;')) passes.push('hole');
+      if (text.includes('uniform vec4 uArc;')) passes.push('beam');
+      if (
+        text.includes('uniform float uSeed;') &&
+        text.includes('uniform float uTime;')
+      )
+        passes.push('fire');
+      if (text.includes('uniform sampler2D uVisitor;')) passes.push('blast');
+      return source.call(this, shader, text);
+    };
+  });
+  return () =>
+    page.evaluate(() => {
+      const env = Reflect.get(Object(window.__kiln?.run), 'd');
+      const render: RenderHost = Reflect.get(env, 'render');
+      const canvases: WeakMap<WebGLRenderingContext, string[]> = Reflect.get(
+        window,
+        'weaponPrograms',
+      );
+      return canvases.get(render.renderer.gl)?.slice().sort() ?? [];
+    });
 }

@@ -1,4 +1,4 @@
-import { centredEffect } from './quad';
+import { ArenaQuad, centredEffect } from './quad';
 
 // Work in multiples of the spill diameter, not device pixels. A twenty-pixel
 // spark and the sweeping theatre version can run from the same GL program.
@@ -75,7 +75,7 @@ interface Point {
 
 /** One pair of moving sockets, one narrow sliver of shaded pixels. Reverse
  * the sockets to send the current home. The path has no history buffer. */
-export class Plasma {
+export class Plasma extends ArenaQuad {
   readonly view = centredEffect('plasma', RAY, {
     plasma: {
       uArc: { value: new Float32Array([1, 0, 0, 0]), type: 'vec4<f32>' },

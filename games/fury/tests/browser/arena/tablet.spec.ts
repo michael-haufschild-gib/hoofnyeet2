@@ -15,7 +15,7 @@ import {
   startRun,
 } from '../fury-fixtures';
 
-import { mediaRequests } from '../fury-probes';
+import { mediaRequests, weaponShaders } from '../fury-probes';
 
 test.use({
   viewport: { width: 1280, height: 800 },
@@ -144,4 +144,59 @@ test('a level 67 tablet detonation reuses one full-screen surface and releases i
     resident: 0,
   });
   await targets.dispose();
+});
+
+test('level 200 compiles the black hole, plasma, burning cast and nuclear tear before a single kick', async ({
+  page,
+  context,
+}) => {
+  const seed = 11;
+  const resume = { ...createFury({ seed }).checkpoint, stop: 199, tries: 1 };
+  await prepare(context, {
+    save: { tutorialDone: true, runs: 3, run: resume },
+    boot: { seed, hold: true },
+  });
+  const passes = await weaponShaders(page);
+  await page.goto('/');
+  await startRun(page, 'Keep kicking');
+  const ready = await passes();
+  const files = mediaRequests(page);
+  await context.setOffline(true);
+  const shot = recordFury(
+    { seed, resume },
+    perfectBot,
+    (s) => s.step >= 4000 || s.phase === 'dead',
+  );
+  await seekTick(page, 4000, tapsIn(shot));
+  const state = await furyState(page);
+  expect(state.meter.used).toBe(6);
+  expect([...files]).toEqual([]);
+  expect(await passes()).toEqual(['beam', 'blast', 'fire', 'hole']);
+  expect(ready).toEqual(['beam', 'blast', 'fire', 'hole']);
+});
+
+test('the first journey compiles the newly unlocked black hole while the farm stays cold', async ({
+  page,
+}) => {
+  const passes = await weaponShaders(page);
+  const seed = 11;
+  const run = recordFury({ seed }, perfectBot, (s) => s.phase === 'pick', 5000);
+  await prepare(page.context(), {
+    save: { tutorialDone: true },
+    boot: { seed, hold: true },
+  });
+  await page.goto('/');
+  await startRun(page);
+  await seekTick(page, run.end, tapsIn(run));
+  expect((await furyState(page)).phase).toBe('pick');
+  expect(await passes()).toEqual([]);
+  await page.locator('button.fury-perk').first().click();
+  await runPlaying(page);
+  await seekTick(page, run.end + 110);
+  expect((await furyState(page)).phase).toBe('travel');
+  expect(await passes()).toContain('hole');
+  await seekTick(page, run.end + 340);
+  const after = await passes();
+  expect(after.filter((name) => name === 'hole')).toEqual(['hole']);
+  expect(after).not.toContain('blast');
 });

@@ -14,6 +14,7 @@ import { TornSky } from './fx/torn-sky';
 import { WingedShoe } from './headliners/winged-shoe';
 import { SHOE_SHEET } from './pictures';
 import { Scenery } from './arena/parallax';
+import { SHOULDER } from './arena/running-lane';
 import { fightZoom, turnBelt } from './controls/gravity';
 import type { Layout } from './controls/layout';
 import { fitScoreboard, fitSky } from './controls/scoreboard';
@@ -32,6 +33,27 @@ const CULL_MARGIN = 22;
 const KICK_SHAKE = 16;
 const RECOIL = 0.22;
 const ROLL = 0.0004;
+const MAX_PUSH = 0.16;
+const PUSH_Y = 76;
+
+// The opaque strip starts 11 units above ground. At these sizes even the
+// far corner rolls by <8 units. Keep all downward shake and pan plus two
+// CSS pixels for the blur footprint and outward rounding.
+function backdropHeight({ play, ground, width, zoom }: Layout, r: number) {
+  if (
+    !(r >= 1 && r <= 2) ||
+    width > 1920 ||
+    zoom < 0.4 ||
+    zoom > 2.5 ||
+    play - ground > 300 * zoom
+  )
+    return play;
+  const down = Math.ceil(KICK_SHAKE * 0.7 + MAX_PUSH * PUSH_Y);
+  const cut = Math.ceil(ground + down * zoom + 2);
+  // Stay in the original Pixi pool bucket even when the Belt flips back.
+  const half = 2 ** (Math.ceil(Math.log2(Math.ceil(play * r))) - 1);
+  return Math.min(play, Math.max(cut, Math.ceil((half + 1) / r)));
+}
 
 /**
  * Whether a freely rotating particle might touch the canvas, even at full camera shake.
@@ -113,6 +135,7 @@ export type StageHost = Pick<
  */
 export class FuryStage {
   private readonly device: DeviceClass;
+  private readonly host: StageHost;
   private viewport: ViewportInfo;
   private readonly detach: () => void;
   /** The detonation tears through the set, leaving the actors in front of the hole. */
@@ -129,6 +152,7 @@ export class FuryStage {
   readonly back = new Container();
   private readonly distance = new Container({ label: 'distant scenery' });
   private readonly field = new Rectangle();
+  private fieldResolution = 0;
   readonly terrain = new Container();
   readonly floor = new Container();
   /** Trackside clutter, behind the fighters. */
@@ -163,12 +187,14 @@ export class FuryStage {
   ) {
     this.viewport = view;
     this.device = device;
+    this.host = host;
     // The stage survives a canvas replacement. The screen rectangle belongs to the renderer.
     const attach = () => {
       host.renderer.background.color = BACKGROUND;
       this.scene.filterArea = host.renderer.screen;
+      this.field.height = this.layout.play;
+      this.fieldResolution = 0;
     };
-    attach();
     this.scenery = new Scenery(host, art);
     this.actors.sortableChildren = true;
     this.set.addChild(this.terrain, this.floor, this.decor);
@@ -183,6 +209,7 @@ export class FuryStage {
       this.device,
       stop === undefined || powerAvailable(stop),
     );
+    attach();
     this.place();
     host.stage.addChild(this.scene, this.fight, this.screen);
     this.detach = host.on('recreated', attach);
@@ -224,6 +251,7 @@ export class FuryStage {
     const { width, height, play } = this.layout;
     this.field.width = width;
     this.field.height = play;
+    this.fieldResolution = 0;
     this.shade
       .clear()
       .rect(0, play, width, Math.max(0, height - play))
@@ -234,6 +262,24 @@ export class FuryStage {
   focusBackground(filter: Filter) {
     this.distance.filters = filter;
     this.distance.filterArea = this.field;
+  }
+
+  // Ground mounts at least two overlapping tiles before the first pose.
+  private fitBackdrop() {
+    const track = this.terrain.children[0];
+    const resolution =
+      this.layout.roof === 0 &&
+      this.terrain.isRenderable &&
+      this.terrain.alpha === 1 &&
+      track?.isRenderable &&
+      track.alpha === 1 &&
+      track.y === -SHOULDER &&
+      track.children.length >= 2
+        ? this.host.renderer.resolution
+        : 0;
+    if (resolution === this.fieldResolution) return;
+    this.fieldResolution = resolution;
+    this.field.height = backdropHeight(this.layout, resolution);
   }
 
   /** A strike, its victims and the resulting debris share a single recoil. */
@@ -344,15 +390,16 @@ export class FuryStage {
     const dx = Math.sin(recoil * Math.PI * 3) * power;
     const dy = Math.sin(recoil * Math.PI * 4) * power * 0.7;
     const { cx, ground, zoom, span } = this.layout;
-    const push = travel * (span < 360 ? 0.09 : 0.16);
+    const push = travel * (span < 360 ? 0.09 : MAX_PUSH);
     const pan = Math.max(-span, Math.min(span, this.subject)) * push * zoom;
     this.world.scale.set(zoom * (1 + this.punch + push));
-    this.world.position.set(cx + dx - pan, ground + dy + push * zoom * 76);
+    this.world.position.set(cx + dx - pan, ground + dy + push * zoom * PUSH_Y);
     this.world.rotation =
       power > 0 ? Math.sin(recoil * Math.PI * 2) * power * ROLL : 0;
     turnBelt(this.layout, this.world, this.scenery.view, this.air);
     this.followCamera(this.back);
     this.followCamera(this.set);
+    this.fitBackdrop();
     if (this.overhead.children.length) this.followCamera(this.overhead);
     this.finale(age);
     return this.scenery.frame(dt, scroll, dx * 0.5);

@@ -40,5 +40,5 @@ export async function knockoutStage(t: TestContext, cold: boolean) {
     host.stage.destroy({ children: true });
     assert.equal(paper.destroyed, true);
   });
-  return { stage, paper, find, art };
+  return { stage, paper, find, art, host };
 }
